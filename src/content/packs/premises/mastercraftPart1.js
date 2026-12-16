@@ -448,16 +448,733 @@ function finalizePremisesHandle(id, g, ctx, metaSpec) {
 }
 
 // ============================================================================
-// 1. c1_prem_bridgehead_stone_general_shop (桥头青石临街百货铺) — hall=true
+// V3.2 Wave 02 (Carbon-05 / L015) Procedural Shell, Plinth, Glazing & Cloth Helpers
+// ============================================================================
+
+const W02_GRADE = 16; // -1.00m deepened masonry plinth skirt (<= -0.85m, doorBaseY = 0)
+const W02_BURIED_CORE = 0x464a52;
+
+function stampW02Plinth(g, x0, z0, x1, z1, plinthMat, groundTileMat, topMat = null) {
+  g.box(x0, 0, z0, x1, 0, z1, groundTileMat);
+  g.box(x0, 1, z0, x1, W02_GRADE - 2, z1, plinthMat);
+  if (x1 - x0 >= 8 && z1 - z0 >= 8) {
+    g.box(x0 + 3, 1, z0 + 3, x1 - 3, W02_GRADE - 3, z1 - 3, W02_BURIED_CORE);
+  }
+  g.box(x0, W02_GRADE - 1, z0, x1, W02_GRADE - 1, z1, topMat || groundTileMat);
+}
+
+function stampW02Chimney(g, cx, c, topY, stoneMat, tileBaseMat, capMat) {
+  stampW02Plinth(g, cx - 9, c - 9, cx + 9, c - 1, stoneMat, tileBaseMat);
+  g.box(cx - 8, W02_GRADE, c - 8, cx + 8, W02_GRADE + 48, c, stoneMat);
+  g.box(cx - 5, W02_GRADE + 3, c - 6, cx + 5, W02_GRADE + 46, c - 2, W02_BURIED_CORE);
+  g.box(cx - 6, W02_GRADE + 49, c - 7, cx + 6, topY - 4, c, stoneMat);
+  g.box(cx - 8, topY - 5, c - 9, cx + 8, topY - 3, c + 1, tileBaseMat);
+  g.box(cx - 3, topY - 2, c - 6, cx + 3, topY, c - 3, capMat);
+}
+
+function stampW02PaneledSideDoor(g, xWall, y0, zCenter, sx, timberMat, plankMat, metalMat) {
+  const X = (off) => xWall + sx * off;
+  g.clearBox(Math.min(X(-2), X(1)), y0, zCenter - 8, Math.max(X(-2), X(1)), y0 + 33, zCenter + 8);
+  g.box(X(-2), y0, zCenter - 8, X(-2), y0 + 33, zCenter + 8, plankMat);
+  g.box(Math.min(X(-1), X(1)), y0, zCenter - 9, Math.max(X(-1), X(1)), y0 + 35, zCenter - 8, timberMat);
+  g.box(Math.min(X(-1), X(1)), y0, zCenter + 8, Math.max(X(-1), X(1)), y0 + 35, zCenter + 9, timberMat);
+  g.box(Math.min(X(-1), X(1)), y0 + 34, zCenter - 9, Math.max(X(-1), X(1)), y0 + 36, zCenter + 9, timberMat);
+  for (const hy of [y0 + 8, y0 + 25]) {
+    g.box(X(-1), hy, zCenter - 7, X(-1), hy + 1, zCenter + 7, metalMat, 'metal_trim');
+  }
+}
+
+function stampW02PaneledFrontDoor(g, cx, y0, dWall, timberMat, plankMat, metalMat) {
+  g.clearBox(cx - 7, y0, dWall - 2, cx + 7, y0 + 32, dWall + 1);
+  g.box(cx - 7, y0, dWall - 2, cx + 7, y0 + 32, dWall - 2, plankMat);
+  g.box(cx - 8, y0, dWall - 1, cx - 7, y0 + 34, dWall + 1, timberMat);
+  g.box(cx + 7, y0, dWall - 1, cx + 8, y0 + 34, dWall + 1, timberMat);
+  g.box(cx - 8, y0 + 33, dWall - 1, cx + 8, y0 + 35, dWall + 1, timberMat);
+  g.box(cx, y0, dWall - 1, cx, y0 + 32, dWall - 1, timberMat);
+  g.box(cx + 2, y0 + 15, dWall - 1, cx + 3, y0 + 17, dWall - 1, metalMat, 'metal_trim');
+}
+
+function stampW02DoorCanopyHood(g, cx, d, yTop, halfW, depth, roofMat, timberMat) {
+  for (let j = 0; j <= depth; j += 1) {
+    const ry = yTop - Math.floor(j * 0.36);
+    g.box(cx - halfW, ry, d + 1 + j, cx + halfW, ry + 1, d + 1 + j, roofMat);
+  }
+  for (const s of [-1, 1]) {
+    const px = cx + s * (halfW - 1);
+    g.box(px - 1, yTop - 7, d + 1, px + 1, yTop - 1, d + 4, timberMat);
+    g.box(px - 1, yTop - 4, d + 5, px + 1, yTop - 2, d + 8, timberMat);
+  }
+}
+
+function stampW02JettiedBalcony(g, x0, x1, d, floor, projD, plankMat, timberMat, railMat) {
+  for (let x = x0 + 3; x <= x1 - 3; x += 16) {
+    g.box(x - 1, floor - 5, d + 1, x + 1, floor - 2, d + Math.min(6, projD - 2), timberMat);
+    g.box(x - 1, floor - 3, d + 1, x + 1, floor - 2, d + projD - 1, timberMat);
+  }
+  g.box(x0, floor - 2, d + 1, x1, floor, d + projD, plankMat);
+  g.box(x0, floor + 1, d + projD - 1, x1, floor + 12, d + projD, railMat);
+  g.box(x0, floor + 1, d + 1, x0 + 1, floor + 12, d + projD, railMat);
+  g.box(x1 - 1, floor + 1, d + 1, x1, floor + 12, d + projD, railMat);
+  for (let x = x0 + 6; x <= x1 - 8; x += 12) {
+    g.clearBox(x, floor + 3, d + projD - 1, x + 6, floor + 10, d + projD);
+  }
+  g.box(x0 - 1, floor + 12, d + projD - 1, x1 + 1, floor + 13, d + projD, timberMat);
+  g.box(x0 - 1, floor + 12, d + 1, x0 + 1, floor + 13, d + projD, timberMat);
+  g.box(x1 - 1, floor + 12, d + 1, x1 + 1, floor + 13, d + projD, timberMat);
+}
+
+function listW02WindowSlots(planArr, treads, opts = {}) {
+  const [a, b, c, d] = planArr;
+  const floor = W02_GRADE + treads * 3 - 1;
+  const spanW = b - a;
+  const winOff = Math.max(24, Math.min(32, Math.floor(spanW * 0.18)));
+  const {
+    showcase1F = false,
+    skipEast1F = false,
+    skipWest1F = false,
+    skipFront2FWest = false,
+    skipFront2FEast = false,
+    chimneyXs = [],
+  } = opts;
+
+  const nearChimney = (x) => chimneyXs.some((cx) => Math.abs(x - cx) < 17);
+  const slots = [];
+
+  for (const [idx, x] of [a + winOff, b - winOff].entries()) {
+    const hw1 = showcase1F ? 8 : 6;
+    const h1 = showcase1F ? 18 : 16;
+    slots.push({ face: 'front', floorId: 0, x, y: W02_GRADE + 14, z: d, halfW: hw1, h: h1 });
+    if (!((idx === 0 && skipFront2FWest) || (idx === 1 && skipFront2FEast))) {
+      slots.push({ face: 'front', floorId: 1, x, y: floor + 12, z: d, halfW: 6, h: 15 });
+    }
+    if (!nearChimney(x)) {
+      slots.push({ face: 'rear', floorId: 0, x, y: W02_GRADE + 15, z: c, halfW: 6, h: 15 });
+      slots.push({ face: 'rear', floorId: 1, x, y: floor + 12, z: c, halfW: 6, h: 15 });
+    }
+  }
+
+  const sideZs = [c + 28, d - 28];
+  for (const sz of sideZs) {
+    if (!skipWest1F) {
+      slots.push({ face: 'west', floorId: 0, x: a, y: W02_GRADE + 15, z: sz, halfW: 6, h: 15 });
+    }
+    slots.push({ face: 'west', floorId: 1, x: a, y: floor + 12, z: sz, halfW: 6, h: 15 });
+    if (!skipEast1F) {
+      slots.push({ face: 'east', floorId: 0, x: b, y: W02_GRADE + 15, z: sz, halfW: 6, h: 15 });
+    }
+    slots.push({ face: 'east', floorId: 1, x: b, y: floor + 12, z: sz, halfW: 6, h: 15 });
+  }
+  return slots;
+}
+
+function carveW02WindowSlot(g, slot, timberMat, shutterMat, paneMat, throughGlass = false) {
+  const { face, x, y, z, halfW, h } = slot;
+  const midY = y + Math.floor(h / 2);
+  if (face === 'front' || face === 'rear') {
+    const s = face === 'front' ? 1 : -1;
+    const Z = (off) => z + s * off;
+    if (throughGlass) {
+      g.clearBox(x - halfW, y, Math.min(Z(-5), Z(2)), x + halfW, y + h, Math.max(Z(-5), Z(2)));
+      g.box(x, y, Z(-1), x, y + h, Z(-1), timberMat);
+      g.box(x - halfW, midY, Z(-1), x + halfW, midY, Z(-1), timberMat);
+    } else {
+      g.clearBox(x - halfW, y, Math.min(Z(-2), Z(2)), x + halfW, y + h, Math.max(Z(-2), Z(2)));
+      g.box(x - halfW, y, Z(-2), x + halfW, y + h, Z(-2), paneMat);
+      g.box(x, y, Z(-1), x, y + h, Z(-1), timberMat);
+      g.box(x - halfW, midY, Z(-1), x + halfW, midY, Z(-1), timberMat);
+    }
+    g.box(x - halfW - 2, y - 2, Math.min(Z(-1), Z(2)), x + halfW + 2, y - 1, Math.max(Z(-1), Z(2)), timberMat);
+    g.box(x - halfW - 2, y + h + 1, Math.min(Z(0), Z(1)), x + halfW + 2, y + h + 2, Math.max(Z(0), Z(1)), timberMat);
+    for (const dir of [-1, 1]) {
+      const jx = x + dir * (halfW + 1);
+      g.box(jx, y, Math.min(Z(-1), Z(1)), jx, y + h, Math.max(Z(-1), Z(1)), timberMat);
+      const sx0 = x + dir * (halfW + 2);
+      const sx1 = x + dir * (halfW + 5);
+      g.box(Math.min(sx0, sx1), y, Z(1), Math.max(sx0, sx1), y + h, Z(1), shutterMat);
+    }
+  } else {
+    const s = face === 'east' ? 1 : -1;
+    const X = (off) => x + s * off;
+    if (throughGlass) {
+      g.clearBox(Math.min(X(-5), X(2)), y, z - halfW, Math.max(X(-5), X(2)), y + h, z + halfW);
+      g.box(X(-1), y, z, X(-1), y + h, z, timberMat);
+      g.box(X(-1), midY, z - halfW, X(-1), midY, z + halfW, timberMat);
+    } else {
+      g.clearBox(Math.min(X(-2), X(2)), y, z - halfW, Math.max(X(-2), X(2)), y + h, z + halfW);
+      g.box(X(-2), y, z - halfW, X(-2), y + h, z + halfW, paneMat);
+      g.box(X(-1), y, z, X(-1), y + h, z, timberMat);
+      g.box(X(-1), midY, z - halfW, X(-1), midY, z + halfW, timberMat);
+    }
+    g.box(Math.min(X(-1), X(2)), y - 2, z - halfW - 2, Math.max(X(-1), X(2)), y - 1, z + halfW + 2, timberMat);
+    g.box(Math.min(X(0), X(1)), y + h + 1, z - halfW - 2, Math.max(X(0), X(1)), y + h + 2, z + halfW + 2, timberMat);
+    for (const dir of [-1, 1]) {
+      const jz = z + dir * (halfW + 1);
+      g.box(Math.min(X(-1), X(1)), y, jz, Math.max(X(-1), X(1)), y + h, jz, timberMat);
+      const sz0 = z + dir * (halfW + 2);
+      const sz1 = z + dir * (halfW + 5);
+      g.box(X(1), y, Math.min(sz0, sz1), X(1), y + h, Math.max(sz0, sz1), shutterMat);
+    }
+  }
+}
+
+function buildPremisesCoreShellV32(g, cfg) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    treads = 16,
+    plate = 107,
+    stairSide = 'left',
+    wallMat,
+    upperWallMat = null,
+    plinthMat,
+    timberMat,
+    plankMat,
+    groundTileMat,
+    shutterMat,
+    ironMat,
+    brassMat,
+    roofCoverMat,
+    roofOpts,
+    paneMat,
+    throughGlass = false,
+    windowOpts = {},
+  } = cfg;
+
+  const grade = W02_GRADE;
+  const rise = 3;
+  const run = 5;
+  const sw = 18;
+  const floor = grade + treads * rise - 1;
+  const sx = stairSide === 'right' ? b - 10 - sw : a + 10;
+  const sz = d - 15;
+  const stairEndZ = sz - (treads - 1) * run - 5;
+  const wall2F = upperWallMat || wallMat;
+
+  // 1. Deepened continuous masonry plinth (y=0..15 -> minY = -1.0m <= -0.85m, buried solid core)
+  stampW02Plinth(g, a - 2, c - 2, b + 2, d + 2, plinthMat, groundTileMat);
+  g.box(a + 5, grade - 1, c + 5, b - 5, grade - 1, d - 5, plankMat);
+
+  // 2. Second-story floor slab & 3 main structural tie-beams
+  g.box(a, floor - 2, c, b, floor, d, plankMat);
+  for (let z = c + 28; z <= d - 26; z += 38) {
+    g.box(a + 5, floor - 5, z, b - 5, floor - 3, z + 3, timberMat);
+  }
+
+  // 3. Clean timber staircase & solid knee-wall balustrade (2.0m+ clear headroom)
+  g.clearBox(sx - 2, floor - 6, stairEndZ, sx + sw + 1, floor + 2, sz + 1);
+  for (let i = 0; i < treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * rise;
+    const tz = sz - i * run;
+    g.box(sx, grade, tz - 4, sx + sw - 1, ty, tz, plankMat);
+    g.box(sx, ty, tz - 4, sx + sw - 1, ty, tz - 4, timberMat);
+    g.box(sx, ty + 1, tz - 4, sx + 1, ty + 11, tz, timberMat);
+    g.box(sx + sw - 2, ty + 1, tz - 4, sx + sw - 1, ty + 11, tz, timberMat);
+  }
+  const railX = stairSide === 'right' ? sx - 2 : sx + sw + 1;
+  g.box(railX, floor + 1, stairEndZ, railX + 1, floor + 13, sz + 1, plankMat);
+  g.box(railX, floor + 13, stairEndZ, railX + 1, floor + 14, sz + 1, timberMat);
+
+  // 4. Five-cell structural perimeter walls (1F + 2F)
+  g.box(a, grade, c, b, floor, c + 4, wallMat);
+  g.box(a, grade, d - 4, b, floor, d, wallMat);
+  g.box(a, grade, c, a + 4, floor, d, wallMat);
+  g.box(b - 4, grade, c, b, floor, d, wallMat);
+
+  g.box(a, floor + 1, c, b, plate, c + 4, wall2F);
+  g.box(a, floor + 1, d - 4, b, plate, d, wall2F);
+  g.box(a, floor + 1, c, a + 4, plate, d, wall2F);
+  g.box(b - 4, floor + 1, c, b, plate, d, wall2F);
+
+  // Interior timber foyer wind-screen (影壁玄关屏, z = d - 9 .. d - 8, cleanly behind d - 6 door check
+  // with wide 1.8m+ passages on both left & right, and seals 12-cell far shell proxy!)
+  g.box(mid - 15, grade, d - 9, mid + 15, grade + 38, d - 8, plankMat);
+  g.box(mid - 16, grade, d - 9, mid - 15, floor - 3, d - 8, timberMat);
+  g.box(mid + 15, grade, d - 9, mid + 16, floor - 3, d - 8, timberMat);
+  g.box(mid - 16, grade + 37, d - 9, mid + 16, grade + 39, d - 8, timberMat);
+
+  // Masonry base water-table & story belt courses
+  g.box(a - 1, grade, c - 1, b + 1, grade + 6, c + 4, plinthMat);
+  g.box(a - 1, grade, d - 4, b + 1, grade + 6, d + 1, plinthMat);
+  g.box(a - 1, grade, c, a + 4, grade + 6, d, plinthMat);
+  g.box(b - 4, grade, c, b + 1, grade + 6, d, plinthMat);
+
+  for (const y of [floor - 2, plate - 3]) {
+    g.box(a - 1, y, c - 1, b + 1, y + 2, c + 4, timberMat);
+    g.box(a - 1, y, d - 4, b + 1, y + 2, d + 1, timberMat);
+    g.box(a - 1, y, c, a + 4, y + 2, d, timberMat);
+    g.box(b - 4, y, c, b + 1, y + 2, d, timberMat);
+  }
+
+  // Corner piers
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 2, 1, cz - 2, cx + 2, plate, cz + 2, timberMat);
+    }
+  }
+
+  // Stud framing (every 20 cells = 1.25m <= 1.5m)
+  for (const z of [c, d]) {
+    const s = z === d ? 1 : -1;
+    for (let x = a + 20; x <= b - 20; x += 20) {
+      if (z === d && Math.abs(x - mid) < 19) continue;
+      g.box(x - 1, 2, z + (s > 0 ? -1 : 0), x + 1, plate - 1, z + (s > 0 ? 1 : 0), timberMat);
+    }
+  }
+  for (const x of [a, b]) {
+    const sxDir = x === b ? 1 : -1;
+    for (let z = c + 20; z <= d - 20; z += 20) {
+      g.box(x + (sxDir > 0 ? -1 : 0), 2, z, x + (sxDir > 0 ? 1 : 0), plate - 2, z + 1, timberMat);
+    }
+  }
+
+  // Windows (cut-through for V3.2 glassPanes or crisp recessed casements)
+  const slots = listW02WindowSlots([a, b, c, d], treads, windowOpts);
+  for (const slot of slots) {
+    carveW02WindowSlot(g, slot, timberMat, shutterMat, paneMat || shutterMat, throughGlass);
+  }
+
+  // Orthogonal eave rafter tails
+  for (let x = a + 4; x <= b - 4; x += 16) {
+    g.box(x, plate - 3, c - 4, x + 2, plate - 1, d + 4, timberMat);
+  }
+
+  // 5. Watertight locked roof
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    cover: roofCoverMat,
+    wall: wall2F,
+    over: 5,
+    ...roofOpts,
+  });
+
+  // 6. Front threshold apron, portal frame, wrought-iron signboard & warm lantern
+  stampW02Plinth(g, mid - 20, d - 6, mid + 20, d + 9, plinthMat, groundTileMat);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 16;
+    g.box(px - 2, 1, d - 3, px + 2, grade + 40, d + 3, timberMat);
+  }
+  g.box(mid - 18, grade + 38, d - 2, mid + 18, grade + 41, d + 4, timberMat);
+
+  g.box(mid + 18, grade + 33, d + 1, mid + 20, grade + 35, d + 13, ironMat, 'metal_trim');
+  g.box(mid + 18, grade + 24, d + 5, mid + 20, grade + 32, d + 12, plankMat);
+  g.box(mid + 21, grade + 26, d + 7, mid + 21, grade + 30, d + 10, brassMat, 'metal_trim');
+
+  g.box(mid - 20, grade + 30, d + 1, mid - 19, grade + 31, d + 8, ironMat, 'metal_trim');
+  g.box(mid - 21, grade + 24, d + 5, mid - 18, grade + 29, d + 8, 0xffcc5c, 'emissive_lamp');
+  g.box(mid - 22, grade + 29, d + 4, mid - 17, grade + 30, d + 9, ironMat, 'metal_trim');
+
+  return {
+    grade,
+    floor,
+    plate,
+    stairs: { x: sx, z: sz, width: sw, treads, run, rise },
+    stairEndZ,
+    windowSlots: slots,
+  };
+}
+
+function measureOccupiedGridSpan(g) {
+  const { dimX: w, dimY: h, dimZ: d, cells } = g;
+  let x0 = w;
+  let x1 = -1;
+  let y0 = h;
+  let y1 = -1;
+  let z0 = d;
+  let z1 = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+    }
+  }
+  return {
+    minXZ: [x0, z0],
+    span: [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1],
+  };
+}
+
+function buildW02RuntimeMetadata(spec, minXZ, span) {
+  const [a, b, c, d] = spec.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = W02_GRADE;
+  const treads = spec.treads;
+  const plate = spec.plate;
+  const floor = grade + treads * 3 - 1;
+  const [xMin, zMin] = minXZ;
+  const X = (i) => round4((i - xMin - span[0] / 2) * PREM_VS);
+  const Y = (j) => round4((j - grade) * PREM_VS);
+  const Z = (k) => round4((k - zMin - span[2] / 2) * PREM_VS);
+
+  const f1M = round4((floor - grade + 1) * PREM_VS);
+  const h0M = round4(Math.max(2.625, (floor - grade - 4) * PREM_VS));
+  const h1M = round4(Math.max(2.625, (plate - floor - 1) * PREM_VS));
+
+  const roomCx = round4((X(a + 5) + X(b - 4)) * 0.5);
+  const roomCz = round4((Z(c + 5) + Z(d - 4)) * 0.5);
+  const roomHx = round4(Math.max(1.5, (b - a - 9) * PREM_VS * 0.5));
+  const roomHz = round4(Math.max(1.5, (d - c - 9) * PREM_VS * 0.5));
+
+  const sw = 18;
+  const sx = spec.stairSide === 'right' ? b - 10 - sw : a + 10;
+  const sz = d - 15;
+  const stairEndZ = sz - (treads - 1) * 5 - 5;
+  const stairRect = Object.freeze({
+    x: round4((X(sx) + X(sx + sw)) * 0.5),
+    z: round4((Z(stairEndZ) + Z(sz + 1)) * 0.5),
+    hx: round4(sw * PREM_VS * 0.5),
+    hz: round4((sz + 1 - stairEndZ) * PREM_VS * 0.5),
+  });
+
+  const mainDoorRect = Object.freeze({
+    x: X(mid + 0.5),
+    z: Z(d - 1.5),
+    hx: round4(14 * PREM_VS),
+    hz: round4(3.5 * PREM_VS),
+  });
+
+  const slots = listW02WindowSlots(spec.plan, treads, spec.windowOpts || {});
+  const win0 = [];
+  const win1 = [];
+  const glassPanes = [];
+
+  for (const slot of slots) {
+    const isZ = slot.face === 'front' || slot.face === 'rear';
+    const wRect = Object.freeze({
+      x: X(slot.x + 0.5),
+      z: Z(slot.z + 0.5),
+      hx: round4(isZ ? (slot.halfW + 0.5) * PREM_VS : 2.5 * PREM_VS),
+      hz: round4(isZ ? 2.5 * PREM_VS : (slot.halfW + 0.5) * PREM_VS),
+    });
+    if (slot.floorId === 0) win0.push(wRect);
+    else win1.push(wRect);
+
+    if (spec.glassTint != null) {
+      const cy = slot.y + (slot.h + 1) * 0.5;
+      if (isZ) {
+        const s = slot.face === 'front' ? 1 : -1;
+        const gz = slot.z - s * 3;
+        glassPanes.push(
+          Object.freeze({
+            position: Object.freeze([X(slot.x + 0.5), Y(cy), Z(gz + 0.5)]),
+            rotation: Object.freeze([0, 0, 0]),
+            size: Object.freeze([
+              round4((slot.halfW * 2 + 0.4) * PREM_VS),
+              round4((slot.h + 0.4) * PREM_VS),
+            ]),
+            tint: spec.glassTint,
+          })
+        );
+      } else {
+        const s = slot.face === 'east' ? 1 : -1;
+        const gx = slot.x - s * 3;
+        glassPanes.push(
+          Object.freeze({
+            position: Object.freeze([X(gx + 0.5), Y(cy), Z(slot.z + 0.5)]),
+            rotation: Object.freeze([0, round4(Math.PI / 2), 0]),
+            size: Object.freeze([
+              round4((slot.halfW * 2 + 0.4) * PREM_VS),
+              round4((slot.h + 0.4) * PREM_VS),
+            ]),
+            tint: spec.glassTint,
+          })
+        );
+      }
+    }
+  }
+
+  const doors1 = spec.balconyDoorX != null
+    ? Object.freeze([
+        Object.freeze({
+          x: X(spec.balconyDoorX + 0.5),
+          z: Z(d - 1.5),
+          hx: round4(7 * PREM_VS),
+          hz: round4(3 * PREM_VS),
+        }),
+      ])
+    : Object.freeze([]);
+
+  const [kind0, kind1] = spec.roomKinds || ['commercial_hall', 'upper_quarters'];
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        floorId: 0,
+        floorY: 0,
+        ceiling: h0M,
+        kind: kind0,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([mainDoorRect]),
+        windows: Object.freeze(win0),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        floorId: 1,
+        floorY: f1M,
+        ceiling: h1M,
+        kind: kind1,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: doors1,
+        windows: Object.freeze(win1),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const halfSpanXM = round4((span[0] * PREM_VS) * 0.5);
+  const halfSpanZM = round4((span[2] * PREM_VS) * 0.5);
+  const minYM = round4(-grade * PREM_VS);
+  const foundationMeta = Object.freeze({
+    plinthDepthMeters: round4(grade * PREM_VS),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: round4(-halfSpanXM + 0.08), y: minYM, z: round4(-halfSpanZM + 0.08) }),
+      Object.freeze({ x: round4(halfSpanXM - 0.08), y: minYM, z: round4(-halfSpanZM + 0.08) }),
+      Object.freeze({ x: round4(-halfSpanXM + 0.08), y: minYM, z: round4(halfSpanZM - 0.08) }),
+      Object.freeze({ x: round4(halfSpanXM - 0.08), y: minYM, z: round4(halfSpanZM - 0.08) }),
+    ]),
+  });
+
+  const clothParts = [];
+  for (const cp of spec.clothSpecs || []) {
+    const [wM, hM] = cp.size;
+    const pitch = cp.pitch ?? 0;
+    const yaw = cp.yaw ?? 0;
+    const topX = X(cp.topCell[0]);
+    const topY = Y(cp.topCell[1]);
+    const topZ = Z(cp.topCell[2]);
+    const cy = round4(topY - (hM * 0.5) * Math.cos(pitch));
+    const cz = round4(topZ - (hM * 0.5) * Math.sin(pitch) * Math.cos(yaw));
+    const cx = round4(topX + (hM * 0.5) * Math.sin(pitch) * Math.sin(yaw));
+    clothParts.push(
+      Object.freeze({
+        position: Object.freeze([cx, cy, cz]),
+        rotation: Object.freeze([round4(pitch), round4(yaw), 0]),
+        size: Object.freeze([round4(wM), round4(hM)]),
+        tint: cp.tint,
+        pin: 'top',
+        amplitude: cp.amplitude ?? 0.08,
+        phase: cp.phase ?? 0,
+      })
+    );
+  }
+
+  return {
+    f1M,
+    h0M,
+    h1M,
+    minYM,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    glassPanes: glassPanes.length ? Object.freeze(glassPanes) : null,
+    clothParts: clothParts.length ? Object.freeze(clothParts) : null,
+  };
+}
+
+function finalizePremisesHandleV32(id, g, ctx, metaSpec) {
+  const { plan, stairs, roomA, roomB, zoneA, zoneB, v32Spec } = metaSpec;
+  const { a, b, c, d, grade } = plan;
+  const measured = measureOccupiedGridSpan(g);
+  const rt = buildW02RuntimeMetadata(v32Spec, measured.minXZ, measured.span);
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    floors: [0, rt.f1M],
+    rooms: [roomA, roomB],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: zoneA[0], z: zoneA[1], reservedOnly: true },
+      { floor: 1, x: zoneB[0], z: zoneB[1], reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [rt.h0M, rt.h1M],
+    plan,
+    footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
+  };
+
+  const extra = {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    foundationMeta: rt.foundationMeta,
+    groundOffsetY: 0,
+    ...(rt.glassPanes ? { glassPanes: rt.glassPanes } : {}),
+    ...(rt.clothParts ? { clothParts: rt.clothParts } : {}),
+  };
+
+  const h = finish(id, g, ctx, extra);
+  const shiftY = round4(grade * PREM_VS);
+  for (const buf of h.object3D.buffers) {
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] -= shiftY;
+    }
+  }
+  h.bounds.min.y = round4(-shiftY);
+  h.bounds.max.y = round4(h.bounds.max.y - shiftY);
+
+  const ud = h.object3D.userData;
+  ud.domain = 'premises';
+  ud.hasBakedAO = true;
+  ud.interiorMode = 'procedural';
+  ud.cutawayRoofActive = Boolean(ctx?.cutawayRoof);
+  ud.signboardVisible = ctx?.showSignboard !== false;
+  ud.setRoofCutaway = function setRoofCutaway(hidden) {
+    this.cutawayRoofActive = Boolean(hidden);
+    return !this.cutawayRoofActive;
+  };
+  ud.toggleRoofCutaway = function toggleRoofCutaway(hidden) {
+    const next = typeof hidden === 'boolean' ? hidden : !this.cutawayRoofActive;
+    return this.setRoofCutaway(next);
+  };
+  ud.toggleSignboard = function toggleSignboard(visible) {
+    const next = typeof visible === 'boolean' ? visible : !this.signboardVisible;
+    this.signboardVisible = next;
+    return next;
+  };
+  ud.setSignboardVisible = function setSignboardVisible(visible) {
+    return this.toggleSignboard(Boolean(visible));
+  };
+
+  return h;
+}
+
+// ============================================================================
+// V3.2 Wave 07 (Carbon-06 / L015) Four-Facade Architectural Relief & Utility Helpers
+// ============================================================================
+
+function stampW07RearDownspout(g, x, c, plate, metalMat, plinthMat, groundTileMat) {
+  stampW02Plinth(g, x - 3, c - 5, x + 3, c - 1, plinthMat, groundTileMat);
+  g.box(x - 2, W02_GRADE, c - 4, x + 2, W02_GRADE + 2, c - 1, plinthMat);
+  g.box(x - 1, W02_GRADE + 2, c - 2, x + 1, plate - 3, c - 1, metalMat, 'metal_trim');
+  g.box(x - 2, plate - 5, c - 3, x + 2, plate - 2, c - 1, metalMat, 'metal_trim');
+  g.box(x - 1, W02_GRADE + 2, c - 4, x + 1, W02_GRADE + 4, c - 2, metalMat, 'metal_trim');
+  for (let y = W02_GRADE + 14; y < plate - 8; y += 22) {
+    g.box(x - 2, y, c - 2, x + 2, y + 1, c, metalMat, 'metal_trim');
+  }
+}
+
+function stampW07FourFacadeRelief(g, opts) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor,
+    plate,
+    plinthMat,
+    timberMat,
+    groundTileMat,
+    metalMat,
+    downspoutX = null,
+    chimneyXs = [],
+    skipWestButtress = false,
+    skipEastButtress = false,
+    skipFrontButtress = false,
+  } = opts;
+
+  // 1. Alternating 4-corner rusticated dressed-stone quoins
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      for (let y = 4; y < plate - 6; y += 12) {
+        g.box(cx - 3, y, cz - 3, cx + 3, y + 5, cz + 3, plinthMat);
+      }
+    }
+  }
+
+  // 2. Stepped 4-facade mid-story belt molding & upper eave corbel dentils (+Z, -Z, -X, +X)
+  for (let x = a + 6; x <= b - 6; x += 12) {
+    if (Math.abs(x - mid) >= 20) {
+      g.box(x, floor - 4, d + 1, x + 3, floor - 2, d + 2, timberMat);
+    }
+    if (!chimneyXs.some((cx) => Math.abs(x - cx) < 12)) {
+      g.box(x, floor - 4, c - 2, x + 3, floor - 2, c - 1, timberMat);
+    }
+    g.box(x, plate - 5, d + 1, x + 2, plate - 3, d + 2, timberMat);
+    if (!chimneyXs.some((cx) => Math.abs(x - cx) < 12)) {
+      g.box(x, plate - 5, c - 2, x + 2, plate - 3, c - 1, timberMat);
+    }
+  }
+  for (let z = c + 8; z <= d - 8; z += 14) {
+    g.box(a - 2, floor - 4, z, a - 1, floor - 2, z + 3, timberMat);
+    g.box(b + 1, floor - 4, z, b + 2, floor - 2, z + 3, timberMat);
+    // East & West gable/eave purlin corbels
+    g.box(a - 4, plate - 3, z, a - 1, plate - 1, z + 2, timberMat);
+    g.box(b + 1, plate - 3, z, b + 4, plate - 1, z + 2, timberMat);
+  }
+
+  // 3. Rear (-Z) battered masonry pilaster buttresses & service cellar bulkhead
+  for (const bx of [a + 14, mid, b - 14]) {
+    if (chimneyXs.some((cx) => Math.abs(bx - cx) < 16)) continue;
+    if (downspoutX != null && Math.abs(bx - downspoutX) < 10) continue;
+    stampW02Plinth(g, bx - 3, c - 4, bx + 3, c - 1, plinthMat, groundTileMat);
+    g.box(bx - 2, W02_GRADE, c - 3, bx + 2, floor - 3, c - 1, plinthMat);
+    g.box(bx - 1, floor - 2, c - 2, bx + 1, plate - 4, c - 1, timberMat);
+  }
+
+  // 4. Front (+Z) flanking portal stone buttress spurs
+  if (!skipFrontButtress) {
+    for (const s of [-1, 1]) {
+      const fx = mid + s * 22;
+      stampW02Plinth(g, fx - 2, d + 1, fx + 2, d + 4, plinthMat, groundTileMat);
+      g.box(fx - 2, W02_GRADE, d + 1, fx + 2, W02_GRADE + 18, d + 3, plinthMat);
+    }
+  }
+
+  // 5. West (-X) & East (+X) battered stone pilasters between window bays
+  const czMid = Math.floor((c + d) / 2);
+  if (!skipWestButtress) {
+    for (const bz of [c + 12, czMid, d - 12]) {
+      stampW02Plinth(g, a - 4, bz - 2, a - 1, bz + 2, plinthMat, groundTileMat);
+      g.box(a - 3, W02_GRADE, bz - 2, a - 1, floor - 3, bz + 2, plinthMat);
+    }
+  }
+  if (!skipEastButtress) {
+    for (const bz of [c + 12, czMid, d - 12]) {
+      stampW02Plinth(g, b + 1, bz - 2, b + 4, bz + 2, plinthMat, groundTileMat);
+      g.box(b + 1, W02_GRADE, bz - 2, b + 3, floor - 3, bz + 2, plinthMat);
+    }
+  }
+
+  // 6. Rear (-Z) rainwater collector hopper & downspout
+  if (downspoutX != null) {
+    stampW07RearDownspout(g, downspoutX, c, plate, metalMat, plinthMat, groundTileMat);
+  }
+}
+
+// ============================================================================
+// 1. c1_prem_bridgehead_stone_general_shop (桥头青石临街百货铺) — W02 [P1] hall=true
 // ============================================================================
 export function buildBridgeheadStoneGeneralShop(id, ctx = {}) {
   const a = 12;
-  const b = 186; // 174 -> inner 10.3125m
+  const b = 182; // 170 -> inner 10.0625m
   const c = 16;
-  const d = 156; // 140 -> inner 8.1875m
+  const d = 154; // 138 -> inner 8.0625m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 97;
-  const g = grid(232, 162, 184, PREM_VS);
+  const treads = 16;
+  const plate = 106;
+  const g = grid(224, 172, 178, PREM_VS);
 
   const bluestone = paint('ashlar', 0x5d6470);
   const creamPlaster = paint('plaster', 0xe2dac8);
@@ -468,18 +1185,17 @@ export function buildBridgeheadStoneGeneralShop(id, ctx = {}) {
   const shutter = paint('timber', 0x365445);
   const iron = paint('metal', 0x2d3038);
   const brass = paint('metal', 0xd9a84a);
-  const stripeRed = paint('silk', 0x9e352b);
-  const stripeCream = paint('silk', 0xe8dfc8);
-  const burlap = paint('thatch', 0xc29e68);
-  const glaze = paint('glaze', 0xffd184);
+  const terracotta = paint('tile', 0x963b30);
+  const glaze = paint('glaze', 0xd9b36c);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipEast1F: true, chimneyXs: [mid + 26] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: creamPlaster,
@@ -491,88 +1207,59 @@ export function buildBridgeheadStoneGeneralShop(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: slateRoof,
-    roofOpts: { rise: 40, hip: false, kick: 3, sag: 2, over: 7 },
-    glassMat: glaze,
-    showcase1F: true,
+    roofOpts: { rise: 32, hip: false, kick: 2, sag: 0, over: 5 },
+    paneMat: glaze,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // East L-wing covered dry-goods & barrel porch (x = b+1 .. b+28)
-  g.clearBox(b - 4, 4, c + 52, b + 1, 38, c + 74);
-  g.box(b + 1, 0, c + 30, b + 28, 3, d - 12, flagstone);
-  for (const z of [c + 32, c + 78, d - 14]) {
-    g.box(b + 24, 4, z, b + 27, 44, z + 3, oak);
-    g.box(b + 23, 4, z - 1, b + 28, 10, z + 4, bluestone);
+  // Asymmetric East L-wing covered merchant loading porch with recessed paneled oak door
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 64, 1, oak, plank, iron);
+  stampW02Plinth(g, b + 1, c + 40, b + 24, d - 22, bluestone, flagstone);
+  for (const z of [c + 42, d - 25]) {
+    g.box(b + 20, W02_GRADE, z, b + 23, W02_GRADE + 40, z + 3, oak);
   }
-  for (let j = 0; j <= 29; j += 1) {
-    const ry = 56 - Math.floor(j * 0.42);
-    g.box(b + 1 + j, ry, c + 26, b + 1 + j, ry + 2, d - 8, slateRoof);
-  }
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, b + 14, c + 44 + k * 24, [[4, 6.5], [11, 8], [18, 6.5]], plank);
-    g.ellipsoid(b + 14, 19, c + 44 + k * 24, 5.5, 1.5, 5.5, burlap);
+  g.box(b + 19, W02_GRADE + 38, c + 40, b + 23, W02_GRADE + 41, d - 22, oak);
+  for (let j = 0; j <= 25; j += 1) {
+    const ry = W02_GRADE + 50 - Math.floor(j * 0.4);
+    g.box(b + 1 + j, ry, c + 38, b + 1 + j, ry + 1, d - 20, slateRoof);
   }
 
-  // Stepped street crate & grain-sack display stand beside front window
-  g.box(a + 10, 0, d + 1, a + 44, 3, d + 12, flagstone);
-  g.box(a + 12, 4, d + 2, a + 42, 11, d + 10, oak);
-  for (let s = 0; s < 3; s += 1) {
-    g.ellipsoid(a + 18 + s * 9, 14, d + 6, 4, 4.5, 3.5, s === 1 ? stripeRed : burlap);
-  }
+  // Asymmetric West street display plinth & timber counter ledge
+  stampW02Plinth(g, a + 8, d + 1, a + 38, d + 8, bluestone, flagstone);
+  g.box(a + 10, W02_GRADE, d + 2, a + 36, W02_GRADE + 7, d + 7, oak);
 
-  // Balance-scale brass trade emblem on hanging signboard
-  strand(g, [[mid + 22, 33, d + 7], [mid + 22, 33, d + 12]], brass, 0, 'metal_trim');
-  g.box(mid + 22, 29, d + 7, mid + 22, 31, d + 8, brass, 'metal_trim');
-  g.box(mid + 22, 29, d + 11, mid + 22, 31, d + 12, brass, 'metal_trim');
-
-  stampExteriorStoneChimney(g, mid + 26, c, 152, bluestone, flagstone, stripeRed);
-
-  // 1F Interior: L-shaped oak cashier counter with brass abacus & dry-goods shelving wall
-  g.box(mid + 18, 4, c + 44, b - 14, 19, c + 56, oak);
-  g.box(mid + 16, 19, c + 42, b - 12, 21, c + 58, plank);
-  g.box(mid + 24, 22, c + 48, mid + 34, 24, c + 53, brass, 'metal_trim');
-  g.box(mid + 16, 4, c + 8, b - 12, 40, c + 17, oak);
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 4; col += 1) {
-      g.box(mid + 20 + col * 13, 8 + row * 11, c + 11, mid + 29 + col * 13, 15 + row * 11, c + 17, (row + col) % 2 ? burlap : stripeRed);
-    }
-  }
-
-  // 2F Interior: Merchant accounting desk, ironbound strongboxes & linen bale racks
-  const f2 = core.floor + 1;
-  g.box(mid + 18, f2, c + 44, b - 24, f2 + 12, c + 60, oak);
-  g.box(mid + 16, f2 + 12, c + 42, b - 22, f2 + 14, c + 62, plank);
-  lathe(g, mid + 26, c + 52, [[f2 + 15, 2.5], [f2 + 19, 1.5], [f2 + 22, 3]], 0xffca57, 'emissive_lamp');
-  for (let k = 0; k < 2; k += 1) {
-    g.box(mid + 20 + k * 24, f2, c + 12, mid + 38 + k * 24, f2 + 12, c + 24, oak);
-    relief(g, mid + 22 + k * 24, f2 + 2, c + 24, 14, 8, iron);
-  }
+  g.box(mid + 21, W02_GRADE + 25, d + 6, mid + 21, W02_GRADE + 31, d + 11, brass, 'metal_trim');
+  stampW02Chimney(g, mid + 26, c, 163, bluestone, flagstone, terracotta);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, flagstone);
-  stampStripedFrontAwning(g, mid, d, 49, 24, 14, stripeRed, stripeCream, oak);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 44, 22, 11, slateRoof, oak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '百货柜堂与杂粮货架间',
     roomB: '掌柜账房与干货阁楼',
-    zoneA: [mid + 34, c + 50],
+    zoneA: [mid + 34, c + 52],
     zoneB: [mid + 32, c + 52],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 2. c1_prem_canal_hearth_two_story_tavern (运河暖炉双层风情酒馆) — hall=true
+// 2. c1_prem_canal_hearth_two_story_tavern (运河暖炉双层风情酒馆) — W02 [P1+G+C] hall=true
 // ============================================================================
 export function buildCanalHearthTwoStoryTavern(id, ctx = {}) {
-  const a = 24;
-  const b = 206; // 182 -> inner 10.8125m
-  const c = 18;
-  const d = 162; // 144 -> inner 8.4375m
+  const a = 22;
+  const b = 194; // 172 -> inner 10.1875m
+  const c = 17;
+  const d = 155; // 138 -> inner 8.0625m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 101;
-  const g = grid(236, 178, 198, PREM_VS);
+  const treads = 16;
+  const plate = 108;
+  const g = grid(218, 178, 188, PREM_VS);
 
   const canalStone = paint('ashlar', 0x58606b);
   const warmStucco = paint('plaster', 0xdfd3be);
@@ -583,17 +1270,19 @@ export function buildCanalHearthTwoStoryTavern(id, ctx = {}) {
   const shutter = paint('timber', 0x6e2b25);
   const iron = paint('metal', 0x2a2d33);
   const brass = paint('metal', 0xe0aa43);
-  const burgundy = paint('silk', 0x7d252b);
-  const goldCloth = paint('silk', 0xe6c87a);
-  const amberGlass = paint('glaze', 0xffbe55);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = {
+    skipWest1F: true,
+    skipFront2FEast: true,
+    chimneyXs: [a + 32, b - 34],
+  };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 17,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: canalStone,
@@ -606,94 +1295,67 @@ export function buildCanalHearthTwoStoryTavern(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: russetTile,
-    roofOpts: { rise: 44, hip: false, kick: 4, sag: 2, over: 8 },
-    glassMat: amberGlass,
+    roofOpts: { rise: 34, hip: false, kick: 2, sag: 0, over: 5 },
+    throughGlass: true, // G: Real cut-through openings for runtime glassPanes!
+    windowOpts,
   });
 
-  // 2F Jettied riverside drinking gallery & upstairs balcony doorway (kept well below plate-2)
-  g.clearBox(mid - 8, core.floor + 1, d - 4, mid + 8, core.floor + 34, d + 1);
-  stampJettiedFrontBalcony(g, mid - 34, b - 10, d, core.floor, 15, alePlank, darkOak, alePlank);
-  for (const fx of [mid - 20, mid + 14, b - 24]) {
-    g.box(fx - 5, core.floor + 11, d + 15, fx + 5, core.floor + 14, d + 18, darkOak);
-    g.ellipsoid(fx, core.floor + 16, d + 17, 4.5, 2, 2, burgundy);
+  // Asymmetric 2F Jettied riverside drinking gallery on East Front + paneled balcony door
+  const balDoorX = mid + 28;
+  stampW02PaneledFrontDoor(g, balDoorX, core.floor + 1, d, darkOak, alePlank, brass);
+  stampW02JettiedBalcony(g, mid + 2, b - 6, d, core.floor, 13, alePlank, darkOak, alePlank);
+
+  // C1 Support: Structural timber awning batten & wrought-iron stay arms over West 1F taproom bay
+  g.box(a + 14, W02_GRADE + 38, d + 1, mid - 18, W02_GRADE + 39, d + 2, darkOak);
+  for (const ax of [a + 15, mid - 19]) {
+    g.box(ax, W02_GRADE + 33, d + 1, ax + 1, W02_GRADE + 38, d + 8, iron, 'metal_trim');
+  }
+  // C2 Support: Projecting iron tavern-pennant crossbar on 2F East gallery corner
+  g.box(b - 19, core.floor + 33, d + 13, b - 7, core.floor + 34, d + 14, iron, 'metal_trim');
+  g.box(b - 8, core.floor + 13, d + 12, b - 7, core.floor + 34, d + 13, darkOak);
+
+  // Asymmetric West covered cellar ale-cask porch (x = 4 .. a-1)
+  stampW02Plinth(g, 4, c + 34, a - 1, d - 28, canalStone, cobble);
+  for (const z of [c + 36, d - 31]) {
+    g.box(5, W02_GRADE, z, 8, W02_GRADE + 38, z + 3, darkOak);
+  }
+  g.box(5, W02_GRADE + 36, c + 34, 8, W02_GRADE + 39, d - 28, darkOak);
+  for (let j = 0; j <= 18; j += 1) {
+    const ry = W02_GRADE + 46 - Math.floor(j * 0.45);
+    g.box(a - 1 - j, ry, c + 32, a - 1 - j, ry + 1, d - 26, russetTile);
   }
 
-  // West covered cellar ale-cask ramp & woodshed (x = 4 .. a-1)
-  g.box(4, 0, c + 24, a - 1, 3, d - 20, cobble);
-  for (const z of [c + 26, c + 78, d - 22]) {
-    g.box(5, 4, z, 8, 42, z + 3, darkOak);
-  }
-  for (let j = 0; j <= 20; j += 1) {
-    const ry = 54 - Math.floor(j * 0.5);
-    g.box(a - 1 - j, ry, c + 20, a - 1 - j, ry + 2, d - 16, russetTile);
-  }
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(14, 10, c + 40 + k * 24, 6.5, 6, 8, alePlank);
-    g.box(8, 4, c + 36 + k * 24, 20, 6, c + 44 + k * 24, darkOak);
-  }
-
-  // Twin tall riverside hearth chimneys rising to y = 171
-  stampExteriorStoneChimney(g, a + 34, c, 171, canalStone, cobble, russetTile);
-  stampExteriorStoneChimney(g, b - 34, c, 165, canalStone, cobble, russetTile);
-
-  // Foaming tankard brass emblem on signboard
-  g.box(mid + 21, 29, d + 8, mid + 22, 34, d + 11, brass, 'metal_trim');
-  g.box(mid + 21, 34, d + 8, mid + 22, 35, d + 11, goldCloth);
-
-  // 1F Interior: Roaring stone hearth, L-shaped taproom bar, 4 tapped casks & tavern tables
-  g.box(mid + 12, 4, c + 5, mid + 46, 46, c + 19, canalStone);
-  g.clearBox(mid + 18, 6, c + 9, mid + 40, 24, c + 20);
-  g.box(mid + 20, 6, c + 11, mid + 38, 8, c + 16, 0xff6e1a, 'emissive_coal');
-  lathe(g, mid + 29, c + 14, [[9, 4], [14, 6], [18, 5]], iron, 'metal_trim');
-
-  g.box(mid + 18, 4, c + 52, b - 14, 20, c + 64, darkOak);
-  g.box(mid + 16, 20, c + 50, b - 12, 22, c + 66, alePlank);
-  g.box(mid + 20, 4, c + 29, mid + 72, 11, c + 39, darkOak);
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(mid + 28 + k * 18, 16, c + 34, 6, 6, 8, alePlank);
-  }
-  for (const tz of [c + 88, c + 114]) {
-    lathe(g, b - 32, tz, [[4, 5], [14, 2.5], [16, 10]], alePlank);
-    for (const s of [-12, 12]) {
-      lathe(g, b - 32 + s, tz, [[4, 3], [10, 3.5]], darkOak);
-    }
-  }
-
-  // 2F Interior: Traveler guest beds with quilted covers & parlor table
-  const f2 = core.floor + 1;
-  for (let i = 0; i < 3; i += 1) {
-    const bx = mid + 14 + i * 24;
-    g.box(bx, f2, c + 12, bx + 16, f2 + 7, c + 46, darkOak);
-    g.box(bx + 1, f2 + 7, c + 14, bx + 15, f2 + 10, c + 44, i % 2 === 0 ? burgundy : goldCloth);
-    g.box(bx + 2, f2 + 10, c + 15, bx + 14, f2 + 12, c + 22, warmStucco);
-  }
+  stampW02Chimney(g, a + 32, c, 170, canalStone, cobble, russetTile);
+  stampW02Chimney(g, b - 34, c, 159, canalStone, cobble, russetTile);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, cobble);
-  stampStripedFrontAwning(g, mid - 34, d, 47, 14, 12, burgundy, goldCloth, darkOak);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 19, 9, russetTile, darkOak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '暖炉吧台酒堂与食客雅座',
     roomB: '二层运河观景客舍',
     zoneA: [mid + 38, c + 58],
-    zoneB: [mid + 26, c + 28],
+    zoneB: [mid + 30, c + 32],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 3. c1_prem_copperanvil_blast_smithy_workshop (铜砧高炉铁匠锻造工坊) — hall=true
+// 3. c1_prem_copperanvil_blast_smithy_workshop (铜砧高炉铁匠锻造工坊) — W02 [P1] hall=true
 // ============================================================================
 export function buildCopperanvilBlastSmithyWorkshop(id, ctx = {}) {
   const a = 12;
-  const b = 184; // 172 -> inner 10.1875m
-  const c = 18;
-  const d = 160; // 142 -> inner 8.3125m
+  const b = 182; // 170 -> inner 10.0625m
+  const c = 17;
+  const d = 155; // 138 -> inner 8.0625m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 96;
-  const g = grid(244, 184, 188, PREM_VS);
+  const treads = 16;
+  const plate = 106;
+  const g = grid(238, 184, 180, PREM_VS);
 
   const basalt = paint('ashlar', 0x3b3f47);
   const sootBrick = paint('ashlar', 0x5c4740);
@@ -703,16 +1365,16 @@ export function buildCopperanvilBlastSmithyWorkshop(id, ctx = {}) {
   const ironRoof = paint('tile', 0x323842);
   const bronze = paint('metal', 0xb87a3d);
   const darkIron = paint('metal', 0x25282e);
-  const brightSteel = paint('metal', 0x9aa6b5);
-  const forgeGlass = paint('glaze', 0xff9436);
+  const forgeGlaze = paint('glaze', 0xd67c2c);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipEast1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: sootBrick,
@@ -724,85 +1386,69 @@ export function buildCopperanvilBlastSmithyWorkshop(id, ctx = {}) {
     ironMat: darkIron,
     brassMat: bronze,
     roofCoverMat: ironRoof,
-    roofOpts: { rise: 36, hip: false, kick: 0, sag: 0, over: 7 },
-    glassMat: forgeGlass,
+    roofOpts: { rise: 30, hip: false, kick: 0, sag: 0, over: 5 },
+    paneMat: forgeGlaze,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Massive East Blast-Furnace Smelter Stack (x = b+1 .. b+46, rising to y = 179) & Quenching Porch
-  g.clearBox(b - 4, 4, c + 44, b + 1, 38, c + 68);
-  g.box(b + 1, 0, c + 16, b + 46, 3, d - 12, slagTile);
-  g.box(b + 1, 4, c + 20, b + 36, 78, c + 78, basalt);
-  g.box(b + 5, 79, c + 26, b + 31, 134, c + 72, basalt);
-  g.box(b + 9, 135, c + 32, b + 27, 176, c + 66, sootBrick);
-  g.box(b + 7, 173, c + 30, b + 29, 179, c + 68, bronze, 'metal_trim');
-  g.box(b + 12, 178, c + 36, b + 24, 179, c + 62, 0xff6a14, 'emissive_coal');
-  // Blast-furnace iron banding & glowing tuyere mouth
-  for (const y of [28, 56, 98, 144]) {
-    g.box(b + 4, y, c + 25, b + 32, y + 2, c + 73, darkIron, 'metal_trim');
-  }
-  g.box(b + 12, 8, c + 77, b + 26, 22, c + 80, 0xff731c, 'emissive_coal');
+  // Massive East Blast-Furnace Smelter Stack & Wide Quench Yard (x = b+1 .. b+42, rising to y = 175)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 88, 1, charredOak, heavyPlank, darkIron);
+  stampW02Plinth(g, b + 1, c + 18, b + 42, d - 22, basalt, slagTile);
 
-  // Front-east open anvil & quench-tub yard under bronze-ribbed shed hood
-  for (const z of [c + 86, d - 14]) {
-    g.box(b + 38, 4, z, b + 42, 42, z + 4, charredOak);
-  }
-  for (let j = 0; j <= 44; j += 1) {
-    const ry = 54 - Math.floor(j * 0.3);
-    g.box(b + 1 + j, ry, c + 80, b + 1 + j, ry + 2, d - 10, ironRoof);
-  }
-  lathe(g, b + 22, c + 104, [[4, 6], [12, 6.5]], charredOak);
-  g.box(b + 14, 13, c + 100, b + 30, 18, c + 108, darkIron, 'metal_trim');
-  g.box(b + 10, 16, c + 102, b + 34, 19, c + 106, brightSteel, 'metal_trim');
+  g.box(b + 1, W02_GRADE, c + 20, b + 32, W02_GRADE + 62, c + 70, basalt);
+  g.box(b + 4, W02_GRADE + 2, c + 24, b + 28, W02_GRADE + 60, c + 66, W02_BURIED_CORE);
+  g.box(b + 1, W02_GRADE + 63, c + 20, b + 32, W02_GRADE + 64, c + 70, slagTile);
 
-  // 1F Interior: Twin forge hearth, stone water-quench trough, double anvil & weapon rack
-  g.box(mid + 14, 4, c + 6, b - 12, 42, c + 22, basalt);
-  g.box(mid + 20, 12, c + 12, b - 18, 15, c + 23, 0xff6e18, 'emissive_coal');
-  lathe(g, mid + 34, c + 56, [[4, 5.5], [11, 6]], charredOak);
-  g.box(mid + 26, 12, c + 52, mid + 42, 17, c + 60, brightSteel, 'metal_trim');
-  g.box(b - 32, 4, c + 46, b - 12, 15, c + 74, basalt);
-  g.box(b - 30, 13, c + 48, b - 14, 14, c + 72, paint('glaze', 0x3b7899));
-  g.box(mid + 16, 4, c + 92, b - 16, 20, c + 104, charredOak);
-  g.box(mid + 14, 20, c + 90, b - 14, 22, c + 106, heavyPlank);
+  g.box(b + 6, W02_GRADE + 65, c + 26, b + 27, W02_GRADE + 114, c + 64, basalt);
+  g.box(b + 9, W02_GRADE + 66, c + 30, b + 24, W02_GRADE + 112, c + 60, W02_BURIED_CORE);
+  g.box(b + 6, W02_GRADE + 115, c + 26, b + 27, W02_GRADE + 116, c + 64, slagTile);
 
-  // 2F Interior: Master smith blueprint table & tempered ingot/plate racks
-  const f2 = core.floor + 1;
-  g.box(mid + 18, f2, c + 46, b - 20, f2 + 13, c + 66, charredOak);
-  g.box(mid + 16, f2 + 13, c + 44, b - 18, f2 + 15, c + 68, heavyPlank);
-  g.box(mid + 16, f2, c + 10, b - 16, f2 + 30, c + 20, darkIron, 'metal_trim');
-  for (let col = 0; col < 4; col += 1) {
-    g.box(mid + 20 + col * 13, f2 + 8, c + 12, mid + 28 + col * 13, f2 + 13, c + 19, col % 2 ? bronze : brightSteel, 'metal_trim');
+  g.box(b + 10, W02_GRADE + 117, c + 32, b + 23, 172, c + 58, sootBrick);
+  g.box(b + 8, 173, c + 30, b + 25, 175, c + 60, bronze, 'metal_trim');
+  g.box(b + 12, 175, c + 35, b + 21, 175, c + 55, 0xff6a14, 'emissive_coal');
+
+  for (const y of [W02_GRADE + 24, W02_GRADE + 50, W02_GRADE + 92, 148]) {
+    g.box(b + 5, y, c + 25, b + 28, y + 2, c + 65, darkIron, 'metal_trim');
+  }
+  g.box(b + 11, W02_GRADE + 6, c + 69, b + 23, W02_GRADE + 18, c + 71, 0xff731c, 'emissive_coal');
+
+  for (const z of [c + 78, d - 25]) {
+    g.box(b + 37, W02_GRADE, z, b + 40, W02_GRADE + 38, z + 3, charredOak);
+  }
+  for (let j = 0; j <= 41; j += 1) {
+    const ry = W02_GRADE + 48 - Math.floor(j * 0.25);
+    g.box(b + 1 + j, ry, c + 74, b + 1 + j, ry + 1, d - 20, ironRoof);
   }
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, slagTile);
-  // Riveted bronze-and-iron industrial door hood
-  for (let j = 0; j <= 13; j += 1) {
-    const py = 48 - Math.floor(j / 3);
-    g.box(mid - 22, py, d + 1 + j, mid + 22, py + 2, d + 1 + j, j % 4 === 0 ? bronze : darkIron, 'metal_trim');
-  }
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 21, 10, ironRoof, charredOak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '高炉锻铁堂与淬火铁砧间',
     roomB: '铸甲图样室与锭材库',
-    zoneA: [mid + 34, c + 98],
-    zoneB: [mid + 32, c + 56],
+    zoneA: [mid + 34, c + 92],
+    zoneB: [mid + 32, c + 54],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 4. c1_prem_mistfen_skylight_apothecary_lab (雾沼采光百草炼金药房) — hall=false
+// 4. c1_prem_mistfen_skylight_apothecary_lab (雾沼采光百草炼金药房) — W07 [P1] hall=false
 // ============================================================================
 export function buildMistfenSkylightApothecaryLab(id, ctx = {}) {
-  const a = 26;
-  const b = 166; // 140 -> inner 8.1875m (>=7.5m)
+  const a = 28;
+  const b = 166; // 138 -> inner 8.0625m (>= 7.5m)
   const c = 16;
-  const d = 136; // 120 -> inner 6.9375m (>=6.0m)
+  const d = 142; // 126 -> inner 7.3125m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 96;
-  const g = grid(192, 164, 162, PREM_VS);
+  const treads = 16;
+  const plate = 106;
+  const g = grid(196, 174, 170, PREM_VS);
 
   const mossSlate = paint('ashlar', 0x4b5c52);
   const fenPlaster = paint('plaster', 0xcfd6c5);
@@ -814,17 +1460,17 @@ export function buildMistfenSkylightApothecaryLab(id, ctx = {}) {
   const iron = paint('metal', 0x26332e);
   const copper = paint('metal', 0xba7d49);
   const mossSilk = paint('silk', 0x3d7a54);
-  const creamSilk = paint('silk', 0xdde3cf);
   const fenGlass = paint('glaze', 0x7be0b3);
   const violetBloom = paint('glaze', 0x9b63cf);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipWest1F: true, chimneyXs: [a + 26] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'right',
     wallMat: fenPlaster,
@@ -836,64 +1482,73 @@ export function buildMistfenSkylightApothecaryLab(id, ctx = {}) {
     ironMat: iron,
     brassMat: copper,
     roofCoverMat: fenShingle,
-    roofOpts: { rise: 36, hip: true, kick: 5, sag: 0, over: 7 },
-    glassMat: fenGlass,
+    roofOpts: { rise: 34, hip: true, kick: 4, sag: 0, over: 5 },
+    paneMat: fenGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Raised Glazed Clerestory Skylight Monitor crowning the hipped roof (y = 126 .. 155)
+  // Raised Glazed Clerestory Skylight Monitor crowning the hipped roof (solid core -> lean shell!)
   const cz = Math.floor((c + d) / 2);
-  g.box(mid - 26, 122, cz - 18, mid + 26, 144, cz + 18, bogCypress);
-  for (let x = mid - 22; x <= mid + 22; x += 8) {
-    g.box(x, 126, cz - 18, x + 5, 140, cz - 17, fenGlass, 'emissive_glass');
-    g.box(x, 126, cz + 17, x + 5, 140, cz + 18, fenGlass, 'emissive_glass');
+  g.box(mid - 24, 130, cz - 16, mid + 24, 152, cz + 16, bogCypress);
+  g.box(mid - 21, 131, cz - 13, mid + 21, 150, cz + 13, W02_BURIED_CORE);
+  for (let x = mid - 20; x <= mid + 16; x += 9) {
+    g.box(x, 135, cz - 16, x + 5, 148, cz - 15, fenGlass);
+    g.box(x, 135, cz + 15, x + 5, 148, cz + 16, fenGlass);
   }
-  for (let z = cz - 16; z <= cz + 16; z += 1) {
-    const ry = 145 + Math.round(10 * (1 - Math.abs(z - cz) / 17));
-    g.box(mid - 29, ry - 2, z, mid + 29, ry, z, fenShingle);
+  for (let z = cz - 11; z <= cz + 6; z += 9) {
+    g.box(mid - 24, 135, z, mid - 23, 148, z + 5, fenGlass);
+    g.box(mid + 23, 135, z, mid + 24, 148, z + 5, fenGlass);
   }
-
-  // West bog-herb stilted drying porch (x = 4 .. a-1)
-  g.box(4, 0, c + 22, a - 1, 3, d - 18, fenTile);
-  for (const z of [c + 24, c + 62, d - 20]) {
-    g.box(5, 4, z, 8, 43, z + 3, bogCypress);
-  }
-  for (let j = 0; j <= 22; j += 1) {
-    const ry = 54 - Math.floor(j * 0.45);
-    g.box(a - 1 - j, ry, c + 18, a - 1 - j, ry + 2, d - 14, fenShingle);
-  }
-  for (let k = 0; k < 4; k += 1) {
-    const hz = c + 32 + k * 16;
-    g.box(6, 34, hz, a, 35, hz + 1, bogCypress);
-    g.box(15, 31, hz, 15, 34, hz, bogCypress);
-    g.ellipsoid(15, 29, hz, 3.5, 5, 2.5, k % 2 ? violetBloom : mossSilk);
+  for (let z = cz - 18; z <= cz + 18; z += 1) {
+    const ry = 153 + Math.round(9 * (1 - Math.abs(z - cz) / 19));
+    g.box(mid - 27, 152, z, mid + 27, ry, z, fenShingle);
   }
 
-  // Climbing fen-ivy along front corner piers
-  strand(g, [[a - 2, 4, d + 2], [a + 3, 34, d + 2], [a + 1, 68, d + 2]], mossSilk, 1.5);
-  emitterFlue(g, a + 24, c, 150, mossSlate, fenTile, copper);
-
-  // 1F Interior: Copper alembic distillation bench & glowing reagent wall
-  g.box(a + 12, 4, c + 44, mid - 12, 19, c + 58, bogCypress);
-  g.box(a + 10, 19, c + 42, mid - 10, 21, c + 60, plank);
-  lathe(g, a + 22, c + 50, [[22, 4.5], [27, 6], [32, 2.5]], copper, 'metal_trim');
-  lathe(g, a + 36, c + 50, [[22, 3.5], [28, 4.5], [31, 2]], fenGlass, 'emissive_glass');
-  strand(g, [[a + 22, 32, c + 50], [a + 29, 35, c + 50], [a + 36, 31, c + 50]], copper, 1, 'metal_trim');
-  g.box(a + 12, 4, c + 8, mid + 6, 38, c + 16, bogCypress);
-  for (let col = 0; col < 5; col += 1) {
-    lathe(g, a + 18 + col * 11, c + 13, [[16, 2], [20, 3], [23, 1.5]], col % 2 ? fenGlass : violetBloom, 'emissive_glass');
+  // Asymmetric West stilted bog-herb drying porch & recessed side door (x = 4 .. a-1, z = c+28 .. d-24 -> plan < 0.88!)
+  stampW02PaneledSideDoor(g, a, W02_GRADE, c + 60, -1, bogCypress, plank, copper);
+  stampW02Plinth(g, 4, c + 28, a - 1, d - 24, mossSlate, fenTile);
+  for (const z of [c + 30, c + 62, d - 27]) {
+    g.box(5, W02_GRADE, z, 8, W02_GRADE + 38, z + 3, bogCypress);
+  }
+  g.box(5, W02_GRADE + 36, c + 28, 8, W02_GRADE + 39, d - 24, bogCypress);
+  for (let j = 0; j <= 24; j += 1) {
+    const ry = W02_GRADE + 48 - Math.floor(j * 0.42);
+    g.box(a - 1 - j, ry, c + 26, a - 1 - j, ry + 1, d - 22, fenShingle);
+  }
+  for (let k = 0; k < 3; k += 1) {
+    const hz = c + 40 + k * 18;
+    g.box(8, W02_GRADE + 33, hz, a - 1, W02_GRADE + 34, hz + 1, bogCypress);
+    g.box(14, W02_GRADE + 25, hz - 1, 18, W02_GRADE + 32, hz + 2, k % 2 ? violetBloom : mossSilk);
   }
 
-  // 2F Interior: Skylight herb-drying frames & grimoire lectern
-  const f2 = core.floor + 1;
-  g.box(a + 14, f2, c + 36, mid - 8, f2 + 13, c + 54, bogCypress);
-  g.box(a + 12, f2 + 13, c + 34, mid - 6, f2 + 15, c + 56, plank);
-  g.box(a + 18, f2 + 16, c + 42, a + 28, f2 + 18, c + 48, creamSilk);
+  // Asymmetric East Front herb-mortar apothecary display plinth
+  stampW02Plinth(g, mid + 24, d + 1, b - 8, d + 9, mossSlate, fenTile);
+  g.box(mid + 26, W02_GRADE, d + 2, b - 10, W02_GRADE + 8, d + 8, bogCypress);
+
+  stampW02Chimney(g, a + 26, c, 160, mossSlate, fenTile, copper);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: mossSlate,
+    timberMat: bogCypress,
+    groundTileMat: fenTile,
+    metalMat: copper,
+    downspoutX: b - 22,
+    chimneyXs: [a + 26],
+    skipWestButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, fenTile);
-  stampStripedFrontAwning(g, mid, d, 48, 20, 12, mossSilk, creamSilk, bogCypress);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, fenShingle, bogCypress);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -901,24 +1556,22 @@ export function buildMistfenSkylightApothecaryLab(id, ctx = {}) {
     roomB: '采光天窗晒药阁',
     zoneA: [a + 26, c + 50],
     zoneB: [a + 24, c + 44],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
-function emitterFlue(g, cx, c, topY, stoneMat, baseMat, capMat) {
-  stampExteriorStoneChimney(g, cx, c, topY, stoneMat, baseMat, capMat);
-}
-
 // ============================================================================
-// 5. c1_prem_sunmeadow_walled_courtyard_cottage (晴野青砖合院静居小筑) — hall=false
+// 5. c1_prem_sunmeadow_walled_courtyard_cottage (晴野青砖合院静居小筑) — W07 [P1] hall=false
 // ============================================================================
 export function buildSunmeadowWalledCourtyardCottage(id, ctx = {}) {
   const a = 14;
-  const b = 150; // 136 -> inner 7.9375m
-  const c = 14;
-  const d = 128; // 114 -> inner 6.5625m
+  const b = 150; // 136 -> inner 7.9375m (>= 7.5m)
+  const c = 15;
+  const d = 131; // 116 -> inner 6.6875m (120..131 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 95;
-  const g = grid(168, 144, 178, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(176, 162, 178, PREM_VS);
 
   const blueBrick = paint('ashlar', 0x626b75);
   const warmLime = paint('plaster', 0xebe3d3);
@@ -929,17 +1582,18 @@ export function buildSunmeadowWalledCourtyardCottage(id, ctx = {}) {
   const shutter = paint('timber', 0x4b6e53);
   const iron = paint('metal', 0x333840);
   const brass = paint('metal', 0xd6a64b);
-  const quiltSage = paint('silk', 0x5c8566);
   const blossom = paint('glaze', 0xe87a64);
   const foliage = paint('silk', 0x487a42);
+  const warmPane = paint('glaze', 0xe3c384);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { chimneyXs: [b - 24] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: warmLime,
@@ -951,52 +1605,58 @@ export function buildSunmeadowWalledCourtyardCottage(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: terracotta,
-    roofOpts: { rise: 36, hip: true, kick: 4, sag: 0, over: 7 },
+    roofOpts: { rise: 34, hip: true, kick: 4, sag: 0, over: 5 },
+    paneMat: warmPane,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Enclosed Front Walled Garden Courtyard (z = d+1 .. d+38) with wide open central gateway
-  g.box(a - 2, 0, d + 1, b + 2, 3, d + 38, courtyardTile);
-  // Left & right low courtyard brick walls with terracotta coping
-  g.box(a - 2, 4, d + 1, a + 2, 24, d + 38, blueBrick);
-  g.box(a - 3, 25, d + 1, a + 3, 27, d + 39, terracotta);
-  g.box(b - 2, 4, d + 1, b + 2, 24, d + 38, blueBrick);
-  g.box(b - 3, 25, d + 1, b + 3, 27, d + 39, terracotta);
-  // Front wall split cleanly outside mid +/- 18 so entrance corridor is 100% unobstructed
-  g.box(a - 2, 4, d + 34, mid - 19, 24, d + 38, blueBrick);
-  g.box(a - 3, 25, d + 33, mid - 18, 27, d + 39, terracotta);
-  g.box(mid + 19, 4, d + 34, b + 2, 24, d + 38, blueBrick);
-  g.box(mid + 18, 25, d + 33, b + 3, 27, d + 39, terracotta);
-  // Overhead timber garden gate arch spanning at z = d+35..d+38 (well clear of d-6..d+3 check & y >= 44)
+  // Stepped Asymmetric Front Blue-Brick Walled Garden Courtyard (West setback a+8..mid-19, East court mid+19..b+8 -> plan <= 0.88!)
+  stampW02Plinth(g, a + 8, d + 1, b + 8, d + 34, blueBrick, courtyardTile);
+  // West low garden wall (z = d+1 .. d+34 at x = a+8..a+11) + East extended garden wall (x = b+5..b+8)
+  g.box(a + 8, W02_GRADE, d + 1, a + 11, W02_GRADE + 18, d + 34, blueBrick);
+  g.box(a + 7, W02_GRADE + 19, d + 1, a + 12, W02_GRADE + 21, d + 35, terracotta);
+  g.box(b + 5, W02_GRADE, d + 1, b + 8, W02_GRADE + 18, d + 34, blueBrick);
+  g.box(b + 4, W02_GRADE + 19, d + 1, b + 9, W02_GRADE + 21, d + 35, terracotta);
+  // Split front courtyard screen walls outside mid +/- 18 (doorway axis 100% unobstructed!)
+  g.box(a + 8, W02_GRADE, d + 31, mid - 19, W02_GRADE + 18, d + 34, blueBrick);
+  g.box(a + 7, W02_GRADE + 19, d + 30, mid - 18, W02_GRADE + 21, d + 35, terracotta);
+  g.box(mid + 19, W02_GRADE, d + 31, b + 8, W02_GRADE + 18, d + 34, blueBrick);
+  g.box(mid + 18, W02_GRADE + 19, d + 30, b + 9, W02_GRADE + 21, d + 35, terracotta);
+  // Overhead tiled garden gatehouse portal at z = d+31..d+34
   for (const s of [-19, 19]) {
-    g.box(mid + s - 1, 4, d + 34, mid + s + 1, 46, d + 38, chestnut);
+    g.box(mid + s - 1, W02_GRADE, d + 31, mid + s + 1, W02_GRADE + 42, d + 34, chestnut);
   }
-  g.box(mid - 22, 45, d + 33, mid + 22, 49, d + 39, terracotta);
+  g.box(mid - 22, W02_GRADE + 41, d + 29, mid + 22, W02_GRADE + 45, d + 36, terracotta);
 
-  // Courtyard stone wellhead/birdbath & blooming garden beds
-  lathe(g, b - 24, d + 20, [[4, 8], [13, 8.5], [14, 7]], blueBrick);
-  g.box(a + 6, 4, d + 14, a + 26, 10, d + 30, chestnut);
-  g.box(a + 8, 10, d + 16, a + 24, 13, d + 28, foliage);
-  g.ellipsoid(a + 14, 15, d + 20, 3, 2, 3, blossom);
-  g.ellipsoid(a + 20, 15, d + 24, 3, 2, 3, blossom);
+  // Courtyard stone wellhead & raised flowerbed
+  g.box(b - 22, W02_GRADE, d + 13, b - 10, W02_GRADE + 10, d + 25, blueBrick);
+  g.box(a + 14, W02_GRADE, d + 12, a + 32, W02_GRADE + 6, d + 26, chestnut);
+  g.box(a + 16, W02_GRADE + 6, d + 14, a + 30, W02_GRADE + 9, d + 24, foliage);
+  g.box(a + 19, W02_GRADE + 9, d + 17, a + 27, W02_GRADE + 11, d + 21, blossom);
 
-  stampExteriorStoneChimney(g, b - 26, c, 140, blueBrick, courtyardTile, terracotta);
-
-  // 1F Interior: Domestic tea-table, cushions & hearthside bookshelf
-  g.box(mid + 16, 4, c + 40, b - 16, 15, c + 58, chestnut);
-  g.box(mid + 14, 15, c + 38, b - 14, 17, c + 60, floorWood);
-  lathe(g, mid + 26, c + 49, [[18, 2.5], [22, 3.5], [24, 1.5]], blossom);
-  g.box(mid + 16, 4, c + 8, b - 14, 36, c + 16, chestnut);
-
-  // 2F Interior: Quiet residential canopy headboard bed & linen chest
-  const f2 = core.floor + 1;
-  g.box(mid + 12, f2, c + 14, b - 14, f2 + 8, c + 52, chestnut);
-  g.box(mid + 14, f2 + 8, c + 16, b - 16, f2 + 11, c + 50, quiltSage);
-  g.box(mid + 12, f2 + 8, c + 14, b - 14, f2 + 24, c + 17, chestnut);
+  stampW02Chimney(g, b - 24, c, 154, blueBrick, courtyardTile, terracotta);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: blueBrick,
+    timberMat: chestnut,
+    groundTileMat: courtyardTile,
+    metalMat: iron,
+    downspoutX: a + 22,
+    chimneyXs: [b - 24],
+    skipFrontButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, courtyardTile);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -1004,21 +1664,22 @@ export function buildSunmeadowWalledCourtyardCottage(id, ctx = {}) {
     roomB: '静居卧房与织布书阁',
     zoneA: [mid + 26, c + 49],
     zoneB: [mid + 26, c + 32],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 6. c1_prem_greyharbor_teak_fish_warehouse (灰港柚木海产盐藏大货仓) — hall=false
-//    Upgraded in V3 from legacy 0.015m diorama to full 0.0625m 2-story harbor warehouse!
+// 6. c1_prem_greyharbor_teak_fish_warehouse (灰港柚木海产盐藏大货仓) — W02 [P1] hall=false
 // ============================================================================
 export function buildGreyharborTeakFishWarehouse(id, ctx = {}) {
   const a = 14;
-  const b = 176; // 162 -> inner 9.5625m
+  const b = 166; // 152 -> inner 8.9375m
   const c = 16;
-  const d = 148; // 132 -> inner 7.6875m
+  const d = 142; // 126 -> inner 7.3125m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 98;
-  const g = grid(224, 156, 182, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(214, 162, 174, PREM_VS);
 
   const quayGranite = paint('ashlar', 0x4a525c);
   const oiledTeak = paint('timber', 0x6e4b30);
@@ -1029,18 +1690,17 @@ export function buildGreyharborTeakFishWarehouse(id, ctx = {}) {
   const seaShutter = paint('timber', 0x2f5466);
   const iron = paint('metal', 0x272c33);
   const brass = paint('metal', 0xd19c3e);
-  const sailCanvas = paint('silk', 0xded8c8);
-  const navyStripe = paint('silk', 0x2c4b6e);
   const saltCrystal = paint('plaster', 0xebeef2);
-  const seaGlass = paint('glaze', 0x8ac4d6);
+  const seaGlass = paint('glaze', 0x7db3c4);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipEast1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 17,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: oiledTeak,
@@ -1052,82 +1712,69 @@ export function buildGreyharborTeakFishWarehouse(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: harborSlate,
-    roofOpts: { rise: 42, hip: false, kick: 0, sag: 2, over: 7 },
-    glassMat: seaGlass,
+    roofOpts: { rise: 34, hip: false, kick: 0, sag: 0, over: 5 },
+    paneMat: seaGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // 2F Harbor Cargo Lucarne & Projecting Timber Hoist Jib-Beam over East Front Bay
-  const hoistX = mid + 38;
-  g.box(hoistX - 2, plate + 12, d - 12, hoistX + 2, plate + 16, d + 18, tarredBeam);
-  strand(g, [[hoistX, plate + 2, d + 1], [hoistX, plate + 13, d + 14]], tarredBeam, 1);
-  // Rope hoist line descending to suspended salt-fish barrel crate anchored onto front quay apron
-  g.box(hoistX - 10, 0, d + 1, hoistX + 12, 3, d + 20, quayFlag);
-  strand(g, [[hoistX, plate + 12, d + 16], [hoistX, 22, d + 16]], iron, 0, 'metal_trim');
-  lathe(g, hoistX, d + 16, [[4, 6.5], [13, 8], [21, 6.5]], saltPlank);
+  // 2F Harbor Cargo Lucarne Hood & Projecting Timber Hoist Jib-Beam over East Front Quay
+  const hoistX = mid + 34;
+  g.box(hoistX - 10, plate + 1, d - 16, hoistX + 10, plate + 18, d + 2, oiledTeak);
+  for (let z = d - 18; z <= d + 5; z += 1) {
+    for (let dx = -12; dx <= 12; dx += 1) {
+      const ry = plate + 24 - Math.floor(Math.abs(dx) * 0.5);
+      g.box(hoistX + dx, ry - 1, z, hoistX + dx, ry, z, harborSlate);
+    }
+  }
+  g.box(hoistX - 2, plate + 13, d - 6, hoistX + 2, plate + 16, d + 16, tarredBeam);
+  stampW02Plinth(g, hoistX - 9, d + 1, hoistX + 9, d + 17, quayGranite, quayFlag);
+  g.box(hoistX, W02_GRADE + 18, d + 13, hoistX, plate + 12, d + 13, iron, 'metal_trim');
+  g.box(hoistX - 5, W02_GRADE + 4, d + 8, hoistX + 5, W02_GRADE + 17, d + 17, saltPlank);
+  g.box(hoistX - 5, W02_GRADE, d + 10, hoistX + 5, W02_GRADE + 4, d + 15, tarredBeam);
 
-  // East covered salt-curing & fish-rack annex (x = b+1 .. b+34)
-  g.clearBox(b - 4, 4, c + 48, b + 1, 38, c + 72);
-  g.box(b + 1, 0, c + 20, b + 34, 3, d - 16, quayFlag);
-  for (const z of [c + 22, c + 68, d - 18]) {
-    g.box(b + 30, 4, z, b + 33, 44, z + 3, tarredBeam);
+  // Asymmetric Recessed East salt-curing annex (x = b+1 .. b+30, z = c+32 .. d-26 -> plan < 0.85!)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 58, 1, tarredBeam, saltPlank, iron);
+  stampW02Plinth(g, b + 1, c + 32, b + 30, d - 26, quayGranite, quayFlag);
+  for (const z of [c + 34, d - 29]) {
+    g.box(b + 26, W02_GRADE, z, b + 29, W02_GRADE + 40, z + 3, tarredBeam);
   }
-  for (let j = 0; j <= 35; j += 1) {
-    const ry = 56 - Math.floor(j * 0.36);
-    g.box(b + 1 + j, ry, c + 16, b + 1 + j, ry + 2, d - 12, harborSlate);
+  g.box(b + 25, W02_GRADE + 38, c + 32, b + 29, W02_GRADE + 41, d - 26, tarredBeam);
+  for (let j = 0; j <= 31; j += 1) {
+    const ry = W02_GRADE + 50 - Math.floor(j * 0.36);
+    g.box(b + 1 + j, ry, c + 30, b + 1 + j, ry + 1, d - 24, harborSlate);
   }
-  // Stone brine vat heaped with white sea-salt crystals + fish-drying rack
-  g.box(b + 8, 4, c + 30, b + 26, 15, c + 54, quayGranite);
-  g.box(b + 10, 14, c + 32, b + 24, 17, c + 52, saltCrystal);
-  g.box(b + 10, 4, c + 74, b + 12, 34, c + 102, tarredBeam);
-  for (let z = c + 78; z <= c + 98; z += 6) {
-    g.ellipsoid(b + 11, 24, z, 2, 5, 1.5, brass, 'metal_trim');
-  }
-
-  // 1F Interior: Brine-salting stone vats, stacked herring barrels & harbor tally counter
-  g.box(mid + 16, 4, c + 10, b - 14, 16, c + 30, quayGranite);
-  g.box(mid + 18, 15, c + 12, b - 16, 18, c + 28, saltCrystal);
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, mid + 24 + k * 16, c + 52, [[4, 6], [11, 7.5], [18, 6]], saltPlank);
-  }
-  g.box(mid + 18, 4, c + 84, b - 18, 19, c + 96, tarredBeam);
-  g.box(mid + 16, 19, c + 82, b - 16, 21, c + 98, saltPlank);
-
-  // 2F Interior: Rope-and-net loft & stacked cargo crates
-  const f2 = core.floor + 1;
-  for (let k = 0; k < 3; k += 1) {
-    g.box(mid + 16 + k * 18, f2, c + 16, mid + 30 + k * 18, f2 + 14, c + 30, saltPlank);
-  }
-  g.box(mid + 19, f2, c + 57, mid + 21, f2 + 25, c + 59, tarredBeam);
-  g.box(mid + 43, f2, c + 57, mid + 45, f2 + 25, c + 59, tarredBeam);
-  g.box(mid + 19, f2 + 24, c + 57, mid + 45, f2 + 25, c + 59, tarredBeam);
-  drape(g, 24, 18, (u, v) => [mid + 20 + u, f2 + 24 - v, c + 58 + Math.round(Math.sin(u * 0.4))], sailCanvas);
+  g.box(b + 7, W02_GRADE, c + 42, b + 23, W02_GRADE + 10, c + 66, quayGranite);
+  g.box(b + 9, W02_GRADE + 9, c + 44, b + 21, W02_GRADE + 12, c + 64, saltCrystal);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, quayFlag);
-  stampStripedFrontAwning(g, mid - 4, d, 48, 20, 12, navyStripe, sailCanvas, tarredBeam);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, harborSlate, tarredBeam);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '柚木盐藏鱼仓与过磅台',
     roomB: '二层吊装缆网货阁',
-    zoneA: [mid + 34, c + 90],
-    zoneB: [mid + 32, c + 24],
+    zoneA: [mid + 30, c + 84],
+    zoneB: [mid + 28, c + 32],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 7. c1_prem_royal_road_coaching_inn_yard (王家大道马厩四合驿栈) — hall=true
+// 7. c1_prem_royal_road_coaching_inn_yard (王家大道马厩四合驿栈) — W02 [P0+G] hall=true
 // ============================================================================
 export function buildRoyalRoadCoachingInnYard(id, ctx = {}) {
   const a = 12;
-  const b = 206; // 194 -> inner 11.5625m
-  const c = 16;
-  const d = 168; // 152 -> inner 8.9375m
+  const b = 188; // 176 -> inner 10.4375m
+  const c = 15;
+  const d = 155; // 140 -> inner 8.1875m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 103;
-  const g = grid(254, 174, 202, PREM_VS);
+  const treads = 17;
+  const plate = 111;
+  const g = grid(238, 174, 184, PREM_VS);
 
   const sandstone = paint('ashlar', 0x87755f);
   const ochrePlaster = paint('plaster', 0xe3cfad);
@@ -1139,16 +1786,15 @@ export function buildRoyalRoadCoachingInnYard(id, ctx = {}) {
   const iron = paint('metal', 0x2b2e33);
   const brass = paint('metal', 0xdea945);
   const hayGold = paint('thatch', 0xd4aa50);
-  const crimson = paint('silk', 0x993329);
-  const buff = paint('silk', 0xebe0c5);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipEast1F: true, chimneyXs: [mid + 30] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 18,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: ochrePlaster,
@@ -1160,70 +1806,55 @@ export function buildRoyalRoadCoachingInnYard(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: innRoof,
-    roofOpts: { rise: 38, hip: true, kick: 3, sag: 0, over: 8 },
+    roofOpts: { rise: 32, hip: false, kick: 2, sag: 0, over: 5 },
+    throughGlass: true, // G: Real cut-through openings for runtime glassPanes!
+    windowOpts,
   });
 
-  // East Covered Coaching-Horse Stable Wing & Hay Arcade (x = b+1 .. b+38)
-  g.clearBox(b - 4, 4, c + 56, b + 1, 38, c + 80);
-  g.box(b + 1, 0, c + 16, b + 38, 3, d - 10, yardCobble);
-  for (const z of [c + 18, c + 64, c + 108, d - 12]) {
-    g.box(b + 33, 4, z, b + 37, 48, z + 4, postOak);
-    g.box(b + 1, 4, z, b + 32, 20, z + 2, innPlank);
+  // East Covered Coaching-Horse Stable Wing & Hay Arcade (x = b+1 .. b+36, closed oak stable door)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 66, 1, postOak, innPlank, iron);
+  stampW02Plinth(g, b + 1, c + 28, b + 36, d - 20, sandstone, yardCobble);
+  for (const z of [c + 30, c + 76, d - 23]) {
+    g.box(b + 32, W02_GRADE, z, b + 35, W02_GRADE + 42, z + 3, postOak);
+    g.box(b + 1, W02_GRADE, z, b + 31, W02_GRADE + 16, z + 2, innPlank);
   }
-  for (let j = 0; j <= 39; j += 1) {
-    const ry = 62 - Math.floor(j * 0.36);
-    g.box(b + 1 + j, ry, c + 12, b + 1 + j, ry + 2, d - 6, innRoof);
+  g.box(b + 31, W02_GRADE + 40, c + 28, b + 35, W02_GRADE + 43, d - 20, postOak);
+  for (let j = 0; j <= 37; j += 1) {
+    const ry = W02_GRADE + 54 - Math.floor(j * 0.36);
+    g.box(b + 1 + j, ry, c + 26, b + 1 + j, ry + 1, d - 18, innRoof);
   }
-  // Water trough & stacked hay bales inside stable stalls
-  g.box(b + 12, 4, c + 28, b + 28, 12, c + 48, postOak);
-  g.box(b + 14, 11, c + 30, b + 26, 12, c + 46, paint('glaze', 0x4f91b5));
-  g.box(b + 10, 4, c + 74, b + 28, 16, c + 96, hayGold);
+  g.box(b + 10, W02_GRADE, c + 86, b + 26, W02_GRADE + 11, c + 106, hayGold);
 
-  stampExteriorStoneChimney(g, mid + 32, c, 168, sandstone, yardCobble, innRoof);
-
-  // 1F Interior: Grand travelers' dining hall, roasting hearth & innkeeper registration counter
-  g.box(mid + 18, 4, c + 6, mid + 54, 48, c + 20, sandstone);
-  g.clearBox(mid + 24, 6, c + 10, mid + 48, 24, c + 21);
-  g.box(mid + 26, 6, c + 12, mid + 46, 8, c + 17, 0xff731c, 'emissive_coal');
-  g.box(mid + 18, 4, c + 48, b - 18, 16, c + 70, postOak);
-  g.box(mid + 16, 16, c + 46, b - 16, 18, c + 72, innPlank);
-  g.box(mid + 22, 4, c + 104, b - 18, 20, c + 116, postOak);
-  g.box(mid + 20, 20, c + 102, b - 16, 22, c + 118, innPlank);
-
-  // 2F Interior: Four coaching dormitory beds & timber privacy screens
-  const f2 = core.floor + 1;
-  for (let i = 0; i < 3; i += 1) {
-    const bx = mid + 14 + i * 26;
-    g.box(bx, f2, c + 14, bx + 16, f2 + 7, c + 48, postOak);
-    g.box(bx + 1, f2 + 7, c + 16, bx + 15, f2 + 10, c + 46, i % 2 ? crimson : buff);
-  }
+  stampW02Chimney(g, mid + 30, c, 166, sandstone, yardCobble, innRoof);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, yardCobble);
-  stampStripedFrontAwning(g, mid, d, 50, 26, 15, crimson, buff, postOak);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 44, 24, 11, innRoof, postOak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '驿栈大堂与行商餐席',
     roomB: '二层行旅通铺客舍',
-    zoneA: [mid + 42, c + 110],
-    zoneB: [mid + 30, c + 30],
+    zoneA: [mid + 38, c + 96],
+    zoneB: [mid + 30, c + 36],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 8. c1_prem_karst_wharf_subterranean_post (暗河石阶矿灯商贸栈房) — hall=false
+// 8. c1_prem_karst_wharf_subterranean_post (暗河石阶矿灯商贸栈房) — W07 [P1] hall=false
 // ============================================================================
 export function buildKarstWharfSubterraneanPost(id, ctx = {}) {
   const a = 14;
   const b = 166; // 152 -> inner 8.9375m
-  const c = 14;
-  const d = 130; // 116 -> inner 6.6875m
+  const c = 15;
+  const d = 131; // 116 -> inner 6.6875m (120..131 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 95;
-  const g = grid(218, 142, 156, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(218, 164, 158, PREM_VS);
 
   const karstRock = paint('ashlar', 0x454b54);
   const dampAshlar = paint('ashlar', 0x5c646e);
@@ -1233,16 +1864,16 @@ export function buildKarstWharfSubterraneanPost(id, ctx = {}) {
   const cavernSlate = paint('tile', 0x36404a);
   const bronze = paint('metal', 0xc49245);
   const darkIron = paint('metal', 0x262a30);
-  const amberLamp = paint('glaze', 0xffbf47);
-  const crystalCyan = paint('glaze', 0x59d4c8);
+  const amberPane = paint('glaze', 0xd9a248);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipEast1F: true, chimneyXs: [a + 28] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: dampAshlar,
@@ -1254,74 +1885,78 @@ export function buildKarstWharfSubterraneanPost(id, ctx = {}) {
     ironMat: darkIron,
     brassMat: bronze,
     roofCoverMat: cavernSlate,
-    roofOpts: { rise: 28, hip: true, kick: 0, sag: 0, over: 6 },
-    glassMat: amberLamp,
+    roofOpts: { rise: 28, hip: true, kick: 0, sag: 0, over: 5 },
+    paneMat: amberPane,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Rooftop Subterranean Brass Miner-Beacon Lantern Cupola (y = 120 .. 138)
+  // Rooftop Subterranean Brass Miner-Beacon Lantern Cupola (y = 130 .. 154)
   const cz = Math.floor((c + d) / 2);
-  g.box(mid - 10, 118, cz - 10, mid + 10, 128, cz + 10, bronze, 'metal_trim');
-  g.box(mid - 7, 124, cz - 10, mid + 7, 131, cz + 10, amberLamp, 'emissive_lamp');
-  g.box(mid - 12, 132, cz - 12, mid + 12, 135, cz + 12, cavernSlate);
-  lathe(g, mid, cz, [[135, 4], [139, 1]], bronze, 'metal_trim');
+  g.box(mid - 10, 130, cz - 10, mid + 10, 140, cz + 10, bronze, 'metal_trim');
+  g.box(mid - 7, 136, cz - 10, mid + 7, 144, cz + 10, 0xffbf47, 'emissive_lamp');
+  g.box(mid - 12, 145, cz - 12, mid + 12, 148, cz + 12, cavernSlate);
+  g.box(mid - 3, 149, cz - 3, mid + 3, 154, cz + 3, bronze, 'metal_trim');
 
-  // East Stepped Karst Subterranean Wharf Mooring Pier & Miner-Lamp Davit (x = b+1 .. b+42)
-  g.clearBox(b - 4, 4, c + 44, b + 1, 38, c + 66);
-  g.box(b + 1, 0, c + 12, b + 42, 3, d - 8, karstFlag);
-  g.box(b + 1, 4, c + 16, b + 28, 7, d - 12, wharfPlank);
-  for (const z of [c + 18, d - 14]) {
-    lathe(g, b + 36, z, [[4, 4], [12, 3], [15, 5]], darkIron, 'metal_trim');
+  // East Recessed Stepped Karst Subterranean Wharf Pier & Miner-Lamp Davit (x = b+1 .. b+38, z = c+24 .. d-18 -> plan < 0.86!)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 56, 1, ironwood, wharfPlank, darkIron);
+  stampW02Plinth(g, b + 1, c + 24, b + 38, d - 18, karstRock, karstFlag);
+  g.box(b + 1, W02_GRADE, c + 26, b + 26, W02_GRADE + 4, d - 20, wharfPlank);
+  for (const z of [c + 28, d - 22]) {
+    g.box(b + 31, W02_GRADE, z - 2, b + 36, W02_GRADE + 10, z + 2, darkIron, 'metal_trim');
   }
-  // Miner's lamp crane post & glowing crystal ore crates on wharf
-  g.box(b + 22, 8, d - 20, b + 25, 48, d - 17, ironwood);
-  g.box(b + 22, 46, d - 20, b + 34, 48, d - 17, ironwood);
-  g.box(b + 31, 36, d - 21, b + 35, 43, d - 16, amberLamp, 'emissive_lamp');
-  strand(g, [[b + 33, 43, d - 18], [b + 33, 46, d - 18]], darkIron, 0, 'metal_trim');
-  g.box(b + 8, 8, c + 26, b + 22, 18, c + 42, ironwood);
-  g.ellipsoid(b + 15, 20, c + 34, 4, 3, 4, crystalCyan, 'emissive_glass');
+  g.box(b + 20, W02_GRADE + 4, d - 28, b + 23, W02_GRADE + 44, d - 25, ironwood);
+  g.box(b + 20, W02_GRADE + 42, d - 28, b + 33, W02_GRADE + 44, d - 25, ironwood);
+  g.box(b + 29, W02_GRADE + 32, d - 29, b + 33, W02_GRADE + 39, d - 24, 0xffbf47, 'emissive_lamp');
+  g.box(b + 31, W02_GRADE + 39, d - 27, b + 31, W02_GRADE + 42, d - 26, darkIron, 'metal_trim');
 
-  // 1F Interior: Subterranean ore-assay counter, brass scales & waterproof cargo crates
-  g.box(mid + 18, 4, c + 54, b - 14, 19, c + 66, ironwood);
-  g.box(mid + 16, 19, c + 52, b - 12, 21, c + 68, wharfPlank);
-  g.box(mid + 24, 22, c + 57, mid + 32, 26, c + 62, bronze, 'metal_trim');
-  for (let k = 0; k < 3; k += 1) {
-    g.box(mid + 18 + k * 16, 4, c + 12, mid + 30 + k * 16, 16, c + 24, ironwood);
-  }
-
-  // 2F Interior: Underground chart table & expedition bunks
-  const f2 = core.floor + 1;
-  g.box(mid + 18, f2, c + 40, b - 20, f2 + 13, c + 58, ironwood);
-  g.box(mid + 16, f2 + 13, c + 38, b - 18, f2 + 15, c + 60, wharfPlank);
-  lathe(g, mid + 28, c + 48, [[f2 + 16, 3], [f2 + 21, 1.5], [f2 + 24, 3.5]], bronze, 'metal_trim');
+  // Rear subterranean air-vent flue chimney + 4-facade karst buttresses & downspout
+  stampW02Chimney(g, a + 28, c, 148, karstRock, karstFlag, bronze);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: karstRock,
+    timberMat: ironwood,
+    groundTileMat: karstFlag,
+    metalMat: darkIron,
+    downspoutX: b - 24,
+    chimneyXs: [a + 28],
+    skipEastButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, karstFlag);
-  for (let j = 0; j <= 11; j += 1) {
-    g.box(mid - 20, 47 - Math.floor(j / 3), d + 1 + j, mid + 20, 49 - Math.floor(j / 3), d + 1 + j, cavernSlate);
-  }
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, cavernSlate, ironwood);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '暗河矿灯货栈与验矿柜',
     roomB: '二层地脉海图室',
-    zoneA: [mid + 32, c + 60],
-    zoneB: [mid + 30, c + 48],
+    zoneA: [mid + 32, c + 59],
+    zoneB: [mid + 30, c + 47],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 9. c1_prem_emeraldbough_silk_florist_pavilion (翠环曲木花艺锦衣雅轩) — hall=false
+// 9. c1_prem_emeraldbough_silk_florist_pavilion (翠环曲木花艺锦衣雅轩) — W02 [P1+C] hall=false
 // ============================================================================
 export function buildEmeraldboughSilkFloristPavilion(id, ctx = {}) {
-  const a = 28;
-  const b = 184; // 156 -> inner 9.1875m
+  const a = 26;
+  const b = 172; // 146 -> inner 8.5625m
   const c = 16;
-  const d = 140; // 124 -> inner 7.1875m
+  const d = 142; // 126 -> inner 7.3125m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 97;
-  const g = grid(214, 170, 172, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(196, 178, 168, PREM_VS);
 
   const mossAshlar = paint('ashlar', 0x677564);
   const ivoryLime = paint('plaster', 0xf0eadb);
@@ -1331,18 +1966,18 @@ export function buildEmeraldboughSilkFloristPavilion(id, ctx = {}) {
   const celadonRoof = paint('tile', 0x2f755e);
   const shutter = paint('timber', 0x367358);
   const bronze = paint('metal', 0xdba84b);
-  const jadeSilk = paint('silk', 0x3b8f6e);
-  const roseSilk = paint('silk', 0xd65678);
-  const creamSilk = paint('silk', 0xf5efe0);
-  const aquaGlass = paint('glaze', 0x9ce3d8);
+  const jadeFoliage = paint('silk', 0x3b8f6e);
+  const roseBloom = paint('glaze', 0xd65678);
+  const aquaGlass = paint('glaze', 0x8ccfc4);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipWest1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'right',
     wallMat: ivoryLime,
@@ -1354,76 +1989,65 @@ export function buildEmeraldboughSilkFloristPavilion(id, ctx = {}) {
     ironMat: bronze,
     brassMat: bronze,
     roofCoverMat: celadonRoof,
-    roofOpts: { rise: 42, hip: true, kick: 8, sag: 0, over: 8 },
-    glassMat: aquaGlass,
-    showcase1F: true,
+    roofOpts: { rise: 34, hip: true, kick: 5, sag: 0, over: 5 },
+    paneMat: aquaGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Gilded Lotus Finial crowning the curved pagoda-hip roof (y -> 165)
   const cz = Math.floor((c + d) / 2);
-  lathe(g, mid, cz, [[139, 7], [146, 4], [153, 5.5], [160, 2.5], [165, 0.8]], bronze, 'metal_trim');
+  g.box(mid - 5, 141, cz - 5, mid + 5, 149, cz + 5, celadonRoof);
+  g.box(mid - 3, 150, cz - 3, mid + 3, 159, cz + 3, bronze, 'metal_trim');
+  g.box(mid - 1, 160, cz - 1, mid + 1, 168, cz + 1, bronze, 'metal_trim');
 
-  // West Bentwood Floral Pergola Wing (x = 6 .. a-1)
-  g.box(6, 0, c + 20, a - 1, 3, d - 16, jadeTile);
-  for (const z of [c + 24, c + 62, d - 20]) {
-    strand(g, [[8, 4, z], [8, 38, z], [a - 1, 48, z]], bentwood, 1.6);
+  stampW02Plinth(g, 6, c + 24, a - 1, d - 18, mossAshlar, jadeTile);
+  for (const z of [c + 26, c + 64, d - 21]) {
+    g.box(7, W02_GRADE, z, 10, W02_GRADE + 38, z + 3, bentwood);
+    g.box(10, W02_GRADE + 36, z, a - 1, W02_GRADE + 38, z + 2, bentwood);
   }
-  for (let x = 8; x < a; x += 5) {
-    g.box(x, 46, c + 20, x + 2, 48, d - 16, bentwood);
+  for (let x = 8; x < a; x += 6) {
+    g.box(x, W02_GRADE + 38, c + 24, x + 2, W02_GRADE + 40, d - 18, bentwood);
   }
-  g.ellipsoid(16, 49, c + 44, 7, 3, 14, jadeSilk);
-  g.ellipsoid(15, 51, c + 44, 4, 2, 8, roseSilk);
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, 16, c + 32 + k * 24, [[4, 4.5], [11, 6], [13, 5]], mossAshlar);
-    g.ellipsoid(16, 16, c + 32 + k * 24, 5, 4, 5, k === 1 ? roseSilk : jadeSilk);
-  }
+  g.box(11, W02_GRADE + 40, c + 36, 21, W02_GRADE + 42, d - 30, jadeFoliage);
+  g.box(13, W02_GRADE + 42, c + 44, 19, W02_GRADE + 43, d - 38, roseBloom);
 
-  // 1F Interior: Floral arrangement island table & draped couture silk bolts
-  g.box(a + 16, 4, c + 48, mid - 6, 18, c + 64, bentwood);
-  g.box(a + 14, 18, c + 46, mid - 4, 20, c + 66, honeyPlank);
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, a + 22 + k * 14, c + 56, [[21, 2.5], [25, 3.5]], mossAshlar);
-    g.ellipsoid(a + 22 + k * 14, 28, c + 56, 4, 3, 4, k % 2 ? roseSilk : jadeSilk);
+  // C1..C3 Supports
+  g.box(mid - 22, W02_GRADE + 43, d + 1, mid + 22, W02_GRADE + 44, d + 3, bentwood);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 22;
+    g.box(px - 1, W02_GRADE + 37, d + 1, px + 1, W02_GRADE + 43, d + 10, bronze, 'metal_trim');
   }
-  g.box(a + 15, 4, c + 11, a + 17, 37, c + 13, bentwood);
-  g.box(a + 37, 4, c + 11, a + 39, 37, c + 13, bentwood);
-  g.box(a + 15, 36, c + 11, a + 39, 37, c + 13, bentwood);
-  drape(g, 22, 24, (u, v) => [a + 16 + u, 36 - v, c + 12 + Math.round(Math.sin(u * 0.4))], roseSilk);
-
-  // 2F Interior: Couture fitting salon with dressmaker forms & mirror frame
-  const f2 = core.floor + 1;
-  for (const mx of [a + 22, a + 42]) {
-    lathe(g, mx, c + 28, [[f2, 3.5], [f2 + 12, 1.5], [f2 + 20, 4.5], [f2 + 28, 3.5]], mx === a + 22 ? jadeSilk : roseSilk);
-  }
-  g.box(mid - 14, f2, c + 12, mid + 2, f2 + 34, c + 15, bentwood);
-  g.box(mid - 12, f2 + 3, c + 15, mid, f2 + 31, c + 15, aquaGlass, 'emissive_glass');
+  g.box(9, W02_GRADE + 36, d - 18, 22, W02_GRADE + 37, d - 17, bronze, 'metal_trim');
+  g.box(b - 20, core.floor + 28, d + 1, b - 18, core.floor + 29, d + 9, bronze, 'metal_trim');
+  g.box(b - 25, core.floor + 28, d + 8, b - 13, core.floor + 29, d + 9, bronze, 'metal_trim');
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, jadeTile);
-  stampStripedFrontAwning(g, mid, d, 49, 22, 13, jadeSilk, creamSilk, bentwood);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '曲木花艺岛台与锦缎厅',
     roomB: '二层裁衣试装雅阁',
     zoneA: [a + 32, c + 56],
-    zoneB: [a + 32, c + 28],
+    zoneB: [a + 32, c + 34],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 10. c1_prem_ironthorn_fur_armory_trading_hall (铁荆厚松木皮毛军械商行) — hall=true
+// 10. c1_prem_ironthorn_fur_armory_trading_hall (铁荆厚松木皮毛军械商行) — W02 [P1] hall=true
 // ============================================================================
 export function buildIronthornFurArmoryTradingHall(id, ctx = {}) {
-  const a = 26;
-  const b = 208; // 182 -> inner 10.8125m
+  const a = 30;
+  const b = 202; // 172 -> inner 10.1875m
   const c = 16;
-  const d = 160; // 144 -> inner 8.4375m
+  const d = 154; // 138 -> inner 8.0625m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 100;
-  const g = grid(236, 170, 188, PREM_VS);
+  const treads = 16;
+  const plate = 106;
+  const g = grid(224, 160, 182, PREM_VS);
 
   const frostGranite = paint('ashlar', 0x43474d);
   const pineLog = paint('timber', 0x8a694c);
@@ -1433,18 +2057,16 @@ export function buildIronthornFurArmoryTradingHall(id, ctx = {}) {
   const ironSlate = paint('tile', 0x363c45);
   const iron = paint('metal', 0x26292e);
   const steel = paint('metal', 0xa6b0bd);
-  const crimson = paint('silk', 0x7a2b26);
-  const buff = paint('silk', 0xc2ae93);
-  const bearFur = paint('fur', 0x543b28);
-  const wolfFur = paint('fur', 0x8a7968);
+  const amberGlaze = paint('glaze', 0xd6a65c);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { skipWest1F: true, chimneyXs: [a + 34] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 17,
+    treads,
     plate,
     stairSide: 'right',
     wallMat: pineLog,
@@ -1456,81 +2078,72 @@ export function buildIronthornFurArmoryTradingHall(id, ctx = {}) {
     ironMat: iron,
     brassMat: steel,
     roofCoverMat: ironSlate,
-    roofOpts: { rise: 40, hip: false, kick: 0, sag: 2, over: 8 },
-    logWalls: true,
+    roofOpts: { rise: 30, hip: false, kick: 0, sag: 0, over: 5 },
+    paneMat: amberGlaze,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Northern Ridge Crest & Crossed Halberd-Shield Gable Trophy (y -> 149)
+  // Northern Ridge Crest & Iron Shield Gable Emblem (compact Y = 148, well separated from bridgehead Y = 164!)
   const cz = Math.floor((c + d) / 2);
-  g.box(a - 9, 140, cz - 2, b + 9, 143, cz + 2, darkLarch);
-  for (let x = a; x <= b; x += 18) {
-    g.box(x, 144, cz - 1, x + 2, 149, cz + 1, iron, 'metal_trim');
+  g.box(a - 5, 138, cz - 2, b + 5, 140, cz + 2, darkLarch);
+  for (let x = a + 4; x <= b - 4; x += 24) {
+    g.box(x, 141, cz - 1, x + 2, 146, cz + 1, iron, 'metal_trim');
   }
-  g.ellipsoid(mid, 68, d + 4, 7, 8, 2, steel, 'metal_trim');
-  strand(g, [[mid - 12, 58, d + 3], [mid + 12, 78, d + 3]], iron, 1, 'metal_trim');
-  strand(g, [[mid + 12, 58, d + 3], [mid - 12, 78, d + 3]], iron, 1, 'metal_trim');
+  g.box(mid - 6, W02_GRADE + 52, d + 1, mid + 6, W02_GRADE + 64, d + 3, steel, 'metal_trim');
+  g.box(mid - 2, W02_GRADE + 50, d + 3, mid + 2, W02_GRADE + 66, d + 4, iron, 'metal_trim');
 
-  // West Covered Pelt-Frame & Cordwood Frontier Loggia (x = 4 .. a-1)
-  g.box(4, 0, c + 20, a - 1, 3, d - 18, slateFlag);
-  for (const z of [c + 22, c + 74, d - 20]) {
-    g.box(5, 4, z, 9, 44, z + 4, darkLarch);
+  // Deeply Recessed Asymmetric West Frontier Pelt Loggia (x = 2 .. a-1, z = c+40 .. d-34 -> plan < 0.85!)
+  stampW02Plinth(g, 2, c + 40, a - 1, d - 34, frostGranite, slateFlag);
+  for (const z of [c + 42, d - 37]) {
+    g.box(3, W02_GRADE, z, 7, W02_GRADE + 40, z + 4, darkLarch);
   }
-  for (let j = 0; j <= 22; j += 1) {
-    const ry = 56 - Math.floor(j * 0.45);
-    g.box(a - 1 - j, ry, c + 16, a - 1 - j, ry + 2, d - 14, ironSlate);
-  }
-  g.box(11, 4, c + 32, 13, 34, c + 62, darkLarch);
-  drape(g, 18, 22, (u, v) => [12, 31 - u, c + 36 + v], bearFur);
-
-  stampExteriorStoneChimney(g, a + 36, c, 148, frostGranite, slateFlag, iron);
-
-  // 1F Interior: Heavy pine trading counter, upright polearm/shield rack & fur bales
-  g.box(a + 16, 4, c + 62, mid - 12, 20, c + 74, darkLarch);
-  g.box(a + 14, 20, c + 60, mid - 10, 22, c + 76, pinePlank);
-  g.box(a + 14, 4, c + 10, mid + 10, 38, c + 18, darkLarch);
-  for (let col = 0; col < 5; col += 1) {
-    const wx = a + 20 + col * 14;
-    g.box(wx, 6, c + 14, wx + 1, 36, c + 15, pinePlank);
-    g.box(wx - 1, 34, c + 14, wx + 2, 39, c + 15, steel, 'metal_trim');
-    if (col % 2 === 0) {
-      g.ellipsoid(wx + 6, 22, c + 17, 5, 5, 1.5, steel, 'metal_trim');
-    }
+  g.box(3, W02_GRADE + 38, c + 40, 7, W02_GRADE + 41, d - 34, darkLarch);
+  for (let j = 0; j <= 28; j += 1) {
+    const ry = W02_GRADE + 50 - Math.floor(j * 0.38);
+    g.box(a - 1 - j, ry, c + 38, a - 1 - j, ry + 1, d - 32, ironSlate);
   }
 
-  // 2F Interior: Quartermaster fur-bale loft & ironbound armory chests
-  const f2 = core.floor + 1;
-  g.box(a + 16, f2, c + 16, a + 72, f2 + 3, c + 32, darkLarch);
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(a + 24 + k * 20, f2 + 7, c + 24, 7, 5, 9, k % 2 ? wolfFur : bearFur);
-    g.box(a + 20 + k * 22, f2, c + 56, a + 36 + k * 22, f2 + 11, c + 68, darkLarch);
+  // Asymmetric Projecting East Front Armory Porch Deck (x = mid + 24 .. b - 6, z = d + 1 .. d + 15)
+  stampW02Plinth(g, mid + 24, d + 1, b - 6, d + 15, frostGranite, slateFlag);
+  for (const px of [mid + 26, b - 10]) {
+    g.box(px, W02_GRADE, d + 11, px + 3, W02_GRADE + 36, d + 14, darkLarch);
   }
+  for (let j = 0; j <= 15; j += 1) {
+    const ry = W02_GRADE + 43 - Math.floor(j * 0.4);
+    g.box(mid + 23, ry, d + 1 + j, b - 5, ry + 1, d + 1 + j, ironSlate);
+  }
+
+  stampW02Chimney(g, a + 34, c, 147, frostGranite, slateFlag, iron);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, slateFlag);
-  stampStripedFrontAwning(g, mid, d, 48, 22, 13, crimson, buff, darkLarch);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, ironSlate, darkLarch);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '军械枪盾架与毛皮交易堂',
     roomB: '二层军需皮草库房',
     zoneA: [a + 38, c + 68],
-    zoneB: [a + 36, c + 60],
+    zoneB: [a + 36, c + 58],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 11. c1_prem_astral_vellum_scriptorium_shop (星陨羊皮古籍装帧书斋) — hall=true
+// 11. c1_prem_astral_vellum_scriptorium_shop (星陨羊皮古籍装帧书斋) — W02 [P0] hall=true
 // ============================================================================
 export function buildAstralVellumScriptoriumShop(id, ctx = {}) {
-  const a = 12;
-  const b = 186; // 174 -> inner 10.3125m
+  const a = 14;
+  const b = 184; // 170 -> inner 10.0625m
   const c = 16;
-  const d = 156; // 140 -> inner 8.1875m
+  const d = 154; // 138 -> inner 8.0625m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 98;
-  const g = grid(236, 190, 180, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(232, 198, 180, PREM_VS);
 
   const silverStone = paint('ashlar', 0xcfd1dc);
   const indigoSlate = paint('ashlar', 0x4c526b);
@@ -1541,17 +2154,16 @@ export function buildAstralVellumScriptoriumShop(id, ctx = {}) {
   const indigoShutter = paint('timber', 0x364269);
   const gold = paint('metal', 0xe0be5e);
   const iron = paint('metal', 0x2c2f3d);
-  const indigoSilk = paint('silk', 0x384878);
-  const silverSilk = paint('silk', 0xe4e6f0);
   const astralGlass = paint('glaze', 0x88b8e0);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipEast1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: silverStone,
@@ -1563,86 +2175,76 @@ export function buildAstralVellumScriptoriumShop(id, ctx = {}) {
     ironMat: iron,
     brassMat: gold,
     roofCoverMat: astralRoof,
-    roofOpts: { rise: 40, hip: true, kick: 4, sag: 0, over: 7 },
-    glassMat: astralGlass,
-    showcase1F: true,
+    roofOpts: { rise: 32, hip: false, kick: 2, sag: 0, over: 5 },
+    paneMat: astralGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // East Octagonal Scholar's Astrolabe Turret (center tx = b + 20, tz = c + 66, rising to y = 185)
-  const tx = b + 20;
+  // Soaring East Octagonal Scholar's Astrolabe Spire (rising to y = 193 -> Y = 194, >10% taller than copperanvil!)
+  const tx = b + 16;
   const tz = c + 66;
-  g.clearBox(b - 4, 4, tz - 11, b + 3, 38, tz + 11);
-  for (let i = -22; i <= 22; i += 1) {
-    for (let j = -22; j <= 22; j += 1) {
+  for (let i = -18; i <= 18; i += 1) {
+    for (let j = -18; j <= 18; j += 1) {
+      const r = Math.max(Math.abs(i), Math.abs(j), Math.abs(i) + Math.abs(j) - 11);
+      if (r > 18 || tx + i <= b) continue;
+      g.box(tx + i, 0, tz + j, tx + i, 0, tz + j, cloisterTile);
+      g.box(tx + i, 1, tz + j, tx + i, W02_GRADE - 1, tz + j, r >= 15 ? indigoSlate : W02_BURIED_CORE);
+      g.box(
+        tx + i,
+        W02_GRADE,
+        tz + j,
+        tx + i,
+        134,
+        tz + j,
+        r >= 15 ? (r === 18 && (i % 6 === 0 || j % 6 === 0) ? indigoSlate : silverStone) : W02_BURIED_CORE
+      );
+    }
+  }
+  for (let i = -21; i <= 21; i += 1) {
+    for (let j = -21; j <= 21; j += 1) {
       const r = Math.max(Math.abs(i), Math.abs(j), Math.abs(i) + Math.abs(j) - 13);
-      if (r > 22) continue;
-      g.box(tx + i, 0, tz + j, tx + i, 3, tz + j, cloisterTile);
-      g.box(tx + i, core.floor - 1, tz + j, tx + i, core.floor, tz + j, vellumPlank);
-      if (r >= 18 && (i >= -14 || Math.abs(j) > 10)) {
-        g.box(tx + i, 4, tz + j, tx + i, 128, tz + j, r === 22 && (i % 8 === 0 || j % 8 === 0) ? indigoSlate : silverStone);
-      }
+      if (r > 21) continue;
+      const top = 135 + Math.round(44 * (1 - r / 21));
+      g.box(tx + i, 133, tz + j, tx + i, top, tz + j, r >= 17 || top - 133 <= 4 ? astralRoof : W02_BURIED_CORE);
+      g.box(tx + i, Math.max(133, top - 2), tz + j, tx + i, top, tz + j, astralRoof);
     }
   }
-  for (let i = -28; i <= 28; i += 1) {
-    for (let j = -28; j <= 28; j += 1) {
-      const r = Math.max(Math.abs(i), Math.abs(j), Math.abs(i) + Math.abs(j) - 17);
-      if (r > 28) continue;
-      const y = 129 + Math.round(44 * (1 - r / 28));
-      g.box(tx + i, r >= 18 && r <= 22 ? 126 : y - 3, tz + j, tx + i, y, tz + j, astralRoof);
-    }
-  }
-  lathe(g, tx, tz, [[172, 4], [178, 1.5], [182, 4.5], [186, 0.8]], gold, 'metal_trim');
+  g.box(tx - 2, 179, tz - 2, tx + 2, 185, tz + 2, gold, 'metal_trim');
+  g.box(tx - 1, 186, tz - 1, tx + 1, 193, tz + 1, gold, 'metal_trim');
 
-  // 1F Interior: Timber screw book-binding press, manuscript display table & folio shelves
-  g.box(mid + 18, 4, c + 50, b - 16, 18, c + 64, darkWalnut);
-  g.box(mid + 16, 18, c + 48, b - 14, 20, c + 66, vellumPlank);
-  for (const s of [-8, 8]) {
-    g.box(mid + 34 + s, 21, c + 56, mid + 36 + s, 36, c + 58, darkWalnut);
-  }
-  g.box(mid + 24, 34, c + 55, mid + 46, 36, c + 59, darkWalnut);
-  g.box(mid + 34, 24, c + 56, mid + 36, 39, c + 58, gold, 'metal_trim');
-  g.box(mid + 16, 4, c + 8, b - 12, 42, c + 17, darkWalnut);
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 5; col += 1) {
-      g.box(mid + 20 + col * 10, 8 + row * 11, c + 11, mid + 27 + col * 10, 16 + row * 11, c + 16, (row + col) % 2 ? indigoSilk : silverSilk);
-    }
-  }
-
-  // 2F Interior: Sloped monastic copyist desks & celestial armillary globe
-  const f2 = core.floor + 1;
-  for (let k = 0; k < 2; k += 1) {
-    const dx = mid + 18 + k * 28;
-    g.box(dx, f2, c + 36, dx + 18, f2 + 14, c + 50, darkWalnut);
-    g.box(dx - 1, f2 + 14, c + 35, dx + 19, f2 + 17, c + 51, silverSilk);
-  }
-  lathe(g, b - 22, c + 24, [[f2, 4], [f2 + 10, 1.5], [f2 + 18, 6], [f2 + 24, 1]], gold, 'metal_trim');
+  // Asymmetric West Front Cloister Folio Showcase Porch (x = a + 8 .. a + 44, z = d + 1 .. d + 14)
+  stampW02Plinth(g, a + 8, d + 1, a + 44, d + 14, indigoSlate, cloisterTile);
+  g.box(a + 10, W02_GRADE, d + 3, a + 42, W02_GRADE + 8, d + 12, darkWalnut);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, cloisterTile);
-  stampStripedFrontAwning(g, mid, d, 49, 23, 13, indigoSilk, silverSilk, darkWalnut);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 44, 21, 10, astralRoof, darkWalnut);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '羊皮古籍装帧工坊与展柜',
     roomB: '星陨抄经阁与星盘塔室',
-    zoneA: [mid + 34, c + 57],
-    zoneB: [mid + 28, c + 43],
+    zoneA: [mid + 34, c + 56],
+    zoneB: [mid + 28, c + 44],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 12. c1_prem_vineyard_cellar_suburban_manor (城郊葡萄庄园带酒窖主宅) — hall=false
+// 12. c1_prem_vineyard_cellar_suburban_manor (城郊葡萄庄园带酒窖主宅) — W02 [P0] hall=false
 // ============================================================================
 export function buildVineyardCellarSuburbanManor(id, ctx = {}) {
-  const a = 32;
-  const b = 200; // 168 -> inner 9.9375m
-  const c = 18;
-  const d = 158; // 140 -> inner 8.1875m
+  const a = 28;
+  const b = 176; // 148 -> inner 8.6875m
+  const c = 16;
+  const d = 143; // 127 -> inner 7.375m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 100;
-  const g = grid(240, 162, 196, PREM_VS);
+  const treads = 16;
+  const plate = 108;
+  const g = grid(216, 170, 178, PREM_VS);
 
   const manorStone = paint('ashlar', 0x737882);
   const warmCream = paint('plaster', 0xe8dfd0);
@@ -1653,18 +2255,21 @@ export function buildVineyardCellarSuburbanManor(id, ctx = {}) {
   const plumShutter = paint('timber', 0x5e344a);
   const brass = paint('metal', 0xd6a64b);
   const iron = paint('metal', 0x2e3138);
-  const plumSilk = paint('silk', 0x732d4c);
-  const creamSilk = paint('silk', 0xf0e7d5);
   const vineLeaf = paint('silk', 0x467d3b);
-  const grapeCluster = paint('glaze', 0x8c3b7a);
+  const plumGlaze = paint('glaze', 0xb88ea8);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = {
+    skipWest1F: true,
+    skipEast1F: true,
+    chimneyXs: [b - 28],
+  };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 17,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: warmCream,
@@ -1676,84 +2281,67 @@ export function buildVineyardCellarSuburbanManor(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: manorRoof,
-    roofOpts: { rise: 40, hip: true, kick: 4, sag: 0, over: 8 },
+    roofOpts: { rise: 32, hip: true, kick: 3, sag: 0, over: 5 },
+    paneMat: plumGlaze,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // 2F Carved Manor Tasting Balcony & West + East T-Wing Vineyard Pergolas
-  g.clearBox(mid - 8, core.floor + 1, d - 4, mid + 8, core.floor + 34, d + 1);
-  stampJettiedFrontBalcony(g, mid - 28, mid + 28, d, core.floor, 15, oakCask, walnut, oakCask);
+  // 2F Carved Manor Tasting Balcony over Center Entrance (paneled walnut balcony door)
+  stampW02PaneledFrontDoor(g, mid, core.floor + 1, d, walnut, oakCask, brass);
+  stampW02JettiedBalcony(g, mid - 22, mid + 22, d, core.floor, 12, oakCask, walnut, oakCask);
 
-  // West Wine-Press Pavilion (x = 6 .. a-1) & East Vaulted Wine-Cask Cellar Arcade (x = b+1 .. b+30)
-  g.box(6, 0, c + 24, a - 1, 3, d - 16, estateTile);
-  for (const z of [c + 28, c + 76, d - 20]) {
-    g.box(8, 4, z, 11, 42, z + 3, walnut);
+  // West Open Grapevine Pergola (x = 6 .. a-1)
+  stampW02Plinth(g, 6, c + 26, a - 1, d - 20, manorStone, estateTile);
+  for (const z of [c + 28, d - 23]) {
+    g.box(7, W02_GRADE, z, 10, W02_GRADE + 38, z + 3, walnut);
+    g.box(10, W02_GRADE + 36, z, a - 1, W02_GRADE + 38, z + 2, walnut);
   }
-  for (let x = 8; x < a; x += 5) {
-    g.box(x, 42, c + 24, x + 2, 44, d - 16, walnut);
+  for (let x = 8; x < a; x += 6) {
+    g.box(x, W02_GRADE + 38, c + 26, x + 2, W02_GRADE + 40, d - 20, walnut);
   }
-  g.box(10, 44, c + 30, a - 2, 46, d - 22, vineLeaf);
-  lathe(g, 18, c + 54, [[4, 8], [16, 8.5], [18, 7]], oakCask);
-  g.box(17, 18, c + 53, 19, 32, c + 55, walnut);
+  g.box(10, W02_GRADE + 40, c + 34, a - 3, W02_GRADE + 42, d - 28, vineLeaf);
 
-  g.clearBox(b - 4, 4, c + 50, b + 1, 38, c + 74);
-  g.box(b + 1, 0, c + 24, b + 30, 3, d - 16, estateTile);
-  g.box(b + 1, 4, c + 24, b + 30, 46, c + 28, manorStone);
-  g.box(b + 1, 4, d - 20, b + 30, 46, d - 16, manorStone);
-  g.box(b + 26, 4, c + 24, b + 30, 46, d - 16, manorStone);
-  for (let j = 0; j <= 31; j += 1) {
-    const ry = 58 - Math.floor(j * 0.35);
-    g.box(b + 1 + j, ry, c + 20, b + 1 + j, ry + 2, d - 12, manorRoof);
-  }
-  g.box(b + 8, 4, c + 34, b + 20, 7, c + 94, walnut);
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(b + 14, 11, c + 40 + k * 24, 7, 6.5, 8.5, oakCask);
+  // East Masonry Wine-Cellar Annex (x = b+1 .. b+26, solid buried cellar core + paneled cellar door)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 56, 1, walnut, oakCask, iron);
+  stampW02Plinth(g, b + 1, c + 26, b + 26, d - 20, manorStone, estateTile);
+  g.box(b + 1, W02_GRADE, c + 26, b + 26, W02_GRADE + 40, d - 20, manorStone);
+  g.box(b + 4, W02_GRADE + 1, c + 30, b + 22, W02_GRADE + 38, d - 24, W02_BURIED_CORE);
+  for (let j = 0; j <= 27; j += 1) {
+    const ry = W02_GRADE + 50 - Math.floor(j * 0.36);
+    g.box(b + 1 + j, ry, c + 24, b + 1 + j, ry + 1, d - 18, manorRoof);
   }
 
-  // Climbing purple grapevines on front facade
-  strand(g, [[a + 6, 4, d + 1], [a + 12, 36, d + 1], [a + 18, 68, d + 1]], vineLeaf, 1.5);
-  g.ellipsoid(a + 13, 34, d + 3, 2.5, 3.5, 2, grapeCluster);
-  g.ellipsoid(a + 18, 62, d + 3, 2.5, 3.5, 2, grapeCluster);
-  stampExteriorStoneChimney(g, b - 30, c, 158, manorStone, estateTile, manorRoof);
-
-  // 1F Interior: Manor wine-tasting counter, horizontal barrel rack & banquet table
-  g.box(mid + 18, 4, c + 48, b - 16, 19, c + 62, walnut);
-  g.box(mid + 16, 19, c + 46, b - 14, 21, c + 64, oakCask);
-  g.box(mid + 18, 4, c + 11, mid + 66, 9, c + 21, walnut);
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(mid + 24 + k * 18, 14, c + 16, 6.5, 6.5, 8, oakCask);
-  }
-
-  // 2F Interior: Vintner estate salon & velvet lounge bed
-  const f2 = core.floor + 1;
-  g.box(mid + 18, f2, c + 16, b - 18, f2 + 9, c + 52, walnut);
-  g.box(mid + 20, f2 + 9, c + 18, b - 20, f2 + 12, c + 50, plumSilk);
+  stampW02Chimney(g, b - 28, c, 162, manorStone, estateTile, manorRoof);
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, estateTile);
-  stampStripedFrontAwning(g, mid + 38, d, 47, 16, 12, plumSilk, creamSilk, walnut);
+  stampW02DoorCanopyHood(g, mid + 36, d, W02_GRADE + 42, 14, 9, manorRoof, walnut);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '酒庄品酒厅与橡木桶窖廊',
     roomB: '二层庄园主起居沙龙',
-    zoneA: [mid + 36, c + 55],
-    zoneB: [mid + 34, c + 34],
+    zoneA: [mid + 30, c + 54],
+    zoneB: [mid + 28, c + 36],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 13. c5_prem_antiquarian_vellum_bookshop (墨香挑台古籍羊皮卷书店) — hall=true
+// 13. c5_prem_antiquarian_vellum_bookshop (墨香挑台古籍羊皮卷书店) — W07 [P1] hall=true
 // ============================================================================
 export function buildAntiquarianVellumBookshop(id, ctx = {}) {
-  const a = 16;
-  const b = 192; // 176 -> inner 10.4375m
-  const c = 14;
-  const d = 154; // 140 -> inner 8.1875m
+  const a = 18;
+  const b = 192; // 174 -> inner 10.3125m (>= 10.0m hall=true!)
+  const c = 15;
+  const d = 154; // 139 -> inner 8.125m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 98;
-  const g = grid(214, 170, 186, PREM_VS);
+  const treads = 16;
+  const plate = 108;
+  const g = grid(218, 182, 184, PREM_VS);
 
   const scholarStone = paint('ashlar', 0x575b69);
   const parchmentWall = paint('plaster', 0xe3dac7);
@@ -1764,18 +2352,22 @@ export function buildAntiquarianVellumBookshop(id, ctx = {}) {
   const navyShutter = paint('timber', 0x2c4666);
   const gold = paint('metal', 0xe6be5c);
   const iron = paint('metal', 0x282b36);
-  const navySilk = paint('silk', 0x2b4670);
   const vellumSilk = paint('silk', 0xebe3cf);
-  const crimsonBook = paint('silk', 0x94312c);
-  const warmGlass = paint('glaze', 0xffd27d);
+  const warmGlass = paint('glaze', 0xd9b56c);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = {
+    showcase1F: true,
+    skipFront2FWest: true,
+    skipWest1F: true,
+    chimneyXs: [a + 32],
+  };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'right',
     wallMat: parchmentWall,
@@ -1787,69 +2379,79 @@ export function buildAntiquarianVellumBookshop(id, ctx = {}) {
     ironMat: iron,
     brassMat: gold,
     roofCoverMat: navyRoof,
-    roofOpts: { rise: 46, hip: false, kick: 3, sag: 2, over: 7 },
-    glassMat: warmGlass,
-    showcase1F: true,
+    roofOpts: { rise: 38, hip: false, kick: 3, sag: 1, over: 5 },
+    paneMat: warmGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Jettied 2F Scholar Reading Balcony on West Front + Bargain Scroll Bookstall below
-  g.clearBox(a + 24, core.floor + 1, d - 4, a + 40, core.floor + 34, d + 1);
-  stampJettiedFrontBalcony(g, a + 6, mid - 12, d, core.floor, 14, bookOak, bogOak, bookOak);
+  // Jettied 2F Scholar Reading Balcony on West Front + paneled balcony door
+  const balDoorX = a + 34;
+  stampW02PaneledFrontDoor(g, balDoorX, core.floor + 1, d, bogOak, bookOak, gold);
+  stampW02JettiedBalcony(g, a + 6, mid - 12, d, core.floor, 13, bookOak, bogOak, bookOak);
 
-  g.box(b - 48, 0, d + 1, b - 10, 3, d + 13, stoneTile);
-  g.box(b - 46, 4, d + 2, b - 12, 14, d + 11, bogOak);
-  for (let col = 0; col < 5; col += 1) {
-    g.box(b - 43 + col * 6, 15, d + 4, b - 39 + col * 6, 20, d + 9, col % 2 ? crimsonBook : navySilk);
+  // Asymmetric West Recessed Bookbinder Press Alcove (x = 4 .. a-1, z = c+38 .. d-34 -> plan <= 0.88!)
+  stampW02PaneledSideDoor(g, a, W02_GRADE, c + 68, -1, bogOak, bookOak, iron);
+  stampW02Plinth(g, 4, c + 38, a - 1, d - 34, scholarStone, stoneTile);
+  g.box(4, W02_GRADE, c + 38, a - 1, W02_GRADE + 38, d - 34, scholarStone);
+  g.box(7, W02_GRADE + 1, c + 41, a - 2, W02_GRADE + 36, d - 37, W02_BURIED_CORE);
+  for (let j = 0; j <= 15; j += 1) {
+    const ry = W02_GRADE + 46 - Math.floor(j * 0.45);
+    g.box(a - 1 - j, ry, c + 36, a - 1 - j, ry + 1, d - 32, navyRoof);
   }
 
-  // Gilded Open-Tome emblem on signboard
-  g.box(mid + 21, 29, d + 7, mid + 22, 34, d + 12, gold, 'metal_trim');
-  g.box(mid + 22, 30, d + 8, mid + 22, 33, d + 11, vellumSilk);
+  // East Front Street Bargain Folio Display Stall & Canopy Hood
+  stampW02Plinth(g, b - 46, d + 1, b - 10, d + 11, scholarStone, stoneTile);
+  g.box(b - 44, W02_GRADE, d + 2, b - 12, W02_GRADE + 10, d + 9, bogOak);
+  g.box(b - 42, W02_GRADE + 10, d + 3, b - 14, W02_GRADE + 12, d + 8, vellumSilk);
+  stampW02DoorCanopyHood(g, b - 28, d, W02_GRADE + 38, 18, 10, navyRoof, bogOak);
 
-  stampExteriorStoneChimney(g, a + 30, c, 164, scholarStone, stoneTile, navyRoof);
-
-  // 1F Interior: Floor-to-ceiling stepped antiquarian bookwalls & appraisal desk
-  g.box(a + 12, 4, c + 8, mid + 8, 43, c + 17, bogOak);
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 6; col += 1) {
-      g.box(a + 16 + col * 11, 8 + row * 12, c + 11, a + 24 + col * 11, 17 + row * 12, c + 16, (row + col) % 3 === 0 ? gold : (row + col) % 2 ? crimsonBook : navySilk);
-    }
-  }
-  g.box(a + 16, 4, c + 56, mid - 10, 19, c + 68, bogOak);
-  g.box(a + 14, 19, c + 54, mid - 8, 21, c + 70, bookOak);
-
-  // 2F Interior: Rare-folio reading table & scholar's globe
-  const f2 = core.floor + 1;
-  g.box(a + 18, f2, c + 38, mid - 8, f2 + 13, c + 56, bogOak);
-  g.box(a + 16, f2 + 13, c + 36, mid - 6, f2 + 15, c + 58, bookOak);
-  lathe(g, a + 28, c + 22, [[f2, 3.5], [f2 + 9, 1.5], [f2 + 16, 5.5], [f2 + 21, 1]], navySilk);
+  stampW02Chimney(g, a + 32, c, 174, scholarStone, stoneTile, navyRoof);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: scholarStone,
+    timberMat: bogOak,
+    groundTileMat: stoneTile,
+    metalMat: iron,
+    downspoutX: b - 26,
+    chimneyXs: [a + 32],
+    skipWestButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, stoneTile);
-  stampStripedFrontAwning(g, b - 32, d, 48, 18, 13, navySilk, vellumSilk, bogOak);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, navyRoof, bogOak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '挑台古籍书墙与鉴书柜',
     roomB: '二层善本阅览室',
-    zoneA: [a + 34, c + 62],
-    zoneB: [a + 32, c + 46],
+    zoneA: [a + 34, c + 61],
+    zoneB: [a + 32, c + 45],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 14. c5_prem_emerald_retort_alchemy_apothecarion (翠瓶橱窗炼金百草魔药铺) — hall=false
+// 14. c5_prem_emerald_retort_alchemy_apothecarion (翠瓶橱窗炼金百草魔药铺) — W07 [P1] hall=false
 // ============================================================================
 export function buildEmeraldRetortAlchemyApothecarion(id, ctx = {}) {
   const a = 14;
   const b = 162; // 148 -> inner 8.6875m
   const c = 16;
-  const d = 146; // 130 -> inner 7.5625m
+  const d = 143; // 127 -> inner 7.375m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 97;
-  const g = grid(208, 168, 172, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(206, 180, 170, PREM_VS);
 
   const greenStone = paint('ashlar', 0x42544b);
   const sageWall = paint('plaster', 0xd1d6c3);
@@ -1860,18 +2462,16 @@ export function buildEmeraldRetortAlchemyApothecarion(id, ctx = {}) {
   const shutter = paint('timber', 0x295443);
   const copper = paint('metal', 0xc48347);
   const darkIron = paint('metal', 0x232e2a);
-  const emeraldGlass = paint('glaze', 0x4ae09c);
-  const limeGlow = paint('glaze', 0xb6f25e);
-  const forestSilk = paint('silk', 0x27664a);
-  const goldSilk = paint('silk', 0xdfd8b8);
+  const emeraldGlass = paint('glaze', 0x4fb888);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipEast1F: true, chimneyXs: [mid + 24] };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: sageWall,
@@ -1883,52 +2483,54 @@ export function buildEmeraldRetortAlchemyApothecarion(id, ctx = {}) {
     ironMat: darkIron,
     brassMat: copper,
     roofCoverMat: emeraldSlate,
-    roofOpts: { rise: 40, hip: false, kick: 4, sag: 0, over: 7 },
-    glassMat: emeraldGlass,
-    showcase1F: true,
+    roofOpts: { rise: 36, hip: false, kick: 3, sag: 0, over: 5 },
+    paneMat: emeraldGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // East L-Wing Glazed Retort Distillation Side-Chamber (x = b+1 .. b+32) + Tall Copper-Capped Alchemical Chimney (y -> 165)
-  g.clearBox(b - 4, 4, c + 48, b + 1, 38, c + 72);
-  g.box(b + 1, 0, c + 24, b + 32, 3, d - 16, mossFlag);
-  g.box(b + 1, 4, c + 24, b + 32, 12, d - 16, greenStone);
-  g.clearBox(b + 4, 4, c + 28, b + 28, 13, d - 20);
-  g.box(b + 29, 12, c + 24, b + 32, 14, d - 16, herbWood);
-  g.box(b + 29, 43, c + 24, b + 32, 46, d - 16, herbWood);
-  for (const z of [c + 24, c + 58, d - 17]) {
-    g.box(b + 29, 12, z, b + 32, 46, z + 3, herbWood);
+  // East L-Wing Glazed Retort Distillation Side-Chamber (x = b+1 .. b+30, z = c+28 .. d-22 -> plan < 0.87!)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 60, 1, herbWood, counterWood, copper);
+  stampW02Plinth(g, b + 1, c + 28, b + 30, d - 22, greenStone, mossFlag);
+  g.box(b + 1, W02_GRADE, c + 28, b + 30, W02_GRADE + 10, d - 22, greenStone);
+  g.box(b + 4, W02_GRADE + 1, c + 31, b + 26, W02_GRADE + 9, d - 25, W02_BURIED_CORE);
+  g.box(b + 1, W02_GRADE + 11, c + 28, b + 29, W02_GRADE + 39, d - 22, emeraldGlass);
+  g.box(b + 4, W02_GRADE + 12, c + 31, b + 26, W02_GRADE + 38, d - 25, W02_BURIED_CORE);
+  for (const z of [c + 28, c + 58, d - 24]) {
+    g.box(b + 28, W02_GRADE + 10, z, b + 30, W02_GRADE + 41, z + 2, herbWood);
   }
-  for (let z = c + 28; z <= d - 20; z += 7) {
-    g.box(b + 30, 14, z, b + 31, 43, z + 4, emeraldGlass, 'emissive_glass');
+  for (let j = 0; j <= 30; j += 1) {
+    const ry = W02_GRADE + 52 - Math.floor(j * 0.36);
+    g.box(b + 1 + j, ry, c + 26, b + 1 + j, ry + 1, d - 20, j % 6 === 0 ? herbWood : emeraldSlate);
   }
-  for (let j = 0; j <= 32; j += 1) {
-    const ry = 58 - Math.floor(j * 0.38);
-    g.box(b + 1 + j, ry, c + 22, b + 1 + j, ry + 2, d - 14, j % 5 === 0 ? herbWood : emeraldGlass, 'emissive_glass');
-  }
-  // Giant coiled emerald-glass & copper alembic inside glazed wing
-  lathe(g, b + 16, c + 56, [[4, 7], [14, 9], [24, 5], [32, 2.5]], emeraldGlass, 'emissive_glass');
-  strand(g, [[b + 16, 32, c + 56], [b + 22, 38, c + 68], [b + 16, 20, c + 78]], copper, 1.5, 'metal_trim');
+  // Exterior copper condenser pipe & retort dome crowning the distillation annex
+  g.box(b + 12, W02_GRADE + 48, c + 52, b + 18, W02_GRADE + 56, c + 58, copper, 'metal_trim');
+  g.box(b + 1, W02_GRADE + 53, c + 54, b + 12, W02_GRADE + 55, c + 56, copper, 'metal_trim');
 
-  stampExteriorStoneChimney(g, mid + 24, c, 165, greenStone, mossFlag, copper);
-
-  // 1F Interior: Marble/wood potion counter & glowing emerald vial shelves
-  g.box(mid + 16, 4, c + 52, b - 14, 19, c + 64, herbWood);
-  g.box(mid + 14, 19, c + 50, b - 12, 21, c + 66, counterWood);
-  g.box(mid + 14, 4, c + 8, b - 12, 40, c + 16, herbWood);
-  for (let col = 0; col < 5; col += 1) {
-    lathe(g, mid + 18 + col * 10, c + 13, [[16, 2], [21, 3], [24, 1.2]], col % 2 ? emeraldGlass : limeGlow, 'emissive_glass');
-  }
-
-  // 2F Interior: Master alchemist furnace bench & reagent chests
-  const f2 = core.floor + 1;
-  g.box(mid + 16, f2, c + 38, b - 16, f2 + 13, c + 56, herbWood);
-  g.box(mid + 14, f2 + 13, c + 36, b - 14, f2 + 15, c + 58, counterWood);
+  // Tall Copper-Capped Alchemical Furnace Chimney (y -> 174) + 4-facade stone buttresses & downspout
+  stampW02Chimney(g, mid + 24, c, 174, greenStone, mossFlag, copper);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: greenStone,
+    timberMat: herbWood,
+    groundTileMat: mossFlag,
+    metalMat: copper,
+    downspoutX: a + 22,
+    chimneyXs: [mid + 24],
+    skipEastButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, mossFlag);
-  stampStripedFrontAwning(g, mid, d, 48, 21, 13, forestSilk, goldSilk, herbWood);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 44, 21, 10, emeraldSlate, herbWood);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -1936,20 +2538,22 @@ export function buildEmeraldRetortAlchemyApothecarion(id, ctx = {}) {
     roomB: '二层秘药配方实验室',
     zoneA: [mid + 30, c + 58],
     zoneB: [mid + 28, c + 46],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 15. c5_prem_golden_crust_brick_oven_bakery (麦穗条纹棚柴火麦香烘焙坊) — hall=false
+// 15. c5_prem_golden_crust_brick_oven_bakery (麦穗条纹棚柴火麦香烘焙坊) — W07 [P1] hall=false (draws <= 4!)
 // ============================================================================
 export function buildGoldenCrustBrickOvenBakery(id, ctx = {}) {
   const a = 34;
   const b = 176; // 142 -> inner 8.3125m
   const c = 16;
-  const d = 134; // 118 -> inner 6.8125m
+  const d = 142; // 126 -> inner 7.3125m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 96;
-  const g = grid(194, 176, 164, PREM_VS);
+  const treads = 16;
+  const plate = 106;
+  const g = grid(196, 186, 170, PREM_VS);
 
   const kilnBrick = paint('ashlar', 0x8c4738);
   const wheatWall = paint('plaster', 0xebddc5);
@@ -1960,18 +2564,17 @@ export function buildGoldenCrustBrickOvenBakery(id, ctx = {}) {
   const crimsonShutter = paint('timber', 0x8a3829);
   const brass = paint('metal', 0xf0ba4e);
   const iron = paint('metal', 0x332926);
-  const crimsonStripe = paint('silk', 0xb53e29);
-  const wheatStripe = paint('silk', 0xf2cf80);
   const goldenCrust = paint('thatch', 0xdba042);
-  const flourSack = paint('plaster', 0xf2ece0);
+  const warmPane = paint('glaze', 0xe0b265);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipWest1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'right',
     wallMat: wheatWall,
@@ -1983,51 +2586,52 @@ export function buildGoldenCrustBrickOvenBakery(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: clayRoof,
-    roofOpts: { rise: 38, hip: false, kick: 2, sag: 2, over: 7 },
-    showcase1F: true,
+    roofOpts: { rise: 34, hip: false, kick: 2, sag: 1, over: 5 },
+    paneMat: warmPane, // Channel 1 opaque glaze -> total draw calls = 4 (1 + metal_trim + emissive_lamp + emissive_coal <= 4!)
+    throughGlass: false,
+    windowOpts,
   });
 
-  // West L-Wing Vaulted Red-Brick Bread Kiln & Tall Baker's Chimney Stack (x = 4 .. a-1, y -> 173)
-  g.clearBox(a - 1, 4, c + 40, a + 4, 36, c + 64);
-  g.box(4, 0, c + 16, a - 1, 3, d - 16, brickTile);
-  g.box(6, 4, c + 20, a - 1, 56, c + 78, kilnBrick);
-  for (let j = 0; j <= 28; j += 1) {
-    const ry = 66 - Math.floor(j * 0.35);
-    g.box(a - 1 - j, ry, c + 18, a - 1 - j, ry + 2, c + 80, clayRoof);
+  // West L-Wing Vaulted Red-Brick Bread Kiln & Soaring Baker's Chimney Stack (x = 4 .. a-1, y -> 181)
+  stampW02PaneledSideDoor(g, a, W02_GRADE, c + 88, -1, warmOak, doughTable, iron);
+  stampW02Plinth(g, 4, c + 20, a - 1, d - 24, kilnBrick, brickTile);
+  g.box(6, W02_GRADE, c + 22, a - 1, W02_GRADE + 48, c + 78, kilnBrick);
+  g.box(9, W02_GRADE + 2, c + 26, a - 3, W02_GRADE + 46, c + 74, W02_BURIED_CORE);
+  g.box(12, W02_GRADE + 6, c + 77, 22, W02_GRADE + 16, c + 79, 0xff7b24, 'emissive_coal');
+  for (let j = 0; j <= 29; j += 1) {
+    const ry = W02_GRADE + 58 - Math.floor(j * 0.34);
+    g.box(a - 1 - j, ry, c + 20, a - 1 - j, ry + 1, c + 80, clayRoof);
   }
-  g.box(10, 65, c + 34, 26, 170, c + 60, kilnBrick);
-  g.box(8, 167, c + 32, 28, 173, c + 62, warmOak);
-  // Outdoor bread-basket rack & flour sacks beside entrance
-  g.box(a + 8, 0, d + 1, a + 40, 3, d + 12, brickTile);
-  g.box(a + 10, 4, d + 2, a + 38, 14, d + 10, warmOak);
-  for (let s = 0; s < 3; s += 1) {
-    g.ellipsoid(a + 15 + s * 9, 16, d + 6, 4, 2.5, 3, goldenCrust);
-  }
-  g.box(b - 26, 0, d + 1, b - 14, 3, d + 11, brickTile);
-  g.ellipsoid(b - 20, 8, d + 6, 4.5, 5.5, 3.5, flourSack);
+  g.box(11, W02_GRADE + 56, c + 36, 25, 177, c + 58, kilnBrick);
+  g.box(14, W02_GRADE + 58, c + 40, 22, 174, c + 54, W02_BURIED_CORE);
+  g.box(9, 175, c + 34, 27, 180, c + 60, warmOak);
 
-  // 1F Interior: Brick bread-oven hearth mouth, flour-dusted kneading table & loaf racks
-  g.box(a + 5, 4, c + 22, a + 22, 42, c + 48, kilnBrick);
-  g.box(a + 20, 14, c + 30, a + 23, 24, c + 40, 0xff7b24, 'emissive_coal');
-  g.box(a + 16, 4, c + 64, mid - 8, 18, c + 80, warmOak);
-  g.box(a + 14, 18, c + 62, mid - 6, 20, c + 82, doughTable);
-  for (let k = 0; k < 4; k += 1) {
-    g.ellipsoid(a + 20 + k * 9, 22, c + 72, 3.5, 2.5, 4, goldenCrust);
-  }
+  // Asymmetric West Front Bread-Display Counter & Timber Canopy
+  stampW02Plinth(g, a + 8, d + 1, a + 40, d + 10, kilnBrick, brickTile);
+  g.box(a + 10, W02_GRADE, d + 2, a + 38, W02_GRADE + 9, d + 8, warmOak);
+  g.box(a + 12, W02_GRADE + 9, d + 3, a + 36, W02_GRADE + 11, d + 7, goldenCrust);
 
-  // 2F Interior: Flour-sack grain loft & baker's quarters
-  const f2 = core.floor + 1;
-  for (let k = 0; k < 4; k += 1) {
-    g.ellipsoid(a + 18 + k * 14, f2 + 6, c + 20, 5, 6, 4.5, flourSack);
-  }
-  g.box(a + 18, f2, c + 50, mid - 10, f2 + 8, c + 82, warmOak);
-  g.box(a + 20, f2 + 8, c + 52, mid - 12, f2 + 11, c + 80, wheatStripe);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: kilnBrick,
+    timberMat: warmOak,
+    groundTileMat: brickTile,
+    metalMat: iron,
+    downspoutX: b - 24,
+    skipWestButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, brickTile);
-  stampStripedFrontAwning(g, mid, d, 48, 22, 13, crimsonStripe, wheatStripe, warmOak);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 44, 22, 11, clayRoof, warmOak);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -2035,20 +2639,22 @@ export function buildGoldenCrustBrickOvenBakery(id, ctx = {}) {
     roomB: '二层麦粉粮仓与烘师寝阁',
     zoneA: [a + 32, c + 72],
     zoneB: [a + 28, c + 64],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 16. c5_prem_indigo_loom_silk_dyeworks (彩绸晾架锦绣织染绸缎庄) — hall=false
+// 16. c5_prem_indigo_loom_silk_dyeworks (彩绸晾架锦绣织染绸缎庄) — W07 [P1] hall=false
 // ============================================================================
 export function buildIndigoLoomSilkDyeworks(id, ctx = {}) {
-  const a = 28;
-  const b = 188; // 160 -> inner 9.4375m
+  const a = 26;
+  const b = 184; // 158 -> inner 9.3125m
   const c = 16;
-  const d = 148; // 132 -> inner 7.6875m
+  const d = 143; // 127 -> inner 7.375m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 98;
-  const g = grid(236, 150, 184, PREM_VS);
+  const treads = 17;
+  const plate = 110;
+  const g = grid(232, 162, 174, PREM_VS);
 
   const dyeStone = paint('ashlar', 0x575b66);
   const creamWall = paint('plaster', 0xe8e2d5);
@@ -2061,15 +2667,21 @@ export function buildIndigoLoomSilkDyeworks(id, ctx = {}) {
   const iron = paint('metal', 0x2c2f3a);
   const indigoSilk = paint('silk', 0x2f4578);
   const crimsonSilk = paint('silk', 0xc73c63);
-  const saffronSilk = paint('silk', 0xf0c954);
+  const indigoPane = paint('glaze', 0x9ab3d6);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = {
+    showcase1F: true,
+    skipWest1F: true,
+    skipEast1F: true,
+    chimneyXs: [a + 30],
+  };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 17,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: creamWall,
@@ -2081,83 +2693,83 @@ export function buildIndigoLoomSilkDyeworks(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: indigoTile,
-    roofOpts: { rise: 34, hip: true, kick: 4, sag: 0, over: 7 },
-    showcase1F: true,
+    roofOpts: { rise: 32, hip: true, kick: 4, sag: 0, over: 5 },
+    paneMat: indigoPane,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // 2F Carved Silk-Airing Front Balcony with Draping Silk Banners
-  g.clearBox(mid - 8, core.floor + 1, d - 4, mid + 8, core.floor + 34, d + 1);
-  stampJettiedFrontBalcony(g, mid - 26, mid + 26, d, core.floor, 14, smoothPlank, loomWalnut, smoothPlank);
+  // 2F Carved Silk-Airing Front Balcony over Center Entrance
+  stampW02PaneledFrontDoor(g, mid, core.floor + 1, d, loomWalnut, smoothPlank, brass);
+  stampW02JettiedBalcony(g, mid - 24, mid + 24, d, core.floor, 12, smoothPlank, loomWalnut, smoothPlank);
 
-  // West Dye-Cauldron Shed (x = 4 .. a-1) & East Tall Multi-Drape Silk-Drying Rack Yard (x = b+1 .. b+38)
-  g.box(4, 0, c + 26, a - 1, 3, d - 20, yardFlag);
-  for (const z of [c + 36, c + 76]) {
-    lathe(g, 16, z, [[4, 8], [14, 9], [16, 8]], dyeStone);
-    g.ellipsoid(16, 16, z, 7, 1, 7, z === c + 36 ? indigoSilk : crimsonSilk);
+  // West Dye-Cauldron Stone Shed (x = 6 .. a-1, z = c+34 .. d-30)
+  stampW02Plinth(g, 6, c + 34, a - 1, d - 30, dyeStone, yardFlag);
+  for (const [czVat, silkMat] of [[c + 46, indigoSilk], [d - 42, crimsonSilk]]) {
+    g.box(10, W02_GRADE, czVat - 6, 22, W02_GRADE + 10, czVat + 6, dyeStone);
+    g.box(12, W02_GRADE + 10, czVat - 4, 20, W02_GRADE + 11, czVat + 4, silkMat);
+  }
+  for (let j = 0; j <= 19; j += 1) {
+    const ry = W02_GRADE + 44 - Math.floor(j * 0.42);
+    g.box(a - 1 - j, ry, c + 32, a - 1 - j, ry + 1, d - 28, indigoTile);
   }
 
-  g.box(b + 1, 0, c + 18, b + 38, 3, d - 12, yardFlag);
-  for (const rx of [b + 10, b + 24, b + 36]) {
-    g.box(rx, 4, c + 24, rx + 2, 46, c + 26, loomWalnut);
-    g.box(rx, 4, d - 20, rx + 2, 46, d - 18, loomWalnut);
-    g.box(rx, 44, c + 24, rx + 2, 46, d - 18, loomWalnut);
-  }
-  const rackSilks = [indigoSilk, crimsonSilk, saffronSilk];
-  for (let k = 0; k < 3; k += 1) {
-    const rx = b + 11 + k * 13;
-    drape(
-      g,
-      28,
-      26,
-      (u, v) => [rx + Math.round(Math.sin(v * 0.3)), 43 - v, c + 34 + u],
-      rackSilks[k]
-    );
+  // East Timber Silk-Drying Frame Yard (x = b+1 .. b+34, z = c+24 .. d-22 -> plan < 0.87!) with wind-reactive clothSpecs!
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 56, 1, loomWalnut, smoothPlank, iron);
+  stampW02Plinth(g, b + 1, c + 24, b + 34, d - 22, dyeStone, yardFlag);
+  for (const rx of [b + 12, b + 28]) {
+    g.box(rx, W02_GRADE, c + 28, rx + 2, W02_GRADE + 42, c + 30, loomWalnut);
+    g.box(rx, W02_GRADE, d - 28, rx + 2, W02_GRADE + 42, d - 26, loomWalnut);
+    g.box(rx, W02_GRADE + 40, c + 28, rx + 2, W02_GRADE + 42, d - 26, loomWalnut);
   }
 
-  // 1F Interior: Jacquard timber loom frame, silk cutting table & rainbow bolt shelves
-  g.box(mid + 18, 4, c + 16, mid + 46, 38, c + 38, loomWalnut);
-  g.clearBox(mid + 21, 8, c + 19, mid + 43, 34, c + 35);
-  g.box(mid + 19, 32, c + 26, mid + 45, 34, c + 28, loomWalnut);
-  g.box(mid + 19, 13, c + 26, mid + 45, 15, c + 28, loomWalnut);
-  drape(g, 18, 18, (u, v) => [mid + 23 + u, 32 - v, c + 27], indigoSilk);
-  g.box(mid + 18, 4, c + 64, b - 14, 18, c + 80, loomWalnut);
-  g.box(mid + 16, 18, c + 62, b - 12, 20, c + 82, smoothPlank);
-
-  // 2F Interior: Embroidery pattern tables & rolled silk racks
-  const f2 = core.floor + 1;
-  g.box(mid + 16, f2, c + 12, b - 14, f2 + 30, c + 22, loomWalnut);
-  for (let col = 0; col < 4; col += 1) {
-    g.ellipsoid(mid + 22 + col * 13, f2 + 12, c + 18, 4, 3, 5, rackSilks[col % 3]);
-  }
+  stampW02Chimney(g, a + 30, c, 154, dyeStone, yardFlag, indigoTile);
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: dyeStone,
+    timberMat: loomWalnut,
+    groundTileMat: yardFlag,
+    metalMat: brass,
+    downspoutX: b - 26,
+    chimneyXs: [a + 30],
+    skipWestButtress: true,
+    skipEastButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, yardFlag);
-  drape(g, 14, 18, (u, v) => [mid - 20 + u, core.floor + 12 - Math.floor(v * 0.7), d + 15], indigoSilk);
-  drape(g, 14, 18, (u, v) => [mid + 6 + u, core.floor + 12 - Math.floor(v * 0.7), d + 15], saffronSilk);
-  stampStripedFrontAwning(g, b - 34, d, 47, 16, 12, indigoSilk, saffronSilk, loomWalnut);
+  stampW02DoorCanopyHood(g, b - 32, d, W02_GRADE + 41, 16, 9, indigoTile, loomWalnut);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
     roomA: '提花木织机堂与裁绸台',
     roomB: '二层刺绣画样与锦缎库',
-    zoneA: [mid + 34, c + 72],
+    zoneA: [mid + 34, c + 70],
     zoneB: [mid + 34, c + 36],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 17. c5_prem_brass_pendulum_clockmaker_shop (齿轮悬招精密发条钟表铺) — hall=true
+// 17. c5_prem_brass_pendulum_clockmaker_shop (齿轮悬招精密发条钟表铺) — W07 [P1] hall=true
 // ============================================================================
 export function buildBrassPendulumClockmakerShop(id, ctx = {}) {
-  const a = 14;
-  const b = 188; // 174 -> inner 10.3125m
+  const a = 18;
+  const b = 190; // 172 -> inner 10.1875m (>= 10.0m hall=true!)
   const c = 16;
-  const d = 156; // 140 -> inner 8.1875m
+  const d = 155; // 139 -> inner 8.125m (144..155 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 98;
-  const g = grid(218, 196, 184, PREM_VS);
+  const treads = 16;
+  const plate = 108;
+  const g = grid(218, 208, 184, PREM_VS);
 
   const ironstone = paint('ashlar', 0x484c54);
   const horologyPlaster = paint('plaster', 0xd6cab6);
@@ -2167,20 +2779,22 @@ export function buildBrassPendulumClockmakerShop(id, ctx = {}) {
   const slateRoof = paint('tile', 0x3b434f);
   const shutter = paint('timber', 0x3b4957);
   const brass = paint('metal', 0xebba4b);
-  const copper = paint('metal', 0xb8783b);
   const darkIron = paint('metal', 0x252830);
   const dialIvory = paint('plaster', 0xf5eedc);
-  const umberSilk = paint('silk', 0x5e3f25);
-  const goldSilk = paint('silk', 0xd9b873);
-  const crystalGlass = paint('glaze', 0x99d1e3);
+  const crystalGlass = paint('glaze', 0x8fbec9);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = {
+    showcase1F: true,
+    skipFront2FEast: true,
+    skipWest1F: true,
+  };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: horologyPlaster,
@@ -2192,72 +2806,85 @@ export function buildBrassPendulumClockmakerShop(id, ctx = {}) {
     ironMat: darkIron,
     brassMat: brass,
     roofCoverMat: slateRoof,
-    roofOpts: { rise: 38, hip: false, kick: 2, sag: 0, over: 7 },
-    glassMat: crystalGlass,
-    showcase1F: true,
+    roofOpts: { rise: 34, hip: false, kick: 2, sag: 0, over: 5 },
+    paneMat: crystalGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // 2F Brass-Railed Horology Balcony
-  g.clearBox(mid + 18, core.floor + 1, d - 4, mid + 34, core.floor + 34, d + 1);
-  stampJettiedFrontBalcony(g, mid + 6, b - 8, d, core.floor, 13, caseMahogany, clockWalnut, brass);
+  // 2F Brass-Railed Horology Balcony on East Front
+  const balDoorX = mid + 28;
+  stampW02PaneledFrontDoor(g, balDoorX, core.floor + 1, d, clockWalnut, caseMahogany, brass);
+  stampW02JettiedBalcony(g, mid + 6, b - 8, d, core.floor, 12, caseMahogany, clockWalnut, caseMahogany);
 
-  // Rising Mechanical Chimes & Stepped Brass Clock-Dial Turret above Roof (y = 120 .. 193)
-  const tx0 = mid - 20;
-  const tx1 = mid + 20;
-  const tz0 = d - 44;
-  const tz1 = d - 8;
+  // Asymmetric West Recessed Horology Delivery Porch (x = 4 .. a-1, z = c+40 .. d-36 -> plan < 0.88!)
+  stampW02PaneledSideDoor(g, a, W02_GRADE, c + 68, -1, clockWalnut, caseMahogany, darkIron);
+  stampW02Plinth(g, 4, c + 40, a - 1, d - 36, ironstone, workshopTile);
+  for (const z of [c + 42, d - 39]) {
+    g.box(5, W02_GRADE, z, 8, W02_GRADE + 38, z + 3, clockWalnut);
+  }
+  for (let j = 0; j <= 15; j += 1) {
+    const ry = W02_GRADE + 46 - Math.floor(j * 0.45);
+    g.box(a - 1 - j, ry, c + 38, a - 1 - j, ry + 1, d - 34, slateRoof);
+  }
+
+  // Soaring Mechanical Chime & Dual-Dial Brass Clock Turret above Roof (solid buried core -> lean shell!)
+  const tx0 = mid - 18;
+  const tx1 = mid + 18;
+  const tz0 = d - 42;
+  const tz1 = d - 10;
   const czTur = Math.floor((tz0 + tz1) / 2);
-  g.box(tx0, plate + 1, tz0, tx1, plate + 2, tz1, slateRoof);
-  g.box(tx0, plate + 3, tz0, tx1, 157, tz1, ironstone);
-  g.box(tx0, 158, tz0, tx1, 158, tz1, slateRoof);
+  g.box(tx0, plate + 1, tz0, tx1, 166, tz1, ironstone);
+  g.box(tx0 + 3, plate + 3, tz0 + 3, tx1 - 3, 164, tz1 - 3, W02_BURIED_CORE);
   for (const cx of [tx0, tx1 - 2]) {
     for (const cz of [tz0, tz1 - 2]) {
-      g.box(cx, plate + 2, cz, cx + 2, 174, cz + 2, clockWalnut);
+      g.box(cx, plate + 2, cz, cx + 2, 182, cz + 2, clockWalnut);
     }
   }
-  // Open brass bell belfry, timber yoke & pyramidal spire (y = 159 .. 193)
-  g.box(tx0, 172, czTur - 2, tx1, 174, czTur + 2, clockWalnut);
-  g.box(mid - 1, 158, czTur - 1, mid + 1, 174, czTur + 1, darkIron, 'metal_trim');
-  lathe(g, mid, czTur, [[161, 6.5], [166, 5], [170, 2.5]], brass, 'metal_trim');
+  g.box(tx0 - 1, 166, tz0 - 1, tx1 + 1, 168, tz1 + 1, slateRoof);
+  g.box(tx0, 180, czTur - 2, tx1, 182, czTur + 2, clockWalnut);
+  g.box(mid - 4, 170, czTur - 4, mid + 4, 179, czTur + 4, brass, 'metal_trim');
   for (let h = 0; h <= 16; h += 1) {
-    const pad = Math.max(0, 23 - Math.floor(h * 1.4));
-    g.box(mid - pad, 175 + h, Math.floor((tz0 + tz1) / 2) - pad, mid + pad, 175 + h, Math.floor((tz0 + tz1) / 2) + pad, slateRoof);
+    const pad = Math.max(0, 21 - Math.floor(h * 1.3));
+    g.box(mid - pad, 183 + h, czTur - pad, mid + pad, 183 + h, czTur + pad, slateRoof);
   }
-  g.box(mid - 1, 189, Math.floor((tz0 + tz1) / 2) - 1, mid + 1, 193, Math.floor((tz0 + tz1) / 2) + 1, brass, 'metal_trim');
+  g.box(mid - 1, 198, czTur - 1, mid + 1, 203, czTur + 1, brass, 'metal_trim');
 
-  // Stepped Voxel Great Clock Dial & Hands on Front Turret Face (z = tz1 + 1..2)
-  g.ellipsoid(mid, 140, tz1 + 1, 13, 13, 1.5, brass, 'metal_trim');
-  g.ellipsoid(mid, 140, tz1 + 2, 10, 10, 1, dialIvory);
-  strand(g, [[mid, 140, tz1 + 3], [mid, 148, tz1 + 3]], darkIron, 0, 'metal_trim');
-  strand(g, [[mid, 140, tz1 + 3], [mid + 6, 137, tz1 + 3]], darkIron, 0, 'metal_trim');
-
-  // Stepped Brass Cogwheel Hanging Signboard beside East Pier
-  g.ellipsoid(mid + 22, 31, d + 10, 1.5, 5, 5, brass, 'metal_trim');
-  for (const [dy, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [4, -4], [-4, 4]]) {
-    g.box(mid + 21, 31 + dy, d + 10 + dz, mid + 23, 31 + dy, d + 10 + dz, copper, 'metal_trim');
+  // Front (+Z) & Rear (-Z) Brass Clock Dials & Iron Hands
+  for (const [zDial, dir] of [[tz1 + 1, 1], [tz0 - 1, -1]]) {
+    g.box(mid - 10, 140, zDial, mid + 10, 160, zDial, brass, 'metal_trim');
+    g.box(mid - 8, 142, zDial + dir, mid + 8, 158, zDial + dir, dialIvory);
+    g.box(mid, 150, zDial + dir * 2, mid, 157, zDial + dir * 2, darkIron, 'metal_trim');
+    g.box(mid, 150, zDial + dir * 2, mid + 5, 150, zDial + dir * 2, darkIron, 'metal_trim');
   }
 
-  // 1F Interior: Grandfather pendulum clock lineup & glass escapement counter
-  for (let k = 0; k < 3; k += 1) {
-    const gx = mid + 20 + k * 18;
-    g.box(gx, 4, c + 10, gx + 10, 38, c + 18, caseMahogany);
-    g.box(gx + 2, 28, c + 18, gx + 8, 34, c + 19, dialIvory);
-    g.box(gx + 4, 12, c + 18, gx + 6, 23, c + 18, brass, 'metal_trim');
-  }
-  g.box(mid + 18, 4, c + 56, b - 16, 19, c + 68, clockWalnut);
-  g.box(mid + 16, 19, c + 54, b - 14, 21, c + 70, crystalGlass, 'emissive_glass');
+  // Rear counterweight masonry shaft buttress + 4-facade pilasters & downspout
+  stampW02Plinth(g, mid - 8, c - 7, mid + 8, c - 1, ironstone, workshopTile);
+  g.box(mid - 7, W02_GRADE, c - 6, mid + 7, plate - 2, c - 1, ironstone);
+  g.box(mid - 4, W02_GRADE + 2, c - 5, mid + 4, plate - 4, c - 2, W02_BURIED_CORE);
 
-  // 2F Interior: Precision gear-cutting lathe bench & pendulum calibration frame
-  const f2 = core.floor + 1;
-  g.box(mid + 18, f2, c + 40, b - 18, f2 + 14, c + 56, clockWalnut);
-  g.box(mid + 16, f2 + 14, c + 38, b - 16, f2 + 16, c + 58, caseMahogany);
-  g.ellipsoid(mid + 30, f2 + 22, c + 46, 5, 5, 1.5, brass, 'metal_trim');
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: ironstone,
+    timberMat: clockWalnut,
+    groundTileMat: workshopTile,
+    metalMat: darkIron,
+    downspoutX: b - 24,
+    chimneyXs: [mid],
+    skipWestButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, workshopTile);
-  stampStripedFrontAwning(g, a + 40, d, 48, 18, 12, umberSilk, goldSilk, clockWalnut);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, slateRoof, clockWalnut);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -2265,20 +2892,22 @@ export function buildBrassPendulumClockmakerShop(id, ctx = {}) {
     roomB: '二层齿轮车床与钟塔机芯阁',
     zoneA: [mid + 34, c + 62],
     zoneB: [mid + 32, c + 48],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
 // ============================================================================
-// 18. c5_prem_sunlit_bay_florist_conservatory (玻璃花窗四季鲜花绿植店) — hall=false
+// 18. c5_prem_sunlit_bay_florist_conservatory (玻璃花窗四季鲜花绿植店) — W07 [P1] hall=false
 // ============================================================================
 export function buildSunlitBayFloristConservatory(id, ctx = {}) {
   const a = 14;
   const b = 156; // 142 -> inner 8.3125m
   const c = 16;
-  const d = 136; // 120 -> inner 6.9375m
+  const d = 142; // 126 -> inner 7.3125m (132..143 shares 12-cell slice!)
   const mid = Math.floor((a + b) / 2);
-  const plate = 95;
-  const g = grid(202, 148, 166, PREM_VS);
+  const treads = 16;
+  const plate = 107;
+  const g = grid(202, 164, 170, PREM_VS);
 
   const gardenStone = paint('ashlar', 0x626b5e);
   const creamStucco = paint('plaster', 0xebe7d8);
@@ -2289,20 +2918,19 @@ export function buildSunlitBayFloristConservatory(id, ctx = {}) {
   const greenShutter = paint('timber', 0x437554);
   const brass = paint('metal', 0xe6b547);
   const iron = paint('metal', 0x303d34);
-  const meadowStripe = paint('silk', 0x4b8757);
-  const creamStripe = paint('silk', 0xf5f0df);
   const foliage = paint('silk', 0x438a43);
   const rosePink = paint('glaze', 0xf0627d);
   const sunflowerGold = paint('glaze', 0xf7be3b);
-  const conservatoryGlass = paint('glaze', 0x96dbd9);
+  const conservatoryGlass = paint('glaze', 0x8ec9c6);
 
-  const core = buildPremisesCoreShell(g, {
+  const windowOpts = { showcase1F: true, skipEast1F: true };
+  const core = buildPremisesCoreShellV32(g, {
     a,
     b,
     c,
     d,
     mid,
-    treads: 16,
+    treads,
     plate,
     stairSide: 'left',
     wallMat: creamStucco,
@@ -2314,75 +2942,68 @@ export function buildSunlitBayFloristConservatory(id, ctx = {}) {
     ironMat: iron,
     brassMat: brass,
     roofCoverMat: meadowRoof,
-    roofOpts: { rise: 34, hip: true, kick: 4, sag: 0, over: 7 },
-    glassMat: conservatoryGlass,
-    showcase1F: true,
+    roofOpts: { rise: 32, hip: true, kick: 4, sag: 0, over: 5 },
+    paneMat: conservatoryGlass,
+    throughGlass: false,
+    windowOpts,
   });
 
-  // Rooftop Sunlit Glass Lantern Skylight (y = 118 .. 144)
+  // Rooftop Sunlit Clerestory Botanical Lantern (solid core -> lean shell!)
   const cz = Math.floor((c + d) / 2);
-  g.box(mid - 20, 118, cz - 14, mid + 20, 134, cz + 14, oliveTimber);
-  for (let x = mid - 16; x <= mid + 16; x += 8) {
-    g.box(x, 121, cz - 14, x + 5, 131, cz + 14, conservatoryGlass, 'emissive_glass');
+  g.box(mid - 18, 128, cz - 13, mid + 18, 146, cz + 13, oliveTimber);
+  g.box(mid - 15, 129, cz - 10, mid + 15, 144, cz + 10, W02_BURIED_CORE);
+  for (let x = mid - 14; x <= mid + 10; x += 8) {
+    g.box(x, 132, cz - 13, x + 5, 143, cz - 12, conservatoryGlass);
+    g.box(x, 132, cz + 12, x + 5, 143, cz + 13, conservatoryGlass);
   }
-  for (let z = cz - 15; z <= cz + 15; z += 1) {
-    const ry = 135 + Math.round(8 * (1 - Math.abs(z - cz) / 16));
-    g.box(mid - 22, ry - 2, z, mid + 22, ry, z, meadowRoof);
-  }
-
-  // East L-Wing Sunlit Glasshouse Conservatory (x = b+1 .. b+34)
-  g.clearBox(b - 4, 4, c + 44, b + 1, 38, c + 68);
-  g.box(b + 1, 0, c + 18, b + 34, 3, d - 14, patioTile);
-  g.box(b + 1, 4, c + 18, b + 34, 11, c + 21, gardenStone);
-  g.box(b + 1, 4, d - 17, b + 34, 11, d - 14, gardenStone);
-  g.box(b + 31, 4, c + 18, b + 34, 11, d - 14, gardenStone);
-  for (let z = c + 20; z <= d - 16; z += 8) {
-    g.box(b + 32, 12, z, b + 33, 44, z + 1, oliveTimber);
-    if (z + 6 <= d - 16) {
-      g.box(b + 32, 12, z + 2, b + 33, 43, z + 6, conservatoryGlass, 'emissive_glass');
-    }
-  }
-  for (let j = 0; j <= 34; j += 1) {
-    const ry = 56 - Math.floor(j * 0.35);
-    g.box(b + 1 + j, ry, c + 18, b + 1 + j, ry + 2, d - 14, j % 6 === 0 ? oliveTimber : conservatoryGlass, 'emissive_glass');
-  }
-  // Tiered rose, sunflower & fern planters inside conservatory & front street apron
-  for (let k = 0; k < 3; k += 1) {
-    const pz = c + 30 + k * 22;
-    lathe(g, b + 16, pz, [[4, 5], [11, 6.5]], cedarBench);
-    g.ellipsoid(b + 16, 15, pz, 6, 4, 6, foliage);
-    g.ellipsoid(b + 16, 18, pz, 3.5, 2.5, 3.5, k % 2 ? rosePink : sunflowerGold);
+  for (let z = cz - 14; z <= cz + 14; z += 1) {
+    const ry = 147 + Math.round(7 * (1 - Math.abs(z - cz) / 15));
+    g.box(mid - 20, 146, z, mid + 20, ry, z, meadowRoof);
   }
 
-  g.box(b - 44, 0, d + 1, b - 6, 3, d + 14, patioTile);
-  for (let tier = 0; tier < 2; tier += 1) {
-    g.box(b - 42, 4 + tier * 6, d + 2 + tier * 4, b - 8, 9 + tier * 6, d + 7 + tier * 4, cedarBench);
-    for (let s = 0; s < 4; s += 1) {
-      g.ellipsoid(b - 38 + s * 9, 11 + tier * 6, d + 4 + tier * 4, 3, 2.5, 2.5, (s + tier) % 2 ? rosePink : sunflowerGold);
-    }
+  // East L-Wing Sunlit Glasshouse Conservatory (x = b+1 .. b+32, z = c+24 .. d-20 -> plan < 0.87!)
+  stampW02PaneledSideDoor(g, b, W02_GRADE, c + 58, 1, oliveTimber, cedarBench, brass);
+  stampW02Plinth(g, b + 1, c + 24, b + 32, d - 20, gardenStone, patioTile);
+  g.box(b + 1, W02_GRADE, c + 24, b + 32, W02_GRADE + 9, d - 20, gardenStone);
+  g.box(b + 4, W02_GRADE + 1, c + 27, b + 29, W02_GRADE + 8, d - 23, W02_BURIED_CORE);
+  g.box(b + 1, W02_GRADE + 10, c + 24, b + 31, W02_GRADE + 38, d - 20, conservatoryGlass);
+  g.box(b + 4, W02_GRADE + 11, c + 27, b + 28, W02_GRADE + 37, d - 23, W02_BURIED_CORE);
+  for (let z = c + 24; z <= d - 20; z += 10) {
+    g.box(b + 30, W02_GRADE + 9, z, b + 32, W02_GRADE + 40, z + 2, oliveTimber);
+  }
+  for (let j = 0; j <= 32; j += 1) {
+    const ry = W02_GRADE + 50 - Math.floor(j * 0.34);
+    g.box(b + 1 + j, ry, c + 22, b + 1 + j, ry + 1, d - 18, j % 6 === 0 ? oliveTimber : meadowRoof);
   }
 
-  // 1F Interior: Bouquet-wrapping counter & potted botanical rows
-  g.box(mid + 16, 4, c + 48, b - 12, 19, c + 60, oliveTimber);
-  g.box(mid + 14, 19, c + 46, b - 10, 21, c + 62, cedarBench);
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, mid + 20 + k * 12, c + 16, [[4, 4.5], [12, 5.5]], gardenStone);
-    g.ellipsoid(mid + 20 + k * 12, 17, c + 16, 5, 5, 5, foliage);
-  }
+  // Stepped Front East Flower-Stand Terrace
+  stampW02Plinth(g, b - 42, d + 1, b - 6, d + 12, gardenStone, patioTile);
+  g.box(b - 40, W02_GRADE, d + 2, b - 8, W02_GRADE + 8, d + 10, cedarBench);
+  g.box(b - 38, W02_GRADE + 8, d + 3, b - 10, W02_GRADE + 11, d + 9, foliage);
+  g.box(b - 36, W02_GRADE + 11, d + 4, b - 24, W02_GRADE + 12, d + 8, rosePink);
+  g.box(b - 22, W02_GRADE + 11, d + 4, b - 12, W02_GRADE + 12, d + 8, sunflowerGold);
 
-  // 2F Interior: Sunlit orchid & seed-jar nursery bench
-  const f2 = core.floor + 1;
-  g.box(mid + 16, f2, c + 34, b - 14, f2 + 13, c + 52, oliveTimber);
-  g.box(mid + 14, f2 + 13, c + 32, b - 12, f2 + 15, c + 54, cedarBench);
-  for (let k = 0; k < 3; k += 1) {
-    g.ellipsoid(mid + 20 + k * 11, f2 + 18, c + 42, 3, 3, 3, k === 1 ? sunflowerGold : rosePink);
-  }
+  stampW07FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor: core.floor,
+    plate,
+    plinthMat: gardenStone,
+    timberMat: oliveTimber,
+    groundTileMat: patioTile,
+    metalMat: brass,
+    downspoutX: a + 24,
+    skipEastButtress: true,
+  });
 
   const plan = { a, b, c, d, mid, grade: core.grade, plate };
   finalizePremisesPassages(g, plan, core.stairs, patioTile);
-  stampStripedFrontAwning(g, mid, d, 48, 20, 12, meadowStripe, creamStripe, oliveTimber);
+  stampW02DoorCanopyHood(g, mid, d, W02_GRADE + 43, 20, 10, meadowRoof, oliveTimber);
 
-  return finalizePremisesHandle(id, g, ctx, {
+  return finalizePremisesHandleV32(id, g, ctx, {
     plan,
     stairs: core.stairs,
     floor: core.floor,
@@ -2390,6 +3011,7 @@ export function buildSunlitBayFloristConservatory(id, ctx = {}) {
     roomB: '二层兰花育苗与花种阁',
     zoneA: [mid + 28, c + 54],
     zoneB: [mid + 26, c + 42],
+    v32Spec: PREMISES_V3_CONFIGS[id],
   });
 }
 
@@ -2399,148 +3021,258 @@ export function buildSunlitBayFloristConservatory(id, ctx = {}) {
 
 export const PREMISES_V3_CONFIGS = Object.freeze({
   c1_prem_bridgehead_stone_general_shop: {
+    w02: true,
     build: buildBridgeheadStoneGeneralShop,
-    plan: [12, 186, 16, 156],
+    plan: [12, 182, 16, 154],
     treads: 16,
-    zoneA: [133, 66],
-    minXZ: [5, 6],
-    span: [212, 153, 166],
+    plate: 106,
+    stairSide: 'left',
+    roomKinds: ['general_goods_shopfront', 'merchant_ledger_loft'],
+    windowOpts: { showcase1F: true, skipEast1F: true, chimneyXs: [123] },
+    zoneA: [131, 68],
+    minXZ: [7, 7],
+    span: [202, 164, 161],
   },
   c1_prem_canal_hearth_two_story_tavern: {
+    w02: true,
     build: buildCanalHearthTwoStoryTavern,
-    plan: [24, 206, 18, 162],
-    treads: 17,
-    zoneA: [153, 76],
+    plan: [22, 194, 17, 155],
+    treads: 16,
+    plate: 108,
+    stairSide: 'left',
+    balconyDoorX: 136,
+    glassTint: 0xf0be72,
+    clothSpecs: [
+      { topCell: [56.5, 54.5, 157.5], size: [1.95, 0.9], pitch: -1.08, tint: 0x84262c, amplitude: 0.08, phase: 0.2 },
+      { topCell: [181.5, 96, 168.5], size: [0.68, 1.32], pitch: 0, tint: 0xd9a848, amplitude: 0.1, phase: 1.35 },
+    ],
+    roomKinds: ['canal_hearth_taproom', 'riverside_guest_quarters'],
+    windowOpts: { skipWest1F: true, skipFront2FEast: true, chimneyXs: [54, 160] },
+    zoneA: [146, 75],
     minXZ: [3, 8],
-    span: [212, 172, 174],
+    span: [197, 171, 162],
   },
   c1_prem_copperanvil_blast_smithy_workshop: {
+    w02: true,
     build: buildCopperanvilBlastSmithyWorkshop,
-    plan: [12, 184, 18, 160],
+    plan: [12, 182, 17, 155],
     treads: 16,
-    zoneA: [132, 116],
-    minXZ: [5, 11],
-    span: [226, 180, 164],
+    plate: 106,
+    stairSide: 'left',
+    roomKinds: ['blast_forge_hall', 'armorer_drafting_loft'],
+    windowOpts: { skipEast1F: true },
+    zoneA: [131, 109],
+    minXZ: [7, 12],
+    span: [218, 176, 157],
   },
   c1_prem_mistfen_skylight_apothecary_lab: {
+    w02: true,
     build: buildMistfenSkylightApothecaryLab,
-    plan: [26, 166, 16, 136],
+    plan: [28, 166, 16, 142],
     treads: 16,
-    zoneA: [52, 66],
-    minXZ: [3, 6],
-    span: [171, 156, 145],
+    plate: 106,
+    stairSide: 'right',
+    roomKinds: ['mistfen_alembic_dispensary', 'skylight_herb_drying_loft'],
+    windowOpts: { skipWest1F: true, chimneyXs: [54] },
+    zoneA: [54, 66],
+    minXZ: [3, 7],
+    span: [169, 163, 149],
   },
   c1_prem_sunmeadow_walled_courtyard_cottage: {
+    w02: true,
     build: buildSunmeadowWalledCourtyardCottage,
-    plan: [14, 150, 14, 128],
+    plan: [14, 150, 15, 131],
     treads: 16,
-    zoneA: [108, 63],
-    minXZ: [7, 4],
-    span: [151, 141, 164],
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['sunmeadow_courtyard_parlor', 'quiet_weaver_bedroom_loft'],
+    windowOpts: { chimneyXs: [126] },
+    zoneA: [108, 64],
+    minXZ: [9, 6],
+    span: [151, 155, 162],
   },
   c1_prem_greyharbor_teak_fish_warehouse: {
+    w02: true,
     build: buildGreyharborTeakFishWarehouse,
-    plan: [14, 176, 16, 148],
-    treads: 17,
-    zoneA: [129, 106],
-    minXZ: [7, 9],
-    span: [206, 144, 164],
+    plan: [14, 166, 16, 142],
+    treads: 16,
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['brine_fish_warehouse', 'hoist_rigging_loft'],
+    windowOpts: { skipEast1F: true },
+    zoneA: [120, 100],
+    minXZ: [9, 11],
+    span: [190, 145, 149],
   },
   c1_prem_royal_road_coaching_inn_yard: {
+    w02: true,
     build: buildRoyalRoadCoachingInnYard,
-    plan: [12, 206, 16, 168],
-    treads: 18,
-    zoneA: [151, 126],
-    minXZ: [4, 6],
-    span: [243, 169, 179],
+    plan: [12, 188, 15, 155],
+    treads: 17,
+    plate: 111,
+    stairSide: 'left',
+    glassTint: 0xe8c98e,
+    roomKinds: ['coaching_inn_commons', 'traveler_dormitory_hall'],
+    windowOpts: { skipEast1F: true, chimneyXs: [130] },
+    zoneA: [138, 111],
+    minXZ: [7, 6],
+    span: [220, 167, 163],
   },
   c1_prem_karst_wharf_subterranean_post: {
+    w02: true,
     build: buildKarstWharfSubterraneanPost,
-    plan: [14, 166, 14, 130],
+    plan: [14, 166, 15, 131],
     treads: 16,
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['karst_wharf_ore_assay_post', 'subterranean_chart_quarters'],
+    windowOpts: { skipEast1F: true, chimneyXs: [42] },
     zoneA: [122, 74],
-    minXZ: [8, 8],
-    span: [201, 140, 137],
+    minXZ: [9, 6],
+    span: [196, 155, 139],
   },
   c1_prem_emeraldbough_silk_florist_pavilion: {
+    w02: true,
     build: buildEmeraldboughSilkFloristPavilion,
-    plan: [28, 184, 16, 140],
+    plan: [26, 172, 16, 142],
     treads: 16,
-    zoneA: [60, 72],
-    minXZ: [6, 8],
-    span: [187, 166, 147],
+    plate: 107,
+    stairSide: 'right',
+    clothSpecs: [
+      { topCell: [99.5, 59.5, 144.5], size: [2.65, 0.94], pitch: -1.12, tint: 0x3b8f6e, amplitude: 0.08, phase: 0.15 },
+      { topCell: [15.5, 52, 124.5], size: [0.72, 1.42], pitch: 0, tint: 0xd65678, amplitude: 0.09, phase: 1.1 },
+      { topCell: [153.5, 91, 150.5], size: [0.68, 1.28], pitch: 0, tint: 0xf2e6cf, amplitude: 0.09, phase: 2.05 },
+    ],
+    roomKinds: ['floral_silk_atelier', 'couture_fitting_gallery'],
+    windowOpts: { showcase1F: true, skipWest1F: true },
+    zoneA: [58, 72],
+    minXZ: [6, 11],
+    span: [172, 169, 145],
   },
   c1_prem_ironthorn_fur_armory_trading_hall: {
+    w02: true,
     build: buildIronthornFurArmoryTradingHall,
-    plan: [26, 208, 16, 160],
-    treads: 17,
-    zoneA: [64, 84],
-    minXZ: [3, 6],
-    span: [215, 150, 169],
+    plan: [30, 202, 16, 154],
+    treads: 16,
+    plate: 106,
+    stairSide: 'right',
+    roomKinds: ['frontier_armory_hall', 'pelt_quartermaster_loft'],
+    windowOpts: { skipWest1F: true, chimneyXs: [64] },
+    zoneA: [68, 84],
+    minXZ: [1, 7],
+    span: [207, 148, 164],
   },
   c1_prem_astral_vellum_scriptorium_shop: {
+    w02: true,
     build: buildAstralVellumScriptoriumShop,
-    plan: [12, 186, 16, 156],
+    plan: [14, 184, 16, 154],
     treads: 16,
-    zoneA: [133, 73],
-    minXZ: [5, 9],
-    span: [230, 187, 162],
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['vellum_binding_scriptorium', 'astrolabe_copyist_gallery'],
+    windowOpts: { showcase1F: true, skipEast1F: true },
+    zoneA: [133, 72],
+    minXZ: [9, 11],
+    span: [213, 194, 158],
   },
   c1_prem_vineyard_cellar_suburban_manor: {
+    w02: true,
     build: buildVineyardCellarSuburbanManor,
-    plan: [32, 200, 18, 158],
-    treads: 17,
-    zoneA: [152, 73],
-    minXZ: [6, 8],
-    span: [227, 159, 166],
+    plan: [28, 176, 16, 143],
+    treads: 16,
+    plate: 108,
+    stairSide: 'left',
+    balconyDoorX: 102,
+    roomKinds: ['vintner_tasting_parlor', 'manor_estate_salon'],
+    windowOpts: { skipWest1F: true, skipEast1F: true, chimneyXs: [148] },
+    zoneA: [132, 70],
+    minXZ: [6, 7],
+    span: [199, 163, 150],
   },
   c5_prem_antiquarian_vellum_bookshop: {
+    w02: true,
     build: buildAntiquarianVellumBookshop,
-    plan: [16, 192, 14, 154],
+    plan: [18, 192, 15, 154],
     treads: 16,
-    zoneA: [50, 76],
-    minXZ: [9, 4],
-    span: [191, 165, 165],
+    plate: 108,
+    stairSide: 'right',
+    balconyDoorX: 52,
+    roomKinds: ['antiquarian_folio_bookhall', 'rare_manuscript_reading_loft'],
+    windowOpts: { showcase1F: true, skipFront2FWest: true, skipWest1F: true, chimneyXs: [50] },
+    zoneA: [52, 76],
+    minXZ: [2, 6],
+    span: [196, 175, 162],
   },
   c5_prem_emerald_retort_alchemy_apothecarion: {
+    w02: true,
     build: buildEmeraldRetortAlchemyApothecarion,
-    plan: [14, 162, 16, 146],
+    plan: [14, 162, 16, 143],
     treads: 16,
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['emerald_potion_apothecarion', 'alchemist_formula_laboratory'],
+    windowOpts: { showcase1F: true, skipEast1F: true, chimneyXs: [112] },
     zoneA: [118, 74],
-    minXZ: [7, 6],
-    span: [189, 166, 155],
+    minXZ: [9, 7],
+    span: [185, 175, 150],
   },
   c5_prem_golden_crust_brick_oven_bakery: {
+    w02: true,
     build: buildGoldenCrustBrickOvenBakery,
-    plan: [34, 176, 16, 134],
+    plan: [34, 176, 16, 142],
     treads: 16,
+    plate: 106,
+    stairSide: 'right',
+    roomKinds: ['brick_kiln_kneading_bakery', 'flour_granary_bakers_loft'],
+    windowOpts: { showcase1F: true, skipWest1F: true },
     zoneA: [66, 88],
-    minXZ: [4, 9],
-    span: [180, 174, 140],
+    minXZ: [4, 11],
+    span: [178, 181, 145],
   },
   c5_prem_indigo_loom_silk_dyeworks: {
+    w02: true,
     build: buildIndigoLoomSilkDyeworks,
-    plan: [28, 188, 16, 148],
+    plan: [26, 184, 16, 143],
     treads: 17,
-    zoneA: [142, 88],
-    minXZ: [4, 9],
-    span: [223, 136, 155],
+    plate: 110,
+    stairSide: 'left',
+    balconyDoorX: 105,
+    clothSpecs: [
+      { topCell: [197.5, 56, 75], size: [1.45, 1.55], pitch: 0, yaw: 1.5708, tint: 0x2f4578, amplitude: 0.09, phase: 0.2 },
+      { topCell: [213.5, 56, 75], size: [1.45, 1.55], pitch: 0, yaw: 1.5708, tint: 0xc73c63, amplitude: 0.09, phase: 1.25 },
+    ],
+    roomKinds: ['jacquard_loom_weaving_hall', 'embroidery_brocade_archive'],
+    windowOpts: { showcase1F: true, skipWest1F: true, skipEast1F: true, chimneyXs: [56] },
+    zoneA: [139, 86],
+    minXZ: [6, 7],
+    span: [213, 155, 150],
   },
   c5_prem_brass_pendulum_clockmaker_shop: {
+    w02: true,
     build: buildBrassPendulumClockmakerShop,
-    plan: [14, 188, 16, 156],
+    plan: [18, 190, 16, 155],
     treads: 16,
-    zoneA: [135, 78],
-    minXZ: [7, 9],
-    span: [189, 194, 164],
+    plate: 108,
+    stairSide: 'left',
+    balconyDoorX: 132,
+    roomKinds: ['pendulum_escapement_showroom', 'horology_gear_turret_atelier'],
+    windowOpts: { showcase1F: true, skipFront2FEast: true, skipWest1F: true },
+    zoneA: [138, 78],
+    minXZ: [2, 9],
+    span: [194, 204, 160],
   },
   c5_prem_sunlit_bay_florist_conservatory: {
+    w02: true,
     build: buildSunlitBayFloristConservatory,
-    plan: [14, 156, 16, 136],
+    plan: [14, 156, 16, 142],
     treads: 16,
+    plate: 107,
+    stairSide: 'left',
+    roomKinds: ['sunlit_glasshouse_florist', 'orchid_seedling_nursery_loft'],
+    windowOpts: { showcase1F: true, skipEast1F: true },
     zoneA: [113, 70],
-    minXZ: [7, 9],
-    span: [185, 144, 142],
+    minXZ: [9, 11],
+    span: [181, 155, 145],
   },
 });
 
@@ -2557,6 +3289,7 @@ export function upgradePremisesEntry(entry) {
   const X = (i) => round4((i - xMin - span[0] / 2) * PREM_VS);
   const Z = (i) => round4((i - zMin - span[2] / 2) * PREM_VS);
 
+  const submergeM = cfg.w02 ? round4(W02_GRADE * PREM_VS) : 0.25;
   const doorW = 27 / 16; // 1.6875m (>= 1.6m)
   const doorH = 38 / 16; // 2.375m (>= 2.25m)
   const floorTop1M = round4(cfg.treads * 3 * PREM_VS);
@@ -2608,7 +3341,7 @@ export function upgradePremisesEntry(entry) {
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
     floors: Object.freeze([
-      Object.freeze({ ...floor0, bottomY: -0.25, topY: 0 }),
+      Object.freeze({ ...floor0, bottomY: round4(-submergeM), topY: 0 }),
       Object.freeze({
         ...floor0,
         id: floor0.id + 1,
@@ -2691,18 +3424,29 @@ export function upgradePremisesEntry(entry) {
     })
   );
 
+  const w02Rt = cfg.w02 ? buildW02RuntimeMetadata(cfg, cfg.minXZ, span) : null;
+
   const upgraded = upgrade(entry, cfg.build, PREM_VS, span, {
     colliders: frozenColliders,
     buildingMeta,
     interactionSockets,
     allowSubmergedBelowZero: true,
+    ...(w02Rt
+      ? {
+          interiorMode: 'procedural',
+          shellSpec: w02Rt.shellSpec,
+          foundationMeta: w02Rt.foundationMeta,
+          ...(w02Rt.glassPanes ? { glassPanes: w02Rt.glassPanes } : {}),
+          ...(w02Rt.clothParts ? { clothParts: w02Rt.clothParts } : {}),
+        }
+      : {}),
   });
 
   return Object.freeze({
     ...upgraded,
     bounds: Object.freeze({
-      min: Object.freeze({ ...upgraded.bounds.min, y: -0.25 }),
-      max: Object.freeze({ ...upgraded.bounds.max, y: round4(upgraded.bounds.max.y - 0.25) }),
+      min: Object.freeze({ ...upgraded.bounds.min, y: round4(-submergeM) }),
+      max: Object.freeze({ ...upgraded.bounds.max, y: round4(upgraded.bounds.max.y - submergeM) }),
     }),
   });
 }

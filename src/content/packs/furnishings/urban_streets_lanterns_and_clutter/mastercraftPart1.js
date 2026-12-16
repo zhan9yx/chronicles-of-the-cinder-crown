@@ -15,6 +15,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { makeUrbanInteractionSocket, round4 } from './urbanFurnishingHelpers.js';
 
 const MAT_LAMP = 'emissive_lamp';
 
@@ -463,12 +464,12 @@ export function buildBambooShadeCanopy(id, ctx = {}) {
       for (const hy of [28, 56, 88]) g.ellipsoid(px, hy, pz, 3, 1.5, 3, hempRope);
     }
   }
-  // Low bamboo resting bench & tea tray under canopy
-  g.box(26, 4, 28, 96, 14, 72, darkOak);
-  g.box(24, 14, 26, 98, 17, 74, goldenBamboo);
-  g.box(50, 18, 42, 72, 23, 58, weatheredOak);
-  lathe(g, 58, 50, [[24, 3.5], [28, 4.5], [31, 2]], terracotta);
-  lathe(g, 66, 48, [[24, 2], [27, 2.2]], silkCream);
+  // Ergonomic bamboo resting bench (yTop = 23 -> 0.437m seatY) & tea tray under canopy
+  g.box(26, 4, 28, 96, 19, 72, darkOak);
+  g.box(24, 19, 26, 98, 22, 74, goldenBamboo);
+  g.box(50, 23, 42, 72, 28, 58, weatheredOak);
+  lathe(g, 58, 50, [[29, 3.5], [33, 4.5], [36, 2]], terracotta);
+  lathe(g, 66, 48, [[29, 2], [32, 2.2]], silkCream);
 
   // Perimeter bamboo top beams, diagonal corner braces & hanging dried gourds
   g.box(11, 95, 13, 112, 98, 16, greenBamboo);
@@ -1227,6 +1228,21 @@ export const PART1_URBAN_SPECS = Object.freeze({
     vs: 0.019,
     build: buildBambooShadeCanopy,
     span: [108, 111, 86],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      seatY: 0.437,
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'rest_under_bamboo_canopy',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_bluestone_low_bollard: {
     vs: 0.014,
@@ -1267,21 +1283,93 @@ export const PART1_URBAN_SPECS = Object.freeze({
     vs: 0.017,
     build: buildSlantedVeggieStall,
     span: [98, 93, 55],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.255,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.0085, z: -0.0765, hx: 0.697, hz: 0.2295 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'browse_fresh_vegetable_stall',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.14),
+        }),
+      ]),
+    }),
   },
   c10_urb_bamboo_redfruit_stand: {
     vs: 0.017,
     build: buildBambooRedfruitStand,
     span: [96, 111, 60],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.816,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.136, z: 0.323, hx: 0.5355, hz: 0.0935 }),
+        Object.freeze({ x: 0, z: -0.323, hx: 0.663, hz: 0.0935 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'select_orchard_fruit_basket',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_twowheel_plank_handcart: {
     vs: 0.018,
     build: buildTwowheelPlankHandcart,
     span: [65, 57, 99],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'load_or_push_street_handcart',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_salted_fish_drying_rack: {
     vs: 0.018,
     build: buildSaltedFishDryingRack,
     span: [104, 101, 46],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.162,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.027, z: 0, hx: 0.108, hz: 0.225 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'collect_dried_salted_fish',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.14),
+        }),
+      ]),
+    }),
   },
 });
 
@@ -1289,8 +1377,10 @@ export function upgradePart1UrbanEntry(entry) {
   const cfg = PART1_URBAN_SPECS[entry.id];
   if (!cfg) return entry;
   const u = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const nextMeta = cfg.patchMeta ? Object.freeze(cfg.patchMeta(u.furnishingMeta, u)) : u.furnishingMeta;
   return Object.freeze({
     ...u,
-    interactionSockets: u.furnishingMeta.interactionSockets,
+    furnishingMeta: nextMeta,
+    interactionSockets: nextMeta.interactionSockets,
   });
 }

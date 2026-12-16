@@ -1186,62 +1186,84 @@ function buildSulfuroxBighornWarcrown(id, ctx) {
 }
 
 /**
- * 28. c11_mhg_mudgator_carapace_greatcloak (鳄龟泥铠重披, vs = 0.0084m)
+ * 28. c11_mhg_mudgator_carapace_greatcloak (鳄龟泥铠重披, vs = 0.0092m)
  * Heavy ridged olive-brown mud-gator dorsal carapace shoulder armor & articulated spine tail-scutes
  * over a swamp-leather greatcloak (`drape`), locked by a dark-iron magnet-beast chain clasp (`MAT_METAL`).
  */
 function buildMudgatorCarapaceGreatcloak(id, ctx) {
-  const g = grid(64, 100, 42, 0.0084);
-  const cx = 32;
-  const cz = 21;
+  const g = grid(58, 92, 38, 0.0092);
+  const cx = 29;
+  const cz = 19;
   const { priHex, secHex } = resolveHunterDyes(ctx, 0x4b5c3e, 0x3d352e);
 
   const gatorScute = paint('scale', priHex);
-  const scuteDeep = paint('scale', shadeColorHex(priHex, 0.68));
   const swampHide = paint('timber', secHex);
   const magnetIron = paint('metal', 0x4b535e);
 
-  // Heavy blocky mud-gator carapace shoulder mantle (`y = 68..96`) + dark-iron chain clasp!
+  // Course-quantized carapace & swamp-leather cloak bands for clean greedy quad merging (LOD0 <= 62k, LOD1 <= 17.5k)
+  const scuteBands = [
+    shadeColorHex(priHex, 0.76),
+    shadeColorHex(priHex, 0.9),
+    priHex,
+    shadeColorHex(priHex, 1.12),
+  ];
+  const hideBands = [
+    shadeColorHex(secHex, 0.78),
+    shadeColorHex(secHex, 0.92),
+    secHex,
+    shadeColorHex(secHex, 1.1),
+  ];
+  const liningBands = [
+    shadeColorHex(priHex, 0.58),
+    shadeColorHex(priHex, 0.68),
+    shadeColorHex(secHex, 0.66),
+  ];
+
+  // Hollow wearable mud-gator carapace shoulder mantle (y = 62..87) + dark-iron chain clasp
   sculptArmorTorso(g, {
     cx,
     cz,
-    yLo: 68,
-    yHi: 88,
-    waistRx: 15.8,
-    waistRz: 11.0,
-    chestRx: 19.5,
-    chestRz: 12.6,
-    wallThick: 3.2,
-    collarH: 8,
+    yLo: 62,
+    yHi: 80,
+    waistRx: 14.4,
+    waistRz: 10.0,
+    chestRx: 17.8,
+    chestRz: 11.4,
+    wallThick: 2.8,
+    openFrontHalfW: 3,
+    collarH: 7,
     sleeveLen: 0,
     bodyFn: gatorScute,
     liningFn: swampHide,
     collarFn: gatorScute,
   });
-  g.box(cx - 8, 79, cz + 10, cx + 8, 84, cz + 13, magnetIron, MAT_METAL);
+  g.box(cx - 7, 72, cz + 9, cx + 7, 77, cz + 12, magnetIron, MAT_METAL);
 
-  // Tough swamp-hide & scute-bordered greatcloak (`drape` `y = 0..74`)
+  // Tough swamp-hide & scute-bordered greatcloak (drape y = 0..68)
   sculptRadialMantleDrape(g, {
     cx,
     cz,
-    yTop: 74,
+    yTop: 68,
     yBottom: 0,
-    uSteps: 60,
-    vSteps: 74,
-    rxTop: 15.8,
-    rzTop: 10.6,
-    rxHem: 22.0,
-    rzHem: 14.8,
+    uSteps: 52,
+    vSteps: 68,
+    rxTop: 14.4,
+    rzTop: 9.8,
+    rxHem: 20.2,
+    rzHem: 13.6,
     pleats: 8,
-    pleatAmp: 1.5,
-    outerFn: (x, y, z) => (y >= 48 || y <= 6 ? gatorScute(x, y, z) : swampHide(x, y, z)),
-    liningFn: scuteDeep,
+    pleatAmp: 1.4,
+    outerFn: (x, y, z) => {
+      const idx = ((Math.floor(x / 5) * 3 + Math.floor(y / 6) * 5 + Math.floor(z / 5) * 2) % 4 + 4) % 4;
+      return y >= 44 || y <= 6 ? scuteBands[idx] : hideBands[idx];
+    },
+    liningFn: (_x, y) => liningBands[Math.floor(y / 12) % 3],
   });
 
-  // Articulated pyramidal dorsal gator-scute ridges running down the `-Z` spine (`y = 14..84`)!
-  for (let sy = 18; sy <= 82; sy += 10) {
-    const t = (82 - sy) / 64;
-    const sz = Math.round(cz - 11.5 - t * 5.2);
+  // Articulated pyramidal dorsal gator-scute ridges running down the -Z spine (y = 14..76)
+  for (let sy = 14; sy <= 74; sy += 10) {
+    const t = (74 - sy) / 60;
+    const sz = Math.round(cz - 10.5 - t * 4.6);
     g.box(cx - 3, sy, sz - 3, cx + 3, sy + 5, sz + 1, gatorScute, MAT_SOLID);
   }
 
@@ -1328,71 +1350,92 @@ function buildBonespikeSalamanderJerkin(id, ctx) {
 }
 
 /**
- * 30. c11_mhg_glowsilk_spiderweb_mantilla (毒丝蛛网纱帔, vs = 0.0080m)
+ * 30. c11_mhg_glowsilk_spiderweb_mantilla (毒丝蛛网纱帔, vs = 0.0090m)
  * Bioluminescent cyan-emerald spider-silk lattice mantilla shawl (`drape`, `0 DRAPE_GAP`) over
  * purple-black spider-chitin shoulder carapace brooches, silver fang settings, and glowing dewdrop knots.
  */
 function buildGlowsilkSpiderwebMantilla(id, ctx) {
-  const g = grid(62, 98, 40, 0.0080);
-  const cx = 31;
-  const cz = 20;
+  const g = grid(56, 88, 36, 0.0090);
+  const cx = 28;
+  const cz = 18;
   const { priHex, secHex } = resolveHunterDyes(ctx, 0x362442, 0x32d9c8);
 
   const chitinViolet = paint('scale', priHex);
-  const chitinDeep = paint('scale', shadeColorHex(priHex, 0.70));
   const webSilk = paint('silk', secHex);
   const veinSilver = paint('metal', 0xcfd9e6);
   const dewGlow = paint('glaze', 0x64ffea);
 
-  // Sculpted dark spider-chitin shoulder carapace yoke (`y = 72..94`) + silver fang brooches!
+  const chitinBands = [
+    shadeColorHex(priHex, 0.76),
+    shadeColorHex(priHex, 0.9),
+    priHex,
+    shadeColorHex(priHex, 1.12),
+  ];
+  const silkBands = [
+    shadeColorHex(secHex, 0.82),
+    secHex,
+    shadeColorHex(secHex, 1.14),
+  ];
+  const liningBands = [
+    shadeColorHex(priHex, 0.6),
+    shadeColorHex(priHex, 0.7),
+    shadeColorHex(priHex, 0.8),
+  ];
+
+  // Hollow wearable dark spider-chitin shoulder carapace yoke (y = 64..85) + silver fang brooches
   sculptArmorTorso(g, {
     cx,
     cz,
-    yLo: 72,
-    yHi: 88,
-    waistRx: 14.8,
-    waistRz: 10.2,
-    chestRx: 18.2,
-    chestRz: 11.8,
-    collarH: 7,
+    yLo: 64,
+    yHi: 79,
+    waistRx: 13.4,
+    waistRz: 9.2,
+    chestRx: 16.4,
+    chestRz: 10.6,
+    wallThick: 2.6,
+    openFrontHalfW: 3,
+    collarH: 6,
     sleeveLen: 0,
     bodyFn: chitinViolet,
     collarFn: webSilk,
   });
   for (const s of [-1, 1]) {
-    g.box(cx + s * 11 - 2, 79, cz + 9, cx + s * 11 + 2, 85, cz + 12, veinSilver, MAT_METAL);
-    g.box(cx + s * 11 - 1, 74, cz + 10, cx + s * 11 + 1, 79, cz + 12, dewGlow, MAT_GLOW);
+    g.box(cx + s * 10 - 2, 71, cz + 8, cx + s * 10 + 2, 77, cz + 11, veinSilver, MAT_METAL);
+    g.box(cx + s * 10 - 1, 66, cz + 9, cx + s * 10 + 1, 71, cz + 11, dewGlow, MAT_GLOW);
   }
 
-  // Layered spiderweb lattice gossamer mantilla (`drape` `y = 0..76`, concentric web arcs & radial ribs!)
+  // Layered spiderweb lattice gossamer mantilla (drape y = 0..68, radial ribs & horizontal web arcs)
   sculptRadialMantleDrape(g, {
     cx,
     cz,
-    yTop: 76,
+    yTop: 68,
     yBottom: 0,
-    uSteps: 60,
-    vSteps: 76,
-    rxTop: 15.2,
-    rzTop: 10.2,
-    rxHem: 21.6,
-    rzHem: 14.4,
-    pleats: 10,
-    pleatAmp: 1.6,
-    hemLiftFn: (u) => Math.round(Math.abs(Math.sin(u * Math.PI * 8)) * 7),
-    outerFn: (x, y, z) => {
+    uSteps: 52,
+    vSteps: 68,
+    rxTop: 13.8,
+    rzTop: 9.2,
+    rxHem: 19.6,
+    rzHem: 13.0,
+    pleats: 8,
+    pleatAmp: 1.4,
+    hemLiftFn: (u) => Math.round(Math.abs(Math.sin(u * Math.PI * 8)) * 6),
+    outerFn: (x, y) => {
       const radialRib = Math.abs(x - cx) % 6 === 0;
       const webArc = y % 9 === 0;
-      return radialRib || webArc ? webSilk(x, y, z) : chitinViolet(x, y, z);
+      if (radialRib || webArc) {
+        return silkBands[Math.floor(y / 9) % 3];
+      }
+      return chitinBands[((Math.floor(x / 6) + Math.floor(y / 9)) % 4 + 4) % 4];
     },
-    liningFn: chitinDeep,
+    liningFn: (_x, y) => liningBands[Math.floor(y / 12) % 3],
   });
 
-  // Bioluminescent dewdrop silk knots gleaming along lower mantilla web intersections (`MAT_GLOW`)
+  // Bioluminescent dewdrop silk knots gleaming along lower mantilla web intersections (MAT_GLOW)
   for (let k = 0; k < 7; k += 1) {
     const ang = ((150 + k * 40) * Math.PI) / 180;
-    const gx = clampInt(cx + Math.cos(ang) * 21.5, 3, g.dimX - 4);
-    const gz = clampInt(cz + Math.sin(ang) * 14.5, 3, g.dimZ - 4);
-    g.box(gx, 18, gz, gx + 1, 20, gz + 1, dewGlow, MAT_GLOW);
+    const gx = clampInt(cx + Math.cos(ang) * 19.4, 3, g.dimX - 4);
+    const gz = clampInt(cz + Math.sin(ang) * 13.0, 3, g.dimZ - 4);
+    g.box(gx, 16, gz, gx + 1, 18, gz + 1, dewGlow, MAT_GLOW);
   }
 
   return finalizeArsenalAsset(id, g, ctx);
@@ -1599,9 +1642,9 @@ export const PART2_MID_TIER_ARSENAL_V3_SPECS = Object.freeze({
     span: [57, 85, 27],
   },
   c11_mhg_mudgator_carapace_greatcloak: {
-    vs: 0.0084,
+    vs: 0.0092,
     build: buildMudgatorCarapaceGreatcloak,
-    span: [49, 97, 36],
+    span: [45, 88, 33],
   },
   c11_mhg_bonespike_salamander_jerkin: {
     vs: 0.0078,
@@ -1609,9 +1652,9 @@ export const PART2_MID_TIER_ARSENAL_V3_SPECS = Object.freeze({
     span: [62, 88, 29],
   },
   c11_mhg_glowsilk_spiderweb_mantilla: {
-    vs: 0.0080,
+    vs: 0.0090,
     build: buildGlowsilkSpiderwebMantilla,
-    span: [47, 96, 30],
+    span: [43, 86, 28],
   },
   c11_mhg_ironfeather_eagle_plumecloak: {
     vs: 0.0084,

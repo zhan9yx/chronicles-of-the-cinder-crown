@@ -1363,13 +1363,416 @@ function buildCreeksideRiverOtter(id, ctx) {
   });
 }
 
-// 14. Nocturnal Glider Squirrel (`夜行小飞鼠`, winged_drake 27-bone gliding membrane rig, vs = 0.0068m)
+// ============================================================================
+// V3.2 FOUR-FOLD WING & ORAL CAVITY RIG BUILDERS FOR W06 COMPANION AVIANS & GLIDER
+// ============================================================================
+
+const GLIDER_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'forage',
+  strideHz: 2.75,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.05,
+  glideRatio: 0.68,
+  tailLag: 0.66,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.24,
+  windup: 0.32,
+  strike: 0.16,
+  recovery: 0.42,
+  wingLag: 0.5,
+});
+const GLIDER_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'prowl', 'backstep', 'takeoff', 'fly_flap', 'fly_glide', 'land',
+  'attack_bite', 'attack_claw_l', 'attack_claw_r', 'attack_pounce',
+  'attack_tail_sweep', 'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+const PIGEON_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 2.55,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.44,
+  tailLag: 0.58,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.16,
+  windup: 0.34,
+  strike: 0.17,
+  recovery: 0.44,
+  wingLag: 0.56,
+});
+const PIGEON_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'graze',
+  'attack_bite', 'attack_wing_gust', 'attack_pounce', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+const FINCH_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 3.15,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.34,
+  tailLag: 0.52,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.22,
+  windup: 0.28,
+  strike: 0.15,
+  recovery: 0.38,
+  wingLag: 0.48,
+});
+const FINCH_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'graze',
+  'attack_bite', 'attack_wing_gust', 'attack_pounce', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+const COCKATOO_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 2.35,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.07,
+  glideRatio: 0.4,
+  tailLag: 0.6,
+  crestLag: 0.34,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.25,
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.46,
+  wingLag: 0.58,
+});
+const COCKATOO_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'roar',
+  'attack_bite', 'attack_wing_gust', 'attack_pounce', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+function buildCompanionAvianFourFold(id, ctx, cfg) {
+  const {
+    vs,
+    bodyY,
+    bodyR,
+    frontLen,
+    neckDY,
+    neckDZ,
+    neckR,
+    headR,
+    billLen,
+    billR,
+    hookedBeak = false,
+    legX,
+    thighLen,
+    wingSpanX,
+    wingBackZ,
+    tailDY,
+    tailDZ,
+    bodyPaint,
+    breastPaint,
+    neckPaint,
+    headPaint,
+    billPaint,
+    legPaint,
+    wingInnerPaint,
+    wingOuterPaint,
+    tailPaint,
+    motionProfile,
+    availableActions,
+    sculptHeadExtra,
+    sculptWingInnerExtra,
+    sculptLegLowerExtra,
+    sculptTailExtra,
+  } = cfg;
+
+  const palatePink = paint('glaze', 0xd9757a);
+  const tonguePink = paint('glaze', hookedBeak ? 0xd46a74 : 0xe88a8e);
+  const pharynxWall = 0x591f26;
+
+  const { bone, complete } = rig(id, vs, 'avian', ctx, {
+    motionProfile,
+    availableActions,
+  });
+  bone('root', null, [0, 0, 0]);
+
+  const [rxB, ryB, rzB] = bodyR;
+
+  bone(
+    'pelvis',
+    'root',
+    [0, bodyY, -4],
+    [rxB * 2 + 12, ryB * 2 + 12, rzB * 2 + 12],
+    [rxB + 6, ryB + 6, rzB + 6],
+    (g, x, y, z) => {
+      g.ellipsoid(x, y, z, rxB, ryB, rzB, bodyPaint);
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  const torsoZ = -4 + rzB - 4;
+  bone(
+    'torso',
+    'pelvis',
+    [0, bodyY + 1, torsoZ],
+    [rxB * 2 + 14, ryB * 2 + 14, frontLen + rzB * 2 + 12],
+    [rxB + 7, ryB + 7, 6],
+    (g, x, y, z) => {
+      g.ellipsoid(x, y, z - 1, Math.max(3, rxB - 2), Math.max(3, ryB - 2), 4, breastPaint || bodyPaint);
+      strand(g, [[x, y, z], [x, y + 1, z + frontLen]], breastPaint || bodyPaint, Math.max(2, Math.min(rxB, ryB) - 1));
+      g.ellipsoid(x, y, z + Math.round(frontLen * 0.6), rxB, ryB, Math.round(rzB * 0.85), breastPaint || bodyPaint);
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  const neckZ = torsoZ + frontLen;
+  const neckY = bodyY + 3;
+  bone(
+    'neck_0',
+    'torso',
+    [0, neckY, neckZ],
+    [neckR * 2 + 14, Math.abs(neckDY) + neckR * 2 + 14, Math.abs(neckDZ) + neckR * 2 + 14],
+    [neckR + 7, neckR + 6, neckR + 6],
+    (g, x, y, z) => {
+      g.ellipsoid(x, y - 1, z - 1, neckR + 1, neckR + 1, neckR + 1, neckPaint);
+      strand(g, [[x, y, z], [x, y + neckDY, z + neckDZ]], neckPaint, neckR);
+      g.ellipsoid(x, y + neckDY, z + neckDZ, neckR, neckR, neckR, neckPaint);
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  const headY = neckY + neckDY;
+  const headZ = neckZ + neckDZ;
+  bone(
+    'head',
+    'neck_0',
+    [0, headY, headZ],
+    [headR * 2 + 18, headR * 2 + 28, headR * 2 + billLen + 18],
+    [headR + 9, headR + 10, headR + 5],
+    (g, x, y, z) => {
+      g.ellipsoid(x, y - 2, z, Math.max(2, headR - 1), Math.max(2, headR - 1), Math.max(2, headR - 1), headPaint);
+      g.ellipsoid(x, y, z + 1, headR, headR, headR + 1, headPaint);
+      if (hookedBeak) {
+        // Curved psittacine upper maxilla with hollow palatal vault & closed pharynx wall
+        g.box(x - 2, y - 1, z + headR - 1, x + 2, y + 2, z + headR + 3, billPaint);
+        strand(g, [[x, y, z + headR + 3], [x, y - 4, z + headR + 5], [x, y - 6, z + headR + 4]], billPaint, 1);
+        g.clearBox(x - 1, y - 1, z + headR + 1, x + 1, y, z + headR + 2);
+        g.box(x - 1, y + 1, z + headR + 1, x + 1, y + 1, z + headR + 2, palatePink);
+        g.box(x - 1, y - 2, z + headR - 1, x + 1, y + 1, z + headR, pharynxWall);
+      } else {
+        // Pointed songbird/pigeon upper culmen with recessed palatal mucosa & closed pharynx back wall
+        g.box(x - 2, y - 1, z + headR - 1, x + 2, y + 1, z + headR + 2, billPaint);
+        strand(g, [[x, y, z + headR + 1], [x, y - 1, z + headR + billLen]], billPaint, 1);
+        g.clearBox(x - 1, y - 1, z + headR + 1, x + 1, y - 1, z + headR + Math.max(2, billLen - 2));
+        g.box(x - 1, y, z + headR + 1, x + 1, y, z + headR + Math.max(2, billLen - 2), palatePink);
+        g.box(x - 1, y - 2, z + headR - 1, x + 1, y, z + headR, pharynxWall);
+      }
+      for (const s of [-1, 1]) {
+        g.ellipsoid(x + s * (headR - 1), y + 1, z + 2, 1, 2, 2, 0x161414);
+        g.set(x + s * headR, y + 2, z + 3, 0xffffff);
+      }
+      sculptHeadExtra?.(g, x, y, z, headR, billLen);
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  bone(
+    'jaw',
+    'head',
+    [0, headY - 2, headZ + headR - 1],
+    [billR * 2 + 12, 18, billLen + 14],
+    [billR + 6, 10, 4],
+    (g, x, y, z) => {
+      if (hookedBeak) {
+        // Scoop-shaped lower parrot mandible with plump muscular tongue & closed pharynx floor
+        g.box(x - 2, y - 2, z, x + 2, y, z + 3, billPaint);
+        g.clearBox(x - 1, y, z + 1, x + 1, y, z + 2);
+        g.box(x - 1, y, z + 1, x + 1, y, z + 2, tonguePink);
+        g.set(x, y, z + 3, 0x6e3a42);
+        g.box(x - 1, y, z, x + 1, y + 1, z, pharynxWall);
+      } else {
+        g.box(x - 2, y - 1, z, x + 2, y, z + Math.max(2, billLen - 2), billPaint);
+        g.set(x, y - 1, z + billLen - 1, billPaint(x, y, z));
+        g.clearBox(x - 1, y, z + 1, x + 1, y, z + Math.max(2, billLen - 2));
+        g.box(x, y, z + 1, x, y, z + Math.max(2, billLen - 2), tonguePink);
+        g.box(x - 1, y, z, x + 1, y + 1, z, pharynxWall);
+      }
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  const sdx = 2;
+  const sdz = 3;
+  const idx = Math.max(2, wingSpanX - 1);
+  const idz = Math.max(4, Math.round(wingBackZ * 0.42));
+  const wdx = 2;
+  const wdz = Math.max(3, Math.round(wingBackZ * 0.32));
+  const tdz = Math.max(4, Math.round(wingBackZ * 0.36));
+
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const wx = s * (rxB - 2);
+    const wy = bodyY + 3;
+    const wz = torsoZ + Math.round(frontLen * 0.55);
+
+    bone(
+      `wing_${side}_shoulder`,
+      'torso',
+      [wx, wy, wz],
+      [20, 20, 22],
+      [10, 10, 14],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 3, wingInnerPaint);
+        strand(g, [[x, y, z], [x + s * sdx, y, z - sdz]], wingInnerPaint, 2);
+        g.box(Math.min(x, x + s * sdx), y - 2, z - sdz, Math.max(x, x + s * sdx), y + 1, z + 1, wingInnerPaint);
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const inX = wx + s * sdx;
+    const inY = wy;
+    const inZ = wz - sdz;
+    bone(
+      `wing_${side}_inner`,
+      `wing_${side}_shoulder`,
+      [inX, inY, inZ],
+      [idx * 2 + 16, 22, idz + 18],
+      [idx + 8, 11, idz + 7],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingInnerPaint);
+        strand(g, [[x, y, z], [x + s * idx, y - 1, z - idz]], wingInnerPaint, 2);
+        for (let k = 0; k <= idz; k += 2) {
+          strand(g, [[x, y - 1, z - k], [x + s * idx, y - 2, z - k]], wingInnerPaint, 2);
+        }
+        sculptWingInnerExtra?.(g, x, y, z, s, idx, idz);
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const wrX = inX + s * idx;
+    const wrY = inY - 1;
+    const wrZ = inZ - idz;
+    bone(
+      `wing_${side}_wrist`,
+      `wing_${side}_inner`,
+      [wrX, wrY, wrZ],
+      [wdx * 2 + 16, 20, wdz + 18],
+      [wdx + 8, 10, wdz + 7],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingInnerPaint);
+        strand(g, [[x, y + 1, z + 1], [x + s * (wdx + 1), y + 1, z - 2]], wingOuterPaint, 1);
+        for (let k = 0; k <= wdz; k += 2) {
+          strand(g, [[x, y - 1, z - k], [x + s * wdx, y - 2, z - k]], wingOuterPaint, 2);
+        }
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const tpX = wrX + s * wdx;
+    const tpY = wrY - 1;
+    const tpZ = wrZ - wdz;
+    bone(
+      `wing_${side}_tip`,
+      `wing_${side}_wrist`,
+      [tpX, tpY, tpZ],
+      [18, 20, tdz + 18],
+      [9, 11, tdz + 6],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingOuterPaint);
+        for (let f = 0; f < 3; f += 1) {
+          strand(g, [[x, y - f, z], [x + s * 3, y - 1 - f, z - tdz + f * 2]], wingOuterPaint, 1);
+        }
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const lx = s * legX;
+    const hipLegY = bodyY - ryB + 3;
+    bone(
+      `leg_${side}_upper`,
+      'pelvis',
+      [lx, hipLegY, -2],
+      [16, thighLen + 12, 16],
+      [8, thighLen + 5, 8],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, bodyPaint);
+        strand(g, [[x, y, z], [x, y - thighLen, z - 1]], bodyPaint, 2);
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const kneeY = hipLegY - thighLen;
+    bone(
+      `leg_${side}_lower`,
+      `leg_${side}_upper`,
+      [lx, kneeY, -3],
+      [18, Math.max(10, kneeY + 8), 24],
+      [9, Math.max(4, kneeY + 2), 9],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, legPaint);
+        strand(g, [[x, y, z], [x, 2, z + 2]], legPaint, 2);
+        for (const td of [-2, 0, 2]) {
+          strand(g, [[x, 1, z + 2], [x + td, 1, z + 8]], legPaint, 1);
+        }
+        strand(g, [[x, 1, z + 2], [x, 1, z - 3]], legPaint, 1);
+        sculptLegLowerExtra?.(g, x, y, z, side);
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+  }
+
+  bone(
+    'tail_0',
+    'pelvis',
+    [0, bodyY + 1, -4 - rzB + 3],
+    [24, Math.abs(tailDY) + 20, Math.abs(tailDZ) + 20],
+    [12, 10, Math.abs(tailDZ) + 12],
+    (g, x, y, z) => {
+      g.ellipsoid(x, y, z + 1, 3, 3, 3, tailPaint);
+      for (const sx of [-2, 0, 2]) {
+        strand(g, [[x, y, z], [x + sx, y + tailDY, z - tailDZ]], tailPaint, 2);
+      }
+      sculptTailExtra?.(g, x, y, z, tailDY, tailDZ);
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    }
+  );
+
+  return complete();
+}
+
+// 14. Nocturnal Glider Squirrel (`夜行小飞鼠`, 4-fold patagium wing chain wings=[4,4], draws=24 <= 24, footGap=0, oral incisors/tongue/pharynx, +D)
 function buildNocturnalGliderSquirrel(id, ctx) {
+  const vs = 0.0068;
   const silverAsh = paint('fur', 0x9aa0aa);
   const charcoalStripe = paint('fur', 0x454952);
   const snowBelly = paint('fur', 0xf6f4ee);
   const creamMembrane = paint('silk', 0xe8e2d4);
   const pinkNose = paint('glaze', 0xe08e8c);
+  const tonguePink = paint('glaze', 0xe88a8e);
+  const palatePink = paint('glaze', 0xd9787c);
+  const incisorIvory = 0xf5ecd5;
+  const pharynxWall = 0x591f26;
 
   const gliderCoat = (x, y, z) => {
     if (y < 14) return snowBelly(x, y, z);
@@ -1377,68 +1780,188 @@ function buildNocturnalGliderSquirrel(id, ctx) {
     return silverAsh(x, y, z);
   };
 
-  return buildCompanionQuadruped(id, ctx, {
-    archetype: 'winged_drake',
-    vs: 0.0068,
-    hipY: 16,
-    hipZ: 9,
-    torsoOffsetY: 3,
-    pelvisR: [8, 8, 10],
-    torsoR: [8, 8, 11],
-    torsoLen: 12,
-    legX: 6,
-    upperLen: 7,
-    lowerLen: 6,
-    upperR: 3,
-    lowerR: 2,
-    pawR: 2,
-    bend: 2,
-    splayX: 2,
-    neckDY: 5,
-    neckDZ: 5,
-    neckR: 5,
-    headR: 7,
-    headLen: 9,
-    snoutR: 3,
-    jawDrop: 3,
-    earX: 5,
-    earY: 4,
-    earZ: 1,
-    // Flat feather-plumed silver glider rudder tail
-    tailSegs: [
-      [0, 3, -7, 4, silverAsh],
-      [0, 3, -7, 5, silverAsh],
-      [0, 2, -6, 4, charcoalStripe],
-    ],
-    coatFn: gliderCoat,
-    pawPaint: pinkNose,
-    wingCfg: {
-      innerSpan: 11,
-      outerSpan: 10,
-      chordZ: 14,
-      innerPaint: creamMembrane,
-      outerPaint: snowBelly,
-      trimPaint: charcoalStripe,
-    },
-    sculptHeadExtra(g, x, y, z, headLen) {
-      // Huge glossy black nocturnal sugar-glider eyes & pink nose tip
-      g.ellipsoid(x, y, z + headLen + 1, 2, 2, 2, pinkNose);
-      for (const s of [-1, 1]) {
-        g.ellipsoid(x + s * 5, y + 2, z + 5, 3, 3, 3, 0x121216);
-        g.set(x + s * 7, y + 3, z + 6, 0xffffff);
-      }
-    },
-    sculptJaw(g, x, y, z, headLen) {
-      strand(g, [[x, y, z], [x, y, z + headLen - 3]], snowBelly, 2);
-    },
-    sculptEar(g, x, y, z, s) {
+  const { bone, complete } = rig(id, vs, 'avian', ctx, {
+    motionProfile: GLIDER_MOTION_PROFILE,
+    availableActions: GLIDER_ACTIONS.slice(5),
+  });
+  bone('root', null, [0, 0, 0]);
+
+  const hipY = 16;
+  const hipZ = 9;
+  const tY = hipY + 3;
+  const [rxP, ryP, rzP] = [8, 8, 10];
+  const [rxT, ryT, rzT] = [8, 8, 11];
+  const torsoLen = 12;
+  const torsoOriginZ = -hipZ + rzP - 3;
+
+  // 1. Pelvis (1)
+  bone('pelvis', 'root', [0, hipY, -hipZ], [28, 28, 32], [14, 14, 16], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, rxP, ryP, rzP, gliderCoat);
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+  });
+
+  // 2. Torso with spherical lumbar socket overlap (2)
+  bone('torso', 'pelvis', [0, hipY, torsoOriginZ], [32, 36, 46], [16, 14, 8], (g, x, y, z) => {
+    g.ellipsoid(x, y, z - 1, 6, 6, 4, gliderCoat);
+    strand(g, [[x, y, z], [x, y + 3, z + torsoLen]], gliderCoat, 7);
+    g.ellipsoid(x, y + 3, z + Math.round(torsoLen * 0.55), rxT, ryT, rzT, gliderCoat);
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+  });
+
+  // 3. Neck (3)
+  const neckOriginY = tY + 2;
+  const neckOriginZ = torsoOriginZ + Math.round(torsoLen * 0.55) + rzT - 3;
+  bone('neck_0', 'torso', [0, neckOriginY, neckOriginZ], [24, 26, 24], [12, 10, 8], (g, x, y, z) => {
+    g.ellipsoid(x, y - 1, z - 1, 5, 5, 5, gliderCoat);
+    strand(g, [[x, y, z], [x, y + 5, z + 5]], gliderCoat, 5);
+    g.ellipsoid(x, y + 5, z + 5, 5, 5, 5, gliderCoat);
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+  });
+
+  // 4. Head with nocturnal eyes, upper rodent chisel incisors, palatal vault & closed pharynx wall (4)
+  const headOriginY = neckOriginY + 5;
+  const headOriginZ = neckOriginZ + 5;
+  bone('head', 'neck_0', [0, headOriginY, headOriginZ], [34, 34, 34], [17, 14, 8], (g, x, y, z) => {
+    g.ellipsoid(x, y - 2, z, 5, 5, 5, gliderCoat);
+    g.ellipsoid(x, y, z + 3, 7, 7, 6, gliderCoat);
+    g.box(x - 3, y - 1, z + 6, x + 3, y + 2, z + 10, gliderCoat);
+    g.ellipsoid(x, y + 1, z + 11, 2, 2, 2, pinkNose);
+    // Hollow upper oral vault, rose-pink palate, twin upper chisel incisors & closed pharynx wall
+    g.clearBox(x - 2, y - 1, z + 7, x + 2, y - 1, z + 9);
+    g.box(x - 2, y, z + 7, x + 2, y, z + 9, palatePink);
+    g.box(x - 1, y - 2, z + 10, x - 1, y - 1, z + 10, incisorIvory);
+    g.box(x + 1, y - 2, z + 10, x + 1, y - 1, z + 10, incisorIvory);
+    g.box(x - 2, y - 2, z + 5, x + 2, y, z + 6, pharynxWall);
+    for (const s of [-1, 1]) {
+      g.ellipsoid(x + s * 5, y + 2, z + 5, 3, 3, 3, 0x121216);
+      g.set(x + s * 7, y + 3, z + 6, 0xffffff);
+    }
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+  });
+
+  // 5. Jaw with lower rodent incisors, pink tongue & closed pharyngeal floor (5)
+  bone('jaw', 'head', [0, headOriginY - 3, headOriginZ + 4], [20, 18, 22], [10, 9, 4], (g, x, y, z) => {
+    g.box(x - 2, y - 1, z, x + 2, y, z + 5, snowBelly);
+    g.clearBox(x - 1, y, z + 2, x + 1, y, z + 4);
+    g.box(x - 1, y, z + 2, x + 1, y, z + 4, tonguePink);
+    g.set(x - 1, y + 1, z + 5, incisorIvory);
+    g.set(x + 1, y + 1, z + 5, incisorIvory);
+    g.box(x - 2, y, z, x + 2, y + 1, z + 1, pharynxWall);
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+  });
+
+  const frontHipZ = torsoOriginZ + Math.round(torsoLen * 0.72);
+  const backHipZ = -hipZ - 2;
+
+  // 6. Ears (2), 4 Articulated Legs with Integrated Grounded Paws (8), and 4-Fold Gliding Patagium Wings (8)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone(`ear_${side}`, 'head', [s * 5, headOriginY + 4, headOriginZ + 1], [22, 24, 20], [11, 6, 10], (g, x, y, z) => {
       strand(g, [[x, y, z], [x + s * 4, y + 7, z]], charcoalStripe, 2);
       g.set(x + s * 3, y + 5, z + 2, pinkNose(x, y, z));
-    },
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    });
+
+    for (const front of [true, false]) {
+      const legKey = `leg_${front ? 'F' : 'B'}${side}`;
+      const hz = front ? frontHipZ : backHipZ;
+      const hx = s * 6;
+      const kneeDZ = front ? -2 : 2;
+      const legTopY = (front ? tY : hipY) - 2;
+      const outX = s * 2;
+      const upperLen = front ? 8 : 7;
+
+      bone(
+        `${legKey}_upper`,
+        front ? 'torso' : 'pelvis',
+        [hx, legTopY, hz],
+        [22, upperLen + 16, 20],
+        [11, upperLen + 7, 10],
+        (g, x, y, z) => {
+          g.ellipsoid(x, y, z, 3, 3, 3, gliderCoat);
+          strand(g, [[x, y, z], [x + outX, y - upperLen, z + kneeDZ]], gliderCoat, 3);
+          g.pruneFloatingVoxels({ policy: 'largest_component' });
+        }
+      );
+
+      const kneeX = hx + outX;
+      const kneeY = legTopY - upperLen;
+      const kneeZ = hz + kneeDZ;
+      // Exact grounded lower limb + gripping pink paw at grid y = 0 -> world y = 0 (contacts = 4, footGap = 0!)
+      bone(
+        `${legKey}_lower`,
+        `${legKey}_upper`,
+        [kneeX, kneeY, kneeZ],
+        [20, kneeY + 8, 24],
+        [10, kneeY, 10],
+        (g, x, y, z) => {
+          g.ellipsoid(x, y, z, 2, 2, 2, gliderCoat);
+          strand(g, [[x, y, z], [x, 2, z - kneeDZ]], gliderCoat, 2);
+          g.box(x - 2, 0, z - kneeDZ, x + 2, 1, z - kneeDZ + 4, pinkNose);
+          for (const cd of [-2, 0, 2]) {
+            g.set(x + cd, 0, z - kneeDZ + 5, incisorIvory);
+          }
+          g.pruneFloatingVoxels({ policy: 'largest_component' });
+        }
+      );
+    }
+
+    // Four-Fold Patagium Gliding Wing Chain: shoulder -> inner -> wrist -> tip (wings = [4, 4])
+    const wY = tY + 1;
+    const wZ = torsoOriginZ + Math.round(torsoLen * 0.45);
+    const cuts = [6, 11, 17, 23, 28];
+    const wingNames = ['shoulder', 'inner', 'wrist', 'tip'];
+    for (let wi = 0; wi < 4; wi += 1) {
+      const u0 = cuts[wi];
+      const u1 = cuts[wi + 1];
+      const segSpan = u1 - u0;
+      const bName = `wing_${side}_${wingNames[wi]}`;
+      const parentName = wi === 0 ? 'torso' : `wing_${side}_${wingNames[wi - 1]}`;
+      const segY = wY + (wi === 1 ? 1 : wi === 3 ? -1 : 0);
+      bone(
+        bName,
+        parentName,
+        [s * u0, segY, wZ],
+        [segSpan * 2 + 14, 18, 28],
+        [segSpan + 7, 9, 14],
+        (g, x, y, z) => {
+          const halfC = Math.max(3, 7 - wi);
+          g.ellipsoid(x, y, z, 2, 2, halfC, wi === 0 ? gliderCoat : creamMembrane);
+          for (let du = 0; du <= segSpan; du += 1) {
+            const c = Math.max(2, halfC - Math.floor((du * (wi >= 2 ? 2 : 1)) / Math.max(1, segSpan)));
+            const camber = wi <= 1 && du > 0 ? 1 : 0;
+            const mat = wi >= 2 ? snowBelly : creamMembrane;
+            g.box(x + s * du, y + camber - 1, z - c, x + s * du, y + camber + 1, z + c, mat);
+          }
+          // Furred leading-edge styliform cartilage spar & wrist claw tuft
+          strand(g, [[x, y + 1, z + halfC], [x + s * segSpan, y + 1, z + Math.max(2, halfC - 1)]], charcoalStripe, 1);
+          if (wi === 2) {
+            g.box(x, y + 1, z + halfC, x + s * 2, y + 2, z + halfC + 2, pinkNose);
+          }
+          g.pruneFloatingVoxels({ policy: 'largest_component' });
+        }
+      );
+    }
+  }
+
+  // 7. Flat Feather-Plumed Silver-Ash Glider Rudder Tail (`tail_0` -> total mesh bones = 24 draws <= 24!)
+  bone('tail_0', 'pelvis', [0, hipY + 2, -hipZ - rzP + 2], [24, 28, 36], [12, 10, 28], (g, x, y, z) => {
+    g.ellipsoid(x, y, z + 1, 4, 3, 4, silverAsh);
+    for (let s = 0; s <= 20; s += 1) {
+      const t = s / 20;
+      const ty = y + Math.round(8 * Math.sin(t * Math.PI * 0.85));
+      const tz = z - s;
+      const hw = t < 0.2 ? 3 : t < 0.8 ? 5 : 3;
+      const mat = t > 0.78 ? charcoalStripe : silverAsh;
+      g.box(x - hw, ty - 1, tz, x + hw, ty + 1, tz, mat);
+    }
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
   });
+
+  return complete();
 }
 
-// 15. Carrier Grey Homing Pigeon with Leg Scroll Tube (`传书灰信鸽`, avian, vs = 0.0072m)
+// 15. Carrier Grey Homing Pigeon with Leg Scroll Tube (`传书灰信鸽`, 4-fold wing avian, vs = 0.0072m)
 function buildCarrierGreyHomingPigeon(id, ctx) {
   const doveGrey = paint('feather', 0x8a9099);
   const paleBreast = paint('feather', 0xc5cad1);
@@ -1449,7 +1972,7 @@ function buildCarrierGreyHomingPigeon(id, ctx) {
   const bambooTube = paint('timber', 0xd6ae58);
   const redCord = paint('silk', 0xb82c2c);
 
-  return buildCompanionAvian(id, ctx, {
+  return buildCompanionAvianFourFold(id, ctx, {
     vs: 0.0072,
     bodyY: 20,
     bodyR: [9, 9, 11],
@@ -1460,6 +1983,7 @@ function buildCarrierGreyHomingPigeon(id, ctx) {
     headR: 5,
     billLen: 5,
     billR: 2,
+    hookedBeak: false,
     legX: 4,
     thighLen: 6,
     wingSpanX: 5,
@@ -1475,17 +1999,16 @@ function buildCarrierGreyHomingPigeon(id, ctx) {
     wingInnerPaint: doveGrey,
     wingOuterPaint: blackWingBar,
     tailPaint: doveGrey,
+    motionProfile: PIGEON_MOTION_PROFILE,
+    availableActions: PIGEON_ACTIONS.slice(5),
     sculptHeadExtra(g, x, y, z, headR) {
-      // White fleshy pigeon cere at base of beak
       g.ellipsoid(x, y + 1, z + headR, 2, 2, 2, 0xf2efe8);
     },
-    sculptWingInnerExtra(g, x, y, z, s) {
-      // Twin dark charcoal pigeon wing bars
-      g.box(x + s * 3, y - 3, z - 5, x + s * 5, y, z - 4, blackWingBar);
-      g.box(x + s * 3, y - 3, z - 9, x + s * 5, y, z - 8, blackWingBar);
+    sculptWingInnerExtra(g, x, y, z, s, idx, idz) {
+      g.box(Math.min(x + s, x + s * idx), y - 2, z - 2, Math.max(x + s, x + s * idx), y, z - 1, blackWingBar);
+      g.box(Math.min(x + s, x + s * idx), y - 2, z - idz + 1, Math.max(x + s, x + s * idx), y, z - idz + 2, blackWingBar);
     },
     sculptLegLowerExtra(g, x, y, z, side) {
-      // Miniature bamboo carrier-mail tube strapped with crimson silk cord on right leg
       if (side === 'R') {
         g.box(x + 1, 4, z, x + 4, 10, z + 3, bambooTube);
         g.box(x, 6, z, x + 4, 8, z + 3, redCord);
@@ -1497,7 +2020,7 @@ function buildCarrierGreyHomingPigeon(id, ctx) {
   });
 }
 
-// 16. Jade-Plume Dawn Herald Finch (`翠羽报春鸟`, avian, vs = 0.0062m)
+// 16. Jade-Plume Dawn Herald Finch (`翠羽报春鸟`, 4-fold wing avian, vs = 0.0062m)
 function buildJadePlumeHeraldFinch(id, ctx) {
   const jadePlume = paint('feather', 0x389e68);
   const deepEmerald = paint('feather', 0x216341);
@@ -1507,7 +2030,7 @@ function buildJadePlumeHeraldFinch(id, ctx) {
 
   const finchBreast = (x, y, z) => (y < 16 ? creamBelly(x, y, z) : goldBreast(x, y, z));
 
-  return buildCompanionAvian(id, ctx, {
+  return buildCompanionAvianFourFold(id, ctx, {
     vs: 0.0062,
     bodyY: 19,
     bodyR: [9, 9, 10],
@@ -1518,6 +2041,7 @@ function buildJadePlumeHeraldFinch(id, ctx) {
     headR: 5,
     billLen: 5,
     billR: 2,
+    hookedBeak: false,
     legX: 4,
     thighLen: 6,
     wingSpanX: 5,
@@ -1533,17 +2057,18 @@ function buildJadePlumeHeraldFinch(id, ctx) {
     wingInnerPaint: jadePlume,
     wingOuterPaint: deepEmerald,
     tailPaint: deepEmerald,
+    motionProfile: FINCH_MOTION_PROFILE,
+    availableActions: FINCH_ACTIONS.slice(5),
     sculptHeadExtra(g, x, y, z) {
-      // Jaunty emerald-and-gold songbird crown plume
       strand(g, [[x, y + 4, z + 1], [x, y + 10, z - 4]], goldBreast, 2);
     },
-    sculptWingInnerExtra(g, x, y, z, s) {
-      g.box(x + s * 3, y - 2, z - 7, x + s * 5, y, z - 5, goldBreast);
+    sculptWingInnerExtra(g, x, y, z, s, idx) {
+      g.box(Math.min(x + s, x + s * idx), y - 2, z - 4, Math.max(x + s, x + s * idx), y, z - 2, goldBreast);
     },
   });
 }
 
-// 17. White-Crested Sun Cockatoo (`白冠葵花鹦`, avian, vs = 0.0075m)
+// 17. White-Crested Sun Cockatoo (`白冠葵花鹦`, 4-fold wing avian, vs = 0.0075m)
 function buildWhitecrestSunCockatoo(id, ctx) {
   const snowPlume = paint('feather', 0xf6f4ec);
   const pearlShade = paint('feather', 0xdcd7ca);
@@ -1551,7 +2076,7 @@ function buildWhitecrestSunCockatoo(id, ctx) {
   const blushCheek = paint('glaze', 0xed9276);
   const charcoalBeak = paint('metal', 0x353439);
 
-  return buildCompanionAvian(id, ctx, {
+  return buildCompanionAvianFourFold(id, ctx, {
     vs: 0.0075,
     bodyY: 22,
     bodyR: [9, 10, 11],
@@ -1562,6 +2087,7 @@ function buildWhitecrestSunCockatoo(id, ctx) {
     headR: 6,
     billLen: 5,
     billR: 3,
+    hookedBeak: true,
     legX: 4,
     thighLen: 7,
     wingSpanX: 5,
@@ -1577,9 +2103,9 @@ function buildWhitecrestSunCockatoo(id, ctx) {
     wingInnerPaint: pearlShade,
     wingOuterPaint: snowPlume,
     tailPaint: sunCrest,
-    sculptHeadExtra(g, x, y, z, headR) {
-      // Hooked upper parrot mandible tip, blush cheek spots & fanned sulphur-yellow cockatoo crest!
-      strand(g, [[x, y - 2, z + headR + 4], [x, y - 6, z + headR + 3]], charcoalBeak, 2);
+    motionProfile: COCKATOO_MOTION_PROFILE,
+    availableActions: COCKATOO_ACTIONS.slice(5),
+    sculptHeadExtra(g, x, y, z) {
       for (const s of [-1, 1]) {
         g.ellipsoid(x + s * 5, y - 1, z + 3, 2, 2, 2, blushCheek);
       }
@@ -1722,23 +2248,31 @@ export const PART2_RANCH_SPECS = Object.freeze({
   },
   c8_rnch_nocturnal_glider_squirrel: {
     vs: 0.0068,
-    span: [59, 42, 72],
+    span: [59, 40, 69],
     build: buildNocturnalGliderSquirrel,
+    motionProfile: GLIDER_MOTION_PROFILE,
+    availableActions: GLIDER_ACTIONS,
   },
   c8_rnch_carrier_grey_homing_pigeon: {
     vs: 0.0072,
-    span: [37, 40, 57],
+    span: [39, 40, 56],
     build: buildCarrierGreyHomingPigeon,
+    motionProfile: PIGEON_MOTION_PROFILE,
+    availableActions: PIGEON_ACTIONS,
   },
   c8_rnch_jade_plume_herald_finch: {
     vs: 0.0062,
-    span: [37, 44, 53],
+    span: [39, 44, 52],
     build: buildJadePlumeHeraldFinch,
+    motionProfile: FINCH_MOTION_PROFILE,
+    availableActions: FINCH_ACTIONS,
   },
   c8_rnch_whitecrest_sun_cockatoo: {
     vs: 0.0075,
-    span: [37, 55, 56],
+    span: [39, 55, 54],
     build: buildWhitecrestSunCockatoo,
+    motionProfile: COCKATOO_MOTION_PROFILE,
+    availableActions: COCKATOO_ACTIONS,
   },
   c8_rnch_nectar_honeybee_cluster: {
     vs: 0.0068,
@@ -1750,5 +2284,8 @@ export const PART2_RANCH_SPECS = Object.freeze({
 export function upgradeRanchPart2Entry(entry) {
   const spec = PART2_RANCH_SPECS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const overrides = spec.motionProfile
+    ? { motionProfile: spec.motionProfile, availableActions: spec.availableActions }
+    : {};
+  return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

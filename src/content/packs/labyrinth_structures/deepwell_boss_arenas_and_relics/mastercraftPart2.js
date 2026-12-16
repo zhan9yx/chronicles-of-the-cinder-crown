@@ -919,40 +919,74 @@ function buildCommFourRealmsTradeCompact(id, ctx) {
  * B. 6 Deepwell Boss Arena Geological & Energy Landforms (`flora_and_landforms`)
  * ========================================================================== */
 
-// 14. c8_dwb_mech_quake_rockfall_pillar (裂震落石柱 — 84 x 116 x 82 at 0.036m)
+const QUAKE_PILLAR_ROOT_CELLS = 10; // 10 * 0.036m = -0.36m <= -0.30m
+
+// 14. c8_dwb_mech_quake_rockfall_pillar (裂震落石柱 — deep-rooted minY = -0.36m, 2 DC)
 function buildMechQuakeRockfallPillar(id, ctx) {
-  const g = grid(84, 116, 82, LAND_VS);
-  // Stratified subterranean basalt & shale bedrock shelf (y = 0..18)
+  const R = QUAKE_PILLAR_ROOT_CELLS; // 10 cells (-0.36m)
+  const g = grid(84, 126, 82, LAND_VS);
+
+  // Irregular fractured subterranean basalt & shale bedrock root spurs (y = 0..R, asymmetric non-disc footprint!)
+  g.box(24, 0, 24, 58, R + 3, 56, P.abyssBasalt, 1);
+  g.box(12, 0, 14, 34, R + 2, 34, P.shaleLayer, 1);
+  g.box(46, 0, 44, 72, R + 2, 68, P.abyssBasalt, 1);
+  g.box(16, 2, 48, 36, R + 4, 69, P.tuffStone, 1);
+  g.box(50, 3, 14, 68, R + 4, 32, P.darkAshlar, 1);
+
+  // Stratified subterranean basalt & shale bedrock shelf (y = R..R+18)
   for (let y = 0; y <= 18; y += 1) {
     const r = 38 - Math.floor(y * 0.45);
-    g.ellipsoid(42, y, 41, r, 1.1, r - 2, y % 5 === 0 ? P.shaleLayer : P.abyssBasalt, 1);
+    g.ellipsoid(42, R + y, 41, r, 1.1, r - 2, y % 5 === 0 ? P.shaleLayer : P.abyssBasalt, 1);
   }
 
-  // Colossal fractured load-bearing rock column (tilting above fault shear plane y = 48..60 up to y = 114)
+  // Colossal fractured load-bearing rock column (tilting above fault shear plane y = R+48..R+60 up to y = R+114)
   for (let y = 14; y <= 114; y += 1) {
     const shearShift = y < 48 ? 0 : Math.min(9, Math.round((y - 48) * 0.16));
     const cx = 40 + shearShift;
     const cz = 41 + Math.round(Math.sin(y * 0.08) * 2);
     const rad = y < 28 ? 19 - (y - 14) * 0.25 : y > 96 ? 15 + (y - 96) * 0.3 : 15;
     const rockCol = ((y >> 3) & 1) ? P.darkAshlar : P.tuffStone;
-    g.ellipsoid(cx, y, cz, rad, 1.0, rad * 0.92, rockCol, 1);
+    g.ellipsoid(cx, R + y, cz, rad, 1.0, rad * 0.92, rockCol, 1);
 
-    // Glowing brittle topaz stress-fault fissure & bronze mining stress wedges across mid-waist (y = 44..66)
+    // Glowing brittle topaz stress-fault fissure across mid-waist (y = R+44..R+66)
     if (y >= 44 && y <= 66) {
       const fx = cx - Math.round(rad) + Math.round(((y - 44) / 22) * rad * 1.8);
-      g.box(fx - 2, y, cz - Math.round(rad * 0.9), fx + 2, y, cz + Math.round(rad * 0.9), P.magmaGold, MAT_GLOW);
+      g.box(fx - 2, R + y, cz - Math.round(rad * 0.9), fx + 2, R + y, cz + Math.round(rad * 0.9), P.magmaGold, MAT_GLOW);
     }
   }
-  // Hammered bronze stress wedges driven into fault line
-  g.box(22, 47, 37, 32, 52, 45, P.brassGold, MAT_METAL);
-  g.box(52, 56, 36, 62, 61, 44, P.agedBronze, MAT_METAL);
+  // Hammered bronze stress wedges driven into fault line (merged into material 1 -> draws = 2 <= 2!)
+  g.box(22, R + 47, 37, 32, R + 52, 45, P.brassGold, 1);
+  g.box(52, R + 56, 36, 62, R + 61, 44, P.agedBronze, 1);
 
   // Fallen angular boulder talus piles around base of column
   for (const [bx, bz, rx, ry] of [[18, 28, 8, 7], [65, 52, 9, 8], [58, 24, 7, 6], [26, 58, 8, 6]]) {
-    g.ellipsoid(bx, 16 + Math.floor(ry * 0.5), bz, rx, ry, rx - 1, P.midAshlar, 1);
+    g.ellipsoid(bx, R + 16 + Math.floor(ry * 0.5), bz, rx, ry, rx - 1, P.midAshlar, 1);
   }
 
-  return finalizeV3(id, g, ctx);
+  pruneToPrimaryComponent(g);
+  const yShift = -(R * LAND_VS);
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 // 15. c8_dwb_mech_magma_spillway_trough (熔流导火槽 — 112 x 64 x 84 at 0.036m)
@@ -1287,7 +1321,7 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   c8_dwb_comm_four_realms_trade_compact: { vs: COMM_VS, span: [120, 73, 74], build: buildCommFourRealmsTradeCompact },
 
   // B. 6 Deepwell Boss Arena Geological & Energy Landforms (vs = 0.036m)
-  c8_dwb_mech_quake_rockfall_pillar: { vs: LAND_VS, span: [77, 116, 73], build: buildMechQuakeRockfallPillar },
+  c8_dwb_mech_quake_rockfall_pillar: { vs: LAND_VS, span: [77, 126, 73], rootCells: QUAKE_PILLAR_ROOT_CELLS, build: buildMechQuakeRockfallPillar },
   c8_dwb_mech_magma_spillway_trough: { vs: LAND_VS, span: [108, 62, 78], build: buildMechMagmaSpillwayTrough },
   c8_dwb_mech_resonance_amp_cluster: { vs: LAND_VS, span: [83, 111, 79], build: buildMechResonanceAmpCluster },
   c8_dwb_mech_star_ward_plinth: { vs: LAND_VS, span: [96, 67, 96], build: buildMechStarWardPlinth },
@@ -1301,5 +1335,32 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
 export function upgradeDeepwellPart2Entry(entry) {
   const spec = PART2_MASTERCRAFT_SPECS[entry.id];
   if (!spec) return entry;
+  if (spec.rootCells) {
+    const yShift = -(spec.rootCells * spec.vs);
+    const [w, h, d] = spec.span.map((n) => +(n * spec.vs).toFixed(5));
+    const shiftedBounds = Object.freeze({
+      min: Object.freeze({ x: -w / 2, y: +yShift.toFixed(5), z: -d / 2 }),
+      max: Object.freeze({ x: w / 2, y: +(h + yShift).toFixed(5), z: d / 2 }),
+    });
+    const upgraded = upgrade(entry, spec.build, spec.vs, spec.span, {
+      allowSubmergedBelowZero: true,
+    });
+    const colliders = upgraded.colliders?.map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: Object.freeze({ ...c.bounds.min, y: +(c.bounds.min.y + yShift).toFixed(5) }),
+              max: Object.freeze({ ...c.bounds.max, y: +(c.bounds.max.y + yShift).toFixed(5) }),
+            }),
+          })
+        : c
+    );
+    return Object.freeze({
+      ...upgraded,
+      bounds: shiftedBounds,
+      ...(colliders ? { colliders } : {}),
+    });
+  }
   return upgrade(entry, spec.build, spec.vs, spec.span);
 }

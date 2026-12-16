@@ -503,9 +503,9 @@ test('four hinged panels tuck on the ground, glide and flap, with selectable vie
   const bar={children:[],replaceChildren(){this.children=[];},appendChild(b){this.children.push(b);},
     get childElementCount(){return this.children.length;}};
   const old=globalThis.document;
-  globalThis.document={getElementById:()=>bar,createElement:()=>({classList:{toggle(){}},setAttribute(){}})};
+  globalThis.document={getElementById:()=>bar,createElement:()=>({classList:{toggle(){}},setAttribute(){},dataset:{}})};
   try {
-    const viewer={};
+    const viewer=Object.create(AssetMuseumViewer.prototype);
     AssetMuseumViewer.prototype._configurePreview.call(viewer,h,false);
     assert.deepEqual(bar.children.slice(0,6).map(b=>b.textContent),['待机','行走','奔跑','攻击','特技','暂停']);
     bar.children.find(b=>b.textContent==='吐息').onclick();

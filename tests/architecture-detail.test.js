@@ -70,8 +70,9 @@ test('courtyard binds real glass, sheet and jet batches to the studio clock and 
   const old=globalThis.document, buttons=[];
   const bar={replaceChildren(){},appendChild:b=>buttons.push(b),children:buttons};
   globalThis.document={getElementById:id=>id==='preview-controls'?bar:null,
-    createElement:()=>({classList:{toggle(){}},setAttribute(){}})};
-  const studio={activeConverted:view,renderer:{},target:new Vector3(),turntableGroup:{rotation:{}}};
+    createElement:()=>({classList:{toggle(){}},setAttribute(){},dataset:{}})};
+  const studio=Object.assign(Object.create(AssetMuseumViewer.prototype),
+    {activeConverted:view,renderer:{},target:new Vector3(),turntableGroup:{rotation:{}}});
   const click=name=>buttons.find(b=>b.textContent===name).onclick();
   let freed=0;
   for (const m of binding.meshes) m.geometry.addEventListener('dispose',()=>freed++);
@@ -96,7 +97,7 @@ test('courtyard binds real glass, sheet and jet batches to the studio clock and 
     assert.equal(pane.material.clippingPlanes.length,0);
     click('暂停动态');
     assert.equal(studio.paused,true);
-    click('继续动态');
+    click('播放动态');
     assert.equal(studio.paused,false);
   } finally {
     if (old===undefined) delete globalThis.document;

@@ -175,7 +175,9 @@ test('the interior controller rechecks active furniture sockets and releases the
   const {interiorMeta,shellSpec}=place(address).userData;
   const controller=new InteriorFurnishingAndFurnitureInteraction();
   t.after(()=>controller.dispose());
-  const runtime=createInteriorRuntime(controller,'rain');
+  // Use 'mist' seed so the 2m-deep synthetic tower loft draws an unobstructed layout
+  // after W13 expanded the live interior furniture pool with desk/bookcase support metadata.
+  const runtime=createInteriorRuntime(controller,'mist');
   const b={id:'plot_07',x:12,y:0,z:9,yaw:Math.PI/2,interiorMeta,shellSpec};
   await runtime.update(1,{getHydratedInteractiveProps:()=>({buildingsWithRooms:[b]})},{position:b});
   const session=await controller.enterBuildingInterior({buildingId:b.id});

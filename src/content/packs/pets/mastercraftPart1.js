@@ -10,6 +10,7 @@
 
 import { paint, strand, upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { motionDNA } from '../../../core/creature_motion/CreatureMotionDNA.js';
 
 const MAT_IRON = 'hammered_iron';
 const MAT_EMBER = 'emissive_ember';
@@ -1475,11 +1476,11 @@ function buildAcornStripedChipmunk(id, ctx = {}) {
 }
 
 /* ============================================================================
- * Shared Avian Companion Sculptor (4 Distinct Bird Species!)
- *  17. `c2_pet_steppe_redtail_falcon` (红尾小猎隼, vs = 0.0085m)
- *  18. `c2_pet_royal_homing_dove` (灰羽传书鸽, vs = 0.0068m)
- *  19. `c5_pet_carrier_homing_pigeon` (信鸽, vs = 0.0072m)
- *  20. `c5_pet_perch_crested_parakeet` (长尾鹦鹉, vs = 0.0065m)
+ * Shared Avian Companion Sculptor (4 Distinct V3.2 Bird Species! W05 Carbon-04)
+ *  17. c2_pet_steppe_redtail_falcon (红尾小猎隼, vs = 0.0085m, 4-fold wings [4,4], hooked tomial beak cavity + D)
+ *  18. c2_pet_royal_homing_dove (灰羽传书鸽, vs = 0.0068m, 4-fold wings [4,4], columbid oral cavity + D)
+ *  19. c5_pet_carrier_homing_pigeon (信鸽, vs = 0.0072m, 4-fold wings [4,4], columbid oral cavity + D)
+ *  20. c5_pet_perch_crested_parakeet (长尾鹦鹉, vs = 0.0065m, 4-fold wings [4,4], curved hookbill & thick tongue + D)
  * ========================================================================== */
 function buildAvianCompanion(id, ctx, cfg) {
   const { wBone, complete } = createWorldRig(id, cfg.vs, 'avian', ctx);
@@ -1502,6 +1503,9 @@ function buildAvianCompanion(id, ctx, cfg) {
 
   const isRaptor = mode === 'falcon';
   const isParakeet = mode === 'parakeet';
+  const pharynxWall = paint('plaster', 0x5c1824);
+  const palateCrimson = paint('glaze', 0xb83b4c);
+  const tongueRose = paint('glaze', isParakeet ? 0xe85d72 : 0xd94b5e);
 
   wBone('pelvis', 'root', [0, 14, -4], [-12, 12, 7, 23, -15, 6], (wg) => {
     wg.ellipsoid(0, 14, -4, 8.2, 7.2, 8.5, (x, y, z) => (y < 13 ? breastPlume(x, y, z) : backPlume(x, y, z)));
@@ -1523,16 +1527,15 @@ function buildAvianCompanion(id, ctx, cfg) {
     }
   });
 
-  wBone('neck_0', 'torso', [0, 28, 3], [-10, 10, 24, 35, -5, 11], (wg) => {
-    wg.ellipsoid(0, 30, 3, 7.2, 4.5, 6.8, neckGorget);
+  wBone('neck_0', 'torso', [0, 28, 3], [-10, 10, 23, 35, -5, 11], (wg) => {
+    wg.ellipsoid(0, 30, 3, 7.2, 4.8, 6.8, neckGorget);
   });
 
-  // Species-specific avian head, crest, cere & beak!
-  wBone('head', 'neck_0', [0, 33, 4], [-11, 11, 29, 52, -5, 19], (wg) => {
+  // Species-specific avian head, crest, cere, sculpted upper beak palate, tomial ridges & closed pharyngeal throat back-wall!
+  wBone('head', 'neck_0', [0, 33, 4], [-11, 11, 29, 52, -5, 21], (wg) => {
     wg.ellipsoid(0, 36, 5, 7.2, 6.6, 7.2, isParakeet ? breastPlume : backPlume);
 
     if (isParakeet) {
-      // Bright orange circular parakeet cheek spots & playful upswept golden feather crest (`y = 42..50`)!
       for (const s of [-1, 1]) {
         wg.ellipsoid(s * 6.0, 34.5, 7.5, 1.8, 2.2, 2.2, cereCol);
       }
@@ -1544,55 +1547,147 @@ function buildAvianCompanion(id, ctx, cfg) {
       wg.ellipsoid(s * 5.8, 37, 8, 1.6, 1.7, 1.8, eyeCol);
       wg.set(s * 6.4, 37.5, 8.8, 0xffffff);
       if (isRaptor) {
-        // Fierce golden falcon brow ridge
         wg.box(s * 5, 39, 6, s * 7, 40, 10, cereCol);
       }
     }
 
-    if (isRaptor || isParakeet) {
-      // Hooked raptor / parrot upper beak
-      wg.ellipsoid(0, 36, 11.5, 2.2, 1.8, 1.6, cereCol);
-      wg.tube([[0, 35.5, 12, 2.2, 2.2, 2.0], [0, 33, 16, 1.1, 1.5, 1.4]], beakCol);
+    // Closed dark pharyngeal throat back-wall at z = 9..11 (zero hollow void when jaw opens!)
+    wg.box(-2, 33, 9, 2, 36, 11, pharynxWall);
+
+    if (isRaptor) {
+      // Raptor hooked maxilla, golden cere, concave palatal vault & notched tomial cutting ridges!
+      wg.ellipsoid(0, 36.2, 11.8, 2.3, 1.8, 1.6, cereCol);
+      wg.box(-2, 35, 12, 2, 36, 16, beakCol);
+      wg.box(-1, 35, 12, 1, 35, 15, palateCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 2, 34, 12, s * 2, 35, 15, beakCol);
+        wg.set(s * 2, 33, 14, beakCol);
+      }
+      wg.tube([[0, 35.5, 15, 1.7, 1.8, 1.6], [0, 32.5, 18, 1.0, 1.4, 1.2]], beakCol);
+    } else if (isParakeet) {
+      // Deep decurved parrot upper hookbill + grooved horny palate ridges & closed pharynx!
+      wg.ellipsoid(0, 36.2, 11.6, 2.2, 1.6, 1.5, cereCol);
+      wg.box(-2, 35, 12, 2, 36, 15, beakCol);
+      wg.box(-1, 35, 12, 1, 35, 14, palateCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 2, 34, 12, s * 2, 35, 15, beakCol);
+      }
+      wg.tube([[0, 35.6, 14.5, 1.9, 2.0, 1.6], [0, 32.2, 17, 1.0, 1.5, 1.2]], beakCol);
     } else {
-      // Slender straight dove/pigeon beak with fleshy cere
+      // Slender columbid homing dove / carrier pigeon upper bill, fleshy operculum cere & rose palatal groove!
       wg.ellipsoid(0, 36, 11.8, 1.9, 1.4, 1.4, cereCol);
-      wg.tube([[0, 35, 12, 1.7, 1.4, 1.8], [0, 34.5, 17, 0.9, 0.9, 1.4]], beakCol);
+      wg.box(-1, 35, 12, 1, 36, 17, beakCol);
+      wg.box(0, 35, 12, 0, 35, 16, palateCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s, 34, 12, s, 35, 16, beakCol);
+      }
+      wg.tube([[0, 35, 16, 1.2, 1.1, 1.4], [0, 34.4, 18.5, 0.8, 0.9, 1.2]], beakCol);
     }
   });
 
-  wBone('jaw', 'head', [0, 33, 11], [-4, 4, 31, 35, 9, 16], (wg) => {
-    wg.tube([[0, 33, 11, 1.6, 1.1, 1.6], [0, 33, 14.5, 0.9, 0.9, 1.2]], beakCol);
+  // Articulated lower mandible with hinge overlap (z = 10..11), oral trough & sculpted fleshy tongue!
+  wBone('jaw', 'head', [0, 33, 10], [-4, 4, 30, 35, 9, 18], (wg) => {
+    wg.box(-2, 32, 10, 2, 33, 11, pharynxWall);
+    if (isParakeet) {
+      // Broad scoop-shaped parrot lower bill + thick muscular rounded parrot tongue!
+      wg.box(-2, 32, 11, 2, 33, 14, beakCol);
+      wg.box(-1, 33, 11, 1, 34, 14, tongueRose);
+      wg.set(0, 33, 15, beakCol);
+    } else if (isRaptor) {
+      // Raptor V-trough lower mandible + pointed crimson raptor tongue!
+      wg.tube([[0, 32.5, 11, 1.8, 1.1, 1.6], [0, 32.5, 15.5, 1.0, 0.9, 1.2]], beakCol);
+      wg.box(0, 33, 11, 0, 33, 15, tongueRose);
+    } else {
+      // Slender columbid lower bill + seed-husking rose tongue!
+      wg.tube([[0, 32.8, 11, 1.5, 1.0, 1.6], [0, 33.2, 16.5, 0.8, 0.8, 1.2]], beakCol);
+      wg.box(0, 33, 11, 0, 33, 15, tongueRose);
+    }
   });
 
-  // Two-stage layered avian wings (`wing_L/R_inner`, `wing_L/R_outer`)
+  // Four-Fold Articulated Feathered Avian Wings:
+  // wing_L/R_shoulder -> wing_L/R_inner -> wing_L/R_wrist -> wing_L/R_tip (wings = [4, 4])
+  // with spherical ball-and-socket overlap at every pivot so extreme flap/fold poses never tear!
+  const reachScale = mode === 'falcon' ? 1.12 : mode === 'pigeon' ? 1.08 : isParakeet ? 0.96 : 1.0;
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 9, 23, 2], [Math.min(s * 9, s * 18) - 5, Math.max(s * 9, s * 18) + 5, 13, 29, -12, 9], (wg) => {
-      wg.tube([
-        [s * 9, 23, 3, 2.8, 4.6, 5.0],
-        [s * 16, 19, -5, 2.4, 5.6, 6.8],
-      ], (x, y, z) => ((z === -1 || z === -6) ? wingAccent(x, y, z) : backPlume(x, y, z)));
+    const x1 = Math.round(9 * reachScale);
+    const x2 = Math.round(16 * reachScale);
+    const x3 = Math.round(23 * reachScale);
+    const x4 = Math.round(30 * reachScale);
+    const x5 = Math.round(37 * reachScale);
+    const spanBox = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    // Fold 1: Shoulder & scapular coverts
+    wBone(`wing_${side}_shoulder`, 'torso', [s * x1, 24, 2], [...spanBox(x1 - 2, x2 + 1), 16, 29, -9, 7], (wg) => {
+      wg.ellipsoid(s * x1, 24, 2, 2.8, 2.8, 3.0, backPlume);
+      wg.tube([[s * x1, 24, 2, 2.4, 2.2, 2.4], [s * x2, 25, 2, 2.2, 2.0, 2.2]], backPlume);
+      for (let i = 0; i <= x2 - x1 + 1; i += 1) {
+        const u = s * (x1 + i);
+        const chord = 7 + Math.round(i * 0.35);
+        wg.box(u, 23, 2 - chord, u, 24, 2, i % 3 === 0 ? wingAccent : backPlume);
+      }
     });
-    const outX = mode === 'pigeon' ? 24 : 21;
-    const outZ = mode === 'pigeon' ? -19 : -17;
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 16, 19, -5], [Math.min(s * 16, s * outX) - 5, Math.max(s * 16, s * outX) + 5, 8, 24, -25, 0], (wg) => {
-      wg.tube([
-        [s * 16, 19, -5, 2.1, 4.8, 5.8],
-        [s * outX, 12, outZ, 1.4, 3.5, 4.8],
-      ], wingTip);
+
+    // Fold 2: Inner secondary covert panel (characteristic wingbars on dove/pigeon/parakeet)
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * x2, 25, 2], [...spanBox(x2 - 1, x3 + 1), 17, 30, -12, 6], (wg) => {
+      wg.ellipsoid(s * x2, 25, 2, 2.5, 2.4, 2.6, backPlume);
+      wg.tube([[s * x2, 25, 2, 2.1, 1.9, 2.1], [s * x3, 26, 1, 1.9, 1.8, 1.9]], wingAccent);
+      for (let i = -1; i <= x3 - x2 + 1; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (x2 + i);
+        const chord = 9 + Math.round(k * 0.25);
+        wg.box(
+          u,
+          24,
+          1 - chord,
+          u,
+          25,
+          2,
+          (zX, zY, zZ) => ((zZ === -2 || zZ === -6) ? wingAccent(zX, zY, zZ) : backPlume(zX, zY, zZ))
+        );
+      }
+    });
+
+    // Fold 3: Carpal wrist & inner primary flight feathers + alula thumb-plume
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * x3, 26, 1], [...spanBox(x3 - 1, x4 + 1), 18, 31, -13, 6], (wg) => {
+      wg.ellipsoid(s * x3, 26, 1, 2.2, 2.1, 2.3, wingAccent);
+      wg.tube([[s * x3, 26, 1, 1.8, 1.7, 1.8], [s * x4, 26, 0, 1.5, 1.5, 1.6]], wingAccent);
+      wg.tube([[s * (x3 + 1), 26.5, 2, 1.2, 1.1, 1.2], [s * (x3 + 4), 27.5, 4, 0.9, 0.9, 1.0]], breastPlume);
+      for (let i = -1; i <= x4 - x3 + 1; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (x3 + i);
+        const chord = Math.max(6, 11 - Math.round(k * 0.35));
+        wg.box(u, 25, 1 - chord, u, 26, 1, k % 2 === 0 ? wingTip : wingAccent);
+      }
+    });
+
+    // Fold 4: Outer slotted primary wingtip pinions
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * x4, 26, 0], [...spanBox(x4 - 1, x5 + 1), 18, 31, -13, 4], (wg) => {
+      wg.ellipsoid(s * x4, 26, 0, 1.8, 1.7, 1.9, wingTip);
+      wg.tube([[s * x4, 26, 0, 1.5, 1.4, 1.5], [s * x5, 27, -3, 1.0, 1.0, 1.1]], wingTip);
+      for (let i = -1; i <= x5 - x4; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (x4 + i);
+        const slot = !isRaptor && k > 2 && k % 3 === 0 ? 2 : 0;
+        const chord = Math.max(3, Math.round(9 * (1 - k / Math.max(4, x5 - x4 + 2))) - slot);
+        const zLead = -Math.round((3 * k) / Math.max(1, x5 - x4));
+        wg.box(u, 25, zLead - chord, u, 26, zLead, wingTip);
+      }
     });
   }
 
-  // Avian legs, talons/toes & falconer jesses or brass leg-band!
+  // Avian legs, grounded talons/toes at exact y = 0 (footGap = 0!) & falconer jesses or brass courier leg-band!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 4.5;
     const ilx = Math.round(lx);
     wBone(`leg_${side}_upper`, 'pelvis', [ilx, 10, 0], [ilx - 4, ilx + 4, 4, 14, -4, 5], (wg) => {
-      wg.tube([[lx, 11, 0, 2.8, 3.0, 2.8], [lx, 5.5, 1, 2.0, 2.0, 2.0]], breastPlume);
+      wg.ellipsoid(lx, 11, 0, 2.8, 2.8, 2.8, breastPlume);
+      wg.tube([[lx, 11, 0, 2.8, 3.0, 2.8], [lx, 5.5, 1, 2.1, 2.1, 2.1]], breastPlume);
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [ilx, 5, 1], [ilx - 5, ilx + 6, 0, 8, -5, 9], (wg) => {
-      wg.tube([[lx, 5.5, 1, 1.7, 1.7, 1.7], [lx, 2, 1.5, 1.5, 1.5, 1.5]], footCol);
+      wg.ellipsoid(lx, 5.5, 1, 2.0, 2.0, 2.0, footCol);
+      wg.tube([[lx, 5.5, 1, 1.7, 1.7, 1.7], [lx, 1.5, 1.5, 1.5, 1.5, 1.5]], footCol);
       if (s > 0) {
         wg.box(ilx - 1, 3, 0, ilx + 2, 5, 3, brassCol, MAT_IRON);
       }
@@ -1600,22 +1695,23 @@ function buildAvianCompanion(id, ctx, cfg) {
         wg.line([[lx, 4, 1], [lx - 2, 2, -3]], gearLeather, 0.8);
       }
       for (const [tx, tz] of [[-2, 6], [0, 7], [2, 6], [0, -3]]) {
-        wg.tube([[lx, 1.8, 1.5, 1.1, 1.0, 1.1], [lx + tx, 1, tz, 0.8, 0.8, 1.0]], footCol);
-        if (isRaptor) wg.set(ilx + tx, 0, tz, 0x1e1b18);
+        wg.tube([[lx, 1.5, 1.5, 1.1, 1.0, 1.1], [lx + tx, 0.8, tz, 0.9, 0.8, 1.0]], footCol);
+        wg.set(ilx + tx, 0, tz, isRaptor ? 0x1e1b18 : footCol);
       }
     });
   }
 
-  // Species-specific tail feathers (`tail_0` + `tail_1`)
+  // Species-specific tail feathers (tail_0 + tail_1, strictly wy0 >= 3 so feet remain sole ground contact -> footGap = 0!)
   const t1Len = isParakeet ? -36 : -25;
   wBone('tail_0', 'pelvis', [0, 13, -11], [-9, 9, 7, 18, -22, -9], (wg) => {
+    wg.ellipsoid(0, 13, -11, 3.2, 2.4, 3.0, tailMain);
     for (const sx of [-3, 0, 3]) {
       wg.tube([[0, 13, -11, 3.2, 2.0, 2.8], [sx, 10, -19, 2.8, 1.6, 3.0]], tailMain);
     }
   });
   wBone('tail_1', 'tail_0', [0, 10, -19], [-10, 10, 3, 14, t1Len - 3, -16], (wg) => {
+    wg.ellipsoid(0, 10, -19, 2.8, 1.8, 2.6, tailMain);
     if (isParakeet) {
-      // Long graduated teal-cobalt streamer tail!
       wg.tube([[0, 10, -19, 2.8, 1.6, 3.0], [0, 5, -35, 1.4, 1.2, 2.5]], tailTip);
       wg.tube([[-2, 10, -19, 2.0, 1.4, 2.4], [-3, 7, -28, 1.2, 1.1, 2.0]], tailMain);
       wg.tube([[2, 10, -19, 2.0, 1.4, 2.4], [3, 7, -28, 1.2, 1.1, 2.0]], tailMain);
@@ -1713,6 +1809,171 @@ function buildPerchCrestedParakeet(id, ctx = {}) {
  * Mastercraft Full-Pack Upgrade Table (20 / 20 Companion Pets)
  * ========================================================================== */
 
+const W05_AVIAN_MOTION_SPECS = Object.freeze({
+  c2_pet_royal_homing_dove: Object.freeze({
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.05,
+      sway: 0.032,
+      lateral: 0.012,
+      counter: 0.045,
+      wingLag: 0.54,
+      wingAsymmetry: 0.04,
+      glideRatio: 0.42,
+      tailLag: 0.56,
+      crestLag: 0.24,
+      breathHz: 0.56,
+      breath: 0.006,
+      curiosity: 0.24,
+      idle: 'preen',
+      windup: 0.34,
+      strike: 0.16,
+      recovery: 0.4,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_pounce',
+      'attack_wing_gust',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c2_pet_steppe_redtail_falcon: Object.freeze({
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.34,
+      sway: 0.028,
+      lateral: 0.01,
+      counter: 0.052,
+      wingLag: 0.48,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.68,
+      tailLag: 0.5,
+      crestLag: 0.22,
+      breathHz: 0.48,
+      breath: 0.005,
+      curiosity: 0.28,
+      idle: 'guard',
+      windup: 0.3,
+      strike: 0.13,
+      recovery: 0.36,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c5_pet_carrier_homing_pigeon: Object.freeze({
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.48,
+      sway: 0.035,
+      lateral: 0.014,
+      counter: 0.048,
+      wingLag: 0.5,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.34,
+      tailLag: 0.52,
+      crestLag: 0.26,
+      breathHz: 0.64,
+      breath: 0.007,
+      curiosity: 0.22,
+      idle: 'forage',
+      windup: 0.32,
+      strike: 0.15,
+      recovery: 0.38,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_charge',
+      'attack_wing_gust',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c5_pet_perch_crested_parakeet: Object.freeze({
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.72,
+      sway: 0.046,
+      lateral: 0.018,
+      counter: 0.06,
+      wingLag: 0.58,
+      wingAsymmetry: 0.07,
+      glideRatio: 0.28,
+      tailLag: 0.76,
+      crestLag: 0.48,
+      breathHz: 0.72,
+      breath: 0.008,
+      curiosity: 0.36,
+      idle: 'perch',
+      windup: 0.28,
+      strike: 0.14,
+      recovery: 0.35,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
+
+const W05_BASE_AVIAN_CLIPS = ['idle', 'walk', 'run', 'attack', 'special'];
+
 export const PET_COMPANION_V3_BUILDERS = Object.freeze({
   c2_pet_border_shepherd_dog: { vs: 0.011, span: [19, 53, 93], build: buildBorderShepherdDog },
   c2_pet_golden_retriever_hound: { vs: 0.012, span: [21, 49, 93], build: buildGoldenRetrieverHound },
@@ -1720,24 +1981,39 @@ export const PET_COMPANION_V3_BUILDERS = Object.freeze({
   c2_pet_calico_mouser_cat: { vs: 0.0085, span: [21, 46, 63], build: buildCalicoMouserCat },
   c2_pet_orange_tabby_hearth_cat: { vs: 0.0090, span: [21, 47, 63], build: buildOrangeTabbyHearthCat },
   c2_pet_harbor_river_otter: { vs: 0.0095, span: [19, 34, 78], build: buildHarborRiverOtter },
-  c2_pet_steppe_redtail_falcon: { vs: 0.0085, span: [45, 43, 45], build: buildSteppeRedtailFalcon },
-  c2_pet_royal_homing_dove: { vs: 0.0068, span: [45, 42, 46], build: buildRoyalHomingDove },
+  c2_pet_steppe_redtail_falcon: { vs: 0.0085, span: [85, 43, 47], build: buildSteppeRedtailFalcon },
+  c2_pet_royal_homing_dove: { vs: 0.0068, span: [77, 43, 47], build: buildRoyalHomingDove },
   c2_pet_copperanvil_mine_badger: { vs: 0.010, span: [23, 28, 68], build: buildCopperanvilMineBadger },
   c2_pet_emeraldbough_white_ferret: { vs: 0.0072, span: [18, 43, 78], build: buildEmeraldboughWhiteFerret },
   c2_pet_mistfen_mossback_terrapin: { vs: 0.0080, span: [34, 28, 58], build: buildMistfenMossbackTerrapin },
   c2_pet_pack_companion_burro: { vs: 0.0155, span: [37, 74, 80], build: buildPackCompanionBurro },
   c5_pet_pasture_sheepdog: { vs: 0.0115, span: [21, 54, 92], build: buildPastureSheepdog },
   c5_pet_hearth_ginger_cat: { vs: 0.0082, span: [21, 45, 55], build: buildHearthGingerCat },
-  c5_pet_carrier_homing_pigeon: { vs: 0.0072, span: [51, 42, 46], build: buildCarrierHomingPigeon },
+  c5_pet_carrier_homing_pigeon: { vs: 0.0072, span: [83, 43, 47], build: buildCarrierHomingPigeon },
   c5_pet_courtyard_yellow_hound: { vs: 0.0112, span: [19, 57, 74], build: buildCourtyardYellowHound },
   c5_pet_clover_lop_rabbit: { vs: 0.0080, span: [23, 34, 50], build: buildCloverLopRabbit },
   c5_pet_acorn_striped_chipmunk: { vs: 0.0065, span: [21, 46, 51], build: buildAcornStripedChipmunk },
   c5_pet_pack_grey_donkey: { vs: 0.0145, span: [39, 74, 80], build: buildPackGreyDonkey },
-  c5_pet_perch_crested_parakeet: { vs: 0.0065, span: [45, 50, 55], build: buildPerchCrestedParakeet },
+  c5_pet_perch_crested_parakeet: { vs: 0.0065, span: [75, 51, 56], build: buildPerchCrestedParakeet },
 });
 
 export function upgradePetCompanionEntry(entry) {
   const spec = PET_COMPANION_V3_BUILDERS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const motionCfg = W05_AVIAN_MOTION_SPECS[entry.id];
+  if (!motionCfg) {
+    return upgrade(entry, spec.build, spec.vs, spec.span);
+  }
+  const normalizedProfile = motionDNA(motionCfg.motionProfile, 'avian');
+  const fullActions = Object.freeze([...W05_BASE_AVIAN_CLIPS, ...motionCfg.availableActions]);
+  const wrappedBuild = (id, ctx = {}) =>
+    spec.build(id, {
+      motionProfile: normalizedProfile,
+      availableActions: motionCfg.availableActions,
+      ...ctx,
+    });
+  return upgrade(entry, wrappedBuild, spec.vs, spec.span, {
+    motionProfile: normalizedProfile,
+    availableActions: fullActions,
+  });
 }

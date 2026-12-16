@@ -398,47 +398,155 @@ function finalizeV3(id, g, ctx, extra = {}) {
   return finish(id, outGrid, ctx, cleanExtra);
 }
 
+function calmPropBand(hexA, hexB, hexC) {
+  return (x, y, z) => {
+    const k = (((x >> 3) * 3 + (y >> 3) * 5 + (z >> 3) * 7) & 3);
+    return k === 0 ? hexA : k === 3 ? hexC : hexB;
+  };
+}
+
+function makeArenaSlopeFoundationMeta(span, vs, gradeCells) {
+  const halfW = +((span[0] * vs) / 2).toFixed(5);
+  const halfD = +((span[2] * vs) / 2).toFixed(5);
+  const y = +(-(gradeCells * vs)).toFixed(5);
+  return Object.freeze({
+    plinthDepthM: +(gradeCells * vs).toFixed(5),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfW, y, z: -halfD }),
+      Object.freeze({ x: halfW, y, z: -halfD }),
+      Object.freeze({ x: -halfW, y, z: halfD }),
+      Object.freeze({ x: halfW, y, z: halfD }),
+    ]),
+  });
+}
+
+function finalizeShiftedArenaV3(id, g, ctx, vs, gradeCells, extra = {}, kineticNodeNames = []) {
+  pruneToPrimaryComponent(g);
+  const yShift = -(gradeCells * vs);
+  const h = finish(id, g, ctx, extra);
+  const kineticSet = new Set(kineticNodeNames);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
+    if (gradeCells > 0) {
+      const pos = buf.positions;
+      for (let j = 1; j < pos.length; j += 3) {
+        pos[j] += yShift;
+      }
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children?.[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
+    }
+  }
+  if (gradeCells > 0) {
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + yShift).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + yShift).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
+  return h;
+}
+
+const MAT_WINCH_ROTOR = 'drawbridge_winch_rotor';
+const DRAWBRIDGE_PIER_GRADE = 18; // -1.125m <= -1.05m
+const HYDRO_FLOODGATE_GRADE = 16; // -1.000m <= -0.95m
+const THRONE_DAIS_GRADE = 17;     // -1.0625m <= -1.00m
+
+const DRAWBRIDGE_KINETIC_PARTS = Object.freeze([
+  Object.freeze({
+    node: MAT_WINCH_ROTOR,
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([-3.96875, 8.40625, 3.03125]),
+    speed: 0.85,
+    phase: 0,
+  }),
+]);
+
 /* ============================================================================
- * A1. c8_dwb_mech_cable_drawbridge_pier (深渊钢索吊桥桥台 — Floor 44)
+ * A1. c8_dwb_mech_cable_drawbridge_pier (深渊钢索吊桥桥台 — Floor 44, P1 + K)
  * ========================================================================== */
 function buildCableDrawbridgePier(id, ctx) {
-  const g = grid(192, 126, 112, BLD_VS);
+  const G = DRAWBRIDGE_PIER_GRADE; // 18 cells -> minY = -1.125m
+  const g = grid(192, 162, 112, BLD_VS);
 
-  // Submerged abyssal gorge bedrock floor at y = 0..3 (strictly below underVoid y0 = 4!)
+  // Deepened abyssal gorge bedrock floor at y = 0..4 (strictly below underVoid y0 = 22!)
   g.box(0, 0, 4, 191, 0, 107, P.slatePaving, 1);
   g.box(0, 1, 4, 191, 2, 107, P.abyssBasalt, 1);
-  g.box(4, 3, 8, 187, 3, 103, P.slatePaving, 1);
-  // Glowing deepwell fissure veins along chasm bed (y = 3)
+  g.box(4, 3, 8, 187, 4, 103, P.slatePaving, 1);
   for (const zf of [24, 55, 86]) {
-    strand(g, [[64, 3, zf], [96, 3, zf + 5], [127, 3, zf - 3]], P.emberCore, 1.5, MAT_GLOW);
+    strand(g, [[64, 4, zf], [96, 4, zf + 5], [127, 4, zf - 3]], P.emberCore, 1.5, MAT_GLOW);
   }
 
-  // Massive battered masonry & riveted-iron bridgehead abutments (west x = 2..57, east x = 134..189)
+  // Massive battered masonry & riveted-iron bridgehead piers extending down to y = 0 (-1.125m)
+  // with 4-facade physical 3D counterfort buttresses & recessed drainage arch blind-niches!
   for (const [x0, x1, faceDir] of [[2, 57, 1], [134, 189, -1]]) {
-    g.box(x0, 4, 8, x1, 37, 103, P.darkAshlar, 1);
-    g.box(x0 + 3, 16, 6, x1 - 3, 20, 105, P.abyssBasalt, 1);
-    g.box(x0 + 2, 34, 6, x1 - 2, 37, 105, P.midAshlar, 1);
+    g.box(x0, 3, 10, x1, G + 37, 101, P.darkAshlar, 1);
+    g.box(x0 + 3, G + 14, 8, x1 - 3, G + 19, 103, P.abyssBasalt, 1);
+    g.box(x0 + 2, G + 33, 8, x1 - 2, G + 37, 103, P.midAshlar, 1);
+
+    // Projecting -Z (z = 4..9) and +Z (z = 102..107) stepped basalt pier buttresses + recessed arch niches
+    const buttressXs = faceDir > 0 ? [8, 26, 44] : [139, 157, 175];
+    for (const bx of buttressXs) {
+      g.box(bx, 0, 4, bx + 8, G + 26, 9, P.abyssBasalt, 1);
+      g.box(bx + 1, G + 27, 6, bx + 7, G + 35, 9, P.midAshlar, 1);
+      g.box(bx, 0, 102, bx + 8, G + 26, 107, P.abyssBasalt, 1);
+      g.box(bx + 1, G + 27, 102, bx + 7, G + 35, 105, P.midAshlar, 1);
+    }
+    // Carve 3-voxel-deep recessed drainage blind-arches between side buttresses
+    const nicheXs = faceDir > 0 ? [18, 36] : [149, 167];
+    for (const nx of nicheXs) {
+      g.clearBox(nx, 7, 8, nx + 6, G + 12, 11);
+      g.clearBox(nx, 7, 100, nx + 6, G + 12, 103);
+      g.box(nx + 1, 7, 11, nx + 5, G + 11, 11, P.abyssBasalt, 1);
+      g.box(nx + 1, 7, 100, nx + 5, G + 11, 100, P.abyssBasalt, 1);
+    }
+
+    // Outer -X (x = 0..3) and +X (x = 188..191) approach threshold wing-buttresses framing roadway
+    const outX0 = faceDir > 0 ? 0 : 188;
+    const outX1 = faceDir > 0 ? 3 : 191;
+    for (const [wz0, wz1] of [[8, 31], [80, 103]]) {
+      g.box(outX0, 0, wz0, outX1, G + 34, wz1, P.abyssBasalt, 1);
+      g.box(outX0, G + 35, wz0 + 2, outX1, G + 40, wz1 - 2, P.midAshlar, 1);
+    }
+
     // Stepped chasm-facing corbel arch buttresses
     const edgeX = faceDir > 0 ? x1 : x0;
     for (let step = 1; step <= 4; step += 1) {
       const sx0 = faceDir > 0 ? edgeX + 1 : edgeX - step * 2;
       const sx1 = faceDir > 0 ? edgeX + step * 2 : edgeX - 1;
-      g.box(sx0, 26 + step * 2, 30, sx1, 36, 81, P.abyssBasalt, 1);
+      g.box(sx0, G + 26 + step * 2, 30, sx1, G + 36, 81, P.abyssBasalt, 1);
     }
-    // Approach ramp & flagstone paving on top of each pier (y = 37..38)
-    g.box(x0 + 2, 38, 16, x1, 38, 95, P.slatePaving, 1);
+    // Approach ramp & flagstone paving on top of each pier (y = G + 38 = 56)
+    g.box(x0 + 2, G + 38, 16, x1, G + 38, 95, P.slatePaving, 1);
   }
 
-  // Cambered heavy-timber & iron-banded drawbridge span across x = 8..183, z = 36..75 (deck y = 38, archRise = 3)
+  // Asymmetric functional pier fittings (West anchor capstan bollard vs East bronze tension-gauge chest)
+  g.box(7, G + 39, 20, 13, G + 48, 26, P.blackIron, MAT_METAL);
+  g.box(6, G + 48, 19, 14, G + 50, 27, P.brassGold, MAT_METAL);
+  g.box(177, G + 39, 84, 185, G + 47, 92, P.agedBronze, MAT_METAL);
+  g.box(179, G + 43, 92, 183, G + 46, 93, P.emberGold, MAT_GLOW);
+
+  // Cambered heavy-timber & iron-banded drawbridge span across x = 8..183, z = 36..75 (deck y = G + 38 = 56, archRise = 3)
   for (let x = 8; x <= 183; x += 1) {
     const inSpan = x >= 56 && x <= 135;
     const u = inSpan ? (x - 95.5) / 40 : 0;
     const rise = inSpan ? Math.round(3 * (1 - u * u)) : 0;
-    const topY = 38 + rise;
-    // Steel under-girders at z = 37..39 and z = 72..74
+    const topY = G + 38 + rise;
     g.box(x, topY - 4, 37, x, topY - 2, 40, P.blackIron, MAT_METAL);
     g.box(x, topY - 4, 71, x, topY - 2, 74, P.blackIron, MAT_METAL);
-    // Heavy oak roadway planks + transverse riveted iron straps every 9 cells
     const plankCol = (x % 9 === 0) ? P.wroughtIron : P.darkOak;
     const plankMat = (x % 9 === 0) ? MAT_METAL : 1;
     g.box(x, topY - 2, 36, x, topY, 75, plankCol, plankMat);
@@ -447,19 +555,19 @@ function buildCableDrawbridgePier(id, ctx) {
     }
   }
 
-  // Side iron-post & chain parapets OUTSIDE deck (at z = 33..35 and z = 76..78 so deck z = 36..75 is 100% clear!)
+  // Side iron-post & chain parapets OUTSIDE deck (z = 33..35 and z = 76..78 so deck z = 36..75 is 100% clear!)
   for (const pz of [34, 77]) {
     for (let x = 60; x <= 132; x += 12) {
       const u = (x - 95.5) / 40;
-      const baseTop = 38 + Math.round(3 * Math.max(0, 1 - u * u));
+      const baseTop = G + 38 + Math.round(3 * Math.max(0, 1 - u * u));
       g.box(x - 1, baseTop - 3, pz - 1, x + 1, baseTop + 13, pz + 1, P.wroughtIron, MAT_METAL);
       g.box(x - 1, baseTop + 13, pz - 1, x + 1, baseTop + 14, pz + 1, P.brassGold, MAT_METAL);
     }
-    strand(g, [[58, 49, pz], [78, 48, pz], [96, 49, pz], [114, 48, pz], [134, 49, pz]], P.steelPlate, 1.0, MAT_METAL);
-    strand(g, [[58, 44, pz], [96, 45, pz], [134, 44, pz]], P.wroughtIron, 1.0, MAT_METAL);
+    strand(g, [[58, G + 49, pz], [78, G + 48, pz], [96, G + 49, pz], [114, G + 48, pz], [134, G + 49, pz]], P.steelPlate, 1.0, MAT_METAL);
+    strand(g, [[58, G + 44, pz], [96, G + 45, pz], [134, G + 44, pz]], P.wroughtIron, 1.0, MAT_METAL);
   }
 
-  // Four towering fortified winch & counterweight towers flanking both piers (outside deck z = 36..75!)
+  // Four fortified winch & counterweight towers flanking both piers (stationary tops strictly <= y = 135!)
   const towerBoxes = [
     [16, 48, 10, 33],
     [16, 48, 78, 101],
@@ -469,182 +577,276 @@ function buildCableDrawbridgePier(id, ctx) {
   for (const [tx0, tx1, tz0, tz1] of towerBoxes) {
     const tcx = Math.round((tx0 + tx1) * 0.5);
     const tcz = Math.round((tz0 + tz1) * 0.5);
-    g.box(tx0, 38, tz0, tx1, 98, tz1, P.midAshlar, 1);
-    // Corner rusticated black-iron quoins & stone stringcourses
+    g.box(tx0, G + 38, tz0, tx1, G + 94, tz1, P.midAshlar, 1);
     for (const cx of [tx0, tx1 - 3]) {
       for (const cz of [tz0, tz1 - 3]) {
-        g.box(cx, 38, cz, cx + 3, 102, cz + 3, P.abyssBasalt, 1);
+        g.box(cx, G + 38, cz, cx + 3, G + 98, cz + 3, P.abyssBasalt, 1);
       }
     }
-    g.box(tx0 - 1, 64, tz0 - 1, tx1 + 1, 66, tz1 + 1, P.darkAshlar, 1);
-    g.box(tx0 - 2, 98, tz0 - 2, tx1 + 2, 102, tz1 + 2, P.abyssBasalt, 1);
-    // Glowing recessed ember embrasure slits
-    g.box(tcx - 2, 72, tz0, tcx + 2, 86, tz1, P.emberFlame, MAT_GLOW);
-    // Crenellated parapet + bronze winch drum & toothed ratchet wheel on top platform (y = 103..122)
-    g.box(tcx - 8, 103, tcz - 3, tcx + 8, 114, tcz + 3, P.wroughtIron, MAT_METAL);
-    sculptToothedGear(g, tcx, 111, tz0 < 50 ? tz1 - 1 : tz0 + 1, 9, 'z', P.brassGold, P.redCopper, 12, MAT_METAL);
-    // Heavy suspended iron counterweight block hanging down outer chasm side of tower
+    // 4-facade recessed stone arrow-loop panels on tower exteriors
+    g.clearBox(tcx - 4, G + 50, tz0, tcx + 4, G + 60, tz0 + 1);
+    g.clearBox(tcx - 4, G + 50, tz1 - 1, tcx + 4, G + 60, tz1);
+    g.box(tx0 - 1, G + 64, tz0 - 1, tx1 + 1, G + 66, tz1 + 1, P.darkAshlar, 1);
+    g.box(tx0 - 2, G + 94, tz0 - 2, tx1 + 2, G + 98, tz1 + 2, P.abyssBasalt, 1);
+    g.box(tcx - 2, G + 70, tz0, tcx + 2, G + 84, tz1, P.emberFlame, MAT_GLOW);
+
+    // Upper winch drum block & suspended outer iron counterweight (stationary height <= 134)
+    g.box(tcx - 7, G + 99, tcz - 3, tcx + 7, G + 108, tcz + 3, P.wroughtIron, MAT_METAL);
+    sculptToothedGear(g, tcx, G + 106, tz0 < 50 ? tz1 - 1 : tz0 + 1, 7, 'z', P.brassGold, P.redCopper, 10, MAT_METAL);
+
     const cwX = tx0 < 96 ? tx1 + 3 : tx0 - 7;
-    g.box(cwX, 58, tcz - 4, cwX + 4, 74, tcz + 4, P.blackIron, MAT_METAL);
-    g.box(cwX, 65, tcz - 4, cwX + 4, 67, tcz + 4, P.brassGold, MAT_METAL);
-    strand(g, [[tcx + (tx0 < 96 ? 8 : -8), 112, tcz], [cwX + 2, 112, tcz], [cwX + 2, 74, tcz]], P.steelPlate, 1.1, MAT_METAL);
-    // Corner iron cresset fire-brazier at y = 103..124
+    g.box(cwX, G + 58, tcz - 4, cwX + 4, G + 74, tcz + 4, P.blackIron, MAT_METAL);
+    g.box(cwX, G + 65, tcz - 4, cwX + 4, G + 67, tcz + 4, P.brassGold, MAT_METAL);
+    strand(g, [[tcx + (tx0 < 96 ? 7 : -7), G + 107, tcz], [cwX + 2, G + 107, tcz], [cwX + 2, G + 74, tcz]], P.steelPlate, 1.1, MAT_METAL);
+
+    // Corner iron cresset fire-brazier topping out strictly at y = G + 116 = 134 (leaving >= 0.50m clearance below rotor y >= 143!)
     const bx = tx0 < 96 ? tx0 + 4 : tx1 - 4;
-    g.box(bx - 3, 103, tcz - 3, bx + 3, 117, tcz + 3, P.blackIron, MAT_METAL);
-    g.box(bx - 4, 117, tcz - 4, bx + 4, 121, tcz + 4, P.redCopper, MAT_METAL);
-    g.ellipsoid(bx, 123, tcz, 3.2, 2.6, 3.2, P.emberGold, MAT_GLOW);
+    g.box(bx - 3, G + 99, tcz - 3, bx + 3, G + 109, tcz + 3, P.blackIron, MAT_METAL);
+    g.box(bx - 4, G + 109, tcz - 4, bx + 4, G + 112, tcz + 4, P.redCopper, MAT_METAL);
+    g.ellipsoid(bx, G + 114, tcz, 3.0, 2.0, 3.0, P.emberGold, MAT_GLOW);
   }
 
-  // High-altitude riveted iron gantry portal bridges tying north & south winch towers at y = 84..94 (>= 44 cells = 2.75m above deck!)
+  // High-altitude riveted iron gantry portal bridges tying north & south winch towers at y = G + 84..95 (>= 2.875m above deck!)
   for (const [gx0, gx1] of [[24, 42], [149, 167]]) {
-    g.box(gx0, 84, 33, gx1, 90, 78, P.blackIron, MAT_METAL);
-    g.box(gx0 + 3, 90, 34, gx1 - 3, 95, 77, P.agedBronze, MAT_METAL);
+    g.box(gx0, G + 84, 33, gx1, G + 90, 78, P.blackIron, MAT_METAL);
+    g.box(gx0 + 3, G + 90, 34, gx1 - 3, G + 95, 77, P.agedBronze, MAT_METAL);
   }
 
   // Diagonal heavy steel drawbridge suspension cables running from winch drums to span mid-joints (outside z = 36..75!)
   for (const cz of [34, 77]) {
-    strand(g, [[46, 110, cz], [76, 41, cz]], P.steelPlate, 1.2, MAT_METAL);
-    strand(g, [[46, 94, cz], [64, 40, cz]], P.wroughtIron, 1.0, MAT_METAL);
-    strand(g, [[145, 110, cz], [115, 41, cz]], P.steelPlate, 1.2, MAT_METAL);
-    strand(g, [[145, 94, cz], [127, 40, cz]], P.wroughtIron, 1.0, MAT_METAL);
+    strand(g, [[46, G + 106, cz], [76, G + 41, cz]], P.steelPlate, 1.2, MAT_METAL);
+    strand(g, [[46, G + 94, cz], [64, G + 40, cz]], P.wroughtIron, 1.0, MAT_METAL);
+    strand(g, [[145, G + 106, cz], [115, G + 41, cz]], P.steelPlate, 1.2, MAT_METAL);
+    strand(g, [[145, G + 94, cz], [127, G + 40, cz]], P.wroughtIron, 1.0, MAT_METAL);
   }
 
+  // K: Overhead Master Cable-Winch Kingpost & Cantilevered Steel Axle on South-West Tower (tcx = 32)
+  // Vertical kingpost stanchion at x = 30..34, z = 90..95, y = 117..154 (8 cells = 0.50m behind rotor z = 103..105!)
+  g.box(30, 117, 90, 34, 154, 95, P.blackIron, MAT_METAL);
+  g.box(29, 117, 89, 35, 122, 96, P.agedBronze, MAT_METAL);
+  // Horizontal cantilevered steel axle journal at x = 31..33, y = 151..153, z = 96..102 (pure central axis r <= 1.5!)
+  g.box(31, 151, 96, 33, 153, 102, P.steelPlate, MAT_METAL);
+
+  // Isolated Named Kinetic Submesh: 'drawbridge_winch_rotor' centered at (cx = 32, cy = 152, cz = 104), R = 9 (y = 143..161)
+  // Full 360-degree sweep clearance >= 0.4375m (>= 0.35m) from all stationary geometry, projected === 0, draws === 4!
+  const rCx = 32;
+  const rCy = 152;
+  for (let dz = 103; dz <= 105; dz += 1) {
+    for (let dy = -9; dy <= 9; dy += 1) {
+      for (let dx = -9; dx <= 9; dx += 1) {
+        const r = Math.hypot(dx, dy);
+        const onHub = r <= 2.4;
+        const onRim = r >= 6.2 && r <= 7.8;
+        const onSpoke = r <= 7.2 && (Math.abs(dx) <= 1 || Math.abs(dy) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1);
+        let onTooth = false;
+        if (dz === 104 && r > 7.6 && r <= 9.2) {
+          const ang = ((Math.atan2(dy, dx) + Math.PI * 2) / (Math.PI * 2)) * 8;
+          onTooth = Math.abs(ang - Math.round(ang)) <= 0.22;
+        }
+        if (onHub || onRim || (dz === 104 && onSpoke) || onTooth) {
+          const col = onHub ? P.redCopper : (onTooth || r >= 7.0) ? P.brassBright : P.brassGold;
+          g.set(rCx + dx, rCy + dy, dz, sampleCol(col, rCx + dx, rCy + dy, dz), MAT_WINCH_ROTOR);
+        }
+      }
+    }
+  }
+  // Explicit cardinal tooth tips pinning exact maxVY = 161 (spanY = 162)
+  g.set(rCx, rCy + 9, 104, sampleCol(P.brassBright, rCx, rCy + 9, 104), MAT_WINCH_ROTOR);
+  g.set(rCx, rCy - 9, 104, sampleCol(P.brassBright, rCx, rCy - 9, 104), MAT_WINCH_ROTOR);
+  g.set(rCx + 9, rCy, 104, sampleCol(P.brassBright, rCx + 9, rCy, 104), MAT_WINCH_ROTOR);
+  g.set(rCx - 9, rCy, 104, sampleCol(P.brassBright, rCx - 9, rCy, 104), MAT_WINCH_ROTOR);
+
+  const foundationMeta = makeArenaSlopeFoundationMeta([192, 162, 104], BLD_VS, G);
   const civicStructureMeta = {
     archetype: 'bridge_aqueduct',
-    purpose: '四十四层裂谷前厅双侧重石铆铁吊桥桥墩、配重齿轮绞盘塔架与横跨深渊铁箍木桥面',
+    purpose: '四十四层裂谷前厅双侧深根石墩吊桥桥台、独立旋转绞盘大齿轮与横跨深渊铁箍木桥面',
     archRiseCells: 4,
-    deck: { x0: 8, x1: 183, z0: 36, z1: 75, y: 38 },
-    underVoid: { x0: 62, x1: 129, y0: 4, y1: 29, z0: 34, z1: 77 },
+    deck: { x0: 8, x1: 183, z0: 36, z1: 75, y: G + 38 },
+    underVoid: { x0: 62, x1: 129, y0: G + 4, y1: G + 29, z0: 34, z1: 77 },
   };
-  return finalizeV3(id, g, ctx, { civicStructureMeta });
+  return finalizeShiftedArenaV3(
+    id,
+    g,
+    ctx,
+    BLD_VS,
+    G,
+    { civicStructureMeta, foundationMeta, kineticParts: DRAWBRIDGE_KINETIC_PARTS },
+    [MAT_WINCH_ROTOR]
+  );
 }
 
 /* ============================================================================
- * A2. c8_dwb_mech_hydro_floodgate_arch (高压水脉泄洪闸拱门 — Floor 76)
+ * A2. c8_dwb_mech_hydro_floodgate_arch (高压水脉泄洪闸拱门 — Floor 76, P1)
  * ========================================================================== */
 function buildHydroFloodgateArch(id, ctx) {
-  const g = grid(156, 142, 128, BLD_VS);
+  const G = HYDRO_FLOODGATE_GRADE; // 16 cells -> minY = -1.000m <= -0.95m
+  const g = grid(156, 158, 128, BLD_VS);
 
-  // Stepped subterranean aqueduct spillway basin & energy-dissipating apron (y = 0..6)
+  // Deepened subterranean dam foundation & 4-facade stepped cutwater piers (y = 0..G+6 = 22)
   g.box(4, 0, 4, 151, 0, 123, P.slatePaving, 1);
   g.box(4, 1, 4, 151, 3, 123, P.abyssBasalt, 1);
-  g.box(8, 4, 8, 147, 6, 119, P.slatePaving, 1);
-  // Glowing pressurized subterranean water channels on outer flanks & fore/aft spill basins (strictly at y = 6 so clearPassage y0 = 7 is 100% clear!)
-  g.box(46, 6, 8, 109, 6, 119, P.aquaWater, 1);
-  for (const fx of [54, 68, 86, 100]) {
-    strand(g, [[fx, 6, 12], [fx + 2, 6, 64], [fx - 1, 6, 115]], P.aquaFoam, 1.0, MAT_GLOW);
+  g.box(8, 4, 8, 147, G + 3, 119, P.seaStone, 1);
+  // 4-facade projecting basalt cutwater buttress ribs around submerged plinth (-Z, +Z, -X, +X)
+  for (const bx of [10, 32, 116, 138]) {
+    g.box(bx, 0, 4, bx + 7, G + 4, 8, P.abyssBasalt, 1);
+    g.box(bx, 0, 119, bx + 7, G + 4, 123, P.abyssBasalt, 1);
   }
-  // Stepped stone baffle teeth outside clearPassage (z = 14..32 and z = 94..112)
+  for (const bz of [16, 48, 74, 104]) {
+    g.box(4, 0, bz, 8, G + 4, bz + 7, P.abyssBasalt, 1);
+    g.box(147, 0, bz, 151, G + 4, bz + 7, P.abyssBasalt, 1);
+  }
+  g.box(8, G + 4, 8, 147, G + 6, 119, P.slatePaving, 1);
+
+  // Glowing pressurized subterranean water channels flush at y = G + 6 = 22 (clearPassage y0 = 23 is 100% clear!)
+  g.box(46, G + 6, 8, 109, G + 6, 119, P.aquaWater, 1);
+  for (const fx of [54, 68, 86, 100]) {
+    strand(g, [[fx, G + 6, 12], [fx + 2, G + 6, 64], [fx - 1, G + 6, 115]], P.aquaFoam, 1.0, MAT_GLOW);
+  }
   for (const bz of [18, 28, 96, 106]) {
     for (const bx of [32, 44, 110, 122]) {
-      g.box(bx - 3, 7, bz - 3, bx + 3, 13, bz + 3, P.seaStone, 1);
-      g.box(bx - 2, 13, bz - 2, bx + 2, 15, bz + 2, P.verdigris, 1);
+      g.box(bx - 3, G + 7, bz - 3, bx + 3, G + 13, bz + 3, P.seaStone, 1);
+      g.box(bx - 2, G + 13, bz - 2, bx + 2, G + 15, bz + 2, P.verdigris, 1);
     }
   }
 
   // Twin colossal battered hydraulic dam piers flanking clearPassage (x = 56..99, z = 40..85)
-  for (const [px0, px1] of [[12, 55], [100, 143]]) {
-    g.box(px0, 7, 36, px1, 104, 89, P.seaStone, 1);
-    // Stepped upstream & downstream dam buttresses
-    g.box(px0 + 5, 7, 24, px1 - 5, 68, 36, P.abyssBasalt, 1);
-    g.box(px0 + 7, 68, 28, px1 - 7, 88, 36, P.seaStoneLight, 1);
-    g.box(px0 + 5, 7, 89, px1 - 5, 68, 101, P.abyssBasalt, 1);
-    g.box(px0 + 7, 68, 89, px1 - 7, 88, 97, P.seaStoneLight, 1);
+  for (const [px0, px1, side] of [[12, 55, -1], [100, 143, 1]]) {
+    g.box(px0, G + 7, 36, px1, G + 104, 89, P.seaStone, 1);
+    // Upstream (-Z) & downstream (+Z) stepped dam buttresses
+    g.box(px0 + 5, G + 7, 24, px1 - 5, G + 68, 36, P.abyssBasalt, 1);
+    g.box(px0 + 7, G + 68, 28, px1 - 7, G + 88, 36, P.seaStoneLight, 1);
+    g.box(px0 + 5, G + 7, 89, px1 - 5, G + 68, 101, P.abyssBasalt, 1);
+    g.box(px0 + 7, G + 68, 89, px1 - 7, G + 88, 97, P.seaStoneLight, 1);
+    // Outer -X / +X flank projecting stone counterfort pilasters & recessed blind sluice panels
+    const outX0 = side < 0 ? 8 : 144;
+    const outX1 = side < 0 ? 11 : 147;
+    g.box(outX0, G + 7, 42, outX1, G + 92, 52, P.abyssBasalt, 1);
+    g.box(outX0, G + 7, 73, outX1, G + 92, 83, P.abyssBasalt, 1);
+    const recessX0 = side < 0 ? 12 : 142;
+    const recessX1 = side < 0 ? 13 : 143;
+    g.clearBox(recessX0, G + 16, 55, recessX1, G + 72, 70);
+
     // Bronze tension bands & verdigris stone cornices
-    for (const cy of [26, 52, 78, 102]) {
-      g.box(px0 - 1, cy, 35, px1 + 1, cy + 2, 90, cy === 52 ? P.agedBronze : P.verdigris, cy === 52 ? MAT_METAL : 1);
+    for (const cy of [G + 26, G + 52, G + 78, G + 102]) {
+      g.box(px0 - 1, cy, 35, px1 + 1, cy + 2, 90, cy === G + 52 ? P.agedBronze : P.verdigris, cy === G + 52 ? MAT_METAL : 1);
     }
-    // Vertical iron portcullis guide tracks on inner pier cheeks
+    // Recessed 3D vertical iron portcullis guide slot & cheek rails
     const cheekX = px0 < 78 ? 54 : 100;
-    g.box(cheekX, 7, 56, cheekX + 1, 104, 69, P.blackIron, MAT_METAL);
+    g.clearBox(cheekX, G + 7, 58, cheekX + 1, G + 98, 67);
+    g.box(cheekX, G + 7, 55, cheekX + 1, G + 104, 57, P.blackIron, MAT_METAL);
+    g.box(cheekX, G + 7, 68, cheekX + 1, G + 104, 70, P.blackIron, MAT_METAL);
   }
 
-  // Heavy masonry arch lintel & upper dam bridge deck spanning across x = 12..143 above y = 78
-  g.box(52, 76, 38, 103, 104, 87, P.seaStoneLight, 1);
-  g.box(10, 104, 33, 145, 108, 92, P.slatePaving, 1);
-  // Crenellated bronze-capped dam parapet along z = 33..35 and z = 90..92
+  // Heavy masonry arch lintel & projecting 3D stepped voussoir arch rings on BOTH +Z and -Z faces
+  g.box(52, G + 76, 38, 103, G + 104, 87, P.seaStoneLight, 1);
+  for (let vx = 52; vx <= 103; vx += 1) {
+    const u = (vx - 77.5) / 26;
+    const archY = G + 74 + Math.round(8 * Math.max(0, 1 - u * u));
+    const vCol = ((vx >> 2) & 1) ? P.abyssBasalt : P.seaStoneLight;
+    g.box(vx, archY, 35, vx, archY + 5, 37, vCol, 1);
+    g.box(vx, archY, 88, vx, archY + 5, 90, vCol, 1);
+  }
+  // Keystone bosses on front & rear arch crowns
+  g.box(75, G + 80, 34, 80, G + 89, 37, P.agedBronze, MAT_METAL);
+  g.box(75, G + 80, 88, 80, G + 89, 91, P.agedBronze, MAT_METAL);
+
+  g.box(10, G + 104, 33, 145, G + 108, 92, P.slatePaving, 1);
   for (const rz of [33, 90]) {
-    g.box(10, 109, rz, 145, 114, rz + 2, P.seaStone, 1);
+    g.box(10, G + 109, rz, 145, G + 114, rz + 2, P.seaStone, 1);
     for (let x = 14; x <= 140; x += 14) {
-      g.box(x, 115, rz, x + 6, 118, rz + 2, P.verdigris, 1);
+      g.box(x, G + 115, rz, x + 6, G + 118, rz + 2, P.verdigris, 1);
     }
   }
 
-  // Half-raised ribbed cast-iron floodgate portcullis blade spanning y = 51..94 across clearPassage lintel!
-  // (Ensures clearPassage y = 7..50 is 100% open while y = 51..56 has 100% lintel solidity!)
-  g.box(55, 51, 41, 100, 58, 84, P.abyssBasalt, 1);
-  g.box(55, 51, 58, 100, 96, 67, P.blackIron, MAT_METAL);
+  // Half-raised ribbed cast-iron floodgate portcullis blade spanning y = G + 51..96 across clearPassage lintel
+  g.box(55, G + 51, 41, 100, G + 58, 84, P.abyssBasalt, 1);
+  g.box(55, G + 51, 58, 100, G + 96, 67, P.blackIron, MAT_METAL);
   for (let gx = 58; gx <= 97; gx += 7) {
-    g.box(gx, 51, 56, gx + 2, 96, 69, P.wroughtIron, MAT_METAL);
+    g.box(gx, G + 51, 56, gx + 2, G + 96, 69, P.wroughtIron, MAT_METAL);
   }
-  for (const gy of [53, 64, 75, 86]) {
+  for (const gy of [G + 53, G + 64, G + 75, G + 86]) {
     g.box(55, gy, 56, 100, gy + 2, 69, P.agedBronze, MAT_METAL);
   }
 
-  // Twin overhead bronze worm-gear & threaded hoist towers on top of dam deck (y = 109..139)
+  // Twin overhead bronze worm-gear & threaded hoist towers on top of dam deck (y = G + 109..141 = 157)
   for (const hx of [65, 90]) {
-    g.box(hx - 6, 109, 54, hx + 6, 126, 71, P.blackIron, MAT_METAL);
-    g.box(hx - 7, 126, 53, hx + 7, 129, 72, P.agedBronze, MAT_METAL);
-    // Threaded vertical bronze lift screw rising to y = 139
-    sculptLimb(g, [[hx, 96, 62.5, 2.4, 2.4, 2.4], [hx, 139, 62.5, 2.2, 2.2, 2.2]], P.brassGold, MAT_METAL);
-    sculptToothedGear(g, hx, 120, 73, 8, 'z', P.brassBright, P.redCopper, 12, MAT_METAL);
-    sculptSpokedWheel(g, hx, 120, 52, 7, 'z', P.redCopper, P.brassGold, P.brassBright, MAT_METAL);
+    g.box(hx - 6, G + 109, 54, hx + 6, G + 126, 71, P.blackIron, MAT_METAL);
+    g.box(hx - 7, G + 126, 53, hx + 7, G + 129, 72, P.agedBronze, MAT_METAL);
+    sculptLimb(g, [[hx, G + 96, 62.5, 2.4, 2.4, 2.4], [hx, G + 139, 62.5, 2.2, 2.2, 2.2]], P.brassGold, MAT_METAL);
+    sculptToothedGear(g, hx, G + 120, 73, 8, 'z', P.brassBright, P.redCopper, 12, MAT_METAL);
+    sculptSpokedWheel(g, hx, G + 120, 52, 7, 'z', P.redCopper, P.brassGold, P.brassBright, MAT_METAL);
   }
-  // Connecting drive shaft & central glowing hydro-pressure gauge beacon between hoist towers
-  sculptLimb(g, [[65, 120, 62.5, 1.6, 1.6, 1.6], [90, 120, 62.5, 1.6, 1.6, 1.6]], P.steelPlate, MAT_METAL);
-  g.box(74, 109, 57, 81, 131, 68, P.agedBronze, MAT_METAL);
-  g.ellipsoid(77.5, 125, 70, 3.8, 3.8, 2.0, P.aquaFoam, MAT_GLOW);
+  sculptLimb(g, [[65, G + 120, 62.5, 1.6, 1.6, 1.6], [90, G + 120, 62.5, 1.6, 1.6, 1.6]], P.steelPlate, MAT_METAL);
+  g.box(74, G + 109, 57, 81, G + 131, 68, P.agedBronze, MAT_METAL);
+  g.ellipsoid(77.5, G + 125, 70, 3.8, 3.8, 2.0, P.aquaFoam, MAT_GLOW);
 
-  // Flanking high-pressure elbowed copper & brass relief manifolds on both front piers (+Z)
+  // Flanking high-pressure elbowed copper & brass relief manifolds (asymmetric upstream bypass gauge on West pier)
   for (const [mx, side] of [[33, -1], [122, 1]]) {
     sculptLimb(g, [
-      [mx, 58, 88, 4.2, 4.2, 4.2],
-      [mx, 58, 103, 4.0, 4.0, 4.0],
-      [mx, 18, 105, 4.2, 4.2, 4.2],
-      [mx + side * 12, 11, 105, 4.5, 4.5, 4.5],
+      [mx, G + 58, 88, 4.2, 4.2, 4.2],
+      [mx, G + 58, 103, 4.0, 4.0, 4.0],
+      [mx, G + 18, 105, 4.2, 4.2, 4.2],
+      [mx + side * 12, G + 11, 105, 4.5, 4.5, 4.5],
     ], P.redCopper, MAT_METAL);
-    for (const fy of [26, 44]) {
+    for (const fy of [G + 26, G + 44]) {
       g.ellipsoid(mx, fy, 105, 5.4, 1.8, 5.4, P.brassGold, MAT_METAL);
     }
-    sculptSpokedWheel(g, mx, 36, 111, 7, 'z', P.brassBright, P.brassGold, P.redCopper, MAT_METAL);
+    sculptSpokedWheel(g, mx, G + 36, 111, 7, 'z', P.brassBright, P.brassGold, P.redCopper, MAT_METAL);
   }
+  g.box(26, G + 24, 16, 36, G + 48, 23, P.agedBronze, MAT_METAL);
 
-  // Final safety carve of clearPassage (x = 56..99, y = 7..50, z = 40..85)
-  g.clearBox(56, 7, 40, 99, 50, 85);
+  // Final safety carve of clearPassage (x = 56..99, y = G + 7..G + 50, z = 40..85)
+  g.clearBox(56, G + 7, 40, 99, G + 50, 85);
 
+  const foundationMeta = makeArenaSlopeFoundationMeta([148, 158, 120], BLD_VS, G);
   const civicStructureMeta = {
     archetype: 'subterranean_portal_stair',
     mode: 'portal',
-    purpose: '七十六层暗河高压泄洪石拱闸门、顶部双蜗轮升降铸铁水闸板、两侧黄铜压力阀管与消力石阶',
-    deck: { x0: 14, x1: 141, z0: 10, z1: 117, y: 6 },
-    clearPassage: { x0: 56, x1: 99, y0: 7, y1: 50, z0: 40, z1: 85 },
+    purpose: '七十六层暗河深根分水石墩泄洪拱门、双面楔石拱券、顶部双蜗轮升降铸铁水闸板与黄铜压力阀管',
+    deck: { x0: 14, x1: 141, z0: 10, z1: 117, y: G + 6 },
+    clearPassage: { x0: 56, x1: 99, y0: G + 7, y1: G + 50, z0: 40, z1: 85 },
   };
-  return finalizeV3(id, g, ctx, { civicStructureMeta });
+  return finalizeShiftedArenaV3(id, g, ctx, BLD_VS, G, { civicStructureMeta, foundationMeta });
 }
 
 /* ============================================================================
- * A3. c8_dwb_mech_centennial_throne_dais (百年古王阶梯王座高台 — Floor 100)
+ * A3. c8_dwb_mech_centennial_throne_dais (百年古王阶梯王座高台 — Floor 100, P1)
  * ========================================================================== */
 function buildCentennialThroneDais(id, ctx) {
-  const g = grid(176, 134, 168, BLD_VS);
+  const G = THRONE_DAIS_GRADE; // 17 cells -> minY = -1.0625m <= -1.00m
+  const g = grid(176, 151, 168, BLD_VS);
   const cx = 88;
 
-  // Stepped obsidian & cinder-stone sanctum foundation platform (y = 0..8)
+  // Deepened royal crypt foundation skirt (y = 0..G+8 = 25) with 4-facade stepped buttresses & blind-arcade recesses!
   g.box(4, 0, 4, 171, 0, 163, P.cinderPaving, 1);
-  g.box(4, 1, 4, 171, 4, 163, P.abyssBasalt, 1);
-  g.box(10, 5, 10, 165, 7, 157, P.darkAshlar, 1);
-  g.box(14, 8, 14, 161, 8, 153, P.cinderPaving, 1);
+  g.box(4, 1, 4, 171, 3, 163, P.abyssBasalt, 1);
+  g.box(8, 4, 8, 167, G + 4, 159, P.darkAshlar, 1);
+  // Projecting 4-facade stepped basalt foundation buttresses (-Z, +Z flanking entry, -X, +X)
+  for (const bx of [12, 42, 84, 126, 156]) {
+    g.box(bx, 0, 4, bx + 8, G + 5, 8, P.abyssBasalt, 1);
+    if (bx < 60 || bx > 115) {
+      g.box(bx, 0, 159, bx + 8, G + 5, 163, P.abyssBasalt, 1);
+    }
+  }
+  for (const bz of [16, 52, 88, 124, 148]) {
+    g.box(4, 0, bz, 8, G + 5, bz + 8, P.abyssBasalt, 1);
+    g.box(167, 0, bz, 171, G + 5, bz + 8, P.abyssBasalt, 1);
+  }
+  // Bronze water-table molding band around royal crypt plinth
+  g.box(7, 11, 7, 168, 12, 160, P.agedBronze, MAT_METAL);
+  g.box(10, G + 5, 10, 165, G + 7, 157, P.darkAshlar, 1);
+  g.box(14, G + 8, 14, 161, G + 8, 153, P.cinderPaving, 1);
 
-  // Gilded cinder-sun processional carpet mosaic embedded flush at y = 8 (leaves clearPassage y = 9..52 100% open!)
-  g.box(74, 8, 90, 101, 8, 151, P.obsidianTile, 1);
+  // Gilded cinder-sun processional carpet mosaic embedded flush at y = G + 8 = 25
+  g.box(74, G + 8, 90, 101, G + 8, 151, P.obsidianTile, 1);
   for (let z = 94; z <= 148; z += 9) {
-    g.box(72, 8, z, 73, 8, z + 5, P.agedBronze, MAT_METAL);
-    g.box(102, 8, z, 103, 8, z + 5, P.agedBronze, MAT_METAL);
+    g.box(72, G + 8, z, 73, G + 8, z + 5, P.agedBronze, MAT_METAL);
+    g.box(102, G + 8, z, 103, G + 8, z + 5, P.agedBronze, MAT_METAL);
   }
 
-  // Multi-tier broad ceremonial basalt dais & 7-step royal stair flight (z = 16..90, y = 9..29)
+  // Multi-tier broad ceremonial basalt dais & 7-step royal stair flight (z = 18..90, y = G + 9..29)
   for (let step = 0; step < 7; step += 1) {
-    const sy0 = 9 + step * 3;
+    const sy0 = G + 9 + step * 3;
     const sy1 = sy0 + 2;
     const sz1 = 90 - step * 5;
     const sx0 = 24 + step * 2;
@@ -652,25 +854,31 @@ function buildCentennialThroneDais(id, ctx) {
     g.box(sx0, sy0, 18, sx1, sy1, sz1, step % 2 === 0 ? P.darkAshlar : P.abyssBasalt, 1);
     g.box(sx0, sy1, sz1 - 1, sx1, sy1, sz1, P.agedBronze, MAT_METAL);
   }
-  // Upper royal throne terrace paving at y = 29 (x = 36..139, z = 18..60)
-  g.box(36, 29, 18, 139, 29, 60, P.obsidianTile, 1);
+  g.box(36, G + 29, 18, 139, G + 29, 60, P.obsidianTile, 1);
 
   // Carved stepped stone & gilded-bronze stair cheek balustrades flanking the grand steps
   for (const bx of [54, 121]) {
     for (let step = 0; step < 7; step += 1) {
       const sz = 88 - step * 5;
-      const topY = 20 + step * 3;
-      g.box(bx - 3, 9, sz - 4, bx + 3, topY, sz, P.midAshlar, 1);
+      const topY = G + 20 + step * 3;
+      g.box(bx - 3, G + 9, sz - 4, bx + 3, topY, sz, P.midAshlar, 1);
       g.box(bx - 4, topY, sz - 4, bx + 4, topY + 2, sz + 1, P.agedBronze, MAT_METAL);
     }
   }
+  // Flanking low stone sanctum parapet walls with recessed bronze reliefs along -X and +X terrace edges
+  for (const [wx0, wx1] of [[15, 19], [156, 160]]) {
+    g.box(wx0, G + 9, 62, wx1, G + 19, 146, P.abyssBasalt, 1);
+    for (let pz = 68; pz <= 136; pz += 22) {
+      g.box(wx0 - 1, G + 9, pz, wx1 + 1, G + 23, pz + 6, P.midAshlar, 1);
+    }
+  }
 
-  // Four corner bronze cinder-brazier pylons (destructible shield cores in Floor 100 lore!)
+  // Four corner bronze cinder-brazier pylons
   const braziers = [
-    [30, 128, 9, 66],
-    [145, 128, 9, 66],
-    [42, 52, 30, 86],
-    [133, 52, 30, 86],
+    [30, 128, G + 9, G + 66],
+    [145, 128, G + 9, G + 66],
+    [42, 52, G + 30, G + 86],
+    [133, 52, G + 30, G + 86],
   ];
   for (const [bx, bz, yBase, yTop] of braziers) {
     g.box(bx - 7, yBase, bz - 7, bx + 7, yBase + 6, bz + 7, P.abyssBasalt, 1);
@@ -690,7 +898,6 @@ function buildCentennialThroneDais(id, ctx) {
       rimColor: P.brassGold,
       mat: MAT_METAL,
     });
-    // Glowing cinder core & roaring flame plume inside brazier bowl
     g.ellipsoid(bx, yTop - 4, bz, 7.2, 4.0, 7.2, P.emberCore, MAT_GLOW);
     sculptLimb(g, [
       [bx, yTop - 2, bz, 5.2, 4.0, 5.2],
@@ -699,74 +906,75 @@ function buildCentennialThroneDais(id, ctx) {
     ], P.emberGold, MAT_GLOW);
   }
 
-  // Semicircular apse colonnade of 6 colossal fluted basalt pillars & shattered gothic vault ribs (y = 9..132)
+  // Semicircular apse colonnade of 6 colossal fluted basalt pillars & shattered gothic vault ribs
   const pillars = [
-    [28, 76, 98, false],
-    [26, 40, 116, true],
-    [54, 20, 126, true],
-    [121, 20, 126, true],
-    [149, 40, 112, true],
-    [147, 76, 92, false],
+    [28, 76, G + 98, false],
+    [26, 40, G + 116, true],
+    [54, 20, G + 126, true],
+    [121, 20, G + 126, true],
+    [149, 40, G + 112, true],
+    [147, 76, G + 92, false],
   ];
   for (const [px, pz, pTop, hasRib] of pillars) {
-    g.box(px - 7, 9, pz - 7, px + 7, 20, pz + 7, P.abyssBasalt, 1);
+    g.box(px - 7, G + 9, pz - 7, px + 7, G + 20, pz + 7, P.abyssBasalt, 1);
     revolveVessel(g, {
       cx: px,
       cz: pz,
-      profile: [[20, 6.2, 6.2], [pTop - 6, 5.2, 5.2], [pTop, 7.4, 7.4]],
+      profile: [[G + 20, 6.2, 6.2], [pTop - 6, 5.2, 5.2], [pTop, 7.4, 7.4]],
       wall: 6.5,
       floorTopY: pTop,
       outerColor: P.darkAshlar,
       rimColor: P.agedBronze,
-      bandY: Math.round(pTop * 0.6),
+      bandY: Math.round((pTop + G) * 0.58),
       bandColor: P.agedBronze,
       mat: 1,
     });
     if (hasRib) {
-      // Broken ribbed vault arch curving inward toward shattered canopy keystone above throne
       const targetX = cx + (px < cx ? -10 : 10);
-      const targetY = Math.min(132, pTop + 14);
+      const targetY = Math.min(G + 132, pTop + 14);
       sculptLimb(g, [
         [px, pTop, pz, 4.2, 4.2, 4.2],
-        [(px + targetX) * 0.5, pTop + 10, (pz + 34) * 0.5, 3.4, 3.4, 3.4],
+        [(px + targetX) * 0.5, Math.min(G + 132, pTop + 10), (pz + 34) * 0.5, 3.4, 3.4, 3.4],
         [targetX, targetY, 34, 2.6, 2.6, 2.6],
       ], P.midAshlar, 1);
     }
   }
-  // Broken apse curtain wall segments & gilded keystone canopy collar behind throne (z = 16..24)
-  g.box(50, 30, 17, 125, 76, 22, P.abyssBasalt, 1);
-  g.box(64, 76, 17, 111, 102, 22, P.darkAshlar, 1);
-  sculptLimb(g, [[54, 124, 22, 3.5, 3.5, 3.5], [88, 131, 30, 4.2, 4.2, 4.2], [121, 124, 22, 3.5, 3.5, 3.5]], P.agedBronze, MAT_METAL);
+  // Broken apse curtain wall + rear -Z projecting Gothic exterior buttress ribs (z = 12..16)
+  g.box(50, G + 30, 17, 125, G + 76, 22, P.abyssBasalt, 1);
+  g.box(64, G + 76, 17, 111, G + 102, 22, P.darkAshlar, 1);
+  for (const rbx of [58, 85, 112]) {
+    g.box(rbx, G + 9, 12, rbx + 6, G + 72, 16, P.abyssBasalt, 1);
+    g.box(rbx + 1, G + 73, 14, rbx + 5, G + 92, 16, P.midAshlar, 1);
+  }
+  sculptLimb(g, [[54, G + 124, 22, 3.5, 3.5, 3.5], [88, G + 131, 30, 4.2, 4.2, 4.2], [121, G + 124, 22, 3.5, 3.5, 3.5]], P.agedBronze, MAT_METAL);
 
-  // Monumental High-Back Centennial Cinder Monarch Throne on upper dais (x = 70..105, z = 26..48, y = 30..118)
-  g.box(68, 30, 26, 107, 35, 50, P.abyssBasalt, 1);
-  // Seat & sculpted dragon-head stone armrests
-  g.box(74, 36, 30, 101, 45, 46, P.obsidianTile, 1);
-  g.box(76, 46, 32, 99, 47, 45, P.crimsonCloth, 1);
+  // Monumental High-Back Centennial Cinder Monarch Throne on upper dais
+  g.box(68, G + 30, 26, 107, G + 35, 50, P.abyssBasalt, 1);
+  g.box(74, G + 36, 30, 101, G + 45, 46, P.obsidianTile, 1);
+  g.box(76, G + 46, 32, 99, G + 47, 45, P.crimsonCloth, 1);
   for (const ax of [72, 103]) {
-    g.box(ax - 3, 36, 28, ax + 3, 55, 48, P.darkAshlar, 1);
-    g.ellipsoid(ax, 55, 49, 3.8, 3.6, 4.2, P.brassGold, MAT_METAL);
+    g.box(ax - 3, G + 36, 28, ax + 3, G + 55, 48, P.darkAshlar, 1);
+    g.ellipsoid(ax, G + 55, 49, 3.8, 3.6, 4.2, P.brassGold, MAT_METAL);
   }
-  // Towering stepped spire backrest inlaid with glowing cinder-crown runes (y = 36..118)
-  g.box(73, 36, 26, 102, 88, 31, P.abyssBasalt, 1);
-  g.box(78, 88, 26, 97, 106, 31, P.darkAshlar, 1);
-  for (const [sx, sh] of [[75, 100], [82, 112], [88, 118], [94, 112], [100, 100]]) {
-    sculptLimb(g, [[sx, 86, 28.5, 2.6, 2.6, 2.4], [sx, sh, 28.5, 1.4, 2.0, 1.4]], P.brassGold, MAT_METAL);
+  g.box(73, G + 36, 26, 102, G + 88, 31, P.abyssBasalt, 1);
+  g.box(78, G + 88, 26, 97, G + 106, 31, P.darkAshlar, 1);
+  for (const [sx, sh] of [[75, G + 100], [82, G + 112], [88, G + 118], [94, G + 112], [100, G + 100]]) {
+    sculptLimb(g, [[sx, G + 86, 28.5, 2.6, 2.6, 2.4], [sx, sh, 28.5, 1.4, 2.0, 1.4]], P.brassGold, MAT_METAL);
   }
-  // Glowing cinder-crown emblem & rune veins on throne backrest
-  relief(g, 80, 56, 31, 16, 24, P.brassBright);
-  strand(g, [[83, 64, 32], [85, 72, 32], [88, 67, 32], [91, 72, 32], [93, 64, 32]], P.emberGold, 1.2, MAT_GLOW);
+  relief(g, 80, G + 56, 31, 16, 24, P.brassBright);
+  strand(g, [[83, G + 64, 32], [85, G + 72, 32], [88, G + 67, 32], [91, G + 72, 32], [93, G + 64, 32]], P.emberGold, 1.2, MAT_GLOW);
 
-  // Ensure southern processional clearPassage (x = 66..109, y = 9..52, z = 92..148) is 100% unobstructed
-  g.clearBox(66, 9, 92, 109, 52, 148);
+  // Ensure southern processional clearPassage (x = 66..109, y = G + 9..G + 52, z = 92..148) is 100% unobstructed
+  g.clearBox(66, G + 9, 92, 109, G + 52, 148);
 
+  const foundationMeta = makeArenaSlopeFoundationMeta([168, 151, 160], BLD_VS, G);
   const civicStructureMeta = {
     archetype: 'ruin_enclave',
-    purpose: '深井第一百层多级玄武岩礼仪宽阶、残破肋拱华盖列柱、高背余烬铭文古王座与四角青铜火盆圣坛',
-    deck: { x0: 14, x1: 161, z0: 14, z1: 153, y: 8 },
-    clearPassage: { x0: 66, x1: 109, y0: 9, y1: 52, z0: 92, z1: 148 },
+    purpose: '深井第一百层深根阶梯地宫基座、玄武岩礼仪宽阶、残破肋拱华盖列柱、高背余烬铭文古王座与四角青铜火盆圣坛',
+    deck: { x0: 14, x1: 161, z0: 14, z1: 153, y: G + 8 },
+    clearPassage: { x0: 66, x1: 109, y0: G + 9, y1: G + 52, z0: 92, z1: 148 },
   };
-  return finalizeV3(id, g, ctx, { civicStructureMeta });
+  return finalizeShiftedArenaV3(id, g, ctx, BLD_VS, G, { civicStructureMeta, foundationMeta });
 }
 
 /* ============================================================================
@@ -1115,98 +1323,99 @@ function buildGravityAnchorHalo(id, ctx) {
 }
 
 /* ============================================================================
- * B8. c8_dwb_mech_miasma_exhaust_sluice (瘴气抽排风叶铜栅箱 — Floor 56)
+ * B8. c8_dwb_mech_miasma_exhaust_sluice (瘴气抽排风叶铜栅箱 — Floor 56, P1 <=24k/8.5k/2DC)
  * ========================================================================== */
 function buildMiasmaExhaustSluice(id, ctx) {
-  const g = grid(120, 130, 78, 0.0075);
+  const g = grid(74, 80, 44, 0.0078);
+  const cMoss = calmPropBand(0x3a4a3b, 0x475948, 0x566b57);
+  const cBasalt = calmPropBand(0x26282e, 0x31343d, 0x3e424d);
+  const cIron = calmPropBand(0x22252c, 0x2c3038, 0x393e48);
+  const cSteel = calmPropBand(0x555c68, 0x6c7583, 0x838d9c);
+  const cCopper = calmPropBand(0x944825, 0xb55d32, 0xd47848);
+  const cBronze = calmPropBand(0x735830, 0x8f6f3f, 0xab8750);
+  const cBrass = calmPropBand(0xb88933, 0xd4a447, 0xedc468);
+  const cMiasma = calmPropBand(0x4ea832, 0x70cc4e, 0x9ef078);
 
-  // Moss-stained stone curb base supporting riveted cast-iron duct box & side filter tank (y = 0..12)
+  // Solid grounded moss-stone curb base at y = 0..7 (exact minY = 0, joined solidly into housing & tank at y = 7..8!)
   sculptBevelPlinth(g, {
-    x0: 6, x1: 113, z0: 10, z1: 67, y0: 0, y1: 10,
-    chamfer: 5, bodyColor: P.mossPaving, rimColor: P.abyssBasalt, rimH: 2, mat: 1,
+    x0: 3, x1: 70, z0: 6, z1: 37, y0: 0, y1: 7,
+    chamfer: 3, bodyColor: cMoss, rimColor: cBasalt, mat: 1,
   });
 
-  // Main riveted cast-iron square exhaust fan housing (x = 12..80, z = 18..59, y = 12..116)
+  // Main riveted cast-iron square exhaust fan housing (x = 7..48, z = 10..33, y = 7..69)
   sculptBevelPlinth(g, {
-    x0: 12, x1: 80, z0: 18, z1: 59, y0: 12, y1: 114,
-    chamfer: 3, bodyColor: P.blackIron, rimColor: P.wroughtIron, mat: MAT_METAL,
+    x0: 7, x1: 48, z0: 10, z1: 33, y0: 7, y1: 69,
+    chamfer: 2, bodyColor: cIron, rimColor: cSteel, mat: 1,
   });
-  // Corner angle-iron rivet straps & brass bolts
-  for (const rx of [13, 79]) {
-    for (const rz of [19, 58]) {
-      for (let ry = 18; ry <= 110; ry += 10) {
-        g.ellipsoid(rx, ry, rz, 1.8, 1.4, 1.8, P.brassGold, MAT_METAL);
+  // Top flared exhaust chimney cowl (y = 69..76)
+  sculptBevelPlinth(g, {
+    x0: 5, x1: 50, z0: 8, z1: 35, y0: 69, y1: 73,
+    chamfer: 3, bodyColor: cSteel, rimColor: cBronze, mat: 1,
+  });
+  g.box(10, 74, 13, 45, 76, 30, cIron, 1);
+  // Corner angle-iron brass bolt straps
+  for (const rx of [8, 47]) {
+    for (const rz of [11, 32]) {
+      for (const ry of [14, 32, 50, 66]) {
+        g.box(rx, ry, rz, rx, ry + 2, rz, cBrass, 1);
       }
     }
   }
-  // Top flared exhaust chimney cowl (y = 114..125)
-  sculptBevelPlinth(g, {
-    x0: 9, x1: 83, z0: 15, z1: 62, y0: 114, y1: 120,
-    chamfer: 4, bodyColor: P.wroughtIron, rimColor: P.agedBronze, mat: MAT_METAL,
-  });
-  g.box(16, 121, 22, 76, 125, 55, P.blackIron, MAT_METAL);
 
-  // Carve deep recessed turbine intake shroud on +Z face (cx = 46, cy = 76, z = 44..60)
-  const fx = 46;
-  const fy = 76;
-  for (let z = 43; z <= 61; z += 1) {
-    for (let y = fy - 24; y <= fy + 24; y += 1) {
-      for (let x = fx - 24; x <= fx + 24; x += 1) {
+  // Recessed circular turbine intake shroud on +Z face (cx = 27.5, cy = 47, z = 25..34)
+  const fx = 28;
+  const fy = 47;
+  for (let z = 25; z <= 34; z += 1) {
+    for (let y = fy - 14; y <= fy + 14; y += 1) {
+      for (let x = fx - 14; x <= fx + 14; x += 1) {
         const d = Math.hypot(x - fx, y - fy);
-        if (d < 21.5) g.clear(x, y, z);
+        if (d < 12.6) g.clear(x, y, z);
+        else if (z >= 32 && d <= 14.4) g.set(x, y, z, cBronze(x, y, z), 1);
       }
     }
   }
-  // Raised bolted bronze shroud collar around turbine intake
-  for (let k = 0; k < 64; k += 1) {
-    const a = (k / 64) * Math.PI * 2;
-    g.ellipsoid(fx + Math.cos(a) * 23, fy + Math.sin(a) * 23, 59, 2.2, 2.2, 3.0, k % 8 === 0 ? P.brassBright : P.agedBronze, MAT_METAL);
-  }
-  // Internal rear cross-brace spider & 8 angled brass exhaust turbine blades!
-  strand(g, [[fx - 22, fy, 46], [fx + 22, fy, 46]], P.wroughtIron, 1.8, MAT_METAL);
-  strand(g, [[fx, fy - 22, 46], [fx, fy + 22, 46]], P.wroughtIron, 1.8, MAT_METAL);
-  for (let b = 0; b < 8; b += 1) {
-    const a0 = (b / 8) * Math.PI * 2;
-    for (let r = 5; r <= 20; r += 1) {
-      const twist = (r / 20) * 0.28;
-      for (let w = -2; w <= 2; w += 1) {
-        const bx = Math.round(fx + Math.cos(a0 + twist) * r - Math.sin(a0) * w * 0.9);
-        const by = Math.round(fy + Math.sin(a0 + twist) * r + Math.cos(a0) * w * 0.9);
-        const bz = Math.round(52 + w * 0.85);
-        g.set(bx, by, bz, sampleCol(w >= 1 ? P.brassBright : P.brassGold, bx, by, bz), MAT_METAL);
+  // Rear cross-brace spider, central copper spinner cone & 6 angled brass turbine blades
+  g.box(fx - 12, fy, 26, fx + 12, fy, 27, cSteel, 1);
+  g.box(fx, fy - 12, 26, fx, fy + 12, 27, cSteel, 1);
+  for (let b = 0; b < 6; b += 1) {
+    const a0 = (b / 6) * Math.PI * 2;
+    for (let r = 3; r <= 12; r += 1) {
+      const twist = (r / 12) * 0.25;
+      for (let w = -1; w <= 1; w += 1) {
+        const bx = Math.round(fx + Math.cos(a0 + twist) * r - Math.sin(a0) * w);
+        const by = Math.round(fy + Math.sin(a0 + twist) * r + Math.cos(a0) * w);
+        const bz = 29 + w;
+        g.set(bx, by, bz, cBrass(bx, by, bz), 1);
       }
     }
   }
-  // Central bronze turbine nose spinner
-  sculptLimb(g, [[fx, fy, 45, 5.5, 5.5, 3.0], [fx, fy, 58, 2.2, 2.2, 3.0]], P.redCopper, MAT_METAL);
+  g.box(fx - 2, fy - 2, 26, fx + 2, fy + 2, 33, cCopper, 1);
 
-  // Lower horizontal louver damper grill (x = 20..72, y = 20..44, z = 58..61) + pried iron ratchet lever
-  g.clearBox(22, 21, 52, 70, 44, 60);
-  // Glowing green miasma glow deep behind louver slats
-  g.box(24, 23, 51, 68, 42, 52, P.miasmaGreen, MAT_GLOW);
-  for (let ly = 23; ly <= 42; ly += 5) {
-    for (let lx = 21; lx <= 71; lx += 1) {
-      g.box(lx, ly, 56, lx, ly + 1, 60, P.steelPlate, MAT_METAL);
+  // Lower horizontal louver damper grill (x = 13..42, y = 13..27) + glowing green miasma chamber + copper lever
+  g.clearBox(13, 13, 29, 42, 27, 34);
+  g.box(14, 14, 28, 41, 26, 29, cMiasma, MAT_GLOW);
+  for (const ly of [15, 19, 23]) {
+    g.box(13, ly, 31, 42, ly + 1, 33, cSteel, 1);
+  }
+  g.box(46, 19, 32, 51, 26, 36, cCopper, 1);
+
+  // Side cylindrical red-copper charcoal scrubber canister (cx = 59, cz = 21, y = 7..55) + top return elbow
+  for (let y = 7; y <= 55; y += 1) {
+    const rad = y < 11 ? 8.2 : y > 50 ? 6.2 : 9.2;
+    const isBand = (y >= 28 && y <= 30) || (y >= 48 && y <= 50);
+    const col = isBand ? cBrass : cCopper;
+    for (let z = 11; z <= 31; z += 1) {
+      for (let x = 49; x <= 69; x += 1) {
+        if (Math.hypot(x - 59, z - 21) <= rad) {
+          g.set(x, y, z, col(x, y, z), 1);
+        }
+      }
     }
   }
-  sculptLimb(g, [[74, 32, 59, 2.0, 2.0, 2.0], [80, 42, 65, 2.2, 2.2, 2.2]], P.redCopper, MAT_METAL);
-
-  // Side cylindrical copper activated-charcoal scrubber tank (cx = 97, cz = 38, y = 12..88) + connecting duct elbow
-  revolveVessel(g, {
-    cx: 97, cz: 38,
-    profile: [[12, 12, 12], [20, 14, 14], [78, 14, 14], [86, 10, 10]],
-    wall: 3.0, floorTopY: 18,
-    outerColor: P.redCopper, innerColor: P.blackIron, rimColor: P.brassGold,
-    bandY: 48, bandColor: P.brassGold, mat: MAT_METAL,
-  });
-  // Glowing miasma sight-glass window on front of filter canister + curved top elbow into fan housing
-  g.box(94, 32, 51, 100, 62, 53, P.miasmaGreen, MAT_GLOW);
-  relief(g, 93, 31, 52, 8, 32, P.brassBright);
-  sculptLimb(g, [
-    [97, 85, 38, 5.5, 5.5, 5.5],
-    [94, 98, 38, 5.2, 5.2, 5.2],
-    [79, 98, 38, 5.5, 5.5, 5.5],
-  ], P.wroughtIron, MAT_METAL);
+  // Glowing miasma sight-glass window on canister front + return duct elbow into fan housing
+  g.box(57, 18, 29, 61, 40, 31, cMiasma, MAT_GLOW);
+  g.box(55, 54, 18, 63, 62, 25, cSteel, 1);
+  g.box(47, 57, 18, 56, 63, 25, cSteel, 1);
 
   return finalizeV3(id, g, ctx);
 }
@@ -1568,70 +1777,84 @@ function buildEchoShockBelfry(id, ctx) {
 }
 
 /* ============================================================================
- * B13. c8_dwb_mech_umbral_shutter_screen (遮影黑曜百叶折屏座 — Floor 95)
+ * B13. c8_dwb_mech_umbral_shutter_screen (遮影黑曜百叶折屏座 — Floor 95, P1 <=24k/8.5k/2DC)
  * ========================================================================== */
 function buildUmbralShutterScreen(id, ctx) {
-  const g = grid(144, 134, 66, 0.0075);
+  const g = grid(70, 70, 28, 0.0078);
+  const cBasalt = calmPropBand(0x252730, 0x313440, 0x3e4250);
+  const cObsidian = calmPropBand(0x181622, 0x232030, 0x302c40);
+  const cSlate = calmPropBand(0x3a3e4a, 0x494e5c, 0x5b6170);
+  const cIron = calmPropBand(0x23262e, 0x2f343e, 0x3d434f);
+  const cSteel = calmPropBand(0x5c6472, 0x747d8c, 0x8d97a8);
+  const cBronze = calmPropBand(0x705630, 0x8c6d3e, 0xa8844e);
+  const cBrass = calmPropBand(0xba8b34, 0xd6a648, 0xf0c86a);
+  const cViolet = calmPropBand(0x6d48bd, 0x8e66e0, 0xc7adff);
 
-  // Wrought-iron grooved slide-rail plinth with brass end-stops & locking drop-bolt latch (y = 0..12)
+  // Grounded basalt & wrought-iron grooved slide-rail plinth at y = 0..5 (exact minY = 0, Z span 22 >= 20!)
   sculptBevelPlinth(g, {
-    x0: 6, x1: 137, z0: 12, z1: 53, y0: 0, y1: 8,
-    chamfer: 5, bodyColor: P.abyssBasalt, rimColor: P.blackIron, rimH: 2, mat: 1,
+    x0: 2, x1: 67, z0: 3, z1: 24, y0: 0, y1: 5,
+    chamfer: 2, bodyColor: cBasalt, rimColor: cIron, mat: 1,
   });
-  // Twin iron slide rails & brass roller carriages along X
-  for (const rz of [24, 41]) {
-    g.box(12, 9, rz - 1, 131, 11, rz + 1, P.steelPlate, MAT_METAL);
-  }
-  for (const sx of [12, 131]) {
-    g.box(sx - 2, 9, 20, sx + 2, 18, 45, P.brassGold, MAT_METAL);
-  }
+  // Twin steel slide rails & brass roller end-stops along X
+  g.box(5, 6, 7, 64, 7, 9, cSteel, 1);
+  g.box(5, 6, 18, 64, 7, 20, cSteel, 1);
+  g.box(4, 6, 6, 7, 11, 21, cBrass, 1);
+  g.box(62, 6, 6, 65, 11, 21, cBrass, 1);
 
-  // Three hinged zig-zagging leaded-obsidian folding shutter leaves (y = 11..128)
-  const panels = [
-    { x0: 18, z0: 23, x1: 54, z1: 42 },
-    { x0: 54, z0: 42, x1: 90, z1: 23 },
-    { x0: 90, z0: 23, x1: 126, z1: 42 },
-  ];
-  // Forged brass hinge knuckles at the 4 vertical stiles
-  for (const [hx, hz] of [[18, 23], [54, 42], [90, 23], [126, 42]]) {
-    sculptLimb(g, [[hx, 10, hz, 2.8, 2.8, 2.8], [hx, 126, hz, 2.6, 2.6, 2.6]], P.blackIron, MAT_METAL);
-    for (const hy of [22, 64, 106, 127]) {
-      g.ellipsoid(hx, hy, hz, 3.4, 2.4, 3.4, P.brassGold, MAT_METAL);
+  // Four vertical forged-iron hinge stiles at zig-zag vertices with brass hinge knuckles & Gothic finials (y = 6..67)
+  const stiles = [[9, 9], [26, 18], [43, 9], [60, 18]];
+  for (const [hx, hz] of stiles) {
+    g.box(hx - 1, 6, hz - 1, hx + 1, 63, hz + 1, cIron, 1);
+    for (const hy of [13, 34, 55]) {
+      g.box(hx - 2, hy, hz - 2, hx + 2, hy + 1, hz + 2, cBrass, 1);
     }
-    // Gothic pointed bronze finial atop each hinge stile (y = 126..132)
-    sculptLimb(g, [[hx, 126, hz, 2.4, 2.4, 2.4], [hx, 132, hz, 1.0, 1.6, 1.0]], P.brassBright, MAT_METAL);
+    g.box(hx - 1, 64, hz - 1, hx + 1, 65, hz + 1, cBrass, 1);
+    g.set(hx, 66, hz, cBrass(hx, 66, hz), 1);
   }
 
-  for (let pIdx = 0; pIdx < panels.length; pIdx += 1) {
-    const p = panels[pIdx];
-    const steps = 36;
-    // Lower kickplate, mid lock-rail, and arched top transom rail
-    for (let s = 0; s <= steps; s += 1) {
-      const t = s / steps;
-      const px = Math.round(p.x0 + (p.x1 - p.x0) * t);
-      const pz = Math.round(p.z0 + (p.z1 - p.z0) * t);
-      const archCrown = Math.round(Math.sin(t * Math.PI) * 6);
-      g.box(px - 1, 11, pz - 1, px + 1, 22, pz + 1, P.obsidianTile, 1);
-      g.box(px - 1, 63, pz - 1, px + 1, 68, pz + 1, P.agedBronze, MAT_METAL);
-      g.box(px - 1, 114, pz - 1, px + 1, 122 + archCrown, pz + 1, P.blackIron, MAT_METAL);
-
-      // Adjustable tilted obsidian-slate anti-gaze louver slats every 7 cells vertically!
-      for (let ly = 26; ly <= 108; ly += 7) {
-        if (ly >= 61 && ly <= 69) continue;
-        g.box(px, ly, pz - 2, px, ly + 1, pz, P.obsidianTile, 1);
-        g.box(px, ly + 2, pz, px, ly + 3, pz + 2, P.darkAshlar, 1);
+  // Three hinged zig-zagging leaded-obsidian folding shutter leaves (segmented 3-chord stepped flats for ultra-clean greedy quads!)
+  const panels = [
+    { x0: 10, z0: 9, x1: 25, z1: 18 },
+    { x0: 27, z0: 18, x1: 42, z1: 9 },
+    { x0: 44, z0: 9, x1: 59, z1: 18 },
+  ];
+  for (const p of panels) {
+    for (let x = p.x0; x <= p.x1; x += 1) {
+      const t = (x - p.x0) / Math.max(1, p.x1 - p.x0);
+      // Quantize Z in 2-cell pairs so adjacent X columns merge quads cleanly while keeping clear 9-cell zig-zag fold angle!
+      const q = Math.round(t * 4) / 4;
+      const pz = Math.round(p.z0 + (p.z1 - p.z0) * q);
+      const arch = Math.round(Math.sin(t * Math.PI) * 3);
+      for (let dz = -1; dz <= 1; dz += 1) {
+        for (let y = 6; y <= 13; y += 1) g.set(x, y, pz + dz, cObsidian(x, y, pz + dz), 1);
+        for (let y = 33; y <= 37; y += 1) g.set(x, y, pz + dz, cBronze(x, y, pz + dz), 1);
+        for (let y = 57; y <= 61 + arch; y += 1) g.set(x, y, pz + dz, cIron(x, y, pz + dz), 1);
+      }
+      // Bold 2-cell tilted obsidian & slate anti-gaze louver slats (4 louvers below + 3 louvers above lock-rail)
+      for (const ly of [16, 21, 26, 40, 46, 52]) {
+        g.set(x, ly, pz - 1, cObsidian(x, ly, pz - 1), 1);
+        g.set(x, ly, pz, cObsidian(x, ly, pz), 1);
+        g.set(x, ly + 1, pz, cSlate(x, ly + 1, pz), 1);
+        g.set(x, ly + 1, pz + 1, cSlate(x, ly + 1, pz + 1), 1);
       }
     }
-    // Glowing violet anti-gaze ward sigil inlaid on central bronze lock-rail of each panel!
+    // Glowing violet anti-gaze ward sigil inlaid on central bronze lock-rail of each leaf (MAT_GLOW = 2nd draw call!)
     const midX = Math.round((p.x0 + p.x1) * 0.5);
     const midZ = Math.round((p.z0 + p.z1) * 0.5);
-    g.ellipsoid(midX, 65.5, midZ, 4.5, 3.2, 3.0, P.voidViolet, MAT_GLOW);
-    g.ellipsoid(midX, 65.5, midZ, 2.2, 1.8, 3.4, P.voidLilac, MAT_GLOW);
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (Math.abs(dx) + Math.abs(dy) <= 3) {
+          g.set(midX + dx, 35 + dy, midZ - 1, cViolet(midX + dx, 35 + dy, midZ - 1), MAT_GLOW);
+          g.set(midX + dx, 35 + dy, midZ + 1, cViolet(midX + dx, 35 + dy, midZ + 1), MAT_GLOW);
+        }
+      }
+    }
   }
-  // Sliding iron push-bar handle & locking drop-pin on right stile
-  sculptLimb(g, [[126, 65, 42, 1.8, 1.8, 1.8], [134, 65, 48, 2.0, 2.0, 2.0], [134, 52, 48, 2.0, 2.0, 2.0]], P.brassBright, MAT_METAL);
+  // Right-hand brass push-bar latch handle
+  g.box(61, 34, 18, 65, 36, 21, cBrass, 1);
+  g.box(64, 27, 20, 65, 35, 21, cBrass, 1);
 
-  return finalizeV3(id, g, ctx, { compactRatio: 0.72, compactVs: 0.0078 });
+  return finalizeV3(id, g, ctx);
 }
 
 /* ============================================================================
@@ -2261,11 +2484,12 @@ function buildCommSnowpassCaravanRelief(id, ctx) {
  * Part 1 Mastercraft Upgrade Registry (20 Entries)
  * ========================================================================== */
 
-function buildUpdatedArenaBuildingOverrides(entry, vs, span) {
+function buildUpdatedArenaBuildingOverrides(entry, vs, span, gradeCells = 0) {
+  const yShift = -(gradeCells * vs);
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -w / 2, y: 0, z: -d / 2 }),
-    max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
+    min: Object.freeze({ x: -w / 2, y: +yShift.toFixed(5), z: -d / 2 }),
+    max: Object.freeze({ x: w / 2, y: +(h + yShift).toFixed(5), z: d / 2 }),
   });
   const doorClearWidthM = Math.max(2.25, entry.buildingMeta?.doorClearWidthM ?? 2.0);
   const doorClearHeightM = Math.max(2.8, entry.buildingMeta?.doorClearHeightM ?? 2.8);
@@ -2282,7 +2506,7 @@ function buildUpdatedArenaBuildingOverrides(entry, vs, span) {
       revision: 1,
       tag: 'deepwell_arena_mechanism',
       bounds: Object.freeze({
-        min: Object.freeze({ x: bounds.min.x, y: 0, z: bounds.min.z }),
+        min: Object.freeze({ x: bounds.min.x, y: bounds.min.y, z: bounds.min.z }),
         max: Object.freeze({ x: leftMaxX, y: bounds.max.y, z: bounds.max.z }),
       }),
     }),
@@ -2296,7 +2520,7 @@ function buildUpdatedArenaBuildingOverrides(entry, vs, span) {
       revision: 1,
       tag: 'deepwell_arena_mechanism',
       bounds: Object.freeze({
-        min: Object.freeze({ x: rightMinX, y: 0, z: bounds.min.z }),
+        min: Object.freeze({ x: rightMinX, y: bounds.min.y, z: bounds.min.z }),
         max: Object.freeze({ x: bounds.max.x, y: bounds.max.y, z: bounds.max.z }),
       }),
     }),
@@ -2324,7 +2548,17 @@ function buildUpdatedArenaBuildingOverrides(entry, vs, span) {
     bidirectional: true,
   });
   return {
+    bounds,
     colliders,
+    ...(gradeCells > 0
+      ? {
+          allowSubmergedBelowZero: true,
+          foundationMeta: makeArenaSlopeFoundationMeta(span, vs, gradeCells),
+        }
+      : {}),
+    ...(entry.id === 'c8_dwb_mech_cable_drawbridge_pier'
+      ? { kineticParts: DRAWBRIDGE_KINETIC_PARTS }
+      : {}),
     buildingMeta: Object.freeze({
       ...entry.buildingMeta,
       doorClearWidthM,
@@ -2338,22 +2572,22 @@ function buildUpdatedArenaBuildingOverrides(entry, vs, span) {
 }
 
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
-  // A. 3 Colossal Deepwell Boss Arena Structures (0.0625m)
-  c8_dwb_mech_cable_drawbridge_pier: { vs: BLD_VS, span: [192, 126, 104], build: buildCableDrawbridgePier },
-  c8_dwb_mech_hydro_floodgate_arch: { vs: BLD_VS, span: [148, 142, 120], build: buildHydroFloodgateArch },
-  c8_dwb_mech_centennial_throne_dais: { vs: BLD_VS, span: [168, 134, 160], build: buildCentennialThroneDais },
+  // A. 3 Colossal Deepwell Boss Arena Structures (0.0625m, W06-C05 deep slope foundations + drawbridge K)
+  c8_dwb_mech_cable_drawbridge_pier: { vs: BLD_VS, span: [192, 162, 104], grade: DRAWBRIDGE_PIER_GRADE, build: buildCableDrawbridgePier },
+  c8_dwb_mech_hydro_floodgate_arch: { vs: BLD_VS, span: [148, 158, 120], grade: HYDRO_FLOODGATE_GRADE, build: buildHydroFloodgateArch },
+  c8_dwb_mech_centennial_throne_dais: { vs: BLD_VS, span: [168, 151, 160], grade: THRONE_DAIS_GRADE, build: buildCentennialThroneDais },
 
   // B1. 10 Tactical Boss Arena Mechanisms (<= 0.008m, longest edge <= 1.20m)
   c8_dwb_mech_frost_jet_valve: { vs: 0.0078, span: [62, 120, 58], build: buildFrostJetValve },
   c8_dwb_mech_polarity_flip_stele: { vs: 0.0075, span: [69, 147, 59], build: buildPolarityFlipStele },
   c8_dwb_mech_refraction_prism_pylon: { vs: 0.0078, span: [53, 110, 55], build: buildRefractionPrismPylon },
   c8_dwb_mech_gravity_anchor_halo: { vs: 0.0078, span: [73, 109, 54], build: buildGravityAnchorHalo },
-  c8_dwb_mech_miasma_exhaust_sluice: { vs: 0.0075, span: [94, 114, 53], build: buildMiasmaExhaustSluice },
+  c8_dwb_mech_miasma_exhaust_sluice: { vs: 0.0078, span: [68, 77, 32], build: buildMiasmaExhaustSluice },
   c8_dwb_mech_pendulum_battering_ram: { vs: 0.0078, span: [101, 118, 53], build: buildPendulumBatteringRam },
   c8_dwb_mech_arc_conductor_pylon: { vs: 0.0078, span: [54, 121, 51], build: buildArcConductorPylon },
   c8_dwb_mech_bonespike_corral_palisade: { vs: 0.0078, span: [102, 86, 59], build: buildBonespikeCorralPalisade },
   c8_dwb_mech_echo_shock_belfry: { vs: 0.0078, span: [93, 112, 41], build: buildEchoShockBelfry },
-  c8_dwb_mech_umbral_shutter_screen: { vs: 0.0078, span: [95, 96, 31], build: buildUmbralShutterScreen },
+  c8_dwb_mech_umbral_shutter_screen: { vs: 0.0078, span: [66, 67, 22], build: buildUmbralShutterScreen },
 
   // B2. 7 High-Tier Multi-Solution Commission Field Exhibits (<= 0.008m, longest edge <= 1.20m)
   c8_dwb_comm_heavy_cargo_escort: { vs: 0.007, span: [125, 101, 80], build: buildCommHeavyCargoEscort },
@@ -2369,7 +2603,7 @@ export function upgradeDeepwellPart1Entry(entry) {
   const spec = PART1_MASTERCRAFT_SPECS[entry.id];
   if (!spec) return entry;
   const overrides = entry.category === 'building'
-    ? buildUpdatedArenaBuildingOverrides(entry, spec.vs, spec.span)
+    ? buildUpdatedArenaBuildingOverrides(entry, spec.vs, spec.span, spec.grade ?? 0)
     : {};
   return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

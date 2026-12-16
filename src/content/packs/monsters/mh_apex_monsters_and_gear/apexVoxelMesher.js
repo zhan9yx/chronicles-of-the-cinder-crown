@@ -1,18 +1,17 @@
 /**
  * @file src/content/packs/monsters/mh_apex_monsters_and_gear/apexVoxelMesher.js
- * V2 Sculpted Craft Adapter powered by `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid` +
- * `buildCraftAssetHandle`) for `pack_c7_mh_apex_monsters_and_gear` (48 entries).
+ * V2 Sculpted Craft Adapter & V3.2 Articulated Rig Helper powered by `src/core/VoxelCraftKernel.js`
+ * and `src/core/creature_motion/*` for `pack_c7_mh_apex_monsters_and_gear` (48 entries).
  *
  * Guarantees:
- * - 100% 26-neighbor 4-corner Baked Vertex AO + diagonal flip + directional & height shading
- *   (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
- * - Organic bilateral sculpting primitives (`spine`, `symSpine`, `membrane`, `symMembrane`,
- *   `taperedBlade`, `line6`, `anatomicalColorFn`) eliminating blocky 14cm bricks and 70cm tofu wings.
+ * - 100% 26-neighbor 4-corner Baked Vertex AO + diagonal flip + directional & height shading.
  * - Largest-component 6-connectivity pruning (`grid.pruneFloatingVoxels({ policy: 'largest_component' })`).
- * - Full backward compatibility with `ResourceScope`, `lodLevel` / `setLod(lod)`, `isDisposed()`,
- *   and `dispose()`.
+ * - V3.2 parametric `motionProfile` (`CreatureMotionDriver`), `availableActions` (`actionsFor`),
+ *   `bindMotion`, and 4-fold wing chains (`shoulder -> inner -> wrist -> tip`).
  */
 
+import { actionsFor } from '../../../../core/creature_motion/CreatureActions.js';
+import { CreatureMotionDriver } from '../../../../core/creature_motion/CreatureMotionDriver.js';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -508,8 +507,7 @@ export function buildApexAssetVisual(spec, ctx = {}) {
 }
 
 /* ============================================================================
- * Session 2 Voxel V3 Mastercraft Shared Rig & Trophy Surface Helpers
- * (Uses only whitelisted VoxelCraftKernel + VoxelV3SurfaceCraft imports)
+ * Session 2 Voxel V3.2 Mastercraft Shared Rig & Trophy Surface Helpers
  * ========================================================================== */
 
 export const V3_RIG_PROFILES = Object.freeze({
@@ -526,6 +524,12 @@ const V3_AXES = ['x', 'y', 'z'];
 const V3_EMPTY = Object.freeze({});
 const v3Vec = (x = 0, y = 0, z = 0) => ({ x, y, z });
 
+export function qPaint(kind, hex, q = 2) {
+  const fn = paint(kind, hex);
+  return (x, y, z) =>
+    fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
 export function turnAxisY(g, cx, cz, profile, color, mat = 1) {
   for (let i = 1; i < profile.length; i += 1) {
     const [y0, r0] = profile[i - 1];
@@ -537,19 +541,19 @@ export function turnAxisY(g, cx, cz, profile, color, mat = 1) {
   }
 }
 
-export function dualTonePaint(kindA, hexA, kindB, hexB, scale = 4) {
-  const pA = paint(kindA, hexA);
-  const pB = paint(kindB, hexB);
+export function dualTonePaint(kindA, hexA, kindB, hexB, scale = 4, q = 1) {
+  const pA = q > 1 ? qPaint(kindA, hexA, q) : paint(kindA, hexA);
+  const pB = q > 1 ? qPaint(kindB, hexB, q) : paint(kindB, hexB);
   return (x, y, z) => {
     const band = Math.floor(x / scale) + Math.floor(y / scale) + Math.floor(z / scale);
     return band & 1 ? pA(x, y, z) : pB(x, y, z);
   };
 }
 
-export function countershadePaint(kind, dorsalHex, flankHex, bellyHex, yMid, halfH) {
-  const pD = paint(kind, dorsalHex);
-  const pF = paint(kind, flankHex);
-  const pB = paint(kind, bellyHex);
+export function countershadePaint(kind, dorsalHex, flankHex, bellyHex, yMid, halfH, q = 1) {
+  const pD = q > 1 ? qPaint(kind, dorsalHex, q) : paint(kind, dorsalHex);
+  const pF = q > 1 ? qPaint(kind, flankHex, q) : paint(kind, flankHex);
+  const pB = q > 1 ? qPaint(kind, bellyHex, q) : paint(kind, bellyHex);
   return (x, y, z) => {
     const ny = (y - yMid) / Math.max(1, halfH);
     if (ny > 0.32) return pD(x, y, z);
@@ -604,6 +608,7 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
   const profile = { ...V3_RIG_PROFILES[archetype], ...options };
   const joints = Object.create(null);
   const nodes = [];
+  const step = ctx.lodLevel >= 1 ? (profile.lodStep ?? 2) : 1;
   const bounds = {
     min: v3Vec(Infinity, Infinity, Infinity),
     max: v3Vec(-Infinity, -Infinity, -Infinity),
@@ -652,7 +657,6 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
       origin.map((n, i) => n - anchor[i])
     );
 
-    const step = ctx.lodLevel >= 1 ? 2 : 1;
     const meshGrid = step === 1 ? g : g.downsample(step);
     const mesh = meshGrid.meshWithBakedAO();
     if (!mesh.buffers.length) {
@@ -741,7 +745,7 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
 
   function complete() {
     const root = joints.root;
-    stats.voxelSizeMeters = vs * (ctx.lodLevel >= 1 ? 2 : 1);
+    stats.voxelSizeMeters = vs * step;
     for (const k of V3_AXES) {
       const shift = k === 'y' ? bounds.min[k] : (bounds.min[k] + bounds.max[k]) / 2;
       root.position[k] = root.pivotLocal[k] -= shift;
@@ -761,18 +765,26 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
     let disposed = false;
     const { pace, special } = profile;
 
-    function animate(t, clip = 'idle', params = V3_EMPTY) {
-      if (disposed) return;
+    for (const side of ['L', 'R']) {
+      const outer = `wing_${side}_outer`;
+      const wrist = joints[`wing_${side}_wrist`];
+      if (wrist && !joints[outer]) {
+        Object.defineProperty(joints, outer, { value: wrist });
+      }
+    }
+
+    function sample(pose, t, clip = 'idle', params = V3_EMPTY) {
       if (clip === 'special') clip = special;
       const run = clip === 'run';
       const speed = run ? 1.85 : 1;
-      const stride = run ? 0.63 : clip === 'walk' || clip === 'scuttle' || clip === 'swim' ? 0.36 : 0;
+      const stride =
+        run ? 0.63 : clip === 'walk' || clip === 'scuttle' || clip === 'swim' ? 0.36 : 0;
       const beat = t * pace * speed;
       const breath = Math.sin(2 * t);
       const attack = clip === 'attack' ? Math.pow((1 - Math.cos(5 * t)) * 0.5, 3) : 0;
 
-      for (let i = 0; i < nodes.length; i += 1) {
-        const n = nodes[i];
+      for (let i = 0; i < pose.length; i += 1) {
+        const n = pose[i];
         const key = n.name;
         const r = n.rotation;
         const p = n.position;
@@ -784,7 +796,7 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
         r.y = 0;
         r.z = 0;
         const swing = Math.sin(beat + n.phase);
-        if (key === 'pelvis' || key === 'torso' || key === 'body') {
+        if (key === 'pelvis' || key === 'torso' || key === 'body' || key.startsWith('spine_')) {
           p.y += vs * (0.5 * breath + stride * Math.abs(swing) * 2 + (clip === 'fly' ? 5 * Math.sin(4 * t) : 0));
           r.x = 0.018 * breath - 0.16 * attack;
           if (archetype === 'slime_elemental' || archetype === 'serpentine_aquatic') {
@@ -805,12 +817,31 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
           r.y = 0.05 * Math.sin(t * 1.5) + (params.headLook?.yaw ?? 0) * 0.33;
         } else if (key === 'jaw') {
           r.x = 0.05 + 0.04 * breath + 0.62 * attack + (clip === 'roar' ? 0.65 : 0);
-        } else if (key.startsWith('ear') || key.startsWith('frill')) {
-          r.z = n.side * (0.14 + 0.12 * Math.sin(4 * t + n.side) + 0.28 * attack);
+        } else if (key.startsWith('ear') || key.startsWith('frill') || key.startsWith('rostrum')) {
+          r.z = n.side * (0.12 + 0.1 * Math.sin(4 * t + n.side) + 0.24 * attack);
+        } else if (key.startsWith('wing')) {
+          const fold = key.endsWith('tip')
+            ? 3
+            : key.endsWith('wrist') || key.endsWith('outer')
+              ? 2
+              : key.endsWith('inner')
+                ? 1
+                : 0;
+          r.z =
+            n.side *
+            ((clip === 'fly' ? 0.58 : 0.055) *
+              Math.sin(t * (clip === 'fly' ? 5 : 2) - fold * 0.45) +
+              0.22 * attack);
         } else if (key.startsWith('tail') || key.startsWith('segment') || key === 'stinger') {
           r.y = (clip === 'swim' ? 0.42 : 0.14) * Math.sin(t * (2 + stride * 5) - i * 0.63);
           r.x = 0.06 * Math.sin(3 * t - i * 0.35);
-        } else if (key.startsWith('fin') || key.startsWith('pelvic') || key.startsWith('fluke')) {
+        } else if (
+          key.startsWith('fin') ||
+          key.startsWith('pelvic') ||
+          key.startsWith('fluke') ||
+          key === 'dorsal' ||
+          key === 'adipose'
+        ) {
           r.z = n.side * (0.12 * breath + (clip === 'swim' ? 0.38 : 0.22 * stride) * Math.sin(beat + n.phase));
           r.x = 0.12 * attack;
         } else if (key.startsWith('trunk')) {
@@ -829,9 +860,32 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
       }
     }
 
-    return {
+    function animate(t, clip = 'idle', params = V3_EMPTY) {
+      if (!disposed) sample(nodes, t, clip, params);
+    }
+
+    function bindMotion(group, dna, instanceId) {
+      const pose = nodes.map((n) => ({
+        ...n,
+        rotation: v3Vec(),
+        position: { ...n.pivotLocal },
+        object3D: group.getObjectByName(n.name),
+      }));
+      const clone = {
+        assetId: id,
+        archetype,
+        special,
+        joints: pose,
+        animate: (t, clip, params) => sample(pose, t, clip, params),
+      };
+      return new CreatureMotionDriver(clone, dna, instanceId, pace);
+    }
+
+    const handle = {
       assetId: id,
+      special,
       object3D: root,
+      bindMotion,
       bounds,
       stats,
       joints,
@@ -853,6 +907,32 @@ export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
         }
       },
     };
+
+    const declared = ctx.availableActions ?? options.availableActions;
+    const dna =
+      ctx.motionProfile ??
+      options.motionProfile ??
+      (declared ? V3_EMPTY : null);
+    if (dna || declared) {
+      handle.availableActions = actionsFor(
+        archetype,
+        nodes,
+        declared ?? dna?.availableActions,
+        id
+      );
+      if (dna) {
+        const driver = new CreatureMotionDriver(
+          handle,
+          dna,
+          ctx.instanceId ?? id,
+          pace
+        );
+        handle.motionProfile = driver.dna;
+        handle.animate = driver.update.bind(driver);
+      }
+    }
+
+    return handle;
   }
 
   return { bone, worldBone, complete, joints };

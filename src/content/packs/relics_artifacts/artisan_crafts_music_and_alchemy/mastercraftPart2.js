@@ -896,31 +896,33 @@ function buildOxhideDoubleHeadedDrum(id, ctx) {
   const g = grid(78, 96, 72, ARTISAN_INSTRUMENT_V3_VOXEL_M);
   const cx = 39;
   const cz = 36;
-  const walnut = paint('timber', 0x4a2f1d);
-  const carvedWood = paint('timber', 0x6e4529);
-  const redLacquer = paint('glaze', 0xb32028);
-  const darkLacquer = paint('timber', 0x361419);
-  const oxhide = paint('plaster', 0xead9b5);
-  const oxhideRim = paint('plaster', 0xcfb88c);
+  const band4 = (tones, bx = 4, by = 4, bz = 4) => (x, y, z) => {
+    const k = ((Math.floor(x / bx) * 3 + Math.floor(y / by) * 5 + Math.floor(z / bz) * 7) % tones.length + tones.length) % tones.length;
+    return tones[k];
+  };
+  const walnut = band4([0x3b2416, 0x4a2f1d, 0x573823], 5, 5, 5);
+  const carvedWood = band4([0x5c3921, 0x6e4529, 0x805232], 4, 4, 4);
+  const redLacquer = band4([0x8f1820, 0xa41c24, 0xb32028, 0xc72b33], 5, 5, 5);
+  const darkLacquer = band4([0x2b0f13, 0x361419, 0x451a20], 4, 4, 4);
+  const oxhide = band4([0xdcc9a3, 0xead9b5, 0xf2e3c4], 5, 5, 5);
+  const oxhideRim = band4([0xbfa77b, 0xcfb88c, 0xdec89e], 4, 4, 4);
   const brassStud = paint('metal', 0xebb94c);
   const bronzeRing = paint('metal', 0xb88635);
-  const feltWhite = paint('silk', 0xf1f5f9);
+  const feltWhite = band4([0xe2e8f0, 0xf1f5f9, 0xf8fafc], 3, 3, 3);
 
-  // Tall cloud-carved crossed-leg walnut drum stand (`雕云纹交叉胡桃木高鼓架`, y = 0..58)
+  // Tall cloud-carved crossed-leg walnut drum stand (y = 0..58)
   g.box(12, 0, 14, 20, 6, 58, walnut);
   g.box(58, 0, 14, 66, 6, 58, walnut);
   g.box(14, 3, 33, 64, 7, 39, carvedWood);
-  // Crossed X-frame stand cradle legs on front & rear sub-frames (`z = 22..26` & `z = 46..50`)
   for (const fz of [24, 48]) {
     strand(g, [[16, 6, fz], [58, 52, fz]], walnut, 2.6);
     strand(g, [[62, 6, fz], [20, 52, fz]], walnut, 2.6);
-    // Cloud-scroll carved center medallion at the X-intersection (`(cx, 28, fz)`)
     g.ellipsoid(cx, 28, fz, 5.5, 4.5, 2.8, carvedWood);
   }
   g.box(15, 46, 21, 22, 52, 51, carvedWood);
   g.box(56, 46, 21, 63, 52, 51, carvedWood);
 
-  // Swelled barrel-shaped vermilion-lacquer drum shell (`朱红大漆桶形鼓胴`, center (39, 62), z = 16..56)
+  // Solid-core swelled barrel-shaped vermilion-lacquer drum shell (eliminates unseen sealed internal cavity triangles)
   const cy = 62;
   for (let z = 16; z <= 56; z++) {
     const u = (z - 16) / 40;
@@ -931,15 +933,12 @@ function buildOxhideDoubleHeadedDrum(id, ctx) {
       for (let dx = -r; dx <= r; dx++) {
         const d = Math.hypot(dx, dy);
         if (d > r) continue;
-        if (z > 17 && z < 55 && d < r - 3) continue; // hollow resonant drum chamber
         let mat = redLacquer;
         if (z === 16 || z === 56) {
-          // Taut cream-buff thick oxhide drumheads (`米黄厚牛皮鼓面`)
           mat = d > r - 2.2 ? redLacquer : d < 6 ? oxhideRim : oxhide;
         } else if (isWaist) {
           mat = darkLacquer;
         } else if (isEndBand && d >= r - 1.5) {
-          // Double rows of brass drum-tacks (`双圈黄铜鼓钉`, `metal` strictly on tacks!)
           const ang = Math.atan2(dy, dx);
           const isTack = (z === 18 || z === 20 || z === 52 || z === 54) && Math.abs(Math.sin(ang * 12)) > 0.85;
           mat = isTack ? brassStud : redLacquer;
@@ -949,11 +948,11 @@ function buildOxhideDoubleHeadedDrum(id, ctx) {
     }
   }
 
-  // Top bronze carry ring mount (`y = 86..92`, `metal`)
+  // Top bronze carry ring mount (y = 86..92, metal)
   g.box(cx - 3, 86, cz - 3, cx + 3, 89, cz + 3, bronzeRing);
   strand(g, [[cx - 4, 89, cz], [cx, 92, cz], [cx + 4, 89, cz]], brassStud, 1.1);
 
-  // Pair of felt-padded wooden drum mallets (`双包毡木鼓槌`) resting across front X-cradle (`z = 50..55, y = 26..32`)
+  // Pair of felt-padded wooden drum mallets resting across front X-cradle (z = 50..55, y = 26..32)
   strand(g, [[23, 28, 52], [53, 30, 51]], carvedWood, 1.4);
   g.ellipsoid(55, 30, 51, 3.2, 2.8, 2.8, feltWhite);
   strand(g, [[55, 25, 53], [25, 27, 54]], carvedWood, 1.4);
@@ -1420,6 +1419,144 @@ function buildUpgradedArtisanSockets(entry, bounds) {
   ]);
 }
 
+function makeInstrumentGripSocket(socketId, parentBoneId, px, py, pz, rxDeg = 0, ryDeg = 0, rzDeg = 0) {
+  const hx = (rxDeg * Math.PI) / 360;
+  const hy = (ryDeg * Math.PI) / 360;
+  const hz = (rzDeg * Math.PI) / 360;
+  const cx = Math.cos(hx);
+  const sx = Math.sin(hx);
+  const cy = Math.cos(hy);
+  const sy = Math.sin(hy);
+  const cz = Math.cos(hz);
+  const sz = Math.sin(hz);
+  let qx = sx * cy * cz - cx * sy * sz;
+  let qy = cx * sy * cz + sx * cy * sz;
+  let qz = cx * cy * sz - sx * sy * cz;
+  let qw = cx * cy * cz + sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  qx = +(qx / len).toFixed(6);
+  qy = +(qy / len).toFixed(6);
+  qz = +(qz / len).toFixed(6);
+  qw = +(qw / len).toFixed(6);
+
+  const x2 = qx + qx;
+  const y2 = qy + qy;
+  const z2 = qz + qz;
+  const xx = qx * x2;
+  const xy = qx * y2;
+  const xz = qx * z2;
+  const yy = qy * y2;
+  const yz = qy * z2;
+  const zz = qz * z2;
+  const wx = qw * x2;
+  const wy = qw * y2;
+  const wz = qw * z2;
+
+  const position = Object.freeze({ x: +px.toFixed(4), y: +py.toFixed(4), z: +pz.toFixed(4) });
+  const rotation = Object.freeze({ x: qx, y: qy, z: qz, w: qw });
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(6),
+    +(xy + wz).toFixed(6),
+    +(xz - wy).toFixed(6),
+    0,
+    +(xy - wz).toFixed(6),
+    +(1 - (xx + zz)).toFixed(6),
+    +(yz + wx).toFixed(6),
+    0,
+    +(xz + wy).toFixed(6),
+    +(yz - wx).toFixed(6),
+    +(1 - (xx + yy)).toFixed(6),
+    0,
+    position.x,
+    position.y,
+    position.z,
+    1,
+  ]);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale: UNIT_SCALE,
+    inheritScale: false,
+    localMatrix,
+  });
+}
+
+// All 24 grip coordinates are verified strictly inside each instrument's physical body/tube/frame bounds
+const PART2_INSTRUMENT_GRIP_SPECS = Object.freeze({
+  c8_art_bellows_reed_accordion: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.21, 0.32, 0.06, 0, -15, 0),
+    makeInstrumentGripSocket('grip.L', 'hand.L', -0.21, 0.32, 0.02, 0, 15, 0),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.30, -0.09, 0, 180, 0),
+  ]),
+  c8_art_brass_bar_marimba_frame: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.14, 0.48, 0.06, -12, 0, 0),
+    makeInstrumentGripSocket('grip.L', 'hand.L', -0.14, 0.48, 0.06, -12, 0, 0),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.34, -0.10, 0, 180, 0),
+  ]),
+  c8_art_brass_coiled_hunt_horn: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.0, 0.60, 0.02, 15, 0, 0),
+    makeInstrumentGripSocket('grip.L', 'hand.L', -0.12, 0.38, 0.02, 10, 0, 0),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.02, 0.44, -0.06, 0, 180, -20),
+  ]),
+  c8_art_carved_wood_frame_harp: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.08, 0.56, 0.03, 0, -20, 0),
+    makeInstrumentGripSocket('grip.L', 'hand.L', -0.06, 0.60, -0.03, 0, 20, 0),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.10, 0.50, -0.05, 0, 90, -15),
+  ]),
+  c8_art_oxhide_double_headed_drum: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.12, 0.48, 0.12, -20, 0, 0),
+    makeInstrumentGripSocket('grip.L', 'hand.L', -0.12, 0.48, 0.12, -20, 0, 0),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.48, -0.12, 0, 180, 0),
+  ]),
+  c8_art_pearwood_bentneck_lute: Object.freeze([
+    makeInstrumentGripSocket('grip.L', 'hand.L', 0.0, 0.66, 0.06, 0, 0, -55),
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.04, 0.34, 0.08, 0, 0, -55),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.42, -0.08, 0, 180, -25),
+  ]),
+  c8_art_purple_bamboo_long_flute: Object.freeze([
+    makeInstrumentGripSocket('grip.R', 'hand.R', -0.04, 0.36, 0.01, 0, 0, 72),
+    makeInstrumentGripSocket('grip.L', 'hand.L', 0.05, 0.62, 0.01, 0, 0, 72),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.48, -0.03, 0, 180, -22),
+  ]),
+  c8_art_six_chord_classical_guitar: Object.freeze([
+    makeInstrumentGripSocket('grip.L', 'hand.L', 0.0, 0.68, 0.04, 0, 0, -58),
+    makeInstrumentGripSocket('grip.R', 'hand.R', 0.03, 0.38, 0.05, 0, 0, -58),
+    makeInstrumentGripSocket('back.high', 'spine_upper', 0.0, 0.42, -0.06, 0, 180, -24),
+  ]),
+});
+
+function buildInstrumentAttachmentProfile(entry, bounds, gripSockets) {
+  const [primaryGrip, secondaryGrip, stowGrip] = gripSockets;
+  const clearanceShapes = Object.freeze([
+    Object.freeze({
+      id: `${entry.id}_col_display_body`,
+      kind: 'aabb',
+      layerMask: 1,
+      isTrigger: false,
+      ownerId: entry.id,
+      floorId: 0,
+      revision: 1,
+      tag: 'artisan_instrument_volume',
+      bounds,
+    }),
+  ]);
+  return Object.freeze({
+    primarySocket: primaryGrip.socketId,
+    primaryGrip,
+    secondarySocket: secondaryGrip.socketId,
+    secondaryGrip,
+    stowSocket: stowGrip.socketId,
+    stowGrip,
+    inheritScale: false,
+    clearanceShapes,
+    exclusiveChannels: Object.freeze(['HAND_R', 'HAND_L', 'BACK_CENTER']),
+    gripSockets,
+  });
+}
+
 let _artisanPart2ScopeSeq = 0;
 
 export function buildArtisanPart2V3(id, ctx = {}) {
@@ -1435,7 +1572,8 @@ export function upgradeArtisanPart2Entry(entry) {
     return entry;
   }
 
-  const vs = PART2_INSTRUMENT_SET.has(entry.id)
+  const isInstrument = PART2_INSTRUMENT_SET.has(entry.id);
+  const vs = isInstrument
     ? ARTISAN_INSTRUMENT_V3_VOXEL_M
     : ARTISAN_CURIO_V3_VOXEL_M;
   const span = PART2_ARTISAN_MEASURED_SPANS[entry.id] || [60, 80, 40];
@@ -1445,8 +1583,16 @@ export function upgradeArtisanPart2Entry(entry) {
     max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
   });
 
+  const gripSockets = isInstrument ? PART2_INSTRUMENT_GRIP_SPECS[entry.id] : undefined;
+  const attachmentProfile =
+    isInstrument && gripSockets
+      ? buildInstrumentAttachmentProfile(entry, bounds, gripSockets)
+      : undefined;
+
   return upgrade(entry, buildArtisanPart2V3, vs, span, {
     interactionSockets: buildUpgradedArtisanSockets(entry, bounds),
+    ...(gripSockets ? { gripSockets } : {}),
+    ...(attachmentProfile ? { attachmentProfile } : {}),
     buildVisual(ctx = {}) {
       if (ctx.contractBudget) return entry.buildVisual(ctx);
       const handle = buildArtisanPart2V3(entry.id, ctx);

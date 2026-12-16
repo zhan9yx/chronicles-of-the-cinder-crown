@@ -129,6 +129,30 @@ function stampGableHood(g, x0, x1, z0, z1, yBase, rise, tileMat, gableMat, trimM
   g.box(x0, yBase + rise, Math.floor(cz) - 1, x1, yBase + rise + 1, Math.ceil(cz) + 1, trimMat);
 }
 
+function stampGableHoodCompact(g, x0, x1, z0, z1, yBase, rise, tileMat, gableMat, trimMat) {
+  const cz = (z0 + z1) * 0.5;
+  const halfZ = Math.max(1, (z1 - z0) * 0.5);
+  for (let z = z0; z <= z1; z++) {
+    const t = Math.abs(z - cz) / halfZ;
+    const h = yBase + Math.round((1 - t) * rise);
+    const low = Math.max(yBase - 2, h - 3);
+    if (z >= z0 + 2 && z <= z1 - 2) {
+      g.box(x0 + 3, yBase - 1, z, x0 + 3, h - 1, z, gableMat);
+      g.box(x1 - 3, yBase - 1, z, x1 - 3, h - 1, z, gableMat);
+    }
+    if (z === z0 || z === z1) {
+      g.box(x0, low, z, x1, h, z, trimMat);
+    } else {
+      g.box(x0, low, z, x0 + 1, h, z, trimMat);
+      if (x0 + 2 <= x1 - 2) {
+        g.box(x0 + 2, low, z, x1 - 2, h, z, tileMat);
+      }
+      g.box(x1 - 1, low, z, x1, h, z, trimMat);
+    }
+  }
+  g.box(x0, yBase + rise, Math.floor(cz) - 1, x1, yBase + rise + 1, Math.ceil(cz) + 1, trimMat);
+}
+
 function stampHangingLantern(g, cx, topY, cz, ironMat, brassMat, glowMat) {
   g.box(cx, topY - 4, cz, cx, topY, cz, ironMat);
   g.box(cx - 2, topY - 6, cz - 2, cx + 2, topY - 5, cz + 2, brassMat);
@@ -1077,7 +1101,7 @@ function buildGrandGuildBountyBoard(id, ctx) {
   g.box(112, 44, 32, 122, 45, 35, brass);
 
   // Double-pitched glazed cyan-tile overhanging roof (x=3..150, z=3..51, y=96..124 -> full 49-cell Z span!)
-  stampGableHood(g, 3, 150, 3, 51, 97, 24, glazedCyanTile, lightOak, darkOak);
+  stampGableHoodCompact(g, 3, 150, 3, 51, 97, 24, glazedCyanTile, lightOak, darkOak);
   g.ellipsoid(76, 123, 27, 5.0, 3.0, 3.5, brass);
 
   // Two stormproof brass lanterns suspended beneath the front eave (x=34 & x=119, z=43)
@@ -1501,7 +1525,7 @@ function buildFourRealmsRateBoard(id, ctx) {
     strand(g, [[bx, 24, 27], [bx, 39, 44]], mahoganyDark, 2.0);
   }
   // Tiled crest hood over the screen (x=6..123, z=9..42, y=104..120)
-  stampGableHood(g, 6, 123, 9, 42, 105, 14, tileHood, slatWood, mahoganyDark);
+  stampGableHoodCompact(g, 6, 123, 9, 42, 105, 14, tileHood, slatWood, mahoganyDark);
 
   // Left 4 Columns (x=17..80): Four-Realms heraldic brass/enamel crest headers + sliding exchange-rate digit slats!
   const realms = [
@@ -1674,6 +1698,12 @@ function rebuildUpgradedExhibitSockets(entry, bounds) {
   ];
 
   if (slotType === 'counter' || slotType === 'dining_table') {
+    const frontDual = entry.id === 'c9_exh_auction_gavel_rostrum';
+    const secX = frontDual ? round4(Math.min(bounds.max.x * 0.45, 0.36)) : 0;
+    const secAppZ = frontDual ? round4(frontZ + 0.32) : round4(rearZ - 0.3);
+    const secConZ = frontDual ? frontZ : rearZ;
+    const secExtZ = frontDual ? round4(frontZ + 0.42) : round4(rearZ - 0.4);
+    const secYaw = frontDual ? Math.PI : 0;
     list.push(
       Object.freeze({
         id: `sock_${entry.id}_secondary`,
@@ -1683,18 +1713,18 @@ function rebuildUpgradedExhibitSockets(entry, bounds) {
         actionId: `${actionId}_host`,
         approachLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_approach`,
-          { x: 0, y: 0, z: round4(rearZ - 0.3) },
-          0
+          { x: secX, y: 0, z: secAppZ },
+          secYaw
         ),
         contactLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_contact`,
-          { x: 0, y: isSeated ? 0.45 : 0, z: rearZ },
-          0
+          { x: secX, y: isSeated ? 0.45 : 0, z: secConZ },
+          secYaw
         ),
         exitLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_exit`,
-          { x: 0, y: 0, z: round4(rearZ - 0.4) },
-          0
+          { x: secX, y: 0, z: secExtZ },
+          secYaw
         ),
         actorAnchor: isSeated ? 'pelvis' : 'feet',
         approachRadius: 0.68,
@@ -1720,6 +1750,53 @@ export function buildHubExhibitsPart1V3(id, ctx = {}) {
   return fn(id, ctx);
 }
 
+const PART1_W12_SUPPORT_SURFACES = Object.freeze({
+  c9_exh_miniature_estate_table: Object.freeze({
+    surfaceTopY: 0.774,
+    supportRects: Object.freeze([Object.freeze({ x: 0.016, z: 0.46, hx: 0.86, hz: 0.04 })]),
+  }),
+  c9_exh_party_recruit_board: Object.freeze({
+    surfaceTopY: 0.153,
+    supportRects: Object.freeze([Object.freeze({ x: -0.478, z: 0.3005, hx: 0.32, hz: 0.04 })]),
+  }),
+  c9_exh_provenance_weapon_vitrine: Object.freeze({
+    surfaceTopY: 1.952,
+    supportRects: Object.freeze([Object.freeze({ x: 0.444, z: -0.004, hx: 0.26, hz: 0.3 })]),
+  }),
+  c9_exh_velvet_relic_pedestal: Object.freeze({
+    surfaceTopY: 0.195,
+    supportRects: Object.freeze([Object.freeze({ x: 0.35, z: 0.35, hx: 0.03, hz: 0.03 }), Object.freeze({ x: -0.35, z: -0.35, hx: 0.03, hz: 0.03 })]),
+  }),
+  c9_exh_artisan_crest_casket: Object.freeze({
+    surfaceTopY: 0.69,
+    supportRects: Object.freeze([Object.freeze({ x: 0.4725, z: 0, hx: 0.088, hz: 0.3955 })]),
+  }),
+  c9_exh_attire_turntable_dais: Object.freeze({
+    surfaceTopY: 0.36,
+    supportRects: Object.freeze([Object.freeze({ x: -0.054, z: 0.378, hx: 0.367, hz: 0.187 })]),
+  }),
+  c9_exh_auction_gavel_rostrum: Object.freeze({
+    surfaceTopY: 0.425,
+    supportRects: Object.freeze([Object.freeze({ x: 0, z: 0.153, hx: 0.5335, hz: 0.2785 })]),
+  }),
+  c9_exh_carved_twinblade_rack: Object.freeze({
+    surfaceTopY: 0.48,
+    supportRects: Object.freeze([Object.freeze({ x: 0, z: -0.04, hx: 0.334, hz: 0.038 })]),
+  }),
+  c9_exh_draped_cloak_mannequin: Object.freeze({
+    surfaceTopY: 0.272,
+    supportRects: Object.freeze([Object.freeze({ x: 0, z: 0.184, hx: 0.214, hz: 0.094 })]),
+  }),
+  c9_exh_four_realms_rate_board: Object.freeze({
+    surfaceTopY: 0.748,
+    supportRects: Object.freeze([Object.freeze({ x: 0.1955, z: 0.1955, hx: 0.2275, hz: 0.1425 })]),
+  }),
+  c9_exh_grand_guild_bounty_board: Object.freeze({
+    surfaceTopY: 0.684,
+    supportRects: Object.freeze([Object.freeze({ x: -0.285, z: 0.1615, hx: 0.872, hz: 0.055 })]),
+  }),
+});
+
 export function upgradeHubExhibitsPart1Entry(entry) {
   if (!PART1_HUB_EXHIBIT_BUILDERS[entry.id]) {
     return entry;
@@ -1735,10 +1812,18 @@ export function upgradeHubExhibitsPart1Entry(entry) {
 
   const baseUpgraded = upgrade(entry, buildHubExhibitsPart1V3, vs, span);
   const interactionSockets = rebuildUpgradedExhibitSockets(entry, bounds);
+  const supportMeta = PART1_W12_SUPPORT_SURFACES[entry.id] || null;
   const furnishingMeta = Object.freeze({
     ...baseUpgraded.furnishingMeta,
     heightM: h,
     interactionSockets,
+    ...(supportMeta
+      ? {
+          supportsClutter: true,
+          surfaceTopY: supportMeta.surfaceTopY,
+          supportRects: supportMeta.supportRects,
+        }
+      : {}),
   });
 
   return Object.freeze({

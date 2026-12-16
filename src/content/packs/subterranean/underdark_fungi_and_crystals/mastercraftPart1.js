@@ -415,107 +415,341 @@ export function buildCyanCanopyShroom(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 2. Twin-Tiered Violet Cap Mushroom Tree (`c10_udk_fungi_twin_violet_cap_tree`)
- *    ID contains `tree` -> POLE_TREE gate active!
- *    Target: y >= 3.4m, min(w, d) >= 0.68 * y (vs = 0.032m -> ~3.46 x 3.58 x 3.39m)
+ * W08 Natural Subterranean Bedrock Root & Submerged Bounds Helpers
  * ========================================================================== */
-export function buildTwinVioletCapTree(id, ctx = {}) {
-  const g = grid(120, 118, 118, 0.032);
-  const cx = 60;
-  const cz = 59;
 
-  // Broad violet-mycelium laced cavern rock root mound
-  stampCavernPlinth(g, cx, cz, 37, 36, 10, P.glowViolet, P.darkRiverEddy);
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.3;
-    const p = (r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
-    strand(g, [p(35, 3), p(20, 8), p(9, 17)], i % 2 === 0 ? P.fungalWoodMid : P.glowViolet, 2.8, i % 2 === 0 ? 1 : MAT_GLOW);
+function shiftSubmergedHandle(h, yShift) {
+  if (!h || !yShift) return h;
+  if (h.object3D && Array.isArray(h.object3D.buffers)) {
+    for (const buf of h.object3D.buffers) {
+      const pos = buf && buf.positions;
+      if (pos && typeof pos.length === 'number') {
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += yShift;
+        }
+      }
+    }
+  }
+  if (h.bounds && h.bounds.min && h.bounds.max) {
+    h.bounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + yShift).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + yShift).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+  }
+  return h;
+}
+
+function qPaint4(mat) {
+  return (x, y, z) => mat(x & ~3, y & ~1, z & ~3);
+}
+
+/**
+ * Sculpts asymmetric 4-to-5-claw jagged cavern bedrock & mycelial taproot spurs reaching y = 0
+ * with deep concave bays between claws so zero flat coaster disk can ever form.
+ */
+function sculptNaturalRootClaws1(g, {
+  cx,
+  cz,
+  sink,
+  coreR = 11,
+  coreTop = 8,
+  rockDark = P.basaltAbyss,
+  rockMid = P.slateDamp,
+  veinMat = null,
+  claws = [],
+}) {
+  // Central tapered taproot anchor descending cleanly to y = 0
+  for (let y = 0; y <= sink + coreTop; y += 1) {
+    const t = y / Math.max(1, sink + coreTop);
+    const r = coreR * (0.42 + 0.58 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5));
+    g.ellipsoid(cx, y, cz, r, 1.15, r * 0.92, y < sink - 2 ? rockDark : rockMid, 1);
   }
 
-  // Primary tall woody fungal trunk leaning (-11, -5) to support high royal-violet canopy (y = 86..112)
-  strand(
-    g,
-    [
-      [cx, 6, cz],
-      [cx - 5, 30, cz - 2],
-      [cx - 13, 60, cz - 6],
-      [cx - 10, 89, cz - 4],
-    ],
-    P.fungalWoodMid,
-    6.2
-  );
-  strand(g, [[cx - 12, 58, cz - 5], [cx - 10, 91, cz - 4]], P.stalkIvory, 4.8);
-  stampProfileStack(g, cx - 12, cz - 5, [[62, 11], [65, 7.5]], P.glowMagenta, MAT_GLOW);
+  for (let i = 0; i < claws.length; i += 1) {
+    const [ang, reach, r0, riseTop, tipY = 0] = claws[i];
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const xMid = cx + ca * reach * 0.54 + Math.sin(i * 2.1) * 2.2;
+    const zMid = cz + sa * reach * 0.54 - Math.cos(i * 1.7) * 2.2;
+    const xTip = cx + ca * reach;
+    const zTip = cz + sa * reach;
 
-  // Secondary interdependent trunk curving (+17, +13) to support lower overlapping violet canopy (y = 52..76)
+    strand(
+      g,
+      [
+        [cx + ca * (coreR * 0.45), sink + riseTop, cz + sa * (coreR * 0.45)],
+        [xMid, Math.round((sink + tipY) * 0.52) + 2, zMid],
+        [xTip, tipY + 1, zTip],
+      ],
+      i % 2 === 0 ? rockMid : rockDark,
+      r0,
+      1
+    );
+    // Anchor fang reaching y = tipY (at least two claws have tipY === 0)
+    g.ellipsoid(xTip, tipY + 1, zTip, Math.max(2.2, r0 * 0.72), 1.8, Math.max(2.2, r0 * 0.72), rockDark, 1);
+    if (tipY === 0) {
+      g.box(
+        Math.round(xTip) - 1,
+        0,
+        Math.round(zTip) - 1,
+        Math.round(xTip) + 1,
+        2,
+        Math.round(zTip) + 1,
+        rockDark,
+        1
+      );
+    }
+    if (veinMat) {
+      strand(
+        g,
+        [
+          [cx + ca * (coreR * 0.55), sink + riseTop + 1, cz + sa * (coreR * 0.55)],
+          [xMid, Math.round((sink + tipY) * 0.58) + 3, zMid],
+          [cx + ca * (reach * 0.84), tipY + 3, cz + sa * (reach * 0.84)],
+        ],
+        veinMat,
+        Math.max(1.0, r0 * 0.36),
+        MAT_GLOW
+      );
+    }
+  }
+}
+
+/**
+ * Solid-core block-quantized bioluminescent mushroom canopy optimized for large giant-tree caps:
+ * eliminates unseen internal hollow cavity surfaces while preserving scalloped rim, radial glowing
+ * gill lamellae, multi-zone dome shading, star-spots, and luminescent rim droplets.
+ */
+function stampSolidVioletTreeCanopy(g, opts) {
+  const {
+    cx,
+    cz,
+    gillY,
+    rx,
+    rz,
+    domeH,
+    gillCount = 14,
+    gillA,
+    gillB,
+    capEdge,
+    capMid,
+    capTop,
+    spotMat = null,
+    dewMat = null,
+  } = opts;
+
+  const maxRx = Math.ceil(rx) + 2;
+  const maxRz = Math.ceil(rz) + 2;
+
+  for (let dz = -maxRz; dz <= maxRz; dz += 1) {
+    for (let dx = -maxRx; dx <= maxRx; dx += 1) {
+      const ang = Math.atan2(dz, dx);
+      const scallop = 1 + 0.045 * Math.sin(ang * 10);
+      const norm = Math.hypot(dx / (rx * scallop), dz / (rz * scallop));
+      if (norm > 1.0) continue;
+
+      if (norm > 0.90) {
+        const drop = norm > 0.95 ? 1 : 0;
+        setV(g, cx + dx, gillY - drop, cz + dz, capEdge, 1);
+      } else {
+        const sector = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * gillCount * 2);
+        const isBlade = sector % 2 === 0 && norm > 0.22 && norm < 0.86;
+        setV(g, cx + dx, gillY, cz + dz, isBlade ? gillA : gillB, MAT_GLOW);
+        if (isBlade) {
+          setV(g, cx + dx, gillY - 1, cz + dz, gillA, MAT_GLOW);
+        }
+      }
+    }
+  }
+
+  // Solid-core curved dome (zero hidden internal wall/ceiling triangles -> crisp greedy-meshed quads!)
+  for (let dy = 1; dy <= domeH; dy += 1) {
+    const t = dy / domeH;
+    const profile = Math.cos(t * Math.PI * 0.48) + (t > 0.7 ? 0.13 * (1 - t) : 0);
+    const curRx = rx * profile;
+    const curRz = rz * profile;
+    const bx = Math.ceil(curRx) + 2;
+    const bz = Math.ceil(curRz) + 2;
+    for (let dz = -bz; dz <= bz; dz += 1) {
+      for (let dx = -bx; dx <= bx; dx += 1) {
+        const ang = Math.atan2(dz, dx);
+        const scallop = t < 0.30 ? 1 + 0.04 * Math.sin(ang * 10) : 1;
+        const norm = Math.hypot(dx / Math.max(1, curRx * scallop), dz / Math.max(1, curRz * scallop));
+        if (norm > 1.0) continue;
+
+        const spot =
+          spotMat &&
+          dy >= 3 &&
+          norm > 0.42 &&
+          (Math.floor((dx + 64) / 6) * 13 + Math.floor((dz + 64) / 6) * 17 + Math.floor(dy / 4) * 7) % 17 === 0;
+        const mat = spot ? spotMat : t < 0.34 ? capEdge : t < 0.74 ? capMid : capTop;
+        setV(g, cx + dx, gillY + dy, cz + dz, mat, spot ? MAT_GLOW : 1);
+      }
+    }
+  }
+
+  if (dewMat) {
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k / 8) * Math.PI * 2 + 0.22;
+      const px = Math.round(cx + Math.cos(a) * (rx * 0.93));
+      const pz = Math.round(cz + Math.sin(a) * (rz * 0.93));
+      strand(g, [[px, gillY, pz], [px, gillY - 3 - (k % 2), pz]], dewMat, 0.85, MAT_GLOW);
+    }
+  }
+}
+
+/* ============================================================================
+ * 2. Twin-Tiered Violet Cap Mushroom Tree (c10_udk_fungi_twin_violet_cap_tree)
+ *    ID contains tree -> POLE_TREE gate active!
+ *    Deep natural 4-claw woody-mycelial bedrock roots (minY <= -0.35m, zero coaster disk)
+ *    + solid-core quantized canopies keeping LOD0 <= 150,000v and LOD1 <= 45,000v.
+ * ========================================================================== */
+export function buildTwinVioletCapTree(id, ctx = {}) {
+  const vs = 0.032;
+  const sink = 12; // -12 * 0.032 = -0.384m <= -0.35m
+  const g = grid(122, 126, 120, vs);
+  const cx = 61;
+  const cz = 60;
+
+  const qWoodDark = qPaint4(P.fungalWoodDark);
+  const qWoodMid = qPaint4(P.fungalWoodMid);
+  const qStalkTaupe = qPaint4(P.stalkTaupe);
+  const qStalkIvory = qPaint4(P.stalkIvory);
+  const qCapDeep = qPaint4(P.capVioletDeep);
+  const qCapRoyal = qPaint4(P.capVioletRoyal);
+  const qCapOrchid = qPaint4(P.capOrchid);
+  const qAmethystMid = qPaint4(P.amethystMid);
+  const qAmethystCrown = qPaint4(P.amethystCrown);
+  const qBasalt = qPaint4(P.basaltWet);
+  const qSlate = qPaint4(P.slateDamp);
+
+  // Asymmetric 4-claw woody-mycelial & fractured-basalt bedrock taproots reaching y = 0 (no coaster disk!)
+  sculptNaturalRootClaws1(g, {
+    cx,
+    cz,
+    sink,
+    coreR: 10.5,
+    coreTop: 9,
+    rockDark: qBasalt,
+    rockMid: qSlate,
+    veinMat: P.glowViolet,
+    claws: [
+      [0.24, 28, 4.2, 8, 0],
+      [1.72, 24, 3.8, 7, 1],
+      [3.18, 30, 4.4, 9, 0],
+      [4.78, 25, 3.9, 7, 0],
+    ],
+  });
+
+  // Arching woody buttress roots clasping the bedrock spurs into the twin trunk collar
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 + 0.35;
+    const reach = 21 + (i % 2) * 5;
+    strand(
+      g,
+      [
+        [cx + Math.cos(a) * reach, 3 + (i % 2) * 2, cz + Math.sin(a) * reach],
+        [cx + Math.cos(a) * (reach * 0.55), sink + 5, cz + Math.sin(a) * (reach * 0.55)],
+        [cx + Math.cos(a) * 5, sink + 17, cz + Math.sin(a) * 5],
+      ],
+      i % 2 === 0 ? qWoodMid : qWoodDark,
+      2.6,
+      1
+    );
+  }
+
+  // Primary tall woody fungal trunk leaning (-10, -4) to support high royal-violet canopy
   strand(
     g,
     [
-      [cx + 3, 10, cz + 2],
-      [cx + 12, 28, cz + 8],
-      [cx + 19, 46, cz + 14],
-      [cx + 17, 56, cz + 13],
+      [cx, sink + 4, cz],
+      [cx - 5, sink + 28, cz - 2],
+      [cx - 12, sink + 58, cz - 5],
+      [cx - 10, sink + 87, cz - 4],
     ],
-    P.stalkTaupe,
-    4.8
+    qWoodMid,
+    5.8
+  );
+  strand(g, [[cx - 11, sink + 56, cz - 5], [cx - 10, sink + 89, cz - 4]], qStalkIvory, 4.5);
+  stampProfileStack(g, cx - 11, cz - 5, [[sink + 60, 10], [sink + 63, 7.0]], P.glowMagenta, MAT_GLOW);
+
+  // Secondary interdependent trunk curving (+17, +13) to support lower overlapping violet canopy
+  strand(
+    g,
+    [
+      [cx + 3, sink + 8, cz + 2],
+      [cx + 12, sink + 26, cz + 8],
+      [cx + 18, sink + 44, cz + 14],
+      [cx + 17, sink + 55, cz + 13],
+    ],
+    qStalkTaupe,
+    4.5
   );
 
   // Upper primary star-spotted amethyst-violet canopy
-  stampGilledMushroomCanopy(g, {
+  stampSolidVioletTreeCanopy(g, {
     cx: cx - 10,
     cz: cz - 4,
-    gillY: 87,
-    rx: 42,
-    rz: 41,
-    domeH: 24,
-    gillCount: 26,
+    gillY: sink + 85,
+    rx: 40,
+    rz: 39,
+    domeH: 21,
+    gillCount: 15,
     gillA: P.glowViolet,
     gillB: P.glowGoldVein,
-    capEdge: P.capVioletDeep,
-    capMid: P.capVioletRoyal,
-    capTop: P.capOrchid,
+    capEdge: qCapDeep,
+    capMid: qCapRoyal,
+    capTop: qCapOrchid,
     spotMat: P.glowGoldVein,
     dewMat: P.glowViolet,
   });
 
   // Lower overlapping secondary magenta-violet canopy
-  stampGilledMushroomCanopy(g, {
+  stampSolidVioletTreeCanopy(g, {
     cx: cx + 17,
     cz: cz + 13,
-    gillY: 54,
-    rx: 35,
-    rz: 34,
-    domeH: 20,
-    gillCount: 22,
+    gillY: sink + 53,
+    rx: 33,
+    rz: 32,
+    domeH: 18,
+    gillCount: 13,
     gillA: P.glowMagenta,
     gillB: P.glowViolet,
-    capEdge: P.capVioletDeep,
-    capMid: P.amethystMid,
-    capTop: P.capVioletRoyal,
+    capEdge: qCapDeep,
+    capMid: qAmethystMid,
+    capTop: qCapRoyal,
     spotMat: P.glowIceWhite,
     dewMat: P.glowMagenta,
   });
 
-  // Third low flank sprout canopy on (-X, -Z/+Z) side ensuring expansive 3D silhouette balance
-  strand(g, [[cx - 12, 7, cz - 14], [cx - 24, 28, cz - 22]], P.stalkIvory, 2.8);
-  stampGilledMushroomCanopy(g, {
-    cx: cx - 24,
-    cz: cz - 22,
-    gillY: 27,
-    rx: 18,
-    rz: 18,
-    domeH: 11,
-    gillCount: 14,
+  // Third low flank sprout canopy on (-X, -Z) rooted directly into a root spur
+  strand(g, [[cx - 11, sink + 5, cz - 12], [cx - 23, sink + 26, cz - 21]], qStalkIvory, 2.6);
+  stampSolidVioletTreeCanopy(g, {
+    cx: cx - 23,
+    cz: cz - 21,
+    gillY: sink + 25,
+    rx: 17,
+    rz: 17,
+    domeH: 10,
+    gillCount: 10,
     gillA: P.glowAquaMint,
     gillB: P.glowViolet,
-    capEdge: P.capVioletDeep,
-    capMid: P.capVioletRoyal,
-    capTop: P.amethystCrown,
+    capEdge: qCapDeep,
+    capMid: qCapRoyal,
+    capTop: qAmethystCrown,
     spotMat: P.glowMagenta,
   });
 
-  ensureSingleComponent(g, cx, 3, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 2, cz);
+  return shiftSubmergedHandle(finish(id, g, ctx), -sink * vs);
 }
 
 /* ============================================================================
@@ -789,46 +1023,84 @@ export function buildMistPuffballMound(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 7. Velvet Azure-Glow Moss Boulder (`c10_udk_fungi_azure_moss_carpet`)
- *    Target: Stepped karst terraces + thick azure-sapphire velvet moss + pin-shrooms, Y >= 40
+ * 7. Velvet Azure-Glow Moss Boulder (c10_udk_fungi_azure_moss_carpet)
+ *    Undulating irregular mossy karst boulder clusters rooting down to minY <= -0.25m (non-disk!)
  * ========================================================================== */
 export function buildAzureMossCarpet(id, ctx = {}) {
-  const g = grid(76, 58, 72, 0.022);
+  const vs = 0.022;
+  const sink = 13; // -13 * 0.022 = -0.286m <= -0.25m
+  const g = grid(78, 74, 74, vs);
 
-  // 3 ascending stepped karst limestone & wet basalt cascade ledges (y = 0..38)
-  g.ellipsoid(38, 5, 36, 33, 6, 30, P.basaltWet);
-  g.ellipsoid(44, 11, 40, 24, 7, 21, P.limestoneDark);
-  g.ellipsoid(34, 19, 34, 21, 9, 18, P.slateDamp);
-  g.ellipsoid(26, 28, 28, 16, 10, 14, P.limestoneWarm);
+  // Irregular asymmetric karst & wet-basalt boulder root cluster reaching y = 0 (zero flat platter!)
+  sculptNaturalRootClaws1(g, {
+    cx: 37,
+    cz: 35,
+    sink,
+    coreR: 10.5,
+    coreTop: 8,
+    rockDark: P.basaltAbyss,
+    rockMid: P.basaltWet,
+    veinMat: P.darkRiverEddy,
+    claws: [
+      [0.32, 27, 4.8, 7, 0],
+      [1.96, 25, 4.4, 6, 0],
+      [3.48, 26, 4.6, 8, 1],
+      [5.02, 23, 4.2, 6, 0],
+    ],
+  });
 
-  // Trickling dark-river mineral water rill winding down the stepped ledges
-  strand(g, [[26, 36, 30], [36, 24, 37], [46, 14, 44], [54, 6, 50]], P.darkRiverEddy, 2.4, MAT_GLOW);
+  // 4 staggered irregular karst limestone & damp-slate boulder outcrops (non-concentric, non-disk!)
+  g.ellipsoid(46, sink + 9, 41, 18, 8, 14, P.limestoneDark);
+  g.ellipsoid(23, sink + 7, 43, 14, 7, 12, P.basaltWet);
+  g.ellipsoid(51, sink + 6, 24, 14, 6.5, 11, P.slateDamp);
+  g.ellipsoid(34, sink + 18, 34, 19, 9, 16, P.slateDamp);
+  g.ellipsoid(26, sink + 27, 28, 15, 10, 13, P.limestoneWarm);
 
-  // Pillowy velvet cushions of glowing deep-teal, sapphire & cyan-azure moss blanketing every terrace!
+  // Trickling dark-river mineral water rill winding down the stepped karst boulders into a root crevice
+  strand(
+    g,
+    [
+      [26, sink + 35, 30],
+      [36, sink + 23, 37],
+      [46, sink + 13, 44],
+      [55, sink + 3, 50],
+    ],
+    P.darkRiverEddy,
+    2.3,
+    MAT_GLOW
+  );
+
+  // Pillowy velvet cushions of glowing deep-teal, sapphire & cyan-azure moss blanketing every boulder
   const mossPads = [
-    [25, 37, 27, 13, 4.5, 11, P.mossAzure],
-    [33, 27, 33, 16, 4.5, 14, P.mossSapphire],
-    [45, 17, 41, 18, 4.0, 15, P.mossAzure],
-    [24, 14, 44, 13, 3.8, 12, P.glowCyanDeep],
-    [50, 10, 25, 13, 3.5, 12, P.mossSapphire],
-    [20, 11, 22, 12, 3.5, 11, P.mossDeepTeal],
+    [25, sink + 36, 27, 13, 4.5, 11, P.mossAzure],
+    [33, sink + 26, 33, 16, 4.5, 14, P.mossSapphire],
+    [45, sink + 16, 41, 16, 4.0, 13, P.mossAzure],
+    [24, sink + 13, 44, 12, 3.8, 11, P.glowCyanDeep],
+    [50, sink + 9, 25, 12, 3.5, 10, P.mossSapphire],
+    [21, sink + 10, 23, 11, 3.5, 10, P.mossDeepTeal],
   ];
   for (const [mx, my, mz, rx, ry, rz, mat] of mossPads) {
-    g.ellipsoid(mx, my, mz, rx, ry, rz, (u, v, w) =>
-      v > my + 1 ? P.glowCyanBright(u, v, w) : mat(u, v, w),
+    g.ellipsoid(
+      mx,
+      my,
+      mz,
+      rx,
+      ry,
+      rz,
+      (u, v, w) => (v > my + 1 ? P.glowCyanBright(u, v, w) : mat(u, v, w)),
       MAT_GLOW
     );
   }
 
-  // 7 slender bioluminescent pin-mushrooms & spore-seta capsules rising to y = 54 (Y span >= 54!)
+  // 7 slender bioluminescent pin-mushrooms & spore-seta capsules rising from the velvet moss pads
   const pins = [
-    [24, 38, 26, 53, 5.5],
-    [29, 37, 31, 48, 4.5],
-    [35, 28, 31, 43, 5.0],
-    [43, 18, 39, 33, 4.8],
-    [23, 15, 43, 28, 4.2],
-    [51, 11, 25, 25, 4.2],
-    [20, 12, 22, 24, 4.0],
+    [24, sink + 37, 26, sink + 52, 5.5],
+    [29, sink + 36, 31, sink + 47, 4.5],
+    [35, sink + 27, 31, sink + 42, 5.0],
+    [43, sink + 17, 39, sink + 32, 4.8],
+    [23, sink + 14, 43, sink + 27, 4.2],
+    [51, sink + 10, 25, sink + 24, 4.2],
+    [21, sink + 11, 23, sink + 23, 4.0],
   ];
   for (const [px, py, pz, topY, capR] of pins) {
     strand(g, [[px, py - 2, pz], [px - 1, Math.round((py + topY) * 0.5), pz + 1], [px, topY, pz]], P.stalkCream, 1.3);
@@ -848,22 +1120,42 @@ export function buildAzureMossCarpet(id, ctx = {}) {
     });
   }
 
-  ensureSingleComponent(g, 38, 4, 36);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, 37, sink + 3, 35);
+  return shiftSubmergedHandle(finish(id, g, ctx), -sink * vs);
 }
 
 /* ============================================================================
- * 8. Gold-Veined Spiral Pagoda Nightcap (`c10_udk_fungi_spiral_goldvein_shroom`)
+ * 8. Gold-Veined Spiral Pagoda Nightcap (c10_udk_fungi_spiral_goldvein_shroom)
+ *    Zero coaster disk + deep irregular mycelial slate root-spurs reaching minY <= -0.28m
  * ========================================================================== */
 export function buildSpiralGoldveinShroom(id, ctx = {}) {
-  const g = grid(76, 78, 74, 0.026);
-  const cx = 38;
-  const cz = 37;
+  const vs = 0.026;
+  const sink = 12; // -12 * 0.026 = -0.312m <= -0.28m
+  const g = grid(78, 92, 76, vs);
+  const cx = 39;
+  const cz = 38;
 
-  // Mossy dark slate & travertine root-mound (y = 0..12)
-  stampCavernPlinth(g, cx, cz, 28, 27, 10, P.mossDeepTeal, P.darkRiverEddy);
+  // Deep asymmetric 4-claw slate & golden-mycelium root-spurs diving to y = 0 (zero coaster platter!)
+  sculptNaturalRootClaws1(g, {
+    cx,
+    cz,
+    sink,
+    coreR: 9.5,
+    coreTop: 8,
+    rockDark: P.basaltAbyss,
+    rockMid: P.slateDamp,
+    veinMat: P.glowGoldVein,
+    claws: [
+      [0.42, 23, 3.8, 7, 0],
+      [1.88, 21, 3.4, 6, 1],
+      [3.36, 24, 3.9, 8, 0],
+      [4.95, 20, 3.5, 6, 0],
+    ],
+  });
+  // Irregular mossy slate & travertine root-crown knots under the 3 fungal stems
+  g.ellipsoid(cx + 10, sink + 4, cz + 8, 7.5, 5.0, 6.5, P.slateDamp);
+  g.ellipsoid(cx - 11, sink + 4, cz - 8, 7.0, 4.8, 6.5, P.mossDeepTeal);
 
-  // Helper sculpting a rolled spiral-funnel nightcap inlaid with glowing golden spiral veins
   function stampSpiralFunnelShroom(bx, bz, tx, tz, baseY, topY, maxR, twistSign = 1) {
     strand(
       g,
@@ -891,7 +1183,6 @@ export function buildSpiralGoldveinShroom(id, ctx = {}) {
           const dist = Math.hypot(dx, dz);
           if (dist > outerR + spiralWave || dist < innerR) continue;
 
-          // 6 raised glowing golden-amber spiral veins twisting up the funnel!
           const veinPhase = ((ang * twistSign - t * 3.6) % ((Math.PI * 2) / 6) + (Math.PI * 2) / 6) % ((Math.PI * 2) / 6);
           const isGoldVein = veinPhase < 0.19 || dist > outerR + spiralWave - 1.15;
           const mat = isGoldVein
@@ -907,45 +1198,68 @@ export function buildSpiralGoldveinShroom(id, ctx = {}) {
     }
   }
 
-  stampSpiralFunnelShroom(cx, cz, cx - 2, cz + 1, 9, 73, 24, 1);
-  stampSpiralFunnelShroom(cx + 10, cz + 8, cx + 16, cz + 12, 8, 48, 14, -1);
-  stampSpiralFunnelShroom(cx - 11, cz - 8, cx - 16, cz - 12, 8, 39, 12, 1);
+  stampSpiralFunnelShroom(cx, cz, cx - 2, cz + 1, sink + 5, sink + 72, 24, 1);
+  stampSpiralFunnelShroom(cx + 10, cz + 8, cx + 16, cz + 12, sink + 4, sink + 47, 14, -1);
+  stampSpiralFunnelShroom(cx - 11, cz - 8, cx - 16, cz - 12, sink + 4, sink + 38, 12, 1);
 
-  ensureSingleComponent(g, cx, 4, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 2, cz);
+  return shiftSubmergedHandle(finish(id, g, ctx), -sink * vs);
 }
 
 /* ============================================================================
- * 9. Mycelium-Wrapped Weathering Rock (`c10_udk_fungi_mycelium_root_rock`)
+ * 9. Mycelium-Wrapped Weathering Rock (c10_udk_fungi_mycelium_root_rock)
+ *    Zero coaster disk + deep riven basalt & braided mycelium root-spurs reaching minY <= -0.30m
  * ========================================================================== */
 export function buildMyceliumRootRock(id, ctx = {}) {
-  const g = grid(72, 68, 68, 0.025);
-  const cx = 36;
-  const cz = 34;
+  const vs = 0.025;
+  const sink = 13; // -13 * 0.025 = -0.325m <= -0.30m
+  const g = grid(74, 84, 70, vs);
+  const cx = 37;
+  const cz = 35;
 
-  // Fractured dark basalt floor cradle (y = 0..15)
-  stampCavernPlinth(g, cx, cz, 28, 26, 12, P.glowCyanDeep, P.darkRiverAbyss);
+  // Deep riven dark-basalt bedrock root claws & glowing cyan mycelial taproots reaching y = 0
+  sculptNaturalRootClaws1(g, {
+    cx,
+    cz,
+    sink,
+    coreR: 9.5,
+    coreTop: 9,
+    rockDark: P.basaltAbyss,
+    rockMid: P.basaltWet,
+    veinMat: P.glowAquaMint,
+    claws: [
+      [0.20, 24, 4.0, 8, 0],
+      [1.75, 22, 3.6, 7, 0],
+      [3.28, 25, 4.2, 9, 0],
+      [4.88, 21, 3.7, 7, 1],
+    ],
+  });
 
-  // Riven upper cavern stone monolith suspended above glowing fissure gap (y = 21..56)
-  g.ellipsoid(cx - 2, 37, cz + 1, 17, 17, 15, (u, v, w) =>
+  // Irregular fractured basalt crags flanking the glowing fissure gap (non-disk!)
+  g.ellipsoid(cx - 11, sink + 6, cz + 6, 9, 6, 8, P.basaltWet);
+  g.ellipsoid(cx + 11, sink + 5, cz - 7, 8.5, 5.5, 7.5, P.slateDamp);
+
+  // Riven upper cavern stone monolith suspended above glowing fissure gap
+  g.ellipsoid(cx - 2, sink + 36, cz + 1, 17, 17, 15, (u, v, w) =>
     (u + v) % 6 === 0 ? P.limestoneWarm(u, v, w) : P.limestoneDark(u, v, w)
   );
-  g.ellipsoid(cx + 7, 43, cz - 4, 12, 13, 11, P.slateDamp);
-  // Glowing mineral core visible inside the rock fissure
-  g.ellipsoid(cx, 25, cz, 8, 4, 8, P.glowAquaMint, MAT_GLOW);
+  g.ellipsoid(cx + 7, sink + 42, cz - 4, 12, 13, 11, P.slateDamp);
+  g.ellipsoid(cx, sink + 24, cz, 8, 4, 8, P.glowAquaMint, MAT_GLOW);
 
-  // 12 thick braided silver-white & glowing pale-cyan mycelial root cables binding monolith to pedestal!
+  // 12 thick braided silver-white & glowing pale-cyan mycelial root cables binding monolith deep into bedrock spurs
   for (let i = 0; i < 12; i += 1) {
     const a = (i / 12) * Math.PI * 2;
     const twist = a + 0.55 * (i % 2 === 0 ? 1 : -1);
     const glow = i % 3 === 0;
+    const rootY = i % 3 === 0 ? 2 : sink + 4;
+    const rootR = i % 3 === 0 ? 21 : 18;
     strand(
       g,
       [
-        [cx + Math.cos(a) * 23, 8, cz + Math.sin(a) * 21],
-        [cx + Math.cos(a + 0.2) * 14, 18, cz + Math.sin(a + 0.2) * 13],
-        [cx + Math.cos(twist) * 18, 36, cz + Math.sin(twist) * 16],
-        [cx + Math.cos(twist + 0.3) * 10, 52, cz + Math.sin(twist + 0.3) * 9],
+        [cx + Math.cos(a) * rootR, rootY, cz + Math.sin(a) * (rootR * 0.92)],
+        [cx + Math.cos(a + 0.2) * 14, sink + 17, cz + Math.sin(a + 0.2) * 13],
+        [cx + Math.cos(twist) * 18, sink + 35, cz + Math.sin(twist) * 16],
+        [cx + Math.cos(twist + 0.3) * 10, sink + 51, cz + Math.sin(twist + 0.3) * 9],
       ],
       glow ? P.glowAquaMint : P.stalkCream,
       i % 2 === 0 ? 2.1 : 1.6,
@@ -953,12 +1267,12 @@ export function buildMyceliumRootRock(id, ctx = {}) {
     );
   }
 
-  // Crimson-amber small umbrella mushrooms sprouting from the upper mycelial knots (y up to 64)
+  // Crimson-amber small umbrella mushrooms sprouting from the upper mycelial knots
   for (const [mx, my, mz, mr] of [
-    [cx - 4, 53, cz + 2, 7.5],
-    [cx + 8, 55, cz - 3, 6.0],
-    [cx - 14, 41, cz + 9, 5.5],
-    [cx + 15, 36, cz + 7, 5.5],
+    [cx - 4, sink + 52, cz + 2, 7.5],
+    [cx + 8, sink + 54, cz - 3, 6.0],
+    [cx - 14, sink + 40, cz + 9, 5.5],
+    [cx + 15, sink + 35, cz + 7, 5.5],
   ]) {
     strand(g, [[mx, my - 3, mz], [mx, my + 7, mz]], P.stalkIvory, 1.5);
     stampGilledMushroomCanopy(g, {
@@ -977,8 +1291,8 @@ export function buildMyceliumRootRock(id, ctx = {}) {
     });
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 3, cz);
+  return shiftSubmergedHandle(finish(id, g, ctx), -sink * vs);
 }
 
 /* ============================================================================
@@ -1302,29 +1616,50 @@ export function buildStalagmitePillar(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 15. Slanted Amethyst Geode Spire Cluster (`c10_udk_cryst_amethyst_slant_cluster`)
+ * 15. Slanted Amethyst Geode Spire Cluster (c10_udk_cryst_amethyst_slant_cluster)
+ *     Zero coaster disk + asymmetric slanted amethyst host-rock root spurs reaching minY <= -0.30m
  * ========================================================================== */
 export function buildAmethystSlantCluster(id, ctx = {}) {
-  const g = grid(78, 84, 74, 0.026);
-  const cx = 39;
-  const cz = 37;
+  const vs = 0.026;
+  const sink = 13; // -13 * 0.026 = -0.338m <= -0.30m
+  const g = grid(80, 98, 76, vs);
+  const cx = 40;
+  const cz = 38;
 
-  // Riven obsidian-magnetite & dark basalt geode crust (y = 0..19)
-  stampCavernPlinth(g, cx, cz, 31, 29, 11, P.amethystMid, P.darkRiverAbyss);
-  g.ellipsoid(cx - 4, 13, cz + 2, 22, 6, 20, P.magnetiteDark);
-  strand(g, [[18, 14, 28], [cx, 17, cz], [60, 13, 46]], P.glowViolet, 2.0, MAT_GLOW);
+  // Asymmetric diagonally-canted magnetite & dark-basalt geode root spurs reaching y = 0 (zero coaster disk!)
+  sculptNaturalRootClaws1(g, {
+    cx,
+    cz,
+    sink,
+    coreR: 11,
+    coreTop: 10,
+    rockDark: P.basaltAbyss,
+    rockMid: P.magnetiteDark,
+    veinMat: P.glowViolet,
+    claws: [
+      [0.36, 26, 4.5, 9, 0],
+      [1.82, 23, 4.0, 8, 1],
+      [3.42, 28, 4.8, 10, 0],
+      [4.96, 22, 4.1, 8, 0],
+    ],
+  });
 
-  // 9 diagonally canted 6-sided hexagonal amethyst crystal spires bursting from the geode matrix!
+  // Craggy canted obsidian-magnetite geode matrix cradle (irregular, non-elliptical silhouette!)
+  g.ellipsoid(cx - 5, sink + 10, cz + 2, 16, 6.5, 13, P.magnetiteDark);
+  g.ellipsoid(cx + 8, sink + 8, cz - 5, 13, 6.0, 11, P.basaltWet);
+  strand(g, [[20, sink + 11, 28], [cx, sink + 14, cz], [59, sink + 10, 46]], P.glowViolet, 2.0, MAT_GLOW);
+
+  // 9 diagonally canted 6-sided hexagonal amethyst crystal spires bursting from the geode matrix
   const spires = [
-    [cx - 3, 13, cz, 11, 66, 4, 68, 9.6],
-    [cx - 10, 12, cz + 5, -15, 52, 11, 56, 7.4],
-    [cx + 9, 12, cz - 4, 17, 49, -10, 54, 7.2],
-    [cx + 4, 12, cz + 9, 11, 44, 17, 49, 6.5],
-    [cx - 7, 12, cz - 9, -13, 41, -16, 47, 6.4],
-    [cx - 16, 10, cz - 2, -17, 27, 4, 33, 5.4],
-    [cx + 15, 10, cz + 5, 17, 29, 9, 35, 5.5],
-    [cx + 2, 11, cz - 14, 4, 28, -16, 33, 5.2],
-    [cx - 2, 11, cz + 14, -5, 26, 15, 31, 5.0],
+    [cx - 3, sink + 11, cz, 11, 66, 4, 68, 9.6],
+    [cx - 10, sink + 10, cz + 5, -15, 52, 11, 56, 7.4],
+    [cx + 9, sink + 10, cz - 4, 17, 49, -10, 54, 7.2],
+    [cx + 4, sink + 10, cz + 9, 11, 44, 17, 49, 6.5],
+    [cx - 7, sink + 10, cz - 9, -13, 41, -16, 47, 6.4],
+    [cx - 16, sink + 7, cz - 2, -16, 28, 4, 34, 5.4],
+    [cx + 15, sink + 7, cz + 5, 16, 30, 9, 36, 5.5],
+    [cx + 2, sink + 8, cz - 14, 4, 29, -15, 34, 5.2],
+    [cx - 2, sink + 8, cz + 14, -5, 27, 14, 32, 5.0],
   ];
   for (const [x0, y0, z0, dx, dy, dz, steps, rBase] of spires) {
     stampHexCrystal(g, {
@@ -1345,8 +1680,8 @@ export function buildAmethystSlantCluster(id, ctx = {}) {
     });
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 3, cz);
+  return shiftSubmergedHandle(finish(id, g, ctx), -sink * vs);
 }
 
 /* ============================================================================
@@ -1493,9 +1828,60 @@ const PART1_SUBTERRANEAN_V3_SPECS = Object.freeze({
   },
 });
 
+const W08_PART1_SUBMERGED_IDS = new Set([
+  'c10_udk_fungi_twin_violet_cap_tree',
+  'c10_udk_fungi_azure_moss_carpet',
+  'c10_udk_fungi_spiral_goldvein_shroom',
+  'c10_udk_fungi_mycelium_root_rock',
+  'c10_udk_cryst_amethyst_slant_cluster',
+]);
+
+const W08_PART1_BOUNDS_CACHE = new Map();
+
+function getSubmergedMetaPart1(id, cfg) {
+  if (W08_PART1_BOUNDS_CACHE.has(id)) return W08_PART1_BOUNDS_CACHE.get(id);
+  const sample = cfg.build(id, { lodLevel: 0 });
+  const b = sample.bounds;
+  sample.dispose?.();
+  const bounds = {
+    min: { x: +b.min.x.toFixed(5), y: +b.min.y.toFixed(5), z: +b.min.z.toFixed(5) },
+    max: { x: +b.max.x.toFixed(5), y: +b.max.y.toFixed(5), z: +b.max.z.toFixed(5) },
+  };
+  const span = [
+    Math.max(1, Math.round((bounds.max.x - bounds.min.x) / cfg.vs)),
+    Math.max(1, Math.round((bounds.max.y - bounds.min.y) / cfg.vs)),
+    Math.max(1, Math.round((bounds.max.z - bounds.min.z) / cfg.vs)),
+  ];
+  const meta = { bounds, span };
+  W08_PART1_BOUNDS_CACHE.set(id, meta);
+  return meta;
+}
+
 export function upgradeSubterraneanPart1Entry(entry) {
   if (!entry) return entry;
   const cfg = PART1_SUBTERRANEAN_V3_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  if (!W08_PART1_SUBMERGED_IDS.has(entry.id)) {
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  }
+  const { bounds, span } = getSubmergedMetaPart1(entry.id, cfg);
+  const scalePoint = (p) =>
+    Object.fromEntries(
+      ['x', 'y', 'z'].map((k) => [
+        k,
+        +(
+          bounds.min[k] +
+          ((p[k] - entry.bounds.min[k]) * (bounds.max[k] - bounds.min[k])) /
+            Math.max(1e-6, entry.bounds.max[k] - entry.bounds.min[k])
+        ).toFixed(5),
+      ])
+    );
+  const colliders = entry.colliders?.map((c) =>
+    c.bounds ? { ...c, bounds: { min: scalePoint(c.bounds.min), max: scalePoint(c.bounds.max) } } : c
+  );
+  return upgrade(entry, cfg.build, cfg.vs, span, {
+    allowSubmergedBelowZero: true,
+    bounds,
+    ...(colliders ? { colliders } : {}),
+  });
 }

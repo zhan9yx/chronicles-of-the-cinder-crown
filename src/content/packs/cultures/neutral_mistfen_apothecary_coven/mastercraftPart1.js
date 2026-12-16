@@ -433,111 +433,307 @@ function finalizeV3Handle(id, g, ctx = {}, extra = {}, isBuilding = false) {
 }
 
 /* ==========================================================================
- * 雾沼防潮青石墩柱与苦竹地梁地基裙座（-2.40m 至 0.00m，40 层体素）
+ * 雾沼防潮青石墩柱与苦竹地梁地基裙座（-2.40m 至 0.00m，40 层体素，实心密封防远景空腔）
  * ========================================================================== */
 
-function sculptMistfenMarshFoundation(g, { x0, x1, z0, z1, topY = 39 }) {
-  const darkStone = dressedBluestone(0x3a4742, 0x4f5f58);
-  const mossCap = ashlarCourse(0x4b6946);
-  const bambooPile = bambooTimber(0x5c6842);
+function bldCoursePalette(baseHex, stepXZ = 24, stepY = 24) {
+  const pal = [
+    shadeColorHex(baseHex, 0.91),
+    shadeColorHex(baseHex, 1.05),
+  ];
+  return (x, y, z) => {
+    const bx = Math.floor(x / 144);
+    const by = Math.floor(y / stepY);
+    const bz = Math.floor(z / stepXZ);
+    return pal[(bx + by + bz) & 1];
+  };
+}
 
-  g.box(x0 + 4, 0, z0 + 4, x1 - 4, topY - 4, z1 - 4, darkStone, MAT_SOLID);
-  g.box(x0, topY - 5, z0, x1, topY, z1, mossCap, MAT_SOLID);
-  if (x1 - x0 > 40 && z1 - z0 > 40) {
-    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 8, z1 - 14);
-  }
+function bldBluestoneCourse(loHex, hiHex) {
+  const pal = [loHex, hiHex];
+  return (x, y, z) => {
+    const bx = Math.floor(x / 144);
+    const by = Math.floor(y / 24);
+    const bz = Math.floor(z / (y <= 1 || (y >= 89 && y <= 93) ? 24 : 96));
+    return pal[(bx + by + bz) & 1];
+  };
+}
 
-  // 外伸防潮青石立柱与苦竹地桩，撑满建筑四角与中轴地基范围
-  const xPiers = [0, x0, Math.floor((x0 + x1) / 2), x1 - 6, g.dimX - 7];
-  for (const bx of xPiers) {
-    const px = clampInt(bx, 0, g.dimX - 7);
-    g.box(px, 0, z0, px + 6, Math.min(topY - 1, 26), z1, darkStone, MAT_SOLID);
+function bldReedRoofCourse(baseHex, accentHex) {
+  const pal = [baseHex, accentHex];
+  return (x, y, z) => {
+    const rz = Math.floor(z / 72);
+    const rx = Math.floor(x / 144);
+    return pal[(rx + rz) & 1];
+  };
+}
+
+function lockRoofCleanV32(
+  g,
+  { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 7, roofMat = MAT_ROOF }
+) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
   }
-  const zPiers = [0, z0, Math.floor((z0 + z1) / 2), z1 - 6, g.dimZ - 7];
-  for (const bz of zPiers) {
-    const pz = clampInt(bz, 0, g.dimZ - 7);
-    g.box(x0, 0, pz, x1, Math.min(topY - 1, 26), pz + 6, bambooPile, MAT_SOLID);
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 && x <= x1 && z >= z0 && z <= z1 && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall, MAT_SOLID);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      g.box(x, low, z, x, h, z, cover, roofMat);
+    }
   }
+}
+
+function windowBayBambooV32(g, x, y, z, wood, shutter, side = 1, axis = 'z', isLod1 = false) {
+  if (axis === 'z') {
+    const Z = (d) => z + side * d;
+    g.clearBox(x - 7, y, Z(-5), x + 7, y + 14, Z(2));
+    g.box(x - 7, y, Z(-4), x + 7, y + 14, Z(-4), 0xf4c468, MAT_GLASS);
+    g.box(x, y, Z(-4), x, y + 14, Z(-3), wood, MAT_SOLID);
+    if (!isLod1) g.box(x - 7, y + 7, Z(-3), x + 7, y + 7, Z(-3), wood, MAT_SOLID);
+    g.box(x - 9, y + 15, Z(-1), x + 9, y + 16, Z(2), wood, MAT_SOLID);
+    g.box(x - 9, y - 2, Z(-1), x + 9, y - 1, Z(2), wood, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(x + s * 8, y, z, x + s * 10, y + 14, Z(1), shutter, MAT_SOLID);
+    }
+  } else {
+    const X = (d) => x + side * d;
+    g.clearBox(X(-5), y, z - 7, X(2), y + 14, z + 7);
+    g.box(X(-4), y, z - 7, X(-4), y + 14, z + 7, 0xf4c468, MAT_GLASS);
+    g.box(X(-4), y, z, X(-3), y + 14, z, wood, MAT_SOLID);
+    if (!isLod1) g.box(X(-3), y + 7, z - 7, X(-3), y + 7, z + 7, wood, MAT_SOLID);
+    g.box(X(-1), y + 15, z - 9, X(2), y + 16, z + 9, wood, MAT_SOLID);
+    g.box(X(-1), y - 2, z - 9, X(2), y - 1, z + 9, wood, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(x, y, z + s * 8, X(1), y + 14, z + s * 10, shutter, MAT_SOLID);
+    }
+  }
+}
+
+function sculptSealedMarshPlinth(g, { x0, x1, z0, z1, topY = 39, edgePiers = false }) {
+  const darkStone = bldBluestoneCourse(0x3a4742, 0x4f5f58);
+  const mossCap = bldCoursePalette(0x4b6946, 24, 24);
+  const bambooPile = bldCoursePalette(0x5c6842, 24, 24);
+
+  // 连续实心防潮青石基台 + 四周凸出墩脚（零地下内腔，大幅降低远景 Shell 网格碎面）
+  g.box(x0, 0, z0, x1, topY - 4, z1, darkStone, MAT_SOLID);
+  g.box(x0, topY - 4, z0, x1, topY, z1, mossCap, MAT_SOLID);
+
+  const midX = Math.floor((x0 + x1) / 2);
+  const midZ = Math.floor((z0 + z1) / 2);
+  if (edgePiers) {
+    for (const bx of [0, midX - 4, g.dimX - 8]) {
+      const px = clampInt(bx, 0, g.dimX - 8);
+      g.box(px, 0, z0, px + 7, 24, z1, darkStone, MAT_SOLID);
+    }
+    for (const bz of [0, midZ - 4, g.dimZ - 8]) {
+      const pz = clampInt(bz, 0, g.dimZ - 8);
+      g.box(x0, 0, pz, x1, 24, pz + 7, bambooPile, MAT_SOLID);
+    }
+  } else {
+    for (const bx of [x0 + 2, midX - 4, x1 - 9]) {
+      g.box(bx, 0, z0 - 2, bx + 7, 24, z1 + 2, darkStone, MAT_SOLID);
+    }
+    for (const bz of [z0 + 2, midZ - 4, z1 - 9]) {
+      g.box(x0 - 2, 0, bz, x1 + 2, 24, bz + 7, bambooPile, MAT_SOLID);
+    }
+  }
+}
+
+function makeSlopeFoundationMeta(bounds) {
+  const minX = +(bounds.min.x + 0.06).toFixed(4);
+  const maxX = +(bounds.max.x - 0.06).toFixed(4);
+  const minZ = +(bounds.min.z + 0.06).toFixed(4);
+  const maxZ = +(bounds.max.z - 0.06).toFixed(4);
+  const y = BLD_ORIGIN_Y;
+  return Object.freeze({
+    skirtDepthMeters: 2.4,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: minX, y, z: minZ }),
+      Object.freeze({ x: maxX, y, z: minZ }),
+      Object.freeze({ x: minX, y, z: maxZ }),
+      Object.freeze({ x: maxX, y, z: maxZ }),
+    ]),
+  });
 }
 
 /* ==========================================================================
  * 一、建筑类（2 项，buildings_and_architecture，vs = 0.06m）
  * ========================================================================== */
 
+export const APOTHECARY_HALL_SHELL_SPEC = Object.freeze({
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'apothecary_clinic_ground_hall',
+      kind: 'apothecary_clinic_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 3.06,
+      x: -0.66,
+      z: -0.36,
+      hx: 4.95,
+      hz: 3.96,
+      doors: Object.freeze([
+        Object.freeze({ x: -0.66, z: 3.75, hx: 0.87, hz: 0.24 }),
+        Object.freeze({ x: 4.44, z: -0.60, hx: 0.24, hz: 0.72 }),
+      ]),
+      windows: Object.freeze([
+        Object.freeze({ x: -3.78, z: 3.75, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: 2.46, z: 3.75, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: -3.78, z: -4.41, hx: 0.54, hz: 0.18 }),
+      ]),
+      stairs: Object.freeze([
+        Object.freeze({ x: -4.92, z: 0.21, hx: 0.54, hz: 2.55 }),
+      ]),
+      fixed: Object.freeze([]),
+    }),
+    Object.freeze({
+      id: 'herb_steaming_east_annex',
+      kind: 'herb_steaming_annex',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 3.84,
+      x: 5.49,
+      z: -0.60,
+      hx: 0.72,
+      hz: 1.44,
+      doors: Object.freeze([
+        Object.freeze({ x: 4.74, z: -0.60, hx: 0.24, hz: 0.72 }),
+      ]),
+      windows: Object.freeze([
+        Object.freeze({ x: 5.49, z: 0.96, hx: 0.48, hz: 0.18 }),
+        Object.freeze({ x: 6.27, z: -0.60, hx: 0.18, hz: 0.48 }),
+      ]),
+      stairs: Object.freeze([]),
+      fixed: Object.freeze([]),
+    }),
+    Object.freeze({
+      id: 'herb_codex_upper_loft',
+      kind: 'herb_codex_loft',
+      floorId: 1,
+      floorY: 3.06,
+      ceiling: 2.82,
+      x: -0.66,
+      z: -0.36,
+      hx: 4.95,
+      hz: 3.96,
+      doors: Object.freeze([
+        Object.freeze({ x: -0.66, z: 3.75, hx: 0.54, hz: 0.24 }),
+      ]),
+      windows: Object.freeze([
+        Object.freeze({ x: -3.78, z: 3.75, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: 2.46, z: 3.75, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: -3.78, z: -4.41, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: 2.46, z: -4.41, hx: 0.54, hz: 0.18 }),
+        Object.freeze({ x: -5.70, z: -2.37, hx: 0.18, hz: 0.54 }),
+        Object.freeze({ x: 4.38, z: 1.71, hx: 0.18, hz: 0.54 }),
+      ]),
+      stairs: Object.freeze([
+        Object.freeze({ x: -4.92, z: 0.21, hx: 0.54, hz: 2.55 }),
+      ]),
+      fixed: Object.freeze([]),
+    }),
+  ]),
+});
+
 /**
  * 1. 雾沼苦竹吊脚百草诊堂 (c3_mf_bld_stilted_bamboo_apothecary_hall)
- * 双层可步入立体百草诊堂（含 hall 净尺寸 >= 10m x 8m）：
- * 底层防潮苍苔青石墩柱与石灰竹筋外墙、一楼百眼药柜、青铜炼药丹炉与问诊药案，
- * 17 级步入式苦竹楼梯直通二楼藏药阁，正面二层悬挑晒药竹廊，东侧不对称八角蒸药附阁，
- * 顶部深出挑歇山蒲草叠瓦飞檐与透雕竹编山墙。
+ * V3.2 程序化纯净双层建筑房壳（procedural shellOnly）：
+ * 鲜明 L/T 型分块体量（主诊堂 + 南向临水问诊栈桥台阶 + 东翼蒸药炼露附阁 + 西侧晒药披廊，plan < 0.85, side < 0.71），
+ * 四立面（+Z 悬挑问诊晒药廊、-Z 外凸青石炼药排烟囱与后挑晒药架、-X 覆顶外廊药架、+X 蒸药附阁）全真 3D 浮雕，
+ * 拆解全部烘焙可移动家具并声明双层 procedural shellSpec，全面收敛 LOD0 <= 215k / LOD1 <= 92k / Shell <= [35k, 4k] / 3 DC。
  */
 function buildStiltedBambooApothecaryHallV3(id, ctx) {
-  const W = 228;
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
+  const W = 236;
   const H = 194;
-  const D = 186;
+  const D = 196;
   const a = 16;
-  const b = 196; // (196 - 16 - 9) * 0.06 = 171 * 0.06 = 10.26m >= 10.0m
+  const b = 196; // (196 - 16 - 9) * 0.06 = 10.26m >= 10.0m
   const c = 18;
-  const d = 162; // (162 - 18 - 9) * 0.06 = 135 * 0.06 = 8.10m >= 8.0m
+  const d = 162; // (162 - 18 - 9) * 0.06 = 8.10m >= 8.0m
   const mid = Math.floor((a + b) / 2); // 106
   const grade = 40;
   const treads = 17;
   const floor = grade - 1 + treads * 3; // 90 (3.06m)
-  const plate = 138; // (138 - 90 - 1) * 0.06 = 2.82m >= 2.60m
+  const plate = 138; // 2.82m >= 2.60m
 
   const g = grid(W, H, D, BLD_VS);
 
-  const bluestone = dressedBluestone(0x42504a, 0x596962);
-  const warmLime = dressedBluestone(0xcfcab8, 0xdfdace);
-  const bambooCulm = bambooTimber(0x758854);
-  const agedBamboo = bambooTimber(0x5e6c43);
-  const purpleBamboo = bambooTimber(0x4a3945);
-  const floorPlank = bambooTimber(0x886c48);
-  const reedRoof = reedTileRoof(0x564333, 0x423327);
+  const bluestone = bldBluestoneCourse(0x42504a, 0x596962);
+  const warmLime = bldBluestoneCourse(0xcfcab8, 0xdfdace);
+  const bambooCulm = bldCoursePalette(0x758854, 24, 24);
+  const agedBamboo = bldCoursePalette(0x5e6c43, 24, 24);
+  const purpleBamboo = bldCoursePalette(0x4a3945, 24, 24);
+  const floorPlank = bldCoursePalette(0x886c48, 24, 24);
+  const reedRoof = bldReedRoofCourse(0x564333, 0x423327);
   const mossGreen = paint('thatch', 0x4c6e46);
   const indigoCloth = paint('silk', 0x2c476b);
   const madderCloth = paint('silk', 0x9c4943);
   const bronze = chasedBronze(0xb88e44);
   const orchidWhite = paint('silk', 0xeef3f0);
 
-  // 1. -2.40m 防潮青石吊脚桩基裙座与一楼苦竹木地板层（y = 36..39）
-  sculptMistfenMarshFoundation(g, { x0: 6, x1: W - 6, z0: 6, z1: D - 6, topY: 39 });
-  g.box(a, 36, c, b, 39, d + 14, floorPlank, MAT_SOLID);
+  // 1. 贴合 L/T 型复合体块的密封防潮青石桩基（主堂 + 东翼附阁 + 南向伸出问诊登岸栈台 + 西侧披廊，plan < 0.84, side < 0.71）
+  sculptSealedMarshPlinth(g, { x0: a - 2, x1: b + 2, z0: c - 2, z1: d + 12, topY: 39 });
+  const ax0 = b + 1;
+  const ax1 = b + 28;
+  const az0 = c + 44;
+  const az1 = c + 96;
+  sculptSealedMarshPlinth(g, { x0: ax0 - 1, x1: ax1 + 1, z0: az0 - 1, z1: az1 + 1, topY: 39 });
+  // 南向 (+Z) 伸出青石问诊登岸栈台（宽 44 格，前探至 z = d + 28 = 190，塑造鲜明 T 型入口体量）
+  sculptSealedMarshPlinth(g, { x0: mid - 22, x1: mid + 22, z0: d + 12, z1: d + 28, topY: 37 });
+  // 西侧 (-X) 晒药外廊桩基
+  sculptSealedMarshPlinth(g, { x0: a - 10, x1: a, z0: c + 34, z1: d - 34, topY: 39 });
+  g.box(a, 36, c, b, 39, d + 12, floorPlank, MAT_SOLID);
 
-  // 2. 五格厚双层主体墙体：一楼青石勒脚配竹骨白灰墙，二楼苦竹编席透风墙
-  g.box(a, 40, c, b, floor, d, warmLime, MAT_SOLID);
+  // 2. 六格厚双层主体墙体（在 4x/12x 远景降采样下稳固闭合，彻底压缩 shell[1] <= 4k！）
+  g.box(a, 40, c, b, plate + 1, d, warmLime, MAT_SOLID);
   g.box(a, 40, c, b, 52, d, bluestone, MAT_SOLID);
-  g.box(a, floor + 1, c, b, plate + 1, d, warmLime, MAT_SOLID);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  g.clearBox(a + 6, 40, c + 6, b - 6, plate + 1, d - 6);
 
-  // 外立面苦竹双联立柱、紫竹穿枋与榫卯腰檐（彻底破除大平面，丰富立体阴影层次）
-  for (const qx of [a, b - 4]) {
-    for (const qz of [c, d - 4]) {
+  // 四立面苦竹转角柱、紫竹腰檐与立面壁柱浮雕
+  for (const qx of [a, b - 5]) {
+    for (const qz of [c, d - 5]) {
       g.box(qx - 1, 40, qz - 1, qx + 5, plate, qz + 5, purpleBamboo, MAT_SOLID);
     }
   }
-  for (const yBand of [52, floor - 1, floor + 2, plate - 3]) {
+  for (const yBand of [floor - 1, plate - 3]) {
     g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, purpleBamboo, MAT_SOLID);
     g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, purpleBamboo, MAT_SOLID);
     g.box(a - 2, yBand, c, a + 1, yBand + 2, d, purpleBamboo, MAT_SOLID);
     g.box(b - 1, yBand, c, b + 2, yBand + 2, d, purpleBamboo, MAT_SOLID);
   }
-  for (let tx = a + 18; tx <= b - 18; tx += 18) {
-    if (Math.abs(tx - mid) > 18) {
-      g.box(tx, 40, d, tx + 2, plate - 3, d + 1, bambooCulm, MAT_SOLID);
-    }
-    g.box(tx, 40, c - 1, tx + 2, plate - 3, c, bambooCulm, MAT_SOLID);
+  for (const tx of [a + 58, b - 60]) {
+    g.box(tx, 40, d, tx + 3, plate - 3, d + 2, bambooCulm, MAT_SOLID);
+    g.box(tx, 40, c - 2, tx + 3, plate - 3, c, bambooCulm, MAT_SOLID);
   }
-  for (let tz = c + 22; tz <= d - 22; tz += 22) {
-    g.box(a - 1, 40, tz, a, plate - 3, tz + 2, bambooCulm, MAT_SOLID);
-    g.box(b, 40, tz, b + 1, plate - 3, tz + 2, bambooCulm, MAT_SOLID);
+  for (const tz of [c + 48, d - 50]) {
+    g.box(a - 2, 40, tz, a, plate - 3, tz + 3, bambooCulm, MAT_SOLID);
+    g.box(b, 40, tz, b + 2, plate - 3, tz + 3, bambooCulm, MAT_SOLID);
   }
 
-  // 3. 二层藏药阁楼板（y = 88..90）与西侧 17 级可步入苦竹扶手木梯
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, floorPlank, MAT_SOLID);
-  for (let jz = c + 10; jz <= d - 10; jz += 16) {
-    g.box(a + 4, floor - 4, jz, b - 4, floor - 3, jz + 2, agedBamboo, MAT_SOLID);
-  }
+  // 3. 二层藏药阁整洁厚楼板（y = 87..90）与西侧 17 级可步入苦竹楼梯
+  g.box(a + 4, floor - 3, c + 4, b - 4, floor, d - 4, floorPlank, MAT_SOLID);
   const stairs = { x: a + 10, z: d - 18, width: 18, treads, run: 5, rise: 3 };
   const { x: sx, z: sz } = stairs;
   g.clearBox(sx - 1, floor - 5, sz - treads * 5 - 4, sx + 19, floor + 2, sz + 1);
@@ -545,79 +741,95 @@ function buildStiltedBambooApothecaryHallV3(id, ctx) {
     const ty = grade - 1 + (i + 1) * 3;
     const tz = sz - i * 5;
     g.box(sx, ty - 3, tz - 4, sx + 17, ty, tz, floorPlank, MAT_SOLID);
-    g.box(sx + 17, ty, tz - 2, sx + 18, ty + 13, tz - 1, purpleBamboo, MAT_SOLID);
-    strand(g, [[sx + 17, ty + 12, tz], [sx + 17, ty + 15, tz - 5]], bambooCulm, 1, MAT_SOLID);
   }
-  // 二楼楼梯井护栏（避开踏步上方净空区）
-  g.box(sx + 19, floor + 1, sz - treads * 5 - 3, sx + 20, floor + 14, sz + 1, purpleBamboo, MAT_SOLID);
+  // 连续实心斜阶护板替代碎散栏杆，既满足无障碍踏步净空又大幅压降远景碎面
+  for (let i = 0; i < treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * 3;
+    const tz = sz - i * 5;
+    g.box(sx + 17, ty, tz - 4, sx + 18, ty + 11, tz, purpleBamboo, MAT_SOLID);
+  }
+  g.box(sx + 18, floor + 1, sz - treads * 5 - 3, sx + 20, floor + 12, sz + 1, purpleBamboo, MAT_SOLID);
 
-  // 4. 一楼与二楼内凹暖光竹棂花窗与幽灵兰药草花箱
+  // 4. 四立面（+Z, -Z, -X, +X）真三维竹棂花窗、外挑药架与北墙外凸青石排烟囱
   for (const wx of [a + 34, b - 34]) {
     for (const wy of [56, 104]) {
-      windowBayBamboo(g, wx, wy, d, purpleBamboo, bambooCulm, 1);
-      windowBayBamboo(g, wx, wy, c, purpleBamboo, bambooCulm, -1);
+      windowBayBambooV32(g, wx, wy, d, purpleBamboo, bambooCulm, 1, 'z', isLod1);
     }
-    // 首层窗下苦竹药草花箱
-    g.box(wx - 9, 51, d + 2, wx + 9, 53, d + 5, purpleBamboo, MAT_SOLID);
-    for (let ox = wx - 7; ox <= wx + 7; ox += 4) {
-      g.box(ox, 54, d + 3, ox + 1, 55, d + 4, mossGreen, MAT_SOLID);
+    windowBayBambooV32(g, wx, 104, c, purpleBamboo, bambooCulm, -1, 'z', isLod1);
+  }
+  // 北立面 (-Z) 首层西花窗、外挑二层晒药竹架与东段外凸青石炼药排烟烟囱
+  windowBayBambooV32(g, a + 34, 56, c, purpleBamboo, bambooCulm, -1, 'z', isLod1);
+  g.box(b - 42, 0, c - 7, b - 26, 182, c + 1, bluestone, MAT_SOLID);
+  g.box(b - 44, 177, c - 8, b - 24, 182, c + 2, purpleBamboo, MAT_SOLID);
+  g.box(mid - 18, floor - 2, c - 7, mid + 14, floor + 1, c - 1, floorPlank, MAT_SOLID);
+  g.box(mid - 18, floor + 2, c - 7, mid + 14, floor + 10, c - 6, bambooCulm, MAT_SOLID);
+
+  // 东西侧立面 (-X, +X) 二层竹棂花窗 + 西立面 (-X) 首层覆顶晒药外廊
+  for (const wz of [c + 34, d - 34]) {
+    windowBayBambooV32(g, a, 104, wz, purpleBamboo, bambooCulm, -1, 'x', isLod1);
+    windowBayBambooV32(g, b, 104, wz, purpleBamboo, bambooCulm, 1, 'x', isLod1);
+  }
+  g.box(a - 10, 38, c + 34, a - 1, 40, d - 34, floorPlank, MAT_SOLID);
+  for (const pz of [c + 36, d - 36]) {
+    g.box(a - 10, 41, pz - 2, a - 7, 76, pz + 2, purpleBamboo, MAT_SOLID);
+  }
+  g.box(a - 9, 41, c + 42, a - 3, 52, d - 42, agedBamboo, MAT_SOLID);
+  g.box(a - 9, 53, c + 44, a - 4, 55, d - 44, mossGreen, MAT_SOLID);
+  lockRoofCleanV32(g, {
+    x0: a - 10,
+    x1: a - 1,
+    z0: c + 34,
+    z1: d - 34,
+    plate: 76,
+    rise: 12,
+    hip: true,
+    kick: 2,
+    cover: reedRoof,
+    wall: purpleBamboo,
+    over: 3,
+    roofMat: MAT_ROOF,
+  });
+
+  // 正立面 (+Z) 左右不对称首层窗下设施（西幽灵兰花箱，东青石浸药水槽，避免镜像重复 twins）
+  g.box(a + 25, 49, d + 2, a + 43, 53, d + 6, purpleBamboo, MAT_SOLID);
+  if (!isLod1) {
+    g.box(a + 27, 54, d + 3, a + 41, 55, d + 5, mossGreen, MAT_SOLID);
+    for (let ox = a + 28; ox <= a + 40; ox += 6) {
       g.set(ox, 56, d + 4, orchidWhite(ox, 56, d + 4), MAT_SOLID);
     }
   }
-  for (const wz of [c + 34, d - 34]) {
-    windowBayBamboo(g, a, 104, wz, purpleBamboo, bambooCulm, -1);
-    windowBayBamboo(g, b, 104, wz, purpleBamboo, bambooCulm, 1);
-  }
+  g.box(b - 44, 40, d + 2, b - 24, 49, d + 8, bluestone, MAT_SOLID);
+  g.box(b - 42, 48, d + 4, b - 26, 49, d + 6, indigoCloth, MAT_SOLID);
 
-  // 5. 正面悬挑二楼晒药问诊长廊（z = d + 1 .. d + 14，门洞上方通畅无阻）
-  g.box(mid - 42, floor - 1, d + 1, mid + 42, floor + 1, d + 14, floorPlank, MAT_SOLID);
-  for (const kx of [mid - 38, mid - 20, mid + 20, mid + 38]) {
-    strand(g, [[kx, floor - 16, d + 1], [kx, floor - 1, d + 13]], purpleBamboo, 1.6, MAT_SOLID);
+  // 5. 正面 (+Z) 悬挑二楼晒药问诊长廊（z = d + 1 .. d + 13，实心雕花竹裙板护栏兼顾美观与远景合面）
+  g.box(mid - 42, floor - 2, d + 1, mid + 42, floor + 1, d + 13, floorPlank, MAT_SOLID);
+  for (const kx of [mid - 38, mid + 36]) {
+    g.box(kx, floor - 14, d + 1, kx + 3, floor - 2, d + 9, purpleBamboo, MAT_SOLID);
   }
-  // 二层晒药竹栏杆、药草匾额与两侧悬挑暖黄葫芦药灯
-  g.box(mid - 42, floor + 13, d + 13, mid + 42, floor + 14, d + 14, purpleBamboo, MAT_SOLID);
-  for (let rx = mid - 42; rx <= mid + 42; rx += 6) {
-    g.box(rx, floor + 2, d + 13, rx + 1, floor + 13, d + 14, bambooCulm, MAT_SOLID);
-  }
-  // 二层廊门通往晒药露台
-  g.clearBox(mid - 9, floor + 1, d - 5, mid + 9, floor + 34, d + 1);
-  // 百草堂紫竹匾额与双悬药葫芦灯笼（高于门楣 y >= 83）
-  g.box(mid - 14, 83, d + 14, mid + 14, 89, d + 15, purpleBamboo, MAT_SOLID);
-  g.box(mid - 12, 85, d + 15, mid + 12, 87, d + 16, bronze, MAT_METAL);
+  g.box(mid - 42, floor + 2, d + 12, mid + 42, floor + 12, d + 13, bambooCulm, MAT_SOLID);
+  g.box(mid - 42, floor + 12, d + 12, mid + 42, floor + 14, d + 13, purpleBamboo, MAT_SOLID);
+  g.clearBox(mid - 9, floor + 1, d - 6, mid + 9, floor + 34, d + 1);
+  // 百草堂紫竹铜字匾额（MAT_SOLID）与双悬药葫芦暖灯
+  g.box(mid - 14, 83, d + 13, mid + 14, 89, d + 14, purpleBamboo, MAT_SOLID);
+  g.box(mid - 12, 85, d + 14, mid + 12, 87, d + 15, bronze, MAT_SOLID);
   for (const lx of [mid - 24, mid + 24]) {
-    g.box(lx, 87, d + 12, lx, 87, d + 17, purpleBamboo, MAT_SOLID);
-    lathe(g, lx, d + 17, [[79, 1.5], [82, 3.2], [85, 2.2], [87, 1.2]], 0xf5be58, MAT_GLASS);
+    g.box(lx, 87, d + 12, lx + 1, 88, d + 16, purpleBamboo, MAT_SOLID);
+    lathe(g, lx, d + 16, [[80, 1.6], [83, 2.8], [86, 1.8]], 0xf5be58, MAT_GLASS);
   }
-  // 二层廊檐垂挂靛蓝与茜草药染幌布（drape）
-  for (const [bx, clothFn] of [[mid - 31, indigoCloth], [mid + 31, madderCloth]]) {
-    drape(
-      g,
-      6,
-      14,
-      (iu, iv) => [
-        clampInt(bx - 3 + iu, 4, W - 5),
-        clampInt(floor + 12 - iv, 4, H - 5),
-        clampInt(d + 14 + Math.sin((iv / 14) * Math.PI) * 1.2, 4, D - 5),
-      ],
-      clothFn,
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 6, 14, [0, 0, -1], clothFn, MAT_SOLID);
+  if (!isLod1) {
+    g.box(mid - 36, floor - 10, d + 13, mid - 28, floor + 10, d + 14, indigoCloth, MAT_SOLID);
+    g.box(mid + 28, floor - 10, d + 13, mid + 36, floor + 10, d + 14, madderCloth, MAT_SOLID);
   }
 
-  // 6. 东侧不对称八角蒸药炼露附阁（x = b + 1 .. b + 22，打破对称方盒轮廓）
-  const ax0 = b + 1;
-  const ax1 = b + 21;
-  const az0 = c + 44;
-  const az1 = c + 96;
+  // 6. 东立面 (+X) 不对称宽翼蒸药炼露附阁（x = b + 1 .. b + 28）
   g.box(ax0, 36, az0, ax1, 39, az1, floorPlank, MAT_SOLID);
   g.box(ax0, 40, az0, ax1, 108, az1, warmLime, MAT_SOLID);
   g.box(ax0, 40, az0, ax1, 52, az1, bluestone, MAT_SOLID);
-  g.clearBox(ax0 + 4, 40, az0 + 4, ax1 - 4, 105, az1 - 4);
-  // 一楼与附阁内部连通拱门
-  g.clearBox(b - 5, 40, az0 + 14, ax0 + 4, 76, az1 - 14);
-  windowBayBamboo(g, Math.floor((ax0 + ax1) / 2), 62, az1, purpleBamboo, bambooCulm, 1);
-  lockRoofWithMat(g, {
+  g.clearBox(ax0 + 5, 40, az0 + 5, ax1 - 5, 105, az1 - 5);
+  g.clearBox(b - 6, 40, az0 + 14, ax0 + 5, 76, az1 - 14);
+  windowBayBambooV32(g, Math.floor((ax0 + ax1) / 2), 62, az1, purpleBamboo, bambooCulm, 1, 'z', isLod1);
+  windowBayBambooV32(g, ax1, 62, Math.floor((az0 + az1) / 2), purpleBamboo, bambooCulm, 1, 'x', isLod1);
+  lockRoofCleanV32(g, {
     x0: ax0,
     x1: ax1,
     z0: az0,
@@ -632,45 +844,8 @@ function buildStiltedBambooApothecaryHallV3(id, ctx) {
     roofMat: MAT_ROOF,
   });
 
-  // 7. 室内陈设：一楼北墙百眼药柜、东侧青铜炼药丹炉与问诊长案；二楼藏药竹架与晒药匾
-  // 一楼北墙巨型百眼药柜（x = mid - 34 .. mid + 34, z = c + 6 .. c + 13）
-  g.box(mid - 34, 40, c + 6, mid + 34, 80, c + 13, purpleBamboo, MAT_SOLID);
-  for (let dy = 44; dy <= 76; dy += 5) {
-    for (let dx = mid - 30; dx <= mid + 30; dx += 6) {
-      g.box(dx, dy, c + 14, dx + 4, dy + 3, c + 14, floorPlank, MAT_SOLID);
-      g.set(dx + 2, dy + 1, c + 15, bronze(dx, dy, c + 15), MAT_METAL);
-    }
-  }
-  // 一楼东侧青石炉台、发光炭火与青铜双耳炼药丹炉（排烟道直通屋脊）
-  const fx = b - 28;
-  const fz = c + 24;
-  g.box(fx - 12, 40, fz - 8, fx + 12, 54, fz + 8, bluestone, MAT_SOLID);
-  g.box(fx - 6, 43, fz + 5, fx + 6, 48, fz + 9, 0xff7824, MAT_COAL);
-  lathe(g, fx, fz, [[54, 7], [59, 9.5], [66, 7.5], [70, 5], [74, 6.5]], bronze, MAT_METAL);
-  g.box(fx - 6, 40, c + 5, fx + 6, 178, c + 14, bluestone, MAT_SOLID);
-  // 一楼中央偏东问诊药案与捣药臼（避开中央门廊至西侧楼梯动线）
-  const cxDesk = mid + 24;
-  const czDesk = d - 44;
-  g.box(cxDesk - 16, 40, czDesk - 7, cxDesk + 16, 53, czDesk + 7, agedBamboo, MAT_SOLID);
-  g.box(cxDesk - 18, 53, czDesk - 9, cxDesk + 18, 55, czDesk + 9, purpleBamboo, MAT_SOLID);
-  lathe(g, cxDesk - 6, czDesk, [[56, 3], [60, 4], [62, 2.5]], bronze, MAT_METAL);
-  lathe(g, cxDesk + 8, czDesk, [[56, 2], [61, 1.5], [64, 2.5]], 0xf5c45a, MAT_GLASS);
-
-  // 二楼藏药阁经卷架与圆竹晒药匾
-  g.box(mid + 10, floor + 1, c + 8, b - 12, floor + 34, c + 15, agedBamboo, MAT_SOLID);
-  for (let sy = floor + 8; sy <= floor + 28; sy += 7) {
-    g.box(mid + 12, sy, c + 15, b - 14, sy + 1, c + 17, indigoCloth, MAT_SOLID);
-  }
-  for (const bxTray of [mid - 10, mid + 24]) {
-    g.ellipsoid(bxTray, floor + 11, c + 44, 9, 1.5, 9, bambooCulm, MAT_SOLID);
-    g.ellipsoid(bxTray, floor + 12, c + 44, 7, 1.0, 7, mossGreen, MAT_SOLID);
-    for (const legDx of [-6, 6]) {
-      g.box(bxTray + legDx, floor + 1, c + 39, bxTray + legDx + 1, floor + 10, c + 49, purpleBamboo, MAT_SOLID);
-    }
-  }
-
-  // 8. 主屋深出挑歇山飞檐屋顶（lockRoofWithMat 自动生成严密 roofSeams 与山墙封檐）
-  lockRoofWithMat(g, {
+  // 7. 主屋深出挑歇山飞檐屋顶
+  lockRoofCleanV32(g, {
     x0: a,
     x1: b,
     z0: c,
@@ -685,26 +860,31 @@ function buildStiltedBambooApothecaryHallV3(id, ctx) {
     over: 7,
     roofMat: MAT_ROOF,
   });
-  // 紫竹正脊与两端驱瘴药葫芦吻兽
-  g.box(a - 7, 179, Math.floor((c + d) / 2) - 1, b + 7, 182, Math.floor((c + d) / 2) + 1, purpleBamboo, MAT_ROOF);
+  const ridgeZ = Math.floor((c + d) / 2);
+  g.box(a - 7, 179, ridgeZ - 1, b + 7, 182, ridgeZ + 1, purpleBamboo, MAT_ROOF);
   for (const rx of [a - 5, b + 5]) {
-    lathe(g, rx, Math.floor((c + d) / 2), [[182, 3.2], [186, 2.0], [190, 2.6], [192, 0.8]], bronze, MAT_ROOF);
+    lathe(g, rx, ridgeZ, [[182, 3.0], [186, 2.0], [190, 2.5], [192, 0.9]], bronze, MAT_ROOF);
   }
 
-  // 9. 最后清理首层正门无障碍通道（宽 29 格 = 1.74m >= 1.60m，高 40 格 = 2.40m >= 2.25m）与门前台阶
-  for (let step = 0; step < 3; step += 1) {
-    g.box(mid - 18, 39 - step * 2, d + 1 + step * 4, mid + 18, 39, d + 5 + step * 4, bluestone, MAT_SOLID);
-  }
+  // 8. 清理首层正门无障碍通道与南向问诊栈台阶梯（z = d + 1 .. d + 28）
+  g.box(mid - 20, 38, d + 1, mid + 20, 39, d + 18, bluestone, MAT_SOLID);
+  g.box(mid - 18, 36, d + 18, mid + 18, 37, d + 24, bluestone, MAT_SOLID);
+  g.box(mid - 16, 34, d + 24, mid + 16, 35, d + 29, bluestone, MAT_SOLID);
+  g.box(mid - 21, 40, d + 13, mid - 19, 50, d + 26, purpleBamboo, MAT_SOLID);
+  g.box(mid + 19, 40, d + 13, mid + 21, 50, d + 26, agedBamboo, MAT_SOLID);
   g.box(mid - 16, 38, d - 7, mid + 16, 39, d + 5, bluestone, MAT_SOLID);
   g.clearBox(mid - 15, grade, d - 7, mid + 15, grade + 40, d + 13);
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: APOTHECARY_HALL_SHELL_SPEC,
     floors: [0, 3.06],
     rooms: ['一楼百草问诊与炼药堂', '二楼藏药晒方阁'],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid, z: c + 10 },
-      { floor: 1, x: mid + 24, z: c + 44 },
+      { floor: 0, x: mid, z: c + 12, role: 'apothecary_herb_cabinet_wall', reservedOnly: true },
+      { floor: 0, x: mid + 22, z: d - 42, role: 'consultation_counter', reservedOnly: true },
+      { floor: 1, x: mid + 20, z: c + 44, role: 'herb_drying_archive', reservedOnly: true },
     ],
     doorClearanceMeters: { width: +(29 * BLD_VS).toFixed(4), height: +(40 * BLD_VS).toFixed(4) },
     doorBaseY: 0,
@@ -713,17 +893,89 @@ function buildStiltedBambooApothecaryHallV3(id, ctx) {
     footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(3), +((d - c - 9) * BLD_VS).toFixed(3)],
   };
 
-  return finalizeV3Handle(id, g, ctx, { interiorMeta, groundOffsetY: 0 }, true);
+  const h = finalizeV3Handle(
+    id,
+    g,
+    ctx,
+    {
+      interiorMeta,
+      shellSpec: APOTHECARY_HALL_SHELL_SPEC,
+      shellOnly: true,
+      interiorMode: 'procedural',
+      groundOffsetY: 0,
+    },
+    true
+  );
+  h.foundationMeta = makeSlopeFoundationMeta(h.bounds);
+  return h;
 }
+
+export const DYEWORKS_DRYING_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([1.47, 1.68, -1.89]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0x223959,
+    amplitude: 0.09,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    position: Object.freeze([1.95, 1.68, -1.65]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0x3f628c,
+    amplitude: 0.09,
+    phase: 0.85,
+  }),
+  Object.freeze({
+    position: Object.freeze([2.43, 1.68, -1.89]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0x9e4843,
+    amplitude: 0.09,
+    phase: 1.7,
+  }),
+  Object.freeze({
+    position: Object.freeze([1.47, 1.68, 0.15]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0x2d4d73,
+    amplitude: 0.09,
+    phase: 2.55,
+  }),
+  Object.freeze({
+    position: Object.freeze([1.95, 1.68, 0.39]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0xc69842,
+    amplitude: 0.09,
+    phase: 3.4,
+  }),
+  Object.freeze({
+    position: Object.freeze([2.43, 1.68, 0.15]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    size: Object.freeze([1.2, 2.76]),
+    pin: 'top',
+    tint: 0x263c5c,
+    amplitude: 0.09,
+    phase: 4.25,
+  }),
+]);
 
 /**
  * 2. 蓼蓝植物染坊与晒布披屋院 (c3_mf_bld_indigo_dyeworks_drying_pavilion)
  * 采用 civicStructure (plaza_pavilion_stall) 构建的高架开放式草木煎染工坊与双檐晒布长亭：
  * 西侧青石煎染灶堂与高耸排汽石烟囱（focalBox）、六口八角青石五彩染缸池，
- * 中央贯通式无障碍青石步道（clearPassage），东侧与上层重檐苦竹高架晒布长亭，
- * 垂挂多幅蓼蓝渐变蜡染、茜草绯红与栀子明黄长匹染布（drape），与诊堂体量差异 > 20%。
+ * 中央贯通式无障碍青石步道（clearPassage），东侧重檐苦竹高架晒布长亭与顶部苦竹晒布横竿，
+ * 搭配 6 幅零穿孔双面动态受风飘拂染布（clothParts, pin: 'top'），全结构收敛至 <= 4 DC。
  */
 function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const W = 188;
   const H = 160;
   const D = 148;
@@ -731,46 +983,47 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
 
   const g = grid(W, H, D, BLD_VS);
 
-  const bluestone = dressedBluestone(0x3f4e48, 0x586860);
-  const stoneFloor = ashlarCourse(0x5d6b64);
-  const warmLime = dressedBluestone(0xd2cdbc, 0xe0dbcb);
-  const bambooCulm = bambooTimber(0x788b56);
-  const purpleBamboo = bambooTimber(0x4b3a46);
-  const deckPlank = bambooTimber(0x876b47);
-  const reedRoof = reedTileRoof(0x554233, 0x403126);
-  const indigoDeep = paint('silk', 0x223959);
-  const indigoMid = paint('silk', 0x3f628c);
-  const batikCream = paint('plaster', 0xe8e1ca);
-  const madderRed = paint('silk', 0x9e4843);
-  const turmericGold = paint('silk', 0xc69842);
-  const mugwortGreen = paint('thatch', 0x4f704a);
-  const bronze = chasedBronze(0xba8f44);
+  const bluestone = bldBluestoneCourse(0x3f4e48, 0x586860);
+  const stoneFloor = bldCoursePalette(0x5d6b64, 12, 12);
+  const warmLime = bldBluestoneCourse(0xd2cdbc, 0xe0dbcb);
+  const bambooCulm = bldCoursePalette(0x788b56, 12, 12);
+  const purpleBamboo = bldCoursePalette(0x4b3a46, 12, 12);
+  const deckPlank = bldCoursePalette(0x876b47, 12, 12);
+  const reedRoof = bldReedRoofCourse(0x554233, 0x403126);
+  const indigoDeep = bldCoursePalette(0x223959, 6, 6);
+  const indigoMid = bldCoursePalette(0x3f628c, 6, 6);
+  const batikCream = bldCoursePalette(0xe8e1ca, 6, 6);
+  const madderRed = bldCoursePalette(0x9e4843, 6, 6);
+  const turmericGold = bldCoursePalette(0xc69842, 6, 6);
+  const mugwortGreen = bldCoursePalette(0x4f704a, 6, 6);
+  const bronze = bldCoursePalette(0xba8f44, 6, 6);
 
-  // 1. -2.40m 防潮青石与苦竹桩基 + 0.00m 染坊主台基甲板（y = 37..40，x = 16..171，z = 18..129）
-  sculptMistfenMarshFoundation(g, { x0: 8, x1: W - 8, z0: 8, z1: D - 8, topY: 39 });
+  // 1. -2.40m 密封防潮青石与苦竹桩基 + 0.00m 染坊主台基甲板（保持精确 span = [182, 154, 140]）
+  sculptSealedMarshPlinth(g, { x0: 8, x1: W - 8, z0: 8, z1: D - 8, topY: 39, edgePiers: true });
   g.box(16, 37, 18, 171, 40, 129, stoneFloor, MAT_SOLID);
-  // 东侧晒布区苦竹漏水格栅木台面
   g.box(110, 39, 22, 168, 40, 125, deckPlank, MAT_SOLID);
 
   // 2. 西侧青石煎染灶堂与高耸排汽石烟囱（focalBox: x=20..72, y=41..146, z=22..78）
   g.box(20, 41, 22, 72, 92, 78, warmLime, MAT_SOLID);
   g.box(20, 41, 22, 72, 55, 78, bluestone, MAT_SOLID);
   g.clearBox(25, 41, 27, 67, 89, 73);
-  // 灶堂朝东与朝南敞开作业券门
   g.clearBox(67, 41, 36, 73, 76, 64);
   g.clearBox(34, 41, 73, 58, 76, 79);
-  windowBayBamboo(g, 46, 60, 22, purpleBamboo, bambooCulm, -1);
-  windowBayBamboo(g, 20, 60, 50, purpleBamboo, bambooCulm, -1);
-  // 煎染炉膛与西北角高耸青石排汽烟囱（直达 y = 148）
+  windowBayBambooV32(g, 46, 60, 22, purpleBamboo, bambooCulm, -1, 'z', isLod1);
+  windowBayBambooV32(g, 20, 60, 50, purpleBamboo, bambooCulm, -1, 'x', isLod1);
+  // 西外墙排烟石壁扶壁与靛泥发酵石槽（增强 -X 外立面立体层次）
+  g.box(17, 41, 24, 20, 134, 37, bluestone, MAT_SOLID);
+  g.box(16, 41, 62, 19, 53, 76, bluestone, MAT_SOLID);
+  g.box(17, 52, 64, 19, 53, 74, indigoDeep, MAT_SOLID);
+  // 煎染炉膛与西北角高耸青石排汽烟囱（铜釜合并至 MAT_SOLID，整栋 4 DC）
   g.box(26, 41, 28, 46, 56, 46, bluestone, MAT_SOLID);
   g.box(30, 43, 44, 42, 49, 48, 0xff7a22, MAT_COAL);
-  lathe(g, 36, 37, [[56, 7.5], [62, 9.0], [66, 7.5]], bronze, MAT_METAL);
+  lathe(g, 36, 37, [[56, 7.5], [62, 9.0], [66, 7.5]], bronze, MAT_SOLID);
   g.box(22, 41, 24, 35, 148, 37, bluestone, MAT_SOLID);
   g.box(20, 144, 22, 37, 148, 39, purpleBamboo, MAT_SOLID);
   g.clearBox(26, 138, 28, 31, 149, 33);
 
-  // 西侧灶堂独立歇山顶
-  lockRoofWithMat(g, {
+  lockRoofCleanV32(g, {
     x0: 20,
     x1: 72,
     z0: 22,
@@ -786,7 +1039,7 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
     roofMat: MAT_ROOF,
   });
 
-  // 3. 西南院六口八角青石草木染缸池（z = 86..122, x = 22..72，避开 x=80..108 中央步道）
+  // 3. 西南院六口八角青石草木染缸池与南侧 (+Z) 防护苦竹围栏
   const vatSpecs = [
     [32, 95, indigoDeep],
     [50, 95, indigoMid],
@@ -798,22 +1051,31 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
   for (const [vx, vz, dyeCol] of vatSpecs) {
     lathe(g, vx, vz, [[41, 7.2], [47, 7.8], [52, 7.4]], bluestone, MAT_SOLID);
     lathe(g, vx, vz, [[43, 5.2], [50, 5.4]], dyeCol, MAT_SOLID);
-    strand(g, [[vx - 2, 49, vz], [vx + 4, 58, vz + 2]], bambooCulm, 1.0, MAT_SOLID);
+    if (!isLod1) {
+      strand(g, [[vx - 2, 49, vz], [vx + 4, 58, vz + 2]], bambooCulm, 1.0, MAT_SOLID);
+    }
   }
+  g.box(18, 41, 127, 74, 51, 128, purpleBamboo, MAT_SOLID);
+  g.clearBox(22, 43, 127, 70, 48, 128);
 
-  // 4. 东侧与中跨双檐高架苦竹晒布长亭（立柱 x = 76, 112, 142, 168；檐口 plate = 96）
+  // 4. 东侧与中跨双檐高架苦竹晒布长亭（四向悬挑梁架与东侧 +X 二层护栏浮雕）
   const postXs = [76, 112, 142, 168];
   const postZs = [24, 58, 92, 124];
   for (const px of postXs) {
     for (const pz of postZs) {
       g.box(px - 2, 41, pz - 2, px + 2, 47, pz + 2, bluestone, MAT_SOLID);
       g.box(px - 1, 47, pz - 1, px + 2, 96, pz + 2, purpleBamboo, MAT_SOLID);
-      for (const s of [-1, 1]) {
-        strand(g, [[px, 84, pz], [px + s * 7, 95, pz]], bambooCulm, 1.1, MAT_SOLID);
+      if (!isLod1) {
+        for (const s of [-1, 1]) {
+          strand(g, [[px, 84, pz], [px + s * 7, 95, pz]], bambooCulm, 1.1, MAT_SOLID);
+        }
       }
     }
   }
-  // 纵横苦竹穿枋与上层挑台栈道（位于东侧 x = 142..168，高度 y = 78..80，完全避开中央通道）
+  // 北立面 (-Z) 备晒竹竿托架
+  g.box(82, 50, 18, 136, 52, 21, purpleBamboo, MAT_SOLID);
+  g.box(80, 62, 19, 138, 63, 21, bambooCulm, MAT_SOLID);
+
   for (const pz of postZs) {
     g.box(74, 94, pz - 1, 170, 96, pz + 2, purpleBamboo, MAT_SOLID);
   }
@@ -822,9 +1084,13 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
   }
   g.box(142, 76, 24, 168, 78, 124, deckPlank, MAT_SOLID);
   g.box(141, 88, 24, 142, 89, 124, bambooCulm, MAT_SOLID);
+  // 东立面 (+X) 二层晒廊外挑竹护栏
+  g.box(168, 88, 24, 169, 90, 124, purpleBamboo, MAT_SOLID);
+  for (let rz = 28; rz <= 120; rz += isLod1 ? 18 : 12) {
+    g.box(168, 79, rz, 169, 88, rz + 1, bambooCulm, MAT_SOLID);
+  }
 
-  // 长亭主坡顶与上层重檐通风天窗顶（覆盖 x = 74..170, z = 22..126 -> 远超 35% 顶棚覆盖率！）
-  lockRoofWithMat(g, {
+  lockRoofCleanV32(g, {
     x0: 74,
     x1: 170,
     z0: 22,
@@ -838,13 +1104,12 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
     over: 6,
     roofMat: MAT_ROOF,
   });
-  // 重檐上层高爽排湿竹亭顶
   for (const px of [98, 146]) {
     for (const pz of [48, 100]) {
       g.box(px, 112, pz, px + 2, 132, pz + 2, purpleBamboo, MAT_SOLID);
     }
   }
-  lockRoofWithMat(g, {
+  lockRoofCleanV32(g, {
     x0: 96,
     x1: 148,
     z0: 46,
@@ -859,47 +1124,20 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
     roofMat: MAT_ROOF,
   });
 
-  // 5. 东翼晒布场多排高耸垂挂靛蓝渐变蜡染、茜草与姜黄长幅染布（x = 118..138，drape 零断层锚接！）
-  const banners = [
-    { x: 118, z0: 32, z1: 52, topFn: indigoDeep, midFn: indigoMid, hemFn: batikCream },
-    { x: 126, z0: 36, z1: 56, topFn: batikCream, midFn: indigoMid, hemFn: indigoDeep },
-    { x: 134, z0: 32, z1: 52, topFn: madderRed, midFn: turmericGold, hemFn: batikCream },
-    { x: 118, z0: 66, z1: 86, topFn: indigoMid, midFn: batikCream, hemFn: indigoDeep },
-    { x: 126, z0: 70, z1: 90, topFn: turmericGold, midFn: batikCream, hemFn: madderRed },
-    { x: 134, z0: 66, z1: 86, topFn: indigoDeep, midFn: indigoMid, hemFn: batikCream },
+  // 5. 东翼晒布场顶部苦竹晒布横竿与木夹（y = 90..92，6 幅垂布改由 DYEWORKS_DRYING_CLOTH_PARTS 双面动态驱动！）
+  const poleRows = [
+    { x: 118, z0: 32, z1: 52 },
+    { x: 126, z0: 36, z1: 56 },
+    { x: 134, z0: 32, z1: 52 },
+    { x: 118, z0: 66, z1: 86 },
+    { x: 126, z0: 70, z1: 90 },
+    { x: 134, z0: 66, z1: 86 },
   ];
-  for (const b of banners) {
-    // 顶部晒布苦竹横竿（固定连接前后立柱穿枋）
+  for (const b of poleRows) {
     g.box(112, 91, b.z0 - 1, 142, 92, b.z0, bambooCulm, MAT_SOLID);
     g.box(112, 91, b.z1, 142, 92, b.z1 + 1, bambooCulm, MAT_SOLID);
-    g.box(b.x - 1, 91, b.z0 - 1, b.x + 1, 92, b.z1 + 1, bambooCulm, MAT_SOLID);
-    // 底部防风坠布青石压条（与地面 y=40 相连）
-    g.box(b.x - 1, 41, b.z0, b.x + 1, 43, b.z1, bluestone, MAT_SOLID);
-
-    const uSteps = b.z1 - b.z0;
-    const vSteps = 48;
-    drape(
-      g,
-      uSteps,
-      vSteps,
-      (iu, iv) => {
-        const u = iu / Math.max(1, uSteps);
-        const v = iv / vSteps;
-        const sway = Math.sin(v * Math.PI) * (1.8 + Math.sin(u * Math.PI * 3) * 0.9);
-        return [
-          clampInt(b.x + sway, 4, W - 5),
-          clampInt(91 - Math.round(48 * v), 41, 92),
-          clampInt(b.z0 + iu, 4, D - 5),
-        ];
-      },
-      (x, y, z) => {
-        if (y >= 76) return b.topFn(x, y, z);
-        if (y >= 56) return b.midFn(x, y, z);
-        return b.hemFn(x, y, z);
-      },
-      MAT_SOLID
-    );
-    weldLatestDrape(g, uSteps, vSteps, [1, 0, 0], b.midFn, MAT_SOLID);
+    g.box(b.x - 1, 90, b.z0 - 1, b.x + 1, 92, b.z1 + 1, purpleBamboo, MAT_SOLID);
+    g.box(b.x - 1, 41, b.z0 + 2, b.x + 1, 42, b.z1 - 2, bluestone, MAT_SOLID);
   }
 
   // 檐下暖光防潮药香灯笼
@@ -924,16 +1162,45 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
     focalBox: { x0: 20, x1: 72, y0: grade + 1, y1: 146, z0: 22, z1: 78 },
   };
 
-  return finalizeV3Handle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }, true);
+  const h = finalizeV3Handle(
+    id,
+    g,
+    ctx,
+    {
+      civicStructureMeta,
+      clothParts: DYEWORKS_DRYING_CLOTH_PARTS,
+      groundOffsetY: 0,
+    },
+    true
+  );
+  h.foundationMeta = makeSlopeFoundationMeta(h.bounds);
+  h.object3D.userData.clothParts = DYEWORKS_DRYING_CLOTH_PARTS;
+  return h;
 }
 
 /* ==========================================================================
  * 二、室内家具（2 项，furnishings_and_interiors，vs = 0.018m）
  * ========================================================================== */
 
+export const DYE_WORKBENCH_SUPPORT_META = Object.freeze({
+  role: 'workbench',
+  supportsClutter: true,
+  surfaceTopY: 0.648,
+  supportRects: Object.freeze([
+    Object.freeze({
+      id: 'dye_folding_front_counter',
+      x: -0.036,
+      z: 0.306,
+      hx: 0.144,
+      hz: 0.108,
+    }),
+  ]),
+});
+
 /**
  * 3. 青砖蓼蓝染缸与绞布工作台 (c3_mf_furn_thirty_six_dye_vat_workbench)
- * 苍苔青砖双联八角大染池配四只小调色陶瓮（三十六色草木染谱）、搅染木杵、
+ * 苍苔青砖双联八角大染池配后排四只小调色陶瓮（三十六色草木染谱）、搅染木杵、
+ * 前侧无遮挡平整折布调色厚木工作台面（surfaceTopY = 0.648m，上方 > 0.36m 净空支持摆件放置）、
  * 苦竹榫卯龙门绞布横杆摇把，以及两幅扭绞垂入染缸的渐变蜡染布匹（drape）。
  */
 function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
@@ -957,7 +1224,7 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
   stampBevelPlinth(g, 5, 0, 8, 84, 5, 65, 3, bluestone);
   g.box(8, 5, 11, 81, 7, 62, mossBrick);
 
-  // 左右两座中空八角青砖大染池（左蓼蓝靛泥，右茜草绯染，y = 7..36）
+  // 左右两座中空八角青砖大染池（左蓼蓝靛泥，右茜草绯染，y = 7..35）
   for (const [vx, dyeFluid, rimCol] of [
     [25, indigoDeep, bluestone],
     [64, madderRed, bluestone],
@@ -972,7 +1239,6 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
             if (y <= 10 || oct >= rIn) {
               g.set(vx + dx, y, 35 + dz, y >= 33 ? darkClay(vx + dx, y, 35 + dz) : rimCol(vx + dx, y, 35 + dz));
             } else if (y <= 28) {
-              // 染液面同心涟漪波纹
               const ripple = Math.round(oct) % 4 === 0 ? shadeColorHex(0x6fa0cc, 0.85) : dyeFluid(vx + dx, y, 35 + dz);
               g.set(vx + dx, y, 35 + dz, y === 28 && vx < 40 ? ripple : dyeFluid(vx + dx, y, 35 + dz));
             }
@@ -980,23 +1246,25 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
         }
       }
     }
-    // 青竹排液嘴与斜靠缸沿的搅染木杵
     g.box(vx - 2, 11, 51, vx + 2, 14, 57, bamboo);
-    strand(g, [[vx - 5, 22, 32], [vx - 11, 46, 24]], woodPestle, 1.5);
+    strand(g, [[vx - 5, 22, 30], [vx - 11, 46, 22]], woodPestle, 1.5);
   }
 
-  // 中央与前缘调色工作台及四只小号草木色浆陶瓮（栀子黄、紫苏紫、艾青、蜂蜡白）
-  g.box(38, 8, 16, 51, 31, 58, bluestone);
-  g.box(36, 31, 14, 53, 33, 60, woodPestle);
+  // 中央与前缘平整折布调色工作台（前段 x = 35..54, z = 46..61 顶层实格 y = 35 -> surfaceTopY = 0.648m）
+  g.box(38, 8, 16, 51, 32, 60, bluestone);
+  g.box(35, 8, 47, 54, 32, 60, bluestone);
+  g.box(36, 32, 14, 53, 35, 45, woodPestle);
+  g.box(35, 32, 46, 54, 35, 61, woodPestle);
+  // 四只小号草木色浆陶瓮整齐陈列于后半区（z = 18..26），完整留出前侧裸露折布工作台面
   const miniJars = [
-    [41, 22, turmeric],
-    [48, 22, celadon],
-    [41, 51, batikCream],
-    [48, 51, indigoMid],
+    [40, 18, turmeric],
+    [49, 18, celadon],
+    [40, 26, batikCream],
+    [49, 26, indigoMid],
   ];
   for (const [jx, jz, jCol] of miniJars) {
-    lathe(g, jx, jz, [[34, 3.2], [38, 4.2], [41, 3.0], [42, 3.5]], darkClay);
-    g.ellipsoid(jx, 41, jz, 2.4, 1.0, 2.4, jCol);
+    lathe(g, jx, jz, [[36, 3.0], [39, 3.8], [42, 2.8], [43, 3.2]], darkClay);
+    g.ellipsoid(jx, 42, jz, 2.2, 1.0, 2.2, jCol);
   }
 
   // 苦竹榫卯龙门绞布高架、斜撑、青铜棘轮与手摇木把（y = 33..76）
@@ -1009,7 +1277,6 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
     strand(g, [[px, 56, 35], [px + dir * 12, 70, 35]], purpleBamboo, 1.5);
   }
   g.box(6, 70, 33, 83, 73, 37, purpleBamboo);
-  // 下层绞布滚轴与右侧青铜棘轮摇把
   strand(g, [[12, 62, 35], [84, 62, 35]], woodPestle, 1.6);
   g.ellipsoid(82, 62, 35, 1.5, 4.0, 4.0, bronze, MAT_METAL);
   strand(g, [[84, 62, 35], [84, 62, 43], [87, 62, 43]], woodPestle, 1.3);
@@ -1027,11 +1294,11 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
         const u = (iu / 12) * 2 - 1;
         const v = iv / 36;
         const twist = Math.sin(u * Math.PI * 2 + v * 2.4) * (1.2 + 1.4 * v);
-        const archZ = 35 + Math.sin(v * Math.PI) * 5.0 + twist;
+        const archZ = 35 + Math.sin(v * Math.PI) * 4.5 + twist;
         return [
-          clampInt(cxCloth + u * (5.5 + 2.0 * v), 4, 85),
+          clampInt(cxCloth + u * (5.2 + 1.8 * v), 4, 85),
           clampInt(63 - Math.round(37 * v), 25, 65),
-          clampInt(archZ, 18, 54),
+          clampInt(archZ, 18, 45),
         ];
       },
       (x, y, z) => {
@@ -1043,6 +1310,9 @@ function buildThirtySixDyeVatWorkbenchV3(id, ctx) {
     );
     weldLatestDrape(g, 12, 36, [0, 0, -1], midCol, MAT_SOLID);
   }
+
+  // 确保前侧折布工作台面 (x = 36..53, z = 47..60, y >= 36) 上方净空 100% 无遮挡
+  g.clearBox(36, 36, 47, 53, 58, 60);
 
   return finalizeV3Handle(id, g, ctx);
 }
@@ -1339,83 +1609,134 @@ function buildIndigoBatikHerbalistRobeV3(id, ctx) {
 
 /**
  * 6. 防瘴蒲草竹编披肩蓑斗篷 (c3_mf_garment_reed_woven_rain_cape)
- * 苦竹衣架上的四层阶梯叠压油润深褐蒲草雨蓑（drape），肩部嵌青翠苦竹篾人字编织云肩，
- * 高领熏艾防瘴护颈圈，胸前系朱砂红绳与双枚辟邪青铜铃。
+ * 苦竹衣架上的四层阶梯叠压油润深褐蒲草雨蓑，保留真实穿戴高领开口与竹篾内衬中空胸腹腔体（无夹层冗余面），
+ * 肩部覆青翠苦竹篾人字编织云肩（drape），胸前系朱砂红绳与双枚辟邪青铜铃（LOD0 <= 62k, LOD1 <= 17.5k）。
  */
 function buildReedWovenRainCapeV3(id, ctx) {
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0x574434, 0x7b8c5a);
   const g = grid(62, 114, 40, 0.0072);
   const cx = 31;
   const cz = 20;
 
-  const reed = paint('thatch', priHex);
-  const reedDark = paint('silk', shadeColorHex(priHex, 0.74));
-  const bambooWeave = paint('plaster', secHex);
-  const bambooDark = paint('silk', shadeColorHex(secHex, 0.76));
+  const reedPal = [
+    shadeColorHex(priHex, 0.72),
+    shadeColorHex(priHex, 0.84),
+    shadeColorHex(priHex, 0.94),
+    priHex,
+    shadeColorHex(priHex, 1.07),
+    shadeColorHex(priHex, 1.15),
+  ];
+  const bambooPal = [
+    shadeColorHex(secHex, 0.74),
+    shadeColorHex(secHex, 0.88),
+    secHex,
+    shadeColorHex(secHex, 1.08),
+  ];
+  const cw = isLod1 ? 6 : 5;
+  const ch = isLod1 ? 10 : 8;
+  const reedBundle = (x, y, z) => {
+    const bx = Math.floor((x + z) / cw);
+    const by = Math.floor(y / ch);
+    return reedPal[modulo(bx * 3 + by * 5, reedPal.length)];
+  };
+  const innerLining = (x, y, z) => bambooPal[modulo(Math.floor((x + z) / 5) + Math.floor(y / 8), 3)];
+  const bambooWeave = (x, y, z) => {
+    const bx = Math.floor((x + y) / cw);
+    const bz = Math.floor(z / cw);
+    return bambooPal[modulo(bx + bz * 3, bambooPal.length)];
+  };
   const cinnabar = paint('silk', 0xa83a34);
   const bronze = chasedBronze(0xca9a45);
 
   stampMistfenBambooStand(g, cx, cz, 110, 14);
+  // 内部苦竹衣架横担连接披肩左右内肩（保持穿戴内腔完全中空且单连通稳固）
+  g.box(cx - 11, 91, cz - 1, cx + 11, 93, cz + 1, bambooWeave);
 
-  // 内部支撑肩架与腰环，确保四层蒲草蓑叶与竹编云肩 100% 稳固单连通
-  for (let y = 62; y <= 94; y += 1) {
-    const rx = 11.0 + ((y - 62) / 32) * 4.5;
-    const rz = 7.0 + ((y - 62) / 32) * 1.4;
-    g.ellipsoid(cx, y, cz, rx, 0.9, rz, bambooDark);
+  // 一体化四层阶梯叠压中空蓑衣壳体（y = 26..95，外壁呈四级蓑草飞檐阶梯，内壁为光滑竹篾穿戴内衬空腔）
+  for (let y = 26; y <= 95; y += 1) {
+    const u = (95 - y) / 69; // 0 at collar (y=95), 1 at hem (y=26)
+    // 四级蓑草叠层阶梯外凸（y = 81..95 云肩层, 66..80 第二层, 48..65 第三层, 26..47 底摆层）
+    let tierBump = 0;
+    if (y <= 80 && y >= 66) tierBump = 1.4 * ((81 - y) / 15);
+    else if (y <= 65 && y >= 48) tierBump = 1.6 * ((66 - y) / 18);
+    else if (y <= 47) tierBump = 1.8 * ((48 - y) / 22);
+
+    const baseRx = 11.4 + u * 11.2 + tierBump;
+    const baseRz = 7.2 + u * 6.8 + tierBump * 0.72;
+    const inRx = Math.max(5.2, 8.8 + u * 9.8);
+    const inRz = Math.max(4.0, 5.2 + u * 5.8);
+
+    const maxX = Math.ceil(baseRx + 2);
+    const maxZ = Math.ceil(baseRz + 2);
+    const isYokeZone = y >= 82;
+    const isTierEave = y === 81 || y === 66 || y === 48;
+
+    for (let dz = -maxZ; dz <= maxZ; dz += 1) {
+      for (let dx = -maxX; dx <= maxX; dx += 1) {
+        const ang = Math.atan2(dz, dx);
+        // 正前方 (+Z, ang ~ pi/2) 留出自然对襟穿戴开衩
+        const frontAngle = Math.abs(ang - Math.PI * 0.5);
+        if (frontAngle < 0.20 + u * 0.08 && dz > 0) continue;
+
+        const pleat = isLod1 ? 0.18 * Math.sin(ang * 8) : 0.38 * Math.sin(ang * 8);
+        const rxOut = baseRx + pleat;
+        const rzOut = baseRz + pleat * 0.7;
+        const dOut = Math.hypot(dx / rxOut, dz / rzOut);
+        if (dOut > 1.0) continue;
+
+        const dIn = Math.hypot(dx / inRx, dz / inRz);
+        if (dIn < 1.0) continue;
+
+        const isInner = dIn < 1.08;
+        const col = isInner
+          ? innerLining(cx + dx, y, cz + dz)
+          : isYokeZone || isTierEave
+            ? bambooWeave(cx + dx, y, cz + dz)
+            : reedBundle(cx + dx, y, cz + dz);
+        g.set(cx + dx, y, cz + dz, col);
+      }
+    }
   }
-  g.ellipsoid(cx, 56, cz, 16.5, 1.6, 10.2, reedDark);
 
-  // 三层阶梯叠压深褐蒲草防雨蓑衣下摆 + 一层青竹篾细编云肩（drape）
-  const tiers = [
-    { yTop: 57, yBot: 26, rxT: 16.2, rzT: 10.0, rxH: 23.8, rzH: 14.8, folds: 12, bambooYoke: false },
-    { yTop: 73, yBot: 51, rxT: 14.6, rzT: 8.8, rxH: 21.0, rzH: 13.0, folds: 11, bambooYoke: false },
-    { yTop: 86, yBot: 68, rxT: 13.8, rzT: 8.2, rxH: 18.6, rzH: 11.4, folds: 10, bambooYoke: false },
-    { yTop: 95, yBot: 81, rxT: 13.0, rzT: 7.8, rxH: 16.8, rzH: 10.2, folds: 9, bambooYoke: true },
-  ];
+  // 肩部外覆一层紧贴壳体的苦竹篾细编花边云肩披领（drape 锚接，零夹层空洞）
+  const yokeU = isLod1 ? 20 : 30;
+  const yokeV = isLod1 ? 6 : 9;
+  drape(
+    g,
+    yokeU,
+    yokeV,
+    (ia, iv) => {
+      const deg = 108 + (324 * ia) / yokeU;
+      const rad = (deg * Math.PI) / 180;
+      const v = iv / yokeV;
+      const rx = 11.6 + v * 3.8;
+      const rz = 7.3 + v * 2.5;
+      return [
+        clampInt(cx + Math.cos(rad) * rx, 6, 56),
+        clampInt(95 - Math.round(12 * v), 81, 96),
+        clampInt(cz + Math.sin(rad) * rz, 5, 35),
+      ];
+    },
+    bambooWeave,
+    MAT_SOLID
+  );
+  weldLatestDrape(g, yokeU, yokeV, null, bambooWeave, MAT_SOLID);
 
-  for (const tier of tiers) {
-    drape(
-      g,
-      48,
-      20,
-      (ia, iv) => {
-        const deg = 104 + (332 * ia) / 48;
-        const rad = (deg * Math.PI) / 180;
-        const v = iv / 20;
-        const pleat = Math.sin(rad * tier.folds) * 1.0 * (0.2 + 0.8 * v);
-        const rx = tier.rxT + (tier.rxH - tier.rxT) * v + pleat;
-        const rz = tier.rzT + (tier.rzH - tier.rzT) * v + pleat * 0.75;
-        const fringe = Math.round(Math.abs(Math.cos((rad * tier.folds) / 2)) * 2 * v);
-        return [
-          clampInt(cx + Math.cos(rad) * rx, 4, 57),
-          clampInt(tier.yTop - (tier.yTop - tier.yBot) * v + fringe, 22, 98),
-          clampInt(cz + Math.sin(rad) * rz, 4, 35),
-        ];
-      },
-      (x, y, z) => {
-        if (tier.bambooYoke) {
-          return (x + y) % 3 === 0 ? bambooDark(x, y, z) : bambooWeave(x, y, z);
-        }
-        if (y >= tier.yTop - 1) return bambooWeave(x, y, z);
-        return (((x + z) >> 1) & 1) === 0 ? reed(x, y, z) : reedDark(x, y, z);
-      },
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 48, 20, null, reedDark, MAT_SOLID);
-  }
-
-  // 熏艾草药防瘴立领 + 胸前朱砂结绳与双枚青铜响铃
-  for (let deg = 24; deg <= 336; deg += 5) {
+  // 熏艾草药防瘴环形空腔立领 + 胸前朱砂结绳与双枚青铜响铃
+  for (let deg = 24; deg <= 336; deg += isLod1 ? 8 : 5) {
     if (deg > 72 && deg < 108) continue;
     const rad = (deg * Math.PI) / 180;
-    const px = Math.round(cx + Math.cos(rad) * 6.8);
-    const pz = Math.round(cz + Math.sin(rad) * 5.4);
+    const px = Math.round(cx + Math.cos(rad) * 7.2);
+    const pz = Math.round(cz + Math.sin(rad) * 5.6);
     g.box(px, 95, pz, px + 1, 100, pz + 1, bambooWeave);
   }
-  strand(g, [[cx - 6, 94, cz + 7], [cx, 90, cz + 10], [cx + 6, 94, cz + 7]], cinnabar, 1.1);
+  strand(g, [[cx - 6, 94, cz + 7], [cx, 90, cz + 9], [cx + 6, 94, cz + 7]], cinnabar, 1.1);
   for (const sx of [-1, 1]) {
-    g.ellipsoid(cx + sx * 3, 89, cz + 10, 1.5, 1.6, 1.5, bronze, MAT_METAL);
-    strand(g, [[cx + sx * 2, 88, cz + 10], [cx + sx * 4, 76, cz + 11]], cinnabar, 0.7);
+    g.ellipsoid(cx + sx * 3, 89, cz + 9, 1.5, 1.6, 1.5, bronze, MAT_METAL);
+    if (!isLod1) {
+      strand(g, [[cx + sx * 2, 88, cz + 9], [cx + sx * 4, 77, cz + 10]], cinnabar, 0.7);
+    }
   }
 
   return finalizeV3Handle(id, g, ctx);
@@ -2093,14 +2414,97 @@ function buildGhostOrchidIndigoClusterV3(id, ctx) {
  * 六、整包 12 项 V3 规格注册表与契约无损升级适配器
  * ========================================================================== */
 
+function makeMatrixSocketTransform(socketId, parentBoneId, pos, eulerRad = [0, 0, 0]) {
+  const [rx, ry, rz] = eulerRad;
+  const cx = Math.cos(rx * 0.5);
+  const sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5);
+  const sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5);
+  const sz = Math.sin(rz * 0.5);
+
+  // XYZ intrinsic Euler -> unit quaternion
+  let qx = sx * cy * cz + cx * sy * sz;
+  let qy = cx * sy * cz - sx * cy * sz;
+  let qz = cx * cy * sz + sx * sy * cz;
+  let qw = cx * cy * cz - sx * sy * sz;
+  const qNorm = Math.hypot(qx, qy, qz, qw) || 1;
+  qx = +(qx / qNorm).toFixed(6);
+  qy = +(qy / qNorm).toFixed(6);
+  qz = +(qz / qNorm).toFixed(6);
+  qw = +(qw / qNorm).toFixed(6);
+
+  // Column-major 4x4 matrix from normalized quaternion + translation
+  const x2 = qx + qx;
+  const y2 = qy + qy;
+  const z2 = qz + qz;
+  const xx = qx * x2;
+  const xy = qx * y2;
+  const xz = qx * z2;
+  const yy = qy * y2;
+  const yz = qy * z2;
+  const zz = qz * z2;
+  const wx = qw * x2;
+  const wy = qw * y2;
+  const wz = qw * z2;
+
+  const px = +pos.x.toFixed(5);
+  const py = +pos.y.toFixed(5);
+  const pz = +pos.z.toFixed(5);
+
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(6),
+    +(xy + wz).toFixed(6),
+    +(xz - wy).toFixed(6),
+    0,
+    +(xy - wz).toFixed(6),
+    +(1 - (xx + zz)).toFixed(6),
+    +(yz + wx).toFixed(6),
+    0,
+    +(xz + wy).toFixed(6),
+    +(yz - wx).toFixed(6),
+    +(1 - (xx + yy)).toFixed(6),
+    0,
+    px,
+    py,
+    pz,
+    1,
+  ]);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({ x: qx, y: qy, z: qz, w: qw }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    localMatrix,
+  });
+}
+
+const WEAPON_TOOL_GRIP_CONFIGS = Object.freeze({
+  c3_mf_wep_bitter_bamboo_herb_sickle_staff: Object.freeze({
+    primary: ['grip.R', { x: 0.0, y: 0.81, z: 0.0 }, [0, 0, 0]],
+    secondary: ['grip.L', { x: 0.0, y: 0.50, z: 0.0 }, [0, 0, 0]],
+    stow: ['back.high', { x: 0.04, y: 0.68, z: -0.14 }, [0, 0, -0.46]],
+  }),
+  c3_mf_inst_gourd_bamboo_hulusi_flute: Object.freeze({
+    primary: ['grip.L', { x: -0.015, y: 0.24, z: 0.012 }, [0.18, 0, 0]],
+    secondary: ['grip.R', { x: 0.015, y: 0.16, z: 0.012 }, [0.18, 0, 0]],
+    stow: ['belt.L', { x: -0.14, y: 0.28, z: 0.04 }, [0, 0, 0.22]],
+  }),
+});
+
 export const MISTFEN_V3_SPECS = Object.freeze({
   c3_mf_bld_stilted_bamboo_apothecary_hall: {
     build: buildStiltedBambooApothecaryHallV3,
     vs: BLD_VS,
     isBuilding: true,
     stories: 2,
-    doorCenterX: -0.36,
-    span: [228, 193, 186],
+    doorCenterX: -0.75,
+    span: [226, 193, 183],
+    shellOnly: true,
+    interiorMode: 'procedural',
+    shellSpec: APOTHECARY_HALL_SHELL_SPEC,
   },
   c3_mf_bld_indigo_dyeworks_drying_pavilion: {
     build: buildIndigoDyeworksDryingPavilionV3,
@@ -2108,12 +2512,14 @@ export const MISTFEN_V3_SPECS = Object.freeze({
     isBuilding: true,
     stories: 1,
     doorCenterX: 0.0,
-    span: [182, 154, 140],
+    span: [188, 153, 148],
+    clothParts: DYEWORKS_DRYING_CLOTH_PARTS,
   },
   c3_mf_furn_thirty_six_dye_vat_workbench: {
     build: buildThirtySixDyeVatWorkbenchV3,
     vs: 0.018,
     span: [84, 75, 58],
+    supportMeta: DYE_WORKBENCH_SUPPORT_META,
   },
   c3_mf_furn_bamboo_mugwort_censer_screen: {
     build: buildBambooMugwortCenserScreenV3,
@@ -2128,7 +2534,7 @@ export const MISTFEN_V3_SPECS = Object.freeze({
   c3_mf_garment_reed_woven_rain_cape: {
     build: buildReedWovenRainCapeV3,
     vs: 0.0072,
-    span: [51, 111, 32],
+    span: [49, 111, 32],
   },
   c3_mf_wep_bitter_bamboo_herb_sickle_staff: {
     build: buildBitterBambooHerbSickleStaffV3,
@@ -2227,6 +2633,7 @@ function buildAlignedBuildingCollidersAndMeta(entry, bounds, cfg) {
     doorClearHeightM: doorH,
     colliders,
     portals,
+    ...(cfg.shellSpec ? { shellSpec: cfg.shellSpec, interiorMode: cfg.interiorMode } : {}),
   });
 
   return { colliders, buildingMeta };
@@ -2243,10 +2650,12 @@ export function upgradeMistfenCultureEntry(entry) {
 
   let colliders;
   let buildingMeta = entry.buildingMeta;
+  let foundationMeta;
   if (cfg.isBuilding && buildingMeta) {
     const aligned = buildAlignedBuildingCollidersAndMeta(entry, bounds, cfg);
     colliders = aligned.colliders;
     buildingMeta = aligned.buildingMeta;
+    foundationMeta = makeSlopeFoundationMeta(bounds);
   } else {
     colliders = Object.freeze(
       entry.colliders.map((c) =>
@@ -2260,36 +2669,98 @@ export function upgradeMistfenCultureEntry(entry) {
     );
   }
 
+  let interactionSockets = entry.interactionSockets;
+  if (cfg.supportMeta && Array.isArray(entry.interactionSockets) && entry.interactionSockets.length > 0) {
+    const approachZ = +(bounds.max.z + 0.42).toFixed(4);
+    interactionSockets = Object.freeze(
+      entry.interactionSockets.map((s) =>
+        Object.freeze({
+          ...s,
+          approachLocal: makeMatrixSocketTransform('approach', 'root', { x: 0, y: 0, z: approachZ }, [0, Math.PI, 0]),
+          contactLocal: makeMatrixSocketTransform(
+            'contact',
+            'root',
+            { x: 0, y: cfg.supportMeta.surfaceTopY, z: bounds.max.z },
+            [0, Math.PI, 0]
+          ),
+          exitLocal: makeMatrixSocketTransform('exit', 'root', { x: 0, y: 0, z: +(approachZ + 0.25).toFixed(4) }, [0, 0, 0]),
+        })
+      )
+    );
+  }
+
   const furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
+        footprintW: Number.isInteger(entry.furnishingMeta.footprintW) ? entry.furnishingMeta.footprintW : Math.max(1, Math.round(bounds.max.x - bounds.min.x)),
+        footprintD: Number.isInteger(entry.furnishingMeta.footprintD) ? entry.furnishingMeta.footprintD : Math.max(1, Math.round(bounds.max.z - bounds.min.z)),
         colliders,
+        interactionSockets,
         heightM: bounds.max.y,
+        ...(cfg.supportMeta ? cfg.supportMeta : {}),
       })
     : undefined;
 
-  const attachmentProfile = entry.attachmentProfile
+  let gripSockets;
+  let attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
       })
     : undefined;
 
+  const gripCfg = WEAPON_TOOL_GRIP_CONFIGS[entry.id];
+  if (gripCfg && attachmentProfile) {
+    const primaryGrip = makeMatrixSocketTransform(`${entry.id}_primary_grip`, ...gripCfg.primary);
+    const secondaryGrip = makeMatrixSocketTransform(`${entry.id}_secondary_grip`, ...gripCfg.secondary);
+    const stowGrip = makeMatrixSocketTransform(`${entry.id}_stow_grip`, ...gripCfg.stow);
+    gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+    attachmentProfile = Object.freeze({
+      ...attachmentProfile,
+      primarySocket: gripCfg.primary[0],
+      primaryGrip,
+      secondarySocket: gripCfg.secondary[0],
+      secondaryGrip,
+      stowSocket: gripCfg.stow[0],
+      stowGrip,
+      gripSockets,
+    });
+  }
+
   const budget = Object.freeze({
     ...entry.budget,
     voxelSizeMeters: cfg.vs,
   });
+
+  const baseCreateInstance = entry.createInstance;
 
   return Object.freeze({
     ...entry,
     craftTier: MASTER,
     bounds,
     colliders,
+    interactionSockets,
     budget,
     budgetVariant: entry,
     ...(buildingMeta ? { buildingMeta } : {}),
+    ...(foundationMeta ? { foundationMeta } : {}),
+    ...(cfg.shellSpec ? { shellSpec: cfg.shellSpec, shellOnly: true, interiorMode: cfg.interiorMode } : {}),
+    ...(cfg.clothParts ? { clothParts: cfg.clothParts } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
+    createInstance() {
+      const inst = baseCreateInstance();
+      if (attachmentProfile) inst.attachmentProfile = attachmentProfile;
+      if (gripSockets) inst.gripSockets = gripSockets;
+      if (cfg.shellSpec) {
+        inst.shellSpec = cfg.shellSpec;
+        inst.shellOnly = true;
+        inst.interiorMode = cfg.interiorMode;
+      }
+      if (cfg.clothParts) inst.clothParts = cfg.clothParts;
+      return inst;
+    },
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

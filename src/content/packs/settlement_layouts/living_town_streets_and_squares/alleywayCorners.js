@@ -358,7 +358,7 @@ export const ALLEYWAY_CORNER_SPECS = [
     nameEn: 'Copper-Cap Wooden Dovecote Stand',
     lore: '青石柱础托起带铜皮尖顶的多格木制鸽舍，踏板上撒着碎粟谷粒，清晨哨音响起便有信鸽振翅掠过屋脊。',
     category: 'furnishing',
-    functionalSlotType: 'pet_bed',
+    functionalSlotType: 'decor',
     baseClass: 'PlaceableInteriorFurnishingBase',
     voxelSize: 0.06,
     sx: 32, sy: 40, sz: 32,

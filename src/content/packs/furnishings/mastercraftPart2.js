@@ -481,11 +481,12 @@ function buildAlchemistAlembicRainbowVialsBench(id, ctx) {
     }
   }
 
-  // Front benchtop open alchemical scroll & mortar
-  g.box(54, 55, 31, 78, 56, 43, paper);
-  g.box(57, 56, 34, 74, 56, 35, ruby);
-  g.box(57, 56, 38, 72, 56, 39, iron);
-  lathe(g, 86, 36, [[55, 3], [59, 4]], brass);
+  // Front-right benchtop open alchemical scroll & mortar, leaving front-center x=30..60, z=36..46 bare
+  g.box(64, 55, 31, 82, 56, 43, paper);
+  g.box(67, 56, 34, 79, 56, 35, ruby);
+  g.box(67, 56, 38, 78, 56, 39, iron);
+  lathe(g, 89, 36, [[55, 3], [59, 4]], brass);
+  g.clearBox(29, 55, 35, 61, 76, 46);
 
   return finalizeGrid(id, g, ctx);
 }
@@ -504,13 +505,9 @@ function buildTailorDressformSilkBoltsTable(id, ctx) {
   const saffronSilk = paint('silk', 0xdca032);
   const plumSilk = paint('silk', 0x6f3878);
 
-  // Unified parquet atelier floor mat connecting cutting table & dressform cross-stand (y = 0..2)
-  for (let z = 6; z <= 82; z += 1) {
-    for (let x = 6; x <= 91; x += 1) {
-      const edge = x < 9 || x > 88 || z < 9 || z > 79;
-      g.box(x, 0, z, x, 1, z, edge ? walnut : honeyWood);
-    }
-  }
+  // Unified parquet atelier floor mat (2 merged boxes instead of 6,622 single-cell boxes!)
+  g.box(6, 0, 6, 91, 1, 82, walnut);
+  g.box(9, 0, 9, 88, 1, 79, honeyWood);
 
   // Left-rear Tailor Dressform Mannequin on turned cross-footed stand (center x = 22, z = 24, y = 2..102)
   g.box(11, 2, 23, 33, 5, 25, walnut);
@@ -570,15 +567,16 @@ function buildTailorDressformSilkBoltsTable(id, ctx) {
     return [40 + u, 53 - over * 2, Math.min(84, z)];
   }, (x, y, z) => (x % 9 === 0 ? saffronSilk(x, y, z) : tealSilk(x, y, z)));
 
-  // Tailor steel cutting shears, brass yardstick, pincushion & wooden thread-spool stand
-  g.box(74, 53, 33, 76, 53, 76, brass);
-  strand(g, [[79, 53, 52], [86, 53, 66]], steel, 0);
-  strand(g, [[85, 53, 52], [78, 53, 66]], steel, 0);
-  g.ellipsoid(82, 55, 40, 4, 3, 4, crimsonVelvet);
+  // Tailor steel cutting shears, brass yardstick, pincushion & spool stand grouped at rear, leaving front-right x=74..91, z=49..80 bare
+  g.box(70, 53, 31, 71, 53, 76, brass);
+  strand(g, [[75, 53, 30], [83, 53, 43]], steel, 0);
+  strand(g, [[82, 53, 30], [74, 53, 43]], steel, 0);
+  g.ellipsoid(87, 55, 36, 4, 3, 4, crimsonVelvet);
   g.box(38, 53, 31, 48, 66, 36, walnut);
   for (const [sx, sy, tone] of [[40, 58, crimsonVelvet], [45, 58, saffronSilk], [40, 63, plumSilk], [45, 63, tealSilk]]) {
     g.box(sx, sy, 36, sx + 2, sy + 3, 38, tone);
   }
+  g.clearBox(73, 53, 48, 91, 72, 80);
 
   return finalizeGrid(id, g, ctx);
 }
@@ -807,14 +805,15 @@ function buildApothecaryRafterHerbDryingFrame(id, ctx) {
   }
   g.box(4, 51, 4, 93, 54, 45, pine);
 
-  // Tabletop sorting tray, fresh herb sprigs, pruning shears & twine spool
-  g.box(16, 55, 14, 52, 57, 36, darkWood);
-  g.box(18, 56, 16, 50, 57, 34, linen);
-  g.ellipsoid(28, 58, 24, 6, 2, 4, sageHerb);
-  g.ellipsoid(41, 58, 26, 5, 2, 4, rosehip);
-  strand(g, [[62, 55, 20], [72, 55, 32]], iron, 0);
-  strand(g, [[70, 55, 20], [60, 55, 32]], iron, 0);
-  lathe(g, 80, 26, [[55, 3], [61, 3]], wicker);
+  // Tabletop sorting tray, fresh herb sprigs, pruning shears & twine spool at rear/left, leaving front-right x=55..85, z=28..43 bare
+  g.box(16, 55, 11, 51, 57, 33, darkWood);
+  g.box(18, 56, 13, 49, 57, 31, linen);
+  g.ellipsoid(28, 58, 21, 6, 2, 4, sageHerb);
+  g.ellipsoid(40, 58, 23, 5, 2, 4, rosehip);
+  strand(g, [[60, 55, 13], [70, 55, 23]], iron, 0);
+  strand(g, [[68, 55, 13], [58, 55, 23]], iron, 0);
+  lathe(g, 80, 18, [[55, 3], [61, 3]], wicker);
+  g.clearBox(54, 55, 27, 85, 76, 43);
 
   // Overhead lattice rafter frame (y = 114..125) suspending 9 inverted herb bundles & sachets
   g.box(4, 115, 6, 93, 119, 10, darkWood);
@@ -1012,6 +1011,7 @@ function buildKitchenHangingCopperPansHutch(id, ctx) {
       (x, y, z) => ((y + x) % 4 === 0 ? cobalt(x, y, z) : porcelain(x, y, z))
     );
   }
+  g.clearBox(47, 56, 11, 88, 78, 44);
 
   // Tall upper open hutch frame, mid porcelain shelf & top wrought-iron hanging pan rail (y = 56..120)
   g.box(6, 56, 5, 129, 117, 8, darkOak);
@@ -1183,9 +1183,10 @@ function buildGuildAbacusLedgerTellerCounter(id, ctx) {
     g.box(r, 61, 15, r, 61, 29, brass);
     g.set(r, 62, 18 + (r % 3), 0xf0c254);
   }
-  g.box(52, 59, 12, 82, 61, 31, crimson);
-  g.box(54, 61, 14, 66, 62, 29, paper);
-  g.box(68, 61, 14, 80, 62, 29, paper);
+  g.box(52, 59, 6, 82, 61, 23, crimson);
+  g.box(54, 61, 8, 66, 62, 21, paper);
+  g.box(68, 61, 8, 80, 62, 21, paper);
+  g.clearBox(52, 59, 25, 84, 77, 46);
   // Sealing-wax sticks, brass stamp & iron-bound gold-coin tray
   g.box(88, 59, 16, 98, 60, 20, crimson);
   lathe(g, 93, 26, [[59, 2], [65, 1], [67, 2]], brass);
@@ -1275,18 +1276,28 @@ function buildSmithyLeatherBellowsCoalForge(id, ctx) {
   return finalizeGrid(id, g, ctx);
 }
 
-// 31. Carved Four-Poster Emerald-Velvet Draped Double Bed with Foot Chest (bed_rest, 2x3, d >= 1.8m, drapes >= 4)
-function buildCarvedFourPosterDrapedBed(id, ctx) {
+// 31. Carved Four-Poster Emerald-Velvet Draped Double Bed with Foot Chest (bed_rest, 2x3, d >= 1.8m, drapes >= 4, LOD0 <= 92k)
+function buildCarvedFourPosterDrapedBed(id, ctx = {}) {
   const vs = 0.018;
   const g = grid(104, 128, 128, vs);
-  const darkWalnut = paint('timber', 0x472c1b);
-  const walnut = paint('timber', 0x6b4329);
-  const gold = paint('metal', 0xdca948);
-  const iron = paint('metal', 0x3d444e);
-  const emeraldVelvet = paint('silk', 0x1f5c47);
-  const creamSilk = paint('silk', 0xefe4ca);
-  const brocadeGold = paint('silk', 0xcfa043);
-  const mattress = paint('plaster', 0xf4ecda);
+  const rawDarkWalnut = paint('timber', 0x472c1b);
+  const rawWalnut = paint('timber', 0x6b4329);
+  const rawGold = paint('metal', 0xdca948);
+  const rawIron = paint('metal', 0x3d444e);
+  const rawEmerald = paint('silk', 0x1f5c47);
+  const rawCream = paint('silk', 0xefe4ca);
+  const rawBrocade = paint('silk', 0xcfa043);
+  const rawMattress = paint('plaster', 0xf4ecda);
+  const band = (fn, sx, sy, sz) => (x, y, z) =>
+    fn(Math.floor(x / sx) * sx, Math.floor(y / sy) * sy, Math.floor(z / sz) * sz);
+  const darkWalnut = band(rawDarkWalnut, 6, 6, 8);
+  const walnut = band(rawWalnut, 6, 6, 8);
+  const gold = band(rawGold, 6, 4, 6);
+  const iron = band(rawIron, 6, 6, 6);
+  const emeraldVelvet = band(rawEmerald, 5, 10, 6);
+  const creamSilk = band(rawCream, 8, 8, 10);
+  const brocadeGold = band(rawBrocade, 6, 8, 8);
+  const mattress = band(rawMattress, 8, 6, 10);
 
   // Carved walnut bedstead rails & Pierced Leaf-Scroll Headboard (x = 8..95, y = 7..22, z = 8..108)
   g.box(8, 7, 8, 95, 21, 108, darkWalnut);
@@ -1294,41 +1305,36 @@ function buildCarvedFourPosterDrapedBed(id, ctx) {
 
   for (let x = 8; x <= 95; x += 1) {
     const arch = Math.round(15 * Math.sin(((x - 8) * Math.PI) / 87));
-    g.box(x, 23, 8, x, 48 + arch, 12, darkWalnut);
-    if (x > 18 && x < 85 && x % 8 === 0) {
-      g.clearBox(x, 32, 8, x + 2, 40 + Math.round(arch * 0.5), 12);
+    g.box(x, 23, 8, x, 48 + arch, 12, rawDarkWalnut);
+    if (x > 22 && x < 81 && (x - 51) % 14 === 0) {
+      g.clearBox(x, 34, 8, x + 3, 41 + Math.round(arch * 0.35), 12);
     }
     g.box(x, 23, 105, x, 31 + Math.round(arch * 0.2), 108, darkWalnut);
   }
-  relief(g, 22, 28, 12, 59, 18, gold);
+  g.ellipsoid(51, 38, 13, 7, 4, 1, rawGold);
 
-  // Thick diamond-tufted mattress, twin bolster pillows & gold-brocade foot runner
+  // Channel-quilted feather mattress, twin embroidered bolster pillows & gold-brocade foot runner
   g.box(10, 24, 13, 93, 34, 104, mattress);
-  for (let i = 0; i < 6; i += 1) {
-    for (let j = 0; j < 6; j += 1) {
-      const qx = 18 + i * 13;
-      const qz = 30 + j * 12;
-      g.ellipsoid(qx, 34, qz, 5, 2, 5, (i + j) % 2 === 0 ? creamSilk : mattress);
-      g.set(qx, 36, qz, 0xd8a846);
-    }
+  for (const qz of [40, 58]) {
+    g.box(14, 34, qz, 89, 35, qz + 8, creamSilk);
   }
   for (const px of [31, 72]) {
-    g.ellipsoid(px, 38, 22, 16, 5, 8, creamSilk);
-    g.box(px - 12, 38, 22, px + 12, 40, 29, emeraldVelvet);
+    g.box(px - 15, 34, 17, px + 15, 40, 30, creamSilk);
+    g.box(px - 13, 40, 21, px + 13, 41, 28, emeraldVelvet);
   }
-  for (let z = 76; z <= 102; z += 1) {
-    g.box(9, 34, z, 94, 37, z, z % 8 === 0 ? gold : brocadeGold);
-  }
+  g.box(9, 34, 76, 94, 37, 102, brocadeGold);
+  g.box(9, 37, 81, 94, 38, 84, gold);
+  g.box(9, 37, 95, 94, 38, 98, gold);
 
-  // Integrated iron-strapped walnut foot blanket chest (z = 108..124 -> total Z = 124 * 0.018 = 2.23m >= 1.8m!)
+  // Integrated iron-strapped walnut foot blanket chest (z = 108..125 -> exact Z span 3..125 = 123 cells)
   g.box(16, 0, 108, 87, 19, 123, walnut);
   g.box(15, 19, 107, 88, 22, 124, darkWalnut);
   for (const sx of [22, 51, 80]) {
     g.box(sx, 1, 108, sx + 2, 22, 124, iron);
   }
-  g.box(49, 14, 124, 54, 19, 125, gold);
+  g.box(49, 14, 124, 54, 19, 125, rawGold);
 
-  // Four lathe-turned walnut corner posts (y = 0..125) & carved canopy tester cornice
+  // Four lathe-turned walnut corner posts (exact 98x126x123 span)
   for (const px of [8, 95]) {
     for (const pz of [8, 108]) {
       lathe(
@@ -1344,12 +1350,14 @@ function buildCarvedFourPosterDrapedBed(id, ctx) {
     }
   }
 
+  // Coffered canopy tester deck, arched cornice & emerald-velvet valances
+  g.box(8, 107, 8, 95, 111, 108, darkWalnut);
   for (const pz of [8, 108]) {
     for (let x = 8; x <= 95; x += 1) {
       const arch = Math.round(6 * Math.sin(((x - 8) * Math.PI) / 87));
       g.box(x, 106, pz - 2, x, 111 + arch, pz + 2, darkWalnut);
       g.box(x, 110 + arch, pz - 3, x, 112 + arch, pz + 3, gold);
-      const val = 100 + Math.round(4 * Math.abs(Math.sin(((x - 8) * Math.PI * 3) / 87)));
+      const val = 101 + (Math.floor((x - 8) / 15) % 2 === 0 ? 0 : 2);
       g.box(x, val, pz - 2, x, 106, pz + 2, emeraldVelvet);
     }
   }
@@ -1358,32 +1366,32 @@ function buildCarvedFourPosterDrapedBed(id, ctx) {
     g.box(px - 3, 109, 8, px + 3, 111, 108, gold);
   }
 
-  // 4 Emerald-velvet gold-trimmed corner curtains + 1 canopy ceiling silk liner (5 drapes >= 4!)
+  // 4 Emerald-velvet gold-trimmed corner curtains + 1 full-coverage vaulted canopy silk liner (5 drapes >= 4!)
   for (const px of [8, 95]) {
     for (const pz of [8, 108]) {
       const sx = px === 8 ? 1 : -1;
       const sz = pz === 8 ? 1 : -1;
       drape(
         g,
-        22,
-        80,
+        14,
+        78,
         (u, v) => [
-          px + sx * (2 + u * (0.34 + 0.56 * Math.pow((v - 48) / 48, 2))),
-          105 - v + Math.round(1.5 * Math.sin(u * 0.45)),
-          pz + sz * (3 + Math.round(2 * Math.cos(u * 0.6))),
+          px + sx * (2 + Math.round(u * (0.44 + 0.34 * Math.pow((v - 46) / 46, 2)))),
+          105 - v,
+          pz + sz * (3 + (u % 6 < 3 ? 0 : 1)),
         ],
-        (x, y, z) => (y % 18 === 0 ? brocadeGold(x, y, z) : emeraldVelvet(x, y, z))
+        (x, y, z) => (y >= 42 && y <= 45 ? brocadeGold(x, y, z) : emeraldVelvet(x, y, z))
       );
     }
   }
   drape(
     g,
-    87,
-    100,
+    81,
+    94,
     (u, v) => [
-      8 + u,
-      109 + Math.round(5 * Math.sin((Math.PI * u) / 87) - 4 * Math.sin((Math.PI * v) / 100)),
-      8 + v,
+      11 + u,
+      105 + Math.round(2 * Math.sin((Math.PI * u) / 81)),
+      11 + v,
     ],
     creamSilk
   );
@@ -1444,11 +1452,13 @@ function buildBakeryTieredPastryCoolingRack(id, ctx) {
     }
   }
 
-  // Tier 1 (y = 46): Four flour-dusted scored round sourdough boules
-  for (const bx of [21, 38, 55, 72]) {
-    g.ellipsoid(bx, 48, 21, 7, 5, 8, crust);
-    g.box(bx - 4, 52, 20, bx + 4, 53, 22, flour);
+  // Tier 1 (y = 45..46): Three sourdough boules on left/center slats + smooth solid pastry board on right (x=60..81, z=8..33)
+  g.box(60, 42, 8, 81, 45, 33, beech);
+  for (const bx of [19, 34, 49]) {
+    g.ellipsoid(bx, 48, 21, 6, 5, 8, crust);
+    g.box(bx - 3, 52, 20, bx + 3, 53, 22, flour);
   }
+  g.clearBox(60, 46, 8, 81, 70, 33);
 
   // Tier 2 (y = 76): Three raspberry lattice pies in tin pans
   for (const px of [24, 47, 70]) {
@@ -1586,26 +1596,26 @@ function buildLarderWaxedCheeseCuredHamRack(id, ctx) {
   }
   lathe(g, 74, 24, [[14, 5], [24, 7], [31, 5], [34, 6]], stoneware);
 
-  // Middle Shelf (y = 56): Thick red-waxed cheese wheel (cut wedge showing golden core) & aged Gouda wheels
-  for (let y = 56; y <= 68; y += 1) {
-    for (let z = 12; z <= 36; z += 1) {
-      for (let x = 16; x <= 42; x += 1) {
-        const dx = x - 29;
+  // Middle Shelf (y = 56 -> surfaceTopY = 57 * 0.015 = 0.855m): Cheese wheels flanking bare central cutting bay x=40..59
+  for (let y = 57; y <= 68; y += 1) {
+    for (let z = 13; z <= 35; z += 1) {
+      for (let x = 14; x <= 36; x += 1) {
+        const dx = x - 25;
         const dz = z - 24;
-        if (dx * dx + dz * dz <= 144) {
+        if (dx * dx + dz * dz <= 100) {
           const cutWedge = dx > 0 && dz > 0 && dx > dz * 0.4;
           if (cutWedge) continue;
           const innerFace = (dx >= 0 && dz > 0) || (dz >= 0 && dx > 0);
-          const c = (innerFace && y < 68 && y > 56) ? cheesePaste(x, y, z) : redWax(x, y, z);
+          const c = (innerFace && y < 68 && y > 57) ? cheesePaste(x, y, z) : redWax(x, y, z);
           g.set(x, y, z, c);
         }
       }
     }
   }
-  // Cut wedge resting beside red-waxed wheel + stacked golden Gouda wheels on right
-  g.box(34, 56, 30, 42, 62, 36, cheesePaste);
-  lathe(g, 64, 23, [[56, 11], [66, 11]], agedGouda);
-  lathe(g, 64, 23, [[67, 8], [75, 8]], redWax);
+  g.box(30, 57, 29, 37, 62, 35, cheesePaste);
+  lathe(g, 71, 23, [[57, 10], [66, 10]], agedGouda);
+  lathe(g, 71, 23, [[67, 7], [75, 7]], redWax);
+  g.clearBox(39, 57, 9, 59, 85, 39);
 
   // Upper Shelf (y = 90) & Top Rafter Iron Meat Hooks (y = 117): Smoked hams & linked sausage strings
   for (const jx of [22, 72]) {

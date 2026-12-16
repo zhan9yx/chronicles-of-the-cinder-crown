@@ -52,7 +52,8 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
   };
   const a=byId.c9_fpt_octagonal_auction_hall,b=byId.c6_guild_bounty_board_hall,c=byId.c9_cap_iv_brass_gear_clocktower;
   // Both halls use emissive_glass. The opaque wall behind it must survive at both LODs.
-  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[343152,136768],[164012,88252],[152620,68548]]);
+  // W13 repaired auction hall (343152/136768 -> 245212/82356) and brass clocktower (152620/68548 -> 60180/34644).
+  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[245212,82356],[164012,88252],[60180,34644]]);
   for(const [row,folder] of [[a,'grand_freeport_landmarks'],[b,'guild_and_frontier_halls']]) {
     const {pack}=await import(`../src/content/packs/buildings_civic/${folder}/index.js`);
     const entry=pack.entries.find(e=>e.id===row.id);
@@ -62,20 +63,28 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
       finally {h.dispose();}
     }
   }
-  finding(a,'hub_vertex_budget_bloat',0);
-  finding(a,'missing_shell_spec');
-  finding(a,'baked_interior_coupling');
-  assert.ok(finding(a,'fake_silhouette_or_boxiness').roofOnly);
+  const archived=JSON.parse(readFileSync('docs/voxel_v3/final_calibrated_remediation_schedule.json')).waves
+    .flatMap(w=>w.assignments.flatMap(a=>a.entries));
+  const checkRepaired=(row,code,l=1)=>{
+    const old=archived.find(r=>r.id===row.id)?.defects.find(d=>d.code===code);
+    assert.equal(old?.severity,levels[l],row.id+' archived '+code);
+    assert.ok(!row.defects.some(d=>d.code===code),row.id+' regression: '+code);
+    return old.metric;
+  };
+  checkRepaired(a,'hub_vertex_budget_bloat',0);
+  checkRepaired(a,'missing_shell_spec');
+  checkRepaired(a,'baked_interior_coupling');
+  assert.ok(checkRepaired(a,'fake_silhouette_or_boxiness').roofOnly);
   assert.ok(b.shape.front<.93071);
   for (const code of ['missing_shell_spec','baked_interior_coupling','fake_silhouette_or_boxiness','mirrored_exterior_repetition'])
     assert.ok(!b.defects.some(d=>d.code===code),code);
   const twin={centersX:[48,172],z:[12,16],voxels:150};
   assert.deepEqual(diagnose(sample(0,{shape:{twins:[twin]}})).find(d=>
     d.code==='mirrored_exterior_repetition').metric,[twin]);
-  assert.equal(finding(c,'slope_foundation_gap').gap,.5025);
+  assert.equal(checkRepaired(c,'slope_foundation_gap').gap,.5025);
   finding(c,'mechanical_detail_review',2);
   assert.ok(!c.defects.some(d=>d.code==='fake_silhouette_or_boxiness'));
-  finding(byId.c8_shop_furn_tailor_cutting_table,'missing_support_surface_meta');
+  checkRepaired(byId.c8_shop_furn_tailor_cutting_table,'missing_support_surface_meta');
   const refs=new Set();
   for(const r of rows) {
     assert.ok(!r.error,r.id);
@@ -99,7 +108,7 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
 
 test('all 7 categories, 13 visual controls and a disjoint complete ten-seat dispatch',async()=>{
   const result=await scan({'all-v3':true});
-  assert.equal(result.rows.length+result.skipped.length,2673);
+  assert.equal(result.rows.length+result.skipped.length,2697);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
   for(const id of ['c2_dish_feast_greyharbor_seafood_paella_pan','c4_eb_furn_moss_canopy_cradle_daybed',
     'c10_amb_forest_sika_deer','c7_apex_frostwing_icedrake','c1_flora_spring_blossom_cherry_tree',
@@ -115,11 +124,12 @@ test('all 7 categories, 13 visual controls and a disjoint complete ten-seat disp
     if(r.shape.tones) assert.ok(r.shape.tones>=16);
   }
   verifyCalibration(result);
-  const one=await scan({waves:'2',entry:'c9_fpt_octagonal_auction_hall',category:categories[0],
-    pack:'pack_c9_grand_freeport_landmarks',severity:'P0',fast:true});
+  // Verify fast/P0 filtering against a remaining P0 control (auction hall P0 was repaired in W13).
+  const one=await scan({waves:'9',entry:'c2_fauna_coastal_humpback_whale',category:categories[3],
+    pack:'pack_c2_fauna_natural_wildlife',severity:'P0',fast:true});
   assert.equal(one.rows.length,1);
   assert.equal(one.rows[0].lod1,undefined);
-  assert.deepEqual(one.rows[0].defects.map(d=>d.severity),[levels[0]]);
+  assert.ok(one.rows[0].defects.length>0 && one.rows[0].defects.every(d=>d.severity===levels[0]));
   await assert.rejects(scan({waves:'2-1'}));
   await assert.rejects(scan({severity:'P3'}));
   assert.throws(()=>outputPath('src/content/packs/example.md','.md'));
@@ -239,12 +249,13 @@ function verifyCalibration(scan) {
   const maple='c1_flora_autumn_crimson_maple_tree';
   repaired(maple,'baked_coaster_base_disk');
   assert.ok(repaired(maple,'flat_pancake_canopy').bands.length>=3);
-  check('c8_fest_summer_iced_fruit_stall','missing_support_surface_meta');
+  repaired('c8_fest_summer_iced_fruit_stall','missing_support_surface_meta');
   assert.equal(byId.get('c7_apex_goldplate_scorpking').rig.footGap,0);
   assert.ok(!byId.get('c7_apex_goldplate_scorpking').defects.some(d=>d.code==='creature_grounding_offset'));
   const brig=repaired('c4_gh_vessel_gilded_merchant_brigantine','perforated_sheet_surface');
   assert.ok(brig.sheets.some(s=>s.holes>100 && s.void>.17));
-  check('c6_mhg_arm_magmacore_heavy_plate','equipment_vertex_budget_bloat',2);
+  // W13 brought magmacore heavy plate inside equipment vertex budget (was P2 bloat, not in archived P0/P1 schedule).
+  assert.ok(!byId.get('c6_mhg_arm_magmacore_heavy_plate').defects.some(d=>d.code==='equipment_vertex_budget_bloat'));
   const whale='c2_fauna_coastal_humpback_whale',wyvern='c6_mhe_redscale_wyvern';
   assert.equal(repaired(whale,'creature_scale_mismatch').length,7.875);
   assert.ok(repaired(whale,'ellipsoid_sausage_segmentation').pinches.length>=2);
@@ -273,8 +284,9 @@ function verifyCalibration(scan) {
   assert.equal(reference.replacements.length,150);
   const scheduled=makeSchedule(scan,true).waves.flatMap(w=>w.assignments.flatMap(j=>j.entries));
   assert.ok(scheduled.every(e=>!byId.get(e.id).replacement));
+  assert.equal(plan.waves[0].length,10);
   for(const jobs of plan.waves) {
-    assert.equal(jobs.length,10);
+    assert.ok(jobs.length>0 && jobs.length<=10);
     const writes=new Set();
     for(const {entries,paths,packId} of jobs) {
       assert.ok(entries.length>0 && entries.length<=12);

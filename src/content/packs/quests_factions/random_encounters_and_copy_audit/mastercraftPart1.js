@@ -458,14 +458,186 @@ function buildSmugglerCamp(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 5. c6_enc_stolen_tax_chest — 被撬开的官府税银铁箱
-function buildStolenTaxChest(id, ctx) {
+// 5. c6_enc_stolen_tax_chest - 被撬开的官府税银铁箱（A: 绕箱体后沿背轴铰链开合箱盖 + 中空内腔税银锭）
+function measureTaxGridOffsets(g) {
+  const vs = g.voxelSizeMeters;
+  let minX = g.dimX;
+  let minY = g.dimY;
+  let minZ = g.dimZ;
+  let maxX = -1;
+  let maxY = -1;
+  let maxZ = -1;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshTaxSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureTaxGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return {
+    positions,
+    normals,
+    colors,
+    indices,
+    attributes: {
+      position: positions,
+      normal: normals,
+      color: colors,
+    },
+    index: indices,
+  };
+}
+
+function stampTaxCobbleGround(g, x0, x1, z0, z1, topY, stoneFn, mossFn, dirtFn) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const rx = Math.max(8, (x1 - x0) * 0.5);
+  const rz = Math.max(8, (z1 - z0) * 0.5);
+  for (let z = z0; z <= z1; z += 1) {
+    const tz = Math.floor(z / 5);
+    for (let x = x0; x <= x1; x += 1) {
+      const tx = Math.floor((x + (tz % 2) * 3) / 6);
+      const nx = (x - cx) / rx;
+      const nz = (z - cz) / rz;
+      const lobe = 0.08 * Math.sin(x * 0.14 + z * 0.1) + 0.05 * Math.cos(x * 0.09 - z * 0.16);
+      const d2 = nx * nx + nz * nz;
+      if (d2 <= 1.0 + lobe) {
+        const edge = d2 > 0.78 + lobe;
+        const slabRaise = !edge && (tx * 7 + tz * 11) % 5 === 0 ? 1 : 0;
+        const h = edge ? Math.max(1, topY - 1) : topY + slabRaise;
+        const fn =
+          (tx * 3 + tz * 5) % 11 < 2 && mossFn
+            ? mossFn
+            : edge && dirtFn
+              ? dirtFn
+              : stoneFn;
+        for (let y = 0; y <= h; y += 1) {
+          g.set(x, y, z, fn(x, y, z));
+        }
+      }
+    }
+  }
+}
+
+export const STOLEN_TAX_CHEST_ARTICULATIONS = Object.freeze([
+  Object.freeze({
+    node: 'tax_chest_lid',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 0.221, -0.1666]),
+    angle: -1.48,
+    damping: 11,
+  }),
+]);
+
+export const STOLEN_TAX_CHEST_FURNISHING_META = Object.freeze({
+  role: 'storage',
+  functionalSlotType: 'storage_chest',
+  interactionType: 'store',
+  motionClearanceM: 0.14,
+  articulations: STOLEN_TAX_CHEST_ARTICULATIONS,
+  storageProfile: Object.freeze({
+    kind: 'chest',
+    slots: 8,
+    lockable: true,
+    locked: false,
+    lootTags: Object.freeze(['tax_silver', 'ingot', 'royal_ledger']),
+  }),
+  containerSpec: Object.freeze({
+    kind: 'chest',
+    slots: 8,
+    lockable: true,
+    defaultState: 'closed',
+  }),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'tax_chest_lid',
+      part: 'tax_chest_lid',
+      actionId: 'store',
+      actorAnchor: 'feet',
+      labelZh: '掀开税银铁箱',
+      exitLabelZh: '合上税银铁箱',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.72 }),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.48 }),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: 0, y: 0, z: 0.84 }),
+        yaw: Math.PI,
+      }),
+    }),
+  ]),
+});
+
+function buildStolenTaxChest(id, ctx = {}) {
   const vs = 0.0068;
-  const g = grid(110, 78, 92, vs);
+  const bodyGrid = grid(110, 56, 92, vs);
+  const lidGrid = grid(110, 56, 92, vs);
   const stone = paint('ashlar', 0x62605b);
   const moss = paint('tile', 0x45633e);
   const mud = coarsePaint('plaster', 0x4c3d30, 2);
   const oak = paint('timber', 0x5c3720);
+  const darkOak = paint('timber', 0x3e2414);
   const velvet = paint('silk', 0x731d28);
   const iron = paint('metal', 0x434a54);
   const crowbarSteel = paint('metal', 0x6c7582);
@@ -475,79 +647,197 @@ function buildStolenTaxChest(id, ctx) {
   const parchment = coarsePaint('plaster', 0xeadbc0, 2);
   const waxRed = paint('glaze', 0xc2272d);
 
-  buildCobbleBase(g, 4, 105, 5, 86, 4, stone, moss, mud);
+  // Part A: Roadside cobble base, hollow velvet-lined coffer body, silver tax ingots & crime-scene clues
+  stampTaxCobbleGround(bodyGrid, 4, 105, 5, 86, 4, stone, moss, mud);
 
-  // Heavy iron-bound royal oak tax coffer body
-  g.box(22, 4, 22, 84, 32, 56, oak);
-  g.clearBox(26, 14, 26, 80, 33, 52);
-  g.box(26, 14, 26, 80, 22, 52, velvet);
+  // Outer oak strongbox walls & floor (x = 22..84, z = 22..56, y = 4..31)
+  bodyGrid.box(22, 4, 22, 84, 31, 56, oak);
   for (const sx of [22, 39, 65, 81]) {
-    g.box(sx, 4, 21, sx + 3, 32, 57, iron);
+    bodyGrid.box(sx, 4, 21, sx + 3, 31, 57, iron);
   }
-  g.box(21, 4, 21, 85, 8, 57, iron);
-  g.box(21, 29, 21, 85, 32, 57, iron);
-  relief(g, 46, 11, 57, 14, 14, goldCrest);
-  g.box(51, 15, 57, 55, 21, 58, goldCrest);
-  strand(g, [[20, 20, 35], [17, 15, 39], [20, 20, 43]], iron, 1.1);
-  strand(g, [[86, 20, 35], [89, 15, 39], [86, 20, 43]], iron, 1.1);
+  bodyGrid.box(21, 4, 21, 85, 8, 57, iron);
+  bodyGrid.box(21, 29, 21, 85, 31, 57, iron);
 
-  // Heap of silver ingots & silver tax coins gleaming inside the pried chest
-  for (let row = 0; row < 3; row += 1) {
-    g.box(30 + row * 12, 22, 30, 39 + row * 12, 26 + (row % 2) * 2, 42, silver);
-  }
-  for (let c = 0; c < 14; c += 1) {
-    const cx = 32 + ((c * 11) % 44);
-    const cz = 34 + ((c * 7) % 16);
-    g.ellipsoid(cx, 25 + (c % 3), cz, 3.2, 1.4, 3.2, c % 4 === 0 ? goldCrest : silver);
-  }
+  // Carve authentic deep hollow interior cavity (x = 26..80, z = 26..52, y = 9..31) & crimson velvet lining
+  bodyGrid.clearBox(26, 9, 26, 80, 32, 52);
+  bodyGrid.box(26, 9, 26, 80, 11, 52, velvet);
+  bodyGrid.box(26, 11, 26, 26, 29, 52, velvet);
+  bodyGrid.box(80, 11, 26, 80, 29, 52, velvet);
+  bodyGrid.box(27, 11, 26, 79, 29, 26, velvet);
+  bodyGrid.box(27, 11, 52, 79, 29, 52, velvet);
 
-  // Vaulted iron-banded lid pried open at ~36-degree angle from rear hinge
-  for (let s = 0; s <= 32; s += 1) {
-    const t = s / 32;
-    const arch = Math.sin(t * Math.PI) * 6;
-    const lz = Math.round(22 + t * 24);
-    const ly = Math.round(33 + t * 26 + arch);
-    g.box(22, ly, lz, 84, ly + 3, lz + 2, oak);
-    for (const sx of [22, 39, 65, 81]) {
-      g.box(sx, ly - 1, lz, sx + 3, ly + 4, lz + 2, iron);
-    }
+  // Rear forged-iron lower hinge knuckles aligned at y = 28..32, z = 20..22
+  for (const hx of [28, 75]) {
+    bodyGrid.box(hx, 28, 20, hx + 4, 32, 22, iron);
   }
 
-  // Twisted broken iron padlock on ground & hooked steel crowbar wedged across front lip
-  g.box(50, 25, 57, 56, 32, 60, iron);
-  g.box(52, 5, 62, 58, 10, 67, iron);
-  strand(g, [[53, 10, 64], [55, 14, 65], [59, 12, 63]], iron, 0.9);
+  // Front royal treasury crest escutcheon, pried lower lock plate & side iron carry handles
+  relief(bodyGrid, 46, 11, 57, 14, 14, goldCrest);
+  bodyGrid.box(50, 23, 57, 56, 30, 59, iron);
+  bodyGrid.box(52, 25, 58, 54, 28, 60, goldCrest);
+  strand(bodyGrid, [[20, 20, 35], [17, 15, 39], [20, 20, 43]], iron, 1.1);
+  strand(bodyGrid, [[86, 20, 35], [89, 15, 39], [86, 20, 43]], iron, 1.1);
+
+  // Stamped royal silver tax ingots & silver coins resting on the hollow interior velvet floor (y = 12..18)
+  for (let row = 0; row < 4; row += 1) {
+    const ix0 = 30 + row * 12;
+    bodyGrid.box(ix0, 12, 30, ix0 + 8, 15, 41, silver);
+    bodyGrid.box(ix0 + 1, 16, 31, ix0 + 7, 17, 40, silver);
+    bodyGrid.box(ix0 + 3, 17, 34, ix0 + 5, 18, 37, goldCrest);
+  }
+  for (const [bx, bz] of [[35, 44], [49, 45], [63, 44]]) {
+    bodyGrid.box(bx, 12, bz, bx + 7, 15, bz + 5, silver);
+    bodyGrid.set(bx + 3, 16, bz + 2, goldCrest(bx, 16, bz));
+  }
+  for (let c = 0; c < 10; c += 1) {
+    const cx = 31 + ((c * 11) % 44);
+    const cz = 29 + ((c * 7) % 20);
+    bodyGrid.ellipsoid(cx, 13 + (c % 2), cz, 2.6, 1.1, 2.6, c % 4 === 0 ? goldCrest : silver);
+  }
+
+  // Twisted broken iron padlock & hooked steel pry-crowbar on cobbles in front of chest
+  bodyGrid.box(52, 5, 62, 58, 9, 67, iron);
+  strand(bodyGrid, [[53, 9, 64], [55, 13, 65], [59, 11, 63]], iron, 0.9);
   strand(
-    g,
+    bodyGrid,
     [
-      [60, 33, 50],
-      [64, 34, 55],
-      [74, 21, 64],
-      [86, 6, 74],
-      [91, 6, 72],
+      [60, 10, 59],
+      [68, 8, 64],
+      [81, 6, 72],
+      [89, 6, 73],
+      [92, 7, 69],
     ],
     crowbarSteel,
-    1.6
+    1.5
   );
 
-  // Spilled leather coin pouch & scattered silver coins on front-left
-  g.ellipsoid(31, 9, 66, 6.5, 4.8, 5.5, pouchHide);
-  strand(g, [[35, 10, 66], [39, 8, 67]], goldCrest, 1.2);
+  // Spilled leather coin pouch & scattered silver coins on front-left cobbles
+  bodyGrid.ellipsoid(31, 9, 66, 6.5, 4.8, 5.5, pouchHide);
+  strand(bodyGrid, [[35, 10, 66], [39, 8, 67]], goldCrest, 1.2);
   for (const [cx, cz] of [[40, 68], [44, 71], [47, 66], [38, 74], [49, 73]]) {
-    g.ellipsoid(cx, 5, cz, 2.8, 1.1, 2.8, silver);
+    bodyGrid.ellipsoid(cx, 5, cz, 2.8, 1.1, 2.8, silver);
   }
 
-  // Unrolled royal tax assessment scroll with broken red wax seal on front-right
-  lathe(g, 63, 70, [[5, 3.0], [6, 3.0]], parchment);
-  g.box(61, 5, 63, 65, 8, 77, parchment);
-  g.box(64, 4, 64, 85, 6, 76, parchment);
-  g.box(84, 5, 63, 88, 9, 77, parchment);
+  // Unrolled royal tax assessment scroll with broken crimson wax seal on front-right cobbles
+  bodyGrid.box(61, 5, 63, 65, 8, 77, parchment);
+  bodyGrid.ellipsoid(63, 7, 70, 2.4, 2.0, 7.2, parchment);
+  bodyGrid.box(64, 4, 64, 85, 6, 76, parchment);
+  bodyGrid.box(84, 5, 63, 88, 9, 77, parchment);
   for (let lx = 68; lx <= 80; lx += 3) {
-    strand(g, [[lx, 6, 66], [lx, 6, 73]], iron, 0);
+    strand(bodyGrid, [[lx, 6, 66], [lx, 6, 73]], iron, 0);
   }
-  g.ellipsoid(76, 6, 73, 2.8, 1.2, 2.8, waxRed);
+  bodyGrid.ellipsoid(76, 6, 73, 2.8, 1.2, 2.8, waxRed);
 
-  return finish(id, g, ctx);
+  // Part B: Independent arched hinged coffer lid (tax_chest_lid, pivots around rear rim)
+  for (let z = 22; z <= 56; z += 1) {
+    const t = (z - 22) / 34;
+    const arch = Math.round(Math.sin(t * Math.PI) * 8);
+    const yTop = 35 + arch;
+    const plankCol = (z % 6 === 0) ? darkOak : oak;
+    for (let x = 22; x <= 84; x += 1) {
+      for (let y = 32; y <= yTop; y += 1) {
+        lidGrid.set(x, y, z, plankCol(x, y, z));
+      }
+    }
+    if (z >= 26 && z <= 52 && arch >= 2) {
+      lidGrid.clearBox(26, 32, z, 80, 31 + arch, z);
+      for (let x = 26; x <= 80; x += 1) {
+        lidGrid.set(x, 32 + arch, z, velvet(x, 32 + arch, z));
+      }
+    }
+  }
+  // Forged-iron lid perimeter band, 4 arched iron rib straps, rear hinge knuckles, crown plaque & front hasp
+  lidGrid.box(21, 32, 21, 85, 33, 25, iron);
+  lidGrid.box(21, 32, 53, 85, 33, 57, iron);
+  lidGrid.box(21, 32, 25, 25, 33, 53, iron);
+  lidGrid.box(81, 32, 25, 85, 33, 53, iron);
+  for (let z = 21; z <= 57; z += 1) {
+    const t = Math.max(0, Math.min(1, (z - 22) / 34));
+    const arch = Math.round(Math.sin(t * Math.PI) * 8);
+    const yTop = 36 + arch;
+    for (const sx of [22, 39, 65, 81]) {
+      for (let x = sx; x <= sx + 3; x += 1) {
+        for (let y = 32; y <= yTop; y += 1) {
+          lidGrid.set(x, y, z, iron(x, y, z));
+        }
+      }
+    }
+  }
+  for (const hx of [28, 75]) {
+    lidGrid.box(hx, 32, 20, hx + 4, 35, 22, iron);
+  }
+  lidGrid.box(47, 42, 35, 59, 44, 43, goldCrest);
+  lidGrid.box(51, 30, 57, 55, 34, 59, iron);
+
+  bodyGrid.pruneFloatingVoxels({ policy: 'ground' });
+
+  const fullGrid = grid(110, 56, 92, vs);
+  for (let i = 0; i < bodyGrid.cells.length; i += 1) {
+    if (bodyGrid.cells[i]) fullGrid.cells[i] = bodyGrid.cells[i];
+    if (lidGrid.cells[i]) fullGrid.cells[i] = lidGrid.cells[i];
+  }
+  const pr = fullGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullHandle = finish(id, fullGrid, ctx, {
+    articulatedParts: STOLEN_TAX_CHEST_ARTICULATIONS,
+  });
+  fullHandle.object3D.prunedFloatingVoxelCount = pr.pruned;
+
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+
+  const fullOffsets = measureTaxGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshTaxSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.82, metalness: 0.16 },
+    },
+    {
+      name: 'tax_chest_lid',
+      geometry: meshTaxSubGridInFullFrame(lidGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.72, metalness: 0.28 },
+    },
+  ];
+
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    prunedFloatingVoxelCount: pr.pruned,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    articulatedParts: STOLEN_TAX_CHEST_ARTICULATIONS,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
 }
 
 // 6. c6_enc_bard_campfire — 游吟诗人篝火歇脚席
@@ -1618,7 +1908,7 @@ export const PART1_ENCOUNTER_SCULPT_SPECS = Object.freeze({
   }),
   c6_enc_stolen_tax_chest: Object.freeze({
     vs: 0.0068,
-    span: [101, 64, 81],
+    span: [101, 45, 81],
     build: buildStolenTaxChest,
   }),
   c6_enc_bard_campfire: Object.freeze({
@@ -1681,7 +1971,19 @@ export const PART1_ENCOUNTER_SCULPT_SPECS = Object.freeze({
 export function upgradeEncounterPart1Entry(entry) {
   const spec = PART1_ENCOUNTER_SCULPT_SPECS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const overrides =
+    entry.id === 'c6_enc_stolen_tax_chest'
+      ? {
+          articulatedParts: STOLEN_TAX_CHEST_ARTICULATIONS,
+          furnishingMeta: Object.freeze({
+            ...STOLEN_TAX_CHEST_FURNISHING_META,
+            heightM: +(spec.span[1] * spec.vs).toFixed(5),
+          }),
+          containerSpec: STOLEN_TAX_CHEST_FURNISHING_META.containerSpec,
+          interactionSockets: STOLEN_TAX_CHEST_FURNISHING_META.interactionSockets,
+        }
+      : {};
+  return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }
 
 export { MASTER };

@@ -1,4 +1,10 @@
-import { upgradeSettlementMastercraftEntry } from './mastercraftPart1.js';
+import {
+  PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+  buildPalaceBarbicanGateMonumentSlice,
+  upgradeSettlementMastercraftEntry,
+} from './mastercraftPart1.js';
+
+export { PALACE_BARBICAN_GATE_MONUMENT_SPEC, buildPalaceBarbicanGateMonumentSlice };
 /**
  * @file src/content/packs/settlement_layouts/landmarks.js
  * Section C: Six Traffic & Fortification Infrastructure Micro-Voxel Landmarks

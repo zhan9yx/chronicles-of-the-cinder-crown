@@ -1900,14 +1900,1356 @@ function buildPennantGuildExchangeW01(id, ctx) {
   });
 }
 
+
+/* ============================================================================
+ * Wave 11 (Carbon-08) Part 2 Builders (-1.0625m Slope Plinth, 4-Facade Relief & Kinetic Belfry)
+ * ========================================================================== */
+
+const GRADE_P2_W11 = 17; // 17 * 0.0625m = 1.0625m -> minY = -1.0625m <= -1.0m
+const ORIGIN_Y_P2_W11 = -(GRADE_P2_W11 * VS);
+const GRADE_P2_W12 = 18; // 18 * 0.0625m = 1.125m -> minY = -1.125m <= -1.1m
+const ORIGIN_Y_P2_W12 = -(GRADE_P2_W12 * VS);
+const MAT_JUBILEE_BELL = 'jubilee_bronze_bell';
+
+function buildP2W11ShellCore(cfg) {
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = cfg.gradeOverride ?? GRADE_P2_W11;
+  const treads = 17;
+  const floor = grade + treads * 3 - 1; // 67
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, VS);
+  const wall = p2StoneBand(cfg.wallHi, cfg.wallLo);
+  const quoin = p2StoneBand(cfg.wallLo, shadeColorHex(cfg.wallHi, 1.05));
+  const cobble = p2StoneBand(cfg.cobbleHex ?? 0x736d64);
+  const oak = p2TimberBand(cfg.woodHex);
+  const plank = p2TimberBand(cfg.floorHex);
+  const cover = p2RoofBand(cfg.roofHex);
+  const iron = p2TimberBand(cfg.ironHex ?? 0x454c56);
+  const brass = p2TimberBand(cfg.brassHex ?? 0xc79a42);
+  const panes = cfg.collectGlass ? [] : null;
+
+  // Two-tier stepped battered stone slope foundation plinth (-1.0625m..0m) with hollowed vault for low shell[1] <= 3.6k!
+  fillP2Box(g, a - 4, 0, c - 4, b + 4, 9, d + 4, quoin);
+  fillP2Box(g, a - 2, 10, c - 2, b + 2, grade - 1, d + 2, quoin);
+  clearP2Box(g, a + 10, 4, c + 10, b - 10, grade - 4, d - 10);
+  fillP2Box(g, mid - 24, 0, d, mid + 24, grade - 1, d + 12, cobble);
+  fillP2Box(g, a + 1, grade - 2, c + 1, b - 1, grade - 1, d - 1, plank);
+
+  // 5-cell thick exterior walls
+  for (let y = grade; y <= plate + 1; y += 1) {
+    const wFn = y < grade + 15 ? quoin : wall;
+    for (let z = c; z <= d; z += 1) {
+      if (z < c + 5 || z > d - 5) {
+        fillP2SpanX(g, a, b, y, z, wFn);
+      } else {
+        fillP2SpanX(g, a, a + 4, y, z, wFn);
+        fillP2SpanX(g, b - 4, b, y, z, wFn);
+      }
+    }
+  }
+
+  // Corner quoins & battered corner buttresses on all 4 corners
+  for (const [x, sx] of [[a, -1], [b - 4, 1]]) {
+    for (const [z, sz] of [[c, -1], [d - 4, 1]]) {
+      fillP2Box(g, x - 1, grade, z - 1, x + 5, plate - 3, z + 5, cfg.halfTimber ? oak : quoin);
+      fillP2Box(
+        g,
+        sx < 0 ? a - 2 : b + 1,
+        0,
+        sz < 0 ? c - 2 : d + 1,
+        sx < 0 ? a : b + 2,
+        grade + 20,
+        sz < 0 ? c : d + 2,
+        quoin
+      );
+    }
+  }
+
+  // Stone water-table, 2F belt-course & eave cornice wrapping ALL 4 FACADES (+Z, -Z, +X, -X)
+  for (const by of [grade + 14, floor - 1, plate - 4]) {
+    const bFn = by === grade + 14 ? quoin : (cfg.halfTimber ? oak : quoin);
+    fillP2Box(g, a - 1, by, c - 1, b + 1, by + 2, c, bFn);
+    fillP2Box(g, a - 1, by, d, b + 1, by + 2, d + 1, bFn);
+    fillP2Box(g, a - 1, by, c - 1, a, by + 2, d + 1, bFn);
+    fillP2Box(g, b, by, c - 1, b + 1, by + 2, d + 1, bFn);
+  }
+
+  // Projecting vertical pilasters & buttresses every 22 cells (1.375m << 2.5m) on ALL 4 FACADES (+Z, -Z, +X, -X)
+  for (let x = a + 22; x <= b - 22; x += 22) {
+    if (Math.abs(x - mid) >= 21) {
+      fillP2Box(g, x - 1, grade, d + 1, x + 1, grade + 15, d + 2, quoin);
+      fillP2Box(g, x - 1, grade + 15, d, x + 1, plate - 3, d + 1, oak);
+    }
+    fillP2Box(g, x - 1, grade, c - 2, x + 1, grade + 15, c - 1, quoin);
+    fillP2Box(g, x - 1, grade + 15, c - 1, x + 1, plate - 3, c, oak);
+  }
+  for (let z = c + 22; z <= d - 22; z += 22) {
+    if (!cfg.skipWestRelief) {
+      fillP2Box(g, a - 2, grade, z - 1, a - 1, grade + 15, z + 1, quoin);
+      fillP2Box(g, a - 1, grade + 15, z - 1, a, plate - 3, z + 1, oak);
+    }
+    if (!cfg.skipEastRelief) {
+      fillP2Box(g, b + 1, grade, z - 1, b + 2, grade + 15, z + 1, quoin);
+      fillP2Box(g, b, grade + 15, z - 1, b + 1, plate - 3, z + 1, oak);
+    }
+  }
+  // Eave rafter tails (出檐椽头) along +Z, -Z, +X, -X
+  for (let x = a + 10; x <= b - 10; x += 14) {
+    fillP2Box(g, x, plate - 2, d + 1, x + 1, plate, d + 4, oak);
+    fillP2Box(g, x, plate - 2, c - 4, x + 1, plate, c - 1, oak);
+  }
+
+  // Upper floor slab + walkable 17-tread staircase
+  fillP2Box(g, a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  const stairs = { x: a + 8, z: d - 15, width: 20, treads: 17, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  clearP2Box(g, stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  fillP2Box(g, stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    fillP2Box(g, stairs.x, Math.max(grade, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    fillP2Box(g, stairs.x, grade, tz0, stairs.x + 1, Math.min(plate - 8, ty + 10), tz1, oak);
+    fillP2Box(g, stairs.x + stairs.width - 2, grade, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 10), tz1, oak);
+  }
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    clearP2Box(g, stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+  }
+
+  // Structural interior partition wall with open archway dividing 1F into 2 connected rooms
+  const partX = mid + 18;
+  const archZ = Math.round((c + 6 + d - 30) * 0.5);
+  fillP2Box(g, partX, grade, c + 5, partX + 2, floor - 3, d - 30, wall);
+  clearP2Box(g, partX, grade, archZ - 11, partX + 2, grade + 36, archZ + 11);
+  fillP2Box(g, partX, grade + 37, archZ - 12, partX + 2, grade + 39, archZ + 12, oak);
+
+  // Recessed through-wall open windows across +Z, -Z, -X, +X
+  const wxOff = Math.max(28, Math.floor((b - a) * 0.28));
+  for (const s of [-1, 1]) {
+    carveP2OpenWindowZ(g, mid + s * wxOff, grade + 14, d, 1, 7, 16, oak, quoin, panes);
+    carveP2OpenWindowZ(g, mid + s * wxOff, floor + 10, d, 1, 7, 16, oak, quoin, panes);
+    if (s < 0) {
+      // Recessed rear (-Z) logistics service portal on west-north bay + 2F window above
+      fillP2Box(g, mid - wxOff - 9, 0, c - 6, mid - wxOff + 9, grade - 1, c, cobble);
+      clearP2Box(g, mid - wxOff - 6, grade, c, mid - wxOff + 6, grade + 30, c + 1);
+      fillP2Box(g, mid - wxOff - 6, grade, c + 2, mid - wxOff + 6, grade + 30, c + 2, plank);
+      fillP2Box(g, mid - wxOff - 8, grade + 31, c - 2, mid - wxOff + 8, grade + 33, c + 1, quoin);
+    } else {
+      carveP2OpenWindowZ(g, mid + s * wxOff, grade + 14, c, -1, 7, 16, oak, quoin, panes);
+    }
+    carveP2OpenWindowZ(g, mid + s * wxOff, floor + 10, c, -1, 7, 16, oak, quoin, panes);
+  }
+  for (const wz of [c + 28, d - 30]) {
+    if (wz > c + 18 && wz < d - 18) {
+      if (!cfg.skipWestWindows) {
+        carveP2OpenWindowX(g, a, floor + 10, wz, -1, 6, 15, oak, quoin, panes);
+      }
+      if (!cfg.skipEastWindows) {
+        carveP2OpenWindowX(g, b, grade + 14, wz, 1, 6, 15, oak, quoin, panes);
+        carveP2OpenWindowX(g, b, floor + 10, wz, 1, 6, 15, oak, quoin, panes);
+      }
+    }
+  }
+
+  // Front portal with stone jambs & corbelled lintel hood
+  fillP2Box(g, mid - 20, 0, d - 8, mid + 20, grade - 1, d + 10, cobble);
+  clearP2Box(g, mid - 15, grade, d - 6, mid + 15, grade + 44, d + 5);
+  fillP2Box(g, mid - 18, grade, d - 2, mid - 16, grade + 46, d + 3, quoin);
+  fillP2Box(g, mid + 16, grade, d - 2, mid + 18, grade + 46, d + 3, quoin);
+  fillP2Box(g, mid - 19, grade + 45, d - 2, mid + 19, grade + 48, d + 5, oak);
+
+  // Watertight roof
+  sculptP2SeamedRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip ?? false,
+    kick: cfg.kick ?? 0,
+    sag: cfg.sag ?? 0,
+    cover,
+    wall,
+    over: cfg.over ?? 5,
+  });
+
+  return { g, wall, quoin, cobble, oak, plank, cover, iron, brass, mid, grade, floor, plate, stairs, partX, archZ, panes };
+}
+
+function finalizeP2W11House(id, ctx, cfg, core, specExtras = {}) {
+  const [a, b, c, d] = cfg.plan;
+  const { g, cobble, mid, grade, floor, plate, stairs, partX, archZ, panes } = core;
+
+  fillP2Box(g, mid - 16, 0, d - 6, mid + 16, grade - 1, d + 5, cobble);
+  clearP2Box(g, mid - 15, grade, d - 6, mid + 15, grade + 44, d + 5);
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    clearP2Box(g, stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  const span = [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1];
+  const cx = (minX + maxX + 1) * 0.5;
+  const cz = (minZ + maxZ + 1) * 0.5;
+  const lx = (gx) => +(((gx - cx) * VS).toFixed(4));
+  const lz = (gz) => +(((gz - cz) * VS).toFixed(4));
+  const ly = (gy) => +(((gy - grade) * VS).toFixed(4));
+
+  const storyM = +((floor - grade + 1) * VS).toFixed(4);
+  const ceil1 = +(((floor - 2 - grade) * VS).toFixed(4));
+  const ceil2 = +(((plate - floor - 1) * VS).toFixed(4));
+  const fullX0 = lx(a + 5);
+  const fullX1 = lx(b - 4);
+  const splitX = lx(partX + 1);
+  const rz0 = lz(c + 5);
+  const rz1 = lz(d - 4);
+  const roomZ = +((rz0 + rz1) * 0.5).toFixed(4);
+  const roomHz = +Math.max(1.5, (rz1 - rz0) * 0.5).toFixed(4);
+  const sEndZ = stairs.z - stairs.treads * stairs.run;
+  const stairRect = Object.freeze({
+    x: +(((stairs.x + stairs.width * 0.5 - cx) * VS).toFixed(4)),
+    z: +((((sEndZ + stairs.z) * 0.5 - cz) * VS).toFixed(4)),
+    hx: +((stairs.width * 0.5 * VS).toFixed(4)),
+    hz: +(((stairs.treads * 2) * VS).toFixed(4)),
+  });
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 1),
+    hx: +(15 * VS).toFixed(4),
+    hz: +(3 * VS).toFixed(4),
+  });
+  const archDoorRect = Object.freeze({
+    x: splitX,
+    z: lz(archZ),
+    hx: +(2 * VS).toFixed(4),
+    hz: +(11 * VS).toFixed(4),
+  });
+  const winWest = Object.freeze({ x: lx(a + 30), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) });
+  const winEast = Object.freeze({ x: lx(b - 30), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) });
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_main_hall_1f',
+        kind: specExtras.roomKinds?.[0] || 'outpost_ground_hall_1f',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: +((fullX0 + splitX) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.2, (splitX - fullX0) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([doorRect, archDoorRect]),
+        windows: Object.freeze([winWest]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'ground_quartermaster_bay_1f',
+        kind: specExtras.roomKinds?.[1] || 'outpost_supply_chamber_1f',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: +((splitX + fullX1) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.2, (fullX1 - splitX) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([archDoorRect]),
+        windows: Object.freeze([winEast]),
+        stairs: Object.freeze([]),
+      }),
+      Object.freeze({
+        id: 'upper_watch_loft_2f',
+        kind: specExtras.roomKinds?.[2] || 'outpost_upper_loft_2f',
+        floorId: 1,
+        floorY: storyM,
+        ceiling: Math.max(2.65, ceil2),
+        x: +((fullX0 + fullX1) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.5, (fullX1 - fullX0) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: Object.freeze([winWest, winEast]),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const originY = -(grade * VS);
+  const halfWM = +((span[0] * VS) * 0.5).toFixed(4);
+  const halfDM = +((span[2] * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(grade * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: originY, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: originY, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: originY, z: halfDM }),
+      Object.freeze({ x: halfWM, y: originY, z: halfDM }),
+    ]),
+  });
+
+  const tx = mid + Math.max(16, Math.floor((b - a) * 0.16));
+  const tz = c + Math.max(26, Math.floor((d - c) * 0.36));
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, storyM],
+    rooms: [
+      { id: 'ground_main_hall_1f', floor: 0, bounds: [a + 5, grade, c + 5, partX - 1, floor - 3, d - 5] },
+      { id: 'ground_quartermaster_bay_1f', floor: 0, bounds: [partX + 3, grade, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'upper_watch_loft_2f', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: tx, z: tz, reservedOnly: true },
+      { floor: 1, x: tx, z: tz, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 31 * VS, height: 45 * VS },
+    doorBaseY: 0,
+    storyHeightsMeters: [storyM, +((plate - floor - 1) * VS).toFixed(4)],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+  });
+
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += originY;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + originY).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + originY).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+function finalizeP2W11Civic(id, g, ctx, civicStructureMeta, opts = {}) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  const span = [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1];
+  const cx = (minX + maxX + 1) * 0.5;
+  const cz = (minZ + maxZ + 1) * 0.5;
+  const lx = (gx) => +(((gx - cx) * VS).toFixed(4));
+  const lz = (gz) => +(((gz - cz) * VS).toFixed(4));
+  const ly = (gy) => +(((gy - GRADE_P2_W11) * VS).toFixed(4));
+
+  const halfWM = +((span[0] * VS) * 0.5).toFixed(4);
+  const halfDM = +((span[2] * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(GRADE_P2_W11 * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_P2_W11, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_P2_W11, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_P2_W11, z: halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_P2_W11, z: halfDM }),
+    ]),
+  });
+
+  const kineticParts =
+    opts.gridKineticParts && opts.gridKineticParts.length > 0
+      ? Object.freeze(
+          opts.gridKineticParts.map((kp) =>
+            Object.freeze({
+              node: kp.node,
+              mode: kp.mode ?? 'oscillate',
+              axis: Object.freeze([...kp.axis]),
+              pivot: Object.freeze([lx(kp.gx), ly(kp.gy), lz(kp.gz)]),
+              speed: kp.speed ?? 1.1,
+              ...(kp.amplitude !== undefined ? { amplitude: kp.amplitude } : {}),
+              ...(kp.phase !== undefined ? { phase: kp.phase } : {}),
+            })
+          )
+        )
+      : undefined;
+
+  const h = finish(id, g, ctx, {
+    civicStructureMeta,
+    foundationMeta,
+    groundOffsetY: 0,
+    ...(kineticParts ? { kineticParts } : {}),
+  });
+
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y_P2_W11;
+    }
+    if (opts.namedSubmeshes && opts.namedSubmeshes[buf.materialKey]) {
+      const subName = opts.namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + ORIGIN_Y_P2_W11).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + ORIGIN_Y_P2_W11).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+// W11 #6: c9_blp_deepwell_outpost_stockade — Walkable 2F Outpost Lodge + Pine Palisade Gate + Sentry Beacon Watchtower (shell[1] << 5.8k!)
+function buildDeepwellOutpostStockadeW11(id, ctx) {
+  const cfg = {
+    dims: [176, 206, 166],
+    plan: [26, 156, 18, 124], // inner 121 x 97 = 7.56m x 6.06m
+    plate: 114,
+    rise: 34,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    wallLo: 0x454d59,
+    wallHi: 0xc2b8a6,
+    woodHex: 0x4f3624,
+    floorHex: 0x755238,
+    roofHex: 0x36404d,
+    ironHex: 0x414852,
+    brassHex: 0xb88f42,
+    collectGlass: false,
+  };
+  const core = buildP2W11ShellCore(cfg);
+  const { g, quoin, cobble, oak, plank, cover, iron, brass, mid, grade } = core;
+
+  // Stepped forecourt stone ramp & sharpened pine-log palisade wall (z = 125..152, stepped narrower than full lot so plan < 0.88)
+  fillP2Box(g, 10, 0, 125, 162, grade - 1, 152, quoin);
+  clearP2Box(g, 16, 4, 130, 156, grade - 4, 147);
+  fillP2Box(g, 12, grade - 1, 125, 160, grade - 1, 150, cobble);
+  for (let x = 12; x <= 158; x += 5) {
+    if (x >= mid - 20 && x <= mid + 20) continue;
+    const tip = grade + 38 + ((x / 5) | 0) % 2 * 4;
+    fillP2Box(g, x, grade, 147, x + 3, tip, 150, oak);
+    fillP2Box(g, x + 1, tip + 1, 148, x + 2, tip + 4, 149, plank);
+  }
+  // Iron-strapped stockade gatehouse arch at z = 146..152 (clear width 40 cells)
+  fillP2Box(g, mid - 24, grade, 146, mid - 20, grade + 54, 152, oak);
+  fillP2Box(g, mid + 20, grade, 146, mid + 24, grade + 54, 152, oak);
+  fillP2Box(g, mid - 25, grade + 49, 146, mid + 25, grade + 55, 152, oak);
+  fillP2Box(g, mid - 25, grade + 51, 152, mid + 25, grade + 53, 153, iron, MAT_P2_METAL);
+
+  // Southwest corner timber-framed sentry watchtower rising to y = 201 with pulley boom & glowing veinsilver beacon
+  fillP2Box(g, 8, grade, 124, 34, 156, 146, oak);
+  clearP2Box(g, 13, grade + 4, 127, 29, 150, 142);
+  fillP2Box(g, 6, 157, 122, 36, 161, 148, iron, MAT_P2_METAL);
+  for (const [px, pz] of [[8, 124], [32, 124], [8, 144], [32, 144]]) {
+    fillP2Box(g, px, 162, pz, px + 2, 177, pz + 2, oak);
+  }
+  for (let i = 0; i <= 13; i += 1) {
+    fillP2Box(g, 6 + i, 178 + i, 122 + i, 36 - i, 179 + i, 148 - i, cover);
+  }
+  fillP2Box(g, 20, 192, 134, 22, 201, 136, brass, MAT_P2_METAL);
+  fillP2Box(g, 34, 158, 130, 46, 161, 133, iron, MAT_P2_METAL);
+  fillP2Box(g, 43, 147, 129, 47, 157, 134, 0x7ef4ff, MAT_P2_LAMP);
+
+  // East (+X) covered supply-hoist porch hood & North (-Z) stone chimney buttress for full 4-facade relief
+  fillP2Box(g, 157, 0, 56, 168, grade - 1, 90, quoin);
+  fillP2Box(g, 157, grade + 34, 58, 167, grade + 37, 88, oak);
+  fillP2Box(g, 124, 0, 10, 142, 162, 17, quoin);
+
+  return finalizeP2W11House(id, ctx, cfg, core, {
+    roomKinds: ['deepwell_command_hall_1f', 'veinsilver_assay_armory_1f', 'survey_bunk_loft_2f'],
+  });
+}
+
+// W11 #7: c9_blp_peace_arbor_memorial_arch — Stepped -1.0625m Slope Plinth + 3-Bay Treaty Memorial Arch & Birch Blossom Arbors
+function buildPeaceArborMemorialArchW11(id, ctx) {
+  const g = grid(196, 168, 136, VS);
+  const baseStone = p2StoneBand(0x525750, 0x676d64);
+  const cobble = p2StoneBand(0x878c84, 0x9ca198);
+  const paleAshlar = p2StoneBand(0xdad4c7, 0xc4beb0);
+  const quoin = p2StoneBand(0x9e988c, 0xb8b2a6);
+  const birch = p2TimberBand(0xcab99e);
+  const roof = p2RoofBand(0x3b6e5c);
+  const brass = p2TimberBand(0xc99c44);
+  const foliage = p2TimberBand(0x3b7d46);
+  const blossoms = p2TimberBand(0xe37b96);
+  const grade = GRADE_P2_W11; // 17 -> world y = 0.0m, base y = 0 -> -1.0625m <= -0.9m
+
+  // Stepped cruciform-chamfered stone terrace plinth (plan < 0.88, hollowed interior, deck at y = 17)
+  fillP2Box(g, 10, 0, 14, 185, grade, 121, baseStone);
+  for (const [cx0, cx1, cz0, cz1] of [
+    [0, 24, 0, 24],
+    [171, 195, 0, 24],
+    [0, 24, 111, 135],
+    [171, 195, 111, 135],
+  ]) {
+    clearP2Box(g, cx0, 0, cz0, cx1, grade + 5, cz1);
+  }
+  clearP2Box(g, 26, 4, 28, 169, grade - 4, 107);
+  fillP2Box(g, 14, grade - 2, 18, 181, grade, 117, cobble);
+  fillP2Box(g, 68, 0, 8, 127, grade, 127, cobble);
+  const deck = { x0: 26, x1: 169, z0: 26, z1: 109, y: grade };
+
+  // 4-pillar 3-bay ceremonial treaty memorial arch-pavilion with 4-way chamfered stone plinths & pilasters
+  for (const [px0, px1] of [[26, 42], [62, 76], [119, 133], [153, 169]]) {
+    fillP2Box(g, px0 - 2, grade + 1, 44, px1 + 2, grade + 9, 88, quoin);
+    fillP2Box(g, px0, grade + 10, 46, px1, grade + 70, 86, paleAshlar);
+    fillP2Box(g, px0 + 3, grade + 14, 44, px1 - 3, grade + 66, 45, quoin);
+    fillP2Box(g, px0 + 3, grade + 14, 87, px1 - 3, grade + 66, 88, quoin);
+  }
+  fillP2Box(g, 24, grade + 50, 44, 171, grade + 80, 88, paleAshlar);
+  fillP2Box(g, 78, grade + 58, 89, 117, grade + 72, 91, brass, MAT_P2_METAL);
+  fillP2Box(g, 78, grade + 58, 41, 117, grade + 72, 43, brass, MAT_P2_METAL);
+
+  // Overhanging hip-and-gable treaty roof peaking at y = 164 (canopyY = grade + 58 = 75)
+  for (let i = 0; i <= 34; i += 1) {
+    const kick = i < 4 ? 3 - i : 0;
+    fillP2Box(
+      g,
+      16 + i - kick,
+      grade + 81 + i,
+      34 + Math.floor(i * 0.7) - kick,
+      179 - i + kick,
+      grade + 83 + i,
+      98 - Math.floor(i * 0.7) + kick,
+      roof
+    );
+  }
+  fillP2Box(g, 56, grade + 116, 58, 139, grade + 134, 74, paleAshlar);
+  for (let i = 0; i <= 13; i += 1) {
+    fillP2Box(
+      g,
+      52 + i * 2,
+      grade + 135 + i,
+      56 + i,
+      143 - i * 2,
+      grade + 136 + i,
+      76 - i,
+      i === 13 ? brass : roof,
+      i === 13 ? MAT_P2_METAL : 1
+    );
+  }
+
+  // Twin asymmetric white-birch blossom arbors on South forecourt & North memorial lantern steles
+  for (const [ax, hOff] of [[44, 0], [151, 3]]) {
+    for (const dx of [-11, 9]) {
+      for (const dz of [94, 110]) {
+        fillP2Box(g, ax + dx, grade + 1, dz, ax + dx + 2, grade + 36 + hOff, dz + 2, birch);
+      }
+    }
+    fillP2Box(g, ax - 14, grade + 37 + hOff, 92, ax + 14, grade + 39 + hOff, 114, birch);
+    fillP2Box(g, ax - 13, grade + 40 + hOff, 93, ax + 13, grade + 47 + hOff, 113, foliage);
+    fillP2Box(g, ax - 9, grade + 48 + hOff, 97, ax + 9, grade + 50 + hOff, 109, blossoms);
+  }
+  for (const sx of [48, 147]) {
+    fillP2Box(g, sx - 3, grade + 1, 24, sx + 3, grade + 20, 30, quoin);
+    fillP2Box(g, sx - 2, grade + 21, 25, sx + 2, grade + 26, 29, 0xffe08a, MAT_P2_LAMP);
+  }
+
+  // Straight flagstone ceremonial promenade through central memorial arch
+  const clearPassage = { x0: 78, x1: 117, y0: grade + 1, y1: grade + 49, z0: 18, z1: 117 };
+  clearP2Box(g, 78, grade + 1, 18, 117, grade + 49, 117);
+
+  return finalizeP2W11Civic(id, g, ctx, {
+    archetype: 'plaza_pavilion_stall',
+    purpose: 'Three-bay cut-stone peace covenant memorial arch flanked by blossom-draped birch arbors',
+    deck,
+    clearPassage,
+    canopyY: grade + 58,
+  });
+}
+
+// W11 #8: c9_blp_garland_ribbon_belltower — Stepped -1.0625m Slope Plinth + 4-Facade Buttressed Belltower & Swinging Bronze Bell (kineticParts!)
+function buildGarlandRibbonBelltowerW11(id, ctx) {
+  const g = grid(152, 262, 146, VS);
+  const baseStone = p2StoneBand(0x524d45, 0x6b645a);
+  const cobble = p2StoneBand(0x857e72, 0x9c9486);
+  const limestone = p2StoneBand(0x9e9585, 0xcfc5b4);
+  const quoin = p2StoneBand(0xe3dac9, 0xc7beac);
+  const oak = p2TimberBand(0x63422b);
+  const slateRoof = p2RoofBand(0x324b69);
+  const brass = p2TimberBand(0xd4a647);
+  const iron = p2TimberBand(0x3f4650);
+  const garland = p2TimberBand(0x397a43);
+  const ribbonBlue = p2TimberBand(0x2d4f7c);
+  const ribbonGold = p2TimberBand(0xd9a73e);
+  const grade = GRADE_P2_W11; // 17 -> minY = -1.0625m <= -0.8m & <= -1.0m
+
+  // Stepped cruciform stone slope plinth (-1.0625m..0m, hollowed vault, plan < 0.86)
+  fillP2Box(g, 16, 0, 16, 135, grade, 129, baseStone);
+  for (const [cx0, cx1, cz0, cz1] of [
+    [0, 30, 0, 30],
+    [121, 151, 0, 30],
+    [0, 30, 115, 145],
+    [121, 151, 115, 145],
+  ]) {
+    clearP2Box(g, cx0, 0, cz0, cx1, grade + 4, cz1);
+  }
+  clearP2Box(g, 28, 4, 28, 123, grade - 4, 117);
+  fillP2Box(g, 20, grade - 2, 20, 131, grade, 125, cobble);
+
+  // Soaring square dressed-limestone jubilee belltower shaft (x = 40..111, z = 38..107, y = grade+1..205) with 4-facade corner buttresses & stringcourses
+  fillP2Box(g, 40, grade + 1, 38, 111, 205, 107, limestone);
+  for (const [bx, bz] of [[37, 35], [109, 35], [37, 105], [109, 105]]) {
+    fillP2Box(g, bx, grade + 1, bz, bx + 5, 162, bz + 5, quoin);
+  }
+  for (const sy of [grade + 38, grade + 76, grade + 118]) {
+    fillP2Box(g, 38, sy, 36, 113, sy + 2, 109, quoin);
+  }
+
+  // 3 walkable observation & belfry platforms: y = 17, y = 93, y = 163 (44 x 42 = 2.75m x 2.625m >= 2.0m)
+  const platforms = [
+    { x0: 54, x1: 97, z0: 52, z1: 93, y: grade },
+    { x0: 54, x1: 97, z0: 52, z1: 93, y: grade + 76 },
+    { x0: 54, x1: 97, z0: 52, z1: 93, y: grade + 146 },
+  ];
+  clearP2Box(g, 48, grade + 1, 46, 103, 203, 99);
+  fillP2Box(g, 47, grade + 74, 45, 104, grade + 76, 100, oak);
+  fillP2Box(g, 47, grade + 144, 45, 104, grade + 146, 100, oak);
+  clearP2Box(g, 54, grade + 1, 52, 97, grade + 38, 93);
+  clearP2Box(g, 54, grade + 77, 52, 97, grade + 114, 93);
+  clearP2Box(g, 54, grade + 147, 52, 97, grade + 177, 93);
+
+  // Deeply recessed lancet slit windows on all 4 shaft facades (+Z, -Z, +X, -X) at mid-level
+  clearP2Box(g, 73, grade + 86, 38, 78, grade + 108, 107);
+  clearP2Box(g, 40, grade + 86, 70, 111, grade + 108, 75);
+
+  // Open 4-arch ceremonial belfry loggia at y = 169..199 + oak yoke beam (y = 202..204)
+  clearP2Box(g, 62, 169, 36, 89, 199, 109);
+  clearP2Box(g, 38, 169, 59, 113, 199, 86);
+  fillP2Box(g, 46, 202, 71, 105, 204, 74, oak);
+
+  // Named swinging gilded-bronze jubilee bell submesh ('jubilee_bronze_bell') hung from oak yoke at y = 194..201!
+  for (let y = 194; y <= 201; y += 1) {
+    const r = y <= 195 ? 7.2 : (y <= 198 ? 5.4 : 2.8);
+    for (let dz = -8; dz <= 8; dz += 1) {
+      for (let dx = -8; dx <= 8; dx += 1) {
+        if (Math.hypot(dx, dz) <= r) {
+          g.set(76 + dx, y, 73 + dz, brass(76 + dx, y, 73 + dz), MAT_JUBILEE_BELL);
+        }
+      }
+    }
+  }
+
+  // Floral ivy garland wreath around belfry cornice + cascading corner celebration silk ribbons
+  fillP2Box(g, 38, 158, 36, 113, 162, 38, garland);
+  fillP2Box(g, 38, 158, 107, 113, 162, 109, garland);
+  fillP2Box(g, 38, 158, 36, 40, 162, 109, garland);
+  fillP2Box(g, 111, 158, 36, 113, 162, 109, garland);
+  for (const [rx, rz, rib] of [[41, 108, ribbonBlue], [104, 108, ribbonGold], [41, 37, ribbonGold], [104, 37, ribbonBlue]]) {
+    fillP2Box(g, rx, grade + 42, rz, rx + 6, 197, rz, rib);
+    fillP2Box(g, rx - 1, 195, rz - 1, rx + 7, 199, rz + 1, brass, MAT_P2_METAL);
+  }
+
+  // Octagonal gilded jubilee spire reaching y = 260 + welcoming plaza braziers
+  stampOctagonalDrum(g, 76, 73, 206, 210, 36, 0, brass);
+  stampOctagonalSpire(g, 76, 73, 211, 33, 36, slateRoof, brass, 260);
+  for (const [bx, bz] of [[34, 114], [109, 114], [34, 24], [109, 24]]) {
+    fillP2Box(g, bx, grade + 1, bz, bx + 8, grade + 11, bz + 8, iron, MAT_P2_METAL);
+    fillP2Box(g, bx + 2, grade + 12, bz + 2, bx + 6, grade + 16, bz + 6, 0xff8529, MAT_P2_LAMP);
+  }
+
+  const clearPassage = { x0: 64, x1: 87, y0: grade + 1, y1: grade + 46, z0: 94, z1: 124 };
+  clearP2Box(g, 64, grade + 1, 94, 87, grade + 46, 124);
+
+  return finalizeP2W11Civic(
+    id,
+    g,
+    ctx,
+    {
+      archetype: 'tower_belfry_scaffold',
+      purpose: 'Jubilee stone belltower draped in floral garlands and royal-blue gold ribbons with swinging bronze bell',
+      platforms,
+      clearPassage,
+    },
+    {
+      namedSubmeshes: { [MAT_JUBILEE_BELL]: 'jubilee_bronze_bell' },
+      gridKineticParts: [
+        { node: 'jubilee_bronze_bell', mode: 'oscillate', axis: [1, 0, 0], gx: 76.5, gy: 202.0, gz: 73.0, amplitude: 0.28, speed: 1.15 },
+      ],
+    }
+  );
+}
+
+// W11 #9: c9_blp_pinebough_lantern_waystation — Walkable 2F Winter Courier Waystation + East L-Wing Stable & 4-Facade Relief
+function buildPineboughLanternWaystationW11(id, ctx) {
+  const cfg = {
+    dims: [218, 178, 166],
+    plan: [18, 160, 20, 136], // inner 133 x 107 = 8.31m x 6.69m
+    plate: 114,
+    rise: 36,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    skipEastWindows: true,
+    wallLo: 0x6e736e,
+    wallHi: 0xe3dfd4,
+    woodHex: 0x593c28,
+    floorHex: 0x855d3e,
+    roofHex: 0x3b4d47,
+    ironHex: 0x404850,
+    brassHex: 0xc99c46,
+    collectGlass: false,
+  };
+  const core = buildP2W11ShellCore(cfg);
+  const { g, quoin, cobble, oak, cover, brass, mid, grade } = core;
+  const pine = p2TimberBand(0x35753f);
+  const hay = p2TimberBand(0xd9ae4c);
+
+  // East L-wing winter-solstice courier stable & hayloft bay (x = 161..206, z = 30..130 -> plan < 0.87)
+  fillP2Box(g, 161, 0, 30, 206, grade - 1, 130, quoin);
+  clearP2Box(g, 166, 4, 36, 201, grade - 4, 124);
+  fillP2Box(g, 161, grade - 1, 32, 204, grade - 1, 128, cobble);
+  fillP2Box(g, 161, grade, 32, 204, grade + 56, 128, oak);
+  clearP2Box(g, 165, grade, 38, 200, grade + 44, 124);
+  // Open front stable stall arch & winter fodder crib
+  clearP2Box(g, 172, grade, 124, 196, grade + 36, 130);
+  fillP2Box(g, 170, grade, 42, 196, grade + 14, 64, hay);
+  for (let i = 0; i <= 21; i += 1) {
+    fillP2Box(g, 160 + i, grade + 57 + i, 28, 207 - i, grade + 59 + i, 132, cover);
+  }
+
+  // Projecting Northwest stone hearth chimney buttress rising to y = 174 (-Z & -X 3D relief)
+  fillP2Box(g, 24, 0, 12, 40, 174, 21, quoin);
+  fillP2Box(g, 22, 170, 10, 42, 174, 23, brass, MAT_P2_METAL);
+
+  // West (-X) courier parcel porch hood & timber post buttress
+  fillP2Box(g, 8, 0, 64, 17, grade - 1, 96, quoin);
+  fillP2Box(g, 9, grade + 32, 66, 17, grade + 35, 94, oak);
+
+  // Evergreen pine-bough garlands & warm amber storm-lanterns draping front eaves & entrance hood
+  fillP2Box(g, 20, 108, 137, 158, 112, 139, pine);
+  fillP2Box(g, mid - 20, grade + 48, 137, mid + 20, grade + 52, 140, pine);
+  for (let lx = 30; lx <= 150; lx += 24) {
+    if (Math.abs(lx - mid) < 16) continue;
+    fillP2Box(g, lx - 1, 102, 138, lx + 1, 107, 140, 0xffd478, MAT_P2_LAMP);
+  }
+  // Steaming cast-copper solstice soup hearth on East forecourt
+  fillP2Box(g, 168, 0, 130, 188, grade + 8, 146, quoin);
+  fillP2Box(g, 172, grade + 9, 134, 184, grade + 11, 142, 0xff7729, MAT_P2_LAMP);
+  fillP2Box(g, 170, grade + 12, 132, 186, grade + 20, 144, brass, MAT_P2_METAL);
+
+  return finalizeP2W11House(id, ctx, cfg, core, {
+    roomKinds: ['solstice_courier_hearth_1f', 'waystation_parcel_room_1f', 'traveller_bunk_loft_2f'],
+  });
+}
+
+
+/* ============================================================================
+ * Wave 12 (Carbon-08) Part 2 Builders (Final 7 Blueprints -> 28/28 Pack Mastery)
+ * ========================================================================== */
+
+// W12 #3: c9_blp_twin_wagon_caravan_camp — Articulated 'wagon' rig (draws: 6 -> 5, 0 P1!) + -1.0625m Slope Plinth
+function buildTwinWagonCaravanCampW12(id, ctx) {
+  const grade = GRADE_P2_W11; // 17 -> minY = -1.0625m <= -0.95m
+  const baseStone = p2StoneBand(0x454039, 0x5c554b);
+  const cobble = p2StoneBand(0x736b60, 0x9c9283);
+  const oak = p2TimberBand(0x69462d);
+  const crate = p2TimberBand(0x8c623f);
+  const iron = p2TimberBand(0x434a54);
+  const brass = p2TimberBand(0xc49642);
+  const ember = p2TimberBand(0xff7729);
+  const canopy = stripedFabric(0xb84a32, 0xead8b5);
+  const wagonA = stripedFabric(0x355c7d, 0xede0c4);
+  const wagonB = stripedFabric(0x9e363a, 0xe8c97a);
+  const deck = { x0: 12, x1: 153, z0: 12, z1: 145, y: grade };
+  const clearPassage = { x0: 66, x1: 105, y0: grade + 1, y1: grade + 40, z0: 90, z1: 143 };
+
+  const r = rig(id, VS, 'wagon', ctx);
+  r.bone('root', null, [0, 0, 0], [166, 134, 158], [0, 0, 0], (g) => {
+    // Deep stepped stone slope foundation plinth (-1.0625m..0m, hollowed interior, single matte draw on root!)
+    fillP2Box(g, 10, 0, 10, 155, 10, 147, baseStone);
+    fillP2Box(g, 12, 11, 12, 153, grade, 145, cobble);
+    clearP2Box(g, 24, 4, 24, 141, grade - 4, 133);
+
+    // Articulated East merchant wagon chassis, wheel chock trestles, iron axles & canvas hood (x = 117..147, z = 22..92)
+    for (const wz of [30, 84]) {
+      fillP2Box(g, 119, grade + 1, wz - 2, 122, grade + 9, wz + 2, iron);
+      fillP2Box(g, 142, grade + 1, wz - 2, 145, grade + 9, wz + 2, iron);
+      fillP2Box(g, 117, grade + 8, wz - 1, 147, grade + 10, wz + 1, iron);
+    }
+    fillP2Box(g, 118, grade + 9, 22, 146, grade + 18, 92, oak);
+    for (let dy = 0; dy <= 18; dy += 1) {
+      const spanX = Math.max(2, Math.round(15 * Math.sqrt(Math.max(0.05, 1 - (dy / 18.5) ** 2))));
+      fillP2Box(g, Math.round(132 - spanX), grade + 19 + dy, 23, Math.round(132 + spanX), grade + 19 + dy, 91, wagonA);
+    }
+    clearP2Box(g, 121, grade + 19, 26, 143, grade + 31, 88);
+
+    // West covered merchant wagon parked perpendicular across North-West edge
+    for (const wx of [22, 54]) {
+      g.ellipsoid(wx, grade + 8, 98, 8, 8, 1.5, oak);
+      g.ellipsoid(wx, grade + 8, 132, 8, 8, 1.5, oak);
+      fillP2Box(g, wx - 1, grade + 7, 98, wx + 1, grade + 9, 132, iron);
+      fillP2Box(g, wx - 3, grade + 1, 98, wx + 3, grade + 3, 100, iron);
+      fillP2Box(g, wx - 3, grade + 1, 130, wx + 3, grade + 3, 132, iron);
+    }
+    fillP2Box(g, 14, grade + 9, 100, 62, grade + 18, 130, oak);
+    for (let dy = 0; dy <= 18; dy += 1) {
+      const spanZ = Math.max(2, Math.round(16 * Math.sqrt(Math.max(0.05, 1 - (dy / 18.5) ** 2))));
+      fillP2Box(g, 15, grade + 19 + dy, Math.round(115 - spanZ), 61, grade + 19 + dy, Math.round(115 + spanZ), wagonB);
+    }
+    clearP2Box(g, 18, grade + 19, 102, 58, grade + 31, 128);
+
+    // Central timber-framed caravan dispatch awning pavilion (canopyY = grade + 44 = 61)
+    for (const px of [20, 65, 110]) {
+      for (const pz of [18, 86]) {
+        fillP2Box(g, px - 2, grade + 1, pz - 2, px + 2, grade + 46, pz + 2, oak);
+      }
+    }
+    fillP2Box(g, 18, grade + 44, 16, 112, grade + 47, 88, oak);
+    for (let i = 0; i <= 26; i += 1) {
+      fillP2Box(g, 16 + i, grade + 48 + i, 14 + i, 114 - i, grade + 50 + i, 90 - i, canopy);
+    }
+    fillP2Box(g, 64, grade + 74, 51, 66, grade + 113, 53, oak);
+    fillP2Box(g, 67, grade + 94, 52, 86, grade + 110, 53, wagonB);
+    fillP2Box(g, 26, grade + 1, 28, 58, grade + 14, 42, crate);
+    fillP2Box(g, 74, grade + 1, 26, 98, grade + 16, 44, crate);
+
+    // Warm glowing campfire hearth & wrought-iron tripod kettle (matte-consolidated so root = 1 draw!)
+    fillP2Box(g, 118, grade + 1, 108, 140, grade + 6, 130, baseStone);
+    fillP2Box(g, 123, grade + 7, 113, 135, grade + 11, 125, ember);
+    strand(g, [[120, grade + 6, 110], [129, grade + 28, 119], [138, grade + 6, 128]], iron, 1);
+    fillP2Box(g, 126, grade + 14, 116, 132, grade + 20, 122, brass);
+
+    clearP2Box(g, 66, grade + 1, 90, 105, grade + 40, 143);
+  });
+
+  const sculptWheel = (wg) => {
+    wg.ellipsoid(1, 8, 8, 1.2, 7.5, 7.5, oak);
+    wg.box(0, 7, 7, 2, 9, 9, iron);
+  };
+  r.bone('wheel_FL', 'root', [116, grade + 9, 84], [3, 17, 17], [1, 8, 8], sculptWheel);
+  r.bone('wheel_FR', 'root', [148, grade + 9, 84], [3, 17, 17], [1, 8, 8], sculptWheel);
+  r.bone('wheel_BL', 'root', [116, grade + 9, 30], [3, 17, 17], [1, 8, 8], sculptWheel);
+  r.bone('wheel_BR', 'root', [148, grade + 9, 30], [3, 17, 17], [1, 8, 8], sculptWheel);
+
+  const h = r.complete();
+  const yShift = ORIGIN_Y_P2_W11; // -1.0625m
+  h.object3D.position.y = +(h.object3D.position.y + yShift).toFixed(5);
+  h.object3D.pivotLocal.y = +(h.object3D.pivotLocal.y + yShift).toFixed(5);
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  const halfWM = +(((shiftedBounds.max.x - shiftedBounds.min.x) * 0.5).toFixed(4));
+  const halfDM = +(((shiftedBounds.max.z - shiftedBounds.min.z) * 0.5).toFixed(4));
+  h.foundationMeta = Object.freeze({
+    skirtDepthMeters: +(grade * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: yShift, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: yShift, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: yShift, z: halfDM }),
+      Object.freeze({ x: halfWM, y: yShift, z: halfDM }),
+    ]),
+  });
+  h.civicStructureMeta = {
+    archetype: 'plaza_pavilion_stall',
+    purpose: 'Twin covered-wagon merchant caravan camp with dispatch canopy, cargo stalls, and tripod hearth',
+    deck,
+    clearPassage,
+    canopyY: grade + 44,
+  };
+  return h;
+}
+
+// W12 #4: c9_blp_steppe_felt_trade_camp — Deep -1.0625m Slope Plinth + Octagonal Steppe Trade Yurt
+function buildSteppeFeltTradeCampW12(id, ctx) {
+  const g = grid(184, 142, 168, VS);
+  const grade = GRADE_P2_W11; // 17 -> minY = -1.0625m <= -1.0m
+  const baseStone = p2StoneBand(0x4a4238, 0x6b6052);
+  const cobble = p2StoneBand(0x827564, 0xa89984);
+  const felt = p2StoneBand(0xefe6d5, 0xe0d5c0);
+  const feltBand = stripedFabric(0xa82f39, 0xe8c368);
+  const latticeWood = p2TimberBand(0x7a4e2f);
+  const darkWood = p2TimberBand(0x523420);
+  const brass = p2TimberBand(0xc99a42);
+  const deck = { x0: 12, x1: 171, z0: 12, z1: 155, y: grade };
+
+  // Deep stepped stone & compacted earth slope plinth (-1.0625m..0m, hollowed vault)
+  fillP2Box(g, 10, 0, 10, 173, 10, 157, baseStone);
+  fillP2Box(g, 12, 11, 12, 171, grade, 155, cobble);
+  clearP2Box(g, 24, 4, 24, 159, grade - 4, 143);
+
+  // Monumental octagonal wool-felt & willow-lattice steppe trade yurt pavilion (cx = 80, cz = 78, r = 52)
+  stampOctagonalDrum(g, 80, 78, grade + 1, grade + 52, 52, 4, felt, feltBand);
+  for (let i = 0; i <= 56; i += 1) {
+    const r = Math.max(8, Math.round(53 * (1 - (i / 58) * 0.84)));
+    const fn = i % 11 === 0 ? feltBand : i % 6 === 0 ? latticeWood : felt;
+    stampOctagonalDrum(g, 80, 78, grade + 53 + i, grade + 53 + i, r, 0, fn);
+  }
+  stampOctagonalDrum(g, 80, 78, grade + 110, grade + 118, 10, 2, brass);
+  fillP2Box(g, 78, grade + 109, 76, 82, grade + 123, 80, 0xff9e3d, MAT_P2_LAMP);
+
+  // Interior woven carpet pelt stalls along left/right yurt walls
+  fillP2Box(g, 52, grade + 1, 56, 62, grade + 12, 96, latticeWood);
+  fillP2Box(g, 98, grade + 1, 56, 108, grade + 12, 96, latticeWood);
+  fillP2Box(g, 53, grade + 13, 58, 61, grade + 14, 94, feltBand);
+
+  // East outdoor pelt barter table, horse-hitching rail & trade pennant mast
+  fillP2Box(g, 140, grade + 1, 32, 164, grade + 14, 72, latticeWood);
+  fillP2Box(g, 142, grade + 15, 34, 162, grade + 17, 70, feltBand);
+  fillP2Box(g, 144, grade + 1, 88, 147, grade + 22, 91, darkWood);
+  fillP2Box(g, 163, grade + 1, 88, 166, grade + 22, 91, darkWood);
+  fillP2Box(g, 144, grade + 18, 88, 166, grade + 21, 91, latticeWood);
+  fillP2Box(g, 154, grade + 21, 89, 156, grade + 100, 91, darkWood);
+  fillP2Box(g, 157, grade + 76, 89, 171, grade + 96, 91, feltBand);
+
+  const clearPassage = { x0: 66, x1: 94, y0: grade + 1, y1: grade + 42, z0: 96, z1: 152 };
+  clearP2Box(g, 66, grade + 1, 96, 94, grade + 42, 152);
+
+  return finalizeP2W11Civic(id, g, ctx, {
+    archetype: 'plaza_pavilion_stall',
+    purpose: 'Grand octagonal wool-felt steppe trade yurt pavilion with pelt barter stalls and hitching rail',
+    deck,
+    clearPassage,
+    canopyY: grade + 53,
+  });
+}
+
+// W12 #5: c9_blp_riverbank_amphibious_depot — Deep -1.0625m Riverbed & Quay Plinth + Barge-Channel Bridge Pier
+function buildRiverbankAmphibiousDepotW12(id, ctx) {
+  const g = grid(190, 174, 134, VS);
+  const grade = GRADE_P2_W11; // 17 -> minY = -1.0625m <= -1.0m
+  const riverBed = p2StoneBand(0x3a434a, 0x4c5861);
+  const waterCol = p2StoneBand(0x2a6980, 0x3b869e);
+  const quayAshlar = p2StoneBand(0x6d7278, 0x8e9399);
+  const birchWall = p2StoneBand(0xe6dfd0, 0xd4ccbc);
+  const oak = p2TimberBand(0x6e4a2f);
+  const plank = p2TimberBand(0x8c6342);
+  const roof = p2RoofBand(0x365269);
+  const iron = p2TimberBand(0x414852);
+  const brass = p2TimberBand(0xc99c42);
+
+  // Full deep riverbed & foundation apron (-1.0625m..0m, hollowed interior)
+  fillP2Box(g, 8, 0, 8, 181, grade, 125, riverBed);
+  clearP2Box(g, 20, 4, 20, 169, grade - 4, 113);
+  fillP2Box(g, 88, grade + 1, 10, 146, grade + 4, 123, waterCol);
+
+  // West riverbank masonry quay (x = 8..87) & East pierhead masonry abutment (x = 143..181)
+  fillP2Box(g, 8, grade + 1, 8, 87, grade + 37, 125, quayAshlar);
+  clearP2Box(g, 16, grade + 6, 16, 79, grade + 31, 117);
+  fillP2Box(g, 143, grade + 1, 14, 181, grade + 37, 121, quayAshlar);
+  clearP2Box(g, 150, grade + 6, 22, 174, grade + 31, 113);
+
+  // Arched amphibious cargo pier deck spanning barge channel (x = 14..151, z = 76..111, deckY = grade + 37 = 54)
+  const deckY = grade + 37; // 54
+  const deck = { x0: 14, x1: 151, z0: 76, z1: 111, y: deckY };
+  for (let x = 14; x <= 151; x += 1) {
+    const overWater = x >= 88 && x <= 142;
+    const t = overWater ? (x - 115) / 27 : 0;
+    const topY = overWater ? deckY + Math.round((1 - t * t) * 4) : deckY;
+    fillP2Box(g, x, topY - 4, 76, x, topY, 111, overWater ? plank : quayAshlar);
+    fillP2Box(g, x, topY - 2, 73, x, topY + 7, 75, oak);
+    fillP2Box(g, x, topY - 2, 112, x, topY + 7, 114, oak);
+  }
+
+  // Clear barge mooring water channel underVoid beneath arched pier
+  const underVoid = { x0: 88, x1: 142, y0: grade + 5, y1: grade + 31, z0: 70, z1: 117 };
+  clearP2Box(g, 88, grade + 5, 70, 142, grade + 31, 117);
+  clearP2Box(g, 14, deckY + 5, 76, 151, deckY + 90, 111);
+
+  // 2-story white-birch & riverstone transfer depot on Northwest quay (x = 10..82, z = 10..70)
+  fillP2Box(g, 10, deckY + 1, 10, 82, deckY + 75, 70, birchWall);
+  clearP2Box(g, 16, deckY + 1, 16, 76, deckY + 71, 64);
+  fillP2Box(g, 14, deckY + 37, 14, 78, deckY + 39, 66, oak);
+  // Recessed timber-framed warehouse windows (no emissive_glass) & pilaster ribs
+  for (const wx of [28, 64]) {
+    clearP2Box(g, wx - 4, deckY + 12, 66, wx + 4, deckY + 25, 71);
+    fillP2Box(g, wx - 5, deckY + 10, 69, wx + 5, deckY + 11, 72, oak);
+    fillP2Box(g, wx - 5, deckY + 26, 69, wx + 5, deckY + 27, 72, oak);
+    clearP2Box(g, wx - 4, deckY + 47, 66, wx + 4, deckY + 60, 71);
+    fillP2Box(g, wx - 5, deckY + 45, 69, wx + 5, deckY + 46, 72, oak);
+    fillP2Box(g, wx - 5, deckY + 61, 69, wx + 5, deckY + 62, 72, oak);
+  }
+  for (let i = 0; i <= 32; i += 1) {
+    fillP2Box(g, 8, deckY + 76 + i, 8 + i, 84, deckY + 78 + i, 72 - i, roof);
+  }
+  fillP2Box(g, 43, deckY + 109, 38, 49, deckY + 116, 42, brass, MAT_P2_METAL);
+
+  // East pierhead cantilevered oak A-frame cargo crane, iron hoist chain & cargo crates
+  fillP2Box(g, 160, deckY + 1, 42, 166, deckY + 77, 48, oak);
+  strand(g, [[156, deckY + 45, 45], [180, deckY + 83, 45]], oak, 2);
+  fillP2Box(g, 178, deckY + 15, 44, 180, deckY + 81, 46, iron, MAT_P2_METAL);
+  fillP2Box(g, 170, deckY + 1, 38, 181, deckY + 14, 52, plank);
+  fillP2Box(g, 156, deckY + 1, 22, 168, deckY + 11, 34, plank);
+
+  return finalizeP2W11Civic(id, g, ctx, {
+    archetype: 'bridge_aqueduct',
+    purpose: 'Riverbank amphibious transfer warehouse with timber cargo pier spanning barge channel and crane',
+    deck,
+    archRiseCells: 4,
+    underVoid,
+  });
+}
+
+// W12 #6: c9_blp_renewed_stone_watchtower — Deep -1.0625m Slope Plinth + Patched Ashlar Watchtower & Truce Belfry
+function buildRenewedStoneWatchtowerW12(id, ctx) {
+  const g = grid(144, 244, 138, VS);
+  const grade = GRADE_P2_W11; // 17 -> minY = -1.0625m <= -0.9m
+  const baseStone = p2StoneBand(0x36393e, 0x52565e);
+  const cobble = p2StoneBand(0x696c73, 0x9c988e);
+  const oldGranite = p2StoneBand(0x4b4e54, 0x6e727a);
+  const freshAshlar = p2StoneBand(0xe6dfd0, 0xd4ccbc);
+  const oak = p2TimberBand(0x8c623d);
+  const darkOak = p2TimberBand(0x593c26);
+  const roof = p2RoofBand(0x9e4e36);
+  const brass = p2TimberBand(0xc99c42);
+  const banner = stripedFabric(0x2f5a8c, 0xf2c957);
+
+  // Deep stepped cruciform stone slope plinth (-1.0625m..0m, span 124 x 118 >= 112, hollowed vault)
+  fillP2Box(g, 10, 0, 10, 133, 10, 127, baseStone);
+  fillP2Box(g, 14, 11, 14, 129, grade, 123, cobble);
+  clearP2Box(g, 26, 4, 26, 117, grade - 4, 111);
+
+  // Main square watchtower shaft with 4-facade corner quoins, stringcourses & pale-ashlar repair patches
+  fillP2Box(g, 36, grade + 1, 34, 105, grade + 174, 101, oldGranite);
+  for (const [bx, bz] of [[34, 32], [103, 32], [34, 99], [103, 99]]) {
+    fillP2Box(g, bx, grade + 1, bz, bx + 4, grade + 142, bz + 4, freshAshlar);
+  }
+  for (const sy of [grade + 42, grade + 96, grade + 142]) {
+    fillP2Box(g, 34, sy, 32, 107, sy + 2, 103, freshAshlar);
+  }
+  fillP2Box(g, 36, grade + 42, 97, 62, grade + 70, 101, freshAshlar);
+  fillP2Box(g, 78, grade + 82, 34, 105, grade + 114, 38, freshAshlar);
+  fillP2Box(g, 101, grade + 48, 54, 105, grade + 84, 82, freshAshlar);
+  fillP2Box(g, 36, grade + 100, 48, 40, grade + 132, 78, freshAshlar);
+
+  // 3 walkable platforms: y = 17, y = 89, y = 157 (46 x 44 = 2.875m x 2.75m >= 2.0m)
+  const platforms = [
+    { x0: 48, x1: 93, z0: 46, z1: 89, y: grade },
+    { x0: 48, x1: 93, z0: 46, z1: 89, y: grade + 72 },
+    { x0: 48, x1: 93, z0: 46, z1: 89, y: grade + 140 },
+  ];
+  clearP2Box(g, 44, grade + 1, 42, 97, grade + 172, 93);
+  fillP2Box(g, 43, grade + 70, 41, 98, grade + 72, 94, oak);
+  fillP2Box(g, 43, grade + 138, 41, 98, grade + 140, 94, oak);
+  clearP2Box(g, 48, grade + 1, 46, 93, grade + 34, 89);
+  clearP2Box(g, 48, grade + 73, 46, 93, grade + 106, 89);
+  clearP2Box(g, 48, grade + 141, 46, 93, grade + 171, 89);
+
+  // Recessed arrow-slit windows on all 4 facades + open upper watch-gallery arches
+  clearP2Box(g, 69, grade + 82, 34, 73, grade + 102, 101);
+  clearP2Box(g, 36, grade + 82, 66, 105, grade + 102, 70);
+  clearP2Box(g, 58, grade + 146, 32, 84, grade + 170, 103);
+  clearP2Box(g, 34, grade + 146, 56, 107, grade + 170, 80);
+
+  // Battlement parapet & bright-oak truce belfry kiosk with bronze alarm bell
+  fillP2Box(g, 33, grade + 173, 31, 108, grade + 177, 104, freshAshlar);
+  for (let mx = 34; mx <= 104; mx += 10) {
+    fillP2Box(g, mx, grade + 178, 31, mx + 5, grade + 184, 34, freshAshlar);
+    fillP2Box(g, mx, grade + 178, 101, mx + 5, grade + 184, 104, freshAshlar);
+  }
+  for (const [px, pz] of [[52, 50], [89, 50], [52, 85], [89, 85]]) {
+    fillP2Box(g, px - 2, grade + 173, pz - 2, px + 2, grade + 192, pz + 2, oak);
+  }
+  turnPost(g, 71, 68, [[grade + 178, 6.5], [grade + 184, 4.5], [grade + 190, 2.2]], brass);
+  fillP2Box(g, 50, grade + 191, 67, 91, grade + 193, 69, darkOak);
+  for (let i = 0; i <= 18; i += 1) {
+    fillP2Box(g, 46 + i, grade + 193 + i, 44 + i, 95 - i, grade + 195 + i, 91 - i, roof);
+  }
+  // Tall armistice banner mast rising from East parapet
+  fillP2Box(g, 102, grade + 177, 98, 104, grade + 223, 100, oak);
+  fillP2Box(g, 105, grade + 202, 99, 124, grade + 220, 100, banner);
+
+  const clearPassage = { x0: 59, x1: 82, y0: grade + 1, y1: grade + 44, z0: 90, z1: 120 };
+  clearP2Box(g, 59, grade + 1, 90, 82, grade + 44, 120);
+
+  return finalizeP2W11Civic(id, g, ctx, {
+    archetype: 'tower_belfry_scaffold',
+    purpose: 'Post-war stone watchtower patched with fresh pale ashlar and crowned with oak truce belfry',
+    platforms,
+    clearPassage,
+  });
+}
+
+// W12 #7: c9_blp_rebraced_timber_granary — Procedural 2F Granary + -1.0625m Slope Plinth + Low shell[1]
+function buildRebracedTimberGranaryW12(id, ctx) {
+  const cfg = {
+    dims: [200, 180, 164],
+    plan: [20, 152, 20, 134], // inner 123 x 105 = 7.69m x 6.56m
+    plate: 114,
+    rise: 38,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    skipEastWindows: true,
+    wallLo: 0x615c56,
+    wallHi: 0xd9cebc,
+    woodHex: 0x8f6339,
+    floorHex: 0x9e7147,
+    roofHex: 0xa85236,
+    ironHex: 0x3e444d,
+    brassHex: 0xc49540,
+    collectGlass: false,
+  };
+  const core = buildP2W11ShellCore(cfg);
+  const { g, quoin, cobble, oak, plank, cover, iron, brass, mid, grade } = core;
+  const freshPine = p2TimberBand(0xc79558);
+  const sack = p2TimberBand(0xc49b62);
+
+  // Freshly hewn bright-pine raking buttress piers & wrought-iron anchor plates along front & rear walls
+  for (const bx of [28, 138]) {
+    fillP2Box(g, bx, 0, 135, bx + 4, grade + 16, 142, quoin);
+    fillP2Box(g, bx + 1, grade + 14, 135, bx + 3, grade + 62, 138, freshPine);
+    fillP2Box(g, bx, grade + 58, 134, bx + 4, grade + 64, 137, iron, MAT_P2_METAL);
+  }
+  // East timber grain-hoist loading bay & stacked peacetime harvest sacks (x = 153..188, z = 34..122)
+  fillP2Box(g, 153, 0, 34, 188, grade - 1, 122, quoin);
+  clearP2Box(g, 158, 4, 40, 183, grade - 4, 116);
+  fillP2Box(g, 153, grade - 1, 36, 186, grade - 1, 120, cobble);
+  for (const lz of [40, 114]) {
+    fillP2Box(g, 181, grade, lz, 184, grade + 48, lz + 3, oak);
+  }
+  for (let i = 0; i <= 18; i += 1) {
+    fillP2Box(g, 153, grade + 48 + Math.floor(i * 0.7), 34, 189 - i, grade + 50 + Math.floor(i * 0.7), 122, cover);
+  }
+  fillP2Box(g, 160, grade, 48, 178, grade + 12, 74, sack);
+  fillP2Box(g, 163, grade + 13, 52, 175, grade + 20, 70, sack);
+  fillP2Box(g, 162, grade, 84, 176, grade + 12, 98, oak);
+
+  // West (-X) timber grain-chute buttress for 4-facade relief
+  fillP2Box(g, 10, 0, 62, 19, grade + 24, 92, quoin);
+  fillP2Box(g, 12, grade + 25, 66, 19, grade + 36, 88, freshPine);
+
+  // Rooftop grain-hoist gable dormer & brass pulley
+  fillP2Box(g, mid - 10, 140, 66, mid + 10, 166, 94, plank);
+  for (let i = 0; i <= 9; i += 1) {
+    fillP2Box(g, mid - 12 + i, 167 + i, 64, mid + 12 - i, 168 + i, 96, i === 9 ? brass : cover, i === 9 ? MAT_P2_METAL : 1);
+  }
+
+  return finalizeP2W11House(id, ctx, cfg, core, {
+    roomKinds: ['grain_weighing_hall_1f', 'dry_sack_vault_1f', 'hoist_loft_granary_2f'],
+  });
+}
+
+// W12 #8: c9_blp_reopened_hearth_smithy — Distinct Hipped-Roof 2F Smithy + East Blast-Hearth Forge Courtyard + -1.0625m Plinth
+function buildReopenedHearthSmithyW12(id, ctx) {
+  const cfg = {
+    dims: [228, 190, 154],
+    plan: [22, 162, 18, 126], // inner 131 x 99 = 8.19m x 6.19m, distinct hipped roof silhouette!
+    plate: 112,
+    rise: 32,
+    hip: true,
+    over: 5,
+    halfTimber: true,
+    skipEastWindows: true,
+    wallLo: 0x4b4e54,
+    wallHi: 0xd6cfc2,
+    woodHex: 0x523724,
+    floorHex: 0x7d573a,
+    roofHex: 0x3b444f,
+    ironHex: 0x39404a,
+    brassHex: 0xc99a40,
+    collectGlass: false,
+  };
+  const core = buildP2W11ShellCore(cfg);
+  const { g, quoin, cobble, oak, cover, iron, brass, grade } = core;
+  const brick = p2StoneBand(0x8c4232, 0x6e3124);
+  const water = p2StoneBand(0x3a7a96, 0x4c91ad);
+
+  // East open-air forge courtyard & tall stepped blast-hearth stone chimney (x = 163..218, z = 22..124)
+  fillP2Box(g, 163, 0, 22, 218, grade - 1, 124, quoin);
+  clearP2Box(g, 169, 4, 28, 212, grade - 4, 118);
+  fillP2Box(g, 163, grade - 1, 24, 216, grade - 1, 122, cobble);
+
+  // Tapered blast-hearth furnace chimney rising to y = 186 with glowing ember hearth
+  fillP2Box(g, 166, grade, 26, 196, grade + 46, 58, brick);
+  fillP2Box(g, 170, grade + 47, 30, 192, grade + 98, 54, brick);
+  fillP2Box(g, 173, grade + 99, 33, 189, 184, 51, brick);
+  fillP2Box(g, 171, 182, 31, 191, 186, 53, iron, MAT_P2_METAL);
+  clearP2Box(g, 172, grade + 14, 50, 190, grade + 30, 60);
+  fillP2Box(g, 174, grade + 14, 48, 188, grade + 19, 56, 0xff6e24, MAT_P2_LAMP);
+
+  // Forged anvil block, quenching stone trough & timber forge lean-to roof
+  fillP2Box(g, 174, grade, 78, 188, grade + 10, 92, oak);
+  fillP2Box(g, 176, grade + 11, 80, 186, grade + 17, 90, iron, MAT_P2_METAL);
+  fillP2Box(g, 196, grade, 74, 212, grade + 12, 100, quoin);
+  fillP2Box(g, 199, grade + 9, 77, 209, grade + 12, 97, water);
+  for (const lz of [28, 116]) {
+    fillP2Box(g, 211, grade, lz, 214, grade + 46, lz + 3, oak);
+  }
+  for (let i = 0; i <= 18; i += 1) {
+    fillP2Box(g, 163, grade + 46 + Math.floor(i * 0.6), 64, 217 - i, grade + 48 + Math.floor(i * 0.6), 122, cover);
+  }
+
+  // West (-X) coal-bunker lean-to & iron bellows shed for 4-facade relief
+  fillP2Box(g, 8, 0, 44, 21, grade + 24, 100, quoin);
+  fillP2Box(g, 8, grade + 25, 44, 21, grade + 28, 100, cover);
+  fillP2Box(g, 166, grade + 46, 56, 196, grade + 48, 61, brass, MAT_P2_METAL);
+
+  return finalizeP2W11House(id, ctx, cfg, core, {
+    roomKinds: ['smithy_showroom_1f', 'armory_tool_store_1f', 'apprentice_quarters_2f'],
+  });
+}
+
+// W12 #9: c9_blp_wheatsheaf_festive_hall — hall=true (>=10.0m x 8.0m), -1.125m Plinth, Asymmetric Wings (0 mirror twins!) & Tight Budget
+function buildWheatsheafFestiveHallW12(id, ctx) {
+  const cfg = {
+    dims: [252, 188, 192],
+    plan: [38, 212, 16, 156], // inner 165 x 131 = 10.3125m x 8.1875m >= 10.0m x 8.0m!
+    gradeOverride: GRADE_P2_W12, // 18 -> minY = -1.125m <= -1.1m
+    plate: 116,
+    rise: 38,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    skipWestWindows: true,
+    skipEastWindows: true,
+    wallLo: 0x6e6254,
+    wallHi: 0xede2ce,
+    woodHex: 0x70482b,
+    floorHex: 0x996d44,
+    roofHex: 0xa64e32,
+    ironHex: 0x40464f,
+    brassHex: 0xd9a73e,
+    collectGlass: false,
+  };
+  const core = buildP2W11ShellCore(cfg);
+  const { g, quoin, cobble, oak, plank, cover, iron, brass, mid, grade } = core;
+  const wheat = p2TimberBand(0xe6be4c);
+  const festivalRed = p2TimberBand(0xb0323a);
+  const barrelOak = p2TimberBand(0x875632);
+
+  // ASYMMETRIC WEST WING (x = 8..37, z = 24..116): Tall Harvest Bell-Frame & Stone Hearth Chimney Tower
+  fillP2Box(g, 8, 0, 24, 37, grade - 1, 116, quoin);
+  clearP2Box(g, 14, 4, 30, 31, grade - 4, 110);
+  // Heavy stepped stone hearth chimney rising to y = 184 on West-North
+  fillP2Box(g, 12, grade, 30, 37, grade + 72, 66, quoin);
+  fillP2Box(g, 15, grade + 73, 34, 35, 182, 62, quoin);
+  fillP2Box(g, 13, 180, 32, 37, 184, 64, brass, MAT_P2_METAL);
+  // Open cantilevered timber harvest bell-gantry on West-South (z = 74..112, y = grade..156)
+  for (const bx of [12, 32]) {
+    for (const bz of [76, 108]) {
+      fillP2Box(g, bx, grade, bz, bx + 3, 144, bz + 3, oak);
+    }
+  }
+  fillP2Box(g, 11, 142, 74, 37, 145, 112, oak);
+  for (let i = 0; i <= 11; i += 1) {
+    fillP2Box(g, 10 + i, 146 + i, 72 + i, 37 - i, 147 + i, 114 - i, cover);
+  }
+  // Hanging bronze harvest bell under West bell-gantry
+  turnPost(g, 23, 93, [[132, 5.5], [137, 4.0], [141, 2.0]], brass);
+
+  // ASYMMETRIC EAST WING (x = 213..244, z = 48..148): Low Cider-Press & Wine-Barrel Timber Veranda
+  fillP2Box(g, 213, 0, 48, 244, grade - 1, 148, quoin);
+  clearP2Box(g, 219, 4, 54, 238, grade - 4, 142);
+  fillP2Box(g, 213, grade - 1, 50, 242, grade - 1, 146, cobble);
+  for (const pz of [52, 98, 142]) {
+    fillP2Box(g, 238, grade, pz, 241, grade + 44, pz + 3, oak);
+  }
+  for (let i = 0; i <= 15; i += 1) {
+    fillP2Box(g, 213, grade + 44 + Math.floor(i * 0.65), 48, 244 - i, grade + 46 + Math.floor(i * 0.65), 148, cover);
+  }
+  // Stacked oak cider barrels & golden wheatsheaf bundles under East veranda
+  for (const bz of [64, 82, 100]) {
+    fillP2Box(g, 218, grade, bz, 230, grade + 14, bz + 12, barrelOak);
+    fillP2Box(g, 218, grade + 4, bz, 230, grade + 5, bz + 12, iron, MAT_P2_METAL);
+    fillP2Box(g, 218, grade + 10, bz, 230, grade + 11, bz + 12, iron, MAT_P2_METAL);
+  }
+  fillP2Box(g, 218, grade, 120, 234, grade + 16, 138, wheat);
+
+  // ASYMMETRIC FRONT FORECOURT (+Z, z = 156..180): West Harvest Offering Plinth vs. Welded East Proclamation Board
+  fillP2Box(g, 52, 0, 156, 96, grade + 8, 180, quoin);
+  fillP2Box(g, 58, grade + 9, 162, 88, grade + 24, 174, wheat);
+  fillP2Box(g, 90, grade + 9, 164, 94, grade + 22, 168, oak);
+  fillP2Box(g, 90, grade + 23, 164, 94, grade + 28, 168, 0xffc857, MAT_P2_LAMP);
+
+  // East front timber festival proclamation kiosk welded cleanly into main plinth (z = 156..178)
+  fillP2Box(g, 162, 0, 156, 198, grade - 1, 178, cobble);
+  fillP2Box(g, 166, grade, 166, 169, grade + 34, 169, oak);
+  fillP2Box(g, 191, grade, 166, 194, grade + 34, 169, oak);
+  fillP2Box(g, 166, grade + 14, 167, 194, grade + 30, 169, plank);
+  fillP2Box(g, 164, grade + 34, 164, 196, grade + 38, 172, cover);
+  fillP2Box(g, mid + 24, grade + 54, 157, mid + 46, grade + 82, 159, festivalRed);
+  // Golden harvest wheatsheaf crest above front portal
+  fillP2Box(g, mid - 12, grade + 49, 157, mid + 12, grade + 60, 160, wheat);
+
+  return finalizeP2W11House(id, ctx, cfg, core, {
+    roomKinds: ['wheatsheaf_banquet_hall_1f', 'cider_cellar_pantry_1f', 'minstrel_harvest_gallery_2f'],
+  });
+}
+
 const W01_PART2_CACHE = new Map();
 function getW01Part2CachedMeta(id, cfg) {
   if (!W01_PART2_CACHE.has(id)) {
     const probe = cfg.build(id, { lodLevel: 0 });
     const meta = {
-      shellSpec: probe.shellSpec,
-      foundationMeta: probe.foundationMeta,
-      interiorMode: 'procedural',
+      ...(probe.shellSpec ? { shellSpec: probe.shellSpec, interiorMode: 'procedural' } : {}),
+      ...(probe.foundationMeta ? { foundationMeta: probe.foundationMeta } : {}),
       ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
       ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
       ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
@@ -1924,19 +3266,19 @@ function getW01Part2CachedMeta(id, cfg) {
  * ========================================================================== */
 
 export const PART2_BLUEPRINT_SPECS = Object.freeze({
-  c9_blp_twin_wagon_caravan_camp: { span: [166, 118, 158], isHouse: false, doorW: 2.375, doorH: 2.8125, build: buildTwinWagonCaravanCampV3 },
-  c9_blp_steppe_felt_trade_camp: { span: [184, 128, 168], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildSteppeFeltTradeCampV3 },
-  c9_blp_deepwell_outpost_stockade: { span: [172, 192, 162], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildDeepwellOutpostStockadeV3 },
-  c9_blp_riverbank_amphibious_depot: { span: [188, 158, 132], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildRiverbankAmphibiousDepotV3 },
-  c9_blp_renewed_stone_watchtower: { span: [142, 228, 136], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildRenewedStoneWatchtowerV3 },
-  c9_blp_rebraced_timber_granary: { span: [186, 164, 152], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRebracedTimberGranaryV3 },
-  c9_blp_peace_arbor_memorial_arch: { span: [196, 152, 134], isHouse: false, doorW: 2.5, doorH: 3.25, build: buildPeaceArborMemorialArchV3 },
-  c9_blp_reopened_hearth_smithy: { span: [212, 168, 146], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildReopenedHearthSmithyV3 },
+  c9_blp_twin_wagon_caravan_camp: { span: [146, 131, 138], isHouse: false, isW11: true, doorW: 2.375, doorH: 2.8125, build: buildTwinWagonCaravanCampW12 },
+  c9_blp_steppe_felt_trade_camp: { span: [164, 141, 148], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildSteppeFeltTradeCampW12 },
+  c9_blp_deepwell_outpost_stockade: { span: [163, 202, 144], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildDeepwellOutpostStockadeW11 },
+  c9_blp_riverbank_amphibious_depot: { span: [175, 171, 118], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildRiverbankAmphibiousDepotW12 },
+  c9_blp_renewed_stone_watchtower: { span: [124, 241, 118], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildRenewedStoneWatchtowerW12 },
+  c9_blp_rebraced_timber_granary: { span: [180, 178, 133], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRebracedTimberGranaryW12 },
+  c9_blp_peace_arbor_memorial_arch: { span: [176, 164, 120], isHouse: false, isW11: true, doorW: 2.5, doorH: 3.25, build: buildPeaceArborMemorialArchW11 },
+  c9_blp_reopened_hearth_smithy: { span: [211, 187, 127], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildReopenedHearthSmithyW12 },
   c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
   c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
-  c9_blp_garland_ribbon_belltower: { span: [152, 248, 146], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildGarlandRibbonBelltowerV3 },
-  c9_blp_wheatsheaf_festive_hall: { span: [246, 176, 184], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildWheatsheafFestiveHallV3 },
-  c9_blp_pinebough_lantern_waystation: { span: [218, 162, 164], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPineboughLanternWaystationV3 },
+  c9_blp_garland_ribbon_belltower: { span: [120, 256, 114], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildGarlandRibbonBelltowerW11 },
+  c9_blp_wheatsheaf_festive_hall: { span: [237, 185, 171], isHouse: true, isW12: true, doorW: 31 * VS, doorH: 45 * VS, build: buildWheatsheafFestiveHallW12 },
+  c9_blp_pinebough_lantern_waystation: { span: [200, 175, 139], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPineboughLanternWaystationW11 },
   c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, build: la01PennantGuildExchange.build },
 });
 
@@ -1944,8 +3286,8 @@ export function upgradePart2BlueprintEntry(entry) {
   const cfg = PART2_BLUEPRINT_SPECS[entry.id];
   if (!cfg) return entry;
 
-  const { span, isHouse, isW01, doorW, doorH, build } = cfg;
-  const minY = cfg.minY ?? (isW01 ? ORIGIN_Y_P2_W01 : -0.25);
+  const { span, isHouse, isW01, isW11, isW12, doorW, doorH, build } = cfg;
+  const minY = cfg.minY ?? (isW12 ? ORIGIN_Y_P2_W12 : isW11 ? ORIGIN_Y_P2_W11 : isW01 ? ORIGIN_Y_P2_W01 : -0.25);
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];
   const [w, h, d] = span.map((n) => +(n * VS).toFixed(5));
@@ -2084,7 +3426,7 @@ export function upgradePart2BlueprintEntry(entry) {
     zeroFloatingVoxelsVerified: true,
   });
 
-  const w01Extra = isW01 ? getW01Part2CachedMeta(entry.id, cfg) : {};
+  const w01Extra = (isW01 || isW11 || isW12) ? getW01Part2CachedMeta(entry.id, cfg) : {};
 
   const upgraded = upgrade(entry, build, VS, span, {
     colliders: frozenColliders,

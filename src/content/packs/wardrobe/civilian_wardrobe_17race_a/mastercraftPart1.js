@@ -1174,66 +1174,74 @@ function buildHumInnkeeperPlaidSkirt(id, ctx) {
  */
 function buildHumCoachmanOilskinCape(id, ctx) {
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0x4b543b, 0x8f7449);
-  const g = grid(58, 114, 38, 0.0082);
-  const cx = 29;
-  const cz = 19;
+  const g = grid(52, 96, 34, 0.0096);
+  const cx = 26;
+  const cz = 17;
 
-  const oilskin = paint('silk', priHex);
-  const oilskinDark = paint('silk', shadeColorHex(priHex, 0.74));
-  const tanBinding = paint('silk', secHex);
+  const oilRaw = paint('silk', priHex);
+  const oilskin = (x, y, z) => oilRaw(x >> 2, y >> 2, z >> 2);
+  const darkRaw = paint('silk', shadeColorHex(priHex, 0.74));
+  const oilskinDark = (x, y, z) => darkRaw(x >> 2, y >> 2, z >> 2);
+  const liningRaw = paint('plaster', shadeColorHex(priHex, 0.62));
+  const oilskinLining = (x, y, z) => liningRaw(x >> 2, y >> 2, z >> 2);
+  const tanRaw = paint('silk', secHex);
+  const tanBinding = (x, y, z) => tanRaw(x >> 2, y >> 2, z >> 2);
   const blackIron = paint('metal', 0x3b424b);
 
-  stampTripodStand(g, cx, cz, { topY: 110, legSpread: 13, woodHex: 0x3f2d1e, metalHex: 0x3b424b, fourFoot: true });
+  stampTripodStand(g, cx, cz, { topY: 92, legSpread: 11, woodHex: 0x3f2d1e, metalHex: 0x3b424b, fourFoot: true });
 
-  // Padded coachhouse shoulder cross-form
+  // Padded coachhouse shoulder cross-form with wearable open throat & chest lining cavity
   stampTailoredTorso(g, cx, cz, {
-    yHip: 72,
-    yWaist: 81,
-    yChest: 89,
-    yShoulder: 96,
-    rxHip: 10.5,
-    rzHip: 6.8,
-    rxWaist: 11.2,
-    rzWaist: 7.2,
-    rxChest: 13.0,
-    rzChest: 8.0,
-    rxShoulder: 15.2,
-    rzShoulder: 8.0,
+    yHip: 60,
+    yWaist: 68,
+    yChest: 75,
+    yShoulder: 81,
+    rxHip: 9.0,
+    rzHip: 5.8,
+    rxWaist: 9.6,
+    rzWaist: 6.2,
+    rxChest: 11.2,
+    rzChest: 6.8,
+    rxShoulder: 13.0,
+    rzShoulder: 6.8,
+    wall: 2.0,
     colorFn: oilskinDark,
   });
+  g.clearBox(cx - 2, 74, cz + 4, cx + 2, 82, cz + 9);
 
-  // Waist anchor ring locking lower skirt & tiered capelets to central pole
-  g.ellipsoid(cx, 69, cz, 15.2, 1.5, 9.2, oilskinDark, MAT_MATTE);
+  // Waist anchor bridge locking lower skirt & tiered capelets to central stand post
+  g.ellipsoid(cx, 58, cz, 12.6, 1.3, 7.6, oilskinLining, MAT_MATTE);
 
-  // Main ankle-length rain-channel pleated oilskin greatcape lower body (y = 18..69)
+  // Main ankle-length rain-channel pleated oilskin greatcape lower body (open front reveals lining cavity)
   stampCircularPleatedSkirt(g, {
     cx,
     cz,
-    yTop: 69,
-    yBottom: 18,
-    angSteps: 44,
-    vSteps: 38,
-    rxTop: 14.6,
-    rzTop: 8.8,
-    rxHem: 21.5,
-    rzHem: 13.2,
+    yTop: 58,
+    yBottom: 15,
+    angSteps: 34,
+    vSteps: 28,
+    rxTop: 12.2,
+    rzTop: 7.4,
+    rxHem: 17.8,
+    rzHem: 11.0,
     folds: 6,
-    pleatAmp: 1.1,
-    angStartDeg: 106,
-    angEndDeg: 434,
+    pleatAmp: 0.65,
+    angStartDeg: 108,
+    angEndDeg: 432,
     colorFn: (x, y, z, ang) => {
       const deg = ((ang * 180) / Math.PI + 360) % 360;
-      const frontEdge = Math.abs(deg - 106) <= 5 || Math.abs(deg - 74) <= 5;
-      if (y <= 20 || frontEdge) return tanBinding(x, y, z);
+      const frontEdge = Math.abs(deg - 108) <= 6 || Math.abs(deg - 72) <= 6;
+      if (y <= 17 || frontEdge) return tanBinding(x, y, z);
+      if (y === 18) return oilskinLining(x, y, z);
       return oilskin(x, y, z);
     },
   });
 
-  // Three cascading coachman overlapping rain-shedding shoulder capelets (drape tiers!)
+  // Three cascading coachman overlapping rain-shedding shoulder capelets
   const tiers = [
-    { yTop: 81, yBot: 66, rxT: 13.8, rzT: 7.8, rxH: 19.2, rzH: 11.6, folds: 6 },
-    { yTop: 90, yBot: 77, rxT: 13.4, rzT: 7.6, rxH: 17.6, rzH: 10.6, folds: 6 },
-    { yTop: 96, yBot: 86, rxT: 13.0, rzT: 7.4, rxH: 16.0, rzH: 9.6, folds: 6 },
+    { yTop: 67, yBot: 57, rxT: 11.8, rzT: 6.8, rxH: 15.8, rzH: 9.6, folds: 6 },
+    { yTop: 75, yBot: 66, rxT: 11.4, rzT: 6.6, rxH: 14.6, rzH: 8.8, folds: 6 },
+    { yTop: 81, yBot: 73, rxT: 11.0, rzT: 6.4, rxH: 13.4, rzH: 8.2, folds: 6 },
   ];
   for (const tier of tiers) {
     stampCircularPleatedSkirt(g, {
@@ -1241,33 +1249,33 @@ function buildHumCoachmanOilskinCape(id, ctx) {
       cz,
       yTop: tier.yTop,
       yBottom: tier.yBot,
-      angSteps: 40,
-      vSteps: 14,
+      angSteps: 30,
+      vSteps: 9,
       rxTop: tier.rxT,
       rzTop: tier.rzT,
       rxHem: tier.rxH,
       rzHem: tier.rzH,
       folds: tier.folds,
-      pleatAmp: 0.8,
-      angStartDeg: 108,
-      angEndDeg: 432,
+      pleatAmp: 0.45,
+      angStartDeg: 110,
+      angEndDeg: 430,
       colorFn: (x, y, z) => (y <= tier.yBot + 1 ? tanBinding(x, y, z) : oilskin(x, y, z)),
     });
   }
 
-  // High storm-buckled throat collar + forged black-iron double chain clasp
-  for (let deg = 24; deg <= 336; deg += 6) {
+  // High storm-buckled open throat collar + forged black-iron double clasp
+  for (let deg = 24; deg <= 336; deg += 7) {
     if (deg > 70 && deg < 110) continue;
     const rad = (deg * Math.PI) / 180;
-    for (let h = 0; h <= 7; h += 1) {
-      const px = Math.round(cx + Math.cos(rad) * (6.2 + h * 0.18));
-      const pz = Math.round(cz + Math.sin(rad) * (5.0 + h * 0.14));
-      g.box(px, 96 + h, pz, px + 1, 96 + h, pz + 1, h >= 6 ? tanBinding : oilskinDark, MAT_MATTE);
+    for (let h = 0; h <= 5; h += 1) {
+      const px = Math.round(cx + Math.cos(rad) * (5.4 + h * 0.15));
+      const pz = Math.round(cz + Math.sin(rad) * (4.3 + h * 0.12));
+      g.box(px, 81 + h, pz, px + 1, 81 + h, pz + 1, h >= 4 ? tanBinding : oilskinDark, MAT_MATTE);
     }
   }
-  for (const cy of [92, 97]) {
-    g.box(cx - 5, cy, cz + 8, cx + 5, cy + 1, cz + 9, tanBinding, MAT_MATTE);
-    g.box(cx - 2, cy, cz + 9, cx + 2, cy + 1, cz + 10, blackIron, MAT_METAL);
+  for (const cy of [77, 82]) {
+    g.box(cx - 4, cy, cz + 7, cx + 4, cy + 1, cz + 8, tanBinding, MAT_MATTE);
+    g.box(cx - 2, cy, cz + 8, cx + 2, cy + 1, cz + 9, blackIron, MAT_METAL);
   }
 
   return finalizeGarment(id, g, ctx);
@@ -2020,156 +2028,159 @@ function buildElfHerbGauzeMantle(id, ctx) {
  */
 function buildElfSilvermoonSlitRobe(id, ctx) {
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0xe3e4ec, 0x7ba3a8);
-  const g = grid(66, 134, 42, 0.0076);
-  const cx = 33;
-  const cz = 21;
+  const g = grid(58, 114, 38, 0.0090);
+  const cx = 29;
+  const cz = 19;
 
-  const moonSilk = paint('silk', priHex);
-  const pearlShimmer = paint('glaze', shadeColorHex(priHex, 0.94));
-  const celadon = paint('silk', secHex);
-  const celadonDeep = paint('silk', shadeColorHex(secHex, 0.76));
+  const msRaw = paint('silk', priHex);
+  const moonSilk = (x, y, z) => msRaw(x >> 1, y >> 2, z >> 1);
+  const psRaw = paint('glaze', shadeColorHex(priHex, 0.92));
+  const pearlShimmer = (x, y, z) => psRaw(x >> 1, y >> 2, z >> 1);
+  const celRaw = paint('silk', secHex);
+  const celadon = (x, y, z) => celRaw(x >> 1, y >> 2, z >> 1);
+  const cdRaw = paint('silk', shadeColorHex(secHex, 0.76));
+  const celadonDeep = (x, y, z) => cdRaw(x >> 1, y >> 2, z >> 1);
   const silverMetal = paint('metal', 0xd8e2ec);
 
-  stampTripodStand(g, cx, cz, { topY: 130, legSpread: 14, woodHex: 0x9b958c, metalHex: 0xd8e2ec });
+  stampTripodStand(g, cx, cz, { topY: 110, legSpread: 12, woodHex: 0x9b958c, metalHex: 0xd8e2ec });
 
   stampTailoredTorso(g, cx, cz, {
-    yHip: 72,
-    yWaist: 85,
-    yChest: 100,
-    yShoulder: 113,
-    rxHip: 12.2,
-    rzHip: 7.8,
-    rxWaist: 9.8,
-    rzWaist: 6.6,
-    rxChest: 12.8,
-    rzChest: 8.2,
-    rxShoulder: 15.0,
-    rzShoulder: 7.8,
+    yHip: 61,
+    yWaist: 72,
+    yChest: 85,
+    yShoulder: 96,
+    rxHip: 10.4,
+    rzHip: 6.8,
+    rxWaist: 8.6,
+    rzWaist: 5.8,
+    rxChest: 11.0,
+    rzChest: 7.0,
+    rxShoulder: 12.8,
+    rzShoulder: 6.8,
+    wall: 2.2,
     colorFn: (x, y, z, dx, dz) => {
-      if (dz >= 5 && Math.abs(dx) <= 3 && y >= 94) return celadon(x, y, z);
-      return (x + y) % 8 === 0 ? pearlShimmer(x, y, z) : moonSilk(x, y, z);
+      if (dz >= 4 && Math.abs(dx) <= 3 && y >= 80) return celadon(x, y, z);
+      return ((x >> 1) + (y >> 2)) % 4 === 0 ? pearlShimmer(x, y, z) : moonSilk(x, y, z);
     },
   });
+  // Open wearable V-throat & collar cavity before drapes
+  g.clearBox(cx - 2, 89, cz + 4, cx + 2, 97, cz + 9);
 
-  // Wide bell-draped harpist sleeves allowing unrestricted arm reach (drape!)
+  // Upper fitted arms with hollow cuff openings + wide bell-draped harpist sleeves
+  stampSleeves(g, cx, cz, {
+    yShoulder: 94,
+    shoulderX: 12,
+    len: 15,
+    outSpread: 4,
+    fwdTilt: 1,
+    rTop: 3.3,
+    rCuff: 3.9,
+    cuffRows: 3,
+    sleeveColorFn: moonSilk,
+    cuffColorFn: celadon,
+  });
   for (const sx of [-1, 1]) {
-    stampSleeves(g, cx, cz, {
-      yShoulder: 111,
-      shoulderX: 14,
-      len: 18,
-      outSpread: 5,
-      fwdTilt: 1,
-      rTop: 3.8,
-      rCuff: 4.5,
-      cuffRows: 3,
-      sleeveColorFn: moonSilk,
-      cuffColorFn: celadon,
-    });
+    g.clearBox(cx + sx * 16 - 1, 78, cz - 1, cx + sx * 16 + 1, 80, cz + 2);
+  }
+  for (const sx of [-1, 1]) {
     stampDrapePanel(g, {
-      cx: cx + sx * 20,
-      yTop: 95,
-      yBottom: 56,
-      uSteps: 14,
-      vSteps: 34,
-      topHalfW: 3.8,
-      hemHalfW: 6.2,
+      cx: cx + sx * 17,
+      yTop: 81,
+      yBottom: 48,
+      uSteps: 12,
+      vSteps: 26,
+      topHalfW: 3.2,
+      hemHalfW: 5.2,
       zTop: cz,
-      zFlare: 2.5,
+      zFlare: 2.0,
       folds: 3,
-      foldAmpTop: 0.4,
-      foldAmpHem: 1.5,
-      colorFn: (x, y, z) => (y <= 59 ? celadon(x, y, z) : moonSilk(x, y, z)),
+      foldAmpTop: 0.3,
+      foldAmpHem: 1.0,
+      colorFn: (x, y, z) => (y <= 50 ? celadon(x, y, z) : moonSilk(x, y, z)),
     });
   }
 
-  // Celadon pleated inner under-skirt panels visible through both high side slits (drape)
-  for (const [a0, a1] of [[-40, 40], [140, 220]]) {
+  // Celadon pleated inner under-skirt panels visible through both high side slits
+  for (const [a0, a1] of [[-38, 38], [142, 218]]) {
     stampCircularPleatedSkirt(g, {
       cx,
       cz,
-      yTop: 74,
-      yBottom: 18,
-      angSteps: 18,
-      vSteps: 40,
-      rxTop: 11.4,
-      rzTop: 7.2,
-      rxHem: 16.8,
-      rzHem: 11.2,
-      folds: 6,
-      pleatAmp: 0.9,
+      yTop: 63,
+      yBottom: 15,
+      angSteps: 16,
+      vSteps: 32,
+      rxTop: 9.8,
+      rzTop: 6.2,
+      rxHem: 14.2,
+      rzHem: 9.6,
+      folds: 5,
+      pleatAmp: 0.65,
       angStartDeg: a0,
       angEndDeg: a1,
-      colorFn: (x, y, z) => (Math.floor(y / 5) % 2 === 0 ? celadon(x, y, z) : celadonDeep(x, y, z)),
+      colorFn: (x, y, z) => (((y >> 2) & 1) === 0 ? celadon(x, y, z) : celadonDeep(x, y, z)),
     });
   }
 
-  // High-slit front apron gown panel & sweeping back train panel
+  // High-slit front apron gown panel & sweeping back train panel preserving side-slit hem cavity
   stampDrapePanel(g, {
     cx,
-    yTop: 83,
-    yBottom: 16,
-    uSteps: 22,
-    vSteps: 50,
-    topHalfW: 8.8,
-    hemHalfW: 14.2,
-    zTop: cz + 7,
-    zFlare: 5.4,
-    curveZ: 1.1,
+    yTop: 71,
+    yBottom: 14,
+    uSteps: 18,
+    vSteps: 40,
+    topHalfW: 7.4,
+    hemHalfW: 12.0,
+    zTop: cz + 6,
+    zFlare: 4.4,
+    curveZ: 0.9,
     folds: 4,
-    foldAmpTop: 0.4,
-    foldAmpHem: 1.3,
+    foldAmpTop: 0.3,
+    foldAmpHem: 0.95,
     colorFn: (x, y, z) => {
-      if (y <= 19 || Math.abs(x - cx) >= 12) return celadon(x, y, z);
+      if (y <= 16 || Math.abs(x - cx) >= 10) return celadon(x, y, z);
       return moonSilk(x, y, z);
     },
   });
   stampDrapePanel(g, {
     cx,
-    yTop: 83,
-    yBottom: 15,
-    uSteps: 24,
-    vSteps: 52,
-    topHalfW: 10.0,
-    hemHalfW: 17.8,
-    zTop: cz - 7,
-    zFlare: -6.2,
-    curveZ: -1.3,
-    folds: 5,
-    foldAmpTop: 0.4,
-    foldAmpHem: 1.5,
-    colorFn: (x, y, z) => (y <= 18 ? celadon(x, y, z) : moonSilk(x, y, z)),
+    yTop: 71,
+    yBottom: 13,
+    uSteps: 20,
+    vSteps: 42,
+    topHalfW: 8.6,
+    hemHalfW: 15.0,
+    zTop: cz - 6,
+    zFlare: -5.0,
+    curveZ: -1.0,
+    folds: 4,
+    foldAmpTop: 0.3,
+    foldAmpHem: 1.1,
+    colorFn: (x, y, z) => (y <= 15 ? celadon(x, y, z) : moonSilk(x, y, z)),
   });
 
-  // Crescent high collar, celadon waist sash & glowing moonstone chest brooch
-  for (let deg = 35; deg <= 325; deg += 5) {
+  // Crescent high open collar, celadon waist sash & glowing moonstone chest brooch
+  for (let deg = 35; deg <= 325; deg += 6) {
     if (deg > 70 && deg < 110) continue;
     const rad = (deg * Math.PI) / 180;
-    g.box(
-      Math.round(cx + Math.cos(rad) * 6.2),
-      113,
-      Math.round(cz + Math.sin(rad) * 5.0),
-      Math.round(cx + Math.cos(rad) * 6.2) + 1,
-      118,
-      Math.round(cz + Math.sin(rad) * 5.0) + 1,
-      celadon,
-      MAT_MATTE
-    );
+    const px = Math.round(cx + Math.cos(rad) * 5.4);
+    const pz = Math.round(cz + Math.sin(rad) * 4.4);
+    g.box(px, 96, pz, px + 1, 100, pz + 1, celadon, MAT_MATTE);
   }
-  for (let deg = 0; deg < 360; deg += 4) {
+  for (let deg = 0; deg < 360; deg += 5) {
     const rad = (deg * Math.PI) / 180;
     g.ellipsoid(
-      Math.round(cx + Math.cos(rad) * 10.6),
-      84,
-      Math.round(cz + Math.sin(rad) * 7.4),
-      1.3,
-      1.8,
-      1.3,
+      Math.round(cx + Math.cos(rad) * 9.2),
+      71,
+      Math.round(cz + Math.sin(rad) * 6.4),
+      1.2,
+      1.6,
+      1.2,
       celadon,
       MAT_MATTE
     );
   }
-  g.ellipsoid(cx, 103, cz + 9, 2.2, 2.6, 1.3, silverMetal, MAT_METAL);
-  g.ellipsoid(cx, 103, cz + 10, 1.3, 1.6, 1.0, 0xb8f3ff, MAT_GEM);
+  g.ellipsoid(cx, 88, cz + 8, 2.0, 2.3, 1.2, silverMetal, MAT_METAL);
+  g.ellipsoid(cx, 88, cz + 9, 1.2, 1.4, 1.0, 0xb8f3ff, MAT_GEM);
 
   return finalizeGarment(id, g, ctx);
 }
@@ -2657,8 +2668,8 @@ export const PART1_CIVILIAN_WARDROBE_A_SPECS = Object.freeze({
   },
   c11_wda_hum_coachman_oilskin_cape: {
     build: buildHumCoachmanOilskinCape,
-    vs: 0.0082,
-    span: [45, 111, 29],
+    vs: 0.0096,
+    span: [37, 93, 23],
   },
   c11_wda_helf_herbalist_pouch_vest: {
     build: buildHelfHerbalistPouchVest,
@@ -2692,8 +2703,8 @@ export const PART1_CIVILIAN_WARDROBE_A_SPECS = Object.freeze({
   },
   c11_wda_elf_silvermoon_slit_robe: {
     build: buildElfSilvermoonSlitRobe,
-    vs: 0.0076,
-    span: [53, 131, 32],
+    vs: 0.0090,
+    span: [45, 111, 27],
   },
   c11_wda_hlf_gardener_straw_hat: {
     build: buildHlfGardenerStrawHat,

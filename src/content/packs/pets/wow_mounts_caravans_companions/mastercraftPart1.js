@@ -23,6 +23,7 @@
 
 import { paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { motionDNA } from '../../../../core/creature_motion/CreatureMotionDNA.js';
 
 const MAT_IRON = 'hammered_iron';
 
@@ -361,10 +362,15 @@ function buildDappleSaddleHorse(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 2. c6_mnt_strider_featherbeast — 陆行羽兽 (biped, vs = 0.020m)
+ * 2. c6_mnt_strider_featherbeast — 陆行羽兽 (biped, vs = 0.020m, 4-fold wings [4,4] + beak cavity + D)
  * ========================================================================== */
 function buildStriderFeatherbeast(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.020, 'biped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.020, 'biped', ctx, (n, t, clip) => {
+    if (n.name.startsWith('wing_') && (clip === 'run' || clip === 'walk')) {
+      const sp = clip === 'run' ? 7.6 : 4.2;
+      n.rotation.z += n.side * (clip === 'run' ? 0.22 : 0.09) * Math.sin(t * sp);
+    }
+  });
 
   const amberPlume = paint('feather', 0xd99a26);
   const burntPlume = paint('feather', 0xa65d18);
@@ -373,6 +379,9 @@ function buildStriderFeatherbeast(id, ctx = {}) {
   const legScale = paint('scale', 0x7a5232);
   const clawDark = paint('ashlar', 0x26201c);
   const hornBeak = paint('glaze', 0xc97420);
+  const pharynxWall = paint('plaster', 0x571722);
+  const palateCrimson = paint('glaze', 0xb83849);
+  const tongueRose = paint('glaze', 0xe05568);
   const emeraldFelt = paint('silk', 0x1e7340);
   const rattanSaddle = paint('thatch', 0xb88948);
   const leatherStrap = paint('silk', 0x59361d);
@@ -385,13 +394,12 @@ function buildStriderFeatherbeast(id, ctx = {}) {
   });
 
   // Plump feathered avian mount torso + woven rattan & emerald-felt riding saddle + twin water canteens!
-  wBone('torso', 'pelvis', [0, 53, 0], [-22, 22, 36, 74, -10, 26], (wg) => {
+  wBone('torso', 'pelvis', [0, 53, 0], [-22, 22, 34, 74, -10, 26], (wg) => {
     wg.tube([
       [0, 52, -4, 13.0, 12.0, 10.0],
       [0, 54, 7, 14.0, 13.2, 11.5],
       [0, 56, 18, 11.2, 11.2, 8.5],
     ], bodyPlume);
-    // Emerald felt saddle cloth & lightweight rattan-and-leather riding saddle
     for (let z = -6; z <= 12; z += 1) {
       for (let a = -13; a <= 13; a += 1) {
         const ang = (a / 13) * 1.15;
@@ -406,11 +414,10 @@ function buildStriderFeatherbeast(id, ctx = {}) {
       [0, 69, 10, 6.5, 3.5, 3.2],
     ], rattanSaddle);
     for (const s of [-1, 1]) {
-      // Gourd water flasks & brass stirrup rings on flanks
       wg.ellipsoid(s * 15, 53, -3, 3.2, 4.5, 3.2, rattanSaddle);
       wg.ellipsoid(s * 15, 58, -3, 2.0, 2.2, 2.0, leatherStrap);
       wg.line([[s * 12, 64, 4], [s * 15, 40, 4]], leatherStrap, 1.0);
-      wg.box(s * 14, 36, 2, s * 16, 40, 6, brassBuckle, MAT_IRON);
+      wg.box(s * 14, 36, 2, s * 16, 40, 6, brassBuckle);
     }
   });
 
@@ -427,37 +434,89 @@ function buildStriderFeatherbeast(id, ctx = {}) {
     }
   });
 
-  // Crested avian head + curved upper horn beak!
+  // Crested avian head + curved upper horn beak with sculpted palatal groove, tomial rims & closed pharyngeal wall!
   wBone('head', 'neck_1', [0, 91, 31], [-12, 12, 84, 108, 20, 49], (wg) => {
     wg.ellipsoid(0, 93, 32, 5.8, 5.6, 6.8, amberPlume);
-    // Swept-back fiery feather head crest!
     for (const [cy, cz, cr] of [[99, 28, 2.2], [103, 24, 1.8], [96, 24, 1.6]]) {
       wg.tube([[0, 95, 31, 2.2, 2.2, 2.2], [0, cy, cz, cr, cr, cr]], crestFlame);
     }
-    // Curved upper beak
-    wg.tube([[0, 92, 37, 3.6, 3.0, 3.5], [0, 89, 46, 1.5, 1.8, 2.2]], hornBeak);
+    // Closed dark pharyngeal throat back-wall at z = 35..37 (zero void when beak opens!)
+    wg.box(-3, 89, 35, 3, 93, 37, pharynxWall);
+    // Upper hooked horn beak vault + crimson grooved palate & lateral tomial cutting ridges
+    wg.box(-3, 92, 37, 3, 94, 43, hornBeak);
+    wg.box(-2, 91, 37, 2, 91, 43, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 90, 37, s * 3, 92, 43, hornBeak);
+    }
+    wg.tube([[0, 92, 42, 2.6, 2.2, 2.2], [0, 88.5, 47, 1.3, 1.8, 1.8]], hornBeak);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.2, 94, 34, 1.5, 2.0, 2.0, 0x16202b);
       wg.set(s * 5.8, 95, 35, 0xfff8e8);
     }
   });
 
-  wBone('jaw', 'head', [0, 89, 36], [-7, 7, 84, 92, 33, 46], (wg) => {
-    wg.tube([[0, 89, 36, 2.8, 1.8, 3.0], [0, 87, 43, 1.3, 1.2, 2.0]], hornBeak);
+  // Articulated lower beak mandible with pharyngeal hinge overlap & sculpted fleshy strider tongue!
+  wBone('jaw', 'head', [0, 89, 36], [-7, 7, 84, 92, 34, 47], (wg) => {
+    wg.box(-2, 88, 35, 2, 90, 37, pharynxWall);
+    wg.tube([[0, 88.2, 37, 2.8, 1.5, 2.5], [0, 87, 44, 1.3, 1.2, 1.8]], hornBeak);
+    wg.box(-1, 89, 37, 1, 89, 42, tongueRose);
+    wg.set(0, 89, 43, tongueRose);
   });
 
-  // Balancing feathered side wings (inner & outer segments)
+  // Four-fold balancing & gusting strider wings (wing_L/R_shoulder -> inner -> wrist -> tip -> wings = [4, 4])
+  // with spherical ball-and-socket overlap at every hinge!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 13, 56, 8], [s * 13 - 10, s * 13 + 10, 44, 64, -8, 16], (wg) => {
-      wg.tube([[s * 13, 56, 8, 3.2, 5.5, 6.0], [s * 20, 53, -3, 2.8, 6.2, 8.0]], amberPlume);
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 13, 56, 8], [...spanX(12, 19), 47, 64, -3, 15], (wg) => {
+      wg.ellipsoid(s * 13, 56, 8, 3.2, 3.2, 3.4, amberPlume);
+      wg.tube([[s * 13, 56, 8, 2.8, 2.8, 3.0], [s * 18, 55, 4, 2.6, 2.6, 2.8]], amberPlume);
+      for (let i = 0; i <= 6; i += 1) {
+        const u = s * (13 + i);
+        const fz = 8 - Math.round(i * 0.6);
+        wg.box(u, 52, fz - 8, u, 56, fz, i % 3 === 0 ? burntPlume : amberPlume);
+      }
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 20, 53, -3], [s * 20 - 9, s * 20 + 9, 40, 60, -22, 4], (wg) => {
-      wg.tube([[s * 20, 53, -3, 2.5, 5.5, 6.5], [s * 24, 48, -17, 1.5, 4.0, 5.5]], crestFlame);
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 18, 55, 4], [...spanX(17, 24), 45, 62, -10, 10], (wg) => {
+      wg.ellipsoid(s * 18, 55, 4, 2.8, 2.8, 3.0, amberPlume);
+      wg.tube([[s * 18, 55, 4, 2.4, 2.4, 2.5], [s * 23, 54, -1, 2.2, 2.2, 2.3]], creamPlume);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (18 + i);
+        const fz = 4 - Math.round(k * 0.8);
+        wg.box(u, 50, fz - 10, u, 55, fz, (x, y, z) => (fz - z > 6 ? creamPlume(x, y, z) : amberPlume(x, y, z)));
+      }
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 23, 54, -1], [...spanX(22, 28), 43, 61, -18, 6], (wg) => {
+      wg.ellipsoid(s * 23, 54, -1, 2.4, 2.4, 2.6, creamPlume);
+      wg.tube([[s * 23, 54, -1, 2.0, 2.0, 2.1], [s * 27, 51, -7, 1.7, 1.7, 1.9]], crestFlame);
+      // Alula carpal thumb-plume
+      wg.tube([[s * 24, 55, 0, 1.4, 1.3, 1.4], [s * 26, 57, 3, 1.0, 1.0, 1.1]], creamPlume);
+      for (let i = -1; i <= 5; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (23 + i);
+        const fz = -1 - Math.round(k * 1.1);
+        wg.box(u, 48, fz - 9, u, 53, fz, k % 2 === 0 ? crestFlame : creamPlume);
+      }
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 27, 51, -7], [...spanX(26, 32), 41, 57, -25, -3], (wg) => {
+      wg.ellipsoid(s * 27, 51, -7, 2.0, 2.0, 2.2, crestFlame);
+      wg.tube([[s * 27, 51, -7, 1.7, 1.6, 1.8], [s * 31, 47, -15, 1.1, 1.1, 1.3]], crestFlame);
+      for (let i = -1; i <= 4; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (27 + i);
+        const fz = -7 - k * 2;
+        const chord = Math.max(4, 8 - k);
+        wg.box(u, 45, fz - chord, u, 50, fz, crestFlame);
+      }
     });
   }
 
-  // Powerful digitigrade scaly running legs + 3-toed clawed strider feet!
+  // Powerful digitigrade scaly running legs + 3-toed clawed strider feet grounded at y = 0 (footGap = 0!)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 9;
@@ -465,6 +524,7 @@ function buildStriderFeatherbeast(id, ctx = {}) {
       wg.tube([[lx, 46, -6, 5.5, 6.5, 6.0], [lx, 26, -12, 3.4, 3.6, 3.6]], (x, y, z) => (y > 33 ? burntPlume(x, y, z) : legScale(x, y, z)));
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [lx, 26, -12], [lx - 5, lx + 5, 4, 30, -16, 6], (wg) => {
+      wg.ellipsoid(lx, 26, -12, 3.2, 3.2, 3.2, legScale);
       wg.tube([[lx, 26, -12, 3.0, 3.0, 3.0], [lx, 6, 0, 2.3, 2.3, 2.3]], legScale);
     });
     wBone(`foot_${side}`, `leg_${side}_lower`, [lx, 6, 0], [lx - 8, lx + 8, 0, 9, -6, 13], (wg) => {
@@ -472,12 +532,14 @@ function buildStriderFeatherbeast(id, ctx = {}) {
       for (const [tx, tz] of [[-4, 8], [0, 10], [4, 8]]) {
         wg.tube([[lx, 3, 1, 2.0, 1.8, 2.0], [lx + tx, 1, tz, 1.3, 1.2, 1.6]], legScale);
         wg.ellipsoid(lx + tx, 1, tz + 1.5, 1.1, 1.0, 1.6, clawDark);
+        wg.set(lx + tx, 0, tz + 1, clawDark);
       }
       wg.tube([[lx, 3, -1, 1.6, 1.4, 1.6], [lx, 1, -4, 1.1, 1.0, 1.2]], clawDark);
+      wg.set(lx, 0, -4, clawDark);
     });
   }
 
-  // Lush sweeping fanned tail plumes (`tail_0`, `tail_1`)
+  // Lush sweeping fanned tail plumes (tail_0, tail_1)
   wBone('tail_0', 'pelvis', [0, 54, -22], [-14, 14, 46, 66, -38, -18], (wg) => {
     for (const sx of [-6, 0, 6]) {
       wg.tube([[0, 54, -22, 4.0, 3.5, 4.0], [sx, 58, -34, 3.5, 3.0, 4.5]], sx === 0 ? creamPlume : amberPlume);
@@ -1056,7 +1118,7 @@ function buildSandRunnerLizard(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 7. c6_mnt_ash_feather_wood_owl — 灰羽林鸮 (avian, vs = 0.011m)
+ * 7. c6_mnt_ash_feather_wood_owl — 灰羽林鸮 (avian, vs = 0.011m, 4-fold wings [4,4] + hooked beak cavity + D)
  * ========================================================================== */
 function buildAshFeatherWoodOwl(id, ctx = {}) {
   const { wBone, complete } = createWorldRig(id, 0.011, 'avian', ctx);
@@ -1068,6 +1130,9 @@ function buildAshFeatherWoodOwl(id, ctx = {}) {
   const talonGold = paint('scale', 0xc98a2c);
   const beakSlate = paint('ashlar', 0x33302d);
   const eyeAmber = paint('glaze', 0xf5aa22);
+  const pharynxWall = paint('plaster', 0x571722);
+  const palateCrimson = paint('glaze', 0xb83849);
+  const tongueRose = paint('glaze', 0xd94d60);
   const brassScroll = paint('metal', 0xdfb03a);
   const leatherStrap = paint('silk', 0x633c20);
 
@@ -1085,7 +1150,6 @@ function buildAshFeatherWoodOwl(id, ctx = {}) {
 
   wBone('torso', 'pelvis', [0, 21, -1], [-16, 16, 11, 36, -13, 13], (wg) => {
     wg.ellipsoid(0, 23, 0, 12.2, 11.5, 11.0, owlPlumage);
-    // Leather courier harness cross-strap
     wg.line([[-10, 28, 5], [0, 21, 11], [10, 28, 5]], leatherStrap, 1.0);
   });
 
@@ -1093,27 +1157,35 @@ function buildAshFeatherWoodOwl(id, ctx = {}) {
     wg.ellipsoid(0, 34, 1, 9.5, 4.5, 8.8, owlPlumage);
   });
 
-  // Round owl head with heart-shaped pale facial disc & huge golden-amber night eyes!
-  wBone('head', 'neck_0', [0, 36, 2], [-15, 15, 31, 50, -10, 16], (wg) => {
+  // Round owl head with heart-shaped pale facial disc, golden night eyes, hooked beak palate & closed pharyngeal wall!
+  wBone('head', 'neck_0', [0, 36, 2], [-15, 15, 31, 50, -10, 18], (wg) => {
     wg.ellipsoid(0, 40, 2, 10.8, 9.2, 9.8, ashFeather);
-    // Heart-shaped cream facial disc on +Z face with dark rim
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 4.2, 40, 8.2, 5.6, 5.8, 3.2, umberBar);
       wg.ellipsoid(s * 4.0, 40, 9.0, 4.8, 5.0, 2.8, creamDisc);
-      // Huge luminous amber owl eyes + dark pupil + white glint
       wg.ellipsoid(s * 4.2, 40.5, 11.0, 2.6, 2.6, 1.6, eyeAmber);
       wg.ellipsoid(s * 4.2, 40.5, 12.0, 1.4, 1.5, 1.0, 0x141210);
       wg.set(s * 4.8, 41.5, 12.5, 0xffffff);
     }
-    // Curved upper hooked owl beak nestled between facial discs
-    wg.tube([[0, 39, 11, 2.0, 2.2, 2.0], [0, 36, 14, 1.0, 1.4, 1.4]], beakSlate);
+    // Closed dark pharyngeal back-wall at z = 9..11 (zero hollow void when jaw opens!)
+    wg.box(-2, 35, 9, 2, 39, 11, pharynxWall);
+    // Hooked owl upper beak with grooved crimson palate & sharp tomial cutting rims
+    wg.box(-2, 38, 11, 2, 39, 14, beakSlate);
+    wg.box(-1, 37, 11, 1, 37, 14, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 37, 11, s * 2, 38, 14, beakSlate);
+    }
+    wg.tube([[0, 38.2, 13.5, 1.7, 1.8, 1.5], [0, 35, 16, 0.9, 1.4, 1.2]], beakSlate);
   });
 
-  wBone('jaw', 'head', [0, 36, 10], [-5, 5, 33, 38, 8, 15], (wg) => {
-    wg.tube([[0, 36, 10, 1.8, 1.2, 1.8], [0, 35, 13, 1.0, 1.0, 1.2]], beakSlate);
+  // Articulated lower owl mandible with pharyngeal hinge overlap & sculpted fleshy tongue!
+  wBone('jaw', 'head', [0, 36, 10], [-5, 5, 33, 38, 8, 16], (wg) => {
+    wg.box(-2, 35, 9, 2, 36, 11, pharynxWall);
+    wg.tube([[0, 35.2, 10.5, 1.8, 1.1, 1.6], [0, 34.6, 14.5, 1.0, 0.9, 1.2]], beakSlate);
+    wg.box(0, 36, 11, 0, 36, 14, tongueRose);
   });
 
-  // Prominent owl ear-feather tufts (plumicorns) on ear_L / ear_R raising Y span cleanly to ~52!
+  // Prominent owl ear-feather tufts (plumicorns) on ear_L / ear_R
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     wBone(`ear_${side}`, 'head', [s * 7, 46, 2], [s * 7 - 6, s * 7 + 6, 44, 55, -4, 7], (wg) => {
@@ -1122,35 +1194,72 @@ function buildAshFeatherWoodOwl(id, ctx = {}) {
     });
   }
 
-  // Semi-mantled 2-segment silent flight wings (`wing_L/R_inner`, `wing_L/R_outer`, total X span ~46!)
+  // Four-fold silent woodland owl flight wings (wing_L/R_shoulder -> inner -> wrist -> tip -> wings = [4, 4])
+  // with spherical ball-and-socket overlap at every hinge!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 11, 26, 1], [s * 11 - 9, s * 11 + 9, 13, 31, -13, 9], (wg) => {
-      wg.tube([
-        [s * 11, 26, 2, 3.0, 5.0, 5.5],
-        [s * 17, 21, -5, 2.6, 6.5, 7.5],
-      ], (x, y, z) => ((y + z) % 4 === 0 ? silverEdge(x, y, z) : ashFeather(x, y, z)));
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 11, 26, 2], [...spanX(9, 19), 17, 31, -10, 8], (wg) => {
+      wg.ellipsoid(s * 11, 26, 2, 3.0, 3.0, 3.2, ashFeather);
+      wg.tube([[s * 11, 26, 2, 2.6, 2.4, 2.6], [s * 18, 27, 2, 2.4, 2.2, 2.4]], ashFeather);
+      for (let i = 0; i <= 8; i += 1) {
+        const u = s * (11 + i);
+        const chord = 8 + Math.round(i * 0.35);
+        wg.box(u, 25, 2 - chord, u, 26, 2, (x, y, z) => ((z + i) % 3 === 0 ? umberBar(x, y, z) : ashFeather(x, y, z)));
+      }
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 17, 21, -5], [s * 17 - 8, s * 17 + 8, 7, 25, -21, 1], (wg) => {
-      wg.tube([
-        [s * 17, 21, -5, 2.2, 5.8, 6.5],
-        [s * 22, 11, -16, 1.4, 4.0, 5.0],
-      ], (x, y, z) => ((y + z) % 3 === 0 ? umberBar(x, y, z) : silverEdge(x, y, z)));
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 18, 27, 2], [...spanX(17, 26), 18, 32, -13, 7], (wg) => {
+      wg.ellipsoid(s * 18, 27, 2, 2.6, 2.5, 2.8, ashFeather);
+      wg.tube([[s * 18, 27, 2, 2.2, 2.0, 2.2], [s * 25, 28, 1, 2.0, 1.9, 2.0]], silverEdge);
+      for (let i = -1; i <= 8; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (18 + i);
+        const chord = 10 + Math.round(k * 0.25);
+        wg.box(u, 26, 1 - chord, u, 27, 2, (x, y, z) => (z < -6 ? silverEdge(x, y, z) : ((z + k) % 3 === 0 ? umberBar(x, y, z) : ashFeather(x, y, z))));
+      }
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 25, 28, 1], [...spanX(24, 33), 19, 33, -14, 7], (wg) => {
+      wg.ellipsoid(s * 25, 28, 1, 2.3, 2.2, 2.5, silverEdge);
+      wg.tube([[s * 25, 28, 1, 1.9, 1.8, 1.9], [s * 32, 28, 0, 1.6, 1.6, 1.7]], silverEdge);
+      wg.tube([[s * 26, 28.5, 2, 1.3, 1.2, 1.3], [s * 29, 29.5, 4, 0.9, 0.9, 1.0]], creamDisc);
+      for (let i = -1; i <= 8; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (25 + i);
+        const chord = Math.max(7, 12 - Math.round(k * 0.35));
+        wg.box(u, 27, 1 - chord, u, 28, 1, (x, y, z) => (k % 2 === 0 ? umberBar(x, y, z) : silverEdge(x, y, z)));
+      }
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 32, 28, 0], [...spanX(31, 40), 19, 33, -14, 4], (wg) => {
+      wg.ellipsoid(s * 32, 28, 0, 1.9, 1.8, 2.0, silverEdge);
+      wg.tube([[s * 32, 28, 0, 1.6, 1.5, 1.6], [s * 39, 29, -3, 1.0, 1.0, 1.1]], umberBar);
+      for (let i = -1; i <= 7; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (32 + i);
+        const slot = k > 2 && k % 2 === 1 ? 2 : 0;
+        const chord = Math.max(3, Math.round(10 * (1 - k / 9)) - slot);
+        const zLead = -Math.round((3 * k) / 7);
+        wg.box(u, 27, zLead - chord, u, 28, zLead, k % 2 === 0 ? umberBar : silverEdge);
+      }
     });
   }
 
-  // Feathered owl legs, curved raptor talons & brass courier scroll cylinder on right leg!
+  // Feathered owl legs, curved raptor talons grounded at y = 0 (footGap = 0!) & brass courier scroll cylinder!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 5;
     wBone(`leg_${side}_upper`, 'pelvis', [lx, 11, 0], [lx - 5, lx + 5, 4, 15, -5, 6], (wg) => {
+      wg.ellipsoid(lx, 12, 0, 3.0, 3.0, 3.0, creamDisc);
       wg.tube([[lx, 12, 0, 3.2, 3.5, 3.2], [lx, 6, 1, 2.4, 2.5, 2.4]], creamDisc);
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [lx, 6, 1], [lx - 6, lx + 7, 0, 9, -6, 10], (wg) => {
+      wg.ellipsoid(lx, 6, 1, 2.1, 2.1, 2.1, talonGold);
       wg.tube([[lx, 6, 1, 2.0, 2.0, 2.0], [lx, 2, 2, 1.8, 1.8, 1.8]], talonGold);
       if (s > 0) {
-        // Miniature brass courier message tube strapped to right ankle!
-        wg.box(lx + 2, 3, -1, lx + 5, 7, 4, brassScroll, MAT_IRON);
+        wg.box(lx + 2, 3, -1, lx + 5, 7, 4, brassScroll);
       }
       for (const [tx, tz] of [[-2, 7], [0, 8], [2, 7], [0, -4]]) {
         wg.tube([[lx, 2, 2, 1.3, 1.2, 1.3], [lx + tx, 1, tz, 0.9, 0.9, 1.2]], talonGold);
@@ -1159,10 +1268,17 @@ function buildAshFeatherWoodOwl(id, ctx = {}) {
     });
   }
 
-  // Barred woodland owl fan tail (`tail_0`, `tail_1`)
-  wBone('tail_0', 'pelvis', [0, 14, -11], [-10, 10, 6, 18, -23, -9], (wg) => {
-    for (const sx of [-4, 0, 4]) {
-      wg.tube([[0, 14, -11, 3.5, 2.2, 3.0], [sx, 9, -20, 3.2, 1.6, 3.5]], (x, y, z) => (z % 3 === 0 ? umberBar(x, y, z) : ashFeather(x, y, z)));
+  // 2-segment barred woodland owl fan tail (tail_0 + tail_1, strictly wy0 >= 4 -> footGap = 0!)
+  wBone('tail_0', 'pelvis', [0, 14, -11], [-10, 10, 7, 18, -21, -9], (wg) => {
+    wg.ellipsoid(0, 14, -11, 3.4, 2.3, 3.0, ashFeather);
+    for (const sx of [-3.5, 0, 3.5]) {
+      wg.tube([[0, 14, -11, 3.4, 2.1, 2.8], [sx, 11, -18, 3.0, 1.6, 3.0]], (x, y, z) => (z % 3 === 0 ? umberBar(x, y, z) : ashFeather(x, y, z)));
+    }
+  });
+  wBone('tail_1', 'tail_0', [0, 11, -18], [-11, 11, 4, 15, -27, -15], (wg) => {
+    wg.ellipsoid(0, 11, -18, 3.0, 1.8, 2.6, ashFeather);
+    for (const sx of [-5.5, -1.8, 1.8, 5.5]) {
+      wg.tube([[sx * 0.5, 11, -18, 2.6, 1.5, 2.5], [sx, 8, -24, 2.4, 1.3, 2.5]], (x, y, z) => (z % 2 === 0 ? silverEdge(x, y, z) : umberBar(x, y, z)));
     }
   });
 
@@ -1743,14 +1859,103 @@ function buildSnowfieldWhiteErmine(id, ctx = {}) {
  * Part 1 Mastercraft Upgrade Table (12 Articulated Mounts & Companion Beasts)
  * ========================================================================== */
 
+const W06_P1_BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'special'];
+
+const W06_PART1_MOTION_SPECS = Object.freeze({
+  c6_mnt_strider_featherbeast: Object.freeze({
+    rigType: 'biped',
+    motionProfile: Object.freeze({
+      archetype: 'biped',
+      strideHz: 1.86,
+      sway: 0.052,
+      lateral: 0.018,
+      counter: 0.095,
+      wingLag: 0.56,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.22,
+      tailLag: 0.62,
+      crestLag: 0.38,
+      breathHz: 0.46,
+      breath: 0.008,
+      curiosity: 0.26,
+      idle: 'forage',
+      windup: 0.36,
+      strike: 0.16,
+      recovery: 0.42,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'attack_stomp',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c6_mnt_ash_feather_wood_owl: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.92,
+      sway: 0.034,
+      lateral: 0.012,
+      counter: 0.048,
+      wingLag: 0.62,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.64,
+      tailLag: 0.54,
+      crestLag: 0.34,
+      breathHz: 0.42,
+      breath: 0.006,
+      curiosity: 0.38,
+      idle: 'perch',
+      windup: 0.34,
+      strike: 0.14,
+      recovery: 0.38,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
+
 export const MOUNTS_PART1_BUILDERS = Object.freeze({
   c6_mnt_dapple_saddle_horse: { vs: 0.020, span: [35, 97, 115], build: buildDappleSaddleHorse },
-  c6_mnt_strider_featherbeast: { vs: 0.020, span: [51, 105, 100], build: buildStriderFeatherbeast },
+  c6_mnt_strider_featherbeast: { vs: 0.020, span: [65, 105, 100], build: buildStriderFeatherbeast },
   c6_mnt_antlered_stag_mount: { vs: 0.020, span: [55, 114, 102], build: buildAntleredStagMount },
   c6_mnt_twin_hump_pack_camel: { vs: 0.022, span: [47, 84, 102], build: buildTwinHumpPackCamel },
   c6_mnt_highland_pack_yak: { vs: 0.021, span: [55, 76, 99], build: buildHighlandPackYak },
   c6_mnt_sand_runner_lizard: { vs: 0.020, span: [49, 53, 137], build: buildSandRunnerLizard },
-  c6_mnt_ash_feather_wood_owl: { vs: 0.011, span: [47, 55, 39], build: buildAshFeatherWoodOwl },
+  c6_mnt_ash_feather_wood_owl: { vs: 0.011, span: [81, 55, 44], build: buildAshFeatherWoodOwl },
   c6_mnt_russet_bush_fox: { vs: 0.011, span: [19, 48, 82], build: buildRussetBushFox },
   c6_mnt_northland_frost_wolf: { vs: 0.014, span: [21, 58, 97], build: buildNorthlandFrostWolf },
   c6_mnt_short_leg_hound: { vs: 0.010, span: [23, 45, 71], build: buildShortLegHound },
@@ -1761,5 +1966,20 @@ export const MOUNTS_PART1_BUILDERS = Object.freeze({
 export function upgradeMountCompanionPart1Entry(entry) {
   const spec = MOUNTS_PART1_BUILDERS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const motionCfg = W06_PART1_MOTION_SPECS[entry.id];
+  if (!motionCfg) {
+    return upgrade(entry, spec.build, spec.vs, spec.span);
+  }
+  const normalizedProfile = motionDNA(motionCfg.motionProfile, motionCfg.rigType);
+  const fullActions = Object.freeze([...W06_P1_BASE_CLIPS, ...motionCfg.availableActions]);
+  const wrappedBuild = (id, ctx = {}) =>
+    spec.build(id, {
+      motionProfile: normalizedProfile,
+      availableActions: motionCfg.availableActions,
+      ...ctx,
+    });
+  return upgrade(entry, wrappedBuild, spec.vs, spec.span, {
+    motionProfile: normalizedProfile,
+    availableActions: fullActions,
+  });
 }

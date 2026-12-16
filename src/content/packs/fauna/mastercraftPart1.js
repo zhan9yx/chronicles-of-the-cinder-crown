@@ -425,6 +425,213 @@ const BOAR_AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+/* W12 Carbon-04 Species Motion Profiles & Action Repertoires (7 Part 1 Species) */
+
+const FROG_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 2.9,
+  sway: 0.082,
+  counter: 0.06,
+  tailLag: 0.28,
+  crestLag: 0.16,
+  curiosity: 0.24,
+  breathHz: 1.05,
+  breath: 0.008,
+  idle: 'forage',
+  windup: 0.18,
+  strike: 0.1,
+  recovery: 0.24,
+});
+
+const FROG_AVAILABLE_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'surface',
+  'backstep',
+  'graze',
+  'attack_pounce',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const HARE_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 3.05,
+  sway: 0.056,
+  counter: 0.072,
+  tailLag: 0.44,
+  crestLag: 0.34,
+  curiosity: 0.42,
+  breathHz: 0.92,
+  breath: 0.005,
+  idle: 'graze',
+  windup: 0.2,
+  strike: 0.12,
+  recovery: 0.26,
+});
+
+const HARE_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_pounce',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const HEDGEHOG_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 2.55,
+  sway: 0.068,
+  counter: 0.048,
+  tailLag: 0.3,
+  crestLag: 0.2,
+  curiosity: 0.28,
+  breathHz: 0.84,
+  breath: 0.004,
+  idle: 'forage',
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.32,
+});
+
+const HEDGEHOG_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_bite',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SHEEP_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.52,
+  sway: 0.064,
+  counter: 0.068,
+  tailLag: 0.56,
+  crestLag: 0.22,
+  curiosity: 0.18,
+  breathHz: 0.46,
+  breath: 0.007,
+  idle: 'graze',
+  windup: 0.44,
+  strike: 0.2,
+  recovery: 0.52,
+});
+
+const SHEEP_AVAILABLE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SIKA_DEER_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.48,
+  sway: 0.052,
+  counter: 0.088,
+  tailLag: 0.48,
+  crestLag: 0.28,
+  curiosity: 0.32,
+  breathHz: 0.48,
+  breath: 0.006,
+  idle: 'graze',
+  windup: 0.54,
+  strike: 0.2,
+  recovery: 0.56,
+});
+
+const SIKA_DEER_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const WOLF_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.88,
+  sway: 0.078,
+  counter: 0.092,
+  tailLag: 1.08,
+  crestLag: 0.26,
+  curiosity: 0.26,
+  breathHz: 0.64,
+  breath: 0.007,
+  idle: 'prowl',
+  windup: 0.36,
+  strike: 0.15,
+  recovery: 0.42,
+});
+
+const WOLF_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_charge',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const BEAR_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.18,
+  sway: 0.088,
+  counter: 0.074,
+  tailLag: 0.36,
+  crestLag: 0.2,
+  curiosity: 0.15,
+  breathHz: 0.36,
+  breath: 0.011,
+  idle: 'guard',
+  windup: 0.62,
+  strike: 0.24,
+  recovery: 0.68,
+});
+
+const BEAR_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_stomp',
+  'attack_charge',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
 /* ============================================================================
  * 1. `c2_fauna_tree_sparrow` (红褐麻雀 — `avian`, `0.006m`, 20 nodes, 4-fold wings)
  * Chestnut-russet crown, black cheek spot on white cheek patch, black throat bib,
@@ -612,7 +819,7 @@ function buildTreeSparrow(id, ctx = {}) {
  * and muscular Z-folded hind webbed jumping legs.
  * ========================================================================== */
 
-function buildPondGreenFrog(id, ctx) {
+function buildPondGreenFrog(id, ctx = {}) {
   const emeraldSkin = paint('glaze', 0x359c44);
   const darkSpot = paint('scale', 0x1e4a24);
   const goldStripe = paint('glaze', 0xe3c84b);
@@ -628,6 +835,8 @@ function buildPondGreenFrog(id, ctx) {
   };
 
   const { wBone, complete } = createWorldRig(id, 0.006, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? FROG_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? FROG_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (n.name === 'jaw') {
         const pulse = clip === 'graze' ? 0.45 + 0.25 * Math.sin(t * 9) : 0.12 * (1 + Math.sin(t * 4));
@@ -686,11 +895,16 @@ function buildPondGreenFrog(id, ctx) {
       wg.set(s * 7, 27, 13, 0xffffff);
       wg.set(s * 2, 20, 19, 0x182618);
     }
+    // Sealed pharyngeal throat back-wall & upper oral palate
+    wg.box(-4, 16, 8, 4, 19, 11, 0x4a2024);
+    wg.box(-3, 17, 11, 3, 18, 16, 0x8f4048);
   });
 
-  // Inflated creamy-white vocal sac & lower jaw (`jaw`)
+  // Inflated creamy-white vocal sac, lower jaw, tongue & throat floor (`jaw`)
   wBone('jaw', 'head', [0, 15, 9], [-9, 9, 8, 20, 5, 20], (wg) => {
     wg.ellipsoid(0, 14, 13, 6.4, 4.6, 5.8, vocalCream);
+    wg.box(-3, 15, 8, 3, 17, 11, 0x4a2024);
+    wg.ellipsoid(0, 16.5, 13, 3.2, 1.2, 3.5, 0xd96b75);
   });
 
   // Sculpted bronze tympanum ear drums & post-ocular ridges (`ear_L`, `ear_R`)
@@ -955,7 +1169,37 @@ function buildPineRedSquirrel(id, ctx = {}) {
  * and 8 two-segment walking legs with alternating sideways scuttle gait.
  * ========================================================================== */
 
-function buildTidalSandCrab(id, ctx) {
+
+const SAND_CRAB_MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  strideHz: 2.35,
+  sway: 0.088,
+  lateral: 0.072,
+  counter: 0.048,
+  tailLag: 0.42,
+  crestLag: 0.24,
+  curiosity: 0.26,
+  breathHz: 0.62,
+  breath: 0.011,
+  idle: 'forage',
+  windup: 0.34,
+  strike: 0.16,
+  recovery: 0.42,
+});
+
+const SAND_CRAB_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+function buildTidalSandCrab(id, ctx = {}) {
   const carapaceSand = paint('scale', 0xc9964c);
   const carapaceMottle = paint('scale', 0x7d4e26);
   const bellyShell = paint('plaster', 0xede2cb);
@@ -970,6 +1214,8 @@ function buildTidalSandCrab(id, ctx) {
   };
 
   const { wBone, complete } = createWorldRig(id, 0.0065, 'arachnid', ctx, {
+    motionProfile: ctx.motionProfile ?? SAND_CRAB_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SAND_CRAB_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       const atk = clip === 'attack' ? Math.pow((1 - Math.cos(5 * t)) * 0.5, 2) : 0;
       if (clip === 'scuttle' || clip === 'walk' || clip === 'run') {
@@ -1007,7 +1253,12 @@ function buildTidalSandCrab(id, ctx) {
         wg.ellipsoid(s * (12 + i * 1.3), 13, 8 - i * 3, 2.2, 1.5, 1.8, carapaceMottle);
       }
     }
-    wg.box(-4, 9, 9, 4, 13, 11, bellyShell);
+    // Sealed buccal oral cavity: dark pharyngeal back-wall, inner palate, chitin maxilliped plates & mandible teeth
+    wg.box(-4, 9, 8, 4, 13, 10, 0x38191d);
+    wg.box(-3, 10, 10, 3, 12, 11, 0x8e3c42);
+    wg.box(-4, 9, 11, -2, 13, 11, bellyShell);
+    wg.box(2, 9, 11, 4, 13, 11, bellyShell);
+    wg.box(-1, 10, 11, 1, 12, 11, clawIvory);
   });
 
   // Tall erect periscope eyestalks (`eye_L`, `eye_R`, reaching y = 26!)
@@ -1101,7 +1352,7 @@ function buildTidalSandCrab(id, ctx) {
  * upright hare ears (reaching y = 52!), pink Y-nose, and powerful bounding hind legs.
  * ========================================================================== */
 
-function buildMeadowGreyHare(id, ctx) {
+function buildMeadowGreyHare(id, ctx = {}) {
   const agoutiGrey = paint('fur', 0x8a8277);
   const agoutiBuff = paint('fur', 0xa8967e);
   const bellySnow = paint('fur', 0xf2eee6);
@@ -1113,7 +1364,10 @@ function buildMeadowGreyHare(id, ctx) {
     return (x + z) % 5 < 2 ? agoutiBuff(x, y, z) : agoutiGrey(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.0095, 'quadruped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.0095, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? HARE_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? HARE_AVAILABLE_ACTIONS,
+  });
 
   // Powerful arched hindquarters (`pelvis`, y = 16, z = -7)
   wBone('pelvis', 'root', [0, 16, -7], [-11, 11, 8, 26, -17, 3], (wg) => {
@@ -1388,7 +1642,7 @@ function buildReedMallardDuck(id, ctx = {}) {
  * paws, and a dense 3D dome of dark-umber & ivory-tipped layered dorsal quills!
  * ========================================================================== */
 
-function buildThicketHedgehog(id, ctx) {
+function buildThicketHedgehog(id, ctx = {}) {
   const quillDark = paint('scale', 0x453224);
   const quillBand = paint('thatch', 0xd6c3a3);
   const quillMid = paint('fur', 0x73563c);
@@ -1396,7 +1650,10 @@ function buildThicketHedgehog(id, ctx) {
   const bellySoft = paint('fur', 0xe8d9be);
   const pawBrown = paint('scale', 0x6e4e38);
 
-  const { wBone, complete } = createWorldRig(id, 0.0065, 'quadruped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.0065, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? HEDGEHOG_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? HEDGEHOG_AVAILABLE_ACTIONS,
+  });
 
   // Domed rear spine mantle (`pelvis`, y = 12, z = -6, quills rising to y = 30!)
   wBone('pelvis', 'root', [0, 11, -6], [-16, 16, 4, 32, -18, 4], (wg) => {
@@ -1696,7 +1953,7 @@ function buildSpeckledFarmHen(id, ctx = {}) {
  * shanks contrasted against cloud-tufted creamy-ivory wool fleece & woolly tail.
  * ========================================================================== */
 
-function buildHighlandWoolSheep(id, ctx) {
+function buildHighlandWoolSheep(id, ctx = {}) {
   const fleeceCream = paint('fur', 0xf0eadb);
   const fleeceWarm = paint('fur', 0xdad0ba);
   const blackFace = paint('fur', 0x242226);
@@ -1704,7 +1961,10 @@ function buildHighlandWoolSheep(id, ctx) {
 
   const woolCloud = (x, y, z) => ((Math.floor(x / 4) + Math.floor(y / 4) + Math.floor(z / 4)) % 2 ? fleeceCream : fleeceWarm)(x, y, z);
 
-  const { wBone, complete } = createWorldRig(id, 0.015, 'quadruped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.015, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? SHEEP_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SHEEP_AVAILABLE_ACTIONS,
+  });
 
   // Billowing woolly hindquarters (`pelvis`, y = 30, z = -12)
   wBone('pelvis', 'root', [0, 30, -12], [-18, 18, 17, 45, -26, 2], (wg) => {
@@ -1824,7 +2084,7 @@ function buildHighlandWoolSheep(id, ctx) {
  * white throat & rump patch, slender cloven legs, and 4-point branched bone antlers!
  * ========================================================================== */
 
-function buildForestSikaDeer(id, ctx) {
+function buildForestSikaDeer(id, ctx = {}) {
   const sikaTawny = paint('fur', 0xb8622d);
   const dorsalSpine = paint('fur', 0x5c2c16);
   const spotSnow = paint('fur', 0xfaf3e6);
@@ -1838,7 +2098,10 @@ function buildForestSikaDeer(id, ctx) {
     return sikaTawny(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.015, 'quadruped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.015, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? SIKA_DEER_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SIKA_DEER_AVAILABLE_ACTIONS,
+  });
 
   // Graceful rump with snow-white sika mirror patch (`pelvis`, y = 44, z = -15)
   wBone('pelvis', 'root', [0, 44, -15], [-14, 14, 32, 57, -28, 1], (wg) => {
@@ -2089,7 +2352,7 @@ function buildBrambleWildBoar(id, ctx = {}) {
  * erect pointed ears, sinewy digitigrade legs, and low bushy wolf tail.
  * ========================================================================== */
 
-function buildNorthernGreyWolf(id, ctx) {
+function buildNorthernGreyWolf(id, ctx = {}) {
   const silverGrey = paint('fur', 0x7d848f);
   const saddleCharcoal = paint('fur', 0x353942);
   const frostWhite = paint('fur', 0xe8ebf0);
@@ -2103,7 +2366,15 @@ function buildNorthernGreyWolf(id, ctx) {
     return silverGrey(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.016, 'quadruped', ctx);
+  const oralThroat = paint('plaster', 0x3b181c);
+  const oralPalate = paint('plaster', 0x7c343a);
+  const oralTongue = paint('plaster', 0xc9626a);
+  const fangIvory = paint('endgrain', 0xfaf6ea);
+
+  const { wBone, complete } = createWorldRig(id, 0.016, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? WOLF_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? WOLF_AVAILABLE_ACTIONS,
+  });
 
   // Lean muscular lupine haunches (`pelvis`, y = 30, z = -15)
   wBone('pelvis', 'root', [0, 30, -15], [-13, 13, 20, 41, -27, 0], (wg) => {
@@ -2140,13 +2411,24 @@ function buildNorthernGreyWolf(id, ctx) {
     }
     wg.sweep([[0, 40.5, 30, 3.8, 3.4, 4.2], [0, 40, 37, 2.5, 2.4, 3.0]], silverGrey);
     wg.ellipsoid(0, 40.8, 39, 1.8, 1.6, 1.6, 0x18191c);
+    // Sealed pharyngeal throat back-wall, upper palate & carnivore upper fangs
+    wg.box(-3, 37, 26, 3, 41, 29, oralThroat);
+    wg.box(-2, 39, 29, 2, 40, 36, oralPalate);
+    wg.box(-1, 39, 37, 1, 39, 37, fangIvory);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 38, 35, s * 2, 39, 36, fangIvory);
+      wg.set(s * 2, 39, 32, fangIvory);
+    }
   });
 
-  // Carnivore lower jaw with white canines (`jaw`)
+  // Carnivore lower jaw with sealed throat floor, fleshy tongue & canines (`jaw`)
   wBone('jaw', 'head', [0, 37, 28], [-7, 7, 34, 41, 25, 39], (wg) => {
     wg.sweep([[0, 37.5, 28, 3.2, 2.0, 3.5], [0, 37.5, 36, 2.1, 1.6, 3.0]], frostWhite);
+    wg.box(-2, 37, 27, 2, 38, 30, oralThroat);
+    wg.sweep([[0, 38.2, 29, 1.8, 0.9, 2.2], [0, 38.3, 35, 1.4, 0.8, 1.8]], oralTongue);
     for (const s of [-1, 1]) {
-      wg.box(s * 2, 38, 35, s * 2, 40, 36, 0xfaf8f0);
+      wg.box(s * 2, 38, 35, s * 2, 40, 36, fangIvory);
+      wg.set(s * 2, 39, 32, fangIvory);
     }
   });
 
@@ -2198,7 +2480,7 @@ function buildNorthernGreyWolf(id, ctx) {
  * broad rounded bear head with rounded ears & dark snout, and massive 5-clawed paws!
  * ========================================================================== */
 
-function buildMountainBrownBear(id, ctx) {
+function buildMountainBrownBear(id, ctx = {}) {
   const bearUmber = paint('fur', 0x4f301d);
   const bearCinnamon = paint('fur', 0x7d4e2d);
   const humpGold = paint('fur', 0xa67246);
@@ -2211,7 +2493,15 @@ function buildMountainBrownBear(id, ctx) {
     return (x + z) % 7 < 3 ? bearCinnamon(x, y, z) : bearUmber(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.02, 'quadruped', ctx);
+  const oralThroat = paint('plaster', 0x38171a);
+  const oralPalate = paint('plaster', 0x7a3338);
+  const oralTongue = paint('plaster', 0xc96068);
+  const fangIvory = paint('endgrain', 0xf6f1e2);
+
+  const { wBone, complete } = createWorldRig(id, 0.02, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? BEAR_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? BEAR_AVAILABLE_ACTIONS,
+  });
 
   // Heavy rounded bear hindquarters (`pelvis`, y = 32, z = -18)
   wBone('pelvis', 'root', [0, 32, -18], [-19, 19, 17, 49, -35, 1], (wg) => {
@@ -2245,10 +2535,25 @@ function buildMountainBrownBear(id, ctx) {
       wg.ellipsoid(s * 6.0, 42.5, 37, 1.4, 1.5, 1.6, 0x1a1310);
       wg.set(s * 7, 43, 38, 0xffffff);
     }
+    // Sealed pharyngeal throat back-wall, upper palate & heavy bear canines
+    wg.box(-4, 33, 33, 4, 38, 36, oralThroat);
+    wg.box(-3, 35, 36, 3, 36, 44, oralPalate);
+    wg.box(-2, 35, 44, 2, 35, 44, fangIvory);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 34, 42, s * 3, 36, 43, fangIvory);
+      wg.set(s * 3, 35, 39, fangIvory);
+    }
   });
 
+  // Heavy bear lower jaw with sealed throat floor, fleshy tongue & lower canines (`jaw`)
   wBone('jaw', 'head', [0, 33, 34], [-8, 8, 29, 38, 31, 47], (wg) => {
     wg.sweep([[0, 33.5, 35, 4.8, 2.6, 4.2], [0, 33.5, 43, 3.4, 2.2, 3.5]], limbDark);
+    wg.box(-3, 33, 33, 3, 35, 36, oralThroat);
+    wg.sweep([[0, 34.8, 35, 2.5, 1.1, 2.6], [0, 34.8, 42, 1.8, 0.9, 2.2]], oralTongue);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 34, 41, s * 3, 37, 42, fangIvory);
+      wg.set(s * 3, 35, 38, fangIvory);
+    }
   });
 
   // Rounded bear ears (`ear_L/R`) & thick pillar legs with 5 long curved digging claws (`y = 0..27`)
@@ -2312,6 +2617,8 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildPondGreenFrog,
     vs: 0.006,
     span: [34, 30, 40],
+    motionProfile: FROG_MOTION_PROFILE,
+    availableActions: FROG_AVAILABLE_ACTIONS,
   },
   c2_fauna_pine_red_squirrel: {
     build: buildPineRedSquirrel,
@@ -2324,11 +2631,15 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildTidalSandCrab,
     vs: 0.0065,
     span: [55, 30, 37],
+    motionProfile: SAND_CRAB_MOTION_PROFILE,
+    availableActions: SAND_CRAB_AVAILABLE_ACTIONS,
   },
   c2_fauna_meadow_grey_hare: {
     build: buildMeadowGreyHare,
     vs: 0.0095,
     span: [19, 53, 44],
+    motionProfile: HARE_MOTION_PROFILE,
+    availableActions: HARE_AVAILABLE_ACTIONS,
   },
   c2_fauna_reed_mallard_duck: {
     build: buildReedMallardDuck,
@@ -2341,6 +2652,8 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildThicketHedgehog,
     vs: 0.0065,
     span: [27, 31, 46],
+    motionProfile: HEDGEHOG_MOTION_PROFILE,
+    availableActions: HEDGEHOG_AVAILABLE_ACTIONS,
   },
   c2_fauna_speckled_farm_hen: {
     build: buildSpeckledFarmHen,
@@ -2353,11 +2666,15 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildHighlandWoolSheep,
     vs: 0.015,
     span: [35, 53, 66],
+    motionProfile: SHEEP_MOTION_PROFILE,
+    availableActions: SHEEP_AVAILABLE_ACTIONS,
   },
   c2_fauna_forest_sika_deer: {
     build: buildForestSikaDeer,
     vs: 0.015,
     span: [35, 98, 75],
+    motionProfile: SIKA_DEER_MOTION_PROFILE,
+    availableActions: SIKA_DEER_AVAILABLE_ACTIONS,
   },
   c2_fauna_bramble_wild_boar: {
     build: buildBrambleWildBoar,
@@ -2370,11 +2687,15 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildNorthernGreyWolf,
     vs: 0.016,
     span: [21, 56, 85],
+    motionProfile: WOLF_MOTION_PROFILE,
+    availableActions: WOLF_AVAILABLE_ACTIONS,
   },
   c2_fauna_mountain_brown_bear: {
     build: buildMountainBrownBear,
     vs: 0.02,
     span: [33, 58, 90],
+    motionProfile: BEAR_MOTION_PROFILE,
+    availableActions: BEAR_AVAILABLE_ACTIONS,
   },
 });
 

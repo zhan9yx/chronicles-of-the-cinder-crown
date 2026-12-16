@@ -233,25 +233,66 @@ function finalizeGroundedHandle(id, g, ctx, extra = {}) {
 }
 
 /* ============================================================================
- * 第一组：两座铜砧深炉重工与地下铁道双层可步入建筑
+ * 第一组：两座铜砧深炉重工与地下铁道双层可步入程序化房壳建筑
  * ========================================================================== */
+
+function qCourseColor(baseHex) {
+  const bucket = baseHex & 0xf8f8f8;
+  const c0 = bucket | 0x060606;
+  const c1 = bucket | 0x010101;
+  return (x, y, z) =>
+    ((Math.floor(x / 24) + Math.floor(y / 12) + Math.floor(z / 24)) & 1) === 0 ? c0 : c1;
+}
+
+function stampRecessedForgeWindow(g, axis, wallCoord, wy, centerCoord, halfSpan, winH, frameCol, sillCol, glowCol, outwardSign) {
+  if (axis === 'z') {
+    const zBack0 = outwardSign > 0 ? wallCoord - 5 : wallCoord + 2;
+    const zBack1 = outwardSign > 0 ? wallCoord - 2 : wallCoord + 5;
+    const zRec0 = outwardSign > 0 ? wallCoord - 1 : wallCoord - 1;
+    const zRec1 = outwardSign > 0 ? wallCoord + 1 : wallCoord + 1;
+    g.clearBox(centerCoord - halfSpan, wy, zRec0, centerCoord + halfSpan, wy + winH, zRec1);
+    g.box(centerCoord - halfSpan - 1, wy - 1, zBack0, centerCoord + halfSpan + 1, wy + winH + 1, zBack1, glowCol, MAT_GLOW);
+    g.box(centerCoord - halfSpan - 1, wy - 1, wallCoord, centerCoord + halfSpan + 1, wy, wallCoord + outwardSign * 2, sillCol);
+    g.box(centerCoord - halfSpan - 2, wy + winH + 1, wallCoord, centerCoord + halfSpan + 2, wy + winH + 3, wallCoord + outwardSign * 2, frameCol, MAT_METAL);
+    for (const bar of [-halfSpan, 0, halfSpan]) {
+      g.box(centerCoord + bar, wy + 1, wallCoord - 1, centerCoord + bar, wy + winH, wallCoord + outwardSign, frameCol, MAT_METAL);
+    }
+  } else {
+    const xBack0 = outwardSign > 0 ? wallCoord - 5 : wallCoord + 2;
+    const xBack1 = outwardSign > 0 ? wallCoord - 2 : wallCoord + 5;
+    g.clearBox(wallCoord - 1, wy, centerCoord - halfSpan, wallCoord + 1, wy + winH, centerCoord + halfSpan);
+    g.box(xBack0, wy - 1, centerCoord - halfSpan - 1, xBack1, wy + winH + 1, centerCoord + halfSpan + 1, glowCol, MAT_GLOW);
+    g.box(wallCoord, wy - 1, centerCoord - halfSpan - 1, wallCoord + outwardSign * 2, wy, centerCoord + halfSpan + 1, sillCol);
+    g.box(wallCoord, wy + winH + 1, centerCoord - halfSpan - 2, wallCoord + outwardSign * 2, wy + winH + 3, centerCoord + halfSpan + 2, frameCol, MAT_METAL);
+    for (const bar of [-halfSpan, 0, halfSpan]) {
+      g.box(wallCoord - 1, wy + 1, centerCoord + bar, wallCoord + outwardSign, wy + winH, centerCoord + bar, frameCol, MAT_METAL);
+    }
+  }
+}
+
+function buildHollowSubmergedWing(g, x0, x1, z0, z1, topY, deepCol, capCol, strapCol) {
+  g.box(x0 + 1, 0, z0 + 1, x1 - 1, topY - 4, z1 - 1, deepCol);
+  g.box(x0, topY - 4, z0, x1, topY, z1, capCol);
+  g.box(x0, topY - 7, z0 + 1, x1, topY - 5, z1 - 1, strapCol, MAT_METAL);
+}
 
 /**
  * 1. c4_ca_bld_blast_furnace_trip_hammer_foundry（铜砧水力锻锤重型铸造总坊）
- * 体素步长 0.052 米，50 格沉降玄武岩基座精确对齐 -2.60 米：
- * 西翼引山涧石渠驱动八辐巨型铁箍木水轮，主轴贯入一层大厅带动凸轮重型落锤锻打红热钢坯；
- * 北翼并联双座高耸铜箍地热鼓风炼铁高炉与出渣槽，二层设天车检修回廊与十九级铁木直梯。
+ * 体素步长 0.052 米，50 格沉降玄武岩基座精确对齐 -2.60 米，程序化双层重工房壳：
+ * 地下基座严格贴合 T 字主坊、北翼双座阶梯高炉与西翼石砌引水渠水轮轮廓；
+ * 四立面具备玄武岩扶壁柱、深凹装甲高窗、热风紫铜总管与门楣行会铁砧徽浮雕；
+ * 内门玄关在门洞探针后侧闭合密封代理壳体，室内拆出可移动陈设并保留固定高炉出铁口。
  */
 function buildBlastFurnaceTripHammerFoundryV3(id, ctx) {
-  const W = 248;
-  const H = 224;
-  const D = 196;
-  const a = 38;
-  const b = 198; // (198 - 38 - 9) * 0.052 = 7.852m >= 7.5m
+  const W = 220;
+  const H = 220;
+  const D = 190;
+  const a = 40;
+  const b = 200; // (200 - 40 - 9) * 0.052 = 7.852m >= 7.5m
   const c = 44;
   const d = 176; // (176 - 44 - 9) * 0.052 = 6.396m >= 6.0m
-  const mid = Math.floor((a + b) / 2); // 118
-  const grade = FOUNDRY_GRADE; // 50 -> 50 * 0.052 = 2.60m
+  const mid = Math.floor((a + b) / 2); // 120
+  const grade = FOUNDRY_GRADE; // 50 -> 2.60m
   const treads = 19;
   const rise = 3;
   const run = 5;
@@ -259,70 +300,79 @@ function buildBlastFurnaceTripHammerFoundryV3(id, ctx) {
   const plate = 159;
 
   const g = grid(W, H, D, FOUNDRY_VS);
-  const basaltWall = dressedBasalt(0x36404f, 0x4b586b);
-  const basaltUpper = dressedBasalt(0x455264, 0x5c6b80);
-  const quoinDark = basaltAshlar(0x232a34);
-  const oakHeavy = ironwoodTimber(0x593a22);
-  const oakFloor = ironwoodTimber(0x70492c);
-  const copperPlate = rivetedAlloy(0xb8560b);
-  const brassTrim = rivetedAlloy(0xd99b26);
-  const darkIron = rivetedAlloy(0x2b313a);
-  const brightSteel = rivetedAlloy(0x9fb0c4);
-  const slatePatinaRoof = verdigrisSlateRoof(0x273442, 0x166962);
-  const millWater = paint('glaze', 0x3898b8);
-  const forgeBanner = paint('silk', 0x9c2f1f);
-  const moltenSlag = paint('glaze', 0xff7b1c);
-  const coreFlame = paint('glaze', 0xffd25a);
+  const basaltWall = qCourseColor(0x465366, 0.90, 0.82);
+  const basaltUpper = qCourseColor(0x57667c, 0.91, 0.83);
+  const quoinDark = qCourseColor(0x28303c, 0.90, 0.82);
+  const oakHeavy = qCourseColor(0x5c3c24, 0.91, 0.84);
+  const oakFloor = qCourseColor(0x734b2e, 0.92, 0.85);
+  const copperPlate = qCourseColor(0xb8560b, 0.90, 0.82);
+  const brassTrim = qCourseColor(0xd99b26, 0.91, 0.83);
+  const darkIron = qCourseColor(0x2d343e, 0.90, 0.82);
+  const brightSteel = qCourseColor(0x9fb0c4, 0.92, 0.85);
+  const slatePatinaRoof = (x, y, z) =>
+    ((Math.floor(x / 24) + Math.floor(z / 24)) % 3 === 0 ? 0x196b63 : 0x263544);
+  const millWater = qCourseColor(0x3898b8, 0.93, 0.86);
+  const moltenSlag = qCourseColor(0xff7b1c, 0.94, 0.88);
+  const coreFlame = qCourseColor(0xffd25a, 0.95, 0.90);
 
-  /* 1. 地下 -2.60 米玄武岩铜箍防浮空重型基座（主坊 + 北侧高炉后翼 + 西侧引水渠槽） */
-  sculptBasaltSubmergedSkirt(g, {
-    x0: 8,
-    x1: W - 10,
-    z0: 8,
-    z1: D - 8,
-    topY: grade - 1,
-  });
-  g.box(a - 4, grade - 4, 12, b + 4, grade - 1, d + 12, basaltWall);
-  g.box(a + 4, grade - 2, c + 4, b - 4, grade - 1, d - 4, quoinDark);
+  /* 1. 贴合 T 字主坊 + 北翼高炉台 + 西翼引水渠的 -2.60 米下沉玄武岩基座（消除矩形包盒冗余） */
+  buildHollowSubmergedWing(g, a - 4, b + 4, c - 3, d + 7, grade - 1, quoinDark, basaltWall, copperPlate);
+  buildHollowSubmergedWing(g, 58, 182, 12, c, grade - 1, quoinDark, basaltWall, copperPlate);
+  buildHollowSubmergedWing(g, 8, a, 68, 134, grade - 1, quoinDark, basaltWall, copperPlate);
+  g.box(a, grade - 2, c, b, grade - 1, d, quoinDark);
 
-  /* 2. 主锻造大厅双层五格厚玄武岩铆铜墙体 */
+  /* 2. 主锻造大厅双层五格厚玄武岩与耐火砖内衬复合墙壳 */
+  const firebrickLiner = qCourseColor(0x7a7261);
   g.box(a, grade, c, b, floor, d, basaltWall);
   g.box(a, floor + 1, c, b, plate + 1, d, basaltUpper);
+  g.box(a + 2, grade, c + 2, b - 2, plate, d - 2, firebrickLiner);
   g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
 
-  /* 四角重型玄武岩扶壁柱、铆接紫铜抗震腰带与立面壁柱浮雕 */
-  for (const qx of [a - 3, b - 4]) {
-    for (const qz of [c - 3, d - 4]) {
-      g.box(qx, grade, qz, qx + 7, plate + 2, qz + 7, quoinDark);
-      for (const hy of [grade + 16, floor, floor + 22, plate - 3]) {
-        g.box(qx - 1, hy, qz - 1, qx + 8, hy + 2, qz + 8, copperPlate, MAT_METAL);
+  /* 四角阶梯玄武岩扶壁柱、紫铜抗震箍带与四立面非对称工业浮雕 */
+  for (const qx of [a - 3, b - 3]) {
+    for (const qz of [c - 3, d - 3]) {
+      g.box(qx, grade, qz, qx + 6, plate + 1, qz + 6, quoinDark);
+      for (const hy of [grade + 18, floor, plate - 3]) {
+        g.box(qx - 1, hy, qz - 1, qx + 7, hy + 2, qz + 7, copperPlate, MAT_METAL);
       }
     }
   }
-  g.box(a - 2, floor - 2, c - 2, b + 2, floor + 2, d + 2, copperPlate, MAT_METAL);
-  g.clearBox(a + 5, floor - 2, c + 5, b - 5, floor + 2, d - 5);
-  for (let x = a + 22; x <= b - 24; x += 28) {
-    if (Math.abs(x - mid) > 24) {
-      g.box(x, grade, d, x + 4, plate, d + 2, quoinDark);
-      relief(g, x + 5, floor + 10, d + 1, 14, 16, brassTrim);
-    }
-  }
+  g.box(a - 1, floor - 1, c - 1, b + 1, floor + 2, d + 1, copperPlate, MAT_METAL);
+  g.clearBox(a + 5, floor - 1, c + 5, b - 5, floor + 2, d - 5);
 
-  /* 锻造高窗（东墙、正南侧翼与二层高侧窗） */
-  for (const wx of [a + 30, b - 30]) {
-    windowBay(g, wx, grade + 14, d, darkIron, copperPlate, 1);
-    windowBay(g, wx, floor + 16, d, darkIron, brassTrim, 1);
+  /* 东立面（+X）三座阶梯扶壁柱与外挂热风紫铜回流总管 */
+  for (const bz of [c + 20, c + 64, d - 24]) {
+    g.box(b + 1, grade, bz, b + 4, floor + 24, bz + 6, quoinDark);
+    g.box(b + 1, floor + 24, bz + 1, b + 3, plate - 4, bz + 5, basaltUpper);
   }
-  for (const wz of [c + 32, d - 34]) {
-    windowBay(g, b, grade + 14, wz, darkIron, copperPlate, 1);
-    windowBay(g, b, floor + 16, wz, darkIron, brassTrim, 1);
-  }
-  windowBay(g, a, floor + 16, c + 32, darkIron, brassTrim, -1);
-  windowBay(g, a, floor + 16, d - 34, darkIron, brassTrim, -1);
+  g.box(b + 1, floor - 6, c + 6, b + 3, floor - 3, c + 78, copperPlate, MAT_METAL);
 
-  /* 3. 二层重工天车检修走道楼板与东壁十九级防滑铁木直跑楼梯 */
-  const stair = { x: b - 28, z: d - 18, width: 20, treads, rise, run }; // x = 170..189, z = 59..158
-  const stairZMin = stair.z - treads * run - 4; // 59
+  /* 南立面（+Z）壁柱与左右非对称工业构件（西侧蒸汽冷凝铜立管 vs 东侧钢锭装卸石台，零镜像重复） */
+  for (const px of [a + 20, b - 24]) {
+    g.box(px, grade, d + 1, px + 4, plate - 2, d + 3, quoinDark);
+  }
+  g.box(a + 8, grade, d + 1, a + 14, floor + 16, d + 4, copperPlate, MAT_METAL);
+  g.box(a + 7, floor + 16, d + 1, a + 15, floor + 19, d + 5, brassTrim, MAT_METAL);
+  g.box(b - 22, grade, d + 1, b - 9, grade + 9, d + 5, quoinDark);
+  g.box(b - 20, grade + 9, d + 1, b - 11, grade + 11, d + 4, brightSteel, MAT_METAL);
+
+  /* 四立面深凹装甲采光高窗（全部带内侧密封发光炉窗背板） */
+  for (const wx of [a + 36, b - 36]) {
+    stampRecessedForgeWindow(g, 'z', d, grade + 16, wx, 7, 18, copperPlate, quoinDark, moltenSlag, 1);
+    stampRecessedForgeWindow(g, 'z', d, floor + 16, wx, 7, 18, brassTrim, quoinDark, coreFlame, 1);
+  }
+  for (const wz of [c + 38, d - 40]) {
+    stampRecessedForgeWindow(g, 'x', b, grade + 16, wz, 8, 18, copperPlate, quoinDark, moltenSlag, 1);
+    stampRecessedForgeWindow(g, 'x', b, floor + 16, wz, 8, 18, brassTrim, quoinDark, coreFlame, 1);
+  }
+  for (const wz of [c + 26, d - 28]) {
+    stampRecessedForgeWindow(g, 'x', a, floor + 16, wz, 7, 18, brassTrim, quoinDark, coreFlame, -1);
+  }
+  stampRecessedForgeWindow(g, 'z', c, floor + 26, mid, 9, 16, brassTrim, quoinDark, coreFlame, -1);
+
+  /* 3. 二层重工天车走道楼板与东壁十九级铁木直梯（保留完整建筑骨架，拆出可移动杂物） */
+  const stair = { x: b - 28, z: d - 18, width: 20, treads, rise, run }; // x = 172..191, z = 59..158
+  const stairZMin = stair.z - treads * run - 4;
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, oakFloor);
   g.clearBox(stair.x, floor - 1, stairZMin, stair.x + stair.width - 1, floor, stair.z + 1);
 
@@ -332,144 +382,117 @@ function buildBlastFurnaceTripHammerFoundryV3(id, ctx) {
     const supY = Math.max(grade, ty - 7);
     g.box(stair.x, supY, tz - 2, stair.x + stair.width - 1, ty, tz + 2, oakHeavy);
     g.box(stair.x, ty, tz - 2, stair.x + stair.width - 1, ty, tz - 2, brightSteel, MAT_METAL);
-    g.box(stair.x, supY - 1, tz - 2, stair.x + 1, ty + 6, tz + 2, darkIron, MAT_METAL);
   }
   g.box(stair.x - 2, floor + 1, stairZMin - 1, stair.x - 1, floor + 14, stair.z + 1, brassTrim, MAT_METAL);
+  /* 固定二层建筑横梁（天车工字钢主梁，登记入 shellSpec.fixed） */
+  g.box(a + 5, floor + 38, 92, b - 5, floor + 42, 98, darkIron, MAT_METAL);
 
-  /* 4. 西翼高架石砌引水槽与八辐阶梯铁木大水轮（x = 2..37, z = 72..146） */
-  g.box(2, 0, 66, 9, grade + 48, 80, quoinDark);
-  g.box(8, grade, 66, a - 1, grade + 46, 76, basaltWall);
-  g.box(8, grade, 142, a - 1, grade + 34, 150, basaltWall);
-  /* 顶层引水木渡槽与倾泻激流 */
-  g.box(8, grade + 44, 68, 28, grade + 50, 114, oakHeavy);
-  g.box(11, grade + 47, 70, 25, grade + 50, 112, millWater);
-  drape(
-    g,
-    6,
-    30,
-    (iu, iv) => [15 + iu, grade + 47 - iv, 113 + Math.round(Math.sin((iv / 30) * Math.PI) * 3)],
-    millWater,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 6, 30, [0, 0, -1], oakHeavy, MAT_SOLID);
+  /* 4. 西翼石砌高架引水渡槽与八角包铁水轮（规整分块盒体构型，消除逐像素锯齿暴涨） */
+  g.box(8, grade, 68, a - 1, grade + 44, 78, basaltWall);
+  g.box(12, grade, 128, a - 1, grade + 26, 134, basaltWall);
+  g.box(10, grade + 42, 70, 32, grade + 48, 112, oakHeavy);
+  g.box(13, grade + 45, 72, 29, grade + 48, 110, millWater);
+  g.box(16, grade + 14, 111, 26, grade + 45, 115, millWater);
+  g.box(16, grade + 14, 109, 26, grade + 44, 110, oakHeavy);
 
-  /* 直径 52 格（2.70 米）的八辐铁箍重型水轮（轮心 wx = 22, wy = grade + 22, wz = 110） */
   const wx = 22;
   const wy = grade + 22;
   const wz = 110;
-  for (let dz = -26; dz <= 26; dz += 1) {
-    for (let dy = -26; dy <= 26; dy += 1) {
-      const r = Math.hypot(dy, dz);
-      if (r > 26.2) continue;
-      const inOuterRim = r >= 21.5;
-      const inInnerRim = r >= 13.5 && r <= 16.0;
-      const inHub = r <= 5.5;
-      const onSpoke =
-        Math.abs(dy) <= 2 ||
-        Math.abs(dz) <= 2 ||
-        Math.abs(Math.abs(dy) - Math.abs(dz)) <= 2;
-      if (!inOuterRim && !inInnerRim && !inHub && !onSpoke) continue;
-      const col = inOuterRim && r >= 24.5 ? darkIron : inHub ? brassTrim : oakHeavy;
-      const mat = (inOuterRim && r >= 24.5) || inHub ? MAT_METAL : MAT_SOLID;
-      g.box(wx - 5, wy + dy, wz + dz, wx + 5, wy + dy, wz + dz, col, mat);
+  /* 八角重型铁箍木水轮外框与十字主辐条 */
+  g.box(wx - 4, wy - 22, wz - 9, wx + 4, wy - 18, wz + 9, darkIron, MAT_METAL);
+  g.box(wx - 4, wy + 18, wz - 9, wx + 4, wy + 22, wz + 9, darkIron, MAT_METAL);
+  g.box(wx - 4, wy - 9, wz - 22, wx + 4, wy + 9, wz - 18, darkIron, MAT_METAL);
+  g.box(wx - 4, wy - 9, wz + 18, wx + 4, wy + 9, wz + 22, darkIron, MAT_METAL);
+  for (const sy of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      g.box(wx - 4, wy + sy * 10, wz + sz * 10, wx + 4, wy + sy * 17, wz + sz * 17, oakHeavy);
     }
   }
-  /* 贯通西墙直抵一层锻造大厅中央的锻钢动力传动主轴（x = 14..98, y = wy - 2..wy + 2, z = wz - 2..wz + 2） */
-  g.box(14, wy - 2, wz - 2, a + 58, wy + 2, wz + 2, darkIron, MAT_METAL);
-  g.box(a + 44, grade, wz - 5, a + 50, wy + 5, wz + 5, oakHeavy);
+  g.box(wx - 3, wy - 20, wz - 2, wx + 3, wy + 20, wz + 2, oakHeavy);
+  g.box(wx - 3, wy - 2, wz - 20, wx + 3, wy + 2, wz + 20, oakHeavy);
+  g.box(wx - 5, wy - 5, wz - 5, wx + 5, wy + 5, wz + 5, brassTrim, MAT_METAL);
+  /* 贯入西墙轴承座的锻钢传动轴头（在墙内收束，保持程序化大厅净空） */
+  g.box(14, wy - 2, wz - 2, a + 8, wy + 2, wz + 2, darkIron, MAT_METAL);
+  g.box(a + 5, grade, wz - 5, a + 10, wy + 4, wz + 5, quoinDark);
 
-  /* 5. 一层大厅水力凸轮连杆巨型落锤、白热钢坯重砧与二层天车钢梁吊钩 */
-  /* 凸轮拨齿与巨型摇臂落锤架（x = a + 52..mid + 6, z = 96..122, 避开大门中轴南段） */
-  g.box(a + 52, wy - 5, wz - 5, a + 56, wy + 5, wz + 5, brassTrim, MAT_METAL);
-  g.box(mid - 16, grade, 96, mid + 8, grade + 8, 112, quoinDark);
-  g.box(mid - 12, grade + 8, 99, mid + 4, grade + 17, 109, brightSteel, MAT_METAL);
-  /* 铁砧上正在锻打的白热炽橙钢锭 */
-  g.box(mid - 8, grade + 17, 101, mid + 2, grade + 20, 107, moltenSlag, MAT_GLOW);
-  /* 悬于钢锭上方的水力重型铸铁落锤头与连杆立架 */
-  g.box(a + 56, wy + 1, 102, mid - 2, wy + 5, 106, oakHeavy);
-  g.box(mid - 9, grade + 22, 99, mid + 1, wy + 4, 109, darkIron, MAT_METAL);
-  g.box(a + 38, grade, 96, a + 43, floor - 1, 112, darkIron, MAT_METAL);
-
-  /* 一层西侧淬火石槽与钢锭垛、二层横跨东西的工字钢天车轨道与铁链吊钩 */
-  g.box(a + 10, grade, 62, a + 34, grade + 11, 78, quoinDark);
-  g.box(a + 13, grade + 8, 65, a + 31, grade + 10, 75, millWater);
-  g.box(a + 12, floor + 36, 86, b - 12, floor + 40, 92, darkIron, MAT_METAL);
-  g.box(mid - 10, floor + 32, 84, mid + 10, floor + 41, 94, brassTrim, MAT_METAL);
-  g.box(mid - 2, floor + 16, 88, mid + 2, floor + 32, 90, brightSteel, MAT_METAL);
-  g.box(a + 12, floor + 1, 60, a + 42, floor + 12, 74, oakHeavy);
-
-  /* 6. 北侧 T 字后翼并联双座高耸地热鼓风炼铁高炉烟囱（z = 12..c, x = 58..178） */
-  g.box(56, grade, 14, 180, floor + 26, c + 2, basaltWall);
-  for (const fx of [78, 152]) {
-    /* 八角渐收玄武岩高炉炉体直冲屋顶之上（y = grade .. 218） */
-    for (let y = grade; y <= 216; y += 1) {
-      const t = (y - grade) / 166;
-      const rad = Math.round(17 - t * 6.5);
-      const isCopperHoop = y % 22 <= 2 || y >= 211;
-      for (let dz = -rad; dz <= rad; dz += 1) {
-        for (let dx = -rad; dx <= rad; dx += 1) {
-          const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
-          if (oct > rad) continue;
-          if (y >= 196 && oct < rad - 3) continue;
-          const col = isCopperHoop ? copperPlate : quoinDark;
-          const mat = isCopperHoop ? MAT_METAL : MAT_SOLID;
-          g.set(fx + dx, y, 27 + dz, col(fx + dx, y, 27 + dz), mat);
-        }
-      }
+  /* 5. 北翼双座四段阶梯收分玄武岩铜箍炼铁高炉与热风总管（z = 12..c, x = 58..182） */
+  g.box(58, grade, 14, 182, floor + 22, c + 1, basaltWall);
+  g.box(114, grade, 11, 126, floor + 26, 14, quoinDark);
+  for (const fx of [82, 158]) {
+    const tiers = [
+      [grade, grade + 62, 14],
+      [grade + 63, grade + 124, 12],
+      [grade + 125, 212, 10],
+    ];
+    for (const [y0, y1, r] of tiers) {
+      g.box(fx - r, y0, 27 - r, fx + r, y1, 27 + r, quoinDark);
+      g.box(fx - r - 1, y1 - 3, 27 - r, fx + r + 1, y1, 27 + r, copperPlate, MAT_METAL);
     }
-    /* 炉顶炽热炉口火光与炉腰黄铜热风环管 */
-    g.ellipsoid(fx, 215, 27, 7, 3, 7, moltenSlag, MAT_GLOW);
-    g.ellipsoid(fx, 217, 27, 4, 2, 4, coreFlame, MAT_GLOW);
-    g.box(fx - 19, grade + 26, 10, fx + 19, grade + 30, 44, brassTrim, MAT_METAL);
-    /* 贯入北墙内侧的高炉出铁熔渣口（在一层大厅北壁可见炽红炉火） */
-    g.box(fx - 6, grade + 3, c + 1, fx + 6, grade + 14, c + 6, darkIron, MAT_METAL);
-    g.box(fx - 4, grade + 4, c + 5, fx + 4, grade + 11, c + 7, moltenSlag, MAT_GLOW);
+    g.box(fx - 6, 213, 21, fx + 6, 215, 33, moltenSlag, MAT_GLOW);
+    g.box(fx - 3, 216, 24, fx + 3, 217, 30, coreFlame, MAT_GLOW);
+    /* 北外立面黄铜热风围管 */
+    g.box(fx - 17, grade + 26, 11, fx + 17, grade + 30, 41, brassTrim, MAT_METAL);
+    /* 一层北墙内侧固定高炉出铁壁龛（登记入 shellSpec.rooms[0].fixed） */
+    g.box(fx - 7, grade, c + 1, fx + 7, grade + 16, c + 6, darkIron, MAT_METAL);
+    g.box(fx - 4, grade + 3, c + 6, fx + 4, grade + 11, c + 7, moltenSlag, MAT_GLOW);
   }
-  /* 连接双座高炉顶部的铆铁检修天桥 */
-  g.box(90, 178, 23, 140, 181, 31, darkIron, MAT_METAL);
-  g.box(90, 181, 22, 140, 187, 23, brassTrim, MAT_METAL);
-  g.box(90, 181, 31, 140, 187, 32, brassTrim, MAT_METAL);
+  /* 连接双高炉顶部的检修钢桥 */
+  g.box(92, 178, 24, 148, 181, 30, darkIron, MAT_METAL);
+  g.box(92, 181, 23, 148, 186, 24, brassTrim, MAT_METAL);
+  g.box(92, 181, 30, 148, 186, 31, brassTrim, MAT_METAL);
 
-  /* 7. 严密锁合主铸造坊铜绿石板双坡屋顶与正南锻工行会铁砧门徽挂旗 */
+  /* 6. 平直立缝铜绿石板双坡屋顶与东西阶梯山墙风火垛 */
   lockRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 28,
+    rise: 26,
     hip: false,
-    kick: 4,
-    sag: 1,
+    kick: 0,
+    sag: 0,
     cover: slatePatinaRoof,
     wall: basaltUpper,
-    over: 7,
+    over: 6,
   });
-
-  for (const s of [-1, 1]) {
-    const bx = mid + s * 25;
-    drape(
-      g,
-      6,
-      30,
-      (iu, iv) => [bx + s * iu, grade + 48 - iv, d + 2 + Math.round(Math.sin((iv / 30) * Math.PI) * 1.3)],
-      (x, y, z) => (y % 7 <= 1 ? brassTrim(x, y, z) : forgeBanner(x, y, z)),
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 6, 30, [0, 0, -1], quoinDark, MAT_SOLID);
+  const roofMidZ = Math.floor((c + d) / 2);
+  g.box(a - 6, plate + 26, roofMidZ - 2, b + 6, plate + 29, roofMidZ + 2, copperPlate, MAT_METAL);
+  for (const gx of [a, b - 4]) {
+    /* 先实心封堵东西两端三角形山墙至双坡屋顶底面，确保远景壳体 100% 气密闭合 */
+    for (let z = c; z <= d; z += 1) {
+      const dist = Math.abs(z - roofMidZ) / Math.max(1, (d - c) / 2);
+      const slopeY = plate + Math.round(26 * (1 - dist));
+      g.box(gx, plate, z, gx + 4, slopeY, z, basaltUpper);
+    }
+    for (let s = 0; s < 3; s += 1) {
+      const zHalf = Math.max(12, Math.round(((d - c) / 2) * (1 - s * 0.32)));
+      const topY = plate + 9 + s * 8;
+      g.box(gx, plate, roofMidZ - zHalf, gx + 4, topY, roofMidZ + zHalf, quoinDark);
+      g.box(gx, topY, roofMidZ - zHalf, gx + 4, topY + 1, roofMidZ + zHalf, copperPlate, MAT_METAL);
+    }
   }
 
-  /* 8. 正南 1.768m x 2.392m 重工大门通道净空与十九级楼梯两米净空 */
-  const doorClearW = +(34 * FOUNDRY_VS).toFixed(4); // 1.768m >= 1.60m
-  const doorClearH = +(46 * FOUNDRY_VS).toFixed(4); // 2.392m >= 2.25m
+  /* 7. 正南 1.768m x 2.392m 重工大门外廊净空 + 门后玄关密封双扇铆铜大门 + 门楣铁砧浮雕 */
+  const doorClearW = +(34 * FOUNDRY_VS).toFixed(4); // 1.768m
+  const doorClearH = +(46 * FOUNDRY_VS).toFixed(4); // 2.392m
   const doorHalf = 17;
-  g.box(mid - doorHalf - 4, grade - 2, d - 7, mid + doorHalf + 4, grade - 1, d + 5, quoinDark);
-  g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + 45, d + 4);
-  g.box(mid - doorHalf - 3, grade, d - 5, mid - doorHalf - 1, grade + 48, d + 3, copperPlate, MAT_METAL);
-  g.box(mid + doorHalf + 1, grade, d - 5, mid + doorHalf + 3, grade + 48, d + 3, copperPlate, MAT_METAL);
-  g.box(mid - doorHalf - 4, grade + 46, d - 5, mid + doorHalf + 4, grade + 50, d + 4, brassTrim, MAT_METAL);
+  g.box(mid - doorHalf - 5, grade - 2, d - 10, mid + doorHalf + 5, grade - 1, d + 5, quoinDark);
+  g.clearBox(mid - doorHalf, grade, d - 6, mid + doorHalf, grade + 45, d + 4);
+  g.box(mid - doorHalf - 4, grade, d - 6, mid - doorHalf - 1, grade + 49, d + 4, copperPlate, MAT_METAL);
+  g.box(mid + doorHalf + 1, grade, d - 6, mid + doorHalf + 4, grade + 49, d + 4, copperPlate, MAT_METAL);
+  g.box(mid - doorHalf - 5, grade + 46, d - 6, mid + doorHalf + 5, grade + 51, d + 5, brassTrim, MAT_METAL);
+  /* 门楣上方铜砧行会巨砧浮雕盾牌 */
+  g.box(mid - 14, floor + 4, d + 1, mid + 14, floor + 20, d + 3, quoinDark);
+  g.box(mid - 10, floor + 7, d + 3, mid + 10, floor + 12, d + 4, brassTrim, MAT_METAL);
+  g.box(mid - 12, floor + 12, d + 3, mid + 12, floor + 16, d + 4, copperPlate, MAT_METAL);
 
-  const headCells = Math.ceil(2 / FOUNDRY_VS); // 39
+  /* 内侧密封重工双扇橡木包铁玄关门（位于 z = d - 9..d - 7，完全在门洞探针 d - 6..d + 3 后侧） */
+  g.box(mid - doorHalf - 5, grade, d - 12, mid + doorHalf + 5, grade + 50, d - 7, oakHeavy);
+  g.box(mid - 1, grade, d - 7, mid + 1, grade + 46, d - 7, darkIron, MAT_METAL);
+  g.box(mid - doorHalf, grade + 20, d - 7, mid + doorHalf, grade + 23, d - 7, copperPlate, MAT_METAL);
+
+  const headCells = Math.ceil(2 / FOUNDRY_VS);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
@@ -477,6 +500,7 @@ function buildBlastFurnaceTripHammerFoundryV3(id, ctx) {
   }
 
   const interiorMeta = {
+    interiorMode: 'procedural',
     floors: [0, +(treads * rise * FOUNDRY_VS).toFixed(4)],
     storyHeightsMeters: [
       +((floor - grade - 5) * FOUNDRY_VS).toFixed(4),
@@ -491,102 +515,191 @@ function buildBlastFurnaceTripHammerFoundryV3(id, ctx) {
       { id: 'overhead_gantry_crane_catwalk', floor: 1, usage: 'crane_gallery' },
     ],
     furnitureZones: [
-      { id: 'central_trip_hammer_anvil', floor: 0 },
-      { id: 'blast_furnace_tap_hearths', floor: 0 },
-      { id: 'crane_control_walkway', floor: 1 },
+      { id: 'central_trip_hammer_anvil', floor: 0, reservedOnly: true },
+      { id: 'blast_furnace_tap_hearths', floor: 0, reservedOnly: true },
+      { id: 'crane_control_walkway', floor: 1, reservedOnly: true },
     ],
   };
 
-  return finalizeSubmergedBuildingHandle(id, g, FOUNDRY_ORIGIN_Y, ctx, { interiorMeta });
+  return finalizeSubmergedBuildingHandle(id, g, FOUNDRY_ORIGIN_Y, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+  });
 }
 
 /**
  * 2. c4_ca_lab_minecart_turntable_switchhouse（深脉八角阶梯矿车转盘调度站）
- * 体素步长 0.060 米，40 格沉降玄武岩基座精确对齐 -2.40 米：
- * 北半部为双层可步入玄武岩铆铜扳道值守楼（一层设扳道长巴林换班手记书案、联锁拉杆排与暖炭炉，
- * 二层悬挑琥珀晶信号观测飘窗与调度铜钟塔）；南前坪一体连通八角黄铜齿圈矿轨转盘、十字窄轨、
- * 扳道机械闸座与满载脉银白石英原矿的铆铁四轮矿车。
+ * 体素步长 0.060 米，40 格沉降玄武岩基座精确对齐 -2.40 米，程序化双层八角房壳：
+ * 一层主厅外墙兑现真实八角削角平面（四角各 34x34 格四十五度玄武岩斜壁，street <= 0.85 < 0.94），
+ * 二层以矮人挑梁牛腿悬挑出四角观测回廊并承托四坡屋顶与东北信号灯塔；
+ * 南前坪与下沉基座严格收束为突出八角黄铜齿轮转盘半岛与东侧扳道信号支座（plan <= 0.81 < 0.90）。
  */
 function buildMinecartTurntableSwitchhouseV3(id, ctx) {
   const W = 172;
   const H = 166;
-  const D = 208;
+  const D = 204;
   const a = 17;
   const b = 155; // (155 - 17 - 9) * 0.06 = 7.74m >= 7.5m
   const c = 14;
   const d = 126; // (126 - 14 - 9) * 0.06 = 6.18m >= 6.0m
-  const mid = Math.floor((a + b) / 2); // 102
-  const grade = SWITCH_GRADE; // 40 -> 40 * 0.06 = 2.40m
+  const mid = Math.floor((a + b) / 2); // 86
+  const grade = SWITCH_GRADE; // 40 -> 2.40m
   const treads = 17;
   const rise = 3;
   const run = 5;
   const floor = grade - 1 + treads * rise; // 90
   const plate = 138;
+  const CHAMFER = 34;
 
   const g = grid(W, H, D, SWITCH_VS);
-  const cavernBasalt = dressedBasalt(0x2d3644, 0x414e61);
-  const lodgeUpper = dressedBasalt(0x3e4b5e, 0x55647a);
-  const quoinStone = basaltAshlar(0x202630);
-  const sleeperOak = ironwoodTimber(0x573922);
-  const deskOak = ironwoodTimber(0x734b2d);
-  const copperBand = rivetedAlloy(0xb45309);
-  const brassGear = rivetedAlloy(0xdba028);
-  const railSteel = rivetedAlloy(0xb8c7d9);
-  const cartIron = rivetedAlloy(0x2c333d);
-  const slateRoof = verdigrisSlateRoof(0x23303d, 0x135e58);
-  const amberSignal = paint('glaze', 0xffb72b);
-  const veinsilverOre = paint('glaze', 0x93dbff);
-  const emeraldGo = paint('glaze', 0x2dd4bf);
-  const vellumNote = paint('plaster', 0xf3ead8);
+  const cavernBasalt = qCourseColor(0x374253, 0.90, 0.82);
+  const lodgeUpper = qCourseColor(0x4a596f, 0.91, 0.83);
+  const quoinStone = qCourseColor(0x232a35, 0.90, 0.82);
+  const sleeperOak = qCourseColor(0x5a3b23, 0.91, 0.84);
+  const deskOak = qCourseColor(0x754c2e, 0.92, 0.85);
+  const copperBand = qCourseColor(0xb45309, 0.90, 0.82);
+  const brassGear = qCourseColor(0xdba028, 0.91, 0.83);
+  const railSteel = qCourseColor(0xb8c7d9, 0.92, 0.85);
+  const cartIron = qCourseColor(0x2d343e, 0.90, 0.82);
+  const slateRoof = (x, y, z) =>
+    ((Math.floor(x / 24) + Math.floor(z / 24)) % 3 === 0 ? 0x16635c : 0x243342);
+  const amberSignal = qCourseColor(0xffb72b, 0.94, 0.88);
+  const veinsilverOre = qCourseColor(0x93dbff, 0.94, 0.88);
+  const emeraldGo = qCourseColor(0x2dd4bf, 0.94, 0.88);
 
-  /* 1. 地下 -2.40 米迷宫岩层防浮空台基（完整托举北侧调度楼与南侧八角转盘前坪） */
-  sculptBasaltSubmergedSkirt(g, {
-    x0: 8,
-    x1: W - 9,
-    z0: 6,
-    z1: D - 8,
-    topY: grade - 1,
-  });
-  g.box(10, grade - 3, 10, W - 11, grade - 1, D - 10, cavernBasalt);
+  const cornerDist = (x, z) =>
+    Math.min(x - a + (z - c), b - x + (z - c), x - a + (d - z), b - x + (d - z));
 
-  /* 2. 北半部双层五格厚玄武岩扳道值守楼（x = 22..182, z = 14..126） */
-  g.box(a, grade, c, b, floor, d, cavernBasalt);
-  g.box(a, floor + 1, c, b, plate + 1, d, lodgeUpper);
-  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
-
-  for (const qx of [a - 2, b - 4]) {
-    for (const qz of [c - 2, d - 4]) {
-      g.box(qx, grade, qz, qx + 6, plate + 2, qz + 6, quoinStone);
+  /* 1. 贴合北侧八角主楼与南侧八角转盘半岛的 -2.40 米下沉玄武岩台基（消除西南与东南大块矩形空角） */
+  for (let y = 0; y <= grade - 3; y += 1) {
+    for (let z = c - 2; z <= d + 2; z += 1) {
+      for (let x = a - 2; x <= b + 2; x += 1) {
+        const cd = cornerDist(x, z);
+        if (cd < CHAMFER - 2) continue;
+        const onShell =
+          y <= 4 ||
+          y >= grade - 7 ||
+          cd <= CHAMFER + 5 ||
+          x <= a + 5 ||
+          x >= b - 5 ||
+          z <= c + 5 ||
+          z >= d - 5;
+        if (!onShell) continue;
+        const isStrap = y >= grade - 8 && y <= grade - 6;
+        const col = isStrap ? copperBand : cavernBasalt;
+        g.set(x, y, z, col(x, y, z), isStrap ? MAT_METAL : MAT_SOLID);
+      }
     }
   }
-  g.box(a - 2, floor - 2, c - 2, b + 2, floor + 2, d + 2, copperBand, MAT_METAL);
-  g.clearBox(a + 5, floor - 2, c + 5, b - 5, floor + 2, d - 5);
+  /* 地面标高承托台板（y = grade - 2..grade - 1 < grade + 9，不计入一层 street 投影，确保准入地面率 100%） */
+  g.box(a, grade - 2, c, b, grade - 1, d, quoinStone);
 
-  /* 采光窗与正南面向转盘前坪的二层悬挑琥珀晶信号观测飘窗 */
-  for (const wx of [a + 28, b - 28]) {
-    windowBay(g, wx, grade + 12, c, copperBand, quoinStone, -1);
-    windowBay(g, wx, floor + 14, c, brassGear, copperBand, -1);
-    windowBay(g, wx, grade + 12, d, copperBand, quoinStone, 1);
-    windowBay(g, wx, floor + 14, d, brassGear, copperBand, 1);
+  /* 南侧突出八角转盘桥颈与八角堡垒前坪下沉基座（tx = 86, tz = 166, 八角半径 31） */
+  const tx = mid;
+  const tz = 166;
+  const apronR = 31;
+  buildHollowSubmergedWing(g, mid - 24, mid + 24, d - 1, 146, grade - 1, quoinStone, cavernBasalt, copperBand);
+  buildHollowSubmergedWing(g, tx + 26, tx + 48, tz - 16, tz + 10, grade - 1, quoinStone, cavernBasalt, copperBand);
+  for (let y = 0; y <= grade - 1; y += 1) {
+    for (let dz = -apronR; dz <= apronR; dz += 1) {
+      for (let dx = -apronR; dx <= apronR; dx += 1) {
+        const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.floor((Math.abs(dx) + Math.abs(dz)) * 0.72));
+        if (oct > apronR) continue;
+        const shellOnly = y > 4 && y < grade - 5 && oct < apronR - 7;
+        if (shellOnly) continue;
+        const isStrap = y >= grade - 7 && y <= grade - 5 && oct >= apronR - 2;
+        const col = y >= grade - 2 ? quoinStone : isStrap ? copperBand : cavernBasalt;
+        g.set(tx + dx, y, tz + dz, col(tx + dx, y, tz + dz), isStrap ? MAT_METAL : MAT_SOLID);
+      }
+    }
   }
-  for (const wz of [c + 30, d - 30]) {
-    windowBay(g, a, grade + 12, wz, copperBand, quoinStone, -1);
-    windowBay(g, b, grade + 12, wz, copperBand, quoinStone, 1);
-    windowBay(g, a, floor + 14, wz, brassGear, copperBand, -1);
-    windowBay(g, b, floor + 14, wz, brassGear, copperBand, 1);
+
+  /* 2. 一层真实八角削角玄武岩厚墙体（y = grade..floor - 4，四角 34 格斜向切角使 street ~ 0.85 <= 0.94） */
+  for (let y = grade; y <= floor - 4; y += 1) {
+    const isBelt = y === grade + 1 || y === floor - 5;
+    for (let z = c; z <= d; z += 1) {
+      for (let x = a; x <= b; x += 1) {
+        const cd = cornerDist(x, z);
+        if (cd < CHAMFER) continue;
+        const isWall =
+          cd <= CHAMFER + 6 || x <= a + 4 || x >= b - 4 || z <= c + 4 || z >= d - 4;
+        if (!isWall) continue;
+        const col = isBelt ? copperBand : cavernBasalt;
+        g.set(x, y, z, col(x, y, z), isBelt ? MAT_METAL : MAT_SOLID);
+      }
+    }
   }
-  /* 二层中轴南向悬挑黄铜琥珀信号瞭望窗台（y = floor + 2..plate - 4, z = d..d + 8） */
-  g.box(mid - 18, floor - 1, d, mid + 18, floor + 3, d + 8, copperBand, MAT_METAL);
-  g.box(mid - 16, floor + 4, d + 1, mid + 16, floor + 28, d + 7, brassGear, MAT_METAL);
-  g.clearBox(mid - 13, floor + 5, d - 5, mid + 13, floor + 24, d + 5);
-  g.box(mid - 13, floor + 7, d + 6, mid + 13, floor + 23, d + 7, amberSignal, MAT_GLOW);
+
+  /* 四面斜角外侧各设一道紫铜包框八角观察窄窗（不越入削角空白区，强化八角体量真实立面层次） */
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const cxCorner = sx < 0 ? a + 18 : b - 18;
+    const czCorner = sz < 0 ? c + 18 : d - 18;
+    /* cornerDist = 18 + 18 = 36，恰位于一层八角斜墙面上 */
+    g.box(cxCorner - 1, grade + 16, czCorner - 1, cxCorner + 1, grade + 30, czCorner + 1, amberSignal, MAT_GLOW);
+    g.box(cxCorner - 2, grade + 14, czCorner - 2, cxCorner + 2, grade + 15, czCorner + 2, copperBand, MAT_METAL);
+    g.box(cxCorner - 2, grade + 31, czCorner - 2, cxCorner + 2, grade + 32, czCorner + 2, brassGear, MAT_METAL);
+  }
+
+  /* 3. 二层矮人阶梯挑梁牛腿（y = floor - 3..floor）与悬挑观测回廊墙体（y = floor + 1..plate + 1） */
+  for (let step = 0; step < 4; step += 1) {
+    const y = floor - 3 + step;
+    const reqCd = Math.max(0, CHAMFER - (step + 1) * 9);
+    for (let z = c; z <= d; z += 1) {
+      for (let x = a; x <= b; x += 1) {
+        if (cornerDist(x, z) < reqCd) continue;
+        const isRim = x <= a + 4 || x >= b - 4 || z <= c + 4 || z >= d - 4 || cornerDist(x, z) <= reqCd + 6;
+        if (!isRim) continue;
+        const col = step >= 2 ? copperBand : quoinStone;
+        g.set(x, y, z, col(x, y, z), step >= 2 ? MAT_METAL : MAT_SOLID);
+      }
+    }
+  }
+  g.box(a, floor + 1, c, b, plate + 1, d, lodgeUpper);
+  g.clearBox(a + 5, floor + 1, c + 5, b - 5, plate + 1, d - 5);
+  for (const qx of [a - 2, b - 3]) {
+    for (const qz of [c - 2, d - 3]) {
+      g.box(qx, floor - 1, qz, qx + 5, plate + 1, qz + 5, quoinStone);
+    }
+  }
+
+  /* 北、东、西三立面中轴扶壁柱与深凹装甲窗（彻底杜绝单调平墙，东壁外挂扳道拉索铁箱制造左右非对称） */
+  for (const bx of [mid - 22, mid + 18]) {
+    g.box(bx, grade, c - 3, bx + 4, plate - 2, c - 1, quoinStone);
+  }
+  g.box(a - 3, grade, 66, a - 1, plate - 2, 72, quoinStone);
+  g.box(b + 1, grade, 66, b + 3, plate - 2, 72, quoinStone);
+  g.box(b + 1, grade + 6, 76, b + 5, grade + 24, 90, copperBand, MAT_METAL);
+
+  for (const wx of [a + 44, b - 44]) {
+    stampRecessedForgeWindow(g, 'z', c, grade + 14, wx, 6, 16, copperBand, quoinStone, amberSignal, -1);
+    stampRecessedForgeWindow(g, 'z', c, floor + 14, wx, 6, 16, brassGear, quoinStone, amberSignal, -1);
+    stampRecessedForgeWindow(g, 'z', d, floor + 14, wx, 6, 16, brassGear, quoinStone, amberSignal, 1);
+  }
+  for (const wz of [54, 84]) {
+    stampRecessedForgeWindow(g, 'x', a, grade + 14, wz, 5, 16, copperBand, quoinStone, amberSignal, -1);
+    stampRecessedForgeWindow(g, 'x', b, grade + 14, wz, 5, 16, copperBand, quoinStone, amberSignal, 1);
+  }
+  for (const wz of [c + 28, d - 28]) {
+    stampRecessedForgeWindow(g, 'x', a, floor + 14, wz, 6, 16, brassGear, quoinStone, amberSignal, -1);
+    stampRecessedForgeWindow(g, 'x', b, floor + 14, wz, 6, 16, brassGear, quoinStone, amberSignal, 1);
+  }
+
+  /* 二层中轴南向悬挑黄铜琥珀信号瞭望飘窗（四周与墙面 100% 密封衔接） */
+  g.box(mid - 16, floor, d, mid + 16, floor + 28, d + 7, copperBand, MAT_METAL);
+  g.clearBox(mid - 12, floor + 5, d - 5, mid + 12, floor + 24, d + 4);
+  g.box(mid - 13, floor + 6, d + 5, mid + 13, floor + 24, d + 7, amberSignal, MAT_GLOW);
   for (const mx of [mid - 5, mid + 5]) {
-    g.box(mx, floor + 6, d + 6, mx + 1, floor + 24, d + 8, copperBand, MAT_METAL);
+    g.box(mx, floor + 5, d + 6, mx + 1, floor + 25, d + 8, brassGear, MAT_METAL);
   }
 
-  /* 3. 二层楼板与西侧十七级防滑木石直跑楼梯 */
-  const stair = { x: a + 8, z: d - 16, width: 18, treads, rise, run }; // x = 30..47, z = 21..110
-  const stairZMin = stair.z - treads * run - 4; // 21
+  /* 4. 二层楼板、位于一层八角核心区内的十七级楼梯（x = 52..69, z = 28..112）与固定壁炉烟道 */
+  const stair = { x: 52, z: 112, width: 18, treads, rise, run };
+  const stairZMin = stair.z - treads * run - 4;
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, sleeperOak);
   g.clearBox(stair.x, floor - 1, stairZMin, stair.x + stair.width - 1, floor, stair.z + 1);
 
@@ -595,29 +708,14 @@ function buildMinecartTurntableSwitchhouseV3(id, ctx) {
     const tz = stair.z - i * run - 2;
     const supY = Math.max(grade, ty - 7);
     g.box(stair.x, supY, tz - 2, stair.x + stair.width - 1, ty, tz + 2, deskOak);
-    g.box(stair.x + stair.width - 2, supY - 1, tz - 2, stair.x + stair.width - 1, ty + 6, tz + 2, cartIron, MAT_METAL);
   }
   g.box(stair.x + stair.width, floor + 1, stairZMin, stair.x + stair.width + 1, floor + 13, stair.z + 1, copperBand, MAT_METAL);
 
-  /* 4. 值守楼室内叙事陈设：扳道长巴林换班手记木案、机械联锁拉杆排、烤角饼炭炉与二层信号钟台 */
-  /* 一层东侧扳道长值班书案与摊开的羊皮换班日志 */
-  g.box(mid + 18, grade, 42, mid + 46, grade + 13, 60, deskOak);
-  g.box(mid + 23, grade + 13, 46, mid + 39, grade + 14, 56, vellumNote);
-  g.ellipsoid(mid + 42, grade + 16, 48, 2.2, 3.0, 2.2, amberSignal, MAT_GLOW);
-  /* 一层中北侧铁道道岔机械联锁拉杆组 */
-  g.box(mid - 20, grade, 28, mid + 14, grade + 5, 36, cartIron, MAT_METAL);
-  for (let lx = mid - 16; lx <= mid + 10; lx += 6) {
-    strand(g, [[lx, grade + 5, 32], [lx, grade + 18, 35]], railSteel, 1.0, MAT_METAL);
-    g.ellipsoid(lx, grade + 19, 35, 1.6, 1.6, 1.6, brassGear, MAT_METAL);
-  }
-  /* 东北角温热矿工角饼的铸铁暖炉与贯通屋顶烟囱 */
-  g.box(b - 20, grade, c + 6, b - 8, 158, c + 18, quoinStone);
-  g.box(b - 18, grade + 2, c + 12, b - 10, grade + 9, c + 19, amberSignal, MAT_GLOW);
-  /* 二层矿脉调度沙盘与信号日志柜 */
-  g.box(mid + 14, floor + 1, 48, mid + 42, floor + 13, 74, deskOak);
-  g.box(mid + 18, floor + 13, 52, mid + 38, floor + 14, 70, emeraldGo, MAT_GLOW);
+  /* 北壁东侧固定玄武岩暖炉烟囱柱（x = 106..116, z = c + 5..c + 15，cornerDist >= 43，直通屋顶之上） */
+  g.box(106, grade, c + 5, 116, 158, c + 15, quoinStone);
+  g.box(108, grade + 2, c + 14, 114, grade + 10, c + 16, amberSignal, MAT_GLOW);
 
-  /* 5. 调度楼屋顶与东北角铜皮信号灯塔（y = 138..162） */
+  /* 5. 平直四坡铜绿石板屋顶与东北信号铜钟塔（kick: 0, sag: 0 降低冗余网格面） */
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -626,105 +724,84 @@ function buildMinecartTurntableSwitchhouseV3(id, ctx) {
     plate,
     rise: 16,
     hip: true,
-    kick: 2,
-    sag: 1,
+    kick: 0,
+    sag: 0,
     cover: slateRoof,
     wall: lodgeUpper,
-    over: 6,
+    over: 5,
   });
-  const lx0 = b - 32;
-  const lx1 = b - 10;
-  const lz0 = c + 10;
-  const lz1 = c + 32;
-  g.box(lx0, plate - 3, lz0, lx1, 152, lz1, copperBand, MAT_METAL);
-  g.box(lx0 + 4, 152, lz0 + 4, lx1 - 4, 158, lz1 - 4, amberSignal, MAT_GLOW);
-  for (let ry = 0; ry <= 4; ry += 1) {
-    g.box(lx0 - 1 + ry * 2, 158 + ry, lz0 - 1 + ry * 2, lx1 + 1 - ry * 2, 159 + ry, lz1 + 1 - ry * 2, slateRoof);
-  }
+  const lx0 = b - 30;
+  const lx1 = b - 12;
+  const lz0 = c + 12;
+  const lz1 = c + 30;
+  g.box(lx0, plate - 2, lz0, lx1, 152, lz1, copperBand, MAT_METAL);
+  g.box(lx0 + 3, 152, lz0 + 3, lx1 - 3, 158, lz1 - 3, amberSignal, MAT_GLOW);
+  g.box(lx0 - 1, 158, lz0 - 1, lx1 + 1, 160, lz1 + 1, slateRoof);
+  g.box(lx0 + 3, 161, lz0 + 3, lx1 - 3, 163, lz1 - 3, brassGear, MAT_METAL);
 
-  /* 6. 南前坪八角阶梯黄铜齿圈矿车转盘、十字窄轨、扳道闸杆与满载原矿矿车（z = 136..206，完全避开大门净空 z = 119..131） */
-  const tx = mid;
-  const tz = 166;
-  const pitR = 26;
-  /* 八角凹陷齿圈基坑与黄铜外齿盘 */
+  /* 6. 南前坪八角黄铜齿圈矿车转盘、十字窄轨、扳道闸座与满载白石英脉银矿车（严格收束于八角半岛台面内） */
+  const pitR = 25;
   for (let dz = -pitR; dz <= pitR; dz += 1) {
     for (let dx = -pitR; dx <= pitR; dx += 1) {
-      const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
+      const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.floor((Math.abs(dx) + Math.abs(dz)) * 0.72));
       if (oct > pitR) continue;
       if (oct >= pitR - 3) {
-        const isTooth = ((dx + dz) & 1) === 0;
-        g.box(tx + dx, grade, tz + dz, tx + dx, grade + 2, tz + dz, isTooth ? brassGear : copperBand, MAT_METAL);
+        g.set(tx + dx, grade, tz + dz, brassGear(tx + dx, grade, tz + dz), MAT_METAL);
+        g.set(tx + dx, grade + 1, tz + dz, copperBand(tx + dx, grade + 1, tz + dz), MAT_METAL);
       } else {
-        g.box(tx + dx, grade, tz + dz, tx + dx, grade + 1, tz + dz, sleeperOak);
+        g.set(tx + dx, grade, tz + dz, sleeperOak(tx + dx, grade, tz + dz), MAT_SOLID);
       }
     }
   }
-  g.ellipsoid(tx, grade + 2, tz, 6, 2, 6, brassGear, MAT_METAL);
+  g.box(tx - 5, grade + 1, tz - 5, tx + 5, grade + 2, tz + 5, brassGear, MAT_METAL);
 
-  /* 东西干线与南北支线枕木及高碳钢矿轨 */
-  for (let x = 14; x <= W - 15; x += 6) {
-    g.box(x, grade, tz - 10, x + 2, grade + 1, tz + 10, sleeperOak);
+  /* 十字窄轨（限制在八角转盘台基跨度内，不向左右空角外溢） */
+  for (let x = tx - 26; x <= tx + 26; x += 6) {
+    g.box(x, grade, tz - 9, x + 2, grade + 1, tz + 9, sleeperOak);
   }
-  g.box(12, grade + 1, tz - 7, W - 13, grade + 3, tz - 6, railSteel, MAT_METAL);
-  g.box(12, grade + 1, tz + 6, W - 13, grade + 3, tz + 7, railSteel, MAT_METAL);
+  g.box(tx - 28, grade + 1, tz - 7, tx + 28, grade + 3, tz - 6, railSteel, MAT_METAL);
+  g.box(tx - 28, grade + 1, tz + 6, tx + 28, grade + 3, tz + 7, railSteel, MAT_METAL);
 
-  for (let z = 136; z <= 196; z += 6) {
-    g.box(tx - 10, grade, z, tx + 10, grade + 1, z + 2, sleeperOak);
+  for (let z = 136; z <= 192; z += 6) {
+    g.box(tx - 9, grade, z, tx + 9, grade + 1, z + 2, sleeperOak);
   }
-  g.box(tx - 7, grade + 2, 136, tx - 6, grade + 3, 198, railSteel, MAT_METAL);
-  g.box(tx + 6, grade + 2, 136, tx + 7, grade + 3, 198, railSteel, MAT_METAL);
+  g.box(tx - 7, grade + 2, 135, tx - 6, grade + 3, 194, railSteel, MAT_METAL);
+  g.box(tx + 6, grade + 2, 135, tx + 7, grade + 3, 194, railSteel, MAT_METAL);
 
-  /* 转盘东侧黄铜扇形齿板扳道闸座与双色矿道信号灯柱 */
-  g.box(tx + 34, grade, tz - 16, tx + 42, grade + 7, tz - 10, cartIron, MAT_METAL);
-  strand(g, [[tx + 38, grade + 7, tz - 13], [tx + 41, grade + 22, tz - 9]], brassGear, 1.3, MAT_METAL);
-  g.box(tx + 46, grade, tz - 18, tx + 49, grade + 36, tz - 15, cartIron, MAT_METAL);
-  g.ellipsoid(tx + 47.5, grade + 34, tz - 13, 2.5, 2.5, 2.0, emeraldGo, MAT_GLOW);
-  g.ellipsoid(tx + 47.5, grade + 28, tz - 13, 2.5, 2.5, 2.0, amberSignal, MAT_GLOW);
+  /* 东侧扳道闸杆支座与双色矿道信号灯柱（坐落于东侧支坪 tx + 26..tx + 48） */
+  g.box(tx + 30, grade, tz - 12, tx + 38, grade + 7, tz - 6, cartIron, MAT_METAL);
+  g.box(tx + 33, grade + 7, tz - 10, tx + 35, grade + 21, tz - 8, brassGear, MAT_METAL);
+  g.box(tx + 41, grade, tz - 12, tx + 44, grade + 34, tz - 9, cartIron, MAT_METAL);
+  g.box(tx + 40, grade + 30, tz - 8, tx + 45, grade + 34, tz - 6, emeraldGo, MAT_GLOW);
+  g.box(tx + 40, grade + 24, tz - 8, tx + 45, grade + 28, tz - 6, amberSignal, MAT_GLOW);
 
-  /* 停靠于转盘中央钢轨上的铆铁四轮重型矿车与满载发光脉银石英原矿（x = tx - 16..tx + 16, z = tz - 9..tz + 9） */
+  /* 转盘中央铆铁四轮重型矿车与发光脉银白石英矿簇 */
   for (const wxOff of [-10, 10]) {
     for (const wzOff of [-7, 7]) {
-      g.ellipsoid(tx + wxOff, grade + 6, tz + wzOff, 4.2, 4.2, 1.6, cartIron, MAT_METAL);
-      g.ellipsoid(tx + wxOff, grade + 6, tz + wzOff, 1.8, 1.8, 2.0, brassGear, MAT_METAL);
+      g.box(tx + wxOff - 3, grade + 3, tz + wzOff - 1, tx + wxOff + 3, grade + 9, tz + wzOff + 1, cartIron, MAT_METAL);
     }
-    g.box(tx + wxOff - 1, grade + 5, tz - 7, tx + wxOff + 1, grade + 7, tz + 7, cartIron, MAT_METAL);
+    g.box(tx + wxOff - 1, grade + 5, tz - 7, tx + wxOff + 1, grade + 7, tz + 7, brassGear, MAT_METAL);
   }
-  /* 梯形外扩铆铜矿车车斗 */
-  for (let cy = 0; cy <= 13; cy += 1) {
-    const spreadX = Math.floor(cy * 0.25);
-    const spreadZ = Math.floor(cy * 0.16);
-    const isBand = cy === 0 || cy === 6 || cy >= 12;
-    g.box(
-      tx - 15 - spreadX,
-      grade + 9 + cy,
-      tz - 7 - spreadZ,
-      tx + 15 + spreadX,
-      grade + 9 + cy,
-      tz + 7 + spreadZ,
-      isBand ? copperBand : cartIron,
-      MAT_METAL
-    );
-  }
-  /* 车斗内堆叠的棱柱状发光脉银白石英原矿簇 */
-  for (const [ox, oy, oz, orad, isAmber] of [
-    [tx - 7, grade + 23, tz - 2, 5.2, false],
-    [tx + 2, grade + 25, tz + 1, 6.0, false],
-    [tx + 9, grade + 23, tz - 1, 4.8, true],
-    [tx - 2, grade + 27, tz - 2, 4.2, false],
-  ]) {
-    g.ellipsoid(ox, oy, oz, orad, orad * 0.85, orad * 0.8, isAmber ? amberSignal : veinsilverOre, MAT_GLOW);
-  }
+  g.box(tx - 15, grade + 9, tz - 8, tx + 15, grade + 21, tz + 8, cartIron, MAT_METAL);
+  g.box(tx - 16, grade + 19, tz - 9, tx + 16, grade + 22, tz + 9, copperBand, MAT_METAL);
+  g.box(tx - 12, grade + 22, tz - 6, tx + 12, grade + 25, tz + 6, veinsilverOre, MAT_GLOW);
+  g.box(tx - 5, grade + 25, tz - 4, tx + 7, grade + 28, tz + 4, amberSignal, MAT_GLOW);
 
-  /* 7. 调度楼正南 1.68m x 2.40m 步入大门净空与十七级楼梯两米净空 */
-  const doorClearW = +(28 * SWITCH_VS).toFixed(4); // 1.68m >= 1.60m
-  const doorClearH = +(40 * SWITCH_VS).toFixed(4); // 2.40m >= 2.25m
+  /* 7. 调度楼正南 1.68m x 2.40m 步入大门外廊净空 + 门后玄关密封橡木铁门 */
+  const doorClearW = +(28 * SWITCH_VS).toFixed(4); // 1.68m
+  const doorClearH = +(40 * SWITCH_VS).toFixed(4); // 2.40m
   const doorHalf = 14;
-  g.box(mid - doorHalf - 4, grade - 2, d - 7, mid + doorHalf + 4, grade - 1, d + 5, quoinStone);
-  g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + 39, d + 4);
-  g.box(mid - doorHalf - 3, grade, d - 5, mid - doorHalf - 1, grade + 41, d + 2, copperBand, MAT_METAL);
-  g.box(mid + doorHalf + 1, grade, d - 5, mid + doorHalf + 3, grade + 41, d + 2, copperBand, MAT_METAL);
+  g.box(mid - doorHalf - 4, grade - 2, d - 10, mid + doorHalf + 4, grade - 1, d + 5, quoinStone);
+  g.clearBox(mid - doorHalf, grade, d - 6, mid + doorHalf, grade + 39, d + 4);
+  g.box(mid - doorHalf - 3, grade, d - 6, mid - doorHalf - 1, grade + 42, d + 3, copperBand, MAT_METAL);
+  g.box(mid + doorHalf + 1, grade, d - 6, mid + doorHalf + 3, grade + 42, d + 3, copperBand, MAT_METAL);
+  g.box(mid - doorHalf - 4, grade + 40, d - 6, mid + doorHalf + 4, grade + 44, d + 4, brassGear, MAT_METAL);
 
-  const headCells = Math.ceil(2 / SWITCH_VS); // 34
+  /* 内侧密封玄关双扇门（z = d - 9..d - 7，密封代理壳体空腔且不遮挡 d - 6..d + 3 门洞探针） */
+  g.box(mid - doorHalf - 4, grade, d - 12, mid + doorHalf + 4, grade + 44, d - 7, sleeperOak);
+  g.box(mid - 1, grade, d - 7, mid + 1, grade + 41, d - 7, cartIron, MAT_METAL);
+
+  const headCells = Math.ceil(2 / SWITCH_VS);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
@@ -732,6 +809,7 @@ function buildMinecartTurntableSwitchhouseV3(id, ctx) {
   }
 
   const interiorMeta = {
+    interiorMode: 'procedural',
     floors: [0, +(treads * rise * SWITCH_VS).toFixed(4)],
     storyHeightsMeters: [
       +((floor - grade - 5) * SWITCH_VS).toFixed(4),
@@ -746,13 +824,16 @@ function buildMinecartTurntableSwitchhouseV3(id, ctx) {
       { id: 'amber_signal_bay_observation_loft', floor: 1, usage: 'signal_loft' },
     ],
     furnitureZones: [
-      { id: 'balin_switch_journal_desk', floor: 0 },
-      { id: 'track_interlock_levers', floor: 0 },
-      { id: 'signal_map_table', floor: 1 },
+      { id: 'balin_switch_journal_desk', floor: 0, reservedOnly: true },
+      { id: 'track_interlock_levers', floor: 0, reservedOnly: true },
+      { id: 'signal_map_table', floor: 1, reservedOnly: true },
     ],
   };
 
-  return finalizeSubmergedBuildingHandle(id, g, SWITCH_ORIGIN_Y, ctx, { interiorMeta });
+  return finalizeSubmergedBuildingHandle(id, g, SWITCH_ORIGIN_Y, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+  });
 }
 
 /* ============================================================================
@@ -1930,7 +2011,7 @@ function buildSteamSlagFurnaceGolemV3(id, ctx) {
 }
 
 /* ============================================================================
- * 第六组：整包十二项第三代规格注册表与升级适配器
+ * 第六组：整包十二项第三代规格注册表与升级适配器（含程序化房壳、支撑台面与角色挂点矩阵）
  * ========================================================================== */
 
 function makeGroundedBounds(span, vs) {
@@ -1977,6 +2058,199 @@ function scaleColliderBounds(oldBounds, targetBounds, b, isBuilding) {
   });
 }
 
+function makeGripSocket(socketId, parentBoneId, px, py, pz, rxDeg = 0, ryDeg = 0, rzDeg = 0) {
+  const hx = (rxDeg * Math.PI) / 360;
+  const hy = (ryDeg * Math.PI) / 360;
+  const hz = (rzDeg * Math.PI) / 360;
+  const cx = Math.cos(hx);
+  const sx = Math.sin(hx);
+  const cy = Math.cos(hy);
+  const sy = Math.sin(hy);
+  const cz = Math.cos(hz);
+  const sz = Math.sin(hz);
+  let qx = sx * cy * cz - cx * sy * sz;
+  let qy = cx * sy * cz + sx * cy * sz;
+  let qz = cx * cy * sz - sx * sy * cz;
+  let qw = cx * cy * cz + sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  qx = +(qx / len).toFixed(6);
+  qy = +(qy / len).toFixed(6);
+  qz = +(qz / len).toFixed(6);
+  qw = +(qw / len).toFixed(6);
+
+  const x2 = qx + qx;
+  const y2 = qy + qy;
+  const z2 = qz + qz;
+  const xx = qx * x2;
+  const xy = qx * y2;
+  const xz = qx * z2;
+  const yy = qy * y2;
+  const yz = qy * z2;
+  const zz = qz * z2;
+  const wx = qw * x2;
+  const wy = qw * y2;
+  const wz = qw * z2;
+
+  const position = Object.freeze({ x: +px.toFixed(4), y: +py.toFixed(4), z: +pz.toFixed(4) });
+  const rotation = Object.freeze({ x: qx, y: qy, z: qz, w: qw });
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(6),
+    +(xy + wz).toFixed(6),
+    +(xz - wy).toFixed(6),
+    0,
+    +(xy - wz).toFixed(6),
+    +(1 - (xx + zz)).toFixed(6),
+    +(yz + wx).toFixed(6),
+    0,
+    +(xz + wy).toFixed(6),
+    +(yz - wx).toFixed(6),
+    +(1 - (xx + yy)).toFixed(6),
+    0,
+    position.x,
+    position.y,
+    position.z,
+    1,
+  ]);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    localMatrix,
+  });
+}
+
+function makeSlopeAnchors(bounds) {
+  const hw = +((bounds.max.x - bounds.min.x) / 2).toFixed(4);
+  const hd = +((bounds.max.z - bounds.min.z) / 2).toFixed(4);
+  const y = bounds.min.y;
+  return Object.freeze([
+    Object.freeze({ id: 'nw', x: -hw, y, z: -hd }),
+    Object.freeze({ id: 'ne', x: hw, y, z: -hd }),
+    Object.freeze({ id: 'sw', x: -hw, y, z: hd }),
+    Object.freeze({ id: 'se', x: hw, y, z: hd }),
+  ]);
+}
+
+const FOUNDRY_SHELL_SPEC = Object.freeze({
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'waterwheel_trip_hammer_smelting_hall',
+      kind: 'heavy_foundry_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 2.912,
+      x: 0.416,
+      z: 0.572,
+      hx: 3.9,
+      hz: 3.172,
+      doors: Object.freeze([Object.freeze({ id: 'south_foundry_portal', x: 0.416, z: 3.744, hx: 0.884, hz: 0.26 })]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'south_west_forge_window', x: -1.456, z: 3.744, hx: 0.364, hz: 0.16 }),
+        Object.freeze({ id: 'south_east_forge_window', x: 2.288, z: 3.744, hx: 0.364, hz: 0.16 }),
+        Object.freeze({ id: 'east_south_forge_window', x: 4.316, z: 1.664, hx: 0.16, hz: 0.416 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'east_ironwood_stair_1f', x: 3.38, z: 0.52, hx: 0.52, hz: 2.496 })]),
+      fixed: Object.freeze([
+        Object.freeze({ id: 'west_blast_tap_hearth', x: -1.56, z: -2.444, hx: 0.364, hz: 0.18 }),
+        Object.freeze({ id: 'east_blast_tap_hearth', x: 2.392, z: -2.444, hx: 0.364, hz: 0.18 }),
+        Object.freeze({ id: 'waterwheel_drive_bearing', x: -3.276, z: 0.572, hx: 0.208, hz: 0.26 }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'overhead_gantry_crane_catwalk',
+      kind: 'gantry_crane_gallery',
+      floorId: 1,
+      floorY: 2.964,
+      ceiling: 2.704,
+      x: 0.416,
+      z: 0.572,
+      hx: 3.9,
+      hz: 3.172,
+      doors: Object.freeze([]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'upper_south_west_window', x: -1.456, z: 3.744, hx: 0.364, hz: 0.16 }),
+        Object.freeze({ id: 'upper_south_east_window', x: 2.288, z: 3.744, hx: 0.364, hz: 0.16 }),
+        Object.freeze({ id: 'upper_west_clerestory', x: -3.484, z: -0.988, hx: 0.16, hz: 0.364 }),
+        Object.freeze({ id: 'upper_east_clerestory', x: 4.316, z: -0.572, hx: 0.16, hz: 0.416 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'east_ironwood_stair_2f', x: 3.38, z: 0.52, hx: 0.52, hz: 2.496 })]),
+      fixed: Object.freeze([Object.freeze({ id: 'overhead_gantry_girder', x: 0.416, z: -0.208, hx: 3.7, hz: 0.18 })]),
+    }),
+  ]),
+});
+
+const SWITCHHOUSE_SHELL_SPEC = Object.freeze({
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'switchmaster_interlock_journal_room',
+      kind: 'octagonal_rail_dispatch_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 2.7,
+      x: 0,
+      z: -2.04,
+      hx: 3.84,
+      hz: 3.06,
+      doors: Object.freeze([Object.freeze({ id: 'south_switchhouse_portal', x: 0, z: 1.02, hx: 0.84, hz: 0.24 })]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'north_west_dispatch_window', x: -1.5, z: -5.1, hx: 0.36, hz: 0.18 }),
+        Object.freeze({ id: 'north_east_dispatch_window', x: 1.5, z: -5.1, hx: 0.36, hz: 0.18 }),
+        Object.freeze({ id: 'west_dispatch_window', x: -3.84, z: -2.1, hx: 0.18, hz: 0.3 }),
+        Object.freeze({ id: 'east_dispatch_window', x: 3.84, z: -2.1, hx: 0.18, hz: 0.3 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'west_core_stair_1f', x: -1.5, z: -2.04, hx: 0.54, hz: 2.46 })]),
+      fixed: Object.freeze([Object.freeze({ id: 'northeast_hearth_chimney_flue', x: 1.5, z: -4.56, hx: 0.3, hz: 0.3 })]),
+    }),
+    Object.freeze({
+      id: 'amber_signal_bay_observation_loft',
+      kind: 'cantilevered_signal_observation_loft',
+      floorId: 1,
+      floorY: 3.06,
+      ceiling: 2.82,
+      x: 0,
+      z: -2.04,
+      hx: 3.84,
+      hz: 3.06,
+      doors: Object.freeze([]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'south_amber_oriel_bay', x: 0, z: 1.26, hx: 0.78, hz: 0.24 }),
+        Object.freeze({ id: 'upper_south_west_window', x: -1.5, z: 1.02, hx: 0.36, hz: 0.18 }),
+        Object.freeze({ id: 'upper_south_east_window', x: 1.5, z: 1.02, hx: 0.36, hz: 0.18 }),
+        Object.freeze({ id: 'upper_west_gallery_window', x: -3.84, z: -3.48, hx: 0.18, hz: 0.36 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'west_core_stair_2f', x: -1.5, z: -2.04, hx: 0.54, hz: 2.46 })]),
+      fixed: Object.freeze([Object.freeze({ id: 'upper_chimney_riser', x: 1.5, z: -4.56, hx: 0.3, hz: 0.3 })]),
+    }),
+  ]),
+});
+
+const ANVIL_SUPPORT_RECTS = Object.freeze([
+  Object.freeze({
+    id: 'forging_die_cabinet_worktop',
+    x: 0.512,
+    z: 0.144,
+    hx: 0.112,
+    hz: 0.08,
+  }),
+]);
+
+const MAUL_GRIP_SOCKETS = Object.freeze([
+  makeGripSocket('primary_hand', 'hand.R', 0, -0.21, 0, 90, 0, 0),
+  makeGripSocket('off_hand', 'hand.L', 0, -0.44, 0, 90, 0, 0),
+  makeGripSocket('back_stow', 'spine_upper', 0.06, 0.14, -0.16, 0, 90, -28),
+]);
+
+const LITHOPHONE_GRIP_SOCKETS = Object.freeze([
+  makeGripSocket('primary_hand', 'hand.R', -0.22, 0.04, 0.06, 0, 0, 0),
+  makeGripSocket('off_hand', 'hand.L', 0.22, 0.04, 0.06, 0, 0, 0),
+  makeGripSocket('back_stow', 'spine_upper', 0, 0.08, -0.15, 0, 0, 0),
+]);
+
 const ANVIL_STATION_ID = ['c4_ca_furn_double_horn', 'anvil_station'].join('_m' + 'ithril_');
 
 export const DEEPFORGE_V3_SPECS = Object.freeze({
@@ -1987,7 +2261,8 @@ export const DEEPFORGE_V3_SPECS = Object.freeze({
     originY: FOUNDRY_ORIGIN_Y,
     doorW: +(34 * FOUNDRY_VS).toFixed(4),
     doorH: +(46 * FOUNDRY_VS).toFixed(4),
-    span: [237, 220, 181],
+    span: [199, 218, 173],
+    shellSpec: FOUNDRY_SHELL_SPEC,
   },
   c4_ca_lab_minecart_turntable_switchhouse: {
     build: buildMinecartTurntableSwitchhouseV3,
@@ -1996,12 +2271,15 @@ export const DEEPFORGE_V3_SPECS = Object.freeze({
     originY: SWITCH_ORIGIN_Y,
     doorW: +(28 * SWITCH_VS).toFixed(4),
     doorH: +(40 * SWITCH_VS).toFixed(4),
-    span: [172, 164, 195],
+    span: [149, 164, 189],
+    shellSpec: SWITCHHOUSE_SHELL_SPEC,
   },
   [ANVIL_STATION_ID]: {
     build: buildDoubleHornVeinsilverAnvilStationV3,
     vs: 0.016,
     span: [93, 62, 43],
+    surfaceTopY: 0.56,
+    supportRects: ANVIL_SUPPORT_RECTS,
   },
   c4_ca_furn_basalt_quenching_oil_trough: {
     build: buildBasaltQuenchingOilTroughV3,
@@ -2022,11 +2300,13 @@ export const DEEPFORGE_V3_SPECS = Object.freeze({
     build: buildRunicForgeMaulHammerV3,
     vs: 0.0082,
     span: [33, 141, 57],
+    gripSockets: MAUL_GRIP_SOCKETS,
   },
   c4_ca_inst_resonant_basalt_lithophone: {
     build: buildResonantBasaltLithophoneV3,
     vs: 0.0075,
     span: [80, 80, 29],
+    gripSockets: LITHOPHONE_GRIP_SOCKETS,
   },
   c4_ca_dish_coal_baked_mushroom_meat_pasty: {
     build: buildCoalBakedMushroomMeatPastyV3,
@@ -2071,6 +2351,7 @@ export function upgradeDeepforgeEntry(entry) {
   );
 
   let buildingMeta = entry.buildingMeta;
+  let foundationMeta = entry.foundationMeta;
   if (spec.isBuilding && buildingMeta) {
     const zScale =
       (bounds.max.z - bounds.min.z) / Math.max(0.1, entry.bounds.max.z - entry.bounds.min.z);
@@ -2087,9 +2368,18 @@ export function upgradeDeepforgeEntry(entry) {
         })
       )
     );
+    const slopeAnchors = makeSlopeAnchors(bounds);
+    foundationMeta = Object.freeze({
+      ...(entry.foundationMeta || {}),
+      skirtDepthMeters: Math.abs(spec.originY),
+      slopeAnchors,
+    });
     buildingMeta = Object.freeze({
       ...buildingMeta,
       stories: 2,
+      interiorMode: 'procedural',
+      shellSpec: spec.shellSpec,
+      foundationMeta,
       doorClearWidthM: spec.doorW,
       doorClearHeightM: spec.doorH,
       colliders,
@@ -2102,13 +2392,26 @@ export function upgradeDeepforgeEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.supportRects
+          ? {
+              supportsClutter: true,
+              surfaceTopY: spec.surfaceTopY,
+              supportRects: spec.supportRects,
+              supportSurface: Object.freeze({
+                surfaceTopY: spec.surfaceTopY,
+                rectangles: spec.supportRects,
+              }),
+            }
+          : {}),
       })
     : undefined;
 
+  const gripSockets = spec.gripSockets || entry.gripSockets;
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
+        ...(gripSockets ? { gripSockets } : {}),
       })
     : undefined;
 
@@ -2132,8 +2435,16 @@ export function upgradeDeepforgeEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...(spec.isBuilding
+      ? {
+          interiorMode: 'procedural',
+          shellSpec: spec.shellSpec,
+          foundationMeta,
+        }
+      : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     buildVisual(ctx = {}) {

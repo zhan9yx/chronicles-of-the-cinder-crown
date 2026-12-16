@@ -32,6 +32,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { makeUrbanInteractionSocket, round4 } from './urbanFurnishingHelpers.js';
 
 const MAT_LAMP = 'emissive_lamp';
 
@@ -247,25 +248,25 @@ export function buildClayjarPickleCounter(id, ctx = {}) {
   g.box(6, 0, 6, 112, 3, 56, U.cobblePaving);
   for (const lx of [10, 56, 104]) {
     for (const lz of [9, 49]) {
-      g.box(lx, 3, lz, lx + 4, 42, lz + 4, U.darkOak);
+      g.box(lx, 3, lz, lx + 4, 44, lz + 4, U.darkOak);
     }
   }
   // Enclosed front/side elmwood wainscoting with recessed relief panels & lower crock shelf
   g.box(10, 10, 10, 108, 13, 52, U.beechWood);
-  g.box(10, 13, 49, 108, 41, 52, U.elmWood);
-  g.box(10, 13, 10, 13, 41, 52, U.elmWood);
-  g.box(105, 13, 10, 108, 41, 52, U.elmWood);
+  g.box(10, 13, 49, 108, 43, 52, U.elmWood);
+  g.box(10, 13, 10, 13, 43, 52, U.elmWood);
+  g.box(105, 13, 10, 108, 43, 52, U.elmWood);
   for (const px of [18, 62]) {
-    relief(g, px, 17, 52, 36, 20, U.darkOak);
+    relief(g, px, 18, 52, 36, 20, U.darkOak);
   }
   // Reserve stoneware brine jars tucked on lower shelf
   for (const sx of [28, 48, 84]) {
     lathe(g, sx, 28, [[13, 5], [20, 7], [26, 5], [28, 6]], sx === 48 ? U.celadonGlaze : U.brownGlaze);
   }
 
-  // Front tasting counter top (y=41..44, z=28..55) + raised rear jar tier (y=41..51, z=8..31)
-  g.box(8, 41, 8, 110, 44, 55, U.beechWood);
-  g.box(8, 44, 8, 110, 51, 31, U.elmWood);
+  // Front tasting counter top (y=43..46 -> yTop=47 = 0.799m, z=28..55) + raised rear jar tier (y=43..51, z=8..31)
+  g.box(8, 43, 8, 110, 46, 55, U.beechWood);
+  g.box(8, 46, 8, 110, 51, 31, U.elmWood);
   g.box(7, 49, 7, 111, 52, 32, U.beechWood);
 
   // Rear tier: 3 big-bellied glazed pickle jars (2 crimson-cloth sealed, 1 open celadon jar with bamboo ladle)
@@ -307,26 +308,26 @@ export function buildClayjarPickleCounter(id, ctx = {}) {
     }
   }
 
-  // Front counter apron: blue-and-white porcelain tasting dishes, bamboo tongs, oil-paper wrap & brass steelyard scale!
+  // Front counter apron (leaving x=9..24, z=34..54 bare beechwood serving counter!): porcelain tasting dishes, tongs, parcel & steelyard
   for (const [dx, foodMat] of [
-    [28, U.amberPickle],
-    [48, U.foliageBright],
-    [68, U.silkCrimson],
+    [33, U.amberPickle],
+    [51, U.foliageBright],
+    [69, U.silkCrimson],
   ]) {
-    lathe(g, dx, 42, [[44, 4], [46, 6.5], [47, 6.5]], U.porcelainWhite);
-    stampAxisDrum(g, dx, 0, 42, 'y', 46, 47, 6.8, U.cobaltGlaze, 5.4);
-    g.ellipsoid(dx, 48, 42, 4, 1.8, 4, foodMat);
+    lathe(g, dx, 42, [[46, 4], [48, 6.5], [49, 6.5]], U.porcelainWhite);
+    stampAxisDrum(g, dx, 0, 42, 'y', 48, 49, 6.8, U.cobaltGlaze, 5.4);
+    g.ellipsoid(dx, 50, 42, 4, 1.8, 4, foodMat);
   }
   // Bamboo serving tongs & twine-tied oil-paper parcel
-  strand(g, [[55, 45, 48], [62, 46, 37], [56, 45, 36]], U.goldenBamboo);
-  g.box(79, 44, 38, 90, 49, 48, U.parchment);
-  g.box(84, 44, 37, 85, 50, 49, U.hempRope);
+  strand(g, [[57, 47, 48], [64, 48, 37], [58, 47, 36]], U.goldenBamboo);
+  g.box(79, 46, 38, 90, 51, 48, U.parchment);
+  g.box(84, 46, 37, 85, 52, 49, U.hempRope);
   // Brass steelyard balance beam & poise weight resting on front right wooden stand
-  g.box(96, 44, 38, 99, 53, 41, U.darkOak);
-  strand(g, [[86, 52, 43], [107, 53, 43]], U.brassBright);
-  lathe(g, 92, 43, [[46, 3.5], [47, 4]], U.brassGold);
-  strand(g, [[92, 52, 43], [92, 47, 43]], U.hempRope);
-  g.box(103, 48, 42, 105, 52, 44, U.bronzeDeep);
+  g.box(96, 46, 38, 99, 55, 41, U.darkOak);
+  strand(g, [[86, 54, 43], [107, 55, 43]], U.brassBright);
+  lathe(g, 92, 43, [[48, 3.5], [49, 4]], U.brassGold);
+  strand(g, [[92, 54, 43], [92, 49, 43]], U.hempRope);
+  g.box(103, 50, 42, 105, 54, 44, U.bronzeDeep);
 
   ensureSingleComponent(g, 58, 2, 30);
   return finish(id, g, ctx);
@@ -361,12 +362,15 @@ export function buildClothBoltUprightRack(id, ctx = {}) {
     { y: 90, z: 30, matA: U.silkEmerald, matB: U.silkSaffron },
   ];
   for (const [idx, t] of tiers.entries()) {
-    g.box(12, t.y - 2, t.z - 5, 90, t.y, t.z + 5, U.beechWood);
-    // Left & right cloth bolts on each bar with visible white core end-caps
+    const zLo = idx === 0 ? 28 : t.z - 5;
+    const zHi = idx === 0 ? 44 : t.z + 5;
+    const rBoltEnd = idx === 0 ? 65 : 85;
+    g.box(12, t.y - 2, zLo, 90, t.y, zHi, U.beechWood);
+    // Left & right cloth bolts on each bar with visible white core end-caps (leaving Tier 1 x=68..85 bare measuring shelf!)
     stampAxisDrum(g, 0, t.y + 5, t.z, 'x', 17, 50, 5.2, t.matA);
     stampAxisDrum(g, 0, t.y + 5, t.z, 'x', 16, 17, 2.2, U.woodEndgrain);
-    stampAxisDrum(g, 0, t.y + 5, t.z, 'x', 53, 85, 5.2, t.matB);
-    stampAxisDrum(g, 0, t.y + 5, t.z, 'x', 85, 86, 2.2, U.woodEndgrain);
+    stampAxisDrum(g, 0, t.y + 5, t.z, 'x', 53, rBoltEnd, 5.2, t.matB);
+    stampAxisDrum(g, 0, t.y + 5, t.z, 'x', rBoltEnd, rBoltEnd + 1, 2.2, U.woodEndgrain);
     // Resist-dyed floral dots on indigo bolt
     if (idx === 0) {
       for (let x = 20; x <= 48; x += 5) {
@@ -601,13 +605,14 @@ export function buildCobblerRepairKitbox(id, ctx = {}) {
   ]) {
     g.box(sx - 1, 9, 40, sx + 1, 13, 43, sMat);
   }
-  // Top tool tray + tall arched carry handle bar (y=26..44)
-  g.clearBox(10, 24, 20, 36, 27, 40);
-  // Cobbler's hammer, bristle brush, brass nail dish & skiving knife in top tray
-  lathe(g, 16, 30, [[24, 3.5], [26, 4]], U.brassGold);
-  g.box(23, 24, 24, 25, 26, 36, U.ashWood);
-  g.box(22, 25, 23, 27, 27, 26, U.steelBright);
-  g.box(29, 24, 26, 34, 27, 34, U.leatherBrown);
+  // Flat beechwood cobbler work-lid on left half (x=8..20, yTop=27 -> 0.297m) + recessed right tool tray + arched handle bar
+  g.box(8, 24, 18, 20, 26, 42, U.beechWood);
+  g.clearBox(26, 24, 20, 36, 27, 40);
+  // Cobbler's hammer, bristle brush & brass nail dish arranged neatly in right tool tray
+  lathe(g, 31, 25, [[24, 3], [26, 3.5]], U.brassGold);
+  g.box(27, 24, 30, 29, 26, 39, U.ashWood);
+  g.box(26, 25, 29, 30, 27, 31, U.steelBright);
+  g.box(32, 24, 32, 35, 27, 39, U.leatherBrown);
   for (const sz of [19, 41]) {
     g.box(22, 26, sz, 24, 43, sz + 1, U.darkOak);
   }
@@ -664,9 +669,13 @@ export function buildWickerFlowerBasket(id, ctx = {}) {
   }
   g.box(13, 5, 13, 55, 7, 46, U.beechWood);
   g.box(11, 14, 10, 57, 17, 48, U.beechWood);
-  // Florist twine ball & iron garden shears on front corner of stand
-  g.ellipsoid(16, 19, 43, 3, 2.5, 3, U.hempRope);
+  // Florist twine ball & shears on lower stand + mortised front-left beechwood bouquet-wrapping shelf (x=7..18, z=34..48, yTop=43 -> 0.516m)
+  g.ellipsoid(15, 19, 42, 3, 2.5, 3, U.hempRope);
   strand(g, [[48, 18, 44], [55, 18, 41]], U.steelBright, 1);
+  g.box(8, 14, 35, 11, 40, 38, U.elmWood);
+  g.box(8, 14, 45, 11, 40, 48, U.elmWood);
+  g.box(8, 14, 35, 19, 17, 48, U.beechWood);
+  g.box(7, 40, 34, 18, 42, 48, U.beechWood);
 
   // Flared woven peeled-willow flower basket with ribbed weave bands & braided side loop ears (y=17..42)
   for (let y = 17; y <= 41; y += 1) {
@@ -913,16 +922,20 @@ export function buildSteppedCapNoticePillar(id, ctx = {}) {
   // Heavy octagonal oak-paneled & bluestone-quoined civic notice shaft (y=19..96)
   stampOctagonPrism(g, cx, cz, 19, 96, 16, U.darkOak);
   stampOctagonPrism(g, cx, cz, 23, 92, 16.5, U.elmWood, 14);
-  // Moulded waist & neck collars
+  // Moulded waist & neck collars + front corbeled oak notice/pamphlet shelf ledge (x=22..46, z=51..61, yTop=25 -> 0.450m)
   stampOctagonPrism(g, cx, cz, 19, 22, 18, U.bluestoneDark);
   stampOctagonPrism(g, cx, cz, 93, 97, 19, U.darkOak);
+  for (const kx of [24, 43]) {
+    g.box(kx, 17, 50, kx + 2, 22, 61, U.darkOak);
+  }
+  g.box(22, 22, 50, 46, 24, 64, U.elmWood);
 
   // Overlapping official white/parchment/blue handbills, red wax seals & brass tacks on all 4 faces!
   const bills = [
     // +Z face
     [cx - 8, 56, 51, 9, 22, U.parchment, true],
     [cx + 2, 46, 51, 7, 18, U.porcelainWhite, true],
-    [cx - 6, 30, 51, 12, 13, U.blueBill, false],
+    [cx - 6, 30, 51, 12, 13, U.blueBill, true],
     // -Z face
     [cx - 9, 52, 17, 10, 24, U.porcelainWhite, true],
     [cx + 2, 34, 17, 7, 20, U.parchment, true],
@@ -1101,9 +1114,9 @@ export function buildStoneslabAlleyBench(id, ctx = {}) {
     ],
     (x, y, z) => ((x + z) % 5 === 0 ? U.silkCream(x, y, z) : U.silkIndigo(x, y, z))
   );
-  // Woven palm-leaf hand fan (蒲扇) resting mid-bench
-  g.ellipsoid(64, 33, 35, 6, 1, 5, U.goldenBamboo);
-  strand(g, [[69, 33, 36], [76, 33, 39]], U.elmWood, 1);
+  // Woven palm-leaf hand fan (蒲扇) resting right-of-center, leaving x=48..63 bare polished stone seat/tea slab
+  g.ellipsoid(71, 33, 35, 6, 1, 5, U.goldenBamboo);
+  strand(g, [[76, 33, 36], [82, 33, 39]], U.elmWood, 1);
   // Purple-clay teapot & porcelain teacup on right end
   lathe(g, 92, 34, [[33, 3.5], [37, 4.5], [39, 2.5], [40, 1]], U.brownGlaze);
   strand(g, [[88, 36, 34], [85, 38, 34]], U.brownGlaze, 1);
@@ -1293,11 +1306,18 @@ export function buildLeaningWallLadder(id, ctx = {}) {
   lathe(g, xR - 4, hookZ + 3, [[hookY - 23, 5], [hookY - 12, 6]], U.tinPlate);
   lathe(g, xR - 4, hookZ + 3, [[hookY - 14, 5], [hookY - 13, 5]], U.limeMortar);
 
-  // Base of wall & ladder: stacked spare red bricks, lime-mortar wooden tub & mason's steel trowel!
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 2; col += 1) {
-      g.box(10 + col * 6, 5 + row * 4, 25, 15 + col * 6, 8 + row * 4, 35, U.redBrick);
-    }
+  // Base of wall & ladder: mason's low timber trestle work-bench (x=8..19, z=22..44, yTop=23 -> 0.414m) & spare red bricks beneath!
+  for (const [tx, tz] of [
+    [8, 23],
+    [16, 23],
+    [8, 40],
+    [16, 40],
+  ]) {
+    g.box(tx, 5, tz, tx + 3, 20, tz + 3, U.darkOak);
+  }
+  g.box(8, 20, 22, 19, 22, 44, U.beechWood);
+  for (let row = 0; row < 2; row += 1) {
+    g.box(10, 5 + row * 4, 28, 17, 8 + row * 4, 38, U.redBrick);
   }
   lathe(g, 51, 36, [[5, 8], [16, 9.5]], U.elmWood);
   stampAxisDrum(g, 51, 0, 36, 'y', 9, 10, 9.8, U.castIron, 8);
@@ -1474,11 +1494,11 @@ export function buildVentedBreadHamper(id, ctx = {}) {
     strand(g, [[s, 32, 24], [s + (s < 40 ? -3 : 3), 36, 30], [s, 32, 36]], U.hempRope, 1);
   }
 
-  // Crisp red-and-cream checked baker's linen cloth lining interior & draping over front wicker rim (`drape`)!
+  // Crisp red-and-cream checked baker's linen cloth lining interior & draping over front-left wicker rim (`drape`)!
   g.box(15, 17, 15, 65, 32, 45, U.silkCream);
   drape(
     g,
-    44,
+    29,
     14,
     (u, v) => [
       18 + u,
@@ -1495,11 +1515,14 @@ export function buildVentedBreadHamper(id, ctx = {}) {
     g.box(13, ly, lz, 67, ly + 1, lz + 2, h % 3 === 0 ? U.elmWood : U.willowWicker);
   }
 
-  // Overflowing freshly baked golden baguettes (with scored cream slashes) & sesame country boules!
+  // Flat beechwood bread-slicing & loaf-serving board across right rim (x=48..67, z=28..47, yTop=45 -> 0.540m)
+  g.box(48, 42, 28, 67, 44, 47, U.beechWood);
+
+  // Overflowing freshly baked golden baguettes (with scored cream slashes) & sesame country boules on left/center!
   for (const [bx0, bz0, bx1, by1, bz1] of [
-    [22, 32, 18, 58, 22],
-    [34, 34, 32, 61, 23],
-    [47, 33, 50, 59, 22],
+    [20, 32, 17, 58, 22],
+    [30, 34, 29, 61, 23],
+    [40, 33, 41, 59, 22],
   ]) {
     strand(g, [[bx0, 32, bz0], [bx1, by1, bz1]], U.breadCrust, 4);
     for (const sy of [42, 49, 55]) {
@@ -1509,18 +1532,18 @@ export function buildVentedBreadHamper(id, ctx = {}) {
       g.box(sx - 2, sy, sz + 3, sx + 2, sy + 1, sz + 4, U.breadCrumb);
     }
   }
-  // Plump golden round sourdough boules & braided brioche in front row + wooden wheat-ear bakery sign
+  // Plump golden round sourdough boules & braided brioche in front-left row + rear-right wooden wheat-ear bakery sign
   for (const [rx, rz] of [
-    [25, 38],
-    [40, 39],
-    [55, 37],
+    [21, 38],
+    [31, 39],
+    [40, 37],
   ]) {
-    g.ellipsoid(rx, 40, rz, 7, 5.5, 6.5, U.breadCrust);
+    g.ellipsoid(rx, 40, rz, 6.5, 5.5, 6.5, U.breadCrust);
     g.box(rx - 3, 45, rz - 1, rx + 3, 46, rz + 1, U.breadCrumb);
   }
-  g.box(59, 44, 42, 61, 54, 43, U.darkOak);
-  g.box(54, 52, 42, 66, 58, 44, U.beechWood);
-  relief(g, 55, 53, 44, 9, 3, U.wheatGold);
+  g.box(58, 44, 25, 60, 54, 26, U.darkOak);
+  g.box(53, 52, 25, 65, 58, 27, U.beechWood);
+  relief(g, 54, 53, 27, 9, 3, U.wheatGold);
 
   ensureSingleComponent(g, 40, 12, 30);
   return finish(id, g, ctx);
@@ -1609,11 +1632,49 @@ const PART2_URBAN_SPECS = Object.freeze({
     vs: 0.017,
     build: buildClayjarPickleCounter,
     span: [107, 86, 51],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.799,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.7225, z: 0.221, hx: 0.1275, hz: 0.17 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'buy_pickled_relishes',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_cloth_bolt_upright_rack: {
     vs: 0.017,
     build: buildClothBoltUprightRack,
     span: [89, 110, 45],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.595,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.4165, z: 0.119, hx: 0.1445, hz: 0.119 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'examine_dyed_cloth_bolts',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_tinbucket_yoke_set: {
     vs: 0.014,
@@ -1629,26 +1690,111 @@ const PART2_URBAN_SPECS = Object.freeze({
     vs: 0.011,
     build: buildCobblerRepairKitbox,
     span: [59, 52, 43],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.297,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.209, z: 0.044, hx: 0.055, hz: 0.121 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'mend_boots_at_cobbler_stand',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.15),
+        }),
+      ]),
+    }),
   },
   c10_urb_wicker_flower_basket: {
     vs: 0.012,
     build: buildWickerFlowerBasket,
     span: [57, 71, 43],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.516,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.258, z: 0.144, hx: 0.066, hz: 0.084 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'purchase_cut_flower_bouquet',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.15),
+        }),
+      ]),
+    }),
   },
   c10_urb_windlass_street_well: {
     vs: 0.018,
     build: buildWindlassStreetWell,
     span: [83, 133, 73],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'crank_well_windlass_bucket',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_octagonal_water_basin: {
     vs: 0.018,
     build: buildOctagonalWaterBasin,
     span: [99, 72, 99],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'wash_hands_at_plaza_basin',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.10),
+        }),
+      ]),
+    }),
   },
   c10_urb_stepped_cap_notice_pillar: {
     vs: 0.018,
     build: buildSteppedCapNoticePillar,
     span: [59, 137, 60],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.45,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0, z: 0.423, hx: 0.216, hz: 0.108 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'read_civic_notice_pillar',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_ironband_street_bin: {
     vs: 0.014,
@@ -1659,6 +1805,36 @@ const PART2_URBAN_SPECS = Object.freeze({
     vs: 0.015,
     build: buildStoneslabAlleyBench,
     span: [117, 55, 50],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      role: 'chair',
+      seatY: 0.495,
+      supportsClutter: true,
+      surfaceTopY: 0.495,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.0975, z: 0.1275, hx: 0.1125, hz: 0.135 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'seat_left',
+          actionId: 'sit_on_alley_stone_bench',
+          actorAnchor: 'pelvis',
+          contactX: -0.32,
+          contactY: 0.495,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'seat_right',
+          actionId: 'sit_on_alley_stone_bench',
+          actorAnchor: 'pelvis',
+          contactX: 0.32,
+          contactY: 0.495,
+          contactZ: round4(u.bounds.max.z + 0.12),
+        }),
+      ]),
+    }),
   },
   c10_urb_alley_hitching_bollard: {
     vs: 0.014,
@@ -1674,11 +1850,49 @@ const PART2_URBAN_SPECS = Object.freeze({
     vs: 0.018,
     build: buildLeaningWallLadder,
     span: [57, 130, 51],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.414,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.369, z: 0.036, hx: 0.099, hz: 0.198 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'climb_wall_repair_ladder',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.15),
+        }),
+      ]),
+    }),
   },
   c10_urb_bootblack_footrest: {
     vs: 0.011,
     build: buildBootblackFootrest,
     span: [67, 59, 49],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.319,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.198, z: -0.077, hx: 0.099, hz: 0.11 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'polish_travel_boots',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.15),
+        }),
+      ]),
+    }),
   },
   c10_urb_irongrate_storm_drain: {
     vs: 0.012,
@@ -1689,6 +1903,25 @@ const PART2_URBAN_SPECS = Object.freeze({
     vs: 0.012,
     build: buildVentedBreadHamper,
     span: [68, 66, 41],
+    patchMeta: (meta, u) => ({
+      ...meta,
+      supportsClutter: true,
+      surfaceTopY: 0.54,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.216, z: 0.09, hx: 0.102, hz: 0.102 }),
+      ]),
+      interactionSockets: Object.freeze([
+        makeUrbanInteractionSocket({
+          entityId: u.id,
+          socketSuffix: 'front',
+          actionId: 'sample_warm_bakery_loaf',
+          actorAnchor: 'feet',
+          contactX: 0,
+          contactY: 0,
+          contactZ: round4(u.bounds.max.z + 0.15),
+        }),
+      ]),
+    }),
   },
   c10_urb_nightwatch_brass_gong: {
     vs: 0.018,
@@ -1701,9 +1934,11 @@ export function upgradePart2UrbanEntry(entry) {
   const cfg = PART2_URBAN_SPECS[entry.id];
   if (!cfg) return entry;
   const u = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const nextMeta = cfg.patchMeta ? Object.freeze(cfg.patchMeta(u.furnishingMeta, u)) : u.furnishingMeta;
   return Object.freeze({
     ...u,
-    interactionSockets: u.furnishingMeta.interactionSockets,
+    furnishingMeta: nextMeta,
+    interactionSockets: nextMeta.interactionSockets,
   });
 }
 

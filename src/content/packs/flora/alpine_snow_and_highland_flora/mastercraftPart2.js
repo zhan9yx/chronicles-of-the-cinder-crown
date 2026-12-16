@@ -120,9 +120,36 @@ function stampHexSpire(g, x0, y0, z0, dx, dy, dz, steps, rBase, matA, matB, matT
   }
 }
 
-function finalizeAlpineV3(id, g, ctx) {
+const q4 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 1) << 1, (z >> 2) << 2);
+
+const SNOW_LOTUS_ORIGIN_Y = -0.308; // 14 cells * 0.022m = -0.308m <= -0.25m
+const ICICLE_PILLAR_ORIGIN_Y = -0.374; // 11 cells * 0.034m = -0.374m <= -0.30m
+
+function finalizeAlpineV3(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   const h = finish(id, g, ctx);
+  if (originY !== 0) {
+    for (const buf of h.object3D.buffers || []) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + originY).toFixed(5);
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + originY).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + originY).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
   h.object3D.userData.voxelStats = h.stats;
   return h;
 }
@@ -484,21 +511,26 @@ function buildIceedgeGlobeflower(id, ctx) {
  * 8. Basalt-Cleft Highland Snow Lotus (`c10_alp_crevice_snow_lotus`) — Y >= 58!
  * ========================================================================== */
 function buildCreviceSnowLotus(id, ctx) {
-  const g = grid(78, 66, 74, 0.022);
+  const g = grid(78, 80, 74, 0.022);
   const cx = 39;
   const cz = 37;
+  const gy = 14; // 14 * 0.022m = -0.308m <= -0.25m!
 
-  // Twin jagged snow-rimmed black-obsidian & basalt crag jaws forming an alpine crevice (`y = 0..52`)!
-  g.ellipsoid(cx, 6, cz, 33, 7, 30, M.obsidianCrag);
-  stampHexSpire(g, 19, 6, 32, -3, 46, -2, 46, 12, M.obsidianCrag, M.basaltDark, M.snowFresh, 1, 1.1);
-  stampHexSpire(g, 59, 6, 40, 4, 43, 2, 43, 11.5, M.obsidianCrag, M.basaltDark, M.snowFresh, 1, 1.1);
-  g.ellipsoid(cx, 18, cz, 18, 9, 16, M.basaltDark);
-  g.ellipsoid(26, 22, 48, 10, 4, 9, M.icePale, MAT_GLOW);
+  // Jagged asymmetric subterranean obsidian/basalt bedrock fissure roots & alpine taproot descending to y = 0 (-0.308m)
+  strand(g, [[21, gy + 8, 32], [17, 6, 29], [14, 0, 27]], q4(M.obsidianCrag), 6.2);
+  strand(g, [[57, gy + 8, 40], [61, 6, 43], [64, 0, 45]], q4(M.obsidianCrag), 6.0);
+  strand(g, [[cx - 4, gy + 7, cz + 12], [cx - 8, 5, cz + 17], [cx - 10, 1, cz + 20]], q4(M.basaltDark), 5.0);
+  strand(g, [[cx + 5, gy + 7, cz - 11], [cx + 8, 5, cz - 16], [cx + 10, 0, cz - 19]], q4(M.basaltDark), 4.8);
+  strand(g, [[cx, gy + 14, cz], [cx, 5, cz], [cx + 1, 0, cz - 1]], M.barkDark, 3.2);
 
-  // Helper sculpting a layered translucent jade-ivory bract Highland Snow Lotus with purple-velvet core!
+  // Twin jagged snow-rimmed black-obsidian & basalt crag jaws forming an alpine crevice above ground!
+  stampHexSpire(g, 19, gy + 2, 32, -3, 46, -2, 46, 11.5, q4(M.obsidianCrag), q4(M.basaltDark), M.snowFresh, 1, 1.1);
+  stampHexSpire(g, 59, gy + 2, 40, 4, 43, 2, 43, 11.0, q4(M.obsidianCrag), q4(M.basaltDark), M.snowFresh, 1, 1.1);
+  g.ellipsoid(cx, gy + 12, cz, 19, 8.5, 16, q4(M.basaltDark));
+  g.ellipsoid(26, gy + 16, 48, 9.5, 3.8, 8.5, M.icePale, MAT_GLOW);
+
   function stampSnowLotus(lx, ly, lz, rad, hgt) {
     strand(g, [[lx, ly - 8, lz], [lx, ly + 2, lz]], M.mossEmerald, 2.6);
-    // Outer spreading serrated green foliage rosette
     for (let k = 0; k < 8; k += 1) {
       const a = (k / 8) * Math.PI * 2;
       strand(
@@ -511,7 +543,6 @@ function buildCreviceSnowLotus(id, ctx) {
         1.8
       );
     }
-    // Two concentric tiers of upright incurving translucent cream-jade bracts!
     for (const [tierR, tierH, count, bMat] of [
       [rad * 0.88, hgt * 0.82, 10, M.lotusJadeBract],
       [rad * 0.58, hgt, 8, M.lotusIvoryBract],
@@ -530,15 +561,14 @@ function buildCreviceSnowLotus(id, ctx) {
         );
       }
     }
-    // Deep violet-plum central floral dome
     g.ellipsoid(lx, ly + Math.round(hgt * 0.45), lz, rad * 0.36, hgt * 0.38, rad * 0.36, M.lotusVioletCore);
   }
 
-  stampSnowLotus(cx, 38, cz, 13, 21); // Crown reaches y = 60!
-  stampSnowLotus(cx - 8, 25, cz + 11, 9.5, 15);
-  stampSnowLotus(cx + 10, 24, cz - 10, 9.0, 14);
+  stampSnowLotus(cx, gy + 32, cz, 13, 21);
+  stampSnowLotus(cx - 8, gy + 19, cz + 11, 9.5, 15);
+  stampSnowLotus(cx + 10, gy + 18, cz - 10, 9.0, 14);
 
-  return finalizeAlpineV3(id, g, ctx);
+  return finalizeAlpineV3(id, g, ctx, SNOW_LOTUS_ORIGIN_Y);
 }
 
 /* ============================================================================
@@ -712,41 +742,71 @@ function buildSnowmeltGreenMossPad(id, ctx) {
  *     100% single-component: every icicle grows downward from overhanging rock/snow eaves!
  * ========================================================================== */
 function buildIcicleDrapedPillar(id, ctx) {
-  const g = grid(84, 94, 82, 0.034);
+  const g = grid(84, 105, 82, 0.034);
   const cx = 42;
   const cz = 41;
+  const gy = 11; // 11 * 0.034m = -0.374m <= -0.30m!
+  const basQ = q4(M.basaltDark);
+  const granQ = q4(M.graniteMid);
 
-  // Glazed blue-ice & snow-rimmed basalt pedestal (`y = 0..15`)
-  g.ellipsoid(cx, 5, cz, 36, 6, 34, M.basaltDark);
-  g.ellipsoid(cx, 9, cz, 29, 3.5, 27, M.iceSapphire, MAT_GLOW);
-  g.ellipsoid(cx + 12, 11, cz + 10, 14, 3.5, 12, M.snowPacked);
+  // Central subterranean basalt fault core + 5 asymmetric ice-fractured bedrock spurs plunging to y = 0 (-0.374m, zero disk!)
+  strand(g, [[cx, gy + 14, cz], [cx - 2, 5, cz + 1], [cx - 3, 0, cz + 2]], basQ, 9.0);
+  const faultSpurs = [
+    [0.22, 31, 0, basQ],
+    [1.38, 25, 1, granQ],
+    [2.51, 33, 0, basQ],
+    [3.88, 27, 1, granQ],
+    [5.06, 29, 0, basQ],
+  ];
+  for (let i = 0; i < faultSpurs.length; i += 1) {
+    const [a, reach, tipY, rMat] = faultSpurs[i];
+    const midX = cx + Math.round(reach * 0.54 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.54 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
+    strand(
+      g,
+      [
+        [cx + Math.round(6 * Math.cos(a)), gy + 18, cz + Math.round(6 * Math.sin(a))],
+        [midX, gy + 4, midZ],
+        [tipX, tipY, tipZ],
+      ],
+      rMat,
+      4.4
+    );
+    if (i % 2 === 0) {
+      stampHexSpire(g, midX, gy + 1, midZ, Math.cos(a) * 3, 13, Math.sin(a) * 3, 13, 3.4, M.iceSapphire, M.iceCyan, M.snowFresh, MAT_GLOW, 0.15);
+    }
+  }
 
-  // Towering 3-tiered cantilevered basalt crag pillar (`y = 8..84`) + thick snow cornice (`y = 80..90`)!
+  // Towering 3-tiered cantilevered basalt crag pillar + thick snow cornice!
   stampProfileStack(
     g,
     cx,
     cz,
     [
-      [8, 21],
-      [30, 16],
-      [35, 25],
-      [39, 15],
-      [54, 14],
-      [58, 24],
-      [62, 13],
-      [74, 13],
-      [79, 23],
-      [83, 19],
+      [gy + 2, 17],
+      [gy + 26, 15],
+      [gy + 31, 24],
+      [gy + 35, 14.5],
+      [gy + 50, 13.5],
+      [gy + 54, 23.5],
+      [gy + 58, 12.5],
+      [gy + 70, 12.5],
+      [gy + 75, 22.5],
+      [gy + 79, 18.5],
     ],
-    M.basaltDark
+    basQ
   );
-  g.ellipsoid(cx, 85, cz, 23, 5.5, 22, (x, y, z) => (y > 86 ? M.snowFresh(x, y, z) : M.snowPacked(x, y, z)));
+  g.ellipsoid(cx, gy + 81, cz, 22.5, 5.5, 21.5, (x, y, z) =>
+    y > gy + 82 ? q4(M.snowFresh)(x, y, z) : q4(M.snowPacked)(x, y, z)
+  );
 
   // 3 concentric tiers of translucent pale-cyan & frost-white icicle curtains hanging from the 3 rock eaves!
   const tiers = [
-    { eaveY: 79, rad: 21.5, count: 14, minLen: 15, maxLen: 26 },
-    { eaveY: 58, rad: 22.5, count: 14, minLen: 13, maxLen: 23 },
-    { eaveY: 35, rad: 23.5, count: 12, minLen: 11, maxLen: 20 },
+    { eaveY: gy + 75, rad: 21.0, count: 12, minLen: 14, maxLen: 24 },
+    { eaveY: gy + 54, rad: 22.0, count: 12, minLen: 12, maxLen: 21 },
+    { eaveY: gy + 31, rad: 23.0, count: 10, minLen: 10, maxLen: 18 },
   ];
   for (const tr of tiers) {
     for (let i = 0; i < tr.count; i += 1) {
@@ -763,7 +823,7 @@ function buildIcicleDrapedPillar(id, ctx) {
         -len,
         0,
         len,
-        2.5,
+        2.3,
         M.snowPacked,
         M.icePale,
         M.iceCyan,
@@ -773,7 +833,7 @@ function buildIcicleDrapedPillar(id, ctx) {
     }
   }
 
-  return finalizeAlpineV3(id, g, ctx);
+  return finalizeAlpineV3(id, g, ctx, ICICLE_PILLAR_ORIGIN_Y);
 }
 
 /* ============================================================================
@@ -937,12 +997,12 @@ export const PART2_ALPINE_FLORA_V3_CONFIGS = Object.freeze({
   c10_alp_highland_red_moss_meadow: { build: buildHighlandRedMossMeadow, vs: 0.025, span: [75, 57, 69] },
   c10_alp_hardy_thorn_scrub: { build: buildHardyThornScrub, vs: 0.024, span: [76, 58, 65] },
   c10_alp_iceedge_globeflower: { build: buildIceedgeGlobeflower, vs: 0.022, span: [67, 62, 61] },
-  c10_alp_crevice_snow_lotus: { build: buildCreviceSnowLotus, vs: 0.022, span: [69, 61, 61] },
+  c10_alp_crevice_snow_lotus: { build: buildCreviceSnowLotus, vs: 0.022, span: [67, 69, 49], originY: SNOW_LOTUS_ORIGIN_Y },
   c10_alp_frostleaf_lingonberry: { build: buildFrostleafLingonberry, vs: 0.023, span: [71, 55, 65] },
   c10_alp_creeping_alpine_juniper: { build: buildCreepingAlpineJuniper, vs: 0.025, span: [85, 58, 67] },
   c10_alp_coldwind_tussock_grass: { build: buildColdwindTussockGrass, vs: 0.024, span: [72, 59, 65] },
   c10_alp_snowmelt_green_moss_pad: { build: buildSnowmeltGreenMossPad, vs: 0.024, span: [73, 54, 67] },
-  c10_alp_icicle_draped_pillar: { build: buildIcicleDrapedPillar, vs: 0.034, span: [73, 91, 69] },
+  c10_alp_icicle_draped_pillar: { build: buildIcicleDrapedPillar, vs: 0.034, span: [66, 98, 61], originY: ICICLE_PILLAR_ORIGIN_Y },
   c10_alp_blue_ice_crevasse_drift: { build: buildBlueIceCrevasseDrift, vs: 0.034, span: [81, 75, 75] },
   c10_alp_hotspring_steam_pool: { build: buildHotspringSteamPool, vs: 0.034, span: [81, 72, 77] },
   c10_alp_sulfur_warm_mud_spring: { build: buildSulfurWarmMudSpring, vs: 0.034, span: [79, 71, 73] },
@@ -954,5 +1014,19 @@ export function upgradeC10AlpineFloraPart2Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const cfg = PART2_ALPINE_FLORA_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.originY) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    overrides.allowSubmergedBelowZero = true;
+    overrides.bounds = bounds;
+    overrides.colliders = colliders;
+  }
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

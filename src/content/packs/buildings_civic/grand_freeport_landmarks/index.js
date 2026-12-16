@@ -23,7 +23,11 @@ import {
   FREEPORT_VOXEL_M,
   buildFreeportCraftLandmarkHandle,
 } from './freeportVoxelEngine.js';
-import { upgradeFreeportLandmarkEntry } from './mastercraftPart1.js';
+import {
+  DEEPWELL_COLLAR_PLAZA_MONUMENT_SPEC,
+  buildDeepwellCollarPlazaMonumentSlice,
+  upgradeFreeportLandmarkEntry,
+} from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c9_grand_freeport_landmarks';
 const PACK_DOMAIN = 'buildings_civic';
@@ -524,5 +528,10 @@ export const pack = Object.freeze({
 export function verifyGrandFreeportPackContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+export {
+  DEEPWELL_COLLAR_PLAZA_MONUMENT_SPEC,
+  buildDeepwellCollarPlazaMonumentSlice,
+};
 
 export default pack;

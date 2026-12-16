@@ -66,221 +66,291 @@ function buildRectPlinth(g, x0, x1, z0, z1, woodDark, woodMid, brass, velvet) {
 
 // 1. c11_col_brass_celestial_armillary — 黄铜浑天星轨仪
 function buildBrassCelestialArmillary(id, ctx) {
-  const vs = 0.0058;
-  const g = grid(96, 116, 96, vs);
-  const rosewood = paint('timber', 0x4d221c);
-  const darkEbony = paint('timber', 0x22181a);
-  const velvet = paint('silk', 0x1e3a78);
-  const brass = coarsePaint('metal', 0xd6a138, 2);
-  const brightGold = coarsePaint('metal', 0xf5cc5c, 2);
-  const copper = coarsePaint('metal', 0xb86234, 2);
-  const veinsilver = paint('metal', 0xdbe4ee);
-  const lapis = paint('glaze', 0x2255cc);
-  const sunCore = paint('glaze', 0xffd24d);
+  const vs = 0.0078;
+  const g = grid(66, 88, 66, vs);
+  const xC0 = 32;
+  const xC1 = 33;
+  const zC0 = 32;
+  const zC1 = 33;
+  const yC0 = 48;
+  const yC1 = 49;
 
-  // Carved rosewood stepped pedestal disc (cx=48, cz=48, y=0..14)
-  turnBody(
-    g,
-    48,
-    48,
-    [
-      [0, 31],
-      [3, 30],
-      [6, 26],
-      [9, 27],
-      [12, 22],
-    ],
-    rosewood
-  );
-  turnBody(g, 48, 48, [[4, 28.5], [5, 28.5]], brass);
-  turnBody(g, 48, 48, [[12, 19], [13, 19]], velvet);
-  turnBody(g, 48, 48, [[13, 8], [24, 5], [28, 7]], darkEbony);
+  const rosewood = coarsePaint('timber', 0x4d221c, 12);
+  const darkEbony = coarsePaint('timber', 0x22181a, 12);
+  const velvet = coarsePaint('silk', 0x1e3a78, 10);
+  const brass = coarsePaint('metal', 0xd6a138, 12);
+  const brightGold = coarsePaint('metal', 0xf5cc5c, 12);
+  const copper = coarsePaint('metal', 0xb86234, 10);
+  const veinsilver = coarsePaint('metal', 0xdbe4ee, 10);
+  const lapis = coarsePaint('glaze', 0x2255cc, 6);
+  const sunCore = coarsePaint('glaze', 0xffd24d, 6);
 
-  // Three sculpted brass dragon-scroll support arms cradling the horizon band at 120-deg intervals
-  for (let k = 0; k < 3; k += 1) {
-    const a = (k / 3) * Math.PI * 2 + 0.52;
-    const p = (r, y) => [48 + Math.cos(a) * r, y, 48 + Math.sin(a) * r];
-    strand(
-      g,
-      [p(6, 24), p(16, 30), p(26, 44), p(33, 64)],
-      brass,
-      2.1
-    );
-    // Dragon-scroll volute curl on outer elbow
-    strand(g, [p(25, 42), p(30, 38), p(28, 34)], brightGold, 1.3);
+  function octPlinthTier(y0, y1, radPairs, cutPairs, fn) {
+    for (let bz = -radPairs; bz <= radPairs; bz += 1) {
+      const maxBx = Math.min(radPairs, cutPairs - Math.abs(bz));
+      if (maxBx < 0) continue;
+      const z0 = zC0 + bz * 2;
+      const x0 = xC0 - maxBx * 2;
+      const x1 = xC1 + maxBx * 2;
+      g.box(x0, y0, z0, x1, y1, z0 + 1, fn);
+    }
   }
 
-  // Horizontal graduated equatorial/horizon brass band at y=64 (radius 33)
-  for (let i = 0; i < 64; i += 1) {
-    const a0 = (i / 64) * Math.PI * 2;
-    const a1 = ((i + 1) / 64) * Math.PI * 2;
-    const col = i % 4 === 0 ? brightGold : brass;
-    strand(
-      g,
-      [
-        [48 + Math.cos(a0) * 33, 64, 48 + Math.sin(a0) * 33],
-        [48 + Math.cos(a1) * 33, 64, 48 + Math.sin(a1) * 33],
-      ],
-      col,
-      1.7
-    );
+  // 1. Stepped octagonal rosewood, brass & cobalt-velvet pedestal (y = 0..9, minY = 0)
+  octPlinthTier(0, 1, 10, 14, rosewood);
+  octPlinthTier(2, 3, 9, 13, brass);
+  octPlinthTier(4, 5, 8, 11, rosewood);
+  octPlinthTier(6, 7, 6, 8, darkEbony);
+  octPlinthTier(8, 9, 5, 7, velvet);
+
+  // Turned ebony & brass central baluster column (y = 10..27, welded into bottom of meridian hoop)
+  g.box(xC0 - 2, 10, zC0 - 2, xC1 + 2, 13, zC1 + 2, darkEbony);
+  g.box(xC0, 14, zC0, xC1, 21, zC1, darkEbony);
+  g.box(xC0 - 2, 22, zC0 - 2, xC1 + 2, 23, zC1 + 2, brass);
+  g.box(xC0, 24, zC0, xC1, 27, zC1, brass);
+
+  // 2. Four orthogonal carved brass dragon-scroll support arms (100% 6-connected staircase overlap!)
+  const armSteps = [
+    [1, 3, 16, 19],
+    [3, 5, 18, 23],
+    [5, 7, 22, 27],
+    [7, 9, 26, 33],
+    [9, 11, 32, 39],
+    [11, 12, 38, 49],
+  ];
+  for (const s of [-1, 1]) {
+    for (const [r0, r1, y0, y1] of armSteps) {
+      const xa0 = s < 0 ? xC0 - r1 * 2 : xC0 + r0 * 2;
+      const xa1 = s < 0 ? xC1 - r0 * 2 : xC1 + r1 * 2;
+      const za0 = s < 0 ? zC0 - r1 * 2 : zC0 + r0 * 2;
+      const za1 = s < 0 ? zC1 - r0 * 2 : zC1 + r1 * 2;
+      g.box(xa0, y0, zC0, xa1, y1, zC1, brass);
+      g.box(xC0, y0, za0, xC1, y1, za1, brass);
+    }
+    // Welded dragon-volute curls protruding from r = 9..10 at y = 32..35
+    const xCurl0 = s < 0 ? xC0 - 20 : xC0 + 18;
+    const xCurl1 = s < 0 ? xC1 - 18 : xC1 + 20;
+    const zCurl0 = s < 0 ? zC0 - 20 : zC0 + 18;
+    const zCurl1 = s < 0 ? zC1 - 18 : zC1 + 20;
+    g.box(xCurl0, 32, zC0, xCurl1, 35, zC1, brightGold);
+    g.box(xC0, 32, zCurl0, xC1, 35, zCurl1, brightGold);
   }
 
-  // Outer vertical prime-meridian brass hoop (center 48,66,48, radius 32 in XY plane)
-  for (let i = 0; i < 64; i += 1) {
-    const a0 = (i / 64) * Math.PI * 2;
-    const a1 = ((i + 1) / 64) * Math.PI * 2;
-    strand(
-      g,
-      [
-        [48 + Math.cos(a0) * 32, 66 + Math.sin(a0) * 32, 48],
-        [48 + Math.cos(a1) * 32, 66 + Math.sin(a1) * 32, 48],
-      ],
-      brass,
-      1.6
-    );
-  }
-  // Connect pedestal pillar top (y=28) directly into bottom of meridian hoop (y=34) + top finial (y=98..110)
-  turnBody(g, 48, 48, [[27, 5.5], [35, 3.8]], brass);
-  turnBody(g, 48, 48, [[98, 4.0], [104, 2.2], [110, 1.0]], brightGold);
-
-  // Inner tilted ecliptic zodiac copper band (radius 26, tilted 26 deg)
-  for (let i = 0; i < 56; i += 1) {
-    const a0 = (i / 56) * Math.PI * 2;
-    const a1 = ((i + 1) / 56) * Math.PI * 2;
-    const pt = (a) => {
-      const ux = Math.cos(a) * 26;
-      const uz = Math.sin(a) * 26;
-      return [48 + ux * 0.88, 66 + uz * 0.46, 48 + uz * 0.88];
-    };
-    strand(g, [pt(a0), pt(a1)], i % 5 === 0 ? brightGold : copper, 1.5);
+  // 3. Horizontal graduated equatorial/horizon brass band at y = 48..49 (width >= 1.5 pairs so every step shares a face!)
+  for (let bz = -13; bz <= 13; bz += 1) {
+    for (let bx = -13; bx <= 13; bx += 1) {
+      const r = Math.hypot(bx, bz);
+      if (r < 11.2 || r > 13.3) continue;
+      const isCardinal = bx === 0 || bz === 0 || Math.abs(bx) === Math.abs(bz);
+      g.box(
+        xC0 + bx * 2,
+        yC0,
+        zC0 + bz * 2,
+        xC0 + bx * 2 + 1,
+        yC1,
+        zC0 + bz * 2 + 1,
+        isCardinal ? brightGold : brass
+      );
+    }
   }
 
-  // Third orthogonal colure inner band (radius 21 in YZ plane)
-  for (let i = 0; i < 48; i += 1) {
-    const a0 = (i / 48) * Math.PI * 2;
-    const a1 = ((i + 1) / 48) * Math.PI * 2;
-    strand(
-      g,
-      [
-        [48, 66 + Math.sin(a0) * 21, 48 + Math.cos(a0) * 21],
-        [48, 66 + Math.sin(a1) * 21, 48 + Math.cos(a1) * 21],
-      ],
-      brass,
-      1.3
-    );
+  // 4. Outer vertical prime-meridian brass hoop in XY plane (z = 32..33, r = 10.2..12.3 pairs) + zenith finial (y = 74..83)
+  for (let by = -12; by <= 12; by += 1) {
+    for (let bx = -12; bx <= 12; bx += 1) {
+      const r = Math.hypot(bx, by);
+      if (r < 10.2 || r > 12.3) continue;
+      g.box(
+        xC0 + bx * 2,
+        yC0 + by * 2,
+        zC0,
+        xC0 + bx * 2 + 1,
+        yC0 + by * 2 + 1,
+        zC1,
+        brass
+      );
+    }
+  }
+  g.box(xC0 - 2, 72, zC0 - 2, xC1 + 2, 75, zC1 + 2, brightGold);
+  g.box(xC0, 76, zC0, xC1, 81, zC1, brightGold);
+  g.box(xC0, 82, zC0, xC1, 83, zC1, copper);
+
+  // 5. Orthogonal inner solstice-colure brass hoop in YZ plane (x = 32..33, r = 6.6..8.6 pairs)
+  for (let by = -8; by <= 8; by += 1) {
+    for (let bz = -8; bz <= 8; bz += 1) {
+      const r = Math.hypot(bz, by);
+      if (r < 6.5 || r > 8.6) continue;
+      g.box(
+        xC0,
+        yC0 + by * 2,
+        zC0 + bz * 2,
+        xC1,
+        yC0 + by * 2 + 1,
+        zC0 + bz * 2 + 1,
+        brass
+      );
+    }
+  }
+  g.box(xC0, yC0 + 14, zC0, xC1, yC0 + 22, zC1, brass);
+  g.box(xC0, yC0 - 22, zC0, xC1, yC0 - 14, zC1, brass);
+
+  // 6. Inner tilted copper zodiac ecliptic ring (supercovered 2x2x2 block path -> 100% 6-connected!)
+  const eclPts = [];
+  for (let i = 0; i <= 28; i += 1) {
+    const a = (i / 28) * Math.PI * 2;
+    eclPts.push([
+      Math.round(Math.cos(a) * 9.5),
+      Math.round(Math.sin(a) * 4.0),
+      Math.round(Math.sin(a) * 9.5),
+    ]);
+  }
+  for (let i = 0; i < 28; i += 1) {
+    let [bx, by, bz] = eclPts[i];
+    const [tx, ty, tz] = eclPts[i + 1];
+    const col = i % 7 === 0 ? brightGold : copper;
+    g.box(xC0 + bx * 2, yC0 + by * 2, zC0 + bz * 2, xC0 + bx * 2 + 1, yC0 + by * 2 + 1, zC0 + bz * 2 + 1, col);
+    while (bx !== tx || by !== ty || bz !== tz) {
+      if (bx !== tx) bx += tx > bx ? 1 : -1;
+      else if (bz !== tz) bz += tz > bz ? 1 : -1;
+      else if (by !== ty) by += ty > by ? 1 : -1;
+      g.box(xC0 + bx * 2, yC0 + by * 2, zC0 + bz * 2, xC0 + bx * 2 + 1, yC0 + by * 2 + 1, zC0 + bz * 2 + 1, col);
+    }
   }
 
-  // Equatorial cross-trunnion axles mechanically pinning all 3 concentric celestial bands to the solar hub
-  strand(g, [[16, 65, 48], [80, 65, 48]], brass, 1.3);
-  strand(g, [[48, 65, 16], [48, 65, 80]], brass, 1.3);
-  // Tilted veinsilver polar axis skewer & blazing gilded solar orb at center + orbiting lapis star
-  strand(g, [[34, 38, 48], [48, 66, 48], [62, 94, 48]], veinsilver, 1.2);
-  g.ellipsoid(48, 66, 48, 6.5, 6.5, 6.5, sunCore, 'emissive_glow');
-  turnBody(g, 48, 48, [[65, 7.8], [67, 7.8]], brightGold);
-  strand(g, [[48, 66, 48], [59, 69, 57]], brass, 1.0);
-  g.ellipsoid(60, 69, 58, 3.0, 3.0, 3.0, lapis);
+  // 7. Equatorial cross-trunnion axles, 6-connected veinsilver polar axis, blazing solar core & orbiting lapis planet
+  g.box(xC0 - 24, yC0, zC0, xC1 + 24, yC1, zC1, brass);
+  g.box(xC0, yC0, zC0 - 24, xC1, yC1, zC1 + 24, brass);
+  let prevPx = null;
+  for (let s = -10; s <= 10; s += 1) {
+    const px = xC0 + Math.round(s * 0.45) * 2;
+    const py = yC0 + s * 2;
+    g.box(px, py, zC0, px + 1, py + 1, zC1, veinsilver);
+    if (prevPx !== null && prevPx !== px) {
+      g.box(Math.min(prevPx, px), py, zC0, Math.max(prevPx, px) + 1, py + 1, zC1, veinsilver);
+    }
+    prevPx = px;
+  }
+
+  // Blazing gilded solar orb ('emissive_glow') + orbiting lapis planet welded via brass arm
+  g.box(xC0 - 4, yC0 - 2, zC0 - 2, xC1 + 4, yC1 + 2, zC1 + 2, sunCore, 'emissive_glow');
+  g.box(xC0 - 2, yC0 - 4, zC0 - 2, xC1 + 2, yC1 + 4, zC1 + 2, sunCore, 'emissive_glow');
+  g.box(xC0 - 2, yC0 - 2, zC0 - 4, xC1 + 2, yC1 + 2, zC1 + 4, sunCore, 'emissive_glow');
+
+  g.box(xC0 + 4, yC0, zC0 + 2, xC1 + 6, yC1, zC1 + 6, brass);
+  g.box(xC0 + 6, yC0, zC0 + 6, xC1 + 8, yC1 + 2, zC1 + 8, lapis);
 
   return finish(id, g, ctx);
 }
 
 // 2. c11_col_dualsand_hourglass_timer — 金银双色流沙双联计时器
 function buildDualsandHourglassTimer(id, ctx) {
-  const vs = 0.0055;
-  const g = grid(94, 106, 74, vs);
-  const walnut = paint('timber', 0x4d301b);
-  const walnutLight = paint('endgrain', 0x875a36);
-  const brass = coarsePaint('metal', 0xd6a138, 2);
-  const copper = coarsePaint('metal', 0xb86234, 2);
-  const clearGlass = coarsePaint('glaze', 0x9be8f5, 3);
-  const goldSand = coarsePaint('glaze', 0xf7be36, 2);
-  const cobaltSand = coarsePaint('glaze', 0x3574eb, 2);
-  const silverSand = coarsePaint('metal', 0xdbe4ee, 2);
+  const vs = 0.0078;
+  const g = grid(64, 78, 46, vs);
+  const zC0 = 22;
+  const zC1 = 23;
 
-  // Lower & upper elongated hexagonal walnut frame plates with brass molding
+  const walnut = coarsePaint('timber', 0x4d301b, 12);
+  const walnutLight = coarsePaint('endgrain', 0x875a36, 12);
+  const brass = coarsePaint('metal', 0xd6a138, 12);
+  const brightGold = coarsePaint('metal', 0xf5cc5c, 12);
+  const copper = coarsePaint('metal', 0xb86234, 12);
+  const clearGlass = coarsePaint('glaze', 0x9be8f5, 12);
+  const goldSand = coarsePaint('glaze', 0xf7be36, 8);
+  const cobaltSand = coarsePaint('glaze', 0x3574eb, 8);
+  const silverSand = coarsePaint('metal', 0xdbe4ee, 8);
+
+  // 1. Even-pair elongated hexagonal walnut frame plates with brass molding (y = 0..5 & 64..69)
   function buildHexFrame(y0, y1, fn) {
-    for (let z = 12; z <= 61; z += 1) {
-      const cut = Math.max(0, Math.abs(z - 36.5) - 13);
-      const xLo = Math.round(10 + cut * 0.9);
-      const xHi = Math.round(83 - cut * 0.9);
-      g.box(xLo, y0, z, xHi, y1, z, fn);
+    for (let bz = -8; bz <= 8; bz += 1) {
+      const cutPairs = Math.max(0, Math.floor((Math.abs(bz) - 4) / 2) * 2);
+      const x0 = 6 + cutPairs * 2;
+      const x1 = 57 - cutPairs * 2;
+      const z0 = zC0 + bz * 2;
+      g.box(x0, y0, z0, x1, y1, z0 + 1, fn);
     }
   }
-  buildHexFrame(0, 6, walnut);
-  buildHexFrame(6, 8, walnutLight);
-  buildHexFrame(8, 9, brass);
+  buildHexFrame(0, 3, walnut);
+  buildHexFrame(4, 5, walnutLight);
 
-  buildHexFrame(88, 89, brass);
-  buildHexFrame(89, 95, walnut);
-  buildHexFrame(95, 97, walnutLight);
+  buildHexFrame(64, 65, brass);
+  buildHexFrame(66, 69, walnut);
 
-  // Six spiral-fluted brass baluster posts with turned finials
+  // Front horological brass scale plaque on lower plinth
+  g.box(22, 2, 38, 41, 3, 39, brightGold);
+
+  // 2. Six turned 2x2 copper-and-brass baluster posts & top finials (y = 6..73)
   const posts = [
+    [8, 22],
+    [54, 22],
+    [16, 8],
+    [46, 8],
     [16, 36],
-    [77, 36],
-    [28, 16],
-    [65, 16],
-    [28, 57],
-    [65, 57],
+    [46, 36],
   ];
   for (const [px, pz] of posts) {
-    g.box(px - 1, 9, pz - 1, px + 1, 88, pz + 1, copper);
-    // Helical brass rib winding up each pillar
-    const pts = [];
-    for (let s = 0; s <= 16; s += 1) {
-      const y = 10 + (s / 16) * 77;
-      const a = s * 0.9;
-      pts.push([px + Math.cos(a) * 1.8, y, pz + Math.sin(a) * 1.8]);
-    }
-    strand(g, pts, brass, 0.9);
-    turnBody(g, px, pz, [[97, 2.8], [102, 1.0]], brass);
+    g.box(px, 6, pz, px + 1, 9, pz + 1, brass);
+    g.box(px, 10, pz, px + 1, 59, pz + 1, copper);
+    g.box(px, 60, pz, px + 1, 63, pz + 1, brass);
+    g.box(px, 70, pz, px + 1, 73, pz + 1, brightGold);
   }
-  // Central brass waist bridge joining the twin hourglass necks at y=48
-  g.box(30, 47, 33, 63, 50, 40, brass);
 
-  // Left gourd glass hourglass (cx=34, cz=36): Golden sand flowing from upper chamber into lower mound
-  turnBody(
-    g,
-    34,
-    36,
-    [
-      [9, 12],
-      [18, 14.5],
-      [32, 13.5],
-      [44, 4.5],
-      [48, 2.8],
-      [53, 4.5],
-      [65, 13.5],
-      [79, 14.5],
-      [88, 12],
-    ],
-    clearGlass
-  );
-  turnBody(g, 34, 36, [[10, 10.5], [16, 11.5], [25, 3.0]], goldSand, 'emissive_glow');
-  turnBody(g, 34, 36, [[54, 3.2], [65, 11.2], [72, 11.5]], goldSand, 'emissive_glow');
-  strand(g, [[34, 24, 36], [34, 55, 36]], goldSand, 1.0, 'emissive_glow');
+  // Central brass waist bridge joining twin hourglass necks & side posts at y = 34..35
+  g.box(8, 34, 20, 55, 35, 25, brass);
 
-  // Right gourd glass hourglass (cx=59, cz=36): Silver-cobalt star sand nearly full at bottom & top meniscus
-  turnBody(
-    g,
-    59,
-    36,
-    [
-      [9, 12],
-      [18, 14.5],
-      [32, 13.5],
-      [44, 4.5],
-      [48, 2.8],
-      [53, 4.5],
-      [65, 13.5],
-      [79, 14.5],
-      [88, 12],
-    ],
-    clearGlass
-  );
-  turnBody(g, 59, 36, [[10, 10.8], [20, 12.2], [30, 9.5], [35, 2.5]], cobaltSand);
-  turnBody(g, 59, 36, [[53, 3.0], [61, 9.8], [64, 10.2]], silverSand);
-  strand(g, [[59, 34, 36], [59, 54, 36]], silverSand, 1.0);
+  // 3. Twin octagonal gourd hourglasses (4-cell quantized chamfer & clean 3-stage gourd curve for crisp LOD1!)
+  function sculptGourdHourglass(xC0Bulb, isGoldenGlow) {
+    const xC1Bulb = xC0Bulb + 1;
+    for (let by = 3; by <= 31; by += 1) {
+      const y0 = by * 2;
+      const y1 = y0 + 1;
+      const dBy = Math.abs(by - 17);
+      let rPairs;
+      if (dBy <= 1) {
+        rPairs = 1;
+      } else if (dBy <= 3) {
+        rPairs = 2;
+      } else if (dBy <= 12) {
+        rPairs = 4;
+      } else {
+        rPairs = 3;
+      }
+      const cutPairs = rPairs === 4 ? 6 : rPairs * 2;
+
+      for (let bz = -rPairs; bz <= rPairs; bz += 1) {
+        const maxBx = Math.min(rPairs, cutPairs - Math.abs(bz));
+        if (maxBx < 0) continue;
+        const z0 = zC0 + bz * 2;
+        const z1 = z0 + 1;
+        const x0 = xC0Bulb - maxBx * 2;
+        const x1 = xC1Bulb + maxBx * 2;
+
+        if (by === 3 || by === 31) {
+          g.box(x0, y0, z0, x1, y1, z1, brass);
+          continue;
+        }
+        if (by === 17) {
+          g.box(x0, y0, z0, x1, y1, z1, brightGold);
+          continue;
+        }
+
+        if (isGoldenGlow && ((by >= 4 && by <= 9) || (by >= 18 && by <= 21))) {
+          g.box(x0, y0, z0, x1, y1, z1, goldSand, 'emissive_glow');
+          continue;
+        }
+        if (!isGoldenGlow && by >= 4 && by <= 11) {
+          g.box(x0, y0, z0, x1, y1, z1, by >= 10 ? silverSand : cobaltSand);
+          continue;
+        }
+        if (!isGoldenGlow && by >= 18 && by <= 20) {
+          g.box(x0, y0, z0, x1, y1, z1, silverSand);
+          continue;
+        }
+        g.box(x0, y0, z0, x1, y1, z1, clearGlass);
+      }
+    }
+  }
+
+  sculptGourdHourglass(20, true);
+  sculptGourdHourglass(42, false);
 
   return finish(id, g, ctx);
 }
@@ -590,101 +660,160 @@ function buildAmberButterflyFrame(id, ctx) {
 
 // 6. c11_col_miniature_ship_bottle — 瓶中微缩三桅远洋帆船
 function buildMiniatureShipBottle(id, ctx) {
-  const vs = 0.0056;
-  const g = grid(116, 76, 74, vs);
-  const oak = paint('timber', 0x6b4428);
-  const darkOak = paint('timber', 0x3e2415);
-  const brass = paint('metal', 0xd9a638);
-  const bottleGlass = paint('glaze', 0x8be8f7);
-  const resinSea = paint('glaze', 0x126e94);
-  const waveFoam = coarsePaint('plaster', 0xe8f8fc, 2);
-  const hullMahogany = paint('timber', 0x7d3b24);
-  const sailCream = coarsePaint('plaster', 0xf7f2e4, 2);
-  const cork = coarsePaint('endgrain', 0xb88f5a, 2);
-  const waxRed = paint('glaze', 0xc4252b);
+  const vs = 0.0078;
+  const g = grid(76, 50, 38, vs);
+  // Even-block cylinder axis [y=26..27, z=18..19] for 1:1 LOD1 2x2x2 alignment
+  const yC0 = 26;
+  const yC1 = 27;
+  const zC0 = 18;
+  const zC1 = 19;
 
-  buildRectPlinth(g, 10, 105, 14, 60, darkOak, oak, brass, null);
-  relief(g, 45, 2, 59, 22, 4, brass);
+  const oak = coarsePaint('timber', 0x6b4428, 12);
+  const darkOak = coarsePaint('timber', 0x3e2415, 12);
+  const brass = coarsePaint('metal', 0xd9a638, 12);
+  const bottleGlass = coarsePaint('glaze', 0x8be8f7, 12);
+  const resinSea = coarsePaint('glaze', 0x126e94, 10);
+  const waveFoam = coarsePaint('plaster', 0xe8f8fc, 8);
+  const hullMahogany = coarsePaint('timber', 0x7d3b24, 10);
+  const sailCream = coarsePaint('plaster', 0xf7f2e4, 10);
+  const cork = coarsePaint('endgrain', 0xb88f5a, 8);
+  const waxRed = coarsePaint('glaze', 0xc4252b, 8);
 
-  // Twin U-shaped carved oak saddle chocks cradling the bottle belly (x=26..33 and x=72..79)
-  for (const sx of [26, 72]) {
-    g.box(sx, 6, 20, sx + 7, 25, 54, darkOak);
-    g.clearBox(sx - 1, 17, 25, sx + 8, 26, 49);
-    g.box(sx, 14, 19, sx + 7, 17, 21, brass);
-    g.box(sx, 14, 53, sx + 7, 17, 55, brass);
+  // 1. Stepped dark-oak & warm-oak nautical display plinth (y = 0..3, minY = 0) + brass corner trim & plaque
+  g.box(4, 0, 6, 67, 1, 31, darkOak);
+  g.box(6, 2, 8, 65, 3, 29, oak);
+  for (const fx of [4, 64]) {
+    for (const fz of [6, 28]) {
+      g.box(fx, 0, fz, fx + 3, 3, fz + 3, brass);
+    }
+  }
+  g.box(28, 2, 30, 43, 3, 31, brass);
+
+  // 2. Twin U-shaped carved dark-oak & brass saddle chocks cradling bottle belly (x = 16..19 and x = 46..49)
+  for (const sx of [16, 46]) {
+    g.box(sx, 4, 8, sx + 3, 15, 29, darkOak);
+    g.box(sx, 14, 8, sx + 3, 17, 11, brass);
+    g.box(sx, 14, 26, sx + 3, 17, 29, brass);
   }
 
-  // Horizontally laid blown-glass bottle body (x=14..88, cy=40, cz=37, outerR=22) with clear front viewing window!
-  for (let x = 14; x <= 88; x += 1) {
-    const t = (x - 14) / 74;
-    let outR = 22;
-    if (x < 20) outR = 16 + (x - 14);
-    else if (x > 78) outR = Math.max(8, 22 - (x - 78) * 1.4);
-    const inR = x <= 16 ? 0 : outR - 2.4;
-    for (let dy = -23; dy <= 23; dy += 1) {
-      for (let dz = -23; dz <= 23; dz += 1) {
-        const d = Math.hypot(dy, dz);
-        // Wide front viewing window (x=22..76, dz > 5, dy in -8..15) so the 3-masted galleon inside is 100% legible!
-        const frontWindow = x >= 22 && x <= 76 && dz > 6 && dy >= -7 && dy <= 15;
-        if (!frontWindow && d <= outR && d >= inR) {
-          g.set(x, 40 + dy, 37 + dz, bottleGlass(x, 40 + dy, 37 + dz));
-        }
+  // 3. Horizontally laid blown-glass bottle (x = 6..57, rPairs = 7 -> y = 12..41, z = 4..33) with wide front viewing window
+  for (let bx = 3; bx <= 28; bx += 1) {
+    const x0 = bx * 2;
+    const x1 = x0 + 1;
+    let rPairs = 7;
+    if (bx === 3) rPairs = 5;
+    else if (bx === 4) rPairs = 6;
+    else if (bx === 27) rPairs = 6;
+    else if (bx === 28) rPairs = 4;
+
+    const cutPairs = rPairs + 3;
+    // Solid end-wall at base (bx=3..4) and shoulder transitions (bx=26..28) so stepped radii overlap 6-connectedly!
+    const isSolidCap = bx <= 4 || bx === 28;
+    const isShoulderOverlap = bx === 5 || bx === 26 || bx === 27;
+    const hasWindow = bx >= 7 && bx <= 25;
+
+    for (let by = -rPairs; by <= rPairs; by += 1) {
+      for (let bz = -rPairs; bz <= rPairs; bz += 1) {
+        const manhattan = Math.abs(by) + Math.abs(bz);
+        if (manhattan > cutPairs) continue;
+        const isOuterShell =
+          isSolidCap ||
+          (isShoulderOverlap
+            ? Math.abs(by) >= rPairs - 1 || Math.abs(bz) >= rPairs - 1 || manhattan >= cutPairs - 2
+            : Math.abs(by) === rPairs || Math.abs(bz) === rPairs || manhattan >= cutPairs - 1);
+        if (!isOuterShell) continue;
+
+        // Open front viewing window on +Z so the miniature 3-masted galleon & sea swell are 100% legible!
+        if (hasWindow && bz >= 3 && by >= -2 && by <= 5) continue;
+
+        g.box(
+          x0,
+          yC0 + by * 2,
+          zC0 + bz * 2,
+          x1,
+          yC0 + by * 2 + 1,
+          zC0 + bz * 2 + 1,
+          bottleGlass
+        );
       }
     }
   }
-  // Bottle glass neck collar (x=89..98) & cork plug sealed with dripping crimson wax (x=98..106)
-  for (let x = 89; x <= 105; x += 1) {
-    const rad = x >= 95 && x <= 98 ? 9.5 : x > 98 ? 7.2 : 8.2;
-    const fn = x <= 98 ? bottleGlass : x <= 101 ? cork : waxRed;
-    for (let dy = -10; dy <= 10; dy += 1) {
-      for (let dz = -10; dz <= 10; dz += 1) {
-        if (dy * dy + dz * dz <= rad * rad) {
-          g.set(x, 40 + dy, 37 + dz, fn(x, 40 + dy, 37 + dz));
-        }
-      }
+
+  // Bottle glass neck (bx = 29..31), flanged glass lip (bx = 31), cork plug (bx = 32) & crimson sealing wax (bx = 33..34)
+  for (let bx = 29; bx <= 34; bx += 1) {
+    const x0 = bx * 2;
+    const x1 = x0 + 1;
+    const rPairs = bx === 31 ? 3 : 2;
+    const cutPairs = rPairs === 3 ? 4 : 3;
+    const fn = bx <= 31 ? bottleGlass : bx === 32 ? cork : waxRed;
+    for (let by = -rPairs; by <= rPairs; by += 1) {
+      const maxBz = Math.min(rPairs, cutPairs - Math.abs(by));
+      if (maxBz < 0) continue;
+      g.box(
+        x0,
+        yC0 + by * 2,
+        zC0 - maxBz * 2,
+        x1,
+        yC0 + by * 2 + 1,
+        zC1 + maxBz * 2,
+        fn
+      );
     }
   }
 
-  // Rolling cobalt-resin ocean waves & whitecap foam filling lower bottle floor (x=17..82, y=21..31)
-  for (let x = 17; x <= 82; x += 1) {
-    const swell = Math.round(2 * Math.sin(x * 0.24));
-    for (let dz = -18; dz <= 18; dz += 1) {
-      const topY = 29 + swell + (Math.abs(dz) > 12 ? -2 : 0);
-      for (let y = 20; y <= topY; y += 1) {
-        if ((y - 40) ** 2 + dz * dz <= 395) {
-          const fn = y === topY && (x + dz) % 5 === 0 ? waveFoam : resinSea;
-          g.set(x, y, 37 + dz, fn(x, y, 37 + dz));
-        }
-      }
-    }
+  // 4. Rolling cobalt-resin ocean bed & whitecap wave crests inside lower bottle (x = 8..53, y = 14..19)
+  g.box(8, 14, 10, 53, 17, 27, resinSea);
+  for (let bx = 5; bx <= 25; bx += 1) {
+    const isCrest = bx % 4 === 0;
+    g.box(
+      bx * 2,
+      18,
+      10,
+      bx * 2 + 1,
+      19,
+      27,
+      isCrest ? waveFoam : resinSea
+    );
   }
 
-  // Miniature three-masted ocean galleon sailing inside the bottle (x=27..76, cz=37)
-  for (let x = 28; x <= 72; x += 1) {
-    const sheer = x < 35 ? (35 - x) * 0.5 : x > 66 ? (x - 66) * 0.4 : 0;
-    const halfW = Math.max(2, Math.round(6 * Math.sin(((x - 26) / 48) * Math.PI)));
-    g.box(x, 29, 37 - halfW, x, Math.round(35 + sheer), 37 + halfW, hullMahogany);
-  }
-  // Bowsprit jutting forward (+X) toward bottle neck
-  strand(g, [[70, 35, 37], [82, 40, 37]], oak, 1.0);
-  // Three tall masts, square billowing white sails, golden masthead pennants & rigging lines
+  // 5. Miniature three-masted mahogany galleon sailing inside the bottle (x = 14..49, z = 16..21)
+  g.box(16, 18, 16, 47, 23, 21, hullMahogany);
+  g.box(14, 20, 16, 19, 25, 21, hullMahogany);
+  g.box(44, 20, 16, 49, 25, 21, hullMahogany);
+  g.box(18, 22, 16, 45, 23, 21, oak);
+  // Bowsprit welded to bow forecastle (x = 48..55, y = 24..25)
+  g.box(48, 24, zC0, 55, 25, zC1, oak);
+
+  // Three tall masts with lower main course, upper topsails & crimson masthead pennants
   const masts = [
-    [38, 53, 5],
-    [51, 57, 6],
-    [63, 52, 5],
+    { x0: 20, topY: 35, halfZPairs: 2 },
+    { x0: 30, topY: 37, halfZPairs: 2 },
+    { x0: 40, topY: 35, halfZPairs: 2 },
   ];
-  for (const [mx, topY, sailW] of masts) {
-    strand(g, [[mx, 34, 37], [mx, topY, 37]], darkOak, 0.9);
-    // Lower main course & upper topsail
-    for (const [sy0, sy1] of [[37, 43], [45, topY - 2]]) {
-      for (let y = sy0; y <= sy1; y += 1) {
-        const billow = Math.round(1.8 * Math.sin(((y - sy0) / Math.max(1, sy1 - sy0)) * Math.PI));
-        g.box(mx + billow, y, 37 - sailW, mx + 1 + billow, y, 37 + sailW, sailCream);
-      }
-    }
-    g.set(mx, topY + 1, 37, waxRed);
+  for (const m of masts) {
+    g.box(m.x0, 22, zC0, m.x0 + 1, m.topY, zC1, darkOak);
+    g.box(
+      m.x0 + 2,
+      26,
+      zC0 - m.halfZPairs * 2,
+      m.x0 + 3,
+      29,
+      zC1 + m.halfZPairs * 2,
+      sailCream
+    );
+    g.box(m.x0, 26, zC0, m.x0 + 3, 29, zC1, sailCream);
+    g.box(
+      m.x0 + 2,
+      32,
+      zC0 - (m.halfZPairs - 1) * 2,
+      m.x0 + 3,
+      m.topY - 1,
+      zC1 + (m.halfZPairs - 1) * 2,
+      sailCream
+    );
+    g.box(m.x0, 32, zC0, m.x0 + 3, m.topY - 1, zC1, sailCream);
+    g.box(m.x0 - 2, m.topY, zC0, m.x0 + 1, m.topY + 1, zC1, waxRed);
   }
-  strand(g, [[38, 52, 37], [51, 56, 37], [63, 51, 37], [81, 40, 37]], sailCream, 0);
 
   return finish(id, g, ctx);
 }
@@ -1713,13 +1842,13 @@ function buildWalnutCrankGrinder(id, ctx) {
 
 export const PART1_COLLECTIBLE_SCULPT_SPECS = Object.freeze({
   c11_col_brass_celestial_armillary: Object.freeze({
-    vs: 0.0058,
-    span: [69, 111, 70],
+    vs: 0.0078,
+    span: [54, 84, 54],
     build: buildBrassCelestialArmillary,
   }),
   c11_col_dualsand_hourglass_timer: Object.freeze({
-    vs: 0.0055,
-    span: [74, 103, 50],
+    vs: 0.0078,
+    span: [52, 74, 34],
     build: buildDualsandHourglassTimer,
   }),
   c11_col_bluewhite_floral_meiping: Object.freeze({
@@ -1738,8 +1867,8 @@ export const PART1_COLLECTIBLE_SCULPT_SPECS = Object.freeze({
     build: buildAmberButterflyFrame,
   }),
   c11_col_miniature_ship_bottle: Object.freeze({
-    vs: 0.0056,
-    span: [96, 63, 47],
+    vs: 0.0078,
+    span: [66, 42, 30],
     build: buildMiniatureShipBottle,
   }),
   c11_col_obsidian_winged_lion: Object.freeze({

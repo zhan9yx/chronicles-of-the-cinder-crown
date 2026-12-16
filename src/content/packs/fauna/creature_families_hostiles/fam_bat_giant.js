@@ -1,0 +1,1014 @@
+/**
+ * @file src/content/packs/fauna/creature_families_hostiles/fam_bat_giant.js
+ * Session 5 Priority 2 Hostile Creature Families - Seat 7 (Cavern Echo Giant Bat).
+ *
+ * Implements the V3.2 Mastercraft articulated avian_winged model for the hostile
+ * giant bat family (`giant_bat` / `giant_bat`), covering all 4 structural looks:
+ * ranks `['adult', 'young']` x forms `['base', 'long_ear']` x regional `[null]`.
+ *
+ * Key anatomical highlights:
+ * - 4-fold articulated chiropteran wings (`shoulder -> inner -> wrist -> tip`) per side
+ *   with humerus, radius/ulna forearm, curved ivory hooked thumb claw (pollex), and
+ *   4 radiating elongated finger spars (Digits II, III, IV, V) framing concave scalloped
+ *   patagium membrane arcs (strictly no 2-fold flat boards).
+ * - Vaulted oral cavity sculpted via `oralSculpt` passing `oralCavityIntegrityAudit`
+ *   (sealed pharynx, arched palate, tongue ridge, sharp canines, articulated jaw).
+ * - Grounded hooked hind roosting claws (`minY = 0`, `footGap = 0`).
+ * - Genuine 3D structural morphs: `long_ear` (dramatically elongated acoustic sonar
+ *   pinnae with raised inner tragus ridges and notched helix margins) and `young`
+ *   (leaner juvenile silhouette, softer smoky-grey fur mantle, ~1.49m wingspan).
+ */
+
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+const ASSET_ID = 'cfam_bat_echo_giant';
+const ASSET_NAME_ZH = '回声巨蝠';
+const ASSET_NAME_EN = 'Cavern Echo Giant Bat';
+const ASSET_LORE_ZH =
+  '成群倒挂在洞窟、幽暗岩廊与断崖穹顶的大型夜行翼兽，黄昏成批出洞并靠叶鼻与宽大耳廓发射尖啸回声在漆黑岩道俯冲袭扰，利齿与带钩翼爪极具威胁，畏强光与金属巨响。';
+
+const VOXEL_SIZE_METERS = 0.016;
+
+/* ==========================================================================
+ * DIRECTIONAL MICRO-VOXEL SURFACE PALETTES & ORAL TISSUE CONSTANTS
+ * ========================================================================== */
+
+const PALETTES = Object.freeze({
+  adult: Object.freeze({
+    dorsalFur: paint('fur', 0x26222a),
+    mantleFur: paint('fur', 0x482c2d),
+    keelFur: paint('fur', 0x5c3633),
+    bellyFur: paint('fur', 0x3b262a),
+    snoutFur: paint('fur', 0x2f252e),
+    patagiumMain: paint('silk', 0x3c2129),
+    patagiumRib: paint('silk', 0x4f2e37),
+    patagiumEdge: paint('silk', 0x27151b),
+    sparBone: paint('timber', 0x3d2a2d),
+    earOuter: paint('fur', 0x2c232d),
+    earInner: paint('glaze', 0x7c5765),
+    earRidge: paint('glaze', 0x62414f),
+    noseLeaf: paint('glaze', 0x724e5b),
+    noseCrest: paint('glaze', 0x8b6270),
+    clawIvory: paint('plaster', 0xdfd2ba),
+    clawDark: paint('ashlar', 0x493b39),
+    eyeAmber: 0xd98a2b,
+    eyePupil: 0x161216,
+    gum: 0x5c202e,
+    palate: 0x843344,
+    tongue: 0xd46070,
+    fangIvory: 0xf4e4c2,
+  }),
+  young: Object.freeze({
+    dorsalFur: paint('fur', 0x484a54),
+    mantleFur: paint('fur', 0x656470),
+    keelFur: paint('fur', 0x7b7986),
+    bellyFur: paint('fur', 0x5c5b67),
+    snoutFur: paint('fur', 0x4d4b57),
+    patagiumMain: paint('silk', 0x473545),
+    patagiumRib: paint('silk', 0x5a4356),
+    patagiumEdge: paint('silk', 0x342634),
+    sparBone: paint('timber', 0x4b3f4a),
+    earOuter: paint('fur', 0x4a4954),
+    earInner: paint('glaze', 0x8d7282),
+    earRidge: paint('glaze', 0x725968),
+    noseLeaf: paint('glaze', 0x826776),
+    noseCrest: paint('glaze', 0x997c8c),
+    clawIvory: paint('plaster', 0xe2d9c8),
+    clawDark: paint('ashlar', 0x565058),
+    eyeAmber: 0xe39e3c,
+    eyePupil: 0x18151b,
+    gum: 0x5c202e,
+    palate: 0x843344,
+    tongue: 0xd46070,
+    fangIvory: 0xf4e4c2,
+  }),
+});
+
+/* ==========================================================================
+ * FAMILY CATALOG CONTRACT, MOTION DNA & VARIANT MATRIX
+ * ========================================================================== */
+
+export const CREATURE_FAMILY = Object.freeze({
+  version: 1,
+  id: 'giant_bat',
+  ranks: Object.freeze(['adult', 'young']),
+  forms: Object.freeze(['base', 'long_ear']),
+});
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 2.35,
+  sway: 0.055,
+  lateral: 0.015,
+  counter: 0.045,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.44,
+  wingLag: 0.58,
+  tailLag: 0.62,
+  crestLag: 0.28,
+  breathHz: 0.52,
+  breath: 0.008,
+  curiosity: 0.16,
+  windup: 0.36,
+  strike: 0.17,
+  recovery: 0.42,
+});
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'hit_flinch',
+  'death',
+  'fly_flap',
+  'sleep',
+  'takeoff',
+  'fly_glide',
+  'attack',
+  'special',
+  'attack_bite',
+  'land',
+  'roar',
+  'stagger',
+  'walk',
+  'run',
+]);
+
+export const DEFAULT_LOOK = Object.freeze({
+  familyId: 'giant_bat',
+  rank: 'adult',
+  specialty: null,
+  form: 'base',
+  regional: null,
+});
+
+export const VARIANT_MATRIX = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  familyId: 'giant_bat',
+  speciesId: 'giant_bat',
+  assetId: ASSET_ID,
+  coveredCount: 4,
+  looks: Object.freeze([
+    Object.freeze({
+      key: 'giant_bat_adult_base',
+      id: 'giant_bat_adult_base',
+      look: DEFAULT_LOOK,
+      summaryZh: '成年普通回声巨蝠：约2.10m宽阔四折蝠翼、深炭棕龙骨胸肌、标准阔杯耳廓与叶鼻獠牙',
+    }),
+    Object.freeze({
+      key: 'giant_bat_adult_long_ear',
+      id: 'giant_bat_adult_long_ear',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'adult',
+        specialty: null,
+        form: 'long_ear',
+        regional: null,
+      }),
+      summaryZh: '成年长耳回声巨蝠：大幅拉长的深杯状声呐长耳，具高耸内耳屏脊与三段缺刻耳轮',
+    }),
+    Object.freeze({
+      key: 'giant_bat_young_base',
+      id: 'giant_bat_young_base',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'young',
+        specialty: null,
+        form: 'base',
+        regional: null,
+      }),
+      summaryZh: '幼年普通回声巨蝠：约1.49m收窄翼展、纤瘦幼体躯干与柔和烟灰毛披肩',
+    }),
+    Object.freeze({
+      key: 'giant_bat_young_long_ear',
+      id: 'giant_bat_young_long_ear',
+      look: Object.freeze({
+        familyId: 'giant_bat',
+        rank: 'young',
+        specialty: null,
+        form: 'long_ear',
+        regional: null,
+      }),
+      summaryZh: '幼年长耳回声巨蝠：纤瘦烟灰幼体配修长深杯声呐耳廓、隆起内耳屏脊与缺刻耳轮',
+    }),
+  ]),
+});
+
+/* ==========================================================================
+ * MORPH RESOLUTION & AXIAL BODY LOFT
+ * ========================================================================== */
+
+function resolveBatMorph(ctx = {}) {
+  const look = ctx.look ?? DEFAULT_LOOK;
+  const young = look.rank === 'young';
+  const longEar = look.form === 'long_ear';
+  return {
+    young,
+    longEar,
+    pal: young ? PALETTES.young : PALETTES.adult,
+    // Adult wingspan ~2.10m (half-span 64 voxels), Young wingspan ~1.49m (half-span 44 voxels)
+    wingCuts: young ? [9, 18, 28, 37, 44] : [10, 22, 36, 51, 64],
+    yOff: young ? -2 : 0,
+    tipZ: young ? 52 : 54,
+    tailEndZ: young ? -30 : -34,
+  };
+}
+
+function buildBatSections({ young, yOff, tipZ, tailEndZ }) {
+  const bw = young ? 0.84 : 1.0;
+  const bh = young ? 0.86 : 1.0;
+  const hw = young ? 0.94 : 1.0;
+  const hh = young ? 0.96 : 1.0;
+  const y = (v) => v + yOff;
+  const tailMidZ = Math.round((tailEndZ - 16) * 0.5);
+
+  return axialProfile([
+    [tailEndZ, y(17.5), 1.8 * bw, 1.8 * bh],
+    [tailMidZ, y(20.5), 3.6 * bw, 3.2 * bh],
+    [-16, y(24.0), 6.8 * bw, 5.8 * bh],
+    [-10, y(26.5), 8.8 * bw, 7.6 * bh],
+    [-2, y(29.0), 9.5 * bw, 8.6 * bh],
+    [6, y(33.2), 12.2 * bw, 11.6 * bh],
+    [14, y(36.0), 12.8 * bw, 12.2 * bh],
+    [20, y(38.2), 10.4 * bw, 9.8 * bh],
+    [26, y(42.0), 8.2 * hw, 7.6 * hh],
+    [30, y(45.2), 8.4 * hw, 8.0 * hh],
+    [35, y(47.2), 10.4 * hw, 9.6 * hh],
+    [40, y(47.2), 10.0 * hw, 9.0 * hh],
+    [46, y(46.6), 8.2 * hw, 7.4 * hh],
+    [tipZ, y(46.2), 5.4 * hw, 5.0 * hh],
+  ]);
+}
+
+function makeBodyShader(pal) {
+  return function shadeBody(x, y, z, v, u) {
+    const ax = Math.abs(u);
+    // Tail uropatagium spine
+    if (z < -15) {
+      return v > 0.25 ? pal.dorsalFur(x, y, z) : pal.patagiumMain(x, y, z);
+    }
+    // Head & snout mask
+    if (z >= 30) {
+      if (v > 0.32) return pal.dorsalFur(x, y, z);
+      if (v < -0.25) return pal.bellyFur(x, y, z);
+      return pal.snoutFur(x, y, z);
+    }
+    // Neck ruff & muscular pectoral keel chest
+    if (z >= 4 && z <= 25 && v < -0.1 && ax < 0.68) {
+      return pal.keelFur(x, y, z);
+    }
+    if (z >= 10 && z <= 29 && v > -0.15 && v < 0.45) {
+      return pal.mantleFur(x, y, z);
+    }
+    if (v > 0.35) return pal.dorsalFur(x, y, z);
+    if (v < -0.3) return pal.bellyFur(x, y, z);
+    return pal.mantleFur(x, y, z);
+  };
+}
+
+/* ==========================================================================
+ * 4-FOLD CHIROPTERAN WING SCULPTOR (4 RADIATING PHALANGES + SCALLOPED ARCS)
+ * ========================================================================== */
+
+function sculptChiropteranWing(part, s, side, morph) {
+  const { pal, wingCuts, young, yOff } = morph;
+  const names = ['shoulder', 'inner', 'wrist', 'tip'];
+  const uStartAll = wingCuts[0];
+  const uEndAll = wingCuts[4];
+  const spanTotal = uEndAll - uStartAll;
+  const baseY = 38 + yOff;
+  const baseZ = 12;
+
+  // Smooth elevated leading-edge arch peaking at carpal wrist, sweeping to pointed tip
+  const ridge = (u) => {
+    const t = Math.max(0, Math.min(1, (u - uStartAll) / spanTotal));
+    const arch = Math.sin(t * Math.PI * 0.78);
+    return baseY + Math.round((young ? 8.5 : 11.5) * arch - 2.0 * t);
+  };
+
+  // Leading-edge Z sweeps forward to wrist (propatagium) then sweeps back to wingtip
+  const edge = (u) => {
+    const t = Math.max(0, Math.min(1, (u - uStartAll) / spanTotal));
+    return baseZ + Math.round((young ? 7 : 10) * Math.sin(t * Math.PI * 0.85) - (young ? 4 : 6) * t * t);
+  };
+
+  // Trailing-edge chord with deep concave chiropteran patagium scallops between finger spars
+  const chordAt = (u, foldIdx, along) => {
+    const t = Math.max(0, Math.min(1, (u - uStartAll) / spanTotal));
+    const maxChord = young ? 23 : 32;
+    const baseEnvelope =
+      foldIdx === 0
+        ? (young ? 15 : 20) + along * (young ? 5 : 8)
+        : foldIdx === 1
+          ? (young ? 20 : 28) + along * (young ? 3 : 4)
+          : foldIdx === 2
+            ? maxChord * (1 - 0.38 * along)
+            : maxChord * 0.62 * (1 - 0.82 * along);
+
+    // Concave chiropteran scallop bays between Digit V, IV, III, II
+    let scallopDepth = 0;
+    if (foldIdx === 0) {
+      scallopDepth = (young ? 2.5 : 3.5) * Math.sin(Math.PI * along);
+    } else if (foldIdx === 1) {
+      // Plagiopatagium deep concave trailing bay
+      scallopDepth = (young ? 5.0 : 7.0) * Math.sin(Math.PI * along);
+    } else if (foldIdx === 2) {
+      // Twin dactylopatagium bays separated by Digit IV spar at along = 0.5
+      scallopDepth = (young ? 4.5 : 6.5) * Math.abs(Math.sin(2 * Math.PI * along));
+    } else {
+      // Wingtip concave scallop between Digit III and Digit II tip
+      scallopDepth = (young ? 3.5 : 5.0) * Math.sin(Math.PI * along);
+    }
+    return Math.max(4, Math.floor(baseEnvelope - scallopDepth * (1 - 0.25 * t)));
+  };
+
+  const bonePrefix = `wing_${side}_`;
+
+  for (let i = 0; i < 4; i++) {
+    const start = wingCuts[i];
+    const end = wingCuts[i + 1];
+    const parent = i === 0 ? 'torso' : bonePrefix + names[i - 1];
+    const pivot = [s * start, ridge(start), edge(start)];
+
+    // Compute tight per-bone AABB covering overlap collar, spars, thumb claw, and cambered membrane
+    const uLo = start - 2;
+    const uHi = end + 1;
+    const xLo = s < 0 ? -uHi - 2 : uLo - 2;
+    const xHi = s < 0 ? -uLo + 2 : uHi + 2;
+    const yLo = baseY - (young ? 14 : 18);
+    const yHi = baseY + (young ? 18 : 24);
+    const zLo = baseZ - (young ? 28 : 36);
+    const zHi = baseZ + (young ? 18 : 24);
+
+    part(bonePrefix + names[i], parent, pivot, [xLo, yLo, zLo], [xHi, yHi, zHi], ({ point, rod }) => {
+      // 1. Cambered 3D patagium membrane with scalloped concave trailing edge (2-voxel solid shell)
+      for (let u = start - 1; u <= end; u++) {
+        const along = Math.max(0, Math.min(1, (u - start) / Math.max(1, end - start)));
+        const chord = chordAt(u, i, along);
+        const top = ridge(u);
+        const front = edge(u);
+        const camber = Math.max(0.15, Math.sin(Math.PI * along));
+        let prevY = top;
+        for (let z = 0; z <= chord; z++) {
+          const zFrac = z / Math.max(1, chord);
+          const droop = camber * (3.5 * zFrac + 2.2 * Math.sin(Math.PI * zFrac));
+          const nextY = Math.round(top - droop);
+          const isLead = z < 3;
+          const isTrail = z >= chord - 2;
+          const isVein = (u + z) % 5 === 0 && z > 3 && z < chord - 3;
+          const tintFn = isLead || isTrail ? pal.patagiumEdge : isVein ? pal.patagiumRib : pal.patagiumMain;
+          const yMin = Math.min(prevY, nextY) - 1;
+          const yMax = Math.max(prevY, nextY);
+          for (let yy = yMin; yy <= yMax; yy++) {
+            point(s * u, yy, front - z, tintFn(s * u, yy, front - z));
+          }
+          prevY = nextY;
+        }
+      }
+
+      // 2. Leading-edge skeletal spar (Humerus -> Radius/Ulna -> Metacarpal -> Digit II)
+      const rLeadStart = i === 0 ? 3.0 : i === 1 ? 2.6 : i === 2 ? 2.3 : 1.9;
+      const rLeadEnd = i === 0 ? 2.6 : i === 1 ? 2.4 : i === 2 ? 2.0 : 1.2;
+      const colSpar = (x, y, z) => (i === 0 ? pal.dorsalFur(x, y, z) : pal.sparBone(x, y, z));
+      rod(
+        [
+          [s * (start - 2), ridge(Math.max(uStartAll, start - 2)), edge(Math.max(uStartAll, start - 2)), rLeadStart],
+          [s * start, ridge(start), edge(start), rLeadStart],
+          [s * end, ridge(end), edge(end), rLeadEnd],
+        ],
+        colSpar
+      );
+
+      // 3. Radiating chiropteran finger phalanges (Digits V, IV, III, II) + Hooked Thumb Claw
+      if (i === 0) {
+        // Muscular deltoid-humerus shoulder boss embedding cleanly into torso
+        rod(
+          [
+            [s * (start - 2), ridge(start) - 1, edge(start) - 1, 3.6],
+            [s * (start + 3), ridge(start + 3), edge(start + 3), 2.8],
+          ],
+          pal.dorsalFur
+        );
+      } else if (i === 1) {
+        // Forearm extensor spar + proximal trailing spar + Hooked Thumb Claw (pollex) at carpal wrist
+        const wristU = end;
+        const wy = ridge(wristU);
+        const wz = edge(wristU);
+        const cEnd = chordAt(wristU, 1, 1);
+        rod(
+          [
+            [s * start, ridge(start), edge(start), 2.0],
+            [s * (start + 3), ridge(start) - 2, edge(start) - chordAt(start, 1, 0) + 2, 1.3],
+          ],
+          pal.sparBone
+        );
+        // Hooked ivory thumb claw jutting forward-upward from carpal knuckle
+        rod(
+          [
+            [s * (wristU - 1), wy + 1, wz + 1, 1.8],
+            [s * wristU, wy + 5, wz + 4, 1.3],
+            [s * (wristU + 1), wy + 7, wz + 7, 0.9],
+          ],
+          pal.clawIvory
+        );
+        // Proximal anchor of Digit V at wrist boundary
+        rod(
+          [
+            [s * wristU, wy, wz, 2.0],
+            [s * (wristU - 1), wy - 2, wz - Math.floor(cEnd * 0.45), 1.3],
+          ],
+          pal.sparBone
+        );
+      } else if (i === 2) {
+        // Carpal wrist fans out 3 distinct elongated finger spars (Digit V, Digit IV, Digit III)
+        const wy = ridge(start);
+        const wz = edge(start);
+        const midU = Math.round((start + end) * 0.5);
+        const cStart = chordAt(start, 2, 0);
+        const cMid = chordAt(midU, 2, 0.5);
+        const cEnd = chordAt(end, 2, 1);
+        // Digit V: sweeps straight back along proximal trailing boundary
+        rod(
+          [
+            [s * start, wy, wz, 2.0],
+            [s * (start + 2), wy - 2, wz - cStart + 2, 1.2],
+          ],
+          pal.sparBone
+        );
+        // Digit IV: sweeps diagonally back-outward to central trailing scallop peak
+        rod(
+          [
+            [s * start, wy, wz, 1.9],
+            [s * midU, ridge(midU) - 2, edge(midU) - cMid + 1, 1.2],
+          ],
+          pal.sparBone
+        );
+        // Digit III: sweeps out-and-back to distal wrist scallop peak
+        rod(
+          [
+            [s * start, wy, wz, 1.9],
+            [s * end, ridge(end) - 2, edge(end) - cEnd + 1, 1.2],
+          ],
+          pal.sparBone
+        );
+      } else if (i === 3) {
+        // Wingtip: Digit III distal phalanx + Digit II pointed wingtip spar
+        const wy = ridge(start);
+        const wz = edge(start);
+        const cStart = chordAt(start, 3, 0);
+        const midU = Math.round((start + end) * 0.55);
+        const cMid = chordAt(midU, 3, 0.55);
+        rod(
+          [
+            [s * start, wy, wz, 1.8],
+            [s * (start + 2), wy - 2, wz - cStart + 2, 1.1],
+          ],
+          pal.sparBone
+        );
+        rod(
+          [
+            [s * start, wy, wz, 1.6],
+            [s * midU, ridge(midU) - 1, edge(midU) - cMid + 1, 1.0],
+          ],
+          pal.sparBone
+        );
+      }
+    });
+  }
+}
+
+/* ==========================================================================
+ * ACOUSTIC ECHOLOCATION PINNAE (BASE VS. LONG_EAR STRUCTURAL VARIANT)
+ * ========================================================================== */
+
+function sculptEcholocationEar(part, s, side, morph) {
+  const { pal, longEar, young, yOff } = morph;
+  const earX = young ? 6 : 7;
+  const earY = 52 + yOff;
+  const earZ = 36;
+  const height = longEar ? (young ? 22 : 26) : young ? 12 : 14;
+  const maxWidth = longEar ? (young ? 6.5 : 7.5) : young ? 5.0 : 6.0;
+  const tiltOut = longEar ? 7.5 : 4.5;
+  const tiltFwd = longEar ? 3.5 : 1.5;
+
+  const pivot = [s * earX, earY, earZ];
+  const xLo = s < 0 ? -earX - Math.ceil(tiltOut + maxWidth) - 4 : earX - 5;
+  const xHi = s < 0 ? -earX + 5 : earX + Math.ceil(tiltOut + maxWidth) + 4;
+  const yLo = earY - 5;
+  const yHi = earY + height + 3;
+  const zLo = earZ - 6;
+  const zHi = earZ + Math.ceil(tiltFwd) + 6;
+
+  part(`ear_${side}`, 'head', pivot, [xLo, yLo, zLo], [xHi, yHi, zHi], ({ point, rod }) => {
+    // Solid cartilage root embedded into cranium for gap-free LOD0/LOD1 articulation
+    rod(
+      [
+        [s * (earX - 2), earY - 2, earZ, 3.0],
+        [s * earX, earY + 1, earZ, 2.8],
+      ],
+      pal.earOuter
+    );
+
+    // Deeply cupped parabolic pinna bowl with transverse acoustic ridges
+    for (let dy = 0; dy <= height; dy++) {
+      const t = dy / height;
+      const halfW = Math.max(1, Math.round(maxWidth * Math.sin(Math.max(0.18, Math.pow(t, 0.72) * Math.PI * 0.92))));
+
+      // Notched helix margins on `long_ear` (3 acoustic serrations along outer rim)
+      const notchHit =
+        longEar &&
+        ((dy >= Math.round(height * 0.28) && dy <= Math.round(height * 0.34)) ||
+          (dy >= Math.round(height * 0.54) && dy <= Math.round(height * 0.6)) ||
+          (dy >= Math.round(height * 0.76) && dy <= Math.round(height * 0.81)));
+
+      const cx = s * (earX + Math.round(t * tiltOut));
+      const cz = earZ + Math.round(t * tiltFwd);
+      const isBaffle = dy % 3 === 0 && dy > 2 && dy < height - 2;
+
+      for (let w = -halfW; w <= halfW; w++) {
+        // Carve helix notch strictly on the outer lateral edge
+        const isOuterEdge = s < 0 ? w <= -halfW + 1 : w >= halfW - 1;
+        if (notchHit && isOuterEdge && halfW >= 3) continue;
+
+        const normW = Math.abs(w) / Math.max(1, halfW);
+        // Parabolic forward cupping: rims curve forward (+Z), center dish recesses (-Z)
+        const cupZ = Math.round(normW * normW * (longEar ? 3.2 : 2.2));
+        const px = cx + w;
+        const py = earY + dy;
+        const pz = cz + cupZ;
+
+        // Back furred shell (2 voxels thick for LOD1 survival)
+        point(px, py, pz - 2, pal.earOuter(px, py, pz - 2));
+        point(px, py, pz - 1, pal.earOuter(px, py, pz - 1));
+        // Inner acoustic cartilage bowl + transverse sonar baffle ribs
+        if (normW < 0.88) {
+          const innerFn = isBaffle ? pal.earRidge : pal.earInner;
+          point(px, py, pz, innerFn(px, py, pz));
+        } else {
+          // Dark furred helix rim
+          point(px, py, pz, pal.earOuter(px, py, pz));
+        }
+      }
+    }
+
+    // Raised inner tragus acoustic flap (tall & prominent on `long_ear`, compact on `base`)
+    const tragusH = longEar ? Math.round(height * 0.52) : Math.round(height * 0.32);
+    const tx0 = s * (earX + 1);
+    rod(
+      [
+        [tx0, earY + 1, earZ + 1, 1.3],
+        [tx0 + s * (longEar ? 2 : 1), earY + tragusH, earZ + (longEar ? 3 : 2), 0.9],
+      ],
+      pal.noseCrest
+    );
+  });
+}
+
+/* ==========================================================================
+ * GROUNDED HIND ROOSTING LEGS & HOOKED CLAWS (minY = 0, footGap = 0)
+ * ========================================================================== */
+
+function sculptHindLeg(part, s, side, morph) {
+  const { pal, young, yOff } = morph;
+  const hipX = young ? 6 : 7;
+  const kneeX = young ? 8 : 9;
+  const ankleX = young ? 7 : 8;
+  const hip = [s * hipX, 24 + yOff, -8];
+  const knee = [s * kneeX, 13 + Math.round(yOff * 0.5), -12];
+  const ankle = [s * ankleX, 5, -9];
+
+  const xLo = s < 0 ? -ankleX - 9 : 1;
+  const xHi = s < 0 ? -1 : ankleX + 9;
+
+  part(`leg_B${side}_upper`, 'pelvis', hip, [xLo, 9, -20], [xHi, 30, 0], ({ rod }) => {
+    rod(
+      [
+        [s * (hipX - 2), hip[1] + 2, hip[2] + 1, 3.8],
+        [...hip, 3.4],
+        [...knee, 2.8],
+      ],
+      pal.dorsalFur
+    );
+  });
+
+  part(`leg_B${side}_lower`, `leg_B${side}_upper`, knee, [xLo, 2, -18], [xHi, 18, -2], ({ rod }) => {
+    rod(
+      [
+        [...knee, 2.8],
+        [...ankle, 2.3],
+      ],
+      pal.bellyFur
+    );
+  });
+
+  part(`paw_B${side}`, `leg_B${side}_lower`, ankle, [xLo, 0, -16], [xHi, 9, 4], ({ rod, point }) => {
+    // Ankle tarsus hub overlapping lower shin cleanly
+    rod(
+      [
+        [...ankle, 2.4],
+        [s * ankleX, 2, ankle[2] + 3, 2.5],
+      ],
+      pal.clawDark
+    );
+    // 4 splayed hooked ivory roosting talons grounded strictly at y = 0
+    for (const dx of [-3, -1, 1, 3]) {
+      const tx = s * ankleX + dx;
+      const tipX = s * ankleX + Math.round(dx * 1.4);
+      const tipZ = ankle[2] + 8 - Math.abs(dx);
+      rod(
+        [
+          [tx, 2, ankle[2] + 3, 1.3],
+          [tipX, 1, tipZ, 1.0],
+        ],
+        pal.clawIvory
+      );
+      // Flat grounded claw tip at y = 0 ensuring minY = 0 & footGap = 0
+      point(tipX, 0, tipZ, pal.clawIvory(tipX, 0, tipZ));
+      point(tipX, 0, tipZ - 1, pal.clawIvory(tipX, 0, tipZ - 1));
+    }
+    // Rear hallux balancing spur grounded at y = 0
+    rod(
+      [
+        [s * ankleX, 2, ankle[2], 1.2],
+        [s * ankleX, 1, ankle[2] - 4, 1.0],
+      ],
+      pal.clawIvory
+    );
+    point(s * ankleX, 0, ankle[2] - 4, pal.clawIvory(s * ankleX, 0, ankle[2] - 4));
+  });
+}
+
+/* ==========================================================================
+ * MASTER RIG BUILDER
+ * ========================================================================== */
+
+export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
+  const morph = resolveBatMorph(ctx);
+  const { pal, young, yOff, tipZ, tailEndZ } = morph;
+  const sections = buildBatSections(morph);
+  const shadeBody = makeBodyShader(pal);
+
+  const hingeY = 44 + yOff;
+  const hinge = [0, hingeY, 35];
+  const mouth = oralSculpt(sections, {
+    hinge,
+    lip: () => hingeY + 2,
+    tip: tipZ,
+    baleen: false,
+    skin: shadeBody,
+    gum: pal.gum,
+    palate: pal.palate,
+    tongue: pal.tongue,
+  });
+
+  const r = rig(id, VOXEL_SIZE_METERS, 'avian', ctx, {
+    oral: mouth.meta,
+    lodStep: 2,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+  });
+
+  const part = sculptor(r);
+  const tailMidZ = Math.round((tailEndZ - 16) * 0.5);
+
+  // Axial body chain: pelvis -> torso -> neck_0 & pelvis -> tail_0 -> tail_1
+  const axialChain = [
+    ['pelvis', 'root', -16, -1, -8],
+    ['torso', 'pelvis', 0, 20, 0],
+    ['neck_0', 'torso', 21, 30, 21],
+    ['tail_0', 'pelvis', tailMidZ, -17, -17],
+    ['tail_1', 'tail_0', tailEndZ, tailMidZ - 1, tailMidZ],
+  ];
+
+  for (const [name, parent, from, to, pivotZ] of axialChain) {
+    const isTail = name.startsWith('tail');
+    const bend = isTail ? 0.5 : name === 'torso' ? 0.28 : 0.44;
+    const plug = parent === 'root' ? null : loftSocketPlug(sections, pivotZ, isTail ? 1 : -1, bend, 3);
+    const zLo = Math.min(from, plug?.from ?? from) - 2;
+    const zHi = Math.max(to, plug?.to ?? to) + 2;
+    const [pivY] = sections(pivotZ);
+
+    part(name, parent, [0, Math.round(pivY), pivotZ], [-18, 10, zLo], [18, 58, zHi], ({ loft, rod, point }) => {
+      plug?.draw(loft, (x, y, z) => pal.bellyFur(x, y, z));
+      if (isTail) {
+        const [cy, w, h] = sections(pivotZ);
+        const rad = Math.max(2.2, Math.min(w, h) - 0.2);
+        rod(
+          [
+            [0, cy, pivotZ, rad],
+            [0, cy, pivotZ + 2, rad],
+          ],
+          pal.dorsalFur
+        );
+      }
+      loft(sections, from, to, shadeBody);
+
+      // Muscular sternum keel ridge on torso chest
+      if (name === 'torso') {
+        const [c6] = sections(8);
+        const [c16] = sections(16);
+        rod(
+          [
+            [0, c6 - (young ? 9 : 11), 8, young ? 3.2 : 4.0],
+            [0, c16 - (young ? 9.5 : 11.5), 16, young ? 2.8 : 3.6],
+          ],
+          pal.keelFur
+        );
+      }
+
+      // Chiropteran uropatagium tail membrane wings flanking caudal vertebrae
+      if (isTail) {
+        for (let z = from; z <= to; z++) {
+          const [cy, rx] = sections(z);
+          const flankW = Math.max(2, Math.round(rx + (name === 'tail_0' ? 4 : 2)));
+          for (const s of [-1, 1]) {
+            for (let dx = Math.floor(rx); dx <= flankW; dx++) {
+              const px = s * dx;
+              const py = Math.round(cy);
+              point(px, py, z, pal.patagiumMain(px, py, z));
+              point(px, py - 1, z, pal.patagiumEdge(px, py - 1, z));
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Head: chiropteran skull + vaulted oral palate + echolocation leaf-nose + fangs + eyes
+  const headPivotY = Math.round(sections(30)[0]);
+  part('head', 'neck_0', [0, headPivotY, 30], [-14, 34 + yOff, 22], [14, 66 + yOff, tipZ + 4], ({ loft, rod, point }) => {
+    loftSocketPlug(sections, 30, -1, 0.46, 3).draw(loft, (x, y, z) => pal.dorsalFur(x, y, z));
+    rod(
+      [
+        [0, headPivotY, 30, 5.6],
+        [0, headPivotY, 28, 5.2],
+      ],
+      pal.dorsalFur
+    );
+    loft(sections, 30, tipZ, mouth.upper);
+    mouth.dentition({ point }, true);
+
+    // Prominent curved upper vampire/chiropteran canines
+    const canineZ = tipZ - 4;
+    const [, cw] = sections(canineZ);
+    const fx = Math.max(2, Math.round(cw * 0.62));
+    for (const s of [-1, 1]) {
+      for (let i = 0; i <= 3; i++) {
+        point(s * fx, hingeY + 3 - i, canineZ, pal.fangIvory);
+        if (i < 2) point(s * fx, hingeY + 3 - i, canineZ + 1, pal.fangIvory);
+      }
+    }
+
+    // Sculpted echolocation horseshoe & upright spear leaf-nose on dorsal snout tip
+    const [tipCy] = sections(tipZ);
+    const leafY = Math.round(tipCy) + 2;
+    for (let dx = -3; dx <= 3; dx++) {
+      const h = 5 - Math.abs(dx);
+      for (let dy = 0; dy <= h; dy++) {
+        const isCrest = Math.abs(dx) <= 1 && dy >= 2;
+        const fn = isCrest ? pal.noseCrest : pal.noseLeaf;
+        point(dx, leafY + dy, tipZ, fn(dx, leafY + dy, tipZ));
+        if (Math.abs(dx) <= 2 && dy <= h - 1) {
+          point(dx, leafY + dy, tipZ + 1, fn(dx, leafY + dy, tipZ + 1));
+        }
+      }
+    }
+    // Twin dark nostrils flanking leaf-nose base
+    for (const s of [-1, 1]) {
+      point(s * 2, leafY, tipZ + 1, pal.eyePupil);
+    }
+
+    // Nocturnal amber eyes & furrowed brow ridges
+    const eyeZ = 43;
+    const [eyeCy, eyeRx] = sections(eyeZ);
+    const ex = Math.max(5, Math.round(eyeRx) - 1);
+    const ey = Math.round(eyeCy) + 3;
+    for (const s of [-1, 1]) {
+      point(s * ex, ey, eyeZ, pal.eyeAmber);
+      point(s * ex, ey, eyeZ + 1, pal.eyePupil);
+      point(s * (ex - 1), ey + 2, eyeZ, pal.dorsalFur(s * (ex - 1), ey + 2, eyeZ));
+      point(s * ex, ey + 2, eyeZ, pal.dorsalFur(s * ex, ey + 2, eyeZ));
+    }
+  });
+
+  // Articulated lower jaw: condyle + vaulted floor/tongue trough + lower canines
+  part('jaw', 'head', hinge, [-12, 34 + yOff, 29], [12, 52 + yOff, tipZ + 2], ({ loft, rod, point }) => {
+    mouth.condyle({ rod });
+    loft(sections, 35, tipZ, mouth.lower);
+    mouth.dentition({ point }, false);
+
+    // Lower canines interlocking just behind upper fangs
+    const canineZ = tipZ - 6;
+    const [, cw] = sections(canineZ);
+    const fx = Math.max(2, Math.round(cw * 0.56));
+    for (const s of [-1, 1]) {
+      for (let i = 0; i <= 2; i++) {
+        point(s * fx, hingeY - 1 + i, canineZ, pal.fangIvory);
+      }
+    }
+  });
+
+  // Bilateral echolocation pinnae (`base` vs `long_ear`), 4-fold chiropteran wings, and hind roosting legs
+  for (const [side, s] of [
+    ['L', -1],
+    ['R', 1],
+  ]) {
+    sculptEcholocationEar(part, s, side, morph);
+    sculptChiropteranWing(part, s, side, morph);
+    sculptHindLeg(part, s, side, morph);
+  }
+
+  return r.complete();
+}
+
+/* ==========================================================================
+ * FROZEN ASSET ENTRY DESCRIPTOR & EXPORTS
+ * ========================================================================== */
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -1.048, y: 0, z: -0.72 }),
+  max: Object.freeze({ x: 1.048, y: 1.072, z: 0.72 }),
+});
+
+const COLLIDERS = Object.freeze([
+  Object.freeze({
+    id: `col_${ASSET_ID}`,
+    kind: 'aabb',
+    layerMask: 4,
+    isTrigger: false,
+    ownerId: ASSET_ID,
+    floorId: 0,
+    revision: 1,
+    tag: 'monster_hitbox',
+    bounds: DEFAULT_BOUNDS,
+  }),
+]);
+
+const SOCKETS = Object.freeze([
+  Object.freeze({
+    socketId: 'mouth.bite',
+    parentBoneId: 'head',
+    position: Object.freeze({ x: 0, y: 0.0, z: 0.36 }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  }),
+  Object.freeze({
+    socketId: 'wing.L.wrist',
+    parentBoneId: 'wing_L_wrist',
+    position: Object.freeze({ x: 0, y: 0.06, z: 0.08 }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  }),
+  Object.freeze({
+    socketId: 'wing.R.wrist',
+    parentBoneId: 'wing_R_wrist',
+    position: Object.freeze({ x: 0, y: 0.06, z: 0.08 }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  }),
+]);
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  id: ASSET_ID,
+  name: ASSET_NAME_ZH,
+  nameEn: ASSET_NAME_EN,
+  lore: ASSET_LORE_ZH,
+  category: 'creature',
+  domain: 'fauna',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'creature',
+    'creature_family',
+    'giant_bat',
+    'avian_winged',
+    'cavern',
+    'dungeon',
+    'cliff',
+    'nocturnal',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: COLLIDERS,
+  budget: Object.freeze({
+    category: 'creature',
+    geometryMode: 'greedy_micro_voxel',
+    maxPrimitives: 160,
+    declaredPrimitives: 23,
+    maxVertices: 8000,
+    declaredVertices: 7200,
+    maxDrawCalls: 4,
+    declaredDrawCalls: 2,
+    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    usesSmoothPrimitives: false,
+    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
+  }),
+  iconRecipe: Object.freeze({
+    recipeId: `icon_${ASSET_ID}`,
+    assetId: ASSET_ID,
+    track: 'atlas',
+    projection: 'orthographic',
+    geometryId: `geo_${ASSET_ID}`,
+    azimuthDeg: 32,
+    elevationDeg: 22,
+    bakeResolutionPx: 256,
+    outputSizePx: 128,
+    cameraFramingRatio: 0.86,
+    safePaddingRatio: 0.08,
+    tintChannels: Object.freeze(['primary', 'secondary', 'fixed']),
+  }),
+  creatureFamily: CREATURE_FAMILY,
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'medium',
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    plainNamingVerified: true,
+    wingFoldCount: 4,
+    bodyProfile: Object.freeze({
+      raceId: ASSET_ID,
+      wingspanAdultMeters: 2.096,
+      wingspanYoungMeters: 1.488,
+      stature: 1.072,
+      footPlaneY: 0,
+    }),
+    sockets: SOCKETS,
+    colliders: COLLIDERS,
+    animateStates: Object.freeze(['idle', 'fly_flap', 'fly_glide', 'takeoff', 'land', 'attack_bite', 'sleep']),
+  }),
+  combatStats: Object.freeze({
+    level: 3,
+    maxHp: 34,
+    ac: 13,
+    speed: 12.0,
+    abilities: Object.freeze({ STR: 13, DEX: 16, CON: 12, INT: 3, WIS: 14, CHA: 6 }),
+    actions: Object.freeze(['echo_dive_bite', 'sonic_screech', 'wing_gust_rake']),
+    xpReward: 200,
+  }),
+  createInstance() {
+    const inst = new ArticulatedCreatureSculptBase({
+      id: ASSET_ENTRY.id,
+      name: ASSET_ENTRY.name,
+      nameEn: ASSET_ENTRY.nameEn,
+      lore: ASSET_ENTRY.lore,
+      tags: [...ASSET_ENTRY.tags],
+      icon: ASSET_ENTRY.iconRecipe.recipeId,
+      rigCategory: 'avian',
+      voxelSize: VOXEL_SIZE_METERS,
+      combatStats: {
+        ...ASSET_ENTRY.combatStats,
+        abilities: { ...ASSET_ENTRY.combatStats.abilities },
+        actions: [...ASSET_ENTRY.combatStats.actions],
+      },
+      buildRigFn(_materials, _voxelSize = VOXEL_SIZE_METERS, variantSeed = 0) {
+        const seededLook =
+          VARIANT_MATRIX.looks[Math.abs(Number(variantSeed) || 0) % VARIANT_MATRIX.looks.length].look;
+        return buildGiantBatRig(ASSET_ENTRY.id, { look: seededLook });
+      },
+      animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+        if (rigHandle && typeof rigHandle.animate === 'function') {
+          return rigHandle.animate(elapsed, animState);
+        }
+        return null;
+      },
+    });
+    inst.sizeTier = 'medium';
+    return inst;
+  },
+  buildVisual(ctx = {}) {
+    const handle = buildGiantBatRig(ASSET_ENTRY.id, ctx);
+    if (ctx.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+      const rawDispose = handle.dispose.bind(handle);
+      const cancel = ctx.scope.onDispose(rawDispose);
+      handle.dispose = () => {
+        cancel?.();
+        rawDispose();
+      };
+    }
+    return handle;
+  },
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

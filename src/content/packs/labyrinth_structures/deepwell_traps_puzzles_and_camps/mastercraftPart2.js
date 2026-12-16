@@ -83,6 +83,39 @@ const MAT = Object.freeze({
   stewBroth: paint('glaze', 0xb86828),
 });
 
+let ACTIVE_LOD12 = false;
+
+function propCoursePaint2(kind, hex, step = 8) {
+  const fn = paint(kind, hex);
+  return (x, y, z) => {
+    if (ACTIVE_LOD12) return hex;
+    return fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  };
+}
+
+const PMAT2 = Object.freeze({
+  bluestoneTile: propCoursePaint2('tile', 0x485565, 7),
+  bluestoneAshlar: propCoursePaint2('ashlar', 0x566475, 7),
+  graniteAshlar: propCoursePaint2('ashlar', 0x77756f, 7),
+  graniteTile: propCoursePaint2('tile', 0x65635d, 7),
+  limestoneWarm: propCoursePaint2('ashlar', 0x9b9280, 6),
+  darkOak: propCoursePaint2('timber', 0x523521, 6),
+  agedOak: propCoursePaint2('timber', 0x7d5333, 6),
+  walnutBeam: propCoursePaint2('timber', 0x492f1e, 6),
+  birchFrame: propCoursePaint2('timber', 0xb69060, 6),
+  leatherHide: propCoursePaint2('fur', 0x6a432a, 5),
+  darkIron: propCoursePaint2('metal', 0x2c313a, 6),
+  wroughtIron: propCoursePaint2('metal', 0x48505c, 6),
+  agedBronze: propCoursePaint2('metal', 0x8c6430, 6),
+  brightBrass: propCoursePaint2('metal', 0xd8a548, 6),
+  forgedCopper: propCoursePaint2('metal', 0xb96a3c, 6),
+  tomeCrimson: propCoursePaint2('silk', 0x8c2d2d, 5),
+  sapphireFacet: propCoursePaint2('glaze', 0x3b72d4, 5),
+  waterDeep: propCoursePaint2('glaze', 0x2d7ba8, 8),
+  waterFoam: propCoursePaint2('glaze', 0x79c6e8, 8),
+  glassPane: propCoursePaint2('glaze', 0xaedce8, 8),
+});
+
 /* ============================================================================
  * Shared Stepped Micro-Voxel Sculpting Helpers (Zero Smooth Tokens)
  * ========================================================================== */
@@ -288,107 +321,89 @@ function buildTribandConcentricDial(id, ctx) {
  * an overhead brass handwheel screw, front copper-banded sight gauges & copper float rods.
  */
 function buildDualLevelSluiceLock(id, ctx) {
+  ACTIVE_LOD12 = (ctx?.lodLevel ?? 0) >= 1;
+  try {
   const g = grid(136, 122, 94, 0.0074);
   const cx = 68;
   const cz = 47;
 
   // Heavy stepped bluestone hydraulic trough base (y = 0..14)
-  g.box(6, 0, 10, 130, 5, 84, MAT.bluestoneTile);
-  g.box(10, 6, 13, 126, 13, 81, MAT.bluestoneAshlar);
+  g.box(6, 0, 10, 130, 5, 84, PMAT2.bluestoneTile);
+  g.box(10, 6, 13, 126, 13, 81, PMAT2.bluestoneAshlar);
 
   // Outer masonry walls of the dual water basin (y = 14..56)
-  g.box(12, 14, 15, 124, 56, 22, MAT.bluestoneAshlar); // back wall
-  g.box(12, 14, 72, 124, 56, 79, MAT.bluestoneAshlar); // front wall
-  g.box(12, 14, 15, 20, 56, 79, MAT.bluestoneAshlar); // west wall
-  g.box(116, 14, 15, 124, 56, 79, MAT.bluestoneAshlar); // east wall
-  g.box(10, 55, 13, 126, 59, 81, MAT.graniteTile); // stone coping rim
-  g.clearBox(21, 14, 23, 115, 60, 71); // hollow interior chambers
+  g.box(12, 14, 15, 124, 56, 22, PMAT2.bluestoneAshlar);
+  g.box(12, 14, 72, 124, 56, 79, PMAT2.bluestoneAshlar);
+  g.box(12, 14, 15, 20, 56, 79, PMAT2.bluestoneAshlar);
+  g.box(116, 14, 15, 124, 56, 79, PMAT2.bluestoneAshlar);
+  g.box(10, 55, 13, 126, 59, 81, PMAT2.graniteTile);
+  g.clearBox(21, 14, 23, 115, 60, 71);
 
-  // Central stone-and-bronze sluice divider pier (x = cx - 5..cx + 5)
-  g.box(cx - 5, 14, 16, cx + 5, 62, 26, MAT.graniteAshlar);
-  g.box(cx - 5, 14, 68, cx + 5, 62, 78, MAT.graniteAshlar);
-  g.box(cx - 4, 14, 24, cx + 4, 22, 70, MAT.bluestoneTile); // bottom sill
-  // Vertical bronze sluice blade partially raised (leaving bottom equalization gap y = 23..29)
-  g.box(cx - 2, 29, 25, cx + 2, 68, 69, MAT.agedBronze);
-  for (let y = 32; y <= 64; y += 8) {
-    g.box(cx - 3, y, 27, cx + 3, y + 2, 67, MAT.darkIron);
+  // Central stone-and-bronze sluice divider pier
+  g.box(cx - 5, 14, 16, cx + 5, 62, 26, PMAT2.graniteAshlar);
+  g.box(cx - 5, 14, 68, cx + 5, 62, 78, PMAT2.graniteAshlar);
+  g.box(cx - 4, 14, 24, cx + 4, 22, 70, PMAT2.bluestoneTile);
+  g.box(cx - 2, 29, 25, cx + 2, 68, 69, PMAT2.agedBronze);
+  for (const y of [34, 48, 62]) {
+    g.box(cx - 3, y, 27, cx + 3, y + 2, 67, PMAT2.darkIron);
   }
 
   // Dual water levels: Left chamber higher (y = 14..46), Right chamber lower (y = 14..34)
-  g.box(21, 14, 23, cx - 5, 45, 71, MAT.waterDeep);
-  g.box(21, 45, 23, cx - 5, 46, 71, MAT.waterFoam);
-  g.box(cx + 5, 14, 23, 115, 33, 71, MAT.waterDeep);
-  g.box(cx + 5, 33, 23, 115, 34, 71, MAT.waterFoam);
-  // Turbulence foam through the bottom sluice gap
-  g.box(cx - 4, 14, 26, cx + 4, 28, 68, MAT.waterFoam);
+  g.box(21, 14, 23, cx - 5, 44, 71, PMAT2.waterDeep);
+  g.box(21, 45, 23, cx - 5, 46, 71, PMAT2.waterFoam);
+  g.box(cx + 5, 14, 23, 115, 32, 71, PMAT2.waterDeep);
+  g.box(cx + 5, 33, 23, 115, 34, 71, PMAT2.waterFoam);
+  g.box(cx - 4, 14, 26, cx + 4, 28, 68, PMAT2.waterFoam);
 
   // Calibrated copper float buoys & graduated brass vertical rods inside both chambers
-  const chambers = [
-    { x: 42, level: 46, buoyPaint: MAT.tomeCrimson },
-    { x: 94, level: 34, buoyPaint: MAT.sapphireFacet },
-  ];
-  for (const ch of chambers) {
-    // Bottom guide socket + buoy + rising brass ruler rod
-    g.box(ch.x - 4, 14, 44, ch.x + 4, ch.level + 4, 52, MAT.agedBronze);
-    g.ellipsoid(ch.x, ch.level + 1, 48, 8, 5, 8, ch.buoyPaint);
-    g.box(ch.x - 9, ch.level, 47, ch.x + 9, ch.level + 2, 49, MAT.brightBrass);
-    g.box(ch.x - 2, ch.level + 4, 46, ch.x + 2, ch.level + 36, 50, MAT.brightBrass);
-    for (let t = 6; t <= 34; t += 5) {
-      g.box(ch.x - 4, ch.level + t, 47, ch.x + 4, ch.level + t + 1, 49, MAT.darkIron);
+  for (const ch of [
+    { x: 42, level: 46, buoyPaint: PMAT2.tomeCrimson },
+    { x: 94, level: 34, buoyPaint: PMAT2.sapphireFacet },
+  ]) {
+    g.box(ch.x - 4, 14, 44, ch.x + 4, ch.level + 2, 52, PMAT2.agedBronze);
+    g.box(ch.x - 7, ch.level - 2, 43, ch.x + 7, ch.level + 3, 53, ch.buoyPaint);
+    g.box(ch.x - 2, ch.level + 3, 46, ch.x + 2, ch.level + 36, 50, PMAT2.brightBrass);
+    for (const t of [10, 20, 30]) {
+      g.box(ch.x - 4, ch.level + t, 47, ch.x + 4, ch.level + t + 1, 49, PMAT2.darkIron);
     }
-    // Crossbar linking float rod to overhead pressure latch beam
-    g.box(ch.x - 3, 56, 20, ch.x + 3, 60, 50, MAT.wroughtIron);
+    g.box(ch.x - 3, 56, 20, ch.x + 3, 60, 50, PMAT2.wroughtIron);
   }
 
-  // Front cutaway copper-framed glass sight windows on both chambers (z = 71..82)
+  // Front cutaway copper-framed glass sight windows on both chambers
   for (const wx of [42, 94]) {
     g.clearBox(wx - 11, 20, 71, wx + 11, 51, 80);
-    g.box(wx - 13, 18, 72, wx + 13, 20, 81, MAT.forgedCopper);
-    g.box(wx - 13, 51, 72, wx + 13, 53, 81, MAT.forgedCopper);
+    g.box(wx - 13, 18, 72, wx + 13, 20, 81, PMAT2.forgedCopper);
+    g.box(wx - 13, 51, 72, wx + 13, 53, 81, PMAT2.forgedCopper);
     for (const s of [-12, 12]) {
-      g.box(wx + s - 1, 18, 72, wx + s + 1, 53, 81, MAT.forgedCopper);
+      g.box(wx + s - 1, 18, 72, wx + s + 1, 53, 81, PMAT2.forgedCopper);
     }
-    g.box(wx - 10, 21, 75, wx + 10, 50, 77, MAT.glassPane);
-    for (let y = 25; y <= 47; y += 6) {
-      g.box(wx - 12, y, 78, wx - 7, y + 1, 80, MAT.brightBrass);
-      g.box(wx + 7, y, 78, wx + 12, y + 1, 80, MAT.brightBrass);
-    }
-    // Luminous equilibrium mark at y = 40
+    g.box(wx - 10, 21, 75, wx + 10, 50, 77, PMAT2.glassPane);
     g.box(wx - 10, 39, 78, wx + 10, 40, 79, 0x52e0ff, 'emissive_rune');
   }
 
-  // Overhead wrought-iron sluice gantry & threaded brass handwheel (y = 60..115)
+  // Overhead wrought-iron sluice gantry & octagonal brass handwheel (y = 60..117)
   for (const zLeg of [21, 73]) {
-    g.box(cx - 5, 60, zLeg - 3, cx + 5, 96, zLeg + 3, MAT.wroughtIron);
+    g.box(cx - 5, 60, zLeg - 3, cx + 5, 96, zLeg + 3, PMAT2.wroughtIron);
   }
-  g.box(cx - 7, 94, 17, cx + 7, 100, 77, MAT.darkIron);
-  // Threaded vertical bronze lead-screw descending into sluice blade
-  g.box(cx - 2, 66, cz - 2, cx + 2, 110, cz + 2, MAT.brightBrass);
-  for (let y = 70; y <= 92; y += 4) {
-    g.box(cx - 3, y, cz - 3, cx + 3, y + 1, cz + 3, MAT.agedBronze);
-  }
-  // Horizontal spoked brass handwheel at top (y = 108..112)
-  fillRadialBand(g, cx, cz, 108, 112, 14, 18, MAT.brightBrass);
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i * Math.PI) / 3;
-    strand(
-      g,
-      [
-        [cx, 110, cz],
-        [cx + Math.round(Math.cos(a) * 16), 110, cz + Math.round(Math.sin(a) * 16)],
-      ],
-      MAT.agedBronze,
-      1
-    );
-  }
-  g.box(cx + 15, 111, cz - 2, cx + 18, 117, cz + 2, MAT.darkOak);
+  g.box(cx - 7, 94, 17, cx + 7, 100, 77, PMAT2.darkIron);
+  g.box(cx - 2, 66, cz - 2, cx + 2, 110, cz + 2, PMAT2.brightBrass);
+  g.box(cx - 17, 108, cz - 17, cx + 17, 112, cz - 13, PMAT2.brightBrass);
+  g.box(cx - 17, 108, cz + 13, cx + 17, 112, cz + 17, PMAT2.brightBrass);
+  g.box(cx - 17, 108, cz - 13, cx - 13, 112, cz + 13, PMAT2.brightBrass);
+  g.box(cx + 13, 108, cz - 13, cx + 17, 112, cz + 13, PMAT2.brightBrass);
+  g.box(cx - 14, 109, cz - 1, cx + 14, 111, cz + 1, PMAT2.agedBronze);
+  g.box(cx - 1, 109, cz - 14, cx + 1, 111, cz + 14, PMAT2.agedBronze);
+  g.box(cx + 15, 111, cz - 2, cx + 18, 117, cz + 2, PMAT2.darkOak);
 
-  // Side bronze overflow pipe & hydraulic lock lever on east wall (x = 123..132)
-  g.box(123, 30, 42, 131, 38, 52, MAT.forgedCopper);
-  g.box(127, 10, 44, 132, 31, 50, MAT.forgedCopper);
-  g.box(124, 0, 41, 133, 10, 53, MAT.bluestoneTile);
+  // Side bronze overflow pipe & hydraulic lock footing on east wall (x = 123..133)
+  g.box(123, 30, 42, 131, 38, 52, PMAT2.forgedCopper);
+  g.box(127, 10, 44, 132, 31, 50, PMAT2.forgedCopper);
+  g.box(124, 0, 41, 133, 10, 53, PMAT2.bluestoneTile);
 
   return finish(id, g, ctx);
+  } finally {
+    ACTIVE_LOD12 = false;
+  }
 }
 
 /**
@@ -607,50 +622,36 @@ function buildFourHueCrystalPedestal(id, ctx) {
  * brass acoustic resonators, front carved musical score tablet, and side mallet rack.
  */
 function buildHarmonicBrassChimeArray(id, ctx) {
+  ACTIVE_LOD12 = (ctx?.lodLevel ?? 0) >= 1;
+  try {
   const g = grid(138, 136, 84, 0.0075);
   const cx = 69;
   const cz = 42;
 
   // Carved bluestone acoustic resonator plinth (y = 0..16)
-  g.box(10, 0, 14, 128, 6, 70, MAT.bluestoneTile);
-  g.box(14, 7, 18, 124, 15, 66, MAT.bluestoneAshlar);
-  // Recessed tuning-fork resonance chamber grate along center of plinth
-  g.box(32, 14, 34, 106, 17, 50, MAT.darkIron);
-  for (let x = 36; x <= 102; x += 6) {
-    g.box(x, 16, 36, x + 2, 18, 48, MAT.agedBronze);
+  g.box(10, 0, 14, 128, 6, 70, PMAT2.bluestoneTile);
+  g.box(14, 7, 18, 124, 15, 66, PMAT2.bluestoneAshlar);
+  g.box(32, 14, 34, 106, 17, 50, PMAT2.darkIron);
+  for (let x = 38; x <= 100; x += 12) {
+    g.box(x, 16, 36, x + 3, 18, 48, PMAT2.agedBronze);
   }
 
-  // Twin walnut & forged-iron A-frame uprights (x = 20..28 and x = 110..118, y = 16..126)
+  // Twin mortised walnut & forged-iron portal uprights (clean stepped timber posts instead of high-vertex sphere strands)
   for (const ux of [23, 115]) {
-    g.box(ux - 5, 16, cz - 14, ux + 5, 24, cz + 14, MAT.darkIron);
-    // Angled front & rear timber legs meeting at top saddle
-    strand(
-      g,
-      [
-        [ux, 20, cz - 11],
-        [ux, 118, cz - 3],
-      ],
-      MAT.walnutBeam,
-      3
-    );
-    strand(
-      g,
-      [
-        [ux, 20, cz + 11],
-        [ux, 118, cz + 3],
-      ],
-      MAT.walnutBeam,
-      3
-    );
-    g.box(ux - 3, 56, cz - 9, ux + 3, 61, cz + 9, MAT.wroughtIron);
-    g.box(ux - 4, 114, cz - 6, ux + 4, 128, cz + 6, MAT.darkIron);
+    g.box(ux - 5, 16, cz - 14, ux + 5, 24, cz + 14, PMAT2.darkIron);
+    g.box(ux - 3, 24, cz - 11, ux + 3, 62, cz - 6, PMAT2.walnutBeam);
+    g.box(ux - 3, 24, cz + 6, ux + 3, 62, cz + 11, PMAT2.walnutBeam);
+    g.box(ux - 3, 62, cz - 8, ux + 3, 116, cz - 3, PMAT2.walnutBeam);
+    g.box(ux - 3, 62, cz + 3, ux + 3, 116, cz + 8, PMAT2.walnutBeam);
+    g.box(ux - 3, 56, cz - 10, ux + 3, 62, cz + 10, PMAT2.wroughtIron);
+    g.box(ux - 4, 114, cz - 6, ux + 4, 128, cz + 6, PMAT2.darkIron);
   }
 
-  // Heavy walnut & brass top suspension crossbeam (y = 116..126)
-  g.box(14, 117, cz - 5, 124, 125, cz + 5, MAT.walnutBeam);
-  g.box(12, 125, cz - 4, 126, 127, cz + 4, MAT.agedBronze);
-  for (const bx of [23, 46, 69, 92, 115]) {
-    g.box(bx - 2, 116, cz - 6, bx + 2, 127, cz + 6, MAT.brightBrass);
+  // Heavy walnut & brass top suspension crossbeam (y = 116..127)
+  g.box(14, 117, cz - 5, 124, 125, cz + 5, PMAT2.walnutBeam);
+  g.box(12, 125, cz - 4, 126, 127, cz + 4, PMAT2.agedBronze);
+  for (const bx of [23, 53, 69, 85, 115]) {
+    g.box(bx - 2, 116, cz - 6, bx + 2, 127, cz + 6, PMAT2.brightBrass);
   }
 
   // Five graduated square-bore hammered brass acoustic pipes suspended from iron shackles
@@ -662,52 +663,32 @@ function buildHarmonicBrassChimeArray(id, ctx) {
     { x: 101, bottomY: 70, half: 4 },
   ];
   for (const [idx, p] of pipes.entries()) {
-    // Solid 3x3 iron shackle stem descending from crossbeam into top cap
-    g.box(p.x - 1, 108, cz - 1, p.x + 1, 118, cz + 1, MAT.darkIron);
-    const bodyPaint = idx % 2 === 0 ? MAT.brightBrass : MAT.agedBronze;
+    g.box(p.x - 1, 108, cz - 1, p.x + 1, 118, cz + 1, PMAT2.darkIron);
+    const bodyPaint = idx % 2 === 0 ? PMAT2.brightBrass : PMAT2.agedBronze;
     g.box(p.x - p.half, p.bottomY, cz - p.half, p.x + p.half, 109, cz + p.half, bodyPaint);
-    // Hammered pitch bands & square acoustic mouth cavity at bottom
-    g.box(p.x - p.half - 1, 105, cz - p.half - 1, p.x + p.half + 1, 108, cz + p.half + 1, MAT.forgedCopper);
-    g.box(
-      p.x - p.half - 1,
-      p.bottomY + 4,
-      cz - p.half - 1,
-      p.x + p.half + 1,
-      p.bottomY + 6,
-      cz + p.half + 1,
-      MAT.forgedCopper
-    );
-    // Hollow square acoustic bore opening at bottom face + pitch notch window
-    g.clearBox(
-      p.x - p.half + 2,
-      p.bottomY,
-      cz - p.half + 2,
-      p.x + p.half - 2,
-      p.bottomY + 12,
-      cz + p.half - 2
-    );
-    g.box(p.x - 1, p.bottomY + 18, cz + p.half, p.x + 1, p.bottomY + 24, cz + p.half, MAT.darkIron);
+    g.box(p.x - p.half - 1, 105, cz - p.half - 1, p.x + p.half + 1, 108, cz + p.half + 1, PMAT2.forgedCopper);
+    g.box(p.x - p.half - 1, p.bottomY + 4, cz - p.half - 1, p.x + p.half + 1, p.bottomY + 6, cz + p.half + 1, PMAT2.forgedCopper);
+    g.clearBox(p.x - p.half + 2, p.bottomY, cz - p.half + 2, p.x + p.half - 2, p.bottomY + 10, cz + p.half - 2);
   }
 
-  // Front angled stone musical score lectern & tuning-fork latch box (z = 54..74)
-  g.box(cx - 18, 16, 54, cx + 18, 34, 68, MAT.graniteAshlar);
-  g.box(cx - 20, 32, 52, cx + 20, 38, 72, MAT.agedBronze);
-  g.box(cx - 17, 37, 54, cx + 17, 40, 70, MAT.limestoneWarm);
-  for (let row = 0; row < 4; row += 1) {
-    g.box(cx - 13, 40, 57 + row * 3, cx + 13, 41, 57 + row * 3, MAT.darkIron);
-  }
+  // Front angled stone musical score lectern & glowing tuning-fork latch box (z = 52..72)
+  g.box(cx - 18, 16, 54, cx + 18, 34, 68, PMAT2.graniteAshlar);
+  g.box(cx - 20, 32, 52, cx + 20, 38, 72, PMAT2.agedBronze);
+  g.box(cx - 17, 37, 54, cx + 17, 40, 70, PMAT2.limestoneWarm);
+  g.box(cx - 13, 40, 58, cx + 13, 41, 66, PMAT2.darkIron);
   g.box(cx - 2, 22, 68, cx + 2, 31, 71, 0xffcf5c, 'emissive_rune');
 
-  // East-side walnut mallet cradle holding two leather-headed striking mallets (x = 98..126, z = 52..68)
-  g.box(98, 16, 55, 102, 44, 59, MAT.agedOak);
-  g.box(118, 16, 55, 122, 44, 59, MAT.agedOak);
-  g.box(96, 39, 54, 124, 42, 60, MAT.walnutBeam);
-  for (const mz of [55, 59]) {
-    g.box(95, 42, mz, 123, 44, mz + 1, MAT.birchFrame);
-    g.box(121, 40, mz - 1, 127, 46, mz + 2, MAT.leatherHide);
-  }
+  // East-side walnut mallet cradle holding two leather-headed striking mallets
+  g.box(98, 16, 55, 102, 44, 59, PMAT2.agedOak);
+  g.box(118, 16, 55, 122, 44, 59, PMAT2.agedOak);
+  g.box(96, 39, 54, 124, 42, 60, PMAT2.walnutBeam);
+  g.box(95, 42, 55, 123, 44, 60, PMAT2.birchFrame);
+  g.box(121, 40, 54, 127, 46, 61, PMAT2.leatherHide);
 
   return finish(id, g, ctx);
+  } finally {
+    ACTIVE_LOD12 = false;
+  }
 }
 
 /**

@@ -853,24 +853,80 @@ function buildDwBoilingSpringSteamBridge(id, ctx) {
   return finishV3(id, g, ctx);
 }
 
-// B15. c7_dw_maglev_shattered_crag_vale (F49-54: 磁浮碎岩谷 — solid magnetic crystal plasma veins + iron chains, 0 DISCONNECTED!)
+// B15. c7_dw_maglev_shattered_crag_vale (F49-54: 磁浮碎岩谷 — deep -0.396m magnetite bedrock taproots + 2-DC crag chains!)
 function buildDwMaglevShatteredCragVale(id, ctx) {
-  const g = grid(96, 86, 86, 0.036);
+  const vs = 0.036;
+  const rootCells = 11; // -11 * 0.036m = -0.396m <= -0.35m deep slope-ready magnetite bedrock root mass
+  const g = grid(96, 97, 86, vs);
 
-  // Fractured dark-magnetite rift floor laced with glowing cobalt-cyan magnetic ore seams (y = 0..14)
-  g.ellipsoid(48, 5, 43, 41, 6, 36, P.basaltDark);
-  strand(g, [[16, 10, 30], [48, 12, 43], [80, 10, 56]], P.maglevCobalt, 3.2, MAT_GLOW);
-  strand(g, [[28, 10, 64], [48, 12, 43], [68, 10, 22]], P.maglevArc, 2.6, MAT_GLOW);
+  // Jagged asymmetric subterranean magnetite bedrock taproots anchoring down to y = 0 (world minY = -0.396m, non-disk!)
+  const rootLobes = [
+    { x0: 28, z0: 30, x1: 36, z1: 38 },
+    { x0: 66, z0: 54, x1: 58, z1: 47 },
+    { x0: 45, z0: 25, x1: 48, z1: 40 },
+  ];
+  for (const rl of rootLobes) {
+    stampHexPrism(
+      g,
+      rl.x0,
+      0,
+      rl.z0,
+      rl.x1 - rl.x0,
+      15,
+      rl.z1 - rl.z0,
+      15,
+      5.5,
+      P.basaltDark,
+      P.obsidianBlack,
+      P.maglevCobalt,
+      1,
+      1.65
+    );
+    strand(
+      g,
+      [
+        [rl.x0, 1, rl.z0],
+        [rl.x1, 14, rl.z1],
+      ],
+      P.maglevCobalt,
+      1.6,
+      MAT_GLOW
+    );
+  }
+
+  // Fractured dark-magnetite rift floor laced with glowing cobalt-cyan magnetic ore seams (y = 11..25 -> world 0..+0.50m)
+  g.ellipsoid(48, 16, 43, 41, 6, 36, P.basaltDark);
+  strand(
+    g,
+    [
+      [16, 21, 30],
+      [48, 23, 43],
+      [80, 21, 56],
+    ],
+    P.maglevCobalt,
+    3.2,
+    MAT_GLOW
+  );
+  strand(
+    g,
+    [
+      [28, 21, 64],
+      [48, 23, 43],
+      [68, 21, 22],
+    ],
+    P.maglevArc,
+    2.6,
+    MAT_GLOW
+  );
 
   // 3 staggered suspended shattered crag-stone islands physically supported by thick glowing magnetic crystal arcs!
   const islands = [
-    { cx: 27, cy: 36, cz: 34, rx: 16, ry: 8, rz: 14 },
-    { cx: 66, cy: 52, cz: 50, rx: 17, ry: 8, rz: 15 },
-    { cx: 42, cy: 71, cz: 42, rx: 18, ry: 9, rz: 16 },
+    { cx: 27, cy: 47, cz: 34, rx: 16, ry: 8, rz: 14 },
+    { cx: 66, cy: 63, cz: 50, rx: 17, ry: 8, rz: 15 },
+    { cx: 42, cy: 82, cz: 42, rx: 18, ry: 9, rz: 16 },
   ];
 
   for (const isl of islands) {
-    // Jagged inverted crag-cone underside + flat stepped slate top platform
     stampHexPrism(
       g,
       isl.cx,
@@ -890,12 +946,11 @@ function buildDwMaglevShatteredCragVale(id, ctx) {
     g.ellipsoid(isl.cx, isl.cy + 3, isl.cz, isl.rx, 4.5, isl.rz, P.slateAshlar);
     g.ellipsoid(isl.cx, isl.cy + 6, isl.cz, isl.rx * 0.78, 2.2, isl.rz * 0.78, P.darkFlagstone);
 
-    // Thick glowing cobalt-cyan magnetic plasma pillar anchoring each crag island solidly to the rift bedrock!
     strand(
       g,
       [
-        [isl.cx + 2, 9, isl.cz - 2],
-        [isl.cx - 3, Math.round((9 + isl.cy) * 0.52), isl.cz + 3],
+        [isl.cx + 2, 20, isl.cz - 2],
+        [isl.cx - 3, Math.round((20 + isl.cy) * 0.52), isl.cz + 3],
         [isl.cx, isl.cy, isl.cz],
       ],
       P.maglevArc,
@@ -904,14 +959,62 @@ function buildDwMaglevShatteredCragVale(id, ctx) {
     );
   }
 
-  // Heavy forged-iron suspension chain-bridges uniting lower crag -> mid crag -> high crag!
-  strand(g, [[16, 11, 26], [24, 38, 30]], P.forgedIron, 1.8, MAT_METAL);
-  strand(g, [[38, 39, 38], [50, 41, 44], [60, 54, 47]], P.forgedIron, 2.0, MAT_METAL);
-  strand(g, [[60, 56, 48], [52, 60, 45], [48, 74, 44]], P.forgedIron, 2.0, MAT_METAL);
-  // Magnetic compass survey obelisk on the highest crag terrace (y up to 83)
-  g.box(40, 76, 40, 44, 83, 44, P.veinsilverGlow, MAT_GLOW);
+  // Heavy forged-iron suspension chain-bridges merged onto matte channel 1 (2 DrawCalls total: matte + glow!)
+  strand(
+    g,
+    [
+      [16, 22, 26],
+      [24, 49, 30],
+    ],
+    P.forgedIron,
+    1.8
+  );
+  strand(
+    g,
+    [
+      [38, 50, 38],
+      [50, 52, 44],
+      [60, 65, 47],
+    ],
+    P.forgedIron,
+    2.0
+  );
+  strand(
+    g,
+    [
+      [60, 67, 48],
+      [52, 71, 45],
+      [48, 85, 44],
+    ],
+    P.forgedIron,
+    2.0
+  );
+  // Magnetic compass survey obelisk on the highest crag terrace (y up to 94)
+  g.box(40, 87, 40, 44, 94, 44, P.veinsilverGlow, MAT_GLOW);
 
-  return finishV3(id, g, ctx);
+  const h = finishV3(id, g, ctx);
+  const yShift = -(rootCells * vs);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const pos = h.object3D.buffers[i].positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] = +(pos[j] + yShift).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 // B16. c7_dw_amber_resin_petrified_grove (F55-60: 琥珀封脂林)
@@ -1339,6 +1442,7 @@ function buildDwHundredthThreshold(id, ctx) {
   return finishV3(id, g, ctx);
 }
 
+
 /* ============================================================================
  * 4. PART 2 V3 REGISTRY & UPGRADE ADAPTER (24 / 24 -> 48 / 48 FULL PACK V3!)
  * ========================================================================== */
@@ -1361,7 +1465,7 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   c7_dw_fluorite_star_vault_cavern: { vs: 0.036, span: [85, 79, 76], build: buildDwFluoriteStarVaultCavern },
   c7_dw_rusted_armor_war_causeway: { vs: 0.035, span: [86, 76, 56], build: buildDwRustedArmorWarCauseway },
   c7_dw_boiling_spring_steam_bridge: { vs: 0.035, span: [86, 75, 66], build: buildDwBoilingSpringSteamBridge },
-  c7_dw_maglev_shattered_crag_vale: { vs: 0.036, span: [83, 84, 73], build: buildDwMaglevShatteredCragVale },
+  c7_dw_maglev_shattered_crag_vale: { vs: 0.036, span: [83, 95, 73], sinkCells: 11, build: buildDwMaglevShatteredCragVale },
   c7_dw_amber_resin_petrified_grove: { vs: 0.035, span: [79, 83, 73], build: buildDwAmberResinPetrifiedGrove },
   c7_dw_sunken_hull_blackwater_cove: { vs: 0.036, span: [88, 79, 71], build: buildDwSunkenHullBlackwaterCove },
   c7_dw_stalactite_dripstone_hall: { vs: 0.036, span: [81, 86, 73], build: buildDwStalactiteDripstoneHall },
@@ -1373,8 +1477,57 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   c7_dw_deepwell_hundredth_threshold: { vs: 0.038, span: [86, 90, 73], build: buildDwHundredthThreshold },
 });
 
+let _cragValeBoundsCache = null;
+
+function resolveCragValeBounds(spec) {
+  if (_cragValeBoundsCache) return _cragValeBoundsCache;
+  const sample = spec.build('c7_dw_maglev_shattered_crag_vale', { lodLevel: 0 });
+  const bounds = Object.freeze({
+    min: Object.freeze({ ...sample.bounds.min }),
+    max: Object.freeze({ ...sample.bounds.max }),
+  });
+  sample.dispose();
+  _cragValeBoundsCache = bounds;
+  return bounds;
+}
+
 export function upgradeDeepwellPart2Entry(entry) {
   const spec = PART2_MASTERCRAFT_SPECS[entry.id];
   if (!spec) return entry;
+  if (entry.id === 'c7_dw_maglev_shattered_crag_vale' && spec.sinkCells) {
+    const bounds = resolveCragValeBounds(spec);
+    const scaleAxis = (val, k) => {
+      const oldSpan = entry.bounds.max[k] - entry.bounds.min[k];
+      if (Math.abs(oldSpan) < 1e-6) return val;
+      return +(
+        bounds.min[k] +
+        ((val - entry.bounds.min[k]) * (bounds.max[k] - bounds.min[k])) / oldSpan
+      ).toFixed(5);
+    };
+    const colliders = entry.colliders?.map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: Object.freeze({
+                x: scaleAxis(c.bounds.min.x, 'x'),
+                y: scaleAxis(c.bounds.min.y, 'y'),
+                z: scaleAxis(c.bounds.min.z, 'z'),
+              }),
+              max: Object.freeze({
+                x: scaleAxis(c.bounds.max.x, 'x'),
+                y: scaleAxis(c.bounds.max.y, 'y'),
+                z: scaleAxis(c.bounds.max.z, 'z'),
+              }),
+            }),
+          })
+        : c
+    );
+    return upgrade(entry, spec.build, spec.vs, spec.span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      ...(colliders ? { colliders: Object.freeze(colliders) } : {}),
+    });
+  }
   return upgrade(entry, spec.build, spec.vs, spec.span);
 }

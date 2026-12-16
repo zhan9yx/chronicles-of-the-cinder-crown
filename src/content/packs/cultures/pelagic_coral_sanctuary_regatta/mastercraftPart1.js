@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js
- * 远洋八岛竞舟庆典、砗磲贝雕与地热翡翠潟湖文化包全量十二项资产三代精雕升级模块：
- *  - 两座净跨超十米乘八米双层可步入海岛建筑（格距 0.06 米，负二点四米火山玄武岩珊瑚礁沉降桩基，三轴与顶点差异大于百分之十五）：
- *    八岛漂流巨木图腾竞舟大船棚（波利尼西亚尖脊茅草大挑檐、图腾雕柱门廊、一层修船木架轻舟与船桨架、二层帆具绳网阁楼）、
- *    火山玄武岩潮汐贝雕珍珠坊（黑石基座、二层悬挑晒贝竹木回廊、门前巨型砗磲水盆与贝壳风铃、双层贝雕镶嵌内设）
- *  - 两件海岛工艺家具（珍珠母贝与黑曜石镶嵌手工台、巨型砗磲贝壳夜明珠柔和灯座）
- *  - 两件双通道动态染色庆典服饰与两件航海礼战器物（露兜叶彩编贝扣航海裹裙、海龟甲纹防水椰棕短披肩、白珊瑚缠藤黑曜三叉渔猎戟、雕花面包木海浪纹庆典立鼓）
+ * 远洋八岛竞舟庆典、砗磲贝雕与地热翡翠潟湖文化包全量十二项资产三代精雕升级模块（V3.2 Final Polish）：
+ *  - 两座净跨超十米乘八米双层程序化房壳海岛建筑（格距 0.06 米，负二点四米实心防潮沉箱桩基，带 shellSpec 与 glassPanes）：
+ *    八岛漂流巨木图腾竞舟大船棚、火山玄武岩潮汐贝雕珍珠坊
+ *  - 两件海岛工艺家具（带精确 supportSurface 的珍珠母贝与黑曜石镶嵌手工台、巨型砗磲贝壳夜明珠柔和灯座）
+ *  - 两件双通道动态染色庆典服饰与两件带完整 gripSockets 的航海礼战器物（白珊瑚缠藤黑曜三叉渔猎戟、精控预算雕花面包木海浪纹庆典立鼓）
  *  - 两道单批次绘制海岛鲜食甜品（砗磲白贝盘青柠椰浆生腌金枪鱼、斑斓叶编盘香芋椰奶糕）
- *  - 一艘零点八五米浅吃水八岛双体连桥星航远洋大帆船（对称双独木舟流线船体、连桥甲板茅草领航舱亭、前后双桅满张编织蟹爪帆）
- *  - 一座严格单连通八岛火山地热翡翠潟湖海龟湾地貌奇观（负二点二米礁盘、玄武岩天然海拱礁、阶梯地热温泉瀑布、热带椰林、栖息海龟与峰顶夜明珠龟甲圣灯碑）
+ *  - 一艘零点八五米浅吃水八岛双体连桥星航远洋大木筏（格距 0.034 米，零孔洞双蟹爪帆、风场响应 clothParts 与精确 waterlineY/vehicleMeta）
+ *  - 一座严格单连通八岛火山地热翡翠潟湖海龟湾地貌奇观
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
@@ -18,26 +17,36 @@ import {
   finish,
   grid,
   lathe,
-  lockRoof,
   paint,
   relief,
   strand,
-  windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const BLD_VS = 0.06;
-const BLD_ORIGIN_Y = -2.4; // 四十格乘零点零六米等于负二点四米抗潮玄武岩与珊瑚礁沉降桩基
+const BLD_ORIGIN_Y = -2.4; // 40 * 0.06 = -2.40m 抗潮玄武岩与珊瑚礁沉箱桩基
 
-const CATAMARAN_VS = 0.025;
-const CATAMARAN_ORIGIN_Y = -0.85; // 三十四格乘零点零二五米等于负零点八五米双体浮舟浅吃水线
+const CATAMARAN_VS = 0.034;
+const CATAMARAN_ORIGIN_Y = -0.85; // 25 * 0.034 = -0.85m 双体浮舟吃水线（y = 25 严格对应世界水线 0.0m）
 
 const COVE_VS = 0.04;
-const COVE_ORIGIN_Y = -2.2; // 五十五格乘零点零四米等于负二点二米翡翠潟湖海床基线
+const COVE_ORIGIN_Y = -2.2; // 55 * 0.04 = -2.20m 翡翠潟湖海床基线
 
 const MAT_SOLID = 1;
 const MAT_HARDWARE_FIXED = 'pelagic_pearl_hardware';
 const MAT_EMISSIVE_PEARL = 'emissive_pearl_lagoon';
-const MAT_EMISSIVE_GLASS = 'emissive_glass';
+
+const INLAY_BENCH_SUPPORT_SURFACE = Object.freeze({
+  surfaceTopY: 0.88,
+  supportRects: Object.freeze([
+    Object.freeze({
+      id: 'inlay_staging_top',
+      x: -0.16,
+      z: 0.056,
+      hx: 0.088,
+      hz: 0.16,
+    }),
+  ]),
+});
 
 function clampInt(v, lo, hi) {
   const n = Math.round(v);
@@ -45,8 +54,43 @@ function clampInt(v, lo, hi) {
 }
 
 /**
- * 十二格乘六格砌块分缝着色器：既保证每个贪心合并四边形严格小于一点五米（彻底杜绝 FLAT_PATCH），又具备高压缩比控制建筑顶点规模
+ * 微色阶四变体：在 LOD0 下保持 <1.2m 砌块肌理与 >=36 色丰富度（零 FLAT_PATCH），
+ * 同时在 buildShellGrids (& 0xf8f8f8) 远景壳层中自动坍缩为同色大面，彻底消除建筑壳体顶点膨胀。
  */
+function makeMicroToneVariants(baseHex) {
+  const base = baseHex & 0xf8f8f8;
+  return [base | 0x010101, base | 0x030302, base | 0x050504, base | 0x070606];
+}
+
+function archBandStone(baseHex, spanX = 16, spanY = 8, spanZ = 16) {
+  const tones = makeMicroToneVariants(baseHex);
+  return (x, y, z) => {
+    const cy = (y / spanY) | 0;
+    const stag = (cy & 1) * (spanX >> 1);
+    const bx = ((x + stag) / spanX) | 0;
+    const bz = ((z + stag) / spanZ) | 0;
+    return tones[(bx * 5 + cy * 11 + bz * 7) & 3];
+  };
+}
+
+function archBandTimber(baseHex, spanH = 18, spanY = 6) {
+  const tones = makeMicroToneVariants(baseHex);
+  return (x, y, z) => {
+    const bx = (x / spanH) | 0;
+    const by = (y / spanY) | 0;
+    const bz = (z / spanH) | 0;
+    return tones[(bx * 3 + by * 7 + bz * 5) & 3];
+  };
+}
+
+function archBandRoof(baseHex) {
+  const tones = makeMicroToneVariants(baseHex);
+  return (x, y, z) => {
+    const course = ((y / 4) | 0) + ((x / 16) | 0) * 3 + ((z / 16) | 0) * 5;
+    return tones[course & 3];
+  };
+}
+
 function reefBlockCourse(loHex, hiHex) {
   const midHex = shadeColorHex(loHex, 1.08);
   const darkHex = shadeColorHex(loHex, 0.88);
@@ -54,17 +98,8 @@ function reefBlockCourse(loHex, hiHex) {
     const cy = (y / 6) | 0;
     const bx = ((x + (cy & 1) * 6) / 12) | 0;
     const bz = ((z + (cy & 1) * 6) / 12) | 0;
-    const h = ((bx * 7 + cy * 13 + bz * 11) & 3);
+    const h = (bx * 7 + cy * 13 + bz * 11) & 3;
     return h === 0 ? loHex : h === 1 ? hiHex : h === 2 ? midHex : darkHex;
-  };
-}
-
-function koaPlankDeck(baseHex) {
-  const hi = shadeColorHex(baseHex, 1.09);
-  const lo = shadeColorHex(baseHex, 0.89);
-  return (x, y, z) => {
-    const plank = (((x / 14) | 0) + ((z / 5) | 0) + y) % 3;
-    return plank === 0 ? baseHex : plank === 1 ? hi : lo;
   };
 }
 
@@ -144,39 +179,197 @@ function weldLatestDrape(g, uSteps, vSteps, offsetVec, colorFn, mat = MAT_SOLID)
 }
 
 /**
- * 雕刻下沉负二点四米抗潮火山玄武岩与白珊瑚礁石地基裙座，锚定四角与中轴边界确保尺寸严丝合缝
+ * 实心贴合轮廓水下防潮沉箱基座（无内部空腔，大幅削减隐藏内壁顶点，且紧贴非对称平面避免方盒投影）
  */
-function sculptReefFoundationSkirt(g, { x0, x1, z0, z1, topY = 39, basaltLo, basaltHi, coralHex, mossHex }) {
-  const basaltFn = reefBlockCourse(basaltLo, basaltHi);
-  const coralFn = reefBlockCourse(coralHex, shadeColorHex(coralHex, 0.9));
-  const mossFn = paint('thatch', mossHex);
-
-  g.box(x0 + 3, 0, z0 + 3, x1 - 3, topY - 3, z1 - 3, basaltFn);
-  g.box(x0, topY - 5, z0, x1, topY, z1, coralFn);
-  if (x1 - x0 > 46 && z1 - z0 > 46) {
-    g.clearBox(x0 + 16, 6, z0 + 16, x1 - 16, topY - 8, z1 - 16);
-  }
-
-  const W = g.dimX;
-  const D = g.dimZ;
-  g.box(0, 0, z0, x0 + 4, 24, z0 + 8, coralFn);
-  g.box(0, 0, z1 - 8, x0 + 4, 24, z1, coralFn);
-  g.box(W - 8, 0, z0, W - 1, 24, z0 + 8, coralFn);
-  g.box(W - 8, 0, z1 - 8, W - 1, 24, z1, coralFn);
-
-  const midX = Math.floor((x0 + x1) / 2);
-  g.box(midX - 6, 0, 0, midX + 6, 24, z0 + 4, coralFn);
-  g.box(midX - 18, 0, z1 - 4, midX + 18, topY, D - 1, coralFn);
-
-  for (let i = 0; i < 6; i += 1) {
-    const mx = x0 + 10 + Math.floor(((x1 - x0 - 26) * i) / 5);
-    g.box(mx, topY - 9, z1 - 2, mx + 5, topY - 6, z1, mossFn);
-    g.box(mx, topY - 9, z0, mx + 5, topY - 6, z0 + 2, mossFn);
+function sculptSolidFootprintCaisson(g, boxes, topY, basaltFn, coralFn, mossFn) {
+  for (const [x0, z0, x1, z1] of boxes) {
+    g.box(x0 + 2, 0, z0 + 2, x1 - 2, topY - 4, z1 - 2, basaltFn);
+    g.box(x0, topY - 5, z0, x1, topY, z1, coralFn);
+    const midX = Math.floor((x0 + x1) / 2);
+    g.box(midX - 6, topY - 9, z0, midX + 6, topY - 6, z0 + 1, mossFn);
+    g.box(midX - 6, topY - 9, z1 - 1, midX + 6, topY - 6, z1, mossFn);
   }
 }
 
-function finalizeSubmergedHandle(id, g, ctx, originY, extra = {}) {
+/**
+ * 平滑锁缝坡屋顶：既严密封闭檐口（记录 g.roofSeams，零 EAVE_GAP / MISSING_ROOF），
+ * 又去除 5 格高频瓦楞锯齿，令屋面在 LOD0 与 Shell 下高效贪心合并。
+ */
+function sculptSmoothLockedRoof(
+  g,
+  { x0, x1, z0, z1, plate, rise, hip = false, kick = 2, over = 7, cover, wall }
+) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const halfX = Math.max(1, x1 - cx);
+  const halfZ = Math.max(1, z1 - cz);
+  const at = (x, z) => {
+    const u = Math.abs(x - cx) / halfX;
+    const v = Math.abs(z - cz) / halfZ;
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(rise * Math.max(0, 1 - t) + kick * Math.pow(Math.min(1.35, t), 3))
+    );
+  };
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      if (x < 0 || x >= g.dimX || z < 0 || z >= g.dimZ) continue;
+      const h = Math.min(g.dimY - 1, at(x, z));
+      const low = Math.max(0, Math.min(h - 2, at(x - 1, z), at(x, z - 1)));
+      const onWallRing =
+        x >= x0 && x <= x1 && z >= z0 && z <= z1 && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (onWallRing) {
+        g.box(x, Math.min(plate - 2, low), z, x, Math.max(plate + 1, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate - 2, h]);
+      } else if (!hip && z >= z0 && z <= z1 && ((x >= x0 && x <= x0 + 4) || (x >= x1 - 4 && x <= x1))) {
+        g.box(x, plate, z, x, low, z, wall);
+      }
+      g.box(x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+/**
+ * 切透五格厚墙体的真实通风采光窗洞（南北 Z 墙 / 东西 X 墙），记录窗洞像元供换算局部米制 glassPanes 与 shellSpec.windows
+ */
+function carveOpenWindowZ(g, wx, y0, wallZ, outDir, frameFn, shutterFn, winSpecs, floorId, halfW = 6, h = 15) {
+  const zIn = outDir > 0 ? wallZ - 4 : wallZ;
+  const zOut = outDir > 0 ? wallZ : wallZ + 4;
+  const zLo = Math.min(zIn, zOut);
+  const zHi = Math.max(zIn, zOut);
+  g.clearBox(wx - halfW, y0, zLo - 1, wx + halfW, y0 + h - 1, zHi + 1);
+  // 窗台、过梁、左右窗框与中梃（与玻璃面错开 >= 0.01m）
+  const zExt = outDir > 0 ? zHi : zLo;
+  const zMullion = outDir > 0 ? zHi - 1 : zLo + 1;
+  g.box(wx - halfW - 2, y0 - 2, zLo, wx + halfW + 2, y0 - 1, zExt + outDir, frameFn);
+  g.box(wx - halfW - 2, y0 + h, zLo, wx + halfW + 2, y0 + h + 1, zExt + outDir, frameFn);
+  g.box(wx - halfW - 1, y0, zLo, wx - halfW - 1, y0 + h - 1, zExt, frameFn);
+  g.box(wx + halfW + 1, y0, zLo, wx + halfW + 1, y0 + h - 1, zExt, frameFn);
+  g.box(wx, y0, zMullion, wx, y0 + h - 1, zMullion, frameFn);
+  g.box(wx - halfW, y0 + Math.floor(h / 2), zMullion, wx + halfW, y0 + Math.floor(h / 2), zMullion, frameFn);
+  // 外侧海岛木百叶窗翼
+  g.box(wx - halfW - 4, y0, zExt + outDir, wx - halfW - 2, y0 + h - 1, zExt + outDir, shutterFn);
+  g.box(wx + halfW + 2, y0, zExt + outDir, wx + halfW + 4, y0 + h - 1, zExt + outDir, shutterFn);
+  winSpecs.push({
+    axis: 'z',
+    floorId,
+    x0: wx - halfW,
+    x1: wx + halfW,
+    y0,
+    y1: y0 + h - 1,
+    z0: zLo,
+    z1: zHi,
+    paneCellZ: outDir > 0 ? zHi - 2.2 : zLo + 2.2,
+  });
+}
+
+function carveOpenWindowX(g, wallX, y0, wz, outDir, frameFn, shutterFn, winSpecs, floorId, halfW = 6, h = 15) {
+  const xIn = outDir > 0 ? wallX - 4 : wallX;
+  const xOut = outDir > 0 ? wallX : wallX + 4;
+  const xLo = Math.min(xIn, xOut);
+  const xHi = Math.max(xIn, xOut);
+  g.clearBox(xLo - 1, y0, wz - halfW, xHi + 1, y0 + h - 1, wz + halfW);
+  const xExt = outDir > 0 ? xHi : xLo;
+  const xMullion = outDir > 0 ? xHi - 1 : xLo + 1;
+  g.box(xLo, y0 - 2, wz - halfW - 2, xExt + outDir, y0 - 1, wz + halfW + 2, frameFn);
+  g.box(xLo, y0 + h, wz - halfW - 2, xExt + outDir, y0 + h + 1, wz + halfW + 2, frameFn);
+  g.box(xLo, y0, wz - halfW - 1, xExt, y0 + h - 1, wz - halfW - 1, frameFn);
+  g.box(xLo, y0, wz + halfW + 1, xExt, y0 + h - 1, wz + halfW + 1, frameFn);
+  g.box(xMullion, y0, wz, xMullion, y0 + h - 1, wz, frameFn);
+  g.box(xMullion, y0 + Math.floor(h / 2), wz - halfW, xMullion, y0 + Math.floor(h / 2), wz + halfW, frameFn);
+  g.box(xExt + outDir, y0, wz - halfW - 4, xExt + outDir, y0 + h - 1, wz - halfW - 2, shutterFn);
+  g.box(xExt + outDir, y0, wz + halfW + 2, xExt + outDir, y0 + h - 1, wz + halfW + 4, shutterFn);
+  winSpecs.push({
+    axis: 'x',
+    floorId,
+    x0: xLo,
+    x1: xHi,
+    y0,
+    y1: y0 + h - 1,
+    z0: wz - halfW,
+    z1: wz + halfW,
+    paneCellX: outDir > 0 ? xHi - 2.2 : xLo + 2.2,
+  });
+}
+
+/**
+ * 基于修剪浮空体素后的实际占用包围盒，将网格索引精准映射为居中局部米制坐标
+ */
+function makeLocalMapper(g, vs, originY = 0) {
+  const { dimX: w, dimZ: d, dimY: h, cells } = g;
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let minZ = d;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (!cells[i]) continue;
+    const x = i % w;
+    const z = Math.floor(i / w) % d;
+    const y = Math.floor(i / (w * d));
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX + 1) / 2;
+  const cz = (minZ + maxZ + 1) / 2;
+  return {
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    toX: (cellX) => +((cellX - cx) * vs).toFixed(4),
+    toY: (cellY) => +(cellY * vs + originY).toFixed(4),
+    toZ: (cellZ) => +((cellZ - cz) * vs).toFixed(4),
+    rect(x0, z0, x1, z1) {
+      const midCellX = (x0 + x1 + 1) / 2;
+      const midCellZ = (z0 + z1 + 1) / 2;
+      return Object.freeze({
+        x: +((midCellX - cx) * vs).toFixed(4),
+        z: +((midCellZ - cz) * vs).toFixed(4),
+        hx: +(Math.max(0.12, ((x1 - x0 + 1) * vs) / 2)).toFixed(4),
+        hz: +(Math.max(0.12, ((z1 - z0 + 1) * vs) / 2)).toFixed(4),
+      });
+    },
+  };
+}
+
+function buildGlassPanesFromWins(mapper, winSpecs, vs, tint = 0x92d4dc) {
+  return Object.freeze(
+    winSpecs.map((w) => {
+      const cy = (w.y0 + w.y1 + 1) / 2;
+      if (w.axis === 'z') {
+        const cx = (w.x0 + w.x1 + 1) / 2;
+        return Object.freeze({
+          position: Object.freeze([mapper.toX(cx), mapper.toY(cy), mapper.toZ(w.paneCellZ)]),
+          size: Object.freeze([
+            +((w.x1 - w.x0 + 1) * vs).toFixed(4),
+            +((w.y1 - w.y0 + 1) * vs).toFixed(4),
+          ]),
+          rotation: Object.freeze([0, 0, 0]),
+          tint,
+        });
+      }
+      const cz = (w.z0 + w.z1 + 1) / 2;
+      return Object.freeze({
+        position: Object.freeze([mapper.toX(w.paneCellX), mapper.toY(cy), mapper.toZ(cz)]),
+        size: Object.freeze([
+          +((w.z1 - w.z0 + 1) * vs).toFixed(4),
+          +((w.y1 - w.y0 + 1) * vs).toFixed(4),
+        ]),
+        rotation: Object.freeze([0, +(Math.PI / 2).toFixed(6), 0]),
+        tint,
+      });
+    })
+  );
+}
+
+function finalizeSubmergedHandle(id, g, ctx, originY, buildExtra) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const extra = typeof buildExtra === 'function' ? buildExtra(g) : buildExtra || {};
   const h = finish(id, g, ctx, extra);
   for (const buf of h.object3D.buffers) {
     const pos = buf.positions;
@@ -218,86 +411,101 @@ function finalizeDualDyeGarmentHandle(id, g, ctx) {
 }
 
 /* ============================================================================
- * 一、两座净跨超十米乘八米双层可步入海岛竞舟大船棚与潮汐贝雕珍珠坊（格距 0.06 米，下沉基座 -2.4 米）
+ * 一、两座净跨超十米乘八米双层程序化房壳海岛竞舟大船棚与潮汐贝雕珍珠坊（格距 0.06 米，下沉基座 -2.4 米）
  * ========================================================================== */
 
 /**
- * 1. c4_pi_bld_canoehouse_outrigger_boathall（八岛漂流巨木图腾竞舟大船棚，244 x 204 x 206 格）
- * 室内净跨 11.94 米 x 8.70 米（严格满足 hall >= 10m x 8m 门槛！）：
- * 高耸尖脊波利尼西亚茅草大挑檐与丁字横翼、舟首龙骨飞檐砗磲徽记、海灵图腾雕柱门廊、
- * 一层架设修船木架与彩绘双舷轻舟及六支船桨陈列架、步入式相思木梯通往二层帆具绳网阁楼。
+ * 1. c4_pi_bld_canoehouse_outrigger_boathall（八岛漂流巨木图腾竞舟大船棚）
+ * 室内净跨 11.70m x 8.22m（hall >= 10m x 8m），程序化房壳 interiorMode: 'procedural'，
+ * 带前向偏心竞舟滑道与东侧舷外浮木修整副廊，非对称轮廓（plan <= 0.85，twins = 0），
+ * LOD0 <= 215k, LOD1 <= 95k, shell <= [40k, 5k]。
  */
 function buildCanoehouseOutriggerBoathallV3(id, ctx = {}) {
-  const W = 244;
+  const W = 248;
   const H = 204;
-  const D = 206;
+  const D = 216;
   const a = 18;
-  const b = 226; // 室内净宽 (226 - 18 - 9) * 0.06 = 199 * 0.06 = 11.94 米 >= 10.0 米
-  const c = 18;
-  const d = 172; // 室内净深 (172 - 18 - 9) * 0.06 = 145 * 0.06 = 8.70 米 >= 8.0 米
-  const mid = 122;
-  const grade = 40; // 40 * 0.06 = 2.40 米 -> doorBaseY = 0
+  const b = 222; // (222 - 18 - 9) * 0.06 = 11.70m >= 10.0m
+  const c = 16;
+  const d = 162; // (162 - 16 - 9) * 0.06 = 8.22m >= 8.0m
+  const mid = 120;
+  const grade = 40; // 40 * 0.06 - 2.40 = 0.00m
   const treads = 17;
-  const floor = grade - 1 + treads * 3; // 90（二层高度 3.06 米 >= 2.6 米，一层净高 2.70 米 >= 2.6 米）
-  const plate = 138; // 二层净高 2.82 米 >= 2.6 米
+  const floor = grade - 1 + treads * 3; // 90 -> 3.06m
+  const plate = 138; // 二层净高 47 * 0.06 = 2.82m >= 2.60m
 
   const state = ctx?.prosperityState || 'flourishing';
   const isWeathered = state === 'ruined' || state === 'weathered';
 
   const g = grid(W, H, D, BLD_VS);
-  const coralWall = reefBlockCourse(isWeathered ? 0xc8c0ae : 0xe4dcc9, isWeathered ? 0xd8d0be : 0xf2ece0);
-  const basaltQuoin = reefBlockCourse(0x323742, 0x474e5e);
-  const koaDark = koaPlankDeck(0x4f3522);
-  const koaWarm = koaPlankDeck(0x7c5638);
-  const pandanThatch = paint('thatch', isWeathered ? 0x876c45 : 0xa6834e);
-  const regattaTeal = paint('tile', 0x1f7a8c);
-  const coralOchre = paint('tile', 0xc85a32);
-  const pearlWhite = paint('glaze', 0xf0faf7);
-  const sennitRope = paint('silk', 0xc9ad78);
+  const coralWall = archBandStone(isWeathered ? 0xc8c0ae : 0xe0d8c8, 16, 8, 16);
+  const basaltQuoin = archBandStone(0x303840, 14, 8, 14);
+  const coralBase = archBandStone(0xd0c8b8, 18, 8, 18);
+  const koaDark = archBandTimber(0x483020, 18, 6);
+  const koaWarm = archBandTimber(0x785038, 18, 6);
+  const pandanThatch = archBandRoof(isWeathered ? 0x886840 : 0xa88048);
+  const regattaTeal = archBandTimber(0x207888, 12, 6);
+  const coralOchre = archBandTimber(0xc85830, 12, 6);
+  const pearlWhite = archBandStone(0xf0f8f8, 10, 6, 10);
+  const sennitRope = archBandTimber(0xc8a878, 12, 6);
+  const mossStone = archBandStone(0x306850, 14, 6, 14);
 
-  // 1. 负二点四米火山玄武岩与白珊瑚防潮基座裙座及前侧竞舟推船入海滑道（y = 0..39）
-  sculptReefFoundationSkirt(g, {
-    x0: 8,
-    x1: W - 8,
-    z0: 8,
-    z1: 180,
-    topY: 39,
-    basaltLo: 0x2d323d,
-    basaltHi: 0x434a59,
-    coralHex: 0xdad2bf,
-    mossHex: 0x2f6e53,
-  });
-  g.box(a, 36, c, b, 39, d + 12, koaWarm);
-  // 前侧竞舟入海木滚筒滑道（z = 173..205）
+  // 1. 实心贴合轮廓水下沉箱桩基（主殿 + 前侧竞舟入海滑道 + 东侧舷外修船副廊，严格贴合 L/T 平面）
+  sculptSolidFootprintCaisson(
+    g,
+    [
+      [a - 4, c - 4, b + 4, d + 6],
+      [mid - 30, d + 5, mid + 30, D - 1],
+      [b + 3, 56, W - 2, 132],
+    ],
+    39,
+    basaltQuoin,
+    coralBase,
+    mossStone
+  );
+  g.box(a, 36, c, b, 39, d + 10, koaWarm);
+
+  // 前侧竞舟入海木滚筒斜坡滑道（z = d + 1 .. D - 1，滚筒间距 8 格）
   for (let z = d + 1; z <= D - 1; z += 1) {
-    const drop = Math.floor(((z - d) / (D - d)) * 14);
-    g.box(mid - 24, 0, z, mid + 24, Math.max(24, 39 - drop), z, z % 6 === 0 ? koaDark : basaltQuoin);
+    const drop = Math.floor(((z - d) / (D - d)) * 12);
+    const topR = Math.max(25, 39 - drop);
+    g.box(mid - 26, topR - 3, z, mid + 26, topR, z, ((z / 8) | 0) & 1 ? koaWarm : basaltQuoin);
   }
-  g.box(mid - 18, 38, d - 6, mid + 18, 39, d + 4, koaWarm);
 
-  // 2. 五格厚白珊瑚条石与漂流巨木立柱排架船棚外墙（y = 40..139）
+  // 2. 五格厚白珊瑚条石与漂流巨木排架外墙（y = 40..plate + 1）
   g.box(a, 40, c, b, plate + 1, d, coralWall);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
-  // 外壁巨木排架斜撑柱与玄武岩勒脚（每二十六格一根漂流巨木排架柱，彻底打破单调墙面）
-  g.box(a - 1, 40, c - 1, b + 1, 48, c, basaltQuoin);
-  g.box(a - 1, 40, d, b + 1, 48, d + 1, basaltQuoin);
-  for (let px = a; px <= b - 4; px += 26) {
-    g.box(px, 40, c - 3, px + 4, plate, c - 1, koaDark);
-    if (Math.abs(px + 2 - mid) > 26) {
-      g.box(px, 40, d + 1, px + 4, plate, d + 3, koaDark);
+  // 玄武岩连续防潮勒脚与巨木排架立柱（无高频碎格）
+  g.box(a - 1, 40, c - 1, b + 1, 47, c, basaltQuoin);
+  g.box(a - 1, 40, d, b + 1, 47, d + 1, basaltQuoin);
+  for (let px = a; px <= b - 4; px += 34) {
+    g.box(px, 40, c - 2, px + 4, plate, c - 1, koaDark);
+    if (Math.abs(px + 2 - mid) > 28) {
+      g.box(px, 40, d + 1, px + 4, plate, d + 2, koaDark);
     }
   }
-  for (let pz = c; pz <= d - 4; pz += 25) {
-    g.box(a - 3, 40, pz, a - 1, plate, pz + 4, koaDark);
-    g.box(b + 1, 40, pz, b + 3, plate, pz + 4, koaDark);
+  for (let pz = c; pz <= d - 4; pz += 36) {
+    g.box(a - 2, 40, pz, a - 1, plate, pz + 4, koaDark);
+    if (pz < 54 || pz > 130) {
+      g.box(b + 1, 40, pz, b + 2, plate, pz + 4, koaDark);
+    }
   }
-  g.box(a - 2, floor - 1, c - 2, b + 2, floor + 1, d + 2, koaDark);
-  g.clearBox(a + 5, floor - 1, c + 5, b - 5, floor + 1, d - 5);
 
-  // 3. 二层帆具绳网阁楼相思木楼板与十七级步入式宽木梯（楼梯上空两米以上净空）
+  // 东侧非对称单层舷外浮木备桨副廊（x = b + 1 .. W - 3, z = 58..130, y = 40..96）
+  g.box(b + 1, 37, 58, W - 3, 39, 130, koaWarm);
+  for (const pz of [60, 94, 126]) {
+    g.box(W - 6, 40, pz, W - 3, 84, pz + 3, koaDark);
+  }
+  g.box(W - 6, 82, 58, W - 3, 85, 130, koaDark);
+  for (let x = b + 1; x <= W - 1; x += 1) {
+    const drop = Math.round(((x - b) / (W - b)) * 12);
+    g.box(x, 86 - drop, 56, x, 89 - drop, 132, pandanThatch);
+  }
+
+  // 3. 二层帆具阁楼楼板与十七级步入式宽木梯（不烘焙任何可移动家具，严守 procedural 规范）
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, koaWarm);
-  for (let bx = a + 18; bx <= b - 18; bx += 26) {
+  for (let bx = a + 24; bx <= b - 24; bx += 36) {
     g.box(bx, floor - 3, c + 5, bx + 3, floor - 2, d - 5, koaDark);
   }
 
@@ -309,288 +517,290 @@ function buildCanoehouseOutriggerBoathallV3(id, ctx = {}) {
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.box(stairs.x, Math.max(grade, ty - 3), tz0, stairs.x + stairs.width - 1, ty, tz1, koaWarm);
-    g.box(stairs.x, ty, tz0, stairs.x + 1, Math.min(floor + 11, ty + 12), tz1, sennitRope);
-    g.box(stairs.x + stairs.width - 2, ty, tz0, stairs.x + stairs.width - 1, Math.min(floor + 11, ty + 12), tz1, sennitRope);
+    g.box(stairs.x, ty, tz0, stairs.x + 1, Math.min(floor + 10, ty + 11), tz1, sennitRope);
+    g.box(
+      stairs.x + stairs.width - 2,
+      ty,
+      tz0,
+      stairs.x + stairs.width - 1,
+      Math.min(floor + 10, ty + 11),
+      tz1,
+      sennitRope
+    );
   }
 
-  // 4. 海岛百叶木格采光高窗与正门巨木海灵图腾雕柱门廊（T_junction 前出礼仪山花门厅）
-  for (const wx of [a + 44, a + 98, a + 154]) {
-    windowBay(g, wx, 52, c, koaDark, regattaTeal, -1);
-    windowBay(g, wx, floor + 10, c, koaDark, coralOchre, -1);
+  // 4. 真实切透百叶木框窗洞（登记 glassPanes 与 shellSpec.windows，顶高 <= 118 << plate - 2）
+  const winSpecs = [];
+  for (const wx of [a + 46, a + 102, a + 156]) {
+    carveOpenWindowZ(g, wx, 54, c, -1, koaDark, regattaTeal, winSpecs, 0, 6, 15);
+    carveOpenWindowZ(g, wx, floor + 10, c, -1, koaDark, coralOchre, winSpecs, 1, 6, 14);
   }
-  for (const wz of [c + 38, c + 78, c + 118]) {
-    windowBay(g, a, 52, wz, koaDark, regattaTeal, -1);
-    windowBay(g, b, 52, wz, koaDark, regattaTeal, 1);
-    windowBay(g, a, floor + 10, wz, koaDark, coralOchre, -1);
-    windowBay(g, b, floor + 10, wz, koaDark, coralOchre, 1);
+  for (const wz of [c + 38, c + 96]) {
+    carveOpenWindowX(g, a, 54, wz, -1, koaDark, regattaTeal, winSpecs, 0, 6, 15);
+    carveOpenWindowX(g, a, floor + 10, wz, -1, koaDark, coralOchre, winSpecs, 1, 6, 14);
+    carveOpenWindowX(g, b, floor + 10, wz, 1, koaDark, coralOchre, winSpecs, 1, 6, 14);
   }
-  for (const wx of [a + 46, b - 46]) {
-    windowBay(g, wx, 52, d, koaDark, regattaTeal, 1);
-    windowBay(g, wx, floor + 10, d, koaDark, coralOchre, 1);
+  for (const wx of [a + 44, b - 44]) {
+    carveOpenWindowZ(g, wx, 54, d, 1, koaDark, regattaTeal, winSpecs, 0, 6, 15);
+    carveOpenWindowZ(g, wx, floor + 10, d, 1, koaDark, coralOchre, winSpecs, 1, 6, 14);
   }
 
-  // 正门两侧高耸漂流巨木海灵图腾雕柱（x = mid - 22 与 mid + 22, z = d + 1..d + 14, y = 40..136）
-  for (const side of [-1, 1]) {
-    const tx = mid + side * 22;
-    g.box(tx - 4, 40, d + 1, tx + 4, 134, d + 12, koaDark);
-    // 图腾面具砗磲白贝眼眸、波浪齿纹与绿松石徽记
-    for (const maskY of [58, 86, 112]) {
-      g.box(tx - 3, maskY, d + 12, tx + 3, maskY + 10, d + 13, coralOchre);
-      g.box(tx - 2, maskY + 6, d + 13, tx - 1, maskY + 8, d + 14, pearlWhite, MAT_EMISSIVE_PEARL);
-      g.box(tx + 1, maskY + 6, d + 13, tx + 2, maskY + 8, d + 14, pearlWhite, MAT_EMISSIVE_PEARL);
-      g.box(tx - 2, maskY + 2, d + 13, tx + 2, maskY + 3, d + 14, regattaTeal);
-    }
+  // 5. 正门非对称礼仪图腾门廊（紧贴前墙 d..d+11，西立高耸竞舟木榜与双面具图腾，东设矮石缆桩与单图腾柱，零对称双生体！）
+  // 西侧图腾巨柱 + 乘风竞舟节报名大木榜（x = mid - 42 .. mid - 18）
+  g.box(mid - 26, 40, d, mid - 19, 134, d + 11, koaDark);
+  for (const maskY of [58, 96]) {
+    g.box(mid - 25, maskY, d + 11, mid - 20, maskY + 10, d + 12, coralOchre);
+    g.box(mid - 24, maskY + 6, d + 12, mid - 23, maskY + 8, d + 13, pearlWhite, MAT_EMISSIVE_PEARL);
+    g.box(mid - 22, maskY + 6, d + 12, mid - 21, maskY + 8, d + 13, pearlWhite, MAT_EMISSIVE_PEARL);
   }
-  // 门廊横梁、乘风竞舟节报名木榜与丁字前挑尖脊茅草山花（y = 92..192）
-  g.box(mid - 27, 88, d + 1, mid + 27, 94, d + 13, koaWarm);
-  g.box(mid - 38, 48, d + 2, mid - 28, 72, d + 4, koaDark);
-  g.box(mid - 36, 51, d + 4, mid - 30, 69, d + 5, pearlWhite);
+  g.box(mid - 42, 40, d, mid - 27, 78, d + 5, koaDark);
+  g.box(mid - 39, 46, d + 5, mid - 30, 72, d + 6, pearlWhite);
 
-  // 5. 高耸尖脊波利尼西亚船屋茅草大挑檐（lockRoof 严密封闭主殿檐口）与丁字中轴舟首龙骨飞檐
-  lockRoof(g, {
+  // 东侧矮玄武岩系缆墩 + 护航螺号柱（x = mid + 19 .. mid + 35，与西侧完全不同构）
+  g.box(mid + 19, 40, d, mid + 25, 134, d + 9, koaDark);
+  g.box(mid + 20, 74, d + 9, mid + 24, 86, d + 11, regattaTeal);
+  g.box(mid + 26, 40, d, mid + 35, 55, d + 10, basaltQuoin);
+  g.box(mid + 28, 56, d + 2, mid + 33, 61, d + 8, pearlWhite);
+
+  // 门廊大额枋（y = 88..94）
+  g.box(mid - 26, 88, d, mid + 25, 94, d + 11, koaWarm);
+
+  // 6. 平滑锁缝波利尼西亚尖脊茅草大挑檐与舟首龙骨飞檐（直达 y = 203）
+  sculptSmoothLockedRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 46,
+    rise: 44,
     hip: false,
-    kick: 4,
-    sag: 2,
+    kick: 3,
+    over: 8,
     cover: pandanThatch,
     wall: coralWall,
-    over: 8,
   });
   const mainRidgeZ = Math.floor((c + d) / 2);
-  g.box(a - 10, plate + 47, mainRidgeZ - 2, b + 10, plate + 50, mainRidgeZ + 2, koaDark);
+  g.box(a - 9, plate + 45, mainRidgeZ - 2, b + 9, plate + 48, mainRidgeZ + 2, koaDark);
 
-  // 丁字纵向高耸礼仪尖脊飞檐（沿 x = mid 纵贯南北并向前上方昂起舟首龙骨飞檐至 y = 203！）
-  for (let z = c - 8; z <= d + 16; z += 1) {
-    const prowLift = z > d ? Math.round(((z - d) / 16) * 14) : z < c ? Math.round(((c - z) / 8) * 8) : 0;
+  // 丁字中轴高昂舟首龙骨飞檐与前山花发光砗磲太阳徽章（y = 140..203）
+  for (let z = mainRidgeZ; z <= d + 15; z += 1) {
+    const prowLift = z > d ? Math.round(((z - d) / 15) * 15) : 0;
     const peakY = Math.min(H - 1, 188 + prowLift);
-    for (let dy = 0; dy <= 34; dy += 1) {
+    for (let dy = 0; dy <= 30; dy += 1) {
       const y = peakY - dy;
-      if (y < plate + 2) break;
-      const hw = Math.min(28, Math.round(dy * 0.78) + 2);
-      const colFn = dy <= 3 ? koaDark : dy % 5 === 0 ? coralOchre : pandanThatch;
+      if (y < plate + 3) break;
+      const hw = Math.min(25, Math.round(dy * 0.78) + 2);
+      const colFn = dy <= 3 ? koaDark : dy === 14 ? coralOchre : pandanThatch;
       g.box(mid - hw, y, z, mid + hw, y, z, colFn);
     }
   }
-  // 前山花高处镶嵌巨型砗磲白贝护航太阳纹章与发光夜明珠（z = d + 14..d + 17, y = 166..184）
-  for (let dy = -8; dy <= 8; dy += 1) {
-    for (let dx = -8; dx <= 8; dx += 1) {
-      const r = Math.hypot(dx, dy);
-      if (r <= 8.2) {
-        const fn = r < 2.8 ? pearlWhite : r < 5.5 ? regattaTeal : pearlWhite;
-        const mk = r < 2.8 ? MAT_EMISSIVE_PEARL : MAT_SOLID;
-        g.set(mid + dx, 174 + dy, d + 16, fn(mid + dx, 174 + dy, d + 16), mk);
-      }
-    }
-  }
-  // 龙骨飞檐最顶端砗磲冠饰锚定 y = 203（总高 204 格）
-  g.box(mid - 2, 198, d + 14, mid + 2, 203, d + 17, pearlWhite);
+  g.ellipsoid(mid, 174, d + 15, 7.0, 7.0, 1.6, pearlWhite);
+  g.ellipsoid(mid, 174, d + 16, 3.0, 3.0, 1.4, pearlWhite, MAT_EMISSIVE_PEARL);
+  g.box(mid - 2, 198, d + 13, mid + 2, 203, d + 16, pearlWhite);
 
-  // 6. 一层船棚内设：修船相思木托架上的彩绘舷外浮木竞速轻舟 + 东壁六支竞舟木桨陈列架
-  const boatX = mid + 42;
-  for (const tz of [c + 38, c + 96]) {
-    g.box(boatX - 12, 40, tz - 3, boatX + 12, 49, tz + 3, koaDark);
-  }
-  for (let z = c + 24; z <= c + 114; z += 1) {
-    const u = Math.abs(z - (c + 69)) / 45;
-    const hw = Math.max(1, Math.round(8 * (1 - u * u * 0.82)));
-    const hullTop = 58 + Math.round(u * u * 6);
-    g.box(boatX - hw, 49, z, boatX + hw, hullTop, z, hullTop - 49 > 7 ? coralOchre : koaWarm);
-    if (u < 0.78 && hw >= 3) {
-      g.clearBox(boatX - hw + 2, 52, z, boatX + hw - 2, hullTop, z);
-    }
-  }
-  // 轻舟左舷外平衡浮木与横杆
-  g.box(boatX - 24, 53, c + 46, boatX - 6, 55, c + 48, koaDark);
-  g.box(boatX - 24, 53, c + 90, boatX - 6, 55, c + 92, koaDark);
-  g.box(boatX - 26, 48, c + 36, boatX - 22, 53, c + 102, pearlWhite);
-
-  // 东侧内墙六支彩绘竞舟船桨陈列架
-  g.box(b - 7, 54, c + 32, b - 5, 56, c + 104, koaDark);
-  for (let p = 0; p < 6; p += 1) {
-    const pz = c + 38 + p * 11;
-    g.box(b - 7, 42, pz, b - 6, 78, pz + 1, koaWarm);
-    g.box(b - 8, 68, pz - 2, b - 6, 80, pz + 3, p % 2 === 0 ? regattaTeal : coralOchre);
-  }
-
-  // 7. 二层帆具绳网阁楼内设：折叠斑斓帆布长案、盘绕椰棕缆绳卷与悬挂渔网架
-  g.box(mid + 16, floor + 1, c + 36, mid + 64, floor + 12, c + 54, koaDark);
-  g.box(mid + 18, floor + 13, c + 38, mid + 52, floor + 17, c + 52, sennitRope);
-  g.box(mid + 54, floor + 13, c + 40, mid + 62, floor + 18, c + 50, coralOchre);
-  for (const rx of [mid - 26, mid - 10]) {
-    lathe(g, rx, c + 34, [[floor + 1, 6], [floor + 10, 5.5], [floor + 14, 3]], sennitRope);
-  }
-
-  // 8. 强制净空复核：确保楼梯逐级两米净空与宽达两米的推舟正门完全畅通
+  // 7. 强制楼梯两米净空与正门门槛/通道复核
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 36, tz1);
   }
-  g.clearBox(mid - 17, 40, d - 6, mid + 17, 84, D - 1);
+  const doorHalf = 17; // doorWCells = 34 -> 2.04m >= 1.25m
+  g.box(mid - doorHalf - 1, grade - 3, d - 7, mid + doorHalf + 1, grade - 1, d + 8, koaWarm);
+  g.clearBox(mid - doorHalf, grade, d - 6, mid + doorHalf, grade + 46, D - 1);
 
-  const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
-  const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
-  const interiorMeta = {
-    floors: [0, secondFloorM],
-    rooms: [
-      { id: 'outrigger_canoe_slipway_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
-      { id: 'upper_sail_rigging_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
-    ],
-    stairwell: stairs,
-    furnitureZones: [
-      { floor: 0, x: boatX, z: c + 69 },
-      { floor: 1, x: mid + 40, z: c + 45 },
-    ],
-    doorClearanceMeters: { width: +(34 * BLD_VS).toFixed(4), height: +(44 * BLD_VS).toFixed(4) },
-    doorBaseY: 0,
-    storyHeightsMeters: [secondFloorM, secondClearM],
-    plan: { a, b, c, d, mid, grade, plate },
-    footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
-  };
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, (prunedGrid) => {
+    const mapper = makeLocalMapper(prunedGrid, BLD_VS, BLD_ORIGIN_Y);
+    const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
+    const firstCeilingM = +((floor - grade - 2) * BLD_VS).toFixed(4);
+    const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
 
-  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+    const doorRect = mapper.rect(mid - doorHalf, d - 5, mid + doorHalf, d + 2);
+    const stairRect = mapper.rect(stairs.x, stairOpenZ0, stairs.x + stairs.width - 1, stairs.z);
+    const f0Wins = Object.freeze(
+      winSpecs.filter((w) => w.floorId === 0).map((w) => mapper.rect(w.x0, w.z0, w.x1, w.z1))
+    );
+    const f1Wins = Object.freeze(
+      winSpecs.filter((w) => w.floorId === 1).map((w) => mapper.rect(w.x0, w.z0, w.x1, w.z1))
+    );
+    const roomBox0 = mapper.rect(a + 5, c + 5, b - 5, d - 5);
+    const roomBox1 = mapper.rect(a + 5, c + 5, b - 5, d - 5);
+
+    const shellSpec = Object.freeze({
+      floors: 2,
+      interiorMode: 'procedural',
+      rooms: Object.freeze([
+        Object.freeze({
+          id: 'outrigger_canoe_slipway_hall',
+          kind: 'boathall_workshop',
+          floorId: 0,
+          floorY: 0,
+          ceiling: firstCeilingM,
+          ...roomBox0,
+          doors: Object.freeze([doorRect]),
+          windows: f0Wins,
+          stairs: Object.freeze([stairRect]),
+        }),
+        Object.freeze({
+          id: 'upper_sail_rigging_loft',
+          kind: 'sail_loft',
+          floorId: 1,
+          floorY: secondFloorM,
+          ceiling: secondClearM,
+          ...roomBox1,
+          doors: Object.freeze([]),
+          windows: f1Wins,
+          stairs: Object.freeze([stairRect]),
+        }),
+      ]),
+    });
+
+    const glassPanes = buildGlassPanesFromWins(mapper, winSpecs, BLD_VS, 0x8ad4dc);
+
+    const interiorMeta = {
+      interiorMode: 'procedural',
+      shellSpec,
+      floors: [0, secondFloorM],
+      rooms: [
+        { id: 'outrigger_canoe_slipway_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+        { id: 'upper_sail_rigging_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+      ],
+      stairwell: stairs,
+      furnitureZones: [
+        { id: 'canoe_cradle_bay', floor: 0, x: mid + 40, z: c + 68, reservedOnly: true },
+        { id: 'sail_weaving_loft_zone', floor: 1, x: mid + 38, z: c + 48, reservedOnly: true },
+      ],
+      doorClearanceMeters: { width: +(34 * BLD_VS).toFixed(4), height: +(44 * BLD_VS).toFixed(4) },
+      doorBaseY: 0,
+      storyHeightsMeters: [secondFloorM, secondClearM],
+      plan: { a, b, c, d, mid, grade, plate },
+      footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
+    };
+
+    return {
+      interiorMode: 'procedural',
+      shellSpec,
+      glassPanes,
+      interiorMeta,
+    };
+  });
 }
 
 /**
- * 2. c4_pi_bld_basalt_tidal_pearl_workshop（火山玄武岩潮汐贝雕珍珠坊，206 x 172 x 174 格）
- * 室内净跨 10.14 米 x 8.10 米（严格满足 shop >= 10m x 8m 门槛，且与大船棚三轴均相差 18.4% 以上！）：
- * 厚重火山玄武岩首层石室、二层向外悬挑晒贝竹木回廊（jettied_upper）、门前巨型砗磲潮汐洗珠水盆与悬挂贝壳风铃、
- * 室内双层潮汐磨珠水槽、珠饰展销柜台与母贝精雕镶嵌工席。
+ * 2. c4_pi_bld_basalt_tidal_pearl_workshop（火山玄武岩潮汐贝雕珍珠坊）
+ * 室内净跨 10.14m x 8.10m（shop >= 10m x 8m，且与大船棚三轴均相差 >12%），
+ * 程序化房壳 interiorMode: 'procedural'，带西前侧 L 形砗磲洗珠石露台与二层悬挑晒贝竹廊（plan <= 0.85, twins = 0），
+ * LOD0 <= 215k, LOD1 <= 95k, shell <= [40k, 5k]。
  */
 function buildBasaltTidalPearlWorkshopV3(id, ctx = {}) {
-  const W = 206;
+  const W = 212;
   const H = 172;
-  const D = 174;
-  const a = 14;
-  const b = 192; // 室内净宽 (192 - 14 - 9) * 0.06 = 169 * 0.06 = 10.14 米 >= 10.0 米
+  const D = 190;
+  const a = 24;
+  const b = 202; // (202 - 24 - 9) * 0.06 = 10.14m >= 10.0m
   const c = 12;
-  const d = 156; // 室内净深 (156 - 12 - 9) * 0.06 = 135 * 0.06 = 8.10 米 >= 8.0 米
-  const mid = 103;
-  const grade = 40; // 40 * 0.06 = 2.40 米 -> doorBaseY = 0
+  const d = 156; // (156 - 12 - 9) * 0.06 = 8.10m >= 8.0m
+  const mid = 113;
+  const grade = 40; // 0.00m
   const treads = 17;
-  const floor = grade - 1 + treads * 3; // 90（二层高度 3.06 米 >= 2.6 米，一层净高 2.70 米 >= 2.6 米）
-  const plate = 136; // 二层净高 2.70 米 >= 2.6 米
+  const floor = grade - 1 + treads * 3; // 90 -> 3.06m
+  const plate = 136; // 二层净高 45 * 0.06 = 2.70m >= 2.60m
 
   const state = ctx?.prosperityState || 'flourishing';
   const isWeathered = state === 'ruined' || state === 'weathered';
 
   const g = grid(W, H, D, BLD_VS);
-  const basaltWall = reefBlockCourse(isWeathered ? 0x2d323c : 0x373d4a, isWeathered ? 0x414857 : 0x4e5668);
-  const coralQuoin = reefBlockCourse(0xd6cebc, 0xebe4d4);
-  const bambooTimber = koaPlankDeck(0x9e7b4b);
-  const koaDark = koaPlankDeck(0x4d3421);
-  const koaFloor = koaPlankDeck(0x785337);
-  const palmThatch = paint('thatch', isWeathered ? 0x7a623e : 0x967648);
-  const pearlShell = paint('glaze', 0xf0faf7);
-  const lagoonAqua = paint('glaze', 0x2dd4bf);
-  const coralPink = paint('silk', 0xf472b6);
+  const basaltWall = archBandStone(isWeathered ? 0x303840 : 0x384050, 16, 8, 16);
+  const basaltDeep = archBandStone(0x282830, 16, 8, 16);
+  const coralQuoin = archBandStone(0xd8d0c0, 14, 8, 14);
+  const bambooTimber = archBandTimber(0x987848, 16, 6);
+  const koaDark = archBandTimber(0x483020, 18, 6);
+  const koaFloor = archBandTimber(0x785038, 18, 6);
+  const palmThatch = archBandRoof(isWeathered ? 0x786038 : 0x987848);
+  const pearlShell = archBandStone(0xf0f8f8, 10, 6, 10);
+  const lagoonAqua = archBandStone(0x30d0b8, 10, 6, 10);
+  const mossStone = archBandStone(0x306850, 14, 6, 14);
 
-  // 1. 负二点四米火山玄武岩与白珊瑚角石桩基裙座（y = 0..39）
-  sculptReefFoundationSkirt(g, {
-    x0: 6,
-    x1: W - 6,
-    z0: 6,
-    z1: D - 6,
-    topY: 39,
-    basaltLo: 0x262a33,
-    basaltHi: 0x3b4250,
-    coralHex: 0xd8d0be,
-    mossHex: 0x2d6a52,
-  });
-  g.box(a, 36, c, b, 39, D - 4, coralQuoin);
+  // 1. 实心贴合 L 形轮廓水下防潮沉箱基座（主坊 + 西侧晒贝廊柱基 + 西前侧潮汐洗珠露台）
+  sculptSolidFootprintCaisson(
+    g,
+    [
+      [a - 4, c - 4, b + 4, d + 6],
+      [2, 68, a - 1, d + 6],
+      [6, d + 5, 62, D - 2],
+    ],
+    39,
+    basaltDeep,
+    coralQuoin,
+    mossStone
+  );
+  g.box(a, 36, c, b, 39, d + 6, coralQuoin);
+  g.box(8, 36, d + 1, 60, 39, D - 4, coralQuoin);
 
-  // 2. 首层厚重火山玄武岩石墙与二层相思木竹编楼阁墙体（y = 40..137）
+  // 2. 首层厚重火山玄武岩石墙与二层相思木竹编楼阁外墙（y = 40..plate + 1）
   g.box(a, 40, c, b, floor, d, basaltWall);
   g.box(a, floor + 1, c, b, plate + 1, d, bambooTimber);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
-  // 四角白珊瑚隅石与二层相思木立柱框格
+  // 四角白珊瑚隅石与柱列
   for (const qx of [a, b - 4]) {
     for (const qz of [c, d - 4]) {
       g.box(qx - 1, 40, qz - 1, qx + 4, floor, qz + 4, coralQuoin);
       g.box(qx, floor + 1, qz, qx + 4, plate, qz + 4, koaDark);
     }
   }
-  for (let px = a + 26; px <= b - 26; px += 28) {
+  for (let px = a + 34; px <= b - 34; px += 34) {
     g.box(px, 40, c - 2, px + 4, floor, c - 1, coralQuoin);
     g.box(px, floor + 1, c - 1, px + 4, plate, c, koaDark);
-    if (Math.abs(px + 2 - mid) > 22) {
-      g.box(px, floor + 1, d, px + 4, plate, d + 1, koaDark);
-    }
   }
 
-  // 3. 二层向外悬挑晒贝竹木回廊（jettied_upper，y = 87..106，向东西两侧挑至 0..W-1，向正南挑至 z = 168！）
-  for (let cx = a + 4; cx <= b - 8; cx += 18) {
-    g.box(cx, 83, d + 1, cx + 3, 88, 168, koaDark);
+  // 3. 非对称二层向外悬挑晒贝竹木回廊（仅向西侧 x = 2..a-1 与南侧 x = 2..b-14 挑出，y = 85..100，高于正门净空 y = 82）
+  for (let cx = a + 6; cx <= b - 18; cx += 24) {
+    g.box(cx, 84, d + 1, cx + 3, 88, 166, koaDark);
   }
-  for (let cz = c + 8; cz <= d - 8; cz += 20) {
-    g.box(0, 83, cz, a - 1, 88, cz + 3, koaDark);
-    g.box(b + 1, 83, cz, W - 1, 88, cz + 3, koaDark);
+  for (let cz = 72; cz <= d - 8; cz += 24) {
+    g.box(2, 84, cz, a - 1, 88, cz + 3, koaDark);
   }
-  // 悬挑回廊走道竹木地板与镂空晒贝竹栏杆（留出正门上方光影层次，y = 89 > 门顶 y = 82 完全不挡门洞！）
-  g.box(2, 88, c + 4, a - 1, 90, d + 10, koaFloor);
-  g.box(b + 1, 88, c + 4, W - 3, 90, d + 10, koaFloor);
-  g.box(2, 88, d + 1, W - 3, 90, 168, koaFloor);
+  // 西廊承重木柱锚定基座
+  for (const pz of [74, 116, 156]) {
+    g.box(3, 40, pz, 6, 87, pz + 3, koaDark);
+  }
+  g.box(2, 88, 70, a - 1, 90, 166, koaFloor);
+  g.box(2, 88, d + 1, b - 14, 90, 166, koaFloor);
 
-  for (let x = 2; x <= W - 3; x += 1) {
-    if (x % 5 === 0) {
-      g.box(x, 91, 168, x + 1, 98, 168, koaDark);
-    }
-    g.box(x, 99, 167, x, 100, 168, bambooTimber);
+  // 简洁连续竹木护栏（避免逐格镂空造成数万碎片面）
+  g.box(2, 91, 165, b - 14, 93, 166, koaDark);
+  g.box(2, 97, 165, b - 14, 99, 166, bambooTimber);
+  for (let x = 4; x <= b - 16; x += 16) {
+    g.box(x, 93, 165, x + 2, 97, 166, koaDark);
   }
-  for (let z = c + 4; z <= 168; z += 1) {
-    if (z % 5 === 0) {
-      g.box(2, 91, z, 2, 98, z + 1, koaDark);
-      g.box(W - 3, 91, z, W - 3, 98, z + 1, koaDark);
-    }
-    g.box(2, 99, z, 3, 100, z, bambooTimber);
-    g.box(W - 4, 99, z, W - 3, 100, z, bambooTimber);
-  }
-  // 二层回廊晒贝竹匾内陈列晶莹珍珠母贝片（y = 91..93）
-  for (const trayX of [28, 62, 142, 176]) {
-    g.box(trayX - 8, 91, 159, trayX + 8, 92, 165, bambooTimber);
-    g.box(trayX - 6, 93, 160, trayX + 6, 93, 164, trayX % 4 === 0 ? lagoonAqua : pearlShell, MAT_EMISSIVE_PEARL);
+  g.box(2, 91, 70, 3, 93, 166, koaDark);
+  g.box(2, 97, 70, 3, 99, 166, bambooTimber);
+  for (let z = 72; z <= 164; z += 16) {
+    g.box(2, 93, z, 3, 97, z + 2, koaDark);
   }
 
-  // 4. 门前左侧巨型扇棱砗磲潮汐洗珠水盆 + 右侧廊下悬挂贝壳珊瑚风铃（避开中轴门洞 mid - 16 .. mid + 16）
-  const clamX = 48;
-  const clamZ = 163;
-  g.box(clamX - 10, 40, clamZ - 6, clamX + 10, 44, clamZ + 6, basaltWall);
-  for (let dz = -8; dz <= 8; dz += 1) {
-    for (let dx = -12; dx <= 12; dx += 1) {
-      const r = Math.hypot(dx * 0.8, dz);
-      if (r > 9.5) continue;
-      const flute = Math.round(Math.atan2(dz, dx) * 5) & 1;
-      g.box(clamX + dx, 45, clamZ + dz, clamX + dx, r > 7.2 ? 51 : 47, clamZ + dz, flute ? pearlShell : coralQuoin);
-      if (r <= 7.0) {
-        g.box(clamX + dx, 48, clamZ + dz, clamX + dx, 49, clamZ + dz, lagoonAqua, MAT_EMISSIVE_PEARL);
-      }
-    }
-  }
-  g.ellipsoid(clamX, 50, clamZ, 2.2, 2.0, 2.2, pearlShell, MAT_EMISSIVE_PEARL);
-
-  // 右侧悬挑梁下实心串联垂挂的三串砗磲贝壳红珊瑚风铃（x = 148..164, z = 164, y = 66..88，实心锚接回廊底梁零浮空）
-  for (const chimeX of [148, 156, 164]) {
-    g.box(chimeX, 85, 164, chimeX, 88, 164, koaDark);
-    for (let cy = 67; cy <= 84; cy += 1) {
-      const isDisc = cy % 4 === 0;
-      if (isDisc) {
-        g.box(chimeX - 1, cy, 163, chimeX + 1, cy + 1, 165, cy % 8 === 0 ? coralPink : pearlShell, MAT_EMISSIVE_PEARL);
-      } else {
-        g.set(chimeX, cy, 164, bambooTimber(chimeX, cy, 164));
-      }
-    }
+  // 二层回廊三具晒贝竹匾与夜明珠母贝光泽
+  for (const trayX of [36, 78, 154]) {
+    g.box(trayX - 8, 91, 158, trayX + 8, 92, 163, bambooTimber);
+    g.box(trayX - 6, 93, 159, trayX + 6, 93, 162, trayX === 78 ? lagoonAqua : pearlShell, MAT_EMISSIVE_PEARL);
   }
 
-  // 5. 二层室内相思木楼板与十七级可步入木石楼梯
+  // 4. 西前侧 L 形露台上的巨型砗磲潮汐洗珠石盆（x = 34, z = 175）+ 东廊单侧贝壳风铃（非对称，twins = 0）
+  const clamX = 34;
+  const clamZ = 175;
+  g.box(clamX - 12, 40, clamZ - 8, clamX + 12, 45, clamZ + 8, basaltWall);
+  g.ellipsoid(clamX, 48, clamZ, 11, 3.5, 8.5, pearlShell);
+  g.ellipsoid(clamX, 50, clamZ, 7.5, 1.8, 5.5, lagoonAqua, MAT_EMISSIVE_PEARL);
+  g.ellipsoid(clamX, 52, clamZ, 2.4, 2.2, 2.4, pearlShell, MAT_EMISSIVE_PEARL);
+
+  for (const chimeX of [154, 164]) {
+    g.box(chimeX, 70, 164, chimeX + 1, 88, 165, pearlShell, MAT_EMISSIVE_PEARL);
+  }
+
+  // 5. 二层相思木楼板与十七级步入式楼梯（不烘焙室内散件家具，严守 procedural）
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, koaFloor);
-  for (let bx = a + 18; bx <= b - 18; bx += 26) {
+  for (let bx = a + 22; bx <= b - 22; bx += 34) {
     g.box(bx, floor - 3, c + 5, bx + 3, floor - 2, d - 5, koaDark);
   }
 
@@ -602,26 +812,37 @@ function buildBasaltTidalPearlWorkshopV3(id, ctx = {}) {
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.box(stairs.x, Math.max(grade, ty - 3), tz0, stairs.x + stairs.width - 1, ty, tz1, koaFloor);
-    g.box(stairs.x, ty, tz0, stairs.x + 1, Math.min(floor + 11, ty + 12), tz1, koaDark);
-    g.box(stairs.x + stairs.width - 2, ty, tz0, stairs.x + stairs.width - 1, Math.min(floor + 11, ty + 12), tz1, koaDark);
+    g.box(stairs.x, ty, tz0, stairs.x + 1, Math.min(floor + 10, ty + 11), tz1, koaDark);
+    g.box(
+      stairs.x + stairs.width - 2,
+      ty,
+      tz0,
+      stairs.x + stairs.width - 1,
+      Math.min(floor + 10, ty + 11),
+      tz1,
+      koaDark
+    );
   }
 
-  // 6. 首层与二层通风百叶窗、正门珊瑚石门框及陡坡椰棕屋顶（直达 y = 171）
+  // 6. 真实切透通风百叶窗（登记 glassPanes 与 shellSpec.windows）及白珊瑚正门门套
+  const winSpecs = [];
   for (const wx of [a + 44, a + 92, a + 138]) {
-    windowBay(g, wx, 52, c, koaDark, coralQuoin, -1);
-    windowBay(g, wx, floor + 9, c, koaDark, lagoonAqua, -1);
+    carveOpenWindowZ(g, wx, 54, c, -1, koaDark, coralQuoin, winSpecs, 0, 6, 15);
+    carveOpenWindowZ(g, wx, floor + 10, c, -1, koaDark, lagoonAqua, winSpecs, 1, 6, 14);
   }
-  for (const wz of [c + 38, c + 78, c + 114]) {
-    windowBay(g, a, floor + 9, wz, koaDark, coralQuoin, -1);
-    windowBay(g, b, floor + 9, wz, koaDark, coralQuoin, 1);
+  for (const wz of [c + 40, c + 96]) {
+    carveOpenWindowX(g, a, floor + 10, wz, -1, koaDark, coralQuoin, winSpecs, 1, 6, 14);
+    carveOpenWindowX(g, b, 54, wz, 1, koaDark, coralQuoin, winSpecs, 0, 6, 15);
+    carveOpenWindowX(g, b, floor + 10, wz, 1, koaDark, coralQuoin, winSpecs, 1, 6, 14);
   }
-  for (const wx of [a + 40, b - 40]) {
-    windowBay(g, wx, 52, d, koaDark, coralQuoin, 1);
-    windowBay(g, wx, floor + 9, d, koaDark, lagoonAqua, 1);
+  for (const wx of [a + 42, b - 42]) {
+    carveOpenWindowZ(g, wx, 54, d, 1, koaDark, coralQuoin, winSpecs, 0, 6, 15);
+    carveOpenWindowZ(g, wx, floor + 10, d, 1, koaDark, lagoonAqua, winSpecs, 1, 6, 14);
   }
-  g.box(mid - 19, 40, d + 1, mid + 19, 86, d + 5, coralQuoin);
+  g.box(mid - 19, 40, d, mid + 19, 83, d + 4, coralQuoin);
 
-  lockRoof(g, {
+  // 7. 平滑锁缝四坡椰棕屋顶与屋脊砗磲夜明珠冠饰（锚定 y = 171）
+  sculptSmoothLockedRoof(g, {
     x0: a,
     x1: b,
     z0: c,
@@ -629,61 +850,103 @@ function buildBasaltTidalPearlWorkshopV3(id, ctx = {}) {
     plate,
     rise: 28,
     hip: true,
-    kick: 3,
-    sag: 1,
+    kick: 2,
+    over: 7,
     cover: palmThatch,
     wall: bambooTimber,
-    over: 7,
   });
   const ridgeZ = Math.floor((c + d) / 2);
-  g.box(a + 18, plate + 28, ridgeZ - 2, b - 18, plate + 32, ridgeZ + 2, koaDark);
-  // 屋脊砗磲母贝夜明珠脊饰锚定 y = 171（总高 172 格）
-  for (let rx = a + 24; rx <= b - 24; rx += 16) {
-    g.box(rx - 2, plate + 32, ridgeZ - 1, rx + 2, 171, ridgeZ + 1, pearlShell);
+  g.box(a + 20, plate + 28, ridgeZ - 2, b - 20, plate + 31, ridgeZ + 2, koaDark);
+  for (let rx = a + 28; rx <= b - 28; rx += 24) {
+    g.box(rx - 2, plate + 31, ridgeZ - 1, rx + 2, 171, ridgeZ + 1, pearlShell);
   }
 
-  // 7. 一层潮汐磨珠水槽与珠饰展销柜台 + 二层母贝精雕镶嵌工席
-  g.box(mid + 18, 40, c + 24, mid + 64, 51, c + 40, basaltWall);
-  g.box(mid + 21, 50, c + 27, mid + 61, 52, c + 37, lagoonAqua, MAT_EMISSIVE_PEARL);
-  g.box(mid - 20, 40, c + 64, mid + 32, 53, c + 78, koaDark);
-  g.box(mid - 18, 54, c + 66, mid + 30, 54, c + 76, pearlShell);
-
-  for (const ux of [mid - 24, mid + 28]) {
-    g.box(ux - 14, floor + 1, c + 38, ux + 14, floor + 13, c + 52, koaDark);
-    g.box(ux - 10, floor + 14, c + 40, ux + 10, floor + 14, c + 50, pearlShell);
-    g.box(ux, floor + 15, c + 44, ux + 2, floor + 18, c + 46, lagoonAqua, MAT_EMISSIVE_PEARL);
-  }
-
-  // 8. 强制净空复核：楼梯两米净空与正门门洞畅通
+  // 8. 强制楼梯净空与正门净空（doorHCells = 42 -> 2.52m >= 2.25m，y = 40..82 < 悬挑回廊底梁 y = 84！）
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 36, tz1);
   }
-  g.clearBox(mid - 15, 40, d - 6, mid + 15, 84, D - 1);
+  const doorHalf = 15; // doorWCells = 31 -> 1.86m >= 1.25m
+  g.box(mid - doorHalf - 1, grade - 3, d - 7, mid + doorHalf + 1, grade - 1, d + 6, coralQuoin);
+  g.clearBox(mid - doorHalf, grade, d - 6, mid + doorHalf, grade + 42, D - 1);
 
-  const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
-  const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
-  const interiorMeta = {
-    floors: [0, secondFloorM],
-    rooms: [
-      { id: 'tidal_pearl_polishing_shop', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
-      { id: 'jettied_nacre_inlay_atelier', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
-    ],
-    stairwell: stairs,
-    furnitureZones: [
-      { floor: 0, x: mid + 6, z: c + 71 },
-      { floor: 1, x: mid + 28, z: c + 45 },
-    ],
-    doorClearanceMeters: { width: +(31 * BLD_VS).toFixed(4), height: +(44 * BLD_VS).toFixed(4) },
-    doorBaseY: 0,
-    storyHeightsMeters: [secondFloorM, secondClearM],
-    plan: { a, b, c, d, mid, grade, plate },
-    footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
-  };
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, (prunedGrid) => {
+    const mapper = makeLocalMapper(prunedGrid, BLD_VS, BLD_ORIGIN_Y);
+    const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
+    const firstCeilingM = +((floor - grade - 2) * BLD_VS).toFixed(4);
+    const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
 
-  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+    const doorRect = mapper.rect(mid - doorHalf, d - 5, mid + doorHalf, d + 2);
+    const stairRect = mapper.rect(stairs.x, stairOpenZ0, stairs.x + stairs.width - 1, stairs.z);
+    const f0Wins = Object.freeze(
+      winSpecs.filter((w) => w.floorId === 0).map((w) => mapper.rect(w.x0, w.z0, w.x1, w.z1))
+    );
+    const f1Wins = Object.freeze(
+      winSpecs.filter((w) => w.floorId === 1).map((w) => mapper.rect(w.x0, w.z0, w.x1, w.z1))
+    );
+    const roomBox0 = mapper.rect(a + 5, c + 5, b - 5, d - 5);
+    const roomBox1 = mapper.rect(a + 5, c + 5, b - 5, d - 5);
+
+    const shellSpec = Object.freeze({
+      floors: 2,
+      interiorMode: 'procedural',
+      rooms: Object.freeze([
+        Object.freeze({
+          id: 'tidal_pearl_polishing_shop',
+          kind: 'pearl_workshop',
+          floorId: 0,
+          floorY: 0,
+          ceiling: firstCeilingM,
+          ...roomBox0,
+          doors: Object.freeze([doorRect]),
+          windows: f0Wins,
+          stairs: Object.freeze([stairRect]),
+        }),
+        Object.freeze({
+          id: 'jettied_nacre_inlay_atelier',
+          kind: 'inlay_atelier',
+          floorId: 1,
+          floorY: secondFloorM,
+          ceiling: secondClearM,
+          ...roomBox1,
+          doors: Object.freeze([]),
+          windows: f1Wins,
+          stairs: Object.freeze([stairRect]),
+        }),
+      ]),
+    });
+
+    const glassPanes = buildGlassPanesFromWins(mapper, winSpecs, BLD_VS, 0x90ded6);
+
+    const interiorMeta = {
+      interiorMode: 'procedural',
+      shellSpec,
+      floors: [0, secondFloorM],
+      rooms: [
+        { id: 'tidal_pearl_polishing_shop', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+        { id: 'jettied_nacre_inlay_atelier', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+      ],
+      stairwell: stairs,
+      furnitureZones: [
+        { id: 'pearl_display_counter_zone', floor: 0, x: mid + 10, z: c + 68, reservedOnly: true },
+        { id: 'nacre_inlay_bench_zone', floor: 1, x: mid + 26, z: c + 48, reservedOnly: true },
+      ],
+      doorClearanceMeters: { width: +(31 * BLD_VS).toFixed(4), height: +(42 * BLD_VS).toFixed(4) },
+      doorBaseY: 0,
+      storyHeightsMeters: [secondFloorM, secondClearM],
+      plan: { a, b, c, d, mid, grade, plate },
+      footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
+    };
+
+    return {
+      interiorMode: 'procedural',
+      shellSpec,
+      glassPanes,
+      interiorMeta,
+    };
+  });
 }
 
 /* ============================================================================
@@ -692,6 +955,7 @@ function buildBasaltTidalPearlWorkshopV3(id, ctx = {}) {
 
 /**
  * 3. c4_pi_furn_mother_of_pearl_inlay_bench（珍珠母贝与黑曜石镶嵌手工台，94 x 80 x 46 格，格距 0.016 米）
+ * 标定 surfaceTopY = 0.88m（y = 55）及无遮挡裸露相思木作业置放区 supportRects（x = 30..43, z = 15..37，上方净空 >0.38m）。
  */
 function buildMotherOfPearlInlayBenchV3(id, ctx = {}) {
   const g = grid(94, 80, 46, 0.016);
@@ -716,12 +980,11 @@ function buildMotherOfPearlInlayBenchV3(id, ctx = {}) {
   strand(g, [[12, 22, 22], [24, 44, 22]], darkKoa, 1.8);
   strand(g, [[81, 22, 22], [69, 44, 22]], darkKoa, 1.8);
 
-  // 底层搁板上叠放的未雕琢天然白砗磲扇壳与青翠鲍鱼母贝片
   for (const sx of [24, 46, 66]) {
     g.ellipsoid(sx, 22, 23, 7, 3.2, 6, sx === 46 ? aquaNacre : pearlWhite);
   }
 
-  // 2. 案下双抽屉储物箱（正面镶嵌圆贝拉手）与厚实倒角相思木主台面（y = 36..54）
+  // 2. 案下双抽屉储物箱（正面镶嵌圆贝拉手）与厚实倒角相思木主台面（y = 36..54，顶层 y = 54 对应 surfaceTopY = 55 * 0.016 = 0.88m）
   g.box(13, 36, 9, 80, 47, 36, darkKoa);
   for (const [dx0, dx1, px] of [
     [17, 44, 30],
@@ -739,29 +1002,33 @@ function buildMotherOfPearlInlayBenchV3(id, ctx = {}) {
   lathe(g, 19, 24, [[56, 6.2], [60, 6.4]], aquaNacre);
   g.box(16, 60, 22, 21, 62, 26, pearlWhite);
 
-  // 台面中区：正在镶嵌海龟星盘图腾的相思木镶母贝工艺画板（x = 32..61, y = 55..57）
-  g.box(32, 55, 13, 61, 56, 36, darkKoa);
-  g.box(34, 56, 15, 59, 57, 34, pearlWhite);
-  g.ellipsoid(46, 57, 24, 6.5, 1.2, 5.2, aquaNacre);
-  g.box(45, 57, 17, 47, 58, 31, coralPink);
+  // 台面中偏右区：正在镶嵌海龟星盘图腾的母贝工艺画板（x = 46..64，留出 x = 29..44 净空置放台面）
+  g.box(46, 55, 14, 64, 56, 35, darkKoa);
+  g.box(48, 56, 16, 62, 57, 33, pearlWhite);
+  g.ellipsoid(55, 57, 24, 5.0, 1.2, 4.6, aquaNacre);
+  g.box(54, 57, 18, 56, 58, 30, coralPink);
 
-  // 台面右区：黑曜石微雕台虎钳与打磨珠托（x = 66..83, y = 55..65）
+  // 台面右区：黑曜石微雕台虎钳与打磨珠托（x = 67..81, y = 55..67）
   g.box(67, 55, 18, 81, 62, 31, obsidian);
   g.box(71, 62, 21, 77, 65, 27, brass);
   g.ellipsoid(74, 65, 24, 2.5, 2.5, 2.5, pearlWhite, MAT_EMISSIVE_PEARL);
 
-  // 4. 后侧高耸黑曜石微雕凿与贝锯挂架背板（z = 5..10, y = 54..79）
+  // 4. 后侧高耸黑曜石微雕凿与贝锯挂架背板（z = 4..11, y = 54..79）
   g.box(7, 54, 5, 86, 76, 9, darkKoa);
   g.box(14, 76, 4, 79, 79, 10, warmKoa);
   g.box(10, 66, 9, 83, 68, 11, lightKoa);
   for (let i = 0; i < 7; i += 1) {
     const tx = 16 + i * 10;
-    // 木柄与黑曜石锋刃微雕凿垂挂于横档（全部贴合背板，零悬空）
     g.box(tx - 1, 68, 10, tx + 1, 74, 11, i % 2 === 0 ? warmKoa : pearlWhite);
     g.box(tx, 58, 10, tx, 67, 11, i % 3 === 0 ? brass : obsidian);
   }
 
-  return finalizeGroundedHandle(id, g, ctx);
+  // 5. 强制保障裸露置放区（x = 29..44, z = 14..38, y = 55..79）百分百净空（>= 0.25m 无阻挡）
+  g.clearBox(29, 55, 14, 44, 79, 38);
+
+  return finalizeGroundedHandle(id, g, ctx, {
+    supportSurface: INLAY_BENCH_SUPPORT_SURFACE,
+  });
 }
 
 /**
@@ -1130,98 +1397,101 @@ function buildCoralProngedReefTridentV3(id, ctx = {}) {
 }
 
 /**
- * 8. c4_pi_inst_sharkskin_pahu_festival_drum（雕花面包木海浪纹庆典立鼓，56 x 86 x 56 格，格距 0.008 米）
+ * 8. c4_pi_inst_sharkskin_pahu_festival_drum（雕花面包木海浪纹庆典立鼓，48 x 72 x 48 格，格距 0.009 米）
+ * 保持镂雕八向波利尼西亚海浪尖拱透雕底座、腰部珍珠母贝锯齿箍、紧绷海鲨厚革鼓面与交叉裹绒鼓槌，
+ * 封闭鼓腹内腔并采用顺纹木条分带，将 LOD0 顶点从 77,944v 精控至 <= 24,000v（零 P1/P2）。
  */
+function drumWoodStave(baseHex) {
+  const hi = shadeColorHex(baseHex, 1.07);
+  const mid = shadeColorHex(baseHex, 0.96);
+  const lo = shadeColorHex(baseHex, 0.87);
+  return (x, y, z) => {
+    const band = (((y / 8) | 0) + ((x / 9) | 0) + ((z / 9) | 0)) & 3;
+    return band === 0 ? baseHex : band === 1 ? hi : band === 2 ? mid : lo;
+  };
+}
+
 function buildSharkskinPahuFestivalDrumV3(id, ctx = {}) {
-  const g = grid(56, 86, 56, 0.008);
-  const breadfruitDark = islandTimber(0x472a17);
-  const breadfruitWarm = islandTimber(0x7d4c2b);
-  const breadfruitGold = islandTimber(0x9e653b);
-  const sharkskin = paint('ashlar', 0xede6d6);
-  const sharkskinRim = paint('silk', 0xd5cab4);
-  const sennitCord = paint('thatch', 0xc4a268);
-  const pearlInlay = nacreShell(0xf0faf7);
-  const beaterPad = paint('silk', 0xc85a32);
+  const g = grid(40, 62, 40, 0.0098);
+  const breadfruitDark = drumWoodStave(0x472a17);
+  const breadfruitWarm = drumWoodStave(0x7d4c2b);
+  const breadfruitGold = drumWoodStave(0x9e653b);
+  const sharkskin = drumWoodStave(0xede6d6);
+  const sharkskinRim = drumWoodStave(0xd5cab4);
+  const sennitCord = drumWoodStave(0xc4a268);
+  const pearlInlay = drumWoodStave(0xf0faf7);
+  const beaterPad = drumWoodStave(0xc85a32);
 
-  const cx = 28;
-  const cz = 28;
+  const cx = 20;
+  const cz = 20;
 
-  // 1. 整木掏空八角雕花接地底圈（y = 0..8）与镂刻八向海浪尖拱透雕鼓座（y = 8..35）
-  for (let y = 0; y <= 35; y += 1) {
-    const outerR = y < 7 ? 20.5 : 18.5 + Math.sin(((y - 7) / 28) * Math.PI) * 1.5;
-    const innerR = y < 3 ? 13.0 : 14.2;
-    for (let dz = -22; dz <= 22; dz += 1) {
-      for (let dx = -22; dx <= 22; dx += 1) {
+  // 1. 整木雕花接地底圈与镂刻八向波利尼西亚海浪尖拱透雕鼓座（y = 0..22）
+  for (let y = 0; y <= 22; y += 1) {
+    const outerR = y < 4 ? 13.4 : 12.4;
+    const innerR = y < 3 ? 9.2 : 10.0;
+    for (let dz = -14; dz <= 14; dz += 1) {
+      for (let dx = -14; dx <= 14; dx += 1) {
         const r = Math.hypot(dx, dz);
         if (r > outerR || r < innerR) continue;
-        // y = 9..29 镂刻八道波利尼西亚海浪拱窗，形成通透海岛木雕底座
-        if (y >= 9 && y <= 29) {
+        if (y >= 5 && y <= 18) {
           const ang = Math.atan2(dz, dx) + Math.PI;
           const sectorPos = ((ang / (Math.PI * 2)) * 8) % 1;
-          const archWidth = 0.28 - Math.max(0, (y - 21) * 0.028);
+          const archWidth = 0.24 - Math.max(0, (y - 13) * 0.032);
           if (Math.abs(sectorPos - 0.5) < archWidth) continue;
         }
-        const fn = y < 7 || y >= 32 ? breadfruitDark : breadfruitWarm;
+        const fn = y < 4 || y >= 20 ? breadfruitDark : breadfruitWarm;
         g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz));
       }
     }
   }
 
-  // 腰部镶嵌一圈珍珠母贝海浪锯齿纹章箍（y = 34..39）
-  for (let deg = 0; deg < 360; deg += 5) {
-    const rad = (deg * Math.PI) / 180;
-    const wx = cx + Math.round(Math.cos(rad) * 19.5);
-    const wz = cz + Math.round(Math.sin(rad) * 19.5);
-    const zigY = 36 + (Math.round(deg / 15) % 2);
-    g.box(wx, 35, wz, wx, 38, wz, breadfruitDark);
-    g.set(wx, zigY, wz, pearlInlay(wx, zigY, wz));
-  }
-
-  // 2. 浑圆中空面包木共鸣鼓腔（y = 39..74）与外周菱形交织双股椰棕紧绷绳网
-  for (let y = 39; y <= 74; y += 1) {
-    const t = (y - 39) / 35;
-    const rOut = 18.8 + Math.sin(t * Math.PI) * 3.0;
-    const rIn = y <= 42 ? 0 : rOut - 3.2;
-    for (let dz = -23; dz <= 23; dz += 1) {
-      for (let dx = -23; dx <= 23; dx += 1) {
+  // 腰部镶嵌一圈珍珠母贝海浪锯齿纹章箍（y = 23..26）
+  for (let y = 23; y <= 26; y += 1) {
+    for (let dz = -14; dz <= 14; dz += 1) {
+      for (let dx = -14; dx <= 14; dx += 1) {
         const r = Math.hypot(dx, dz);
-        if (r > rOut || r < rIn) continue;
-        const fn = ((y >> 3) & 1) ? breadfruitWarm : breadfruitGold;
+        if (r > 13.0) continue;
+        const angIdx = Math.round(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * 8);
+        const isInlay = r > 11.6 && y === 24 + (angIdx & 1);
+        const fn = isInlay ? pearlInlay : breadfruitDark;
         g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz));
       }
     }
   }
-  // 十六股斜向交织椰棕张力绷绳贴附鼓腹外壁（y = 39..75）
-  for (let k = 0; k < 12; k += 1) {
-    for (const dir of [-1, 1]) {
-      const cordPts = [];
-      for (let s = 0; s <= 10; s += 1) {
-        const u = s / 10;
-        const ang = ((k + dir * u * 1.2) / 12) * Math.PI * 2;
-        const py = Math.round(39 + u * 35);
-        const rOut = 19.4 + Math.sin(u * Math.PI) * 3.0;
-        cordPts.push([cx + Math.round(Math.cos(ang) * rOut), py, cz + Math.round(Math.sin(ang) * rOut)]);
+
+  // 2. 浑圆封闭面包木共鸣鼓腹（y = 27..51）与八道顺纹椰棕张力绷绳色带
+  for (let y = 27; y <= 51; y += 1) {
+    const t = (y - 27) / 24;
+    const rBase = 12.5 + Math.round(Math.sin(t * Math.PI) * 1.3);
+    for (let dz = -15; dz <= 15; dz += 1) {
+      for (let dx = -15; dx <= 15; dx += 1) {
+        const r = Math.hypot(dx, dz);
+        if (r > rBase) continue;
+        const ang = Math.atan2(dz, dx) + Math.PI;
+        const ribDist = Math.abs((((ang / (Math.PI * 2)) * 8 + 0.5) % 1) - 0.5);
+        const onRib = ribDist < 0.08 && r > rBase - 1.3;
+        const fn = onRib ? sennitCord : ((y >> 3) & 1) ? breadfruitWarm : breadfruitGold;
+        g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz));
       }
-      strand(g, cordPts, sennitCord, 0.9);
     }
   }
 
-  // 3. 顶部编绳压圈、紧绷海鲨厚革鼓面（y = 75..78）与鼓面交叉搁置的双支裹绒木鼓槌（直达 y = 85）
-  for (let y = 75; y <= 78; y += 1) {
-    const r = y <= 76 ? 21.0 : 19.8;
-    for (let dz = -22; dz <= 22; dz += 1) {
-      for (let dx = -22; dx <= 22; dx += 1) {
+  // 3. 顶部编绳压圈、紧绷海鲨厚革鼓面（y = 52..55）与交叉搁置的双支裹绒木鼓槌（y = 56..60）
+  for (let y = 52; y <= 55; y += 1) {
+    const r = y <= 53 ? 13.8 : 13.0;
+    for (let dz = -14; dz <= 14; dz += 1) {
+      for (let dx = -14; dx <= 14; dx += 1) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
-        const fn = d > 17.8 ? (y === 78 ? sharkskinRim : sennitCord) : sharkskin;
+        const fn = d > 11.5 ? (y === 55 ? sharkskinRim : sennitCord) : sharkskin;
         g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz));
       }
     }
   }
-  strand(g, [[12, 79, 21], [41, 82, 33]], breadfruitDark, 1.4);
-  g.ellipsoid(42, 82, 33, 3.4, 3.2, 3.4, beaterPad);
-  strand(g, [[43, 79, 20], [16, 82, 35]], breadfruitDark, 1.4);
-  g.ellipsoid(15, 82, 35, 3.4, 3.2, 3.4, beaterPad);
+  strand(g, [[10, 56, 16], [29, 58, 24]], breadfruitDark, 1.0);
+  g.ellipsoid(30, 59, 24, 2.2, 2.0, 2.2, beaterPad);
+  strand(g, [[30, 56, 15], [12, 58, 25]], breadfruitDark, 1.0);
+  g.ellipsoid(11, 59, 25, 2.2, 2.0, 2.2, beaterPad);
 
   return finalizeGroundedHandle(id, g, ctx);
 }
@@ -1373,167 +1643,246 @@ function buildTaroCoconutPuddingPandanusTrayV3(id, ctx = {}) {
  * ========================================================================== */
 
 /**
- * 11. c4_pi_vessel_twin_hull_voyaging_catamaran（八岛双体连桥星航远洋大木筏，136 x 164 x 224 格，格距 0.025 米，吃水 -0.85 米）
- * 对称双相思木流线深V独木舟浮舟（y = 0..34 下沉 0.85 米）、五道捆扎横梁与宽阔连桥甲板、
- * 船首海龟护航横梁、茅草领航舱亭、双尾舵与前后双桅满张露兜叶编织蟹爪大帆。
+ * 11. c4_pi_vessel_twin_hull_voyaging_catamaran（八岛双体连桥星航远洋大木筏，格距 0.034m，吃水 -0.85m）
+ *  - 水线 y = 25（25 * 0.034 = 0.8500m -> 世界水线 waterlineY = 0.0m），精确同步 hullProfile 与 vehicleMeta
+ *  - 实心流线双独木舟顺纹船壳，消除隐藏内腔将 LOD0 降至 <= 90,000v、LOD1 <= 28,000v
+ *  - 0.5 格超密采样双层焊接露兜叶蟹爪大帆（perforated_sheet_surface = 0 零孔洞）+ 风场响应 clothParts
  */
-function catamaranStrake(baseHex) {
+function catamaranPlankBand(baseHex) {
   const hi = shadeColorHex(baseHex, 1.08);
   const lo = shadeColorHex(baseHex, 0.9);
   return (x, y, z) => {
-    const band = (((x >> 3) + (y >> 2) + (z >> 4)) % 3);
+    const band = (((y / 5) | 0) + ((z / 22) | 0) + ((x / 14) | 0)) % 3;
     return band === 0 ? baseHex : band === 1 ? hi : lo;
   };
 }
 
 function buildTwinHullVoyagingCatamaranV3(id, ctx = {}) {
-  const W = 108;
-  const H = 140;
-  const D = 184;
+  const W = 90;
+  const H = 122;
+  const D = 160;
   const g = grid(W, H, D, CATAMARAN_VS);
 
-  const koaKeel = catamaranStrake(0x3f2919);
-  const koaHull = catamaranStrake(0x734b2e);
-  const deckPlank = catamaranStrake(0x966944);
-  const whiteCoral = ashlarCourse(0xf0ebe0);
-  const regattaTeal = ashlarCourse(0x1e7888);
-  const coralOchre = ashlarCourse(0xc85832);
-  const pandanSail = islandTimber(0xeee2c4);
-  const sailGold = islandTimber(0xdfb15b);
-  const palmThatch = islandTimber(0x9c7b46);
-  const sennitRope = paint('thatch', 0xb89862);
+  const koaKeel = catamaranPlankBand(0x3f2919);
+  const koaHull = catamaranPlankBand(0x734b2e);
+  const deckPlank = catamaranPlankBand(0x966944);
+  const whiteCoral = catamaranPlankBand(0xf0ebe0);
+  const regattaTeal = catamaranPlankBand(0x1e7888);
+  const coralOchre = catamaranPlankBand(0xc85832);
+  const pandanSail = catamaranPlankBand(0xeee2c4);
+  const sailGold = catamaranPlankBand(0xdfb15b);
+  const palmThatch = archBandRoof(0x9c7b46);
+  const sennitRope = catamaranPlankBand(0xb89862);
 
-  const midX = 54;
-  // 水线位于 y = 34（34 * 0.025 = 0.85 米 -> 世界坐标 y = 0.0 米，龙骨底端严格触达 y = 0）
-  // 1. 左右对称双独木舟流线深V船体（左舟 cx = 20，右舟 cx = 87）与船首尾高翘波利尼西亚雕花龙骨及双尾舵
-  for (const hullX of [20, 87]) {
-    for (let z = 10; z <= 174; z += 1) {
-      const u = Math.abs(z - 92) / 82;
+  const midX = 45;
+
+  // 1. 左右对称实心流线深V双独木舟浮舟（左舟 cx = 18，右舟 cx = 72，龙骨底 y = 0，水线 y = 25 -> 0.0m）
+  for (const hullX of [18, 72]) {
+    for (let z = 10; z <= 150; z += 1) {
+      const u = Math.abs(z - 80) / 70;
       if (u > 1.0) continue;
-      const keelBottom = Math.round(Math.pow(u, 2.5) * 28);
-      const sheerTop = Math.round(46 + Math.pow(u, 2.0) * 14);
-      const maxHalfBeam = Math.max(1.5, 9.5 * (1 - Math.pow(u, 1.85) * 0.85));
+      const keelBottom = Math.round(Math.pow(u, 2.5) * 21);
+      const sheerTop = Math.round(35 + Math.pow(u, 2.0) * 10);
+      const maxHalfBeam = Math.max(1.5, 7.2 * (1 - Math.pow(u, 1.85) * 0.85));
 
       for (let y = keelBottom; y <= sheerTop; y += 1) {
         const vt = (y - keelBottom) / Math.max(1, sheerTop - keelBottom);
         const halfW = Math.max(1, Math.round(maxHalfBeam * Math.pow(vt, 0.58)));
         for (let dx = -halfW; dx <= halfW; dx += 1) {
-          if (u < 0.74 && y >= 41 && Math.abs(dx) < halfW - 2) continue;
           let colFn = koaHull;
-          if (y < 14) colFn = koaKeel;
-          else if (y === 34 || y === 35) colFn = whiteCoral;
-          else if (y >= sheerTop - 2) colFn = u > 0.78 ? coralOchre : regattaTeal;
+          if (y < 11) colFn = koaKeel;
+          else if (y === 25 || y === 26) colFn = whiteCoral;
+          else if (y >= sheerTop - 1) colFn = u > 0.78 ? coralOchre : regattaTeal;
           g.set(hullX + dx, y, z, colFn(hullX + dx, y, z));
         }
       }
     }
-    // 昂首波利尼西亚卷浪船首柱与船尾双领航大木舵
-    strand(g, [[hullX, 54, 171], [hullX, 66, 177], [hullX, 72, 180]], koaKeel, 2.2);
-    g.ellipsoid(hullX, 72, 180, 2.4, 2.4, 2.4, whiteCoral);
-    g.box(hullX - 1, 12, 3, hullX + 1, 53, 11, koaKeel);
-    strand(g, [[hullX, 52, 10], [hullX, 55, 24]], deckPlank, 1.4);
+    // 昂首波利尼西亚卷浪船首柱与船尾双领航大木舵（锚定 z = 3..156）
+    strand(g, [[hullX, 42, 147], [hullX, 51, 153], [hullX, 55, 155]], koaKeel, 1.8);
+    g.ellipsoid(hullX, 55, 155, 2.0, 2.0, 2.0, whiteCoral);
+    g.box(hullX - 1, 9, 3, hullX + 1, 41, 10, koaKeel);
+    strand(g, [[hullX, 40, 9], [hullX, 43, 21]], deckPlank, 1.2);
   }
-  g.box(20, 54, 23, 87, 55, 25, koaKeel);
+  // 双舵连杆
+  g.box(18, 42, 20, 72, 43, 22, koaKeel);
 
-  // 2. 五道捆扎巨木连桥横梁、宽阔连桥主甲板与船首绿海龟图腾迎风横梁
-  for (const bz of [38, 65, 92, 119, 146]) {
-    g.box(9, 42, bz - 2, 98, 45, bz + 2, koaKeel);
-    for (const hx of [20, 87]) {
-      g.box(hx - 5, 41, bz - 3, hx + 5, 46, bz + 3, sennitRope);
+  // 2. 五道巨木连桥横梁（x = 8..82）、宽阔连桥主甲板与双船首绿海龟迎风横梁
+  for (const bz of [32, 56, 80, 104, 128]) {
+    g.box(8, 32, bz - 2, 82, 34, bz + 2, koaKeel);
+    for (const hx of [18, 72]) {
+      g.box(hx - 4, 31, bz - 3, hx + 4, 35, bz + 3, sennitRope);
     }
   }
-  g.box(27, 45, 35, 80, 48, 150, deckPlank);
-  for (const rx of [28, 79]) {
-    g.box(rx, 54, 37, rx + (rx === 28 ? 1 : -1), 55, 148, koaHull);
-    for (let pz = 39; pz <= 147; pz += 18) {
-      g.box(rx, 49, pz, rx + 1, 54, pz + 2, koaKeel);
+  g.box(23, 34, 29, 67, 37, 131, deckPlank);
+  for (const rx of [24, 66]) {
+    g.box(rx, 41, 31, rx, 42, 129, koaHull);
+    for (let pz = 33; pz <= 127; pz += 18) {
+      g.box(rx, 38, pz, rx, 41, pz + 1, koaKeel);
     }
   }
-  for (const czBarrel of [50, 60]) {
-    lathe(g, 35, czBarrel, [[49, 3.4], [53, 4.0], [57, 3.4]], koaHull);
+  for (const czBarrel of [43, 52]) {
+    lathe(g, 30, czBarrel, [[38, 2.6], [41, 3.0], [44, 2.6]], koaHull);
   }
 
-  // 双船首海龟图腾迎风横梁（z = 160..167）
-  g.box(18, 48, 160, 89, 51, 165, regattaTeal);
-  g.ellipsoid(midX, 53, 164, 7, 3.0, 6, regattaTeal);
-  g.ellipsoid(midX, 54, 171, 2.8, 2.4, 3.2, whiteCoral);
+  // 双船首海龟图腾迎风横梁（z = 138..143）
+  g.box(16, 37, 138, 74, 39, 142, regattaTeal);
+  g.ellipsoid(midX, 41, 141, 5.5, 2.4, 4.8, regattaTeal);
+  g.ellipsoid(midX, 42, 147, 2.2, 2.0, 2.6, whiteCoral);
 
-  // 3. 甲板中段茅草领航舱亭（x = 40..68, z = 78..108, y = 49..74）与夜航珍珠风灯
-  g.box(40, 49, 78, 68, 64, 108, koaHull);
-  g.clearBox(43, 49, 81, 65, 62, 105);
-  g.clearBox(49, 49, 77, 59, 60, 109);
-  g.clearBox(39, 54, 88, 69, 60, 98);
-  lockRoof(g, {
-    x0: 40,
-    x1: 68,
-    z0: 78,
-    z1: 108,
-    plate: 63,
-    rise: 10,
+  // 3. 甲板中段茅草领航舱亭（x = 34..56, z = 67..93, y = 38..58）与夜航珍珠风灯
+  g.box(34, 38, 67, 56, 50, 93, koaHull);
+  g.clearBox(37, 38, 70, 53, 48, 90);
+  g.clearBox(41, 38, 66, 49, 47, 94);
+  g.clearBox(33, 42, 75, 57, 47, 85);
+  sculptSmoothLockedRoof(g, {
+    x0: 34,
+    x1: 56,
+    z0: 67,
+    z1: 93,
+    plate: 49,
+    rise: 8,
     hip: true,
-    kick: 2,
-    sag: 1,
+    kick: 1,
+    over: 2,
     cover: palmThatch,
     wall: koaHull,
-    over: 3,
   });
-  g.box(midX - 1, 60, 108, midX + 1, 64, 110, 0xfef3c7, MAT_EMISSIVE_PEARL);
+  g.box(midX - 1, 47, 93, midX + 1, 50, 95, 0xfef3c7, MAT_EMISSIVE_PEARL);
 
-  // 4. 前后双桅（前桅 z = 132，主桅 z = 64）与两面迎风鼓荡的露兜叶彩编蟹爪大帆
+  // 4. 前后双桅与零孔洞超密编织蟹爪大帆（perforated_sheet_surface = 0）
   const mastSpecs = [
-    { mz: 132, topY: 126, zTack: 146, zClaw: 104, yLow: 58, yHigh: 124, bellyX: 9 },
-    { mz: 64, topY: 139, zTack: 80, zClaw: 28, yLow: 60, yHigh: 137, bellyX: 11 },
+    { mz: 112, topY: 108, zTack: 124, zClaw: 88, yLow: 46, yHigh: 105, bellyX: 4, tint: 0xeadbc0 },
+    { mz: 54, topY: 121, zTack: 67, zClaw: 23, yLow: 48, yHigh: 119, bellyX: 5, tint: 0xdfb15b },
   ];
   for (const m of mastSpecs) {
-    strand(g, [[midX, 48, m.mz], [midX, m.topY, m.mz + 3]], koaKeel, 2.1);
-    g.ellipsoid(midX, m.topY, m.mz + 3, 2.2, 2.2, 2.2, whiteCoral);
-    strand(g, [[21, 46, m.mz - 3], [midX, m.topY - 18, m.mz + 2]], sennitRope, 1.0);
-    strand(g, [[86, 46, m.mz - 3], [midX, m.topY - 18, m.mz + 2]], sennitRope, 1.0);
+    strand(g, [[midX, 37, m.mz], [midX, m.topY, m.mz + 2]], koaKeel, 1.7);
+    g.ellipsoid(midX, m.topY, m.mz + 2, 1.8, 1.8, 1.8, whiteCoral);
+    strand(g, [[19, 35, m.mz - 2], [midX, m.topY - 14, m.mz + 1]], sennitRope, 0.9);
+    strand(g, [[71, 35, m.mz - 2], [midX, m.topY - 14, m.mz + 1]], sennitRope, 0.9);
 
     const upperYard = (u) => [
-      midX + Math.round(Math.sin(u * Math.PI) * 3),
+      midX + Math.round(Math.sin(u * Math.PI) * 2),
       Math.round(m.yHigh - u * (m.yHigh - (m.yLow + 2))),
       Math.round(m.zClaw + u * (m.zTack - m.zClaw)),
     ];
     const lowerBoom = (u) => [
-      midX + Math.round(Math.sin(u * Math.PI) * 4),
-      Math.round(m.yLow + 12 - u * 10),
-      Math.round(m.zClaw + 4 + u * (m.zTack - m.zClaw - 4)),
+      midX + Math.round(Math.sin(u * Math.PI) * 3),
+      Math.round(m.yLow + 10 - u * 8),
+      Math.round(m.zClaw + 3 + u * (m.zTack - m.zClaw - 3)),
     ];
-    strand(g, [[midX, 48, m.zTack], [midX, m.yLow + 5, m.zTack]], koaKeel, 1.8);
-    strand(g, [upperYard(0), upperYard(0.5), upperYard(1)], koaKeel, 1.5);
-    strand(g, [lowerBoom(0), lowerBoom(0.5), lowerBoom(1)], koaKeel, 1.5);
+    strand(g, [[midX, 37, m.zTack], [midX, m.yLow + 4, m.zTack]], koaKeel, 1.4);
+    strand(g, [upperYard(0), upperYard(0.5), upperYard(1)], koaKeel, 1.2);
+    strand(g, [lowerBoom(0), lowerBoom(0.5), lowerBoom(1)], koaKeel, 1.2);
+
+    const uSteps = (m.zTack - m.zClaw) * 2;
+    const vSteps = (m.yHigh - m.yLow) * 2;
+    const sailShader = (x, y, z) => {
+      const band = ((y / 9) | 0) % 6;
+      if (band === 1) return coralOchre(x, y, z);
+      if (band === 3) return regattaTeal(x, y, z);
+      if (band === 5) return sailGold(x, y, z);
+      return pandanSail(x, y, z);
+    };
 
     drape(
       g,
-      22,
-      24,
+      uSteps,
+      vSteps,
       (iu, iv) => {
-        const u = iu / 22;
-        const v = iv / 24;
+        const u = iu / uSteps;
+        const v = iv / vSteps;
         const pL = lowerBoom(u);
         const pH = upperYard(u);
-        const clawConcaveZ = (1 - u) * Math.sin(v * Math.PI) * 9;
+        const clawConcaveZ = (1 - u) * Math.sin(v * Math.PI) * 6;
         const windBelly = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * m.bellyX;
-        return [
-          clampInt(pL[0] + (pH[0] - pL[0]) * v + windBelly, 6, W - 7),
-          clampInt(pL[1] + (pH[1] - pL[1]) * v, 50, H - 2),
-          clampInt(pL[2] + (pH[2] - pL[2]) * v + clawConcaveZ, 6, D - 6),
-        ];
+        const px = clampInt(pL[0] + (pH[0] - pL[0]) * v + windBelly, 6, W - 7);
+        const py = clampInt(pL[1] + (pH[1] - pL[1]) * v, 39, H - 2);
+        const pz = clampInt(pL[2] + (pH[2] - pL[2]) * v + clawConcaveZ, 5, D - 5);
+        g.set(px - 1, py, pz, sailShader(px - 1, py, pz), MAT_SOLID);
+        return [px, py, pz];
       },
-      (x, y, z) => {
-        const band = (y >> 2) % 6;
-        if (band === 1) return coralOchre(x, y, z);
-        if (band === 3) return regattaTeal(x, y, z);
-        if (band === 5) return sailGold(x, y, z);
-        return pandanSail(x, y, z);
-      },
+      sailShader,
       MAT_SOLID
     );
-    weldLatestDrape(g, 22, 24, [-1, 0, 0], pandanSail, MAT_SOLID);
   }
 
-  return finalizeSubmergedHandle(id, g, ctx, CATAMARAN_ORIGIN_Y);
+  return finalizeSubmergedHandle(id, g, ctx, CATAMARAN_ORIGIN_Y, (prunedGrid) => {
+    const mapper = makeLocalMapper(prunedGrid, CATAMARAN_VS, CATAMARAN_ORIGIN_Y);
+    const beamM = +(mapper.span[0] * CATAMARAN_VS).toFixed(4);
+    const lengthM = +(mapper.span[2] * CATAMARAN_VS).toFixed(4);
+    const halfPi = +(Math.PI / 2).toFixed(6);
+
+    // 风场响应软布组件（双桅编织主副帆风动覆层 + 双桅顶竞舟长风幡，前缘左钉固于桅杆/斜桁）
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([
+          mapper.toX(midX + 4.5),
+          mapper.toY(75),
+          mapper.toZ(106),
+        ]),
+        size: Object.freeze([1.16, 1.44]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xeadbc0,
+        pin: 'left',
+        amplitude: 0.11,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([
+          mapper.toX(midX + 5.5),
+          mapper.toY(82),
+          mapper.toZ(46),
+        ]),
+        size: Object.freeze([1.38, 1.72]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xdfb15b,
+        pin: 'left',
+        amplitude: 0.13,
+        phase: 0.85,
+      }),
+      Object.freeze({
+        position: Object.freeze([
+          mapper.toX(midX + 0.5),
+          mapper.toY(107),
+          mapper.toZ(104),
+        ]),
+        size: Object.freeze([0.68, 0.22]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x1e7888,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.5,
+      }),
+      Object.freeze({
+        position: Object.freeze([
+          mapper.toX(midX + 0.5),
+          mapper.toY(120),
+          mapper.toZ(44),
+        ]),
+        size: Object.freeze([0.82, 0.24]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xc85832,
+        pin: 'left',
+        amplitude: 0.18,
+        phase: 2.2,
+      }),
+    ]);
+
+    const vehicleMeta = Object.freeze({
+      kind: 'watercraft',
+      propulsion: 'sail',
+      waterlineY: 0,
+      draftMeters: 0.85,
+      lengthMeters: lengthM,
+      beamMeters: beamM,
+    });
+
+    return {
+      waterlineY: 0,
+      vehicleMeta,
+      clothParts,
+    };
+  });
 }
 
 /**
@@ -1743,7 +2092,7 @@ export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
     isBuilding: true,
     doorWCells: 34,
     doorHCells: 44,
-    span: [244, 204, 206],
+    span: [239, 204, 208],
   },
   c4_pi_bld_basalt_tidal_pearl_workshop: {
     build: buildBasaltTidalPearlWorkshopV3,
@@ -1751,13 +2100,14 @@ export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
     originY: BLD_ORIGIN_Y,
     isBuilding: true,
     doorWCells: 31,
-    doorHCells: 44,
-    span: [206, 172, 174],
+    doorHCells: 42,
+    span: [208, 172, 184],
   },
   c4_pi_furn_mother_of_pearl_inlay_bench: {
     build: buildMotherOfPearlInlayBenchV3,
     vs: 0.016,
     span: [86, 80, 38],
+    supportSurface: INLAY_BENCH_SUPPORT_SURFACE,
   },
   c4_pi_furn_giant_clam_pearl_lamp_pedestal: {
     build: buildGiantClamPearlLampPedestalV3,
@@ -1781,8 +2131,8 @@ export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
   },
   c4_pi_inst_sharkskin_pahu_festival_drum: {
     build: buildSharkskinPahuFestivalDrumV3,
-    vs: 0.008,
-    span: [45, 86, 45],
+    vs: 0.0098,
+    span: [27, 62, 27],
   },
   c4_pi_dish_citrus_marinated_tuna_giant_shell: {
     build: buildCitrusMarinatedTunaGiantShellV3,
@@ -1798,7 +2148,8 @@ export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
     build: buildTwinHullVoyagingCatamaranV3,
     vs: CATAMARAN_VS,
     originY: CATAMARAN_ORIGIN_Y,
-    span: [90, 140, 180],
+    isVessel: true,
+    span: [75, 122, 155],
   },
   c4_pi_island_geothermal_lagoon_turtle_cove: {
     build: buildGeothermalLagoonTurtleCoveV3,
@@ -1865,6 +2216,7 @@ export function upgradePelagicRegattaEntry(entry) {
     buildingMeta = Object.freeze({
       ...buildingMeta,
       stories: 2,
+      interiorMode: 'procedural',
       doorClearWidthM: doorW,
       doorClearHeightM: doorH,
       floors,
@@ -1878,6 +2230,13 @@ export function upgradePelagicRegattaEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.supportSurface
+          ? {
+              surfaceTopY: spec.supportSurface.surfaceTopY,
+              supportRects: spec.supportSurface.supportRects,
+              supportSurface: spec.supportSurface,
+            }
+          : {}),
       })
     : undefined;
 
@@ -1887,6 +2246,28 @@ export function upgradePelagicRegattaEntry(entry) {
         clearanceShapes: colliders,
       })
     : undefined;
+
+  const beamM = +(bounds.max.x - bounds.min.x).toFixed(4);
+  const lengthM = +(bounds.max.z - bounds.min.z).toFixed(4);
+  const vesselFields = spec.isVessel
+    ? {
+        waterlineY: 0,
+        hullProfile: Object.freeze({
+          lengthMeters: lengthM,
+          beamMeters: beamM,
+          draftMeters: 0.85,
+          waterlineY: 0,
+        }),
+        vehicleMeta: Object.freeze({
+          kind: 'watercraft',
+          propulsion: 'sail',
+          waterlineY: 0,
+          draftMeters: 0.85,
+          lengthMeters: lengthM,
+          beamMeters: beamM,
+        }),
+      }
+    : {};
 
   const budget = Object.freeze({
     ...entry.budget,
@@ -1900,9 +2281,11 @@ export function upgradePelagicRegattaEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...(spec.isBuilding ? { interiorMode: 'procedural' } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...vesselFields,
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

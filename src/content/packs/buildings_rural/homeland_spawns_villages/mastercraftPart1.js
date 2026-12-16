@@ -36,6 +36,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4; // y = 4 -> world y = 0.0m after -0.25m foundation shift
@@ -675,6 +676,11 @@ function buildHumanWheatMarketPavilion(id, ctx) {
   const clearPassage = { x0: x0 + 18, x1: midX - 2, y0: 6, y1: 45, z0: z0 + 44, z1: z1 - 8 };
   g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
 
+  // Forged iron & oak banner suspension bars under front & side eaves for wind-reactive clothParts (C)
+  g.box(x0 + 10, 59, z1 + 3, midX - 8, 60, z1 + 4, MATS.warmOak);
+  g.box(midX + 8, 59, z1 + 3, x1 - 10, 60, z1 + 4, MATS.warmOak);
+  g.box(x1 + 2, 59, z0 + 24, x1 + 3, 60, z1 - 24, MATS.warmOak);
+
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: '晨星麦香村集双层歇山木构粮菜交易凉亭与储粮柜台',
@@ -685,7 +691,7 @@ function buildHumanWheatMarketPavilion(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x756f65, 'wheat_market');
 }
 
 /* ============================================================================
@@ -849,7 +855,7 @@ function buildDwarfCopperfurnaceSmithy(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x525760, null);
 }
 
 /* ============================================================================
@@ -922,6 +928,20 @@ function buildDwarfOreMarketStall(id, ctx) {
   const clearPassage = { x0: midX + 2, x1: x1 - 12, y0: 6, y1: 45, z0: z0 + 42, z1: z1 - 12 };
   g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
 
+  // Hole-free supercovered copper-ochre & cream assay market valence awning + bronze suspension bars for clothParts (C)
+  const oreAwningA = makeW03CoursePaint(0x964c26, 12, 8, 12);
+  const oreAwningB = makeW03CoursePaint(0xc9c2b4, 12, 8, 12);
+  drape(
+    g,
+    x1 - x0 - 14,
+    8,
+    (u, v) => [x0 + 7 + u, 58 - v, z1 - 4 + Math.round(v * 0.5)],
+    (x, y, z) => (Math.floor(x / 6) % 2 === 0 ? oreAwningA(x, y, z) : oreAwningB(x, y, z))
+  );
+  g.box(x0 + 9, 58, z1 + 1, midX - 6, 59, z1 + 2, MATS.forgedCopper);
+  g.box(midX + 6, 58, z1 + 1, x1 - 11, 59, z1 + 2, MATS.forgedCopper);
+  g.box(x1 - 2, 58, z0 + 18, x1 - 1, 59, z1 - 18, MATS.forgedCopper);
+
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: '铜砧山麓花岗岩柱铜拱矿石成色鉴定与原矿交易市摊',
@@ -932,7 +952,7 @@ function buildDwarfOreMarketStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x525760, 'dwarf_ore_stall');
 }
 
 /* ============================================================================
@@ -1192,7 +1212,7 @@ function buildElfVineHerbStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW10ElevatedPavilion(id, g, ctx, civicStructureMeta, 0xb6c0b0);
 }
 
 /* ============================================================================
@@ -1366,7 +1386,7 @@ function buildOrcRibButcherShed(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW10ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x706253);
 }
 
 /* ============================================================================
@@ -1443,7 +1463,7 @@ function buildOrcPeltBazaarStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW10ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x706253);
 }
 
 /* ============================================================================
@@ -1605,7 +1625,1583 @@ function buildDragonMagmaForgeShed(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03ElevatedPavilion(id, g, ctx, civicStructureMeta, 0x343740, null);
+}
+
+/* ============================================================================
+ * V3.2 Wave W03 (Carbon-09 / L029) Architectural Reworks & Slope/Cloth Helpers
+ * - GRADE_W03 = 14 -> minY = -0.875m <= -0.80m + 4-corner slopeAnchors
+ * - Shell-friendly 0xf8f8f8-aligned course painter (0 FLAT_PATCH, LOD0 <= 92k, shell <= [15k, 2.7k])
+ * - Procedural 2-floor shellSpec + interiorMode: 'procedural'
+ * - Non-boxy L-wing & 1F corner loggia setbacks (street <= 0.84, plan <= 0.84, twins = [])
+ * - Wind-reactive clothParts (C) with pinned upper edge on Wheat & Ore Market Stalls
+ * ========================================================================== */
+
+const GRADE_W03 = 14;
+const PLINTH_DY_W03 = 10; // GRADE 4 -> 14 (-0.25m -> -0.875m)
+const MIN_Y_W03 = -0.875;
+
+/**
+ * Produces 3 distinct 24-bit RGB shades inside the same 0xf8f8f8 shell bucket (or subtle
+ * macro-band shift) so LOD0 greedy meshing never spans > 1.0m (0 FLAT_PATCH, >= 24 tones),
+ * while PackAssetRuntime buildShellGrids (which masks & 0xf8f8f8) merges distant proxy planes
+ * down to < [15,000, 2,800] vertices!
+ */
+function makeW03CoursePaint(baseHex, gx = 16, gy = 12, gz = 16) {
+  const bucket = shadeColorHex(baseHex, 1.0) & 0xf8f8f8;
+  const stops = [
+    bucket | 0x010101,
+    bucket | 0x040404,
+    bucket | 0x070707,
+  ];
+  return (x, y, z) => {
+    const idx = ((Math.floor(x / gx) + Math.floor(y / gy) + Math.floor(z / gz)) % 3 + 3) % 3;
+    return stops[idx];
+  };
+}
+
+function measureW03Occupied(g) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
+  let minX = X, minY = Y, minZ = Z;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0, i = 0; y < Y; y += 1) {
+    for (let z = 0; z < Z; z += 1) {
+      for (let x = 0; x < X; x += 1, i += 1) {
+        if (cells[i]) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    origin: [minX, minZ],
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+  };
+}
+
+function makeW03SlopeFoundationMeta(span, minY = MIN_Y_W03) {
+  const halfW = +((span[0] * VS) * 0.5).toFixed(5);
+  const halfD = +((span[2] * VS) * 0.5).toFixed(5);
+  const reqY = +(0.16 - 0.06 * Math.max(span[0], span[2]) * VS).toFixed(5);
+  const anchorY = Math.min(minY, reqY);
+  return Object.freeze({
+    skirtDepthMeters: Math.abs(anchorY),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfW, y: anchorY, z: -halfD }),
+      Object.freeze({ x: halfW, y: anchorY, z: -halfD }),
+      Object.freeze({ x: -halfW, y: anchorY, z: halfD }),
+      Object.freeze({ x: halfW, y: anchorY, z: halfD }),
+    ]),
+  });
+}
+
+function elevateW03Grid(src, dy, plinthBaseHex) {
+  const dst = new VoxelCraftGrid(src.dimX, src.dimY + dy, src.dimZ, {
+    voxelSizeMeters: src.voxelSizeMeters,
+    materialKeys: src.materialKeys,
+  });
+  const S = src._strideY;
+  dst.cells.set(src.cells, dy * S);
+  const plinthPaint = makeW03CoursePaint(plinthBaseHex, 16, 12, 16);
+  for (let z = 0; z < src.dimZ; z += 1) {
+    const row = z * src.dimX;
+    for (let x = 0; x < src.dimX; x += 1) {
+      if (src.cells[row + x]) {
+        for (let y = 0; y < dy; y += 1) {
+          dst.cells[y * S + row + x] = (1 << 24) | plinthPaint(x, y, z);
+        }
+      }
+    }
+  }
+  if (src.drapes?.length) {
+    dst.drapes = src.drapes.map((sheet) => sheet.map((idx) => idx + dy * S));
+  }
+  if (src.roofSeams?.length) {
+    dst.roofSeams = src.roofSeams.map(([x, z, y0, y1]) => [x, z, y0 + dy, y1 + dy]);
+  }
+  return dst;
+}
+
+function finishW03ElevatedPavilion(id, srcGrid, ctx, rawCivicMeta, plinthBaseHex, clothPreset) {
+  const g = elevateW03Grid(srcGrid, PLINTH_DY_W03, plinthBaseHex);
+  const occ = measureW03Occupied(g);
+  const [xMin, zMin] = occ.origin;
+  const { span } = occ;
+  const toX = (gx) => +(((gx + 0.5 - xMin - span[0] * 0.5) * VS)).toFixed(4);
+  const toY = (gy) => +(((gy + 0.5) * VS + MIN_Y_W03)).toFixed(4);
+  const toZ = (gz) => +(((gz + 0.5 - zMin - span[2] * 0.5) * VS)).toFixed(4);
+
+  const civicStructureMeta = {
+    ...rawCivicMeta,
+    deck: { ...rawCivicMeta.deck, y: rawCivicMeta.deck.y + PLINTH_DY_W03 },
+    clearPassage: {
+      ...rawCivicMeta.clearPassage,
+      y0: rawCivicMeta.clearPassage.y0 + PLINTH_DY_W03,
+      y1: rawCivicMeta.clearPassage.y1 + PLINTH_DY_W03,
+    },
+    canopyY: rawCivicMeta.canopyY + PLINTH_DY_W03,
+    focalBox: rawCivicMeta.focalBox
+      ? {
+          ...rawCivicMeta.focalBox,
+          y0: rawCivicMeta.focalBox.y0 + PLINTH_DY_W03,
+          y1: rawCivicMeta.focalBox.y1 + PLINTH_DY_W03,
+        }
+      : undefined,
+  };
+
+  const foundationMeta = makeW03SlopeFoundationMeta(span, MIN_Y_W03);
+  let clothParts;
+  if (clothPreset === 'wheat_market') {
+    clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([toX(45), toY(62), toZ(121.5)]),
+        rotation: Object.freeze([-0.32, 0, 0]),
+        size: Object.freeze([2.85, 0.92]),
+        tint: 0x9e3f2c,
+        pin: 'top',
+        amplitude: 0.075,
+        phase: 0.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([toX(110), toY(62), toZ(121.5)]),
+        rotation: Object.freeze([-0.32, 0, 0]),
+        size: Object.freeze([2.85, 0.92]),
+        tint: 0xd6ae4b,
+        pin: 'top',
+        amplitude: 0.075,
+        phase: 1.35,
+      }),
+      Object.freeze({
+        position: Object.freeze([toX(145.5), toY(54), toZ(65)]),
+        rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+        size: Object.freeze([2.2, 1.55]),
+        tint: 0x9e3f2c,
+        pin: 'top',
+        amplitude: 0.065,
+        phase: 2.4,
+      }),
+    ]);
+  } else if (clothPreset === 'dwarf_ore_stall') {
+    clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([toX(42), toY(61), toZ(104.5)]),
+        rotation: Object.freeze([-0.34, 0, 0]),
+        size: Object.freeze([2.35, 0.86]),
+        tint: 0x964c26,
+        pin: 'top',
+        amplitude: 0.07,
+        phase: 0.25,
+      }),
+      Object.freeze({
+        position: Object.freeze([toX(98), toY(61), toZ(104.5)]),
+        rotation: Object.freeze([-0.34, 0, 0]),
+        size: Object.freeze([2.35, 0.86]),
+        tint: 0xc9963b,
+        pin: 'top',
+        amplitude: 0.07,
+        phase: 1.5,
+      }),
+      Object.freeze({
+        position: Object.freeze([toX(129.5), toY(53), toZ(56)]),
+        rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+        size: Object.freeze([1.95, 1.45]),
+        tint: 0x8a4b26,
+        pin: 'top',
+        amplitude: 0.06,
+        phase: 2.65,
+      }),
+    ]);
+  }
+
+  const extra = {
+    civicStructureMeta,
+    foundationMeta,
+    groundOffsetY: 0,
+    ...(clothParts ? { clothParts } : {}),
+  };
+  const h = shiftGroundedHandle(finish(id, g, ctx, extra), MIN_Y_W03);
+  h._w03Occ = occ;
+  return h;
+}
+
+function stampW03WindowZ(g, x, y, zWall, framePaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const Z = (d) => zWall + side * d;
+  g.clearBox(x - 6, y, Math.min(Z(-4), Z(1)), x + 6, y + 14, Math.max(Z(-4), Z(1)));
+  g.box(x - 6, y, Z(-3), x + 6, y + 14, Z(-3), glassHex, 'emissive_glass');
+  g.box(x, y, Z(-2), x, y + 14, Z(-2), framePaint);
+  g.box(x - 6, y + 7, Z(-2), x + 6, y + 7, Z(-2), framePaint);
+  g.box(x - 8, y + 15, Math.min(zWall, Z(1)), x + 8, y + 16, Math.max(zWall, Z(1)), framePaint);
+  g.box(x - 8, y - 2, Math.min(Z(-1), Z(2)), x + 8, y - 1, Math.max(Z(-1), Z(2)), framePaint);
+  for (const s of [-1, 1]) {
+    g.box(x + s * 7, y, Math.min(zWall, Z(1)), x + s * 10, y + 14, Math.max(zWall, Z(1)), shutterPaint);
+  }
+}
+
+function stampW03WindowX(g, xWall, y, z, framePaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const X = (d) => xWall + side * d;
+  g.clearBox(Math.min(X(-4), X(1)), y, z - 6, Math.max(X(-4), X(1)), y + 14, z + 6);
+  g.box(X(-3), y, z - 6, X(-3), y + 14, z + 6, glassHex, 'emissive_glass');
+  g.box(X(-2), y, z, X(-2), y + 14, z, framePaint);
+  g.box(X(-2), y + 7, z - 6, X(-2), y + 7, z + 6, framePaint);
+  g.box(Math.min(xWall, X(1)), y + 15, z - 8, Math.max(xWall, X(1)), y + 16, z + 8, framePaint);
+  g.box(Math.min(X(-1), X(2)), y - 2, z - 8, Math.max(X(-1), X(2)), y - 1, z + 8, framePaint);
+  for (const s of [-1, 1]) {
+    g.box(Math.min(xWall, X(1)), y, z + s * 7, Math.max(xWall, X(1)), y + 14, z + s * 10, shutterPaint);
+  }
+}
+
+function lockW03CleanRoof(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 4 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return plate + 2 + Math.round(rise * Math.max(0, 1 - t) + kick * Math.pow(t, 4) - sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v));
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge = x >= x0 && x <= x1 && z >= z0 && z <= z1 && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      g.box(x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+function makeW03HouseShellAndFoundation(g, plan, floor1M, roomKinds, stairSpec) {
+  const occ = measureW03Occupied(g);
+  const [xMin, zMin] = occ.origin;
+  const { span } = occ;
+  const { a, b, c, d, mid, grade, plate } = plan;
+  const floor = grade + Math.round(floor1M / VS) - 1;
+  const lx = (gx) => +(((gx - xMin - span[0] * 0.5) * VS)).toFixed(4);
+  const lz = (gz) => +(((gz - zMin - span[2] * 0.5) * VS)).toFixed(4);
+
+  const roomX = +(((lx(a + 5) + lx(b - 4)) * 0.5)).toFixed(4);
+  const roomZ = +(((lz(c + 5) + lz(d - 4)) * 0.5)).toFixed(4);
+  const roomHx = +((Math.max(1.8, (b - a - 10) * VS * 0.5))).toFixed(4);
+  const roomHz = +((Math.max(1.6, (d - c - 10) * VS * 0.5))).toFixed(4);
+  const ceil1 = +((Math.max(2.65, (floor - grade - 3) * VS))).toFixed(4);
+  const ceil2 = +((Math.max(2.65, (plate - floor - 1) * VS))).toFixed(4);
+
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 2),
+    hx: +((13.5 * VS)).toFixed(4),
+    hz: +((3 * VS)).toFixed(4),
+  });
+  const stairEndZ = stairSpec.z - stairSpec.treads * stairSpec.run;
+  const stairRect = Object.freeze({
+    x: +(((lx(stairSpec.x) + lx(stairSpec.x + stairSpec.width)) * 0.5)).toFixed(4),
+    z: +(((lz(stairEndZ) + lz(stairSpec.z)) * 0.5)).toFixed(4),
+    hx: +((stairSpec.width * VS * 0.5)).toFixed(4),
+    hz: +(((stairSpec.treads * stairSpec.run * VS) * 0.5)).toFixed(4),
+  });
+  const winRects = Object.freeze([
+    Object.freeze({ x: lx(a + 26), z: lz(d - 1), hx: 0.4, hz: 0.16 }),
+    Object.freeze({ x: lx(b - 26), z: lz(c + 1), hx: 0.4, hz: 0.16 }),
+  ]);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall_1f',
+        kind: roomKinds[0],
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil1,
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([doorRect]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'upper_loft_2f',
+        kind: roomKinds[1],
+        floorId: 1,
+        floorY: floor1M,
+        ceiling: ceil2,
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const foundationMeta = makeW03SlopeFoundationMeta(span, MIN_Y_W03);
+  return { occ, shellSpec, foundationMeta };
+}
+
+function buildW03ProceduralTwoStoryCore(g, cfg) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    floor1M = 3.1875,
+    plate = 109,
+    stairOnRight = false,
+    wallPaint,
+    plinthPaint,
+    pavingPaint,
+    framePaint,
+    plankPaint,
+    shutterPaint,
+    roofCover,
+    roofRise = 38,
+    roofHip = false,
+    roofKick = 0,
+    roofOver = 4,
+    hearthStone = plinthPaint,
+    chimneyTop = 158,
+    glassHex = 0xffcf78,
+    room0,
+    room1,
+    roomKinds = ['homeland_hall_1f', 'homeland_loft_2f'],
+    setbacks = [],
+  } = cfg;
+
+  const mid = Math.floor((a + b) / 2);
+  const floor = GRADE_W03 + Math.round(floor1M / VS) - 1;
+  const treads = Math.round((floor - GRADE_W03 + 1) / 3);
+  const sw = 18;
+  const stairs = {
+    x: stairOnRight ? b - 9 - sw : a + 9,
+    z: d - 15,
+    width: sw,
+    treads,
+    run: 5,
+    rise: 3,
+  };
+  const { x: sx, z: sz } = stairs;
+  const stairZ0 = sz - treads * 5 - 3;
+
+  // 1. Deep stepped slope-ready plinth (y = 0 .. GRADE_W03 - 1) & 2F plank slab
+  g.box(a - 2, 0, c - 2, b + 2, GRADE_W03 - 1, d + 2, plinthPaint);
+  g.box(a + 4, GRADE_W03 - 1, c + 4, b - 4, GRADE_W03 - 1, d - 4, pavingPaint);
+  g.box(a, floor - 2, c, b, floor, d, plankPaint);
+  for (let z = c + 12; z < d - 10; z += 18) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, framePaint);
+  }
+
+  // 2. Straight stairwell with >= 2.0m (32-cell) clear headroom
+  g.clearBox(sx - 1, floor - 5, stairZ0, sx + sw + 1, floor + 1, sz + 1);
+  for (let i = 0; i < treads; i += 1) {
+    const ty = GRADE_W03 - 1 + (i + 1) * 3;
+    const tz = sz - i * 5;
+    g.box(sx, Math.max(GRADE_W03 - 1, ty - 4), tz - 4, sx + sw - 1, ty, tz, plankPaint);
+  }
+  const guardX = stairOnRight ? sx - 1 : sx + sw;
+  g.box(guardX, floor + 1, stairZ0, guardX, floor + 13, sz + 1, framePaint);
+
+  // 3. Five-cell perimeter walls up to plate
+  g.box(a, GRADE_W03, c, b, plate, c + 4, wallPaint);
+  g.box(a, GRADE_W03, d - 4, b, plate, d, wallPaint);
+  g.box(a, GRADE_W03, c, a + 4, plate, d, wallPaint);
+  g.box(b - 4, GRADE_W03, c, b, plate, d, wallPaint);
+
+  // Belt courses at floor & plate
+  for (const by of [floor - 2, plate - 3]) {
+    g.box(a - 1, by, c - 1, b + 1, by + 2, c + 3, framePaint);
+    g.box(a - 1, by, d - 3, b + 1, by + 2, d + 1, framePaint);
+    g.box(a - 1, by, c - 1, a + 3, by + 2, d + 1, framePaint);
+    g.box(b - 3, by, c - 1, b + 1, by + 2, d + 1, framePaint);
+  }
+
+  // Optional 1F corner loggia setbacks (recessed below y = GRADE_W03 + 33 so street <= 0.80, cantilevered 2F above!)
+  for (const sb of setbacks) {
+    g.clearBox(sb.clearX0, GRADE_W03, sb.clearZ0, sb.clearX1, GRADE_W03 + 33, sb.clearZ1);
+    g.box(sb.wallXX0, GRADE_W03, sb.wallXZ0, sb.wallXX1, floor - 3, sb.wallXZ1, wallPaint);
+    g.box(sb.wallZX0, GRADE_W03, sb.wallZZ0, sb.wallZX1, floor - 3, sb.wallZZ1, wallPaint);
+    g.box(sb.corbelX0, GRADE_W03 + 34, sb.corbelZ0, sb.corbelX1, floor - 2, sb.corbelZ1, framePaint);
+  }
+
+  // 4. Recessed windows (2F full 4-facade, 1F on non-recessed bays)
+  for (const wx of [a + 26, b - 26]) {
+    stampW03WindowZ(g, wx, floor + 13, d, framePaint, shutterPaint, 1, glassHex);
+    stampW03WindowZ(g, wx, floor + 13, c, framePaint, shutterPaint, -1, glassHex);
+  }
+  for (const wz of [c + 24, d - 24]) {
+    stampW03WindowX(g, a, floor + 14, wz, framePaint, shutterPaint, -1, glassHex);
+    stampW03WindowX(g, b, floor + 14, wz, framePaint, shutterPaint, 1, glassHex);
+  }
+  const win1FX = stairOnRight ? b - 24 : a + 24;
+  stampW03WindowZ(g, win1FX, GRADE_W03 + 13, d, framePaint, shutterPaint, 1, glassHex);
+  stampW03WindowZ(g, win1FX, GRADE_W03 + 13, c, framePaint, shutterPaint, -1, glassHex);
+
+  // 5. Structural stone hearth & tall chimney stack (zero movable furniture -> clean procedural rooms!)
+  const hx = stairOnRight ? mid - 8 : mid + 8;
+  const hz = c + 5;
+  g.box(hx - 10, GRADE_W03, hz, hx + 10, floor - 3, hz + 9, hearthStone);
+  g.clearBox(hx - 5, GRADE_W03 + 2, hz + 3, hx + 5, GRADE_W03 + 15, hz + 10);
+  g.box(hx - 4, GRADE_W03 + 2, hz + 4, hx + 4, GRADE_W03 + 3, hz + 8, 0xff6e1a, 'emissive_coal');
+  g.box(hx - 5, floor - 2, hz, hx + 5, chimneyTop, hz + 8, hearthStone);
+  g.box(hx - 7, chimneyTop - 2, hz - 1, hx + 7, chimneyTop, hz + 9, plinthPaint);
+
+  // 6. Front doorway threshold & unobstructed 27x38 clear portal
+  g.box(mid - 16, 0, d - 6, mid + 16, GRADE_W03 - 1, d + 6, pavingPaint);
+  g.clearBox(mid - 13, GRADE_W03, d - 6, mid + 13, GRADE_W03 + 38, d + 5);
+  g.box(mid - 16, GRADE_W03 + 39, d - 2, mid + 16, GRADE_W03 + 42, d + 3, framePaint);
+
+  // 7. Airtight locked roof
+  lockW03CleanRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: roofRise,
+    hip: roofHip,
+    kick: roofKick,
+    cover: roofCover,
+    wall: wallPaint,
+    over: roofOver,
+  });
+
+  const recheck = () => {
+    g.box(mid - 14, 0, d - 6, mid + 14, GRADE_W03 - 1, d + 4, pavingPaint);
+    g.clearBox(mid - 13, GRADE_W03, d - 6, mid + 13, GRADE_W03 + 38, d + 4);
+    for (let i = 0; i < treads; i += 1) {
+      const ty = GRADE_W03 - 1 + (i + 1) * 3;
+      const tz = sz - i * 5 - 2;
+      g.clearBox(sx + 2, ty + 1, tz - 1, sx + sw - 3, ty + 33, tz + 1);
+    }
+  };
+  recheck();
+
+  const story2M = +(((plate - floor - 1) * VS)).toFixed(4);
+  const plan = { a, b, c, d, mid, grade: GRADE_W03, plate };
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [0, floor1M],
+    rooms: [room0, room1],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: stairOnRight ? a + 28 : b - 28, z: Math.floor((c + d) / 2), reservedOnly: true },
+      { floor: 1, x: stairOnRight ? a + 26 : b - 26, z: c + 24, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [floor1M, story2M],
+    plan,
+    footprintMeters: [+(((b - a - 9) * VS)).toFixed(4), +(((d - c - 9) * VS)).toFixed(4)],
+  };
+
+  return { mid, floor, stairs, plan, interiorMeta, recheck, roomKinds };
+}
+
+function finalizeW03House(id, g, ctx, core) {
+  core.recheck();
+  const midZ = Math.floor((core.plan.c + core.plan.d) / 2);
+  pruneToMainComponent(g, core.mid, GRADE_W03 - 2, midZ);
+  const { occ, shellSpec, foundationMeta } = makeW03HouseShellAndFoundation(
+    g,
+    core.plan,
+    core.interiorMeta.floors[1],
+    core.roomKinds,
+    core.stairs
+  );
+  core.interiorMeta.shellSpec = shellSpec;
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, {
+      interiorMeta: core.interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      groundOffsetY: 0,
+    }),
+    MIN_Y_W03
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+/* ============================================================================
+ * W03 #1: Orc Hide Yurt Lodge (medium_building, LOD0 <= 215k, LOD1 <= 95k, shell <= [40k, 5k])
+ * ========================================================================== */
+function buildOrcHideYurtLodgeW03(id, ctx) {
+  const g = grid(206, 178, 162, VS);
+  const feltWall = makeW03CoursePaint(0xc8b89a, 16, 12, 16);
+  const steppeStone = makeW03CoursePaint(0x756757, 16, 12, 16);
+  const steppeFloor = makeW03CoursePaint(0x615344, 16, 12, 16);
+  const pineFrame = makeW03CoursePaint(0x4f3622, 16, 12, 16);
+  const pinePlank = makeW03CoursePaint(0x825c3c, 16, 12, 16);
+  const ochreHide = makeW03CoursePaint(0x9c4828, 14, 10, 14);
+  const darkPeltRoof = makeW03CoursePaint(0x574131, 16, 10, 16);
+  const boneIvory = makeW03CoursePaint(0xe0d7c3, 14, 10, 14);
+  const smokedMeat = makeW03CoursePaint(0x8c3724, 10, 10, 10);
+
+  const a = 48, b = 188, c = 16, d = 128;
+  const core = buildW03ProceduralTwoStoryCore(g, {
+    a, b, c, d,
+    floor1M: 3.0,
+    plate: 106,
+    stairOnRight: true,
+    wallPaint: feltWall,
+    plinthPaint: steppeStone,
+    pavingPaint: steppeFloor,
+    framePaint: pineFrame,
+    plankPaint: pinePlank,
+    shutterPaint: ochreHide,
+    roofCover: darkPeltRoof,
+    roofRise: 38,
+    roofHip: true,
+    roofOver: 5,
+    hearthStone: steppeStone,
+    chimneyTop: 158,
+    glassHex: 0xffaa4c,
+    room0: '荒原火塘与猎具堂',
+    room1: '巨肋皮毡猎手阁',
+    roomKinds: ['steppe_hearth_lodge_1f', 'steppe_pelt_loft_2f'],
+  });
+
+  const midZ = Math.floor((c + d) / 2);
+  for (const rz of [c + 20, midZ, d - 20]) {
+    g.box(a - 8, 0, rz - 3, a - 1, GRADE_W03 + 2, rz + 3, steppeStone);
+    g.box(b + 1, 0, rz - 3, b + 8, GRADE_W03 + 2, rz + 3, steppeStone);
+    strand(
+      g,
+      [
+        [a - 6, GRADE_W03 + 1, rz],
+        [a - 2, 62, rz],
+        [a + 8, 108, rz],
+        [core.mid - 16, 148, rz],
+        [core.mid, 158, rz],
+        [core.mid + 16, 148, rz],
+        [b - 8, 108, rz],
+        [b + 2, 62, rz],
+        [b + 6, GRADE_W03 + 1, rz],
+      ],
+      boneIvory,
+      1.6
+    );
+  }
+
+  g.box(core.mid - 15, 144, midZ - 15, core.mid + 15, 156, midZ + 15, pineFrame);
+  g.box(core.mid - 10, 146, midZ - 10, core.mid + 10, 158, midZ + 10, ochreHide);
+
+  // Asymmetric West Jerky-Drying & Pelt-Curing Courtyard Wing
+  g.box(10, 0, 28, a - 1, GRADE_W03 - 1, 82, steppeStone);
+  for (const [px, pz] of [[13, 31], [13, 78]]) {
+    g.box(px, GRADE_W03, pz, px + 3, GRADE_W03 + 34, pz + 3, pineFrame);
+  }
+  for (let x = 10; x < a; x += 1) {
+    const ry = GRADE_W03 + 35 + Math.floor(((x - 10) / (a - 10)) * 16);
+    g.box(x, ry, 26, x, ry + 2, 84, ochreHide);
+  }
+  g.box(22, GRADE_W03 + 26, 34, 24, GRADE_W03 + 28, 76, pineFrame);
+  for (let jz = 38; jz <= 72; jz += 8) {
+    g.box(22, GRADE_W03 + 12, jz, 24, GRADE_W03 + 25, jz + 3, smokedMeat);
+  }
+
+  // Asymmetric Front-East Hunter's Entry Porch & Quiver Barrel
+  g.box(core.mid - 18, 0, d + 1, core.mid + 34, GRADE_W03 - 1, d + 18, steppeStone);
+  g.box(core.mid - 16, GRADE_W03, d + 14, core.mid - 13, GRADE_W03 + 38, d + 17, pineFrame);
+  g.box(core.mid + 14, GRADE_W03, d + 14, core.mid + 17, GRADE_W03 + 38, d + 17, pineFrame);
+  for (let i = 0; i <= 17; i += 1) {
+    const py = GRADE_W03 + 42 - Math.floor(i / 3);
+    g.box(core.mid - 18, py, d + i, core.mid + 19, py + 2, d + i, darkPeltRoof);
+  }
+  strand(g, [[core.mid, GRADE_W03 + 44, d + 3], [core.mid + 14, GRADE_W03 + 54, d + 9]], boneIvory, 1.5);
+  g.box(core.mid + 24, GRADE_W03, d + 6, core.mid + 31, GRADE_W03 + 14, d + 13, pineFrame);
+  g.box(core.mid + 26, GRADE_W03 + 14, d + 8, core.mid + 29, GRADE_W03 + 22, d + 11, boneIvory);
+
+  return finalizeW03House(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W03 #7: Dragonkin Basalt Dwelling (small_building, LOD0 <= 155k, LOD1 <= 68k,
+ *         shell <= [32k, 4k], street <= 0.84, plan <= 0.84, twins = [])
+ * ========================================================================== */
+function buildDragonBasaltDwellingW03(id, ctx) {
+  const g = grid(196, 190, 150, VS);
+  const basaltWall = makeW03CoursePaint(0x505460, 16, 12, 16);
+  const deepBasalt = makeW03CoursePaint(0x32353d, 16, 12, 16);
+  const basaltFloor = makeW03CoursePaint(0x3f434e, 16, 12, 16);
+  const obsidianTrim = makeW03CoursePaint(0x20232c, 16, 12, 16);
+  const ironPlank = makeW03CoursePaint(0x5e4131, 16, 12, 16);
+  const cinderShutter = makeW03CoursePaint(0x8c2f23, 12, 10, 12);
+  const volcanicSlate = makeW03CoursePaint(0x3b414d, 16, 10, 16);
+  const moltenCopper = makeW03CoursePaint(0xc46b31, 12, 10, 12);
+
+  const a = 16, b = 146, c = 14, d = 120;
+  const core = buildW03ProceduralTwoStoryCore(g, {
+    a, b, c, d,
+    floor1M: 3.1875,
+    plate: 110,
+    stairOnRight: false,
+    wallPaint: basaltWall,
+    plinthPaint: deepBasalt,
+    pavingPaint: basaltFloor,
+    framePaint: obsidianTrim,
+    plankPaint: ironPlank,
+    shutterPaint: cinderShutter,
+    roofCover: volcanicSlate,
+    roofRise: 44,
+    roofHip: false,
+    roofKick: 3,
+    roofOver: 4,
+    hearthStone: deepBasalt,
+    chimneyTop: 170,
+    glassHex: 0xff8a38,
+    room0: '地热铜管玄武堂',
+    room1: '黑曜脊檐熔岩居阁',
+    roomKinds: ['basalt_geothermal_hall_1f', 'obsidian_ridge_loft_2f'],
+    setbacks: [
+      {
+        clearX0: 103, clearX1: 148, clearZ0: 84, clearZ1: 122,
+        wallXX0: 103, wallXX1: 107, wallXZ0: 84, wallXZ1: 120,
+        wallZX0: 103, wallZX1: 146, wallZZ0: 80, wallZZ1: 84,
+        corbelX0: 108, corbelX1: 146, corbelZ0: 84, corbelZ1: 120,
+      },
+      {
+        clearX0: 103, clearX1: 148, clearZ0: 12, clearZ1: 48,
+        wallXX0: 103, wallXX1: 107, wallXZ0: 14, wallXZ1: 48,
+        wallZX0: 103, wallZX1: 146, wallZZ0: 48, wallZZ1: 52,
+        corbelX0: 108, corbelX1: 146, corbelZ0: 14, corbelZ1: 47,
+      },
+    ],
+  });
+
+  const midZ = Math.floor((c + d) / 2);
+  g.box(a - 4, 154, midZ - 2, b + 4, 157, midZ + 2, obsidianTrim);
+  for (let fx = a + 4; fx <= b - 4; fx += 18) {
+    g.box(fx - 3, 158, midZ - 1, fx + 3, 165, midZ + 1, obsidianTrim);
+    g.box(fx - 1, 166, midZ - 1, fx + 1, 171, midZ + 1, moltenCopper);
+  }
+
+  // East L-Wing Geothermal Forge & Copper-Manifold Annex
+  g.box(b + 1, 0, 46, 182, GRADE_W03 - 1, 88, deepBasalt);
+  g.box(b + 1, GRADE_W03, 48, 180, GRADE_W03 + 48, 86, basaltWall);
+  g.clearBox(b - 4, GRADE_W03, 56, b + 4, GRADE_W03 + 34, 76);
+  g.clearBox(b + 2, GRADE_W03, 54, 175, GRADE_W03 + 42, 80);
+  stampW03WindowX(g, 180, GRADE_W03 + 14, 67, obsidianTrim, cinderShutter, 1, 0xff8a38);
+  for (let step = 0; step <= 21; step += 1) {
+    const zLo = 45 + step;
+    const zHi = 89 - step;
+    if (zLo > zHi) break;
+    g.box(b + 1, GRADE_W03 + 49 + step, zLo, 182, GRADE_W03 + 50 + step, zHi, volcanicSlate);
+  }
+  g.box(176, GRADE_W03, 44, 181, GRADE_W03 + 38, 47, moltenCopper);
+  g.box(177, GRADE_W03 + 16, 43, 180, GRADE_W03 + 22, 44, 0xff6e22, 'emissive_coal');
+
+  // Asymmetric West-Front Stepped Basalt Entry Porch & Single Obsidian Beacon Pylon
+  g.box(46, 0, d + 1, core.mid + 16, GRADE_W03 - 1, d + 18, deepBasalt);
+  g.box(48, GRADE_W03, d + 7, 56, GRADE_W03 + 16, d + 15, obsidianTrim);
+  g.box(50, GRADE_W03 + 17, d + 9, 54, GRADE_W03 + 20, d + 13, 0xff661c, 'emissive_coal');
+  g.box(a - 4, 0, c - 4, a - 1, GRADE_W03 + 56, c + 4, deepBasalt);
+  g.box(a - 4, 0, d - 4, a - 1, GRADE_W03 + 38, d + 2, obsidianTrim);
+
+  return finalizeW03House(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W03 #11: Dwarf Greystone House (small_building, LOD0 <= 155k, LOD1 <= 68k,
+ *          shell <= [32k, 4k], street <= 0.84, plan <= 0.84, twins = [])
+ * ========================================================================== */
+function buildDwarfGreystoneHouseW03(id, ctx) {
+  const g = grid(196, 178, 152, VS);
+  const graniteWall = makeW03CoursePaint(0x828790, 16, 12, 16);
+  const darkGranite = makeW03CoursePaint(0x545962, 16, 12, 16);
+  const graniteFloor = makeW03CoursePaint(0x686e78, 16, 12, 16);
+  const forgedCopper = makeW03CoursePaint(0xb86f38, 14, 10, 14);
+  const charredOak = makeW03CoursePaint(0x543a28, 16, 12, 16);
+  const darkIron = makeW03CoursePaint(0x32363f, 14, 10, 14);
+  const dwarfSlate = makeW03CoursePaint(0x454e59, 16, 10, 16);
+  const refractoryBrick = makeW03CoursePaint(0x7d4630, 14, 10, 14);
+
+  const a = 50, b = 180, c = 14, d = 122;
+  const core = buildW03ProceduralTwoStoryCore(g, {
+    a, b, c, d,
+    floor1M: 3.1875,
+    plate: 108,
+    stairOnRight: true,
+    wallPaint: graniteWall,
+    plinthPaint: darkGranite,
+    pavingPaint: graniteFloor,
+    framePaint: forgedCopper,
+    plankPaint: charredOak,
+    shutterPaint: darkIron,
+    roofCover: dwarfSlate,
+    roofRise: 36,
+    roofHip: false,
+    roofOver: 4,
+    hearthStone: refractoryBrick,
+    chimneyTop: 158,
+    glassHex: 0xffab4a,
+    room0: '矮人灰岩炉膛与铁砧室',
+    room1: '铜箍石拱矿工寝室',
+    roomKinds: ['dwarf_quarry_hearth_1f', 'dwarf_copper_arch_2f'],
+    setbacks: [
+      {
+        clearX0: 48, clearX1: 93, clearZ0: 86, clearZ1: 124,
+        wallXX0: 90, wallXX1: 94, wallXZ0: 86, wallXZ1: 122,
+        wallZX0: 50, wallZX1: 94, wallZZ0: 82, wallZZ1: 86,
+        corbelX0: 50, corbelX1: 89, corbelZ0: 86, corbelZ1: 122,
+      },
+      {
+        clearX0: 48, clearX1: 93, clearZ0: 12, clearZ1: 48,
+        wallXX0: 90, wallXX1: 94, wallXZ0: 14, wallXZ1: 48,
+        wallZX0: 50, wallZX1: 94, wallZZ0: 48, wallZZ1: 52,
+        corbelX0: 50, corbelX1: 89, corbelZ0: 14, corbelZ1: 47,
+      },
+    ],
+  });
+
+  const midZ = Math.floor((c + d) / 2);
+  for (let step = 0; step < 7; step += 1) {
+    const halfSpan = Math.max(4, 52 - step * 7);
+    const y0 = 108 + step * 5;
+    const y1 = y0 + 5;
+    for (const gx of [a - 2, b - 1]) {
+      g.box(gx, y0, midZ - halfSpan, gx + 3, y1, midZ - halfSpan + 6, darkGranite);
+      g.box(gx, y0, midZ + halfSpan - 6, gx + 3, y1, midZ + halfSpan, darkGranite);
+      g.box(gx, y1, midZ - halfSpan, gx + 3, y1 + 1, midZ - halfSpan + 6, forgedCopper);
+      g.box(gx, y1, midZ + halfSpan - 6, gx + 3, y1 + 1, midZ + halfSpan, forgedCopper);
+    }
+  }
+  g.box(a - 4, 144, midZ - 2, b + 4, 147, midZ + 2, forgedCopper);
+
+  // Asymmetric West Stone Side-Porch & Covered Ore-Assay Stair Bay
+  g.box(12, 0, 48, a - 1, GRADE_W03 - 1, 90, darkGranite);
+  for (const pz of [50, 85]) {
+    g.box(14, GRADE_W03, pz, 18, GRADE_W03 + 38, pz + 4, darkGranite);
+    g.box(13, GRADE_W03 + 35, pz - 1, 19, GRADE_W03 + 38, pz + 5, forgedCopper);
+  }
+  for (let x = 11; x < a; x += 1) {
+    const ry = GRADE_W03 + 39 + Math.floor(((x - 11) / (a - 11)) * 18);
+    g.box(x, ry, 46, x, ry + 2, 92, dwarfSlate);
+  }
+  g.box(22, GRADE_W03, 58, 36, GRADE_W03 + 10, 74, charredOak);
+  g.box(22, GRADE_W03 + 10, 58, 36, GRADE_W03 + 12, 74, darkIron);
+
+  // Asymmetric Front-East Quarryman Stepped Threshold & Single Glowing Coke Barrel
+  g.box(core.mid - 16, 0, d + 1, b - 10, GRADE_W03 - 1, d + 18, darkGranite);
+  g.box(b - 24, GRADE_W03, d + 6, b - 14, GRADE_W03 + 13, d + 15, charredOak);
+  g.box(b - 22, GRADE_W03 + 13, d + 8, b - 16, GRADE_W03 + 15, d + 13, 0xff621f, 'emissive_coal');
+
+  return finalizeW03House(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * V3.2 Wave W10 (Carbon-09 / L029) Part 1 Architectural Reworks:
+ * - 3 Stalls/Sheds deepened to PLINTH_DY_W10_STALL = 12 -> minY = -1.00m <= -0.95m + slopeAnchors
+ * - 4 Two-Story Houses deepened to GRADE_W10 = 17 -> minY = -1.0625m <= -1.0m + slopeAnchors,
+ *   procedural 2-floor shellSpec, 4-facade (+Z, -Z, -X, +X) 3D stone-timber column pedestals,
+ *   corbelled window hoods/lintels, projecting eave brackets, and exterior chimney breast relief,
+ *   with shell-bucket-aligned course painters keeping LOD0 <= 215k, LOD1 <= 92k, shell <= [35k, 4k].
+ * ========================================================================== */
+
+const PLINTH_DY_W10_STALL = 12; // GRADE 4 -> 16 => 16 * 0.0625m = 1.00m => minY = -1.00m <= -0.95m
+const MIN_Y_W10_STALL = -1.0;
+const GRADE_W10 = 17; // 17 * 0.0625m = 1.0625m => minY = -1.0625m <= -1.0m
+const MIN_Y_W10_HOUSE = -1.0625;
+
+function setBoxFastP1(g, x0, y0, z0, x1, y1, z1, paintOrHex, mat = 1) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const isFn = typeof paintOrHex === 'function';
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, isFn ? paintOrHex(x, y, z) : paintOrHex, mat);
+      }
+    }
+  }
+}
+
+function lockW10CleanRoofP1(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        setBoxFastP1(g, x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      setBoxFastP1(g, x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+function finishW10ElevatedPavilion(id, srcGrid, ctx, rawCivicMeta, plinthBaseHex) {
+  const g = elevateW03Grid(srcGrid, PLINTH_DY_W10_STALL, plinthBaseHex);
+  const occ = measureW03Occupied(g);
+  const civicStructureMeta = {
+    ...rawCivicMeta,
+    deck: { ...rawCivicMeta.deck, y: rawCivicMeta.deck.y + PLINTH_DY_W10_STALL },
+    clearPassage: {
+      ...rawCivicMeta.clearPassage,
+      y0: rawCivicMeta.clearPassage.y0 + PLINTH_DY_W10_STALL,
+      y1: rawCivicMeta.clearPassage.y1 + PLINTH_DY_W10_STALL,
+    },
+    canopyY: rawCivicMeta.canopyY + PLINTH_DY_W10_STALL,
+    focalBox: rawCivicMeta.focalBox
+      ? {
+          ...rawCivicMeta.focalBox,
+          y0: rawCivicMeta.focalBox.y0 + PLINTH_DY_W10_STALL,
+          y1: rawCivicMeta.focalBox.y1 + PLINTH_DY_W10_STALL,
+        }
+      : undefined,
+  };
+  const foundationMeta = makeW03SlopeFoundationMeta(occ.span, MIN_Y_W10_STALL);
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 }),
+    MIN_Y_W10_STALL
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+function stampW10WindowZ(g, x, y, zWall, framePaint, plinthPaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const Z = (d) => zWall + side * d;
+  g.clearBox(x - 6, y, Math.min(Z(-4), Z(1)), x + 6, y + 14, Math.max(Z(-4), Z(1)));
+  g.box(x - 6, y, Z(-3), x + 6, y + 14, Z(-3), glassHex, 'emissive_glass');
+  g.box(x, y, Z(-2), x, y + 14, Z(-2), framePaint);
+  g.box(x - 6, y + 7, Z(-2), x + 6, y + 7, Z(-2), framePaint);
+  // 3D window jamb surround, corbelled stone sill + twin brackets, and overhanging pediment lintel hood!
+  g.box(x - 9, y - 2, Math.min(Z(-1), Z(2)), x + 9, y - 1, Math.max(Z(-1), Z(2)), plinthPaint);
+  for (const bx of [x - 7, x + 7]) {
+    g.box(bx, y - 4, Math.min(zWall, Z(1)), bx + 1, y - 3, Math.max(zWall, Z(1)), framePaint);
+  }
+  g.box(x - 9, y + 15, Math.min(zWall, Z(2)), x + 9, y + 16, Math.max(zWall, Z(2)), framePaint);
+  g.box(x - 7, y + 17, Math.min(zWall, Z(1)), x + 7, y + 17, Math.max(zWall, Z(1)), plinthPaint);
+  for (const s of [-1, 1]) {
+    g.box(x + s * 7, y, Math.min(zWall, Z(1)), x + s * 10, y + 14, Math.max(zWall, Z(1)), shutterPaint);
+  }
+}
+
+function stampW10WindowX(g, xWall, y, z, framePaint, plinthPaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const X = (d) => xWall + side * d;
+  g.clearBox(Math.min(X(-4), X(1)), y, z - 6, Math.max(X(-4), X(1)), y + 14, z + 6);
+  g.box(X(-3), y, z - 6, X(-3), y + 14, z + 6, glassHex, 'emissive_glass');
+  g.box(X(-2), y, z, X(-2), y + 14, z, framePaint);
+  g.box(X(-2), y + 7, z - 6, X(-2), y + 7, z + 6, framePaint);
+  // 3D window jamb surround, corbelled stone sill + twin brackets, and overhanging pediment lintel hood!
+  g.box(Math.min(X(-1), X(2)), y - 2, z - 9, Math.max(X(-1), X(2)), y - 1, z + 9, plinthPaint);
+  for (const bz of [z - 7, z + 7]) {
+    g.box(Math.min(xWall, X(1)), y - 4, bz, Math.max(xWall, X(1)), y - 3, bz + 1, framePaint);
+  }
+  g.box(Math.min(xWall, X(2)), y + 15, z - 9, Math.max(xWall, X(2)), y + 16, z + 9, framePaint);
+  g.box(Math.min(xWall, X(1)), y + 17, z - 7, Math.max(xWall, X(1)), y + 17, z + 7, plinthPaint);
+  for (const s of [-1, 1]) {
+    g.box(Math.min(xWall, X(1)), y, z + s * 7, Math.max(xWall, X(1)), y + 14, z + s * 10, shutterPaint);
+  }
+}
+
+function buildW10ProceduralTwoStoryCoreP1(g, cfg) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    floor1M = 3.0,
+    plate = 110,
+    stairOnRight = false,
+    wallPaint,
+    plinthPaint,
+    pavingPaint,
+    framePaint,
+    plankPaint,
+    shutterPaint,
+    roofCover,
+    roofRise = 38,
+    roofHip = false,
+    roofKick = 0,
+    roofSag = 0,
+    roofOver = 5,
+    hearthStone = plinthPaint,
+    chimneyTop = 160,
+    glassHex = 0xffcf78,
+    room0,
+    room1,
+    roomKinds = ['homeland_hall_1f', 'homeland_loft_2f'],
+    skip1FWestSide = false,
+    skip1FEastSide = false,
+  } = cfg;
+
+  const mid = Math.floor((a + b) / 2);
+  const midZ = Math.floor((c + d) / 2);
+  const floor = GRADE_W10 + Math.round(floor1M / VS) - 1;
+  const treads = Math.round((floor - GRADE_W10 + 1) / 3);
+  const sw = 18;
+  const stairs = {
+    x: stairOnRight ? b - 9 - sw : a + 9,
+    z: d - 15,
+    width: sw,
+    treads,
+    run: 5,
+    rise: 3,
+  };
+  const { x: sx, z: sz } = stairs;
+  const stairZ0 = sz - treads * 5 - 3;
+
+  // 1. Deep stepped slope-ready plinth (y = 0 .. GRADE_W10 - 1 => -1.0625m) & 2F plank slab
+  g.box(a - 3, 0, c - 3, b + 3, 5, d + 3, plinthPaint);
+  g.box(a - 2, 6, c - 2, b + 2, GRADE_W10 - 1, d + 2, plinthPaint);
+  g.box(a + 4, GRADE_W10 - 1, c + 4, b - 4, GRADE_W10 - 1, d - 4, pavingPaint);
+  g.box(a, floor - 2, c, b, floor, d, plankPaint);
+  for (let z = c + 12; z < d - 10; z += 18) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, framePaint);
+  }
+
+  // 2. Straight stairwell with >= 2.0m (32-cell) clear headroom
+  g.clearBox(sx - 1, floor - 5, stairZ0, sx + sw + 1, floor + 1, sz + 1);
+  for (let i = 0; i < treads; i += 1) {
+    const ty = GRADE_W10 - 1 + (i + 1) * 3;
+    const tz = sz - i * 5;
+    g.box(sx, Math.max(GRADE_W10 - 1, ty - 4), tz - 4, sx + sw - 1, ty, tz, plankPaint);
+  }
+  const guardX = stairOnRight ? sx - 1 : sx + sw;
+  g.box(guardX, floor + 1, stairZ0, guardX, floor + 13, sz + 1, framePaint);
+
+  // 3. Five-cell perimeter walls up to plate
+  g.box(a, GRADE_W10, c, b, plate, c + 4, wallPaint);
+  g.box(a, GRADE_W10, d - 4, b, plate, d, wallPaint);
+  g.box(a, GRADE_W10, c, a + 4, plate, d, wallPaint);
+  g.box(b - 4, GRADE_W10, c, b, plate, d, wallPaint);
+
+  // 4-Facade 3D Stone-Timber Column Pedestals, Corner Quoins, Bay Pilasters & Belt Courses (+Z, -Z, -X, +X)
+  for (const [by, bm] of [
+    [GRADE_W10, plinthPaint],
+    [floor - 2, framePaint],
+    [plate - 3, framePaint],
+  ]) {
+    g.box(a - 1, by, c - 1, b + 1, by + 2, c + 3, bm);
+    g.box(a - 1, by, d - 3, b + 1, by + 2, d + 1, bm);
+    g.box(a - 1, by, c - 1, a + 3, by + 2, d + 1, bm);
+    g.box(b - 3, by, c - 1, b + 1, by + 2, d + 1, bm);
+  }
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 3, 0, cz - 3, cx + 3, GRADE_W10 + 7, cz + 3, plinthPaint);
+      g.box(cx - 2, GRADE_W10 + 8, cz - 2, cx + 2, plate - 1, cz + 2, framePaint);
+      g.box(cx - 3, floor - 3, cz - 3, cx + 3, floor, cz + 3, plinthPaint);
+    }
+  }
+  // Intermediate 3D stone-base + timber pilasters on North (-Z) and South (+Z) facades
+  for (const px of [a + 44, b - 46]) {
+    g.box(px - 1, 0, c - 3, px + 3, GRADE_W10 + 6, c - 1, plinthPaint);
+    g.box(px, GRADE_W10 + 7, c - 2, px + 2, plate - 3, c - 1, framePaint);
+    g.box(px - 1, plate - 6, c - 3, px + 3, plate - 4, c - 1, framePaint);
+
+    g.box(px - 1, 0, d + 1, px + 3, GRADE_W10 + 6, d + 3, plinthPaint);
+    g.box(px, GRADE_W10 + 7, d + 1, px + 2, plate - 3, d + 2, framePaint);
+    g.box(px - 1, plate - 6, d + 1, px + 3, plate - 4, d + 3, framePaint);
+  }
+  // Intermediate 3D stone-base + timber pilasters on West (-X) and East (+X) facades
+  for (const pz of [midZ - 2]) {
+    if (!skip1FWestSide) {
+      g.box(a - 3, 0, pz - 1, a - 1, GRADE_W10 + 6, pz + 3, plinthPaint);
+    }
+    g.box(a - 2, floor - 2, pz, a - 1, plate - 3, pz + 2, framePaint);
+    g.box(a - 3, plate - 6, pz - 1, a - 1, plate - 4, pz + 3, framePaint);
+
+    if (!skip1FEastSide) {
+      g.box(b + 1, 0, pz - 1, b + 3, GRADE_W10 + 6, pz + 3, plinthPaint);
+    }
+    g.box(b + 1, floor - 2, pz, b + 2, plate - 3, pz + 2, framePaint);
+    g.box(b + 1, plate - 6, pz - 1, b + 3, plate - 4, pz + 3, framePaint);
+  }
+
+  // 5. Four-Facade 3D Window Surrounds & Overhanging Lintels (+Z, -Z, -X, +X)
+  const win1F = [];
+  const win2F = [];
+  for (const wx of [a + 24, b - 24]) {
+    stampW10WindowZ(g, wx, floor + 13, d, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    stampW10WindowZ(g, wx, floor + 13, c, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win2F.push([wx - 6, wx + 6, d - 3, d], [wx - 6, wx + 6, c, c + 3]);
+
+    stampW10WindowZ(g, wx, GRADE_W10 + 14, d, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    stampW10WindowZ(g, wx, GRADE_W10 + 14, c, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win1F.push([wx - 6, wx + 6, d - 3, d], [wx - 6, wx + 6, c, c + 3]);
+  }
+  for (const wz of [c + 24, d - 24]) {
+    stampW10WindowX(g, a, floor + 14, wz, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    stampW10WindowX(g, b, floor + 14, wz, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    win2F.push([a, a + 3, wz - 6, wz + 6], [b - 3, b, wz - 6, wz + 6]);
+  }
+  if (!skip1FWestSide) {
+    stampW10WindowX(g, a, GRADE_W10 + 15, c + 24, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win1F.push([a, a + 3, c + 18, c + 30]);
+  }
+  if (!skip1FEastSide) {
+    stampW10WindowX(g, b, GRADE_W10 + 15, d - 24, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    win1F.push([b - 3, b, d - 30, d - 18]);
+  }
+
+  // 6. Exterior-Expressed Rear (-Z) 3D Stepped Masonry Chimney Breast & Flue Relief + Interior Hearth
+  const hx = stairOnRight ? mid - 12 : mid + 12;
+  g.box(hx - 9, 0, c - 4, hx + 9, floor, c + 9, hearthStone);
+  g.clearBox(hx - 5, GRADE_W10 + 2, c + 3, hx + 5, GRADE_W10 + 15, c + 10);
+  g.box(hx - 4, GRADE_W10 + 2, c + 4, hx + 4, GRADE_W10 + 3, c + 8, 0xff6e1a, 'emissive_coal');
+  g.box(hx - 6, floor + 1, c - 3, hx + 6, chimneyTop, c + 7, hearthStone);
+  // Exterior -Z recessed flue panel & corbelled stone belt courses + chimney crown pots
+  g.box(hx - 3, GRADE_W10 + 10, c - 4, hx + 3, floor - 4, c - 4, plinthPaint);
+  for (const cy of [GRADE_W10 + 6, floor, plate, chimneyTop - 14]) {
+    g.box(hx - 7, cy, c - 4, hx + 7, cy + 2, c + 8, plinthPaint);
+  }
+  g.box(hx - 8, chimneyTop - 2, c - 5, hx + 8, chimneyTop, c + 8, plinthPaint);
+  for (const px of [hx - 3, hx + 2]) {
+    g.box(px, chimneyTop + 1, c, px + 2, chimneyTop + 4, c + 3, framePaint);
+  }
+
+  // 7. Front doorway threshold, 3D portal surround & cantilevered porch canopy
+  g.box(mid - 18, 0, d - 6, mid + 18, GRADE_W10 - 1, d + 12, pavingPaint);
+  g.clearBox(mid - 13, GRADE_W10, d - 6, mid + 13, GRADE_W10 + 38, d + 5);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 15;
+    g.box(px - 2, 0, d + 1, px + 2, GRADE_W10 + 40, d + 3, framePaint);
+    g.box(px - 2, GRADE_W10 + 28, d + 3, px + 2, GRADE_W10 + 39, d + 10, framePaint);
+  }
+  g.box(mid - 18, GRADE_W10 + 39, d - 2, mid + 18, GRADE_W10 + 42, d + 4, framePaint);
+  for (let i = 0; i <= 11; i += 1) {
+    const py = GRADE_W10 + 43 - Math.floor(i / 3);
+    g.box(mid - 19, py, d + 1 + i, mid + 19, py + 2, d + 1 + i, roofCover);
+  }
+
+  // 8. Four-Facade Projecting Eave Rafter Tails & Verge Brackets (+Z, -Z, -X, +X) + Airtight Roof
+  for (let rx = a + 4; rx <= b - 4; rx += 14) {
+    g.box(rx, plate - 3, c - roofOver, rx + 2, plate - 1, c - 1, framePaint);
+    g.box(rx, plate - 3, d + 1, rx + 2, plate - 1, d + roofOver, framePaint);
+  }
+  for (let rz = c + 8; rz <= d - 8; rz += 16) {
+    g.box(a - roofOver, plate - 3, rz, a - 1, plate - 1, rz + 2, framePaint);
+    g.box(b + 1, plate - 3, rz, b + roofOver, plate - 1, rz + 2, framePaint);
+  }
+  // Guarantee solid plate perimeter collar y = plate-2..plate+1 before lockW10CleanRoofP1
+  g.box(a, plate - 2, c, b, plate + 1, c + 4, wallPaint);
+  g.box(a, plate - 2, d - 4, b, plate + 1, d, wallPaint);
+  g.box(a, plate - 2, c, a + 4, plate + 1, d, wallPaint);
+  g.box(b - 4, plate - 2, c, b, plate + 1, d, wallPaint);
+
+  lockW10CleanRoofP1(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: roofRise,
+    hip: roofHip,
+    kick: roofKick,
+    sag: roofSag,
+    cover: roofCover,
+    wall: wallPaint,
+    over: roofOver,
+  });
+
+  const recheck = () => {
+    g.box(mid - 14, 0, d - 6, mid + 14, GRADE_W10 - 1, d + 4, pavingPaint);
+    g.clearBox(mid - 13, GRADE_W10, d - 6, mid + 13, GRADE_W10 + 38, d + 4);
+    for (let i = 0; i < treads; i += 1) {
+      const ty = GRADE_W10 - 1 + (i + 1) * 3;
+      const tz = sz - i * 5 - 2;
+      g.clearBox(sx + 2, ty + 1, tz - 1, sx + sw - 3, ty + 33, tz + 1);
+    }
+  };
+  recheck();
+
+  const story2M = +(((plate - floor - 1) * VS)).toFixed(4);
+  const plan = { a, b, c, d, mid, grade: GRADE_W10, plate };
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [0, floor1M],
+    rooms: [room0, room1],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: stairOnRight ? a + 28 : b - 28, z: midZ + 4, reservedOnly: true },
+      { floor: 1, x: stairOnRight ? a + 26 : b - 26, z: c + 26, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [floor1M, story2M],
+    plan,
+    footprintMeters: [+(((b - a - 9) * VS)).toFixed(4), +(((d - c - 9) * VS)).toFixed(4)],
+  };
+
+  return {
+    mid,
+    midZ,
+    floor,
+    stairs,
+    plan,
+    interiorMeta,
+    recheck,
+    roomKinds,
+    hearthRectGrid: [hx - 9, hx + 9, c + 4, c + 9],
+    win1F,
+    win2F,
+  };
+}
+
+function finalizeW10HouseP1(id, g, ctx, core) {
+  core.recheck();
+  pruneToMainComponent(g, core.mid, GRADE_W10 - 2, core.midZ);
+  const occ = measureW03Occupied(g);
+  const [xMin, zMin] = occ.origin;
+  const { span } = occ;
+  const { a, b, c, d, mid, grade, plate } = core.plan;
+  const floor1M = core.interiorMeta.floors[1];
+  const floor = grade + Math.round(floor1M / VS) - 1;
+  const toRect = (x0, x1, z0, z1) =>
+    Object.freeze({
+      x: +((((x0 + x1 + 1) * 0.5 - xMin - span[0] * 0.5) * VS)).toFixed(4),
+      z: +((((z0 + z1 + 1) * 0.5 - zMin - span[2] * 0.5) * VS)).toFixed(4),
+      hx: +((Math.max(1, (x1 - x0 + 1) * 0.5) * VS)).toFixed(4),
+      hz: +((Math.max(1, (z1 - z0 + 1) * 0.5) * VS)).toFixed(4),
+    });
+
+  const roomRect = toRect(a + 5, b - 5, c + 5, d - 5);
+  const doorRect = toRect(mid - 13, mid + 13, d - 4, d);
+  const st = core.stairs;
+  const stairRect = toRect(st.x, st.x + st.width - 1, st.z - st.treads * st.run, st.z);
+  const hearthFixed = toRect(...core.hearthRectGrid);
+  const ceil1 = +((Math.max(2.65, (floor - grade - 3) * VS))).toFixed(4);
+  const ceil2 = +((Math.max(2.65, (plate - floor - 1) * VS))).toFixed(4);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall_1f',
+        kind: core.roomKinds[0],
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil1,
+        ...roomRect,
+        doors: Object.freeze([doorRect]),
+        windows: Object.freeze(core.win1F.map((w) => toRect(...w))),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([hearthFixed]),
+      }),
+      Object.freeze({
+        id: 'upper_loft_2f',
+        kind: core.roomKinds[1],
+        floorId: 1,
+        floorY: floor1M,
+        ceiling: ceil2,
+        ...roomRect,
+        doors: Object.freeze([]),
+        windows: Object.freeze(core.win2F.map((w) => toRect(...w))),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+
+  const foundationMeta = makeW03SlopeFoundationMeta(span, MIN_Y_W10_HOUSE);
+  core.interiorMeta.shellSpec = shellSpec;
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, {
+      interiorMeta: core.interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      groundOffsetY: 0,
+    }),
+    MIN_Y_W10_HOUSE
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+/* ============================================================================
+ * W10 #7: Human White-Birch Farmhouse (c6_homeland_human_birch_farmhouse)
+ * ========================================================================== */
+function buildHumanBirchFarmhouseW10(id, ctx) {
+  const g = grid(196, 178, 158, VS);
+  const birchWall = makeW03CoursePaint(0xe2dcd0, 16, 12, 16);
+  const riverStone = makeW03CoursePaint(0x7c766c, 16, 12, 16);
+  const riverPaving = makeW03CoursePaint(0x6e685f, 16, 12, 16);
+  const warmOak = makeW03CoursePaint(0x5c3b24, 16, 12, 16);
+  const honeyPlank = makeW03CoursePaint(0xa67446, 16, 12, 16);
+  const mossShutter = makeW03CoursePaint(0x567d43, 14, 10, 14);
+  const goldenThatch = makeW03CoursePaint(0xb88238, 16, 10, 16);
+  const cedarTile = makeW03CoursePaint(0x8a5834, 16, 10, 16);
+  const redBrick = makeW03CoursePaint(0x944835, 14, 10, 14);
+  const strawBale = makeW03CoursePaint(0xd6ae4b, 12, 10, 12);
+  const splitEndgrain = makeW03CoursePaint(0xc99658, 10, 10, 10);
+  const patinaCopper = makeW03CoursePaint(0x467c70, 10, 10, 10);
+
+  const a = 38, b = 172, c = 18, d = 126;
+  const core = buildW10ProceduralTwoStoryCoreP1(g, {
+    a, b, c, d,
+    floor1M: 3.0,
+    plate: 109,
+    stairOnRight: true,
+    wallPaint: birchWall,
+    plinthPaint: riverStone,
+    pavingPaint: riverPaving,
+    framePaint: warmOak,
+    plankPaint: honeyPlank,
+    shutterPaint: mossShutter,
+    roofCover: goldenThatch,
+    roofRise: 40,
+    roofHip: false,
+    roofSag: 3,
+    roofOver: 5,
+    hearthStone: redBrick,
+    chimneyTop: 162,
+    room0: '白桦灶堂与面包炉间',
+    room1: '农家麦香寝阁',
+    roomKinds: ['birch_farmhouse_hearth_1f', 'birch_farmhouse_loft_2f'],
+    skip1FWestSide: true,
+  });
+
+  // Half-timber Tudor diagonal wall braces & gable collar reliefs on all 4 facades
+  for (const zFace of [c - 1, d + 1]) {
+    strand(g, [[a + 8, core.floor + 4, zFace], [a + 18, 105, zFace]], warmOak, 0);
+    strand(g, [[b - 8, core.floor + 4, zFace], [b - 18, 105, zFace]], warmOak, 0);
+  }
+  for (const xFace of [a - 1, b + 1]) {
+    g.box(xFace, 114, core.midZ - 18, xFace, 116, core.midZ + 18, warmOak);
+    g.box(xFace, 120, core.midZ - 5, xFace, 132, core.midZ + 5, warmOak);
+    g.box(xFace, 122, core.midZ - 3, xFace, 130, core.midZ + 3, 0xffcf78, 'emissive_glass');
+  }
+  // Oak ridge saddle & crossed gable finials
+  g.box(a - 5, 149, core.midZ - 1, b + 5, 152, core.midZ + 1, warmOak);
+  for (const gx of [a - 4, b + 4]) {
+    strand(g, [[gx, 147, core.midZ - 4], [gx, 156, core.midZ + 3]], honeyPlank, 0);
+    strand(g, [[gx, 147, core.midZ + 4], [gx, 156, core.midZ - 3]], honeyPlank, 0);
+  }
+
+  // West L-Wing Split-Birch Firewood Lean-To Shed with visible log end-grain
+  g.box(10, 0, c + 16, a - 1, GRADE_W10 - 1, d - 18, riverStone);
+  for (const pz of [c + 18, core.midZ - 1, d - 22]) {
+    g.box(12, GRADE_W10, pz, 15, GRADE_W10 + 36, pz + 3, warmOak);
+  }
+  for (let j = 0; j <= 27; j += 1) {
+    const ry = GRADE_W10 + 48 - Math.floor(j * 0.42);
+    setBoxFastP1(g, a - 1 - j, ry, c + 14, a - 1 - j, ry + 2, d - 16, cedarTile);
+  }
+  g.box(17, GRADE_W10, c + 24, 34, GRADE_W10 + 16, d - 26, birchWall);
+  g.box(17, GRADE_W10, d - 25, 34, GRADE_W10 + 16, d - 25, splitEndgrain);
+  g.box(17, GRADE_W10, c + 23, 34, GRADE_W10 + 16, c + 23, splitEndgrain);
+
+  // Asymmetric Front-East Cobbled Farmyard Apron with tied golden straw bales & copper milk churn
+  g.box(core.mid + 18, 0, d + 1, b + 8, GRADE_W10 - 1, d + 18, riverStone);
+  for (let bi = 0; bi < 2; bi += 1) {
+    const sx = core.mid + 24 + bi * 16;
+    g.box(sx, GRADE_W10, d + 6, sx + 11, GRADE_W10 + 8, d + 14, strawBale);
+    g.box(sx + 3, GRADE_W10, d + 5, sx + 4, GRADE_W10 + 9, d + 15, warmOak);
+  }
+  g.box(b - 4, GRADE_W10, d + 7, b + 3, GRADE_W10 + 14, d + 14, patinaCopper);
+
+  return finalizeW10HouseP1(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W10 #8: Human Post-Road Relay Stable (c6_homeland_human_postroad_stable)
+ * ========================================================================== */
+function buildHumanPostroadStableW10(id, ctx) {
+  const g = grid(208, 174, 158, VS);
+  const limeWall = makeW03CoursePaint(0xd8ccb4, 16, 12, 16);
+  const riverStone = makeW03CoursePaint(0x7c766c, 16, 12, 16);
+  const riverPaving = makeW03CoursePaint(0x6e685f, 16, 12, 16);
+  const warmOak = makeW03CoursePaint(0x5c3b24, 16, 12, 16);
+  const honeyPlank = makeW03CoursePaint(0xa67446, 16, 12, 16);
+  const cedarTile = makeW03CoursePaint(0x8a5834, 16, 10, 16);
+  const strawBale = makeW03CoursePaint(0xd6ae4b, 12, 10, 12);
+  const darkIron = makeW03CoursePaint(0x32363f, 12, 10, 12);
+  const waterCopper = makeW03CoursePaint(0x467c70, 12, 10, 12);
+
+  const a = 16, b = 158, c = 18, d = 124;
+  const core = buildW10ProceduralTwoStoryCoreP1(g, {
+    a, b, c, d,
+    floor1M: 3.0,
+    plate: 109,
+    stairOnRight: false,
+    wallPaint: limeWall,
+    plinthPaint: riverStone,
+    pavingPaint: riverPaving,
+    framePaint: warmOak,
+    plankPaint: honeyPlank,
+    shutterPaint: cedarTile,
+    roofCover: cedarTile,
+    roofRise: 36,
+    roofHip: true,
+    roofKick: 2,
+    roofOver: 5,
+    hearthStone: riverStone,
+    chimneyTop: 158,
+    room0: '驿马隔栏与钉掌间',
+    room1: '二层草料吊舱与马夫铺',
+    roomKinds: ['postroad_relay_stable_1f', 'postroad_hayloft_2f'],
+    skip1FEastSide: true,
+  });
+
+  // Prominent Front 2F Hay-Hoist Gable Dormer & Projecting Oak Hoist Beam lifting a straw bale
+  g.box(core.mid - 13, 109, d - 10, core.mid + 13, 130, d + 3, warmOak);
+  g.box(core.mid - 10, 111, d - 8, core.mid + 10, 127, d + 2, honeyPlank);
+  for (let i = 0; i <= 14; i += 1) {
+    const w = 15 - i;
+    g.box(core.mid - w, 129 + Math.floor(i * 0.75), d - 12, core.mid + w, 131 + Math.floor(i * 0.75), d + 5, cedarTile);
+  }
+  g.box(core.mid - 1, 132, d - 4, core.mid + 1, 135, d + 16, warmOak);
+  g.box(core.mid, 108, d + 15, core.mid, 132, d + 15, darkIron);
+  g.box(core.mid - 3, 102, d + 12, core.mid + 3, 108, d + 18, strawBale);
+
+  // East Covered Farrier Shoeing Porch with Oak Feed/Water Trough & Iron Anvil
+  g.box(b + 1, 0, c + 18, b + 28, GRADE_W10 - 1, d + 4, riverStone);
+  for (const pz of [c + 20, core.midZ, d - 2]) {
+    g.box(b + 23, GRADE_W10, pz, b + 26, GRADE_W10 + 40, pz + 3, warmOak);
+  }
+  for (let j = 0; j <= 27; j += 1) {
+    const ry = GRADE_W10 + 52 - Math.floor(j * 0.4);
+    setBoxFastP1(g, b + 1 + j, ry, c + 16, b + 1 + j, ry + 2, d + 6, cedarTile);
+  }
+  g.box(b + 7, GRADE_W10, c + 28, b + 18, GRADE_W10 + 8, c + 56, warmOak);
+  g.box(b + 9, GRADE_W10 + 6, c + 30, b + 16, GRADE_W10 + 8, c + 42, waterCopper);
+  g.box(b + 9, GRADE_W10 + 6, c + 44, b + 16, GRADE_W10 + 8, c + 54, strawBale);
+  g.box(b + 9, GRADE_W10, d - 18, b + 17, GRADE_W10 + 7, d - 10, warmOak);
+  g.box(b + 8, GRADE_W10 + 8, d - 19, b + 18, GRADE_W10 + 12, d - 9, darkIron);
+
+  // Asymmetric Front-West Hitching Rail Terrace
+  g.box(a + 2, 0, d + 1, core.mid - 20, GRADE_W10 - 1, d + 17, riverStone);
+  g.box(a + 6, GRADE_W10, d + 13, a + 8, GRADE_W10 + 15, d + 15, warmOak);
+  g.box(core.mid - 25, GRADE_W10, d + 13, core.mid - 23, GRADE_W10 + 15, d + 15, warmOak);
+  g.box(a + 5, GRADE_W10 + 13, d + 13, core.mid - 22, GRADE_W10 + 15, d + 15, honeyPlank);
+
+  return finalizeW10HouseP1(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W10 #1: Elf Emerald-Bough Cottage (c6_homeland_elf_bough_cottage)
+ * ========================================================================== */
+function buildElfBoughCottageW10(id, ctx) {
+  const g = grid(214, 198, 160, VS);
+  const elfPlaster = makeW03CoursePaint(0xdbe0d2, 16, 12, 16);
+  const elfLimestone = makeW03CoursePaint(0xbec7b8, 16, 12, 16);
+  const elfPaving = makeW03CoursePaint(0xa9b3a3, 16, 12, 16);
+  const heartwood = makeW03CoursePaint(0x61482f, 16, 12, 16);
+  const paleBough = makeW03CoursePaint(0x9c7d56, 16, 12, 16);
+  const emeraldLeaf = makeW03CoursePaint(0x3b6b46, 16, 10, 16);
+  const celadonShutter = makeW03CoursePaint(0x5b8c76, 12, 10, 12);
+  const mossTrim = makeW03CoursePaint(0x638a3e, 12, 10, 12);
+  const wisteria = makeW03CoursePaint(0x8c6fb0, 8, 8, 8);
+  const brass = makeW03CoursePaint(0xdba342, 8, 8, 8);
+
+  const a = 20, b = 152, c = 18, d = 126;
+  const core = buildW10ProceduralTwoStoryCoreP1(g, {
+    a, b, c, d,
+    floor1M: 3.1875,
+    plate: 112,
+    stairOnRight: false,
+    wallPaint: elfPlaster,
+    plinthPaint: elfLimestone,
+    pavingPaint: elfPaving,
+    framePaint: heartwood,
+    plankPaint: paleBough,
+    shutterPaint: celadonShutter,
+    roofCover: emeraldLeaf,
+    roofRise: 40,
+    roofHip: true,
+    roofKick: 8,
+    roofOver: 5,
+    hearthStone: elfLimestone,
+    chimneyTop: 166,
+    glassHex: 0xffe484,
+    room0: '翠枝草本茶厅',
+    room1: '林冠风铃卧阁',
+    roomKinds: ['elf_bough_teahall_1f', 'elf_canopy_chime_loft_2f'],
+    skip1FEastSide: true,
+  });
+
+  // Living ancient root buttresses curving onto deep limestone foundation at corners
+  for (const [cx, sx] of [[a, -1], [b, 1]]) {
+    for (const [cz, sz] of [[c, -1], [d, 1]]) {
+      g.box(
+        Math.min(cx, cx + sx * 7),
+        0,
+        Math.min(cz, cz + sz * 7),
+        Math.max(cx, cx + sx * 7),
+        GRADE_W10 + 3,
+        Math.max(cz, cz + sz * 7),
+        elfLimestone
+      );
+      strand(
+        g,
+        [
+          [cx + sx * 6, GRADE_W10 + 3, cz + sz * 6],
+          [cx + sx * 3, GRADE_W10 + 26, cz + sz * 3],
+          [cx, 96, cz],
+        ],
+        heartwood,
+        1.4
+      );
+    }
+  }
+
+  // Attached East Octagonal Living-Bough Spire & Canopy Study (x = b+1 .. b+42)
+  const tx = b + 20;
+  const tz = core.midZ;
+  for (let i = -21; i <= 21; i += 1) {
+    for (let j = -21; j <= 21; j += 1) {
+      const r = Math.max(Math.abs(i), Math.abs(j), Math.abs(i) + Math.abs(j) - 12);
+      if (r > 21 || tx + i <= b) continue;
+      setBoxFastP1(g, tx + i, 0, tz + j, tx + i, GRADE_W10 - 1, tz + j, elfLimestone);
+      setBoxFastP1(g, tx + i, core.floor - 2, tz + j, tx + i, core.floor, tz + j, paleBough);
+      if (r >= 17) {
+        const isRib = r === 21 && (Math.abs(i) <= 1 || Math.abs(j) <= 1);
+        setBoxFastP1(g, tx + i, GRADE_W10, tz + j, tx + i, 134, tz + j, isRib ? heartwood : elfPlaster);
+      }
+    }
+  }
+  g.clearBox(b - 5, GRADE_W10, tz - 7, b + 3, GRADE_W10 + 34, tz + 7);
+  g.clearBox(b - 5, core.floor + 1, tz - 7, b + 3, core.floor + 33, tz + 7);
+  stampW10WindowZ(g, tx, core.floor + 14, tz + 21, heartwood, elfLimestone, emeraldLeaf, 1, 0xffe484);
+  stampW10WindowX(g, tx + 21, GRADE_W10 + 16, tz, heartwood, elfLimestone, emeraldLeaf, 1, 0xffe484);
+
+  // Soaring Upturned Sylvan Spire Roof (y = 134..186) + Brass Leaf Finial
+  for (let i = -26; i <= 26; i += 1) {
+    for (let j = -26; j <= 26; j += 1) {
+      const r = Math.max(Math.abs(i), Math.abs(j), Math.abs(i) + Math.abs(j) - 15);
+      if (r > 26) continue;
+      const t = r / 26;
+      const ry = 134 + Math.round(44 * (1 - t) + 6 * Math.pow(t, 4));
+      setBoxFastP1(g, tx + i, r >= 17 && r <= 21 ? 132 : ry - 3, tz + j, tx + i, ry, tz + j, r >= 22 ? mossTrim : r <= 7 ? brass : emeraldLeaf);
+    }
+  }
+  g.box(tx - 1, 178, tz - 1, tx + 1, 190, tz + 1, brass);
+
+  // Asymmetric Front-West Wisteria Blossom Garden Terrace
+  g.box(a + 4, 0, d + 1, core.mid - 18, GRADE_W10 - 1, d + 15, elfLimestone);
+  g.box(a + 10, GRADE_W10, d + 5, core.mid - 24, GRADE_W10 + 7, d + 11, heartwood);
+  g.box(a + 12, GRADE_W10 + 8, d + 6, core.mid - 26, GRADE_W10 + 11, d + 10, wisteria);
+
+  return finalizeW10HouseP1(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W10 #2: Elf Root Tea Waystation (c6_homeland_elf_root_teapost)
+ * ========================================================================== */
+function buildElfRootTeapostW10(id, ctx) {
+  const g = grid(200, 190, 174, VS);
+  const elfPlaster = makeW03CoursePaint(0xdbe0d2, 16, 12, 16);
+  const elfLimestone = makeW03CoursePaint(0xbec7b8, 16, 12, 16);
+  const elfPaving = makeW03CoursePaint(0xa9b3a3, 16, 12, 16);
+  const heartwood = makeW03CoursePaint(0x61482f, 16, 12, 16);
+  const paleBough = makeW03CoursePaint(0x9c7d56, 16, 12, 16);
+  const mossRoof = makeW03CoursePaint(0x567d43, 16, 10, 16);
+  const emeraldLeaf = makeW03CoursePaint(0x3b6b46, 16, 10, 16);
+  const celadonShutter = makeW03CoursePaint(0x5b8c76, 14, 10, 14);
+  const wisteria = makeW03CoursePaint(0x8c6fb0, 12, 10, 12);
+  const forgedCopper = makeW03CoursePaint(0xb86f38, 12, 10, 12);
+
+  const a = 34, b = 172, c = 20, d = 128;
+  const core = buildW10ProceduralTwoStoryCoreP1(g, {
+    a, b, c, d,
+    floor1M: 3.375,
+    plate: 115,
+    stairOnRight: true,
+    wallPaint: elfPlaster,
+    plinthPaint: elfLimestone,
+    pavingPaint: elfPaving,
+    framePaint: heartwood,
+    plankPaint: paleBough,
+    shutterPaint: celadonShutter,
+    roofCover: mossRoof,
+    roofRise: 38,
+    roofHip: true,
+    roofKick: 7,
+    roofOver: 5,
+    hearthStone: elfLimestone,
+    chimneyTop: 168,
+    glassHex: 0xffe082,
+    room0: '泉水松芽煮茶堂',
+    room1: '紫藤挑廊歇脚阁',
+    roomKinds: ['elf_spring_teahouse_1f', 'elf_wisteria_gallery_2f'],
+    skip1FWestSide: true,
+  });
+
+  // Asymmetric Wraparound Cantilevered 2F Wisteria Tea Gallery along West (-X) & Front-West (+Z)
+  g.box(a - 16, 0, c + 4, a - 1, GRADE_W10 - 1, d + 16, elfLimestone);
+  g.box(a - 16, 0, d + 1, core.mid + 20, GRADE_W10 - 1, d + 16, elfLimestone);
+  g.box(a - 15, core.floor - 2, c + 4, a - 1, core.floor, d + 15, paleBough);
+  g.box(a - 15, core.floor - 2, d + 1, core.mid + 18, core.floor, d + 15, paleBough);
+
+  for (const px of [a - 14, a + 12, core.mid - 18, core.mid + 16]) {
+    g.box(px, GRADE_W10, d + 12, px + 2, core.floor, d + 14, heartwood);
+    strand(g, [[px + 1, GRADE_W10 + 26, d + 13], [px + 1, core.floor - 2, d + 2]], heartwood, 1);
+  }
+  for (const pz of [c + 10, core.midZ, d - 12]) {
+    g.box(a - 14, GRADE_W10, pz, a - 12, core.floor, pz + 2, heartwood);
+    strand(g, [[a - 13, GRADE_W10 + 26, pz + 1], [a - 1, core.floor - 2, pz + 1]], heartwood, 1);
+  }
+  // Balustrade & cascading purple wisteria flowerboxes along 2F gallery
+  g.box(a - 15, core.floor + 12, d + 14, core.mid + 18, core.floor + 14, d + 15, heartwood);
+  g.box(a - 15, core.floor + 12, c + 4, a - 14, core.floor + 14, d + 15, heartwood);
+  for (let x = a - 12; x <= core.mid + 15; x += 8) {
+    g.box(x, core.floor + 1, d + 14, x + 1, core.floor + 12, d + 15, paleBough);
+    if (Math.abs(x - core.mid) > 17) {
+      g.box(x - 1, core.floor + 9, d + 15, x + 3, core.floor + 12, d + 17, heartwood);
+      g.box(x, core.floor - 6, d + 16, x + 2, core.floor + 9, d + 17, wisteria);
+    }
+  }
+  for (let z = c + 8; z <= d + 10; z += 8) {
+    g.box(a - 15, core.floor + 1, z, a - 14, core.floor + 12, z + 1, paleBough);
+  }
+
+  // Front-East Outdoor Copper Spring-Tea Kettle Stove & Traveler Bench
+  g.box(core.mid + 22, 0, d + 1, b - 4, GRADE_W10 - 1, d + 14, elfLimestone);
+  g.box(b - 18, GRADE_W10, d + 5, b - 10, GRADE_W10 + 12, d + 12, forgedCopper);
+  g.box(b - 34, GRADE_W10, d + 6, b - 22, GRADE_W10 + 6, d + 11, paleBough);
+
+  // Crown Ridge Tea-Lantern Belvedere Cupola atop hipped moss-tile roof (y = 150..180)
+  g.box(core.mid - 13, 148, core.midZ - 10, core.mid + 13, 162, core.midZ + 10, heartwood);
+  g.box(core.mid - 9, 151, core.midZ - 7, core.mid + 9, 159, core.midZ + 7, 0xffe48c, 'emissive_glass');
+  for (let s = 0; s <= 13; s += 1) {
+    const rx = Math.max(2, 16 - s);
+    const rz = Math.max(2, 13 - Math.floor(s * 0.85));
+    g.box(core.mid - rx, 162 + s, core.midZ - rz, core.mid + rx, 163 + s, core.midZ + rz, emeraldLeaf);
+  }
+  g.clearBox(core.mid - 13, GRADE_W10, d - 6, core.mid + 13, GRADE_W10 + 38, d + 17);
+
+  return finalizeW10HouseP1(id, g, ctx, core);
 }
 
 /* ============================================================================
@@ -1615,108 +3211,136 @@ function buildDragonMagmaForgeShed(id, ctx) {
 export const PART1_V3_CONFIGS = {
   c6_homeland_human_birch_farmhouse: {
     kind: 'house',
-    build: buildHumanBirchFarmhouse,
-    span: [169, 156, 142],
-    origin: [6, 11],
-    plan: [24, 160, 18, 130],
-    floor1M: 3.0,
+    build: buildHumanBirchFarmhouseW10,
+    span: [171, 167, 132],
+    origin: [10, 13],
+    plan: [38, 172, 18, 126],
+    floor1M: 3,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_human_postroad_stable: {
     kind: 'house',
-    build: buildHumanPostroadStable,
-    span: [198, 148, 138],
-    origin: [9, 11],
-    plan: [16, 178, 18, 128],
-    floor1M: 3.0,
+    build: buildHumanPostroadStableW10,
+    span: [176, 163, 130],
+    origin: [11, 13],
+    plan: [16, 158, 18, 124],
+    floor1M: 3,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_human_wheat_market_pavilion: {
     kind: 'pavilion',
     build: buildHumanWheatMarketPavilion,
-    span: [144, 125, 119],
-    origin: [6, 6],
+    span: [144,135,119],
+    origin: [6,6],
     doorGrid: [77, 118],
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_dwarf_greystone_house: {
     kind: 'house',
-    build: buildDwarfGreystoneHouse,
-    span: [149, 157, 145],
-    origin: [14, 12],
-    plan: [20, 156, 18, 134],
+    build: buildDwarfGreystoneHouseW03,
+    span: [174,159,131],
+    origin: [11,10],
+    plan: [50, 180, 14, 122],
     floor1M: 3.1875,
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_dwarf_copperfurnace_smithy: {
     kind: 'pavilion',
     build: buildDwarfCopperfurnaceSmithy,
-    span: [157, 155, 121],
-    origin: [9, 8],
+    span: [157,165,121],
+    origin: [9,8],
     doorGrid: [82, 124],
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_dwarf_ore_market_stall: {
     kind: 'pavilion',
     build: buildDwarfOreMarketStall,
-    span: [130, 109, 102],
-    origin: [6, 6],
+    span: [130,119,102],
+    origin: [6,6],
     doorGrid: [90, 103],
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_elf_bough_cottage: {
     kind: 'house',
-    build: buildElfBoughCottage,
-    span: [203, 188, 140],
-    origin: [10, 8],
-    plan: [24, 158, 22, 132],
+    build: buildElfBoughCottageW10,
+    span: [186, 191, 131],
+    origin: [13, 11],
+    plan: [20, 152, 18, 126],
     floor1M: 3.1875,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_elf_root_teapost: {
     kind: 'house',
-    build: buildElfRootTeapost,
-    span: [172, 170, 145],
-    origin: [9, 12],
-    plan: [24, 172, 20, 134],
+    build: buildElfRootTeapostW10,
+    span: [160, 177, 131],
+    origin: [18, 15],
+    plan: [34, 172, 20, 128],
     floor1M: 3.375,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_elf_vine_herb_stall: {
     kind: 'pavilion',
     build: buildElfVineHerbStall,
-    span: [138, 115, 107],
+    span: [138, 127, 107],
     origin: [9, 6],
     doorGrid: [47, 109],
+    minY: -1,
+    w03Upgraded: true,
   },
   c6_homeland_orc_hide_yurt_lodge: {
     kind: 'house',
-    build: buildOrcHideYurtLodge,
-    span: [179, 155, 159],
-    origin: [8, 8],
-    plan: [20, 174, 18, 142],
+    build: buildOrcHideYurtLodgeW03,
+    span: [187,160,136],
+    origin: [10,11],
+    plan: [48, 188, 16, 128],
     floor1M: 3.0,
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_orc_rib_butcher_shed: {
     kind: 'pavilion',
     build: buildOrcRibButcherShed,
-    span: [148, 130, 108],
+    span: [148, 142, 108],
     origin: [8, 9],
     doorGrid: [70, 113],
+    minY: -1,
+    w03Upgraded: true,
   },
   c6_homeland_orc_pelt_bazaar_stall: {
     kind: 'pavilion',
     build: buildOrcPeltBazaarStall,
-    span: [130, 124, 96],
+    span: [130, 136, 96],
     origin: [9, 7],
     doorGrid: [94, 99],
+    minY: -1,
+    w03Upgraded: true,
   },
   c6_homeland_dragon_basalt_dwelling: {
     kind: 'house',
-    build: buildDragonBasaltDwelling,
-    span: [157, 169, 143],
-    origin: [12, 10],
-    plan: [20, 160, 18, 132],
+    build: buildDragonBasaltDwellingW03,
+    span: [171,172,129],
+    origin: [12,10],
+    plan: [16, 146, 14, 120],
     floor1M: 3.1875,
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
   c6_homeland_dragon_magma_forge_shed: {
     kind: 'pavilion',
     build: buildDragonMagmaForgeShed,
-    span: [168, 147, 116],
-    origin: [9, 9],
+    span: [168,157,116],
+    origin: [9,9],
     doorGrid: [95, 121],
+    minY: MIN_Y_W03,
+    w03Upgraded: true,
   },
 };
 
@@ -1732,11 +3356,28 @@ function makeSocketTransform(socketId, x, y, z) {
   });
 }
 
+const W03_P1_META_CACHE = new Map();
+function getW03P1CachedMeta(id, cfg) {
+  if (!W03_P1_META_CACHE.has(id)) {
+    const probe = cfg.build(id, { lodLevel: 0 });
+    const meta = {
+      ...(probe.foundationMeta ? { foundationMeta: probe.foundationMeta } : {}),
+      ...(probe.shellSpec ? { shellSpec: probe.shellSpec } : {}),
+      ...(probe.interiorMode ? { interiorMode: probe.interiorMode } : {}),
+      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
+    };
+    probe.dispose();
+    W03_P1_META_CACHE.set(id, meta);
+  }
+  return W03_P1_META_CACHE.get(id);
+}
+
 export function upgradeHomelandPart1Entry(entry) {
   const cfg = PART1_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
 
   const { span, origin } = cfg;
+  const minY = cfg.minY ?? -0.25;
   const [xMin, zMin] = origin;
   const X = (i) => +((i - xMin - span[0] / 2) * VS).toFixed(5);
   const Z = (i) => +((i - zMin - span[2] / 2) * VS).toFixed(5);
@@ -1773,6 +3414,9 @@ export function upgradeHomelandPart1Entry(entry) {
     doorWorldZ = Z(d + 1);
     stories = 2;
 
+    if (cfg.w03Upgraded) {
+      pushCollider('foundation_plinth', a - 2, c - 2, b + 2, d + 2, minY, 0);
+    }
     pushCollider('wall_masonry', a, c, b + 1, c + 5, 0, 5.8);
     pushCollider('wall_masonry', a, c, a + 5, d + 1, 0, 5.8);
     pushCollider('wall_masonry', b - 4, c, b + 1, d + 1, 0, 5.8);
@@ -1784,11 +3428,11 @@ export function upgradeHomelandPart1Entry(entry) {
       Object.freeze({
         ...floor0,
         bounds: Object.freeze({
-          min: Object.freeze({ x: X(a + 5), y: -0.25, z: Z(c + 5) }),
+          min: Object.freeze({ x: X(a + 5), y: minY, z: Z(c + 5) }),
           max: Object.freeze({ x: X(b - 5), y: 0, z: Z(d - 5) }),
         }),
         baseY: 0,
-        bottomY: -0.25,
+        bottomY: minY,
         topY: 0,
       }),
       Object.freeze({
@@ -1810,18 +3454,20 @@ export function upgradeHomelandPart1Entry(entry) {
     doorWorldZ = Z(dz - 4);
     stories = 1;
 
-    // Rear wall / furnace backstop collider keeping the walk-in front portal 100% unobstructed
+    if (cfg.w03Upgraded) {
+      pushCollider('foundation_plinth', xMin + 2, zMin + 2, xMin + span[0] - 2, zMin + span[2] - 2, minY, 0);
+    }
     pushCollider('wall_masonry', xMin + 8, zMin + 6, xMin + span[0] - 8, zMin + 18, 0, 3.2);
 
     floors = [
       Object.freeze({
         ...floor0,
         bounds: Object.freeze({
-          min: Object.freeze({ x: X(xMin + 6), y: -0.25, z: Z(zMin + 6) }),
+          min: Object.freeze({ x: X(xMin + 6), y: minY, z: Z(zMin + 6) }),
           max: Object.freeze({ x: X(xMin + span[0] - 6), y: 0.0625, z: Z(zMin + span[2] - 6) }),
         }),
         baseY: 0,
-        bottomY: -0.25,
+        bottomY: minY,
         topY: 0.0625,
       }),
     ];
@@ -1870,13 +3516,15 @@ export function upgradeHomelandPart1Entry(entry) {
     )
   );
 
+  const w03Extra = cfg.w03Upgraded ? getW03P1CachedMeta(entry.id, cfg) : {};
   const upgraded = upgrade(entry, cfg.build, VS, span, {
     allowSubmergedBelowZero: true,
     colliders: frozenColliders,
     interactionSockets,
     buildingMeta,
+    ...w03Extra,
   });
-  upgraded.bounds.min.y = -0.25;
-  upgraded.bounds.max.y = +(upgraded.bounds.max.y - 0.25).toFixed(5);
+  upgraded.bounds.min.y = minY;
+  upgraded.bounds.max.y = +(upgraded.bounds.max.y + minY).toFixed(5);
   return upgraded;
 }

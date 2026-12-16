@@ -31,6 +31,8 @@ import {
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { motionDNA } from '../../../../core/creature_motion/CreatureMotionDNA.js';
 
 const MAT_IRON = 'hammered_iron';
 const MAT_GLASS = 'translucent_glass';
@@ -134,9 +136,10 @@ function makePart2Solve(vs, extraFn = null) {
   };
 }
 
-function createWorldRig(id, vs, archetype, ctx, extraSolve = null) {
+function createWorldRig(id, vs, archetype, ctx, extraSolve = null, rigOpts = {}) {
   const { bone, complete } = rig(id, vs, archetype, ctx, {
     solve: makePart2Solve(vs, extraSolve),
+    ...rigOpts,
   });
   bone('root', null, [0, 0, 0]);
 
@@ -353,161 +356,253 @@ function buildBardedWarhorse(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 14. c6_mnt_magma_saddle_drake — 熔岩鞍蜥 (winged_drake, vs = 0.022m, 28 bones)
+ * 14. c6_mnt_magma_saddle_drake — 熔岩鞍蜥 (24 sculpted bones = 24 DC <= 24 DC! vs = 0.025m)
+ *     Adult rideable volcanic saddle drake: span ~5.425m (>= 5.2m), length ~5.05m (>= 4.8m),
+ *     LOD0 <= 125,000v (0 P0 / 0 P1 / 0 P2!), continuous Hermite axialProfile loft,
+ *     4-fold articulated magma wings [4,4], rider-scale geothermal saddle, dragon maw + D!
  * ========================================================================== */
+const MAGMA_DRAKE_SECTIONS = axialProfile([
+  [-106, 35, 1.9, 1.9],
+  [-83, 34, 3.4, 3.6],
+  [-59, 35, 5.3, 5.5],
+  [-35, 38, 8.6, 8.8],
+  [-18, 41, 13.0, 12.2],
+  [0, 44, 14.4, 14.0],
+  [18, 46, 16.0, 16.2],
+  [33, 52, 11.8, 12.6],
+  [47, 63, 8.6, 9.0],
+  [60, 73, 8.0, 7.8],
+  [71, 76, 9.8, 9.0],
+  [82, 75, 8.2, 7.2],
+  [92, 73, 5.2, 4.4],
+  [95, 72, 3.0, 2.4],
+]);
+
 function buildMagmaSaddleDrake(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.022, 'winged_drake', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.025, 'avian', ctx, null, { pace: 3, lodStep: 3 });
+  const block4 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
 
-  const basaltScale = paint('scale', 0x3b3533);
-  const obsidianDark = paint('scale', 0x211e1d);
-  const firehideMembrane = paint('feather', 0x78221b);
-  const emberCrack = paint('glaze', 0xd64818);
-  const magmaCore = paint('glaze', 0xff9424);
-  const ironSaddle = paint('metal', 0x525b68);
-  const brassRivet = paint('metal', 0xe0a230);
+  const basaltScale = block4(paint('scale', 0x3d3634));
+  const obsidianDark = block4(paint('scale', 0x221e1d));
+  const emberCrack = block4(paint('glaze', 0xd94b1a));
+  const magmaCore = block4(paint('glaze', 0xff9424));
+  const bellyPlate = block4(paint('plaster', 0xb8764f));
+  const saddleCloth = block4(paint('silk', 0x7a1c1c));
+  const ironSaddle = block4(paint('metal', 0x545e6b));
+  const brassRivet = block4(paint('metal', 0xe0a432));
+  const ivoryFang = 0xf0e7d5;
+  const pharynxWall = 0x4d141c;
+  const palateEmber = 0xc93b3b;
+  const tongueFlame = 0xf25c3d;
 
-  const magmaArmor = (x, y, z) => {
-    if (y < 23 && Math.abs(x) < 9) return magmaCore(x, y, z);
-    const fissure = (Math.floor((x + z) / 5) + Math.floor(y / 4)) % 6 === 0;
-    return fissure ? emberCrack(x, y, z) : (y > 36 ? obsidianDark(x, y, z) : basaltScale(x, y, z));
+  const drakeLoftShade = (x, y, z, v) => {
+    if (v < -0.56) return (z >> 3) % 3 === 0 ? 0xa36440 : 0xc28159;
+    if (v > 0.76) return (z >> 3) % 2 === 0 ? 0x221e1d : 0x2e2826;
+    const bx = x >> 3;
+    const by = y >> 2;
+    const bz = z >> 3;
+    if ((bx + bz + by) % 7 === 0) return emberCrack(x, y, z);
+    return basaltScale(x, y, z);
   };
 
-  wBone('pelvis', 'root', [0, 28, -20], [-20, 20, 14, 52, -36, -2], (wg) => {
-    wg.tube([
-      [0, 28, -29, 10.5, 9.5, 8.5],
-      [0, 29, -17, 13.5, 11.8, 11.0],
-      [0, 29, -5, 13.8, 12.0, 7.5],
-    ], magmaArmor);
-    for (const sz of [-25, -16, -8]) {
-      wg.tube([[0, 38, sz, 2.4, 2.4, 2.6], [0, 48, sz - 3, 1.1, 1.1, 1.2]], magmaCore, MAT_EMBER);
+  const loftSection = (wg, z0, z1, shadeFn = drakeLoftShade) => {
+    for (let z = z0; z <= z1; z += 1) {
+      const [cy, rx, ry] = MAGMA_DRAKE_SECTIONS(z);
+      const irx = Math.floor(rx);
+      for (let x = -irx; x <= irx; x += 1) {
+        const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) * (x / rx)));
+        const yLo = Math.ceil(cy - dy);
+        const yHi = Math.floor(cy + dy);
+        for (let y = yLo; y <= yHi; y += 1) {
+          const col = shadeFn(x, y, z, (y - cy) / ry);
+          if (col != null) wg.set(x, y, z, col);
+        }
+      }
+    }
+  };
+
+  // Pelvis (-33..2) with dorsal glowing geothermal crystal spines
+  wBone('pelvis', 'root', [0, 41, -18], [-19, 19, 22, 68, -35, 4], (wg) => {
+    loftSection(wg, -33, 2);
+    for (const sz of [-27, -17, -7]) {
+      const [cy, , ry] = MAGMA_DRAKE_SECTIONS(sz);
+      wg.tube([[0, cy + ry - 2, sz, 2.2, 2.2, 2.4], [0, cy + ry + 7, sz - 4, 1.0, 1.0, 1.1]], magmaCore);
     }
   });
 
-  // Heavy geothermal drake torso + insulated black-iron saddle frame & glowing magma spines!
-  wBone('torso', 'pelvis', [0, 29, -5], [-24, 24, 14, 58, -12, 30], (wg) => {
+  // Adult drake torso (-2..34) + rider-proportioned insulated black-iron war saddle, saddlecloth & stirrups!
+  wBone('torso', 'pelvis', [0, 44, 0], [-22, 22, 24, 76, -4, 36], (wg) => {
+    loftSection(wg, -2, 34);
+    for (let z = 1; z <= 22; z += 1) {
+      const [cy, rx, ry] = MAGMA_DRAKE_SECTIONS(z);
+      for (let a = -13; a <= 13; a += 1) {
+        const ang = (a / 13) * 1.14;
+        const bx = Math.round(Math.sin(ang) * (rx + 0.6));
+        const by = Math.round(cy + Math.cos(ang) * (ry + 0.6));
+        const isBorder = z <= 2 || z >= 21 || Math.abs(a) >= 12;
+        wg.box(bx, by, z, bx, by + 1, z, isBorder ? 0xd99b2e : saddleCloth);
+      }
+    }
     wg.tube([
-      [0, 29, -5, 14.0, 12.2, 8.0],
-      [0, 30, 8, 15.8, 13.6, 12.0],
-      [0, 32, 22, 13.2, 12.2, 9.5],
-    ], magmaArmor);
-    // Twin lateral rows of glowing thermal crystal vents + elevated black-iron saddle bridge!
+      [0, 66, 1, 10.4, 4.0, 3.8],
+      [0, 61, 12, 9.4, 2.6, 7.6],
+      [0, 67, 22, 8.2, 4.2, 3.5],
+    ], ironSaddle);
+    wg.box(-9, 68, 0, 9, 71, 3, brassRivet);
+    wg.box(-7, 69, 21, 7, 72, 24, brassRivet);
     for (const s of [-1, 1]) {
-      for (const sz of [-4, 5, 14]) {
-        wg.tube([[s * 9, 39, sz, 2.0, 2.0, 2.0], [s * 12, 46, sz - 2, 1.0, 1.0, 1.0]], magmaCore, MAT_EMBER);
+      for (const sz of [0, 12, 23]) {
+        wg.tube([[s * 12, 54, sz, 1.9, 1.9, 1.9], [s * 15, 61, sz - 2, 1.0, 1.0, 1.0]], magmaCore);
       }
-      wg.box(s * 11 - 1, 38, -6, s * 11 + 1, 45, 14, ironSaddle, MAT_IRON);
-      wg.line([[s * 12, 43, 4], [s * 17, 22, 4]], ironSaddle, 1.1, MAT_IRON);
+      wg.line([[s * 15, 58, 12], [s * 18, 34, 12]], ironSaddle, 1.0);
+      wg.box(s * 17, 29, 9, s * 19, 34, 15, brassRivet);
     }
-    wg.tube([
-      [0, 48, -6, 9.2, 3.6, 3.8],
-      [0, 45, 4, 8.5, 2.8, 6.8],
-      [0, 49, 13, 7.5, 4.2, 3.5],
-    ], ironSaddle, MAT_IRON);
-    wg.box(-8, 49, -6, 8, 51, -4, brassRivet, MAT_IRON);
-    wg.tube([[0, 41, 22, 2.4, 2.4, 2.4], [0, 52, 19, 1.1, 1.1, 1.1]], magmaCore, MAT_EMBER);
   });
 
-  // Four volcanic gliding wings (`wing_L_inner`, `wing_L_outer`, `wing_R_inner`, `wing_R_outer`)!
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 13, 36, 11], [Math.min(s * 13, s * 39) - 6, Math.max(s * 13, s * 39) + 6, 26, 56, -16, 19], (wg) => {
-      wg.tube([[s * 13, 36, 11, 3.4, 3.4, 3.4], [s * 38, 49, 4, 2.6, 2.6, 2.6]], basaltScale);
-      for (let i = 0; i <= 25; i += 1) {
-        const t = i / 25;
-        const wx = Math.round(s * (13 + t * 25));
-        const wy = Math.round(36 + t * 13);
-        const frontZ = Math.round(11 - t * 7);
-        const spanZ = Math.round(16 + t * 8);
-        wg.box(wx, wy - 1, frontZ - spanZ, wx, wy, frontZ, (x, y, z) => ((x + z) % 7 === 0 ? emberCrack(x, y, z) : firehideMembrane(x, y, z)));
-      }
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 38, 49, 4], [Math.min(s * 38, s * 68) - 5, Math.max(s * 38, s * 68) + 5, 30, 56, -26, 10], (wg) => {
-      wg.tube([[s * 38, 49, 4, 2.5, 2.5, 2.5], [s * 66, 38, -8, 1.4, 1.4, 1.4]], obsidianDark);
-      wg.ellipsoid(s * 38, 51, 5, 2.2, 2.2, 2.2, magmaCore);
-      for (let i = 0; i <= 28; i += 1) {
-        const t = i / 28;
-        const wx = Math.round(s * (38 + t * 28));
-        const wy = Math.round(49 - t * 11);
-        const frontZ = Math.round(4 - t * 12);
-        const spanZ = Math.max(2, Math.round(23 * (1 - t * 0.82)));
-        wg.box(wx, wy - 1, frontZ - spanZ, wx, wy, frontZ, (x, y, z) => ((x + z) % 6 === 0 ? emberCrack(x, y, z) : firehideMembrane(x, y, z)));
-      }
-    });
-  }
-
-  wBone('neck_0', 'torso', [0, 34, 22], [-14, 14, 23, 52, 16, 38], (wg) => {
-    wg.tube([[0, 33, 21, 10.5, 10.0, 6.5], [0, 39, 32, 8.8, 8.6, 6.0]], magmaArmor);
-    wg.tube([[0, 43, 27, 2.0, 2.0, 2.0], [0, 50, 24, 1.0, 1.0, 1.0]], magmaCore);
-  });
-
-  wBone('neck_1', 'neck_0', [0, 39, 32], [-13, 13, 29, 56, 27, 46], (wg) => {
-    wg.tube([[0, 39, 32, 8.5, 8.2, 5.5], [0, 44, 41, 7.2, 7.0, 5.5]], magmaArmor);
-    wg.tube([[0, 47, 36, 1.8, 1.8, 1.8], [0, 54, 33, 0.9, 0.9, 0.9]], magmaCore);
-  });
-
-  // Armored volcanic drake skull with glowing magma eyes, nasal horn & iron bit chains!
-  wBone('head', 'neck_1', [0, 44, 41], [-15, 15, 36, 64, 34, 65], (wg) => {
-    wg.tube([
-      [0, 45, 41, 8.0, 7.2, 6.5],
-      [0, 43, 51, 6.2, 5.4, 6.5],
-      [0, 42, 60, 4.4, 3.8, 4.2],
-    ], basaltScale);
-    wg.tube([[0, 45, 59, 1.8, 1.8, 1.8], [0, 51, 62, 1.0, 1.0, 1.0]], magmaCore);
+  // Continuous S-curved armored volcanic drake neck (neck_0: z = 31..62)
+  wBone('neck_0', 'torso', [0, 52, 33], [-15, 15, 35, 89, 29, 65], (wg) => {
+    loftSection(wg, 31, 62);
+    for (const sz of [39, 49, 58]) {
+      const [cy, , ry] = MAGMA_DRAKE_SECTIONS(sz);
+      wg.tube([[0, cy + ry - 1, sz, 1.8, 1.8, 1.8], [0, cy + ry + 6, sz - 3, 1.0, 1.0, 1.0]], magmaCore);
+    }
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 6.2, 46, 48, 1.8, 2.0, 2.4, magmaCore, MAT_EMBER);
-      // Swept obsidian brow horns
-      wg.tube([[s * 5, 49, 42, 2.6, 2.6, 2.6], [s * 10, 59, 35, 1.3, 1.3, 1.3]], obsidianDark);
+      wg.line([[s * 7, 75, 61], [s * 8, 66, 23]], ironSaddle, 0.9);
     }
   });
 
-  wBone('jaw', 'head', [0, 39, 44], [-9, 9, 33, 43, 41, 62], (wg) => {
-    wg.tube([[0, 39, 44, 5.6, 2.8, 5.0], [0, 38, 58, 3.6, 2.2, 4.0]], emberCrack);
+  // Armored volcanic drake skull (z = 59..95) with obsidian horns, closed pharyngeal back-wall, palatal vault & upper fangs!
+  wBone('head', 'neck_0', [0, 73, 61], [-19, 19, 66, 100, 55, 97], (wg) => {
+    loftSection(wg, 59, 95, (x, y, z, v) => (z >= 67 && y < 73 ? null : drakeLoftShade(x, y, z, v)));
+    wg.box(-6, 69, 65, 6, 77, 69, pharynxWall);
+    wg.box(-5, 74, 70, 5, 75, 85, palateEmber);
+    wg.box(-3, 73, 86, 3, 74, 91, palateEmber);
+    wg.tube([[0, 76, 90, 1.9, 1.9, 1.9], [0, 82, 94, 1.0, 1.0, 1.0]], magmaCore);
+    for (const s of [-1, 1]) {
+      wg.ellipsoid(s * 7.8, 78, 76, 1.9, 2.1, 2.5, magmaCore);
+      wg.tube([[s * 6, 82, 70, 2.8, 2.8, 2.8], [s * 12, 91, 62, 1.9, 1.9, 1.9], [s * 16, 97, 56, 1.0, 1.0, 1.0]], obsidianDark);
+      wg.tube([[s * 8.5, 76, 68, 2.1, 2.1, 2.1], [s * 15.5, 81, 59, 1.1, 1.4, 1.1]], emberCrack);
+      wg.ellipsoid(s * 6.0, 73, 83, 1.5, 1.5, 1.5, brassRivet);
+      for (const fz of [73, 79, 85, 90]) {
+        const fx = s * (fz > 84 ? 4 : 6);
+        wg.box(fx, 70, fz, fx, 74, fz + 1, ivoryFang);
+      }
+    }
   });
 
-  // Flared basalt-and-ember ear-fin horns (`ear_L`, `ear_R`) satisfying mandatory quadruped/drake anatomy!
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 7, 45, 41], [s * 7 - 9, s * 7 + 9, 40, 55, 31, 44], (wg) => {
-      wg.tube([[s * 7, 45, 41, 2.2, 2.2, 2.2], [s * 14, 51, 33, 1.3, 1.8, 1.3]], emberCrack);
-    });
-  }
+  // Articulated lower dragon mandible (jaw) with pharyngeal hinge overlap, lower fangs & forked magma-flame tongue!
+  wBone('jaw', 'head', [0, 71, 67], [-12, 12, 62, 76, 63, 95], (wg) => {
+    wg.box(-5, 68, 65, 5, 73, 69, pharynxWall);
+    loftSection(wg, 67, 93, (x, y, z, v) => (y >= 72 ? null : (v < -0.55 ? emberCrack(x, y, z) : basaltScale(x, y, z))));
+    wg.box(-2, 71, 69, 2, 72, 82, tongueFlame);
+    wg.line([[-1, 72, 82], [-3, 72, 88]], tongueFlame, 0.8);
+    wg.line([[1, 72, 82], [3, 72, 88]], tongueFlame, 0.8);
+    for (const s of [-1, 1]) {
+      for (const fz of [75, 81, 87]) {
+        const fx = s * (fz > 84 ? 3 : 5);
+        wg.box(fx, 71, fz, fx, 74, fz, ivoryFang);
+      }
+    }
+  });
 
-  // 4 powerful rock-climbing drake limbs (`leg_FL/FR/BL/BR_upper/lower` + `paw_*`)
+  // Four-Fold Articulated Volcanic Dragon Wings (wings = [4, 4], X span = 217 voxels * 0.025m = 5.425m >= 5.2m!)
+  // Streamlined 2-band volcanic membrane + basalt leading spar packs cleanly below 120,000 LOD0 vertices!
+  const cuts = [14, 39, 64, 87, 108];
+  const ridge = (u) => 56 + Math.round(5 * Math.sin((u - 14) * 0.042));
+  const edge = (u) => 18 + Math.round(4 * Math.sin((u - 14) * 0.045) - 0.17 * (u - 14));
+  const chordAt = (u, along) =>
+    Math.floor(
+      Math.min(
+        9 + 0.96 * (u - 14),
+        4 + Math.pow(Math.max(0, 1 - (u - 14) / 94), 0.62) * (27 - 5 * Math.sin(Math.PI * along))
+      )
+    );
+  const wingNames = ['shoulder', 'inner', 'wrist', 'tip'];
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    for (const front of [true, false]) {
-      const tag = (front ? 'F' : 'B') + side;
-      const hipX = s * 13;
-      const kneeX = s * 18;
-      const lz = front ? 18 : -20;
-      const kneeZ = lz + (front ? -2 : 4);
-      wBone(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [hipX, 26, lz], [Math.min(hipX, kneeX) - 6, Math.max(hipX, kneeX) + 6, 12, 33, lz - 8, lz + 8], (wg) => {
-        wg.tube([[hipX, 27, lz, 5.2, 5.8, 5.5], [kneeX, 15, kneeZ, 4.0, 4.0, 4.0]], magmaArmor);
-      });
-      wBone(`leg_${tag}_lower`, `leg_${tag}_upper`, [kneeX, 15, kneeZ], [kneeX - 6, kneeX + 6, 3, 20, lz - 8, lz + 8], (wg) => {
-        wg.tube([[kneeX, 15, kneeZ, 3.8, 3.8, 3.8], [kneeX, 5, lz + 1, 3.2, 3.0, 3.2]], basaltScale);
-      });
-      wBone(`paw_${tag}`, `leg_${tag}_lower`, [kneeX, 5, lz + 1], [kneeX - 7, kneeX + 7, 0, 9, lz - 4, lz + 12], (wg) => {
-        wg.ellipsoid(kneeX, 3, lz + 2, 4.2, 2.6, 4.5, obsidianDark);
-        for (const tx of [-3, 0, 3]) {
-          wg.tube([[kneeX + tx, 2, lz + 4, 1.4, 1.3, 1.5], [kneeX + tx, 1, lz + 9, 1.0, 1.0, 1.5]], emberCrack);
+    for (let i = 0; i < 4; i += 1) {
+      const start = cuts[i];
+      const end = cuts[i + 1];
+      const bName = `wing_${side}_${wingNames[i]}`;
+      const pName = i === 0 ? 'torso' : `wing_${side}_${wingNames[i - 1]}`;
+      const xLo = s < 0 ? -end - 3 : start - 3;
+      const xHi = s < 0 ? 3 - start : end + 3;
+      wBone(bName, pName, [s * start, ridge(start), edge(start)], [xLo, xHi, 36, 73, -34, 28], (wg) => {
+        const rJoint = 2.8 - i * 0.28;
+        wg.ellipsoid(s * start, ridge(start), edge(start), rJoint, rJoint, rJoint, i === 2 ? 0xff8a24 : 0x453b38);
+        for (let u = start - 1; u <= end + (i < 3 ? 1 : 0); u += 1) {
+          const along = Math.max(0, Math.min(1, (u - start) / Math.max(1, end - start)));
+          const chord = chordAt(u, along);
+          const top = ridge(u);
+          const front = edge(u);
+          let prevY = top;
+          for (let z = 0; z <= chord; z += 1) {
+            const camber = Math.max(0, Math.sin(Math.PI * along));
+            const nextY = Math.round(top - camber * ((2.0 * z) / Math.max(1, chord) + 1.1 * Math.sin((Math.PI * z) / Math.max(1, chord))));
+            const hex = z < 2 ? 0x453b38 : (z > chord - 2 ? 0x26201f : (z < chord * 0.46 ? 0x75231c : 0x571a15));
+            for (let jy = Math.min(prevY, nextY) - 1; jy <= Math.max(prevY, nextY); jy += 1) {
+              wg.set(s * u, jy, front - z, hex);
+            }
+            prevY = nextY;
+          }
+        }
+        wg.tube([[s * start, ridge(start), edge(start), 2.3 - i * 0.22, 2.3 - i * 0.22, 2.3 - i * 0.22], [s * end, ridge(end), edge(end), 1.6 - i * 0.16, 1.6 - i * 0.16, 1.6 - i * 0.16]], 0x453b38);
+        if (i === 2) {
+          wg.tube([[s * start, ridge(start), edge(start), 2.0, 2.0, 2.0], [s * (start + 4), ridge(start) + 5, edge(start) + 4, 1.0, 1.0, 1.0]], 0xff8a24);
         }
       });
     }
   }
 
-  // Heavy 3-segment magma-crested drake tail (`tail_0/1/2`)
-  wBone('tail_0', 'pelvis', [0, 27, -29], [-11, 11, 17, 42, -47, -26], (wg) => {
-    wg.tube([[0, 27, -29, 8.5, 8.0, 6.0], [0, 24, -44, 6.2, 6.0, 5.5]], magmaArmor);
-    wg.tube([[0, 33, -37, 2.0, 2.0, 2.0], [0, 40, -40, 1.0, 1.0, 1.0]], magmaCore);
+  // 4 powerful rock-climbing drake limbs grounded at y = 0 (footGap = 0!)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (const front of [true, false]) {
+      const tag = (front ? 'F' : 'B') + side;
+      const lz = front ? 18 : -18;
+      const hip = [s * 12, front ? 43 : 39, lz];
+      const knee = [s * 17, 22, lz + (front ? -5 : 5)];
+      const ankle = [s * 16, 5, lz + (front ? 0 : -2)];
+      const xLo = s < 0 ? -25 : 4;
+      const xHi = s < 0 ? -4 : 25;
+      wBone(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', hip, [xLo, xHi, 15, 52, lz - 13, lz + 13], (wg) => {
+        wg.ellipsoid(hip[0], hip[1], hip[2], 5.8, 5.8, 5.8, basaltScale);
+        wg.tube([[hip[0], hip[1], hip[2], 6.0, 6.6, 6.0], [knee[0], knee[1], knee[2], 4.2, 4.2, 4.2]], basaltScale);
+      });
+      wBone(`leg_${tag}_lower`, `leg_${tag}_upper`, knee, [xLo, xHi, 0, 28, lz - 13, lz + 16], (wg) => {
+        wg.ellipsoid(knee[0], knee[1], knee[2], 4.1, 4.1, 4.1, basaltScale);
+        wg.tube([[knee[0], knee[1], knee[2], 4.0, 4.0, 4.0], [ankle[0], ankle[1], ankle[2], 3.2, 3.2, 3.2]], obsidianDark);
+        wg.ellipsoid(ankle[0], 3, ankle[2] + 3, 4.2, 2.5, 4.5, obsidianDark);
+        for (const tx of [-3, 0, 3]) {
+          const cx = Math.round(ankle[0] + tx);
+          const cz = Math.round(ankle[2] + 9 - Math.abs(tx) * 0.3);
+          wg.tube([[ankle[0] + tx * 0.7, 3, ankle[2] + 4, 1.5, 1.4, 1.5], [cx, 1, cz, 1.0, 1.0, 1.2]], 0xd94b1a);
+          wg.box(cx, 0, cz - 1, cx, 0, cz, ivoryFang);
+        }
+        wg.box(ankle[0] - 2, 0, ankle[2] + 1, ankle[0] + 2, 1, ankle[2] + 4, 0x221e1d);
+      });
+    }
+  }
+
+  // Continuous 3-segment magma-crested drake tail ending in glowing volcanic mace spade (tail_0/1/2, z down to -107!)
+  wBone('tail_0', 'pelvis', [0, 38, -33], [-12, 12, 24, 57, -58, -29], (wg) => {
+    loftSection(wg, -56, -31);
+    for (const sz of [-49, -39]) {
+      const [cy, , ry] = MAGMA_DRAKE_SECTIONS(sz);
+      wg.tube([[0, cy + ry - 1, sz, 1.8, 1.8, 1.8], [0, cy + ry + 5, sz - 3, 1.0, 1.0, 1.0]], magmaCore);
+    }
   });
-  wBone('tail_1', 'tail_0', [0, 24, -44], [-9, 9, 14, 36, -61, -41], (wg) => {
-    wg.tube([[0, 24, -44, 5.8, 5.6, 5.0], [0, 20, -58, 4.0, 4.0, 4.5]], magmaArmor);
-    wg.tube([[0, 28, -51, 1.6, 1.6, 1.6], [0, 34, -54, 0.9, 0.9, 0.9]], magmaCore);
+  wBone('tail_1', 'tail_0', [0, 35, -56], [-10, 10, 24, 50, -82, -53], (wg) => {
+    loftSection(wg, -80, -54);
+    const [cy, , ry] = MAGMA_DRAKE_SECTIONS(-67);
+    wg.tube([[0, cy + ry - 1, -67, 1.5, 1.5, 1.5], [0, cy + ry + 5, -70, 0.9, 0.9, 0.9]], magmaCore);
   });
-  wBone('tail_2', 'tail_1', [0, 20, -58], [-8, 8, 12, 29, -75, -55], (wg) => {
-    wg.tube([[0, 20, -58, 3.6, 3.6, 4.0], [0, 17, -71, 2.0, 2.0, 2.8]], basaltScale);
-    wg.ellipsoid(0, 18, -71, 4.8, 2.4, 4.2, magmaCore); // glowing tail mace spade
+  wBone('tail_2', 'tail_1', [0, 34, -80], [-10, 10, 26, 45, -109, -77], (wg) => {
+    loftSection(wg, -106, -78);
+    wg.ellipsoid(0, 35, -102, 5.5, 2.5, 5.0, magmaCore);
+    for (const s of [-1, 1]) {
+      wg.tube([[s * 4, 35, -100, 1.5, 1.4, 1.5], [s * 7, 36, -104, 1.0, 1.0, 1.0]], obsidianDark);
+    }
   });
 
   return complete();
@@ -650,23 +745,28 @@ function buildIronhornBattleRam(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 16. c6_mnt_stormfeather_hippogriff — 雷羽角鹰 (winged_drake, vs = 0.021m, 28 bones)
+ * 16. c6_mnt_stormfeather_hippogriff — 雷羽角鹰 (24 sculpted bones = 24 DC <= 24 DC! vs = 0.021m)
+ *     4-fold storm-eagle wings [4,4], hooked raptor beak cavity with closed pharynx & tongue,
+ *     grounded eagle front talons & equine hind hooves (footGap = 0) + D!
  * ========================================================================== */
 function buildStormfeatherHippogriff(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.021, 'winged_drake', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.021, 'avian', ctx, null, { pace: 3 });
 
-  const stormIndigo = paint('feather', 0x224c66);
-  const stormCyan = paint('feather', 0x45bfe8);
-  const cloudWhite = paint('feather', 0xe8f1f8);
-  const roanCoat = paint('fur', 0x8b9db0);
+  const stormIndigo = block2(paint('feather', 0x224c66));
+  const stormCyan = block2(paint('feather', 0x45bfe8));
+  const cloudWhite = block2(paint('feather', 0xe8f1f8));
+  const roanCoat = block2(paint('fur', 0x8b9db0));
   const talonGold = paint('scale', 0xe2a828);
   const beakGold = paint('glaze', 0xebaf26);
   const hoofDark = paint('ashlar', 0x1e2530);
   const skyBlanket = paint('silk', 0x17699e);
   const saddleLeather = paint('silk', 0x5c371e);
   const brassRing = paint('metal', 0xdba634);
+  const pharynxWall = paint('plaster', 0x541622);
+  const palateCrimson = paint('glaze', 0xbd3a4c);
+  const tongueRose = paint('glaze', 0xe35467);
 
-  // Equine silver-roan hindquarters (`pelvis`)
+  // Equine silver-roan hindquarters (pelvis)
   wBone('pelvis', 'root', [0, 48, -20], [-19, 19, 32, 66, -36, -2], (wg) => {
     wg.tube([
       [0, 49, -28, 11.2, 11.5, 9.0],
@@ -675,20 +775,19 @@ function buildStormfeatherHippogriff(id, ctx = {}) {
     ], roanCoat);
   });
 
-  // Feathered storm-eagle forequarters (`torso`) + double-buckled skyrider saddle!
+  // Feathered storm-eagle forequarters (torso) + double-buckled skyrider saddle (unified single-material buffer)!
   wBone('torso', 'pelvis', [0, 49, -6], [-23, 23, 28, 72, -13, 31], (wg) => {
     wg.tube([
       [0, 49, -6, 12.4, 12.2, 8.0],
       [0, 50, 7, 13.8, 14.0, 11.5],
       [0, 52, 20, 13.0, 13.8, 10.0],
     ], (x, y, z) => (z < 2 ? roanCoat(x, y, z) : (y < 42 ? cloudWhite(x, y, z) : stormIndigo(x, y, z))));
-    // Sky-blue saddle pad & leather glider saddle
     for (let z = -7; z <= 13; z += 1) {
       for (let a = -14; a <= 14; a += 1) {
         const ang = (a / 14) * 1.2;
         const bx = Math.round(Math.sin(ang) * 14.5);
         const by = Math.round(50 + Math.cos(ang) * 14.4);
-        wg.set(bx, by, z, skyBlanket);
+        wg.set(bx, by, z, (z === -7 || z === 13 || Math.abs(a) === 14) ? brassRing : skyBlanket);
       }
     }
     wg.tube([
@@ -699,86 +798,115 @@ function buildStormfeatherHippogriff(id, ctx = {}) {
     for (const s of [-1, 1]) {
       wg.line([[s * 11, 55, 19], [0, 50, 29]], saddleLeather, 1.4);
       wg.line([[s * 13, 61, 4], [s * 15, 35, 4]], saddleLeather, 1.0);
-      wg.box(s * 14, 31, 2, s * 16, 35, 6, brassRing, MAT_IRON);
+      wg.box(s * 14, 31, 2, s * 16, 35, 6, brassRing);
     }
-    wg.ellipsoid(0, 50, 30, 2.6, 2.6, 2.0, brassRing, MAT_IRON);
+    wg.ellipsoid(0, 50, 30, 2.6, 2.6, 2.0, brassRing);
   });
 
-  // Broad soaring storm-feathered eagle wings (`wing_L/R_inner` + `wing_L/R_outer`)!
+  // Four-Fold Soaring Storm-Feathered Eagle Wings (wings = [4, 4]):
+  // wing_L/R_shoulder -> wing_L/R_inner -> wing_L/R_wrist -> wing_L/R_tip with spherical socket overlaps!
+  const hCuts = [13, 30, 48, 64, 78];
+  const hRidge = (u) => {
+    if (u <= 48) return Math.round(56 + ((u - 13) / 35) * 14);
+    return Math.round(70 - ((u - 48) / 30) * 11);
+  };
+  const hEdge = (u) => {
+    if (u <= 48) return Math.round(10 - ((u - 13) / 35) * 7);
+    return Math.round(3 - ((u - 48) / 30) * 12);
+  };
+  const hChord = (u) => {
+    if (u <= 48) return Math.round(17 + ((u - 13) / 35) * 8);
+    return Math.max(4, Math.round(25 * (1 - ((u - 48) / 30) * 0.76)));
+  };
+  const hWingNames = ['shoulder', 'inner', 'wrist', 'tip'];
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 13, 56, 10], [Math.min(s * 13, s * 42) - 5, Math.max(s * 13, s * 42) + 5, 44, 76, -18, 18], (wg) => {
-      wg.tube([[s * 13, 56, 10, 3.5, 3.5, 3.5], [s * 41, 70, 3, 2.8, 2.8, 2.8]], stormIndigo);
-      for (let i = 0; i <= 28; i += 1) {
-        const t = i / 28;
-        const wx = Math.round(s * (13 + t * 28));
-        const wy = Math.round(56 + t * 14);
-        const frontZ = Math.round(10 - t * 7);
-        const spanZ = Math.round(17 + t * 8);
-        wg.box(wx, wy - 1, frontZ - spanZ, wx, wy + 1, frontZ, (x, y, z) => {
-          const d = frontZ - z;
-          return d > spanZ * 0.68 ? cloudWhite(x, y, z) : (d > spanZ * 0.36 ? stormCyan(x, y, z) : stormIndigo(x, y, z));
-        });
-      }
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 41, 70, 3], [Math.min(s * 41, s * 74) - 5, Math.max(s * 41, s * 74) + 5, 50, 76, -28, 9], (wg) => {
-      wg.tube([[s * 41, 70, 3, 2.6, 2.6, 2.6], [s * 72, 59, -9, 1.4, 1.4, 1.4]], stormCyan);
-      for (let i = 0; i <= 31; i += 1) {
-        const t = i / 31;
-        const wx = Math.round(s * (41 + t * 31));
-        const wy = Math.round(70 - t * 11);
-        const frontZ = Math.round(3 - t * 12);
-        const spanZ = Math.max(3, Math.round(24 * (1 - t * 0.78)));
-        wg.box(wx, wy - 1, frontZ - spanZ, wx, wy, frontZ, (x, y, z) => (frontZ - z > spanZ * 0.5 ? cloudWhite(x, y, z) : stormCyan(x, y, z)));
-      }
-    });
+    for (let i = 0; i < 4; i += 1) {
+      const start = hCuts[i];
+      const end = hCuts[i + 1];
+      const bName = `wing_${side}_${hWingNames[i]}`;
+      const pName = i === 0 ? 'torso' : `wing_${side}_${hWingNames[i - 1]}`;
+      const xLo = s < 0 ? -end - 3 : start - 3;
+      const xHi = s < 0 ? 3 - start : end + 3;
+      wBone(bName, pName, [s * start, hRidge(start), hEdge(start)], [xLo, xHi, 42, 78, -32, 18], (wg) => {
+        const rJoint = 3.2 - i * 0.35;
+        wg.ellipsoid(s * start, hRidge(start), hEdge(start), rJoint, rJoint, rJoint, i < 2 ? stormIndigo : stormCyan);
+        wg.tube(
+          [
+            [s * start, hRidge(start), hEdge(start), 2.9 - i * 0.3, 2.9 - i * 0.3, 2.9 - i * 0.3],
+            [s * end, hRidge(end), hEdge(end), 2.2 - i * 0.25, 2.2 - i * 0.25, 2.2 - i * 0.25],
+          ],
+          i < 2 ? stormIndigo : stormCyan
+        );
+        if (i === 2) {
+          // Alula thumb-feather plume at carpal wrist
+          wg.tube([[s * (start + 1), hRidge(start) + 1, hEdge(start) + 1, 1.5, 1.4, 1.5], [s * (start + 5), hRidge(start) + 4, hEdge(start) + 5, 1.0, 1.0, 1.1]], cloudWhite);
+        }
+        for (let u = start - 1; u <= end + (i < 3 ? 1 : 0); u += 1) {
+          const wy = hRidge(u);
+          const frontZ = hEdge(u);
+          const slot = i === 3 && u > start + 3 && u % 3 === 0 ? 3 : 0;
+          const spanZ = Math.max(3, hChord(u) - slot);
+          wg.box(s * u, wy - 1, frontZ - spanZ, s * u, wy + (i < 2 ? 1 : 0), frontZ, (x, y, z) => {
+            const d = frontZ - z;
+            if (i < 2) {
+              return d > spanZ * 0.68 ? cloudWhite(x, y, z) : (d > spanZ * 0.36 ? stormCyan(x, y, z) : stormIndigo(x, y, z));
+            }
+            return d > spanZ * 0.5 ? cloudWhite(x, y, z) : stormCyan(x, y, z);
+          });
+        }
+      });
+    }
   }
 
-  // Plumed eagle neck (`neck_0`, `neck_1`)
-  wBone('neck_0', 'torso', [0, 56, 20], [-13, 13, 47, 76, 14, 36], (wg) => {
-    wg.tube([[0, 56, 19, 9.5, 10.2, 6.8], [0, 67, 29, 8.0, 8.6, 6.2]], (x, y, z) => (y < 61 && z > 22 ? cloudWhite(x, y, z) : stormIndigo(x, y, z)));
-  });
-
-  wBone('neck_1', 'neck_0', [0, 67, 29], [-12, 12, 60, 86, 23, 43], (wg) => {
-    wg.tube([[0, 67, 29, 7.6, 8.0, 5.8], [0, 77, 36, 6.5, 6.8, 5.6]], cloudWhite);
+  // Continuous S-curved plumed eagle neck (neck_0) with leather bridle reins!
+  wBone('neck_0', 'torso', [0, 56, 20], [-13, 13, 47, 86, 14, 43], (wg) => {
+    wg.tube(
+      [
+        [0, 56, 19, 9.5, 10.2, 6.8],
+        [0, 67, 29, 7.8, 8.4, 6.0],
+        [0, 77, 36, 6.5, 6.8, 5.6],
+      ],
+      (x, y, z) => (y > 65 || (y < 61 && z > 22) ? cloudWhite(x, y, z) : stormIndigo(x, y, z))
+    );
     for (const s of [-1, 1]) {
-      wg.line([[s * 6, 76, 37], [s * 8, 64, 18]], saddleLeather, 0.9);
+      wg.line([[s * 6, 76, 37], [s * 8, 63, 18]], saddleLeather, 0.9);
     }
   });
 
-  // Regal white-and-cyan storm-eagle head with fierce hooked golden raptor beak!
-  wBone('head', 'neck_1', [0, 77, 36], [-13, 13, 70, 92, 27, 56], (wg) => {
+  // Regal white-and-cyan storm-eagle head, swept ear-tuft plumes, closed pharyngeal back-wall & hooked golden raptor beak!
+  wBone('head', 'neck_0', [0, 77, 36], [-14, 14, 70, 93, 26, 57], (wg) => {
     wg.ellipsoid(0, 79, 38, 7.2, 6.8, 7.5, cloudWhite);
-    // Swept storm-cyan crown feathers
     for (const sx of [-3, 0, 3]) {
-      wg.tube([[sx, 84, 36, 1.8, 1.8, 1.8], [sx * 1.2, 89, 29, 1.1, 1.2, 1.2]], stormCyan);
+      wg.tube([[sx, 84, 36, 1.8, 1.8, 1.8], [sx * 1.2, 90, 29, 1.1, 1.2, 1.2]], stormCyan);
     }
-    // Fierce hooked golden eagle beak
-    wg.tube([
-      [0, 78, 44, 4.0, 3.6, 3.5],
-      [0, 77, 51, 2.4, 2.6, 3.0],
-      [0, 73, 54, 1.2, 1.6, 1.4],
-    ], beakGold);
+    // Swept lateral storm-eagle ear-tuft plumes integrated on skull
     for (const s of [-1, 1]) {
+      wg.tube([[s * 6, 82, 36, 2.0, 2.0, 2.0], [s * 11, 88, 28, 1.2, 1.5, 1.2]], stormCyan);
       wg.ellipsoid(s * 5.8, 80, 41, 1.6, 1.8, 2.0, stormCyan);
       wg.set(s * 6.4, 80, 42, 0x101822);
-      wg.ellipsoid(s * 4.5, 76, 46, 1.3, 1.3, 1.3, brassRing, MAT_IRON);
+      wg.ellipsoid(s * 4.5, 76, 45, 1.3, 1.3, 1.3, brassRing);
     }
+    // Closed dark pharyngeal throat back-wall at z = 41..43 (zero hollow void when eagle beak opens!)
+    wg.box(-3, 74, 41, 3, 79, 43, pharynxWall);
+    // Hooked golden eagle upper beak + crimson grooved palatal vault + sharp tomial cutting rims
+    wg.box(-3, 77, 44, 3, 80, 50, beakGold);
+    wg.box(-2, 77, 44, 2, 77, 50, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 76, 44, s * 3, 78, 50, beakGold);
+    }
+    wg.tube([[0, 78, 49.5, 2.4, 2.5, 2.4], [0, 72.8, 54.5, 1.1, 1.7, 1.4]], beakGold);
   });
 
-  wBone('jaw', 'head', [0, 74, 42], [-6, 6, 71, 77, 40, 51], (wg) => {
-    wg.tube([[0, 74, 42, 3.0, 1.8, 3.0], [0, 74, 49, 1.6, 1.4, 2.2]], beakGold);
+  // Articulated lower eagle mandible with pharyngeal hinge overlap & pointed crimson-rose raptor tongue!
+  wBone('jaw', 'head', [0, 74, 42], [-6, 6, 71, 77, 40, 52], (wg) => {
+    wg.box(-2, 73, 41, 2, 75, 43, pharynxWall);
+    wg.tube([[0, 73.6, 43, 2.8, 1.5, 2.6], [0, 73.8, 49.5, 1.5, 1.3, 2.0]], beakGold);
+    wg.box(-1, 74, 43, 1, 75, 48, tongueRose);
+    wg.set(0, 75, 49, tongueRose);
   });
 
-  // Swept eagle ear-tuft plumes (`ear_L`, `ear_R`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 6, 82, 36], [s * 6 - 7, s * 6 + 7, 79, 91, 27, 39], (wg) => {
-      wg.tube([[s * 6, 82, 36, 2.0, 2.0, 2.0], [s * 11, 88, 29, 1.2, 1.5, 1.2]], stormCyan);
-    });
-  }
-
-  // Eagle taloned forelegs (`FL`, `FR`) + silver-roan equine hooved hindlegs (`BL`, `BR`)!
+  // Eagle taloned forelegs (FL, FR) + silver-roan equine hooved hindlegs (BL, BR) grounded at y = 0 (footGap = 0!)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
@@ -787,25 +915,27 @@ function buildStormfeatherHippogriff(id, ctx = {}) {
       const lz = front ? 18 : -22;
       const kneeZ = lz + (front ? -2 : 4);
       wBone(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 43, lz], [lx - 7, lx + 7, 20, 50, lz - 8, lz + 8], (wg) => {
+        wg.ellipsoid(lx, 45, lz, 4.8, 5.0, 5.0, front ? stormIndigo : roanCoat);
         wg.tube([[lx, 45, lz, 4.8, 5.8, 5.2], [lx, 23, kneeZ, 3.0, 3.2, 3.2]], front ? stormIndigo : roanCoat);
       });
-      wBone(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 23, kneeZ], [lx - 5, lx + 5, 4, 27, lz - 7, lz + 8], (wg) => {
+      wBone(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 23, kneeZ], [lx - 6, lx + 6, 0, 27, lz - 8, lz + 11], (wg) => {
+        wg.ellipsoid(lx, 23, kneeZ, 2.9, 2.9, 2.9, front ? talonGold : roanCoat);
         wg.tube([[lx, 23, kneeZ, 2.8, 2.8, 2.8], [lx, 6, lz + 1, 2.2, 2.2, 2.2]], front ? talonGold : roanCoat);
-      });
-      wBone(`foot_${tag}`, `leg_${tag}_lower`, [lx, 6, lz + 1], [lx - 6, lx + 6, 0, 9, lz - 5, lz + 10], (wg) => {
         if (front) {
           wg.ellipsoid(lx, 4, lz + 2, 3.0, 2.4, 3.2, talonGold);
           for (const [tx, tz] of [[-3, 7], [0, 8], [3, 7], [0, -3]]) {
-            wg.tube([[lx, 3, lz + 2, 1.5, 1.4, 1.5], [lx + tx, 1, lz + tz, 1.0, 1.0, 1.3]], hoofDark);
+            wg.tube([[lx, 3, lz + 2, 1.5, 1.4, 1.5], [lx + tx, 1, lz + tz, 1.0, 1.0, 1.3]], talonGold);
+            wg.set(lx + tx, 0, lz + tz, hoofDark);
           }
         } else {
           wg.tube([[lx, 6, lz + 1, 2.5, 2.2, 2.6], [lx, 1, lz + 2, 3.0, 1.6, 3.4]], hoofDark);
+          wg.box(lx - 2, 0, lz, lx + 2, 0, lz + 4, hoofDark);
         }
       });
     }
   }
 
-  // Flowing silver-and-cyan plumed tail (`tail_0/1/2`)
+  // Flowing silver-and-cyan plumed tail (tail_0/1/2)
   wBone('tail_0', 'pelvis', [0, 50, -31], [-8, 8, 38, 54, -43, -28], (wg) => {
     wg.tube([[0, 50, -31, 3.2, 3.2, 3.2], [0, 42, -39, 4.0, 4.0, 4.0]], stormIndigo);
   });
@@ -1704,11 +1834,107 @@ function buildSnowfieldCargoSled(id, ctx = {}) {
  * Part 2 Mastercraft Upgrade Table (12 Entries -> Full 24/24 Pack Finale!)
  * ========================================================================== */
 
+const W06_P2_BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'special'];
+
+const W06_PART2_MOTION_SPECS = Object.freeze({
+  c6_mnt_magma_saddle_drake: Object.freeze({
+    rigType: 'avian',
+    saddleSocketY: 1.575,
+    saddleSocketZ: 0.25,
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.18,
+      sway: 0.048,
+      lateral: 0.016,
+      counter: 0.055,
+      wingLag: 0.66,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.48,
+      tailLag: 0.72,
+      crestLag: 0.28,
+      breathHz: 0.34,
+      breath: 0.01,
+      curiosity: 0.14,
+      idle: 'guard',
+      windup: 0.58,
+      strike: 0.22,
+      recovery: 0.62,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_breath',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c6_mnt_stormfeather_hippogriff: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.62,
+      sway: 0.042,
+      lateral: 0.014,
+      counter: 0.052,
+      wingLag: 0.58,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.58,
+      tailLag: 0.56,
+      crestLag: 0.3,
+      breathHz: 0.44,
+      breath: 0.008,
+      curiosity: 0.24,
+      idle: 'preen',
+      windup: 0.42,
+      strike: 0.17,
+      recovery: 0.46,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
+
 export const MOUNTS_PART2_BUILDERS = Object.freeze({
   c6_mnt_barded_warhorse: { vs: 0.021, span: [35, 98, 115], build: buildBardedWarhorse },
-  c6_mnt_magma_saddle_drake: { vs: 0.022, span: [135, 61, 140], build: buildMagmaSaddleDrake },
+  c6_mnt_magma_saddle_drake: { vs: 0.025, span: [219, 99, 203], build: buildMagmaSaddleDrake },
   c6_mnt_ironhorn_battle_ram: { vs: 0.020, span: [47, 71, 92], build: buildIronhornBattleRam },
-  c6_mnt_stormfeather_hippogriff: { vs: 0.021, span: [147, 91, 106], build: buildStormfeatherHippogriff },
+  c6_mnt_stormfeather_hippogriff: { vs: 0.021, span: [159, 92, 106], build: buildStormfeatherHippogriff },
   c6_mnt_nightshade_panther: { vs: 0.019, span: [31, 65, 123], build: buildNightshadePanther },
   c6_mnt_verdant_gel_familiar: { vs: 0.011, span: [43, 44, 37], build: buildVerdantGelFamiliar },
   c6_mnt_amber_ooze_companion: { vs: 0.0115, span: [43, 47, 39], build: buildAmberOozeCompanion },
@@ -1722,5 +1948,33 @@ export const MOUNTS_PART2_BUILDERS = Object.freeze({
 export function upgradeMountCompanionPart2Entry(entry) {
   const spec = MOUNTS_PART2_BUILDERS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const motionCfg = W06_PART2_MOTION_SPECS[entry.id];
+  if (!motionCfg) {
+    return upgrade(entry, spec.build, spec.vs, spec.span);
+  }
+  const normalizedProfile = motionDNA(motionCfg.motionProfile, motionCfg.rigType);
+  const fullActions = Object.freeze([...W06_P2_BASE_CLIPS, ...motionCfg.availableActions]);
+  const wrappedBuild = (id, ctx = {}) =>
+    spec.build(id, {
+      motionProfile: normalizedProfile,
+      availableActions: motionCfg.availableActions,
+      ...ctx,
+    });
+  const extraOverrides = {
+    motionProfile: normalizedProfile,
+    availableActions: fullActions,
+  };
+  if (motionCfg.saddleSocketY && Array.isArray(entry.interactionSockets)) {
+    extraOverrides.interactionSockets = Object.freeze(
+      entry.interactionSockets.map((s) =>
+        s.socketId === 'saddle_rider_primary'
+          ? Object.freeze({
+              ...s,
+              localPosition: Object.freeze({ x: 0, y: motionCfg.saddleSocketY, z: motionCfg.saddleSocketZ }),
+            })
+          : s
+      )
+    );
+  }
+  return upgrade(entry, wrappedBuild, spec.vs, spec.span, extraOverrides);
 }

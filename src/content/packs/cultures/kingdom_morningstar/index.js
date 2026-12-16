@@ -78,14 +78,68 @@ function makeAabbCollider(ownerId, suffix, min, max, floorId = 0) {
   });
 }
 
-function makeSocketTransform(socketId, parentBoneId, pos, inheritScale = false) {
+function makeSocketTransform(
+  socketId,
+  parentBoneId,
+  pos,
+  inheritScale = false,
+  rot = IDENTITY_QUAT
+) {
+  const qx = rot?.x ?? 0;
+  const qy = rot?.y ?? 0;
+  const qz = rot?.z ?? 0;
+  const qw = rot?.w ?? 1;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  const nx = qx / len;
+  const ny = qy / len;
+  const nz = qz / len;
+  const nw = qw / len;
+  const x2 = nx + nx;
+  const y2 = ny + ny;
+  const z2 = nz + nz;
+  const xx = nx * x2;
+  const xy = nx * y2;
+  const xz = nx * z2;
+  const yy = ny * y2;
+  const yz = ny * z2;
+  const zz = nz * z2;
+  const wx = nw * x2;
+  const wy = nw * y2;
+  const wz = nw * z2;
+  const px = +(pos.x ?? 0).toFixed(6);
+  const py = +(pos.y ?? 0).toFixed(6);
+  const pz = +(pos.z ?? 0).toFixed(6);
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(8),
+    +(xy + wz).toFixed(8),
+    +(xz - wy).toFixed(8),
+    0,
+    +(xy - wz).toFixed(8),
+    +(1 - (xx + zz)).toFixed(8),
+    +(yz + wx).toFixed(8),
+    0,
+    +(xz + wy).toFixed(8),
+    +(yz - wx).toFixed(8),
+    +(1 - (xx + yy)).toFixed(8),
+    0,
+    px,
+    py,
+    pz,
+    1,
+  ]);
   return Object.freeze({
     socketId,
     parentBoneId,
-    position: Object.freeze({ ...pos }),
-    rotation: IDENTITY_QUAT,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({
+      x: +nx.toFixed(8),
+      y: +ny.toFixed(8),
+      z: +nz.toFixed(8),
+      w: +nw.toFixed(8),
+    }),
     scale: UNIT_SCALE,
     inheritScale,
+    localMatrix,
   });
 }
 
@@ -396,8 +450,7 @@ const ENTRY_FURN_HIGH_DESK = (() => {
     makeAabbCollider(id, 'desk_body', { x: -1.08, y: 0, z: -0.38 }, { x: 1.08, y: 1.25, z: 0.38 }, 0),
   ]);
   const interactionSockets = Object.freeze([
-    makeInteractionSocket(id, 'clerk_station', 'sign_royal_charter', -0.65, -0.38),
-    makeInteractionSocket(id, 'patron_front', 'petition_counter', 0.72, 0.42),
+    makeInteractionSocket(id, 'patron_front', 'petition_counter', 0.88, 0.52),
   ]);
   const contributionSpec = Object.freeze({
     comfortScoreDelta: 4,
@@ -763,8 +816,8 @@ const ENTRY_GARMENT_CORONET = (() => {
       slot: 'headwear_hat',
       shellLayer: 2,
       shellOffsetMeters: 0.024,
-      bodyMask: Object.freeze([]),
-      preserveMask: Object.freeze(['NECK']),
+      bodyMask: Object.freeze(['NECK']),
+      preserveMask: Object.freeze(['CHEST', 'HAND_L', 'HAND_R']),
       requiredBones: Object.freeze(['neck', 'head']),
       clearanceByRegion: Object.freeze({ NECK: 0.024 }),
       incompatibleTags: Object.freeze(['closed_visor_greathelm']),
@@ -863,6 +916,11 @@ const ENTRY_WEP_CLAYMORE = (() => {
     }),
     colliders,
     interactionSockets,
+    gripSockets: Object.freeze([
+      attachmentProfile.primaryGrip,
+      attachmentProfile.secondaryGrip,
+      attachmentProfile.stowGrip,
+    ]),
     attachmentProfile,
     budget: Object.freeze({
       category: 'weapon_tool',
@@ -965,6 +1023,11 @@ const ENTRY_INST_PSALTERY = (() => {
     }),
     colliders,
     interactionSockets,
+    gripSockets: Object.freeze([
+      attachmentProfile.primaryGrip,
+      attachmentProfile.secondaryGrip,
+      attachmentProfile.stowGrip,
+    ]),
     attachmentProfile,
     budget: Object.freeze({
       category: 'weapon_tool',

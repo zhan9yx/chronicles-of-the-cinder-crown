@@ -137,6 +137,262 @@ const WHALE_AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
+const WATER_OX_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.06,
+  sway: 0.072,
+  counter: 0.066,
+  tailLag: 0.74,
+  crestLag: 0.18,
+  curiosity: 0.12,
+  breathHz: 0.34,
+  breath: 0.011,
+  idle: 'graze',
+  windup: 0.68,
+  strike: 0.26,
+  recovery: 0.74,
+});
+
+const WATER_OX_AVAILABLE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'attack_tail_sweep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const REEF_TURTLE_MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  strideHz: 0.62,
+  sway: 0.054,
+  lateral: 0.024,
+  counter: 0.036,
+  tailLag: 0.64,
+  crestLag: 0.22,
+  breathHz: 0.24,
+  breath: 0.008,
+  idle: 'prowl',
+  windup: 0.56,
+  strike: 0.22,
+  recovery: 0.62,
+});
+
+const REEF_TURTLE_AVAILABLE_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+
+const TUNDRA_ELK_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.24,
+  sway: 0.068,
+  counter: 0.062,
+  tailLag: 0.66,
+  crestLag: 0.16,
+  curiosity: 0.22,
+  breathHz: 0.36,
+  breath: 0.011,
+  idle: 'graze',
+  windup: 0.62,
+  strike: 0.24,
+  recovery: 0.68,
+});
+
+const TUNDRA_ELK_AVAILABLE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const RIVERBANK_OTTER_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.88,
+  sway: 0.082,
+  lateral: 0.036,
+  counter: 0.058,
+  tailLag: 0.84,
+  crestLag: 0.2,
+  curiosity: 0.32,
+  breathHz: 0.54,
+  breath: 0.012,
+  idle: 'forage',
+  windup: 0.42,
+  strike: 0.18,
+  recovery: 0.48,
+});
+
+const RIVERBANK_OTTER_AVAILABLE_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const WOODLAND_FOX_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.94,
+  sway: 0.076,
+  counter: 0.068,
+  tailLag: 0.88,
+  crestLag: 0.24,
+  curiosity: 0.36,
+  breathHz: 0.56,
+  breath: 0.012,
+  idle: 'forage',
+  windup: 0.4,
+  strike: 0.17,
+  recovery: 0.46,
+});
+
+const WOODLAND_FOX_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MOUNTAIN_GOAT_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.46,
+  sway: 0.064,
+  counter: 0.056,
+  tailLag: 0.58,
+  crestLag: 0.18,
+  curiosity: 0.24,
+  breathHz: 0.42,
+  breath: 0.011,
+  idle: 'graze',
+  windup: 0.54,
+  strike: 0.2,
+  recovery: 0.58,
+});
+
+const MOUNTAIN_GOAT_AVAILABLE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SPOTTED_DEER_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.62,
+  sway: 0.062,
+  counter: 0.06,
+  tailLag: 0.64,
+  crestLag: 0.22,
+  curiosity: 0.3,
+  breathHz: 0.46,
+  breath: 0.011,
+  idle: 'graze',
+  windup: 0.48,
+  strike: 0.19,
+  recovery: 0.52,
+});
+
+const SPOTTED_DEER_AVAILABLE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const THICKET_HEDGEHOG_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 2.15,
+  sway: 0.072,
+  counter: 0.044,
+  tailLag: 0.46,
+  crestLag: 0.14,
+  curiosity: 0.28,
+  breathHz: 0.66,
+  breath: 0.013,
+  idle: 'graze',
+  windup: 0.38,
+  strike: 0.18,
+  recovery: 0.44,
+});
+
+const THICKET_HEDGEHOG_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MEADOW_HARE_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 2.28,
+  sway: 0.07,
+  counter: 0.056,
+  tailLag: 0.52,
+  crestLag: 0.28,
+  curiosity: 0.34,
+  breathHz: 0.68,
+  breath: 0.013,
+  idle: 'graze',
+  windup: 0.34,
+  strike: 0.16,
+  recovery: 0.4,
+});
+
+const MEADOW_HARE_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
 const MAMMOTH_MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
   strideHz: 0.58,
@@ -281,6 +537,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 20, -47], delta: [0, -6, -2], r: 3.0 },
     ],
     variant: 'water_ox',
+    motionProfile: WATER_OX_MOTION_PROFILE,
+    availableActions: WATER_OX_AVAILABLE_ACTIONS,
   },
 
   c2_fauna_tundra_antler_elk: {
@@ -315,6 +573,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 40, -43], delta: [0, -2, -2], r: 1.8 },
     ],
     variant: 'elk',
+    motionProfile: TUNDRA_ELK_MOTION_PROFILE,
+    availableActions: TUNDRA_ELK_AVAILABLE_ACTIONS,
   },
 
   c2_fauna_frost_woolly_mammoth: {
@@ -388,6 +648,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 6, -42], delta: [0, -1, -9], r: 2.2 },
     ],
     variant: 'otter',
+    motionProfile: RIVERBANK_OTTER_MOTION_PROFILE,
+    availableActions: RIVERBANK_OTTER_AVAILABLE_ACTIONS,
   },
 
   c5_fau_woodland_red_fox: {
@@ -423,6 +685,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 17, -40], delta: [0, 2, -8], r: 3.8 },
     ],
     variant: 'red_fox',
+    motionProfile: WOODLAND_FOX_MOTION_PROFILE,
+    availableActions: WOODLAND_FOX_AVAILABLE_ACTIONS,
   },
 
   c5_fau_cliff_mountain_goat: {
@@ -457,6 +721,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 38, -31], delta: [0, 2, -2], r: 1.8 },
     ],
     variant: 'mountain_goat',
+    motionProfile: MOUNTAIN_GOAT_MOTION_PROFILE,
+    availableActions: MOUNTAIN_GOAT_AVAILABLE_ACTIONS,
   },
 
   c5_fau_forest_spotted_deer: {
@@ -491,6 +757,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 46, -33], delta: [0, 3, -2], r: 2.0 },
     ],
     variant: 'spotted_deer',
+    motionProfile: SPOTTED_DEER_MOTION_PROFILE,
+    availableActions: SPOTTED_DEER_AVAILABLE_ACTIONS,
   },
 
   c5_fau_thicket_hedgehog: {
@@ -525,6 +793,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 7, -21], delta: [0, 0, -2], r: 1.7 },
     ],
     variant: 'c5_hedgehog',
+    motionProfile: THICKET_HEDGEHOG_MOTION_PROFILE,
+    availableActions: THICKET_HEDGEHOG_AVAILABLE_ACTIONS,
   },
 
   c5_fau_meadow_brown_hare: {
@@ -561,6 +831,8 @@ const QUADRUPED_SPECS = Object.freeze({
       { origin: [0, 24, -22], delta: [0, 2, -1], r: 2.5 },
     ],
     variant: 'brown_hare',
+    motionProfile: MEADOW_HARE_MOTION_PROFILE,
+    availableActions: MEADOW_HARE_AVAILABLE_ACTIONS,
   },
 });
 
@@ -787,6 +1059,30 @@ function buildPart2Quadruped(id, ctx = {}) {
         strand(g, [[x + s * 3, y - 1, noseZ - 2], [x + s * 8, y - 2, noseZ - 1]], cfg.accent, 0.9);
       }
     }
+    if (cfg.variant === 'water_ox') {
+      g.box(x - 4, y - 5, z + 2, x + 4, y - 1, z + 5, 0x3a1a1d);
+      g.box(x - 3, y - 4, z + 5, x + 3, y - 3, z + 10, 0x853b42);
+    } else if (
+      cfg.variant === 'elk' ||
+      cfg.variant === 'otter' ||
+      cfg.variant === 'red_fox' ||
+      cfg.variant === 'mountain_goat' ||
+      cfg.variant === 'spotted_deer' ||
+      cfg.variant === 'c5_hedgehog' ||
+      cfg.variant === 'brown_hare'
+    ) {
+      const ow = Math.max(2, Math.min(4, Math.round(srx * 0.72)));
+      const oz = Math.max(4, Math.min(9, Math.round(srz * 0.85)));
+      // Sealed pharyngeal throat back-wall, upper oral palate & species-scaled upper incisors/fangs
+      g.box(x - ow, y - 4, z + 2, x + ow, y - 1, z + 4, 0x3a1a1d);
+      g.box(x - Math.max(1, ow - 1), y - 3, z + 4, x + Math.max(1, ow - 1), y - 2, z + oz, 0x853b42);
+      if (cfg.variant === 'red_fox' || cfg.variant === 'otter') {
+        setC(g, x - Math.max(1, ow - 1), y - 3, z + oz, 0xf2ecda);
+        setC(g, x + Math.max(1, ow - 1), y - 3, z + oz, 0xf2ecda);
+      } else {
+        g.box(x - 1, y - 3, z + oz, x + 1, y - 3, z + oz, 0xf2ecda);
+      }
+    }
     sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
@@ -810,6 +1106,26 @@ function buildPart2Quadruped(id, ctx = {}) {
     g.ellipsoid(x, y, z + 4, Math.max(2.5, srx - 0.7), 2.3, Math.max(3.5, srz - 1), cfg.belly);
     if (cfg.variant === 'mountain_goat') {
       strand(g, [[x, y - 1, z + 6], [x, y - 10, z + 5]], cfg.belly, 1.8);
+    }
+    if (cfg.variant === 'water_ox') {
+      g.box(x - 3, y - 1, z + 1, x + 3, y + 1, z + 4, 0x3a1a1d);
+      g.ellipsoid(x, y + 1.5, z + 5, 2.8, 1.1, 3.8, 0xc76870);
+      g.box(x - 2, y + 1, z + 8, x + 2, y + 2, z + 9, 0xf2ecda);
+    } else if (
+      cfg.variant === 'elk' ||
+      cfg.variant === 'otter' ||
+      cfg.variant === 'red_fox' ||
+      cfg.variant === 'mountain_goat' ||
+      cfg.variant === 'spotted_deer' ||
+      cfg.variant === 'c5_hedgehog' ||
+      cfg.variant === 'brown_hare'
+    ) {
+      const jw = Math.max(1, Math.min(3, Math.round(srx * 0.6)));
+      const jz = Math.max(5, Math.min(8, Math.round(srz * 0.85)));
+      // Sealed lower throat back-wall, sculpted pink tongue & lower tooth row
+      g.box(x - jw, y - 1, z + 1, x + jw, y + 1, z + 3, 0x3a1a1d);
+      g.ellipsoid(x, y + 1.3, z + Math.min(5, jz - 1), Math.max(1.4, jw - 0.3), 1.0, Math.max(2.2, jz - 2.5), 0xc76870);
+      g.box(x - Math.max(1, jw - 1), y + 1, z + jz, x + Math.max(1, jw - 1), y + 2, z + jz, 0xf2ecda);
     }
     sealBone(g, x, y, z, cfg.belly, coreSpan);
   });
@@ -1101,6 +1417,8 @@ function buildPelagicReefTurtle(id, ctx = {}) {
   const skinOlive = paint('scale', 0x616b46);
 
   const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
+    motionProfile: ctx.motionProfile ?? REEF_TURTLE_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? REEF_TURTLE_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       const rate = clip === 'run' ? 5.2 : clip === 'swim' ? 4.0 : 2.2;
       const amp = clip === 'idle' ? 0.12 : 0.42;
@@ -1147,11 +1465,16 @@ function buildPelagicReefTurtle(id, ctx = {}) {
       g.ellipsoid(x + s * 7, y + 2, z + 10, 1.8, 2, 2, 0x141714);
       setC(g, x + s * 8, y + 3, z + 11, 0xffffff);
     }
+    // Sealed pharyngeal throat back-wall & upper beak palate
+    g.box(x - 3, y - 4, z + 4, x + 3, y - 1, z + 7, 0x3b1c1f);
+    g.box(x - 2, y - 3, z + 7, x + 2, y - 2, z + 15, 0x8c4248);
     sealBone(g, x, y, z, skinOlive);
   });
 
   bone('jaw', 'head', [0, 17, 44], [20, 14, 22], [10, 7, 6], (g, x, y, z) => {
     g.ellipsoid(x, y, z + 6, 4.8, 2.5, 6.5, plastronCream);
+    g.box(x - 2, y - 1, z + 1, x + 2, y + 1, z + 4, 0x3b1c1f);
+    g.ellipsoid(x, y + 1.2, z + 5, 2.4, 1.0, 4.0, 0xc96c72);
     sealBone(g, x, y, z, plastronCream);
   });
 
@@ -1483,11 +1806,15 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildPart2Quadruped,
     vs: 0.022,
     span: [85, 54, 115],
+    motionProfile: WATER_OX_MOTION_PROFILE,
+    availableActions: WATER_OX_AVAILABLE_ACTIONS,
   },
   c2_fauna_tundra_antler_elk: {
     build: buildPart2Quadruped,
     vs: 0.022,
     span: [67, 88, 106],
+    motionProfile: TUNDRA_ELK_MOTION_PROFILE,
+    availableActions: TUNDRA_ELK_AVAILABLE_ACTIONS,
   },
   c2_fauna_coastal_humpback_whale: {
     build: buildCoastalHumpbackWhale,
@@ -1507,21 +1834,29 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildPelagicReefTurtle,
     vs: 0.02,
     span: [125, 32, 107],
+    motionProfile: REEF_TURTLE_MOTION_PROFILE,
+    availableActions: REEF_TURTLE_AVAILABLE_ACTIONS,
   },
   c5_fau_riverbank_otter: {
     build: buildPart2Quadruped,
     vs: 0.008,
     span: [21, 30, 87],
+    motionProfile: RIVERBANK_OTTER_MOTION_PROFILE,
+    availableActions: RIVERBANK_OTTER_AVAILABLE_ACTIONS,
   },
   c5_fau_woodland_red_fox: {
     build: buildPart2Quadruped,
     vs: 0.01,
     span: [21, 47, 88],
+    motionProfile: WOODLAND_FOX_MOTION_PROFILE,
+    availableActions: WOODLAND_FOX_AVAILABLE_ACTIONS,
   },
   c5_fau_cliff_mountain_goat: {
     build: buildPart2Quadruped,
     vs: 0.014,
     span: [25, 64, 73],
+    motionProfile: MOUNTAIN_GOAT_MOTION_PROFILE,
+    availableActions: MOUNTAIN_GOAT_AVAILABLE_ACTIONS,
   },
   c5_fau_pond_white_goose: {
     build: buildPart2Avian,
@@ -1534,11 +1869,15 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildPart2Quadruped,
     vs: 0.0145,
     span: [25, 76, 77],
+    motionProfile: SPOTTED_DEER_MOTION_PROFILE,
+    availableActions: SPOTTED_DEER_AVAILABLE_ACTIONS,
   },
   c5_fau_thicket_hedgehog: {
     build: buildPart2Quadruped,
     vs: 0.0058,
     span: [23, 27, 58],
+    motionProfile: THICKET_HEDGEHOG_MOTION_PROFILE,
+    availableActions: THICKET_HEDGEHOG_AVAILABLE_ACTIONS,
   },
   c5_fau_wetland_grey_crane: {
     build: buildPart2Avian,
@@ -1551,6 +1890,8 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildPart2Quadruped,
     vs: 0.008,
     span: [25, 52, 57],
+    motionProfile: MEADOW_HARE_MOTION_PROFILE,
+    availableActions: MEADOW_HARE_AVAILABLE_ACTIONS,
   },
 });
 

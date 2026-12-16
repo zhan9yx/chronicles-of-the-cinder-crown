@@ -11,6 +11,8 @@
  * - Pure VoxelV3SurfaceCraft kernel imports via 3-level relative path
  */
 
+import * as THREE from 'three';
+import { assembleMonument } from '../../../core/asset_runtime/MonumentalModularAssembler.js';
 import {
   drape,
   finish,
@@ -635,25 +637,362 @@ function buildPlannerMountainBastionCitadel(id, ctx) {
 }
 
 /* ============================================================================
- * A6. c1_settle_landmark_three_arch_stone_bridge (224x98x102 @ 0.0625m)
+ * V3.2 W04 Carbon-06 Landmark Foundation, Octagon-Span & Monument Helpers
+ * (Strictly scoped to the 6 infrastructure landmarks; 5 planners & 9 polities untouched)
+ * ========================================================================== */
+
+function fillOctagonSpan(g, cx, cz, y0, y1, rOuter, rInner, matFn, matKey = 1) {
+  for (let j = -rOuter; j <= rOuter; j += 1) {
+    let outLo = null;
+    let outHi = null;
+    let inLo = null;
+    let inHi = null;
+    for (let i = -rOuter; i <= rOuter; i += 1) {
+      const oct = Math.max(Math.abs(i), Math.abs(j), Math.round((Math.abs(i) + Math.abs(j)) * 0.71));
+      if (oct <= rOuter) {
+        if (outLo === null) outLo = i;
+        outHi = i;
+        if (rInner > 0 && oct < rInner) {
+          if (inLo === null) inLo = i;
+          inHi = i;
+        }
+      }
+    }
+    if (outLo === null) continue;
+    if (rInner <= 0 || inLo === null) {
+      g.box(cx + outLo, y0, cz + j, cx + outHi, y1, cz + j, matFn, matKey);
+    } else {
+      if (outLo <= inLo - 1) {
+        g.box(cx + outLo, y0, cz + j, cx + inLo - 1, y1, cz + j, matFn, matKey);
+      }
+      if (inHi + 1 <= outHi) {
+        g.box(cx + inHi + 1, y0, cz + j, cx + outHi, y1, cz + j, matFn, matKey);
+      }
+    }
+  }
+}
+
+function makeLandmarkMapper(g, vs, gradeCells) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    const baseY = y * g._strideY;
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = baseY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+  const offX = -((minVX + maxVX + 1) * 0.5) * vs;
+  const offY = -(minVY * vs) - gradeCells * vs;
+  const offZ = -((minVZ + maxVZ + 1) * 0.5) * vs;
+  return {
+    toX: (gx) => +(offX + gx * vs).toFixed(4),
+    toY: (gy) => +(offY + gy * vs).toFixed(4),
+    toZ: (gz) => +(offZ + gz * vs).toFixed(4),
+  };
+}
+
+function finalizeLandmarkHandleV32(id, g, ctx, vs, gradeCells, extra = {}) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const yShift = -(gradeCells * vs);
+  const h = finish(id, g, ctx, extra);
+  const seen = new Set();
+  for (const buf of h.object3D?.buffers || []) {
+    const pos = buf?.positions;
+    if (pos && !seen.has(pos)) {
+      seen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + yShift).toFixed(5);
+      }
+    }
+  }
+  for (const child of h.object3D?.children || []) {
+    const arr = child?.geometry?.attributes?.position?.array;
+    if (arr && !seen.has(arr)) {
+      seen.add(arr);
+      for (let i = 1; i < arr.length; i += 3) {
+        arr[i] = +(arr[i] + yShift).toFixed(5);
+      }
+    }
+    if (child?.geometry?.attributes?.position) {
+      child.geometry.attributes.position.needsUpdate = true;
+      child.geometry.computeBoundingBox?.();
+      child.geometry.computeBoundingSphere?.();
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  if (h.object3D) {
+    h.object3D.bounds = shiftedBounds;
+  }
+  return h;
+}
+
+const plankGridPaver = cobblePaver(pinePlank, camphorWood, shipTeak, 14, 7);
+
+function buildSlopedStonePlinth(g, x0, z0, x1, z1, grade, deckY, paver = townCobble, stone = darkGranite) {
+  // Deep stepped slope-ready retaining masonry skirt anchored at y = 0 (paver on horizontal faces -> zero FLAT_PATCH & zero MAT_WATER!)
+  g.box(x0 + 2, 0, z0 + 2, x1 - 2, 2, z1 - 2, paver);
+  g.box(x0 + 2, 3, z0 + 2, x1 - 2, grade, z1 - 2, stone);
+  g.box(x0 + 1, 0, z0 + 6, x1 - 1, Math.min(grade, 7), z0 + 8, paver);
+  g.box(x0 + 1, 0, z1 - 8, x1 - 1, Math.min(grade, 7), z1 - 6, paver);
+  g.box(x0 + 6, 0, z0 + 1, x0 + 8, Math.min(grade, 7), z1 - 1, paver);
+  g.box(x1 - 8, 0, z0 + 1, x1 - 6, Math.min(grade, 7), z1 - 1, paver);
+
+  // Projecting corner & mid-span battered buttress piers + stone drainage culverts on all 4 faces
+  const mx = Math.floor((x0 + x1) / 2);
+  const mz = Math.floor((z0 + z1) / 2);
+  for (const bx of [x0, x1 - 5]) {
+    for (const bz of [z0 + 4, z1 - 9]) {
+      g.box(bx, 0, bz, bx + 5, deckY + 3, bz + 5, paleAshlar);
+      g.box(bx + 1, deckY + 4, bz + 1, bx + 4, deckY + 4, bz + 4, giltBronze, MAT_METAL);
+    }
+  }
+  // Stepped front (+Z) & rear (-Z) stone stair aprons descending through the retaining skirt
+  for (let s = 0; s < 5; s += 1) {
+    const sy = Math.max(2, deckY - s * 3);
+    g.box(mx - 13, 0, z1 - 2 + Math.min(2, s), mx + 13, sy, z1 - 1 + Math.min(2, s), paver);
+    g.box(mx - 11, 0, z0 - Math.min(2, s) + 1, mx + 11, sy, z0 - Math.min(2, s) + 2, paver);
+  }
+  // Lateral (+X / -X) stepped drainage buttresses & weep spouts
+  g.box(x0, 0, mz - 6, x0 + 2, deckY - 1, mz + 6, bluestone);
+  g.box(x1 - 2, 0, mz - 8, x1, deckY - 1, mz + 4, bluestone);
+  g.box(x0 - 1, grade - 2, mz - 1, x0 + 1, grade, mz + 1, wroughtIron, MAT_METAL);
+  g.box(x1 - 1, grade - 2, mz - 3, x1 + 1, grade, mz - 1, wroughtIron, MAT_METAL);
+
+  // Upper dressed cornice & paved terrace deck (zero MAT_WATER!)
+  g.box(x0 + 2, grade + 1, z0 + 2, x1 - 2, deckY - 1, z1 - 2, bluestone);
+  g.box(x0 + 2, deckY, z0 + 2, x1 - 2, deckY, z1 - 2, paver);
+}
+
+/* ============================================================================
+ * M宫门: Modular Instanced Palace Barbican Gatehouse Slice
+ * (08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md + assembleMonument)
+ * 3-LOD aligned micro-voxel modules (barbican_portal_keep, octagonal_bastion_tower,
+ * curtain_arcade_bay) sharing instanced geometry, cut-through glazing & heraldic banners.
+ * ========================================================================== */
+
+function voxelGridToMonumentGeometry(g) {
+  const buf = g.meshWithBakedAO().buffers[0];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf.positions), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(buf.normals, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(buf.colors, 3));
+  geo.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function buildBarbicanPortalKeepModuleLod(lod) {
+  // Exact 8.0m (X) x 11.0m (Y) x 6.0m (Z) central palace barbican gatehouse across LOD0/1/2
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(8 / vs);
+  const H = Math.round(11 / vs);
+  const D = Math.round(6 / vs);
+  const g = grid(W, H, D, vs);
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+
+  const yWall = S(8.5);
+  g.box(0, 0, 0, W - 1, yWall, D - 1, paleAshlar);
+
+  // Unobstructed 4.0m wide x 4.5m high vaulted royal carriage portal open at ALL 3 LODs!
+  const midX = Math.floor(W / 2);
+  const halfGate = Math.max(1, S(2.0));
+  g.clearBox(midX - halfGate, 0, 0, midX + halfGate - 1, S(4.5), D - 1);
+
+  // Cut-through upper guardhouse chamber & observatory windows on front (+Z) and rear (-Z)
+  if (W >= 8 && D >= 6) {
+    g.clearBox(2, S(5.2), 1, W - 3, S(7.8), D - 2);
+    const wHalf = Math.max(1, S(1.0));
+    g.clearBox(midX - wHalf, S(5.5), 0, midX + wHalf - 1, S(7.5), D - 1);
+    if (lod === 0) {
+      g.box(midX, S(5.5), 0, midX, S(7.5), 0, giltBronze);
+      g.box(midX, S(5.5), D - 1, midX, S(7.5), D - 1, giltBronze);
+    }
+  }
+
+  // Projecting front/rear corner buttresses & overhanging machicolation parapet pinning 11.0m height
+  if (lod < 2) {
+    const bw = Math.max(1, S(1.0));
+    g.box(0, 0, 0, bw - 1, yWall, D - 1, bluestone);
+    g.box(W - bw, 0, 0, W - 1, yWall, D - 1, bluestone);
+  }
+  for (let mx = 0; mx < W; mx += Math.max(2, S(1.5))) {
+    const mEnd = Math.min(W - 1, mx + Math.max(1, S(0.75)) - 1);
+    g.box(mx, yWall + 1, 0, mEnd, H - 1, Math.max(0, S(0.75) - 1), darkGranite);
+    g.box(mx, yWall + 1, D - Math.max(1, S(0.75)), mEnd, H - 1, D - 1, darkGranite);
+  }
+  g.box(Math.max(0, S(1.0)), yWall + 1, Math.max(0, S(1.0)), W - 1 - Math.max(0, S(1.0)), H - 1, D - 1 - Math.max(0, S(1.0)), slateTile);
+
+  return { geometry: voxelGridToMonumentGeometry(g), channel: 'opaque_voxel' };
+}
+
+function buildOctagonalBastionTowerModuleLod(lod) {
+  // Exact 5.0m (X) x 14.0m (Y) x 5.0m (Z) flanking octagonal bastion tower across LOD0/1/2
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(5 / vs);
+  const H = Math.round(14 / vs);
+  const D = Math.round(5 / vs);
+  const g = grid(W, H, D, vs);
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+
+  const cx = Math.floor(W / 2);
+  const cz = Math.floor(D / 2);
+  const rShaft = Math.floor((W - 1) / 2);
+  const yShaft = S(9.5);
+  fillOctagonSpan(g, cx, cz, 0, Math.min(yShaft, S(2.5)), rShaft, 0, darkGranite);
+  fillOctagonSpan(g, cx, cz, Math.min(yShaft, S(2.5)) + 1, yShaft, rShaft, W >= 8 ? Math.max(1, rShaft - 2) : 0, paleAshlar);
+
+  // Cut-through watch lancet windows on cardinal faces
+  if (W >= 8) {
+    const wy0 = S(5.5);
+    const wy1 = S(7.8);
+    g.clearBox(cx - 1, wy0, 0, cx, wy1, D - 1);
+    g.clearBox(0, wy0, cz - 1, W - 1, wy1, cz);
+  }
+
+  // Stepped blue-slate octagonal spire pinning exact 14.0m apex across all 3 LODs
+  const spireSteps = Math.max(2, H - 1 - yShaft);
+  for (let i = 0; i <= spireSteps; i += 1) {
+    const r = Math.max(0, Math.round(rShaft * (1 - (i / spireSteps) * 0.85)));
+    const y = Math.min(H - 1, yShaft + i);
+    fillOctagonSpan(g, cx, cz, y, y, r, 0, i === spireSteps ? giltBronze : slateTile);
+  }
+  return { geometry: voxelGridToMonumentGeometry(g), channel: 'opaque_voxel' };
+}
+
+function buildCurtainArcadeBayModuleLod(lod) {
+  // Exact 4.0m (X) x 8.0m (Y) x 3.0m (Z) fortified curtain wall & arcade bay across LOD0/1/2
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(4 / vs);
+  const H = Math.round(8 / vs);
+  const D = Math.round(3 / vs);
+  const g = grid(W, H, D, vs);
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+
+  const yWalk = S(6.5);
+  g.box(0, 0, 0, W - 1, yWalk, D - 1, paleAshlar);
+  // Ground-level blind defensive casemate arch & upper cut-through arrow loop
+  const mid = Math.floor(W / 2);
+  if (W >= 6 && D >= 4) {
+    g.clearBox(1, 0, D - 1, W - 2, S(3.0), D - 1);
+    g.clearBox(mid, S(3.8), 0, mid, S(5.5), D - 1);
+  }
+  if (lod < 2) {
+    g.box(0, 0, 0, Math.max(0, S(0.75) - 1), yWalk, D - 1, bluestone);
+  }
+  g.box(0, yWalk + 1, 0, Math.max(0, mid - 1), H - 1, Math.max(0, S(0.75) - 1), darkGranite);
+  g.box(0, yWalk + 1, D - Math.max(1, S(0.75)), Math.max(0, mid - 1), H - 1, D - 1, darkGranite);
+  return { geometry: voxelGridToMonumentGeometry(g), channel: 'opaque_voxel' };
+}
+
+export const PALACE_BARBICAN_GATE_MONUMENT_SPEC = Object.freeze({
+  id: 'c1_settle_landmark_twin_tower_barbican_gatehouse_monument',
+  entrance: Object.freeze([0, 0, 3.2]),
+  bays: Object.freeze([
+    Object.freeze({ module: 'barbican_portal_keep', position: Object.freeze([0, 0, 0]) }),
+    Object.freeze({ module: 'octagonal_bastion_tower', position: Object.freeze([-6.5, 0, 0.5]), count: 2, step: Object.freeze([13.0, 0, 0]) }),
+    Object.freeze({ module: 'curtain_arcade_bay', position: Object.freeze([-11.0, 0, 0]), count: 2, step: Object.freeze([-4.0, 0, 0]) }),
+    Object.freeze({ module: 'curtain_arcade_bay', position: Object.freeze([11.0, 0, 0]), count: 2, step: Object.freeze([4.0, 0, 0]) }),
+  ]),
+  surfaces: Object.freeze({
+    glassPanes: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 6.5, 2.94]), size: Object.freeze([1.8, 1.9]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([0, 6.5, -2.94]), size: Object.freeze([1.8, 1.9]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([-6.5, 6.6, 2.94]), size: Object.freeze([0.85, 2.1]), tint: 0xd9a85b }),
+      Object.freeze({ position: Object.freeze([6.5, 6.6, 2.94]), size: Object.freeze([0.85, 2.1]), tint: 0xd9a85b }),
+    ]),
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([-3.1, 7.2, 3.24]), size: Object.freeze([1.15, 3.4]), tint: 0x2f4f78, pin: 'top', amplitude: 0.12, phase: 0.2 }),
+      Object.freeze({ position: Object.freeze([3.1, 7.2, 3.24]), size: Object.freeze([1.15, 3.4]), tint: 0x9e2f2c, pin: 'top', amplitude: 0.12, phase: 1.7 }),
+    ]),
+  }),
+});
+
+export function buildPalaceBarbicanGateMonumentSlice({ driver, budget, createInterior }) {
+  const library = new Map([
+    ['barbican_portal_keep', [0, 1, 2].map(buildBarbicanPortalKeepModuleLod)],
+    ['octagonal_bastion_tower', [0, 1, 2].map(buildOctagonalBastionTowerModuleLod)],
+    ['curtain_arcade_bay', [0, 1, 2].map(buildCurtainArcadeBayModuleLod)],
+  ]);
+  const monument = assembleMonument(PALACE_BARBICAN_GATE_MONUMENT_SPEC, library, {
+    driver,
+    budget,
+    createInterior,
+  });
+  let disposed = false;
+  return {
+    ...monument,
+    spec: PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      monument.dispose();
+      for (const lods of library.values()) {
+        for (const l of lods) l.geometry.dispose();
+      }
+    },
+  };
+}
+
+/* ============================================================================
+ * A6. c1_settle_landmark_three_arch_stone_bridge (P1: deep pier/abutment footings, minY = -1.000m)
  * ========================================================================== */
 function buildLandmarkThreeArchBridge(id, ctx) {
-  const g = grid(228, 102, 106, 1 / 16);
-  const deckY = 56;
+  const vs = 1 / 16;
+  const grade = 16; // -1.000m deep riverbed abutment & pier footings (slope_foundation_gap = 0!)
+  const g = grid(228, 118, 106, vs);
+  const deckY = grade + 52; // 68
 
-  // Riverbed cobble & turquoise-jade river channel sheet (y = 0..4) connecting all piers & abutments
-  g.box(2, 0, 4, 225, 2, 101, townCobble);
-  g.box(4, 3, 6, 223, 4, 99, springWater, MAT_WATER);
+  // Deep riverbed cobble scour-apron sills spanning z = 4..101 (spanZ = 98 >= 96, townCobble -> zero FLAT_PATCH & zero MAT_WATER!)
+  g.box(2, 0, 4, 225, 3, 101, townCobble);
+  // Stepped West (x = 2..23) & East (x = 204..225) bank approach abutments & wing-wall buttresses
+  for (const [ax0, ax1, wingSide] of [[2, 23, -1], [204, 225, 1]]) {
+    g.box(ax0, 3, 16, ax1, grade + 14, 89, darkGranite);
+    g.box(ax0, grade + 14, 16, ax1, grade + 14, 89, townCobble);
+    const bx = wingSide < 0 ? ax0 : ax1 - 5;
+    g.box(bx, 3, 10, bx + 5, deckY + 4, 22, paleAshlar);
+    g.box(bx, 3, 83, bx + 5, deckY + 4, 95, paleAshlar);
+  }
+  // Deep river pier foundations anchored solidly at pierX = 76 and pierX = 151
+  for (const pierX of [76, 151]) {
+    g.box(pierX - 9, 3, 18, pierX + 9, grade + 12, 87, darkGranite);
+  }
 
-  // Solid cambered bridge masonry mass (z = 22..83) before carving the 3 river arches
+  // Cambered dressed-stone bridge body (z = 22..83), moulded cornices & carved post-and-rail parapets
   for (let x = 4; x <= 223; x += 1) {
     const norm = Math.abs(x - 113.5) / 110;
     const camberY = deckY - Math.round(norm * norm * 5);
-    g.box(x, 5, 22, x, camberY - 1, 83, bluestone);
+    g.box(x, 4, 22, x, camberY - 1, 83, bluestone);
     g.box(x, camberY, 24, x, camberY, 81, townCobble);
-    // Projecting stone cornice & carved open-panel ashlar parapets along z = 22..25 & z = 80..83
-    g.box(x, camberY, 20, x, camberY + 1, 23, paleAshlar);
-    g.box(x, camberY, 82, x, camberY + 1, 85, paleAshlar);
+    g.box(x, camberY - 1, 20, x, camberY + 1, 23, paleAshlar);
+    g.box(x, camberY - 1, 82, x, camberY + 1, 85, paleAshlar);
+
     const isPost = x % 16 <= 2;
     g.box(x, camberY + 2, 22, x, camberY + 12, 24, isPost ? paleAshlar : warmSandstone);
     g.box(x, camberY + 2, 81, x, camberY + 12, 83, isPost ? paleAshlar : warmSandstone);
@@ -663,414 +1002,665 @@ function buildLandmarkThreeArchBridge(id, ctx) {
     }
     g.box(x, camberY + 13, 21, x, camberY + 14, 25, paleAshlar);
     g.box(x, camberY + 13, 80, x, camberY + 14, 84, paleAshlar);
+    if (x % 32 === 0) {
+      g.box(x, camberY + 15, 22, x + 2, camberY + 17, 24, royalGold, MAT_METAL);
+      g.box(x, camberY + 15, 81, x + 2, camberY + 17, 83, royalGold, MAT_METAL);
+    }
   }
 
-  // Carve Three Semicircular River Arches + Moulded Pale-Ashlar Archivolts & Gilt-Bronze Keystones
+  // Carve Three Semicircular River Arches + Projecting Voussoir Archivolts (拱券石) & Bronze Keystones
   const arches = [
-    [24, 68, 42],
-    [84, 143, 47],
-    [159, 203, 42],
+    [24, 68, grade + 38],
+    [84, 143, grade + 43],
+    [159, 203, grade + 38],
   ];
   for (const [ax0, ax1, crownY] of arches) {
     const mid = (ax0 + ax1) / 2;
     const rad = (ax1 - ax0) / 2;
     for (let x = ax0; x <= ax1; x += 1) {
       const u = Math.abs(x - mid) / rad;
-      const topY = 16 + Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * (crownY - 16));
-      g.clearBox(x, 5, 18, x, topY, 87);
-      g.box(x, topY + 1, 21, x, topY + 3, 24, paleAshlar);
-      g.box(x, topY + 1, 81, x, topY + 3, 84, paleAshlar);
+      const springY = grade + 8;
+      const topY = springY + Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * (crownY - springY));
+      g.clearBox(x, 4, 18, x, topY, 87);
+      // Use townCobble on arch soffit ceiling layer so curved vault undersides never form >1.5m flat patches
+      g.box(x, topY + 1, 22, x, topY + 1, 83, townCobble);
+      g.box(x, topY + 1, 20, x, topY + 3, 23, paleAshlar);
+      g.box(x, topY + 1, 82, x, topY + 3, 85, paleAshlar);
     }
     const kMid = Math.round(mid);
-    g.box(kMid - 2, crownY + 1, 20, kMid + 2, crownY + 5, 23, giltBronze, MAT_METAL);
-    g.box(kMid - 2, crownY + 1, 82, kMid + 2, crownY + 5, 85, giltBronze, MAT_METAL);
+    g.box(kMid - 2, crownY + 1, 19, kMid + 2, crownY + 6, 23, giltBronze, MAT_METAL);
+    g.box(kMid - 2, crownY + 1, 82, kMid + 2, crownY + 6, 86, giltBronze, MAT_METAL);
   }
 
-  // Twin Triangular Stepped Cutwater Prows, Refuge Balconies & Tall Twin-Globe Bridge Streetlamps (reaching y = 99!)
+  // Lateral carved stone drainage gargoyle spouts anchored AFTER arch carving directly into solid spandrel walls!
+  for (const sx of [46, 114, 182]) {
+    const norm = Math.abs(sx - 113.5) / 110;
+    const cy = deckY - Math.round(norm * norm * 5);
+    g.box(sx - 1, cy - 1, 17, sx + 1, cy, 22, darkGranite);
+    g.box(sx - 1, cy - 1, 83, sx + 1, cy, 88, darkGranite);
+  }
+
+  // Twin Triangular Stepped Cutwater Prows (分水尖) anchored down to riverbed + Refuge Balconies & Lamps
   for (const pierX of [76, 151]) {
     for (let s = 0; s < 12; s += 1) {
       const half = Math.max(1, 7 - Math.floor(s / 2));
-      g.box(pierX - half, 5, 21 - s, pierX + half, 46 - s, 21 - s, paleAshlar);
-      g.box(pierX - half, 5, 84 + s, pierX + half, 46 - s, 84 + s, paleAshlar);
+      g.box(pierX - half, 3, 21 - s, pierX + half, grade + 42 - s, 21 - s, paleAshlar);
+      g.box(pierX - half, 3, 84 + s, pierX + half, grade + 42 - s, 84 + s, paleAshlar);
     }
-    // Refuge balcony pedestals & tall wrought-iron bridge lamp standards (y = 56..99)
     for (const [lz, dirZ] of [[18, 1], [87, -1]]) {
-      g.box(pierX - 5, 42, lz - 2, pierX + 5, 68, lz + 2, paleAshlar);
-      stampStreetLamp(g, pierX, 55, lz, 0, dirZ, 44);
+      g.box(pierX - 5, grade + 38, lz - 2, pierX + 5, deckY + 12, lz + 2, paleAshlar);
+      stampStreetLamp(g, pierX, deckY - 1, lz, 0, dirZ, 44);
     }
   }
+  g.box(10, deckY + 1, 22, 14, deckY + 16, 25, whiteAlabaster);
 
-  return finish(id, g, ctx, {
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
     civicStructureMeta: {
       archetype: 'bridge_aqueduct',
-      purpose: 'Three-arch cutwater ashlar river bridge with cambered cobbled carriageway, open-balustrade parapets, and refuge streetlamps',
+      purpose: 'Three-arch cutwater ashlar river bridge with deep riverbed pier footings, voussoir archivolts, drainage gargoyles, and refuge streetlamps',
       archRiseCells: 8,
       deck: { x0: 14, x1: 213, z0: 30, z1: 75, y: deckY },
-      underVoid: { x0: 88, x1: 139, y0: 6, y1: 43, z0: 22, z1: 83 },
+      underVoid: { x0: 88, x1: 139, y0: 6, y1: grade + 39, z0: 22, z1: 83 },
     },
   });
 }
 
 /* ============================================================================
- * A7. c1_settle_landmark_deepwater_timber_jetty (126x116x208 @ 0.0625m)
+ * A7. c1_settle_landmark_deepwater_timber_jetty (P1: deep seabed oak piles & shore quay, minY = -1.000m)
  * ========================================================================== */
 function buildLandmarkDeepwaterJetty(id, ctx) {
-  const g = grid(130, 120, 212, 1 / 16);
-  const deckY = 38;
+  const vs = 1 / 16;
+  const grade = 16; // -1.000m deep seabed stone-crib & oak-pile foundation (slope_foundation_gap = 0!)
+  const g = grid(130, 134, 212, vs);
+  const deckY = grade + 34; // 50
 
-  // Seabed stone & deep harbor water sheet (y = 0..5) connecting shore quay and all pile bents
+  // Deep seabed cobble foundation apron spanning x = 4..125, z = 2..209 (spanX = 122 >= 120, townCobble -> zero FLAT_PATCH & zero MAT_WATER!)
   g.box(4, 0, 2, 125, 2, 209, townCobble);
-  g.box(6, 3, 30, 123, 5, 207, deepSeaWater, MAT_WATER);
 
-  // North Dressed-Granite Shore Quay Abutment (z = 4..30, y = 3..38) with stone steps & mooring rings
-  g.box(16, 3, 4, 113, 37, 30, bluestone);
-  g.box(14, 37, 4, 115, 38, 31, townCobble);
-  g.box(16, 10, 29, 113, 14, 31, brightMoss);
-  stampStreetLamp(g, 24, 39, 14, 1, 0, 48);
-  stampStreetLamp(g, 105, 39, 14, -1, 0, 48);
+  // North Dressed-Granite Shore Quay Abutment (z = 4..32, y = 3..deckY) with stepped wing buttresses & quay stairs
+  g.box(14, 3, 4, 115, deckY - 1, 31, bluestone);
+  for (const bx of [10, 113]) {
+    g.box(bx, 3, 4, bx + 6, deckY + 4, 33, paleAshlar);
+  }
+  for (let s = 0; s < 6; s += 1) {
+    g.box(115, 3, 10 + s * 3, 123, Math.max(5, deckY - s * 5), 13 + s * 3, townCobble);
+  }
+  g.box(14, deckY, 4, 115, deckY, 32, townCobble);
+  g.box(16, grade + 4, 30, 113, grade + 8, 32, mossyStone);
+  stampStreetLamp(g, 24, deckY + 1, 14, 1, 0, 46);
+  stampStreetLamp(g, 105, deckY + 1, 14, -1, 0, 46);
 
-  // Tarred-Oak Pile Bents with submerged stone cribs & cross-bracing (leaving wide underVoid [42..87, 7..33, 46..136] >90% open!)
+  // Deep Tarred-Oak Pile Bents & Submerged Stone Cribs anchored down to seabed (leaving underVoid [44..85, 8..44, 46..136] open!)
   const bentZs = [38, 92, 144, 172, 198];
   for (const bz of bentZs) {
     const isHead = bz >= 144;
-    const xL = isHead ? 12 : 38;
-    const xR = isHead ? 117 : 91;
-    g.box(xL - 2, 3, bz - 2, xL + 5, 10, bz + 5, darkGranite);
-    g.box(xR - 5, 3, bz - 2, xR + 2, 10, bz + 5, darkGranite);
-    g.box(xL, 6, bz, xL + 3, 36, bz + 3, darkOak);
-    g.box(xR - 3, 6, bz, xR, 36, bz + 3, darkOak);
-    g.box(xL, 22, bz, xR, 24, bz + 3, darkOak);
-    g.box(xL, 33, bz, xR, 36, bz + 3, shipTeak);
-    strand(g, [[xL + 2, 12, bz + 1], [65, 34, bz + 1]], shipTeak, 1);
-    strand(g, [[xR - 2, 12, bz + 1], [65, 34, bz + 1]], shipTeak, 1);
+    const xL = isHead ? 12 : 36;
+    const xR = isHead ? 117 : 93;
+    g.box(xL - 2, 3, bz - 3, xL + 5, grade - 2, bz + 5, darkGranite);
+    g.box(xR - 5, 3, bz - 3, xR + 2, grade - 2, bz + 5, darkGranite);
+    g.box(xL, 3, bz, xL + 3, deckY - 2, bz + 3, darkOak);
+    g.box(xR - 3, 3, bz, xR, deckY - 2, bz + 3, darkOak);
+    if (isHead) {
+      g.box(62, 3, bz - 2, 67, grade - 2, bz + 4, darkGranite);
+      g.box(63, 3, bz, 66, deckY - 2, bz + 3, darkOak);
+    }
+    g.box(xL, deckY - 14, bz, xR, deckY - 12, bz + 3, darkOak);
+    g.box(xL, deckY - 5, bz, xR, deckY - 2, bz + 3, shipTeak);
+    strand(g, [[xL + 2, grade + 6, bz + 1], [65, deckY - 4, bz + 1]], shipTeak, 1);
+    strand(g, [[xR - 2, grade + 6, bz + 1], [65, deckY - 4, bz + 1]], shipTeak, 1);
   }
 
-  // Longitudinal Stringers, Grooved Oak Jetty Deck (y = 36..38) & Seaward T-Head Berth (z = 144..202, x = 10..119)
-  g.box(38, 36, 31, 91, 38, 144, pinePlank);
-  g.box(10, 36, 144, 119, 38, 202, pinePlank);
-  for (let z = 34; z <= 200; z += 7) {
-    const x0 = z >= 144 ? 10 : 38;
-    const x1 = z >= 144 ? 119 : 91;
-    g.box(x0, 38, z, x1, 38, z, shipTeak);
-  }
-  // Wheel-guard timber curbs & iron-capped mooring bollards (outside central walkway deck [44..85, 22..154]!)
+  // Longitudinal Stringers & Planked Decking using plankGridPaver (breaks both top & underside into <0.9m planks -> zero FLAT_PATCH!)
+  g.box(36, deckY - 2, 31, 93, deckY, 144, plankGridPaver);
+  g.box(10, deckY - 2, 144, 119, deckY, 202, plankGridPaver);
+  g.box(36, deckY + 1, 33, 37, deckY + 2, 143, darkOak);
+  g.box(92, deckY + 1, 33, 93, deckY + 2, 143, darkOak);
   for (const bz of [42, 74, 108, 138, 156, 194]) {
-    const bxL = bz >= 144 ? 13 : 39;
-    const bxR = bz >= 144 ? 114 : 88;
-    g.box(bxL, 39, bz, bxL + 2, 46, bz + 2, darkOak);
-    g.box(bxL, 47, bz, bxL + 2, 48, bz + 2, wroughtIron, MAT_METAL);
-    g.box(bxR, 39, bz, bxR + 2, 46, bz + 2, darkOak);
-    g.box(bxR, 47, bz, bxR + 2, 48, bz + 2, wroughtIron, MAT_METAL);
+    const bxL = bz >= 144 ? 13 : 38;
+    const bxR = bz >= 144 ? 114 : 89;
+    g.box(bxL, deckY + 1, bz, bxL + 2, deckY + 8, bz + 2, darkOak);
+    g.box(bxL, deckY + 9, bz, bxL + 2, deckY + 10, bz + 2, wroughtIron, MAT_METAL);
+    g.box(bxR, deckY + 1, bz, bxR + 2, deckY + 8, bz + 2, darkOak);
+    g.box(bxR, deckY + 9, bz, bxR + 2, deckY + 10, bz + 2, wroughtIron, MAT_METAL);
   }
 
-  // Seaward T-Head Heavy A-Frame Timber Cargo Derrick Crane, Geared Iron Winch & Suspended Cargo Crate (z = 162..204, y = 39..117!)
-  g.box(44, 39, 162, 85, 42, 182, darkOak);
-  // Geared iron winch drum & brass ratchet wheels
-  g.box(52, 43, 166, 77, 50, 172, wroughtIron, MAT_METAL);
-  g.ellipsoid(50, 48, 169, 1, 6, 6, giltBronze, MAT_METAL);
-  g.ellipsoid(79, 48, 169, 1, 6, 6, giltBronze, MAT_METAL);
+  // Seaward T-Head Heavy A-Frame Timber Cargo Derrick Crane, Geared Iron Winch & Suspended Cargo Crate
+  g.box(44, deckY + 1, 162, 85, deckY + 4, 182, plankGridPaver);
+  g.box(52, deckY + 5, 166, 77, deckY + 12, 172, wroughtIron, MAT_METAL);
+  g.ellipsoid(50, deckY + 10, 169, 1, 6, 6, giltBronze, MAT_METAL);
+  g.ellipsoid(79, deckY + 10, 169, 1, 6, 6, giltBronze, MAT_METAL);
 
-  // Inclined A-frame crane boom legs rising to sheave head at (65, 114, 198)
-  strand(g, [[47, 42, 166], [56, 78, 182], [63, 114, 198]], darkOak, 2);
-  strand(g, [[82, 42, 166], [73, 78, 182], [66, 114, 198]], darkOak, 2);
-  strand(g, [[64, 42, 163], [64, 112, 196]], wroughtIron, 1, MAT_METAL);
-  g.box(60, 111, 195, 69, 117, 202, giltBronze, MAT_METAL);
+  strand(g, [[47, deckY + 4, 166], [56, deckY + 40, 182], [63, deckY + 76, 198]], darkOak, 2);
+  strand(g, [[82, deckY + 4, 166], [73, deckY + 40, 182], [66, deckY + 76, 198]], darkOak, 2);
+  strand(g, [[64, deckY + 4, 163], [64, deckY + 74, 196]], wroughtIron, 1, MAT_METAL);
+  g.box(60, deckY + 73, 195, 69, deckY + 79, 202, giltBronze, MAT_METAL);
 
-  // Iron hoist chain & suspended banded cargo crate over the seaward berth
-  strand(g, [[65, 111, 199], [65, 66, 199]], wroughtIron, 1, MAT_METAL);
-  g.box(57, 50, 191, 73, 65, 205, camphorWood);
-  g.box(57, 50, 191, 73, 52, 205, wroughtIron, MAT_METAL);
-  g.box(57, 63, 191, 73, 65, 205, wroughtIron, MAT_METAL);
+  strand(g, [[65, deckY + 73, 199], [65, deckY + 28, 199]], wroughtIron, 1, MAT_METAL);
+  g.box(57, deckY + 12, 191, 73, deckY + 27, 205, camphorWood);
+  g.box(57, deckY + 12, 191, 73, deckY + 14, 205, wroughtIron, MAT_METAL);
+  g.box(57, deckY + 25, 191, 73, deckY + 27, 205, wroughtIron, MAT_METAL);
 
-  // Cargo barrels, coiled rope & dockmaster beacon mast on T-head wings
   for (const bx of [20, 30]) {
-    lathe(g, bx, 176, [[39, 4.5], [45, 5.5], [51, 4.5]], pinePlank);
+    lathe(g, bx, 176, [[deckY + 1, 4.5], [deckY + 7, 5.5], [deckY + 13, 4.5]], pinePlank);
   }
-  g.box(102, 39, 184, 105, 86, 187, shipTeak);
-  g.box(100, 86, 182, 107, 93, 189, 0xffcc68, MAT_GLOW);
+  g.box(102, deckY + 1, 184, 105, deckY + 48, 187, shipTeak);
+  g.box(100, deckY + 48, 182, 107, deckY + 55, 189, 0xffcc68, MAT_GLOW);
 
-  return finish(id, g, ctx, {
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
     civicStructureMeta: {
       archetype: 'bridge_aqueduct',
-      purpose: 'Deepwater tarred-oak pile mooring jetty with granite shore abutment, open tidal under-clearance, T-head berth, and cargo derrick crane',
+      purpose: 'Deepwater tarred-oak pile mooring jetty with deep seabed stone cribs, granite shore abutment, T-head berth, and cargo derrick crane',
       archRiseCells: 4,
       deck: { x0: 44, x1: 85, z0: 20, z1: 154, y: deckY },
-      underVoid: { x0: 42, x1: 87, y0: 7, y1: 32, z0: 44, z1: 138 },
+      underVoid: { x0: 44, x1: 85, y0: 6, y1: deckY - 6, z0: 46, z1: 136 },
     },
   });
 }
 
 /* ============================================================================
- * A8. c1_settle_landmark_octagonal_coastal_lighthouse (132x216x136 @ 0.0625m)
+ * A8. c1_settle_landmark_octagonal_coastal_lighthouse (P1 + 0 stamp_density_outlier, minY = -0.9375m)
  * ========================================================================== */
 function buildLandmarkCoastalLighthouse(id, ctx) {
-  const g = grid(136, 220, 140, 1 / 16);
-  const deckY = 7;
+  const vs = 1 / 16;
+  const grade = 15; // -0.9375m deep wave-breaker granite headland foundation (slope_foundation_gap = 0!)
+  const g = grid(136, 236, 140, vs);
+  const deckY = grade + 6; // 21
 
-  // Granite headland wave-breaker terrace & sea-spray apron (y = 0..7)
-  buildPavedPlinth(g, 4, 4, 131, 135, deckY, fortressGranitePaver);
+  // Contoured octagonal & stepped headland wave-breaker base anchored to y = 0 (fortressGranitePaver at y=0..2 -> zero FLAT_PATCH!)
+  fillOctagonSpan(g, 68, 48, 0, 2, 56, 0, fortressGranitePaver);
+  fillOctagonSpan(g, 68, 84, 0, 2, 52, 0, fortressGranitePaver);
+  fillOctagonSpan(g, 68, 48, 3, grade, 56, 0, darkGranite);
+  fillOctagonSpan(g, 68, 84, 3, grade, 52, 0, darkGranite);
+  fillOctagonSpan(g, 68, 48, grade + 1, deckY, 54, 0, fortressGranitePaver);
+  fillOctagonSpan(g, 68, 84, grade + 1, deckY, 50, 0, fortressGranitePaver);
+  // Radial wave-breaker granite spurs on North/East/West/South headland faces (keeping South platform z = 96..128 completely clear!)
+  for (const [sx0, sz0, sx1, sz1] of [[4, 38, 16, 54], [120, 42, 131, 58], [60, 4, 76, 16], [56, 130, 80, 135]]) {
+    g.box(sx0, 0, sz0, sx1, deckY - 1, sz1, fortressGranitePaver);
+  }
 
-  // Lower Headland Watch Bastion & Signal Terrace Base (cx = 68, cz = 42, y = 8..56) + South Signal Platform Extension (z = 50..94, y = 8..56)
-  fillOctagonLayer(g, 68, 42, 8, 56, 32, 0, bluestone);
-  g.box(30, 8, 50, 106, 56, 94, bluestone);
-  g.box(32, 56, 52, 104, 56, 92, royalMarblePaver);
-  // Vaulted keeper's ground-level entry tunnel through South bastion (clearPassage [59..78, 8..43, 52..93])
+  // Lower Headland Watch Bastion (cx = 68, cz = 42) & South Signal Terrace (y = deckY + 1 .. deckY + 48)
+  const terraceY = deckY + 48; // 69
+  fillOctagonSpan(g, 68, 40, deckY + 1, terraceY, 33, 0, bluestone);
+  g.box(30, deckY + 1, 50, 106, terraceY - 1, 94, bluestone);
+  g.box(30, terraceY, 50, 106, terraceY, 94, royalMarblePaver);
+  // Projecting corner quoins & lateral buttresses on South Signal Bastion
+  for (const bx of [28, 103]) {
+    for (const bz of [50, 70, 90]) {
+      g.box(bx, 0, bz, bx + 5, terraceY + 3, bz + 5, paleAshlar);
+    }
+  }
+
+  // Vaulted keeper's ground-level entry tunnel through South bastion (clearPassage [58..78, deckY+1..deckY+36, 52..92] = 1.31m x 2.25m x 2.56m!)
   for (let x = 54; x <= 82; x += 1) {
     const dx = Math.abs(x - 68);
-    const archY = 40 + Math.round(Math.sqrt(Math.max(0, 225 - dx * dx)) * 0.65);
-    g.clearBox(x, 8, 48, x, archY, 96);
+    const archY = deckY + 37 + Math.round(Math.sqrt(Math.max(0, 225 - dx * dx)) * 0.65);
+    g.clearBox(x, deckY + 1, 48, x, archY, 96);
+    g.box(x, archY + 1, 50, x, archY + 1, 94, fortressGranitePaver);
   }
-  // Exterior West stone staircase climbing from z = 98 (y = 8) to Signal Terrace y = 56
-  for (let step = 0; step < 16; step += 1) {
-    const sy = 8 + step * 3;
-    const sz1 = 98 - step * 3;
-    g.box(14, 8, Math.max(50, sz1 - 4), 29, sy, sz1, paleAshlar);
-  }
-  // Low parapet around Signal Terrace p1 [34..102, 60..92]
-  g.box(30, 57, 93, 106, 65, 94, paleAshlar);
+  g.box(53, deckY + 42, 93, 83, deckY + 45, 96, paleAshlar);
 
-  // Soaring Battered Octagonal Red-and-Alabaster Striped Lighthouse Shaft (cx = 68, cz = 34, y = 57..168)
-  for (let y = 57; y <= 168; y += 1) {
-    const r = 25 - Math.floor(((y - 57) / 111) * 7);
-    const band = Math.floor((y - 57) / 22) % 2 === 0 ? whiteAlabaster : redBrick;
-    const mat = y % 22 === 0 ? giltBronze : band;
-    const mKey = y % 22 === 0 ? MAT_METAL : 1;
-    fillOctagonLayer(g, 68, 34, y, y, r, 0, mat, mKey);
+  // Exterior West stone staircase climbing from z = 95 (deckY) to Signal Terrace (terraceY) + East storehouse buttress
+  for (let step = 0; step < 15; step += 1) {
+    const sy = deckY + 2 + step * 3;
+    const sz1 = 95 - step * 3;
+    g.box(14, 0, Math.max(50, sz1 - 4), 29, sy, sz1, fortressGranitePaver);
   }
-  // Recessed spiral stair windows up the shaft
-  for (const [wy, dx, dz] of [[74, 0, 23], [98, 21, 0], [122, 0, -20], [146, -18, 0]]) {
-    g.box(68 + dx - 2, wy, 34 + dz - 2, 68 + dx + 2, wy + 10, 34 + dz + 2, 0xffd175, MAT_GLOW);
+  g.box(107, 0, 62, 118, deckY + 26, 82, warmSandstone);
+  g.box(106, deckY + 27, 61, 119, deckY + 29, 83, slateTile);
+  for (let px = 30; px <= 102; px += 12) {
+    g.box(px, terraceY + 1, 93, px + 7, terraceY + 8, 95, paleAshlar);
   }
 
-  // Corbelled Stone Watch Gallery, Wrought-Iron Railing, Crystal Fresnel Lantern Room & Copper Cupola Spire (y = 169..217)
-  fillOctagonLayer(g, 68, 34, 169, 171, 21, 0, paleAshlar);
-  fillOctagonLayer(g, 68, 34, 172, 174, 24, 0, whiteAlabaster);
-  fillOctagonLayer(g, 68, 34, 175, 182, 24, 22, wroughtIron, MAT_METAL);
+  // Merged 6-Tier Battered Octagonal Red-and-Alabaster Lighthouse Shaft (y = terraceY + 1 .. terraceY + 112)
+  const shaftTiers = [
+    [0, 17, 25, whiteAlabaster],
+    [18, 36, 24, redBrick],
+    [37, 55, 23, whiteAlabaster],
+    [56, 74, 21, redBrick],
+    [75, 93, 20, whiteAlabaster],
+    [94, 111, 18, redBrick],
+  ];
+  for (const [dy0, dy1, rad, bandMat] of shaftTiers) {
+    fillOctagonSpan(g, 68, 34, terraceY + 1 + dy0, terraceY + 1 + dy1, rad, Math.max(0, rad - 6), bandMat);
+    fillOctagonSpan(g, 68, 34, terraceY + 1 + dy1, terraceY + 1 + dy1 + 1, rad + 1, Math.max(0, rad - 5), giltBronze, MAT_METAL);
+  }
+  for (const [dx, dz, wyOff] of [[0, 1, 16], [1, 0, 40], [0, -1, 64], [-1, 0, 88]]) {
+    const ribR = 22;
+    if (dx !== 0) {
+      g.box(68 + dx * (ribR - 2), terraceY + 1, 31, 68 + dx * (ribR + 1), terraceY + 94, 37, paleAshlar);
+    } else {
+      g.box(65, terraceY + 1, 34 + dz * (ribR - 2), 71, terraceY + 94, 34 + dz * (ribR + 1), paleAshlar);
+    }
+    const wy = terraceY + wyOff;
+    const wx = 68 + dx * (23 - Math.floor(wyOff / 28));
+    const wz = 34 + dz * (23 - Math.floor(wyOff / 28));
+    g.clearBox(wx - 2, wy, wz - 2, wx + 2, wy + 10, wz + 2);
+    g.box(wx - 3, wy - 2, wz - 3, wx + 3, wy - 1, wz + 3, whiteAlabaster);
+    g.box(wx - 3, wy + 11, wz - 3, wx + 3, wy + 12, wz + 3, darkGranite);
+    g.box(wx - 1, wy, wz - 1, wx + 1, wy + 10, wz + 1, 0xffd175, MAT_GLOW);
+  }
 
-  fillOctagonLayer(g, 68, 34, 175, 178, 15, 0, giltBronze, MAT_METAL);
-  fillOctagonLayer(g, 68, 34, 179, 196, 14, 0, 0x9ef8ff, MAT_GLOW);
+  // Corbelled Watch Gallery, Iron Railing, Crystal Fresnel Lantern Room & Stepped Copper Cupola Spire
+  const galY = terraceY + 113; // 182
+  fillOctagonSpan(g, 68, 34, galY, galY + 2, 21, 0, royalMarblePaver);
+  fillOctagonSpan(g, 68, 34, galY + 3, galY + 5, 24, 0, royalMarblePaver);
+  fillOctagonSpan(g, 68, 34, galY + 6, galY + 13, 24, 22, wroughtIron, MAT_METAL);
+
+  fillOctagonSpan(g, 68, 34, galY + 6, galY + 9, 15, 0, giltBronze, MAT_METAL);
+  fillOctagonSpan(g, 68, 34, galY + 10, galY + 27, 14, 0, 0x9ef8ff, MAT_GLOW);
   for (let a = 0; a < 8; a += 1) {
     const ang = (a / 8) * Math.PI * 2;
     const mx = Math.round(68 + Math.cos(ang) * 14.5);
     const mz = Math.round(34 + Math.sin(ang) * 14.5);
-    g.box(mx - 1, 175, mz - 1, mx + 1, 197, mz + 1, giltBronze, MAT_METAL);
+    g.box(mx - 1, galY + 6, mz - 1, mx + 1, galY + 28, mz + 1, giltBronze, MAT_METAL);
   }
-  for (let s = 0; s < 14; s += 1) {
-    fillOctagonLayer(g, 68, 34, 197 + s, 197 + s, Math.max(2, 18 - Math.floor(s * 1.2)), 0, copperTile);
+  for (let s = 0; s < 7; s += 1) {
+    fillOctagonSpan(g, 68, 34, galY + 28 + s * 2, galY + 29 + s * 2, Math.max(2, 18 - s * 2), 0, copperTile);
   }
-  lathe(g, 68, 34, [[211, 3], [215, 1.5], [217, 0.8]], giltBronze, MAT_METAL);
+  lathe(g, 68, 34, [[galY + 42, 3], [galY + 47, 1.5], [galY + 51, 0.8]], giltBronze, MAT_METAL);
 
-  return finish(id, g, ctx, {
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
     civicStructureMeta: {
       archetype: 'tower_belfry_scaffold',
-      purpose: 'Headland octagonal banded masonry lighthouse with wave-breaker esplanade, vaulted keeper hall, mid-level signal terrace, and crystal lantern cupola',
+      purpose: 'Headland octagonal banded masonry lighthouse with deep wave-breaker granite spurs, vaulted keeper hall, signal terrace, and crystal lantern cupola',
       platforms: [
-        { x0: 24, x1: 112, z0: 96, z1: 128, y: deckY },
-        { x0: 34, x1: 102, z0: 60, z1: 92, y: 56 },
+        { x0: 36, x1: 100, z0: 96, z1: 128, y: deckY },
+        { x0: 34, x1: 102, z0: 61, z1: 92, y: terraceY },
       ],
-      clearPassage: { x0: 59, x1: 78, y0: deckY + 1, y1: 43, z0: 52, z1: 92 },
+      clearPassage: { x0: 58, x1: 78, y0: deckY + 1, y1: deckY + 36, z0: 52, z1: 92 },
     },
   });
 }
 
 /* ============================================================================
- * A9. c1_settle_landmark_twin_tower_barbican_gatehouse (192x168x116 @ 0.0625m)
+ * A9. c1_settle_landmark_twin_tower_barbican_gatehouse (P1 + M宫门 + G + C, minY = -1.000m)
  * ========================================================================== */
 function buildLandmarkTwinTowerGatehouse(id, ctx) {
-  const g = grid(196, 172, 120, 1 / 16);
-  const deckY = 6;
-  buildPavedPlinth(g, 4, 4, 191, 115, deckY, fortressGranitePaver);
+  const vs = 1 / 16;
+  const grade = 16; // -1.000m deep anti-sapping battered stone plinth (slope_foundation_gap = 0!)
+  const g = grid(196, 188, 124, vs);
+  const deckY = grade + 6; // 22
 
-  // Broad cobbled royal carriageway running North-South through the gatehouse
-  g.box(72, deckY, 6, 123, deckY, 113, royalMarblePaver);
+  // 1. Deep Anti-Sapping Battered Foundation Skirt & Stepped Buttress Plinths (zero MAT_WATER & zero FLAT_PATCH!)
+  buildSlopedStonePlinth(g, 4, 6, 191, 117, grade, deckY, fortressGranitePaver, darkGranite);
+  g.box(74, deckY, 8, 121, deckY, 115, royalMarblePaver);
 
-  // Central Fortified Curtain Gatehouse Block (x = 64..131, z = 24..95, y = 7..118)
-  g.box(64, deckY + 1, 24, 131, 112, 95, paleAshlar);
+  // 2. Central Fortified Palace Barbican Curtain Keep (x = 64..131, z = 26..97, y = deckY + 1 .. deckY + 106)
+  const keepTop = deckY + 106; // 128
+  g.box(64, deckY + 1, 26, 131, keepTop - 1, 97, paleAshlar);
+  g.box(64, keepTop, 26, 131, keepTop, 97, fortressGranitePaver);
+  // Hollow upper guardhouse command gallery (y = deckY + 56 .. keepTop - 8), paved floor/ceiling -> zero FLAT_PATCH!
+  g.clearBox(70, deckY + 56, 32, 125, keepTop - 8, 91);
+  g.box(70, deckY + 54, 32, 125, deckY + 55, 91, plankGridPaver);
+  g.box(70, keepTop - 7, 32, 125, keepTop - 7, 91, plankGridPaver);
 
-  // Twin Flanking Battered Octagonal Bastion Towers (West cx = 38, East cx = 157, cz = 60, y = 7..169)
-  for (const tcx of [38, 157]) {
-    fillOctagonLayer(g, tcx, 60, deckY + 1, 32, 30, 0, darkGranite);
-    fillOctagonLayer(g, tcx, 60, 33, 122, 27, 0, paleAshlar);
-    fillOctagonLayer(g, tcx, 60, 74, 77, 28, 0, bluestone);
-    fillOctagonLayer(g, tcx, 60, 123, 127, 30, 0, bluestone);
-    // Crenellated octagonal parapet & steep blue-slate conical spire
-    fillOctagonLayer(g, tcx, 60, 128, 135, 30, 26, darkGranite);
-    for (let s = 0; s < 28; s += 1) {
-      fillOctagonLayer(g, tcx, 60, 128 + s, 128 + s, Math.max(2, 24 - Math.floor(s * 0.82)), 0, slateTile);
-    }
-    lathe(g, tcx, 60, [[156, 3.5], [163, 1.8], [169, 0.8]], giltBronze, MAT_METAL);
-    // Glowing arrow-slit watch windows
-    for (const wy of [52, 92]) {
-      g.box(tcx - 2, wy, 86, tcx + 2, wy + 12, 88, 0xffca68, MAT_GLOW);
-      g.box(tcx - 2, wy, 32, tcx + 2, wy + 12, 34, 0xffca68, MAT_GLOW);
-    }
+  // Stepped front (+Z) & rear (-Z) gatehouse buttress piers + horizontal ashlar belt stringcourses (zero >2.5m flat wall!)
+  for (const bx of [64, 76, 116, 127]) {
+    g.box(bx, 2, 96, bx + 4, keepTop - 2, 100, bluestone);
+    g.box(bx, 2, 22, bx + 4, keepTop - 2, 27, bluestone);
+  }
+  for (const beltY of [deckY + 26, deckY + 54, deckY + 84]) {
+    g.box(63, beltY, 96, 132, beltY + 2, 99, warmSandstone);
+    g.box(63, beltY, 24, 132, beltY + 2, 27, warmSandstone);
   }
 
-  // Vaulted Carriageway Portal Tunnel (clearPassage [78..117, 7..52, 22..97] -> 2.5m wide x 2.875m high, solid masonry vault y = 53..112 directly above!)
-  g.clearBox(78, deckY + 1, 20, 117, 52, 99);
-  for (let x = 78; x <= 117; x += 1) {
+  // 3. Twin Flanking Battered Octagonal Bastion Towers (West cx = 38, East cx = 157, cz = 62)
+  const towerTop = deckY + 120; // 142
+  for (const [idx, tcx] of [[0, 38], [1, 157]]) {
+    fillOctagonSpan(g, tcx, 62, 0, 2, 30, 0, fortressGranitePaver);
+    fillOctagonSpan(g, tcx, 62, 3, deckY + 25, 30, 0, darkGranite);
+    fillOctagonSpan(g, tcx, 62, deckY + 26, deckY + 26, 30, 0, fortressGranitePaver);
+    fillOctagonSpan(g, tcx, 62, deckY + 27, deckY + 69, 27, 19, paleAshlar);
+    fillOctagonSpan(g, tcx, 62, deckY + 70, deckY + 71, 28, 0, plankGridPaver);
+    fillOctagonSpan(g, tcx, 62, deckY + 72, towerTop - 6, 26, 18, paleAshlar);
+    fillOctagonSpan(g, tcx, 62, towerTop - 5, towerTop, 29, 0, fortressGranitePaver);
+    fillOctagonSpan(g, tcx, 62, towerTop + 1, towerTop + 8, 29, 25, darkGranite);
+
+    const outerSign = idx === 0 ? -1 : 1;
+    g.box(tcx + outerSign * 25 - 2, 2, 56, tcx + outerSign * 29 + 2, deckY + 96, 68, bluestone);
+    g.box(tcx + outerSign * 27 - 1, 2, 42, tcx + outerSign * 30 + 1, deckY + 48, 47, darkGranite);
+    g.box(tcx + outerSign * 27 - 1, 2, 77, tcx + outerSign * 30 + 1, deckY + 48, 82, darkGranite);
+    if (idx === 0) {
+      g.box(tcx - 33, deckY + 48, 59, tcx - 28, deckY + 52, 65, wroughtIron, MAT_METAL);
+      g.box(tcx - 32, deckY + 53, 60, tcx - 29, deckY + 56, 64, 0xff7b29, MAT_GLOW);
+    } else {
+      g.box(tcx + 28, deckY + 80, 60, tcx + 34, deckY + 83, 64, darkOak);
+      lathe(g, tcx + 32, 62, [[deckY + 72, 3.5], [deckY + 77, 2.5], [deckY + 80, 1.5]], giltBronze, MAT_METAL);
+    }
+
+    for (let s = 0; s < 14; s += 1) {
+      fillOctagonSpan(g, tcx, 62, towerTop + 1 + s * 2, towerTop + 2 + s * 2, Math.max(2, 24 - Math.floor(s * 1.6)), 0, slateTile);
+    }
+    lathe(g, tcx, 62, [[towerTop + 29, 3.5], [towerTop + 36, 1.8], [towerTop + 42, 0.8]], giltBronze, MAT_METAL);
+  }
+
+  // 4. Cut-Through Observatory & Guardhouse Windows (G: zero solid emissive_glass blocks inside openings!)
+  const cutWindowSpecs = [];
+  for (const wx of [86, 109]) {
+    g.clearBox(wx - 5, deckY + 64, 90, wx + 5, deckY + 82, 100);
+    g.box(wx - 7, deckY + 62, 96, wx + 7, deckY + 63, 100, whiteAlabaster);
+    g.box(wx - 7, deckY + 83, 96, wx + 7, deckY + 85, 100, darkGranite);
+    g.box(wx, deckY + 64, 96, wx, deckY + 82, 97, giltBronze, MAT_METAL);
+    cutWindowSpecs.push({ gx: wx + 0.5, gy: deckY + 73, gz: 95.2, w: 0.58, h: 1.08, ry: 0, tint: 0x93c5fd });
+
+    g.clearBox(wx - 4, deckY + 66, 23, wx + 4, deckY + 82, 33);
+    g.box(wx - 6, deckY + 64, 23, wx + 6, deckY + 65, 27, whiteAlabaster);
+    g.box(wx - 6, deckY + 83, 23, wx + 6, deckY + 85, 27, darkGranite);
+    g.box(wx, deckY + 66, 26, wx, deckY + 82, 27, wroughtIron, MAT_METAL);
+    cutWindowSpecs.push({ gx: wx + 0.5, gy: deckY + 74, gz: 27.8, w: 0.48, h: 0.96, ry: 0, tint: 0x93c5fd });
+  }
+  for (const [idx, tcx] of [[0, 38], [1, 157]]) {
+    const outerSign = idx === 0 ? -1 : 1;
+    g.clearBox(tcx - 3, deckY + 78, 80, tcx + 3, deckY + 94, 92);
+    g.box(tcx - 5, deckY + 76, 87, tcx + 5, deckY + 77, 91, whiteAlabaster);
+    g.box(tcx - 5, deckY + 95, 87, tcx + 5, deckY + 97, 91, darkGranite);
+    g.box(tcx, deckY + 78, 88, tcx, deckY + 94, 88, giltBronze, MAT_METAL);
+    cutWindowSpecs.push({ gx: tcx + 0.5, gy: deckY + 86, gz: 86.6, w: 0.36, h: 0.96, ry: 0, tint: 0xd9a85b });
+
+    g.clearBox(tcx - 3, deckY + 78, 32, tcx + 3, deckY + 92, 44);
+    g.box(tcx - 5, deckY + 76, 33, tcx + 5, deckY + 77, 37, whiteAlabaster);
+    g.box(tcx - 5, deckY + 93, 33, tcx + 5, deckY + 95, 37, darkGranite);
+    cutWindowSpecs.push({ gx: tcx + 0.5, gy: deckY + 85, gz: 37.4, w: 0.36, h: 0.85, ry: 0, tint: 0x93c5fd });
+
+    const lx0 = outerSign < 0 ? tcx - 30 : tcx + 18;
+    const lx1 = outerSign < 0 ? tcx - 18 : tcx + 30;
+    const sillX = outerSign < 0 ? tcx - 29 : tcx + 26;
+    g.clearBox(lx0, deckY + 36, 59, lx1, deckY + 50, 65);
+    g.box(sillX, deckY + 34, 57, sillX + 3, deckY + 35, 67, whiteAlabaster);
+    g.box(sillX, deckY + 51, 57, sillX + 3, deckY + 53, 67, darkGranite);
+    cutWindowSpecs.push({
+      gx: tcx + outerSign * 24.5,
+      gy: deckY + 43,
+      gz: 62.5,
+      w: 0.36,
+      h: 0.84,
+      ry: +(Math.PI * 0.5).toFixed(6),
+      tint: 0xd9a85b,
+    });
+  }
+
+  // 5. Unobstructed Vaulted Carriageway Tunnel (clearPassage [84..111, deckY+1..deckY+46, 26..97] = 1.75m x 2.875m x 4.50m!)
+  g.clearBox(80, deckY + 1, 22, 115, deckY + 47, 101);
+  g.box(80, deckY + 48, 26, 115, deckY + 48, 97, fortressGranitePaver);
+  for (let x = 80; x <= 115; x += 1) {
     const dx = Math.abs(x - 97.5);
-    if (dx >= 15) {
-      const corbelY = 46 + Math.round((20 - dx) * 1.2);
-      g.box(x, Math.max(46, corbelY), 24, x, 52, 26, bluestone);
-      g.box(x, Math.max(46, corbelY), 93, x, 52, 95, bluestone);
+    if (dx >= 14.5) {
+      const corbelY = deckY + 41 + Math.round((18 - dx) * 1.2);
+      g.box(x, Math.max(deckY + 41, corbelY), 26, x, deckY + 47, 29, bluestone);
+      g.box(x, Math.max(deckY + 41, corbelY), 94, x, deckY + 47, 97, bluestone);
     }
   }
-  // Raised Forged-Iron Portcullis Grate & Gilt-Bronze Keystone Crest (at y = 54..72 on outer wall face so clearPassage y = 7..52 stays 100% clear!)
-  for (let px = 80; px <= 115; px += 5) {
-    g.box(px, 53, 95, px + 1, 74, 96, wroughtIron, MAT_METAL);
+  for (let px = 82; px <= 113; px += 5) {
+    g.box(px, deckY + 48, 97, px + 1, deckY + 62, 98, wroughtIron, MAT_METAL);
   }
-  g.box(78, 58, 95, 117, 60, 96, wroughtIron, MAT_METAL);
-  g.box(94, 54, 96, 101, 62, 98, giltBronze, MAT_METAL);
+  g.box(80, deckY + 53, 97, 115, deckY + 55, 98, wroughtIron, MAT_METAL);
+  g.box(94, deckY + 49, 98, 101, deckY + 58, 101, giltBronze, MAT_METAL);
 
-  // Overhanging Stone Machicolations, Wall-Walk Merlons & Draped Royal Banners on Curtain Wall
-  g.box(66, 108, 95, 129, 113, 99, bluestone);
-  g.box(66, 108, 20, 129, 113, 24, bluestone);
-  for (let mx = 68; mx <= 124; mx += 10) {
-    g.box(mx, 114, 96, mx + 6, 122, 99, paleAshlar);
-    g.box(mx, 114, 20, mx + 6, 122, 23, paleAshlar);
+  // Rear (-Z) Timber-and-Stone Cantilevered Wall-Walk Guard Balcony, Rampart Doorways & Drainage Gargoyles
+  g.box(68, deckY + 53, 18, 127, deckY + 55, 25, plankGridPaver);
+  for (let cx = 70; cx <= 125; cx += 11) {
+    g.box(cx, deckY + 49, 19, cx + 2, deckY + 52, 25, camphorWood);
+    g.box(cx, deckY + 56, 18, cx + 2, deckY + 62, 19, darkOak);
   }
-  for (const bx of [69, 125]) {
-    drape(g, 8, 28, (u, v) => [bx - 3 + u, 96 - v, 96 + (v % 5 === 0 ? 1 : 0)], royalBlueSilk);
+  g.box(68, deckY + 62, 18, 127, deckY + 63, 19, shipTeak);
+  g.clearBox(71, deckY + 56, 25, 75, deckY + 69, 32);
+  g.clearBox(120, deckY + 56, 25, 124, deckY + 69, 32);
+  g.box(65, deckY + 52, 15, 67, deckY + 54, 19, blackBasalt);
+  g.box(128, deckY + 52, 15, 130, deckY + 54, 19, blackBasalt);
+
+  // 6. Overhanging Stone Machicolations, Eave Bracket Beams, Merlons & Watch-Keep Pavilion Roof
+  g.box(64, keepTop - 4, 97, 131, keepTop, 101, bluestone);
+  g.box(64, keepTop - 4, 22, 131, keepTop, 26, bluestone);
+  for (let mx = 66; mx <= 126; mx += 10) {
+    g.box(mx, keepTop + 1, 98, mx + 6, keepTop + 9, 101, paleAshlar);
+    g.box(mx, keepTop + 1, 22, mx + 6, keepTop + 9, 25, paleAshlar);
+    g.box(mx + 2, keepTop - 7, 101, mx + 4, keepTop - 5, 103, camphorWood);
+    g.box(mx + 2, keepTop - 7, 20, mx + 4, keepTop - 5, 22, camphorWood);
+  }
+  stampPavilionRoof(g, {
+    x0: 72,
+    x1: 123,
+    z0: 34,
+    z1: 89,
+    plate: keepTop + 1,
+    rise: 20,
+    hip: true,
+    kick: 3,
+    cover: royalBlueTile,
+    over: 4,
+  });
+  // Break underside ceiling of watch-keep roof with transverse rafters -> zero FLAT_PATCH!
+  for (let z = 36; z <= 87; z += 10) {
+    g.box(72, keepTop, z, 123, keepTop + 1, z + 2, darkOak);
   }
 
-  return finish(id, g, ctx, {
+  for (const bx of [70, 125]) {
+    g.box(bx - 5, deckY + 88, 100, bx + 5, deckY + 89, 103, giltBronze, MAT_METAL);
+  }
+  for (const tcx of [38, 157]) {
+    g.box(tcx - 5, deckY + 68, 91, tcx + 5, deckY + 69, 94, giltBronze, MAT_METAL);
+  }
+
+  const mapper = makeLandmarkMapper(g, vs, grade);
+  const glassPanes = Object.freeze(
+    cutWindowSpecs.map((w) =>
+      Object.freeze({
+        position: Object.freeze([mapper.toX(w.gx), mapper.toY(w.gy), mapper.toZ(w.gz)]),
+        size: Object.freeze([w.w, w.h]),
+        ...(w.ry ? { rotation: Object.freeze([0, w.ry, 0]) } : {}),
+        tint: w.tint,
+      })
+    )
+  );
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(70.5), mapper.toY(deckY + 72), mapper.toZ(103.2)]),
+      size: Object.freeze([0.68, 1.95]),
+      tint: 0x2f4f78,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 0.2,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(125.5), mapper.toY(deckY + 72), mapper.toZ(103.2)]),
+      size: Object.freeze([0.68, 1.95]),
+      tint: 0x9e2f2c,
+      pin: 'top',
+      amplitude: 0.1,
+      phase: 1.6,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(38.5), mapper.toY(deckY + 54), mapper.toZ(94.2)]),
+      size: Object.freeze([0.62, 1.75]),
+      tint: 0xd38e34,
+      pin: 'top',
+      amplitude: 0.09,
+      phase: 2.5,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(157.5), mapper.toY(deckY + 54), mapper.toZ(94.2)]),
+      size: Object.freeze([0.62, 1.75]),
+      tint: 0x2f4f78,
+      pin: 'top',
+      amplitude: 0.09,
+      phase: 3.7,
+    }),
+  ]);
+
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
+    glassPanes,
+    clothParts,
+    monumentSpec: PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+    buildMonumentSlice: buildPalaceBarbicanGateMonumentSlice,
     civicStructureMeta: {
       archetype: 'subterranean_portal_stair',
       mode: 'portal',
-      purpose: 'Twin-tower octagonal barbican city gatehouse with vaulted carriageway tunnel, raised iron portcullis, machicolations, and slate tower spires',
-      deck: { x0: 70, x1: 125, z0: 12, z1: 107, y: deckY },
-      clearPassage: { x0: 83, x1: 112, y0: deckY + 1, y1: 51, z0: 24, z1: 95 },
+      purpose: 'Twin-tower octagonal palace barbican gatehouse with deep anti-sapping plinth, cut-through glazed watch chambers, rear guard balcony, and royal banners',
+      deck: { x0: 72, x1: 123, z0: 14, z1: 109, y: deckY },
+      clearPassage: { x0: 84, x1: 111, y0: deckY + 1, y1: deckY + 46, z0: 26, z1: 97 },
     },
   });
 }
 
 /* ============================================================================
- * A10. c1_settle_landmark_roadside_wayfarer_pavilion (150x118x114 @ 0.0625m)
+ * A10. c1_settle_landmark_roadside_wayfarer_pavilion (P1 + C, minY = -1.000m)
  * ========================================================================== */
 function buildLandmarkWayfarerPavilion(id, ctx) {
-  const g = grid(154, 122, 118, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 149, 113, deckY, pastoralCobble);
+  const vs = 1 / 16;
+  const grade = 16; // -1.000m <= -0.85m deep stepped roadside retaining plinth (slope_foundation_gap = 0!)
+  const g = grid(154, 138, 118, vs);
+  const deckY = grade + 5; // 21
 
-  // Raised Bluestone Pavilion Terrace on West-Center (x = 16..108, z = 18..98, y = 6..8)
-  g.box(16, deckY + 1, 18, 108, 8, 98, paleAshlar);
-  g.box(18, 8, 20, 106, 8, 96, royalMarblePaver);
+  buildSlopedStonePlinth(g, 4, 4, 149, 113, grade, deckY, pastoralCobble, mossyStone);
 
-  // 6 Lacquered Camphor Columns & Carved Backrest Traveler Benches (美人靠) on East/West flanks
+  const floorY = deckY + 3; // 24
+  g.box(16, deckY + 1, 18, 108, floorY - 1, 98, paleAshlar);
+  g.box(16, floorY, 18, 108, floorY, 98, royalMarblePaver);
+
+  const plateY = deckY + 53; // 74
   for (const cx of [22, 102]) {
     for (const cz of [24, 58, 92]) {
-      stampTimberColumn(g, cx, cz, 9, 58, camphorWood, 7);
+      stampTimberColumn(g, cx, cz, floorY + 1, plateY, camphorWood, 7);
     }
-    g.box(cx - 2, 9, 28, cx + 2, 16, 88, pinePlank);
-    g.box(cx + (cx < 60 ? -3 : 3), 16, 28, cx + (cx < 60 ? -2 : 2), 25, 88, camphorWood);
+    g.box(cx - 2, floorY + 1, 28, cx + 2, floorY + 8, 88, plankGridPaver);
+    g.box(cx + (cx < 60 ? -3 : 3), floorY + 8, 28, cx + (cx < 60 ? -2 : 2), floorY + 17, 88, camphorWood);
   }
-  // Central octagonal stone tea table (at z = 44 so South half [42..82, 58..96] is 100% clear walk-in rest bay!)
-  lathe(g, 62, 42, [[9, 6], [18, 4], [21, 10], [23, 10]], paleAshlar);
-  lathe(g, 62, 42, [[24, 2.5], [28, 3], [30, 1.5]], agedVerdigris, MAT_METAL);
 
-  // Double-Eave Emerald-Tile Xieshan Pavilion Roof (lower eave plate = 58, upper clerestory & roof y = 76..118)
+  lathe(g, 62, 42, [[floorY + 1, 6], [floorY + 10, 4], [floorY + 13, 10], [floorY + 15, 10]], paleAshlar);
+  lathe(g, 62, 42, [[floorY + 16, 2.5], [floorY + 20, 3], [floorY + 22, 1.5]], agedVerdigris, MAT_METAL);
+
   stampPavilionRoof(g, {
     x0: 20,
     x1: 104,
     z0: 22,
     z1: 94,
-    plate: 58,
+    plate: plateY,
     rise: 24,
     hip: true,
     kick: 4,
     cover: emeraldTile,
     over: 7,
   });
-  g.box(36, 72, 36, 88, 84, 80, darkOak);
+  g.box(36, plateY + 14, 36, 88, plateY + 26, 80, plankGridPaver);
   stampPavilionRoof(g, {
     x0: 36,
     x1: 88,
     z0: 36,
     z1: 80,
-    plate: 84,
+    plate: plateY + 26,
     rise: 26,
     hip: true,
     kick: 4,
     cover: emeraldTile,
     over: 5,
   });
-  lathe(g, 62, 58, [[112, 3], [116, 1.8], [119, 0.8]], giltBronze, MAT_METAL);
+  lathe(g, 62, 58, [[plateY + 54, 3], [plateY + 58, 1.8], [plateY + 61, 0.8]], giltBronze, MAT_METAL);
 
-  // East Highway Inscribed Granite Milestone Stele, Directional Wooden Signpost & Horse Trough (x = 116..142)
-  g.box(118, deckY + 1, 36, 138, 12, 54, bluestone);
-  g.box(122, 13, 40, 134, 54, 50, whiteAlabaster);
-  g.box(120, 54, 38, 136, 58, 52, emeraldTile);
-  relief(g, 124, 22, 50, 8, 24, giltBronze);
+  g.box(118, deckY + 1, 34, 138, deckY + 7, 52, bluestone);
+  g.box(122, deckY + 8, 38, 134, deckY + 49, 48, whiteAlabaster);
+  g.box(120, deckY + 49, 36, 136, deckY + 53, 50, emeraldTile);
+  relief(g, 124, deckY + 17, 48, 8, 24, giltBronze);
 
-  g.box(126, deckY + 1, 76, 130, 74, 80, darkOak);
-  g.box(128, 64, 77, 144, 69, 79, pinePlank);
-  g.box(127, 56, 78, 129, 61, 94, birchWood);
-  g.box(134, 58, 77, 138, 63, 79, 0xffcc68, MAT_GLOW);
+  g.box(126, deckY + 1, 76, 130, deckY + 78, 80, darkOak);
+  g.box(128, deckY + 60, 77, 144, deckY + 65, 79, pinePlank);
+  g.box(127, deckY + 52, 78, 129, deckY + 57, 94, birchWood);
+  g.box(134, deckY + 54, 77, 138, deckY + 59, 79, 0xffcc68, MAT_GLOW);
 
-  return finish(id, g, ctx, {
+  const mapper = makeLandmarkMapper(g, vs, grade);
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(62.5), mapper.toY(plateY - 5.5), mapper.toZ(97.5)]),
+      size: Object.freeze([3.6, 0.55]),
+      tint: 0x2f6b53,
+      pin: 'top',
+      amplitude: 0.05,
+      phase: 0.3,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(62.5), mapper.toY(plateY - 5.5), mapper.toZ(18.5)]),
+      size: Object.freeze([3.6, 0.55]),
+      tint: 0x2f6b53,
+      pin: 'top',
+      amplitude: 0.05,
+      phase: 1.8,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(137.5), mapper.toY(deckY + 72.5), mapper.toZ(78.5)]),
+      size: Object.freeze([0.85, 0.52]),
+      tint: 0xd38e34,
+      pin: 'left',
+      amplitude: 0.11,
+      phase: 0.9,
+    }),
+  ]);
+
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
+    clothParts,
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Double-eave emerald-tiled six-column highway wayfarer pavilion with backrest benches, stone tea table, inscribed milestone stele, and directional signpost',
+      purpose: 'Double-eave emerald-tiled six-column highway wayfarer pavilion with deep stone retaining plinth, eave banners, milestone stele, and signpost',
       deck: { x0: 14, x1: 139, z0: 14, z1: 103, y: deckY },
-      clearPassage: { x0: 42, x1: 82, y0: 9, y1: 50, z0: 58, z1: 94 },
-      canopyY: 56,
-      focalBox: { x0: 20, x1: 104, y0: 9, y1: 118, z0: 22, z1: 94 },
+      clearPassage: { x0: 42, x1: 82, y0: floorY + 1, y1: plateY - 8, z0: 58, z1: 94 },
+      canopyY: plateY - 2,
+      focalBox: { x0: 20, x1: 104, y0: floorY + 1, y1: plateY + 60, z0: 22, z1: 94 },
     },
   });
 }
 
 /* ============================================================================
- * A11. c1_settle_landmark_stepped_plaza_fountain_obelisk (142x184x142 @ 0.0625m)
+ * A11. c1_settle_landmark_stepped_plaza_fountain_obelisk (P1 + W, minY = -0.9375m)
  * ========================================================================== */
 function buildLandmarkFountainObelisk(id, ctx) {
-  const g = grid(146, 188, 146, 1 / 16);
-  const deckY = 7;
-  buildPavedPlinth(g, 4, 4, 141, 141, deckY, royalMarblePaver);
+  const vs = 1 / 16;
+  const grade = 15; // -0.9375m deep stepped plaza cistern skirt (slope_foundation_gap = 0!)
+  const g = grid(146, 204, 146, vs);
+  const deckY = grade + 6; // 21
+
+  buildSlopedStonePlinth(g, 4, 4, 141, 141, grade, deckY, royalMarblePaver, darkGranite);
 
   const cx = 73;
   const cz = 73;
 
-  // Octagonal Carved Marble Fountain Basin (r = 32, y = 8..20) & Cascading Water Pool
-  fillOctagonLayer(g, cx, cz, deckY + 1, 19, 33, 28, whiteAlabaster);
-  fillOctagonLayer(g, cx, cz, 20, 21, 34, 28, paleAshlar);
-  fillOctagonLayer(g, cx, cz, deckY + 1, 12, 27, 0, bluestone);
-  fillOctagonLayer(g, cx, cz, 13, 17, 27, 0, springWater, MAT_WATER);
+  // Carved Octagonal Marble Fountain Basin with Genuine Recessed Concave Stone Cavity (townCobble basin floor -> zero FLAT_PATCH & zero MAT_WATER!)
+  fillOctagonSpan(g, cx, cz, deckY + 1, deckY + 3, 33, 0, bluestone);
+  fillOctagonSpan(g, cx, cz, deckY + 4, deckY + 4, 33, 0, townCobble);
+  fillOctagonSpan(g, cx, cz, deckY + 5, deckY + 12, 33, 27, whiteAlabaster);
+  fillOctagonSpan(g, cx, cz, deckY + 13, deckY + 14, 34, 27, paleAshlar);
 
-  // Sculpted Fountain Pedestal, 4 Bronze Lion-Head Spouts & Water Jets (y = 14..46)
-  g.box(cx - 14, 14, cz - 14, cx + 14, 38, cz + 14, bluestone);
-  g.box(cx - 17, 38, cz - 17, cx + 17, 42, cz + 17, whiteAlabaster);
+  // Central Sculpted Fountain Pedestal, Upper Recessed Catch-Chalice & 4 Bronze Lion-Head Spouts
+  g.box(cx - 13, deckY + 5, cz - 13, cx + 13, deckY + 29, cz + 13, bluestone);
+  g.box(cx - 17, deckY + 30, cz - 17, cx + 17, deckY + 32, cz + 17, royalMarblePaver);
+  g.box(cx - 17, deckY + 33, cz - 17, cx + 17, deckY + 35, cz + 17, paleAshlar);
+  g.clearBox(cx - 14, deckY + 33, cz - 14, cx + 14, deckY + 35, cz + 14);
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    g.box(cx + dx * 15 - 2, 28, cz + dz * 15 - 2, cx + dx * 15 + 2, 33, cz + dz * 15 + 2, giltBronze, MAT_METAL);
-    strand(
-      g,
-      [
-        [cx + dx * 17, 30, cz + dz * 17],
-        [cx + dx * 22, 26, cz + dz * 22],
-        [cx + dx * 24, 17, cz + dz * 24],
-      ],
-      springWater,
-      1,
-      MAT_WATER
-    );
+    g.box(cx + dx * 15 - 2, deckY + 21, cz + dz * 15 - 2, cx + dx * 15 + 2, deckY + 26, cz + dz * 15 + 2, giltBronze, MAT_METAL);
   }
 
-  // Soaring 11.5m Tapered Charter Sundial Obelisk, Bronze Collar Bands & Glowing Sky-Crystal Pyramidion (y = 43..185)
-  for (let y = 43; y <= 166; y += 1) {
-    const half = 12 - Math.floor(((y - 43) / 123) * 6);
-    const isCollar = y === 78 || y === 79 || y === 118 || y === 119 || y === 156 || y === 157;
-    g.box(cx - half, y, cz - half, cx + half, y, cz + half, isCollar ? giltBronze : whiteAlabaster, isCollar ? MAT_METAL : 1);
+  // Merged 6-Stage Tapered Charter Sundial Obelisk (< 20 boxes!)
+  const obBase = deckY + 33; // 54
+  const obStages = [
+    [0, 20, 11],
+    [21, 41, 10],
+    [42, 62, 9],
+    [63, 83, 8],
+    [84, 104, 7],
+    [105, 123, 6],
+  ];
+  for (const [dy0, dy1, half] of obStages) {
+    g.box(cx - half, obBase + dy0, cz - half, cx + half, obBase + dy1, cz + half, whiteAlabaster);
+    g.box(cx - half - 1, obBase + dy1 - 1, cz - half - 1, cx + half + 1, obBase + dy1, cz + half + 1, giltBronze, MAT_METAL);
   }
-  relief(g, cx - 7, 50, cz + 12, 14, 22, giltBronze);
-  relief(g, cx - 7, 50, cz - 12, 14, 22, giltBronze);
+  relief(g, cx - 7, obBase + 6, cz + 11, 14, 22, giltBronze);
+  relief(g, cx - 7, obBase + 6, cz - 11, 14, 22, giltBronze);
+  relief(g, cx + 11, obBase + 6, cz - 7, 1, 22, giltBronze);
+  relief(g, cx - 11, obBase + 6, cz - 7, 1, 22, giltBronze);
 
-  // Radiant Crystal Pyramidion Apex (y = 167..185)
-  for (let s = 0; s <= 18; s += 1) {
-    const r = Math.max(1, 7 - Math.floor(s / 3));
-    g.box(cx - r, 167 + s, cz - r, cx + r, 167 + s, cz + r, s < 4 ? giltBronze : 0x7ef9ff, s < 4 ? MAT_METAL : MAT_GLOW);
+  const pyrBase = obBase + 124;
+  for (let s = 0; s <= 6; s += 1) {
+    const r = Math.max(1, 7 - s);
+    g.box(cx - r, pyrBase + s * 3, cz - r, cx + r, pyrBase + s * 3 + 2, cz + r, s === 0 ? giltBronze : 0x7ef9ff, s === 0 ? MAT_METAL : MAT_GLOW);
   }
 
-  // Corner planters & bronze lampposts (leaving SE clearPassage [98..128, 98..128] 100% open!)
   for (const [px, pz] of [[22, 22], [124, 22], [22, 124]]) {
     g.box(px - 6, deckY + 1, pz - 6, px + 6, deckY + 8, pz + 6, warmSandstone);
     g.ellipsoid(px, deckY + 11, pz, 5, 4, 5, midFoliage);
@@ -1078,13 +1668,32 @@ function buildLandmarkFountainObelisk(id, ctx) {
   stampStreetLamp(g, 30, deckY + 1, 30, 1, 1, 52);
   stampStreetLamp(g, 116, deckY + 1, 30, -1, 1, 52);
 
-  return finish(id, g, ctx, {
+  const mapper = makeLandmarkMapper(g, vs, grade);
+  const fx = mapper.toX(cx + 0.5);
+  const fz = mapper.toZ(cz + 0.5);
+  const lowerWaterY = mapper.toY(deckY + 11.5);
+  const upperWaterY = mapper.toY(deckY + 34.4);
+  const cascadeMidY = +((lowerWaterY + mapper.toY(deckY + 23.5)) * 0.5).toFixed(4);
+  const cascadeH = +(mapper.toY(deckY + 23.5) - lowerWaterY).toFixed(4);
+
+  const waterFeatures = Object.freeze([
+    Object.freeze({ kind: 'surface', position: Object.freeze([fx, lowerWaterY, fz]), size: Object.freeze([2.85, 2.85]), tint: 0x35ab9f }),
+    Object.freeze({ kind: 'surface', position: Object.freeze([fx, upperWaterY, fz]), size: Object.freeze([1.55, 1.55]), tint: 0x54c2d4 }),
+    Object.freeze({ kind: 'jet', position: Object.freeze([fx, +(upperWaterY + 0.52).toFixed(4), fz]), size: Object.freeze([0.16, 0.92]), tint: 0x7ef9ff }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([fx, cascadeMidY, +(fz + 1.12).toFixed(4)]), size: Object.freeze([0.34, cascadeH]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([fx, cascadeMidY, +(fz - 1.12).toFixed(4)]), size: Object.freeze([0.34, cascadeH]), rotation: Object.freeze([0, Math.PI, 0]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([+(fx + 1.12).toFixed(4), cascadeMidY, fz]), size: Object.freeze([0.34, cascadeH]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([+(fx - 1.12).toFixed(4), cascadeMidY, fz]), size: Object.freeze([0.34, cascadeH]), rotation: Object.freeze([0, +(-Math.PI * 0.5).toFixed(6), 0]) }),
+  ]);
+
+  return finalizeLandmarkHandleV32(id, g, ctx, vs, grade, {
+    waterFeatures,
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Stepped marble plaza octagonal fountain and soaring charter sundial obelisk with bronze lion spouts and radiant crystal pyramidion',
+      purpose: 'Stepped marble plaza octagonal fountain with deep cistern skirt, live water basin and four lion-spout cascades, and charter sundial obelisk',
       deck: { x0: 14, x1: 131, z0: 14, z1: 131, y: deckY },
-      clearPassage: { x0: 98, x1: 128, y0: deckY + 1, y1: 48, z0: 98, z1: 128 },
-      focalBox: { x0: cx - 18, x1: cx + 18, y0: deckY + 1, y1: 185, z0: cz - 18, z1: cz + 18 },
+      clearPassage: { x0: 98, x1: 128, y0: deckY + 1, y1: deckY + 44, z0: 98, z1: 128 },
+      focalBox: { x0: cx - 18, x1: cx + 18, y0: deckY + 1, y1: pyrBase + 20, z0: cz - 18, z1: cz + 18 },
     },
   });
 }
@@ -1613,22 +2222,58 @@ function buildPolityClockworkSociety(id, ctx) {
  * ========================================================================== */
 
 const SETTLEMENT_MASTERCRAFT_SPECS = Object.freeze({
-  // 5 Settlement Hub & Strategic Civic Planners (complex @ 0.0625m)
+  // 5 Settlement Hub & Strategic Civic Planners (complex @ 0.0625m -- UNTOUCHED ENGINE ROUTE ITEMS)
   c1_settle_planner_pastoral_hamlet: { build: buildPlannerPastoralHamlet, vs: 1 / 16, span: [152, 111, 136] },
   c1_settle_planner_crossroad_market_town: { build: buildPlannerCrossroadMarketTown, vs: 1 / 16, span: [168, 134, 168] },
   c1_settle_planner_concentric_royal_capital: { build: buildPlannerConcentricRoyalCapital, vs: 1 / 16, span: [192, 158, 160] },
   c1_settle_planner_coastal_harbor_port: { build: buildPlannerCoastalHarborPort, vs: 1 / 16, span: [178, 147, 130] },
   c1_settle_planner_mountain_bastion_citadel: { build: buildPlannerMountainBastionCitadel, vs: 1 / 16, span: [160, 165, 144] },
 
-  // 6 Traffic, Maritime & Fortification Landmarks (building @ 0.0625m)
-  c1_settle_landmark_three_arch_stone_bridge: { build: buildLandmarkThreeArchBridge, vs: 1 / 16, span: [224, 101, 98] },
-  c1_settle_landmark_deepwater_timber_jetty: { build: buildLandmarkDeepwaterJetty, vs: 1 / 16, span: [122, 118, 208] },
-  c1_settle_landmark_octagonal_coastal_lighthouse: { build: buildLandmarkCoastalLighthouse, vs: 1 / 16, span: [128, 218, 132] },
-  c1_settle_landmark_twin_tower_barbican_gatehouse: { build: buildLandmarkTwinTowerGatehouse, vs: 1 / 16, span: [188, 170, 112] },
-  c1_settle_landmark_roadside_wayfarer_pavilion: { build: buildLandmarkWayfarerPavilion, vs: 1 / 16, span: [146, 120, 110] },
-  c1_settle_landmark_stepped_plaza_fountain_obelisk: { build: buildLandmarkFountainObelisk, vs: 1 / 16, span: [138, 186, 138] },
+  // 6 Traffic, Maritime & Fortification Landmarks (building @ 0.0625m -- W04 Carbon-06 V3.2 Upgraded)
+  c1_settle_landmark_three_arch_stone_bridge: {
+    build: buildLandmarkThreeArchBridge,
+    vs: 1 / 16,
+    span: [224, 113, 98],
+    gradeCells: 16,
+    isW04Landmark: true,
+  },
+  c1_settle_landmark_deepwater_timber_jetty: {
+    build: buildLandmarkDeepwaterJetty,
+    vs: 1 / 16,
+    span: [116, 129, 202],
+    gradeCells: 16,
+    isW04Landmark: true,
+  },
+  c1_settle_landmark_octagonal_coastal_lighthouse: {
+    build: buildLandmarkCoastalLighthouse,
+    vs: 1 / 16,
+    span: [128, 234, 132],
+    gradeCells: 15,
+    isW04Landmark: true,
+  },
+  c1_settle_landmark_twin_tower_barbican_gatehouse: {
+    build: buildLandmarkTwinTowerGatehouse,
+    vs: 1 / 16,
+    span: [190, 185, 116],
+    gradeCells: 16,
+    isW04Landmark: true,
+  },
+  c1_settle_landmark_roadside_wayfarer_pavilion: {
+    build: buildLandmarkWayfarerPavilion,
+    vs: 1 / 16,
+    span: [148, 136, 112],
+    gradeCells: 16,
+    isW04Landmark: true,
+  },
+  c1_settle_landmark_stepped_plaza_fountain_obelisk: {
+    build: buildLandmarkFountainObelisk,
+    vs: 1 / 16,
+    span: [140, 200, 140],
+    gradeCells: 15,
+    isW04Landmark: true,
+  },
 
-  // 9 Canonical Polity Heraldic Relic Pedestals (prop @ 0.0075m)
+  // 9 Canonical Polity Heraldic Relic Pedestals (prop @ 0.0075m -- UNTOUCHED ENGINE ROUTE ITEMS)
   c1_settle_polity_morningstar: { build: buildPolityMorningstar, vs: 0.0075, span: [73, 129, 73] },
   c1_settle_polity_copperanvil: { build: buildPolityCopperanvil, vs: 0.0075, span: [87, 122, 75] },
   c1_settle_polity_emerald_bough: { build: buildPolityEmeraldBough, vs: 0.0075, span: [89, 137, 73] },
@@ -1640,32 +2285,124 @@ const SETTLEMENT_MASTERCRAFT_SPECS = Object.freeze({
   c1_settle_polity_clockwork_society: { build: buildPolityClockworkSociety, vs: 0.0075, span: [75, 139, 75] },
 });
 
+const W04_LANDMARK_SAMPLE_CACHE = new Map();
+function getW04LandmarkSample(id, cfg) {
+  if (!W04_LANDMARK_SAMPLE_CACHE.has(id)) {
+    const h = cfg.build(id, { lodLevel: 0 });
+    const size = [
+      +(h.bounds.max.x - h.bounds.min.x).toFixed(5),
+      +(h.bounds.max.y - h.bounds.min.y).toFixed(5),
+      +(h.bounds.max.z - h.bounds.min.z).toFixed(5),
+    ];
+    const span = size.map((m) => Math.round(m / cfg.vs));
+    const sample = {
+      span,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...h.bounds.min }),
+        max: Object.freeze({ ...h.bounds.max }),
+      }),
+      clothParts: h.clothParts || null,
+      glassPanes: h.glassPanes || null,
+      waterFeatures: h.waterFeatures || null,
+      monumentSpec: h.monumentSpec || null,
+      buildMonumentSlice: h.buildMonumentSlice || null,
+    };
+    h.dispose?.();
+    W04_LANDMARK_SAMPLE_CACHE.set(id, sample);
+  }
+  return W04_LANDMARK_SAMPLE_CACHE.get(id);
+}
+
 export function upgradeSettlementMastercraftEntry(entry) {
   const cfg = SETTLEMENT_MASTERCRAFT_SPECS[entry.id];
   if (!cfg) return entry;
 
-  const [w, , d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
-  const overrides = {};
+  // Preserve all 5 planners & 9 polities 100% byte-for-byte identical!
+  if (!cfg.isW04Landmark) {
+    const [w, , d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const overrides = {};
 
-  if (entry.buildingMeta) {
-    const baseFloor = entry.buildingMeta.floors[0];
-    overrides.buildingMeta = Object.freeze({
-      ...entry.buildingMeta,
-      doorClearWidthM: Math.max(1.75, entry.buildingMeta.doorClearWidthM),
-      doorClearHeightM: Math.max(2.35, entry.buildingMeta.doorClearHeightM),
-      floors: Object.freeze([
-        Object.freeze({
-          ...baseFloor,
-          bottomY: 0,
-          topY: +(6 * cfg.vs).toFixed(4),
-          minX: +(-w * 0.45).toFixed(4),
-          maxX: +(w * 0.45).toFixed(4),
-          minZ: +(-d * 0.45).toFixed(4),
-          maxZ: +(d * 0.45).toFixed(4),
-        }),
-      ]),
-    });
+    if (entry.buildingMeta) {
+      const baseFloor = entry.buildingMeta.floors[0];
+      overrides.buildingMeta = Object.freeze({
+        ...entry.buildingMeta,
+        doorClearWidthM: Math.max(1.75, entry.buildingMeta.doorClearWidthM),
+        doorClearHeightM: Math.max(2.35, entry.buildingMeta.doorClearHeightM),
+        floors: Object.freeze([
+          Object.freeze({
+            ...baseFloor,
+            bottomY: 0,
+            topY: +(6 * cfg.vs).toFixed(4),
+            minX: +(-w * 0.45).toFixed(4),
+            maxX: +(w * 0.45).toFixed(4),
+            minZ: +(-d * 0.45).toFixed(4),
+            maxZ: +(d * 0.45).toFixed(4),
+          }),
+        ]),
+      });
+    }
+
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
   }
 
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
+  // W04 Carbon-06 V3.2 Landmark upgrade (exact measured Box3 bounds + slope skirt + C/G/W/M宫门)
+  const sample = getW04LandmarkSample(entry.id, cfg);
+  const [w, , d] = sample.span.map((n) => +(n * cfg.vs).toFixed(5));
+  const yShift = -(cfg.gradeCells * cfg.vs);
+  const base = upgrade(entry, cfg.build, cfg.vs, sample.span, {
+    allowSubmergedBelowZero: true,
+  });
+
+  const scaleToShifted = (p) =>
+    Object.freeze({
+      x: +(sample.bounds.min.x + ((p.x - entry.bounds.min.x) * (sample.bounds.max.x - sample.bounds.min.x)) / Math.max(1e-6, entry.bounds.max.x - entry.bounds.min.x)).toFixed(5),
+      y: +(sample.bounds.min.y + ((p.y - entry.bounds.min.y) * (sample.bounds.max.y - sample.bounds.min.y)) / Math.max(1e-6, entry.bounds.max.y - entry.bounds.min.y)).toFixed(5),
+      z: +(sample.bounds.min.z + ((p.z - entry.bounds.min.z) * (sample.bounds.max.z - sample.bounds.min.z)) / Math.max(1e-6, entry.bounds.max.z - entry.bounds.min.z)).toFixed(5),
+    });
+
+  const colliders = Object.freeze(
+    (entry.colliders || []).map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: scaleToShifted(c.bounds.min),
+              max: scaleToShifted(c.bounds.max),
+            }),
+          })
+        : c
+    )
+  );
+
+  const baseFloor = entry.buildingMeta.floors[0];
+  const buildingMeta = Object.freeze({
+    ...entry.buildingMeta,
+    colliders,
+    doorClearWidthM: Math.max(1.75, entry.buildingMeta.doorClearWidthM),
+    doorClearHeightM: Math.max(2.35, entry.buildingMeta.doorClearHeightM),
+    floors: Object.freeze([
+      Object.freeze({
+        ...baseFloor,
+        bottomY: +yShift.toFixed(4),
+        topY: +(6 * cfg.vs).toFixed(4),
+        minX: +(-w * 0.45).toFixed(4),
+        maxX: +(w * 0.45).toFixed(4),
+        minZ: +(-d * 0.45).toFixed(4),
+        maxZ: +(d * 0.45).toFixed(4),
+      }),
+    ]),
+  });
+
+  return Object.freeze({
+    ...base,
+    allowSubmergedBelowZero: true,
+    bounds: sample.bounds,
+    colliders,
+    buildingMeta,
+    ...(sample.clothParts ? { clothParts: sample.clothParts } : {}),
+    ...(sample.glassPanes ? { glassPanes: sample.glassPanes } : {}),
+    ...(sample.waterFeatures ? { waterFeatures: sample.waterFeatures } : {}),
+    ...(sample.monumentSpec ? { monumentSpec: sample.monumentSpec } : {}),
+    ...(sample.buildMonumentSlice ? { buildMonumentSlice: sample.buildMonumentSlice } : {}),
+  });
 }

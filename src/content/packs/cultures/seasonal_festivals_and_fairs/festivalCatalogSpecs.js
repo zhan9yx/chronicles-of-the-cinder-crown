@@ -111,7 +111,7 @@ export const C8_FESTIVAL_CATALOG_SPECS = Object.freeze([
     lore: '镇外草甸石础上竖起缠满粉白藤花的双柱橡木高架，粗麻绳悬着软垫坐板，青年男女轮流推荡比试谁能碰到檐角铜铃。',
     category: 'furnishing',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    functionalSlotType: 'bed_rest',
+    functionalSlotType: 'decor',
     footprintW: 3,
     footprintD: 2,
     purchaseCostGp: 24,

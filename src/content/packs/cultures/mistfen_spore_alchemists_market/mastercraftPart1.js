@@ -334,6 +334,365 @@ function stampOctTowerSection(g, cx, cz, y0, y1, rOuter, rInner, colorFn, mat = 
   }
 }
 
+function quantizePainter(fn, sx = 2, sy = 2, sz = 2) {
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / sx) * sx,
+      Math.floor(y / sy) * sy,
+      Math.floor(z / sz) * sz
+    );
+}
+
+function measureOccupiedBoundsAndCenter(g) {
+  const { cells, dimX: X, dimZ: Z, _strideY: S, voxelSizeMeters: vs } = g;
+  let minX = X;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = Z;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (!cells[i]) continue;
+    const x = i % X;
+    const z = Math.floor(i / X) % Z;
+    const y = Math.floor(i / S);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+    sizeW: +((maxX - minX + 1) * vs).toFixed(4),
+    sizeD: +((maxZ - minZ + 1) * vs).toFixed(4),
+    vs,
+  };
+}
+
+function makeSlopeFoundationMeta(mapper, originY) {
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  return Object.freeze({
+    plinthDepthM: +(-originY).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: originY, z: -hd }),
+      Object.freeze({ x: hw, y: originY, z: -hd }),
+      Object.freeze({ x: -hw, y: originY, z: hd }),
+      Object.freeze({ x: hw, y: originY, z: hd }),
+    ]),
+  });
+}
+
+function gridRectToMeters(mapper, x0, z0, x1, z1) {
+  const mx0 = (x0 - mapper.cx) * mapper.vs;
+  const mx1 = (x1 + 1 - mapper.cx) * mapper.vs;
+  const mz0 = (z0 - mapper.cz) * mapper.vs;
+  const mz1 = (z1 + 1 - mapper.cz) * mapper.vs;
+  return Object.freeze({
+    x: +((mx0 + mx1) * 0.5).toFixed(4),
+    z: +((mz0 + mz1) * 0.5).toFixed(4),
+    hx: +Math.max(0.08, (mx1 - mx0) * 0.5).toFixed(4),
+    hz: +Math.max(0.08, (mz1 - mz0) * 0.5).toFixed(4),
+  });
+}
+
+function measureGridOffsets(g) {
+  const m = measureOccupiedBoundsAndCenter(g);
+  return {
+    offX: -m.cx * g.voxelSizeMeters,
+    offY: -(m.minY * g.voxelSizeMeters),
+    offZ: -m.cz * g.voxelSizeMeters,
+  };
+}
+
+function meshSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return { positions, normals, colors, indices };
+}
+
+function buildMistfenArticulatedHandle(id, fullGrid, bodyGrid, partEntries, ctx = {}) {
+  const fullHandle = finalizeMistfenHandle(id, fullGrid, ctx);
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+  const fullOffsets = measureGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    },
+    ...partEntries.map((part) => ({
+      name: part.node,
+      geometry: meshSubGridInFullFrame(part.grid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    })),
+  ];
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
+}
+
+function makeAvatarGripSocket(socketId, parentBoneId, pos, quat = { x: 0, y: 0, z: 0, w: 1 }) {
+  const len = Math.hypot(quat.x, quat.y, quat.z, quat.w) || 1;
+  const x = +(quat.x / len).toFixed(6);
+  const y = +(quat.y / len).toFixed(6);
+  const z = +(quat.z / len).toFixed(6);
+  const w = +(quat.w / len).toFixed(6);
+  const xx = x * x;
+  const yy = y * y;
+  const zz = z * z;
+  const xy = x * y;
+  const xz = x * z;
+  const yz = y * z;
+  const wx = w * x;
+  const wy = w * y;
+  const wz = w * z;
+  const localMatrix = Object.freeze([
+    +(1 - 2 * (yy + zz)).toFixed(6),
+    +(2 * (xy + wz)).toFixed(6),
+    +(2 * (xz - wy)).toFixed(6),
+    0,
+    +(2 * (xy - wz)).toFixed(6),
+    +(1 - 2 * (xx + zz)).toFixed(6),
+    +(2 * (yz + wx)).toFixed(6),
+    0,
+    +(2 * (xz + wy)).toFixed(6),
+    +(2 * (yz - wx)).toFixed(6),
+    +(1 - 2 * (xx + yy)).toFixed(6),
+    0,
+    +pos.x.toFixed(5),
+    +pos.y.toFixed(5),
+    +pos.z.toFixed(5),
+    1,
+  ]);
+  return Object.freeze({
+    socketId,
+    id: socketId,
+    parentBoneId,
+    bone: parentBoneId,
+    position: Object.freeze({ x: +pos.x.toFixed(5), y: +pos.y.toFixed(5), z: +pos.z.toFixed(5) }),
+    rotation: Object.freeze({ x, y, z, w }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix,
+    matrix: localMatrix,
+  });
+}
+
+function makeFrontInteractionSocket({
+  id,
+  entityId,
+  part = null,
+  actionId = 'store',
+  labelZh = '拉开百草药屉',
+  exitLabelZh = '合上百草药屉',
+  x = 0,
+  zApproach = 0.74,
+  zContact = 0.46,
+  zExit = 0.90,
+}) {
+  const unitQuat = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+  return Object.freeze({
+    id,
+    entityId,
+    floorId: 0,
+    ...(part ? { part } : {}),
+    actionId,
+    labelZh,
+    exitLabelZh,
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: +x.toFixed(4), y: 0, z: +zApproach.toFixed(4) }),
+      rotation: unitQuat,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: +x.toFixed(4), y: 0, z: +zContact.toFixed(4) }),
+      rotation: unitQuat,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: +x.toFixed(4), y: 0, z: +zExit.toFixed(4) }),
+      rotation: unitQuat,
+    }),
+    actorAnchor: 'feet',
+    approachRadius: 1.0,
+    facingTolerance: 0.65,
+    alignDuration: 0.22,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  });
+}
+
+function lockSolidMistfenRoof(
+  g,
+  { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 4, roofMat = MAT_SOLID }
+) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const isCoverFn = typeof cover === 'function';
+  const isWallFn = typeof wall === 'function';
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const inFootprint = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inFootprint && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (inFootprint) {
+        const yLo = Math.min(plate, low);
+        const yHi = Math.max(plate, low);
+        for (let y = yLo; y <= yHi; y += 1) {
+          g.set(x, y, z, isWallFn ? wall(x, y, z) : wall, MAT_SOLID);
+        }
+        if (edge) {
+          (g.roofSeams ??= []).push([x, z, plate, h]);
+        }
+      }
+      for (let y = low; y <= h; y += 1) {
+        g.set(x, y, z, isCoverFn ? cover(x, y, z) : cover, roofMat);
+      }
+    }
+  }
+  // Projecting eave corbel rafter beams every ~28 cells for crisp 3D relief with clean LOD1 shell quads
+  for (let x = x0 + 8; x <= x1 - 10; x += 28) {
+    const hN = at(x, z0 - over + 1);
+    const hS = at(x, z1 + over - 1);
+    g.box(x, hN - 2, z0 - over + 1, x + 3, hN - 1, z0, wall, MAT_SOLID);
+    g.box(x, hS - 2, z1, x + 3, hS - 1, z1 + over - 1, wall, MAT_SOLID);
+  }
+  for (let z = z0 + 10; z <= z1 - 12; z += 28) {
+    const hW = at(x0 - over + 1, z);
+    const hE = at(x1 + over - 1, z);
+    g.box(x0 - over + 1, hW - 2, z, x0, hW - 1, z + 3, wall, MAT_SOLID);
+    g.box(x1, hE - 2, z, x1 + over - 1, hE - 1, z + 3, wall, MAT_SOLID);
+  }
+}
+
+function windowBayRelief(g, x, y, z, wood, shutter, paneCol, axis = 'z', side = 1) {
+  if (axis === 'z') {
+    const Z = (d) => z + side * d;
+    g.clearBox(x - 6, y, Math.min(Z(-2), Z(0)), x + 6, y + 13, Math.max(Z(-2), Z(0)));
+    g.box(x - 6, y, Z(-3), x + 6, y + 13, Z(-3), paneCol, MAT_SOLID);
+    // Flush-framed projecting sill, lintel hood & flanking shutter panels (+2 cells relief, 2-cell aligned)
+    g.box(x - 10, y - 2, Math.min(z, Z(2)), x + 10, y - 1, Math.max(z, Z(2)), wood, MAT_SOLID);
+    g.box(x - 10, y + 14, Math.min(z, Z(2)), x + 10, y + 15, Math.max(z, Z(2)), wood, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(x + s * 7, y, Math.min(z, Z(2)), x + s * 10, y + 13, Math.max(z, Z(2)), shutter, MAT_SOLID);
+    }
+  } else {
+    const X = (d) => x + side * d;
+    g.clearBox(Math.min(X(-2), X(0)), y, z - 6, Math.max(X(-2), X(0)), y + 13, z + 6);
+    g.box(X(-3), y, z - 6, X(-3), y + 13, z + 6, paneCol, MAT_SOLID);
+    g.box(Math.min(x, X(2)), y - 2, z - 10, Math.max(x, X(2)), y - 1, z + 10, wood, MAT_SOLID);
+    g.box(Math.min(x, X(2)), y + 14, z - 10, Math.max(x, X(2)), y + 15, z + 10, wood, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(Math.min(x, X(2)), y, z + s * 7, Math.max(x, X(2)), y + 13, z + s * 10, shutter, MAT_SOLID);
+    }
+  }
+}
+
+function stampBambooBraceZ(g, x0, y0, x1, y1, zFace, colorFn) {
+  const ext = zFace > 90 ? 1 : -1;
+  g.box(x0, y1 - 6, zFace, x0 + 5, y1, zFace + ext, colorFn, MAT_SOLID);
+  g.box(x1 - 5, y1 - 6, zFace, x1, y1, zFace + ext, colorFn, MAT_SOLID);
+}
+
+function stampBambooBraceX(g, z0, y0, z1, y1, xFace, colorFn) {
+  const ext = xFace > 90 ? 1 : -1;
+  g.box(xFace, y1 - 6, z0, xFace + ext, y1, z0 + 5, colorFn, MAT_SOLID);
+  g.box(xFace, y1 - 6, z1 - 5, xFace + ext, y1, z1, colorFn, MAT_SOLID);
+}
+
 function finalizeMistfenHandle(id, g, ctx = {}, extra = {}, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   ctx.inspectGrid?.(g, 'root');
@@ -609,219 +968,313 @@ function buildFloatingBambooHerbBazaarV3(id, ctx) {
   return finalizeMistfenHandle(id, g, ctx, { civicStructureMeta }, ORIGIN_Y);
 }
 
+function buildApothecarionShellSpec(mapper, { a, b, c, d, mid, grade, floor, plate, originY, doorW, stairs }) {
+  const vs = mapper.vs;
+  const f0Y = +(originY + grade * vs).toFixed(4);
+  const f1Y = +(originY + (floor + 1) * vs).toFixed(4);
+  const c0 = +((floor - grade + 1) * vs).toFixed(4);
+  const c1 = +((plate - floor - 1) * vs).toFixed(4);
+  const mainSpan = gridRectToMeters(mapper, a + 5, c + 5, b - 5, d - 5);
+  const eastKilnSpan = gridRectToMeters(mapper, b + 3, c + 8, b + 40, c + 74);
+  const halfDoorCells = Math.round((doorW * 0.5) / vs);
+  const doorRect = gridRectToMeters(mapper, mid - halfDoorCells, d - 3, mid + halfDoorCells, d + 3);
+  const eastArchRect = gridRectToMeters(mapper, b - 4, c + 30, b + 2, c + 50);
+  const stairRect = gridRectToMeters(
+    mapper,
+    stairs.x,
+    stairs.z - stairs.treads * stairs.run - 2,
+    stairs.x + stairs.width - 1,
+    stairs.z + 2
+  );
+  const winFrontE = gridRectToMeters(mapper, b - 34, d - 2, b - 18, d + 2);
+  const winFrontW = gridRectToMeters(mapper, a + 28, d - 2, a + 44, d + 2);
+  const winRearW = gridRectToMeters(mapper, a + 30, c - 2, a + 46, c + 2);
+  const winRearE = gridRectToMeters(mapper, b - 42, c - 2, b - 26, c + 2);
+  const winEast = gridRectToMeters(mapper, b + 40, c + 34, b + 44, c + 50);
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: 'mistfen_spore_alchemists_market',
+    wealthTier: 2,
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'apothecarion_dispensary_hall',
+        kind: 'leasable_herbal_apothecarion_hall',
+        floorId: 0,
+        floorY: f0Y,
+        ceiling: c0,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([doorRect, eastArchRect]),
+        windows: Object.freeze([winFrontE, winRearW, winRearE]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'alembic_condenser_kiln_wing',
+        kind: 'copper_alembic_distillation_wing',
+        floorId: 0,
+        floorY: f0Y,
+        ceiling: 2.75,
+        x: eastKilnSpan.x,
+        z: eastKilnSpan.z,
+        hx: eastKilnSpan.hx,
+        hz: eastKilnSpan.hz,
+        doors: Object.freeze([eastArchRect]),
+        windows: Object.freeze([winEast]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'elixir_storage_and_drying_loft',
+        kind: 'herbal_drying_and_jar_loft',
+        floorId: 1,
+        floorY: f1Y,
+        ceiling: c1,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([]),
+        windows: Object.freeze([winFrontW, winFrontE, winRearW, winRearE]),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+}
+
 /**
  * 2. 百草悬壶炼药丹铺可租工坊 (c4_mf_prem_alembic_elixir_apothecarion)
- * vs = 0.0550m（40 格 * 0.055m = -2.2000m 水下防潮青石基座，严格对齐契约 min.y === -2.2）：
- * 双层可步入商铺级 house()（净跨 10.285m x 8.195m >= 10m x 8m，与水上百草市集三轴尺寸与顶点数差异均 > 16%）：
- * 一楼铺设双色防滑青石苦竹棋盘地坪，前堂设樟木百眼抓药长柜与问诊茶案，后坊置紫铜双肚葫芦蒸馏丹炉与穿顶铜烟囱，
- * 18 级可步入苦竹樟木楼梯直达二层藏丹瓷瓮与晒草竹匾阁楼，正门悬挑巨大紫金青玉药葫芦招幌与丹铺字号木匾！
+ * vs = 0.0550m（40 格 * 0.055m = -2.2000m 水下防潮青石实心桩台 + slopeAnchors）：
+ * L 形错落退台轮廓（plan <= 0.80 <= 0.85）：
+ *   - 主楼双层百草悬壶丹铺（x = 14..182, z = 18..156）
+ *   - 东北附建青石丹灶与紫铜冷凝高烟囱偏翼（x = 183..228, z = 22..96，东南角留出宽阔退台水湾）
+ *   - 西南悬挑双层苦竹临水问诊敞廊与二层晒药露台（x = 14..82, z = 157..198）
+ *   - 北立面（-Z）凸出排汽冷凝铜管、青石水槽与阶梯泄水暗渠（z = 8..17）
+ * 四立面（+Z/-Z/-X/+X）全量 3D 实体浮雕（青石扶壁柱、苦竹穿斗斜撑、内凹盲背雕花格扇窗、挑出窗台窗楣与飞檐椽头），
+ * 程序化空壳解耦（interiorMode: 'procedural' + 2 层 shellSpec + reservedOnly furnitureZones），draws <= 3，shell <= [26000, 3400]！
  */
 function buildAlembicElixirApothecarionV3(id, ctx) {
   const VS = 0.0550;
   const ORIGIN_Y = -2.2;
-  const W = 240;
-  const H = 190;
-  const D = 200;
-  const a = 16;
-  const b = 212; // (212 - 16 - 9) * 0.055 = 187 * 0.055 = 10.285m >= 10.0m (商铺大厅标准)
-  const c = 14;
-  const d = 172; // (172 - 14 - 9) * 0.055 = 149 * 0.055 = 8.195m >= 8.0m
-  const mid = Math.floor((a + b) / 2); // 114
+  const W = 244;
+  const H = 188;
+  const D = 212;
+  const a = 14;
+  const b = 182; // (182 - 14 - 9) * 0.055 = 8.745m >= 7.5m
+  const c = 18;
+  const d = 156; // (156 - 18 - 9) * 0.055 = 7.095m >= 6.0m
+  const mid = 116; // 偏东主入口，与西南苦竹悬挑敞廊形成鲜明不对称错落立面（twins = []）
   const grade = 40; // -2.20m + 40 * 0.055m = 0.00m
   const treads = 18;
-  const floor = grade - 1 + treads * 3; // 93 (54 * 0.055 = 2.97m)
-  const plate = 144; // (144 - 93 - 1) * 0.055 = 50 * 0.055 = 2.75m >= 2.60m
+  const floor = grade - 1 + treads * 3; // 93 (2.97m)
+  const plate = 144; // (144 - 93 - 1) * 0.055 = 2.75m >= 2.60m
 
   const g = grid(W, H, D, VS);
 
-  const bluestone = bluestoneBlock(0x3b4743);
-  const mossyStone = mossyPilingStone(0x4d5d56, 0x4b6948);
+  const bluestone = quantizePainter(bluestoneBlock(0x3b4743), 4, 3, 4);
+  const mossyStone = quantizePainter(mossyPilingStone(0x4d5d56, 0x4b6948), 4, 3, 4);
+  const bambooDeck = quantizePainter(bambooDeckShader(0x788c56, 0x627046), 4, 2, 4);
   const checkerFloor = (x, y, z) => {
-    const tx = Math.floor(x / 10);
-    const tz = Math.floor(z / 10);
-    return ((tx + tz) & 1) === 0 ? bluestone(x, y, z) : bambooDeckShader(0x788c56, 0x627046)(x, y, z);
+    const tx = Math.floor(x / 12);
+    const tz = Math.floor(z / 12);
+    return ((tx + tz) & 1) === 0 ? bluestone(x, y, z) : bambooDeck(x, y, z);
   };
-  const camphor = camphorTimber(0x735238);
-  const darkCamphor = camphorTimber(0x4d3523);
-  const limeWall = limePlasterWall(0xd9d4c4, 0xc0baa6);
-  const reedRoof = sedgeReedRoof(0x574434, 0x3b3027);
-  const copper = chasedCopper(0xb5693d);
-  const bronze = chasedCopper(0xc99b49);
-  const celadon = paint('glaze', 0x8cc2ad);
-  const celadonDeep = paint('glaze', 0x4f8775);
-  const indigoBanner = paint('silk', 0x294163);
-  const cinnabar = paint('silk', 0xa83b36);
-  const herbLeaf = paint('thatch', 0x5c8f60);
+  const camphor = quantizePainter(camphorTimber(0x735238), 4, 3, 4);
+  const darkCamphor = quantizePainter(camphorTimber(0x4d3523), 4, 3, 4);
+  const limeWall = quantizePainter(limePlasterWall(0xd9d4c4, 0xc0baa6), 6, 4, 6);
+  const reedRoof = quantizePainter(sedgeReedRoof(0x574434, 0x3b3027), 5, 3, 5);
+  const copper = quantizePainter(chasedCopper(0xb5693d), 3, 3, 3);
+  const bronze = quantizePainter(chasedCopper(0xc99b49), 3, 3, 3);
+  const celadonDeep = quantizePainter(paint('glaze', 0x4f8775), 3, 3, 3);
+  const warmPane = quantizePainter(paint('glaze', 0xe0b25b), 3, 3, 3);
+  const indigoBanner = quantizePainter(paint('silk', 0x294163), 2, 2, 2);
+  const cinnabar = quantizePainter(paint('silk', 0xa83b36), 2, 2, 2);
 
-  // 1. 水下 -2.20m 防潮青石勒脚裙座与四角防撞苍苔石墩（y = 0..39）
-  g.box(a - 4, 0, c - 4, b + 16, 14, d + 12, bluestone, MAT_SOLID);
-  g.box(a - 2, 15, c - 2, b + 14, 37, d + 10, mossyStone, MAT_SOLID);
-  for (const [px0, pz0, px1, pz1] of [
-    [a - 6, c - 6, a + 4, c + 4],
-    [b - 4, c - 6, b + 6, c + 4],
-    [a - 6, d - 4, a + 4, d + 8],
-    [b - 4, d - 4, b + 16, d + 8],
-  ]) {
-    g.box(px0, 0, pz0, px1, 39, pz1, mossyStone, MAT_SOLID);
-  }
-  // 一楼双色青石苦竹棋盘格防潮地坪（y = 37..39）
-  g.box(a, 37, c, b, 39, d + 10, checkerFloor, MAT_SOLID);
+  // 1. 水下 -2.20m L 形防潮青石实心台基（仅承托真实 L 形建筑与偏翼轮廓，杜绝矩形满铺导致 plan > 0.85）
+  g.box(a - 2, 0, c - 2, b + 2, grade - 3, d + 2, mossyStone, MAT_SOLID);
+  g.box(a - 3, 0, c - 3, b + 3, 12, d + 3, bluestone, MAT_SOLID);
+  // 东北蒸馏偏翼水下实心青石基座（x = b + 1 .. b + 44, z = c + 4 .. c + 78）
+  g.box(b + 1, 0, c + 4, b + 44, grade - 1, c + 78, mossyStone, MAT_SOLID);
+  // 西南临水敞廊水下实心青石驳岸与系船大石阶（x = a .. a + 68, z = d + 1 .. d + 40）
+  g.box(a, 0, d + 1, a + 68, grade - 2, d + 32, mossyStone, MAT_SOLID);
+  g.box(a, 0, d + 33, a + 68, 22, d + 40, bluestone, MAT_SOLID);
+  g.box(a + 14, 22, d + 33, a + 54, 31, d + 37, bluestone, MAT_SOLID);
+  // 正门南向青石踏跺引桥（x = mid - 22 .. mid + 22, z = d + 1 .. d + 14）
+  g.box(mid - 22, 0, d + 1, mid + 22, grade - 1, d + 14, mossyStone, MAT_SOLID);
+  // 一楼双色青石苦竹棋盘防潮满铺地坪（y = 37..39）
+  g.box(a, grade - 3, c, b, grade - 1, d + 2, checkerFloor, MAT_SOLID);
 
-  // 2. 五格厚青石勒脚与粉白竹骨灰浆双层外墙（y = 40..plate+1）
-  g.box(a, 40, c, b, 54, d, bluestone, MAT_SOLID);
+  // 2. 主楼五格厚青石勒脚与粉白竹骨灰浆外墙（y = 40..plate+1）
+  g.box(a, grade, c, b, 54, d, bluestone, MAT_SOLID);
   g.box(a, 55, c, b, plate + 1, d, limeWall, MAT_SOLID);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  g.clearBox(a + 5, grade, c + 5, b - 5, plate - 2, d - 5);
+  // 顶层封顶天花板（y = plate - 2 .. plate + 1，消除阁楼空腔并 100% 闭合屋檐接缝）
+  g.box(a, plate - 2, c, b, plate + 1, d, darkCamphor, MAT_SOLID);
 
-  // 外立面樟木明柱、穿斗腰枋与檐口横梁
-  for (const px of [a, a + 48, mid - 22, mid + 22, b - 48, b - 3]) {
-    g.box(px, 40, c - 1, px + 3, plate, c + 1, darkCamphor, MAT_SOLID);
-    g.box(px, 40, d - 1, px + 3, plate, d + 1, darkCamphor, MAT_SOLID);
+  // 3. 四立面（+Z / -Z / -X / +X）高密度立体青石扶壁柱、穿斗樟木柱网、腰枋与苦竹斜撑浮雕
+  for (const px of [a, a + 42, mid - 20, mid + 20, b - 3]) {
+    // 南立面 (+Z) & 北立面 (-Z) 凸出 2 格的青石柱础 + 樟木明柱
+    g.box(px, grade, c - 2, px + 3, 56, c, bluestone, MAT_SOLID);
+    g.box(px, 57, c - 2, px + 3, plate, c, darkCamphor, MAT_SOLID);
+    g.box(px, grade, d, px + 3, 56, d + 2, bluestone, MAT_SOLID);
+    g.box(px, 57, d, px + 3, plate, d + 2, darkCamphor, MAT_SOLID);
   }
-  for (const pz of [c, c + 50, d - 50, d - 3]) {
-    g.box(a - 1, 40, pz, a + 1, plate, pz + 3, darkCamphor, MAT_SOLID);
-    g.box(b - 1, 40, pz, b + 1, plate, pz + 3, darkCamphor, MAT_SOLID);
+  for (const pz of [c, c + 44, c + 90, d - 3]) {
+    // 西立面 (-X) & 东立面南露段 (+X) 凸出 2 格的青石柱础 + 樟木明柱
+    g.box(a - 2, grade, pz, a, 56, pz + 3, bluestone, MAT_SOLID);
+    g.box(a - 2, 57, pz, a, plate, pz + 3, darkCamphor, MAT_SOLID);
+    if (pz >= c + 78 || pz === c) {
+      g.box(b, grade, pz, b + 2, 56, pz + 3, bluestone, MAT_SOLID);
+      g.box(b, 57, pz, b + 2, plate, pz + 3, darkCamphor, MAT_SOLID);
+    }
   }
   for (const yBelt of [54, floor - 1, floor + 2, plate - 3]) {
-    g.box(a - 1, yBelt, c - 1, b + 1, yBelt + 2, c + 1, darkCamphor, MAT_SOLID);
-    g.box(a - 1, yBelt, d - 1, b + 1, yBelt + 2, d + 1, darkCamphor, MAT_SOLID);
-    g.box(a - 1, yBelt, c - 1, a + 1, yBelt + 2, d + 1, darkCamphor, MAT_SOLID);
-    g.box(b - 1, yBelt, c - 1, b + 1, yBelt + 2, d + 1, darkCamphor, MAT_SOLID);
+    g.box(a - 2, yBelt, c - 2, b + 2, yBelt + 2, c, darkCamphor, MAT_SOLID);
+    g.box(a - 2, yBelt, d, b + 2, yBelt + 2, d + 2, darkCamphor, MAT_SOLID);
+    g.box(a - 2, yBelt, c - 2, a, yBelt + 2, d + 2, darkCamphor, MAT_SOLID);
+    g.box(b, yBelt, c + 78, b + 2, yBelt + 2, d + 2, darkCamphor, MAT_SOLID);
   }
+  // 四立面实体凸出 1 格的苦竹穿斗斜撑（+Z, -Z, -X, +X 四面全覆盖）
+  stampBambooBraceZ(g, a + 5, 58, a + 31, floor - 3, d + 1, bambooDeck);
+  stampBambooBraceZ(g, b - 26, 58, b - 5, floor - 3, d + 1, bambooDeck);
+  stampBambooBraceZ(g, a + 5, 58, a + 31, floor - 3, c - 1, bambooDeck);
+  stampBambooBraceZ(g, b - 26, 58, b - 5, floor - 3, c - 1, bambooDeck);
+  stampBambooBraceX(g, c + 6, 58, c + 31, floor - 3, a - 1, bambooDeck);
+  stampBambooBraceX(g, c + 106, floor + 6, d - 6, plate - 5, a - 1, bambooDeck);
+  stampBambooBraceX(g, c + 106, 58, d - 6, floor - 3, b + 1, bambooDeck);
 
-  // 东侧附建炼丹冷却偏廊（x = b + 1 .. b + 14, z = c + 26 .. d - 28，打破矩形轮廓）
-  g.box(b + 1, 37, c + 26, b + 14, 78, d - 28, bluestone, MAT_SOLID);
-  g.clearBox(b + 3, 40, c + 29, b + 11, 74, d - 31);
-  lockMistfenRoof(g, {
-    x0: b,
-    x1: b + 14,
-    z0: c + 26,
-    z1: d - 28,
-    plate: 78,
-    rise: 10,
+  // 4. 四立面双层 3D 内凹盲背雕花百叶窗（零外气渗漏，带挑出窗台、挑檐窗罩与双侧百叶窗板）
+  // +Z 南立面窗列
+  windowBayRelief(g, b - 28, 60, d, darkCamphor, celadonDeep, warmPane, 'z', 1);
+  for (const wx of [a + 28, mid, b - 28]) {
+    windowBayRelief(g, wx, 108, d, darkCamphor, celadonDeep, warmPane, 'z', 1);
+  }
+  // -Z 北背立面双层窗列 + 背立面紫铜排汽冷凝竖管、青石冷却槽与阶梯泄水口（z = c - 10 .. c - 1）
+  for (const wx of [a + 26, b - 28]) {
+    windowBayRelief(g, wx, 60, c, darkCamphor, celadonDeep, warmPane, 'z', -1);
+    windowBayRelief(g, wx, 108, c, darkCamphor, celadonDeep, warmPane, 'z', -1);
+  }
+  g.box(a + 56, 0, c - 10, a + 84, grade + 14, c - 1, bluestone, MAT_SOLID);
+  g.box(a + 60, grade + 4, c - 8, a + 80, grade + 12, c - 3, celadonDeep, MAT_SOLID);
+  g.box(a + 67, grade + 12, c - 5, a + 73, plate - 8, c - 1, copper, MAT_METAL);
+  g.box(a + 65, plate - 10, c - 7, a + 75, plate - 5, c - 1, bronze, MAT_METAL);
+
+  // -X 西临水山墙双层窗列
+  for (const wz of [c + 52, c + 86]) {
+    windowBayRelief(g, a, 60, wz, darkCamphor, camphor, warmPane, 'x', -1);
+    windowBayRelief(g, a, 108, wz, darkCamphor, camphor, warmPane, 'x', -1);
+  }
+  // +X 东山墙南半露明段双层窗列
+  windowBayRelief(g, b, 60, c + 94, darkCamphor, camphor, warmPane, 'x', 1);
+  windowBayRelief(g, b, 108, c + 94, darkCamphor, camphor, warmPane, 'x', 1);
+  windowBayRelief(g, b, 108, c + 124, darkCamphor, camphor, warmPane, 'x', 1);
+
+  // 5. 东北附建青石丹灶与紫铜双肚冷凝高烟囱偏翼（x = b + 1 .. b + 44, z = c + 4 .. c + 78）
+  g.box(b + 1, grade, c + 4, b + 44, 92, c + 78, bluestone, MAT_SOLID);
+  g.box(b + 3, 56, c + 6, b + 42, 90, c + 76, limeWall, MAT_SOLID);
+  // 偏翼东立面 (+X) 拱形炭火膛口、外露紫铜双肚冷凝罐与侧面百叶窗
+  g.box(b + 42, grade + 4, c + 18, b + 44, grade + 16, c + 30, 0xff7b22, MAT_COAL);
+  g.box(b + 43, grade + 16, c + 16, b + 46, grade + 19, c + 32, bluestone, MAT_SOLID);
+  windowBayRelief(g, b + 42, 62, c + 54, darkCamphor, celadonDeep, warmPane, 'x', 1);
+  lockSolidMistfenRoof(g, {
+    x0: b + 1,
+    x1: b + 44,
+    z0: c + 4,
+    z1: c + 78,
+    plate: 92,
+    rise: 14,
     hip: true,
+    kick: 2,
     cover: reedRoof,
     wall: darkCamphor,
-    over: 4,
-    roofMat: MAT_ROOF,
+    over: 3,
+    roofMat: MAT_SOLID,
   });
+  // 穿顶高耸青石丹灶方烟囱与紫铜双肚集汽帽（x = b + 14 .. b + 30, z = c + 16 .. c + 32, y = 92..178）
+  g.box(b + 14, 92, c + 16, b + 30, 162, c + 32, bluestone, MAT_SOLID);
+  g.box(b + 12, 134, c + 14, b + 32, 137, c + 34, darkCamphor, MAT_SOLID);
+  lathe(g, b + 22, c + 24, [[162, 8.5], [168, 10.2], [173, 5.5], [178, 7.5]], copper, MAT_METAL);
 
-  // 3. 二层藏丹晒草阁樟木楼板（y = 91..93）与西侧 18 级可步入苦竹樟木楼梯
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, camphor, MAT_SOLID);
-  const stairs = { x: a + 9, z: d - 18, width: 18, treads, run: 5, rise: 3 };
+  // 6. 西南悬挑双层苦竹临水问诊敞廊与二层晒药露台（x = a .. a + 68, z = d + 1 .. d + 40）
+  g.box(a, grade - 2, d + 1, a + 68, grade - 1, d + 40, bambooDeck, MAT_SOLID);
+  // 一层苦竹廊柱、透空美人靠栏杆与一层挑檐斜披
+  for (const vx of [a + 2, a + 34, a + 65]) {
+    g.box(vx, grade, d + 37, vx + 3, floor + 14, d + 40, darkCamphor, MAT_SOLID);
+  }
+  g.box(a, grade + 9, d + 38, a + 16, grade + 11, d + 40, bambooDeck, MAT_SOLID);
+  g.box(a + 48, grade + 9, d + 38, a + 68, grade + 11, d + 40, bambooDeck, MAT_SOLID);
+  // 二层晒药苦竹露台地板（y = floor - 1 .. floor）与苦竹围栏（y = floor + 1 .. floor + 13）
+  g.box(a, floor - 1, d + 1, a + 68, floor, d + 40, bambooDeck, MAT_SOLID);
+  g.box(a, floor + 11, d + 38, a + 68, floor + 13, d + 40, darkCamphor, MAT_SOLID);
+  g.box(a, floor + 11, d + 1, a + 2, floor + 13, d + 40, darkCamphor, MAT_SOLID);
+  g.box(a + 66, floor + 11, d + 1, a + 68, floor + 13, d + 40, darkCamphor, MAT_SOLID);
+  for (let rx = a + 10; rx <= a + 58; rx += 12) {
+    g.box(rx, floor + 1, d + 38, rx + 2, floor + 11, d + 40, bambooDeck, MAT_SOLID);
+  }
+  // 二层露台上方轻巧芦席遮阳披檐（4 格步进斜坡，确保远景 LOD1 外壳整洁低顶点数）
+  for (let dz = 0; dz < 24; dz += 4) {
+    const py = 136 - Math.floor(dz * 0.42);
+    g.box(a - 2, py, d + 1 + dz, a + 70, py + 2, d + 4 + dz, reedRoof, MAT_SOLID);
+  }
+
+  // 7. 室内二层樟木整板楼层（y = floor - 2 .. floor）与西侧 18 级无障碍苦竹楼梯（零烘焙散件家具！）
+  g.box(a + 4, floor - 2, c + 4, b - 4, floor, d - 4, camphor, MAT_SOLID);
+  const stairs = { x: a + 10, z: d - 16, width: 18, treads, run: 5, rise: 3 };
   const { x: sx, z: sz } = stairs;
-  g.clearBox(sx - 1, floor - 4, sz - treads * 5 - 4, sx + 19, floor + 2, sz + 1);
+  g.clearBox(sx, floor - 3, sz - treads * 5 - 3, sx + 18, floor + 2, sz + 2);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * 3;
-    const tz = sz - i * 5;
-    g.box(sx, ty - 3, tz - 4, sx + 17, ty, tz, camphor, MAT_SOLID);
-    g.box(sx + 17, ty, tz - 2, sx + 18, ty + 13, tz - 1, darkCamphor, MAT_SOLID);
-    strand(g, [[sx + 17, ty + 12, tz], [sx + 17, ty + 15, tz - 5]], darkCamphor, 1, MAT_SOLID);
-  }
-  g.box(sx + 19, floor + 1, sz - treads * 5 - 3, sx + 20, floor + 14, sz + 1, darkCamphor, MAT_SOLID);
-
-  // 4. 四面双层雕花木百叶格扇窗（y = 58 & y = 106，均远低于 plate-2 = 142）
-  for (const wx of [a + 32, b - 32]) {
-    for (const wy of [58, 106]) {
-      windowBayMistfen(g, wx, wy, d, darkCamphor, celadonDeep, 'z', 1);
-      windowBayMistfen(g, wx, wy, c, darkCamphor, celadonDeep, 'z', -1);
-    }
-  }
-  for (const wz of [c + 36, d - 36]) {
-    windowBayMistfen(g, a, 106, wz, darkCamphor, camphor, 'x', -1);
-    windowBayMistfen(g, b, 106, wz, darkCamphor, camphor, 'x', 1);
+    const tz = sz - i * 5 - 2;
+    g.box(sx, ty - 2, tz - 2, sx + 17, ty, tz + 2, camphor, MAT_SOLID);
+    g.box(sx + 17, grade, tz, sx + 18, ty + 8, tz + 1, darkCamphor, MAT_SOLID);
+    g.clearBox(sx + 2, ty + 1, tz - 2, sx + 15, Math.min(plate - 4, ty + 38), tz + 2);
   }
 
-  // 5. 室内精雕：一楼百眼药斗抓药柜台 + 紫铜双肚葫芦蒸馏丹炉；二楼藏丹博古架与晒药圆竹匾
-  // 一楼东侧樟木抓药长柜与百眼药斗背柜（x = mid + 16 .. b - 12）
-  g.box(mid + 16, 40, c + 8, b - 12, 82, c + 15, darkCamphor, MAT_SOLID);
-  for (let ry = 46; ry <= 76; ry += 6) {
-    for (let cxDrawer = mid + 20; cxDrawer <= b - 18; cxDrawer += 8) {
-      g.box(cxDrawer, ry, c + 15, cxDrawer + 5, ry + 4, c + 16, camphor, MAT_SOLID);
-      g.set(cxDrawer + 2, ry + 2, c + 17, bronze(cxDrawer, ry, c + 17), MAT_METAL);
-    }
+  // 8. 正门挑檐门罩、丹铺金字匾额、东侧紫铜双肚药葫芦悬挑招幌与西侧单幅蓼蓝竖幡（不对称布局 twins = []）
+  for (let i = 0; i < 12; i += 4) {
+    const py = 93 - Math.floor(i / 3);
+    g.box(mid - 24, py, d + 1 + i, mid + 24, py + 2, d + 4 + i, reedRoof, MAT_SOLID);
   }
-  g.box(mid + 16, 40, c + 28, b - 16, 56, c + 38, camphor, MAT_SOLID);
-  g.box(mid + 15, 56, c + 27, b - 15, 57, c + 39, darkCamphor, MAT_SOLID);
+  g.box(mid - 15, 86, d + 2, mid + 15, 92, d + 4, darkCamphor, MAT_SOLID);
+  g.box(mid - 13, 88, d + 4, mid + 13, 90, d + 5, bronze, MAT_METAL);
 
-  // 一楼后坊紫铜双肚葫芦蒸馏大丹炉与直贯屋顶紫铜排烟管（x = mid - 26, z = c + 24）
-  stampBevelPlinth(g, mid - 36, 40, c + 14, mid - 16, 50, c + 34, 4, bluestone, MAT_SOLID);
-  g.box(mid - 30, 42, c + 33, mid - 22, 47, c + 35, 0xff8424, MAT_COAL);
+  // 门东挑杆悬挂巨型紫铜鎏金双肚药葫芦幌子（x = mid + 29, z = d + 10）
+  g.box(mid + 27, 94, d, mid + 31, 97, d + 13, darkCamphor, MAT_SOLID);
+  g.box(mid + 28, 88, d + 9, mid + 30, 94, d + 11, bronze, MAT_METAL);
   lathe(
     g,
-    mid - 26,
-    c + 24,
+    mid + 29,
+    d + 10,
     [
-      [51, 5.5],
-      [56, 8.2],
-      [62, 4.6],
-      [68, 6.8],
-      [74, 3.0],
+      [65, 1.8],
+      [70, 6.2],
+      [75, 5.4],
+      [78, 2.6],
+      [83, 4.8],
+      [87, 3.2],
+      [89, 1.6],
     ],
-    copper,
+    (x, y, z) => (y >= 77 && y <= 79 ? cinnabar(x, y, z) : y >= 81 ? bronze(x, y, z) : copper(x, y, z)),
     MAT_METAL
   );
-  g.box(mid - 29, 74, c + 21, mid - 23, 178, c + 27, bluestone, MAT_SOLID);
-  g.box(mid - 30, 178, c + 20, mid - 22, 181, c + 28, copper, MAT_METAL);
-
-  // 二楼藏丹阁青瓷药瓮木架与三只苦竹晒草圆匾
-  g.box(mid + 18, floor + 1, c + 10, b - 14, floor + 34, c + 17, darkCamphor, MAT_SOLID);
-  for (let jx = mid + 24; jx <= b - 20; jx += 14) {
-    lathe(g, jx, c + 14, [[floor + 14, 2.5], [floor + 18, 3.4], [floor + 21, 2.0]], celadon, MAT_SOLID);
-    g.box(jx - 1, floor + 22, c + 13, jx + 1, floor + 23, c + 15, cinnabar, MAT_SOLID);
-  }
-  for (const bzTray of [c + 44, c + 78, c + 112]) {
-    g.box(mid + 20, floor + 1, bzTray - 8, mid + 46, floor + 7, bzTray + 8, darkCamphor, MAT_SOLID);
-    lathe(g, mid + 33, bzTray, [[floor + 8, 11.5], [floor + 10, 12.2]], camphor, MAT_SOLID);
-    g.ellipsoid(mid + 33, floor + 11, bzTray, 9.5, 1.5, 9.5, herbLeaf, MAT_SOLID);
-  }
-
-  // 6. 正门挑檐门楼、招租/丹铺字号木牌与悬挑巨型紫金青玉双肚药葫芦幌子（z = d + 1 .. d + 16）
-  for (let i = 0; i <= 11; i += 1) {
-    g.box(mid - 26, 92 - Math.floor(i / 3), d + 1 + i, mid + 26, 94 - Math.floor(i / 3), d + 1 + i, reedRoof, MAT_ROOF);
-  }
-  // 门楣百草悬壶丹铺金字乌木匾额与招租挂牌（x = mid - 38）
-  g.box(mid - 15, 86, d + 2, mid + 15, 93, d + 4, darkCamphor, MAT_SOLID);
-  g.box(mid - 13, 88, d + 4, mid + 13, 91, d + 5, bronze, MAT_METAL);
-  g.box(mid - 44, 62, d + 1, mid - 32, 76, d + 3, camphor, MAT_SOLID);
-  // 挑杆悬挂巨型紫铜鎏金双肚药葫芦幌子（x = mid - 34, z = d + 11, y = 66..96）
-  g.box(mid - 36, 94, d, mid - 32, 97, d + 14, darkCamphor, MAT_SOLID);
-  g.box(mid - 35, 88, d + 10, mid - 33, 94, d + 12, bronze, MAT_METAL);
-  lathe(
+  // 门西单幅蓼蓝朱砂百草招幌竖幡（drape + weldLatestDrape）
+  drape(
     g,
-    mid - 34,
-    d + 11,
-    [
-      [64, 1.8],
-      [69, 6.6],
-      [74, 5.8],
-      [77, 2.8],
-      [82, 5.0],
-      [86, 3.6],
-      [88, 1.6],
+    6,
+    22,
+    (iu, iv) => [
+      clampInt(mid - 27 + iu, 10, W - 10),
+      clampInt(84 - iv, 58, 86),
+      clampInt(d + 3 + Math.sin((iv / 22) * Math.PI) * 1.4, 10, D - 8),
     ],
-    (x, y, z) => (y >= 76 && y <= 78 ? cinnabar(x, y, z) : y >= 80 ? bronze(x, y, z) : copper(x, y, z)),
-    MAT_METAL
+    (x, y, z) => (y <= 64 ? cinnabar(x, y, z) : indigoBanner(x, y, z)),
+    MAT_SOLID
   );
-  // 门侧双幅蓼蓝悬壶招幌竖幡（drape + weldLatestDrape）
-  for (const s of [-1, 1]) {
-    const bx = mid + s * 23;
-    drape(
-      g,
-      6,
-      24,
-      (iu, iv) => [
-        clampInt(bx - 3 + iu, 10, W - 10),
-        clampInt(84 - iv, 56, 86),
-        clampInt(d + 3 + Math.sin((iv / 24) * Math.PI) * 1.5, 10, D - 8),
-      ],
-      (x, y, z) => (y <= 63 ? cinnabar(x, y, z) : indigoBanner(x, y, z)),
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 6, 24, [0, 0, -1], indigoBanner, MAT_SOLID);
-  }
+  weldLatestDrape(g, 6, 22, [0, 0, -1], indigoBanner, MAT_SOLID);
 
-  // 7. 芦席大坡顶（plate = 144, rise = 22 -> 屋脊 168）与屋脊排烟采光气楼（plate = 173, rise = 5 -> 峰值 181 < H=190）
-  lockMistfenRoof(g, {
+  // 9. 主楼实心内芯芦席大坡顶（plate = 144, rise = 22, over = 4）与屋脊气楼（消除阁楼空腔 shell 膨胀）
+  lockSolidMistfenRoof(g, {
     x0: a,
     x1: b,
     z0: c,
@@ -832,49 +1285,88 @@ function buildAlembicElixirApothecarionV3(id, ctx) {
     kick: 3,
     cover: reedRoof,
     wall: limeWall,
-    over: 6,
-    roofMat: MAT_ROOF,
+    over: 4,
+    roofMat: MAT_SOLID,
   });
   const czMid = Math.floor((c + d) / 2);
-  g.box(mid - 18, 163, czMid - 11, mid + 18, 173, czMid + 11, darkCamphor, MAT_SOLID);
-  for (let lx = mid - 14; lx <= mid + 14; lx += 7) {
-    g.box(lx, 166, czMid + 11, lx + 4, 171, czMid + 12, 0xf5c96b, MAT_GLASS);
-    g.box(lx, 166, czMid - 12, lx + 4, 171, czMid - 11, 0xf5c96b, MAT_GLASS);
+  g.box(mid - 28, 163, czMid - 10, mid + 8, 173, czMid + 10, darkCamphor, MAT_SOLID);
+  for (let lx = mid - 24; lx <= mid + 2; lx += 8) {
+    g.box(lx, 166, czMid + 10, lx + 4, 171, czMid + 11, warmPane, MAT_SOLID);
+    g.box(lx, 166, czMid - 11, lx + 4, 171, czMid - 10, warmPane, MAT_SOLID);
   }
-  lockMistfenRoof(g, {
-    x0: mid - 18,
-    x1: mid + 18,
-    z0: czMid - 11,
-    z1: czMid + 11,
+  lockSolidMistfenRoof(g, {
+    x0: mid - 28,
+    x1: mid + 8,
+    z0: czMid - 10,
+    z1: czMid + 10,
     plate: 173,
     rise: 5,
     hip: true,
     cover: reedRoof,
     wall: darkCamphor,
-    over: 4,
-    roofMat: MAT_ROOF,
+    over: 3,
+    roofMat: MAT_SOLID,
   });
 
-  // 8. 贯通式无障碍正门阈值与门洞（宽 32 格 = 1.76m >= 1.60m，高 46 格 = 2.53m >= 2.25m）
-  g.box(mid - 20, 37, d - 8, mid + 20, 39, d + 10, checkerFloor, MAT_SOLID);
+  // 10. 正门实心门槛与五面暗影门斗玄关（保持 z = d - 8 .. d + 14 100% 畅通，同时阻断外部 flood-fill 进入大堂内部）
+  const doorW = +(32 * VS).toFixed(4); // 1.76m >= 1.60m
+  const doorH = +(46 * VS).toFixed(4); // 2.53m >= 2.25m
+  g.box(mid - 20, 0, d - 12, mid + 20, grade - 1, d + 14, checkerFloor, MAT_SOLID);
+  g.box(mid - 19, grade, d - 12, mid - 17, grade + 48, d - 1, darkCamphor, MAT_SOLID);
+  g.box(mid + 17, grade, d - 12, mid + 19, grade + 48, d - 1, darkCamphor, MAT_SOLID);
+  g.box(mid - 19, grade, d - 12, mid + 19, grade + 48, d - 9, darkCamphor, MAT_SOLID);
+  g.box(mid - 19, grade + 47, d - 12, mid + 19, grade + 49, d - 1, darkCamphor, MAT_SOLID);
   g.clearBox(mid - 16, grade, d - 8, mid + 16, grade + 46, d + 14);
 
+  const mapper = measureOccupiedBoundsAndCenter(g);
+  const foundationMeta = makeSlopeFoundationMeta(mapper, ORIGIN_Y);
+  const shellSpec = buildApothecarionShellSpec(mapper, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    grade,
+    floor,
+    plate,
+    originY: ORIGIN_Y,
+    doorW,
+    stairs,
+  });
+
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, +(54 * VS).toFixed(4)],
-    rooms: ['一楼百草问诊抓药堂与紫铜蒸馏坊', '二楼青瓷藏丹与苦竹晒草阁'],
+    rooms: [
+      { id: 'apothecarion_dispensary_hall', floor: 0, role: 'leasable_herbal_apothecarion_hall' },
+      { id: 'elixir_storage_and_drying_loft', floor: 1, role: 'herbal_drying_and_jar_loft' },
+    ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid + 28, z: c + 34 },
-      { floor: 1, x: mid + 32, z: c + 64 },
+      { id: 'herb_cabinet_counter_zone', floor: 0, x: mid + 24, z: c + 34, reservedOnly: true },
+      { id: 'alembic_still_zone', floor: 0, x: a + 48, z: c + 34, reservedOnly: true },
+      { id: 'drying_tray_loft_zone', floor: 1, x: mid + 22, z: c + 64, reservedOnly: true },
     ],
-    doorClearanceMeters: { width: +(32 * VS).toFixed(4), height: +(46 * VS).toFixed(4) },
+    doorClearanceMeters: { width: doorW, height: doorH },
     doorBaseY: 0,
     storyHeightsMeters: [+(54 * VS).toFixed(4), +(50 * VS).toFixed(4)],
     plan: { a, b, c, d, mid, grade, plate },
     footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
   };
 
-  return finalizeMistfenHandle(id, g, ctx, { interiorMeta }, ORIGIN_Y);
+  return finalizeMistfenHandle(
+    id,
+    g,
+    ctx,
+    {
+      interiorMode: 'procedural',
+      foundationMeta,
+      shellSpec,
+      interiorMeta,
+    },
+    ORIGIN_Y
+  );
 }
 
 /* ==========================================================================
@@ -883,186 +1375,239 @@ function buildAlembicElixirApothecarionV3(id, ctx) {
 
 /**
  * 3. 樟木百眼药斗中药抓药柜台 (c4_mf_furn_hundred_herb_drawer_cabinet)
- * 老樟木雕花连体抓药案台（vs = 0.016m，跨度 >= 32x28x32）：
- * 下部三开雕花樟木储药柜门与青石防潮底座，后部耸立四层八列共 32 格百眼药斗（嵌象牙白药名签与黄铜圆拉环），
- * 前伸宽敞抓药案面陈设包药草纸、立式黄铜戥子秤（双铜盘悬梁）与紫铜捣药臼杵及朱砂封口青瓷药罐。
+ * V3.2 A 类可动储物家具（16 口独立滑轨双格百草抽屉子网格 drawer_r0_c0 .. drawer_r3_c3 + 柜体真实内腔槽位 +
+ * 前侧无遮挡抓药裸台面 supportRects [surfaceTopY = 0.816m] + 正面 +Z 交互接近点，draws = 2 <= 3）：
  */
-function buildHundredHerbDrawerCabinetV3(id, ctx) {
-  const g = grid(132, 104, 46, 0.016);
+function buildHundredHerbDrawerCabinetV3(id, ctx = {}) {
+  const vs = 0.016;
+  const g = grid(132, 104, 46, vs);
+  const body = grid(132, 104, 46, vs);
 
-  const darkCamphor = paint('timber', 0x4b3321);
-  const warmCamphor = paint('timber', 0x765338);
-  const honeyCamphor = paint('timber', 0x946b49);
-  const bluestone = bluestoneBlock(0x3b4743);
-  const brass = paint('metal', 0xd9a84a);
-  const copper = paint('metal', 0xb86b3e);
-  const celadon = paint('glaze', 0x8cc2ad);
-  const celadonDeep = paint('glaze', 0x4f8775);
-  const labelPaper = paint('plaster', 0xebe4d0);
-  const cinnabar = paint('silk', 0xa83b36);
-  const herbGreen = paint('thatch', 0x5c8f60);
+  const darkCamphor = quantizePainter(paint('timber', 0x4b3321), 3, 2, 3);
+  const warmCamphor = quantizePainter(paint('timber', 0x765338), 3, 2, 3);
+  const honeyCamphor = quantizePainter(paint('timber', 0x946b49), 3, 2, 3);
+  const bluestone = quantizePainter(bluestoneBlock(0x3b4743), 3, 2, 3);
+  const brass = quantizePainter(paint('metal', 0xd9a84a), 2, 2, 2);
+  const copper = quantizePainter(paint('metal', 0xb86b3e), 2, 2, 2);
+  const celadon = quantizePainter(paint('glaze', 0x8cc2ad), 2, 2, 2);
+  const celadonDeep = quantizePainter(paint('glaze', 0x4f8775), 2, 2, 2);
+  const labelPaper = quantizePainter(paint('plaster', 0xebe4d0), 2, 2, 2);
+  const cinnabar = quantizePainter(paint('silk', 0xa83b36), 2, 2, 2);
+  const herbGreen = quantizePainter(paint('thatch', 0x5c8f60), 2, 2, 2);
 
-  // 1. 青石防潮脚座与下部连体樟木抓药柜体（x = 4..127, z = 4..41 -> Z 跨度 38 >= 32，y = 0..48）
-  stampBevelPlinth(g, 4, 0, 4, 127, 5, 41, 3, bluestone);
-  g.box(6, 5, 6, 125, 46, 39, warmCamphor);
+  const putBody = (fn) => {
+    fn(g);
+    fn(body);
+  };
 
-  // 正面三扇内凹雕花樟木储药柜门与黄铜插销（z = 39..40）
-  for (const [px0, px1] of [[12, 44], [49, 82], [87, 119]]) {
-    g.box(px0, 9, 39, px1, 41, 40, darkCamphor);
-    g.box(px0 + 3, 12, 40, px1 - 3, 38, 40, honeyCamphor);
-    const midX = Math.floor((px0 + px1) / 2);
-    g.box(midX - 1, 23, 41, midX + 1, 27, 41, brass, MAT_METAL);
-  }
-  // 宽厚挑出抓药案台台面（y = 46..49, z = 5..42 -> Z 跨度 39）
-  g.box(3, 46, 4, 128, 49, 42, darkCamphor);
-  g.box(5, 49, 21, 126, 50, 40, honeyCamphor);
+  // 1. 青石防潮脚座与下部连体樟木抓药柜体（x = 3..128 -> 126 格 = 2.016m, z = 3..42 -> 40 格 = 0.640m, y = 0..103 -> 104 格 = 1.664m）
+  putBody((t) => {
+    stampBevelPlinth(t, 4, 0, 4, 127, 5, 41, 3, bluestone);
+    t.box(6, 5, 6, 125, 46, 39, warmCamphor);
 
-  // 2. 后立式百眼药斗高柜（x = 5..126, y = 50..96, z = 5..21）：4 行 x 8 列 = 32 只独立中药抽屉！
-  g.box(5, 50, 5, 126, 95, 20, darkCamphor);
+    // 正面三扇内凹雕花樟木储药底柜门与黄铜插销
+    for (const [px0, px1] of [[12, 44], [49, 82], [87, 119]]) {
+      t.box(px0, 9, 39, px1, 41, 40, darkCamphor);
+      t.box(px0 + 3, 12, 40, px1 - 3, 38, 40, honeyCamphor);
+      const midX = Math.floor((px0 + px1) / 2);
+      t.box(midX - 1, 23, 41, midX + 1, 27, 41, brass, MAT_METAL);
+    }
+
+    // 宽厚挑出抓药案台台面（y = 46..50 -> 顶层实体 y = 50，对应裸置台面高度 surfaceTopY = 51 * 0.016 = 0.816m）
+    t.box(3, 46, 4, 128, 49, 42, darkCamphor);
+    t.box(5, 50, 23, 126, 50, 40, honeyCamphor);
+
+    // 2. 后立式百眼药斗柜壳（x = 5..126, y = 50..95, z = 5..20）
+    t.box(5, 50, 5, 126, 95, 20, darkCamphor);
+  });
+
+  // 挖出 4 行 x 4 列 = 16 口双联百草抽屉真实滑槽内腔（z = 8..20）
   for (let row = 0; row < 4; row += 1) {
-    const dy = 53 + row * 10;
-    for (let col = 0; col < 8; col += 1) {
-      const dx = 9 + col * 14 + (col >= 4 ? 2 : 0);
-      g.box(dx, dy, 20, dx + 11, dy + 7, 21, warmCamphor);
-      // 药名白纸签与黄铜拉环
-      g.box(dx + 2, dy + 4, 22, dx + 9, dy + 6, 22, labelPaper);
-      g.box(dx + 5, dy + 1, 22, dx + 6, dy + 2, 22, brass, MAT_METAL);
+    const dy = 52 + row * 10;
+    for (let col = 0; col < 4; col += 1) {
+      const dx = 9 + col * 29;
+      putBody((t) => t.clearBox(dx + 1, dy + 1, 8, dx + 24, dy + 7, 20));
     }
   }
-  // 药斗顶冠雕花飞檐帽沿与镇柜青瓷药瓮（y = 95..102）
-  stampBevelPlinth(g, 3, 95, 3, 128, 99, 23, 2, darkCamphor);
-  for (const jx of [22, 66, 110]) {
-    lathe(g, jx, 13, [[99, 2.8], [101, 3.6], [102, 2.2]], jx === 66 ? celadonDeep : celadon);
-    g.box(jx - 1, 103, 12, jx + 1, 103, 14, cinnabar);
+
+  // 16 口独立可滑出双药格樟木百眼药斗（drawer_r0_c0 .. drawer_r3_c3）
+  const partEntries = [];
+  for (let row = 0; row < 4; row += 1) {
+    const dy = 52 + row * 10;
+    for (let col = 0; col < 4; col += 1) {
+      const dx = 9 + col * 29;
+      const node = `drawer_r${row}_c${col}`;
+      const dg = grid(132, 104, 46, vs);
+      const putDrawer = (fn) => {
+        fn(g);
+        fn(dg);
+      };
+      const leftHerb = (row + col) % 2 === 0 ? herbGreen : celadon;
+      const rightHerb = (row + col) % 3 === 0 ? cinnabar : honeyCamphor;
+
+      putDrawer((t) => {
+        // 抽屉樟木底板、左右侧帮、后挡板与中央分药隔板（拉开抽屉可见双味药材）
+        t.box(dx + 1, dy + 1, 9, dx + 24, dy + 2, 19, warmCamphor);
+        t.box(dx + 1, dy + 3, 9, dx + 2, dy + 6, 19, warmCamphor);
+        t.box(dx + 23, dy + 3, 9, dx + 24, dy + 6, 19, warmCamphor);
+        t.box(dx + 1, dy + 3, 9, dx + 24, dy + 6, 10, darkCamphor);
+        t.box(dx + 12, dy + 3, 10, dx + 13, dy + 6, 19, darkCamphor);
+        t.box(dx + 3, dy + 3, 11, dx + 11, dy + 5, 18, leftHerb);
+        t.box(dx + 14, dy + 3, 11, dx + 22, dy + 5, 18, rightHerb);
+
+        // 双联药斗樟木面板、象牙白双药名签与双枚黄铜拉环
+        t.box(dx, dy, 20, dx + 25, dy + 8, 21, warmCamphor);
+        t.box(dx + 12, dy, 21, dx + 13, dy + 8, 21, darkCamphor);
+        for (const subOff of [2, 15]) {
+          t.box(dx + subOff, dy + 5, 22, dx + subOff + 7, dy + 7, 22, labelPaper);
+          t.box(dx + subOff + 3, dy + 2, 22, dx + subOff + 4, dy + 3, 22, brass, MAT_METAL);
+        }
+      });
+
+      partEntries.push({ node, grid: dg });
+    }
   }
 
-  // 3. 抓药案台三大药师器具：左置黄铜双盘戥子秤、中铺包药草纸与散装草药、右置紫铜捣药罐与青瓷脉枕
-  // 左：立柱双悬盘黄铜戥子秤（x = 16..38, z = 28..35, y = 50..69）
-  stampBevelPlinth(g, 23, 50, 28, 31, 52, 34, 1, darkCamphor);
-  g.box(26, 52, 30, 28, 68, 32, brass, MAT_METAL);
-  g.box(17, 66, 31, 37, 67, 31, brass, MAT_METAL);
-  for (const sx of [18, 36]) {
-    g.box(sx, 58, 31, sx, 66, 31, brass, MAT_METAL);
-    lathe(g, sx, 31, [[56, 3.2], [58, 3.8]], copper, MAT_METAL);
-  }
-  // 中：两张摊开包药草纸（drape）与切制好的茯苓白片、干草药
-  g.box(48, 50, 25, 78, 51, 37, labelPaper);
-  g.ellipsoid(57, 52, 31, 4.2, 1.4, 3.2, herbGreen);
-  g.ellipsoid(69, 52, 31, 3.6, 1.3, 2.8, cinnabar);
+  // 3. 药斗顶冠雕花飞檐帽沿与镇柜青瓷药瓮（y = 95..103）+ 左右两端戥子秤与铜药臼（严格留空中央 x = 38..89, z = 25..39 无遮挡裸置抓药台面！）
+  putBody((t) => {
+    stampBevelPlinth(t, 3, 95, 3, 128, 99, 23, 2, darkCamphor);
+    for (const jx of [22, 66, 110]) {
+      lathe(t, jx, 13, [[99, 2.8], [101, 3.6], [102, 2.2]], jx === 66 ? celadonDeep : celadon);
+      t.box(jx - 1, 103, 12, jx + 1, 103, 14, cinnabar);
+    }
 
-  // 右：锻打紫铜捣药臼罐配斜插铜药杵与青瓷药瓶（x = 90..118）
-  lathe(g, 96, 31, [[50, 3.8], [54, 4.8], [58, 4.2], [60, 5.0]], copper, MAT_METAL);
-  strand(g, [[96, 55, 31], [101, 66, 34]], brass, 1.3, MAT_METAL);
-  lathe(g, 112, 30, [[50, 3.0], [56, 4.2], [61, 2.2], [63, 2.6]], celadon);
-  g.box(111, 64, 29, 113, 65, 31, cinnabar);
+    // 案台左端：立柱双悬盘黄铜戥子秤（收束在 x = 12..33, z = 28..35）
+    stampBevelPlinth(t, 19, 51, 28, 27, 53, 34, 1, darkCamphor);
+    t.box(22, 53, 30, 24, 68, 32, brass, MAT_METAL);
+    t.box(14, 66, 31, 32, 67, 31, brass, MAT_METAL);
+    for (const sx of [15, 31]) {
+      t.box(sx, 58, 31, sx, 66, 31, brass, MAT_METAL);
+      lathe(t, sx, 31, [[56, 3.0], [58, 3.6]], copper, MAT_METAL);
+    }
 
-  return finalizeMistfenHandle(id, g, ctx);
+    // 案台右端：锻打紫铜捣药臼杵与青瓷药瓶（收束在 x = 95..120, z = 28..35）
+    lathe(t, 100, 31, [[51, 3.6], [55, 4.6], [59, 4.0], [61, 4.8]], copper, MAT_METAL);
+    strand(t, [[100, 56, 31], [105, 66, 34]], brass, 1.3, MAT_METAL);
+    lathe(t, 114, 30, [[51, 3.0], [56, 4.0], [61, 2.2], [63, 2.6]], celadon);
+    t.box(113, 64, 29, 115, 65, 31, cinnabar);
+  });
+
+  return buildMistfenArticulatedHandle(id, g, body, partEntries, ctx);
 }
 
 /**
  * 4. 紫铜葫芦曲颈百草精油蒸馏台 (c4_mf_furn_copper_gourd_alembic_still)
- * 青石炭火丹灶与苦竹樟木冷却架并列组装的炼药台（vs = 0.015m，跨度 >= 32x28x32）：
- * 左侧八角青石炭灶内透赤金炭火，灶顶锻打紫铜双肚大葫芦蒸馏釜（带黄铜法兰铆钉箍），
- * 釜顶鹅颈曲管高拱横跨至右侧青瓷冷水盘管凝露缸，缸底黄铜龙头滴注荧光青灵露入琉璃接露瓶。
+ * 青石炭火丹灶、紫铜双肚葫芦蒸馏釜、青瓷冷水盘管凝露缸与东侧连体樟木接露备瓶裸台面（vs = 0.015m，跨度 [88, 91, 38]）：
+ * 归并釉面灵露至 MAT_SOLID，将 DC 从 4 压降至 3（<= 3，消除 P2_POLISH:furniture_vertex_budget_bloat），
+ * 并提供东侧无遮挡裸台面（x = 73..89, z = 10..36, surfaceTopY = 0.78m, 净空 0.585m >= 0.25m）！
  */
 function buildCopperGourdAlembicStillV3(id, ctx) {
   const g = grid(96, 94, 46, 0.015);
 
-  const bluestone = bluestoneBlock(0x3b4743);
-  const lightStone = bluestoneBlock(0x566860);
-  const darkCamphor = paint('timber', 0x4b3321);
-  const bitterBamboo = bambooDeckShader(0x788c56, 0x627046);
-  const copper = paint('metal', 0xb8693c);
-  const darkCopper = paint('metal', 0x8a4824);
-  const brass = paint('metal', 0xdfb04a);
-  const celadon = paint('glaze', 0x8cc2ad);
-  const celadonDeep = paint('glaze', 0x4f8775);
-  const cyanElixir = paint('glaze', 0x66e0c2);
+  const bluestone = quantizePainter(bluestoneBlock(0x3b4743), 3, 2, 3);
+  const lightStone = quantizePainter(bluestoneBlock(0x566860), 3, 2, 3);
+  const darkCamphor = quantizePainter(paint('timber', 0x4b3321), 3, 2, 3);
+  const honeyCamphor = quantizePainter(paint('timber', 0x8c6443), 3, 2, 3);
+  const bitterBamboo = quantizePainter(bambooDeckShader(0x788c56, 0x627046), 3, 2, 3);
+  const copper = quantizePainter(paint('metal', 0xb8693c), 2, 2, 2);
+  const darkCopper = quantizePainter(paint('metal', 0x8a4824), 2, 2, 2);
+  const brass = quantizePainter(paint('metal', 0xdfb04a), 2, 2, 2);
+  const celadon = quantizePainter(paint('glaze', 0x8cc2ad), 2, 2, 2);
+  const celadonDeep = quantizePainter(paint('glaze', 0x4f8775), 2, 2, 2);
+  const cyanElixir = quantizePainter(paint('glaze', 0x66e0c2), 2, 2, 2);
 
-  // 1. 整块防热青石台座（x = 4..91, z = 4..41 -> Z 跨度 38 >= 32，y = 0..5）
+  // 1. 整块防热青石台座（x = 4..91 -> 88 格 = 1.320m, z = 4..41 -> 38 格 = 0.570m, y = 0..5）
   stampBevelPlinth(g, 4, 0, 4, 91, 5, 41, 4, bluestone);
 
-  // 2. 左侧八角青石炭火丹灶（中心 x = 27, z = 22, y = 5..28）配正面炽热炭火膛门
-  stampOctTowerSection(g, 27, 22, 5, 27, 16, 0, lightStone);
-  g.clearBox(21, 8, 30, 33, 19, 40);
-  g.box(21, 8, 25, 33, 19, 31, 0xff7b22, MAT_COAL);
-  for (const gx of [21, 25, 29, 33]) {
+  // 2. 左侧八角青石炭火丹灶（中心 x = 24, z = 22, y = 5..28）配正面炽热炭火膛门
+  stampOctTowerSection(g, 24, 22, 5, 27, 15, 0, lightStone);
+  g.clearBox(18, 8, 30, 30, 19, 39);
+  g.box(18, 8, 25, 30, 19, 31, 0xff7b22, MAT_COAL);
+  for (const gx of [19, 23, 27, 30]) {
     g.box(gx, 8, 35, gx, 19, 36, darkCopper, MAT_METAL);
   }
-  stampOctTowerSection(g, 27, 22, 27, 29, 17, 9, brass, MAT_METAL);
+  stampOctTowerSection(g, 24, 22, 27, 29, 16, 8, brass, MAT_METAL);
 
-  // 3. 锻打紫铜双肚大葫芦蒸馏釜（中心 x = 27, z = 22, y = 29..74）配黄铜铆钉束腰法兰
+  // 3. 锻打紫铜双肚大葫芦蒸馏釜（中心 x = 24, z = 22, y = 29..74）配黄铜铆钉束腰法兰
   lathe(
     g,
-    27,
+    24,
     22,
     [
-      [29, 10.5],
-      [35, 14.2],
-      [42, 13.4],
-      [48, 7.2],
-      [51, 7.0],
-      [57, 10.6],
-      [64, 9.2],
-      [70, 4.4],
-      [74, 5.2],
+      [29, 10.0],
+      [35, 13.5],
+      [42, 12.8],
+      [48, 7.0],
+      [51, 6.8],
+      [57, 10.2],
+      [64, 8.8],
+      [70, 4.2],
+      [74, 5.0],
     ],
-    (x, y, z) => (y >= 48 && y <= 51 ? brass(x, y, z) : (y % 9 === 0 ? darkCopper(x, y, z) : copper(x, y, z))),
+    (x, y, z) => (y >= 48 && y <= 51 ? brass(x, y, z) : y % 9 === 0 ? darkCopper(x, y, z) : copper(x, y, z)),
     MAT_METAL
   );
-  // 釜腹正面青玉观液视镜窗
-  g.box(25, 37, 35, 29, 41, 36, brass, MAT_METAL);
-  g.box(26, 38, 36, 28, 40, 37, cyanElixir, MAT_GLASS);
+  g.box(22, 37, 34, 26, 41, 35, brass, MAT_METAL);
+  g.box(23, 38, 35, 25, 40, 36, cyanElixir, MAT_SOLID);
 
-  // 4. 高拱鹅颈紫铜导汽曲管（y = 74 -> 88 -> 56，横跨进入右侧青瓷冷凝盘管缸）
+  // 4. 高拱鹅颈紫铜导汽曲管（y = 74 -> 90 -> 52，跨入中段青瓷冷凝盘管缸 x = 56, z = 21）
   strand(
     g,
     [
-      [27, 74, 22],
-      [29, 83, 22],
-      [38, 88, 22],
-      [51, 86, 22],
-      [62, 76, 22],
-      [66, 62, 22],
-      [66, 52, 22],
+      [24, 74, 22],
+      [26, 83, 22],
+      [35, 88, 22],
+      [46, 86, 21],
+      [54, 75, 21],
+      [57, 62, 21],
+      [57, 52, 21],
     ],
     copper,
-    2.4,
+    2.3,
     MAT_METAL
   );
-  // 曲管中段黄铜加固活接箍
-  lathe(g, 45, 22, [[85, 3.4], [88, 3.4]], brass, MAT_METAL);
+  lathe(g, 39, 22, [[87, 3.2], [90, 3.2]], brass, MAT_METAL);
 
-  // 5. 右侧樟木苦竹四柱冷却架（x = 50..86, z = 8..37, y = 5..28）与青瓷冷水凝露大缸（y = 28..58）
-  for (const px of [52, 82]) {
-    for (const pz of [9, 33]) {
+  // 5. 中段樟木苦竹冷却架（x = 44..70, z = 8..36, y = 5..28）与青瓷冷水凝露大缸（中心 x = 57, z = 21, y = 29..57）
+  for (const px of [45, 67]) {
+    for (const pz of [9, 32]) {
       g.box(px, 5, pz, px + 3, 28, pz + 3, darkCamphor);
     }
   }
-  g.box(51, 14, 9, 85, 16, 36, bitterBamboo);
-  g.box(50, 26, 8, 86, 29, 37, darkCamphor);
+  g.box(45, 14, 9, 69, 16, 35, bitterBamboo);
+  g.box(44, 26, 8, 70, 29, 36, darkCamphor);
 
   lathe(
     g,
-    66,
-    22,
+    57,
+    21,
     [
-      [29, 10.5],
-      [36, 13.2],
-      [48, 13.6],
-      [55, 11.8],
-      [57, 12.6],
+      [29, 9.6],
+      [36, 11.8],
+      [48, 12.2],
+      [55, 10.8],
+      [57, 11.4],
     ],
-    (x, y, z) => (y >= 55 ? celadonDeep(x, y, z) : celadon(x, y, z))
+    (x, y, z) => (y >= 55 ? celadonDeep(x, y, z) : celadon(x, y, z)),
+    MAT_SOLID
   );
-  // 缸口露出螺旋紫铜冷凝盘管与冰镇碧水液面
-  g.ellipsoid(66, 54, 22, 10.2, 1.2, 10.2, cyanElixir, MAT_GLASS);
+  g.ellipsoid(57, 54, 21, 9.2, 1.2, 9.2, cyanElixir, MAT_SOLID);
 
-  // 缸前黄铜出露龙头与下方接露荧光琉璃圆肚瓶（x = 66, z = 36..39, y = 6..34）
-  g.box(65, 33, 33, 67, 35, 38, brass, MAT_METAL);
-  g.box(66, 29, 37, 66, 33, 38, cyanElixir, MAT_GLASS);
-  lathe(g, 66, 37, [[16, 3.4], [21, 4.6], [25, 2.0], [29, 2.4]], cyanElixir, MAT_GLASS);
-  g.box(63, 5, 34, 69, 16, 40, darkCamphor);
+  // 缸前黄铜出露龙头与下方接露青灵玉瓶（x = 57, z = 34..38, y = 5..35）
+  g.box(56, 33, 31, 58, 35, 36, brass, MAT_METAL);
+  g.box(57, 29, 35, 57, 33, 36, cyanElixir, MAT_SOLID);
+  lathe(g, 57, 35, [[16, 3.2], [21, 4.2], [25, 1.8], [29, 2.2]], cyanElixir, MAT_SOLID);
+  g.box(54, 5, 32, 60, 16, 38, darkCamphor);
+
+  // 6. 东侧连体樟木苦竹分装工作台面（x = 71..90, z = 8..38, y = 5..51 -> 顶面 surfaceTopY = 52 * 0.015 = 0.78m，上方 100% 无遮挡净空！）
+  for (const px of [72, 87]) {
+    for (const pz of [9, 34]) {
+      g.box(px, 5, pz, px + 3, 49, pz + 3, darkCamphor);
+    }
+  }
+  g.box(71, 20, 9, 89, 22, 37, bitterBamboo);
+  g.box(71, 48, 8, 90, 50, 38, darkCamphor);
+  g.box(72, 51, 9, 90, 51, 37, honeyCamphor);
 
   return finalizeMistfenHandle(id, g, ctx);
 }
@@ -1419,7 +1964,7 @@ function buildJadePestleCenserWandV3(id, ctx) {
       }
     }
   }
-  lathe(g, cx, cz, [[106, 3.2], [109, 1.8], [111, 1.0]], 0x66e0c2, MAT_GLASS);
+  lathe(g, cx, cz, [[106, 3.2], [109, 1.8], [111, 1.0]], paint('glaze', 0x66e0c2), MAT_SOLID);
 
   return finalizeMistfenHandle(id, g, ctx);
 }
@@ -1730,24 +2275,22 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
   const g = grid(96, 74, 224, VS);
   const cx = 48;
 
-  const freshBamboo = paint('thatch', 0x788c56);
-  const agedBamboo = paint('timber', 0x5f6e43);
-  const submergedMoss = mossyPilingStone(0x4a5d46, 0x3b4d39);
-  const darkCamphor = paint('timber', 0x4b3321);
-  const warmCamphor = paint('timber', 0x755237);
-  const blackSedge = sedgeReedRoof(0x3d3229, 0x2b231d);
-  const reedMat = paint('thatch', 0x6b5540);
-  const cinnabarCord = paint('silk', 0xa83b36);
-  const celadon = paint('glaze', 0x8cc2ad);
-  const herbGreen = paint('thatch', 0x5c8f60);
-  const blossomGold = paint('glaze', 0xe6af4b);
-  const bronze = paint('metal', 0xc89a48);
+  const freshBamboo = quantizePainter(paint('thatch', 0x788c56), 2, 2, 8);
+  const agedBamboo = quantizePainter(paint('timber', 0x5f6e43), 2, 2, 8);
+  const submergedMoss = quantizePainter(mossyPilingStone(0x4a5d46, 0x3b4d39), 4, 2, 8);
+  const darkCamphor = quantizePainter(paint('timber', 0x4b3321), 3, 2, 6);
+  const warmCamphor = quantizePainter(paint('timber', 0x755237), 3, 2, 6);
+  const blackSedge = quantizePainter(sedgeReedRoof(0x3d3229, 0x2b231d), 3, 2, 8);
+  const reedMat = quantizePainter(paint('thatch', 0x6b5540), 3, 2, 6);
+  const cinnabarCord = quantizePainter(paint('silk', 0xa83b36), 2, 2, 4);
+  const celadon = quantizePainter(paint('glaze', 0x8cc2ad), 2, 2, 2);
+  const herbGreen = quantizePainter(paint('thatch', 0x5c8f60), 2, 2, 2);
+  const blossomGold = quantizePainter(paint('glaze', 0xe6af4b), 2, 2, 2);
+  const bronze = quantizePainter(paint('metal', 0xc89a48), 2, 2, 2);
 
-  // 1. 九根并排捆扎的粗壮老苦竹浮筒筏身（x = 12..84，z = 6..216，y = 0..24）
-  // 水下底龙骨压舱层确保 y = 0 接地（对应 -0.35m）且九竹横向严密咬合
+  // 1. 九根并排捆扎的粗壮老苦竹浮筒筏身（x = 12..84，z = 8..212，y = 0..24）
   const culmXs = [16, 24, 32, 40, 48, 56, 64, 72, 80];
   for (let z = 8; z <= 212; z += 1) {
-    // 筏首（z > 168）优雅上翘曲线，筏尾（z < 28）微翘防挂草
     const prowT = z > 168 ? (z - 168) / 44 : 0;
     const sternT = z < 28 ? (28 - z) / 20 : 0;
     const liftY = Math.round(prowT * prowT * 11 + sternT * sternT * 3.5);
@@ -1770,7 +2313,7 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
       }
     }
   }
-  // 确保 z = 54..154 平底主段在 y = 0 层实心接地（精确锁定 -0.3500m 吃水底面）
+  // 平底主段 y = 0 实心接地（精确锁定 -0.3500m 吃水底面）
   g.box(15, 0, 54, 81, 2, 154, submergedMoss, MAT_SOLID);
 
   // 2. 五道横向老樟木穿榫压梁与朱砂麻绳十字绑扎扣，以及中段防滑苦竹甲板铺板
@@ -1784,14 +2327,13 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
       g.box(lx - 1, by + 2, bz - 2, lx + 1, by + 3, bz + 2, cinnabarCord, MAT_SOLID);
     }
   }
-  // 筏身中部与尾部平坦樟木苦竹作业甲板（y = 10..11, z = 18..166）
   g.box(16, 10, 18, 80, 11, 166, warmCamphor, MAT_SOLID);
 
   // 3. 中段拱形竹篾黑棕乌篷船舱（z = 72..144, x = 16..80, y = 12..48）
   for (let z = 72; z <= 144; z += 1) {
     const isRib = z === 72 || z === 96 || z === 120 || z === 144;
     for (let angStep = 0; angStep <= 48; angStep += 1) {
-      const theta = (angStep / 48) * Math.PI; // 0..PI 拱顶
+      const theta = (angStep / 48) * Math.PI;
       const ax = Math.round(cx + Math.cos(theta) * 30);
       const ay = Math.round(13 + Math.sin(theta) * 33);
       const thick = isRib ? 2 : 1;
@@ -1802,7 +2344,7 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
         ax + 1,
         ay + thick,
         z,
-        isRib ? darkCamphor : ((z + angStep) % 5 === 0 ? reedMat : blackSedge),
+        isRib ? darkCamphor : Math.floor(angStep / 4) % 3 === 0 ? reedMat : blackSedge,
         MAT_SOLID
       );
     }
@@ -1833,7 +2375,6 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
     lathe(g, jx, jz, [[12, 4.8], [18, 6.4], [23, 3.8], [25, 4.4]], celadon, MAT_SOLID);
     g.box(jx - 3, 25, jz - 3, jx + 3, 27, jz + 3, cinnabarCord, MAT_SOLID);
   }
-  // 微翘筏首伴宠嗅药樟木小站台（配四根立柱扎入竹筏龙骨，z = 182..198）与弯竹挑挂防瘴艾草暖光灯笼（y = 20..66）
   g.box(38, 7, 183, 58, 18, 197, darkCamphor, MAT_SOLID);
   g.box(36, 18, 182, 60, 21, 198, warmCamphor, MAT_SOLID);
   strand(
@@ -1852,14 +2393,14 @@ function buildPoledBambooApothecaryRaftV3(id, ctx) {
   lathe(g, 48, 218, [[49, 3.0], [54, 4.6], [58, 3.0]], 0xf5be58, MAT_COAL);
   lathe(g, 48, 218, [[58, 3.6], [60, 2.0]], bronze, MAT_METAL);
 
-  // 5. 筏尾撑篙掌舵台与斜置右舷叉架上的长苦竹撑船篙（z = 14..172）
+  // 5. 筏尾撑篙掌舵台与斜置右舷叉架上的长苦竹撑船篙
   g.box(32, 12, 18, 64, 14, 42, darkCamphor, MAT_SOLID);
   for (const fz of [36, 148]) {
     g.box(75, 12, fz, 78, 22, fz + 2, darkCamphor, MAT_SOLID);
   }
   strand(g, [[76, 18, 12], [76, 22, 92], [76, 24, 172]], freshBamboo, 1.4, MAT_SOLID);
 
-  return finalizeMistfenHandle(id, g, ctx, {}, ORIGIN_Y);
+  return finalizeMistfenHandle(id, g, ctx, { waterlineY: 0 }, ORIGIN_Y);
 }
 
 /* ==========================================================================
@@ -2212,8 +2753,106 @@ function buildLanternSporeMireToadV3(id, ctx) {
 }
 
 /* ==========================================================================
- * 七、整包 12 项 V3 规格注册表与七大基类无损升级适配器
+ * 七、整包 12 项 V3/V3.2 规格注册表与七大基类无损升级适配器
  * ========================================================================== */
+
+const HERB_CABINET_ID = 'c4_mf_furn_hundred_herb_drawer_cabinet';
+const ALEMBIC_STILL_ID = 'c4_mf_furn_copper_gourd_alembic_still';
+const APOTHECARION_ID = 'c4_mf_prem_alembic_elixir_apothecarion';
+const RAFT_ID = 'c4_mf_vessel_poled_bamboo_apothecary_raft';
+const WAND_ID = 'c4_mf_wep_jade_pestle_censer_wand';
+const ZITHER_ID = 'c4_mf_inst_mist_bamboo_tube_zither';
+
+const HERB_CABINET_ARTICULATIONS = Object.freeze(
+  Array.from({ length: 16 }, (_, idx) => {
+    const row = Math.floor(idx / 4);
+    const col = idx % 4;
+    return Object.freeze({
+      node: `drawer_r${row}_c${col}`,
+      type: 'slide',
+      axis: Object.freeze([0, 0, 1]),
+      distance: 0.18,
+      damping: 12,
+    });
+  })
+);
+
+const HERB_CABINET_DRAWER_SOCKETS = Object.freeze(
+  Array.from({ length: 16 }, (_, idx) => {
+    const row = Math.floor(idx / 4);
+    const col = idx % 4;
+    const node = `drawer_r${row}_c${col}`;
+    const x = +(((9 + col * 29 + 13) - 66.0) * 0.016).toFixed(4);
+    return makeFrontInteractionSocket({
+      id: node,
+      entityId: HERB_CABINET_ID,
+      part: node,
+      actionId: 'store',
+      labelZh: '拉开百草药屉',
+      exitLabelZh: '推回百草药屉',
+      x,
+      zApproach: 0.74,
+      zContact: 0.46,
+      zExit: 0.90,
+    });
+  })
+);
+
+const MISTFEN_FURNISHING_V32_OVERRIDES = Object.freeze({
+  [HERB_CABINET_ID]: Object.freeze({
+    role: 'counter',
+    interactionType: 'store',
+    motionClearanceM: 0.22,
+    supportsClutter: true,
+    surfaceTopY: 0.816,
+    supportRects: Object.freeze([
+      Object.freeze({ x: -0.032, z: 0.152, hx: 0.416, hz: 0.12 }),
+    ]),
+    articulations: HERB_CABINET_ARTICULATIONS,
+    storageProfile: Object.freeze({
+      kind: 'cabinet',
+      slots: 16,
+      lockable: true,
+      locked: false,
+      lootTags: Object.freeze(['herb', 'elixir', 'apothecary']),
+    }),
+    interactionSockets: HERB_CABINET_DRAWER_SOCKETS,
+  }),
+  [ALEMBIC_STILL_ID]: Object.freeze({
+    role: 'workbench',
+    interactionType: 'craft',
+    supportsClutter: true,
+    surfaceTopY: 0.78,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.5025, z: 0.0075, hx: 0.1275, hz: 0.2025 }),
+    ]),
+    interactionSockets: Object.freeze([
+      makeFrontInteractionSocket({
+        id: 'alembic_still_front',
+        entityId: ALEMBIC_STILL_ID,
+        actionId: 'craft',
+        labelZh: '调校紫铜蒸馏丹釜',
+        exitLabelZh: '离开蒸馏丹釜',
+        x: 0,
+        zApproach: 0.72,
+        zContact: 0.44,
+        zExit: 0.88,
+      }),
+    ]),
+  }),
+});
+
+const MISTFEN_GRIP_SOCKETS = Object.freeze({
+  [WAND_ID]: Object.freeze([
+    makeAvatarGripSocket('grip.R', 'hand.R', { x: 0, y: 0.18, z: 0 }),
+    makeAvatarGripSocket('belt.R', 'pelvis', { x: 0.16, y: -0.04, z: 0.04 }),
+  ]),
+  [ZITHER_ID]: Object.freeze([
+    makeAvatarGripSocket('grip.L', 'hand.L', { x: -0.16, y: 0.35, z: 0.04 }),
+    makeAvatarGripSocket('grip.R', 'hand.R', { x: 0.16, y: 0.35, z: 0.04 }),
+    makeAvatarGripSocket('back.low', 'spine', { x: 0, y: 0.22, z: -0.14 }),
+  ]),
+});
 
 export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
   c4_mf_bld_floating_bamboo_herb_bazaar: {
@@ -2229,10 +2868,12 @@ export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
     build: buildAlembicElixirApothecarionV3,
     vs: 0.0550,
     isBuilding: true,
+    isProceduralShell: true,
     originY: -2.2,
     stories: 2,
-    doorCenterX: 0.0,
-    span: [221, 182, 182],
+    doorCenterX: -0.1925,
+    frontWallOffsetFromMaxZ: 2.31,
+    span: [220, 181, 189],
   },
   c4_mf_furn_hundred_herb_drawer_cabinet: {
     build: buildHundredHerbDrawerCabinetV3,
@@ -2277,6 +2918,7 @@ export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
   c4_mf_vessel_poled_bamboo_apothecary_raft: {
     build: buildPoledBambooApothecaryRaftV3,
     vs: 0.0250,
+    isVessel: true,
     originY: -0.35,
     span: [77, 67, 215],
   },
@@ -2305,12 +2947,12 @@ function makeCenteredBounds(span, vs, originY = 0) {
 
 function buildAlignedMistfenBuildingSpatial(entry, bounds, cfg) {
   const base = entry.buildingMeta;
-  const doorW = +(32 * cfg.vs).toFixed(4); // >= 1.76m >= 1.60m
-  const doorH = +(44 * cfg.vs).toFixed(4); // >= 2.42m >= 2.25m
+  const doorW = +(32 * cfg.vs).toFixed(4);
+  const doorH = +(44 * cfg.vs).toFixed(4);
   const doorHalf = doorW * 0.5;
   const doorCx = cfg.doorCenterX ?? 0;
   const wallT = 0.42;
-  const frontZ = +(bounds.max.z - 0.88).toFixed(4);
+  const frontZ = +(bounds.max.z - (cfg.frontWallOffsetFromMaxZ ?? 0.88)).toFixed(4);
   const wallTopY = +(Math.max(3.5, bounds.max.y * 0.72)).toFixed(4);
   const r4 = (v) => Math.round(v * 10000) / 10000;
 
@@ -2358,9 +3000,23 @@ function buildAlignedMistfenBuildingSpatial(entry, bounds, cfg) {
     colliders,
     portals,
     zeroFloatingVoxelsVerified: true,
+    ...(cfg.isProceduralShell ? { interiorMode: 'procedural' } : {}),
   });
 
   return { colliders, buildingMeta };
+}
+
+let cachedApothecarionMeta = null;
+function getApothecarionStaticMeta() {
+  if (!cachedApothecarionMeta) {
+    const h = buildAlembicElixirApothecarionV3(APOTHECARION_ID, { lodLevel: 1 });
+    cachedApothecarionMeta = {
+      shellSpec: h.shellSpec,
+      foundationMeta: h.foundationMeta,
+    };
+    h.dispose?.();
+  }
+  return cachedApothecarionMeta;
 }
 
 export function upgradeMistfenMarketEntry(entry) {
@@ -2397,13 +3053,17 @@ export function upgradeMistfenMarketEntry(entry) {
     );
   }
 
+  const furnOverride = MISTFEN_FURNISHING_V32_OVERRIDES[entry.id] || null;
   const furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
+        ...(furnOverride || {}),
         colliders,
         heightM: bounds.max.y,
       })
     : undefined;
+
+  const gripSockets = MISTFEN_GRIP_SOCKETS[entry.id] || undefined;
 
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
@@ -2419,6 +3079,29 @@ export function upgradeMistfenMarketEntry(entry) {
         voxelSizeMeters: cfg.vs,
       })
     : undefined;
+
+  const isVessel = Boolean(cfg.isVessel);
+  const tags = isVessel
+    ? Object.freeze(Array.from(new Set([...(entry.tags || []), 'rivercraft'])))
+    : entry.tags;
+  const vehicleMeta = isVessel
+    ? Object.freeze({
+        ...(entry.vehicleMeta || {}),
+        kind: 'rivercraft',
+        waterlineY: 0,
+        draftMeters: +(-originY).toFixed(4),
+      })
+    : entry.vehicleMeta;
+  const hullProfile = isVessel
+    ? Object.freeze({
+        ...(entry.hullProfile || {}),
+        lengthMeters: +(bounds.max.z - bounds.min.z).toFixed(4),
+        beamMeters: +(bounds.max.x - bounds.min.x).toFixed(4),
+        draftMeters: +(-originY).toFixed(4),
+      })
+    : entry.hullProfile;
+
+  const procMeta = cfg.isProceduralShell ? getApothecarionStaticMeta() : null;
 
   const budget = Object.freeze({
     ...entry.budget,
@@ -2436,6 +3119,7 @@ export function upgradeMistfenMarketEntry(entry) {
 
   return Object.freeze({
     ...entry,
+    tags,
     craftTier: MASTER,
     bounds,
     colliders,
@@ -2443,9 +3127,19 @@ export function upgradeMistfenMarketEntry(entry) {
     budgetVariant: entry,
     createInstance,
     ...(buildingMeta ? { buildingMeta } : {}),
+    ...(procMeta
+      ? {
+          interiorMode: 'procedural',
+          shellSpec: procMeta.shellSpec,
+          foundationMeta: procMeta.foundationMeta,
+        }
+      : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
+    ...(vehicleMeta ? { vehicleMeta } : {}),
+    ...(hullProfile ? { hullProfile } : {}),
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

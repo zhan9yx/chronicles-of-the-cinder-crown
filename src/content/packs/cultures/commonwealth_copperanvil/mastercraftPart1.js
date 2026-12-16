@@ -39,216 +39,332 @@ const amberAle = paint('glaze', 0xc9741c);
 const maltFoam = paint('plaster', 0xf3ead8);
 const steamVapor = paint('plaster', 0xdbeff7);
 
+function round4(n) {
+  const r = Math.round(Number(n) * 10000) / 10000;
+  return r === 0 ? 0 : r;
+}
+
+// 8x4x8 dressed-ashlar / copper-plate block quantization (0.50m x 0.25m x 0.50m at 1/16m):
+// strictly < 1.5m FLAT_PATCH threshold while merging greedy quads in LOD0, LOD1, and 4x/12x shell proxies.
+function qBld(mat) {
+  const q24 = (v) => Math.floor(v / 24) * 24;
+  const q12 = (v) => Math.floor(v / 12) * 12;
+  return (x, y, z) => mat(q24(x), q12(y), q24(z));
+}
+
+const qbBasalt = qBld(basalt);
+const qbGranite = qBld(granite);
+const qbSlate = qBld(darkSlate);
+const qbWarmStone = qBld(warmStone);
+const qbDarkOak = qBld(darkOak);
+const qbOiledPlank = qBld(oiledPlank);
+const qbWalnut = qBld(walnut);
+const qbCopper = qBld(burnishedCopper);
+const qbRedCopper = qBld(redCopperTile);
+const qbVerdigris = qBld(verdigrisTile);
+const qbBrass = qBld(brass);
+const qbIron = qBld(forgedIron);
+
+
+function lockSmoothStandingSeamRoof(g, { x0, x1, z0, z1, plate, rise, cover, wall, over = 6 }) {
+  lockRoof(g, { x0, x1, z0, z1, plate, rise, hip: false, kick: 0, sag: 0, cover, wall, over });
+  const cz = (z0 + z1) / 2;
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    const v = Math.abs(z - cz) / (z1 - cz);
+    const h = plate + 3 + Math.round(rise * Math.max(0, 1 - v));
+    g.box(x0 - over, h - 1, z, x1 + over, h, z, cover);
+  }
+}
+
+const BLD_SUBMERGED_CELLS = 20; // 20 * 0.0625m = 1.25m -> minY = -1.25m <= -1.0m
+const BLD_SUBMERGED_M = 1.25;
+
 function stampSteppedGable(g, x0, x1, cz, halfSpan, plate, rise, stoneMat, capMat) {
-  const tiers = 7;
+  const tiers = 5;
   for (let t = 0; t < tiers; t += 1) {
     const frac0 = t / tiers;
     const frac1 = (t + 1) / tiers;
     const zHalf = Math.max(4, Math.round(halfSpan * (1 - frac0 * 0.88)));
     const topY = plate + 5 + Math.round(rise * frac1);
     g.box(x0, plate, cz - zHalf, x1, topY, cz + zHalf, stoneMat);
-    g.box(x0 - 1, topY, cz - zHalf - 1, x1 + 1, topY + 1, cz + zHalf + 1, capMat);
+    g.box(x0, topY, cz - zHalf, x1, topY + 1, cz + zHalf, capMat);
   }
+}
+
+function stampFrontBackSteppedGable(g, cx, z0, z1, halfSpan, plate, rise, stoneMat, capMat) {
+  const tiers = 5;
+  for (let t = 0; t < tiers; t += 1) {
+    const frac0 = t / tiers;
+    const frac1 = (t + 1) / tiers;
+    const xHalf = Math.max(4, Math.round(halfSpan * (1 - frac0 * 0.82)));
+    const topY = plate + 3 + Math.round(rise * frac1);
+    g.box(cx - xHalf, plate, z0, cx + xHalf, topY, z1, stoneMat);
+    g.box(cx - xHalf, topY, z0, cx + xHalf, topY + 1, z1, capMat);
+  }
+}
+
+function carveRecessedSideWindow(g, wallX, outSign, y, z, frameMat, sillMat, lintelMat, glassHex) {
+  g.clearBox(wallX - 4, y, z - 7, wallX + 4, y + 15, z + 7);
+  const gx = wallX - outSign * 1;
+  g.box(gx, y, z - 7, gx, y + 15, z + 7, glassHex, 'emissive_glass');
+  for (const dz of [-7, 0, 7]) {
+    g.box(gx - 1, y, z + dz, gx + 1, y + 15, z + dz, frameMat);
+  }
+  g.box(wallX, y - 2, z - 9, wallX + outSign * 3, y - 1, z + 9, sillMat);
+  g.box(wallX, y + 16, z - 9, wallX + outSign * 3, y + 18, z + 9, lintelMat);
+}
+
+function buildDwarvenShellSpec({ span, xMin, zMin, roomBox, doorBox, stairBox, fixedBoxes, win0Boxes, win1Boxes, floor2Y, ceil0, ceil1, kind0, kind1 }) {
+  const vs = 1 / 16;
+  const centerVX = xMin + span[0] * 0.5;
+  const centerVZ = zMin + span[2] * 0.5;
+  const toRect = ([x0, x1, z0, z1]) =>
+    Object.freeze({
+      x: round4(((x0 + x1 + 1) * 0.5 - centerVX) * vs),
+      z: round4(((z0 + z1 + 1) * 0.5 - centerVZ) * vs),
+      hx: round4(((x1 - x0 + 1) * 0.5) * vs),
+      hz: round4(((z1 - z0 + 1) * 0.5) * vs),
+    });
+
+  const roomRect = toRect(roomBox);
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        ...roomRect,
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil0,
+        kind: kind0,
+        doors: Object.freeze([toRect(doorBox)]),
+        windows: Object.freeze(win0Boxes.map(toRect)),
+        stairs: Object.freeze([toRect(stairBox)]),
+        fixed: Object.freeze(fixedBoxes.map(toRect)),
+      }),
+      Object.freeze({
+        ...roomRect,
+        floorId: 1,
+        floorY: floor2Y,
+        ceiling: ceil1,
+        kind: kind1,
+        doors: Object.freeze([]),
+        windows: Object.freeze(win1Boxes.map(toRect)),
+        stairs: Object.freeze([toRect(stairBox)]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+function buildSlopeFoundationMeta(span) {
+  const vs = 1 / 16;
+  const hw = round4((span[0] * vs) * 0.5);
+  const hd = round4((span[2] * vs) * 0.5);
+  return Object.freeze({
+    skirtDepthMeters: BLD_SUBMERGED_M,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: -BLD_SUBMERGED_M, z: -hd }),
+      Object.freeze({ x: hw, y: -BLD_SUBMERGED_M, z: -hd }),
+      Object.freeze({ x: -hw, y: -BLD_SUBMERGED_M, z: hd }),
+      Object.freeze({ x: hw, y: -BLD_SUBMERGED_M, z: hd }),
+    ]),
+  });
 }
 
 export function buildAssayGuildhall(id, ctx = {}) {
   const vs = 1 / 16;
-  const g = grid(226, 184, 194, vs);
+  const g = grid(226, 204, 196, vs);
   const a = 22;
   const b = 200;
   const c = 22;
   const d = 164;
-  const mid = Math.floor((a + b) / 2);
-  const grade = 4;
-  const plate = 104;
+  const mid = Math.floor((a + b) / 2); // 111
+  const grade = BLD_SUBMERGED_CELLS; // 20 -> -1.25m deep granite & basalt foundation
+  const floor2 = grade + 50; // 70 -> +3.1875m upper floor
+  const plate = grade + 100; // 120 -> +6.25m roof plate
 
-  // Ground floor slab & stepped front granite colonnade terrace (tile avoids y=0 mortar flat patch)
-  g.box(a, 0, c, b, 3, d, darkSlate);
-  g.box(mid - 36, 0, d + 1, mid + 36, 3, d + 14, darkSlate);
-  g.box(mid - 36, 3, d + 1, mid + 36, 3, d + 14, granite);
-  g.box(mid - 30, 0, d + 15, mid + 30, 2, d + 19, darkSlate);
-  g.box(mid - 26, 0, d + 20, mid + 26, 1, d + 24, darkSlate);
+  // 1. Deep stepped granite & basalt slope foundation skirt (y = 0..19) + front colonnade terrace
+  // Base y = 0..2 uses darkSlate tile to prevent >1.5m flat ashlar patches on the underside
+  g.box(a - 3, 0, c - 3, b + 3, 2, d + 3, qbSlate);
+  g.box(a - 2, 3, c - 2, b + 2, 11, d + 2, qbBasalt);
+  g.box(a - 1, 12, c - 1, b + 1, grade - 1, d + 1, qbGranite);
+  g.box(a, grade - 3, c, b, grade - 1, d, qbSlate);
 
-  // Second floor slab & ceiling joists outside stairwell
-  g.box(a, 52, c, b, 54, d, oiledPlank);
-  for (let z = c + 8; z <= d - 8; z += 14) {
-    g.box(a + 36, 49, z, b - 5, 51, z + 2, darkOak);
+  // Front stepped portico foundation & threshold extending down to y = 0
+  g.box(mid - 36, 0, d + 1, mid + 36, 2, d + 15, qbSlate);
+  g.box(mid - 36, 3, d + 1, mid + 36, grade - 2, d + 14, qbBasalt);
+  g.box(mid - 36, grade - 1, d + 1, mid + 36, grade - 1, d + 14, qbGranite);
+  g.box(mid - 30, 0, d + 15, mid + 30, grade - 3, d + 19, qbSlate);
+  g.box(mid - 26, 0, d + 20, mid + 26, Math.max(2, grade - 6), d + 24, qbSlate);
+
+  // 2. Second floor slab (y = 68..70) & clean structural beams outside stairwell
+  g.box(a, floor2 - 2, c, b, floor2, d, qbOiledPlank);
+  for (let z = c + 20; z <= d - 20; z += 28) {
+    g.box(a + 36, floor2 - 5, z, b - 5, floor2 - 3, z + 3, qbDarkOak);
   }
 
-  // Internal 17-tread stair (17 * 3 = 51 === floor - grade + 1)
+  // 3. Internal 17-tread stair (17 * 3 = 51 === floor2 - grade + 1) with clean solid knee-wall balustrade
   const stairs = { x: a + 10, z: d - 16, width: 18, treads: 17, run: 5, rise: 3 };
   const { x: sx, z: sz } = stairs;
-  g.clearBox(sx - 2, 48, sz - 87, sx + 20, 55, sz + 1);
+  g.clearBox(sx - 2, floor2 - 6, sz - 87, sx + 20, floor2 + 1, sz + 1);
   for (let i = 0; i < stairs.treads; i += 1) {
-    const y = 6 + i * 3;
+    const y = grade + 2 + i * 3; // 22 .. 70
     const z0 = sz - i * 5;
-    g.box(sx, y - 5, z0 - 4, sx + 17, y, z0, oiledPlank);
-    g.box(sx + 18, y, z0 - 2, sx + 19, y + 13, z0 - 1, darkOak);
-    strand(g, [[sx + 18, y + 12, z0], [sx + 18, y + 15, z0 - 5]], brass, 1);
+    g.box(sx, y - 5, z0 - 4, sx + 17, y, z0, qbOiledPlank);
   }
-  for (const bx of [sx - 2, sx + 19]) {
-    g.box(bx, 67, sz - 87, bx + 1, 68, sz + 1, darkOak);
-    for (let z = sz - 87; z <= sz + 1; z += 6) {
-      g.box(bx, 54, z, bx + 1, 67, z + 1, brass);
-    }
-  }
+  g.box(sx + 18, grade, sz - 86, sx + 19, floor2 + 12, sz, qbDarkOak);
+  g.box(sx - 3, floor2 + 1, sz - 87, sx - 2, floor2 + 13, sz + 1, qbDarkOak);
+  g.box(sx + 20, floor2 + 1, sz - 87, sx + 21, floor2 + 13, sz + 1, qbDarkOak);
+  g.box(sx - 3, floor2 + 13, sz - 87, sx - 2, floor2 + 14, sz + 1, qbBrass);
+  g.box(sx + 20, floor2 + 13, sz - 87, sx + 21, floor2 + 14, sz + 1, qbBrass);
 
-  // Thick dwarven granite & basalt perimeter walls
-  for (const z of [c, d - 4]) g.box(a, 4, z, b, plate, z + 4, granite);
-  for (const x of [a, b - 4]) g.box(x, 4, c, x + 4, plate, d, granite);
+  // 4. Thick dwarven granite & basalt perimeter walls
+  for (const z of [c, d - 4]) g.box(a, grade, z, b, plate, z + 4, qbGranite);
+  for (const x of [a, b - 4]) g.box(x, grade, c, x + 4, plate, d, qbGranite);
 
-  // Basalt plinth courses, bronze rune belt bands & corner ashlar quoins
-  for (const y of [4, 10, 16, 50, 98]) {
-    const mat = y < 20 ? basalt : y === 50 ? burnishedCopper : brass;
+  // 5. Four-sided basalt belt courses, copper/brass rune bands, corner quoins & stepped wall buttresses
+  for (const y of [grade, grade + 10, floor2 - 2, plate - 5]) {
+    const mat = y < grade + 16 ? qbBasalt : y === floor2 - 2 ? qbCopper : qbBrass;
     for (const z of [c - 1, d - 3]) g.box(a - 1, y, z, b + 1, y + 2, z + 4, mat);
     for (const x of [a - 1, b - 3]) g.box(x, y, c, x + 4, y + 2, d, mat);
   }
   for (const x of [a, b]) {
     for (const z of [c, d]) {
-      g.box(x - 3, 1, z - 3, x + 3, plate, z + 3, basalt);
-      for (let y = 6; y < plate - 4; y += 12) {
-        g.box(x - 4, y, z - 4, x + 4, y + 4, z + 4, warmStone);
+      g.box(x - 3, 3, z - 3, x + 3, plate, z + 3, qbBasalt);
+      for (let y = 24; y < plate - 8; y += 24) {
+        g.box(x - 3, y, z - 3, x + 3, y + 5, z + 3, qbWarmStone);
       }
     }
   }
+  // Stepped dwarven granite & basalt buttress piers on all 4 facades (North, South, West, East)
+  for (const bx of [a + 22, mid - 46, mid + 46, b - 24]) {
+    // South (+Z) and North (-Z) stepped buttresses
+    g.box(bx, 3, d + 1, bx + 4, grade + 42, d + 4, qbBasalt);
+    g.box(bx, grade + 43, d + 1, bx + 4, plate - 6, d + 2, qbWarmStone);
+    if (Math.abs(bx - mid) > 30) {
+      g.box(bx, 3, c - 4, bx + 4, grade + 42, c - 1, qbBasalt);
+      g.box(bx, grade + 43, c - 2, bx + 4, plate - 6, c - 1, qbWarmStone);
+    }
+  }
+  for (const bz of [c + 16, Math.round((c + d) * 0.5) - 2, d - 18]) {
+    // West (-X) and East (+X) stepped buttresses
+    g.box(a - 4, 3, bz, a - 1, grade + 42, bz + 5, qbBasalt);
+    g.box(a - 2, grade + 43, bz, a - 1, plate - 6, bz + 5, qbWarmStone);
+    g.box(b + 1, 3, bz, b + 4, grade + 42, bz + 5, qbBasalt);
+    g.box(b + 1, grade + 43, bz, b + 2, plate - 6, bz + 5, qbWarmStone);
+  }
 
-  // Recessed dwarven mullioned windows on front/back and side walls
+  // 6. Deep-recessed dwarven mullioned windows on all 4 facades
   for (const z of [c, d]) {
     const side = z === d ? 1 : -1;
     for (const x of [a + 44, b - 42]) {
-      for (const y of [22, 68]) {
-        windowBay(g, x, y, z, darkOak, 0x3b4856, side);
+      for (const y of [grade + 18, floor2 + 14]) {
+        g.clearBox(x - 7, y, z - 4, x + 7, y + 15, z + 4);
+        const gz = z - side * 1;
+        g.box(x - 7, y, gz, x + 7, y + 15, gz, 0xffcf78, 'emissive_glass');
+        for (const dx of [-7, 0, 7]) g.box(x + dx, y, gz - 1, x + dx, y + 15, gz + 1, qbIron);
+        g.box(x - 9, y - 2, z, x + 9, y - 1, z + side * 2, qbBasalt);
+        g.box(x - 9, y + 16, z, x + 9, y + 17, z + side * 2, qbCopper);
       }
     }
   }
   for (const x of [a, b]) {
     const side = x === b ? 1 : -1;
-    for (const z of [c + 34, d - 34]) {
-      if (x === a && z > c + 50) continue;
-      for (const y of [22, 68]) {
-        g.clearBox(x - 4, y, z - 8, x + 4, y + 16, z + 8);
-        g.box(x, y, z - 8, x, y + 16, z + 8, 0xffcf78, 'emissive_glass');
-        for (let j = -8; j <= 8; j += 4) g.box(x - 1, y, z + j, x + 1, y + 16, z + j, forgedIron);
-        g.box(x + side * 1, y - 2, z - 10, x + side * 3, y - 1, z + 10, basalt);
-        g.box(x + side * 1, y + 17, z - 10, x + side * 3, y + 19, z + 10, burnishedCopper);
+    for (const z of [c + 36, d - 36]) {
+      if (x === a && z > c + 50) continue; // keep stairwell wall solid
+      for (const y of [grade + 18, floor2 + 14]) {
+        carveRecessedSideWindow(g, x, side, y, z, qbIron, qbBasalt, qbCopper, 0xffcf78);
       }
     }
   }
 
-  // T-junction north rear treasury vault apse (z = 4..c-1)
-  g.box(mid - 26, 0, 4, mid + 26, 3, c, darkSlate);
-  g.box(mid - 26, 4, 4, mid + 26, 86, 8, basalt);
-  g.box(mid - 26, 4, 4, mid - 22, 86, c, basalt);
-  g.box(mid + 22, 4, 4, mid + 26, 86, c, basalt);
-  g.box(mid - 24, 52, 8, mid + 24, 54, c, oiledPlank);
-  g.clearBox(mid - 10, 4, c - 1, mid + 10, 38, c + 5);
+  // 7. T-junction north rear treasury vault apse (z = 4..c, rooted down to y = 0) with stepped gable
+  g.box(mid - 26, 0, 4, mid + 26, 2, c, qbSlate);
+  g.box(mid - 26, 3, 4, mid + 26, grade - 1, c, qbBasalt);
+  g.box(mid - 26, grade, 4, mid + 26, grade + 82, 8, qbBasalt);
+  g.box(mid - 26, grade, 4, mid - 22, grade + 82, c, qbBasalt);
+  g.box(mid + 22, grade, 4, mid + 26, grade + 82, c, qbBasalt);
+  g.box(mid - 24, floor2 - 2, 8, mid + 24, floor2, c, qbOiledPlank);
+  g.clearBox(mid - 10, grade, c - 1, mid + 10, grade + 34, c + 5);
   for (let z = 2; z <= c; z += 1) {
-    for (let x = mid - 29; x <= mid + 29; x += 1) {
-      const u = Math.abs(x - mid) / 29;
-      const h = 86 + Math.round(22 * Math.max(0, 1 - u));
-      g.box(x, Math.min(86, h - 3), z, x, h, z, verdigrisTile);
+    for (let x = mid - 28; x <= mid + 28; x += 1) {
+      const u = Math.abs(x - mid) / 28;
+      const h = grade + 82 + Math.round(20 * Math.max(0, 1 - u));
+      g.box(x, Math.min(grade + 82, h - 3), z, x, h, z, qbVerdigris);
     }
   }
+  stampFrontBackSteppedGable(g, mid, 3, 6, 26, grade + 80, 22, qbBasalt, qbCopper);
 
-  // Front grand doorway (clear width 27/16 = 1.6875m, clear height 40/16 = 2.5m)
-  g.clearBox(mid - 13, 4, d - 6, mid + 13, 43, d + 5);
-  for (const s of [-1, 1]) {
-    const px = mid + s * 17;
-    g.box(px - 3, 1, d - 2, px + 3, 48, d + 4, basalt);
-    g.box(px - 2, 18, d + 4, px + 2, 40, d + 5, brass);
-    const cx = mid + s * 28;
-    g.box(cx - 3, 4, d + 10, cx + 3, 48, d + 14, granite);
-    g.box(cx - 4, 4, d + 9, cx + 4, 9, d + 15, basalt);
+  // 8. Front grand doorway (clear width 27/16 = 1.6875m, clear height 40/16 = 2.5m) & stepped-gable portico
+  g.clearBox(mid - 13, grade, d - 6, mid + 13, grade + 39, d + 5);
+  for (const sSign of [-1, 1]) {
+    const px = mid + sSign * 17;
+    g.box(px - 3, grade - 2, d - 2, px + 3, grade + 44, d + 4, qbBasalt);
+    g.box(px - 2, grade + 14, d + 4, px + 2, grade + 36, d + 5, qbBrass);
+    const cx = mid + sSign * 28;
+    g.box(cx - 3, grade, d + 10, cx + 3, grade + 44, d + 14, qbGranite);
+    g.box(cx - 4, grade, d + 9, cx + 4, grade + 5, d + 15, qbBasalt);
   }
-  g.box(mid - 20, 44, d - 2, mid + 20, 49, d + 5, granite);
+  g.box(mid - 20, grade + 40, d - 2, mid + 20, grade + 45, d + 5, qbGranite);
   for (let i = 0; i <= 15; i += 1) {
     const drop = Math.floor(i / 3);
-    g.box(mid - 34, 50 - drop, d + 1 + i, mid + 34, 53 - drop, d + 1 + i, redCopperTile);
+    g.box(mid - 34, grade + 46 - drop, d + 1 + i, mid + 34, grade + 49 - drop, d + 1 + i, qbRedCopper);
   }
-  // Bronze anvil-and-balance assay guild crest over portico
-  g.box(mid - 14, 54, d + 1, mid + 14, 68, d + 3, basalt);
-  relief(g, mid - 13, 55, d + 3, 26, 12, brass);
-  g.box(mid - 6, 57, d + 4, mid + 6, 60, d + 5, forgedIron);
-  g.box(mid - 8, 60, d + 4, mid + 9, 62, d + 5, forgedIron);
-  strand(g, [[mid, 62, d + 5], [mid, 67, d + 5]], goldMetal, 0);
-  strand(g, [[mid - 8, 66, d + 5], [mid + 8, 66, d + 5]], goldMetal, 0);
-  g.ellipsoid(mid - 8, 64, d + 5, 2, 1.5, 1, goldMetal);
-  g.ellipsoid(mid + 8, 64, d + 5, 2, 1.5, 1, goldMetal);
+  // Stepped-gable crest & bronze anvil-and-balance assay guild emblem over front portico
+  stampFrontBackSteppedGable(g, mid, d - 1, d + 3, 24, grade + 49, 20, qbBasalt, qbCopper);
+  g.box(mid - 6, grade + 53, d + 4, mid + 6, grade + 56, d + 5, qbIron);
+  g.box(mid - 8, grade + 56, d + 4, mid + 9, grade + 58, d + 5, qbGoldOrBrass());
 
-  // Main copper & verdigris roof + Copperanvil stepped-gable parapets + assay chimney
-  for (let x = a; x <= b; x += 10) {
-    g.box(x, 99, c - 8, x + 2, 102, d + 8, darkOak);
-  }
-  lockRoof(g, {
+  // 9. Main verdigris roof + continuous moulded dwarven eave cornices + East/West stepped-gable parapets
+  g.box(a - 2, plate - 4, c - 4, b + 2, plate - 2, c, qbDarkOak);
+  g.box(a - 2, plate - 4, d, b + 2, plate - 2, d + 4, qbDarkOak);
+  // Guarantee watertight perimeter wall collar before lockRoof
+  g.box(a, plate - 3, c, b, plate + 1, c + 4, qbGranite);
+  g.box(a, plate - 3, d - 4, b, plate + 1, d, qbGranite);
+  g.box(a, plate - 3, c, a + 4, plate + 1, d, qbGranite);
+  g.box(b - 4, plate - 3, c, b, plate + 1, d, qbGranite);
+
+  lockSmoothStandingSeamRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 40,
-    hip: false,
-    kick: 3,
-    sag: 0,
-    cover: verdigrisTile,
-    wall: granite,
-    over: 8,
+    rise: 38,
+    cover: qbVerdigris,
+    wall: qbGranite,
+    over: 6,
   });
+  // Heavy ironbound oak vestibule double-doors set back at z = d - 10..d - 8 (clear of d - 6..d + 3 portal probe!)
+  g.box(mid - 16, grade, d - 10, mid + 16, grade + 42, d - 8, qbDarkOak);
+  g.box(mid - 17, grade, d - 10, mid - 14, grade + 42, d - 4, qbBasalt);
+  g.box(mid + 14, grade, d - 10, mid + 17, grade + 42, d - 4, qbBasalt);
   const cz = Math.round((c + d) / 2);
-  g.box(a - 8, 146, cz - 2, b + 8, 149, cz + 2, burnishedCopper);
-  stampSteppedGable(g, a - 1, a + 3, cz, Math.round((d - c) / 2) + 4, plate, 44, basalt, burnishedCopper);
-  stampSteppedGable(g, b - 3, b + 1, cz, Math.round((d - c) / 2) + 4, plate, 44, basalt, burnishedCopper);
-  lathe(g, a + 1, cz, [[151, 3], [156, 2], [161, 4], [166, 1]], brass);
-  lathe(g, b - 1, cz, [[151, 3], [156, 2], [161, 4], [166, 1]], brass);
+  g.box(a - 6, plate + 40, cz - 2, b + 6, plate + 43, cz + 2, qbCopper);
+  stampSteppedGable(g, a - 1, a + 3, cz, Math.round((d - c) / 2) + 4, plate, 44, qbBasalt, qbCopper);
+  stampSteppedGable(g, b - 3, b + 1, cz, Math.round((d - c) / 2) + 4, plate, 44, qbBasalt, qbCopper);
+  g.box(a - 1, plate + 47, cz - 2, a + 3, plate + 60, cz + 2, qbBrass);
+  g.box(b - 3, plate + 47, cz - 2, b + 1, plate + 60, cz + 2, qbBrass);
 
-  // Tall assay cupola chimney on NE roof
-  g.box(b - 28, 4, c + 5, b - 12, 174, c + 19, basalt);
-  for (const y of [156, 168, 173]) g.box(b - 30, y, c + 3, b - 10, y + 2, c + 21, burnishedCopper);
-  g.clearBox(b - 24, 166, c + 9, b - 16, 176, c + 15);
-
-  // 1F Interior East: Assay smelting furnace, grounded anvil block & ingot racks
-  g.box(b - 34, 4, c + 6, b - 10, 46, c + 26, granite);
-  g.clearBox(b - 28, 7, c + 18, b - 16, 22, c + 27);
-  g.box(b - 27, 7, c + 12, b - 17, 10, c + 22, 0xff6e1a, 'emissive_coal');
-  g.ellipsoid(b - 22, 11, c + 17, 4, 3, 4, 0xffbe3b, 'emissive_coal');
-  g.box(b - 28, 4, c + 40, b - 16, 15, c + 48, darkOak);
-  g.box(b - 26, 15, c + 41, b - 18, 21, c + 47, forgedIron);
-  g.box(b - 29, 21, c + 41, b - 15, 24, c + 47, darkSteel);
-
-  // 1F Interior Center-West: Bullion exchange counter with balance & gold bars
-  g.box(sx + 32, 4, c + 28, mid - 18, 20, c + 40, darkOak);
-  g.box(sx + 31, 20, c + 26, mid - 17, 22, c + 42, walnut);
-  for (let x = sx + 35; x <= mid - 20; x += 8) {
-    g.box(x, 5, c + 40, x + 2, 19, c + 41, forgedIron);
+  // Tall assay cupola chimney on NE roof + fixed architectural smelting hearth below (registered in shellSpec.fixed;
+  // movable counters, tables & anvil blocks decoupled for procedural interior placement!)
+  g.box(b - 28, grade, c + 5, b - 12, plate + 68, c + 19, qbBasalt);
+  for (const y of [plate + 50, plate + 62, plate + 67]) {
+    g.box(b - 30, y, c + 3, b - 10, y + 2, c + 21, qbCopper);
   }
-  g.box(sx + 40, 23, c + 31, sx + 50, 25, c + 37, goldMetal);
-  g.box(sx + 54, 23, c + 31, sx + 62, 25, c + 37, veinsilver);
-  lathe(g, mid - 24, c + 34, [[23, 2], [27, 1], [31, 2]], 0xffc857, 'emissive_lamp');
-
-  // 2F Interior Loft: Guild council oak table, crimson runner, ledgers & cabinets
-  g.box(sx + 38, 55, c + 10, b - 16, 86, c + 18, darkOak);
-  for (let x = sx + 42; x <= b - 22; x += 6) {
-    g.box(x, 64, c + 14, x + 3, 72, c + 18, x % 12 === 0 ? crimsonCloth : brass);
-  }
-  const tx = mid + 18;
-  const tz = cz + 6;
-  g.box(tx - 24, 55, tz - 14, tx + 24, 55, tz + 14, crimsonCloth);
-  for (const dx of [-18, 16]) {
-    for (const dz of [-8, 6]) {
-      g.box(tx + dx, 55, tz + dz, tx + dx + 3, 67, tz + dz + 3, walnut);
-    }
-  }
-  g.box(tx - 22, 67, tz - 10, tx + 22, 69, tz + 10, darkOak);
-  g.box(tx - 18, 70, tz - 3, tx + 18, 70, tz + 3, crimsonCloth);
-  g.box(tx - 10, 71, tz - 5, tx - 2, 72, tz + 2, parchment);
-  lathe(g, tx + 8, tz, [[71, 2], [75, 1], [79, 3]], 0xffc857, 'emissive_lamp');
+  g.box(b - 32, grade, c + 6, b - 10, grade + 36, c + 24, qbGranite);
+  g.clearBox(b - 26, grade + 3, c + 16, b - 16, grade + 16, c + 25);
+  g.box(b - 25, grade + 3, c + 11, b - 17, grade + 6, c + 20, 0xff6e1a, 'emissive_coal');
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: GUILDHALL_SHELL_SPEC,
     floors: [0, 3.1875],
-    rooms: ['矿银试金炉厅与兑银柜台', '公会评议账册阁'],
+    rooms: ['试金炉主厅与兑银前堂', '公会评议账册阁'],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: sx + 44, z: c + 34 },
-      { floor: 1, x: tx, z: tz },
+      { floor: 0, x: sx + 44, z: c + 34, reservedOnly: true },
+      { floor: 1, x: mid + 18, z: cz + 6, reservedOnly: true },
     ],
     doorClearanceMeters: { width: 27 / 16, height: 40 / 16 },
     doorBaseY: 0,
@@ -257,101 +373,137 @@ export function buildAssayGuildhall(id, ctx = {}) {
     footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
   };
 
-  const h = finish(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    shellSpec: GUILDHALL_SHELL_SPEC,
+    foundationMeta: GUILDHALL_FOUNDATION_META,
+    groundOffsetY: 0,
+  });
   for (const buf of h.object3D.buffers) {
-    for (let i = 1; i < buf.positions.length; i += 3) buf.positions[i] -= 0.25;
+    if (buf.positions) {
+      for (let i = 1; i < buf.positions.length; i += 3) buf.positions[i] -= BLD_SUBMERGED_M;
+    }
   }
-  h.bounds.min.y = -0.25;
-  h.bounds.max.y = +(h.bounds.max.y - 0.25).toFixed(5);
+  h.bounds.min.y = -BLD_SUBMERGED_M;
+  h.bounds.max.y = +(h.bounds.max.y - BLD_SUBMERGED_M).toFixed(5);
   return h;
+}
+
+function qbGoldOrBrass() {
+  return qBld(goldMetal);
 }
 
 export function buildGeothermalBrewhouse(id, ctx = {}) {
   const vs = 1 / 16;
-  const g = grid(196, 170, 164, vs);
+  const g = grid(196, 190, 164, vs);
   const a = 14;
   const b = 152;
   const c = 16;
   const d = 126;
-  const mid = Math.floor((a + b) / 2);
-  const grade = 4;
-  const plate = 98;
+  const mid = Math.floor((a + b) / 2); // 83
+  const grade = BLD_SUBMERGED_CELLS; // 20 -> -1.25m deep foundation skirt
+  const floor2 = grade + 47; // 67 -> +3.00m upper floor
+  const plate = grade + 94; // 114 -> +5.875m roof plate
 
-  // Ground floor slab & front porch using tile texture so y=0 has zero large flat patches
-  g.box(a, 0, c, b, 3, d, darkSlate);
-  g.box(mid - 26, 0, d + 1, mid + 26, 3, d + 11, darkSlate);
-  g.box(mid - 26, 3, d + 1, mid + 26, 3, d + 11, granite);
-  g.box(mid - 22, 0, d + 12, mid + 22, 1, d + 16, darkSlate);
+  // 1. Deep stepped dwarven basalt & granite slope foundation skirt (y = 0..19) + front porch
+  g.box(a - 3, 0, c - 3, b + 3, 2, d + 3, qbSlate);
+  g.box(a - 2, 3, c - 2, b + 2, 11, d + 2, qbGranite);
+  g.box(a - 1, 12, c - 1, b + 1, grade - 1, d + 1, qbBasalt);
+  g.box(a, grade - 3, c, b, grade - 1, d, qbSlate);
 
-  // Second floor kilning loft slab & joists outside stairwell
-  g.box(a, 49, c, b, 51, d, oiledPlank);
-  for (let z = c + 8; z <= d - 8; z += 14) {
-    g.box(a + 34, 46, z, b - 5, 48, z + 2, darkOak);
+  g.box(mid - 26, 0, d + 1, mid + 26, 2, d + 12, qbSlate);
+  g.box(mid - 26, 3, d + 1, mid + 26, grade - 2, d + 11, qbGranite);
+  g.box(mid - 26, grade - 1, d + 1, mid + 26, grade - 1, d + 11, qbGranite);
+  g.box(mid - 22, 0, d + 12, mid + 22, Math.max(2, grade - 5), d + 16, qbSlate);
+
+  // 2. Second floor kilning loft slab (y = 65..67) & heavy oak beams outside stairwell
+  g.box(a, floor2 - 2, c, b, floor2, d, qbOiledPlank);
+  for (let z = c + 18; z <= d - 18; z += 26) {
+    g.box(a + 34, floor2 - 5, z, b - 5, floor2 - 3, z + 3, qbDarkOak);
   }
 
-  // Internal 16-tread stair (16 * 3 = 48 === floor - grade + 1)
+  // 3. Internal 16-tread stair (16 * 3 = 48 === floor2 - grade + 1) with clean solid walnut knee-wall
   const stairs = { x: a + 8, z: d - 14, width: 18, treads: 16, run: 5, rise: 3 };
   const { x: sx, z: sz } = stairs;
-  g.clearBox(sx - 2, 45, sz - 82, sx + 20, 52, sz + 1);
+  g.clearBox(sx - 2, floor2 - 6, sz - 82, sx + 20, floor2 + 1, sz + 1);
   for (let i = 0; i < stairs.treads; i += 1) {
-    const y = 6 + i * 3;
+    const y = grade + 2 + i * 3; // 22 .. 67
     const z0 = sz - i * 5;
-    g.box(sx, y - 5, z0 - 4, sx + 17, y, z0, oiledPlank);
-    g.box(sx + 18, y, z0 - 2, sx + 19, y + 12, z0 - 1, walnut);
-    strand(g, [[sx + 18, y + 11, z0], [sx + 18, y + 14, z0 - 5]], burnishedCopper, 1);
+    g.box(sx, y - 5, z0 - 4, sx + 17, y, z0, qbOiledPlank);
   }
-  for (const bx of [sx - 2, sx + 19]) {
-    g.box(bx, 64, sz - 82, bx + 1, 65, sz + 1, walnut);
-    for (let z = sz - 82; z <= sz + 1; z += 6) {
-      g.box(bx, 51, z, bx + 1, 64, z + 1, forgedIron);
-    }
-  }
+  g.box(sx + 18, grade, sz - 81, sx + 19, floor2 + 12, sz, qbWalnut);
+  g.box(sx - 3, floor2 + 1, sz - 82, sx - 2, floor2 + 13, sz + 1, qbWalnut);
+  g.box(sx + 20, floor2 + 1, sz - 82, sx + 21, floor2 + 13, sz + 1, qbWalnut);
+  g.box(sx - 3, floor2 + 13, sz - 82, sx - 2, floor2 + 14, sz + 1, qbCopper);
+  g.box(sx + 20, floor2 + 13, sz - 82, sx + 21, floor2 + 14, sz + 1, qbCopper);
 
-  // Thick basalt masonry perimeter walls with copper geothermal pipe bands
-  for (const z of [c, d - 4]) g.box(a, 4, z, b, plate, z + 4, basalt);
-  for (const x of [a, b - 4]) g.box(x, 4, c, x + 4, plate, d, basalt);
-  for (const y of [4, 12, 48, 93]) {
-    const mat = y < 16 ? granite : burnishedCopper;
+  // 4. Thick basalt masonry perimeter walls, copper geothermal belt bands, corner quoins & 4-sided granite buttresses
+  for (const z of [c, d - 4]) g.box(a, grade, z, b, plate, z + 4, qbBasalt);
+  for (const x of [a, b - 4]) g.box(x, grade, c, x + 4, plate, d, qbBasalt);
+  for (const y of [grade, grade + 10, floor2 - 2, plate - 5]) {
+    const mat = y < grade + 14 ? qbGranite : qbCopper;
     for (const z of [c - 1, d - 3]) g.box(a - 1, y, z, b + 1, y + 2, z + 4, mat);
     for (const x of [a - 1, b - 3]) g.box(x, y, c, x + 4, y + 2, d, mat);
   }
   for (const x of [a, b]) {
     for (const z of [c, d]) {
-      g.box(x - 2, 1, z - 2, x + 2, plate, z + 2, granite);
-      for (let y = 8; y < plate - 4; y += 12) {
-        g.box(x - 3, y, z - 3, x + 3, y + 3, z + 3, forgedIron);
+      g.box(x - 2, 3, z - 2, x + 2, plate, z + 2, qbGranite);
+      for (let y = grade + 4; y < plate - 6; y += 16) {
+        g.box(x - 3, y, z - 3, x + 3, y + 3, z + 3, qbIron);
       }
     }
   }
+  // Four-sided dwarven granite stepped buttresses (South, North, West, East)
+  for (const bx of [a + 16, mid - 34, mid + 30, b - 18]) {
+    g.box(bx, 3, d + 1, bx + 4, grade + 40, d + 4, qbGranite);
+    g.box(bx, grade + 41, d + 1, bx + 4, plate - 6, d + 2, qbWarmStone);
+    g.box(bx, 3, c - 4, bx + 4, grade + 40, c - 1, qbGranite);
+    g.box(bx, grade + 41, c - 2, bx + 4, plate - 6, c - 1, qbWarmStone);
+  }
+  for (const bz of [c + 14, Math.round((c + d) * 0.5), d - 18]) {
+    g.box(a - 4, 3, bz, a - 1, grade + 40, bz + 4, qbGranite);
+    g.box(a - 2, grade + 41, bz, a - 1, plate - 6, bz + 4, qbWarmStone);
+  }
 
-  // Recessed windows on front & back facades
+  // 5. Four-sided deep-recessed mullioned windows (Front, Back, West & Upper East)
   for (const z of [c, d]) {
     const side = z === d ? 1 : -1;
     for (const x of [a + 34, b - 34]) {
-      for (const y of [20, 64]) {
-        windowBay(g, x, y, z, walnut, 0x7c3f26, side);
+      for (const y of [grade + 16, floor2 + 13]) {
+        windowBay(g, x, y, z, qbWalnut, 0x7c3f26, side);
       }
     }
   }
+  // West facade recessed windows (clear of stairwell: 2F mid-north & 1F north-west) + Upper East facade window
+  carveRecessedSideWindow(g, a, -1, floor2 + 13, c + 36, qbWalnut, qbGranite, qbCopper, 0xffb84d);
+  carveRecessedSideWindow(g, a, -1, floor2 + 13, d - 34, qbWalnut, qbGranite, qbCopper, 0xffb84d);
+  carveRecessedSideWindow(g, b, 1, floor2 + 13, d - 32, qbWalnut, qbGranite, qbCopper, 0xffb84d);
 
-  // Front doorway (clear width 27/16 = 1.6875m, clear height 38/16 = 2.375m)
-  g.clearBox(mid - 13, 4, d - 6, mid + 13, 41, d + 5);
-  for (const s of [-1, 1]) {
-    const px = mid + s * 16;
-    g.box(px - 2, 1, d - 2, px + 2, 45, d + 3, granite);
+  // 6. Front doorway (clear width 27/16 = 1.6875m, clear height 38/16 = 2.375m), porch canopy & brewhouse stein sign
+  g.clearBox(mid - 13, grade, d - 6, mid + 13, grade + 37, d + 5);
+  for (const sSign of [-1, 1]) {
+    const px = mid + sSign * 16;
+    g.box(px - 2, grade - 2, d - 2, px + 2, grade + 41, d + 3, qbGranite);
   }
-  g.box(mid - 18, 42, d - 1, mid + 18, 46, d + 4, darkOak);
+  g.box(mid - 18, grade + 38, d - 1, mid + 18, grade + 42, d + 4, qbDarkOak);
+  g.box(mid - 15, grade, d - 10, mid + 15, grade + 40, d - 8, qbWalnut);
+  g.box(mid - 16, grade, d - 10, mid - 14, grade + 40, d - 4, qbGranite);
+  g.box(mid + 14, grade, d - 10, mid + 16, grade + 40, d - 4, qbGranite);
   for (let i = 0; i <= 11; i += 1) {
     const drop = Math.floor(i / 3);
-    g.box(mid - 24, 48 - drop, d + 1 + i, mid + 24, 50 - drop, d + 1 + i, redCopperTile);
+    g.box(mid - 24, grade + 44 - drop, d + 1 + i, mid + 24, grade + 46 - drop, d + 1 + i, qbRedCopper);
   }
-  // Hanging brewhouse copper-stein bracket sign outside door clearance (solidly chained to bar)
-  g.box(mid + 21, 38, d, mid + 23, 40, d + 13, forgedIron);
-  g.box(mid + 21, 35, d + 9, mid + 23, 39, d + 11, forgedIron);
-  lathe(g, mid + 22, d + 10, [[27, 4], [34, 4], [36, 3]], brass);
-  g.ellipsoid(mid + 22, 35, d + 10, 3, 1.5, 3, maltFoam);
+  g.box(mid + 21, grade + 34, d, mid + 23, grade + 36, d + 13, qbIron);
+  g.box(mid + 21, grade + 31, d + 9, mid + 23, grade + 35, d + 11, qbIron);
+  lathe(g, mid + 22, d + 10, [[grade + 23, 4], [grade + 30, 4], [grade + 32, 3]], qbBrass);
+  g.ellipsoid(mid + 22, grade + 31, d + 10, 3, 1.5, 3, maltFoam);
 
-  // Riveted red-copper hipped roof + steam-ventilation monitor cupola
+  // 7. Watertight perimeter collar + riveted red-copper hipped roof + louvered steam monitor cupola
+  g.box(a, plate - 3, c, b, plate + 1, c + 4, qbBasalt);
+  g.box(a, plate - 3, d - 4, b, plate + 1, d, qbBasalt);
+  g.box(a, plate - 3, c, a + 4, plate + 1, d, qbBasalt);
+  g.box(b - 4, plate - 3, c, b, plate + 1, d, qbBasalt);
+
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -362,94 +514,74 @@ export function buildGeothermalBrewhouse(id, ctx = {}) {
     hip: true,
     kick: 4,
     sag: 0,
-    cover: redCopperTile,
-    wall: basalt,
+    cover: qbRedCopper,
+    wall: qbBasalt,
     over: 7,
   });
   const cz = Math.round((c + d) / 2);
-  g.box(mid - 20, 126, cz - 8, mid + 20, 140, cz + 8, basalt);
-  for (let x = mid - 16; x <= mid + 16; x += 4) {
-    g.box(x, 130, cz - 9, x + 2, 137, cz + 9, brass);
+  g.box(mid - 20, plate + 28, cz - 8, mid + 20, plate + 42, cz + 8, qbBasalt);
+  for (let x = mid - 16; x <= mid + 16; x += 6) {
+    g.box(x, plate + 32, cz - 9, x + 2, plate + 39, cz + 9, qbBrass);
   }
   for (let z = cz - 11; z <= cz + 11; z += 1) {
-    const h = 140 + Math.round(9 * Math.max(0, 1 - Math.abs(z - cz) / 11));
-    g.box(mid - 23, 139, z, mid + 23, h, z, verdigrisTile);
+    const h = plate + 42 + Math.round(9 * Math.max(0, 1 - Math.abs(z - cz) / 11));
+    g.box(mid - 23, plate + 41, z, mid + 23, h, z, qbVerdigris);
   }
 
-  // East L-wing geothermal boiler annex, brass steam accumulator & pressure stack
-  g.box(b + 1, 0, c + 12, b + 26, 3, c + 70, darkSlate);
-  g.box(b + 1, 4, c + 12, b + 24, 58, c + 68, granite);
+  // 8. East L-wing geothermal boiler annex (rooted to y = 0), four-sided exterior copper brewing conduits & pressure stack
+  g.box(b + 1, 0, c + 12, b + 26, 2, c + 70, qbSlate);
+  g.box(b + 1, 3, c + 12, b + 25, grade - 1, c + 69, qbBasalt);
+  g.box(b + 1, grade, c + 12, b + 24, grade + 54, c + 68, qbGranite);
+  g.box(b + 25, 3, c + 26, b + 27, grade + 44, c + 30, qbGranite);
+  g.box(b + 25, 3, c + 50, b + 27, grade + 44, c + 54, qbGranite);
   for (let i = 0; i <= 25; i += 1) {
-    const h = 68 - Math.floor(i * 0.45);
-    g.box(b + 1 + i, 56, c + 10, b + 1 + i, h, c + 70, redCopperTile);
+    const h = grade + 64 - Math.floor(i * 0.45);
+    g.box(b + 1 + i, grade + 52, c + 10, b + 1 + i, h, c + 70, qbRedCopper);
   }
-  lathe(g, b + 14, c + 50, [[6, 8], [14, 9], [44, 9], [52, 6], [58, 3]], brass);
-  // Exterior curved copper geothermal steam conduits feeding main brewhouse wall
+  lathe(g, b + 14, c + 50, [[grade + 2, 8], [grade + 10, 9], [grade + 40, 9], [grade + 48, 6], [grade + 54, 3]], qbBrass);
+  // Exterior flanged copper geothermal brewing pipes across East, North, and West walls
   strand(
     g,
     [
-      [b + 14, 54, c + 50],
-      [b + 14, 72, c + 50],
-      [b + 2, 72, c + 50],
-      [b - 2, 36, c + 50],
+      [b + 14, grade + 50, c + 50],
+      [b + 14, grade + 68, c + 50],
+      [b + 2, grade + 68, c + 50],
+      [b - 2, grade + 32, c + 50],
     ],
-    burnishedCopper,
+    qbCopper,
     2
   );
-  strand(
-    g,
-    [
-      [b + 2, 26, d - 20],
-      [b + 7, 26, d - 20],
-      [b + 7, 58, d - 20],
-      [b + 1, 58, d - 20],
-    ],
-    brass,
-    2
-  );
+  // North & West exterior geothermal copper return manifold with brass flange rings
+  g.box(a - 3, grade + 24, c - 3, b + 6, grade + 27, c - 1, qbCopper);
+  g.box(a - 3, grade + 24, c - 3, a - 1, grade + 27, d - 24, qbCopper);
+  for (const fx of [a + 26, mid, b - 26]) {
+    g.box(fx, grade + 23, c - 4, fx + 2, grade + 28, c, qbBrass);
+  }
+  for (const fz of [c + 26, cz + 12]) {
+    g.box(a - 4, grade + 23, fz, a, grade + 28, fz + 2, qbBrass);
+  }
   // Tall riveted geothermal pressure-relief chimney stack
-  g.box(b + 7, 4, c + 16, b + 21, 160, c + 30, basalt);
-  for (const y of [88, 118, 144, 157]) {
-    g.box(b + 5, y, c + 14, b + 23, y + 2, c + 32, brass);
+  g.box(b + 7, grade, c + 16, b + 21, plate + 62, c + 30, qbBasalt);
+  for (const y of [grade + 84, grade + 114, plate + 46, plate + 59]) {
+    g.box(b + 5, y, c + 14, b + 23, y + 2, c + 32, qbBrass);
   }
-  g.ellipsoid(b + 14, 163, c + 23, 5, 3, 5, steamVapor);
+  g.ellipsoid(b + 14, plate + 65, c + 23, 5, 3, 5, steamVapor);
 
-  // 1F Interior East: Geothermal copper mash kettle & hearth grate
+  // 9. Built-in 1F geothermal mash hearth plinth (registered in shellSpec.fixed; movable casks/counters/desks decoupled!)
   const kx = b - 26;
   const kz = c + 36;
-  g.box(kx - 14, 4, kz - 14, kx + 14, 10, kz + 14, basalt);
-  g.box(kx - 9, 6, kz - 9, kx + 9, 11, kz + 9, 0xff6e1a, 'emissive_coal');
-  lathe(g, kx, kz, [[11, 11], [18, 14], [30, 14], [36, 10], [41, 5]], burnishedCopper);
-  strand(g, [[kx, 40, kz], [kx, 46, kz], [kx - 16, 44, kz]], brass, 2);
-
-  // 1F Interior Center: Brass-hooped oak fermentation casks & tasting counter
-  for (let k = 0; k < 3; k += 1) {
-    const cx = sx + 32 + k * 15;
-    g.box(cx - 4, 4, c + 12, cx + 4, 9, c + 28, darkOak);
-    g.ellipsoid(cx, 15, c + 20, 6, 6, 9, oiledPlank);
-    for (const bz of [c + 14, c + 26]) g.ellipsoid(cx, 15, bz, 6.4, 6.4, 1, brass);
-  }
-  g.box(sx + 28, 4, d - 34, mid - 15, 18, d - 24, walnut);
-  g.box(sx + 27, 18, d - 35, mid - 14, 20, d - 23, oiledPlank);
-  lathe(g, sx + 33, d - 29, [[20, 2], [26, 2]], warmStone);
-  lathe(g, sx + 41, d - 29, [[20, 2], [25, 1], [28, 2]], 0xffc857, 'emissive_lamp');
-
-  // 2F Interior Loft: Roasted barley malt-kilning bed, grain sacks & brewer desk
-  g.box(sx + 32, 52, c + 14, b - 14, 57, c + 44, burnishedCopper);
-  g.box(sx + 35, 58, c + 17, b - 17, 61, c + 41, barleyMalt);
-  for (let i = 0; i < 4; i += 1) {
-    g.ellipsoid(sx + 38 + i * 14, 58, d - 24, 5, 7, 5, parchment);
-  }
-  g.box(b - 34, 52, d - 34, b - 14, 64, d - 20, darkOak);
-  lathe(g, b - 20, d - 26, [[65, 2], [69, 1], [72, 2]], 0xffc857, 'emissive_lamp');
+  g.box(kx - 13, grade, kz - 13, kx + 13, grade + 14, kz + 13, qbBasalt);
+  g.box(kx - 8, grade + 6, kz - 8, kx + 8, grade + 15, kz + 8, 0xff6e1a, 'emissive_coal');
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: BREWHOUSE_SHELL_SPEC,
     floors: [0, 3.0],
-    rooms: ['地热糖化铜釜与橡木发酵窖', '黑麦泥煤焙烤阁'],
+    rooms: ['地热糖化主酿造厅', '黑麦泥煤焙烤阁'],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: kx, z: kz },
-      { floor: 1, x: mid + 16, z: c + 28 },
+      { floor: 0, x: kx, z: kz, reservedOnly: true },
+      { floor: 1, x: mid + 16, z: c + 28, reservedOnly: true },
     ],
     doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
     doorBaseY: 0,
@@ -458,17 +590,134 @@ export function buildGeothermalBrewhouse(id, ctx = {}) {
     footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
   };
 
-  const h = finish(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    shellSpec: BREWHOUSE_SHELL_SPEC,
+    foundationMeta: BREWHOUSE_FOUNDATION_META,
+    groundOffsetY: 0,
+  });
   for (const buf of h.object3D.buffers) {
-    for (let i = 1; i < buf.positions.length; i += 3) buf.positions[i] -= 0.25;
+    if (buf.positions) {
+      for (let i = 1; i < buf.positions.length; i += 3) buf.positions[i] -= BLD_SUBMERGED_M;
+    }
   }
-  h.bounds.min.y = -0.25;
-  h.bounds.max.y = +(h.bounds.max.y - 0.25).toFixed(5);
+  h.bounds.min.y = -BLD_SUBMERGED_M;
+  h.bounds.max.y = +(h.bounds.max.y - BLD_SUBMERGED_M).toFixed(5);
   return h;
 }
 
-function upgradeCopperanvilBuilding(entry, buildFn, layout, span, xMin, zMin) {
+const GUILDHALL_SPAN = [191, 190, 187];
+const GUILDHALL_XMIN = 16;
+const GUILDHALL_ZMIN = 2;
+const GUILDHALL_SHELL_SPEC = buildDwarvenShellSpec({
+  span: GUILDHALL_SPAN,
+  xMin: GUILDHALL_XMIN,
+  zMin: GUILDHALL_ZMIN,
+  roomBox: [27, 195, 27, 159],
+  doorBox: [98, 124, 160, 164],
+  stairBox: [32, 49, 61, 148],
+  fixedBoxes: [[168, 190, 28, 46]],
+  win0Boxes: [
+    [58, 74, 160, 164],
+    [150, 166, 160, 164],
+    [58, 74, 22, 26],
+    [150, 166, 22, 26],
+    [22, 26, 51, 65],
+    [196, 200, 51, 65],
+    [196, 200, 121, 135],
+  ],
+  win1Boxes: [
+    [58, 74, 160, 164],
+    [150, 166, 160, 164],
+    [58, 74, 22, 26],
+    [150, 166, 22, 26],
+    [22, 26, 51, 65],
+    [196, 200, 51, 65],
+    [196, 200, 121, 135],
+  ],
+  floor2Y: 3.1875,
+  ceil0: 3.0,
+  ceil1: 3.0625,
+  kind0: 'assay_smelting_and_exchange_hall',
+  kind1: 'guild_council_ledger_loft',
+});
+const GUILDHALL_FOUNDATION_META = buildSlopeFoundationMeta(GUILDHALL_SPAN);
+
+const BREWHOUSE_SPAN = [173, 183, 134];
+const BREWHOUSE_XMIN = 7;
+const BREWHOUSE_ZMIN = 9;
+const BREWHOUSE_SHELL_SPEC = buildDwarvenShellSpec({
+  span: BREWHOUSE_SPAN,
+  xMin: BREWHOUSE_XMIN,
+  zMin: BREWHOUSE_ZMIN,
+  roomBox: [19, 147, 21, 121],
+  doorBox: [70, 96, 122, 126],
+  stairBox: [22, 39, 30, 112],
+  fixedBoxes: [[113, 139, 39, 65]],
+  win0Boxes: [
+    [40, 56, 122, 126],
+    [110, 126, 122, 126],
+    [40, 56, 16, 20],
+    [110, 126, 16, 20],
+  ],
+  win1Boxes: [
+    [40, 56, 122, 126],
+    [110, 126, 122, 126],
+    [40, 56, 16, 20],
+    [110, 126, 16, 20],
+    [14, 18, 45, 59],
+    [14, 18, 85, 99],
+    [148, 152, 87, 101],
+  ],
+  floor2Y: 3.0,
+  ceil0: 2.8125,
+  ceil1: 2.875,
+  kind0: 'geothermal_mash_brewing_hall',
+  kind1: 'barley_malt_kilning_loft',
+});
+const BREWHOUSE_FOUNDATION_META = buildSlopeFoundationMeta(BREWHOUSE_SPAN);
+
+const BLD_MEASURED_CACHE = new Map();
+
+function getMeasuredBuildingSpan(id, buildFn) {
+  if (BLD_MEASURED_CACHE.has(id)) return BLD_MEASURED_CACHE.get(id);
+  let captured = null;
+  const h = buildFn(id, {
+    lodLevel: 0,
+    inspectGrid: (g, name = 'root') => {
+      if (name === 'root') captured = g;
+    },
+  });
+  const g = captured;
+  let ax = g.dimX;
+  let bx = -1;
+  let az = g.dimZ;
+  let bz = -1;
+  let ay = g.dimY;
+  let by = -1;
+  const S = g.dimX * g.dimZ;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / S);
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+    if (y < ay) ay = y;
+    if (y > by) by = y;
+  }
+  h.dispose?.();
+  const res = { span: [bx - ax + 1, by - ay + 1, bz - az + 1], xMin: ax, zMin: az };
+  BLD_MEASURED_CACHE.set(id, res);
+  return res;
+}
+
+function upgradeCopperanvilBuilding(entry, buildFn, layout, shellSpec) {
   const vs = 1 / 16;
+  const { span, xMin, zMin } = getMeasuredBuildingSpan(entry.id, buildFn);
+  const foundationMeta = buildSlopeFoundationMeta(span);
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];
   const { a, b, c, d, mid, doorW, doorH, floor2Y } = layout;
@@ -510,7 +759,7 @@ function upgradeCopperanvilBuilding(entry, buildFn, layout, span, xMin, zMin) {
     doorClearHeightM: doorH,
     zeroFloatingVoxelsVerified: true,
     floors: [
-      { ...floor0, bottomY: -0.25, topY: 0 },
+      { ...floor0, bottomY: -BLD_SUBMERGED_M, topY: 0 },
       { ...floor0, id: floor0.id + 1, floorId: 1, bottomY: +(floor2Y - 0.1875).toFixed(4), topY: floor2Y },
     ],
   };
@@ -518,17 +767,20 @@ function upgradeCopperanvilBuilding(entry, buildFn, layout, span, xMin, zMin) {
   const upgraded = upgrade(entry, buildFn, vs, span, {
     colliders,
     buildingMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
     allowSubmergedBelowZero: true,
   });
   const shiftedBounds = Object.freeze({
     min: Object.freeze({
       x: upgraded.bounds.min.x,
-      y: -0.25,
+      y: -BLD_SUBMERGED_M,
       z: upgraded.bounds.min.z,
     }),
     max: Object.freeze({
       x: upgraded.bounds.max.x,
-      y: +(upgraded.bounds.max.y - 0.25).toFixed(5),
+      y: +(upgraded.bounds.max.y - BLD_SUBMERGED_M).toFixed(5),
       z: upgraded.bounds.max.z,
     }),
   });
@@ -754,103 +1006,124 @@ export function buildGeothermalBrazierLamp(id, ctx = {}) {
 // Group C — 4 Dwarven Runesmith Coat, Miner Helm, Greataxe & Carillon Horn
 // ============================================================================
 
+function qEq(mat) {
+  return (x, y, z) => mat(x & ~3, y & ~3, z & ~3);
+}
+
 export function buildRunesmithApronCoat(id, ctx = {}) {
-  const g = grid(80, 162, 54, 0.009);
-  const cx = 40;
-  const cz = 27;
+  const g = grid(70, 144, 46, 0.01);
+  const cx = 35;
+  const cz = 23;
 
-  // Cross-footed dark oak & iron tailor mannequin stand (y = 0..158)
-  g.box(cx - 20, 0, cz - 4, cx + 20, 4, cz + 4, darkOak);
-  g.box(cx - 4, 0, cz - 18, cx + 4, 4, cz + 18, darkOak);
-  g.box(cx - 7, 4, cz - 7, cx + 7, 9, cz + 7, forgedIron);
-  lathe(g, cx, cz, [[9, 4], [40, 3], [140, 4], [150, 5], [157, 3]], walnut);
-  g.ellipsoid(cx, 158, cz, 4, 2, 4, brass);
+  const q8 = (mat) => (x, y, z) => mat(x & ~7, y & ~7, z & ~7);
+  const qOak = q8(darkOak);
+  const qWalnut = q8(walnut);
+  const qIron = q8(forgedIron);
+  const qSteel = q8(darkSteel);
+  const qBrass = q8(brass);
+  const qGold = q8(goldMetal);
+  const qCopper = q8(burnishedCopper);
+  const qWool = q8(woolCharcoal);
+  const qCrimson = q8(crimsonCloth);
+  const qCowhide = q8(cowhide);
+  const qLeather = q8(darkLeather);
+  const qPlank = q8(oiledPlank);
 
-  // Inner charcoal-wool runesmith coat torso & high collar (y = 74..145)
-  for (let y = 74; y <= 143; y += 1) {
-    const t = (y - 74) / 69;
-    const rx = Math.round(13 + 6 * Math.sin(t * Math.PI * 0.85));
-    const rz = Math.round(9 + 3 * Math.sin(t * Math.PI * 0.8));
-    g.ellipsoid(cx, y, cz, rx, 1.2, rz, woolCharcoal);
+  // Cross-footed dark oak & iron tailor mannequin stand (y = 0..140)
+  g.box(cx - 17, 0, cz - 3, cx + 17, 3, cz + 3, qOak);
+  g.box(cx - 3, 0, cz - 15, cx + 3, 3, cz + 15, qOak);
+  g.box(cx - 6, 3, cz - 6, cx + 6, 8, cz + 6, qIron);
+  g.box(cx - 2, 8, cz - 2, cx + 2, 138, cz + 2, qWalnut);
+  g.box(cx - 3, 138, cz - 3, cx + 3, 141, cz + 3, qBrass);
+
+  // Inner charcoal-wool runesmith coat torso & open wearable standing collar ring (y = 66..130)
+  for (let y = 66; y <= 126; y += 1) {
+    const t = (y - 66) / 60;
+    const rx = Math.round(11 + 5 * Math.sin(t * Math.PI * 0.85));
+    const rz = Math.round(8 + 2 * Math.sin(t * Math.PI * 0.8));
+    g.ellipsoid(cx, y, cz, rx, 1.2, rz, qWool);
   }
-  g.ellipsoid(cx, 145, cz, 8, 3, 7, crimsonCloth);
-  g.ellipsoid(cx, 144, cz - 1, 9, 3, 7, woolCharcoal);
+  // Open wearable crimson-lined collar cavity around mannequin neck shaft
+  g.ellipsoid(cx, 128, cz, 7.5, 2.5, 6.5, qCrimson);
+  g.ellipsoid(cx, 127, cz - 1, 8.5, 2.5, 6.5, qWool);
+  g.clearBox(cx - 4, 126, cz - 3, cx + 4, 132, cz + 4);
+  g.box(cx - 2, 124, cz - 2, cx + 2, 138, cz + 2, qWalnut);
 
-  // Draped coat tail & side skirts (y = 36..82)
-  drape(
-    g,
-    34,
-    44,
-    (u, v) => {
-      const a = Math.PI * (0.18 + (u / 34) * 1.64);
-      const flare = 13 + (v / 44) * 7 + 1.4 * Math.sin((u / 34) * Math.PI * 5);
-      return [
-        cx + Math.cos(a) * flare,
-        82 - v,
-        cz - Math.sin(a) * (9 + (v / 44) * 4),
-      ];
-    },
-    woolCharcoal
-  );
-
-  // Full tailored coat sleeves with quilted leather elbow patches & copper cuffs
-  for (const s of [-1, 1]) {
-    strand(
-      g,
-      [
-        [cx + s * 16, 134, cz],
-        [cx + s * 27, 114, cz + 1],
-        [cx + s * 32, 88, cz + 3],
-      ],
-      woolCharcoal,
-      5
-    );
-    g.ellipsoid(cx + s * 28, 110, cz - 2, 4, 6, 4, darkLeather);
-    g.ellipsoid(cx + s * 32, 88, cz + 3, 5.5, 3, 5.5, burnishedCopper);
-  }
-
-  // Heavy scorched-cowhide blacksmith bib apron draped over front chest & knees
+  // Draped coat tail & open lower skirt hem cavity around mannequin shaft (y = 34..72)
   drape(
     g,
     24,
-    84,
+    38,
     (u, v) => {
-      const halfW = v < 30 ? 8 + (v / 30) * 3 : 11 + ((v - 30) / 54) * 5;
-      const nx = (u / 24) * 2 - 1;
-      const zOut = v < 30 ? 11.5 : 11 + ((v - 30) / 54) * 4.5 + Math.cos(nx * Math.PI) * 1.5;
-      return [cx + nx * halfW, 132 - v, cz + zOut];
+      const a = Math.PI * (0.18 + (u / 24) * 1.64);
+      const flare = 11.5 + (v / 38) * 5.0;
+      return [
+        cx + Math.cos(a) * flare,
+        72 - v,
+        cz - Math.sin(a) * (8 + (v / 38) * 2.5),
+      ];
     },
-    cowhide
+    qWool
   );
-  for (const s of [-1, 1]) {
+
+  // Tailored coat sleeves with quilted leather elbow patches & burnished copper cuffs
+  for (const sSign of [-1, 1]) {
     strand(
       g,
       [
-        [cx + s * 7, 132, cz + 11],
-        [cx + s * 10, 143, cz + 2],
-        [cx - s * 8, 94, cz - 11],
+        [cx + sSign * 14, 118, cz],
+        [cx + sSign * 23, 100, cz + 1],
+        [cx + sSign * 27, 78, cz + 2],
       ],
-      darkLeather,
-      1
+      qWool,
+      4.0
     );
-    g.box(cx + s * 6, 128, cz + 11, cx + s * 8, 131, cz + 13, brass);
+    g.box(cx + sSign * 24 - 2, 94, cz - 3, cx + sSign * 24 + 2, 102, cz + 1, qLeather);
+    g.ellipsoid(cx + sSign * 27, 78, cz + 2, 4.5, 2.5, 4.5, qCopper);
+  }
+
+  // Heavy scorched-cowhide blacksmith bib apron draped cleanly over front chest & knees
+  drape(
+    g,
+    18,
+    70,
+    (u, v) => {
+      const halfW = v < 24 ? 7 + (v / 24) * 2.5 : 9.5 + ((v - 24) / 46) * 3.5;
+      const nx = (u / 18) * 2 - 1;
+      const zOut = v < 24 ? 10 : 10 + Math.round(((v - 24) / 46) * 3);
+      return [cx + nx * halfW, 116 - v, cz + zOut];
+    },
+    qCowhide
+  );
+  for (const sSign of [-1, 1]) {
+    strand(
+      g,
+      [
+        [cx + sSign * 6, 116, cz + 10],
+        [cx + sSign * 9, 126, cz + 2],
+        [cx - sSign * 7, 84, cz - 9],
+      ],
+      qLeather,
+      0.9
+    );
+    g.box(cx + sSign * 5, 113, cz + 10, cx + sSign * 7, 115, cz + 11, qBrass);
   }
 
   // Riveted burnished-copper & gold-trimmed runesmith shoulder pauldrons
-  for (const s of [-1, 1]) {
-    g.ellipsoid(cx + s * 20, 138, cz, 8, 5, 10, burnishedCopper);
-    g.ellipsoid(cx + s * 22, 134, cz, 7, 3, 9, forgedIron);
-    g.ellipsoid(cx + s * 20, 141, cz, 6, 2, 8, brass);
+  for (const sSign of [-1, 1]) {
+    g.ellipsoid(cx + sSign * 17, 122, cz, 7, 4.2, 8.5, qCopper);
+    g.ellipsoid(cx + sSign * 19, 118, cz, 6, 2.5, 7.5, qIron);
+    g.ellipsoid(cx + sSign * 17, 125, cz, 5, 1.8, 6.5, qBrass);
   }
 
-  // Heavy tool-holster belt, brass anvil buckle & holstered runesmith hammer + pouch
-  g.ellipsoid(cx, 86, cz, 16, 3, 13.5, darkLeather);
-  g.box(cx - 4, 84, cz + 12, cx + 4, 89, cz + 15, brass);
-  g.box(cx - 2, 85, cz + 15, cx + 2, 88, cz + 16, goldMetal);
-  strand(g, [[cx + 16, 66, cz + 4], [cx + 17, 94, cz + 5]], oiledPlank, 1);
-  g.box(cx + 15, 92, cz + 1, cx + 19, 96, cz + 10, darkSteel);
-  g.box(cx - 19, 76, cz + 2, cx - 14, 86, cz + 9, darkLeather);
-  g.box(cx - 18, 86, cz + 4, cx - 15, 91, cz + 7, brass);
+  // Heavy tool-holster belt, brass anvil buckle & holstered runesmith hammer + leather pouch
+  g.ellipsoid(cx, 76, cz, 14, 2.5, 11.5, qLeather);
+  g.box(cx - 3, 74, cz + 10, cx + 3, 78, cz + 13, qBrass);
+  g.box(cx - 2, 75, cz + 13, cx + 2, 77, cz + 14, qGold);
+  g.box(cx + 14, 58, cz + 3, cx + 15, 83, cz + 4, qPlank);
+  g.box(cx + 13, 81, cz + 1, cx + 17, 84, cz + 8, qSteel);
+  g.box(cx - 16, 67, cz + 2, cx - 12, 76, cz + 8, qLeather);
+  g.box(cx - 15, 76, cz + 3, cx - 13, 79, cz + 6, qBrass);
 
   return finish(id, g, ctx);
 }
@@ -1452,32 +1725,209 @@ const BREWHOUSE_LAYOUT = {
   floor2Y: 3.0,
 };
 
+const CA_OBJ_CACHE = new Map();
+
+function getMeasuredObjectMeta(id, buildFn) {
+  if (CA_OBJ_CACHE.has(id)) return CA_OBJ_CACHE.get(id);
+  let captured = null;
+  const h = buildFn(id, {
+    lodLevel: 0,
+    inspectGrid: (g, name = 'root') => {
+      if (name === 'root') captured = g;
+    },
+  });
+  const g = captured;
+  const vs = g.voxelSizeMeters;
+  let ax = g.dimX;
+  let bx = -1;
+  let az = g.dimZ;
+  let bz = -1;
+  let ay = g.dimY;
+  let by = -1;
+  const S = g.dimX * g.dimZ;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / S);
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+    if (y < ay) ay = y;
+    if (y > by) by = y;
+  }
+  h.dispose?.();
+  const res = {
+    vs,
+    span: [bx - ax + 1, by - ay + 1, bz - az + 1],
+    ax,
+    bx,
+    ay,
+    by,
+    az,
+    bz,
+  };
+  CA_OBJ_CACHE.set(id, res);
+  return res;
+}
+
+function makeAvatarGripSocket(socketId, parentBoneId, pos, quat = { x: 0, y: 0, z: 0, w: 1 }) {
+  const n = Math.hypot(quat.x, quat.y, quat.z, quat.w) || 1;
+  const x = +(quat.x / n).toFixed(7);
+  const y = +(quat.y / n).toFixed(7);
+  const z = +(quat.z / n).toFixed(7);
+  const w = +(quat.w / n).toFixed(7);
+  const px = round4(pos.x);
+  const py = round4(pos.y);
+  const pz = round4(pos.z);
+
+  const xx = x * x;
+  const yy = y * y;
+  const zz = z * z;
+  const xy = x * y;
+  const xz = x * z;
+  const yz = y * z;
+  const wx = w * x;
+  const wy = w * y;
+  const wz = w * z;
+
+  const localMatrix = Object.freeze([
+    +(1 - 2 * (yy + zz)).toFixed(6),
+    +(2 * (xy + wz)).toFixed(6),
+    +(2 * (xz - wy)).toFixed(6),
+    0,
+    +(2 * (xy - wz)).toFixed(6),
+    +(1 - 2 * (xx + zz)).toFixed(6),
+    +(2 * (yz + wx)).toFixed(6),
+    0,
+    +(2 * (xz + wy)).toFixed(6),
+    +(2 * (yz - wx)).toFixed(6),
+    +(1 - 2 * (xx + yy)).toFixed(6),
+    0,
+    px,
+    py,
+    pz,
+    1,
+  ]);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({ x, y, z, w }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix,
+  });
+}
+
+function attachAvatarGripSockets(upgraded, primaryPos, secondaryPos, stowPos) {
+  const baseProfile = upgraded.attachmentProfile;
+  const pId = baseProfile?.primarySocket || 'grip_main_hand_r';
+  const sId = baseProfile?.secondarySocket || 'grip_off_hand_l';
+  const bId = baseProfile?.stowSocket || 'mount_stow_back';
+  const stowBone = baseProfile?.stowGrip?.parentBoneId || 'spine_upper';
+
+  const primaryGrip = makeAvatarGripSocket(pId, 'hand.R', primaryPos, { x: 0, y: 0, z: 0, w: 1 });
+  const secondaryGrip = makeAvatarGripSocket(sId, 'hand.L', secondaryPos, { x: 0, y: 0, z: 0, w: 1 });
+  const stowGrip = makeAvatarGripSocket(bId, stowBone, stowPos, {
+    x: 0,
+    y: 0,
+    z: Math.SQRT1_2,
+    w: Math.SQRT1_2,
+  });
+
+  const gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+  const attachmentProfile = baseProfile
+    ? Object.freeze({
+        ...baseProfile,
+        primaryGrip,
+        secondaryGrip,
+        stowGrip,
+      })
+    : undefined;
+
+  return Object.freeze({
+    ...upgraded,
+    gripSockets,
+    ...(attachmentProfile ? { attachmentProfile } : {}),
+  });
+}
+
 export function upgradeCopperanvilEntry(entry) {
   if (entry.id === 'c3_ca_bld_stepped_gable_assay_guildhall') {
-    return upgradeCopperanvilBuilding(entry, buildAssayGuildhall, GUILDHALL_LAYOUT, [195, 176, 187], 14, 2);
+    return upgradeCopperanvilBuilding(entry, buildAssayGuildhall, GUILDHALL_LAYOUT, GUILDHALL_SHELL_SPEC);
   }
   if (entry.id === 'c3_ca_bld_geothermal_malt_brewhouse') {
-    return upgradeCopperanvilBuilding(entry, buildGeothermalBrewhouse, BREWHOUSE_LAYOUT, [172, 167, 134], 7, 9);
+    return upgradeCopperanvilBuilding(entry, buildGeothermalBrewhouse, BREWHOUSE_LAYOUT, BREWHOUSE_SHELL_SPEC);
   }
   if (entry.id === 'c3_ca_furn_riveted_strongbox_vault_counter') {
-    const u = upgrade(entry, buildVaultCounter, 0.016, [130, 88, 52]);
-    return Object.freeze({ ...u, interactionSockets: u.furnishingMeta.interactionSockets });
+    const m = getMeasuredObjectMeta(entry.id, buildVaultCounter);
+    const u = upgrade(entry, buildVaultCounter, m.vs, m.span);
+    const cx = (m.ax + m.bx + 1) * 0.5;
+    const cz = (m.az + m.bz + 1) * 0.5;
+    const ySolid = 58;
+    const surfaceTopY = +((ySolid + 1 - m.ay) * m.vs).toFixed(5);
+    const supportRects = Object.freeze(
+      [
+        [15, 97, 44, 51],
+        [43, 87, 6, 16],
+      ].map(([rx0, rx1, rz0, rz1]) =>
+        Object.freeze({
+          x: +(((rx0 + rx1 + 1) * 0.5 - cx) * m.vs).toFixed(6),
+          z: +(((rz0 + rz1 + 1) * 0.5 - cz) * m.vs).toFixed(6),
+          hx: +(((rx1 - rx0 + 1) * 0.5) * m.vs).toFixed(6),
+          hz: +(((rz1 - rz0 + 1) * 0.5) * m.vs).toFixed(6),
+        })
+      )
+    );
+    const supportSurface = Object.freeze({
+      surfaceTopY,
+      clearHeight: 0.28,
+      rectangles: supportRects,
+    });
+    const furnishingMeta = Object.freeze({
+      ...u.furnishingMeta,
+      supportsClutter: true,
+      surfaceTopY,
+      supportRects,
+      supportSurface,
+    });
+    return Object.freeze({
+      ...u,
+      furnishingMeta,
+      interactionSockets: furnishingMeta.interactionSockets,
+    });
   }
   if (entry.id === 'c3_ca_furn_geothermal_slag_brazier_lamp') {
     const u = upgrade(entry, buildGeothermalBrazierLamp, 0.015, [53, 113, 51]);
     return Object.freeze({ ...u, interactionSockets: u.furnishingMeta.interactionSockets });
   }
   if (entry.id === 'c3_ca_garment_runesmith_leather_apron_coat') {
-    return upgrade(entry, buildRunesmithApronCoat, 0.009, [75, 161, 37]);
+    const m = getMeasuredObjectMeta(entry.id, buildRunesmithApronCoat);
+    return upgrade(entry, buildRunesmithApronCoat, m.vs, m.span);
   }
   if (entry.id === 'c3_ca_garment_miner_lantern_brass_helm') {
     return upgrade(entry, buildMinerLanternBrassHelm, 0.008, [45, 84, 49]);
   }
   if (entry.id.startsWith('c3_ca_wep_')) {
-    return upgrade(entry, buildVeinsilverGreataxe, 0.009, [77, 182, 23]);
+    const u = upgrade(entry, buildVeinsilverGreataxe, 0.009, [77, 182, 23]);
+    return attachAvatarGripSockets(
+      u,
+      { x: 0, y: 0.86, z: 0 },
+      { x: 0, y: 0.49, z: 0 },
+      { x: 0, y: 0.92, z: -0.12 }
+    );
   }
   if (entry.id === 'c3_ca_inst_forged_bronze_carillon_horn') {
-    return upgrade(entry, buildBronzeCarillonHorn, 0.0085, [56, 109, 43]);
+    const u = upgrade(entry, buildBronzeCarillonHorn, 0.0085, [56, 109, 43]);
+    return attachAvatarGripSockets(
+      u,
+      { x: -0.11, y: 0.44, z: -0.06 },
+      { x: 0.12, y: 0.41, z: 0.03 },
+      { x: 0, y: 0.48, z: -0.14 }
+    );
   }
   if (entry.id === 'c3_ca_dish_charcoal_rockboar_rib_skillet') {
     return upgrade(entry, buildRockboarRibSkillet, 0.006, [81, 27, 53]);

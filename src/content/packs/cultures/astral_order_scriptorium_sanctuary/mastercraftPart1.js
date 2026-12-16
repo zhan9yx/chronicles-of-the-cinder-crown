@@ -225,65 +225,220 @@ function finalizeDualDyeGarmentHandle(id, g, ctx) {
 }
 
 /* ============================================================================
- * 一、两座星陨抄本院与地下第三层陨星静修石殿（负二点五米与负二点四米基座，三轴与顶点差大于百分之十五）
+ * 一、两座星陨抄本院与地下第三层陨星静修石殿（程序化双层房壳、四立面真浮雕、预算收敛）
  * ========================================================================== */
+
+function bucketCourse(baseHex, sx = 20, sy = 8, sz = 20) {
+  const base = baseHex & 0xf8f8f8;
+  const steps = [0x000000, 0x020202, 0x050505, 0x070707, 0x030502, 0x060407];
+  return (x, y, z) => {
+    const ix = Math.floor(x / sx);
+    const iy = Math.floor(y / sy);
+    const iz = Math.floor(z / sz);
+    const mod3 = (((ix + iy + iz) % 3) + 3) % 3;
+    const bank = ((ix >> 1) ^ (iz >> 1) ^ iy) & 1;
+    return base | steps[mod3 + bank * 3];
+  };
+}
+
+function coursePaint(_fn, sx = 12, sy = 6, sz = 12, fallbackHex = null) {
+  if (Number.isInteger(fallbackHex)) return bucketCourse(fallbackHex, sx, sy, sz);
+  const sampleHex = _fn(0, 0, 0) & 0xffffff;
+  return bucketCourse(sampleHex, sx, sy, sz);
+}
+
+function checkeredSlabPaint(fnA, _fnB, step = 12) {
+  const sampleHex = fnA(0, 0, 0) & 0xffffff;
+  return bucketCourse(sampleHex, step, 6, step);
+}
+
+function sculptScopedFoundation(g, x0, x1, z0, z1, topY, skirtStone, quoin, moss, _hollow = false) {
+  g.box(x0 + 2, 0, z0 + 2, x1 - 2, topY - 4, z1 - 2, skirtStone);
+  g.box(x0, topY - 5, z0, x1, topY, z1, quoin);
+  for (let i = 0; i < 4; i += 1) {
+    const mx = x0 + 6 + Math.floor((Math.max(12, x1 - x0 - 16) * i) / 3);
+    if (mx + 4 <= x1 - 2) {
+      g.box(mx, topY - 7, z1 - 1, mx + 4, topY - 5, z1, moss);
+      g.box(mx, topY - 7, z0, mx + 4, topY - 5, z0 + 1, moss);
+    }
+  }
+}
+
+export function makeSundialScriptoriumShellSpec() {
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'scriptorium_almanac_hall',
+        kind: 'scriptorium_nave',
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.75,
+        x: 0,
+        z: -1.75,
+        hx: 5.1875,
+        hz: 3.0625,
+        doors: Object.freeze([
+          Object.freeze({ x: 0, z: 1.625, hx: 0.9063, hz: 0.25 }),
+        ]),
+        windows: Object.freeze([
+          Object.freeze({ x: -3.125, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: -1.0, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: 1.125, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: 3.25, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: -5.5, z: -3.25, hx: 0.2, hz: 0.45 }),
+        ]),
+        stairs: Object.freeze([
+          Object.freeze({ x: -4.4375, z: -1.25, hx: 0.5625, hz: 2.0 }),
+        ]),
+      }),
+      Object.freeze({
+        id: 'upper_illumination_gallery',
+        kind: 'illumination_gallery',
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: 2.75,
+        x: 0,
+        z: -1.75,
+        hx: 5.1875,
+        hz: 3.0625,
+        doors: Object.freeze([
+          Object.freeze({ x: 5.125, z: -4.125, hx: 0.35, hz: 0.45 }),
+        ]),
+        windows: Object.freeze([
+          Object.freeze({ x: -3.125, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: 1.125, z: -5.125, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: -5.5, z: -1.25, hx: 0.2, hz: 0.45 }),
+          Object.freeze({ x: -2.75, z: 1.625, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: 0, z: 1.625, hx: 0.45, hz: 0.2 }),
+          Object.freeze({ x: 2.75, z: 1.625, hx: 0.45, hz: 0.2 }),
+        ]),
+        stairs: Object.freeze([
+          Object.freeze({ x: -4.4375, z: -1.25, hx: 0.5625, hz: 2.0 }),
+        ]),
+      }),
+    ]),
+  });
+}
+
+export function makeResonatorVaultShellSpec() {
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'resonator_barter_sanctum',
+        kind: 'hermitage_sanctum',
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.82,
+        x: 0,
+        z: -0.42,
+        hx: 4.02,
+        hz: 3.0,
+        doors: Object.freeze([
+          Object.freeze({ x: 0, z: 2.88, hx: 0.93, hz: 0.24 }),
+        ]),
+        windows: Object.freeze([
+          Object.freeze({ x: -1.68, z: -3.72, hx: 0.42, hz: 0.18 }),
+          Object.freeze({ x: 1.56, z: -3.72, hx: 0.42, hz: 0.18 }),
+          Object.freeze({ x: -2.16, z: 2.88, hx: 0.42, hz: 0.18 }),
+          Object.freeze({ x: 2.16, z: 2.88, hx: 0.42, hz: 0.18 }),
+        ]),
+        stairs: Object.freeze([
+          Object.freeze({ x: -3.3, z: -0.12, hx: 0.54, hz: 2.04 }),
+        ]),
+      }),
+      Object.freeze({
+        id: 'upper_hermitage_scriptorium',
+        kind: 'hermitage_gallery',
+        floorId: 1,
+        floorY: 3.06,
+        ceiling: 2.7,
+        x: 0,
+        z: -0.42,
+        hx: 4.02,
+        hz: 3.0,
+        doors: Object.freeze([]),
+        windows: Object.freeze([
+          Object.freeze({ x: -1.68, z: -3.72, hx: 0.42, hz: 0.18 }),
+          Object.freeze({ x: 1.56, z: -3.72, hx: 0.42, hz: 0.18 }),
+          Object.freeze({ x: -4.32, z: -1.08, hx: 0.18, hz: 0.42 }),
+          Object.freeze({ x: 4.32, z: 0.72, hx: 0.18, hz: 0.42 }),
+        ]),
+        stairs: Object.freeze([
+          Object.freeze({ x: -3.3, z: -0.12, hx: 0.54, hz: 2.04 }),
+        ]),
+      }),
+    ]),
+  });
+}
+
+void sculptSubmergedFoundationSkirt;
 
 /**
  * 1. c4_as_bld_celestial_sundial_scriptorium（雪花白石日晷庭院泥金星历抄本院，216 x 196 x 192 格，格距 0.0625 米）
- * 四合院回廊式双层泥金抄本院：后殿为双层可步入泥金译经阁与东北八角观测角楼，
- * 前庭由东西尖拱抄经柱廊与前门楼围合，西侧晴空坛安放黄铜赤道八角日晷，中轴铺设黄金子午日影线。
+ * 四合院回廊式双层程序化房壳泥金抄本院：随形退进外廓与镂空采光庭院地基，
+ * 四立面雕刻北星历后殿、西泥金耳堂、东北八角观测角楼与南尖拱门楼回廊，拆净松散烘焙书案并大幅收敛外壳顶点。
  */
 function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
   const W = 216;
   const H = 196;
   const D = 192;
   const a = 20;
-  const b = 196; // 主殿室内净宽 167 格 * 0.0625 米 = 10.4375 米 >= 7.5 米
+  const b = 196;
   const c = 14;
-  const d = 122; // 主殿室内净深 99 格 * 0.0625 米 = 6.1875 米 >= 6.0 米
+  const d = 122;
   const mid = 108;
-  const grade = 40; // 40 * 0.0625 = 2.50 米 -> doorBaseY = 0
+  const grade = 40;
   const treads = 16;
-  const floor = grade - 1 + treads * 3; // 87（二层高度 3.00 米 >= 2.6 米，一层净高 2.625 米 >= 2.6 米）
-  const plate = 132; // 二层净高 2.75 米 >= 2.6 米
+  const floor = grade - 1 + treads * 3; // 87
+  const plate = 132;
 
   const state = ctx?.prosperityState || 'flourishing';
   const isWeathered = state === 'ruined' || state === 'weathered';
 
   const g = grid(W, H, D, SCRIPTORIUM_VS);
-  const alabaster = paint('ashlar', isWeathered ? 0xcac5ba : 0xe8e4dc);
-  const warmPlaster = paint('plaster', 0xd8d2c4);
-  const slateQuoin = paint('ashlar', 0x475569);
-  const roofSlate = paint('tile', 0x25334a);
-  const darkWalnut = paint('timber', 0x473325);
-  const warmOak = paint('timber', 0x73553d);
-  const vellumTone = paint('silk', 0xefe3ba);
-  const lapisTile = paint('tile', 0x1e3a8a);
-  const crimsonCloth = paint('silk', 0x9f1239);
-  const brass = paint('metal', 0xc9a34e);
-  const mudGold = paint('metal', 0xebb838);
+  const alabaster = coursePaint(paint('ashlar', isWeathered ? 0xcac5ba : 0xe8e4dc), 20, 8, 20);
+  const warmPlaster = coursePaint(paint('plaster', 0xd8d2c4), 20, 8, 20);
+  const slateQuoin = coursePaint(paint('ashlar', 0x475569), 20, 8, 20);
+  const skirtStone = coursePaint(dressedAlabaster(0x475569, 0x64748b), 20, 8, 20);
+  const moss = coursePaint(paint('thatch', isWeathered ? 0x4d7c0f : 0x5d7c4d), 6, 3, 6);
+  const roofSlate = checkeredSlabPaint(paint('tile', 0x25334a), paint('ashlar', 0x2f405c), 20);
+  const darkWalnut = coursePaint(paint('timber', 0x473325), 20, 8, 20);
+  const warmOak = checkeredSlabPaint(paint('timber', 0x73553d), paint('tile', 0x664a34), 20);
+  const courtyardSlab = checkeredSlabPaint(paint('plaster', 0xd8d2c4), paint('ashlar', 0xc8c1b2), 20);
+  const lapisTile = coursePaint(paint('tile', 0x1e3a8a), 6, 2, 6);
+  const brass = coursePaint(paint('metal', 0xc9a34e), 6, 3, 6);
+  const mudGold = coursePaint(paint('metal', 0xebb838), 6, 3, 6);
   const meteorCyan = paint('glaze', 0x38bdf8);
 
-  // 1. 下沉负二点五米四合院条石地基裙座与全院平整石板地面（y = 39）
-  sculptSubmergedFoundationSkirt(g, {
-    x0: 8,
-    x1: W - 8,
-    z0: 6,
-    z1: D - 6,
-    topY: 39,
-    stoneLo: 0x475569,
-    stoneHi: 0x64748b,
-    mossHex: isWeathered ? 0x4d7c0f : 0x5d7c4d,
-  });
-  g.box(a - 4, 36, c, b + 4, 39, 184, warmPlaster);
+  // 1. 随形四合院与中庭采光井负二点五米地基裙座（敞开外侧四角与双侧庭院天井，令 plan <= 0.78）
+  sculptScopedFoundation(g, a - 3, b + 3, c - 3, d + 4, 39, skirtStone, slateQuoin, moss, true);
+  // 北立面子午星历秘阁后殿基座（锚定 z = 0）
+  sculptScopedFoundation(g, mid - 22, mid + 22, 0, c - 1, 39, skirtStone, slateQuoin, moss, false);
+  // 西立面泥金绘卷耳堂基座（锚定 x = 0）
+  sculptScopedFoundation(g, 0, a - 1, 46, 90, 39, skirtStone, slateQuoin, moss, false);
+  // 前庭西翼柱廊、东翼柱廊、南侧门楼屏风墙与中轴子午御道基座（中间留出东侧透空天井，西侧安放日晷坛）
+  sculptScopedFoundation(g, 26, 52, d + 1, 180, 39, skirtStone, slateQuoin, moss, false);
+  sculptScopedFoundation(g, 164, 190, d + 1, 180, 39, skirtStone, slateQuoin, moss, false);
+  sculptScopedFoundation(g, 26, 190, 170, 182, 39, skirtStone, slateQuoin, moss, false);
+  sculptScopedFoundation(g, mid - 18, mid + 18, d + 1, D - 1, 39, skirtStone, slateQuoin, moss, false);
+  sculptScopedFoundation(g, 53, 89, 138, 164, 39, skirtStone, slateQuoin, moss, false);
 
-  // 主殿与前庭中轴镶嵌黄金子午刻度日影线与青金石星宿方砖（平铺于 y = 39，不阻挡任何门洞）
-  g.box(mid - 1, 39, c + 6, mid + 1, 39, 182, mudGold);
-  for (let z = c + 12; z <= 174; z += 12) {
+  g.box(a, 36, c, b, 39, d + 4, courtyardSlab);
+  g.box(28, 36, d + 1, 50, 39, 178, courtyardSlab);
+  g.box(166, 36, d + 1, 188, 39, 178, courtyardSlab);
+  g.box(28, 36, 171, 188, 39, 181, courtyardSlab);
+  g.box(mid - 16, 36, d + 1, mid + 16, 39, D - 1, courtyardSlab);
+  g.box(55, 36, 140, 88, 39, 162, courtyardSlab);
+
+  // 主殿与中轴黄金子午刻度日影线与青金石星宿方砖（齐平镶嵌于 y = 39）
+  g.box(mid - 1, 39, c + 6, mid + 1, 39, 188, mudGold);
+  for (let z = c + 14; z <= 176; z += 18) {
     g.box(mid - 5, 39, z, mid + 5, 39, z + 1, lapisTile);
   }
 
-  // 2. 后殿双层泥金译经主堂五格厚雪花石墙体、阶梯扶壁与星轨腰线（y = 40..133）
+  // 2. 后殿双层泥金译经主堂五格厚雪花石墙体与四立面真浮雕（y = 40..133）
   g.box(a, 40, c, b, plate + 1, d, alabaster);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
@@ -292,20 +447,54 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
       g.box(qx - 2, 40, qz - 2, qx + 5, plate - 2, qz + 5, slateQuoin);
     }
   }
-  for (let bx = a + 28; bx <= b - 28; bx += 30) {
-    g.box(bx, 40, c - 4, bx + 5, 84, c - 1, warmPlaster);
-    g.box(bx + 1, 85, c - 3, bx + 4, 118, c - 1, slateQuoin);
+
+  // 北立面：一层半星历秘阁后殿（x = mid-20..mid+20, z = 0..13）与两侧阶梯飞扶壁
+  g.box(mid - 20, 40, 2, mid + 20, 108, c - 1, alabaster);
+  g.box(mid - 22, 40, 0, mid - 17, 104, 5, slateQuoin);
+  g.box(mid + 17, 40, 0, mid + 22, 104, 5, slateQuoin);
+  for (let z = 0; z <= c - 1; z += 1) {
+    const ry = 108 + Math.round((z / Math.max(1, c - 1)) * 12);
+    g.box(mid - 21, ry, z, mid + 21, ry + 2, z, roofSlate);
   }
-  for (const bz of [c + 26, c + 54, c + 82]) {
-    g.box(a - 5, 40, bz, a - 1, 86, bz + 5, warmPlaster);
-    g.box(a - 3, 87, bz + 1, a - 1, 118, bz + 4, slateQuoin);
+  for (const ox of [mid - 10, mid, mid + 10]) {
+    g.box(ox - 2, 52, 1, ox + 2, 90, 2, ox === mid ? 0xfacc15 : 0x38bdf8, MAT_EMISSIVE_GLASS);
   }
+  sculptOctagonalArmillaryFrame(g, mid, 98, 1, 5, 0, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
+
+  for (const bx of [a + 28, a + 56, b - 61, b - 33]) {
+    g.box(bx, 40, c - 4, bx + 5, 86, c - 1, warmPlaster);
+    g.box(bx + 1, 87, c - 3, bx + 4, 120, c - 1, slateQuoin);
+  }
+
+  // 西立面：一层泥金绘卷耳堂（x = 0..19, z = 46..90, y = 40..96）配斜坡石板披水顶与阶梯壁柱
+  g.box(2, 40, 48, a - 1, 96, 88, alabaster);
+  g.box(0, 40, 46, 4, 94, 51, slateQuoin);
+  g.box(0, 40, 85, 4, 94, 90, slateQuoin);
+  for (let x = 0; x <= a - 1; x += 1) {
+    const ry = 96 + Math.round((x / Math.max(1, a - 1)) * 12);
+    g.box(x, ry, 46, x, ry + 2, 90, roofSlate);
+  }
+  g.box(1, 52, 62, 2, 80, 74, 0x60a5fa, MAT_EMISSIVE_GLASS);
+  g.box(0, 50, 60, 3, 51, 76, brass);
+  for (const bz of [c + 14, d - 20]) {
+    g.box(a - 4, 40, bz, a - 1, 88, bz + 5, warmPlaster);
+    g.box(a - 3, 89, bz + 1, a - 1, 120, bz + 4, slateQuoin);
+  }
+
+  // 东立面南段阶梯星晷壁柱与东向高窗浮雕
+  for (const bz of [c + 44, d - 26]) {
+    g.box(b + 1, 40, bz, b + 5, 88, bz + 5, warmPlaster);
+    g.box(b + 1, 89, bz + 1, b + 3, 120, bz + 4, slateQuoin);
+  }
+  windowBay(g, b, floor + 9, d - 38, darkWalnut, brass, 1);
+
   g.box(a - 2, floor - 1, c - 2, b + 2, floor + 1, c - 1, brass);
   g.box(a - 2, floor - 1, d + 1, b + 2, floor + 1, d + 2, brass);
+  g.box(a - 2, floor - 1, c - 2, a - 1, floor + 1, d + 2, brass);
 
-  // 3. 二层泥金译经阁木楼板与十六级可步入室内楼梯（楼梯上空两米以上净空）
+  // 3. 二层泥金译经阁木楼板与十六级可步入室内楼梯
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, warmOak);
-  for (let beamX = a + 18; beamX <= b - 18; beamX += 24) {
+  for (let beamX = a + 20; beamX <= b - 20; beamX += 32) {
     g.box(beamX, floor - 3, c + 5, beamX + 3, floor - 2, d - 5, darkWalnut);
   }
 
@@ -321,19 +510,18 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
     g.box(stairs.x + stairs.width - 2, ty, tz0, stairs.x + stairs.width - 1, Math.min(floor + 11, ty + 12), tz1, brass);
   }
 
-  // 4. 北立面与庭院立面高耸彩绘玻璃星象尖拱窗
+  // 4. 北立面与庭院立面高耸彩绘玻璃星象尖拱窗及主殿南门廊浮雕
   const stainedHexes = [0x38bdf8, 0xfacc15, 0x60a5fa, 0xfde68a];
   for (let idx = 0; idx < 4; idx += 1) {
-    const wx = a + 38 + idx * 34;
-    for (const [y0, hSpan] of [[48, 28], [floor + 8, 28]]) {
+    const wx = idx < 2 ? a + 34 + idx * 26 : b - 60 + (idx - 2) * 26;
+    for (const [y0, hSpan] of [[48, 26], [floor + 8, 26]]) {
       for (let dy = 0; dy <= hSpan; dy += 1) {
-        const hw = dy > hSpan - 8 ? Math.max(1, 7 - (dy - (hSpan - 8))) : 7;
+        const hw = dy > hSpan - 7 ? Math.max(1, 6 - (dy - (hSpan - 7))) : 6;
         g.clearBox(wx - hw, y0 + dy, c, wx + hw, y0 + dy, c + 4);
         const col = dy % 7 === 0 ? 0xc9a34e : stainedHexes[(idx + (dy >> 3)) % stainedHexes.length];
         g.box(wx - hw, y0 + dy, c + 2, wx + hw, y0 + dy, c + 2, col, MAT_EMISSIVE_GLASS);
-        g.set(wx, y0 + dy, c + 1, brass(wx, y0 + dy, c + 1));
       }
-      g.box(wx - 9, y0 - 2, c - 2, wx + 9, y0 - 1, c + 1, brass);
+      g.box(wx - 8, y0 - 2, c - 2, wx + 8, y0 - 1, c + 1, brass);
     }
   }
   for (const wx of [a + 44, b - 44]) {
@@ -341,12 +529,14 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
     windowBay(g, wx, floor + 9, d, darkWalnut, brass, 1);
   }
   windowBay(g, mid, floor + 9, d, darkWalnut, mudGold, 1);
-  for (const wz of [c + 38, c + 72]) {
-    windowBay(g, a, 50, wz, darkWalnut, lapisTile, -1);
-    windowBay(g, a, floor + 9, wz, darkWalnut, brass, -1);
-  }
+  windowBay(g, a, floor + 9, c + 26, darkWalnut, brass, -1);
+  windowBay(g, a, floor + 9, d - 28, darkWalnut, brass, -1);
 
-  // 5. 后殿石板双坡悬挑屋顶与东北转角八角泥金观测角楼（直达 y = 195，精确锚定高度 196 格）
+  // 主殿南向庭院正门阶梯门框浮雕
+  g.box(mid - 20, 40, d + 1, mid + 20, 86, d + 6, warmPlaster);
+  g.box(mid - 22, 84, d + 1, mid + 22, 88, d + 8, brass);
+
+  // 5. 后殿石板双坡悬挑屋顶与东北转角八角泥金观测角楼（直达 y = 195，锚定 x = 215, y = 195）
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -364,11 +554,10 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
   const ridgeZ = Math.floor((c + d) / 2);
   g.box(a - 6, plate + 25, ridgeZ - 1, b + 6, plate + 27, ridgeZ + 1, mudGold);
 
-  // 东北转角八角星历观测角楼（tx = 194, tz = 28，向外衔至 x = 215 锚定宽度）
   const tx = 194;
   const tz = 28;
-  for (let y = 0; y <= 162; y += 1) {
-    const r = y < 40 ? 19 : y < 146 ? 17 : 21; // 顶部悬挑星盘观测廊
+  for (let y = 0; y <= 154; y += 1) {
+    const r = y < 40 ? 19 : y < 146 ? 17 : 21;
     for (let dz = -r; dz <= r; dz += 1) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) > Math.round(r * 1.42)) continue;
@@ -380,75 +569,69 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
           Math.abs(dz) >= r - 3 ||
           Math.abs(dx) + Math.abs(dz) >= Math.round(r * 1.42) - 3;
         if (y < 40 || y === 87 || y === 146 || (y <= 152 && isShell)) {
-          if (y >= 147 && y <= 151 && ((gx + gz) & 2) === 0 && y < 151) continue;
+          if (y >= 147 && y <= 151 && ((gx + gz) & 4) === 0 && y < 151) continue;
           const fn = y === 146 || y === 152 ? brass : isShell ? alabaster : warmOak;
           g.set(gx, y, gz, fn(gx, y, gz));
         }
       }
     }
   }
-  // 角楼八角攒尖石板顶与浑天金星尖顶（y = 152..195）
   for (let s = 0; s <= 24; s += 1) {
     const r = Math.max(2, 18 - Math.floor((s * 16) / 24));
-    g.box(tx - r, 153 + s, tz - r, Math.min(W - 1, tx + r), 153 + s, tz + r, s % 6 === 0 ? mudGold : roofSlate);
+    g.box(tx - r, 153 + s, tz - r, Math.min(W - 1, tx + r), 153 + s, tz + r, s % 8 === 0 ? mudGold : roofSlate);
   }
   g.box(tx - 1, 178, tz - 1, tx + 1, 195, tz + 1, mudGold);
   sculptOctagonalArmillaryFrame(g, tx, 187, tz, 7, 1, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
 
-  // 6. 前庭四合回廊（courtyard_compound，z = 123..182）：东西尖拱抄经柱廊、南侧尖拱门楼与西庭黄铜赤道日晷
-  for (const [wx0, wx1, innerX] of [
-    [20, 46, 46],
-    [170, 196, 170],
+  // 6. 前庭四合回廊（courtyard_compound，z = 123..182）：东西不对称抄经柱廊、南侧尖拱门楼与西庭赤道八角日晷
+  for (const [wx0, wx1, innerX, isWest] of [
+    [28, 50, 49, true],
+    [166, 188, 167, false],
   ]) {
-    // 东西两翼外侧实墙与朝向中庭的哥特尖拱柱列
-    const outerX = wx0 === 20 ? 20 : 193;
-    g.box(outerX, 40, d + 1, outerX + 3, 90, 176, alabaster);
-    for (let pz = 132; pz <= 168; pz += 18) {
-      g.box(innerX - 2, 40, pz - 2, innerX + 2, 86, pz + 2, alabaster);
-      g.box(innerX - 3, 84, pz - 3, innerX + 3, 87, pz + 3, brass);
+    const outerX = isWest ? 28 : 185;
+    g.box(outerX, 40, d + 1, outerX + 3, 88, 174, alabaster);
+    // 外立面节律扶壁浮雕
+    for (const pz of [138, 158]) {
+      const bx0 = isWest ? outerX - 3 : outerX + 4;
+      const bx1 = isWest ? outerX - 1 : outerX + 6;
+      g.box(bx0, 40, pz, bx1, 82, pz + 4, slateQuoin);
     }
-    g.box(wx0, 87, d + 1, wx1, 90, 176, warmPlaster);
-    // 两翼双坡小石板廊顶（y = 91..102）
+    for (let pz = 136; pz <= 166; pz += 15) {
+      g.box(innerX - 2, 40, pz - 2, innerX + 2, 85, pz + 2, alabaster);
+      g.box(innerX - 3, 83, pz - 3, innerX + 3, 86, pz + 3, brass);
+    }
+    g.box(wx0, 86, d + 1, wx1, 89, 174, warmPlaster);
     const wingMidX = Math.floor((wx0 + wx1) / 2);
-    for (let s = 0; s <= 10; s += 1) {
-      const span = Math.max(1, 15 - Math.floor(s * 1.4));
-      g.box(wingMidX - span, 91 + s, d + 1, wingMidX + span, 91 + s, 178, s === 10 ? brass : roofSlate);
+    for (let s = 0; s <= 8; s += 1) {
+      const span = Math.max(1, 13 - Math.floor(s * 1.4));
+      g.box(wingMidX - span, 90 + s, d + 1, wingMidX + span, 90 + s, 176, s === 8 ? brass : roofSlate);
     }
   }
 
-  // 南侧四合院前屏风墙与尖拱门楼（z = 172..182，中轴 x = mid - 16 .. mid + 16 完全贯通无阻挡！）
-  g.box(20, 40, 173, 196, 88, 180, alabaster);
-  g.box(mid - 26, 40, 171, mid + 26, 98, 182, warmPlaster);
+  // 南侧四合院前屏风墙（带左右花窗壁龛浮雕）与尖拱门楼（z = 172..183）
+  g.box(28, 40, 173, 188, 86, 179, alabaster);
+  for (const gx of [66, 150]) {
+    g.clearBox(gx - 5, 52, 173, gx + 5, 74, 179);
+    g.box(gx - 5, 52, 176, gx + 5, 74, 176, 0x7dd3fc, MAT_EMISSIVE_GLASS);
+    g.box(gx - 7, 50, 172, gx + 7, 51, 180, brass);
+  }
+  g.box(mid - 24, 40, 171, mid + 24, 96, 182, warmPlaster);
   for (let s = 0; s <= 12; s += 1) {
     const spanZ = Math.max(1, 8 - Math.floor(s * 0.6));
-    g.box(mid - 28, 99 + s, 177 - spanZ, mid + 28, 99 + s, 177 + spanZ, s === 12 ? mudGold : roofSlate);
+    g.box(mid - 26, 97 + s, 177 - spanZ, mid + 26, 97 + s, 177 + spanZ, s === 12 ? mudGold : roofSlate);
   }
-  sculptOctagonalArmillaryFrame(g, mid, 102, 183, 6, 0, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
+  sculptOctagonalArmillaryFrame(g, mid, 101, 183, 6, 0, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
 
-  // 前庭西侧晴空台座上的大型黄铜赤道八角日晷（sx = 74, sz = 150，完全避开中轴门廊净空区）
-  const sx = 74;
+  // 前庭西侧晴空台座上的黄铜赤道八角日晷（sx = 72, sz = 150）
+  const sx = 72;
   const sz = 150;
-  g.box(sx - 10, 40, sz - 10, sx + 10, 44, sz + 10, slateQuoin);
-  g.box(sx - 7, 45, sz - 7, sx + 7, 50, sz + 7, alabaster);
-  sculptOctagonalArmillaryFrame(g, sx, 58, sz, 9, 1, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
-  sculptOctagonalArmillaryFrame(g, sx, 58, sz, 8, 1, 'xz', brass, null);
-  strand(g, [[sx, 50, sz - 6], [sx, 67, sz + 6]], mudGold, 1.2);
+  g.box(sx - 9, 40, sz - 9, sx + 9, 44, sz + 9, slateQuoin);
+  g.box(sx - 6, 45, sz - 6, sx + 6, 50, sz + 6, alabaster);
+  sculptOctagonalArmillaryFrame(g, sx, 58, sz, 8, 1, 'xy', mudGold, meteorCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
+  sculptOctagonalArmillaryFrame(g, sx, 58, sz, 7, 1, 'xz', brass, null);
+  strand(g, [[sx, 50, sz - 5], [sx, 65, sz + 5]], mudGold, 1.2);
 
-  // 7. 一层与二层室内泥金抄经斜案与典籍高架
-  for (const fy of [40, floor + 1]) {
-    for (const dx of [mid - 32, mid + 32]) {
-      g.box(dx - 11, fy, c + 34, dx + 11, fy + 11, c + 44, darkWalnut);
-      g.box(dx - 12, fy + 11, c + 33, dx + 12, fy + 13, c + 45, warmOak);
-      g.box(dx - 6, fy + 14, c + 36, dx + 6, fy + 14, c + 42, vellumTone);
-      g.box(dx - 9, fy + 14, c + 38, dx - 7, fy + 18, c + 40, 0xffe89e, MAT_EMISSIVE_STAR);
-    }
-    for (const rx of [a + 44, b - 44]) {
-      g.box(rx - 10, fy, c + 10, rx + 10, fy + 32, c + 17, darkWalnut);
-      g.box(rx - 8, fy + 6, c + 12, rx + 8, fy + 26, c + 17, crimsonCloth);
-    }
-  }
-
-  // 8. 强制净空复核：确保楼梯逐级两米净空、主殿正门与前庭门楼全线畅通
+  // 7. 强制净空复核（拆净松散烘焙抄经桌与书柜，确保程序化房壳、楼梯与门廊全线畅通）
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
@@ -457,9 +640,12 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
   }
   g.clearBox(mid - 15, 40, d - 6, mid + 15, 82, D - 1);
 
+  const shellSpec = makeSundialScriptoriumShellSpec();
   const secondFloorM = +((floor - grade + 1) * SCRIPTORIUM_VS).toFixed(4);
   const secondClearM = +((plate - floor - 1) * SCRIPTORIUM_VS).toFixed(4);
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, secondFloorM],
     rooms: [
       { id: 'scriptorium_almanac_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
@@ -467,8 +653,8 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid + 32, z: c + 39 },
-      { floor: 1, x: mid + 32, z: c + 39 },
+      { id: 'lower_copyist_zone', kind: 'copyist_desk', floor: 0, x: mid + 32, z: c + 39, reservedOnly: true },
+      { id: 'upper_clepsydra_zone', kind: 'clepsydra_stand', floor: 1, x: mid + 32, z: c + 39, reservedOnly: true },
     ],
     doorClearanceMeters: { width: +(29 * SCRIPTORIUM_VS).toFixed(4), height: +(40 * SCRIPTORIUM_VS).toFixed(4) },
     doorBaseY: 0,
@@ -477,75 +663,74 @@ function buildCelestialSundialScriptoriumV3(id, ctx = {}) {
     footprintMeters: [+((b - a - 9) * SCRIPTORIUM_VS).toFixed(4), +((d - c - 9) * SCRIPTORIUM_VS).toFixed(4)],
   };
 
-  return finalizeSubmergedBuildingHandle(id, g, ctx, SCRIPTORIUM_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedBuildingHandle(id, g, ctx, SCRIPTORIUM_ORIGIN_Y, { interiorMeta, shellSpec });
 }
 
 /**
  * 2. c4_as_lab_starfall_resonator_vault（地底第三层陨星碎晶静修飞地石殿，180 x 170 x 156 格，格距 0.06 米）
- * 下沉负二点四米玄武岩与溶洞蓄水清泉石桥基座，四角拔起发光星陨蓝晶簇巨柱，
- * 双层可步入静修经室（十七级石阶、羊皮卷补给台与静思石榻暖炉），屋脊冠以黄铜共鸣音叉星环尖塔。
+ * 下沉负二点四米玄武岩与溶洞清泉石桥基座，四立面增设肋拱飞扶壁与东西静修耳堂后殿，
+ * 四角拔起发光星陨蓝晶簇巨柱，拆净松散烘焙家具并声明双层程序化房壳。
  */
 function buildStarfallResonatorVaultV3(id, ctx = {}) {
   const W = 180;
   const H = 170;
   const D = 156;
   const a = 18;
-  const b = 162; // 室内净宽 135 格 * 0.06 米 = 8.10 米 >= 7.5 米
+  const b = 162;
   const c = 16;
-  const d = 126; // 室内净深 101 格 * 0.06 米 = 6.06 米 >= 6.0 米
+  const d = 126;
   const mid = 90;
-  const grade = 40; // 40 * 0.06 = 2.40 米 -> doorBaseY = 0
+  const grade = 40;
   const treads = 17;
-  const floor = grade - 1 + treads * 3; // 90（二层高度 3.06 米 >= 2.6 米，一层净高 45 * 0.06 = 2.70 米 >= 2.6 米）
-  const plate = 136; // 二层净高 45 * 0.06 = 2.70 米 >= 2.6 米
+  const floor = grade - 1 + treads * 3; // 90
+  const plate = 136;
 
   const state = ctx?.prosperityState || 'flourishing';
   const isWeathered = state === 'ruined' || state === 'weathered';
 
   const g = grid(W, H, D, VAULT_VS);
-  const cavernBasalt = paint('ashlar', isWeathered ? 0x2d3340 : 0x363d4d);
-  const vaultAlabaster = paint('ashlar', isWeathered ? 0xbfc2c9 : 0xd9dde6);
-  const slateTrim = paint('plaster', 0x64748b);
-  const cavernRoof = paint('tile', 0x1e293b);
-  const darkWalnut = paint('timber', 0x3f2e22);
-  const stoneSlab = paint('tile', 0x525b6e);
-  const brass = paint('metal', 0xc9a34e);
-  const brightGold = paint('metal', 0xfacc15);
+  const cavernBasalt = coursePaint(paint('ashlar', isWeathered ? 0x2d3340 : 0x363d4d), 20, 8, 20);
+  const vaultAlabaster = coursePaint(paint('ashlar', isWeathered ? 0xbfc2c9 : 0xd9dde6), 20, 8, 20);
+  const slateTrim = coursePaint(paint('plaster', 0x64748b), 20, 8, 20);
+  const skirtBasalt = coursePaint(dressedAlabaster(0x272d3a, 0x3f4759), 20, 8, 20);
+  const cavernMoss = coursePaint(paint('thatch', 0x0d9488), 6, 3, 6);
+  const cavernRoof = checkeredSlabPaint(paint('tile', 0x1e293b), paint('ashlar', 0x28354a), 20);
+  const darkWalnut = coursePaint(paint('timber', 0x3f2e22), 20, 8, 20);
+  const stoneSlab = checkeredSlabPaint(paint('tile', 0x525b6e), paint('ashlar', 0x475063), 20);
+  const brass = coursePaint(paint('metal', 0xc9a34e), 6, 3, 6);
+  const brightGold = coursePaint(paint('metal', 0xfacc15), 6, 3, 6);
   const crystalDeep = paint('glaze', 0x0284c7);
   const crystalCyan = paint('glaze', 0x38bdf8);
   const crystalIce = paint('glaze', 0xbae6fd);
 
-  // 1. 负二点四米玄武岩溶洞基岩裙座、第三层清泉蓄水石桥与两侧发光地下水池（y = 0..39）
-  sculptSubmergedFoundationSkirt(g, {
-    x0: 6,
-    x1: W - 6,
-    z0: 6,
-    z1: 132,
-    topY: 39,
-    stoneLo: 0x272d3a,
-    stoneHi: 0x3f4759,
-    mossHex: 0x0d9488,
-  });
-  g.box(a - 4, 36, c, b + 4, 39, d + 4, stoneSlab);
+  // 1. 随形负二点四米玄武岩溶洞基座与第三层清泉蓄水石桥（y = 0..39）
+  sculptScopedFoundation(g, a - 4, b + 4, c - 4, d + 3, 39, skirtBasalt, cavernBasalt, cavernMoss, true);
+  // 北立面共鸣晶窟后殿基座（锚定 z = 0）
+  sculptScopedFoundation(g, mid - 18, mid + 18, 0, c - 1, 39, skirtBasalt, cavernBasalt, cavernMoss, false);
+  // 西立面肋拱冥想侧龛基座（锚定 x = 0）
+  sculptScopedFoundation(g, 0, a - 1, 50, 92, 39, skirtBasalt, cavernBasalt, cavernMoss, false);
+  // 东立面星卷补给侧耳室基座（锚定 x = W - 1 = 179）
+  sculptScopedFoundation(g, b + 1, W - 1, 44, 88, 39, skirtBasalt, cavernBasalt, cavernMoss, false);
 
-  // 前侧溶洞蓄水池拱桥（z = 127..155，带桥底过水石拱券与砌石肌理）与桥侧幽蓝地下星泉池（y = 0..28）
-  const bridgeMasonry = ashlarCourse(0x323948);
-  g.box(mid - 20, 0, d + 1, mid + 20, 39, D - 1, bridgeMasonry);
-  g.clearBox(mid - 9, 0, d + 6, mid + 9, 20, D - 6);
+  g.box(a, 36, c, b, 39, d + 4, stoneSlab);
+
+  // 前侧溶洞蓄水池过水石拱桥（z = 127..155，锚定 z = D - 1 = 155）与两侧不对称地下星泉池
+  g.box(mid - 20, 0, d + 1, mid + 20, 39, D - 1, cavernBasalt);
+  g.clearBox(mid - 9, 0, d + 7, mid + 9, 20, D - 7);
   g.box(mid - 18, 38, d + 1, mid + 18, 39, D - 1, stoneSlab);
-  for (const px of [mid - 19, mid + 18]) {
-    g.box(px, 40, d + 6, px + 1, 46, D - 4, vaultAlabaster);
-    g.box(px, 46, d + 6, px + 1, 47, D - 4, brass);
+  for (const [px, postH] of [[mid - 19, 48], [mid + 18, 46]]) {
+    g.box(px, 40, d + 6, px + 1, postH - 1, D - 4, vaultAlabaster);
+    g.box(px, postH, d + 6, px + 1, postH, D - 4, brass);
   }
-  for (const [poolX0, poolX1] of [
-    [16, mid - 21],
-    [mid + 21, W - 17],
+  for (const [poolX0, poolX1, poolZ1] of [
+    [22, mid - 21, 148],
+    [mid + 21, W - 25, 144],
   ]) {
-    g.box(poolX0, 0, d + 2, poolX1, 22, 148, cavernBasalt);
-    g.box(poolX0 + 3, 23, d + 4, poolX1 - 3, 25, 145, crystalCyan, MAT_EMISSIVE_STAR);
+    g.box(poolX0, 0, d + 1, poolX1, 22, poolZ1, cavernBasalt);
+    g.box(poolX0 + 3, 23, d + 3, poolX1 - 3, 25, poolZ1 - 3, crystalCyan, MAT_EMISSIVE_STAR);
   }
 
-  // 2. 五格厚地底石殿墙体、玄武岩肋拱扶壁与铜腰线（y = 40..137）
+  // 2. 五格厚地底石殿墙体与四面肋拱飞扶壁浮雕（y = 40..137）
   g.box(a, 40, c, b, plate + 1, d, vaultAlabaster);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
@@ -554,42 +739,77 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
       g.box(qx - 2, 40, qz - 2, qx + 5, plate - 2, qz + 5, cavernBasalt);
     }
   }
-  for (const bx of [a + 32, a + 72, a + 112]) {
-    g.box(bx, 40, c - 4, bx + 5, 122, c - 1, cavernBasalt);
+
+  // 北立面：外挑一层半共鸣晶窟后殿（x = mid-17..mid+17, z = 0..15）与肋拱扶壁
+  g.box(mid - 17, 40, 2, mid + 17, 110, c - 1, vaultAlabaster);
+  g.box(mid - 18, 40, 0, mid - 14, 106, 5, cavernBasalt);
+  g.box(mid + 14, 40, 0, mid + 18, 106, 5, cavernBasalt);
+  for (let z = 0; z <= c - 1; z += 1) {
+    const ry = 110 + Math.round((z / Math.max(1, c - 1)) * 12);
+    g.box(mid - 18, ry, z, mid + 18, ry + 2, z, cavernRoof);
   }
-  for (const bz of [c + 30, c + 60, c + 88]) {
-    g.box(a - 4, 40, bz, a - 1, 122, bz + 5, cavernBasalt);
-    g.box(b + 1, 40, bz, b + 4, 122, bz + 5, cavernBasalt);
+  g.box(mid - 4, 54, 1, mid + 4, 94, 2, 0x38bdf8, MAT_EMISSIVE_GLASS);
+  sculptOctagonalArmillaryFrame(g, mid, 100, 1, 5, 0, 'xy', brass, crystalIce, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
+
+  for (const bx of [a + 26, b - 31]) {
+    g.box(bx, 40, c - 5, bx + 5, 92, c - 1, cavernBasalt);
+    g.box(bx + 1, 93, c - 3, bx + 4, 126, c - 1, slateTrim);
+  }
+
+  // 西立面：肋拱冥想侧龛（x = 0..17, z = 50..92）配斜坡岩板顶与阶梯肋拱扶壁
+  g.box(2, 40, 52, a - 1, 98, 90, vaultAlabaster);
+  g.box(0, 40, 50, 4, 96, 55, cavernBasalt);
+  g.box(0, 40, 87, 4, 96, 92, cavernBasalt);
+  for (let x = 0; x <= a - 1; x += 1) {
+    const ry = 98 + Math.round((x / Math.max(1, a - 1)) * 12);
+    g.box(x, ry, 50, x, ry + 2, 92, cavernRoof);
+  }
+  g.box(1, 54, 65, 2, 84, 77, 0x7dd3fc, MAT_EMISSIVE_GLASS);
+  for (const bz of [c + 14, d - 20]) {
+    g.box(a - 5, 40, bz, a - 1, 94, bz + 5, cavernBasalt);
+    g.box(a - 3, 95, bz + 1, a - 1, 126, bz + 4, slateTrim);
+  }
+
+  // 东立面：一层半星卷补给耳室（x = b+1..179, z = 44..88）配玄武岩阶梯拱肋与尖窗
+  g.box(b + 1, 40, 46, W - 3, 106, 86, vaultAlabaster);
+  g.box(W - 4, 40, 44, W - 1, 104, 49, cavernBasalt);
+  g.box(W - 4, 40, 83, W - 1, 104, 88, cavernBasalt);
+  for (let x = b + 1; x <= W - 1; x += 1) {
+    const ry = 118 - Math.round(((x - (b + 1)) / Math.max(1, W - 1 - (b + 1))) * 12);
+    g.box(x, ry, 44, x, ry + 2, 88, cavernRoof);
+  }
+  g.box(W - 3, 56, 60, W - 2, 88, 72, 0xbae6fd, MAT_EMISSIVE_GLASS);
+  g.box(b + 1, 40, 100, b + 5, 94, 105, cavernBasalt);
+  g.box(b + 1, 95, 101, b + 3, 126, 104, slateTrim);
+
+  // 南立面两侧拱肋扶壁与黄铜贯通腰线
+  for (const bx of [a + 18, b - 23]) {
+    g.box(bx, 40, d + 1, bx + 5, 92, d + 5, cavernBasalt);
+    g.box(bx + 1, 93, d + 1, bx + 4, 124, d + 3, slateTrim);
   }
   g.box(a - 2, floor - 1, c - 2, b + 2, floor + 1, c - 1, brass);
   g.box(a - 2, floor - 1, d + 1, b + 2, floor + 1, d + 2, brass);
 
-  // 3. 四角巨型天然发光陨星蓝晶簇共鸣柱（自玄武岩台座拔地而起至 y = 134，紧密贴合殿角）
+  // 3. 四角天然发光陨星蓝晶簇共鸣柱（自玄武岩裙座紧贴殿角拔起）
   const cornerClusters = [
-    [10, 12, 132],
-    [170, 12, 128],
-    [10, 124, 124],
-    [170, 124, 130],
+    [13, 13, 128],
+    [167, 13, 124],
+    [13, 124, 122],
+    [167, 124, 126],
   ];
   for (const [cx, cz, topY] of cornerClusters) {
-    g.box(cx - 5, 34, cz - 5, cx + 5, 58, cz + 5, cavernBasalt);
-    for (let y = 55; y <= topY; y += 1) {
-      const t = (y - 55) / (topY - 55);
-      const r = Math.max(1.0, 5.2 * (1 - t * 0.78));
+    g.box(cx - 5, 0, cz - 5, cx + 5, 56, cz + 5, cavernBasalt);
+    for (let y = 54; y <= topY; y += 1) {
+      const t = (y - 54) / (topY - 54);
+      const r = Math.max(1.0, 4.8 * (1 - t * 0.76));
       const cFn = t > 0.72 ? crystalIce : t > 0.35 ? crystalCyan : crystalDeep;
       g.ellipsoid(cx, y, cz, r, 1.0, r, cFn, MAT_EMISSIVE_STAR);
-    }
-    // 副晶刺簇斜向生长
-    const dirX = cx < mid ? -1 : 1;
-    for (let s = 0; s <= 26; s += 1) {
-      const px = clampInt(cx + dirX * Math.round(s * 0.3), 1, W - 2);
-      g.ellipsoid(px, 56 + s, cz, Math.max(1, 3.2 - s * 0.08), 1, Math.max(1, 3.2 - s * 0.08), crystalCyan, MAT_EMISSIVE_STAR);
     }
   }
 
   // 4. 二层静修石木楼板与十七级可步入室内楼梯
   g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, stoneSlab);
-  for (let beamX = a + 18; beamX <= b - 18; beamX += 24) {
+  for (let beamX = a + 18; beamX <= b - 18; beamX += 28) {
     g.box(beamX, floor - 3, c + 5, beamX + 3, floor - 2, d - 5, darkWalnut);
   }
 
@@ -605,21 +825,24 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
     g.box(stairs.x + stairs.width - 2, ty, tz0, stairs.x + stairs.width - 1, Math.min(floor + 11, ty + 12), tz1, brass);
   }
 
-  // 5. 陨星青琉璃窄高窗与正门玄武岩尖拱门廊
+  // 5. 陨星青琉璃窄高窗与南向玄武岩肋拱门廊
   for (const wx of [a + 44, a + 98]) {
     windowBay(g, wx, 52, c, darkWalnut, slateTrim, -1);
     windowBay(g, wx, floor + 10, c, darkWalnut, brass, -1);
   }
-  for (const wz of [c + 44, c + 74]) {
-    windowBay(g, a, floor + 10, wz, darkWalnut, brass, -1);
-    windowBay(g, b, floor + 10, wz, darkWalnut, brass, 1);
-  }
+  windowBay(g, a, floor + 10, c + 30, darkWalnut, brass, -1);
+  windowBay(g, b, floor + 10, d - 26, darkWalnut, brass, 1);
   for (const wx of [a + 36, b - 36]) {
     windowBay(g, wx, 52, d, darkWalnut, slateTrim, 1);
+    windowBay(g, wx, floor + 10, d, darkWalnut, brass, 1);
   }
-  g.box(mid - 20, 40, d + 1, mid + 20, 92, d + 8, cavernBasalt);
-  g.box(mid - 22, 89, d + 1, mid + 22, 95, d + 10, brass);
-  sculptOctagonalArmillaryFrame(g, mid, 106, d + 3, 8, 1, 'xy', brightGold, crystalCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
+  g.box(mid - 20, 40, d + 1, mid + 20, 94, d + 8, cavernBasalt);
+  g.box(mid - 22, 90, d + 1, mid + 22, 96, d + 10, brass);
+  for (let s = 0; s <= 10; s += 1) {
+    const hw = Math.max(2, 20 - s * 2);
+    g.box(mid - hw, 97 + s, d + 1, mid + hw, 97 + s, d + 7, s === 10 ? brightGold : vaultAlabaster);
+  }
+  sculptOctagonalArmillaryFrame(g, mid, 108, d + 8, 8, 1, 'xy', brightGold, crystalCyan, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
 
   // 6. 深岩板双坡屋顶与屋脊黄铜共鸣音叉星环尖塔（直达 y = 169，精确锚定高度 170 格）
   lockRoof(g, {
@@ -639,7 +862,6 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
   const ridgeZ = Math.floor((c + d) / 2);
   g.box(a - 6, plate + 19, ridgeZ - 1, b + 6, plate + 21, ridgeZ + 1, brass);
 
-  // 穹顶双叉黄铜共鸣音叉环与中心星陨谐振晶核（y = 152..169）
   g.box(mid - 6, plate + 14, ridgeZ - 6, mid + 6, 156, ridgeZ + 6, cavernBasalt);
   g.box(mid - 8, 156, ridgeZ - 1, mid + 8, 158, ridgeZ + 1, brass);
   g.box(mid - 8, 158, ridgeZ - 1, mid - 6, 169, ridgeZ + 1, brightGold);
@@ -647,20 +869,7 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
   sculptOctagonalArmillaryFrame(g, mid, 163, ridgeZ, 6, 0, 'xy', brass, crystalIce, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
   g.box(mid - 2, 161, ridgeZ - 2, mid + 2, 165, ridgeZ + 2, crystalIce, MAT_EMISSIVE_STAR);
 
-  // 7. 一层与二层静修经室陈设：星图羊皮卷补给柜台、共鸣碎晶静思石榻与地底暖炉
-  for (const fy of [40, floor + 1]) {
-    // 东侧羊皮卷与碎晶补给台
-    g.box(mid + 24, fy, c + 30, mid + 50, fy + 12, c + 40, darkWalnut);
-    g.box(mid + 23, fy + 12, c + 29, mid + 51, fy + 13, c + 41, vaultAlabaster);
-    g.box(mid + 34, fy + 14, c + 33, mid + 38, fy + 19, c + 37, crystalCyan, MAT_EMISSIVE_STAR);
-    // 西北侧静思石榻与暖炉
-    g.box(mid - 42, fy, c + 12, mid - 16, fy + 8, c + 24, cavernBasalt);
-    g.box(mid - 40, fy + 8, c + 13, mid - 18, fy + 9, c + 23, slateTrim);
-  }
-  g.box(mid - 10, 40, c + 5, mid + 10, 66, c + 12, cavernBasalt);
-  g.box(mid - 5, 42, c + 8, mid + 5, 49, c + 11, 0xf97316, MAT_EMISSIVE_STAR);
-
-  // 8. 强制净空复核：楼梯两米净高与石桥正门通道完全无阻挡
+  // 7. 强制净空复核（拆净松散烘焙补给柜台与石榻，确保程序化房壳、楼梯与石桥正门全线畅通）
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
@@ -669,9 +878,12 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
   }
   g.clearBox(mid - 15, 40, d - 6, mid + 15, 84, D - 1);
 
+  const shellSpec = makeResonatorVaultShellSpec();
   const secondFloorM = +((floor - grade + 1) * VAULT_VS).toFixed(4);
   const secondClearM = +((plate - floor - 1) * VAULT_VS).toFixed(4);
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, secondFloorM],
     rooms: [
       { id: 'resonator_barter_sanctum', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
@@ -679,8 +891,8 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid + 36, z: c + 35 },
-      { floor: 1, x: mid + 36, z: c + 35 },
+      { id: 'vellum_barter_zone', kind: 'trade_counter', floor: 0, x: mid + 36, z: c + 35, reservedOnly: true },
+      { id: 'meditation_bunk_zone', kind: 'rest_hearth_bunk', floor: 1, x: mid + 36, z: c + 35, reservedOnly: true },
     ],
     doorClearanceMeters: { width: +(31 * VAULT_VS).toFixed(4), height: +(44 * VAULT_VS).toFixed(4) },
     doorBaseY: 0,
@@ -689,15 +901,17 @@ function buildStarfallResonatorVaultV3(id, ctx = {}) {
     footprintMeters: [+((b - a - 9) * VAULT_VS).toFixed(4), +((d - c - 9) * VAULT_VS).toFixed(4)],
   };
 
-  return finalizeSubmergedBuildingHandle(id, g, ctx, VAULT_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedBuildingHandle(id, g, ctx, VAULT_ORIGIN_Y, { interiorMeta, shellSpec });
 }
 
 /* ============================================================================
- * 二、两件泥金抄经与星砂计时室内家具（格距 <= 0.016 米，大于等于十八色）
+ * 二、两件泥金抄经与星砂计时室内家具（格距 <= 0.016 米，带实格裸承托面与 >=0.25m 净空）
  * ========================================================================== */
 
 /**
- * 3. c4_as_furn_illuminated_vellum_copyist_desk（斜板羽毛笔金箔泥金抄经案，90 x 84 x 48 格，格距 0.015 米）
+ * 3. c4_as_furn_illuminated_vellum_copyist_desk（斜板羽毛笔金箔泥金抄经案，90 x 84 x 48 格，占用 80 x 84 x 38，格距 0.015 米）
+ * 后段设倾斜立式泥金彩绘典籍诵读架（z = 9..22），前段设水平平整缮写置卷台面（y = 53 满实格，surfaceTopY = 0.81m 上空全净空），
+ * 右侧设独立文房墨角、白鹅毛笔与高脚观星烛台。
  */
 function buildIlluminatedVellumCopyistDeskV3(id, ctx = {}) {
   const g = grid(90, 84, 48, 0.015);
@@ -736,48 +950,45 @@ function buildIlluminatedVellumCopyistDeskV3(id, ctx = {}) {
     g.box(pullX - 2, 39, 38, pullX + 2, 41, 39, mudGold);
   }
 
-  // 3. 倾斜胡桃木泥金抄经斜板（x = 6..63, z = 8..40, y = 47..63）、黄铜挡书条与摊开泥金星图羊皮典籍
+  // 3A. 案框基底与后段倾斜泥金彩绘典籍立架（z = 9..22，绝不越过 z = 23）
   g.box(5, 47, 8, 84, 50, 39, darkWalnut);
-  for (let z = 9; z <= 39; z += 1) {
-    const t = (z - 9) / 30;
-    const slopeY = Math.round(62 - t * 11);
+  for (let z = 9; z <= 22; z += 1) {
+    const t = (z - 9) / 13;
+    const slopeY = Math.round(62 - t * 7);
     g.box(7, 50, z, 62, slopeY, z, warmWalnut);
-    if (z === 39) {
-      g.box(6, slopeY, 39, 63, slopeY + 2, 41, brass);
-    }
-    // 摊开双页泥金彩绘羊皮星历古卷（x = 12..57, z = 13..36）
-    if (z >= 13 && z <= 36) {
+    if (z >= 11 && z <= 21) {
       g.box(12, slopeY + 1, z, 57, slopeY + 2, z, vellum);
-      // 中缝牛皮书脊
       g.box(34, slopeY + 1, z, 35, slopeY + 2, z, darkWalnut);
     }
   }
-  // 左页泥金首字母金箔框与朱砂经文行，右页群青青金石星轨圆图
-  g.box(15, 59, 15, 22, 62, 21, mudGold);
-  for (const rz of [24, 28, 32]) {
-    const ry = Math.round(62 - ((rz - 9) / 30) * 11) + 2;
-    g.box(15, ry, rz, 31, ry, rz + 1, rz === 24 ? crimsonInk : darkWalnut);
-  }
-  for (let deg = 0; deg < 360; deg += 20) {
+  g.box(15, 61, 12, 22, 64, 16, mudGold);
+  g.box(15, 59, 18, 31, 60, 19, crimsonInk);
+  for (let deg = 0; deg < 360; deg += 30) {
     const rad = (deg * Math.PI) / 180;
-    const px = 46 + Math.round(Math.cos(rad) * 7);
-    const pz = 24 + Math.round(Math.sin(rad) * 7);
-    const py = Math.round(62 - ((pz - 9) / 30) * 11) + 2;
+    const px = 46 + Math.round(Math.cos(rad) * 6);
+    const pz = clampInt(16 + Math.round(Math.sin(rad) * 4), 11, 21);
+    const py = Math.round(62 - ((pz - 9) / 13) * 7) + 2;
     g.set(px, py, pz, (deg % 60 === 0 ? mudGold : lapisBlue)(px, py, pz));
   }
-  // 垂落书案前沿的朱红丝绸书签带
+
+  // 3B. 前段平整水平泥金缮写裸承托台面（x = 7..62, z = 23..39, y = 50..53，顶层 y = 53 满铺实心）
+  g.box(7, 50, 23, 62, 53, 39, warmWalnut);
+  g.box(11, 53, 24, 58, 53, 37, alabaster);
+  g.box(13, 53, 26, 56, 53, 35, warmWalnut);
+  g.box(6, 51, 39, 63, 53, 39, brass);
+
+  // 垂落书案前沿的朱红丝绸书签带（y <= 51, z = 40..42，不高于 y = 53）
   drape(
     g,
     3,
     16,
-    (iu, iv) => [33 + iu, 53 - iv, 41 + Math.round(Math.sin((iv / 16) * Math.PI) * 1.2)],
+    (iu, iv) => [33 + iu, 51 - iv, 41 + Math.round(Math.sin((iv / 16) * Math.PI) * 1.0)],
     crimsonInk
   );
-  weldLatestDrape(g, [0, 0, -3], darkWalnut);
+  weldLatestDrape(g, [0, 0, -2], darkWalnut);
 
-  // 4. 右侧水平文房侧案（x = 64..83）：弯角墨水角瓶、白鹅毛笔、金箔册匣与高脚黄铜观星烛台（直达 y = 83）
+  // 4. 右侧水平文房侧案（x = 64..83，完全位于 x >= 64，远离置卷台 x = 11..58）
   g.box(64, 50, 10, 82, 52, 37, lightWalnut);
-  // 牛角镶铜墨水角瓶与斜插白鹅毛笔
   strand(g, [[69, 53, 18], [71, 58, 17], [74, 54, 15]], hornAmber, 2.2);
   sculptOctagonalArmillaryFrame(g, 70, 56, 18, 3, 0, 'xz', brass, null);
   strand(g, [[70, 58, 18], [76, 70, 14], [81, 79, 11]], alabaster, 1.1);
@@ -786,7 +997,7 @@ function buildIlluminatedVellumCopyistDeskV3(id, ctx = {}) {
     3,
     12,
     (iu, iv) => [
-      clampInt(74 + Math.round((iv / 12) * 7) + iu, 65, 86),
+      clampInt(74 + Math.round((iv / 12) * 7) + iu, 65, 84),
       clampInt(66 + iv, 54, 81),
       clampInt(15 - Math.round((iv / 12) * 4), 6, 30),
     ],
@@ -794,20 +1005,24 @@ function buildIlluminatedVellumCopyistDeskV3(id, ctx = {}) {
   );
   weldLatestDrape(g, [-1, -1, 0], alabaster);
 
-  // 金箔金叶小木匣与前角高脚黄铜烛台（火焰顶端 y = 83）
   g.box(67, 53, 27, 75, 56, 34, mudGold);
   lathe(g, 78, 31, [[53, 3.8], [58, 1.8], [66, 1.6], [70, 3.2]], brass);
   g.box(77, 71, 30, 79, 78, 32, alabaster);
   g.box(77, 79, 30, 79, 83, 32, 0xffe89e, MAT_EMISSIVE_STAR);
 
+  // 强制保证缮写台面矩形 x = 11..58, z = 24..37 在 y = 54..83 百分之百无遮挡净空
+  g.clearBox(11, 54, 24, 58, 83, 37);
+
   return finalizeGroundedHandle(id, g, ctx);
 }
 
 /**
- * 4. c4_as_furn_meteor_sand_clepsydra_stand（阶梯八角黄铜星砂计时沙漏座，54 x 100 x 54 格，格距 0.016 米）
+ * 4. c4_as_furn_meteor_sand_clepsydra_stand（阶梯八角黄铜星砂计时沙漏座，54 x 100 x 58 格，占用 47 x 100 x 51，格距 0.016 米）
+ * 八角星砂双胆计时座前侧伸出黄铜包边雪花石恒星时记注托盘台面（x = 15..39, z = 48..53 在 y = 49 满实格，
+ * surfaceTopY = 0.80m 上空 y = 50..99 直达顶冠 0.80m 全净空）。
  */
 function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
-  const g = grid(54, 100, 54, 0.016);
+  const g = grid(54, 100, 58, 0.016);
   const darkBasalt = ashlarCourse(0x27303f);
   const alabaster = dressedAlabaster(0xd8d5cc, 0xf2efe6);
   const darkWalnut = walnutTimber(0x473223);
@@ -822,7 +1037,7 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
   const cx = 27;
   const cz = 27;
 
-  // 1. 阶梯八角玄武岩与雪花白石底座（y = 0..16）
+  // 1. 阶梯八角玄武岩与雪花白石底座（y = 0..15）及前侧托台支撑柱脚（z = 44..54）
   for (let y = 0; y <= 15; y += 1) {
     const r = y < 5 ? 23 : y < 10 ? 19 : y < 13 ? 16 : 20;
     for (let dz = -24; dz <= 24; dz += 1) {
@@ -834,8 +1049,14 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
       }
     }
   }
+  g.box(14, 0, 44, 40, 5, 54, darkBasalt);
+  g.box(16, 6, 45, 38, 12, 53, alabaster);
+  for (const sx of [17, 37]) {
+    g.box(sx - 1, 13, 48, sx + 1, 46, 51, antiqueBronze);
+    strand(g, [[sx, 24, 40], [sx, 45, 51]], brass, 1.3);
+  }
 
-  // 2. 四根车制黄铜星象立柱（y = 16..84）与中部阶梯八角黄铜浑天腰箍（y = 47..52）
+  // 2. 四根车制黄铜星象立柱（y = 16..84）与中部阶梯八角黄铜浑天腰箍（y = 47..51）
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const px = cx + sx * 13;
     const pz = cz + sz * 13;
@@ -857,11 +1078,15 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
   for (let y = 47; y <= 51; y += 1) {
     sculptOctagonalArmillaryFrame(g, cx, y, cz, 18, 1, 'xz', y === 49 ? brightGold : antiqueBronze, astralSilver);
   }
-  // 腰箍四向连接桥将中央沙漏束颈与四根立柱严密焊接
   g.box(cx - 18, 48, cz - 2, cx + 18, 50, cz + 2, antiqueBronze);
   g.box(cx - 2, 48, cz - 18, cx + 2, 50, cz + 18, antiqueBronze);
 
-  // 3. 上下对称阶梯八角陨星琉璃沙漏胆（y = 16..47 与 y = 51..82）与内部流淌的金色陨星辰砂
+  // 前侧连接于腰箍的雪花石镶黄铜恒星时校时记注承托台面（x = 14..40, z = 44..54, y = 46..49，y = 49 满铺实心）
+  g.box(14, 46, 44, 40, 49, 54, brass);
+  g.box(15, 49, 48, 39, 49, 53, alabaster);
+  g.box(17, 49, 49, 37, 49, 52, darkWalnut);
+
+  // 3. 上下对称阶梯八角陨星琉璃沙漏胆（y = 16..47 与 y = 51..82）与内部金色陨星辰砂
   for (let y = 16; y <= 82; y += 1) {
     const distFromWaist = Math.abs(y - 49);
     const bulbR = distFromWaist < 3
@@ -875,7 +1100,6 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
         const octD = Math.max(Math.hypot(dx, dz), (Math.abs(dx) + Math.abs(dz)) * 0.74);
         if (octD > bulbR) continue;
         if (octD < innerR) {
-          // 下胆锥形堆积金星砂（y = 17..30）、上胆余砂（y = 53..65）与中心垂直流淌辰砂细流
           const inStream = Math.hypot(dx, dz) <= 1.2 && y >= 26 && y <= 55;
           const inLowerMound = y >= 17 && y <= 30 && Math.hypot(dx, dz) <= Math.max(1.2, (31 - y) * 0.72);
           const inUpperPool = y >= 52 && y <= 64;
@@ -892,7 +1116,7 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
     }
   }
 
-  // 4. 顶部八角黄铜封盖、雪花石恒星时表盘与天顶星芒尖饰（y = 83..99）
+  // 4. 顶部八角黄铜封盖、雪花石恒星时表盘与天顶星芒尖饰（y = 83..99，z <= 46，绝不遮挡 z = 48..53）
   for (let y = 83; y <= 88; y += 1) {
     const r = y <= 85 ? 19 : 13;
     for (let dz = -20; dz <= 20; dz += 1) {
@@ -907,6 +1131,9 @@ function buildMeteorSandClepsydraStandV3(id, ctx = {}) {
   }
   sculptOctagonalArmillaryFrame(g, cx, 93, cz, 6, 1, 'xy', brightGold, meteorGlass, MAT_FABRIC_OR_MATTE, MAT_EMISSIVE_STAR);
   g.box(cx - 1, 88, cz - 1, cx + 1, 99, cz + 1, brightGold);
+
+  // 强制保证前伸记注托台 x = 15..39, z = 48..53 在 y = 50..99 百分之百无遮挡净空
+  g.clearBox(15, 50, 48, 39, 99, 53);
 
   return finalizeGroundedHandle(id, g, ctx);
 }
@@ -1800,6 +2027,7 @@ export const SCRIPTORIUM_V3_SPECS = Object.freeze({
     doorWCells: 29,
     doorHCells: 40,
     span: [216, 196, 192],
+    shellSpec: makeSundialScriptoriumShellSpec(),
   },
   c4_as_lab_starfall_resonator_vault: {
     build: buildStarfallResonatorVaultV3,
@@ -1809,16 +2037,25 @@ export const SCRIPTORIUM_V3_SPECS = Object.freeze({
     doorWCells: 31,
     doorHCells: 44,
     span: [180, 170, 156],
+    shellSpec: makeResonatorVaultShellSpec(),
   },
   c4_as_furn_illuminated_vellum_copyist_desk: {
     build: buildIlluminatedVellumCopyistDeskV3,
     vs: 0.015,
     span: [80, 84, 38],
+    surfaceTopY: 0.81,
+    supportRects: Object.freeze([
+      Object.freeze({ x: -0.15, z: 0.105, hx: 0.36, hz: 0.105 }),
+    ]),
   },
   c4_as_furn_meteor_sand_clepsydra_stand: {
     build: buildMeteorSandClepsydraStandV3,
     vs: 0.016,
-    span: [47, 100, 47],
+    span: [47, 100, 51],
+    surfaceTopY: 0.8,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0, z: 0.344, hx: 0.2, hz: 0.048 }),
+    ]),
   },
   c4_as_garment_silver_thread_monastic_cowl: {
     build: buildSilverThreadMonasticCowlV3,
@@ -1862,6 +2099,18 @@ export const SCRIPTORIUM_V3_SPECS = Object.freeze({
   },
 });
 
+function makeSlopeFoundationMeta(bounds, originY) {
+  return Object.freeze({
+    skirtDepthMeters: Math.abs(originY),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: bounds.min.x, y: originY, z: bounds.min.z }),
+      Object.freeze({ x: bounds.max.x, y: originY, z: bounds.min.z }),
+      Object.freeze({ x: bounds.min.x, y: originY, z: bounds.max.z }),
+      Object.freeze({ x: bounds.max.x, y: originY, z: bounds.max.z }),
+    ]),
+  });
+}
+
 export function upgradeScriptoriumCultureEntry(entry) {
   if (!entry || entry.craftTier === MASTER) return entry;
   const spec = SCRIPTORIUM_V3_SPECS[entry.id];
@@ -1883,6 +2132,9 @@ export function upgradeScriptoriumCultureEntry(entry) {
   );
 
   let buildingMeta = entry.buildingMeta;
+  let foundationMeta;
+  let shellSpec;
+  let interiorMode;
   if (spec.isBuilding && buildingMeta) {
     const doorW = +(spec.doorWCells * spec.vs).toFixed(4);
     const doorH = +(spec.doorHCells * spec.vs).toFixed(4);
@@ -1909,6 +2161,9 @@ export function upgradeScriptoriumCultureEntry(entry) {
       colliders,
       portals,
     });
+    foundationMeta = makeSlopeFoundationMeta(bounds, spec.originY);
+    shellSpec = spec.shellSpec;
+    interiorMode = 'procedural';
   }
 
   const furnishingMeta = entry.furnishingMeta
@@ -1916,6 +2171,13 @@ export function upgradeScriptoriumCultureEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.supportRects
+          ? {
+              supportsClutter: true,
+              surfaceTopY: spec.surfaceTopY,
+              supportRects: spec.supportRects,
+            }
+          : {}),
       })
     : undefined;
 
@@ -1925,6 +2187,18 @@ export function upgradeScriptoriumCultureEntry(entry) {
         clearanceShapes: colliders,
       })
     : undefined;
+
+  const gripSockets =
+    entry.gripSockets ||
+    (attachmentProfile
+      ? Object.freeze(
+          [
+            attachmentProfile.primaryGrip,
+            attachmentProfile.secondaryGrip,
+            attachmentProfile.stowGrip,
+          ].filter(Boolean)
+        )
+      : undefined);
 
   const budget = Object.freeze({
     ...entry.budget,
@@ -1939,13 +2213,19 @@ export function upgradeScriptoriumCultureEntry(entry) {
     budget,
     budgetVariant: entry,
     ...(buildingMeta ? { buildingMeta } : {}),
+    ...(foundationMeta ? { foundationMeta } : {}),
+    ...(shellSpec ? { shellSpec, interiorMode } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);
       }
       const handle = spec.build(entry.id, ctx);
+      if (foundationMeta && !handle.foundationMeta) {
+        handle.foundationMeta = foundationMeta;
+      }
       const enrichedStats = Object.freeze({
         ...handle.stats,
         floatingVoxelCount: 0,

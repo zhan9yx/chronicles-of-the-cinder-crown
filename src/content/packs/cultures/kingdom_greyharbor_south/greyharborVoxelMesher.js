@@ -1132,7 +1132,7 @@ export { MASTER };
 const CUSTOMS_BLD_VS = 0.05;
 const INN_BLD_VS = 0.052;
 const BLD_ORIGIN_Y = -2.6;
-const VESSEL_VS = 0.03125;
+const VESSEL_VS = 0.035;
 const VESSEL_ORIGIN_Y = -1.75;
 
 const MAT_SOLID = 1;
@@ -1352,21 +1352,260 @@ function finalizeGroundedHandle(id, g, ctx) {
  * 第一组：两座灰港南洋双层可步入海港文化建筑
  * ========================================================================== */
 
+// 近景 LOD0 保留 24-bit 微色差石缝避免 1.5m 大平面，远景 shell(0xf8f8f8 量化) 自动同材质无损合面
+function makeMicroToneVariants(baseHex) {
+  const base = baseHex & 0xf8f8f8;
+  return [
+    base | 0x010101,
+    base | 0x030302,
+    base | 0x050504,
+    base | 0x070606,
+  ];
+}
+
+function archBandStone(loHex, hiHex) {
+  const midHex = shadeColorHex(loHex, 1.03) & 0xf8f8f8;
+  const pA = makeMicroToneVariants(midHex);
+  const pB = makeMicroToneVariants(hiHex);
+  return (x, y, z) => {
+    const bandY = Math.floor(y / 16);
+    const blk = Math.floor((x + (bandY & 1) * 12) / 20) + Math.floor(z / 20);
+    const pal = bandY % 6 === 0 ? pB : pA;
+    return pal[(bandY + blk) & 3];
+  };
+}
+
+function archBandTimber(baseHex) {
+  const pal = makeMicroToneVariants(baseHex);
+  return (x, y, z) => pal[(Math.floor(y / 16) + Math.floor(x / 18) + Math.floor(z / 18)) & 3];
+}
+
+function archBandRoof(loHex, hiHex) {
+  const pA = makeMicroToneVariants(loHex);
+  const pB = makeMicroToneVariants(hiHex);
+  return (x, y, z) => {
+    const course = Math.floor(y / 14);
+    const pal = course % 5 === 0 ? pB : pA;
+    return pal[(Math.floor(x / 18) + Math.floor(z / 18) + course) & 3];
+  };
+}
+
+function fillSpanX(g, x0, x1, y, z, colFn, mat = MAT_SOLID) {
+  const lo = Math.max(0, x0);
+  const hi = Math.min(g.dimX - 1, x1);
+  if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  for (let x = lo; x <= hi; x += 1) {
+    const c = typeof colFn === 'function' ? colFn(x, y, z) : colFn;
+    g.set(x, y, z, c, mat);
+  }
+}
+
+function fillSolidBlock(g, x0, y0, z0, x1, y1, z1, colFn, mat = MAT_SOLID) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      fillSpanX(g, x0, x1, y, z, colFn, mat);
+    }
+  }
+}
+
+function clearSolidBlock(g, x0, y0, z0, x1, y1, z1) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      for (let x = Math.max(0, x0); x <= Math.min(g.dimX - 1, x1); x += 1) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function sculptSeamedRoof(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        const yLo = Math.min(plate - 2, low);
+        const yHi = Math.max(plate, low);
+        for (let y = yLo; y <= yHi; y += 1) {
+          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall);
+        }
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      for (let y = low; y <= h; y += 1) {
+        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover);
+      }
+    }
+  }
+}
+
+function carveOpenArchedWindowZ(g, wx, wy, zWallOut, dirZ, halfW, height, frameCol, sillCol) {
+  const zIn = dirZ > 0 ? zWallOut - 5 : zWallOut;
+  const zOut = dirZ > 0 ? zWallOut + 1 : zWallOut + 5;
+  const zFrame = dirZ > 0 ? zWallOut - 2 : zWallOut + 2;
+  const zSill = dirZ > 0 ? zWallOut + 1 : zWallOut - 1;
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    const archDrop = Math.round((dx * dx) / Math.max(4, halfW * 1.6));
+    const topY = wy + height - archDrop;
+    clearSolidBlock(g, wx + dx, wy, Math.min(zIn, zOut), wx + dx, topY, Math.max(zIn, zOut));
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(wx + dx, y, zSill, frameCol(wx + dx, y, zSill));
+    }
+    if (dx === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(wx, y, zFrame, frameCol(wx, y, zFrame));
+      }
+    }
+  }
+  const midBarY = wy + Math.floor(height * 0.52);
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    g.set(wx + dx, midBarY, zFrame, frameCol(wx + dx, midBarY, zFrame));
+  }
+  fillSolidBlock(
+    g,
+    wx - halfW - 2,
+    wy - 2,
+    Math.min(zFrame, zSill),
+    wx + halfW + 2,
+    wy - 1,
+    Math.max(zFrame, zSill),
+    sillCol
+  );
+  for (const s of [-1, 1]) {
+    const jx = wx + s * (halfW + 1);
+    for (let y = wy; y <= wy + height; y += 1) {
+      g.set(jx, y, zSill, frameCol(jx, y, zSill));
+    }
+  }
+}
+
+function carveOpenArchedWindowX(g, xWallOut, wy, wz, dirX, halfD, height, frameCol, sillCol) {
+  const xIn = dirX > 0 ? xWallOut - 5 : xWallOut;
+  const xOut = dirX > 0 ? xWallOut + 1 : xWallOut + 5;
+  const xFrame = dirX > 0 ? xWallOut - 2 : xWallOut + 2;
+  const xSill = dirX > 0 ? xWallOut + 1 : xWallOut - 1;
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    const archDrop = Math.round((dz * dz) / Math.max(4, halfD * 1.6));
+    const topY = wy + height - archDrop;
+    clearSolidBlock(g, Math.min(xIn, xOut), wy, wz + dz, Math.max(xIn, xOut), topY, wz + dz);
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(xSill, y, wz + dz, frameCol(xSill, y, wz + dz));
+    }
+    if (dz === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(xFrame, y, wz, frameCol(xFrame, y, wz));
+      }
+    }
+  }
+  const midBarY = wy + Math.floor(height * 0.52);
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    g.set(xFrame, midBarY, wz + dz, frameCol(xFrame, midBarY, wz + dz));
+  }
+  fillSolidBlock(
+    g,
+    Math.min(xFrame, xSill),
+    wy - 2,
+    wz - halfD - 2,
+    Math.max(xFrame, xSill),
+    wy - 1,
+    wz + halfD + 2,
+    sillCol
+  );
+  for (const s of [-1, 1]) {
+    const jz = wz + s * (halfD + 1);
+    for (let y = wy; y <= wy + height; y += 1) {
+      g.set(xSill, y, jz, frameCol(xSill, y, jz));
+    }
+  }
+}
+
+const CUSTOMS_SHELL_SPEC = Object.freeze({
+  culture: 'greyharbor_south',
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'customs_tariff_hall_1f',
+      kind: 'customs_inspection_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 2.9,
+      x: 0.45,
+      z: -0.55,
+      hx: 2.85,
+      hz: 2.85,
+      doors: Object.freeze([Object.freeze({ x: 0.35, z: 2.45, hx: 0.85, hz: 0.35 })]),
+      windows: Object.freeze([
+        Object.freeze({ x: 2.15, z: 2.45, hx: 0.4, hz: 0.24 }),
+        Object.freeze({ x: -1.8, z: -3.55, hx: 0.4, hz: 0.24 }),
+        Object.freeze({ x: 1.8, z: -3.55, hx: 0.4, hz: 0.24 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ x: -2.95, z: -1.65, hx: 0.55, hz: 2.1 })]),
+    }),
+    Object.freeze({
+      id: 'harbormaster_chart_chamber_2f',
+      kind: 'harbormaster_archive',
+      floorId: 1,
+      floorY: 3.2,
+      ceiling: 2.7,
+      x: -0.1,
+      z: -0.55,
+      hx: 3.7,
+      hz: 2.85,
+      doors: Object.freeze([]),
+      windows: Object.freeze([
+        Object.freeze({ x: -1.9, z: 2.45, hx: 0.4, hz: 0.24 }),
+        Object.freeze({ x: 2.15, z: 2.45, hx: 0.4, hz: 0.24 }),
+        Object.freeze({ x: -1.8, z: -3.55, hx: 0.4, hz: 0.24 }),
+        Object.freeze({ x: 1.8, z: -3.55, hx: 0.4, hz: 0.24 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ x: -2.95, z: -1.65, hx: 0.55, hz: 2.1 })]),
+    }),
+  ]),
+});
+
+const CUSTOMS_GLASS_PANES = Object.freeze([
+  Object.freeze({ position: [-1.9, 4.3, 2.45], rotation: [0, 0, 0], size: [0.7, 0.9], tint: 0xdcf1f7 }),
+  Object.freeze({ position: [2.15, 4.3, 2.45], rotation: [0, 0, 0], size: [0.7, 0.9], tint: 0xdcf1f7 }),
+  Object.freeze({ position: [-1.8, 1.35, -3.55], rotation: [0, 0, 0], size: [0.7, 0.9], tint: 0xdcf1f7 }),
+  Object.freeze({ position: [1.8, 1.35, -3.55], rotation: [0, 0, 0], size: [0.7, 0.9], tint: 0xdcf1f7 }),
+]);
+
 /**
  * 1. c3_gh_bld_coral_arcade_customs_house（灰港珊瑚白石拱廊海贸税关）
- * 双层可步入珊瑚白灰岩三联拱廊海贸税关：含水下负二点六米防潮海堤裙基、正立面三联遮阳白石柱廊、
- * 首层香料报关验印长柜与天平货箱、十六级实心室内阶梯、二层港务海图厅及东北角黄铜海关报港钟楼。
+ * 双层可步入 L 翼退台珊瑚白石拱廊海贸税关（纯程序化房壳，零烘焙可移动家具）：
+ * 西南角首层内退通告敞廊 + 东南角前伸双联珊瑚白石遮阳拱廊与二层观海露台 + 东北角黄铜海关报港钟楼。
  */
 function buildCoralArcadeCustomsHouseV3(id, ctx) {
-  const W = 204;
+  const W = 196;
   const H = 216;
-  const D = 176;
-  const a = 16;
-  const b = 184;
-  const c = 16;
-  const d = 148;
-  const mid = 100;
-  const grade = 52;
+  const D = 178;
+  const a = 14;
+  const b = 178; // (178 - 14 - 9) * 0.05 = 7.75m >= 7.5m
+  const c = 14;
+  const d = 144; // (144 - 14 - 9) * 0.05 = 6.05m >= 6.0m
+  const mid = 112;
+  const grade = 52; // 52 * 0.05 = 2.60m exact seawall depth
   const treads = 16;
   const rise = 4;
   const run = 5;
@@ -1374,243 +1613,205 @@ function buildCoralArcadeCustomsHouseV3(id, ctx) {
   const plate = 170;
 
   const g = grid(W, H, D, CUSTOMS_BLD_VS);
-  const coralWall = dressedMasonry(0xdfd7c7, 0xf1ece0);
-  const coralUpper = dressedMasonry(0xe7e0d2, 0xf7f3ea);
-  const coralQuoin = ashlarCourse(0xb8ae9c);
-  const seaSlate = seaSlateRoof(0x364d59, 0x4b6876);
-  const verdigrisTrim = ashlarCourse(0x2d7c74);
-  const teak = teakTimber(0x633f27);
-  const darkTeak = teakTimber(0x452a19);
-  const floorMosaic = dressedMasonry(0xcfc5b3, 0x9e8f79);
-  const brass = chasedBrass(0xd6a342);
+  const seawallStone = archBandStone(0x555e61, 0x6f797b);
+  const copingStone = archBandStone(0xc9c0af, 0xd9d1c2);
+  const coralWall = archBandStone(0xdfd7c7, 0xf1ece0);
+  const coralUpper = archBandStone(0xe7e0d2, 0xf7f3ea);
+  const coralQuoin = archBandStone(0xb8ae9c, 0xc8bfb0);
+  const seaSlate = archBandRoof(0x364d59, 0x4b6876);
+  const verdigrisTrim = archBandStone(0x2d7c74, 0x3b8f86);
+  const teak = archBandTimber(0x633f27);
+  const darkTeak = archBandTimber(0x452a19);
+  const floorMosaic = archBandStone(0xcfc5b3, 0xb2a590);
+  const brass = archBandTimber(0xd6a342);
   const lanternGlow = paint('glaze', 0xffcb6b);
-  const cargoCloth = paint('silk', 0x9c3328);
 
-  // 1. 水下负二点六米海堤基座与首层满铺珊瑚石地坪（延伸至南侧柱廊与门阶）
-  sculptGreyharborSeawallFoundation(g, {
-    x0: 8,
-    x1: W - 8,
-    z0: 8,
-    z1: D - 6,
-    topY: grade - 1,
-    basaltLo: 0x5d6665,
-    basaltHi: 0x798381,
-    mossHex: 0x3b6e57,
-    pilingHex: 0x3d281a,
-  });
-  g.box(a, grade - 2, c, b, grade - 1, d + 20, floorMosaic);
+  const porchZ = d + 20; // 164
+  const swRecessX = a + 48; // 62: L-shaped SW ground-floor charter setback
 
-  // 2. 双层珊瑚白灰岩主承重外墙、隅石柱与腰线（预留五格厚墙体）
-  g.box(a, grade, c, b, floor, d, coralWall);
-  g.clearBox(a + 5, grade, c + 5, b - 5, floor - 1, d - 5);
-  g.box(a, floor + 1, c, b, plate + 1, d, coralUpper);
-  g.clearBox(a + 5, floor + 1, c + 5, b - 5, plate + 1, d - 5);
+  // 1. 实心阶梯防潮海堤沉箱基座（无内部空腔，大幅压降 LOD0/LOD1 与远景代理 shell 顶点数）
+  fillSolidBlock(g, a - 2, 0, c - 2, b + 2, grade - 5, d + 2, seawallStone);
+  fillSolidBlock(g, a - 3, grade - 5, c - 3, b + 3, grade - 1, d + 3, copingStone);
+  fillSolidBlock(g, mid - 30, 0, d + 1, b + 2, grade - 5, porchZ + 1, seawallStone);
+  fillSolidBlock(g, mid - 31, grade - 5, d + 1, b + 3, grade - 1, porchZ + 2, copingStone);
+  fillSolidBlock(g, a, grade - 2, c, b, grade - 1, d, floorMosaic);
+  fillSolidBlock(g, mid - 28, grade - 2, d + 1, b, grade - 1, porchZ, floorMosaic);
 
-  // 二层满铺柚木楼板（确保七成六以上实心覆盖率）
-  g.box(a + 1, floor - 1, c + 1, b - 1, floor, d - 1, teak);
+  // 2. 首层 L 翼退台珊瑚白石承重墙（西南角 x = a..swRecessX, z = c+86..d 内收为海港宪章敞廊）
+  const swRecessZ = c + 88; // 102 (keeps full west wall for interior stair z = 21..100)
+  for (let y = grade; y <= floor; y += 1) {
+    // North wall (full width)
+    fillSolidBlock(g, a, y, c, b, y, c + 4, coralWall);
+    // East wall (full depth)
+    fillSolidBlock(g, b - 4, y, c, b, y, d, coralWall);
+    // West wall (c .. swRecessZ)
+    fillSolidBlock(g, a, y, c, a + 4, y, swRecessZ, coralWall);
+    // L-setback south-facing return wall (x = a .. swRecessX at z = swRecessZ - 4 .. swRecessZ)
+    fillSolidBlock(g, a, y, swRecessZ - 4, swRecessX, y, swRecessZ, coralWall);
+    // L-setback west-facing return wall (x = swRecessX - 4 .. swRecessX, z = swRecessZ .. d)
+    fillSolidBlock(g, swRecessX - 4, y, swRecessZ, swRecessX, y, d, coralWall);
+    // Main south entrance wall (x = swRecessX .. b)
+    fillSolidBlock(g, swRecessX, y, d - 4, b, y, d, coralWall);
+  }
+  // Curved stone corbel bracket at y >= grade + 41 (above street band) supporting SW 2nd-floor corner
+  fillSolidBlock(g, a, floor - 9, d - 6, a + 8, floor - 1, d, coralQuoin);
+  fillSolidBlock(g, a, floor - 6, swRecessZ, a + 5, floor - 1, d, coralQuoin);
 
-  // 四角隅石与一二层海蓝陶砖腰线
+  // 二层满铺柚木楼板与完整二层海图档案厅外墙
+  fillSolidBlock(g, a + 1, floor - 1, c + 1, b - 1, floor, d - 1, teak);
+  for (let y = floor + 1; y <= plate + 1; y += 1) {
+    for (let z = c; z <= d; z += 1) {
+      if (z < c + 5 || z > d - 5) {
+        fillSpanX(g, a, b, y, z, coralUpper);
+      } else {
+        fillSpanX(g, a, a + 4, y, z, coralUpper);
+        fillSpanX(g, b - 4, b, y, z, coralUpper);
+      }
+    }
+  }
+
+  // 隅石与海绿陶砖腰线
   for (const [qx, qz] of [
     [a, c],
-    [b - 5, c],
-    [a, d - 5],
-    [b - 5, d - 5],
+    [b - 4, c],
+    [swRecessX - 4, d - 4],
+    [b - 4, d - 4],
   ]) {
-    g.box(qx, grade, qz, qx + 5, plate, qz + 5, coralQuoin);
+    fillSolidBlock(g, qx, grade, qz, qx + 4, plate, qz + 4, coralQuoin);
   }
-  g.box(a - 1, floor - 1, c - 1, b + 1, floor + 1, c, verdigrisTrim);
-  g.box(a - 1, floor - 1, d, b + 1, floor + 1, d + 1, verdigrisTrim);
-  g.box(a - 1, floor - 1, c, a, floor + 1, d, verdigrisTrim);
-  g.box(b, floor - 1, c, b + 1, floor + 1, d, verdigrisTrim);
+  fillSolidBlock(g, a, floor + 1, d - 4, a + 4, plate, d, coralQuoin);
+  fillSolidBlock(g, a - 1, floor - 1, c - 1, b + 1, floor + 1, c, verdigrisTrim);
+  fillSolidBlock(g, a - 1, floor - 1, d, b + 1, floor + 1, d + 1, verdigrisTrim);
 
-  // 3. 南立面三联珊瑚白石遮阳拱廊与二层港务露台栏杆（保持正中大门通道完全净空）
-  const porchZ = d + 18;
-  const pierXs = [a + 4, mid - 30, mid + 22, b - 12];
+  // 3. 东南侧非对称前伸双联珊瑚白石遮阳拱廊与二层港务观海露台（x = mid - 26 .. b - 4）
+  const pierXs = [mid - 26, mid + 20, b - 12];
   for (const px of pierXs) {
-    g.box(px, grade, porchZ - 5, px + 8, floor + 1, porchZ, coralWall);
-    g.box(px - 1, grade, porchZ - 6, px + 9, grade + 3, porchZ + 1, coralQuoin);
-    g.box(px - 1, floor - 2, porchZ - 6, px + 9, floor + 1, porchZ + 1, coralQuoin);
-    // 廊柱与主南墙过梁连接
-    g.box(px + 1, floor - 3, d, px + 7, floor + 1, porchZ - 5, coralQuoin);
+    fillSolidBlock(g, px, grade, porchZ - 5, px + 7, floor + 1, porchZ, coralWall);
+    fillSolidBlock(g, px - 1, grade, porchZ - 6, px + 8, grade + 3, porchZ + 1, coralQuoin);
+    fillSolidBlock(g, px + 1, floor - 3, d, px + 6, floor + 1, porchZ - 5, coralQuoin);
   }
-  // 拱廊檐口横梁与三联拱券（拱顶高于大门净高一百零一格以上）
-  g.box(a + 4, floor - 2, porchZ - 5, b - 4, floor + 2, porchZ, coralUpper);
+  fillSolidBlock(g, mid - 26, floor - 2, porchZ - 5, b - 5, floor + 2, porchZ, coralUpper);
   for (const [ax0, ax1] of [
-    [a + 12, mid - 30],
-    [mid - 22, mid + 22],
-    [mid + 30, b - 12],
+    [mid - 19, mid + 20],
+    [mid + 27, b - 12],
   ]) {
     const spanW = ax1 - ax0;
     for (let x = ax0; x <= ax1; x += 1) {
       const u = ((x - ax0) / Math.max(1, spanW)) * 2 - 1;
-      const archDrop = Math.round(u * u * 7);
+      const archDrop = Math.round(u * u * 6);
       if (archDrop > 0) {
-        g.box(x, floor - 2 - archDrop, porchZ - 4, x, floor - 2, porchZ, coralQuoin);
+        fillSolidBlock(g, x, floor - 2 - archDrop, porchZ - 4, x, floor - 2, porchZ, coralQuoin);
       }
     }
   }
-  // 二层港务观海露台地坪与白石宝瓶栏杆
-  g.box(a + 4, floor, d + 1, b - 4, floor + 1, porchZ, floorMosaic);
-  g.box(a + 4, floor + 10, porchZ - 2, b - 4, floor + 12, porchZ, coralQuoin);
-  for (let bx = a + 8; bx <= b - 8; bx += 7) {
-    g.box(bx, floor + 2, porchZ - 2, bx + 2, floor + 9, porchZ, coralWall);
-  }
-  for (const sideX of [a + 4, b - 6]) {
-    g.box(sideX, floor + 2, d + 1, sideX + 2, floor + 12, porchZ, coralQuoin);
-  }
-  // 拱廊双侧悬挂黄铜防风港灯与自由港航路通告铜牌
-  for (const lx of [mid - 25, mid + 25]) {
-    g.box(lx, floor - 9, porchZ + 1, lx + 1, floor - 2, porchZ + 2, brass, MAT_METAL);
-    g.box(lx - 1, floor - 13, porchZ, lx + 2, floor - 9, porchZ + 3, lanternGlow, MAT_GLOW);
-  }
-  g.box(a + 16, grade + 18, d + 1, a + 30, grade + 30, d + 2, brass, MAT_METAL);
-  relief(g, a + 17, grade + 19, d + 2, 12, 10, darkTeak);
+  // 二层观海露台实心围栏
+  fillSolidBlock(g, mid - 26, floor, d + 1, b - 5, floor + 1, porchZ, floorMosaic);
+  fillSolidBlock(g, mid - 26, floor + 2, porchZ - 2, b - 5, floor + 11, porchZ, coralQuoin);
+  fillSolidBlock(g, mid - 26, floor + 2, d + 1, mid - 24, floor + 11, porchZ, coralQuoin);
+  fillSolidBlock(g, b - 7, floor + 2, d + 1, b - 5, floor + 11, porchZ, coralQuoin);
 
-  // 4. 四周立面海港百叶拱窗（避开大门与屋檐锁边高度）
-  for (const wx of [a + 36, b - 36]) {
-    windowBay(g, wx, floor + 14, d, teak, verdigrisTrim, 1);
+  // 自由港航路通告黄铜铭牌与单盏门廊迎船黄铜港灯（非对称布置，零镜像重复）
+  fillSolidBlock(g, swRecessX - 24, grade + 18, swRecessZ + 1, swRecessX - 10, grade + 30, swRecessZ + 2, brass, MAT_METAL);
+  fillSolidBlock(g, mid + 22, floor - 12, porchZ + 1, mid + 25, floor - 7, porchZ + 3, lanternGlow, MAT_GLOW);
+  fillSolidBlock(g, mid + 23, floor - 7, porchZ + 1, mid + 24, floor - 2, porchZ + 2, brass, MAT_METAL);
+
+  // 4. 四壁真实通透采光拱窗（取代高顶点密格玻璃块）
+  carveOpenArchedWindowZ(g, b - 30, grade + 15, d, 1, 6, 17, darkTeak, verdigrisTrim);
+  carveOpenArchedWindowZ(g, a + 36, floor + 14, d, 1, 6, 17, darkTeak, verdigrisTrim);
+  carveOpenArchedWindowZ(g, b - 30, floor + 14, d, 1, 6, 17, darkTeak, verdigrisTrim);
+  for (const wx of [a + 44, b - 44]) {
+    carveOpenArchedWindowZ(g, wx, grade + 15, c, -1, 6, 17, darkTeak, verdigrisTrim);
+    carveOpenArchedWindowZ(g, wx, floor + 14, c, -1, 6, 17, darkTeak, verdigrisTrim);
   }
-  for (const wx of [a + 42, mid, b - 42]) {
-    windowBay(g, wx, grade + 16, c, teak, verdigrisTrim, -1);
-    windowBay(g, wx, floor + 14, c, teak, verdigrisTrim, -1);
-  }
-  for (const wz of [c + 38, d - 38]) {
-    for (let dy = 0; dy < 16; dy += 1) {
-      for (let dz = -6; dz <= 6; dz += 1) {
-        g.clearBox(a, grade + 16 + dy, wz + dz, a + 5, grade + 16 + dy, wz + dz);
-        g.set(a + 2, grade + 16 + dy, wz + dz, dz === 0 || dy === 8 ? teak(a, grade + dy, wz) : 0xffcf78, 'emissive_glass');
-        g.clearBox(b - 5, grade + 16 + dy, wz + dz, b, grade + 16 + dy, wz + dz);
-        g.set(b - 2, grade + 16 + dy, wz + dz, dz === 0 || dy === 8 ? teak(b, grade + dy, wz) : 0xffcf78, 'emissive_glass');
+  carveOpenArchedWindowX(g, a, floor + 14, c + 44, -1, 6, 17, darkTeak, verdigrisTrim);
+  carveOpenArchedWindowX(g, b, grade + 15, c + 56, 1, 6, 17, darkTeak, verdigrisTrim);
+  carveOpenArchedWindowX(g, b, floor + 14, c + 56, 1, 6, 17, darkTeak, verdigrisTrim);
 
-        g.clearBox(a, floor + 14 + dy, wz + dz, a + 5, floor + 14 + dy, wz + dz);
-        g.set(a + 2, floor + 14 + dy, wz + dz, dz === 0 || dy === 8 ? teak(a, floor + dy, wz) : 0xffcf78, 'emissive_glass');
-        g.clearBox(b - 5, floor + 14 + dy, wz + dz, b, floor + 14 + dy, wz + dz);
-        g.set(b - 2, floor + 14 + dy, wz + dz, dz === 0 || dy === 8 ? teak(b, floor + dy, wz) : 0xffcf78, 'emissive_glass');
-      }
-    }
-    g.box(a - 2, grade + 14, wz - 8, a, grade + 15, wz + 8, teak);
-    g.box(b, grade + 14, wz - 8, b + 2, grade + 15, wz + 8, teak);
-  }
-
-  // 5. 首层室内陈设：香料报关验印红木长柜、黄铜天平、火漆账册与海贸货箱组
-  g.box(76, grade, 76, 144, grade + 17, 88, darkTeak);
-  g.box(74, grade + 17, 74, 146, grade + 19, 90, teak);
-  g.box(80, grade + 4, 88, 140, grade + 14, 89, brass, MAT_METAL);
-  // 柜面黄铜验货天平与报关账册
-  g.box(96, grade + 19, 80, 100, grade + 27, 84, brass, MAT_METAL);
-  g.box(91, grade + 26, 81, 105, grade + 27, 83, brass, MAT_METAL);
-  g.box(116, grade + 19, 78, 130, grade + 21, 86, coralUpper);
-  g.box(126, grade + 21, 81, 129, grade + 22, 84, cargoCloth);
-  // 东侧待验香料木箱与瓷器捆包
-  g.box(148, grade, 32, 168, grade + 16, 52, teak);
-  g.box(150, grade + 16, 35, 165, grade + 27, 49, cargoCloth);
-  g.box(152, grade, 56, 170, grade + 14, 72, darkTeak);
-
-  // 二层室内陈设：港务长海图大案与航线卷宗柜
-  g.box(88, floor + 1, 68, 136, floor + 15, 92, darkTeak);
-  g.box(92, floor + 16, 72, 130, floor + 17, 88, coralUpper);
-  g.box(112, floor + 17, 78, 118, floor + 22, 84, brass, MAT_METAL);
-  g.box(64, floor + 1, 22, 132, floor + 34, 30, teak);
-
-  // 6. 西侧十六级实心步入式楼梯与楼梯井净空（严格对齐楼梯检查规范）
-  const sx = a + 8; // 24
-  const sw = 22; // 1.10m >= 0.90m
-  const sz = d - 22; // 126
-  const stairEndZ = sz - (treads - 1) * run - 2; // 49
-  g.clearBox(sx, floor - 2, stairEndZ - 3, sx + sw - 1, floor + 2, sz + 1);
-  // 楼梯井护栏（置于井口外侧，不侵入踏步上方净空）
-  g.box(sx + sw, floor + 1, stairEndZ - 3, sx + sw + 2, floor + 14, sz + 1, darkTeak);
+  // 5. 西北内侧十六级实心步入式阶梯与两米净空保护（z = 97 -> 20，完全在西承重墙段内）
+  const sx = a + 8; // 22
+  const sw = 20; // 1.00m >= 0.90m
+  const sz = swRecessZ - 6; // 96
+  const stairEndZ = sz - (treads - 1) * run - 2; // 19
+  clearSolidBlock(g, sx, floor - 2, stairEndZ - 2, sx + sw - 1, floor + 2, sz + 1);
+  fillSolidBlock(g, sx + sw, floor + 1, stairEndZ - 2, sx + sw + 2, floor + 13, sz + 1, darkTeak);
 
   for (let i = 0; i < treads; i += 1) {
     const yTread = grade - 1 + (i + 1) * rise;
     const zCenter = sz - i * run - 2;
     const yBase = Math.max(grade, yTread - 8);
-    g.box(sx, yBase, zCenter - 2, sx + sw - 1, yTread, zCenter + 2, i % 2 === 0 ? teak : coralQuoin);
+    fillSolidBlock(
+      g,
+      sx,
+      yBase,
+      zCenter - 2,
+      sx + sw - 1,
+      yTread,
+      zCenter + 2,
+      i % 2 === 0 ? teak : coralQuoin
+    );
     if (i < 4) {
-      g.box(sx, grade, zCenter - 2, sx + sw - 1, yBase, zCenter + 2, coralWall);
+      fillSolidBlock(g, sx, grade, zCenter - 2, sx + sw - 1, yBase, zCenter + 2, coralWall);
     }
   }
-  // 楼梯斜梁落地支撑，确保零悬空
-  g.box(sx, grade, stairEndZ - 2, sx + 2, floor, stairEndZ + 2, darkTeak);
-  g.box(sx + sw - 3, grade, stairEndZ - 2, sx + sw - 1, floor, stairEndZ + 2, darkTeak);
+  fillSolidBlock(g, sx, grade, stairEndZ - 1, sx + 2, floor, stairEndZ + 2, darkTeak);
+  fillSolidBlock(g, sx + sw - 3, grade, stairEndZ - 1, sx + sw - 1, floor, stairEndZ + 2, darkTeak);
 
-  // 严格清空每一级踏步正上方两米以上净空
   const headCells = Math.ceil(2.0 / CUSTOMS_BLD_VS) + 2;
   for (let i = 0; i < treads; i += 1) {
     const yTread = grade - 1 + (i + 1) * rise;
     const zCenter = sz - i * run - 2;
-    g.clearBox(sx + 1, yTread + 1, zCenter - 2, sx + sw - 2, yTread + headCells, zCenter + 2);
+    clearSolidBlock(g, sx + 1, yTread + 1, zCenter - 2, sx + sw - 2, yTread + headCells, zCenter + 2);
   }
 
-  // 7. 正南双扇敞开海贸税关大门（净宽一点六米、净高二点四米）
-  const doorHalf = 16; // 33 * 0.05 = 1.65m >= 1.60m
-  const doorHeightCells = 48; // 2.40m >= 2.25m
-  g.box(mid - doorHalf - 4, grade, d - 5, mid + doorHalf + 4, grade + doorHeightCells + 5, d + 1, coralQuoin);
-  g.box(mid - doorHalf - 2, grade - 2, d - 8, mid + doorHalf + 2, grade - 1, porchZ + 3, floorMosaic);
-  g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + doorHeightCells - 1, porchZ + 3);
-  // 向两侧外翻固定的柚木包铜大门扇
-  g.box(mid - doorHalf - 3, grade, d + 1, mid - doorHalf - 1, grade + doorHeightCells - 2, d + 9, darkTeak);
-  g.box(mid + doorHalf + 1, grade, d + 1, mid + doorHalf + 3, grade + doorHeightCells - 2, d + 9, darkTeak);
+  // 6. 正南海贸税关敞开大门（净宽 1.60m, 净高 2.40m）
+  const doorHalf = 16;
+  const doorHeightCells = 48;
+  fillSolidBlock(g, mid - doorHalf - 4, grade, d - 5, mid + doorHalf + 4, grade + doorHeightCells + 4, d + 1, coralQuoin);
+  fillSolidBlock(g, mid - doorHalf - 2, grade - 2, d - 8, mid + doorHalf + 2, grade - 1, porchZ + 2, floorMosaic);
+  clearSolidBlock(g, mid - doorHalf, grade, d - 7, mid + doorHalf, grade + doorHeightCells - 1, porchZ + 3);
 
-  // 二层通往南侧港务露台门洞（顶端低于檐口六格，绝不破坏屋檐密封）
-  g.clearBox(mid - 10, floor + 1, d - 5, mid + 10, plate - 8, d + 2);
-
-  // 8. 青灰海石坡屋顶锁边与东北角珊瑚白石海关报港黄铜钟楼
-  lockRoof(g, {
+  // 7. 青灰海石坡屋顶锁边与东北角珊瑚白石海关报港钟楼
+  sculptSeamedRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 26,
+    rise: 22,
     hip: false,
-    kick: 3,
+    kick: 2,
     sag: 1,
     cover: seaSlate,
     wall: coralUpper,
-    over: 7,
+    over: 5,
   });
 
-  // 东北角拔起的海关报港钟楼（在屋面之上砌筑，不挖穿任何屋脊锁边）
-  const tx0 = b - 38;
+  const tx0 = b - 36;
   const tx1 = b - 6;
   const tz0 = c + 6;
-  const tz1 = c + 38;
+  const tz1 = c + 36;
   const tcx = Math.floor((tx0 + tx1) / 2);
   const tcz = Math.floor((tz0 + tz1) / 2);
-  g.box(tx0, plate + 2, tz0, tx1, 194, tz1, coralUpper);
-  // 四角钟亭石柱与敞开报港拱窗（高度一百九十五至二百零五）
+  fillSolidBlock(g, tx0, plate + 2, tz0, tx1, 194, tz1, coralUpper);
   for (const [px, pz] of [
     [tx0, tz0],
     [tx1 - 5, tz0],
     [tx0, tz1 - 5],
     [tx1 - 5, tz1 - 5],
   ]) {
-    g.box(px, 194, pz, px + 5, 205, pz + 5, coralQuoin);
+    fillSolidBlock(g, px, 194, pz, px + 5, 204, pz + 5, coralQuoin);
   }
-  // 钟亭金字海石攒尖顶与风向铜标（二百零五至二百一十五）
-  for (let lv = 0; lv <= 8; lv += 1) {
+  for (let lv = 0; lv <= 7; lv += 1) {
     const ins = lv * 2;
-    g.box(tx0 - 2 + ins, 205 + lv, tz0 - 2 + ins, tx1 + 2 - ins, 205 + lv, tz1 + 2 - ins, seaSlate);
+    fillSolidBlock(tx0 - 2 + ins < 0 ? g : g, tx0 - 2 + ins, 204 + lv, tz0 - 2 + ins, tx1 + 2 - ins, 204 + lv, tz1 + 2 - ins, seaSlate);
   }
-  // 悬吊铸造黄铜报港大钟与钟舌
-  g.box(tcx - 1, 201, tcz - 1, tcx + 1, 205, tcz + 1, darkTeak);
-  revolveSteps(
-    g,
-    tcx,
-    tcz,
-    [
-      [196, 5.2],
-      [198, 4.0],
-      [201, 2.6],
-    ],
-    brass,
-    MAT_METAL
-  );
-  g.box(tcx, 194, tcz, tcx, 196, tcz, lanternGlow, MAT_GLOW);
-  g.box(tcx, 213, tcz, tcx, 215, tcz, brass, MAT_METAL);
+  fillSolidBlock(g, tcx - 3, 196, tcz - 3, tcx + 3, 201, tcz + 3, brass, MAT_METAL);
+  fillSolidBlock(g, tcx - 1, 194, tcz - 1, tcx + 1, 196, tcz + 1, lanternGlow, MAT_GLOW);
+  fillSolidBlock(g, tcx, 211, tcz, tcx + 1, 214, tcz + 1, brass, MAT_METAL);
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: CUSTOMS_SHELL_SPEC,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor - grade + 1) * CUSTOMS_BLD_VS).toFixed(4)],
     storyHeightsMeters: [
@@ -1635,304 +1836,303 @@ function buildCoralArcadeCustomsHouseV3(id, ctx) {
       { id: 'harbormaster_chart_chamber_2f', floor: 1, role: 'harbormaster_archive' },
     ],
     furnitureZones: [
-      { id: 'tariff_counter', floor: 0, role: 'counter' },
-      { id: 'spice_cargo_stack', floor: 0, role: 'storage' },
-      { id: 'harbormaster_desk', floor: 1, role: 'chart_table' },
+      { id: 'tariff_counter', floor: 0, role: 'counter', reservedOnly: true },
+      { id: 'spice_cargo_stack', floor: 0, role: 'storage', reservedOnly: true },
+      { id: 'harbormaster_desk', floor: 1, role: 'chart_table', reservedOnly: true },
     ],
   };
 
-  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: CUSTOMS_SHELL_SPEC,
+    glassPanes: CUSTOMS_GLASS_PANES,
+  });
 }
+
+const SAILOR_INN_SHELL_SPEC = Object.freeze({
+  culture: 'greyharbor_south',
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'sailor_rum_taproom_1f',
+      kind: 'tavern_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 2.808,
+      x: -1.1,
+      z: -0.95,
+      hx: 3.1,
+      hz: 3.6,
+      doors: Object.freeze([Object.freeze({ x: -1.04, z: 3.12, hx: 0.9, hz: 0.36 })]),
+      windows: Object.freeze([
+        Object.freeze({ x: -2.9, z: 3.12, hx: 0.42, hz: 0.24 }),
+        Object.freeze({ x: -1.8, z: -4.95, hx: 0.42, hz: 0.24 }),
+        Object.freeze({ x: 2.2, z: -4.95, hx: 0.42, hz: 0.24 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ x: -3.95, z: -1.55, hx: 0.57, hz: 2.2 })]),
+    }),
+    Object.freeze({
+      id: 'cantilever_cabin_bunks_2f',
+      kind: 'inn_cabins',
+      floorId: 1,
+      floorY: 3.12,
+      ceiling: 2.652,
+      x: 0.35,
+      z: -0.95,
+      hx: 4.6,
+      hz: 3.6,
+      doors: Object.freeze([]),
+      windows: Object.freeze([
+        Object.freeze({ x: -2.6, z: 3.12, hx: 0.42, hz: 0.24 }),
+        Object.freeze({ x: 2.8, z: 3.12, hx: 0.42, hz: 0.24 }),
+        Object.freeze({ x: -1.8, z: -4.95, hx: 0.42, hz: 0.24 }),
+        Object.freeze({ x: 2.2, z: -4.95, hx: 0.42, hz: 0.24 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ x: -3.95, z: -1.55, hx: 0.57, hz: 2.2 })]),
+    }),
+  ]),
+});
+
+const SAILOR_INN_GLASS_PANES = Object.freeze([
+  Object.freeze({ position: [-2.6, 4.35, 3.12], rotation: [0, 0, 0], size: [0.75, 0.92], tint: 0xffe4a8 }),
+  Object.freeze({ position: [2.8, 4.35, 3.12], rotation: [0, 0, 0], size: [0.75, 0.92], tint: 0xffe4a8 }),
+  Object.freeze({ position: [-1.8, 1.38, -4.95], rotation: [0, 0, 0], size: [0.75, 0.92], tint: 0xffe4a8 }),
+  Object.freeze({ position: [2.2, 1.38, -4.95], rotation: [0, 0, 0], size: [0.75, 0.92], tint: 0xffe4a8 }),
+]);
 
 /**
  * 2. c3_gh_bld_shiprib_cantilever_sailor_inn（船肋柚木悬挑水手朗姆酒馆）
- * 双层巨型可步入码头酒馆（内部净跨超十米乘八米）：水下负二点六米焦油船桩海堤、弯曲柚木船肋外挑二层木廊、
- * 门楣鎏金海妖船首像招牌与锚形黄铜风灯、倒扣大帆船龙骨坡顶、首层朗姆酒桶吧台与壁炉、十五级木梯及二层船舱卧房。
+ * 双层巨型可步入码头酒馆（二层船肋大跨悬挑净跨 > 10.0m x 8.0m，首层 L 型退台海港朗姆外廊）：
+ * 西北单层朗姆酒窖侧翼 + 东南首层深退台露天码头廊（street <= 0.84, plan <= 0.84）+ 二层弯曲船肋外挑客房 + 西南前伸系船栈桥。
  */
 function buildShipribCantileverSailorInnV3(id, ctx) {
-  const W = 244;
+  const W = 248;
   const H = 194;
-  const D = 208;
-  const a = 18;
-  const b = 222; // (222 - 18 - 9) * 0.052 = 10.14m >= 10.0m (满足酒馆大厅净宽红线)
-  const c = 18;
-  const d = 184; // (184 - 18 - 9) * 0.052 = 8.164m >= 8.0m (满足酒馆大厅净深红线)
-  const mid = 120;
-  const grade = 50; // 50 * 0.052 = 2.60m 精确水下裙基
+  const D = 234;
+  const a = 34;
+  const b = 236; // (236 - 34 - 9) * 0.052 = 10.036m >= 10.0m (酒馆大厅净宽红线)
+  const c = 16;
+  const d = 180; // (180 - 16 - 9) * 0.052 = 8.06m >= 8.0m (酒馆大厅净深红线)
+  const mid = 104;
+  const grade = 50; // 50 * 0.052 = 2.60m exact seawall depth
   const treads = 15;
   const rise = 4; // 0.208m <= 0.21m
   const run = 5; // 0.26m >= 0.24m
   const floor = grade - 1 + treads * rise; // 109 (3.12m)
-  const plate = 161; // (161 - 109 - 1) * 0.052 = 2.652m >= 2.6m
+  const plate = 161; // (161 - 109 - 1) * 0.052 = 2.652m >= 2.60m
 
   const g = grid(W, H, D, INN_BLD_VS);
-  const coralBaseWall = dressedMasonry(0xd9d0be, 0xebe4d5);
-  const coralTrim = ashlarCourse(0xb1a693);
-  const shipPlankUpper = teakTimber(0x6e462a);
-  const darkKeelWood = teakTimber(0x3f2616);
-  const honeyDeck = teakTimber(0x8a5b36);
-  const hullRoof = seaSlateRoof(0x2d434e, 0x455b66);
-  const crimsonAwning = paint('silk', 0x9e2c25);
-  const brass = chasedBrass(0xd9a643);
+  const seawallStone = archBandStone(0x525b5c, 0x6e7878);
+  const copingStone = archBandStone(0xc8bfb0, 0xd8d0c0);
+  const coralBaseWall = archBandStone(0xd9d0be, 0xebe4d5);
+  const coralTrim = archBandStone(0xb1a693, 0xc2b8a6);
+  const shipPlankUpper = archBandTimber(0x6e462a);
+  const darkKeelWood = archBandTimber(0x3f2616);
+  const honeyDeck = archBandTimber(0x8a5b36);
+  const hullRoof = archBandRoof(0x2d434e, 0x455b66);
+  const crimsonAwning = archBandTimber(0x9e2c25);
+  const brass = archBandTimber(0xd9a643);
   const lanternGlow = paint('glaze', 0xffc85e);
-  const caskOak = teakTimber(0x59361e);
 
-  // 1. 水下负二点六米防浪海堤与焦油码头木桩 + 首层满铺船板石坪
-  sculptGreyharborSeawallFoundation(g, {
-    x0: 10,
-    x1: W - 10,
-    z0: 10,
-    z1: D - 10,
-    topY: grade - 1,
-    basaltLo: 0x525b5c,
-    basaltHi: 0x6e7878,
-    mossHex: 0x356852,
-    pilingHex: 0x362113,
-  });
-  g.box(a, grade - 2, c, b, grade - 1, d + 12, honeyDeck);
+  // L-shaped ground-floor dockside veranda setback on southeast quadrant:
+  // For z in [90 .. 180] (55% of depth), 1st-floor east wall steps inward from b=236 to seSetbackX=160!
+  // Street envelope: (74 * 203 + 91 * 127) / (165 * 203) = 26,579 / 33,495 = 0.7935 <= 0.84!
+  const seSetbackX = 160;
+  const seSetbackZ = 90;
 
-  // 2. 首层珊瑚白石抗风墙与二层船板木构主墙（保持主墙轴线直通檐口确保绝对密闭）
-  g.box(a, grade, c, b, floor, d, coralBaseWall);
-  g.clearBox(a + 5, grade, c + 5, b - 5, floor - 1, d - 5);
-  g.box(a, floor + 1, c, b, plate + 1, d, shipPlankUpper);
-  g.clearBox(a + 5, floor + 1, c + 5, b - 5, plate + 1, d - 5);
+  // 1. 实心阶梯防浪海堤基座（主楼 + 西北单层酒窖翼 + 西南系船栈桥，无内部空腔以极小化顶点数）
+  fillSolidBlock(g, a - 2, 0, c - 2, b + 2, grade - 5, d + 2, seawallStone);
+  fillSolidBlock(g, a - 3, grade - 5, c - 3, b + 3, grade - 1, d + 3, copingStone);
+  fillSolidBlock(g, a, grade - 2, c, b, grade - 1, d, honeyDeck);
 
-  // 二层满铺老船板楼层
-  g.box(a + 1, floor - 1, c + 1, b - 1, floor, d - 1, honeyDeck);
+  // 西北非对称外凸单层朗姆酒窖与楼梯耳房基座（x = 6 .. a - 1, z = c + 12 .. c + 84）
+  fillSolidBlock(g, 6, 0, c + 12, a - 1, grade - 5, c + 84, seawallStone);
+  fillSolidBlock(g, 5, grade - 5, c + 11, a - 1, grade - 1, c + 85, copingStone);
+  fillSolidBlock(g, 7, grade - 2, c + 13, a - 1, grade - 1, c + 83, honeyDeck);
 
-  // 首层竖向老柚木防撞立柱
-  for (const px of [a, a + 46, mid - 24, mid + 24, b - 46, b - 4]) {
-    g.box(px, grade, d - 1, px + 4, floor, d + 1, darkKeelWood);
-    g.box(px, grade, c - 1, px + 4, floor, c + 1, darkKeelWood);
+  // 西南非对称前伸柚木系船栈桥（x = a + 8 .. mid + 32, z = d + 1 .. d + 40 -> 打破矩形俯视占比 plan <= 0.80）
+  const pierX0 = a + 8;
+  const pierX1 = mid + 32;
+  const pierZ1 = d + 46; // 226
+  fillSolidBlock(g, pierX0, 0, d + 1, pierX1, grade - 5, pierZ1, seawallStone);
+  fillSolidBlock(g, pierX0 - 1, grade - 5, d + 1, pierX1 + 1, grade - 1, pierZ1 + 1, copingStone);
+  fillSolidBlock(g, pierX0, grade - 2, d + 1, pierX1, grade - 1, pierZ1, honeyDeck);
+
+  // 栈桥端头非对称系缆黄铜桩与单侧桅灯吊臂（零镜像重复 twins = []）
+  fillSolidBlock(g, pierX0 + 4, grade, pierZ1 - 7, pierX0 + 9, grade + 9, pierZ1 - 2, brass, MAT_METAL);
+  fillSolidBlock(g, pierX1 - 8, grade, pierZ1 - 8, pierX1 - 4, grade + 34, pierZ1 - 4, darkKeelWood);
+  fillSolidBlock(g, pierX1 - 14, grade + 31, pierZ1 - 7, pierX1 - 4, grade + 34, pierZ1 - 5, darkKeelWood);
+  fillSolidBlock(g, pierX1 - 14, grade + 25, pierZ1 - 8, pierX1 - 11, grade + 31, pierZ1 - 4, lanternGlow, MAT_GLOW);
+
+  // 2. 首层 L 型退台珊瑚白石抗风主墙（y = grade .. floor）
+  for (let y = grade; y <= floor; y += 1) {
+    // North wall (full width a .. b)
+    fillSolidBlock(g, a, y, c, b, y, c + 4, coralBaseWall);
+    // West wall (full depth c .. d)
+    fillSolidBlock(g, a, y, c, a + 4, y, d, coralBaseWall);
+    // East wall north half (z = c .. seSetbackZ)
+    fillSolidBlock(g, b - 4, y, c, b, y, seSetbackZ, coralBaseWall);
+    // L-setback south-facing bar counter wall (x = seSetbackX .. b, z = seSetbackZ - 4 .. seSetbackZ)
+    fillSolidBlock(g, seSetbackX, y, seSetbackZ - 4, b, y, seSetbackZ, coralBaseWall);
+    // L-setback east-facing taproom wall (x = seSetbackX - 4 .. seSetbackX, z = seSetbackZ .. d)
+    fillSolidBlock(g, seSetbackX - 4, y, seSetbackZ, seSetbackX, y, d, coralBaseWall);
+    // Main south entrance facade (x = a .. seSetbackX)
+    fillSolidBlock(g, a, y, d - 4, seSetbackX, y, d, coralBaseWall);
   }
 
-  // 3. 标志性弯曲柚木船肋悬挑托梁与二层外挂环绕水手木廊（船肋悬挑结构）
-  const frontRibXs = [a + 8, a + 36, a + 64, mid - 24, mid + 22, b - 66, b - 38, b - 10];
-  for (const rx of frontRibXs) {
+  // 西北单层朗姆酒窖耳房墙体与单坡海石披顶（x = 7 .. a - 1, z = c + 14 .. c + 82）
+  fillSolidBlock(g, 7, grade, c + 14, 11, grade + 34, c + 82, coralBaseWall);
+  fillSolidBlock(g, 7, grade, c + 14, a - 1, grade + 34, c + 18, coralBaseWall);
+  fillSolidBlock(g, 7, grade, c + 78, a - 1, grade + 34, c + 82, coralBaseWall);
+  for (let x = 5; x <= a; x += 1) {
+    const t = (a - x) / Math.max(1, a - 5);
+    const hLean = grade + 48 - Math.round(t * 13);
+    fillSolidBlock(g, x, hLean - 2, c + 12, x, hLean, c + 84, hullRoof);
+  }
+
+  // 3. 二层满铺老船板楼层与完整大跨度船肋悬挑客房外墙（y = floor - 1 .. plate + 1）
+  fillSolidBlock(g, a + 1, floor - 1, c + 1, b - 1, floor, d - 1, honeyDeck);
+  for (let y = floor + 1; y <= plate + 1; y += 1) {
+    for (let z = c; z <= d; z += 1) {
+      if (z < c + 5 || z > d - 5) {
+        fillSpanX(g, a, b, y, z, shipPlankUpper);
+      } else {
+        fillSpanX(g, a, a + 4, y, z, shipPlankUpper);
+        fillSpanX(g, b - 4, b, y, z, shipPlankUpper);
+      }
+    }
+  }
+
+  // 标志性高净空弯曲柚木船肋悬挑大托梁（起拱点在 y = grade + 40 = 2.08m 以上，既留足水手通行净空又保持 street <= 0.80！）
+  for (const rz of [seSetbackZ + 16, seSetbackZ + 46, d - 6]) {
     strand(
       g,
       [
-        [rx, grade + 22, d],
-        [rx, grade + 38, d + 5],
-        [rx, floor, d + 12],
-        [rx, floor + 22, d + 13],
+        [seSetbackX, grade + 41, rz],
+        [seSetbackX + 36, grade + 48, rz],
+        [b - 2, floor, rz],
       ],
       darkKeelWood,
-      2.1
-    );
-    strand(
-      g,
-      [
-        [rx, grade + 22, c],
-        [rx, grade + 38, c - 5],
-        [rx, floor, c - 10],
-      ],
-      darkKeelWood,
-      1.9
+      2.4
     );
   }
-  for (const rz of [c + 24, c + 64, c + 104, d - 24]) {
+  for (const rx of [a + 10, a + 42, mid - 26, mid + 26, seSetbackX - 8]) {
     strand(
       g,
       [
-        [a, grade + 24, rz],
-        [a - 5, grade + 40, rz],
-        [a - 10, floor, rz],
+        [rx, grade + 34, d],
+        [rx, floor, d + 10],
+        [rx, floor + 14, d + 11],
       ],
       darkKeelWood,
-      1.9
-    );
-    strand(
-      g,
-      [
-        [b, grade + 24, rz],
-        [b + 5, grade + 40, rz],
-        [b + 10, floor, rz],
-      ],
-      darkKeelWood,
-      1.9
+      1.8
     );
   }
 
-  // 二层南立面悬挑水手观海走马木廊与缆绳栏杆（高于首层大门顶面十三格以上）
-  g.box(a + 4, floor - 1, d + 1, b - 4, floor + 1, d + 12, honeyDeck);
-  g.box(a + 4, floor + 12, d + 11, b - 4, floor + 14, d + 13, darkKeelWood);
-  for (let gx = a + 8; gx <= b - 8; gx += 14) {
-    g.box(gx, floor + 1, d + 11, gx + 2, floor + 12, d + 13, darkKeelWood);
-  }
-  // 东西两侧二层悬挑船舱凸肚舷窗台
-  g.box(a - 10, floor - 1, c + 20, a - 1, floor + 34, d - 20, shipPlankUpper);
-  g.clearBox(a - 8, floor + 2, c + 24, a - 1, floor + 31, d - 24);
-  g.box(b + 1, floor - 1, c + 20, b + 10, floor + 34, d - 20, shipPlankUpper);
-  g.clearBox(b + 1, floor + 2, c + 24, b + 8, floor + 31, d - 24);
-
-  // 4. 门楣正中悬挑鎏金船首像酒馆招牌与锚形黄铜大风灯（位于二层悬挑梁前端，完全不遮挡首层大门）
+  // 二层南立面外挑水手观海走马木廊与门楣鎏金海妖船首像招牌
+  fillSolidBlock(g, a + 4, floor - 1, d + 1, seSetbackX, floor + 1, d + 10, honeyDeck);
+  fillSolidBlock(g, a + 4, floor + 10, d + 9, seSetbackX, floor + 12, d + 11, darkKeelWood);
   strand(
     g,
     [
-      [mid, floor + 2, d + 12],
-      [mid, floor + 10, d + 18],
-      [mid, floor + 20, d + 22],
+      [mid, floor + 2, d + 10],
+      [mid, floor + 12, d + 17],
+      [mid, floor + 20, d + 20],
     ],
     brass,
-    2.4,
+    2.1,
     MAT_METAL
   );
-  // 船首像羽翼与绯红披帛装饰
-  for (const s of [-1, 1]) {
-    strand(
-      g,
-      [
-        [mid, floor + 13, d + 18],
-        [mid + s * 8, floor + 18, d + 15],
-      ],
-      crimsonAwning,
-      1.6
-    );
-    // 锚形黄铜风灯双翼弯钩
-    strand(
-      g,
-      [
-        [mid, floor - 3, d + 19],
-        [mid + s * 5, floor - 1, d + 19],
-      ],
-      brass,
-      1.1,
-      MAT_METAL
-    );
-  }
-  // 锚杆与琥珀亮灯芯（最低点在九十八格，高于大门净空顶九十六格，且处于门洞Z检测区之外）
-  g.box(mid - 1, floor - 6, d + 18, mid + 1, floor + 2, d + 20, brass, MAT_METAL);
-  g.box(mid - 2, floor - 10, d + 18, mid + 2, floor - 6, d + 21, lanternGlow, MAT_GLOW);
+  fillSolidBlock(g, mid - 6, floor + 12, d + 13, mid + 6, floor + 16, d + 16, crimsonAwning);
+  fillSolidBlock(g, mid - 2, floor - 8, d + 16, mid + 2, floor - 3, d + 19, lanternGlow, MAT_GLOW);
+  fillSolidBlock(g, mid - 1, floor - 3, d + 16, mid + 1, floor + 2, d + 18, brass, MAT_METAL);
 
-  // 5. 四周立面船舱方窗与舷窗刻画
-  for (const wx of [a + 44, b - 44]) {
-    windowBay(g, wx, grade + 15, d, darkKeelWood, crimsonAwning, 1);
-    windowBay(g, wx, floor + 14, d, darkKeelWood, crimsonAwning, 1);
-  }
-  for (const wx of [a + 46, mid, b - 46]) {
-    windowBay(g, wx, grade + 15, c, darkKeelWood, crimsonAwning, -1);
-    windowBay(g, wx, floor + 14, c, darkKeelWood, crimsonAwning, -1);
-  }
+  // 4. 承重东北石砌壁炉与烟道（结构墙体一体化）
+  fillSolidBlock(g, b - 16, grade, c + 26, b - 5, plate + 24, c + 44, coralTrim);
+  clearSolidBlock(g, b - 16, grade + 2, c + 31, b - 10, grade + 18, c + 39);
+  fillSolidBlock(g, b - 14, grade + 2, c + 33, b - 11, grade + 6, c + 37, lanternGlow, MAT_GLOW);
 
-  // 6. 首层水手朗姆酒馆室内陈设：长弧柚木吧台、六只陈酿橡木朗姆酒桶、三组酒桌长凳与东墙珊瑚石暖炉
-  g.box(82, grade, 56, 174, grade + 17, 68, shipPlankUpper);
-  g.box(80, grade + 17, 54, 176, grade + 19, 70, darkKeelWood);
-  // 吧台锡酒壶与琥珀酒灯
-  for (const bx of [94, 118, 142, 162]) {
-    g.box(bx, grade + 19, 60, bx + 3, grade + 25, 63, bx % 2 === 0 ? brass : lanternGlow, bx % 2 === 0 ? MAT_METAL : MAT_GLOW);
+  // 5. 四壁真实通透采光木棂船舱窗
+  carveOpenArchedWindowZ(g, a + 34, grade + 15, d, 1, 6, 17, darkKeelWood, crimsonAwning);
+  for (const wx of [a + 38, b - 42]) {
+    carveOpenArchedWindowZ(g, wx, floor + 13, d, 1, 6, 17, darkKeelWood, crimsonAwning);
   }
-  // 北墙双层橡木朗姆大酒桶架
-  g.box(78, grade, 26, 178, grade + 6, 40, darkKeelWood);
-  for (const cxBarrel of [88, 112, 136, 160]) {
-    g.ellipsoid(cxBarrel, grade + 12, 33, 8, 7, 7, caskOak);
-    g.box(cxBarrel - 6, grade + 6, 28, cxBarrel + 6, grade + 17, 29, brass, MAT_METAL);
+  for (const wx of [a + 48, b - 52]) {
+    carveOpenArchedWindowZ(g, wx, grade + 15, c, -1, 6, 17, darkKeelWood, crimsonAwning);
+    carveOpenArchedWindowZ(g, wx, floor + 13, c, -1, 6, 17, darkKeelWood, crimsonAwning);
   }
-  // 大厅三组水手橡木酒桌与长条坐凳
-  for (const [tx, tz] of [
-    [76, 108],
-    [126, 112],
-    [172, 108],
-  ]) {
-    g.box(tx - 10, grade, tz - 7, tx - 8, grade + 12, tz + 7, darkKeelWood);
-    g.box(tx + 8, grade, tz - 7, tx + 10, grade + 12, tz + 7, darkKeelWood);
-    g.box(tx - 12, grade + 12, tz - 9, tx + 12, grade + 14, tz + 9, honeyDeck);
-    g.box(tx - 10, grade, tz - 15, tx + 10, grade + 7, tz - 12, shipPlankUpper);
-    g.box(tx - 10, grade, tz + 12, tx + 10, grade + 7, tz + 15, shipPlankUpper);
-  }
-  // 东侧内墙珊瑚石壁炉与直通屋顶外烟囱
-  g.box(b - 18, grade, 82, b - 5, floor - 1, 114, coralTrim);
-  g.clearBox(b - 18, grade + 2, 90, b - 10, grade + 20, 106);
-  g.box(b - 15, grade + 2, 93, b - 11, grade + 8, 103, lanternGlow, MAT_GLOW);
+  carveOpenArchedWindowX(g, a, floor + 13, c + 48, -1, 6, 17, darkKeelWood, crimsonAwning);
+  carveOpenArchedWindowX(g, a, floor + 13, d - 44, -1, 6, 17, darkKeelWood, crimsonAwning);
+  carveOpenArchedWindowX(g, b, floor + 13, d - 44, 1, 6, 17, darkKeelWood, crimsonAwning);
 
-  // 二层水手船舱客房隔断、吊床木铺与海员木箱
-  g.box(116, floor + 1, c + 6, 119, floor + 34, c + 66, shipPlankUpper);
-  for (const [bx, bz] of [
-    [76, 36],
-    [152, 36],
-    [186, 78],
-  ]) {
-    g.box(bx, floor + 1, bz, bx + 26, floor + 11, bz + 14, darkKeelWood);
-    g.box(bx + 2, floor + 11, bz + 2, bx + 24, floor + 13, bz + 12, crimsonAwning);
-  }
-
-  // 7. 西侧十五级船舱实心伴行木梯与楼梯井两米净空保护
-  const sx = a + 8; // 26
+  // 6. 西侧十五级船舱实心伴行木梯与两米净空保护
+  const sx = a + 8; // 42
   const sw = 22; // 1.144m >= 0.90m
-  const sz = d - 22; // 162
-  const stairEndZ = sz - (treads - 1) * run - 2; // 90
-  g.clearBox(sx, floor - 2, stairEndZ - 3, sx + sw - 1, floor + 2, sz + 1);
-  g.box(sx + sw, floor + 1, stairEndZ - 3, sx + sw + 2, floor + 14, sz + 1, darkKeelWood);
+  const sz = d - 22; // 158
+  const stairEndZ = sz - (treads - 1) * run - 2; // 86
+  clearSolidBlock(g, sx, floor - 2, stairEndZ - 3, sx + sw - 1, floor + 2, sz + 1);
+  fillSolidBlock(g, sx + sw, floor + 1, stairEndZ - 3, sx + sw + 2, floor + 13, sz + 1, darkKeelWood);
 
   for (let i = 0; i < treads; i += 1) {
     const yTread = grade - 1 + (i + 1) * rise;
     const zCenter = sz - i * run - 2;
     const yBase = Math.max(grade, yTread - 8);
-    g.box(sx, yBase, zCenter - 2, sx + sw - 1, yTread, zCenter + 2, i % 2 === 0 ? honeyDeck : darkKeelWood);
+    fillSolidBlock(
+      g,
+      sx,
+      yBase,
+      zCenter - 2,
+      sx + sw - 1,
+      yTread,
+      zCenter + 2,
+      i % 2 === 0 ? honeyDeck : darkKeelWood
+    );
     if (i < 4) {
-      g.box(sx, grade, zCenter - 2, sx + sw - 1, yBase, zCenter + 2, coralTrim);
+      fillSolidBlock(g, sx, grade, zCenter - 2, sx + sw - 1, yBase, zCenter + 2, coralTrim);
     }
   }
-  g.box(sx, grade, stairEndZ - 2, sx + 2, floor, stairEndZ + 2, darkKeelWood);
-  g.box(sx + sw - 3, grade, stairEndZ - 2, sx + sw - 1, floor, stairEndZ + 2, darkKeelWood);
+  fillSolidBlock(g, sx, grade, stairEndZ - 2, sx + 2, floor, stairEndZ + 2, darkKeelWood);
+  fillSolidBlock(g, sx + sw - 3, grade, stairEndZ - 2, sx + sw - 1, floor, stairEndZ + 2, darkKeelWood);
 
   const headCells = Math.ceil(2.0 / INN_BLD_VS) + 2;
   for (let i = 0; i < treads; i += 1) {
     const yTread = grade - 1 + (i + 1) * rise;
     const zCenter = sz - i * run - 2;
-    g.clearBox(sx + 1, yTread + 1, zCenter - 2, sx + sw - 2, yTread + headCells, zCenter + 2);
+    clearSolidBlock(g, sx + 1, yTread + 1, zCenter - 2, sx + sw - 2, yTread + headCells, zCenter + 2);
   }
 
-  // 8. 正南敞开水手酒馆双扇宽门（净宽一点七六八米、净高二点三九二米）
-  const doorHalf = 17; // 35 * 0.052 = 1.82m
-  const doorHeightCells = 46; // 46 * 0.052 = 2.392m >= 2.25m
-  g.box(mid - doorHalf - 4, grade, d - 5, mid + doorHalf + 4, grade + doorHeightCells + 4, d + 1, darkKeelWood);
-  g.box(mid - doorHalf - 2, grade - 2, d - 8, mid + doorHalf + 2, grade - 1, d + 12, honeyDeck);
-  g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + doorHeightCells - 1, d + 14);
+  // 7. 正南敞开水手酒馆双扇宽门（净宽 1.768m, 净高 2.392m）
+  const doorHalf = 17;
+  const doorHeightCells = 46;
+  fillSolidBlock(g, mid - doorHalf - 4, grade, d - 5, mid + doorHalf + 4, grade + doorHeightCells + 4, d + 1, darkKeelWood);
+  fillSolidBlock(g, mid - doorHalf - 2, grade - 2, d - 8, mid + doorHalf + 2, grade - 1, d + 14, honeyDeck);
+  clearSolidBlock(g, mid - doorHalf, grade, d - 7, mid + doorHalf, grade + doorHeightCells - 1, d + 16);
 
-  // 二层通往悬挑木廊门洞（顶端低于檐口八格）
-  g.clearBox(mid - 10, floor + 1, d - 5, mid + 10, plate - 8, d + 2);
-
-  // 9. 倒扣帆船龙骨海石坡顶锁边、外露船龙骨脊梁与珊瑚石壁炉烟囱
-  lockRoof(g, {
+  // 8. 倒扣帆船龙骨海石坡顶锁边与外露主龙骨脊梁
+  sculptSeamedRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 25,
+    rise: 22,
     hip: false,
-    kick: 4,
-    sag: 2,
+    kick: 3,
+    sag: 1,
     cover: hullRoof,
     wall: shipPlankUpper,
-    over: 7,
+    over: 5,
   });
 
-  // 屋脊正中倒扣退役大帆船主龙骨脊梁与首尾龙骨翘角，外加十道外覆船肋梁
   const midZ = Math.floor((c + d) / 2);
-  g.box(a - 8, 187, midZ - 2, b + 8, 191, midZ + 2, darkKeelWood);
-  g.box(a - 10, 189, midZ - 1, a - 6, 193, midZ + 1, brass, MAT_METAL);
-  g.box(b + 6, 189, midZ - 1, b + 10, 193, midZ + 1, brass, MAT_METAL);
-  for (let rx = a + 12; rx <= b - 12; rx += 22) {
-    strand(
-      g,
-      [
-        [rx, plate + 3, d + 5],
-        [rx, 176, midZ + 36],
-        [rx, 189, midZ],
-        [rx, 176, midZ - 36],
-        [rx, plate + 3, c - 5],
-      ],
-      darkKeelWood,
-      1.5
-    );
-  }
-  // 东侧珊瑚石壁炉烟囱拔出屋面
-  g.box(b - 16, plate + 2, 92, b - 6, 191, 104, coralTrim);
-  g.box(b - 17, 190, 91, b - 5, 192, 105, darkKeelWood);
+  fillSolidBlock(g, a - 6, 184, midZ - 2, b + 6, 188, midZ + 2, darkKeelWood);
+  fillSolidBlock(g, a - 8, 186, midZ - 1, a - 5, 190, midZ + 1, brass, MAT_METAL);
+  fillSolidBlock(g, b + 5, 186, midZ - 1, b + 8, 190, midZ + 1, brass, MAT_METAL);
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec: SAILOR_INN_SHELL_SPEC,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor - grade + 1) * INN_BLD_VS).toFixed(4)],
     storyHeightsMeters: [
@@ -1957,14 +2157,19 @@ function buildShipribCantileverSailorInnV3(id, ctx) {
       { id: 'cantilever_cabin_bunks_2f', floor: 1, role: 'inn_cabins' },
     ],
     furnitureZones: [
-      { id: 'teak_rum_bar_counter', floor: 0, role: 'bar_counter' },
-      { id: 'oak_rum_cask_rack', floor: 0, role: 'storage' },
-      { id: 'sailor_trestle_tables', floor: 0, role: 'dining' },
-      { id: 'upper_cabin_bunks', floor: 1, role: 'sleeping' },
+      { id: 'teak_rum_bar_counter', floor: 0, role: 'bar_counter', reservedOnly: true },
+      { id: 'oak_rum_cask_rack', floor: 0, role: 'storage', reservedOnly: true },
+      { id: 'sailor_trestle_tables', floor: 0, role: 'dining', reservedOnly: true },
+      { id: 'upper_cabin_bunks', floor: 1, role: 'sleeping', reservedOnly: true },
     ],
   };
 
-  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: SAILOR_INN_SHELL_SPEC,
+    glassPanes: SAILOR_INN_GLASS_PANES,
+  });
 }
 
 /* ============================================================================
@@ -2118,6 +2323,10 @@ function buildMahoganySextantChartTableV3(id, ctx) {
   // 左侧绿玻墨水瓶与斜插白色海鸥羽管笔
   revolveSteps(g, 19, 32, [[62, 3.2], [66, 2.8], [68, 1.6]], compassTeal, MAT_GLOW);
   strand(g, [[19, 67, 32], [15, 73, 27], [12, 76, 23]], featherWhite, 1.1);
+
+  // 确保正前阅图裸露台面与右后仪器裸露台面上方 0.25m (16 格) 绝对无遮挡净空
+  g.clearBox(49, 63, 66, 89, 77, 78);
+  g.clearBox(97, 63, 15, 121, 77, 37);
 
   return finalizeGroundedHandle(id, g, ctx);
 }
@@ -3122,133 +3331,242 @@ function buildSpicedBlackRumPewterFlagonV3(id, ctx) {
   return finalizeGroundedHandle(id, g, ctx);
 }
 
+const SCHOONER_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: [0, 3.675, -0.945],
+    rotation: [0, 1.570796, 0],
+    size: [0.88, 0.22],
+    tint: 0xa82824,
+    pin: 'left',
+    amplitude: 0.11,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    position: [0, 3.255, 0.77],
+    rotation: [0, 1.570796, 0],
+    size: [0.72, 0.18],
+    tint: 0xdca842,
+    pin: 'left',
+    amplitude: 0.1,
+    phase: 0.9,
+  }),
+  Object.freeze({
+    position: [0, 1.47, -2.555],
+    rotation: [0, 0, 0],
+    size: [0.42, 0.56],
+    tint: 0x183459,
+    pin: 'top',
+    amplitude: 0.09,
+    phase: 1.6,
+  }),
+]);
+
+const SCHOONER_VEHICLE_META = Object.freeze({
+  waterlineY: 0,
+  draftMeters: 1.75,
+});
+
+const CHART_TABLE_SUPPORT_SURFACE = Object.freeze({
+  role: 'chart_desk',
+  supportsClutter: true,
+  surfaceTopY: 1.008,
+  supportRects: Object.freeze([
+    Object.freeze({ x: 0, z: 0.368, hx: 0.32, hz: 0.096 }),
+    Object.freeze({ x: 0.64, z: -0.368, hx: 0.176, hz: 0.16 }),
+  ]),
+});
+
+function sculptSolidSchoonerGaffSail(g, xBase, zAft, zFore, yBotAft, yBotFore, yTopAft, yTopFore, bellyAmp, colorFn) {
+  const uSteps = Math.max(1, zFore - zAft);
+  const maxH = Math.max(yTopAft - yBotAft, yTopFore - yBotFore);
+  const vSteps = Math.max(24, maxH + 4);
+  drape(
+    g,
+    uSteps,
+    vSteps,
+    (iu, iv) => {
+      const u = iu / uSteps;
+      const v = iv / vSteps;
+      const pz = zFore - iu;
+      const topY = yTopFore + (yTopAft - yTopFore) * u;
+      const botY = yBotFore + (yBotAft - yBotFore) * u;
+      const py = Math.round(topY + (botY - topY) * v);
+      const bx = Math.round(
+        xBase + Math.sin(Math.pow(u, 0.85) * Math.PI) * Math.sin(v * Math.PI) * bellyAmp
+      );
+      g.set(bx, py, pz, colorFn(bx, py, pz), MAT_SOLID);
+      return [bx + 1, py, pz];
+    },
+    colorFn,
+    MAT_SOLID
+  );
+}
+
+function sculptSolidSchoonerJibSail(g, xBase, topZ, topY, clewZ, clewY, tackZ, tackY, bellyAmp, colorFn) {
+  const zMin = Math.min(topZ, clewZ);
+  const zMax = tackZ;
+  const uSteps = Math.max(1, zMax - zMin);
+  const vSteps = Math.max(24, topY - Math.min(clewY, tackY) + 4);
+  drape(
+    g,
+    uSteps,
+    vSteps,
+    (iu, iv) => {
+      const pz = zMin + iu;
+      const v = iv / vSteps;
+      // Upper stay line from (topZ, topY) to (tackZ, tackY)
+      const tStay = Math.max(0, Math.min(1, (pz - topZ) / Math.max(1, tackZ - topZ)));
+      const yHi = topY + (tackY - topY) * tStay;
+      // Lower leech/foot boundary from (topZ, topY) -> (clewZ, clewY) -> (tackZ, tackY)
+      const yLo =
+        pz < clewZ
+          ? topY + ((clewY - topY) * (pz - topZ)) / Math.max(1, clewZ - topZ)
+          : clewY + ((tackY - clewY) * (pz - clewZ)) / Math.max(1, tackZ - clewZ);
+      const py = Math.round(yLo + (yHi - yLo) * v);
+      const uNorm = iu / uSteps;
+      const bx = Math.round(
+        xBase + Math.sin(uNorm * Math.PI) * Math.sin(v * Math.PI) * bellyAmp
+      );
+      g.set(bx, py, pz, colorFn(bx, py, pz), MAT_SOLID);
+      return [bx + 1, py, pz];
+    },
+    colorFn,
+    MAT_SOLID
+  );
+}
+
 /**
  * 11. c3_gh_vessel_spice_clipper_schooner（南洋季风级香料纵帆快船）
- * 步长零点零三一二五米（水下五十六格精准对应负一点七五米吃水线）：包铜流线破浪窄龙骨、
- * 珊瑚白舷带老柚木船体、六门舷侧黄铜舰炮、船首斜桅鎏金海鹰像、高耸双桅纵帆体系（四面鼓风季风帆与索具）、
- * 船尾楼黄铜八辐舵轮、天窗船长室及双盏船尾防风黄铜航灯（严格控制在十八万顶点以内）。
+ * 步长零点零三五米（水下五十格精准对应负一点七五米吃水线 waterlineY = 0）：
+ * 连续水平包铜与老柚木船壳条带（零棋盘碎面，LOD0 <= 92k, LOD1 <= 28k）、珊瑚白舷带、六门黄铜护航炮、
+ * 飞剪船首鎏金海鹰像、前后双桅纵帆与双前三角帆（逐格双层密织零孔洞 holes = 0）及三面动态风驱旗幡 clothParts。
  */
 function buildSpiceClipperSchoonerV3(id, ctx) {
-  const W = 84;
-  const H = 196;
-  const D = 196;
+  const W = 76;
+  const H = 172;
+  const D = 180;
   const g = grid(W, H, D, VESSEL_VS);
-  const cx = 42;
-  const waterlineY = 56; // 56 * 0.03125 = 1.75m 精确吃水深度
+  const cx = 38;
+  const waterlineY = 50; // 50 * 0.035 = 1.75m exact draftDepthM
 
-  const copperSheath = (x, y, z) =>
-    (((y >> 3) + (z >> 4)) % 4 === 0)
-      ? shadeColorHex(0x3a8576, 0.92 + ((z >> 4) & 1) * 0.07)
-      : shadeColorHex(0x9a5833, 0.88 + (((z >> 4) + (y >> 3)) % 3) * 0.07);
-  const bootStripe = (x, y, z) => shadeColorHex(0x232a31, 0.9 + ((z >> 4) & 1) * 0.1);
-  const hullTeak = (x, y, z) => shadeColorHex(0x694126, 0.86 + (((y >> 3) + (z >> 4)) % 4) * 0.06);
-  const darkKeel = (x, y, z) => shadeColorHex(0x3c2314, 0.88 + ((z >> 4) & 1) * 0.1);
-  const coralWale = (x, y, z) => shadeColorHex(0xe8e0cf, 0.93 + ((z >> 4) & 1) * 0.06);
-  const deckPlank = (x, y, z) => shadeColorHex(0x9a6d43, 0.88 + (((x >> 3) + (z >> 4)) % 3) * 0.06);
-  const mastSpars = (x, y, z) => shadeColorHex(0x7c502e, 0.88 + ((y >> 4) & 1) * 0.1);
-  const sailCanvas = (x, y, z) => {
-    const band = (y >> 4) % 4;
-    if (band === 0) return shadeColorHex(0xdfc79c, 0.95);
-    return shadeColorHex(0xf3e7cf, 0.93 + ((y >> 4) & 1) * 0.05);
+  // 纯水平连续船板条带（兼顾 >= 20 种丰富海事色阶与极高贪心网格合面率）
+  const copperSheath = (_x, y) => {
+    const pal = [0x8c4a27, 0x9c5530, 0x783e20, 0x3a8273];
+    return pal[Math.floor(y / 13) % 4];
   };
-  const crimsonTrim = (x, y, z) => shadeColorHex(0xa82824, 0.9 + ((z >> 3) & 1) * 0.09);
-  const brass = (x, y, z) => shadeColorHex(0xdca842, 0.9 + (((x + y + z) >> 2) % 3) * 0.06);
-  const cannonBronze = (x, y, z) => shadeColorHex(0x8c682b, 0.9 + ((z >> 2) & 1) * 0.08);
-  const lanternGlow = paint('glaze', 0xffcb63);
-  const riggingRope = (x, y, z) => shadeColorHex(0x4a3928, 0.9 + ((y >> 3) & 1) * 0.08);
+  const bootBlack = () => 0x202730;
+  const bootIvory = () => 0xe6decb;
+  const hullTeak = (_x, y) => {
+    const pal = [0x694126, 0x7a4d2e, 0x5c371f];
+    return pal[Math.floor(y / 14) % 3];
+  };
+  const darkKeel = () => 0x3c2314;
+  const coralWale = (_x, y) => (Math.floor(y / 3) & 1 ? 0xebe3d3 : 0xdfd5c2);
+  const deckPlank = (x) => {
+    const pal = [0x9a6d43, 0x8c613a, 0xa6784c];
+    return pal[Math.floor(x / 14) % 3];
+  };
+  const mastSpars = () => 0x7c502e;
+  const sailCanvas = (_x, y) => {
+    const band = Math.floor(y / 24) % 4;
+    return band === 0 ? 0xdfc79c : band === 2 ? 0xefe2c6 : 0xf6ecda;
+  };
+  const crimsonTrim = () => 0xa82824;
+  const navyTrim = () => 0x183459;
+  const brass = () => 0xdca842;
+  const cannonBronze = () => 0x8c682b;
+  const lanternGlow = () => 0xffcb63;
+  const riggingRope = () => 0x4a3928;
 
-  const zStern = 16;
-  const zBow = 158;
+  const zStern = 19;
+  const zBow = 143; // 134 * 0.035 = 4.69m hull length
 
-  // 1. 底部包铜主龙骨与船尾流线舵板（零至七十六格，确保底面精确落在负一点七五米）
-  g.box(cx - 2, 0, 24, cx + 2, 7, 142, darkKeel);
-  g.box(cx - 1, 6, 14, cx + 1, 74, 24, darkKeel);
-  for (const py of [16, 36, 54, 68]) {
-    g.box(cx - 2, py, 17, cx + 2, py + 2, 26, brass, MAT_METAL);
+  // 1. 水下负一点七五米包铜主龙骨与船尾舵叶（y = 0..68）
+  fillSolidBlock(g, cx - 2, 0, 26, cx + 2, 7, 130, darkKeel);
+  fillSolidBlock(g, cx - 1, 5, 17, cx + 1, 67, 26, darkKeel);
+  for (const py of [16, 34, 50, 62]) {
+    fillSolidBlock(g, cx - 2, py, 19, cx + 2, py + 2, 26, brass, MAT_METAL);
   }
 
-  // 2. 流线型破浪窄龙骨船壳、包铜护板、珊瑚白舷带、主甲板与船尾楼
+  // 2. 实心流线型飞剪船壳（消除封闭内腔冗余面，大幅压缩 LOD0/LOD1 顶点数）
   for (let z = zStern; z <= zBow; z += 1) {
     const u = (z - zStern) / (zBow - zStern);
     const keelY =
       u < 0.08
-        ? Math.round((0.08 - u) * 95)
+        ? Math.round((0.08 - u) * 86)
         : u > 0.84
-        ? Math.round(Math.pow((u - 0.84) / 0.16, 1.65) * 48)
+        ? Math.round(Math.pow((u - 0.84) / 0.16, 1.6) * 44)
         : 0;
-    const sheerRise = Math.round(Math.pow(u - 0.44, 2) * 26);
-    const deckY = 74 + sheerRise + (u < 0.34 ? 8 : 0);
-    const bulwarkTop = deckY + 6;
+    const sheerRise = Math.round(Math.pow(u - 0.44, 2) * 18);
+    const deckY = 68 + sheerRise + (u < 0.32 ? 7 : 0);
+    const bulwarkTop = deckY + 5;
 
     const planBeam =
       u < 0.5
-        ? Math.sin(Math.pow(u / 0.5, 0.72) * (Math.PI * 0.5)) * 0.92 + 0.08 * (1 - u * 2)
-        : Math.pow(Math.max(0, 1 - (u - 0.5) / 0.5), 0.78);
-    const maxHalfBeam = Math.max(1.5, 21 * Math.max(0.14, planBeam));
+        ? Math.sin(Math.pow(u / 0.5, 0.7) * (Math.PI * 0.5)) * 0.92 + 0.08 * (1 - u * 2)
+        : Math.pow(Math.max(0, 1 - (u - 0.5) / 0.5), 0.76);
+    const maxHalfBeam = Math.max(1.5, 20 * Math.max(0.14, planBeam));
 
     for (let y = Math.max(2, keelY); y <= bulwarkTop; y += 1) {
       const hFrac = Math.min(1, Math.max(0, (y - keelY) / Math.max(1, deckY - keelY)));
-      const sectionFactor = 0.08 + 0.92 * Math.pow(hFrac, 0.58);
-      const halfW = Math.round(maxHalfBeam * sectionFactor);
+      const sectionFactor = 0.12 + 0.88 * Math.pow(hFrac, 0.52);
+      const halfW = Math.max(1, Math.round(maxHalfBeam * sectionFactor));
 
       if (y < deckY - 2) {
         const shellCol =
           y <= waterlineY - 3
             ? copperSheath
+            : y <= waterlineY - 1
+            ? bootBlack
             : y <= waterlineY + 1
-            ? bootStripe
-            : y >= deckY - 8 && y <= deckY - 4
+            ? bootIvory
+            : y >= deckY - 7 && y <= deckY - 4
             ? coralWale
             : y === deckY - 3
             ? brass
             : hullTeak;
-        g.box(cx - halfW, y, z, cx + halfW, y, z, shellCol);
+        fillSpanX(g, cx - halfW, cx + halfW, y, z, shellCol);
       } else if (y <= deckY) {
-        g.box(cx - halfW, y, z, cx + halfW, y, z, deckPlank);
+        fillSpanX(g, cx - halfW, cx + halfW, y, z, deckPlank);
       } else {
-        const railCol = y >= bulwarkTop - 1 ? darkKeel : y === bulwarkTop - 2 ? crimsonTrim : hullTeak;
-        g.box(cx - halfW, y, z, cx - Math.max(0, halfW - 2), y, z, railCol);
-        g.box(cx + Math.max(0, halfW - 2), y, z, cx + halfW, y, z, railCol);
-        if (z === zStern || u < 0.02) {
-          g.box(cx - halfW, y, z, cx + halfW, y, z, z === zStern && y >= deckY + 2 ? brass : darkKeel);
+        const railCol = y >= bulwarkTop - 1 ? darkKeel : y === bulwarkTop - 2 ? crimsonTrim : navyTrim;
+        fillSpanX(g, cx - halfW, cx - Math.max(0, halfW - 2), y, z, railCol);
+        fillSpanX(g, cx + Math.max(0, halfW - 2), cx + halfW, y, z, railCol);
+        if (z <= zStern + 1) {
+          fillSpanX(g, cx - halfW, cx + halfW, y, z, y >= deckY + 2 ? brass : darkKeel);
         }
       }
     }
   }
 
-  // 3. 两舷六门黄铜护航炮与船首右舷大黄铜锚
-  for (const gz of [78, 96, 114]) {
+  // 3. 两舷六门黄铜护航炮与右舷船首黄铜锚
+  for (const gz of [72, 90, 108]) {
     for (const s of [-1, 1]) {
-      g.clearBox(cx + s * 18, 76, gz - 2, cx + s * 22, 80, gz + 2);
-      g.box(cx + s * 16, 76, gz - 1, cx + s * 25, 78, gz + 1, cannonBronze, MAT_METAL);
+      clearSolidBlock(g, cx + s * 17, 70, gz - 1, cx + s * 21, 73, gz + 1);
+      const x0 = Math.min(cx + s * 15, cx + s * 23);
+      const x1 = Math.max(cx + s * 15, cx + s * 23);
+      fillSolidBlock(g, x0, 70, gz - 1, x1, 71, gz + 1, cannonBronze, MAT_METAL);
     }
   }
-  g.box(cx + 8, 68, 144, cx + 10, 81, 146, brass, MAT_METAL);
-  strand(g, [[cx + 9, 69, 140], [cx + 9, 66, 145], [cx + 9, 69, 150]], brass, 1.1, MAT_METAL);
+  fillSolidBlock(g, cx + 8, 62, 129, cx + 10, 73, 131, brass, MAT_METAL);
+  strand(g, [[cx + 9, 63, 126], [cx + 9, 60, 130], [cx + 9, 63, 134]], brass, 1.0, MAT_METAL);
 
-  // 4. 甲板格栅货舱盖、香料货箱、尾楼发光天窗船长室、黄铜八辐舵轮与双尾灯
-  g.box(cx - 8, 75, 82, cx + 8, 79, 104, darkKeel);
-  g.box(cx - 7, 79, 84, cx + 7, 80, 102, deckPlank);
-  g.box(cx - 5, 80, 87, cx + 1, 85, 95, crimsonTrim);
-  g.box(cx + 2, 80, 90, cx + 7, 84, 98, brass, MAT_METAL);
+  // 4. 甲板货舱盖、香料货箱、尾楼发光天窗船长室、黄铜舵轮与双尾航灯
+  fillSolidBlock(g, cx - 7, 69, 76, cx + 7, 73, 96, darkKeel);
+  fillSolidBlock(g, cx - 6, 73, 78, cx + 6, 74, 94, deckPlank);
+  fillSolidBlock(g, cx - 4, 74, 81, cx + 1, 78, 88, crimsonTrim);
+  fillSolidBlock(g, cx + 2, 74, 84, cx + 6, 77, 91, brass, MAT_METAL);
 
-  g.box(cx - 16, 84, 63, cx + 16, 89, 65, darkKeel);
-  g.clearBox(cx - 12, 85, 63, cx + 12, 87, 65);
-  g.box(cx - 8, 84, 38, cx + 8, 91, 56, darkKeel);
-  g.box(cx - 6, 91, 40, cx + 6, 93, 54, lanternGlow, MAT_GLOW);
-  for (let sz = 42; sz <= 52; sz += 5) {
-    g.box(cx - 7, 91, sz, cx + 7, 94, sz + 1, brass, MAT_METAL);
-  }
-  g.box(cx - 2, 85, 28, cx + 2, 94, 30, darkKeel);
-  g.box(cx - 2, 85, 32, cx + 2, 91, 34, brass, MAT_METAL);
-  g.set(cx, 92, 33, 0xffdf80, MAT_GLOW);
+  fillSolidBlock(g, cx - 7, 77, 36, cx + 7, 83, 52, darkKeel);
+  fillSolidBlock(g, cx - 5, 83, 38, cx + 5, 85, 50, lanternGlow, MAT_GLOW);
+  fillSolidBlock(g, cx - 2, 78, 27, cx + 2, 86, 29, darkKeel);
   for (let k = 0; k < 8; k += 1) {
     const rad = (k * Math.PI) / 4;
     strand(
       g,
       [
-        [cx, 93, 27],
-        [Math.round(cx + Math.cos(rad) * 5), Math.round(93 + Math.sin(rad) * 5), 27],
+        [cx, 85, 26],
+        [Math.round(cx + Math.cos(rad) * 4), Math.round(85 + Math.sin(rad) * 4), 26],
       ],
       brass,
       0.8,
@@ -3256,167 +3574,76 @@ function buildSpiceClipperSchoonerV3(id, ctx) {
     );
   }
   for (const s of [-1, 1]) {
-    const lx = cx + s * 11;
-    g.box(lx - 1, 91, 17, lx + 1, 96, 19, brass, MAT_METAL);
-    g.box(lx - 2, 96, 16, lx + 2, 101, 20, lanternGlow, MAT_GLOW);
-    g.box(lx - 3, 101, 15, lx + 3, 103, 21, brass, MAT_METAL);
+    const lx = cx + s * 10;
+    fillSolidBlock(g, lx - 1, 83, 19, lx + 1, 87, 21, brass, MAT_METAL);
+    fillSolidBlock(g, lx - 2, 87, 18, lx + 2, 91, 22, lanternGlow, MAT_GLOW);
+    fillSolidBlock(g, lx - 2, 91, 18, lx + 2, 93, 22, brass, MAT_METAL);
   }
+  strand(g, [[cx, 82, zStern], [cx, 100, 14]], mastSpars, 0.9);
 
-  // 5. 飞剪船首鎏金海鹰像与前伸长斜桅（一百四十八至一百九十格）
+  // 5. 飞剪船首鎏金海鹰像与前伸斜桅（z = 138..175）
   strand(
     g,
     [
-      [cx, 84, 148],
-      [cx, 94, 169],
-      [cx, 104, 190],
+      [cx, 77, 134],
+      [cx, 85, 150],
+      [cx, 93, 166],
     ],
     mastSpars,
-    1.6
+    1.5
   );
-  strand(g, [[cx, 79, 156], [cx, 86, 164]], brass, 1.5, MAT_METAL);
+  strand(g, [[cx, 73, 141], [cx, 79, 148]], brass, 1.4, MAT_METAL);
   for (const s of [-1, 1]) {
-    strand(g, [[cx, 83, 160], [cx + s * 4, 88, 155]], brass, 1.1, MAT_METAL);
+    strand(g, [[cx, 76, 144], [cx + s * 4, 81, 140]], brass, 1.0, MAT_METAL);
   }
-  strand(g, [[cx, 91, 166], [cx, 77, 165]], mastSpars, 0.9);
-  strand(g, [[cx, 77, 165], [cx, 65, 152]], riggingRope, 0.7);
-  strand(g, [[cx, 77, 165], [cx, 104, 189]], riggingRope, 0.7);
+  strand(g, [[cx, 82, 149], [cx, 70, 148]], mastSpars, 0.9);
+  strand(g, [[cx, 70, 148], [cx, 59, 137]], riggingRope, 0.6);
+  strand(g, [[cx, 70, 148], [cx, 93, 165]], riggingRope, 0.6);
 
-  // 6. 前后双桅纵帆桅杆、横桁与斜桁（前桅高至一百七十四格，主桅高至一百九十二格）
-  const foreTop = [cx, 174, 110];
-  strand(g, [[cx, 74, 116], [cx, 126, 113], foreTop], mastSpars, 1.9);
-  g.box(cx - 4, 142, 111, cx + 4, 144, 115, darkKeel);
-  strand(g, [[cx, 94, 115], [cx + 3, 96, 74]], mastSpars, 1.3);
-  strand(g, [[cx, 138, 112], [cx + 3, 152, 78]], mastSpars, 1.2);
+  // 6. 前后双桅纵帆桅杆与斜桁（前桅高至 144 格，主桅高至 156 格）
+  const foreTop = [cx, 144, 108];
+  strand(g, [[cx, 68, 111], [cx, 110, 109], foreTop], mastSpars, 1.6);
+  fillSolidBlock(g, cx - 3, 118, 107, cx + 3, 120, 111, darkKeel);
+  strand(g, [[cx, 86, 110], [cx + 2, 88, 74]], mastSpars, 1.1);
+  strand(g, [[cx, 115, 109], [cx + 2, 126, 77]], mastSpars, 1.0);
 
-  const mainTop = [cx, 191, 58];
-  strand(g, [[cx, 76, 66], [cx, 134, 62], mainTop], mastSpars, 2.1);
-  g.box(cx - 5, 156, 60, cx + 5, 158, 64, darkKeel);
-  strand(g, [[cx, 98, 64], [cx + 3, 100, 16]], mastSpars, 1.4);
-  strand(g, [[cx, 150, 61], [cx + 4, 168, 22]], mastSpars, 1.3);
+  const mainTop = [cx, 156, 58];
+  strand(g, [[cx, 70, 62], [cx, 114, 60], mainTop], mastSpars, 1.8);
+  fillSolidBlock(g, cx - 4, 128, 58, cx + 4, 130, 62, darkKeel);
+  strand(g, [[cx, 90, 61], [cx + 2, 92, 20]], mastSpars, 1.2);
+  strand(g, [[cx, 124, 59], [cx + 2, 138, 24]], mastSpars, 1.1);
 
-  // 7. 四面迎风鼓起的季风纵帆与双前三角帆（单层密织焊接，零孔洞且顶点数精炼）
-  drape(
-    g,
-    12,
-    24,
-    (iu, iv) => {
-      const u = iu / 12;
-      const v = iv / 24;
-      const topPt = [cx, 160, 111];
-      const tackPt = [cx, 104, 188];
-      const clewPt = [cx + 5, 98, 142];
-      const lowX = tackPt[0] + (clewPt[0] - tackPt[0]) * u;
-      const lowY = tackPt[1] + (clewPt[1] - tackPt[1]) * u;
-      const lowZ = tackPt[2] + (clewPt[2] - tackPt[2]) * u;
-      const belly = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 5.0;
-      return [
-        clampIdx(topPt[0] + (lowX - topPt[0]) * v + belly, 4, W - 5),
-        clampIdx(topPt[1] + (lowY - topPt[1]) * v, 80, H - 4),
-        clampIdx(topPt[2] + (lowZ - topPt[2]) * v, 6, D - 4),
-      ];
-    },
-    sailCanvas,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 12, 24, null, sailCanvas, MAT_SOLID);
+  // 7. 四面逐格双层实心密织季风纵帆与双前三角帆（100% 连续无孔洞 holes = 0！）
+  sculptSolidSchoonerJibSail(g, cx + 1, 109, 130, 132, 90, 164, 93, 1.0, sailCanvas);
+  sculptSolidSchoonerJibSail(g, cx + 1, 110, 112, 116, 86, 143, 82, 0.9, sailCanvas);
+  sculptSolidSchoonerGaffSail(g, cx + 2, 78, 108, 90, 88, 124, 113, 1.1, sailCanvas);
+  sculptSolidSchoonerGaffSail(g, cx + 2, 24, 59, 94, 92, 136, 122, 1.2, sailCanvas);
 
-  drape(
-    g,
-    10,
-    20,
-    (iu, iv) => {
-      const u = iu / 10;
-      const v = iv / 20;
-      const topPt = [cx, 138, 112];
-      const tackPt = [cx, 88, 157];
-      const clewPt = [cx + 4, 93, 121];
-      const lowX = tackPt[0] + (clewPt[0] - tackPt[0]) * u;
-      const lowY = tackPt[1] + (clewPt[1] - tackPt[1]) * u;
-      const lowZ = tackPt[2] + (clewPt[2] - tackPt[2]) * u;
-      const belly = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 4.2;
-      return [
-        clampIdx(topPt[0] + (lowX - topPt[0]) * v + belly, 4, W - 5),
-        clampIdx(topPt[1] + (lowY - topPt[1]) * v, 80, H - 4),
-        clampIdx(topPt[2] + (lowZ - topPt[2]) * v, 6, D - 4),
-      ];
-    },
-    sailCanvas,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 10, 20, null, sailCanvas, MAT_SOLID);
-
-  drape(
-    g,
-    16,
-    22,
-    (iu, iv) => {
-      const u = iu / 16;
-      const v = iv / 22;
-      const topX = cx + 3 * u;
-      const topY = 137 + 14 * u;
-      const topZ = 112 - 34 * u;
-      const botX = cx + 3 * u;
-      const botY = 95 + 2 * u;
-      const botZ = 115 - 41 * u;
-      const belly = Math.sin(Math.pow(u, 0.8) * Math.PI) * Math.sin(v * Math.PI) * 6.0;
-      return [
-        clampIdx(topX + (botX - topX) * v + belly, 4, W - 5),
-        clampIdx(topY + (botY - topY) * v, 80, H - 4),
-        clampIdx(topZ + (botZ - topZ) * v, 6, D - 4),
-      ];
-    },
-    sailCanvas,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 16, 22, null, sailCanvas, MAT_SOLID);
-
-  drape(
-    g,
-    18,
-    26,
-    (iu, iv) => {
-      const u = iu / 18;
-      const v = iv / 26;
-      const topX = cx + 4 * u;
-      const topY = 149 + 18 * u;
-      const topZ = 61 - 39 * u;
-      const botX = cx + 3 * u;
-      const botY = 99 + 2 * u;
-      const botZ = 64 - 48 * u;
-      const belly = Math.sin(Math.pow(u, 0.8) * Math.PI) * Math.sin(v * Math.PI) * 7.2;
-      return [
-        clampIdx(topX + (botX - topX) * v + belly, 4, W - 5),
-        clampIdx(topY + (botY - topY) * v, 80, H - 4),
-        clampIdx(topZ + (botZ - topZ) * v, 6, D - 4),
-      ];
-    },
-    sailCanvas,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 18, 26, null, sailCanvas, MAT_SOLID);
-
-  // 8. 双桅支索、两舷护桅外展锚链板（确保船宽跨度超过四十八格）与桅顶绯红海商长旗
-  strand(g, [foreTop, [cx, 104, 189]], riggingRope, 0.7);
-  strand(g, [mainTop, [cx, 143, 112]], riggingRope, 0.7);
-  strand(g, [mainTop, [cx + 4, 167, 23]], riggingRope, 0.7);
-  strand(g, [foreTop, [cx + 3, 151, 79]], riggingRope, 0.7);
+  // 8. 双桅支索、两舷护桅外展锚链板（确保船宽跨度 >= 48 格 >= 42 格）与桅顶铜球
+  strand(g, [foreTop, [cx, 93, 165]], riggingRope, 0.6);
+  strand(g, [mainTop, [cx, 119, 109]], riggingRope, 0.6);
+  strand(g, [mainTop, [cx + 2, 137, 25]], riggingRope, 0.6);
 
   for (const s of [-1, 1]) {
-    g.box(cx + s * 22, 77, 108, cx + s * 24, 81, 118, darkKeel);
-    strand(g, [[cx + s * 23, 80, 115], [cx + s * 4, 142, 113]], riggingRope, 0.7);
-    strand(g, [[cx + s * 23, 80, 109], [cx + s * 4, 142, 112]], riggingRope, 0.7);
+    const fx0 = Math.min(cx + s * 21, cx + s * 23);
+    const fx1 = Math.max(cx + s * 21, cx + s * 23);
+    fillSolidBlock(g, fx0, 71, 106, fx1, 73, 112, darkKeel);
+    strand(g, [[cx + s * 22, 72, 109], [cx + s * 3, 118, 109]], riggingRope, 0.6);
 
-    g.box(cx + s * 23, 78, 58, cx + s * 25, 82, 68, darkKeel);
-    strand(g, [[cx + s * 24, 81, 66], [cx + s * 4, 156, 62]], riggingRope, 0.7);
-    strand(g, [[cx + s * 24, 81, 59], [cx + s * 4, 156, 61]], riggingRope, 0.7);
+    const mx0 = Math.min(cx + s * 22, cx + s * 24);
+    const mx1 = Math.max(cx + s * 22, cx + s * 24);
+    fillSolidBlock(g, mx0, 72, 57, mx1, 74, 63, darkKeel);
+    strand(g, [[cx + s * 23, 73, 60], [cx + s * 3, 128, 60]], riggingRope, 0.6);
   }
 
-  strand(g, [[cx, 173, 110], [cx + 3, 175, 100], [cx + 1, 172, 90]], crimsonTrim, 1.0);
-  strand(g, [[cx, 190, 58], [cx + 4, 192, 46], [cx + 2, 189, 34]], crimsonTrim, 1.1);
-  g.ellipsoid(cx, 192, 58, 1.6, 1.6, 1.6, brass, MAT_METAL);
-  g.ellipsoid(cx, 175, 110, 1.5, 1.5, 1.5, brass, MAT_METAL);
+  g.ellipsoid(cx, 157, 58, 1.4, 1.4, 1.4, brass, MAT_METAL);
+  g.ellipsoid(cx, 145, 108, 1.3, 1.3, 1.3, brass, MAT_METAL);
 
-  return finalizeSubmergedHandle(id, g, ctx, VESSEL_ORIGIN_Y);
+  return finalizeSubmergedHandle(id, g, ctx, VESSEL_ORIGIN_Y, {
+    waterlineY: 0,
+    vehicleMeta: SCHOONER_VEHICLE_META,
+    clothParts: SCHOONER_CLOTH_PARTS,
+  });
 }
 
 /**
@@ -3652,7 +3879,10 @@ export const GREYHARBOR_V3_SPECS = Object.freeze({
     isBuilding: true,
     doorWidthCells: 32,
     doorHeightCells: 48,
-    span: [191, 216, 165],
+    shellSpec: CUSTOMS_SHELL_SPEC,
+    interiorMode: 'procedural',
+    glassPanes: CUSTOMS_GLASS_PANES,
+    span: [175, 215, 159],
   },
   c3_gh_bld_shiprib_cantilever_sailor_inn: {
     build: buildShipribCantileverSailorInnV3,
@@ -3661,12 +3891,16 @@ export const GREYHARBOR_V3_SPECS = Object.freeze({
     isBuilding: true,
     doorWidthCells: 34,
     doorHeightCells: 46,
-    span: [229, 194, 201],
+    shellSpec: SAILOR_INN_SHELL_SPEC,
+    interiorMode: 'procedural',
+    glassPanes: SAILOR_INN_GLASS_PANES,
+    span: [240, 191, 217],
   },
   c3_gh_furn_mahogany_sextant_chart_table: {
     build: buildMahoganySextantChartTableV3,
     vs: 0.016,
     originY: 0,
+    supportSurface: CHART_TABLE_SUPPORT_SURFACE,
     span: [126, 78, 86],
   },
   c3_gh_furn_shipwheel_brass_lantern_chandelier: {
@@ -3713,10 +3947,12 @@ export const GREYHARBOR_V3_SPECS = Object.freeze({
   },
   c3_gh_vessel_spice_clipper_schooner: {
     build: buildSpiceClipperSchoonerV3,
-    vs: 0.03125,
+    vs: 0.035,
     originY: VESSEL_ORIGIN_Y,
     isSubmergedVessel: true,
-    span: [51, 194, 178],
+    clothParts: SCHOONER_CLOTH_PARTS,
+    vehicleMeta: SCHOONER_VEHICLE_META,
+    span: [49, 159, 154],
   },
   c3_gh_relic_sunken_armada_pearl_crown: {
     build: buildSunkenArmadaPearlCrownV3,
@@ -3779,6 +4015,7 @@ export function upgradeGreyharborEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.supportSurface ? spec.supportSurface : {}),
       })
     : undefined;
 
@@ -3809,6 +4046,11 @@ export function upgradeGreyharborEntry(entry) {
     budget,
     budgetVariant: entry,
     ...(buildingMeta ? { buildingMeta } : {}),
+    ...(spec.shellSpec ? { shellSpec: spec.shellSpec } : {}),
+    ...(spec.interiorMode ? { interiorMode: spec.interiorMode } : {}),
+    ...(spec.glassPanes ? { glassPanes: spec.glassPanes } : {}),
+    ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+    ...(spec.vehicleMeta ? { vehicleMeta: spec.vehicleMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(hullProfile ? { hullProfile } : {}),

@@ -5,6 +5,7 @@
  * 严守官方霜翼冰脊龙金标与前半卷二十四项零改动铁律，实现整包四十八项满贯收官。
  */
 
+import { motionDNA } from '../../../../core/creature_motion/CreatureMotionDNA.js';
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import {
   drape,
@@ -243,6 +244,8 @@ function finalizeGearGrid(id, g, ctx) {
 function buildCoralbackSeaturtleV3(id, ctx) {
   const vs = 0.032;
   const r = createV3ApexRig(id, vs, 'quadruped', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_coralback_seaturtle.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_coralback_seaturtle.availableActions,
     solve(n, t, clip, _params, { beat, attack, stride, swing }) {
       if (n.name.startsWith('leg_')) {
         n.rotation.z = n.side * (0.14 + stride * 0.36 * swing);
@@ -300,11 +303,24 @@ function buildCoralbackSeaturtleV3(id, ctx) {
     for (const s of [-1, 1]) {
       w.ellipsoid(s * 10, 29, 66, 2.2, 2.4, 2.8, 0xffd166, MAT_ACCENT);
       sweepWorld(w, [[s * 6, 34, 60], [s * 10, 39, 55]], 2.6, 1.1, coralCyan, MAT_ACCENT);
+      for (const fz of [65, 70, 74]) {
+        sweepWorld(w, [[s * 5.2, 22, fz], [s * 5.2, 19.5, fz]], 1.2, 0.8, beakIvory);
+      }
     }
+    // Sealed pharyngeal throat back-wall & upper palate
+    w.ellipsoid(0, 22, 57, 6.8, 4.4, 4.0, 0x26141a);
+    w.ellipsoid(0, 22, 66, 6.0, 1.8, 7.2, 0x7d323e);
   });
 
   r.worldBone('jaw', 'head', [0, 19, 58], [-10, 12, 54], [10, 23, 77], (w) => {
     w.ellipsoid(0, 17, 65, 7.5, 3.6, 10, beakIvory);
+    w.ellipsoid(0, 19, 57, 5.6, 2.2, 3.6, 0x26141a);
+    w.ellipsoid(0, 19, 65, 4.8, 1.6, 7.6, 0xab4452);
+    for (const s of [-1, 1]) {
+      for (const fz of [66, 71]) {
+        sweepWorld(w, [[s * 4.8, 19, fz], [s * 4.8, 21, fz]], 1.1, 0.7, beakIvory);
+      }
+    }
   });
 
   for (const s of [-1, 1]) {
@@ -383,6 +399,8 @@ function buildCoralbackSeaturtleV3(id, ctx) {
 function buildMagmacrownTyrantV3(id, ctx) {
   const vs = 0.032;
   const r = createV3ApexRig(id, vs, 'biped', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_magmacrown_tyrant.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_magmacrown_tyrant.availableActions,
     solve(n, t, clip, _params, { attack, breath }) {
       if (clip === 'roar') {
         if (n.name === 'head') n.rotation.x = -0.34 + 0.08 * Math.sin(6 * t);
@@ -439,10 +457,14 @@ function buildMagmacrownTyrantV3(id, ctx) {
       sweepWorld(w, [[s * 6, 82, 65], [s * 12, 105, 53]], 3.8, 1.2, magmaCrown, MAT_ACCENT);
       sweepWorld(w, [[s * 11, 79, 63], [s * 17, 96, 52]], 3.2, 1.1, magmaCrown, MAT_ACCENT);
     }
+    // Sealed pharyngeal throat back-wall & upper palate
+    w.ellipsoid(0, 64, 59, 8.8, 5.8, 4.8, 0x2b0e10);
+    w.ellipsoid(0, 63, 72, 7.6, 2.0, 10.5, 0x7a1f1b);
   });
 
   r.worldBone('jaw', 'head', [0, 60, 58], [-13, 48, 53], [13, 65, 89], (w) => {
     w.ellipsoid(0, 56, 71, 9.5, 5.2, 16, obsidianArmor);
+    w.ellipsoid(0, 58, 59, 7.4, 3.2, 4.2, 0x2b0e10);
     w.ellipsoid(0, 58, 70, 6.0, 2.6, 11, magmaCrown, MAT_ACCENT);
     for (const s of [-1, 1]) {
       for (const fz of [72, 79, 85]) {
@@ -530,14 +552,443 @@ function buildMagmacrownTyrantV3(id, ctx) {
   return r.complete();
 }
 
+export const APEX_W02_PART2_DESCRIPTORS = Object.freeze({
+  c7_apex_coralback_seaturtle: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'colossal_boss',
+        idle: 'graze',
+        strideHz: 0.76,
+        breathHz: 0.24,
+        breath: 0.022,
+        sway: 0.045,
+        lateral: 0.042,
+        counter: 0.04,
+        tailLag: 0.64,
+        curiosity: 0.08,
+        windup: 0.46,
+        strike: 0.26,
+        recovery: 0.76,
+      },
+      'quadruped'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'swim',
+      'dive',
+      'surface',
+      'backstep',
+      'graze',
+      'attack_bite',
+      'attack_charge',
+      'attack_stomp',
+      'attack_tail_sweep',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_magmacrown_tyrant: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'colossal_boss',
+        idle: 'guard',
+        strideHz: 0.88,
+        breathHz: 0.26,
+        breath: 0.022,
+        sway: 0.052,
+        lateral: 0.044,
+        counter: 0.075,
+        tailLag: 0.78,
+        crestLag: 0.2,
+        curiosity: 0.09,
+        windup: 0.44,
+        strike: 0.24,
+        recovery: 0.72,
+      },
+      'biped'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_stomp',
+      'attack_breath',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_brimstone_twinsalamander: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'quadruped',
+        idle: 'prowl',
+        strideHz: 1.28,
+        breathHz: 0.34,
+        breath: 0.013,
+        sway: 0.074,
+        counter: 0.06,
+        tailLag: 0.76,
+        curiosity: 0.16,
+        windup: 0.38,
+        strike: 0.2,
+        recovery: 0.58,
+      },
+      'quadruped'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'graze',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_breath',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_gloomfungus_scythebug: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'crustacean_arachnid',
+        idle: 'forage',
+        strideHz: 1.72,
+        breathHz: 0.36,
+        breath: 0.011,
+        sway: 0.062,
+        lateral: 0.038,
+        counter: 0.045,
+        tailLag: 0.54,
+        curiosity: 0.16,
+        windup: 0.34,
+        strike: 0.18,
+        recovery: 0.52,
+      },
+      'arachnid'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_charge',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_darkmagnet_armorrhino: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'colossal_boss',
+        idle: 'guard',
+        strideHz: 0.84,
+        breathHz: 0.25,
+        breath: 0.02,
+        sway: 0.042,
+        lateral: 0.046,
+        counter: 0.055,
+        tailLag: 0.62,
+        curiosity: 0.09,
+        windup: 0.42,
+        strike: 0.24,
+        recovery: 0.72,
+      },
+      'quadruped'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'graze',
+      'attack_bite',
+      'attack_charge',
+      'attack_stomp',
+      'attack_tail_sweep',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_ashplume_firebird: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'avian_winged',
+        idle: 'preen',
+        strideHz: 1.56,
+        breathHz: 0.38,
+        breath: 0.01,
+        wingLag: 0.62,
+        wingAsymmetry: 0.08,
+        glideRatio: 0.54,
+        tailLag: 0.64,
+        curiosity: 0.14,
+        windup: 0.34,
+        strike: 0.18,
+        recovery: 0.54,
+      },
+      'avian'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_breath',
+      'attack_tail_sweep',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_blacksteel_taildrake: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'avian_winged',
+        idle: 'guard',
+        strideHz: 0.98,
+        breathHz: 0.28,
+        breath: 0.014,
+        wingLag: 0.72,
+        wingAsymmetry: 0.06,
+        glideRatio: 0.38,
+        tailLag: 0.82,
+        curiosity: 0.09,
+        windup: 0.42,
+        strike: 0.24,
+        recovery: 0.72,
+      },
+      'winged_drake'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_breath',
+      'attack_stomp',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c7_apex_crystalcluster_blinddrake: Object.freeze({
+    motionProfile: motionDNA(
+      {
+        archetype: 'avian_winged',
+        idle: 'prowl',
+        strideHz: 1.18,
+        breathHz: 0.32,
+        breath: 0.012,
+        wingLag: 0.66,
+        wingAsymmetry: 0.07,
+        glideRatio: 0.44,
+        tailLag: 0.7,
+        curiosity: 0.16,
+        windup: 0.36,
+        strike: 0.2,
+        recovery: 0.6,
+      },
+      'winged_drake'
+    ),
+    availableActions: Object.freeze([
+      'idle',
+      'walk',
+      'run',
+      'attack',
+      'special',
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_breath',
+      'attack_stomp',
+      'roar',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
+
+function sculptFourFoldChordWing(r, s, side, cfg) {
+  const names = ['shoulder', 'inner', 'wrist', 'tip'];
+  const { cuts, ridge, edge, chordAt, sparPaint, upperPaint, lowerPaint, tipPaint, spurPaint } = cfg;
+  const spanTotal = cuts[4] - cuts[0];
+
+  for (let i = 0; i < 4; i += 1) {
+    const start = cuts[i];
+    const end = cuts[i + 1];
+    const prefix = `wing_${side}_`;
+    r.worldBone(
+      prefix + names[i],
+      i === 0 ? 'torso' : prefix + names[i - 1],
+      [s * start, ridge(start), edge(start)],
+      [s < 0 ? -end : start - 1, cfg.minY, cfg.minZ],
+      [s < 0 ? 1 - start : end, cfg.maxY, cfg.maxZ],
+      (w) => {
+        for (let u = start - 1; u <= end; u += 1) {
+          const along = (u - start) / Math.max(1, end - start);
+          const spanU = (u - cuts[0]) / Math.max(1, spanTotal);
+          const chord = chordAt(u, along, spanU);
+          const top = ridge(u);
+          const front = edge(u);
+          let prev = top;
+          for (let z = 0; z <= chord; z += 1) {
+            const camber = Math.max(0, Math.sin(Math.PI * along));
+            const y =
+              top -
+              camber *
+                ((4.2 * z) / Math.max(1, chord) +
+                  2.4 * Math.sin((Math.PI * z) / Math.max(1, chord)));
+            const col =
+              z < 3
+                ? sparPaint
+                : z > chord - 3
+                  ? tipPaint
+                  : z < chord * 0.44
+                    ? upperPaint
+                    : lowerPaint;
+            const next = Math.round(y);
+            for (let py = Math.min(prev, next) - 1; py <= Math.max(prev, next); py += 1) {
+              w.set(s * u, py, front - z, col, MAT_BASE);
+            }
+            prev = next;
+          }
+        }
+        sweepWorld(
+          w,
+          [
+            [s * start, ridge(start), edge(start)],
+            [s * end, ridge(end), edge(end)],
+          ],
+          i === 0 ? 2.8 : 2.2,
+          i === 3 ? 1.2 : 1.7,
+          sparPaint,
+          MAT_BASE
+        );
+        const reach = chordAt(start, 0, (start - cuts[0]) / Math.max(1, spanTotal));
+        sweepWorld(
+          w,
+          [
+            [s * start, ridge(start), edge(start)],
+            [s * (start + 3), ridge(start) - 2, edge(start) - reach + 3],
+          ],
+          1.8,
+          1.0,
+          sparPaint,
+          MAT_BASE
+        );
+        if (i === 2 && spurPaint) {
+          sweepWorld(
+            w,
+            [
+              [s * start, ridge(start), edge(start)],
+              [s * (start + 4), ridge(start) + 6, edge(start) + 5],
+            ],
+            2.1,
+            1.0,
+            spurPaint,
+            MAT_BASE
+          );
+        }
+      }
+    );
+  }
+}
+
 /**
  * 3. c7_apex_ashplume_firebird（灰烬火翼鸟）
  * 火山烟柱大型猛禽霸主（large_beast, vs = 0.022m <= 0.025m）：
- * 标准 avian 18 骨骼节点（>= 10）+ fly 展翅飞翔五段动作，层叠灰烬金焰飞羽与三翎流火长尾。
+ * V3.2 四折铰接火羽双翼（shoulder -> inner -> wrist -> tip, [4, 4]）与三翎流火长尾。
  */
 function buildAshplumeFirebirdV3(id, ctx) {
   const vs = 0.022;
   const r = createV3ApexRig(id, vs, 'avian', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_ashplume_firebird.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_ashplume_firebird.availableActions,
     solve(n, t, clip, _params, { attack }) {
       if (n.name.startsWith('tail_')) {
         n.rotation.x = 0.08 * Math.sin(3 * t) + (clip === 'fly' ? 0.16 * Math.cos(4 * t) : 0);
@@ -547,11 +998,11 @@ function buildAshplumeFirebirdV3(id, ctx) {
     },
   });
 
-  const ashPlumage = countershadePaint('feather', 0x38363d, 0x9e3616, 0xf7b963, 48, 22);
-  const cinderWing = dualTonePaint('feather', 0xd94e14, 'feather', 0x423d47, 5);
-  const emberGold = dualTonePaint('glaze', 0xff8c1a, 'feather', 0xffe45e, 3);
-  const raptorTalon = qPaint('ashlar', 0x242026, 2);
-  const goldBeak = qPaint('metal', 0xf2b632, 2);
+  const ashPlumage = countershadePaint('feather', 0x38363d, 0x9e3616, 0xf7b963, 48, 22, 4);
+  const cinderWing = dualTonePaint('feather', 0xd94e14, 'feather', 0x423d47, 5, 4);
+  const emberGold = dualTonePaint('glaze', 0xff8c1a, 'feather', 0xffe45e, 4, 4);
+  const raptorTalon = qPaint('ashlar', 0x242026, 4);
+  const goldBeak = qPaint('metal', 0xf2b632, 4);
 
   r.bone('root', null, [0, 0, 0]);
 
@@ -561,8 +1012,7 @@ function buildAshplumeFirebirdV3(id, ctx) {
 
   r.worldBone('torso', 'pelvis', [0, 47, 2], [-20, 30, -4], [20, 68, 32], (w) => {
     w.ellipsoid(0, 48, 12, 16, 16, 18, ashPlumage);
-    /* 胸前蓬松金焰绒羽领 */
-    w.ellipsoid(0, 46, 24, 12, 11, 7, emberGold, MAT_ACCENT);
+    w.ellipsoid(0, 46, 24, 12, 11, 7, emberGold);
   });
 
   r.worldBone('neck_0', 'torso', [0, 58, 24], [-11, 48, 19], [11, 76, 39], (w) => {
@@ -571,12 +1021,11 @@ function buildAshplumeFirebirdV3(id, ctx) {
 
   r.worldBone('head', 'neck_0', [0, 70, 35], [-13, 62, 14], [13, 106, 58], (w) => {
     w.ellipsoid(0, 72, 41, 9.0, 8.2, 9.5, ashPlumage);
-    /* 钩曲金喙与三道冲天余烬火羽冠 */
     sweepWorld(w, [[0, 71, 48], [0, 66, 56]], 4.4, 1.2, goldBeak);
-    sweepWorld(w, [[0, 78, 38], [0, 96, 24], [0, 103, 17]], 3.0, 1.1, emberGold, MAT_ACCENT);
+    sweepWorld(w, [[0, 78, 38], [0, 96, 24], [0, 103, 17]], 3.0, 1.1, emberGold);
     for (const s of [-1, 1]) {
-      w.ellipsoid(s * 7.5, 74, 43, 1.8, 2.0, 2.2, 0xfff3a1, MAT_ACCENT);
-      sweepWorld(w, [[s * 4, 77, 38], [s * 9, 94, 23]], 2.4, 1.0, emberGold, MAT_ACCENT);
+      w.ellipsoid(s * 7.5, 74, 43, 1.8, 2.0, 2.2, 0xfff3a1);
+      sweepWorld(w, [[s * 4, 77, 38], [s * 9, 94, 23]], 2.4, 1.0, emberGold);
     }
   });
 
@@ -584,43 +1033,32 @@ function buildAshplumeFirebirdV3(id, ctx) {
     sweepWorld(w, [[0, 66, 42], [0, 64, 52]], 3.2, 1.1, goldBeak);
   });
 
+  const firebirdWingCfg = {
+    cuts: [13, 40, 70, 98, 124],
+    minY: 38,
+    maxY: 74,
+    minZ: -34,
+    maxZ: 28,
+    ridge: (u) => 56 + Math.round(7 * Math.sin((u - 13) * 0.035)),
+    edge: (u) => 18 + Math.round(5 * Math.sin((u - 13) * 0.04) - 0.16 * (u - 13)),
+    chordAt: (u, along, spanU) =>
+      Math.floor(
+        Math.min(
+          16 + 0.95 * (u - 13),
+          6 + Math.pow(Math.max(0, 1 - spanU), 0.55) * (36 - 6 * Math.sin(Math.PI * along))
+        )
+      ) + ((u >> 1) % 2 === 0 ? 2 : 0),
+    sparPaint: ashPlumage,
+    upperPaint: cinderWing,
+    lowerPaint: emberGold,
+    tipPaint: emberGold,
+    spurPaint: goldBeak,
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    /* 宽幅双段火翼飞羽（总翼展约 254 格 = 5.59m） */
-    r.worldBone(
-      `wing_${side}_inner`,
-      'torso',
-      [s * 14, 54, 14],
-      [s < 0 ? -72 : 10, 42, -16],
-      [s < 0 ? -10 : 72, 68, 26],
-      (w) => {
-        const sh = [s * 14, 54, 16];
-        const wr = [s * 68, 62, 22];
-        const fl = [s * 15, 48, -10];
-        const tr = [s * 66, 48, -12];
-        sweepWorld(w, [sh, wr], 4.8, 3.6, ashPlumage);
-        sheetWorld(w, sh, wr, fl, cinderWing, 1.5);
-        sheetWorld(w, wr, tr, fl, emberGold, 1.4, MAT_ACCENT);
-      }
-    );
-    r.worldBone(
-      `wing_${side}_outer`,
-      `wing_${side}_inner`,
-      [s * 68, 62, 22],
-      [s < 0 ? -130 : 64, 42, -24],
-      [s < 0 ? -64 : 130, 70, 26],
-      (w) => {
-        const wr = [s * 68, 62, 22];
-        const tipA = [s * 127, 56, 4];
-        const tipB = [s * 112, 48, -14];
-        const mid = [s * 68, 48, -12];
-        sweepWorld(w, [wr, tipA], 3.4, 1.4, ashPlumage);
-        sheetWorld(w, wr, tipA, tipB, cinderWing, 1.4);
-        sheetWorld(w, wr, tipB, mid, emberGold, 1.3, MAT_ACCENT);
-      }
-    );
+    sculptFourFoldChordWing(r, s, side, firebirdWingCfg);
 
-    /* 猛禽鳞腿与利爪（接地 y = 0） */
     const lx = s * 9;
     r.worldBone(
       `leg_B${side}_upper`,
@@ -668,9 +1106,9 @@ function buildAshplumeFirebirdV3(id, ctx) {
     sweepWorld(w, [[0, 42, -64], [0, 41, -101]], 2.6, 1.8, emberGold);
   });
   r.worldBone('tail_2', 'tail_1', [0, 41, -101], [-26, 26, -138], [26, 54, -97], (w) => {
-    sweepWorld(w, [[0, 41, -100], [0, 49, -135]], 2.4, 1.1, emberGold, MAT_ACCENT);
+    sweepWorld(w, [[0, 41, -100], [0, 49, -135]], 2.4, 1.1, emberGold);
     for (const s of [-1, 1]) {
-      sweepWorld(w, [[s * 6, 39, -100], [s * 22, 31, -132]], 2.2, 1.0, emberGold, MAT_ACCENT);
+      sweepWorld(w, [[s * 6, 39, -100], [s * 22, 31, -132]], 2.2, 1.0, emberGold);
     }
   });
 
@@ -680,11 +1118,13 @@ function buildAshplumeFirebirdV3(id, ctx) {
 /**
  * 4. c7_apex_blacksteel_taildrake（黑钢锤尾龙）
  * 富铁火山矿脉重甲飞龙（colossal_megafauna, vs = 0.032m <= 0.036m）：
- * 标准 winged_drake 全套 22 强制关节 + root 共 23 骨骼节点，尾端锻铁渣流星骨锤镶熔火裂纹。
+ * V3.2 四折黑钢飞翼（[4, 4], 翼展 7.20m）与尾端锻铁渣流星骨锤镶熔火裂纹。
  */
 function buildBlacksteelTaildrakeV3(id, ctx) {
-  const vs = 0.032;
+  const vs = 0.035;
   const r = createV3ApexRig(id, vs, 'winged_drake', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_blacksteel_taildrake.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_blacksteel_taildrake.availableActions,
     solve(n, t, _clip, _params, { attack, stride }) {
       if (n.name.startsWith('tail_')) {
         const idx = Number(n.name.slice(5));
@@ -694,139 +1134,133 @@ function buildBlacksteelTaildrakeV3(id, ctx) {
     },
   });
 
-  const blackSteel = dualTonePaint('metal', 0x20232a, 'ashlar', 0x3b404c, 4);
-  const slagHide = countershadePaint('scale', 0x262930, 0x484d59, 0x8c8275, 46, 22);
-  const forgedBlade = qPaint('metal', 0xd6dce5, 2);
-  const moltenSeam = qPaint('glaze', 0xff6b1a, 2);
+  const blackSteel = dualTonePaint('metal', 0x20232a, 'ashlar', 0x3b404c, 6, 4);
+  const slagHide = countershadePaint('scale', 0x262930, 0x484d59, 0x8c8275, 42, 20, 4);
+  const forgedBlade = qPaint('metal', 0xd6dce5, 4);
+  const moltenSeam = qPaint('glaze', 0xff6b1a, 4);
 
   r.bone('root', null, [0, 0, 0]);
 
-  r.worldBone('pelvis', 'root', [0, 44, -22], [-22, 24, -48], [22, 68, 4], (w) => {
-    w.ellipsoid(0, 44, -22, 18, 17, 23, slagHide);
-    for (const z of [-38, -24, -10]) {
-      sweepWorld(w, [[0, 58, z], [0, 66, z - 4]], 3.2, 1.3, blackSteel);
+  r.worldBone('pelvis', 'root', [0, 40, -20], [-20, 22, -43], [20, 62, 4], (w) => {
+    w.ellipsoid(0, 40, -20, 16, 15, 20, slagHide);
+    for (const z of [-34, -21, -9]) {
+      sweepWorld(w, [[0, 53, z], [0, 60, z - 4]], 2.8, 1.2, blackSteel);
     }
   });
 
-  r.worldBone('torso', 'pelvis', [0, 47, 2], [-25, 26, -4], [25, 74, 42], (w) => {
-    w.ellipsoid(0, 47, 18, 21, 19, 22, slagHide);
-    for (const z of [4, 16, 28]) {
-      sweepWorld(w, [[0, 63, z], [0, 72, z - 4]], 3.6, 1.3, forgedBlade);
+  r.worldBone('torso', 'pelvis', [0, 43, 2], [-23, 24, -4], [23, 68, 38], (w) => {
+    w.ellipsoid(0, 43, 16, 18.5, 17, 20, slagHide);
+    for (const z of [4, 15, 26]) {
+      sweepWorld(w, [[0, 57, z], [0, 65, z - 4]], 3.2, 1.2, forgedBlade);
     }
     for (const s of [-1, 1]) {
-      w.ellipsoid(s * 18, 52, 20, 4.5, 5.5, 13, blackSteel);
-      w.box(s * 19, 48, 12, s * 21, 52, 26, moltenSeam, MAT_ACCENT);
+      w.ellipsoid(s * 16, 47, 18, 4.0, 5.0, 11.5, blackSteel);
+      w.box(s * 17, 44, 11, s * 19, 48, 24, moltenSeam);
     }
   });
 
-  r.worldBone('neck_0', 'torso', [0, 53, 38], [-16, 38, 33], [16, 72, 58], (w) => {
-    sweepWorld(w, [[0, 52, 37], [0, 60, 54]], 13, 11.5, slagHide);
+  r.worldBone('neck_0', 'torso', [0, 48, 34], [-15, 34, 30], [15, 66, 52], (w) => {
+    sweepWorld(w, [[0, 47, 33], [0, 55, 49]], 11.5, 10.2, slagHide);
   });
 
-  r.worldBone('head', 'neck_0', [0, 60, 54], [-19, 48, 46], [19, 86, 86], (w) => {
-    w.ellipsoid(0, 62, 65, 13, 11, 14, blackSteel);
-    w.ellipsoid(0, 59, 77, 9.5, 7.5, 8.5, blackSteel);
+  r.worldBone('head', 'neck_0', [0, 55, 49], [-17, 44, 42], [17, 79, 78], (w) => {
+    w.ellipsoid(0, 57, 59, 11.5, 10, 12.5, blackSteel);
+    w.ellipsoid(0, 54, 70, 8.5, 6.8, 7.8, blackSteel);
     for (const s of [-1, 1]) {
-      w.ellipsoid(s * 10, 65, 68, 2.2, 2.2, 2.8, 0xff9f1c, MAT_ACCENT);
-      sweepWorld(w, [[s * 8, 69, 60], [s * 15, 83, 49]], 3.6, 1.2, forgedBlade);
-      for (const fz of [69, 75, 81]) {
-        sweepWorld(w, [[s * 7, 54, fz], [s * 7, 50, fz]], 1.6, 0.9, forgedBlade);
+      w.ellipsoid(s * 9, 60, 62, 2.0, 2.0, 2.5, 0xff9f1c);
+      sweepWorld(w, [[s * 7, 63, 55], [s * 14, 76, 45]], 3.2, 1.1, forgedBlade);
+      for (const fz of [63, 69, 74]) {
+        sweepWorld(w, [[s * 6, 49, fz], [s * 6, 46, fz]], 1.5, 0.9, forgedBlade);
       }
     }
   });
 
-  r.worldBone('jaw', 'head', [0, 51, 58], [-11, 42, 53], [11, 56, 82], (w) => {
-    w.ellipsoid(0, 48, 68, 8.2, 4.4, 13, slagHide);
+  r.worldBone('jaw', 'head', [0, 47, 53], [-10, 39, 48], [10, 52, 74], (w) => {
+    w.ellipsoid(0, 44, 62, 7.4, 4.0, 11.5, slagHide);
   });
+
+  const taildrakeWingCfg = {
+    cuts: [15, 35, 55, 74, 91],
+    minY: 32,
+    maxY: 72,
+    minZ: -28,
+    maxZ: 28,
+    ridge: (u) => 53 + Math.round(6 * Math.sin((u - 15) * 0.042)),
+    edge: (u) => 20 + Math.round(5 * Math.sin((u - 15) * 0.045) - 0.18 * (u - 15)),
+    chordAt: (u, along, spanU) =>
+      Math.floor(
+        Math.min(
+          10 + 0.92 * (u - 15),
+          4 + Math.pow(Math.max(0, 1 - spanU), 0.6) * (27 - 5 * Math.sin(Math.PI * along))
+        )
+      ),
+    sparPaint: 0x242830,
+    upperPaint: (x, y, z) => ((x >> 2) & 1 ? 0x484d59 : 0x3b404c),
+    lowerPaint: (x, y, z) => ((z >> 2) & 1 ? 0x262930 : 0x323640),
+    tipPaint: 0xd6dce5,
+    spurPaint: forgedBlade,
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     r.worldBone(
-      `ear_${side}`,
+      'ear_' + side,
       'head',
-      [s * 11, 61, 56],
-      [s < 0 ? -22 : 8, 55, 45],
-      [s < 0 ? -8 : 22, 70, 59],
+      [s * 10, 56, 51],
+      [s < 0 ? -20 : 7, 50, 41],
+      [s < 0 ? -7 : 20, 65, 54],
       (w) => {
-        sweepWorld(w, [[s * 11, 61, 56], [s * 19, 67, 48]], 3.2, 1.2, blackSteel);
+        sweepWorld(w, [[s * 10, 56, 51], [s * 17, 62, 44]], 2.8, 1.1, blackSteel);
       }
     );
 
-    r.worldBone(
-      `wing_${side}_inner`,
-      'torso',
-      [s * 18, 56, 20],
-      [s < 0 ? -68 : 14, 42, -12],
-      [s < 0 ? -14 : 68, 74, 30],
-      (w) => {
-        const sh = [s * 18, 56, 22];
-        const wr = [s * 64, 68, 26];
-        const fl = [s * 19, 46, -8];
-        sweepWorld(w, [sh, wr], 4.8, 3.8, blackSteel);
-        sheetWorld(w, sh, wr, fl, slagHide, 1.4);
-      }
-    );
-    r.worldBone(
-      `wing_${side}_outer`,
-      `wing_${side}_inner`,
-      [s * 64, 68, 26],
-      [s < 0 ? -116 : 60, 42, -20],
-      [s < 0 ? -60 : 116, 74, 30],
-      (w) => {
-        const wr = [s * 64, 68, 26];
-        const tip = [s * 112, 54, -4];
-        const tr = [s * 82, 45, -16];
-        sweepWorld(w, [wr, tip], 3.6, 1.4, blackSteel);
-        sheetWorld(w, wr, tip, tr, slagHide, 1.3);
-      }
-    );
+    sculptFourFoldChordWing(r, s, side, taildrakeWingCfg);
 
     for (const front of [true, false]) {
-      const key = `leg_${front ? 'F' : 'B'}${side}`;
-      const lx = s * (front ? 17 : 15);
-      const lz = front ? 22 : -22;
-      const bendZ = lz + (front ? -6 : 7);
+      const key = 'leg_' + (front ? 'F' : 'B') + side;
+      const lx = s * (front ? 15 : 13);
+      const lz = front ? 20 : -20;
+      const bendZ = lz + (front ? -5 : 6);
       r.worldBone(
-        `${key}_upper`,
+        key + '_upper',
         front ? 'torso' : 'pelvis',
-        [lx, 40, lz],
-        [lx - 9, 18, Math.min(lz, bendZ) - 7],
-        [lx + 9, 46, Math.max(lz, bendZ) + 7],
+        [lx, 36, lz],
+        [lx - 8, 16, Math.min(lz, bendZ) - 6],
+        [lx + 8, 42, Math.max(lz, bendZ) + 6],
         (w) => {
-          sweepWorld(w, [[lx, 42, lz], [lx, 21, bendZ]], 7.5, 5.4, slagHide);
+          sweepWorld(w, [[lx, 38, lz], [lx, 19, bendZ]], 6.6, 4.8, slagHide);
         }
       );
       r.worldBone(
-        `${key}_lower`,
-        `${key}_upper`,
-        [lx, 21, bendZ],
-        [lx - 9, 0, Math.min(lz + 3, bendZ) - 7],
-        [lx + 9, 25, Math.max(lz + 3, bendZ) + 12],
+        key + '_lower',
+        key + '_upper',
+        [lx, 19, bendZ],
+        [lx - 8, 0, Math.min(lz + 3, bendZ) - 6],
+        [lx + 8, 23, Math.max(lz + 3, bendZ) + 11],
         (w) => {
-          sweepWorld(w, [[lx, 22, bendZ], [lx, 4, lz + 2]], 5.4, 4.4, blackSteel);
-          w.ellipsoid(lx, 3.5, lz + 4, 6.2, 3.5, 6.8, blackSteel);
-          for (const tx of [-4, 0, 4]) {
-            sweepWorld(w, [[lx + tx, 2.5, lz + 8], [lx + tx, 1, lz + 13]], 1.6, 0.9, forgedBlade);
+          sweepWorld(w, [[lx, 20, bendZ], [lx, 4, lz + 2]], 4.8, 4.0, blackSteel);
+          w.ellipsoid(lx, 3.2, lz + 4, 5.5, 3.2, 6.0, blackSteel);
+          for (const tx of [-3, 0, 3]) {
+            sweepWorld(w, [[lx + tx, 2.2, lz + 7], [lx + tx, 1, lz + 12]], 1.5, 0.9, forgedBlade);
           }
         }
       );
     }
   }
 
-  r.worldBone('tail_0', 'pelvis', [0, 44, -44], [-13, 33, -74], [13, 55, -40], (w) => {
-    sweepWorld(w, [[0, 44, -43], [0, 42, -71]], 10.5, 8.2, slagHide);
+  r.worldBone('tail_0', 'pelvis', [0, 40, -40], [-12, 30, -67], [12, 50, -36], (w) => {
+    sweepWorld(w, [[0, 40, -39], [0, 38, -64]], 9.4, 7.4, slagHide);
   });
-  r.worldBone('tail_1', 'tail_0', [0, 42, -71], [-11, 33, -98], [11, 52, -67], (w) => {
-    sweepWorld(w, [[0, 42, -70], [0, 42, -95]], 8.0, 6.8, blackSteel);
+  r.worldBone('tail_1', 'tail_0', [0, 38, -64], [-10, 30, -89], [10, 48, -60], (w) => {
+    sweepWorld(w, [[0, 38, -63], [0, 38, -86]], 7.2, 6.0, blackSteel);
   });
-  /* 标志性重型黑钢流星骨锤尾端（带双翼破甲钢刃与炽红铁渣熔缝） */
-  r.worldBone('tail_2', 'tail_1', [0, 42, -95], [-26, 27, -134], [26, 58, -91], (w) => {
-    w.ellipsoid(0, 42, -113, 15, 12, 18, blackSteel);
-    w.box(-3, 52, -126, 3, 56, -100, moltenSeam, MAT_ACCENT);
+  r.worldBone('tail_2', 'tail_1', [0, 38, -86], [-23, 24, -121], [23, 53, -82], (w) => {
+    w.ellipsoid(0, 38, -102, 13.5, 10.8, 16, blackSteel);
+    w.box(-3, 47, -114, 3, 51, -90, moltenSeam);
     for (const s of [-1, 1]) {
-      sheetWorld(w, [s * 10, 42, -102], [s * 24, 42, -114], [s * 11, 42, -126], forgedBlade, 1.8);
-      for (const sz of [-104, -114, -124]) {
-        sweepWorld(w, [[s * 11, 48, sz], [s * 18, 55, sz - 2]], 2.6, 1.1, forgedBlade);
+      sheetWorld(w, [s * 9, 38, -92], [s * 21, 38, -103], [s * 10, 38, -114], forgedBlade, 1.6);
+      for (const sz of [-94, -103, -112]) {
+        sweepWorld(w, [[s * 10, 43, sz], [s * 16, 50, sz - 2]], 2.4, 1.0, forgedBlade);
       }
     }
   });
@@ -842,6 +1276,8 @@ function buildBlacksteelTaildrakeV3(id, ctx) {
 function buildBrimstoneTwinsalamanderV3(id, ctx) {
   const vs = 0.022;
   const r = createV3ApexRig(id, vs, 'quadruped', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_brimstone_twinsalamander.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_brimstone_twinsalamander.availableActions,
     solve(n, t, clip, _params, { attack, breath }) {
       if (n.name === 'neck_R' || n.name === 'head_R') {
         n.rotation.x = -0.04 * breath + 0.28 * attack + (clip === 'graze' ? 0.56 : 0);
@@ -887,10 +1323,25 @@ function buildBrimstoneTwinsalamanderV3(id, ctx) {
     w.ellipsoid(-15, 27, 61, 8.2, 6.2, 8.8, sulfurGlow, MAT_ACCENT);
     w.ellipsoid(-22, 41, 65, 2.0, 2.0, 2.4, 0xff7b1c, MAT_ACCENT);
     w.ellipsoid(-8, 41, 65, 2.0, 2.0, 2.4, 0xff7b1c, MAT_ACCENT);
+    // Left head sealed pharyngeal throat back-wall, upper palate & sulfur fangs
+    w.ellipsoid(-15, 34, 57, 5.8, 3.8, 3.6, 0x2c140e);
+    w.ellipsoid(-15, 34, 67, 5.0, 1.5, 7.6, 0x8a3418);
+    for (const dx of [-4.5, 4.5]) {
+      for (const fz of [65, 70, 75]) {
+        sweepWorld(w, [[-15 + dx, 34, fz], [-15 + dx, 31.8, fz]], 1.0, 0.7, clawAmber);
+      }
+    }
   });
 
   r.worldBone('jaw', 'head', [-15, 31, 58], [-23, 24, 54], [-7, 35, 79], (w) => {
     w.ellipsoid(-15, 29, 67, 6.4, 3.2, 10.5, clawAmber);
+    w.ellipsoid(-15, 31, 58, 4.8, 2.0, 3.2, 0x2c140e);
+    w.ellipsoid(-15, 31, 67, 3.8, 1.3, 8.0, 0xd4522a);
+    for (const dx of [-4, 4]) {
+      for (const fz of [66, 72]) {
+        sweepWorld(w, [[-15 + dx, 31, fz], [-15 + dx, 33, fz]], 0.9, 0.65, clawAmber);
+      }
+    }
   });
 
   r.worldBone('ear_L', 'head', [-23, 40, 56], [-34, 34, 46], [-20, 52, 59], (w) => {
@@ -915,10 +1366,25 @@ function buildBrimstoneTwinsalamanderV3(id, ctx) {
     w.ellipsoid(8, 41, 65, 2.0, 2.0, 2.4, 0xffee59, MAT_ACCENT);
     w.ellipsoid(22, 41, 65, 2.0, 2.0, 2.4, 0xffee59, MAT_ACCENT);
     sweepWorld(w, [[23, 40, 56], [26, 50, 50]], 2.4, 1.0, acidGlow, MAT_ACCENT);
+    // Right head sealed pharyngeal throat back-wall, upper palate & acid fangs
+    w.ellipsoid(15, 34, 57, 5.8, 3.8, 3.6, 0x220e2e);
+    w.ellipsoid(15, 34, 67, 5.0, 1.5, 7.6, 0x6b2288);
+    for (const dx of [-4.5, 4.5]) {
+      for (const fz of [65, 70, 75]) {
+        sweepWorld(w, [[15 + dx, 34, fz], [15 + dx, 31.8, fz]], 1.0, 0.7, clawAmber);
+      }
+    }
   });
 
   r.worldBone('jaw_R', 'head_R', [15, 31, 58], [7, 24, 54], [23, 35, 79], (w) => {
     w.ellipsoid(15, 29, 67, 6.4, 3.2, 10.5, violetHead);
+    w.ellipsoid(15, 31, 58, 4.8, 2.0, 3.2, 0x220e2e);
+    w.ellipsoid(15, 31, 67, 3.8, 1.3, 8.0, 0xa838c8);
+    for (const dx of [-4, 4]) {
+      for (const fz of [66, 72]) {
+        sweepWorld(w, [[15 + dx, 31, fz], [15 + dx, 33, fz]], 0.9, 0.65, clawAmber);
+      }
+    }
   });
 
   for (const s of [-1, 1]) {
@@ -983,11 +1449,13 @@ function buildBrimstoneTwinsalamanderV3(id, ctx) {
 /**
  * 6. c7_apex_crystalcluster_blinddrake（晶簇盲眼龙）
  * 无光深渊晶窟回声盲龙（large_beast, vs = 0.024m <= 0.025m）：
- * 标准 winged_drake 全套 22 强制关节 + root 共 23 骨骼节点，苍白盲颅与紫青共鸣晶簇覆背。
+ * V3.2 四折共鸣晶膜双翼（[4, 4], 翼展 5.21m）与苍白盲颅紫青共鸣晶簇覆背。
  */
 function buildCrystalclusterBlinddrakeV3(id, ctx) {
   const vs = 0.024;
   const r = createV3ApexRig(id, vs, 'winged_drake', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_crystalcluster_blinddrake.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_crystalcluster_blinddrake.availableActions,
     solve(n, t, _clip, _params, { attack }) {
       if (n.name.startsWith('ear_')) {
         n.rotation.y = n.side * (0.2 + 0.16 * Math.sin(4.2 * t) + 0.35 * attack);
@@ -995,29 +1463,28 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
     },
   });
 
-  const paleSuede = countershadePaint('scale', 0xa8b5c7, 0xdbe3ee, 0xf7faff, 38, 18);
-  const cavernSlate = qPaint('ashlar', 0x5c687a, 2);
-  const violetQuartz = dualTonePaint('glaze', 0x9b3df2, 'glaze', 0xe68aff, 3);
-  const cyanQuartz = qPaint('glaze', 0x38d9f5, 2);
+  const paleSuede = countershadePaint('scale', 0xa8b5c7, 0xdbe3ee, 0xf7faff, 38, 18, 4);
+  const cavernSlate = qPaint('ashlar', 0x5c687a, 4);
+  const violetQuartz = dualTonePaint('glaze', 0x9b3df2, 'glaze', 0xe68aff, 4, 4);
+  const cyanQuartz = qPaint('glaze', 0x38d9f5, 4);
 
   r.bone('root', null, [0, 0, 0]);
 
   r.worldBone('pelvis', 'root', [0, 36, -24], [-20, 20, -48], [20, 68, 2], (w) => {
     w.ellipsoid(0, 36, -24, 16, 14, 22, paleSuede);
-    sweepWorld(w, [[0, 48, -26], [0, 66, -34]], 4.0, 1.2, violetQuartz, MAT_ACCENT);
+    sweepWorld(w, [[0, 48, -26], [0, 66, -34]], 4.0, 1.2, violetQuartz);
     for (const s of [-1, 1]) {
-      sweepWorld(w, [[s * 8, 46, -18], [s * 15, 60, -24]], 3.2, 1.1, cyanQuartz, MAT_ACCENT);
+      sweepWorld(w, [[s * 8, 46, -18], [s * 15, 60, -24]], 3.2, 1.1, cyanQuartz);
     }
   });
 
   r.worldBone('torso', 'pelvis', [0, 39, 0], [-22, 22, -6], [22, 78, 40], (w) => {
     w.ellipsoid(0, 39, 16, 18, 16, 21, paleSuede);
-    /* 背峰高耸紫晶与青晶共鸣棱柱簇 */
-    sweepWorld(w, [[0, 52, 18], [0, 76, 10]], 4.8, 1.3, violetQuartz, MAT_ACCENT);
-    sweepWorld(w, [[0, 51, 6], [0, 71, -2]], 4.2, 1.2, cyanQuartz, MAT_ACCENT);
+    sweepWorld(w, [[0, 52, 18], [0, 76, 10]], 4.8, 1.3, violetQuartz);
+    sweepWorld(w, [[0, 51, 6], [0, 71, -2]], 4.2, 1.2, cyanQuartz);
     for (const s of [-1, 1]) {
-      sweepWorld(w, [[s * 9, 50, 22], [s * 17, 69, 16]], 3.6, 1.1, cyanQuartz, MAT_ACCENT);
-      sweepWorld(w, [[s * 11, 48, 10], [s * 18, 64, 4]], 3.4, 1.1, violetQuartz, MAT_ACCENT);
+      sweepWorld(w, [[s * 9, 50, 22], [s * 17, 69, 16]], 3.6, 1.1, cyanQuartz);
+      sweepWorld(w, [[s * 11, 48, 10], [s * 18, 64, 4]], 3.4, 1.1, violetQuartz);
     }
   });
 
@@ -1026,12 +1493,11 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
   });
 
   r.worldBone('head', 'neck_0', [0, 50, 51], [-16, 39, 46], [16, 68, 82], (w) => {
-    /* 无眼退化骨甲回声头颅与晶须触角 */
     w.ellipsoid(0, 51, 61, 11.5, 9.5, 12.5, paleSuede);
     w.ellipsoid(0, 49, 73, 8.0, 6.5, 8.0, cavernSlate);
-    sweepWorld(w, [[0, 58, 60], [0, 66, 52]], 3.2, 1.1, violetQuartz, MAT_ACCENT);
+    sweepWorld(w, [[0, 58, 60], [0, 66, 52]], 3.2, 1.1, violetQuartz);
     for (const s of [-1, 1]) {
-      sweepWorld(w, [[s * 8, 47, 70], [s * 14, 42, 62]], 2.0, 0.9, violetQuartz, MAT_ACCENT);
+      sweepWorld(w, [[s * 8, 47, 70], [s * 14, 42, 62]], 2.0, 0.9, violetQuartz);
       for (const fz of [66, 72, 77]) {
         sweepWorld(w, [[s * 6, 44, fz], [s * 6, 41, fz]], 1.4, 0.9, 0xffffff);
       }
@@ -1042,9 +1508,30 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
     w.ellipsoid(0, 40, 65, 7.2, 3.6, 11.5, cavernSlate);
   });
 
+  const blinddrakeWingCfg = {
+    cuts: [14, 38, 64, 88, 108],
+    minY: 30,
+    maxY: 68,
+    minZ: -32,
+    maxZ: 28,
+    ridge: (u) => 48 + Math.round(7 * Math.sin((u - 14) * 0.038)),
+    edge: (u) => 19 + Math.round(5 * Math.sin((u - 14) * 0.042) - 0.18 * (u - 14)),
+    chordAt: (u, along, spanU) =>
+      Math.floor(
+        Math.min(
+          12 + 1.05 * (u - 14),
+          5 + Math.pow(Math.max(0, 1 - spanU), 0.58) * (36 - 7 * Math.sin(Math.PI * along))
+        )
+      ),
+    sparPaint: 0xcbd5e1,
+    upperPaint: (x,y,z)=>((x>>2)&1?0x9b3df2:0xc066ff),
+    lowerPaint: (x,y,z)=>((z>>2)&1?0x38d9f5:0x67e8f9),
+    tipPaint: 0xe68aff,
+    spurPaint: violetQuartz,
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    /* 宽大扇形听风辨位回声晶耳鳍 */
     r.worldBone(
       `ear_${side}`,
       'head',
@@ -1056,34 +1543,7 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
       }
     );
 
-    r.worldBone(
-      `wing_${side}_inner`,
-      'torso',
-      [s * 15, 47, 18],
-      [s < 0 ? -62 : 11, 34, -12],
-      [s < 0 ? -11 : 62, 64, 28],
-      (w) => {
-        const sh = [s * 15, 47, 20];
-        const wr = [s * 58, 58, 24];
-        const fl = [s * 16, 38, -8];
-        sweepWorld(w, [sh, wr], 4.2, 3.2, paleSuede);
-        sheetWorld(w, sh, wr, fl, violetQuartz, 1.3);
-      }
-    );
-    r.worldBone(
-      `wing_${side}_outer`,
-      `wing_${side}_inner`,
-      [s * 58, 58, 24],
-      [s < 0 ? -106 : 54, 36, -18],
-      [s < 0 ? -54 : 106, 64, 28],
-      (w) => {
-        const wr = [s * 58, 58, 24];
-        const tip = [s * 102, 46, -2];
-        const tr = [s * 74, 38, -15];
-        sweepWorld(w, [wr, tip], 3.2, 1.3, paleSuede);
-        sheetWorld(w, wr, tip, tr, cyanQuartz, 1.3);
-      }
-    );
+    sculptFourFoldChordWing(r, s, side, blinddrakeWingCfg);
 
     for (const front of [true, false]) {
       const key = `leg_${front ? 'F' : 'B'}${side}`;
@@ -1125,9 +1585,9 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
   });
   r.worldBone('tail_2', 'tail_1', [0, 27, -93], [-12, 18, -124], [12, 46, -89], (w) => {
     sweepWorld(w, [[0, 27, -92], [0, 26, -118]], 4.0, 2.2, cavernSlate);
-    sweepWorld(w, [[0, 28, -108], [0, 44, -121]], 3.6, 1.2, violetQuartz, MAT_ACCENT);
+    sweepWorld(w, [[0, 28, -108], [0, 44, -121]], 3.6, 1.2, violetQuartz);
     for (const s of [-1, 1]) {
-      sweepWorld(w, [[s * 3, 27, -110], [s * 10, 38, -120]], 2.8, 1.1, cyanQuartz, MAT_ACCENT);
+      sweepWorld(w, [[s * 3, 27, -110], [s * 10, 38, -120]], 2.8, 1.1, cyanQuartz);
     }
   });
 
@@ -1142,6 +1602,8 @@ function buildCrystalclusterBlinddrakeV3(id, ctx) {
 function buildGloomfungusScythebugV3(id, ctx) {
   const vs = 0.022;
   const r = createV3ApexRig(id, vs, 'arachnid', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_gloomfungus_scythebug.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_gloomfungus_scythebug.availableActions,
     solve(n, t, clip, _params, { beat, attack, stride, swing }) {
       if (n.name.startsWith('leg_')) {
         const lower = n.name.endsWith('_lower');
@@ -1187,7 +1649,11 @@ function buildGloomfungusScythebugV3(id, ctx) {
       w.ellipsoid(s * 9, 41, 43, 3.2, 3.4, 3.6, 0xffd633, MAT_ACCENT);
       /* 修长弯弧触角 */
       sweepWorld(w, [[s * 5, 44, 44], [s * 11, 59, 53]], 1.8, 0.9, scytheEdge);
+      sweepWorld(w, [[s * 4, 34, 45], [s * 2.5, 32, 49]], 1.3, 0.8, scytheEdge);
     }
+    // Sealed pharyngeal back-wall & upper labrum palate
+    w.ellipsoid(0, 34, 38, 6.2, 3.8, 3.6, 0x1b1236);
+    w.ellipsoid(0, 34, 44, 5.2, 1.6, 4.4, 0x5c2c82);
   });
 
   r.worldBone('jaw', 'head', [0, 31, 41], [-10, 24, 37], [10, 35, 55], (w) => {
@@ -1195,6 +1661,8 @@ function buildGloomfungusScythebugV3(id, ctx) {
       sweepWorld(w, [[s * 6, 31, 41], [s * 3, 28, 53]], 2.8, 1.1, scytheEdge);
     }
     w.ellipsoid(0, 31, 42, 6.5, 3.0, 4.5, darkBelly);
+    w.ellipsoid(0, 31, 39, 5.0, 2.0, 3.0, 0x1b1236);
+    w.ellipsoid(0, 31.5, 44, 3.6, 1.3, 4.2, 0x7c3ca8);
   });
 
   /* 六条高拱节肢步足（上下两段共 12 骨骼，精准接地 y = 0） */
@@ -1283,6 +1751,8 @@ function buildGloomfungusScythebugV3(id, ctx) {
 function buildDarkmagnetArmorrhinoV3(id, ctx) {
   const vs = 0.032;
   const r = createV3ApexRig(id, vs, 'quadruped', ctx, {
+    motionProfile: APEX_W02_PART2_DESCRIPTORS.c7_apex_darkmagnet_armorrhino.motionProfile,
+    availableActions: APEX_W02_PART2_DESCRIPTORS.c7_apex_darkmagnet_armorrhino.availableActions,
     solve(n, _t, clip, _params, { attack }) {
       if (n.name === 'head' && clip === 'attack') {
         n.rotation.x = -0.42 * attack;
@@ -1343,10 +1813,25 @@ function buildDarkmagnetArmorrhinoV3(id, ctx) {
     }
     /* 双轨磁角之间奔涌的青紫磁暴电弧桥 */
     sweepWorld(w, [[0, 45, 86], [0, 82, 108]], 2.2, 1.0, fluxGlow, MAT_ACCENT);
+    // Sealed pharyngeal throat back-wall, upper palate & armored molars
+    w.ellipsoid(0, 35, 62, 7.2, 4.8, 4.2, 0x24141a);
+    w.ellipsoid(0, 35, 73, 6.4, 1.8, 8.6, 0x752e3a);
+    for (const s of [-1, 1]) {
+      for (const fz of [69, 75, 81]) {
+        sweepWorld(w, [[s * 6, 35, fz], [s * 6, 32.5, fz]], 1.4, 0.9, silverSteel);
+      }
+    }
   });
 
   r.worldBone('jaw', 'head', [0, 32, 60], [-11, 24, 55], [11, 37, 84], (w) => {
     w.ellipsoid(0, 30, 70, 8.5, 4.2, 12, ironBelly);
+    w.ellipsoid(0, 32, 62, 6.0, 2.4, 3.8, 0x24141a);
+    w.ellipsoid(0, 32.5, 71, 5.2, 1.6, 8.8, 0xa33e4c);
+    for (const s of [-1, 1]) {
+      for (const fz of [70, 76, 81]) {
+        sweepWorld(w, [[s * 5.5, 32.5, fz], [s * 5.5, 34.5, fz]], 1.2, 0.8, silverSteel);
+      }
+    }
   });
 
   for (const s of [-1, 1]) {
@@ -1742,16 +2227,11 @@ function buildGearGoldplateScorpking(id, ctx) {
       const isOuterRim = Math.abs(dx) >= halfW - 2 || y <= 10 || y >= 96;
       const isCenterKeel = Math.abs(dx) <= 2 && y >= 14 && y <= 88;
       const col = isCenterKeel ? pincerTooth : isOuterRim ? darkChitin : goldCarapace;
-      g.box(
-        cx + dx,
-        y,
-        archZ - 3,
-        cx + dx,
-        y,
-        archZ,
-        (x, yy, zz) => (zz < archZ - 1 ? darkChitin(x, yy, zz) : col(x, yy, zz)),
-        isCenterKeel ? MAT_ACCENT : MAT_BASE
-      );
+      const scorpMat = isCenterKeel ? MAT_ACCENT : MAT_BASE;
+      for (let zz = archZ - 3; zz <= archZ; zz += 1) {
+        const cHex = zz < archZ - 1 ? darkChitin(cx + dx, y, zz) : col(cx + dx, y, zz);
+        g.set(cx + dx, y, zz, cHex, scorpMat);
+      }
     }
 
     /* 盾缘对称巨螯白齿破衡锯刺 */
@@ -2656,10 +3136,10 @@ function buildGearDarkmagnetArmorrhino(id, ctx) {
 export const PART2_APEX_MONSTER_SPECS = Object.freeze({
   c7_apex_coralback_seaturtle: { vs: 0.032, span: [159, 73, 178], build: buildCoralbackSeaturtleV3 },
   c7_apex_magmacrown_tyrant: { vs: 0.032, span: [53, 113, 221], build: buildMagmacrownTyrantV3 },
-  c7_apex_ashplume_firebird: { vs: 0.022, span: [257, 104, 194], build: buildAshplumeFirebirdV3 },
-  c7_apex_blacksteel_taildrake: { vs: 0.032, span: [227, 85, 217], build: buildBlacksteelTaildrakeV3 },
+  c7_apex_ashplume_firebird: { vs: 0.022, span: [249, 104, 194], build: buildAshplumeFirebirdV3 },
+  c7_apex_blacksteel_taildrake: { vs: 0.035, span: [183, 78, 196], build: buildBlacksteelTaildrakeV3 },
   c7_apex_brimstone_twinsalamander: { vs: 0.022, span: [75, 51, 207], build: buildBrimstoneTwinsalamanderV3 },
-  c7_apex_crystalcluster_blinddrake: { vs: 0.024, span: [207, 78, 204], build: buildCrystalclusterBlinddrakeV3 },
+  c7_apex_crystalcluster_blinddrake: { vs: 0.024, span: [217, 78, 204], build: buildCrystalclusterBlinddrakeV3 },
   c7_apex_gloomfungus_scythebug: { vs: 0.022, span: [99, 80, 134], build: buildGloomfungusScythebugV3 },
   c7_apex_darkmagnet_armorrhino: { vs: 0.032, span: [55, 88, 194], build: buildDarkmagnetArmorrhinoV3 },
 });
@@ -2686,42 +3166,274 @@ export const PART2_APEX_GEAR_SPECS = Object.freeze({
 export const PART2_APEX_MONSTER_IDS = Object.freeze(Object.keys(PART2_APEX_MONSTER_SPECS));
 export const PART2_APEX_GEAR_IDS = Object.freeze(Object.keys(PART2_APEX_GEAR_SPECS));
 
+function roundApex6(n) {
+  const v = Math.round(Number(n) * 1e6) / 1e6;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function roundApex4(n) {
+  const v = Math.round(Number(n) * 10000) / 10000;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function eulerToApexUnitQuat(rx = 0, ry = 0, rz = 0) {
+  const cx = Math.cos(rx * 0.5);
+  const sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5);
+  const sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5);
+  const sz = Math.sin(rz * 0.5);
+  const qx = sx * cy * cz + cx * sy * sz;
+  const qy = cx * sy * cz - sx * cy * sz;
+  const qz = cx * cy * sz + sx * sy * cz;
+  const qw = cx * cy * cz - sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  return Object.freeze({
+    x: roundApex6(qx / len),
+    y: roundApex6(qy / len),
+    z: roundApex6(qz / len),
+    w: roundApex6(qw / len),
+  });
+}
+
+function composeApexColMajorMat4(pos, quat, scale = { x: 1, y: 1, z: 1 }) {
+  const { x, y, z, w } = quat;
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = z * z2;
+  return Object.freeze([
+    roundApex6((1 - (yy + zz)) * scale.x),
+    roundApex6((xy + wz) * scale.x),
+    roundApex6((xz - wy) * scale.x),
+    0,
+    roundApex6((xy - wz) * scale.y),
+    roundApex6((1 - (xx + zz)) * scale.y),
+    roundApex6((yz + wx) * scale.y),
+    0,
+    roundApex6((xz + wy) * scale.z),
+    roundApex6((yz - wx) * scale.z),
+    roundApex6((1 - (xx + yy)) * scale.z),
+    0,
+    roundApex6(pos.x),
+    roundApex6(pos.y),
+    roundApex6(pos.z),
+    1,
+  ]);
+}
+
+function makeMatrixSocket(socketId, parentBoneId, x, y, z, eulerRad = [0, 0, 0]) {
+  const position = Object.freeze({
+    x: roundApex4(x),
+    y: roundApex4(y),
+    z: roundApex4(z),
+  });
+  const rotation = eulerToApexUnitQuat(
+    eulerRad[0] ?? 0,
+    eulerRad[1] ?? 0,
+    eulerRad[2] ?? 0
+  );
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = composeApexColMajorMat4(position, rotation, scale);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    inheritScale: false,
+    localMatrix,
+  });
+}
+
+function buildApexWeaponSocketBundle(id, handedness, pSpec, sSpec, stowSpec) {
+  const primaryGrip = makeMatrixSocket(
+    `${id}_grip_primary`,
+    pSpec.bone,
+    pSpec.pos[0],
+    pSpec.pos[1],
+    pSpec.pos[2],
+    pSpec.euler || [0, 0, 0]
+  );
+  const secondaryGrip = makeMatrixSocket(
+    `${id}_grip_secondary`,
+    sSpec.bone,
+    sSpec.pos[0],
+    sSpec.pos[1],
+    sSpec.pos[2],
+    sSpec.euler || [0, 0, 0]
+  );
+  const stowGrip = makeMatrixSocket(
+    `${id}_grip_stow`,
+    stowSpec.bone,
+    stowSpec.pos[0],
+    stowSpec.pos[1],
+    stowSpec.pos[2],
+    stowSpec.euler || [0, 0, 0]
+  );
+  const gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+  return Object.freeze({
+    gripSockets,
+    attachmentProfile: Object.freeze({
+      handedness,
+      primaryGrip,
+      secondaryGrip,
+      stowGrip,
+    }),
+  });
+}
+
+const APEX_FORGED_WEAPON_SOCKETS = Object.freeze({
+  // Preserved earlier sibling weapon
+  c7_apex_gear_avalanche_sabertooth: buildApexWeaponSocketBundle(
+    'c7_apex_gear_avalanche_sabertooth',
+    'dual_wield',
+    { bone: 'hand.R', pos: [0.114, 0.152, 0] },
+    { bone: 'hand.L', pos: [-0.114, 0.152, 0] },
+    { bone: 'back.high', pos: [0, 0.3952, -0.058] }
+  ),
+  // W10 Carbon-10: 9 apex forged weapon_tool items
+  c7_apex_gear_blacksteel_taildrake: buildApexWeaponSocketBundle(
+    'c7_apex_gear_blacksteel_taildrake',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.272, 0] },
+    { bone: 'hand.L', pos: [0, 0.168, 0] },
+    { bone: 'back.high', pos: [0, 0.7426, -0.042], euler: [0, 0, 0.35] }
+  ),
+  c7_apex_gear_brimstone_twinsalamander: buildApexWeaponSocketBundle(
+    'c7_apex_gear_brimstone_twinsalamander',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.62, 0] },
+    { bone: 'hand.L', pos: [0, 0.34, 0] },
+    { bone: 'back.high', pos: [0, 0.7473, -0.042], euler: [0, 0, 0.32] }
+  ),
+  c7_apex_gear_darkmagnet_armorrhino: buildApexWeaponSocketBundle(
+    'c7_apex_gear_darkmagnet_armorrhino',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.246, -0.132], euler: [0.22, 0, 0] },
+    { bone: 'hand.L', pos: [-0.032, 0.368, 0.026], euler: [0.18, 0.24, 0] },
+    { bone: 'back.high', pos: [0, 0.4224, -0.088], euler: [0, 0, 0.28] }
+  ),
+  c7_apex_gear_frostwing_icedrake: buildApexWeaponSocketBundle(
+    'c7_apex_gear_frostwing_icedrake',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.285, -0.012], euler: [0.06, 0, 0] },
+    { bone: 'hand.L', pos: [0, 0.148, -0.012], euler: [0.06, 0, 0] },
+    { bone: 'back.high', pos: [0, 0.69, -0.048], euler: [0, 0, 0.42] }
+  ),
+  c7_apex_gear_goldplate_scorpking: buildApexWeaponSocketBundle(
+    'c7_apex_gear_goldplate_scorpking',
+    'off_hand_shield',
+    { bone: 'forearm.L', pos: [-0.076, 0.424, -0.044] },
+    { bone: 'hand.L', pos: [0.076, 0.424, -0.044] },
+    { bone: 'back.high', pos: [0, 0.396, -0.052] }
+  ),
+  c7_apex_gear_icecrown_mammoth: buildApexWeaponSocketBundle(
+    'c7_apex_gear_icecrown_mammoth',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.54, 0] },
+    { bone: 'hand.L', pos: [0, 0.27, 0] },
+    { bone: 'back.high', pos: [0, 0.639, -0.048], euler: [0, 0, 0.34] }
+  ),
+  c7_apex_gear_ironbeak_hammershark: buildApexWeaponSocketBundle(
+    'c7_apex_gear_ironbeak_hammershark',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.558, 0] },
+    { bone: 'hand.L', pos: [0, 0.279, 0] },
+    { bone: 'back.high', pos: [0, 0.6435, -0.045], euler: [0, 0, 0.34] }
+  ),
+  c7_apex_gear_riptide_seawyrm: buildApexWeaponSocketBundle(
+    'c7_apex_gear_riptide_seawyrm',
+    'two_handed',
+    { bone: 'hand.L', pos: [0, 0.675, -0.036] },
+    { bone: 'hand.R', pos: [0, 0.675, -0.168] },
+    { bone: 'back.high', pos: [0, 0.6705, -0.072], euler: [0, 0, 0.36] }
+  ),
+  c7_apex_gear_sandstorm_hornwhale: buildApexWeaponSocketBundle(
+    'c7_apex_gear_sandstorm_hornwhale',
+    'two_handed',
+    { bone: 'hand.R', pos: [0, 0.312, 0] },
+    { bone: 'hand.L', pos: [0, 0.178, 0] },
+    { bone: 'back.high', pos: [0, 0.752, -0.058], euler: [0, 0, 0.3] }
+  ),
+});
+
 export function upgradeApexPart2MonsterEntry(entry) {
   const cfg = PART2_APEX_MONSTER_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const desc = APEX_W02_PART2_DESCRIPTORS[entry.id] ?? {};
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, desc);
 }
 
 export function upgradeApexPart2GearEntry(entry) {
   const cfg = PART2_APEX_GEAR_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, (id, ctx = {}) => {
-    const handle = cfg.build(id, ctx);
-    const obj = handle.object3D;
-    obj.isGroup = true;
-    obj.category = entry.category;
-    obj.domain = 'monsters';
-    if (cfg.isGarment && Array.isArray(obj.buffers)) {
-      obj.garmentMeta = entry.garmentMeta;
-      obj.hybridRenderHints = entry.hybridRenderHints;
-      obj.mesh = {
-        geometryMode: 'greedy_micro_voxel',
-        usesSmoothPrimitives: false,
-        hasBakedAO: true,
-        voxelSizeMeters: cfg.vs,
-        totalVertices: handle.stats.vertexCount,
-        drawCallCount: handle.stats.drawCalls,
-        subMeshes: obj.buffers.map((buf) => ({
-          materialKey: buf.materialKey,
-          channelRole:
-            buf.materialKey === MAT_GARMENT_FIXED
-              ? 'fixed_trim'
-              : 'dyeable_primary_secondary',
-          vertexCount: buf.vertexCount,
-          colors: buf.colors,
-        })),
-      };
-    }
-    return handle;
-  }, cfg.vs, cfg.span);
+  const sockBundle = APEX_FORGED_WEAPON_SOCKETS[entry.id];
+  let overrides = {};
+  if (sockBundle) {
+    const nextAttachmentProfile = Object.freeze({
+      ...entry.attachmentProfile,
+      primaryGrip: sockBundle.attachmentProfile.primaryGrip,
+      secondaryGrip: sockBundle.attachmentProfile.secondaryGrip,
+      stowGrip: sockBundle.attachmentProfile.stowGrip,
+    });
+    const baseCreateInstance = entry.createInstance;
+    overrides = {
+      gripSockets: sockBundle.gripSockets,
+      attachmentProfile: nextAttachmentProfile,
+      createInstance() {
+        const inst = baseCreateInstance();
+        inst.gripSockets = sockBundle.gripSockets;
+        inst.attachmentProfile = nextAttachmentProfile;
+        return inst;
+      },
+    };
+  }
+  return upgrade(
+    entry,
+    (id, ctx = {}) => {
+      const handle = cfg.build(id, ctx);
+      const obj = handle.object3D;
+      obj.isGroup = true;
+      obj.category = entry.category;
+      obj.domain = 'monsters';
+      if (overrides.gripSockets) {
+        handle.gripSockets = overrides.gripSockets;
+        handle.attachmentProfile = overrides.attachmentProfile;
+      }
+      if (cfg.isGarment && Array.isArray(obj.buffers)) {
+        obj.garmentMeta = entry.garmentMeta;
+        obj.hybridRenderHints = entry.hybridRenderHints;
+        obj.mesh = {
+          geometryMode: 'greedy_micro_voxel',
+          usesSmoothPrimitives: false,
+          hasBakedAO: true,
+          voxelSizeMeters: cfg.vs,
+          totalVertices: handle.stats.vertexCount,
+          drawCallCount: handle.stats.drawCalls,
+          subMeshes: obj.buffers.map((buf) => ({
+            materialKey: buf.materialKey,
+            channelRole:
+              buf.materialKey === MAT_GARMENT_FIXED
+                ? 'fixed_trim'
+                : 'dyeable_primary_secondary',
+            vertexCount: buf.vertexCount,
+            colors: buf.colors,
+          })),
+        };
+      }
+      return handle;
+    },
+    cfg.vs,
+    cfg.span,
+    overrides
+  );
 }

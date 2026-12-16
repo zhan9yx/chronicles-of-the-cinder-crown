@@ -303,11 +303,11 @@ test('non-residential civicStructure verification and negative sabotage controls
 
 test('cutaway planes, clip selection and pause toggle through viewer handlers',()=>{
   const bar={children:[],replaceChildren(){this.children=[];},appendChild(b){this.children.push(b);},get childElementCount(){return this.children.length;}};
-  globalThis.document={getElementById:()=>bar,createElement:()=>({classList:{toggle(){}},setAttribute(){}})};
+  globalThis.document={getElementById:()=>bar,createElement:()=>({classList:{toggle(){}},setAttribute(){},dataset:{}})};
   try{
     for(const i of [2,8,9,10]){
       const h=get(i).buildVisual(),cv=convertHandleToThreeGroup(h);
-      const viewer={renderer:{},activeConverted:cv,target:{y:0}};
+      const viewer=Object.assign(Object.create(AssetMuseumViewer.prototype),{renderer:{},activeConverted:cv,target:{y:0}});
       AssetMuseumViewer.prototype._configurePreview.call(viewer,h,i===2,{y:10},h.bounds.min.y);
       if(i===2){
         const material=cv.group.children[0].material;

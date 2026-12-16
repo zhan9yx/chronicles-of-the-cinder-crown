@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/furnishings/isekai_slow_life_homestead/mastercraftPart2.js
- * Session 2 Voxel V3 Wave 08 (Carbon-02): Part 2 / 2 V3 Mastercraft Finale (18 Entries -> 36/36)
- * for `pack_c6_isekai_slow_life_homestead`.
+ * Session 2 Voxel V3 Wave 08 (Carbon-02) & V3.2 Polish (W03 Carbon-08):
+ * Part 2 / 2 V3 Mastercraft Finale (18 Entries -> 36/36) for `pack_c6_isekai_slow_life_homestead`.
  *
  * Covers 15 artisan workshop & courtyard daily-living furnishings (`furnishings_and_interiors`)
  * plus 3 orchard fruit tree, terraced tea ridge, and raised pumpkin-tomato garden bed assets
@@ -43,6 +43,8 @@ const MAT_EMBER = 'emissive_ember';
 
 const block2 = (fn) => (x, y, z) => fn((x >> 1) << 1, (y >> 1) << 1, (z >> 1) << 1);
 const block4 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
+const block8 = (fn) => (x, y, z) => fn((x >> 3) << 3, (y >> 3) << 3, (z >> 3) << 3);
+const block16 = (fn) => (x, y, z) => fn((x >> 4) << 4, (y >> 3) << 3, (z >> 4) << 4);
 
 /* ============================================================================
  * Quantized Directional Timber, Masonry, Textile, Metal & Botanical Painters
@@ -462,11 +464,14 @@ function buildTreadleWeavingLoom(id, ctx) {
   g.ellipsoid(98, 17, 75, 3.5, 3.2, 3.5, M.roseCloth, 1);
   g.ellipsoid(103, 17, 78, 3.5, 3.2, 3.5, M.sageCloth, 1);
 
+  // Guarantee unobstructed headspace above front weaver's beechwood bench (x = 30..88, z = 71..84, yTop = 30)
+  g.clearBox(30, 31, 71, 88, 65, 84);
+
   return finalizeHomestead(id, g, ctx);
 }
 
 /* ============================================================================
- * 2. c6_home_carpenter_planing_bench — 木工刨料台 (~1.94m x 1.55m x 0.94m, vs = 0.016m)
+ * 2. c6_home_carpenter_planing_bench — 木工刨料台 (~1.94m x 1.62m x 0.94m, vs = 0.016m)
  * ========================================================================== */
 function buildCarpenterPlaningBench(id, ctx) {
   const g = grid(128, 104, 66, 0.016);
@@ -497,12 +502,12 @@ function buildCarpenterPlaningBench(id, ctx) {
     g.box(dx, 56, 46, dx + 2, 60, 48, (dx % 2 === 0) ? M.brassGold : M.wroughtIron, MAT_IRON);
   }
 
-  // Front twin-screw maple face vise (x = 18..46, z = 51..61, y = 46..58) + right tail vise (x = 112..123)
+  // Front twin-screw maple face vise (x = 18..46, z = 51..61, y = 46..58) + right tail vise (x = 112..124)
   g.box(18, 47, 54, 46, 58, 58, M.oakHoney, 1);
   for (const sx of [23, 41]) {
     g.box(sx, 51, 51, sx + 2, 53, 60, M.mapleGold, 1);
   }
-  g.box(31, 44, 59, 33, 61, 61, M.beechWarm, 1); // front vise T-bar tommy handle
+  g.box(31, 44, 59, 33, 61, 61, M.beechWarm, 1);
 
   g.box(112, 49, 32, 118, 58, 50, M.oakHoney, 1);
   g.box(118, 52, 40, 123, 54, 42, M.mapleGold, 1);
@@ -510,14 +515,15 @@ function buildCarpenterPlaningBench(id, ctx) {
 
   // Half-planed golden pine board clamped on tabletop + wooden jack plane & curling golden shavings!
   g.box(26, 59, 28, 96, 62, 43, M.beechWarm, 1);
-  // Wooden jack plane (木刨 x = 52..72, z = 32..39, y = 63..71) with angled steel blade & horn tote
   g.box(52, 63, 33, 72, 67, 39, M.walnutDeep, 1);
   strand(g, [[61, 64, 36], [65, 73, 36]], M.steelBright, 1.5, MAT_IRON);
   strand(g, [[68, 67, 36], [70, 72, 36]], M.mapleGold, 1.3, 1);
-  // Spiral golden wood shavings curling out of plane mouth!
   for (const [cx, cz] of [[48, 35], [44, 39], [58, 43]]) {
     g.ellipsoid(cx, 64, cz, 3.0, 2.2, 2.4, M.birchCream, 1);
   }
+
+  // Guarantee bare maple workbench staging zone on right end (x = 98..111, z = 24..45, surfaceTopY = 59 * 0.016 = 0.944m)
+  g.clearBox(98, 59, 24, 111, 78, 45);
 
   // Rear upright mortised tool pegboard rack (x = 12..110, z = 9..13, y = 58..100)
   g.box(12, 58, 10, 16, 100, 13, M.cedarDark, 1);
@@ -525,20 +531,16 @@ function buildCarpenterPlaningBench(id, ctx) {
   g.box(12, 62, 10, 110, 98, 12, M.cedarWarm, 1);
   g.box(11, 98, 9, 111, 100, 14, M.oakHoney, 1);
 
-  // Hanging hand tools on toolboard:
-  // 1) Steel handsaw (x = 22..34, y = 68..93)
+  // Hanging hand tools on toolboard
   g.box(23, 88, 13, 31, 94, 15, M.walnutDeep, 1);
   g.box(24, 67, 13, 30, 88, 13, M.steelBright, MAT_IRON);
-  // 2) 3 graduated bevel-edge chisels (x = 42, 50, 58)
   for (const [cx, bl] of [[42, 14], [50, 11], [58, 9]]) {
     g.box(cx, 85, 13, cx + 2, 93, 15, M.mapleGold, 1);
     g.box(cx, 85 - bl, 13, cx + 2, 85, 14, M.steelBright, MAT_IRON);
   }
-  // 3) Brass-and-steel carpenter's L-square (x = 68..84)
   g.box(68, 89, 13, 84, 92, 14, M.walnutDeep, 1);
   g.box(68, 69, 13, 71, 89, 14, M.steelBright, MAT_IRON);
   g.box(68, 89, 13, 71, 92, 14, M.brassGold, MAT_IRON);
-  // 4) Heavy joiner's wooden mallet (x = 92..102)
   g.box(95, 72, 13, 97, 92, 15, M.beechWarm, 1);
   g.box(91, 87, 13, 101, 94, 17, M.oakHoney, 1);
 
@@ -661,7 +663,7 @@ function buildBrickWoodPotteryKiln(id, ctx) {
 }
 
 /* ============================================================================
- * 4. c6_home_herb_drying_rack — 药草晾晒架 (~1.84m x 1.94m x 0.88m, vs = 0.016m)
+ * 4. c6_home_herb_drying_rack — 药草晾晒架 (~1.84m x 1.89m x 0.88m, vs = 0.016m)
  * ========================================================================== */
 function buildHerbDryingRack(id, ctx) {
   const g = grid(122, 126, 62, 0.016);
@@ -669,17 +671,17 @@ function buildHerbDryingRack(id, ctx) {
   // Slatted cedar apothecary drying deck uniting A-frame legs, bamboo herb trays & harvest basket (y = 0..3)
   g.box(5, 0, 4, 119, 3, 58, T.cedarDark, 1);
 
-  // Two wide round woven-bamboo herb-winnowing trays (竹匾) on base platform ensuring deep Z span
-  for (const [tx, herbCol, petalCol] of [[38, M.rosemarySage, M.marigoldGold], [78, M.leafMid, M.linenWhite]]) {
-    fillDisc(g, tx, 4, 36, 17, 17, M.bambooGold, 1);
+  // Two wide round woven-bamboo herb-winnowing trays on base platform
+  for (const [tx, herbCol, petalCol] of [[38, block2(M.rosemarySage), M.marigoldGold], [78, block2(M.leafMid), T.linenWhite]]) {
+    fillDisc(g, tx, 4, 36, 17, 17, block2(M.bambooGold), 1);
     latheHollow(g, {
       cx: tx,
       cz: 36,
       profile: [[4, 17, 17], [8, 18, 18]],
       wall: 2.0,
       floorTopY: 5,
-      outerColor: M.rattanDark,
-      innerColor: M.bambooGold,
+      outerColor: block2(M.rattanDark),
+      innerColor: block2(M.bambooGold),
       mat: 1,
     });
     fillDisc(g, tx, 6, 36, 14.5, 14.5, herbCol, 1);
@@ -695,26 +697,31 @@ function buildHerbDryingRack(id, ctx) {
     profile: [[3, 7.5, 7.5], [17, 9.5, 9.5]],
     wall: 2.0,
     floorTopY: 6,
-    outerColor: M.willowWicker,
-    innerColor: M.bambooGold,
+    outerColor: block2(M.willowWicker),
+    innerColor: block2(M.bambooGold),
     mat: 1,
   });
-  g.ellipsoid(105, 18, 43, 7.5, 4.0, 7.5, M.lavenderViolet, 1);
+  g.ellipsoid(105, 18, 43, 7.5, 4.0, 7.5, block2(M.lavenderViolet), 1);
 
   // Mortised pine A-frame end trestles (x = 12..16 and x = 107..111, splaying z = 6..52 up to z = 25..33 at y = 116)
   for (const ax of [13, 108]) {
-    sweepLimb(g, [[ax, 3, 8, 2.2, 2.2, 2.2], [ax, 115, 28, 2.0, 2.0, 2.0]], M.mapleGold, 1);
-    sweepLimb(g, [[ax, 3, 50, 2.2, 2.2, 2.2], [ax, 115, 30, 2.0, 2.0, 2.0]], M.mapleGold, 1);
-    g.box(ax - 1, 68, 16, ax + 2, 71, 42, M.oakHoney, 1);
-    g.box(ax - 1, 34, 11, ax + 2, 37, 47, M.cedarWarm, 1);
+    sweepLimb(g, [[ax, 3, 8, 2.2, 2.2, 2.2], [ax, 115, 28, 2.0, 2.0, 2.0]], block2(M.mapleGold), 1);
+    sweepLimb(g, [[ax, 3, 50, 2.2, 2.2, 2.2], [ax, 115, 30, 2.0, 2.0, 2.0]], block2(M.mapleGold), 1);
+    g.box(ax - 1, 68, 16, ax + 2, 71, 42, T.oakHoney, 1);
+    g.box(ax - 1, 34, 11, ax + 2, 37, 47, T.cedarWarm, 1);
   }
 
-  // Twin horizontal drying beams (mid beam y = 70..73 at z = 20 & 38; upper beam y = 111..114 at z = 29)
-  g.box(9, 111, 27, 113, 115, 31, M.oakHoney, 1);
-  g.box(10, 70, 19, 112, 73, 22, M.oakHoney, 1);
-  g.box(10, 70, 36, 112, 73, 39, M.oakHoney, 1);
+  // Rear apothecary herb-sorting board mortised across rear legs (y = 16..18 -> surfaceTopY = 19 * 0.016 = 0.304m)
+  g.box(22, 3, 7, 25, 16, 14, T.cedarDark, 1);
+  g.box(98, 3, 7, 101, 16, 14, T.cedarDark, 1);
+  g.box(14, 16, 6, 108, 18, 15, T.oakHoney, 1);
 
-  // Small protective wood-shingle eave hood atop upper drying beam (y = 115..123, z = 18..40)
+  // Twin horizontal drying beams (mid beam y = 70..73 at z = 20 & 38; upper beam y = 111..115 at z = 29)
+  g.box(9, 111, 27, 113, 115, 31, T.oakHoney, 1);
+  g.box(10, 70, 19, 112, 73, 22, T.oakHoney, 1);
+  g.box(10, 70, 36, 112, 73, 39, T.oakHoney, 1);
+
+  // Small protective wood-shingle eave hood atop upper drying beam
   for (let dz = -11; dz <= 11; dz += 1) {
     const ry = 122 - Math.round(Math.abs(dz) * 0.55);
     const col = (Math.abs(dz) % 4 === 0) ? M.shingleDark : M.shingleRed;
@@ -723,8 +730,8 @@ function buildHerbDryingRack(id, ctx) {
 
   // Upper row of 8 inverted botanical bouquets hanging from y = 111 down to y = 80
   const upperHerbs = [
-    M.lavenderViolet, M.marigoldGold, M.rosemarySage, M.bookCrimson,
-    M.linenWhite, M.lavenderViolet, M.marigoldGold, M.rosemarySage,
+    block2(M.lavenderViolet), block2(M.marigoldGold), block2(M.rosemarySage), block2(M.bookCrimson),
+    T.linenWhite, block2(M.lavenderViolet), block2(M.marigoldGold), block2(M.rosemarySage),
   ];
   for (let i = 0; i < 8; i += 1) {
     const hx = 22 + i * 11;
@@ -733,7 +740,7 @@ function buildHerbDryingRack(id, ctx) {
     sweepLimb(g, [
       [hx, 99, 29, 1.8, 1.8, 1.8],
       [hx, 89, 29, 4.2, 3.0, 4.0],
-    ], M.leafMid, 1);
+    ], block2(M.leafMid), 1);
     g.ellipsoid(hx, 84, 29, 4.8, 4.5, 4.5, upperHerbs[i], 1);
   }
 
@@ -741,14 +748,17 @@ function buildHerbDryingRack(id, ctx) {
   for (let i = 0; i < 7; i += 1) {
     const hx = 26 + i * 12;
     const hz = (i % 2 === 0) ? 20 : 38;
-    const hCol = (i % 3 === 0) ? M.lavenderViolet : (i % 3 === 1 ? M.marigoldGold : M.tomatoRed);
+    const hCol = (i % 3 === 0) ? block2(M.lavenderViolet) : (i % 3 === 1 ? block2(M.marigoldGold) : block2(M.tomatoRed));
     strand(g, [[hx, 70, hz], [hx, 57, hz]], M.hempRope, 0.9, 1);
     sweepLimb(g, [
       [hx, 58, hz, 1.6, 1.6, 1.6],
       [hx, 49, hz, 3.8, 2.8, 3.8],
-    ], M.rosemarySage, 1);
+    ], block2(M.rosemarySage), 1);
     g.ellipsoid(hx, 44, hz, 4.4, 4.0, 4.4, hCol, 1);
   }
+
+  // Ensure unobstructed headspace above rear herb-sorting shelf (x = 24..100, z = 7..15, y = 19..38)
+  g.clearBox(24, 19, 7, 100, 38, 15);
 
   // Braided white-garlic string (left post) & crimson dried-chili braid (right post)
   strand(g, [[15, 108, 30], [15, 58, 30]], M.hempRope, 1.0, 1);
@@ -851,10 +861,19 @@ function buildStoneFlourQuern(id, ctx) {
   });
   g.ellipsoid(42, 9, 70, 7.5, 4.5, 7.5, M.flourWhite, 1);
 
-  // Plump tied burlap wheat-grain sack on right side (cx = 76, cz = 42, y = 3..26) + wooden scoop
-  g.ellipsoid(76, 13, 42, 8.5, 10.5, 9.5, M.willowWicker, 1);
-  lathe(g, 76, 42, [[21, 3.8], [23, 3.2], [26, 4.8]], M.hempRope, 1);
-  fillDisc(g, 76, 25, 42, 3.5, 3.5, M.wheatGold, 1);
+  // Integral rear-right mortised oak grain-jar staging wing on mill stand (x = 66..85, z = 12..29, y = 3..39)
+  g.box(80, 3, 14, 84, 35, 19, M.cedarDark, 1);
+  g.box(80, 3, 24, 84, 35, 28, M.cedarDark, 1);
+  g.box(66, 13, 15, 80, 17, 18, M.cedarWarm, 1);
+  g.box(66, 35, 12, 85, 39, 29, T.oakHoney, 1);
+
+  // Plump tied burlap wheat-grain sack in front of staging wing (cx = 76, cz = 45, y = 3..26)
+  g.ellipsoid(76, 13, 45, 8.5, 10.5, 9.0, M.willowWicker, 1);
+  lathe(g, 76, 45, [[21, 3.8], [23, 3.2], [26, 4.8]], M.hempRope, 1);
+  fillDisc(g, 76, 25, 45, 3.5, 3.5, M.wheatGold, 1);
+
+  // Guarantee bare oak mill-stand staging surface headspace (x = 68..84, z = 14..28, yTop = 39)
+  g.clearBox(68, 40, 14, 84, 74, 28);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -960,72 +979,87 @@ function buildSugarIronCauldronStove(id, ctx) {
 }
 
 /* ============================================================================
- * 7. c6_home_indigo_dye_stone_vat — 染布青石缸 (~1.66m x 1.74m x 1.23m, vs = 0.016m)
+ * 7. c6_home_indigo_dye_stone_vat — 染布青石缸 (~1.66m x 1.78m x 1.23m, vs = 0.016m)
  * ========================================================================== */
 function buildIndigoDyeStoneVat(id, ctx) {
   const g = grid(112, 114, 84, 0.016);
 
+  const B = {
+    bluestone: block16(M.bluestone),
+    bluestoneDark: block16(M.bluestoneDark),
+    cobbleGrey: block16(M.cobbleGrey),
+    cedarDark: block16(M.cedarDark),
+    cedarWarm: block16(M.cedarWarm),
+    oakHoney: block16(M.oakHoney),
+    linenWhite: block16(M.linenWhite),
+    indigoLiquor: block16(M.indigoLiquor),
+    indigoDeep: block16(M.indigoDeep),
+    indigoMid: block16(M.indigoMid),
+    indigoLight: block16(M.indigoLight),
+    wroughtIron: block16(M.wroughtIron),
+    willowWicker: block8(M.willowWicker),
+    bambooGold: block8(M.bambooGold),
+  };
+
   // Bluestone dyehouse drainage apron & slatted front wooden duckboard (y = 0..5)
-  g.box(4, 0, 4, 107, 4, 80, T.bluestoneDark, 1);
+  g.box(4, 0, 4, 107, 4, 80, B.bluestoneDark, 1);
   for (let px = 20; px <= 88; px += 7) {
-    g.box(px, 4, 62, px + 5, 5, 78, M.cedarWarm, 1);
+    g.box(px, 4, 62, px + 5, 5, 78, B.cedarWarm, 1);
   }
 
-  // Thick circular bluestone-and-mortar indigo dye vat (cx = 54, cz = 37, r = 27, y = 4..43)
+  // Thick circular bluestone-and-mortar indigo dye vat (solid below dye surface y=38 -> zero hidden inner faces!)
   latheHollow(g, {
     cx: 54,
     cz: 37,
     profile: [[4, 26, 26], [24, 28, 28], [43, 27, 27]],
     wall: 5.5,
-    floorTopY: 9,
-    outerColor: M.bluestone,
-    innerColor: M.bluestoneDark,
-    rimColor: M.cobbleGrey,
+    floorTopY: 38,
+    outerColor: B.bluestone,
+    innerColor: B.indigoLiquor,
+    rimColor: B.cobbleGrey,
     bandY: 26,
-    bandColor: M.wroughtIron,
+    bandColor: B.wroughtIron,
     mat: 1,
   });
-  // Deep midnight-indigo dye bath (y = 10..38) crowned with airy white-blue indigo flower froth!
-  for (let y = 10; y <= 38; y += 1) {
-    fillDisc(g, 54, y, 37, 21.5, 21.5, M.indigoLiquor, 1);
-  }
+  fillDisc(g, 54, 38, 37, 21.5, 21.5, B.indigoLiquor, 1);
   for (const [fx, fz, fr] of [[54, 37, 9.0], [45, 33, 5.5], [63, 41, 6.0], [50, 45, 4.8]]) {
-    g.ellipsoid(fx, 39, fz, fr, 1.5, fr, M.foamWhite, 1);
+    fillDisc(g, fx, 39, fz, fr, fr, M.foamWhite, 1);
   }
 
-  // Twin mortised cedar drying frame posts flanking vat (x = 18 & x = 88, z = 35..40, y = 4..110)
+  // Twin mortised cedar drying frame posts flanking vat (x = 18 & x = 86, z = 35..40, y = 4..110)
   for (const px of [18, 86]) {
-    g.box(px, 4, 35, px + 5, 110, 40, M.cedarDark, 1);
-    strand(g, [[px + 2, 4, 22], [px + 2, 28, 35]], M.cedarWarm, 2.0, 1);
-    strand(g, [[px + 2, 4, 52], [px + 2, 28, 40]], M.cedarWarm, 2.0, 1);
+    g.box(px, 4, 35, px + 5, 110, 40, B.cedarDark, 1);
+    strand(g, [[px + 2, 4, 22], [px + 2, 28, 35]], B.cedarWarm, 2.0, 1);
+    strand(g, [[px + 2, 4, 52], [px + 2, 28, 40]], B.cedarWarm, 2.0, 1);
   }
-  // Overhead round cloth-airing crossbar (y = 104..108, x = 12..99, z = 36..39)
-  g.box(12, 104, 36, 99, 108, 39, M.oakHoney, 1);
+  g.box(12, 104, 36, 99, 108, 39, B.oakHoney, 1);
 
-  // Continuous `drape` of gradient shibori tie-dyed cotton fabric looping over crossbar into vat!
+  // Left-side cedar cloth-wringing & folding bench (x = 6..18, z = 10..31, y = 4..24 -> surfaceTopY = 25 * 0.016 = 0.4m)
+  g.box(7, 4, 11, 10, 22, 14, B.cedarDark, 1);
+  g.box(7, 4, 27, 10, 22, 30, B.cedarDark, 1);
+  g.box(6, 22, 10, 18, 24, 31, B.oakHoney, 1);
+  g.clearBox(6, 25, 10, 16, 45, 31);
+
+  // Continuous `drape` of gradient shibori tie-dyed cotton fabric looping over crossbar into vat
   drape(
     g,
-    28,
-    30,
+    18,
+    20,
     (u, v) => {
-      const x = 31 + u * 1.65;
-      const t = v / 30;
-      // Arch smoothly over crossbar at t=0.5 or hang in pleated double-sheet from y=107 down to y=41!
-      const y = 106 - t * 64;
-      const pleat = Math.sin(u * 0.85) * (1.2 + t * 2.4);
-      const z = 38 + pleat + t * 3.0;
+      const x = 31 + (u / 18) * 46;
+      const t = v / 20;
+      const y = 106 - t * 65;
+      const pleat = Math.round(Math.sin(u * 0.9) * 1.5);
+      const z = 38 + pleat + Math.round(t * 2.0);
       return [x, y, z];
     },
     (x, y, z) => {
       if (y > 88) {
-        const tieDot = ((Math.floor(x / 5) + Math.floor(y / 5)) % 3 === 0);
-        return evalColor(tieDot ? M.linenWhite : M.indigoLight, x, y, z);
+        const tieDot = ((Math.floor(x / 10) + Math.floor(y / 10)) % 3 === 0);
+        return evalColor(tieDot ? B.linenWhite : B.indigoLight, x, y, z);
       }
-      if (y > 66) {
-        const band = ((Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0);
-        return evalColor(band ? M.indigoMid : M.indigoLight, x, y, z);
-      }
-      return evalColor(M.indigoDeep, x, y, z);
+      if (y > 66) return evalColor(B.indigoMid, x, y, z);
+      return evalColor(B.indigoDeep, x, y, z);
     },
     1
   );
@@ -1035,8 +1069,8 @@ function buildIndigoDyeStoneVat(id, ctx) {
     [25, 4, 62, 1.5, 1.5, 1.5],
     [36, 46, 49, 1.5, 1.5, 1.5],
     [42, 62, 42, 1.5, 1.5, 1.5],
-  ], M.bambooGold, 1);
-  g.box(21, 4, 60, 30, 7, 64, M.oakHoney, 1);
+  ], B.bambooGold, 1);
+  g.box(21, 4, 60, 30, 7, 64, B.oakHoney, 1);
 
   // Side wicker basket holding finished rolled indigo bolts (cx = 95, cz = 60)
   latheHollow(g, {
@@ -1044,19 +1078,19 @@ function buildIndigoDyeStoneVat(id, ctx) {
     cz: 60,
     profile: [[4, 7.5, 7.5], [18, 9.5, 9.5]],
     wall: 2.0,
-    floorTopY: 7,
-    outerColor: M.willowWicker,
-    innerColor: M.bambooGold,
+    floorTopY: 14,
+    outerColor: B.willowWicker,
+    innerColor: B.bambooGold,
     mat: 1,
   });
-  sweepLimb(g, [[92, 12, 58, 2.8, 2.8, 2.8], [94, 26, 56, 2.8, 2.8, 2.8]], M.indigoDeep, 1);
-  sweepLimb(g, [[98, 12, 62, 2.8, 2.8, 2.8], [99, 24, 63, 2.8, 2.8, 2.8]], M.indigoLight, 1);
+  g.box(91, 14, 56, 94, 25, 59, B.indigoDeep, 1);
+  g.box(97, 14, 60, 100, 23, 63, B.indigoLight, 1);
 
   return finalizeHomestead(id, g, ctx);
 }
 
 /* ============================================================================
- * 8. c6_home_beeswax_candle_bench — 蜂蜡浇烛台 (~1.74m x 1.56m x 0.93m, vs = 0.015m)
+ * 8. c6_home_beeswax_candle_bench — 蜂蜡浇烛台 (~1.74m x 1.59m x 0.93m, vs = 0.015m)
  * ========================================================================== */
 function buildBeeswaxCandleBench(id, ctx) {
   const g = grid(122, 108, 68, 0.015);
@@ -1077,7 +1111,7 @@ function buildBeeswaxCandleBench(id, ctx) {
   g.box(48, 17, 26, 64, 22, 38, M.beeswaxGold, 1);
   lathe(g, 82, 34, [[17, 5.5], [26, 5.5]], M.linenCream, 1);
 
-  // Thick oak chandler tabletop (y = 43..47)
+  // Thick oak chandler tabletop (y = 43..47 -> surfaceTopY = 48 * 0.015 = 0.72m)
   g.box(10, 43, 12, 112, 47, 56, T.oakHoney, 1);
 
   // Left: Brick-and-iron charcoal brazier (cx = 28, cz = 34, y = 48..57) + copper double-boiler wax pot!
@@ -1108,13 +1142,12 @@ function buildBeeswaxCandleBench(id, ctx) {
   for (let y = 60; y <= 68; y += 1) {
     fillDisc(g, 28, y, 34, 9.2, 9.2, M.beeswaxGold, 1);
   }
-  // Copper pouring ladle resting in wax pot
   strand(g, [[28, 68, 34], [38, 76, 44]], M.brassGold, 1.1, MAT_IRON);
 
-  // Center: Upright turned oak mast (x = 66, z = 34, y = 48..106) + spoked wooden candle-dipping wheel!
+  // Center: Upright turned oak mast (x = 66, z = 34, y = 48..105) + spoked wooden candle-dipping wheel
   lathe(g, 66, 34, [[48, 4.5], [52, 3.0], [105, 2.6]], M.cedarDark, 1);
-  // Circular wax-drip catch tray directly beneath hanging candles (y = 48..50)
-  fillDisc(g, 66, 48, 34, 18.5, 18.5, M.beeswaxAmber, 1);
+  // Circular wax-drip catch tray sized to leave x = 41..50 bare oak tabletop workspace!
+  fillDisc(g, 66, 48, 34, 15.0, 15.0, M.beeswaxAmber, 1);
   // Spoked horizontal wooden dipping wheel at y = 96 (radius 17)
   latheHollow(g, {
     cx: 66,
@@ -1132,7 +1165,6 @@ function buildBeeswaxCandleBench(id, ctx) {
     if (k % 2 === 0) {
       strand(g, [[66, 96, 34], [wx, 96, wz]], M.oakHoney, 1.1, 1);
     }
-    // Hanging wick & tapered dipped golden beeswax candle!
     strand(g, [[wx, 95, wz], [wx, 89, wz]], M.linenCream, 0.7, 1);
     sweepLimb(g, [
       [wx, 89, wz, 1.3, 1.3, 1.3],
@@ -1149,16 +1181,18 @@ function buildBeeswaxCandleBench(id, ctx) {
       g.set(mx, 66, mz, evalColor(M.linenWhite, mx, 66, mz), 1);
     }
   }
-  // Finished thick pillar candle burning with warm golden flame on brass saucer (cx = 98, cz = 47)
   fillDisc(g, 98, 48, 47, 5.0, 5.0, M.brassGold, MAT_IRON);
   lathe(g, 98, 47, [[49, 3.2], [59, 3.0]], M.beeswaxGold, 1);
   g.ellipsoid(98, 62, 47, 1.5, 2.5, 1.5, M.emberGold, MAT_EMBER);
+
+  // Guarantee bare oak tabletop workspace (x = 41..50, z = 14..54, y = 48..66)
+  g.clearBox(41, 48, 14, 50, 66, 54);
 
   return finalizeHomestead(id, g, ctx);
 }
 
 /* ============================================================================
- * 9. c6_home_hide_stretching_frame — 绷皮木框架 (~1.74m x 1.78m x 0.88m, vs = 0.016m)
+ * 9. c6_home_hide_stretching_frame — 绷皮木框架 (~1.73m x 1.84m x 0.88m, vs = 0.016m)
  * ========================================================================== */
 function buildHideStretchingFrame(id, ctx) {
   const g = grid(116, 116, 62, 0.016);
@@ -1202,14 +1236,11 @@ function buildHideStretchingFrame(id, ctx) {
   const zAtY = (y) => Math.round(29 - ((y - 4) / 106) * 5);
   for (const px of [18, 96]) {
     sweepLimb(g, [[px, 3, 29, 2.8, 2.8, 2.8], [px, 112, 24, 2.5, 2.5, 2.5]], M.birchBark, 1);
-    // Front & rear diagonal cedar brace struts anchored into stone base
     sweepLimb(g, [[px, 3, 9, 2.0, 2.0, 2.0], [px, 68, zAtY(68), 1.9, 1.9, 1.9]], M.cedarWarm, 1);
     sweepLimb(g, [[px, 3, 47, 2.0, 2.0, 2.0], [px, 46, zAtY(46), 1.9, 1.9, 1.9]], M.cedarWarm, 1);
   }
-  // Top & bottom lashed horizontal birch cross-poles (y = 16 and y = 104)
   sweepLimb(g, [[12, 16, zAtY(16), 2.5, 2.5, 2.5], [102, 16, zAtY(16), 2.5, 2.5, 2.5]], M.birchBark, 1);
   sweepLimb(g, [[12, 104, zAtY(104), 2.5, 2.5, 2.5], [102, 104, zAtY(104), 2.5, 2.5, 2.5]], M.birchBark, 1);
-  // Hemp rope square-lashings at all 4 pole intersections
   for (const lx of [18, 96]) {
     for (const ly of [16, 104]) {
       g.ellipsoid(lx, ly, zAtY(ly), 3.8, 3.8, 3.8, M.hempRope, 1);
@@ -1218,9 +1249,8 @@ function buildHideStretchingFrame(id, ctx) {
 
   // Whole stretched warm-chestnut & cream-bordered fur pelt (`drape`) suspended taut inside frame!
   const peltPoint = (u, v) => {
-    const nu = (u - 13) / 13; // -1..1
-    const nv = (v - 14) / 14; // -1..1
-    // Natural scalloped hide silhouette (wider at shoulders/hips, slightly waisted at middle)
+    const nu = (u - 13) / 13;
+    const nv = (v - 14) / 14;
     const flare = 1.0 + 0.16 * Math.cos(nv * Math.PI * 1.6);
     const x = 57 + nu * 25 * flare;
     const y = 60 + nv * 33;
@@ -1237,13 +1267,12 @@ function buildHideStretchingFrame(id, ctx) {
       const dx = Math.abs(x - 57);
       const dy = Math.abs(y - 60);
       if (dx > 22 || dy > 29) return evalColor(M.peltCream, x, y, z);
-      if (dx < 6) return evalColor(M.cedarDark, x, y, z); // darker dorsal ridge stripe
+      if (dx < 6) return evalColor(M.cedarDark, x, y, z);
       return evalColor((dx + dy) % 7 < 3 ? M.peltTawny : M.peltChestnut, x, y, z);
     },
     1
   );
 
-  // 16 radial taut hemp lacing cords tying the pelt perimeter solidly to all 4 birch frame poles!
   for (const u of [0, 6, 13, 20, 26]) {
     const pBot = peltPoint(u, 0).map(Math.round);
     const pTop = peltPoint(u, 28).map(Math.round);
@@ -1261,6 +1290,15 @@ function buildHideStretchingFrame(id, ctx) {
   g.box(95, 58, 28, 99, 76, 30, M.steelBright, MAT_IRON);
   g.box(95, 76, 27, 99, 81, 31, M.oakHoney, 1);
   g.box(95, 53, 27, 99, 58, 31, M.oakHoney, 1);
+
+  // Front-center low oak tanner's hide-salting workbench (x = 41..74, z = 38..54, y = 3..15 -> surfaceTopY = 0.256m)
+  for (const lx of [42, 70]) {
+    for (const lz of [39, 50]) {
+      g.box(lx, 3, lz, lx + 3, 13, lz + 3, T.cedarDark, 1);
+    }
+  }
+  g.box(41, 13, 38, 74, 15, 54, T.oakHoney, 1);
+  g.clearBox(41, 16, 38, 74, 36, 54);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1364,91 +1402,111 @@ function buildHearthsideBookcase(id, ctx) {
 }
 
 /* ============================================================================
- * 11. c6_home_courtyard_wood_swing — 庭院木秋千 (~2.25m x 2.16m x 1.44m, vs = 0.018m)
+ * 11. c6_home_courtyard_wood_swing — 庭院木秋千 (~2.25m x 2.18m x 1.44m, vs = 0.018m)
  * ========================================================================== */
 function buildCourtyardWoodSwing(id, ctx) {
   const g = grid(132, 124, 88, 0.018);
 
-  // Garden flagstone & lawn-edged terrace pad uniting all 4 A-frame legs (y = 0..3, x = 4..128, z = 4..83)
-  g.box(4, 0, 4, 128, 3, 83, T.cobbleGrey, 1);
-  g.box(10, 3, 9, 122, 4, 78, T.bluestone, 1);
+  const B = {
+    cobbleGrey: block16(M.cobbleGrey),
+    bluestone: block16(M.bluestone),
+    cedarDark: block16(M.cedarDark),
+    cedarWarm: block16(M.cedarWarm),
+    oakHoney: block16(M.oakHoney),
+    mapleGold: block16(M.mapleGold),
+    linenCream: block16(M.linenCream),
+    sageCloth: block16(M.sageCloth),
+    roseCloth: block16(M.roseCloth),
+    wroughtIron: block16(M.wroughtIron),
+    terracotta: block8(M.terracotta),
+    leafMid: block8(M.leafMid),
+  };
 
-  // Heavy 4-legged cedar A-frame swing pavilion (left apex x = 14, right apex x = 118, z = 10..77 -> apex z = 44, y = 108)
+  // Garden flagstone & lawn-edged terrace pad uniting all 4 A-frame legs (y = 0..4, x = 4..128, z = 4..83)
+  g.box(4, 0, 4, 128, 3, 83, B.cobbleGrey, 1);
+  g.box(10, 3, 9, 122, 4, 78, B.bluestone, 1);
+
+  // Clean stepped cedar A-frame swing pavilion (left x = 14, right x = 118, z = 10..77 -> apex z = 44, y = 108)
   for (const [ax, sx] of [[14, 1], [118, -1]]) {
-    sweepLimb(g, [[ax, 4, 10, 3.2, 3.2, 3.2], [ax, 108, 43, 2.8, 2.8, 2.8]], M.cedarDark, 1);
-    sweepLimb(g, [[ax, 4, 77, 3.2, 3.2, 3.2], [ax, 108, 45, 2.8, 2.8, 2.8]], M.cedarDark, 1);
-    // Horizontal A-tie & diagonal knee brace into top ridge beam
-    g.box(ax - 2, 58, 24, ax + 2, 62, 63, M.cedarWarm, 1);
-    sweepLimb(g, [[ax, 84, 44, 2.2, 2.2, 2.2], [ax + sx * 16, 106, 44, 2.2, 2.2, 2.2]], M.cedarWarm, 1);
+    for (let s = 0; s < 13; s += 1) {
+      const y0 = 4 + s * 8;
+      const y1 = Math.min(108, y0 + 9);
+      const t = s / 12;
+      const zBack = Math.round(10 + t * 33);
+      const zFront = Math.round(77 - t * 32);
+      g.box(ax - 2, y0, zBack - 2, ax + 2, y1, zBack + 2, B.cedarDark, 1);
+      g.box(ax - 2, y0, zFront - 2, ax + 2, y1, zFront + 2, B.cedarDark, 1);
+    }
+    g.box(ax - 2, 58, 24, ax + 2, 62, 63, B.cedarWarm, 1);
+    for (let k = 0; k < 4; k += 1) {
+      const bx0 = Math.min(ax + sx * (2 + k * 4), ax + sx * (6 + k * 4));
+      const bx1 = Math.max(ax + sx * (2 + k * 4), ax + sx * (6 + k * 4));
+      g.box(bx0, 88 + k * 5, 42, bx1, 94 + k * 5, 46, B.cedarWarm, 1);
+    }
   }
 
   // Heavy mortised top ridge beam & canopy purlin outriggers (y = 105..110, x = 8..124)
-  g.box(8, 105, 41, 124, 110, 47, M.cedarDark, 1);
+  g.box(8, 105, 41, 124, 110, 47, B.cedarDark, 1);
   for (const cx of [14, 66, 118]) {
-    g.box(cx - 2, 104, 16, cx + 2, 107, 72, M.oakHoney, 1);
+    g.box(cx - 2, 104, 16, cx + 2, 107, 72, B.oakHoney, 1);
   }
-  g.box(8, 102, 16, 124, 105, 19, M.oakHoney, 1);
-  g.box(8, 102, 69, 124, 105, 72, M.oakHoney, 1);
+  g.box(8, 102, 15, 124, 105, 19, B.oakHoney, 1);
+  g.box(8, 102, 69, 124, 105, 73, B.oakHoney, 1);
 
-  // Arched cream-and-sage striped sunshade fabric canopy (`drape`) pitched cleanly over purlins (y = 101..121)
-  drape(
-    g,
-    38,
-    24,
-    (u, v) => {
-      const x = 8 + (u / 38) * 116;
-      const nv = (v - 12) / 12; // -1..1 across Z
-      const z = 44 + nv * 29;
-      const val = Math.abs(nv) > 0.9 ? -3 * ((Math.abs(nv) - 0.9) / 0.1) : 0;
-      const y = 120 - Math.pow(Math.abs(nv), 1.35) * 16 + val;
-      return [x, y, z];
-    },
-    (x, y, z) => {
-      const stripe = Math.floor(x / 7) % 3;
-      return evalColor(stripe === 0 ? M.sageCloth : T.linenCream, x, y, z);
-    },
-    1
-  );
+  // Lapped cream-and-sage striped sunshade canopy pitched over purlins (y = 104..120, LOD1-aligned courses!)
+  for (let band = 0; band < 7; band += 1) {
+    const d0 = band * 4;
+    const d1 = Math.min(29, d0 + 4);
+    const cy = 118 - band * 2;
+    for (const sgn of [-1, 1]) {
+      const zA = sgn < 0 ? 44 - d1 : 44 + d0;
+      const zB = sgn < 0 ? 44 - d0 : 44 + d1;
+      for (let x = 8; x <= 116; x += 12) {
+        const xEnd = Math.min(124, x + 11);
+        const stripeCol = (Math.floor((x - 8) / 12) % 2 === 0) ? B.linenCream : B.sageCloth;
+        g.box(x, cy, zA, xEnd, cy + 2, zB, stripeCol, 1);
+      }
+    }
+  }
 
-  // 4 forged wrought-iron suspension chains (`MAT_IRON`) hanging from ridge beam to double swing bench!
+  // 4 forged wrought-iron suspension chains (`MAT_IRON`) hanging from ridge beam down to swing bench
   for (const sx of [30, 102]) {
-    strand(g, [[sx, 105, 43], [sx, 48, 34]], M.wroughtIron, 1.1, MAT_IRON);
-    strand(g, [[sx, 105, 45], [sx, 48, 55]], M.wroughtIron, 1.1, MAT_IRON);
+    strand(g, [[sx, 105, 43], [sx, 34, 34]], B.wroughtIron, 0.9, MAT_IRON);
+    strand(g, [[sx, 105, 45], [sx, 34, 55]], B.wroughtIron, 0.9, MAT_IRON);
   }
 
-  // Suspended carved curved-back two-seater teak swing bench (x = 28..104, z = 32..57, y = 30..62)
+  // Suspended two-seater teak swing bench calibrated so cushion top = y = 26 -> seatY = 27 * 0.018 = 0.486m!
   for (const sx of [29, 101]) {
-    g.box(sx, 33, 33, sx + 3, 49, 56, M.cedarDark, 1); // scrolled armrests
-    g.box(sx, 35, 32, sx + 3, 62, 36, M.cedarDark, 1); // backrest stiles
+    g.box(sx, 19, 33, sx + 3, 35, 56, B.cedarDark, 1);
+    g.box(sx, 21, 32, sx + 3, 48, 36, B.cedarDark, 1);
   }
-  // Curved slatted seat & scalloped crest rail
-  for (let sz = 35; sz <= 54; sz += 4) {
-    g.box(31, 34, sz, 101, 36, sz + 2, M.oakHoney, 1);
+  g.box(31, 20, 35, 101, 22, 55, B.oakHoney, 1);
+  for (let sy = 26; sy <= 44; sy += 6) {
+    g.box(31, sy, 33, 101, sy + 3, 35, B.oakHoney, 1);
   }
-  for (let sy = 40; sy <= 58; sy += 5) {
-    g.box(31, sy, 33, 101, sy + 3, 35, M.oakHoney, 1);
-  }
-  // Arched carved crest rail on swing backrest
-  for (let x = 31; x <= 101; x += 1) {
-    const crest = Math.round(Math.sin(((x - 31) / 70) * Math.PI) * 5);
-    g.box(x, 59, 33, x, 61 + crest, 35, M.mapleGold, 1);
+  g.box(31, 45, 33, 101, 48, 35, B.mapleGold, 1);
+  g.box(46, 48, 33, 86, 51, 35, B.mapleGold, 1);
+
+  // Tufted rose-and-cream seat cushions (top y = 26 -> 0.486m) & twin cozy throw pillows
+  for (const px of [36, 68]) {
+    g.box(px, 23, 37, px + 28, 26, 53, px === 36 ? B.linenCream : B.roseCloth, 1);
+    g.box(px + 6, 27, 36, px + 22, 36, 40, px === 36 ? B.sageCloth : B.roseCloth, 1);
   }
 
-  // Tufted rose-and-cream plaid seat cushion & twin cozy throw pillows!
-  for (const px of [36, 68]) {
-    g.box(px, 37, 37, px + 28, 40, 53, (x, y, z) => {
-      const check = ((Math.floor(x / 4) + Math.floor(z / 4)) % 2 === 0);
-      return evalColor(check ? M.roseCloth : M.linenCream, x, y, z);
-    }, 1);
-    g.ellipsoid(px + 14, 46, 39, 9.5, 6.0, 3.2, px === 36 ? M.sageCloth : M.roseCloth, 1);
+  // Rear garden teak tea-console table behind swing (x = 46..86, z = 13..26, y = 4..24 -> surfaceTopY = 0.45m)
+  for (const lx of [48, 82]) {
+    for (const lz of [14, 23]) {
+      g.box(lx, 4, lz, lx + 3, 22, lz + 3, B.cedarDark, 1);
+    }
   }
+  g.box(46, 22, 13, 86, 24, 26, B.oakHoney, 1);
+  g.clearBox(46, 25, 13, 86, 44, 26);
 
   // Blooming terracotta flowerpots nestled beside front left & right swing posts
   for (const fx of [20, 112]) {
-    lathe(g, fx, 68, [[4, 5.0], [13, 6.8]], M.terracotta, 1);
-    g.ellipsoid(fx, 16, 68, 7.2, 5.0, 7.2, M.leafMid, 1);
-    g.ellipsoid(fx - 2, 20, 69, 2.8, 2.4, 2.8, M.roseCloth, 1);
-    g.ellipsoid(fx + 3, 19, 66, 2.6, 2.2, 2.6, M.marigoldGold, 1);
+    g.box(fx - 5, 4, 63, fx + 5, 13, 73, B.terracotta, 1);
+    g.box(fx - 6, 13, 62, fx + 6, 20, 74, B.leafMid, 1);
+    g.box(fx - 3, 20, 65, fx + 3, 22, 71, fx === 20 ? B.roseCloth : M.marigoldGold, 1);
   }
 
   return finalizeHomestead(id, g, ctx);
@@ -1502,7 +1560,7 @@ function buildRattanRockingChair(id, ctx) {
   g.box(18, 28, 28, 52, 31, 57, M.rattanHoney, 1);
   g.box(21, 31, 31, 49, 35, 54, M.sageCloth, 1);
 
-  // High arched woven-rattan medallion backrest reclining gently from z = 29, y = 31 up to z = 18, y = 84!
+  // High arched woven-rattan medallion backrest reclining gently from z = 29, y = 31 up to z = 18, y = 83
   for (let v = 0; v <= 52; v += 1) {
     const y = 31 + v;
     const z = Math.round(29 - (v / 52) * 11);
@@ -1511,7 +1569,9 @@ function buildRattanRockingChair(id, ctx) {
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const isFrame = Math.abs(dx) >= halfW - 2 || v >= 50;
       const cane = ((dx + v) % 3 === 0) ? M.rattanDark : M.rattanHoney;
-      g.box(35 + dx, y, z, 35 + dx, y, z + 1, isFrame ? M.cedarWarm : cane, 1);
+      const col = isFrame ? M.cedarWarm : cane;
+      g.set(35 + dx, y, z, evalColor(col, 35 + dx, y, z), 1);
+      g.set(35 + dx, y, z + 1, evalColor(col, 35 + dx, y, z + 1), 1);
     }
   }
 
@@ -1543,11 +1603,11 @@ function buildRattanRockingChair(id, ctx) {
     1
   );
 
-  // Right companion: Hourglass woven-rattan side tea table (cx = 73, cz = 43, y = 3..38) + celadon teacup!
+  // Right companion: Hourglass woven-rattan side tea table (cx = 73, cz = 43, y = 3..37) + magazine shelf & celadon teacup
   latheHollow(g, {
     cx: 73,
     cz: 43,
-    profile: [[3, 12, 12], [20, 7.5, 7.5], [36, 13.5, 13.5]],
+    profile: [[3, 12, 12], [20, 8.5, 8.5], [36, 13.8, 13.8]],
     wall: 2.2,
     floorTopY: 35,
     outerColor: M.rattanHoney,
@@ -1555,12 +1615,13 @@ function buildRattanRockingChair(id, ctx) {
     rimColor: M.cedarWarm,
     mat: 1,
   });
-  fillDisc(g, 73, 37, 43, 13.0, 13.0, M.oakHoney, 1);
-  // Celadon porcelain teacup on saucer & open afternoon book
-  fillDisc(g, 70, 38, 40, 4.0, 4.0, M.porcelainWhite, 1);
-  lathe(g, 70, 40, [[39, 2.5], [43, 3.0]], M.celadonGlaze, 1);
-  g.box(73, 38, 45, 81, 40, 51, M.bookCrimson, 1);
-  g.box(74, 40, 46, 80, 41, 50, M.linenWhite, 1);
+  fillDisc(g, 73, 19, 43, 7.5, 7.5, M.rattanHoney, 1);
+  g.box(69, 20, 39, 77, 22, 47, M.bookCrimson, 1);
+  g.box(70, 22, 40, 76, 23, 46, M.linenWhite, 1);
+  fillDisc(g, 73, 37, 43, 13.6, 13.6, M.oakHoney, 1);
+  fillDisc(g, 70, 38, 35, 3.2, 3.2, M.porcelainWhite, 1);
+  lathe(g, 70, 35, [[39, 2.2], [42, 2.6]], M.celadonGlaze, 1);
+  g.clearBox(65, 38, 41, 81, 72, 51);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1597,30 +1658,28 @@ function buildWoodChoppingBlock(id, ctx) {
     bandColor: M.wroughtIron,
     mat: 1,
   });
-  // Concentric annual tree rings on the bright end-grain chopping top (y = 42) + V-chop notch!
+  // Concentric annual tree rings on the bright end-grain chopping top (y = 42)
   for (let z = 23; z <= 59; z += 1) {
     for (let x = 12; x <= 48; x += 1) {
       const dist = Math.hypot(x - 30, z - 41);
-      if (dist <= 15.2) {
+      if (dist <= 15.6) {
         const ring = Math.floor(dist / 3) % 2 === 0;
         g.set(x, 42, z, evalColor(ring ? M.woodEnd : M.woodRing, x, 42, z), 1);
       }
     }
   }
 
-  // Half-split oak billet standing on stump + broad steel felling axe bitten diagonally into heartwood (y = 42..72)!
-  sweepLimb(g, [[28, 42, 39, 4.5, 2.0, 4.5], [28, 52, 39, 4.3, 2.0, 4.3]], M.barkRough, 1);
-  fillDisc(g, 28, 53, 39, 3.6, 3.6, M.woodEnd, 1);
-  // Broad wedge-shaped forged steel axe head (`MAT_IRON`) embedded in split billet
+  // Half-split oak billet on rear quadrant of stump (z = 31) + broad steel felling axe bitten diagonally into heartwood (y = 42..72)
+  sweepLimb(g, [[28, 42, 31, 4.2, 2.0, 4.2], [28, 52, 31, 4.0, 2.0, 4.0]], M.barkRough, 1);
+  fillDisc(g, 28, 53, 31, 3.4, 3.4, M.woodEnd, 1);
   for (let u = 0; u <= 11; u += 1) {
-    const hw = Math.round(4.5 - u * 0.25);
-    g.box(28 + u, 50 + Math.round(u * 0.4), 39 - hw, 30 + u, 54 + Math.round(u * 0.4), 39 + hw, u < 4 ? M.steelBright : M.castIron, MAT_IRON);
+    const hw = Math.round(4.2 - u * 0.25);
+    g.box(28 + u, 50 + Math.round(u * 0.4), 31 - hw, 30 + u, 54 + Math.round(u * 0.4), 31 + hw, u < 4 ? M.steelBright : M.castIron, MAT_IRON);
   }
-  // Curved hickory felling axe handle rising cleanly to y = 72!
   sweepLimb(g, [
-    [36, 54, 39, 1.6, 1.6, 1.6],
-    [44, 64, 39, 1.5, 1.5, 1.5],
-    [51, 72, 39, 1.8, 1.8, 1.8],
+    [36, 54, 31, 1.6, 1.6, 1.6],
+    [44, 64, 31, 1.5, 1.5, 1.5],
+    [51, 72, 31, 1.8, 1.8, 1.8],
   ], M.mapleGold, 1);
 
   // Right side: Timber firewood storage crib (x = 54..80, z = 14..52, y = 3..38) stacked with birch & oak logs!
@@ -1657,6 +1716,9 @@ function buildWoodChoppingBlock(id, ctx) {
   for (const [kx, kz] of [[64, 62], [69, 65], [66, 67], [70, 62]]) {
     strand(g, [[kx, 7, kz], [kx + 2, 22, kz + 1]], M.woodEnd, 1.2, 1);
   }
+
+  // Guarantee bare oak chopping-stump front staging surface (x = 21..39, z = 40..51, yTop = 42)
+  g.clearBox(21, 43, 40, 39, 73, 51);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1812,97 +1874,104 @@ function buildHempClotheslineRack(id, ctx) {
 function buildPatioTeaTable(id, ctx) {
   const g = grid(120, 128, 108, 0.018);
 
-  // Preservative-treated slatted cedar patio deck uniting table, umbrella & twin cottage chairs (y = 0..4)
-  g.box(4, 0, 4, 115, 3, 103, T.cedarDark, 1);
-  for (let px = 6; px <= 110; px += 7) {
-    g.box(px, 3, 6, px + 5, 4, 101, T.cedarWarm, 1);
+  // Preservative-treated slatted cedar patio deck uniting table, umbrella & twin cottage chairs (x = 4..115, z = 4..103 -> span [112, 127, 100])
+  g.box(4, 0, 4, 115, 3, 103, block16(M.cedarDark), 1);
+  for (let px = 6; px <= 108; px += 8) {
+    g.box(px, 3, 6, Math.min(113, px + 6), 4, 101, block16(M.cedarWarm), 1);
   }
 
-  // Central stepped octagonal/round teak afternoon-tea table (cx = 60, cz = 54, r = 23, y = 4..43)
-  fillDisc(g, 60, 5, 54, 14, 14, M.cedarDark, 1);
-  for (let k = 0; k < 4; k += 1) {
-    const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
-    sweepLimb(g, [
-      [60 + Math.cos(a) * 14, 5, 54 + Math.sin(a) * 14, 2.4, 2.4, 2.4],
-      [60 + Math.cos(a) * 5, 22, 54 + Math.sin(a) * 5, 2.4, 2.4, 2.4],
-    ], M.cedarDark, 1);
+  // Central stepped octagonal teak afternoon-tea table (cx = 60, cz = 54, y = 4..43)
+  g.box(47, 5, 41, 73, 6, 67, 0x523521, 1);
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    g.box(60 + dx * 10 - 2, 6, 54 + dz * 10 - 2, 60 + dx * 10 + 2, 12, 54 + dz * 10 + 2, 0x523521, 1);
   }
-  lathe(g, 60, 54, [[6, 5.5], [39, 4.8]], M.oakHoney, 1);
+  g.box(55, 6, 49, 65, 39, 59, 0x8f6239, 1);
   for (let y = 40; y <= 43; y += 1) {
-    fillDisc(g, 60, y, 54, y >= 41 ? 23.5 : 21.5, y >= 41 ? 23.5 : 21.5, T.oakHoney, 1);
+    const rad = y >= 41 ? 23 : 21;
+    for (let dz = -rad; dz <= rad; dz += 1) {
+      for (let dx = -rad; dx <= rad; dx += 1) {
+        const rOct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.7071);
+        if (rOct <= rad) {
+          g.set(60 + dx, y, 54 + dz, rOct > rad - 2 ? 0x8f6239 : 0xa67446, 1);
+        }
+      }
+    }
   }
-  // Cream lace table runner draped across tabletop
-  g.box(53, 44, 31, 67, 44, 77, T.linenWhite, 1);
+  // Inlaid cream lace table runner flush with tabletop (y = 43) so south tabletop stays flat & clear
+  g.box(54, 43, 32, 66, 43, 75, 0xf4f1e8, 1);
 
-  // Central teak sun-umbrella mast rising to y = 126 with 8-ribbed cream-and-sage umbrella canopy!
-  lathe(g, 60, 54, [[44, 2.4], [122, 2.2]], M.cedarDark, 1);
+  // Central teak sun-umbrella mast rising to y = 126 with 8-ribbed cream-and-sage octagonal canopy
+  g.box(58, 44, 52, 62, 122, 56, 0x523521, 1);
   for (let k = 0; k < 8; k += 1) {
     const a = (k / 8) * Math.PI * 2;
     strand(g, [
       [60, 96, 54],
-      [60 + Math.cos(a) * 26, 108, 54 + Math.sin(a) * 26],
-    ], M.oakHoney, 1.1, 1);
+      [60 + Math.cos(a) * 26, 107, 54 + Math.sin(a) * 26],
+    ], 0xa67446, 1.0, 1);
     strand(g, [
-      [60, 120, 54],
-      [60 + Math.cos(a) * 44, 103, 54 + Math.sin(a) * 44],
-    ], M.oakHoney, 1.2, 1);
+      [60, 119, 54],
+      [60 + Math.cos(a) * 43, 103, 54 + Math.sin(a) * 43],
+    ], 0xa67446, 1.0, 1);
   }
-  // Smooth 8-panel octagonal umbrella cloth dome (y = 102..122, r = 45)
-  for (let dz = -45; dz <= 45; dz += 1) {
-    for (let dx = -45; dx <= 45; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r > 45) continue;
-      const uy = Math.round(121 - Math.pow(r / 45, 1.28) * 18);
+  // True 8-panel stepped octagonal umbrella cloth dome (y = 102..121, rOct <= 44) via g.set
+  for (let dz = -44; dz <= 44; dz += 1) {
+    for (let dx = -44; dx <= 44; dx += 1) {
+      const ax = Math.abs(dx);
+      const az = Math.abs(dz);
+      const rOct = Math.max(ax, az, (ax + az) * 0.7071);
+      if (rOct > 44) continue;
+      const tier = Math.floor(rOct / 3);
+      const uy = 121 - Math.round(tier * 1.25);
       const seg = ((Math.floor((Math.atan2(dz, dx) + Math.PI) / (Math.PI / 4))) % 2 === 0);
-      const col = r > 42 ? M.sageCloth : (seg ? T.linenCream : T.linenWhite);
-      g.box(60 + dx, uy, 54 + dz, 60 + dx, uy + 1, 54 + dz, col, 1);
+      const col = rOct > 41 ? 0x699173 : (seg ? 0xe5dcc8 : 0xf4f1e8);
+      g.set(60 + dx, uy, 54 + dz, col, 1);
+      g.set(60 + dx, uy + 1, 54 + dz, col, 1);
     }
   }
-  lathe(g, 60, 54, [[122, 3.5], [126, 1.4]], M.brassGold, MAT_IRON);
+  g.box(58, 122, 52, 62, 126, 56, 0xd49e3d, MAT_IRON);
 
-  // Afternoon tea service on tabletop:
-  // 1) Celadon porcelain teapot with curved spout & handle (cx = 51, cz = 47, y = 45..53)
-  lathe(g, 51, 47, [[45, 3.5], [49, 5.2], [52, 3.2]], M.celadonGlaze, 1);
-  g.ellipsoid(51, 53, 47, 2.2, 1.2, 2.2, M.porcelainWhite, 1);
-  strand(g, [[47, 48, 47], [44, 51, 47]], M.celadonGlaze, 1.0, 1);
-  // 2) Two-tier brass & white-porcelain strawberry scone dessert stand (cx = 69, cz = 48, y = 45..59)
-  strand(g, [[69, 45, 48], [69, 59, 48]], M.brassGold, 1.0, MAT_IRON);
-  fillDisc(g, 69, 49, 48, 6.5, 6.5, M.porcelainWhite, 1);
-  fillDisc(g, 69, 55, 48, 4.8, 4.8, M.porcelainWhite, 1);
-  for (const [sx, sz] of [[66, 46], [72, 50], [67, 51], [71, 46]]) {
-    g.ellipsoid(sx, 50.5, sz, 1.8, 1.4, 1.8, M.mapleGold, 1);
-    g.set(sx, 52, sz, evalColor(M.tomatoRed, sx, 52, sz), 1);
+  // Afternoon tea service arranged on north/side sectors of tabletop (leaving z = 60..72 bare for staging):
+  lathe(g, 51, 45, [[44, 3.5], [48, 5.0], [51, 3.0]], 0x8ab8a2, 1);
+  g.ellipsoid(51, 52, 45, 2.0, 1.2, 2.0, 0xf7f5ef, 1);
+  strand(g, [[47, 47, 45], [44, 50, 45]], 0x8ab8a2, 1.0, 1);
+  g.box(68, 44, 44, 70, 58, 46, 0xd49e3d, MAT_IRON);
+  fillDisc(g, 69, 48, 45, 6.0, 6.0, 0xf7f5ef, 1);
+  fillDisc(g, 69, 54, 45, 4.5, 4.5, 0xf7f5ef, 1);
+  for (const [sx, sz] of [[66, 43], [72, 47], [67, 48], [71, 43]]) {
+    g.box(sx - 1, 49, sz - 1, sx + 1, 50, sz + 1, 0xc99c62, 1);
+    g.set(sx, 51, sz, 0xd63229, 1);
   }
-  g.ellipsoid(68, 56.5, 48, 1.8, 1.4, 1.8, M.tomatoRed, 1);
-  g.ellipsoid(71, 56.5, 49, 1.6, 1.4, 1.6, M.beeswaxGold, 1);
-  // 3) Twin teacups on West & East settings
-  for (const tx of [45, 75]) {
-    fillDisc(g, tx, 45, 58, 3.2, 3.2, M.porcelainWhite, 1);
-    lathe(g, tx, 58, [[46, 2.0], [49, 2.4]], M.celadonGlaze, 1);
+  g.box(67, 55, 44, 69, 56, 46, 0xd63229, 1);
+  g.box(70, 55, 45, 72, 56, 47, 0xebb134, 1);
+  for (const tx of [44, 76]) {
+    g.box(tx - 3, 44, 51, tx + 3, 44, 57, 0xf7f5ef, 1);
+    g.box(tx - 2, 45, 52, tx + 2, 48, 56, 0x8ab8a2, 1);
   }
 
-  // Twin curved-back cottage patio chairs on West (cx = 21) and East (cx = 99) facing the table!
+  // Twin curved-back cottage patio chairs on West (cx = 21) and East (cx = 99) with seat cushion top at y = 27 (seatY = 28 * 0.018 = 0.504m)
   for (const [cx, backDir] of [[21, -1], [99, 1]]) {
     const bx = cx + backDir * 8;
     const fx = cx - backDir * 8;
     for (const lz of [44, 64]) {
-      g.box(Math.min(fx, fx + backDir * 2), 4, lz, Math.max(fx, fx + backDir * 2) + 1, 25, lz + 2, M.cedarDark, 1);
-      g.box(Math.min(bx, bx - backDir * 2), 4, lz, Math.max(bx, bx - backDir * 2) + 1, 53, lz + 2, M.cedarDark, 1);
+      g.box(Math.min(fx, fx + backDir * 2), 4, lz, Math.max(fx, fx + backDir * 2) + 1, 23, lz + 2, 0x523521, 1);
+      g.box(Math.min(bx, bx - backDir * 2), 4, lz, Math.max(bx, bx - backDir * 2) + 1, 51, lz + 2, 0x523521, 1);
     }
-    g.box(Math.min(bx, fx), 25, 43, Math.max(bx, fx) + 1, 27, 67, M.oakHoney, 1);
-    g.box(Math.min(bx, fx) + 2, 28, 45, Math.max(bx, fx) - 1, 30, 65, M.sageCloth, 1);
-    // Vertical backrest spindles & arched top rail
+    g.box(Math.min(bx, fx), 23, 43, Math.max(bx, fx) + 1, 25, 67, 0xa67446, 1);
+    g.box(Math.min(bx, fx) + 2, 26, 45, Math.max(bx, fx) - 1, 27, 65, 0x699173, 1);
     for (let sz = 47; sz <= 63; sz += 4) {
-      g.box(bx, 27, sz, bx + 1, 50, sz + 1, M.mapleGold, 1);
+      g.box(bx, 25, sz, bx + 1, 48, sz + 1, 0xc99c62, 1);
     }
-    g.box(bx, 50, 43, bx + 1, 54, 67, M.oakHoney, 1);
+    g.box(bx, 48, 43, bx + 1, 52, 67, 0xa67446, 1);
   }
 
   // Corner terracotta flowerpot on patio deck
-  lathe(g, 18, 18, [[4, 5.5], [14, 7.5]], M.terracotta, 1);
-  g.ellipsoid(18, 17, 18, 8.0, 5.5, 8.0, M.leafMid, 1);
-  g.ellipsoid(16, 21, 20, 3.0, 2.5, 3.0, M.roseCloth, 1);
-  g.ellipsoid(21, 20, 16, 2.8, 2.4, 2.8, M.marigoldGold, 1);
+  g.box(13, 4, 13, 23, 14, 23, 0xb85c39, 1);
+  g.ellipsoid(18, 17, 18, 7.5, 5.0, 7.5, 0x3b7f44, 1);
+  g.ellipsoid(16, 21, 20, 2.8, 2.2, 2.8, 0xc95b6b, 1);
+  g.ellipsoid(21, 20, 16, 2.6, 2.2, 2.6, 0xf2ad26, 1);
+
+  // Guarantee bare south tabletop staging zone (x = 49..71, z = 60..72, yTop = 43 -> surfaceTopY = 0.792m, 1.04m clear headroom under canopy)
+  g.clearBox(49, 44, 60, 71, 95, 72);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1911,124 +1980,140 @@ function buildPatioTeaTable(id, ctx) {
  * 16. c6_home_red_apple_tree — 红果苹果树 (~3.68m x 3.97m x 3.62m, vs = 0.032m)
  *     flora_and_landforms: y >= 2.5m AND min(w, d) >= 0.6 * y (0.91 * y -> ZERO POLE_TREE!)
  * ========================================================================== */
+const RED_APPLE_TREE_ORIGIN_Y = -0.384;
+
 function buildRedAppleTree(id, ctx) {
-  const g = grid(126, 132, 124, 0.032);
+  const g = grid(126, 140, 124, 0.032);
+  const barkMain = 0x594235;
+  const barkDark = 0x3f2d23;
+  const barkWarm = 0x735543;
+  const leafPalette = [
+    0x1d4a28,
+    0x275f33,
+    0x33733e,
+    0x3f8647,
+    0x4f994d,
+    0x63ad53,
+    0x78be59,
+    0x91cf63,
+  ];
 
-  // Mossy orchard earth & grassy root mound (y = 0..5, r = 34) + fallen apples & woven harvest basket!
-  for (let y = 0; y <= 3; y += 1) {
-    fillDisc(g, 63, y, 62, 34 - y * 1.5, 33 - y * 1.5, y === 0 ? T.soilRich : T.leafDeep, 1);
-  }
-  fillDisc(g, 63, 4, 62, 22, 21, T.leafMid, 1);
-
-  // 9 radiating gnarled buttress roots gripping the orchard turf (modeled on flora/cherry.js)
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 2.35;
+  // 8 asymmetric bare flaring orchard anchor roots descending to y = 0..1 (-0.384m below ground collar y = 12, ZERO base disk)
+  for (let i = 0; i < 8; i += 1) {
+    const a = i * 2.37 + 0.18;
+    const reach = 24 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
     const p = (r, y) => [63 + r * Math.cos(a), y, 62 + r * Math.sin(a)];
-    sweepLimb(g, [
-      [...p(28, 3), 2.2, 1.8, 2.2],
-      [...p(16, 6), 3.2, 2.8, 3.2],
-      [...p(6, 15), 4.2, 4.0, 4.2],
-    ], M.appleBark, 1);
+    strand(
+      g,
+      [p(reach, tipY), p(reach * 0.62, 7), p(10, 15), p(4, 27)],
+      i % 2 === 0 ? barkMain : barkDark,
+      2.3,
+      1
+    );
+    if (i % 2 === 0) {
+      const [mx, , mz] = p(reach * 0.48, 12);
+      g.ellipsoid(mx, 12, mz, 2.6, 1.5, 2.5, leafPalette[2], 1);
+    }
   }
 
-  // Woven bamboo apple-picking basket brimming with ripe red apples nestled against root flare!
-  latheHollow(g, {
-    cx: 82,
-    cz: 74,
-    profile: [[4, 6.5, 6.5], [14, 8.2, 8.2]],
-    wall: 2.0,
-    floorTopY: 6,
-    outerColor: M.bambooGold,
-    innerColor: M.willowWicker,
-    mat: 1,
-  });
-  for (const [ax, ay, az] of [[80, 14, 73], [84, 14, 75], [82, 15, 72], [82, 16, 75]]) {
-    g.ellipsoid(ax, ay, az, 2.3, 2.2, 2.3, M.appleCrimson, 1);
-  }
-  // 4 fallen red apples resting directly on the mossy turf mound
-  for (const [fx, fz] of [[46, 72], [75, 46], [51, 47], [42, 58]]) {
-    g.ellipsoid(fx, 5, fz, 2.1, 2.0, 2.1, M.appleBlush, 1);
-  }
+  // Gnarled multi-bend orchard apple trunk rising from ground collar (y = 9) up to crown crotch (y = 66)
+  strand(g, [[63, 9, 62], [59, 29, 64], [65, 48, 60], [62, 66, 62]], barkMain, 6.2, 1);
+  strand(g, [[65, 13, 61], [61, 30, 63], [66, 47, 59]], barkDark, 3.8, 1);
+  strand(g, [[61, 15, 64], [58, 32, 65], [63, 50, 62]], barkWarm, 3.0, 1);
 
-  // Gnarled multi-bend orchard apple trunk (3 natural turns from y = 4 up to crown crotch y = 58!)
-  sweepLimb(g, [
-    [63, 4, 62, 7.8, 7.8, 7.8],
-    [59, 22, 64, 6.8, 6.8, 6.8],
-    [65, 40, 60, 6.0, 6.0, 6.0],
-    [62, 56, 62, 5.4, 5.4, 5.4],
-  ], M.appleBark, 1);
+  // Small woven willow picker's basket hung by hemp rope from a lower pruning stub (y = 36..50, zero ground coaster)
+  strand(g, [[64, 48, 61], [75, 50, 68]], barkMain, 1.8, 1);
+  g.box(74, 42, 67, 76, 50, 69, 0xcba96e, 1);
+  g.box(71, 36, 64, 79, 42, 72, 0xc7a25a, 1);
+  g.box(72, 42, 65, 78, 43, 71, 0xc92626, 1);
 
-  // 10 sweeping primary & secondary orchard boughs spreading wide in X and Z (min(w, d) >= 3.6m!)
+  // 8 primary spreading orchard boughs + 3 upper mid-crown sub-boughs + 1 apical crown puff (12 airy clouds, min(w, d) >= 0.80 * h)
   const crownTips = [];
-  for (let i = 0; i < 10; i += 1) {
-    const a = (i / 10) * Math.PI * 2 + 0.28;
+  for (let i = 0; i < 8; i += 1) {
+    const a = i * 2.38 + 0.25;
     const isOuter = i % 2 === 0;
-    const reach = isOuter ? 43 : 34;
-    const startY = 44 + (i % 3) * 5;
-    const endY = isOuter ? 74 + (i % 3) * 6 : 94 + (i % 2) * 8;
+    const reach = isOuter ? 43 : 37;
+    const startY = 53 + (i % 3) * 4;
+    const endY = 82 + (i % 4) * 7;
     const midX = 62 + Math.cos(a + 0.14) * (reach * 0.55);
     const midZ = 62 + Math.sin(a + 0.14) * (reach * 0.55);
     const tipX = 63 + Math.cos(a) * reach;
     const tipZ = 62 + Math.sin(a) * reach;
 
-    sweepLimb(g, [
-      [62, startY, 62, 4.0, 4.0, 4.0],
-      [midX, (startY + endY) * 0.52, midZ, 3.0, 3.0, 3.0],
-      [tipX, endY, tipZ, 2.0, 2.0, 2.0],
-    ], M.appleBark, 1);
-    crownTips.push([tipX, endY, tipZ, a, isOuter]);
+    strand(
+      g,
+      [[62, startY, 62], [midX, (startY + endY) * 0.52, midZ], [tipX, endY, tipZ]],
+      i % 2 === 0 ? barkMain : barkWarm,
+      2.4,
+      1
+    );
+    crownTips.push([tipX, endY, tipZ, a, true]);
 
-    // Secondary forked sub-branch
-    const subA = a + (isOuter ? 0.34 : -0.34);
-    const subX = 63 + Math.cos(subA) * (reach * 0.86);
-    const subZ = 62 + Math.sin(subA) * (reach * 0.86);
-    const subY = endY + 7;
-    sweepLimb(g, [
-      [midX, (startY + endY) * 0.52, midZ, 2.4, 2.4, 2.4],
-      [subX, subY, subZ, 1.7, 1.7, 1.7],
-    ], M.appleBark, 1);
-    crownTips.push([subX, subY, subZ, subA, false]);
+    if (i % 4 === 0) {
+      const subA = a + (isOuter ? 0.44 : -0.44);
+      const subX = 63 + Math.cos(subA) * (reach * 0.72);
+      const subZ = 62 + Math.sin(subA) * (reach * 0.72);
+      const subY = endY + 13;
+      strand(g, [[midX, (startY + endY) * 0.52, midZ], [subX, subY, subZ]], barkDark, 1.5, 1);
+      crownTips.push([subX, subY, subZ, subA, false]);
+    }
   }
-  // Upper central crown leader reaching up into top canopy dome (y = 56..112)
-  sweepLimb(g, [
-    [62, 56, 62, 4.4, 4.4, 4.4],
-    [65, 84, 64, 3.0, 3.0, 3.0],
-    [62, 108, 61, 2.0, 2.0, 2.0],
-  ], M.appleBark, 1);
-  crownTips.push([62, 111, 61, 0, false]);
-  crownTips.push([54, 103, 56, 2.1, false]);
-  crownTips.push([71, 104, 67, 0.6, false]);
+  // High airy crown leader puff (y = 66..126)
+  strand(g, [[62, 66, 62], [63, 116, 61]], barkMain, 2.1, 1);
+  crownTips.push([63, 119, 61, 0.4, false]);
 
-  // Layered sun-dappled orchard foliage puffs leaving natural sky gaps + 48 ripe red-crimson apples!
-  const canopyPaint = (cy) => (x, y, z) => {
-    const qx = (x >> 2) << 2;
-    const qy = (y >> 2) << 2;
-    const qz = (z >> 2) << 2;
-    if (y > cy + 3 || y > 106) return T.leafSun(qx, qy, qz);
-    if (y < cy - 3 || y < 68) return T.leafDeep(qx, qy, qz);
-    return T.leafMid(qx, qy, qz);
+  // 4-voxel vertically quantized sun-dappled foliage puffs + 20 ripe crimson & golden-blush apples
+  const canopyPaint = (cy) => (u, v, w) => {
+    const qv = (v >> 2) << 2;
+    const k = ((u >> 3) + (w >> 3) + (v >> 3)) % 3;
+    const idx = Math.min(
+      leafPalette.length - 1,
+      Math.max(0, Math.floor((qv - cy + 10) / 4.2) + k - 1)
+    );
+    return leafPalette[idx];
   };
 
   for (let idx = 0; idx < crownTips.length; idx += 1) {
     const [tx, ty, tz, ang, isOuter] = crownTips[idx];
-    const rx = isOuter ? 14.5 : 13.0;
-    const ry = isOuter ? 9.5 : 10.5;
-    const rz = isOuter ? 14.5 : 13.0;
+    const rx = isOuter ? 13.4 : 11.6;
+    const ry = isOuter ? 8.2 : 8.8;
+    const rz = isOuter ? 13.4 : 11.6;
     g.ellipsoid(tx, ty + 2, tz, rx, ry, rz, canopyPaint(ty + 2), 1);
 
-    // Hang 2-3 plump crimson & golden-blush apples firmly touching the outer/lower surface of each leaf cluster!
     for (const s of [-1, 1]) {
-      const aFruit = ang + s * 0.42;
-      const fx = Math.round(tx + Math.cos(aFruit) * (rx - 2.2));
-      const fz = Math.round(tz + Math.sin(aFruit) * (rz - 2.2));
-      const fy = Math.round(ty - ry * 0.42 + (s > 0 ? 3 : 0));
-      const appleCol = ((idx + (s > 0 ? 1 : 0)) % 3 === 0) ? M.appleBlush : M.appleCrimson;
-      strand(g, [[fx, fy + 3, fz], [fx, fy + 1, fz]], M.appleBark, 0.8, 1);
-      g.ellipsoid(fx, fy, fz, 2.4, 2.3, 2.4, appleCol, 1);
+      if (!isOuter && s < 0) continue;
+      const aFruit = ang + s * 0.44;
+      const fx = Math.round(tx + Math.cos(aFruit) * (rx - 2.5));
+      const fz = Math.round(tz + Math.sin(aFruit) * (rz - 2.5));
+      const fy = Math.round(ty - ry * 0.52 + (s > 0 ? 2 : 0));
+      const appleHex = ((idx + (s > 0 ? 1 : 0)) % 3 === 0) ? 0xe85638 : 0xc92626;
+      g.box(fx - 1, fy - 1, fz - 1, fx + 2, fy + 2, fz + 2, appleHex, 1);
     }
   }
 
-  return finalizeHomestead(id, g, ctx);
+  const h = finalizeHomestead(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + RED_APPLE_TREE_ORIGIN_Y).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + RED_APPLE_TREE_ORIGIN_Y).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + RED_APPLE_TREE_ORIGIN_Y).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 /* ============================================================================
@@ -2207,26 +2292,290 @@ function buildPumpkinVeggieBed(id, ctx) {
 }
 
 /* ============================================================================
+ * Part 2 Socket & Support-Surface Metadata Helpers (W03 Target Items Only)
+ * ========================================================================== */
+
+const round4 = (n) => Math.round(n * 10000) / 10000;
+
+function makeLocalSocketTransform(socketId, x, y, z, yawRad = 0, parentBoneId = 'root') {
+  const half = yawRad * 0.5;
+  const sinHalf = round4(Math.sin(half));
+  const cosHalf = round4(Math.cos(half));
+  const cosYaw = round4(Math.cos(yawRad));
+  const sinYaw = round4(Math.sin(yawRad));
+  const px = round4(x);
+  const py = round4(y);
+  const pz = round4(z);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      cosYaw, 0, -sinYaw, 0,
+      0, 1, 0, 0,
+      sinYaw, 0, cosYaw, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
+
+function makeV3InteractionSocket({
+  entityId,
+  socketSuffix,
+  actionId,
+  actorAnchor = 'feet',
+  approachPos,
+  contactPos,
+  exitPos,
+  yawRad = Math.PI,
+}) {
+  const socketId = `sock_${entityId}_${socketSuffix}`;
+  return Object.freeze({
+    id: socketId,
+    entityId,
+    floorId: 0,
+    actionId,
+    approachLocal: makeLocalSocketTransform(`${socketId}_approach`, approachPos.x, approachPos.y, approachPos.z, yawRad),
+    contactLocal: makeLocalSocketTransform(`${socketId}_contact`, contactPos.x, contactPos.y, contactPos.z, yawRad),
+    exitLocal: makeLocalSocketTransform(`${socketId}_exit`, exitPos.x, exitPos.y, exitPos.z, yawRad),
+    actorAnchor,
+    approachRadius: 0.64,
+    facingTolerance: 0.2618,
+    alignDuration: 0.24,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  });
+}
+
+/* ============================================================================
  * Part 2 Mastercraft Upgrade Table (18 Entries -> Full 36/36 Pack Finale!)
  * ========================================================================== */
 
 export const HOMESTEAD_PART2_BUILDERS = Object.freeze({
-  c6_home_treadle_weaving_loom: { vs: 0.016, span: [106, 103, 85], build: buildTreadleWeavingLoom },
-  c6_home_carpenter_planing_bench: { vs: 0.016, span: [121, 101, 59], build: buildCarpenterPlaningBench },
+  c6_home_treadle_weaving_loom: {
+    vs: 0.016,
+    span: [106, 103, 85],
+    build: buildTreadleWeavingLoom,
+    metaPatch: {
+      seatY: 0.496,
+      surfaceTopY: 0.496,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.008, z: 0.472, hx: 0.472, hz: 0.112 }),
+      ]),
+    },
+  },
+  c6_home_carpenter_planing_bench: {
+    vs: 0.016,
+    span: [121, 101, 59],
+    build: buildCarpenterPlaningBench,
+    metaPatch: {
+      surfaceTopY: 0.944,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.624, z: -0.016, hx: 0.104, hz: 0.168 }),
+      ]),
+    },
+  },
   c6_home_brick_wood_pottery_kiln: { vs: 0.018, span: [114, 113, 80], build: buildBrickWoodPotteryKiln },
-  c6_home_herb_drying_rack: { vs: 0.016, span: [115, 118, 55], build: buildHerbDryingRack },
-  c6_home_stone_flour_quern: { vs: 0.015, span: [84, 86, 78], build: buildStoneFlourQuern },
+  c6_home_herb_drying_rack: {
+    vs: 0.016,
+    span: [115, 118, 55],
+    build: buildHerbDryingRack,
+    metaPatch: {
+      surfaceTopY: 0.304,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.008, z: -0.328, hx: 0.608, hz: 0.064 }),
+      ]),
+    },
+  },
+  c6_home_stone_flour_quern: {
+    vs: 0.015,
+    span: [84, 86, 78],
+    build: buildStoneFlourQuern,
+    metaPatch: {
+      surfaceTopY: 0.6,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.4575, z: -0.3225, hx: 0.1275, hz: 0.1125 }),
+      ]),
+    },
+  },
   c6_home_sugar_iron_cauldron_stove: { vs: 0.016, span: [110, 95, 78], build: buildSugarIronCauldronStove },
-  c6_home_indigo_dye_stone_vat: { vs: 0.016, span: [104, 111, 77], build: buildIndigoDyeStoneVat },
-  c6_home_beeswax_candle_bench: { vs: 0.015, span: [116, 106, 62], build: buildBeeswaxCandleBench },
-  c6_home_hide_stretching_frame: { vs: 0.016, span: [108, 115, 55], build: buildHideStretchingFrame },
+  c6_home_indigo_dye_stone_vat: {
+    vs: 0.016,
+    span: [104, 111, 77],
+    build: buildIndigoDyeStoneVat,
+    metaPatch: {
+      surfaceTopY: 0.4,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.712, z: -0.352, hx: 0.072, hz: 0.152 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'dip_indigo_cloth',
+        actionId: 'dye_linen_in_indigo_vat',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 0.98 },
+        contactPos: { x: 0, y: 0, z: 0.66 },
+        exitPos: { x: 0, y: 0, z: 1.12 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
+  c6_home_beeswax_candle_bench: {
+    vs: 0.015,
+    span: [116, 106, 62],
+    build: buildBeeswaxCandleBench,
+    metaPatch: {
+      surfaceTopY: 0.72,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.24, z: -0.015, hx: 0.06, hz: 0.285 }),
+      ]),
+    },
+  },
+  c6_home_hide_stretching_frame: {
+    vs: 0.016,
+    span: [108, 115, 55],
+    build: buildHideStretchingFrame,
+    metaPatch: {
+      surfaceTopY: 0.256,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.008, z: 0.232, hx: 0.248, hz: 0.112 }),
+      ]),
+    },
+  },
   c6_home_hearthside_bookcase: { vs: 0.015, span: [101, 120, 52], build: buildHearthsideBookcase },
-  c6_home_courtyard_wood_swing: { vs: 0.018, span: [125, 121, 80], build: buildCourtyardWoodSwing },
-  c6_home_rattan_rocking_chair: { vs: 0.014, span: [87, 83, 83], build: buildRattanRockingChair },
-  c6_home_wood_chopping_block: { vs: 0.014, span: [81, 74, 75], build: buildWoodChoppingBlock },
+  c6_home_courtyard_wood_swing: {
+    vs: 0.018,
+    span: [125, 121, 80],
+    build: buildCourtyardWoodSwing,
+    metaPatch: {
+      seatY: 0.486,
+      surfaceTopY: 0.45,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0, z: -0.441, hx: 0.333, hz: 0.099 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'swing_seat_west',
+        actionId: 'sway_on_courtyard_swing',
+        actorAnchor: 'pelvis',
+        approachPos: { x: -0.24, y: 0, z: 1.1 },
+        contactPos: { x: -0.24, y: 0.486, z: 0.06 },
+        exitPos: { x: -0.24, y: 0, z: 1.24 },
+        yawRad: Math.PI,
+      },
+      {
+        socketSuffix: 'swing_seat_east',
+        actionId: 'sway_on_courtyard_swing',
+        actorAnchor: 'pelvis',
+        approachPos: { x: 0.24, y: 0, z: 1.1 },
+        contactPos: { x: 0.24, y: 0.486, z: 0.06 },
+        exitPos: { x: 0.24, y: 0, z: 1.24 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
+  c6_home_rattan_rocking_chair: {
+    vs: 0.014,
+    span: [87, 83, 83],
+    build: buildRattanRockingChair,
+    metaPatch: {
+      seatY: 0.504,
+      surfaceTopY: 0.532,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.35, z: 0, hx: 0.119, hz: 0.077 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'rock_in_chair',
+        actionId: 'relax_in_rattan_rocking_chair',
+        actorAnchor: 'pelvis',
+        approachPos: { x: -0.18, y: 0, z: 1.04 },
+        contactPos: { x: -0.18, y: 0.504, z: -0.04 },
+        exitPos: { x: -0.18, y: 0, z: 1.18 },
+        yawRad: 0,
+      },
+    ],
+  },
+  c6_home_wood_chopping_block: {
+    vs: 0.014,
+    span: [81, 74, 75],
+    build: buildWoodChoppingBlock,
+    metaPatch: {
+      surfaceTopY: 0.602,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.196, z: 0.063, hx: 0.133, hz: 0.084 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'split_firewood',
+        actionId: 'chop_firewood_at_stump',
+        actorAnchor: 'feet',
+        approachPos: { x: -0.2, y: 0, z: 0.94 },
+        contactPos: { x: -0.2, y: 0, z: 0.62 },
+        exitPos: { x: -0.2, y: 0, z: 1.08 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
   c6_home_hemp_clothesline_rack: { vs: 0.017, span: [138, 118, 54], build: buildHempClotheslineRack },
-  c6_home_patio_tea_table: { vs: 0.018, span: [112, 127, 100], build: buildPatioTeaTable },
-  c6_home_red_apple_tree: { vs: 0.032, span: [112, 124, 108], build: buildRedAppleTree },
+  c6_home_patio_tea_table: {
+    vs: 0.018,
+    span: [112, 127, 100],
+    build: buildPatioTeaTable,
+    metaPatch: {
+      seatY: 0.504,
+      surfaceTopY: 0.792,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.009, z: 0.225, hx: 0.207, hz: 0.117 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'tea_stool_west',
+        actionId: 'sip_tea_at_patio_table',
+        actorAnchor: 'pelvis',
+        approachPos: { x: -0.7, y: 0, z: 1.32 },
+        contactPos: { x: -0.7, y: 0.504, z: 0.02 },
+        exitPos: { x: -0.7, y: 0, z: 1.48 },
+        yawRad: Math.PI * 0.5,
+      },
+      {
+        socketSuffix: 'tea_stool_east',
+        actionId: 'sip_tea_at_patio_table',
+        actorAnchor: 'pelvis',
+        approachPos: { x: 0.7, y: 0, z: 1.32 },
+        contactPos: { x: 0.7, y: 0.504, z: 0.02 },
+        exitPos: { x: 0.7, y: 0, z: 1.48 },
+        yawRad: -Math.PI * 0.5,
+      },
+    ],
+  },
+  c6_home_red_apple_tree: {
+    vs: 0.032,
+    span: [109, 130, 108],
+    originY: RED_APPLE_TREE_ORIGIN_Y,
+    build: buildRedAppleTree,
+    socketsSpec: [
+      {
+        socketSuffix: 'pick_apples',
+        actionId: 'harvest_orchard_apples',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 2.15 },
+        contactPos: { x: 0, y: 0, z: 1.45 },
+        exitPos: { x: 0, y: 0, z: 2.35 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
   c6_home_lush_tea_ridge: { vs: 0.028, span: [92, 54, 75], build: buildLushTeaRidge },
   c6_home_pumpkin_veggie_bed: { vs: 0.026, span: [94, 64, 74], build: buildPumpkinVeggieBed },
 });
@@ -2234,5 +2583,37 @@ export const HOMESTEAD_PART2_BUILDERS = Object.freeze({
 export function upgradeHomesteadPart2Entry(entry) {
   const spec = HOMESTEAD_PART2_BUILDERS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  let overrides = {};
+  if (Number.isFinite(spec.originY)) {
+    const [w, h, d] = spec.span.map((n) => +(n * spec.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: spec.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + spec.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    overrides = { allowSubmergedBelowZero: true, bounds, colliders };
+  }
+  const base = upgrade(entry, spec.build, spec.vs, spec.span, overrides);
+  if (!spec.metaPatch && !spec.socketsSpec) return base;
+  const nextSockets = spec.socketsSpec
+    ? Object.freeze(spec.socketsSpec.map((s) => makeV3InteractionSocket({ entityId: entry.id, ...s })))
+    : base.interactionSockets;
+  if (!base.furnishingMeta) {
+    return Object.freeze({
+      ...base,
+      interactionSockets: nextSockets,
+    });
+  }
+  const nextFurnishingMeta = Object.freeze({
+    ...base.furnishingMeta,
+    interactionSockets: nextSockets,
+    ...(spec.metaPatch || {}),
+  });
+  return Object.freeze({
+    ...base,
+    interactionSockets: nextSockets,
+    furnishingMeta: nextFurnishingMeta,
+  });
 }

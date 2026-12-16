@@ -459,6 +459,8 @@ function finalizeSubmergedWorkshopBuilding(id, g, ctx, cfg, planInfo) {
     rooms,
     stairwell: stairs,
     furnitureZones,
+    ...(cfg.interiorMode ? { interiorMode: cfg.interiorMode } : {}),
+    ...(cfg.shellSpec ? { shellSpec: cfg.shellSpec } : {}),
     doorClearanceMeters: { width: 30 / 16, height: 38 / 16 },
     doorBaseY: 0,
     storyHeightsMeters: [2.625, 2.75],
@@ -466,7 +468,13 @@ function finalizeSubmergedWorkshopBuilding(id, g, ctx, cfg, planInfo) {
     footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
   };
 
-  const h = finish(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  const extraHandle = {
+    interiorMeta,
+    groundOffsetY: 0,
+    ...(cfg.shellSpec ? { shellSpec: cfg.shellSpec } : {}),
+    ...(cfg.foundationMeta ? { foundationMeta: cfg.foundationMeta } : {}),
+  };
+  const h = finish(id, g, ctx, extraHandle);
   for (const buf of h.object3D.buffers) {
     for (let i = 1; i < buf.positions.length; i += 3) {
       buf.positions[i] -= BLD_SUBMERGED_M;
@@ -479,6 +487,84 @@ function finalizeSubmergedWorkshopBuilding(id, g, ctx, cfg, planInfo) {
 
 /**
  * 1. `c11_mch_twin_granite_stone_mill` (双盘花岗磨坊)
+ */
+function buildStoneMillShellSpec() {
+  // Occupied voxel range of stone mill: X = 6..185 (centerVX = 96), Z = 11..145 (centerVZ = 78.5)
+  // Main shell: a = 44..178 (interior x = 49..173), c = 18..128 (interior z = 23..123), mid = 111
+  const centerVX = 96;
+  const centerVZ = 78.5;
+  const toRect = (x0, x1, z0, z1) =>
+    Object.freeze({
+      x: round4(((x0 + x1 + 1) * 0.5 - centerVX) * BLD_VS),
+      z: round4(((z0 + z1 + 1) * 0.5 - centerVZ) * BLD_VS),
+      hx: round4(((x1 - x0 + 1) * 0.5) * BLD_VS),
+      hz: round4(((z1 - z0 + 1) * 0.5) * BLD_VS),
+    });
+
+  const roomRect = toRect(49, 173, 23, 123);
+  const doorRect = toRect(96, 126, 124, 128);
+  const stairRect = toRect(54, 71, 33, 112);
+  const bevelGearFixedRect = toRect(49, 52, 26, 82);
+  const millstoneWestFixedRect = toRect(104, 140, 42, 70);
+  const millstoneEastFixedRect = toRect(138, 173, 68, 96);
+
+  const groundWindows = Object.freeze([
+    toRect(62, 78, 124, 128),
+    toRect(144, 160, 124, 128),
+    toRect(174, 178, 66, 80),
+  ]);
+  const upperWindows = Object.freeze([
+    toRect(62, 78, 124, 128),
+    toRect(144, 160, 124, 128),
+    toRect(62, 78, 18, 22),
+    toRect(144, 160, 18, 22),
+    toRect(102, 120, 18, 22),
+    toRect(44, 48, 66, 80),
+  ]);
+
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        ...roomRect,
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.625,
+        kind: 'watermill_grinding_hall',
+        doors: Object.freeze([doorRect]),
+        windows: groundWindows,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([bevelGearFixedRect, millstoneWestFixedRect, millstoneEastFixedRect]),
+      }),
+      Object.freeze({
+        ...roomRect,
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: 2.75,
+        kind: 'grain_hoist_storage_loft',
+        doors: Object.freeze([]),
+        windows: upperWindows,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+const STONE_MILL_SHELL_SPEC = buildStoneMillShellSpec();
+const STONE_MILL_FOUNDATION_META = Object.freeze({
+  skirtDepthMeters: BLD_SUBMERGED_M,
+  slopeAnchors: Object.freeze([
+    Object.freeze({ x: -5.625, y: -BLD_SUBMERGED_M, z: -4.2188 }),
+    Object.freeze({ x: 5.625, y: -BLD_SUBMERGED_M, z: -4.2188 }),
+    Object.freeze({ x: -5.625, y: -BLD_SUBMERGED_M, z: 4.2188 }),
+    Object.freeze({ x: 5.625, y: -BLD_SUBMERGED_M, z: 4.2188 }),
+  ]),
+});
+
+/**
+ * 1. c11_mch_twin_granite_stone_mill (Twin-Granite Overshot Stone Mill)
+ *    2-story procedural shellSpec + 4-sided granite-and-timber buttresses & clerestory mill windows + -2.25m slope anchors.
  */
 function buildTwinGraniteStoneMill(id, ctx) {
   const g = grid(216, 200, 166, BLD_VS);
@@ -495,10 +581,13 @@ function buildTwinGraniteStoneMill(id, ctx) {
     plankMat: P.oakHoney,
     shutterMat: P.slateBlue,
     roofMat: P.slateBlue,
+    interiorMode: 'procedural',
+    shellSpec: STONE_MILL_SHELL_SPEC,
+    foundationMeta: STONE_MILL_FOUNDATION_META,
     rooms: ['双盘水轮磨粉主坊', '二层谷仓与滑轮吊装阁'],
     furnitureZones: [
-      { floor: 0, x: 136, z: 66 },
-      { floor: 1, x: 136, z: 54 },
+      { floor: 0, x: 94, z: 44, reservedOnly: true },
+      { floor: 1, x: 136, z: 62, reservedOnly: true },
     ],
   };
 
@@ -523,8 +612,58 @@ function buildTwinGraniteStoneMill(id, ctx) {
   const cz = Math.floor((c + d) / 2);
   g.box(a - 7, BLD_PLATE + 41, cz - 1, b + 7, BLD_PLATE + 44, cz + 1, P.terracottaTile);
 
+  // 4-sided stepped granite-and-oak architectural buttresses (North -Z, South +Z, East +X, West -X)
+  for (const [bx, zBase, dirZ] of [
+    [a + 40, c, -1],
+    [b - 43, c, -1],
+    [a + 40, d, 1],
+    [b - 43, d, 1],
+  ]) {
+    const z0 = dirZ < 0 ? zBase - 3 : zBase + 1;
+    const z1 = dirZ < 0 ? zBase - 1 : zBase + 3;
+    const zMid = dirZ < 0 ? zBase - 2 : zBase + 1;
+    g.box(bx, 3, z0, bx + 4, BLD_UPPER_FLOOR - 2, z1, P.graniteDark);
+    g.box(bx - 1, BLD_GRADE + 18, z0, bx + 5, BLD_GRADE + 20, z1, P.graniteMid);
+    g.box(bx + 1, BLD_UPPER_FLOOR - 1, Math.min(zBase, zMid), bx + 3, BLD_PLATE - 2, Math.max(zBase, zMid), P.oakDark);
+    g.box(bx, BLD_PLATE - 6, z0, bx + 4, BLD_PLATE - 3, z1, P.oakBeam);
+  }
+  for (const [bz, xBase, dirX] of [
+    [c + 20, b, 1],
+    [d - 24, b, 1],
+    [c + 18, a, -1],
+    [d - 22, a, -1],
+  ]) {
+    const x0 = dirX < 0 ? xBase - 3 : xBase + 1;
+    const x1 = dirX < 0 ? xBase - 1 : xBase + 3;
+    const xMid = dirX < 0 ? xBase - 2 : xBase + 1;
+    g.box(x0, 3, bz, x1, BLD_UPPER_FLOOR - 2, bz + 4, P.graniteDark);
+    g.box(x0, BLD_GRADE + 18, bz - 1, x1, BLD_GRADE + 20, bz + 5, P.graniteMid);
+    g.box(Math.min(xBase, xMid), BLD_UPPER_FLOOR - 1, bz + 1, Math.max(xBase, xMid), BLD_UPPER_FLOOR + 22, bz + 3, P.oakDark);
+    g.box(x0, BLD_UPPER_FLOOR + 20, bz, x1, BLD_UPPER_FLOOR + 23, bz + 4, P.oakBeam);
+  }
+
+  // 4-sided high mill clerestory windows & gable louver reliefs (North upper clerestory, East/West gable clerestories, South dormer fanlight)
+  carveFrontBackWindow(g, mid, BLD_UPPER_FLOOR + 16, c, -1, P.oakDark, P.slateBlue, P.moltenGold);
+  g.box(mid - 11, BLD_UPPER_FLOOR + 13, c - 3, mid + 11, BLD_UPPER_FLOOR + 14, c - 1, P.graniteMid);
+  for (const [gx, outX] of [
+    [a + 2, -1],
+    [b - 2, 1],
+  ]) {
+    const xFace = outX < 0 ? a - 1 : b + 1;
+    const xHood = outX < 0 ? a - 2 : b + 2;
+    g.box(gx, BLD_PLATE + 8, cz - 6, gx, BLD_PLATE + 20, cz + 6, P.moltenGold, EMISSIVE_MAT);
+    for (const mz of [-6, 0, 6]) {
+      g.box(Math.min(gx, xFace), BLD_PLATE + 8, cz + mz, Math.max(gx, xFace), BLD_PLATE + 20, cz + mz, P.oakDark);
+    }
+    g.box(Math.min(gx, xHood), BLD_PLATE + 6, cz - 8, Math.max(gx, xHood), BLD_PLATE + 7, cz + 8, P.graniteMid);
+    g.box(Math.min(gx, xHood), BLD_PLATE + 21, cz - 8, Math.max(gx, xHood), BLD_PLATE + 22, cz + 8, P.oakDark);
+    g.box(xFace, BLD_PLATE + 14, cz - 6, xFace, BLD_PLATE + 15, cz + 6, P.oakBeam);
+  }
+
   // Projecting south gable hoist dormer & pulley tackle lifting a burlap grain sack
   g.box(mid - 11, BLD_PLATE + 2, d - 8, mid + 11, BLD_PLATE + 22, d + 4, P.limePlaster);
+  g.box(mid - 12, BLD_PLATE + 2, d + 3, mid - 10, BLD_PLATE + 21, d + 5, P.graniteMid);
+  g.box(mid + 10, BLD_PLATE + 2, d + 3, mid + 12, BLD_PLATE + 21, d + 5, P.graniteMid);
   for (let dz = d - 9; dz <= d + 6; dz += 1) {
     for (let dx = -13; dx <= 13; dx += 1) {
       const dh = BLD_PLATE + 23 + Math.max(0, 9 - Math.floor(Math.abs(dx) * 0.7));
@@ -532,6 +671,7 @@ function buildTwinGraniteStoneMill(id, ctx) {
     }
   }
   g.box(mid - 5, BLD_PLATE + 5, d + 2, mid + 5, BLD_PLATE + 16, d + 4, P.oakDark);
+  g.box(mid - 4, BLD_PLATE + 17, d + 4, mid + 4, BLD_PLATE + 20, d + 4, P.moltenGold, EMISSIVE_MAT);
   g.box(mid - 1, BLD_PLATE + 18, d, mid + 1, BLD_PLATE + 20, d + 16, P.oakDark);
   stampGearOrWheel(g, mid, BLD_PLATE + 16, d + 14, 'x', 3, 1, 1, P.brassGear, P.castIron);
   g.box(mid, BLD_PLATE - 2, d + 14, mid, BLD_PLATE + 14, d + 14, P.hempRope);
@@ -541,19 +681,16 @@ function buildTwinGraniteStoneMill(id, ctx) {
   // Western exterior stone millrace flume & 60-cell spoked overshot oak waterwheel (x = 8..43)
   g.box(6, 0, 26, 44, 2, 118, P.flagPaving);
   g.box(8, 3, 28, 43, BLD_GRADE - 1, 116, P.graniteDark);
-  // Tailrace water channel at grade
   g.box(12, BLD_GRADE - 2, 46, 36, BLD_GRADE - 1, 112, P.waterBlue);
   for (let wz = 52; wz <= 106; wz += 9) {
     g.box(15, BLD_GRADE, wz, 33, BLD_GRADE, wz + 2, P.waterFoam, EMISSIVE_MAT);
   }
-  // Elevated stone aqueduct flume bringing millstream onto top of wheel
   for (const pz of [30, 50]) {
     g.box(10, BLD_GRADE, pz, 18, BLD_GRADE + 52, pz + 7, P.graniteMid);
     g.box(28, BLD_GRADE, pz, 36, BLD_GRADE + 52, pz + 7, P.graniteMid);
   }
   g.box(8, BLD_GRADE + 50, 28, 40, BLD_GRADE + 58, 66, P.graniteLight);
   g.box(12, BLD_GRADE + 54, 30, 36, BLD_GRADE + 57, 65, P.waterBlue);
-  // Falling waterfall cascade over wheel buckets
   strand(g, [[23, BLD_GRADE + 55, 65], [23, BLD_GRADE + 44, 78], [23, BLD_GRADE + 14, 92], [23, BLD_GRADE, 96]], P.waterFoam, 2, EMISSIVE_MAT);
 
   // Giant overshot spoked wooden waterwheel (center y = BLD_GRADE + 28 = 64, z = 78, radius = 26)
@@ -561,18 +698,16 @@ function buildTwinGraniteStoneMill(id, ctx) {
   const wz = 78;
   stampGearOrWheel(g, 16, wy, wz, 'x', 26, 22, 1, P.oakDark, P.oakBeam, 16, P.oakHoney);
   stampGearOrWheel(g, 30, wy, wz, 'x', 26, 22, 1, P.oakDark, P.oakBeam, 16, P.oakHoney);
-  // Bucket paddles bridging the two wheel rims
   for (let k = 0; k < 16; k += 1) {
     const ang = (k / 16) * Math.PI * 2;
     const py = wy + Math.round(Math.sin(ang) * 24);
     const pz = wz + Math.round(Math.cos(ang) * 24);
     g.box(16, py - 1, pz - 1, 30, py + 1, pz + 1, P.oakHoney);
   }
-  // Forged-iron main axle shaft piercing western wall into interior west-wall crown gear (west of stairwell!)
   stampCylinderAxis(g, 0, wy, wz, 'x', 12, 51, 3, P.castIron);
   g.box(11, BLD_GRADE, wz - 4, 15, wy + 4, wz + 4, P.graniteMid);
 
-  // Ground-floor interior: west-wall bevel gear, twin grooved granite millstones, hoppers & flour bolter
+  // Built-in architectural millwork on Floor 0 (registered in shellSpec.rooms[0].fixed; loose sacks/bins decoupled for procedural mode!)
   stampGearOrWheel(g, 50, wy, wz, 'x', 9, 5, 1, P.brassGear, P.oakDark, 10, P.brassBright);
   g.box(49, wy, wz - 1, 51, BLD_GRADE + 33, wz + 1, P.oakDark);
   g.box(49, BLD_GRADE + 31, 26, 51, BLD_GRADE + 33, wz + 1, P.oakDark);
@@ -580,11 +715,9 @@ function buildTwinGraniteStoneMill(id, ctx) {
     [118, 56],
     [152, 82],
   ]) {
-    // Stone bed & stationary bedstone + grooved runner millstone
     lathe(g, mx, mz, [[BLD_GRADE, 14], [BLD_GRADE + 7, 14], [BLD_GRADE + 8, 13]], P.oakBeam);
     lathe(g, mx, mz, [[BLD_GRADE + 9, 12], [BLD_GRADE + 14, 12]], P.graniteLight);
     lathe(g, mx, mz, [[BLD_GRADE + 15, 11], [BLD_GRADE + 19, 11]], P.graniteMid);
-    // Radial grinding grooves & central iron rynd spindle
     for (let dAng = 0; dAng < 8; dAng += 1) {
       const aRad = (dAng / 8) * Math.PI * 2;
       strand(
@@ -597,7 +730,6 @@ function buildTwinGraniteStoneMill(id, ctx) {
       );
     }
     g.box(mx - 1, BLD_GRADE + 19, mz - 1, mx + 1, BLD_GRADE + 32, mz + 1, P.steelShaft);
-    // Timber hopper frame suspended over millstone
     for (const s of [-1, 1]) {
       g.box(mx + s * 11, BLD_GRADE + 8, mz - 1, mx + s * 12, BLD_GRADE + 29, mz + 1, P.oakDark);
     }
@@ -607,35 +739,91 @@ function buildTwinGraniteStoneMill(id, ctx) {
       g.box(mx - r, BLD_GRADE + 23 + h, mz - r, mx + r, BLD_GRADE + 23 + h, mz + r, P.beechPale);
     }
     g.box(mx - 7, BLD_GRADE + 29, mz - 7, mx + 7, BLD_GRADE + 30, mz + 7, P.wheatGrain);
-    // Flour spout & wooden catch tub
     g.box(mx + 11, BLD_GRADE + 9, mz - 2, mx + 16, BLD_GRADE + 11, mz + 2, P.oakHoney);
     lathe(g, mx + 17, mz, [[BLD_GRADE, 5], [BLD_GRADE + 7, 5]], P.oakBeam);
     g.ellipsoid(mx + 17, BLD_GRADE + 7, mz, 4, 2, 4, P.flourCream);
   }
-  // Overhead horizontal transmission shaft routed along north bay (z=26..28, clear of stairwell) to both millstones
   g.box(49, BLD_GRADE + 31, 26, 153, BLD_GRADE + 33, 28, P.oakDark);
   g.box(117, BLD_GRADE + 31, 26, 119, BLD_GRADE + 33, 57, P.oakDark);
   g.box(151, BLD_GRADE + 31, 26, 153, BLD_GRADE + 33, 83, P.oakDark);
 
-  // Flour bolter sifter cabinet & stacked flour sacks along east wall
-  g.box(144, BLD_GRADE, 26, 170, BLD_GRADE + 22, 42, P.beechPale);
-  relief(g, 146, BLD_GRADE + 3, 42, 22, 16, P.oakDark);
-  for (let s = 0; s < 3; s += 1) {
-    g.ellipsoid(94 + s * 8, BLD_GRADE + 4, 30, 4, 5, 4, s % 2 === 0 ? P.burlapSack : P.flourCream);
-  }
-
-  // Upper grain storage loft (y = 84..127): wooden grain bins & brass balance scale away from stairwell
-  g.box(118, BLD_UPPER_FLOOR + 1, 26, 168, BLD_UPPER_FLOOR + 16, 48, P.oakBeam);
-  g.box(120, BLD_UPPER_FLOOR + 14, 28, 141, BLD_UPPER_FLOOR + 17, 46, P.wheatGrain);
-  g.box(144, BLD_UPPER_FLOOR + 14, 28, 166, BLD_UPPER_FLOOR + 17, 46, P.flourCream);
-  g.box(128, BLD_UPPER_FLOOR + 1, 74, 158, BLD_UPPER_FLOOR + 13, 92, P.oakHoney);
-  lathe(g, 143, 83, [[BLD_UPPER_FLOOR + 14, 3], [BLD_UPPER_FLOOR + 22, 1], [BLD_UPPER_FLOOR + 24, 5]], P.brassBright);
-
   return finalizeSubmergedWorkshopBuilding(id, g, ctx, cfg, planInfo);
 }
 
+function buildSmokehouseShellSpec() {
+  // Occupied voxel range of smokehouse: X = 11..186 (centerVX = 99), Z = 13..148 (centerVZ = 81)
+  // Main shell: a = 18..150 (interior x = 23..145), c = 22..134 (interior z = 27..129), mid = 84
+  const centerVX = 99;
+  const centerVZ = 81;
+  const toRect = (x0, x1, z0, z1) =>
+    Object.freeze({
+      x: round4(((x0 + x1 + 1) * 0.5 - centerVX) * BLD_VS),
+      z: round4(((z0 + z1 + 1) * 0.5 - centerVZ) * BLD_VS),
+      hx: round4(((x1 - x0 + 1) * 0.5) * BLD_VS),
+      hz: round4(((z1 - z0 + 1) * 0.5) * BLD_VS),
+    });
+
+  const roomRect = toRect(23, 145, 27, 129);
+  const doorRect = toRect(69, 99, 130, 134);
+  const stairRect = toRect(28, 45, 39, 118);
+  const hearthFixedRect = toRect(58, 118, 26, 42);
+
+  const groundWindows = Object.freeze([
+    toRect(36, 52, 130, 134),
+    toRect(116, 132, 130, 134),
+    toRect(146, 150, 71, 85),
+  ]);
+  const upperWindows = Object.freeze([
+    toRect(36, 52, 130, 134),
+    toRect(116, 132, 130, 134),
+    toRect(36, 52, 22, 26),
+    toRect(116, 132, 22, 26),
+    toRect(18, 22, 71, 85),
+  ]);
+
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        ...roomRect,
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.625,
+        kind: 'smokehouse_curing_hall',
+        doors: Object.freeze([doorRect]),
+        windows: groundWindows,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([hearthFixedRect]),
+      }),
+      Object.freeze({
+        ...roomRect,
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: 2.75,
+        kind: 'cured_meat_aging_loft',
+        doors: Object.freeze([]),
+        windows: upperWindows,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+const SMOKEHOUSE_SHELL_SPEC = buildSmokehouseShellSpec();
+const SMOKEHOUSE_FOUNDATION_META = Object.freeze({
+  skirtDepthMeters: BLD_SUBMERGED_M,
+  slopeAnchors: Object.freeze([
+    Object.freeze({ x: -5.5, y: -BLD_SUBMERGED_M, z: -4.25 }),
+    Object.freeze({ x: 5.5, y: -BLD_SUBMERGED_M, z: -4.25 }),
+    Object.freeze({ x: -5.5, y: -BLD_SUBMERGED_M, z: 4.25 }),
+    Object.freeze({ x: 5.5, y: -BLD_SUBMERGED_M, z: 4.25 }),
+  ]),
+});
+
 /**
- * 2. `c11_mch_fruitwood_cured_smokehouse` (腊肉果木熏房)
+ * 2. c11_mch_fruitwood_cured_smokehouse (Fruitwood-Cured Artisanal Smokehouse)
+ *    2-story procedural shellSpec + 4-sided brick-and-timber louvered curing chimneys + -2.25m slope anchors.
  */
 function buildFruitwoodCuredSmokehouse(id, ctx) {
   const g = grid(204, 208, 172, BLD_VS);
@@ -652,10 +840,13 @@ function buildFruitwoodCuredSmokehouse(id, ctx) {
     plankMat: P.oakBeam,
     shutterMat: P.kilnBrickDark,
     roofMat: P.terracottaTile,
+    interiorMode: 'procedural',
+    shellSpec: SMOKEHOUSE_SHELL_SPEC,
+    foundationMeta: SMOKEHOUSE_FOUNDATION_META,
     rooms: ['果木闷炉与盐渍主熏坊', '二层腊味风干陈化阁'],
     furnitureZones: [
-      { floor: 0, x: 112, z: 72 },
-      { floor: 1, x: 114, z: 68 },
+      { floor: 0, x: 112, z: 72, reservedOnly: true },
+      { floor: 1, x: 114, z: 68, reservedOnly: true },
     ],
   };
 
@@ -676,38 +867,67 @@ function buildFruitwoodCuredSmokehouse(id, ctx) {
     cover: P.terracottaTile,
     wall: P.warmPlaster,
   });
-  // Raised louvered smoke-monitor cupola straddling roof crest
+  // Raised 4-sided louvered smoke-monitor cupola straddling roof crest
   g.box(68, BLD_PLATE + 28, 70, 100, BLD_PLATE + 40, 86, P.walnutRich);
-  for (let lx = 70; lx <= 98; lx += 4) {
-    g.box(lx, BLD_PLATE + 31, 69, lx + 2, BLD_PLATE + 38, 87, P.slateCharcoal);
+  for (let ly = BLD_PLATE + 31; ly <= BLD_PLATE + 38; ly += 2) {
+    g.box(71, ly, 69, 97, ly, 87, P.slateCharcoal);
+    g.box(67, ly, 72, 101, ly, 84, P.slateCharcoal);
   }
   for (let z = 67; z <= 89; z += 1) {
     const rh = BLD_PLATE + 41 + Math.max(0, 6 - Math.floor(Math.abs(z - 78) * 0.5));
     g.box(65, rh - 1, z, 103, rh, z, P.slateCharcoal);
   }
 
-  // Twin tall refractory-brick curing chimneys with iron bands & louvered exhaust caps (rising to y=196 -> 10.0m above grade!)
+  // Twin tall refractory-brick curing chimneys with 4-sided brick-and-timber louver reliefs & exhaust hoods
   for (const [cx, cz, topY] of [
     [38, 24, 196],
     [130, 24, 186],
   ]) {
-    g.box(cx - 8, 3, cz - 8, cx + 8, topY - 14, cz + 8, P.redBrick);
-    for (let bandY = BLD_GRADE + 14; bandY < topY - 16; bandY += 22) {
-      g.box(cx - 9, bandY, cz - 9, cx + 9, bandY + 2, cz + 9, P.castIron);
-    }
-    // Corbelled brick neck & open louvered smoke exhaust lantern
-    g.box(cx - 10, topY - 14, cz - 10, cx + 10, topY - 11, cz + 10, P.kilnBrickDark);
-    for (const dx of [-7, 5]) {
-      for (const dz of [-7, 5]) {
-        g.box(cx + dx, topY - 10, cz + dz, cx + dx + 2, topY - 4, cz + dz + 2, P.redBrick);
+    // Stepped brick shaft + corner kiln-brick quoins / pilasters for 4-sided masonry relief
+    g.box(cx - 7, 3, cz - 7, cx + 7, topY - 24, cz + 7, P.redBrick);
+    for (const dx of [-8, 6]) {
+      for (const dz of [-8, 6]) {
+        g.box(cx + dx, 3, cz + dz, cx + dx + 2, topY - 22, cz + dz + 2, P.kilnBrickDark);
       }
     }
-    g.box(cx - 4, topY - 10, cz - 4, cx + 4, topY - 6, cz + 4, P.emberRed, EMISSIVE_MAT);
-    g.box(cx - 11, topY - 3, cz - 11, cx + 11, topY - 1, cz + 11, P.slateCharcoal);
-    g.box(cx - 5, topY, cz - 5, cx + 5, topY + 2, cz + 5, P.castIron);
+    // Horizontal wrought-iron & corbelled brick belt courses around all 4 faces
+    for (let bandY = BLD_GRADE + 14; bandY < topY - 26; bandY += 22) {
+      g.box(cx - 9, bandY, cz - 9, cx + 9, bandY + 2, cz + 9, P.castIron);
+      // Recessed vertical brick flue panels between belt courses on all 4 faces
+      g.box(cx - 4, bandY + 5, cz - 8, cx + 4, bandY + 17, cz + 8, P.kilnBrickDark);
+      g.box(cx - 8, bandY + 5, cz - 4, cx + 8, bandY + 17, cz + 4, P.kilnBrickDark);
+    }
+
+    // Corbelled brick neck & 4-sided walnut-timber framed louvered smoke-exhaust lantern (topY - 23 .. topY - 3)
+    g.box(cx - 10, topY - 23, cz - 10, cx + 10, topY - 20, cz + 10, P.kilnBrickDark);
+    // Corner walnut timber posts & central brick core with warm ember glow
+    g.box(cx - 5, topY - 19, cz - 5, cx + 5, topY - 5, cz + 5, P.kilnBrickDark);
+    g.box(cx - 4, topY - 16, cz - 4, cx + 4, topY - 8, cz + 4, P.emberRed, EMISSIVE_MAT);
+    for (const dx of [-8, 6]) {
+      for (const dz of [-8, 6]) {
+        g.box(cx + dx, topY - 19, cz + dz, cx + dx + 2, topY - 4, cz + dz + 2, P.walnutRich);
+      }
+    }
+    // Four-sided projecting timber-and-charcoal-slate louver blades on +Z, -Z, +X, -X faces
+    for (let ly = topY - 18; ly <= topY - 6; ly += 3) {
+      // North (-Z) and South (+Z) louver blades
+      g.box(cx - 6, ly, cz - 9, cx + 6, ly, cz - 8, P.oakHoney);
+      g.box(cx - 6, ly + 1, cz - 10, cx + 6, ly + 1, cz - 9, P.slateCharcoal);
+      g.box(cx - 6, ly, cz + 8, cx + 6, ly, cz + 9, P.oakHoney);
+      g.box(cx - 6, ly + 1, cz + 9, cx + 6, ly + 1, cz + 10, P.slateCharcoal);
+      // West (-X) and East (+X) louver blades
+      g.box(cx - 9, ly, cz - 6, cx - 8, ly, cz + 6, P.oakHoney);
+      g.box(cx - 10, ly + 1, cz - 6, cx - 9, ly + 1, cz + 6, P.slateCharcoal);
+      g.box(cx + 8, ly, cz - 6, cx + 9, ly, cz + 6, P.oakHoney);
+      g.box(cx + 9, ly + 1, cz - 6, cx + 10, ly + 1, cz + 6, P.slateCharcoal);
+    }
+    // Stepped charcoal-slate & cast-iron chimney cap
+    g.box(cx - 11, topY - 4, cz - 11, cx + 11, topY - 2, cz + 11, P.slateCharcoal);
+    g.box(cx - 7, topY - 1, cz - 7, cx + 7, topY, cz + 7, P.kilnBrickDark);
+    g.box(cx - 4, topY + 1, cz - 4, cx + 4, topY + 2, cz + 4, P.castIron);
   }
 
-  // Eastern roofed fruitwood fuel shed wing (x = 151..184, z = 34..120) stacked with applewood & cherrywood logs
+  // Eastern roofed fruitwood fuel shed wing (x = 151..186, z = 32..122) stacked with split applewood & cherrywood logs
   g.box(151, 0, 32, 186, 2, 122, P.darkPaving);
   g.box(151, 3, 34, 184, BLD_GRADE - 1, 120, P.basaltStone);
   for (const pz of [36, 76, 116]) {
@@ -718,7 +938,7 @@ function buildFruitwoodCuredSmokehouse(id, ctx) {
     const ry = BLD_GRADE + 52 - Math.floor((sx - 150) * 0.45);
     g.box(sx, ry - 2, 32, sx, ry, 122, P.slateCharcoal);
   }
-  // Stacked split applewood & cherrywood logs with endgrain rings + chopping block
+  // Tightly stacked split applewood & cherrywood cordwood pile (zero hidden internal 1-cell air gaps)
   for (let row = 0; row < 4; row += 1) {
     for (let col = 0; col < 5; col += 1) {
       const lx = 155 + col * 4;
@@ -728,54 +948,13 @@ function buildFruitwoodCuredSmokehouse(id, ctx) {
     }
   }
   lathe(g, 168, 98, [[BLD_GRADE, 7], [BLD_GRADE + 11, 7]], P.logEndgrain);
-  g.box(167, BLD_GRADE + 12, 95, 169, BLD_GRADE + 17, 102, P.steelBright);
-  strand(g, [[168, BLD_GRADE + 15, 101], [168, BLD_GRADE + 23, 108]], P.ashWood, 1);
 
-  // Ground-floor interior: rear recessed fruitwood smolder firebox, salt-curing table, brine vats & hanging hams
-  g.box(58, BLD_GRADE, c + 4, 118, BLD_GRADE + 24, c + 22, P.redBrick);
-  g.clearBox(68, BLD_GRADE + 2, c + 8, 108, BLD_GRADE + 15, c + 23);
-  g.box(70, BLD_GRADE + 2, c + 9, 106, BLD_GRADE + 5, c + 19, P.emberRed, EMISSIVE_MAT);
-  for (let ex = 74; ex <= 102; ex += 7) {
-    g.ellipsoid(ex, BLD_GRADE + 6, c + 14, 3, 2, 3, P.flameOrange, EMISSIVE_MAT);
-  }
-  // Perforated wrought-iron smoke diffuser hood & grate
-  for (let gx = 68; gx <= 108; gx += 4) {
-    g.box(gx, BLD_GRADE + 16, c + 8, gx + 1, BLD_GRADE + 17, c + 22, P.castIron);
-  }
-
-  // Overhead wrought-iron meat beams & hanging smoked hams / bacon slabs (connected cleanly to ceiling joists)
-  for (const rz of [58, 82]) {
-    g.box(68, BLD_GRADE + 36, rz, 138, BLD_GRADE + 38, rz + 2, P.castIron);
-    g.box(68, BLD_GRADE + 38, rz, 70, 79, rz + 2, P.castIron);
-    g.box(136, BLD_GRADE + 38, rz, 138, 79, rz + 2, P.castIron);
-    for (let hx = 76; hx <= 130; hx += 13) {
-      g.box(hx, BLD_GRADE + 28, rz + 1, hx, BLD_GRADE + 36, rz + 1, P.steelShaft);
-      g.ellipsoid(hx, BLD_GRADE + 23, rz + 1, 3, 6, 2, hx % 2 === 0 ? P.smokedHam : P.curedBacon);
-    }
-  }
-  // Heavy stone-topped salt-rub table & copper-hooped oak brine barrels
-  g.box(96, BLD_GRADE, 96, 136, BLD_GRADE + 13, 112, P.walnutRich);
-  g.box(94, BLD_GRADE + 13, 94, 138, BLD_GRADE + 15, 114, P.graniteLight);
-  g.box(102, BLD_GRADE + 16, 99, 114, BLD_GRADE + 18, 108, P.flourCream);
-  g.ellipsoid(124, BLD_GRADE + 17, 104, 5, 3, 3, P.smokedHam);
-  for (const bz of [46, 68]) {
-    lathe(g, 136, bz, [[BLD_GRADE, 6], [BLD_GRADE + 7, 7], [BLD_GRADE + 14, 6]], P.oakBeam);
-    g.ellipsoid(136, BLD_GRADE + 4, bz, 7, 1, 7, P.copperBody);
-    g.ellipsoid(136, BLD_GRADE + 11, bz, 7, 1, 7, P.copperBody);
-  }
-
-  // Upper curing & aging loft (y = 84..127): aging racks away from stairwell (x >= 72)
-  for (const uz of [44, 72]) {
-    g.box(82, BLD_UPPER_FLOOR + 1, uz, 84, BLD_UPPER_FLOOR + 32, uz + 2, P.walnutRich);
-    g.box(138, BLD_UPPER_FLOOR + 1, uz, 140, BLD_UPPER_FLOOR + 32, uz + 2, P.walnutRich);
-    g.box(82, BLD_UPPER_FLOOR + 30, uz, 140, BLD_UPPER_FLOOR + 32, uz + 2, P.castIron);
-    for (let ux = 90; ux <= 132; ux += 10) {
-      g.box(ux, BLD_UPPER_FLOOR + 23, uz + 1, ux, BLD_UPPER_FLOOR + 30, uz + 1, P.steelShaft);
-      g.ellipsoid(ux, BLD_UPPER_FLOOR + 18, uz + 1, 3, 6, 2, P.smokedHam);
-    }
-  }
-  g.box(92, BLD_UPPER_FLOOR + 1, 96, 134, BLD_UPPER_FLOOR + 13, 112, P.oakBeam);
-  lathe(g, 112, 104, [[BLD_UPPER_FLOOR + 14, 3], [BLD_UPPER_FLOOR + 19, 2]], P.flameOrange, EMISSIVE_MAT);
+  // Built-in architectural masonry smolder hearth recess on north wall (registered in shellSpec.rooms[0].fixed;
+  // movable curing tables, barrels & loose racks decoupled for procedural interior placement!)
+  g.box(58, BLD_GRADE, c + 4, 118, BLD_GRADE + 22, c + 20, P.redBrick);
+  g.clearBox(68, BLD_GRADE + 2, c + 8, 108, BLD_GRADE + 15, c + 21);
+  g.box(70, BLD_GRADE + 2, c + 9, 106, BLD_GRADE + 5, c + 18, P.emberRed, EMISSIVE_MAT);
+  g.box(64, BLD_GRADE + 22, c + 4, 112, BLD_GRADE + 26, c + 18, P.kilnBrickDark);
 
   return finalizeSubmergedWorkshopBuilding(id, g, ctx, cfg, planInfo);
 }
@@ -861,162 +1040,215 @@ function buildVeinsilverAssayCrucible(id, ctx) {
   return finish(id, g, ctx);
 }
 
+function qP1(mat) {
+  return (x, y, z) => mat(x & ~3, y & ~3, z & ~3);
+}
+
 /**
- * 4. `c11_mch_mint_screw_coining_press` (铸币螺旋冲机) — vs = 0.0074m
+ * 4. c11_mch_mint_screw_coining_press (Fly-Weight Screw Coining Press) -- vs = 0.008m
+ *    Compact high-craft mint screw press preserving granite plinth, closed cast-iron arch gantry,
+ *    guided steel ram, helical brass leadscrew, S-curved fly-arm with twin brass-clad flyweights,
+ *    leather pull-straps, feeder chute & coin tray (minY = 0, LOD0 <= 24,000v, LOD1 <= 8,500v, draws <= 2).
  */
 function buildMintScrewCoiningPress(id, ctx) {
-  const g = grid(148, 146, 94, 0.0074);
-  const cx = 74;
-  const cz = 47;
+  const vs = 0.008;
+  const g = grid(70, 70, 44, vs);
+  const cx = 35;
+  const cz = 22;
 
-  // Iron-strapped oak & granite bolster plinth (x=28..120, z=18..76)
-  g.box(28, 0, 18, 120, 10, 76, P.oakDark);
-  g.box(26, 2, 16, 122, 5, 78, P.castIron);
-  g.box(34, 10, 22, 114, 24, 72, P.graniteMid);
-  for (const bx of [32, 112]) {
-    for (const bz of [20, 70]) {
-      g.box(bx, 10, bz, bx + 4, 26, bz + 4, P.brassGear);
+  const qOak = qP1(P.oakDark);
+  const qCast = qP1(P.castIron);
+  const qWrought = qP1(P.wroughtIron);
+  const qGranite = qP1(P.graniteMid);
+  const qBrass = qP1(P.brassGear);
+  const qBrassBr = qP1(P.brassBright);
+  const qBronze = qP1(P.bronzeDark);
+  const qSteel = qP1(P.steelShaft);
+  const qSteelBr = qP1(P.steelBright);
+  const qWalnut = qP1(P.walnutRich);
+  const qLeather = qP1(P.leatherHide);
+
+  // Iron-strapped oak & granite bolster plinth sitting cleanly at y = 0 (minY = 0)
+  g.box(13, 0, 8, 57, 4, 36, qOak);
+  g.box(12, 1, 7, 58, 3, 37, qCast);
+  g.box(16, 4, 10, 54, 11, 34, qGranite);
+  for (const bx of [15, 52]) {
+    for (const bz of [9, 32]) {
+      g.box(bx, 4, bz, bx + 2, 12, bz + 2, qBrass);
     }
   }
 
-  // Closed-arch twin-column cast-iron press gantry (x=42..106, y=24..104)
+  // Closed-arch twin-column cast-iron press gantry (x = 20..50, y = 11..48)
   for (const s of [-1, 1]) {
-    const px = cx + s * 24;
-    g.box(px - 6, 24, cz - 10, px + 6, 94, cz + 10, P.castIron);
-    // Flanged web ribs & bronze guide plates
-    g.box(px - 8, 24, cz - 3, px + 8, 92, cz + 3, P.wroughtIron);
-    g.box(px - s * 7, 36, cz - 5, px - s * 6, 76, cz + 5, P.bronzeDark);
+    const px = cx + s * 11;
+    g.box(px - 3, 11, cz - 4, px + 3, 43, cz + 4, qCast);
+    g.box(px - 4, 11, cz - 1, px + 4, 42, cz + 1, qWrought);
+    g.box(px - s * 3, 16, cz - 2, px - s * 3, 35, cz + 2, qBronze);
   }
-  // Sculpted upper arch yoke & bronze master nut housing
-  for (let dx = -30; dx <= 30; dx += 1) {
-    const archRise = Math.round(Math.max(0, 12 * (1 - (dx * dx) / 900)));
-    g.box(cx + dx, 88, cz - 11, cx + dx, 100 + archRise, cz + 11, P.castIron);
-  }
-  lathe(g, cx, cz, [[86, 11], [114, 11], [118, 9]], P.brassGear);
-  relief(g, cx - 10, 92, cz + 11, 20, 10, P.brassBright);
+  // Sculpted upper arch yoke & bronze master nut housing (y = 40..54)
+  g.box(cx - 14, 40, cz - 5, cx + 14, 46, cz + 5, qCast);
+  g.box(cx - 10, 46, cz - 5, cx + 10, 49, cz + 5, qCast);
+  g.box(cx - 5, 40, cz - 5, cx + 5, 54, cz + 5, qBrass);
+  g.box(cx - 4, 43, cz + 5, cx + 4, 47, cz + 6, qBrassBr);
 
-  // Lower hardened-steel die anvil, coin collar, guided ram & trapezoidal brass leadscrew
-  lathe(g, cx, cz, [[24, 12], [32, 10], [36, 8]], P.steelShaft);
-  lathe(g, cx, cz, [[37, 5], [40, 5]], P.steelBright);
-  // Guided non-rotating square steel ram sliding between bronze gibs
-  g.box(cx - 17, 46, cz - 6, cx + 17, 56, cz + 6, P.wroughtIron);
-  lathe(g, cx, cz, [[42, 5], [46, 7]], P.steelBright);
-  // Thick vertical trapezoidal brass leadscrew with helical thread ridges (y=56..126)
-  lathe(g, cx, cz, [[56, 5], [126, 5]], P.bronzeDark);
-  for (let y = 58; y <= 122; y += 1) {
-    const a = y * 0.95;
-    const tx = cx + Math.round(Math.cos(a) * 6);
-    const tz = cz + Math.round(Math.sin(a) * 6);
-    g.box(tx - 1, y, tz - 1, tx + 1, y, tz + 1, P.brassBright);
+  // Lower hardened-steel die anvil, coin collar, guided ram & vertical brass leadscrew
+  g.box(cx - 5, 11, cz - 5, cx + 5, 15, cz + 5, qSteel);
+  g.box(cx - 3, 15, cz - 3, cx + 3, 18, cz + 3, qSteelBr);
+  g.box(cx - 8, 21, cz - 3, cx + 8, 26, cz + 3, qWrought);
+  g.box(cx - 3, 19, cz - 3, cx + 3, 21, cz + 3, qSteelBr);
+  g.box(cx - 2, 26, cz - 2, cx + 2, 58, cz + 2, qBronze);
+  for (let y = 28; y <= 56; y += 4) {
+    g.box(cx - 3, y, cz - 2, cx + 3, y, cz + 2, qBrassBr);
+    g.box(cx - 2, y + 2, cz - 3, cx + 2, y + 2, cz + 3, qBrassBr);
   }
 
-  // Overhead S-curved forged-iron fly-arm (x=10..138) & twin heavy brass-clad lead flyweight balls
-  g.box(cx - 8, 124, cz - 7, cx + 8, 132, cz + 7, P.castIron);
-  lathe(g, cx, cz, [[132, 5], [138, 3], [141, 4]], P.brassBright);
-  for (let dx = -60; dx <= 60; dx += 1) {
-    const curveZ = cz + Math.round(Math.sin((dx / 60) * Math.PI * 0.5) * 14);
-    const dropY = 127 - Math.floor((Math.abs(dx) / 60) * 5);
-    g.box(cx + dx - 1, dropY - 2, curveZ - 2, cx + dx + 1, dropY + 2, curveZ + 2, P.wroughtIron);
+  // Overhead S-curved forged-iron fly-arm (x = 6..64) & twin heavy brass-clad lead flyweight spheres
+  g.box(cx - 4, 57, cz - 3, cx + 4, 61, cz + 3, qCast);
+  g.box(cx - 2, 61, cz - 2, cx + 2, 65, cz + 2, qBrassBr);
+  for (let dx = -28; dx <= 28; dx += 2) {
+    const curveZ = cz + Math.round(Math.sin((dx / 28) * Math.PI * 0.5) * 7);
+    const dropY = 59 - Math.floor((Math.abs(dx) / 28) * 2);
+    g.box(cx + dx - 1, dropY - 1, curveZ - 1, cx + dx + 1, dropY + 1, curveZ + 1, qWrought);
   }
   for (const [bx, bz] of [
-    [cx - 60, cz - 14],
-    [cx + 60, cz + 14],
+    [cx - 28, cz - 7],
+    [cx + 28, cz + 7],
   ]) {
-    g.ellipsoid(bx, 121, bz, 10, 10, 10, P.brassGear);
-    g.ellipsoid(bx, 121, bz, 10.5, 2, 10.5, P.brassBright);
+    g.box(bx - 4, 53, bz - 4, bx + 4, 60, bz + 4, qBrass);
+    g.box(bx - 5, 55, bz - 3, bx + 5, 58, bz + 3, qBrassBr);
+    g.box(bx - 3, 55, bz - 5, bx + 3, 58, bz + 5, qBrassBr);
     // Hanging leather pull-handle strap connected cleanly
-    strand(g, [[bx, 111, bz], [bx, 95, bz + (bz > cz ? 3 : -3)]], P.leatherHide, 1);
+    g.box(bx, 45, bz, bx + 1, 53, bz + 1, qLeather);
   }
 
-  // Front coin-feeder chute & wooden mint tray brimming with freshly struck gold & silver coins
-  strand(g, [[cx + 6, 39, cz + 4], [cx + 14, 31, cz + 18], [cx + 16, 25, cz + 26]], P.brassGear, 1);
-  g.box(46, 24, 58, 104, 28, 75, P.walnutRich);
-  g.clearBox(49, 26, 60, 101, 29, 73);
-  for (const [sx, sz, col] of [
-    [56, 66, P.moltenGold],
-    [66, 65, P.brassBright],
-    [76, 67, P.veinsilver],
-    [86, 65, P.moltenGold],
-    [94, 67, P.silverBright],
+  // Front coin-feeder chute & walnut mint tray brimming with freshly struck gold & veinsilver coins
+  strand(g, [[cx + 3, 17, cz + 2], [cx + 7, 14, cz + 9], [cx + 8, 12, cz + 13]], qBrass, 0.9);
+  g.box(22, 11, 27, 49, 13, 35, qWalnut);
+  for (const [sx, sz, col, chan] of [
+    [26, 31, P.moltenGold, EMISSIVE_MAT],
+    [32, 30, qBrassBr, 1],
+    [38, 31, P.veinsilver, EMISSIVE_MAT],
+    [44, 30, P.moltenGold, EMISSIVE_MAT],
   ]) {
-    lathe(g, sx, sz, [[26, 3], [31, 3]], col, col === P.moltenGold || col === P.veinsilver ? EMISSIVE_MAT : 1);
+    g.box(sx - 1, 13, sz - 1, sx + 1, 15, sz + 1, col, chan);
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
+  ensureSingleComponent(g, cx, 2, cz);
   return finish(id, g, ctx);
 }
 
 /**
- * 5. `c11_mch_alchemy_copper_still_tower` (炼金铜分馏塔) — vs = 0.0078m
+ * 5. c11_mch_alchemy_copper_still_tower (Alchemical Copper Fractionating Still) -- vs = 0.008m
+ *    Compact high-craft tabletop fractionating still with swan-neck alembic arch, minY = 0,
+ *    LOD0 <= 24,000v, LOD1 <= 8,500v, draws <= 2.
  */
 function buildAlchemyCopperStillTower(id, ctx) {
-  const g = grid(106, 122, 78, 0.0078);
+  const vs = 0.008;
+  const g = grid(58, 68, 38, vs);
 
-  // Acid-proof slate base plinth with riveted copper trim
-  g.box(7, 0, 12, 99, 6, 66, P.basaltStone);
-  g.box(5, 0, 10, 101, 2, 68, P.copperBody);
-  g.box(9, 6, 14, 97, 8, 64, P.darkPaving);
+  const qBasalt = qP1(P.basaltStone);
+  const qPaving = qP1(P.darkPaving);
+  const qCopper = qP1(P.copperBody);
+  const qCopperBr = qP1(P.copperBright);
+  const qBrick = qP1(P.redBrick);
+  const qIron = qP1(P.castIron);
+  const qBrass = qP1(P.brassGear);
+  const qBrassBr = qP1(P.brassBright);
+  const qOakDark = qP1(P.oakDark);
+  const qOakBeam = qP1(P.oakBeam);
+  const qOakHoney = qP1(P.oakHoney);
+  const qWalnut = qP1(P.walnutRich);
+  const qWater = qP1(P.waterBlue);
 
-  // Left: redbrick firebox furnace & purple-copper alembic boiler pot (center x=31, z=39)
-  const bx = 31;
-  const bz = 39;
-  lathe(g, bx, bz, [[8, 17], [25, 17], [28, 15]], P.redBrick);
-  g.clearBox(bx - 6, 10, bz + 8, bx + 6, 20, bz + 19);
-  g.box(bx - 6, 9, bz + 5, bx + 6, 12, bz + 15, P.emberRed, EMISSIVE_MAT);
-  g.ellipsoid(bx, 14, bz + 11, 4, 2, 3, P.flameOrange, EMISSIVE_MAT);
-  lathe(g, bx - 13, bz - 11, [[20, 3], [46, 3], [48, 4]], P.castIron);
-  g.box(bx - 13, 22, bz - 11, bx - 6, 24, bz - 6, P.castIron);
+  // Stepped acid-proof slate base plinth with riveted copper trim at y = 0 (minY = 0)
+  g.box(4, 0, 6, 53, 2, 31, qCopper);
+  g.box(5, 2, 7, 52, 4, 30, qBasalt);
+  g.box(7, 4, 9, 50, 5, 28, qPaving);
 
-  // Bellied copper boiler pot & front brass pressure gauge
-  lathe(g, bx, bz, [[28, 13], [35, 16], [43, 15], [49, 11], [53, 9]], P.copperBody);
-  stampCylinderAxis(g, bx, 0, bz, 'y', 38, 39, 16.5, P.brassGear, 14);
-  g.box(bx + 9, 41, bz + 9, bx + 11, 46, bz + 14, P.brassGear);
-  stampGearOrWheel(g, bx + 10, 48, bz + 15, 'z', 3, 1, 1, P.brassBright, P.flourCream);
+  // Left: red-brick firebox furnace, glowing ember hearth mouth & rear cast-iron flue (center x = 17, z = 18)
+  const bx = 17;
+  const bz = 18;
+  g.box(bx - 8, 5, bz - 7, bx + 8, 15, bz + 7, qBrick);
+  g.box(bx - 9, 5, bz - 6, bx + 9, 14, bz + 6, qBrick);
+  g.box(bx - 6, 5, bz - 8, bx + 6, 14, bz + 8, qBrick);
+  g.clearBox(bx - 3, 6, bz + 4, bx + 3, 11, bz + 9);
+  g.box(bx - 3, 6, bz + 3, bx + 3, 8, bz + 8, P.emberRed, EMISSIVE_MAT);
+  g.box(bx - 2, 8, bz + 5, bx + 2, 10, bz + 7, P.flameOrange, EMISSIVE_MAT);
+  g.box(bx - 8, 12, bz - 7, bx - 5, 27, bz - 4, qIron);
+  g.box(bx - 9, 27, bz - 8, bx - 4, 28, bz - 3, qCopper);
 
-  // 3-stage flanged copper fractionating column with sight-glasses & reflux U-tubes (y=53..98)
+  // Bellied burnished-copper alembic boiler pot & front brass pressure gauge (y = 15..29)
+  lathe(g, bx, bz, [[15, 7.2], [20, 8.8], [24, 8.2], [28, 5.5]], qCopper);
+  g.box(bx - 9, 20, bz - 7, bx + 9, 21, bz + 7, qBrass);
+  g.box(bx + 4, 22, bz + 6, bx + 7, 27, bz + 9, qBrassBr);
+  setP(g, bx + 5, 25, bz + 9, P.flourCream);
+
+  // 3-stage flanged copper fractionating column with sight-glasses & reflux U-tubes (y = 29..53)
   for (let stage = 0; stage < 3; stage += 1) {
-    const y0 = 53 + stage * 15;
-    lathe(g, bx, bz, [[y0, 9.5], [y0 + 2, 9.5], [y0 + 3, 7], [y0 + 13, 7], [y0 + 15, 9.5]], P.copperBody);
-    stampCylinderAxis(g, bx, 0, bz, 'y', y0, y0 + 1, 10, P.brassGear, 7);
-    stampGearOrWheel(g, bx, y0 + 7, bz + 7, 'z', 3, 1, 1, P.brassBright, P.gemEmerald);
-    setP(g, bx, y0 + 7, bz + 8, stage === 2 ? P.glassCeladon : P.moltenGold, EMISSIVE_MAT);
-    strand(g, [[bx - 7, y0 + 11, bz], [bx - 11, y0 + 9, bz], [bx - 11, y0 + 4, bz], [bx - 7, y0 + 3, bz]], P.copperBright, 1);
-  }
-  lathe(g, bx, bz, [[98, 8], [104, 6], [109, 4]], P.copperBright);
-  strand(g, [[bx, 109, bz], [bx + 7, 115, bz], [bx + 20, 116, bz], [bx + 35, 106, bz], [72, 88, bz], [72, 76, bz]], P.copperBright, 2);
-
-  // Right: oak stand & copper-hooped cooling tub with spiral brass worm coil & twin glass flasks (center x=72, z=37)
-  const cx = 72;
-  const cz = 37;
-  for (const [lx, lz] of [[cx - 11, cz - 10], [cx + 9, cz - 10], [cx - 11, cz + 8], [cx + 9, cz + 8]]) {
-    g.box(lx, 8, lz, lx + 3, 33, lz + 3, P.oakDark);
-  }
-  g.box(cx - 13, 32, cz - 11, cx + 13, 35, cz + 11, P.oakBeam);
-  lathe(g, cx, cz, [[35, 13], [70, 13.5]], P.oakHoney);
-  for (const hy of [40, 54, 67]) {
-    stampCylinderAxis(g, cx, 0, cz, 'y', hy, hy + 1, 14, P.copperBody, 12);
-  }
-  for (let y = 65; y <= 70; y += 1) {
-    for (let dx = -11; dx <= 11; dx += 1) {
-      for (let dz = -11; dz <= 11; dz += 1) {
-        if (Math.hypot(dx, dz) <= 11.2) g.clear(cx + dx, y, cz + dz);
-      }
-    }
-  }
-  lathe(g, cx, cz, [[64, 11], [67, 11]], P.waterBlue);
-  for (let y = 66; y <= 76; y += 1) {
-    const a = y * 0.5;
-    g.ellipsoid(cx + Math.round(Math.cos(a) * 6), y, cz + Math.round(Math.sin(a) * 6), 1.5, 1.5, 1.5, P.brassBright);
+    const y0 = 29 + stage * 8;
+    g.box(bx - 4, y0, bz - 4, bx + 4, y0 + 7, bz + 4, qCopper);
+    g.box(bx - 5, y0, bz - 5, bx + 5, y0 + 1, bz + 5, qBrass);
+    g.box(bx - 2, y0 + 3, bz + 4, bx + 2, y0 + 5, bz + 5, qBrassBr);
+    setP(g, bx, y0 + 4, bz + 5, stage === 2 ? P.glassCeladon : P.moltenGold, EMISSIVE_MAT);
+    g.box(bx - 6, y0 + 2, bz - 1, bx - 4, y0 + 6, bz + 1, qCopperBr);
   }
 
-  strand(g, [[cx, 39, cz + 13], [cx + 6, 35, cz + 19], [cx + 6, 27, cz + 20]], P.brassBright, 1);
-  for (const [fx, fz, liq] of [[cx + 6, cz + 20, P.glassCeladon], [cx - 10, cz + 20, P.glassCobalt]]) {
-    g.box(fx - 5, 8, fz - 5, fx + 5, 10, fz + 5, P.walnutRich);
-    lathe(g, fx, fz, [[10, 5], [16, 6.5], [21, 5], [26, 2], [28, 2.5]], liq, EMISSIVE_MAT);
-  }
-  strand(g, [[cx + 5, 30, cz + 19], [cx - 10, 28, cz + 20]], P.copperBody, 1);
+  // Alembic onion helmet & sweeping curved swan-neck condenser gooseneck (y = 53..64)
+  g.box(bx - 4, 53, bz - 4, bx + 4, 56, bz + 4, qCopperBr);
+  g.box(bx - 2, 56, bz - 2, bx + 2, 59, bz + 2, qCopperBr);
+  strand(
+    g,
+    [
+      [bx, 59, bz],
+      [bx + 5, 63, bz],
+      [bx + 13, 64, bz],
+      [bx + 21, 58, bz],
+      [39, 48, bz],
+      [39, 40, bz],
+    ],
+    qCopperBr,
+    1.3
+  );
 
-  ensureSingleComponent(g, 50, 4, 39);
+  // Right: oak stand, copper-hooped cooling worm tub & twin glowing distillate flasks (center x = 39, z = 17)
+  const cx = 39;
+  const cz = 17;
+  for (const [lx, lz] of [
+    [cx - 6, cz - 5],
+    [cx + 4, cz - 5],
+    [cx - 6, cz + 4],
+    [cx + 4, cz + 4],
+  ]) {
+    g.box(lx, 5, lz, lx + 2, 18, lz + 2, qOakDark);
+  }
+  g.box(cx - 7, 18, cz - 6, cx + 7, 20, cz + 6, qOakBeam);
+  lathe(g, cx, cz, [[20, 7.2], [39, 7.5]], qOakHoney);
+  for (const hy of [23, 30, 37]) {
+    g.box(cx - 8, hy, cz - 6, cx + 8, hy, cz + 6, qCopper);
+    g.box(cx - 6, hy, cz - 8, cx + 6, hy, cz + 8, qCopper);
+  }
+  lathe(g, cx, cz, [[39, 6.2], [40, 6.2]], qWater);
+  for (const [wx, wy, wz] of [
+    [cx - 2, 41, cz - 2],
+    [cx + 2, 42, cz - 2],
+    [cx + 2, 43, cz + 2],
+  ]) {
+    g.box(wx - 1, wy, wz - 1, wx + 1, wy, wz + 1, qBrassBr);
+  }
+
+  // Distillate manifold & twin celadon / cobalt receiving flasks
+  g.box(cx + 2, 15, cz + 6, cx + 4, 23, cz + 10, qBrassBr);
+  g.box(cx - 5, 15, cz + 9, cx + 4, 17, cz + 10, qCopper);
+  for (const [fx, fz, liq] of [
+    [cx + 3, cz + 10, P.glassCeladon],
+    [cx - 5, cz + 10, P.glassCobalt],
+  ]) {
+    g.box(fx - 3, 5, fz - 2, fx + 3, 6, fz + 3, qWalnut);
+    g.box(fx - 2, 6, fz - 2, fx + 2, 12, fz + 2, liq, EMISSIVE_MAT);
+    g.box(fx - 1, 12, fz - 1, fx + 1, 15, fz + 1, liq, EMISSIVE_MAT);
+  }
+
+  ensureSingleComponent(g, 28, 3, 18);
   return finish(id, g, ctx);
 }
 
@@ -1231,11 +1463,20 @@ function buildWaterDropForgeHammer(id, ctx) {
   // Glowing white-orange hot steel billet gripped on anvil by blacksmith tongs + scale tray
   g.box(106, 39, cz - 4, 120, 42, cz + 4, P.flameOrange, EMISSIVE_MAT);
   g.box(109, 40, cz - 2, 117, 42, cz + 2, P.flameCore, EMISSIVE_MAT);
-  strand(g, [[118, 40, cz + 4], [126, 38, cz + 18], [130, 26, cz + 26], [130, 17, cz + 26]], P.wroughtIron, 1);
+  strand(g, [[118, 40, cz + 4], [126, 38, cz + 10], [130, 26, cz + 12], [130, 17, cz + 12]], P.wroughtIron, 1);
+
+  // Integrated front-right blacksmith billet-staging & caliper bench (x = 98..128, z = 62..78, y = 17..42, clear sky above!)
+  for (const lx of [99, 125]) {
+    for (const lz of [63, 75]) {
+      g.box(lx, 17, lz, lx + 2, 39, lz + 2, P.oakDark);
+    }
+  }
+  g.box(98, 38, 62, 128, 40, 78, P.oakBeam);
+  g.box(98, 41, 62, 128, 42, 78, P.steelShaft);
 
   // Side wooden quench bucket filled with water
-  lathe(g, 88, 70, [[16, 7], [28, 8]], P.oakHoney);
-  lathe(g, 88, 70, [[25, 6], [27, 6]], P.waterBlue);
+  lathe(g, 86, 70, [[16, 7], [28, 8]], P.oakHoney);
+  lathe(g, 86, 70, [[25, 6], [27, 6]], P.waterBlue);
 
   ensureSingleComponent(g, 72, 4, cz);
   return finish(id, g, ctx);
@@ -1433,100 +1674,109 @@ function buildRedbrickGlassKiln(id, ctx) {
 }
 
 /**
- * 11. `c11_mch_leadscrew_precision_lathe` (走刀精密车床) — vs = 0.0160m
+ * 11. c11_mch_leadscrew_precision_lathe (Leadscrew Precision Turning Lathe) -- vs = 0.0160m
+ *     Quantized surface quads keeping LOD0 <= 90,000v & LOD1 <= 33,000v + integrated machinist gauge table shelf.
  */
 function buildLeadscrewPrecisionLathe(id, ctx) {
   const g = grid(138, 96, 66, 0.016);
   const cz = 33;
 
-  // Splayed twin cast-iron cabinet legs spanning wide Z footprint (z=6..60 -> 55 cells >= 32!)
+  const qCast = qP1(P.castIron);
+  const qWrought = qP1(P.wroughtIron);
+  const qSteel = qP1(P.steelShaft);
+  const qSteelBr = qP1(P.steelBright);
+  const qBrass = qP1(P.brassGear);
+  const qBrassBr = qP1(P.brassBright);
+  const qBronze = qP1(P.bronzeDark);
+  const qOak = qP1(P.oakBeam);
+  const qWalnut = qP1(P.walnutRich);
+  const qLeather = qP1(P.leatherHide);
+  const qOil = qP1(P.quenchOil);
+
+  // Splayed twin cast-iron cabinet legs spanning wide Z footprint (z = 6..60 -> 55 cells >= 32)
   for (const lx of [16, 114]) {
-    g.box(lx - 6, 0, 6, lx + 8, 5, 60, P.castIron);
+    g.box(lx - 6, 0, 6, lx + 8, 5, 60, qCast);
     for (const sz of [10, 52]) {
-      strand(g, [[lx + 1, 5, sz], [lx + 1, 46, cz + (sz < cz ? -9 : 9)]], P.castIron, 4);
+      strand(g, [[lx + 1, 5, sz], [lx + 1, 46, cz + (sz < cz ? -9 : 9)]], qCast, 4);
     }
-    g.box(lx - 4, 22, 12, lx + 6, 26, 54, P.wroughtIron);
-    g.box(lx - 5, 44, 18, lx + 7, 50, 48, P.castIron);
+    g.box(lx - 4, 22, 12, lx + 6, 26, 54, qWrought);
+    g.box(lx - 5, 44, 18, lx + 7, 50, 48, qCast);
   }
 
-  // Foot-treadle bar across front (z=54..58), lower crank axle & large spoked cast-iron flywheel + leather drive belt!
-  g.box(22, 6, 53, 110, 8, 58, P.oakBeam);
+  // Foot-treadle bar across front (z = 53..58), lower crank axle & spoked cast-iron flywheel + leather drive belt
+  g.box(22, 6, 53, 110, 8, 58, qOak);
   for (const px of [28, 72, 104]) {
-    g.box(px, 6, 46, px + 2, 8, 55, P.wroughtIron);
+    g.box(px, 6, 46, px + 2, 8, 55, qWrought);
   }
-  stampCylinderAxis(g, 0, 24, cz - 2, 'x', 16, 116, 2, P.steelShaft);
-  stampGearOrWheel(g, 34, 24, cz - 2, 'x', 17, 13, 2, P.castIron, P.wroughtIron);
-  // Taut flat leather drive belt rising from lower flywheel up to headstock cone pulley
+  stampCylinderAxis(g, 0, 24, cz - 2, 'x', 16, 116, 2, qSteel);
+  stampGearOrWheel(g, 34, 24, cz - 2, 'x', 17, 13, 2, qCast, qWrought);
   for (const bz of [cz - 15, cz + 11]) {
-    strand(g, [[34, 24, bz], [34, 66, bz * 0.65 + cz * 0.35]], P.leatherHide, 1);
+    strand(g, [[34, 24, bz], [34, 66, bz * 0.65 + cz * 0.35]], qLeather, 1);
   }
 
-  // Full-length flanged chip & coolant pan + precision ground twin V-way lathe bed (x=10..128)
-  g.box(10, 47, 12, 128, 50, 54, P.wroughtIron);
-  g.box(12, 49, 14, 126, 50, 52, P.quenchOil);
-  // Tiny curled brass swarf turnings in chip pan
+  // Full-length flanged chip & coolant pan + precision ground twin V-way lathe bed (x = 10..128)
+  g.box(10, 47, 12, 128, 50, 54, qWrought);
+  g.box(12, 49, 14, 126, 50, 52, qOil);
+  // Integrated flat walnut machinist's caliper & gauge worktop deck on rear-right bed wing (x = 96..126, z = 12..20, y = 48..51)
+  // Completely solid at y = 51 and 100% unobstructed above (y = 52..95 -> 0.70m clear headroom!)
+  g.box(96, 48, 12, 126, 51, 20, qWalnut);
+
   for (const sx of [58, 66, 74, 82]) {
-    g.box(sx, 50, 34, sx + 2, 51, 37, P.brassBright);
+    g.box(sx, 50, 34, sx + 2, 51, 37, qBrassBr);
   }
   for (const wz of [22, 40]) {
-    g.box(12, 50, wz, 126, 58, wz + 4, P.castIron);
-    g.box(12, 58, wz + 1, 126, 60, wz + 3, P.steelBright);
+    g.box(12, 50, wz, 126, 58, wz + 4, qCast);
+    g.box(12, 58, wz + 1, 126, 60, wz + 3, qSteelBr);
   }
-  for (let tx = 20; tx <= 120; tx += 14) {
-    g.box(tx, 52, 26, tx + 3, 57, 40, P.castIron);
+  for (let tx = 20; tx <= 120; tx += 16) {
+    g.box(tx, 52, 26, tx + 3, 57, 40, qCast);
   }
-  // Front trapezoidal brass leadscrew & feed rod running full length of bed (z=46)
-  stampCylinderAxis(g, 0, 54, 46, 'x', 14, 124, 1.6, P.brassBright);
-  for (let x = 16; x <= 122; x += 3) {
-    g.box(x, 53, 45, x, 55, 47, P.brassGear);
+  // Front trapezoidal brass leadscrew & feed rod running full length of bed (z = 46)
+  stampCylinderAxis(g, 0, 54, 46, 'x', 14, 124, 1.6, qBrassBr);
+  for (let x = 18; x <= 122; x += 6) {
+    g.box(x, 53, 45, x + 1, 55, 47, qBrass);
   }
 
-  // Left headstock casting (x=12..46): 3-stepped cone pulley, meshing brass change-gears & 3-jaw scroll chuck!
-  g.box(14, 60, 19, 22, 78, 45, P.castIron);
-  g.box(40, 60, 19, 47, 78, 45, P.castIron);
-  stampCylinderAxis(g, 0, 70, cz, 'x', 10, 52, 3, P.steelShaft);
-  // Brass oil-drip sight cups atop spindle bearings
+  // Left headstock casting (x = 12..47): 3-stepped cone pulley, meshing brass change-gears & 3-jaw scroll chuck
+  g.box(14, 60, 19, 22, 78, 45, qCast);
+  g.box(40, 60, 19, 47, 78, 45, qCast);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 10, 52, 3, qSteel);
   g.box(17, 79, cz - 1, 19, 83, cz + 1, P.brassBright, EMISSIVE_MAT);
   g.box(43, 79, cz - 1, 45, 83, cz + 1, P.brassBright, EMISSIVE_MAT);
-  // 3-stepped belt cone pulley between headstock towers
-  stampCylinderAxis(g, 0, 70, cz, 'x', 24, 28, 11, P.bronzeDark);
-  stampCylinderAxis(g, 0, 70, cz, 'x', 29, 33, 9, P.brassGear);
-  stampCylinderAxis(g, 0, 70, cz, 'x', 34, 38, 7, P.bronzeDark);
-  // Exposed meshing brass change-gear train on left end (x=7..11)
-  stampGearOrWheel(g, 9, 70, cz, 'x', 8, 4, 1, P.brassBright, P.brassGear, 10, P.brassBright);
-  stampGearOrWheel(g, 9, 59, cz + 8, 'x', 7, 3, 1, P.brassGear, P.brassBright, 9, P.brassBright);
-  stampGearOrWheel(g, 9, 54, 46, 'x', 5, 2, 1, P.brassBright, P.brassGear, 8, P.brassBright);
-  // 3-jaw steel scroll chuck (x=48..54) clamping a turned stepped golden-brass workpiece shaft (x=54..98)
-  stampCylinderAxis(g, 0, 70, cz, 'x', 48, 54, 8, P.steelShaft);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 24, 28, 11, qBronze);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 29, 33, 9, qBrass);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 34, 38, 7, qBronze);
+  stampGearOrWheel(g, 9, 70, cz, 'x', 8, 4, 1, qBrassBr, qBrass, 8, qBrassBr);
+  stampGearOrWheel(g, 9, 59, cz + 8, 'x', 7, 3, 1, qBrass, qBrassBr, 8, qBrassBr);
+  stampGearOrWheel(g, 9, 54, 46, 'x', 5, 2, 1, qBrassBr, qBrass, 6, qBrassBr);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 48, 54, 8, qSteel);
   for (const [jy, jz] of [
     [77, cz],
     [66, cz - 6],
     [66, cz + 6],
   ]) {
-    g.box(52, jy - 2, jz - 2, 56, jy + 2, jz + 2, P.steelBright);
+    g.box(52, jy - 2, jz - 2, 56, jy + 2, jz + 2, qSteelBr);
   }
-  stampCylinderAxis(g, 0, 70, cz, 'x', 55, 76, 4, P.brassGear);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 55, 76, 4, qBrass);
   stampCylinderAxis(g, 0, 70, cz, 'x', 77, 98, 2.6, P.brassBright, 0, EMISSIVE_MAT);
 
-  // Center sliding carriage saddle, apron handwheels & toolpost cutting bit (x=66..84)
-  g.box(66, 59, 17, 84, 63, 50, P.castIron);
-  g.box(67, 51, 45, 83, 60, 50, P.wroughtIron);
-  // Apron traverse handwheel + cross-slide feed handwheel extending to z=56
-  stampGearOrWheel(g, 72, 55, 53, 'z', 5, 3, 1, P.brassBright, P.castIron);
-  g.box(71, 54, 49, 73, 56, 54, P.steelShaft);
-  stampGearOrWheel(g, 79, 63, 55, 'z', 4, 2, 1, P.brassBright, P.brassGear);
-  g.box(78, 62, 49, 80, 64, 56, P.steelShaft);
-  // Compound slide & hardened toolpost bit engaging workpiece
-  g.box(72, 63, 35, 81, 69, 46, P.wroughtIron);
-  g.box(75, 69, 36, 78, 75, 42, P.castIron);
-  g.box(75, 69, 33, 77, 71, 38, P.steelBright);
+  // Center sliding carriage saddle, apron handwheels & toolpost cutting bit (x = 66..84)
+  g.box(66, 59, 21, 84, 63, 50, qCast);
+  g.box(67, 51, 45, 83, 60, 50, qWrought);
+  stampGearOrWheel(g, 72, 55, 53, 'z', 5, 3, 1, qBrassBr, qCast);
+  g.box(71, 54, 49, 73, 56, 54, qSteel);
+  stampGearOrWheel(g, 79, 63, 55, 'z', 4, 2, 1, qBrassBr, qBrass);
+  g.box(78, 62, 49, 80, 64, 56, qSteel);
+  g.box(72, 63, 35, 81, 69, 46, qWrought);
+  g.box(75, 69, 36, 78, 75, 42, qCast);
+  g.box(75, 69, 33, 77, 71, 38, qSteelBr);
 
-  // Right tailstock casting, locking lever, quill dead-center & rear brass handwheel (x=98..124)
-  g.box(102, 60, 21, 118, 73, 45, P.castIron);
-  stampCylinderAxis(g, 0, 70, cz, 'x', 98, 121, 3, P.steelBright);
-  g.box(109, 73, cz - 1, 111, 80, cz + 5, P.brassGear);
-  stampGearOrWheel(g, 124, 70, cz, 'x', 6, 3, 1, P.brassBright, P.castIron);
-  g.box(121, 69, cz - 1, 125, 71, cz + 1, P.steelShaft);
+  // Right tailstock casting (z = 22..45, leaving rear walnut gauge shelf z = 12..20 100% clear!)
+  g.box(102, 60, 22, 118, 73, 45, qCast);
+  stampCylinderAxis(g, 0, 70, cz, 'x', 98, 121, 3, qSteelBr);
+  g.box(109, 73, cz - 1, 111, 80, cz + 5, qBrass);
+  stampGearOrWheel(g, 124, 70, cz, 'x', 6, 3, 1, qBrassBr, qCast);
+  g.box(121, 69, cz - 1, 125, 71, cz + 1, qSteel);
 
   ensureSingleComponent(g, 68, 48, cz);
   return finish(id, g, ctx);
@@ -1545,12 +1795,13 @@ function buildQuenchFumeHoodTrough(id, ctx) {
   for (const hy of [11, 22, 32]) {
     g.box(11, hy, 9, 113, hy + 2, 57, hy === 32 ? P.copperBody : P.wroughtIron);
   }
-  // Hollow out left oil quench bay (x=16..59) & right cooling-water bay (x=65..108), keeping central baffle wall!
-  g.clearBox(16, 12, 14, 59, 35, 52);
-  g.clearBox(65, 12, 14, 108, 35, 52);
+  // Hollow out left oil quench bay (x=16..54) & right cooling-water bay (x=70..108), framing a wide central steel blade-tempering deck (x=55..69)!
+  g.clearBox(16, 12, 14, 54, 35, 52);
+  g.clearBox(70, 12, 14, 108, 35, 52);
+  g.box(55, 32, 14, 69, 35, 52, P.steelShaft);
 
   // Left bay: dark mineral quenching oil + glowing cherry-gold sword blade gripped by quench tongs!
-  g.box(16, 12, 14, 59, 29, 52, P.quenchOil);
+  g.box(16, 12, 14, 54, 29, 52, P.quenchOil);
   // Glowing ripples around plunged hot sword blade
   g.ellipsoid(38, 29, 33, 8, 1, 5, P.flameOrange, EMISSIVE_MAT);
   // Forged greatsword blade & crossguard angled into oil bath + iron tongs resting across front curb
@@ -1566,8 +1817,8 @@ function buildQuenchFumeHoodTrough(id, ctx) {
   strand(g, [[41, 42, 35], [41, 34, 56], [41, 28, 62]], P.wroughtIron, 1);
 
   // Right bay: clear cooling water + submerged serpentine copper heat-exchanger coil & front brass drain valve
-  g.box(65, 12, 14, 108, 29, 52, P.waterBlue);
-  for (let cx = 70; cx <= 102; cx += 8) {
+  g.box(70, 12, 14, 108, 29, 52, P.waterBlue);
+  for (let cx = 73; cx <= 102; cx += 8) {
     strand(g, [[cx, 31, 16], [cx + 4, 31, 48]], P.copperBright, 1);
   }
   g.box(86, 14, 56, 90, 18, 61, P.brassGear);
@@ -1837,7 +2088,8 @@ function buildSheetMetalFlattener(id, ctx) {
     const waveY = 40 + Math.round(Math.sin((34 - z) * 0.25) * (z < 26 ? 2 : 0));
     g.box(39, waveY, z, 71, waveY + 1, z, z % 4 === 0 ? P.copperBright : P.brassGear);
   }
-  // Front crisp mirror-flat rolled golden-brass sheet emerging onto exit table (z=35..64)
+  // Front crisp mirror-flat rolled golden-brass sheet emerging onto oak-backed exit gauge table (z=35..64, ySolid=41)
+  g.box(37, 37, 48, 73, 39, 63, P.oakBeam);
   g.box(39, 40, 35, 71, 41, 64, P.brassBright, EMISSIVE_MAT);
 
   ensureSingleComponent(g, 55, 4, cz);
@@ -1855,6 +2107,7 @@ function buildTwoTierJacquardLoom(id, ctx) {
   g.box(98, 0, 8, 105, 5, 94, P.oakDark);
   g.box(18, 0, 10, 105, 4, 16, P.oakDark);
   g.box(18, 0, 68, 105, 4, 74, P.oakDark);
+  g.box(18, 0, 82, 105, 4, 88, P.oakDark);
 
   // 4 tall mortised honey-beechwood corner posts rising to mid-tier & upper Jacquard superstructure (y=5..104)
   for (const px of [19, 99]) {
@@ -2017,13 +2270,13 @@ const PART1_OBJECT_SPECS = Object.freeze({
   },
   c11_mch_mint_screw_coining_press: {
     build: buildMintScrewCoiningPress,
-    vs: 0.0074,
-    span: [141, 142, 63],
+    vs: 0.008,
+    span: [59, 66, 31],
   },
   c11_mch_alchemy_copper_still_tower: {
     build: buildAlchemyCopperStillTower,
-    vs: 0.0078,
-    span: [97, 119, 59],
+    vs: 0.008,
+    span: [58, 77, 30],
   },
   c11_mch_honey_spin_extractor_vat: {
     build: buildHoneySpinExtractorVat,
@@ -2161,13 +2414,233 @@ function upgradeWorkshopBuildingEntry(entry, spec) {
   });
 }
 
+const W08_PART1_FURN_WORKTOP_SPECS = Object.freeze({
+  c11_mch_leadscrew_precision_lathe: {
+    // Solid walnut machinist gauge shelf x = 96..126, z = 12..20 at ySolid = 51
+    rectsGrid: [[98, 124, 13, 19]],
+    ySolid: 51,
+  },
+  c11_mch_copper_wire_drawbench: {
+    // Solid oak drawbench bed beams x = 48..76, z = 36..45 and z = 17..26 at ySolid = 46 (between iron straps 32 & 72? Wait: strap at bx = 52! So use x = 55..70!)
+    rectsGrid: [
+      [55, 70, 36, 45],
+      [55, 70, 17, 26],
+    ],
+    ySolid: 46,
+  },
+  c11_mch_gem_cutting_water_bench: {
+    // Solid copper-lined walnut lapidary worktop x = 23..35, z = 34..53 at ySolid = 54
+    rectsGrid: [[24, 34, 35, 53]],
+    ySolid: 54,
+  },
+  c11_mch_quench_fume_hood_trough: {
+    // Solid forged-steel central blade-tempering worktop x = 55..69, z = 14..52 at ySolid = 35 (0.612m clear under y=72 hood!)
+    rectsGrid: [[56, 68, 16, 50]],
+    ySolid: 35,
+  },
+  c11_mch_water_drop_forge_hammer: {
+    // Solid steel-clad blacksmith billet-staging worktop x = 98..128, z = 62..78 at ySolid = 42
+    rectsGrid: [[100, 126, 64, 76]],
+    ySolid: 42,
+  },
+  c11_mch_sheet_metal_flattener: {
+    // Solid rolled-sheet exit inspection table x = 39..71, z = 48..63 at ySolid = 41
+    rectsGrid: [[41, 69, 50, 62]],
+    ySolid: 41,
+  },
+  c11_mch_two_tier_jacquard_loom: {
+    // Solid beechwood front weaver's bench wings flanking center boat shuttle at ySolid = 32
+    rectsGrid: [
+      [29, 51, 80, 90],
+      [73, 93, 80, 90],
+    ],
+    ySolid: 32,
+  },
+});
+
+const W08_PART1_META_CACHE = new Map();
+
+function makePart1SocketTransform(socketId, position, yawRad = 0) {
+  const halfYaw = yawRad * 0.5;
+  const sinHalf = round4(Math.sin(halfYaw));
+  const cosHalf = round4(Math.cos(halfYaw));
+  const cosYaw = round4(Math.cos(yawRad));
+  const sinYaw = round4(Math.sin(yawRad));
+  const px = round4(position.x);
+  const py = round4(position.y);
+  const pz = round4(position.z);
+  const ident = Math.abs(yawRad) < 1e-6;
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: ident ? Object.freeze({ x: 0, y: 0, z: 0, w: 1 }) : Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix: Object.freeze([cosYaw, 0, -sinYaw, 0, 0, 1, 0, 0, sinYaw, 0, cosYaw, 0, px, py, pz, 1]),
+  });
+}
+
+function buildErgonomicFrontSocketsPart1(entry, w, d) {
+  const baseSock = entry.interactionSockets?.[0];
+  const actionBase = baseSock?.actionId || 'operate_workshop_machine';
+  const rolePrefix = entry.furnishingMeta?.functionalSlotType || 'workbench_anvil';
+  const xOff = round4(Math.min(0.28, w * 0.2));
+  const contactZ0 = round4(d * 0.5 + 0.18);
+  const approachZ0 = round4(d * 0.5 + 0.46);
+  const exitZ0 = round4(d * 0.5 + 0.62);
+  const contactZ1 = round4(d * 0.5 + 0.22);
+  const approachZ1 = round4(d * 0.5 + 0.50);
+  const exitZ1 = round4(d * 0.5 + 0.66);
+
+  return Object.freeze([
+    Object.freeze({
+      id: `sock_${entry.id}_operator`,
+      socketRole: `${rolePrefix}_operator`,
+      entityId: entry.id,
+      floorId: 0,
+      actionId: actionBase,
+      approachLocal: makePart1SocketTransform(`sock_${entry.id}_operator_approach`, { x: -xOff, y: 0, z: approachZ0 }, Math.PI),
+      contactLocal: makePart1SocketTransform(`sock_${entry.id}_operator_contact`, { x: -xOff, y: 0, z: contactZ0 }, Math.PI),
+      exitLocal: makePart1SocketTransform(`sock_${entry.id}_operator_exit`, { x: -xOff, y: 0, z: exitZ0 }, Math.PI),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `sock_${entry.id}_assistant`,
+      socketRole: `${rolePrefix}_assistant`,
+      entityId: entry.id,
+      floorId: 0,
+      actionId: `${actionBase}_inspect`,
+      approachLocal: makePart1SocketTransform(`sock_${entry.id}_assistant_approach`, { x: xOff, y: 0, z: approachZ1 }, Math.PI),
+      contactLocal: makePart1SocketTransform(`sock_${entry.id}_assistant_contact`, { x: xOff, y: 0, z: contactZ1 }, Math.PI),
+      exitLocal: makePart1SocketTransform(`sock_${entry.id}_assistant_exit`, { x: xOff, y: 0, z: exitZ1 }, Math.PI),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+}
+
+function getMeasuredPart1Meta(id, oSpec) {
+  if (W08_PART1_META_CACHE.has(id)) return W08_PART1_META_CACHE.get(id);
+  let capturedGrid = null;
+  const h = oSpec.build(id, {
+    lodLevel: 0,
+    inspectGrid: (g, name = 'root') => {
+      if (name === 'root') capturedGrid = g;
+    },
+  });
+  const g = capturedGrid;
+  const vs = g.voxelSizeMeters;
+  let ax = g.dimX;
+  let bx = -1;
+  let az = g.dimZ;
+  let bz = -1;
+  let ay = g.dimY;
+  let by = -1;
+  const S = g.dimX * g.dimZ;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / S);
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+    if (y < ay) ay = y;
+    if (y > by) by = y;
+  }
+  h.dispose?.();
+  const span = [bx - ax + 1, by - ay + 1, bz - az + 1];
+  const cx = (ax + bx + 1) * 0.5;
+  const cz = (az + bz + 1) * 0.5;
+  const wt = W08_PART1_FURN_WORKTOP_SPECS[id];
+  let surfaceTopY = null;
+  let supportRects = null;
+  if (wt) {
+    surfaceTopY = +((wt.ySolid + 1 - ay) * vs).toFixed(5);
+    supportRects = Object.freeze(
+      wt.rectsGrid.map(([rx0, rx1, rz0, rz1]) =>
+        Object.freeze({
+          x: +(((rx0 + rx1 + 1) * 0.5 - cx) * vs).toFixed(6),
+          z: +(((rz0 + rz1 + 1) * 0.5 - cz) * vs).toFixed(6),
+          hx: +(((rx1 - rx0 + 1) * 0.5) * vs).toFixed(6),
+          hz: +(((rz1 - rz0 + 1) * 0.5) * vs).toFixed(6),
+        })
+      )
+    );
+  }
+  const meta = { vs, span, surfaceTopY, supportRects };
+  W08_PART1_META_CACHE.set(id, meta);
+  return meta;
+}
+
 export function upgradeArtisanWorkshopPart1Entry(entry) {
   const bSpec = PART1_BUILDING_SPECS[entry.id];
   if (bSpec) {
-    return upgradeWorkshopBuildingEntry(entry, bSpec);
+    const upgradedBld = upgradeWorkshopBuildingEntry(entry, bSpec);
+    const isSmokehouse = entry.id === 'c11_mch_fruitwood_cured_smokehouse';
+    return Object.freeze({
+      ...upgradedBld,
+      interiorMode: 'procedural',
+      shellSpec: isSmokehouse ? SMOKEHOUSE_SHELL_SPEC : STONE_MILL_SHELL_SPEC,
+      foundationMeta: isSmokehouse ? SMOKEHOUSE_FOUNDATION_META : STONE_MILL_FOUNDATION_META,
+    });
   }
   const oSpec = PART1_OBJECT_SPECS[entry.id];
   if (oSpec) {
+    if (entry.id === 'c11_mch_alchemy_copper_still_tower' || entry.id === 'c11_mch_mint_screw_coining_press') {
+      const m = getMeasuredPart1Meta(entry.id, oSpec);
+      return upgrade(entry, oSpec.build, m.vs, m.span);
+    }
+    if (entry.id === 'c11_mch_redbrick_glass_kiln' || entry.id === 'c11_mch_twin_gear_bellows_forge') {
+      const m = getMeasuredPart1Meta(entry.id, oSpec);
+      const base = upgrade(entry, oSpec.build, m.vs, m.span);
+      const w = +(base.bounds.max.x - base.bounds.min.x).toFixed(5);
+      const d = +(base.bounds.max.z - base.bounds.min.z).toFixed(5);
+      const interactionSockets = buildErgonomicFrontSocketsPart1(base, w, d);
+      return Object.freeze({
+        ...base,
+        interactionSockets,
+        furnishingMeta: Object.freeze({ ...base.furnishingMeta, interactionSockets }),
+      });
+    }
+    if (W08_PART1_FURN_WORKTOP_SPECS[entry.id]) {
+      const m = getMeasuredPart1Meta(entry.id, oSpec);
+      const base = upgrade(entry, oSpec.build, m.vs, m.span);
+      const w = +(base.bounds.max.x - base.bounds.min.x).toFixed(5);
+      const d = +(base.bounds.max.z - base.bounds.min.z).toFixed(5);
+      const interactionSockets = buildErgonomicFrontSocketsPart1(base, w, d);
+      const supportSurface = Object.freeze({
+        surfaceTopY: m.surfaceTopY,
+        clearHeight: 0.28,
+        rectangles: m.supportRects,
+      });
+      const furnishingMeta = Object.freeze({
+        ...base.furnishingMeta,
+        interactionSockets,
+        supportsClutter: true,
+        surfaceTopY: m.surfaceTopY,
+        supportRects: m.supportRects,
+        supportSurface,
+      });
+      return Object.freeze({
+        ...base,
+        interactionSockets,
+        furnishingMeta,
+      });
+    }
     return upgrade(entry, oSpec.build, oSpec.vs, oSpec.span);
   }
   return entry;

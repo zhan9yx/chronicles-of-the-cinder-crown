@@ -309,38 +309,49 @@ function finalizeGarment(id, g, ctx) {
  */
 function buildGreyharborStormOilskinCape(id, ctx) {
   const { priHex, secHex } = resolveDyes(ctx, 0x2c4a54, 0x9c7c49);
-  const g = grid(72, 124, 42, 0.0090);
-  const teak = paint('timber', 0x4e321e);
-  const stormOilskin = paint('glaze', priHex);
-  const stormDeep = paint('silk', shadeColorHex(priHex, 0.68));
-  const waxCanvas = paint('thatch', secHex);
-  const waxBright = paint('silk', shadeColorHex(secHex, 1.15));
+  const g = grid(64, 114, 38, 0.0098);
+  const teakRaw = paint('timber', 0x4e321e);
+  const teak = (x, y, z) => teakRaw(x >> 2, y >> 2, z >> 2);
+  const oilRaw = paint('glaze', priHex);
+  const stormOilskin = (x, y, z) => oilRaw(x >> 2, y >> 2, z >> 2);
+  const deepRaw = paint('silk', shadeColorHex(priHex, 0.68));
+  const stormDeep = (x, y, z) => deepRaw(x >> 2, y >> 2, z >> 2);
+  const waxRaw = paint('thatch', secHex);
+  const waxCanvas = (x, y, z) => waxRaw(x >> 2, y >> 2, z >> 2);
+  const brightRaw = paint('silk', shadeColorHex(secHex, 1.15));
+  const waxBright = (x, y, z) => brightRaw(x >> 2, y >> 2, z >> 2);
   const agedBrass = paint('metal', 0xc9963f);
   const darkBronze = paint('metal', 0x7c5924);
 
-  const cx = 36;
-  const cz = 24;
+  const cx = 32;
+  const cz = 22;
 
-  stampTripodStand(g, cx, cz, 14, 118, 97, 17, teak, agedBrass);
+  stampTripodStand(g, cx, cz, 13, 108, 89, 15, teak, agedBrass);
 
-  // Full-length stormproof slate-teal oilskin navigator cloak (y = 14..98)
+  // Inner shoulder yoke stay bridging stand crossbar cleanly into upper capelet & lower oilskin skirt
+  for (let dx = -14; dx <= 14; dx += 1) {
+    const drop = Math.round((dx * dx) / 72);
+    g.box(cx + dx, 70, cz - 3, cx + dx, 89 - drop, cz - 1, stormDeep);
+  }
+
+  // Full-length stormproof slate-teal oilskin navigator cloak lower body preserving open front & lower hem lining cavity (y = 13..72)
   sculptPleatedCapeDrape(g, {
     cx,
-    yTop: 98,
-    yBottom: 14,
-    uSteps: 48,
-    vSteps: 74,
+    yTop: 72,
+    yBottom: 13,
+    uSteps: 34,
+    vSteps: 46,
     topHalfW: 16.5,
-    hemHalfW: 27.0,
-    zShoulder: cz - 2,
-    zBillow: 10.5,
-    wrapDepth: 5.8,
-    folds: 6,
-    foldAmpTop: 0.7,
-    foldAmpHem: 2.2,
+    hemHalfW: 23.2,
+    zShoulder: cz - 3,
+    zBillow: 7.8,
+    wrapDepth: 4.4,
+    folds: 5,
+    foldAmpTop: 0.35,
+    foldAmpHem: 0.95,
     outerColorFn: (x, y, z, uEst) => {
-      if (y <= 17 || Math.abs(uEst) >= 0.90) return waxCanvas(x, y, z);
-      if (Math.abs(Math.sin(uEst * Math.PI * 6)) < 0.09) return stormDeep(x, y, z);
+      if (y <= 16 || Math.abs(uEst) >= 0.88) return waxCanvas(x, y, z);
+      if (Math.abs(Math.sin(uEst * Math.PI * 5)) < 0.10) return stormDeep(x, y, z);
       return stormOilskin(x, y, z);
     },
     liningColorFn: stormDeep,
@@ -348,75 +359,75 @@ function buildGreyharborStormOilskinCape(id, ctx) {
 
   // Brass storm-weights riveted at lower rear cloak corners
   for (const sx of [-1, 1]) {
-    for (let z = 6; z <= cz; z += 1) {
-      if (g.isSolid(cx + sx * 23, 16, z)) {
-        g.box(cx + sx * 23 - 1, 14, z - 1, cx + sx * 23 + 1, 17, z, agedBrass, MAT_METAL);
+    for (let z = 5; z <= cz; z += 1) {
+      if (g.isSolid(cx + sx * 19, 15, z)) {
+        g.box(cx + sx * 19 - 1, 13, z - 1, cx + sx * 19 + 1, 16, z, agedBrass, MAT_METAL);
         break;
       }
     }
   }
 
-  // Overhanging beeswax-ochre double-shoulder rain-shedding navigator capelet (`导雨护肩短披`, y = 72..100)
+  // Overhanging beeswax-ochre double-shoulder rain-shedding navigator capelet (y = 65..92)
   sculptPleatedCapeDrape(g, {
     cx,
-    yTop: 100,
-    yBottom: 72,
-    uSteps: 46,
-    vSteps: 28,
-    topHalfW: 17.8,
-    hemHalfW: 24.5,
+    yTop: 92,
+    yBottom: 65,
+    uSteps: 34,
+    vSteps: 20,
+    topHalfW: 15.6,
+    hemHalfW: 21.2,
     zShoulder: cz - 3,
-    zBillow: 6.2,
-    wrapDepth: 7.0,
-    folds: 7,
-    foldAmpTop: 0.6,
-    foldAmpHem: 1.8,
-    hemDropFn: (u) => Math.round(Math.cos(u * Math.PI * 3.5) * 2),
+    zBillow: 5.0,
+    wrapDepth: 5.6,
+    folds: 5,
+    foldAmpTop: 0.35,
+    foldAmpHem: 0.9,
+    hemDropFn: (u) => Math.round(Math.cos(u * Math.PI * 3) * 2),
     outerColorFn: (x, y, z, uEst) =>
-      y <= 77 || Math.abs(uEst) >= 0.90 ? stormOilskin(x, y, z) : waxCanvas(x, y, z),
+      y <= 69 || Math.abs(uEst) >= 0.88 ? stormOilskin(x, y, z) : waxCanvas(x, y, z),
     liningColorFn: waxBright,
   });
 
-  // Rolled stormproof navigator hood & high storm collar (y = 99..111)
-  for (let deg = -165; deg <= 165; deg += 4) {
+  // Rolled stormproof navigator hood & high open-throat storm collar preserving wearable neck cavity (y = 91..101)
+  for (let deg = -165; deg <= 165; deg += 5) {
     const distFromFront = Math.abs((((deg - 90 + 540) % 360) - 180));
-    if (distFromFront < 24) continue;
+    if (distFromFront < 25) continue;
     const rad = (deg * Math.PI) / 180;
-    for (let h = 0; h <= 11; h += 1) {
-      const rx = 8.0 + h * 0.24;
-      const rz = 6.4 + h * 0.18;
+    for (let h = 0; h <= 9; h += 1) {
+      const rx = 7.2 + h * 0.22;
+      const rz = 5.8 + h * 0.16;
       const px = Math.round(cx + Math.cos(rad) * rx);
       const pz = Math.round(cz + Math.sin(rad) * rz);
-      const isRoll = h >= 9;
-      g.box(px, 99 + h, pz, px + 1, 99 + h, pz + 1, isRoll ? waxBright : waxCanvas);
+      const isRoll = h >= 8;
+      g.box(px, 91 + h, pz, px + 1, 91 + h, pz + 1, isRoll ? waxBright : waxCanvas);
     }
   }
 
-  // Front overlapping storm flaps & heavy windproof brass cross-chain clasp
+  // Front overlapping storm flaps & heavy windproof brass bar + dark-bronze cross-chain clasp
   for (const sx of [-1, 1]) {
     strand(
       g,
       [
-        [cx + sx * 11, 99, cz + 3],
-        [cx + sx * 6, 92, cz + 7],
-        [cx + sx * 5, 82, cz + 7],
+        [cx + sx * 10, 91, cz + 3],
+        [cx + sx * 5, 84, cz + 6],
+        [cx + sx * 4, 75, cz + 6],
       ],
       waxCanvas,
-      2.1,
+      1.9,
       MAT_FABRIC
     );
-    g.box(cx + sx * 6 - 2, 91, cz + 7, cx + sx * 6 + 2, 95, cz + 9, agedBrass, MAT_METAL);
+    g.box(cx + sx * 5 - 2, 83, cz + 6, cx + sx * 5 + 2, 87, cz + 8, agedBrass, MAT_METAL);
   }
-  g.box(cx - 5, 93, cz + 9, cx + 5, 94, cz + 10, agedBrass, MAT_METAL);
+  g.box(cx - 4, 85, cz + 8, cx + 4, 86, cz + 9, agedBrass, MAT_METAL);
   strand(
     g,
     [
-      [cx - 5, 91, cz + 9],
-      [cx, 86, cz + 10],
-      [cx + 5, 91, cz + 9],
+      [cx - 4, 83, cz + 8],
+      [cx, 79, cz + 9],
+      [cx + 4, 83, cz + 8],
     ],
     darkBronze,
-    1.0,
+    0.9,
     MAT_METAL
   );
 
@@ -2251,8 +2262,8 @@ function buildEmbossedBuckleBrocadeSash(id, ctx) {
 export const WARDROBE_PART2_SPECS = Object.freeze({
   c2_ward_cloak_greyharbor_storm_oilskin_cape: {
     build: buildGreyharborStormOilskinCape,
-    vs: 0.0090,
-    span: [55, 120, 27],
+    vs: 0.0098,
+    span: [47, 110, 23],
   },
   c2_ward_waist_morningstar_signet_rapier_sash: {
     build: buildMorningstarSignetRapierSash,

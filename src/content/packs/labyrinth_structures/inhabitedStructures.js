@@ -6,7 +6,6 @@
  * recessed warm mullion windows, cooking pot stations, and readable journals.
  */
 
-import { houseEntry } from '../../../core/VoxelV3Architecture.js';
 import { upgradeLabyrinthV3Entry } from './mastercraftPart1.js';
 import { LabyrinthInhabitedStructureBase } from '../../../registry/PolymorphicBaseClasses.js';
 import {
@@ -771,6 +770,5 @@ export const LABYRINTH_INHABITED_STRUCTURE_ENTRIES = Object.freeze(
 );
 
 function masterEntry(entry) {
-  if (entry.id === 'c1_lab_monster_chef_ironpot_safehouse') return houseEntry(entry, 'refuge', [192, 158, 162]);
   return upgradeLabyrinthV3Entry(entry);
 }

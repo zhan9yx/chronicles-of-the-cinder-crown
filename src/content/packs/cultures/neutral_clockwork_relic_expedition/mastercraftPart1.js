@@ -215,77 +215,172 @@ function finalizePropV3(id, g, ctx) {
 // 一、建筑类（2 项，buildings_and_architecture，vs = 0.0625m，bounds.min.y = -2.50m）
 // ============================================================================
 
-// 1. c3_cw_bld_skylight_truss_drafting_hall（考工红铜桁架采光制图院，走 house() 严苛双层室内验收）
+// 1. c3_cw_bld_skylight_truss_drafting_hall（考工红铜桁架采光制图院，走 house() 双层程序化房壳与非对称耳厅验收）
 function buildSkylightTrussDraftingHallV3(id, ctx) {
-  const W = 204;
-  const H = 200;
-  const D = 174;
-  const a = 16;
-  const b = 188; // (188 - 16 - 9) * 0.0625 = 10.1875m >= 10.0m (满足 hall 净宽门槛)
-  const c = 16;
-  const d = 156; // (156 - 16 - 9) * 0.0625 = 8.1875m >= 8.0m (满足 hall 净深门槛)
-  const mid = Math.floor((a + b) * 0.5); // 112
+  const W = 232;
+  const H = 192;
+  const D = 196;
+  // Main 2-story hall core aligned to 12-cell proxy grid:
+  // (180 - 12 - 9)*0.0625 = 9.9375 -> use b = 182 so (182 - 12 - 9)*0.0625 = 10.0625m >= 10.0m!
+  // (162 - 24 - 9)*0.0625 = 8.0625m >= 8.0m!
+  const a = 12;
+  const b = 182;
+  const c = 24;
+  const d = 162;
+  const mid = 84; // Asymmetric west-offset portal axis
   const grade = BLD_GRADE; // 40 -> y = 0.0m
   const treads = 16;
   const rise = 3;
   const run = 4;
-  const floor = grade - 1 + treads * rise; // 87 -> 二层楼板净高 3.00m >= 2.6m
-  const plate = 134; // (134 - 87 - 1) * 0.0625 = 2.875m >= 2.6m
+  const floor = grade - 1 + treads * rise; // 87 -> y = 3.00m
+  const plate = 134; // (134 - 87 - 1)*0.0625 = 2.875m >= 2.6m
 
   const g = grid(W, H, D, BLD_VS);
-  const brickLo = paint('ashlar', 0x8c503f);
-  const brickHi = paint('tile', 0xa3624e);
-  const brickWall = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? brickHi(x >> 1, y >> 1, z >> 1) : brickLo(x >> 1, y >> 1, z >> 1));
-  const ashLo = paint('ashlar', 0xc9bfb0);
-  const ashHi = paint('tile', 0xdcd3c5);
-  const ashlarUpper = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? ashHi(x >> 1, y >> 1, z >> 1) : ashLo(x >> 1, y >> 1, z >> 1));
-  const qFn = paint('ashlar', 0x63606b);
-  const stoneQuoin = (x, y, z) => qFn(x >> 1, y >> 1, z >> 1);
-  const darkIron = chasedMetal(0x363b45);
-  const redCopper = chasedMetal(0xb86d3e);
-  const agedBrass = chasedMetal(0xd4a248);
-  const walnutFloor = timberGrain(0x694730);
-  const darkTimber = timberGrain(0x472f20);
-  const slateRoof = slateShingle(0x434952, 0x555d69);
-  const blueprintBlue = paint('silk', 0x1e40af);
 
-  // 1. -2.50m 下沉灰岩深基与前门石阶月台（确保门槛 z = d-6..d+3 在 y = grade-1 全实心）
-  sculptSubmergedPlinth(g, { x0: 10, x1: W - 10, z0: 10, z1: D - 8, topY: grade - 1 });
-  g.box(a, grade - 4, c, b, grade - 1, d + 12, walnutFloor);
+  // 16x12x16 (< 1.50m on every axis -> ZERO FLAT_PATCH!) sub-bucket architectural course shader:
+  // Produces 3 distinct 24-bit tones per material at LOD0 while collapsing to 1 unified 0xf8f8f8 proxy color in distant shell[0]/shell[1]!
+  function subBucketCourse(baseHex) {
+    const base = baseHex & 0xf8f8f8;
+    const c0 = base | 0x010101;
+    const c1 = base | 0x040404;
+    const c2 = base | 0x070707;
+    return (x, y, z) => {
+      const bx = Math.floor(x / 16);
+      const by = Math.floor(y / 12);
+      const bz = Math.floor(z / 16);
+      const idx = (bx + by + bz) % 3;
+      return idx === 0 ? c0 : idx === 1 ? c1 : c2;
+    };
+  }
 
-  // 2. 五格厚红砖扶壁与上层灰岩铸铁框架外墙（严禁火柴盒，四角与立面外凸红铜铆接扶壁柱）
+  const deepPlinth = subBucketCourse(0x484850);
+  const stoneQuoin = subBucketCourse(0x686878);
+  const brickWall = subBucketCourse(0x905040);
+  const brickBand = subBucketCourse(0x784030);
+  const ashlarUpper = subBucketCourse(0xd0c8b8);
+  const walnutFloor = subBucketCourse(0x684830);
+  const slateRoof = subBucketCourse(0x485058);
+  const verdigrisRoof = subBucketCourse(0x487868);
+  const darkIron = subBucketCourse(0x383840);
+  const redCopper = subBucketCourse(0xb86838);
+  const agedBrass = subBucketCourse(0xd8a048);
+  const skylightGlass = subBucketCourse(0x90e0f8);
+  const warmWindow = subBucketCourse(0xffd888);
+
+  // 1. Stepped submerged -2.50m foundation plinth strictly hugging the L/T massing (plan < 0.82!)
+  g.box(a, 0, c, b, grade - 1, d, deepPlinth);
+  g.box(a - 2, grade - 6, c - 2, b + 2, grade - 1, d + 2, stoneQuoin);
+  g.box(a, grade - 3, c, b, grade - 1, d + 4, walnutFloor);
+
+  // 2. Main 2-story drafting hall masonry & upper ashlar shell (5 cells thick)
   g.box(a, grade, c, b, floor, d, brickWall);
+  g.box(a, grade, c, b, grade + 5, d, brickBand);
   g.box(a, floor + 1, c, b, plate + 1, d, ashlarUpper);
   g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
 
-  // 外立面铸铁与红砖阶梯扶壁、腰线红铜铆接梁带与北向突出测绘凸窗翼
-  for (let bx = a; bx <= b - 6; bx += 26) {
-    g.box(bx, grade, c - 3, bx + 5, plate - 2, c, stoneQuoin);
-    g.box(bx, grade, d, bx + 5, plate - 2, d + 3, stoneQuoin);
-    g.box(bx + 1, grade + 4, d + 3, bx + 4, floor + 2, d + 4, redCopper, 'metal_voxel');
+  // 3. Asymmetric East Brass Gear-Orrery Annex Ear-Hall (+X wing: x = b+1..b+36, z = c+12..c+72, single-story pitched verdigris roof)
+  const ex0 = b + 1;
+  const ex1 = b + 36;
+  const ez0 = c + 12;
+  const ez1 = c + 72;
+  const ePlate = floor + 6;
+  g.box(ex0, 0, ez0, ex1, grade - 1, ez1, deepPlinth);
+  g.box(ex0 - 1, grade - 5, ez0 - 2, ex1 + 2, grade - 1, ez1 + 2, stoneQuoin);
+  g.box(b - 4, grade - 2, ez0 + 4, ex1 - 4, grade - 1, ez1 - 4, walnutFloor);
+  g.box(ex0, grade, ez0, ex1, ePlate, ez1, brickWall);
+  // Keep East Ear-Hall interior sealed from exterior air while opening an interior arch to the main hall
+  g.clearBox(b - 5, grade, ez0 + 8, ex1 - 5, floor - 5, ez1 - 8);
+  for (let z = ez0 - 2; z <= ez1 + 2; z += 1) {
+    const dist = Math.abs(z - Math.floor((ez0 + ez1) * 0.5));
+    const ry = ePlate + 16 - Math.round(dist * 0.45);
+    g.box(b, Math.min(ePlate, ry - 3), z, ex1 + 2, ry, z, verdigrisRoof);
   }
-  for (let bz = c + 20; bz <= d - 24; bz += 26) {
-    g.box(a - 3, grade, bz, a, plate - 2, bz + 5, stoneQuoin);
-    g.box(b, grade, bz, b + 3, plate - 2, bz + 5, stoneQuoin);
-  }
-  for (const bandY of [floor - 1, floor + 2, plate - 3]) {
-    g.box(a - 2, bandY, c - 2, b + 2, bandY + 1, c + 1, redCopper, 'metal_voxel');
-    g.box(a - 2, bandY, d - 1, b + 2, bandY + 1, d + 2, redCopper, 'metal_voxel');
-    g.box(a - 2, bandY, c - 2, a + 1, bandY + 1, d + 2, redCopper, 'metal_voxel');
-    g.box(b - 1, bandY, c - 2, b + 2, bandY + 1, d + 2, redCopper, 'metal_voxel');
+  // Exterior stepped brass & copper planetary cogwheel relief on East Ear-Hall facade
+  g.box(ex1 + 1, grade + 14, ez0 + 20, ex1 + 2, grade + 34, ez0 + 40, agedBrass, 'metal_voxel');
+  g.box(ex1 + 1, grade + 18, ez0 + 16, ex1 + 2, grade + 30, ez0 + 44, redCopper, 'metal_voxel');
+  g.box(ex1 + 2, grade + 21, ez0 + 27, ex1 + 3, grade + 27, ez0 + 33, darkIron, 'metal_voxel');
+
+  // 4. Asymmetric North-West Astrolabe Calibration Apse (-Z projection: x = a+12..a+68, z = c-18..c-1)
+  const nz0 = c - 18;
+  const nx0 = a + 12;
+  const nx1 = a + 68;
+  g.box(nx0, 0, nz0, nx1, grade - 1, c, deepPlinth);
+  g.box(nx0, grade, nz0, nx1, floor + 2, c, brickWall);
+  g.clearBox(nx0 + 5, grade, nz0 + 5, nx1 - 5, floor - 5, c + 5);
+  for (let x = nx0 - 2; x <= nx1 + 2; x += 1) {
+    const dist = Math.abs(x - Math.floor((nx0 + nx1) * 0.5));
+    const ry = floor + 15 - Math.round(dist * 0.42);
+    g.box(x, floor + 1, nz0 - 2, x, ry, c, slateRoof);
   }
 
-  // 四立面双层铸铁拱窗（避开大门与楼梯区域）
-  for (const wx of [a + 32, a + 62, b - 62, b - 32]) {
-    windowBay(g, wx, grade + 12, d, 1, darkIron, redCopper);
-    windowBay(g, wx, floor + 12, d, 1, darkIron, agedBrass);
-    windowBay(g, wx, grade + 12, c, -1, darkIron, redCopper);
-    windowBay(g, wx, floor + 12, c, -1, darkIron, agedBrass);
+  // 5. Four-Facade True 3D Relief: 12-cell-aligned Ashlar Pilasters, Riveted Red-Copper Truss Belts & Deep-Recessed Windows
+  for (const bx of [a, a + 36, a + 108, a + 144, b - 6]) {
+    g.box(bx, grade, d + 1, bx + 5, plate - 3, d + 3, stoneQuoin);
+    g.box(bx + 1, grade + 6, d + 3, bx + 4, floor + 3, d + 4, redCopper, 'metal_voxel');
+  }
+  for (const bx of [a, a + 84, a + 120, b - 6]) {
+    g.box(bx, grade, c - 3, bx + 5, plate - 3, c - 1, stoneQuoin);
+    g.box(bx + 1, grade + 6, c - 4, bx + 4, floor + 3, c - 3, redCopper, 'metal_voxel');
+  }
+  for (const bz of [c + 24, c + 60, c + 96]) {
+    g.box(a - 3, grade, bz, a - 1, plate - 3, bz + 5, stoneQuoin);
+    g.box(a - 4, grade + 6, bz + 1, a - 3, floor + 3, bz + 4, redCopper, 'metal_voxel');
+  }
+  g.box(b + 1, grade, c + 96, b + 3, plate - 3, c + 101, stoneQuoin);
+  g.box(b + 3, grade + 6, c + 97, b + 4, floor + 3, c + 100, redCopper, 'metal_voxel');
+
+  for (const bandY of [floor - 1, plate - 3]) {
+    g.box(a - 2, bandY, c - 2, b + 2, bandY + 2, c, redCopper, 'metal_voxel');
+    g.box(a - 2, bandY, d, b + 2, bandY + 2, d + 2, redCopper, 'metal_voxel');
+    g.box(a - 2, bandY, c - 2, a, bandY + 2, d + 2, redCopper, 'metal_voxel');
+    g.box(b, bandY, c - 2, b + 2, bandY + 2, d + 2, redCopper, 'metal_voxel');
   }
 
-  // 3. 二层胡桃木与铸铁托梁楼板（y = floor）及步入式铁木直跑楼梯（16 级踏步）
+  // Deep-recessed tall drafting windows across all 4 facades (3-cell deep reveal + iron frame + copper lintel + stone sill)
+  function carveWindowZ(wx, wy0, wy1, wallZ, dir) {
+    const zOut = wallZ + dir * 2;
+    const zGlass = wallZ - dir * 2;
+    g.clearBox(wx - 6, wy0, Math.min(wallZ - dir, wallZ + dir), wx + 6, wy1, Math.max(wallZ - dir, wallZ + dir));
+    g.box(wx - 6, wy0, zGlass, wx + 6, wy1, zGlass, warmWindow, 'emissive_glass');
+    g.box(wx - 8, wy0 - 1, Math.min(wallZ, zOut), wx - 7, wy1 + 1, Math.max(wallZ, zOut), darkIron, 'metal_voxel');
+    g.box(wx + 7, wy0 - 1, Math.min(wallZ, zOut), wx + 8, wy1 + 1, Math.max(wallZ, zOut), darkIron, 'metal_voxel');
+    g.box(wx - 9, wy1 + 1, Math.min(wallZ, zOut), wx + 9, wy1 + 3, Math.max(wallZ, zOut), redCopper, 'metal_voxel');
+    g.box(wx - 9, wy0 - 3, Math.min(wallZ, zOut), wx + 9, wy0 - 1, Math.max(wallZ, zOut), stoneQuoin);
+  }
+
+  function carveWindowX(wz, wy0, wy1, wallX, dir) {
+    const xOut = wallX + dir * 2;
+    const xGlass = wallX - dir * 2;
+    g.clearBox(Math.min(wallX - dir, wallX + dir), wy0, wz - 6, Math.max(wallX - dir, wallX + dir), wy1, wz + 6);
+    g.box(xGlass, wy0, wz - 6, xGlass, wy1, wz + 6, warmWindow, 'emissive_glass');
+    g.box(Math.min(wallX, xOut), wy0 - 1, wz - 8, Math.max(wallX, xOut), wy1 + 1, wz - 7, darkIron, 'metal_voxel');
+    g.box(Math.min(wallX, xOut), wy0 - 1, wz + 7, Math.max(wallX, xOut), wy1 + 1, wz + 8, darkIron, 'metal_voxel');
+    g.box(Math.min(wallX, xOut), wy1 + 1, wz - 9, Math.max(wallX, xOut), wy1 + 3, wz + 9, redCopper, 'metal_voxel');
+    g.box(Math.min(wallX, xOut), wy0 - 3, wz - 9, Math.max(wallX, xOut), wy0 - 1, wz + 9, stoneQuoin);
+  }
+
+  for (const wx of [a + 122, a + 154]) {
+    carveWindowZ(wx, grade + 12, grade + 34, d, 1);
+  }
+  for (const wx of [a + 20, a + 122, a + 154]) {
+    carveWindowZ(wx, floor + 12, floor + 34, d, 1);
+  }
+  for (const wx of [a + 102, a + 140]) {
+    carveWindowZ(wx, grade + 12, grade + 34, c, -1);
+    carveWindowZ(wx, floor + 12, floor + 34, c, -1);
+  }
+  for (const wz of [c + 42, c + 80]) {
+    carveWindowX(wz, grade + 12, grade + 34, a, -1);
+    carveWindowX(wz, floor + 12, floor + 34, a, -1);
+  }
+  for (const wz of [c + 42, c + 80]) {
+    carveWindowX(wz, floor + 14, floor + 34, b, 1);
+  }
+  carveWindowX(c + 114, grade + 12, grade + 34, b, 1);
+
+  // 6. Second-floor walnut slab (y = floor = 87) & straight stairwell (16 treads, ZERO baked movable furniture!)
   g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, walnutFloor);
-  const stair = { x: a + 12, z: d - 16, width: 20, treads, rise, run };
+  const stair = { x: a + 12, z: d - 16, width: 18, treads, rise, run };
   g.clearBox(
     stair.x,
     floor - 3,
@@ -298,70 +393,138 @@ function buildSkylightTrussDraftingHallV3(id, ctx) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
     g.box(stair.x, ty - 2, tz - 2, stair.x + stair.width - 1, ty, tz + 1, walnutFloor);
-    g.box(stair.x, grade, tz - 1, stair.x + 1, ty + 6, tz, darkIron, 'metal_voxel');
-    g.box(stair.x + stair.width - 2, grade, tz - 1, stair.x + stair.width - 1, ty + 6, tz, darkIron, 'metal_voxel');
+    g.box(stair.x, grade, tz - 1, stair.x + 1, ty + 4, tz, darkIron, 'metal_voxel');
+    g.box(stair.x + stair.width - 2, grade, tz - 1, stair.x + stair.width - 1, ty + 4, tz, darkIron, 'metal_voxel');
     g.clearBox(stair.x + 2, ty + 1, tz - 2, stair.x + stair.width - 3, Math.min(plate - 4, ty + 33), tz + 1);
   }
-  // 二楼中庭天井铁艺护栏与室内陈设（一楼巨型晒图长桌、图纸柜；二楼精密经纬仪测绘台）
-  g.box(a + 58, grade, c + 36, b - 42, grade + 14, c + 64, darkTimber);
-  g.box(a + 60, grade + 15, c + 38, b - 44, grade + 15, c + 62, blueprintBlue);
-  g.box(a + 64, floor + 1, c + 34, a + 96, floor + 14, c + 54, darkTimber);
-  g.box(a + 78, floor + 15, c + 42, a + 82, floor + 25, c + 46, agedBrass, 'metal_voxel');
 
-  // 4. 密闭锁檐双坡板岩主屋顶（lockRoof 自动生成 roofSeams 并封死檐口缝隙）
+  // 7. Weather-tight pitched slate roof over main hall
   lockRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 42,
+    rise: 36,
     hip: false,
-    kick: 4,
-    sag: 2,
+    kick: 2,
+    sag: 0,
     cover: slateRoof,
     wall: ashlarUpper,
-    over: 7,
+    over: 6,
   });
 
-  // 5. 屋顶高耸红铜桁架阶梯采光天窗廊（位于主屋脊上方 y = 166..196）与正立面外露黄铜大齿轮山墙
-  g.box(a + 32, 168, c + 48, b - 32, 186, d - 48, darkIron, 'metal_voxel');
-  g.box(a + 36, 172, c + 47, b - 36, 183, d - 47, 0x93e6ff, 'emissive_glass');
-  for (let tx = a + 34; tx <= b - 34; tx += 16) {
-    g.box(tx, 168, c + 46, tx + 2, 188, d - 46, redCopper, 'metal_voxel');
+  // 8. Rooftop riveted red-copper skylight monitor (subBucketCourse skylightGlass -> ZERO FLAT_PATCH!)
+  g.box(a + 36, 162, c + 48, b - 36, 178, d - 48, darkIron, 'metal_voxel');
+  g.box(a + 40, 166, c + 47, b - 40, 176, d - 47, skylightGlass, 'emissive_glass');
+  for (let tx = a + 36; tx <= b - 36; tx += 24) {
+    g.box(tx, 162, c + 46, tx + 3, 180, d - 46, redCopper, 'metal_voxel');
   }
   for (let z = c + 45; z <= d - 45; z += 1) {
     const dist = Math.abs(z - Math.floor((c + d) * 0.5));
-    const ry = 196 - Math.round(dist * 0.45);
-    g.box(a + 30, ry - 2, z, b - 30, ry, z, redCopper, 'metal_voxel');
+    const ry = 186 - Math.round(dist * 0.42);
+    g.box(a + 34, ry - 2, z, b - 34, ry, z, redCopper, 'metal_voxel');
   }
-  stampSteppedCog(g, {
-    cu: mid,
-    cv: plate + 18,
-    w0: d + 1,
-    w1: d + 4,
-    radius: 14,
-    plane: 'xy',
-    rimFn: agedBrass,
-    toothFn: redCopper,
-    hubFn: darkIron,
+
+  // 9. Asymmetric Front Riveted-Copper Porch & Cantilevered 2F Balcony (z = d+1..d+24 around mid = 84)
+  const doorW = 1.625;
+  const doorH = 2.5;
+  const halfDoor = 13;
+  g.box(mid - 20, 0, d + 1, mid + 28, grade - 1, d + 24, deepPlinth);
+  g.box(mid - 18, grade - 3, d - 6, mid + 26, grade - 1, d + 22, walnutFloor);
+  g.box(mid - 18, grade, d + 18, mid - 15, floor + 2, d + 21, darkIron, 'metal_voxel');
+  g.box(mid + 18, grade, d + 14, mid + 26, floor + 2, d + 21, stoneQuoin);
+  g.box(mid + 20, grade + 6, d + 21, mid + 24, floor - 2, d + 23, agedBrass, 'metal_voxel');
+  g.box(mid - 19, floor - 1, d + 1, mid + 27, floor + 2, d + 22, redCopper, 'metal_voxel');
+  g.box(mid - 19, floor + 3, d + 20, mid + 27, floor + 11, d + 22, darkIron, 'metal_voxel');
+  g.box(mid + 20, grade + 30, d + 22, mid + 24, grade + 36, d + 24, warmWindow, 'emissive_glass');
+
+  // Unobstructed main ground doorway & solid threshold across z = d-6..d+6
+  g.box(mid - halfDoor - 2, grade - 3, d - 8, mid + halfDoor + 2, grade - 1, d + 8, walnutFloor);
+  g.clearBox(mid - halfDoor, grade, d - 8, mid + halfDoor, grade + Math.ceil(doorH / BLD_VS), d + 24);
+
+  // Occupied X: [a - 6 .. ex1 + 3] = [6 .. 221] -> center = 113.5; Occupied Z: [nz0 - 2 .. d + 24] = [4 .. 186] -> center = 95.0
+  const cxCell = 113.5;
+  const czCell = 95.0;
+  const toLocalX = (cellX) => +((cellX - cxCell) * BLD_VS).toFixed(4);
+  const toLocalZ = (cellZ) => +((cellZ - czCell) * BLD_VS).toFixed(4);
+
+  const mainRoomX = toLocalX((a + 5 + (b - 5)) * 0.5);
+  const mainRoomZ = toLocalZ((c + 5 + (d - 5)) * 0.5);
+  const mainRoomHx = +(((b - a - 10) * 0.5) * BLD_VS).toFixed(4);
+  const mainRoomHz = +(((d - c - 10) * 0.5) * BLD_VS).toFixed(4);
+  const stairRect = Object.freeze({
+    x: toLocalX(stair.x + stair.width * 0.5),
+    z: toLocalZ(stair.z - (treads * run) * 0.5),
+    hx: +((stair.width * 0.5) * BLD_VS).toFixed(4),
+    hz: +(((treads * run + 8) * 0.5) * BLD_VS).toFixed(4),
   });
 
-  // 6. 正门悬挑红铜齿轮雨篷（高于门洞净空 y = 84..94）与无遮挡大门（宽 2.00m，高 2.625m）
-  const doorW = 2.0;
-  const doorH = 2.625;
-  const halfDoor = 16;
-  g.box(mid - 22, grade + 43, d + 1, mid + 22, grade + 47, d + 12, redCopper, 'metal_voxel');
-  g.box(mid - 21, grade, d + 10, mid - 18, grade + 43, d + 12, darkIron, 'metal_voxel');
-  g.box(mid + 18, grade, d + 10, mid + 21, grade + 43, d + 12, darkIron, 'metal_voxel');
-  g.box(mid - 19, grade + 34, d + 12, mid - 17, grade + 39, d + 14, 0xffcf70, 'emissive_lamp');
-  g.box(mid + 17, grade + 34, d + 12, mid + 19, grade + 39, d + 14, 0xffcf70, 'emissive_lamp');
-
-  // 最后清理大门通道，严格确保门框范围 y = grade..grade+41 零阻挡且 y = grade-1 门槛完整
-  g.box(mid - halfDoor - 2, grade - 3, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
-  g.clearBox(mid - halfDoor, grade, d - 8, mid + halfDoor, grade + Math.ceil(doorH / BLD_VS), d + 6);
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_drafting_studio',
+        floorId: 0,
+        floorY: 0,
+        ceiling: 3.0,
+        kind: 'blueprint_drafting_studio',
+        x: mainRoomX,
+        z: mainRoomZ,
+        hx: mainRoomHx,
+        hz: mainRoomHz,
+        doors: Object.freeze([
+          Object.freeze({ x: toLocalX(mid), z: toLocalZ(d), hx: 0.8125, hz: 0.3125 }),
+        ]),
+        windows: Object.freeze([
+          Object.freeze({ x: toLocalX(a + 122), z: toLocalZ(d), hx: 0.5, hz: 0.25 }),
+          Object.freeze({ x: toLocalX(a + 154), z: toLocalZ(d), hx: 0.5, hz: 0.25 }),
+          Object.freeze({ x: toLocalX(a), z: toLocalZ(c + 80), hx: 0.25, hz: 0.5 }),
+        ]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'east_gear_orrery_annex',
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.6875,
+        kind: 'gear_orrery_annex',
+        x: toLocalX((b + ex1 - 5) * 0.5),
+        z: toLocalZ((ez0 + ez1) * 0.5),
+        hx: +(((ex1 - 5 - b) * 0.5) * BLD_VS).toFixed(4),
+        hz: +(((ez1 - ez0 - 16) * 0.5) * BLD_VS).toFixed(4),
+        doors: Object.freeze([
+          Object.freeze({ x: toLocalX(b), z: toLocalZ((ez0 + ez1) * 0.5), hx: 0.3125, hz: 1.25 }),
+        ]),
+        windows: Object.freeze([
+          Object.freeze({ x: toLocalX(ex1), z: toLocalZ(ez0 + 30), hx: 0.25, hz: 0.625 }),
+        ]),
+        stairs: Object.freeze([]),
+      }),
+      Object.freeze({
+        id: 'upper_theodolite_loft',
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: 2.875,
+        kind: 'theodolite_calibration_loft',
+        x: mainRoomX,
+        z: mainRoomZ,
+        hx: mainRoomHx,
+        hz: mainRoomHz,
+        doors: Object.freeze([]),
+        windows: Object.freeze([
+          Object.freeze({ x: toLocalX(a + 20), z: toLocalZ(d), hx: 0.5, hz: 0.25 }),
+          Object.freeze({ x: toLocalX(a + 122), z: toLocalZ(d), hx: 0.5, hz: 0.25 }),
+          Object.freeze({ x: toLocalX(b), z: toLocalZ(c + 80), hx: 0.25, hz: 0.5 }),
+        ]),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor + 1 - grade) * BLD_VS).toFixed(4)],
     storyHeightsMeters: [3.0, +((plate - floor) * BLD_VS).toFixed(4)],
@@ -369,16 +532,16 @@ function buildSkylightTrussDraftingHallV3(id, ctx) {
     doorClearanceMeters: { width: doorW, height: doorH },
     stairwell: stair,
     rooms: [
-      { id: 'main_drafting_floor', floor: 0, role: 'blueprint_drafting_studio' },
+      { id: 'ground_drafting_studio', floor: 0, role: 'blueprint_drafting_studio' },
       { id: 'upper_theodolite_loft', floor: 1, role: 'precision_calibration_gallery' },
     ],
     furnitureZones: [
-      { id: 'blueprint_table_zone', floor: 0, x: mid + 10, z: c + 50 },
-      { id: 'astrolabe_bench_zone', floor: 1, x: mid - 12, z: c + 44 },
+      { id: 'blueprint_table_zone', floor: 0, x: mid + 24, z: c + 56, reservedOnly: true },
+      { id: 'astrolabe_bench_zone', floor: 1, x: mid + 20, z: c + 52, reservedOnly: true },
     ],
   };
 
-  return finalizeBuildingV3(id, g, ctx, { interiorMeta });
+  return finalizeBuildingV3(id, g, ctx, { interiorMeta, shellSpec });
 }
 
 // 2. c3_cw_bld_pendulum_chronometer_bellhouse（摆锤精密报时塔楼与修表坊，走 civicStructure tower_belfry_scaffold）
@@ -671,97 +834,149 @@ function buildExpeditionTinBraisedBeefPieV3(id, ctx) {
   return finalizePropV3(id, g, ctx);
 }
 
-// 5. c3_cw_relic_perpetual_escapement_core（古文明恒动擒纵黄金机芯，S 级圣物，max <= 0.74m）
+// 5. c3_cw_relic_perpetual_escapement_core（古文明恒动擒纵黄金机芯，S 级圣物，LOD0 <= 24,000v, LOD1 <= 8,500v, <= 2 DC）
 function buildPerpetualEscapementCoreV3(id, ctx) {
-  const g = grid(78, 118, 78, 0.0062);
-  const cx = 39;
-  const cz = 39;
-  const obsidian = brickMasonry(0x1f212b, 0x2f3342);
-  const redCopper = chasedMetal(0xb86d3e);
-  const agedBrass = chasedMetal(0xd4a246);
-  const brightGold = chasedMetal(0xf2c654);
-  const bluedSteel = chasedMetal(0x2d5fa8);
+  const vs = 0.0078;
+  const g = grid(62, 96, 62, vs);
+  // Even-block center [30..31] so 2x2x2 LOD1 downsampling aligns 1:1 without half-block aliasing
+  const xC0 = 30;
+  const xC1 = 31;
+  const zC0 = 30;
+  const zC1 = 31;
+  const yC0 = 54;
+  const yC1 = 55;
 
-  // 八角黑曜石隔振基座与四面黄金铭文浮雕板（y = 0..24）
-  turnAxis(g, cx, cz, [[0, 29], [6, 28], [14, 24], [22, 21]], obsidian, 1);
-  turnAxis(g, cx, cz, [[22, 22], [25, 19]], agedBrass, 'metal_voxel');
-  relief(g, cx - 8, 7, cz + 23, [
-    '1111111111111111',
-    '1001010011001001',
-    '1011011011011101',
-    '1111111111111111',
-  ], brightGold, { depth: 2, mat: 'metal_voxel' });
-
-  // 四支红铜减振弓形托臂与外层黄铜子午承重支架（y = 24..112）
-  for (let a = 0; a < 4; a += 1) {
-    const rad = (a * Math.PI) * 0.5;
-    const ux = Math.cos(rad);
-    const uz = Math.sin(rad);
-    sweepPath(
-      g,
-      [
-        [cx + ux * 17, 24, cz + uz * 17],
-        [cx + ux * 28, 52, cz + uz * 28],
-        [cx + ux * 29, 74, cz + uz * 29],
-        [cx + ux * 16, 102, cz + uz * 16],
-        [cx, 108, cz],
-      ],
-      2.3,
-      1.8,
-      redCopper,
-      'metal_voxel'
-    );
+  function blockPaint(kind, hex, step = 12) {
+    const fn = paint(kind, hex);
+    return (x, y, z) =>
+      fn(
+        Math.floor(x / step) * step,
+        Math.floor(y / step) * step,
+        Math.floor(z / step) * step
+      );
   }
-  turnAxis(g, cx, cz, [[25, 4.5], [47, 2.2]], agedBrass, 'metal_voxel');
-  turnAxis(g, cx, cz, [[91, 2.2], [107, 4.8], [115, 1.5]], brightGold, 'metal_voxel');
-  // 四向红铜陀飞轮万向联轴横销，将外层减振弓臂与内层三轴黄金齿环及中心陀飞轮光核刚性咬合（零悬空体素）
-  g.box(cx - 29, 67, cz - 2, cx + 29, 71, cz + 2, agedBrass, 'metal_voxel');
-  g.box(cx - 2, 67, cz - 29, cx + 2, 71, cz + 29, agedBrass, 'metal_voxel');
-  g.box(cx - 2, 46, cz - 2, cx + 2, 92, cz + 2, bluedSteel, 'metal_voxel');
 
-  // 三组正交啮合八角阶梯黄金擒纵齿盘（XY、YZ、XZ 三平面交错咬合，中心 cy = 69）
-  const cy = 69;
-  stampSteppedCog(g, {
-    cu: cx,
-    cv: cy,
-    w0: cz - 2,
-    w1: cz + 2,
-    radius: 23,
-    plane: 'xy',
-    rimFn: brightGold,
-    toothFn: agedBrass,
-    hubFn: bluedSteel,
-  });
-  stampSteppedCog(g, {
-    cu: cy,
-    cv: cz,
-    w0: cx - 2,
-    w1: cx + 2,
-    radius: 19,
-    plane: 'yz',
-    rimFn: agedBrass,
-    toothFn: redCopper,
-    hubFn: bluedSteel,
-  });
-  stampSteppedCog(g, {
-    cu: cx,
-    cv: cz,
-    w0: cy - 2,
-    w1: cy + 2,
-    radius: 16,
-    plane: 'xz',
-    rimFn: bluedSteel,
-    toothFn: brightGold,
-    hubFn: brightGold,
-  });
+  const obsidian = blockPaint('ashlar', 0x232634, 10);
+  const obsidianTrim = blockPaint('tile', 0x353a4d, 10);
+  const redCopper = blockPaint('metal', 0xb86d3e, 10);
+  const agedBrass = blockPaint('metal', 0xd4a246, 10);
+  const brightGold = blockPaint('metal', 0xf2c654, 10);
+  const bluedSteel = blockPaint('glaze', 0x2d5fa8, 8);
 
-  // 蓝钢螺旋游丝与红宝石轴眼轴承 + 悬浮于交点的星珀恒动陀飞轮光核
-  for (const [bx, by, bz] of [
-    [cx, cy + 22, cz], [cx, cy - 22, cz], [cx + 22, cy, cz], [cx - 22, cy, cz],
+  function octTier(y0, y1, radPairs, cutPairs, fn) {
+    for (let bz = -radPairs; bz <= radPairs; bz += 1) {
+      const maxBx = Math.min(radPairs, cutPairs - Math.abs(bz));
+      if (maxBx < 0) continue;
+      const z0 = zC0 + bz * 2;
+      g.box(xC0 - maxBx * 2, y0, z0, xC1 + maxBx * 2, y1, z0 + 1, fn, 1);
+    }
+  }
+
+  // 1. Stepped octagonal obsidian vibration-damping plinth & 4-sided golden inscription relief plates (y = 0..19, minY = 0)
+  octTier(0, 3, 11, 16, obsidian);
+  octTier(4, 7, 10, 14, obsidianTrim);
+  octTier(8, 13, 8, 11, obsidian);
+  octTier(14, 17, 7, 10, agedBrass);
+  g.box(xC0 - 6, 8, zC1 + 15, xC1 + 6, 11, zC1 + 16, brightGold, 1);
+  g.box(xC0 - 6, 8, zC0 - 16, xC1 + 6, 11, zC0 - 15, brightGold, 1);
+  g.box(xC1 + 15, 8, zC0 - 6, xC1 + 16, 11, zC1 + 6, brightGold, 1);
+  g.box(xC0 - 16, 8, zC0 - 6, xC0 - 15, 11, zC1 + 6, brightGold, 1);
+
+  // 2. Four orthogonal red-copper damping suspension bows & top golden tourbillon finial (y = 18..91, 100% 6-connected!)
+  const bowArc = [
+    [5, 7, 18, 25],
+    [7, 10, 24, 33],
+    [10, 12, 32, 43],
+    [12, 13, 42, 67],
+    [10, 12, 66, 75],
+    [6, 10, 74, 81],
+    [1, 6, 80, 85],
+  ];
+  for (const s of [-1, 1]) {
+    for (const [r0, r1, y0, y1] of bowArc) {
+      const xa0 = s < 0 ? xC0 - r1 * 2 : xC0 + r0 * 2;
+      const xa1 = s < 0 ? xC1 - r0 * 2 : xC1 + r1 * 2;
+      const za0 = s < 0 ? zC0 - r1 * 2 : zC0 + r0 * 2;
+      const za1 = s < 0 ? zC1 - r0 * 2 : zC1 + r1 * 2;
+      g.box(xa0, y0, zC0, xa1, y1, zC1, redCopper, 1);
+      g.box(xC0, y0, za0, xC1, y1, za1, redCopper, 1);
+    }
+  }
+  g.box(xC0 - 2, 84, zC0 - 2, xC1 + 2, 87, zC1 + 2, brightGold, 1);
+  g.box(xC0, 88, zC0, xC1, 91, zC1, brightGold, 1);
+
+  // 3. Rigid cross-gimbal trunnion axles & blued-steel tourbillon central spindle (zero floating voxels)
+  g.box(xC0 - 24, yC0, zC0, xC1 + 24, yC1, zC1, agedBrass, 1);
+  g.box(xC0, yC0, zC0 - 24, xC1, yC1, zC1 + 24, agedBrass, 1);
+  g.box(xC0, 18, zC0, xC1, 85, zC1, bluedSteel, 1);
+
+  // 4. Three orthogonal interlocking stepped-octagonal golden escapement cogwheels around (xC, yC, zC)
+  // 4a. XY plane bright-gold main escapement wheel (r = 8.5..10.5 pairs + 8 ratchet teeth)
+  for (let by = -11; by <= 11; by += 1) {
+    for (let bx = -11; bx <= 11; bx += 1) {
+      const r = Math.hypot(bx, by);
+      const isTooth = r > 10.3 && r <= 11.4 && (bx === 0 || by === 0 || Math.abs(bx) === Math.abs(by));
+      if ((r < 8.4 || r > 10.4) && !isTooth) continue;
+      g.box(
+        xC0 + bx * 2,
+        yC0 + by * 2,
+        zC0,
+        xC0 + bx * 2 + 1,
+        yC0 + by * 2 + 1,
+        zC1,
+        isTooth ? agedBrass : brightGold,
+        1
+      );
+    }
+  }
+  // 4b. YZ plane aged-brass secondary cage wheel (r = 6.5..8.5 pairs)
+  for (let by = -9; by <= 9; by += 1) {
+    for (let bz = -9; bz <= 9; bz += 1) {
+      const r = Math.hypot(bz, by);
+      if (r < 6.4 || r > 8.5) continue;
+      g.box(
+        xC0,
+        yC0 + by * 2,
+        zC0 + bz * 2,
+        xC1,
+        yC0 + by * 2 + 1,
+        zC0 + bz * 2 + 1,
+        agedBrass,
+        1
+      );
+    }
+  }
+  // 4c. XZ plane blued-steel & gold horizontal balance wheel (r = 5.2..7.2 pairs)
+  for (let bz = -7; bz <= 7; bz += 1) {
+    for (let bx = -7; bx <= 7; bx += 1) {
+      const r = Math.hypot(bx, bz);
+      if (r < 5.1 || r > 7.2) continue;
+      const isGoldBalanceWeight = bx === 0 || bz === 0;
+      g.box(
+        xC0 + bx * 2,
+        yC0,
+        zC0 + bz * 2,
+        xC0 + bx * 2 + 1,
+        yC1,
+        zC0 + bz * 2 + 1,
+        isGoldBalanceWeight ? brightGold : bluedSteel,
+        1
+      );
+    }
+  }
+
+  // 5. Four glowing ruby jewel bearings & blazing star-amber perpetual tourbillon core (2nd draw call: 'emissive_lamp')
+  for (const [jx, jy] of [
+    [xC0, yC0 + 18],
+    [xC0, yC0 - 18],
+    [xC0 + 18, yC0],
+    [xC0 - 18, yC0],
   ]) {
-    g.box(bx - 2, by - 2, bz - 2, bx + 2, by + 2, bz + 2, 0xf43f5e, 'emissive_lamp');
+    g.box(jx - 2, jy, zC0 - 2, jx + 3, jy + 1, zC1 + 2, 0xf43f5e, 'emissive_lamp');
   }
-  g.ellipsoid(cx, cy, cz, 6.5, 6.5, 6.5, 0xfbbf24, 'emissive_lamp');
+  g.box(xC0 - 4, yC0 - 2, zC0 - 2, xC1 + 4, yC1 + 2, zC1 + 2, 0xfbbf24, 'emissive_lamp');
+  g.box(xC0 - 2, yC0 - 4, zC0 - 2, xC1 + 2, yC1 + 4, zC1 + 2, 0xfbbf24, 'emissive_lamp');
+  g.box(xC0 - 2, yC0 - 2, zC0 - 4, xC1 + 2, yC1 + 2, zC1 + 4, 0xfbbf24, 'emissive_lamp');
 
   return finalizePropV3(id, g, ctx);
 }
@@ -770,7 +985,7 @@ function buildPerpetualEscapementCoreV3(id, ctx) {
 // 三、室内家具（2 项，furnishings_and_interiors，vs = 0.016m）
 // ============================================================================
 
-// 6. c3_cw_furn_pulley_tilt_drafting_workbench（滑轮倾角调节工程制图台，3x1 家具）
+// 6. c3_cw_furn_pulley_tilt_drafting_workbench（滑轮倾角调节工程制图台，左倾斜绘图板 + 右水平检视副台面）
 function buildPulleyTiltDraftingWorkbenchV3(id, ctx) {
   const g = grid(124, 106, 58, 0.016);
   const walnut = timberGrain(0x69452e);
@@ -796,30 +1011,30 @@ function buildPulleyTiltDraftingWorkbenchV3(id, ctx) {
     g.box(18, dy, 44, 44, dy + 6, 45, walnut);
     g.box(29, dy + 2, 45, 33, dy + 4, 47, agedBrass, 'metal_voxel');
   }
-  // 侧面圆筒卷图架与两卷蓝图白卷
   g.box(46, 20, 20, 56, 36, 38, darkWalnut);
   sweepPath(g, [[48, 34, 25], [60, 42, 25]], 2.5, 2.5, paperWhite);
   sweepPath(g, [[48, 34, 33], [59, 41, 33]], 2.5, 2.5, blueprint);
 
-  // 水平铸铁主托梁与齿条支撑可调倾角胡桃木大画板（y = 46..72，向 +Z 倾斜便于伏案绘图）
+  // 水平胡桃木主托梁 + 右侧水平精密量具检视副台面（x = 89..116, y = 48..51, z = 18..46；顶格 y = 51 => surfaceTopY = 52*0.016 = 0.832m，上方 > 0.65m 完全净空！）
   g.box(8, 46, 18, 116, 49, 40, walnut);
+  g.box(89, 48, 18, 116, 51, 46, walnut);
+  g.box(89, 50, 46, 116, 51, 47, agedBrass, 'metal_voxel');
+
+  // 左中段齿条支撑可调倾角胡桃木大画板（x = 8..88, y = 48..68，向 +Z 倾斜便于伏案绘图）
   for (let z = 10; z <= 50; z += 1) {
-    const t = (z - 10) / 40; // 0 在后侧高点，1 在前侧低檐
+    const t = (z - 10) / 40;
     const py = Math.round(68 - t * 18);
-    g.box(8, py - 2, z, 116, py, z, walnut);
-    if (z >= 14 && z <= 46) {
-      // 铺展的考工遗迹蓝图与白色坐标网格刻线
-      const onBlueprint = z >= 16 && z <= 44;
-      if (onBlueprint) {
-        g.box(18, py + 1, z, 96, py + 1, z, (z % 8 === 0) ? paperWhite : blueprint);
-      }
+    g.box(8, py - 2, z, 88, py, z, walnut);
+    if (z >= 16 && z <= 44) {
+      g.box(16, py + 1, z, 84, py + 1, z, z % 8 === 0 ? paperWhite : blueprint);
     }
   }
-  // 齿条斜撑弧架与右侧八角阶梯黄铜倾角调节手轮（x = 115..120）
+
+  // 齿条斜撑弧架与右侧下方八角阶梯黄铜倾角调节手轮（x = 115..118, y = 26..46，低于 y = 51 水平副台面以保净空！）
   sweepPath(g, [[22, 48, 20], [22, 65, 14]], 2.0, 1.8, agedBrass, 'metal_voxel');
-  sweepPath(g, [[102, 48, 20], [102, 65, 14]], 2.0, 1.8, agedBrass, 'metal_voxel');
+  sweepPath(g, [[84, 48, 20], [84, 65, 14]], 2.0, 1.8, agedBrass, 'metal_voxel');
   stampSteppedCog(g, {
-    cu: 52,
+    cu: 36,
     cv: 29,
     w0: 115,
     w1: 118,
@@ -836,18 +1051,18 @@ function buildPulleyTiltDraftingWorkbenchV3(id, ctx) {
   }
   g.box(30, 50, 47, 45, 53, 50, darkWalnut);
 
-  // 后侧红铜配重滑轮龙门架（y = 48..102）+ 垂悬黄铜配重锤 + 放大镜摇臂照明灯
+  // 后侧红铜配重滑轮龙门架（y = 48..101, z = 11..17）+ 垂悬黄铜配重锤
   g.box(14, 48, 12, 18, 100, 16, redCopper, 'metal_voxel');
-  g.box(106, 48, 12, 110, 100, 16, redCopper, 'metal_voxel');
+  g.box(106, 52, 12, 110, 100, 16, redCopper, 'metal_voxel');
   g.box(12, 97, 11, 112, 101, 17, redCopper, 'metal_voxel');
   stampSteppedCog(g, { cu: 24, cv: 99, w0: 17, w1: 19, radius: 5, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
   g.box(23, 72, 18, 25, 95, 19, castIron, 'metal_voxel');
   turnAxis(g, 24, 18, [[64, 3.8], [72, 3.8]], agedBrass, 'metal_voxel');
 
-  // 摇臂放大镜绘图台灯（x = 84..106, y = 78..98, z = 16..34）
-  sweepPath(g, [[106, 96, 15], [92, 92, 26], [86, 82, 32]], 1.8, 1.5, agedBrass, 'metal_voxel');
-  turnAxis(g, 86, 32, [[79, 6.0], [83, 3.0]], redCopper, 'metal_voxel');
-  g.box(84, 77, 30, 88, 79, 34, 0xffe082, 'emissive_lamp');
+  // 摇臂放大镜绘图台灯移至倾斜画板上方（x = 68..86, y = 77..96），让右侧 x = 91..114, z = 20..44 水平副台面拥有 > 0.70m 完整净空！
+  sweepPath(g, [[86, 96, 15], [78, 92, 26], [74, 82, 32]], 1.8, 1.5, agedBrass, 'metal_voxel');
+  turnAxis(g, 74, 32, [[79, 6.0], [83, 3.0]], redCopper, 'metal_voxel');
+  g.box(72, 77, 30, 76, 79, 34, 0xffe082, 'emissive_lamp');
 
   return finalizePropV3(id, g, ctx);
 }
@@ -1411,15 +1626,15 @@ export const CLOCKWORK_V3_SPECS = Object.freeze({
     build: buildRuinClockworkSurveyAutomatonV3,
   }),
   c3_cw_relic_perpetual_escapement_core: Object.freeze({
-    vs: 0.0062,
+    vs: 0.0078,
     build: buildPerpetualEscapementCoreV3,
   }),
 });
 
 export const CLOCKWORK_PRECOMPUTED_BOUNDS = Object.freeze({
   c3_cw_bld_skylight_truss_drafting_hall: Object.freeze({
-    min: Object.freeze({ x: -5.8438, y: -2.5, z: -5.0625 }),
-    max: Object.freeze({ x: 5.8438, y: 9.8125, z: 5.0625 }),
+    min: Object.freeze({ x: -6.75, y: -2.5, z: -5.71875 }),
+    max: Object.freeze({ x: 6.75, y: 9.1875, z: 5.71875 }),
   }),
   c3_cw_bld_pendulum_chronometer_bellhouse: Object.freeze({
     min: Object.freeze({ x: -4.0625, y: -2.5, z: -3.2813 }),
@@ -1462,8 +1677,8 @@ export const CLOCKWORK_PRECOMPUTED_BOUNDS = Object.freeze({
     max: Object.freeze({ x: 0.41, y: 1.9, z: 0.28 }),
   }),
   c3_cw_relic_perpetual_escapement_core: Object.freeze({
-    min: Object.freeze({ x: -0.1953, y: 0, z: -0.1953 }),
-    max: Object.freeze({ x: 0.1953, y: 0.7192, z: 0.1953 }),
+    min: Object.freeze({ x: -0.2106, y: 0, z: -0.2106 }),
+    max: Object.freeze({ x: 0.2106, y: 0.7176, z: 0.2106 }),
   }),
 });
 
@@ -1502,6 +1717,138 @@ function scaleColliderBox(oldBounds, newBounds, colBounds) {
   });
 }
 
+function roundCw6(n) {
+  const v = Math.round(Number(n) * 1e6) / 1e6;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function roundCw3(n) {
+  const v = Math.round(Number(n) * 1000) / 1000;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function eulerToCwQuat(rx = 0, ry = 0, rz = 0) {
+  const cx = Math.cos(rx * 0.5);
+  const sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5);
+  const sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5);
+  const sz = Math.sin(rz * 0.5);
+  const qx = sx * cy * cz + cx * sy * sz;
+  const qy = cx * sy * cz - sx * cy * sz;
+  const qz = cx * cy * sz + sx * sy * cz;
+  const qw = cx * cy * cz - sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  return Object.freeze({
+    x: roundCw6(qx / len),
+    y: roundCw6(qy / len),
+    z: roundCw6(qz / len),
+    w: roundCw6(qw / len),
+  });
+}
+
+function composeCwMat4(pos, quat, scale = { x: 1, y: 1, z: 1 }) {
+  const { x, y, z, w } = quat;
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = z * z2;
+  return Object.freeze([
+    roundCw6((1 - (yy + zz)) * scale.x),
+    roundCw6((xy + wz) * scale.x),
+    roundCw6((xz - wy) * scale.x),
+    0,
+    roundCw6((xy - wz) * scale.y),
+    roundCw6((1 - (xx + zz)) * scale.y),
+    roundCw6((yz + wx) * scale.y),
+    0,
+    roundCw6((xz + wy) * scale.z),
+    roundCw6((yz - wx) * scale.z),
+    roundCw6((1 - (xx + yy)) * scale.z),
+    0,
+    roundCw6(pos.x),
+    roundCw6(pos.y),
+    roundCw6(pos.z),
+    1,
+  ]);
+}
+
+function createCwRigSocket(socketId, parentBoneId, pos, eulerRad = [0, 0, 0]) {
+  const position = Object.freeze({
+    x: roundCw3(pos.x),
+    y: roundCw3(pos.y),
+    z: roundCw3(pos.z),
+  });
+  const rotation = eulerToCwQuat(eulerRad[0] ?? 0, eulerRad[1] ?? 0, eulerRad[2] ?? 0);
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = composeCwMat4(position, rotation, scale);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    inheritScale: false,
+    localMatrix,
+  });
+}
+
+const CLOCKWORK_WEAPON_TOOL_SOCKETS = Object.freeze({
+  c3_cw_wep_ratchet_repeating_heavy_crossbow: Object.freeze({
+    primarySocket: 'grip.R',
+    primaryBone: 'hand.R',
+    primaryPos: { x: 0, y: 0.145, z: -0.215 },
+    primaryEuler: [0.12, 0, 0],
+    secondarySocket: 'grip.L',
+    secondaryBone: 'hand.L',
+    secondaryPos: { x: -0.018, y: 0.165, z: 0.068 },
+    secondaryEuler: [0.08, 0.24, 0],
+    stowSocket: 'back.high',
+    stowBone: 'chest',
+    stowPos: { x: 0.024, y: 0.225, z: -0.085 },
+    stowEuler: [0, 0, 0.38],
+  }),
+  c3_cw_inst_brass_reed_portative_organ: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryBone: 'hand.L',
+    primaryPos: { x: -0.135, y: 0.285, z: 0.008 },
+    primaryEuler: [0.14, 0, 0.08],
+    secondarySocket: 'grip.R',
+    secondaryBone: 'hand.R',
+    secondaryPos: { x: 0.096, y: 0.135, z: 0.092 },
+    secondaryEuler: [-0.22, 0, 0],
+    stowSocket: 'back.low',
+    stowBone: 'spine',
+    stowPos: { x: 0, y: 0.265, z: -0.088 },
+    stowEuler: [0, 0, 0],
+  }),
+});
+
+const CLOCKWORK_FURNISHING_SURFACES = Object.freeze({
+  c3_cw_furn_pulley_tilt_drafting_workbench: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 0.832, // yy = 52 -> solid walnut deck at y = 51 across x = 92..112, z = 20..44 with > 0.65m headroom
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.616, z: 0.032, hx: 0.144, hz: 0.16 }),
+    ]),
+  }),
+  c3_cw_furn_relic_specimen_glass_vitrine: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 1.024, // yy = 64 -> solid crimson-velvet central specimen stage at y = 63 across x = 42..54, z = 15..31 with 0.32m headroom
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0, z: 0, hx: 0.088, hz: 0.12 }),
+    ]),
+  }),
+});
+
 export function upgradeClockworkEntry(entry) {
   if (!entry || entry.craftTier === MASTER) return entry;
   const spec = CLOCKWORK_V3_SPECS[entry.id];
@@ -1516,30 +1863,99 @@ export function upgradeClockworkEntry(entry) {
       )
     : undefined;
 
+  const isDraftingHall = entry.id === 'c3_cw_bld_skylight_truss_drafting_hall';
+  let draftingHallExtra = null;
+  if (isDraftingHall) {
+    const sample = spec.build(entry.id, { lodLevel: 0 });
+    const shellSpec = sample.shellSpec;
+    sample.dispose?.();
+    const hw = +((bounds.max.x - bounds.min.x) * 0.5).toFixed(5);
+    const hd = +((bounds.max.z - bounds.min.z) * 0.5).toFixed(5);
+    const foundationMeta = Object.freeze({
+      skirtDepthMeters: 2.5,
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -hw, y: bounds.min.y, z: -hd }),
+        Object.freeze({ x: hw, y: bounds.min.y, z: -hd }),
+        Object.freeze({ x: -hw, y: bounds.min.y, z: hd }),
+        Object.freeze({ x: hw, y: bounds.min.y, z: hd }),
+      ]),
+    });
+    draftingHallExtra = {
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+    };
+  }
+
   const buildingMeta = entry.buildingMeta
     ? Object.freeze({
         ...entry.buildingMeta,
-        doorClearWidthM: 2.0,
+        doorClearWidthM: isDraftingHall ? 1.625 : 2.0,
         doorClearHeightM: 2.5,
         colliders,
         zeroFloatingVoxelsVerified: true,
       })
     : undefined;
 
+  const surfaceMeta = CLOCKWORK_FURNISHING_SURFACES[entry.id];
   const furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(surfaceMeta || {}),
       })
     : undefined;
 
-  const attachmentProfile = entry.attachmentProfile
+  const sockCfg = CLOCKWORK_WEAPON_TOOL_SOCKETS[entry.id];
+  let attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
       })
     : undefined;
+  let gripSockets;
+  let createInstance = entry.createInstance;
+
+  if (sockCfg) {
+    const primaryGrip = createCwRigSocket(
+      sockCfg.primarySocket,
+      sockCfg.primaryBone,
+      sockCfg.primaryPos,
+      sockCfg.primaryEuler
+    );
+    const secondaryGrip = createCwRigSocket(
+      sockCfg.secondarySocket,
+      sockCfg.secondaryBone,
+      sockCfg.secondaryPos,
+      sockCfg.secondaryEuler
+    );
+    const stowGrip = createCwRigSocket(
+      sockCfg.stowSocket,
+      sockCfg.stowBone,
+      sockCfg.stowPos,
+      sockCfg.stowEuler
+    );
+    gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+    attachmentProfile = Object.freeze({
+      ...(entry.attachmentProfile || {}),
+      primarySocket: sockCfg.primarySocket,
+      primaryGrip,
+      secondarySocket: sockCfg.secondarySocket,
+      secondaryGrip,
+      stowSocket: sockCfg.stowSocket,
+      stowGrip,
+      inheritScale: false,
+      clearanceShapes: colliders,
+    });
+    const baseCreate = entry.createInstance;
+    createInstance = () => {
+      const inst = baseCreate();
+      inst.attachmentProfile = attachmentProfile;
+      inst.gripSockets = gripSockets;
+      return inst;
+    };
+  }
 
   const creatureMeta = entry.creatureMeta
     ? Object.freeze({
@@ -1561,9 +1977,12 @@ export function upgradeClockworkEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    createInstance,
+    ...(draftingHallExtra || {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {

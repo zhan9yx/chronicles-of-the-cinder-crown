@@ -1349,26 +1349,22 @@ function buildBrokenAxleWagon(id, ctx) {
   bone('root', null, [0, 0, 0], [74, 86, 126], [37, 0, 63], (g, cx, _cy, cz) => {
     // 1. Front intact iron axle (dz = +36 -> z = 99, y = 13..16)
     g.box(5, 13, cz + 34, 69, 16, cz + 38, iron);
-    // 2. Rear fractured & iron-splinted axle (dz = -36 -> z = 27):
-    //    Left side at y=13..16 (wheel on ground), right side jacked up to y=15..18 for test-spinning!
+    // 2. Rear fractured & iron-splinted axle held level so all four wheels contact ground at y = 0:
     g.box(5, 13, cz - 38, 46, 16, cz - 34, iron);
-    // Splintered hardwood & iron-band splint collar bridging the fracture at x=44..56
-    g.box(44, 13, cz - 39, 57, 18, cz - 33, darkOak);
+    // Splintered hardwood & iron-band splint collar bridging the fracture at x = 44..57
+    g.box(44, 12, cz - 39, 57, 18, cz - 33, darkOak);
     for (const sx of [45, 50, 55]) {
-      g.box(sx, 12, cz - 39, sx + 1, 19, cz - 33, brass);
+      g.box(sx, 11, cz - 39, sx + 1, 19, cz - 33, brass);
     }
-    // Right-rear axle stub held at y=15..18 (matching wheel_1_-36 at wy=17)
-    g.box(56, 15, cz - 38, 69, 18, cz - 34, iron);
+    // Right-rear axle stub held level at y = 13..16 matching grounded wheel_R_rear at wy = 15
+    g.box(56, 13, cz - 38, 69, 16, cz - 34, iron);
 
-    // 3. Grounded hardwood cribbing blocks, iron screw-jack & open carpenter tool chest under right-rear axle
-    //    (Touches y = 0 and connects solidly into rear axle & chassis -> 100% single component on root!)
+    // 3. Grounded hardwood cribbing blocks, iron screw-jack & open carpenter tool chest supporting splinted axle
     g.box(47, 0, cz - 42, 62, 5, cz - 30, darkOak);
-    g.box(48, 5, cz - 41, 61, 10, cz - 31, cargoPlank);
-    g.box(48, 5, cz - 31, 61, 10, cz - 31, endWood);
-    // Iron screw-jack column & brass turn-handle lifting the splinted axle
-    g.box(52, 10, cz - 38, 57, 15, cz - 34, steel);
-    g.box(51, 11, cz - 42, 58, 12, cz - 33, brass);
-    // Roadside repair carpenter toolbox & spare hardwood axle timber resting alongside crib at y=0..9
+    g.box(48, 5, cz - 41, 61, 9, cz - 31, cargoPlank);
+    g.box(48, 5, cz - 31, 61, 9, cz - 31, endWood);
+    g.box(52, 9, cz - 38, 57, 13, cz - 34, steel);
+    g.box(51, 10, cz - 42, 58, 11, cz - 33, brass);
     g.box(30, 0, cz - 45, 47, 7, cz - 34, cargoPlank);
     relief(g, 30, 0, cz - 45, 17, 7, brass);
     g.box(24, 0, cz - 36, 48, 4, cz - 32, oak);
@@ -1470,7 +1466,7 @@ function buildBrokenAxleWagon(id, ctx) {
   // Rear-right wheel (`s = 1, dz = -36`) is jacked up to `wy = 17` while touching the raised axle stub!
   const wheelConfigs = [
     ['wheel_L_rear', -31, 15, -36],
-    ['wheel_R_rear', 31, 17, -36],
+    ['wheel_R_rear', 31, 15, -36],
     ['wheel_L_front', -31, 15, 36],
     ['wheel_R_front', 31, 15, 36],
   ];

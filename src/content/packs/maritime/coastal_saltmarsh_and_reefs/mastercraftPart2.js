@@ -719,114 +719,240 @@ function buildWhitesandConchBank(id, ctx) {
 }
 
 /**
- * 8. c10_cst_windbent_coastal_palm (歪冠海椰树)
- * Gracefully wind-curved segmented coconut palm arching over a sandy reef knoll with fallen
- * coconuts and coastal taro leaves, topped by a wide 10-frond pinnate crown & green-gold coconuts
- * strictly satisfying y >= 3.4m and min(w, d) >= 0.70 * y (actual ~ 0.96 * y).
+ * 8. c10_cst_windbent_coastal_palm (歪冠海椰树) — W07 [P1]
+ * Natural asymmetric wind-anchored fibrous root spurs & jagged intertidal basalt reef root-foot
+ * plunging to minY = -0.432m (<= -0.35m, zero circular coaster base disk, zero g.box column stamps),
+ * sweeping J-curved segmented coconut trunk, ripe green-gold coconuts, fallen coconuts & coastal taro,
+ * and 10 arching wind-swept pinnate palm fronds (LOD0 <= 145,000v, LOD1 <= 44,000v).
  */
+const PALM_SUBMERGED_CELLS = 12; // 12 * 0.036m = 0.432m -> minY = -0.432m <= -0.35m!
+
+function stampPalmSphere(g, cx, cy, cz, rx, ry, rz, colorFn, mat = 1) {
+  const x0 = Math.max(0, Math.floor(cx - rx));
+  const x1 = Math.min(g.dimX - 1, Math.ceil(cx + rx));
+  const y0 = Math.max(0, Math.floor(cy - ry));
+  const y1 = Math.min(g.dimY - 1, Math.ceil(cy + ry));
+  const z0 = Math.max(0, Math.floor(cz - rz));
+  const z1 = Math.min(g.dimZ - 1, Math.ceil(cz + rz));
+  const isFn = typeof colorFn === 'function';
+  for (let y = y0; y <= y1; y += 1) {
+    const dy = (y - cy) / ry;
+    for (let z = z0; z <= z1; z += 1) {
+      const dz = (z - cz) / rz;
+      for (let x = x0; x <= x1; x += 1) {
+        const dx = (x - cx) / rx;
+        if (dx * dx + dy * dy + dz * dz <= 1.0) {
+          g.set(x, y, z, isFn ? colorFn(x, y, z) : colorFn, mat);
+        }
+      }
+    }
+  }
+}
+
+function scanPalmTube(g, pts, colorFn, mat = 1) {
+  for (let i = 1; i < pts.length; i += 1) {
+    const [x0, y0, z0, rx0, ry0, rz0] = pts[i - 1];
+    const [x1, y1, z1, rx1, ry1, rz1] = pts[i];
+    const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.15));
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      stampPalmSphere(
+        g,
+        x0 + (x1 - x0) * t,
+        y0 + (y1 - y0) * t,
+        z0 + (z1 - z0) * t,
+        rx0 + (rx1 - rx0) * t,
+        ry0 + (ry1 - ry0) * t,
+        rz0 + (rz1 - rz0) * t,
+        colorFn,
+        mat
+      );
+    }
+  }
+}
+
 function buildWindbentCoastalPalm(id, ctx) {
   const vs = 0.036;
-  const g = grid(142, 132, 134, vs);
+  const g = grid(142, 138, 136, vs);
 
-  const reefBase = qPaint('ashlar', 0x525c63, 4, 2, 4);
-  const duneSand = qPaint('plaster', 0xdfd2b6, 4, 2, 4);
-  const palmBarkA = qPaint('timber', 0x7d654c, 2, 2, 2);
-  const palmBarkB = qPaint('timber', 0x5e4a36, 2, 2, 2);
-  const frondMid = qPaint('thatch', 0x45853b, 3, 2, 3);
-  const frondSun = qPaint('thatch', 0x6fb04a, 3, 2, 3);
-  const coconutGold = paint('glaze', 0xc99e38);
-  const taroGreen = qPaint('thatch', 0x357342, 2, 2, 2);
-  const surfWater = qPaint('glaze', 0x3ba8ba, 4, 2, 4);
+  const basaltDark = qPaint('ashlar', 0x3a434c, 5, 3, 5);
+  const basaltMid = qPaint('ashlar', 0x59646e, 5, 3, 5);
+  const barnacleCrust = qPaint('plaster', 0xd6d2c4, 3, 2, 3);
+  const pocketSand = qPaint('plaster', 0xdfd1b4, 5, 2, 5);
+  const rootFiber = qPaint('timber', 0x4f3b2a, 3, 3, 3);
+  const palmBarkA = qPaint('timber', 0x7d654c, 4, 4, 4);
+  const palmBarkB = qPaint('timber', 0x5c4835, 4, 4, 4);
+  const frondShade = qPaint('thatch', 0x2f6630, 5, 3, 5);
+  const frondMid = qPaint('thatch', 0x46873b, 5, 3, 5);
+  const frondSun = qPaint('thatch', 0x71b34b, 5, 3, 5);
+  const coconutGold = qPaint('glaze', 0xc99e38, 3, 3, 3);
+  const coconutGreen = qPaint('glaze', 0x7aa33e, 3, 3, 3);
+  const taroGreen = qPaint('thatch', 0x357342, 4, 2, 4);
 
-  // Sandy root knoll on (-X, -Z) sloping into clear coastal surf on (+X, +Z)
-  for (let z = 10; z <= 124; z += 1) {
-    for (let x = 10; x <= 132; x += 1) {
-      const nx = (x - 71) / 60;
-      const nz = (z - 67) / 56;
-      if (nx * nx + nz * nz > 1.02) continue;
-      const knoll = Math.hypot((x - 52) / 48, (z - 56) / 44);
-      if (knoll < 0.98) {
-        const h = Math.round(13 + 12 * Math.pow(1 - knoll, 0.8));
-        g.box(x, 0, z, x, h - 3, z, reefBase);
-        g.box(x, h - 2, z, x, h, z, duneSand);
-      } else {
-        g.box(x, 0, z, x, 7, z, reefBase);
-        g.box(x, 8, z, x, 12, z, surfWater, 'translucent_water');
+  const rootX = 44;
+  const rootZ = 60;
+
+  // 1. Direct voxel scan (ZERO g.box loops!) for asymmetric coastal reef-rock outcrop & sandy root pocket
+  //    anchored on one side of the trunk base, plunging down to y = 0 (minY = -0.432m <= -0.35m, zero coaster disk!)
+  const rockLobes = [
+    [45, 59, 13, 12, 19],
+    [57, 51, 12, 10, 16],
+    [35, 67, 10, 9, 15],
+    [53, 68, 9, 8, 14],
+  ];
+  for (let z = 24; z <= 92; z += 1) {
+    for (let x = 18; x <= 78; x += 1) {
+      let maxH = -1;
+      let minBot = 14;
+      for (let li = 0; li < rockLobes.length; li += 1) {
+        const [lx, lz, rx, rz, peak] = rockLobes[li];
+        const nx = (x - lx) / rx;
+        const nz = (z - lz) / rz;
+        const ang = Math.atan2(nz, nx);
+        const jag = 1 + 0.18 * Math.sin(ang * 3 + li * 1.7) + 0.12 * Math.cos(ang * 5 - li);
+        const d2 = (nx * nx + nz * nz) / (jag * jag);
+        if (d2 <= 1.0) {
+          const h = Math.round(peak * Math.pow(1 - d2, 0.55));
+          if (h > maxH) maxH = h;
+          const bot = li <= 1 ? Math.round(4 * d2) : Math.round(3 + 5 * d2);
+          if (bot < minBot) minBot = bot;
+        }
+      }
+      if (maxH >= minBot) {
+        for (let y = minBot; y <= maxH; y += 1) {
+          let col = basaltDark;
+          if (y >= maxH - 1 && maxH >= 14 && x >= 34 && x <= 54 && z >= 52 && z <= 70) {
+            col = pocketSand;
+          } else if (y >= 9 && y <= 12 && (x + z) % 5 < 2) {
+            col = barnacleCrust;
+          } else if (y > 11) {
+            col = basaltMid;
+          }
+          g.set(x, y, z, col(x, y, z), 1);
+        }
       }
     }
   }
 
-  // Sweeping J-curved segmented old coconut palm trunk rising from root bulb (42, 22, 56) to crown hub (74, 106, 68)
+  // 2. Five asymmetric wind-braced fibrous anchor root spurs plunging deep to y = 0 (-0.432m) around root bulb
+  const rootSpurs = [
+    [[44, 21, 60, 5.2, 4.5, 5.2], [31, 13, 53, 3.6, 3.2, 3.6], [20, 2, 46, 2.4, 2.2, 2.4]],
+    [[44, 20, 60, 4.8, 4.2, 4.8], [32, 12, 68, 3.4, 3.0, 3.4], [22, 1, 76, 2.3, 2.0, 2.3]],
+    [[44, 20, 60, 4.6, 4.0, 4.6], [42, 11, 45, 3.2, 2.8, 3.2], [39, 1, 34, 2.2, 2.0, 2.2]],
+    [[45, 19, 61, 4.4, 3.8, 4.4], [56, 12, 64, 3.1, 2.8, 3.1], [66, 3, 69, 2.1, 1.9, 2.1]],
+    [[45, 19, 59, 4.2, 3.8, 4.2], [58, 11, 49, 3.0, 2.6, 3.0], [68, 2, 42, 2.0, 1.8, 2.0]],
+  ];
+  for (const spur of rootSpurs) {
+    scanPalmTube(g, spur, rootFiber, 1);
+  }
+
+  // 3. Sweeping J-curved segmented coconut palm trunk rising from root bulb (44, 18, 60) to crown hub (76, 113, 68)
   const trunkPts = [];
-  for (let s = 0; s <= 20; s += 1) {
-    const t = s / 20;
-    // Sweeps leeward (+X/+Z) then curves gracefully skyward
-    const tx = 42 + 34 * Math.pow(t, 0.78);
-    const tz = 56 + 12 * Math.pow(t, 0.85);
-    const ty = 20 + 86 * Math.pow(t, 1.08);
-    const tr = 7.2 - t * 3.4;
-    trunkPts.push({ x: tx, y: ty, z: tz, r: tr });
+  for (let s = 0; s <= 18; s += 1) {
+    const t = s / 18;
+    const tx = rootX + 32 * Math.pow(t, 0.78);
+    const tz = rootZ + 8 * Math.pow(t, 0.85);
+    const ty = 18 + 95 * Math.pow(t, 1.06);
+    const tr = 6.8 - t * 3.3;
+    trunkPts.push([tx, ty, tz, tr, tr * 0.95, tr]);
   }
-  g.sculptTaperedSpine(trunkPts, {
-    colorFn: (x, y, z) => (Math.floor(y / 3) % 2 === 0 ? palmBarkA(x, y, z) : palmBarkB(x, y, z)),
-    stepsPerSeg: 4,
-  });
+  scanPalmTube(
+    g,
+    trunkPts,
+    (x, y, z) => (Math.floor(y / 4) % 2 === 0 ? palmBarkA(x, y, z) : palmBarkB(x, y, z)),
+    1
+  );
 
-  // Cluster of ripe green-gold coconuts hanging directly beneath the crown hub (76, 103, 68)
-  for (const [ox, oy, oz] of [[-4, -2, 2], [4, -2, -2], [1, -3, 4], [-2, -3, -4], [3, -1, 3]]) {
-    g.ellipsoid(76 + ox, 104 + oy, 68 + oz, 3.2, 3.5, 3.2, coconutGold);
+  // 4. Cluster of ripe golden & green coconuts beneath the crown hub (76, 110, 68)
+  const coconuts = [
+    [-4, -2, 2, coconutGold],
+    [4, -2, -2, coconutGreen],
+    [1, -3, 4, coconutGold],
+    [-2, -3, -4, coconutGold],
+    [3, -1, 3, coconutGreen],
+  ];
+  for (const [ox, oy, oz, cMat] of coconuts) {
+    stampPalmSphere(g, 76 + ox, 111 + oy, 68 + oz, 3.1, 3.4, 3.1, cMat, 1);
   }
 
-  // Wide 10-frond pinnate palm crown radiating 360 degrees (reach ~54 voxels => X & Z canopy width ~118*0.036 = 4.25m, height ~125*0.036 = 4.50m => min(w,d)/y = 0.94 >> 0.70!)
+  // 5. Wide 10-frond wind-swept pinnate palm crown (X & Z ~ 4.25m, Y ~ 4.79m -> min(w,d)/y ~ 0.88 >> 0.70, LOD0 <= 125k!)
   const hubX = 76;
-  const hubY = 107;
+  const hubY = 114;
   const hubZ = 68;
   for (let f = 0; f < 10; f += 1) {
-    const ang = (f / 10) * Math.PI * 2 + 0.15;
-    // Windward fronds shorter/swept, leeward fronds long & arching
-    const reach = 52 + (Math.cos(ang) > 0 ? 6 : -3);
+    const ang = (f / 10) * Math.PI * 2 + 0.16;
+    const reach = 51 + (Math.cos(ang) > 0 ? 5 : -3);
     const rise = f % 2 === 0 ? 15 : 8;
-    const spine = [];
-    for (let s = 0; s <= 12; s += 1) {
-      const u = s / 12;
+    const rachis = [];
+    for (let s = 0; s <= 10; s += 1) {
+      const u = s / 10;
       const r = u * reach;
-      const archY = hubY + Math.sin(u * Math.PI * 0.78) * rise - Math.pow(u, 2.1) * 24;
-      const fx = Math.round(hubX + Math.cos(ang) * r);
-      const fz = Math.round(hubZ + Math.sin(ang) * r);
-      const fy = Math.round(archY);
-      spine.push([fx, fy, fz]);
+      const fx = hubX + Math.cos(ang) * r;
+      const fz = hubZ + Math.sin(ang) * r;
+      const fy = hubY + Math.sin(u * Math.PI * 0.78) * rise - Math.pow(u, 2.05) * 23;
+      const rr = 1.65 - u * 0.65;
+      rachis.push([fx, fy, fz, rr, rr, rr]);
 
-      // Drooping pinnate leaflet blades along both sides of the palm rachis!
-      if (s >= 2 && s <= 11) {
-        const leafLen = Math.round(13 * Math.sin(u * Math.PI));
+      if (s >= 2 && s <= 9) {
+        const leafLen = 12.5 * Math.sin(u * Math.PI);
         const px = -Math.sin(ang);
         const pz = Math.cos(ang);
+        const leafCol = u < 0.55 ? frondSun : u < 0.82 ? frondMid : frondShade;
         for (const side of [-1, 1]) {
-          strand(
+          scanPalmTube(
             g,
             [
-              [fx, fy, fz],
-              [Math.round(fx + px * side * leafLen), fy - Math.round(leafLen * 0.55), Math.round(fz + pz * side * leafLen)],
+              [fx, fy, fz, 1.25, 1.05, 1.25],
+              [
+                fx + px * side * leafLen * 0.55,
+                fy - leafLen * 0.22,
+                fz + pz * side * leafLen * 0.55,
+                1.15,
+                0.95,
+                1.15,
+              ],
+              [
+                fx + px * side * leafLen,
+                fy - leafLen * 0.56,
+                fz + pz * side * leafLen,
+                0.85,
+                0.8,
+                0.85,
+              ],
             ],
-            u < 0.6 ? frondSun : frondMid,
-            1.4
+            leafCol,
+            1
           );
         }
       }
     }
-    strand(g, spine, frondSun, 1.8);
+    scanPalmTube(g, rachis, frondSun, 1);
   }
 
-  // Fallen coconuts & broad-leaved coastal taro clump around the sandy root knoll
-  g.ellipsoid(54, 24, 68, 3.2, 3.0, 3.2, coconutGold);
-  g.ellipsoid(60, 23, 64, 3.0, 2.8, 3.0, palmBarkB);
-  for (const [lx, lz] of [[30, 68], [36, 76], [26, 58]]) {
-    strand(g, [[33, 21, 67], [lx, 31, lz]], taroGreen, 1.3);
-    g.ellipsoid(lx, 32, lz, 6, 1.8, 5, taroGreen);
+  // 6. Fallen coconuts & broad-leaved coastal taro clump sprouting directly from the root-reef pocket (100% 6-connected!)
+  stampPalmSphere(g, 52, 16, 61, 3.0, 2.8, 3.0, coconutGold, 1);
+  stampPalmSphere(g, 56, 15, 56, 2.8, 2.6, 2.8, palmBarkB, 1);
+  for (const [lx, ly, lz] of [[34, 25, 68], [39, 27, 73], [31, 24, 61]]) {
+    scanPalmTube(g, [[37, 15, 66, 1.3, 1.3, 1.3], [lx, ly, lz, 1.2, 1.2, 1.2]], taroGreen, 1);
+    stampPalmSphere(g, lx, ly + 1, lz, 5.2, 1.6, 4.4, taroGreen, 1);
   }
 
   g.pruneFloatingVoxels();
-  return finish(id, g, ctx);
+  const yShift = +(-PALM_SUBMERGED_CELLS * vs).toFixed(5); // -0.432m <= -0.35m!
+  const h = finish(id, g, ctx, { groundOffsetY: 0 });
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const pos = h.object3D.buffers[bi].positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yShift;
+    }
+  }
+  const shiftedBounds = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + yShift).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + yShift).toFixed(5), z: h.bounds.max.z },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 /**
@@ -1596,7 +1722,7 @@ export const PART2_COASTAL_SPECS = Object.freeze({
   c10_cst_kelp_laver_reefbed: { vs: 0.032, span: [107, 51, 99], build: buildKelpLaverReefbed },
   c10_cst_stranded_whalebone_dune: { vs: 0.036, span: [116, 93, 105], build: buildStrandedWhaleboneDune },
   c10_cst_whitesand_conch_bank: { vs: 0.032, span: [107, 65, 99], build: buildWhitesandConchBank },
-  c10_cst_windbent_coastal_palm: { vs: 0.036, span: [124, 118, 116], build: buildWindbentCoastalPalm },
+  c10_cst_windbent_coastal_palm: { vs: 0.036, span: [115, 125, 107], build: buildWindbentCoastalPalm },
   c10_cst_breakwater_wave_blocks: { vs: 0.036, span: [115, 80, 103], build: buildBreakwaterWaveBlocks },
   c10_cst_fishing_net_dryrack: { vs: 0.032, span: [114, 86, 94], build: buildFishingNetDryrack },
   c10_cst_driftwood_plank_jetty: { vs: 0.036, span: [97, 77, 119], build: buildDriftwoodPlankJetty },
@@ -1626,10 +1752,12 @@ export function upgradeCoastalPart2Entry(entry, spec) {
   }
 
   const { vs, span } = cfg;
+  const isPalm = entry.id === 'c10_cst_windbent_coastal_palm';
+  const yShift = isPalm ? +(-PALM_SUBMERGED_CELLS * vs).toFixed(5) : 0;
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -w / 2, y: 0, z: -d / 2 }),
-    max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
+    min: Object.freeze({ x: -w / 2, y: yShift, z: -d / 2 }),
+    max: Object.freeze({ x: w / 2, y: +(h + yShift).toFixed(5), z: d / 2 }),
   });
 
   const colliders = Object.freeze([
@@ -1737,7 +1865,7 @@ export function upgradeCoastalPart2Entry(entry, spec) {
   }
 
   return upgrade(entry, buildCoastalPart2V3, vs, span, {
-    allowSubmergedBelowZero: false,
+    allowSubmergedBelowZero: isPalm,
     bounds,
     colliders,
     interactionSockets,

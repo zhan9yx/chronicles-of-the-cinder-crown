@@ -35,7 +35,7 @@ function buildTerraceBase(g, x0, x1, z0, z1, topY, mainFn, mossFn, edgeFn) {
       const d2 = nx * nx + nz * nz;
       if (d2 <= 1.0 + lobe) {
         const outer = d2 > 0.78 + lobe;
-        const stepUp = !outer && (tx * 7 + tz * 11) % 5 === 0 ? 1 : 0;
+        const stepUp = !outer && (Math.floor(x / 10) + Math.floor(z / 10)) % 4 === 0 ? 1 : 0;
         const h = outer ? Math.max(1, topY - 1) : topY + stepUp;
         const pick =
           (tx * 3 + tz * 5) % 11 < 2 && mossFn
@@ -442,97 +442,460 @@ function buildArrowRiddledSignpost(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 5. c9_clu_triple_locked_iron_chest — 三重异锁缠链沉铁匣
-function buildTripleLockedIronChest(id, ctx) {
-  const vs = 0.007;
-  const g = grid(116, 78, 100, vs);
-  const marshStone = paint('ashlar', 0x545b58);
-  const moss = paint('tile', 0x456e3e);
-  const bogMud = coarsePaint('plaster', 0x47392d, 2);
-  const darkIron = paint('metal', 0x2e333c);
-  const rivetSteel = paint('metal', 0x7e8894);
-  const brassChain = paint('metal', 0xa67e33);
-  const sunGold = paint('metal', 0xf0bc3c);
-  const gearCopper = paint('metal', 0xc25e2e);
-  const serpentSilver = paint('metal', 0xc8d8e6);
-  const leadTag = coarsePaint('plaster', 0x6f767d, 2);
-
-  buildTerraceBase(g, 4, 111, 5, 94, 5, marshStone, moss, bogMud);
-
-  // Cross-riveted heavy black-iron strongbox coffer (x=22..92, z=24..64, y=5..48)
-  g.box(22, 5, 24, 92, 38, 64, darkIron);
-  // Vaulted barrel-arch iron lid (y=38..52)
-  for (let z = 24; z <= 64; z += 1) {
-    const nz = (z - 44) / 20;
-    const rise = Math.round(13 * Math.max(0, 1 - nz * nz));
-    g.box(22, 38, z, 92, 38 + rise, z, darkIron);
+// 5. c9_clu_triple_locked_iron_chest - Triple-Locked Sunken Iron Chest (A: hinged arched lid + triple padlock hasp + hollow interior)
+function measureChestGridOffsets(g) {
+  const vs = g.voxelSizeMeters;
+  let minX = g.dimX;
+  let minY = g.dimY;
+  let minZ = g.dimZ;
+  let maxX = -1;
+  let maxY = -1;
+  let maxZ = -1;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
   }
-  // Raised cross-riveted iron straps & corner bosses
-  for (const sx of [22, 41, 70, 89]) {
-    g.box(sx, 5, 23, sx + 3, 41, 65, rivetSteel);
-    for (let z = 26; z <= 62; z += 4) {
-      const nz = (z - 44) / 20;
-      const topY = 39 + Math.round(13 * Math.max(0, 1 - nz * nz));
-      g.box(sx, 38, z, sx + 3, topY + 1, z + 2, rivetSteel);
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshChestSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureChestGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return {
+    positions,
+    normals,
+    colors,
+    indices,
+    attributes: {
+      position: positions,
+      normal: normals,
+      color: colors,
+    },
+    index: indices,
+  };
+}
+
+function stampMarshCobbleGround(g, x0, x1, z0, z1, topY, mainFn, mossFn, mudFn) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const rx = Math.max(8, (x1 - x0) * 0.5);
+  const rz = Math.max(8, (z1 - z0) * 0.5);
+  for (let z = z0; z <= z1; z += 1) {
+    const tz = Math.floor(z / 5);
+    for (let x = x0; x <= x1; x += 1) {
+      const tx = Math.floor((x + (tz % 2) * 3) / 6);
+      const nx = (x - cx) / rx;
+      const nz = (z - cz) / rz;
+      const lobe = 0.08 * Math.sin(x * 0.14 + z * 0.1) + 0.05 * Math.cos(x * 0.09 - z * 0.15);
+      const d2 = nx * nx + nz * nz;
+      if (d2 <= 1.0 + lobe) {
+        const outer = d2 > 0.78 + lobe;
+        const stepUp = !outer && (tx * 7 + tz * 11) % 5 === 0 ? 1 : 0;
+        const h = outer ? Math.max(1, topY - 1) : topY + stepUp;
+        const pick =
+          (tx * 3 + tz * 5) % 11 < 2 && mossFn
+            ? mossFn
+            : outer && mudFn
+              ? mudFn
+              : mainFn;
+        for (let y = 0; y <= h; y += 1) {
+          g.set(x, y, z, pick(x, y, z));
+        }
+      }
     }
   }
-  g.box(21, 20, 23, 93, 23, 65, rivetSteel);
-  g.box(21, 36, 23, 93, 39, 65, rivetSteel);
+}
 
-  // Heavy brass chains crisscrossed diagonally over the iron chest & anchored to stone
-  strand(
-    g,
-    [
-      [18, 6, 44],
-      [21, 38, 30],
-      [57, 54, 44],
-      [93, 38, 58],
-      [96, 6, 48],
-    ],
-    brassChain,
-    2.1
-  );
-  strand(
-    g,
-    [
-      [32, 6, 20],
-      [34, 42, 24],
-      [57, 54, 44],
-      [80, 40, 65],
-      [82, 6, 70],
-    ],
-    brassChain,
-    2.1
-  );
+const CHEST_HALF_PI_YAW = Math.PI;
+const CHEST_ROT_PI = Object.freeze({ x: 0, y: 1, z: 0, w: 0 });
+const CHEST_UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
 
-  // Three giant distinct emblem padlocks hanging side-by-side across front clasp bar (+Z: z=65..72)
-  // Lock 1 (Left, x=30..44): Gilded Brass Sun-Wheel Lock
-  strand(g, [[34, 34, 65], [37, 39, 67], [40, 34, 65]], sunGold, 1.3);
-  g.box(31, 17, 65, 43, 34, 70, sunGold);
-  relief(g, 33, 20, 70, 8, 9, gearCopper);
-  g.box(36, 23, 70, 38, 26, 71, 0xfff0a6, 'emissive_glow');
+function makeChestFrontTransform(socketId, x, y, z) {
+  const px = Math.round(x * 10000) / 10000;
+  const py = Math.round(y * 10000) / 10000;
+  const pz = Math.round(z * 10000) / 10000;
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    yaw: CHEST_HALF_PI_YAW,
+    rotation: CHEST_ROT_PI,
+    scale: CHEST_UNIT_SCALE,
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      -1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, -1, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
 
-  // Lock 2 (Center, x=50..64): Copper-Bronze Cogwheel Lock
-  strand(g, [[54, 34, 65], [57, 39, 67], [60, 34, 65]], gearCopper, 1.3);
-  lathe(g, 57, 68, [[18, 3], [25, 7], [32, 3]], gearCopper);
-  g.box(51, 18, 65, 63, 33, 70, gearCopper);
-  for (const [tx, ty] of [[50, 25], [64, 25], [57, 17], [57, 34]]) {
-    g.box(tx - 1, ty - 1, 67, tx + 1, ty + 1, 71, brassChain);
+export const TRIPLE_LOCKED_CHEST_ARTICULATIONS = Object.freeze([
+  Object.freeze({
+    node: 'iron_chest_lid',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 0.245, -0.1855]),
+    angle: -1.48,
+    maxAngle: 1.48,
+    damping: 11,
+  }),
+  Object.freeze({
+    node: 'triple_lock_hasp',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 0.245, 0.112]),
+    angle: -0.72,
+    maxAngle: 0.72,
+    damping: 14,
+  }),
+]);
+
+export const TRIPLE_LOCKED_CHEST_SOCKETS = Object.freeze([
+  Object.freeze({
+    id: 'c9_clu_triple_locked_iron_chest_sock_locks',
+    entityId: 'c9_clu_triple_locked_iron_chest',
+    floorId: 0,
+    part: 'triple_lock_hasp',
+    actionId: 'act_examine_triple_padlocks',
+    labelZh: '端详三色暗锁',
+    exitLabelZh: '放下三色暗锁',
+    approachLocal: makeChestFrontTransform('locks_approach', 0, 0, 0.76),
+    contactLocal: makeChestFrontTransform('locks_contact', 0, 0, 0.44),
+    exitLocal: makeChestFrontTransform('locks_exit', 0, 0, 0.9),
+    actorAnchor: 'feet',
+    approachRadius: 1.4,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+  Object.freeze({
+    id: 'c9_clu_triple_locked_iron_chest_sock_lid',
+    entityId: 'c9_clu_triple_locked_iron_chest',
+    floorId: 0,
+    part: 'iron_chest_lid',
+    actionId: 'act_open_sunken_iron_chest',
+    labelZh: '掀开沉铁箱盖',
+    exitLabelZh: '合上沉铁箱盖',
+    approachLocal: makeChestFrontTransform('lid_approach', 0.26, 0, 0.76),
+    contactLocal: makeChestFrontTransform('lid_contact', 0.18, 0, 0.44),
+    exitLocal: makeChestFrontTransform('lid_exit', 0.28, 0, 0.9),
+    actorAnchor: 'feet',
+    approachRadius: 1.4,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+  Object.freeze({
+    id: 'c9_clu_triple_locked_iron_chest_sock_prybar',
+    entityId: 'c9_clu_triple_locked_iron_chest',
+    floorId: 0,
+    actionId: 'act_inspect_snapped_crowbar',
+    labelZh: '查看折断钢钎',
+    approachLocal: makeChestFrontTransform('prybar_approach', -0.26, 0, 0.76),
+    contactLocal: makeChestFrontTransform('prybar_contact', -0.18, 0, 0.44),
+    exitLocal: makeChestFrontTransform('prybar_exit', -0.28, 0, 0.9),
+    actorAnchor: 'feet',
+    approachRadius: 1.4,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+]);
+
+export const TRIPLE_LOCKED_CHEST_FURNISHING_META = Object.freeze({
+  role: 'storage',
+  functionalSlotType: 'storage_chest',
+  interactionType: 'store',
+  motionClearanceM: 0.14,
+  articulations: TRIPLE_LOCKED_CHEST_ARTICULATIONS,
+  storageProfile: Object.freeze({
+    kind: 'chest',
+    slots: 9,
+    lockable: true,
+    locked: false,
+    lootTags: Object.freeze(['relic', 'smuggler_cache', 'bullion', 'cipher_scroll']),
+  }),
+  containerSpec: Object.freeze({
+    kind: 'chest',
+    slots: 9,
+    lockable: true,
+    defaultState: 'closed',
+  }),
+  interactionSockets: TRIPLE_LOCKED_CHEST_SOCKETS,
+});
+
+function buildTripleLockedIronChest(id, ctx = {}) {
+  const vs = 0.007;
+  const bodyGrid = grid(116, 78, 100, vs);
+  const lidGrid = grid(116, 78, 100, vs);
+  const locksGrid = grid(116, 78, 100, vs);
+
+  const marshStone = coarsePaint('ashlar', 0x545b58, 6);
+  const moss = coarsePaint('tile', 0x456e3e, 6);
+  const bogMud = coarsePaint('plaster', 0x47392d, 6);
+  const darkIron = coarsePaint('metal', 0x2e333c, 6);
+  const rivetSteel = coarsePaint('metal', 0x7e8894, 6);
+  const brassChain = coarsePaint('metal', 0xa67e33, 4);
+  const sunGold = coarsePaint('metal', 0xf0bc3c, 3);
+  const gearCopper = coarsePaint('metal', 0xc25e2e, 3);
+  const serpentSilver = coarsePaint('metal', 0xc8d8e6, 3);
+  const leadTag = coarsePaint('plaster', 0x6f767d, 4);
+  const crimsonVelvet = coarsePaint('silk', 0x6e1f2a, 4);
+  const oilskinMap = coarsePaint('plaster', 0xd6c39c, 4);
+
+  // Part A: Marsh cobble & mud bed + hollow black-iron coffer lower chest + real interior storage compartments
+  stampMarshCobbleGround(bodyGrid, 8, 107, 9, 90, 4, marshStone, moss, bogMud);
+
+  // Peeking mud-stained oilskin map corner trapped under front-left iron coffer edge
+  bodyGrid.box(16, 5, 60, 30, 6, 73, oilskinMap);
+
+  // Outer lower strongbox shell (x = 22..92, z = 24..64, y = 5..35)
+  bodyGrid.box(22, 5, 24, 92, 35, 64, darkIron);
+  for (const sx of [22, 41, 70, 89]) {
+    bodyGrid.box(sx, 5, 23, sx + 3, 35, 65, rivetSteel);
   }
-  g.box(56, 24, 70, 58, 27, 71, darkIron);
+  bodyGrid.box(21, 20, 23, 93, 23, 65, rivetSteel);
+  bodyGrid.box(21, 33, 23, 93, 35, 65, rivetSteel);
 
-  // Lock 3 (Right, x=70..84): Dark-Iron & Veinsilver Serpent-Crest Lock
-  strand(g, [[74, 34, 65], [77, 39, 67], [80, 34, 65]], serpentSilver, 1.3);
-  g.box(71, 17, 65, 83, 34, 70, darkIron);
-  relief(g, 72, 18, 70, 10, 14, serpentSilver);
-  strand(g, [[75, 21, 71], [79, 24, 71], [75, 28, 71], [79, 31, 71]], serpentSilver, 0.8);
+  // Carve authentic deep hollow storage chamber (x = 26..88, z = 28..60, y = 9..36) — never a solid iron block!
+  bodyGrid.clearBox(26, 9, 28, 88, 36, 60);
+  // Oilcloth velvet interior lining & twin forged-iron compartment dividers (3 distinct storage bays)
+  bodyGrid.box(26, 9, 28, 88, 10, 60, crimsonVelvet);
+  bodyGrid.box(26, 11, 28, 26, 32, 60, crimsonVelvet);
+  bodyGrid.box(88, 11, 28, 88, 32, 60, crimsonVelvet);
+  bodyGrid.box(27, 11, 28, 87, 32, 28, crimsonVelvet);
+  bodyGrid.box(27, 11, 60, 87, 32, 60, crimsonVelvet);
+  bodyGrid.box(46, 11, 29, 47, 26, 59, darkIron);
+  bodyGrid.box(68, 11, 29, 69, 26, 59, darkIron);
 
-  // Stamped lead seal plaque hanging on chain tail & snapped steel pry-bar on front stones
-  g.box(83, 9, 68, 91, 16, 71, leadTag);
-  strand(g, [[81, 16, 68], [86, 15, 69]], brassChain, 1.0);
-  strand(g, [[34, 6, 79], [58, 7, 82], [68, 10, 77]], rivetSteel, 1.7);
+  // Stowed smuggler bullion bars, brass astrolabe pocket-compass & wax-sealed scroll packet inside the 3 bays
+  bodyGrid.box(30, 11, 33, 42, 15, 43, serpentSilver);
+  bodyGrid.box(31, 15, 35, 41, 18, 41, serpentSilver);
+  bodyGrid.box(30, 11, 47, 42, 15, 55, sunGold);
+  bodyGrid.ellipsoid(57, 13, 43, 6.0, 2.4, 6.0, brassChain);
+  bodyGrid.ellipsoid(57, 15, 43, 3.8, 1.4, 3.8, oilskinMap);
+  bodyGrid.box(73, 11, 33, 84, 15, 54, oilskinMap);
+  bodyGrid.box(77, 15, 41, 80, 16, 45, gearCopper);
 
-  return finish(id, g, ctx);
+  // Rear lower iron hinge knuckles aligned on rear hinge line (y = 31..35, z = 22..24)
+  for (const hx of [28, 81]) {
+    bodyGrid.box(hx, 31, 21, hx + 5, 35, 24, rivetSteel);
+  }
+  // Front lower triple staple lugs receiving the 3 warded padlocks
+  for (const lx of [36, 56, 76]) {
+    bodyGrid.box(lx, 29, 65, lx + 2, 33, 66, rivetSteel);
+  }
+
+  // Lower brass chain anchor stubs bolted into marsh stone bed + lead seal plaque & snapped steel pry-bar
+  strand(bodyGrid, [[18, 6, 44], [21, 33, 31]], brassChain, 2.0);
+  strand(bodyGrid, [[96, 6, 48], [93, 33, 57]], brassChain, 2.0);
+  strand(bodyGrid, [[32, 6, 20], [34, 33, 23]], brassChain, 2.0);
+  strand(bodyGrid, [[82, 6, 70], [80, 33, 65]], brassChain, 2.0);
+  bodyGrid.box(83, 9, 68, 91, 16, 71, leadTag);
+  strand(bodyGrid, [[81, 16, 68], [86, 15, 69]], brassChain, 1.0);
+  strand(bodyGrid, [[34, 6, 79], [58, 7, 82], [68, 10, 77]], rivetSteel, 1.7);
+
+  // Part B: Independent Hinged Barrel-Vault Iron Lid (iron_chest_lid, pivots around rear hinge [0, 0.245, -0.1855])
+  for (let z = 24; z <= 64; z += 1) {
+    const nz = (z - 44) / 20;
+    const rise = Math.round(14 * Math.max(0, 1 - nz * nz));
+    const yTop = 37 + rise;
+    for (let x = 22; x <= 92; x += 1) {
+      for (let y = 36; y <= yTop; y += 1) {
+        lidGrid.set(x, y, z, darkIron(x, y, z));
+      }
+    }
+    if (z >= 28 && z <= 60 && rise >= 4) {
+      lidGrid.clearBox(26, 36, z, 88, 34 + rise, z);
+    }
+  }
+  // Raised cross-riveted steel lid ribs, perimeter rim band & rear upper hinge knuckles
+  lidGrid.box(21, 36, 23, 93, 38, 26, rivetSteel);
+  lidGrid.box(21, 36, 62, 93, 38, 65, rivetSteel);
+  lidGrid.box(21, 36, 26, 25, 38, 62, rivetSteel);
+  lidGrid.box(89, 36, 26, 93, 38, 62, rivetSteel);
+  for (const sx of [22, 41, 70, 89]) {
+    for (let z = 24; z <= 64; z += 1) {
+      const nz = (z - 44) / 20;
+      const topY = 38 + Math.round(14 * Math.max(0, 1 - nz * nz));
+      for (let x = sx; x <= sx + 3; x += 1) {
+        for (let y = 36; y <= topY; y += 1) {
+          lidGrid.set(x, y, z, rivetSteel(x, y, z));
+        }
+      }
+    }
+  }
+  for (const hx of [28, 81]) {
+    lidGrid.box(hx, 35, 21, hx + 5, 39, 24, rivetSteel);
+  }
+  // Upper crisscrossed brass chain harness bound tightly over the vaulted lid
+  strand(lidGrid, [[21, 36, 31], [57, 53, 44], [93, 36, 57]], brassChain, 2.0);
+  strand(lidGrid, [[34, 37, 23], [57, 53, 44], [80, 37, 65]], brassChain, 2.0);
+
+  // Part C: Independent Hinged Triple-Emblem Padlock Hasp Assembly (triple_lock_hasp)
+  // Front upper clasp bar linking the three distinct warded locks
+  locksGrid.box(32, 34, 65, 82, 36, 66, rivetSteel);
+
+  // Lock 1 (Left, x = 31..43): Gilded Brass Sun-Wheel Padlock
+  strand(locksGrid, [[34, 33, 65], [37, 37, 67], [40, 33, 65]], sunGold, 1.2);
+  locksGrid.box(31, 17, 65, 43, 33, 70, sunGold);
+  relief(locksGrid, 33, 20, 70, 8, 9, gearCopper);
+  locksGrid.box(36, 23, 70, 38, 26, 71, 0xfff0a6, 'emissive_glow');
+
+  // Lock 2 (Center, x = 51..63): Warm-Copper & Bronze Toothed Gear Padlock
+  strand(locksGrid, [[54, 33, 65], [57, 37, 67], [60, 33, 65]], gearCopper, 1.2);
+  lathe(locksGrid, 57, 68, [[18, 3], [25, 7], [32, 3]], gearCopper);
+  locksGrid.box(51, 18, 65, 63, 33, 70, gearCopper);
+  for (const [tx, ty] of [[50, 25], [64, 25], [57, 17], [57, 34]]) {
+    locksGrid.box(tx - 1, ty - 1, 67, tx + 1, ty + 1, 71, brassChain);
+  }
+  locksGrid.box(56, 24, 70, 58, 27, 71, darkIron);
+
+  // Lock 3 (Right, x = 71..83): Dark-Iron & Veinsilver Serpent-Crest Padlock
+  strand(locksGrid, [[74, 33, 65], [77, 37, 67], [80, 33, 65]], serpentSilver, 1.2);
+  locksGrid.box(71, 17, 65, 83, 33, 70, darkIron);
+  relief(locksGrid, 72, 18, 70, 10, 14, serpentSilver);
+  strand(locksGrid, [[75, 21, 71], [79, 24, 71], [75, 28, 71], [79, 31, 71]], serpentSilver, 0.8);
+
+  bodyGrid.pruneFloatingVoxels({ policy: 'ground' });
+
+  const fullGrid = grid(116, 78, 100, vs);
+  for (let i = 0; i < fullGrid.cells.length; i += 1) {
+    if (bodyGrid.cells[i]) fullGrid.cells[i] = bodyGrid.cells[i];
+    if (lidGrid.cells[i]) fullGrid.cells[i] = lidGrid.cells[i];
+    if (locksGrid.cells[i]) fullGrid.cells[i] = locksGrid.cells[i];
+  }
+  const pr = fullGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullHandle = finish(id, fullGrid, ctx, {
+    articulatedParts: TRIPLE_LOCKED_CHEST_ARTICULATIONS,
+  });
+  fullHandle.object3D.prunedFloatingVoxelCount = pr.pruned;
+
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+
+  const fullOffsets = measureChestGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshChestSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.82, metalness: 0.24 },
+    },
+    {
+      name: 'iron_chest_lid',
+      geometry: meshChestSubGridInFullFrame(lidGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.68, metalness: 0.42 },
+    },
+    {
+      name: 'triple_lock_hasp',
+      geometry: meshChestSubGridInFullFrame(locksGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.56, metalness: 0.58 },
+    },
+  ];
+
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    buffers: fullHandle.object3D.buffers,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    prunedFloatingVoxelCount: pr.pruned,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    articulatedParts: TRIPLE_LOCKED_CHEST_ARTICULATIONS,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
 }
 
 // 6. c9_clu_red_cord_sealed_well — 红绳符铅封锁的枯井口
@@ -1767,25 +2130,58 @@ export const PART1_CLUE_SCULPT_SPECS = Object.freeze({
   }),
 });
 
+const _p1SpanCache = new Map();
+function resolveP1Span(id, sculpt) {
+  if (id !== 'c9_clu_triple_locked_iron_chest') return sculpt.span;
+  if (_p1SpanCache.has(id)) return _p1SpanCache.get(id);
+  const sample = sculpt.build(id, { lodLevel: 0 });
+  const span = Object.freeze([
+    Math.round((sample.bounds.max.x - sample.bounds.min.x) / sculpt.vs),
+    Math.round((sample.bounds.max.y - sample.bounds.min.y) / sculpt.vs),
+    Math.round((sample.bounds.max.z - sample.bounds.min.z) / sculpt.vs),
+  ]);
+  sample.dispose();
+  _p1SpanCache.set(id, span);
+  return span;
+}
+
 export function upgradeCluePart1Entry(entry, rawSpec, buildInteractionSocketsFn) {
   const sculpt = PART1_CLUE_SCULPT_SPECS[entry.id];
   if (!sculpt) return entry;
 
-  const [w, h, d] = sculpt.span.map((n) => +(n * sculpt.vs).toFixed(5));
+  const span = resolveP1Span(entry.id, sculpt);
+  const [w, h, d] = span.map((n) => +(n * sculpt.vs).toFixed(5));
   const nextBounds = Object.freeze({
     min: Object.freeze({ x: -w / 2, y: 0, z: -d / 2 }),
     max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
   });
-  const nextSockets =
-    typeof buildInteractionSocketsFn === 'function' && rawSpec
+  const isArticulatedChest = entry.id === 'c9_clu_triple_locked_iron_chest';
+  const nextSockets = isArticulatedChest
+    ? TRIPLE_LOCKED_CHEST_SOCKETS
+    : typeof buildInteractionSocketsFn === 'function' && rawSpec
       ? buildInteractionSocketsFn(rawSpec, nextBounds)
       : entry.interactionSockets;
 
-  return upgrade(entry, sculpt.build, sculpt.vs, sculpt.span, {
+  const extraOverrides = isArticulatedChest
+    ? {
+        articulatedParts: TRIPLE_LOCKED_CHEST_ARTICULATIONS,
+        containerSpec: TRIPLE_LOCKED_CHEST_FURNISHING_META.containerSpec,
+        furnishingMeta: Object.freeze({
+          ...TRIPLE_LOCKED_CHEST_FURNISHING_META,
+          heightM: h,
+        }),
+      }
+    : {};
+
+  return upgrade(entry, sculpt.build, sculpt.vs, span, {
+    ...extraOverrides,
     interactionSockets: nextSockets,
     createInstance() {
       const inst = entry.createInstance();
       inst.interactionSockets = nextSockets;
+      if (isArticulatedChest) {
+        inst.furnishingMeta = extraOverrides.furnishingMeta;
+      }
       return inst;
     },
   });

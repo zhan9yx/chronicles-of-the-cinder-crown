@@ -125,8 +125,11 @@ function buildArticulatedDualHandle(id, fullGrid, bodyGrid, partEntries, ctx) {
       this.children.length = 0;
     },
   };
+  const articulatedParts = Object.freeze(partEntries.map((p) => p.node));
+  fullHandle.articulatedParts = articulatedParts;
   return {
     ...fullHandle,
+    articulatedParts,
     object3D,
     get disposed() {
       return disposed;
@@ -1131,10 +1134,9 @@ function buildPineTravelerBunkBed(id, ctx) {
   return finalizeGrid(id, g, ctx);
 }
 
-// 11. Silver-Alloy Clasped Carved Camphorwood Storage Chest (storage_chest, 2x1)
-function buildClaspedCamphorChest(id, ctx) {
+// 11. Silver-Alloy Clasped Carved Camphorwood Storage Chest (articulated rear-hinge lid + hollow interior, 2x1)
+function buildClaspedCamphorChest(id, ctx = {}) {
   const vs = 0.014;
-  const g = grid(92, 54, 54, vs);
   const camphor = paint('timber', 0x7c3e26);
   const darkCamphor = paint('timber', 0x4d2416);
   const cedar = paint('timber', 0xa66a3f);
@@ -1142,71 +1144,132 @@ function buildClaspedCamphorChest(id, ctx) {
   const silverAlloy = paint('metal', 0xdce4ee);
   const brass = paint('metal', 0xd8a846);
   const leather = paint('silk', 0x3d2518);
+  const indigoSilk = paint('silk', 0x2b4b73);
+  const crimsonSilk = paint('silk', 0x8f2c34);
 
-  // Chamfered moisture-proof floor skid & carved bracket feet (y = 0..7)
-  g.box(4, 0, 5, 87, 3, 48, darkCamphor);
-  for (const fx of [5, 75]) {
-    for (const fz of [6, 39]) {
-      g.box(fx, 3, fz, fx + 11, 7, fz + 8, darkCamphor);
+  const stampLowerBody = (target, hollowInterior) => {
+    // Chamfered moisture-proof floor skid & carved bracket feet (y = 0..7)
+    target.box(4, 0, 5, 87, 3, 48, darkCamphor);
+    for (const fx of [5, 75]) {
+      for (const fz of [6, 39]) {
+        target.box(fx, 3, fz, fx + 11, 7, fz + 8, darkCamphor);
+      }
     }
-  }
 
-  // Main camphorwood chest body with relief-carved recessed panels (y = 7..34)
-  g.box(6, 7, 7, 85, 34, 46, camphor);
-  g.box(5, 7, 6, 86, 10, 47, darkCamphor);
-  for (const px of [12, 50]) {
-    g.box(px, 12, 46, px + 29, 29, 47, cedar);
-    relief(g, px + 1, 13, 47, 27, 15, darkCamphor);
-    g.box(px, 12, 6, px + 29, 29, 7, cedar);
-  }
-  relief(g, 5, 13, 12, 1, 15, cedar);
-  relief(g, 86, 13, 12, 1, 15, cedar);
+    // Main camphorwood chest body with relief-carved recessed panels (y = 7..34)
+    target.box(6, 7, 7, 85, 34, 46, camphor);
+    target.box(5, 7, 6, 86, 10, 47, darkCamphor);
+    for (const px of [12, 50]) {
+      target.box(px, 12, 46, px + 29, 29, 47, cedar);
+      relief(target, px + 1, 13, 47, 27, 15, darkCamphor);
+      target.box(px, 12, 6, px + 29, 29, 7, cedar);
+    }
+    relief(target, 5, 13, 12, 1, 15, cedar);
+    relief(target, 86, 13, 12, 1, 15, cedar);
 
-  // Barrel-vaulted domed camphorwood lid (y = 35..51)
-  for (let z = 6; z <= 47; z += 1) {
-    const u = (z - 26.5) / 21.5;
-    const domeH = 36 + Math.round(14 * Math.sqrt(Math.max(0, 1 - u * u)));
-    g.box(5, 34, z, 86, domeH, z, camphor);
-  }
+    if (hollowInterior) {
+      // Authentic hollow camphorwood & cedar-lined storage cavity with left trinket tray & folded textiles
+      target.clearBox(10, 11, 11, 81, 35, 42);
+      target.box(10, 10, 11, 81, 11, 42, cedar);
+      // Left sliding cedar keepsake tray (x = 10..27, y = 24..28)
+      target.box(10, 24, 11, 27, 25, 42, cedar);
+      target.box(27, 25, 11, 28, 29, 42, darkCamphor);
+      // Folded silk bolts & brass scroll case stowed neatly inside cavity floor
+      target.box(32, 12, 15, 54, 16, 28, indigoSilk);
+      target.box(34, 17, 16, 52, 19, 27, crimsonSilk);
+      target.box(58, 12, 18, 77, 15, 36, cedar);
+      target.box(61, 16, 23, 75, 18, 26, brass);
+    }
 
-  // Blued-steel corner armor & triple embossed leather straps with brass buckles arching over lid
-  for (const cx of [5, 84]) {
-    g.box(cx, 7, 6, cx + 2, 36, 9, bluedSteel);
-    g.box(cx, 7, 44, cx + 2, 36, 47, bluedSteel);
-  }
-  for (const sx of [20, 45, 70]) {
+    // Lower body corner armor, front straps & buckles, lower lockplate & rear hinge barrels
+    for (const cx of [5, 84]) {
+      target.box(cx, 7, 6, cx + 2, 34, 9, bluedSteel);
+      target.box(cx, 7, 44, cx + 2, 34, 47, bluedSteel);
+    }
+    for (const sx of [20, 45, 70]) {
+      target.box(sx - 1, 8, 47, sx + 1, 34, 48, sx === 45 ? bluedSteel : leather);
+      target.box(sx - 2, 20, 48, sx + 2, 24, 49, brass);
+    }
+    // Twin rear forged-steel hinge knuckles anchored along back rim (z = 5..7, y = 32..34)
+    for (const hx of [19, 70]) {
+      target.box(hx, 28, 5, hx + 3, 34, 7, bluedSteel);
+      target.box(hx + 1, 33, 5, hx + 2, 34, 6, brass);
+    }
+    // Lower silver-alloy geometric star lockplate body (y = 26..34)
+    target.box(40, 26, 47, 51, 34, 49, silverAlloy);
+    target.ellipsoid(45, 31, 50, 4, 3, 1, silverAlloy);
+    target.set(45, 31, 51, 0x2b3440);
+
+    // Side forged carrying ring handles (x = 2..89 -> total X span = 90 cells: 2..91)
+    for (const [hx, dir] of [[5, -1], [86, 1]]) {
+      target.box(hx, 21, 23, hx + dir, 27, 30, bluedSteel);
+      strand(
+        target,
+        [
+          [hx + dir, 25, 24],
+          [hx + dir * 3, 19, 23],
+          [hx + dir * 3, 17, 27],
+          [hx + dir * 3, 19, 30],
+          [hx + dir, 25, 29],
+        ],
+        silverAlloy,
+        1
+      );
+    }
+  };
+
+  const stampHingedLid = (target, hollowUnderside) => {
+    // Barrel-vaulted domed camphorwood lid (y = 35..51, z = 6..47)
     for (let z = 6; z <= 47; z += 1) {
       const u = (z - 26.5) / 21.5;
-      const domeH = 37 + Math.round(14 * Math.sqrt(Math.max(0, 1 - u * u)));
-      g.box(sx - 1, domeH - 1, z, sx + 1, domeH + 1, z, sx === 45 ? bluedSteel : leather);
+      const domeH = 36 + Math.round(14 * Math.sqrt(Math.max(0, 1 - u * u)));
+      target.box(5, 35, z, 86, domeH, z, camphor);
     }
-    g.box(sx - 1, 8, 47, sx + 1, 35, 48, sx === 45 ? bluedSteel : leather);
-    g.box(sx - 2, 20, 48, sx + 2, 24, 49, brass);
+    if (hollowUnderside) {
+      for (let z = 11; z <= 42; z += 1) {
+        const u = (z - 26.5) / 17.5;
+        const inH = 35 + Math.round(9 * Math.sqrt(Math.max(0, 1 - u * u)));
+        target.clearBox(10, 35, z, 81, inH, z);
+      }
+    }
+    for (const cx of [5, 84]) {
+      target.box(cx, 35, 6, cx + 2, 36, 9, bluedSteel);
+      target.box(cx, 35, 44, cx + 2, 36, 47, bluedSteel);
+    }
+    for (const sx of [20, 45, 70]) {
+      for (let z = 6; z <= 47; z += 1) {
+        const u = (z - 26.5) / 21.5;
+        const domeH = 37 + Math.round(14 * Math.sqrt(Math.max(0, 1 - u * u)));
+        target.box(sx - 1, domeH - 1, z, sx + 1, domeH + 1, z, sx === 45 ? bluedSteel : leather);
+      }
+      target.box(sx - 1, 35, 47, sx + 1, 36, 48, sx === 45 ? bluedSteel : leather);
+    }
+    for (const hx of [19, 70]) {
+      target.box(hx, 35, 5, hx + 3, 37, 7, bluedSteel);
+    }
+    // Upper hinged hasp clasp descending over front lockplate (y = 34..40, z = 47..51 -> Z span 5..51 = 47 cells)
+    target.box(40, 35, 47, 51, 39, 49, silverAlloy);
+    target.box(44, 34, 50, 46, 40, 51, brass);
+  };
+
+  const fullGrid = grid(94, 54, 54, vs);
+  stampLowerBody(fullGrid, true);
+  stampHingedLid(fullGrid, false);
+  if ('lodLevel' in ctx) {
+    const h = finalizeGrid(id, fullGrid, ctx);
+    h.articulatedParts = Object.freeze(['chest_lid']);
+    return h;
   }
 
-  // Bright silver-alloy geometric star lockplate, clasp & twin side forged carrying ring handles
-  g.box(40, 26, 47, 51, 39, 49, silverAlloy);
-  g.ellipsoid(45, 33, 50, 4, 5, 1, silverAlloy);
-  g.set(45, 32, 51, 0x2b3440);
-  g.box(44, 35, 50, 46, 40, 51, brass);
+  const bodyGrid = grid(94, 54, 54, vs);
+  stampLowerBody(bodyGrid, true);
+  bodyGrid.pruneFloatingVoxels({ policy: 'largest_component' });
 
-  for (const [hx, dir] of [[5, -1], [86, 1]]) {
-    g.box(hx, 21, 23, hx + dir, 27, 30, bluedSteel);
-    strand(
-      g,
-      [
-        [hx + dir, 25, 24],
-        [hx + dir * 3, 19, 23],
-        [hx + dir * 3, 17, 27],
-        [hx + dir * 3, 19, 30],
-        [hx + dir, 25, 29],
-      ],
-      silverAlloy,
-      1
-    );
-  }
+  const lidGrid = grid(94, 54, 54, vs);
+  stampHingedLid(lidGrid, true);
+  lidGrid.pruneFloatingVoxels({ policy: 'largest_component' });
 
-  return finalizeGrid(id, g, ctx);
+  return buildArticulatedDualHandle(id, fullGrid, bodyGrid, [{ node: 'chest_lid', grid: lidGrid }], ctx);
 }
 
 // 12. Cellar Octagonal Oak Ale Cask Saddle Rack (storage_chest, 2x1)
@@ -1631,13 +1694,9 @@ function buildScholarBookcaseScatteredScrolls(id, ctx) {
   const tomeTan = paint('silk', 0x9c6e3c);
   const bamboo = paint('thatch', 0x9e844c);
 
-  // Unified library floor rug apron connecting bookcase plinth, angled rolling ladder & scroll basket
-  for (let z = 3; z <= 57; z += 1) {
-    for (let x = 3; x <= 134; x += 1) {
-      const border = x < 7 || x > 130 || z < 6 || z > 54;
-      g.box(x, 0, z, x, 1, z, border ? rugBorder : rug);
-    }
-  }
+  // Unified library floor rug apron (2 merged boxes instead of 7,260 single-cell boxes!)
+  g.box(3, 0, 3, 134, 1, 57, rugBorder);
+  g.box(7, 0, 6, 130, 1, 54, rug);
 
   // Three-bay walnut bookcase carcass & lower archive cabinet (x = 6..131, z = 4..28, y = 2..135)
   g.box(6, 2, 4, 131, 6, 30, darkWalnut);
@@ -1651,8 +1710,12 @@ function buildScholarBookcaseScatteredScrolls(id, ctx) {
     g.box(bx, 11, 29, bx + 1, 14, 30, iron);
     g.box(bx + 34, 11, 29, bx + 35, 14, 30, iron);
   }
-  // Waist reading ledge (y = 35..37)
+  // Waist reading ledge extended across left & center bays (y = 35..37 -> surfaceTopY = 38 * 0.016 = 0.608m)
   g.box(5, 35, 4, 132, 37, 33, darkWalnut);
+  g.box(5, 35, 33, 88, 37, 40, darkWalnut);
+  for (const cx of [8, 47, 85]) {
+    g.box(cx, 27, 29, cx + 3, 34, 38, walnut);
+  }
 
   // Upper 4-tier bookcase back wall, bay pilasters, shelves & carved crown pediment
   g.box(8, 38, 5, 129, 124, 8, darkWalnut);
@@ -1715,11 +1778,12 @@ function buildScholarBookcaseScatteredScrolls(id, ctx) {
     g.box(93, ry, rz, 105, ry + 1, rz + 1, oak);
   }
 
-  // Scattered wax-sealed parchment scrolls on waist ledge + bamboo scroll basket & reading stool on rug
-  for (const [sx, sz] of [[20, 29], [28, 30], [58, 29]]) {
-    g.box(sx, 38, sz, sx + 12, 40, sz + 2, parchment);
+  // Wax-sealed parchment scrolls grouped on left waist ledge, leaving center bay x = 50..85, z = 28..40 bare
+  for (const [sx, sz] of [[14, 30], [26, 34], [32, 29]]) {
+    g.box(sx, 38, sz, sx + 11, 40, sz + 2, parchment);
     g.box(sx + 5, 38, sz, sx + 6, 41, sz + 2, tomeRed);
   }
+  g.clearBox(50, 38, 28, 85, 57, 40);
   // Woven bamboo scroll basket filled with rolled maps (x = 116, z = 42)
   lathe(g, 118, 43, [[2, 6], [12, 7], [20, 7]], bamboo);
   g.clearBox(114, 14, 39, 122, 21, 47);

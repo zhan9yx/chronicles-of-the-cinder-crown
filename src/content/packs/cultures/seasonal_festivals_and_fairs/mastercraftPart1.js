@@ -43,6 +43,113 @@ function clampInt(v, lo, hi) {
   return n < lo ? lo : n > hi ? hi : n;
 }
 
+function fillCol(g, x, y0, y1, z, color, mat = MAT_MATTE) {
+  const fn = typeof color === "function";
+  for (let y = y0; y <= y1; y += 1) {
+    g.set(x, y, z, fn ? color(x, y, z) : color, mat);
+  }
+}
+
+function stampSolidCanopyDrape(g, x0, x1, z0, z1, yAtFn, colorFn, mat = MAT_MATTE) {
+  const fn = typeof colorFn === "function";
+  drape(
+    g,
+    x1 - x0,
+    z1 - z0,
+    (ix, iy) => {
+      const x = x0 + ix;
+      const z = z0 + iy;
+      return [x, yAtFn(x, z), z];
+    },
+    colorFn,
+    mat
+  );
+  for (let z = z0; z <= z1; z += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      const y = yAtFn(x, z);
+      g.set(x, y, z, fn ? colorFn(x, y, z) : colorFn, mat);
+      g.set(x, y + 1, z, fn ? colorFn(x, y + 1, z) : colorFn, mat);
+    }
+  }
+}
+
+const SOLSTICE_PAVILION_CLOTH_PARTS = Object.freeze(
+  Array.from({ length: 8 }, (_, k) => {
+    const ang = ((k + 0.5) * Math.PI) / 4;
+    const radM = 3.84;
+    return Object.freeze({
+      position: Object.freeze([
+        +(Math.cos(ang) * radM).toFixed(4),
+        2.66,
+        +(Math.sin(ang) * radM).toFixed(4),
+      ]),
+      rotation: Object.freeze([0, +(Math.PI / 2 - ang).toFixed(5), 0]),
+      size: Object.freeze([0.64, 1.5]),
+      tint: k % 2 === 0 ? 0xa82024 : 0xd99b26,
+      pin: "top",
+      amplitude: 0.09,
+      phase: +(k * 0.65).toFixed(3),
+    });
+  })
+);
+
+const SPRING_TEA_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([-0.36, 1.59, 0.635]),
+    size: Object.freeze([0.82, 0.26]),
+    tint: 0x5fb47c,
+    pin: "top",
+    amplitude: 0.045,
+    phase: 0.2,
+  }),
+  Object.freeze({
+    position: Object.freeze([0.5, 1.59, 0.635]),
+    size: Object.freeze([0.82, 0.26]),
+    tint: 0xefe5cf,
+    pin: "top",
+    amplitude: 0.045,
+    phase: 1.4,
+  }),
+]);
+
+const SPRING_FLOWER_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([-0.5, 1.71, 0.515]),
+    size: Object.freeze([0.74, 0.22]),
+    tint: 0x5fb47c,
+    pin: "top",
+    amplitude: 0.04,
+    phase: 0.4,
+  }),
+  Object.freeze({
+    position: Object.freeze([0.26, 1.71, 0.515]),
+    size: Object.freeze([0.74, 0.22]),
+    tint: 0xf6eee0,
+    pin: "top",
+    amplitude: 0.04,
+    phase: 1.6,
+  }),
+]);
+
+const SUMMER_FRUIT_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([-0.36, 1.72, 0.6]),
+    size: Object.freeze([0.68, 0.22]),
+    tint: 0x27549c,
+    pin: "top",
+    amplitude: 0.045,
+    phase: 0.3,
+  }),
+  Object.freeze({
+    position: Object.freeze([0.36, 1.72, 0.6]),
+    size: Object.freeze([0.68, 0.22]),
+    tint: 0xedf4fa,
+    pin: "top",
+    amplitude: 0.045,
+    phase: 1.5,
+  }),
+]);
+
 /**
  * Staggered flagstone & ashlar masonry painter that breaks horizontal `y % 5 === 0`
  * mortar beds into small `11 x 9` pavers so wide building plaza decks never trigger `FLAT_PATCH`.
@@ -754,16 +861,38 @@ export function buildWinterSolsticePavilion(id, ctx = {}) {
   const cx = 88;
   const cz = 88;
 
-  // 1. Stepped octagonal white-granite & bluestone podium (y = 0..15)
+  // Anti-FLAT_PATCH 14x14 (0.875m < 1.5m) stone slab & timber coffer helpers with low vertex fragmentation
+  const podiumStone = (x, y, z) => {
+    if (x % 14 === 0 || z % 14 === 0 || y === 6) return 0xc5bba8;
+    return ((Math.floor(x / 14) + Math.floor(z / 14)) % 2 === 0) ? 0xe4dccb : 0xdad1bf;
+  };
+  const deckStone = (x, z, oct) => {
+    if (x % 12 === 0 || z % 12 === 0) return 0x676259;
+    const onWalk = Math.abs(x - cx) <= 10 || Math.abs(z - cz) <= 10;
+    if (onWalk) return ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0) ? 0xd6cab4 : 0xc8bca6;
+    return oct <= 32 ? 0x827c72 : 0x8e887d;
+  };
+  const cofferCeiling = (x, z) => {
+    if (x % 10 === 0 || z % 10 === 0) return 0x4e311f;
+    return ((Math.floor(x / 10) + Math.floor(z / 10)) % 2 === 0) ? 0x745036 : 0x66452e;
+  };
+  const roofPaint = (x, y, z, isSnow) => {
+    const seam = x % 14 === 0 || z % 14 === 0;
+    if (isSnow) return seam ? 0xd8e6f2 : 0xedf4fa;
+    return seam || y % 4 === 0 ? 0x2f5a86 : 0x356d96;
+  };
+
+  // 1. Stepped octagonal white-granite & bluestone podium (y = 0..16)
   for (let z = 12; z <= 164; z += 1) {
     for (let x = 12; x <= 164; x += 1) {
       const oct = Math.max(Math.abs(x - cx), Math.abs(z - cz), (Math.abs(x - cx) + Math.abs(z - cz)) * 0.72);
       if (oct <= 74) {
-        g.box(x, 0, z, x, 12, z, whiteMarble);
+        fillCol(g, x, 0, 12, z, podiumStone);
         if (oct <= 71) {
-          g.box(x, 13, z, x, 15, z, cobblePaver);
+          const dCol = deckStone(x, z, oct);
+          fillCol(g, x, 13, 15, z, dCol);
         } else {
-          g.box(x, 13, z, x, 16, z, warmLimestone);
+          fillCol(g, x, 13, 16, z, podiumStone);
         }
       }
     }
@@ -771,10 +900,10 @@ export function buildWinterSolsticePavilion(id, ctx = {}) {
   // Four cardinal stepped stone approaches
   for (let s = 0; s < 3; s += 1) {
     const top = 13 - s * 3;
-    g.box(66, 0, 162 + s * 3, 110, top, 164 + s * 3, whiteMarble);
-    g.box(66, 0, 12 - s * 3, 110, top, 14 - s * 3, whiteMarble);
-    g.box(162 + s * 3, 0, 66, 164 + s * 3, top, 110, whiteMarble);
-    g.box(12 - s * 3, 0, 66, 14 - s * 3, top, 110, whiteMarble);
+    g.box(66, 0, 162 + s * 3, 110, top, 164 + s * 3, podiumStone);
+    g.box(66, 0, 12 - s * 3, 110, top, 14 - s * 3, podiumStone);
+    g.box(162 + s * 3, 0, 66, 164 + s * 3, top, 110, podiumStone);
+    g.box(12 - s * 3, 0, 66, 14 - s * 3, top, 110, podiumStone);
   }
 
   // 2. Eight heavy crimson-pine perimeter pillars on carved frost-stone plinths
@@ -786,30 +915,26 @@ export function buildWinterSolsticePavilion(id, ctx = {}) {
     const pz = Math.round(cz + Math.sin(ang) * pillarRadius);
     pillarCoords.push([px, pz]);
     g.box(px - 4, 16, pz - 4, px + 4, 21, pz + 4, bluestone);
-    g.box(px - 3, 22, pz - 3, px + 3, 86, pz + 3, redLacquer);
-    g.box(px - 4, 70, pz - 4, px + 4, 76, pz + 4, burnishedBrass, MAT_METAL);
-    strand(g, [[px, 74, pz], [cx, 102, cz]], darkOak, 2.5);
+    g.box(px - 3, 22, pz - 3, px + 3, 76, pz + 3, redLacquer);
+    g.box(px - 4, 70, pz - 4, px + 4, 74, pz + 4, burnishedBrass, MAT_METAL);
   }
 
-  // Perimeter tie-beams at y = 68..74 connecting all 8 pillars + carved benches on northern & side bays
+  // Perimeter tie-beams at y = 67..73 connecting all 8 pillars + carved benches on northern & side bays
   for (let k = 0; k < 8; k += 1) {
     const [x0, z0] = pillarCoords[k];
     const [x1, z1] = pillarCoords[(k + 1) % 8];
-    strand(g, [[x0, 71, z0], [x1, 71, z1]], darkOak, 2.5);
-    strand(g, [[x0, 67, z0], [x1, 67, z1]], redLacquer, 1.8);
-    // Low stone & pine warming benches on bays that are NOT the north/south/east/west stair portals
+    strand(g, [[x0, 71, z0], [x1, 71, z1]], darkOak, 2.2);
+    strand(g, [[x0, 67, z0], [x1, 67, z1]], redLacquer, 1.6);
     if (k % 2 === 1 && z0 < 120 && z1 < 120) {
-      strand(g, [[x0, 18, z0], [x1, 18, z1]], warmPine, 2.2);
+      strand(g, [[x0, 18, z0], [x1, 18, z1]], warmPine, 2.0);
     }
   }
 
-  // 3. Central Stone Winter Solstice Sacred Hearth (shifted slightly north to czH = 74 so southern promenade z = 100..150 is wide open!)
+  // 3. Central Stone Winter Solstice Sacred Hearth (shifted slightly north to czH = 74)
   const czH = 74;
-  lathe(g, cx, czH, [[16, 16], [22, 15], [32, 13], [46, 9], [116, 6], [148, 4]], bluestone);
-  // Carved fire-chamber openings facing all 4 directions with glowing solstice coals & flames
+  lathe(g, cx, czH, [[16, 16], [22, 15], [32, 13], [46, 9], [76, 6]], bluestone);
   g.ellipsoid(cx, 27, czH, 9, 7, 9, emberCoreGlow, MAT_GLOW);
   g.ellipsoid(cx, 32, czH, 5, 6, 5, warmLanternGlow, MAT_GLOW);
-  // Hammered-copper hearth hood & brass trim bands
   lathe(g, cx, czH, [[38, 13.5], [44, 11], [50, 8.5]], hammeredCopper, MAT_METAL);
 
   // Side New-Year Solstice Bronze Prayer Bell Frame inside northwest bay (x = 40..58, z = 44..60)
@@ -818,45 +943,55 @@ export function buildWinterSolsticePavilion(id, ctx = {}) {
   g.box(40, 52, 47, 60, 55, 52, redLacquer);
   lathe(g, 50, 49, [[34, 4.5], [39, 3.8], [46, 2.5], [51, 1.2]], burnishedBrass, MAT_METAL);
 
-  // 4. Two-tier snow-dusted cerulean-glazed octagonal rotunda roof (y = 74..164)
-  // Lower octagonal eave skirt (y = 74..102, r = 72 -> 38)
+  // 4. Two-tier snow-dusted cerulean octagonal rotunda roof with solid attic & coffered cedar underside (y = 74..152)
   for (let y = 74; y <= 102; y += 1) {
-    const t = (y - 74) / 28;
+    const tierY = Math.floor((y - 74) / 2) * 2;
+    const t = tierY / 28;
     const rOuter = Math.round(72 - t * 34 + Math.pow(1 - t, 3) * 4);
-    const rInner = Math.max(12, rOuter - 5);
     for (let z = cz - rOuter - 1; z <= cz + rOuter + 1; z += 1) {
       for (let x = cx - rOuter - 1; x <= cx + rOuter + 1; x += 1) {
         const oct = Math.max(Math.abs(x - cx), Math.abs(z - cz), (Math.abs(x - cx) + Math.abs(z - cz)) * 0.72);
-        if (oct <= rOuter && oct >= rInner) {
-          const isSnow = ((Math.floor(x / 5) + Math.floor(z / 5)) % 3 === 0 && t < 0.78) || oct >= rOuter - 1.5;
-          g.set(x, y, z, isSnow ? snowCrust(x, y, z) : ceruleanTile(x, y, z), MAT_MATTE);
+        if (oct <= rOuter) {
+          if (y <= 75 && oct <= rOuter - 3) {
+            g.set(x, y, z, cofferCeiling(x, z), MAT_MATTE);
+          } else {
+            const ang = Math.atan2(z - cz, x - cx);
+            const isSnow = oct >= rOuter - 1.5 && (t <= 0.16 || t >= 0.72 + 0.08 * Math.cos(ang * 8));
+            g.set(x, y, z, roofPaint(x, y, z, isSnow), MAT_MATTE);
+          }
         }
       }
     }
   }
-  // Clerestory octagonal drum (y = 98..114, r = 38)
-  for (let y = 98; y <= 114; y += 1) {
-    for (let z = cz - 40; z <= cz + 40; z += 1) {
-      for (let x = cx - 40; x <= cx + 40; x += 1) {
+  // Clerestory octagonal drum (y = 102..114, r = 38)
+  for (let y = 102; y <= 114; y += 1) {
+    for (let z = cz - 39; z <= cz + 39; z += 1) {
+      for (let x = cx - 39; x <= cx + 39; x += 1) {
         const oct = Math.max(Math.abs(x - cx), Math.abs(z - cz), (Math.abs(x - cx) + Math.abs(z - cz)) * 0.72);
-        if (oct <= 38 && oct >= 34) {
-          const isLouvre = y >= 103 && y <= 109 && (x + z) % 4 === 0;
-          g.set(x, y, z, isLouvre ? warmLanternGlow(x, y, z) : redLacquer(x, y, z), isLouvre ? MAT_GLOW : MAT_MATTE);
+        if (oct <= 38) {
+          const isLouvre = oct >= 36 && y >= 105 && y <= 110 && (Math.abs(x - cx) <= 9 || Math.abs(z - cz) <= 9);
+          const col = isLouvre ? 0xffd782 : (x % 12 === 0 || z % 12 === 0 ? 0x7d1b1a : 0x9e2422);
+          g.set(x, y, z, col, isLouvre ? MAT_GLOW : MAT_MATTE);
         }
       }
     }
   }
   // Upper snow-laden octagonal spire roof (y = 114..152, r = 46 -> 4)
   for (let y = 114; y <= 152; y += 1) {
-    const t = (y - 114) / 38;
+    const tierY = Math.floor((y - 114) / 2) * 2;
+    const t = tierY / 38;
     const rOuter = Math.max(3, Math.round(46 * (1 - t) + Math.pow(1 - t, 3) * 3));
-    const rInner = y >= 146 ? 0 : Math.max(0, rOuter - 5);
     for (let z = cz - rOuter - 1; z <= cz + rOuter + 1; z += 1) {
       for (let x = cx - rOuter - 1; x <= cx + rOuter + 1; x += 1) {
         const oct = Math.max(Math.abs(x - cx), Math.abs(z - cz), (Math.abs(x - cx) + Math.abs(z - cz)) * 0.72);
-        if (oct <= rOuter && oct >= rInner) {
-          const isSnow = (Math.floor(x / 5) + Math.floor(z / 5)) % 2 === 0;
-          g.set(x, y, z, isSnow ? snowCrust(x, y, z) : ceruleanTile(x, y, z), MAT_MATTE);
+        if (oct <= rOuter) {
+          if (y === 114 && oct > 38) {
+            g.set(x, y, z, cofferCeiling(x, z), MAT_MATTE);
+          } else {
+            const ang = Math.atan2(z - cz, x - cx);
+            const isSnow = t <= 0.16 || t >= 0.58 + 0.08 * Math.cos(ang * 8);
+            g.set(x, y, z, roofPaint(x, y, z, isSnow), MAT_MATTE);
+          }
         }
       }
     }
@@ -876,39 +1011,34 @@ export function buildWinterSolsticePavilion(id, ctx = {}) {
   const clearPassage = { x0: 56, x1: 120, y0: 16, y1: 56, z0: 98, z1: 146 };
   g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
+  g.pruneFloatingVoxels({ policy: "ground" });
 
-  // 5. Pine-green & crimson silk `drape` solstice garlands slung high between perimeter columns (y >= 60)
+  // 5. Continuous pine-green & crimson solstice garlands between perimeter columns + wind-reactive clothParts banners (C)
   for (let k = 0; k < 8; k += 1) {
     const [x0, z0] = pillarCoords[k];
     const [x1, z1] = pillarCoords[(k + 1) % 8];
-    drape(
+    strand(
       g,
-      20,
-      5,
-      (ix, iy) => {
-        const u = ix / 20;
-        const v = iy / 5;
-        const x = Math.round(x0 + (x1 - x0) * u);
-        const z = Math.round(z0 + (z1 - z0) * u);
-        const sag = Math.sin(u * Math.PI) * 5;
-        const y = clampInt(70 - v * 2 - sag, 60, 71);
-        return [x, y, z];
-      },
-      (x, y, z) => (y % 3 === 0 ? crimsonSilk(x, y, z) : pineNeedle(x, y, z)),
-      MAT_MATTE
+      [
+        [x0, 69, z0],
+        [Math.round((x0 + x1) * 0.5), 63, Math.round((z0 + z1) * 0.5)],
+        [x1, 69, z1],
+      ],
+      0x265236,
+      1.6
     );
+    g.ellipsoid(Math.round((x0 + x1) * 0.5), 63, Math.round((z0 + z1) * 0.5), 2.2, 2.2, 2.2, 0xb6262a);
   }
 
   const civicStructureMeta = {
-    archetype: 'plaza_pavilion_stall',
-    purpose: 'Winter solstice snow-crowned octagonal hearth pavilion with central sacred brazier and walkable promenade',
+    archetype: "plaza_pavilion_stall",
+    purpose: "Winter solstice snow-crowned octagonal hearth pavilion with central sacred brazier and walkable promenade",
     deck: { x0: 36, x1: 140, z0: 36, z1: 140, y: 15 },
     clearPassage,
     canopyY: 60,
   };
 
-  const h = finish(id, g, ctx, { civicStructureMeta });
+  const h = finish(id, g, ctx, { civicStructureMeta, clothParts: SOLSTICE_PAVILION_CLOTH_PARTS });
   return shiftHandleY(h, -0.75);
 }
 
@@ -1341,11 +1471,11 @@ export function buildSpringTeaTastingStall(id, ctx = {}) {
   const vs = 0.017;
   const g = grid(142, 130, 96, vs);
 
-  // Stone threshold mat & bamboo- slatted floor deck (y = 0..6, z = 6..90)
+  // Stone threshold mat & bamboo-slatted floor deck (y = 0..6, z = 6..90)
   g.box(8, 0, 6, 134, 4, 90, warmLimestone);
   g.box(10, 5, 8, 132, 6, 88, honeyCedar);
 
-  // Front bamboo-and-walnut tasting counter (x = 14..128, y = 7..44, z = 54..80)
+  // Front bamboo-and-walnut tasting counter (x = 13..129, y = 7..44, z = 53..82)
   g.box(16, 7, 56, 126, 40, 78, bambooGreen);
   for (let x = 20; x <= 122; x += 10) {
     g.box(x, 9, 78, x + 2, 38, 79, darkOak);
@@ -1360,16 +1490,16 @@ export function buildSpringTeaTastingStall(id, ctx = {}) {
   strand(g, [[41, 64, 67], [47, 69, 67]], whitePorcelain, 1.2);
   strand(g, [[27, 63, 67], [25, 71, 67], [34, 73, 67]], wroughtIron, 1.0);
 
-  // Slatted bamboo drainage tray & 6 celadon tasting cups + tea pitcher (center-right counter)
-  g.box(54, 45, 59, 116, 47, 76, warmPine);
-  for (let i = 0; i < 6; i += 1) {
-    const cxCup = 60 + i * 9;
+  // Slatted bamboo drainage tray & 5 celadon tasting cups + tea pitcher (leaving x = 105..124 bare serving counter!)
+  g.box(54, 45, 59, 102, 47, 76, warmPine);
+  for (let i = 0; i < 5; i += 1) {
+    const cxCup = 60 + i * 8;
     lathe(g, cxCup, 70, [[48, 2.2], [52, 3.2]], celadonGlaze);
     g.set(cxCup, 52, 70, bambooGreen(cxCup, 52, 70), MAT_MATTE);
   }
-  lathe(g, 108, 63, [[48, 4.5], [56, 5.2], [60, 3.2]], celadonGlaze);
+  lathe(g, 97, 63, [[48, 4.2], [55, 4.8], [59, 3.0]], celadonGlaze);
 
-  // Rear 3-tier walnut tea-cake & canister display cabinet (z = 12..28, y = 7..94)
+  // Rear 3-tier walnut tea-cake & canister display cabinet (z = 12..26, y = 7..88)
   g.box(18, 7, 12, 124, 88, 26, darkOak);
   g.clearBox(23, 14, 16, 119, 36, 27);
   g.clearBox(23, 41, 16, 119, 62, 27);
@@ -1377,7 +1507,6 @@ export function buildSpringTeaTastingStall(id, ctx = {}) {
   for (const sy of [14, 41, 67]) {
     for (let tx = 30; tx <= 112; tx += 16) {
       if (sy === 41) {
-        // Disc-shaped wrapped spring pu-erh tea cakes tilted on stands
         g.ellipsoid(tx, sy + 8, 21, 5.5, 5.5, 2.2, creamCanvas);
         g.ellipsoid(tx, sy + 8, 23, 2.2, 2.2, 1.2, crimsonSilk);
       } else {
@@ -1395,131 +1524,119 @@ export function buildSpringTeaTastingStall(id, ctx = {}) {
   g.box(12, 114, 12, 130, 117, 16, darkOak);
   g.box(12, 100, 78, 130, 103, 82, darkOak);
 
-  // Blossoming spring bough arching from right post over awning corner
   strand(g, [[128, 74, 80], [134, 96, 84], [122, 118, 82], [104, 123, 76]], darkOak, 2.2);
   stampBlossomCluster(g, 133, 98, 84, 5, blossomPink, petalIvory);
   stampBlossomCluster(g, 121, 119, 82, 6, blossomPink, saffronSilk);
   stampBlossomCluster(g, 104, 124, 76, 5, petalIvory, blossomPink);
   stampHangingLantern(g, 22, 100, 84, 4, 4.5, warmLanternGlow, gildedGold);
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
-
-  // Slanted cream-and-spring-mint silk sun awning (`drape`)
-  drape(
+  // Continuous 2-voxel hole-free slanted cream-and-spring-mint woven awning + wind-reactive clothParts (C)
+  stampSolidCanopyDrape(
     g,
-    58,
-    34,
-    (ix, iy) => {
-      const u = ix / 58;
-      const v = iy / 34;
-      const x = Math.round(13 + u * 116);
-      const z = Math.round(13 + v * 72);
-      const sag = Math.sin(u * Math.PI * 3) * 1.6 * Math.sin(v * Math.PI);
-      const y = Math.round(116 - v * 15 - sag);
-      return [x, y, z];
+    13,
+    129,
+    13,
+    85,
+    (x, z) => {
+      const u = (x - 13) / 116;
+      const v = (z - 13) / 72;
+      const sag = Math.sin(u * Math.PI * 3) * 1.2 * Math.sin(v * Math.PI);
+      return Math.round(115 - v * 14 - sag);
     },
-    (x, y, z) => (Math.floor(x / 10) % 2 === 0 ? creamCanvas(x, y, z) : springMintSilk(x, y, z)),
+    (x, _y, z) => {
+      if (z <= 14 || z >= 84) return 0x2f7c61;
+      return Math.floor((x - 13) / 10) % 2 === 0 ? 0xefe5cf : 0x5fb47c;
+    },
     MAT_MATTE
   );
 
-  return finish(id, g, ctx);
+  g.pruneFloatingVoxels({ policy: "ground" });
+  return finish(id, g, ctx, { clothParts: SPRING_TEA_CLOTH_PARTS });
 }
 
 /**
  * 11. 踏青秋千架 (`c8_fest_spring_outing_swing`)
- * `vs = 0.018m` -> ~2.41m x 2.52m x 1.37m (Z span >= 74 >> 32)
- * Bluestone spring flowerbed base uniting twin heavy A-frame cedar log trestles,
- * climbing spring vines & blossoms, twin braided hemp ropes, and carved wide oak swing seat.
+ * `vs = 0.018m` -> ~2.36m x 2.59m x 1.21m (seatY = 0.486m, approachZ = 0.92m)
  */
 export function buildSpringOutingSwing(id, ctx = {}) {
   const vs = 0.018;
   const g = grid(142, 146, 84, vs);
 
-  // Grounded bluestone-kerbed spring turf & pebble garden bed uniting both A-frames (y = 0..8, z = 6..78)
-  g.box(6, 0, 6, 136, 5, 78, bluestone);
-  g.box(10, 6, 10, 132, 7, 74, springLeaf);
+  // Grounded bluestone-kerbed spring turf & pebble garden bed uniting both A-frames (y = 0..7, z = 9..75 -> spanZ = 67 = 1.206m)
+  g.box(6, 0, 9, 136, 5, 75, bluestone);
+  g.box(10, 6, 12, 132, 7, 72, springLeaf);
   g.box(36, 6, 22, 106, 7, 62, cobblePaver);
 
-  // Blooming flower clusters along left & right stone planter beds
   for (const fx of [18, 26, 116, 124]) {
-    for (const fz of [18, 42, 66]) {
-      stampBlossomCluster(g, fx, 10, fz, 5, blossomPink, saffronSilk);
+    for (const fz of [20, 42, 64]) {
+      stampBlossomCluster(g, fx, 10, fz, 4.5, blossomPink, saffronSilk);
     }
   }
 
-  // Twin heavy A-frame round cedar log trestles (left x = 22, right x = 120)
+  // Twin heavy A-frame cedar log trestles (left x = 22, right x = 120)
   for (const ax of [22, 120]) {
-    strand(g, [[ax, 7, 12], [ax, 132, 42]], darkOak, 4.2);
-    strand(g, [[ax, 7, 72], [ax, 132, 42]], darkOak, 4.2);
-    // Mid-height horizontal & diagonal mortised braces
-    g.box(ax - 3, 62, 25, ax + 3, 67, 59, honeyCedar);
+    strand(g, [[ax, 7, 14], [ax, 132, 42]], darkOak, 4.0);
+    strand(g, [[ax, 7, 70], [ax, 132, 42]], darkOak, 4.0);
+    g.box(ax - 3, 62, 26, ax + 3, 67, 58, honeyCedar);
     g.box(ax - 4, 124, 36, ax + 4, 136, 48, redLacquer);
 
-    // Spiraling emerald spring ivy & blossoms climbing up the A-frame legs
-    for (let t = 0; t <= 24; t += 1) {
-      const u = t / 24;
-      const vy = Math.round(12 + u * 108);
-      const vzFront = Math.round(70 - u * 28 + Math.sin(u * Math.PI * 5) * 3);
-      const wx = ax + Math.round(Math.cos(u * Math.PI * 5) * 4);
-      g.ellipsoid(wx, vy, vzFront, 2.6, 2.2, 2.6, springLeaf);
-      if (t % 5 === 2) {
-        g.ellipsoid(wx + (ax < 70 ? 2 : -2), vy + 1, vzFront + 1, 2.0, 2.0, 2.0, t % 2 === 0 ? blossomPink : saffronSilk);
+    for (let t = 0; t <= 16; t += 1) {
+      const u = t / 16;
+      const vy = Math.round(14 + u * 104);
+      const vzFront = Math.round(68 - u * 26 + Math.sin(u * Math.PI * 4) * 2.5);
+      const wx = ax + Math.round(Math.cos(u * Math.PI * 4) * 3.5);
+      g.ellipsoid(wx, vy, vzFront, 2.5, 2.0, 2.5, springLeaf);
+      if (t % 4 === 2) {
+        g.ellipsoid(wx + (ax < 70 ? 2 : -2), vy + 1, vzFront + 1, 2.0, 2.0, 2.0, t % 8 === 2 ? blossomPink : saffronSilk);
       }
     }
   }
 
-  // Heavy top mortised ridge beam with brass end-caps & carved cloud brackets (y = 130..138)
+  // Heavy top mortised ridge beam with brass end-caps & carved cloud brackets (y = 130..139)
   g.box(12, 131, 38, 130, 138, 46, redLacquer);
   g.box(10, 130, 37, 15, 139, 47, burnishedBrass, MAT_METAL);
   g.box(127, 130, 37, 132, 139, 47, burnishedBrass, MAT_METAL);
   strand(g, [[24, 114, 42], [40, 132, 42]], honeyCedar, 2.6);
   strand(g, [[118, 114, 42], [102, 132, 42]], honeyCedar, 2.6);
-  // Decorative floral garland crown along top beam
   for (let gx = 32; gx <= 110; gx += 13) {
     stampBlossomCluster(g, gx, 140, 42, 4, blossomPink, petalIvory);
   }
 
-  // Twin thick braided hemp suspension ropes & iron shackles down to carved wide swing seat (y = 40..131)
+  // Twin thick braided hemp suspension ropes down to human-height carved swing seat (y = 25..131)
   for (const rx of [48, 94]) {
     g.box(rx - 2, 128, 39, rx + 2, 132, 45, wroughtIron, MAT_METAL);
     for (const rz of [37, 47]) {
-      strand(g, [[rx, 129, 42], [rx, 44, rz]], goldenStraw, 1.8);
+      strand(g, [[rx, 129, 42], [rx, 25, rz]], goldenStraw, 1.6);
     }
   }
 
-  // Wide carved-oak swing bench seat with brocade cushion & scrolling armrests (x = 42..100, y = 38..52, z = 33..51)
-  g.box(42, 39, 33, 100, 43, 51, honeyCedar);
-  g.box(46, 44, 35, 96, 46, 49, crimsonSilk);
-  g.box(46, 44, 35, 96, 45, 36, gildedGold);
-  g.box(44, 43, 33, 98, 54, 35, darkOak); // low carved backrest rail
+  // Wide carved-oak swing bench seat calibrated at y = 21..26 -> cushion top surface = 27 * 0.018m = 0.486m!
+  g.box(42, 21, 33, 100, 24, 51, honeyCedar);
+  g.box(46, 25, 35, 96, 26, 49, crimsonSilk);
+  g.box(46, 25, 35, 96, 26, 36, gildedGold);
+  g.box(44, 25, 33, 98, 34, 35, darkOak);
   for (const sx of [44, 98]) {
-    g.box(sx - 1, 43, 34, sx + 1, 51, 50, darkOak);
+    g.box(sx - 1, 25, 34, sx + 1, 31, 50, darkOak);
   }
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
+  g.pruneFloatingVoxels({ policy: "ground" });
   return finish(id, g, ctx);
 }
 
 /**
  * 12. 彩绘花篮摊 (`c8_fest_spring_flower_basket_stall`)
- * `vs = 0.017m` -> ~2.24m x 2.04m x 1.48m
- * Green-and-white striped canopy wooden flower-cart stall on cobble runner,
- * 3 inclined tiers of iron & wicker flower buckets bursting with tulips, roses & daisies,
- * side hanging pole of woven floral wreaths, and kraft-paper bouquet wrapping desk.
+ * `vs = 0.017m` -> 2.091m x 2.091m x 1.377m (continuous pitched canopy + clothParts + bare wrapping counter)
  */
 export function buildSpringFlowerBasketStall(id, ctx = {}) {
   const vs = 0.017;
   const g = grid(138, 126, 92, vs);
 
-  // Cobble curb plinth uniting cart wheels, rear legs & wrapping counter (y = 0..4, z = 6..86)
   g.box(8, 0, 6, 130, 4, 86, cobblePaver);
 
-  // Decorative spoked wooden cart wheels flanking the stall body (x = 14 and x = 110, cy = 19, cz = 44)
   stampWheelX(g, 15, 19, 44, 15, darkOak, honeyCedar, burnishedBrass);
   stampWheelX(g, 109, 19, 44, 15, darkOak, honeyCedar, burnishedBrass);
-  g.box(15, 17, 42, 109, 21, 46, darkOak); // axle beam
+  g.box(15, 17, 42, 109, 21, 46, darkOak);
 
-  // Painted sage-and-cedar flower cart chassis & 3 stepped display tiers (x = 18..106)
   g.box(18, 5, 18, 106, 26, 72, bambooGreen);
   relief(g, 24, 10, 72, 76, 12, gildedGold);
 
@@ -1548,14 +1665,13 @@ export function buildSpringFlowerBasketStall(id, ctx = {}) {
     }
   });
 
-  // Right-side kraft-paper bouquet wrapping counter & twine spool (x = 107..128, z = 28..76)
+  // Right-side kraft-paper bouquet wrapping counter (rear bouquet & spool at z = 31..55, leaving front x = 108..126, z = 58..76 bare!)
   g.box(107, 5, 28, 126, 38, 76, warmPine);
   g.box(106, 39, 26, 128, 41, 78, darkOak);
-  g.box(110, 42, 44, 124, 43, 68, ochreStone); // kraft wrapping sheet with fresh bouquet
-  stampBlossomCluster(g, 117, 45, 54, 5, crimsonSilk, petalIvory);
-  lathe(g, 117, 34, [[42, 3.2], [48, 3.2]], goldenStraw); // twine spool
+  g.box(110, 42, 39, 124, 43, 55, ochreStone);
+  stampBlossomCluster(g, 117, 45, 48, 5, crimsonSilk, petalIvory);
+  lathe(g, 117, 33, [[42, 3.2], [48, 3.2]], goldenStraw);
 
-  // Canopy posts + side horizontal peg-rail hanging woven floral wreath garlands
   for (const px of [20, 104]) {
     for (const pz of [20, 70]) {
       g.box(px - 2, 26, pz - 2, px + 2, 106, pz + 2, darkOak);
@@ -1563,7 +1679,6 @@ export function buildSpringFlowerBasketStall(id, ctx = {}) {
   }
   g.box(104, 84, 20, 126, 87, 23, honeyCedar);
   for (const wx of [111, 121]) {
-    // Hanging woven flower crown loop
     for (let a = 0; a < 12; a += 1) {
       const ang = (a * Math.PI) / 6;
       const rx = wx + Math.round(Math.cos(ang) * 4);
@@ -1579,48 +1694,48 @@ export function buildSpringFlowerBasketStall(id, ctx = {}) {
   strand(g, [[20, 108, 20], [20, 120, 45], [20, 108, 70]], darkOak, 2.0);
   strand(g, [[104, 108, 20], [104, 120, 45], [104, 108, 70]], darkOak, 2.0);
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
-
-  // Green-and-ivory striped pitched market awning (`drape`)
-  drape(
+  // Continuous 2-voxel hole-free green-and-ivory striped pitched market awning + wind-reactive clothParts (C)
+  stampSolidCanopyDrape(
     g,
-    46,
-    30,
-    (ix, iy) => {
-      const u = ix / 46;
-      const v = iy / 30;
-      const x = Math.round(17 + u * 90);
-      const z = Math.round(14 + v * 62);
-      const roofY = 120 - Math.abs(v - 0.5) * 28;
-      const scallop = (v < 0.08 || v > 0.92) ? Math.abs(Math.sin(u * Math.PI * 8)) * 3 : 0;
-      return [x, Math.round(roofY - scallop), z];
+    17,
+    107,
+    14,
+    76,
+    (_x, z) => {
+      const v = (z - 14) / 62;
+      return Math.round(121 - Math.abs(v - 0.5) * 28);
     },
-    (x, y, z) => (Math.floor(x / 7) % 2 === 0 ? springMintSilk(x, y, z) : petalIvory(x, y, z)),
+    (x, _y, z) => {
+      if (Math.abs(z - 45) <= 1) return 0x4d8a3c;
+      return Math.floor((x - 17) / 8) % 2 === 0 ? 0x5fb47c : 0xf6eee0;
+    },
     MAT_MATTE
   );
 
-  return finish(id, g, ctx);
+  g.pruneFloatingVoxels({ policy: "ground" });
+  return finish(id, g, ctx, { clothParts: SPRING_FLOWER_CLOTH_PARTS });
 }
 
 /**
  * 13. 冰镇果饮摊 (`c8_fest_summer_iced_fruit_stall`)
- * `vs = 0.017m` -> ~2.31m x 2.07m x 1.50m
- * Blue-and-white wave sun canopy, cypress counter with deep copper-lined crushed-ice trough
- * chilling crimson watermelon wedges, golden cantaloupe halves & plum-syrup glass bottles,
- * plus stacked bamboo ladles and porcelain bowls.
+ * Audit #04 MINOR POLISH: preserve ice trough, melons & bottles verbatim; replace porous drape
+ * with 100% continuous hole-free wave canopy + wind-reactive clothParts + bare serving supportRects!
  */
 export function buildSummerIcedFruitStall(id, ctx = {}) {
   const vs = 0.017;
   const g = grid(144, 128, 94, vs);
 
   // Slatted wet-market stone & cedar floor platform (y = 0..6, z = 6..88)
-  g.box(8, 0, 6, 136, 4, 88, bluestone);
-  g.box(10, 5, 8, 134, 6, 86, honeyCedar);
+  const plankBoard = (x) => (x % 8 === 0 ? 0x7d5330 : 0xa97648);
+  const deckPlank = (_x, _y, z) => (z % 7 === 0 ? 0x6b4527 : 0x8e5d36);
+  g.box(8, 0, 6, 136, 3, 88, 0x5c6773);
+  g.box(8, 4, 6, 136, 4, 88, bluestone);
+  g.box(10, 5, 8, 134, 6, 86, deckPlank);
 
-  // Cypress stall counter housing a deep copper-rimmed crushed-ice trough (x = 16..128, y = 7..44, z = 44..78)
-  g.box(16, 7, 44, 128, 42, 78, warmPine);
-  g.box(14, 42, 42, 130, 45, 80, darkOak);
-  // Recessed copper-lined crushed-ice bed (x = 22..96, z = 48..74)
+  // Cypress stall counter housing a deep copper-rimmed crushed-ice trough (x = 16..128, y = 7..45, z = 42..80)
+  g.box(16, 7, 44, 128, 42, 78, plankBoard);
+  g.box(14, 42, 42, 130, 45, 80, 0x4e311f);
+  // Recessed copper-lined crushed-ice bed (x = 21..97, z = 47..75) — preserved untouched!
   g.box(21, 38, 47, 97, 45, 75, hammeredCopper, MAT_METAL);
   g.box(23, 40, 49, 95, 46, 73, iceCrystal);
   for (let ix = 26; ix <= 92; ix += 7) {
@@ -1629,7 +1744,7 @@ export function buildSummerIcedFruitStall(id, ctx = {}) {
     }
   }
 
-  // Chilled sliced crimson watermelon halves & wedges + golden cantaloupes nestled in the ice
+  // Chilled sliced crimson watermelon halves & wedges + golden cantaloupes nestled in the ice — preserved untouched!
   for (const [wx, wz] of [
     [34, 60],
     [54, 63],
@@ -1639,11 +1754,10 @@ export function buildSummerIcedFruitStall(id, ctx = {}) {
     g.set(wx - 2, 56, wz + 2, darkOak(wx, 56, wz), MAT_MATTE);
     g.set(wx + 2, 56, wz + 1, darkOak(wx, 56, wz), MAT_MATTE);
   }
-  // Golden cantaloupe halves
   g.ellipsoid(74, 50, 58, 6.5, 5.0, 6.5, saffronSilk);
   g.ellipsoid(74, 52, 58, 5.0, 4.0, 5.0, pumpkinOrange);
 
-  // Chilled sour-plum & berry glass syrup bottles standing in ice + right-hand serving bowl stack
+  // Chilled sour-plum & berry glass syrup bottles standing in ice — preserved untouched!
   for (const [bx, bz, col] of [
     [86, 55, magentaSilk],
     [91, 65, honeyAmber],
@@ -1652,12 +1766,12 @@ export function buildSummerIcedFruitStall(id, ctx = {}) {
     lathe(g, bx, bz, [[46, 3.0], [54, 3.2], [58, 1.5], [61, 1.8]], col);
     g.box(bx - 1, 61, bz - 1, bx + 1, 63, bz + 1, warmPine);
   }
-  // Stacked white-porcelain dessert bowls & bamboo ladle on right counter (x = 102..124)
-  lathe(g, 110, 60, [[46, 4.5], [50, 6.0], [53, 4.5], [57, 6.2]], whitePorcelain);
-  strand(g, [[118, 46, 52], [122, 53, 70]], bambooGreen, 1.2);
+  // Stacked white-porcelain dessert bowls & bamboo ladle tucked neatly at rear-right (leaving front-right x = 100..122, z = 61..78 bare!)
+  lathe(g, 111, 51, [[46, 4.5], [50, 6.0], [53, 4.5], [57, 6.2]], whitePorcelain);
+  strand(g, [[121, 46, 47], [123, 53, 57]], bambooGreen, 1.2);
 
-  // Rear fruit crate & ice-bucket rack (z = 14..30) + 4 canopy posts
-  g.box(20, 7, 14, 124, 58, 28, weatheredPlank);
+  // Rear fruit crate & ice-bucket rack (z = 14..28) + 4 canopy posts
+  g.box(20, 7, 14, 124, 58, 28, (x, y) => (y % 9 === 0 || x % 16 === 0 ? 0x523825 : 0x6c4c34));
   for (let cxMelon = 32; cxMelon <= 112; cxMelon += 20) {
     g.ellipsoid(cxMelon, 64, 21, 7.5, 6.5, 7.5, melonRind);
   }
@@ -1673,27 +1787,26 @@ export function buildSummerIcedFruitStall(id, ctx = {}) {
   stampHangingLantern(g, 24, 108, 78, 3.8, 4, frostBlue, silverSteel);
   stampHangingLantern(g, 120, 108, 78, 3.8, 4, warmLanternGlow, burnishedBrass);
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
-
-  // Cobalt-blue & crisp-white wave sun canopy (`drape`)
-  drape(
+  // Continuous 2-voxel hole-free cobalt-blue & crisp-white wave sun canopy + wind-reactive clothParts (C)
+  stampSolidCanopyDrape(
     g,
-    54,
-    32,
-    (ix, iy) => {
-      const u = ix / 54;
-      const v = iy / 32;
-      const x = Math.round(15 + u * 114);
-      const z = Math.round(12 + v * 70);
-      const waveY = Math.sin(u * Math.PI * 6) * 2.2;
-      const roofY = 121 - Math.abs(v - 0.5) * 26 + waveY;
-      return [x, Math.round(roofY), z];
+    15,
+    129,
+    12,
+    82,
+    (_x, z) => {
+      const v = (z - 12) / 70;
+      return Math.round(122 - Math.abs(v - 0.5) * 28);
     },
-    (x, y, z) => (Math.floor(x / 8) % 2 === 0 ? cobaltSilk(x, y, z) : snowCrust(x, y, z)),
+    (x, _y, z) => {
+      if (Math.abs(z - 47) <= 1) return 0x1e3f78;
+      return Math.floor((x - 15) / 9) % 2 === 0 ? 0x27549c : 0xedf4fa;
+    },
     MAT_MATTE
   );
 
-  return finish(id, g, ctx);
+  g.pruneFloatingVoxels({ policy: "ground" });
+  return finish(id, g, ctx, { clothParts: SUMMER_FRUIT_CLOTH_PARTS });
 }
 
 /**
@@ -2410,7 +2523,6 @@ export function buildWinterHotPorridgeShed(id, ctx = {}) {
   g.box(12, 7, 12, 134, 86, 16, weatheredPlank);
   g.box(12, 7, 12, 16, 86, 78, weatheredPlank);
   g.box(130, 7, 12, 134, 86, 78, weatheredPlank);
-  // Front corner heavy pine posts & tie beam (z = 76..80)
   g.box(12, 7, 74, 18, 86, 80, darkOak);
   g.box(128, 7, 74, 134, 86, 80, darkOak);
   g.box(12, 82, 74, 134, 87, 80, darkOak);
@@ -2418,17 +2530,13 @@ export function buildWinterHotPorridgeShed(id, ctx = {}) {
   // Twin-chamber red-brick stove hearth & brick chimney flue rising through rear roof (x = 20..92, z = 34..70)
   g.box(20, 7, 34, 92, 38, 70, redBrick);
   g.box(19, 38, 33, 93, 40, 71, bluestone);
-  // Two glowing firebox mouths on front face of stove
   for (const fx of [38, 74]) {
     g.box(fx - 6, 10, 68, fx + 6, 22, 71, emberCoreGlow, MAT_GLOW);
-    // Embedded hammered-copper wide-belly porridge cauldron (y = 36..52)
     lathe(g, fx, 52, [[38, 13], [46, 15], [51, 13.5], [53, 15]], hammeredCopper, MAT_METAL);
-    // Creamy bubbling eight-treasure solstice porridge surface sprinkled with red jujubes & walnuts
     g.ellipsoid(fx, 51, 52, 12.5, 2.0, 12.5, creamCanvas);
     g.ellipsoid(fx - 4, 53, 50, 2.0, 1.5, 2.0, crimsonSilk);
     g.ellipsoid(fx + 5, 53, 55, 2.0, 1.5, 2.0, leatherBrown);
     g.ellipsoid(fx + 1, 53, 47, 2.0, 1.5, 2.0, crimsonSilk);
-    // Long wooden ladle resting diagonally against cauldron rim + rising warm steam wisps (connected!)
     strand(g, [[fx + 4, 51, 52], [fx + 14, 62, 62]], warmPine, 1.3);
     strand(g, [[fx, 52, 52], [fx - 2, 61, 50], [fx + 2, 70, 53]], snowCrust, 1.8);
   }
@@ -2436,49 +2544,45 @@ export function buildWinterHotPorridgeShed(id, ctx = {}) {
   g.box(48, 7, 17, 64, 120, 29, redBrick);
   g.box(46, 118, 15, 66, 122, 31, snowCrust);
 
-  // Right-side wooden serving table with 4-compartment condiment box & stacked earthenware bowls (x = 94..128)
+  // Right-side wooden serving table (condiment box at x = 96..114, z = 42..56 & twin bowl stacks at z = 66, leaving x = 116..128, z = 40..57 bare!)
   g.box(94, 7, 40, 128, 38, 74, warmPine);
   g.box(93, 39, 38, 129, 41, 76, darkOak);
-  // Condiment tray (red dates, walnuts, brown sugar, sesame)
   g.box(96, 42, 42, 114, 46, 56, honeyCedar);
   g.box(98, 46, 44, 104, 47, 49, crimsonSilk);
   g.box(106, 46, 44, 112, 47, 49, leatherBrown);
   g.box(98, 46, 50, 104, 47, 54, honeyAmber);
   g.box(106, 46, 50, 112, 47, 54, darkBasalt);
-  // Twin stacks of glazed earthenware porridge bowls
   lathe(g, 106, 66, [[42, 4.5], [47, 5.8], [51, 4.5], [56, 6.0]], ochreStone);
-  lathe(g, 120, 62, [[42, 4.5], [47, 5.8], [51, 4.5]], ochreStone);
+  lathe(g, 119, 66, [[42, 4.5], [47, 5.8], [51, 4.5]], ochreStone);
 
-  // Thick cedar-shingle gabled shed roof blanketed in fresh winter snowdrifts (y = 86..114)
-  lockRoof(g, {
-    x0: 12,
-    x1: 134,
-    z0: 12,
-    z1: 80,
-    plate: 86,
-    rise: 22,
-    hip: false,
-    kick: 2,
-    sag: 1,
-    cover: cedarShingle,
-    wall: weatheredPlank,
-    over: 6,
-  });
-  // Snow blanket patches crowning roof ridge & front eave
-  for (let z = 10; z <= 84; z += 1) {
-    for (let x = 8; x <= 138; x += 1) {
-      if ((x >= 46 && x <= 68 && z <= 33)) continue; // keep chimney clear
-      if ((x * 3 + z * 7) % 5 <= 2) {
-        const distZ = Math.abs(z - 46) / 34;
-        const hRoof = 88 + Math.round(22 * Math.max(0, 1 - distZ));
-        g.box(x, hRoof, z, x, hRoof + 2, z, snowCrust);
+  // Consolidated cedar-shingle gabled shed roof + coherent smooth winter snowdrifts (x = 6..140, z = 6..86, zero per-column box spam!)
+  const roofAt = (z) => {
+    const v = Math.abs(z - 46) / 34;
+    return 88 + Math.round(22 * Math.max(0, 1 - v) + 2 * Math.pow(Math.min(1.2, v), 4));
+  };
+  for (let z = 6; z <= 86; z += 1) {
+    const hRoof = roofAt(z);
+    const lowRoof = Math.min(hRoof - 2, roofAt(z - 1), roofAt(z + 1));
+    for (let x = 6; x <= 140; x += 1) {
+      if ((x >= 12 && x <= 16 || x >= 130 && x <= 134) && z >= 12 && z <= 80 && lowRoof > 86) {
+        fillCol(g, x, 86, lowRoof, z, 0x6c4c34);
+      }
+      const courseHex = Math.floor(Math.abs(z - 46) / 6) % 2 === 0 ? 0x5c3c28 : 0x4d3120;
+      fillCol(g, x, lowRoof, hRoof, z, courseHex);
+      const keepChimneyClear = x >= 45 && x <= 67 && z >= 14 && z <= 32;
+      if (!keepChimneyClear && x >= 8 && x <= 138 && z >= 8 && z <= 84) {
+        const driftWave = Math.sin(x * 0.08) * 3;
+        const onSnowDrift = Math.abs(z - 46) <= 11 + driftWave || z <= 19 + driftWave || z >= 73 - driftWave;
+        if (onSnowDrift) {
+          fillCol(g, x, hRoof + 1, hRoof + 2, z, 0xedf4fa);
+        }
       }
     }
   }
   stampHangingLantern(g, 24, 82, 82, 3.8, 4.2, warmLanternGlow, burnishedBrass);
   stampHangingLantern(g, 122, 82, 82, 3.8, 4.2, warmLanternGlow, burnishedBrass);
 
-  g.pruneFloatingVoxels({ policy: 'ground' });
+  g.pruneFloatingVoxels({ policy: "ground" });
   return finish(id, g, ctx);
 }
 
@@ -2872,9 +2976,10 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
     vs: 0.0625,
     span: [165, 167, 165],
     submergedMinY: -0.75,
+    clothParts: SOLSTICE_PAVILION_CLOTH_PARTS,
   },
 
-  // Group B: 5 Seasonal Prayer, Firework, Harvest & Solstice Props (`0.0070m - 0.0072m`)
+  // Group B: 5 Seasonal Prayer, Firework, Harvest & Solstice Props (`0.0070m - 0.0076m`)
   c8_fest_spring_pinwheel_prayer_rack: {
     build: buildSpringPinwheelPrayerRack,
     vs: 0.007,
@@ -2906,21 +3011,58 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
     build: buildSpringTeaTastingStall,
     vs: 0.017,
     span: [131, 128, 85],
+    clothParts: SPRING_TEA_CLOTH_PARTS,
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.765,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.7055, z: 0.2975, hx: 0.17, hz: 0.187 }),
+      ]),
+    },
   },
   c8_fest_spring_outing_swing: {
     build: buildSpringOutingSwing,
     vs: 0.018,
-    span: [131, 144, 73],
+    span: [131, 144, 67],
+    furnishingOverrides: {
+      role: "chair",
+      interactionType: "sit",
+      seatY: 0.486,
+      seatHeightMeters: 0.486,
+      socketZ: { contact: 0.62, approach: 0.92, exit: 1.12 },
+    },
   },
   c8_fest_spring_flower_basket_stall: {
     build: buildSpringFlowerBasketStall,
     vs: 0.017,
     span: [123, 123, 81],
+    clothParts: SPRING_FLOWER_CLOTH_PARTS,
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.714,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.816, z: 0.357, hx: 0.1615, hz: 0.1615 }),
+      ]),
+    },
   },
   c8_fest_summer_iced_fruit_stall: {
     build: buildSummerIcedFruitStall,
     vs: 0.017,
     span: [129, 124, 83],
+    clothParts: SUMMER_FRUIT_CLOTH_PARTS,
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.782,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.663, z: 0.3825, hx: 0.1955, hz: 0.153 }),
+      ]),
+    },
   },
   c8_fest_summer_juggling_stage: {
     build: buildSummerJugglingStage,
@@ -2931,6 +3073,15 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
     build: buildSummerMaskBazaarStall,
     vs: 0.017,
     span: [117, 130, 65],
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.714,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.204, z: 0.272, hx: 0.1275, hz: 0.1955 }),
+      ]),
+    },
   },
   c8_fest_summer_bonfire_dance_arena: {
     build: buildSummerBonfireDanceArena,
@@ -2941,16 +3092,43 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
     build: buildAutumnTastingBanquetTable,
     vs: 0.018,
     span: [151, 76, 75],
+    furnishingOverrides: {
+      role: "table",
+      interactionType: "trade",
+      surfaceTopY: 0.81,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.441, z: 0.234, hx: 0.126, hz: 0.099 }),
+      ]),
+    },
   },
   c8_fest_autumn_archery_hoop_stall: {
     build: buildAutumnArcheryHoopStall,
     vs: 0.018,
     span: [135, 113, 87],
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.738,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.072, z: 0.594, hx: 0.351, hz: 0.135 }),
+      ]),
+    },
   },
   c8_fest_autumn_new_cask_tapping_bar: {
     build: buildAutumnNewCaskTappingBar,
     vs: 0.017,
     span: [133, 109, 82],
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "trade",
+      surfaceTopY: 0.748,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.034, z: 0.4675, hx: 0.2125, hz: 0.1105 }),
+      ]),
+    },
   },
   c8_fest_autumn_strongman_bout_stage: {
     build: buildAutumnStrongmanBoutStage,
@@ -2961,6 +3139,15 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
     build: buildWinterHotPorridgeShed,
     vs: 0.018,
     span: [135, 123, 85],
+    furnishingOverrides: {
+      role: "counter",
+      interactionType: "craft",
+      surfaceTopY: 0.756,
+      supportsClutter: true,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.882, z: 0.009, hx: 0.117, hz: 0.162 }),
+      ]),
+    },
   },
   c8_fest_winter_pine_wreath_arch: {
     build: buildWinterPineWreathArch,
@@ -2981,13 +3168,28 @@ export const C8_SEASONAL_FESTIVALS_V3_SPECS = Object.freeze({
   },
 });
 
+function rebuildSocketWithZ(sock, socketZ) {
+  const shiftPos = (tf, z) =>
+    Object.freeze({
+      ...tf,
+      position: Object.freeze({ x: tf.position.x, y: tf.position.y, z }),
+    });
+  return Object.freeze({
+    ...sock,
+    approachLocal: shiftPos(sock.approachLocal, socketZ.approach),
+    contactLocal: shiftPos(sock.contactLocal, socketZ.contact),
+    exitLocal: shiftPos(sock.exitLocal, socketZ.exit),
+  });
+}
+
 export function upgradeSeasonalFestivalEntry(entry) {
   const cfg = C8_SEASONAL_FESTIVALS_V3_SPECS[entry.id];
   if (!cfg) return entry;
 
-  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const extraEntryProps = cfg.clothParts ? { clothParts: cfg.clothParts } : {};
+  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span, extraEntryProps);
 
-  if (typeof cfg.submergedMinY === 'number') {
+  if (typeof cfg.submergedMinY === "number") {
     const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
     const shiftedBounds = Object.freeze({
       min: Object.freeze({ x: -w / 2, y: cfg.submergedMinY, z: -d / 2 }),
@@ -3010,10 +3212,27 @@ export function upgradeSeasonalFestivalEntry(entry) {
     });
     return Object.freeze({
       ...upgraded,
+      ...extraEntryProps,
       allowSubmergedBelowZero: true,
       bounds: shiftedBounds,
       colliders: walkthroughColliders,
       buildingMeta: updatedBuildingMeta,
+    });
+  }
+
+  if (cfg.furnishingOverrides && upgraded.furnishingMeta) {
+    const { socketZ, ...metaRest } = cfg.furnishingOverrides;
+    const nextSockets = socketZ
+      ? Object.freeze(upgraded.furnishingMeta.interactionSockets.map((s) => rebuildSocketWithZ(s, socketZ)))
+      : upgraded.furnishingMeta.interactionSockets;
+    return Object.freeze({
+      ...upgraded,
+      ...extraEntryProps,
+      furnishingMeta: Object.freeze({
+        ...upgraded.furnishingMeta,
+        ...metaRest,
+        interactionSockets: nextSockets,
+      }),
     });
   }
 

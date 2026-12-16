@@ -202,6 +202,534 @@ const ABYSS_LANTERN_SHARK_ACTIONS = Object.freeze([
   'death',
 ]);
 
+/* ==========================================================================
+ * W12 CARBON-05 MOTION PROFILES & AVAILABLE ACTION REPERTOIRES (8 MONSTERS)
+ * ========================================================================== */
+
+const MAGMACORE_TORTOISE_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 0.76,
+  breathHz: 0.24,
+  lateral: 0.016,
+  breath: 0.012,
+  sway: 0.068,
+  counter: 0.044,
+  tailLag: 0.42,
+  crestLag: 0.18,
+  curiosity: 0.08,
+  windup: 0.78,
+  strike: 0.28,
+  recovery: 0.84,
+});
+
+const MAGMACORE_TORTOISE_ACTIONS = Object.freeze([
+  'backstep',
+  'graze',
+  'attack_bite',
+  'attack_charge',
+  'attack_stomp',
+  'attack_breath',
+  'attack_tail_sweep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const OBSIDIAN_BOAR_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.72,
+  breathHz: 0.46,
+  lateral: 0.02,
+  breath: 0.01,
+  sway: 0.064,
+  counter: 0.082,
+  tailLag: 0.54,
+  crestLag: 0.24,
+  curiosity: 0.14,
+  windup: 0.48,
+  strike: 0.19,
+  recovery: 0.54,
+});
+
+const OBSIDIAN_BOAR_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_bite',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MOSSBACK_BEAR_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.12,
+  breathHz: 0.34,
+  lateral: 0.022,
+  breath: 0.012,
+  sway: 0.086,
+  counter: 0.074,
+  tailLag: 0.36,
+  crestLag: 0.2,
+  curiosity: 0.14,
+  windup: 0.64,
+  strike: 0.24,
+  recovery: 0.7,
+});
+
+const MOSSBACK_BEAR_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_stomp',
+  'attack_charge',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const IRONSCALE_PANGOLIN_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.56,
+  breathHz: 0.42,
+  lateral: 0.024,
+  breath: 0.008,
+  sway: 0.072,
+  counter: 0.068,
+  tailLag: 0.86,
+  crestLag: 0.24,
+  curiosity: 0.18,
+  windup: 0.52,
+  strike: 0.2,
+  recovery: 0.58,
+});
+
+const IRONSCALE_PANGOLIN_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const JADESCALE_WATERBEAST_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.38,
+  breathHz: 0.38,
+  lateral: 0.026,
+  breath: 0.01,
+  sway: 0.094,
+  counter: 0.078,
+  tailLag: 0.92,
+  crestLag: 0.32,
+  curiosity: 0.16,
+  windup: 0.54,
+  strike: 0.21,
+  recovery: 0.6,
+});
+
+const JADESCALE_WATERBEAST_ACTIONS = Object.freeze([
+  'prowl',
+  'swim',
+  'dive',
+  'surface',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_breath',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MIRE_KING_CRAB_MOTION = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'guard',
+  strideHz: 1.24,
+  breathHz: 0.34,
+  lateral: 0.032,
+  breath: 0.008,
+  sway: 0.076,
+  counter: 0.058,
+  tailLag: 0.32,
+  crestLag: 0.22,
+  curiosity: 0.12,
+  windup: 0.58,
+  strike: 0.22,
+  recovery: 0.64,
+});
+
+const MIRE_KING_CRAB_ACTIONS = Object.freeze([
+  'prowl',
+  'swim',
+  'backstep',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_bite',
+  'attack_charge',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const PRISM_BEETLE_MOTION = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'forage',
+  strideHz: 1.68,
+  breathHz: 0.44,
+  lateral: 0.022,
+  breath: 0.007,
+  sway: 0.058,
+  counter: 0.052,
+  tailLag: 0.28,
+  crestLag: 0.2,
+  curiosity: 0.2,
+  windup: 0.46,
+  strike: 0.18,
+  recovery: 0.52,
+});
+
+const PRISM_BEETLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_bite',
+  'attack_pounce',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MIST_SCYTHE_MANTIS_MOTION = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'prowl',
+  strideHz: 2.04,
+  breathHz: 0.48,
+  lateral: 0.024,
+  breath: 0.006,
+  sway: 0.062,
+  counter: 0.066,
+  tailLag: 0.44,
+  crestLag: 0.3,
+  curiosity: 0.26,
+  windup: 0.34,
+  strike: 0.14,
+  recovery: 0.4,
+});
+
+const MIST_SCYTHE_MANTIS_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_bite',
+  'attack_wing_gust',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const ORAL_THROAT = paint('plaster', 0x36161a);
+const ORAL_PALATE = paint('plaster', 0x7c333a);
+const ORAL_TONGUE = paint('plaster', 0xc95e68);
+
+const SHADOW_STRIGIBEAR_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.08,
+  breathHz: 0.38,
+  lateral: 0.03,
+  breath: 0.012,
+  sway: 0.084,
+  counter: 0.082,
+  tailLag: 0.48,
+  crestLag: 0.28,
+  curiosity: 0.16,
+  windup: 0.48,
+  strike: 0.2,
+  recovery: 0.56,
+});
+
+const SHADOW_STRIGIBEAR_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const THUNDER_MANE_LION_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.82,
+  breathHz: 0.5,
+  lateral: 0.024,
+  breath: 0.01,
+  sway: 0.064,
+  counter: 0.112,
+  tailLag: 0.78,
+  crestLag: 0.34,
+  curiosity: 0.19,
+  windup: 0.34,
+  strike: 0.15,
+  recovery: 0.44,
+});
+
+const THUNDER_MANE_LION_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_charge',
+  'attack_breath',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const VENOMCREST_SALAMANDER_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 1.62,
+  breathHz: 0.54,
+  lateral: 0.028,
+  breath: 0.012,
+  sway: 0.138,
+  counter: 0.086,
+  tailLag: 0.86,
+  crestLag: 0.42,
+  curiosity: 0.15,
+  windup: 0.38,
+  strike: 0.16,
+  recovery: 0.46,
+});
+
+const VENOMCREST_SALAMANDER_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'swim',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_pounce',
+  'attack_breath',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const REDHORN_AUROCHS_MOTION = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 1.22,
+  breathHz: 0.36,
+  lateral: 0.028,
+  breath: 0.013,
+  sway: 0.072,
+  counter: 0.074,
+  tailLag: 0.52,
+  crestLag: 0.22,
+  curiosity: 0.11,
+  windup: 0.5,
+  strike: 0.2,
+  recovery: 0.58,
+});
+
+const REDHORN_AUROCHS_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_charge',
+  'attack_stomp',
+  'graze',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const THORN_SAND_SCORPION_MOTION = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'prowl',
+  strideHz: 1.64,
+  breathHz: 0.42,
+  lateral: 0.04,
+  breath: 0.006,
+  sway: 0.044,
+  counter: 0.056,
+  tailLag: 0.72,
+  crestLag: 0.28,
+  curiosity: 0.16,
+  windup: 0.36,
+  strike: 0.16,
+  recovery: 0.44,
+});
+
+const THORN_SAND_SCORPION_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_tail_sweep',
+  'attack_pounce',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SILVERSILK_SPIDER_MOTION = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  idle: 'forage',
+  strideHz: 1.9,
+  breathHz: 0.42,
+  lateral: 0.042,
+  breath: 0.005,
+  sway: 0.038,
+  counter: 0.05,
+  tailLag: 0.54,
+  crestLag: 0.25,
+  curiosity: 0.18,
+  windup: 0.34,
+  strike: 0.15,
+  recovery: 0.42,
+});
+
+const SILVERSILK_SPIDER_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const WHITEFUR_SNOW_APE_MOTION = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.24,
+  breathHz: 0.44,
+  lateral: 0.024,
+  breath: 0.011,
+  sway: 0.068,
+  counter: 0.11,
+  tailLag: 0.44,
+  crestLag: 0.3,
+  curiosity: 0.15,
+  windup: 0.48,
+  strike: 0.19,
+  recovery: 0.54,
+});
+
+const WHITEFUR_SNOW_APE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_charge',
+  'attack_pounce',
+  'attack_stomp',
+  'attack_breath',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SANDSTONE_BOA_MOTION = Object.freeze({
+  archetype: 'serpentine',
+  idle: 'coil',
+  strideHz: 1.18,
+  breathHz: 0.38,
+  lateral: 0.032,
+  breath: 0.008,
+  sway: 0.24,
+  counter: 0.072,
+  tailLag: 0.92,
+  crestLag: 0.36,
+  curiosity: 0.16,
+  windup: 0.36,
+  strike: 0.14,
+  recovery: 0.46,
+});
+
+const SANDSTONE_BOA_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_tail_sweep',
+  'attack_charge',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
 const GOLDHORN_SANDWYRM_MOTION = Object.freeze({
   archetype: 'serpentine',
   idle: 'coil',
@@ -928,6 +1456,10 @@ export function buildShadowStrigibear(id, ctx = {}) {
   const raptorBeak = paint('scale', 0xdba237);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.022,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? SHADOW_STRIGIBEAR_MOTION,
+      availableActions: ctx.availableActions ?? SHADOW_STRIGIBEAR_ACTIONS,
+    },
     hipY: 26,
     shY: 31,
     pelvisZ: -16,
@@ -954,9 +1486,18 @@ export function buildShadowStrigibear(id, ctx = {}) {
     accentCol: owlDisc,
     eyeCol: 0xffe047,
     onHead(wg, hy, hz, sz) {
-      // Strigiform facial feather disc & hooked golden owl-raptor tearing beak!
+      // Closed pharyngeal back-wall, upper raptor-beak palate, facial feather disc & hooked golden beak
+      wg.box(-4, hy - 5, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 1, ORAL_PALATE);
       wg.ellipsoid(0, hy + 1, hz + 8, 9.5, 8.5, 3.0, owlDisc);
       wg.sweep([[0, hy, sz - 3, 4.2, 4.2, 3.0], [0, hy - 5, sz + 3, 1.4, 2.2, 2.0]], raptorBeak);
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, throat seal, fleshy raptor tongue & lower beak rim
+      wg.ellipsoid(0, jy + 1, jz, 4.4, 2.4, 2.6, umberHide);
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.4, jz + 2, 1.8, 1.0, 2.0], [0, jy + 1.4, sz - 2, 1.2, 0.8, 1.8]], ORAL_TONGUE);
+      wg.box(-2, jy, sz - 3, 2, jy + 1, sz, raptorBeak);
     },
     onEar(wg, s, [ex, ey, ez]) {
       // Long swept owl plumicorn ear-tufts!
@@ -978,6 +1519,10 @@ export function buildThunderManeLion(id, ctx = {}) {
   const paleBelly = paint('fur', 0xc8d4e3);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.021,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? THUNDER_MANE_LION_MOTION,
+      availableActions: ctx.availableActions ?? THUNDER_MANE_LION_ACTIONS,
+    },
     hipY: 27,
     shY: 30,
     pelvisZ: -17,
@@ -1015,9 +1560,21 @@ export function buildThunderManeLion(id, ctx = {}) {
     onNeck(wg, ny, nz) {
       wg.ellipsoid(0, ny + 2, nz + 4, 13.5, 13.0, 7.5, C.thunderGold);
     },
-    onHead(wg, hy, _hz, sz) {
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal back-wall, upper feline palate & twin saber canines
+      wg.box(-4, hy - 5, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 2, ORAL_PALATE);
       for (const s of [-1, 1]) {
         wg.sweep([[s * 4.5, hy - 2, sz - 3, 2.0, 2.0, 2.0], [s * 5, hy - 11, sz - 2, 1.0, 1.0, 1.0]], C.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, throat seal, fleshy feline tongue & lower canines
+      wg.ellipsoid(0, jy + 1, jz, 4.6, 2.4, 2.8, paleBelly);
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.4, jz + 2, 2.0, 1.0, 2.2], [0, jy + 1.4, sz - 3, 1.4, 0.8, 2.0]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, C.boneIvory);
       }
     },
     onTail(wg, j, _p0, [x1, y1, z1]) {
@@ -1036,6 +1593,10 @@ export function buildMagmacoreTortoise(id, ctx = {}) {
   const slagBelly = paint('ashlar', 0x5c463c);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.024,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? MAGMACORE_TORTOISE_MOTION,
+      availableActions: ctx.availableActions ?? MAGMACORE_TORTOISE_ACTIONS,
+    },
     hipY: 19,
     shY: 20,
     pelvisZ: -15,
@@ -1077,6 +1638,20 @@ export function buildMagmacoreTortoise(id, ctx = {}) {
         wg.box(s * 14 - 4, 15, 23, s * 14 + 4, 24, 27, C.steelEdge);
       }
     },
+    onHead(wg, hy, hz, sz) {
+      wg.box(-4, hy - 5, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 1, ORAL_PALATE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 4, sz - 3, s * 3, hy - 3, sz - 2, C.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.5, jz + 2, 2.5, 1.0, 2.4], [0, jy + 1.5, sz - 3, 1.8, 0.9, 2.0]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 3, s * 3, jy + 2, sz - 2, C.boneIvory);
+      }
+    },
     onPelvis(wg) {
       wg.ellipsoid(0, 22, -14, 19, 11, 14, ironShell);
     },
@@ -1089,6 +1664,10 @@ export function buildObsidianBoar(id, ctx = {}) {
   const slagMud = paint('ashlar', 0x4f3d36);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.021,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? OBSIDIAN_BOAR_MOTION,
+      availableActions: ctx.availableActions ?? OBSIDIAN_BOAR_ACTIONS,
+    },
     hipY: 24,
     shY: 29,
     pelvisZ: -15,
@@ -1119,7 +1698,7 @@ export function buildObsidianBoar(id, ctx = {}) {
         wg.line([[0, 42, z + 1], [0, 52, z - 3]], C.magmaOrange, 1.0);
       }
     },
-    onHead(wg, hy, _hz, sz) {
+    onHead(wg, hy, hz, sz) {
       for (const s of [-1, 1]) {
         wg.sweep(
           [
@@ -1129,6 +1708,15 @@ export function buildObsidianBoar(id, ctx = {}) {
           ],
           C.boneIvory
         );
+      }
+      wg.box(-4, hy - 5, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 2, ORAL_PALATE);
+    },
+    onJaw(wg, jy, jz, sz) {
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.5, jz + 2, 2.4, 1.0, 2.5], [0, jy + 1.5, sz - 4, 1.7, 0.9, 2.0]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 5, s * 3, jy + 3, sz - 4, C.boneIvory);
       }
     },
   });
@@ -1140,6 +1728,10 @@ export function buildMossbackBear(id, ctx = {}) {
   const muzzleTan = paint('fur', 0x8f735b);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.023,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? MOSSBACK_BEAR_MOTION,
+      availableActions: ctx.availableActions ?? MOSSBACK_BEAR_ACTIONS,
+    },
     hipY: 27,
     shY: 32,
     pelvisZ: -16,
@@ -1171,6 +1763,21 @@ export function buildMossbackBear(id, ctx = {}) {
       wg.ellipsoid(0, 49, 9, 11.5, 3.5, 12.5, C.mossGreen);
       wg.ellipsoid(0, 28, 24, 8.5, 5.0, 3.0, C.snowWhite); // white crescent throat blaze
     },
+    onHead(wg, hy, hz, sz) {
+      wg.box(-4, hy - 6, hz + 2, 4, hy, hz + 6, ORAL_THROAT);
+      wg.box(-3, hy - 4, hz + 6, 3, hy - 3, sz - 2, ORAL_PALATE);
+      wg.box(-2, hy - 4, sz - 2, 2, hy - 4, sz - 2, C.boneIvory);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 5, sz - 4, s * 3, hy - 3, sz - 3, C.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.6, jz + 2, 2.6, 1.1, 2.6], [0, jy + 1.6, sz - 3, 1.9, 0.9, 2.2]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 3, jy + 3, sz - 3, C.boneIvory);
+      }
+    },
     onEar(wg, s, [ex, ey, ez]) {
       wg.ellipsoid(ex + s * 2, ey + 4, ez - 1, 3.6, 3.8, 2.4, valleyFur);
     },
@@ -1192,6 +1799,10 @@ export function buildVenomcrestSalamander(id, ctx = {}) {
 
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.02,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? VENOMCREST_SALAMANDER_MOTION,
+      availableActions: ctx.availableActions ?? VENOMCREST_SALAMANDER_ACTIONS,
+    },
     hipY: 16,
     shY: 18,
     pelvisZ: -17,
@@ -1221,6 +1832,23 @@ export function buildVenomcrestSalamander(id, ctx = {}) {
       // Distended glowing magenta-violet gular venom sac beneath throat!
       wg.ellipsoid(0, ny - 5, nz + 6, 7.2, 5.5, 7.5, poisonCrimson);
     },
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal back-wall, upper amphibian palate & twin venom fangs
+      wg.box(-4, hy - 4, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 2, ORAL_PALATE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 4, sz - 4, s * 4, hy - 2, sz - 2, C.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, throat seal, fleshy salamander tongue & lower venom teeth
+      wg.ellipsoid(0, jy + 1, jz, 4.4, 2.2, 2.6, sulfurBelly);
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.3, jz + 2, 2.0, 0.9, 2.0], [0, jy + 1.3, sz - 2, 1.5, 0.8, 1.8]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, C.boneIvory);
+      }
+    },
     onEar(wg, s, [ex, ey, ez]) {
       // Flared crimson-and-violet poison hood gill-frills (`ear_L` / `ear_R`)!
       wg.vane([ex, ey, ez], [ex + s * 18, ey + 13, ez - 7], [ex + s * 19, ey - 6, ez - 5], poisonCrimson, C.venomViolet, 1.05);
@@ -1237,6 +1865,10 @@ export function buildIronscalePangolin(id, ctx = {}) {
   const underPink = paint('fur', 0xb88b7a);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.02,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? IRONSCALE_PANGOLIN_MOTION,
+      availableActions: ctx.availableActions ?? IRONSCALE_PANGOLIN_ACTIONS,
+    },
     hipY: 20,
     shY: 20,
     pelvisZ: -16,
@@ -1266,6 +1898,14 @@ export function buildIronscalePangolin(id, ctx = {}) {
         wg.ellipsoid(0, 25, z, 15.2, 11.5, 2.5, z % 10 === 1 ? C.steelEdge : C.ironScale);
       }
     },
+    onHead(wg, hy, hz, sz) {
+      wg.box(-3, hy - 4, hz + 2, 3, hy, hz + 5, ORAL_THROAT);
+      wg.box(-2, hy - 3, hz + 5, 2, hy - 2, sz - 2, ORAL_PALATE);
+    },
+    onJaw(wg, jy, jz, sz) {
+      wg.box(-2, jy - 1, jz, 2, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.4, jz + 2, 1.5, 0.9, 2.2], [0, jy + 1.4, sz - 2, 1.1, 0.8, 2.0]], ORAL_TONGUE);
+    },
     onPelvis(wg) {
       for (const z of [-22, -16, -10]) {
         wg.ellipsoid(0, 23, z, 13.5, 10.2, 2.5, C.ironScale);
@@ -1287,6 +1927,10 @@ export function buildRedhornAurochs(id, ctx = {}) {
   const bullShag = paint('fur', 0x2e1c14);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.023,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? REDHORN_AUROCHS_MOTION,
+      availableActions: ctx.availableActions ?? REDHORN_AUROCHS_ACTIONS,
+    },
     hipY: 28,
     shY: 34,
     pelvisZ: -17,
@@ -1315,9 +1959,12 @@ export function buildRedhornAurochs(id, ctx = {}) {
       wg.ellipsoid(0, 46, 12, 12.5, 8.0, 11.5, bullShag);
       wg.ellipsoid(0, 51, 12, 8.5, 3.5, 8.5, C.graniteMid);
     },
-    onHead(wg, hy, hz) {
-      // Sweeping wide blood-crimson battle horns curving outward & forward!
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal back-wall, upper bovine palate, upper molar ridge & sweeping blood-crimson horns
+      wg.box(-5, hy - 6, hz + 2, 5, hy, hz + 6, ORAL_THROAT);
+      wg.box(-4, hy - 3, hz + 6, 4, hy - 2, sz - 2, ORAL_PALATE);
       for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 4, sz - 4, s * 4, hy - 2, sz - 2, C.boneIvory);
         wg.sweep(
           [
             [s * 7, hy + 5, hz + 4, 4.0, 4.0, 4.0],
@@ -1327,6 +1974,15 @@ export function buildRedhornAurochs(id, ctx = {}) {
           ],
           C.crimsonHorn
         );
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, throat seal, fleshy bovine tongue & lower incisors
+      wg.ellipsoid(0, jy + 1, jz, 5.2, 2.6, 3.0, bullShag);
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.4, jz + 2, 2.4, 1.1, 2.4], [0, jy + 1.4, sz - 3, 1.8, 0.9, 2.0]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, C.boneIvory);
       }
     },
     onFoot(wg, _s, _f, [kx, , az]) {
@@ -1342,6 +1998,10 @@ export function buildJadescaleWaterbeast(id, ctx = {}) {
   const creamBelly = paint('plaster', 0xdce8dc);
   return buildQuadrupedMonster(id, ctx, {
     vs: 0.021,
+    rigOpts: {
+      motionProfile: ctx.motionProfile ?? JADESCALE_WATERBEAST_MOTION,
+      availableActions: ctx.availableActions ?? JADESCALE_WATERBEAST_ACTIONS,
+    },
     hipY: 19,
     shY: 21,
     pelvisZ: -17,
@@ -1373,6 +2033,21 @@ export function buildJadescaleWaterbeast(id, ctx = {}) {
     },
     onNeck(wg, ny, nz) {
       wg.ellipsoid(0, ny + 1, nz + 4, 15.0, 13.5, 8.5, spongeMane);
+    },
+    onHead(wg, hy, hz, sz) {
+      wg.box(-4, hy - 5, hz + 2, 4, hy, hz + 5, ORAL_THROAT);
+      wg.box(-3, hy - 3, hz + 5, 3, hy - 2, sz - 2, ORAL_PALATE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 4, sz - 4, s * 3, hy - 3, sz - 3, C.boneIvory);
+        wg.set(s * 3, hy - 4, sz - 7, C.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      wg.box(-3, jy - 1, jz, 3, jy + 1, jz + 3, ORAL_THROAT);
+      wg.sweep([[0, jy + 1.5, jz + 2, 2.4, 1.0, 2.5], [0, jy + 1.5, sz - 3, 1.7, 0.9, 2.0]], ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 3, jy + 3, sz - 3, C.boneIvory);
+      }
     },
     onEar(wg, s, [ex, ey, ez]) {
       wg.vane([ex, ey, ez], [ex + s * 11, ey + 6, ez - 8], [ex + s * 10, ey - 4, ez - 7], spongeMane, jadeScale, 1.0);
@@ -1972,7 +2647,10 @@ export function buildMireKingCrab(id, ctx = {}) {
   const mudCrust = paint('ashlar', 0x3d3129);
   const crabCoral = paint('scale', 0xb85233);
   const bellyChitin = paint('plaster', 0xc9b497);
-  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx, null, {
+    motionProfile: ctx.motionProfile ?? MIRE_KING_CRAB_MOTION,
+    availableActions: ctx.availableActions ?? MIRE_KING_CRAB_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 16, -9], [-20, 20, 8, 28, -24, 6], (wg) => {
     wg.ellipsoid(0, 16, -9, 16, 6.5, 13, bellyChitin);
@@ -1992,11 +2670,15 @@ export function buildMireKingCrab(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 20, 15], [-12, 12, 13, 30, 11, 24], (wg) => {
     wg.ellipsoid(0, 20, 17, 8.5, 5.0, 4.5, crabCoral);
+    wg.box(-4, 16, 14, 4, 20, 17, ORAL_THROAT);
+    wg.box(-3, 17, 17, 3, 18, 20, ORAL_PALATE);
   });
 
   wBone('jaw', 'head', [0, 16, 17], [-9, 9, 11, 21, 13, 24], (wg) => {
+    wg.box(-3, 15, 15, 3, 17, 18, ORAL_THROAT);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 3.2, 15.5, 18.5, 2.8, 2.2, 3.0, bellyChitin);
+      wg.box(s * 2, 16, 19, s * 2, 17, 21, C.boneIvory);
     }
     wg.ellipsoid(0, 16, 20, 3.5, 1.8, 1.8, C.frostIce); // bubbling mire foam
   });
@@ -2068,7 +2750,10 @@ export function buildPrismBeetle(id, ctx = {}) {
     if (band === 1) return prismEmerald(x, y, z);
     return prismViolet(x, y, z);
   };
-  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx, null, {
+    motionProfile: ctx.motionProfile ?? PRISM_BEETLE_MOTION,
+    availableActions: ctx.availableActions ?? PRISM_BEETLE_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 17, -10], [-20, 20, 7, 34, -29, 8], (wg) => {
     // Faceted iridescent prism elytra carapace (`prism_elytra_carapace`)
@@ -2096,9 +2781,13 @@ export function buildPrismBeetle(id, ctx = {}) {
     for (const s of [-1, 1]) {
       wg.sweep([[0, 26, 34, 2.2, 2.2, 2.2], [s * 8, 37, 40, 1.2, 1.2, 1.2]], C.thunderCyan);
     }
+    wg.box(-3, 12, 18, 3, 16, 21, ORAL_THROAT);
+    wg.box(-2, 14, 21, 2, 15, 25, ORAL_PALATE);
   });
 
   wBone('jaw', 'head', [0, 13, 22], [-9, 9, 9, 18, 18, 30], (wg) => {
+    wg.box(-3, 12, 20, 3, 14, 23, ORAL_THROAT);
+    wg.ellipsoid(0, 13.5, 24, 2.0, 0.9, 2.4, ORAL_TONGUE);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 4, 13, 23, 2.0, 1.8, 2.0], [s * 2, 12, 28, 1.0, 1.0, 1.0]], C.goldMetal);
     }
@@ -2143,7 +2832,10 @@ export function buildThornSandScorpion(id, ctx = {}) {
   const duneChitin = paint('scale', 0xc99649);
   const darkBronze = paint('scale', 0x593c1e);
   const sandBelly = paint('plaster', 0xe3cba1);
-  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx, null, {
+    motionProfile: ctx.motionProfile ?? THORN_SAND_SCORPION_MOTION,
+    availableActions: ctx.availableActions ?? THORN_SAND_SCORPION_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 13, -10], [-17, 17, 6, 24, -25, 4], (wg) => {
     wg.ellipsoid(0, 13, -10, 12.5, 6.0, 13.5, (x, y, z) => (y < 11 ? sandBelly(x, y, z) : duneChitin(x, y, z)));
@@ -2160,6 +2852,9 @@ export function buildThornSandScorpion(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 15, 16], [-10, 10, 10, 22, 12, 24], (wg) => {
     wg.ellipsoid(0, 15, 18, 7.5, 4.5, 4.5, darkBronze);
+    // Closed pharyngeal oral back-wall & upper labrum palate
+    wg.box(-3, 12, 15, 3, 16, 18, ORAL_THROAT);
+    wg.box(-2, 13, 18, 2, 14, 21, ORAL_PALATE);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 2.5, 18, 18, 1.5, 1.5, 1.5, C.venomLime);
       wg.ellipsoid(s * 5.5, 16, 20, 1.3, 1.3, 1.3, C.venomLime);
@@ -2167,8 +2862,13 @@ export function buildThornSandScorpion(id, ctx = {}) {
   });
 
   wBone('jaw', 'head', [0, 12, 18], [-7, 7, 8, 17, 14, 25], (wg) => {
+    // Overlapping cheliceral hinge, throat seal, oral tongue lobe & twin pincer chelicerae
+    wg.ellipsoid(0, 13, 18, 3.4, 2.0, 2.2, darkBronze);
+    wg.box(-2, 11, 16, 2, 13, 19, ORAL_THROAT);
+    wg.box(-2, 12, 19, 2, 13, 21, ORAL_TONGUE);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 2.5, 12, 18, 1.8, 1.8, 1.8], [s * 2, 11, 23, 1.0, 1.0, 1.0]], C.clawDark);
+      wg.box(s * 2, 11, 22, s * 2, 12, 23, C.boneIvory);
     }
   });
 
@@ -2232,7 +2932,10 @@ export function buildMistScytheMantis(id, ctx = {}) {
   const mistJade = paint('glaze', 0x5eb88a);
   const deadBough = paint('timber', 0x594636);
   const mistVeil = paint('glaze', 0xb6ebd8);
-  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx, null, {
+    motionProfile: ctx.motionProfile ?? MIST_SCYTHE_MANTIS_MOTION,
+    availableActions: ctx.availableActions ?? MIST_SCYTHE_MANTIS_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 19, -8], [-13, 13, 10, 29, -24, 6], (wg) => {
     wg.ellipsoid(0, 19, -9, 8.5, 7.0, 14, (x, y, z) => (y > 21 ? mistJade(x, y, z) : deadBough(x, y, z)));
@@ -2255,6 +2958,8 @@ export function buildMistScytheMantis(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 41, 15], [-10, 10, 35, 48, 11, 24], (wg) => {
     wg.ellipsoid(0, 42, 17, 5.5, 4.5, 3.8, mistJade);
+    wg.box(-3, 38, 14, 3, 41, 17, ORAL_THROAT);
+    wg.box(-2, 39, 17, 2, 40, 19, ORAL_PALATE);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.5, 43, 18, 2.6, 3.0, 2.6, 0x9ef048); // bulging compound eyes
     }
@@ -2262,6 +2967,10 @@ export function buildMistScytheMantis(id, ctx = {}) {
 
   wBone('jaw', 'head', [0, 38, 17], [-6, 6, 33, 42, 13, 23], (wg) => {
     wg.ellipsoid(0, 37.5, 18, 3.0, 2.2, 2.2, deadBough);
+    wg.box(-2, 37, 15, 2, 39, 18, ORAL_THROAT);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 37, 19, s * 2, 38, 20, C.boneIvory);
+    }
   });
 
   for (const s of [-1, 1]) {
@@ -2311,7 +3020,10 @@ export function buildSilversilkSpider(id, ctx = {}) {
   const indigoBand = paint('glaze', 0x4b5985);
   const spiderAbdomen = (x, y, z) =>
     y > 23 && Math.abs(Math.abs(x) - Math.abs(z + 13) * 0.7) < 2.2 ? silverSilk(x, y, z) : caveSlate(x, y, z);
-  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'arachnid', ctx, null, {
+    motionProfile: ctx.motionProfile ?? SILVERSILK_SPIDER_MOTION,
+    availableActions: ctx.availableActions ?? SILVERSILK_SPIDER_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 20, -13], [-18, 18, 8, 36, -30, 5], (wg) => {
     wg.ellipsoid(0, 21, -13, 13.5, 11.5, 15.5, spiderAbdomen);
@@ -2332,6 +3044,9 @@ export function buildSilversilkSpider(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 17, 17], [-9, 9, 11, 25, 13, 25], (wg) => {
     wg.ellipsoid(0, 17, 19, 6.5, 5.0, 4.5, indigoBand);
+    // Closed pharyngeal oral back-wall & upper labrum palate
+    wg.box(-3, 13, 16, 3, 17, 19, ORAL_THROAT);
+    wg.box(-2, 14, 19, 2, 15, 22, ORAL_PALATE);
     // Cluster of 6 glowing cyan cavern eyes
     for (const [ex, ey] of [[-3, 19], [-1.2, 20], [1.2, 20], [3, 19], [-2.5, 17], [2.5, 17]]) {
       wg.set(Math.round(ex), ey, 23, C.thunderCyan);
@@ -2339,7 +3054,10 @@ export function buildSilversilkSpider(id, ctx = {}) {
   });
 
   wBone('jaw', 'head', [0, 14, 19], [-8, 8, 6, 18, 15, 27], (wg) => {
-    // Dripping venom chelicerae (`venom_chelicerae`)
+    // Overlapping cheliceral hinge, throat seal, oral hypopharynx & dripping venom chelicerae
+    wg.ellipsoid(0, 15, 19, 3.6, 2.0, 2.2, indigoBand);
+    wg.box(-2, 13, 17, 2, 15, 20, ORAL_THROAT);
+    wg.box(-2, 13, 20, 2, 14, 22, ORAL_TONGUE);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 2.8, 14, 20, 2.2, 2.2, 2.2], [s * 2.2, 8, 23, 1.0, 1.0, 1.0]], C.venomViolet);
     }
@@ -2525,7 +3243,10 @@ export function buildWhitefurSnowApe(id, ctx = {}) {
   const vs = 0.023;
   const glacierSkin = paint('scale', 0x3b4d63);
   const silverShag = paint('fur', 0xc9d7e6);
-  const { wBone, complete } = createWorldRig(id, vs, 'biped', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'biped', ctx, null, {
+    motionProfile: ctx.motionProfile ?? WHITEFUR_SNOW_APE_MOTION,
+    availableActions: ctx.availableActions ?? WHITEFUR_SNOW_APE_ACTIONS,
+  });
 
   wBone('pelvis', 'root', [0, 25, -3], [-16, 16, 15, 36, -15, 9], (wg) => {
     wg.ellipsoid(0, 25, -3, 12.5, 8.5, 9.5, C.snowWhite);
@@ -2557,14 +3278,21 @@ export function buildWhitefurSnowApe(id, ctx = {}) {
   wBone('head', 'neck_0', [0, 54, 8], [-13, 13, 47, 65, 0, 22], (wg) => {
     wg.ellipsoid(0, 55, 10, 8.5, 7.5, 8.0, C.snowWhite);
     wg.ellipsoid(0, 54, 15, 6.5, 5.0, 4.5, glacierSkin);
+    // Closed pharyngeal back-wall, upper primate palate & upper canines
+    wg.box(-4, 49, 10, 4, 53, 13, ORAL_THROAT);
+    wg.box(-3, 51, 13, 3, 52, 17, ORAL_PALATE);
     for (const s of [-1, 1]) {
+      wg.box(s * 3, 50, 16, s * 3, 52, 17, C.boneIvory);
       wg.ellipsoid(s * 3.5, 57, 17, 1.6, 1.6, 1.6, C.thunderCyan);
       wg.sweep([[s * 7, 53, 11, 3.2, 3.2, 3.0], [s * 11, 49, 13, 1.5, 1.5, 1.5]], C.snowWhite); // snowy cheek beard
     }
   });
 
   wBone('jaw', 'head', [0, 49, 11], [-9, 9, 41, 54, 6, 22], (wg) => {
+    // Overlapping mandibular hinge, throat seal, fleshy primate tongue, lower fangs & frost chin icicle
     wg.ellipsoid(0, 48.5, 14, 5.5, 3.2, 5.0, glacierSkin);
+    wg.box(-3, 48, 10, 3, 50, 13, ORAL_THROAT);
+    wg.box(-2, 50, 12, 2, 51, 16, ORAL_TONGUE);
     for (const s of [-1, 1]) {
       wg.line([[s * 3, 50, 17], [s * 3, 53, 17]], C.boneIvory, 1.1);
     }
@@ -2959,7 +3687,10 @@ export function buildSandstoneBoa(id, ctx = {}) {
   const rattleBone = paint('plaster', 0xded0ae);
   const boaPattern = (x, y, z) =>
     (Math.abs(Math.floor(x / 4)) + Math.abs(Math.floor((y + z) / 5))) % 3 === 0 ? canyonDiamond(x, y, z) : sandstoneScale(x, y, z);
-  const { wBone, complete } = createWorldRig(id, vs, 'serpentine_aquatic', ctx);
+  const { wBone, complete } = createWorldRig(id, vs, 'serpentine_aquatic', ctx, null, {
+    motionProfile: ctx.motionProfile ?? SANDSTONE_BOA_MOTION,
+    availableActions: ctx.availableActions ?? SANDSTONE_BOA_ACTIONS,
+  });
 
   // Heavy grounded S-coil loop (`pelvis`) anchoring the raised canyon-viper strike column
   wBone('pelvis', 'root', [0, 7, -4], [-20, 20, 0, 16, -22, 14], (wg) => {
@@ -3001,13 +3732,20 @@ export function buildSandstoneBoa(id, ctx = {}) {
   wBone('head', 'neck_0', [0, 41, 17], [-11, 11, 36, 48, 13, 32], (wg) => {
     wg.ellipsoid(0, 42, 21, 6.8, 4.5, 6.5, canyonDiamond);
     wg.sweep([[0, 42, 23, 5.5, 3.8, 4.0], [0, 41, 29, 3.8, 2.8, 3.0]], sandstoneScale);
+    // Closed pharyngeal back-wall, upper viper palate & upper fang sockets
+    wg.box(-3, 38, 17, 3, 41, 20, ORAL_THROAT);
+    wg.box(-2, 39, 20, 2, 40, 27, ORAL_PALATE);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.2, 43, 23, 1.6, 1.6, 1.8, C.magmaGold);
+      wg.box(s * 3, 38, 26, s * 3, 40, 27, C.boneIvory);
     }
   });
 
   wBone('jaw', 'head', [0, 38, 19], [-8, 8, 31, 42, 15, 31], (wg) => {
+    // Overlapping mandibular hinge, throat seal, muscular viper tongue & twin fangs
     wg.sweep([[0, 38, 19, 4.8, 2.4, 3.5], [0, 37, 27, 3.2, 1.8, 2.8]], rattleBone);
+    wg.box(-3, 37, 17, 3, 39, 20, ORAL_THROAT);
+    wg.sweep([[0, 38.5, 20, 1.4, 0.8, 2.0], [0, 38.5, 26, 0.9, 0.7, 1.8]], ORAL_TONGUE);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 2.8, 40, 26, 1.3, 1.3, 1.3], [s * 2.8, 35, 27, 0.8, 0.8, 0.8]], C.boneIvory);
     }
@@ -3155,13 +3893,47 @@ export const PART2_MH_MONSTER_V3_SPECS = Object.freeze({
     motionProfile: REDSCALE_WYVERN_MOTION,
     availableActions: REDSCALE_WYVERN_ACTIONS,
   },
-  c6_mhe_mire_king_crab: { vs: 0.022, span: [71, 42, 63], build: buildMireKingCrab },
-  c6_mhe_prism_beetle: { vs: 0.016, span: [63, 38, 69], build: buildPrismBeetle },
-  c6_mhe_shadow_strigibear: { vs: 0.022, span: [43, 56, 101], build: buildShadowStrigibear },
-  c6_mhe_thunder_mane_lion: { vs: 0.021, span: [43, 57, 128], build: buildThunderManeLion },
-  c6_mhe_magmacore_tortoise: { vs: 0.024, span: [51, 54, 105], build: buildMagmacoreTortoise },
-  c6_mhe_thorn_sand_scorpion: { vs: 0.021, span: [61, 47, 71], build: buildThornSandScorpion },
-  c6_mhe_mist_scythe_mantis: { vs: 0.019, span: [53, 53, 72], build: buildMistScytheMantis },
+  c6_mhe_mire_king_crab: {
+    vs: 0.022, span: [71, 42, 63], build: buildMireKingCrab,
+    motionProfile: MIRE_KING_CRAB_MOTION,
+    availableActions: MIRE_KING_CRAB_ACTIONS,
+  },
+  c6_mhe_prism_beetle: {
+    vs: 0.016, span: [63, 38, 69], build: buildPrismBeetle,
+    motionProfile: PRISM_BEETLE_MOTION,
+    availableActions: PRISM_BEETLE_ACTIONS,
+  },
+  c6_mhe_shadow_strigibear: {
+    vs: 0.022,
+    span: [43, 56, 101],
+    build: buildShadowStrigibear,
+    motionProfile: SHADOW_STRIGIBEAR_MOTION,
+    availableActions: SHADOW_STRIGIBEAR_ACTIONS,
+  },
+  c6_mhe_thunder_mane_lion: {
+    vs: 0.021,
+    span: [43, 57, 128],
+    build: buildThunderManeLion,
+    motionProfile: THUNDER_MANE_LION_MOTION,
+    availableActions: THUNDER_MANE_LION_ACTIONS,
+  },
+  c6_mhe_magmacore_tortoise: {
+    vs: 0.024, span: [51, 54, 105], build: buildMagmacoreTortoise,
+    motionProfile: MAGMACORE_TORTOISE_MOTION,
+    availableActions: MAGMACORE_TORTOISE_ACTIONS,
+  },
+  c6_mhe_thorn_sand_scorpion: {
+    vs: 0.021,
+    span: [61, 47, 71],
+    build: buildThornSandScorpion,
+    motionProfile: THORN_SAND_SCORPION_MOTION,
+    availableActions: THORN_SAND_SCORPION_ACTIONS,
+  },
+  c6_mhe_mist_scythe_mantis: {
+    vs: 0.019, span: [53, 53, 72], build: buildMistScytheMantis,
+    motionProfile: MIST_SCYTHE_MANTIS_MOTION,
+    availableActions: MIST_SCYTHE_MANTIS_ACTIONS,
+  },
   c6_mhe_gale_crest_hawk: {
     vs: 0.021,
     span: [131, 58, 70],
@@ -3169,10 +3941,30 @@ export const PART2_MH_MONSTER_V3_SPECS = Object.freeze({
     motionProfile: GALE_CREST_HAWK_MOTION,
     availableActions: GALE_CREST_HAWK_ACTIONS,
   },
-  c6_mhe_obsidian_boar: { vs: 0.021, span: [31, 56, 110], build: buildObsidianBoar },
-  c6_mhe_silversilk_spider: { vs: 0.02, span: [63, 34, 66], build: buildSilversilkSpider },
-  c6_mhe_mossback_bear: { vs: 0.023, span: [43, 53, 99], build: buildMossbackBear },
-  c6_mhe_venomcrest_salamander: { vs: 0.02, span: [55, 41, 128], build: buildVenomcrestSalamander },
+  c6_mhe_obsidian_boar: {
+    vs: 0.021, span: [31, 56, 110], build: buildObsidianBoar,
+    motionProfile: OBSIDIAN_BOAR_MOTION,
+    availableActions: OBSIDIAN_BOAR_ACTIONS,
+  },
+  c6_mhe_silversilk_spider: {
+    vs: 0.02,
+    span: [63, 34, 66],
+    build: buildSilversilkSpider,
+    motionProfile: SILVERSILK_SPIDER_MOTION,
+    availableActions: SILVERSILK_SPIDER_ACTIONS,
+  },
+  c6_mhe_mossback_bear: {
+    vs: 0.023, span: [43, 53, 99], build: buildMossbackBear,
+    motionProfile: MOSSBACK_BEAR_MOTION,
+    availableActions: MOSSBACK_BEAR_ACTIONS,
+  },
+  c6_mhe_venomcrest_salamander: {
+    vs: 0.02,
+    span: [55, 41, 128],
+    build: buildVenomcrestSalamander,
+    motionProfile: VENOMCREST_SALAMANDER_MOTION,
+    availableActions: VENOMCREST_SALAMANDER_ACTIONS,
+  },
   c6_mhe_goldhorn_sandwyrm: {
     vs: 0.023,
     span: [47, 44, 128],
@@ -3187,8 +3979,18 @@ export const PART2_MH_MONSTER_V3_SPECS = Object.freeze({
     motionProfile: ABYSS_LANTERN_SHARK_MOTION,
     availableActions: ABYSS_LANTERN_SHARK_ACTIONS,
   },
-  c6_mhe_whitefur_snow_ape: { vs: 0.023, span: [63, 66, 42], build: buildWhitefurSnowApe },
-  c6_mhe_ironscale_pangolin: { vs: 0.02, span: [31, 37, 126], build: buildIronscalePangolin },
+  c6_mhe_whitefur_snow_ape: {
+    vs: 0.023,
+    span: [63, 66, 42],
+    build: buildWhitefurSnowApe,
+    motionProfile: WHITEFUR_SNOW_APE_MOTION,
+    availableActions: WHITEFUR_SNOW_APE_ACTIONS,
+  },
+  c6_mhe_ironscale_pangolin: {
+    vs: 0.02, span: [31, 37, 126], build: buildIronscalePangolin,
+    motionProfile: IRONSCALE_PANGOLIN_MOTION,
+    availableActions: IRONSCALE_PANGOLIN_ACTIONS,
+  },
   c6_mhe_gloomglow_medusa: {
     vs: 0.015,
     span: [41, 51, 41],
@@ -3196,7 +3998,13 @@ export const PART2_MH_MONSTER_V3_SPECS = Object.freeze({
     motionProfile: GLOOMGLOW_MEDUSA_MOTION,
     availableActions: GLOOMGLOW_MEDUSA_ACTIONS,
   },
-  c6_mhe_redhorn_aurochs: { vs: 0.023, span: [51, 55, 116], build: buildRedhornAurochs },
+  c6_mhe_redhorn_aurochs: {
+    vs: 0.023,
+    span: [51, 55, 116],
+    build: buildRedhornAurochs,
+    motionProfile: REDHORN_AUROCHS_MOTION,
+    availableActions: REDHORN_AUROCHS_ACTIONS,
+  },
   c6_mhe_greywing_stonebeast: {
     vs: 0.024,
     span: [171, 96, 182],
@@ -3204,8 +4012,18 @@ export const PART2_MH_MONSTER_V3_SPECS = Object.freeze({
     motionProfile: GREYWING_STONEBEAST_MOTION,
     availableActions: GREYWING_STONEBEAST_ACTIONS,
   },
-  c6_mhe_sandstone_boa: { vs: 0.02, span: [39, 46, 72], build: buildSandstoneBoa },
-  c6_mhe_jadescale_waterbeast: { vs: 0.021, span: [39, 43, 127], build: buildJadescaleWaterbeast },
+  c6_mhe_sandstone_boa: {
+    vs: 0.02,
+    span: [39, 46, 72],
+    build: buildSandstoneBoa,
+    motionProfile: SANDSTONE_BOA_MOTION,
+    availableActions: SANDSTONE_BOA_ACTIONS,
+  },
+  c6_mhe_jadescale_waterbeast: {
+    vs: 0.021, span: [39, 43, 127], build: buildJadescaleWaterbeast,
+    motionProfile: JADESCALE_WATERBEAST_MOTION,
+    availableActions: JADESCALE_WATERBEAST_ACTIONS,
+  },
 });
 
 export function upgradeMhEcologyPart2Entry(entry) {

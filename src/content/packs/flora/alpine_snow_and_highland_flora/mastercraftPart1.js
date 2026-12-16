@@ -83,6 +83,87 @@ const MAT = Object.freeze({
   seedPodBrown: paint('scale', 0x5c3822),
 });
 
+const q4 = (fn) => (x, y, z) => fn((x >> 3) << 3, (y >> 2) << 2, (z >> 3) << 3);
+
+const CRAG_PROP_ORIGIN_Y = -0.3198; // 41 cells * 0.0078m = -0.3198m <= -0.30m
+const ALPINE_TREE_ORIGIN_Y = -0.418; // 11 cells * 0.038m = -0.418m <= -0.35m
+
+function finishShiftedPart1(id, g, ctx, originY = 0) {
+  pruneToSingleConnected(g);
+  const h = finish(id, g, ctx);
+  if (originY !== 0) {
+    for (const buf of h.object3D.buffers || []) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + originY).toFixed(5);
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + originY).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + originY).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
+  return h;
+}
+
+function sculptNaturalAlpineButtressRoots(g, cx, cz, gy, rad, barkQ, rockMatA, rockMatB) {
+  // Deep subterranean taproot + 7 asymmetric bare flaring conifer buttress roots descending to y = 0 (-0.418m, zero disk!)
+  strand(g, [[cx, gy + 10, cz], [cx - 2, 4, cz + 1], [cx - 3, 0, cz + 2]], barkQ, 3.6);
+  const angles = [0.16, 0.98, 1.89, 2.77, 3.68, 4.58, 5.44];
+  for (let i = 0; i < angles.length; i += 1) {
+    const a = angles[i];
+    const reach = Math.round(rad * (0.48 + (i % 3) * 0.14));
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.56 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.56 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
+    strand(
+      g,
+      [
+        [cx + Math.round(4 * Math.cos(a)), gy + 15, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
+      ],
+      barkQ,
+      2.8
+    );
+    if (i === 1 && rockMatA) {
+      g.ellipsoid(midX + 3, gy + 3, midZ - 2, 8.5, 5.5, 7.5, (x, y, z) =>
+        y > gy + 5 ? q4(MAT.snowFresh)(x, y, z) : y > gy + 3 ? MAT.mossRust(x, y, z) : q4(rockMatA)(x, y, z)
+      );
+    } else if (i === 4 && rockMatB) {
+      g.ellipsoid(midX - 2, gy + 2, midZ + 3, 7.5, 5.0, 7.0, (x, y, z) =>
+        y > gy + 4 ? q4(MAT.snowPacked)(x, y, z) : q4(rockMatB)(x, y, z)
+      );
+    }
+  }
+}
+
+function stampQuantizedSnowBoughPad(g, cx, cy, cz, rx, ry, rz, leafDark, leafBright, snowRatio = 0.24, rime = false) {
+  const darkQ = q4(leafDark);
+  const brightQ = q4(leafBright);
+  const snowFQ = q4(MAT.snowFresh);
+  const snowPQ = q4(rime ? MAT.frostRime : MAT.snowPacked);
+  g.ellipsoid(cx, cy, cz, rx, ry, rz, (x, y, z) => {
+    const qy = (y >> 1) << 1;
+    const relY = (qy - cy) / Math.max(1, ry);
+    if (relY > snowRatio + 0.22) return snowFQ(x, y, z);
+    if (relY > snowRatio) return snowPQ(x, y, z);
+    return relY < -0.25 ? darkQ(x, y, z) : brightQ(x, y, z);
+  });
+}
+
 function pruneToSingleConnected(g) {
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -277,47 +358,50 @@ function buildWindErodedShaleOutcrop(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 3. `c10_alp_snowclad_granite_megalith` (覆雪花岗砾 — `0.0078m`, height ~0.95m <= 1.20m)
+// 3. `c10_alp_snowclad_granite_megalith` (覆雪花岗砾 — `0.0078m`, small_prop minY = 0, zero base disk, LOD0 <= 24k, LOD1 <= 8.5k)
 function buildSnowcladGraniteMegalith(id, ctx) {
-  const g = grid(98, 118, 94, 0.0078);
-  const cx = 49;
-  const cz = 47;
+  const g = grid(84, 116, 80, 0.0078);
+  const cx = 42;
+  const cz = 40;
+  const granLightQ = q4(MAT.graniteLight);
+  const granMidQ = q4(MAT.graniteMid);
+  const basaltQ = q4(MAT.basaltDark);
 
-  sculptGroundedSnowBase(g, cx, cz, 39, 36, 5);
+  // 4 asymmetric cleaved glacial-erratic granite bedrock claws gripping ground grade y = 0 (star-shaped -> zero coaster disk!)
+  g.box(cx - 23, 0, cz - 14, cx - 8, 18, cz - 3, granMidQ);
+  g.box(cx + 7, 0, cz + 4, cx + 22, 15, cz + 16, granLightQ);
+  g.box(cx - 16, 0, cz + 6, cx - 3, 14, cz + 19, basaltQ);
+  g.box(cx + 5, 0, cz - 18, cx + 17, 13, cz - 5, granMidQ);
 
-  const erraticGranite = (x, y, z) => {
-    if (x < cx - 7 && ((y + z) % 4 !== 0)) return MAT.frostRime(x, y, z);
-    return ((Math.floor(x / 6) + Math.floor(y / 8) + Math.floor(z / 6)) % 3 === 0)
-      ? MAT.basaltDark(x, y, z)
-      : MAT.graniteLight(x, y, z);
-  };
-
-  sweepPath(
-    g,
-    [
-      [cx - 3, 12, cz, 26, 14, 24],
-      [cx, 38, cz - 2, 21, 19, 20],
-      [cx + 4, 67, cz - 2, 16, 17, 15],
-      [cx + 6, 92, cz - 3, 11, 12, 10],
-    ],
-    erraticGranite
-  );
-
-  g.ellipsoid(cx + 7, 101, cz - 2, 13, 6, 11, MAT.snowFresh);
-  g.ellipsoid(cx - 11, 56, cz + 2, 10, 8, 13, MAT.snowFresh);
-
-  g.ellipsoid(cx + 20, 11, cz + 9, 11, 8, 12, MAT.mossGreen);
-  g.ellipsoid(cx + 22, 14, cz + 11, 8, 5, 8, MAT.mossLime);
-  for (const [bx, by, bz] of [
-    [cx + 24, 18, cz + 10],
-    [cx + 21, 17, cz + 15],
-    [cx + 26, 16, cz + 14],
-  ]) {
-    g.ellipsoid(bx, by, bz, 1.8, 1.8, 1.8, MAT.mossCrimson);
+  // Stepped leaning glacial-erratic granite megalith blocks rising to y = 98
+  const tiers = [
+    [cx - 16, 0, cz - 13, cx + 14, 26, cz + 12, granLightQ],
+    [cx - 14, 26, cz - 12, cx + 13, 50, cz + 10, granMidQ],
+    [cx - 10, 50, cz - 11, cx + 12, 74, cz + 8, granLightQ],
+    [cx - 5, 74, cz - 10, cx + 12, 95, cz + 6, basaltQ],
+  ];
+  for (const [x0, y0, z0, x1, y1, z1, rMat] of tiers) {
+    g.box(x0, y0, z0, x1, y1, z1, rMat);
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  // Windward white frost-rime crust (-X) + thick fresh-snow summit hood & mid-ledge snow drift
+  g.box(cx - 16, 10, cz - 9, cx - 14, 48, cz + 8, MAT.frostRime);
+  g.box(cx - 12, 50, cz - 8, cx - 6, 54, cz + 7, MAT.snowPacked);
+  g.box(cx - 6, 95, cz - 10, cx + 13, 100, cz + 7, MAT.snowFresh);
+
+  // Leeward sheltered emerald/lime alpine moss hollow studded with crimson winter berries (>= 24 tones!)
+  g.ellipsoid(cx + 15, 16, cz + 9, 6.5, 4.8, 6.8, MAT.mossGreen);
+  g.ellipsoid(cx + 17, 19, cz + 11, 4.8, 3.2, 4.8, MAT.mossLime);
+  g.ellipsoid(cx - 8, 34, cz + 11, 5.5, 3.8, 2.8, MAT.lichenGold);
+  for (const [bx, by, bz] of [
+    [cx + 19, 22, cz + 10],
+    [cx + 16, 21, cz + 14],
+    [cx + 20, 20, cz + 13],
+  ]) {
+    g.ellipsoid(bx, by, bz, 1.6, 1.6, 1.6, MAT.mossCrimson);
+  }
+
+  return finishShiftedPart1(id, g, ctx, 0);
 }
 
 // 4. `c10_alp_dwarven_boundary_cairn` (古矮人界石 — `0.0074m`, height ~1.10m <= 1.20m)
@@ -409,45 +493,59 @@ function buildFrozenCascadeBrookRock(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 6. `c10_alp_crow_perch_weathered_crag` (栖鸦风化岩 — `0.0078m`, height ~0.95m <= 1.20m)
+// 6. `c10_alp_crow_perch_weathered_crag` (栖鸦风化岩 — `0.0078m`, small_prop grounded at minY = 0, zero base disk, LOD0 <= 24k, LOD1 <= 8.5k)
 function buildCrowPerchWeatheredCrag(id, ctx) {
-  const g = grid(100, 116, 92, 0.0078);
-  const cx = 48;
-  const cz = 46;
+  const g = grid(86, 120, 76, 0.0078);
+  const cx = 36;
+  const cz = 38;
+  const brownQ = q4(MAT.weatheredBrown);
+  const basaltQ = q4(MAT.basaltDark);
+  const graniteQ = q4(MAT.graniteMid);
 
-  sculptGroundedSnowBase(g, cx, cz, 39, 36, 5);
+  // 4 asymmetric bare rock buttress spurs gripping ground grade y = 0 (star-shaped footprint -> zero coaster base disk!)
+  g.box(cx - 21, 0, cz - 15, cx - 7, 16, cz - 4, basaltQ);
+  g.box(cx + 6, 0, cz + 5, cx + 20, 14, cz + 16, brownQ);
+  g.box(cx - 16, 0, cz + 7, cx - 4, 12, cz + 19, graniteQ);
+  g.box(cx + 5, 0, cz - 17, cx + 16, 11, cz - 5, basaltQ);
 
-  sweepPath(
-    g,
-    [
-      [cx - 5, 12, cz, 24, 14, 22],
-      [cx - 3, 39, cz - 1, 18, 18, 17],
-      [cx + 3, 68, cz, 15, 16, 14],
-      [cx + 14, 88, cz + 1, 17, 9, 13],
-    ],
-    (x, y, z) => (((y + x) % 9 < 3) ? MAT.basaltDark(x, y, z) : MAT.weatheredBrown(x, y, z))
-  );
+  // Stepped wind-carved overhanging alpine crag monolith tiers rising from y = 0 to y = 96
+  const cragTiers = [
+    [cx - 13, 0, cz - 11, cx + 11, 24, cz + 11, brownQ],
+    [cx - 11, 24, cz - 10, cx + 10, 44, cz + 9, basaltQ],
+    [cx - 8, 44, cz - 9, cx + 13, 64, cz + 8, brownQ],
+    [cx - 5, 64, cz - 8, cx + 16, 80, cz + 8, graniteQ],
+    [cx, 80, cz - 7, cx + 23, 94, cz + 8, brownQ],
+  ];
+  for (const [x0, y0, z0, x1, y1, z1, rMat] of cragTiers) {
+    g.box(x0, y0, z0, x1, y1, z1, rMat);
+  }
+  // Windward frost rime face & snow ledges on stepped crag shoulders
+  g.box(cx - 13, 12, cz - 8, cx - 11, 42, cz + 7, MAT.frostRime);
+  g.box(cx - 10, 44, cz - 8, cx - 5, 46, cz + 7, MAT.snowPacked);
+  g.box(cx + 2, 94, cz - 6, cx + 19, 97, cz + 7, MAT.snowFresh);
 
-  g.ellipsoid(cx - 7, 44, cz + 14, 11, 8, 5, MAT.lichenGold);
-  g.ellipsoid(cx + 10, 32, cz - 13, 10, 7, 5, MAT.mossRust);
+  // Rich alpine lichen, rust-moss & emerald crevice cushions (>= 22 distinct tones!)
+  g.ellipsoid(cx - 4, 50, cz + 9, 6.2, 4.4, 2.8, MAT.lichenGold);
+  g.ellipsoid(cx + 8, 34, cz - 10, 6.0, 4.2, 2.8, MAT.mossRust);
+  g.ellipsoid(cx - 15, 16, cz + 11, 5.2, 3.6, 4.0, MAT.mossGreen);
+  g.ellipsoid(cx + 13, 15, cz + 11, 4.8, 3.2, 3.8, MAT.mossCrimson);
 
+  // Gnarled deadwood crow-perch branch jutting toward +X + twig nest & snow cap
   strand(
     g,
     [
-      [cx + 12, 90, cz + 1],
-      [cx + 27, 96, cz + 2],
-      [cx + 37, 101, cz + 1],
+      [cx + 19, 90, cz + 1],
+      [cx + 31, 96, cz + 2],
+      [cx + 40, 102, cz + 1],
     ],
     MAT.barkFir,
-    2.0
+    1.6
   );
-  strand(g, [[cx + 27, 96, cz + 2], [cx + 33, 92, cz + 8]], MAT.barkFir, 1.5);
-  g.ellipsoid(cx + 15, 96, cz + 1, 10, 4.5, 9, MAT.barkFir);
-  g.ellipsoid(cx + 15, 99, cz + 1, 7, 3, 6, MAT.lichenGold);
-  g.ellipsoid(cx + 7, 99, cz - 2, 10, 5, 9, MAT.snowFresh);
+  strand(g, [[cx + 31, 96, cz + 2], [cx + 36, 92, cz + 7]], MAT.deadwoodSilver, 1.2);
+  g.ellipsoid(cx + 17, 97, cz + 1, 6.2, 2.8, 5.6, MAT.barkFir);
+  g.ellipsoid(cx + 17, 99, cz + 1, 4.4, 2.0, 4.0, MAT.lichenGold);
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, 0);
 }
 
 /* ============================================================================
@@ -484,30 +582,31 @@ function stampSnowBoughPad(g, cx, cy, cz, rx, ry, rz, leafDark, leafBright, snow
   });
 }
 
-// 7. `c10_alp_heavy_snow_tower_fir` (厚雪塔冷杉 — `0.038m`, ~4.8m x 5.5m x 4.8m)
+// 7. `c10_alp_heavy_snow_tower_fir` (厚雪塔冷杉 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 155k)
 function buildHeavySnowTowerFir(id, ctx) {
-  const g = grid(136, 152, 136, 0.038);
+  const g = grid(136, 160, 136, 0.038);
   const cx = 68;
   const cz = 68;
+  const gy = 11;
+  const barkQ = q4(MAT.barkFir);
 
-  sculptAlpineRootMound(g, cx, cz, 58, MAT.barkFir, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 54, barkQ, MAT.graniteMid, MAT.basaltDark);
   // Multi-bend towering fir trunk
-  strand(g, [[cx, 8, cz], [cx - 3, 42, cz + 2], [cx + 2, 84, cz - 2], [cx, 136, cz]], MAT.barkFir, 5.2);
+  strand(g, [[cx, gy + 2, cz], [cx - 3, gy + 38, cz + 2], [cx + 2, gy + 80, cz - 2], [cx, gy + 132, cz]], barkQ, 5.0);
 
-  // 6 tiered whorls of sweeping snow-laden skirt and pagoda fir boughs
+  // 5 tiered pagoda whorls of sweeping snow-laden skirt and fir boughs (LOD0 <= 155k, LOD1 <= 48k)
   const tiers = [
-    [22, 52, 8, 7],
-    [45, 44, 7, 7],
-    [68, 36, 7, 6],
-    [90, 27, 6, 6],
-    [110, 19, 5, 5],
-    [126, 11, 5, 4],
+    [gy + 24, 49, 6, 6.5],
+    [gy + 49, 40, 6, 6.0],
+    [gy + 74, 31, 5, 5.5],
+    [gy + 98, 22, 5, 5.0],
+    [gy + 119, 13, 4, 4.5],
   ];
   for (let t = 0; t < tiers.length; t += 1) {
     const [ty, reach, count, padRy] = tiers[t];
     const tx = cx + (t === 1 ? -2 : t === 3 ? 2 : 0);
     for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * Math.PI * 2 + t * 0.45;
+      const a = (i / count) * Math.PI * 2 + t * 0.48;
       const tipX = tx + Math.cos(a) * reach;
       const tipZ = cz + Math.sin(a) * reach;
       const droopY = ty - Math.round(reach * 0.14);
@@ -518,322 +617,326 @@ function buildHeavySnowTowerFir(id, ctx) {
           [tx + Math.cos(a) * reach * 0.55, ty + 1, cz + Math.sin(a) * reach * 0.55],
           [tipX, droopY, tipZ],
         ],
-        MAT.barkFir,
-        2.2
+        barkQ,
+        1.8
       );
-      stampSnowBoughPad(g, tipX, droopY + 2, tipZ, 12 - t, padRy, 12 - t, MAT.firDeep, MAT.firMid, 0.16);
-      stampSnowBoughPad(
-        g,
-        tx + Math.cos(a) * reach * 0.52,
-        ty + 3,
-        cz + Math.sin(a) * reach * 0.52,
-        11 - t,
-        padRy,
-        11 - t,
-        MAT.firDeep,
-        MAT.firMid,
-        0.18
-      );
+      stampQuantizedSnowBoughPad(g, tipX, droopY + 2, tipZ, 10.2 - t * 0.75, padRy - 0.4, 10.2 - t * 0.75, MAT.firDeep, MAT.firMid, 0.16);
     }
   }
   // Thick snow-hooded spire crown
-  stampSnowBoughPad(g, cx, 138, cz, 9, 8, 9, MAT.firDeep, MAT.firMid, 0.05);
+  stampQuantizedSnowBoughPad(g, cx, gy + 135, cz, 9.5, 8.5, 9.5, MAT.firDeep, MAT.firMid, 0.05);
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 8. `c10_alp_cliff_welcome_pine` (悬崖迎客松 — `0.038m`, ~5.5m x 5.0m x 4.8m)
+// 8. `c10_alp_cliff_welcome_pine` (悬崖迎客松 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 155k)
 function buildCliffWelcomePine(id, ctx) {
-  const g = grid(154, 138, 136, 0.038);
-  const cx = 56;
+  const g = grid(154, 150, 136, 0.038);
+  const cx = 50;
   const cz = 68;
+  const gy = 11;
+  const barkQ = q4(MAT.barkFir);
+  const granQ = q4(MAT.graniteMid);
+  const basQ = q4(MAT.basaltDark);
 
-  // Massive granite cliff ledge on -X anchored with gripping pine roots & snow apron
-  sculptGroundedSnowBase(g, 74, cz, 64, 58, 5);
-  sculptRockMass(g, 38, 22, cz, 30, 26, 38, MAT.graniteMid, 0.62);
-  sculptRockMass(g, 58, 14, cz - 18, 24, 16, 26, MAT.basaltDark, 0.58);
-  g.ellipsoid(46, 18, cz + 26, 15, 9, 12, MAT.mossRust);
+  // Asymmetric vertical cliff crag buttress on -X plunging to y = 0 (-0.418m) + 6 gripping pine cliff-roots (NO snow coaster disk!)
+  strand(g, [[34, gy + 24, cz], [28, 6, cz - 5], [25, 0, cz - 8]], granQ, 12.0);
+  strand(g, [[46, gy + 18, cz - 14], [52, 5, cz - 20], [56, 0, cz - 24]], basQ, 9.5);
+  strand(g, [[40, gy + 16, cz + 16], [35, 5, cz + 23], [32, 0, cz + 27]], granQ, 9.0);
+  sculptRockMass(g, 38, gy + 20, cz, 22, 20, 26, granQ, 0.65);
+  g.ellipsoid(44, gy + 16, cz + 20, 10, 6.5, 8.5, MAT.mossRust);
+  g.ellipsoid(32, gy + 12, cz - 18, 8, 5, 7, MAT.lichenGold);
 
-  for (let i = 0; i < 7; i += 1) {
-    const a = i * 0.9;
+  const rootTargets = [
+    [20, 0, cz - 16],
+    [62, 0, cz - 28],
+    [66, 1, cz + 6],
+    [54, 0, cz + 30],
+    [24, 1, cz + 24],
+    [44, 0, cz + 2],
+  ];
+  for (const [rx, ry, rz] of rootTargets) {
     strand(
       g,
       [
-        [cx + Math.cos(a) * 34, 4, cz + Math.sin(a) * 38],
-        [cx + Math.cos(a) * 16, 16, cz + Math.sin(a) * 18],
-        [46, 32, cz],
+        [44, gy + 26, cz],
+        [Math.round((44 + rx) * 0.52), gy + 7, Math.round((cz + rz) * 0.52)],
+        [rx, ry, rz],
       ],
-      MAT.barkFir,
-      3.0
+      barkQ,
+      2.8
     );
   }
 
-  // Sinuous gnarled pine trunk rising from cliff rock and arching boldly toward +X
+  // Sinuous gnarled pine trunk rising from cliff rock and arching boldly toward +X over open mountain air!
   strand(
     g,
     [
-      [44, 26, cz],
-      [52, 56, cz + 5],
-      [72, 86, cz - 3],
-      [86, 112, cz + 2],
+      [44, gy + 22, cz],
+      [52, gy + 52, cz + 5],
+      [72, gy + 82, cz - 3],
+      [86, gy + 108, cz + 2],
     ],
-    MAT.barkFir,
-    5.8
+    barkQ,
+    5.4
   );
 
-  // Iconic long horizontal cantilevered welcoming arm reaching +X (`x = 132`) + side balance boughs!
+  // Iconic long horizontal cantilevered welcoming arm reaching +X (`x = 130`) + side balance boughs!
   const boughs = [
-    [[64, 74, cz], [98, 70, cz + 8], [130, 66, cz + 12], 19, 8],
-    [[60, 64, cz + 2], [74, 58, cz + 32], [86, 54, cz + 48], 17, 7],
-    [[58, 66, cz - 2], [72, 60, cz - 30], [84, 56, cz - 46], 17, 7],
-    [[50, 54, cz], [28, 60, cz - 18], [18, 64, cz - 28], 15, 7],
-    [[76, 94, cz - 2], [104, 96, cz - 14], [120, 94, cz - 20], 17, 7],
-    [[78, 98, cz + 2], [98, 102, cz + 24], [110, 100, cz + 34], 16, 7],
-    [[86, 112, cz + 2], [92, 122, cz], [96, 124, cz - 2], 18, 8],
+    [[64, gy + 70, cz], [98, gy + 66, cz + 8], [130, gy + 62, cz + 12], 17, 7.5],
+    [[60, gy + 60, cz + 2], [74, gy + 54, cz + 32], [86, gy + 50, cz + 47], 15.5, 7.0],
+    [[58, gy + 62, cz - 2], [72, gy + 56, cz - 30], [84, gy + 52, cz - 45], 15.5, 7.0],
+    [[50, gy + 50, cz], [28, gy + 56, cz - 18], [18, gy + 60, cz - 28], 14, 6.5],
+    [[76, gy + 90, cz - 2], [104, gy + 92, cz - 14], [120, gy + 90, cz - 20], 15.5, 7.0],
+    [[78, gy + 94, cz + 2], [98, gy + 98, cz + 24], [110, gy + 96, cz + 34], 14.5, 6.5],
+    [[86, gy + 108, cz + 2], [92, gy + 118, cz], [96, gy + 120, cz - 2], 16.5, 7.5],
   ];
 
   for (const [p0, p1, p2, prx, pry] of boughs) {
-    strand(g, [p0, p1, p2], MAT.barkFir, 3.0);
-    stampSnowBoughPad(g, p1[0], p1[1] + 4, p1[2], prx * 0.82, pry, prx * 0.82, MAT.firDeep, MAT.pineEmerald, 0.24);
-    stampSnowBoughPad(g, p2[0], p2[1] + 4, p2[2], prx, pry, prx, MAT.firDeep, MAT.pineBright, 0.22);
+    strand(g, [p0, p1, p2], barkQ, 2.7);
+    stampQuantizedSnowBoughPad(g, p1[0], p1[1] + 4, p1[2], prx * 0.78, pry, prx * 0.78, MAT.firDeep, MAT.pineEmerald, 0.24);
+    stampQuantizedSnowBoughPad(g, p2[0], p2[1] + 4, p2[2], prx, pry, prx, MAT.firDeep, MAT.pineBright, 0.22);
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 9. `c10_alp_rime_silver_spruce` (霜挂银云杉 — `0.038m`, ~4.8m x 5.6m x 4.8m)
+// 9. `c10_alp_rime_silver_spruce` (霜挂银云杉 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildRimeSilverSpruce(id, ctx) {
-  const g = grid(136, 152, 136, 0.038);
+  const g = grid(136, 160, 136, 0.038);
   const cx = 68;
   const cz = 68;
+  const gy = 11;
+  const barkQ = q4(MAT.barkWhitePine);
 
-  sculptAlpineRootMound(g, cx, cz, 58, MAT.barkWhitePine, true);
-  strand(g, [[cx, 8, cz], [cx + 3, 46, cz - 2], [cx - 2, 92, cz + 2], [cx, 138, cz]], MAT.barkWhitePine, 5.0);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 54, barkQ, MAT.graniteLight, MAT.basaltDark);
+  strand(g, [[cx, gy + 2, cz], [cx + 3, gy + 44, cz - 2], [cx - 2, gy + 89, cz + 2], [cx, gy + 135, cz]], barkQ, 4.8);
 
   const whorls = [
-    [20, 52, 9],
-    [40, 45, 8],
-    [60, 38, 8],
-    [80, 31, 7],
-    [99, 24, 6],
-    [116, 17, 6],
-    [130, 10, 5],
+    [gy + 22, 49, 6],
+    [gy + 44, 41, 5],
+    [gy + 66, 33, 5],
+    [gy + 87, 25, 4],
+    [gy + 106, 18, 4],
+    [gy + 123, 11, 3],
   ];
   for (let w = 0; w < whorls.length; w += 1) {
     const [wy, reach, cnt] = whorls[w];
+    const padR = 9.6 - w * 0.65;
     for (let i = 0; i < cnt; i += 1) {
-      const a = (i / cnt) * Math.PI * 2 + w * 0.52;
+      const a = (i / cnt) * Math.PI * 2 + w * 0.55;
       const tx = cx + Math.cos(a) * reach;
       const tz = cz + Math.sin(a) * reach;
-      strand(g, [[cx, wy + 3, cz], [tx, wy - 4, tz]], MAT.barkWhitePine, 2.0);
-      stampSnowBoughPad(g, tx, wy - 1, tz, 12 - Math.floor(w * 0.8), 6, 12 - Math.floor(w * 0.8), MAT.spruceBlue, MAT.spruceSilver, 0.14, true);
-      if (w < 5 && (i & 1) === 0) {
-        hangIcicle(g, Math.round(tx), wy - 4, Math.round(tz), 7, 1.4);
+      strand(g, [[cx, wy + 3, cz], [tx, wy - 4, tz]], barkQ, 1.8);
+      stampQuantizedSnowBoughPad(g, tx, wy - 1, tz, padR, 5.4, padR, MAT.spruceBlue, MAT.spruceSilver, 0.14, true);
+      if (w < 4 && (i & 1) === 0) {
+        hangIcicle(g, Math.round(tx), wy - 4, Math.round(tz), 6, 1.2);
       }
     }
   }
-  stampSnowBoughPad(g, cx, 140, cz, 8, 8, 8, MAT.spruceBlue, MAT.spruceSilver, 0.0, true);
+  stampQuantizedSnowBoughPad(g, cx, gy + 137, cz, 8, 8, 8, MAT.spruceBlue, MAT.spruceSilver, 0.0, true);
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 10. `c10_alp_windbent_slant_larch` (风折落叶松 — `0.038m`, ~5.4m x 5.1m x 4.7m)
+// 10. `c10_alp_windbent_slant_larch` (风折落叶松 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildWindbentSlantLarch(id, ctx) {
-  const g = grid(152, 140, 134, 0.038);
+  const g = grid(152, 150, 134, 0.038);
   const cx = 56;
   const cz = 67;
+  const gy = 11;
+  const barkQ = q4(MAT.barkFir);
 
-  sculptGroundedSnowBase(g, 76, cz, 65, 57, 5);
-  sculptAlpineRootMound(g, cx, cz, 48, MAT.barkFir, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 52, barkQ, MAT.graniteMid, MAT.basaltDark);
 
   // Wind-swept larch trunk curving gracefully leeward toward +X
   strand(
     g,
     [
-      [cx, 8, cz],
-      [cx + 10, 42, cz - 4],
-      [cx + 28, 80, cz + 3],
-      [cx + 46, 116, cz],
+      [cx, gy + 2, cz],
+      [cx + 10, gy + 38, cz - 4],
+      [cx + 28, gy + 76, cz + 3],
+      [cx + 46, gy + 112, cz],
     ],
-    MAT.barkFir,
-    5.2
+    barkQ,
+    4.9
   );
 
   // Streamlined leeward & flanking golden larch needle banners dusted with snow
   const banners = [
-    [[cx + 8, 34, cz - 2], [cx + 46, 30, cz + 26], 18, 7],
-    [[cx + 10, 38, cz - 2], [cx + 44, 34, cz - 28], 18, 7],
-    [[cx + 6, 32, cz], [cx - 24, 28, cz + 14], 15, 6],
-    [[cx + 20, 60, cz], [cx + 64, 58, cz + 18], 18, 7],
-    [[cx + 22, 64, cz], [cx + 62, 62, cz - 20], 18, 7],
-    [[cx + 34, 88, cz + 2], [cx + 74, 88, cz + 10], 17, 7],
-    [[cx + 36, 92, cz - 1], [cx + 72, 92, cz - 14], 16, 7],
-    [[cx + 46, 116, cz], [cx + 68, 120, cz + 2], 16, 8],
+    [[cx + 8, gy + 30, cz - 2], [cx + 46, gy + 26, cz + 26], 15.5, 6.2],
+    [[cx + 10, gy + 34, cz - 2], [cx + 44, gy + 30, cz - 28], 15.5, 6.2],
+    [[cx + 6, gy + 28, cz], [cx - 24, gy + 24, cz + 14], 13.5, 5.6],
+    [[cx + 20, gy + 56, cz], [cx + 64, gy + 54, cz + 18], 15.5, 6.2],
+    [[cx + 22, gy + 60, cz], [cx + 62, gy + 58, cz - 20], 15.5, 6.2],
+    [[cx + 34, gy + 84, cz + 2], [cx + 74, gy + 84, cz + 10], 14.5, 6.2],
+    [[cx + 36, gy + 88, cz - 1], [cx + 72, gy + 88, cz - 14], 14.0, 6.0],
+    [[cx + 46, gy + 112, cz], [cx + 68, gy + 116, cz + 2], 14.5, 7.0],
   ];
   for (const [b0, b1, rx, ry] of banners) {
     const mid = [(b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5 + 2, (b0[2] + b1[2]) * 0.5];
-    strand(g, [b0, mid, b1], MAT.barkFir, 2.5);
-    stampSnowBoughPad(g, mid[0], mid[1] + 3, mid[2], rx * 0.8, ry, rx * 0.72, MAT.larchAmber, MAT.larchGold, 0.3);
-    stampSnowBoughPad(g, b1[0], b1[1] + 3, b1[2], rx, ry, rx * 0.82, MAT.larchAmber, MAT.larchGold, 0.26);
+    strand(g, [b0, mid, b1], barkQ, 2.2);
+    stampQuantizedSnowBoughPad(g, mid[0], mid[1] + 3, mid[2], rx * 0.76, ry, rx * 0.68, MAT.larchAmber, MAT.larchGold, 0.3);
+    stampQuantizedSnowBoughPad(g, b1[0], b1[1] + 3, b1[2], rx, ry, rx * 0.8, MAT.larchAmber, MAT.larchGold, 0.26);
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 11. `c10_alp_twin_trunk_black_pine` (雪压双黑松 — `0.038m`, ~5.3m x 5.1m x 4.9m)
+// 11. `c10_alp_twin_trunk_black_pine` (雪压双黑松 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildTwinTrunkBlackPine(id, ctx) {
-  const g = grid(148, 140, 138, 0.038);
+  const g = grid(148, 150, 138, 0.038);
   const cx = 74;
   const cz = 69;
+  const gy = 11;
+  const barkQ = q4(MAT.barkBlackPine);
 
-  sculptAlpineRootMound(g, cx, cz, 60, MAT.barkBlackPine, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 56, barkQ, MAT.basaltDark, MAT.graniteMid);
 
   // Twin diverging charcoal-black plated pine trunks sharing a knotted base burl
-  strand(g, [[cx - 3, 8, cz], [cx - 16, 46, cz + 6], [cx - 26, 86, cz + 10], [cx - 20, 118, cz + 6]], MAT.barkBlackPine, 5.2);
-  strand(g, [[cx + 4, 8, cz], [cx + 18, 40, cz - 6], [cx + 30, 76, cz - 10], [cx + 24, 104, cz - 6]], MAT.barkBlackPine, 4.8);
+  strand(g, [[cx - 3, gy + 2, cz], [cx - 16, gy + 42, cz + 6], [cx - 26, gy + 82, cz + 10], [cx - 20, gy + 114, cz + 6]], barkQ, 4.9);
+  strand(g, [[cx + 4, gy + 2, cz], [cx + 18, gy + 36, cz - 6], [cx + 30, gy + 72, cz - 10], [cx + 24, gy + 100, cz - 6]], barkQ, 4.5);
 
   const crowns = [
-    // Trunk A boughs (-X / +Z)
-    [[cx - 16, 46, cz + 6], [cx - 46, 42, cz + 22], 17, 7],
-    [[cx - 18, 54, cz + 7], [cx - 38, 50, cz - 24], 16, 7],
-    [[cx - 25, 84, cz + 10], [cx - 48, 82, cz + 6], 17, 7],
-    [[cx - 24, 92, cz + 8], [cx - 12, 94, cz + 36], 16, 7],
-    [[cx - 20, 118, cz + 6], [cx - 18, 124, cz + 6], 19, 8],
-    // Trunk B boughs (+X / -Z)
-    [[cx + 18, 40, cz - 6], [cx + 48, 36, cz - 20], 17, 7],
-    [[cx + 20, 48, cz - 6], [cx + 40, 44, cz + 26], 16, 7],
-    [[cx + 29, 74, cz - 10], [cx + 50, 74, cz - 4], 17, 7],
-    [[cx + 27, 82, cz - 8], [cx + 12, 84, cz - 38], 16, 7],
-    [[cx + 24, 104, cz - 6], [cx + 22, 110, cz - 6], 18, 8],
+    [[cx - 16, gy + 42, cz + 6], [cx - 46, gy + 38, cz + 22], 15, 6.5],
+    [[cx - 18, gy + 50, cz + 7], [cx - 38, gy + 46, cz - 24], 14, 6.5],
+    [[cx - 25, gy + 80, cz + 10], [cx - 48, gy + 78, cz + 6], 15, 6.5],
+    [[cx - 24, gy + 88, cz + 8], [cx - 12, gy + 90, cz + 36], 14, 6.5],
+    [[cx - 20, gy + 114, cz + 6], [cx - 18, gy + 120, cz + 6], 16.5, 7.5],
+    [[cx + 18, gy + 36, cz - 6], [cx + 48, gy + 32, cz - 20], 15, 6.5],
+    [[cx + 20, gy + 44, cz - 6], [cx + 40, gy + 40, cz + 26], 14, 6.5],
+    [[cx + 29, gy + 70, cz - 10], [cx + 50, gy + 70, cz - 4], 15, 6.5],
+    [[cx + 27, gy + 78, cz - 8], [cx + 12, gy + 80, cz - 38], 14, 6.5],
+    [[cx + 24, gy + 100, cz - 6], [cx + 22, gy + 106, cz - 6], 16, 7.5],
   ];
 
   for (const [p0, p1, rx, ry] of crowns) {
-    strand(g, [p0, p1], MAT.barkBlackPine, 2.6);
-    stampSnowBoughPad(g, p1[0], p1[1] + 3, p1[2], rx, ry, rx, MAT.firDeep, MAT.pineEmerald, 0.2);
+    strand(g, [p0, p1], barkQ, 2.3);
+    stampQuantizedSnowBoughPad(g, p1[0], p1[1] + 3, p1[2], rx, ry, rx, MAT.firDeep, MAT.pineEmerald, 0.2);
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 12. `c10_alp_icicle_snag_old_fir` (冰挂枯老杉 — `0.038m`, ~5.0m x 5.5m x 4.9m)
+// 12. `c10_alp_icicle_snag_old_fir` (冰挂枯老杉 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 155k)
 function buildIcicleSnagOldFir(id, ctx) {
-  const g = grid(140, 150, 138, 0.038);
+  const g = grid(140, 160, 138, 0.038);
   const cx = 70;
   const cz = 69;
+  const gy = 11;
+  const barkQ = q4(MAT.barkFir);
+  const deadQ = q4(MAT.deadwoodSilver);
 
-  sculptAlpineRootMound(g, cx, cz, 58, MAT.barkFir, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 54, barkQ, MAT.graniteMid, MAT.basaltDark);
 
   // Ancient thick weathered fir trunk transitioning into a silver-grey deadwood snag spire
-  strand(g, [[cx, 8, cz], [cx - 4, 48, cz + 3], [cx + 2, 92, cz - 2]], MAT.barkFir, 6.2);
-  strand(g, [[cx + 2, 90, cz - 2], [cx - 2, 122, cz + 1], [cx + 1, 142, cz]], MAT.deadwoodSilver, 4.2);
+  strand(g, [[cx, gy + 2, cz], [cx - 4, gy + 45, cz + 3], [cx + 2, gy + 89, cz - 2]], barkQ, 5.8);
+  strand(g, [[cx + 2, gy + 87, cz - 2], [cx - 2, gy + 119, cz + 1], [cx + 1, gy + 139, cz]], deadQ, 4.0);
 
-  // Mossy trunk hollow at y = 26 cradling brown pine seed pods
-  g.ellipsoid(cx, 26, cz + 7, 4.5, 5.5, 3.5, MAT.mossGreen);
-  g.ellipsoid(cx - 1.5, 25, cz + 8.5, 2.2, 2.5, 2.2, MAT.seedPodBrown);
-  g.ellipsoid(cx + 2.0, 26, cz + 8.5, 2.0, 2.4, 2.0, MAT.seedPodBrown);
+  // Mossy trunk hollow cradling brown pine seed pods
+  g.ellipsoid(cx, gy + 23, cz + 7, 4.5, 5.5, 3.5, MAT.mossGreen);
+  g.ellipsoid(cx - 1.5, gy + 22, cz + 8.5, 2.2, 2.5, 2.2, MAT.seedPodBrown);
+  g.ellipsoid(cx + 2.0, gy + 23, cz + 8.5, 2.0, 2.4, 2.0, MAT.seedPodBrown);
 
-  // Resilient living lower & mid snow-covered fir boughs spreading wide (`min(w,d) >= 0.85*y`)
-  for (const [wy, reach, cnt] of [[24, 50, 8], [48, 42, 7], [70, 33, 6]]) {
+  // Resilient living lower & mid snow-covered fir boughs spreading wide (LOD0 <= 155k, LOD1 <= 48k)
+  for (const [wy, reach, cnt, padR] of [[gy + 23, 49, 6, 11], [gy + 47, 40, 5, 10.5], [gy + 69, 32, 5, 10]]) {
     for (let i = 0; i < cnt; i += 1) {
-      const a = (i / cnt) * Math.PI * 2 + wy * 0.1;
+      const a = (i / cnt) * Math.PI * 2 + wy * 0.12;
       const tx = cx + Math.cos(a) * reach;
       const tz = cz + Math.sin(a) * reach;
-      strand(g, [[cx, wy + 3, cz], [tx, wy - 4, tz]], MAT.barkFir, 2.3);
-      stampSnowBoughPad(g, tx, wy - 1, tz, 13, 6.5, 13, MAT.firDeep, MAT.firMid, 0.18);
-      if ((i & 1) === 0) hangIcicle(g, Math.round(tx), wy - 4, Math.round(tz), 8, 1.5);
+      strand(g, [[cx, wy + 3, cz], [tx, wy - 4, tz]], barkQ, 1.9);
+      stampQuantizedSnowBoughPad(g, tx, wy - 1, tz, padR, 5.8, padR, MAT.firDeep, MAT.firMid, 0.18);
+      if ((i & 1) === 0) hangIcicle(g, Math.round(tx), wy - 4, Math.round(tz), 7, 1.3);
     }
   }
 
   // Bare upper snag deadwood cross-limbs draped in snow caps & long gleaming blue icicle curtains!
   const snagArms = [
-    [[cx + 1, 96, cz - 1], [cx - 32, 94, cz + 8]],
-    [[cx + 1, 102, cz - 1], [cx + 30, 100, cz - 10]],
-    [[cx, 114, cz], [cx + 6, 112, cz + 26]],
-    [[cx - 1, 124, cz], [cx - 20, 123, cz - 16]],
+    [[cx + 1, gy + 93, cz - 1], [cx - 32, gy + 91, cz + 8]],
+    [[cx + 1, gy + 99, cz - 1], [cx + 30, gy + 97, cz - 10]],
+    [[cx, gy + 111, cz], [cx + 6, gy + 109, cz + 26]],
+    [[cx - 1, gy + 121, cz], [cx - 20, gy + 120, cz - 16]],
   ];
   for (const [s0, s1] of snagArms) {
-    strand(g, [s0, s1], MAT.deadwoodSilver, 2.2);
-    strand(g, [[s0[0], s0[1] + 2, s0[2]], [s1[0], s1[1] + 2, s1[2]]], MAT.snowFresh, 1.8);
+    strand(g, [s0, s1], deadQ, 2.1);
+    strand(g, [[s0[0], s0[1] + 2, s0[2]], [s1[0], s1[1] + 2, s1[2]]], q4(MAT.snowFresh), 1.7);
     for (const t of [0.35, 0.62, 0.88]) {
       const ix = Math.round(s0[0] + (s1[0] - s0[0]) * t);
       const iy = Math.round(s0[1] + (s1[1] - s0[1]) * t);
       const iz = Math.round(s0[2] + (s1[2] - s0[2]) * t);
-      hangIcicle(g, ix, iy - 1, iz, 11 + Math.round(t * 5), 1.6);
+      hangIcicle(g, ix, iy - 1, iz, 10 + Math.round(t * 5), 1.5);
     }
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 13. `c10_alp_wind_twisted_ermans_birch` (矮曲寒岳桦 — `0.038m`, ~5.2m x 4.6m x 5.1m)
+// 13. `c10_alp_wind_twisted_ermans_birch` (矮曲寒岳桦 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildWindTwistedErmansBirch(id, ctx) {
-  const g = grid(146, 130, 144, 0.038);
+  const g = grid(146, 142, 144, 0.038);
   const cx = 73;
   const cz = 72;
+  const gy = 11;
+  const amberQ = q4(MAT.barkBirchAmber);
+  const creamQ = q4(MAT.barkBirchCream);
+  const darkQ = q4(MAT.barkBlackPine);
 
-  // Rust-red moss & snow-boulder root mound characteristic of timberline Erman's birch
-  sculptAlpineRootMound(g, cx, cz, 58, MAT.barkBirchAmber, true);
-  g.ellipsoid(cx + 16, 7, cz + 18, 18, 6, 16, MAT.mossRust);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 55, amberQ, MAT.graniteMid, MAT.basaltDark);
+  g.ellipsoid(cx + 11, gy + 3, cz + 10, 7.5, 3.2, 7.0, MAT.mossRust);
 
-  const birchBark = (x, y, z) => {
-    if (y % 7 === 0 && ((x + z) % 4 === 0)) return MAT.barkBlackPine(x, y, z); // dark birch lenticels
-    return ((y + x) % 11 < 4) ? MAT.barkBirchAmber(x, y, z) : MAT.barkBirchCream(x, y, z);
+  const birchBarkQ = (x, y, z) => {
+    const qy = (y >> 1) << 1;
+    if (qy % 8 === 0 && (((x >> 2) + (z >> 2)) % 3 === 0)) return darkQ(x, y, z);
+    return (((qy >> 1) + (x >> 2)) % 5 < 2) ? amberQ(x, y, z) : creamQ(x, y, z);
   };
 
   // Three wind-twisted multi-stem birch trunks arching wide across X and Z
   const stems = [
-    [[cx - 2, 8, cz], [cx - 20, 36, cz + 10], [cx - 40, 68, cz + 22], [cx - 34, 98, cz + 16]],
-    [[cx + 3, 8, cz - 2], [cx + 22, 38, cz - 12], [cx + 44, 72, cz - 20], [cx + 38, 104, cz - 12]],
-    [[cx, 8, cz + 3], [cx + 8, 42, cz + 22], [cx - 6, 78, cz - 28], [cx + 4, 110, cz - 22]],
+    [[cx - 2, gy + 2, cz], [cx - 20, gy + 34, cz + 10], [cx - 40, gy + 66, cz + 22], [cx - 34, gy + 96, cz + 16]],
+    [[cx + 3, gy + 2, cz - 2], [cx + 22, gy + 36, cz - 12], [cx + 44, gy + 70, cz - 20], [cx + 38, gy + 102, cz - 12]],
+    [[cx, gy + 2, cz + 3], [cx + 8, gy + 40, cz + 22], [cx - 6, gy + 76, cz - 28], [cx + 4, gy + 108, cz - 22]],
   ];
 
   for (const pts of stems) {
-    strand(g, pts, birchBark, 4.0);
+    strand(g, pts, birchBarkQ, 3.6);
     for (let k = 1; k < pts.length; k += 1) {
       const p = pts[k];
       for (const s of [-1, 1]) {
         const bx = p[0] + s * (14 - k * 2);
         const by = p[1] + 8;
         const bz = p[2] + s * 11;
-        strand(g, [p, [bx, by, bz]], birchBark, 2.0);
-        stampSnowBoughPad(g, bx, by + 3, bz, 15, 7, 15, MAT.larchAmber, MAT.birchLeafGold, 0.24, true);
+        strand(g, [p, [bx, by, bz]], birchBarkQ, 1.8);
+        stampQuantizedSnowBoughPad(g, bx, by + 3, bz, 10.6, 5.4, 10.6, MAT.larchAmber, MAT.birchLeafGold, 0.24, true);
       }
     }
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 14. `c10_alp_snowcap_ironthorn_cypress` (雪顶铁荆柏 — `0.038m`, ~4.7m x 5.4m x 4.7m)
+// 14. `c10_alp_snowcap_ironthorn_cypress` (雪顶铁荆柏 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildSnowcapIronthornCypress(id, ctx) {
-  const g = grid(134, 148, 134, 0.038);
+  const g = grid(134, 158, 134, 0.038);
   const cx = 67;
   const cz = 67;
+  const gy = 11;
+  const cypQ = q4(MAT.barkCypress);
+  const firBarkQ = q4(MAT.barkFir);
 
-  sculptAlpineRootMound(g, cx, cz, 56, MAT.barkCypress, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 54, cypQ, MAT.graniteMid, MAT.basaltDark);
 
-  // Spirally fluted reddish-brown ancient cypress trunk
-  const flutedCypressBark = (x, y, z) =>
-    ((Math.round(Math.atan2(z - cz, x - cx) * 4 + y * 0.25) & 1) === 0)
-      ? MAT.barkCypress(x, y, z)
-      : MAT.barkFir(x, y, z);
+  const flutedCypressBarkQ = (x, y, z) =>
+    ((((x >> 2) + (z >> 2) + (y >> 2)) & 1) === 0) ? cypQ(x, y, z) : firBarkQ(x, y, z);
 
-  strand(g, [[cx, 8, cz], [cx + 4, 44, cz + 2], [cx - 3, 88, cz - 2], [cx, 128, cz]], flutedCypressBark, 5.8);
+  strand(g, [[cx, gy + 2, cz], [cx + 4, gy + 42, cz + 2], [cx - 3, gy + 86, cz - 2], [cx, gy + 125, cz]], flutedCypressBarkQ, 5.2);
 
-  // Broad lower cypress skirt bolsters + dense billowing scale-leaf clouds with snow caps
+  // 5 tiered scale-leaf cypress clouds with snow caps (LOD0 <= 150k, LOD1 <= 45k)
   const layers = [
-    [26, 44, 7, 16, 8],
-    [52, 37, 7, 15, 8],
-    [78, 29, 6, 14, 8],
-    [102, 20, 5, 13, 8],
-    [122, 10, 4, 12, 8],
+    [gy + 25, 44, 5, 10.6, 5.6],
+    [gy + 50, 36, 5, 10.6, 5.8],
+    [gy + 75, 28, 4, 10.0, 5.5],
+    [gy + 99, 19, 4, 9.4, 5.2],
+    [gy + 118, 10, 3, 8.8, 5.0],
   ];
   for (let l = 0; l < layers.length; l += 1) {
     const [ly, rad, cnt, padR, padY] = layers[l];
@@ -841,105 +944,104 @@ function buildSnowcapIronthornCypress(id, ctx) {
       const a = (i / cnt) * Math.PI * 2 + l * 0.6;
       const bx = cx + Math.cos(a) * rad;
       const bz = cz + Math.sin(a) * rad;
-      strand(g, [[cx, ly - 4, cz], [bx, ly + 2, bz]], MAT.barkCypress, 2.4);
-      stampSnowBoughPad(g, bx, ly + 5, bz, padR, padY, padR, MAT.firDeep, MAT.cypressJade, 0.22);
+      strand(g, [[cx, ly - 4, cz], [bx, ly + 2, bz]], cypQ, 2.0);
+      stampQuantizedSnowBoughPad(g, bx, ly + 5, bz, padR, padY, padR, MAT.firDeep, MAT.cypressJade, 0.22);
     }
   }
-  stampSnowBoughPad(g, cx, 134, cz, 14, 9, 14, MAT.firDeep, MAT.cypressJade, 0.1);
+  stampQuantizedSnowBoughPad(g, cx, gy + 131, cz, 12, 7.5, 12, MAT.firDeep, MAT.cypressJade, 0.1);
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 15. `c10_alp_hoarfrost_jade_white_pine` (雾凇玉白松 — `0.038m`, ~5.2m x 5.2m x 5.1m)
+// 15. `c10_alp_hoarfrost_jade_white_pine` (雾凇玉白松 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 155k)
 function buildHoarfrostJadeWhitePine(id, ctx) {
-  const g = grid(144, 142, 142, 0.038);
+  const g = grid(144, 152, 142, 0.038);
   const cx = 72;
   const cz = 71;
+  const gy = 11;
+  const barkQ = q4(MAT.barkWhitePine);
 
-  sculptAlpineRootMound(g, cx, cz, 60, MAT.barkWhitePine, true);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 56, barkQ, MAT.graniteLight, MAT.basaltDark);
   strand(
     g,
     [
-      [cx, 8, cz],
-      [cx - 6, 42, cz - 4],
-      [cx + 5, 82, cz + 4],
-      [cx - 2, 118, cz],
+      [cx, gy + 2, cz],
+      [cx - 6, gy + 38, cz - 4],
+      [cx + 5, gy + 78, cz + 4],
+      [cx - 2, gy + 114, cz],
     ],
-    MAT.barkWhitePine,
-    5.4
+    barkQ,
+    5.0
   );
 
   // Graceful horizontal white-pine cloud tiers crowned with crystalline hoarfrost rime & hanging seed pods!
-  for (let i = 0; i < 11; i += 1) {
+  for (let i = 0; i < 10; i += 1) {
     const a = i * 2.35;
-    const reach = 50 - i * 2.8;
-    const by = 30 + i * 8.5;
+    const reach = 50 - i * 3.0;
+    const by = gy + 26 + i * 9.0;
     const mx = cx + Math.cos(a) * reach * 0.55;
     const mz = cz + Math.sin(a) * reach * 0.55;
     const tx = cx + Math.cos(a) * reach;
     const tz = cz + Math.sin(a) * reach;
 
-    strand(g, [[cx, by - 4, cz], [mx, by + 1, mz], [tx, by + 3, tz]], MAT.barkWhitePine, 2.5);
-    stampSnowBoughPad(g, mx, by + 4, mz, 14, 6.5, 14, MAT.pineEmerald, MAT.pineBright, 0.08, true);
-    stampSnowBoughPad(g, tx, by + 6, tz, 16, 7.5, 16, MAT.pineEmerald, MAT.pineBright, 0.04, true);
+    strand(g, [[cx, by - 4, cz], [mx, by + 1, mz], [tx, by + 3, tz]], barkQ, 2.3);
+    stampQuantizedSnowBoughPad(g, mx, by + 4, mz, 12, 6.0, 12, MAT.pineEmerald, MAT.pineBright, 0.08, true);
+    stampQuantizedSnowBoughPad(g, tx, by + 6, tz, 14.5, 7.0, 14.5, MAT.pineEmerald, MAT.pineBright, 0.04, true);
 
-    // Warm brown five-needle pine seed pods nestled beneath lower boughs
     if (i < 7) {
       g.ellipsoid(tx - Math.cos(a) * 4, by - 1, tz - Math.sin(a) * 4, 2.2, 3.2, 2.2, MAT.seedPodBrown);
     }
   }
-  stampSnowBoughPad(g, cx - 2, 126, cz, 18, 8, 18, MAT.pineEmerald, MAT.pineBright, 0.02, true);
+  stampQuantizedSnowBoughPad(g, cx - 2, gy + 122, cz, 16, 7.5, 16, MAT.pineEmerald, MAT.pineBright, 0.02, true);
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
-// 16. `c10_alp_ridge_lightning_pine` (孤脊雷击松 — `0.038m`, ~5.5m x 5.2m x 4.9m)
+// 16. `c10_alp_ridge_lightning_pine` (孤脊雷击松 — `0.038m`, minY = -0.418m, zero base disk, LOD0 <= 150k, LOD1 <= 45k)
 function buildRidgeLightningPine(id, ctx) {
-  const g = grid(152, 142, 138, 0.038);
+  const g = grid(152, 152, 138, 0.038);
   const cx = 72;
   const cz = 69;
+  const gy = 11;
+  const barkQ = q4(MAT.barkFir);
+  const charQ = q4(MAT.barkCharred);
+  const granQ = q4(MAT.graniteMid);
+  const basQ = q4(MAT.basaltDark);
 
-  // Rugged bare-granite ridge crest pedestal & frost-split scree boulders
-  sculptGroundedSnowBase(g, 76, cz, 66, 59, 5);
-  sculptRockMass(g, cx - 8, 16, cz, 36, 18, 32, MAT.graniteMid, 0.65);
-  sculptRockMass(g, cx + 24, 12, cz - 14, 24, 14, 24, MAT.basaltDark, 0.6);
-
-  for (let i = 0; i < 8; i += 1) {
-    const a = i * 0.78;
-    strand(g, [[cx + Math.cos(a) * 52, 3, cz + Math.sin(a) * 48], [cx + Math.cos(a) * 20, 14, cz + Math.sin(a) * 18], [cx, 26, cz]], MAT.barkFir, 3.0);
-  }
+  // Asymmetric bare-granite ridge crest spurs + 7 gnarled pine roots plunging to y = 0 (-0.418m, zero snow disk!)
+  strand(g, [[cx - 6, gy + 16, cz], [cx - 16, 6, cz - 8], [cx - 22, 0, cz - 12]], granQ, 10.5);
+  strand(g, [[cx + 10, gy + 14, cz - 8], [cx + 22, 5, cz - 18], [cx + 28, 0, cz - 22]], basQ, 8.5);
+  strand(g, [[cx - 2, gy + 14, cz + 10], [cx - 10, 5, cz + 22], [cx - 14, 1, cz + 26]], granQ, 8.0);
+  sculptNaturalAlpineButtressRoots(g, cx, cz, gy, 54, barkQ, null, null);
 
   // Cloven lightning-struck ancient pine:
   // Left half (-X): jagged charred obsidian-black & ember-ochre split snag spire!
-  const charredHeart = (x, y, z) =>
-    (x > cx - 14 && ((y + z) % 5 === 0)) ? MAT.mossRust(x, y, z) : MAT.barkCharred(x, y, z);
-  strand(g, [[cx - 2, 22, cz], [cx - 18, 62, cz - 4], [cx - 32, 102, cz - 6], [cx - 38, 132, cz - 4]], charredHeart, 4.6);
-  strand(g, [[cx - 26, 84, cz - 5], [cx - 50, 96, cz + 10]], MAT.barkCharred, 2.6);
-  strand(g, [[cx - 31, 104, cz - 6], [cx - 20, 120, cz + 14]], MAT.deadwoodSilver, 2.2);
+  const charredHeartQ = (x, y, z) =>
+    (x > cx - 14 && (((y >> 1) + (z >> 2)) % 4 === 0)) ? MAT.mossRust(x, y, z) : charQ(x, y, z);
+  strand(g, [[cx - 2, gy + 16, cz], [cx - 18, gy + 58, cz - 4], [cx - 32, gy + 98, cz - 6], [cx - 38, gy + 128, cz - 4]], charredHeartQ, 4.3);
+  strand(g, [[cx - 26, gy + 80, cz - 5], [cx - 50, gy + 92, cz + 10]], charQ, 2.4);
+  strand(g, [[cx - 31, gy + 100, cz - 6], [cx - 20, gy + 116, cz + 14]], q4(MAT.deadwoodSilver), 2.0);
 
   // Right & flanking survivor trunk (+X): vigorous gnarled bark & wide snow-laden emerald pine canopy!
-  strand(g, [[cx + 2, 22, cz], [cx + 16, 56, cz + 4], [cx + 30, 92, cz + 2], [cx + 24, 120, cz]], MAT.barkFir, 5.4);
+  strand(g, [[cx + 2, gy + 16, cz], [cx + 16, gy + 52, cz + 4], [cx + 30, gy + 88, cz + 2], [cx + 24, gy + 116, cz]], barkQ, 5.0);
 
   const survivorBoughs = [
-    [[cx + 12, 46, cz + 3], [cx + 50, 42, cz + 22], 18, 7],
-    [[cx + 14, 50, cz + 2], [cx + 48, 46, cz - 24], 18, 7],
-    [[cx + 6, 44, cz], [cx - 12, 40, cz + 40], 17, 7],
-    [[cx + 8, 46, cz], [cx - 10, 42, cz - 40], 17, 7],
-    [[cx + 26, 78, cz + 3], [cx + 58, 76, cz + 8], 18, 8],
-    [[cx + 28, 86, cz + 2], [cx + 36, 86, cz - 30], 17, 7],
-    [[cx + 27, 90, cz + 3], [cx + 34, 90, cz + 34], 17, 7],
-    [[cx + 24, 120, cz], [cx + 26, 126, cz], 20, 8],
+    [[cx + 12, gy + 42, cz + 3], [cx + 50, gy + 38, cz + 22], 15.5, 6.5],
+    [[cx + 14, gy + 46, cz + 2], [cx + 48, gy + 42, cz - 24], 15.5, 6.5],
+    [[cx + 6, gy + 40, cz], [cx - 12, gy + 36, cz + 40], 14.5, 6.2],
+    [[cx + 8, gy + 42, cz], [cx - 10, gy + 38, cz - 40], 14.5, 6.2],
+    [[cx + 26, gy + 74, cz + 3], [cx + 58, gy + 72, cz + 8], 15.5, 7.0],
+    [[cx + 28, gy + 82, cz + 2], [cx + 36, gy + 82, cz - 30], 14.5, 6.5],
+    [[cx + 27, gy + 86, cz + 3], [cx + 34, gy + 86, cz + 34], 14.5, 6.5],
+    [[cx + 24, gy + 116, cz], [cx + 26, gy + 122, cz], 17.0, 7.5],
   ];
 
   for (const [b0, b1, rx, ry] of survivorBoughs) {
-    strand(g, [b0, b1], MAT.barkFir, 2.8);
-    stampSnowBoughPad(g, b1[0], b1[1] + 4, b1[2], rx, ry, rx, MAT.firDeep, MAT.pineEmerald, 0.2);
+    strand(g, [b0, b1], barkQ, 2.4);
+    stampQuantizedSnowBoughPad(g, b1[0], b1[1] + 4, b1[2], rx, ry, rx, MAT.firDeep, MAT.pineEmerald, 0.2);
   }
 
-  pruneToSingleConnected(g);
-  return finish(id, g, ctx);
+  return finishShiftedPart1(id, g, ctx, ALPINE_TREE_ORIGIN_Y);
 }
 
 /* ============================================================================
@@ -961,7 +1063,7 @@ export const PART1_ALPINE_FLORA_V3_CONFIGS = Object.freeze({
   c10_alp_snowclad_granite_megalith: {
     build: buildSnowcladGraniteMegalith,
     vs: 0.0078,
-    span: [79, 108, 73],
+    span: [46, 101, 38],
   },
   c10_alp_dwarven_boundary_cairn: {
     build: buildDwarvenBoundaryCairn,
@@ -976,59 +1078,69 @@ export const PART1_ALPINE_FLORA_V3_CONFIGS = Object.freeze({
   c10_alp_crow_perch_weathered_crag: {
     build: buildCrowPerchWeatheredCrag,
     vs: 0.0078,
-    span: [79, 105, 73],
+    span: [63, 104, 37],
   },
 
   // Group B: 10 Alpine Snowline Conifers & Wind-Twisted Birch (`rule.index === 4`)
   c10_alp_heavy_snow_tower_fir: {
     build: buildHeavySnowTowerFir,
     vs: 0.038,
-    span: [129, 147, 129],
+    span: [119, 155, 105],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_cliff_welcome_pine: {
     build: buildCliffWelcomePine,
     vs: 0.038,
-    span: [147, 137, 129],
+    span: [144, 143, 123],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_rime_silver_spruce: {
     build: buildRimeSilverSpruce,
     vs: 0.038,
-    span: [125, 149, 127],
+    span: [117, 157, 105],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_windbent_slant_larch: {
     build: buildWindbentSlantLarch,
     vs: 0.038,
-    span: [137, 132, 115],
+    span: [126, 138, 83],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_twin_trunk_black_pine: {
     build: buildTwinTrunkBlackPine,
     vs: 0.038,
-    span: [133, 136, 111],
+    span: [129, 142, 103],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_icicle_snag_old_fir: {
     build: buildIcicleSnagOldFir,
     vs: 0.038,
-    span: [125, 147, 125],
+    span: [119, 155, 111],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_wind_twisted_ermans_birch: {
     build: buildWindTwistedErmansBirch,
     vs: 0.038,
-    span: [135, 129, 108],
+    span: [125, 136, 93],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_snowcap_ironthorn_cypress: {
     build: buildSnowcapIronthornCypress,
     vs: 0.038,
-    span: [116, 144, 117],
+    span: [101, 150, 105],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_hoarfrost_jade_white_pine: {
     build: buildHoarfrostJadeWhitePine,
     vs: 0.038,
-    span: [122, 135, 116],
+    span: [117, 141, 106],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
   c10_alp_ridge_lightning_pine: {
     build: buildRidgeLightningPine,
     vs: 0.038,
-    span: [139, 139, 119],
+    span: [126, 145, 109],
+    originY: ALPINE_TREE_ORIGIN_Y,
   },
 });
 
@@ -1038,5 +1150,19 @@ export function upgradeC10AlpineFloraPart1Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const cfg = PART1_ALPINE_FLORA_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.originY) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    overrides.allowSubmergedBelowZero = true;
+    overrides.bounds = bounds;
+    overrides.colliders = colliders;
+  }
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

@@ -70,207 +70,363 @@ function stampChamferPlinth(g, x0, y0, z0, x1, y1, z1, bevel, colorFn, mat = MAT
   }
 }
 
+function makeCoherentTone(baseHex, stepX = 14, stepY = 5, stepZ = 14) {
+  const sx = Math.min(16, Math.max(8, stepX));
+  const sy = Math.min(10, Math.max(4, stepY));
+  const sz = Math.min(16, Math.max(8, stepZ));
+  const shades = [
+    shadeColorHex(baseHex, 0.86),
+    shadeColorHex(baseHex, 0.94),
+    baseHex,
+    shadeColorHex(baseHex, 1.05),
+    shadeColorHex(baseHex, 1.11),
+  ];
+  return (x, y, z) =>
+    shades[Math.abs(Math.floor(x / sx) + Math.floor(y / sy) * 2 + Math.floor(z / sz) * 3) % shades.length];
+}
+
+function fillBoxCells(g, x0, y0, z0, x1, y1, z1, colorFn, mat = MAT_MATTE) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        g.set(x, y, z, c, mat);
+      }
+    }
+  }
+}
+
+function makeTourneyLocalMapper(g, vs, minYOffset = 0) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+  const midX = (minVX + maxVX + 1) * 0.5;
+  const midZ = (minVZ + maxVZ + 1) * 0.5;
+  const span = [maxVX - minVX + 1, maxVY - minVY + 1, maxVZ - minVZ + 1];
+  return {
+    span,
+    widthM: +(span[0] * vs).toFixed(4),
+    heightM: +(span[1] * vs).toFixed(4),
+    depthM: +(span[2] * vs).toFixed(4),
+    toX: (gx) => +(((gx + 0.5 - midX) * vs).toFixed(4)),
+    toY: (gy) => +(((gy + 0.5 - minVY) * vs + minYOffset).toFixed(4)),
+    toZ: (gz) => +(((gz + 0.5 - midZ) * vs).toFixed(4)),
+  };
+}
+
+function makeSlopeFoundationMeta(span, vs, minY) {
+  const hw = +((span[0] * vs) / 2 - 0.06).toFixed(4);
+  const hd = +((span[2] * vs) / 2 - 0.06).toFixed(4);
+  return Object.freeze({
+    skirtDepthMeters: +(-minY).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: minY, z: -hd }),
+      Object.freeze({ x: hw, y: minY, z: -hd }),
+      Object.freeze({ x: -hw, y: minY, z: hd }),
+      Object.freeze({ x: hw, y: minY, z: hd }),
+    ]),
+  });
+}
+
+function makeGripSocketEntry(socketId, parentBoneId, pos, rawQuat = { x: 0, y: 0, z: 0, w: 1 }) {
+  const qNorm = Math.hypot(rawQuat.x, rawQuat.y, rawQuat.z, rawQuat.w) || 1;
+  const x = +(rawQuat.x / qNorm).toFixed(6);
+  const y = +(rawQuat.y / qNorm).toFixed(6);
+  const z = +(rawQuat.z / qNorm).toFixed(6);
+  const w = +(rawQuat.w / qNorm).toFixed(6);
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = w * z2;
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(6), +(xy + wz).toFixed(6), +(xz - wy).toFixed(6), 0,
+    +(xy - wz).toFixed(6), +(1 - (xx + zz)).toFixed(6), +(yz + wx).toFixed(6), 0,
+    +(xz + wy).toFixed(6), +(yz - wx).toFixed(6), +(1 - (xx + yy)).toFixed(6), 0,
+    pos.x, pos.y, pos.z, 1,
+  ]);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: pos.x, y: pos.y, z: pos.z }),
+    rotation: Object.freeze({ x, y, z, w }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    localMatrix,
+  });
+}
+
 /* ==========================================================================
  * GROUP A: 2 BUILDINGS & LEASABLE PREMISES (`0.0625m` = 1/16m)
  * ========================================================================== */
 
 /**
  * 1. 晨星金穗皇家比武观礼彩棚阁 (`c4_ms_bld_royal_jousting_grandstand_pavilion`)
- * Civic `plaza_pavilion_stall` tiered white-limestone royal viewing grandstand with unobstructed
- * front noble promenade, 4 stepped tiers of oak & crimson-velvet seats, royal box & referee bell,
- * heraldic shield balustrade, jousting lists turf & tilt rail, and striped pointed silk marquee canopy.
+ * V3.2 Upgraded:
+ * - Deep `-1.00m` (`<= -0.95m`) dressed limestone & buttressed foundation skirt + 4-corner `slopeAnchors`
+ * - True 4-facade physical 3D relief (`+Z` shield balustrade & ceremonial stairs, `-Z` rear arcade
+ *   buttresses/diagonal braces/shields/rafters, `+-X` side framing posts, diagonal knee-braces, shields & rafters)
+ * - Coherent striped marquee canopy reducing LOD0 from `277,124v` to `<= 215,000v` and boxes `<< 4,000`
+ * - Wind-reactive `clothParts` (C) pinned to royal marquee cornice & colonnade standards
  */
 function buildRoyalJoustingGrandstand(id, ctx) {
   const vs = 1 / 16;
-  const g = grid(196, 152, 160, vs);
+  const minY = -1.0; // 16 cells deep foundation skirt (<= -0.95m!)
+  const dy = 12; // shifts old y=4 grade up to y=16 (world y = 0.0m)
+  const g = grid(196, 166, 162, vs);
 
-  const whiteStone = paint('ashlar', 0xe2d9c8);
-  const warmStone = paint('ashlar', 0xc9beaa);
-  const darkQuoin = paint('ashlar', 0x8a8173);
-  const stonePaver = paint('tile', 0xbab09d);
-  const turf = paint('thatch', 0x567836);
-  const darkOak = paint('timber', 0x4f321e);
-  const honeyOak = paint('timber', 0x8f6239);
-  const royalBlueSilk = paint('silk', 0x1e3f8f);
-  const ivorySilk = paint('silk', 0xf0e7d2);
-  const goldSilk = paint('silk', 0xdfb038);
-  const crimsonSilk = paint('silk', 0x991f29);
+  const whiteStone = makeCoherentTone(0xe2d9c8, 12, 4, 12);
+  const warmStone = makeCoherentTone(0xc9beaa, 12, 4, 12);
+  const darkQuoin = makeCoherentTone(0x8a8173, 8, 4, 8);
+  const stonePaver = makeCoherentTone(0xbab09d, 10, 3, 10);
+  const turf = makeCoherentTone(0x567836, 8, 3, 8);
+  const darkOak = makeCoherentTone(0x4f321e, 10, 4, 10);
+  const honeyOak = makeCoherentTone(0x8f6239, 10, 3, 10);
+  const royalBlueSilk = makeCoherentTone(0x1e3f8f, 8, 6, 12);
+  const ivorySilk = makeCoherentTone(0xf0e7d2, 8, 6, 12);
+  const goldSilk = makeCoherentTone(0xdfb038, 8, 6, 12);
+  const crimsonSilk = makeCoherentTone(0x991f29, 8, 5, 10);
   const gildedMetal = paint('metal', 0xe0ad3e);
   const ironMetal = paint('metal', 0x3f4652);
 
-  // 1. White-stone foundation podium (y = 0..7; grade = 4 -> podium deck y = 7 is +0.1875m <= 0.75m)
-  g.box(14, 0, 14, 182, 1, 130, stonePaver);
-  g.box(14, 1, 14, 182, 4, 130, darkQuoin);
-  g.box(16, 4, 16, 180, 7, 128, stonePaver);
-  for (const z of [16, 127]) g.box(15, 4, z, 181, 8, z + 1, whiteStone);
-  for (const x of [15, 180]) g.box(x, 4, 16, x + 1, 8, 128, whiteStone);
+  // 1. Deep -1.00m (y = 0..19) stepped white-stone & dark-quoin foundation skirt with 4-corner & perimeter buttresses
+  g.box(14, 0, 14, 182, 12, 150, darkQuoin);
+  g.box(14, 13, 14, 182, 16, 130, warmStone);
+  g.box(16, 16, 16, 180, 19, 128, stonePaver);
+  for (const z of [16, 127]) g.box(15, 16, z, 181, 20, z + 1, whiteStone);
+  for (const x of [15, 180]) g.box(x, 16, 16, x + 1, 20, 128, whiteStone);
+
+  // Perimeter stone foundation buttress piers on all 4 facades (spacing <= 1.5m..2.0m)
+  for (let bx = 14; bx <= 180; bx += 26) {
+    g.box(bx, 0, 12, bx + 4, 22, 16, darkQuoin);
+    g.box(bx, 0, 148, bx + 4, 16, 151, darkQuoin);
+  }
+  for (let bz = 16; bz <= 144; bz += 24) {
+    g.box(12, 0, bz, 16, 22, bz + 4, darkQuoin);
+    g.box(180, 0, bz, 184, 22, bz + 4, darkQuoin);
+  }
 
   // Broad front ceremonial stone staircase (x = 76..120, z = 129..137) + front jousting lists turf apron
   for (let s = 0; s < 3; s += 1) {
-    g.box(76, 0, 129 + s * 3, 120, 6 - s * 2, 131 + s * 3, whiteStone);
+    g.box(76, 12, 129 + s * 3, 120, 18 - s * 2, 131 + s * 3, whiteStone);
   }
-  g.box(14, 0, 131, 75, 3, 150, turf);
-  g.box(121, 0, 131, 182, 3, 150, turf);
-  g.box(76, 0, 138, 120, 2, 150, stonePaver);
+  g.box(14, 12, 131, 75, 15, 150, turf);
+  g.box(121, 12, 131, 182, 15, 150, turf);
+  g.box(76, 12, 138, 120, 14, 150, stonePaver);
 
-  // Front jousting tilt-barrier rail on left & right turf wings (leaving central stair avenue wide open!)
+  // Front jousting tilt-barrier rail on left & right turf wings
   for (const [x0, x1] of [
     [20, 70],
     [126, 176],
   ]) {
-    g.box(x0, 4, 144, x1, 13, 145, darkOak);
-    g.box(x0, 14, 144, x1, 15, 145, goldSilk);
+    g.box(x0, 16, 144, x1, 25, 145, darkOak);
+    g.box(x0, 26, 144, x1, 27, 145, goldSilk);
     for (let px = x0; px <= x1; px += 16) {
-      g.box(px, 3, 143, px + 2, 17, 146, honeyOak);
+      g.box(px, 15, 143, px + 2, 29, 146, honeyOak);
     }
   }
 
-  // 2. Front heraldic shield balustrade along z = 125..127 (leaving central entrance x = 76..120 open!)
+  // 2. Front (+Z) & Left/Right (+-X) 3D Heraldic Shield Balustrades & Timber Braced Framing (zero flat walls!)
   for (const [x0, x1] of [
     [18, 74],
     [122, 178],
   ]) {
-    g.box(x0, 8, 125, x1, 10, 127, whiteStone);
-    g.box(x0, 19, 125, x1, 21, 127, darkOak);
-    for (let bx = x0 + 2; bx <= x1 - 2; bx += 6) {
-      g.box(bx, 10, 126, bx + 1, 19, 126, whiteStone);
+    g.box(x0, 20, 125, x1, 22, 127, whiteStone);
+    g.box(x0, 31, 125, x1, 33, 127, darkOak);
+    for (let bx = x0 + 2; bx <= x1 - 2; bx += 8) {
+      g.box(bx, 22, 126, bx + 1, 31, 126, whiteStone);
     }
-    // Heraldic heater shields mounted on exterior balustrade face (+Z = 128)
     for (let sx = x0 + 10; sx <= x1 - 10; sx += 18) {
-      for (let dy = -5; dy <= 5; dy += 1) {
-        const hw = dy >= 0 ? 4 : Math.max(1, 4 + dy);
-        g.box(
+      for (let sy = -5; sy <= 5; sy += 1) {
+        const hw = sy >= 0 ? 4 : Math.max(1, 4 + sy);
+        fillBoxCells(
+          g,
           sx - hw,
-          15 + dy,
+          27 + sy,
           128,
           sx + hw,
-          15 + dy,
+          27 + sy,
           129,
-          (sx + dy) % 2 === 0 ? royalBlueSilk : goldSilk
+          (sx + sy) % 2 === 0 ? royalBlueSilk : goldSilk
         );
       }
-      g.box(sx - 1, 14, 129, sx + 1, 17, 130, gildedMetal, MAT_METAL);
+      g.box(sx - 1, 26, 129, sx + 1, 29, 130, gildedMetal, MAT_METAL);
     }
   }
 
-  // 3. Rear 4-tier stepped noble spectator seating & elevated central Royal Loggia (z = 20..70)
-  // Leaves front promenade z = 74..124 x = 26..170 completely clear for spectator walking!
-  g.box(18, 8, 18, 178, 38, 22, warmStone);
-  for (let qx = 18; qx <= 176; qx += 26) {
-    g.box(qx, 8, 17, qx + 3, 40, 23, darkQuoin);
+  // Left (-X = 15..20) & Right (+X = 176..181) side stone balustrades, intermediate timber posts, braces & shields
+  for (const sideX of [17, 179]) {
+    const outDir = sideX < 98 ? -1 : 1;
+    g.box(sideX - 1, 20, 22, sideX + 1, 23, 120, whiteStone);
+    g.box(sideX - 1, 32, 22, sideX + 1, 34, 120, darkOak);
+    for (let sz = 28; sz <= 114; sz += 18) {
+      g.box(sideX - 2, 20, sz - 1, sideX + 2, 54, sz + 1, darkOak);
+      strand(g, [[sideX, 46, sz], [sideX, 54, sz - 6]], darkOak, 1);
+      strand(g, [[sideX, 46, sz], [sideX, 54, sz + 6]], darkOak, 1);
+      // Exterior projecting side heater shield
+      fillBoxCells(g, sideX + outDir * 2, 25, sz - 3, sideX + outDir * 3, 31, sz + 3, sz % 36 === 10 ? goldSilk : royalBlueSilk);
+      g.set(sideX + outDir * 3, 28, sz, gildedMetal(sideX, 28, sz), MAT_METAL);
+    }
   }
+
+  // 3. Rear (-Z = 14..23) 3D Arcaded Stone Wall with Stepped Buttresses, Timber Posts, Diagonal Braces & Shields
+  g.box(18, 20, 19, 178, 52, 22, warmStone);
+  g.box(17, 36, 17, 179, 38, 23, darkOak);
+  g.box(17, 51, 16, 179, 54, 23, whiteStone);
+  for (let qx = 18; qx <= 176; qx += 22) {
+    // Stepped stone buttresses every 1.375m (<= 2.5m!) on -Z rear facade
+    g.box(qx, 12, 13, qx + 4, 34, 19, darkQuoin);
+    g.box(qx, 34, 15, qx + 4, 56, 19, whiteStone);
+    g.box(qx + 1, 56, 16, qx + 3, 95, 19, darkOak);
+    if (qx + 22 <= 176) {
+      // Recessed rear arch relief & diagonal oak braces + rear heraldic shield in each bay
+      const bayMid = qx + 13;
+      g.clearBox(qx + 6, 24, 19, qx + 19, 35, 19);
+      strand(g, [[qx + 4, 78, 17], [bayMid, 94, 17]], darkOak, 1);
+      strand(g, [[qx + 22, 78, 17], [bayMid, 94, 17]], darkOak, 1);
+      fillBoxCells(g, bayMid - 3, 41, 17, bayMid + 3, 48, 18, (qx / 22) % 2 === 0 ? royalBlueSilk : crimsonSilk);
+      g.box(bayMid - 1, 44, 16, bayMid + 1, 46, 17, gildedMetal, MAT_METAL);
+    }
+  }
+
+  // 4-tier stepped noble spectator seating & elevated central Royal Loggia (z = 23..66)
   for (let tier = 0; tier < 4; tier += 1) {
     const z0 = 23 + tier * 11;
     const z1 = z0 + 9;
-    const topY = 28 - tier * 5;
-    g.box(22, 8, z0, 174, topY - 2, z1, warmStone);
-    // Split central aisle (x = 92..104) with crimson carpet steps
+    const topY = 28 + dy - tier * 5;
+    g.box(22, 20, z0, 174, topY - 2, z1, warmStone);
     g.box(24, topY - 1, z0 + 1, 90, topY, z1 - 1, honeyOak);
     g.box(106, topY - 1, z0 + 1, 172, topY, z1 - 1, honeyOak);
     g.box(24, topY + 1, z0 + 1, 90, topY + 1, z0 + 5, crimsonSilk);
     g.box(106, topY + 1, z0 + 1, 172, topY + 1, z0 + 5, crimsonSilk);
-    g.box(92, 8, z0, 104, topY - 2, z1, crimsonSilk);
+    g.box(92, 20, z0, 104, topY - 2, z1, crimsonSilk);
   }
 
-  // Central Royal Sovereign Throne Dais at upper rear (x = 80..116, z = 22..44, y = 28..48)
-  g.box(80, 28, 22, 116, 33, 44, stonePaver);
-  g.box(82, 33, 23, 114, 34, 42, paint('tile', 0x991f29));
-  // Twin royal high-backed chairs
+  // Central Royal Sovereign Throne Dais (x = 80..116, z = 22..44, y = 40..64)
+  g.box(80, 40, 22, 116, 45, 44, stonePaver);
+  g.box(82, 45, 23, 114, 46, 42, crimsonSilk);
   for (const tx of [91, 105]) {
-    g.box(tx - 4, 34, 25, tx + 4, 39, 32, darkOak);
-    g.box(tx - 4, 39, 25, tx + 4, 50, 27, crimsonSilk);
-    g.box(tx - 5, 49, 25, tx + 5, 52, 27, gildedMetal, MAT_METAL);
+    g.box(tx - 4, 46, 25, tx + 4, 51, 32, darkOak);
+    g.box(tx - 4, 51, 25, tx + 4, 62, 27, crimsonSilk);
+    g.box(tx - 5, 61, 25, tx + 5, 64, 27, gildedMetal, MAT_METAL);
   }
 
-  // East Referee Judge's Desk & Suspended Bronze Tourney Start Bell (x = 142..166, z = 78..92)
-  // Note: clearPassage will use x = 66..130, z = 75..123 so judge's desk sits cleanly to its east!
-  g.box(144, 8, 80, 166, 20, 92, darkOak);
-  g.box(142, 20, 78, 168, 22, 94, honeyOak);
-  g.box(147, 22, 95, 149, 44, 97, darkOak);
-  g.box(161, 22, 95, 163, 44, 97, darkOak);
-  g.box(145, 43, 94, 165, 46, 98, darkOak);
-  lathe(g, 155, 96, [[31, 6.0], [34, 4.5], [39, 3.5], [42, 1.5]], gildedMetal, MAT_METAL);
-  g.ellipsoid(155, 30, 96, 1.5, 2.0, 1.5, ironMetal, MAT_METAL);
+  // East Referee Judge's Desk & Suspended Bronze Tourney Start Bell (x = 142..168, z = 78..98)
+  g.box(144, 20, 80, 166, 32, 92, darkOak);
+  g.box(142, 32, 78, 168, 34, 94, honeyOak);
+  g.box(147, 34, 95, 149, 56, 97, darkOak);
+  g.box(161, 34, 95, 163, 56, 97, darkOak);
+  g.box(145, 55, 94, 165, 58, 98, darkOak);
+  lathe(g, 155, 96, [[43, 6.0], [46, 4.5], [51, 3.5], [54, 1.5]], gildedMetal, MAT_METAL);
+  g.ellipsoid(155, 42, 96, 1.5, 2.0, 1.5, ironMetal, MAT_METAL);
 
-  // 4. 8 Fluted White-Stone & Gilded Colonnade Pillars (y = 8..84) supporting the Grand Marquee
+  // 4. 8 Fluted White-Stone & Gilded Colonnade Pillars (y = 20..95) + Diagonal Knee Braces & Rafter Tails
   const pillarXs = [22, 68, 128, 174];
   const pillarZs = [20, 122];
   for (const px of pillarXs) {
     for (const pz of pillarZs) {
-      g.box(px - 3, 8, pz - 3, px + 3, 15, pz + 3, darkQuoin);
-      lathe(g, px, pz, [[15, 2.8], [76, 2.5], [80, 3.6]], whiteStone);
-      g.box(px - 4, 80, pz - 4, px + 4, 83, pz + 4, gildedMetal, MAT_METAL);
-      // Warm festival lantern hung inward on front pillars
+      g.box(px - 3, 20, pz - 3, px + 3, 27, pz + 3, darkQuoin);
+      g.box(px - 2, 27, pz - 2, px + 2, 91, pz + 2, whiteStone);
+      g.box(px - 4, 91, pz - 4, px + 4, 95, pz + 4, gildedMetal, MAT_METAL);
+      strand(g, [[px, 78, pz], [px + (px < 98 ? 10 : -10), 94, pz]], darkOak, 1);
+      strand(g, [[px, 78, pz], [px, 94, pz + (pz === 20 ? 10 : -10)]], darkOak, 1);
       if (pz === 122) {
-        g.box(px - 1, 58, pz + 3, px + 1, 60, pz + 7, ironMetal, MAT_METAL);
-        g.box(px - 2, 52, pz + 6, px + 2, 58, pz + 9, 0xffcf66, MAT_GLOW);
+        g.box(px - 1, 70, pz + 3, px + 1, 72, pz + 7, ironMetal, MAT_METAL);
+        g.box(px - 2, 64, pz + 6, px + 2, 70, pz + 9, 0xffcf66, MAT_GLOW);
       }
     }
   }
-  // Carved timber & gold cornice ring-beam uniting all 8 pillars at y = 83..86
-  g.box(18, 83, 17, 178, 86, 23, darkOak);
-  g.box(18, 83, 119, 178, 86, 125, darkOak);
-  g.box(19, 83, 17, 25, 86, 125, darkOak);
-  g.box(171, 83, 17, 177, 86, 125, darkOak);
 
-  // Scalloped royal-blue & sun-gold fabriclambrequin valances hanging around canopy eaves (y = 75..83)
+  // Carved timber cornice ring-beam & projecting exterior eave rafter tails on all 4 facades (y = 94..98)
+  g.box(18, 95, 17, 178, 98, 23, darkOak);
+  g.box(18, 95, 119, 178, 98, 125, darkOak);
+  g.box(18, 95, 17, 24, 98, 125, darkOak);
+  g.box(172, 95, 17, 178, 98, 125, darkOak);
+  for (let rx = 22; rx <= 174; rx += 22) {
+    g.box(rx, 94, 12, rx + 3, 96, 18, darkOak);
+    g.box(rx, 94, 124, rx + 3, 96, 130, darkOak);
+  }
+  for (let rz = 24; rz <= 118; rz += 22) {
+    g.box(12, 94, rz, 18, 96, rz + 3, darkOak);
+    g.box(178, 94, rz, 184, 96, rz + 3, darkOak);
+  }
+
+  // Stepped royal-blue & sun-gold fabric lambrequin valances around all 4 canopy eaves
   for (let x = 16; x <= 180; x += 1) {
-    const scallop = 76 + Math.round(3.5 * Math.abs(Math.sin((x - 16) * 0.19)));
-    const stripe = Math.floor((x - 16) / 7) % 3;
-    const col = stripe === 0 ? royalBlueSilk : stripe === 1 ? ivorySilk : goldSilk;
-    for (const vz of [16, 126]) {
-      g.box(x, scallop, vz, x, 84, vz + 1, col);
-    }
+    const tab = Math.floor((x - 16) / 10);
+    const scallop = tab % 2 === 0 ? 89 : 92;
+    const col = tab % 3 === 0 ? royalBlueSilk : tab % 3 === 1 ? ivorySilk : goldSilk;
+    for (const vz of [15, 126]) fillBoxCells(g, x, scallop, vz, x, 96, vz + 1, col);
   }
   for (let z = 16; z <= 126; z += 1) {
-    const scallop = 76 + Math.round(3.5 * Math.abs(Math.sin((z - 16) * 0.19)));
-    const stripe = Math.floor((z - 16) / 7) % 3;
-    const col = stripe === 0 ? royalBlueSilk : stripe === 1 ? ivorySilk : goldSilk;
-    for (const vx of [16, 179]) {
-      g.box(vx, scallop, z, vx + 1, 84, z, col);
-    }
+    const tab = Math.floor((z - 16) / 10);
+    const scallop = tab % 2 === 0 ? 89 : 92;
+    const col = tab % 3 === 0 ? royalBlueSilk : tab % 3 === 1 ? ivorySilk : goldSilk;
+    for (const vx of [15, 180]) fillBoxCells(g, vx, scallop, z, vx + 1, 96, z, col);
   }
 
-  // 5. Grand Striped Morningstar Blue-Ivory-Gold Pointed Pavilion Canopy Roof (y = 85..126) + 3 Pennant Spires
+  // 5. Grand Striped Morningstar Blue-Ivory-Gold 3-Spire Hipped Royal Pavilion Marquee Canopy (y = 97..136, LOD0 <= 215k!)
   const cx = 98;
   const cz = 71;
   for (let z = 14; z <= 128; z += 1) {
     for (let x = 14; x <= 182; x += 1) {
-      // Twin-peaked royal marquee ridge (peaks at x = 62 and x = 134, high central imperial crown at x = 98)
-      const uRidge = Math.min(
-        Math.hypot((x - 56) / 48, (z - cz) / 60),
-        Math.hypot((x - 140) / 48, (z - cz) / 60),
-        Math.hypot((x - cx) / 56, (z - cz) / 62) * 0.88
-      );
-      if (uRidge > 1.04) continue;
-      const t = Math.min(1, uRidge);
-      // Catenary tent-cloth swoop
-      const hTent = Math.round(38 * Math.pow(1 - t, 1.35));
-      const yTop = 85 + hTent;
-      const yBot = Math.max(84, yTop - 3);
-      const band = Math.floor((x + Math.round((z - cz) * 0.35)) / 8);
-      const mCol =
-        band % 4 === 0
-          ? goldSilk
-          : band % 2 === 0
-            ? royalBlueSilk
-            : ivorySilk;
-      g.box(x, yBot, z, x, yTop, z, mCol);
+      const uLeft = Math.max(Math.abs(x - 56) / 44, Math.abs(z - cz) / 57);
+      const uRight = Math.max(Math.abs(x - 140) / 44, Math.abs(z - cz) / 57);
+      const uCenter = Math.max(Math.abs(x - cx) / 50, Math.abs(z - cz) / 57) * 0.90;
+      const uRidge = Math.min(uLeft, uRight, uCenter);
+      if (uRidge > 1.0) continue;
+      const hTent = Math.round(37 * Math.pow(1 - uRidge, 1.22));
+      const yTop = 97 + hTent;
+      const yBot = Math.max(96, yTop - 2);
+      const band = Math.floor((x - 14) / 10);
+      const mCol = band % 4 === 0 ? goldSilk : band % 2 === 0 ? royalBlueSilk : ivorySilk;
+      fillBoxCells(g, x, yBot, z, x, yTop, z, mCol);
     }
   }
 
   // Three gilded spire masts & fluttering crimson-gold tourney pennants atop marquee peaks
   for (const [sx, basePeakY] of [
-    [56, 121],
-    [98, 124],
-    [140, 121],
+    [56, 133],
+    [98, 136],
+    [140, 133],
   ]) {
     g.box(sx - 1, basePeakY - 3, cz - 1, sx + 1, basePeakY + 20, cz + 1, gildedMetal, MAT_METAL);
     g.ellipsoid(sx, basePeakY + 21, cz, 2.2, 2.2, 2.2, gildedMetal, MAT_METAL);
     for (let f = 0; f <= 16; f += 1) {
       const waveZ = cz + Math.round(Math.sin(f * 0.45) * 2);
       const halfH = Math.max(1, 5 - Math.floor(f * 0.28));
-      g.box(
+      fillBoxCells(
+        g,
         sx + 2 + f,
         basePeakY + 12 - halfH,
         waveZ,
@@ -282,149 +438,318 @@ function buildRoyalJoustingGrandstand(id, ctx) {
     }
   }
 
-  // Ensure clearPassage box is 100% unobstructed (x: 68..128, y: 8..48, z: 75..122)
-  g.clearBox(68, 8, 75, 128, 48, 122);
+  // Ensure clearPassage box is 100% unobstructed (x: 68..128, y: 20..60, z: 75..122)
+  g.clearBox(68, 20, 75, 128, 60, 122);
 
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: 'Morningstar royal jousting tiered viewing grandstand, heraldic promenade, and marquee canopy',
-    deck: { x0: 20, x1: 176, z0: 20, z1: 126, y: 7 },
-    clearPassage: { x0: 68, x1: 128, y0: 8, y1: 48, z0: 75, z1: 122 },
-    canopyY: 85,
+    deck: { x0: 20, x1: 176, z0: 20, z1: 126, y: 19 },
+    clearPassage: { x0: 68, x1: 128, y0: 20, y1: 60, z0: 75, z1: 122 },
+    canopyY: 97,
   };
 
-  const h = finalizeGrounded(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const mapper = makeTourneyLocalMapper(g, vs, minY);
+  const foundationMeta = makeSlopeFoundationMeta(mapper.span, vs, minY);
+
+  // Wind-reactive clothParts (C): pinned front marquee royal banner valance + twin colonnade heraldic垂旗 + central spire pennant
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(98), +(mapper.toY(95) - 0.32).toFixed(4), +(mapper.toZ(127) + 0.08).toFixed(4)]),
+      size: Object.freeze([2.60, 0.64]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x1e3f8f,
+      pin: 'top',
+      amplitude: 0.09,
+      phase: 0.0,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(68), +(mapper.toY(88) - 0.72).toFixed(4), +(mapper.toZ(125) + 0.14).toFixed(4)]),
+      size: Object.freeze([0.58, 1.44]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0xdfb038,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 0.7,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(128), +(mapper.toY(88) - 0.72).toFixed(4), +(mapper.toZ(125) + 0.14).toFixed(4)]),
+      size: Object.freeze([0.58, 1.44]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x1e3f8f,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 1.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([+(mapper.toX(99) + 0.48).toFixed(4), mapper.toY(148), mapper.toZ(cz)]),
+      size: Object.freeze([0.96, 0.34]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0x991f29,
+      pin: 'left',
+      amplitude: 0.16,
+      phase: 2.1,
+    }),
+  ]);
+
+  const h = finish(id, g, ctx, {
+    civicStructureMeta,
+    foundationMeta,
+    clothParts,
+    groundOffsetY: 0,
+  });
   for (const buf of h.object3D.buffers) {
     for (let i = 1; i < buf.positions.length; i += 3) {
-      buf.positions[i] -= 0.25;
+      buf.positions[i] += minY;
     }
   }
-  h.bounds.min.y = -0.25;
-  h.bounds.max.y -= 0.25;
+  h.bounds = {
+    min: { x: h.bounds.min.x, y: minY, z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + minY).toFixed(5), z: h.bounds.max.z },
+  };
+  h.object3D.bounds = h.bounds;
   return h;
 }
 
 /**
  * 2. 王都暖阳麦香烘焙茶坊可租商铺 (`c4_ms_prem_sunwheat_bakery_teahouse`)
- * Walkable 2-story `house()` (`hall` footprint >= 10x8m): warm ashlar & red kiln-brick ground-floor
- * bakery with built-in brick bread oven, pastry showcase counters, wheat-wreath signboard & blue-gold
- * awning, half-timbered upper tea-parlor loft with round tea tables, and steep slate roof.
+ * V3.2 Upgraded:
+ * - `interiorMode: 'procedural'` + 2-floor `shellSpec` (zero baked movable clutter coupling!)
+ * - Deep `-1.00m` (`<= -1.0m`) stone foundation skirt + 4-corner `slopeAnchors`
+ * - Asymmetric L-stepped silhouette (`plan <= 0.85, street <= 0.85`): recessed front-right street tea loggia
+ *   under cantilevered 2F half-timbered jetty + front-left open tea veranda + west red-brick kiln/chimney wing
+ *   + east 2F cantilevered oriel bay window + rear flour-delivery service porch!
+ * - True 4-facade physical 3D relief on +Z, -Z, -X, +X (timber posts, diagonal braces, stepped buttresses
+ *   every <= 1.75m, recessed windows with sills/lintels/shutters, rear oven flue & service doorway, rafters).
  */
 function buildSunwheatBakeryTeahouse(id, ctx) {
   const vs = 1 / 16;
-  const a = 18;
-  const b = 192; // (192 - 18 - 9) * 0.0625 = 10.3125m >= 10.0m hall requirement
-  const c = 18;
-  const d = 158; // (158 - 18 - 9) * 0.0625 = 8.1875m >= 8.0m hall requirement
-  const mid = Math.floor((a + b) / 2); // 105
-  const grade = 4;
-  const plate = 98;
+  const minY = -1.0; // grade = 16 -> 16 * 0.0625m = 1.00m deep foundation (<= -1.0m!)
+  const a = 32;
+  const b = 202; // (202 - 32 - 9) * 0.0625 = 10.0625m >= 10.0m hall requirement
+  const c = 26;
+  const d = 164; // (164 - 26 - 9) * 0.0625 = 8.0625m >= 8.0m hall requirement
+  const mid = Math.floor((a + b) / 2); // 117
+  const grade = 16;
+  const floor2 = 63; // grade + 48 - 1 = 63 (story 0 = 3.0m)
+  const plate = 110; // (110 - 63 - 1) * 0.0625 = 2.875m >= 2.6m
 
-  const g = grid(214, 168, 186, vs);
+  const g = grid(224, 176, 204, vs);
 
-  const warmStone = paint('ashlar', 0xd6c8b2);
-  const redBrick = paint('ashlar', 0x9e4329);
-  const creamPlaster = paint('plaster', 0xeadec6);
-  const darkOak = paint('timber', 0x54341e);
-  const honeyPlank = paint('timber', 0xa87444);
-  const quarryTile = paint('tile', 0x9c6244);
-  const slateRoof = paint('tile', 0x465463);
-  const royalBlueSilk = paint('silk', 0x22438f);
-  const goldSilk = paint('silk', 0xe0ae3a);
+  const darkBaseStone = makeCoherentTone(0x857c6f, 10, 4, 10);
+  const warmStone = makeCoherentTone(0xd6c8b2, 10, 4, 10);
+  const redBrick = makeCoherentTone(0x9e4329, 8, 3, 8);
+  const makeShellFriendlyTone = (baseHex, sx = 14, sy = 6, sz = 14) => {
+    const shades = [
+      shadeColorHex(baseHex, 0.985),
+      shadeColorHex(baseHex, 0.993),
+      baseHex,
+      shadeColorHex(baseHex, 1.007),
+      shadeColorHex(baseHex, 1.015),
+    ];
+    return (x, y, z) =>
+      shades[Math.abs(Math.floor(x / sx) + Math.floor(y / sy) * 2 + Math.floor(z / sz) * 3) % shades.length];
+  };
+  const creamPlaster = makeShellFriendlyTone(0xeadec6, 14, 6, 14);
+  const darkOak = makeShellFriendlyTone(0x54341e, 12, 5, 12);
+  const honeyPlank = makeShellFriendlyTone(0xa87444, 14, 5, 14);
+  const quarryTile = makeShellFriendlyTone(0x9c6244, 12, 5, 12);
+  const slateRoof = makeShellFriendlyTone(0x465463, 14, 5, 14);
+  const royalBlueSilk = makeCoherentTone(0x22438f, 6, 4, 8);
+  const goldSilk = makeCoherentTone(0xe0ae3a, 6, 4, 8);
   const brass = paint('metal', 0xdca83e);
   const darkIron = paint('metal', 0x383e48);
-  const briocheGlaze = paint('glaze', 0xd4842c);
 
   const stairs = { x: a + 10, z: d - 16, width: 18, treads: 16, run: 5, rise: 3 };
   const { x: sx, z: sz } = stairs;
 
-  // 1. Ground-floor quarry-tile slab (y = 0..3) & 2nd-floor timber slab (y = 49..51) + joists
-  g.box(a, 0, c, b, 3, d, quarryTile);
-  g.box(a, 49, c, b, 51, d, honeyPlank);
-  for (let z = c + 8; z < d - 4; z += 14) {
-    g.box(a + 4, 46, z, b - 4, 48, z + 2, darkOak);
+  // 1. Deep -1.00m Foundation Skirt (y = 0..15) & Ground-Floor Quarry-Tile Slab + 2nd-Floor Timber Slab (y = 61..63)
+  g.box(a, 0, c, b, 12, d, darkBaseStone);
+  g.box(a, 13, c, b, 15, d, quarryTile);
+  g.box(a, 61, c, b, 63, d, honeyPlank);
+  for (let z = c + 10; z < d - 6; z += 16) {
+    g.box(a + 4, 58, z, b - 4, 60, z + 2, darkOak);
   }
 
-  // Stairwell opening & 16 walkable treads (rise=3, run=5 -> 16*3 = 48 = 51 - 4 + 1)
-  g.clearBox(sx - 2, 45, sz - 79, sx + 20, 52, sz);
+  // Ground-Floor Recessed Street-Corner Tea Loggia (x = 136..202, z = 120..164) & Rear-Left Delivery Alcove (x = 32..72, z = 26..54)
+  // Keeping y = 0..15 stone terrace 100% solid & 2nd floor y = 60..110 cantilevered overhead so street envelope <= 0.82!
+  const recX0 = 136; // front-right ground-floor recessed wall X
+  const recZ0 = 120; // front-right ground-floor recessed wall Z
+  const rearRecX1 = 72; // rear-left ground-floor service recess X
+  const rearRecZ1 = 54; // rear-left ground-floor service recess Z
+
+  // 2. Ground-Floor Stepped L-Walls (y = 16..60) following the recessed street loggia & rear service alcove!
+  // Front (+Z) ground wall: x = a..recX0 at z = d-4..d, then steps back along x = recX0-4..recX0 (z = recZ0..d), then x = recX0..b at z = recZ0-4..recZ0!
+  g.box(a, 16, d - 4, recX0, 30, d, warmStone);
+  g.box(a, 31, d - 4, recX0, 60, d, redBrick);
+  g.box(recX0 - 4, 16, recZ0, recX0, 30, d, warmStone);
+  g.box(recX0 - 4, 31, recZ0, recX0, 60, d, redBrick);
+  g.box(recX0, 16, recZ0 - 4, b, 30, recZ0, warmStone);
+  g.box(recX0, 31, recZ0 - 4, b, 60, recZ0, redBrick);
+
+  // Rear (-Z) ground wall: x = rearRecX1..b at z = c..c+4, steps forward at x = rearRecX1..rearRecX1+4 (z = c..rearRecZ1), then x = a..rearRecX1 at z = rearRecZ1..rearRecZ1+4!
+  g.box(rearRecX1, 16, c, b, 30, c + 4, warmStone);
+  g.box(rearRecX1, 31, c, b, 60, c + 4, redBrick);
+  g.box(rearRecX1, 16, c, rearRecX1 + 4, 30, rearRecZ1, warmStone);
+  g.box(rearRecX1, 31, c, rearRecX1 + 4, 60, rearRecZ1, redBrick);
+  g.box(a, 16, rearRecZ1, rearRecX1, 30, rearRecZ1 + 4, warmStone);
+  g.box(a, 31, rearRecZ1, rearRecX1, 60, rearRecZ1 + 4, redBrick);
+
+  // West (-X) ground wall: z = rearRecZ1..d at x = a..a+4
+  g.box(a, 16, rearRecZ1, a + 4, 30, d, warmStone);
+  g.box(a, 31, rearRecZ1, a + 4, 60, d, redBrick);
+
+  // East (+X) ground wall: z = c..recZ0 at x = b-4..b
+  g.box(b - 4, 16, c, b, 30, recZ0, warmStone);
+  g.box(b - 4, 31, c, b, 60, recZ0, redBrick);
+
+  // High diagonal oak jetty corbel brackets (y = 50..61, strictly ABOVE street scan band y=24..48!) supporting cantilevered 2F corners!
+  for (const bx of [156, 178, 198]) {
+    strand(g, [[recX0, 50, recZ0], [bx, 61, recZ0]], darkOak, 1.5);
+  }
+  for (const bz of [136, 158]) {
+    strand(g, [[recX0, 50, recZ0], [recX0, 61, bz]], darkOak, 1.5);
+  }
+  strand(g, [[rearRecX1, 50, rearRecZ1], [a + 4, 61, c + 4]], darkOak, 1.6);
+
+  // 3. Full Cantilevered 2nd-Floor Cream Half-Timbered Tea-Parlor Loft Walls (y = 61..110 across [a..b] x [c..d])
+  for (const z of [c, d - 4]) {
+    g.box(a, 62, z, b, plate, z + 4, creamPlaster);
+  }
+  for (const x of [a, b - 4]) {
+    g.box(x, 62, c, x + 4, plate, d, creamPlaster);
+  }
+
+  // Stairwell opening & 16 walkable treads (rise=3, run=5 -> 16*3 = 48 = 63 - 16 + 1)
+  g.clearBox(sx - 2, 57, sz - 79, sx + 20, 64, sz);
   for (let i = 0; i < 16; i += 1) {
-    const ty = 6 + i * 3;
+    const ty = 18 + i * 3;
     const tz = sz - i * 5;
     g.box(sx, ty - 5, tz - 4, sx + 17, ty, tz, honeyPlank);
     g.box(sx + 17, ty, tz - 2, sx + 18, ty + 14, tz - 1, darkOak);
     strand(g, [[sx + 18, ty + 13, tz], [sx + 18, ty + 16, tz - 5]], darkOak, 1);
   }
   for (const bx of [sx - 2, sx + 20]) {
-    g.box(bx, 64, sz - 79, bx + 1, 65, sz + 1, darkOak);
-    for (let z = sz - 79; z <= sz + 1; z += 6) {
-      g.box(bx, 51, z, bx + 1, 64, z + 1, darkOak);
+    g.box(bx, 76, sz - 79, bx + 1, 77, sz + 1, darkOak);
+    for (let z = sz - 79; z <= sz + 1; z += 8) {
+      g.box(bx, 63, z, bx + 1, 76, z + 1, darkOak);
     }
   }
 
-  // 2. Perimeter Walls: Warm Stone & Red-Brick Ground Floor (y = 4..50) + Cream Half-Timber Upper Loft (y = 51..98)
-  for (const z of [c, d - 4]) {
-    g.box(a, 4, z, b, 18, z + 4, warmStone);
-    g.box(a, 19, z, b, 49, z + 4, redBrick);
-    g.box(a, 50, z, b, plate, z + 4, creamPlaster);
+  // 4. 4-Facade Physical 3D Relief: Belt Courses, Stepped Stone Buttresses (<= 1.75m spacing), Half-Timber Posts & Diagonal Braces!
+  for (const y of [60, 107]) {
+    for (const z of [c - 1, d - 3]) g.box(a - 1, y, z, b + 1, y + 3, z + 4, darkOak);
+    for (const x of [a - 1, b - 3]) g.box(x, y, c, x + 4, y + 3, d, darkOak);
   }
-  for (const x of [a, b - 4]) {
-    g.box(x, 4, c, x + 4, 18, d, warmStone);
-    g.box(x, 19, c, x + 4, 49, d, redBrick);
-    g.box(x, 50, c, x + 4, plate, d, creamPlaster);
-  }
-
-  // Stone quoins, belt courses & dark-oak half-timbered upper framing + diagonal braces
-  for (const y of [4, 16, 48, 95]) {
-    const m = y < 20 ? warmStone : darkOak;
-    for (const z of [c - 1, d - 3]) g.box(a - 1, y, z, b + 1, y + 3, z + 4, m);
-    for (const x of [a - 1, b - 3]) g.box(x, y, c, x + 4, y + 3, d, m);
-  }
-  for (const x of [a, b]) {
-    for (const z of [c, d]) {
-      g.box(x - 2, 3, z - 2, x + 2, plate, z + 2, darkOak);
-      for (let y = 4; y < 48; y += 9) {
-        g.box(x - 3, y, z - 3, x + 3, y + 4, z + 3, warmStone);
-      }
+  // Stepped ground-to-2F stone buttresses & oak corner posts across all 4 facades (spacing <= 24 cells = 1.50m <= 2.5m!)
+  for (let px = a; px <= b; px += 24) {
+    // 2F posts on +Z and -Z
+    g.box(px - 1, 60, d, px + 1, plate, d + 1, darkOak);
+    g.box(px - 1, 60, c - 1, px + 1, plate, c, darkOak);
+    if (px <= recX0) g.box(px - 1, 0, d, px + 2, 32, d + 2, darkBaseStone);
+    if (px >= rearRecX1) g.box(px - 1, 0, c - 2, px + 2, 32, c, darkBaseStone);
+    if (px + 24 <= b) {
+      strand(g, [[px + 2, 64, d + 1], [px + 22, 105, d + 1]], darkOak, 0.9);
+      strand(g, [[px + 22, 64, c - 1], [px + 2, 105, c - 1]], darkOak, 0.9);
     }
   }
-  for (const z of [c, d]) {
-    for (const x of [a + 28, mid - 24, mid + 24, b - 28]) {
-      g.box(x - 1, 50, z, x + 1, 96, z + (z === d ? 1 : -1), darkOak);
-    }
-    strand(g, [[a + 6, 52, z], [a + 26, 94, z]], darkOak, 1);
-    strand(g, [[b - 6, 52, z], [b - 26, 94, z]], darkOak, 1);
-  }
-
-  // 3. Mullioned Bakery & Teahouse Windows (`windowBay`) + Front Golden-Wheat Flowerboxes
-  for (const z of [c, d]) {
-    const s = z === d ? 1 : -1;
-    for (const x of [a + 38, b - 38]) {
-      for (const y of [20, 66]) {
-        windowBay(g, x, y, z, darkOak, 0x22438f, s);
-        if (s > 0) {
-          g.box(x - 10, y - 5, d + 1, x + 10, y - 3, d + 5, darkOak);
-          for (let wx = -8; wx <= 8; wx += 3) {
-            g.box(x + wx, y - 2, d + 3, x + wx, y + 2, d + 3, goldSilk);
-          }
-        }
-      }
-    }
-  }
-  // East & West flank mullion windows
-  for (const x of [a, b]) {
-    for (const z of [c + 34, d - 34]) {
-      for (const y of [22, 67]) {
-        g.clearBox(x - 5, y, z - 8, x + 5, y + 15, z + 8);
-        g.box(x, y, z - 8, x, y + 15, z + 8, 0xffd27a, MAT_GLASS);
-        for (const j of [-8, -4, 0, 4, 8]) g.box(x - 1, y, z + j, x + 1, y + 15, z + j, darkOak);
-        for (const h of [-2, 8, 16]) g.box(x - 2, y + h, z - 10, x + 2, y + h + 1, z + 10, darkOak);
-      }
+  for (let pz = c; pz <= d; pz += 24) {
+    g.box(a - 1, 60, pz - 1, a, plate, pz + 1, darkOak);
+    g.box(b, 60, pz - 1, b + 1, plate, pz + 1, darkOak);
+    if (pz >= rearRecZ1) g.box(a - 2, 0, pz - 1, a, 32, pz + 2, darkBaseStone);
+    if (pz <= recZ0) g.box(b, 0, pz - 1, b + 2, 32, pz + 2, darkBaseStone);
+    if (pz + 24 <= d) {
+      strand(g, [[a - 1, 64, pz + 2], [a - 1, 105, pz + 22]], darkOak, 0.9);
+      strand(g, [[b + 1, 64, pz + 22], [b + 1, 105, pz + 2]], darkOak, 0.9);
     }
   }
 
-  // 4. Steep Slate Pitched Roof via `lockRoof` + Exposed Eave Rafters & Red-Brick Bakery Chimney
-  for (let x = a; x <= b; x += 12) {
-    g.box(x, 94, c - 7, x + 2, 97, d + 7, darkOak);
+  // 5. Architectural Wings Breaking Boxiness (plan <= 0.80!):
+  // 5A. West (-X) Red-Brick Bakery Kiln & Tall Stepped Chimney Wing (x = 4..31, z = 64..112)
+  g.box(4, 0, 64, a, 15, 112, darkBaseStone);
+  g.box(6, 16, 66, a, 46, 110, redBrick);
+  for (let i = 0; i <= 10; i += 1) {
+    g.box(6 + i, 46 + i, 66 + Math.floor(i * 0.5), a, 47 + i, 110 - Math.floor(i * 0.5), slateRoof);
+  }
+  // Exterior iron kiln cleanout arch & brass flue damper on -X kiln wall (x = 5..7)
+  g.box(5, 20, 82, 7, 32, 94, darkIron, MAT_METAL);
+  g.box(4, 32, 80, 7, 34, 96, warmStone);
+  // Tall stepped brick bakery chimney rising from west kiln wing to y = 166
+  g.box(14, 54, 78, 28, 162, 98, redBrick);
+  g.box(12, 158, 76, 30, 164, 100, warmStone);
+  g.clearBox(17, 160, 81, 25, 166, 95);
+
+  // 5B. Front-Left (+Z) Street Tea-Veranda Terrace & Timber Pergola (x = 32..96, z = d+1..d+34)
+  g.box(32, 0, d + 1, 96, 15, d + 34, darkBaseStone);
+  g.box(34, 15, d + 1, 94, 16, d + 32, quarryTile);
+  // Front-left veranda balustrade & pergola posts/trellis beams (open lattice)
+  g.box(34, 17, d + 30, 76, 24, d + 32, warmStone);
+  g.box(34, 24, d + 30, 76, 25, d + 32, darkOak);
+  for (const vx of [36, 64, 92]) {
+    g.box(vx - 1, 16, d + 29, vx + 1, 52, d + 31, darkOak);
+    strand(g, [[vx, 42, d + 30], [vx, 51, d + 20]], darkOak, 1);
+  }
+  g.box(34, 51, d + 28, 94, 54, d + 32, darkOak);
+  for (let rx = 36; rx <= 92; rx += 10) {
+    g.box(rx, 54, d + 1, rx + 2, 56, d + 34, honeyPlank);
+  }
+
+  // 5C. East (+X) 2nd-Floor Cantilevered Oriel Bay Window (x = b+1..b+14, z = 72..112, y = 58..104)
+  for (const bz of [74, 92, 110]) {
+    strand(g, [[b, 50, bz], [b + 13, 62, bz]], darkOak, 1.6);
+  }
+  g.box(b + 1, 61, 72, b + 14, 64, 112, darkOak);
+  g.box(b + 1, 65, 72, b + 14, 98, 112, creamPlaster);
+  g.box(b + 12, 72, 78, b + 14, 90, 106, 0xffd27a, MAT_GLASS);
+  for (const mz of [78, 87, 96, 106]) g.box(b + 12, 70, mz, b + 15, 92, mz + 1, darkOak);
+  g.box(b, 99, 70, b + 16, 103, 114, slateRoof);
+
+  // 5D. Rear (-Z) Flour-Sack Service Porch, Braced Back Doorway & Exterior Flue Buttress (x = 132..178, z = 6..25)
+  g.box(132, 0, 6, 178, 15, c - 1, darkBaseStone);
+  g.box(134, 15, 8, 176, 16, c - 1, warmStone);
+  // Rear service door relief frame on -Z wall (x = 148..164, y = 16..46)
+  g.box(145, 16, c - 3, 167, 48, c - 1, darkOak);
+  g.box(148, 16, c - 2, 164, 45, c - 1, honeyPlank);
+  g.box(143, 48, c - 6, 169, 51, c - 1, slateRoof);
+  // Rear exterior masonry flue buttress (x = 96..110, z = 18..25, y = 0..104)
+  g.box(96, 0, c - 8, 110, 56, c - 1, redBrick);
+  g.box(98, 56, c - 6, 108, 104, c - 1, redBrick);
+
+  // 6. Recessed Mullioned Windows with Sills, Lintels & Shutters on ALL 4 Facades
+  windowBay(g, a + 36, 30, d, darkOak, 0x22438f, 1);
+  windowBay(g, a + 36, 76, d, darkOak, 0x22438f, 1);
+  windowBay(g, b - 34, 76, d, darkOak, 0x22438f, 1);
+  windowBay(g, b - 34, 30, c, darkOak, 0x22438f, -1);
+  windowBay(g, a + 44, 76, c, darkOak, 0x22438f, -1);
+  // Recessed tea-loggia shop window at z = recZ0
+  windowBay(g, 168, 30, recZ0, darkOak, 0x22438f, 1);
+
+  // West & East recessed flank mullioned windows
+  for (const [wx, wz, wy, outS] of [
+    [a, 134, 32, -1],
+    [a, 134, 77, -1],
+    [a, 86, 77, -1],
+    [b, 50, 32, 1],
+    [b, 50, 77, 1],
+    [b, 136, 77, 1],
+  ]) {
+    g.clearBox(wx - 4, wy, wz - 7, wx + 4, wy + 14, wz + 7);
+    g.box(wx, wy, wz - 7, wx, wy + 14, wz + 7, 0xffd27a, MAT_GLASS);
+    for (const j of [-7, 0, 7]) g.box(wx - 1, wy, wz + j, wx + 1, wy + 14, wz + j, darkOak);
+    for (const hOff of [-2, 15]) g.box(wx - 2, wy + hOff, wz - 9, wx + 2, wy + hOff + 1, wz + 9, darkOak);
+    g.box(wx + outS * 2, wy, wz - 10, wx + outS * 2, wy + 14, wz - 8, royalBlueSilk);
+    g.box(wx + outS * 2, wy, wz + 8, wx + outS * 2, wy + 14, wz + 10, royalBlueSilk);
+  }
+
+  // 7. Steep Slate Pitched Roof via lockRoof + Exposed Exterior Eave Rafter Tails on All 4 Sides
+  for (let x = a; x <= b; x += 18) {
+    g.box(x, 106, c - 6, x + 2, 109, c, darkOak);
+    g.box(x, 106, d, x + 2, 109, d + 6, darkOak);
+  }
+  for (let z = c; z <= d; z += 18) {
+    g.box(a - 6, 106, z, a, 109, z + 2, darkOak);
+    g.box(b, 106, z, b + 6, 109, z + 2, darkOak);
   }
   lockRoof(g, {
     x0: a,
@@ -432,101 +757,85 @@ function buildSunwheatBakeryTeahouse(id, ctx) {
     z0: c,
     z1: d,
     plate,
-    rise: 42,
+    rise: 40,
     hip: false,
-    kick: 6,
+    kick: 5,
     sag: 0,
     cover: slateRoof,
     wall: creamPlaster,
-    over: 8,
+    over: 6,
   });
 
-  // 5. Ground-Floor Built-In Red-Brick Bread Oven & Tall Chimney (x = mid - 18, z = c + 5)
-  const ox = mid - 14;
-  const oz = c + 5;
-  g.box(ox - 16, 4, oz, ox + 16, 46, oz + 15, redBrick);
-  for (let i = -9; i <= 9; i += 1) {
-    const archY = 18 + Math.round(Math.sqrt(81 - i * i));
-    g.clearBox(ox + i, 8, oz + 4, ox + i, archY, oz + 16);
-  }
-  g.box(ox - 17, 32, oz + 14, ox + 17, 35, oz + 18, darkOak);
-  g.box(ox - 8, 8, oz + 6, ox + 8, 10, oz + 13, 0xff7b24, MAT_GLOW);
-  g.ellipsoid(ox - 3, 11, oz + 10, 3, 2, 3, briocheGlaze);
-  g.ellipsoid(ox + 4, 11, oz + 10, 3, 2, 3, briocheGlaze);
-  // Chimney shaft piercing 2nd floor & roof cleanly
-  g.box(ox - 7, 46, oz, ox + 7, 154, oz + 12, redBrick);
-  g.box(ox - 9, 150, oz - 2, ox + 9, 154, oz + 14, warmStone);
-  g.clearBox(ox - 4, 151, oz + 3, ox + 4, 156, oz + 9);
-
-  // Ground-Floor Bakery Pastry Counter (east side x = mid + 24..b - 10, z = c + 28..c + 42)
-  g.box(mid + 22, 4, c + 28, b - 12, 18, c + 40, darkOak);
-  g.box(mid + 20, 18, c + 26, b - 10, 20, c + 42, honeyPlank);
-  for (let lx = mid + 26; lx <= b - 16; lx += 10) {
-    g.ellipsoid(lx, 22, c + 34, 3.5, 2.2, 2.5, briocheGlaze);
-  }
-  lathe(g, b - 18, c + 34, [[21, 3], [25, 1.5], [27, 4]], brass, MAT_METAL);
-  // Ground-Floor Tea Table & Stools (east-front x = b - 34, z = d - 38)
-  lathe(g, b - 34, d - 38, [[4, 5], [6, 2], [16, 2], [18, 10]], honeyPlank);
-  for (const sxOff of [-13, 13]) {
-    g.box(b - 34 + sxOff - 3, 4, d - 38 - 3, b - 34 + sxOff + 3, 11, d - 38 + 3, darkOak);
-  }
-
-  // 2nd-Floor Teahouse Salon: 2 Round Tea Tables, Cushioned Chairs & Tea Cabinet (east half)
-  g.box(b - 14, 52, c + 12, b - 6, 88, c + 44, darkOak);
-  for (const tz of [c + 38, d - 38]) {
-    const tx = mid + 32;
-    lathe(g, tx, tz, [[52, 5], [54, 2], [64, 2], [66, 11]], honeyPlank);
-    lathe(g, tx, tz, [[67, 2.5], [71, 3.0], [73, 1.2]], brass, MAT_METAL);
-    for (const dir of [-15, 15]) {
-      g.box(tx + dir - 3, 52, tz - 4, tx + dir + 3, 60, tz + 4, darkOak);
-      g.box(tx + dir - 3, 60, tz - 4, tx + dir + 3, 62, tz + 4, royalBlueSilk);
-    }
-  }
-
-  // 6. Front Shopfront Threshold, Striped Blue-Gold Street Awning & Golden-Wheat Wreath Signboard
-  // Step platform at y = 0..3 outside doorway (`d - 6 .. d + 14`)
-  g.box(mid - 24, 0, d - 6, mid + 24, 3, d + 14, warmStone);
-  // Carve unobstructed 29 x 38 doorway (`x = mid - 14 .. mid + 14`, `y = 4 .. 41`, `z = d - 6 .. d + 5`)
-  g.clearBox(mid - 14, 4, d - 6, mid + 14, 41, d + 5);
+  // 8. Front Shopfront Threshold, Unobstructed 29x38 Doorway, Striped Blue-Gold Awning & Wheat-Wreath Signboard
+  g.box(mid - 22, 0, d - 6, mid + 22, 15, d + 14, warmStone);
+  g.clearBox(mid - 14, 16, d - 6, mid + 14, 53, d + 6);
   for (const s of [-1, 1]) {
-    g.box(mid + s * 16 - 2, 4, d - 3, mid + s * 16 + 2, 43, d + 2, darkOak);
+    g.box(mid + s * 16 - 2, 16, d - 3, mid + s * 16 + 2, 55, d + 2, darkOak);
   }
-  g.box(mid - 18, 42, d - 2, mid + 18, 45, d + 2, darkOak);
+  g.box(mid - 18, 54, d - 2, mid + 18, 57, d + 2, darkOak);
 
-  // Sloped Morningstar blue-and-gold striped bakery awning above doorway (y = 46..54, z = d + 1..d + 16)
-  for (let dz = 1; dz <= 16; dz += 1) {
-    const ay = 53 - Math.floor(dz * 0.38);
-    for (let x = mid - 34; x <= mid + 34; x += 1) {
-      const stripe = Math.floor((x - (mid - 34)) / 6) % 2 === 0;
-      g.box(x, ay, d + dz, x, ay + 1, d + dz, stripe ? royalBlueSilk : goldSilk);
+  for (let dz = 1; dz <= 14; dz += 1) {
+    const ay = 64 - Math.floor(dz * 0.38);
+    for (let x = mid - 26; x <= mid + 26; x += 1) {
+      const stripe = Math.floor((x - (mid - 26)) / 6) % 2 === 0;
+      fillBoxCells(g, x, ay, d + dz, x, ay + 1, d + dz, stripe ? royalBlueSilk : goldSilk);
     }
   }
-  // Wrought-iron bracket & hanging golden-wheat wreath signboard at front-right (`x = mid + 24`)
-  g.box(mid + 24, 38, d + 1, mid + 25, 40, d + 15, darkIron, MAT_METAL);
-  for (let deg = 0; deg < 360; deg += 12) {
-    const rad = (deg * Math.PI) / 180;
-    g.ellipsoid(
-      mid + 24,
-      Math.round(30 + Math.sin(rad) * 5.5),
-      Math.round(d + 10 + Math.cos(rad) * 5.5),
-      1.2,
-      1.5,
-      1.5,
-      brass,
-      MAT_METAL
-    );
-  }
+  g.box(mid + 18, 48, d + 1, mid + 19, 50, d + 14, darkIron, MAT_METAL);
+  g.ellipsoid(mid + 18, 41, d + 10, 1.4, 5.0, 5.0, brass, MAT_METAL);
 
-  // Final safety sweep keeping doorway (`mid-14..mid+14, y=4..41, z=d-6..d+4`) 100% clear
-  g.clearBox(mid - 14, 4, d - 6, mid + 14, 41, d + 4);
+  // Final doorway & stairwell clearance guarantee
+  g.clearBox(mid - 14, 16, d - 6, mid + 14, 53, d + 5);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'bakery_ground_hall',
+        kind: 'bakery_shop',
+        floorId: 0,
+        floorY: 0,
+        ceiling: 3.0,
+        x: 0,
+        z: 0,
+        hx: 4.8,
+        hz: 3.9,
+        doors: Object.freeze([Object.freeze({ x: 0, z: 3.9, hx: 0.9, hz: 0.35 })]),
+        windows: Object.freeze([
+          Object.freeze({ x: -2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+          Object.freeze({ x: 2.4, z: -3.9, hx: 0.65, hz: 0.25 }),
+        ]),
+        stairs: Object.freeze([Object.freeze({ x: -3.6, z: 0.4, hx: 0.65, hz: 2.4 })]),
+      }),
+      Object.freeze({
+        id: 'teahouse_upper_salon',
+        kind: 'tea_parlor',
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: 2.875,
+        x: 0,
+        z: 0,
+        hx: 4.8,
+        hz: 3.9,
+        doors: Object.freeze([]),
+        windows: Object.freeze([
+          Object.freeze({ x: -2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+          Object.freeze({ x: 2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+        ]),
+        stairs: Object.freeze([Object.freeze({ x: -3.6, z: 0.4, hx: 0.65, hz: 2.4 })]),
+      }),
+    ]),
+  });
 
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, 3],
     rooms: ['麦香烘焙坊与茶点柜台', '二楼暖阳雅座茶室'],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: b - 34, z: d - 38 },
-      { floor: 1, x: mid + 32, z: c + 38 },
+      { floor: 0, x: a + 54, z: d - 34, reservedOnly: true },
+      { floor: 1, x: mid + 32, z: c + 38, reservedOnly: true },
     ],
     doorClearanceMeters: { width: 29 / 16, height: 38 / 16 },
     doorBaseY: 0,
@@ -535,14 +844,27 @@ function buildSunwheatBakeryTeahouse(id, ctx) {
     footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
   };
 
-  const h = finalizeGrounded(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const mapper = makeTourneyLocalMapper(g, vs, minY);
+  const foundationMeta = makeSlopeFoundationMeta(mapper.span, vs, minY);
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+  });
   for (const buf of h.object3D.buffers) {
     for (let i = 1; i < buf.positions.length; i += 3) {
-      buf.positions[i] -= 0.25;
+      buf.positions[i] += minY;
     }
   }
-  h.bounds.min.y = -0.25;
-  h.bounds.max.y -= 0.25;
+  h.bounds = {
+    min: { x: h.bounds.min.x, y: minY, z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + minY).toFixed(5), z: h.bounds.max.z },
+  };
+  h.object3D.bounds = h.bounds;
   return h;
 }
 
@@ -695,7 +1017,7 @@ function buildHeraldicLanceArmorRack(id, ctx) {
     const archTrim = y > 90 ? Math.round((y - 90) * 1.3) : 0;
     for (let x = 22 + archTrim; x <= 70 - archTrim; x += 1) {
       const frame = x <= 25 + archTrim || x >= 67 - archTrim || y >= 99;
-      g.box(x, y, cz - 4, x, y, cz - 2, frame ? darkOak : royalBlue);
+      fillBoxCells(g, x, y, cz - 4, x, y, cz - 2, frame ? darkOak : royalBlue);
     }
   }
   g.ellipsoid(cx, 104, cz - 3, 4.5, 4.5, 2.2, gildedBrass, MAT_METAL);
@@ -711,7 +1033,8 @@ function buildHeraldicLanceArmorRack(id, ctx) {
       const griffinCrest =
         (Math.abs(dx) <= 2 && Math.abs(dy) <= 6) ||
         (dy >= 1 && dy <= 6 && Math.abs(Math.abs(dx) - (dy + 1)) <= 1.5);
-      g.box(
+      fillBoxCells(
+        g,
         cx + dx,
         y,
         cz + 3,
@@ -1817,14 +2140,20 @@ export const MORNINGSTAR_TOURNEY_V3_SPECS = Object.freeze({
   c4_ms_bld_royal_jousting_grandstand_pavilion: {
     build: buildRoyalJoustingGrandstand,
     vs: 0.0625,
-    span: [169, 148, 137],
-    submergedMinY: -0.25,
+    span: [173, 160, 140],
+    submergedMinY: -1.0,
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 4.6488, 2.9113]), size: Object.freeze([2.6, 0.64]), rotation: Object.freeze([0, 0, 0]), tint: 0x1e3f8f, pin: 'top', amplitude: 0.09, phase: 0 }),
+      Object.freeze({ position: Object.freeze([-1.875, 3.8113, 2.8463]), size: Object.freeze([0.58, 1.44]), rotation: Object.freeze([0, 0, 0]), tint: 0xdfb038, pin: 'top', amplitude: 0.11, phase: 0.7 }),
+      Object.freeze({ position: Object.freeze([1.875, 3.8113, 2.8463]), size: Object.freeze([0.58, 1.44]), rotation: Object.freeze([0, 0, 0]), tint: 0x1e3f8f, pin: 'top', amplitude: 0.11, phase: 1.4 }),
+      Object.freeze({ position: Object.freeze([0.5425, 8.2813, -0.5938]), size: Object.freeze([0.96, 0.34]), rotation: Object.freeze([0, 0, 0]), tint: 0x991f29, pin: 'left', amplitude: 0.16, phase: 2.1 }),
+    ]),
   },
   c4_ms_prem_sunwheat_bakery_teahouse: {
     build: buildSunwheatBakeryTeahouse,
     vs: 0.0625,
-    span: [191, 155, 165],
-    submergedMinY: -0.25,
+    span: [215, 165, 193],
+    submergedMinY: -1.0,
   },
   c4_ms_furn_brick_dome_bread_oven: {
     build: buildBrickDomeBreadOven,
@@ -1888,7 +2217,7 @@ export function upgradeMorningstarTourneyEntry(entry) {
     const baseBm = entry.buildingMeta;
     const f0 = baseBm.floors[0];
     const floors = Object.freeze([
-      Object.freeze({ ...f0, bottomY: -0.25, topY: 0.0 }),
+      Object.freeze({ ...f0, bottomY: -1.0, topY: 0.0 }),
       Object.freeze({
         ...f0,
         id: f0.id + 1,
@@ -1898,6 +2227,8 @@ export function upgradeMorningstarTourneyEntry(entry) {
       }),
     ]);
     overrides.allowSubmergedBelowZero = true;
+    overrides.foundationMeta = makeSlopeFoundationMeta(cfg.span, cfg.vs, cfg.submergedMinY);
+    if (cfg.clothParts) overrides.clothParts = cfg.clothParts;
     overrides.buildingMeta = Object.freeze({
       ...baseBm,
       stories: 2,
@@ -1906,9 +2237,110 @@ export function upgradeMorningstarTourneyEntry(entry) {
       floors,
       zeroFloatingVoxelsVerified: true,
     });
+    if (isBakery) {
+      overrides.interiorMode = 'procedural';
+      overrides.shellSpec = Object.freeze({
+        mode: 'procedural',
+        rooms: Object.freeze([
+          Object.freeze({
+            id: 'bakery_ground_hall',
+            kind: 'bakery_shop',
+            floorId: 0,
+            floorY: 0,
+            ceiling: 3.0,
+            x: 0,
+            z: 0,
+            hx: 4.8,
+            hz: 3.9,
+            doors: Object.freeze([Object.freeze({ x: 0, z: 3.9, hx: 0.9, hz: 0.35 })]),
+            windows: Object.freeze([
+              Object.freeze({ x: -2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+              Object.freeze({ x: 2.4, z: -3.9, hx: 0.65, hz: 0.25 }),
+            ]),
+            stairs: Object.freeze([Object.freeze({ x: -3.6, z: 0.4, hx: 0.65, hz: 2.4 })]),
+          }),
+          Object.freeze({
+            id: 'teahouse_upper_salon',
+            kind: 'tea_parlor',
+            floorId: 1,
+            floorY: 3.0,
+            ceiling: 2.875,
+            x: 0,
+            z: 0,
+            hx: 4.8,
+            hz: 3.9,
+            doors: Object.freeze([]),
+            windows: Object.freeze([
+              Object.freeze({ x: -2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+              Object.freeze({ x: 2.4, z: 3.9, hx: 0.65, hz: 0.25 }),
+            ]),
+            stairs: Object.freeze([Object.freeze({ x: -3.6, z: 0.4, hx: 0.65, hz: 2.4 })]),
+          }),
+        ]),
+      });
+    }
+  }
+
+  if (entry.id === 'c4_ms_wep_blunted_coronet_tourney_lance') {
+    overrides.gripSockets = Object.freeze([
+      makeGripSocketEntry('grip.R', 'hand.R', { x: 0, y: 0.48, z: 0 }),
+      makeGripSocketEntry('grip.L', 'hand.L', { x: 0, y: 0.34, z: 0 }),
+      makeGripSocketEntry('back.high', 'chest', { x: 0.04, y: 0.96, z: -0.12 }, { x: 0, y: 0, z: 0.258819, w: 0.965926 }),
+    ]);
+  } else if (entry.id === 'c4_ms_inst_royal_herald_banner_trumpet') {
+    overrides.gripSockets = Object.freeze([
+      makeGripSocketEntry('grip.R', 'hand.R', { x: -0.14, y: 0.49, z: 0 }),
+      makeGripSocketEntry('grip.L', 'hand.L', { x: 0.12, y: 0.49, z: 0 }),
+      makeGripSocketEntry('back.low', 'chest', { x: 0, y: 0.42, z: -0.14 }, { x: 0, y: 0, z: 0.382683, w: 0.92388 }),
+    ]);
   }
 
   const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
+
+  if (entry.id === 'c4_ms_furn_heraldic_lance_armor_rack') {
+    const depthM = +(cfg.span[2] * cfg.vs).toFixed(4); // 0.629m
+    const heightM = +(cfg.span[1] * cfg.vs).toFixed(4); // 2.142m
+    const approachZ = +(depthM * 0.5 + 0.42).toFixed(4); // 0.7345m >= d/2 + 0.3 = 0.6145m
+    const contactZ = +(depthM * 0.5 + 0.08).toFixed(4);
+    const rackSockets = Object.freeze(
+      (upgraded.furnishingMeta?.interactionSockets || []).map((s) =>
+        Object.freeze({
+          ...s,
+          approachLocal: Object.freeze({
+            ...s.approachLocal,
+            position: Object.freeze({ x: 0, y: 0, z: approachZ }),
+          }),
+          contactLocal: Object.freeze({
+            ...s.contactLocal,
+            position: Object.freeze({ x: 0, y: 0, z: contactZ }),
+          }),
+          exitLocal: Object.freeze({
+            ...s.exitLocal,
+            position: Object.freeze({ x: 0, y: 0, z: +(approachZ + 0.25).toFixed(4) }),
+          }),
+        })
+      )
+    );
+    // Plinth top solid layer is y = 18 -> surfaceTopY = 19 * 0.017 = 0.323m!
+    // Front plinth display shelf at z in [+0.136, +0.238] (cells z = 33..38, well ahead of shield z <= 29),
+    // x in [-0.153, +0.153] (cells x = 38..55, between columns x=20 & x=72, ahead of center post z <= 26)
+    // is 100% solid at y = 18 and 100% clear air at y = 19..127!
+    const supportRects = Object.freeze([
+      Object.freeze({ x: 0, z: 0.187, hx: 0.136, hz: 0.0425 }),
+    ]);
+    return Object.freeze({
+      ...upgraded,
+      interactionSockets: rackSockets,
+      furnishingMeta: Object.freeze({
+        ...upgraded.furnishingMeta,
+        heightM,
+        surfaceTopY: 0.323,
+        supportsClutter: true,
+        supportRects,
+        interactionSockets: rackSockets,
+      }),
+    });
+  }
 
   if (typeof cfg.submergedMinY === 'number') {
     const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));

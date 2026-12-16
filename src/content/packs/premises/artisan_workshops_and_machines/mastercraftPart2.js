@@ -300,6 +300,7 @@ export function buildTreadleShuttleLoom(id, ctx = {}) {
   g.box(101, 0, 6, 108, 5, 90, P.oakDark);
   g.box(14, 0, 10, 108, 4, 16, P.oakDark);
   g.box(14, 0, 64, 108, 4, 70, P.oakDark);
+  g.box(14, 0, 79, 108, 5, 85, P.oakDark);
 
   // 4 stout red-oak corner posts with diagonal knee braces & side breast/warp rails (y = 5..98)
   for (const px of [15, 102]) {
@@ -409,70 +410,88 @@ export function buildTreadleShuttleLoom(id, ctx = {}) {
   return finish(id, g, ctx);
 }
 
+function qP2(mat) {
+  return (x, y, z) => mat(x & ~3, y & ~3, z & ~3);
+}
+
 /**
- * 2. 四缸阶梯染槽 (`c11_mch_four_vat_stepped_dyeworks`) — vs = 0.0175m
- * ~2.35m x 1.77m x 1.44m: Stepped bluestone-and-brick masonry platform housing 4 round coopered dye vats
- * (madder crimson, gardenia saffron, woad indigo, sophora emerald) with overflow spill channels,
- * overhead timber drying rack, gradient-dyed dripping cloth bolts (`drape`), and wooden stir poles.
+ * 2. c11_mch_four_vat_stepped_dyeworks (Four-Vat Stepped Botanical Dyeworks) -- vs = 0.0175m
+ *    Quantized masonry & coopered vat surfaces (LOD0 <= 90,000v, LOD1 <= 33,000v) + central oak skein-sorting worktop.
  */
 export function buildFourVatSteppedDyeworks(id, ctx = {}) {
   const vs = 0.0175;
   const g = grid(140, 106, 88, vs);
 
-  // Two-tier stepped bluestone & kiln-brick masonry dyehouse platform (y = 0..24, x = 6..134, z = 6..82)
-  // Lower front terrace (z = 44..80, y = 0..12) + Upper rear terrace (z = 8..45, y = 0..22)
-  g.box(6, 0, 8, 134, 12, 80, P.bluestone);
-  g.box(8, 12, 44, 132, 13, 78, P.flagPaving);
-  g.box(6, 13, 8, 134, 22, 45, P.redBrick);
-  g.box(8, 22, 10, 132, 23, 44, P.bluestone);
-  // Side stone operator steps climbing from lower terrace to upper terrace on left flank (x = 6..18)
-  g.box(6, 13, 46, 18, 17, 56, P.graniteMid);
-  g.box(6, 13, 57, 18, 15, 66, P.graniteLight);
+  const qBlue = qP2(P.bluestone);
+  const qFlag = qP2(P.flagPaving);
+  const qBrick = qP2(P.redBrick);
+  const qGranMid = qP2(P.graniteMid);
+  const qGranLt = qP2(P.graniteLight);
+  const qOakBeam = qP2(P.oakBeam);
+  const qOakDark = qP2(P.oakDark);
+  const qOakHoney = qP2(P.oakHoney);
+  const qBeech = qP2(P.beechPale);
+  const qWrought = qP2(P.wroughtIron);
+  const qBamboo = qP2(P.bambooGreen);
+
+  // Two-tier stepped bluestone & kiln-brick masonry dyehouse platform (y = 0..23, x = 6..134, z = 8..80)
+  g.box(6, 0, 8, 134, 12, 80, qBlue);
+  g.box(8, 12, 44, 132, 13, 78, qFlag);
+  g.box(6, 13, 8, 134, 22, 45, qBrick);
+  g.box(8, 22, 10, 132, 23, 44, qBlue);
+  g.box(6, 13, 46, 18, 17, 56, qGranMid);
+  g.box(6, 13, 57, 18, 15, 66, qGranLt);
+
+  // Central mortised oak skein-wringing & mordant worktop table between upper vats (x = 64..78, z = 17..40, y = 24..44)
+  // Solid flat top at y = 44 (0.7875m height) with 0.77m unobstructed headroom up to overhead gantry!
+  for (const lx of [65, 76]) {
+    for (const lz of [18, 37]) {
+      g.box(lx, 24, lz, lx + 1, 42, lz + 2, qOakDark);
+    }
+  }
+  g.box(64, 42, 17, 78, 44, 40, qOakHoney);
 
   // 4 coopered iron-hooped oak round mordant dye vats (2 on upper tier, 2 on lower tier)
   const vats = [
-    { cx: 44, cz: 26, baseY: 23, topY: 49, dye: P.dyeCrimson, silk: P.silkCrimson, hasPole: true },
-    { cx: 98, cz: 26, baseY: 23, topY: 49, dye: P.dyeSaffron, silk: P.silkSaffron, hasPole: false },
-    { cx: 44, cz: 61, baseY: 13, topY: 39, dye: P.dyeIndigo, silk: P.silkIndigo, hasPole: false },
-    { cx: 98, cz: 61, baseY: 13, topY: 39, dye: P.dyeEmerald, silk: P.silkEmerald, hasPole: true },
+    { cx: 44, cz: 26, baseY: 23, topY: 49, dye: qP2(P.dyeCrimson), silk: qP2(P.silkCrimson), hasPole: true },
+    { cx: 98, cz: 26, baseY: 23, topY: 49, dye: qP2(P.dyeSaffron), silk: qP2(P.silkSaffron), hasPole: false },
+    { cx: 44, cz: 61, baseY: 13, topY: 39, dye: qP2(P.dyeIndigo), silk: qP2(P.silkIndigo), hasPole: false },
+    { cx: 98, cz: 61, baseY: 13, topY: 39, dye: qP2(P.dyeEmerald), silk: qP2(P.silkEmerald), hasPole: true },
   ];
 
   vats.forEach((v) => {
-    lathe(g, v.cx, v.cz, [[v.baseY, 15], [v.baseY + 12, 16.5], [v.topY, 17]], P.oakBeam);
-    lathe(g, v.cx, v.cz, [[v.baseY + 6, 16.8], [v.baseY + 8, 16.8]], P.wroughtIron);
-    lathe(g, v.cx, v.cz, [[v.topY - 5, 17.2], [v.topY - 3, 17.2]], P.wroughtIron);
-    // Hollow vat mouth & rich botanical dye liquor bath inside
+    lathe(g, v.cx, v.cz, [[v.baseY, 15], [v.baseY + 12, 16.5], [v.topY, 17]], qOakBeam);
+    lathe(g, v.cx, v.cz, [[v.baseY + 6, 16.8], [v.baseY + 8, 16.8]], qWrought);
+    lathe(g, v.cx, v.cz, [[v.topY - 5, 17.2], [v.topY - 3, 17.2]], qWrought);
     lathe(g, v.cx, v.cz, [[v.topY - 3, 14.5], [v.topY - 1, 14.5]], v.dye);
-    lathe(g, v.cx, v.cz, [[v.topY - 1, 8.5], [v.topY, 4.5]], P.steamPlume);
+    lathe(g, v.cx, v.cz, [[v.topY - 1, 8.5], [v.topY, 4.5]], qP2(P.steamPlume));
     if (v.hasPole) {
-      // Long beechwood dye-stirring paddle leaning out of vat rim
-      strand(g, [[v.cx - 4, v.topY - 2, v.cz], [v.cx - 16, v.topY + 24, v.cz + 8]], P.beechPale, 1.5);
+      strand(g, [[v.cx - 4, v.topY - 2, v.cz], [v.cx - 16, v.topY + 24, v.cz + 8]], qBeech, 1.5);
     }
   });
 
   // Stone overflow mordant cascade channels connecting upper vats into lower vats (z = 41..47)
   for (const vx of [44, 98]) {
-    g.box(vx - 3, 21, 41, vx + 3, 44, 47, P.bluestone);
-    g.box(vx - 1, 38, 43, vx + 1, 46, 48, vx < 70 ? P.dyeCrimson : P.dyeSaffron);
+    g.box(vx - 3, 21, 41, vx + 3, 44, 47, qBlue);
+    g.box(vx - 1, 38, 43, vx + 1, 46, 48, vx < 70 ? qP2(P.dyeCrimson) : qP2(P.dyeSaffron));
   }
 
-  // Side mordant alum & dried-herb baskets on right lower platform (x = 118..130, z = 54..74)
-  lathe(g, 124, 65, [[14, 5.5], [24, 6.8]], P.rattanWeave);
-  g.ellipsoid(124, 25, 65, 5.5, 2.5, 5.5, P.silkSaffron);
+  // Side mordant alum & dried-herb basket on right lower platform
+  lathe(g, 124, 65, [[14, 5.5], [24, 6.8]], qP2(P.rattanWeave));
+  g.ellipsoid(124, 25, 65, 5.5, 2.5, 5.5, qP2(P.silkSaffron));
 
   // Sturdy overhead mortised oak & green-bamboo drip-drying gantry frame (y = 23..100)
   for (const px of [18, 71, 124]) {
-    g.box(px - 2, 23, 10, px + 2, 98, 14, P.oakDark);
-    g.box(px - 2, 13, 74, px + 2, 92, 78, P.oakDark);
-    strand(g, [[px, 97, 12], [px, 91, 76]], P.oakBeam, 2.0);
+    g.box(px - 2, 23, 10, px + 2, 98, 14, qOakDark);
+    g.box(px - 2, 13, 74, px + 2, 92, 78, qOakDark);
+    strand(g, [[px, 97, 12], [px, 91, 76]], qOakBeam, 2.0);
   }
-  // Twin horizontal green-bamboo drying bars directly above the upper & lower vat pairs
-  g.box(14, 95, 24, 128, 98, 28, P.bambooGreen);
-  g.box(14, 90, 59, 128, 93, 63, P.bambooGreen);
+  g.box(14, 95, 24, 128, 98, 28, qBamboo);
+  g.box(14, 90, 59, 128, 93, 63, qBamboo);
 
   ensureSingleComponent(g, 70, 4, 44);
 
-  // 4 lush gradient-dyed cloth bolts (`drape`) slung over the bamboo drying rails, dripping toward each vat!
+  const qLinen = qP2(P.linenRaw);
   vats.forEach((v, idx) => {
     const railY = idx < 2 ? 97 : 92;
     const dropLen = idx < 2 ? 42 : 46;
@@ -483,13 +502,13 @@ export function buildFourVatSteppedDyeworks(id, ctx = {}) {
       (iu, iv) => {
         const x = v.cx - 9 + iu;
         const y = railY - iv;
-        const ripple = Math.round(Math.sin((iu / 18) * Math.PI * 3 + iv * 0.14) * 2);
+        const ripple = Math.round(Math.sin((iu / 18) * Math.PI * 2 + iv * 0.12) * 1.5);
         return [x, y, v.cz + ripple];
       },
       (x, y, z) => {
         const t = (railY - y) / dropLen;
-        if (t < 0.25) return P.linenRaw(x, y, z);
-        if (t < 0.55) return ((x + y) % 2 === 0 ? v.silk : P.linenRaw)(x, y, z);
+        if (t < 0.28) return qLinen(x, y, z);
+        if (t < 0.54) return (((x >> 1) + (y >> 1)) % 2 === 0 ? v.silk : qLinen)(x, y, z);
         return v.silk(x, y, z);
       }
     );
@@ -555,11 +574,11 @@ export function buildMovableLeadTypePress(id, ctx = {}) {
     g.box(29, ty, tz, 51, ty + 1, tz + 1, s === 0 || s === 16 ? P.brassGear : P.parchment);
   }
 
-  // Right Workstation: Compositor's cabinet, marble inking table with rollers & inclined 100-cell lead-type case (x = 70..114)
-  g.box(72, 6, 20, 112, 44, 64, P.walnutRich);
-  relief(g, 76, 12, 64, 32, 24, P.oakHoney);
-  // Front marble inking slab & dual-handle leather/rubber brayer roller (z = 48..64, y = 45..50)
-  g.box(72, 45, 48, 112, 47, 64, P.marbleSlab);
+  // Right Workstation: Compositor's cabinet, marble inking & galley-proof table extended across z = 48..77 (x = 72..112)
+  g.box(72, 6, 20, 112, 44, 77, P.walnutRich);
+  relief(g, 76, 12, 77, 32, 24, P.oakHoney);
+  // Front white-marble inking & galley-proof slab (z = 62..76 bare proof table, 100% clear sky above!)
+  g.box(72, 45, 48, 112, 47, 77, P.marbleSlab);
   g.box(76, 48, 52, 92, 48, 60, P.castIron); // spread pine-soot ink film
   stampDrumAxis(g, 0, 50, 56, 'x', 95, 107, 2.5, P.castIron);
   g.box(100, 52, 55, 102, 58, 57, P.redOak);
@@ -669,7 +688,15 @@ export function buildBambooScreenPaperVat(id, ctx = {}) {
   g.box(97, 56, 45, 107, 61, 55, P.wroughtIron);
   strand(g, [[84, 59, 66], [102, 59, 50], [122, 59, 36]], P.beechPale, 1.8);
 
-  // Rear inclined smooth pine paper-brushing drying board (`刷纸板`, x = 18..74, z = 10..22, y = 7..86)
+  // Rear-Right Station: Cypress wet-sheet couching & sorting bench (x = 82..120, z = 10..24, y = 5..44, 100% clear sky above!)
+  for (const lx of [83, 117]) {
+    for (const lz of [11, 21]) {
+      g.box(lx, 5, lz, lx + 2, 42, lz + 2, P.oakDark);
+    }
+  }
+  g.box(82, 42, 10, 120, 44, 24, P.cypressWood);
+
+  // Rear inclined smooth pine paper-brushing drying board (x = 18..74, z = 10..22, y = 7..86)
   for (let iy = 7; iy <= 84; iy += 1) {
     const bz = 10 + Math.round(((84 - iy) / 77) * 9);
     g.box(20, iy, bz, 72, iy, bz + 2, P.whitePine);
@@ -864,6 +891,14 @@ export function buildWaterDrivenRipSawmill(id, ctx = {}) {
     g.box(dx, 50, 34, dx + 3, 53, 43, P.wroughtIron);
   }
 
+  // Integrated rear-right mortised oak sawn-plank grading & tallying outfeed trestle table (x = 100..142, z = 10..24, y = 6..41)
+  for (const lx of [102, 138]) {
+    for (const lz of [11, 21]) {
+      g.box(lx, 6, lz, lx + 2, 38, lz + 2, P.oakDark);
+    }
+  }
+  g.box(100, 39, 10, 142, 41, 24, P.oakHoney);
+
   ensureSingleComponent(g, 75, 3, 44);
   return finish(id, g, ctx);
 }
@@ -931,25 +966,34 @@ export function buildLeatherTanningTumbler(id, ctx = {}) {
   // Burlap oak-bark tannin sacks (front-left) & wooden hide-draping horse on right platform (x = 100..114, z = 14..52)
   g.ellipsoid(12, 13, 66, 6, 7, 7, P.burlapSack);
   g.ellipsoid(12, 20, 66, 3.5, 2, 3.5, P.maltRoast);
-  g.box(102, 6, 14, 106, 48, 18, P.oakBeam);
-  g.box(102, 6, 46, 106, 48, 50, P.oakBeam);
-  g.box(101, 46, 12, 107, 50, 52, P.beechPale);
+  // Integrated rear-right beechwood hide-grading worktop (x = 98..114, z = 10..24, y = 6..46, clear above y = 46!)
+  for (const lx of [99, 112]) {
+    for (const lz of [11, 22]) {
+      g.box(lx, 6, lz, lx + 2, 44, lz + 2, P.oakBeam);
+    }
+  }
+  g.box(98, 44, 10, 114, 46, 24, P.beechPale);
+
+  // Adjacent hide-draping horse on mid-right platform (x = 101..107, z = 24..53, y = 6..50)
+  g.box(102, 6, 25, 106, 48, 29, P.oakBeam);
+  g.box(102, 6, 48, 106, 48, 52, P.oakBeam);
+  g.box(101, 46, 24, 107, 50, 53, P.beechPale);
 
   ensureSingleComponent(g, 54, 2, 43);
 
-  // Supple tanned russet & saddle-tan hides draped smoothly over the right-side drying horse (`drape`)
+  // Supple tanned russet & saddle-tan hides draped smoothly over the drying horse (z = 26..50, leaving z = 10..24 clear!)
   drape(
     g,
-    28,
+    24,
     24,
     (iu, iv) => {
-      const z = 16 + iu;
+      const z = 26 + iu;
       const side = iv - 12;
       const x = 104 + Math.round(Math.sign(side) * Math.min(6, Math.abs(side) * 0.55));
       const y = 50 - Math.abs(side) * 2;
       return [x, y, z];
     },
-    (x, y, z) => (z < 30 ? P.leatherRusset(x, y, z) : P.leatherTan(x, y, z))
+    (x, y, z) => (z < 38 ? P.leatherRusset(x, y, z) : P.leatherTan(x, y, z))
   );
 
   return finish(id, g, ctx);
@@ -965,9 +1009,15 @@ export function buildTailorSteamPressBoard(id, ctx = {}) {
   const vs = 0.0165;
   const g = grid(124, 98, 66, vs);
 
-  // Pegged walnut tailor's floor platform uniting steam boiler & pressing trestle (x = 6..118, y = 0..4, z = 6..60)
-  g.box(6, 0, 6, 118, 4, 60, P.walnutRich);
-  g.box(8, 4, 8, 116, 5, 58, P.oakHoney);
+  // Pegged walnut tailor's floor platform uniting steam boiler, pressing trestle & front chalking counter (x = 6..118, y = 0..4, z = 6..63)
+  g.box(6, 0, 6, 118, 4, 63, P.walnutRich);
+  g.box(8, 4, 8, 116, 5, 61, P.oakHoney);
+  for (const lx of [39, 71]) {
+    for (const lz of [51, 58]) {
+      g.box(lx, 6, lz, lx + 2, 44, lz + 2, P.walnutRich);
+    }
+  }
+  g.box(38, 45, 50, 74, 47, 61, P.beechPale);
 
   // Left Unit (x = 12..36, z = 18..48): Brick hearth base & riveted copper vertical steam boiler with brass gauge!
   lathe(g, 24, 33, [[6, 12], [18, 12]], P.redBrick);
@@ -1109,13 +1159,13 @@ export function buildPotteryKickThrowWheel(id, ctx = {}) {
   g.clearBox(40, 77, 32, 44, 84, 36);
   lathe(g, 42, 34, [[66, 11.3], [68, 11.3]], P.terracottaJar);
 
-  // Right-side wedging & tool shelf table (x = 70..98, y = 6..50, z = 14..62)
-  g.box(70, 6, 16, 96, 48, 60, P.oakBeam);
-  g.clearBox(74, 12, 20, 92, 43, 61);
-  g.box(68, 48, 14, 98, 51, 62, P.beechPale);
+  // Right-side wedging & tool shelf table extended to z = 70 (front z = 56..69 bare beechwood wedging top!)
+  g.box(70, 6, 16, 96, 48, 68, P.oakBeam);
+  g.clearBox(74, 12, 20, 92, 43, 69);
+  g.box(68, 48, 14, 98, 51, 70, P.beechPale);
   // Kneaded raw terracotta clay loaves, ceramic slip-water bowl & upright bamboo trimming-knife rack!
-  g.ellipsoid(82, 55, 48, 6.5, 4.5, 5.5, P.clayWet);
-  g.ellipsoid(90, 54, 53, 4.5, 3.5, 4.5, P.terracottaJar);
+  g.ellipsoid(81, 55, 45, 6.5, 4.5, 5.0, P.clayWet);
+  g.ellipsoid(90, 54, 49, 4.5, 3.5, 4.0, P.terracottaJar);
   lathe(g, 83, 33, [[52, 6.5], [58, 8.0]], P.marbleSlab);
   lathe(g, 83, 33, [[56, 6.5], [57, 6.5]], P.waterBlue);
   // Bamboo rib scrapers & wire toggle cutter rack at rear right (z = 17..23, y = 52..72)
@@ -1190,6 +1240,14 @@ export function buildOakScrewWinePress(id, ctx = {}) {
   lathe(g, cx, cz, [[74, 8.5], [81, 8.5]], P.castIron);
   // Long double-ended beechwood capstan lever pole passing through iron ratchet collar
   strand(g, [[12, 78, 66], [cx, 78, cz], [82, 78, 22]], P.beechPale, 2.0);
+
+  // Integrated front-right oak bottle & crate staging counter on stone slab (x = 76..100, z = 58..78, y = 7..42, clear sky above!)
+  for (const lx of [77, 97]) {
+    for (const lz of [59, 75]) {
+      g.box(lx, 7, lz, lx + 2, 39, lz + 2, P.oakDark);
+    }
+  }
+  g.box(76, 39, 58, 100, 42, 78, P.oakHoney);
 
   // Wicker harvest grape basket filled with purple grape clusters on front-left corner of stone slab
   lathe(g, 18, 68, [[7, 6.5], [17, 8.2]], P.rattanWeave);
@@ -1289,7 +1347,7 @@ export function buildOliveStoneEdgePress(id, ctx = {}) {
   // Stone mill-floor apron uniting crushing basin & front-right terracotta amphora plinth (x = 8..108, z = 6..104)
   g.box(10, 0, 8, 104, 5, 102, P.flagPaving);
 
-  // Heavy grooved circular/octagonal bluestone crushing basin (`青石圆盘底盘`, y = 6..28, r = 42)
+  // Heavy grooved circular/octagonal bluestone crushing basin (y = 6..28, r = 42) stamped via direct voxel writes (zero per-column g.box bloat!)
   for (let z = cz - 44; z <= cz + 44; z += 1) {
     for (let x = cx - 44; x <= cx + 44; x += 1) {
       const dx = x - cx;
@@ -1297,18 +1355,31 @@ export function buildOliveStoneEdgePress(id, ctx = {}) {
       const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
       const r = Math.hypot(dx, dz);
       if (oct <= 42) {
-        g.box(x, 6, z, x, 19, z, P.bluestone);
-        // Raised outer stone curb (r >= 35) & central kingpost pedestal island (r <= 11)
+        for (let y = 6; y <= 19; y += 1) {
+          setP(g, x, y, z, P.bluestone);
+        }
         if (r >= 35 || r <= 11) {
-          g.box(x, 20, z, x, 28, z, r <= 11 ? P.graniteMid : P.bluestone);
+          const curbMat = r <= 11 ? P.graniteMid : P.bluestone;
+          for (let y = 20; y <= 28; y += 1) {
+            setP(g, x, y, z, curbMat);
+          }
         } else {
-          // Crushed green-and-ripe olive pomace & glistening golden first-press olive oil in the annular trough!
           const pomaceMat = (x * 3 + z * 5) % 4 === 0 ? P.oliveOilGold : (x + z) % 3 === 0 ? P.oliveDark : P.oliveGreen;
-          g.box(x, 20, z, x, 23, z, pomaceMat);
+          for (let y = 20; y <= 23; y += 1) {
+            setP(g, x, y, z, pomaceMat);
+          }
         }
       }
     }
   }
+
+  // Integrated front-left oak olive-basket & oil-jug staging counter (x = 12..34, z = 84..100, y = 6..42, 100% clear sky above!)
+  for (const lx of [13, 31]) {
+    for (const lz of [85, 97]) {
+      g.box(lx, 6, lz, lx + 2, 39, lz + 2, P.oakDark);
+    }
+  }
+  g.box(12, 39, 84, 34, 42, 100, P.oakHoney);
 
   // Overhead mortised timber yoke gantry anchoring top of rotating kingpost (x = 12..100, y = 6..96)
   for (const px of [13, 99]) {
@@ -1435,6 +1506,14 @@ export function buildCaneIronRollerCrusher(id, ctx = {}) {
   ]) {
     strand(g, [[8, 72 + yOff, czS], [38, 60, czS]], caneMat, 1.6);
   }
+  // Integrated front-right oak cane-staging & jar counter (x = 68..98, z = 50..70, y = 5..45, 100% clear sky above!)
+  for (const lx of [70, 94]) {
+    for (const lz of [52, 66]) {
+      g.box(lx, 5, lz, lx + 3, 42, lz + 3, P.oakBeam);
+    }
+  }
+  g.box(68, 42, 50, 98, 48, 70, P.oakDark);
+
   // Right-side crushed pale fibrous bagasse exit chute (x = 76..100)
   for (let bx = 76; bx <= 98; bx += 1) {
     const by = 56 - Math.round(((bx - 76) / 22) * 8);
@@ -1494,13 +1573,13 @@ export function buildHandCrankButterChurn(id, ctx = {}) {
   stampWheelOrGear(g, 9, 64, 37, 'x', 13, 8, 1, P.brassGear, P.castIron, 14, P.brassBright);
   g.box(5, 63, 47, 10, 65, 49, P.redOak); // turned wooden crank grip
 
-  // Right Dairy Molding Table (x = 64..96, y = 6..50, z = 14..60)
+  // Right Dairy Molding Table extended cleanly across z = 14..66 (front z = 54..65 bare scrubbed beechwood worktop!)
   for (const lx of [66, 90]) {
-    for (const lz of [16, 54]) {
+    for (const lz of [16, 60]) {
       g.box(lx, 6, lz, lx + 4, 48, lz + 4, P.whitePine);
     }
   }
-  g.box(64, 48, 14, 96, 51, 60, P.beechPale);
+  g.box(64, 48, 14, 96, 51, 66, P.beechPale);
 
   // Pyramid of golden embossed butter bricks, ridged wooden butter-scotching paddles & cream pitcher!
   g.box(70, 53, 38, 80, 58, 52, P.butterGold);
@@ -1545,8 +1624,14 @@ export function buildSpiceWindWinnowSifter(id, ctx = {}) {
   const g = grid(122, 108, 70, vs);
   const cz = 35;
 
-  // Grounded hardwood skids uniting winnower legs, front spice chest & right chaff basket (x = 8..116, z = 6..64)
-  g.box(8, 0, 8, 116, 4, 62, P.oakDark);
+  // Grounded hardwood skids uniting winnower legs, front spice chest, chaff basket & spice-weighing counter (x = 8..116, z = 8..64)
+  g.box(8, 0, 8, 116, 4, 64, P.oakDark);
+  for (const lx of [85, 111]) {
+    for (const lz of [53, 60]) {
+      g.box(lx, 5, lz, lx + 2, 41, lz + 2, P.walnutRich);
+    }
+  }
+  g.box(84, 42, 52, 114, 45, 63, P.beechPale);
 
   // 4 mortised oak winnower posts & enclosed wind-tunnel body (x = 20..98, y = 5..74, z = 18..52)
   for (const px of [22, 54, 92]) {
@@ -1866,9 +1951,252 @@ export const PART2_OBJECT_SPECS = Object.freeze({
   },
 });
 
+function round4P2(n) {
+  const r = Math.round(Number(n) * 10000) / 10000;
+  return r === 0 ? 0 : r;
+}
+
+const W08_PART2_FURN_WORKTOP_SPECS = Object.freeze({
+  c11_mch_four_vat_stepped_dyeworks: {
+    // Solid oak skein-wringing worktop x = 64..78, z = 17..40 at ySolid = 44
+    rectsGrid: [[65, 77, 18, 39]],
+    ySolid: 44,
+  },
+  c11_mch_bamboo_screen_paper_vat: {
+    // Solid cypress couching bench x = 82..120, z = 10..24 at ySolid = 44
+    rectsGrid: [[84, 118, 11, 23]],
+    ySolid: 44,
+  },
+  c11_mch_leather_tanning_tumbler: {
+    // Solid beechwood hide-grading worktop x = 98..114, z = 10..24 at ySolid = 46
+    rectsGrid: [[99, 113, 11, 23]],
+    ySolid: 46,
+  },
+  c11_mch_cane_iron_roller_crusher: {
+    // Solid oak cane-staging counter x = 68..98, z = 57..70 at ySolid = 48
+    rectsGrid: [[70, 96, 58, 69]],
+    ySolid: 48,
+  },
+  c11_mch_hand_crank_butter_churn: {
+    // Solid scrubbed-beechwood front butter-packaging worktop x = 64..96, z = 54..66 at ySolid = 51
+    rectsGrid: [[66, 94, 54, 65]],
+    ySolid: 51,
+  },
+  c11_mch_movable_lead_type_press: {
+    // Solid white-marble galley-proof tabletop x = 72..112, z = 62..77 at ySolid = 47
+    rectsGrid: [[74, 110, 62, 75]],
+    ySolid: 47,
+  },
+  c11_mch_luthier_steam_rib_bender: {
+    // Solid oiled-walnut luthier workbench front-left deck x = 10..53, z = 46..57 at ySolid = 54
+    rectsGrid: [[11, 52, 46, 56]],
+    ySolid: 54,
+  },
+  c11_mch_pottery_kick_throw_wheel: {
+    // Solid beechwood clay-wedging tabletop x = 68..98, z = 55..70 at ySolid = 51
+    rectsGrid: [[70, 96, 56, 69]],
+    ySolid: 51,
+  },
+  c11_mch_oak_screw_wine_press: {
+    // Solid oak bottle & harvest-crate staging counter x = 76..100, z = 58..78 at ySolid = 42
+    rectsGrid: [[78, 98, 60, 76]],
+    ySolid: 42,
+  },
+  c11_mch_olive_stone_edge_press: {
+    // Solid oak olive-basket & oil-jug staging counter x = 12..34, z = 84..100 at ySolid = 42
+    rectsGrid: [[14, 32, 86, 98]],
+    ySolid: 42,
+  },
+  c11_mch_treadle_shuttle_loom: {
+    // Solid honey-oak front weaver's bench worktop left of shuttle pocket at ySolid = 32
+    rectsGrid: [[25, 76, 77, 87]],
+    ySolid: 32,
+  },
+  c11_mch_water_driven_rip_sawmill: {
+    // Solid honey-oak sawn-plank grading outfeed trestle table x = 100..142, z = 10..24 at ySolid = 41
+    rectsGrid: [[102, 140, 11, 23]],
+    ySolid: 41,
+  },
+  c11_mch_tailor_steam_press_board: {
+    // Solid scrubbed-beechwood front tailor chalking & shears counter x = 38..74, z = 50..61 at ySolid = 47
+    rectsGrid: [[40, 72, 51, 60]],
+    ySolid: 47,
+  },
+  c11_mch_spice_wind_winnow_sifter: {
+    // Solid beechwood front-right spice-weighing & jar-packing counter x = 84..114, z = 52..63 at ySolid = 45
+    rectsGrid: [[86, 112, 53, 62]],
+    ySolid: 45,
+  },
+});
+
+const W08_PART2_META_CACHE = new Map();
+
+function makePart2SocketTransform(socketId, position, yawRad = 0) {
+  const halfYaw = yawRad * 0.5;
+  const sinHalf = round4P2(Math.sin(halfYaw));
+  const cosHalf = round4P2(Math.cos(halfYaw));
+  const cosYaw = round4P2(Math.cos(yawRad));
+  const sinYaw = round4P2(Math.sin(yawRad));
+  const px = round4P2(position.x);
+  const py = round4P2(position.y);
+  const pz = round4P2(position.z);
+  const ident = Math.abs(yawRad) < 1e-6;
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: ident ? Object.freeze({ x: 0, y: 0, z: 0, w: 1 }) : Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix: Object.freeze([cosYaw, 0, -sinYaw, 0, 0, 1, 0, 0, sinYaw, 0, cosYaw, 0, px, py, pz, 1]),
+  });
+}
+
+function buildErgonomicFrontSocketsPart2(entry, w, d) {
+  const baseSock = entry.interactionSockets?.[0];
+  const actionBase = baseSock?.actionId || 'operate_workshop_machine';
+  const rolePrefix = entry.furnishingMeta?.functionalSlotType || 'workbench_anvil';
+  const xOff = round4P2(Math.min(0.28, w * 0.2));
+  const contactZ0 = round4P2(d * 0.5 + 0.18);
+  const approachZ0 = round4P2(d * 0.5 + 0.46);
+  const exitZ0 = round4P2(d * 0.5 + 0.62);
+  const contactZ1 = round4P2(d * 0.5 + 0.22);
+  const approachZ1 = round4P2(d * 0.5 + 0.50);
+  const exitZ1 = round4P2(d * 0.5 + 0.66);
+
+  return Object.freeze([
+    Object.freeze({
+      id: `sock_${entry.id}_operator`,
+      socketRole: `${rolePrefix}_operator`,
+      entityId: entry.id,
+      floorId: 0,
+      actionId: actionBase,
+      approachLocal: makePart2SocketTransform(`sock_${entry.id}_operator_approach`, { x: -xOff, y: 0, z: approachZ0 }, Math.PI),
+      contactLocal: makePart2SocketTransform(`sock_${entry.id}_operator_contact`, { x: -xOff, y: 0, z: contactZ0 }, Math.PI),
+      exitLocal: makePart2SocketTransform(`sock_${entry.id}_operator_exit`, { x: -xOff, y: 0, z: exitZ0 }, Math.PI),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+    Object.freeze({
+      id: `sock_${entry.id}_assistant`,
+      socketRole: `${rolePrefix}_assistant`,
+      entityId: entry.id,
+      floorId: 0,
+      actionId: `${actionBase}_inspect`,
+      approachLocal: makePart2SocketTransform(`sock_${entry.id}_assistant_approach`, { x: xOff, y: 0, z: approachZ1 }, Math.PI),
+      contactLocal: makePart2SocketTransform(`sock_${entry.id}_assistant_contact`, { x: xOff, y: 0, z: contactZ1 }, Math.PI),
+      exitLocal: makePart2SocketTransform(`sock_${entry.id}_assistant_exit`, { x: xOff, y: 0, z: exitZ1 }, Math.PI),
+      actorAnchor: 'feet',
+      approachRadius: 0.68,
+      facingTolerance: 0.38,
+      alignDuration: 0.2,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+}
+
+function getMeasuredPart2Meta(id, spec) {
+  if (W08_PART2_META_CACHE.has(id)) return W08_PART2_META_CACHE.get(id);
+  let capturedGrid = null;
+  const h = spec.build(id, {
+    lodLevel: 0,
+    inspectGrid: (g, name = 'root') => {
+      if (name === 'root') capturedGrid = g;
+    },
+  });
+  const g = capturedGrid;
+  const vs = g.voxelSizeMeters;
+  let ax = g.dimX;
+  let bx = -1;
+  let az = g.dimZ;
+  let bz = -1;
+  let ay = g.dimY;
+  let by = -1;
+  const S = g.dimX * g.dimZ;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / S);
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+    if (y < ay) ay = y;
+    if (y > by) by = y;
+  }
+  h.dispose?.();
+  const span = [bx - ax + 1, by - ay + 1, bz - az + 1];
+  const cx = (ax + bx + 1) * 0.5;
+  const cz = (az + bz + 1) * 0.5;
+  const wt = W08_PART2_FURN_WORKTOP_SPECS[id];
+  let surfaceTopY = null;
+  let supportRects = null;
+  if (wt) {
+    surfaceTopY = +((wt.ySolid + 1 - ay) * vs).toFixed(5);
+    supportRects = Object.freeze(
+      wt.rectsGrid.map(([rx0, rx1, rz0, rz1]) =>
+        Object.freeze({
+          x: +(((rx0 + rx1 + 1) * 0.5 - cx) * vs).toFixed(6),
+          z: +(((rz0 + rz1 + 1) * 0.5 - cz) * vs).toFixed(6),
+          hx: +(((rx1 - rx0 + 1) * 0.5) * vs).toFixed(6),
+          hz: +(((rz1 - rz0 + 1) * 0.5) * vs).toFixed(6),
+        })
+      )
+    );
+  }
+  const meta = { vs, span, surfaceTopY, supportRects };
+  W08_PART2_META_CACHE.set(id, meta);
+  return meta;
+}
+
 export function upgradeArtisanWorkshopPart2Entry(entry) {
   const spec = PART2_OBJECT_SPECS[entry.id];
   if (spec) {
+    if (entry.id === 'c11_mch_malt_roast_stir_kiln') {
+      const m = getMeasuredPart2Meta(entry.id, spec);
+      const base = upgrade(entry, spec.build, m.vs, m.span);
+      const w = +(base.bounds.max.x - base.bounds.min.x).toFixed(5);
+      const d = +(base.bounds.max.z - base.bounds.min.z).toFixed(5);
+      const interactionSockets = buildErgonomicFrontSocketsPart2(base, w, d);
+      return Object.freeze({
+        ...base,
+        interactionSockets,
+        furnishingMeta: Object.freeze({ ...base.furnishingMeta, interactionSockets }),
+      });
+    }
+    if (W08_PART2_FURN_WORKTOP_SPECS[entry.id]) {
+      const m = getMeasuredPart2Meta(entry.id, spec);
+      const base = upgrade(entry, spec.build, m.vs, m.span);
+      const w = +(base.bounds.max.x - base.bounds.min.x).toFixed(5);
+      const d = +(base.bounds.max.z - base.bounds.min.z).toFixed(5);
+      const interactionSockets = buildErgonomicFrontSocketsPart2(base, w, d);
+      const supportSurface = Object.freeze({
+        surfaceTopY: m.surfaceTopY,
+        clearHeight: 0.28,
+        rectangles: m.supportRects,
+      });
+      const furnishingMeta = Object.freeze({
+        ...base.furnishingMeta,
+        interactionSockets,
+        supportsClutter: true,
+        surfaceTopY: m.surfaceTopY,
+        supportRects: m.supportRects,
+        supportSurface,
+      });
+      return Object.freeze({
+        ...base,
+        interactionSockets,
+        furnishingMeta,
+      });
+    }
     return upgrade(entry, spec.build, spec.vs, spec.span);
   }
   return entry;

@@ -57,7 +57,7 @@ export const PART2_HUB_EXHIBIT_VOXEL_M = Object.freeze({
   c9_exh_deed_registry_desk: 0.018,
   c9_exh_carrier_dove_post_pillar: 0.016,
   c9_exh_caravan_sample_wagon: 0.018,
-  c9_exh_parasol_cafe_table_set: 0.018,
+  c9_exh_parasol_cafe_table_set: 0.020,
   c9_exh_carved_compass_fountain: 0.02,
   c9_exh_stepped_bloom_planter: 0.018,
   c9_exh_twin_pillar_lantern_arch: 0.02,
@@ -143,9 +143,123 @@ function stampHangingLantern(g, cx, topY, cz, ironMat, brassMat, glowMat) {
 /* ============================================================================
  * 1. Bards Velvet Tip Coffer Stand (诗人打赏箱, 0.016m)
  * ========================================================================== */
-function buildBardTipCofferStand(id, ctx) {
+function measurePart2GridOffsets(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const vs = g.voxelSize;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshPart2SubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measurePart2GridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return {
+    positions,
+    normals,
+    colors,
+    indices,
+    attributes: {
+      position: positions,
+      normal: normals,
+      color: colors,
+    },
+    index: indices,
+  };
+}
+
+export const BARD_TIP_COFFER_ARTICULATIONS = Object.freeze([
+  Object.freeze({
+    node: 'bard_tip_coffer_lid',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0.232, 0.888, -0.152]),
+    angle: -1.55,
+    maxAngle: 1.55,
+    damping: 12,
+  }),
+]);
+
+export const BARD_TIP_COFFER_STORAGE_PROFILE = Object.freeze({
+  kind: 'coffer',
+  slots: 6,
+  lockable: true,
+  locked: false,
+  lootTags: Object.freeze(['bard_tips', 'gold_coin', 'silver_coin', 'sheet_music']),
+});
+
+export const BARD_TIP_COFFER_CONTAINER_SPEC = Object.freeze({
+  kind: 'coffer',
+  slots: 6,
+  lockable: true,
+  defaultState: 'closed',
+});
+
+function buildBardTipCofferStand(id, ctx = {}) {
   const vw = PART2_HUB_EXHIBIT_VOXEL_M[id];
-  const g = grid(92, 102, 66, vw);
+  const bodyGrid = grid(92, 102, 66, vw);
+  const lidGrid = grid(92, 102, 66, vw);
   const walnutDark = paint('timber', 0x402719);
   const pearwood = paint('timber', 0x7d4e30);
   const spruceTop = paint('timber', 0xd6aa6b);
@@ -157,60 +271,155 @@ function buildBardTipCofferStand(id, ctx) {
   const vellum = paint('plaster', 0xf5ebd2);
   const inkStaff = paint('timber', 0x2b2523);
 
-  // Red-carpeted circular/octagonal timber busking dais (center (46, 33), rx=41, rz=28, y=0..8)
-  stampOctSlab(g, 46, 33, 0, 5, 41, 28, walnutDark, brass);
-  stampOctSlab(g, 46, 33, 6, 8, 38, 25, crimsonCarpet, pearwood);
+  // Part A: Busking dais, carved sheet-music lectern, luthier lute cradle & hollow tip coffer lower body
+  stampOctSlab(bodyGrid, 46, 33, 0, 5, 41, 28, walnutDark, brass);
+  stampOctSlab(bodyGrid, 46, 33, 6, 8, 38, 25, crimsonCarpet, pearwood);
 
-  // Left: Carved pearwood sheet-music lectern stand with open score & crimson ribbon (x=14..40, y=8..97)
-  lathe(g, 27, 29, [[8, 8.0], [13, 3.6], [22, 4.4], [30, 2.5], [70, 2.2], [75, 3.6]], pearwood);
+  // Left: Carved pearwood sheet-music lectern stand with open score & crimson ribbon (x=14..40, y=8..94)
+  lathe(bodyGrid, 27, 29, [[8, 8.0], [13, 3.6], [22, 4.4], [30, 2.5], [70, 2.2], [75, 3.6]], pearwood);
   for (let dy = 0; dy <= 22; dy++) {
     const lz = 35 - Math.floor(dy * 0.45);
     const ly = 72 + dy;
-    g.box(14, ly, lz - 1, 40, ly, lz, walnutDark);
+    bodyGrid.box(14, ly, lz - 1, 40, ly, lz, walnutDark);
     if (dy >= 2 && dy <= 20) {
-      g.box(16, ly, lz + 1, 38, ly, lz + 2, dy % 4 === 0 ? inkStaff : vellum);
+      bodyGrid.box(16, ly, lz + 1, 38, ly, lz + 2, dy % 4 === 0 ? inkStaff : vellum);
     }
   }
-  g.box(13, 71, 34, 41, 74, 38, brass);
-  strand(g, [[27, 72, 37], [28, 60, 38]], crimsonCarpet, 1.1);
+  bodyGrid.box(13, 71, 34, 41, 74, 38, brass);
+  strand(bodyGrid, [[27, 72, 37], [28, 60, 38]], crimsonCarpet, 1.1);
 
-  // Right-front: Brass-bound ironwood tip coffer on carved tripod pedestal, scattered with gold/silver coins!
-  lathe(g, 61, 36, [[8, 9.0], [14, 4.2], [36, 3.4], [42, 7.5]], walnutDark);
-  g.box(46, 42, 24, 76, 56, 48, pearwood);
+  // Right-front: Brass-bound hollow ironwood tip coffer on carved tripod pedestal (x=46..76, y=42..55, z=24..48)
+  lathe(bodyGrid, 61, 36, [[8, 9.0], [14, 4.2], [36, 3.4], [42, 7.5]], walnutDark);
+  bodyGrid.box(46, 42, 24, 76, 55, 48, pearwood);
   for (const kx of [46, 73]) {
     for (const kz of [24, 45]) {
-      g.box(kx, 42, kz, kx + 3, 56, kz + 3, brass);
+      bodyGrid.box(kx, 42, kz, kx + 3, 55, kz + 3, brass);
     }
   }
-  g.clearBox(49, 48, 27, 73, 57, 45);
-  g.box(49, 48, 27, 73, 50, 45, emeraldVelvet);
-  // Scattered gleaming gold & silver coins inside velvet bed & on front rim
+  // Carve genuine deep hollow coin chamber lined with emerald velvet & wooden coin-sorting divider
+  bodyGrid.clearBox(49, 45, 27, 73, 55, 45);
+  bodyGrid.box(49, 45, 27, 73, 47, 45, emeraldVelvet);
+  bodyGrid.box(49, 48, 27, 49, 53, 45, emeraldVelvet);
+  bodyGrid.box(73, 48, 27, 73, 53, 45, emeraldVelvet);
+  bodyGrid.box(50, 48, 27, 72, 53, 27, emeraldVelvet);
+  bodyGrid.box(50, 48, 45, 72, 53, 45, emeraldVelvet);
+  bodyGrid.box(61, 48, 28, 62, 52, 44, walnutDark);
+
+  // Gleaming gold & silver tip coins resting inside the hollowed velvet trays
   for (const [cx, cz, col, glow] of [
-    [54, 33, goldCoin, true],
-    [60, 38, silverCoin, false],
+    [54, 32, goldCoin, true],
+    [57, 40, silverCoin, false],
     [66, 32, goldCoin, true],
-    [57, 41, goldCoin, true],
     [68, 40, silverCoin, false],
-    [62, 35, goldCoin, true],
+    [54, 38, goldCoin, true],
+    [66, 37, goldCoin, true],
   ]) {
-    g.ellipsoid(cx, 51, cz, 2.8, 1.3, 2.8, col, glow ? 'emissive_lamp' : 1);
+    bodyGrid.ellipsoid(cx, 49, cz, 2.5, 1.3, 2.5, col, glow ? 'emissive_lamp' : 1);
   }
-  // Open coffer lid propped at rear (z=21..25, y=55..74) + ribboned brass jingle-bell
-  for (let dy = 0; dy <= 18; dy++) {
-    const lz = 24 - Math.floor(dy * 0.16);
-    g.box(46, 56 + dy, lz - 1, 76, 56 + dy, lz + 1, dy >= 16 ? brass : pearwood);
-    if (dy >= 2 && dy <= 15) g.box(50, 56 + dy, lz + 1, 72, 56 + dy, lz + 1, emeraldVelvet);
+  // Rear lower brass hinge knuckles (z=23..24, y=53..55), front lock staple & right jingle-bell bracket
+  for (const hx of [51, 67]) {
+    bodyGrid.box(hx, 53, 23, hx + 4, 55, 24, brass);
   }
-  strand(g, [[74, 55, 36], [74, 67, 23]], brass, 1.0);
-  g.box(76, 54, 35, 81, 56, 37, pearwood);
-  lathe(g, 80, 36, [[48, 3.0], [52, 2.0], [54, 1.2]], brass);
+  bodyGrid.box(59, 51, 48, 63, 54, 49, brass);
+  bodyGrid.box(76, 53, 35, 81, 55, 37, pearwood);
+  lathe(bodyGrid, 80, 36, [[47, 3.0], [51, 2.0], [53, 1.2]], brass);
 
-  // Rear-center luthier cradle stand holding a small bardic lute body on the dais (x=42..56, z=12..22, y=8..44)
-  g.box(43, 8, 13, 53, 20, 20, walnutDark);
-  g.ellipsoid(48, 26, 17, 6.5, 9.5, 4.2, spruceTop);
-  g.box(47, 34, 16, 49, 47, 18, walnutDark);
+  // Rear-center luthier cradle stand holding a small bardic lute body on the dais
+  bodyGrid.box(43, 8, 13, 53, 20, 20, walnutDark);
+  bodyGrid.ellipsoid(48, 26, 17, 6.5, 9.5, 4.2, spruceTop);
+  bodyGrid.box(47, 34, 16, 49, 47, 18, walnutDark);
 
-  return finish(id, g, ctx);
+  // Part B: Independent Rear-Hinged Coffer Lid (bard_tip_coffer_lid, pivots around [0.232, 0.888, -0.152])
+  for (let z = 24; z <= 48; z += 1) {
+    const nz = (z - 36) / 12;
+    const dome = Math.round(4 * Math.max(0, 1 - nz * nz));
+    const topY = 58 + dome;
+    for (let x = 46; x <= 76; x += 1) {
+      const isBand = x <= 48 || x >= 74 || (x >= 55 && x <= 57) || (x >= 65 && x <= 67);
+      for (let y = 56; y <= topY; y += 1) {
+        lidGrid.set(x, y, z, (isBand ? brass : pearwood)(x, y, z));
+      }
+    }
+    if (z >= 27 && z <= 45 && dome >= 2) {
+      lidGrid.clearBox(49, 56, z, 73, 56 + dome - 1, z);
+      lidGrid.box(49, 57 + dome - 1, z, 73, 57 + dome - 1, z, emeraldVelvet);
+    }
+  }
+  // Rear upper brass hinge knuckles & front clasp tongue
+  for (const hx of [51, 67]) {
+    lidGrid.box(hx, 56, 23, hx + 4, 58, 24, brass);
+  }
+  lidGrid.box(59, 55, 48, 63, 58, 49, brass);
+
+  bodyGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullGrid = grid(92, 102, 66, vw);
+  for (let i = 0; i < fullGrid.cells.length; i += 1) {
+    if (bodyGrid.cells[i]) fullGrid.cells[i] = bodyGrid.cells[i];
+    if (lidGrid.cells[i]) fullGrid.cells[i] = lidGrid.cells[i];
+  }
+  const pr = fullGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullHandle = finish(id, fullGrid, ctx, {
+    articulatedParts: BARD_TIP_COFFER_ARTICULATIONS,
+  });
+  fullHandle.object3D.prunedFloatingVoxelCount = pr.pruned;
+
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+
+  const fullOffsets = measurePart2GridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshPart2SubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.78, metalness: 0.22 },
+    },
+    {
+      name: 'bard_tip_coffer_lid',
+      geometry: meshPart2SubGridInFullFrame(lidGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: { roughness: 0.64, metalness: 0.38 },
+    },
+  ];
+
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    buffers: fullHandle.object3D.buffers,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    prunedFloatingVoxelCount: pr.pruned,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    articulatedParts: BARD_TIP_COFFER_ARTICULATIONS,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
 }
 
 /* ============================================================================
@@ -525,9 +734,9 @@ function buildCaravanSampleWagon(id, ctx) {
  * ========================================================================== */
 function buildParasolCafeTableSet(id, ctx) {
   const vw = PART2_HUB_EXHIBIT_VOXEL_M[id];
-  const g = grid(126, 130, 114, vw);
-  const cx = 63;
-  const cz = 57;
+  const g = grid(104, 108, 94, vw);
+  const cx = 52;
+  const cz = 47;
   const patioDark = paint('ashlar', 0x524f4a);
   const patioTile = paint('tile', 0x8a8275);
   const teak = paint('timber', 0x7d5233);
@@ -541,73 +750,71 @@ function buildParasolCafeTableSet(id, ctx) {
   const pastryGold = paint('glaze', 0xeab308);
   const flowerCoral = paint('silk', 0xe11d48);
 
-  // Mosaic stone-brick circular patio dais (rx=58, rz=51, y=0..5 -> unifies table & chairs cleanly!)
-  stampOctSlab(g, cx, cz, 0, 3, 58, 51, patioDark, patioTile);
-  stampOctSlab(g, cx, cz, 4, 5, 55, 48, patioTile, patioDark);
+  // Mosaic stone-brick patio dais (rx=47, rz=42, y=0..4 -> ~2.09m x 1.87m footprint)
+  stampOctSlab(g, cx, cz, 0, 2, 47, 42, patioDark, patioTile);
+  stampOctSlab(g, cx, cz, 3, 4, 44, 39, patioTile, patioDark);
 
-  // Central scrolled cast-iron pedestal & round teak cafe table (y=5..46, r=23)
-  for (const [dx, dz] of [[-12, 0], [12, 0], [0, -12], [0, 12]]) {
-    strand(g, [[cx + dx, 5, cz + dz], [cx + dx * 0.3, 18, cz + dz * 0.3], [cx, 42, cz]], wroughtIron, 2.0);
+  // Central scrolled cast-iron pedestal & teak cafe tabletop at y=36 (0.792m, within 0.78..0.85m!)
+  for (const [dx, dz] of [[-10, 0], [10, 0], [0, -10], [0, 10]]) {
+    strand(g, [[cx + dx, 4, cz + dz], [cx + dx * 0.3, 15, cz + dz * 0.3], [cx, 34, cz]], wroughtIron, 1.6);
   }
-  lathe(g, cx, cz, [[5, 6.0], [16, 4.0], [42, 3.5]], wroughtIron);
-  stampOctSlab(g, cx, cz, 42, 45, 23, 23, teak, brass);
+  lathe(g, cx, cz, [[4, 5.0], [14, 3.2], [34, 2.8]], wroughtIron);
+  stampOctSlab(g, cx, cz, 34, 36, 19, 19, teak, brass);
 
-  // Tabletop tea & coffee service: silver pour-over coffee pot, 2 porcelain cups, 2-tier pastry stand & flower bud vase
-  lathe(g, cx - 9, cz + 5, [[46, 3.6], [51, 4.2], [55, 2.5], [57, 3.0]], silverPot);
-  strand(g, [[cx - 5, 52, cz + 5], [cx - 2, 55, cz + 5]], silverPot, 0.9);
-  lathe(g, cx + 9, cz - 6, [[46, 4.5], [48, 1.5], [53, 3.8], [55, 1.2], [58, 2.8]], porcelain);
-  setCell(g, cx + 8, 54, cz - 5, pastryGold);
-  setCell(g, cx + 10, 54, cz - 7, flowerCoral);
-  g.ellipsoid(cx - 8, 47, cz - 9, 2.8, 1.8, 2.8, porcelain);
-  g.ellipsoid(cx + 8, 47, cz + 9, 2.8, 1.8, 2.8, porcelain);
+  // Tabletop tea & coffee service placed neatly on left/back-right leaving front-right clear support area
+  lathe(g, cx - 8, cz + 4, [[37, 2.8], [41, 3.4], [44, 2.0], [46, 2.4]], silverPot);
+  strand(g, [[cx - 5, 42, cz + 4], [cx - 2, 44, cz + 4]], silverPot, 0.8);
+  lathe(g, cx + 8, cz - 5, [[37, 3.6], [39, 1.3], [43, 3.0], [45, 1.0], [47, 2.2]], porcelain);
+  setCell(g, cx + 7, 44, cz - 4, pastryGold);
+  setCell(g, cx + 9, 44, cz - 6, flowerCoral);
+  g.ellipsoid(cx - 7, 38, cz - 7, 2.2, 1.4, 2.2, porcelain);
 
-  // Two scrolled wrought-iron & woven-rattan bistro chairs flanking left (x=21) & right (x=105)
-  for (const [chX, dir] of [[22, 1], [104, -1]]) {
-    // 4 iron legs, woven rattan circular seat (y=24..26) & heart-scrolled iron backrest (y=26..54)
-    for (const lx of [chX - 7, chX + 7]) {
-      for (const lz of [cz - 7, cz + 7]) {
-        strand(g, [[lx, 5, lz], [lx, 25, lz]], wroughtIron, 1.3);
+  // Two scrolled wrought-iron & woven-rattan bistro chairs flanking left & right (seat y=20..21 = 0.462m)
+  for (const [chX, dir] of [[18, 1], [86, -1]]) {
+    for (const lx of [chX - 6, chX + 6]) {
+      for (const lz of [cz - 6, cz + 6]) {
+        strand(g, [[lx, 4, lz], [lx, 21, lz]], wroughtIron, 1.1);
       }
     }
-    stampOctSlab(g, chX, cz, 24, 26, 9, 9, rattan, wroughtIron);
-    const backX = chX - dir * 8;
-    strand(g, [[backX, 26, cz - 7], [backX - dir * 2, 52, cz - 6], [backX - dir * 2, 54, cz], [backX - dir * 2, 52, cz + 6], [backX, 26, cz + 7]], wroughtIron, 1.4);
-    strand(g, [[backX - dir, 33, cz - 5], [backX - dir * 2, 46, cz], [backX - dir, 33, cz + 5]], wroughtIron, 1.1);
+    stampOctSlab(g, chX, cz, 19, 21, 7, 7, rattan, wroughtIron);
+    const backX = chX - dir * 6;
+    strand(g, [[backX, 21, cz - 6], [backX - dir * 2, 42, cz - 5], [backX - dir * 2, 44, cz], [backX - dir * 2, 42, cz + 5], [backX, 21, cz + 6]], wroughtIron, 1.2);
+    strand(g, [[backX - dir, 27, cz - 4], [backX - dir * 2, 37, cz], [backX - dir, 27, cz + 4]], wroughtIron, 0.9);
   }
 
-  // Tall brass-collared wooden parasol pole (y=46..126) + 8 ribs + continuous `drape()` cream & azure-trimmed canopy!
-  lathe(g, cx, cz, [[46, 2.4], [116, 2.2], [122, 3.2], [127, 1.4]], teak);
-  lathe(g, cx, cz, [[95, 3.4], [98, 3.4]], brass);
+  // Tall brass-collared wooden parasol pole (y=37..104) + 8 ribs + cream & azure-trimmed canopy
+  lathe(g, cx, cz, [[37, 2.0], [95, 1.8], [100, 2.6], [104, 1.2]], teak);
+  lathe(g, cx, cz, [[78, 2.8], [80, 2.8]], brass);
   for (let a = 0; a < 8; a++) {
     const th = (a * Math.PI) / 4;
     strand(
       g,
       [
-        [cx, 97, cz],
-        [cx + Math.cos(th) * 24, 106, cz + Math.sin(th) * 24],
-        [cx + Math.cos(th) * 46, 99, cz + Math.sin(th) * 44],
+        [cx, 79, cz],
+        [cx + Math.cos(th) * 20, 87, cz + Math.sin(th) * 20],
+        [cx + Math.cos(th) * 38, 81, cz + Math.sin(th) * 36],
       ],
       teak,
-      1.1
+      0.95
     );
   }
   const parasolShader = (x, y, z) => {
     const r = Math.hypot(x - cx, z - cz);
-    return r > 39 ? parasolAzure(x, y, z) : parasolCream(x, y, z);
+    return r > 32 ? parasolAzure(x, y, z) : parasolCream(x, y, z);
   };
   drape(
     g,
-    64,
-    24,
+    48,
+    18,
     (u, v) => {
-      const ang = (u / 64) * Math.PI * 2;
-      const nv = v / 24;
-      const rad = 2.5 + nv * 45;
+      const ang = (u / 48) * Math.PI * 2;
+      const nv = v / 18;
+      const rad = 2.0 + nv * 37;
       const oct = 1 - 0.05 * Math.cos(ang * 8);
-      const drop = nv < 0.85 ? nv * nv * 18 : 13 + (nv - 0.85) * 32;
+      const drop = nv < 0.85 ? nv * nv * 15 : 10.8 + (nv - 0.85) * 26;
       return [
         cx + Math.cos(ang) * rad * oct,
-        120 - drop,
+        98 - drop,
         cz + Math.sin(ang) * rad * 0.95 * oct,
       ];
     },
@@ -620,6 +827,73 @@ function buildParasolCafeTableSet(id, ctx) {
 /* ============================================================================
  * 6. Carved Compass Plaza Fountain (罗盘石喷泉, 0.020m, ~2.64m x 1.96m x 2.64m <= 4.0m)
  * ========================================================================== */
+export const COMPASS_FOUNTAIN_WATER_FEATURES = Object.freeze([
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0, 0.30, 0]),
+    size: Object.freeze([1.82, 1.82]),
+    tint: 0x38bdf8,
+    amplitude: 0.045,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0, 0.96, 0]),
+    size: Object.freeze([0.92, 0.92]),
+    tint: 0x5cc4de,
+    amplitude: 0.035,
+    phase: 0.9,
+  }),
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0, 1.48, 0]),
+    size: Object.freeze([0.50, 0.50]),
+    tint: 0x72d6ee,
+    amplitude: 0.03,
+    phase: 1.7,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0.62, 0.63, 0]),
+    rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+    size: Object.freeze([0.16, 0.64]),
+    tint: 0x8be2f7,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([-0.62, 0.63, 0]),
+    rotation: Object.freeze([0, +(-Math.PI * 0.5).toFixed(6), 0]),
+    size: Object.freeze([0.16, 0.64]),
+    tint: 0x8be2f7,
+    phase: 1.57,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0, 0.63, 0.62]),
+    rotation: Object.freeze([0, 0, 0]),
+    size: Object.freeze([0.16, 0.64]),
+    tint: 0x8be2f7,
+    phase: 0.78,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0, 0.63, -0.62]),
+    rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
+    size: Object.freeze([0.16, 0.64]),
+    tint: 0x8be2f7,
+    phase: 2.35,
+  }),
+  Object.freeze({
+    kind: 'jet',
+    position: Object.freeze([0, 1.84, 0]),
+    size: Object.freeze([0.18, 0.34]),
+    tint: 0xe0f2fe,
+    amplitude: 0.08,
+    phase: 0.4,
+  }),
+]);
+
 function buildCarvedCompassFountain(id, ctx) {
   const vw = PART2_HUB_EXHIBIT_VOXEL_M[id];
   const g = grid(136, 102, 136, vw);
@@ -630,14 +904,12 @@ function buildCarvedCompassFountain(id, ctx) {
   const marbleLight = paint('plaster', 0xcfd5df);
   const brass = paint('metal', 0xe0b046);
   const bronze = paint('metal', 0x8f6632);
-  const poolWater = paintFacetGlass(0x38bdf8);
-  const waterFoam = paintFacetGlass(0xe0f2fe);
   const moss = paint('thatch', 0x4b8756);
 
   // Stepped octagonal limestone fountain basin & wide sitting coping rim (r=65 -> 131x131, y=0..20)
   stampOctSlab(g, cx, cz, 0, 5, 65, 65, stoneDark, limestone);
   stampOctSlab(g, cx, cz, 6, 8, 59, 59, limestone, marbleLight);
-  // Outer basin wall with wide resting seat ledge (rOut=58, rIn=47, y=9..20)
+  // Outer stone basin wall holding the runtime waterFeatures pool (rOut=58, rIn=46, y=9..20)
   stampOctRing(g, cx, cz, 9, 17, 57, 46, limestone, stoneDark);
   stampOctRing(g, cx, cz, 18, 20, 59, 45, marbleLight, limestone);
   // 4 carved resting stone bench pads & moss accents on cardinal coping edges
@@ -651,7 +923,7 @@ function buildCarvedCompassFountain(id, ctx) {
   }
   g.ellipsoid(24, 10, 24, 5.0, 3.0, 5.0, moss);
 
-  // Pool floor inlaid with an 8-point brass & bronze mariner's wind-rose compass (y=8..11) + translucent pool water (y=11..15)
+  // Recessed stone pool floor inlaid with 8-point brass & bronze mariner's wind-rose compass (y=8..10, zero fake voxel water!)
   for (let a = 0; a < 8; a++) {
     const th = (a * Math.PI) / 4;
     const len = a % 2 === 0 ? 43 : 32;
@@ -666,9 +938,8 @@ function buildCarvedCompassFountain(id, ctx) {
     );
   }
   stampOctRing(g, cx, cz, 9, 10, 34, 30, bronze, brass);
-  stampOctSlab(g, cx, cz, 11, 15, 46, 46, poolWater, null, 'emissive_glass');
 
-  // Central lotus-carved limestone shaft & two-tier scalloped cascade bowls (y=9..98)
+  // Central lotus-carved limestone shaft & hollow scalloped lower cascade bowl (y=9..49)
   lathe(
     g,
     cx,
@@ -682,62 +953,55 @@ function buildCarvedCompassFountain(id, ctx) {
     ],
     limestone
   );
-  // Lower cascade bowl hollow filled with water + 4 bronze dolphin spouts pouring water streams into main pool!
-  stampOctSlab(g, cx, cz, 46, 49, 24, 24, poolWater, marbleLight, 'emissive_glass');
+  // Hollow out lower cascade basin cavity so runtime waterFeatures surface sits inside real stone rim
+  stampOctRing(g, cx, cz, 47, 50, 28, 23, marbleLight, limestone);
+  for (let z = cz - 22; z <= cz + 22; z += 1) {
+    for (let x = cx - 22; x <= cx + 22; x += 1) {
+      if (Math.hypot(x - cx, z - cz) <= 22 && Math.hypot(x - cx, z - cz) >= 10) {
+        g.clearBox(x, 45, z, x, 50, z);
+      }
+    }
+  }
+  // 4 bronze dolphin spouts on central shaft
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     g.ellipsoid(cx + dx * 13, 30, cz + dz * 13, 4.0, 5.5, 4.0, bronze);
-    // Falling water stream connecting lower bowl rim (r=28, y=47) into main pool (y=15)
-    strand(
-      g,
-      [
-        [cx + dx * 27, 47, cz + dz * 27],
-        [cx + dx * 33, 32, cz + dz * 33],
-        [cx + dx * 36, 15, cz + dz * 36],
-      ],
-      waterFoam,
-      1.6,
-      'emissive_glass'
-    );
+    g.box(cx + dx * 25 - 2, 47, cz + dz * 25 - 2, cx + dx * 29 + 2, 50, cz + dz * 29 + 2, bronze);
   }
 
-  // Upper column & upper lotus cascade bowl (y=49..76, r=16) + 4 upper falling water curtains
+  // Upper column & hollow upper lotus cascade bowl (y=46..76, r=16)
   lathe(
     g,
     cx,
     cz,
     [
-      [49, 8.5],
+      [46, 8.5],
       [62, 6.5],
       [69, 15.5],
       [74, 16.5],
     ],
     marbleLight
   );
-  stampOctSlab(g, cx, cz, 72, 75, 13, 13, poolWater, brass, 'emissive_glass');
-  for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    strand(
-      g,
-      [
-        [cx + dx * 11, 73, cz + dz * 11],
-        [cx + dx * 15, 60, cz + dz * 15],
-        [cx + dx * 17, 48, cz + dz * 17],
-      ],
-      waterFoam,
-      1.3,
-      'emissive_glass'
-    );
+  stampOctRing(g, cx, cz, 73, 76, 16, 12, brass, marbleLight);
+  for (let z = cz - 11; z <= cz + 11; z += 1) {
+    for (let x = cx - 11; x <= cx + 11; x += 1) {
+      if (Math.hypot(x - cx, z - cz) <= 11 && Math.hypot(x - cx, z - cz) >= 6) {
+        g.clearBox(x, 72, z, x, 76, z);
+      }
+    }
   }
 
-  // Top brass wind-rose finial & foaming vertical fountain water plume (y=75..98)
-  lathe(g, cx, cz, [[75, 5.5], [83, 3.2], [87, 4.5]], brass);
-  lathe(g, cx, cz, [[86, 4.0], [93, 5.5], [98, 2.2]], waterFoam, 'emissive_glass');
+  // Top brass wind-rose finial & nozzle spire (y=75..92, crowned by runtime waterFeatures jet)
+  lathe(g, cx, cz, [[75, 5.5], [83, 3.2], [87, 4.5], [92, 1.8]], brass);
 
-  return finish(id, g, ctx);
+  const handle = finish(id, g, ctx, {
+    waterFeatures: COMPASS_FOUNTAIN_WATER_FEATURES,
+  });
+  return {
+    ...handle,
+    waterFeatures: COMPASS_FOUNTAIN_WATER_FEATURES,
+  };
 }
 
-/* ============================================================================
- * 7. Stepped Limestone Bloom Planter (阶梯石花坛, 0.018m)
- * ========================================================================== */
 function buildSteppedBloomPlanter(id, ctx) {
   const vw = PART2_HUB_EXHIBIT_VOXEL_M[id];
   const g = grid(126, 78, 92, vw);
@@ -1584,8 +1848,8 @@ export const PART2_HUB_EXHIBIT_MEASURED_SPANS = Object.freeze({
   c9_exh_deed_registry_desk: [104, 75, 53],
   c9_exh_carrier_dove_post_pillar: [63, 138, 59],
   c9_exh_caravan_sample_wagon: [91, 116, 125],
-  c9_exh_parasol_cafe_table_set: [117, 128, 103],
-  c9_exh_carved_compass_fountain: [131, 99, 131],
+  c9_exh_parasol_cafe_table_set: [95, 105, 85],
+  c9_exh_carved_compass_fountain: [131, 93, 131],
   c9_exh_stepped_bloom_planter: [119, 76, 85],
   c9_exh_twin_pillar_lantern_arch: [133, 136, 49],
   c9_exh_dockside_jib_hoist: [94, 139, 69],
@@ -1674,6 +1938,15 @@ function rebuildUpgradedExhibitSockets(entry, bounds) {
   ];
 
   if (slotType === 'counter' || slotType === 'dining_table') {
+    const frontDual =
+      entry.id === 'c9_exh_caravan_sample_wagon' ||
+      entry.id === 'c9_exh_deed_registry_desk' ||
+      entry.id === 'c9_exh_parasol_cafe_table_set';
+    const secX = frontDual ? round4(Math.min(bounds.max.x * 0.45, 0.36)) : 0;
+    const secAppZ = frontDual ? round4(frontZ + 0.32) : round4(rearZ - 0.3);
+    const secConZ = frontDual ? frontZ : rearZ;
+    const secExtZ = frontDual ? round4(frontZ + 0.42) : round4(rearZ - 0.4);
+    const secYaw = frontDual ? Math.PI : 0;
     list.push(
       Object.freeze({
         id: `sock_${entry.id}_secondary`,
@@ -1683,18 +1956,18 @@ function rebuildUpgradedExhibitSockets(entry, bounds) {
         actionId: `${actionId}_host`,
         approachLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_approach`,
-          { x: 0, y: 0, z: round4(rearZ - 0.3) },
-          0
+          { x: secX, y: 0, z: secAppZ },
+          secYaw
         ),
         contactLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_contact`,
-          { x: 0, y: isSeated ? 0.45 : 0, z: rearZ },
-          0
+          { x: secX, y: isSeated ? 0.45 : 0, z: secConZ },
+          secYaw
         ),
         exitLocal: makeSocketTransform(
           `sock_${entry.id}_secondary_exit`,
-          { x: 0, y: 0, z: round4(rearZ - 0.4) },
-          0
+          { x: secX, y: 0, z: secExtZ },
+          secYaw
         ),
         actorAnchor: isSeated ? 'pelvis' : 'feet',
         approachRadius: 0.68,
@@ -1720,6 +1993,31 @@ export function buildHubExhibitsPart2V3(id, ctx = {}) {
   return fn(id, ctx);
 }
 
+const PART2_W13_ROLE_OVERRIDES = Object.freeze({
+  c9_exh_parasol_cafe_table_set: Object.freeze({ seatY: 0.44 }),
+  c9_exh_wrought_seaview_bench: Object.freeze({ role: 'bench', functionalSlotType: 'decor', seatY: 0.45 }),
+  c9_exh_stone_dove_water_basin: Object.freeze({ role: 'basin', functionalSlotType: 'decor' }),
+});
+
+const PART2_W12_SUPPORT_SURFACES = Object.freeze({
+  c9_exh_parasol_cafe_table_set: Object.freeze({
+    surfaceTopY: 0.74,
+    supportRects: Object.freeze([Object.freeze({ x: 0.14, z: 0.14, hx: 0.09, hz: 0.09 })]),
+  }),
+  c9_exh_caravan_sample_wagon: Object.freeze({
+    surfaceTopY: 0.594,
+    supportRects: Object.freeze([Object.freeze({ x: 0, z: -0.612, hx: 0.565, hz: 0.079 })]),
+  }),
+  c9_exh_deed_registry_desk: Object.freeze({
+    surfaceTopY: 1.314,
+    supportRects: Object.freeze([Object.freeze({ x: -0.279, z: -0.315, hx: 0.601, hz: 0.124 })]),
+  }),
+  c9_exh_dockside_jib_hoist: Object.freeze({
+    surfaceTopY: 0.42,
+    supportRects: Object.freeze([Object.freeze({ x: -0.04, z: 0, hx: 0.178, hz: 0.488 })]),
+  }),
+});
+
 export function upgradeHubExhibitsPart2Entry(entry) {
   if (!PART2_HUB_EXHIBIT_BUILDERS[entry.id]) {
     return entry;
@@ -1734,17 +2032,96 @@ export function upgradeHubExhibitsPart2Entry(entry) {
   });
 
   const baseUpgraded = upgrade(entry, buildHubExhibitsPart2V3, vs, span);
-  const interactionSockets = rebuildUpgradedExhibitSockets(entry, bounds);
+  const isBardCoffer = entry.id === 'c9_exh_bard_tip_coffer_stand';
+  const isCompassFountain = entry.id === 'c9_exh_carved_compass_fountain';
+  const baseSockets = rebuildUpgradedExhibitSockets(entry, bounds);
+  const interactionSockets = isBardCoffer
+    ? Object.freeze([
+        Object.freeze({
+          ...baseSockets[0],
+          part: 'bard_tip_coffer_lid',
+          labelZh: '掀开打赏箱盖',
+          exitLabelZh: '合上打赏箱盖',
+        }),
+        Object.freeze({
+          id: 'sock_c9_exh_bard_tip_coffer_stand_score',
+          socketRole: 'display_shelf_secondary',
+          entityId: entry.id,
+          floorId: 0,
+          actionId: 'act_read_bard_score_lectern',
+          labelZh: '翻阅乐谱谱架',
+          approachLocal: makeSocketTransform(
+            'sock_c9_exh_bard_tip_coffer_stand_score_approach',
+            { x: -0.26, y: 0, z: round4(bounds.max.z + 0.74) },
+            Math.PI
+          ),
+          contactLocal: makeSocketTransform(
+            'sock_c9_exh_bard_tip_coffer_stand_score_contact',
+            { x: -0.22, y: 0, z: round4(bounds.max.z + 0.42) },
+            Math.PI
+          ),
+          exitLocal: makeSocketTransform(
+            'sock_c9_exh_bard_tip_coffer_stand_score_exit',
+            { x: -0.28, y: 0, z: round4(bounds.max.z + 0.84) },
+            Math.PI
+          ),
+          actorAnchor: 'feet',
+          approachRadius: 0.68,
+          facingTolerance: 0.35,
+          alignDuration: 0.22,
+          occupancy: 'free',
+          occupantId: null,
+          revision: 1,
+        }),
+      ])
+    : baseSockets;
+
+  const supportMeta = PART2_W12_SUPPORT_SURFACES[entry.id] || null;
+  const roleOverride = PART2_W13_ROLE_OVERRIDES[entry.id] || null;
   const furnishingMeta = Object.freeze({
     ...baseUpgraded.furnishingMeta,
+    ...(roleOverride || {}),
     heightM: h,
     interactionSockets,
+    ...(supportMeta
+      ? {
+          supportsClutter: true,
+          surfaceTopY: supportMeta.surfaceTopY,
+          supportRects: supportMeta.supportRects,
+        }
+      : {}),
+    ...(isBardCoffer
+      ? {
+          role: 'storage',
+          interactionType: 'store',
+          motionClearanceM: 0.14,
+          articulations: BARD_TIP_COFFER_ARTICULATIONS,
+          storageProfile: BARD_TIP_COFFER_STORAGE_PROFILE,
+          containerSpec: BARD_TIP_COFFER_CONTAINER_SPEC,
+        }
+      : {}),
+    ...(isCompassFountain
+      ? {
+          waterFeatures: COMPASS_FOUNTAIN_WATER_FEATURES,
+        }
+      : {}),
   });
 
   return Object.freeze({
     ...baseUpgraded,
     interactionSockets,
     furnishingMeta,
+    ...(isBardCoffer
+      ? {
+          articulatedParts: BARD_TIP_COFFER_ARTICULATIONS,
+          containerSpec: BARD_TIP_COFFER_CONTAINER_SPEC,
+        }
+      : {}),
+    ...(isCompassFountain
+      ? {
+          waterFeatures: COMPASS_FOUNTAIN_WATER_FEATURES,
+        }
+      : {}),
     buildVisual(ctx = {}) {
       if (ctx.contractBudget) return entry.buildVisual(ctx);
       const handle = buildHubExhibitsPart2V3(entry.id, ctx);

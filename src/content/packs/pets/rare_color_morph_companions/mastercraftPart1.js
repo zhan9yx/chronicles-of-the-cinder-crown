@@ -22,6 +22,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { motionDNA } from '../../../../core/creature_motion/CreatureMotionDNA.js';
 import { drape, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 function round4(n) {
@@ -33,6 +34,41 @@ function round4(n) {
  * Unified Global Bind-Pose Lattice Rig Helper (+Z Forward, +Y Up)
  * ========================================================================== */
 
+function pruneBone6Connected(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
+  const comp = new Int32Array(total);
+  const queue = new Int32Array(total);
+  let bestId = 0;
+  let bestCount = 0;
+  let curId = 0;
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || comp[i] !== 0) continue;
+    curId += 1;
+    let head = 0;
+    let tail = 0;
+    comp[i] = curId;
+    queue[tail++] = i;
+    while (head < tail) {
+      const idx = queue[head++];
+      const y = (idx / strideY) | 0;
+      const rem = idx - y * strideY;
+      const z = (rem / dimX) | 0;
+      const x = rem - z * dimX;
+      if (x > 0 && cells[idx - 1] !== 0 && comp[idx - 1] === 0) { comp[idx - 1] = curId; queue[tail++] = idx - 1; }
+      if (x + 1 < dimX && cells[idx + 1] !== 0 && comp[idx + 1] === 0) { comp[idx + 1] = curId; queue[tail++] = idx + 1; }
+      if (z > 0 && cells[idx - dimX] !== 0 && comp[idx - dimX] === 0) { comp[idx - dimX] = curId; queue[tail++] = idx - dimX; }
+      if (z + 1 < dimZ && cells[idx + dimX] !== 0 && comp[idx + dimX] === 0) { comp[idx + dimX] = curId; queue[tail++] = idx + dimX; }
+      if (y > 0 && cells[idx - strideY] !== 0 && comp[idx - strideY] === 0) { comp[idx - strideY] = curId; queue[tail++] = idx - strideY; }
+      if (y + 1 < dimY && cells[idx + strideY] !== 0 && comp[idx + strideY] === 0) { comp[idx + strideY] = curId; queue[tail++] = idx + strideY; }
+    }
+    if (tail > bestCount) { bestCount = tail; bestId = curId; }
+  }
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] !== 0 && comp[i] !== bestId) cells[i] = 0;
+  }
+}
 function sweepLimb(g, samples, color, mat = 1) {
   for (let i = 0; i < samples.length - 1; i += 1) {
     const a = samples[i];
@@ -480,10 +516,10 @@ function buildSilvermanePlateSteed(id, ctx) {
 }
 
 /* ============================================================================
- * 3. `c9_pet_redplume_swift_strider` (赤羽疾走禽 — `avian`, `0.020m`, 17 nodes)
+ * 3. `c9_pet_redplume_swift_strider` (赤羽疾走禽 — `avian`, `0.020m`, 21 nodes, 4-fold wings [4,4] + D)
  * Towering mesa sprinting mount bird: powerful golden-scaled runner legs & 3-toed
- * talons, vermilion-to-amber-gold layered plumage, three tall crimson-gold crown
- * plumes, woven rattan & leather ranger saddle with canteen, and fanned tail!
+ * grounded talons (footGap = 0), vermilion-to-amber-gold 4-fold articulated wings,
+ * sculpted hooked beak cavity with tongue & closed pharyngeal back-wall, and ranger saddle!
  * ========================================================================== */
 
 function buildRedplumeSwiftStrider(id, ctx) {
@@ -493,6 +529,9 @@ function buildRedplumeSwiftStrider(id, ctx) {
   const creamDown = paint('feather', 0xf7ecd0);
   const scaleGold = paint('scale', 0xd68522);
   const talonDark = paint('scale', 0x262326);
+  const pharynxWall = paint('plaster', 0x541620);
+  const palateCrimson = paint('glaze', 0xb83848);
+  const tongueRose = paint('glaze', 0xe05264);
 
   const striderBody = (x, y, z) => {
     if (y < 38) return creamDown(x, y, z);
@@ -508,13 +547,12 @@ function buildRedplumeSwiftStrider(id, ctx) {
     },
   });
 
-  // Muscular runner avian pelvis (`pelvis`, y = 44, z = -8)
   wBone('pelvis', 'root', [0, 44, -8], [-15, 15, 33, 56, -21, 5], (wg) => {
     wg.ellipsoid(0, 44, -8, 10.5, 9.2, 10.8, striderBody);
     wg.ellipsoid(0, 45, 1, 8.0, 7.5, 3.5, striderBody);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Streamlined feathered runner torso + woven rattan & leather ranger saddle (`torso`)
   wBone('torso', 'pelvis', [0, 45, 0], [-16, 16, 33, 60, -6, 20], (wg) => {
     wg.ellipsoid(0, 45, 7, 11.4, 10.0, 11.8, striderBody);
     sculptMountSaddle(wg, {
@@ -528,29 +566,36 @@ function buildRedplumeSwiftStrider(id, ctx) {
       metalMat: TACK.agedBrass,
       stirrupDrop: 14,
     });
-    // Rear green ranger water canteen strapped behind cantle
     wg.box(-5, 55, -7, 5, 59, -3, TACK.emeraldVelvet);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Tall S-curved runner neck (`neck_0 -> neck_1`) with leather rein collar
   wBone('neck_0', 'torso', [0, 51, 15], [-9, 9, 46, 70, 10, 24], (wg) => {
     wg.sweep([[0, 50, 15, 6.2, 6.2, 6.0], [0, 65, 19, 4.8, 4.8, 4.8]], flameOrange);
     wg.ellipsoid(0, 58, 17, 5.8, 1.8, 5.8, TACK.warmLeather);
+    pruneBone6Connected(wg.raw);
   });
   wBone('neck_1', 'neck_0', [0, 65, 19], [-8, 8, 61, 82, 14, 27], (wg) => {
     wg.sweep([[0, 65, 19, 4.6, 4.6, 4.6], [0, 77, 22, 4.2, 4.2, 4.4]], crimsonPlume);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Runner avian head with three tall swept-back crimson-gold crown plumes & hooked golden beak (`head`)
+  // Runner avian head with 3 tall crown plumes, closed pharyngeal back-wall & sculpted upper beak palatal vault!
   wBone('head', 'neck_1', [0, 77, 22], [-10, 10, 72, 98, 10, 38], (wg) => {
     wg.ellipsoid(0, 79, 24, 5.4, 5.2, 6.2, crimsonPlume);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 4.6, 80, 26, 1.5, 1.8, 1.8, 0x157a4c); // emerald avian eye
+      wg.ellipsoid(s * 4.6, 80, 26, 1.5, 1.8, 1.8, 0x157a4c);
       wg.set(s * 4, 81, 27, 0xffffff);
     }
-    // Hooked golden runner upper beak
-    wg.sweep([[0, 78, 29, 3.0, 2.4, 2.8], [0, 76, 35, 1.2, 1.6, 2.0]], goldTip);
-    // Three sweeping crimson-to-gold crown crest plumes rising to y = 96!
+    // Closed dark pharyngeal back-wall at z = 26..28 (zero void when jaw opens!)
+    wg.box(-3, 75, 26, 3, 79, 28, pharynxWall);
+    // Sculpted upper hooked golden beak + crimson grooved palatal vault & tomial cutting rims
+    wg.box(-3, 78, 29, 3, 80, 34, goldTip);
+    wg.box(-2, 77, 29, 2, 77, 33, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 76, 29, s * 3, 78, 33, goldTip);
+    }
+    wg.sweep([[0, 78, 33, 2.2, 2.0, 2.0], [0, 75.2, 36.5, 1.1, 1.5, 1.5]], goldTip);
     for (const [cxOff, topY, backZ] of [
       [0, 96, 13],
       [-3, 93, 15],
@@ -566,50 +611,100 @@ function buildRedplumeSwiftStrider(id, ctx) {
         1.6
       );
     }
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 75, 28], [-5, 5, 72, 79, 25, 36], (wg) => {
-    wg.sweep([[0, 75.5, 28, 2.4, 1.5, 2.4], [0, 75, 33, 1.2, 1.2, 1.8]], scaleGold);
+  // Articulated lower mandible with pharyngeal hinge overlap & sculpted fleshy strider tongue!
+  wBone('jaw', 'head', [0, 75, 27], [-5, 5, 72, 79, 25, 36], (wg) => {
+    wg.box(-2, 74, 26, 2, 76, 28, pharynxWall);
+    wg.sweep([[0, 74.6, 28, 2.4, 1.4, 2.4], [0, 74.2, 34, 1.2, 1.1, 1.8]], scaleGold);
+    wg.box(-1, 75, 28, 1, 76, 33, tongueRose);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Layered crimson-and-gold pinion wings (`wing_L/R_inner/outer`) & powerful sprinting legs (`y = 0..38`)
+  // Four-fold crimson-flame-gold pinion wings (wing_L/R_shoulder -> inner -> wrist -> tip -> wings = [4, 4])
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 10, 48, 9], [-24, 24, 38, 56, -6, 14], (wg) => {
-      wg.ellipsoid(s * 10, 48, 9, 2.6, 2.8, 3.0, crimsonPlume);
-      wg.vane([s * 10, 50, 10], [s * 19, 46, 1], [s * 13, 41, -4], crimsonPlume, goldTip, 1.5);
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 10, 48, 9], [...spanX(9, 16), 40, 55, -1, 15], (wg) => {
+      wg.ellipsoid(s * 10, 48, 9, 2.8, 2.8, 3.0, crimsonPlume);
+      wg.sweep([[s * 10, 48, 9, 2.4, 2.4, 2.6], [s * 15, 47, 6, 2.2, 2.2, 2.4]], crimsonPlume);
+      for (let i = 0; i <= 6; i += 1) {
+        const u = s * (10 + i);
+        const fz = 9 - Math.round(i * 0.5);
+        wg.box(u, 44, fz - 7, u, 48, fz, i % 3 === 0 ? flameOrange : crimsonPlume);
+      }
+      pruneBone6Connected(wg.raw);
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 18, 46, 0], [-28, 28, 35, 53, -18, 5], (wg) => {
-      wg.ellipsoid(s * 18, 46, 0, 2.2, 2.2, 2.4, goldTip);
-      wg.vane([s * 18, 47, 1], [s * 25, 44, -10], [s * 15, 38, -15], flameOrange, goldTip, 1.3);
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 15, 47, 6], [...spanX(14, 21), 39, 54, -7, 11], (wg) => {
+      wg.ellipsoid(s * 15, 47, 6, 2.5, 2.5, 2.7, crimsonPlume);
+      wg.sweep([[s * 15, 47, 6, 2.2, 2.1, 2.3], [s * 20, 46, 2, 2.0, 2.0, 2.1]], flameOrange);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (15 + i);
+        const fz = 6 - Math.round(k * 0.7);
+        wg.box(u, 43, fz - 9, u, 47, fz, (x, y, z) => (fz - z > 6 ? goldTip(x, y, z) : flameOrange(x, y, z)));
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 20, 46, 2], [...spanX(19, 26), 38, 54, -14, 8], (wg) => {
+      wg.ellipsoid(s * 20, 46, 2, 2.2, 2.2, 2.4, flameOrange);
+      wg.sweep([[s * 20, 46, 2, 1.9, 1.8, 2.0], [s * 25, 45, -3, 1.6, 1.6, 1.8]], goldTip);
+      wg.sweep([[s * 21, 47, 3, 1.3, 1.2, 1.3], [s * 23, 49, 6, 1.0, 1.0, 1.1]], creamDown);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (20 + i);
+        const fz = 2 - Math.round(k * 0.9);
+        wg.box(u, 42, fz - 9, u, 46, fz, k % 2 === 0 ? goldTip : flameOrange);
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 25, 45, -3], [...spanX(24, 30), 37, 51, -21, 1], (wg) => {
+      wg.ellipsoid(s * 25, 45, -3, 1.9, 1.8, 2.0, goldTip);
+      wg.sweep([[s * 25, 45, -3, 1.6, 1.5, 1.7], [s * 29, 43, -10, 1.1, 1.1, 1.2]], goldTip);
+      for (let i = -1; i <= 4; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (25 + i);
+        const fz = -3 - Math.round(k * 1.6);
+        const chord = Math.max(4, 8 - k);
+        wg.box(u, 41, fz - chord, u, 45, fz, goldTip);
+      }
+      pruneBone6Connected(wg.raw);
     });
 
     wBone(`leg_${side}_upper`, 'pelvis', [s * 7, 38, -4], [-14, 14, 19, 43, -13, 4], (wg) => {
       wg.sweep([[s * 7, 38, -4, 4.2, 5.6, 4.8], [s * 7, 21, -9, 2.6, 2.8, 2.8]], crimsonPlume);
+      pruneBone6Connected(wg.raw);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 7, 21, -9], [-14, 14, 0, 24, -13, 10], (wg) => {
+    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 7, 21, -9], [-14, 14, 0, 25, -13, 10], (wg) => {
+      wg.ellipsoid(s * 7, 21, -9, 2.5, 2.5, 2.5, scaleGold);
       wg.sweep([[s * 7, 21, -9, 2.3, 2.3, 2.3], [s * 7, 3, -1, 2.2, 2.0, 2.4]], scaleGold);
       for (const tx of [-3, 0, 3]) {
         wg.line([[s * 7, 2.2, -1], [s * 7 + tx, 1, 7]], scaleGold, 1.4);
         wg.box(s * 7 + tx - 1, 0, 6, s * 7 + tx + 1, 2, 8, talonDark);
       }
       wg.line([[s * 7, 2.2, -1], [s * 7, 1, -6]], talonDark, 1.2);
+      pruneBone6Connected(wg.raw);
     });
   }
 
-  // Broad fanned crimson-and-gold tail plumes (`tail_0 -> tail_1`)
   wBone('tail_0', 'pelvis', [0, 47, -17], [-11, 11, 42, 56, -31, -14], (wg) => {
     wg.ellipsoid(0, 47, -17, 3.6, 3.0, 3.0, crimsonPlume);
     wg.vane([0, 47, -17], [-8, 52, -28], [8, 52, -28], crimsonPlume, flameOrange, 1.4);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 52, -28], [-14, 14, 47, 62, -42, -25], (wg) => {
     wg.ellipsoid(0, 52, -28, 3.0, 2.4, 2.5, flameOrange);
     wg.vane([0, 52, -28], [-11, 58, -39], [11, 58, -39], flameOrange, goldTip, 1.3);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
 }
-
 /* ============================================================================
  * 4. `c9_pet_blackhorn_plate_rhino` (黑角重甲犀 — `quadruped`, `0.023m`, 19 nodes)
  * Massive slate-grey dermal-plated war rhinoceros with ochre skin-fold seams,
@@ -1709,10 +1804,10 @@ function buildGloomcrystalCavernLizard(id, ctx) {
 }
 
 /* ============================================================================
- * 13. `c9_pet_amber_glider_beast` (琥珀滑翔兽 — `winged_drake`, `0.019m`, 23 nodes)
- * Canopy gliding mount (`winged_drake` 23-bone rig): warm cinnamon-amber spotted
- * coat, wide two-segment honey-gold leaf-veined gliding patagia (`wing_L/R_inner/outer`),
- * large round nocturnal ears, lightweight emerald windrider saddle & flat rudder tail!
+ * 13. `c9_pet_amber_glider_beast` (琥珀滑翔兽 — 24 sculpted bones = 24 DC <= 24 DC! vs = 0.019m)
+ * Canopy gliding mount: warm cinnamon-amber spotted coat, 4-fold honey-gold
+ * leaf-veined gliding patagia (`wings = [4, 4]`) with spherical socket overlaps,
+ * sculpted oral cavity (incisors, tongue & closed pharynx), emerald saddle & rudder tail!
  * ========================================================================== */
 
 function buildAmberGliderBeast(id, ctx) {
@@ -1720,7 +1815,12 @@ function buildAmberGliderBeast(id, ctx) {
   const honeySpot = paint('fur', 0xf5b935);
   const creamBelly = paint('fur', 0xfef3d1);
   const amberPatagium = paint('silk', 0xe89a25);
+  const amberDeep = paint('silk', 0xc77716);
   const veinGold = paint('glaze', 0xffe37a);
+  const pharynxWall = paint('plaster', 0x541822);
+  const palateRose = paint('glaze', 0xc23e4f);
+  const tonguePink = paint('glaze', 0xf06578);
+  const toothIvory = 0xfaf5e8;
 
   const gliderCoat = (x, y, z) => {
     if (y < 23) return creamBelly(x, y, z);
@@ -1728,15 +1828,15 @@ function buildAmberGliderBeast(id, ctx) {
     return rosette ? honeySpot(x, y, z) : cinnamonCoat(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.019, 'winged_drake', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.019, 'avian', ctx, { pace: 3 });
 
   wBone('pelvis', 'root', [0, 27, -15], [-14, 14, 17, 38, -28, 1], (wg) => {
     wg.ellipsoid(0, 27, -15, 9.2, 8.2, 11.2, gliderCoat);
     wg.ellipsoid(0, 27, -3, 8.0, 7.2, 3.5, gliderCoat);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Streamlined canopy-glider torso & lightweight emerald windrider saddle (`torso`)
-  wBone('torso', 'pelvis', [0, 27, -3], [-15, 15, 17, 41, -7, 23], (wg) => {
+  wBone('torso', 'pelvis', [0, 27, -3], [-15, 15, 17, 43, -7, 23], (wg) => {
     wg.ellipsoid(0, 28, 8, 9.8, 8.8, 13.5, gliderCoat);
     sculptMountSaddle(wg, {
       yTop: 36,
@@ -1749,64 +1849,91 @@ function buildAmberGliderBeast(id, ctx) {
       metalMat: TACK.brightGold,
       stirrupDrop: 11,
     });
+    pruneBone6Connected(wg.raw);
   });
 
   wBone('neck_0', 'torso', [0, 31, 18], [-10, 10, 23, 42, 13, 28], (wg) => {
     wg.sweep([[0, 31, 18, 7.0, 6.8, 5.2], [0, 36, 24, 5.8, 5.8, 4.8]], gliderCoat);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Expressive glider head with large dark nocturnal eyes & cream facial stripes (`head`)
-  wBone('head', 'neck_0', [0, 36, 24], [-10, 10, 29, 46, 19, 39], (wg) => {
+  // Expressive glider head with large nocturnal ears, closed pharyngeal throat back-wall, palate & incisors!
+  wBone('head', 'neck_0', [0, 36, 24], [-14, 14, 30, 50, 19, 40], (wg) => {
     wg.ellipsoid(0, 37, 28, 6.2, 5.8, 6.2, (x, y, z) =>
       Math.abs(x) <= 1.5 && y > 38 ? creamBelly(x, y, z) : cinnamonCoat(x, y, z)
     );
-    wg.sweep([[0, 35, 32, 3.8, 3.2, 3.4], [0, 34.5, 36, 2.2, 2.0, 2.2]], creamBelly);
-    wg.ellipsoid(0, 35, 37.5, 1.5, 1.3, 1.4, 0x291a14);
+    // Integrated large round nocturnal glider ears with honey inner pinnae
     for (const s of [-1, 1]) {
+      wg.sweep([[s * 4, 40, 27, 2.0, 2.0, 1.8], [s * 8.5, 45.5, 26, 3.2, 3.8, 1.9]], cinnamonCoat);
+      wg.ellipsoid(s * 8.5, 45.5, 27, 2.0, 2.4, 1.3, honeySpot);
       wg.ellipsoid(s * 4.8, 38, 31, 1.8, 2.2, 2.2, 0x161822);
       wg.set(s * 5, 39, 32, 0xffffff);
     }
+    // Closed dark pharyngeal back-wall at z = 28..30 (zero void when jaw opens!)
+    wg.box(-3, 32, 28, 3, 36, 30, pharynxWall);
+    // Upper muzzle vault + sculpted crimson-rose upper palate & glider incisors
+    wg.sweep([[0, 35.8, 31, 3.8, 2.6, 3.2], [0, 35.2, 36.2, 2.4, 2.0, 2.2]], creamBelly);
+    wg.box(-2, 34, 31, 2, 34, 35, palateRose);
+    wg.box(-1, 33, 36, 1, 34, 36, toothIvory);
+    for (const s of [-1, 1]) {
+      wg.set(s * 2, 33, 33, toothIvory);
+    }
+    wg.ellipsoid(0, 35.5, 38, 1.5, 1.3, 1.4, 0x291a14);
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 32, 29], [-6, 6, 29, 36, 26, 37], (wg) => {
-    wg.sweep([[0, 32.5, 30, 2.8, 1.8, 3.0], [0, 32.5, 35, 1.8, 1.4, 2.4]], creamBelly);
+  // Articulated lower jaw with pharyngeal hinge overlap, lower incisors & sculpted pink mammalian tongue!
+  wBone('jaw', 'head', [0, 32, 29], [-6, 6, 28, 36, 26, 38], (wg) => {
+    wg.box(-2, 31, 28, 2, 33, 30, pharynxWall);
+    wg.sweep([[0, 31.6, 30, 2.8, 1.5, 3.0], [0, 31.6, 35.5, 1.8, 1.2, 2.2]], creamBelly);
+    wg.box(-1, 32, 30, 1, 33, 35, tonguePink);
+    wg.box(-1, 32, 36, 1, 33, 36, toothIvory);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Large round glider ears, two-stage honey-amber gliding patagia (`wing_*`) & 4 clawed limbs
+  // Four-fold honey-amber leaf-veined gliding patagium wings (wings = [4, 4]):
+  // wing_L/R_shoulder -> wing_L/R_inner -> wing_L/R_wrist -> wing_L/R_tip with spherical socket overlaps!
+  const gCuts = [9, 21, 34, 46, 56];
+  const gRidge = (u) => 29 + Math.round(5 * ((u - 9) / 47));
+  const gEdge = (u) => 12 - Math.round(12 * ((u - 9) / 47));
+  const gChord = (u) => Math.max(6, Math.round(24 * (1 - 0.65 * Math.pow((u - 9) / 47, 1.15))));
+  const gNames = ['shoulder', 'inner', 'wrist', 'tip'];
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 4, 40, 27], [-14, 14, 37, 51, 22, 32], (wg) => {
-      wg.sweep([[s * 4, 40, 27, 2.0, 2.0, 1.8], [s * 8, 45, 26, 3.4, 4.0, 2.0]], cinnamonCoat);
-      wg.ellipsoid(s * 8, 45, 27, 2.2, 2.6, 1.4, honeySpot);
-    });
-
-    // Two-segment broad amber gliding wing-membranes (`wing_L/R_inner` -> `wing_L/R_outer`)
-    wBone(`wing_${side}_inner`, 'torso', [s * 9, 29, 8], [-36, 36, 22, 37, -14, 19], (wg) => {
-      wg.ellipsoid(s * 9, 29, 8, 2.4, 2.2, 2.8, cinnamonCoat);
-      wg.vane(
-        [s * 9, 29, 16],
-        [s * 30, 31, 4],
-        [s * 9, 28, -11],
-        amberPatagium,
-        veinGold,
-        1.15
-      );
-      // Amber leaf-vein ribs radiating across inner patagium
-      wg.line([[s * 9, 30, 8], [s * 29, 31, 4]], cinnamonCoat, 1.3);
-      wg.line([[s * 10, 29, 2], [s * 26, 30, -1]], veinGold, 1);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 30, 31, 4], [-58, 58, 23, 39, -15, 16], (wg) => {
-      wg.ellipsoid(s * 30, 31, 4, 2.0, 2.0, 2.4, veinGold);
-      wg.vane(
-        [s * 30, 31, 12],
-        [s * 54, 34, -2],
-        [s * 30, 30, -9],
-        amberPatagium,
-        veinGold,
-        1.05
-      );
-      wg.line([[s * 30, 31, 4], [s * 53, 34, -2]], veinGold, 1.1);
-    });
+    for (let i = 0; i < 4; i += 1) {
+      const start = gCuts[i];
+      const end = gCuts[i + 1];
+      const bName = `wing_${side}_${gNames[i]}`;
+      const pName = i === 0 ? 'torso' : `wing_${side}_${gNames[i - 1]}`;
+      const xLo = s < 0 ? -end - 3 : start - 3;
+      const xHi = s < 0 ? 3 - start : end + 3;
+      wBone(bName, pName, [s * start, gRidge(start), gEdge(start)], [xLo, xHi, 22, 41, -20, 18], (wg) => {
+        const rJ = 2.6 - i * 0.25;
+        wg.ellipsoid(s * start, gRidge(start), gEdge(start), rJ, rJ, rJ, i < 2 ? cinnamonCoat : veinGold);
+        wg.sweep(
+          [
+            [s * start, gRidge(start), gEdge(start), 2.2 - i * 0.2, 2.0 - i * 0.15, 2.2 - i * 0.2],
+            [s * end, gRidge(end), gEdge(end), 1.7 - i * 0.15, 1.6 - i * 0.12, 1.7 - i * 0.15],
+          ],
+          i < 2 ? cinnamonCoat : veinGold
+        );
+        if (i === 2) {
+          // Styliform wrist cartilage glider spur
+          wg.sweep([[s * start, gRidge(start), gEdge(start), 1.4, 1.4, 1.4], [s * (start + 3), gRidge(start) + 3, gEdge(start) + 4, 1.0, 1.0, 1.0]], veinGold);
+        }
+        for (let u = start - 1; u <= end + (i < 3 ? 1 : 0); u += 1) {
+          const wy = gRidge(u);
+          const fz = gEdge(u);
+          const chord = gChord(u);
+          wg.box(s * u, wy - 1, fz - chord, s * u, wy, fz, (x, y, z) => {
+            const d = fz - z;
+            if (d <= 1 || d >= chord - 1 || (u + z) % 9 === 0) return veinGold(x, y, z);
+            return d < chord * 0.5 ? amberPatagium(x, y, z) : amberDeep(x, y, z);
+          });
+        }
+        pruneBone6Connected(wg.raw);
+      });
+    }
 
     for (const front of [true, false]) {
       const fKey = front ? 'F' : 'B';
@@ -1814,30 +1941,35 @@ function buildAmberGliderBeast(id, ctx) {
       const bend = front ? -2 : 3;
       wBone(`leg_${fKey}${side}_upper`, front ? 'torso' : 'pelvis', [s * 7, 23, lz], [-15, 15, 11, 28, lz - 7, lz + 7], (wg) => {
         wg.sweep([[s * 7, 23, lz, 3.4, 4.4, 3.8], [s * 8, 13, lz + bend, 2.4, 2.4, 2.4]], cinnamonCoat);
+        pruneBone6Connected(wg.raw);
       });
-      wBone(`leg_${fKey}${side}_lower`, `leg_${fKey}${side}_upper`, [s * 8, 13, lz + bend], [-15, 15, 0, 16, lz - 5, lz + 9], (wg) => {
+      wBone(`leg_${fKey}${side}_lower`, `leg_${fKey}${side}_upper`, [s * 8, 13, lz + bend], [-15, 15, 0, 16, lz - 5, lz + 10], (wg) => {
+        wg.ellipsoid(s * 8, 13, lz + bend, 2.4, 2.4, 2.4, cinnamonCoat);
         wg.sweep([[s * 8, 13, lz + bend, 2.2, 2.2, 2.2], [s * 8, 2.2, lz + 1, 2.2, 1.8, 2.4]], cinnamonCoat);
-        wg.ellipsoid(s * 8, 1.6, lz + 3, 2.8, 1.6, 3.6, honeySpot);
+        wg.ellipsoid(s * 8, 1.5, lz + 3, 2.8, 1.6, 3.6, honeySpot);
+        wg.box(s * 8 - 1, 0, lz + 2, s * 8 + 1, 0, lz + 5, honeySpot);
+        pruneBone6Connected(wg.raw);
       });
     }
   }
 
-  // Broad flat feather-edged aerodynamic rudder tail (`tail_0..2`, z = -25..-54)
   wBone('tail_0', 'pelvis', [0, 28, -25], [-11, 11, 24, 33, -37, -22], (wg) => {
     wg.sweep([[0, 28, -25, 5.2, 2.2, 3.2], [0, 29, -34, 7.2, 2.0, 3.8]], cinnamonCoat);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 29, -34], [-12, 12, 25, 34, -47, -31], (wg) => {
     wg.sweep([[0, 29, -34, 7.2, 2.0, 3.6], [0, 30, -44, 7.6, 1.9, 3.8]], (x, y, z) =>
       Math.abs(x) > 5 ? honeySpot(x, y, z) : cinnamonCoat(x, y, z)
     );
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_2', 'tail_1', [0, 30, -44], [-10, 10, 26, 35, -56, -41], (wg) => {
     wg.sweep([[0, 30, -44, 7.0, 1.8, 3.4], [0, 31, -53, 4.2, 1.6, 2.8]], honeySpot);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
 }
-
 /* ============================================================================
  * 14. `c9_pet_redmane_crag_ram` (赤鬃攀岩羊 — `quadruped`, `0.019m`, 19 nodes)
  * Basalt-grey & ash-white mountain bighorn ram, blazing fiery-crimson standing
@@ -1953,6 +2085,98 @@ function buildRedmaneCragRam(id, ctx) {
  * Measured Tight LOD0 Spans & Contract-Compliant Part-1 Mount Upgrader
  * ========================================================================== */
 
+const W06_C9_P1_BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'special'];
+
+const W06_C9_PART1_MOTION_SPECS = Object.freeze({
+  c9_pet_redplume_swift_strider: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.04,
+      sway: 0.048,
+      lateral: 0.016,
+      counter: 0.088,
+      wingLag: 0.54,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.26,
+      tailLag: 0.58,
+      crestLag: 0.36,
+      breathHz: 0.48,
+      breath: 0.008,
+      curiosity: 0.28,
+      idle: 'forage',
+      windup: 0.34,
+      strike: 0.15,
+      recovery: 0.4,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'attack_stomp',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c9_pet_amber_glider_beast: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.68,
+      sway: 0.042,
+      lateral: 0.015,
+      counter: 0.054,
+      wingLag: 0.62,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.72,
+      tailLag: 0.68,
+      crestLag: 0.28,
+      breathHz: 0.44,
+      breath: 0.007,
+      curiosity: 0.32,
+      idle: 'guard',
+      windup: 0.38,
+      strike: 0.16,
+      recovery: 0.44,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
+
 export const PART1_RARE_MOUNT_V3_CONFIGS = Object.freeze({
   c9_pet_whiteear_snow_stag: {
     build: buildWhiteearSnowStag,
@@ -1969,7 +2193,7 @@ export const PART1_RARE_MOUNT_V3_CONFIGS = Object.freeze({
   c9_pet_redplume_swift_strider: {
     build: buildRedplumeSwiftStrider,
     vs: 0.02,
-    span: [53, 98, 78],
+    span: [61, 98, 78],
     saddleY: 1.14,
   },
   c9_pet_blackhorn_plate_rhino: {
@@ -2029,7 +2253,7 @@ export const PART1_RARE_MOUNT_V3_CONFIGS = Object.freeze({
   c9_pet_amber_glider_beast: {
     build: buildAmberGliderBeast,
     vs: 0.019,
-    span: [111, 50, 94],
+    span: [115, 50, 95],
     saddleY: 0.76,
   },
   c9_pet_redmane_crag_ram: {
@@ -2047,10 +2271,25 @@ export function upgradeC9RareCompanionPart1Entry(entry) {
   const cfg = PART1_RARE_MOUNT_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
 
-  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const motionCfg = W06_C9_PART1_MOTION_SPECS[entry.id];
+  let buildFn = cfg.build;
+  let span = cfg.span;
+  let overrides = {};
+  if (motionCfg) {
+    const normalizedProfile = motionDNA(motionCfg.motionProfile, motionCfg.rigType);
+    const fullActions = Object.freeze([...W06_C9_P1_BASE_CLIPS, ...motionCfg.availableActions]);
+    buildFn = (id, ctx = {}) =>
+      cfg.build(id, {
+        motionProfile: normalizedProfile,
+        availableActions: motionCfg.availableActions,
+        ...ctx,
+      });
+    overrides = { motionProfile: normalizedProfile, availableActions: fullActions };
+  }
+
+  const upgraded = upgrade(entry, buildFn, cfg.vs, span, overrides);
   const b = upgraded.bounds;
 
-  // Align riding sockets cleanly to the V3 mount's measured geometry while keeping saddle_seat.y > 0.7m
   const sockets = Object.freeze(
     entry.creatureMeta.sockets.map((s) => {
       if (s.socketId === 'saddle_seat') {

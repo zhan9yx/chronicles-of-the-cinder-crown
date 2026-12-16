@@ -251,6 +251,12 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
     }),
   ]);
 
+  const gripSockets = Object.freeze([
+    spec.primaryGrip,
+    spec.secondaryGrip,
+    spec.stowGrip,
+  ]);
+
   const attachmentProfile = Object.freeze({
     primarySocket: spec.primarySocket,
     primaryGrip: spec.primaryGrip,
@@ -298,6 +304,7 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: metrics.bounds,
     colliders,
+    gripSockets,
     attachmentProfile,
     budget,
     iconRecipe,
@@ -331,6 +338,7 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
         },
       });
       inst.attachmentProfile = attachmentProfile;
+      inst.gripSockets = gripSockets;
       return inst;
     },
     buildVisual(ctx = {}) {
@@ -778,6 +786,21 @@ function createRegattaVoyagingCatamaranEntry() {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
+    waterlineY: 0,
+    hullProfile: Object.freeze({
+      lengthMeters: 5.27,
+      beamMeters: 2.55,
+      draftMeters: 0.85,
+      waterlineY: 0,
+    }),
+    vehicleMeta: Object.freeze({
+      kind: 'watercraft',
+      propulsion: 'sail',
+      waterlineY: 0,
+      draftMeters: 0.85,
+      lengthMeters: 5.27,
+      beamMeters: 2.55,
+    }),
     bounds,
     colliders,
     budget,
@@ -792,8 +815,8 @@ function createRegattaVoyagingCatamaranEntry() {
         tags: [...tags],
         propulsionRigType: SEAFARING_PROPULSION_RIG_TYPES.TWIN_MAST_SQUARE_BRIG,
         draftDepthM: 0.85,
-        hullLengthM: 10.2,
-        beamWidthM: 5.44,
+        hullLengthM: 5.27,
+        beamWidthM: 2.55,
         baseCruiseSpeedMps: 7.9,
         maxHullDurability: 230,
         voxelSize: metrics.voxelSizeMeters,

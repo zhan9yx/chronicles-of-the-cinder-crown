@@ -22,6 +22,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { motionDNA } from '../../../../core/creature_motion/CreatureMotionDNA.js';
 import { drape, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 function round4(n) {
@@ -33,6 +34,41 @@ function round4(n) {
  * Unified Global Bind-Pose Lattice Rig Helper (+Z Forward, +Y Up)
  * ========================================================================== */
 
+function pruneBone6Connected(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
+  const comp = new Int32Array(total);
+  const queue = new Int32Array(total);
+  let bestId = 0;
+  let bestCount = 0;
+  let curId = 0;
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || comp[i] !== 0) continue;
+    curId += 1;
+    let head = 0;
+    let tail = 0;
+    comp[i] = curId;
+    queue[tail++] = i;
+    while (head < tail) {
+      const idx = queue[head++];
+      const y = (idx / strideY) | 0;
+      const rem = idx - y * strideY;
+      const z = (rem / dimX) | 0;
+      const x = rem - z * dimX;
+      if (x > 0 && cells[idx - 1] !== 0 && comp[idx - 1] === 0) { comp[idx - 1] = curId; queue[tail++] = idx - 1; }
+      if (x + 1 < dimX && cells[idx + 1] !== 0 && comp[idx + 1] === 0) { comp[idx + 1] = curId; queue[tail++] = idx + 1; }
+      if (z > 0 && cells[idx - dimX] !== 0 && comp[idx - dimX] === 0) { comp[idx - dimX] = curId; queue[tail++] = idx - dimX; }
+      if (z + 1 < dimZ && cells[idx + dimX] !== 0 && comp[idx + dimX] === 0) { comp[idx + dimX] = curId; queue[tail++] = idx + dimX; }
+      if (y > 0 && cells[idx - strideY] !== 0 && comp[idx - strideY] === 0) { comp[idx - strideY] = curId; queue[tail++] = idx - strideY; }
+      if (y + 1 < dimY && cells[idx + strideY] !== 0 && comp[idx + strideY] === 0) { comp[idx + strideY] = curId; queue[tail++] = idx + strideY; }
+    }
+    if (tail > bestCount) { bestCount = tail; bestId = curId; }
+  }
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] !== 0 && comp[i] !== bestId) cells[i] = 0;
+  }
+}
 function sweepLimb(g, samples, color, mat = 1) {
   for (let i = 0; i < samples.length - 1; i += 1) {
     const a = samples[i];
@@ -397,10 +433,10 @@ function buildGlazemossStoneTurtle(id, ctx) {
 }
 
 /* ============================================================================
- * 3. `c9_pet_nightglow_gold_owl` (夜光金林鸮 — `avian`, `0.0095m`, 14 nodes)
- * Nocturnal golden-and-indigo wood-owl: starlight-flecked indigo mantle, warm
- * amber breast with cream chevrons, heart-shaped cream facial disc, luminous
- * azure eyes, swept golden plumicorn ear-tufts & silver message-scroll leg cuff!
+ * 3. `c9_pet_nightglow_gold_owl` (夜光金林鸮 — `avian`, `0.0095m`, 19 nodes, 4-fold wings [4,4] + D)
+ * Nocturnal golden-and-indigo wood-owl: starlight-flecked indigo mantle, 4-fold
+ * articulated silent flight wings, sculpted hooked raptor beak cavity with tongue
+ * & closed pharyngeal back-wall, grounded talons (footGap = 0) & silver scroll cuff!
  * ========================================================================== */
 
 function buildNightglowGoldOwl(id, ctx) {
@@ -411,6 +447,11 @@ function buildNightglowGoldOwl(id, ctx) {
   const creamDisc = paint('feather', 0xfffbeb);
   const starGlow = paint('glaze', 0x38bdf8);
   const lemonStar = paint('glaze', 0xfef08a);
+  const beakSlate = paint('scale', 0x1e293b);
+  const talonSlate = paint('scale', 0x334155);
+  const pharynxWall = paint('plaster', 0x521520);
+  const palateCrimson = paint('glaze', 0xb83848);
+  const tongueRose = paint('glaze', 0xe05264);
 
   const owlTorso = (x, y, z) => {
     if (z > 1) {
@@ -426,25 +467,24 @@ function buildNightglowGoldOwl(id, ctx) {
 
   wBone('torso', 'root', [0, 19, 0], [-13, 13, 8, 31, -12, 12], (wg) => {
     wg.ellipsoid(0, 19, 0, 9.2, 10.6, 9.0, owlTorso);
-    // Astral indigo collar ribbon & golden star medallion at breast
     wg.ellipsoid(0, 26, 5.5, 6.2, 1.8, 4.5, royalNight);
     wg.ellipsoid(0, 24, 8.5, 2.0, 2.0, 1.6, lemonStar);
+    pruneBone6Connected(wg.raw);
   });
 
   wBone('neck_0', 'torso', [0, 28, 2], [-9, 9, 24, 34, -5, 9], (wg) => {
     wg.sweep([[0, 28, 2, 6.8, 4.5, 6.5], [0, 32, 3, 6.5, 4.2, 6.2]], goldPlume);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Big round owl head with heart-shaped cream facial disc & swept golden plumicorns (`head`)
-  wBone('head', 'neck_0', [0, 32, 3], [-14, 14, 29, 50, -6, 15], (wg) => {
+  // Big round owl head with cream facial disc, swept golden plumicorns, closed pharyngeal wall & hooked upper beak!
+  wBone('head', 'neck_0', [0, 32, 3], [-14, 14, 29, 50, -6, 17], (wg) => {
     wg.ellipsoid(0, 36.5, 3, 8.2, 7.4, 7.6, (x, y, z) =>
       z < 2 ? starIndigo(x, y, z) : goldPlume(x, y, z)
     );
-    // Heart-shaped cream facial disc + luminous azure nocturnal eyes
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 3.4, 36.5, 8.5, 4.0, 4.2, 2.4, creamDisc);
       sculptEye(wg, s * 3.4, 36.8, 10.2, 2.2, 2.4, 1.8, 0x0284c7, 0xffffff);
-      // Swept golden starlight plumicorn ear-tufts ascending to y = 48!
       wg.sweep(
         [
           [s * 5.0, 41, 4, 2.2, 2.2, 2.0],
@@ -454,68 +494,116 @@ function buildNightglowGoldOwl(id, ctx) {
         (x, y, z) => (y > 45 ? lemonStar(x, y, z) : goldPlume(x, y, z))
       );
     }
+    // Closed dark pharyngeal back-wall at z = 8..10 (zero hollow void when jaw opens!)
+    wg.box(-2, 33, 8, 2, 36, 10, pharynxWall);
+    // Hooked owl upper beak with grooved crimson palate & sharp tomial cutting rims
+    wg.box(-2, 35, 10, 2, 36, 13, beakSlate);
+    wg.box(-1, 34, 10, 1, 35, 13, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 34, 10, s * 2, 35, 13, beakSlate);
+    }
+    wg.sweep([[0, 35.4, 12.5, 1.6, 1.6, 1.5], [0, 32.5, 15, 0.9, 1.3, 1.2]], beakSlate);
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 34, 10], [-4, 4, 30, 37, 7, 15], (wg) => {
-    wg.sweep([[0, 34.5, 10, 2.0, 2.0, 2.0], [0, 32.5, 12.8, 1.2, 1.6, 1.6]], paint('scale', 0x1e293b));
+  // Articulated lower owl mandible with pharyngeal hinge overlap & sculpted rose tongue!
+  wBone('jaw', 'head', [0, 33, 9], [-4, 4, 30, 36, 7, 15], (wg) => {
+    wg.box(-2, 32, 8, 2, 34, 10, pharynxWall);
+    wg.sweep([[0, 32.4, 9.5, 1.7, 1.1, 1.6], [0, 32.0, 13.5, 1.0, 0.9, 1.3]], beakSlate);
+    wg.box(0, 33, 10, 0, 33, 13, tongueRose);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Two-stage starry indigo & gold wings + feathered legs with silver scroll cuff
+  // Four-fold starry indigo & gold wings (wing_L/R_shoulder -> inner -> wrist -> tip -> wings = [4, 4])
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 8, 23, 1], [-18, 18, 13, 28, -11, 8], (wg) => {
-      wg.ellipsoid(s * 8, 23, 1, 2.4, 2.6, 2.6, royalNight);
-      wg.vane(
-        [s * 8, 25, 4],
-        [s * 14, 18, -3],
-        [s * 8, 15, -8],
-        royalNight,
-        goldPlume,
-        1.35
-      );
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 8, 23, 2], [...spanX(7, 15), 15, 28, -9, 7], (wg) => {
+      wg.ellipsoid(s * 8, 23, 2, 2.6, 2.6, 2.8, royalNight);
+      wg.sweep([[s * 8, 23, 2, 2.3, 2.1, 2.3], [s * 14, 24, 2, 2.1, 2.0, 2.1]], royalNight);
+      for (let i = 0; i <= 7; i += 1) {
+        const u = s * (8 + i);
+        const chord = 7 + Math.round(i * 0.3);
+        wg.box(u, 22, 2 - chord, u, 23, 2, (x, y, z) => ((z + i) % 4 === 0 ? goldPlume(x, y, z) : royalNight(x, y, z)));
+      }
+      pruneBone6Connected(wg.raw);
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 14, 18, -3], [-21, 21, 8, 22, -17, 1], (wg) => {
-      wg.ellipsoid(s * 14, 18, -3, 2.0, 2.0, 2.2, goldPlume);
-      wg.vane(
-        [s * 14, 19, -2],
-        [s * 17, 11, -13],
-        [s * 10, 12, -12],
-        starIndigo,
-        lemonStar,
-        1.2
-      );
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 14, 24, 2], [...spanX(13, 21), 16, 29, -11, 6], (wg) => {
+      wg.ellipsoid(s * 14, 24, 2, 2.4, 2.3, 2.5, goldPlume);
+      wg.sweep([[s * 14, 24, 2, 2.0, 1.9, 2.0], [s * 20, 25, 1, 1.8, 1.8, 1.9]], starIndigo);
+      for (let i = -1; i <= 7; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (14 + i);
+        const chord = 9 + Math.round(k * 0.25);
+        wg.box(u, 23, 1 - chord, u, 24, 2, (x, y, z) => (z <= -6 ? goldPlume(x, y, z) : ((u + z) % 5 === 0 ? starGlow(x, y, z) : starIndigo(x, y, z))));
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 20, 25, 1], [...spanX(19, 27), 17, 30, -12, 6], (wg) => {
+      wg.ellipsoid(s * 20, 25, 1, 2.1, 2.0, 2.2, goldPlume);
+      wg.sweep([[s * 20, 25, 1, 1.8, 1.7, 1.8], [s * 26, 25, 0, 1.5, 1.5, 1.6]], goldPlume);
+      wg.sweep([[s * 21, 25.5, 2, 1.2, 1.1, 1.2], [s * 23, 26.5, 4, 0.9, 0.9, 1.0]], lemonStar);
+      for (let i = -1; i <= 7; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (20 + i);
+        const chord = Math.max(6, 10 - Math.round(k * 0.35));
+        wg.box(u, 24, 1 - chord, u, 25, 1, k % 2 === 0 ? starIndigo : goldPlume);
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 26, 25, 0], [...spanX(25, 33), 17, 30, -12, 4], (wg) => {
+      wg.ellipsoid(s * 26, 25, 0, 1.8, 1.7, 1.9, lemonStar);
+      wg.sweep([[s * 26, 25, 0, 1.5, 1.4, 1.5], [s * 32, 26, -3, 1.0, 1.0, 1.1]], lemonStar);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (26 + i);
+        const slot = k > 2 && k % 2 === 1 ? 2 : 0;
+        const chord = Math.max(3, Math.round(9 * (1 - k / 8)) - slot);
+        const zLead = -Math.round((3 * k) / 6);
+        wg.box(u, 24, zLead - chord, u, 25, zLead, k >= 4 ? lemonStar : starIndigo);
+      }
+      pruneBone6Connected(wg.raw);
     });
 
     wBone(`leg_${side}_upper`, 'torso', [s * 4, 10, 1], [-9, 9, 4, 14, -4, 6], (wg) => {
       wg.sweep([[s * 4, 10, 1, 2.6, 3.0, 2.6], [s * 4.5, 5, 1.5, 2.1, 2.2, 2.1]], creamDisc);
       if (s > 0) {
-        // Silver message-scroll leg cuff & miniature scroll case on right leg
         wg.ellipsoid(s * 5.8, 6.5, 1.5, 1.6, 2.2, 1.6, CHARM.agedSilver);
       }
+      pruneBone6Connected(wg.raw);
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4.5, 5, 1.5], [-10, 10, 0, 8, -4, 8], (wg) => {
+      wg.ellipsoid(s * 4.5, 5, 1.5, 2.0, 2.0, 2.0, goldPlume);
       wg.sweep([[s * 4.5, 5, 1.5, 1.9, 1.9, 1.9], [s * 4.5, 1.5, 2, 1.8, 1.5, 2.0]], goldPlume);
       for (const [tx, tz] of [[-2, 4.5], [0, 5], [2, 4.5], [0, -2]]) {
-        wg.line([[s * 4.5, 1.5, 2], [s * 4.5 + tx, 0.8, 2 + tz]], paint('scale', 0x334155), 1.1);
+        wg.line([[s * 4.5, 1.5, 2], [s * 4.5 + tx, 0.8, 2 + tz]], talonSlate, 1.1);
+        wg.set(Math.round(s * 4.5 + tx), 0, Math.round(2 + tz), beakSlate);
       }
+      pruneBone6Connected(wg.raw);
     });
   }
 
   wBone('tail_0', 'torso', [0, 13, -8], [-8, 8, 8, 17, -17, -5], (wg) => {
     wg.sweep([[0, 13, -8, 4.5, 2.4, 2.8], [0, 10.5, -14, 5.4, 2.0, 3.0]], royalNight);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 10.5, -14], [-9, 9, 6, 14, -23, -11], (wg) => {
     wg.vane([0, 11, -13], [-6, 8, -20], [6, 8, -20], starIndigo, lemonStar, 1.25);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
 }
 
 /* ============================================================================
- * 4. `c9_pet_crystalwing_rock_gecko` (晶翼小岩蜥 — `winged_drake`, `0.0065m`, 23 nodes)
- * Tangerine & amethyst-banded rock gecko (`winged_drake` 23-bone rig): faceted
- * translucent amethyst-and-cyan crystal dorsal wing-fins, braided teal cord with
- * warm miner lamp charm, golden suction-pad toes & plump banded nutrient tail!
+ * 4. `c9_pet_crystalwing_rock_gecko` (晶翼小岩蜥 — 24 sculpted bones = 24 DC <= 24 DC! vs = 0.0065m)
+ * Tangerine & amethyst-banded rock gecko: 4-fold faceted amethyst-lilac-cyan
+ * crystal dorsal wing-fins (`wings = [4, 4]`), sculpted gecko jaw with fleshy
+ * pink tongue & closed pharynx, golden suction-pad toes (footGap = 0) + D!
  * ========================================================================== */
 
 function buildCrystalwingRockGecko(id, ctx) {
@@ -525,7 +613,11 @@ function buildCrystalwingRockGecko(id, ctx) {
   const deepViolet = paint('scale', 0x581c87);
   const crystalLilac = paint('glaze', 0xc084fc);
   const crystalCyan = paint('glaze', 0x38bdf8);
+  const crystalOrchid = paint('glaze', 0xf5d0fe);
   const goldPad = paint('glaze', 0xfacc15);
+  const pharynxWall = paint('plaster', 0x4f1522);
+  const palateRose = paint('glaze', 0xc23e52);
+  const tongueCoral = paint('glaze', 0xf45b75);
 
   const geckoSkin = (x, y, z) => {
     if (y < 9) return softPeach(x, y, z);
@@ -534,97 +626,134 @@ function buildCrystalwingRockGecko(id, ctx) {
     return tangerine(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.0065, 'winged_drake', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.0065, 'avian', ctx, { pace: 3 });
 
   wBone('pelvis', 'root', [0, 11, -8], [-11, 11, 5, 19, -18, 2], (wg) => {
     wg.ellipsoid(0, 11, -8, 7.0, 5.2, 8.2, geckoSkin);
     wg.ellipsoid(0, 11, -2, 6.2, 4.8, 3.2, geckoSkin);
+    pruneBone6Connected(wg.raw);
   });
 
   wBone('torso', 'pelvis', [0, 11, -2], [-12, 12, 5, 20, -6, 16], (wg) => {
     wg.ellipsoid(0, 11.5, 5, 7.6, 5.6, 9.6, geckoSkin);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Braided teal cord collar & glowing miniature miner lamp pendant (`neck_0`)
   wBone('neck_0', 'torso', [0, 12, 13], [-9, 9, 5, 20, 9, 21], (wg) => {
     wg.sweep([[0, 12, 13, 5.8, 4.8, 4.0], [0, 13, 18, 5.2, 4.5, 3.8]], geckoSkin);
     wg.ellipsoid(0, 12.5, 15, 6.0, 2.0, 3.2, paint('silk', 0x0f766e));
-    wg.box(-2, 6, 15, 2, 10, 18, 0xffd166); // glowing warm miner lamp core
+    wg.box(-2, 6, 15, 2, 10, 18, 0xffd166);
     wg.box(-2, 10, 15, 2, 11, 18, CHARM.brightBrass);
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('head', 'neck_0', [0, 13, 18], [-10, 10, 8, 22, 14, 31], (wg) => {
-    wg.sweep([[0, 14, 19, 6.2, 4.8, 4.8], [0, 13, 25, 4.8, 3.8, 4.2], [0, 12, 28.5, 2.8, 2.4, 2.4]], tangerine);
+  // Gecko head with integrated cyan crystal cheek-fins, closed pharyngeal back-wall, palate & pearl teeth!
+  wBone('head', 'neck_0', [0, 13, 18], [-12, 12, 9, 23, 14, 31], (wg) => {
+    wg.sweep([[0, 14.5, 19, 6.2, 4.6, 4.8], [0, 13.8, 25, 4.8, 3.4, 4.2], [0, 13.0, 28.5, 2.8, 2.0, 2.4]], tangerine);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 4.8, 15.5, 23, 1.8, 2.0, 2.1, 0x0f172a, 0xfef9c3);
+      wg.sweep([[s * 5, 15, 19, 1.8, 1.8, 1.8], [s * 8.5, 19.5, 16.5, 1.4, 1.8, 1.6]], crystalCyan);
     }
+    // Closed dark pharyngeal throat back-wall at z = 18..20 (zero void when gecko opens mouth!)
+    wg.box(-3, 10, 18, 3, 14, 20, pharynxWall);
+    // Sculpted rose upper palatal vault & tiny marginal pearl gecko teeth
+    wg.box(-3, 12, 21, 3, 12, 27, palateRose);
+    for (const s of [-1, 1]) {
+      for (const tz of [22, 25, 27]) {
+        wg.set(s * (tz > 26 ? 2 : 3), 11, tz, 0xfaf5e8);
+      }
+    }
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 10, 20], [-7, 7, 7, 14, 17, 29], (wg) => {
-    wg.sweep([[0, 10.5, 20.5, 4.2, 1.8, 3.6], [0, 10.2, 27, 2.4, 1.5, 2.6]], softPeach);
+  // Articulated lower gecko jaw with pharyngeal hinge overlap & broad rounded coral-pink gecko tongue!
+  wBone('jaw', 'head', [0, 10, 19], [-7, 7, 7, 14, 17, 30], (wg) => {
+    wg.box(-3, 9, 18, 3, 11, 20, pharynxWall);
+    wg.sweep([[0, 9.8, 20, 4.2, 1.5, 3.6], [0, 9.8, 27, 2.4, 1.3, 2.5]], softPeach);
+    wg.box(-2, 11, 20, 2, 11, 25, tongueCoral);
+    wg.set(-1, 11, 26, tongueCoral);
+    wg.set(1, 11, 26, tongueCoral);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Faceted crystal cheek fins (`ear_L/R`), crystal dorsal wing-fins (`wing_*`) & golden-toed gecko legs
+  // Four-fold faceted amethyst, lilac & cyan crystal dorsal wing-fins (wings = [4, 4])!
+  const cCuts = [6, 13, 20, 26, 32];
+  const cRidge = (u) => 15 + Math.round(16 * ((u - 6) / 26));
+  const cEdge = (u) => 8 - Math.round(10 * ((u - 6) / 26));
+  const cChord = (u) => Math.max(4, Math.round(12 * (1 - 0.55 * ((u - 6) / 26))));
+  const cNames = ['shoulder', 'inner', 'wrist', 'tip'];
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 5, 15, 19], [-12, 12, 12, 23, 14, 22], (wg) => {
-      wg.sweep([[s * 5, 15, 19, 1.8, 1.8, 1.8], [s * 8.5, 19.5, 16.5, 1.4, 1.8, 1.6]], crystalCyan);
-    });
-
-    // Two-stage faceted amethyst & cyan crystal dorsal wing-fins!
-    wBone(`wing_${side}_inner`, 'torso', [s * 6, 15, 6], [-21, 21, 12, 29, -6, 13], (wg) => {
-      wg.ellipsoid(s * 6, 15, 6, 2.2, 2.2, 2.6, amethystBand);
-      wg.vane(
-        [s * 6, 15, 10],
-        [s * 17, 26, 2],
-        [s * 6, 14, -4],
-        crystalLilac,
-        crystalCyan,
-        1.15
-      );
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 17, 26, 2], [-30, 30, 20, 36, -11, 8], (wg) => {
-      wg.ellipsoid(s * 17, 26, 2, 1.9, 1.9, 2.1, crystalCyan);
-      wg.vane(
-        [s * 17, 26, 5],
-        [s * 26, 34, -5],
-        [s * 15, 22, -8],
-        crystalCyan,
-        0xf5d0fe,
-        1.05
-      );
-    });
+    for (let i = 0; i < 4; i += 1) {
+      const start = cCuts[i];
+      const end = cCuts[i + 1];
+      const bName = `wing_${side}_${cNames[i]}`;
+      const pName = i === 0 ? 'torso' : `wing_${side}_${cNames[i - 1]}`;
+      const xLo = s < 0 ? -end - 3 : start - 3;
+      const xHi = s < 0 ? 3 - start : end + 3;
+      wBone(bName, pName, [s * start, cRidge(start), cEdge(start)], [xLo, xHi, 12, 36, -16, 12], (wg) => {
+        const rJ = 2.2 - i * 0.2;
+        wg.ellipsoid(s * start, cRidge(start), cEdge(start), rJ, rJ, rJ, i === 0 ? amethystBand : (i < 3 ? crystalCyan : crystalOrchid));
+        wg.sweep(
+          [
+            [s * start, cRidge(start), cEdge(start), 2.0 - i * 0.18, 2.0 - i * 0.18, 2.0 - i * 0.18],
+            [s * end, cRidge(end), cEdge(end), 1.5 - i * 0.12, 1.5 - i * 0.12, 1.5 - i * 0.12],
+          ],
+          i < 2 ? crystalLilac : crystalCyan
+        );
+        if (i === 2) {
+          wg.sweep([[s * start, cRidge(start), cEdge(start), 1.3, 1.3, 1.3], [s * (start + 2), cRidge(start) + 3, cEdge(start) + 3, 0.9, 0.9, 0.9]], crystalOrchid);
+        }
+        for (let u = start - 1; u <= end + (i < 3 ? 1 : 0); u += 1) {
+          const wy = cRidge(u);
+          const fz = cEdge(u);
+          const chord = cChord(u);
+          wg.box(s * u, wy - 1, fz - chord, s * u, wy, fz, (x, y, z) => {
+            const d = fz - z;
+            if (d <= 1) return crystalCyan(x, y, z);
+            if (d >= chord - 1) return crystalOrchid(x, y, z);
+            return i < 2 ? crystalLilac(x, y, z) : crystalCyan(x, y, z);
+          });
+        }
+        pruneBone6Connected(wg.raw);
+      });
+    }
 
     for (const front of [true, false]) {
       const fKey = front ? 'F' : 'B';
       const lz = front ? 9 : -9;
       wBone(`leg_${fKey}${side}_upper`, front ? 'torso' : 'pelvis', [s * 7, 10, lz], [-17, 17, 5, 14, lz - 6, lz + 6], (wg) => {
         wg.sweep([[s * 7, 10, lz, 2.6, 2.5, 2.8], [s * 13, 7, lz + (front ? 1.5 : -1.5), 2.3, 2.2, 2.4]], tangerine);
+        pruneBone6Connected(wg.raw);
       });
       wBone(`leg_${fKey}${side}_lower`, `leg_${fKey}${side}_upper`, [s * 13, 7, lz + (front ? 1 : -1)], [-20, 20, 0, 11, lz - 6, lz + 8], (wg) => {
         const bz = lz + (front ? 1 : -1);
+        wg.ellipsoid(s * 13, 7, bz, 2.2, 2.2, 2.2, tangerine);
         wg.sweep([[s * 13, 7, bz, 2.1, 2.1, 2.2], [s * 14.5, 2, bz + 0.5, 2.1, 1.8, 2.2]], tangerine);
         for (const [tx, tz] of [[-2, 3.5], [0, 4], [2, 3.5]]) {
           wg.ellipsoid(s * 14.5 + tx, 1.2, bz + tz, 1.5, 1.2, 1.6, goldPad);
+          wg.set(Math.round(s * 14.5 + tx), 0, Math.round(bz + tz), goldPad);
         }
+        pruneBone6Connected(wg.raw);
       });
     }
   }
 
-  // Plump banded leopard-gecko nutrient tail (`tail_0..2`)
   wBone('tail_0', 'pelvis', [0, 11, -15], [-8, 8, 6, 17, -25, -12], (wg) => {
     wg.sweep([[0, 11, -15, 4.4, 3.8, 3.4], [0, 10.5, -22, 5.4, 4.4, 4.0]], geckoSkin);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 10.5, -22], [-8, 8, 5, 16, -32, -18], (wg) => {
     wg.sweep([[0, 10.5, -22, 5.2, 4.2, 3.8], [0, 9.5, -28.5, 3.8, 3.2, 3.4]], geckoSkin);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_2', 'tail_1', [0, 9.5, -28], [-5, 5, 4, 14, -37, -25], (wg) => {
     wg.sweep([[0, 9.5, -28, 3.4, 2.8, 3.0], [0, 8, -33.5, 1.7, 1.7, 2.2]], amethystBand);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
 }
-
 /* ============================================================================
  * 5. `c9_pet_snowfluff_lop_rabbit` (雪绒垂耳兔 — `quadruped`, `0.009m`, 19 nodes)
  * Plump snowy-cream plush lop rabbit: long peach-blossom gradient lop ears draping
@@ -725,9 +854,10 @@ function buildSnowfluffLopRabbit(id, ctx) {
 }
 
 /* ============================================================================
- * 6. `c9_pet_goldcrest_dawn_finch` (金冠报晓雀 — `avian`, `0.006m`, 14 nodes)
- * Radiant orchard dawn finch: tall fan-shaped sunburst-gold crown crest, coral-rose
- * to warm-orange breast, sky-blue dorsal & wing bars, brass ankle chime bell & forked tail!
+ * 6. `c9_pet_goldcrest_dawn_finch` (金冠报晓雀 — `avian`, `0.006m`, 19 nodes, 4-fold wings [4,4] + D)
+ * Radiant orchard dawn finch: tall fan-shaped sunburst-gold crown crest, 4-fold
+ * tricolor sky-blue/gold/orange songbird wings, sculpted finch beak cavity with
+ * tongue & closed pharyngeal back-wall, grounded toes (footGap = 0) & brass bell!
  * ========================================================================== */
 
 function buildGoldcrestDawnFinch(id, ctx) {
@@ -738,6 +868,10 @@ function buildGoldcrestDawnFinch(id, ctx) {
   const cyanBar = paint('feather', 0x38bdf8);
   const crestGold = paint('feather', 0xfacc15);
   const crestTip = paint('glaze', 0xfef9c3);
+  const billBrown = paint('scale', 0x451a03);
+  const pharynxWall = paint('plaster', 0x541622);
+  const palateCrimson = paint('glaze', 0xbd3a4c);
+  const tongueRose = paint('glaze', 0xe65568);
 
   const finchTorso = (x, y, z) => {
     if (y < 13) return creamBelly(x, y, z);
@@ -749,64 +883,126 @@ function buildGoldcrestDawnFinch(id, ctx) {
 
   wBone('torso', 'root', [0, 18, 0], [-12, 12, 8, 28, -12, 12], (wg) => {
     wg.ellipsoid(0, 18, 0, 8.2, 8.8, 9.2, finchTorso);
+    pruneBone6Connected(wg.raw);
   });
 
   wBone('neck_0', 'torso', [0, 25, 4], [-8, 8, 21, 31, -2, 10], (wg) => {
     wg.sweep([[0, 25, 4, 5.8, 4.2, 5.6], [0, 29, 5, 5.4, 4.0, 5.2]], coralBreast);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Songbird head crowned with a radiant sunburst-gold fan crest reaching y = 44 (`head`)
-  wBone('head', 'neck_0', [0, 29, 5], [-9, 9, 26, 46, -5, 16], (wg) => {
+  // Songbird head crowned with sunburst-gold fan crest, closed pharyngeal back-wall & conical upper finch bill!
+  wBone('head', 'neck_0', [0, 29, 5], [-9, 9, 26, 46, -5, 18], (wg) => {
     wg.ellipsoid(0, 32.5, 6, 6.2, 5.8, 6.4, (x, y, z) =>
       z > 6 && y < 33 ? coralBreast(x, y, z) : y > 35 ? crestGold(x, y, z) : skyBack(x, y, z)
     );
-    // Tall fan-shaped sunburst-gold crown crest!
     wg.vane([0, 36, 9], [0, 44, 5], [0, 38, -2], crestGold, crestTip, 1.35);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 4.8, 33, 8.5, 1.5, 1.8, 1.8, 0x0f172a, 0xffffff);
     }
+    // Closed dark pharyngeal back-wall at z = 9..11 (zero hollow void when bill opens!)
+    wg.box(-2, 30, 9, 2, 33, 11, pharynxWall);
+    // Conical finch upper bill + crimson palatal groove & tomial cutting rims
+    wg.box(-2, 32, 11, 2, 33, 14, billBrown);
+    wg.box(-1, 32, 11, 1, 32, 14, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 31, 11, s * 2, 32, 14, billBrown);
+    }
+    wg.sweep([[0, 32.2, 13.5, 1.5, 1.3, 1.5], [0, 31.6, 16.5, 0.9, 0.9, 1.2]], billBrown);
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 31, 11], [-4, 4, 28, 35, 8, 18], (wg) => {
-    wg.sweep([[0, 31.5, 11.5, 2.2, 2.0, 2.0], [0, 31, 15.8, 1.1, 1.1, 1.8]], paint('scale', 0x451a03));
+  // Articulated lower finch mandible with pharyngeal hinge overlap & coral-rose songbird tongue!
+  wBone('jaw', 'head', [0, 30.5, 10], [-4, 4, 28, 34, 8, 17], (wg) => {
+    wg.box(-2, 29, 9, 2, 31, 11, pharynxWall);
+    wg.sweep([[0, 30.0, 10.5, 1.7, 1.0, 1.6], [0, 30.4, 15.2, 0.9, 0.9, 1.2]], billBrown);
+    wg.box(0, 31, 11, 0, 31, 14, tongueRose);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Tricolor sky-blue, gold & orange songbird wings + brass ankle bell chime
+  // Four-fold tricolor sky-blue, gold & orange songbird wings (wings = [4, 4])!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 7, 21, 1], [-16, 16, 13, 26, -11, 7], (wg) => {
-      wg.ellipsoid(s * 7, 21, 1, 2.2, 2.4, 2.4, skyBack);
-      wg.vane([s * 7, 23, 3], [s * 13, 17, -4], [s * 7, 15, -8], skyBack, crestGold, 1.25);
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 7, 21, 2], [...spanX(6, 13), 14, 26, -8, 7], (wg) => {
+      wg.ellipsoid(s * 7, 21, 2, 2.4, 2.4, 2.5, skyBack);
+      wg.sweep([[s * 7, 21, 2, 2.1, 1.9, 2.1], [s * 12, 22, 2, 1.9, 1.8, 1.9]], skyBack);
+      for (let i = 0; i <= 6; i += 1) {
+        const u = s * (7 + i);
+        const chord = 6 + Math.round(i * 0.35);
+        wg.box(u, 20, 2 - chord, u, 21, 2, i % 3 === 0 ? cyanBar : skyBack);
+      }
+      pruneBone6Connected(wg.raw);
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 13, 17, -4], [-19, 19, 10, 21, -18, 0], (wg) => {
-      wg.ellipsoid(s * 13, 17, -4, 1.8, 1.8, 2.0, crestGold);
-      wg.vane([s * 13, 18, -3], [s * 15, 12, -15], [s * 9, 13, -13], sunOrange, cyanBar, 1.15);
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 12, 22, 2], [...spanX(11, 18), 15, 27, -10, 6], (wg) => {
+      wg.ellipsoid(s * 12, 22, 2, 2.2, 2.1, 2.3, crestGold);
+      wg.sweep([[s * 12, 22, 2, 1.9, 1.8, 1.9], [s * 17, 23, 1, 1.7, 1.7, 1.8]], cyanBar);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (12 + i);
+        const chord = 8 + Math.round(k * 0.25);
+        wg.box(u, 21, 1 - chord, u, 22, 2, (x, y, z) => (z === -2 || z === -5 ? crestGold(x, y, z) : skyBack(x, y, z)));
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 17, 23, 1], [...spanX(16, 23), 16, 28, -11, 6], (wg) => {
+      wg.ellipsoid(s * 17, 23, 1, 1.9, 1.9, 2.0, crestGold);
+      wg.sweep([[s * 17, 23, 1, 1.6, 1.5, 1.6], [s * 22, 23, 0, 1.4, 1.4, 1.5]], sunOrange);
+      wg.sweep([[s * 18, 23.5, 2, 1.1, 1.0, 1.1], [s * 20, 24.5, 4, 0.9, 0.9, 0.9]], crestTip);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (17 + i);
+        const chord = Math.max(5, 9 - Math.round(k * 0.35));
+        wg.box(u, 22, 1 - chord, u, 23, 1, k % 2 === 0 ? sunOrange : crestGold);
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 22, 23, 0], [...spanX(21, 28), 16, 28, -11, 4], (wg) => {
+      wg.ellipsoid(s * 22, 23, 0, 1.6, 1.6, 1.7, sunOrange);
+      wg.sweep([[s * 22, 23, 0, 1.4, 1.3, 1.4], [s * 27, 24, -2, 0.9, 0.9, 1.0]], cyanBar);
+      for (let i = -1; i <= 5; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (22 + i);
+        const chord = Math.max(3, Math.round(8 * (1 - k / 7)));
+        const zLead = -Math.round((2 * k) / 5);
+        wg.box(u, 22, zLead - chord, u, 23, zLead, k >= 3 ? cyanBar : sunOrange);
+      }
+      pruneBone6Connected(wg.raw);
     });
 
     wBone(`leg_${side}_upper`, 'torso', [s * 3.5, 10, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
       wg.sweep([[s * 3.5, 10, 1, 2.0, 2.4, 2.0], [s * 4, 5, 1.5, 1.7, 1.8, 1.7]], sunOrange);
       if (s < 0) {
-        wg.ellipsoid(s * 5.4, 6, 2, 1.7, 1.7, 1.7, CHARM.brightBrass); // tiny brass leg bell
+        wg.ellipsoid(s * 5.4, 6, 2, 1.7, 1.7, 1.7, CHARM.brightBrass);
       }
+      pruneBone6Connected(wg.raw);
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4, 5, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
+      wg.ellipsoid(s * 4, 5, 1.5, 1.7, 1.7, 1.7, CHARM.warmLeather);
       wg.sweep([[s * 4, 5, 1.5, 1.6, 1.6, 1.6], [s * 4, 1.4, 2, 1.6, 1.4, 1.8]], CHARM.warmLeather);
       for (const [tx, tz] of [[-1.8, 4], [0, 4.5], [1.8, 4], [0, -2]]) {
         wg.line([[s * 4, 1.4, 2], [s * 4 + tx, 0.8, 2 + tz]], CHARM.darkLeather, 1.05);
+        wg.set(Math.round(s * 4 + tx), 0, Math.round(2 + tz), CHARM.darkLeather);
       }
+      pruneBone6Connected(wg.raw);
     });
   }
 
   wBone('tail_0', 'torso', [0, 16, -8], [-7, 7, 12, 21, -17, -5], (wg) => {
     wg.sweep([[0, 16, -8, 3.8, 2.2, 2.6], [0, 18, -14, 4.4, 2.0, 2.8]], skyBack);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 18, -14], [-9, 9, 15, 25, -25, -11], (wg) => {
     wg.vane([0, 18, -13], [-6, 22, -22], [6, 22, -22], cyanBar, crestGold, 1.15);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
 }
-
 /* ============================================================================
  * 7. `c9_pet_amberstripe_honey_badger` (琥珀纹蜜獾 — `quadruped`, `0.0105m`, 19 nodes)
  * Fearless stocky honey badger: charcoal-black undercoat & powerful limbs topped
@@ -1525,10 +1721,10 @@ function buildHearthTabbyCat(id, ctx) {
 }
 
 /* ============================================================================
- * 14. `c9_pet_jadeplume_chickadee` (翠羽小山雀 — `avian`, `0.0055m`, 14 nodes)
- * Plump emerald-jade mountain chickadee: charcoal-black crown cap & throat bib,
- * chubby snow-white cheek patches & fluffy white breast, emerald-jade back with
- * sky-blue wing/tail flecks, and a braided neck cord hung with twin red berries!
+ * 14. `c9_pet_jadeplume_chickadee` (翠羽小山雀 — `avian`, `0.0055m`, 19 nodes, 4-fold wings [4,4] + D)
+ * Plump emerald-jade mountain chickadee: charcoal crown cap & bib, chubby white
+ * cheeks, 4-fold emerald-mint-sky articulated wings, sculpted songbird beak cavity
+ * with tongue & closed pharyngeal back-wall, grounded toes (footGap = 0) & berry charm!
  * ========================================================================== */
 
 function buildJadeplumeChickadee(id, ctx) {
@@ -1538,6 +1734,11 @@ function buildJadeplumeChickadee(id, ctx) {
   const skyFleck = paint('feather', 0x38bdf8);
   const snowBreast = paint('feather', 0xf8fafc);
   const charcoalCap = paint('feather', 0x0f172a);
+  const legSlate = paint('scale', 0x475569);
+  const toeSlate = paint('scale', 0x334155);
+  const pharynxWall = paint('plaster', 0x521520);
+  const palateCrimson = paint('glaze', 0xb83848);
+  const tongueRose = paint('glaze', 0xe65568);
 
   const chickadeeTorso = (x, y, z) => {
     if (z > 1 || y < 13) return snowBreast(x, y, z);
@@ -1548,66 +1749,128 @@ function buildJadeplumeChickadee(id, ctx) {
 
   const { wBone, complete } = createWorldRig(id, 0.0055, 'avian', ctx);
 
-  // Round fluffy mountain-tit body (`torso`)
   wBone('torso', 'root', [0, 17, 0], [-12, 12, 8, 27, -12, 12], (wg) => {
     wg.ellipsoid(0, 17.5, 0, 8.8, 8.6, 9.2, chickadeeTorso);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Braided cord collar hung with twin red-berry charms & golden bead (`neck_0`)
   wBone('neck_0', 'torso', [0, 24, 3], [-9, 9, 19, 30, -3, 12], (wg) => {
     wg.sweep([[0, 24, 3, 6.2, 4.4, 6.0], [0, 28, 4, 5.8, 4.2, 5.6]], snowBreast);
     wg.ellipsoid(0, 24.5, 4.5, 6.6, 1.8, 5.8, CHARM.warmLeather);
     wg.ellipsoid(-1.8, 21.8, 9.5, 1.8, 1.8, 1.8, CHARM.coralCharm);
     wg.ellipsoid(1.8, 21.8, 9.5, 1.8, 1.8, 1.8, CHARM.crimsonVelvet);
     wg.ellipsoid(0, 23.2, 9.8, 1.4, 1.4, 1.4, CHARM.brightBrass);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Signature chickadee head: charcoal crown cap & bib + chubby snow-white cheeks (`head`)
-  wBone('head', 'neck_0', [0, 28, 4], [-10, 10, 25, 40, -5, 15], (wg) => {
+  // Chickadee head: charcoal crown cap & bib, snow-white cheeks, closed pharyngeal wall & conical upper bill!
+  wBone('head', 'neck_0', [0, 28, 4], [-10, 10, 25, 40, -5, 17], (wg) => {
     wg.ellipsoid(0, 31.5, 5, 6.8, 6.2, 6.8, (x, y, z) => {
       if (y > 34 || (z > 8 && Math.abs(x) < 2.6 && y < 30)) return charcoalCap(x, y, z);
       if (z < 2) return emeraldPlume(x, y, z);
       return snowBreast(x, y, z);
     });
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 4.5, 31, 7.2, 2.8, 2.8, 3.0, 0xffffff); // round white cheek patch!
+      wg.ellipsoid(s * 4.5, 31, 7.2, 2.8, 2.8, 3.0, 0xffffff);
       sculptEye(wg, s * 5.2, 32.5, 7.8, 1.5, 1.7, 1.7, 0x1e293b, 0xfef9c3);
     }
+    // Closed dark pharyngeal back-wall at z = 8..10 (zero hollow void when bill opens!)
+    wg.box(-2, 29, 8, 2, 32, 10, pharynxWall);
+    // Charcoal conical upper chickadee bill + crimson palatal groove & tomial rims
+    wg.box(-2, 31, 10, 2, 32, 13, charcoalCap);
+    wg.box(-1, 31, 10, 1, 31, 13, palateCrimson);
+    for (const s of [-1, 1]) {
+      wg.box(s * 2, 30, 10, s * 2, 31, 13, charcoalCap);
+    }
+    wg.sweep([[0, 31.2, 12.5, 1.4, 1.2, 1.4], [0, 30.6, 15.4, 0.9, 0.9, 1.1]], charcoalCap);
+    pruneBone6Connected(wg.raw);
   });
 
-  wBone('jaw', 'head', [0, 31, 10], [-4, 4, 28, 34, 7, 17], (wg) => {
-    wg.sweep([[0, 31, 10, 2.1, 1.8, 2.0], [0, 30.5, 14.8, 1.1, 1.1, 1.6]], charcoalCap);
+  // Articulated lower chickadee bill with pharyngeal hinge overlap & tiny rose songbird tongue!
+  wBone('jaw', 'head', [0, 29.5, 9.5], [-4, 4, 27, 33, 7, 16], (wg) => {
+    wg.box(-2, 28, 8, 2, 30, 10, pharynxWall);
+    wg.sweep([[0, 29.0, 9.8, 1.6, 1.0, 1.5], [0, 29.4, 14.4, 0.9, 0.9, 1.1]], charcoalCap);
+    wg.box(0, 30, 10, 0, 30, 13, tongueRose);
+    pruneBone6Connected(wg.raw);
   });
 
-  // Emerald-jade & mint-edged chickadee wings + slate perching legs
+  // Four-fold emerald-jade, mint-edged & sky-flecked chickadee wings (wings = [4, 4])!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 8, 20, 1], [-16, 16, 12, 25, -11, 7], (wg) => {
-      wg.ellipsoid(s * 8, 20, 1, 2.2, 2.4, 2.4, emeraldPlume);
-      wg.vane([s * 8, 22, 3], [s * 13, 16, -4], [s * 8, 14, -8], emeraldPlume, mintEdge, 1.25);
+    const spanX = (a, b) => [Math.min(s * a, s * b) - 4, Math.max(s * a, s * b) + 4];
+
+    wBone(`wing_${side}_shoulder`, 'torso', [s * 8, 20, 2], [...spanX(7, 14), 13, 25, -8, 7], (wg) => {
+      wg.ellipsoid(s * 8, 20, 2, 2.4, 2.4, 2.5, emeraldPlume);
+      wg.sweep([[s * 8, 20, 2, 2.1, 1.9, 2.1], [s * 13, 21, 2, 1.9, 1.8, 1.9]], emeraldPlume);
+      for (let i = 0; i <= 6; i += 1) {
+        const u = s * (8 + i);
+        const chord = 6 + Math.round(i * 0.35);
+        wg.box(u, 19, 2 - chord, u, 20, 2, i % 3 === 0 ? mintEdge : emeraldPlume);
+      }
+      pruneBone6Connected(wg.raw);
     });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 13, 16, -4], [-19, 19, 9, 20, -17, 0], (wg) => {
-      wg.ellipsoid(s * 13, 16, -4, 1.8, 1.8, 2.0, mintEdge);
-      wg.vane([s * 13, 17, -3], [s * 15, 11, -14], [s * 9, 12, -12], deepJade, skyFleck, 1.15);
+
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 13, 21, 2], [...spanX(12, 19), 14, 26, -10, 6], (wg) => {
+      wg.ellipsoid(s * 13, 21, 2, 2.2, 2.1, 2.3, mintEdge);
+      wg.sweep([[s * 13, 21, 2, 1.9, 1.8, 1.9], [s * 18, 22, 1, 1.7, 1.7, 1.8]], deepJade);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (13 + i);
+        const chord = 8 + Math.round(k * 0.25);
+        wg.box(u, 20, 1 - chord, u, 21, 2, (x, y, z) => (z === -2 || z === -5 ? mintEdge(x, y, z) : emeraldPlume(x, y, z)));
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 18, 22, 1], [...spanX(17, 24), 15, 27, -11, 6], (wg) => {
+      wg.ellipsoid(s * 18, 22, 1, 1.9, 1.9, 2.0, mintEdge);
+      wg.sweep([[s * 18, 22, 1, 1.6, 1.5, 1.6], [s * 23, 22, 0, 1.4, 1.4, 1.5]], deepJade);
+      wg.sweep([[s * 19, 22.5, 2, 1.1, 1.0, 1.1], [s * 21, 23.5, 4, 0.9, 0.9, 0.9]], snowBreast);
+      for (let i = -1; i <= 6; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (18 + i);
+        const chord = Math.max(5, 9 - Math.round(k * 0.35));
+        wg.box(u, 21, 1 - chord, u, 22, 1, k % 2 === 0 ? deepJade : skyFleck);
+      }
+      pruneBone6Connected(wg.raw);
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 23, 22, 0], [...spanX(22, 29), 15, 27, -11, 4], (wg) => {
+      wg.ellipsoid(s * 23, 22, 0, 1.6, 1.6, 1.7, skyFleck);
+      wg.sweep([[s * 23, 22, 0, 1.4, 1.3, 1.4], [s * 28, 23, -2, 0.9, 0.9, 1.0]], skyFleck);
+      for (let i = -1; i <= 5; i += 1) {
+        const k = Math.max(0, i);
+        const u = s * (23 + i);
+        const chord = Math.max(3, Math.round(8 * (1 - k / 7)));
+        const zLead = -Math.round((2 * k) / 5);
+        wg.box(u, 21, zLead - chord, u, 22, zLead, k >= 3 ? skyFleck : deepJade);
+      }
+      pruneBone6Connected(wg.raw);
     });
 
     wBone(`leg_${side}_upper`, 'torso', [s * 3.5, 9, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
       wg.sweep([[s * 3.5, 9, 1, 2.0, 2.4, 2.0], [s * 4, 4.8, 1.5, 1.7, 1.8, 1.7]], snowBreast);
+      pruneBone6Connected(wg.raw);
     });
     wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4, 4.8, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
-      wg.sweep([[s * 4, 4.8, 1.5, 1.6, 1.6, 1.6], [s * 4, 1.4, 2, 1.6, 1.4, 1.8]], paint('scale', 0x475569));
+      wg.ellipsoid(s * 4, 4.8, 1.5, 1.7, 1.7, 1.7, legSlate);
+      wg.sweep([[s * 4, 4.8, 1.5, 1.6, 1.6, 1.6], [s * 4, 1.4, 2, 1.6, 1.4, 1.8]], legSlate);
       for (const [tx, tz] of [[-1.8, 4], [0, 4.5], [1.8, 4], [0, -2]]) {
-        wg.line([[s * 4, 1.4, 2], [s * 4 + tx, 0.8, 2 + tz]], paint('scale', 0x334155), 1.05);
+        wg.line([[s * 4, 1.4, 2], [s * 4 + tx, 0.8, 2 + tz]], toeSlate, 1.05);
+        wg.set(Math.round(s * 4 + tx), 0, Math.round(2 + tz), toeSlate);
       }
+      pruneBone6Connected(wg.raw);
     });
   }
 
   wBone('tail_0', 'torso', [0, 16, -8], [-7, 7, 13, 21, -17, -5], (wg) => {
     wg.sweep([[0, 16, -8, 3.6, 2.2, 2.6], [0, 18.5, -14, 4.2, 2.0, 2.8]], emeraldPlume);
+    pruneBone6Connected(wg.raw);
   });
   wBone('tail_1', 'tail_0', [0, 18.5, -14], [-8, 8, 15, 25, -24, -11], (wg) => {
     wg.ellipsoid(0, 18.5, -14, 2.2, 1.8, 2.0, emeraldPlume);
     wg.vane([0, 18.5, -13], [-5, 22, -21], [5, 22, -21], deepJade, skyFleck, 1.15);
+    pruneBone6Connected(wg.raw);
   });
 
   return complete();
@@ -1616,6 +1879,179 @@ function buildJadeplumeChickadee(id, ctx) {
 /* ============================================================================
  * Part 2 Registry & Non-Destructive Entry Upgrade Wrapper
  * ========================================================================== */
+
+const W06_C9_P2_BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'special'];
+
+const W06_C9_PART2_MOTION_SPECS = Object.freeze({
+  c9_pet_nightglow_gold_owl: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.02,
+      sway: 0.032,
+      lateral: 0.012,
+      counter: 0.046,
+      wingLag: 0.62,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.66,
+      tailLag: 0.54,
+      crestLag: 0.32,
+      breathHz: 0.44,
+      breath: 0.006,
+      curiosity: 0.38,
+      idle: 'perch',
+      windup: 0.32,
+      strike: 0.14,
+      recovery: 0.38,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c9_pet_crystalwing_rock_gecko: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.35,
+      sway: 0.044,
+      lateral: 0.018,
+      counter: 0.052,
+      wingLag: 0.52,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.46,
+      tailLag: 0.64,
+      crestLag: 0.28,
+      breathHz: 0.56,
+      breath: 0.007,
+      curiosity: 0.34,
+      idle: 'forage',
+      windup: 0.3,
+      strike: 0.14,
+      recovery: 0.36,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c9_pet_goldcrest_dawn_finch: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.85,
+      sway: 0.04,
+      lateral: 0.015,
+      counter: 0.056,
+      wingLag: 0.56,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.34,
+      tailLag: 0.58,
+      crestLag: 0.42,
+      breathHz: 0.68,
+      breath: 0.007,
+      curiosity: 0.34,
+      idle: 'preen',
+      windup: 0.28,
+      strike: 0.13,
+      recovery: 0.34,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+  c9_pet_jadeplume_chickadee: Object.freeze({
+    rigType: 'avian',
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 3.05,
+      sway: 0.045,
+      lateral: 0.016,
+      counter: 0.06,
+      wingLag: 0.54,
+      wingAsymmetry: 0.07,
+      glideRatio: 0.3,
+      tailLag: 0.56,
+      crestLag: 0.36,
+      breathHz: 0.74,
+      breath: 0.008,
+      curiosity: 0.4,
+      idle: 'perch',
+      windup: 0.26,
+      strike: 0.13,
+      recovery: 0.32,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'bank',
+      'attack_bite',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
+  }),
+});
 
 export const PART2_RARE_CRITTER_V3_CONFIGS = Object.freeze({
   c9_pet_frostblue_snow_fox: {
@@ -1631,12 +2067,12 @@ export const PART2_RARE_CRITTER_V3_CONFIGS = Object.freeze({
   c9_pet_nightglow_gold_owl: {
     build: buildNightglowGoldOwl,
     vs: 0.0095,
-    span: [37, 50, 36],
+    span: [67, 50, 38],
   },
   c9_pet_crystalwing_rock_gecko: {
     build: buildCrystalwingRockGecko,
     vs: 0.0065,
-    span: [55, 35, 66],
+    span: [67, 33, 66],
   },
   c9_pet_snowfluff_lop_rabbit: {
     build: buildSnowfluffLopRabbit,
@@ -1646,7 +2082,7 @@ export const PART2_RARE_CRITTER_V3_CONFIGS = Object.freeze({
   c9_pet_goldcrest_dawn_finch: {
     build: buildGoldcrestDawnFinch,
     vs: 0.006,
-    span: [33, 46, 41],
+    span: [55, 46, 41],
   },
   c9_pet_amberstripe_honey_badger: {
     build: buildAmberstripeHoneyBadger,
@@ -1686,7 +2122,7 @@ export const PART2_RARE_CRITTER_V3_CONFIGS = Object.freeze({
   c9_pet_jadeplume_chickadee: {
     build: buildJadeplumeChickadee,
     vs: 0.0055,
-    span: [33, 38, 39],
+    span: [57, 38, 39],
   },
 });
 
@@ -1697,7 +2133,23 @@ export function upgradeC9RareCompanionPart2Entry(entry) {
   const cfg = PART2_RARE_CRITTER_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
 
-  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const motionCfg = W06_C9_PART2_MOTION_SPECS[entry.id];
+  let buildFn = cfg.build;
+  let span = cfg.span;
+  let overrides = {};
+  if (motionCfg) {
+    const normalizedProfile = motionDNA(motionCfg.motionProfile, motionCfg.rigType);
+    const fullActions = Object.freeze([...W06_C9_P2_BASE_CLIPS, ...motionCfg.availableActions]);
+    buildFn = (id, ctx = {}) =>
+      cfg.build(id, {
+        motionProfile: normalizedProfile,
+        availableActions: motionCfg.availableActions,
+        ...ctx,
+      });
+    overrides = { motionProfile: normalizedProfile, availableActions: fullActions };
+  }
+
+  const upgraded = upgrade(entry, buildFn, cfg.vs, span, overrides);
   const b = upgraded.bounds;
 
   const sockets = Object.freeze(

@@ -28,6 +28,8 @@ import {
 import {
   InfrastructureLandmarkArchetype,
   LANDMARK_ENTRIES,
+  PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+  buildPalaceBarbicanGateMonumentSlice,
 } from './landmarks.js';
 
 export {
@@ -44,6 +46,8 @@ export {
   PLANNER_ENTRIES,
   InfrastructureLandmarkArchetype,
   LANDMARK_ENTRIES,
+  PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+  buildPalaceBarbicanGateMonumentSlice,
 };
 
 const ALL_ENTRIES = Object.freeze([

@@ -31,6 +31,150 @@ function setCell(g, x, y, z, color, mat = 1) {
   g.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 }
 
+function calmPaint(kind, baseHex, qx = 7, qy = 5, qz = 7) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / qx) * qx,
+      Math.floor(y / qy) * qy,
+      Math.floor(z / qz) * qz
+    );
+}
+
+function fillCol(g, x, y0, y1, z, color, mat = 1) {
+  if (x < 0 || x >= g.dimX || z < 0 || z >= g.dimZ) return;
+  const lo = Math.max(0, Math.round(y0));
+  const hi = Math.min(g.dimY - 1, Math.round(y1));
+  const isFn = typeof color === 'function';
+  for (let y = lo; y <= hi; y += 1) {
+    g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+  }
+}
+
+function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const xa = Math.max(0, Math.round(Math.min(x0, x1)));
+  const xb = Math.min(g.dimX - 1, Math.round(Math.max(x0, x1)));
+  const ya = Math.max(0, Math.round(Math.min(y0, y1)));
+  const yb = Math.min(g.dimY - 1, Math.round(Math.max(y0, y1)));
+  const za = Math.max(0, Math.round(Math.min(z0, z1)));
+  const zb = Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1)));
+  const isFn = typeof color === 'function';
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+      }
+    }
+  }
+}
+
+function fillEllipsoid(g, cx, cy, cz, rx, ry, rz, color, mat = 1) {
+  const ax = Math.max(0.55, rx);
+  const ay = Math.max(0.55, ry);
+  const az = Math.max(0.55, rz);
+  const xLo = Math.max(0, Math.floor(cx - ax));
+  const xHi = Math.min(g.dimX - 1, Math.ceil(cx + ax));
+  const yLo = Math.max(0, Math.floor(cy - ay));
+  const yHi = Math.min(g.dimY - 1, Math.ceil(cy + ay));
+  const zLo = Math.max(0, Math.floor(cz - az));
+  const zHi = Math.min(g.dimZ - 1, Math.ceil(cz + az));
+  const isFn = typeof color === 'function';
+  for (let y = yLo; y <= yHi; y += 1) {
+    const dy = (y - cy) / ay;
+    const dy2 = dy * dy;
+    if (dy2 > 1.0) continue;
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = (z - cz) / az;
+      const dyz = dy2 + dz * dz;
+      if (dyz > 1.0) continue;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = (x - cx) / ax;
+        if (dyz + dx * dx <= 1.0) {
+          g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+        }
+      }
+    }
+  }
+}
+
+function fillStrand(g, points, color, r = 0, mat = 1) {
+  let [x, y, z] = points[0].map(Math.round);
+  const stamp = () => {
+    if (r > 0) fillEllipsoid(g, x, y, z, r, r, r, color, mat);
+    else setCell(g, x, y, z, color, mat);
+  };
+  stamp();
+  for (const [a, b, c] of points.slice(1)) {
+    const X = x;
+    const Y = y;
+    const Z = z;
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(a - X), Math.abs(b - Y), Math.abs(c - Z))));
+    for (let i = 1; i <= n; i += 1) {
+      const t = i / n;
+      x = Math.round(X + (a - X) * t);
+      stamp();
+      y = Math.round(Y + (b - Y) * t);
+      stamp();
+      z = Math.round(Z + (c - Z) * t);
+      stamp();
+    }
+  }
+}
+
+function fillSpine(g, nodes, colorFn, stepsPerSeg = 12, mat = 1) {
+  for (let i = 0; i < nodes.length - 1; i += 1) {
+    const a = nodes[i];
+    const b = nodes[i + 1];
+    const arx = a.rx ?? a.r ?? 1.5;
+    const ary = a.ry ?? a.r ?? 1.5;
+    const arz = a.rz ?? a.r ?? 1.5;
+    const brx = b.rx ?? b.r ?? 1.5;
+    const bry = b.ry ?? b.r ?? 1.5;
+    const brz = b.rz ?? b.r ?? 1.5;
+    for (let s = 0; s <= stepsPerSeg; s += 1) {
+      const t = s / stepsPerSeg;
+      fillEllipsoid(
+        g,
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+        arx + (brx - arx) * t,
+        ary + (bry - ary) * t,
+        arz + (brz - arz) * t,
+        colorFn,
+        mat
+      );
+    }
+  }
+}
+
+function finalizeSubmergedFlora(id, g, ctx, vs, sinkCells, extra = {}) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx, extra);
+  const yShift = -(sinkCells * vs);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const pos = h.object3D.buffers[i].positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(4),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(4),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
 function columnY(g, cx, y0, y1, cz, rx, rz, color, mat = 1) {
   const ax = Math.max(0.6, rx);
   const az = Math.max(0.6, rz);
@@ -966,137 +1110,195 @@ function buildMegabeastRibSlope(id, ctx) {
 /**
  * 8. c8_lnd_lightning_hollow_camphor (雷劈空心樟)
  * Millennial ancient camphor tree split open by lightning to reveal a charred hollow trunk refuge
- * large enough for two travelers, while vigorous crooked boughs support a broad, multi-tiered
- * emerald foliage canopy strictly satisfying y >= 3.6m and min(w, d) >= 0.68 * y (actual > 1.10 * y).
+ * large enough for two travelers, anchored by deep -0.45m asymmetric radiating camphor buttress
+ * roots (zero coaster disk), while crooked living boughs support an airy multi-tiered emerald canopy.
  */
 function buildLightningHollowCamphor(id, ctx) {
-  const vs = 0.040;
-  const g = grid(192, 150, 188, vs);
+  const vs = 0.045;
+  const sinkCells = 10;
+  const g = grid(156, 126, 152, vs);
 
-  const forestRock = qPaint('ashlar', 0x4a5248, 4, 2, 4);
-  const richLoam = qPaint('plaster', 0x5e422b, 4, 2, 4);
-  const mossTurf = qPaint('thatch', 0x34612c, 3, 2, 3);
-  const camphorBark = qPaint('timber', 0x5c4330, 2, 3, 2);
-  const barkRidge = qPaint('timber', 0x785a42, 2, 3, 2);
-  const charredWood = qPaint('ashlar', 0x242221, 2, 2, 2);
-  const emberBorder = paint('timber', 0x453227);
+  const forestRock = calmPaint('ashlar', 0x4a5248, 10, 6, 10);
+  const richLoam = calmPaint('plaster', 0x5e422b, 10, 6, 10);
+  const mossTurf = calmPaint('thatch', 0x34612c, 10, 6, 10);
+  const camphorBark = calmPaint('timber', 0x5c4330, 8, 8, 8);
+  const barkRidge = calmPaint('timber', 0x785a42, 8, 8, 8);
+  const charredWood = calmPaint('ashlar', 0x242221, 8, 8, 8);
+  const emberBorder = calmPaint('timber', 0x453227, 8, 8, 8);
 
-  // Forest mound plinth (center 96, 94)
-  sculptPlinthMound(g, {
-    cx: 96,
-    cz: 94,
-    rx: 74,
-    rz: 72,
-    baseH: 7,
-    slopeH: 9,
-    bedrockPaint: forestRock,
-    soilPaint: richLoam,
-    topPaint: mossTurf,
-    seed: 6.1,
-  });
+  const cx0 = 78;
+  const cz0 = 76;
 
-  // 10 radiating gnarled camphor buttress roots gripping the mossy mound
-  for (let i = 0; i < 10; i += 1) {
-    const a = i * 0.628 + 0.2;
-    // Leave wide welcoming walk-in gap on +Z front (a around PI/2 = 1.57) for the hollow trunk refuge!
-    if (Math.abs(a - 1.57) < 0.42) continue;
-    const p = (r, y) => [Math.round(96 + r * Math.cos(a)), y, Math.round(94 + r * Math.sin(a))];
-    strand(g, [p(48, 12), p(30, 17), p(19, 25)], camphorBark, 3.6);
+  // Star-shaped 7-spur subterranean root & mossy forest-rock claw base (4-cell quantized, minY = -0.45m <= -0.35m)
+  const rootAngles = [0.18, 0.82, 2.02, 2.68, 3.42, 4.35, 5.38];
+  const rootReaches = [48, 42, 46, 52, 44, 50, 45];
+  for (let z = 16; z <= 136; z += 1) {
+    for (let x = 16; x <= 140; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      const dx = qx - cx0;
+      const dz = qz - cz0;
+      const r = Math.hypot(dx, dz);
+      const ang = Math.atan2(dz, dx);
+      let spurScore = 1 - r / 24;
+      for (let k = 0; k < rootAngles.length; k += 1) {
+        const da = Math.abs(Math.atan2(Math.sin(ang - rootAngles[k]), Math.cos(ang - rootAngles[k])));
+        if (da < 0.34) {
+          const along = 1 - r / rootReaches[k];
+          const across = 1 - da / 0.34;
+          const sVal = Math.min(along, across * 0.95);
+          if (sVal > spurScore) spurScore = sVal;
+        }
+      }
+      if (spurScore <= 0) continue;
+      const h = 5 + Math.min(2, Math.floor(spurScore * 3)) * 3;
+      fillCol(g, x, 0, Math.max(2, h - 4), z, forestRock);
+      fillCol(g, x, Math.max(3, h - 3), Math.max(3, h - 2), z, richLoam);
+      fillCol(g, x, Math.max(4, h - 1), h, z, mossTurf);
+    }
   }
 
-  // Monumental ancient hollow camphor trunk (y=12..74, outerR tapers 23 -> 17, inner hollow R = 12)
-  // Lightning cleft opens generously toward +Z/+X front so travelers see straight into the charred hollow chamber!
-  for (let y = 12; y <= 74; y += 1) {
-    const t = (y - 12) / 62;
-    const cx = 96 + Math.round(3 * Math.sin(t * 2.6));
-    const cz = 94 - Math.round(2 * Math.cos(t * 2.2));
-    const outerR = 23 - t * 5.5;
-    const innerR = y < 68 ? 12.5 - t * 2.5 : 0;
-    for (let dz = -26; dz <= 26; dz += 1) {
-      for (let dx = -26; dx <= 26; dx += 1) {
-        const ang = Math.atan2(dz, dx);
-        const barkFlute = 1.4 * Math.cos(ang * 9 + y * 0.06);
-        const r = Math.hypot(dx, dz);
-        if (r > outerR + barkFlute || r < innerR) continue;
+  // 7 gnarled camphor buttress roots arching from subterranean spurs into the trunk wall
+  for (let k = 0; k < rootAngles.length; k += 1) {
+    const a = rootAngles[k];
+    const reach = rootReaches[k] - 6;
+    const p = (rad, y) => ({
+      x: Math.round((cx0 + rad * Math.cos(a)) / 2) * 2,
+      y,
+      z: Math.round((cz0 + rad * Math.sin(a)) / 2) * 2,
+    });
+    fillSpine(
+      g,
+      [
+        { ...p(reach, 4), rx: 3.0, ry: 4.0, rz: 3.0 },
+        { ...p(reach * 0.60, 12), rx: 3.6, ry: 4.5, rz: 3.6 },
+        { ...p(16, 20), rx: 4.2, ry: 5.0, rz: 4.2 },
+      ],
+      k % 2 === 0 ? camphorBark : barkRidge,
+      7
+    );
+  }
 
-        // Jagged diagonal lightning strike split opening along front (+Z/+X, ang around 1.25 rad)
-        const cleftCenter = 1.28 - t * 0.35 + 0.08 * Math.sin(y * 0.22);
+  // Monumental ancient hollow camphor trunk (y=10..62, 2-cell quantized wall facets for crisp bark plates)
+  for (let y = 10; y <= 62; y += 1) {
+    const yBand = Math.floor(y / 6) * 6;
+    const t = (yBand - 10) / 52;
+    const outerR = 18.5 - t * 4.0;
+    const innerR = y < 56 ? 10.2 - t * 2.0 : 0;
+    for (let dz = -20; dz <= 20; dz += 1) {
+      const qz = Math.floor(dz / 2) * 2;
+      for (let dx = -20; dx <= 20; dx += 1) {
+        const qx = Math.floor(dx / 2) * 2;
+        const ang = Math.atan2(qz, qx);
+        const r = Math.hypot(qx, qz);
+        if (r > outerR || r < innerR) continue;
+
+        // Wide diagonal lightning strike split opening along front (+Z/+X, ang ~ 1.30 rad)
+        const cleftCenter = 1.30 - t * 0.28;
         const angDist = Math.abs(Math.atan2(Math.sin(ang - cleftCenter), Math.cos(ang - cleftCenter)));
-        const cleftHalf = 0.56 - t * 0.14;
-        if (y >= 15 && angDist < cleftHalf) continue;
+        const cleftHalf = 0.56 - t * 0.12;
+        if (y >= 13 && angDist < cleftHalf) continue;
 
         let col;
-        if (r < innerR + 2.2 || angDist < cleftHalf + 0.14) {
-          col = (y + dx) % 5 === 0 ? emberBorder : charredWood;
+        if (r < innerR + 2.2 || angDist < cleftHalf + 0.16) {
+          col = Math.floor(y / 8) % 3 === 0 ? emberBorder : charredWood;
         } else {
-          col = barkFlute > 0.4 ? barkRidge : camphorBark;
+          const sector = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 8);
+          col = sector % 2 === 0 ? barkRidge : camphorBark;
         }
-        setCell(g, cx + dx, y, cz + dz, col);
+        setCell(g, cx0 + dx, y, cz0 + dz, col);
       }
     }
   }
-  // Dry wood-chip & mossy stone floor inside the hollow trunk refuge + jagged lightning-splintered deadwood spire on cleft rim
-  columnY(g, 96, 12, 15, 94, 14, 14, emberBorder);
-  g.sculptTaperedSpine([
-    { x: 110, y: 66, z: 98, r: 4.5 },
-    { x: 116, y: 86, z: 102, r: 2.8 },
-    { x: 120, y: 102, z: 105, r: 1.4 },
-  ], { colorFn: charredWood, stepsPerSeg: 12 });
 
-  // 10 sweeping golden-angle living camphor boughs & multi-tiered airy emerald foliage clouds (cherry.js craft!)
-  // Reaches wide across X (~14..178 => 164*0.04 = 6.56m) and Z (~14..174 => 160*0.04 = 6.40m), height ~142*0.04 = 5.68m (min(w,d)/y = 1.13 >> 0.68!)
+  // Dry wood-chip refuge floor inside hollow trunk + jagged lightning-splintered deadwood spire
+  columnY(g, cx0, 10, 12, cz0, 11, 11, emberBorder);
+  fillSpine(
+    g,
+    [
+      { x: cx0 + 11, y: 54, z: cz0 + 4, r: 3.4 },
+      { x: cx0 + 15, y: 70, z: cz0 + 6, r: 2.2 },
+      { x: cx0 + 18, y: 84, z: cz0 + 8, r: 1.2 },
+    ],
+    charredWood,
+    8
+  );
+
+  // 4-cell LOD1-aligned emerald camphor canopy pads (12x6x12 macro-tone clusters)
   const leafPalette = [0x245224, 0x336e2f, 0x488c3d, 0x62ab4d, 0x82c763];
   const leafPainter = (tipY) => (u, v, w) => {
-    const k = Math.floor(u / 7) + Math.floor(w / 7) + Math.floor(v / 5);
-    const idx = Math.min(4, Math.max(0, Math.floor((v - tipY + 6) / 6) + (k % 3) - 1));
+    const ku = Math.floor(u / 12);
+    const kw = Math.floor(w / 12);
+    const kv = Math.floor((v - tipY + 6) / 6);
+    const idx = Math.min(4, Math.max(0, kv + ((ku + kw) & 1)));
     return leafPalette[idx];
   };
 
-  for (let i = 0; i < 8; i += 1) {
-    const a = i * 2.39996; // Golden angle radial distribution for balanced 360-degree crown!
-    const reach = 64 - (i % 2) * 5;
-    const endY = 94 + i * 4.5;
-    const pt = (rad, h, lat = 0) => [
-      Math.round(96 + rad * Math.cos(a) - lat * Math.sin(a)),
-      Math.round(h),
-      Math.round(94 + rad * Math.sin(a) + lat * Math.cos(a)),
-    ];
-    // Anchor limb solidly into living trunk wall at r=14, y=58..72
-    const rootY = 58 + (i % 4) * 3;
-    strand(
-      g,
-      [
-        pt(13, rootY, 0),
-        pt(reach * 0.46, endY - 22, -6),
-        pt(reach * 0.78, endY - 11, 5),
-        pt(reach, endY, 0),
-      ],
-      camphorBark,
-      3.4
-    );
-
-    for (const s of [-1, 1]) {
-      const tip = pt(reach + s * 5, endY + s * 4, s * 14);
-      strand(g, [pt(reach * 0.78, endY - 11, 5), tip], barkRidge, 1.8);
-      for (let j = 0; j < 2; j += 1) {
-        const fx = tip[0] + Math.round(Math.sin(j * 2.5 + i) * 6);
-        const fz = tip[2] + Math.round(Math.cos(j * 2.5 + i) * 6);
-        const fy = Math.min(141, tip[1] + j * 4);
-        g.ellipsoid(fx, fy, fz, 15, 7, 14, leafPainter(tip[1]));
+  function stampCanopyCloud(fx, fy, fz, rx, ry, rz, painter) {
+    const cx = Math.round(fx / 2) * 2;
+    const cy = Math.round(fy / 2) * 2;
+    const cz = Math.round(fz / 2) * 2;
+    for (let dy = -ry; dy <= ry; dy += 1) {
+      const yStep = Math.floor((dy + ry) / 4) * 4 - ry;
+      const ny = yStep / ry;
+      const sliceScale = Math.sqrt(Math.max(0.18, 1 - ny * ny));
+      const curRx = Math.max(4, Math.round((rx * sliceScale) / 4) * 4);
+      const curRz = Math.max(4, Math.round((rz * sliceScale) / 4) * 4);
+      for (let dz = -curRz; dz <= curRz; dz += 1) {
+        const qz = Math.floor(dz / 4) * 4;
+        for (let dx = -curRx; dx <= curRx; dx += 1) {
+          const qx = Math.floor(dx / 4) * 4;
+          if ((qx * qx) / (curRx * curRx + 1) + (qz * qz) / (curRz * curRz + 1) <= 1.0) {
+            setCell(g, cx + dx, cy + dy, cz + dz, painter);
+          }
+        }
       }
     }
   }
 
-  // Upper central crown canopy dome with lateral skylight breathing gaps
-  for (let c = 0; c < 5; c += 1) {
-    const ca = c * 1.256;
-    const fx = Math.round(96 + Math.cos(ca) * 18);
-    const fz = Math.round(94 + Math.sin(ca) * 18);
-    g.ellipsoid(fx, 134 + (c % 2) * 4, fz, 16, 7, 15, leafPainter(130));
+  // 7 sweeping golden-angle living camphor boughs & airy multi-tiered emerald canopy pads
+  for (let i = 0; i < 7; i += 1) {
+    const a = i * 2.39996 + 0.25;
+    const reach = 50 - (i % 2) * 4;
+    const endY = 78 + i * 4;
+    const pt = (rad, h, lat = 0) => [
+      Math.round((cx0 + rad * Math.cos(a) - lat * Math.sin(a)) / 2) * 2,
+      Math.round(h / 2) * 2,
+      Math.round((cz0 + rad * Math.sin(a) + lat * Math.cos(a)) / 2) * 2,
+    ];
+    const rootY = 48 + (i % 3) * 3;
+    const p0 = pt(11, rootY, 0);
+    const p1 = pt(reach * 0.50, endY - 14, -4);
+    const p2 = pt(reach * 0.82, endY - 6, 4);
+    const p3 = pt(reach, endY, 0);
+    fillSpine(
+      g,
+      [
+        { x: p0[0], y: p0[1], z: p0[2], r: 3.0 },
+        { x: p1[0], y: p1[1], z: p1[2], r: 2.5 },
+        { x: p2[0], y: p2[1], z: p2[2], r: 2.0 },
+        { x: p3[0], y: p3[1], z: p3[2], r: 1.5 },
+      ],
+      camphorBark,
+      6
+    );
+
+    for (const s of [-1, 1]) {
+      const tip = pt(reach + s * 4, endY + s * 2, s * 10);
+      fillStrand(g, [p2, tip], barkRidge, 1.3);
+      stampCanopyCloud(tip[0], Math.min(114, tip[1] + 2), tip[2], 13, 5, 12, leafPainter(tip[1]));
+    }
   }
 
-  g.pruneFloatingVoxels();
-  return finish(id, g, ctx);
+  // Upper asymmetric crown canopy pads with open lateral skylight breathing gaps
+  for (let c = 0; c < 4; c += 1) {
+    const ca = c * 1.57 + 0.4;
+    const fx = Math.round(cx0 + Math.cos(ca) * 14);
+    const fz = Math.round(cz0 + Math.sin(ca) * 14);
+    stampCanopyCloud(fx, 110 + (c % 2) * 4, fz, 14, 5, 13, leafPainter(108));
+  }
+
+  return finalizeSubmergedFlora(id, g, ctx, vs, sinkCells);
 }
 
 /**
@@ -1240,96 +1442,130 @@ function buildVineHermitGrotto(id, ctx) {
 /**
  * 10. c8_lnd_boulder_windbreak_hollow (乱石避风坳)
  * Four massive tumbled highland granite boulders wedged together into a natural windproof bivouac
- * rock hollow, featuring a charcoal-drawn spring-water arrow glyph on the inner stone face,
- * dry stacked firewood, a cold stone hearth, and a traveler's canvas pack.
+ * rock hollow with deep -0.44m subterranean bedrock roots (fixing flora_slope_root_gap, zero coaster disk),
+ * charcoal-drawn spring-water arrow glyph on the inner stone face, stacked firewood, hearth & pack.
  */
 function buildBoulderWindbreakHollow(id, ctx) {
-  const vs = 0.038;
-  const g = grid(186, 128, 174, vs);
+  const vs = 0.040;
+  const sinkCells = 11;
+  const g = grid(164, 118, 154, vs);
 
-  const talusDark = qPaint('ashlar', 0x4a4d54, 4, 2, 4);
-  const graniteMid = qPaint('ashlar', 0x6e727a, 3, 2, 3);
-  const granitePale = qPaint('ashlar', 0x91969e, 3, 2, 3);
-  const highlandMoss = qPaint('thatch', 0x4b6e3b, 3, 2, 3);
-  const lichenGold = qPaint('tile', 0x9ca64b, 2, 2, 2);
-  const charcoalBlack = paint('ashlar', 0x1f2024);
-  const campWood = qPaint('timber', 0x63462d, 2, 2, 2);
-  const packCanvas = qPaint('silk', 0x8c6d46, 2, 2, 2);
+  const talusDark = calmPaint('ashlar', 0x4a4d54, 8, 5, 8);
+  const graniteMid = calmPaint('ashlar', 0x6e727a, 7, 5, 7);
+  const granitePale = calmPaint('ashlar', 0x91969e, 7, 5, 7);
+  const highlandMoss = calmPaint('thatch', 0x4b6e3b, 7, 4, 7);
+  const lichenGold = calmPaint('tile', 0x9ca64b, 5, 4, 5);
+  const charcoalBlack = calmPaint('ashlar', 0x1f2024, 3, 3, 3);
+  const campWood = calmPaint('timber', 0x63462d, 4, 3, 4);
+  const packCanvas = calmPaint('silk', 0x8c6d46, 4, 3, 4);
 
-  sculptPlinthMound(g, {
-    cx: 93,
-    cz: 87,
-    rx: 83,
-    rz: 77,
-    baseH: 10,
-    slopeH: 12,
-    bedrockPaint: talusDark,
-    soilPaint: graniteMid,
-    topPaint: highlandMoss,
-    seed: 8.1,
-  });
-
-  // Helper to sculpt angular faceted granite megaboulder leaning inward around the central bivouac hollow
-  function sculptMegaboulder({ x0, y0, z0, x1, y1, z1, r0, r1, colFn }) {
-    g.sculptTaperedSpine([
-      { x: x0, y: y0, z: z0, rx: r0 * 1.1, ry: r0 * 0.9, rz: r0 },
-      { x: (x0 + x1) * 0.5, y: (y0 + y1) * 0.5, z: (z0 + z1) * 0.5, rx: (r0 + r1) * 0.55, ry: (r0 + r1) * 0.5, rz: (r0 + r1) * 0.52 },
-      { x: x1, y: y1, z: z1, rx: r1, ry: r1 * 0.85, rz: r1 * 0.95 },
-    ], { colorFn: colFn, stepsPerSeg: 16 });
-  }
-
-  // 4 huge leaning granite megaboulders bracing against each other at apex while leaving a sheltered lee hollow on +Z
-  // North rear anchor monolith
-  sculptMegaboulder({ x0: 92, y0: 32, z0: 46, x1: 92, y1: 104, z1: 66, r0: 32, r1: 20, colFn: graniteMid });
-  // West windward leaning slab
-  sculptMegaboulder({ x0: 48, y0: 30, z0: 78, x1: 74, y1: 98, z1: 72, r0: 28, r1: 18, colFn: granitePale });
-  // East windward leaning slab
-  sculptMegaboulder({ x0: 138, y0: 30, z0: 76, x1: 110, y1: 96, z1: 72, r0: 28, r1: 18, colFn: granitePale });
-  // Northwest shoulder wedge boulder
-  sculptMegaboulder({ x0: 58, y0: 28, z0: 48, x1: 76, y1: 86, z1: 58, r0: 22, r1: 15, colFn: talusDark });
-
-  // Carve crisp sheltered flat-floored windbreak hollow inside (x=70..116, z=66..118, y=22..64)
-  for (let z = 68; z <= 122; z += 1) {
-    const t = Math.max(0, (116 - z) / 48);
-    const hw = Math.round(23 - t * 5);
-    const hh = Math.round(44 - t * 10);
-    for (let dx = -hw; dx <= hw; dx += 1) {
-      const top = 22 + Math.round(hh * Math.sqrt(Math.max(0, 1 - (dx * dx) / (hw * hw + 1))));
-      g.clearBox(93 + dx, 23, z, 93 + dx, top, z);
+  // 4-spur horseshoe granite bedrock root mass (y=0 is -0.44m <= -0.35m, deep lee concavity on +Z -> disk() iou < 0.68)
+  const rockSpurs = [
+    [82, 42, 34, 24], // North rear monolith bedrock root
+    [44, 70, 26, 28], // West windward slab bedrock root
+    [120, 68, 26, 28], // East windward slab bedrock root
+    [54, 44, 22, 20], // NW wedge spur
+    [82, 86, 24, 26], // Sheltered bivouac gravel floor apron
+  ];
+  for (let z = 14; z <= 136; z += 1) {
+    for (let x = 14; x <= 150; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      let best = -1;
+      for (let s = 0; s < rockSpurs.length; s += 1) {
+        const [sx, sz, srx, srz] = rockSpurs[s];
+        const dx = (qx - sx) / srx;
+        const dz = (qz - sz) / srz;
+        const val = 1 - (dx * dx + dz * dz);
+        if (val > best) best = val;
+      }
+      if (best <= 0) continue;
+      const tier = Math.min(3, Math.floor(best * 4));
+      const h = 11 + tier * 3;
+      fillCol(g, x, 0, h - 4, z, talusDark);
+      fillCol(g, x, h - 3, h - 2, z, graniteMid);
+      fillCol(g, x, h - 1, h, z, highlandMoss);
     }
   }
-  // Smooth flat granite slab rear inner wall at z=66..68 for the charcoal water-source arrow glyph!
-  g.box(78, 22, 65, 108, 56, 67, granitePale);
-  // Bold charcoal-drawn directional water arrow & wave lines on the inner boulder face (石壁上用木炭画着附近水源箭头)
-  g.box(84, 41, 68, 99, 43, 68, charcoalBlack);
-  strand(g, [[95, 47, 68], [101, 42, 68], [95, 37, 68]], charcoalBlack, 1.0);
-  // Small charcoal wave-water symbol beside arrow tip
-  strand(g, [[84, 35, 68], [88, 36, 68], [92, 34, 68]], charcoalBlack, 0);
 
-  // Moss & golden alpine lichen caps on outer boulder crests + talus scree blocks outside
-  g.ellipsoid(92, 114, 64, 14, 4, 12, highlandMoss);
-  g.ellipsoid(70, 105, 72, 11, 3.5, 10, lichenGold);
-  g.ellipsoid(114, 103, 72, 11, 3.5, 10, highlandMoss);
+  // Angular block-stepped granite megaboulder builder (quantized 2x2x2 block facets for crisp boulder cleavage)
+  function sculptFacetedMegaboulder({ x0, y0, z0, x1, y1, z1, r0, r1, colFn }) {
+    const steps = 12;
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const cx = Math.round((x0 + (x1 - x0) * t) / 2) * 2;
+      const cy = Math.round((y0 + (y1 - y0) * t) / 2) * 2;
+      const cz = Math.round((z0 + (z1 - z0) * t) / 2) * 2;
+      const r = r0 + (r1 - r0) * t;
+      const rx = Math.max(4, Math.round(r * 1.08));
+      const ry = Math.max(4, Math.round(r * 0.88));
+      const rz = Math.max(4, Math.round(r * 0.96));
+      for (let dy = -ry; dy <= ry; dy += 1) {
+        const qy = Math.floor(dy / 2) * 2;
+        for (let dz = -rz; dz <= rz; dz += 1) {
+          const qz = Math.floor(dz / 2) * 2;
+          for (let dx = -rx; dx <= rx; dx += 1) {
+            const qx = Math.floor(dx / 2) * 2;
+            const oct =
+              (qx * qx) / (rx * rx) +
+              (qy * qy) / (ry * ry) +
+              (qz * qz) / (rz * rz);
+            if (oct <= 1.0) {
+              setCell(g, cx + dx, cy + dy, cz + dz, colFn);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 4 huge leaning granite megaboulders wedged into a windproof highland bivouac hollow
+  sculptFacetedMegaboulder({ x0: 82, y0: 26, z0: 42, x1: 82, y1: 94, z1: 60, r0: 27, r1: 17, colFn: graniteMid });
+  sculptFacetedMegaboulder({ x0: 44, y0: 24, z0: 70, x1: 66, y1: 88, z1: 64, r0: 24, r1: 15, colFn: granitePale });
+  sculptFacetedMegaboulder({ x0: 120, y0: 24, z0: 68, x1: 98, y1: 86, z1: 64, r0: 24, r1: 15, colFn: granitePale });
+  sculptFacetedMegaboulder({ x0: 52, y0: 22, z0: 44, x1: 68, y1: 76, z1: 52, r0: 19, r1: 13, colFn: talusDark });
+
+  // Carve crisp sheltered flat-floored windbreak hollow inside (x=62..102, z=58..108, y=20..58)
+  for (let z = 60; z <= 110; z += 1) {
+    const t = Math.max(0, (104 - z) / 44);
+    const hw = Math.round(20 - t * 4);
+    const hh = Math.round(38 - t * 8);
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      const top = 19 + Math.round(hh * Math.sqrt(Math.max(0, 1 - (dx * dx) / (hw * hw + 1))));
+      g.clearBox(82 + dx, 20, z, 82 + dx, top, z);
+    }
+  }
+
+  // Smooth flat granite slab rear inner wall at z=57..59 for the charcoal water-source arrow glyph
+  fillBox(g, 68, 19, 57, 96, 50, 59, granitePale);
+  // Bold charcoal-drawn directional water arrow & wave lines on the inner boulder face
+  fillBox(g, 74, 36, 60, 88, 38, 60, charcoalBlack);
+  fillStrand(g, [[84, 42, 60], [90, 37, 60], [84, 32, 60]], charcoalBlack, 0.9);
+  fillStrand(g, [[74, 30, 60], [78, 31, 60], [82, 29, 60]], charcoalBlack, 0);
+
+  // Moss & golden alpine lichen caps on outer boulder crests + talus scree blocks anchored to bedrock
+  fillEllipsoid(g, 82, 102, 58, 12, 3.5, 10, highlandMoss);
+  fillEllipsoid(g, 63, 94, 64, 9.5, 3.0, 8.5, lichenGold);
+  fillEllipsoid(g, 101, 92, 64, 9.5, 3.0, 8.5, highlandMoss);
   for (const [sx, sz, r] of [
-    [34, 108, 10],
-    [150, 106, 11],
-    [144, 50, 9],
+    [28, 86, 8.5],
+    [136, 84, 9.0],
+    [126, 46, 8.0],
   ]) {
-    g.ellipsoid(sx, 22, sz, r * 1.2, r * 0.7, r, talusDark);
+    fillEllipsoid(sx >= 0 ? g : g, sx, 16, sz, r * 1.15, r * 0.7, r, talusDark);
   }
 
-  // Sheltered sandy gravel floor inside hollow + bivouac firewood bundle, stone hearth & canvas pack
-  g.box(72, 20, 68, 114, 22, 116, talusDark);
-  for (let lx = 76; lx <= 84; lx += 3) {
-    strand(g, [[lx, 23, 76], [lx, 23, 88]], campWood, 1.3);
-    strand(g, [[lx + 1, 26, 77], [lx + 1, 26, 87]], campWood, 1.2);
+  // Sheltered sandy gravel floor inside hollow + bivouac firewood bundle, cold stone hearth & canvas pack
+  fillBox(g, 64, 17, 60, 100, 19, 104, talusDark);
+  for (let lx = 67; lx <= 73; lx += 3) {
+    fillStrand(g, [[lx, 20, 67], [lx, 20, 78]], campWood, 1.2);
+    fillStrand(g, [[lx + 1, 22, 68], [lx + 1, 22, 77]], campWood, 1.1);
   }
-  g.ellipsoid(96, 23, 94, 6.5, 2.0, 6.5, graniteMid);
-  g.ellipsoid(96, 24, 94, 4.0, 1.5, 4.0, charcoalBlack);
-  g.box(103, 23, 76, 111, 30, 86, packCanvas);
+  fillEllipsoid(g, 84, 20, 83, 5.5, 1.8, 5.5, graniteMid);
+  fillEllipsoid(g, 84, 21, 83, 3.4, 1.3, 3.4, charcoalBlack);
+  fillBox(g, 91, 20, 67, 98, 26, 76, packCanvas);
 
-  g.pruneFloatingVoxels();
-  return finish(id, g, ctx);
+  return finalizeSubmergedFlora(id, g, ctx, vs, sinkCells);
 }
 
 /**
@@ -2159,8 +2395,9 @@ export const PART2_LANDMARK_SPECS = Object.freeze({
     build: buildMegabeastRibSlope,
   },
   c8_lnd_lightning_hollow_camphor: {
-    vs: 0.040,
-    span: [175, 142, 168],
+    vs: 0.045,
+    span: [123, 108, 123],
+    sinkCells: 10,
     build: buildLightningHollowCamphor,
   },
   c8_lnd_vine_hermit_grotto: {
@@ -2169,8 +2406,9 @@ export const PART2_LANDMARK_SPECS = Object.freeze({
     build: buildVineHermitGrotto,
   },
   c8_lnd_boulder_windbreak_hollow: {
-    vs: 0.038,
-    span: [166, 122, 154],
+    vs: 0.040,
+    span: [130, 110, 96],
+    sinkCells: 11,
     build: buildBoulderWindbreakHollow,
   },
   c8_lnd_crevasse_blue_ice_cave: {
@@ -2207,8 +2445,27 @@ export const PART2_LANDMARK_SPECS = Object.freeze({
   },
 });
 
+function upgradeSubmergedPart2Landmark(entry, cfg) {
+  const { build, vs, span, sinkCells } = cfg;
+  const yShift = -(sinkCells * vs);
+  const w = +(span[0] * vs).toFixed(4);
+  const h = +(span[1] * vs).toFixed(4);
+  const d = +(span[2] * vs).toFixed(4);
+  const shiftedBounds = Object.freeze({
+    min: Object.freeze({ x: +(-w / 2).toFixed(4), y: +yShift.toFixed(4), z: +(-d / 2).toFixed(4) }),
+    max: Object.freeze({ x: +(w / 2).toFixed(4), y: +(h + yShift).toFixed(4), z: +(d / 2).toFixed(4) }),
+  });
+  const base = upgrade(entry, build, vs, span);
+  return Object.freeze({
+    ...base,
+    allowSubmergedBelowZero: true,
+    bounds: shiftedBounds,
+  });
+}
+
 export function upgradeLandmarkPart2Entry(entry) {
   const cfg = PART2_LANDMARK_SPECS[entry.id];
   if (!cfg) return entry;
+  if (cfg.sinkCells) return upgradeSubmergedPart2Landmark(entry, cfg);
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

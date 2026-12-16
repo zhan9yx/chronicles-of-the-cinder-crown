@@ -388,92 +388,108 @@ function buildPurifyingBrazierArray(id, ctx) {
 }
 
 // ============================================================================
-// Group A (4/8): c8_war_leyline_stabilizer_anchor (地脉稳压锚)
+// Group A (4/8): c8_war_leyline_stabilizer_anchor (地脉稳压锚, LOD0 <= 24,000v, LOD1 <= 8,500v, <= 2 DC)
 // ============================================================================
+function makeBlockTonePainter(baseHex, shades, bx, by, bz, isDistant) {
+  if (isDistant) return baseHex;
+  return (x, y, z) => {
+    const qx = Math.floor(x / bx);
+    const qy = Math.floor(y / by);
+    const qz = Math.floor(z / bz);
+    const h = (((qx * 7 + qy * 13 + qz * 19) % shades.length) + shades.length) % shades.length;
+    return shades[h];
+  };
+}
+
 function buildLeylineStabilizerAnchor(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(116, 146, 116, PROP_VS);
   const cx = 58;
   const cz = 58;
 
-  // Cracked bedrock pad & heavy square brass-and-steel anchor baseplate
-  g.box(14, 0, 14, 102, 9, 102, shaleBedrock);
-  g.box(24, 9, 24, 92, 16, 92, forgedIron, MAT_METAL);
-  g.box(28, 16, 28, 88, 21, 88, chasedBrass, MAT_METAL);
+  const shaleBlock = makeBlockTonePainter(0x45444d, [0x383740, 0x414049, 0x4a4953, 0x53525d, 0x5c5b67], 14, 8, 14, isDistant);
+  const diabaseBlock = makeBlockTonePainter(0x4b565e, [0x3e484f, 0x465159, 0x4f5b63, 0x59666f, 0x62707a], 12, 8, 12, isDistant);
+  const ironBlock = makeBlockTonePainter(0x353b46, [0x2a2f38, 0x323843, 0x3b424e, 0x454d5b, 0x505968], 12, 14, 12, isDistant);
+  const steelBlock = makeBlockTonePainter(0x6c7a8c, [0x5c6979, 0x677586, 0x738294, 0x7f8fa3], 10, 10, 10, isDistant);
+  const brassBlock = makeBlockTonePainter(0xd79f3c, [0xb88329, 0xc89132, 0xd79f3c, 0xe4ae4c, 0xf0be5f], 12, 10, 12, isDistant);
+  const bronzeBlock = makeBlockTonePainter(0x99753a, [0x80602c, 0x8d6b33, 0x9b773b, 0xa98344], 12, 12, 12, isDistant);
+  const copperBlock = makeBlockTonePainter(0xb85e35, [0x9a4b27, 0xa9542e, 0xb85e35, 0xc86b40, 0xd6794d], 10, 8, 10, isDistant);
 
-  // Four corner carved counterweight stone blocks with forged-steel ground-claw talons & bolts
+  // Even-aligned grounded shale bedrock pad (y = 0..7, exact minY = 0) & heavy iron/brass baseplate (2 DC total)
+  g.box(14, 0, 14, 101, 7, 101, shaleBlock);
+  g.box(24, 8, 24, 91, 15, 91, ironBlock);
+  g.box(28, 16, 28, 87, 19, 87, brassBlock);
+
+  // Four corner carved diabase counterweight blocks, glowing leyline slots & steel ground talons
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const bx = cx + sx * 30;
       const bz = cz + sz * 30;
-      g.box(bx - 9, 9, bz - 9, bx + 9, 24, bz + 9, diabaseStone);
-      //稳流刻槽 glowing leyline grooves
-      g.box(bx - 7, 24, bz - 1, bx + 7, 25, bz + 1, 0x4ee8ff, MAT_GLOW);
-      // Steel claw gripping outward into bedrock
-      strand(
-        g,
-        [
-          [bx + sx * 5, 22, bz + sz * 5],
-          [bx + sx * 13, 14, bz + sz * 13],
-          [bx + sx * 15, 4, bz + sz * 15],
-        ],
-        forgedIron,
-        2,
-        MAT_METAL
-      );
-      // Brass grounding bolt head
-      lathe(g, bx, bz, [[24, 4], [30, 4], [32, 3]], chasedBrass, MAT_METAL);
+      g.box(bx - 8, 8, bz - 8, bx + 7, 23, bz + 7, diabaseBlock);
+      if (!isDistant) {
+        g.box(bx - 6, 24, bz - 1, bx + 5, 24, bz, 0x4ee8ff, MAT_GLOW);
+        // Steel ground-claw talon gripping into bedrock + brass grounding bolt
+        g.box(bx + sx * 8 - 2, 12, bz + sz * 8 - 2, bx + sx * 13 + 1, 19, bz + sz * 13 + 1, ironBlock);
+        g.box(bx + sx * 12 - 2, 4, bz + sz * 12 - 2, bx + sx * 16 + 1, 13, bz + sz * 16 + 1, steelBlock);
+        g.box(bx - 3, 24, bz - 3, bx + 2, 29, bz + 2, brassBlock);
+      }
     }
   }
 
-  // Artisan's heavy forged wrench engaged onto front-right grounding bolt
-  strand(g, [[88, 29, 88], [103, 33, 74]], brightSteel, 2, MAT_METAL);
-
-  // Central deep-driven faceted iron & red-copper energy-conducting anchor shaft
-  lathe(g, cx, cz, [[21, 20], [28, 17], [34, 14]], forgedIron, MAT_METAL);
-  for (let y = 34; y <= 116; y++) {
-    const r = y < 82 ? 10 : 12;
-    g.box(cx - r, y, cz - r + 2, cx + r, y, cz + r - 2, forgedIron, MAT_METAL);
-    g.box(cx - r + 2, y, cz - r, cx + r - 2, y, cz + r, forgedIron, MAT_METAL);
+  // Artisan's forged steel wrench engaged onto front-right grounding bolt
+  if (!isDistant) {
+    g.box(88, 26, 84, 103, 29, 87, steelBlock);
+    g.box(100, 26, 76, 103, 29, 85, steelBlock);
   }
 
-  // Helical red-copper energy-conducting coil & glowing cyan leyline core slot
-  for (let s = 0; s < 28; s++) {
-    const a0 = (s / 28) * Math.PI * 4.0;
-    const a1 = ((s + 1) / 28) * Math.PI * 4.0;
-    const y0 = 36 + Math.round((s / 28) * 66);
-    const y1 = 36 + Math.round(((s + 1) / 28) * 66);
-    strand(
-      g,
-      [
-        [cx + Math.round(12 * Math.cos(a0)), y0, cz + Math.round(12 * Math.sin(a0))],
-        [cx + Math.round(12 * Math.cos(a1)), y1, cz + Math.round(12 * Math.sin(a1))],
-      ],
-      redCopper,
-      1,
-      MAT_METAL
-    );
+  // Stepped forged-iron base collar & faceted anchor shaft (y = 20..85)
+  g.box(cx - 16, 20, cz - 16, cx + 15, 27, cz + 15, ironBlock);
+  g.box(cx - 12, 28, cz - 12, cx + 11, 35, cz + 11, ironBlock);
+  g.box(cx - 10, 36, cz - 8, cx + 9, 85, cz + 7, ironBlock);
+  g.box(cx - 8, 36, cz - 10, cx + 7, 85, cz + 9, ironBlock);
+
+  // Red-copper energy-conducting induction bands & cyan leyline core slit
+  const bandYs = isDistant ? [44, 68] : [40, 52, 64, 76];
+  for (const cy of bandYs) {
+    g.box(cx - 12, cy, cz - 10, cx + 11, cy + 3, cz + 9, copperBlock);
   }
+  g.box(cx - 2, 36, cz - 11, cx + 1, 85, cz + 10, 0x38d9ff, MAT_GLOW);
 
-  // Twin diagonal brass stabilizer struts bracing shaft to baseplate
-  for (const sx of [-1, 1]) {
-    strand(g, [[cx + sx * 30, 21, cz], [cx + sx * 12, 76, cz]], chasedBrass, 2, MAT_METAL);
-    strand(g, [[cx, 21, cz - 30], [cx, 76, cz - 12]], agedBronze, 2, MAT_METAL);
-  }
-
-  // Front seismic pressure-stabilizer gauge dial with needle
-  g.box(cx - 9, 58, cz + 11, cx + 9, 76, cz + 17, chasedBrass, MAT_METAL);
-  g.box(cx - 6, 61, cz + 17, cx + 6, 73, cz + 18, chalkWhite);
-  strand(g, [[cx, 67, cz + 18], [cx + 4, 71, cz + 18]], crimsonRibbon, 0);
-
-  // Caged deep-cyan leyline crystal core & upper brass crown cap
-  g.box(cx - 15, 86, cz - 15, cx + 15, 91, cz + 15, chasedBrass, MAT_METAL);
-  lathe(g, cx, cz, [[91, 8], [104, 10], [117, 7], [123, 3]], 0x45e6ff, MAT_GLOW);
-  for (const sx of [-13, 13]) {
-    for (const sz of [-13, 13]) {
-      strand(g, [[cx + sx, 91, cz + sz], [cx + Math.round(sx * 0.7), 126, cz + Math.round(sz * 0.7)]], forgedIron, 1, MAT_METAL);
+  // Three-stepped brass & bronze stabilizer buttress fins bracing shaft to baseplate
+  for (let step = 0; step < 3; step++) {
+    const y0 = 20 + step * 18;
+    const y1 = y0 + 17;
+    const reach = 26 - step * 6;
+    g.box(cx - reach, y0, cz - 2, cx - 10, y1, cz + 1, brassBlock);
+    g.box(cx + 10, y0, cz - 2, cx + reach - 1, y1, cz + 1, brassBlock);
+    if (!isDistant) {
+      g.box(cx - 2, y0, cz - reach, cx + 1, y1, cz - 10, bronzeBlock);
     }
   }
-  lathe(g, cx, cz, [[125, 13], [131, 9], [139, 4], [144, 2]], chasedBrass, MAT_METAL);
+
+  // Front seismic pressure-stabilizer gauge housing, white dial & crimson indicator bar
+  if (!isDistant) {
+    g.box(cx - 8, 58, cz + 10, cx + 7, 73, cz + 15, brassBlock);
+    g.box(cx - 5, 61, cz + 16, cx + 4, 70, cz + 16, 0xe8e4da);
+    g.box(cx - 1, 65, cz + 17, cx + 3, 67, cz + 17, 0xa82a28);
+  }
+
+  // Caged deep-cyan leyline crystal prism core (y = 86..123) & stepped brass crown cap (y = 124..144)
+  g.box(cx - 14, 86, cz - 14, cx + 13, 89, cz + 13, brassBlock);
+  g.box(cx - 8, 90, cz - 8, cx + 7, 123, cz + 7, 0x45e6ff, MAT_GLOW);
+  if (!isDistant) {
+    g.box(cx - 10, 96, cz - 6, cx + 9, 117, cz + 5, 0x7ef2ff, MAT_GLOW);
+  }
+
+  for (const sx of [-12, 10]) {
+    for (const sz of [-12, 10]) {
+      g.box(cx + sx, 90, cz + sz, cx + sx + 1, 123, cz + sz + 1, ironBlock);
+    }
+  }
+  g.box(cx - 14, 124, cz - 14, cx + 13, 129, cz + 13, brassBlock);
+  g.box(cx - 10, 130, cz - 10, cx + 9, 135, cz + 9, bronzeBlock);
+  g.box(cx - 6, 136, cz - 6, cx + 5, 141, cz + 5, brassBlock);
+  g.box(cx - 2, 142, cz - 2, cx + 1, 144, cz + 1, steelBlock);
 
   return finishV3(id, g, ctx);
 }
@@ -635,77 +651,88 @@ function buildFallenHeroesMemorial(id, ctx) {
 }
 
 // ============================================================================
-// Group A (7/8): c8_war_temporary_timber_pontoon (临时木浮桥)
+// Group A (7/8): c8_war_temporary_timber_pontoon (临时木浮桥, LOD0 <= 24,000v, LOD1 <= 8,500v, <= 2 DC)
 // ============================================================================
 function buildTemporaryTimberPontoon(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(98, 86, 140, PROP_VS);
 
-  // Four iron-hooped pitched-cypress pontoon float barrels arranged along Z under twin cradles
-  for (const bx of [29, 69]) {
+  const cypressBlock = makeBlockTonePainter(0x463022, [0x37251a, 0x402b1e, 0x493224, 0x543a2a, 0x5f4230], 12, 8, 16, isDistant);
+  const endgrainBlock = makeBlockTonePainter(0xc58a50, [0xad7640, 0xba8148, 0xc78d52, 0xd49a5d], 10, 8, 10, isDistant);
+  const oakBlock = makeBlockTonePainter(0x553521, [0x442a19, 0x4e301d, 0x583722, 0x633f28, 0x6e472e], 12, 8, 16, isDistant);
+  const elmBlock = makeBlockTonePainter(0x6f4a2e, [0x5d3d25, 0x68452b, 0x734d31, 0x7f5638], 12, 8, 18, isDistant);
+  const firBlock = makeBlockTonePainter(0x8d5c38, [0x784d2e, 0x845634, 0x905f3a, 0x9d6942, 0xaa734a], 14, 6, 14, isDistant);
+  const pineBlock = makeBlockTonePainter(0xb07c4b, [0x996a3e, 0xa57344, 0xb27e4c, 0xbf8955, 0xcc955f], 14, 6, 14, isDistant);
+  const hempBlock = makeBlockTonePainter(0x9e8153, [0x886e45, 0x95794d, 0xa28556, 0xb09260], 12, 8, 16, isDistant);
+  const ironBlock = makeBlockTonePainter(0x353b46, [0x2a2f38, 0x343a45, 0x3f4653, 0x4b5362], 12, 10, 12, isDistant);
+  const brassBlock = makeBlockTonePainter(0xd79f3c, [0xbe892e, 0xcf9737, 0xdfa844, 0xedb854], 10, 8, 10, isDistant);
+  const bronzeBlock = makeBlockTonePainter(0x99753a, [0x82622e, 0x926f36, 0xa37d3f], 10, 8, 10, isDistant);
+
+  // Four iron-banded pitched-cypress pontoon float drums grounded at y = 0 (even-aligned for clean LOD1, 2 DC total)
+  for (const bx of [28, 68]) {
     for (const bz of [36, 104]) {
-      // Octagonal stepped cypress barrel hull along Z
-      g.box(bx - 11, 2, bz - 18, bx + 11, 18, bz + 18, pitchCypress);
-      g.box(bx - 8, 0, bz - 17, bx + 8, 20, bz + 17, pitchCypress);
-      g.box(bx - 13, 5, bz - 15, bx + 13, 15, bz + 15, pitchCypress);
-      // Forged-iron barrel hoops
-      for (const hz of [bz - 13, bz - 5, bz + 5, bz + 13]) {
-        g.box(bx - 12, 1, hz - 1, bx + 12, 19, hz + 1, forgedIron, MAT_METAL);
+      g.box(bx - 10, 0, bz - 16, bx + 11, 19, bz + 15, cypressBlock);
+      if (!isDistant) {
+        g.box(bx - 12, 4, bz - 14, bx + 13, 15, bz + 13, cypressBlock);
+        for (const hz of [bz - 10, bz + 8]) {
+          g.box(bx - 12, 2, hz, bx + 13, 17, hz + 1, ironBlock);
+        }
+        g.box(bx - 8, 2, bz - 18, bx + 9, 17, bz - 17, endgrainBlock);
+        g.box(bx - 8, 2, bz + 16, bx + 9, 17, bz + 17, endgrainBlock);
       }
-      // Barrel end bulkheads
-      g.box(bx - 8, 3, bz - 19, bx + 8, 17, bz - 18, cutEndgrain);
-      g.box(bx - 8, 3, bz + 18, bx + 8, 17, bz + 19, cutEndgrain);
     }
   }
 
-  // Transverse & longitudinal timber saddle beams lashing the float barrels together
-  for (const tz of [27, 45, 95, 113]) {
-    g.box(14, 19, tz - 2, 84, 24, tz + 2, darkOak);
-    for (const bx of [29, 69]) {
-      strand(g, [[bx - 12, 10, tz], [bx - 11, 23, tz], [bx + 11, 23, tz], [bx + 12, 10, tz]], hempCoil, 1);
+  // Transverse oak saddle beams & twin longitudinal elm stringers
+  for (const tz of [36, 104]) {
+    g.box(14, 20, tz - 4, 83, 25, tz + 3, oakBlock);
+  }
+  for (const sx of [24, 72]) {
+    g.box(sx - 4, 24, 6, sx + 3, 27, 133, elmBlock);
+  }
+
+  // Continuous mortised fir & pine bridge deck (y = 28..31) with flush plank courses
+  g.box(14, 28, 6, 83, 31, 133, firBlock);
+  if (!isDistant) {
+    for (let z = 8; z <= 120; z += 16) {
+      g.box(18, 31, z, 79, 31, z + 7, pineBlock);
     }
   }
-  for (const sx of [22, 49, 76]) {
-    g.box(sx - 2, 23, 6, sx + 2, 28, 134, weatheredElm);
+  // End approach ramps & side wheel-guard kerbs
+  g.box(16, 26, 2, 81, 29, 5, firBlock);
+  g.box(16, 26, 134, 81, 29, 137, firBlock);
+  g.box(14, 32, 6, 19, 35, 133, oakBlock);
+  g.box(78, 32, 6, 83, 35, 133, oakBlock);
+
+  // Shoreward forged-iron mooring stakes, brass caps & coiled hemp mooring line
+  for (const [mx0, mx1] of [[8, 11], [86, 89]]) {
+    g.box(mx0, 0, 14, mx1, 35, 17, ironBlock);
+    g.box(mx0 - 2, 36, 12, mx1 + 2, 39, 19, brassBlock);
+    g.box(mx0 < 49 ? 12 : 84, 32, 14, mx0 < 49 ? 13 : 85, 35, 17, hempBlock);
+  }
+  if (!isDistant) {
+    g.box(22, 32, 16, 29, 35, 23, hempBlock);
   }
 
-  // Thick mortised fresh-fir bridge deck planks with plank seams & wheel-guard kerbs
-  for (let z = 6; z <= 133; z += 8) {
-    g.box(14, 28, z, 84, 32, Math.min(134, z + 6), Math.floor(z / 8) % 2 === 0 ? pinePlank : warmFir);
-    g.box(14, 28, Math.min(134, z + 7), 84, 31, Math.min(134, z + 7), darkOak);
-  }
-  g.box(16, 24, 2, 82, 29, 7, warmFir);
-  g.box(16, 24, 133, 82, 29, 138, warmFir);
-  g.box(14, 32, 6, 19, 37, 134, darkOak);
-  g.box(79, 32, 6, 84, 37, 134, darkOak);
-
-  // Shoreward forged-iron mooring stakes & coiled hemp mooring line
-  for (const mx of [9, 89]) {
-    g.box(mx - 2, 0, 14, mx + 2, 39, 18, forgedIron, MAT_METAL);
-    g.box(mx - 3, 35, 13, mx + 3, 40, 19, chasedBrass, MAT_METAL);
-    strand(g, [[mx, 33, 16], [mx < 49 ? 16 : 82, 35, 22]], hempCoil, 1);
-  }
-  lathe(g, 26, 20, [[32, 5], [36, 4], [38, 2]], hempCoil);
-
-  // Side handrail posts, taut twin catenary hemp-rope guardrails & night navigation lanterns
+  // Side handrail posts, taut twin hemp-rope guardrails & night navigation lanterns
   const postZs = [14, 50, 90, 126];
-  for (const rx of [16, 82]) {
+  for (const rx of [16, 80]) {
     for (const pz of postZs) {
-      g.box(rx - 2, 32, pz - 2, rx + 2, 69, pz + 2, darkOak);
-      g.box(rx - 3, 66, pz - 3, rx + 3, 70, pz + 3, forgedIron, MAT_METAL);
+      g.box(rx - 2, 36, pz - 2, rx + 1, 67, pz + 1, oakBlock);
+      if (!isDistant) {
+        g.box(rx - 3, 66, pz - 3, rx + 2, 69, pz + 2, ironBlock);
+      }
     }
-    for (let i = 0; i < postZs.length - 1; i++) {
-      const z0 = postZs[i];
-      const z1 = postZs[i + 1];
-      const midZ = Math.round((z0 + z1) / 2);
-      strand(g, [[rx, 64, z0], [rx, 58, midZ], [rx, 64, z1]], hempCoil, 1);
-      strand(g, [[rx, 49, z0], [rx, 45, midZ], [rx, 49, z1]], hempCoil, 1);
+    g.box(rx - 1, 60, 16, rx, 63, 123, hempBlock);
+    if (!isDistant) {
+      g.box(rx - 1, 46, 16, rx, 49, 123, hempBlock);
     }
   }
 
-  for (const [lx, lz] of [[16, 14], [82, 126]]) {
-    g.box(lx - 3, 70, lz - 3, lx + 3, 73, lz + 3, chasedBrass, MAT_METAL);
-    g.box(lx - 2, 73, lz - 2, lx + 2, 80, lz + 2, 0xffc44d, MAT_GLOW);
-    g.box(lx - 4, 80, lz - 4, lx + 4, 83, lz + 4, agedBronze, MAT_METAL);
+  for (const [lx, lz] of [[16, 14], [80, 126]]) {
+    g.box(lx - 3, 70, lz - 3, lx + 2, 73, lz + 2, brassBlock);
+    g.box(lx - 2, 74, lz - 2, lx + 1, 79, lz + 1, 0xffc44d, MAT_GLOW);
+    g.box(lx - 4, 80, lz - 4, lx + 3, 83, lz + 3, bronzeBlock);
   }
 
   return finishV3(id, g, ctx);
@@ -1310,7 +1337,7 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   },
   c8_war_leyline_stabilizer_anchor: {
     vs: PROP_VS,
-    span: [95, 145, 95],
+    span: [93, 145, 93],
     build: buildLeylineStabilizerAnchor,
   },
   c8_war_ash_quarantine_barrier: {
@@ -1325,7 +1352,7 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   },
   c8_war_temporary_timber_pontoon: {
     vs: PROP_VS,
-    span: [87, 84, 137],
+    span: [86, 84, 136],
     build: buildTemporaryTimberPontoon,
   },
   c8_war_homecoming_waypost: {

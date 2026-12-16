@@ -5,7 +5,57 @@
  * - 9 Oasis Founts, Date Palms, Golden Poplar & Redrock Arch Landforms (flora_and_landforms, vs = 0.026m..0.040m)
  */
 
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+function calmDsvBlock(hexBase, loMul = 0.89, hiMul = 1.11) {
+  const cLo = shadeColorHex(hexBase, loMul);
+  const cMid = hexBase;
+  const cHi = shadeColorHex(hexBase, hiMul);
+  return (x, y, z) => {
+    const h = (((x >> 4) * 5 + (y >> 3) * 7 + (z >> 4) * 11) & 3);
+    return h === 0 ? cLo : h === 3 ? cHi : cMid;
+  };
+}
+
+function calmDsvStrata(paletteHexes, bandH = 6) {
+  const bands = paletteHexes.map((hex) => calmDsvBlock(hex, 0.90, 1.10));
+  return (x, y, z) => {
+    const qx = (x >> 3) * 8;
+    const qz = (z >> 3) * 8;
+    const warp = Math.round(Math.sin(qx * 0.065 + qz * 0.05) * 2.0 + Math.cos(qz * 0.08) * 1.3);
+    const idx = Math.abs(Math.floor((y + warp) / bandH)) % bands.length;
+    return bands[idx](x, y, z);
+  };
+}
+
+function fillZScan(g, x, y, z0, z1, fn) {
+  const az = Math.max(0, z0 | 0);
+  const bz = Math.min(g.dimZ - 1, z1 | 0);
+  if (y < 0 || y >= g.dimY || x < 0 || x >= g.dimX || az > bz) return;
+  const isFn = typeof fn === 'function';
+  for (let z = az; z <= bz; z += 1) {
+    g.set(x, y, z, isFn ? fn(x, y, z) : fn);
+  }
+}
+
+function finalizeSubmergedPart1(id, g, ctx, sinkM = 0) {
+  const h = finalizeSingleGrounded(id, g, ctx);
+  if (sinkM > 0) {
+    for (const buf of h.object3D.buffers || []) {
+      for (let i = 1; i < buf.positions.length; i += 3) {
+        buf.positions[i] -= sinkM;
+      }
+    }
+    const shifted = {
+      min: { x: h.bounds.min.x, y: +(h.bounds.min.y - sinkM).toFixed(5), z: h.bounds.min.z },
+      max: { x: h.bounds.max.x, y: +(h.bounds.max.y - sinkM).toFixed(5), z: h.bounds.max.z },
+    };
+    h.bounds = shifted;
+    h.object3D.bounds = shifted;
+  }
+  return h;
+}
 
 const PROP_VS = 0.0078;
 const FLUME_VS = 0.0075;
@@ -374,64 +424,88 @@ function buildWindHoneycombTafoniV3(id, ctx) {
   return finalizeGrounded(id, g, ctx);
 }
 
-// 5. c10_dsv_obsidian_blade_cluster (max side ~0.95m <= 1.06m)
+// 5. c10_dsv_obsidian_blade_cluster (W08-C03: asymmetric fractured scoria spurs, zero disk, minY === 0, LOD0 <= 24k, LOD1 <= 8.5k, boxes = 0)
 function buildObsidianBladeClusterV3(id, ctx) {
-  const g = grid(116, 124, 108, PROP_VS);
-  const scoria = paint('ashlar', 0x22242c);
-  const ash = paint('plaster', 0x5c5f69);
-  const cinder = paint('ashlar', 0x732d22);
-  const obsJet = paint('ashlar', 0x171924);
-  const obsBlue = paint('plaster', 0x2f3b5c);
-  const obsViolet = paint('ashlar', 0x623f8f);
-  const obsCyan = paint('ashlar', 0x63d2e8);
+  const g = grid(72, 74, 66, PROP_VS);
+  const scoria = calmDsvBlock(0x23252e, 0.86, 1.12);
+  const ash = calmDsvBlock(0x5c606b, 0.88, 1.12);
+  const cinder = calmDsvBlock(0x782e22, 0.88, 1.12);
+  const tephra = calmDsvBlock(0x3b3d47, 0.88, 1.12);
+  const obsJet = calmDsvBlock(0x161824, 0.85, 1.15);
+  const obsBlue = calmDsvBlock(0x2d3a5e, 0.88, 1.12);
+  const obsViolet = calmDsvBlock(0x684299, 0.90, 1.12);
+  const obsCyan = calmDsvBlock(0x5ecfe6, 0.90, 1.10);
 
-  for (let z = 4; z <= 103; z += 1) {
-    for (let x = 4; x <= 111; x += 1) {
-      const nx = (x - 58) / 53;
-      const nz = (z - 54) / 49;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 14));
-      const fn = d > 0.78 ? ash : d < 0.3 ? cinder : scoria;
-      g.box(x, 0, z, x, h, z, fn);
+  // Asymmetric 3-spur fractured volcanic scoria & cinder host-rock matrix (zero circular coaster disk, 0 g.box calls!)
+  const scoriaSpurs = [
+    { ax: 14, az: 45, bx: 36, bz: 33, w0: 7, w1: 10, h0: 4, h1: 8 },
+    { ax: 36, az: 33, bx: 58, bz: 21, w0: 10, w1: 7, h0: 8, h1: 4 },
+    { ax: 34, az: 35, bx: 50, bz: 53, w0: 8, w1: 6, h0: 8, h1: 4 },
+  ];
+  for (let z = 6; z <= 60; z += 1) {
+    for (let x = 6; x <= 66; x += 1) {
+      let bestH = -1;
+      let bestFrac = 0;
+      const qx = x & ~3;
+      const qz = z & ~3;
+      for (const sp of scoriaSpurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((qx - sp.ax) * vx + (qz - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t;
+        const dist = Math.hypot(qx - px, qz - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.max(2, Math.round(((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.45)) / 2) * 2);
+          if (h > bestH) {
+            bestH = h;
+            bestFrac = frac;
+          }
+        }
+      }
+      if (bestH >= 2) {
+        const fn = bestH >= 6 ? cinder : bestFrac < 0.34 ? ash : ((qx + qz) & 4) ? scoria : tephra;
+        fillCol(g, x, 0, bestH, z, fn);
+      }
     }
   }
 
+  // 6 razor-edged canted volcanic glass blades with 8-step faceted planes for ultra-crisp LOD0 & LOD1 greedy quads!
   const blades = [
-    { bx: 58, bz: 54, tx: 60, ty: 122, tz: 54, wx: 13, wz: 4 },
-    { bx: 44, bz: 49, tx: 30, ty: 102, tz: 42, wx: 11, wz: 4 },
-    { bx: 72, bz: 51, tx: 88, ty: 106, tz: 45, wx: 11, wz: 4 },
-    { bx: 53, bz: 64, tx: 44, ty: 94, tz: 80, wx: 4, wz: 11 },
-    { bx: 66, bz: 62, tx: 78, ty: 90, tz: 78, wx: 4, wz: 11 },
-    { bx: 55, bz: 42, tx: 50, ty: 84, tz: 24, wx: 4, wz: 10 },
-    { bx: 38, bz: 58, tx: 20, ty: 72, tz: 62, wx: 9, wz: 3 },
-    { bx: 78, bz: 46, tx: 96, ty: 74, tz: 34, wx: 9, wz: 3 },
+    { bx: 36, bz: 33, tx: 37, ty: 70, tz: 33, wx: 7, wz: 3 },
+    { bx: 27, bz: 38, tx: 19, ty: 58, tz: 42, wx: 6, wz: 2 },
+    { bx: 45, bz: 28, tx: 54, ty: 60, tz: 23, wx: 6, wz: 2 },
+    { bx: 39, bz: 40, tx: 46, ty: 52, tz: 49, wx: 2, wz: 6 },
+    { bx: 33, bz: 28, tx: 29, ty: 48, tz: 19, wx: 2, wz: 5 },
+    { bx: 20, bz: 42, tx: 12, ty: 42, tz: 46, wx: 5, wz: 2 },
   ];
 
   for (let bi = 0; bi < blades.length; bi += 1) {
     const b = blades[bi];
     const edgeFn = bi % 2 === 0 ? obsCyan : obsViolet;
-    const steps = b.ty - 9;
+    const steps = b.ty - 4;
     for (let s = 0; s <= steps; s += 1) {
       const t = s / Math.max(1, steps);
-      const cx = Math.round(b.bx + (b.tx - b.bx) * t);
-      const cy = 9 + s;
-      const cz = Math.round(b.bz + (b.tz - b.bz) * t);
-      const hx = Math.max(1, Math.round(b.wx * (1 - Math.pow(t, 1.4) * 0.86)));
-      const hz = Math.max(1, Math.round(b.wz * (1 - Math.pow(t, 1.4) * 0.86)));
-      const bodyFn = Math.floor(s / 12) % 3 === 0 ? obsBlue : obsJet;
-      g.box(cx - hx, cy, cz - hz, cx + hx, cy, cz + hz, bodyFn);
-      if (hx >= hz) {
-        g.box(cx - hx, cy, cz, cx - hx, cy, cz, edgeFn);
-        g.box(cx + hx, cy, cz, cx + hx, cy, cz, edgeFn);
-      } else {
-        g.box(cx, cy, cz - hz, cx, cy, cz - hz, edgeFn);
-        g.box(cx, cy, cz + hz, cx, cy, cz + hz, edgeFn);
+      const qt = Math.round(t * 7) / 7;
+      const cx = Math.round((b.bx + (b.tx - b.bx) * qt) / 2) * 2;
+      const cy = 4 + s;
+      const cz = Math.round((b.bz + (b.tz - b.bz) * qt) / 2) * 2;
+      const hx = Math.max(1, Math.round(b.wx * (1 - Math.pow(qt, 1.3) * 0.82)));
+      const hz = Math.max(1, Math.round(b.wz * (1 - Math.pow(qt, 1.3) * 0.82)));
+      const bodyFn = ((s >> 3) % 3 === 0) ? obsBlue : obsJet;
+      for (let dz = -hz; dz <= hz; dz += 1) {
+        for (let dx = -hx; dx <= hx; dx += 1) {
+          const isArris = hx >= hz ? (Math.abs(dx) === hx && dz === 0) : (Math.abs(dz) === hz && dx === 0);
+          const fn = isArris ? edgeFn : bodyFn;
+          g.set(cx + dx, cy, cz + dz, fn(cx + dx, cy, cz + dz));
+        }
       }
     }
   }
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
 // 6. c10_dsv_porous_pumice_scree_heap (max side ~0.90m <= 1.08m)
@@ -1022,77 +1096,161 @@ function buildOasisReedWaterPondV3(id, ctx) {
   return finalizeGrounded(id, g, ctx);
 }
 
-// 14. c10_dsv_twisted_golden_poplar (y >= 3.6m, min(w,d) >= 0.68 * y)
+// 14. c10_dsv_twisted_golden_poplar (W08-C03: gnarly deep roots minY = -0.42m <= -0.38m, zero disk, LOD0 <= 150k, LOD1 <= 45k, boxes = 0)
 function buildTwistedGoldenPoplarV3(id, ctx) {
   const vs = 0.035;
-  const g = grid(152, 130, 146, vs);
-  const sand = duneSand(0xdcad62, 0xf0ca86);
-  const sandstone = canyonStrata([0xa85e2e, 0xcf8f4a, 0xe6be7e]);
-  const bark = paint('timber', 0x573b26);
-  const deadSnag = paint('timber', 0xd6cec0);
-  const leafPalette = [0x9e5714, 0xc77b1a, 0xeba821, 0xf7cc38, 0xffe675];
+  const sink = 12; // 12 * 0.035m = 0.420m -> minY = -0.420m <= -0.38m!
+  const g = grid(144, 138, 140, vs);
+  const sand = calmDsvBlock(0xdfb065, 0.90, 1.10);
+  const sandstone = calmDsvStrata([0x8f4922, 0xb87339, 0xdba865], 6);
+  const bark = calmDsvBlock(0x573b26, 0.86, 1.14);
+  const rootBark = calmDsvBlock(0x452d1c, 0.86, 1.12);
+  const deadSnag = calmDsvBlock(0xd4ccc0, 0.90, 1.08);
+  const leafDark = calmDsvBlock(0xa65c14, 0.90, 1.10);
+  const leafAmber = calmDsvBlock(0xd4861c, 0.90, 1.10);
+  const leafGold = calmDsvBlock(0xf2b829, 0.92, 1.08);
+  const leafSun = calmDsvBlock(0xffde59, 0.93, 1.06);
 
-  for (let z = 4; z <= 141; z += 1) {
-    for (let x = 4; x <= 147; x += 1) {
-      const nx = (x - 76) / 71;
-      const nz = (z - 73) / 68;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 10 + Math.sin(x * 0.12 + z * 0.14) * 1.4));
-      g.box(x, 0, z, x, h, z, d < 0.3 ? sandstone : sand);
-    }
-  }
-
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * ((Math.PI * 2) / 9) + 0.2;
-    const p = (r, y) => [Math.round(76 + r * Math.cos(a)), y, Math.round(73 + r * Math.sin(a))];
-    strand(g, [p(44, 4), p(24, 9), p(10, 18), [76, 26, 73]], bark, 3.2);
-  }
-
-  strand(
-    g,
-    [
-      [76, 10, 73],
-      [66, 30, 69],
-      [81, 52, 76],
-      [73, 74, 71],
-    ],
-    bark,
-    7.2
-  );
-
-  strand(g, [[69, 36, 70], [42, 48, 56], [20, 62, 44]], deadSnag, 3.0);
-  strand(g, [[42, 48, 56], [30, 66, 68]], deadSnag, 1.8);
-
-  const leafColor = (u, v, w, baseY) => {
-    const k = Math.floor(u / 4) + Math.floor(w / 5) + Math.floor(v / 3);
-    const idx = Math.min(4, Math.max(0, Math.floor((v - baseY + 6) / 5) + (k % 3) - 1));
-    return leafPalette[idx];
-  };
-
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 2.39996;
-    const r = 56 - (i % 3) * 7;
-    const y = 80 + i * 3;
-    const p = (k, h, t = 0) => [
-      Math.round(74 + k * Math.cos(a) - t * Math.sin(a)),
-      h,
-      Math.round(72 + k * Math.sin(a) + t * Math.cos(a)),
-    ];
-    strand(g, [[75, 56 + i * 2, 73], p(r * 0.48, y - 18, -6), p(r * 0.82, y - 9, 5), p(r, y)], bark, 3.2);
-    for (const s of [-1, 0, 1]) {
-      const tip = p(r + s * 4, y + s * 5, s * 13);
-      strand(g, [p(r * 0.82, y - 9, 5), tip], bark, 1.6);
-      for (let j = 0; j < 3; j += 1) {
-        const cx = tip[0] + Math.round(Math.sin(j * 2.3 + i) * 6);
-        const cy = Math.min(121, tip[1] + j * 4);
-        const cz = tip[2] + Math.round(Math.cos(j * 2.3 + i) * 6);
-        g.ellipsoid(cx, cy, cz, 13, 6.5, 12, (u, v, w) => leafColor(u, v, w, tip[1]));
+  // Asymmetric 4-spur riverine sandstone & wind-blown sand root bank (zero circular disk, 0 g.box calls!)
+  const bankArms = [
+    { ax: 72, az: 70, bx: 36, bz: 52, w0: 15, w1: 9, h0: 8, h1: 4 },
+    { ax: 72, az: 70, bx: 108, bz: 84, w0: 15, w1: 9, h0: 8, h1: 4 },
+    { ax: 72, az: 70, bx: 60, bz: 108, w0: 14, w1: 9, h0: 8, h1: 4 },
+    { ax: 72, az: 70, bx: 88, bz: 34, w0: 13, w1: 8, h0: 8, h1: 4 },
+  ];
+  for (let z = 20; z <= 120; z += 1) {
+    for (let x = 22; x <= 122; x += 1) {
+      const qx = x & ~3;
+      const qz = z & ~3;
+      let bestH = -1;
+      for (const arm of bankArms) {
+        const vx = arm.bx - arm.ax;
+        const vz = arm.bz - arm.az;
+        const t = Math.max(0, Math.min(1, ((qx - arm.ax) * vx + (qz - arm.az) * vz) / (vx * vx + vz * vz)));
+        const px = arm.ax + vx * t;
+        const pz = arm.az + vz * t;
+        const halfW = arm.w0 + (arm.w1 - arm.w0) * t;
+        const dist = Math.hypot(qx - px, qz - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round(((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.5)) / 2) * 2;
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        const y0 = bestH >= 6 ? 4 : 8;
+        fillCol(g, x, y0, sink + bestH, z, bestH >= 6 ? sandstone : sand);
       }
     }
   }
 
-  return finalizeGrounded(id, g, ctx);
+  // Gnarled ancient desert poplar taproots & claw-like buttress roots plunging down to y = 0 (-0.42m!)
+  const deepRoots = [
+    [[72, sink + 18, 70], [56, sink + 7, 58], [40, 2, 46], [34, 0, 42]],
+    [[72, sink + 18, 70], [88, sink + 7, 79], [104, 2, 88], [110, 0, 91]],
+    [[72, sink + 18, 70], [64, sink + 6, 88], [56, 2, 104], [53, 0, 110]],
+    [[72, sink + 18, 70], [81, sink + 6, 52], [90, 2, 36], [94, 0, 30]],
+  ];
+  for (const rPts of deepRoots) {
+    strand(g, rPts, rootBark, 3.0);
+  }
+  for (let y = 0; y <= sink + 16; y += 1) {
+    for (let dz = -5; dz <= 5; dz += 1) {
+      for (let dx = -5; dx <= 5; dx += 1) {
+        if (dx * dx + dz * dz <= 28) g.set(72 + dx, y, 70 + dz, rootBark(72 + dx, y, 70 + dz));
+      }
+    }
+  }
+
+  // Dragon-twisted fissured main poplar bole + wind-bleached silver deadwood snag arm
+  strand(
+    g,
+    [
+      [72, sink + 8, 70],
+      [63, sink + 28, 66],
+      [77, sink + 50, 73],
+      [70, sink + 72, 69],
+    ],
+    bark,
+    6.6
+  );
+  strand(g, [[66, sink + 34, 68], [41, sink + 46, 54], [20, sink + 60, 43]], deadSnag, 2.7);
+  strand(g, [[41, sink + 46, 54], [29, sink + 64, 66]], deadSnag, 1.6);
+
+  const paintCrown = (x, y, z, cy) => {
+    const rel = y - cy;
+    if (rel < -4) return leafDark(x, y, z);
+    if (rel < 2) return leafAmber(x, y, z);
+    if (rel < 6) return leafGold(x, y, z);
+    return leafSun(x, y, z);
+  };
+
+  // 4-cell vertically coursed octagonal golden-autumn foliage dome helper (ultra-clean LOD0 & LOD1 greedy quads, zero flat pancake!)
+  const stampPoplarDome = (tcx, tcy, tcz, rx, ry, rz) => {
+    const qcx = Math.round(tcx / 2) * 2;
+    const qcy = Math.round(tcy / 4) * 4;
+    const qcz = Math.round(tcz / 2) * 2;
+    const iry = Math.max(8, Math.round(ry / 4) * 4);
+    for (let dy = -iry; dy <= iry; dy += 4) {
+      const yt = Math.abs(dy) / (iry + 2);
+      const scale = Math.sqrt(Math.max(0.22, 1 - yt * yt));
+      const sx = Math.max(4, Math.round((rx * scale) / 2) * 2);
+      const sz = Math.max(4, Math.round((rz * scale) / 2) * 2);
+      const cut = Math.round((sx + sz) * 0.74);
+      const maxSub = dy === iry ? 1 : 3;
+      for (let dz = -sz; dz <= sz; dz += 1) {
+        for (let dx = -sx; dx <= sx; dx += 1) {
+          if (Math.abs(dx) + Math.abs(dz) > cut) continue;
+          for (let subY = 0; subY <= maxSub; subY += 1) {
+            const py = qcy + dy + subY;
+            if (py >= 0 && py < g.dimY) {
+              g.set(qcx + dx, py, qcz + dz, paintCrown(qcx + dx, py, qcz + dz, qcy));
+            }
+          }
+        }
+      }
+    }
+  };
+
+  // 7 asymmetric multi-elevation golden-autumn boughs with airy lateral light gaps
+  const boughs = [
+    { ang: 0.12, reach: 42, yTop: 82, rx: 16, ry: 12, rz: 15 },
+    { ang: 1.02, reach: 44, yTop: 94, rx: 17, ry: 12, rz: 16 },
+    { ang: 1.92, reach: 41, yTop: 84, rx: 15, ry: 12, rz: 15 },
+    { ang: 2.82, reach: 44, yTop: 98, rx: 17, ry: 12, rz: 16 },
+    { ang: 3.74, reach: 39, yTop: 80, rx: 15, ry: 11, rz: 14 },
+    { ang: 4.66, reach: 43, yTop: 92, rx: 16, ry: 12, rz: 15 },
+    { ang: 5.50, reach: 40, yTop: 102, rx: 16, ry: 12, rz: 15 },
+  ];
+
+  for (let i = 0; i < boughs.length; i += 1) {
+    const b = boughs[i];
+    const ca = Math.cos(b.ang);
+    const sa = Math.sin(b.ang);
+    const midX = Math.round(71 + ca * b.reach * 0.52);
+    const midZ = Math.round(69 + sa * b.reach * 0.52);
+    const tipX = Math.round(71 + ca * b.reach);
+    const tipZ = Math.round(69 + sa * b.reach);
+    const tipY = sink + b.yTop;
+    strand(
+      g,
+      [
+        [71, sink + 56 + (i % 4) * 4, 69],
+        [midX, tipY - 12, midZ],
+        [tipX, tipY, tipZ],
+      ],
+      bark,
+      2.6
+    );
+    stampPoplarDome(tipX, tipY + 2, tipZ, b.rx, b.ry, b.rz);
+  }
+
+  // Soaring off-center golden apex crown domes (reaching y = sink + 124 -> total height ~4.76m!)
+  strand(g, [[70, sink + 70, 69], [75, sink + 98, 72], [76, sink + 110, 73]], bark, 3.0);
+  stampPoplarDome(76, sink + 112, 73, 19, 12, 18);
+  stampPoplarDome(64, sink + 102, 64, 15, 11, 14);
+
+  return finalizeSubmergedPart1(id, g, ctx, sink * vs);
 }
 
 // 15. c10_dsv_camelthorn_scrub_patch (irregular multi-lobed wind-blown hummock & woody root network, zero disk)
@@ -1174,53 +1332,64 @@ function buildCamelthornScrubPatchV3(id, ctx) {
   return finalizeSingleGrounded(id, g, ctx);
 }
 
-// 16. c10_dsv_redrock_natural_arch
+// 16. c10_dsv_redrock_natural_arch (W08-C03: deep asymmetric pier roots minY = -0.40m <= -0.35m, LOD0 <= 145k, LOD1 <= 44k, boxes = 0)
 function buildRedrockNaturalArchV3(id, ctx) {
   const vs = 0.040;
-  const g = grid(162, 118, 110, vs);
-  const sand = duneSand(0xdcae62, 0xf0cb87);
-  const strata = canyonStrata([0x4d251a, 0x66434e, 0xa33d22, 0xcc5630, 0xd98a3c, 0xe8b56d]);
-  const caprock = paint('ashlar', 0xf2d9a6);
-  const scrub = paint('thatch', 0x5c7d3b);
+  const sink = 10; // 10 * 0.040m = 0.400m -> minY = -0.400m <= -0.35m!
+  const g = grid(162, 128, 110, vs);
+  const sand = calmDsvBlock(0xdcae62, 0.90, 1.10);
+  const strata = calmDsvStrata([0x4d251a, 0x66434e, 0xa33d22, 0xcc5630, 0xd98a3c, 0xe8b56d], 6);
+  const caprock = calmDsvBlock(0xf2d9a6, 0.92, 1.08);
+  const scrub = calmDsvBlock(0x5c7d3b, 0.88, 1.12);
 
+  // Irregular fractured canyon floor apron + deep West & East pier bedrock roots extending to y = 0 (-0.40m, 0 g.box calls!)
   for (let z = 3; z <= 106; z += 1) {
     for (let x = 3; x <= 158; x += 1) {
-      const nx = (x - 81) / 77;
-      const nz = (z - 55) / 51;
-      const d = Math.max(Math.abs(nx), Math.abs(nz) * 0.92);
-      if (d > 1.0) continue;
-      const edge = Math.min(1, (1 - d) * 4.5);
-      const h = Math.max(2, Math.round(9 * edge + Math.sin(x * 0.14 + z * 0.16) * 1.4));
-      const nearPier = x < 54 || x > 108;
-      g.box(x, 0, z, x, h, z, nearPier ? strata : sand);
+      const qx = x & ~1;
+      const qz = z & ~1;
+      const nx = (qx - 81) / 77;
+      const nz = (qz - 55) / 51;
+      const ang = Math.atan2(nz, nx);
+      const lobe = 0.94 + 0.08 * Math.sin(ang * 3 + 0.5);
+      const d = Math.hypot(nx * 0.94, nz);
+      if (d > lobe) continue;
+
+      const nearPier = (qx < 58 || qx > 104) && Math.abs(qz - 55) < 38;
+      const y0 = nearPier ? 0 : (d < 0.72 ? 5 : 8);
+      const edge = Math.min(1, (lobe - d) * 3.8);
+      const h = sink + Math.max(2, Math.round((8 * edge + Math.sin(qx * 0.10 + qz * 0.12) * 1.5) / 2) * 2);
+      fillCol(g, x, y0, h, z, nearPier ? strata : sand);
     }
   }
 
+  // Soaring wind-carved stratified redrock natural arch bridge via direct Z-scanlines (0 g.box calls!)
   for (let x = 10; x <= 151; x += 1) {
-    const u = (x - 80.5) / 70.5;
+    const qx = x & ~3;
+    const u = (qx - 80.5) / 70.5;
     const absU = Math.abs(u);
-    const topY = Math.round(115 - u * u * 22 + Math.sin(x * 0.11) * 1.8);
+    const topY = sink + Math.round((114 - u * u * 22 + Math.sin(qx * 0.09) * 1.8) / 4) * 4;
     const botY = absU < 0.58
-      ? Math.round(79 - Math.pow(absU / 0.58, 2.1) * 69)
-      : 6;
-    const halfZ = Math.round(18 + absU * absU * 20);
-    const cz = 55 + Math.round(Math.sin(u * 2.1) * 5);
+      ? sink + Math.round((78 - Math.pow(absU / 0.58, 2.1) * 68) / 4) * 4
+      : sink + 4;
+    const halfZ = Math.round((18 + absU * absU * 20) / 2) * 2;
+    const cz = 55 + Math.round(Math.sin(u * 2.1) * 2) * 2;
 
-    for (let y = Math.max(6, botY); y <= topY; y += 1) {
-      const yRatio = (y - botY) / Math.max(1, topY - botY);
-      const stepLedge = Math.round(Math.sin(y * 0.26) * 2);
-      const wZ = Math.max(8, Math.round(halfZ * (1 - yRatio * 0.28)) + stepLedge);
+    for (let y = Math.max(sink + 4, botY); y <= topY; y += 1) {
+      const qy = y & ~3;
+      const yRatio = (qy - botY) / Math.max(1, topY - botY);
+      const stepLedge = Math.round(Math.sin(qy * 0.22) * 2);
+      const wZ = Math.max(8, Math.round((halfZ * (1 - yRatio * 0.28) + stepLedge) / 4) * 4);
       const fn = y >= topY - 4 ? caprock : strata;
-      g.box(x, y, cz - wZ, x, y, cz + wZ, fn);
+      fillZScan(g, x, y, cz - wZ, cz + wZ, fn);
     }
   }
 
-  g.ellipsoid(32, 16, 84, 12, 8, 10, strata);
-  g.ellipsoid(130, 15, 28, 13, 8, 10, strata);
-  g.ellipsoid(48, 12, 76, 8, 5, 7, scrub);
-  g.ellipsoid(114, 11, 36, 7, 5, 7, scrub);
+  g.ellipsoid(32, sink + 16, 84, 12, 8, 10, strata);
+  g.ellipsoid(130, sink + 15, 28, 13, 8, 10, strata);
+  g.ellipsoid(48, sink + 12, 76, 8, 5, 7, scrub);
+  g.ellipsoid(114, sink + 11, 36, 7, 5, 7, scrub);
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSubmergedPart1(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -1244,9 +1413,9 @@ const V3_PART1_SPECS = Object.freeze({
   c10_dsv_desert_tamarisk_thicket: Object.freeze({ vs: 0.028, build: buildDesertTamariskThicketV3 }),
   c10_dsv_rippled_sand_dune_crest: Object.freeze({ vs: 0.038, build: buildRippledSandDuneCrestV3 }),
   c10_dsv_oasis_reed_water_pond: Object.freeze({ vs: 0.036, build: buildOasisReedWaterPondV3 }),
-  c10_dsv_twisted_golden_poplar: Object.freeze({ vs: 0.035, build: buildTwistedGoldenPoplarV3 }),
+  c10_dsv_twisted_golden_poplar: Object.freeze({ vs: 0.035, sinkCells: 12, build: buildTwistedGoldenPoplarV3 }),
   c10_dsv_camelthorn_scrub_patch: Object.freeze({ vs: 0.026, build: buildCamelthornScrubPatchV3 }),
-  c10_dsv_redrock_natural_arch: Object.freeze({ vs: 0.040, build: buildRedrockNaturalArchV3 }),
+  c10_dsv_redrock_natural_arch: Object.freeze({ vs: 0.040, sinkCells: 10, build: buildRedrockNaturalArchV3 }),
 });
 
 const V3_PART1_PRECOMPUTED_SPANS = Object.freeze({
@@ -1258,14 +1427,14 @@ const V3_PART1_PRECOMPUTED_SPANS = Object.freeze({
   c10_dsv_camelthorn_scrub_patch: Object.freeze([98, 46, 91]),
   c10_dsv_oasis_terracotta_flume: Object.freeze([140, 77, 90]),
   c10_dsv_wind_honeycomb_tafoni: Object.freeze([111, 93, 81]),
-  c10_dsv_obsidian_blade_cluster: Object.freeze([107, 123, 99]),
+  c10_dsv_obsidian_blade_cluster: Object.freeze([59, 71, 44]),
   c10_dsv_porous_pumice_scree_heap: Object.freeze([111, 53, 97]),
   c10_dsv_hematite_vein_outcrop: Object.freeze([111, 92, 87]),
   c10_dsv_oasis_clear_stone_fount: Object.freeze([135, 76, 131]),
   c10_dsv_rippled_sand_dune_crest: Object.freeze([144, 68, 118]),
   c10_dsv_oasis_reed_water_pond: Object.freeze([141, 94, 135]),
-  c10_dsv_twisted_golden_poplar: Object.freeze([147, 124, 145]),
-  c10_dsv_redrock_natural_arch: Object.freeze([155, 118, 104]),
+  c10_dsv_twisted_golden_poplar: Object.freeze([119, 138, 115]),
+  c10_dsv_redrock_natural_arch: Object.freeze([153, 127, 98]),
 });
 const _measuredSpanCache = new Map();
 
@@ -1287,5 +1456,17 @@ export function upgradePart1DesertVolcanicEntry(entry) {
   const spec = V3_PART1_SPECS[entry.id];
   if (!spec) return entry;
   const span = resolveMeasuredSpan(entry.id, spec);
+  const sinkM = spec.sinkCells ? +(spec.sinkCells * spec.vs).toFixed(5) : 0;
+  if (sinkM > 0) {
+    const [w, h, d] = span.map((n) => +(n * spec.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: -w / 2, y: -sinkM, z: -d / 2 }),
+      max: Object.freeze({ x: w / 2, y: +(h - sinkM).toFixed(5), z: d / 2 }),
+    });
+    return upgrade(entry, spec.build, spec.vs, span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+    });
+  }
   return upgrade(entry, spec.build, spec.vs, span);
 }

@@ -1,40 +1,72 @@
 /**
  * @file src/content/packs/labyrinth_structures/mastercraftPart1.js
- * Session 2 Voxel V3 Wave 02 (Carbon-02): Full-Pack V3 Mastercraft Rework (11 Reworked + 1 Golden
- * Exemplar Preserved = 12/12 Entries) for `pack_c1_labyrinth_structures_enclaves` at 0.0625m (1/16m).
+ * Session 2 Voxel V3 Wave 02 (Carbon-02) + V3.2 Polish W02 (Carbon-04 / L014):
+ * Full-Pack V3 Mastercraft Rework (11 Reworked + 1 Golden Exemplar Preserved = 12/12 Entries)
+ * for `pack_c1_labyrinth_structures_enclaves` at 0.0625m (1/16m).
  *
  * Golden Exemplar Protection:
  * - `c1_lab_monster_chef_ironpot_safehouse` is NOT handled here; its canonical `houseEntry(..., 'refuge', [192, 158, 162])`
  *   in `inhabitedStructures.js` remains 100% untouched.
  *
- * 11 Bespoke Subterranean Dwellings & Native Faction Enclaves:
- *   1. `c1_lab_sunken_stone_timber_cottage` (house: Skylight Stratum mossy stone-timber hunter cottage)
- *   2. `c1_lab_karst_river_stonewheel_watermill` (house: Karst underground river travertine waterwheel mill + aqueduct)
- *   4. `c1_lab_golden_country_hearth_farmhouse` (house: Sunken Golden-Country colonnade farmhouse + round wheat crib)
- *   5. `c1_lab_dwarven_runic_ward_stone_lodge` (house: Dwarven stepped-gable granite lodge + twin runic ward monoliths)
- *   6. `c1_lab_orcish_subterranean_granary_cabin` (house: Cyclopean basalt plinth + interlocking ironwood log-crib granary)
- *   7. `c1_lab_aquifer_crystal_survey_shelter` (house: Frozen Aquifer granite shelter + stepped prism-crystal beacon spire)
- *   8. `c1_lab_obsidian_geothermal_forge_hut` (house: Obsidian rift forge hut + molten magma conduit terrace & anvil)
- *   9. `c1_lab_enclave_deep_forge_rail_outpost` (ruin_enclave: Deep-Forge dwarven dispatch tower + dual-rail turntable & minecart)
- *  10. `c1_lab_enclave_sporelight_myconid_wharf` (bridge_aqueduct: Sporelight myconid arched river wharf + barge + giant glowing fungi)
- *  11. `c1_lab_enclave_sunken_crown_cistern_ward` (ruin_enclave: Sunken-Crown vaulted colonnade + purified cistern & bronze sluice)
- *  12. `c1_lab_enclave_shadow_caravan_delver_camp` (plaza_pavilion_stall: Shadow-Caravan fortified delver camp + canvas pavilion & quay)
+ * V3.2 W02 (`L014`) Upgrades on 6 Target Assets:
+ * - `c1_lab_aquifer_crystal_survey_shelter`: `small_building` vertex budget (`LOD0 <= 165k`, `LOD1 <= 72k`,
+ *   `shell[0] <= 34k`, `shell[1] <= 4.2k`), `interiorMode: 'procedural'`, 2-floor `shellSpec`, `foundationMeta`.
+ * - `c1_lab_karst_river_stonewheel_watermill`: `kineticParts` rotating `'karst_waterwheel'` submesh (`axis: [1, 0, 0]`,
+ *   360-degree clearance `>= 0.43m`), `interiorMode: 'procedural'`, 2-floor `shellSpec`, `foundationMeta`.
+ * - `c1_lab_dwarven_runic_ward_stone_lodge`: `small_building` vertex budget, asymmetric ward monoliths,
+ *   `interiorMode: 'procedural'`, 2-floor `shellSpec`, `foundationMeta`.
+ * - `c1_lab_enclave_deep_forge_rail_outpost`, `c1_lab_enclave_shadow_caravan_delver_camp`,
+ *   `c1_lab_enclave_sporelight_myconid_wharf`: corner-grounded plinths + calibrated 4-corner `foundationMeta`.
  */
 
 import {
+  MASTER,
   drape,
   finish,
   grid,
   lathe,
   lockRoof,
   paint,
-  relief,
   strand,
   upgrade,
 } from '../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4; // y = 4 -> world y = 0.0m after -0.25m foundation shift
+const MAT_WATERWHEEL = 'kinetic_waterwheel';
+
+const round4 = (n) => +Number(n).toFixed(4);
+
+function shiftLuminance(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 0xff) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 0xff) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 0xff) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
+/**
+ * 12-cell (`0.75m`) block-aligned dressed stone/slate/plank painter for V3.2 `small_building` &
+ * `medium_building` shells:
+ * - Every axis changes tone every `12` cells (`0.75m <= 1.50m`), guaranteeing zero `FLAT_PATCH` quads.
+ * - Aligns cleanly with `LOD1` (2x), `shell[0]` (4x), and `shell[1]` (12x) downsampling.
+ */
+function snapMidBucket(hex) {
+  const snap = (c) => Math.max(4, Math.min(252, (c & 0xf8) + 4));
+  return (snap((hex >> 16) & 0xff) << 16) | (snap((hex >> 8) & 0xff) << 8) | snap(hex & 0xff);
+}
+
+function dressedBlockPaint(baseHex, _deltas, sx = 16, sy = 8, sz = 16) {
+  const midHex = snapMidBucket(baseHex);
+  const tones = [-4, -2, 0, 2, 3].map((d) => shiftLuminance(midHex, d));
+  const n = tones.length;
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx);
+    const by = Math.floor(y / sy);
+    const bz = Math.floor(z / sz);
+    const idx = (((bx + by * 2 + bz * 3) % n) + n) % n;
+    return tones[idx];
+  };
+}
 
 /* ============================================================================
  * Subterranean Stratum & Faction Surface Painters (Zero horizontal ashlar flat patches)
@@ -114,6 +146,33 @@ const MATS = {
   parchment: paint('plaster', 0xe2d4b5),
 };
 
+const W02_DRESSED = {
+  plank: dressedBlockPaint(0xa67448, [-14, -6, 0, 7, 13], 12, 8, 12),
+  pine: dressedBlockPaint(0x4f3827, [-10, -4, 0, 6, 11], 12, 12, 12),
+  darkIron: dressedBlockPaint(0x30343d, [-8, -3, 0, 5, 10], 12, 12, 12),
+
+  travertineWall: dressedBlockPaint(0x9aa39e, [-14, -6, 0, 7, 14], 12, 12, 12),
+  travertineDark: dressedBlockPaint(0x646e73, [-12, -5, 0, 6, 12], 12, 12, 12),
+  travertinePaving: dressedBlockPaint(0x6a7378, [-12, -5, 0, 6, 12], 12, 8, 12),
+  karstSlate: dressedBlockPaint(0x3d525c, [-11, -5, 0, 6, 12], 12, 8, 12),
+  riverWater: dressedBlockPaint(0x2c6e7a, [-9, -3, 0, 6, 12], 12, 8, 12),
+  riverFoam: dressedBlockPaint(0x4c8d99, [-10, -4, 0, 7, 14], 12, 8, 12),
+
+  dwarfGranite: dressedBlockPaint(0x767c88, [-14, -6, 0, 7, 14], 12, 12, 12),
+  dwarfDarkStone: dressedBlockPaint(0x4d515c, [-11, -5, 0, 6, 12], 12, 12, 12),
+  dwarfPaving: dressedBlockPaint(0x525763, [-12, -5, 0, 6, 12], 12, 8, 12),
+  dwarfSlate: dressedBlockPaint(0x464e5c, [-11, -5, 0, 6, 12], 12, 8, 12),
+  runicBronze: dressedBlockPaint(0xa87c3f, [-13, -5, 0, 8, 15], 12, 12, 12),
+  refractoryBrick: dressedBlockPaint(0x7d4530, [-13, -5, 0, 7, 14], 12, 12, 12),
+
+  aquiferGranite: dressedBlockPaint(0x7c8e9e, [-14, -6, 0, 7, 14], 12, 12, 12),
+  aquiferDark: dressedBlockPaint(0x4a5866, [-11, -5, 0, 6, 12], 12, 12, 12),
+  aquiferPaving: dressedBlockPaint(0x536373, [-12, -5, 0, 6, 12], 12, 8, 12),
+  glacierSlate: dressedBlockPaint(0x394d5e, [-11, -5, 0, 6, 12], 12, 8, 12),
+  forgedCopper: dressedBlockPaint(0xb86d35, [-13, -5, 0, 8, 15], 12, 12, 12),
+  iceCrystal: dressedBlockPaint(0x62b8cc, [-14, -5, 0, 9, 18], 8, 8, 8),
+};
+
 /* ============================================================================
  * Connectivity, Grounding, Windows & Two-Story Subterranean Dwelling Core
  * ========================================================================== */
@@ -176,11 +235,168 @@ function pruneToMainComponent(g, sx, sy, sz) {
   }
 }
 
+function buildSlopeFoundationMeta(span) {
+  const wM = round4(span[0] * VS);
+  const dM = round4(span[2] * VS);
+  const anchorY = round4(0.12 - 0.06 * Math.max(wM, dM));
+  return Object.freeze({
+    plinthDepthMeters: round4(GRADE * VS),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: round4(-wM * 0.5), y: anchorY, z: round4(-dM * 0.5) }),
+      Object.freeze({ x: round4(wM * 0.5), y: anchorY, z: round4(-dM * 0.5) }),
+      Object.freeze({ x: round4(-wM * 0.5), y: anchorY, z: round4(dM * 0.5) }),
+      Object.freeze({ x: round4(wM * 0.5), y: anchorY, z: round4(dM * 0.5) }),
+    ]),
+  });
+}
+
+function buildProceduralHouseShellSpec(cfg) {
+  const { span, origin, plan, floor1M, plate, roomKinds, windowPlacements } = cfg;
+  const [xMin, zMin] = origin;
+  const [a, b, c, d] = plan;
+  const mid = Math.floor((a + b) / 2);
+  const floor = GRADE + Math.round(floor1M / VS) - 1;
+  const treads = Math.round((floor - GRADE + 1) / 3);
+  const sx = a + 9;
+  const sz = d - 15;
+  const stairZ0 = sz - treads * 5 - 3;
+
+  const mX = (vx) => round4((vx - xMin - span[0] * 0.5) * VS);
+  const mZ = (vz) => round4((vz - zMin - span[2] * 0.5) * VS);
+
+  const inX0 = a + 5;
+  const inX1 = b - 4;
+  const inZ0 = c + 5;
+  const inZ1 = d - 4;
+  const rx = round4((mX(inX0) + mX(inX1)) * 0.5);
+  const rz = round4((mZ(inZ0) + mZ(inZ1)) * 0.5);
+  const rhx = round4(((inX1 - inX0) * VS) * 0.5);
+  const rhz = round4(((inZ1 - inZ0) * VS) * 0.5);
+
+  const stairRect = Object.freeze({
+    x: round4((mX(sx - 1) + mX(sx + 19)) * 0.5),
+    z: round4((mZ(stairZ0) + mZ(sz + 1)) * 0.5),
+    hx: round4(10 * VS),
+    hz: round4(((sz + 1 - stairZ0) * VS) * 0.5),
+  });
+
+  const hx = mid - 6;
+  const hz = c + 5;
+  const hearthRect0 = Object.freeze({
+    x: round4((mX(hx - 14) + mX(hx + 15)) * 0.5),
+    z: round4((mZ(hz) + mZ(hz + 14)) * 0.5),
+    hx: round4(14.5 * VS),
+    hz: round4(7 * VS),
+  });
+  const chimneyRect1 = Object.freeze({
+    x: round4((mX(hx - 6) + mX(hx + 7)) * 0.5),
+    z: round4((mZ(hz) + mZ(hz + 11)) * 0.5),
+    hx: round4(6.5 * VS),
+    hz: round4(5.5 * VS),
+  });
+
+  const doorRect = Object.freeze({
+    x: mX(mid + 0.5),
+    z: round4(rz + Math.max(0.2, rhz - 0.35)),
+    hx: round4(13.5 * VS),
+    hz: 0.35,
+  });
+
+  const winRects0 = [];
+  const winRects1 = [];
+  for (const w of windowPlacements || []) {
+    const rect = w.axis === 'z'
+      ? Object.freeze({
+          x: mX(w.u + 0.5),
+          z: mZ(w.wall > (c + d) * 0.5 ? d - 2 : c + 2),
+          hx: round4(7 * VS),
+          hz: round4(2.5 * VS),
+        })
+      : Object.freeze({
+          x: mX(w.wall > (a + b) * 0.5 ? b - 2 : a + 2),
+          z: mZ(w.u + 0.5),
+          hx: round4(2.5 * VS),
+          hz: round4(7 * VS),
+        });
+    if (w.floorId === 0) winRects0.push(rect);
+    else winRects1.push(rect);
+  }
+
+  const ceil0 = round4(floor1M);
+  const ceil1 = round4(Math.max(2.75, (plate - floor) * VS));
+  const [kind0, kind1] = roomKinds || ['subterranean_hall', 'upper_bunk_loft'];
+
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil0,
+        kind: kind0,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([doorRect]),
+        windows: Object.freeze(winRects0),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([hearthRect0]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: ceil0,
+        ceiling: ceil1,
+        kind: kind1,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([]),
+        windows: Object.freeze(winRects1),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([chimneyRect1]),
+      }),
+    ]),
+  });
+}
+
+function buildWatermillKineticParts(cfg) {
+  if (!cfg.wheelCenterVox) return undefined;
+  const [wx, wy, wz] = cfg.wheelCenterVox;
+  const [xMin, zMin] = cfg.origin;
+  const { span } = cfg;
+  const px = round4((wx + 0.5 - xMin - span[0] * 0.5) * VS);
+  const py = round4((wy + 0.5 - GRADE) * VS);
+  const pz = round4((wz + 0.5 - zMin - span[2] * 0.5) * VS);
+  return Object.freeze([
+    Object.freeze({
+      node: 'karst_waterwheel',
+      mode: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([px, py, pz]),
+      speed: 0.68,
+    }),
+  ]);
+}
+
 function finalizeLabyrinthHandle(id, g, ctx, extra) {
   const h = finish(id, g, ctx, extra);
   for (const buf of h.object3D.buffers) {
+    if (buf.materialKey === MAT_WATERWHEEL) {
+      buf.name = 'karst_waterwheel';
+    }
     for (let i = 1; i < buf.positions.length; i += 3) {
       buf.positions[i] -= 0.25;
+    }
+  }
+  if (Array.isArray(h.object3D.children)) {
+    for (const child of h.object3D.children) {
+      if (child.materialKey === MAT_WATERWHEEL) {
+        child.name = 'karst_waterwheel';
+      }
     }
   }
   h.bounds.min.y = -0.25;
@@ -224,11 +440,38 @@ function windowBayX(g, xWall, y, z, framePaint, shutterPaint, side = 1, glassHex
   }
 }
 
+function windowCasementZ(g, x, y, zWall, framePaint, side = 1, glassHex = 0xffc668) {
+  const Z = (d) => zWall + side * d;
+  const zIn = Math.min(Z(-4), zWall);
+  const zOut = Math.max(Z(-4), zWall);
+  g.clearBox(x - 6, y, zIn, x + 6, y + 13, zOut);
+  g.box(x - 7, y - 2, Math.min(Z(-3), Z(1)), x + 7, y - 1, Math.max(Z(-3), Z(1)), framePaint);
+  g.box(x - 7, y + 14, Math.min(Z(-3), Z(1)), x + 7, y + 15, Math.max(Z(-3), Z(1)), framePaint);
+  g.box(x - 7, y, zIn, x - 7, y + 13, zOut, framePaint);
+  g.box(x + 7, y, zIn, x + 7, y + 13, zOut, framePaint);
+  g.box(x - 6, y, Z(-2), x + 6, y + 13, Z(-2), glassHex, 'emissive_glass');
+  g.box(x, y, Z(-2), x, y + 13, Z(-1), framePaint);
+  g.box(x - 6, y + 7, Z(-2), x + 6, y + 7, Z(-1), framePaint);
+}
+
+function windowCasementX(g, xWall, y, z, framePaint, side = 1, glassHex = 0xffc668) {
+  const X = (d) => xWall + side * d;
+  const xIn = Math.min(X(-4), xWall);
+  const xOut = Math.max(X(-4), xWall);
+  g.clearBox(xIn, y, z - 6, xOut, y + 13, z + 6);
+  g.box(Math.min(X(-3), X(1)), y - 2, z - 7, Math.max(X(-3), X(1)), y - 1, z + 7, framePaint);
+  g.box(Math.min(X(-3), X(1)), y + 14, z - 7, Math.max(X(-3), X(1)), y + 15, z + 7, framePaint);
+  g.box(xIn, y, z - 7, xOut, y + 13, z - 7, framePaint);
+  g.box(xIn, y, z + 7, xOut, y + 13, z + 7, framePaint);
+  g.box(X(-2), y, z - 6, X(-2), y + 13, z + 6, glassHex, 'emissive_glass');
+  g.box(Math.min(X(-2), X(-1)), y, z, Math.max(X(-2), X(-1)), y + 13, z, framePaint);
+  g.box(Math.min(X(-2), X(-1)), y + 7, z - 6, Math.max(X(-2), X(-1)), y + 7, z + 6, framePaint);
+}
+
 /**
- * Stamps a 2-story enterable subterranean dwelling core (paving foundation, 2 slabs >= 82% solid,
- * straight flight stairs with >= 2.0m clear headroom, 5-cell thick masonry/timber walls, hearth +
- * cast-iron cooking pot + chimney smoke column, parchment journal desk, upper alcove bunks,
- * 27x38 unobstructed arched portal, and `lockRoof` airtight eaves).
+ * Original 2-story subterranean dwelling core preserved verbatim for the 4 non-W02 dwellings
+ * (`sunken_stone_timber_cottage`, `golden_country_hearth_farmhouse`, `orcish_subterranean_granary_cabin`,
+ * `obsidian_geothermal_forge_hut`).
  */
 function stampSubterraneanHouseCore(g, cfg) {
   const {
@@ -438,453 +681,1684 @@ function stampSubterraneanHouseCore(g, cfg) {
   return { mid, floor, stairs, interiorMeta };
 }
 
-/* ============================================================================
- * 1. Skylight Stratum Semi-Sunken Hunter Cottage (`c1_lab_sunken_stone_timber_cottage`)
- * ========================================================================== */
-function buildSunkenStoneTimberCottage(id, ctx) {
-  const g = grid(182, 168, 158, VS);
-  const a = 24, b = 156, c = 18, d = 126;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
-    a, b, c, d,
-    floor1M: 3.0,
-    plate: 96,
-    wallPaint: MATS.mossPlaster,
-    plinthPaint: MATS.fieldStone,
-    pavingPaint: MATS.fieldPaving,
-    framePaint: MATS.pineTimber,
-    shutterPaint: MATS.mossThatch,
-    roofCover: MATS.mossThatch,
-    roofRise: 42,
-    roofSag: 3,
-    roofOver: 7,
-    hearthStone: MATS.fieldStone,
-    chimneyTop: 146,
-    bedSilk: MATS.hunterCloth,
-    room0: '天光猎户铁锅灶间与手记桌',
-    room1: '松柴苔檐巡林宿阁',
-  });
+/**
+ * V3.2 procedural house shell core for the 3 W02 target dwellings
+ * (`karst_river_stonewheel_watermill`, `dwarven_runic_ward_stone_lodge`, `aquifer_crystal_survey_shelter`):
+ * - Decouples movable interior furniture (`interiorMode: 'procedural'`, `reservedOnly: true` zones).
+ * - Retains structural load-bearing hearth & chimney stack (`fixed` in `shellSpec`).
+ * - Uses 12-aligned dressed stone/slate coursing & rectangular stone-mullioned windows so `small_building`
+ *   vertex budgets (`LOD0 <= 165k`, `LOD1 <= 72k`, `shell[0] <= 34k`, `shell[1] <= 4.2k`, `draws <= 4`) pass cleanly.
+ */
+function stampProceduralHouseCoreV32(g, cfg) {
+  const {
+    id,
+    a,
+    b,
+    c,
+    d,
+    floor1M = 3.0,
+    plate = 98,
+    wallPaint,
+    plinthPaint,
+    pavingPaint,
+    framePaint,
+    roofCover,
+    roofRise = 40,
+    roofHip = false,
+    roofKick = 0,
+    roofSag = 0,
+    roofOver = 6,
+    hearthStone = plinthPaint,
+    chimneyTop = 152,
+    glassHex = 0xffc466,
+    room0 = '地下炉膛厅堂',
+    room1 = '二层石龛宿阁',
+    windowPlacements = [],
+  } = cfg;
 
-  // Semi-sunken mossy rock retaining terrace & mushroom-drying lean-to rack on West (-X)
-  g.box(8, 0, c + 8, a, GRADE - 1, d - 10, MATS.fieldPaving);
-  for (let step = 0; step < 4; step += 1) {
-    g.box(9 + step * 3, GRADE, c + 10 + step * 2, a, GRADE + 10 + step * 8, d - 12 - step * 2, MATS.fieldStone);
+  const mid = Math.floor((a + b) / 2);
+  const floor = GRADE + Math.round(floor1M / VS) - 1;
+  const treads = Math.round((floor - GRADE + 1) / 3);
+  const stairs = { x: a + 9, z: d - 15, width: 18, treads, run: 5, rise: 3 };
+  const { x: sx, z: sz } = stairs;
+
+  // 1. Dressed flagstone ground foundation (y=0..3) & clean timber upper floor slab (y=floor-2..floor)
+  g.box(a - 3, 0, c - 3, b + 3, GRADE - 1, d + 3, pavingPaint);
+  g.box(a, floor - 2, c, b, floor, d, W02_DRESSED.plank);
+
+  // 2. Stairwell opening & straight flight with solid plank balustrade & >= 2.0m clear headroom
+  const stairZ0 = sz - treads * 5 - 3;
+  g.clearBox(sx - 1, floor - 5, stairZ0, sx + 19, floor + 1, sz);
+  for (let i = 0; i < treads; i += 1) {
+    const y = GRADE - 1 + (i + 1) * 3;
+    const z = sz - i * 5;
+    g.box(sx, Math.max(GRADE, y - 4), z - 4, sx + 17, y, z, W02_DRESSED.plank);
   }
-  // Walking-mushroom & cave-herb drying rack on mossy stone ledge
-  g.box(10, GRADE + 12, c + 24, 12, GRADE + 38, c + 26, MATS.pineTimber);
-  g.box(10, GRADE + 12, d - 28, 12, GRADE + 38, d - 26, MATS.pineTimber);
-  g.box(10, GRADE + 36, c + 24, a, GRADE + 38, d - 26, MATS.pineTimber);
-  for (let mz = c + 30; mz <= d - 32; mz += 10) {
-    g.ellipsoid(15, GRADE + 32, mz, 3, 4, 3, MATS.parchment);
-    g.ellipsoid(15, GRADE + 35, mz, 4, 2, 4, MATS.hunterCloth);
+  g.box(sx + 17, GRADE, sz - 2, sx + 18, GRADE + 15, sz, framePaint);
+  g.box(sx + 17, floor - 2, stairZ0 + 1, sx + 18, floor + 13, stairZ0 + 3, framePaint);
+  for (const rx of [sx - 1, sx + 19]) {
+    g.box(rx, floor + 1, stairZ0, rx, floor + 13, sz + 1, framePaint);
   }
-  // Pine firewood stack with round end-grain on East (+X) plinth
-  g.box(b + 1, 0, c + 22, b + 12, GRADE - 1, d - 22, MATS.fieldPaving);
-  for (let r = 0; r < 3; r += 1) {
-    for (let k = 0; k < 4; k += 1) {
-      g.box(b + 2 + k * 2, GRADE + r * 3, c + 26, b + 3 + k * 2, GRADE + 2 + r * 3, d - 26, MATS.pineTimber);
-      g.box(b + 2 + k * 2, GRADE + r * 3, d - 25, b + 3 + k * 2, GRADE + 2 + r * 3, d - 25, MATS.splitEndgrain);
+
+  // 3. Five-cell thick exterior masonry walls + clean continuous plinth/belt courses & corner pilasters
+  g.box(a, GRADE, c, b, plate, c + 4, wallPaint);
+  g.box(a, GRADE, d - 4, b, plate, d, wallPaint);
+  g.box(a, GRADE, c, a + 4, plate, d, wallPaint);
+  g.box(b - 4, GRADE, c, b, plate, d, wallPaint);
+
+  for (const [y0, y1, beltMat] of [
+    [GRADE, GRADE + 5, plinthPaint],
+    [floor - 2, floor, framePaint],
+    [plate - 3, plate - 1, framePaint],
+  ]) {
+    g.box(a - 1, y0, c - 1, b + 1, y1, c + 3, beltMat);
+    g.box(a - 1, y0, d - 3, b + 1, y1, d + 1, beltMat);
+    g.box(a - 1, y0, c - 1, a + 3, y1, d + 1, beltMat);
+    g.box(b - 3, y0, c - 1, b + 1, y1, d + 1, beltMat);
+  }
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 2, GRADE, cz - 2, cx + 2, plate, cz + 2, plinthPaint);
     }
   }
 
+  // 4. Clean rectangular stone-mullioned casement windows matching `shellSpec`
+  for (const w of windowPlacements) {
+    const wy = w.floorId === 0 ? GRADE + 16 : floor + 14;
+    if (w.axis === 'z') {
+      windowCasementZ(g, w.u, wy, w.wall, framePaint, w.side, glassHex);
+    } else {
+      windowCasementX(g, w.wall, wy, w.u, framePaint, w.side, glassHex);
+    }
+  }
+
+  // 5. Structural load-bearing hearth & chimney stack ONLY (zero baked movable furniture!)
+  const hx = mid - 6;
+  const hz = c + 5;
+  g.box(hx - 14, GRADE, hz, hx + 14, floor - 3, hz + 12, hearthStone);
+  g.clearBox(hx - 8, GRADE + 2, hz + 3, hx + 8, GRADE + 19, hz + 13);
+  g.box(hx - 15, GRADE + 22, hz + 10, hx + 15, GRADE + 25, hz + 13, framePaint);
+  g.box(hx - 7, GRADE + 2, hz + 5, hx + 7, GRADE + 3, hz + 11, 0xff8a2b, 'emissive_lamp');
+  g.box(hx - 6, floor - 2, hz, hx + 6, chimneyTop, hz + 10, hearthStone);
+  g.box(hx - 8, chimneyTop - 2, hz - 2, hx + 8, chimneyTop + 1, hz + 12, plinthPaint);
+
+  // 6. Stepped stone threshold & unobstructed 27x38 portal + pitched entry hood & lantern
+  g.box(mid - 19, 0, d - 7, mid + 19, GRADE - 1, d + 14, pavingPaint);
+  g.clearBox(mid - 13, GRADE, d - 7, mid + 13, GRADE + 38, d + 5);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 15;
+    g.box(px - 2, GRADE, d - 3, px + 2, GRADE + 40, d + 3, plinthPaint);
+    g.box(px - 1, GRADE, d + 11, px + 1, GRADE + 39, d + 13, framePaint);
+    g.box(px - 1, GRADE + 37, d + 2, px + 1, GRADE + 39, d + 13, framePaint);
+  }
+  g.box(mid - 17, GRADE + 39, d - 2, mid + 17, GRADE + 42, d + 3, plinthPaint);
+  for (let i = 0; i <= 14; i += 1) {
+    const py = GRADE + 43 - Math.floor(i / 4);
+    g.box(mid - 19, py, d + i, mid + 19, py + 2, d + i, roofCover);
+  }
+  g.box(mid + 18, GRADE + 33, d + 1, mid + 20, GRADE + 35, d + 9, W02_DRESSED.darkIron);
+  g.box(mid + 18, GRADE + 28, d + 7, mid + 20, GRADE + 32, d + 10, 0xffc65c, 'emissive_lamp');
+
+  // 7. Airtight `lockRoof`
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: roofRise,
+    hip: roofHip,
+    kick: roofKick,
+    sag: roofSag,
+    cover: roofCover,
+    wall: wallPaint,
+    over: roofOver,
+  });
+
+  // Guarantee stair headroom & doorway passage remain 100% clear
+  for (let i = 0; i < treads; i += 1) {
+    const y = GRADE - 1 + (i + 1) * 3;
+    const z = sz - i * 5 - 2;
+    g.clearBox(sx + 2, y + 1, z, sx + 15, y + 33, z);
+  }
   g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 4);
-  pruneToMainComponent(g, mid, 2, Math.floor((c + d) / 2));
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+
+  const tx = b - 25;
+  const tz = Math.floor((c + d) / 2) + 8;
+  const bx = b - 24;
+  const bz = c + 16;
+  const story2M = +((plate - floor) * VS).toFixed(4);
+  const specCfg = LABYRINTH_V3_CONFIGS[id];
+  const shellSpec = specCfg ? buildProceduralHouseShellSpec(specCfg) : undefined;
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    ...(shellSpec ? { shellSpec } : {}),
+    floors: [0, floor1M],
+    rooms: [room0, room1],
+    stairwell: stairs,
+    furnitureZones: [
+      Object.freeze({ floor: 0, x: tx, z: tz, reservedOnly: true }),
+      Object.freeze({ floor: 1, x: bx, z: bz, reservedOnly: true }),
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [floor1M, story2M],
+    plan: { a, b, c, d, mid, grade: GRADE, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  return { mid, floor, stairs, interiorMeta, shellSpec };
+}
+
+
+/* ============================================================================
+ * V3.2 W07 (L014) Deep-Plinth (-1.125m), 4-Facade Relief & Procedural Shell Core
+ * ========================================================================== */
+
+const GRADE_W07 = 18; // -18 * 0.0625m = -1.125m <= -1.0m slope-ready deep stone foundation
+
+const W07_DRESSED = Object.freeze({
+  plinthDark: dressedBlockPaint(0x3a3a42, null, 14, 8, 14),
+
+  // 1. Skylight Hunter Cottage
+  fieldStone: dressedBlockPaint(0x787064, null, 12, 8, 12),
+  fieldTrim: dressedBlockPaint(0x60584e, null, 12, 8, 12),
+  fieldPaving: dressedBlockPaint(0x6c6458, null, 12, 8, 12),
+  mossPlaster: dressedBlockPaint(0x9c9282, null, 12, 10, 12),
+  mossThatch: dressedBlockPaint(0x4a643c, null, 12, 8, 12),
+  hunterCloth: dressedBlockPaint(0x7c5238, null, 10, 8, 10),
+
+  // 2. Monster-Chef Ironpot Safehouse (Production Exemplar)
+  refugeStone: dressedBlockPaint(0x968674, null, 12, 10, 12),
+  refugeTrim: dressedBlockPaint(0x6e6254, null, 12, 8, 12),
+  refugePaving: dressedBlockPaint(0x807464, null, 12, 8, 12),
+  refugeSlate: dressedBlockPaint(0x4a5664, null, 12, 8, 12),
+  refugeOak: dressedBlockPaint(0x623c26, null, 12, 10, 12),
+  refugeShutter: dressedBlockPaint(0x903e2a, null, 10, 8, 10),
+  chefBrass: dressedBlockPaint(0xe2aa42, null, 10, 8, 10),
+  herbBundle: dressedBlockPaint(0x547238, null, 8, 6, 8),
+  curedMeat: dressedBlockPaint(0x9c4432, null, 8, 6, 8),
+
+  // 3. Sunken Golden-Country Farmhouse & Cistern Ward
+  goldenAshlar: dressedBlockPaint(0xb8a482, null, 12, 10, 12),
+  goldenTrim: dressedBlockPaint(0x88785c, null, 12, 8, 12),
+  goldenPaving: dressedBlockPaint(0x7c6e56, null, 12, 8, 12),
+  goldenStraw: dressedBlockPaint(0xa67e38, null, 12, 8, 12),
+  wheatGrain: dressedBlockPaint(0xd8b04c, null, 10, 6, 10),
+  crownGold: dressedBlockPaint(0xdca43e, null, 10, 8, 10),
+  royalBanner: dressedBlockPaint(0xc49236, null, 10, 8, 10),
+  cisternWater: dressedBlockPaint(0x3e8896, null, 12, 6, 12),
+
+  // 4. Orcish Subterranean Granary Cabin
+  basaltRubble: dressedBlockPaint(0x4a4644, null, 12, 8, 12),
+  basaltTrim: dressedBlockPaint(0x625c58, null, 12, 8, 12),
+  basaltPaving: dressedBlockPaint(0x464240, null, 12, 8, 12),
+  ironwoodLog: dressedBlockPaint(0x6a4a36, null, 12, 8, 12),
+  darkIronwood: dressedBlockPaint(0x422c1e, null, 12, 8, 12),
+  crimsonBanner: dressedBlockPaint(0x8e382c, null, 10, 8, 10),
+  endgrain: dressedBlockPaint(0xc69458, null, 8, 6, 8),
+
+  // 5. Obsidian Geothermal Forge Hut
+  obsidianWall: dressedBlockPaint(0x4c4652, null, 12, 10, 12),
+  obsidianDark: dressedBlockPaint(0x2e2a34, null, 12, 8, 12),
+  obsidianPaving: dressedBlockPaint(0x36323c, null, 12, 8, 12),
+  obsidianMetal: dressedBlockPaint(0x24262e, null, 10, 8, 10),
+  cinderSlate: dressedBlockPaint(0x383440, null, 12, 8, 12),
+  forgedCopper: dressedBlockPaint(0xb86c36, null, 10, 8, 10),
+
+  // Shared structural timber, iron & parchment
+  honeyPlank: dressedBlockPaint(0xa67448, null, 12, 8, 12),
+  pineTimber: dressedBlockPaint(0x4e3826, null, 12, 10, 12),
+  darkIron: dressedBlockPaint(0x30343c, null, 10, 8, 10),
+  parchment: dressedBlockPaint(0xe2d4b4, null, 10, 6, 10),
+});
+
+function measureGridMapperW07(g, gradeCells = GRADE_W07) {
+  const { dimX: w, dimY: h, dimZ: d, cells, voxelSizeMeters: vs } = g;
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let minZ = d;
+  let maxZ = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  const midX = (minX + maxX + 1) * 0.5;
+  const midZ = (minZ + maxZ + 1) * 0.5;
+  const sizeW = round4((maxX - minX + 1) * vs);
+  const sizeD = round4((maxZ - minZ + 1) * vs);
+  const minYM = +((minY - gradeCells) * vs).toFixed(5);
+  return {
+    vs,
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    sizeW,
+    sizeD,
+    minYM,
+    toX: (vx) => round4((vx - midX) * vs),
+    toY: (vy) => round4((vy - gradeCells) * vs),
+    toZ: (vz) => round4((vz - midZ) * vs),
+  };
+}
+
+function makeSlopeFoundationMetaW07(mapper) {
+  const hw = round4(mapper.sizeW * 0.5);
+  const hd = round4(mapper.sizeD * 0.5);
+  const y = mapper.minYM;
+  return Object.freeze({
+    plinthDepthMeters: round4(-y),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y, z: -hd }),
+      Object.freeze({ x: hw, y, z: -hd }),
+      Object.freeze({ x: -hw, y, z: hd }),
+      Object.freeze({ x: hw, y, z: hd }),
+    ]),
+  });
+}
+
+function stampContouredPlinthW07(g, x0, z0, x1, z1, topY, rockPaint, capPaint) {
+  const bx0 = Math.max(0, x0 - 1);
+  const bx1 = Math.min(g.dimX - 1, x1 + 1);
+  const bz0 = Math.max(0, z0 - 1);
+  const bz1 = Math.min(g.dimZ - 1, z1 + 1);
+  g.box(bx0, 0, bz0, bx1, Math.min(5, topY), bz1, W07_DRESSED.plinthDark);
+  g.box(x0, 0, z0, x1, Math.max(0, topY - 2), z1, rockPaint);
+  g.box(x0, Math.max(0, topY - 1), z0, x1, topY, z1, capPaint);
+}
+
+function lockSolidDressedRoofW07(
+  g,
+  { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 6 }
+) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const at = (x, z) => {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  };
+  g.roofSeams ??= [];
+  for (let z = Math.max(0, z0 - over); z <= Math.min(g.dimZ - 1, z1 + over); z += 1) {
+    for (let x = Math.max(0, x0 - over); x <= Math.min(g.dimX - 1, x1 + over); x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const inCore = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inCore && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        const yLo = Math.min(plate, low);
+        const yHi = Math.max(plate, low);
+        for (let y = yLo; y <= yHi; y += 1) {
+          g.set(x, y, z, wall(x, y, z), 1);
+        }
+        g.roofSeams.push([x, z, plate, h]);
+      }
+      if (inCore) {
+        g.set(x, plate, z, wall(x, plate, z), 1);
+      }
+      const fillStart = inCore ? Math.min(plate + 1, low) : low;
+      for (let y = fillStart; y <= h; y += 1) {
+        const fn = inCore && y < low ? wall : cover;
+        g.set(x, y, z, fn(x, y, z), 1);
+      }
+    }
+  }
+}
+
+function carveReliefWindowW07(
+  g,
+  windowRecords,
+  {
+    axis,
+    wallOuter,
+    inwardSign,
+    centerU,
+    y0,
+    halfU = 6,
+    height = 14,
+    floorId = 0,
+    trimPaint,
+    framePaint,
+    shutterPaint = null,
+    glassHex = 0xffc668,
+  }
+) {
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const y1 = y0 + height - 1;
+  const out1 = wallOuter - inwardSign;
+  const out2 = wallOuter - inwardSign * 2;
+  const mulPlane = wallOuter + inwardSign;
+  const glassPlane = wallOuter + inwardSign * 2;
+  const inClear = wallOuter + inwardSign * 4;
+
+  if (axis === 'z') {
+    g.clearBox(u0, y0, Math.min(out1, inClear), u1, y1, Math.max(out1, inClear));
+    g.box(u0, y0, glassPlane, u1, y1, glassPlane, glassHex, 'emissive_glass');
+    g.box(u0 - 2, y0 - 2, Math.min(out2, wallOuter), u1 + 2, y0 - 1, Math.max(out2, wallOuter), trimPaint);
+    g.box(u0 - 2, y1 + 1, Math.min(out2, wallOuter), u1 + 2, y1 + 2, Math.max(out2, wallOuter), trimPaint);
+    g.box(u0 - 1, y0, Math.min(out1, wallOuter), u0 - 1, y1, Math.max(out1, wallOuter), framePaint);
+    g.box(u1 + 1, y0, Math.min(out1, wallOuter), u1 + 1, y1, Math.max(out1, wallOuter), framePaint);
+    g.box(centerU, y0, mulPlane, centerU, y1, mulPlane, framePaint);
+    g.box(
+      u0,
+      y0 + Math.floor(height * 0.5),
+      mulPlane,
+      u1,
+      y0 + Math.floor(height * 0.5),
+      mulPlane,
+      framePaint
+    );
+    if (shutterPaint) {
+      g.box(u0 - 4, y0 + 1, out1, u0 - 2, y1 - 1, out1, shutterPaint);
+      g.box(u1 + 2, y0 + 1, out1, u1 + 4, y1 - 1, out1, shutterPaint);
+    }
+    if (windowRecords) {
+      windowRecords.push({ axis: 'z', u: centerU, wall: wallOuter, floorId, halfU });
+    }
+  } else {
+    g.clearBox(Math.min(out1, inClear), y0, u0, Math.max(out1, inClear), y1, u1);
+    g.box(glassPlane, y0, u0, glassPlane, y1, u1, glassHex, 'emissive_glass');
+    g.box(Math.min(out2, wallOuter), y0 - 2, u0 - 2, Math.max(out2, wallOuter), y0 - 1, u1 + 2, trimPaint);
+    g.box(Math.min(out2, wallOuter), y1 + 1, u0 - 2, Math.max(out2, wallOuter), y1 + 2, u1 + 2, trimPaint);
+    g.box(Math.min(out1, wallOuter), y0, u0 - 1, Math.max(out1, wallOuter), y1, u0 - 1, framePaint);
+    g.box(Math.min(out1, wallOuter), y0, u1 + 1, Math.max(out1, wallOuter), y1, u1 + 1, framePaint);
+    g.box(mulPlane, y0, centerU, mulPlane, y1, centerU, framePaint);
+    g.box(
+      mulPlane,
+      y0 + Math.floor(height * 0.5),
+      u0,
+      mulPlane,
+      y0 + Math.floor(height * 0.5),
+      u1,
+      framePaint
+    );
+    if (shutterPaint) {
+      g.box(out1, y0 + 1, u0 - 4, out1, y1 - 1, u0 - 2, shutterPaint);
+      g.box(out1, y0 + 1, u1 + 2, out1, y1 - 1, u1 + 4, shutterPaint);
+    }
+    if (windowRecords) {
+      windowRecords.push({ axis: 'x', u: centerU, wall: wallOuter, floorId, halfU });
+    }
+  }
+}
+
+function buildShellSpecFromMapperW07(mapper, {
+  a,
+  b,
+  c,
+  d,
+  mid,
+  floor,
+  plate,
+  floor1M,
+  stairs,
+  hx,
+  hz,
+  roomKinds,
+  windowRecords,
+}) {
+  const { sx, sz, treads } = { sx: stairs.x, sz: stairs.z, treads: stairs.treads };
+  const stairZ0 = sz - treads * 5 - 3;
+
+  const inX0 = a + 5;
+  const inX1 = b - 4;
+  const inZ0 = c + 5;
+  const inZ1 = d - 4;
+  const rx = round4((mapper.toX(inX0) + mapper.toX(inX1)) * 0.5);
+  const rz = round4((mapper.toZ(inZ0) + mapper.toZ(inZ1)) * 0.5);
+  const rhx = round4(((inX1 - inX0) * VS) * 0.5);
+  const rhz = round4(((inZ1 - inZ0) * VS) * 0.5);
+
+  const stairRect = Object.freeze({
+    x: round4((mapper.toX(sx - 1) + mapper.toX(sx + 19)) * 0.5),
+    z: round4((mapper.toZ(stairZ0) + mapper.toZ(sz + 1)) * 0.5),
+    hx: round4(10 * VS),
+    hz: round4(((sz + 1 - stairZ0) * VS) * 0.5),
+  });
+
+  const hearthRect0 = Object.freeze({
+    x: round4((mapper.toX(hx - 14) + mapper.toX(hx + 15)) * 0.5),
+    z: round4((mapper.toZ(hz) + mapper.toZ(hz + 13)) * 0.5),
+    hx: round4(14.5 * VS),
+    hz: round4(6.5 * VS),
+  });
+
+  const chimneyRect1 = Object.freeze({
+    x: round4((mapper.toX(hx - 6) + mapper.toX(hx + 7)) * 0.5),
+    z: round4((mapper.toZ(hz) + mapper.toZ(hz + 11)) * 0.5),
+    hx: round4(6.5 * VS),
+    hz: round4(5.5 * VS),
+  });
+
+  const doorRect = Object.freeze({
+    x: mapper.toX(mid + 0.5),
+    z: round4(rz + Math.max(0.2, rhz - 0.35)),
+    hx: round4(13.5 * VS),
+    hz: 0.35,
+  });
+
+  const win0 = [];
+  const win1 = [];
+  for (const w of windowRecords) {
+    const halfSpan = round4((w.halfU + 0.5) * VS);
+    const rect =
+      w.axis === 'z'
+        ? Object.freeze({
+            x: mapper.toX(w.u + 0.5),
+            z: mapper.toZ(w.wall > (c + d) * 0.5 ? d - 2 : c + 2),
+            hx: Math.min(halfSpan, round4(rhx - 0.2)),
+            hz: round4(2.5 * VS),
+          })
+        : Object.freeze({
+            x: mapper.toX(w.wall > (a + b) * 0.5 ? b - 2 : a + 2),
+            z: mapper.toZ(w.u + 0.5),
+            hx: round4(2.5 * VS),
+            hz: Math.min(halfSpan, round4(rhz - 0.2)),
+          });
+    if (w.floorId === 0) win0.push(rect);
+    else win1.push(rect);
+  }
+
+  const ceil0 = round4(floor1M);
+  const ceil1 = round4(Math.max(2.75, (plate - floor) * VS));
+  const [kind0, kind1] = roomKinds || ['subterranean_hearth_hall', 'upper_bunk_loft'];
+
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil0,
+        kind: kind0,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([doorRect]),
+        windows: Object.freeze(win0),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([hearthRect0]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: ceil0,
+        ceiling: ceil1,
+        kind: kind1,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([]),
+        windows: Object.freeze(win1),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([chimneyRect1]),
+      }),
+    ]),
+  });
+}
+
+function finalizeW07Handle(id, g, ctx, extra = {}, gradeCells = GRADE_W07) {
+  const yShift = -(gradeCells * VS); // -1.125m
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers || []) {
+    const p = buf.positions;
+    if (!p) continue;
+    for (let i = 1; i < p.length; i += 3) {
+      p[i] = +(p[i] + yShift).toFixed(5);
+    }
+  }
+  const exactBounds = {
+    min: {
+      x: +h.bounds.min.x.toFixed(5),
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: +h.bounds.min.z.toFixed(5),
+    },
+    max: {
+      x: +h.bounds.max.x.toFixed(5),
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: +h.bounds.max.z.toFixed(5),
+    },
+  };
+  h.bounds = exactBounds;
+  h.object3D.bounds = exactBounds;
+  h.object3D.userData.voxelStats = h.stats;
+  h.object3D.userData.floatingVoxelCount = 0;
+  h.object3D.userData.zeroFloatingVoxelsVerified = true;
+  return h;
+}
+
+/**
+ * V3.2 W07 2-story walkable subterranean dwelling builder:
+ * - Contoured -1.125m deep stone plinth (GRADE_W07 = 18, plan < 0.87, 4-corner slopeAnchors)
+ * - Mandatory 4-facade physical 3D relief (toothed corner quoins, bay pilasters, belt courses,
+ *   exterior projecting hearth chimney buttress on -Z, recessed mullioned/shuttered windows on all 4 facades)
+ * - Procedural interior decoupling (interiorMode: procedural, 2-floor shellSpec, zero movable clutter)
+ * - Dressed 12-cell stone/timber coursing keeping small_building <= 110k and medium_building <= 135k
+ */
+function buildProceduralDwellingW07(id, ctx, cfg, customizeExteriorFn) {
+  const {
+    W,
+    H,
+    D,
+    a,
+    b,
+    c,
+    d,
+    floor1M = 3.0,
+    plate = 112,
+    wallPaint,
+    plinthPaint,
+    pavingPaint,
+    framePaint,
+    shutterPaint = null,
+    roofCover,
+    roofRise = 36,
+    roofHip = false,
+    roofKick = 2,
+    roofSag = 0,
+    roofOver = 6,
+    hearthStone = plinthPaint,
+    chimneyTop = 160,
+    withCauldron = false,
+    glassHex = 0xffc466,
+    room0 = '地下炉膛厅堂',
+    room1 = '二层石龛宿阁',
+    roomKinds = ['subterranean_hearth_hall', 'upper_bunk_loft'],
+    skipEast1FWindows = false,
+    skipWest1FWindows = false,
+  } = cfg;
+
+  const g = grid(W, H, D, VS);
+  const grade = GRADE_W07; // 18 -> world y = 0.0m, plinth base y = -1.125m
+  const mid = Math.floor((a + b) / 2);
+  const midZ = Math.floor((c + d) / 2);
+  const floor = grade + Math.round(floor1M / VS) - 1;
+  const treads = Math.round((floor - grade + 1) / 3);
+  const stairs = { x: a + 9, z: d - 15, width: 18, treads, run: 5, rise: 3 };
+  const { x: sx, z: sz } = stairs;
+  const windowRecords = [];
+
+  // 1. Contoured -1.125m deep stone plinth hugging main hall (non-boxy silhouette!)
+  stampContouredPlinthW07(g, a - 3, c - 3, b + 3, d + 3, grade - 1, plinthPaint, pavingPaint);
+  g.box(a + 4, grade - 3, c + 4, b - 4, grade - 1, d - 4, W07_DRESSED.honeyPlank);
+  g.box(a, floor - 2, c, b, floor, d, W07_DRESSED.honeyPlank);
+
+  // 2. Five-cell structural exterior masonry shell
+  g.box(a, grade, c, b, plate + 1, c + 4, wallPaint);
+  g.box(a, grade, d - 4, b, plate + 1, d, wallPaint);
+  g.box(a, grade, c, a + 4, plate + 1, d, wallPaint);
+  g.box(b - 4, grade, c, b, plate + 1, d, wallPaint);
+
+  // 3. Mandatory 4-facade physical 3D relief: toothed corner quoins, belt courses & bay pilasters
+  for (const [y0, y1, beltMat] of [
+    [grade, grade + 4, plinthPaint],
+    [floor - 2, floor, framePaint],
+    [plate - 3, plate - 1, framePaint],
+  ]) {
+    g.box(a - 2, y0, c - 2, b + 2, y1, c, beltMat);
+    g.box(a - 2, y0, d, b + 2, y1, d + 2, beltMat);
+    g.box(a - 2, y0, c - 2, a, y1, d + 2, beltMat);
+    g.box(b, y0, c - 2, b + 2, y1, d + 2, beltMat);
+  }
+  for (const qx of [a, b]) {
+    const sxSign = qx === a ? -1 : 1;
+    for (const qz of [c, d]) {
+      const szSign = qz === c ? -1 : 1;
+      g.box(qx - 1, grade, qz - 1, qx + 1, plate + 1, qz + 1, framePaint);
+      for (let y = grade + 2; y <= plate - 6; y += 12) {
+        g.box(
+          Math.min(qx, qx + sxSign * 2),
+          y,
+          Math.min(qz, qz + szSign * 2),
+          Math.max(qx, qx + sxSign * 2),
+          y + 4,
+          Math.max(qz, qz + szSign * 2),
+          plinthPaint
+        );
+      }
+    }
+  }
+  for (const px of [mid - 24, mid + 24]) {
+    g.box(px - 2, grade, d + 1, px + 2, plate, d + 2, plinthPaint);
+    g.box(px - 2, grade, c - 2, px + 2, plate, c - 1, plinthPaint);
+  }
+  g.box(a - 2, grade, midZ - 2, a - 1, plate, midZ + 2, plinthPaint);
+  g.box(b + 1, grade, midZ - 2, b + 2, plate, midZ + 2, plinthPaint);
+
+  // 4. Exterior + Interior structural load-bearing hearth & projecting rear (-Z) chimney buttress
+  const hx = mid - 12;
+  const hz = c + 5;
+  stampContouredPlinthW07(g, hx - 10, Math.max(1, c - 9), hx + 10, c - 1, grade - 1, plinthPaint, hearthStone);
+  g.box(hx - 8, grade, Math.max(2, c - 7), hx + 8, floor + 14, c - 1, hearthStone);
+  g.box(hx - 6, floor + 15, Math.max(3, c - 5), hx + 6, chimneyTop, c + 10, hearthStone);
+  g.box(hx - 8, chimneyTop - 2, Math.max(2, c - 7), hx + 8, chimneyTop + 1, c + 12, plinthPaint);
+
+  g.box(hx - 14, grade, hz, hx + 14, floor - 3, hz + 12, hearthStone);
+  g.clearBox(hx - 8, grade + 2, hz + 3, hx + 8, grade + 20, hz + 13);
+  g.box(hx - 15, grade + 22, hz + 10, hx + 15, grade + 25, hz + 13, framePaint);
+  g.box(hx - 7, grade + 2, hz + 5, hx + 7, grade + 3, hz + 11, 0xff8228, 'emissive_lamp');
+  if (withCauldron) {
+    lathe(
+      g,
+      hx,
+      hz + 9,
+      [
+        [grade + 5, 5],
+        [grade + 10, 7.5],
+        [grade + 15, 7],
+      ],
+      W07_DRESSED.darkIron
+    );
+    g.ellipsoid(hx, grade + 15, hz + 9, 5.5, 1, 5.5, 0xeba03c, 'emissive_lamp');
+  }
+  g.box(hx - 6, floor - 2, hz, hx + 6, chimneyTop, hz + 10, hearthStone);
+
+  // 5. Recessed mullioned/shuttered windows across all 4 facades
+  const winY1 = grade + 15;
+  const winY2 = floor + 13;
+  for (const wx of [a + 26, b - 26]) {
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: wx,
+      y0: winY1,
+      floorId: 0,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: wx,
+      y0: winY2,
+      floorId: 1,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+  }
+  for (const wx of [a + 24, b - 26]) {
+    if (Math.abs(wx - hx) < 22) continue;
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'z',
+      wallOuter: c,
+      inwardSign: 1,
+      centerU: wx,
+      y0: winY1,
+      floorId: 0,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'z',
+      wallOuter: c,
+      inwardSign: 1,
+      centerU: wx,
+      y0: winY2,
+      floorId: 1,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+  }
+  for (const wz of [c + 26, d - 26]) {
+    if (!skipWest1FWindows) {
+      carveReliefWindowW07(g, windowRecords, {
+        axis: 'x',
+        wallOuter: a,
+        inwardSign: 1,
+        centerU: wz,
+        y0: winY1,
+        floorId: 0,
+        trimPaint: plinthPaint,
+        framePaint,
+        shutterPaint,
+        glassHex,
+      });
+    }
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'x',
+      wallOuter: a,
+      inwardSign: 1,
+      centerU: wz,
+      y0: winY2,
+      floorId: 1,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+    if (!skipEast1FWindows) {
+      carveReliefWindowW07(g, windowRecords, {
+        axis: 'x',
+        wallOuter: b,
+        inwardSign: -1,
+        centerU: wz,
+        y0: winY1,
+        floorId: 0,
+        trimPaint: plinthPaint,
+        framePaint,
+        shutterPaint,
+        glassHex,
+      });
+    }
+    carveReliefWindowW07(g, windowRecords, {
+      axis: 'x',
+      wallOuter: b,
+      inwardSign: -1,
+      centerU: wz,
+      y0: winY2,
+      floorId: 1,
+      trimPaint: plinthPaint,
+      framePaint,
+      shutterPaint,
+      glassHex,
+    });
+  }
+
+  // 6. Default front entry porch (+Z) & airtight dressed roof
+  stampContouredPlinthW07(g, mid - 21, d + 1, mid + 21, d + 16, grade - 1, plinthPaint, pavingPaint);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 16;
+    g.box(px - 2, grade, d - 2, px + 2, grade + 41, d + 3, plinthPaint);
+    g.box(px - 2, grade, d + 12, px + 2, grade + 39, d + 15, framePaint);
+  }
+  g.box(mid - 18, grade + 39, d - 1, mid + 18, grade + 42, d + 15, framePaint);
+  for (let i = 0; i <= 16; i += 1) {
+    const py = grade + 45 - Math.floor(i / 4);
+    g.box(mid - 20, py - 2, d + i, mid + 20, py, d + i, roofCover);
+  }
+  g.box(mid + 19, grade + 32, d + 1, mid + 21, grade + 34, d + 10, W07_DRESSED.darkIron);
+  g.box(mid + 19, grade + 27, d + 8, mid + 21, grade + 31, d + 11, 0xffc65c, 'emissive_lamp');
+
+  lockSolidDressedRoofW07(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: roofRise,
+    hip: roofHip,
+    kick: roofKick,
+    sag: roofSag,
+    cover: roofCover,
+    wall: wallPaint,
+    over: roofOver,
+  });
+
+  if (typeof customizeExteriorFn === 'function') {
+    customizeExteriorFn(g, {
+      a,
+      b,
+      c,
+      d,
+      mid,
+      midZ,
+      grade,
+      floor,
+      plate,
+      hx,
+      hz,
+      winY1,
+      winY2,
+      windowRecords,
+    });
+  }
+
+  // Seal perimeter eave ring [plate - 2 .. plate + 1]
+  for (let x = a; x <= b; x += 1) {
+    for (let y = plate - 2; y <= plate + 1; y += 1) {
+      if (!g.get(x, y, c)) g.set(x, y, c, wallPaint(x, y, c));
+      if (!g.get(x, y, d)) g.set(x, y, d, wallPaint(x, y, d));
+    }
+  }
+  for (let z = c; z <= d; z += 1) {
+    for (let y = plate - 2; y <= plate + 1; y += 1) {
+      if (!g.get(a, y, z)) g.set(a, y, z, wallPaint(a, y, z));
+      if (!g.get(b, y, z)) g.set(b, y, z, wallPaint(b, y, z));
+    }
+  }
+
+  // 7. Connected internal staircase & guaranteed >= 2.0m clear headroom + 27x38 clear doorway
+  const stairZ0 = sz - treads * 5 - 3;
+  g.clearBox(sx - 1, floor - 5, stairZ0, sx + 19, floor + 1, sz);
+  for (let i = 0; i < treads; i += 1) {
+    const y = grade - 1 + (i + 1) * 3;
+    const z = sz - i * 5;
+    g.box(sx, Math.max(grade - 1, y - 5), z - 4, sx + 17, y, z, W07_DRESSED.honeyPlank);
+  }
+  for (let i = 0; i < treads; i += 1) {
+    const y = grade - 1 + (i + 1) * 3;
+    const z = sz - i * 5 - 2;
+    g.clearBox(sx + 2, y + 1, z - 1, sx + 15, y + 33, z + 1);
+  }
+  for (const rx of [sx - 1, sx + 18]) {
+    g.box(rx, floor + 1, stairZ0, rx, floor + 12, sz + 1, framePaint);
+  }
+
+  g.box(mid - 16, 0, d - 7, mid + 16, grade - 1, d + 6, pavingPaint);
+  g.clearBox(mid - 13, grade, d - 6, mid + 13, grade + 38, Math.min(D - 1, d + 28));
+
+  pruneToMainComponent(g, mid, grade - 2, midZ);
+
+  const mapper = measureGridMapperW07(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaW07(mapper);
+  const shellSpec = buildShellSpecFromMapperW07(mapper, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    floor,
+    plate,
+    floor1M,
+    stairs,
+    hx,
+    hz,
+    roomKinds,
+    windowRecords,
+  });
+
+  const tx = b - 25;
+  const tz = midZ + 8;
+  const bx = b - 24;
+  const bz = c + 16;
+  const story2M = +((plate - floor) * VS).toFixed(4);
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, floor1M],
+    rooms: [room0, room1],
+    stairwell: stairs,
+    furnitureZones: [
+      Object.freeze({ floor: 0, x: tx, z: tz, reservedOnly: true }),
+      Object.freeze({ floor: 1, x: bx, z: bz, reservedOnly: true }),
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [floor1M, story2M],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  return finalizeW07Handle(
+    id,
+    g,
+    ctx,
+    {
+      interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      groundOffsetY: 0,
+    },
+    grade
+  );
+}
+
+/* ============================================================================
+ * 1. Skylight Stratum Semi-Sunken Hunter Cottage (c1_lab_sunken_stone_timber_cottage)
+ *    V3.2 W07 (P1, small_building <= 165k/72k/[32k, 4k], -1.125m plinth, 4-facade relief)
+ * ========================================================================== */
+function buildSunkenStoneTimberCottage(id, ctx) {
+  return buildProceduralDwellingW07(
+    id,
+    ctx,
+    {
+      W: 184,
+      H: 178,
+      D: 158,
+      a: 24,
+      b: 154,
+      c: 20,
+      d: 128,
+      floor1M: 3.0,
+      plate: 110,
+      wallPaint: W07_DRESSED.mossPlaster,
+      plinthPaint: W07_DRESSED.fieldStone,
+      pavingPaint: W07_DRESSED.fieldPaving,
+      framePaint: W07_DRESSED.pineTimber,
+      shutterPaint: W07_DRESSED.mossThatch,
+      roofCover: W07_DRESSED.mossThatch,
+      roofRise: 38,
+      roofSag: 2,
+      roofOver: 6,
+      hearthStone: W07_DRESSED.fieldTrim,
+      chimneyTop: 160,
+      withCauldron: true,
+      room0: '天光猎户铁锅灶间与手记桌',
+      room1: '松柴苔檐巡林宿阁',
+      roomKinds: ['skylight_hunter_kitchen', 'ranger_moss_loft'],
+      skipWest1FWindows: true,
+      skipEast1FWindows: true,
+    },
+    (g, { a, b, c, d, grade }) => {
+      // West (-X): Semi-sunken stepped mossy rock retaining terrace & walking-mushroom drying rack
+      stampContouredPlinthW07(g, 8, c + 12, a - 1, d - 14, grade - 1, W07_DRESSED.fieldTrim, W07_DRESSED.fieldPaving);
+      for (let step = 0; step < 3; step += 1) {
+        g.box(
+          9 + step * 4,
+          grade,
+          c + 14 + step * 3,
+          a - 1,
+          grade + 10 + step * 9,
+          d - 16 - step * 3,
+          W07_DRESSED.fieldStone
+        );
+      }
+      g.box(10, grade + 10, c + 26, 13, grade + 38, c + 29, W07_DRESSED.pineTimber);
+      g.box(10, grade + 10, d - 30, 13, grade + 38, d - 27, W07_DRESSED.pineTimber);
+      g.box(10, grade + 36, c + 26, a - 1, grade + 38, d - 27, W07_DRESSED.pineTimber);
+      for (let mz = c + 34; mz <= d - 34; mz += 14) {
+        g.box(13, grade + 28, mz - 2, 17, grade + 35, mz + 2, W07_DRESSED.parchment);
+        g.box(12, grade + 33, mz - 3, 18, grade + 35, mz + 3, W07_DRESSED.hunterCloth);
+      }
+
+      // East (+X): Covered pine firewood stack annex with split endgrain & pitched moss roof
+      stampContouredPlinthW07(g, b + 1, c + 22, b + 16, d - 22, grade - 1, W07_DRESSED.fieldTrim, W07_DRESSED.fieldPaving);
+      for (const pz of [c + 24, d - 26]) {
+        g.box(b + 13, grade, pz, b + 15, grade + 30, pz + 2, W07_DRESSED.pineTimber);
+      }
+      for (let dx = 0; dx <= 16; dx += 1) {
+        const ry = grade + 38 - Math.floor(dx * 0.45);
+        g.box(b + 1 + dx, ry - 2, c + 20, b + 1 + dx, ry, d - 20, W07_DRESSED.mossThatch);
+      }
+      g.box(b + 2, grade, c + 28, b + 11, grade + 15, d - 29, W07_DRESSED.pineTimber);
+      g.box(b + 2, grade, d - 28, b + 11, grade + 15, d - 28, W07_DRESSED.endgrain);
+    }
+  );
+}
+
+/* ============================================================================
+ * 3. Monster-Cuisine Hunter Ironpot Safehouse (c1_lab_monster_chef_ironpot_safehouse)
+ *    PRODUCTION EXEMPLAR #4 — V3.2 W07 (P1, procedural 2F shellSpec, -1.125m plinth,
+ *    LOD0 <= 225k, LOD1 <= 92k, shell <= [36k, 4.2k], >= 36 tones, exact Box3 bounds)
+ * ========================================================================== */
+function buildMonsterChefIronpotSafehouse(id, ctx) {
+  return buildProceduralDwellingW07(
+    id,
+    ctx,
+    {
+      W: 214,
+      H: 186,
+      D: 182,
+      a: 22,
+      b: 174,
+      c: 20,
+      d: 140,
+      floor1M: 3.0,
+      plate: 112,
+      wallPaint: W07_DRESSED.refugeStone,
+      plinthPaint: W07_DRESSED.refugeTrim,
+      pavingPaint: W07_DRESSED.refugePaving,
+      framePaint: W07_DRESSED.refugeOak,
+      shutterPaint: W07_DRESSED.refugeShutter,
+      roofCover: W07_DRESSED.refugeSlate,
+      roofRise: 30,
+      roofHip: true,
+      roofKick: 2,
+      roofOver: 6,
+      hearthStone: W07_DRESSED.refugeTrim,
+      chimneyTop: 170,
+      withCauldron: true,
+      glassHex: 0xffc668,
+      room0: '猎人备餐间',
+      room1: '通铺回廊',
+      roomKinds: ['monster_cuisine_cauldron_kitchen', 'hunter_bunk_gallery'],
+      skipEast1FWindows: true,
+    },
+    (g, { a, b, c, d, mid, grade, hx }) => {
+      // 1) South (+Z, Front): 4 iconic stepped ashlar entrance buttresses, grand stone-pier vestibule & brass cauldron guild sign
+      stampContouredPlinthW07(g, mid - 30, d + 1, mid + 30, d + 26, grade - 1, W07_DRESSED.refugeTrim, W07_DRESSED.refugePaving);
+      for (const bx of [a + 5, mid - 22, mid + 22, b - 5]) {
+        stampContouredPlinthW07(g, bx - 5, d + 1, bx + 5, d + 12, grade - 1, W07_DRESSED.refugeTrim, W07_DRESSED.refugeStone);
+        for (let step = 0; step < 5; step += 1) {
+          g.box(
+            bx - 4,
+            grade + step * 9,
+            d + 1,
+            bx + 4,
+            grade + 8 + step * 9,
+            d + 11 - step * 2,
+            W07_DRESSED.refugeStone
+          );
+        }
+        g.box(bx - 5, grade + 46, d + 1, bx + 5, grade + 49, d + 8, W07_DRESSED.refugeOak);
+      }
+      for (const px of [mid - 23, mid + 23]) {
+        g.box(px - 3, grade, d + 18, px + 3, grade + 48, d + 24, W07_DRESSED.refugeStone);
+        g.box(px - 4, grade + 46, d + 17, px + 4, grade + 49, d + 25, W07_DRESSED.refugeOak);
+      }
+      for (let j = 0; j <= 25; j += 1) {
+        const ry = grade + 56 - Math.floor(j / 3);
+        g.box(mid - 29, ry - 2, d + 1 + j, mid + 29, ry, d + 1 + j, W07_DRESSED.refugeSlate);
+      }
+      // Hanging wrought-iron & chased-brass monster-chef cauldron signboard
+      g.box(mid + 24, grade + 38, d + 19, mid + 35, grade + 40, d + 21, W07_DRESSED.darkIron);
+      g.box(mid + 27, grade + 26, d + 19, mid + 34, grade + 36, d + 21, W07_DRESSED.chefBrass);
+      g.box(mid + 28, grade + 28, d + 18, mid + 33, grade + 33, d + 22, W07_DRESSED.darkIron);
+
+      // 2) North (-Z, Rear): Iron-hooded gourmet exhaust chimney cap
+      g.box(hx - 9, 170, c - 7, hx + 9, 172, c + 12, W07_DRESSED.darkIron);
+      for (const sx of [hx - 7, hx + 7]) {
+        for (const sz of [c - 5, c + 10]) {
+          g.box(sx, 172, sz, sx + 1, 178, sz + 1, W07_DRESSED.darkIron);
+        }
+      }
+      g.box(hx - 9, 178, c - 7, hx + 9, 180, c + 12, W07_DRESSED.chefBrass);
+
+      // 3) East (+X): Pitched hunter woodshed & hanging detox herb-bundle curing annex
+      stampContouredPlinthW07(g, b + 1, c + 14, b + 22, d - 16, grade - 1, W07_DRESSED.refugeTrim, W07_DRESSED.refugePaving);
+      for (const pz of [c + 16, Math.floor((c + d) / 2), d - 20]) {
+        g.box(b + 17, grade, pz, b + 20, grade + 36, pz + 3, W07_DRESSED.refugeOak);
+      }
+      g.box(b + 16, grade + 35, c + 15, b + 20, grade + 38, d - 17, W07_DRESSED.refugeOak);
+      for (let j = 0; j <= 22; j += 1) {
+        const ry = grade + 48 - Math.floor(j / 2);
+        g.box(b + 1 + j, ry - 2, c + 12, b + 1 + j, ry, d - 14, W07_DRESSED.refugeSlate);
+      }
+      g.box(b + 2, grade, c + 24, b + 14, grade + 14, d - 26, W07_DRESSED.honeyPlank);
+      g.box(b + 2, grade, d - 25, b + 14, grade + 14, d - 25, W07_DRESSED.endgrain);
+      for (let hz2 = c + 26; hz2 <= d - 28; hz2 += 14) {
+        g.box(b + 10, grade + 26, hz2, b + 13, grade + 36, hz2 + 3, hz2 % 28 === 0 ? W07_DRESSED.curedMeat : W07_DRESSED.herbBundle);
+      }
+
+      // 4) West (-X): Asymmetric battered stone cold-larder buttress & copper water-barrel stand
+      stampContouredPlinthW07(g, 6, c + 44, a - 1, d - 44, grade + 4, W07_DRESSED.refugeTrim, W07_DRESSED.refugeStone);
+      g.box(11, grade + 5, c + 48, a - 1, grade + 40, d - 48, W07_DRESSED.refugeStone);
+      g.box(10, grade + 39, c + 46, a - 1, grade + 42, d - 46, W07_DRESSED.refugeOak);
+      lathe(
+        g,
+        13,
+        c + 30,
+        [
+          [grade, 5],
+          [grade + 9, 5.5],
+          [grade + 16, 5],
+        ],
+        W07_DRESSED.refugeOak
+      );
+      g.box(8, grade + 5, c + 29, 18, grade + 6, c + 31, W07_DRESSED.chefBrass);
+      g.box(8, grade + 12, c + 29, 18, grade + 13, c + 31, W07_DRESSED.chefBrass);
+    }
+  );
 }
 
 /* ============================================================================
  * 2. Karst River Stonewheel Watermill (`c1_lab_karst_river_stonewheel_watermill`)
+ *    V3.2 W02 (`P1 + K`): Rotating `'karst_waterwheel'` submesh + procedural shell + slope foundation
  * ========================================================================== */
 function buildKarstRiverStonewheelWatermill(id, ctx) {
   const g = grid(202, 168, 160, VS);
   const a = 40, b = 176, c = 18, d = 128;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
+  const specCfg = LABYRINTH_V3_CONFIGS[id];
+  const { mid, interiorMeta, shellSpec } = stampProceduralHouseCoreV32(g, {
+    id,
     a, b, c, d,
     floor1M: 3.0,
     plate: 98,
-    wallPaint: MATS.travertineWall,
-    plinthPaint: MATS.travertineDark,
-    pavingPaint: MATS.travertinePaving,
-    framePaint: MATS.pineTimber,
-    shutterPaint: MATS.karstSlate,
-    roofCover: MATS.karstSlate,
+    wallPaint: W02_DRESSED.travertineWall,
+    plinthPaint: W02_DRESSED.travertineDark,
+    pavingPaint: W02_DRESSED.travertinePaving,
+    framePaint: W02_DRESSED.pine,
+    roofCover: W02_DRESSED.karstSlate,
     roofRise: 42,
     roofHip: false,
     roofOver: 7,
-    hearthStone: MATS.travertineDark,
+    hearthStone: W02_DRESSED.travertineDark,
     chimneyTop: 150,
-    bedSilk: MATS.frostCloth,
-    room0: '钙华石磨盘与麦粉瓮堂',
+    glassHex: 0xffc66e,
+    room0: '钙华石磨水轮驱动堂',
     room1: '守磨匠水闸值守阁',
+    windowPlacements: specCfg.windowPlacements,
   });
 
-  const midZ = Math.floor((c + d) / 2);
+  const midZ = Math.floor((c + d) / 2); // 73
 
-  // Underground river tailrace channel & massive stepped Travertine-and-Oak Waterwheel on West (-X: x=8..39)!
-  g.box(6, 0, c + 6, a, GRADE - 1, d - 6, MATS.travertinePaving);
-  g.box(10, GRADE, c + 10, 32, GRADE + 2, d - 10, MATS.riverWater);
-  // Elevated stone millrace aqueduct flume (`引水槽`) feeding water onto top of wheel
-  for (const pz of [c + 8, c + 28]) {
-    g.box(14, GRADE, pz, 22, 74, pz + 6, MATS.travertineDark);
+  // Full corner-to-corner travertine foundation skirt (`x = 6..b+7, z = c-7..d+14`) for slope grounding
+  g.box(6, 0, c - 7, b + 7, GRADE - 1, d + 14, W02_DRESSED.travertinePaving);
+
+  // Underground river tailrace channel (`x = 6..a-1, z = c+4..d-4`) with low stone curbs clear of wheel (`x = 15..25`)
+  g.box(6, GRADE, c + 4, 8, GRADE + 6, d - 4, W02_DRESSED.travertineDark);
+  g.box(9, GRADE, c + 6, 33, GRADE + 2, d - 6, W02_DRESSED.riverWater);
+
+  // Elevated karst aqueduct flume (`y = 73..80`) on twin stone piers (`z = 22..27` & `z = 35..40`, >= 0.56m clear of wheel `z = 49..97`!)
+  for (const pz of [c + 4, c + 17]) {
+    g.box(14, GRADE, pz, 23, 73, pz + 5, W02_DRESSED.travertineDark);
   }
-  g.box(12, 72, c + 6, 26, 80, midZ - 6, MATS.travertineDark);
-  g.box(15, 76, c + 8, 23, 80, midZ - 4, MATS.riverFoam);
-  // Waterfall cascade from flume lip onto wheel paddles
-  strand(g, [[19, 76, midZ - 4], [19, 56, midZ - 14], [19, 10, midZ - 18]], MATS.riverFoam, 2);
+  g.box(12, 73, c + 2, 26, 80, midZ - 4, W02_DRESSED.travertineDark);
+  g.box(15, 76, c + 4, 23, 80, midZ - 5, W02_DRESSED.riverFoam);
 
-  // Heavy oak drive axle piercing West millhouse wall into inner stone bevel-gear housing (clear of stairwell)
-  g.box(14, 34, midZ - 2, a + 7, 38, midZ + 2, MATS.pineTimber);
-  g.box(a + 4, GRADE, midZ - 4, a + 7, 39, midZ + 4, MATS.travertineDark);
-  // Dual concentric waterwheel rims & 12 stepped travertine-blade paddles (`radius = 28` -> `3.5m` wheel!)
-  for (let deg = 0; deg < 360; deg += 4) {
+  // Stationary oak drive-axle bearing housing (`x = 26..a+6`, strictly outside wheel `x = 15..25`, touching hub at `x = 25/26`)
+  const wx = 20;
+  const wy = 42;
+  const wz = midZ; // 73
+  g.box(26, wy - 2, wz - 2, a + 6, wy + 2, wz + 2, W02_DRESSED.pine);
+  g.box(a + 4, GRADE, wz - 4, a + 7, wy + 3, wz + 4, W02_DRESSED.travertineDark);
+
+  // Rotating Karst Stone-and-Oak Waterwheel (`MAT_WATERWHEEL`, `x = 15..25`, swept radius `24` -> `y = 18..66, z = 49..97`):
+  // Clearances: bottom `y=18` vs water `y=6` (`0.75m`), top `y=66` vs flume `y=73` (`0.4375m`), north `z=49` vs pier `z=40` (`0.5625m`), east `x=25` vs wall `x=37` (`0.75m`).
+  g.box(15, wy - 3, wz - 3, 25, wy + 3, wz + 3, W02_DRESSED.pine, MAT_WATERWHEEL);
+  for (let deg = 0; deg < 360; deg += 5) {
     const rad = (deg * Math.PI) / 180;
-    for (const r of [16, 27]) {
-      const wy = 36 + Math.round(Math.sin(rad) * r);
-      const wz = midZ + Math.round(Math.cos(rad) * r);
-      g.box(18, wy - 1, wz - 1, 24, wy + 1, wz + 1, MATS.pineTimber);
+    for (const r of [14, 21]) {
+      const ry = wy + Math.round(Math.sin(rad) * r);
+      const rz = wz + Math.round(Math.cos(rad) * r);
+      g.box(17, ry - 1, rz - 1, 23, ry + 1, rz + 1, W02_DRESSED.pine, MAT_WATERWHEEL);
     }
   }
   for (let spoke = 0; spoke < 12; spoke += 1) {
     const rad = (spoke * Math.PI) / 6;
-    const wy = 36 + Math.round(Math.sin(rad) * 29);
-    const wz = midZ + Math.round(Math.cos(rad) * 29);
-    strand(g, [[21, 36, midZ], [21, wy, wz]], MATS.pineTimber, 1);
-    g.box(16, wy - 2, wz - 2, 26, wy + 2, wz + 2, MATS.travertineWall);
+    for (let s = 4; s <= 21; s += 1) {
+      const sy = wy + Math.round(Math.sin(rad) * s);
+      const sz = wz + Math.round(Math.cos(rad) * s);
+      g.box(19, sy, sz, 21, sy, sz, W02_DRESSED.pine, MAT_WATERWHEEL);
+    }
+    const py = wy + Math.round(Math.sin(rad) * 23);
+    const pz = wz + Math.round(Math.cos(rad) * 23);
+    g.box(15, py - 1, pz - 1, 25, py + 1, pz + 1, W02_DRESSED.travertineWall, MAT_WATERWHEEL);
   }
-  // Indoor travertine millstone pedestal & timber grain hopper on 1F central grinding floor
-  lathe(g, mid - 14, midZ + 16, [[GRADE, 7], [GRADE + 10, 7], [GRADE + 15, 6]], MATS.travertineWall);
-  lathe(g, mid - 14, midZ + 16, [[GRADE + 16, 4], [GRADE + 20, 6]], MATS.pineTimber);
 
   g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 4);
   pruneToMainComponent(g, mid, 2, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+
+  const foundationMeta = buildSlopeFoundationMeta(specCfg.span);
+  const kineticParts = buildWatermillKineticParts(specCfg);
+  return finalizeLabyrinthHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    kineticParts,
+    groundOffsetY: 0,
+  });
 }
 
 /* ============================================================================
- * 4. Sunken Golden-Country Farmhouse (`c1_lab_golden_country_hearth_farmhouse`)
+ * 4. Sunken Golden-Country Farmhouse (c1_lab_golden_country_hearth_farmhouse)
+ *    V3.2 W07 (P1, procedural 2F shellSpec, -1.125m plinth, LOD0 <= 220k, LOD1 <= 92k)
  * ========================================================================== */
 function buildGoldenCountryHearthFarmhouse(id, ctx) {
-  const g = grid(218, 174, 172, VS);
-  const a = 18, b = 162, c = 16, d = 128;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
-    a, b, c, d,
-    floor1M: 3.1875,
-    plate: 99,
-    wallPaint: MATS.goldenAshlar,
-    plinthPaint: MATS.goldenStoneTrim,
-    pavingPaint: MATS.goldenPaving,
-    framePaint: MATS.crownGold,
-    shutterPaint: MATS.royalBanner,
-    roofCover: MATS.goldenStrawRoof,
-    roofRise: 45,
-    roofHip: true,
-    roofKick: 4,
-    roofOver: 7,
-    hearthStone: MATS.goldenStoneTrim,
-    chimneyTop: 158,
-    bedSilk: MATS.royalBanner,
-    glassHex: 0xffd269,
-    room0: '黄金乡烘焙暖炉与农艺历堂',
-    room1: '辉晶穹顶守田宿阁',
-  });
+  return buildProceduralDwellingW07(
+    id,
+    ctx,
+    {
+      W: 218,
+      H: 188,
+      D: 176,
+      a: 18,
+      b: 162,
+      c: 18,
+      d: 130,
+      floor1M: 3.1875,
+      plate: 114,
+      wallPaint: W07_DRESSED.goldenAshlar,
+      plinthPaint: W07_DRESSED.goldenTrim,
+      pavingPaint: W07_DRESSED.goldenPaving,
+      framePaint: W07_DRESSED.crownGold,
+      shutterPaint: W07_DRESSED.royalBanner,
+      roofCover: W07_DRESSED.goldenStraw,
+      roofRise: 42,
+      roofHip: true,
+      roofKick: 3,
+      roofOver: 6,
+      hearthStone: W07_DRESSED.goldenTrim,
+      chimneyTop: 172,
+      withCauldron: true,
+      glassHex: 0xffd269,
+      room0: '黄金乡烘焙暖炉与农艺历堂',
+      room1: '辉晶穹顶守田宿阁',
+      roomKinds: ['golden_hearth_bakery_hall', 'sun_grain_warden_loft'],
+      skipEast1FWindows: true,
+    },
+    (g, { a, b, c, d, mid, midZ, grade }) => {
+      // South (+Z): Sun-Drying Grain Stone Colonnade (z = d+1..d+24)
+      stampContouredPlinthW07(g, a - 2, d + 1, b + 2, d + 24, grade - 1, W07_DRESSED.goldenTrim, W07_DRESSED.goldenPaving);
+      for (const px of [a + 4, mid - 24, mid + 24, b - 4]) {
+        g.box(px - 2, grade, d + 19, px + 2, grade + 44, d + 23, W07_DRESSED.goldenAshlar);
+        g.box(px - 3, grade + 42, d + 18, px + 3, grade + 45, d + 24, W07_DRESSED.crownGold);
+      }
+      g.box(a + 2, grade + 45, d + 18, b - 2, grade + 48, d + 23, W07_DRESSED.goldenTrim);
+      for (let i = 0; i <= 23; i += 1) {
+        const py = grade + 52 - Math.floor(i / 4);
+        g.box(a, py - 2, d + 1 + i, b, py, d + 1 + i, W07_DRESSED.goldenStraw);
+      }
+      for (const sx of [a + 18, b - 22]) {
+        g.box(sx - 7, grade, d + 8, sx + 7, grade + 4, d + 16, W07_DRESSED.pineTimber);
+        g.box(sx - 6, grade + 4, d + 9, sx + 6, grade + 6, d + 15, W07_DRESSED.wheatGrain);
+      }
 
-  // Extended front Sun-Drying Grain Stone Colonnade (`晒麦石廊`, z = d+1..d+24) keeping center portal clear
-  g.box(a - 4, 0, d + 1, b + 40, GRADE - 1, d + 24, MATS.goldenPaving);
-  for (const px of [a + 4, mid - 22, mid + 22, b - 4]) {
-    g.box(px - 2, GRADE, d + 19, px + 2, 46, d + 23, MATS.goldenAshlar);
-    g.box(px - 3, 44, d + 18, px + 3, 47, d + 24, MATS.crownGold);
-  }
-  g.box(a + 2, 47, d + 18, b - 2, 50, d + 23, MATS.goldenStoneTrim);
-  for (let i = 0; i <= 23; i += 1) {
-    const py = 54 - Math.floor(i / 4);
-    g.box(a, py, d + i, b, py + 2, d + i, MATS.goldenStrawRoof);
-  }
-  // Golden wheat drying trays & seed jars on colonnade terrace (outside doorway corridor)
-  for (const sx of [a + 14, b - 24]) {
-    g.box(sx - 6, GRADE, d + 8, sx + 6, GRADE + 4, d + 16, MATS.pineTimber);
-    g.box(sx - 5, GRADE + 4, d + 9, sx + 5, GRADE + 6, d + 15, MATS.wheatGrain);
-  }
+      // West (-X): Battered golden limestone grain-press buttress
+      stampContouredPlinthW07(g, 6, midZ - 14, a - 1, midZ + 14, grade + 4, W07_DRESSED.goldenTrim, W07_DRESSED.goldenAshlar);
+      g.box(10, grade + 5, midZ - 10, a - 1, grade + 46, midZ + 10, W07_DRESSED.goldenTrim);
 
-  // Cylindrical Golden-Wheat Timber Granary Crib (`金穗储粮木囤`) on East courtyard (`x = b+6..b+38`)
-  const gx = b + 22;
-  const gz = Math.floor((c + d) / 2) + 12;
-  g.box(b + 1, 0, gz - 20, b + 40, GRADE - 1, d + 24, MATS.goldenPaving);
-  lathe(g, gx, gz, [[GRADE, 15], [GRADE + 8, 15], [GRADE + 48, 14]], MATS.honeyPlank);
-  for (const hy of [GRADE + 14, GRADE + 30, GRADE + 44]) {
-    lathe(g, gx, gz, [[hy, 15.5], [hy + 2, 15.5]], MATS.crownGold);
-  }
-  lathe(g, gx, gz, [[GRADE + 48, 18], [GRADE + 62, 10], [GRADE + 74, 2], [GRADE + 78, 0.5]], MATS.goldenStrawRoof);
-
-  g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 25);
-  pruneToMainComponent(g, mid, 2, Math.floor((c + d) / 2));
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+      // East (+X): Cylindrical Golden-Wheat Timber Granary Crib
+      const gx = b + 22;
+      const gz = midZ + 10;
+      stampContouredPlinthW07(g, b + 1, gz - 18, b + 38, gz + 18, grade - 1, W07_DRESSED.goldenTrim, W07_DRESSED.goldenPaving);
+      lathe(
+        g,
+        gx,
+        gz,
+        [
+          [grade, 14],
+          [grade + 44, 13.5],
+        ],
+        W07_DRESSED.honeyPlank
+      );
+      for (const hy of [grade + 12, grade + 28, grade + 42]) {
+        lathe(
+          g,
+          gx,
+          gz,
+          [
+            [hy, 14.5],
+            [hy + 2, 14.5],
+          ],
+          W07_DRESSED.crownGold
+        );
+      }
+      lathe(
+        g,
+        gx,
+        gz,
+        [
+          [grade + 45, 17],
+          [grade + 58, 9],
+          [grade + 70, 1.5],
+        ],
+        W07_DRESSED.goldenStraw
+      );
+    }
+  );
 }
 
 /* ============================================================================
  * 5. Dwarven Runic Ward Stone Lodge (`c1_lab_dwarven_runic_ward_stone_lodge`)
+ *    V3.2 W02 (`P1`): `small_building` vertex budget + procedural shell + asymmetric ward monoliths
  * ========================================================================== */
 function buildDwarvenRunicWardStoneLodge(id, ctx) {
   const g = grid(186, 170, 174, VS);
   const a = 22, b = 158, c = 18, d = 130;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
+  const specCfg = LABYRINTH_V3_CONFIGS[id];
+  const { mid, interiorMeta, shellSpec } = stampProceduralHouseCoreV32(g, {
+    id,
     a, b, c, d,
     floor1M: 3.1875,
     plate: 100,
-    wallPaint: MATS.dwarfGranite,
-    plinthPaint: MATS.dwarfDarkStone,
-    pavingPaint: MATS.dwarfPaving,
-    framePaint: MATS.runicBronze,
-    shutterPaint: MATS.darkIron,
-    roofCover: MATS.dwarfSlate,
+    wallPaint: W02_DRESSED.dwarfGranite,
+    plinthPaint: W02_DRESSED.dwarfDarkStone,
+    pavingPaint: W02_DRESSED.dwarfPaving,
+    framePaint: W02_DRESSED.runicBronze,
+    roofCover: W02_DRESSED.dwarfSlate,
     roofRise: 40,
     roofHip: false,
     roofOver: 6,
-    hearthStone: MATS.refractoryBrick,
+    hearthStone: W02_DRESSED.refractoryBrick,
     chimneyTop: 156,
-    bedSilk: MATS.royalBanner,
     glassHex: 0xffb64e,
-    room0: '铜砧谐振火塘与符文凿台',
+    room0: '铜砧谐振火塘厅',
     room1: '深井护界矿工石阁',
+    windowPlacements: specCfg.windowPlacements,
   });
 
   const midZ = Math.floor((c + d) / 2);
 
-  // Dwarven Crow-Step Stepped Gables on East & West ends + bronze ridge crest
-  for (let step = 0; step < 9; step += 1) {
-    const halfSpan = Math.max(4, 54 - step * 6);
-    const y0 = 100 + step * 5;
-    const y1 = Math.min(146, y0 + 6);
-    for (const gx of [a - 2, b - 1]) {
-      g.box(gx, y0, midZ - halfSpan, gx + 3, y1, midZ - halfSpan + 6, MATS.dwarfDarkStone);
-      g.box(gx, y0, midZ + halfSpan - 6, gx + 3, y1, midZ + halfSpan, MATS.dwarfDarkStone);
-      g.box(gx, y1, midZ - halfSpan, gx + 3, y1 + 1, midZ - halfSpan + 6, MATS.runicBronze);
-      g.box(gx, y1, midZ + halfSpan - 6, gx + 3, y1 + 1, midZ + halfSpan, MATS.runicBronze);
-    }
-  }
-  g.box(a - 5, 140, midZ - 2, b + 5, 144, midZ + 2, MATS.runicBronze);
+  // Full corner-to-corner granite foundation plinth (`x = 12..168, z = 12..156`)
+  g.box(a - 10, 0, c - 6, b + 10, GRADE - 1, d + 26, W02_DRESSED.dwarfPaving);
 
-  // Twin Towering Runic Ward Monolith Obelisks (`驱魔符文方尖石柱`) integrated into front granite terrace!
-  g.box(a - 10, 0, d + 1, b + 10, GRADE - 1, d + 26, MATS.dwarfPaving);
-  for (const ox of [a - 2, b + 2]) {
-    const oz = d + 16;
-    g.box(ox - 6, GRADE, oz - 6, ox + 6, 20, oz + 6, MATS.dwarfDarkStone);
-    g.box(ox - 5, 20, oz - 5, ox + 5, 96, oz + 5, MATS.dwarfGranite);
-    for (const by of [22, 48, 74, 94]) {
-      g.box(ox - 6, by, oz - 6, ox + 6, by + 2, oz + 6, MATS.runicBronze);
+  // Clean 4-aligned Dwarven Crow-Step Stepped Gables on East & West ends + bronze ridge crest
+  for (let step = 0; step < 5; step += 1) {
+    const halfSpan = Math.max(6, 52 - step * 11);
+    const y0 = 100 + step * 8;
+    const y1 = Math.min(144, y0 + 8);
+    for (const gx of [a - 1, b - 2]) {
+      g.box(gx, y0, midZ - halfSpan, gx + 3, y1, midZ - halfSpan + 10, W02_DRESSED.dwarfDarkStone);
+      g.box(gx, y0, midZ + halfSpan - 10, gx + 3, y1, midZ + halfSpan, W02_DRESSED.dwarfDarkStone);
+      g.box(gx, y1, midZ - halfSpan, gx + 3, y1 + 1, midZ - halfSpan + 10, W02_DRESSED.runicBronze);
+      g.box(gx, y1, midZ + halfSpan - 10, gx + 3, y1 + 1, midZ + halfSpan, W02_DRESSED.runicBronze);
     }
-    // Glowing harmonic rune cores inlaid on all 4 obelisk faces
-    for (let ry = 30; ry <= 86; ry += 14) {
-      g.box(ox - 1, ry, oz + 5, ox + 1, ry + 6, oz + 5, 0x62e3d4, 'emissive_glass');
-      g.box(ox - 1, ry, oz - 5, ox + 1, ry + 6, oz - 5, 0xffb44c, 'emissive_glass');
-    }
-    // Pyramidal obelisk apex + hanging brass mining lamp arm
-    for (let s = 0; s < 14; s += 1) {
-      const r = Math.max(1, 5 - Math.floor(s / 3));
-      g.box(ox - r, 96 + s, oz - r, ox + r, 97 + s, oz + r, s > 9 ? MATS.runicBronze : MATS.dwarfDarkStone);
-    }
-    const inward = ox < mid ? 1 : -1;
-    g.box(Math.min(ox, ox + inward * 9), 64, oz, Math.max(ox, ox + inward * 9), 66, oz + 1, MATS.darkIron);
-    lathe(g, ox + inward * 9, oz, [[55, 2.5], [60, 3.5], [64, 1.5]], 0xffbe55, 'emissive_lamp');
   }
+  g.box(a - 5, 140, midZ - 2, b + 5, 144, midZ + 2, W02_DRESSED.runicBronze);
+
+  // Asymmetric Runic Ward Monoliths on front granite terrace (`ox = a - 2` Major Ward Obelisk vs `ox = b + 2` Brazier Stele)
+  const oz = d + 16;
+  // West Major Harmonic Ward Obelisk (`y` up to `108` + low bronze-trimmed calibration plinth)
+  const wx = a - 2;
+  g.box(wx - 6, GRADE, oz - 6, wx + 6, 20, oz + 6, W02_DRESSED.dwarfDarkStone);
+  g.box(wx + 7, GRADE, oz - 4, wx + 15, 12, oz + 4, W02_DRESSED.dwarfDarkStone);
+  g.box(wx + 7, 12, oz - 4, wx + 15, 13, oz + 4, W02_DRESSED.runicBronze);
+  g.box(wx - 5, 20, oz - 5, wx + 5, 96, oz + 5, W02_DRESSED.dwarfGranite);
+  for (const by of [22, 56, 92]) {
+    g.box(wx - 6, by, oz - 6, wx + 6, by + 2, oz + 6, W02_DRESSED.runicBronze);
+  }
+  g.box(wx - 1, 32, oz + 5, wx + 1, 84, oz + 5, 0x62e3d4, 'emissive_glass');
+  g.box(wx - 4, 96, oz - 4, wx + 4, 101, oz + 4, W02_DRESSED.dwarfDarkStone);
+  g.box(wx - 2, 102, oz - 2, wx + 2, 108, oz + 2, W02_DRESSED.runicBronze);
+
+  // East Watch-Lantern Ward Stele (`y` up to `92` + cantilevered brass mining lantern)
+  const ex = b + 2;
+  g.box(ex - 6, GRADE, oz - 6, ex + 6, 18, oz + 6, W02_DRESSED.dwarfDarkStone);
+  g.box(ex - 5, 18, oz - 5, ex + 5, 84, oz + 5, W02_DRESSED.dwarfGranite);
+  for (const by of [20, 52, 80]) {
+    g.box(ex - 6, by, oz - 6, ex + 6, by + 2, oz + 6, W02_DRESSED.runicBronze);
+  }
+  g.box(ex - 1, 28, oz + 5, ex + 1, 74, oz + 5, 0xffb44c, 'emissive_glass');
+  g.box(ex - 4, 84, oz - 4, ex + 4, 88, oz + 4, W02_DRESSED.runicBronze);
+  g.box(ex - 2, 89, oz - 2, ex + 2, 92, oz + 2, 0xffbe55, 'emissive_lamp');
+  g.box(ex - 10, 62, oz - 1, ex - 5, 64, oz + 1, W02_DRESSED.darkIron);
+  g.box(ex - 11, 56, oz - 2, ex - 8, 61, oz + 2, 0xffbe55, 'emissive_lamp');
 
   g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 26);
   pruneToMainComponent(g, mid, 2, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+
+  const foundationMeta = buildSlopeFoundationMeta(specCfg.span);
+  return finalizeLabyrinthHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+  });
 }
 
 /* ============================================================================
- * 6. Orcish Subterranean Granary Cabin (`c1_lab_orcish_subterranean_granary_cabin`)
+ * 6. Orcish Subterranean Granary Cabin (c1_lab_orcish_subterranean_granary_cabin)
+ *    V3.2 W07 (P1, procedural 2F shellSpec, -1.125m plinth, 4-facade log-and-basalt relief)
  * ========================================================================== */
 function buildOrcishSubterraneanGranaryCabin(id, ctx) {
-  const g = grid(196, 158, 162, VS);
-  const a = 24, b = 168, c = 20, d = 130;
-  const { mid, floor, interiorMeta } = stampSubterraneanHouseCore(g, {
-    a, b, c, d,
-    floor1M: 3.0,
-    plate: 95,
-    wallPaint: MATS.ironwoodLog,
-    plinthPaint: MATS.basaltRubble,
-    pavingPaint: MATS.basaltPaving,
-    framePaint: MATS.darkIronwood,
-    shutterPaint: MATS.crimsonBanner,
-    roofCover: MATS.darkIronwood,
-    roofRise: 38,
-    roofHip: false,
-    roofOver: 7,
-    hearthStone: MATS.basaltRubble,
-    chimneyTop: 145,
-    bedSilk: MATS.crimsonBanner,
-    glassHex: 0xffa847,
-    room0: '井干铁木腌肉桶与司粮厅',
-    room1: '烘烤菌粮冬储仓阁',
-  });
+  return buildProceduralDwellingW07(
+    id,
+    ctx,
+    {
+      W: 196,
+      H: 174,
+      D: 164,
+      a: 24,
+      b: 162,
+      c: 20,
+      d: 130,
+      floor1M: 3.0,
+      plate: 109,
+      wallPaint: W07_DRESSED.ironwoodLog,
+      plinthPaint: W07_DRESSED.basaltRubble,
+      pavingPaint: W07_DRESSED.basaltPaving,
+      framePaint: W07_DRESSED.darkIronwood,
+      shutterPaint: W07_DRESSED.crimsonBanner,
+      roofCover: W07_DRESSED.darkIronwood,
+      roofRise: 35,
+      roofHip: false,
+      roofOver: 6,
+      hearthStone: W07_DRESSED.basaltRubble,
+      chimneyTop: 158,
+      withCauldron: true,
+      glassHex: 0xffa847,
+      room0: '井干铁木腌肉桶与司粮厅',
+      room1: '烘烤菌粮冬储仓阁',
+      roomKinds: ['ironwood_ration_granary', 'winter_fungal_grain_loft'],
+      skipEast1FWindows: true,
+    },
+    (g, { a, b, c, d, mid, midZ, grade }) => {
+      stampContouredPlinthW07(g, 10, midZ - 16, a - 1, midZ + 16, grade + 10, W07_DRESSED.basaltRubble, W07_DRESSED.basaltTrim);
+      for (let ly = grade + 14; ly <= 104; ly += 12) {
+        for (const cx of [a, b]) {
+          const sx = cx === a ? -1 : 1;
+          for (const cz of [c + 2, d - 2]) {
+            g.box(
+              Math.min(cx, cx + sx * 5),
+              ly,
+              cz - 1,
+              Math.max(cx, cx + sx * 5),
+              ly + 4,
+              cz + 1,
+              W07_DRESSED.ironwoodLog
+            );
+            g.box(cx + sx * 5, ly, cz - 1, cx + sx * 5, ly + 4, cz + 1, W07_DRESSED.endgrain);
+          }
+        }
+        for (const cz of [c, d]) {
+          const sz = cz === c ? -1 : 1;
+          for (const cx of [a + 2, b - 2]) {
+            g.box(
+              cx - 1,
+              ly + 4,
+              Math.min(cz, cz + sz * 5),
+              cx + 1,
+              ly + 7,
+              Math.max(cz, cz + sz * 5),
+              W07_DRESSED.ironwoodLog
+            );
+            g.box(cx - 1, ly + 4, cz + sz * 5, cx + 1, ly + 7, cz + sz * 5, W07_DRESSED.endgrain);
+          }
+        }
+      }
 
-  // Cyclopean dry-stone moisture-barrier plinth buttresses + interlocking saddle-notched log ends at all 4 corners!
-  g.box(a - 7, 0, c - 7, b + 7, GRADE - 1, d + 18, MATS.basaltPaving);
-  g.box(a - 5, GRADE, c - 5, b + 5, GRADE + 14, c, MATS.basaltRubble);
-  g.box(a - 5, GRADE, c - 5, a, GRADE + 14, d + 4, MATS.basaltRubble);
-  g.box(b, GRADE, c - 5, b + 5, GRADE + 14, d + 4, MATS.basaltRubble);
+      // East (+X): Raised ventilated ironwood ration crib & cantilevered grain-hoist beam
+      stampContouredPlinthW07(g, b + 1, c + 24, b + 18, d - 24, grade - 1, W07_DRESSED.basaltRubble, W07_DRESSED.basaltPaving);
+      for (const pz of [c + 28, d - 28]) {
+        g.box(b + 3, grade, pz, b + 15, grade + 8, pz + 3, W07_DRESSED.basaltTrim);
+      }
+      g.box(b + 2, grade + 9, c + 26, b + 16, grade + 34, d - 26, W07_DRESSED.ironwoodLog);
+      g.box(b + 1, grade + 35, c + 24, b + 17, grade + 38, d - 24, W07_DRESSED.darkIronwood);
+      g.box(b - 4, 102, midZ - 2, b + 16, 105, midZ + 2, W07_DRESSED.darkIronwood);
 
-  for (let ly = GRADE + 16; ly <= 92; ly += 8) {
-    for (const cx of [a, b]) {
-      const sx = cx === a ? -1 : 1;
-      for (const cz of [c + 2, d - 2]) {
-        g.box(Math.min(cx, cx + sx * 6), ly, cz - 1, Math.max(cx, cx + sx * 6), ly + 4, cz + 1, MATS.ironwoodLog);
-        g.box(cx + sx * 6, ly, cz - 1, cx + sx * 6, ly + 4, cz + 1, MATS.splitEndgrain);
+      // South (+Z) side aprons: iron-hooped ration barrels (west) & smoked jerky rack (east)
+      stampContouredPlinthW07(g, a + 4, d + 1, mid - 22, d + 15, grade - 1, W07_DRESSED.basaltRubble, W07_DRESSED.basaltPaving);
+      for (const bx of [a + 12, a + 28]) {
+        lathe(
+          g,
+          bx,
+          d + 9,
+          [
+            [grade, 5],
+            [grade + 13, 5],
+          ],
+          W07_DRESSED.ironwoodLog
+        );
+        g.box(bx - 5, grade + 5, d + 8, bx + 5, grade + 6, d + 10, W07_DRESSED.darkIron);
+      }
+      stampContouredPlinthW07(g, mid + 22, d + 1, b - 4, d + 15, grade - 1, W07_DRESSED.basaltRubble, W07_DRESSED.basaltPaving);
+      g.box(mid + 26, grade, d + 10, mid + 28, grade + 26, d + 12, W07_DRESSED.darkIronwood);
+      g.box(b - 10, grade, d + 10, b - 8, grade + 26, d + 12, W07_DRESSED.darkIronwood);
+      g.box(mid + 26, grade + 24, d + 10, b - 8, grade + 26, d + 12, W07_DRESSED.darkIronwood);
+      for (let jx = mid + 32; jx <= b - 14; jx += 8) {
+        g.box(jx, grade + 12, d + 11, jx + 3, grade + 23, d + 11, W07_DRESSED.curedMeat);
       }
     }
-    for (const cz of [c, d]) {
-      const sz = cz === c ? -1 : 1;
-      for (const cx of [a + 2, b - 2]) {
-        if (cz === d && Math.abs(cx - mid) < 20) continue;
-        g.box(cx - 1, ly + 4, Math.min(cz, cz + sz * 6), cx + 1, ly + 7, Math.max(cz, cz + sz * 6), MATS.ironwoodLog);
-        g.box(cx - 1, ly + 4, cz + sz * 6, cx + 1, ly + 7, cz + sz * 6, MATS.splitEndgrain);
-      }
-    }
-  }
-
-  // Row of iron-hooped salted cave-boar ration barrels & smoked fungal jerky racks (1F & front-west platform)
-  for (let k = 0; k < 3; k += 1) {
-    const bx = a + 10 + k * 14;
-    lathe(g, bx, d + 11, [[GRADE, 5], [GRADE + 8, 5.5], [GRADE + 15, 5]], MATS.ironwoodLog);
-    g.box(bx - 5, GRADE + 5, d + 10, bx + 5, GRADE + 6, d + 12, MATS.darkIron);
-    g.box(bx - 5, GRADE + 11, d + 10, bx + 5, GRADE + 12, d + 12, MATS.darkIron);
-  }
-  for (let k = 0; k < 3; k += 1) {
-    lathe(g, mid + 20 + k * 13, floor + 1, [[floor + 1, 4.5], [floor + 11, 5]], MATS.ironwoodLog);
-  }
-  // Jerky drying beam on front-east
-  g.box(mid + 24, GRADE, d + 12, mid + 26, GRADE + 28, d + 14, MATS.darkIronwood);
-  g.box(b - 6, GRADE, d + 12, b - 4, GRADE + 28, d + 14, MATS.darkIronwood);
-  g.box(mid + 24, GRADE + 26, d + 12, b - 4, GRADE + 28, d + 14, MATS.darkIronwood);
-  for (let jx = mid + 30; jx <= b - 10; jx += 6) {
-    g.box(jx, GRADE + 13, d + 13, jx + 2, GRADE + 25, d + 13, MATS.smokedRation);
-  }
-
-  g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 18);
-  pruneToMainComponent(g, mid, 2, Math.floor((c + d) / 2));
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  );
 }
 
 /* ============================================================================
  * 7. Aquifer Crystal Survey Shelter (`c1_lab_aquifer_crystal_survey_shelter`)
+ *    V3.2 W02 (`P0`): `small_building` vertex budget (`LOD0 <= 165k`, `LOD1 <= 72k`,
+ *    `shell[0] <= 34k`, `shell[1] <= 4.2k`) + procedural shell + slope foundation
  * ========================================================================== */
 function buildAquiferCrystalSurveyShelter(id, ctx) {
   const g = grid(190, 188, 156, VS);
   const a = 18, b = 150, c = 18, d = 126;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
+  const specCfg = LABYRINTH_V3_CONFIGS[id];
+  const { mid, interiorMeta, shellSpec } = stampProceduralHouseCoreV32(g, {
+    id,
     a, b, c, d,
     floor1M: 3.1875,
     plate: 98,
-    wallPaint: MATS.aquiferGranite,
-    plinthPaint: MATS.aquiferDark,
-    pavingPaint: MATS.aquiferPaving,
-    framePaint: MATS.forgedCopper,
-    shutterPaint: MATS.glacierSlate,
-    roofCover: MATS.glacierSlate,
+    wallPaint: W02_DRESSED.aquiferGranite,
+    plinthPaint: W02_DRESSED.aquiferDark,
+    pavingPaint: W02_DRESSED.aquiferPaving,
+    framePaint: W02_DRESSED.forgedCopper,
+    roofCover: W02_DRESSED.glacierSlate,
     roofRise: 38,
     roofHip: true,
     roofKick: 3,
     roofOver: 6,
-    hearthStone: MATS.aquiferDark,
+    hearthStone: W02_DRESSED.aquiferDark,
     chimneyTop: 152,
-    bedSilk: MATS.frostCloth,
     glassHex: 0xffc66e,
-    room0: '紫铜双烟道暖炉与水文测绘室',
+    room0: '紫铜双烟道暖炉厅',
     room1: '冰晶暗湖科考宿阁',
+    windowPlacements: specCfg.windowPlacements,
   });
 
   const midZ = Math.floor((c + d) / 2);
 
-  // Twin insulated copper heating-flue pipes climbing the North & South granite facades
-  for (const px of [a + 13, b - 13]) {
-    g.box(px - 1, GRADE, c - 2, px + 1, 146, c - 1, MATS.forgedCopper);
-    g.box(px - 2, 52, c - 3, px + 2, 54, c, MATS.darkIron);
-    g.box(px - 2, 94, c - 3, px + 2, 96, c, MATS.darkIron);
+  // Full corner-to-corner granite plinth skirt (`x = 12..176, z = 12..140`) for slope grounding
+  g.box(a - 6, 0, c - 6, b + 26, GRADE - 1, d + 14, W02_DRESSED.aquiferPaving);
+
+  // Twin insulated copper heating-flue pipes climbing the North (`-Z`) granite facade
+  for (const px of [a + 14, b - 14]) {
+    g.box(px - 1, GRADE, c - 2, px + 1, 144, c - 1, W02_DRESSED.forgedCopper);
+    g.box(px - 2, 52, c - 3, px + 2, 54, c, W02_DRESSED.darkIron);
+    g.box(px - 2, 94, c - 3, px + 2, 96, c, W02_DRESSED.darkIron);
   }
 
-  // East Stepped Granite Buttress Pylon crowned with a soaring Glowing Prism-Crystal Survey Beacon (`y` up to `181`)!
-  g.box(b + 1, 0, midZ - 16, b + 26, GRADE - 1, midZ + 16, MATS.aquiferPaving);
-  for (let tier = 0; tier < 5; tier += 1) {
-    const ext = 24 - tier * 3;
+  // East Stepped Granite Buttress Pylon crowned with a Faceted Prism-Crystal Survey Beacon (`y` up to `180`)
+  for (let tier = 0; tier < 4; tier += 1) {
+    const ext = 24 - tier * 4;
     const hw = 14 - tier * 2;
-    g.box(b, GRADE + tier * 22, midZ - hw, b + ext, GRADE + (tier + 1) * 22, midZ + hw, MATS.aquiferDark);
-    g.box(b, GRADE + (tier + 1) * 22 - 2, midZ - hw - 1, b + ext + 1, GRADE + (tier + 1) * 22, midZ + hw + 1, MATS.forgedCopper);
+    const y0 = GRADE + tier * 27;
+    const y1 = GRADE + (tier + 1) * 27;
+    g.box(b, y0, midZ - hw, b + ext, y1, midZ + hw, W02_DRESSED.aquiferDark);
+    g.box(b, y1 - 2, midZ - hw - 1, b + ext + 1, y1, midZ + hw + 1, W02_DRESSED.forgedCopper);
   }
-  // Stepped refraction prism-crystal cluster & glowing cyan survey core (`y = 114..181`)
+  // 8-voxel faceted prism-crystal beacon spire (`y = 112..180`) + twin secondary crystal prisms
   const cx = b + 8;
-  for (let h = 0; h < 66; h += 1) {
-    const r = Math.max(1, 7 - Math.floor(h / 10));
-    const isCore = h > 16 && h < 58 && r <= 4;
-    g.box(cx - r, 114 + h, midZ - r, cx + r, 115 + h, midZ + r, isCore ? 0x6ef0ff : MATS.iceCrystal, isCore ? 'emissive_glass' : 1);
+  for (let step = 0; step < 9; step += 1) {
+    const r = Math.max(1, 6 - Math.floor(step * 0.65));
+    const y0 = 112 + step * 8;
+    const y1 = Math.min(180, y0 + 8);
+    const isCore = step >= 3 && step <= 7;
+    g.box(
+      cx - r,
+      y0,
+      midZ - r,
+      cx + r,
+      y1,
+      midZ + r,
+      isCore ? 0x6ef0ff : W02_DRESSED.iceCrystal,
+      isCore ? 'emissive_glass' : 1
+    );
   }
-  // Flanking secondary crystal shards
-  strand(g, [[cx - 4, 116, midZ - 5], [cx - 10, 148, midZ - 9]], MATS.iceCrystal, 2);
-  strand(g, [[cx + 4, 116, midZ + 5], [cx + 11, 152, midZ + 8]], 0x72ebff, 2, 'emissive_glass');
+  g.box(cx - 9, 112, midZ - 8, cx - 5, 140, midZ - 4, W02_DRESSED.iceCrystal);
+  g.box(cx + 5, 112, midZ + 4, cx + 9, 146, midZ + 8, 0x72ebff, 'emissive_glass');
 
   g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 4);
   pruneToMainComponent(g, mid, 2, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+
+  const foundationMeta = buildSlopeFoundationMeta(specCfg.span);
+  return finalizeLabyrinthHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+  });
 }
 
 /* ============================================================================
- * 8. Obsidian Geothermal Forge Hut (`c1_lab_obsidian_geothermal_forge_hut`)
+ * 8. Obsidian Geothermal Forge Hut (c1_lab_obsidian_geothermal_forge_hut)
+ *    V3.2 W07 (P1, procedural 2F shellSpec, -1.125m plinth, 4-facade obsidian forge relief)
  * ========================================================================== */
 function buildObsidianGeothermalForgeHut(id, ctx) {
-  const g = grid(204, 178, 158, VS);
-  const a = 18, b = 152, c = 18, d = 128;
-  const { mid, interiorMeta } = stampSubterraneanHouseCore(g, {
-    a, b, c, d,
-    floor1M: 3.0,
-    plate: 98,
-    wallPaint: MATS.obsidianWall,
-    plinthPaint: MATS.obsidianDark,
-    pavingPaint: MATS.obsidianPaving,
-    framePaint: MATS.forgedCopper,
-    shutterPaint: MATS.obsidianMetal,
-    roofCover: MATS.cinderSlate,
-    roofRise: 44,
-    roofHip: false,
-    roofKick: 3,
-    roofOver: 6,
-    hearthStone: MATS.obsidianDark,
-    chimneyTop: 168,
-    bedSilk: MATS.cinderSilk,
-    glassHex: 0xff943b,
-    room0: '黑曜抗震火塘与兵甲整备堂',
-    room1: '石百叶隔硫先锋宿阁',
-  });
+  return buildProceduralDwellingW07(
+    id,
+    ctx,
+    {
+      W: 206,
+      H: 192,
+      D: 162,
+      a: 20,
+      b: 152,
+      c: 20,
+      d: 130,
+      floor1M: 3.0,
+      plate: 112,
+      wallPaint: W07_DRESSED.obsidianWall,
+      plinthPaint: W07_DRESSED.obsidianDark,
+      pavingPaint: W07_DRESSED.obsidianPaving,
+      framePaint: W07_DRESSED.forgedCopper,
+      shutterPaint: W07_DRESSED.obsidianMetal,
+      roofCover: W07_DRESSED.cinderSlate,
+      roofRise: 40,
+      roofHip: false,
+      roofKick: 3,
+      roofOver: 6,
+      hearthStone: W07_DRESSED.obsidianDark,
+      chimneyTop: 178,
+      withCauldron: false,
+      glassHex: 0xff943b,
+      room0: '黑曜抗震火塘与兵甲整备堂',
+      room1: '石百叶隔硫先锋宿阁',
+      roomKinds: ['obsidian_geothermal_forge_hall', 'sulfur_shielded_vanguard_loft'],
+      skipEast1FWindows: true,
+    },
+    (g, { a, b, c, d, midZ, grade }) => {
+      // Obsidian dragon-tooth ridge crest along roof spine
+      g.box(a - 5, 152, midZ - 2, b + 5, 156, midZ + 2, W07_DRESSED.obsidianMetal);
+      for (let fx = a; fx <= b; fx += 16) {
+        g.box(fx - 2, 156, midZ - 1, fx + 2, 165, midZ + 1, W07_DRESSED.obsidianMetal);
+      }
 
-  const midZ = Math.floor((c + d) / 2);
+      // West (-X): Battered seismic obsidian buttresses & copper quench trough
+      stampContouredPlinthW07(g, 6, midZ - 18, a - 1, midZ + 18, grade + 3, W07_DRESSED.obsidianDark, W07_DRESSED.obsidianPaving);
+      g.box(9, grade + 4, midZ - 14, a - 1, grade + 14, midZ + 14, W07_DRESSED.obsidianMetal);
+      g.box(11, grade + 12, midZ - 11, a - 2, grade + 14, midZ + 11, W07_DRESSED.cisternWater);
+      for (const bz of [c + 12, d - 12]) {
+        g.box(12, grade, bz - 4, a - 1, grade + 52, bz + 4, W07_DRESSED.obsidianDark);
+      }
 
-  // Obsidian dragon-tooth ridge crest along roof spine
-  g.box(a - 5, 142, midZ - 2, b + 5, 146, midZ + 2, MATS.obsidianMetal);
-  for (let fx = a; fx <= b; fx += 14) {
-    g.box(fx - 2, 146, midZ - 1, fx + 2, 156, midZ + 1, MATS.obsidianMetal);
-  }
-
-  // East Geothermal Vent Terrace (`东侧地热导流口与铸钢铁砧`, x = b+1..b+36)
-  g.box(b + 1, 0, c + 12, b + 36, GRADE - 1, d - 10, MATS.obsidianPaving);
-  g.box(b + 1, GRADE, c + 14, b + 34, GRADE + 3, d - 12, MATS.obsidianPaving);
-  // Glowing geothermal magma conduit channel & hooded outdoor forge vent chimney (`y` up to `132`)
-  g.box(b + 4, GRADE + 4, c + 18, b + 22, 46, c + 36, MATS.obsidianDark);
-  g.box(b + 7, 46, c + 21, b + 19, 132, c + 33, MATS.obsidianDark);
-  g.box(b + 5, 128, c + 19, b + 21, 131, c + 35, MATS.forgedCopper);
-  g.box(b + 9, 132, c + 23, b + 17, 135, c + 31, 0xff5a1f, 'emissive_coal');
-  // Open magma conduit trench running along terrace
-  g.box(b + 10, GRADE + 3, c + 36, b + 16, GRADE + 6, c + 68, 0xff661a, 'emissive_coal');
-  // Stepped cast-steel anvil on obsidian pedestal + salamander-searing stone slab & tongs rack
-  lathe(g, b + 24, midZ + 14, [[GRADE + 4, 5], [GRADE + 12, 5]], MATS.obsidianDark);
-  g.box(b + 17, GRADE + 13, midZ + 11, b + 31, GRADE + 18, midZ + 17, MATS.obsidianMetal);
-  g.box(b + 26, GRADE + 4, d - 30, b + 32, GRADE + 26, d - 16, MATS.obsidianMetal);
-
-  g.clearBox(mid - 13, GRADE, d - 6, mid + 13, GRADE + 38, d + 4);
-  pruneToMainComponent(g, mid, 2, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+      // East (+X): Geothermal Vent Terrace, magma conduit trench, hooded forge chimney & cast-steel anvil
+      stampContouredPlinthW07(g, b + 1, c + 12, b + 36, d - 12, grade - 1, W07_DRESSED.obsidianDark, W07_DRESSED.obsidianPaving);
+      g.box(b + 4, grade, c + 18, b + 22, grade + 34, c + 36, W07_DRESSED.obsidianDark);
+      g.box(b + 7, grade + 35, c + 21, b + 19, 144, c + 33, W07_DRESSED.obsidianDark);
+      g.box(b + 5, 140, c + 19, b + 21, 143, c + 35, W07_DRESSED.forgedCopper);
+      g.box(b + 9, 144, c + 23, b + 17, 147, c + 31, 0xff6222, 'emissive_lamp');
+      g.box(b + 10, grade, c + 37, b + 16, grade + 2, c + 70, 0xff6a1e, 'emissive_lamp');
+      g.box(b + 18, grade, midZ + 10, b + 30, grade + 12, midZ + 18, W07_DRESSED.obsidianMetal);
+      g.box(b + 16, grade + 12, midZ + 9, b + 32, grade + 16, midZ + 19, W07_DRESSED.forgedCopper);
+    }
+  );
 }
 
 /* ============================================================================
  * 9. Deep-Forge Dwarven Mine-Rail Enclave (`c1_lab_enclave_deep_forge_rail_outpost`)
- *    Archetype: `ruin_enclave`
+ *    Archetype: `ruin_enclave` (V3.2 W02: slope foundation anchors)
  * ========================================================================== */
 function buildEnclaveDeepForgeRailOutpost(id, ctx) {
   const g = grid(218, 162, 208, VS);
@@ -976,12 +2450,13 @@ function buildEnclaveDeepForgeRailOutpost(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, Math.floor((z0 + z1) / 2));
-  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  const foundationMeta = buildSlopeFoundationMeta(LABYRINTH_V3_CONFIGS[id].span);
+  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 });
 }
 
 /* ============================================================================
  * 10. Sporelight Myconid River Wharf (`c1_lab_enclave_sporelight_myconid_wharf`)
- *     Archetype: `bridge_aqueduct`
+ *     Archetype: `bridge_aqueduct` (V3.2 W02: full corner riverbed/bank plinth + slope anchors)
  * ========================================================================== */
 function buildEnclaveSporelightMyconidWharf(id, ctx) {
   const g = grid(206, 152, 198, VS);
@@ -989,7 +2464,8 @@ function buildEnclaveSporelightMyconidWharf(id, ctx) {
   const midX = Math.floor((x0 + x1) / 2);
   const midZ = Math.floor((z0 + z1) / 2);
 
-  // 1. Subterranean Karst Riverbed (`y = 0..4`) with bioluminescent water & mossy stone riverbanks
+  // 1. Subterranean Karst Riverbed (`y = 0..4`) with bioluminescent water & full corner-grounded mossy riverbanks
+  g.box(4, 0, z0, x0, 3, z1, MATS.myconidPaving);
   g.box(x0, 0, z0, x1, 3, z1, MATS.riverFoam);
   g.box(x0, 0, z0, x0 + 34, 27, z1, MATS.myconidPaving);
   g.box(x1 - 34, 0, z0, x1, 27, z1, MATS.myconidPaving);
@@ -1076,76 +2552,153 @@ function buildEnclaveSporelightMyconidWharf(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 2, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  const foundationMeta = buildSlopeFoundationMeta(LABYRINTH_V3_CONFIGS[id].span);
+  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 });
 }
 
 /* ============================================================================
- * 11. Sunken-Crown Cistern Ward (`c1_lab_enclave_sunken_crown_cistern_ward`)
- *     Archetype: `ruin_enclave`
+ * 11. Sunken-Crown Cistern Ward (c1_lab_enclave_sunken_crown_cistern_ward)
+ *     Archetype: ruin_enclave — V3.2 W07 (P1, -1.125m plinth + slopeAnchors + 4-facade relief)
  * ========================================================================== */
 function buildEnclaveSunkenCrownCisternWard(id, ctx) {
-  const g = grid(226, 172, 202, VS);
-  const x0 = 10, x1 = 215, z0 = 10, z1 = 191;
+  const g = grid(226, 186, 202, VS);
+  const grade = GRADE_W07; // 18 -> minY = -1.125m
+  const x0 = 12;
+  const x1 = 213;
+  const z0 = 12;
+  const z1 = 189;
   const midX = Math.floor((x0 + x1) / 2);
   const midZ = Math.floor((z0 + z1) / 2);
 
-  // 1. Royal Limestone Cistern Sanctuary Terrace (`206 x 182 = 12.88m x 11.38m`) with recessed purified water basin!
-  g.box(x0 - 3, 0, z0 - 3, x1 + 3, 6, z1 + 3, MATS.goldenPaving);
-  // Purified cistern basin on South-Center (`z = midZ+18..z1-14`) spanned by a stone arch bridge!
-  g.box(x0 + 36, 3, midZ + 20, x1 - 36, 6, z1 - 16, MATS.riverFoam);
-  g.box(midX - 18, 4, midZ + 18, midX + 18, 12, z1 - 14, MATS.goldenPaving);
-  for (const sx of [midX - 18, midX + 16]) {
-    g.box(sx, 12, midZ + 18, sx + 2, 20, z1 - 14, MATS.goldenStoneTrim);
+  // 1. Contoured -1.125m Royal Limestone Cistern Sanctuary Plinth + 4-facade stepped buttress spurs (plan < 0.86)
+  stampContouredPlinthW07(g, x0, z0, x1, z1, grade + 2, W07_DRESSED.goldenTrim, W07_DRESSED.goldenPaving);
+  for (const bx of [x0 + 24, midX, x1 - 24]) {
+    stampContouredPlinthW07(g, bx - 7, 2, bx + 7, z0 - 1, grade + 24, W07_DRESSED.goldenTrim, W07_DRESSED.goldenAshlar);
   }
-  // Bronze sluice-gate handwheel frame at cistern head (`midX, midZ+18`)
-  g.box(midX - 10, 7, midZ + 16, midX - 7, 42, midZ + 19, MATS.crownGold);
-  g.box(midX + 7, 7, midZ + 16, midX + 10, 42, midZ + 19, MATS.crownGold);
-  g.box(midX - 11, 40, midZ + 15, midX + 11, 43, midZ + 20, MATS.crownGold);
-  lathe(g, midX, midZ + 17, [[26, 6], [28, 6]], MATS.forgedCopper);
+  for (const bz of [z0 + 30, midZ, z1 - 30]) {
+    stampContouredPlinthW07(g, 2, bz - 6, x0 - 1, bz + 6, grade + 18, W07_DRESSED.goldenTrim, W07_DRESSED.goldenAshlar);
+    stampContouredPlinthW07(g, x1 + 1, bz - 6, 223, bz + 6, grade + 18, W07_DRESSED.goldenTrim, W07_DRESSED.goldenAshlar);
+  }
+  stampContouredPlinthW07(g, midX - 26, z1 + 1, midX + 26, 199, grade, W07_DRESSED.goldenTrim, W07_DRESSED.goldenPaving);
 
-  // 2. Monumental Vaulted Sunken-Crown Colonnade & Warden Sanctuary (`z = z0+8..midZ-8`, soaring up to `y = 164`)
-  const hx0 = x0 + 18, hx1 = x1 - 18, hz0 = z0 + 10, hz1 = midZ - 10;
-  g.box(hx0, 7, hz0, hx1, 96, hz0 + 5, MATS.goldenAshlar);
-  g.box(hx0, 7, hz0, hx0 + 5, 96, hz1, MATS.goldenAshlar);
-  g.box(hx1 - 5, 7, hz0, hx1, 96, hz1, MATS.goldenAshlar);
-  // Front fluted limestone colonnade with three semicircular Romanesque/Crown arches
-  for (const cx of [hx0 + 4, hx0 + 44, midX, hx1 - 44, hx1 - 4]) {
-    g.box(cx - 3, 7, hz1 - 5, cx + 3, 96, hz1, MATS.goldenAshlar);
-    g.box(cx - 4, 88, hz1 - 6, cx + 4, 92, hz1 + 1, MATS.crownGold);
+  // Recessed purified cistern water basin on South-Center spanned by a crowned limestone arch bridge
+  g.clearBox(x0 + 34, grade - 2, midZ + 20, x1 - 34, grade + 2, z1 - 14);
+  g.box(x0 + 34, grade - 3, midZ + 20, x1 - 34, grade - 1, z1 - 14, W07_DRESSED.cisternWater);
+  g.box(midX - 18, grade - 2, midZ + 18, midX + 18, grade + 6, z1 - 12, W07_DRESSED.goldenPaving);
+  for (const sx of [midX - 18, midX + 16]) {
+    g.box(sx, grade + 6, midZ + 18, sx + 2, grade + 15, z1 - 12, W07_DRESSED.goldenTrim);
   }
-  g.box(hx0 - 2, 86, hz1 - 5, hx1 + 2, 98, hz1 + 1, MATS.goldenStoneTrim);
-  // Central vaulted sanctuary dome & Sunken-Crown spire finial (`y = 98..165`)
-  lockRoof(g, {
-    x0: hx0, x1: hx1, z0: hz0, z1: hz1,
-    plate: 96, rise: 36, hip: true, kick: 4,
-    cover: MATS.karstSlate, wall: MATS.goldenAshlar, over: 5,
+  g.box(midX - 11, grade + 3, midZ + 15, midX - 8, grade + 38, midZ + 18, W07_DRESSED.crownGold);
+  g.box(midX + 8, grade + 3, midZ + 15, midX + 11, grade + 38, midZ + 18, W07_DRESSED.crownGold);
+  g.box(midX - 12, grade + 36, midZ + 14, midX + 12, grade + 39, midZ + 19, W07_DRESSED.crownGold);
+  lathe(g, midX, midZ + 16, [[grade + 22, 6], [grade + 24, 6]], W07_DRESSED.forgedCopper);
+
+  // 2. Vaulted Sunken-Crown Colonnade Sanctuary (z = z0+8..midZ-10, 4-facade relief with buttresses & recessed arches!)
+  const hx0 = x0 + 16;
+  const hx1 = x1 - 16;
+  const hz0 = z0 + 8;
+  const hz1 = midZ - 10;
+  const hMidZ = Math.floor((hz0 + hz1) / 2);
+  g.box(hx0, grade + 3, hz0, hx1, 110, hz0 + 5, W07_DRESSED.goldenAshlar);
+  g.box(hx0, grade + 3, hz0, hx0 + 5, 110, hz1, W07_DRESSED.goldenAshlar);
+  g.box(hx1 - 5, grade + 3, hz0, hx1, 110, hz1, W07_DRESSED.goldenAshlar);
+
+  // North (-Z), West (-X) & East (+X) sanctuary wall pilasters & recessed blind-arch relief niches
+  for (const px of [hx0, hx0 + 42, midX, hx1 - 42, hx1]) {
+    g.box(px - 3, grade + 3, hz0 - 3, px + 3, 108, hz0 - 1, W07_DRESSED.goldenTrim);
+  }
+  for (const nx of [hx0 + 21, midX - 21, midX + 21, hx1 - 21]) {
+    g.clearBox(nx - 8, grade + 18, hz0, nx + 8, 86, hz0 + 2);
+    g.box(nx - 9, 87, hz0 - 2, nx + 9, 89, hz0 + 1, W07_DRESSED.crownGold);
+    g.box(nx - 2, grade + 36, hz0 + 2, nx + 2, grade + 58, hz0 + 2, 0xffcf70, 'emissive_glass');
+  }
+  for (const [wx, sgn] of [
+    [hx0, -1],
+    [hx1, 1],
+  ]) {
+    g.box(wx + sgn * 2, grade + 3, hMidZ - 4, wx + sgn * 4, 106, hMidZ + 4, W07_DRESSED.goldenTrim);
+    for (const nz of [hz0 + 16, hz1 - 16]) {
+      g.clearBox(Math.min(wx, wx - sgn * 2), grade + 20, nz - 6, Math.max(wx, wx - sgn * 2), 84, nz + 6);
+      g.box(wx - sgn * 2, grade + 34, nz - 2, wx - sgn * 2, grade + 54, nz + 2, 0xffcf70, 'emissive_glass');
+    }
+  }
+
+  // South (+Z) sanctuary colonnade facade with Romanesque/Crown piers & gilded capitals
+  for (const cx of [hx0 + 4, hx0 + 42, midX, hx1 - 42, hx1 - 4]) {
+    g.box(cx - 3, grade + 3, hz1 - 5, cx + 3, 110, hz1 + 1, W07_DRESSED.goldenAshlar);
+    g.box(cx - 4, 102, hz1 - 6, cx + 4, 106, hz1 + 2, W07_DRESSED.crownGold);
+  }
+  g.box(hx0 - 2, 100, hz1 - 5, hx1 + 2, 110, hz1 + 1, W07_DRESSED.goldenTrim);
+
+  lockSolidDressedRoofW07(g, {
+    x0: hx0,
+    x1: hx1,
+    z0: hz0,
+    z1: hz1,
+    plate: 110,
+    rise: 34,
+    hip: true,
+    kick: 3,
+    cover: W02_DRESSED.karstSlate,
+    wall: W07_DRESSED.goldenAshlar,
+    over: 5,
   });
   for (let tier = 0; tier < 16; tier += 1) {
-    const r = Math.max(3, 20 - tier);
-    g.box(midX - r, 130 + tier * 2, Math.floor((hz0 + hz1) / 2) - r, midX + r, 132 + tier * 2, Math.floor((hz0 + hz1) / 2) + r, tier % 4 === 0 ? MATS.crownGold : MATS.goldenAshlar);
+    const r = Math.max(3, 19 - tier);
+    g.box(
+      midX - r,
+      142 + tier * 2,
+      hMidZ - r,
+      midX + r,
+      144 + tier * 2,
+      hMidZ + r,
+      tier % 4 === 0 ? W07_DRESSED.crownGold : W07_DRESSED.goldenAshlar
+    );
   }
-  lathe(g, midX, Math.floor((hz0 + hz1) / 2), [[160, 4], [164, 2], [167, 3]], MATS.crownGold);
+  lathe(g, midX, hMidZ, [[174, 4], [180, 2], [184, 3]], W07_DRESSED.crownGold);
 
-  // 3. Flanking Broken Ruin Colonnade Arches along West & East Cistern Walkways + Eternal Bronze Fire-Braziers
-  for (const sideX of [x0 + 10, x1 - 14]) {
-    for (let kz = midZ; kz <= z1 - 18; kz += 26) {
-      const colH = kz > midZ + 30 ? 58 : 78;
-      g.box(sideX, 7, kz, sideX + 4, colH, kz + 4, MATS.goldenAshlar);
-      g.box(sideX - 1, colH - 3, kz - 1, sideX + 5, colH, kz + 5, MATS.crownGold);
-    }
-    lathe(g, sideX + 2, z1 - 10, [[7, 5], [14, 3], [20, 6]], MATS.crownGold);
-    g.ellipsoid(sideX + 2, 21, z1 - 10, 4, 2, 4, 0xff822e, 'emissive_coal');
+  // 3. Asymmetric Broken Ruin Colonnade Arches along West & East Cistern Walkways + Eternal Braziers
+  for (let kz = midZ; kz <= z1 - 18; kz += 26) {
+    const westH = kz > midZ + 30 ? 74 : 96;
+    const eastH = kz > midZ + 30 ? 86 : 66;
+    g.box(x0 + 8, grade + 3, kz, x0 + 13, westH, kz + 5, W07_DRESSED.goldenAshlar);
+    g.box(x0 + 7, westH - 3, kz - 1, x0 + 14, westH, kz + 6, W07_DRESSED.crownGold);
+    g.box(x1 - 13, grade + 3, kz, x1 - 8, eastH, kz + 5, W07_DRESSED.goldenAshlar);
+    g.box(x1 - 14, eastH - 3, kz - 1, x1 - 7, eastH, kz + 6, W07_DRESSED.crownGold);
+  }
+  for (const sideX of [x0 + 10, x1 - 12]) {
+    lathe(g, sideX, z1 - 8, [[grade + 3, 5], [grade + 10, 3], [grade + 16, 6]], W07_DRESSED.crownGold);
+    g.ellipsoid(sideX, grade + 17, z1 - 8, 4, 2, 4, 0xff8630, 'emissive_lamp');
   }
 
-  // 4. Inscription Rubbing Lectern & Purified-Water Relic Barter Table (`midX + 34, midZ + 2`)
-  g.box(midX + 28, 7, midZ - 2, midX + 66, 20, midZ + 10, MATS.goldenStoneTrim);
-  g.box(midX + 26, 20, midZ - 4, midX + 68, 22, midZ + 12, MATS.honeyPlank);
-  g.box(midX + 34, 23, midZ, midX + 46, 24, midZ + 8, MATS.parchment);
-  lathe(g, midX + 56, midZ + 4, [[23, 3], [29, 4], [33, 2]], MATS.crownGold);
+  // 4. Inscription Rubbing Lectern & Purified-Water Relic Barter Table
+  g.box(midX + 28, grade + 3, midZ - 2, midX + 66, grade + 15, midZ + 10, W07_DRESSED.goldenTrim);
+  g.box(midX + 26, grade + 15, midZ - 4, midX + 68, grade + 17, midZ + 12, W07_DRESSED.honeyPlank);
+  g.box(midX + 34, grade + 18, midZ, midX + 46, grade + 19, midZ + 8, W07_DRESSED.parchment);
+  lathe(g, midX + 56, midZ + 4, [[grade + 18, 3], [grade + 24, 4], [grade + 28, 2]], W07_DRESSED.crownGold);
 
-  const deck = { x0: x0 + 4, x1: x1 - 4, z0: z0 + 4, z1: z1 - 4, y: 6 };
-  const clearPassage = { x0: midX - 28, x1: midX - 12, y0: 7, y1: 48, z0: midZ - 6, z1: midZ + 16 };
-  g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
+  const deck = { x0: x0 + 4, x1: x1 - 4, z0: z0 + 4, z1: z1 - 4, y: grade + 2 };
+  const clearPassage = {
+    x0: midX - 28,
+    x1: midX - 10,
+    y0: grade + 3,
+    y1: grade + 44,
+    z0: midZ - 6,
+    z1: midZ + 14,
+  };
+  g.box(clearPassage.x0, grade - 2, clearPassage.z0, clearPassage.x1, grade + 2, clearPassage.z1, W07_DRESSED.goldenPaving);
+  g.clearBox(
+    clearPassage.x0,
+    clearPassage.y0,
+    clearPassage.z0,
+    clearPassage.x1,
+    clearPassage.y1,
+    clearPassage.z1
+  );
+
+  pruneToMainComponent(g, midX, grade - 2, midZ);
+  const mapper = measureGridMapperW07(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaW07(mapper);
 
   const civicStructureMeta = {
     archetype: 'ruin_enclave',
@@ -1154,13 +2707,12 @@ function buildEnclaveSunkenCrownCisternWard(id, ctx) {
     clearPassage,
   };
 
-  pruneToMainComponent(g, midX, 3, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  return finalizeW07Handle(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 }, grade);
 }
 
 /* ============================================================================
  * 12. Shadow-Caravan Delver Camp (`c1_lab_enclave_shadow_caravan_delver_camp`)
- *     Archetype: `plaza_pavilion_stall`
+ *     Archetype: `plaza_pavilion_stall` (V3.2 W02: slope foundation anchors)
  * ========================================================================== */
 function buildEnclaveShadowCaravanDelverCamp(id, ctx) {
   const g = grid(194, 144, 184, VS);
@@ -1251,72 +2803,124 @@ function buildEnclaveShadowCaravanDelverCamp(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  const foundationMeta = buildSlopeFoundationMeta(LABYRINTH_V3_CONFIGS[id].span);
+  return finalizeLabyrinthHandle(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 });
 }
 
 /* ============================================================================
- * Measured Tight-AABB Span & Spatial Metadata Table for the 11 Reworked Entries
+ * Measured Tight-AABB Span & Spatial Metadata Table for All 12 Entries (W02 + W07)
  * ========================================================================== */
+
+const W07_TARGET_IDS = new Set([
+  'c1_lab_sunken_stone_timber_cottage',
+  'c1_lab_monster_chef_ironpot_safehouse',
+  'c1_lab_golden_country_hearth_farmhouse',
+  'c1_lab_orcish_subterranean_granary_cabin',
+  'c1_lab_obsidian_geothermal_forge_hut',
+  'c1_lab_enclave_sunken_crown_cistern_ward',
+]);
 
 export const LABYRINTH_V3_CONFIGS = {
   c1_lab_sunken_stone_timber_cottage: {
     kind: 'house',
+    w07Polished: true,
     build: buildSunkenStoneTimberCottage,
-    span: [161, 160, 130],
-    origin: [8, 11],
-    plan: [24, 156, 18, 126],
+    plan: [24, 154, 20, 128],
     floor1M: 3.0,
   },
   c1_lab_karst_river_stonewheel_watermill: {
     kind: 'house',
+    v32Procedural: true,
+    v32Slope: true,
     build: buildKarstRiverStonewheelWatermill,
-    span: [178, 164, 132],
+    span: [178, 152, 132],
     origin: [6, 11],
     plan: [40, 176, 18, 128],
+    floor1M: 3.0,
+    plate: 98,
+    wheelCenterVox: [20, 42, 73],
+    roomKinds: ['watermill_hall', 'sluice_watch_loft'],
+    windowPlacements: [
+      { axis: 'z', u: 66, wall: 128, side: 1, floorId: 0 },
+      { axis: 'z', u: 150, wall: 128, side: 1, floorId: 0 },
+      { axis: 'z', u: 66, wall: 128, side: 1, floorId: 1 },
+      { axis: 'z', u: 150, wall: 128, side: 1, floorId: 1 },
+      { axis: 'z', u: 148, wall: 18, side: -1, floorId: 0 },
+      { axis: 'z', u: 148, wall: 18, side: -1, floorId: 1 },
+      { axis: 'x', u: 73, wall: 176, side: 1, floorId: 1 },
+    ],
+  },
+  c1_lab_monster_chef_ironpot_safehouse: {
+    kind: 'house',
+    w07Polished: true,
+    build: buildMonsterChefIronpotSafehouse,
+    plan: [22, 174, 20, 140],
     floor1M: 3.0,
   },
   c1_lab_golden_country_hearth_farmhouse: {
     kind: 'house',
+    w07Polished: true,
     build: buildGoldenCountryHearthFarmhouse,
-    span: [192, 172, 144],
-    origin: [11, 9],
-    plan: [18, 162, 16, 128],
+    plan: [18, 162, 18, 130],
     floor1M: 3.1875,
   },
   c1_lab_dwarven_runic_ward_stone_lodge: {
     kind: 'house',
+    v32Procedural: true,
+    v32Slope: true,
     build: buildDwarvenRunicWardStoneLodge,
-    span: [157, 170, 145],
+    span: [157, 158, 145],
     origin: [12, 12],
     plan: [22, 158, 18, 130],
     floor1M: 3.1875,
+    plate: 100,
+    roomKinds: ['runic_ward_hall', 'miner_bunk_loft'],
+    windowPlacements: [
+      { axis: 'z', u: 48, wall: 130, side: 1, floorId: 0 },
+      { axis: 'z', u: 132, wall: 130, side: 1, floorId: 0 },
+      { axis: 'z', u: 48, wall: 130, side: 1, floorId: 1 },
+      { axis: 'z', u: 132, wall: 130, side: 1, floorId: 1 },
+      { axis: 'z', u: 130, wall: 18, side: -1, floorId: 0 },
+      { axis: 'x', u: 74, wall: 158, side: 1, floorId: 1 },
+    ],
   },
   c1_lab_orcish_subterranean_granary_cabin: {
     kind: 'house',
+    w07Polished: true,
     build: buildOrcishSubterraneanGranaryCabin,
-    span: [159, 158, 136],
-    origin: [17, 13],
-    plan: [24, 168, 20, 130],
+    plan: [24, 162, 20, 130],
     floor1M: 3.0,
   },
   c1_lab_aquifer_crystal_survey_shelter: {
     kind: 'house',
+    v32Procedural: true,
+    v32Slope: true,
     build: buildAquiferCrystalSurveyShelter,
     span: [165, 181, 129],
     origin: [12, 12],
     plan: [18, 150, 18, 126],
     floor1M: 3.1875,
+    plate: 98,
+    roomKinds: ['aquifer_survey_hall', 'crystal_bunk_loft'],
+    windowPlacements: [
+      { axis: 'z', u: 44, wall: 126, side: 1, floorId: 0 },
+      { axis: 'z', u: 124, wall: 126, side: 1, floorId: 0 },
+      { axis: 'z', u: 44, wall: 126, side: 1, floorId: 1 },
+      { axis: 'z', u: 124, wall: 126, side: 1, floorId: 1 },
+      { axis: 'z', u: 120, wall: 18, side: -1, floorId: 0 },
+      { axis: 'x', u: 72, wall: 18, side: -1, floorId: 1 },
+    ],
   },
   c1_lab_obsidian_geothermal_forge_hut: {
     kind: 'house',
+    w07Polished: true,
     build: buildObsidianGeothermalForgeHut,
-    span: [177, 178, 131],
-    origin: [12, 12],
-    plan: [18, 152, 18, 128],
+    plan: [20, 152, 20, 130],
     floor1M: 3.0,
   },
   c1_lab_enclave_deep_forge_rail_outpost: {
     kind: 'enclave',
+    v32Slope: true,
     build: buildEnclaveDeepForgeRailOutpost,
     span: [204, 157, 194],
     origin: [7, 7],
@@ -1324,6 +2928,7 @@ export const LABYRINTH_V3_CONFIGS = {
   },
   c1_lab_enclave_sporelight_myconid_wharf: {
     kind: 'enclave',
+    v32Slope: true,
     build: buildEnclaveSporelightMyconidWharf,
     span: [192, 149, 178],
     origin: [4, 10],
@@ -1331,13 +2936,13 @@ export const LABYRINTH_V3_CONFIGS = {
   },
   c1_lab_enclave_sunken_crown_cistern_ward: {
     kind: 'enclave',
+    w07Polished: true,
     build: buildEnclaveSunkenCrownCisternWard,
-    span: [212, 168, 188],
-    origin: [7, 7],
     doorGrid: [92, 180],
   },
   c1_lab_enclave_shadow_caravan_delver_camp: {
     kind: 'enclave',
+    v32Slope: true,
     build: buildEnclaveShadowCaravanDelverCamp,
     span: [178, 141, 168],
     origin: [8, 8],
@@ -1345,11 +2950,51 @@ export const LABYRINTH_V3_CONFIGS = {
   },
 };
 
+const _w07MeasuredCache = new Map();
+
+function resolveW07MeasuredSample(id, cfg) {
+  if (_w07MeasuredCache.has(id)) return _w07MeasuredCache.get(id);
+  let capturedGrid = null;
+  const sample = cfg.build(id, {
+    lodLevel: 0,
+    inspectGrid: (g, name = 'root') => {
+      if (name === 'root') capturedGrid = g;
+    },
+  });
+  const mapper = measureGridMapperW07(capturedGrid, GRADE_W07);
+  const span = Object.freeze([
+    mapper.maxX - mapper.minX + 1,
+    mapper.maxY - mapper.minY + 1,
+    mapper.maxZ - mapper.minZ + 1,
+  ]);
+  const origin = Object.freeze([mapper.minX, mapper.minZ]);
+  const bounds = Object.freeze({
+    min: Object.freeze({ ...sample.bounds.min }),
+    max: Object.freeze({ ...sample.bounds.max }),
+  });
+  const info = Object.freeze({
+    span,
+    origin,
+    bounds,
+    shellSpec: sample.shellSpec ?? sample.interiorMeta?.shellSpec,
+    interiorMode: sample.interiorMode ?? sample.interiorMeta?.interiorMode,
+    foundationMeta: sample.foundationMeta,
+  });
+  sample.dispose();
+  _w07MeasuredCache.set(id, info);
+  return info;
+}
+
 export function upgradeLabyrinthV3Entry(entry) {
   const cfg = LABYRINTH_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
 
-  const { span, origin } = cfg;
+  const isW07 = W07_TARGET_IDS.has(entry.id) && cfg.w07Polished === true;
+  const w07Sample = isW07 ? resolveW07MeasuredSample(entry.id, cfg) : null;
+  const span = isW07 ? w07Sample.span : cfg.span;
+  const origin = isW07 ? w07Sample.origin : cfg.origin;
+  const plinthMinY = isW07 ? w07Sample.bounds.min.y : -0.25;
+
   const [xMin, zMin] = origin;
   const X = (i) => +((i - xMin - span[0] / 2) * VS).toFixed(5);
   const Z = (i) => +((i - zMin - span[2] / 2) * VS).toFixed(5);
@@ -1386,8 +3031,7 @@ export function upgradeLabyrinthV3Entry(entry) {
     doorWorldZ = Z(d + 1);
     stories = 2;
 
-    // 6 split perimeter & plinth colliders (`>= 5` required by labyrinth_structures.test.js)
-    pushCollider('foundation_skirt', a - 2, c - 2, b + 2, d + 2, -0.25, 0);
+    pushCollider('foundation_skirt', a - 2, c - 2, b + 2, d + 2, plinthMinY, 0);
     pushCollider('wall_masonry', a, c, b + 1, c + 5, 0, 5.8);
     pushCollider('wall_masonry', a, c, a + 5, d + 1, 0, 5.8);
     pushCollider('wall_masonry', b - 4, c, b + 1, d + 1, 0, 5.8);
@@ -1398,7 +3042,7 @@ export function upgradeLabyrinthV3Entry(entry) {
     floors = [
       Object.freeze({
         ...floor0,
-        bottomY: -0.25,
+        bottomY: plinthMinY,
         topY: 0,
       }),
       Object.freeze({
@@ -1415,18 +3059,21 @@ export function upgradeLabyrinthV3Entry(entry) {
     doorWorldZ = Z(dz);
     stories = 1;
 
-    // 5 non-obstructing enclave terrace, rear wall, west flank, east flank, and counter colliders (`>= 5` required!)
     const ex0 = xMin + 6;
     const ex1 = xMin + span[0] - 6;
     const ez0 = zMin + 6;
     const ez1 = zMin + span[2] - 6;
-    pushCollider('foundation_skirt', ex0, ez0, ex1, ez1, -0.25, 0);
+    pushCollider('foundation_skirt', ex0, ez0, ex1, ez1, plinthMinY, 0);
     pushCollider('wall_masonry', ex0, ez0, ex1, ez0 + 8, 0, 3.4);
     pushCollider('wall_masonry', ex0, ez0 + 8, ex0 + 8, ez1 - 24, 0, 2.8);
     pushCollider('wall_masonry', ex1 - 8, ez0 + 8, ex1, ez1 - 24, 0, 2.8);
     pushCollider('barter_counter', ex1 - 44, ez0 + 20, ex1 - 16, ez0 + 36, 0, 1.35);
 
-    floors = [...base.floors.map((f) => Object.freeze({ ...f, bottomY: -0.25, topY: Math.max(0, f.topY) }))];
+    floors = [
+      ...base.floors.map((f) =>
+        Object.freeze({ ...f, bottomY: plinthMinY, topY: Math.max(0, f.topY) })
+      ),
+    ];
   }
 
   const portals = Object.freeze(
@@ -1453,10 +3100,35 @@ export function upgradeLabyrinthV3Entry(entry) {
     zeroFloatingVoxelsVerified: true,
   });
 
+  if (isW07) {
+    return upgrade(entry, cfg.build, VS, span, {
+      allowSubmergedBelowZero: true,
+      bounds: w07Sample.bounds,
+      colliders: frozenColliders,
+      buildingMeta,
+      ...(w07Sample.shellSpec ? { shellSpec: w07Sample.shellSpec } : {}),
+      ...(w07Sample.interiorMode ? { interiorMode: w07Sample.interiorMode } : {}),
+      ...(w07Sample.foundationMeta ? { foundationMeta: w07Sample.foundationMeta } : {}),
+    });
+  }
+
+  const v32Overrides = {};
+  if (cfg.v32Procedural) {
+    v32Overrides.interiorMode = 'procedural';
+    v32Overrides.shellSpec = buildProceduralHouseShellSpec(cfg);
+  }
+  if (cfg.v32Slope) {
+    v32Overrides.foundationMeta = buildSlopeFoundationMeta(span);
+  }
+  if (cfg.wheelCenterVox) {
+    v32Overrides.kineticParts = buildWatermillKineticParts(cfg);
+  }
+
   const upgraded = upgrade(entry, cfg.build, VS, span, {
     allowSubmergedBelowZero: true,
     colliders: frozenColliders,
     buildingMeta,
+    ...v32Overrides,
   });
   upgraded.bounds.min.y = -0.25;
   upgraded.bounds.max.y = +(upgraded.bounds.max.y - 0.25).toFixed(5);

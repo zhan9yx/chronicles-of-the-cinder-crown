@@ -10,7 +10,6 @@
  */
 
 import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { ungulateOrDrake } from '../../../../core/VoxelV3Anatomy.js';
 import {
   ASSET_BUDGETS,
   CANONICAL_COORDINATES,
@@ -22,7 +21,11 @@ import {
   IsekaiRelicAndGuildArtifactBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { APEX_GEAR_SPECS } from './apexGearSpecs.js';
-import { APEX_MONSTER_SPECS, APEX_MONSTER_V3_BUILDERS } from './apexMonsterSpecs.js';
+import {
+  APEX_MONSTER_SPECS,
+  APEX_MONSTER_V3_BUILDERS,
+  APEX_W02_PART1_DESCRIPTORS,
+} from './apexMonsterSpecs.js';
 import { APEX_PART_SPECS, APEX_PART_V3_BUILDERS } from './apexPartSpecs.js';
 import {
   buildApexAssetVisual,
@@ -559,18 +562,26 @@ export const pack = Object.freeze({
 export default pack;
 
 function masterEntry(entry) {
-  if (entry.id === 'c7_apex_frostwing_icedrake') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, true), 0.032, [271, 87, 258]);
   const spans = {
-    c7_apex_icecrown_mammoth: [69, 117, 201],
+    c7_apex_frostwing_icedrake: [179, 110, 225],
+    c7_apex_icecrown_mammoth: [55, 98, 165],
     c7_apex_avalanche_sabertooth: [43, 75, 190],
     c7_apex_sandstorm_hornwhale: [155, 55, 264],
     c7_apex_goldplate_scorpking: [111, 112, 159],
     c7_apex_redsand_frilldrake: [133, 86, 205],
-    c7_apex_riptide_seawyrm: [115, 87, 235],
-    c7_apex_ironbeak_hammershark: [141, 86, 197],
+    c7_apex_riptide_seawyrm: [107, 87, 235],
+    c7_apex_ironbeak_hammershark: [139, 86, 203],
   };
   const v3 = APEX_MONSTER_V3_BUILDERS[entry.id];
-  if (v3) return upgrade(entry, v3.build, v3.vs, spans[entry.id]);
+  if (v3) {
+    return upgrade(
+      entry,
+      v3.build,
+      v3.vs,
+      spans[entry.id],
+      APEX_W02_PART1_DESCRIPTORS[entry.id] ?? {}
+    );
+  }
   return entry;
 }
 

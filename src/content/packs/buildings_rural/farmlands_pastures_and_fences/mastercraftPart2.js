@@ -1393,8 +1393,467 @@ function resolvePart2Span(id, spec) {
 }
 
 export function upgradePart2RuralEntry(entry) {
+  if (W04_PART2_RURAL_SPECS[entry.id]) return upgradeW04Part2RuralEntry(entry);
   const spec = PART2_RURAL_V3_BUILDERS[entry.id];
   if (!spec) return entry;
   const span = resolvePart2Span(entry.id, spec);
   return upgrade(entry, spec.build, spec.vs, span);
+}
+
+
+/* ============================================================================
+ * Session 2 W04-C08 V3.2 Golden Wheat Terrace & 4 Farmstead Prop Budget Polishes
+ * (Strictly scoped to 5 W04 IDs; remaining 11 Part 2 siblings remain untouched!)
+ * ========================================================================== */
+
+function makeOctantPalP2W04(baseHex, count = 4) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = Math.min(7, i * 2);
+    out.push(
+      (Math.min(255, r0 + d) << 16) |
+        (Math.min(255, g0 + d) << 8) |
+        Math.min(255, b0 + d)
+    );
+  }
+  return out;
+}
+
+function calmPropMatW04(baseHex, isDistant = false, step = 12) {
+  if (isDistant) {
+    return () => baseHex;
+  }
+  const pal = makeOctantPalP2W04(baseHex, 4);
+  return (x, y, z) => pal[(((x / step) | 0) + ((y / 8) | 0) * 3 + ((z / step) | 0) * 5) & 3];
+}
+
+// 1. W04 V3.2 Split Firewood Shed Stack ('c10_frm_split_firewood_stack', LOD0 <= 22k, LOD1 <= 7.5k)
+function buildW04SplitFirewoodStackV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(118, 98, 78, 0.0078);
+  const earth = calmPropMatW04(0x4c3c2c, isDistant, 14);
+  const bluestone = calmPropMatW04(0x66707a, isDistant, 14);
+  const moss = calmPropMatW04(0x4e7c2e, isDistant, 12);
+  const oakPost = calmPropMatW04(0x5c3c24, isDistant, 12);
+  const cedarRoof = calmPropMatW04(0x865836, isDistant, 12);
+  const birchBark = calmPropMatW04(0xe2ded2, isDistant, 10);
+  const oakBark = calmPropMatW04(0x4c321e, isDistant, 10);
+  const heartGold = calmPropMatW04(0xd4aa70, isDistant, 10);
+  const heartWarm = calmPropMatW04(0xbe8e52, isDistant, 10);
+  const ironDark = calmPropMatW04(0x3a424e, isDistant, 12);
+  const steelEdge = calmPropMatW04(0xc8d2de, isDistant, 12);
+  const ashHandle = calmPropMatW04(0xb69060, isDistant, 12);
+
+  // Compact grounded stone & mossy earth apron (y = 0..6)
+  g.box(4, 0, 6, 113, 3, 71, earth);
+  g.box(7, 4, 9, 86, 6, 68, bluestone);
+  g.box(86, 4, 14, 110, 6, 64, moss);
+
+  // Timber sleeper skids & 4 mortised oak shelter posts
+  g.box(12, 7, 16, 82, 9, 20, oakPost);
+  g.box(12, 7, 56, 82, 9, 60, oakPost);
+  for (const px of [12, 79]) {
+    g.box(px, 7, 14, px + 3, 82, 17, oakPost);
+    g.box(px, 7, 59, px + 3, 70, 62, oakPost);
+    g.box(px, 68, 15, px + 3, 71, 62, oakPost);
+    g.box(px - 1, 65, 13, px + 4, 68, 18, ironDark, 'metal_voxel');
+  }
+
+  // Faceted 6-plank sloped cedar rain-shed roof (merges into clean board quads!)
+  for (let p = 0; p < 6; p += 1) {
+    const z0 = 10 + p * 9;
+    const z1 = Math.min(66, z0 + 9);
+    const ry = 88 - p * 3;
+    g.box(9, ry - 2, z0, 86, ry, z1, p % 2 === 0 ? cedarRoof : oakPost);
+  }
+
+  // Merged billet stack core + distinct split white-birch & red-oak end-grain faces (streamlined at distant LOD1)!
+  g.box(18, 10, 17, 76, 62, 59, oakBark);
+  const cols = isDistant ? [24, 48, 70] : [21, 31, 41, 51, 61, 71];
+  const rows = isDistant ? [18, 38, 54] : [14, 24, 34, 44, 54];
+  for (let r = 0; r < rows.length; r += 1) {
+    const cy = rows[r];
+    for (let c = 0; c < cols.length; c += 1) {
+      const cx = cols[c] + (r % 2 === 1 ? 2 : -1);
+      if (cx + 3 > 76) continue;
+      const isBirch = (r + c) % 2 === 0;
+      const bark = isBirch ? birchBark : oakBark;
+      const core = isBirch ? heartGold : heartWarm;
+      if (r === rows.length - 1 || c === 0 || c === cols.length - 1) {
+        g.box(cx - 3, cy - 3, 16, cx + 3, cy + 3, 60, bark);
+      }
+      g.box(cx - 3, cy - 3, 15, cx + 3, cy + 3, 16, core);
+      g.box(cx - 3, cy - 3, 60, cx + 3, cy + 3, 61, core);
+    }
+  }
+
+  // Octagonal seasoned oak chopping stump (cx = 98, cz = 39, y = 7..34) + embedded splitting axe
+  g.box(90, 7, 31, 106, 33, 47, oakBark);
+  g.box(92, 34, 33, 104, 34, 45, heartGold);
+  g.box(95, 32, 36, 101, 40, 42, ironDark, 'metal_voxel');
+  g.box(94, 31, 35, 102, 34, 43, steelEdge, 'metal_voxel');
+  g.box(98, 40, 39, 101, 56, 42, ashHandle);
+  g.box(100, 54, 41, 104, 68, 44, ashHandle);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 2. W04 V3.2 Two-Tier Thatched Skep Beehive Rack ('c10_frm_thatched_beehive_rack', LOD0 <= 22k, LOD1 <= 7.5k)
+function buildW04ThatchedBeehiveRackV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(114, 106, 72, 0.0078);
+  const turf = calmPropMatW04(0x4e7e2e, isDistant, 14);
+  const stone = calmPropMatW04(0x707882, isDistant, 14);
+  const firPost = calmPropMatW04(0x5e3e26, isDistant, 12);
+  const plank = calmPropMatW04(0x906440, isDistant, 12);
+  const strawSkep = calmPropMatW04(0xd8a446, isDistant, 8);
+  const strawBand = calmPropMatW04(0xc08a30, isDistant, 8);
+  const darkEntry = calmPropMatW04(0x2a1c12, isDistant, 10);
+  const thatchRoof = calmPropMatW04(0xc8963e, isDistant, 12);
+  const honeyJar = calmPropMatW04(0x9c5a2a, isDistant, 10);
+  const honeyGold = calmPropMatW04(0xf49e0c, isDistant, 10);
+  const linenCap = calmPropMatW04(0xf0e8d6, isDistant, 10);
+
+  // Clover-turf & flagstone base (y = 0..6) with wildflower accents
+  g.box(4, 0, 6, 109, 3, 65, turf);
+  g.box(9, 4, 10, 104, 6, 61, stone);
+  for (const [fx, fz, col] of [[14, 62, 0xfacc15], [54, 63, 0xe879f9], [96, 62, 0xfb7185]]) {
+    g.box(fx, 4, fz, fx + 2, 7, fz + 2, col);
+  }
+
+  // Two-tier mortised fir rack (lower shelf y = 19..21, upper shelf y = 56..58)
+  for (const px of [12, 98]) {
+    g.box(px, 7, 15, px + 4, 88, 19, firPost);
+    g.box(px, 7, 52, px + 4, 82, 56, firPost);
+    g.box(px, 18, 15, px + 4, 21, 56, firPost);
+    g.box(px, 55, 15, px + 4, 58, 56, firPost);
+  }
+  g.box(10, 20, 14, 103, 22, 57, plank);
+  g.box(10, 57, 15, 103, 59, 56, plank);
+
+  // Clean stepped-tier coiled-straw domed skep beehives (crisp concentric tiers instead of jagged 1-cell lathe rings!)
+  const stampCleanSkep = (cx, baseY, cz, rBase) => {
+    const tiers = [
+      [0, 7, rBase, strawSkep],
+      [8, 14, rBase - 1, strawBand],
+      [15, 20, rBase - 3, strawSkep],
+      [21, 24, rBase - 6, strawBand],
+      [25, 27, 3, strawSkep],
+    ];
+    for (const [dy0, dy1, r, mat] of tiers) {
+      g.box(cx - r, baseY + dy0, cz - r + 1, cx + r, baseY + dy1, cz + r - 1, mat);
+      g.box(cx - r + 1, baseY + dy0, cz - r, cx + r - 1, baseY + dy1, cz + r, mat);
+    }
+    g.box(cx - 4, baseY, cz + rBase - 1, cx + 4, baseY + 2, cz + rBase + 3, plank);
+    g.box(cx - 2, baseY + 2, cz + rBase - 1, cx + 2, baseY + 6, cz + rBase + 1, darkEntry);
+  };
+
+  stampCleanSkep(33, 23, 35, 11);
+  stampCleanSkep(64, 23, 35, 11);
+  stampCleanSkep(49, 60, 35, 11);
+
+  // Honey jars & wooden honeycomb frame
+  g.box(84, 23, 30, 94, 37, 40, honeyJar);
+  g.box(83, 38, 29, 95, 40, 41, linenCap);
+  g.box(76, 60, 30, 86, 72, 40, honeyJar);
+  g.box(78, 73, 32, 84, 74, 38, honeyGold);
+  g.box(19, 60, 27, 29, 73, 43, plank);
+  g.box(21, 62, 29, 27, 71, 41, honeyGold);
+
+  // Faceted pitched thatched rain-hood canopy over upper tier (7 clean thatch courses!)
+  g.box(10, 82, 15, 103, 86, 19, firPost);
+  g.box(10, 80, 52, 103, 84, 56, firPost);
+  const roofCourses = [
+    [10, 17, 89],
+    [18, 25, 94],
+    [26, 35, 98],
+    [36, 44, 95],
+    [45, 53, 90],
+    [54, 61, 85],
+  ];
+  for (let i = 0; i < roofCourses.length; i += 1) {
+    const [z0, z1, ry] = roofCourses[i];
+    g.box(7, ry - 3, z0, 106, ry, z1, i === 2 ? firPost : thatchRoof);
+  }
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 3. W04 V3.2 Grooved Stone-Roller Threshing Yard ('c10_frm_stone_roller_thresh_yard', LOD0 <= 22k, LOD1 <= 7.5k, boxes << 4000!)
+function buildW04StoneRollerThreshYardV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(126, 86, 102, 0.0078);
+  const stoneSlab = calmPropMatW04(0x727a84, isDistant, 14);
+  const stoneRoller = calmPropMatW04(0x5c646e, isDistant, 10);
+  const stoneGroove = calmPropMatW04(0x78828e, isDistant, 10);
+  const wheatMat = calmPropMatW04(0xdca844, isDistant, 12);
+  const wheatSheaf = calmPropMatW04(0xe8b852, isDistant, 10);
+  const oakYoke = calmPropMatW04(0x624026, isDistant, 12);
+  const ashHandle = calmPropMatW04(0xb28a58, isDistant, 12);
+  const bamboo = calmPropMatW04(0xc69a52, isDistant, 10);
+  const iron = calmPropMatW04(0x3a424c, isDistant, 12);
+  const brass = calmPropMatW04(0xc8963a, isDistant, 12);
+
+  // Dressed bluestone courtyard slab & layered octagonal golden grain spread (only 6 box stamps instead of 6,500 per-cell boxes!)
+  g.box(4, 0, 5, 121, 5, 96, stoneSlab);
+  g.box(18, 6, 18, 106, 8, 82, wheatMat);
+  g.box(24, 6, 14, 100, 8, 86, wheatMat);
+  g.box(28, 9, 24, 96, 10, 76, wheatSheaf);
+
+  // Faceted octagonal grooved bluestone threshing roller ('碌碡', x = 38..80, cy = 21, cz = 45, r = 12)
+  g.box(38, 11, 36, 80, 31, 54, stoneRoller);
+  g.box(38, 14, 33, 80, 28, 57, stoneRoller);
+  g.box(38, 9, 39, 80, 33, 51, stoneRoller);
+  if (!isDistant) {
+    for (let gx = 42; gx <= 76; gx += 6) {
+      g.box(gx, 9, 38, gx + 2, 33, 52, stoneGroove);
+    }
+  }
+
+  // Iron axle gudgeon pins & mortised oak draft yoke resting forward
+  g.box(32, 19, 43, 86, 23, 47, iron, 'metal_voxel');
+  g.box(33, 18, 42, 37, 24, 78, oakYoke);
+  g.box(81, 18, 42, 85, 24, 78, oakYoke);
+  g.box(33, 18, 74, 85, 24, 79, oakYoke);
+  g.box(57, 13, 78, 61, 20, 91, oakYoke);
+  g.box(57, 6, 88, 61, 15, 92, oakYoke);
+  g.box(57, 12, 91, 61, 16, 95, brass, 'metal_voxel');
+
+  // Bound golden wheat shock on West corner + upright 3-prong wooden pitchfork
+  g.box(13, 6, 22, 27, 30, 36, wheatSheaf);
+  g.box(15, 31, 24, 25, 48, 34, wheatMat);
+  g.box(14, 28, 23, 26, 31, 35, oakYoke);
+  g.box(27, 6, 38, 29, 70, 40, ashHandle);
+  g.box(23, 69, 38, 33, 71, 40, ashHandle);
+  for (const px of [23, 28, 33]) {
+    g.box(px, 71, 38, px + 1, 80, 39, ashHandle);
+  }
+
+  // Woven bamboo winnowing basket heaped with golden grain on East corner
+  g.box(96, 6, 30, 114, 15, 48, bamboo);
+  g.box(99, 16, 33, 111, 20, 45, wheatSheaf);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 4. W04 V3.2 Thatched Fieldside Herbal-Tea Waterjar Stand ('c10_frm_fieldside_waterjar_stand', LOD0 <= 22k, LOD1 <= 7.5k)
+function buildW04FieldsideWaterjarStandV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(114, 122, 94, 0.0076);
+  const earth = calmPropMatW04(0x504030, isDistant, 14);
+  const turf = calmPropMatW04(0x4c7e2c, isDistant, 12);
+  const stone = calmPropMatW04(0x6e7680, isDistant, 14);
+  const firPost = calmPropMatW04(0x5c3c24, isDistant, 12);
+  const tableWood = calmPropMatW04(0x90623e, isDistant, 12);
+  const thatchRoof = calmPropMatW04(0xc8963c, isDistant, 12);
+  const bamboo = calmPropMatW04(0x98b452, isDistant, 10);
+  const jarClay = calmPropMatW04(0x884a30, isDistant, 10);
+  const redCloth = calmPropMatW04(0xb8362e, isDistant, 10);
+  const celadon = calmPropMatW04(0x9ec4b4, isDistant, 10);
+  const herbalTea = calmPropMatW04(0xc87a2a, isDistant, 10);
+  const strawHat = calmPropMatW04(0xdcb664, isDistant, 10);
+
+  // Grounded stone & turf rest apron (y = 0..6)
+  g.box(5, 0, 6, 108, 3, 87, earth);
+  g.box(10, 4, 11, 103, 6, 82, stone);
+  g.box(7, 4, 7, 19, 7, 19, turf);
+  g.box(94, 4, 74, 106, 7, 86, turf);
+
+  // 4 peeled-fir shelter posts + waist-high serving table (y = 38..42) & lower bamboo shelf (y = 21..23)
+  for (const px of [16, 93]) {
+    for (const pz of [18, 71]) {
+      g.box(px, 7, pz, px + 4, 94, pz + 4, firPost);
+    }
+    g.box(px, 20, 20, px + 4, 23, 73, firPost);
+    g.box(px, 37, 18, px + 4, 40, 75, firPost);
+  }
+  g.box(14, 40, 16, 99, 43, 77, tableWood);
+  g.box(18, 22, 24, 95, 23, 69, bamboo);
+
+  // Faceted double-pitched thatched sun-canopy roof (y = 90..117, ridge along X at z = 46)
+  g.box(14, 91, 18, 99, 95, 22, firPost);
+  g.box(14, 91, 71, 99, 95, 75, firPost);
+  for (let step = 0; step < 5; step += 1) {
+    const ry = 94 + step * 5;
+    const zLo0 = 10 + step * 7;
+    const zHi1 = 83 - step * 7;
+    g.box(10, ry, zLo0, 103, ry + 4, zLo0 + 7, step === 2 ? bamboo : thatchRoof);
+    g.box(10, ry, zHi1 - 7, 103, ry + 4, zHi1, step === 2 ? bamboo : thatchRoof);
+  }
+  g.box(10, 114, 43, 103, 118, 50, firPost);
+
+  // Faceted coarse-terracotta herbal-tea water jar with lug handles, red cloth cover, wooden lid & bamboo ladle
+  const jx = 45, jz = 46;
+  g.box(jx - 11, 44, jz - 11, jx + 11, 52, jz + 11, jarClay);
+  g.box(jx - 14, 53, jz - 14, jx + 14, 72, jz + 14, jarClay);
+  g.box(jx - 11, 73, jz - 11, jx + 11, 80, jz + 11, jarClay);
+  g.box(jx - 16, 62, jz - 2, jx - 14, 72, jz + 2, jarClay);
+  g.box(jx + 14, 62, jz - 2, jx + 16, 72, jz + 2, jarClay);
+  g.box(jx - 12, 81, jz - 12, jx + 12, 83, jz + 12, redCloth);
+  g.box(jx - 9, 84, jz - 9, jx + 9, 86, jz + 9, tableWood);
+  g.box(jx - 4, 87, jz - 2, jx + 26, 88, jz + 2, bamboo);
+
+  // Two celadon drinking bowls with amber herbal tea
+  for (const bz of [34, 58]) {
+    g.box(74, 44, bz - 6, 86, 50, bz + 6, celadon);
+    g.box(76, 50, bz - 4, 84, 51, bz + 4, herbalTea);
+  }
+
+  // Hanging woven straw sun-hat on SE post
+  g.box(96, 60, 65, 99, 78, 81, strawHat);
+  g.box(98, 65, 69, 102, 73, 77, strawHat);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 5. W04 V3.2 Golden Wheat Terrace Plot ('c10_frm_golden_wheat_plot', flora, LOD0 <= 155k, LOD1 <= 48k, minY = -0.20m <= -0.18m!)
+const WHEAT_SUBMERGED_Y = -0.2; // 8 cells * 0.025m = 0.20m submerged dry-stone & earth root skirt (<= -0.18m!)
+
+function buildW04GoldenWheatPlotV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(142, 80, 116, 0.025);
+  const stoneWall = calmPropMatW04(0x68727e, isDistant, 12);
+  const quoinStone = calmPropMatW04(0x828c98, isDistant, 10);
+  const deepSoil = calmPropMatW04(0x4c3a28, isDistant, 12);
+  const ridgeLoam = calmPropMatW04(0x685038, isDistant, 10);
+  const turfVerge = calmPropMatW04(0x528230, isDistant, 10);
+  const stalkGold = calmPropMatW04(0xc89a3c, isDistant, 8);
+  const stalkWarm = calmPropMatW04(0xb4862e, isDistant, 8);
+  const earGold = calmPropMatW04(0xf0c04c, isDistant, 6);
+  const earBright = calmPropMatW04(0xfce088, isDistant, 6);
+  const oakPost = calmPropMatW04(0x5e3c24, isDistant, 10);
+  const signBoard = calmPropMatW04(0x9c7248, isDistant, 10);
+  const iron = calmPropMatW04(0x465468, isDistant, 10);
+
+  // Irregular terraced dry-stone & root-earth skirt from y = 0..20 (y = 8 is ground 0.00m -> minY = -0.20m, zero coaster disk!)
+  g.box(6, 0, 8, 131, 7, 105, stoneWall);
+  g.box(4, 2, 18, 136, 19, 98, stoneWall);
+  g.box(14, 0, 4, 122, 19, 111, stoneWall);
+  // Hollow underground core to save hidden faces
+  g.clearBox(18, 2, 18, 120, 12, 96);
+  g.box(10, 13, 12, 128, 20, 102, deepSoil);
+
+  // Stepped corner field boulders & grassy verges (breaks any elliptical outline -> disk IoU << 0.80!)
+  for (const [qx, qz, qw, qd] of [[4, 6, 12, 14], [125, 8, 12, 12], [6, 98, 14, 13], [122, 96, 15, 15]]) {
+    g.box(qx, 0, qz, qx + qw, 22, qz + qd, quoinStone);
+  }
+  g.box(8, 18, 102, 42, 22, 109, turfVerge);
+  g.box(96, 18, 5, 130, 22, 12, turfVerge);
+
+  // 4 raised golden-loam crop ridges with coherent wind-rippled golden wheat sheaves & panicle crests (y = 21..64)
+  const ridges = [22, 43, 64, 85];
+  const stepX = isDistant ? 12 : 8;
+  for (let rIdx = 0; rIdx < ridges.length; rIdx += 1) {
+    const rz = ridges[rIdx];
+    g.box(14, 21, rz - 5, 122, 24, rz + 5, ridgeLoam);
+    // Continuous dense lower wheat culm hedge core per ridge (eliminates inner air fragmentation while preserving airy upper ears!)
+    g.box(16, 25, rz - 3, 118, 41, rz + 3, rIdx % 2 === 0 ? stalkGold : stalkWarm);
+
+    for (let wx = 16; wx <= 116; wx += stepX) {
+      const wave = Math.round(Math.sin(wx * 0.09 + rz * 0.07) * 4);
+      const topY = 54 + ((wx + rz) % 6) + Math.max(0, wave);
+      const lean = 3 + Math.max(0, wave);
+      const sCol = ((wx / stepX) | 0) % 2 === 0 ? stalkGold : stalkWarm;
+      const eCol = ((wx / stepX + rIdx) | 0) % 2 === 0 ? earGold : earBright;
+
+      // Wind-leaning upper culm cluster & nodding bearded golden panicle heads
+      g.box(wx, 40, rz - 4, wx + 4, topY - 6, rz + 4, sCol);
+      g.box(wx + 2, topY - 7, rz - 3, wx + 5 + Math.min(3, lean), topY, rz + 3, eCol);
+      if (!isDistant) {
+        g.box(wx + 5, topY - 3, rz - 2, wx + 7 + Math.min(3, lean), topY + 2, rz + 1, earBright);
+      }
+    }
+  }
+
+  // Scarlet field poppies along south stone verge
+  for (const [px, pz] of [[26, 104], [58, 105], [90, 104]]) {
+    g.box(px, 21, pz, px + 1, 27, pz + 1, turfVerge);
+    g.box(px, 28, pz, px + 2, 29, pz + 2, 0xe11d48);
+  }
+
+  // Mortised oak field-boundary marker stake, wooden plot plaque, bound harvest sheaf & iron sickle (y = 21..78)
+  g.box(124, 21, 96, 129, 78, 101, oakPost);
+  g.box(112, 60, 97, 125, 71, 100, signBoard);
+  g.box(111, 71, 96, 130, 73, 102, oakPost);
+  g.box(113, 21, 94, 122, 44, 103, earGold);
+  g.box(112, 31, 93, 123, 33, 104, oakPost);
+  g.box(104, 22, 101, 111, 25, 105, iron, 'metal_voxel');
+
+  const pruneRes = g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += WHEAT_SUBMERGED_Y;
+    }
+  }
+  h.bounds = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + WHEAT_SUBMERGED_Y).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + WHEAT_SUBMERGED_Y).toFixed(5), z: h.bounds.max.z },
+  };
+  h.object3D.bounds = h.bounds;
+  attachRuralVoxelStats(h, g, pruneRes.pruned);
+  h.object3D.userData.voxelStats.boundsMinY = WHEAT_SUBMERGED_Y;
+  h.object3D.userData.voxelStats.boundsMaxY = h.bounds.max.y;
+  return h;
+}
+
+export const W04_PART2_RURAL_SPECS = {
+  c10_frm_split_firewood_stack: {
+    vs: 0.0078,
+    build: buildW04SplitFirewoodStackV3,
+    span: [110, 89, 66],
+  },
+  c10_frm_thatched_beehive_rack: {
+    vs: 0.0078,
+    build: buildW04ThatchedBeehiveRackV3,
+    span: [106, 90, 60],
+  },
+  c10_frm_stone_roller_thresh_yard: {
+    vs: 0.0078,
+    build: buildW04StoneRollerThreshYardV3,
+    span: [118, 81, 92],
+  },
+  c10_frm_fieldside_waterjar_stand: {
+    vs: 0.0076,
+    build: buildW04FieldsideWaterjarStandV3,
+    span: [104, 119, 82],
+  },
+  c10_frm_golden_wheat_plot: {
+    vs: 0.025,
+    submergedY: WHEAT_SUBMERGED_Y,
+    build: buildW04GoldenWheatPlotV3,
+    span: [134, 79, 108],
+  },
+};
+
+function upgradeW04Part2RuralEntry(entry) {
+  const spec = W04_PART2_RURAL_SPECS[entry.id];
+  if (!spec) return null;
+
+  if (typeof spec.submergedY === 'number') {
+    const [w, h, d] = spec.span.map((n) => +(n * spec.vs).toFixed(5));
+    const exactBounds = Object.freeze({
+      min: Object.freeze({ x: +(-w * 0.5).toFixed(5), y: spec.submergedY, z: +(-d * 0.5).toFixed(5) }),
+      max: Object.freeze({ x: +(w * 0.5).toFixed(5), y: +(h + spec.submergedY).toFixed(5), z: +(d * 0.5).toFixed(5) }),
+    });
+    const colliders = entry.colliders?.map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds: exactBounds,
+          })
+        : c
+    );
+    return upgrade(entry, spec.build, spec.vs, spec.span, {
+      bounds: exactBounds,
+      ...(colliders ? { colliders: Object.freeze(colliders) } : {}),
+      allowSubmergedBelowZero: true,
+    });
+  }
+
+  return upgrade(entry, spec.build, spec.vs, spec.span);
 }

@@ -23,6 +23,39 @@ import { normalizeGrowthStage } from './rareHarvestVoxelMesher.js';
 const MAT_MATTE = 1;
 const MAT_TRIM = 'metal_hardware';
 
+function quantPaintW12(fn, q = 3) {
+  if (q <= 1) return fn;
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
+function shiftHandleYW12(h, dy) {
+  if (!dy) return h;
+  if (Array.isArray(h.object3D?.buffers)) {
+    for (const buf of h.object3D.buffers) {
+      const pos = buf?.positions;
+      if (pos) {
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += dy;
+        }
+      }
+    }
+  }
+  const bMinY = +((h.bounds?.min?.y ?? 0) + dy).toFixed(5);
+  const bMaxY = +((h.bounds?.max?.y ?? 0) + dy).toFixed(5);
+  const shiftedBounds = Object.freeze({
+    min: Object.freeze({ ...h.bounds.min, y: bMinY }),
+    max: Object.freeze({ ...h.bounds.max, y: bMaxY }),
+  });
+  if (h.object3D?.userData?.voxelStats) {
+    h.object3D.userData.voxelStats = {
+      ...h.object3D.userData.voxelStats,
+      boundsMinY: bMinY,
+      boundsMaxY: bMaxY,
+    };
+  }
+  return { ...h, bounds: shiftedBounds };
+}
+
 function dualPaint(kindA, hexA, kindB, hexB, step = 3) {
   const fnA = paint(kindA, hexA);
   const fnB = paint(kindB, hexB);
@@ -349,23 +382,38 @@ function buildCeladonWineDecanter(id, ctx) {
   return finishPart2Asset(id, g, ctx);
 }
 
-// 3. c9_har_rattan_picnic_hamper (藤编野餐篮, max <= 0.65m)
-function buildRattanPicnicHamper(id, ctx) {
+// 3. c9_har_rattan_picnic_hamper (藤编野餐篮, max <= 0.65m, W12 [P1] LOD0/LOD1 budget polish)
+function buildRattanPicnicHamper(id, ctx = {}) {
   const vs = 0.0065;
+  const isLod1 = (ctx.lodLevel ?? 0) >= 1;
+  const q = isLod1 ? 6 : 3;
+  const weaveStep = isLod1 ? 5 : 3;
+  const gingStep = isLod1 ? 6 : 4;
   const g = grid(88, 68, 62, vs);
+
+  const thatchFn = quantPaintW12(paint('thatch', 0xd4943a), q);
+  const timberFn = quantPaintW12(paint('timber', 0x9c6221), q);
   const rattanWeave = (x, y, z) =>
-    ((Math.floor(x / 2) + Math.floor(y / 2) + Math.floor(z / 2)) & 1)
-      ? paint('thatch', 0xd4943a)(x, y, z)
-      : paint('timber', 0x9c6221)(x, y, z);
-  const leatherStrap = paint('silk', 0x4f2b17);
+    ((Math.floor(x / weaveStep) + Math.floor(y / weaveStep) + Math.floor(z / weaveStep)) & 1)
+      ? thatchFn(x, y, z)
+      : timberFn(x, y, z);
+  const leatherStrap = quantPaintW12(paint('silk', 0x4f2b17), q);
+  const redDark = quantPaintW12(paint('silk', 0xc81e1e), q);
+  const redMid = quantPaintW12(paint('silk', 0xf87171), q);
+  const redLight = quantPaintW12(paint('silk', 0xfef2f2), q);
   const ginghamCloth = (x, y, z) => {
-    const gx = Math.floor(x / 3) & 1;
-    const gz = Math.floor((z + y) / 3) & 1;
-    if (gx && gz) return paint('silk', 0xc81e1e)(x, y, z);
-    if (gx || gz) return paint('silk', 0xf87171)(x, y, z);
-    return paint('silk', 0xfef2f2)(x, y, z);
+    const gx = Math.floor(x / gingStep) & 1;
+    const gz = Math.floor((z + y) / gingStep) & 1;
+    if (gx && gz) return redDark(x, y, z);
+    if (gx || gz) return redMid(x, y, z);
+    return redLight(x, y, z);
   };
-  const brass = paint('metal', 0xd99e2b);
+  const brass = quantPaintW12(paint('metal', 0xd99e2b), q);
+  const glazeGlass = quantPaintW12(paint('glaze', 0xdbeafe), q);
+  const glazeBerry = quantPaintW12(paint('glaze', 0xbe123c), q);
+  const crustLoaf = quantPaintW12(dualPaint('plaster', 0xd98a2b, 'plaster', 0xf5c26b, 4), q);
+  const appleRed = quantPaintW12(paint('glaze', 0xdc2626), q);
+  const appleLeaf = quantPaintW12(paint('thatch', 0x15803d), q);
 
   // Woven rattan hamper body (x = 9..78, z = 10..51, y = 0..31) hollowed inside (y = 6..31)
   g.box(9, 0, 10, 78, 30, 51, rattanWeave);
@@ -387,36 +435,42 @@ function buildRattanPicnicHamper(id, ctx) {
   // Left split rattan lid closed flat (x = 9..42, y = 32..36); right split lid propped open (x = 45..78)
   g.box(9, 32, 10, 42, 35, 51, rattanWeave);
   g.box(22, 35, 10, 26, 36, 51, leatherStrap);
-  for (let i = 0; i <= 26; i += 1) {
+  const lidStep = isLod1 ? 3 : 2;
+  for (let i = 0; i <= 26; i += lidStep) {
     const lx = 45 + i;
     const ly = 32 + Math.round(i * 0.68);
-    g.box(lx, ly, 11, Math.min(79, lx + 3), ly + 2, 50, rattanWeave);
+    g.box(lx, ly, 11, Math.min(79, lx + lidStep + 1), ly + 2, 50, rattanWeave);
   }
 
   // Picnic treats nestled inside the open right half: ruby berry-jam jar, golden baguette loaf & honey apple
-  sculptHollowCupOrPot(g, {
-    cx: 56,
-    cz: 24,
-    y0: 9,
-    y1: 24,
-    rx0: 5.2,
-    rz0: 5.2,
-    rx1: 5.4,
-    rz1: 5.4,
-    wall: 1.3,
-    floor: 2,
-    outer: paint('glaze', 0xdbeafe),
-    inner: paint('glaze', 0xbe123c),
-    lip: brass,
-    lipMat: MAT_TRIM,
-  });
-  g.ellipsoid(56, 17, 24, 4.2, 5.5, 4.2, paint('glaze', 0xbe123c));
-  g.box(52, 24, 20, 60, 26, 28, ginghamCloth);
+  if (!isLod1) {
+    sculptHollowCupOrPot(g, {
+      cx: 56,
+      cz: 24,
+      y0: 9,
+      y1: 24,
+      rx0: 5.2,
+      rz0: 5.2,
+      rx1: 5.4,
+      rz1: 5.4,
+      wall: 1.3,
+      floor: 2,
+      outer: glazeGlass,
+      inner: glazeBerry,
+      lip: brass,
+      lipMat: MAT_TRIM,
+    });
+    g.ellipsoid(56, 17, 24, 4.2, 5.5, 4.2, glazeBerry);
+    g.box(52, 24, 20, 60, 26, 28, ginghamCloth);
+  } else {
+    g.box(51, 9, 19, 61, 24, 29, glazeBerry);
+    g.box(52, 24, 20, 60, 26, 28, ginghamCloth);
+  }
 
   // Crusty scored golden country loaf + crisp red apple
-  g.ellipsoid(63, 15, 38, 8.5, 6.2, 5.5, dualPaint('plaster', 0xd98a2b, 'plaster', 0xf5c26b, 3));
-  g.ellipsoid(50, 14, 38, 4.5, 4.5, 4.5, paint('glaze', 0xdc2626));
-  g.box(50, 18, 38, 50, 20, 38, paint('thatch', 0x15803d));
+  g.ellipsoid(63, 15, 38, 8.5, 6.2, 5.5, crustLoaf);
+  g.ellipsoid(50, 14, 38, 4.5, 4.5, 4.5, appleRed);
+  g.box(50, 18, 38, 50, 20, 38, appleLeaf);
 
   // Twin arched braided-rattan carrying handles rising over the central divider spine (x = 42..45)
   g.box(41, 9, 10, 45, 35, 51, rattanWeave);
@@ -1361,80 +1415,88 @@ function buildCrimsonSunwarmPepper(id, ctx = {}) {
 }
 
 // Shared heirloom broad-crowned orchard tree builder (guarantees y >= 3.85m, min(w, d) >= 0.90 * y >> 0.72 * y!)
-function buildHeirloomOrchardTree(id, ctx, cfg) {
+const ORCHARD_ROOT_DEPTH_CELLS = 12; // 12 * 0.034m = 0.408m -> minY = -0.408m (<= -0.35m)
+
+function buildHeirloomOrchardTree(id, ctx = {}, cfg) {
   const stage = normalizeGrowthStage(ctx?.growthStage);
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
+  const q = isLod1 ? 10 : 6;
   const vs = 0.034;
-  const g = grid(126, 124, 124, vs);
-  const cx = 63;
-  const cz = 62;
+  const R = ORCHARD_ROOT_DEPTH_CELLS;
+  const g = grid(130, 138, 130, vs);
+  const cx = 65;
+  const cz = 65;
 
-  const stone = dualPaint('ashlar', cfg.stoneHex, 'ashlar', shadeColorHex(cfg.stoneHex, 0.78), 4);
-  const moss = paint('thatch', cfg.mossHex);
-  const soil = dualPaint('ashlar', cfg.soilHex, 'plaster', shadeColorHex(cfg.soilHex, 0.75), 3);
-  const bark = dualPaint('timber', cfg.barkHex, 'timber', shadeColorHex(cfg.barkHex, 0.78), 4);
-  const leafDeep = paint('thatch', cfg.leafDeepHex);
-  const leafMid = paint('thatch', cfg.leafMidHex);
-  const leafTop = paint('thatch', cfg.leafTopHex);
-  const fruitCol = dualPaint('glaze', cfg.fruitMainHex, 'glaze', cfg.fruitAltHex, 2);
+  const bark = quantPaintW12(dualPaint('timber', cfg.barkHex, 'timber', shadeColorHex(cfg.barkHex, 0.72), 4), q);
+  const rootBark = quantPaintW12(dualPaint('timber', shadeColorHex(cfg.barkHex, 0.78), 'ashlar', cfg.soilHex, 4), q);
+  const leafDeep = quantPaintW12(paint('thatch', cfg.leafDeepHex), q);
+  const leafMid = quantPaintW12(paint('thatch', cfg.leafMidHex), q);
+  const leafTop = quantPaintW12(paint('thatch', cfg.leafTopHex), q);
+  const fruitCol = quantPaintW12(dualPaint('glaze', cfg.fruitMainHex, 'glaze', cfg.fruitAltHex, 3), q);
 
-  // Raised octagonal stone orchard root-collar & mossy soil mound (y = 0..7)
-  lathe(g, cx, cz, [[0, 36], [5, 35], [7, 31]], stone);
-  lathe(g, cx, cz, [[1, 31], [8, 28]], soil);
-  for (let i = 0; i < 10; i += 1) {
-    const a = i * 0.63;
-    g.ellipsoid(cx + Math.cos(a) * 32, 7, cz + Math.sin(a) * 32, 4.5, 2.0, 4.5, moss);
-    // Fallen petals resting directly on the connected orchard turf mound
-    g.ellipsoid(cx + Math.cos(a + 0.3) * 23, 8, cz + Math.sin(a + 0.3) * 23, 2.2, 1.0, 2.0, cfg.petalHex);
-  }
-
-  if (cfg.withBasket) {
-    const rattan = paint('thatch', 0xc8933c);
-    sculptHollowCupOrPot(g, {
-      cx: cx + 20,
-      cz: cz + 17,
-      y0: 8,
-      y1: 18,
-      rx0: 5.5,
-      rz0: 5.5,
-      rx1: 7.0,
-      rz1: 7.0,
-      wall: 1.8,
-      floor: 2,
-      outer: rattan,
-      inner: fruitCol,
-    });
-    g.ellipsoid(cx + 20, 17, cz + 17, 5.2, 2.5, 5.2, fruitCol);
-  }
-
-  // Radiating gnarled surface roots gripping the orchard mound
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 0.7 + 0.2;
-    const p = (r, y) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-    strand(g, [p(27, 7), p(17, 10), p(8, 16), p(3, 24)], bark, 2.8);
+  // Asymmetric deep radiating root flare & taproot plunging to y = 0 (minY = -0.408m, zero coaster disk!)
+  const phase = cfg.branchPhase || 0;
+  // Central tapered taproot core below grade (y = 0..R+4)
+  sweepPath(
+    g,
+    [
+      [cx + 1, 0, cz - 1],
+      [cx - 1, Math.round(R * 0.55), cz + 1],
+      [cx, R + 6, cz],
+    ],
+    2.6,
+    5.6,
+    rootBark
+  );
+  // 7 asymmetric exposed radiating buttress roots arching over soil line and anchoring into deep earth (y = 0..2)
+  const rootAngles = [0.18, 1.04, 1.98, 2.74, 3.66, 4.58, 5.42];
+  const rootReaches = [24, 17, 26, 15, 22, 18, 25];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i] + phase * 0.45;
+    const reach = rootReaches[i];
+    const bend = (i % 2 === 0 ? 1 : -1) * 4.5;
+    const rp = (rad, y, tang = 0) => [
+      cx + rad * Math.cos(a) - tang * Math.sin(a),
+      y,
+      cz + rad * Math.sin(a) + tang * Math.cos(a),
+    ];
+    sweepPath(
+      g,
+      [
+        rp(3.5, R + 16 + (i % 3) * 2, 0),
+        rp(reach * 0.36, R + 6, bend * 0.4),
+        rp(reach * 0.72, R + 1, bend),
+        rp(reach, i % 2 === 0 ? 0 : 1, bend * 0.6),
+      ],
+      3.4,
+      1.6,
+      i % 2 === 0 ? bark : rootBark
+    );
   }
 
   const scale = stage === 'seedling' ? 0.52 : stage === 'flowering' ? 0.82 : 1.0;
-  const trunkH = Math.round(58 * scale);
+  const trunkH = R + Math.round(56 * scale);
 
   // Twice-bent gnarled ancient orchard trunk (at least 2 organic directional inflections)
   strand(
     g,
     [
-      [cx, 7, cz],
-      [cx - 6, Math.round(trunkH * 0.38), cz + 4],
-      [cx + 5, Math.round(trunkH * 0.74), cz - 3],
+      [cx, R + 2, cz],
+      [cx - 6, R + Math.round(21 * scale), cz + 4],
+      [cx + 5, R + Math.round(41 * scale), cz - 3],
       [cx - 2, trunkH, cz + 2],
     ],
     bark,
-    stage === 'seedling' ? 4.2 : 6.8
+    stage === 'seedling' ? 4.2 : 6.4
   );
 
-  // 10 wide-spreading primary boughs & multi-level sunlit fruiting crown domes
-  const crownReach = Math.round(44 * scale);
-  for (let i = 0; i < 10; i += 1) {
-    const a = i * 2.38 + (cfg.branchPhase || 0);
+  // 9 wide-spreading primary boughs & layered sunlit fruiting crown clusters (preserving open crownVoid & silhouette)
+  const crownReach = Math.round(42 * scale);
+  const boughCount = 7;
+  for (let i = 0; i < boughCount; i += 1) {
+    const a = i * 2.39996 + phase;
     const r = crownReach - (i % 3) * 4;
-    const yTip = trunkH + Math.round((22 + i * 3.2) * scale);
+    const yTip = trunkH + Math.round((20 + i * 3.1) * scale);
     const pt = (rad, h, tang = 0) => [
       cx + rad * Math.cos(a) - tang * Math.sin(a),
       h,
@@ -1445,38 +1507,39 @@ function buildHeirloomOrchardTree(id, ctx, cfg) {
       g,
       [
         [cx + (i % 2 === 0 ? 3 : -3), trunkH - Math.round(8 * scale), cz],
-        pt(r * 0.48, yTip - Math.round(14 * scale), -5),
-        pt(r * 0.84, yTip - Math.round(7 * scale), 4),
+        pt(r * 0.48, yTip - Math.round(13 * scale), -5),
+        pt(r * 0.84, yTip - Math.round(6 * scale), 4),
         pt(r, yTip, 0),
       ],
       bark,
-      stage === 'seedling' ? 2.0 : 3.0
+      stage === 'seedling' ? 2.0 : 2.8
     );
 
-    for (const s of [-1, 0, 1]) {
+    const subOffsets = isLod1 ? [-1, 1] : [-1, 0, 1];
+    for (const s of subOffsets) {
       const subTip = pt(r + s * 4, yTip + s * 4, s * 10);
-      strand(g, [pt(r * 0.84, yTip - Math.round(7 * scale), 4), subTip], bark, 1.5);
-      const rx = Math.max(7, Math.round(13.5 * scale));
-      const ry = Math.max(4.5, Math.round(7.5 * scale));
-      const rz = Math.max(7, Math.round(12.5 * scale));
+      strand(g, [pt(r * 0.84, yTip - Math.round(6 * scale), 4), subTip], bark, 1.5);
+      const rx = Math.max(7, Math.round(12.5 * scale));
+      const ry = Math.max(4.5, Math.round(7.0 * scale));
+      const rz = Math.max(7, Math.round(11.5 * scale));
       g.ellipsoid(subTip[0], subTip[1] + 2, subTip[2], rx, ry, rz, (x, y, z) => {
-        if (cfg.frostCapped && y >= subTip[1] + ry - 1 && (x + z) % 3 !== 0) return 0xf1f5f9;
+        if (cfg.frostCapped && y >= subTip[1] + ry - 1 && (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0) {
+          return 0xf1f5f9;
+        }
         if (y > subTip[1] + 3) return leafTop(x, y, z);
         if (y > subTip[1]) return leafMid(x, y, z);
         return leafDeep(x, y, z);
       });
 
-      if (stage === 'flowering') {
-        g.ellipsoid(subTip[0] + s * 3, subTip[1] + 4, subTip[2] + 4, 2.4, 2.0, 2.4, cfg.petalHex);
-      } else if (stage === 'fruiting') {
-        // Hanging ripe heirloom orchard fruits beneath & along outer sunlit foliage clusters!
-        const fx = Math.round(subTip[0] + Math.cos(a) * 4);
-        const fy = Math.round(subTip[1] - 3);
-        const fz = Math.round(subTip[2] + Math.sin(a) * 4);
-        g.box(fx, fy + 2, fz, fx, fy + 5, fz, bark);
-        g.ellipsoid(fx, fy, fz, 2.8, 3.0, 2.8, fruitCol);
-        if (i % 2 === 0 && s === 0) {
-          g.ellipsoid(subTip[0], subTip[1] + 6, subTip[2], 2.2, 1.8, 2.2, cfg.petalHex);
+      if (!isLod1) {
+        if (stage === 'flowering') {
+          g.ellipsoid(subTip[0] + s * 3, subTip[1] + 4, subTip[2] + 4, 2.4, 2.0, 2.4, cfg.petalHex);
+        } else if (stage === 'fruiting' && s !== 0) {
+          const fx = Math.round(subTip[0] + Math.cos(a) * 4);
+          const fy = Math.round(subTip[1] - 3);
+          const fz = Math.round(subTip[2] + Math.sin(a) * 4);
+          g.box(fx, fy + 2, fz, fx, fy + 5, fz, bark);
+          g.ellipsoid(fx, fy, fz, 2.6, 2.8, 2.6, fruitCol);
         }
       }
     }
@@ -1484,14 +1547,15 @@ function buildHeirloomOrchardTree(id, ctx, cfg) {
 
   // Crown apex dome ensuring rich rounded silhouette >= 3.85m
   if (stage === 'fruiting') {
-    const apexY = cfg.apexY || 107;
-    strand(g, [[cx - 2, trunkH, cz + 2], [cx, apexY - 6, cz]], bark, 2.6);
-    g.ellipsoid(cx, apexY, cz, 18, 9.5, 17, (x, y, z) =>
+    const apexY = R + (cfg.apexY || 104);
+    strand(g, [[cx - 2, trunkH, cz + 2], [cx, apexY - 6, cz]], bark, 2.5);
+    g.ellipsoid(cx, apexY, cz, 17, 9.0, 16, (x, y, z) =>
       cfg.frostCapped && y > apexY + 5 ? 0xf8fafc : y > apexY + 2 ? leafTop(x, y, z) : leafMid(x, y, z)
     );
   }
 
-  return finishPart2Asset(id, g, ctx, { growthStage: stage });
+  const handle = finishPart2Asset(id, g, ctx, { growthStage: stage });
+  return shiftHandleYW12(handle, -(R * vs));
 }
 
 // 14. c9_har_snowline_rockcandy_apple (雪线冰糖苹 — y >= 3.85m, min(w, d) >= 0.90 * y)
@@ -1918,17 +1982,38 @@ export const PART2_MEASURED_SPANS = Object.freeze({
   c9_har_goldvein_cloud_tea: [62, 51, 54],
   c9_har_azure_nightglow_mushroom: [58, 62, 50],
   c9_har_crimson_sunwarm_pepper: [58, 60, 50],
-  c9_har_snowline_rockcandy_apple: [122, 123, 114],
+  c9_har_snowline_rockcandy_apple: [112, 126, 103],
   c9_har_amber_resin_fungus: [58, 62, 50],
   c9_har_coral_seasalt_eggplant: [58, 54, 50],
   c9_har_violet_vanilla_orchid: [58, 69, 46],
   c9_har_emerald_honey_melon: [58, 58, 50],
   c9_har_gilded_sunflower_crown: [56, 78, 50],
-  c9_har_oldvine_blood_orange: [117, 123, 117],
+  c9_har_oldvine_blood_orange: [112, 125, 111],
 });
+
+const PART2_SUBMERGED_TREES = new Set([
+  'c9_har_snowline_rockcandy_apple',
+  'c9_har_oldvine_blood_orange',
+]);
 
 export function upgradePart2RareHarvestEntry(entry) {
   const v3 = PART2_V3_BUILDERS[entry.id];
   if (!v3) return entry;
-  return upgrade(entry, v3.build, v3.vs, PART2_MEASURED_SPANS[entry.id]);
+  const isSubmergedTree = PART2_SUBMERGED_TREES.has(entry.id);
+  const upgraded = upgrade(
+    entry,
+    v3.build,
+    v3.vs,
+    PART2_MEASURED_SPANS[entry.id],
+    isSubmergedTree ? { allowSubmergedBelowZero: true } : {}
+  );
+  if (!isSubmergedTree) return upgraded;
+  const submergeM = +(ORCHARD_ROOT_DEPTH_CELLS * v3.vs).toFixed(5);
+  return Object.freeze({
+    ...upgraded,
+    bounds: Object.freeze({
+      min: Object.freeze({ ...upgraded.bounds.min, y: -submergeM }),
+      max: Object.freeze({ ...upgraded.bounds.max, y: +(upgraded.bounds.max.y - submergeM).toFixed(5) }),
+    }),
+  });
 }

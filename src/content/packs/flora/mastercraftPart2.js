@@ -181,6 +181,31 @@ function pruneSingleComponent(g) {
   }
 }
 
+function finishSubmergedPart2Flora(id, g, ctx, originY) {
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + originY).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + originY).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + originY).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
 function sweepOrganic(g, pts, color, mat = 1) {
   for (let i = 0; i < pts.length - 1; i += 1) {
     const a = pts[i];
@@ -349,298 +374,476 @@ function buildApothecarySageHerbBed(id, ctx) {
 }
 
 /* ============================================================================
- * Shared Seasonal Tree Root Helper (`y >= 3.8m`, `min(w, d) >= 0.70 * y`)
+ * Shared Submerged Asymmetric Root Flare Helper (Zero Coaster Base Disk!)
  * ========================================================================== */
 
-function sculptTreeRootPedestal(g, cx, cz, rad, barkMat, litterMatA, litterMatB) {
-  g.ellipsoid(cx, 2, cz, rad * 0.9, 5, rad * 0.9, (x, y, z) => {
-    const h = (x * 7 + z * 11) % 9;
-    if (y >= 4 && h === 0) return litterMatA(x, y, z);
-    if (y >= 3 && h === 3) return litterMatB(x, y, z);
-    return y <= 1 ? P.loamDark(x, y, z) : P.mossMid(x, y, z);
-  });
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 0.7 + 0.15;
-    const p = (r, y) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-    strand(g, [p(rad * 0.85, 2), p(rad * 0.5, 5), p(rad * 0.2, 11), [cx, 18, cz]], barkMat, 2.8);
+function sculptSubmergedRootFlares(g, cx, cz, collarY, rootSpecs, barkMat, darkBarkMat, mossMat) {
+  for (let i = 0; i < rootSpecs.length; i += 1) {
+    const [a, reach, tipY] = rootSpecs[i];
+    const sway = (i % 2 === 0 ? 1 : -1) * 3.2;
+    const pt = (r, y, lat = 0) => [
+      cx + r * Math.cos(a) - lat * Math.sin(a),
+      y,
+      cz + r * Math.sin(a) + lat * Math.cos(a),
+    ];
+    strand(
+      g,
+      [
+        pt(reach, tipY, sway),
+        pt(reach * 0.56, Math.max(4, collarY - 3), sway * 0.45),
+        pt(8, collarY + 7, 0),
+        pt(2, collarY + 18, 0),
+      ],
+      i % 2 === 0 ? barkMat : darkBarkMat,
+      2.6
+    );
+    if (mossMat && i % 3 === 0) {
+      const [mx, , mz] = pt(reach * 0.48, collarY - 1, sway * 0.3);
+      g.ellipsoid(mx, collarY - 1, mz, 3.0, 1.6, 2.8, mossMat);
+    }
   }
-  g.ellipsoid(cx - rad * 0.46, 5, cz + rad * 0.3, 11, 7, 10, P.stoneMid);
-  g.ellipsoid(cx + rad * 0.42, 5, cz - rad * 0.34, 10, 6, 11, P.mossBright);
 }
 
 /* ============================================================================
- * 3. `c5_flr_autumn_crimson_maple_tree` (深秋绯红错层古枫树 — `0.036m`)
+ * 3. `c5_flr_autumn_crimson_maple_tree` (深秋绯红错层古枫树 - `0.036m`, `originY = -0.36m`)
  * ========================================================================== */
 
 function buildC5AutumnCrimsonMapleTree(id, ctx) {
-  const g = grid(132, 128, 122, 0.036);
-  const cx = 64;
+  const g = grid(126, 132, 122, 0.036);
+  const cx = 63;
   const cz = 61;
 
-  sculptTreeRootPedestal(g, cx, cz, 52, P.mapleBark, P.mapleCrimson, P.mapleGold);
-  g.ellipsoid(cx - 20, 10, cz - 10, 15, 11, 13, (x, y, z) =>
-    y > 15 ? P.mossBright(x, y, z) : P.stoneDark(x, y, z)
+  sculptSubmergedRootFlares(
+    g,
+    cx,
+    cz,
+    10,
+    [
+      [0.2, 29, 0],
+      [1.06, 22, 1],
+      [1.94, 31, 0],
+      [2.82, 19, 2],
+      [3.7, 28, 0],
+      [4.58, 22, 1],
+      [5.44, 27, 0],
+    ],
+    P.mapleBark,
+    P.oakDark,
+    P.mossMid
   );
+  // Single angular mossy forest crag block wedged into one root cleft (zero circular base disk)
+  g.box(cx - 17, 4, cz - 14, cx - 8, 13, cz - 6, P.stoneDark);
+  g.box(cx - 16, 13, cz - 13, cx - 10, 15, cz - 8, P.mossBright);
 
+  // Twin counter-curving ancient maple trunks with broad asymmetric fork
   strand(
     g,
     [
-      [cx, 8, cz],
-      [cx - 8, 36, cz + 4],
-      [cx + 6, 70, cz - 3],
-      [cx + 12, 102, cz + 2],
+      [cx, 5, cz],
+      [cx - 6, 28, cz + 3],
+      [cx - 13, 54, cz - 3],
+      [cx - 8, 82, cz + 3],
+      [cx - 12, 104, cz - 2],
     ],
     P.mapleBark,
-    5.4
+    5.2
+  );
+  strand(
+    g,
+    [
+      [cx + 2, 18, cz - 1],
+      [cx + 11, 42, cz + 4],
+      [cx + 16, 68, cz - 4],
+      [cx + 9, 94, cz + 2],
+      [cx + 5, 114, cz - 1],
+    ],
+    P.oakDark,
+    4.3
   );
 
-  const mapleShader = (x, y, z) => {
-    const tier = Math.floor((y + (x % 5) + (z % 5)) / 7) % 5;
-    if (tier === 0) return P.mapleBurgundy(x, y, z);
-    if (tier === 1) return P.mapleCrimson(x, y, z);
-    if (tier === 2) return P.mapleScarlet(x, y, z);
-    return tier === 3 ? P.mapleOrange(x, y, z) : P.mapleGold(x, y, z);
-  };
-
+  // Plump 3D rounded/vertical maple leaf clusters (ry ~ rx, zero flat horizontal pancakes!)
+  const mapleHex = [0x591218, 0x7a181f, 0xa32020, 0xc92e22, 0xe14924, 0xee7322, 0xf49d2a, 0xf8c63a];
   const boughs = [
-    [[cx - 6, 34, cz + 3], [cx - 44, 38, cz + 14], 18, 7],
-    [[cx - 4, 40, cz + 2], [cx + 38, 44, cz + 26], 17, 7],
-    [[cx - 2, 46, cz], [cx - 18, 50, cz - 38], 17, 7],
-    [[cx + 3, 62, cz - 2], [cx + 46, 66, cz - 14], 18, 7],
-    [[cx + 4, 68, cz - 1], [cx - 36, 74, cz - 12], 17, 7],
-    [[cx + 8, 84, cz], [cx + 10, 90, cz + 36], 17, 7],
-    [[cx + 10, 92, cz + 1], [cx + 36, 98, cz + 8], 17, 7],
-    [[cx + 12, 102, cz + 2], [cx + 8, 114, cz], 20, 8],
+    [-11, 46, -2, -27, 52, -11, -43, 50, -18, 9.6, 8.8, 9.2, 0],
+    [12, 44, 4, 28, 50, 15, 43, 49, 23, 9.8, 8.8, 9.4, 0],
+    [-12, 54, -3, -25, 62, 15, -38, 65, 30, 9.4, 8.6, 9.6, 1],
+    [14, 56, 1, 27, 62, -16, 39, 60, -32, 9.4, 8.6, 9.4, 1],
+    [-10, 68, 1, -26, 76, 4, -40, 79, 9, 9.8, 9.0, 9.2, 1],
+    [15, 68, -3, 30, 75, -6, 42, 78, -11, 9.6, 8.8, 9.2, 1],
+    [-9, 76, 2, -17, 85, -20, -25, 89, -37, 9.2, 8.6, 9.6, 2],
+    [12, 78, -1, 20, 87, 19, 28, 91, 36, 9.4, 8.8, 9.4, 2],
+    [-11, 88, 1, -24, 97, -11, -33, 101, -20, 9.2, 8.8, 9.0, 2],
+    [10, 90, 1, 24, 99, 11, 32, 103, 19, 9.4, 8.8, 9.2, 2],
+    [-12, 100, -1, -20, 109, 10, -25, 114, 18, 9.4, 9.0, 9.2, 3],
+    [7, 102, 0, 16, 111, -11, 22, 116, -19, 9.2, 8.8, 9.0, 3],
+    [5, 112, -1, 6, 120, 3, 4, 124, 5, 10.4, 9.4, 10.0, 4],
   ];
 
-  for (const [p0, p1, rx, ry] of boughs) {
-    const mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5 - 2, (p0[2] + p1[2]) * 0.5];
-    strand(g, [p0, mid, p1], P.mapleBark, 2.7);
-    g.ellipsoid(mid[0], mid[1] + 4, mid[2], rx * 0.78, ry * 0.85, rx * 0.78, mapleShader);
-    g.ellipsoid(p1[0], p1[1] + 4, p1[2], rx, ry, rx, mapleShader);
+  for (const [idx, [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]] of boughs.entries()) {
+    strand(
+      g,
+      [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]],
+      idx % 2 === 0 ? P.mapleBark : P.oakDark,
+      2.1
+    );
+    const offsets = idx % 2 === 0
+      ? [[0, 0, 0, 0.96], [-5, 5, 4, 0.74], [4, -4, -5, 0.68]]
+      : [[0, 0, 0, 0.96], [5, 5, -4, 0.75]];
+    for (const [ox, oy, oz, sc] of offsets) {
+      const lx = cx + tx + ox;
+      const ly = ty + oy;
+      const lz = cz + tz + oz;
+      g.ellipsoid(lx, ly, lz, rx * sc, ry * sc, rz * sc, (u, v, w) => {
+        const patch = (Math.floor(u / 6) + Math.floor(w / 6) + Math.floor(v / 4)) % 3;
+        const grad = Math.floor((v - (ly - ry * sc)) / Math.max(2.4, ry * sc * 0.38));
+        const ti = Math.max(0, Math.min(7, grad + bias + patch - 1));
+        return mapleHex[ti];
+      });
+    }
   }
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  return finishSubmergedPart2Flora(id, g, ctx, -0.36);
 }
 
 /* ============================================================================
- * 4. `c5_flr_golden_ginkgo_fan_canopy` (金秋黄叶银杏乔木 — `0.037m`)
+ * 4. `c5_flr_golden_ginkgo_fan_canopy` (金秋黄叶银杏乔木 - `0.037m`, `originY = -0.37m`)
+ * Street-tree aligned: centered trunk & preserved ~4.2m horizontal crown width for FixedHubSitePlans.
  * ========================================================================== */
 
 function buildC5GoldenGinkgoFanCanopy(id, ctx) {
-  const g = grid(136, 142, 134, 0.037);
-  const cx = 68;
-  const cz = 67;
+  const g = grid(124, 136, 120, 0.037);
+  const cx = 62;
+  const cz = 60;
 
-  sculptTreeRootPedestal(g, cx, cz, 56, P.ginkgoBark, P.ginkgoGold, P.ginkgoLemon);
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    g.ellipsoid(cx + Math.cos(a) * 34, 3, cz + Math.sin(a) * 34, 12, 2.5, 10, i % 2 ? P.ginkgoGold : P.ginkgoAmber);
-  }
+  // Compact deep flaring ginkgo roots fitting cleanly inside 1.9m street planter curbs (minY = -0.37m, zero base disk!)
+  sculptSubmergedRootFlares(
+    g,
+    cx,
+    cz,
+    10,
+    [
+      [0.15, 22, 0],
+      [1.04, 18, 1],
+      [1.92, 24, 0],
+      [2.8, 17, 2],
+      [3.68, 23, 0],
+      [4.56, 19, 1],
+      [5.42, 22, 0],
+    ],
+    P.ginkgoBark,
+    P.oakDark,
+    P.mossMid
+  );
+  g.box(cx + 7, 4, cz - 12, cx + 14, 11, cz - 6, P.stoneMid);
 
+  // Centered ancient ginkgo trunk with subtle natural bends & mid-crown ascending fork
   strand(
     g,
     [
-      [cx, 8, cz],
-      [cx + 3, 40, cz - 2],
-      [cx - 2, 78, cz + 2],
-      [cx + 1, 118, cz],
+      [cx, 5, cz],
+      [cx + 2, 34, cz - 2],
+      [cx - 2, 68, cz + 2],
+      [cx + 1, 102, cz - 1],
+      [cx, 122, cz],
     ],
     P.ginkgoBark,
-    5.8
+    5.5
   );
+  strand(g, [[cx + 1, 24, cz - 1], [cx + 9, 46, cz + 4], [cx + 13, 66, cz + 6]], P.ginkgoBark, 3.6);
+  strand(g, [[cx - 1, 28, cz + 1], [cx - 9, 50, cz - 4], [cx - 13, 70, cz - 6]], P.oakDark, 3.4);
 
-  const ginkgoShader = (x, y, z) => {
-    if (y > 118) return P.ginkgoLemon(x, y, z);
-    const band = Math.floor((y + Math.abs(x - cx) * 0.4 + Math.abs(z - cz) * 0.4) / 6) % 4;
-    if (band === 0) return P.ginkgoShadow(x, y, z);
-    if (band === 1) return P.ginkgoAmber(x, y, z);
-    return band === 2 ? P.ginkgoGold(x, y, z) : P.ginkgoLemon(x, y, z);
-  };
+  const ginkgoHex = [0x804d0b, 0xa66710, 0xc98514, 0xe3a61c, 0xf5c227, 0xfad74b, 0xfee978];
+  const boughs = [
+    [9, 46, 4, 24, 55, 14, 39, 60, 22, 10.2, 9.2, 10.0, 0],
+    [-9, 48, -4, -24, 57, -14, -39, 62, -22, 10.2, 9.2, 10.0, 0],
+    [-2, 52, 2, -20, 61, 19, -34, 66, 33, 10.0, 9.0, 10.2, 1],
+    [2, 54, -2, 21, 63, -19, 35, 68, -33, 10.0, 9.0, 10.2, 1],
+    [11, 64, 5, 28, 74, -4, 42, 80, -10, 10.4, 9.4, 9.8, 1],
+    [-11, 66, -5, -28, 76, 5, -42, 82, 11, 10.4, 9.4, 9.8, 1],
+    [1, 76, 2, 15, 88, 22, 26, 95, 34, 9.8, 9.0, 10.0, 2],
+    [-1, 78, -2, -16, 90, -21, -26, 97, -33, 9.8, 9.0, 10.0, 2],
+    [2, 90, -1, 20, 102, 10, 29, 109, 16, 9.6, 9.0, 9.4, 2],
+    [-2, 92, 1, -20, 104, -10, -29, 111, -16, 9.6, 9.0, 9.4, 2],
+    [1, 106, 0, 8, 117, -7, 11, 123, -10, 10.2, 9.6, 10.0, 3],
+    [0, 110, 0, -6, 120, 6, -8, 126, 8, 10.6, 9.8, 10.4, 3],
+  ];
 
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 2.38;
-    const reach = 48 - i * 2.4;
-    const y0 = 34 + i * 7.5;
-    const tip = [cx + Math.cos(a) * reach, y0 + 14, cz + Math.sin(a) * reach];
-    const mid = [cx + Math.cos(a) * reach * 0.52, y0 + 5, cz + Math.sin(a) * reach * 0.52];
-    strand(g, [[cx, y0, cz], mid, tip], P.ginkgoBark, 2.8);
-    g.ellipsoid(mid[0], mid[1] + 5, mid[2], 14, 7.5, 14, ginkgoShader);
-    g.ellipsoid(tip[0], tip[1] + 5, tip[2], 16, 8.5, 16, ginkgoShader);
+  for (const [idx, [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]] of boughs.entries()) {
+    strand(
+      g,
+      [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]],
+      P.ginkgoBark,
+      2.2
+    );
+    const sub = idx % 2 === 0 ? [[0, 0, 0, 0.96], [-4, 5, 4, 0.72]] : [[0, 0, 0, 0.96], [4, 5, -4, 0.72]];
+    for (const [ox, oy, oz, sc] of sub) {
+      const lx = cx + tx + ox;
+      const ly = ty + oy;
+      const lz = cz + tz + oz;
+      g.ellipsoid(lx, ly, lz, rx * sc, ry * sc, rz * sc, (u, v, w) => {
+        const patch = (Math.floor(u / 6) + Math.floor(w / 6) + Math.floor(v / 4)) % 3;
+        const grad = Math.floor((v - (ly - ry * sc)) / Math.max(2.5, ry * sc * 0.4));
+        const ti = Math.max(0, Math.min(6, grad + bias + patch - 1));
+        return ginkgoHex[ti];
+      });
+    }
   }
-  g.ellipsoid(cx + 1, 126, cz, 19, 10, 19, ginkgoShader);
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  return finishSubmergedPart2Flora(id, g, ctx, -0.37);
 }
 
 /* ============================================================================
- * 5. `c5_flr_spring_blossom_cherry_tree` (春樱粉白繁花曲干树 — `0.035m`)
- * Twin-trunk streamside weeping sakura distinctly differentiated from `c1_flora_`
+ * 5. `c5_flr_spring_blossom_cherry_tree` (春樱粉白繁花曲干树 - `0.035m`, `originY = -0.385m`)
+ * Twin-trunk streamside weeping sakura distinctly differentiated from exemplar `c1_flora_`!
  * ========================================================================== */
 
 function buildC5SpringBlossomCherryTree(id, ctx) {
-  const g = grid(122, 130, 118, 0.035);
+  const g = grid(122, 132, 118, 0.035);
   const cx = 61;
   const cz = 59;
 
-  sculptTreeRootPedestal(g, cx, cz, 48, P.sakuraBark, P.sakuraBlush, P.sakuraWhite);
-  g.ellipsoid(cx + 18, 9, cz + 14, 14, 9, 12, P.stoneMid);
-  g.ellipsoid(cx - 22, 7, cz - 12, 12, 7, 11, P.stoneLight);
+  sculptSubmergedRootFlares(
+    g,
+    cx,
+    cz,
+    11,
+    [
+      [0.24, 27, 0],
+      [1.12, 20, 1],
+      [1.98, 29, 0],
+      [2.86, 18, 2],
+      [3.74, 26, 0],
+      [4.64, 21, 1],
+      [5.48, 25, 0],
+    ],
+    P.sakuraBark,
+    P.oakDark,
+    P.mossMid
+  );
+  g.box(cx + 9, 4, cz + 8, cx + 18, 13, cz + 16, P.stoneMid);
+  g.box(cx + 10, 13, cz + 9, cx + 16, 14, cz + 14, 0xf8a5c6);
 
-  strand(g, [[cx - 2, 7, cz], [cx - 16, 38, cz + 6], [cx - 24, 72, cz + 8], [cx - 16, 98, cz + 4]], P.sakuraBark, 4.6);
-  strand(g, [[cx + 3, 7, cz], [cx + 18, 34, cz - 6], [cx + 26, 66, cz - 8], [cx + 18, 92, cz - 4]], P.sakuraBark, 4.2);
+  // Twin counter-arching streamside sakura trunks diverging low above the root collar
+  strand(
+    g,
+    [[cx - 1, 6, cz], [cx - 14, 36, cz + 5], [cx - 22, 68, cz + 7], [cx - 15, 98, cz + 3]],
+    P.sakuraBark,
+    4.6
+  );
+  strand(
+    g,
+    [[cx + 2, 6, cz], [cx + 15, 34, cz - 5], [cx + 23, 64, cz - 7], [cx + 16, 94, cz - 3]],
+    P.sakuraBark,
+    4.2
+  );
 
-  const sakuraShader = (x, y, z) => {
-    const v = Math.floor((y + x * 0.3 + z * 0.3) / 5) % 4;
-    if (v === 0) return P.sakuraDeep(x, y, z);
-    if (v === 1) return P.sakuraRose(x, y, z);
-    return v === 2 ? P.sakuraBlush(x, y, z) : P.sakuraWhite(x, y, z);
-  };
-
+  const sakuraHex = [0x9e2152, 0xc4356c, 0xe3568c, 0xf27da9, 0xf8a5c6, 0xfcd0e3, 0xfff2f7];
   const boughs = [
-    [[cx - 16, 42, cz + 6], [cx - 40, 48, cz + 18], 16, 8],
-    [[cx - 20, 56, cz + 7], [cx - 36, 62, cz - 20], 15, 8],
-    [[cx - 22, 76, cz + 8], [cx - 10, 84, cz + 34], 16, 8],
-    [[cx - 16, 98, cz + 4], [cx - 12, 112, cz + 2], 18, 9],
-    [[cx + 18, 38, cz - 6], [cx + 40, 44, cz - 16], 16, 8],
-    [[cx + 22, 52, cz - 7], [cx + 36, 58, cz + 22], 15, 8],
-    [[cx + 24, 70, cz - 8], [cx + 10, 78, cz - 34], 16, 8],
-    [[cx + 18, 92, cz - 4], [cx + 14, 106, cz - 2], 18, 9],
+    [-15, 42, 5, -29, 49, 13, -41, 48, 19, 10.2, 8.8, 9.8, 0],
+    [-19, 56, 6, -29, 63, -10, -37, 62, -23, 9.8, 8.6, 9.8, 1],
+    [-21, 72, 7, -15, 81, 22, -9, 84, 35, 10.0, 8.8, 10.0, 1],
+    [-18, 86, 5, -28, 96, -4, -33, 101, -11, 9.6, 8.8, 9.4, 2],
+    [-15, 98, 3, -12, 110, 2, -10, 117, 1, 11.0, 9.4, 10.6, 3],
+    [16, 40, -5, 30, 47, -12, 41, 46, -18, 10.2, 8.8, 9.8, 0],
+    [20, 54, -6, 30, 61, 11, 37, 60, 24, 9.8, 8.6, 9.8, 1],
+    [22, 68, -7, 15, 78, -22, 9, 81, -35, 10.0, 8.8, 10.0, 1],
+    [19, 82, -5, 29, 92, 5, 34, 97, 12, 9.6, 8.8, 9.4, 2],
+    [16, 94, -3, 13, 106, -2, 11, 113, -1, 10.8, 9.2, 10.4, 3],
   ];
 
-  for (const [p0, p1, rx, ry] of boughs) {
-    strand(g, [p0, p1], P.sakuraBark, 2.4);
-    g.ellipsoid(p1[0], p1[1] + 4, p1[2], rx, ry, rx, sakuraShader);
-    for (const [ox, oz] of [[-5, 4], [5, -4]]) {
+  for (const [idx, [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]] of boughs.entries()) {
+    strand(g, [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]], P.sakuraBark, 2.2);
+    const sub = [[0, 0, 0, 0.98], [idx % 2 === 0 ? -5 : 5, 4, idx % 3 === 0 ? 4 : -4, 0.72]];
+    for (const [ox, oy, oz, sc] of sub) {
+      const lx = cx + tx + ox;
+      const ly = ty + oy;
+      const lz = cz + tz + oz;
+      g.ellipsoid(lx, ly, lz, rx * sc, ry * sc, rz * sc, (u, v, w) => {
+        const patch = (Math.floor(u / 6) + Math.floor(w / 6) + Math.floor(v / 4)) % 3;
+        const grad = Math.floor((v - (ly - ry * sc)) / Math.max(2.4, ry * sc * 0.4));
+        const ti = Math.max(0, Math.min(6, grad + bias + patch - 1));
+        return sakuraHex[ti];
+      });
+    }
+    // Graceful weeping blossom strands beneath outer sakura boughs
+    if (idx % 2 === 0) {
       strand(
         g,
-        [
-          [p1[0] + ox, p1[1] + 2, p1[2] + oz],
-          [p1[0] + ox, p1[1] - 11, p1[2] + oz],
-        ],
-        P.sakuraBlush,
-        1.8
+        [[cx + tx + 3, ty - 2, cz + tz - 2], [cx + tx + 3, ty - 13, cz + tz - 2]],
+        0xf8a5c6,
+        1.4
       );
     }
   }
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  return finishSubmergedPart2Flora(id, g, ctx, -0.385);
 }
 
 /* ============================================================================
- * 6. `c5_flr_winter_rime_snow_spruce` (寒冬覆雪雾凇塔松 — `0.036m`)
+ * 6. `c5_flr_winter_rime_snow_spruce` (寒冬覆雪雾凇塔松 - `0.036m`, `originY = -0.36m`)
  * ========================================================================== */
 
 function buildC5WinterRimeSnowSpruce(id, ctx) {
-  const g = grid(126, 142, 126, 0.036);
-  const cx = 63;
-  const cz = 63;
+  const g = grid(116, 138, 116, 0.036);
+  const cx = 58;
+  const cz = 58;
 
-  g.ellipsoid(cx, 2, cz, 52, 6, 52, (x, y, z) =>
-    y >= 4 ? P.snowFresh(x, y, z) : P.snowShade(x, y, z)
+  // 7 asymmetric flaring alpine spruce anchor roots plunging to y = 0..2 (minY = -0.36m, zero snow coaster disk!)
+  sculptSubmergedRootFlares(
+    g,
+    cx,
+    cz,
+    10,
+    [
+      [0.18, 29, 0],
+      [1.08, 22, 1],
+      [1.96, 31, 0],
+      [2.88, 20, 2],
+      [3.76, 28, 0],
+      [4.66, 22, 1],
+      [5.5, 27, 0],
+    ],
+    P.spruceBark,
+    P.oakDark,
+    null
   );
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.3;
-    strand(
-      g,
-      [
-        [cx + Math.cos(a) * 46, 2, cz + Math.sin(a) * 46],
-        [cx + Math.cos(a) * 20, 7, cz + Math.sin(a) * 20],
-        [cx, 16, cz],
-      ],
-      P.spruceBark,
-      2.6
-    );
-  }
-  strand(g, [[cx, 8, cz], [cx - 3, 44, cz + 2], [cx + 2, 86, cz - 2], [cx, 126, cz]], P.spruceBark, 5.0);
+  g.box(cx - 17, 4, cz + 8, cx - 9, 12, cz + 16, P.stoneDark);
+  g.box(cx - 16, 12, cz + 9, cx - 10, 14, cz + 15, 0xf7fbff);
 
+  strand(
+    g,
+    [[cx, 5, cz], [cx - 3, 42, cz + 2], [cx + 2, 84, cz - 2], [cx - 1, 116, cz + 1], [cx, 131, cz]],
+    P.spruceBark,
+    4.9
+  );
+  strand(g, [[cx - 2, 22, cz + 1], [cx - 10, 38, cz - 5]], P.spruceBark, 3.0);
+
+  const spruceHex = [0x122e23, 0x1c4535, 0x295e48, 0x8fd2f0, 0xd6e4f0, 0xeaf3fa, 0xf7fbff];
   const whorls = [
-    [20, 46, 8, 12, 6],
-    [40, 39, 7, 11, 6],
-    [60, 32, 7, 10, 6],
-    [80, 25, 6, 9, 5.5],
-    [98, 18, 6, 8, 5],
-    [114, 11, 5, 7, 4.5],
+    [32, 46, 6, 8.2, 6.8],
+    [53, 38, 5, 7.8, 6.4],
+    [73, 31, 5, 7.2, 6.0],
+    [92, 23, 4, 6.6, 5.6],
+    [109, 15, 4, 5.8, 5.0],
   ];
   for (let w = 0; w < whorls.length; w += 1) {
     const [wy, reach, cnt, padR, padY] = whorls[w];
     for (let i = 0; i < cnt; i += 1) {
-      const a = (i / cnt) * Math.PI * 2 + w * 0.48;
-      const tx = cx + Math.cos(a) * reach;
-      const tz = cz + Math.sin(a) * reach;
-      strand(g, [[cx, wy + 3, cz], [tx, wy - 4, tz]], P.spruceBark, 2.1);
-      g.ellipsoid(tx, wy - 1, tz, padR, padY, padR, (x, y, z) => {
-        const rel = (y - (wy - 1)) / padY;
-        if (rel > 0.32) return P.snowFresh(x, y, z);
-        if (rel > 0.08) return P.rimeBlue(x, y, z);
-        return rel < -0.25 ? P.spruceDeep(x, y, z) : P.spruceMid(x, y, z);
-      });
+      const a = (i / cnt) * Math.PI * 2 + w * 0.54 + (i % 2) * 0.12;
+      const rLocal = reach - (i % 2) * 3;
+      const yLocal = wy + ((i % 3) - 1) * 2;
+      const mx = cx + Math.cos(a) * (rLocal * 0.52);
+      const mz = cz + Math.sin(a) * (rLocal * 0.52);
+      const tx = cx + Math.cos(a) * rLocal;
+      const tz = cz + Math.sin(a) * rLocal;
+      strand(g, [[cx, yLocal + 3, cz], [mx, yLocal - 1, mz], [tx, yLocal - 5, tz]], P.spruceBark, 1.9);
+
+      for (const [fx, fy, fz, sc] of [[mx, yLocal, mz, 0.82], [tx, yLocal - 3, tz, 1.0]]) {
+        const rx = padR * sc;
+        const ry = padY * sc;
+        g.ellipsoid(fx, fy, fz, rx, ry, rx, (x, y, z) => {
+          const patch = (Math.floor(x / 7) + Math.floor(z / 7)) % 2;
+          const rel = (y - fy) / ry;
+          if (rel > 0.34) return spruceHex[6];
+          if (rel > 0.1) return spruceHex[4 + patch];
+          if (rel > -0.08) return spruceHex[3];
+          return rel < -0.3 ? spruceHex[0] : spruceHex[1 + patch];
+        });
+      }
       if (w < 4 && (i & 1) === 0) {
-        strand(g, [[tx, wy - 4, tz], [tx, wy - 11, tz]], P.rimeBlue, 1.3);
+        strand(g, [[tx, yLocal - 6, tz], [tx, yLocal - 12, tz]], 0x8fd2f0, 1.1);
       }
     }
   }
-  g.ellipsoid(cx, 128, cz, 8, 8, 8, (x, y, z) => (y > 127 ? P.snowFresh(x, y, z) : P.spruceMid(x, y, z)));
+  g.ellipsoid(cx, 124, cz, 7.2, 7.2, 7.2, (x, y) => (y > 125 ? 0xf7fbff : 0x265943));
+  g.ellipsoid(cx, 131, cz, 4.4, 5.2, 4.4, 0xf7fbff);
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  return finishSubmergedPart2Flora(id, g, ctx, -0.36);
 }
 
 /* ============================================================================
- * 7. `c5_flr_mossy_buttress_ancient_stump` (盘根露根青苔老树桩 — `0.020m`)
+ * 7. `c5_flr_mossy_buttress_ancient_stump` (盘根露根青苔老树桩 - `0.020m`, `originY = -0.26m`)
  * ========================================================================== */
 
 function buildMossyButtressAncientStump(id, ctx) {
-  const g = grid(78, 54, 76, 0.02);
+  const g = grid(78, 64, 76, 0.02);
   const cx = 39;
   const cz = 38;
 
-  g.ellipsoid(cx, 2, cz, 33, 4.5, 32, (x, y, z) =>
-    y <= 1 ? P.loamDark(x, y, z) : P.mossDeep(x, y, z)
-  );
-
-  for (let i = 0; i < 7; i += 1) {
-    const a = (i / 7) * Math.PI * 2 + 0.2;
+  // 7 asymmetric radiating plank buttress roots plunging to y = 0..2 (minY = -0.26m <= -0.25m, zero base coaster disk!)
+  const buttresses = [
+    [0.16, 33, 0],
+    [1.04, 24, 1],
+    [1.9, 34, 0],
+    [2.82, 22, 2],
+    [3.7, 32, 0],
+    [4.56, 25, 1],
+    [5.44, 30, 0],
+  ];
+  for (let i = 0; i < buttresses.length; i += 1) {
+    const [a, reach, tipY] = buttresses[i];
+    const bend = (i % 2 === 0 ? 1 : -1) * 3.0;
+    const pt = (r, y, lat = 0) => [
+      cx + r * Math.cos(a) - lat * Math.sin(a),
+      y,
+      cz + r * Math.sin(a) + lat * Math.cos(a),
+    ];
+    const [tx, ty, tz] = pt(reach, tipY, bend);
+    const [mx, my, mz] = pt(reach * 0.6, 13, bend * 0.5);
+    const [ix, iy, iz] = pt(13, 27, 0);
     sweepOrganic(
       g,
       [
-        [cx + Math.cos(a) * 32, 2, cz + Math.sin(a) * 31, 2.5, 2.2, 2.5],
-        [cx + Math.cos(a) * 20, 9, cz + Math.sin(a) * 19, 4.2, 5.0, 4.2],
-        [cx + Math.cos(a) * 12, 22, cz + Math.sin(a) * 12, 5.5, 7.0, 5.5],
+        [tx, ty, tz, 2.3, 2.2, 2.3],
+        [mx, my, mz, 3.8, 5.2, 3.8],
+        [ix, iy, iz, 5.2, 7.2, 5.2],
       ],
-      P.oakDark
+      i % 2 === 0 ? P.oakDark : P.oakTimber
     );
+    if (i % 2 === 0) {
+      g.ellipsoid(mx, my + 4, mz, 3.6, 2.0, 3.4, P.mossMid);
+    }
   }
+  // Angular mossy stone & shattered root-wood chunk wedged into one root bay
+  g.box(cx + 8, 6, cz - 21, cx + 16, 15, cz - 13, P.stoneMid);
+  strand(g, [[cx - 14, 14, cz + 10], [cx - 25, 11, cz + 19]], P.rottenHeart, 2.4);
 
-  sweepOrganic(g, [[cx, 6, cz, 18, 8, 18], [cx, 30, cz, 15, 6, 15]], P.oakTimber);
-  g.ellipsoid(cx, 32, cz, 13.5, 2.5, 13.5, P.stumpEndgrain);
+  // Fluted ancient oak stump barrel & hollowed heartwood crown (y = 11..42)
+  sweepOrganic(g, [[cx, 13, cz, 16.5, 7, 16.5], [cx, 39, cz, 14.5, 6, 14.5]], P.oakTimber);
+  g.ellipsoid(cx, 41, cz, 13.2, 2.6, 13.2, P.stumpEndgrain);
+  g.clearBox(cx - 6, 36, cz - 6, cx + 5, 44, cz + 5);
+  g.ellipsoid(cx - 1, 35, cz - 1, 6.5, 2.2, 6.5, P.rottenHeart);
 
-  sweepOrganic(g, [[cx - 12, 30, cz - 4, 3.8, 4, 3.8], [cx - 13, 48, cz - 3, 1.8, 3, 1.8]], P.oakTimber);
-  sweepOrganic(g, [[cx - 9, 30, cz + 6, 3.2, 3, 3.2], [cx - 10, 42, cz + 7, 1.6, 2.5, 1.6]], P.stumpEndgrain);
+  // Jagged lightning-snapped timber spires on west rim (y -> 59)
+  sweepOrganic(g, [[cx - 12, 39, cz - 4, 3.6, 4, 3.6], [cx - 13, 58, cz - 3, 1.6, 3, 1.6]], P.oakTimber);
+  sweepOrganic(g, [[cx - 9, 39, cz + 6, 3.0, 3, 3.0], [cx - 10, 51, cz + 7, 1.5, 2.5, 1.5]], P.stumpEndgrain);
 
-  g.ellipsoid(cx + 8, 33, cz + 6, 10, 4.5, 9, (x, y, z) =>
-    y > 35 ? P.mossBright(x, y, z) : P.mossMid(x, y, z)
+  // Lush moss cushion & woodland fern fronds sprouting from east rim
+  g.ellipsoid(cx + 8, 42, cz + 5, 9.2, 4.2, 8.4, (x, y, z) =>
+    y > 44 ? P.mossBright(x, y, z) : P.mossMid(x, y, z)
   );
   for (const [fx, fz] of [[16, 8], [12, 16], [18, -4]]) {
-    stampVaneBlade(g, [cx + 8, 34, cz + 6], [cx + fx, 44, cz + fz], [cx + fx + 3, 38, cz + fz + 2], P.mossBright, P.reedBright, 1.0);
+    stampVaneBlade(g, [cx + 8, 43, cz + 5], [cx + fx, 53, cz + fz], [cx + fx + 3, 47, cz + fz + 2], P.mossBright, P.reedBright, 1.0);
   }
 
+  // Bracket & cluster fungi clinging directly onto the flaring buttress flanks
   for (const [mx, my, mz, mr] of [
-    [cx - 19, 10, cz + 14, 5.2],
-    [cx - 24, 7, cz + 18, 3.8],
-    [cx + 18, 9, cz - 16, 4.6],
+    [cx - 16, 20, cz + 11, 5.0],
+    [cx - 21, 16, cz + 15, 3.8],
+    [cx + 15, 19, cz - 12, 4.6],
   ]) {
-    strand(g, [[mx, 2, mz], [mx, my, mz]], P.fungusCream, 1.8);
-    g.ellipsoid(mx, my + 2, mz, mr, 2.6, mr, (x, y, z) =>
+    strand(g, [[cx + (mx - cx) * 0.65, my - 3, cz + (mz - cz) * 0.65], [mx, my, mz]], P.fungusCream, 1.8);
+    g.ellipsoid(mx, my + 2, mz, mr, 2.4, mr, (x, y, z) =>
       y > my + 2.5 ? P.fungusRust(x, y, z) : P.fungusOrange(x, y, z)
     );
   }
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  return finishSubmergedPart2Flora(id, g, ctx, -0.26);
 }
 
 /* ============================================================================
@@ -705,50 +908,66 @@ function buildHollowFallenLogBracketFungi(id, ctx) {
 }
 
 /* ============================================================================
- * 9. `c5_flr_streamside_cattail_reed_bed` (溪边香蒲棒与摇曳芦苇群 — `0.022m`)
+ * 9. `c5_flr_streamside_cattail_reed_bed` (溪边香蒲棒与摇曳芦苇群 - `0.022m`)
+ * Zero circular coaster disk: irregular forked streamside rhizome & multi-clump peat tussocks!
  * ========================================================================== */
 
 function buildStreamsideCattailReedBed(id, ctx) {
-  const g = grid(66, 78, 60, 0.022);
-  const cx = 33;
-  const cz = 30;
+  const g = grid(68, 78, 62, 0.022);
+  const cx = 34;
+  const cz = 31;
 
-  g.ellipsoid(cx, 2, cz, 26, 4.5, 23, (x, y, z) =>
-    y <= 1 ? P.pondTeal(x, y, z) : ((x + z) % 5 === 0 ? P.pondMud(x, y, z) : P.mossDeep(x, y, z))
-  );
-  for (const [px, pz, pr] of [[cx - 14, cz + 10, 6.5], [cx + 15, cz - 9, 6.0], [cx + 10, cz + 12, 5.2], [cx - 12, cz - 11, 5.5]]) {
-    g.ellipsoid(px, 4, pz, pr, 3.8, pr * 0.85, P.stoneMid);
+  // Irregular Y/S-forked streamside peat-mud rhizome & 3 unequal root tussocks (zero circular mud pad!)
+  const clumps = [
+    [20, 21],
+    [35, 31],
+    [49, 41],
+    [25, 42],
+  ];
+  strand(g, [[15, 2, 18], [22, 4, 22], [35, 5, 31], [49, 4, 41], [54, 2, 45]], P.pondMud, 3.6);
+  strand(g, [[35, 4, 31], [25, 4, 42], [19, 2, 47]], P.mossDeep, 3.2);
+  strand(g, [[35, 4, 31], [45, 3, 21]], P.pondMud, 2.8);
+  for (const [idx, [tx, tz]] of clumps.entries()) {
+    g.ellipsoid(tx, 4, tz, 6.2 - idx * 0.4, 3.4, 5.4, (x, y, z) =>
+      y <= 2 ? P.pondMud(x, y, z) : P.mossDeep(x, y, z)
+    );
   }
+  // Asymmetric creek bank stones wedged beside the rhizome forks
+  g.box(41, 0, 17, 49, 6, 24, P.stoneMid);
+  g.box(14, 0, 24, 20, 5, 30, P.stoneLight);
 
+  // Staggered multi-clump cattail stalks with velvety brown spikes & pale seed-down tips
   const cattails = [
-    [cx - 6, cz - 2, 72, -3, 1],
-    [cx + 5, cz + 3, 68, 3, 2],
-    [cx - 1, cz + 6, 63, 1, 3],
-    [cx + 11, cz - 3, 58, 4, -2],
-    [cx - 11, cz + 4, 56, -4, 2],
-    [cx + 2, cz - 7, 60, -1, -3],
+    [34, 30, 73, -2, 1],
+    [37, 33, 68, 3, 2],
+    [21, 22, 65, -4, -2],
+    [23, 20, 58, -2, -4],
+    [48, 40, 62, 4, 3],
+    [26, 41, 56, -3, 4],
+    [44, 22, 52, 3, -3],
   ];
   for (const [sx, sz, sh, lx, lz] of cattails) {
-    strand(g, [[sx, 2, sz], [sx + lx * 0.5, Math.round(sh * 0.5), sz + lz * 0.5], [sx + lx, sh - 15, sz + lz]], P.reedStem, 1.35);
+    strand(g, [[sx, 3, sz], [sx + lx * 0.5, Math.round(sh * 0.5), sz + lz * 0.5], [sx + lx, sh - 15, sz + lz]], P.reedStem, 1.3);
     sweepOrganic(
       g,
       [
-        [sx + lx, sh - 15, sz + lz, 2.5, 2.2, 2.5],
-        [sx + lx * 1.15, sh - 3, sz + lz * 1.15, 2.4, 2.2, 2.4],
+        [sx + lx, sh - 15, sz + lz, 2.4, 2.1, 2.4],
+        [sx + lx * 1.15, sh - 3, sz + lz * 1.15, 2.3, 2.1, 2.3],
       ],
       P.cattailBrown
     );
-    strand(g, [[sx + lx * 1.15, sh - 3, sz + lz * 1.15], [sx + lx * 1.25, sh + 2, sz + lz * 1.25]], P.reedPlume, 1.15);
+    strand(g, [[sx + lx * 1.15, sh - 3, sz + lz * 1.15], [sx + lx * 1.25, sh + 2, sz + lz * 1.25]], P.reedPlume, 1.1);
   }
 
+  // Nodding feathered reed panicles rising from the outer tussocks
   const reeds = [
-    [cx - 14, cz - 4, 66, -6, -2],
-    [cx + 13, cz + 6, 64, 6, 3],
-    [cx - 4, cz - 11, 58, -3, -5],
-    [cx + 7, cz + 10, 55, 4, 5],
+    [18, 20, 66, -6, -3],
+    [50, 42, 64, 6, 3],
+    [24, 43, 59, -4, 5],
+    [39, 28, 61, 4, -5],
   ];
   for (const [rx, rz, rh, dx, dz] of reeds) {
-    strand(g, [[rx, 2, rz], [rx + dx * 0.5, rh - 14, rz + dz * 0.5]], P.reedBright, 1.2);
+    strand(g, [[rx, 3, rz], [rx + dx * 0.5, rh - 14, rz + dz * 0.5]], P.reedBright, 1.2);
     stampVaneBlade(
       g,
       [rx + dx * 0.5, rh - 14, rz + dz * 0.5],
@@ -756,22 +975,24 @@ function buildStreamsideCattailReedBed(id, ctx) {
       [rx + dx + 3, rh - 6, rz + dz + 2],
       P.reedPlume,
       P.barleyAwn,
-      1.15
+      1.1
     );
   }
 
-  for (let b = 0; b < 10; b += 1) {
-    const a = (b / 10) * Math.PI * 2;
-    const bx = cx + Math.cos(a) * 8;
-    const bz = cz + Math.sin(a) * 8;
+  // Arching streamside sedge & reed blades anchored directly to the 4 irregular tussocks
+  const bladeDirs = [0.2, 0.95, 1.7, 2.45, 3.2, 3.95, 4.7, 5.45, 0.55, 2.85, 4.3, 5.85];
+  for (let b = 0; b < bladeDirs.length; b += 1) {
+    const [bx, bz] = clumps[b % clumps.length];
+    const a = bladeDirs[b];
+    const reach = 13 + (b % 3) * 3;
     stampVaneBlade(
       g,
-      [bx, 3, bz],
-      [cx + Math.cos(a) * 21, 26 + (b % 3) * 5, cz + Math.sin(a) * 19],
-      [cx + Math.cos(a + 0.2) * 24, 18 + (b % 2) * 4, cz + Math.sin(a + 0.2) * 21],
+      [bx, 4, bz],
+      [bx + Math.cos(a) * reach, 24 + (b % 4) * 5, bz + Math.sin(a) * reach],
+      [bx + Math.cos(a + 0.24) * (reach + 2), 16 + (b % 3) * 4, bz + Math.sin(a + 0.24) * (reach + 2)],
       P.reedStem,
       P.reedBright,
-      1.05
+      1.0
     );
   }
 
@@ -780,60 +1001,108 @@ function buildStreamsideCattailReedBed(id, ctx) {
 }
 
 /* ============================================================================
- * 10. `c5_flr_pond_lotus_leaf_bloom_patch` (浅水碧绿荷叶与盛放粉荷群 — `0.020m`)
+ * 10. `c5_flr_pond_lotus_leaf_bloom_patch` (浅水碧绿荷叶与盛放粉荷群 - `0.020m`)
+ * Zero pond-water coaster disk: forked lotus-root rhizomes + scattered multi-height pads & blooms!
  * ========================================================================== */
 
+function stampNotchedLotusPad(g, cx, cy, cz, rx, rz, cupH, notchAng, deepMat, brightMat, dew = false) {
+  const irx = Math.ceil(rx) + 1;
+  const irz = Math.ceil(rz) + 1;
+  for (let dz = -irz; dz <= irz; dz += 1) {
+    for (let dx = -irx; dx <= irx; dx += 1) {
+      const nr = Math.hypot(dx / rx, dz / rz);
+      if (nr > 1.0) continue;
+      const ang = Math.atan2(dz, dx);
+      let dAng = Math.abs(ang - notchAng);
+      if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
+      if (nr > 0.28 && dAng < 0.24) continue;
+      const wave = Math.sin(ang * 5) * 0.45 * nr;
+      const lift = Math.round(cupH * nr * nr + wave);
+      const col = nr > 0.74 ? brightMat : deepMat;
+      g.box(Math.round(cx + dx), Math.round(cy + lift), Math.round(cz + dz), Math.round(cx + dx), Math.round(cy + lift + 1), Math.round(cz + dz), col);
+    }
+  }
+  if (dew) {
+    g.ellipsoid(cx, cy + 2, cz, 1.8, 1.3, 1.8, P.dewCyan);
+  }
+}
+
 function buildPondLotusLeafBloomPatch(id, ctx) {
-  const g = grid(72, 60, 70, 0.02);
-  const cx = 36;
+  const g = grid(74, 62, 70, 0.02);
+  const cx = 37;
   const cz = 35;
 
-  g.ellipsoid(cx, 1.5, cz, 30, 3.2, 29, (x, y, z) =>
-    ((x + z) % 6 === 0) ? P.pondAqua(x, y, z) : P.pondTeal(x, y, z)
-  );
-  g.ellipsoid(cx - 16, 4, cz - 14, 8, 4.5, 7, P.stoneMid);
+  // Branched Y/S-forked pond-bottom lotus-root rhizome stolons (y = 0..5, open water bays, zero circular coaster!)
+  strand(g, [[15, 2, 20], [26, 3, 28], [cx, 3, cz], [49, 3, 41], [59, 2, 48]], P.pondMud, 2.8);
+  strand(g, [[cx, 3, cz], [47, 3, 21], [54, 2, 16]], P.pondMud, 2.5);
+  strand(g, [[27, 3, 29], [20, 3, 45], [16, 2, 51]], P.mossDeep, 2.5);
+  // Segmented cream-tan lotus-root tubers & one angular mossy pond stone anchoring a rhizome bend
+  for (const [rx, rz] of [[22, 25], [32, 32], [44, 38], [45, 23], [22, 42]]) {
+    g.ellipsoid(rx, 3, rz, 3.8, 2.2, 3.0, P.fungusCream);
+  }
+  g.box(14, 0, 16, 22, 6, 23, P.stoneMid);
 
-  g.ellipsoid(cx - 12, 4, cz + 10, 11, 1.6, 10, P.lotusPadDeep);
-  g.ellipsoid(cx - 12, 5.5, cz + 10, 2.0, 1.4, 2.0, P.dewCyan);
-  g.ellipsoid(cx + 14, 4, cz - 10, 10, 1.6, 9.5, P.lotusPadBright);
-
-  const aerialPads = [
-    [cx + 13, 24, cz + 11, 12],
-    [cx - 14, 31, cz - 3, 11],
-    [cx + 4, 36, cz - 14, 10.5],
+  // 3 scattered low water-skimming notched peltate lotus pads at staggered heights (y = 7..11, non-overlapping!)
+  const lowPads = [
+    [21, 8, 46, 10.5, 9.5, 1.6, 0.8, true],
+    [52, 7, 18, 10.0, 9.2, 1.5, -2.1, false],
+    [54, 10, 45, 9.6, 8.8, 1.6, 2.4, true],
   ];
-  for (const [px, py, pz, pr] of aerialPads) {
-    strand(g, [[cx + (px - cx) * 0.35, 2, cz + (pz - cz) * 0.35], [px, py, pz]], P.lotusPadDeep, 1.5);
-    g.ellipsoid(px, py + 1, pz, pr, 2.4, pr, (x, y, z) =>
-      Math.hypot(x - px, z - pz) > pr * 0.72 ? P.lotusPadBright(x, y, z) : P.lotusPadDeep(x, y, z)
-    );
+  for (const [px, py, pz, prx, prz, cup, nAng, hasDew] of lowPads) {
+    strand(g, [[cx + (px - cx) * 0.55, 3, cz + (pz - cz) * 0.55], [px, py + 1, pz]], P.lotusPadDeep, 1.4);
+    stampNotchedLotusPad(g, px, py, pz, prx, prz, cup, nAng, P.lotusPadDeep, P.lotusPadBright, hasDew);
   }
 
-  const bx = cx - 2;
-  const bz = cz + 3;
-  strand(g, [[cx - 1, 2, cz + 1], [bx, 45, bz]], P.lotusPadDeep, 1.6);
-  for (let p = 0; p < 8; p += 1) {
-    const a = (p / 8) * Math.PI * 2;
-    stampVaneBlade(
+  // 4 emergent multi-height umbrella lotus leaves on sinuous stems (y = 19, 27, 34, 40)
+  const aerialPads = [
+    [22, 19, 25, 11.0, 10.2, 2.6, -1.2],
+    [49, 27, 35, 11.6, 10.8, 2.8, 0.5],
+    [25, 34, 35, 10.6, 9.8, 2.6, 2.6],
+    [40, 40, 21, 10.0, 9.4, 2.4, -0.4],
+  ];
+  for (const [px, py, pz, prx, prz, cup, nAng] of aerialPads) {
+    const bx = Math.round(cx + (px - cx) * 0.45);
+    const bz = Math.round(cz + (pz - cz) * 0.45);
+    strand(
       g,
-      [bx, 44, bz],
-      [bx + Math.cos(a) * 10, 50, bz + Math.sin(a) * 10],
-      [bx + Math.cos(a + 0.45) * 8, 47, bz + Math.sin(a + 0.45) * 8],
-      P.lotusPetalPale,
-      P.lotusPetalRose,
-      1.15
+      [[bx, 3, bz], [Math.round((bx + px) * 0.5), Math.round(py * 0.55), Math.round((bz + pz) * 0.5)], [px, py + 1, pz]],
+      P.lotusPadDeep,
+      1.5
     );
+    stampNotchedLotusPad(g, px, py, pz, prx, prz, cup, nAng, P.lotusPadDeep, P.lotusPadBright, false);
   }
-  g.ellipsoid(bx, 48, bz, 4.2, 3.2, 4.2, P.lotusPodGold);
 
-  strand(g, [[cx + 5, 2, cz + 2], [cx + 9, 49, cz + 4]], P.lotusPadDeep, 1.4);
+  // Primary full-bloom sacred pink lotus (y = 47) + secondary lower bloom (y = 37) + tall pointed rose bud (y = 55)
+  const blooms = [
+    [35, 46, 38, 9.5, 8],
+    [44, 36, 48, 7.6, 7],
+  ];
+  for (const [bx, by, bz, petalR, cnt] of blooms) {
+    strand(g, [[cx + (bx - cx) * 0.4, 3, cz + (bz - cz) * 0.4], [bx, by + 1, bz]], P.reedStem, 1.5);
+    for (let p = 0; p < cnt; p += 1) {
+      const a = (p / cnt) * Math.PI * 2 + by * 0.1;
+      stampVaneBlade(
+        g,
+        [bx, by, bz],
+        [bx + Math.cos(a) * petalR, by + 6, bz + Math.sin(a) * petalR],
+        [bx + Math.cos(a + 0.42) * (petalR * 0.8), by + 3, bz + Math.sin(a + 0.42) * (petalR * 0.8)],
+        P.lotusPetalPale,
+        P.lotusPetalRose,
+        1.05
+      );
+    }
+    g.ellipsoid(bx, by + 3, bz, 3.6, 2.8, 3.6, P.lotusPodGold);
+  }
+
+  // Pointed rose lotus bud rising to y = 57
+  strand(g, [[cx + 2, 3, cz - 1], [cx + 6, 28, cz + 1], [cx + 8, 50, cz + 2]], P.reedStem, 1.4);
   sweepOrganic(
     g,
     [
-      [cx + 9, 48, cz + 4, 3.4, 3.0, 3.4],
-      [cx + 9, 55, cz + 4, 1.4, 2.0, 1.4],
+      [cx + 8, 49, cz + 2, 3.4, 3.0, 3.4],
+      [cx + 8, 57, cz + 2, 1.3, 2.0, 1.3],
     ],
-    (x, y, z) => (y > 52 ? P.lotusPetalRose(x, y, z) : P.lotusPetalPale(x, y, z))
+    (x, y, z) => (y > 53 ? P.lotusPetalRose(x, y, z) : P.lotusPetalPale(x, y, z))
   );
 
   pruneSingleComponent(g);
@@ -1075,30 +1344,35 @@ export const PART2_FLORA_V3_SPECS = Object.freeze({
   },
   c5_flr_autumn_crimson_maple_tree: {
     vs: 0.036,
+    originY: -0.36,
     build: buildC5AutumnCrimsonMapleTree,
-    span: [127, 127, 109],
+    span: [111, 132, 94],
   },
   c5_flr_golden_ginkgo_fan_canopy: {
     vs: 0.037,
+    originY: -0.37,
     build: buildC5GoldenGinkgoFanCanopy,
-    span: [119, 137, 110],
+    span: [103, 136, 90],
   },
   c5_flr_spring_blossom_cherry_tree: {
     vs: 0.035,
+    originY: -0.385,
     build: buildC5SpringBlossomCherryTree,
-    span: [113, 126, 101],
+    span: [107, 128, 91],
   },
   c5_flr_winter_rime_snow_spruce: {
     vs: 0.036,
+    originY: -0.36,
     build: buildC5WinterRimeSnowSpruce,
-    span: [117, 137, 117],
+    span: [105, 137, 97],
   },
   c5_flr_mossy_buttress_ancient_stump: {
     vs: 0.02,
+    originY: -0.26,
     build: buildMossyButtressAncientStump,
-    span: [67, 52, 66],
+    span: [62, 62, 60],
   },
-  c5_flr_hollow_fallen_log_bracket_fungi: {
+    c5_flr_hollow_fallen_log_bracket_fungi: {
     vs: 0.022,
     build: buildHollowFallenLogBracketFungi,
     span: [81, 45, 43],
@@ -1106,12 +1380,12 @@ export const PART2_FLORA_V3_SPECS = Object.freeze({
   c5_flr_streamside_cattail_reed_bed: {
     vs: 0.022,
     build: buildStreamsideCattailReedBed,
-    span: [53, 76, 47],
+    span: [59, 77, 50],
   },
   c5_flr_pond_lotus_leaf_bloom_patch: {
     vs: 0.02,
     build: buildPondLotusLeafBloomPatch,
-    span: [59, 58, 57],
+    span: [53, 60, 48],
   },
   c5_flr_wisteria_vine_pergola_trellis: {
     vs: 0.025,
@@ -1143,5 +1417,20 @@ export function upgradeC1FloraPart2Entry(entry) {
   }
   const cfg = PART2_FLORA_V3_SPECS[entry.id];
   if (!cfg) return entry;
+  if (typeof cfg.originY === 'number') {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

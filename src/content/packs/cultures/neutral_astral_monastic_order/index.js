@@ -634,6 +634,8 @@ function createAstralWeaponOrInstrumentEntry(spec) {
     spec.stowGripEuler
   );
 
+  const gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+
   const attachmentProfile = Object.freeze({
     primarySocket: spec.primarySocket,
     primaryGrip,
@@ -680,6 +682,7 @@ function createAstralWeaponOrInstrumentEntry(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
+    gripSockets,
     attachmentProfile,
     budget,
     iconRecipe,

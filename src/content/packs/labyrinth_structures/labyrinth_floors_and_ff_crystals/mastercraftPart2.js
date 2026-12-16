@@ -851,58 +851,64 @@ function buildGlowFungalStratum(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 9. `c6_lab_magma_ironbridge_stratum` (熔岩铁桥层 — `0.035m`)
+// 9. `c6_lab_magma_ironbridge_stratum` (熔岩铁桥层 — `0.035m`, deep submerged basalt piers minY = -0.42m <= -0.35m)
+const MAGMA_BRIDGE_SUB_CELLS = 12;
+const MAGMA_BRIDGE_SUB_SHIFT_M = +(MAGMA_BRIDGE_SUB_CELLS * 0.035).toFixed(5);
+
 function buildMagmaIronbridgeStratum(id, ctx) {
-  const g = grid(136, 94, 128, 0.035);
+  const RY = MAGMA_BRIDGE_SUB_CELLS;
+  const g = grid(136, 94 + RY, 128, 0.035);
   const cx = 68;
 
-  // Deep volcanic bedrock & blazing multi-band magma rift channel (z = 42..86, y = 0..13)
-  g.box(6, 0, 6, 129, 8, 121, P.magmaRockDark);
-  g.box(8, 8, 40, 127, 11, 88, P.lavaRed, EMISSIVE);
-  g.box(8, 11, 48, 127, 12, 80, P.lavaOrange, EMISSIVE);
-  g.box(8, 12, 56, 127, 13, 72, P.goldSolar, EMISSIVE);
+  g.box(10, 0, 10, 125, 5, 39, P.magmaRockDark);
+  g.box(10, 0, 89, 125, 5, 117, P.magmaRockDark);
+  g.box(8, 5, 8, 127, RY, 41, P.magmaRockDark);
+  g.box(8, 5, 87, 127, RY, 119, P.magmaRockDark);
+  g.box(14, 4, 38, 121, RY, 90, P.magmaRockDark);
+  for (const [tx, tz] of [[48, 34], [88, 34], [48, 94], [88, 94]]) {
+    g.box(tx - 8, 0, tz - 8, tx + 8, RY + 4, tz + 8, P.obsidian);
+  }
 
-  // North (z = 8..42) & South (z = 86..120) jagged columnar basalt cliffs
-  g.box(8, 8, 8, 127, 26, 41, P.magmaRockMid);
-  g.box(8, 8, 87, 127, 26, 119, P.magmaRockMid);
+  g.box(6, RY, 6, 129, RY + 8, 121, P.magmaRockDark);
+  g.box(8, RY + 8, 40, 127, RY + 11, 88, P.lavaRed, EMISSIVE);
+  g.box(8, RY + 11, 48, 127, RY + 12, 80, P.lavaOrange, EMISSIVE);
+  g.box(8, RY + 12, 56, 127, RY + 13, 72, P.goldSolar, EMISSIVE);
+
+  g.box(8, RY + 8, 8, 127, RY + 26, 41, P.magmaRockMid);
+  g.box(8, RY + 8, 87, 127, RY + 26, 119, P.magmaRockMid);
   const basaltCols = [
     [20, 20, 56], [34, 26, 44], [104, 20, 62], [116, 28, 48],
     [22, 104, 52], [36, 98, 40], [102, 106, 58], [116, 98, 46],
   ];
   for (const [bx, bz, bh] of basaltCols) {
-    stampOctagonalBlock(g, bx, bz, 24, bh, 8, P.magmaRockDark);
-    stampOctagonalBlock(g, bx, bz, bh + 1, bh + 3, 7, P.magmaRockTrim);
+    stampOctagonalBlock(g, bx, bz, RY + 24, RY + bh, 8, P.magmaRockDark);
+    stampOctagonalBlock(g, bx, bz, RY + bh + 1, RY + bh + 3, 7, P.magmaRockTrim);
   }
-  // Sulfur fumarole vents on cliff shelves
   for (const [fx, fz] of [[42, 18], [94, 108]]) {
-    lathe(g, fx, fz, [[26, 6], [33, 3.5]], P.sulfurCrust);
-    g.ellipsoid(fx, 34, fz, 2.4, 2.2, 2.4, P.goldSolar, EMISSIVE);
+    lathe(g, fx, fz, [[RY + 26, 6], [RY + 33, 3.5]], P.sulfurCrust);
+    g.ellipsoid(fx, RY + 34, fz, 2.4, 2.2, 2.4, P.goldSolar, EMISSIVE);
   }
 
-  // 4 Riveted masonry-and-iron suspension bridge towers & blazing brazier caps (y = 24..76)
   const towerCoords = [
     [48, 34], [88, 34],
     [48, 94], [88, 94],
   ];
   for (const [tx, tz] of towerCoords) {
-    g.box(tx - 5, 10, tz - 5, tx + 5, 68, tz + 5, P.ironBlack);
-    g.box(tx - 6, 44, tz - 6, tx + 6, 48, tz + 6, P.brassDark);
-    g.box(tx - 6, 68, tz - 6, tx + 6, 72, tz + 6, P.ironForged);
-    g.ellipsoid(tx, 75, tz, 4.0, 4.5, 4.0, P.amberFlame, EMISSIVE);
+    g.box(tx - 5, RY + 10, tz - 5, tx + 5, RY + 68, tz + 5, P.ironBlack);
+    g.box(tx - 6, RY + 44, tz - 6, tx + 6, RY + 48, tz + 6, P.brassDark);
+    g.box(tx - 6, RY + 68, tz - 6, tx + 6, RY + 72, tz + 6, P.ironForged);
+    g.ellipsoid(tx, RY + 75, tz, 4.0, 4.5, 4.0, P.amberFlame, EMISSIVE);
   }
-  // Cross-braced tower portals
-  g.box(44, 60, 31, 92, 65, 37, P.ironForged);
-  g.box(44, 60, 91, 92, 65, 97, P.ironForged);
+  g.box(44, RY + 60, 31, 92, RY + 65, 37, P.ironForged);
+  g.box(44, RY + 60, 91, 92, RY + 65, 97, P.ironForged);
 
-  // Riveted black-iron girder & steel deck suspension bridge spanning Z = 26..102 (x = 53..83, y = 26..31)
-  g.box(52, 26, 24, 84, 30, 104, P.ironBlack);
-  g.box(56, 30, 24, 80, 31, 104, P.ironForged);
-  // Side guardrails, brass stanchions & catenary suspension chains
+  g.box(52, RY + 26, 24, 84, RY + 30, 104, P.ironBlack);
+  g.box(56, RY + 30, 24, 80, RY + 31, 104, P.ironForged);
   for (const rx of [52, 84]) {
-    g.box(rx - 1, 31, 36, rx + 1, 41, 92, P.ironBlack);
-    g.clearBox(rx - 2, 33, 39, rx + 2, 38, 89);
+    g.box(rx - 1, RY + 31, 36, rx + 1, RY + 41, 92, P.ironBlack);
+    g.clearBox(rx - 2, RY + 33, 39, rx + 2, RY + 38, 89);
     for (let z = 42; z <= 86; z += 11) {
-      g.box(rx - 1, 31, z, rx + 1, 42, z + 2, P.brassMain);
+      g.box(rx - 1, RY + 31, z, rx + 1, RY + 42, z + 2, P.brassMain);
     }
   }
   for (const cxChain of [49, 87]) {
@@ -910,17 +916,25 @@ function buildMagmaIronbridgeStratum(id, ctx) {
     for (let s = 0; s <= 12; s += 1) {
       const t = s / 12;
       const z = 34 + t * 60;
-      const sagY = 67 - Math.sin(t * Math.PI) * 24;
+      const sagY = RY + 67 - Math.sin(t * Math.PI) * 24;
       catPts.push([cxChain, sagY, z]);
       if (s === 3 || s === 6 || s === 9) {
-        strand(g, [[cxChain, sagY, z], [cxChain < cx ? 52 : 84, 39, z]], P.ironForged, 1.1);
+        strand(g, [[cxChain, sagY, z], [cxChain < cx ? 52 : 84, RY + 39, z]], P.ironForged, 1.1);
       }
     }
     strand(g, catPts, P.steelBright, 1.5);
   }
 
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] -= MAGMA_BRIDGE_SUB_SHIFT_M;
+    }
+  }
+  h.bounds.min.y = +(h.bounds.min.y - MAGMA_BRIDGE_SUB_SHIFT_M).toFixed(5);
+  h.bounds.max.y = +(h.bounds.max.y - MAGMA_BRIDGE_SUB_SHIFT_M).toFixed(5);
+  return h;
 }
 
 // 10. `c6_lab_sunken_temple_stratum` (淹没神殿层 — `0.034m`)
@@ -1263,7 +1277,7 @@ function buildBrokenBridgeSpringpad(id, ctx) {
 }
 
 /* ============================================================================
- * PART 2 REGISTRY & UPGRADER (14 Upgraded; Part 1 Protected 100% Untouched!)
+ * PART 2 REGISTRY & UPGRADER (14 Upgraded; Sibling Entries Protected!)
  * ========================================================================== */
 
 export const PART2_LABYRINTH_V3_SPECS = Object.freeze({
@@ -1313,7 +1327,8 @@ export const PART2_LABYRINTH_V3_SPECS = Object.freeze({
   c6_lab_magma_ironbridge_stratum: {
     vs: 0.035,
     build: buildMagmaIronbridgeStratum,
-    span: [124, 80, 116],
+    span: [124, 92, 116],
+    submergedShiftM: MAGMA_BRIDGE_SUB_SHIFT_M,
   },
   c6_lab_sunken_temple_stratum: {
     vs: 0.034,
@@ -1394,6 +1409,35 @@ export function upgradeLabyrinthPart2Entry(entry) {
       return handle;
     },
   };
+
+  if (cfg.submergedShiftM) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: -cfg.submergedShiftM, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h - cfg.submergedShiftM).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const scalePoint = (p) =>
+      Object.freeze(
+        Object.fromEntries(
+          ['x', 'y', 'z'].map((k) => [
+            k,
+            +(
+              bounds.min[k] +
+              ((p[k] - entry.bounds.min[k]) * (bounds.max[k] - bounds.min[k])) /
+                (entry.bounds.max[k] - entry.bounds.min[k])
+            ).toFixed(5),
+          ])
+        )
+      );
+    const colliders = entry.colliders?.map((c) =>
+      c.bounds ? Object.freeze({ ...c, bounds: Object.freeze({ min: scalePoint(c.bounds.min), max: scalePoint(c.bounds.max) }) }) : c
+    );
+    Object.assign(overrides, {
+      bounds,
+      colliders: colliders ? Object.freeze(colliders) : entry.colliders,
+      allowSubmergedBelowZero: true,
+    });
+  }
 
   return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

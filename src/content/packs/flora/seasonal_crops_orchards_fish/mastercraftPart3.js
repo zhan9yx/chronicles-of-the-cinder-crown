@@ -107,9 +107,37 @@ const P = Object.freeze({
   whiteBlossom: paint('silk', 0xf7f5f0),
 });
 
-function finalizeFlora(id, g, ctx) {
+const q2 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 1) << 1, (z >> 2) << 2);
+
+const PEACH_TREE_ORIGIN_Y = -0.429; // 13 cells * 0.033m = -0.429m <= -0.35m
+const ORCHARD_34_ORIGIN_Y = -0.442; // 13 cells * 0.034m = -0.442m <= -0.35m
+const CREVICE_SHROOM_ORIGIN_Y = -0.299; // 13 cells * 0.023m = -0.299m <= -0.25m
+
+function finalizeFlora(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   const h = finish(id, g, ctx);
+  if (originY !== 0) {
+    for (const buf of h.object3D.buffers || []) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + originY).toFixed(5);
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + originY).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + originY).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
   h.object3D.userData.voxelStats = h.stats;
   return h;
 }
@@ -431,45 +459,55 @@ function buildSunflowerPlot(id, ctx) {
  *    Target: y >= 3.5m, min(w, d) >= 0.72 * y (vs = 0.033m -> ~3.56 x 3.70 x 3.50m)
  * ========================================================================== */
 function buildHoneyPeachTree(id, ctx) {
-  const g = grid(118, 120, 116, 0.033);
-  const cx = 59;
-  const cz = 58;
+  const g = grid(120, 130, 118, 0.033);
+  const cx = 60;
+  const cz = 59;
+  const gy = 13;
+  const barkQ = q2(P.peachBark);
+  const leafTop = q2(P.sproutLime);
+  const leafMid = q2(P.lushGreen);
+  const leafDeep = q2(P.deepGreen);
 
-  // Stone-rimmed grassy orchard mound & 7 radiating peach root buttresses
-  lathe(g, cx, cz, [[0, 38], [5, 35], [9, 27]], P.darkLoam);
-  lathe(g, cx, cz, [[7, 28], [10, 23]], P.lushGreen);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2;
-    g.ellipsoid(cx + Math.round(35 * Math.cos(a)), 3, cz + Math.round(35 * Math.sin(a)), 5, 3.5, 5, P.fieldstoneWarm);
-  }
-  for (let i = 0; i < 7; i += 1) {
-    const a = (i / 7) * Math.PI * 2 + 0.2;
+  // Deep subterranean taproot + 7 asymmetric bare flaring peach buttress roots plunging to y = 0 (-0.429m)
+  strand(g, [[cx, gy + 9, cz], [cx + 2, 5, cz - 1], [cx + 3, 0, cz - 2]], barkQ, 3.4);
+  const rootAngles = [0.24, 1.08, 1.95, 2.86, 3.74, 4.62, 5.51];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i];
+    const reach = 23 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.56 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.56 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
     strand(
       g,
       [
-        [cx + Math.round(24 * Math.cos(a)), 6, cz + Math.round(24 * Math.sin(a))],
-        [cx + Math.round(11 * Math.cos(a)), 13, cz + Math.round(11 * Math.sin(a))],
-        [cx, 23, cz],
+        [cx + Math.round(4 * Math.cos(a)), gy + 14, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
       ],
-      P.peachBark,
-      3.0
+      barkQ,
+      2.6
     );
+    if (i % 3 === 0) {
+      g.ellipsoid(midX, gy + 2, midZ + 2, 3.0, 1.6, 2.8, i === 0 ? P.fieldstoneWarm : leafMid);
+    }
   }
 
-  // Gnarled open-center peach trunk with 2 bends splitting into wide spreading scaffold boughs
-  strand(g, [[cx, 8, cz], [cx + 4, 26, cz - 3], [cx - 3, 46, cz + 2]], P.peachBark, 6.2);
+  // Gnarled open-center peach trunk with 2 organic bends splitting into wide scaffold boughs
+  strand(g, [[cx, gy + 1, cz], [cx + 4, gy + 22, cz - 3], [cx - 3, gy + 43, cz + 2]], barkQ, 5.8);
 
   const boughs = [
-    [39, 2, 72, 16, 8],
-    [-39, -3, 70, 16, 8],
-    [3, 39, 73, 16, 8],
-    [-4, -38, 71, 16, 8],
-    [30, 29, 84, 15, 8],
-    [-31, 28, 83, 15, 8],
-    [29, -29, 85, 15, 8],
-    [-29, -28, 84, 15, 8],
-    [-10, 8, 99, 17, 9],
-    [11, -7, 102, 17, 9],
+    [40, 2, gy + 66, 13, 8.5],
+    [-40, -3, gy + 64, 13, 8.5],
+    [3, 40, gy + 68, 13, 8.5],
+    [-4, -39, gy + 65, 13, 8.5],
+    [30, 29, gy + 80, 12.5, 8.0],
+    [-31, 28, gy + 78, 12.5, 8.0],
+    [29, -29, gy + 81, 12.5, 8.0],
+    [-29, -28, gy + 79, 12.5, 8.0],
+    [-9, 7, gy + 95, 14, 9.0],
+    [10, -6, gy + 98, 14, 9.0],
   ];
 
   for (let i = 0; i < boughs.length; i += 1) {
@@ -479,49 +517,59 @@ function buildHoneyPeachTree(id, ctx) {
     strand(
       g,
       [
-        [cx - 1, 42 + (i % 3) * 3, cz + 1],
-        [cx + Math.round(dx * 0.55), ty - 15, cz + Math.round(dz * 0.55)],
+        [cx - 1, gy + 39 + (i % 3) * 3, cz + 1],
+        [cx + Math.round(dx * 0.55), ty - 14, cz + Math.round(dz * 0.55)],
         [tx, ty - 2, tz],
       ],
-      P.peachBark,
-      3.0
+      barkQ,
+      2.7
     );
 
     for (const [ox, oy, oz, sc] of [
       [0, 0, 0, 1.0],
-      [dx >= 0 ? 5 : -5, 4, 4, 0.8],
-      [-3, 7, dz >= 0 ? 4 : -4, 0.74],
+      [dx >= 0 ? 5 : -5, 5, dz >= 0 ? 4 : -4, 0.78],
     ]) {
       const lx = tx + ox;
       const ly = ty + oy;
       const lz = tz + oz;
-      g.ellipsoid(lx, ly, lz, Math.round(rxC * sc), Math.round(ryC * sc), Math.round(rxC * sc), (x, y, z) => {
-        if (y > ly + 3 && (x + z) % 11 === 0) return P.peachBlush(x, y, z);
-        return y > ly + 2 ? P.sproutLime(x, y, z) : y < ly - 2 ? P.deepGreen(x, y, z) : P.lushGreen(x, y, z);
-      });
+      g.ellipsoid(
+        lx,
+        ly,
+        lz,
+        Math.round(rxC * sc),
+        Math.round(ryC * sc),
+        Math.round((rxC - 0.5) * sc),
+        (x, y, z) => {
+          if (y > ly + 3 && ((x >> 1) + (z >> 1)) % 7 === 0) return P.peachBlush(x, y, z);
+          return y > ly + 2 ? leafTop(x, y, z) : y < ly - 2 ? leafDeep(x, y, z) : leafMid(x, y, z);
+        }
+      );
     }
 
     // 3 plump cream-to-rosy-crimson honey peaches hanging under each bough!
     for (const [fxOff, fzOff] of [
-      [-6, 3],
+      [-5, 3],
       [5, -4],
-      [1, 6],
+      [1, 5],
     ]) {
       const px = tx + fxOff;
       const pz = tz + fzOff;
-      const py = ty - ryC + 1;
+      const py = ty - Math.floor(ryC) + 1;
       strand(g, [[px, py + 4, pz], [px, py, pz]], P.peachBark, 0.9);
-      g.ellipsoid(px, py - 2, pz, 3.2, 3.5, 3.2, (x, y, z) =>
+      g.ellipsoid(px, py - 2, pz, 3.1, 3.4, 3.1, (x, y, z) =>
         y > py - 1 ? P.peachCrimson(x, y, z) : (x + z) % 2 === 0 ? P.peachBlush(x, y, z) : P.peachCream(x, y, z)
       );
     }
   }
 
-  // Brimming bamboo harvest basket filled with rosy honey peaches at trunk base
-  lathe(g, cx + 20, cz + 17, [[8, 6.5], [16, 8.5], [19, 9]], P.wickerGold);
-  lathe(g, cx + 20, cz + 17, [[18, 7.5], [23, 5]], P.peachBlush);
+  // Brimming bamboo harvest basket filled with rosy honey peaches nestled against front-right surface root
+  const bx = cx + 14;
+  const bz = cz + 12;
+  strand(g, [[cx + 7, gy + 4, cz + 6], [bx, gy + 2, bz]], barkQ, 2.2);
+  lathe(g, bx, bz, [[gy, 5.5], [gy + 7, 7.4], [gy + 10, 7.8]], P.wickerGold);
+  lathe(g, bx, bz, [[gy + 9, 6.4], [gy + 12, 4.4]], P.peachBlush);
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, PEACH_TREE_ORIGIN_Y);
 }
 
 /* ==========================================================================
@@ -830,46 +878,56 @@ function buildPurpleWineGrapeRack(id, ctx) {
  *     Target: y >= 3.7m, min(w, d) >= 0.72 * y (vs = 0.034m -> ~3.74 x 3.94 x 3.67m)
  * ========================================================================== */
 function buildCrispRedAppleTree(id, ctx) {
-  const g = grid(120, 122, 118, 0.034);
-  const cx = 60;
-  const cz = 59;
+  const g = grid(122, 134, 120, 0.034);
+  const cx = 61;
+  const cz = 60;
+  const gy = 13;
+  const barkQ = q2(P.appleBark);
+  const leafTop = q2(P.sproutLime);
+  const leafMid = q2(P.lushGreen);
+  const leafDeep = q2(P.deepGreen);
 
-  // Fieldstone-kerbed autumn orchard turf mound & 8 radiating buttress roots
-  lathe(g, cx, cz, [[0, 39], [5, 36], [9, 28]], P.darkLoam);
-  lathe(g, cx, cz, [[7, 29], [10, 24]], P.lushGreen);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2;
-    g.ellipsoid(cx + Math.round(36 * Math.cos(a)), 3, cz + Math.round(36 * Math.sin(a)), 5, 3.5, 5, P.bluestone);
-  }
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.12;
+  // Deep subterranean taproot + 8 asymmetric bare flaring apple buttress roots descending to y = 0 (-0.442m)
+  strand(g, [[cx, gy + 10, cz], [cx - 2, 5, cz - 2], [cx - 3, 0, cz - 2]], barkQ, 3.6);
+  const rootAngles = [0.14, 0.91, 1.73, 2.52, 3.31, 4.09, 4.88, 5.64];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i];
+    const reach = 23 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.56 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.56 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
     strand(
       g,
       [
-        [cx + Math.round(25 * Math.cos(a)), 6, cz + Math.round(25 * Math.sin(a))],
-        [cx + Math.round(12 * Math.cos(a)), 14, cz + Math.round(12 * Math.sin(a))],
-        [cx, 25, cz],
+        [cx + Math.round(4 * Math.cos(a)), gy + 15, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
       ],
-      P.appleBark,
-      3.2
+      barkQ,
+      2.8
     );
+    if (i % 3 === 1) {
+      g.ellipsoid(midX + 2, gy + 2, midZ, 3.0, 1.6, 2.8, i === 1 ? P.bluestone : leafMid);
+    }
   }
 
   // Thick crooked multi-bend orchard apple trunk
-  strand(g, [[cx, 8, cz], [cx - 5, 29, cz + 3], [cx + 4, 52, cz - 2]], P.appleBark, 6.8);
+  strand(g, [[cx, gy + 1, cz], [cx - 5, gy + 25, cz + 3], [cx + 4, gy + 48, cz - 2]], barkQ, 6.2);
 
-  // 10 wide-spreading apple boughs (`reach +-40`) + dense layered foliage + agate-crimson & gold apples!
+  // 10 asymmetric staggered apple boughs + sky-lit sub-crowns + crisp crimson-red & sun-gold apples!
   const boughs = [
-    [40, 1, 75, 16, 8],
-    [-40, -2, 74, 16, 8],
-    [2, 40, 76, 16, 8],
-    [-3, -39, 75, 16, 8],
-    [30, 30, 88, 15, 8],
-    [-31, 29, 87, 15, 8],
-    [30, -29, 88, 15, 8],
-    [-30, -29, 89, 15, 8],
-    [-8, 6, 103, 18, 9],
-    [8, -5, 106, 17, 9],
+    [42, 1, gy + 69, 12, 8.0],
+    [-42, -2, gy + 68, 12, 8.0],
+    [2, 42, gy + 70, 12, 8.0],
+    [-3, -41, gy + 69, 12, 8.0],
+    [31, 30, gy + 83, 11.5, 7.5],
+    [-31, 29, gy + 81, 11.5, 7.5],
+    [30, -29, gy + 83, 11.5, 7.5],
+    [-30, -29, gy + 84, 11.5, 7.5],
+    [-8, 6, gy + 99, 13, 8.5],
+    [8, -5, gy + 102, 12.5, 8.5],
   ];
 
   for (let i = 0; i < boughs.length; i += 1) {
@@ -879,108 +937,125 @@ function buildCrispRedAppleTree(id, ctx) {
     strand(
       g,
       [
-        [cx + 1, 46 + (i % 3) * 3, cz - 1],
-        [cx + Math.round(dx * 0.56), ty - 15, cz + Math.round(dz * 0.56)],
+        [cx + 1, gy + 43 + (i % 3) * 3, cz - 1],
+        [cx + Math.round(dx * 0.56), ty - 14, cz + Math.round(dz * 0.56)],
         [tx, ty - 2, tz],
       ],
-      P.appleBark,
-      3.2
+      barkQ,
+      2.8
     );
 
     for (const [ox, oy, oz, sc] of [
       [0, 0, 0, 1.0],
-      [dx >= 0 ? 5 : -5, 4, 4, 0.8],
-      [-3, 7, dz >= 0 ? 4 : -4, 0.74],
+      [dx >= 0 ? 5 : -5, 5, dz >= 0 ? 4 : -4, 0.78],
     ]) {
       const lx = tx + ox;
       const ly = ty + oy;
       const lz = tz + oz;
-      g.ellipsoid(lx, ly, lz, Math.round(rxC * sc), Math.round(ryC * sc), Math.round(rxC * sc), (x, y, z) =>
-        y > ly + 2 ? P.sproutLime(x, y, z) : y < ly - 2 ? P.deepGreen(x, y, z) : P.lushGreen(x, y, z)
+      g.ellipsoid(
+        lx,
+        ly,
+        lz,
+        Math.round(rxC * sc),
+        Math.round(ryC * sc),
+        Math.round((rxC - 0.5) * sc),
+        (x, y, z) => (y > ly + 2 ? leafTop(x, y, z) : y < ly - 2 ? leafDeep(x, y, z) : leafMid(x, y, z))
       );
     }
 
     // Glossy crisp crimson-red apples with sunlit gold shoulder highlights!
     for (const [fxOff, fzOff] of [
-      [-6, 4],
-      [6, -3],
-      [0, -6],
+      [-5, 4],
+      [5, -3],
+      [0, -5],
     ]) {
       const ax = tx + fxOff;
       const az = tz + fzOff;
-      const ay = ty - ryC + 1;
+      const ay = ty - Math.floor(ryC) + 1;
       strand(g, [[ax, ay + 4, az], [ax, ay, az]], P.appleBark, 0.9);
-      g.ellipsoid(ax, ay - 2, az, 3.2, 3.0, 3.2, (x, y, z) =>
+      g.ellipsoid(ax, ay - 2, az, 3.1, 2.9, 3.1, (x, y, z) =>
         y > ay - 1 && x > ax ? P.appleSunGold(x, y, z) : P.appleCrimson(x, y, z)
       );
     }
   }
 
-  // Short wooden orchard picking ladder leaning from front-left mound into lower apple bough!
+  // Short wooden orchard picking ladder grounded on front-left root spur & leaning into lower bough
+  strand(g, [[cx - 10, gy + 3, cz + 10], [cx - 22, gy + 1, cz + 22]], barkQ, 2.0);
   for (const s of [-3, 3]) {
-    strand(g, [[cx - 25 + s, 7, cz + 27], [cx - 14 + s, 66, cz + 12]], P.oakTimber, 1.1);
+    strand(g, [[cx - 22 + s, gy, cz + 22], [cx - 13 + s, gy + 58, cz + 11]], P.oakTimber, 1.0);
   }
   for (let st = 1; st <= 6; st += 1) {
     const t = st / 7;
-    const ry = Math.round(7 + t * 59);
-    const rz = Math.round(cz + 27 - t * 15);
-    const rxMid = Math.round(cx - 25 + t * 11);
+    const ry = Math.round(gy + t * 58);
+    const rz = Math.round(cz + 22 - t * 11);
+    const rxMid = Math.round(cx - 22 + t * 9);
     g.box(rxMid - 3, ry, rz - 1, rxMid + 3, ry + 1, rz + 1, P.pineBoard);
   }
 
-  // Brimming apple harvest basket at foot of trunk
-  lathe(g, cx + 20, cz + 18, [[8, 6.5], [16, 8.5], [19, 9]], P.wickerGold);
-  lathe(g, cx + 20, cz + 18, [[18, 7.5], [23, 5]], P.appleCrimson);
+  // Brimming apple harvest basket nestled against front-right surface root spur
+  const bx = cx + 15;
+  const bz = cz + 12;
+  strand(g, [[cx + 7, gy + 4, cz + 6], [bx, gy + 2, bz]], barkQ, 2.2);
+  lathe(g, bx, bz, [[gy, 5.5], [gy + 7, 7.5], [gy + 10, 8.0]], P.wickerGold);
+  lathe(g, bx, bz, [[gy + 9, 6.5], [gy + 12, 4.5]], P.appleCrimson);
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, ORCHARD_34_ORIGIN_Y);
 }
 
 /* ==========================================================================
  * 12. Golden Honey-Crisp Orchard Pear Tree (`c7_life_golden_honey_pear_tree`)
- *     ID contains `tree` -> POLE_TREE rule active!
- *     Target: y >= 3.7m, min(w, d) >= 0.72 * y (vs = 0.034m -> ~3.67 x 4.01 x 3.64m)
  * ========================================================================== */
 function buildGoldenHoneyPearTree(id, ctx) {
-  const g = grid(118, 124, 118, 0.034);
-  const cx = 59;
-  const cz = 59;
+  const g = grid(120, 136, 120, 0.034);
+  const cx = 60;
+  const cz = 60;
+  const gy = 13;
+  const barkQ = q2(P.pearBark);
+  const leafTop = q2(P.lushGreen);
+  const leafDeep = q2(P.deepGreen);
+  const leafGold = q2(P.autumnGoldLeaf);
 
-  // Dressed stone orchard mound & 7 radiating pear roots
-  lathe(g, cx, cz, [[0, 38], [5, 35], [9, 27]], P.darkLoam);
-  lathe(g, cx, cz, [[7, 28], [10, 23]], P.lushGreen);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2;
-    g.ellipsoid(cx + Math.round(35 * Math.cos(a)), 3, cz + Math.round(35 * Math.sin(a)), 5, 3.5, 5, P.fieldstoneWarm);
-  }
-  for (let i = 0; i < 7; i += 1) {
-    const a = (i / 7) * Math.PI * 2 + 0.3;
+  // Deep subterranean taproot + 7 asymmetric bare flaring pear buttress roots descending to y = 0 (-0.442m)
+  strand(g, [[cx, gy + 10, cz], [cx + 2, 5, cz + 1], [cx + 3, 0, cz + 2]], barkQ, 3.5);
+  const rootAngles = [0.3, 1.15, 2.04, 2.91, 3.82, 4.69, 5.56];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i];
+    const reach = 23 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.56 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.56 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
     strand(
       g,
       [
-        [cx + Math.round(24 * Math.cos(a)), 6, cz + Math.round(24 * Math.sin(a))],
-        [cx + Math.round(11 * Math.cos(a)), 14, cz + Math.round(11 * Math.sin(a))],
-        [cx, 25, cz],
+        [cx + Math.round(4 * Math.cos(a)), gy + 15, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
       ],
-      P.pearBark,
-      3.1
+      barkQ,
+      2.7
     );
+    if (i % 3 === 0) {
+      g.ellipsoid(midX, gy + 2, midZ - 2, 3.0, 1.6, 2.8, i === 3 ? P.fieldstoneWarm : leafTop);
+    }
   }
 
   // Twin-forked sinuous dark-bark pear trunk rising with graceful counter-curves
-  strand(g, [[cx, 8, cz], [cx + 4, 28, cz - 2], [cx - 4, 54, cz + 2], [cx - 2, 76, cz + 1]], P.pearBark, 6.2);
-  strand(g, [[cx + 2, 26, cz - 1], [cx + 11, 50, cz - 4], [cx + 8, 72, cz - 2]], P.pearBark, 4.6);
+  strand(g, [[cx, gy + 1, cz], [cx + 4, gy + 24, cz - 2], [cx - 4, gy + 49, cz + 2], [cx - 2, gy + 70, cz + 1]], barkQ, 5.8);
+  strand(g, [[cx + 2, gy + 21, cz - 1], [cx + 11, gy + 45, cz - 4], [cx + 8, gy + 66, cz - 2]], barkQ, 4.3);
 
   const boughs = [
-    [39, 0, 74, 16, 8],
-    [-39, 3, 73, 16, 8],
-    [2, 39, 75, 16, 8],
-    [-2, -39, 74, 16, 8],
-    [29, 29, 89, 15, 8],
-    [-30, 28, 88, 15, 8],
-    [29, -29, 90, 15, 8],
-    [-29, -28, 89, 15, 8],
-    [-5, 4, 108, 17, 9],
-    [7, -4, 104, 16, 9],
+    [40, 0, gy + 68, 13, 8.5],
+    [-40, 3, gy + 67, 13, 8.5],
+    [2, 40, gy + 69, 13, 8.5],
+    [-2, -40, gy + 68, 13, 8.5],
+    [30, 29, gy + 83, 12.5, 8.0],
+    [-30, 28, gy + 82, 12.5, 8.0],
+    [29, -29, gy + 84, 12.5, 8.0],
+    [-29, -28, gy + 83, 12.5, 8.0],
+    [-5, 4, gy + 104, 14, 9.0],
+    [7, -4, gy + 100, 13.5, 9.0],
   ];
 
   for (let i = 0; i < boughs.length; i += 1) {
@@ -990,62 +1065,68 @@ function buildGoldenHoneyPearTree(id, ctx) {
     strand(
       g,
       [
-        [cx + (dx > 0 ? 4 : -2), 48 + (i % 3) * 4, cz],
+        [cx + (dx > 0 ? 4 : -2), gy + 43 + (i % 3) * 4, cz],
         [cx + Math.round(dx * 0.55), ty - 14, cz + Math.round(dz * 0.55)],
         [tx, ty - 2, tz],
       ],
-      P.pearBark,
-      2.9
+      barkQ,
+      2.6
     );
 
     for (const [ox, oy, oz, sc] of [
       [0, 0, 0, 1.0],
-      [dx >= 0 ? 5 : -5, 4, 3, 0.8],
-      [-3, 7, dz >= 0 ? 4 : -4, 0.74],
+      [dx >= 0 ? 5 : -5, 5, dz >= 0 ? 3 : -3, 0.78],
     ]) {
       const lx = tx + ox;
       const ly = ty + oy;
       const lz = tz + oz;
-      g.ellipsoid(lx, ly, lz, Math.round(rxC * sc), Math.round(ryC * sc), Math.round(rxC * sc), (x, y, z) =>
-        y > ly + 3 && (x + z) % 7 === 0
-          ? P.autumnGoldLeaf(x, y, z)
-          : y > ly + 1
-            ? P.lushGreen(x, y, z)
-            : P.deepGreen(x, y, z)
+      g.ellipsoid(
+        lx,
+        ly,
+        lz,
+        Math.round(rxC * sc),
+        Math.round(ryC * sc),
+        Math.round((rxC - 0.5) * sc),
+        (x, y, z) =>
+          y > ly + 3 && ((x >> 1) + (z >> 1)) % 5 === 0
+            ? leafGold(x, y, z)
+            : y > ly + 1
+              ? leafTop(x, y, z)
+              : leafDeep(x, y, z)
       );
     }
 
     // Pyriform (pear-shaped: slender upper neck + plump golden lower belly!) golden honey pears!
     for (const [fxOff, fzOff] of [
       [-5, 4],
-      [6, -4],
-      [0, 6],
+      [5, -4],
+      [0, 5],
     ]) {
       const px = tx + fxOff;
       const pz = tz + fzOff;
-      const py = ty - ryC + 1;
+      const py = ty - Math.floor(ryC) + 1;
       strand(g, [[px, py + 4, pz], [px, py + 1, pz]], P.pearBark, 0.8);
-      g.ellipsoid(px, py - 1, pz, 2.1, 2.2, 2.1, P.pearCreamHighlight);
-      g.ellipsoid(px, py - 3.2, pz, 3.3, 2.8, 3.3, P.pearHoneyGold);
+      g.ellipsoid(px, py - 1, pz, 2.0, 2.1, 2.0, P.pearCreamHighlight);
+      g.ellipsoid(px, py - 3.2, pz, 3.2, 2.7, 3.2, P.pearHoneyGold);
     }
   }
 
-  // Wooden orchard pear crate brimming with golden honey pears at base
-  g.box(cx + 12, 8, cz + 14, cx + 28, 18, cz + 26, P.pineBoard);
+  // Wooden orchard pear crate brimming with golden honey pears grounded across right surface root spur
+  strand(g, [[cx + 7, gy + 4, cz + 7], [cx + 15, gy + 1, cz + 15]], barkQ, 2.2);
+  g.box(cx + 11, gy, cz + 12, cx + 25, gy + 9, cz + 22, P.pineBoard);
   for (const [px, pz] of [
-    [cx + 16, cz + 18],
-    [cx + 23, cz + 19],
-    [cx + 19, cz + 22],
+    [cx + 15, cz + 16],
+    [cx + 21, cz + 17],
+    [cx + 18, cz + 19],
   ]) {
-    g.ellipsoid(px, 20, pz, 3.0, 2.8, 3.0, P.pearHoneyGold);
+    g.ellipsoid(px, gy + 10, pz, 2.9, 2.7, 2.9, P.pearHoneyGold);
   }
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, ORCHARD_34_ORIGIN_Y);
 }
 
 /* ==========================================================================
  * 13. Frost-Sweetened Winter Head Cabbage (`c7_life_hardy_winter_cabbage`)
- *     Stepped frost-dusted stone ridge + straw windbreak & harvest basket -> Y >= 54!
  * ========================================================================== */
 function buildHardyWinterCabbage(id, ctx) {
   const g = grid(90, 58, 76, 0.023);
@@ -1272,30 +1353,37 @@ function buildWarmhouseHerbPlot(id, ctx) {
  * 17. Subterranean Crevice Glow-Cap Mushroom Bed (`c7_life_crevice_glow_mushroom`)
  * ========================================================================== */
 function buildCreviceGlowMushroom(id, ctx) {
-  const g = grid(82, 64, 70, 0.023);
+  const g = grid(82, 78, 70, 0.023);
+  const gy = 13; // Subterranean bedrock & mycelial anchor roots descend 13 cells (-0.299m <= -0.25m)!
 
-  // Damp moss-veined cavern slate cleft & decaying nurse-log bed rising to y = 44
-  g.ellipsoid(41, 6, 35, 35, 7, 28, P.slateDark);
-  g.box(12, 5, 12, 36, 42, 32, P.slateDark);
-  g.ellipsoid(26, 41, 22, 13, 6, 11, P.bluestone);
-  g.box(44, 5, 16, 68, 30, 36, P.bluestone);
+  // Jagged subterranean cavern slate fissure wedges & glowing mycelial anchor strands descending to y = 0
+  strand(g, [[24, gy + 6, 22], [20, 5, 19], [18, 0, 17]], P.slateDark, 5.2);
+  strand(g, [[54, gy + 6, 26], [58, 5, 29], [60, 0, 31]], P.bluestone, 4.8);
+  strand(g, [[37, gy + 5, 42], [35, 4, 46], [33, 0, 48]], P.slateDark, 4.4);
+  strand(g, [[38, gy + 4, 32], [39, 5, 31], [40, 0, 30]], P.shroomFrostWhite, 1.8, MAT_GLOW);
+
+  // Damp moss-veined cavern slate cleft & decaying nurse-log bed rising above ground grade gy
+  g.box(12, gy, 12, 36, gy + 38, 32, P.slateDark);
+  g.ellipsoid(26, gy + 37, 22, 13, 6, 11, P.bluestone);
+  g.box(44, gy, 16, 68, gy + 26, 36, P.bluestone);
+  g.box(22, gy - 2, 24, 54, gy + 5, 46, P.slateDark);
   // Diagonal wet decaying nurse-log wedged across the rock crevice
-  strand(g, [[18, 10, 46], [40, 22, 33], [60, 33, 22]], P.rottenNurseLog, 6.2);
-  g.ellipsoid(38, 26, 33, 14, 3.5, 9, P.glenTealLeaf);
+  strand(g, [[18, gy + 6, 46], [40, gy + 18, 33], [60, gy + 29, 22]], P.rottenNurseLog, 6.0);
+  g.ellipsoid(38, gy + 22, 33, 13, 3.2, 8.5, P.glenTealLeaf);
 
-  // 11 tiered bioluminescent ice-cyan & warm-amber oyster/crevice mushrooms sprouting up to y = 60!
+  // 11 tiered bioluminescent ice-cyan & warm-amber oyster/crevice mushrooms sprouting up!
   const shrooms = [
-    [28, 38, 28, 59, 10.5, true],
-    [35, 31, 31, 52, 9.5, true],
-    [22, 28, 33, 46, 8.5, false],
-    [43, 25, 34, 45, 9.0, true],
-    [52, 29, 27, 48, 8.5, false],
-    [32, 18, 41, 37, 8.5, true],
-    [47, 16, 42, 35, 8.0, false],
-    [22, 13, 47, 30, 7.5, true],
-    [57, 17, 38, 33, 7.5, true],
-    [39, 12, 48, 28, 7.0, false],
-    [62, 12, 45, 26, 6.5, false],
+    [28, gy + 34, 28, gy + 56, 10.5, true],
+    [35, gy + 27, 31, gy + 49, 9.5, true],
+    [22, gy + 24, 33, gy + 43, 8.5, false],
+    [43, gy + 21, 34, gy + 42, 9.0, true],
+    [52, gy + 25, 27, gy + 45, 8.5, false],
+    [32, gy + 14, 41, gy + 34, 8.5, true],
+    [47, gy + 12, 42, gy + 32, 8.0, false],
+    [22, gy + 9, 47, gy + 27, 7.5, true],
+    [57, gy + 13, 38, gy + 30, 7.5, true],
+    [39, gy + 8, 48, gy + 25, 7.0, false],
+    [62, gy + 8, 45, gy + 23, 6.5, false],
   ];
 
   for (const [bx, by, bz, topY, capR, isCyan] of shrooms) {
@@ -1311,7 +1399,6 @@ function buildCreviceGlowMushroom(id, ctx) {
       P.leekWhite,
       1.8
     );
-    // Glowing underside gill cushion + translucent cyan or amber-gold domed cap!
     g.ellipsoid(tx, topY - 2, tz, capR * 0.88, 1.8, capR * 0.82, isCyan ? P.shroomFrostWhite : P.nectarHoneyCore, MAT_GLOW);
     g.ellipsoid(
       tx,
@@ -1325,54 +1412,66 @@ function buildCreviceGlowMushroom(id, ctx) {
     );
   }
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, CREVICE_SHROOM_ORIGIN_Y);
 }
 
 /* ==========================================================================
  * 18. Subterranean Glen Amber-Nectar Orchard Tree (`c7_life_glen_nectar_tree`)
- *     ID contains `tree` -> POLE_TREE rule active!
- *     Target: y >= 3.8m, min(w, d) >= 0.72 * y (vs = 0.034m -> ~3.77 x 4.05 x 3.71m)
  * ========================================================================== */
 function buildGlenNectarTree(id, ctx) {
-  const g = grid(122, 126, 120, 0.034);
-  const cx = 61;
-  const cz = 60;
+  const g = grid(124, 138, 122, 0.034);
+  const cx = 62;
+  const cz = 61;
+  const gy = 13;
+  const barkQ = q2(P.glenSilverBark);
+  const leafMint = q2(P.glenMintLeaf);
+  const leafTeal = q2(P.glenTealLeaf);
 
-  // Subterranean geothermal basalt mound cradling glowing turquoise warm-spring pools!
-  lathe(g, cx, cz, [[0, 40], [5, 37], [10, 29]], P.slateDark);
-  g.ellipsoid(cx + 14, 9, cz + 12, 12, 2.5, 10, P.warmSpring, MAT_GLOW);
-  g.ellipsoid(cx - 15, 9, cz - 11, 11, 2.5, 9, P.warmSpring, MAT_GLOW);
-  lathe(g, cx, cz, [[8, 25], [11, 20]], P.glenTealLeaf);
-
-  // 8 coiling silver-grey roots & twin intertwined sinuous glen trunks
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.18;
+  // Deep subterranean taproot + 8 coiling bare silver-grey buttress roots descending to y = 0 (-0.442m, zero disk!)
+  strand(g, [[cx, gy + 11, cz], [cx - 2, 5, cz + 2], [cx - 3, 0, cz + 3]], barkQ, 3.6);
+  const rootAngles = [0.2, 0.98, 1.79, 2.58, 3.37, 4.14, 4.93, 5.71];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i];
+    const reach = 24 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.56 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.56 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
     strand(
       g,
       [
-        [cx + Math.round(32 * Math.cos(a)), 5, cz + Math.round(32 * Math.sin(a))],
-        [cx + Math.round(16 * Math.cos(a)), 13, cz + Math.round(16 * Math.sin(a))],
-        [cx, 26, cz],
+        [cx + Math.round(4 * Math.cos(a)), gy + 16, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
       ],
-      P.glenSilverBark,
-      3.2
+      barkQ,
+      2.8
     );
+    if (i === 1) {
+      g.ellipsoid(midX + 3, gy + 1, midZ + 2, 5.2, 2.0, 4.4, P.slateDark);
+      g.ellipsoid(midX + 3, gy + 2, midZ + 2, 3.6, 1.4, 3.0, P.warmSpring, MAT_GLOW);
+    } else if (i % 3 === 0) {
+      g.ellipsoid(midX, gy + 2, midZ, 3.0, 1.6, 2.8, leafTeal);
+    }
   }
-  strand(g, [[cx - 2, 9, cz], [cx - 7, 32, cz + 4], [cx + 3, 56, cz - 3], [cx - 1, 78, cz + 1]], P.glenSilverBark, 6.2);
-  strand(g, [[cx + 3, 10, cz - 1], [cx + 8, 34, cz - 4], [cx - 4, 58, cz + 3]], P.glenSilverBark, 4.6);
 
-  // 10 wide-spreading silver-bark boughs + deep-teal/seafoam canopy + glowing amber-gold nectar fruits!
+  // Twin intertwined sinuous silver-bark glen trunks
+  strand(g, [[cx - 2, gy + 1, cz], [cx - 7, gy + 27, cz + 4], [cx + 3, gy + 51, cz - 3], [cx - 1, gy + 72, cz + 1]], barkQ, 5.8);
+  strand(g, [[cx + 3, gy + 2, cz - 1], [cx + 8, gy + 29, cz - 4], [cx - 4, gy + 53, cz + 3]], barkQ, 4.3);
+
+  // 10 asymmetric staggered silver-bark boughs + deep-teal/seafoam sky-lit canopy + glowing amber nectar fruits!
   const boughs = [
-    [41, 2, 76, 16, 8],
-    [-41, -2, 75, 16, 8],
-    [2, 41, 77, 16, 8],
-    [-3, -40, 76, 16, 8],
-    [31, 30, 91, 15, 8],
-    [-31, 30, 90, 15, 8],
-    [30, -30, 91, 15, 8],
-    [-30, -30, 92, 15, 8],
-    [-8, 6, 107, 18, 9],
-    [7, -5, 110, 17, 9],
+    [43, 2, gy + 70, 12, 8.0],
+    [-43, -2, gy + 69, 12, 8.0],
+    [2, 43, gy + 71, 12, 8.0],
+    [-3, -42, gy + 70, 12, 8.0],
+    [31, 30, gy + 85, 11.5, 7.5],
+    [-31, 30, gy + 84, 11.5, 7.5],
+    [30, -30, gy + 85, 11.5, 7.5],
+    [-30, -30, gy + 86, 11.5, 7.5],
+    [-8, 6, gy + 102, 13, 8.5],
+    [7, -5, gy + 105, 12.5, 8.5],
   ];
 
   for (let i = 0; i < boughs.length; i += 1) {
@@ -1382,53 +1481,59 @@ function buildGlenNectarTree(id, ctx) {
     strand(
       g,
       [
-        [cx, 50 + (i % 3) * 4, cz],
-        [cx + Math.round(dx * 0.56), ty - 15, cz + Math.round(dz * 0.56)],
+        [cx, gy + 45 + (i % 3) * 4, cz],
+        [cx + Math.round(dx * 0.56), ty - 14, cz + Math.round(dz * 0.56)],
         [tx, ty - 2, tz],
       ],
-      P.glenSilverBark,
-      3.0
+      barkQ,
+      2.7
     );
 
     for (const [ox, oy, oz, sc] of [
       [0, 0, 0, 1.0],
-      [dx >= 0 ? 5 : -5, 4, 4, 0.8],
-      [-3, 7, dz >= 0 ? 4 : -4, 0.74],
+      [dx >= 0 ? 5 : -5, 5, dz >= 0 ? 4 : -4, 0.78],
     ]) {
       const lx = tx + ox;
       const ly = ty + oy;
       const lz = tz + oz;
-      g.ellipsoid(lx, ly, lz, Math.round(rxC * sc), Math.round(ryC * sc), Math.round(rxC * sc), (x, y, z) => {
-        if (y > ly + 3 && (x * 3 + z * 5) % 13 === 0) return P.whiteBlossom(x, y, z);
-        return y > ly + 1 ? P.glenMintLeaf(x, y, z) : P.glenTealLeaf(x, y, z);
-      });
+      g.ellipsoid(
+        lx,
+        ly,
+        lz,
+        Math.round(rxC * sc),
+        Math.round(ryC * sc),
+        Math.round((rxC - 0.5) * sc),
+        (x, y, z) => {
+          if (y > ly + 3 && ((x >> 1) * 3 + (z >> 1) * 5) % 11 === 0) return P.whiteBlossom(x, y, z);
+          return y > ly + 1 ? leafMint(x, y, z) : leafTeal(x, y, z);
+        }
+      );
     }
 
     // Hanging glowing translucent amber-gold teardrop nectar fruits (`MAT_GLOW`)!
     for (const [fxOff, fzOff] of [
-      [-6, 4],
-      [6, -4],
-      [1, 6],
+      [-5, 4],
+      [5, -4],
+      [1, 5],
     ]) {
       const nx = tx + fxOff;
       const nz = tz + fzOff;
-      const ny = ty - ryC + 1;
+      const ny = ty - Math.floor(ryC) + 1;
       strand(g, [[nx, ny + 4, nz], [nx, ny, nz]], P.glenMintLeaf, 0.9);
-      g.ellipsoid(nx, ny - 1.5, nz, 2.2, 2.0, 2.2, P.nectarHoneyCore, MAT_GLOW);
-      g.ellipsoid(nx, ny - 4.0, nz, 3.2, 3.4, 3.2, P.nectarAmberGlow, MAT_GLOW);
+      g.ellipsoid(nx, ny - 1.5, nz, 2.1, 1.9, 2.1, P.nectarHoneyCore, MAT_GLOW);
+      g.ellipsoid(nx, ny - 3.8, nz, 3.1, 3.2, 3.1, P.nectarAmberGlow, MAT_GLOW);
     }
   }
 
-  // Carved basalt nectar-catching basin filled with golden glowing nectar at tree base
-  lathe(g, cx - 20, cz + 18, [[8, 7.5], [15, 9.0]], P.bluestone);
-  lathe(g, cx - 20, cz + 18, [[14, 7.0], [16, 6.5]], P.nectarAmberGlow, MAT_GLOW);
+  // Carved basalt nectar-catching basin anchored on front-left surface root spur
+  const bx = cx - 15;
+  const bz = cz + 13;
+  strand(g, [[cx - 7, gy + 4, cz + 6], [bx, gy + 2, bz]], barkQ, 2.2);
+  lathe(g, bx, bz, [[gy, 6.2], [gy + 7, 7.6]], P.bluestone);
+  lathe(g, bx, bz, [[gy + 6, 5.8], [gy + 8, 5.2]], P.nectarAmberGlow, MAT_GLOW);
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, ORCHARD_34_ORIGIN_Y);
 }
-
-/* ==========================================================================
- * PART 3 V3 REGISTRY & UPGRADE ENTRYPOINT (18 ASSETS -> 54/54 FULL PACK V3!)
- * ========================================================================== */
 
 export const PART3_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_sweet_corn_stalks: {
@@ -1454,7 +1559,8 @@ export const PART3_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_honey_peach_tree: {
     build: buildHoneyPeachTree,
     vs: 0.033,
-    span: [115, 117, 111],
+    span: [111, 124, 108],
+    originY: PEACH_TREE_ORIGIN_Y,
   },
   c7_life_purple_eggplant_ridge: {
     build: buildPurpleEggplantRidge,
@@ -1484,12 +1590,14 @@ export const PART3_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_crisp_red_apple_tree: {
     build: buildCrispRedAppleTree,
     vs: 0.034,
-    span: [117, 121, 113],
+    span: [113, 128, 110],
+    originY: ORCHARD_34_ORIGIN_Y,
   },
   c7_life_golden_honey_pear_tree: {
     build: buildGoldenHoneyPearTree,
     vs: 0.034,
-    span: [115, 123, 111],
+    span: [111, 130, 107],
+    originY: ORCHARD_34_ORIGIN_Y,
   },
   c7_life_hardy_winter_cabbage: {
     build: buildHardyWinterCabbage,
@@ -1514,17 +1622,33 @@ export const PART3_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_crevice_glow_mushroom: {
     build: buildCreviceGlowMushroom,
     vs: 0.023,
-    span: [71, 63, 57],
+    span: [57, 73, 47],
+    originY: CREVICE_SHROOM_ORIGIN_Y,
   },
   c7_life_glen_nectar_tree: {
     build: buildGlenNectarTree,
     vs: 0.034,
-    span: [119, 125, 115],
+    span: [115, 131, 112],
+    originY: ORCHARD_34_ORIGIN_Y,
   },
 });
 
 export function upgradeSlowLifePart3Entry(entry) {
   const cfg = PART3_SLOW_LIFE_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.originY) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    overrides.allowSubmergedBelowZero = true;
+    overrides.bounds = bounds;
+    overrides.colliders = colliders;
+  }
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

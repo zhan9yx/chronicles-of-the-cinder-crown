@@ -146,6 +146,42 @@ function sculptHollowHoop(g, cx, cy, cz, radius, thick, tiltX, tiltZ, matFn) {
   }
 }
 
+function fillColW11(g, x, y0, y1, z, fn) {
+  const ax = x | 0;
+  const az = z | 0;
+  if (ax < 0 || ax >= g.dimX || az < 0 || az >= g.dimZ) return;
+  const lo = Math.max(0, y0 | 0);
+  const hi = Math.min(g.dimY - 1, y1 | 0);
+  const isFn = typeof fn === 'function';
+  for (let y = lo; y <= hi; y += 1) {
+    g.set(ax, y, az, isFn ? fn(ax, y, az) : fn);
+  }
+}
+
+function qBlockW11(fn, mask = 3) {
+  return (x, y, z) => fn(x & ~mask, y & ~mask, z & ~mask);
+}
+
+function finalizeSubmergedClueSite(id, g, ctx, sinkM = 0) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx);
+  if (sinkM > 0) {
+    for (const buf of h.object3D.buffers || []) {
+      for (let i = 1; i < buf.positions.length; i += 3) {
+        buf.positions[i] -= sinkM;
+      }
+    }
+    const shifted = Object.freeze({
+      min: Object.freeze({ x: h.bounds.min.x, y: +(h.bounds.min.y - sinkM).toFixed(5), z: h.bounds.min.z }),
+      max: Object.freeze({ x: h.bounds.max.x, y: +(h.bounds.max.y - sinkM).toFixed(5), z: h.bounds.max.z }),
+    });
+    h.bounds = shifted;
+    h.object3D.bounds = shifted;
+  }
+  h.object3D.userData.voxelStats = h.stats;
+  return h;
+}
+
 function finalizeClueSite(id, g, ctx) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   const h = finish(id, g, ctx);
@@ -753,39 +789,94 @@ function buildTranslucentSerpentSlough(id, ctx) {
   return finalizeClueSite(id, g, ctx);
 }
 
-// 11. 焦痕巨爪古木 (`c9_clu_claw_charred_great_trunk`, vs = 0.034m)
+// 11. 焦痕巨爪古木 (`c9_clu_claw_charred_great_trunk`, vs = 0.034m, sink = 12 -> minY = -0.408m <= -0.35m, zero coaster platter, 0 boxes)
 function buildClawCharredGreatTrunk(id, ctx) {
   const vs = 0.034;
-  const g = grid(100, 94, 96, vs);
+  const G = 12; // 12 * 0.034m = 0.408m submerged roots -> minY = -0.408m <= -0.35m
+  const g = grid(104, 108, 100, vs);
 
-  buildNaturalPlinth(g, 5, 94, 5, 90, 7, C.turfDeep, C.mossLush, C.darkSoil);
+  const bark = qBlockW11(C.cedarBark, 1);
+  const heart = qBlockW11(C.heartwood, 1);
+  const charBark = qBlockW11(C.charredRock, 1);
+  const moss = qBlockW11(C.mossLush, 1);
+  const soil = qBlockW11(C.darkSoil, 1);
 
-  // Massive buttress roots radiating across forest floor
-  for (let r = 0; r < 7; r += 1) {
-    const a = (r / 7) * Math.PI * 2 + 0.2;
+  // 7 Asymmetric gnarled charred-cedar plank buttress roots plunging to y = 0..2 (minY = -0.408m, deep open bays, zero base platter!)
+  const rootSpecs = [
+    [0.18, 39, 0],
+    [1.04, 33, 1],
+    [1.96, 41, 0],
+    [2.88, 31, 2],
+    [3.72, 38, 0],
+    [4.60, 34, 1],
+    [5.46, 37, 0],
+  ];
+  for (const [idx, [ang, reach, tipY]] of rootSpecs.entries()) {
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const bend = (idx % 2 === 0 ? 1 : -1) * 0.16;
+    const cb = Math.cos(ang + bend);
+    const sb = Math.sin(ang + bend);
     strand(
       g,
       [
-        [50 + Math.round(Math.cos(a) * 14), 24, 46 + Math.round(Math.sin(a) * 14)],
-        [50 + Math.round(Math.cos(a) * 28), 12, 46 + Math.round(Math.sin(a) * 27)],
-        [50 + Math.round(Math.cos(a) * 38), 7, 46 + Math.round(Math.sin(a) * 36)],
+        [52 + Math.round(ca * 13), G + 21 - (idx % 3) * 2, 48 + Math.round(sa * 13)],
+        [52 + Math.round(ca * 24), G + 7, 48 + Math.round(sa * 23)],
+        [52 + Math.round(cb * (reach - 7)), 4, 48 + Math.round(sb * (reach - 7))],
+        [52 + Math.round(cb * reach), tipY, 48 + Math.round(sb * reach)],
       ],
-      C.cedarBark,
-      4.5
+      idx === 0 || idx === 6 ? charBark : bark,
+      idx % 2 === 0 ? 4.2 : 3.6
+    );
+    // Upper root-crest moss & bark ridge
+    strand(
+      g,
+      [
+        [52 + Math.round(ca * 15), G + 23, 48 + Math.round(sa * 15)],
+        [52 + Math.round(ca * 25), G + 10, 48 + Math.round(sa * 24)],
+      ],
+      idx % 3 === 1 ? moss : bark,
+      2.2
     );
   }
 
-  // Hollow millennial giant cedar trunk snapped unevenly at `y = 62..90`!
-  for (let y = 7; y <= 88; y += 1) {
-    const rad = 22 - Math.round(Math.min(18, y) * 0.18);
+  // Asymmetric small mossy root-crotch forest-humus pockets tucked strictly between inner buttresses (zero round base!)
+  for (const [px, pz, rx, rz, topOff] of [
+    [37, 36, 8, 6, 3],
+    [66, 38, 7, 8, 2],
+    [49, 64, 9, 6, 2],
+  ]) {
+    for (let dz = -rz; dz <= rz; dz += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.0) {
+          fillColW11(g, px + dx, G - 2, G + topOff, pz + dz, (dx + dz) % 5 === 0 ? moss : soil);
+        }
+      }
+    }
+  }
+  // Subterranean heartwood taproot core anchoring trunk center down to y = 1
+  for (let dz = -9; dz <= 9; dz += 1) {
+    for (let dx = -9; dx <= 9; dx += 1) {
+      if (dx * dx + dz * dz <= 76) {
+        fillColW11(g, 52 + dx, 2, G + 4, 48 + dz, soil);
+      }
+    }
+  }
+
+  // Hollow millennial giant cedar trunk snapped unevenly at y = G + 54 .. G + 86!
+  for (let y = G - 2; y <= G + 86; y += 1) {
+    const relY = Math.max(0, y - G);
+    const rad = 22 - Math.round(Math.min(20, relY) * 0.18);
     for (let dz = -rad; dz <= rad; dz += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
         const d = Math.hypot(dx, dz);
         const ang = Math.atan2(dz, dx);
-        const jaggedTop = 66 + Math.round(Math.sin(ang * 3) * 12 + Math.cos(ang * 5) * 8);
-        if (y <= jaggedTop && d <= rad && d >= rad - 5.5) {
-          const isInner = d < rad - 2.5;
-          g.set(50 + dx, y, 46 + dz, isInner ? C.heartwood(dx, y, dz) : C.cedarBark(dx, y, dz));
+        const jaggedTop = G + 64 + Math.round(Math.sin(ang * 3) * 12 + Math.cos(ang * 5) * 8);
+        if (y <= jaggedTop && d <= rad && (y <= G + 3 || d >= rad - 5.5)) {
+          const isInner = y > G + 3 && d < rad - 2.5;
+          const scorched = dz > 8 && y >= G + 18 && y <= G + 60 && Math.abs(dx) <= 16;
+          const matFn = isInner ? heart : scorched && (dx + y) % 5 === 0 ? charBark : bark;
+          g.set(52 + dx, y, 48 + dz, matFn(52 + dx, y, 48 + dz));
         }
       }
     }
@@ -794,19 +885,24 @@ function buildClawCharredGreatTrunk(id, ctx) {
   // Three deep diagonal smoking charcoal-and-ember dragon-claw gouges slashing across front (+Z) trunk face!
   for (const gxOff of [-10, 0, 10]) {
     for (let s = 0; s <= 32; s += 1) {
-      const cx = 50 + gxOff - 6 + Math.round(s * 0.4);
-      const cy = 58 - s;
-      const cz = 65;
+      const cx = 52 + gxOff - 6 + Math.round(s * 0.4);
+      const cy = G + 55 - s;
+      const cz = 67;
       g.clearBox(cx - 1, cy - 1, cz - 2, cx + 1, cy + 1, cz + 4);
-      g.box(cx - 2, cy - 1, cz - 5, cx + 2, cy + 1, cz - 3, s % 4 === 0 ? C.emberRed : C.charredRock);
+      const emberFn = s % 4 === 0 ? C.emberRed : charBark;
+      for (let zz = cz - 5; zz <= cz - 3; zz += 1) {
+        for (let xx = cx - 2; xx <= cx + 2; xx += 1) {
+          fillColW11(g, xx, cy - 1, cy + 1, zz, emberFn);
+        }
+      }
     }
   }
 
   // Oozing golden amber pine resin tears & wedged pale-bone megafauna talon tip in central gash!
-  strand(g, [[50, 44, 63], [51, 26, 65]], C.amberResin, 2.2);
-  strand(g, [[50, 42, 62], [53, 48, 73]], C.boneBleached, 2.4);
+  strand(g, [[52, G + 41, 65], [53, G + 23, 67]], C.amberResin, 2.2);
+  strand(g, [[52, G + 39, 64], [55, G + 45, 75]], C.boneBleached, 2.4);
 
-  return finalizeClueSite(id, g, ctx);
+  return finalizeSubmergedClueSite(id, g, ctx, +(G * vs).toFixed(5));
 }
 
 // 12. 蓝菌覆骨兽冢 (`c9_clu_blue_fungus_bone_mound`, vs = 0.032m)
@@ -985,57 +1081,86 @@ function buildHalfExposedGearShaft(id, ctx) {
   return finalizeClueSite(id, g, ctx);
 }
 
-// 15. 嵌壁断崖吊笼 (`c9_clu_cliff_recessed_lift_cage`, vs = 0.034m)
+// 15. 嵌壁断崖吊笼 (`c9_clu_cliff_recessed_lift_cage`, vs = 0.034m, sink = 13 -> minY = -0.442m <= -0.40m, 0 stamp bloat)
 function buildCliffRecessedLiftCage(id, ctx) {
   const vs = 0.034;
-  const g = grid(94, 110, 84, vs);
+  const G = 13; // 13 * 0.034m = 0.442m submerged bedrock roots -> minY = -0.442m <= -0.40m!
+  const g = grid(96, 124, 86, vs);
 
-  buildNaturalPlinth(g, 5, 88, 5, 78, 7, C.ochreCliff, C.graniteMid, C.darkSoil);
+  const cliffOchre = qBlockW11(C.ochreCliff, 1);
+  const cliffSlate = qBlockW11(C.slateGrey, 1);
+  const granite = qBlockW11(C.graniteMid, 1);
+  const basalt = qBlockW11(C.basaltBlack, 1);
+  const soil = qBlockW11(C.darkSoil, 1);
 
-  // Looming red-ochre quarry cliff wall (`z = 10..44`, `y` up to 106 = 3.60m!) with carved vertical hoist shaft recess!
+  // Asymmetric L-shaped quarry cliff ledge & front-right winch stone shelf (zero circular platter, 0 per-column g.box!)
+  for (let z = 10; z <= 66; z += 1) {
+    for (let x = 8; x <= 86; x += 1) {
+      const inRearCliff = z <= 46 && x >= 10 && x <= 84;
+      const inCageLanding = z > 46 && z <= 57 && x >= 26 && x <= 64 && z <= 56 - Math.round(Math.abs(x - 45) * 0.16);
+      const inWinchPier = z >= 42 && z <= 65 && x >= 58 && x <= 82 && (x - 70) * (x - 70) / 160 + (z - 54) * (z - 54) / 150 <= 1.0;
+      if (inRearCliff || inCageLanding || inWinchPier) {
+        const ledgeTop = G + 6 + Math.round(Math.sin(x * 0.12 + z * 0.1) * 1.3);
+        const subFloor = inRearCliff && (Math.abs(x - 21) <= 7 || Math.abs(x - 47) <= 8 || Math.abs(x - 73) <= 7)
+          ? 0
+          : inWinchPier && Math.abs(x - 71) <= 6 && Math.abs(z - 56) <= 6
+            ? 1
+            : G - 5;
+        const matFn = subFloor <= 1 && z > 40 ? basalt : (x + z) % 9 === 0 ? granite : z > 48 ? soil : cliffOchre;
+        fillColW11(g, x, subFloor, ledgeTop, z, matFn);
+      }
+    }
+  }
+
+  // Four jagged diagonal bedrock root spurs anchoring the quarry face & winch pier down to y = 0 (-0.442m)
+  strand(g, [[20, G + 10, 24], [14, 4, 18], [12, 0, 15]], basalt, 4.2);
+  strand(g, [[75, G + 10, 24], [81, 4, 19], [83, 0, 16]], basalt, 4.2);
+  strand(g, [[33, G + 8, 36], [30, 2, 34], [29, 0, 33]], basalt, 3.6);
+  strand(g, [[71, G + 8, 56], [74, 2, 60], [75, 0, 62]], granite, 3.8);
+
+  // Looming red-ochre quarry cliff wall (z = 10..44, y up to G + 104) with carved vertical hoist shaft recess!
   for (let z = 10; z <= 44; z += 1) {
     for (let x = 10; x <= 84; x += 1) {
       const dx = (x - 47) / 38;
       if (Math.abs(dx) <= 1.0) {
-        const cliffH = Math.round(104 * (1 - dx * dx * 0.28) - (z - 10) * 0.35);
-        g.box(x, 6, z, x, Math.max(12, cliffH), z, (y => (x + z) % 9 === 0 ? C.slateGrey : C.ochreCliff)(0));
+        const cliffH = G + Math.round(104 * (1 - dx * dx * 0.28) - (z - 10) * 0.35);
+        const wallMat = ((x >> 2) + (z >> 2)) % 5 === 0 ? cliffSlate : cliffOchre;
+        fillColW11(g, x, G + 6, Math.max(G + 12, cliffH), z, wallMat);
       }
     }
   }
-  // Carve vertical elevator recess channel (`x = 32..62, z = 26..46, y = 8..92`)
-  g.clearBox(32, 8, 26, 62, 92, 46);
+  // Carve vertical elevator recess channel (x = 32..62, z = 26..46, y = G + 8 .. G + 92)
+  g.clearBox(32, G + 8, 26, 62, G + 92, 46);
 
-  // Twin full-height wrought-iron vertical guide rails + overhead timber-and-brass pulley beam (`y = 92`)!
-  g.box(32, 7, 34, 35, 94, 38, C.forgedIron);
-  g.box(59, 7, 34, 62, 94, 38, C.forgedIron);
-  g.box(28, 92, 24, 66, 97, 46, C.oakDark);
-  g.ellipsoid(47, 91, 38, 6.5, 6.5, 2.5, C.antiqueBrass);
-  // Taut copper hoist cable descending from pulley directly into lift cage roof!
-  g.box(46, 56, 37, 48, 92, 39, C.warmCopper);
+  // Twin full-height wrought-iron vertical guide rails anchored deep into bedrock + overhead pulley beam!
+  g.box(32, 2, 34, 35, G + 94, 38, C.forgedIron);
+  g.box(59, 2, 34, 62, G + 94, 38, C.forgedIron);
+  g.box(28, G + 92, 24, 66, G + 97, 46, C.oakDark);
+  g.ellipsoid(47, G + 91, 38, 6.5, 6.5, 2.5, C.antiqueBrass);
+  g.box(46, G + 56, 37, 48, G + 92, 39, C.warmCopper);
 
-  // Suspended wrought-iron miner's lift cage jammed ~0.55m (`y = 22..56`) above cliff apron, locked onto both guide rails!
-  g.box(34, 22, 28, 60, 25, 48, C.forgedIron);
-  g.box(34, 53, 28, 60, 56, 48, C.forgedIron);
-  // Corner iron stanchions & cage bars
+  // Suspended wrought-iron miner's lift cage jammed ~0.55m above cliff apron, locked onto both guide rails!
+  g.box(34, G + 22, 28, 60, G + 25, 48, C.forgedIron);
+  g.box(34, G + 53, 28, 60, G + 56, 48, C.forgedIron);
   for (const cx of [35, 41, 47, 53, 59]) {
-    g.box(cx, 25, 47, cx + 1, 53, 48, C.forgedIron);
-    g.box(cx, 25, 28, cx + 1, 53, 29, C.forgedIron);
+    g.box(cx, G + 25, 47, cx + 1, G + 53, 48, C.forgedIron);
+    g.box(cx, G + 25, 28, cx + 1, G + 53, 29, C.forgedIron);
   }
   for (const cz of [33, 38, 43]) {
-    g.box(34, 25, cz, 36, 53, cz + 1, C.forgedIron);
-    g.box(58, 25, cz, 60, 53, cz + 1, C.forgedIron);
+    g.box(34, G + 25, cz, 36, G + 53, cz + 1, C.forgedIron);
+    g.box(58, G + 25, cz, 60, G + 53, cz + 1, C.forgedIron);
   }
   // Supply crate & glowing warm-gold storm lantern inside the suspended cage!
-  g.box(39, 25, 33, 49, 35, 43, C.oakWarm);
-  g.box(51, 25, 36, 56, 33, 41, C.antiqueBrass);
-  g.ellipsoid(53, 29, 38, 2.2, 3.0, 2.2, C.lanternGold);
+  g.box(39, G + 25, 33, 49, G + 35, 43, C.oakWarm);
+  g.box(51, G + 25, 36, 56, G + 33, 41, C.antiqueBrass);
+  g.ellipsoid(53, G + 29, 38, 2.2, 3.0, 2.2, C.lanternGold);
 
-  // Cliff-base iron winch control box with glowing jade-green indicator lever on front-right apron (`x = 68, z = 56`)
-  g.box(65, 7, 50, 77, 20, 62, C.forgedIron);
-  strand(g, [[71, 18, 56], [76, 29, 63]], C.antiqueBrass, 1.6);
-  g.ellipsoid(76, 30, 63, 2.4, 2.4, 2.4, C.jadeFlame);
+  // Cliff-base iron winch control box with glowing jade-green indicator lever on front-right apron
+  g.box(65, G + 6, 50, 77, G + 20, 62, C.forgedIron);
+  strand(g, [[71, G + 18, 56], [76, G + 29, 63]], C.antiqueBrass, 1.6);
+  g.ellipsoid(76, G + 30, 63, 2.4, 2.4, 2.4, C.jadeFlame);
 
-  return finalizeClueSite(id, g, ctx);
+  return finalizeSubmergedClueSite(id, g, ctx, +(G * vs).toFixed(5));
 }
 
 // 16. 浅滩微光铜闸 (`c9_clu_submerged_bronze_sluice`, vs = 0.032m)
@@ -1142,84 +1267,162 @@ function buildStarChartRuinedTower(id, ctx) {
   return finalizeClueSite(id, g, ctx);
 }
 
-// 18. 异香无人果圃 (`c9_clu_century_fragrant_orchard`, vs = 0.032m, ~3.71m x 3.71m x 3.65m, min(w,d) >= 0.96*y >> 0.72*y!)
+// 18. 异香无人果圃 (`c9_clu_century_fragrant_orchard`, vs = 0.038m, sink = 10 -> minY = -0.380m <= -0.35m, LOD0 <= 150k, LOD1 <= 45k, zero platter, 0 stamp bloat)
 function buildCenturyFragrantOrchard(id, ctx) {
-  const vs = 0.032;
-  const g = grid(122, 120, 120, vs);
+  const vs = 0.038;
+  const G = 10; // 10 * 0.038m = 0.380m submerged roots -> minY = -0.380m <= -0.35m!
+  const g = grid(106, 114, 104, vs);
 
-  // Carefully weeded rich dark humus orchard terrace enclosed by dry-laid fieldstone garden walls
-  buildNaturalPlinth(g, 4, 117, 4, 115, 7, C.darkSoil, C.turfDeep, C.graniteMid);
-  for (let z = 14; z <= 105; z += 1) {
-    for (let x = 14; x <= 107; x += 1) {
-      const onWall = (x <= 18 || x >= 103 || z <= 18 || z >= 101) && !(z >= 98 && x >= 52 && x <= 68);
-      if (onWall) {
-        const ruinH = 15 + Math.round(Math.sin(x * 0.18 + z * 0.21) * 4);
-        g.box(x, 7, z, x, ruinH, z, (x + z) % 8 === 0 ? C.mossLush : C.graniteMid);
+  const qO = (fn) => qBlockW11(fn, 7);
+  const soil = qO(C.darkSoil);
+  const turf = qO(C.turfDeep);
+  const moss = qO(C.mossLush);
+  const granite = qO(C.graniteMid);
+  const slate = qBlockW11(C.slateGrey, 3);
+  const water = qBlockW11(C.shoalWater, 3);
+  const marble = qBlockW11(C.marbleClean, 3);
+  const bark = qBlockW11(C.cedarBark, 3);
+  const sprout = qO(C.sproutLeaf);
+  const vine = qO(C.vineLeaf);
+  const goldFruit = qBlockW11(C.goldenFruit, 3);
+  const rubyFruit = qBlockW11(C.rubyBlush, 3);
+
+  // Irregular 5-lobe star-shaped orchard humus bank & dry-stone terrace arms (zero circular platter, 0 g.box column stamps!)
+  const bankSpurs = [
+    { ax: 52, az: 47, bx: 22, bz: 71, w0: 16, w1: 12 },
+    { ax: 52, az: 47, bx: 78, bz: 71, w0: 16, w1: 12 },
+    { ax: 52, az: 47, bx: 21, bz: 21, w0: 15, w1: 9 },
+    { ax: 52, az: 47, bx: 83, bz: 23, w0: 15, w1: 9 },
+    { ax: 52, az: 47, bx: 52, bz: 83, w0: 13, w1: 8 },
+  ];
+  for (let z = 12; z <= 90; z += 1) {
+    for (let x = 12; x <= 93; x += 1) {
+      let bestFrac = -1;
+      for (const arm of bankSpurs) {
+        const vx = arm.bx - arm.ax;
+        const vz = arm.bz - arm.az;
+        const t = Math.max(0, Math.min(1, ((x - arm.ax) * vx + (z - arm.az) * vz) / (vx * vx + vz * vz)));
+        const px = arm.ax + vx * t;
+        const pz = arm.az + vz * t;
+        const hw = arm.w0 + (arm.w1 - arm.w0) * t;
+        const d = Math.hypot(x - px, z - pz);
+        if (d <= hw) {
+          const f = 1 - d / hw;
+          if (f > bestFrac) bestFrac = f;
+        }
+      }
+      if (bestFrac >= 0) {
+        const topH = G + 3 + Math.round((bestFrac * 3) / 2) * 2;
+        const botY = bestFrac > 0.55 ? G - 2 : G - 1;
+        const matFn = bestFrac < 0.2 ? granite : ((x >> 3) + (z >> 3)) % 3 === 0 ? turf : soil;
+        fillColW11(g, x, botY, topH, z, matFn);
       }
     }
   }
 
-  // Mossy stone orchard well on front-left (`cx = 31, cz = 78`) + white marble bench with oiled steel shears & celadon water jar (`x = 76..94, z = 78`)!
-  for (let dz = -10; dz <= 10; dz += 1) {
-    for (let dx = -10; dx <= 10; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r <= 10 && r >= 6.5) g.box(31 + dx, 7, 78 + dz, 31 + dx, 19, 78 + dz, C.slateGrey);
-      else if (r < 6.5) g.box(31 + dx, 7, 78 + dz, 31 + dx, 13, 78 + dz, C.shoalWater);
+  // Weathered L-corner dry-laid fieldstone orchard ruin walls sitting atop the terrace spurs (0 g.box!)
+  const wallSegs = [
+    [14, 17, 16, 36],
+    [16, 38, 14, 17],
+    [84, 87, 16, 38],
+    [66, 86, 16, 19],
+    [16, 33, 79, 82],
+    [71, 86, 79, 82],
+  ];
+  for (const [x0, x1, z0, z1] of wallSegs) {
+    for (let z = z0; z <= z1; z += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        const ruinH = G + 9 + Math.round(Math.sin(x * 0.2 + z * 0.22) * 2);
+        fillColW11(g, x, G + 1, ruinH, z, ((x >> 2) + (z >> 2)) % 4 === 0 ? moss : granite);
+      }
     }
   }
-  // White marble garden bench, gleaming steel pruning shears & water-filled celadon jar
-  g.box(74, 7, 75, 94, 15, 83, C.marbleClean);
-  strand(g, [[78, 16, 78], [83, 16, 81]], C.brightSteel, 1.0);
-  strand(g, [[78, 16, 81], [83, 16, 78]], C.brightSteel, 1.0);
-  g.ellipsoid(89, 19, 79, 4.2, 5.0, 4.2, C.celadonGlaze);
-  g.ellipsoid(89, 23, 79, 2.8, 1.2, 2.8, C.shoalWater);
 
-  // Century-old gnarled fragrant orchard tree (`cx = 60, cz = 54`): radial roots, 3-bend trunk & 9 wide spreading boughs!
-  for (let r = 0; r < 6; r += 1) {
-    const a = (r / 6) * Math.PI * 2;
-    strand(g, [[60, 18, 54], [60 + Math.round(Math.cos(a) * 22), 7, 54 + Math.round(Math.sin(a) * 22)]], C.cedarBark, 3.6);
+  // Mossy stone orchard well on front-left spur (cx = 27, cz = 67) + white marble bench with oiled shears & celadon jar!
+  for (let dz = -8; dz <= 8; dz += 1) {
+    for (let dx = -8; dx <= 8; dx += 1) {
+      const r = Math.hypot(dx, dz);
+      if (r <= 8.5 && r >= 5.5) fillColW11(g, 27 + dx, G + 2, G + 13, 67 + dz, slate);
+      else if (r < 5.5) fillColW11(g, 27 + dx, G + 2, G + 8, 67 + dz, water);
+    }
   }
+  g.box(64, G + 2, 65, 81, G + 10, 72, marble);
+  strand(g, [[67, G + 11, 67], [72, G + 11, 70]], C.brightSteel, 0.9);
+  strand(g, [[67, G + 11, 70], [72, G + 11, 67]], C.brightSteel, 0.9);
+  g.ellipsoid(77, G + 14, 68, 3.6, 4.2, 3.6, qBlockW11(C.celadonGlaze, 3));
+  g.ellipsoid(77, G + 17, 68, 2.4, 1.0, 2.4, water);
+
+  // 6 Asymmetric gnarled century-orchard buttress & taproots plunging below ground to y = 0..1 (minY = -0.380m <= -0.35m, zero base platter!)
+  const orchardRoots = [
+    [0.24, 29, 0],
+    [1.22, 26, 1],
+    [2.30, 31, 0],
+    [3.35, 27, 1],
+    [4.38, 30, 0],
+    [5.32, 27, 1],
+  ];
+  for (const [idx, [ang, reach, tipY]] of orchardRoots.entries()) {
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    strand(
+      g,
+      [
+        [52, G + 15, 47],
+        [52 + Math.round(ca * 14), G + 5, 47 + Math.round(sa * 14)],
+        [52 + Math.round(ca * (reach - 5)), 3, 47 + Math.round(sa * (reach - 5))],
+        [52 + Math.round(ca * reach), tipY, 47 + Math.round(sa * reach)],
+      ],
+      bark,
+      idx % 2 === 0 ? 3.2 : 2.8
+    );
+  }
+
+  // Century-old gnarled fragrant orchard trunk (3 organic bends) & 8 wide-spreading fruit-laden boughs!
   strand(
     g,
     [
-      [60, 7, 54],
-      [55, 28, 51],
-      [62, 48, 56],
-      [59, 66, 54],
+      [52, 2, 47],
+      [52, G + 6, 47],
+      [48, G + 24, 44],
+      [54, G + 41, 49],
+      [51, G + 56, 47],
     ],
-    C.cedarBark,
-    6.8
+    bark,
+    5.6
   );
 
-  // 9 wide-reaching orchard boughs spanning X = 12..110 and Z = 12..108, y reaching ~116 (`3.71m`) so min(w,d) >= 0.95*y!
   const crowns = [
-    [[58, 46, 53], [24, 72, 34], 20, 14],
-    [[62, 48, 55], [96, 74, 36], 20, 14],
-    [[57, 50, 56], [24, 74, 82], 20, 14],
-    [[63, 50, 57], [96, 72, 84], 20, 14],
-    [[58, 56, 52], [58, 82, 24], 21, 15],
-    [[61, 56, 57], [60, 80, 92], 21, 15],
-    [[57, 60, 54], [34, 92, 56], 20, 15],
-    [[62, 60, 55], [88, 92, 58], 20, 15],
-    [[59, 66, 54], [60, 102, 55], 23, 16],
+    [[50, G + 39, 46], [23, G + 60, 31], 14, 10],
+    [[54, G + 40, 48], [81, G + 62, 33], 14, 10],
+    [[49, G + 42, 48], [23, G + 62, 69], 14, 10],
+    [[55, G + 42, 49], [81, G + 60, 70], 14, 10],
+    [[50, G + 47, 45], [50, G + 68, 23], 15, 10],
+    [[53, G + 47, 49], [52, G + 66, 77], 15, 10],
+    [[49, G + 51, 47], [31, G + 76, 48], 14, 10],
+    [[54, G + 51, 48], [74, G + 76, 50], 14, 10],
+    [[51, G + 56, 47], [52, G + 83, 48], 16, 11],
   ];
   for (const [b0, b1, crx, cry] of crowns) {
-    strand(g, [b0, b1], C.cedarBark, 3.5);
+    strand(g, [b0, b1], bark, 2.6);
     g.ellipsoid(b1[0], b1[1], b1[2], crx, cry, crx, (x, y, z) =>
-      y > b1[1] + 5 ? C.sproutLeaf(x, y, z) : (x + y + z) % 4 === 0 ? C.mossLush(x, y, z) : C.vineLeaf(x, y, z)
+      y > b1[1] + 3
+        ? sprout(x, y, z)
+        : (((x >> 3) + (y >> 3) + (z >> 3)) % 3 === 0)
+          ? moss(x, y, z)
+          : vine(x, y, z)
     );
-    // Abundant glowing golden-crimson fragrant pear-apples hanging under each sub-crown!
-    for (let f = 0; f < 4; f += 1) {
-      const fa = (f / 4) * Math.PI * 2 + b1[0] * 0.1;
-      const fx = b1[0] + Math.round(Math.cos(fa) * (crx * 0.62));
-      const fz = b1[2] + Math.round(Math.sin(fa) * (crx * 0.62));
-      const fy = b1[1] - cry + 3;
-      strand(g, [[fx, fy + 5, fz], [fx, fy + 1, fz]], C.cedarBark, 1.1);
-      g.ellipsoid(fx, fy, fz, 2.8, 3.4, 2.8, (x, y, z) => (y > fy ? C.rubyBlush(x, y, z) : C.goldenFruit(x, y, z)));
+    // Glowing golden-crimson fragrant pear-apples hanging under each sub-crown!
+    for (let f = 0; f < 2; f += 1) {
+      const fa = (f / 2) * Math.PI * 2 + b1[0] * 0.14;
+      const fx = b1[0] + Math.round(Math.cos(fa) * (crx * 0.6));
+      const fz = b1[2] + Math.round(Math.sin(fa) * (crx * 0.6));
+      const fy = b1[1] - cry + 2;
+      strand(g, [[fx, fy + 4, fz], [fx, fy + 1, fz]], bark, 0.8);
+      g.ellipsoid(fx, fy, fz, 2.2, 2.8, 2.2, (x, y, z) => (y > fy ? rubyFruit(x, y, z) : goldFruit(x, y, z)));
     }
   }
 
-  return finalizeClueSite(id, g, ctx);
+  return finalizeSubmergedClueSite(id, g, ctx, +(G * vs).toFixed(5));
 }
 
 /* ==========================================================================
@@ -1313,27 +1516,52 @@ export const PART2_CLUE_SCULPT_SPECS = Object.freeze({
     build: buildStarChartRuinedTower,
   }),
   c9_clu_century_fragrant_orchard: Object.freeze({
-    vs: 0.032,
+    vs: 0.038,
     span: [114, 119, 112],
     build: buildCenturyFragrantOrchard,
   }),
 });
 
+const W11_PART2_SUBMERGED_SINK_CELLS = Object.freeze({
+  c9_clu_claw_charred_great_trunk: 12,
+  c9_clu_cliff_recessed_lift_cage: 13,
+  c9_clu_century_fragrant_orchard: 10,
+});
+
+const _p2W11SpanCache = new Map();
+function resolveP2W11Span(id, sculpt) {
+  if (!(id in W11_PART2_SUBMERGED_SINK_CELLS)) return sculpt.span;
+  if (_p2W11SpanCache.has(id)) return _p2W11SpanCache.get(id);
+  const sample = sculpt.build(id, { lodLevel: 0 });
+  const span = Object.freeze([
+    Math.round((sample.bounds.max.x - sample.bounds.min.x) / sculpt.vs),
+    Math.round((sample.bounds.max.y - sample.bounds.min.y) / sculpt.vs),
+    Math.round((sample.bounds.max.z - sample.bounds.min.z) / sculpt.vs),
+  ]);
+  sample.dispose();
+  _p2W11SpanCache.set(id, span);
+  return span;
+}
+
 export function upgradeCluePart2Entry(entry, rawSpec, buildInteractionSocketsFn) {
   const sculpt = PART2_CLUE_SCULPT_SPECS[entry.id];
   if (!sculpt) return entry;
 
-  const [w, h, d] = sculpt.span.map((n) => +(n * sculpt.vs).toFixed(5));
+  const span = resolveP2W11Span(entry.id, sculpt);
+  const sinkCells = W11_PART2_SUBMERGED_SINK_CELLS[entry.id] || 0;
+  const sinkM = sinkCells > 0 ? +(sinkCells * sculpt.vs).toFixed(5) : 0;
+  const [w, h, d] = span.map((n) => +(n * sculpt.vs).toFixed(5));
   const nextBounds = Object.freeze({
-    min: Object.freeze({ x: -w / 2, y: 0, z: -d / 2 }),
-    max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
+    min: Object.freeze({ x: -w / 2, y: sinkM > 0 ? -sinkM : 0, z: -d / 2 }),
+    max: Object.freeze({ x: w / 2, y: +(h - sinkM).toFixed(5), z: d / 2 }),
   });
   const nextSockets =
     typeof buildInteractionSocketsFn === 'function' && rawSpec
       ? buildInteractionSocketsFn(rawSpec, nextBounds)
       : entry.interactionSockets;
 
-  return upgrade(entry, sculpt.build, sculpt.vs, sculpt.span, {
+  return upgrade(entry, sculpt.build, sculpt.vs, span, {
+    ...(sinkM > 0 ? { allowSubmergedBelowZero: true, bounds: nextBounds } : {}),
     interactionSockets: nextSockets,
     createInstance() {
       const inst = entry.createInstance();

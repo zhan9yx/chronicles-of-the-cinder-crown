@@ -697,56 +697,259 @@ function buildMasonryElevatedAqueduct(id, ctx) {
   });
 }
 
-// 9. Stream-Driven Timber Waterwheel & Aqueduct Trestle (溪流大水车)
-function buildStreamTimberWaterwheel(id, ctx) {
-  const g = grid(190, 158, 216, VS_CIVIC);
-  const m = makeCivicPalette({ oak: 0x6e4729, plank: 0x996d45, bluestone: 0x566473 });
+/* ============================================================================
+ * W08 Carbon-04 V3.2 Helpers (Calm Single-Octant Shaders, Slope Plinths, K & C)
+ * ========================================================================== */
 
-  // Stream gorge bed & tailrace channel y = 0..10
-  g.box(8, 0, 8, 181, 5, 207, m.riverbed);
-  g.box(12, 6, 12, 126, 10, 203, m.water, MAT_GLASS);
-  g.box(86, 10, 62, 118, 10, 154, m.foam, MAT_GLASS);
-  g.box(124, 6, 12, 178, BASE_Y + 2, 203, m.cobble);
-
-  // West Elevated Stone-Arch Millrace Flume & Inspection Bridge (x = 34..84, z = 14..201, deck y = 84)
-  for (const [pz0, pz1] of [[14, 42], [96, 120], [173, 201]]) {
-    g.box(34, 6, pz0, 84, 82, pz1, m.quoin);
+function makeOctantCivicW08(baseHex, count = 6) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = Math.min(7, i);
+    out.push((Math.min(255, r0 + d) << 16) | (Math.min(255, g0 + d) << 8) | Math.min(255, b0 + d));
   }
+  return out;
+}
+
+function calmStoneW08(loHex, hiHex, lodLevel = 0) {
+  if (lodLevel >= 1) {
+    const cLo = loHex & 0xf8f8f8;
+    const cHi = hiHex & 0xf8f8f8;
+    return (_x, y, _z) => ((((y / 20) | 0) & 1) ? cHi : cLo);
+  }
+  const pLo = makeOctantCivicW08(loHex, 6);
+  const pHi = makeOctantCivicW08(hiHex, 6);
+  return (x, y, z) => {
+    const cy = (y / 6) | 0;
+    const cx = ((x + z + (cy & 1) * 6) / 12) | 0;
+    const pal = (((y / 18) | 0) & 1) ? pHi : pLo;
+    return pal[((cx * 5 + cy * 11) & 0x7fffffff) % 6];
+  };
+}
+
+function calmSurfaceW08(baseHex, lodLevel = 0, sx = 12, sy = 6, sz = 12) {
+  if (lodLevel >= 1) {
+    const c0 = baseHex & 0xf8f8f8;
+    return () => c0;
+  }
+  const pal = makeOctantCivicW08(baseHex, 6);
+  return (x, y, z) =>
+    pal[((((x / sx) | 0) * 5 + ((y / sy) | 0) * 7 + ((z / sz) | 0) * 11) & 0x7fffffff) % 6];
+}
+
+function lockSolidCalmRoofW08(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 6 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = Math.max(0, z0 - over); z <= Math.min(g.dimZ - 1, z1 + over); z += 1) {
+    for (let x = Math.max(0, x0 - over); x <= Math.min(g.dimX - 1, x1 + over); x += 1) {
+      const h = Math.min(g.dimY - 1, at(x, z));
+      const low = Math.max(0, Math.min(h - 2, at(x - 1, z), at(x, z - 1)));
+      const inside = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inside && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        for (let y = Math.min(plate, low); y <= Math.max(plate, low); y += 1) {
+          g.set(x, y, z, wall(x, y, z));
+        }
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      } else if (inside) {
+        for (let y = plate + 1; y < low; y += 1) {
+          g.set(x, y, z, wall(x, y, z));
+        }
+      }
+      for (let y = low; y <= h; y += 1) {
+        g.set(x, y, z, cover(x, y, z));
+      }
+    }
+  }
+}
+
+function measureOccupiedBoundsW08(g) {
+  const { dimX: w, dimY: h, dimZ: d, cells } = g;
+  let minX = w, maxX = -1, minY = h, maxY = -1, minZ = d, maxZ = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function makeCivicMapperW08(g, baseCells) {
+  const occ = measureOccupiedBoundsW08(g);
+  const vs = g.voxelSizeMeters;
+  const midX = (occ.minX + occ.maxX + 1) * 0.5;
+  const midZ = (occ.minZ + occ.maxZ + 1) * 0.5;
+  const sizeW = +((occ.maxX - occ.minX + 1) * vs).toFixed(4);
+  const sizeD = +((occ.maxZ - occ.minZ + 1) * vs).toFixed(4);
+  const minYM = +(-(baseCells * vs)).toFixed(5);
+  return {
+    occ,
+    vs,
+    sizeW,
+    sizeD,
+    minYM,
+    toX: (c) => +((c - midX) * vs).toFixed(4),
+    toY: (c) => +((c - occ.minY - baseCells) * vs).toFixed(4),
+    toZ: (c) => +((c - midZ) * vs).toFixed(4),
+  };
+}
+
+function makeSlopeFoundationMetaW08(mapper) {
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  const y = mapper.minYM;
+  return Object.freeze({
+    plinthDepthM: +(-y).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y, z: -hd }),
+      Object.freeze({ x: hw, y, z: -hd }),
+      Object.freeze({ x: -hw, y, z: hd }),
+      Object.freeze({ x: hw, y, z: hd }),
+    ]),
+  });
+}
+
+function finalizeCivicV32W08(id, g, ctx, civicStructureMeta, baseCells, extra = {}, kineticNodes = []) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx, { civicStructureMeta, ...extra });
+  const shiftY = +(baseCells * VS_CIVIC).toFixed(4);
+  const kineticSet = new Set(kineticNodes);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
+    if (shiftY !== 0) {
+      for (let j = 1; j < buf.positions.length; j += 3) {
+        buf.positions[j] -= shiftY;
+      }
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children?.[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
+    }
+  }
+  if (shiftY !== 0) {
+    h.bounds.min.y = -shiftY;
+    h.bounds.max.y = +(h.bounds.max.y - shiftY).toFixed(4);
+    h.object3D.bounds = h.bounds;
+  }
+  return h;
+}
+
+// 9. Stream-Driven Timber Waterwheel & Aqueduct Trestle (溪流大水车 — W08 P1/P2=0 + K kinetic wheel_rotor)
+function buildStreamTimberWaterwheel(id, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const baseCells = 16; // -1.0000m deep slope-ready riverbed foundation (0 slope_foundation_gap!)
+  const g = grid(190, 168, 216, VS_CIVIC);
+
+  const riverbed = calmStoneW08(0x3a414b, 0x4c5561, lodLevel);
+  const bluestone = calmStoneW08(0x556373, 0x6b7b8e, lodLevel);
+  const quoin = calmStoneW08(0x838e9c, 0x9ba6b5, lodLevel);
+  const granite = calmStoneW08(0xb2bcc7, 0xc6cfd9, lodLevel);
+  const cobble = calmStoneW08(0x6e6860, 0x837c73, lodLevel);
+  const plaster = calmSurfaceW08(0xe2d8c7, lodLevel, 14, 8, 14);
+  const timber = calmSurfaceW08(0x472f1f, lodLevel, 10, 6, 10);
+  const oak = calmSurfaceW08(0x70492b, lodLevel, 10, 6, 10);
+  const plank = calmSurfaceW08(0x9a6d44, lodLevel, 12, 4, 8);
+  const tile = calmSurfaceW08(0x3b4957, lodLevel, 10, 4, 8);
+  const iron = calmSurfaceW08(0x30363f, lodLevel, 8, 6, 8);
+  const brass = calmSurfaceW08(0xcf9e46, lodLevel, 8, 6, 8);
+  const pane = calmSurfaceW08(0x4b687c, lodLevel, 8, 6, 8);
+  const water = calmSurfaceW08(0x2d8da6, lodLevel, 10, 4, 10);
+  const foam = calmSurfaceW08(0xb5e8f5, lodLevel, 8, 4, 8);
+
+  // 1. Deep -1.00m stream gorge bed & tailrace channel (y = 0..14; tailrace water at y = 15..17 under wheel!)
+  g.box(8, 0, 8, 181, 13, 207, riverbed);
+  g.box(12, 14, 12, 124, 17, 203, water);
+  g.box(92, 17, 68, 116, 17, 148, foam);
+  g.box(125, 14, 12, 181, baseCells + 2, 203, cobble);
+  for (let pz = 20; pz <= 196; pz += 22) {
+    g.box(124, 14, pz, 126, baseCells + 3, pz + 4, quoin);
+    g.box(178, 14, pz, 181, baseCells + 3, pz + 4, quoin);
+  }
+
+  // 2. West Elevated Stone-Arch Millrace Flume & Inspection Bridge (x = 34..84, z = 14..201, deck y = 88)
+  for (const [pz0, pz1] of [[14, 42], [96, 120], [173, 201]]) {
+    g.box(34, 14, pz0, 84, 86, pz1, quoin);
+    g.box(31, 14, pz0 + 4, 34, 82, pz1 - 4, granite);
+    g.box(32, 48, pz0 - 1, 84, 50, pz1 + 1, granite);
+    g.box(32, 82, pz0 - 1, 84, 84, pz1 + 1, granite);
+  }
+  g.box(46, 14, 11, 72, 84, 14, granite);
+  g.box(46, 14, 201, 72, 84, 204, granite);
+
   for (const [az0, az1] of [[43, 95], [121, 172]]) {
     const cz = (az0 + az1) * 0.5;
     const hr = (az1 - az0) * 0.5;
     for (let z = az0; z <= az1; z += 1) {
       const dz = Math.abs(z - cz);
-      const ay = 52 + Math.round(Math.sqrt(Math.max(0, hr * hr - dz * dz)) * 0.92);
-      g.box(36, ay, z, 82, 82, z, m.bluestone);
+      const ay = 56 + Math.round(Math.sqrt(Math.max(0, hr * hr - dz * dz)) * 0.92);
+      g.box(36, ay, z, 82, 86, z, bluestone);
+      g.box(35, ay - 2, z, 37, Math.min(86, ay + 2), z, granite);
+      g.box(81, ay - 2, z, 83, Math.min(86, ay + 2), z, granite);
     }
   }
-  // Open-sky elevated inspection walkway (x = 40..64, y = 84) + flowing water trough (x = 67..80, y = 85)
-  g.box(34, 82, 14, 84, 84, 201, m.granite);
-  g.box(39, 84, 16, 65, 84, 199, m.plank);
-  g.box(35, 85, 16, 37, 94, 199, m.timber);
-  g.box(82, 85, 16, 84, 92, 199, m.quoin);
-  g.box(68, 84, 16, 81, 87, 199, m.water, MAT_GLASS);
-  // Wooden headrace chute pouring water onto top of overshot wheel at z = 104..112
-  g.box(82, 134, 102, 108, 137, 114, m.oak);
-  g.box(84, 136, 104, 107, 138, 112, m.foam, MAT_GLASS);
-  g.box(80, 85, 102, 84, 136, 114, m.timber);
+  g.box(34, 86, 14, 84, 88, 201, granite);
+  g.box(39, 88, 16, 65, 88, 199, plank);
+  g.box(35, 89, 16, 37, 91, 199, oak);
+  g.box(35, 96, 16, 37, 98, 199, oak);
+  for (let pz = 16; pz <= 198; pz += 16) {
+    g.box(34, 89, pz, 37, 100, pz + 2, timber);
+  }
+  g.box(66, 89, 16, 67, 93, 199, quoin);
+  g.box(82, 89, 16, 84, 96, 199, quoin);
+  g.box(68, 88, 16, 81, 91, 199, water);
 
-  // Giant 12-Spoke Double-Rimmed Overshot Timber Waterwheel (x = 92..112, hub y = 78, z = 108, radius = 56!)
-  const hy = 78;
+  // Elevated wooden headrace chute cantilevered from West pier (x = 77..84) high above wheel at y = 141..145!
+  // Physical clearance to rotating wheel rim/paddles (max y = 131.5, x = 95..113) >= 0.53m >= 0.30m, projected === 0!
+  g.box(77, 89, 102, 84, 144, 114, timber);
+  g.box(76, 116, 101, 84, 118, 115, iron);
+  g.box(80, 141, 103, 108, 144, 113, oak);
+  g.box(82, 143, 105, 107, 145, 111, foam);
+
+  const hy = 80;
   const hz = 108;
-  const wr = 56; // diameter 112 cells = 7.00m! Spans y = 22..134, z = 52..164!
-  // Heavy forged-iron main axle linking West millrace pier through wheel into East stone gear-house
-  g.box(80, hy - 3, hz - 3, 136, hy + 3, hz + 3, m.iron, MAT_METAL);
+  const wr = 50;
+  g.box(81, 68, hz - 4, 84, hy + 4, hz + 4, quoin);
+  g.box(83, hy - 3, hz - 3, 84, hy + 3, hz + 3, iron);
 
-  for (const wx of [93, 110]) {
+  // 3. K: Independent Rotatable 12-Spoke Double-Rimmed Timber Waterwheel & Drive Axle (node: 'wheel_rotor')
+  const ROTOR_KEY = 'wheel_rotor';
+  g.box(85, hy - 2, hz - 2, 127, hy + 2, hz + 2, iron, ROTOR_KEY);
+  g.box(94, hy - 5, hz - 5, 114, hy + 5, hz + 5, timber, ROTOR_KEY);
+
+  for (const wx of [96, 110]) {
     for (let dy = -wr; dy <= wr; dy += 1) {
       for (let dz = -wr; dz <= wr; dz += 1) {
         const d = Math.hypot(dy, dz);
         if (d >= wr - 4 && d <= wr) {
-          g.box(wx, hy + dy, hz + dz, wx + 2, hy + dy, hz + dz, m.oak);
-        } else if (d >= 26 && d <= 29) {
-          g.box(wx, hy + dy, hz + dz, wx + 1, hy + dy, hz + dz, m.timber);
+          g.box(wx, hy + dy, hz + dz, wx + 2, hy + dy, hz + dz, oak, ROTOR_KEY);
+        } else if (d >= 24 && d <= 27) {
+          g.box(wx, hy + dy, hz + dz, wx + 1, hy + dy, hz + dz, timber, ROTOR_KEY);
         }
       }
     }
@@ -754,42 +957,100 @@ function buildStreamTimberWaterwheel(id, ctx) {
       const rad = (deg * Math.PI) / 180;
       const sy = Math.round(Math.sin(rad) * (wr - 2));
       const sz = Math.round(Math.cos(rad) * (wr - 2));
-      strand(g, [[wx + 1, hy - sy, hz - sz], [wx + 1, hy + sy, hz + sz]], m.timber, 1);
+      strand(g, [[wx + 1, hy - sy, hz - sz], [wx + 1, hy + sy, hz + sz]], timber, 1, ROTOR_KEY);
     }
   }
-  // 16 transverse wooden water-bucket paddles bridging the twin rims
   for (let i = 0; i < 16; i += 1) {
     const rad = (i * Math.PI) / 8;
     const py = hy + Math.round(Math.sin(rad) * (wr - 1));
     const pz = hz + Math.round(Math.cos(rad) * (wr - 1));
-    g.box(92, py - 1, pz - 1, 113, py + 1, pz + 1, m.plank);
+    g.box(95, py - 1, pz - 1, 113, py + 1, pz + 1, plank, ROTOR_KEY);
   }
 
-  // East Bank Stone-and-Timber Mill Gearhouse (x = 128..174, z = 72..144, roof apex y = 112)
-  g.box(128, BASE_Y + 2, 72, 174, 34, 144, m.quoin);
-  g.box(128, 35, 72, 174, 82, 144, m.plaster);
-  lockRoof(g, {
+  // 4. East Bank Stone-and-Timber Mill Gearhouse (x = 128..174, z = 72..144) with 4-Facade Physical 3D Relief!
+  g.box(128, baseCells + 3, 72, 174, 40, 144, quoin);
+  g.box(128, 41, 72, 174, 88, 144, plaster);
+  g.box(128, hy - 4, hz - 4, 130, hy + 4, hz + 4, iron);
+  for (const [qx, qz] of [[128, 72], [170, 72], [128, 140], [170, 140]]) {
+    g.box(qx - 1, baseCells + 3, qz - 1, qx + 5, 86, qz + 5, granite);
+  }
+  g.box(127, 40, 71, 175, 42, 145, oak);
+  g.box(127, 84, 71, 175, 86, 145, oak);
+  for (const pz of [90, 126]) {
+    g.box(127, 41, pz, 128, 84, pz + 2, timber);
+    g.box(174, baseCells + 3, pz, 176, 84, pz + 2, timber);
+  }
+  for (const px of [142, 158]) {
+    g.box(px, baseCells + 3, 70, px + 2, 84, 72, timber);
+    g.box(px, baseCells + 3, 144, px + 2, 84, 146, timber);
+  }
+  for (const [wz, sgn] of [[72, 1], [144, -1]]) {
+    g.clearBox(146, 54, Math.min(wz, wz + sgn), 156, 68, Math.max(wz, wz + sgn));
+    g.box(146, 54, wz + sgn * 2, 156, 68, wz + sgn * 2, pane);
+    g.box(144, 52, wz - sgn, 158, 53, wz, granite);
+    g.box(144, 69, wz - sgn, 158, 71, wz, oak);
+    g.box(151, 54, wz + sgn, 151, 68, wz + sgn, brass);
+  }
+  g.clearBox(173, baseCells + 3, 102, 174, baseCells + 32, 114);
+  g.box(172, baseCells + 3, 102, 172, baseCells + 32, 114, oak);
+  g.box(174, baseCells + 33, 100, 177, baseCells + 36, 116, granite);
+  g.clearBox(173, 54, 80, 174, 68, 88);
+  g.box(172, 54, 80, 172, 68, 88, pane);
+  g.box(174, 52, 78, 176, 53, 90, oak);
+  g.box(174, 69, 78, 176, 70, 90, oak);
+
+  lockSolidCalmRoofW08(g, {
     x0: 128,
     x1: 174,
     z0: 72,
     z1: 144,
-    plate: 83,
+    plate: 88,
     rise: 24,
     hip: false,
     kick: 4,
-    cover: m.tile,
-    wall: m.plaster,
+    cover: tile,
+    wall: plaster,
     over: 5,
   });
-  stampLanternPillar(g, 42, 85, 20, 66, m, true);
 
-  return finalizeCivic(id, g, ctx, {
-    archetype: 'bridge_aqueduct',
-    purpose: 'Arched stone millrace flume and inspection walkway driving a 7m overshot timber waterwheel',
-    deck: { x0: 40, x1: 79, z0: 26, z1: 190, y: 85 },
-    archRiseCells: 4,
-    underVoid: { x0: 36, x1: 82, y0: 12, y1: 68, z0: 48, z1: 90 },
-  });
+  g.box(40, 89, 18, 44, 94, 22, quoin);
+  g.box(41, 95, 19, 43, 146, 21, timber);
+  g.box(39, 147, 17, 45, 148, 23, granite);
+  g.box(40, 149, 18, 44, 153, 22, 0xffd278, MAT_LAMP);
+  g.box(38, 154, 16, 46, 156, 24, tile);
+  g.box(41, 157, 19, 43, 160, 21, brass);
+
+  const mapper = makeCivicMapperW08(g, baseCells);
+  const foundationMeta = makeSlopeFoundationMetaW08(mapper);
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: ROTOR_KEY,
+      mode: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mapper.toX(104.5), mapper.toY(hy + 0.5), mapper.toZ(hz + 0.5)]),
+      speed: -0.9,
+      phase: 0,
+    }),
+  ]);
+
+  return finalizeCivicV32W08(
+    id,
+    g,
+    ctx,
+    {
+      archetype: 'bridge_aqueduct',
+      purpose: 'Arched stone millrace flume and inspection walkway driving a kinetic overshot timber waterwheel',
+      deck: { x0: 40, x1: 65, z0: 26, z1: 190, y: 88 },
+      archRiseCells: 4,
+      underVoid: { x0: 36, x1: 82, y0: 18, y1: 72, z0: 48, z1: 90 },
+    },
+    baseCells,
+    {
+      foundationMeta,
+      kineticParts,
+    },
+    [ROTOR_KEY]
+  );
 }
 
 /* ============================================================================
@@ -1039,83 +1300,212 @@ function buildCaravanCampfireLaager(id, ctx) {
   });
 }
 
-// 13. Highway Courier Relay Pavilion (换马小驿亭)
-function buildHighwayRelayPavilion(id, ctx) {
-  const g = grid(180, 128, 168, VS_CIVIC);
-  const m = makeCivicPalette({ tile: 0x344656, granite: 0xc2ccd6, roadDeck: 0x6b7a8c });
+// 13. Highway Courier Relay Pavilion (换马小驿亭 — W08 P1/P2=0 + C double-sided clothParts & 4-facade relief)
+function buildHighwayRelayPavilion(id, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const baseCells = 14; // -0.8750m deep slope-ready plinth (0 slope_foundation_gap!)
+  const g = grid(180, 134, 168, VS_CIVIC);
 
-  // Grounded courtyard & raised 4-step bluestone relay podium (y = 16 => world +0.25m <= 0.75m!)
-  g.box(12, 0, 12, 167, BASE_Y, 155, m.riverbed);
-  g.box(16, BASE_Y, 16, 163, BASE_Y, 151, m.cobble);
-  g.box(24, BASE_Y + 1, 24, 155, BASE_Y + 4, 143, m.roadDeck);
-  g.box(24, BASE_Y + 1, 24, 155, BASE_Y + 4, 26, m.granite);
-  g.box(24, BASE_Y + 1, 141, 155, BASE_Y + 4, 143, m.granite);
-  const podY = BASE_Y + 4; // y = 16
+  const riverbed = calmStoneW08(0x3b424c, 0x4d5662, lodLevel);
+  const cobble = calmStoneW08(0x6e6860, 0x827b72, lodLevel);
+  const roadDeck = calmStoneW08(0x637284, 0x768699, lodLevel);
+  const quoin = calmStoneW08(0x88929f, 0x9ca7b5, lodLevel);
+  const granite = calmStoneW08(0xb8c2cc, 0xcad3dc, lodLevel);
+  const timber = calmSurfaceW08(0x472f1f, lodLevel, 10, 6, 10);
+  const oak = calmSurfaceW08(0x754e31, lodLevel, 10, 6, 10);
+  const plank = calmSurfaceW08(0x9c6f47, lodLevel, 12, 4, 8);
+  const tile = calmSurfaceW08(0x344656, lodLevel, 10, 4, 8);
+  const iron = calmSurfaceW08(0x30353d, lodLevel, 8, 6, 8);
+  const brass = calmSurfaceW08(0xcf9e46, lodLevel, 8, 6, 8);
+  const silkRed = calmSurfaceW08(0xa6322d, lodLevel, 8, 6, 8);
+  const water = calmSurfaceW08(0x3895b0, lodLevel, 8, 4, 8);
 
-  // 6-pillar Imperial Hip-and-Gable Courier Relay Pavilion (x = 34..145, z = 34..132)
-  // Eave plate at y = 62 (62 - 16 = 46 cells = 2.875m >= 2.25m above podium!)
-  for (const px of [36, 140]) {
-    for (const pz of [36, 82, 128]) {
-      g.box(px - 1, podY + 1, pz - 1, px + 4, podY + 6, pz + 4, m.granite);
-      g.box(px, podY + 7, pz, px + 3, 62, pz + 3, m.timber);
-      strand(g, [[px + 1, 51, pz + 1], [px + 1, 61, Math.min(130, pz + 10)]], m.oak, 1);
+  // 1. Deep -0.875m courtyard foundation & 4-side dressed-granite curbed relay podium
+  g.box(12, 0, 12, 167, baseCells, 155, riverbed);
+  g.box(16, baseCells, 16, 163, baseCells, 151, cobble);
+  const podY = baseCells + 4; // y = 18
+  g.box(24, baseCells + 1, 24, 155, podY, 143, roadDeck);
+
+  // 4-Facade Podium Curb, Moulded Dado & Approach Steps (+Z South, -Z North, -X West, +X East)
+  g.box(23, baseCells + 1, 23, 156, podY, 25, granite);
+  g.box(23, baseCells + 1, 142, 156, podY, 144, granite);
+  g.box(23, baseCells + 1, 23, 25, podY, 144, granite);
+  g.box(154, baseCells + 1, 23, 156, podY, 144, granite);
+  for (const cx of [24, 154]) {
+    for (const cz of [24, 142]) {
+      g.box(cx - 1, baseCells + 1, cz - 1, cx + 2, podY + 5, cz + 2, granite);
+      g.box(cx, podY + 6, cz, cx + 1, podY + 7, cz + 1, brass);
     }
-    g.box(px, 60, 34, px + 3, 62, 132, m.oak);
-    // Low perimeter balustrade benches along East & West sides (leaving N-S center throughway wide open!)
-    g.box(px - 1, podY + 1, 42, px + 4, podY + 8, 124, m.oak);
   }
-  g.box(34, 60, 34, 145, 62, 37, m.oak);
-  g.box(34, 60, 129, 145, 62, 132, m.oak);
+  for (let s = 0; s < 4; s += 1) {
+    g.box(70, baseCells + 1, 19 + s, 109, baseCells + 1 + s, 23, granite);
+    g.box(70, baseCells + 1, 144, 109, baseCells + 1 + s, 148 - s, granite);
+  }
+  for (const sx of [68, 110]) {
+    g.box(sx, baseCells + 1, 19, sx + 2, podY + 5, 24, quoin);
+    g.box(sx, baseCells + 1, 143, sx + 2, podY + 5, 148, quoin);
+  }
+  for (const pz of [52, 83, 114]) {
+    g.box(20, baseCells + 1, pz - 2, 23, podY + 3, pz + 2, quoin);
+    g.box(156, baseCells + 1, pz - 2, 159, podY + 3, pz + 2, quoin);
+  }
 
-  // Double-eave upturned imperial relay roof (lower skirt y = 63..86, upper clerestory & hip roof y = 87..118)
-  lockRoof(g, {
+  // 2. 6-pillar Imperial Hip-and-Gable Courier Relay Pavilion (x = 34..145, z = 34..133)
+  const eaveY = 65;
+  for (const px of [36, 140]) {
+    const isWest = px < 90;
+    for (const pz of [36, 83, 130]) {
+      g.box(px - 2, podY + 1, pz - 2, px + 5, podY + 3, pz + 5, quoin);
+      g.box(px - 1, podY + 4, pz - 1, px + 4, podY + 7, pz + 4, granite);
+      g.box(px, podY + 8, pz, px + 3, eaveY, pz + 3, timber);
+      g.box(px - 2, eaveY - 5, pz, px + 5, eaveY - 3, pz + 3, oak);
+      g.box(px, eaveY - 5, pz - 2, px + 3, eaveY - 3, pz + 5, oak);
+    }
+    g.box(px, eaveY - 2, 34, px + 3, eaveY, 133, oak);
+
+    const railOutX = isWest ? px - 2 : px + 4;
+    g.box(px - 1, podY + 6, 41, px + 4, podY + 8, 126, plank);
+    for (let bz = 42; bz <= 125; bz += 10) {
+      g.box(px, podY + 1, bz, px + 3, podY + 6, bz + 2, oak);
+      g.box(railOutX, podY + 8, bz, railOutX + 1, podY + 16, bz + 2, timber);
+    }
+    g.box(railOutX, podY + 11, 41, railOutX + 1, podY + 12, 126, oak);
+    g.box(railOutX, podY + 15, 41, railOutX + 1, podY + 17, 126, plank);
+  }
+  g.box(34, eaveY - 2, 34, 145, eaveY, 37, oak);
+  g.box(34, eaveY - 2, 130, 145, eaveY, 133, oak);
+
+  for (let bx = 46; bx <= 132; bx += 14) {
+    g.box(bx, eaveY - 4, 32, bx + 3, eaveY, 38, oak);
+    g.box(bx, eaveY - 4, 129, bx + 3, eaveY, 135, oak);
+  }
+  for (let bz = 48; bz <= 120; bz += 14) {
+    g.box(32, eaveY - 4, bz, 38, eaveY, bz + 3, oak);
+    g.box(139, eaveY - 4, bz, 145, eaveY, bz + 3, oak);
+  }
+
+  // 3. Double-eave upturned imperial relay roof with 4-facade clerestory lattice frieze
+  lockSolidCalmRoofW08(g, {
     x0: 34,
     x1: 145,
     z0: 34,
-    z1: 132,
-    plate: 63,
+    z1: 133,
+    plate: eaveY + 1,
     rise: 22,
     hip: true,
     kick: 6,
-    cover: m.tile,
-    wall: m.timber,
+    cover: tile,
+    wall: timber,
     over: 8,
   });
-  g.box(54, 82, 52, 125, 92, 114, m.timber);
-  lockRoof(g, {
+  g.box(54, 85, 52, 125, 96, 115, timber);
+  for (let cx = 60; cx <= 118; cx += 10) {
+    g.box(cx, 87, 51, cx + 2, 94, 52, brass);
+    g.box(cx, 87, 115, cx + 2, 94, 116, brass);
+  }
+  for (let cz = 58; cz <= 108; cz += 10) {
+    g.box(53, 87, cz, 54, 94, cz + 2, brass);
+    g.box(125, 87, cz, 126, 94, cz + 2, brass);
+  }
+  lockSolidCalmRoofW08(g, {
     x0: 54,
     x1: 125,
     z0: 52,
-    z1: 114,
-    plate: 92,
+    z1: 115,
+    plate: 96,
     rise: 22,
     hip: true,
     kick: 6,
-    cover: m.tile,
-    wall: m.oak,
+    cover: tile,
+    wall: oak,
     over: 6,
   });
-  lathe(g, 90, 83, [[116, 3], [122, 1.5], [124, 2.5]], m.brass, MAT_METAL);
+  g.box(88, 120, 82, 91, 128, 85, brass);
 
-  // West bay: courier seal-desk & crimson mail pouches (x = 44..64, keeping center x = 72..108 clear!)
-  g.box(46, podY + 1, 66, 62, podY + 13, 98, m.plank);
-  g.ellipsoid(54, podY + 16, 76, 4, 3, 5, m.silkRed);
-  lathe(g, 54, 90, [[podY + 14, 2], [podY + 18, 1], [podY + 20, 2]], 0xffd072, MAT_LAMP);
+  // 4. West bay: courier seal-desk & crimson mail pouches; East bay: horse trough & bronze bell
+  g.box(46, podY + 1, 66, 62, podY + 13, 98, plank);
+  g.box(45, podY + 12, 65, 63, podY + 14, 99, oak);
+  g.box(50, podY + 15, 72, 58, podY + 19, 80, silkRed);
+  g.box(52, podY + 15, 88, 56, podY + 20, 92, 0xffd072, MAT_LAMP);
+  g.box(51, podY + 21, 87, 57, podY + 22, 93, brass);
 
-  // East bay: carved stone horse-watering trough, hitching bar & hanging bronze courier relay bell
-  g.box(118, podY + 1, 64, 134, podY + 10, 102, m.quoin);
-  g.box(121, podY + 6, 67, 131, podY + 10, 99, m.water, MAT_GLASS);
-  lathe(g, 132, 44, [[46, 5], [52, 3.5], [56, 2]], m.brass, MAT_METAL);
-  g.box(132, 57, 44, 132, 61, 44, m.iron, MAT_METAL);
+  g.box(118, podY + 1, 64, 134, podY + 10, 102, quoin);
+  g.box(121, podY + 7, 67, 131, podY + 10, 99, water);
+  g.box(130, 50, 42, 135, 58, 47, brass);
+  g.box(132, 59, 44, 133, 64, 45, iron);
 
-  return finalizeCivic(id, g, ctx, {
-    archetype: 'plaza_pavilion_stall',
-    purpose: 'Double-eave imperial courier relay pavilion with dispatch desk, horse trough, and alarm bell',
-    deck: { x0: 24, x1: 155, z0: 24, z1: 143, y: podY },
-    clearPassage: { x0: 72, x1: 107, y0: podY + 1, y1: 58, z0: 36, z1: 130 },
-    canopyY: 63,
-    focalBox: { x0: 34, x1: 145, y0: podY + 1, y1: 120, z0: 34, z1: 132 },
-  });
+  // Southeast courtyard crimson-lacquered courier relay flagpole mast
+  g.box(147, podY + 1, 27, 151, podY + 7, 31, granite);
+  g.box(148, podY + 8, 28, 150, 115, 30, timber);
+  g.box(148, 116, 28, 150, 120, 30, brass);
+
+  // 5. C: Zero-hole double-sided wind-driven clothParts (4 imperial eave valances + 1 mast courier flag!)
+  const mapper = makeCivicMapperW08(g, baseCells);
+  const foundationMeta = makeSlopeFoundationMetaW08(mapper);
+  const valanceCenterY = +(mapper.toY(eaveY - 2) - 0.22).toFixed(4);
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(90), valanceCenterY, mapper.toZ(133.4)]),
+      size: Object.freeze([3.5, 0.44]),
+      tint: 0x9e2b27,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 0.2,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(90), valanceCenterY, mapper.toZ(33.8)]),
+      size: Object.freeze([3.5, 0.44]),
+      tint: 0x9e2b27,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 1.7,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(35.6), valanceCenterY, mapper.toZ(83.5)]),
+      size: Object.freeze([3.2, 0.42]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+      tint: 0x2b4d78,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 0.9,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(143.6), valanceCenterY, mapper.toZ(83.5)]),
+      size: Object.freeze([3.2, 0.42]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+      tint: 0x2b4d78,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 2.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([+(mapper.toX(150.2) + 0.68).toFixed(4), mapper.toY(106), mapper.toZ(29.5)]),
+      size: Object.freeze([1.36, 0.72]),
+      tint: 0xb22e28,
+      pin: 'left',
+      amplitude: 0.12,
+      phase: 0.5,
+    }),
+  ]);
+
+  return finalizeCivicV32W08(
+    id,
+    g,
+    ctx,
+    {
+      archetype: 'plaza_pavilion_stall',
+      purpose: 'Double-eave imperial courier relay pavilion with wind-driven eave valances, courier pennant, dispatch desk, and horse trough',
+      deck: { x0: 24, x1: 155, z0: 24, z1: 143, y: podY },
+      clearPassage: { x0: 72, x1: 107, y0: podY + 1, y1: 60, z0: 36, z1: 130 },
+      canopyY: eaveY + 1,
+      focalBox: { x0: 34, x1: 145, y0: podY + 1, y1: 124, z0: 34, z1: 133 },
+    },
+    baseCells,
+    {
+      foundationMeta,
+      clothParts,
+    }
+  );
 }
 
 /* ============================================================================
@@ -1422,8 +1812,9 @@ export const PART1_C10_SPECS = Object.freeze({
   },
   c10_rdw_stream_timber_waterwheel: {
     kind: 'civic',
+    baseCells: 16,
     build: buildStreamTimberWaterwheel,
-    span: [174, 153, 200],
+    span: [174, 161, 200],
   },
   c10_rdw_fork_twinpost_wood_arch: {
     kind: 'civic',
@@ -1442,8 +1833,9 @@ export const PART1_C10_SPECS = Object.freeze({
   },
   c10_rdw_highway_relay_pavilion: {
     kind: 'civic',
+    baseCells: 14,
     build: buildHighwayRelayPavilion,
-    span: [156, 125, 144],
+    span: [156, 129, 144],
   },
   c10_rdw_roadwatch_timber_lookout: {
     kind: 'civic',
@@ -1462,6 +1854,119 @@ export const PART1_C10_SPECS = Object.freeze({
   },
 });
 
+export const W08_STATIC_METADATA = Object.freeze({
+  c10_rdw_stream_timber_waterwheel: Object.freeze({
+    span: Object.freeze([174, 161, 200]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -5.4375,
+          y: -1,
+          z: -6.25,
+        }),
+        Object.freeze({
+          x: 5.4375,
+          y: -1,
+          z: -6.25,
+        }),
+        Object.freeze({
+          x: -5.4375,
+          y: -1,
+          z: 6.25,
+        }),
+        Object.freeze({
+          x: 5.4375,
+          y: -1,
+          z: 6.25,
+        }),
+      ]),
+    }),
+    kineticParts: Object.freeze([
+      Object.freeze({
+        node: "wheel_rotor",
+        mode: "rotate",
+        axis: Object.freeze([1, 0, 0]),
+        pivot: Object.freeze([0.5938, 4.0313, 0.0313]),
+        speed: -0.9,
+        phase: 0,
+      }),
+    ]),
+  }),
+  c10_rdw_highway_relay_pavilion: Object.freeze({
+    span: Object.freeze([156, 129, 144]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 0.875,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -4.875,
+          y: -0.875,
+          z: -4.5,
+        }),
+        Object.freeze({
+          x: 4.875,
+          y: -0.875,
+          z: -4.5,
+        }),
+        Object.freeze({
+          x: -4.875,
+          y: -0.875,
+          z: 4.5,
+        }),
+        Object.freeze({
+          x: 4.875,
+          y: -0.875,
+          z: 4.5,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([0, 2.8425, 3.0875]),
+        size: Object.freeze([3.5, 0.44]),
+        tint: 10365735,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 0.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([0, 2.8425, -3.1375]),
+        size: Object.freeze([3.5, 0.44]),
+        tint: 10365735,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 1.7,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.4, 2.8425, -0.0313]),
+        size: Object.freeze([3.2, 0.42]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 2837880,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 0.9,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.35, 2.8425, -0.0313]),
+        size: Object.freeze([3.2, 0.42]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 2837880,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 2.4,
+      }),
+      Object.freeze({
+        position: Object.freeze([4.4425, 5.75, -3.4063]),
+        size: Object.freeze([1.36, 0.72]),
+        tint: 11677224,
+        pin: "left",
+        amplitude: 0.12,
+        phase: 0.5,
+      }),
+    ]),
+  }),
+});
+
 export function upgradePart1RoadwayEntry(entry) {
   const cfg = PART1_C10_SPECS[entry.id];
   if (!cfg) return entry;
@@ -1472,8 +1977,11 @@ export function upgradePart1RoadwayEntry(entry) {
     });
   }
 
-  const shiftY = +(BASE_Y * VS_CIVIC).toFixed(4);
-  const upgraded = upgrade(entry, cfg.build, VS_CIVIC, cfg.span, {
+  const baseCells = cfg.baseCells ?? BASE_Y;
+  const shiftY = +(baseCells * VS_CIVIC).toFixed(4);
+  const extraStatic = W08_STATIC_METADATA[entry.id] || null;
+  const span = extraStatic?.span || cfg.span;
+  const upgraded = upgrade(entry, cfg.build, VS_CIVIC, span, {
     allowSubmergedBelowZero: true,
   });
 
@@ -1502,5 +2010,8 @@ export function upgradePart1RoadwayEntry(entry) {
     ...upgraded,
     bounds: shiftedBounds,
     ...(buildingMeta ? { buildingMeta } : {}),
+    ...(extraStatic?.foundationMeta ? { foundationMeta: extraStatic.foundationMeta } : {}),
+    ...(extraStatic?.kineticParts ? { kineticParts: extraStatic.kineticParts } : {}),
+    ...(extraStatic?.clothParts ? { clothParts: extraStatic.clothParts } : {}),
   });
 }

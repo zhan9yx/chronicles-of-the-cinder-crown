@@ -1,12 +1,15 @@
 /**
  * @file src/content/packs/cultures/concord_emerald_bough/mastercraftPart1.js
- * Session 2 Voxel V3 Wave 13 Carbon-10 Full-Pack Mastercraft Upgrade (12/12 Finale)
- * for `pack_c3_culture_concord_emerald_bough` (Concord of the Emerald Bough):
- *   - 2 Two-Story Enterable Elven Forest Buildings (`vs = 0.06m`, `-2.4m` submerged root-fluorite skirt)
- *   - 2 Living-Heartwood & Moonstone Interior Furnishings (`vs = 0.015m - 0.016m`)
- *   - 4 Silverleaf Evening Mantle, Antler Blossom Diadem, Crossed Twin Leafblades & 12-Pipe Pan Flute (`vs = 0.0052m - 0.0082m`)
- *   - 3 Forest Banquet Dishes & Mother-Bough Firstseed Lantern (`vs = 0.0056m - 0.0062m`)
- *   - 1 Articulated 16-Bone Avian Silver-Crested Woodland Warbler (`vs = 0.0075m`, 5 clips including `fly`)
+ * Session 2 Voxel V3 Wave 13 Carbon-10 + V3.2 Polish W02 Carbon-09 (L019):
+ * Full-Pack Mastercraft Upgrade (12/12) for `pack_c3_culture_concord_emerald_bough`:
+ *   - 2 Two-Story Enterable Elven Forest Buildings (`vs = 0.06m`, `-2.4m` submerged root-fluorite skirt,
+ *     procedural `shellSpec`, `LOD0 <= 230k`, `LOD1 <= 105k`, `shell <= [44k, 5.4k]`, + `clothParts` on Pavilion)
+ *   - 2 Living-Heartwood & Moonstone Interior Furnishings (`vs = 0.015m - 0.016m`, calibrated `supportRects` & sockets)
+ *   - 4 Silverleaf Evening Mantle (`LOD0 <= 24k`, `LOD1 <= 8k`), Antler Blossom Diadem, Crossed Twin Leafblades
+ *     & 12-Pipe Pan Flute (with self-consistent 16-element column-major `gripSockets`)
+ *   - 3 Forest Banquet Dishes & Mother-Bough Firstseed Lantern (`vs = 0.0056m - 0.0060m`)
+ *   - 1 Articulated 20-Bone 4-Fold-Wing Avian Silver-Crested Woodland Warbler (`vs = 0.0075m`, `wings=[4,4]`,
+ *     distinct songbird `motionProfile` + `availableActions`)
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
@@ -18,9 +21,7 @@ import {
   lathe,
   lockRoof,
   paint,
-  relief,
   strand,
-  windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 
@@ -30,10 +31,57 @@ const BLD_ORIGIN_Y = -2.4; // 40 cells * 0.06m = 2.40m submerged fluorite & hear
 const MAT_SOLID = 1;
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_gem';
+const MAT_GLASS = 'emissive_glass';
+
+const round4 = (n) => +Number(n).toFixed(4);
 
 function clampIdx(v, lo, hi) {
   const n = Math.round(v);
   return n < lo ? lo : n > hi ? hi : n;
+}
+
+function shiftLum(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 0xff) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 0xff) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 0xff) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
+function snapMidBucket(hex) {
+  const snap = (c) => Math.max(4, Math.min(252, (c & 0xf8) + 4));
+  return (snap((hex >> 16) & 0xff) << 16) | (snap((hex >> 8) & 0xff) << 8) | snap(hex & 0xff);
+}
+
+/**
+ * 16x8x16 (`0.96m x 0.48m x 0.96m < 1.50m`) block-aligned dressed elven stone/timber/scale-roof painter:
+ * - Zero `FLAT_PATCH` quads (`<= 0.96m` on every axis at `vs = 0.06m`).
+ * - Aligns with `0xf8` distant shell quantization so `shell[0]` and `shell[1]` stay compact.
+ */
+function dressedElvenBlockPaint(baseHex, sx = 16, sy = 8, sz = 16) {
+  const midHex = snapMidBucket(baseHex);
+  const tones = [-4, -2, 0, 2, 3].map((d) => shiftLum(midHex, d));
+  const n = tones.length;
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx);
+    const by = Math.floor(y / sy);
+    const bz = Math.floor(z / sz);
+    return tones[(((bx + by * 2 + bz * 3) % n) + n) % n];
+  };
+}
+
+/**
+ * Smooth banded satin/timber painter for V3.2 garment budget (`LOD0 <= 24k, LOD1 <= 8k`)
+ * with rich 5-tone sheen across woven drape panels.
+ */
+function satinBandPaint(baseHex, sx = 5, sy = 8, sz = 5) {
+  const tones = [-14, -6, 0, 7, 14].map((d) => shiftLum(baseHex, d));
+  const n = tones.length;
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx);
+    const by = Math.floor(y / sy);
+    const bz = Math.floor(z / sz);
+    return tones[(((bx + by * 2 + bz * 3) % n) + n) % n];
+  };
 }
 
 function coordsOfIndex(g, idx) {
@@ -98,36 +146,6 @@ function weldLatestDrape(g, uSteps, vSteps, liningOffset, liningColorFn, mat = M
   }
 }
 
-function ashlarCourse(baseHex) {
-  const tFn = paint('tile', baseHex);
-  const aFn = paint('ashlar', baseHex);
-  return (x, y, z) => (((x >> 3) + (y >> 2) + (z >> 3)) & 1 ? tFn(x, y, z) : aFn(x, y + 1, z));
-}
-
-function dressedMasonry(loHex, hiHex) {
-  const lo = ashlarCourse(loHex);
-  const hi = ashlarCourse(hiHex);
-  return (x, y, z) => ((((y + ((x >> 4) & 1) * 2) >> 3) & 1) ? hi(x, y, z) : lo(x, y, z));
-}
-
-function heartwoodTimber(baseHex) {
-  const t0 = paint('timber', baseHex);
-  const t1 = paint('tile', shadeColorHex(baseHex, 0.89));
-  return (x, y, z) => (((x >> 4) + (y >> 3) + (z >> 3)) & 1 ? t0(x, y, z) : t1(x, y, z));
-}
-
-function leafScaleRoof(baseHex, accentHex) {
-  const s0 = ashlarCourse(baseHex);
-  const s1 = ashlarCourse(accentHex);
-  return (x, y, z) => ((((x >> 3) + (z >> 2)) % 3 === 0) ? s1(x, y, z) : s0(x, y, z));
-}
-
-function chasedSilver(baseHex) {
-  const m0 = paint('metal', baseHex);
-  const m1 = paint('tile', shadeColorHex(baseHex, 0.88));
-  return (x, y, z) => (((x >> 2) + (y >> 2) + (z >> 2)) & 1 ? m0(x, y, z) : m1(x, y, z));
-}
-
 function stampBevelPlinth(g, x0, y0, z0, x1, y1, z1, bevel, colorFn, mat = MAT_SOLID) {
   for (let y = y0; y <= y1; y += 1) {
     const topDist = y1 - y;
@@ -144,17 +162,14 @@ function stampBevelPlinth(g, x0, y0, z0, x1, y1, z1, bevel, colorFn, mat = MAT_S
   }
 }
 
-function sculptEmeraldRootFoundation(g, { x0, x1, z0, z1, topY = 39, stoneLo, stoneHi, mossHex, rootHex }) {
-  const skirtStone = dressedMasonry(stoneLo, stoneHi);
-  const quoin = ashlarCourse(shadeColorHex(stoneLo, 0.84));
-  const moss = paint('thatch', mossHex);
-  const rootWood = heartwoodTimber(rootHex);
+function sculptEmeraldRootFoundationV32(g, { x0, x1, z0, z1, topY = 39, stoneLo, mossHex, rootHex }) {
+  const skirtStone = dressedElvenBlockPaint(stoneLo);
+  const quoin = dressedElvenBlockPaint(shadeColorHex(stoneLo, 0.84));
+  const moss = dressedElvenBlockPaint(mossHex);
+  const rootWood = dressedElvenBlockPaint(rootHex);
 
   g.box(x0 + 3, 0, z0 + 3, x1 - 3, topY - 3, z1 - 3, skirtStone);
   g.box(x0, topY - 5, z0, x1, topY, z1, quoin);
-  if (x1 - x0 > 38 && z1 - z0 > 38) {
-    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 8, z1 - 14);
-  }
   for (const bx of [0, x0, Math.floor((x0 + x1) / 2), x1 - 6, g.dimX - 7]) {
     const cx0 = Math.max(0, Math.min(g.dimX - 7, bx));
     g.box(cx0, 0, Math.max(0, z0), cx0 + 6, Math.min(topY - 1, 24), Math.min(g.dimZ - 1, z1), rootWood);
@@ -163,11 +178,161 @@ function sculptEmeraldRootFoundation(g, { x0, x1, z0, z1, topY = 39, stoneLo, st
     const cz0 = Math.max(0, Math.min(g.dimZ - 7, bz));
     g.box(Math.max(0, x0), 0, cz0, Math.min(g.dimX - 1, x1), Math.min(topY - 1, 24), cz0 + 6, rootWood);
   }
-  for (let i = 0; i < 6; i += 1) {
-    const mx = x0 + 8 + Math.floor(((x1 - x0 - 22) * i) / 5);
-    g.box(mx, topY - 7, z1 - 2, mx + 5, topY - 5, z1, moss);
-    g.box(mx, topY - 7, z0, mx + 5, topY - 5, z0 + 2, moss);
+  for (let i = 0; i < 4; i += 1) {
+    const mx = x0 + 12 + Math.floor(((x1 - x0 - 30) * i) / 3);
+    g.box(mx, topY - 7, z1 - 2, mx + 8, topY - 5, z1, moss);
+    g.box(mx, topY - 7, z0, mx + 8, topY - 5, z0 + 2, moss);
   }
+}
+
+function elvenCasementZ(g, x, y, zWall, framePaint, side = 1, glassHex = 0xbae6fd) {
+  const Z = (d) => zWall + side * d;
+  const zIn = Math.min(Z(-4), zWall);
+  const zOut = Math.max(Z(-4), zWall);
+  g.clearBox(x - 6, y, zIn, x + 6, y + 13, zOut);
+  g.box(x - 7, y - 2, Math.min(Z(-3), Z(1)), x + 7, y - 1, Math.max(Z(-3), Z(1)), framePaint);
+  g.box(x - 7, y + 14, Math.min(Z(-3), Z(1)), x + 7, y + 15, Math.max(Z(-3), Z(1)), framePaint);
+  g.box(x - 7, y, zIn, x - 7, y + 13, zOut, framePaint);
+  g.box(x + 7, y, zIn, x + 7, y + 13, zOut, framePaint);
+  g.box(x - 6, y, Z(-2), x + 6, y + 13, Z(-2), glassHex, MAT_GLASS);
+  g.box(x, y, Z(-2), x, y + 13, Z(-1), framePaint);
+  g.box(x - 6, y + 7, Z(-2), x + 6, y + 7, Z(-1), framePaint);
+}
+
+function elvenCasementX(g, xWall, y, z, framePaint, side = 1, glassHex = 0xbae6fd) {
+  const X = (d) => xWall + side * d;
+  const xIn = Math.min(X(-4), xWall);
+  const xOut = Math.max(X(-4), xWall);
+  g.clearBox(xIn, y, z - 6, xOut, y + 13, z + 6);
+  g.box(Math.min(X(-3), X(1)), y - 2, z - 7, Math.max(X(-3), X(1)), y - 1, z + 7, framePaint);
+  g.box(Math.min(X(-3), X(1)), y + 14, z - 7, Math.max(X(-3), X(1)), y + 15, z + 7, framePaint);
+  g.box(xIn, y, z - 7, xOut, y + 13, z - 7, framePaint);
+  g.box(xIn, y, z + 7, xOut, y + 13, z + 7, framePaint);
+  g.box(X(-2), y, z - 6, X(-2), y + 13, z + 6, glassHex, MAT_GLASS);
+  g.box(Math.min(X(-2), X(-1)), y, z, Math.max(X(-2), X(-1)), y + 13, z, framePaint);
+  g.box(Math.min(X(-2), X(-1)), y + 7, z - 6, Math.max(X(-2), X(-1)), y + 7, z + 6, framePaint);
+}
+
+function buildEmeraldBuildingShellSpec(spec) {
+  const { span, origin = [0, 0], plan, grade = 40, treads = 17, plate, roomKinds, windowPlacements, fixedVox0, fixedVox1 } = spec;
+  const [a, b, c, d] = plan;
+  const mid = Math.floor((a + b) / 2);
+  const floor = grade - 1 + treads * 3;
+  const stairs = { x: a + 7, z: d - 12, width: 20, treads, rise: 3, run: 5 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+
+  const mX = (vx) => round4((vx - origin[0] - span[0] * 0.5) * BLD_VS);
+  const mZ = (vz) => round4((vz - origin[1] - span[2] * 0.5) * BLD_VS);
+
+  const inX0 = a + 5;
+  const inX1 = b - 4;
+  const inZ0 = c + 5;
+  const inZ1 = d - 4;
+  const rx = round4((mX(inX0) + mX(inX1)) * 0.5);
+  const rz = round4((mZ(inZ0) + mZ(inZ1)) * 0.5);
+  const rhx = round4(((inX1 - inX0) * BLD_VS) * 0.5);
+  const rhz = round4(((inZ1 - inZ0) * BLD_VS) * 0.5);
+
+  const stairRect = Object.freeze({
+    x: round4((mX(stairs.x) + mX(stairs.x + stairs.width + 1)) * 0.5),
+    z: round4((mZ(wellZ0) + mZ(stairs.z + 1)) * 0.5),
+    hx: round4(((stairs.width + 1) * BLD_VS) * 0.5),
+    hz: round4(((stairs.z + 1 - wellZ0) * BLD_VS) * 0.5),
+  });
+
+  const doorRect = Object.freeze({
+    x: mX(mid + 0.5),
+    z: round4(rz + Math.max(0.2, rhz - 0.35)),
+    hx: round4(14.5 * BLD_VS),
+    hz: 0.35,
+  });
+
+  const winRects0 = [];
+  const winRects1 = [];
+  for (const w of windowPlacements || []) {
+    const rect = w.axis === 'z'
+      ? Object.freeze({
+          x: mX(w.u + 0.5),
+          z: mZ(w.wall > (c + d) * 0.5 ? d - 2 : c + 2),
+          hx: round4(7 * BLD_VS),
+          hz: round4(2.5 * BLD_VS),
+        })
+      : Object.freeze({
+          x: mX(w.wall > (a + b) * 0.5 ? b - 2 : a + 2),
+          z: mZ(w.u + 0.5),
+          hx: round4(2.5 * BLD_VS),
+          hz: round4(7 * BLD_VS),
+        });
+    if (w.floorId === 0) winRects0.push(rect);
+    else winRects1.push(rect);
+  }
+
+  const toFixedRect = (box) =>
+    Object.freeze({
+      x: round4((mX(box[0]) + mX(box[2] + 1)) * 0.5),
+      z: round4((mZ(box[1]) + mZ(box[3] + 1)) * 0.5),
+      hx: round4(((box[2] - box[0] + 1) * BLD_VS) * 0.5),
+      hz: round4(((box[3] - box[1] + 1) * BLD_VS) * 0.5),
+    });
+
+  const secondFloorM = round4((floor - grade + 1) * BLD_VS);
+  const secondClearM = round4((plate - floor + 1) * BLD_VS);
+  const [kind0, kind1] = roomKinds || ['elven_hall', 'canopy_loft'];
+
+  return Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: secondFloorM,
+        kind: kind0,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([doorRect]),
+        windows: Object.freeze(winRects0),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze((fixedVox0 || []).map(toFixedRect)),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: secondFloorM,
+        ceiling: secondClearM,
+        kind: kind1,
+        x: rx,
+        z: rz,
+        hx: rhx,
+        hz: rhz,
+        doors: Object.freeze([]),
+        windows: Object.freeze(winRects1),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze((fixedVox1 || []).map(toFixedRect)),
+      }),
+    ]),
+  });
+}
+
+function buildEmeraldBuildingClothParts(spec) {
+  if (!spec.clothSpecs?.length) return undefined;
+  const { span, origin = [0, 0], grade = 40 } = spec;
+  const mX = (vx) => round4((vx - origin[0] - span[0] * 0.5) * BLD_VS);
+  const mY = (vy) => round4((vy - grade) * BLD_VS);
+  const mZ = (vz) => round4((vz - origin[1] - span[2] * 0.5) * BLD_VS);
+  return Object.freeze(
+    spec.clothSpecs.map((cp) =>
+      Object.freeze({
+        position: Object.freeze([mX(cp.vox[0]), mY(cp.vox[1]), mZ(cp.vox[2])]),
+        size: Object.freeze([round4(cp.size[0]), round4(cp.size[1])]),
+        tint: cp.tint,
+        pin: cp.pin || 'top',
+        amplitude: cp.amplitude ?? 0.055,
+      })
+    )
+  );
 }
 
 function finalizeEmeraldBuildingHandle(id, g, ctx, extra) {
@@ -202,50 +367,49 @@ function finalizeGroundedHandle(id, g, ctx) {
 }
 
 /* ============================================================================
- * GROUP A: 2 CONCORD OF THE EMERALD BOUGH FOREST BUILDINGS (`vs = 0.06m`)
+ * GROUP A: 2 CONCORD OF THE EMERALD BOUGH FOREST BUILDINGS (`vs = 0.06m`, V3.2)
  * ========================================================================== */
 
 /**
- * 1. c3_eb_bld_heartwood_moonwell_pavilion (活木曲檐月泉织锦阁, 206 x 194 x 166)
- * Two-story enterable moon-white fluorite & living-heartwood curved-eave brocade pavilion
- * with glowing interior silver-blue Moonwell basin, silver-silk loom, living vine arches,
- * and asymmetric Northeast octagonal Starlight Blossom Spire.
+ * 1. c3_eb_bld_heartwood_moonwell_pavilion (活木曲檐月泉织锦阁, 206 x 193 x 166)
+ * Two-story enterable procedural moon-white fluorite & living-heartwood curved-eave brocade pavilion
+ * with fixed glowing 1F Moonwell font, Northeast Starlight Blossom Spire, and pinned-top silk `clothParts`.
  */
 function buildHeartwoodMoonwellPavilionV3(id, ctx) {
   const W = 206;
   const H = 194;
   const D = 166;
   const a = 18;
-  const b = 164; // inner 137 * 0.06 = 8.22m >= 7.5m
+  const b = 164;
   const c = 20;
-  const d = 136; // inner 107 * 0.06 = 6.42m >= 6.0m
+  const d = 136;
   const mid = Math.floor((a + b) / 2); // 91
   const grade = 40;
   const treads = 17;
   const floor = grade - 1 + treads * 3; // 90 (3.06m)
-  const plate = 140; // (140 - 90 - 1) * 0.06 = 2.94m >= 2.6m
+  const plate = 140;
 
+  const spec = EMERALD_BOUGH_V3_SPECS[id];
   const g = grid(W, H, D, BLD_VS);
-  const fluoriteWall = dressedMasonry(0xdde5ef, 0xf1f5f9);
-  const fluoriteUpper = dressedMasonry(0xe6edf5, 0xf8fafc);
-  const fluoriteQuoin = ashlarCourse(0xa4b3c6);
-  const heartwood = heartwoodTimber(0x583c26);
-  const warmPlank = heartwoodTimber(0x7c583a);
-  const verdigrisRoof = leafScaleRoof(0x1f7a6e, 0x2ea898);
-  const canopyVine = paint('thatch', 0x2f7553);
-  const orchidBloom = paint('silk', 0xc084fc);
-  const veinsilver = chasedSilver(0xcbd8e8);
-  const moonGlow = paint('glaze', 0x7dd3fc);
+  const fluoriteWall = dressedElvenBlockPaint(0xdde5ef);
+  const fluoriteUpper = dressedElvenBlockPaint(0xe8eef6);
+  const fluoriteQuoin = dressedElvenBlockPaint(0xa4b3c6);
+  const heartwood = dressedElvenBlockPaint(0x583c26);
+  const warmPlank = dressedElvenBlockPaint(0x7c583a);
+  const verdigrisRoof = dressedElvenBlockPaint(0x238275);
+  const canopyVine = dressedElvenBlockPaint(0x2f7553);
+  const orchidBloom = dressedElvenBlockPaint(0xc084fc);
+  const veinsilver = dressedElvenBlockPaint(0xcbd8e8);
+  const moonGlow = dressedElvenBlockPaint(0x7dd3fc);
 
-  // 1. Submerged -2.40m fluorite & twisting heartwood root foundation + ground floor slab at y = 39
-  sculptEmeraldRootFoundation(g, {
+  // 1. Submerged -2.40m fluorite & heartwood root foundation + ground floor slab at y = 39
+  sculptEmeraldRootFoundationV32(g, {
     x0: 6,
     x1: W - 4,
     z0: 4,
     z1: D - 4,
     topY: 39,
     stoneLo: 0x7a8a9e,
-    stoneHi: 0x9aa9bc,
     mossHex: 0x3b805c,
     rootHex: 0x4c3320,
   });
@@ -256,7 +420,6 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
   g.box(a, floor + 1, c, b, plate + 1, d, fluoriteUpper);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
-  // Living heartwood corner trunks, curved vine buttresses & carved gallery tie-beams
   for (const qx of [a, b - 4]) {
     for (const qz of [c, d - 4]) {
       g.box(qx - 1, 40, qz - 1, qx + 5, plate - 3, qz + 5, heartwood);
@@ -266,22 +429,14 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
     g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, heartwood);
     g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, heartwood);
   }
-  for (let tx = a + 18; tx <= b - 18; tx += 20) {
-    g.box(tx, floor + 3, d, tx + 2, plate - 5, d + 1, heartwood);
-    g.box(tx, floor + 3, c - 1, tx + 2, plate - 5, c, heartwood);
-  }
-  // Climbing living root buttresses & orchid blossoms on exterior walls
-  for (const bz of [c + 26, c + 58, c + 90]) {
-    strand(g, [[a - 5, 40, bz], [a - 2, 72, bz + 2], [a - 1, 108, bz + 1]], heartwood, 2.2);
-    strand(g, [[a - 3, 58, bz + 2], [a - 2, 92, bz + 3]], canopyVine, 1.5);
-    g.box(a - 3, 92, bz + 2, a - 2, 95, bz + 4, orchidBloom);
+  // West living heartwood root pilasters
+  for (const bz of [c + 26, c + 86]) {
+    g.box(a - 3, 40, bz - 2, a - 1, 108, bz + 2, heartwood);
+    g.box(a - 3, 96, bz - 2, a - 1, 100, bz + 2, orchidBloom);
   }
 
-  // 3. Upper 2F slab (y = 88..90) + heartwood ceiling joists + 17-tread heartwood staircase
+  // 3. Upper 2F slab (y = 88..90) + 17-tread heartwood staircase with solid balustrade
   g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, warmPlank);
-  for (let z = c + 12; z <= d - 12; z += 12) {
-    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, heartwood);
-  }
   const stairs = { x: a + 7, z: d - 12, width: 20, treads, rise: 3, run: 5 };
   const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
   g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
@@ -292,38 +447,38 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, warmPlank);
-    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
-    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
+  }
+  g.box(stairs.x + stairs.width - 2, 40, stairs.z - 3, stairs.x + stairs.width - 1, 56, stairs.z, heartwood);
+
+  // 4. Clean rectangular elven heartwood-mullioned windows matching `shellSpec`
+  for (const w of spec.windowPlacements) {
+    const wy = w.floorId === 0 ? 56 : floor + 14;
+    if (w.axis === 'z') {
+      elvenCasementZ(g, w.u, wy, w.wall, heartwood, w.side, 0xbae6fd);
+    } else {
+      elvenCasementX(g, w.wall, wy, w.u, heartwood, w.side, 0xe9d5ff);
+    }
   }
 
-  // 4. Recessed elven windows with verdigris shutters & blooming moon-orchid planter boxes
-  for (const s of [-1, 1]) {
-    windowBay(g, mid + s * 42, 56, d, heartwood, 0x2a9d8f, 1);
-    g.box(mid + s * 42 - 8, 52, d + 1, mid + s * 42 + 8, 53, d + 3, heartwood);
-    g.box(mid + s * 42 - 7, 54, d + 1, mid + s * 42 + 7, 55, d + 3, s > 0 ? orchidBloom : canopyVine);
-
-    windowBay(g, mid + s * 38, floor + 14, d, heartwood, 0x2a9d8f, 1);
-    windowBay(g, mid + s * 36, 56, c, heartwood, 0x2a9d8f, -1);
-    windowBay(g, mid + s * 36, floor + 14, c, heartwood, 0x2a9d8f, -1);
-  }
-
-  // 5. Living heartwood & vine-blossom front porch arch + unobstructed 1.74m x 2.40m portal (mid-14..mid+14, y=40..80)
-  g.box(mid - 24, 36, d - 8, mid + 24, 39, d + 20, fluoriteQuoin);
+  // 5. Living heartwood & vine-blossom front porch arch + banner crossbars + unobstructed 1.74m x 2.40m portal
+  g.box(mid - 26, 36, d - 8, mid + 26, 39, d + 20, fluoriteQuoin);
   g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 8);
   g.box(mid - 19, 40, d + 1, mid - 15, 84, d + 14, heartwood);
   g.box(mid + 15, 40, d + 1, mid + 19, 84, d + 14, heartwood);
   g.box(mid - 20, 81, d + 1, mid + 20, 86, d + 15, canopyVine);
-  for (let p = 0; p <= 13; p += 1) {
-    g.box(mid - 21 + p, 87 + p, d + 1, mid + 21 - p, 88 + p, d + 16, verdigrisRoof);
+  // Carved heartwood banner suspension crossbars for pinned-top silk `clothParts`
+  g.box(mid - 27, 82, d + 14, mid - 15, 84, d + 17, heartwood);
+  g.box(mid + 15, 82, d + 14, mid + 27, 84, d + 17, heartwood);
+  for (let p = 0; p <= 12; p += 3) {
+    g.box(mid - 21 + p, 87 + p, d + 1, mid + 21 - p, 89 + p, d + 16, verdigrisRoof);
   }
-  g.box(mid - 6, 86, d + 16, mid + 6, 94, d + 17, orchidBloom);
-  g.box(mid - 3, 88, d + 17, mid + 3, 92, d + 18, veinsilver, MAT_METAL);
+  g.box(mid - 5, 86, d + 16, mid + 5, 93, d + 17, orchidBloom);
   for (const lx of [mid - 19, mid + 19]) {
-    g.box(lx - 1, 64, d + 14, lx + 1, 70, d + 18, moonGlow, MAT_GLOW);
+    g.box(lx - 1, 64, d + 14, lx + 1, 70, d + 18, moonGlow, MAT_GLASS);
     g.box(lx - 2, 71, d + 13, lx + 2, 72, d + 19, veinsilver, MAT_METAL);
   }
 
-  // 6. Curved elven verdigris scale-tile roof (`kick: 5, sag: 2`) + veinsilver ridge cresting
+  // 6. Curved elven verdigris scale-tile roof + veinsilver ridge crest
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -338,39 +493,26 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
     wall: fluoriteUpper,
     over: 6,
   });
-  for (let rx = a; rx <= b; rx += 6) {
-    g.box(rx, 179, 77, rx + 2, 183, 79, veinsilver, MAT_METAL);
-  }
+  g.box(a, 180, 77, b, 183, 79, veinsilver, MAT_METAL);
 
-  // 7. Northeast (+X/-Z) octagonal-chamfered Starlight Blossom Observatory Spire rising to y = 192
+  // 7. Northeast (+X/-Z) Starlight Blossom Observatory Spire rising to y = 192 + spire banner crossbar
   g.box(b + 1, 0, 8, 204, 39, c + 46, fluoriteQuoin);
   g.box(b + 1, 40, 10, 202, 148, c + 44, fluoriteWall);
   g.box(b + 2, 92, 8, 204, 95, c + 46, heartwood);
+  g.box(176, 115, c + 44, 192, 117, c + 47, heartwood);
   g.clearBox(b + 10, 128, 18, 194, 142, c + 36);
-  lathe(g, 184, 37, [[131, 4], [137, 5], [142, 2]], moonGlow, MAT_GLOW);
-  for (let s = 0; s <= 37; s += 1) {
-    const r = Math.max(1, 20 - Math.floor((s * 19) / 37));
-    g.box(184 - r, 149 + s, 37 - r, 184 + r, 149 + s, 37 + r, s % 8 === 0 ? veinsilver : verdigrisRoof);
+  g.box(181, 130, 34, 187, 142, 40, moonGlow, MAT_GLASS);
+  for (let s = 0; s < 36; s += 4) {
+    const r = Math.max(1, 20 - Math.floor((s * 19) / 36));
+    g.box(184 - r, 149 + s, 37 - r, 184 + r, Math.min(186, 152 + s), 37 + r, verdigrisRoof);
   }
-  g.box(183, 187, 36, 185, 192, 38, veinsilver, MAT_METAL);
+  g.box(183, 184, 36, 185, 192, 38, veinsilver, MAT_METAL);
 
-  // 8. Interior 1F Glowing Silver-Blue Moonwell Font & Brocade Loom + 2F Starlight Weaving Gallery
+  // 8. Fixed Structural 1F Silver-Blue Moonwell Font ONLY (zero baked movable looms/tables!)
   const wx = mid + 24;
   const wz = c + 48;
-  // 1F Octagonal sculpted Moonwell basin sitting on y = 40 (keeping y = 39 slab 100% intact!)
-  lathe(g, wx, wz, [[40, 14], [46, 15], [48, 13]], fluoriteQuoin);
-  lathe(g, wx, wz, [[41, 11], [46, 11]], moonGlow, MAT_GLOW);
-  // 1F Rear heartwood brocade loom frame
-  g.box(mid - 16, 40, c + 8, mid - 14, 72, c + 12, heartwood);
-  g.box(mid + 2, 40, c + 8, mid + 4, 72, c + 12, heartwood);
-  g.box(mid - 16, 68, c + 8, mid + 4, 71, c + 12, heartwood);
-  g.box(mid - 13, 46, c + 9, mid + 1, 67, c + 10, orchidBloom);
-
-  // 2F Starlight weaving inspection table & glowing moonstone lamp
-  g.box(wx - 12, floor + 1, wz - 7, wx + 12, floor + 14, wz + 7, heartwood);
-  g.box(wx - 14, floor + 14, wz - 9, wx + 14, floor + 15, wz + 9, warmPlank);
-  g.box(wx - 6, floor + 16, wz - 4, wx + 6, floor + 16, wz + 4, orchidBloom);
-  g.box(wx + 8, floor + 16, wz, wx + 10, floor + 21, wz + 2, moonGlow, MAT_GLOW);
+  g.box(wx - 11, 40, wz - 11, wx + 11, 47, wz + 11, fluoriteQuoin);
+  g.box(wx - 8, 41, wz - 8, wx + 8, 48, wz + 8, moonGlow, MAT_GLASS);
 
   // Re-enforce staircase headroom & front doorway clearance
   for (let i = 0; i < stairs.treads; i += 1) {
@@ -383,7 +525,11 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
 
   const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
   const secondClearM = +((plate - floor + 1) * BLD_VS).toFixed(4);
+  const shellSpec = buildEmeraldBuildingShellSpec(spec);
+  const clothParts = buildEmeraldBuildingClothParts(spec);
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, secondFloorM],
     rooms: [
       { id: 'moonwell_brocade_sanctum', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
@@ -391,8 +537,8 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: wx, z: wz },
-      { floor: 1, x: wx, z: wz },
+      Object.freeze({ floor: 0, x: mid - 12, z: c + 24, reservedOnly: true }),
+      Object.freeze({ floor: 1, x: wx, z: wz, reservedOnly: true }),
     ],
     doorClearanceMeters: { width: +(29 * BLD_VS).toFixed(4), height: +(40 * BLD_VS).toFixed(4) },
     doorBaseY: 0,
@@ -401,55 +547,58 @@ function buildHeartwoodMoonwellPavilionV3(id, ctx) {
     footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
   };
 
-  return finalizeEmeraldBuildingHandle(id, g, ctx, { interiorMeta });
+  return finalizeEmeraldBuildingHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    clothParts,
+  });
 }
 
 /**
- * 2. c3_eb_bld_canopy_herb_tea_house (苍林藤拱星露茶叙轩, 232 x 172 x 186)
- * ID contains `house` -> Standard two-story enterable `house()` with mossy verdigris hipped-gable roof,
- * 1F herb-brewing counter & steaming jade kettle hearth, heartwood staircase to 2F canopy tea lounge,
- * and wide East vine-blossom pergola tea terrace (`>12%` size & vertex separation from Pavilion #1).
+ * 2. c3_eb_bld_canopy_herb_tea_house (苍林藤拱星露茶叙轩, 232 x 171 x 186)
+ * Two-story enterable procedural tea house with mossy verdigris hipped-gable roof,
+ * fixed load-bearing tea-hearth & chimney, and East two-tiered open vine-trellis L-wing pergola.
  */
 function buildCanopyHerbTeaHouseV3(id, ctx) {
   const W = 232;
   const H = 172;
   const D = 186;
   const a = 20;
-  const b = 176; // inner 147 * 0.06 = 8.82m >= 7.5m
+  const b = 176;
   const c = 18;
-  const d = 136; // inner 109 * 0.06 = 6.54m >= 6.0m
+  const d = 136;
   const mid = Math.floor((a + b) / 2); // 98
   const grade = 40;
   const treads = 17;
   const floor = grade - 1 + treads * 3; // 90
-  const plate = 138; // (138 - 90 - 1) * 0.06 = 2.82m >= 2.6m
+  const plate = 138;
 
+  const spec = EMERALD_BOUGH_V3_SPECS[id];
   const g = grid(W, H, D, BLD_VS);
-  const teaStone = dressedMasonry(0xd6e2dc, 0xebf2ee);
-  const mossQuoin = ashlarCourse(0x889e93);
-  const heartwood = heartwoodTimber(0x5c3e26);
-  const teaPlank = heartwoodTimber(0x8a623f);
-  const mossyRoof = leafScaleRoof(0x216e5a, 0x35967a);
-  const canopyLeaf = paint('thatch', 0x3d8c62);
-  const orchidVine = paint('silk', 0xd8b4fe);
-  const dewJade = paint('glaze', 0x6ee7b7);
-  const bronze = chasedSilver(0xb88a44);
+  const teaStone = dressedElvenBlockPaint(0xd6e2dc);
+  const mossQuoin = dressedElvenBlockPaint(0x889e93);
+  const heartwood = dressedElvenBlockPaint(0x5c3e26);
+  const teaPlank = dressedElvenBlockPaint(0x8a623f);
+  const mossyRoof = dressedElvenBlockPaint(0x277d65);
+  const canopyLeaf = dressedElvenBlockPaint(0x3d8c62);
+  const orchidVine = dressedElvenBlockPaint(0xd8b4fe);
+  const dewJade = dressedElvenBlockPaint(0x6ee7b7);
 
   // 1. Submerged -2.40m mossy fluorite & living-bough terrace plinth + ground slab at y = 39
-  sculptEmeraldRootFoundation(g, {
+  sculptEmeraldRootFoundationV32(g, {
     x0: 6,
     x1: W - 4,
     z0: 6,
     z1: D - 4,
     topY: 39,
     stoneLo: 0x6d8278,
-    stoneHi: 0x8ba397,
     mossHex: 0x40916c,
     rootHex: 0x523722,
   });
   g.box(a, 36, c, b + 46, 39, d + 36, teaPlank);
 
-  // 2. 5-cell thick exterior walls with curved heartwood half-timbering
+  // 2. 5-cell thick exterior walls with heartwood corner pilasters & belt courses
   g.box(a, 40, c, b, plate + 1, d, teaStone);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
@@ -463,11 +612,8 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, heartwood);
   }
 
-  // 3. Upper 2F floor slab (y = 88..90) + ceiling beams + 17-tread tea-house staircase
+  // 3. Upper 2F floor slab (y = 88..90) + 17-tread tea-house staircase with solid balustrade
   g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, teaPlank);
-  for (let z = c + 12; z <= d - 12; z += 12) {
-    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, heartwood);
-  }
   const stairs = { x: a + 7, z: d - 12, width: 20, treads, rise: 3, run: 5 };
   const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
   g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
@@ -478,16 +624,17 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, teaPlank);
-    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
-    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
   }
+  g.box(stairs.x + stairs.width - 2, 40, stairs.z - 3, stairs.x + stairs.width - 1, 56, stairs.z, heartwood);
 
-  // 4. Recessed herb-lattice windows on front, rear & west walls
-  for (const s of [-1, 1]) {
-    windowBay(g, mid + s * 46, 56, d, heartwood, 0x3b8c66, 1);
-    windowBay(g, mid + s * 42, floor + 14, d, heartwood, 0x3b8c66, 1);
-    windowBay(g, mid + s * 42, 56, c, heartwood, 0x3b8c66, -1);
-    windowBay(g, mid + s * 42, floor + 14, c, heartwood, 0x3b8c66, -1);
+  // 4. Clean rectangular recessed herb-lattice windows matching `shellSpec`
+  for (const w of spec.windowPlacements) {
+    const wy = w.floorId === 0 ? 56 : floor + 14;
+    if (w.axis === 'z') {
+      elvenCasementZ(g, w.u, wy, w.wall, heartwood, w.side, 0xa7f3d0);
+    } else {
+      elvenCasementX(g, w.wall, wy, w.u, heartwood, w.side, 0xa7f3d0);
+    }
   }
 
   // 5. Front vine-arch tea veranda & unobstructed 1.74m x 2.40m portal (mid-14..mid+14, y=40..80)
@@ -497,11 +644,10 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
   }
   g.box(a + 4, 85, d + 1, b + 4, 89, d + 34, canopyLeaf);
   g.box(a + 8, 89, d + 28, b, 91, d + 33, orchidVine);
-  // Hanging jade-teapot tea-house signboard
   g.box(mid + 24, 78, d + 33, mid + 26, 80, d + 44, heartwood);
-  g.ellipsoid(mid + 25, 72, d + 40, 2.5, 4.5, 4.5, dewJade, MAT_GLOW);
+  g.box(mid + 24, 69, d + 37, mid + 26, 77, d + 43, dewJade, MAT_GLASS);
 
-  // 6. Mossy verdigris hipped-gable curved roof (`hip: true, kick: 4`) + aromatic tea-hearth stone chimney
+  // 6. Mossy verdigris hipped-gable curved roof + structural load-bearing tea-hearth & chimney stack
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -516,17 +662,20 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     wall: teaStone,
     over: 6,
   });
-  g.box(a + 14, 40, c + 6, a + 26, 170, c + 16, mossQuoin);
-  g.box(a + 12, 167, c + 4, a + 28, 170, c + 18, heartwood);
+  // Fixed structural tea-hearth & chimney stack piercing 1F, 2F, and roof (`y = 40..170`, zero baked movable furniture!)
+  g.box(mid - 14, 40, c + 5, mid + 10, floor - 3, c + 15, mossQuoin);
+  g.clearBox(mid - 8, 42, c + 8, mid + 4, 56, c + 16);
+  g.box(mid - 7, 42, c + 9, mid + 3, 44, c + 14, 0xff9e3d, MAT_GLASS);
+  g.box(mid - 8, floor - 2, c + 5, mid + 4, 170, c + 15, mossQuoin);
+  g.box(mid - 10, 167, c + 3, mid + 6, 170, c + 17, heartwood);
 
-  // 7. East (+X) L-Wing Two-Tiered Open Vine-Trellis Herb Drying & Canopy Tea Pavilion (x = b + 1..224)
+  // 7. East (+X) L-Wing Two-Tiered Open Vine-Trellis Canopy Tea Pergola (`x = b + 1..226`, free of movable furniture)
   for (const px of [b + 18, b + 42]) {
     for (const pz of [c + 12, c + 56, d - 4, d + 26]) {
       g.box(px - 2, 40, pz - 2, px + 2, 88, pz + 2, heartwood);
     }
   }
   g.box(b + 1, 88, c + 8, 224, 91, d + 28, teaPlank);
-  // 2F open-air canopy viewing tea balustrade & living blossom pergola roof (y = 92..134)
   g.box(b + 1, 92, c + 8, 224, 102, c + 10, heartwood);
   g.box(b + 1, 92, d + 26, 224, 102, d + 28, heartwood);
   g.box(222, 92, c + 8, 224, 102, d + 28, heartwood);
@@ -535,32 +684,6 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     g.box(px - 2, 92, d + 22, px + 2, 130, d + 26, heartwood);
   }
   g.box(b + 1, 130, c + 6, 226, 134, d + 30, canopyLeaf);
-  // Outdoor heartwood low tea tables & glowing dew-tea lanterns on 1F & 2F East terrace
-  for (const fy of [40, 92]) {
-    g.box(b + 16, fy, c + 34, b + 34, fy + 10, c + 52, heartwood);
-    g.box(b + 14, fy + 10, c + 32, b + 36, fy + 12, c + 54, teaPlank);
-    g.box(b + 23, fy + 13, c + 41, b + 27, fy + 17, c + 45, dewJade, MAT_GLOW);
-  }
-
-  // 8. Interior 1F Herb-Brewing Bar Counter & Tea Hearth + 2F Canopy Tasting Parlor Tables
-  const tx = mid + 28;
-  const tz = c + 46;
-  // 1F long L-shaped herb-tea brewing bar counter & copper kettle
-  g.box(tx - 16, 40, tz - 10, tx + 16, 54, tz + 6, heartwood);
-  g.box(tx - 18, 54, tz - 12, tx + 18, 56, tz + 8, teaPlank);
-  lathe(g, tx - 6, tz - 2, [[57, 4], [61, 5], [64, 2]], bronze, MAT_METAL);
-  g.box(tx + 6, 57, tz - 3, tx + 10, 62, tz + 1, dewJade, MAT_GLOW);
-  // 1F rear tea hearth
-  g.box(mid - 14, 40, c + 5, mid + 10, 68, c + 14, mossQuoin);
-  g.box(mid - 7, 42, c + 8, mid + 3, 50, c + 13, 0xff9e3d, MAT_GLOW);
-
-  // 2F canopy tea tasting table & floor cushions
-  g.box(tx - 14, floor + 1, tz - 8, tx + 14, floor + 11, tz + 8, heartwood);
-  g.box(tx - 16, floor + 11, tz - 10, tx + 16, floor + 13, tz + 10, teaPlank);
-  g.box(tx - 2, floor + 14, tz - 2, tx + 2, floor + 19, tz + 2, dewJade, MAT_GLOW);
-  for (const czOff of [-16, 16]) {
-    g.box(tx - 8, floor + 1, tz + czOff - 4, tx + 8, floor + 4, tz + czOff + 4, orchidVine);
-  }
 
   // Re-enforce staircase headroom & front doorway clearance
   for (let i = 0; i < stairs.treads; i += 1) {
@@ -571,9 +694,14 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
   }
   g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
 
+  const tx = mid + 28;
+  const tz = c + 46;
   const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
   const secondClearM = +((plate - floor + 1) * BLD_VS).toFixed(4);
+  const shellSpec = buildEmeraldBuildingShellSpec(spec);
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, secondFloorM],
     rooms: [
       { id: 'herb_tea_brewing_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
@@ -581,8 +709,8 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: tx, z: tz },
-      { floor: 1, x: tx, z: tz },
+      Object.freeze({ floor: 0, x: tx, z: tz, reservedOnly: true }),
+      Object.freeze({ floor: 1, x: tx, z: tz, reservedOnly: true }),
     ],
     doorClearanceMeters: { width: +(29 * BLD_VS).toFixed(4), height: +(40 * BLD_VS).toFixed(4) },
     doorBaseY: 0,
@@ -591,18 +719,17 @@ function buildCanopyHerbTeaHouseV3(id, ctx) {
     footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
   };
 
-  return finalizeEmeraldBuildingHandle(id, g, ctx, { interiorMeta });
+  return finalizeEmeraldBuildingHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+  });
 }
 
 /* ============================================================================
  * GROUP B: 3 FOREST BANQUET DISHES & MOTHER-BOUGH SEED LANTERN (`rule.index === 1`)
  * ========================================================================== */
 
-/**
- * 3. c3_eb_dish_chanterelle_blossom_clear_broth (白玉荷叶碗鲜菌百花凝露羹)
- * Single-draw-call (`1 DC`) footed white-jade scalloped lotus bowl on carved emerald lotus-leaf tray,
- * clear golden-emerald dew broth, 4 sculpted gilled chanterelles, floating moon-orchids & jade soup spoon.
- */
 function buildChanterelleBlossomBrothV3(id, ctx) {
   const g = grid(70, 30, 58, 0.0056);
   const leafTray = paint('glaze', 0x1e5c42);
@@ -620,7 +747,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
   const cx = 33;
   const cz = 29;
 
-  // Carved bentwood & emerald lotus-leaf tray (y = 0..4)
   for (let z = 5; z <= 53; z += 1) {
     for (let x = 4; x <= 64; x += 1) {
       const nx = (x - 34) / 29;
@@ -636,7 +762,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
     }
   }
 
-  // Footed translucent white-jade 8-petal lotus soup bowl (y = 2..19)
   lathe(g, cx, cz, [[2, 10.5], [5, 8.5], [8, 14.5], [13, 18.5]], jadeShadow);
   for (let y = 8; y <= 19; y += 1) {
     const t = (y - 8) / 11;
@@ -654,7 +779,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
     }
   }
 
-  // Shimmering clear golden-emerald dew broth pool filling the bowl interior (y = 8..15)
   for (let y = 8; y <= 15; y += 1) {
     const rMax = 12.8 + ((y - 8) / 7) * 5.2;
     for (let dz = -19; dz <= 19; dz += 1) {
@@ -667,7 +791,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
     }
   }
 
-  // 4 Sculpted trumpet-shaped golden chanterelle mushrooms floating in broth (y = 14..21)
   for (const [mx, mz, mr] of [
     [cx - 6, cz - 4, 4.4],
     [cx + 5, cz + 4, 4.2],
@@ -685,7 +808,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
     g.ellipsoid(mx, 19, mz, mr * 0.78, 1.1, mr * 0.78, chanterelleCap);
   }
 
-  // 3 Floating violet moon-orchid blossoms & tender sprout leaves on broth surface
   for (const [ox, oz] of [
     [cx + 1, cz - 1],
     [cx - 8, cz + 2],
@@ -698,7 +820,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
     g.set(ox, 17, oz, orchidCore(ox, 17, oz));
   }
 
-  // Carved white-jade soup spoon resting on a wooden leaf spoon-rest on the right tray side (+X)
   g.box(55, 2, 24, 60, 4, 34, woodBase);
   g.ellipsoid(57, 5, 33, 3.2, 1.4, 4.8, whiteJade);
   strand(g, [[57, 5, 29], [57, 7, 20], [57, 9, 13]], whiteJade, 1.3, MAT_SOLID);
@@ -706,11 +827,6 @@ function buildChanterelleBlossomBrothV3(id, ctx) {
   return finalizeGroundedHandle(id, g, ctx);
 }
 
-/**
- * 4. c3_eb_dish_honeyed_pinecone_berry_tart (曲木叶盘松子蓝莓花蜜挞)
- * Single-draw-call (`1 DC`) carved bentwood & emerald-glazed leaf platter, 20-flute golden butter
- * shortcrust tart shell, glossy wild blueberry compote, drizzled amber honey lattice, roasted pine nuts & caramelized pinecone.
- */
 function buildHoneyedPineconeBerryTartV3(id, ctx) {
   const g = grid(70, 28, 56, 0.0056);
   const heartwood = paint('timber', 0x5c3d26);
@@ -727,7 +843,6 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
   const cx = 35;
   const cz = 28;
 
-  // Tapered leaf-shaped bentwood & emerald-glazed platter with sculpted petiole stem handle (-X)
   for (let z = 5; z <= 51; z += 1) {
     for (let x = 7; x <= 64; x += 1) {
       const u = (x - 7) / 57;
@@ -741,10 +856,8 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
       g.set(x, 1 + lift, z, topCol(x, 1 + lift, z));
     }
   }
-  // Curved stem handle on left (-X)
   strand(g, [[8, 2, cz], [4, 3, cz + 1], [3, 4, cz + 2]], heartwood, 1.6, MAT_SOLID);
 
-  // 20-flute golden-baked shortcrust tart shell (y = 2..12)
   for (let y = 2; y <= 12; y += 1) {
     const t = (y - 2) / 10;
     const baseR = 14.5 + t * 3.8;
@@ -762,7 +875,6 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
     }
   }
 
-  // Wild blueberry compote filling (y = 5..11) + drizzled amber blossom-honey lattice
   for (let y = 5; y <= 11; y += 1) {
     for (let dz = -16; dz <= 16; dz += 1) {
       for (let dx = -16; dx <= 16; dx += 1) {
@@ -773,7 +885,6 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
     }
   }
 
-  // Plump whole glazed wild blueberries & cream-white roasted pine nuts arranged in concentric wreath
   for (let k = 0; k < 10; k += 1) {
     const a = (k * Math.PI * 2) / 10;
     const bx = Math.round(cx + Math.cos(a) * 10.5);
@@ -784,7 +895,6 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
     g.ellipsoid(px, 12.5, pz, 1.4, 1.2, 2.1, pineNut);
   }
 
-  // Honey-glazed miniature pinecone centerpiece & fresh emerald mint leaves crowning tart center (y = 12..21)
   lathe(g, cx, cz, [[11, 3.8], [14, 4.4], [17, 3.2], [20, 1.4]], crustToasted);
   for (let sy = 12; sy <= 19; sy += 2) {
     for (let k = 0; k < 6; k += 1) {
@@ -800,12 +910,6 @@ function buildHoneyedPineconeBerryTartV3(id, ctx) {
   return finalizeGroundedHandle(id, g, ctx);
 }
 
-/**
- * 5. c3_eb_relic_ancient_bough_seed_lantern (母树初生微光种核提灯)
- * S-rank sacred relic lantern: intertwined living heartwood roots & hammered veinsilver base,
- * 6 spiraled vine-and-silver cage ribs cradling the glowing emerald-gold Mother-Bough Firstseed,
- * tiered verdigris leaf-scale pagoda canopy & arched silver bail handle (`max ~ 0.54m`).
- */
 function buildAncientBoughSeedLanternV3(id, ctx) {
   const g = grid(60, 90, 58, 0.0060);
   const heartwood = paint('timber', 0x563a24);
@@ -820,7 +924,6 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
   const cx = 30;
   const cz = 29;
 
-  // Intertwined living heartwood root & hammered veinsilver octagonal base (y = 0..16)
   lathe(g, cx, cz, [[0, 16], [3, 18], [6, 15], [11, 12], [15, 14]], heartwood);
   lathe(g, cx, cz, [[3, 18.4], [4, 18.4]], veinsilver, MAT_METAL);
   lathe(g, cx, cz, [[13, 14.4], [15, 14.4]], veinsilver, MAT_METAL);
@@ -839,7 +942,6 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
     );
   }
 
-  // Rooted emerald leaf calyx stem rising inside cage (y = 15..29) solidly supporting the glowing Firstseed!
   lathe(g, cx, cz, [[15, 6.5], [20, 4.0], [26, 7.5]], livingVine);
   for (let k = 0; k < 6; k += 1) {
     const a = (k * Math.PI) / 3 + 0.2;
@@ -856,7 +958,6 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
     );
   }
 
-  // Radiant Mother-Bough Firstseed floating directly atop calyx cradle (y = 26..50, 100% 6-connected!)
   for (let y = 26; y <= 50; y += 1) {
     const t = (y - 26) / 24;
     const r = Math.sin(Math.pow(t, 0.82) * Math.PI) * 8.2;
@@ -873,7 +974,6 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
     );
   }
 
-  // 6 Spiraling living-heartwood & veinsilver vine cage ribs enclosing the seed (y = 14..58)
   for (let k = 0; k < 6; k += 1) {
     const baseA = (k * Math.PI) / 3;
     const pts = [];
@@ -889,12 +989,10 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
     }
     const isSilverRib = k % 2 === 0;
     strand(g, pts, isSilverRib ? veinsilver : heartwood, 1.6, isSilverRib ? MAT_METAL : MAT_SOLID);
-    // Blooming orchid bud mid-rib
     const midPt = pts[6];
     g.ellipsoid(midPt[0], midPt[1], midPt[2], 2.0, 2.0, 2.0, k % 2 === 0 ? orchidBud : sproutLeaf);
   }
 
-  // Tiered mossy verdigris leaf-scale pagoda lantern crown (y = 57..73) & arched veinsilver bail handle (y = 71..86)
   lathe(g, cx, cz, [[57, 15], [59, 19.5], [62, 13], [65, 15.5], [69, 8], [73, 3.5]], verdigris);
   lathe(g, cx, cz, [[58, 19.8], [59, 19.8]], veinsilver, MAT_METAL);
   lathe(g, cx, cz, [[72, 4.0], [75, 2.2]], orchidBud);
@@ -918,8 +1016,9 @@ function buildAncientBoughSeedLanternV3(id, ctx) {
  * ========================================================================== */
 
 /**
- * 6. c3_eb_furn_vine_inlaid_silk_display_rack (藤蔓银丝曲木锦缎展示架)
- * Carved bentwood & veinsilver vine-inlaid multi-bay silk brocade & scroll display rack (`vs = 0.016m`, `max ~ 1.84m`).
+ * 6. c3_eb_furn_vine_inlaid_silk_display_rack (藤蔓银丝曲木锦缎展示架, V3.2 W02 `supportRects` & `surfaceTopY`)
+ * Solid lower display shelf deck at `y = 13..14` (`surfaceTopY = 15 * 0.016 = 0.24m`) with two unobstructed
+ * bare front shelf bays (`x = 33..42, z = 24..31` and `x = 67..76, z = 24..31`, >= 0.28m clear headspace above).
  */
 function buildVineInlaidSilkDisplayRackV3(id, ctx) {
   const g = grid(94, 118, 46, 0.016);
@@ -934,12 +1033,10 @@ function buildVineInlaidSilkDisplayRackV3(id, ctx) {
   const moonGauze = paint('silk', 0xe8d5ff);
   const veinsilver = paint('metal', 0xd2deec);
 
-  // Carved bentwood sleigh feet spanning Z = 4..41 (`Z span >= 38 >> 32`!) + slatted lower storage shelf (y = 0..16)
   for (const fx of [10, 83]) {
     stampBevelPlinth(g, fx - 4, 0, 4, fx + 4, 5, 41, 2, darkHeartwood);
     strand(g, [[fx, 5, 6], [fx, 14, 16], [fx, 16, 23]], heartwood, 2.6, MAT_SOLID);
     strand(g, [[fx, 5, 39], [fx, 14, 29], [fx, 16, 23]], heartwood, 2.6, MAT_SOLID);
-    // Upright bentwood main pillars (y = 12..102) with helical climbing vine & silver inlay
     g.box(fx - 2, 12, 20, fx + 2, 102, 25, heartwood);
     const vinePts = [];
     for (let k = 0; k <= 16; k += 1) {
@@ -954,25 +1051,24 @@ function buildVineInlaidSilkDisplayRackV3(id, ctx) {
     strand(g, vinePts, vineLeaf, 1.3, MAT_SOLID);
   }
 
-  // Lower slatted heartwood bolt-storage deck (y = 11..14, z = 11..34) + rolled silk fabric bolts
+  // Solid continuous lower heartwood display shelf deck (`y = 13..14`, `z = 12..33`) + decorative edge rails
   g.box(10, 12, 11, 83, 14, 14, darkHeartwood);
   g.box(10, 12, 31, 83, 14, 34, darkHeartwood);
-  for (let sx = 14; sx <= 79; sx += 5) {
-    g.box(sx, 13, 12, sx + 2, 14, 33, warmShelf);
-  }
-  // Rolled silk fabric bolts resting on lower shelf
-  for (const [bx, col] of [
-    [24, emeraldSilk],
-    [34, silverBrocade],
-    [58, violetSilk],
-    [68, moonGauze],
+  g.box(12, 13, 12, 81, 14, 33, warmShelf);
+
+  // Rolled silk fabric bolts tucked onto rear/outer bays so the two front display bays stay 100% bare & clear!
+  for (const [bx, z0, z1, col] of [
+    [19, 14, 29, emeraldSilk],
+    [26, 14, 29, silverBrocade],
+    [55, 13, 21, violetSilk],
+    [61, 13, 21, moonGauze],
   ]) {
-    for (let z = 14; z <= 31; z += 1) {
-      g.ellipsoid(bx, 18, z, 3.6, 3.4, 0.9, z === 14 || z === 31 ? veinsilver : col, z === 14 || z === 31 ? MAT_METAL : MAT_SOLID);
+    for (let z = z0; z <= z1; z += 1) {
+      g.ellipsoid(bx, 18, z, 3.2, 3.2, 0.9, z === z0 || z === z1 ? veinsilver : col, z === z0 || z === z1 ? MAT_METAL : MAT_SOLID);
     }
   }
 
-  // Center lattice divider upright & mid curio shelf (`x = 46..47`)
+  // Center lattice divider upright (`x = 45..48`)
   g.box(45, 14, 21, 48, 98, 24, heartwood);
 
   // Arched living-bough & moonlight-orchid floral crown pediment (y = 98..114)
@@ -990,12 +1086,12 @@ function buildVineInlaidSilkDisplayRackV3(id, ctx) {
   g.box(11, 91, 25, 82, 93, 27, veinsilver, MAT_METAL);
   g.box(11, 94, 18, 82, 96, 20, veinsilver, MAT_METAL);
 
-  // 4 Rich multi-fold draped silk brocade & moon-gauze panels hung across the front & rear silver rods (`0 DRAPE_GAP`)
+  // 4 Multi-fold draped silk brocade & moon-gauze panels (`yBot >= 33` on front panels so >= 0.28m headroom above shelf!)
   const silkPanels = [
-    { x0: 16, x1: 29, yTop: 92, yBot: 26, zBase: 26, main: emeraldSilk, border: silverBrocade, back: [0, 0, -1] },
-    { x0: 31, x1: 42, yTop: 95, yBot: 29, zBase: 19, main: silverBrocade, border: emeraldSilk, back: [0, 0, 1] },
-    { x0: 51, x1: 63, yTop: 92, yBot: 28, zBase: 26, main: violetSilk, border: moonGauze, back: [0, 0, -1] },
-    { x0: 65, x1: 78, yTop: 95, yBot: 25, zBase: 19, main: moonGauze, border: orchidBloom, back: [0, 0, 1] },
+    { x0: 16, x1: 29, yTop: 92, yBot: 33, zBase: 26, main: emeraldSilk, border: silverBrocade, back: [0, 0, -1] },
+    { x0: 31, x1: 42, yTop: 95, yBot: 32, zBase: 19, main: silverBrocade, border: emeraldSilk, back: [0, 0, 1] },
+    { x0: 51, x1: 63, yTop: 92, yBot: 33, zBase: 26, main: violetSilk, border: moonGauze, back: [0, 0, -1] },
+    { x0: 65, x1: 78, yTop: 95, yBot: 32, zBase: 19, main: moonGauze, border: orchidBloom, back: [0, 0, 1] },
   ];
 
   for (const sp of silkPanels) {
@@ -1008,7 +1104,7 @@ function buildVineInlaidSilkDisplayRackV3(id, ctx) {
       (iu, iv) => {
         const u = iu / uSteps;
         const v = iv / vSteps;
-        const pleat = Math.cos(u * Math.PI * 4) * (0.4 + v * 1.6);
+        const pleat = Math.cos(u * Math.PI * 4) * (0.4 + v * 1.4);
         return [
           clampIdx(sp.x0 + u * (sp.x1 - sp.x0), 4, 90),
           clampIdx(sp.yTop - iv, 16, 110),
@@ -1021,13 +1117,15 @@ function buildVineInlaidSilkDisplayRackV3(id, ctx) {
     weldLatestDrape(g, uSteps, vSteps, sp.back, sp.border, MAT_SOLID);
   }
 
+  // Enforce 100% bare >= 0.27m clear headspace (`y = 15..31`) over the two declared `supportRects` bays
+  g.clearBox(33, 15, 24, 42, 31, 31);
+  g.clearBox(67, 15, 24, 76, 31, 31);
+
   return finalizeGroundedHandle(id, g, ctx);
 }
 
 /**
  * 7. c3_eb_furn_moonstone_lotus_hanging_lamp (月白莹石花瓣落地清辉灯)
- * Single-connected overarching curved heartwood & verdigris-bronze standing bough lamp suspending
- * a multi-petal translucent moonstone lotus lantern & glowing dew-crystal core (`vs = 0.015m`, `>= 32x28x32`).
  */
 function buildMoonstoneLotusHangingLampV3(id, ctx) {
   const g = grid(52, 106, 58, 0.015);
@@ -1043,7 +1141,6 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
 
   const cx = 26;
 
-  // Sculpted root-flared fluorite & heartwood floor pedestal spanning X >= 36, Z >= 36 (`y = 0..14`)
   lathe(g, cx, 22, [[0, 18], [3, 17], [7, 13], [12, 9], [16, 7]], fluoriteBase);
   for (let k = 0; k < 5; k += 1) {
     const a = (k * Math.PI * 2) / 5 + 0.3;
@@ -1060,7 +1157,6 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
     );
   }
 
-  // Graceful S-curved living heartwood & verdigris-bronze bough stem sweeping rearward then overarching forward (`y = 14..101`)
   const stemPts = [
     [cx, 13, 22],
     [cx, 30, 14],
@@ -1071,7 +1167,6 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
     [cx, 97, 42],
   ];
   strand(g, stemPts, heartwood, 3.2, MAT_SOLID);
-  // Helical bronze & emerald vine wrapping along the S-curved stem
   const vinePts = [];
   for (let s = 0; s <= 18; s += 1) {
     const u = s / 18;
@@ -1087,12 +1182,10 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
   strand(g, vinePts, vineLeaf, 1.3, MAT_SOLID);
   lathe(g, cx, 14, [[30, 4.2], [33, 4.2]], verdigrisBronze, MAT_METAL);
 
-  // Veinsilver suspension chain descending from overarching bough tip `(cx, 97, 41)` to lotus calyx `(cx, 82, 41)`
   const lcz = 41;
   g.box(cx - 1, 81, lcz - 1, cx + 1, 97, lcz + 1, veinsilver, MAT_METAL);
   lathe(g, cx, lcz, [[78, 7.5], [81, 4.5], [83, 2.5]], verdigrisBronze, MAT_METAL);
 
-  // Blooming 8-petal translucent moon-white fluorite lotus shade (`y = 58..79`) + glowing dew-crystal stamen & silk tassel
   for (let k = 0; k < 8; k += 1) {
     const a = (k * Math.PI) / 4;
     const petalPts = [];
@@ -1107,9 +1200,7 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
     }
     strand(g, petalPts, k % 2 === 0 ? moonPetal : orchidTip, 2.2, MAT_SOLID);
   }
-  // Radiant dew-crystal core solidly attached below bronze calyx (`y = 60..78`, `0 DISCONNECTED`)
   lathe(g, cx, lcz, [[60, 2.0], [67, 5.5], [74, 5.2], [78, 3.0]], dewCore, MAT_GLOW);
-  // Hanging orchid-silk pendant ribbon below crystal (`drape`, y = 46..61)
   drape(
     g,
     4,
@@ -1124,8 +1215,54 @@ function buildMoonstoneLotusHangingLampV3(id, ctx) {
 }
 
 /* ============================================================================
- * GROUP D: 1 ARTICULATED AVIAN WOODLAND WARBLER (`rule.index === 3`, `avian`)
+ * GROUP D: 1 ARTICULATED 4-FOLD-WING AVIAN WOODLAND WARBLER (`rule.index === 3`)
  * ========================================================================== */
+
+const SONGBIRD_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 3.35,
+  sway: 0.052,
+  lateral: 0.008,
+  counter: 0.048,
+  wingLag: 0.42,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.34,
+  tailLag: 0.52,
+  crestLag: 0.26,
+  breathHz: 1.45,
+  breath: 0.003,
+  curiosity: 0.24,
+  idle: 'perch',
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
+});
+
+const SONGBIRD_EXTRA_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'attack_wing_gust',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const SONGBIRD_ALL_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  ...SONGBIRD_EXTRA_ACTIONS,
+]);
 
 function sealAvianJoint(g, ax, ay, az, matFn) {
   for (let dx = -1; dx <= 1; dx += 1) {
@@ -1140,14 +1277,17 @@ function sealAvianJoint(g, ax, ay, az, matFn) {
 }
 
 /**
- * 8. c3_eb_fauna_silver_crest_songbird (银冠林莺)
- * 16-bone articulated `avian` woodland songbird (`vs = 0.0075m`, special clip `fly`):
- * upright 3-plume silver-white crown crest, moss-emerald dorsal feathers, moon-cream breast,
- * double-jointed verdigris-and-silver outstretched wings, slender slate talons, and forked swallowtail.
+ * 8. c3_eb_fauna_silver_crest_songbird (银冠林莺, V3.2 W02 `P1 + D`)
+ * 20-bone articulated `avian` woodland warbler (`vs = 0.0075m`, `wings = [4, 4]`):
+ * 4-segment articulated wing chains (`shoulder -> inner -> wrist -> tip`) on both L & R,
+ * `footGap = 0.000m`, plus distinct songbird `motionProfile` & `availableActions` (`>= 10`).
  */
 function buildSilverCrestSongbirdV3(id, ctx = {}) {
   const vs = 0.0075;
-  const { bone, complete } = rig(id, vs, 'avian', ctx);
+  const { bone, complete } = rig(id, vs, 'avian', ctx, {
+    motionProfile: SONGBIRD_MOTION_PROFILE,
+    availableActions: SONGBIRD_EXTRA_ACTIONS,
+  });
 
   const dorsalEmerald = paint('feather', 0x388e68);
   const wingVerdigris = paint('feather', 0x269b8e);
@@ -1188,14 +1328,11 @@ function buildSilverCrestSongbirdV3(id, ctx = {}) {
     g.ellipsoid(x, y + 1, z + 2, 4.5, 4.2, 4.8, (u, v, w) =>
       v <= y && w >= z + 3 ? moonBreast(u, v, w) : dorsalEmerald(u, v, w)
     );
-    // Tapered upper song-beak (+Z)
     strand(g, [[x, y + 1, z + 6], [x, y, z + 12]], slateTalon, 1.5);
-    // Obsidian eyes + bright silver-white eye arcs
     for (const s of [-1, 1]) {
       g.ellipsoid(x + s * 4, y + 2, z + 3, 1.2, 1.3, 1.3, 0x18181b);
       g.set(x + s * 4, y + 3, z + 3, 0xffffff);
     }
-    // Signature 3-plume swept silver-white feather crown crest (`银羽高冠`)
     strand(g, [[x, y + 4, z + 3], [x, y + 10, z - 1], [x, y + 13, z - 5]], silverCrest, 1.6);
     for (const s of [-1, 1]) {
       strand(g, [[x + s, y + 4, z + 2], [x + s * 2, y + 9, z - 3]], orchidSpot, 1.1);
@@ -1210,30 +1347,58 @@ function buildSilverCrestSongbirdV3(id, ctx = {}) {
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const inOrigin = [s * 5, torsoOrigin[1] + 2, torsoOrigin[2] + 1];
-    const outOrigin = [s * 16, torsoOrigin[1] + 5, torsoOrigin[2] - 1];
+    const shoulderOrigin = [s * 5, torsoOrigin[1] + 2, torsoOrigin[2] + 1];
+    const innerOrigin = [s * 10, torsoOrigin[1] + 3, torsoOrigin[2]];
+    const wristOrigin = [s * 16, torsoOrigin[1] + 5, torsoOrigin[2] - 1];
+    const tipOrigin = [s * 22, torsoOrigin[1] + 6, torsoOrigin[2] - 3];
 
-    bone(`wing_${side}_inner`, 'torso', inOrigin, [30, 24, 30], [15, 10, 18], (g, x, y, z) => {
-      for (let i = 0; i <= 11; i += 1) {
-        const t = i / 11;
+    bone(`wing_${side}_shoulder`, 'torso', shoulderOrigin, [18, 16, 22], [9, 8, 13], (g, x, y, z) => {
+      for (let i = 0; i <= 5; i += 1) {
+        const t = i / 5;
         const wx = x + s * i;
-        const wy = y + Math.round(3 * t);
-        const wz = z - Math.round(2 * t);
-        const chord = Math.round(8 + t * 3);
-        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz + 1, i % 4 === 0 ? dorsalEmerald : wingVerdigris);
+        const wy = y + Math.round(1 * t);
+        const wz = z - Math.round(1 * t);
+        const chord = Math.round(7 + t * 2);
+        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz + 1, i % 2 === 0 ? dorsalEmerald : wingVerdigris);
       }
-      sealAvianJoint(g, x, y, z, wingVerdigris);
+      sealAvianJoint(g, x, y, z, dorsalEmerald);
+      sealAvianJoint(g, x + s * 5, y + 1, z - 1, wingVerdigris);
     });
 
-    bone(`wing_${side}_outer`, `wing_${side}_inner`, outOrigin, [32, 24, 32], [16, 10, 20], (g, x, y, z) => {
-      for (let i = 0; i <= 12; i += 1) {
-        const t = i / 12;
+    bone(`wing_${side}_inner`, `wing_${side}_shoulder`, innerOrigin, [20, 18, 24], [10, 8, 15], (g, x, y, z) => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
         const wx = x + s * i;
         const wy = y + Math.round(2 * t);
-        const wz = z - Math.round(4 * t);
-        const chord = Math.max(3, Math.round(11 * (1 - t * 0.62)));
-        const mat = i >= 8 ? wingSilverTip : wingVerdigris;
-        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz, mat);
+        const wz = z - Math.round(1 * t);
+        const chord = Math.round(9 + t * 2);
+        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz + 1, i % 3 === 0 ? dorsalEmerald : wingVerdigris);
+      }
+      sealAvianJoint(g, x, y, z, wingVerdigris);
+      sealAvianJoint(g, x + s * 6, y + 2, z - 1, wingVerdigris);
+    });
+
+    bone(`wing_${side}_wrist`, `wing_${side}_inner`, wristOrigin, [20, 18, 26], [10, 8, 16], (g, x, y, z) => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
+        const wx = x + s * i;
+        const wy = y + Math.round(1 * t);
+        const wz = z - Math.round(2 * t);
+        const chord = Math.max(5, Math.round(11 - t * 3));
+        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz, i >= 5 ? orchidSpot : wingVerdigris);
+      }
+      sealAvianJoint(g, x, y, z, wingVerdigris);
+      sealAvianJoint(g, x + s * 6, y + 1, z - 2, wingVerdigris);
+    });
+
+    bone(`wing_${side}_tip`, `wing_${side}_wrist`, tipOrigin, [20, 16, 22], [10, 8, 14], (g, x, y, z) => {
+      for (let i = 0; i <= 6; i += 1) {
+        const t = i / 6;
+        const wx = x + s * i;
+        const wy = y + Math.round(1 * t);
+        const wz = z - Math.round(2 * t);
+        const chord = Math.max(2, Math.round(8 * (1 - t * 0.7)));
+        g.box(wx, wy - 1, wz - chord, wx, wy, wz, i >= 2 ? wingSilverTip : wingVerdigris);
       }
       sealAvianJoint(g, x, y, z, wingVerdigris);
     });
@@ -1256,7 +1421,6 @@ function buildSilverCrestSongbirdV3(id, ctx = {}) {
     });
   }
 
-  // Forked emerald-and-silver swallowtail (`tail_0` + `tail_1`)
   const tail0Origin = [0, 15, -8];
   bone('tail_0', 'pelvis', tail0Origin, [24, 20, 26], [12, 10, 18], (g, x, y, z) => {
     for (let i = 0; i <= 9; i += 1) {
@@ -1268,7 +1432,6 @@ function buildSilverCrestSongbirdV3(id, ctx = {}) {
   });
 
   bone('tail_1', 'tail_0', [0, 18, -17], [26, 20, 28], [13, 10, 20], (g, x, y, z) => {
-    // Deeply forked twin swallowtail streamers edged in silver-white!
     for (let i = 0; i <= 12; i += 1) {
       const ty = y + Math.floor(i * 0.25);
       if (i <= 2) {
@@ -1291,119 +1454,101 @@ function buildSilverCrestSongbirdV3(id, ctx = {}) {
  * ========================================================================== */
 
 /**
- * 9. c3_eb_garment_silverleaf_evening_mantle (翠环银叶织月披肩长披风)
- * Moon-white to emerald-canopy gradient silk-brocade swallowtail evening mantle on elven tripod stand,
- * 7 organ-pipe pleats, embroidered silver leaf-vein spine, petal shoulder capelet & twin veinsilver leaf clasps.
+ * 9. c3_eb_garment_silverleaf_evening_mantle (翠环银叶织月披肩长披风, V3.2 W02 `LOD0 <= 24k, LOD1 <= 8k`)
+ * Layered moon-silver to emerald-satin swallowtail evening mantle on elven tripod atelier stand,
+ * 3 graceful organ pleats, petal shoulder capelet, upturned collar & twin veinsilver leaf clasps.
  */
 function buildSilverleafEveningMantleV3(id, ctx) {
-  const g = grid(74, 128, 42, 0.0082);
-  const heartwood = paint('timber', 0x563922);
-  const canopyDeep = paint('silk', 0x1b4d3a);
-  const emeraldSatin = paint('silk', 0x2d7a5b);
-  const verdigrisGlow = paint('silk', 0x3ea88a);
-  const moonSilverSilk = paint('silk', 0xe2ece8);
-  const orchidLining = paint('silk', 0xd8c4f8);
-  const veinsilver = paint('metal', 0xd6e2f0);
+  const g = grid(54, 104, 28, 0.0098);
+  const heartwood = satinBandPaint(0x563922, 6, 10, 6);
+  const canopyDeep = satinBandPaint(0x1b4d3a, 6, 10, 6);
+  const emeraldSatin = satinBandPaint(0x2d7a5b, 6, 10, 6);
+  const verdigrisGlow = satinBandPaint(0x3ea88a, 6, 10, 6);
+  const moonSilverSilk = satinBandPaint(0xe2ece8, 6, 10, 6);
+  const orchidLining = satinBandPaint(0xd8c4f8, 6, 10, 6);
+  const veinsilver = satinBandPaint(0xd6e2f0, 5, 8, 5);
 
-  const cx = 37;
-  const cz = 24;
+  const cx = 27;
+  const cz = 15;
 
-  // Turned heartwood & veinsilver elven atelier tripod stand (y = 0..123)
-  for (let k = 0; k < 4; k += 1) {
-    const a = (k * Math.PI) / 2 + Math.PI / 4;
-    const fx = Math.round(cx + Math.cos(a) * 15);
-    const fz = Math.round(cz + Math.sin(a) * 12);
-    g.box(fx - 2, 0, fz - 2, fx + 2, 2, fz + 2, veinsilver, MAT_METAL);
-    strand(g, [[fx, 2, fz], [Math.round((cx + fx) * 0.5), 7, Math.round((cz + fz) * 0.5)], [cx, 13, cz]], heartwood, 2.0);
-  }
-  lathe(g, cx, cz, [[0, 5], [5, 4.2], [14, 3.0], [116, 2.3], [121, 3.8], [124, 1.5]], heartwood);
-  lathe(g, cx, cz, [[14, 3.6], [16, 3.6]], veinsilver, MAT_METAL);
-  lathe(g, cx, cz, [[119, 3.2], [123, 3.8], [125, 1.4]], veinsilver, MAT_METAL);
-  for (let dx = -18; dx <= 18; dx += 1) {
-    g.ellipsoid(cx + dx, 104 - Math.round((dx * dx) / 90), cz, 2.2, 2.4, 2.8, heartwood);
-  }
+  // Cross-footed carved heartwood & veinsilver atelier stand (y = 0..98, Z span >= 16)
+  g.box(cx - 11, 0, cz - 2, cx + 11, 2, cz + 2, heartwood);
+  g.box(cx - 2, 0, cz - 8, cx + 2, 2, cz + 8, heartwood);
+  g.box(cx - 4, 2, cz - 4, cx + 4, 5, cz + 4, veinsilver, MAT_METAL);
+  g.box(cx - 2, 5, cz - 2, cx + 2, 95, cz + 2, heartwood);
+  g.box(cx - 3, 94, cz - 3, cx + 3, 98, cz + 3, veinsilver, MAT_METAL);
+  g.box(cx - 15, 82, cz - 1, cx + 15, 85, cz + 1, heartwood);
 
-  // Swallowtail gradient evening mantle (`drape`, y = 13..105): moon-silver hem rising into emerald satin
-  const swallowHemFn = (u) => Math.round(Math.max(0, 1 - Math.abs(u) * 2.4) * 11);
+  // Tailored 5-panel box-pleated swallowtail evening mantle (drape, y = 10..84)
+  const swallowLift = (u) => (Math.abs(u) < 0.24 ? 8 : Math.abs(u) < 0.56 ? 4 : 0);
 
   drape(
     g,
-    50,
-    80,
+    32,
+    56,
     (iu, iv) => {
-      const u = (iu / 50) * 2 - 1;
-      const v = iv / 80;
-      const halfW = 17 + 12 * Math.pow(v, 0.86);
-      const yHem = 15 + swallowHemFn(u);
-      const py = clampIdx(105 - (105 - yHem) * v, 4, 124);
-      const wrap = Math.pow(Math.abs(u), 1.6) * 6.0 * (1 - 0.5 * v);
-      const pleat = Math.cos(u * Math.PI * 7) * (0.7 + 2.2 * v);
-      const pz = clampIdx(cz - 2 + wrap - 10.5 * Math.pow(v, 1.15) + pleat, 3, 38);
-      return [clampIdx(cx + u * halfW, 3, 70), py, pz];
+      const u = (iu / 32) * 2 - 1;
+      const v = iv / 56;
+      const flare = v < 0.35 ? 0 : v < 0.7 ? 2 : 4;
+      const halfW = 14 + flare;
+      const yHem = 10 + swallowLift(u);
+      const py = clampIdx(84 - Math.round((84 - yHem) * v), 3, 98);
+      const absU = Math.abs(u);
+      const pleatZ = absU < 0.20 ? -1 : absU < 0.52 ? 0 : absU < 0.80 ? 1 : 3;
+      const cascadeZ = v < 0.34 ? 0 : v < 0.68 ? -2 : -4;
+      const pz = clampIdx(cz - 1 + pleatZ + cascadeZ, 4, 24);
+      return [clampIdx(cx + Math.round(u * halfW), 3, 50), py, pz];
     },
     (x, y, z) => {
-      const uEst = (x - cx) / 26.5;
-      const localHem = 15 + swallowHemFn(uEst);
+      const uEst = (x - cx) / 18;
+      const localHem = 10 + swallowLift(uEst);
       const dx = Math.abs(x - cx);
-      const onSpine = dx <= 1 || (dx <= 10 && (dx + y) % 11 === 0 && y > 32 && y < 92);
-      if (y <= localHem + 4 || Math.abs(uEst) >= 0.90 || onSpine) return moonSilverSilk(x, y, z);
-      if (y <= 34) return verdigrisGlow(x, y, z);
-      if (y >= 84) return canopyDeep(x, y, z);
+      if (y <= localHem + 3 || Math.abs(uEst) >= 0.88 || dx <= 1) return moonSilverSilk(x, y, z);
+      if (y <= 26) return verdigrisGlow(x, y, z);
+      if (y >= 68) return canopyDeep(x, y, z);
       return emeraldSatin(x, y, z);
     },
     MAT_SOLID
   );
-  weldLatestDrape(g, 50, 80, [0, 0, 1], orchidLining, MAT_SOLID);
+  weldLatestDrape(g, 32, 56, null, orchidLining, MAT_SOLID);
 
-  // Scalloped dark-canopy leaf-petal shoulder capelet (`drape`, y = 80..106) & upturned leaf collar
+  // Scalloped dark-canopy leaf-petal shoulder capelet (drape, y = 66..85)
   drape(
     g,
-    42,
-    24,
+    26,
+    16,
     (iu, iv) => {
-      const u = (iu / 42) * 2 - 1;
-      const v = iv / 24;
-      const petal = Math.round(Math.abs(Math.sin(u * Math.PI * 4)) * 4);
-      const halfW = 18 + 5.5 * v;
-      const wrap = Math.pow(Math.abs(u), 1.5) * 6.8;
+      const u = (iu / 26) * 2 - 1;
+      const v = iv / 16;
+      const absU = Math.abs(u);
+      const petal = absU < 0.3 ? 3 : absU < 0.68 ? 0 : 2;
+      const halfW = 15 + (v > 0.5 ? 2 : 0);
+      const wrapZ = absU < 0.45 ? -1 : absU < 0.78 ? 1 : 3;
+      const stepZ = v < 0.5 ? 0 : -1;
       return [
-        clampIdx(cx + u * halfW, 3, 70),
-        clampIdx(106 - (24 - petal) * v, 60, 118),
-        clampIdx(cz - 3 + wrap - 5.2 * v + Math.cos(u * Math.PI * 8) * 1.3, 3, 38),
+        clampIdx(cx + Math.round(u * halfW), 3, 50),
+        clampIdx(85 - Math.round((18 - petal) * v), 50, 96),
+        clampIdx(cz - 2 + wrapZ + stepZ, 4, 24),
       ];
     },
-    (x, y, z) => (y <= 84 ? moonSilverSilk(x, y, z) : canopyDeep(x, y, z)),
+    (x, y, z) => (y <= 70 ? orchidLining(x, y, z) : canopyDeep(x, y, z)),
     MAT_SOLID
   );
-  weldLatestDrape(g, 42, 24, [0, 0, 1], emeraldSatin, MAT_SOLID);
+  weldLatestDrape(g, 26, 16, null, emeraldSatin, MAT_SOLID);
 
-  for (let deg = -162; deg <= 162; deg += 4) {
-    const distFromFront = Math.abs((((deg - 90 + 540) % 360) - 180));
-    if (distFromFront < 25) continue;
-    const rad = (deg * Math.PI) / 180;
-    for (let h = 0; h <= 9; h += 1) {
-      const px = Math.round(cx + Math.cos(rad) * (7.8 + h * 0.24));
-      const pz = Math.round(cz + Math.sin(rad) * (6.2 + h * 0.18));
-      g.box(px, 106 + h, pz, px + 1, 106 + h, pz + 1, h >= 8 ? moonSilverSilk : emeraldSatin);
-    }
-  }
-
-  // Twin faceted veinsilver leaf shoulder brooches, glowing dewdrop gems & draped silver chest chain
+  // Upturned elven leaf collar & twin faceted veinsilver shoulder brooches with glowing emerald gems
+  g.box(cx - 7, 84, cz - 4, cx + 7, 91, cz - 3, emeraldSatin);
+  g.box(cx - 7, 84, cz - 4, cx - 5, 90, cz + 2, emeraldSatin);
+  g.box(cx + 5, 84, cz - 4, cx + 7, 90, cz + 2, emeraldSatin);
   for (const sx of [-1, 1]) {
-    strand(g, [[cx + sx * 13, 106, cz + 2], [cx + sx * 8, 99, cz + 7]], canopyDeep, 2.0, MAT_SOLID);
-    g.ellipsoid(cx + sx * 8, 100, cz + 8, 2.8, 3.4, 1.8, veinsilver, MAT_METAL);
-    g.set(cx + sx * 8, 100, cz + 10, 0x86f7d8, MAT_GLOW);
+    g.box(cx + sx * 6 - 1, 79, cz + 1, cx + sx * 6 + 1, 84, cz + 4, veinsilver, MAT_METAL);
+    g.set(cx + sx * 6, 81, cz + 5, 0x86f7d8, MAT_GLOW);
   }
-  strand(g, [[cx - 8, 100, cz + 8], [cx, 94, cz + 9], [cx + 8, 100, cz + 8]], veinsilver, 1.0, MAT_METAL);
+  g.box(cx - 5, 78, cz + 3, cx + 5, 79, cz + 4, veinsilver, MAT_METAL);
 
   return finalizeGroundedHandle(id, g, ctx);
 }
 
-/**
- * 10. c3_eb_garment_antler_blossom_diadem (灵鹿花枝秘银额饰冠, `Y >= 58` -> ~74 cells!)
- * Veinsilver spirit-fawn branching antler & blooming moon-orchid diadem with emerald forehead dewdrop
- * and hanging emerald-gemmed silver temple tassel chains on fluorite sanctuary display cushion.
- */
 function buildAntlerBlossomDiademV3(id, ctx) {
   const g = grid(62, 78, 48, 0.0052);
   const fluoriteStone = paint('ashlar', 0xd8e2ec);
@@ -1418,7 +1563,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
   const cx = 31;
   const cz = 24;
 
-  // Tiered moon-white fluorite & heartwood sanctuary head-pedestal + domed violet-silk cushion (y = 0..40)
   stampBevelPlinth(g, cx - 17, 0, cz - 14, cx + 17, 4, cz + 14, 3, fluoriteStone);
   stampBevelPlinth(g, cx - 13, 4, cz - 11, cx + 13, 7, cz + 11, 2, heartwood);
   lathe(g, cx, cz, [[7, 8], [11, 4.2], [21, 3.6], [26, 8.5], [29, 12.5]], fluoriteStone);
@@ -1429,7 +1573,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
     g.ellipsoid(cx, y, cz, r, 0.9, r * 0.92, violetCushion);
   }
 
-  // Rear cascading moon-orchid silk nape ribbons (`drape`, y = 10..37)
   for (const side of [-1, 1]) {
     drape(
       g,
@@ -1449,7 +1592,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
     weldLatestDrape(g, 5, 27, [0, 0, 1], violetCushion, MAT_SOLID);
   }
 
-  // Chased openwork veinsilver vine circlet band resting on cushion (`y = 37..42`) + V-shaped forehead emerald crest
   for (let deg = 0; deg < 360; deg += 3) {
     const rad = (deg * Math.PI) / 180;
     const browDip = Math.sin(rad) > 0.5 ? -Math.round((Math.sin(rad) - 0.5) * 4) : 0;
@@ -1458,13 +1600,10 @@ function buildAntlerBlossomDiademV3(id, ctx) {
     const pz = Math.round(cz + Math.sin(rad) * 12.4);
     g.box(px, 38 + browDip + wave, pz, px + 1, 40 + browDip + wave, pz + 1, veinsilver, MAT_METAL);
   }
-  // Forehead V-filigree & radiant emerald dewdrop centerpiece (+Z front)
   strand(g, [[cx - 5, 40, cz + 12], [cx, 46, cz + 13], [cx + 5, 40, cz + 12]], veinsilver, 1.4, MAT_METAL);
   g.ellipsoid(cx, 42, cz + 14, 2.4, 3.2, 1.8, dewEmerald, MAT_GLOW);
 
-  // Twin branching silver spirit-fawn antlers (`白银幼鹿枝角`, rising to y = 74!) + blooming pink-white woodland flowers & temple gem tassels
   for (const s of [-1, 1]) {
-    // Main antler beam arcing gracefully upward & slightly outward/back
     strand(
       g,
       [
@@ -1477,7 +1616,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
       1.6,
       MAT_METAL
     );
-    // Forward brow tine
     strand(
       g,
       [
@@ -1488,7 +1626,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
       1.2,
       MAT_METAL
     );
-    // Upper crown fork tine
     strand(
       g,
       [
@@ -1500,7 +1637,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
       MAT_METAL
     );
 
-    // Blooming pink-white & moon-orchid woodland blossoms nestled along antler forks
     for (const [bx, by, bz, bCol] of [
       [cx + s * 13, 44, cz + 5, blossomPink],
       [cx + s * 17, 54, cz + 4, orchidPale],
@@ -1521,7 +1657,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
       g.set(bx, by, bz + 2, dewEmerald(bx, by, bz), MAT_GLOW);
     }
 
-    // Hanging silver temple tassel chain with glowing emerald drop (`垂坠绿宝石流苏链`, y = 19..39) welded into plinth cushion
     strand(
       g,
       [
@@ -1540,11 +1675,6 @@ function buildAntlerBlossomDiademV3(id, ctx) {
   return finalizeGroundedHandle(id, g, ctx);
 }
 
-/**
- * 11. c3_eb_wep_moonbeam_twin_leafblade (月影叶脉精锻双曲细剑 — 100% single-connected crossed twin sabres!)
- * Matched pair of curved willow-leaf elven sabre-rapiers with glowing moonbeam-cyan leaf-vein fullers
- * and vine-wrapped knuckle-bow hilts, locked in an X-cross inside a carved heartwood & silver-vine dual clasp rack.
- */
 function buildMoonbeamTwinLeafbladeV3(id, ctx) {
   const g = grid(76, 138, 30, 0.0075);
   const heartwood = paint('timber', 0x563922);
@@ -1561,10 +1691,8 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
   const cx = 38;
   const cz = 15;
 
-  // Carved fluorite & living-heartwood elven armory plinth + central silver-vine crossed dual clasp stand (y = 0..64)
   stampBevelPlinth(g, cx - 22, 0, cz - 9, cx + 22, 5, cz + 9, 3, fluoriteBase);
   stampBevelPlinth(g, cx - 17, 5, cz - 7, cx + 17, 9, cz + 7, 2, darkWood);
-  // Twin curved heartwood cradle arms rising from plinth to the central silver-vine crossing clasp (y = 9..64)
   for (const s of [-1, 1]) {
     strand(
       g,
@@ -1579,12 +1707,10 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
       MAT_SOLID
     );
   }
-  // Central chased veinsilver & living-vine dual-blade crossing clasp (`藤雕交叉双鞘扣架`, y = 55..65)
   g.ellipsoid(cx, 60, cz, 5.5, 5.5, 4.8, vineWrap);
   g.box(cx - 5, 57, cz - 5, cx + 5, 63, cz + 5, bladeSilver, MAT_METAL);
   g.ellipsoid(cx, 60, cz + 5, 2.2, 2.6, 1.4, emeraldGem, MAT_GLOW);
 
-  // Draped elven sword-knot silk ribbons hanging from central clasp down onto plinth (`drape`, y = 10..57)
   for (const s of [-1, 1]) {
     drape(
       g,
@@ -1604,16 +1730,11 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
     weldLatestDrape(g, 4, 46, [0, 0, -1], vineWrap, MAT_SOLID);
   }
 
-  // Sculpt both crossed willow-leaf curved sabre-rapiers (`s = -1`: bottom-left hilt -> top-right tip; `s = 1`: bottom-right hilt -> top-left tip)
-  // Placed at slightly offset Z planes (`cz - 2` and `cz + 2`) both welded through the central clasp (`cz - 5..cz + 5`)!
   for (const s of [-1, 1]) {
     const bz = cz + s * 2;
-
-    // Pommel (t = 0 at y = 12, x = cx + s * 21, welded via lower cradle pad to plinth!) -> Crossguard (t = 0.20 at y = 36) -> Tip (t = 1.0 at y = 134)
     g.box(cx + s * 21 - 3, 9, bz - 2, cx + s * 21 + 3, 13, bz + 2, heartwood);
     g.ellipsoid(cx + s * 21, 13, bz, 2.4, 2.6, 2.2, emeraldGem, MAT_GLOW);
 
-    // Vine-wrapped curved heartwood grip (steps 0..22)
     const hiltPts = [];
     for (let k = 0; k <= 12; k += 1) {
       const u = k / 12;
@@ -1625,7 +1746,6 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
     }
     strand(g, hiltPts, (x, y, z) => (y % 4 === 0 ? vineWrap(x, y, z) : heartwood(x, y, z)), 1.8, MAT_SOLID);
 
-    // Swept leaf-arch crossguard & knuckle-bow around grip
     const gx = cx + s * 13;
     const gy = 36;
     strand(
@@ -1643,14 +1763,11 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
     );
     g.ellipsoid(gx, gy, bz, 2.6, 2.2, 2.2, bladeSilver, MAT_METAL);
 
-    // Forged willow-leaf curved sabre blade (98 steps from guard `(gx, 37)` through `(cx, 60)` up to curved leaf-tip `(cx - s * 27, 135)`)
     for (let step = 0; step <= 98; step += 1) {
       const u = step / 98;
-      // Graceful elven willow-leaf S/C sabre curve
       const curveOffset = Math.sin(u * Math.PI) * 4.2 * (-s);
       const bxCenter = gx - s * u * 40 + curveOffset;
       const by = 37 + Math.round(u * 98);
-      // Leaf-blade profile: narrow at ricasso, swells subtly at upper third (`u ~ 0.62`), then tapers to needle tip!
       const leafHalfW =
         u > 0.96
           ? 0.6
@@ -1677,12 +1794,6 @@ function buildMoonbeamTwinLeafbladeV3(id, ctx) {
   return finalizeGroundedHandle(id, g, ctx);
 }
 
-/**
- * 12. c3_eb_inst_elderwood_pan_flute (千年接骨木银箍林间排箫, `Y >= 60` -> ~76 cells!)
- * 12 graduated hollow-bored millennial elderwood reed pipes arranged in a curved forest-bard crescent,
- * bound by twin chased veinsilver leaf-vine cross-straps on a carved moonstone & heartwood display stand
- * with cascading emerald-and-silver silk tassel ribbons.
- */
 function buildElderwoodPanFluteV3(id, ctx) {
   const g = grid(66, 78, 42, 0.0052);
   const elderwoodLight = paint('timber', 0xa67a4e);
@@ -1694,23 +1805,17 @@ function buildElderwoodPanFluteV3(id, ctx) {
   const orchidSilk = paint('silk', 0xd8b4fe);
   const veinsilver = paint('metal', 0xd8e4f2);
 
-  const cx = 33;
   const cz = 21;
 
-  // Carved moonstone & living-heartwood bardic presentation stand cradling the pan flute (y = 0..24)
   stampBevelPlinth(g, 8, 0, 8, 58, 4, 34, 3, fluoriteStone);
   stampBevelPlinth(g, 12, 4, 11, 54, 7, 31, 2, darkHeartwood);
-  // Twin curved heartwood cradle uprights supporting the lower bass & treble binding bands
   strand(g, [[18, 7, cz], [16, 18, cz], [16, 36, cz]], darkHeartwood, 2.2, MAT_SOLID);
   strand(g, [[48, 7, cz], [50, 24, cz], [49, 44, cz]], darkHeartwood, 2.2, MAT_SOLID);
 
-  // 12 Graduated hollow-bored millennial elderwood reed pipes (`高低十二管接骨木排箫`, i = 0..11)
   for (let i = 0; i < 12; i += 1) {
     const u = i / 11;
     const px = 13 + i * 3.6;
-    // Ergonomic bardic crescent curve in Z
     const pz = cz - 2 + Math.sin(u * Math.PI) * 3.8;
-    // Bass pipe (i=0) descends to y = 14; treble pipe (i=11) steps up gracefully to y = 41; top mouthpieces rise from 71..74!
     const yBottom = 14 + Math.round(Math.pow(u, 0.9) * 27);
     const yTop = 74 - Math.round(u * 3);
     const pipeR = 2.35 - u * 0.35;
@@ -1723,7 +1828,6 @@ function buildElderwoodPanFluteV3(id, ctx) {
         for (let dx = -3; dx <= 3; dx += 1) {
           const d = Math.hypot(dx, dz);
           if (d > pipeR) continue;
-          // Hollow acoustic bore open at top 10 cells so top-down views clearly read 12 open reed bores!
           if (!isBottomPlug && y >= yTop - 10 && d < pipeR - 1.05) continue;
           const col = isBottomPlug ? darkHeartwood : isTopLip ? elderwoodLight : pipeMat;
           g.set(Math.round(px + dx), y, Math.round(pz + dz), col(Math.round(px + dx), y, Math.round(pz + dz)));
@@ -1732,7 +1836,6 @@ function buildElderwoodPanFluteV3(id, ctx) {
     }
   }
 
-  // Twin chased veinsilver leaf-filigree & verdigris-cord binding cross-straps wrapping all 12 pipes!
   for (const [bandY, halfH, isUpper] of [
     [54, 2, true],
     [39, 1, false],
@@ -1747,7 +1850,6 @@ function buildElderwoodPanFluteV3(id, ctx) {
     }
   }
 
-  // Cascading emerald-and-orchid silk tassel streamers hanging from treble silver lug onto stand (`drape`, y = 8..55)
   drape(
     g,
     5,
@@ -1769,8 +1871,64 @@ function buildElderwoodPanFluteV3(id, ctx) {
 }
 
 /* ============================================================================
- * V3 SPEC REGISTRY & UPGRADE ADAPTER (12/12 FULL-PACK COMPLETION)
+ * V3.2 SOCKET MATRIX, FURNISHING & UPGRADE ADAPTER (12/12 FULL-PACK COMPLETION)
  * ========================================================================== */
+
+function composeColumnMajorMatrix(pos, quat, scale = { x: 1, y: 1, z: 1 }) {
+  const { x, y, z, w } = quat;
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = w * z2;
+  const sx = scale.x ?? 1;
+  const sy = scale.y ?? 1;
+  const sz = scale.z ?? 1;
+  return Object.freeze([
+    round4((1 - (yy + zz)) * sx),
+    round4((xy + wz) * sx),
+    round4((xz - wy) * sx),
+    0,
+    round4((xy - wz) * sy),
+    round4((1 - (xx + zz)) * sy),
+    round4((yz + wx) * sy),
+    0,
+    round4((xz + wy) * sz),
+    round4((yz - wx) * sz),
+    round4((1 - (xx + yy)) * sz),
+    0,
+    round4(pos.x),
+    round4(pos.y),
+    round4(pos.z),
+    1,
+  ]);
+}
+
+function enrichGripSocket(sock) {
+  if (!sock) return null;
+  const q = sock.rotation || { x: 0, y: 0, z: 0, w: 1 };
+  const n = Math.hypot(q.x, q.y, q.z, q.w) || 1;
+  const unitQuat = Object.freeze({
+    x: +(q.x / n).toFixed(6),
+    y: +(q.y / n).toFixed(6),
+    z: +(q.z / n).toFixed(6),
+    w: +(q.w / n).toFixed(6),
+  });
+  const scale = sock.scale || Object.freeze({ x: 1, y: 1, z: 1 });
+  return Object.freeze({
+    ...sock,
+    rotation: unitQuat,
+    scale,
+    localMatrix: composeColumnMajorMatrix(sock.position, unitQuat, scale),
+  });
+}
 
 function makeGroundedBounds(span, vs) {
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
@@ -1821,28 +1979,75 @@ export const EMERALD_BOUGH_V3_SPECS = Object.freeze({
     build: buildHeartwoodMoonwellPavilionV3,
     vs: BLD_VS,
     isBuilding: true,
+    v32Procedural: true,
     span: [206, 193, 166],
+    origin: [0, 0],
+    plan: [18, 164, 20, 136],
+    grade: 40,
+    treads: 17,
+    plate: 140,
+    roomKinds: ['moonwell_brocade_sanctum', 'starlight_loom_gallery'],
+    fixedVox0: [[104, 57, 126, 79]],
+    fixedVox1: [],
+    windowPlacements: [
+      { axis: 'z', u: 49, wall: 136, side: 1, floorId: 0 },
+      { axis: 'z', u: 133, wall: 136, side: 1, floorId: 0 },
+      { axis: 'z', u: 53, wall: 136, side: 1, floorId: 1 },
+      { axis: 'z', u: 129, wall: 136, side: 1, floorId: 1 },
+      { axis: 'z', u: 55, wall: 20, side: -1, floorId: 0 },
+      { axis: 'x', u: 78, wall: 18, side: -1, floorId: 1 },
+    ],
+    clothSpecs: [
+      { vox: [70, 66, 152.8], size: [0.64, 1.92], tint: 0xc084fc, pin: 'top', amplitude: 0.055 },
+      { vox: [112, 66, 152.8], size: [0.64, 1.92], tint: 0x2a9d8f, pin: 'top', amplitude: 0.055 },
+      { vox: [184, 98, 66.8], size: [0.76, 2.04], tint: 0xd8b4fe, pin: 'top', amplitude: 0.06 },
+    ],
   },
   c3_eb_bld_canopy_herb_tea_house: {
     build: buildCanopyHerbTeaHouseV3,
     vs: BLD_VS,
     isBuilding: true,
+    v32Procedural: true,
     span: [232, 171, 186],
+    origin: [0, 0],
+    plan: [20, 176, 18, 136],
+    grade: 40,
+    treads: 17,
+    plate: 138,
+    roomKinds: ['herb_tea_brewing_hall', 'canopy_tasting_loft'],
+    fixedVox0: [[84, 23, 108, 33]],
+    fixedVox1: [[90, 23, 102, 33]],
+    windowPlacements: [
+      { axis: 'z', u: 52, wall: 136, side: 1, floorId: 0 },
+      { axis: 'z', u: 144, wall: 136, side: 1, floorId: 0 },
+      { axis: 'z', u: 56, wall: 136, side: 1, floorId: 1 },
+      { axis: 'z', u: 140, wall: 136, side: 1, floorId: 1 },
+      { axis: 'z', u: 140, wall: 18, side: -1, floorId: 0 },
+      { axis: 'x', u: 76, wall: 20, side: -1, floorId: 1 },
+    ],
   },
   c3_eb_furn_vine_inlaid_silk_display_rack: {
     build: buildVineInlaidSilkDisplayRackV3,
     vs: 0.016,
     span: [82, 118, 38],
+    supportSurface: {
+      surfaceTopY: 0.24,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.144, z: 0.08, hx: 0.08, hz: 0.064 }),
+        Object.freeze({ x: 0.4, z: 0.08, hx: 0.08, hz: 0.064 }),
+      ]),
+    },
   },
   c3_eb_furn_moonstone_lotus_hanging_lamp: {
     build: buildMoonstoneLotusHangingLampV3,
     vs: 0.015,
     span: [39, 104, 53],
+    recalibrateApproachZ: { approachZ: 0.76, contactZ: 0.46, exitZ: 1.01 },
   },
   c3_eb_garment_silverleaf_evening_mantle: {
     build: buildSilverleafEveningMantleV3,
-    vs: 0.0082,
-    span: [59, 126, 26],
+    vs: 0.0098,
+    span: [37, 99, 17],
   },
   c3_eb_garment_antler_blossom_diadem: {
     build: buildAntlerBlossomDiademV3,
@@ -1853,11 +2058,13 @@ export const EMERALD_BOUGH_V3_SPECS = Object.freeze({
     build: buildMoonbeamTwinLeafbladeV3,
     vs: 0.0075,
     span: [53, 130, 19],
+    v32GripSockets: true,
   },
   c3_eb_inst_elderwood_pan_flute: {
     build: buildElderwoodPanFluteV3,
     vs: 0.0052,
     span: [53, 75, 27],
+    v32GripSockets: true,
   },
   c3_eb_dish_chanterelle_blossom_clear_broth: {
     build: buildChanterelleBlossomBrothV3,
@@ -1878,6 +2085,7 @@ export const EMERALD_BOUGH_V3_SPECS = Object.freeze({
     build: buildSilverCrestSongbirdV3,
     vs: 0.0075,
     span: [57, 39, 56],
+    v32SongbirdMotion: true,
   },
 });
 
@@ -1928,20 +2136,66 @@ export function upgradeEmeraldBoughEntry(entry) {
     });
   }
 
+  let interactionSockets = entry.interactionSockets;
+  if (spec.recalibrateApproachZ && Array.isArray(interactionSockets)) {
+    const { approachZ, contactZ, exitZ } = spec.recalibrateApproachZ;
+    interactionSockets = Object.freeze(
+      interactionSockets.map((s) =>
+        Object.freeze({
+          ...s,
+          approachLocal: Object.freeze({
+            ...s.approachLocal,
+            position: Object.freeze({ x: 0, y: 0, z: approachZ }),
+          }),
+          contactLocal: Object.freeze({
+            ...s.contactLocal,
+            position: Object.freeze({ x: 0, y: 0, z: contactZ }),
+          }),
+          exitLocal: Object.freeze({
+            ...s.exitLocal,
+            position: Object.freeze({ x: 0, y: 0, z: exitZ }),
+          }),
+        })
+      )
+    );
+  }
+
   const furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.recalibrateApproachZ && interactionSockets ? { interactionSockets } : {}),
+        ...(spec.supportSurface
+          ? {
+              supportsClutter: true,
+              surfaceTopY: spec.supportSurface.surfaceTopY,
+              supportRects: spec.supportSurface.supportRects,
+            }
+          : {}),
       })
     : undefined;
 
-  const attachmentProfile = entry.attachmentProfile
+  let attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
       })
     : undefined;
+
+  let gripSockets = undefined;
+  if (spec.v32GripSockets && attachmentProfile) {
+    const primaryGrip = enrichGripSocket(attachmentProfile.primaryGrip);
+    const secondaryGrip = enrichGripSocket(attachmentProfile.secondaryGrip);
+    const stowGrip = enrichGripSocket(attachmentProfile.stowGrip);
+    attachmentProfile = Object.freeze({
+      ...attachmentProfile,
+      ...(primaryGrip ? { primaryGrip } : {}),
+      ...(secondaryGrip ? { secondaryGrip } : {}),
+      ...(stowGrip ? { stowGrip } : {}),
+    });
+    gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip].filter(Boolean));
+  }
 
   const creatureMeta = entry.creatureMeta
     ? Object.freeze({
@@ -1956,6 +2210,19 @@ export function upgradeEmeraldBoughEntry(entry) {
     voxelSizeMeters: spec.vs,
   });
 
+  const v32Extras = {};
+  if (spec.v32Procedural) {
+    v32Extras.interiorMode = 'procedural';
+    v32Extras.shellSpec = buildEmeraldBuildingShellSpec(spec);
+  }
+  if (spec.clothSpecs?.length) {
+    v32Extras.clothParts = buildEmeraldBuildingClothParts(spec);
+  }
+  if (spec.v32SongbirdMotion) {
+    v32Extras.motionProfile = SONGBIRD_MOTION_PROFILE;
+    v32Extras.availableActions = SONGBIRD_ALL_ACTIONS;
+  }
+
   return Object.freeze({
     ...entry,
     craftTier: MASTER,
@@ -1963,10 +2230,13 @@ export function upgradeEmeraldBoughEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...(interactionSockets ? { interactionSockets } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
+    ...v32Extras,
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

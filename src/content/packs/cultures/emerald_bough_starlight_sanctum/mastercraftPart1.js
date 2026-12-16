@@ -372,336 +372,498 @@ function createQuadrupedRig(id, vs, ctx = {}) {
 }
 
 /* ============================================================================
- * GROUP A: 2 STARLIGHT SANCTUM BUILDINGS (`atelier` -2.4m & `boutique` -2.2m)
+ * GROUP A: 2 STARLIGHT SANCTUM V3.2 PROCEDURAL BUILDINGS (atelier -2.4m & boutique -2.2m)
  * ========================================================================== */
 
-/**
- * 1. c4_eb_bld_silverloom_brocade_atelier (月光银梭双曲飞檐织锦工坊阁, 200 x 200 x 160, vs = 0.06m)
- * ID contains `atelier` -> Mandatory two-story enterable `house()` with `-2.40m` submerged moonstone-root
- * plinth, curved verdigris scale-tile roof, front starlight silk-dyeing cloister porch, Northeast octagonal
- * Silverloom Silk-Belfry Spire, 1F dye font & loom hall, and 2F jacquard master atelier.
- */
-function buildSilverloomBrocadeAtelierV3(id, ctx) {
-  const W = 194;
-  const H = 200;
-  const D = 158;
-  const a = 20;
-  const b = 155; // inner 126 * 0.06 = 7.56m >= 7.5m
-  const c = 20;
-  const d = 130; // inner 101 * 0.06 = 6.06m >= 6.0m
-  const mid = Math.floor((a + b) / 2); // 89
-  const grade = 40;
-  const treads = 17;
-  const floor = grade - 1 + treads * 3; // 90 (3.06m)
-  const plate = 140; // (140 - 90 - 1) * 0.06 = 2.94m >= 2.6m
+const SANCTUM_BURIED_CORE = 0x54625c;
 
-  const g = grid(W, H, D, ATELIER_VS);
-  const fluoriteLower = dressedFluorite(0xdce4ee, 0xf1f5f9);
-  const fluoriteUpper = dressedFluorite(0xe7eef6, 0xf8fafc);
-  const moonQuoin = ashlarCourse(0xa2b1c4);
-  const heartwood = heartwoodTimber(0x5a3e27);
-  const warmPlank = heartwoodTimber(0x825d3d);
-  const verdigrisRoof = leafScaleRoof(0x1e7a6e, 0x35a898);
-  const canopyVine = paint('thatch', 0x2f7a55);
-  const lilacSilk = paint('silk', 0xc084fc);
-  const silverSilk = paint('silk', 0xe2e8f0);
-  const veinsilver = chasedVeinsilver(0xcbd8e8);
-  const starBlue = paint('glaze', 0x7dd3fc);
+function round4(n) {
+  return Math.round(Number(n) * 10000) / 10000;
+}
 
-  // 1. Submerged -2.40m moonstone & twisting heartwood root plinth + ground slab at y = 39
-  sculptSanctumRootFoundation(g, {
-    x0: 6,
-    x1: W - 4,
-    z0: 4,
-    z1: D - 4,
-    topY: 39,
-    stoneLo: 0x76879c,
-    stoneHi: 0x9aa9bd,
-    mossHex: 0x3b825d,
-    rootHex: 0x4c3320,
-  });
-  g.box(a, 36, c, b, 39, d + 16, warmPlank);
+function stampSanctumDeepPlinth(g, x0, z0, x1, z1, topY, plinthMat, tileMat) {
+  g.box(x0, 0, z0, x1, 0, z1, tileMat);
+  g.box(x0, 1, z0, x1, topY - 1, z1, plinthMat);
+  if (x1 - x0 >= 8 && z1 - z0 >= 8 && topY >= 8) {
+    g.box(x0 + 3, 1, z0 + 3, x1 - 3, topY - 2, z1 - 3, SANCTUM_BURIED_CORE);
+  }
+  g.box(x0, topY, z0, x1, topY, z1, tileMat);
+}
 
-  // 2. 5-cell thick moonstone walls with living-heartwood pilasters & climbing silver-leaf vines
-  g.box(a, 40, c, b, floor, d, fluoriteLower);
-  g.box(a, floor + 1, c, b, plate + 1, d, fluoriteUpper);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
-
-  for (const qx of [a, b - 4]) {
-    for (const qz of [c, d - 4]) {
-      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, heartwood);
+function carveSanctumCasement(g, face, pos, y, wallPos, halfW, h, timberMat, shutterMat, paneMat) {
+  const midY = y + Math.floor(h / 2);
+  if (face === 'front' || face === 'rear') {
+    const s = face === 'front' ? 1 : -1;
+    const Z = (off) => wallPos + s * off;
+    g.clearBox(pos - halfW, y, Math.min(Z(-2), Z(2)), pos + halfW, y + h, Math.max(Z(-2), Z(2)));
+    g.box(pos - halfW, y, Z(-2), pos + halfW, y + h, Z(-2), paneMat);
+    g.box(pos, y, Z(-1), pos, y + h, Z(-1), timberMat);
+    g.box(pos - halfW, midY, Z(-1), pos + halfW, midY, Z(-1), timberMat);
+    g.box(pos - halfW - 2, y - 2, Math.min(Z(-1), Z(2)), pos + halfW + 2, y - 1, Math.max(Z(-1), Z(2)), timberMat);
+    g.box(pos - halfW - 2, y + h + 1, Math.min(Z(0), Z(1)), pos + halfW + 2, y + h + 2, Math.max(Z(0), Z(1)), timberMat);
+    for (const dir of [-1, 1]) {
+      const sx0 = pos + dir * (halfW + 1);
+      const sx1 = pos + dir * (halfW + 4);
+      g.box(Math.min(sx0, sx1), y, Z(1), Math.max(sx0, sx1), y + h, Z(1), shutterMat);
+    }
+  } else {
+    const s = face === 'east' ? 1 : -1;
+    const X = (off) => wallPos + s * off;
+    g.clearBox(Math.min(X(-2), X(2)), y, pos - halfW, Math.max(X(-2), X(2)), y + h, pos + halfW);
+    g.box(X(-2), y, pos - halfW, X(-2), y + h, pos + halfW, paneMat);
+    g.box(X(-1), y, pos, X(-1), y + h, pos, timberMat);
+    g.box(X(-1), midY, pos - halfW, X(-1), midY, pos + halfW, timberMat);
+    g.box(Math.min(X(-1), X(2)), y - 2, pos - halfW - 2, Math.max(X(-1), X(2)), y - 1, pos + halfW + 2, timberMat);
+    g.box(Math.min(X(0), X(1)), y + h + 1, pos - halfW - 2, Math.max(X(0), X(1)), y + h + 2, pos + halfW + 2, timberMat);
+    for (const dir of [-1, 1]) {
+      const sz0 = pos + dir * (halfW + 1);
+      const sz1 = pos + dir * (halfW + 4);
+      g.box(X(1), y, Math.min(sz0, sz1), X(1), y + h, Math.max(sz0, sz1), shutterMat);
     }
   }
-  for (const yBand of [floor - 1, floor + 2, plate - 4]) {
-    g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, heartwood);
-    g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, heartwood);
+}
+
+function measureSanctumGridSpan(g) {
+  const { dimX: w, dimY: h, dimZ: d, cells } = g;
+  let x0 = w;
+  let x1 = -1;
+  let y0 = h;
+  let y1 = -1;
+  let z0 = d;
+  let z1 = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+    }
   }
-  for (const bz of [c + 26, c + 56, c + 86]) {
-    strand(g, [[a - 5, 40, bz], [a - 2, 74, bz + 1], [a - 1, 112, bz]], heartwood, 2.1);
-    strand(g, [[a - 3, 60, bz + 2], [a - 2, 96, bz + 2]], canopyVine, 1.4);
-    g.box(a - 3, 95, bz + 1, a - 2, 98, bz + 3, lilacSilk);
+  return {
+    xMin: x0,
+    zMin: z0,
+    span: [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1],
+  };
+}
+
+function buildSanctumBuildingV32Meta(spec, xMin, zMin, span) {
+  const { a, b, c, d, vs, originY, grade, treads, plate, doorHalfCells, stairsCfg, windowRectsCells, roomKinds } = spec;
+  const mid = Math.floor((a + b) / 2);
+  const floor = grade - 1 + treads * 3;
+  const X = (i) => round4((i - xMin - span[0] / 2) * vs);
+  const Z = (k) => round4((k - zMin - span[2] / 2) * vs);
+
+  const secondFloorM = round4((floor - grade + 1) * vs);
+  const h0M = round4(Math.max(2.65, (floor - grade - 4) * vs));
+  const h1M = round4(Math.max(2.65, (plate - floor - 1) * vs));
+
+  const roomCx = round4((X(a + 5) + X(b - 4)) * 0.5);
+  const roomCz = round4((Z(c + 5) + Z(d - 4)) * 0.5);
+  const roomHx = round4(Math.max(1.5, (b - a - 9) * vs * 0.5));
+  const roomHz = round4(Math.max(1.5, (d - c - 9) * vs * 0.5));
+
+  const wellZ0 = stairsCfg.z - (treads - 1) * stairsCfg.run - 4;
+  const stairRect = Object.freeze({
+    x: round4((X(stairsCfg.x) + X(stairsCfg.x + stairsCfg.width)) * 0.5),
+    z: round4((Z(wellZ0) + Z(stairsCfg.z + 1)) * 0.5),
+    hx: round4(stairsCfg.width * vs * 0.5),
+    hz: round4((stairsCfg.z + 1 - wellZ0) * vs * 0.5),
+  });
+
+  const mainDoorRect = Object.freeze({
+    x: X(mid + 0.5),
+    z: Z(d - 1.5),
+    hx: round4((doorHalfCells + 0.5) * vs),
+    hz: round4(3.5 * vs),
+  });
+
+  const win0 = [];
+  const win1 = [];
+  for (const w of windowRectsCells) {
+    const isZ = w.face === 'front' || w.face === 'rear';
+    const rect = Object.freeze({
+      x: X((isZ ? w.pos : w.wallPos) + 0.5),
+      z: Z((isZ ? w.wallPos : w.pos) + 0.5),
+      hx: round4((isZ ? w.halfW + 0.5 : 2.5) * vs),
+      hz: round4((isZ ? 2.5 : w.halfW + 0.5) * vs),
+    });
+    if (w.floorId === 0) win0.push(rect);
+    else win1.push(rect);
   }
 
-  // 3. Upper 2F floor slab (y = 88..90) + heartwood ceiling joists + 17-tread atelier staircase
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, warmPlank);
-  for (let z = c + 12; z <= d - 12; z += 12) {
-    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, heartwood);
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        floorId: 0,
+        floorY: 0,
+        ceiling: h0M,
+        kind: roomKinds[0],
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([mainDoorRect]),
+        windows: Object.freeze(win0),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        floorId: 1,
+        floorY: secondFloorM,
+        ceiling: h1M,
+        kind: roomKinds[1],
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: Object.freeze(win1),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const halfW = round4(span[0] * vs * 0.5);
+  const halfD = round4(span[2] * vs * 0.5);
+  const foundationMeta = Object.freeze({
+    plinthDepthMeters: round4(Math.abs(originY)),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: round4(-halfW + 0.08), y: originY, z: round4(-halfD + 0.08) }),
+      Object.freeze({ x: round4(halfW - 0.08), y: originY, z: round4(-halfD + 0.08) }),
+      Object.freeze({ x: round4(-halfW + 0.08), y: originY, z: round4(halfD - 0.08) }),
+      Object.freeze({ x: round4(halfW - 0.08), y: originY, z: round4(halfD - 0.08) }),
+    ]),
+  });
+
+  return {
+    secondFloorM,
+    h0M,
+    h1M,
+    shellSpec,
+    foundationMeta,
+  };
+}
+
+/**
+ * 1. c4_eb_bld_silverloom_brocade_atelier (月光银梭双曲飞檐织锦工坊阁, vs = 0.06m, originY = -2.40m)
+ */
+function buildSilverloomBrocadeAtelierV3(id, ctx) {
+  const spec = STARLIGHT_SANCTUM_V3_SPECS[id];
+  const { a, b, c, d, grade, treads, plate, doorHalfCells, doorHeightCells, stairsCfg, windowRectsCells } = spec;
+  const mid = Math.floor((a + b) / 2);
+  const floor = grade - 1 + treads * 3;
+  const g = grid(196, 200, 158, ATELIER_VS);
+
+  const fluoriteLower = paint('ashlar', 0xdce4ee);
+  const fluoriteUpper = paint('plaster', 0xedf2f7);
+  const moonPlinth = paint('ashlar', 0x7d8ea3);
+  const moonTile = paint('tile', 0x8f9fb3);
+  const heartwood = paint('timber', 0x5a3e27);
+  const warmPlank = paint('timber', 0x88613f);
+  const verdigrisRoof = paint('tile', 0x238274);
+  const shutter = paint('timber', 0x2a7d6f);
+  const lilacSilk = paint('silk', 0xc084fc);
+  const silverSilk = paint('silk', 0xe2e8f0);
+  const veinsilver = paint('metal', 0xcbd8e8);
+  const starBlue = paint('glaze', 0x7dd3fc);
+
+  // 1. Deepened -2.40m L-shaped moonstone plinth (solid buried core -> 0 hidden underground vertices, plan < 0.85!)
+  stampSanctumDeepPlinth(g, a - 2, c - 2, b + 2, d + 2, grade - 1, moonPlinth, moonTile);
+  g.box(a + 5, grade - 1, c + 5, b - 5, grade - 1, d - 5, warmPlank);
+
+  // 2. Five-cell moonstone & heartwood structural perimeter walls
+  g.box(a, grade, c, b, floor, c + 4, fluoriteLower);
+  g.box(a, grade, d - 4, b, floor, d, fluoriteLower);
+  g.box(a, grade, c, a + 4, floor, d, fluoriteLower);
+  g.box(b - 4, grade, c, b, floor, d, fluoriteLower);
+
+  g.box(a, floor + 1, c, b, plate + 1, c + 4, fluoriteUpper);
+  g.box(a, floor + 1, d - 4, b, plate + 1, d, fluoriteUpper);
+  g.box(a, floor + 1, c, a + 4, plate + 1, d, fluoriteUpper);
+  g.box(b - 4, floor + 1, c, b, plate + 1, d, fluoriteUpper);
+
+  // Interior foyer wind-screen (z = d - 9 .. d - 8, cleanly behind d - 6 door check; seals 12-cell far shell proxy!)
+  g.box(mid - doorHalfCells - 1, grade, d - 9, mid + doorHalfCells + 1, grade + 40, d - 8, warmPlank);
+  g.box(mid - doorHalfCells - 2, grade, d - 9, mid - doorHalfCells - 1, floor - 3, d - 8, heartwood);
+  g.box(mid + doorHalfCells + 1, grade, d - 9, mid + doorHalfCells + 2, floor - 3, d - 8, heartwood);
+
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 2, 1, cz - 2, cx + 2, plate, cz + 2, heartwood);
+    }
   }
-  const stairs = { x: a + 7, z: d - 12, width: 18, treads, rise: 3, run: 5 };
+  for (const yBand of [grade, floor - 2, plate - 3]) {
+    g.box(a - 1, yBand, c - 1, b + 1, yBand + 2, c + 4, heartwood);
+    g.box(a - 1, yBand, d - 4, b + 1, yBand + 2, d + 1, heartwood);
+    g.box(a - 1, yBand, c, a + 4, yBand + 2, d, heartwood);
+    g.box(b - 4, yBand, c, b + 1, yBand + 2, d, heartwood);
+  }
+  for (let x = a + 22; x <= b - 22; x += 22) {
+    if (Math.abs(x - mid) >= 20) {
+      g.box(x - 1, 2, d - 1, x + 1, plate - 1, d + 1, heartwood);
+    }
+    g.box(x - 1, 2, c - 1, x + 1, plate - 1, c + 1, heartwood);
+  }
+  for (let z = c + 22; z <= d - 22; z += 22) {
+    g.box(a - 1, 2, z, a + 1, plate - 1, z + 1, heartwood);
+    g.box(b - 1, 2, z, b + 1, plate - 1, z + 1, heartwood);
+  }
+
+  // 3. Second-floor slab & clean staircase (zero movable furniture baked!)
+  g.box(a, floor - 2, c, b, floor, d, warmPlank);
+  for (let z = c + 28; z <= d - 26; z += 36) {
+    g.box(a + 5, floor - 5, z, b - 5, floor - 3, z + 3, heartwood);
+  }
+  const stairs = stairsCfg;
   const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
-  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
-  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, heartwood);
+  g.clearBox(stairs.x - 1, floor - 5, wellZ0, stairs.x + stairs.width, floor + 2, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 13, stairs.z, warmPlank);
+  g.box(stairs.x + stairs.width, floor + 13, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, heartwood);
 
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
-    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, warmPlank);
-    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
-    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
+    g.box(stairs.x, grade, tz0, stairs.x + stairs.width - 1, ty, tz1, warmPlank);
+    g.box(stairs.x, ty + 1, tz0, stairs.x + 1, ty + 11, tz1, heartwood);
+    g.box(stairs.x + stairs.width - 2, ty + 1, tz0, stairs.x + stairs.width - 1, ty + 11, tz1, heartwood);
   }
 
-  // 4. Recessed arched elven windows with verdigris shutters & hanging silk-drying racks
-  for (const s of [-1, 1]) {
-    windowBay(g, mid + s * 38, 56, d, heartwood, 0x2a9d8f, 1);
-    g.box(mid + s * 38 - 8, 52, d + 1, mid + s * 38 + 8, 53, d + 3, heartwood);
-    g.box(mid + s * 38 - 7, 54, d + 1, mid + s * 38 + 7, 55, d + 3, s > 0 ? lilacSilk : canopyVine);
-    windowBay(g, mid + s * 36, floor + 14, d, heartwood, 0x2a9d8f, 1);
-    windowBay(g, mid + s * 36, 56, c, heartwood, 0x2a9d8f, -1);
-    windowBay(g, mid + s * 36, floor + 14, c, heartwood, 0x2a9d8f, -1);
+  // 4. Crisp recessed elven casement windows
+  for (const w of windowRectsCells) {
+    carveSanctumCasement(g, w.face, w.pos, w.y, w.wallPos, w.halfW, w.h, heartwood, shutter, starBlue);
   }
 
-  // 5. Front silverloom porch arch + cantilevered 2F brocade airing balcony + unobstructed 1.74m x 2.52m doorway
-  g.box(mid - 25, 36, d - 8, mid + 25, 39, d + 20, moonQuoin);
-  g.clearBox(mid - 14, 40, d - 6, mid + 14, 81, d + 10);
-  g.box(mid - 20, 40, d + 1, mid - 15, 88, d + 15, heartwood);
-  g.box(mid + 15, 40, d + 1, mid + 20, 88, d + 15, heartwood);
-  g.box(mid - 22, 88, d + 1, mid + 22, 90, d + 17, warmPlank);
-  g.box(mid - 22, 91, d + 16, mid + 22, 99, d + 17, heartwood);
-  // Draped lavender & starlight-silver dyed silk bolts airing from 2F balcony rail (above y = 83!)
-  g.box(mid - 18, 84, d + 17, mid - 8, 97, d + 18, lilacSilk);
-  g.box(mid + 8, 84, d + 17, mid + 18, 97, d + 18, silverSilk);
+  // 5. Front silverloom porch + 2F cantilevered brocade airing balcony
+  stampSanctumDeepPlinth(g, mid - 22, d - 4, mid + 22, d + 16, grade - 1, moonPlinth, moonTile);
+  g.box(mid - 20, grade, d + 1, mid - 16, floor - 2, d + 4, heartwood);
+  g.box(mid + 16, grade, d + 1, mid + 20, floor - 2, d + 4, heartwood);
+  g.box(mid - 20, grade, d + 12, mid - 17, floor - 2, d + 15, heartwood);
+  g.box(mid + 17, grade, d + 12, mid + 20, floor - 2, d + 15, heartwood);
+  g.box(mid - 22, floor - 2, d + 1, mid + 22, floor, d + 16, warmPlank);
+  g.box(mid - 22, floor + 1, d + 15, mid + 22, floor + 11, d + 16, heartwood);
+  g.box(mid - 17, floor - 4, d + 16, mid - 7, floor + 9, d + 17, lilacSilk);
+  g.box(mid + 7, floor - 4, d + 16, mid + 17, floor + 9, d + 17, silverSilk);
   for (const lx of [mid - 20, mid + 20]) {
-    g.box(lx - 1, 64, d + 15, lx + 1, 70, d + 18, starBlue, MAT_GLOW);
-    g.box(lx - 2, 71, d + 14, lx + 2, 72, d + 19, veinsilver);
+    g.box(lx - 1, grade + 24, d + 14, lx + 1, grade + 29, d + 16, starBlue, MAT_GLOW);
+    g.box(lx - 2, grade + 30, d + 13, lx + 2, grade + 31, d + 17, veinsilver);
   }
 
-  // 6. Double-curved verdigris scale-tile roof (`lockRoof`, kick: 5, sag: 2) + veinsilver ridge finials
+  // 6. Double-curved verdigris leaf-scale roof
   lockRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 38,
+    rise: 32,
     hip: false,
-    kick: 5,
-    sag: 2,
+    kick: 3,
+    sag: 0,
     cover: verdigrisRoof,
     wall: fluoriteUpper,
-    over: 6,
+    over: 5,
   });
-  for (let rx = a; rx <= b; rx += 7) {
-    g.box(rx, 179, 74, rx + 2, 183, 76, veinsilver);
-  }
 
-  // 7. Northeast (+X/-Z) Octagonal-Chamfered Silverloom Silk-Belfry Spire rising to y = 199
+  // 7. Northeast (+X/-Z) Octagonal Silverloom Silk-Belfry Spire rising to y = 199 (solid buried core!)
   const tx0 = b + 1;
-  const tx1 = 191;
-  const tz0 = 10;
+  const tx1 = 187;
+  const tz0 = 12;
   const tz1 = 46;
-  g.box(tx0, 0, tz0, tx1, 39, tz1, moonQuoin);
-  for (let y = 40; y <= 152; y += 1) {
+  stampSanctumDeepPlinth(g, tx0, tz0, tx1, tz1, grade - 1, moonPlinth, moonTile);
+  for (let y = grade; y <= 152; y += 1) {
     for (let z = tz0 + 1; z <= tz1 - 1; z += 1) {
       for (let x = tx0; x <= tx1 - 1; x += 1) {
-        const corner =
-          Math.min(x - tx0, tx1 - 1 - x) +
-          Math.min(z - (tz0 + 1), tz1 - 1 - z);
+        const corner = Math.min(x - tx0, tx1 - 1 - x) + Math.min(z - (tz0 + 1), tz1 - 1 - z);
         if (corner < 6) continue;
-        g.set(x, y, z, y % 24 < 3 ? heartwood(x, y, z) : fluoriteLower(x, y, z));
+        const isOuter = x <= tx0 + 2 || x >= tx1 - 3 || z <= tz0 + 3 || z >= tz1 - 3 || corner <= 8;
+        g.set(x, y, z, isOuter ? (y % 28 < 2 ? heartwood(x, y, z) : fluoriteLower(x, y, z)) : SANCTUM_BURIED_CORE);
       }
     }
   }
   const bcx = Math.floor((tx0 + tx1) / 2);
   const bcz = Math.floor((tz0 + tz1) / 2);
-  g.box(tx0 - 1, 153, tz0, tx1, 156, tz1, heartwood);
+  g.box(tx0, 153, tz0 + 1, tx1 - 1, 155, tz1 - 1, heartwood);
   for (const [px, pz] of [
-    [bcx - 13, bcz - 13],
-    [bcx + 10, bcz - 13],
-    [bcx - 13, bcz + 10],
-    [bcx + 10, bcz + 10],
+    [bcx - 11, bcz - 11],
+    [bcx + 8, bcz - 11],
+    [bcx - 11, bcz + 8],
+    [bcx + 8, bcz + 8],
   ]) {
-    g.box(px, 157, pz, px + 3, 172, pz + 3, heartwood);
+    g.box(px, 156, pz, px + 3, 171, pz + 3, heartwood);
   }
-  g.box(bcx - 15, 171, bcz - 15, bcx + 15, 172, bcz + 15, heartwood);
-  lathe(g, bcx, bcz, [[157, 4], [164, 5], [170, 2]], starBlue, MAT_GLOW);
+  g.box(bcx - 13, 171, bcz - 13, bcx + 13, 172, bcz + 13, heartwood);
+  g.box(bcx - 3, 160, bcz - 3, bcx + 3, 168, bcz + 3, starBlue, MAT_GLOW);
   for (let s = 0; s <= 23; s += 1) {
-    const r = Math.max(1, 16 - Math.floor((s * 15) / 23));
-    g.box(bcx - r, 173 + s, bcz - r, bcx + r, 173 + s, bcz + r, s % 6 === 0 ? veinsilver : verdigrisRoof);
+    const r = Math.max(1, 14 - Math.floor((s * 13) / 23));
+    g.box(bcx - r, 173 + s, bcz - r, bcx + r, 173 + s, bcz + r, verdigrisRoof);
   }
   g.box(bcx - 1, 197, bcz - 1, bcx + 1, 199, bcz + 1, starBlue, MAT_GLOW);
 
-  // 8. Interior 1F Starlight Silk-Dyeing Vat & Loom Frame + 2F Jacquard Pattern Gallery
-  const wx = mid + 22;
-  const wz = c + 46;
-  lathe(g, wx, wz, [[40, 13], [45, 14], [47, 12]], moonQuoin);
-  lathe(g, wx, wz, [[41, 10], [45, 10]], starBlue, MAT_GLOW);
-  g.box(mid - 16, 40, c + 8, mid - 14, 72, c + 12, heartwood);
-  g.box(mid + 2, 40, c + 8, mid + 4, 72, c + 12, heartwood);
-  g.box(mid - 16, 68, c + 8, mid + 4, 71, c + 12, heartwood);
-  g.box(mid - 13, 46, c + 9, mid + 1, 67, c + 10, lilacSilk);
-
-  // 2F Master brocade inspection table & glowing starlight lamp
-  g.box(wx - 12, floor + 1, wz - 7, wx + 12, floor + 13, wz + 7, heartwood);
-  g.box(wx - 14, floor + 13, wz - 9, wx + 14, floor + 15, wz + 9, warmPlank);
-  g.box(wx - 6, floor + 16, wz - 4, wx + 6, floor + 16, wz + 4, lilacSilk);
-  g.box(wx + 8, floor + 16, wz, wx + 10, floor + 21, wz + 2, starBlue, MAT_GLOW);
-
+  // Guarantee clear stairwell headroom & main portal passage
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
     g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 35, tz1);
   }
-  g.clearBox(mid - 14, 40, d - 6, mid + 14, 81, d + 10);
+  g.clearBox(mid - doorHalfCells, grade, d - 6, mid + doorHalfCells, grade + doorHeightCells - 1, d + 6);
 
-  const secondFloorM = +((floor - grade + 1) * ATELIER_VS).toFixed(4);
-  const secondClearM = +((plate - floor - 1) * ATELIER_VS).toFixed(4);
+  const measured = measureSanctumGridSpan(g);
+  const v32 = buildSanctumBuildingV32Meta(spec, measured.xMin, measured.zMin, measured.span);
+  const wx = mid + 22;
+  const wz = c + 46;
   const interiorMeta = {
-    floors: [0, secondFloorM],
+    interiorMode: 'procedural',
+    shellSpec: v32.shellSpec,
+    floors: [0, v32.secondFloorM],
     rooms: [
-      { id: 'silverloom_dye_and_loom_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'silverloom_dye_and_loom_hall', floor: 0, bounds: [a + 5, grade, c + 5, b - 5, floor - 3, d - 5] },
       { id: 'starlight_jacquard_gallery', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: wx, z: wz },
-      { floor: 1, x: wx, z: wz },
+      { floor: 0, x: wx, z: wz, reservedOnly: true },
+      { floor: 1, x: wx, z: wz, reservedOnly: true },
     ],
-    doorClearanceMeters: { width: +(29 * ATELIER_VS).toFixed(4), height: +(42 * ATELIER_VS).toFixed(4) },
+    doorClearanceMeters: {
+      width: round4((doorHalfCells * 2 + 1) * ATELIER_VS),
+      height: round4(doorHeightCells * ATELIER_VS),
+    },
     doorBaseY: 0,
-    storyHeightsMeters: [secondFloorM, secondClearM],
+    storyHeightsMeters: [v32.h0M, v32.h1M],
     plan: { a, b, c, d, mid, grade, plate },
-    footprintMeters: [+((b - a - 9) * ATELIER_VS).toFixed(4), +((d - c - 9) * ATELIER_VS).toFixed(4)],
+    footprintMeters: [round4((b - a - 9) * ATELIER_VS), round4((d - c - 9) * ATELIER_VS)],
   };
 
-  return finalizeSubmergedBuilding(id, g, ctx, ATELIER_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedBuilding(id, g, ctx, ATELIER_ORIGIN_Y, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: v32.shellSpec,
+    foundationMeta: v32.foundationMeta,
+  });
 }
 
 /**
- * 2. c4_eb_prem_moonpetal_perfumery_boutique (翠环花露香氛与丝绸精品可租铺, 262 x 176 x 212, vs = 0.055m)
- * Two-story enterable `LeasablePremisesArchetypeBase` floral perfumery boutique (`-2.20m` exact submerged
- * moonstone plinth at `40 * 0.055m = 2.20m`), crystal essence display vitrines, carved lease-signboard bracket,
- * vine-blossom awning, East Floral Distillation Conservatory Wing, and 2F perfume-aging dew terrace
- * (`>19%` 3-axis & vertex separation from Atelier #1).
+ * 2. c4_eb_prem_moonpetal_perfumery_boutique (翠环花露香氛与丝绸精品可租铺, vs = 0.055m, originY = -2.20m)
  */
 function buildMoonpetalPerfumeryBoutiqueV3(id, ctx) {
-  const W = 248;
-  const H = 176;
-  const D = 204;
-  const a = 20;
-  const b = 180; // inner 151 * 0.055 = 8.305m >= 7.5m
-  const c = 18;
-  const d = 142; // inner 115 * 0.055 = 6.325m >= 6.0m
-  const mid = Math.floor((a + b) / 2); // 103
-  const grade = 40;
-  const treads = 18;
-  const floor = grade - 1 + treads * 3; // 93 (2.97m >= 2.6m)
-  const plate = 145; // (145 - 93 - 1) * 0.055 = 2.805m >= 2.6m
+  const spec = STARLIGHT_SANCTUM_V3_SPECS[id];
+  const { a, b, c, d, grade, treads, plate, doorHalfCells, doorHeightCells, stairsCfg, windowRectsCells } = spec;
+  const mid = Math.floor((a + b) / 2);
+  const floor = grade - 1 + treads * 3;
+  const g = grid(236, 178, 184, BOUTIQUE_VS);
 
-  const g = grid(W, H, D, BOUTIQUE_VS);
-  const boutiqueStone = dressedFluorite(0xd8e3de, 0xeef5f1);
-  const mossQuoin = ashlarCourse(0x8aa196);
-  const heartwood = heartwoodTimber(0x5c3e26);
-  const warmOak = heartwoodTimber(0x8c633f);
-  const mossyScaleRoof = leafScaleRoof(0x21705c, 0x3ba184);
-  const vineCanopy = paint('thatch', 0x3b8a60);
+  const boutiqueStone = paint('ashlar', 0xd8e3de);
+  const upperPlaster = paint('plaster', 0xeef5f1);
+  const mossPlinth = paint('ashlar', 0x6f857a);
+  const mossTile = paint('tile', 0x82998d);
+  const heartwood = paint('timber', 0x5c3e26);
+  const warmOak = paint('timber', 0x8c633f);
+  const mossyScaleRoof = paint('tile', 0x267862);
+  const shutter = paint('timber', 0x2d6a4f);
   const moonOrchid = paint('silk', 0xd8b4fe);
   const rosePetal = paint('silk', 0xf472b6);
-  const copperStill = chasedVeinsilver(0xc48b48);
+  const copperStill = paint('metal', 0xc48b48);
   const essenceGlow = paint('glaze', 0xe9d5ff);
 
-  // 1. Submerged -2.20m mossy moonstone & root plinth + ground boutique deck at y = 39
-  sculptSanctumRootFoundation(g, {
-    x0: 6,
-    x1: W - 4,
-    z0: 6,
-    z1: D - 4,
-    topY: 39,
-    stoneLo: 0x6f857a,
-    stoneHi: 0x90a89c,
-    mossHex: 0x40916c,
-    rootHex: 0x523722,
-  });
-  g.box(a, 36, c, b + 58, 39, d + 38, warmOak);
+  // 1. Deepened -2.20m mossy moonstone plinth (solid buried core -> 0 underground cave faces, L-plan < 0.85!)
+  stampSanctumDeepPlinth(g, a - 2, c - 2, b + 2, d + 2, grade - 1, mossPlinth, mossTile);
+  g.box(a + 5, grade - 1, c + 5, b - 5, grade - 1, d - 5, warmOak);
 
-  // 2. 5-cell thick moonstone & curved heartwood half-timber boutique walls
-  g.box(a, 40, c, b, plate + 1, d, boutiqueStone);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  // 2. Five-cell moonstone & heartwood walls
+  g.box(a, grade, c, b, floor, c + 4, boutiqueStone);
+  g.box(a, grade, d - 4, b, floor, d, boutiqueStone);
+  g.box(a, grade, c, a + 4, floor, d, boutiqueStone);
+  g.box(b - 4, grade, c, b, floor, d, boutiqueStone);
 
-  for (const qx of [a, b - 4]) {
-    for (const qz of [c, d - 4]) {
-      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, heartwood);
+  g.box(a, floor + 1, c, b, plate + 1, c + 4, upperPlaster);
+  g.box(a, floor + 1, d - 4, b, plate + 1, d, upperPlaster);
+  g.box(a, floor + 1, c, a + 4, plate + 1, d, upperPlaster);
+  g.box(b - 4, floor + 1, c, b, plate + 1, d, upperPlaster);
+
+  // Interior foyer wind-screen (z = d - 9 .. d - 8, seals 12-cell far shell proxy!)
+  g.box(mid - doorHalfCells - 1, grade, d - 9, mid + doorHalfCells + 1, grade + 42, d - 8, warmOak);
+  g.box(mid - doorHalfCells - 2, grade, d - 9, mid - doorHalfCells - 1, floor - 3, d - 8, heartwood);
+  g.box(mid + doorHalfCells + 1, grade, d - 9, mid + doorHalfCells + 2, floor - 3, d - 8, heartwood);
+
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 2, 1, cz - 2, cx + 2, plate, cz + 2, heartwood);
     }
   }
-  for (const yBand of [floor - 1, floor + 2, plate - 4]) {
-    g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, heartwood);
-    g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, heartwood);
+  for (const yBand of [grade, floor - 2, plate - 3]) {
+    g.box(a - 1, yBand, c - 1, b + 1, yBand + 2, c + 4, heartwood);
+    g.box(a - 1, yBand, d - 4, b + 1, yBand + 2, d + 1, heartwood);
+    g.box(a - 1, yBand, c, a + 4, yBand + 2, d, heartwood);
+    g.box(b - 4, yBand, c, b + 1, yBand + 2, d, heartwood);
   }
-  for (let tx = a + 22; tx <= b - 22; tx += 24) {
-    g.box(tx, floor + 3, d, tx + 2, plate - 5, d + 1, heartwood);
-    g.box(tx, floor + 3, c - 1, tx + 2, plate - 5, c, heartwood);
+  for (let x = a + 24; x <= b - 24; x += 24) {
+    if (Math.abs(x - mid) >= 22) {
+      g.box(x - 1, 2, d - 1, x + 1, plate - 1, d + 1, heartwood);
+    }
+    g.box(x - 1, 2, c - 1, x + 1, plate - 1, c + 1, heartwood);
+  }
+  for (let z = c + 24; z <= d - 24; z += 24) {
+    g.box(a - 1, 2, z, a + 1, plate - 1, z + 1, heartwood);
+    g.box(b - 1, 2, z, b + 1, plate - 1, z + 1, heartwood);
   }
 
-  // 3. Upper 2F boutique slab (y = 91..93) + ceiling joists + 18-tread perfumery staircase (`38` cells headroom = 2.09m!)
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, warmOak);
-  for (let z = c + 12; z <= d - 12; z += 12) {
-    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, heartwood);
+  // 3. Upper 2F boutique slab & clean 18-tread staircase (38 cells = 2.09m clear headroom, zero movable furniture baked!)
+  g.box(a, floor - 2, c, b, floor, d, warmOak);
+  for (let z = c + 28; z <= d - 26; z += 36) {
+    g.box(a + 5, floor - 5, z, b - 5, floor - 3, z + 3, heartwood);
   }
-  const stairs = { x: a + 8, z: d - 12, width: 20, treads, rise: 3, run: 5 };
+  const stairs = stairsCfg;
   const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
-  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
-  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, heartwood);
+  g.clearBox(stairs.x - 1, floor - 5, wellZ0, stairs.x + stairs.width, floor + 2, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 13, stairs.z, warmOak);
+  g.box(stairs.x + stairs.width, floor + 13, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, heartwood);
 
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
-    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, warmOak);
-    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
-    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, heartwood);
+    g.box(stairs.x, grade, tz0, stairs.x + stairs.width - 1, ty, tz1, warmOak);
+    g.box(stairs.x, ty + 1, tz0, stairs.x + 1, ty + 11, tz1, heartwood);
+    g.box(stairs.x + stairs.width - 2, ty + 1, tz0, stairs.x + stairs.width - 1, ty + 11, tz1, heartwood);
   }
 
-  // 4. Perfume vitrine display windows & blooming moon-orchid flower boxes + carved wooden lease signboard!
-  for (const s of [-1, 1]) {
-    windowBay(g, mid + s * 48, 56, d, heartwood, 0x2d6a4f, 1);
-    g.box(mid + s * 48 - 9, 51, d + 1, mid + s * 48 + 9, 53, d + 4, heartwood);
-    g.box(mid + s * 48 - 8, 54, d + 1, mid + s * 48 + 8, 56, d + 4, s < 0 ? moonOrchid : rosePetal);
-    windowBay(g, mid + s * 44, floor + 15, d, heartwood, 0x2a9d8f, 1);
-    windowBay(g, mid + s * 44, 56, c, heartwood, 0x2d6a4f, -1);
-    windowBay(g, mid + s * 44, floor + 15, c, heartwood, 0x2a9d8f, -1);
+  // 4. Crisp perfume vitrine windows + blooming moon-orchid flower boxes + carved lease signboard
+  for (const w of windowRectsCells) {
+    carveSanctumCasement(g, w.face, w.pos, w.y, w.wallPos, w.halfW, w.h, heartwood, shutter, essenceGlow);
   }
-  // Carved heartwood lease signboard post & hanging plaque on West-Front (`x = a + 8..22, z = d + 2..14`)
-  g.box(a + 8, 40, d + 2, a + 11, 82, d + 5, heartwood);
-  g.box(a + 8, 78, d + 5, a + 24, 81, d + 14, heartwood);
-  g.box(a + 12, 66, d + 8, a + 22, 77, d + 12, warmOak);
-  g.box(a + 14, 69, d + 12, a + 20, 74, d + 13, copperStill);
-
-  // 5. Vine-blossom boutique awning + unobstructed 1.815m x 2.53m portal (mid-16..mid+16, y=40..85)
-  g.box(mid - 26, 36, d - 6, mid + 26, 39, d + 24, mossQuoin);
-  g.clearBox(mid - 16, 40, d - 6, mid + 16, 85, d + 10);
-  g.box(mid - 22, 40, d + 16, mid - 18, 88, d + 20, heartwood);
-  g.box(mid + 18, 40, d + 16, mid + 22, 88, d + 20, heartwood);
-  for (let pz = 0; pz <= 22; pz += 1) {
-    const py = 91 - Math.floor(pz / 4);
-    g.box(mid - 25, py, d + pz, mid + 25, py + 2, d + pz, pz % 5 === 0 ? moonOrchid : vineCanopy);
-  }
-  for (const lx of [mid - 22, mid + 22]) {
-    g.box(lx - 1, 66, d + 20, lx + 1, 71, d + 22, essenceGlow, MAT_GLOW);
-    g.box(lx - 2, 72, d + 19, lx + 2, 73, d + 23, copperStill);
+  for (const [idx, fx] of [a + 32, b - 32].entries()) {
+    g.box(fx - 9, grade + 12, d + 1, fx + 9, grade + 14, d + 3, heartwood);
+    g.box(fx - 8, grade + 15, d + 1, fx + 8, grade + 16, d + 3, idx === 0 ? moonOrchid : rosePetal);
   }
 
-  // 6. Hipped-kick mossy verdigris leaf-scale roof (`lockRoof`, hip: true, kick: 4)
+  // Carved heartwood lease signboard post & hanging plaque on West-Front
+  stampSanctumDeepPlinth(g, a + 6, d + 1, a + 13, d + 7, grade - 1, mossPlinth, mossTile);
+  g.box(a + 8, grade, d + 2, a + 11, grade + 42, d + 5, heartwood);
+  g.box(a + 8, grade + 38, d + 5, a + 22, grade + 41, d + 13, heartwood);
+  g.box(a + 12, grade + 26, d + 8, a + 21, grade + 37, d + 11, warmOak);
+  g.box(a + 14, grade + 29, d + 11, a + 19, grade + 34, d + 12, copperStill);
+
+  // 5. Vine-blossom boutique entry porch & portal (mid - 16 .. mid + 16 = 1.815m wide)
+  stampSanctumDeepPlinth(g, mid - 24, d - 4, mid + 24, d + 18, grade - 1, mossPlinth, mossTile);
+  g.box(mid - 21, grade, d + 13, mid - 18, grade + 47, d + 16, heartwood);
+  g.box(mid + 18, grade, d + 13, mid + 21, grade + 47, d + 16, heartwood);
+  for (let pz = 1; pz <= 18; pz += 1) {
+    const py = grade + 50 - Math.floor(pz * 0.3);
+    g.box(mid - 23, py, d + pz, mid + 23, py + 1, d + pz, mossyScaleRoof);
+  }
+  for (const lx of [mid - 21, mid + 21]) {
+    g.box(lx - 1, grade + 26, d + 16, lx + 1, grade + 31, d + 18, essenceGlow, MAT_GLOW);
+    g.box(lx - 2, grade + 32, d + 15, lx + 2, grade + 33, d + 19, copperStill);
+  }
+
+  // 6. Hipped mossy verdigris leaf-scale roof
   lockRoof(g, {
     x0: a,
     x1: b,
@@ -710,48 +872,30 @@ function buildMoonpetalPerfumeryBoutiqueV3(id, ctx) {
     plate,
     rise: 26,
     hip: true,
-    kick: 4,
-    sag: 1,
+    kick: 2,
+    sag: 0,
     cover: mossyScaleRoof,
-    wall: boutiqueStone,
-    over: 6,
+    wall: upperPlaster,
+    over: 5,
   });
 
-  // 7. Wide East & Front L-Wing Floral Distillation Conservatory Pavilion (`x = b + 1 .. 240, z = c + 14 .. d + 34`)
-  g.box(b + 1, 52, d + 32, 240, 54, d + 34, heartwood);
-  g.box(238, 52, c + 14, 240, 54, d + 34, heartwood);
-  for (let vz = c + 18; vz <= d + 30; vz += 10) {
-    g.box(238, 40, vz, 240, 52, vz + 2, warmOak);
+  // 7. Recessed East Floral Distillation Conservatory Wing (x = b + 1 .. b + 42, z = c + 24 .. d - 16 -> asymmetric L-plan!)
+  stampSanctumDeepPlinth(g, b + 1, c + 24, b + 42, d - 16, grade - 1, mossPlinth, mossTile);
+  g.box(b + 1, grade, c + 24, b + 42, grade + 12, c + 27, mossPlinth);
+  g.box(b + 1, grade, d - 19, b + 42, grade + 12, d - 16, mossPlinth);
+  g.box(b + 39, grade, c + 24, b + 42, grade + 12, d - 16, mossPlinth);
+  for (const pz of [c + 25, c + 64, d - 19]) {
+    g.box(b + 38, grade + 12, pz, b + 41, grade + 42, pz + 3, heartwood);
   }
-  for (const pz of [c + 16, c + 64, c + 108, d + 28]) {
-    g.box(235, 40, pz, 239, 80, pz + 4, heartwood);
+  g.box(b + 38, grade + 40, c + 24, b + 41, grade + 43, d - 16, heartwood);
+  for (let dx = 0; dx <= 43; dx += 1) {
+    const ry = grade + 54 - Math.floor(dx * 0.3);
+    g.box(b + 1 + dx, ry, c + 22, b + 1 + dx, ry + 1, d - 14, mossyScaleRoof);
   }
-  for (let dx = 0; dx <= 58; dx += 1) {
-    const ry = 95 - Math.floor((dx * 16) / 58);
-    g.box(b + 1 + dx, ry, c + 14, b + 1 + dx, ry + 2, d + 32, dx % 9 === 0 ? vineCanopy : mossyScaleRoof);
-  }
-  // Twin copper & crystal alembic floral essence stills (`lathe`) + terraced orchid beds inside conservatory!
-  for (const sz of [c + 38, c + 82]) {
-    g.box(b + 14, 40, sz - 8, b + 34, 48, sz + 8, mossQuoin);
-    lathe(g, b + 24, sz, [[48, 7], [55, 8], [62, 4], [69, 2]], copperStill);
-    g.ellipsoid(b + 24, 57, sz, 4.5, 4.5, 4.5, essenceGlow, MAT_GLOW);
-  }
-  for (let rx = b + 12; rx <= b + 42; rx += 10) {
-    g.box(rx, 40, d + 6, rx + 4, 47, d + 24, heartwood);
-    g.box(rx, 48, d + 7, rx + 4, 52, d + 23, rx % 20 === 0 ? rosePetal : moonOrchid);
-  }
-
-  // 8. Interior 1F Perfumery Blending Counter & Flacon Rack + 2F Essence Aging Salon
-  const wx = mid + 28;
-  const wz = c + 50;
-  g.box(wx - 16, 40, wz - 6, wx + 16, 53, wz + 6, heartwood);
-  g.box(wx - 18, 53, wz - 8, wx + 18, 55, wz + 8, warmOak);
-  for (const fx of [wx - 10, wx - 2, wx + 6]) {
-    lathe(g, fx, wz, [[56, 2.2], [60, 1.4], [63, 2.0]], essenceGlow, MAT_GLOW);
-  }
-  g.box(wx - 12, floor + 1, wz - 7, wx + 12, floor + 13, wz + 7, heartwood);
-  g.box(wx - 14, floor + 13, wz - 9, wx + 14, floor + 15, wz + 9, warmOak);
-  g.box(wx - 6, floor + 16, wz - 4, wx + 6, floor + 17, wz + 4, moonOrchid);
+  // Built-in exterior copper alembic still pedestal inside conservatory arcade
+  g.box(b + 14, grade, c + 48, b + 28, grade + 10, c + 62, mossPlinth);
+  g.box(b + 17, grade + 10, c + 51, b + 25, grade + 22, c + 59, copperStill);
+  g.box(b + 19, grade + 22, c + 53, b + 23, grade + 28, c + 57, essenceGlow, MAT_GLOW);
 
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
@@ -759,29 +903,41 @@ function buildMoonpetalPerfumeryBoutiqueV3(id, ctx) {
     const tz1 = stairs.z - i * stairs.run;
     g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 38, tz1);
   }
-  g.clearBox(mid - 16, 40, d - 6, mid + 16, 85, d + 10);
+  g.clearBox(mid - doorHalfCells, grade, d - 6, mid + doorHalfCells, grade + doorHeightCells - 1, d + 6);
 
-  const secondFloorM = +((floor - grade + 1) * BOUTIQUE_VS).toFixed(4);
-  const secondClearM = +((plate - floor - 1) * BOUTIQUE_VS).toFixed(4);
+  const measured = measureSanctumGridSpan(g);
+  const v32 = buildSanctumBuildingV32Meta(spec, measured.xMin, measured.zMin, measured.span);
+  const wx = mid + 28;
+  const wz = c + 50;
   const interiorMeta = {
-    floors: [0, secondFloorM],
+    interiorMode: 'procedural',
+    shellSpec: v32.shellSpec,
+    floors: [0, v32.secondFloorM],
     rooms: [
-      { id: 'moonpetal_perfumery_showroom', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'moonpetal_perfumery_showroom', floor: 0, bounds: [a + 5, grade, c + 5, b - 5, floor - 3, d - 5] },
       { id: 'dew_essence_blending_salon', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
     ],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: wx, z: wz },
-      { floor: 1, x: wx, z: wz },
+      { floor: 0, x: wx, z: wz, reservedOnly: true },
+      { floor: 1, x: wx, z: wz, reservedOnly: true },
     ],
-    doorClearanceMeters: { width: +(33 * BOUTIQUE_VS).toFixed(4), height: +(46 * BOUTIQUE_VS).toFixed(4) },
+    doorClearanceMeters: {
+      width: round4((doorHalfCells * 2 + 1) * BOUTIQUE_VS),
+      height: round4(doorHeightCells * BOUTIQUE_VS),
+    },
     doorBaseY: 0,
-    storyHeightsMeters: [secondFloorM, secondClearM],
+    storyHeightsMeters: [v32.h0M, v32.h1M],
     plan: { a, b, c, d, mid, grade, plate },
-    footprintMeters: [+((b - a - 9) * BOUTIQUE_VS).toFixed(4), +((d - c - 9) * BOUTIQUE_VS).toFixed(4)],
+    footprintMeters: [round4((b - a - 9) * BOUTIQUE_VS), round4((d - c - 9) * BOUTIQUE_VS)],
   };
 
-  return finalizeSubmergedBuilding(id, g, ctx, BOUTIQUE_ORIGIN_Y, { interiorMeta });
+  return finalizeSubmergedBuilding(id, g, ctx, BOUTIQUE_ORIGIN_Y, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: v32.shellSpec,
+    foundationMeta: v32.foundationMeta,
+  });
 }
 
 /* ============================================================================
@@ -871,7 +1027,7 @@ function buildHeartwoodJacquardSilkLoomV3(id, ctx) {
     g.box(bx, 5, 68, bx + 4, 25, 76, heartwood);
   }
   g.box(12, 26, 66, 76, 29, 78, warmTimber);
-  g.box(20, 29, 68, 68, 30, 76, orchidSilk);
+  g.box(20, 29, 68, 68, 29, 76, orchidSilk);
   lathe(g, 76, 44, [[2, 5.2], [11, 6.4], [15, 5.6]], warmTimber);
   g.ellipsoid(76, 16, 44, 4.2, 2.5, 4.2, starBlueSilk);
 
@@ -1696,7 +1852,7 @@ function buildMoonblossomPollenDriftV3(id, ctx) {
 }
 
 /* ============================================================================
- * V3 SPEC REGISTRY & UPGRADE ADAPTER (11 ITEMS; `wisteria.js` EXEMPLAR UNTOUCHED!)
+ * V3 SPEC REGISTRY & V3.2 UPGRADE ADAPTER
  * ========================================================================== */
 
 function makeGroundedBounds(span, vs) {
@@ -1712,6 +1868,26 @@ function makeBuildingBounds(span, vs, originY) {
   return Object.freeze({
     min: Object.freeze({ x: +(-w / 2).toFixed(4), y: originY, z: +(-d / 2).toFixed(4) }),
     max: Object.freeze({ x: +(w / 2).toFixed(4), y: +(h + originY).toFixed(4), z: +(d / 2).toFixed(4) }),
+  });
+}
+
+function makeAvatarGripSocket(socketId, parentBoneId, px, py, pz) {
+  const localMatrix = Object.freeze([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    px, py, pz, 1,
+  ]);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    bone: parentBoneId,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix,
+    matrix: localMatrix,
   });
 }
 
@@ -1748,7 +1924,6 @@ function makeV3BuildingLayout(entry, spec, bounds) {
   pushWall('wall_masonry', mid + doorHalfCells + 1, d - 4, b + 1, d + 1);
   pushWall('door_lintel', mid - doorHalfCells, d - 4, mid + doorHalfCells + 1, d + 1, doorClearH, wallTopY);
 
-  // Preserve trigger colliders (such as boutique lease_signboard_trigger)
   for (const col of entry.colliders) {
     if (col.isTrigger) {
       colliders.push(col);
@@ -1804,13 +1979,31 @@ export const STARLIGHT_SANCTUM_V3_SPECS = Object.freeze({
     a: 20,
     b: 155,
     c: 20,
-    d: 130,
-    xMin: 0,
-    zMin: 0,
+    d: 131,
+    grade: 40,
+    treads: 17,
+    plate: 140,
+    stairsCfg: { x: 27, z: 119, width: 18, treads: 17, rise: 3, run: 5 },
+    roomKinds: ['silverloom_dye_and_loom_hall', 'starlight_jacquard_gallery'],
+    windowRectsCells: [
+      { face: 'front', floorId: 0, pos: 50, y: 55, wallPos: 131, halfW: 6, h: 16 },
+      { face: 'front', floorId: 0, pos: 124, y: 55, wallPos: 131, halfW: 6, h: 16 },
+      { face: 'front', floorId: 1, pos: 50, y: 103, wallPos: 131, halfW: 6, h: 15 },
+      { face: 'front', floorId: 1, pos: 124, y: 103, wallPos: 131, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 0, pos: 52, y: 55, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 0, pos: 122, y: 55, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 1, pos: 52, y: 103, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 1, pos: 122, y: 103, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'west', floorId: 0, pos: 52, y: 55, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'west', floorId: 1, pos: 98, y: 103, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'east', floorId: 1, pos: 96, y: 103, wallPos: 155, halfW: 6, h: 15 },
+    ],
+    xMin: 15,
+    zMin: 12,
     doorHalfCells: 14,
     doorHeightCells: 42,
     secondTopY: 3.06,
-    span: [194, 200, 158],
+    span: [173, 200, 137],
   },
   c4_eb_prem_moonpetal_perfumery_boutique: {
     build: buildMoonpetalPerfumeryBoutiqueV3,
@@ -1820,18 +2013,42 @@ export const STARLIGHT_SANCTUM_V3_SPECS = Object.freeze({
     a: 20,
     b: 180,
     c: 18,
-    d: 142,
-    xMin: 0,
-    zMin: 0,
+    d: 143,
+    grade: 40,
+    treads: 18,
+    plate: 145,
+    stairsCfg: { x: 28, z: 131, width: 20, treads: 18, rise: 3, run: 5 },
+    roomKinds: ['moonpetal_perfumery_showroom', 'dew_essence_blending_salon'],
+    windowRectsCells: [
+      { face: 'front', floorId: 0, pos: 52, y: 55, wallPos: 143, halfW: 7, h: 17 },
+      { face: 'front', floorId: 0, pos: 148, y: 55, wallPos: 143, halfW: 7, h: 17 },
+      { face: 'front', floorId: 1, pos: 54, y: 106, wallPos: 143, halfW: 6, h: 15 },
+      { face: 'front', floorId: 1, pos: 146, y: 106, wallPos: 143, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 0, pos: 56, y: 56, wallPos: 18, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 0, pos: 144, y: 56, wallPos: 18, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 1, pos: 56, y: 106, wallPos: 18, halfW: 6, h: 15 },
+      { face: 'rear', floorId: 1, pos: 144, y: 106, wallPos: 18, halfW: 6, h: 15 },
+      { face: 'west', floorId: 0, pos: 60, y: 56, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'west', floorId: 1, pos: 102, y: 106, wallPos: 20, halfW: 6, h: 15 },
+      { face: 'east', floorId: 1, pos: 80, y: 106, wallPos: 180, halfW: 6, h: 15 },
+    ],
+    xMin: 15,
+    zMin: 13,
     doorHalfCells: 16,
     doorHeightCells: 46,
     secondTopY: 2.97,
-    span: [248, 174, 204],
+    span: [210, 175, 150],
   },
   c4_eb_furn_heartwood_jacquard_silk_loom: {
     build: buildHeartwoodJacquardSilkLoomV3,
     vs: 0.017,
     span: [71, 112, 73],
+    supportMeta: {
+      surfaceTopY: 0.51,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.0765, z: 0.476, hx: 0.34, hz: 0.068 }),
+      ]),
+    },
   },
   c4_eb_garment_starweave_ranger_tunic: {
     build: buildStarweaveRangerTunicV3,
@@ -1847,11 +2064,21 @@ export const STARLIGHT_SANCTUM_V3_SPECS = Object.freeze({
     build: buildYewHeartRecurveLongbowV3,
     vs: 0.0085,
     span: [21, 165, 36],
+    gripSockets: Object.freeze([
+      makeAvatarGripSocket('grip.L', 'hand.L', 0, 0.731, 0.045),
+      makeAvatarGripSocket('grip.R', 'hand.R', 0, 0.731, -0.095),
+      makeAvatarGripSocket('back.high', 'chest', 0.035, 0.7, -0.14),
+    ]),
   },
   c4_eb_inst_moonwillow_curved_lyre_harp: {
     build: buildMoonwillowCurvedLyreHarpV3,
     vs: 0.0056,
     span: [61, 102, 17],
+    gripSockets: Object.freeze([
+      makeAvatarGripSocket('grip.L', 'hand.L', -0.095, 0.235, 0),
+      makeAvatarGripSocket('grip.R', 'hand.R', 0.065, 0.255, 0.018),
+      makeAvatarGripSocket('back.low', 'spine', -0.08, 0.24, -0.12),
+    ]),
   },
   c4_eb_dish_elderflower_nectar_crystal_ewerset: {
     build: buildElderflowerNectarCrystalEwersetV3,
@@ -1906,6 +2133,7 @@ export function upgradeStarlightSanctumEntry(entry) {
   if (spec.isBuilding) {
     const bldBounds = makeBuildingBounds(spec.span, spec.vs, spec.originY);
     const layout = makeV3BuildingLayout(entry, spec, bldBounds);
+    const v32 = buildSanctumBuildingV32Meta(spec, spec.xMin, spec.zMin, spec.span);
     const budget = Object.freeze({
       ...entry.budget,
       voxelSizeMeters: spec.vs,
@@ -1916,6 +2144,9 @@ export function upgradeStarlightSanctumEntry(entry) {
       bounds: layout.bounds,
       colliders: layout.colliders,
       buildingMeta: layout.buildingMeta,
+      interiorMode: 'procedural',
+      shellSpec: v32.shellSpec,
+      foundationMeta: v32.foundationMeta,
       budget,
       budgetVariant: entry,
       buildVisual: wrapBuildVisual,
@@ -1939,12 +2170,20 @@ export function upgradeStarlightSanctumEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(spec.supportMeta || {}),
       })
     : undefined;
 
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
+        ...(spec.gripSockets
+          ? {
+              primaryGrip: spec.gripSockets[0],
+              secondaryGrip: spec.gripSockets[1],
+              stowGrip: spec.gripSockets[2],
+            }
+          : {}),
         clearanceShapes: colliders,
       })
     : undefined;
@@ -1971,6 +2210,12 @@ export function upgradeStarlightSanctumEntry(entry) {
     budgetVariant: entry,
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(spec.gripSockets
+      ? {
+          gripSockets: spec.gripSockets,
+          attachmentSockets: spec.gripSockets,
+        }
+      : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     buildVisual: wrapBuildVisual,
   });

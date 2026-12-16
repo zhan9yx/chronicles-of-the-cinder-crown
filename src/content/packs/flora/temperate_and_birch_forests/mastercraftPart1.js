@@ -1457,21 +1457,802 @@ function buildWitchHazelClump(id, ctx) {
 }
 
 /* ============================================================================
+ * V3.2 Wave W02 (Carbon-08 / L018) Reworks for 5 Tall Temperate & Birch Trees
+ * - Zero circular/oval coaster disk (splayed 6-connected root spurs minY = -0.24m)
+ * - Quantized 3D eccentric multi-altitude foliage tufts (LOD0 <= 145k <= 160k,
+ *   LOD1 <= 44k <= 50k, crownVoid >= 0.40, min(w,d) >= 0.70 * h, 1 DC, >= 18 tones)
+ * ========================================================================== */
+
+function makeW02QuantizedBark(stops, gx = 3, gy = 5, gz = 3) {
+  const n = stops.length;
+  return (x, y, z) => {
+    const idx = ((Math.floor(x / gx) * 3 + Math.floor(y / gy) * 5 + Math.floor(z / gz) * 7) % n + n) % n;
+    return stops[idx];
+  };
+}
+
+function makeW02QuantizedBirchBark() {
+  const whites = [0xf4f1e8, 0xeae5d8, 0xdfd8c8, 0xd2c6b2, 0xc6b79f];
+  const peels = [0xc9b08c, 0xb39874];
+  const eyes = [0x26211c, 0x3d352e, 0x574c42];
+  return (x, y, z) => {
+    if (y < 15) {
+      return eyes[(Math.floor(x / 2) + Math.floor(y / 3) + Math.floor(z / 2)) % 3];
+    }
+    const band = ((Math.floor(y / 2) * 5 + Math.floor(x / 3) * 3 + Math.floor(z / 3) * 7) % 17 + 17) % 17;
+    if (band === 0) return eyes[0];
+    if (band === 1) return eyes[1];
+    if (band === 4 || band === 5) return peels[(x + z) & 1];
+    return whites[(Math.floor(y / 4) + Math.floor(x / 3) + Math.floor(z / 3)) % 5];
+  };
+}
+
+function stampW02PlumpTuft(g, lx, ly, lz, rx, ry, rz, palette, bias = 0, gx = 5, gy = 3, gz = 5) {
+  const n = palette.length;
+  g.ellipsoid(lx, ly, lz, rx, ry, rz, (u, v, w) => {
+    const patch = ((Math.floor(u / gx) * 3 + Math.floor(w / gz) * 5 + Math.floor(v / gy) * 2) % 4 + 4) % 4;
+    const grad = Math.floor(((v - (ly - ry)) / Math.max(2, ry * 2)) * (n - 3));
+    const idx = Math.max(0, Math.min(n - 1, grad + bias + patch - 1));
+    return palette[idx];
+  });
+}
+
+function sculptW02BillowingCluster(g, tx, ty, tz, rx, ry, rz, palette, seed = 0) {
+  const bias = seed % 2;
+  stampW02PlumpTuft(g, tx, ty, tz, rx, ry, rz, palette, bias);
+  const a1 = seed * 1.43;
+  stampW02PlumpTuft(
+    g,
+    tx + Math.cos(a1) * rx * 0.46,
+    ty + (seed & 1 ? 1 : -1) * ry * 0.3,
+    tz + Math.sin(a1) * rz * 0.46,
+    rx * 0.72,
+    ry * 0.76,
+    rz * 0.72,
+    palette,
+    Math.min(2, bias + 1)
+  );
+}
+
+function sculptW02SplayedRoots(g, cx, cz, rootSpecs, barkFn, mossStops, rockStops = null) {
+  for (let i = 0; i < rootSpecs.length; i += 1) {
+    const [ang, reach, tipY, climbY] = rootSpecs[i];
+    const bend = (i % 2 === 0 ? 1 : -1) * 3.5;
+    const pt = (r, y, lat = 0) => [
+      cx + r * Math.cos(ang) - lat * Math.sin(ang),
+      y,
+      cz + r * Math.sin(ang) + lat * Math.cos(ang),
+    ];
+    sculptTaperedLimb(
+      g,
+      [pt(2, climbY, 0), pt(reach * 0.45, Math.round(climbY * 0.46), bend * 0.45), pt(reach * 0.78, 4, bend * 0.8), pt(reach, tipY, bend)],
+      3.0,
+      1.35,
+      barkFn
+    );
+    if (i % 2 === 0) {
+      const [mx, , mz] = pt(reach * 0.48, 6, bend * 0.4);
+      g.ellipsoid(mx, 6, mz, 3.0, 2.0, 2.8, (u, v, w) => mossStops[(u + v + w) % mossStops.length]);
+    }
+  }
+  if (rockStops) {
+    g.box(cx + 7, 2, cz - 14, cx + 16, 9, cz - 6, (u, v) => rockStops[(Math.floor(u / 3) + Math.floor(v / 3)) % rockStops.length]);
+    g.box(cx + 8, 9, cz - 13, cx + 14, 10, cz - 8, (u, w) => mossStops[(u + w) % mossStops.length]);
+  }
+}
+
+function measureW02GridSpan(g) {
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const row = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[row + x]) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1];
+}
+
+function finishW02SubmergedFlora(id, g, ctx, originY) {
+  const span = measureW02GridSpan(g);
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + originY).toFixed(5);
+    }
+  }
+  const shifted = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + originY).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + originY).toFixed(5), z: h.bounds.max.z },
+  };
+  h.bounds = shifted;
+  h.object3D.bounds = shifted;
+  h._w02Span = span;
+  return h;
+}
+
+// W02 #1: c10_bir_buttress_giant_whitebirch (vs = 0.048m, originY = -0.240m)
+function buildGiantWhitebirchW02(id, ctx) {
+  const vs = 0.048;
+  const originY = -0.24;
+  const g = grid(138, 162, 136, vs);
+  const cx = 69;
+  const cz = 68;
+  const birchBark = makeW02QuantizedBirchBark();
+  const darkBough = makeW02QuantizedBark([0x6e665c, 0x7f776c, 0x585148]);
+  const foliage = [0x1f3f1c, 0x2c5426, 0x3f6e31, 0x568a3b, 0x72a847, 0x93c254, 0xb8d663, 0xdbe374, 0xe8c754];
+
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.15, 31, 0, 21],
+      [0.88, 25, 1, 18],
+      [1.62, 33, 0, 22],
+      [2.38, 23, 1, 17],
+      [3.12, 32, 0, 21],
+      [3.88, 26, 1, 18],
+      [4.65, 31, 0, 20],
+      [5.42, 24, 1, 17],
+    ],
+    birchBark,
+    [0x3b6329, 0x527d36, 0x6b9944],
+    [0x666c70, 0x80878c]
+  );
+
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx - 3, 30, cz + 2], [cx + 4, 62, cz - 2], [cx - 2, 94, cz + 2], [cx + 1, 124, cz]],
+    6.4,
+    2.5,
+    birchBark
+  );
+
+  const boughs = [
+    [0.2, 58, 45, 78, 10.6, 8.5, 10.2],
+    [1.15, 64, 42, 84, 10.2, 8.2, 10.0],
+    [2.05, 68, 46, 88, 10.6, 8.5, 10.4],
+    [2.98, 74, 44, 94, 10.4, 8.3, 10.0],
+    [3.85, 78, 45, 98, 10.6, 8.5, 10.2],
+    [4.75, 66, 44, 86, 10.4, 8.3, 10.2],
+    [5.62, 72, 43, 92, 10.2, 8.2, 10.0],
+    [0.72, 92, 34, 112, 9.8, 7.9, 9.5],
+    [2.1, 98, 32, 118, 9.6, 7.8, 9.4],
+    [3.45, 104, 33, 124, 9.8, 7.9, 9.5],
+    [4.82, 110, 29, 130, 9.4, 7.6, 9.2],
+  ];
+  for (let i = 0; i < boughs.length; i += 1) {
+    const [ang, yFork, reach, yTip, rx, ry, rz] = boughs[i];
+    const mx = cx + Math.cos(ang + 0.16) * (reach * 0.54);
+    const mz = cz + Math.sin(ang + 0.16) * (reach * 0.54);
+    const tx = cx + Math.cos(ang) * reach;
+    const tz = cz + Math.sin(ang) * reach;
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, Math.round((yFork + yTip) * 0.52), mz], [tx, yTip, tz]], 2.7, 1.25, i < 6 ? birchBark : darkBough);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, rx, ry, rz, foliage, i);
+    strand(g, [[tx, yTip, tz], [tx, yTip - 7, tz]], 0xd9be52, 0.95);
+  }
+  sculptW02BillowingCluster(g, cx + 1, 140, cz, 13.0, 10.4, 12.6, foliage, 19);
+
+  pruneDisconnected(g, cx, 5, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+// W02 #2: c10_bir_crimson_five_lobe_maple (vs = 0.048m, originY = -0.240m)
+function buildCrimsonFiveLobeMapleW02(id, ctx) {
+  const vs = 0.048;
+  const originY = -0.24;
+  const g = grid(140, 156, 136, vs);
+  const cx = 70;
+  const cz = 68;
+  const mapleBark = makeW02QuantizedBark([0x4c352c, 0x3d2922, 0x5e4338, 0x301f19, 0x6b4e42]);
+  const crimsonPalette = [0x3d0e16, 0x59151f, 0x7a1d26, 0x9c262b, 0xbf3630, 0xde4f38, 0xee703e, 0xf59842, 0xf8c24a];
+
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.22, 30, 0, 19],
+      [1.04, 24, 1, 15],
+      [1.86, 32, 0, 20],
+      [2.68, 22, 1, 15],
+      [3.52, 31, 0, 19],
+      [4.38, 25, 1, 16],
+      [5.18, 29, 0, 18],
+      [5.85, 22, 1, 15],
+    ],
+    mapleBark,
+    [0x3d6629, 0x578237, 0xb82f2d],
+    [0x5e656e, 0x7b838c]
+  );
+
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx + 7, 28, cz + 3], [cx - 6, 58, cz - 3], [cx + 6, 90, cz + 2], [cx - 2, 120, cz]],
+    6.4,
+    2.5,
+    mapleBark
+  );
+  sculptTaperedLimb(
+    g,
+    [[cx + 3, 20, cz + 2], [cx - 19, 48, cz + 9], [cx - 40, 72, cz + 17]],
+    3.8,
+    1.5,
+    mapleBark
+  );
+
+  const boughs = [
+    [-40, 72, 17, -46, 76, 20, 10.8, 8.6, 10.4],
+    [5, 50, 2, 40, 70, 22, 10.8, 8.6, 10.4],
+    [3, 56, 2, 18, 75, -41, 10.4, 8.4, 10.8],
+    [-3, 60, -2, -22, 80, -39, 10.4, 8.5, 10.4],
+    [-4, 64, -2, -10, 84, 44, 10.4, 8.4, 10.8],
+    [2, 70, 1, 44, 90, -14, 10.6, 8.5, 10.2],
+    [-2, 76, -1, -39, 96, -12, 10.2, 8.2, 10.0],
+    [4, 82, 2, 30, 104, 30, 10.0, 8.1, 10.0],
+    [5, 90, 2, -16, 110, 35, 9.8, 8.0, 9.8],
+    [3, 96, 1, 16, 116, -32, 9.8, 7.9, 9.8],
+    [0, 104, 0, -28, 122, 10, 9.6, 7.8, 9.4],
+    [-1, 110, 0, 25, 126, -7, 9.5, 7.7, 9.4],
+  ];
+  for (let i = 0; i < boughs.length; i += 1) {
+    const [sx, sy, sz, tx, ty, tz, rx, ry, rz] = boughs[i];
+    const mx = cx + (sx + tx) * 0.52;
+    const my = Math.round((sy + ty) * 0.52 + 3);
+    const mz = cz + (sz + tz) * 0.52;
+    sculptTaperedLimb(g, [[cx + sx, sy, cz + sz], [mx, my, mz], [cx + tx, ty, cz + tz]], 2.6, 1.25, mapleBark);
+    sculptW02BillowingCluster(g, cx + tx, ty + 3, cz + tz, rx, ry, rz, crimsonPalette, i);
+  }
+  sculptW02BillowingCluster(g, cx - 2, 136, cz, 12.6, 10.0, 12.2, crimsonPalette, 21);
+
+  pruneDisconnected(g, cx, 5, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+// W02 #3: c10_bir_waterside_weeping_willow (vs = 0.048m, originY = -0.240m)
+function buildWeepingWillowW02(id, ctx) {
+  const vs = 0.048;
+  const originY = -0.24;
+  const g = grid(138, 156, 138, vs);
+  const cx = 69;
+  const cz = 69;
+  const willowBark = makeW02QuantizedBark([0x615848, 0x4f473a, 0x736957, 0x3f382e, 0x827763]);
+  const willowPalette = [0x1e3f24, 0x2b5431, 0x3d703d, 0x528c49, 0x6da856, 0x8cc266, 0xadd678, 0xcbe88c];
+
+  sculptW02SplayedRoots(
+    g,
+    cx - 2,
+    cz - 1,
+    [
+      [0.1, 32, 0, 20],
+      [0.85, 26, 1, 17],
+      [1.58, 34, 0, 21],
+      [2.35, 25, 1, 16],
+      [3.1, 33, 0, 20],
+      [3.92, 27, 0, 18],
+      [4.72, 32, 1, 19],
+      [5.48, 24, 0, 17],
+    ],
+    willowBark,
+    [0x3a6934, 0x528242, 0x6b9c52],
+    [0x54636b, 0x6f7f87]
+  );
+
+  sculptTaperedLimb(
+    g,
+    [[cx - 2, 4, cz - 1], [cx + 7, 31, cz + 4], [cx + 11, 64, cz + 6], [cx + 4, 96, cz + 2], [cx, 120, cz]],
+    6.8,
+    2.7,
+    willowBark
+  );
+
+  // 8 arching willow dome boughs + 16 continuous 6-connected weeping willow curtain fronds (LOD0 ~ 132k <= 160k)
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (i / 8) * Math.PI * 2 + 0.22;
+    const reach = 44 + (i % 3) * 2;
+    const yPeak = 102 + (i % 4) * 8;
+    const mx = cx + 4 + Math.cos(ang) * (reach * 0.52);
+    const mz = cz + 2 + Math.sin(ang) * (reach * 0.52);
+    const tx = cx + Math.cos(ang) * reach;
+    const tz = cz + Math.sin(ang) * reach;
+
+    sculptTaperedLimb(g, [[cx + 6, 76 + (i % 3) * 6, cz + 3], [mx, yPeak, mz], [tx, yPeak - 8, tz]], 2.6, 1.25, willowBark);
+    sculptW02BillowingCluster(g, mx, yPeak + 3, mz, 9.4, 7.5, 9.0, willowPalette, i);
+    stampW02PlumpTuft(g, tx, yPeak - 5, tz, 8.2, 6.8, 8.0, willowPalette, (i + 1) % 2);
+
+    for (const s of [-0.13, 0.13]) {
+      const subAng = ang + s;
+      const dr = reach + 3;
+      const wx = cx + Math.cos(subAng) * dr;
+      const wz = cz + Math.sin(subAng) * dr;
+      const dropBottom = 22 + ((i * 7 + (s > 0 ? 5 : 0)) % 18);
+      strand(
+        g,
+        [
+          [tx, yPeak - 6, tz],
+          [wx, Math.round((yPeak + dropBottom) * 0.54), wz],
+          [wx + Math.cos(subAng) * 1.1, dropBottom, wz + Math.sin(subAng) * 1.1],
+        ],
+        (u, v) => willowPalette[v < 40 ? 7 : v < 70 ? 6 : 5],
+        1.1
+      );
+    }
+  }
+  sculptW02BillowingCluster(g, cx + 1, 135, cz + 1, 12.6, 9.8, 12.2, willowPalette, 33);
+
+  pruneDisconnected(g, cx - 2, 5, cz - 1);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+// W02 #4: c10_bir_tiered_canopy_ancient_oak (vs = 0.048m, originY = -0.240m)
+function buildAncientOakW02(id, ctx) {
+  const vs = 0.048;
+  const originY = -0.24;
+  const g = grid(146, 160, 144, vs);
+  const cx = 73;
+  const cz = 72;
+  const oakBark = makeW02QuantizedBark([0x4c3b2e, 0x3d2f24, 0x5e4a3a, 0x456b2f, 0x6e5846]);
+  const oakPalette = [0x183017, 0x234521, 0x315c2c, 0x427537, 0x568f44, 0x6ea854, 0x89bf68, 0xa8d47e];
+
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.12, 36, 0, 22],
+      [0.78, 28, 1, 18],
+      [1.46, 37, 0, 23],
+      [2.14, 27, 1, 18],
+      [2.82, 36, 0, 22],
+      [3.54, 30, 0, 19],
+      [4.22, 35, 1, 21],
+      [4.92, 28, 0, 18],
+      [5.62, 34, 1, 20],
+    ],
+    oakBark,
+    [0x3f662a, 0x578238, 0x729c46],
+    [0x63686b, 0x7d8285]
+  );
+
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx - 4, 28, cz + 2], [cx + 3, 56, cz - 3], [cx - 2, 88, cz + 2], [cx + 1, 122, cz]],
+    8.2,
+    3.4,
+    oakBark
+  );
+  g.ellipsoid(cx + 6, 36, cz + 3, 3.8, 3.2, 3.6, oakBark);
+  g.ellipsoid(cx - 6, 48, cz - 2, 3.6, 3.0, 3.4, oakBark);
+
+  const boughs = [
+    [0.18, 58, 50, 76, 11.2, 8.8, 10.8],
+    [1.22, 62, 48, 82, 11.0, 8.6, 10.6],
+    [2.28, 60, 51, 78, 11.2, 8.8, 11.0],
+    [3.34, 66, 48, 86, 11.0, 8.6, 10.6],
+    [4.38, 62, 50, 80, 11.2, 8.8, 10.8],
+    [5.44, 68, 47, 88, 10.8, 8.5, 10.5],
+    [0.72, 88, 41, 106, 10.5, 8.4, 10.2],
+    [1.98, 92, 39, 112, 10.2, 8.2, 10.0],
+    [3.24, 96, 42, 116, 10.5, 8.4, 10.2],
+    [4.52, 100, 38, 120, 10.0, 8.0, 9.8],
+    [5.76, 104, 36, 124, 9.8, 7.9, 9.6],
+    [2.15, 116, 25, 134, 9.6, 7.8, 9.4],
+  ];
+  for (let i = 0; i < boughs.length; i += 1) {
+    const [ang, yFork, reach, yTip, rx, ry, rz] = boughs[i];
+    const mx = cx + Math.cos(ang + 0.15) * (reach * 0.54);
+    const mz = cz + Math.sin(ang + 0.15) * (reach * 0.54);
+    const tx = cx + Math.cos(ang) * reach;
+    const tz = cz + Math.sin(ang) * reach;
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, Math.round((yFork + yTip) * 0.52), mz], [tx, yTip, tz]], 3.2, 1.4, oakBark);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, rx, ry, rz, oakPalette, i);
+    if (i < 6) {
+      g.ellipsoid(tx - 2, yTip - 3, tz + 2, 1.6, 2.2, 1.6, i & 1 ? 0x9c7236 : 0xb88b46);
+    }
+  }
+  sculptW02BillowingCluster(g, cx, 143, cz, 14.0, 10.8, 13.5, oakPalette, 41);
+
+  pruneDisconnected(g, cx, 5, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+// W02 #5: c10_bir_vine_draped_ancient_elm (vs = 0.048m, originY = -0.240m)
+function buildVineAncientElmW02(id, ctx) {
+  const vs = 0.048;
+  const originY = -0.24;
+  const g = grid(142, 158, 140, vs);
+  const cx = 71;
+  const cz = 70;
+  const elmBark = makeW02QuantizedBark([0x594a3c, 0x473a2f, 0x6b5949, 0x3b3026, 0x7a6654]);
+  const vineStops = [0x224f20, 0x356e2f, 0x4e8c43, 0x6ba858];
+  const vinePaint = (u, v, w) => vineStops[(Math.floor(u / 3) + Math.floor(v / 4) + Math.floor(w / 3)) % 4];
+  const elmPalette = [0x1c3a1c, 0x2a5228, 0x3b6c36, 0x508744, 0x68a355, 0x85bd68, 0xa6d179, 0xc2e089];
+
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.2, 34, 0, 20],
+      [0.95, 27, 1, 17],
+      [1.72, 35, 0, 21],
+      [2.48, 26, 1, 16],
+      [3.26, 34, 0, 20],
+      [4.04, 28, 0, 18],
+      [4.82, 33, 1, 19],
+      [5.56, 25, 0, 16],
+    ],
+    elmBark,
+    [0x38692d, 0x52853e, 0x6c9e4f],
+    [0x5e6366, 0x787e82]
+  );
+
+  // Furrowed ancient elm trunk + 3 spiraling 6-connected evergreen ivy lianas
+  sculptTaperedLimb(g, [[cx, 4, cz], [cx - 2, 30, cz - 2], [cx + 2, 60, cz + 2], [cx, 88, cz]], 7.2, 4.2, elmBark);
+  for (let v = 0; v < 3; v += 1) {
+    const vPts = [];
+    for (let s = 0; s <= 13; s += 1) {
+      const y = 6 + s * 6.1;
+      const ang = v * 2.09 + s * 0.44;
+      const rad = 7.0 - s * 0.16;
+      vPts.push([cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad]);
+    }
+    strand(g, vPts, vinePaint, 1.5);
+  }
+
+  // 11 wide vase-umbrella scaffold boughs (min(w,d) >= 0.75 * h) + 6-connected trailing ivy vine garlands!
+  for (let i = 0; i < 11; i += 1) {
+    const ang = (i / 11) * Math.PI * 2 + 0.34;
+    const reach = 47 - (i % 3) * 3;
+    const yTip = 98 + (i % 4) * 9;
+    const mx = cx + Math.cos(ang) * (reach * 0.52);
+    const mz = cz + Math.sin(ang) * (reach * 0.52);
+    const tx = cx + Math.cos(ang + 0.1) * reach;
+    const tz = cz + Math.sin(ang + 0.1) * reach;
+
+    sculptTaperedLimb(g, [[cx, 76 + (i % 3) * 4, cz], [mx, yTip - 8, mz], [tx, yTip, tz]], 2.9, 1.35, elmBark);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, 10.6, 8.4, 10.2, elmPalette, i);
+    if (i % 2 === 0) {
+      stampW02PlumpTuft(g, mx, yTip + 4, mz, 8.8, 7.2, 8.5, elmPalette, 1);
+    }
+
+    const dropY = yTip - 22 - (i % 3) * 5;
+    strand(g, [[mx, yTip - 7, mz], [mx + 1.2, dropY, mz - 1.2]], vinePaint, 1.25);
+  }
+  sculptW02BillowingCluster(g, cx, 140, cz, 13.8, 10.6, 13.4, elmPalette, 52);
+
+  pruneDisconnected(g, cx, 5, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+/* ============================================================================
+ * V3.2 Wave W07 (Carbon-09 / L018) Reworks for 2 Tall Canopy Trees
+ * - c10_bir_golden_autumn_sugar_maple: vs = 0.046m, originY = -0.368m (<= -0.35m), LOD0 <= 155k, LOD1 <= 48k
+ * - c10_bir_fruited_wild_cherry_tree: vs = 0.045m, originY = -0.360m (<= -0.35m), LOD0 <= 155k, LOD1 <= 48k
+ * ========================================================================== */
+
+function buildGoldenSugarMapleW07(id, ctx) {
+  const vs = 0.046;
+  const originY = -0.368;
+  const g = grid(138, 160, 136, vs);
+  const cx = 69;
+  const cz = 68;
+  const mapleBark = makeW02QuantizedBark([0x5c4738, 0x47362a, 0x6e5645, 0x382a20, 0x7d6350]);
+  const darkBough = makeW02QuantizedBark([0x47362a, 0x382a20, 0x5c4738]);
+  const sugarPalette = [0x662b0d, 0x8f3e13, 0xb85819, 0xd97820, 0xeb9b28, 0xf5bd36, 0xfad952, 0xe3521e];
+
+  // 8 asymmetric flaring sugar-maple buttress roots plunging to y = 0..1 (minY = -0.368m <= -0.35m, zero base disk!)
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.16, 26, 0, 22],
+      [0.94, 20, 1, 18],
+      [1.72, 28, 0, 23],
+      [2.5, 19, 1, 17],
+      [3.28, 27, 0, 22],
+      [4.06, 21, 0, 19],
+      [4.84, 26, 1, 21],
+      [5.58, 20, 0, 18],
+    ],
+    mapleBark,
+    [0x467330, 0x5c8f3c, 0x75ab4b],
+    [0x5e6368, 0x787f85]
+  );
+
+  // Centered street-tree sugar-maple trunk with organic twists & mid-crown diverging leaders
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx + 3, 30, cz - 2], [cx - 3, 60, cz + 2], [cx + 1, 90, cz - 1]],
+    7.2,
+    4.0,
+    mapleBark
+  );
+  sculptTaperedLimb(g, [[cx - 1, 56, cz + 1], [cx - 13, 94, cz + 6], [cx - 9, 126, cz + 3]], 3.8, 2.0, darkBough);
+  sculptTaperedLimb(g, [[cx + 1, 58, cz - 1], [cx + 14, 96, cz - 5], [cx + 10, 130, cz - 2]], 3.8, 2.0, darkBough);
+
+  // 11 multi-height eccentric boughs with plump 3D golden-orange foliage tufts (crownVoid >= 0.35, zero pancakes!)
+  for (let i = 0; i < 11; i += 1) {
+    const ang = i * 2.38 + 0.32;
+    const yFork = 56 + i * 5.8;
+    const reach = 47 - (i % 3) * 4 - Math.floor(i / 4) * 3;
+    const yTip = 78 + i * 5.8;
+    const mx = cx + Math.cos(ang) * (reach * 0.54);
+    const mz = cz + Math.sin(ang) * (reach * 0.54);
+    const tx = cx + Math.cos(ang + 0.14) * reach;
+    const tz = cz + Math.sin(ang + 0.14) * reach;
+
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, (yFork + yTip) * 0.5, mz], [tx, yTip, tz]], 3.0, 1.35, i < 6 ? mapleBark : darkBough);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, 11.0, 9.2, 10.6, sugarPalette, i + 4);
+    if (i % 3 === 0) {
+      stampW02PlumpTuft(g, mx, (yFork + yTip) * 0.5 + 6, mz, 8.8, 7.6, 8.5, sugarPalette, 1);
+    }
+  }
+  sculptW02BillowingCluster(g, cx + 1, 144, cz, 13.8, 11.2, 13.2, sugarPalette, 37);
+
+  pruneDisconnected(g, cx, 6, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+function buildFruitedWildCherryW07(id, ctx) {
+  const vs = 0.045;
+  const originY = -0.36;
+  const g = grid(136, 154, 134, vs);
+  const cx = 68;
+  const cz = 67;
+  const cherryBark = makeW02QuantizedBark([0x5e3833, 0x472824, 0x734842, 0x946860, 0x3b201d]);
+  const cherryPalette = [0x1d3d1c, 0x2a5427, 0x3c6e34, 0x528a43, 0x6ca656, 0x8bc26c, 0xadd982];
+
+  // 8 asymmetric flaring wild-cherry roots plunging to y = 0..1 (minY = -0.360m <= -0.35m, zero base disk!)
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.22, 25, 0, 21],
+      [1.0, 19, 1, 17],
+      [1.78, 27, 0, 22],
+      [2.56, 18, 1, 16],
+      [3.34, 26, 0, 21],
+      [4.12, 20, 0, 18],
+      [4.9, 25, 1, 20],
+      [5.64, 19, 0, 17],
+    ],
+    cherryBark,
+    [0x426e2e, 0x588a3c, 0x70a64b],
+    [0x61666b, 0x7a8086]
+  );
+
+  // Banded mahogany wild-cherry trunk with 3 graceful bends & secondary ascending fork
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx - 4, 32, cz + 3], [cx + 4, 66, cz - 2], [cx - 2, 102, cz + 3], [cx + 1, 128, cz]],
+    6.8,
+    2.8,
+    cherryBark
+  );
+  sculptTaperedLimb(g, [[cx - 2, 46, cz + 2], [cx + 13, 80, cz + 7], [cx + 18, 108, cz + 9]], 3.5, 1.8, cherryBark);
+
+  // 11 spreading boughs with plump 3D summer leaf clusters & pendulous ruby-burgundy wild cherry drupes
+  for (let i = 0; i < 11; i += 1) {
+    const ang = i * 2.41 + 0.48;
+    const yFork = 56 + i * 5.6;
+    const reach = 45 - (i % 3) * 4;
+    const yTip = yFork + 19;
+    const mx = cx + Math.cos(ang) * (reach * 0.52);
+    const mz = cz + Math.sin(ang) * (reach * 0.52);
+    const tx = cx + Math.cos(ang - 0.14) * reach;
+    const tz = cz + Math.sin(ang - 0.14) * reach;
+
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, yFork + 10, mz], [tx, yTip, tz]], 2.9, 1.3, cherryBark);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, 10.6, 8.6, 10.2, cherryPalette, i + 12);
+
+    // Hanging clusters of glossy ruby-red & dark burgundy wild cherries
+    for (let c = 0; c < 3; c += 1) {
+      const ca = ang + (c - 1) * 0.34;
+      const fx = Math.round(tx + Math.cos(ca) * 6);
+      const fz = Math.round(tz + Math.sin(ca) * 6);
+      const fy = Math.round(yTip - 3 - (c % 2) * 3);
+      strand(g, [[tx, yTip, tz], [fx, fy + 2, fz], [fx, fy, fz]], cherryPalette[3], 0.95);
+      g.ellipsoid(fx, fy, fz, 1.9, 1.8, 1.9, c % 2 === 0 ? 0xb81d35 : 0x5c1022);
+      g.ellipsoid(fx + 2, fy - 1, fz, 1.6, 1.6, 1.6, 0xe11d48);
+    }
+  }
+  sculptW02BillowingCluster(g, cx + 1, 138, cz, 13.0, 10.2, 12.6, cherryPalette, 61);
+
+  pruneDisconnected(g, cx, 6, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+/* ============================================================================
+ * V3.2 Wave W08 (Carbon-02 / L018) Reworks for Final 2 Tall Canopy Trees
+ * - c10_bir_mossy_old_beech_tree: vs = 0.046m, originY = -0.368m (<= -0.36m), LOD0 <= 150k, LOD1 <= 45k
+ * - c10_bir_towering_silver_poplar: vs = 0.046m, originY = -0.368m (<= -0.36m), LOD0 <= 150k, LOD1 <= 45k
+ * ========================================================================== */
+
+function buildMossyBeechW08(id, ctx) {
+  const vs = 0.046;
+  const originY = -0.368;
+  const g = grid(136, 158, 134, vs);
+  const cx = 68;
+  const cz = 67;
+  const beechBark = makeW02QuantizedBark([0x7c7d74, 0x63655d, 0x8f9087, 0x3d7031, 0x568f3f]);
+  const darkLimb = makeW02QuantizedBark([0x63655d, 0x4e5049, 0x3d7031]);
+  const beechPalette = [0x223d1d, 0x325727, 0x467031, 0x608c3c, 0x7fa647, 0xa2bd54, 0xc6c762, 0xd4a246];
+
+  // 8 asymmetric fluted mossy beech buttress roots plunging to y = 0..1 (minY = -0.368m <= -0.36m, zero base disk!)
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.14, 27, 0, 23],
+      [0.92, 21, 1, 19],
+      [1.7, 29, 0, 24],
+      [2.48, 20, 1, 18],
+      [3.26, 28, 0, 23],
+      [4.04, 22, 0, 19],
+      [4.82, 27, 1, 22],
+      [5.58, 21, 0, 18],
+    ],
+    beechBark,
+    [0x3b6e2e, 0x538a3c, 0x6ea64b],
+    [0x5f6569, 0x798085]
+  );
+
+  // Smooth silver-grey & emerald-moss fluted beech trunk + 3 shelf polypores + secondary ascending fork
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx + 4, 34, cz + 2], [cx - 4, 68, cz - 2], [cx + 2, 102, cz + 1], [cx, 126, cz]],
+    7.4,
+    3.1,
+    beechBark
+  );
+  sculptTaperedLimb(g, [[cx + 2, 46, cz + 1], [cx - 14, 80, cz + 7], [cx - 17, 108, cz + 9]], 3.6, 1.8, darkLimb);
+  for (const [fy, fang] of [[28, 0.5], [41, 2.4], [55, 4.1]]) {
+    g.ellipsoid(cx + Math.cos(fang) * 6.5, fy, cz + Math.sin(fang) * 6.5, 3.4, 1.3, 3.0, 0xd4b483);
+  }
+
+  // 10 spreading multi-height beech boughs with airy lateral sky windows (LOD0 <= 150k, LOD1 <= 45k)
+  for (let i = 0; i < 10; i += 1) {
+    const ang = i * 2.39 + 0.55;
+    const yFork = 56 + i * 6.0;
+    const reach = 46 - (i % 3) * 4 - Math.floor(i / 4) * 2;
+    const yTip = yFork + 18;
+    const mx = cx + Math.cos(ang) * (reach * 0.54);
+    const mz = cz + Math.sin(ang) * (reach * 0.54);
+    const tx = cx + Math.cos(ang - 0.12) * reach;
+    const tz = cz + Math.sin(ang - 0.12) * reach;
+
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, yFork + 10, mz], [tx, yTip, tz]], 3.0, 1.35, i < 6 ? beechBark : darkLimb);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, 10.8, 8.8, 10.4, beechPalette, i + 8);
+    if (i % 3 === 0) {
+      stampW02PlumpTuft(g, mx, yFork + 14, mz, 8.6, 7.4, 8.4, beechPalette, 1);
+    }
+  }
+  sculptW02BillowingCluster(g, cx, 138, cz, 13.4, 10.6, 12.8, beechPalette, 44);
+
+  pruneDisconnected(g, cx, 6, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+function buildSilverPoplarW08(id, ctx) {
+  const vs = 0.046;
+  const originY = -0.368;
+  const g = grid(140, 166, 138, vs);
+  const cx = 70;
+  const cz = 69;
+  const poplarBark = makeW02QuantizedBark([0xc8c7bd, 0xadaca2, 0x8f8e85, 0x5c5a52, 0x363530]);
+  const poplarPalette = [0x28472c, 0x3c633f, 0x558256, 0x77a375, 0xa2c49d, 0xcbe0c5, 0xe5f0e1, 0xf4f7f2];
+
+  // 8 wide-splaying silver-poplar anchor roots plunging to y = 0..1 (minY = -0.368m <= -0.36m, zero base coaster disk!)
+  sculptW02SplayedRoots(
+    g,
+    cx,
+    cz,
+    [
+      [0.2, 31, 0, 22],
+      [0.98, 24, 1, 18],
+      [1.76, 33, 0, 23],
+      [2.54, 22, 1, 17],
+      [3.32, 32, 0, 22],
+      [4.1, 25, 0, 19],
+      [4.88, 30, 1, 21],
+      [5.62, 23, 0, 18],
+    ],
+    poplarBark,
+    [0x436e34, 0x5a8a42, 0x74a652],
+    [0x666b70, 0x80868c]
+  );
+
+  // 3 asymmetric basal root-sucker shoots anchored directly onto outer root spurs (natural poplar colony breadth!)
+  for (const [ang, r0, r1, sh] of [
+    [0.2, 23, 38, 34],
+    [1.76, 24, 39, 36],
+    [3.32, 23, 38, 33],
+  ]) {
+    sculptTaperedLimb(
+      g,
+      [
+        [cx + Math.cos(ang) * r0, 5, cz + Math.sin(ang) * r0],
+        [cx + Math.cos(ang) * r1, sh, cz + Math.sin(ang) * r1],
+      ],
+      2.1,
+      1.15,
+      poplarBark
+    );
+    stampW02PlumpTuft(
+      g,
+      cx + Math.cos(ang) * r1,
+      sh + 3,
+      cz + Math.sin(ang) * r1,
+      8.6,
+      7.4,
+      8.4,
+      poplarPalette,
+      1
+    );
+  }
+
+  // Towering multi-forked wind-swept silver poplar trunk & twin upper leaders
+  sculptTaperedLimb(
+    g,
+    [[cx, 4, cz], [cx - 3, 40, cz + 2], [cx + 4, 82, cz - 2], [cx - 2, 122, cz + 1], [cx, 144, cz]],
+    7.6,
+    2.6,
+    poplarBark
+  );
+  sculptTaperedLimb(g, [[cx + 2, 74, cz - 1], [cx + 15, 110, cz + 6], [cx + 12, 136, cz + 4]], 3.4, 1.7, poplarBark);
+
+  // 11 wide-ascending lateral limbs with bicolored wind-flipped silver-white & sage-emerald tufts (LOD0 <= 150k, LOD1 <= 45k)
+  for (let i = 0; i < 11; i += 1) {
+    const ang = i * 2.39 + 0.3;
+    const yFork = 50 + i * 7.6;
+    const t = i / 10;
+    const reach = Math.round(48 * (1 - t * 0.36)) + (i % 2) * 3;
+    const yTip = yFork + 20;
+    const mx = cx + Math.cos(ang) * (reach * 0.54);
+    const mz = cz + Math.sin(ang) * (reach * 0.54);
+    const tx = cx + Math.cos(ang + 0.1) * reach;
+    const tz = cz + Math.sin(ang + 0.1) * reach;
+
+    sculptTaperedLimb(g, [[cx, yFork, cz], [mx, yFork + 11, mz], [tx, yTip, tz]], 2.9, 1.3, poplarBark);
+    sculptW02BillowingCluster(g, tx, yTip + 3, tz, 9.7, 8.3, 9.4, poplarPalette, i + 21);
+  }
+  sculptW02BillowingCluster(g, cx, 150, cz, 12.2, 10.6, 11.8, poplarPalette, 73);
+
+  pruneDisconnected(g, cx, 6, cz);
+  return finishW02SubmergedFlora(id, g, ctx, originY);
+}
+
+/* ============================================================================
  * Part 1/2 Registry (18 Species) & Descriptor Upgrader
  * ========================================================================== */
 
 export const BIRCH_FOREST_PART1_CONFIGS = Object.freeze({
-  c10_bir_buttress_giant_whitebirch: { vs: 0.042, span: [137, 186, 140], build: buildGiantWhitebirch },
+  c10_bir_buttress_giant_whitebirch: { vs: 0.048, originY: -0.24, span: [110,141,106], build: buildGiantWhitebirchW02 },
   c10_bir_twin_trunk_silverbirch: { vs: 0.041, span: [142, 186, 138], build: buildTwinSilverbirch },
-  c10_bir_golden_autumn_sugar_maple: { vs: 0.042, span: [133, 173, 131], build: buildGoldenSugarMaple },
-  c10_bir_crimson_five_lobe_maple: { vs: 0.041, span: [147, 182, 155], build: buildCrimsonFiveLobeMaple },
-  c10_bir_waterside_weeping_willow: { vs: 0.041, span: [147, 186, 145], build: buildWeepingWillow },
-  c10_bir_tiered_canopy_ancient_oak: { vs: 0.042, span: [160, 198, 160], build: buildAncientOak },
-  c10_bir_mossy_old_beech_tree: { vs: 0.041, span: [135, 169, 136], build: buildMossyBeech },
-  c10_bir_towering_silver_poplar: { vs: 0.042, span: [140, 204, 133], build: buildSilverPoplar },
-  c10_bir_fruited_wild_cherry_tree: { vs: 0.04, span: [140, 167, 134], build: buildFruitedWildCherry },
+  c10_bir_golden_autumn_sugar_maple: { vs: 0.046, originY: -0.368, span: [107, 149, 107], build: buildGoldenSugarMapleW07 },
+  c10_bir_crimson_five_lobe_maple: { vs: 0.048, originY: -0.24, span: [111,138,105], build: buildCrimsonFiveLobeMapleW02 },
+  c10_bir_waterside_weeping_willow: { vs: 0.048, originY: -0.24, span: [105,137,105], build: buildWeepingWillowW02 },
+  c10_bir_tiered_canopy_ancient_oak: { vs: 0.048, originY: -0.24, span: [121,146,116], build: buildAncientOakW02 },
+  c10_bir_mossy_old_beech_tree: { vs: 0.046, originY: -0.368, span: [105, 149, 105], build: buildMossyBeechW08 },
+  c10_bir_towering_silver_poplar: { vs: 0.046, originY: -0.368, span: [109, 162, 103], build: buildSilverPoplarW08 },
+  c10_bir_fruited_wild_cherry_tree: { vs: 0.045, originY: -0.36, span: [109, 149, 105], build: buildFruitedWildCherryW07 },
   c10_bir_verdant_tulip_poplar: { vs: 0.042, span: [136, 199, 135], build: buildTulipPoplar },
-  c10_bir_vine_draped_ancient_elm: { vs: 0.041, span: [142, 191, 137], build: buildVineAncientElm },
+  c10_bir_vine_draped_ancient_elm: { vs: 0.048, originY: -0.24, span: [107,137,104], build: buildVineAncientElmW02 },
   c10_bir_woodedge_crooked_locust: { vs: 0.04, span: [140, 166, 130], build: buildCrookedLocust },
   c10_bir_whitebirch_sapling_thicket: { vs: 0.025, span: [81, 110, 78], build: buildWhitebirchSaplingThicket },
   c10_bir_hydrangea_bloom_shrub: { vs: 0.02, span: [94, 78, 83], build: buildHydrangeaShrub },
@@ -1492,5 +2273,30 @@ export function buildBirchForestPart1V3(id, ctx = {}) {
 export function upgradeBirchForestPart1Entry(entry) {
   const cfg = BIRCH_FOREST_PART1_CONFIGS[entry.id];
   if (!cfg) return entry;
+  if (typeof cfg.originY === 'number') {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) =>
+        c.bounds
+          ? Object.freeze({
+              ...c,
+              bounds: Object.freeze({
+                min: Object.freeze({ x: -0.34, y: 0, z: -0.34 }),
+                max: Object.freeze({ x: 0.34, y: +(Math.min(bounds.max.y, 4.2)).toFixed(3), z: 0.34 }),
+              }),
+            })
+          : c
+      )
+    );
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

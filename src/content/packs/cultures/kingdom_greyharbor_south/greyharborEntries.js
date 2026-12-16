@@ -751,26 +751,26 @@ function createSpiceClipperSchoonerEntry() {
   const nameEn = 'Greyharbor Monsoon-Class Spice Clipper Schooner';
   const lore = '自由海商同盟驰骋南洋香料航线的双桅纵帆快船，吃水一点七五米的包铜流线窄龙骨兼顾近礁航道通行与横风高速抢风，柚木船壳镶有珊瑚白舷带，船尾设黄铜舵轮，船首斜桅留有迎风灵宠站位。';
   const draftDepthM = 1.75;
-  const hullLengthM = 15.6;
-  const beamWidthM = 4.5;
-  const vesselVoxelM = 0.035; // 50 * 0.035m = 1.75m exact draftDepthM (`<= 0.035m` prop ceiling!)
+  const hullLengthM = 4.375;
+  const beamWidthM = 1.54;
+  const vesselVoxelM = 0.035; // 50 * 0.035m = 1.75m exact draftDepthM
 
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -2.5, y: -draftDepthM, z: -8.0 }),
-    max: Object.freeze({ x: 2.5, y: 12.25, z: 8.0 }),
+    min: Object.freeze({ x: -0.8575, y: -draftDepthM, z: -2.695 }),
+    max: Object.freeze({ x: 0.8575, y: 3.815, z: 2.695 }),
   });
 
   const colliders = Object.freeze([
-    makeAabbCollider(`${id}_col_hull_keel`, id, -2.0, -draftDepthM, -6.5, 2.0, 1.0, 6.8, 'vessel_hull', 0),
-    makeAabbCollider(`${id}_col_quarterdeck`, id, -1.8, 1.0, -6.4, 1.8, 2.1, -3.5, 'vessel_quarterdeck', 0),
+    makeAabbCollider(`${id}_col_hull_keel`, id, -0.77, -draftDepthM, -2.35, 0.77, 0.95, 2.38, 'vessel_hull', 0),
+    makeAabbCollider(`${id}_col_quarterdeck`, id, -0.68, 0.95, -2.32, 0.68, 1.55, -1.15, 'vessel_quarterdeck', 0),
   ]);
 
   const deckStationAnchors = [
-    { stationId: 'helm_stern_wheel', role: 'helm', labelZh: '船尾黄铜舵轮掌舵位', localOffset: { x: 0, y: 1.85, z: -4.4 } },
-    { stationId: 'mainmast_sail_trim', role: 'sail_trim', labelZh: '主桅纵帆缭绳操帆位', localOffset: { x: 0, y: 1.0, z: -1.8 } },
-    { stationId: 'foremast_sail_trim', role: 'sail_trim', labelZh: '前桅三角帆控帆位', localOffset: { x: 0, y: 1.0, z: 2.2 } },
-    { stationId: 'starboard_lookout', role: 'crew_deck', labelZh: '右舷海商护航观海位', localOffset: { x: 1.35, y: 1.0, z: 0.4 } },
-    { stationId: 'bowsprit_pet_perch', role: 'pet_station', labelZh: '船首斜桅灵宠迎风站位', localOffset: { x: 0, y: 1.35, z: 5.8 } },
+    { stationId: 'helm_stern_wheel', role: 'helm', labelZh: '船尾黄铜舵轮掌舵位', localOffset: { x: 0, y: 1.08, z: -1.82 } },
+    { stationId: 'mainmast_sail_trim', role: 'sail_trim', labelZh: '主桅纵帆缭绳操帆位', localOffset: { x: 0, y: 0.84, z: -0.92 } },
+    { stationId: 'foremast_sail_trim', role: 'sail_trim', labelZh: '前桅三角帆控帆位', localOffset: { x: 0, y: 0.84, z: 0.68 } },
+    { stationId: 'starboard_lookout', role: 'crew_deck', labelZh: '右舷海商护航观海位', localOffset: { x: 0.48, y: 0.84, z: -0.1 } },
+    { stationId: 'bowsprit_pet_perch', role: 'pet_station', labelZh: '船首斜桅灵宠迎风站位', localOffset: { x: 0, y: 1.18, z: 2.24 } },
   ];
 
   const interactionSockets = Object.freeze(
@@ -796,10 +796,10 @@ function createSpiceClipperSchoonerEntry() {
     beamMeters: beamWidthM,
     draftMeters: draftDepthM,
     samplePointsLocal: Object.freeze([
-      Object.freeze({ x: 0, y: -draftDepthM, z: 6.2 }),
-      Object.freeze({ x: 0, y: -draftDepthM, z: -6.0 }),
-      Object.freeze({ x: -1.9, y: -0.85, z: 0 }),
-      Object.freeze({ x: 1.9, y: -0.85, z: 0 }),
+      Object.freeze({ x: 0, y: -draftDepthM, z: 2.1 }),
+      Object.freeze({ x: 0, y: -draftDepthM, z: -2.05 }),
+      Object.freeze({ x: -0.72, y: -0.85, z: 0 }),
+      Object.freeze({ x: 0.72, y: -0.85, z: 0 }),
       Object.freeze({ x: 0, y: -draftDepthM, z: 0 }),
     ]),
     deckFloors: Object.freeze([
@@ -808,8 +808,8 @@ function createSpiceClipperSchoonerEntry() {
         domainId: 3,
         floorId: 0,
         ownerId: 771,
-        bottomY: 0.65,
-        topY: 1.0,
+        bottomY: 0.56,
+        topY: 0.84,
         normalX: 0,
         normalY: 1,
         normalZ: 0,

@@ -385,7 +385,7 @@ function buildGypsumBlossomWall(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 18. c10_udk_karst_travertine_terrace_pool (Subterranean Travertine Terrace Pools — Y >= 52)
+// 18. c10_udk_karst_travertine_terrace_pool (Subterranean Travertine Terrace Pools -- Y >= 52)
 function buildTravertineTerracePool(id, ctx) {
   const g = grid(96, 84, 90, 0.030);
   const cx = 48;
@@ -451,24 +451,145 @@ function buildTravertineTerracePool(id, ctx) {
   return finish(id, g, ctx);
 }
 
+/* ============================================================================
+ * W08 Natural Subterranean Bedrock Root & Submerged Bounds Helpers (Part 2)
+ * ========================================================================== */
+
+function shiftSubmergedHandle2(h, yShift) {
+  if (!h || !yShift) return h;
+  if (h.object3D && Array.isArray(h.object3D.buffers)) {
+    for (const buf of h.object3D.buffers) {
+      const pos = buf && buf.positions;
+      if (pos && typeof pos.length === 'number') {
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += yShift;
+        }
+      }
+    }
+  }
+  if (h.bounds && h.bounds.min && h.bounds.max) {
+    h.bounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + yShift).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + yShift).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+  }
+  return h;
+}
+
+function sculptNaturalRootClaws2(g, {
+  cx,
+  cz,
+  sink,
+  coreR = 11,
+  coreTop = 9,
+  rockDark = P.basaltAbyss,
+  rockMid = P.magnetitePitch,
+  veinMat = null,
+  claws = [],
+}) {
+  for (let y = 0; y <= sink + coreTop; y += 1) {
+    const t = y / Math.max(1, sink + coreTop);
+    const r = coreR * (0.42 + 0.58 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5));
+    g.ellipsoid(cx, y, cz, r, 1.15, r * 0.92, y < sink - 2 ? rockDark : rockMid, 1);
+  }
+
+  for (let i = 0; i < claws.length; i += 1) {
+    const [ang, reach, r0, riseTop, tipY = 0] = claws[i];
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const xMid = cx + ca * reach * 0.54 + Math.sin(i * 2.1) * 2.2;
+    const zMid = cz + sa * reach * 0.54 - Math.cos(i * 1.7) * 2.2;
+    const xTip = cx + ca * reach;
+    const zTip = cz + sa * reach;
+
+    strand(
+      g,
+      [
+        [cx + ca * (coreR * 0.45), sink + riseTop, cz + sa * (coreR * 0.45)],
+        [xMid, Math.round((sink + tipY) * 0.52) + 2, zMid],
+        [xTip, tipY + 1, zTip],
+      ],
+      i % 2 === 0 ? rockMid : rockDark,
+      r0,
+      1
+    );
+    g.ellipsoid(xTip, tipY + 1, zTip, Math.max(2.2, r0 * 0.72), 1.8, Math.max(2.2, r0 * 0.72), rockDark, 1);
+    if (tipY === 0) {
+      g.box(
+        Math.round(xTip) - 1,
+        0,
+        Math.round(zTip) - 1,
+        Math.round(xTip) + 1,
+        2,
+        Math.round(zTip) + 1,
+        rockDark,
+        1
+      );
+    }
+    if (veinMat) {
+      strand(
+        g,
+        [
+          [cx + ca * (coreR * 0.55), sink + riseTop + 1, cz + sa * (coreR * 0.55)],
+          [xMid, Math.round((sink + tipY) * 0.58) + 3, zMid],
+          [cx + ca * (reach * 0.84), tipY + 3, cz + sa * (reach * 0.84)],
+        ],
+        veinMat,
+        Math.max(1.0, r0 * 0.36),
+        MAT_GLOW
+      );
+    }
+  }
+}
+
 // 19. c10_udk_cryst_magnetite_dark_spire (Lustrous Magnetite Basalt Spire)
+// Zero coaster disk + asymmetric jagged magnetite bedrock roots reaching minY <= -0.32m
 function buildMagnetiteDarkSpire(id, ctx) {
-  const g = grid(84, 98, 84, 0.030);
+  const vs = 0.030;
+  const sink = 12; // -12 * 0.030 = -0.360m <= -0.32m
+  const g = grid(84, 112, 84, vs);
   const cx = 42;
   const cz = 42;
 
-  stampCavernPlinth(g, cx, cz, 35, 35, 10, P.basaltWet, P.basaltAbyss, P.galenaSilver, 37);
-  g.ellipsoid(cx, 11, cz, 22, 5.5, 22, P.magnetitePitch, 1);
+  // Asymmetric 4-claw jagged hexagonal magnetite & dark-basalt bedrock roots reaching y = 0 (no coaster disk!)
+  sculptNaturalRootClaws2(g, {
+    cx,
+    cz,
+    sink,
+    coreR: 11.5,
+    coreTop: 10,
+    rockDark: P.basaltAbyss,
+    rockMid: P.magnetitePitch,
+    veinMat: P.glowAzureVein,
+    claws: [
+      [0.26, 28, 4.6, 9, 0],
+      [1.78, 25, 4.2, 8, 1],
+      [3.34, 30, 4.8, 10, 0],
+      [4.90, 24, 4.3, 8, 0],
+    ],
+  });
+
+  // Irregular fractured magnetite-galena crags gripping the spire cluster base
+  g.ellipsoid(cx - 8, sink + 7, cz + 6, 12, 5.5, 10, P.magnetitePitch, 1);
+  g.ellipsoid(cx + 9, sink + 6, cz - 7, 11, 5.0, 9.5, P.basaltWet, 1);
 
   // Seven stepped metallic pitch-black & cold-indigo magnetite spires with silver cleavage facets
   const spires = [
-    [cx, 10, cz, 1, 81, 0, 80, 10.5, false],
-    [cx - 13, 9, cz - 4, -5, 58, -3, 58, 7.4, true],
-    [cx + 13, 9, cz + 3, 6, 62, 2, 62, 7.6, false],
-    [cx - 4, 9, cz + 13, -2, 48, 6, 48, 6.6, true],
-    [cx + 5, 9, cz - 13, 3, 52, -6, 52, 6.8, false],
-    [cx - 17, 8, cz + 10, -7, 34, 5, 36, 5.4, false],
-    [cx + 16, 8, cz - 11, 7, 36, -5, 38, 5.6, true],
+    [cx, sink + 8, cz, 1, 81, 0, 80, 10.5, false],
+    [cx - 13, sink + 7, cz - 4, -5, 58, -3, 58, 7.4, true],
+    [cx + 13, sink + 7, cz + 3, 6, 62, 2, 62, 7.6, false],
+    [cx - 4, sink + 7, cz + 13, -2, 48, 6, 48, 6.6, true],
+    [cx + 5, sink + 7, cz - 13, 3, 52, -6, 52, 6.8, false],
+    [cx - 17, sink + 5, cz + 10, -7, 35, 5, 37, 5.4, false],
+    [cx + 16, sink + 5, cz - 11, 7, 37, -5, 39, 5.6, true],
   ];
   for (const [x0, y0, z0, dx, dy, dz, steps, rBase, silverTop] of spires) {
     stampHexPrism(g, {
@@ -489,22 +610,22 @@ function buildMagnetiteDarkSpire(id, ctx) {
     });
   }
 
-  // Glowing azure-violet magnetic leyline veins & adhered star-glint ore seams climbing the spires
+  // Glowing azure-violet magnetic leyline veins climbing from the submerged roots up the central spire
   for (let v = 0; v < 4; v += 1) {
     const ang0 = (v / 4) * Math.PI * 2;
     const pts = [];
-    for (let k = 0; k <= 14; k += 1) {
-      const t = k / 14;
-      const y = 11 + t * 72;
-      const rad = (1 - t * 0.72) * 9.5;
-      const ang = ang0 + t * 2.1;
+    for (let k = 0; k <= 15; k += 1) {
+      const t = k / 15;
+      const y = 4 + t * (sink + 77);
+      const rad = (1 - t * 0.70) * 10.2;
+      const ang = ang0 + t * 2.2;
       pts.push([cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad]);
     }
     strand(g, pts, v % 2 === 0 ? P.glowAzureVein : P.glowCyanBright, 1.0, MAT_GLOW);
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 3, cz);
+  return shiftSubmergedHandle2(finish(id, g, ctx), -sink * vs);
 }
 
 // 20. c10_udk_cryst_moonwhite_radial_spray (Moon-White Radial Quartz Spray)
@@ -562,36 +683,62 @@ function buildMoonwhiteRadialSpray(id, ctx) {
 }
 
 // 21. c10_udk_cryst_amber_resin_outcrop (Fossil-Amber Seam Shale Outcrop)
+// Deep shale & petrified-heartwood bedrock taproots reaching minY <= -0.30m (zero coaster disk!)
 function buildAmberResinOutcrop(id, ctx) {
-  const g = grid(84, 78, 80, 0.028);
+  const vs = 0.028;
+  const sink = 12; // -12 * 0.028 = -0.336m <= -0.30m
+  const g = grid(84, 92, 80, vs);
   const cx = 42;
   const cz = 40;
 
-  stampCavernPlinth(g, cx, cz, 36, 34, 9, P.limestoneDark, P.basaltAbyss, P.mossEmerald, 47);
+  // Deep tilted shale & petrified-heartwood taproots plunging to y = 0 (non-disk asymmetric claws!)
+  sculptNaturalRootClaws2(g, {
+    cx: cx - 3,
+    cz: cz - 1,
+    sink,
+    coreR: 11.5,
+    coreTop: 10,
+    rockDark: P.basaltAbyss,
+    rockMid: P.petrifiedBark,
+    veinMat: P.glowAmberHoney,
+    claws: [
+      [0.20, 27, 4.6, 9, 0],
+      [1.82, 23, 4.1, 7, 0],
+      [3.16, 28, 4.9, 10, 0],
+      [4.74, 24, 4.2, 8, 1],
+    ],
+  });
+
+  // Asymmetric tilted shale & mossy limestone root ledges flanking the amber fracture seam
+  g.ellipsoid(cx - 16, sink + 6, cz - 8, 12, 6, 10, P.limestoneDark, 1);
+  g.ellipsoid(cx + 14, sink + 5, cz + 6, 11, 5.5, 9, P.mossEmerald, 1);
 
   // Tilted petrified ancient heartwood & compressed shale strata sandwiching glowing amber resin seams
   g.sculptTaperedSpine(
     [
-      { x: cx - 18, y: 8, z: cz - 10, rx: 14, ry: 9, rz: 13 },
-      { x: cx - 6, y: 34, z: cz - 6, rx: 16, ry: 11, rz: 14 },
-      { x: cx + 10, y: 58, z: cz - 4, rx: 12, ry: 8, rz: 11 },
+      { x: cx - 18, y: sink + 5, z: cz - 10, rx: 14, ry: 9, rz: 13 },
+      { x: cx - 6, y: sink + 33, z: cz - 6, rx: 16, ry: 11, rz: 14 },
+      { x: cx + 10, y: sink + 57, z: cz - 4, rx: 12, ry: 8, rz: 11 },
     ],
-    { stepsPerSeg: 14, colorFn: (x, y, z) => (y % 9 < 4 ? P.petrifiedBark(x & ~1, y, z & ~1) : P.shaleSilver(x & ~1, y, z & ~1)) }
+    {
+      stepsPerSeg: 14,
+      colorFn: (x, y, z) => (y % 9 < 4 ? P.petrifiedBark(x & ~1, y, z & ~1) : P.shaleSilver(x & ~1, y, z & ~1)),
+    }
   );
   // Upper capping shale hood
   g.sculptTaperedSpine(
     [
-      { x: cx - 8, y: 48, z: cz - 4, rx: 15, ry: 6, rz: 13 },
-      { x: cx + 10, y: 66, z: cz - 2, rx: 11, ry: 5, rz: 10 },
+      { x: cx - 8, y: sink + 47, z: cz - 4, rx: 15, ry: 6, rz: 13 },
+      { x: cx + 10, y: sink + 65, z: cz - 2, rx: 11, ry: 5, rz: 10 },
     ],
     { stepsPerSeg: 12, colorFn: (x, y, z) => P.limestoneWarm(x & ~1, y, z & ~1) }
   );
 
   // Three massive translucent golden-orange fossil-amber resin lobes bulging from the split strata
   for (const [ax, ay, az, rx, ry, rz] of [
-    [cx + 3, 31, cz + 6, 15, 17, 13],
-    [cx - 12, 22, cz + 8, 10, 11, 9],
-    [cx + 16, 24, cz + 5, 9.5, 12, 9],
+    [cx + 3, sink + 30, cz + 6, 15, 17, 13],
+    [cx - 12, sink + 21, cz + 8, 10, 11, 9],
+    [cx + 16, sink + 23, cz + 5, 9.5, 12, 9],
   ]) {
     g.ellipsoid(
       ax,
@@ -610,18 +757,24 @@ function buildAmberResinOutcrop(id, ctx) {
   }
 
   // Preserved prehistoric emerald fern frond visible across the polished front fracture window
-  strand(g, [[cx + 2, 19, cz + 18], [cx + 3, 41, cz + 17]], P.glowEmeraldFern, 1.0, MAT_GLOW);
+  strand(g, [[cx + 2, sink + 18, cz + 18], [cx + 3, sink + 40, cz + 17]], P.glowEmeraldFern, 1.0, MAT_GLOW);
   for (let f = 0; f < 5; f += 1) {
-    const fy = 22 + f * 4;
+    const fy = sink + 21 + f * 4;
     const span = 6 - Math.floor(f * 0.7);
-    strand(g, [[cx + 3 - span, fy + 2, cz + 18], [cx + 3, fy, cz + 18], [cx + 3 + span, fy + 2, cz + 18]], P.glowEmeraldFern, 0, MAT_GLOW);
+    strand(
+      g,
+      [[cx + 3 - span, fy + 2, cz + 18], [cx + 3, fy, cz + 18], [cx + 3 + span, fy + 2, cz + 18]],
+      P.glowEmeraldFern,
+      0,
+      MAT_GLOW
+    );
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 3, cz);
+  return shiftSubmergedHandle2(finish(id, g, ctx), -sink * vs);
 }
 
-// 22. c10_udk_karst_echo_lotus_basin (Echo-Drip Calcite Lotus Basin — Y >= 52)
+// 22. c10_udk_karst_echo_lotus_basin (Echo-Drip Calcite Lotus Basin -- Y >= 52)
 function buildEchoLotusBasin(id, ctx) {
   const g = grid(88, 82, 88, 0.028);
   const cx = 44;
@@ -792,7 +945,7 @@ function buildDugoutMooringPost(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 25. c10_udk_ruin_drow_wrought_waylamp (Wrought-Iron Spiderweb Crystal Waylamp — 100% 6-connected!)
+// 25. c10_udk_ruin_drow_wrought_waylamp (Wrought-Iron Spiderweb Crystal Waylamp -- 100% 6-connected!)
 function buildDrowWroughtWaylamp(id, ctx) {
   const g = grid(78, 108, 72, 0.026);
   const cx = 32;
@@ -1005,7 +1158,7 @@ function buildNaturalChasmArch(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 28. c10_udk_ruin_eddy_cobble_shoal (Swirling Eddy Cobble Shoal — Y >= 52)
+// 28. c10_udk_ruin_eddy_cobble_shoal (Swirling Eddy Cobble Shoal -- Y >= 52)
 function buildEddyCobbleShoal(id, ctx) {
   const g = grid(94, 80, 88, 0.030);
   const cx = 47;
@@ -1062,7 +1215,7 @@ function buildEddyCobbleShoal(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 29. c10_udk_ruin_vent_cold_fount (Deep-Cavern Draft Cold Fount — Y >= 52)
+// 29. c10_udk_ruin_vent_cold_fount (Deep-Cavern Draft Cold Fount -- Y >= 52)
 function buildVentColdFount(id, ctx) {
   const g = grid(84, 80, 84, 0.028);
   const cx = 42;
@@ -1199,22 +1352,21 @@ function buildGlowstoneWaystele(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 31. c10_udk_ruin_cliff_plank_catwalk (Cliff-Socketed Hardwood Catwalk — 100% 6-connected!)
+// 31. c10_udk_ruin_cliff_plank_catwalk (Cliff-Socketed Hardwood Catwalk -- 100% 6-connected!)
+// Deep basalt cliff wall foot, lower diagonal brace struts & forged-iron cliff anchor bolts reaching minY <= -0.35m
 function buildCliffPlankCatwalk(id, ctx) {
-  const g = grid(98, 90, 78, 0.032);
+  const vs = 0.032;
+  const sink = 12; // -12 * 0.032 = -0.384m <= -0.35m
+  const g = grid(98, 102, 78, vs);
   const cx = 49;
 
-  // Sheer cavern rock cliff slice (z = 8..26, y = 0..84) + dark subterranean river washing cliff foot (z = 24..68)
-  g.box(8, 0, 8, 90, 4, 68, P.basaltAbyss, 1);
-  g.box(10, 4, 26, 88, 8, 66, P.darkRiverAbyss, 1);
-  g.box(14, 8, 30, 84, 9, 64, P.darkRiverEddy, MAT_GLOW);
-
+  // Sheer craggy cavern rock cliff wall extending down into the submerged cliff bedrock (y = 0..95)
   stampCavernCliffWall(g, {
     x0: 8,
     x1: 90,
     zBack: 8,
     thickness: 16,
-    height: 83,
+    height: sink + 83,
     rockDark: P.limestoneDark,
     rockMid: P.limestoneWarm,
     veinMat: P.shaleSilver,
@@ -1223,43 +1375,104 @@ function buildCliffPlankCatwalk(id, ctx) {
     seed: 97,
   });
 
-  // Four heavy socketed cross-beams + diagonal wrought-iron triangular knee-brace struts pinned into cliff face
+  // Irregular craggy basalt cliff-foot bedrock spurs plunging to y = 0 + natural winding dark-river eddy pockets (zero flat slab!)
+  const spurSpecs = [
+    [18, 42, 9.5],
+    [38, 56, 11.0],
+    [58, 46, 10.0],
+    [78, 58, 10.5],
+  ];
+  for (const [sx, zTip, rBase] of spurSpecs) {
+    strand(
+      g,
+      [
+        [sx, sink + 6, 16],
+        [sx + (sx % 4 === 0 ? 2 : -2), Math.round(sink * 0.55), Math.round((16 + zTip) * 0.54)],
+        [sx, 1, zTip],
+      ],
+      P.basaltWet,
+      rBase * 0.46,
+      1
+    );
+    g.ellipsoid(sx, 2, zTip, rBase * 0.55, 2.4, rBase * 0.55, P.basaltAbyss, 1);
+    g.box(sx - 2, 0, 12, sx + 2, 3, Math.min(34, zTip), P.basaltAbyss, 1);
+  }
+  // Undulating dark-river eddy channel washing between the irregular cliff-toe spurs around ground level (y = sink - 3 .. sink + 2)
+  strand(
+    g,
+    [
+      [15, sink - 1, 31],
+      [30, sink, 38],
+      [49, sink, 34],
+      [68, sink, 40],
+      [83, sink - 1, 33],
+    ],
+    P.darkRiverAbyss,
+    6.2,
+    1
+  );
+  strand(
+    g,
+    [
+      [20, sink + 1, 32],
+      [38, sink + 1, 37],
+      [58, sink + 1, 35],
+      [77, sink + 1, 38],
+    ],
+    P.darkRiverEddy,
+    3.2,
+    MAT_GLOW
+  );
+
+  // Four heavy socketed cross-beams + upper & submerged lower diagonal brace struts + forged-iron cliff rock-anchor bolts
   const beamXs = [18, 38, 58, 78];
   for (const bx of beamXs) {
-    // Main horizontal cantilever bearer socketed deep into cliff (z = 16..54, y = 41..44)
-    g.box(bx - 1, 41, 16, bx + 2, 44, 54, P.petrifiedBark, 1);
-    // Iron wall-plate collar & diagonal triangular knee-brace strut from cliff (z = 21, y = 24) to outer beam (z = 51, y = 41)
-    g.box(bx - 2, 22, 20, bx + 3, 46, 23, P.castIronHeavy, 1);
-    strand(g, [[bx, 24, 22], [bx, 33, 37], [bx, 42, 51]], P.wroughtIronDark, 1.5, 1);
+    // Main horizontal cantilever bearer socketed deep into cliff (z = 16..54, y = sink + 41 .. sink + 44)
+    g.box(bx - 1, sink + 41, 16, bx + 2, sink + 44, 54, P.petrifiedBark, 1);
+
+    // Full-depth forged-iron cliff anchor plate descending into submerged bedrock (y = 2 .. sink + 46, z = 19..23)
+    g.box(bx - 2, 2, 19, bx + 3, sink + 46, 23, P.castIronHeavy, 1);
+    // Forged-iron rock-anchor bolts & anchor rods driven deep into the cliff wall (including submerged y = 3, 10)
+    for (const ay of [3, 10, sink + 10, sink + 24, sink + 38]) {
+      g.box(bx - 1, ay - 1, 12, bx + 2, ay + 1, 25, P.wroughtIronDark, 1);
+      setV(g, bx, ay, 26, P.galenaSilver, 1);
+    }
+
+    // Upper diagonal wrought-iron knee-brace strut from cliff (z = 22, y = sink + 24) to outer beam (z = 51, y = sink + 42)
+    strand(g, [[bx, sink + 24, 22], [bx, sink + 33, 37], [bx, sink + 42, 51]], P.wroughtIronDark, 1.5, 1);
+    // Deep lower diagonal timber-and-iron brace strut rising from submerged cliff anchor (y = 3, z = 22) to mid & outer bearer!
+    strand(g, [[bx, 3, 22], [bx, sink + 18, 32], [bx, sink + 33, 37]], P.petrifiedBark, 1.6, 1);
+    strand(g, [[bx, 5, 23], [bx, sink + 41, 47]], P.castIronHeavy, 1.2, 1);
+
     // Vertical iron tension tie in the middle of the triangular bracket
-    strand(g, [[bx, 33, 37], [bx, 42, 37]], P.castIronHeavy, 1.1, 1);
-    // Outer guardrail stanchion post rising from bearer end (z = 52..54, y = 44..60)
-    g.box(bx - 1, 44, 52, bx + 1, 60, 54, P.wroughtIronDark, 1);
+    strand(g, [[bx, sink + 33, 37], [bx, sink + 42, 37]], P.castIronHeavy, 1.1, 1);
+    // Outer guardrail stanchion post rising from bearer end (z = 52..54, y = sink + 44 .. sink + 60)
+    g.box(bx - 1, sink + 44, 52, bx + 1, sink + 60, 54, P.wroughtIronDark, 1);
   }
 
-  // Thick cross-laid hardwood catwalk planks (x = 12..86, z = 24..51, y = 45..46) with plank seam relief
+  // Thick cross-laid hardwood catwalk planks (x = 12..86, z = 23..51, y = sink + 45 .. sink + 46)
   for (let x = 12; x <= 86; x += 1) {
     const isGap = x % 6 === 0;
-    const plankMat = (Math.floor(x / 6) % 2 === 0) ? P.hardwoodPlank : P.dugoutHull;
-    g.box(x, isGap ? 44 : 45, 23, x, 46, 51, isGap ? P.petrifiedBark : plankMat, 1);
+    const plankMat = Math.floor(x / 6) % 2 === 0 ? P.hardwoodPlank : P.dugoutHull;
+    g.box(x, isGap ? sink + 44 : sink + 45, 23, x, sink + 46, 51, isGap ? P.petrifiedBark : plankMat, 1);
   }
 
   // Thick timber top handrail + mid-height sagged iron guard chain + glowing corner safety lanterns
-  g.box(14, 58, 52, 82, 60, 54, P.hardwoodPlank, 1);
+  g.box(14, sink + 58, 52, 82, sink + 60, 54, P.hardwoodPlank, 1);
   for (let i = 0; i < beamXs.length - 1; i += 1) {
     const xA = beamXs[i];
     const xB = beamXs[i + 1];
     const xM = Math.round((xA + xB) * 0.5);
-    strand(g, [[xA, 53, 53], [xM, 49, 53], [xB, 53, 53]], P.galenaSilver, 1.0, 1);
+    strand(g, [[xA, sink + 53, 53], [xM, sink + 49, 53], [xB, sink + 53, 53]], P.galenaSilver, 1.0, 1);
   }
-  g.ellipsoid(18, 63, 53, 2.5, 3.0, 2.5, P.glowAmberHoney, MAT_GLOW);
-  g.ellipsoid(78, 63, 53, 2.5, 3.0, 2.5, P.glowCyanBright, MAT_GLOW);
+  g.ellipsoid(18, sink + 63, 53, 2.5, 3.0, 2.5, P.glowAmberHoney, MAT_GLOW);
+  g.ellipsoid(78, sink + 63, 53, 2.5, 3.0, 2.5, P.glowCyanBright, MAT_GLOW);
 
-  ensureSingleComponent(g, cx, 3, 20);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, sink + 3, 18);
+  return shiftSubmergedHandle2(finish(id, g, ctx), -sink * vs);
 }
 
-// 32. c10_udk_ruin_mirror_still_pool (Windless Obsidian-Mirror Cavern Pool — Y >= 52)
+// 32. c10_udk_ruin_mirror_still_pool (Windless Obsidian-Mirror Cavern Pool -- Y >= 52)
 function buildMirrorStillPool(id, ctx) {
   const g = grid(94, 82, 92, 0.030);
   const cx = 47;
@@ -1430,9 +1643,58 @@ export const PART2_SUBTERRANEAN_V3_SPECS = Object.freeze({
   },
 });
 
+const W08_PART2_SUBMERGED_IDS = new Set([
+  'c10_udk_cryst_magnetite_dark_spire',
+  'c10_udk_cryst_amber_resin_outcrop',
+  'c10_udk_ruin_cliff_plank_catwalk',
+]);
+
+const W08_PART2_BOUNDS_CACHE = new Map();
+
+function getSubmergedMetaPart2(id, cfg) {
+  if (W08_PART2_BOUNDS_CACHE.has(id)) return W08_PART2_BOUNDS_CACHE.get(id);
+  const sample = cfg.build(id, { lodLevel: 0 });
+  const b = sample.bounds;
+  sample.dispose?.();
+  const bounds = {
+    min: { x: +b.min.x.toFixed(5), y: +b.min.y.toFixed(5), z: +b.min.z.toFixed(5) },
+    max: { x: +b.max.x.toFixed(5), y: +b.max.y.toFixed(5), z: +b.max.z.toFixed(5) },
+  };
+  const span = [
+    Math.max(1, Math.round((bounds.max.x - bounds.min.x) / cfg.vs)),
+    Math.max(1, Math.round((bounds.max.y - bounds.min.y) / cfg.vs)),
+    Math.max(1, Math.round((bounds.max.z - bounds.min.z) / cfg.vs)),
+  ];
+  const meta = { bounds, span };
+  W08_PART2_BOUNDS_CACHE.set(id, meta);
+  return meta;
+}
+
 export function upgradeSubterraneanPart2Entry(entry) {
   if (!entry) return entry;
   const cfg = PART2_SUBTERRANEAN_V3_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  if (!W08_PART2_SUBMERGED_IDS.has(entry.id)) {
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  }
+  const { bounds, span } = getSubmergedMetaPart2(entry.id, cfg);
+  const scalePoint = (p) =>
+    Object.fromEntries(
+      ['x', 'y', 'z'].map((k) => [
+        k,
+        +(
+          bounds.min[k] +
+          ((p[k] - entry.bounds.min[k]) * (bounds.max[k] - bounds.min[k])) /
+            Math.max(1e-6, entry.bounds.max[k] - entry.bounds.min[k])
+        ).toFixed(5),
+      ])
+    );
+  const colliders = entry.colliders?.map((c) =>
+    c.bounds ? { ...c, bounds: { min: scalePoint(c.bounds.min), max: scalePoint(c.bounds.max) } } : c
+  );
+  return upgrade(entry, cfg.build, cfg.vs, span, {
+    allowSubmergedBelowZero: true,
+    bounds,
+    ...(colliders ? { colliders } : {}),
+  });
 }

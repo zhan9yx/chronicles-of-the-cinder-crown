@@ -442,76 +442,392 @@ function buildEngravedBrokenWatch(id, ctx) {
   return finalizeClue(id, g, ctx);
 }
 
+const STORY_CHEST_PI_YAW = Math.PI;
+const STORY_CHEST_ROT_PI = Object.freeze({ x: 0, y: 1, z: 0, w: 0 });
+const STORY_CHEST_UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
+
+function makeStoryChestFrontTransform(socketId, x, y, z) {
+  const px = Math.round(x * 10000) / 10000;
+  const py = Math.round(y * 10000) / 10000;
+  const pz = Math.round(z * 10000) / 10000;
+  return Object.freeze({
+    socketId,
+    parentBoneId: 'root',
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    yaw: STORY_CHEST_PI_YAW,
+    rotation: STORY_CHEST_ROT_PI,
+    scale: STORY_CHEST_UNIT_SCALE,
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      -1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, -1, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
+
+function measureStoryChestOffsets(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const vs = g.voxelSize;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshStoryChestSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureStoryChestOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return {
+    positions,
+    normals,
+    colors,
+    indices,
+    attributes: {
+      position: positions,
+      normal: normals,
+      color: colors,
+    },
+    index: indices,
+  };
+}
+
+function assembleArticulatedStoryChest(id, fullGrid, bodyGrid, lidGrid, lidNodeName, articulations, ctx, bodyMat, lidMat) {
+  bodyGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const pr = fullGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullHandle = finish(id, fullGrid, ctx, {
+    articulatedParts: articulations,
+  });
+  fullHandle.object3D.prunedFloatingVoxelCount = pr.pruned;
+
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+
+  const fullOffsets = measureStoryChestOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshStoryChestSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: bodyMat,
+    },
+    {
+      name: lidNodeName,
+      geometry: meshStoryChestSubGridInFullFrame(lidGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+      material: lidMat,
+    },
+  ];
+
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    buffers: fullHandle.object3D.buffers,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    prunedFloatingVoxelCount: pr.pruned,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    articulatedParts: articulations,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
+}
+
+export const BANK_CASKET_ARTICULATIONS = Object.freeze([
+  Object.freeze({
+    node: 'bank_casket_lid',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([-0.0403, 0.1643, -0.093]),
+    angle: -1.55,
+    maxAngle: 1.55,
+    damping: 12,
+  }),
+]);
+
+export const BANK_CASKET_SOCKETS = Object.freeze([
+  Object.freeze({
+    id: 'c11_sty_locked_empty_bank_casket_sock_lid',
+    entityId: 'c11_sty_locked_empty_bank_casket',
+    floorId: 0,
+    part: 'bank_casket_lid',
+    actionId: 'act_open_bank_casket_lid',
+    labelZh: '掀开钱庄匣盖',
+    exitLabelZh: '合上钱庄匣盖',
+    approachLocal: makeStoryChestFrontTransform('casket_lid_approach', 0, 0, 0.62),
+    contactLocal: makeStoryChestFrontTransform('casket_lid_contact', 0, 0, 0.36),
+    exitLocal: makeStoryChestFrontTransform('casket_lid_exit', 0, 0, 0.74),
+    actorAnchor: 'feet',
+    approachRadius: 1.25,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+  Object.freeze({
+    id: 'c11_sty_locked_empty_bank_casket_sock_seam',
+    entityId: 'c11_sty_locked_empty_bank_casket',
+    floorId: 0,
+    actionId: 'act_inspect_casket_false_bottom',
+    labelZh: '探查夹层暗扣',
+    approachLocal: makeStoryChestFrontTransform('casket_seam_approach', 0.22, 0, 0.62),
+    contactLocal: makeStoryChestFrontTransform('casket_seam_contact', 0.16, 0, 0.36),
+    exitLocal: makeStoryChestFrontTransform('casket_seam_exit', 0.24, 0, 0.74),
+    actorAnchor: 'feet',
+    approachRadius: 1.25,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+]);
+
+export const BANK_CASKET_FURNISHING_META = Object.freeze({
+  role: 'storage',
+  functionalSlotType: 'storage_chest',
+  interactionType: 'store',
+  motionClearanceM: 0.12,
+  articulations: BANK_CASKET_ARTICULATIONS,
+  storageProfile: Object.freeze({
+    kind: 'casket',
+    slots: 4,
+    lockable: true,
+    locked: false,
+    lootTags: Object.freeze(['escrow_clue', 'bank_receipt', 'lead_seal']),
+  }),
+  containerSpec: Object.freeze({
+    kind: 'casket',
+    slots: 4,
+    lockable: true,
+    defaultState: 'closed',
+  }),
+  interactionSockets: BANK_CASKET_SOCKETS,
+});
+
 /**
  * 4. 上锁空钱匣 (c11_sty_locked_empty_bank_casket)
- * Velvet forensic inspection tray, brass-cornered black-iron escrow strongbox with intact heavy
- * padlock on front, side false-bottom seam slid ajar revealing hidden catch & blank receipt slip.
+ * Velvet forensic inspection tray, brass-cornered black-iron escrow strongbox with real hollow
+ * velvet-lined interior compartment, independent rear-hinged lid, intact heavy padlock on front,
+ * side false-bottom seam slid ajar revealing hidden brass catch & blank receipt slip.
  */
-function buildLockedEmptyBankCasket(id, ctx) {
-  const g = grid(76, 48, 60, 0.0062);
+function buildLockedEmptyBankCasket(id, ctx = {}) {
+  const vs = 0.0062;
+  const bodyGrid = grid(76, 48, 60, vs);
+  const lidGrid = grid(76, 48, 60, vs);
   const darkOak = paint('timber', 0x472d1d);
   const crimsonVelvet = paint('silk', 0x6e1a28);
   const blackIron = paint('metal', 0x343a44);
   const walnutCore = paint('timber', 0x573824);
   const brass = paint('metal', 0xd8a842);
+  const brightBrass = paint('metal', 0xf2c85b);
   const leadSeal = paint('metal', 0x8f99a6);
   const vellum = paint('plaster', 0xf0e4c8);
 
-  // Framed crimson-velvet forensic inspection tray
-  stampChamferPlinth(g, 6, 0, 8, 70, 4, 52, 2, darkOak);
-  g.box(9, 4, 11, 67, 6, 49, crimsonVelvet);
-  g.box(7, 4, 9, 69, 7, 11, darkOak);
-  g.box(7, 4, 49, 69, 7, 51, darkOak);
-  g.box(7, 4, 9, 9, 7, 51, darkOak);
-  g.box(67, 4, 9, 69, 7, 51, darkOak);
+  // Part A: Framed crimson-velvet forensic inspection tray + hollow lower escrow strongbox body
+  stampChamferPlinth(bodyGrid, 6, 0, 8, 70, 4, 52, 2, darkOak);
+  bodyGrid.box(9, 4, 11, 67, 6, 49, crimsonVelvet);
+  bodyGrid.box(7, 4, 9, 69, 7, 11, darkOak);
+  bodyGrid.box(7, 4, 49, 69, 7, 51, darkOak);
+  bodyGrid.box(7, 4, 9, 9, 7, 51, darkOak);
+  bodyGrid.box(67, 4, 9, 69, 7, 51, darkOak);
 
-  // False-bottom walnut drawer plank slid halfway out to the right (+X = 48..63) exposing hollow underside!
-  g.box(20, 6, 17, 62, 9, 39, walnutCore);
-  g.box(46, 8, 20, 58, 9, 36, crimsonVelvet);
-  // Exposed secret brass spring-catch mechanism on the pulled-out false floor
-  g.box(50, 9, 26, 55, 11, 30, brass, MAT_METAL);
-  g.set(53, 11, 28, 0xffd269, MAT_GLOW);
+  // False-bottom walnut drawer plank slid halfway out to the right (+X = 48..63) exposing hollow underside
+  bodyGrid.box(20, 6, 17, 62, 9, 39, walnutCore);
+  bodyGrid.box(46, 8, 20, 58, 9, 36, crimsonVelvet);
+  // Exposed secret brass spring-catch mechanism (uses MAT_METAL so total drawCalls stays <= 2)
+  bodyGrid.box(50, 9, 26, 55, 11, 30, brass, MAT_METAL);
+  bodyGrid.set(53, 11, 28, brightBrass(53, 11, 28), MAT_METAL);
 
-  // Heavy brass-cornered black-iron & walnut bank casket body above (x = 14..50, y = 9..34, z = 16..40)
-  g.box(14, 9, 16, 50, 33, 40, (x, y, z) => {
+  // Lower black-iron & walnut bank casket body (x = 14..50, y = 9..26, z = 16..40)
+  bodyGrid.box(14, 9, 16, 50, 26, 40, (x, y, z) => {
     const edgeX = x <= 16 || x >= 48;
     const edgeZ = z <= 18 || z >= 38;
-    const edgeY = y <= 11 || y === 25 || y >= 31;
+    const edgeY = y <= 11 || y >= 25;
     if ((edgeX && edgeZ) || (edgeY && (edgeX || edgeZ))) return blackIron(x, y, z);
     return walnutCore(x, y, z);
   });
-  // Hollow out small side seam gap at right-bottom (y = 10..12, x = 47..50) showing tampering crevice
-  g.clearBox(46, 10, 20, 50, 12, 36);
 
-  // Brass corner reinforcement plates, domed top lid straps & iron carry bail
+  // Carve genuine hollow interior escrow compartment (x = 17..47, y = 12..26, z = 19..37)
+  bodyGrid.clearBox(17, 12, 19, 47, 26, 37);
+  // Crimson velvet lining across empty floor & interior walls + central walnut ledger divider
+  bodyGrid.box(17, 12, 19, 47, 13, 37, crimsonVelvet);
+  bodyGrid.box(17, 14, 19, 17, 24, 37, crimsonVelvet);
+  bodyGrid.box(47, 14, 19, 47, 24, 37, crimsonVelvet);
+  bodyGrid.box(18, 14, 19, 46, 24, 19, crimsonVelvet);
+  bodyGrid.box(18, 14, 37, 46, 24, 37, crimsonVelvet);
+  bodyGrid.box(31, 14, 20, 32, 21, 36, walnutCore);
+  // Torn corner of empty voucher slip & brass slot clips left inside the hollowed chamber
+  bodyGrid.box(21, 14, 23, 27, 14, 30, vellum);
+  bodyGrid.box(36, 14, 24, 43, 15, 26, brass, MAT_METAL);
+  bodyGrid.box(36, 14, 31, 43, 15, 33, brass, MAT_METAL);
+
+  // Hollow side tampering crevice at right-bottom (y = 10..12, x = 47..50)
+  bodyGrid.clearBox(46, 10, 20, 50, 12, 36);
+
+  // Lower brass corner plates, vertical straps & rear lower hinge knuckles (z = 15..16, y = 24..26)
   for (const bx of [14, 47]) {
     for (const bz of [16, 37]) {
-      g.box(bx, 29, bz, bx + 3, 34, bz + 3, brass, MAT_METAL);
-      g.box(bx, 9, bz, bx + 3, 13, bz + 3, brass, MAT_METAL);
+      bodyGrid.box(bx, 9, bz, bx + 3, 13, bz + 3, brass, MAT_METAL);
     }
   }
-  g.box(16, 33, 18, 48, 36, 38, blackIron, MAT_METAL);
   for (const sx of [22, 42]) {
-    g.box(sx, 12, 16, sx + 2, 36, 40, brass, MAT_METAL);
+    bodyGrid.box(sx, 12, 16, sx + 2, 26, 17, brass, MAT_METAL);
+    bodyGrid.box(sx, 12, 39, sx + 2, 26, 40, brass, MAT_METAL);
   }
-  strand(g, [[27, 36, 28], [29, 40, 28], [35, 40, 28], [37, 36, 28]], blackIron, 1.2, MAT_METAL);
+  for (const hx of [19, 41]) {
+    bodyGrid.box(hx, 24, 15, hx + 4, 26, 16, brass, MAT_METAL);
+  }
 
-  // Unbroken heavy front iron-and-brass padlock still locked fast on front hasp (+Z = 40..44)
-  g.box(29, 20, 40, 35, 29, 42, brass, MAT_METAL);
-  g.box(28, 13, 41, 36, 21, 44, blackIron, MAT_METAL);
-  g.box(31, 15, 44, 33, 18, 44, brass, MAT_METAL);
+  // Lower front padlock body & staple on front face (+Z = 40..44)
+  bodyGrid.box(29, 20, 40, 35, 25, 42, brass, MAT_METAL);
+  bodyGrid.box(28, 13, 41, 36, 21, 44, blackIron, MAT_METAL);
+  bodyGrid.box(31, 15, 44, 33, 18, 44, brass, MAT_METAL);
 
-  // Blank cream escrow receipt slip & severed lead seal tag spilling out of the side seam onto tray
+  // Blank cream escrow receipt slip & severed lead seal tag spilling out of side seam onto tray
   for (let i = 0; i <= 14; i += 1) {
     const rx = 49 + i;
     const ry = Math.max(6, 10 - Math.floor(i * 0.3));
-    g.box(rx, ry, 23, rx, ry + 1, 33, vellum, MAT_MATTE);
+    bodyGrid.box(rx, ry, 23, rx, ry + 1, 33, vellum, MAT_MATTE);
   }
-  g.box(57, 8, 25, 59, 8, 27, 0xb8242c, MAT_MATTE);
-  strand(g, [[46, 11, 39], [52, 7, 43], [58, 7, 44]], brass, 0, MAT_METAL);
-  g.ellipsoid(59, 7, 44, 2.4, 1.2, 2.4, leadSeal, MAT_METAL);
+  bodyGrid.box(57, 8, 25, 59, 8, 27, 0xb8242c, MAT_MATTE);
+  strand(bodyGrid, [[46, 11, 39], [52, 7, 43], [58, 7, 44]], brass, 0, MAT_METAL);
+  bodyGrid.ellipsoid(59, 7, 44, 2.4, 1.2, 2.4, leadSeal, MAT_METAL);
 
-  return finalizeClue(id, g, ctx);
+  // Part B: Independent Rear-Hinged Strongbox Lid (bank_casket_lid, pivots around rear edge z = 15.5, y = 26.5)
+  lidGrid.box(14, 27, 16, 50, 33, 40, (x, y, z) => {
+    const edgeX = x <= 16 || x >= 48;
+    const edgeZ = z <= 18 || z >= 38;
+    const edgeY = y <= 27 || y >= 31;
+    if ((edgeX && edgeZ) || (edgeY && (edgeX || edgeZ))) return blackIron(x, y, z);
+    return walnutCore(x, y, z);
+  });
+  // Carve hollow underside inside the lid and line with crimson velvet
+  lidGrid.clearBox(17, 27, 19, 47, 31, 37);
+  lidGrid.box(17, 32, 19, 47, 32, 37, crimsonVelvet);
+
+  // Upper brass corner reinforcement plates, domed iron top, brass straps, iron carry bail & rear upper hinge knuckles
+  for (const bx of [14, 47]) {
+    for (const bz of [16, 37]) {
+      lidGrid.box(bx, 29, bz, bx + 3, 34, bz + 3, brass, MAT_METAL);
+    }
+  }
+  lidGrid.box(16, 33, 18, 48, 36, 38, blackIron, MAT_METAL);
+  for (const sx of [22, 42]) {
+    lidGrid.box(sx, 27, 16, sx + 2, 36, 40, brass, MAT_METAL);
+  }
+  for (const hx of [19, 41]) {
+    lidGrid.box(hx, 27, 15, hx + 4, 29, 16, brass, MAT_METAL);
+  }
+  // Upper front clasp tongue engaging padlock
+  lidGrid.box(29, 26, 40, 35, 29, 42, brass, MAT_METAL);
+  strand(lidGrid, [[27, 36, 28], [29, 40, 28], [35, 40, 28], [37, 36, 28]], blackIron, 1.2, MAT_METAL);
+
+  const fullGrid = grid(76, 48, 60, vs);
+  for (let i = 0; i < fullGrid.cells.length; i += 1) {
+    if (bodyGrid.cells[i]) fullGrid.cells[i] = bodyGrid.cells[i];
+    if (lidGrid.cells[i]) fullGrid.cells[i] = lidGrid.cells[i];
+  }
+
+  return assembleArticulatedStoryChest(
+    id,
+    fullGrid,
+    bodyGrid,
+    lidGrid,
+    'bank_casket_lid',
+    BANK_CASKET_ARTICULATIONS,
+    ctx,
+    { roughness: 0.78, metalness: 0.24 },
+    { roughness: 0.62, metalness: 0.44 }
+  );
 }
 
 /**
@@ -896,13 +1212,89 @@ function buildFadedBountyPosterBoard(id, ctx) {
   return finalizeClue(id, g, ctx);
 }
 
+export const WAYSTATION_TRUNK_ARTICULATIONS = Object.freeze([
+  Object.freeze({
+    node: 'waystation_trunk_lid',
+    type: 'hinge',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([-0.0136, 0.2278, -0.1088]),
+    angle: -1.52,
+    maxAngle: 1.52,
+    damping: 11,
+  }),
+]);
+
+export const WAYSTATION_TRUNK_SOCKETS = Object.freeze([
+  Object.freeze({
+    id: 'c11_sty_unclaimed_waystation_trunk_sock_lid',
+    entityId: 'c11_sty_unclaimed_waystation_trunk',
+    floorId: 0,
+    part: 'waystation_trunk_lid',
+    actionId: 'act_open_waystation_trunk_lid',
+    labelZh: '掀开驿站箱盖',
+    exitLabelZh: '合上驿站箱盖',
+    approachLocal: makeStoryChestFrontTransform('trunk_lid_approach', 0, 0, 0.62),
+    contactLocal: makeStoryChestFrontTransform('trunk_lid_contact', 0, 0, 0.36),
+    exitLocal: makeStoryChestFrontTransform('trunk_lid_exit', 0, 0, 0.74),
+    actorAnchor: 'feet',
+    approachRadius: 1.3,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+  Object.freeze({
+    id: 'c11_sty_unclaimed_waystation_trunk_sock_tag',
+    entityId: 'c11_sty_unclaimed_waystation_trunk',
+    floorId: 0,
+    actionId: 'act_read_waystation_claim_tag',
+    labelZh: '查看驿站行李牌',
+    approachLocal: makeStoryChestFrontTransform('trunk_tag_approach', 0.26, 0, 0.62),
+    contactLocal: makeStoryChestFrontTransform('trunk_tag_contact', 0.2, 0, 0.36),
+    exitLocal: makeStoryChestFrontTransform('trunk_tag_exit', 0.28, 0, 0.74),
+    actorAnchor: 'feet',
+    approachRadius: 1.3,
+    facingTolerance: 0.75,
+    alignDuration: 0.25,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  }),
+]);
+
+export const WAYSTATION_TRUNK_FURNISHING_META = Object.freeze({
+  role: 'storage',
+  functionalSlotType: 'storage_chest',
+  interactionType: 'store',
+  motionClearanceM: 0.14,
+  articulations: WAYSTATION_TRUNK_ARTICULATIONS,
+  storageProfile: Object.freeze({
+    kind: 'trunk',
+    slots: 8,
+    lockable: true,
+    locked: false,
+    lootTags: Object.freeze(['waystation_luggage', 'transit_letters', 'travel_cloak']),
+  }),
+  containerSpec: Object.freeze({
+    kind: 'trunk',
+    slots: 8,
+    lockable: true,
+    defaultState: 'closed',
+  }),
+  interactionSockets: WAYSTATION_TRUNK_SOCKETS,
+});
+
 /**
  * 9. 驿站无主箱 (c11_sty_unclaimed_waystation_trunk)
- * Slatted camphor-wood moisture pallet, domed-lid leather expedition steamer trunk covered in
- * multi-city faded transit paper labels & brass rivets, twin leather straps, brass lock & hanging tag.
+ * Slatted camphor-wood moisture pallet, hollow domed-lid leather expedition steamer trunk with
+ * independent rear-hinged vaulted lid, linen-lined divided storage chamber (folded teal cloak,
+ * tied transit letters & brass compass), multi-city transit labels, twin straps & baggage claim tag.
  */
-function buildUnclaimedWaystationTrunk(id, ctx) {
-  const g = grid(82, 58, 60, 0.0068);
+function buildUnclaimedWaystationTrunk(id, ctx = {}) {
+  const vs = 0.0068;
+  const bodyGrid = grid(82, 58, 60, vs);
+  const lidGrid = grid(82, 58, 60, vs);
   const camphorPallet = paint('timber', 0x8f6b45);
   const trunkLeather = paint('fur', 0x5c3620);
   const strapLeather = paint('timber', 0x361f13);
@@ -913,15 +1305,77 @@ function buildUnclaimedWaystationTrunk(id, ctx) {
   const labelTeal = paint('silk', 0x3c7882);
   const labelCoral = paint('silk', 0xb8463c);
 
-  // Slatted camphor-wood moisture-proof waystation pallet skid (y = 0..7)
+  // Part A: Slatted camphor-wood moisture-proof waystation pallet skid (y = 0..6) + hollow lower trunk body
   for (const bz of [14, 29, 44]) {
-    g.box(10, 0, bz - 2, 72, 4, bz + 2, camphorPallet);
+    bodyGrid.box(10, 0, bz - 2, 72, 4, bz + 2, camphorPallet);
   }
   for (let x = 10; x <= 70; x += 7) {
-    g.box(x, 4, 11, x + 4, 6, 47, camphorPallet);
+    bodyGrid.box(x, 4, 11, x + 4, 6, 47, camphorPallet);
   }
 
-  // Grand arched-lid leather steamer trunk (x = 13..69, z = 14..45, y = 7..49)
+  // Lower steamer trunk shell (x = 13..69, z = 14..45, y = 7..33)
+  for (let z = 14; z <= 45; z += 1) {
+    for (let x = 13; x <= 69; x += 1) {
+      const isStrap = (x >= 23 && x <= 26) || (x >= 56 && x <= 59);
+      const isEdgeBand = x <= 14 || x >= 68 || z === 14 || z === 45;
+      for (let y = 7; y <= 33; y += 1) {
+        const col = isStrap
+          ? strapLeather
+          : isEdgeBand
+            ? strapLeather
+            : trunkLeather;
+        bodyGrid.set(x, y, z, col(x, y, z));
+      }
+    }
+  }
+
+  // Carve genuine hollow interior storage bay (x = 17..65, y = 10..33, z = 18..41)
+  bodyGrid.clearBox(17, 10, 18, 65, 33, 41);
+  // Striped linen & camphor-wood lining + interior wooden divider creating 2 organized bays
+  bodyGrid.box(17, 10, 18, 65, 10, 41, camphorPallet);
+  for (let y = 11; y <= 31; y += 1) {
+    const lineFn = y % 3 === 0 ? labelTeal : labelCream;
+    bodyGrid.box(17, y, 18, 17, y, 41, lineFn);
+    bodyGrid.box(65, y, 18, 65, y, 41, lineFn);
+    bodyGrid.box(18, y, 18, 64, y, 18, lineFn);
+    bodyGrid.box(18, y, 41, 64, y, 41, lineFn);
+  }
+  bodyGrid.box(44, 11, 19, 45, 27, 40, woodSlat);
+
+  // Stowed traveler keepsakes inside hollow trunk: folded teal wool cloak, tied letters & brass pocket compass
+  bodyGrid.box(20, 11, 21, 41, 17, 38, labelTeal);
+  bodyGrid.box(22, 18, 23, 39, 20, 36, labelCoral);
+  bodyGrid.box(48, 11, 21, 61, 15, 32, labelCream);
+  bodyGrid.box(53, 11, 21, 55, 16, 32, labelCoral);
+  bodyGrid.ellipsoid(55, 13, 36, 3.2, 1.5, 3.2, brass, MAT_METAL);
+
+  // Lower brass corner bumpers, buckles, lower lock keeper, side iron drop-handles & rear lower hinge knuckles
+  for (const bx of [13, 66]) {
+    for (const bz of [14, 42]) {
+      bodyGrid.box(bx, 7, bz, bx + 3, 12, bz + 3, brass, MAT_METAL);
+      bodyGrid.box(bx, 31, bz, bx + 3, 33, bz + 3, brass, MAT_METAL);
+    }
+  }
+  for (const sx of [23, 56]) {
+    bodyGrid.box(sx, 22, 45, sx + 3, 27, 46, brass, MAT_METAL);
+  }
+  bodyGrid.box(38, 29, 45, 44, 33, 47, brass, MAT_METAL);
+  bodyGrid.box(40, 26, 46, 42, 30, 48, iron, MAT_METAL);
+  for (const hx of [20, 58]) {
+    bodyGrid.box(hx, 30, 13, hx + 4, 33, 14, brass, MAT_METAL);
+  }
+  strand(bodyGrid, [[13, 25, 25], [10, 22, 29], [13, 25, 33]], iron, 1.1, MAT_METAL);
+  strand(bodyGrid, [[69, 25, 25], [72, 22, 29], [69, 25, 33]], iron, 1.1, MAT_METAL);
+
+  // Front multi-city customs transit paper labels & dangling wooden baggage claim tag
+  bodyGrid.box(29, 15, 45, 36, 23, 46, labelCream);
+  bodyGrid.box(31, 18, 46, 34, 21, 46, labelCoral);
+  bodyGrid.box(47, 17, 45, 54, 25, 46, labelTeal);
+  strand(bodyGrid, [[72, 22, 29], [74, 16, 33]], strapLeather, 0.8, MAT_MATTE);
+  bodyGrid.box(72, 8, 31, 75, 16, 36, camphorPallet);
+  bodyGrid.set(74, 12, 34, 0xc92a2a, MAT_MATTE);
+
+  // Part B: Independent Rear-Hinged Domed Leather Lid (waystation_trunk_lid, pivots around z = 14, y = 33.5)
   for (let z = 14; z <= 45; z += 1) {
     const nz = (z - 29.5) / 16.0;
     const domeH = Math.round(9 * Math.max(0, 1 - nz * nz));
@@ -929,8 +1383,7 @@ function buildUnclaimedWaystationTrunk(id, ctx) {
     for (let x = 13; x <= 69; x += 1) {
       const isStrap = (x >= 23 && x <= 26) || (x >= 56 && x <= 59);
       const isEdgeBand = x <= 14 || x >= 68 || z === 14 || z === 45;
-      for (let y = 7; y <= topY; y += 1) {
-        // Interior stays solid wood/leather for zero cavities; exterior textured richly
+      for (let y = 34; y <= topY; y += 1) {
         const isMidSeam = y === 34;
         const isWoodRib = y >= 37 && (z === 21 || z === 29 || z === 37);
         const col = isStrap
@@ -940,50 +1393,54 @@ function buildUnclaimedWaystationTrunk(id, ctx) {
             : isWoodRib
               ? woodSlat
               : trunkLeather;
-        g.set(x, y, z, col(x, y, z));
+        lidGrid.set(x, y, z, col(x, y, z));
       }
     }
+    // Hollow out vaulted lid underside lined with cream canvas
+    if (z >= 18 && z <= 41 && domeH >= 3) {
+      lidGrid.clearBox(17, 34, z, 65, 35 + domeH, z);
+      lidGrid.box(17, 36 + domeH, z, 65, 36 + domeH, z, labelCream);
+    }
   }
-
-  // Brass corner bumpers, rows of dome rivets, front brass hasp lock & side iron carry handles
+  // Upper lid brass rim corners, rivets, upper clasp plate, rear upper hinge knuckles & top transit label
   for (const bx of [13, 66]) {
     for (const bz of [14, 42]) {
-      g.box(bx, 7, bz, bx + 3, 12, bz + 3, brass, MAT_METAL);
-      g.box(bx, 32, bz, bx + 3, 37, bz + 3, brass, MAT_METAL);
+      lidGrid.box(bx, 34, bz, bx + 3, 37, bz + 3, brass, MAT_METAL);
     }
   }
   for (let x = 17; x <= 65; x += 6) {
-    g.set(x, 34, 45, brass(x, 34, 45), MAT_METAL);
-    g.set(x, 34, 14, brass(x, 34, 14), MAT_METAL);
+    lidGrid.set(x, 34, 45, brass(x, 34, 45), MAT_METAL);
+    lidGrid.set(x, 34, 14, brass(x, 34, 14), MAT_METAL);
   }
-  // Buckles on the twin leather straps + central lock plate
-  for (const sx of [23, 56]) {
-    g.box(sx, 22, 45, sx + 3, 27, 46, brass, MAT_METAL);
+  lidGrid.box(38, 34, 45, 44, 37, 47, brass, MAT_METAL);
+  for (const hx of [20, 58]) {
+    lidGrid.box(hx, 34, 13, hx + 4, 37, 14, brass, MAT_METAL);
   }
-  g.box(38, 29, 45, 44, 37, 47, brass, MAT_METAL);
-  g.box(40, 26, 46, 42, 30, 48, iron, MAT_METAL);
-  // Side iron drop-handles
-  strand(g, [[13, 25, 25], [10, 22, 29], [13, 25, 33]], iron, 1.1, MAT_METAL);
-  strand(g, [[69, 25, 25], [72, 22, 29], [69, 25, 33]], iron, 1.1, MAT_METAL);
-
-  // Overlapping multi-city customs transit paper labels pasted across front & arched lid!
-  g.box(29, 15, 45, 36, 23, 46, labelCream);
-  g.box(31, 18, 46, 34, 21, 46, labelCoral);
-  g.box(47, 17, 45, 54, 25, 46, labelTeal);
   for (let z = 23; z <= 33; z += 1) {
     const nz = (z - 29.5) / 16.0;
     const ty = 39 + Math.round(9 * Math.max(0, 1 - nz * nz));
     for (let x = 31; x <= 41; x += 1) {
-      g.set(x, ty, z, x <= 33 || z === 23 ? labelCoral(x, ty, z) : labelCream(x, ty, z));
+      lidGrid.set(x, ty, z, x <= 33 || z === 23 ? labelCoral(x, ty, z) : labelCream(x, ty, z));
     }
   }
 
-  // Dangling carved wooden waystation baggage claim tag hanging from right carry handle onto pallet
-  strand(g, [[72, 22, 29], [74, 16, 33]], strapLeather, 0.8, MAT_MATTE);
-  g.box(72, 8, 31, 75, 16, 36, camphorPallet);
-  g.set(74, 12, 34, 0xc92a2a, MAT_MATTE);
+  const fullGrid = grid(82, 58, 60, vs);
+  for (let i = 0; i < fullGrid.cells.length; i += 1) {
+    if (bodyGrid.cells[i]) fullGrid.cells[i] = bodyGrid.cells[i];
+    if (lidGrid.cells[i]) fullGrid.cells[i] = lidGrid.cells[i];
+  }
 
-  return finalizeClue(id, g, ctx);
+  return assembleArticulatedStoryChest(
+    id,
+    fullGrid,
+    bodyGrid,
+    lidGrid,
+    'waystation_trunk_lid',
+    WAYSTATION_TRUNK_ARTICULATIONS,
+    ctx,
+    { roughness: 0.80, metalness: 0.22 },
+    { roughness: 0.72, metalness: 0.30 }
+  );
 }
 
 /* ==========================================================================
@@ -1879,8 +2336,44 @@ export const PART1_STORY_CLUE_SPECS = Object.freeze({
   },
 });
 
+const ARTICULATED_CHEST_OVERRIDES = Object.freeze({
+  c11_sty_locked_empty_bank_casket: Object.freeze({
+    articulatedParts: BANK_CASKET_ARTICULATIONS,
+    containerSpec: BANK_CASKET_FURNISHING_META.containerSpec,
+    furnishingMeta: BANK_CASKET_FURNISHING_META,
+    interactionSockets: BANK_CASKET_SOCKETS,
+  }),
+  c11_sty_unclaimed_waystation_trunk: Object.freeze({
+    articulatedParts: WAYSTATION_TRUNK_ARTICULATIONS,
+    containerSpec: WAYSTATION_TRUNK_FURNISHING_META.containerSpec,
+    furnishingMeta: WAYSTATION_TRUNK_FURNISHING_META,
+    interactionSockets: WAYSTATION_TRUNK_SOCKETS,
+  }),
+});
+
 export function upgradeStoryCluePart1Entry(entry) {
   const cfg = PART1_STORY_CLUE_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const chestMeta = ARTICULATED_CHEST_OVERRIDES[entry.id];
+  if (!chestMeta) {
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  }
+  const h = +(cfg.span[1] * cfg.vs).toFixed(5);
+  const fullFurnishingMeta = Object.freeze({
+    ...chestMeta.furnishingMeta,
+    heightM: h,
+  });
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+    articulatedParts: chestMeta.articulatedParts,
+    containerSpec: chestMeta.containerSpec,
+    furnishingMeta: fullFurnishingMeta,
+    interactionSockets: chestMeta.interactionSockets,
+    createInstance() {
+      const inst = entry.createInstance();
+      inst.interactionSockets = chestMeta.interactionSockets;
+      inst.furnishingMeta = fullFurnishingMeta;
+      inst.articulatedParts = chestMeta.articulatedParts;
+      return inst;
+    },
+  });
 }

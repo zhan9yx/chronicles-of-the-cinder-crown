@@ -48,13 +48,54 @@ export function makeRegattaSocketTransform(
   qz = 0,
   qw = 1
 ) {
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  const nx = qx / len;
+  const ny = qy / len;
+  const nz = qz / len;
+  const nw = qw / len;
+  const x2 = nx + nx;
+  const y2 = ny + ny;
+  const z2 = nz + nz;
+  const xx = nx * x2;
+  const xy = nx * y2;
+  const xz = nx * z2;
+  const yy = ny * y2;
+  const yz = ny * z2;
+  const zz = nz * z2;
+  const wx = nw * x2;
+  const wy = nw * y2;
+  const wz = nw * z2;
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(8),
+    +(xy + wz).toFixed(8),
+    +(xz - wy).toFixed(8),
+    0,
+    +(xy - wz).toFixed(8),
+    +(1 - (xx + zz)).toFixed(8),
+    +(yz + wx).toFixed(8),
+    0,
+    +(xz + wy).toFixed(8),
+    +(yz - wx).toFixed(8),
+    +(1 - (xx + yy)).toFixed(8),
+    0,
+    +x.toFixed(6),
+    +y.toFixed(6),
+    +z.toFixed(6),
+    1,
+  ]);
   return Object.freeze({
     socketId,
     parentBoneId,
-    position: Object.freeze({ x, y, z }),
-    rotation: Object.freeze({ x: qx, y: qy, z: qz, w: qw }),
+    position: Object.freeze({ x: +x.toFixed(6), y: +y.toFixed(6), z: +z.toFixed(6) }),
+    rotation: Object.freeze({
+      x: +nx.toFixed(8),
+      y: +ny.toFixed(8),
+      z: +nz.toFixed(8),
+      w: +nw.toFixed(8),
+    }),
     scale: UNIT_SCALE,
     inheritScale: false,
+    localMatrix,
   });
 }
 

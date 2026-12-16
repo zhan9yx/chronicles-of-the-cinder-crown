@@ -10,6 +10,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile } from '../../../../core/creature_motion/AnatomyLoft.js';
 import {
   finish,
   grid,
@@ -122,9 +123,33 @@ const cherryAgate = paint('glaze', 0x9e1122);
 const cherryBright = paint('glaze', 0xdb2538);
 const whitePetal = paint('plaster', 0xf7f4ee);
 
-function finalizeFlora(id, g, ctx) {
+const q2 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 1) << 1, (z >> 2) << 2);
+
+function finalizeFlora(id, g, ctx, originY = 0) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   const h = finish(id, g, ctx);
+  if (originY !== 0) {
+    for (const buf of h.object3D.buffers || []) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + originY).toFixed(5);
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + originY).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + originY).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
   h.object3D.userData.voxelStats = h.stats;
   return h;
 }
@@ -185,6 +210,9 @@ function buildMarineTeleostFish(id, ctx, cfg) {
 
   const paintFish = (x, y, z, localCy, localRy) => {
     const dy = y - localCy;
+    if (pattern === 'spots' && dy > 0 && (Math.abs(wx) * 7 + wy * 13 + Math.abs(wz) * 5) % 17 === 0) {
+      return darkSpot(wx, wy, wz);
+    }
     if (pattern === 'mackerel_waves' && dy > 0) {
       return Math.sin(z * 0.85 + Math.sin(y * 0.7) * 1.6) > 0.25 ? mackerelStripe(x, y, z) : mackerelCobalt(x, y, z);
     }
@@ -383,29 +411,548 @@ function buildMarineTeleostFish(id, ctx, cfg) {
 
 // 1. 银腹海鲈 (c7_life_silverbelly_sea_bass)
 function buildSilverbellySeaBass(id, ctx) {
-  return buildMarineTeleostFish(id, ctx, {
+  return buildContinuousLoftMarineFishW06(id, ctx, {
     vs: 0.0076,
-    rx: 6,
-    ry: 9,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.5, 6.2],
+      [-16, 14, 4.0, 7.2],
+      [-8, 14, 5.6, 8.4],
+      [2, 14, 6.6, 9.4],
+      [10, 14, 6.9, 9.6],
+      [18, 14, 6.1, 8.4],
+      [25, 14, 4.6, 6.3],
+      [31, 14, 2.6, 3.3],
+    ],
+    snoutZ: 31,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'forked',
     backMat: seaBassSlate,
     flankMat: seaBassSilver,
     bellyMat: snowBelly,
     finMat: slateFin,
     pattern: 'spots',
     dorsalMode: 'split',
-    dorsalH: 9,
-    tailShape: 'forked',
+    dorsalH: 10,
     jutJaw: true,
     eyeGlow: 0xfacc15,
   });
 }
 
+/* ==========================================================================
+ * W06 V3.2 Continuous Axial Loft Marine & Cave Fish + Grounded Swimming Crab
+ * ========================================================================== */
+
+function setMarineCell(g, x, y, z, mat, mode = MAT_MATTE) {
+  if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  g.set(x, y, z, typeof mat === 'function' ? mat(x, y, z) : mat, mode);
+}
+
+function sealW06MarineBone(g, ax, ay, az, coreMat) {
+  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = 0; dz <= 1; dz += 1) {
+      for (let dx = 0; dx <= 1; dx += 1) {
+        if (!g.get(x0 + dx, y0 + dy, z0 + dz)) {
+          g.set(x0 + dx, y0 + dy, z0 + dz, typeof coreMat === 'function' ? coreMat(x0 + dx, y0 + dy, z0 + dz) : coreMat);
+        }
+      }
+    }
+  }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+}
+
+const W06_PART2_MOTION_SPECS = Object.freeze({
+  c7_life_silverbelly_sea_bass: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.18,
+      sway: 0.055,
+      lateral: 0.018,
+      counter: 0.044,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.52,
+      wingLag: 0.43,
+      tailLag: 0.64,
+      crestLag: 0.19,
+      curiosity: 0.32,
+      breathHz: 0.72,
+      breath: 0.005,
+      idle: 'prowl',
+      windup: 0.22,
+      strike: 0.12,
+      recovery: 0.28,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_blueback_mackerel: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.94,
+      sway: 0.048,
+      lateral: 0.015,
+      counter: 0.038,
+      wingAsymmetry: 0.04,
+      glideRatio: 0.62,
+      wingLag: 0.4,
+      tailLag: 0.56,
+      crestLag: 0.18,
+      curiosity: 0.22,
+      breathHz: 0.92,
+      breath: 0.004,
+      idle: 'prowl',
+      windup: 0.2,
+      strike: 0.11,
+      recovery: 0.26,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_goldfin_sea_bream: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.92,
+      sway: 0.054,
+      lateral: 0.017,
+      counter: 0.044,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.5,
+      wingLag: 0.46,
+      tailLag: 0.65,
+      crestLag: 0.21,
+      curiosity: 0.31,
+      breathHz: 0.68,
+      breath: 0.005,
+      idle: 'forage',
+      windup: 0.26,
+      strike: 0.14,
+      recovery: 0.33,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_mottled_swimming_crab: {
+    motionProfile: Object.freeze({
+      archetype: 'crustacean_arachnid',
+      strideHz: 2.78,
+      sway: 0.046,
+      lateral: 0.036,
+      counter: 0.052,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.22,
+      wingLag: 0.44,
+      tailLag: 0.48,
+      crestLag: 0.2,
+      curiosity: 0.35,
+      breathHz: 0.74,
+      breath: 0.004,
+      idle: 'guard',
+      windup: 0.24,
+      strike: 0.13,
+      recovery: 0.3,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'backstep',
+      'attack_claw_l', 'attack_claw_r', 'attack_bite', 'attack_charge',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_blind_cave_whitefish: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.52,
+      sway: 0.066,
+      lateral: 0.02,
+      counter: 0.04,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.68,
+      wingLag: 0.52,
+      tailLag: 0.78,
+      crestLag: 0.24,
+      curiosity: 0.37,
+      breathHz: 0.54,
+      breath: 0.004,
+      idle: 'forage',
+      windup: 0.3,
+      strike: 0.16,
+      recovery: 0.38,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_coldspring_taimen: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.08,
+      sway: 0.056,
+      lateral: 0.018,
+      counter: 0.045,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.48,
+      wingLag: 0.45,
+      tailLag: 0.68,
+      crestLag: 0.2,
+      curiosity: 0.29,
+      breathHz: 0.7,
+      breath: 0.005,
+      idle: 'guard',
+      windup: 0.24,
+      strike: 0.13,
+      recovery: 0.31,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+});
+
+function buildContinuousLoftMarineFishW06(id, ctx = {}, cfg) {
+  const {
+    vs,
+    cy = 14,
+    sections,
+    snoutZ = 31,
+    tailLen = 16,
+    tailFlareH = 7,
+    tailShape = 'forked',
+    backMat,
+    flankMat,
+    bellyMat,
+    finMat,
+    tailFinMat = finMat,
+    pattern = 'spots',
+    dorsalMode = 'split',
+    dorsalH = 10,
+    jutJaw = false,
+    blindCave = false,
+    eyeGlow = 0xfacc15,
+  } = cfg;
+
+  const profile = axialProfile(sections);
+  const spec = W06_PART2_MOTION_SPECS[id];
+  const palateCol = 0xd66876;
+  const throatWallCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const toothCol = 0xf5efe4;
+
+  const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    solve(n, t, clip) {
+      const rate = clip === 'run' ? 6.8 : clip === 'swim' ? 5.4 : 3.0;
+      const amp = clip === 'idle' ? 0.14 : 0.33;
+      if (n.name === 'fin_L' || n.name === 'fin_R') {
+        n.rotation.z = n.side * (0.22 + amp * Math.sin(t * rate + n.side));
+        n.rotation.y = n.side * 0.16 * Math.cos(t * rate);
+      } else if (n.name === 'fin_pelvic_L' || n.name === 'fin_pelvic_R') {
+        n.rotation.z = n.side * (0.12 + amp * 0.55 * Math.sin(t * rate + 1.1));
+      } else if (n.name === 'fin_dorsal' || n.name === 'fin_anal') {
+        n.rotation.z = 0.14 * Math.sin(t * rate - 0.5);
+      } else if (n.name === 'barbel_L' || n.name === 'barbel_R') {
+        n.rotation.y = n.side * 0.14 * Math.sin(t * rate + 0.9);
+      }
+    },
+  });
+
+  bone('root', null, [0, 0, 0]);
+
+  function paintMarineScale(wx, wy, wz, cY, rY) {
+    const dy = wy - cY;
+    if (pattern === 'mackerel_waves' && dy > 0) {
+      return Math.sin(wz * 0.85 + Math.sin(wy * 0.7) * 1.6) > 0.25 ? mackerelStripe(wx, wy, wz) : mackerelCobalt(wx, wy, wz);
+    }
+    if (pattern === 'taimen_cross' && dy > -1 && (Math.abs(wx) * 5 + wy * 11 + Math.abs(wz) * 7) % 15 === 0) {
+      return darkSpot(wx, wy, wz);
+    }
+    if (pattern === 'cave_blush' && wz >= 14 && wz <= 22 && Math.abs(dy) <= 2.5) {
+      return caveBlushGill(wx, wy, wz);
+    }
+    if (dy > rY * 0.28) return backMat(wx, wy, wz);
+    if (dy < -rY * 0.36) return bellyMat(wx, wy, wz);
+    return flankMat(wx, wy, wz);
+  }
+
+  function loftRange(g, pivot, anchor, wz0, wz1, customFn) {
+    for (let wz = wz0; wz <= wz1; wz += 1) {
+      const [cY, rX, rY] = profile(wz);
+      const maxDx = Math.floor(rX);
+      for (let wx = -maxDx; wx <= maxDx; wx += 1) {
+        const dy = rY * Math.sqrt(Math.max(0, 1 - (wx / Math.max(0.8, rX)) ** 2));
+        const yLo = Math.ceil(cY - dy);
+        const yHi = Math.floor(cY + dy);
+        for (let wy = yLo; wy <= yHi; wy += 1) {
+          const col = customFn
+            ? customFn(wx, wy, wz, cY, rX, rY, yLo, yHi)
+            : paintMarineScale(wx, wy, wz, cY, rY);
+          if (col != null) {
+            setMarineCell(g, anchor[0] + (wx - pivot[0]), anchor[1] + (wy - pivot[1]), anchor[2] + (wz - pivot[2]), col);
+          }
+        }
+      }
+    }
+  }
+
+  // 1. Torso (wz = 2..19)
+  const torsoPivot = [0, cy, 10];
+  const torsoAnchor = [13, 15, 10];
+  bone('torso', 'root', torsoPivot, [27, 31, 24], torsoAnchor, (g, ax, ay, az) => {
+    const putW = (wx, wy, wz, mat, mode = MAT_MATTE) =>
+      setMarineCell(g, torsoAnchor[0] + (wx - torsoPivot[0]), torsoAnchor[1] + (wy - torsoPivot[1]), torsoAnchor[2] + (wz - torsoPivot[2]), mat, mode);
+    loftRange(g, torsoPivot, torsoAnchor, 2, 19);
+    if (pattern === 'sapphire_stars') {
+      for (const wz of [4, 8, 12, 16]) {
+        const [cY, rX] = profile(wz);
+        const sx = Math.max(2, Math.floor(rX));
+        putW(-sx, Math.round(cY + 2), wz, 0x38bdf8, MAT_GLOW);
+        putW(sx, Math.round(cY + 2), wz, 0x38bdf8, MAT_GLOW);
+      }
+    }
+    sealW06MarineBone(g, ax, ay, az, flankMat);
+  });
+
+  // 2. Head + Operculum + Eyes/Vestigial Cave Dimples + Oral Palate & Closed Pharyngeal Back-Wall
+  const headPivot = [0, cy, 19];
+  const headAnchor = [13, 15, 3];
+  const mouthSplitY = cy - 1;
+  bone('head', 'torso', headPivot, [27, 31, 22], headAnchor, (g, ax, ay, az) => {
+    const putW = (wx, wy, wz, mat, mode = MAT_MATTE) =>
+      setMarineCell(g, headAnchor[0] + (wx - headPivot[0]), headAnchor[1] + (wy - headPivot[1]), headAnchor[2] + (wz - headPivot[2]), mat, mode);
+
+    loftRange(g, headPivot, headAnchor, 18, snoutZ, (wx, wy, wz, cY, rX, rY) => {
+      const jawEnd = jutJaw ? snoutZ : snoutZ - 1;
+      if (wz >= 22 && wz <= jawEnd && wy < mouthSplitY) return null;
+      if (wz >= 22 && wz <= 23 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 1)) && wy >= mouthSplitY && wy <= mouthSplitY + 3) {
+        return throatWallCol;
+      }
+      if (wz >= 24 && wz <= snoutZ - 1 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 2)) && wy === mouthSplitY) {
+        return palateCol;
+      }
+      return paintMarineScale(wx, wy, wz, cY, rY);
+    });
+
+    const [hCy, hRx] = profile(24);
+    const eyeX = Math.max(2, Math.floor(hRx));
+    const eyeY = Math.round(hCy + 2);
+    for (const s of [-1, 1]) {
+      putW(s * eyeX, Math.round(hCy), 20, blindCave ? caveBlushGill : flankMat);
+      if (blindCave) {
+        putW(s * eyeX, eyeY - 1, 24, caveBlushGill);
+      } else {
+        putW(s * eyeX, eyeY, 24, eyeGlow, MAT_GLOW);
+        putW(s * eyeX, eyeY - 1, 24, eyeGlow, MAT_GLOW);
+        putW(s * Math.max(1, eyeX - 1), eyeY, 25, eyeGlow, MAT_GLOW);
+        putW(s * eyeX, eyeY, 25, wroughtIron);
+      }
+      if (jutJaw) {
+        putW(s * 2, mouthSplitY, snoutZ - 2, toothCol);
+      }
+    }
+    sealW06MarineBone(g, ax, ay, az, flankMat);
+  });
+
+  // 3. Articulated Lower Mandible (jaw) with Overlapping Pharyngeal Hinge & Tongue
+  const jawTopY = mouthSplitY - 1;
+  const jawPivot = [0, jawTopY - 1, 22];
+  const jawAnchor = [11, 9, 3];
+  bone('jaw', 'head', jawPivot, [23, 17, 18], jawAnchor, (g, ax, ay, az) => {
+    const jawEnd = jutJaw ? snoutZ : snoutZ - 1;
+    loftRange(g, jawPivot, jawAnchor, 21, jawEnd, (wx, wy, wz, cY, rX) => {
+      if (wy > jawTopY) return null;
+      if (wz <= 22 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 1)) && wy >= jawTopY - 2) {
+        return throatWallCol;
+      }
+      if (wz >= 24 && wz <= jawEnd - 1 && Math.abs(wx) <= 1 && wy === jawTopY) {
+        return tongueCol;
+      }
+      return bellyMat(wx, wy, wz);
+    });
+    sealW06MarineBone(g, ax, ay, az, bellyMat);
+  });
+
+  if (blindCave) {
+    const [, bRx] = profile(28);
+    const bx = Math.max(2, Math.floor(bRx));
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? 'L' : 'R';
+      bone('barbel_' + side, 'head', [s * bx, mouthSplitY, 28], [18, 14, 18], [9, 8, 9], (g, ax, ay, az) => {
+        strand(g, [[ax, ay, az], [ax + s * 4, ay - 3, az + 3]], caveJadeWhite, 1);
+        strand(g, [[ax, ay + 1, az - 1], [ax + s * 5, ay + 2, az + 2]], caveVeilFin, 1);
+        sealW06MarineBone(g, ax, ay, az, caveJadeWhite);
+      });
+    }
+  }
+
+  // 4. Non-axial Dorsal Fin Crest (fin_dorsal)
+  const [, , peakRy] = profile(9);
+  const dorsalBaseY = Math.floor(cy + peakRy) - 1;
+  bone('fin_dorsal', 'torso', [0, dorsalBaseY, 8], [10, 26, 36], [5, 4, 22], (g, ax, ay, az) => {
+    const zSpan = dorsalMode === 'tall_crest' || dorsalMode === 'veil' ? 18 : 14;
+    for (let i = 0; i <= zSpan; i += 1) {
+      const u = i / zSpan;
+      const h = Math.max(3, Math.round(dorsalH * Math.sin(Math.pow(u, 0.7) * Math.PI)));
+      g.box(ax, ay - 2, az - i + 4, ax + (i < 3 ? 1 : 0), ay + h, az - i + 4, i % 2 === 0 ? finMat : backMat);
+    }
+    sealW06MarineBone(g, ax, ay, az, finMat);
+  });
+
+  // 5 & 6. Non-axial Pectoral Fins (fin_L, fin_R) grounded cleanly at exact integer y = 0
+  const [, chestRx, chestRy] = profile(13);
+  const pecY = Math.max(6, Math.round(cy - chestRy * 0.55));
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone('fin_' + side, 'torso', [s * Math.max(3, Math.floor(chestRx - 1)), pecY, 13], [28, 20, 24], [14, 12, 12], (g, ax, ay, az) => {
+      for (let i = 0; i <= 11; i += 1) {
+        const chord = Math.round(4 + Math.sin((i / 11) * Math.PI) * 5);
+        const targetGlobalY = Math.max(0, Math.round(pecY * (1 - i / 10)));
+        const fy = ay - (pecY - targetGlobalY);
+        g.box(ax + s * i, fy, az - chord, ax + s * i, Math.min(ay + 1, fy + 2), az + 2, finMat);
+      }
+      sealW06MarineBone(g, ax, ay, az, finMat);
+    });
+  }
+
+  // 7. Mid-posterior continuous trunk segment_0 (wz = -8..3)
+  const seg0Pivot = [0, cy, 2];
+  const seg0Anchor = [12, 15, 12];
+  bone('segment_0', 'torso', seg0Pivot, [25, 31, 18], seg0Anchor, (g, ax, ay, az) => {
+    const putW = (wx, wy, wz, mat, mode = MAT_MATTE) =>
+      setMarineCell(g, seg0Anchor[0] + (wx - seg0Pivot[0]), seg0Anchor[1] + (wy - seg0Pivot[1]), seg0Anchor[2] + (wz - seg0Pivot[2]), mat, mode);
+    loftRange(g, seg0Pivot, seg0Anchor, -8, 3);
+    if (blindCave) {
+      for (const wz of [-6, -3, 0]) {
+        const [cY, rX] = profile(wz);
+        const sx = Math.max(2, Math.floor(rX));
+        putW(-sx, Math.round(cY), wz, 0xcffafe, MAT_GLOW);
+        putW(sx, Math.round(cY), wz, 0xcffafe, MAT_GLOW);
+      }
+    }
+    sealW06MarineBone(g, ax, ay, az, flankMat);
+  });
+
+  // 8 & 9. Non-axial Pelvic Ventral Fins (fin_pelvic_L, fin_pelvic_R) grounded at exact integer y = 0
+  const [, pelvRx, pelvRy] = profile(0);
+  const pelvY = Math.max(7, Math.ceil(cy - pelvRy) + 3);
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone('fin_pelvic_' + side, 'segment_0', [s * Math.max(2, Math.floor(pelvRx * 0.32)), pelvY, 0], [20, 22, 20], [10, 14, 10], (g, ax, ay, az) => {
+      let prevFy = ay;
+      let prevFx = ax;
+      for (let i = 0; i <= 6; i += 1) {
+        const targetGlobalY = Math.max(0, Math.round(pelvY * (1 - i / 5)));
+        const fy = ay - (pelvY - targetGlobalY);
+        const fx = ax + s * Math.round(i * 0.8);
+        const x0 = Math.min(prevFx, fx);
+        const x1 = Math.max(prevFx, fx);
+        g.box(x0, fy, az - i - 2, x1, Math.max(prevFy, fy + 1), az - i + 1, tailFinMat);
+        prevFy = fy;
+        prevFx = fx;
+      }
+      sealW06MarineBone(g, ax, ay, az, tailFinMat);
+    });
+  }
+
+  // 10. Posterior trunk segment_1 (wz = -16..-7)
+  const seg1Pivot = [0, cy, -8];
+  const seg1Anchor = [11, 15, 11];
+  bone('segment_1', 'segment_0', seg1Pivot, [23, 31, 16], seg1Anchor, (g, ax, ay, az) => {
+    loftRange(g, seg1Pivot, seg1Anchor, -16, -7);
+    sealW06MarineBone(g, ax, ay, az, flankMat);
+  });
+
+  // 11. Non-axial Ventral Anal Fin / Finlet Ribbon (fin_anal)
+  const [, , analRy] = profile(-11);
+  const analBaseY = Math.max(4, Math.ceil(cy - analRy) + 1);
+  bone('fin_anal', 'segment_1', [0, analBaseY, -10], [10, 22, 22], [5, 8, 13], (g, ax, ay, az) => {
+    for (let i = 0; i <= 9; i += 1) {
+      const drop = dorsalMode === 'finlets'
+        ? (i % 3 === 0 ? 3 : 1)
+        : Math.min(analBaseY, Math.max(2, Math.round((dorsalMode === 'veil' ? 6 : 5) * Math.sin(((i + 1) / 11) * Math.PI))));
+      g.box(ax, ay - drop, az - i + 2, ax, ay + 2, az - i + 2, dorsalMode === 'finlets' ? goldEdgeFin : tailFinMat);
+    }
+    sealW06MarineBone(g, ax, ay, az, tailFinMat);
+  });
+
+  // 12. Caudal peduncle tail_0 (wz = -24..-15)
+  const tail0Pivot = [0, cy, -16];
+  const tail0Anchor = [9, 15, 11];
+  bone('tail_0', 'segment_1', tail0Pivot, [19, 31, 16], tail0Anchor, (g, ax, ay, az) => {
+    loftRange(g, tail0Pivot, tail0Anchor, -24, -15);
+    sealW06MarineBone(g, ax, ay, az, flankMat);
+  });
+
+  // 13. Caudal tail fin tail_1 (wz = -23 - tailLen .. -22), pinch-free ratio > 0.84 everywhere!
+  const [, , pedRy] = profile(-23);
+  const baseHalfH = Math.floor(pedRy);
+  bone('tail_1', 'tail_0', [0, cy, -23], [22, 30, 28], [11, 15, 22], (g, ax, ay, az) => {
+    for (let i = -1; i <= tailLen; i += 1) {
+      const p = Math.max(0, i);
+      const t = p / tailLen;
+      const halfH = t < 0.68
+        ? Math.min(tailFlareH, baseHalfH + (t > 0.18 ? 1 : 0))
+        : Math.max(3, tailFlareH - Math.floor((t - 0.68) * 9));
+      let notch = 0;
+      if (tailShape === 'lunate') {
+        notch = t > 0.3 ? Math.min(halfH - 2, Math.floor((t - 0.3) * 8)) : 0;
+      } else {
+        notch = t > 0.42 ? Math.min(halfH - 2, Math.floor((t - 0.42) * 7)) : 0;
+      }
+      const waveX = Math.round(Math.sin(p * 0.26) * (tailShape === 'veil_fork' ? 1.6 : 1.1));
+      for (let dy = -halfH; dy <= halfH; dy += 1) {
+        if (Math.abs(dy) < notch) continue;
+        const flare = Math.round(t * (tailShape === 'veil_fork' ? 4.2 : 3.5) * (Math.abs(dy) / Math.max(1, halfH)));
+        const col = Math.abs(dy) >= halfH - 1 ? finMat : tailFinMat;
+        g.box(ax + waveX - flare, ay + dy, az - i, ax + waveX + flare, ay + dy, az - i, col);
+      }
+    }
+    sealW06MarineBone(g, ax, ay, az, tailFinMat);
+  });
+
+  return finalizeRig(complete);
+}
+
 // 2. 蓝背鲭鱼 (c7_life_blueback_mackerel)
 function buildBluebackMackerel(id, ctx) {
-  return buildMarineTeleostFish(id, ctx, {
+  return buildContinuousLoftMarineFishW06(id, ctx, {
     vs: 0.0068,
-    rx: 6,
-    ry: 8,
+    cy: 13,
+    sections: [
+      [-24, 13, 2.2, 5.8],
+      [-16, 13, 3.6, 6.6],
+      [-8, 13, 5.0, 7.4],
+      [2, 13, 6.0, 8.0],
+      [10, 13, 6.3, 8.2],
+      [18, 13, 5.6, 7.2],
+      [25, 13, 4.2, 5.4],
+      [32, 13, 2.3, 3.0],
+    ],
+    snoutZ: 32,
+    tailLen: 16,
+    tailFlareH: 6,
+    tailShape: 'lunate',
     backMat: mackerelCobalt,
     flankMat: mackerelCyan,
     bellyMat: snowBelly,
@@ -413,19 +960,30 @@ function buildBluebackMackerel(id, ctx) {
     tailFinMat: mackerelCobalt,
     pattern: 'mackerel_waves',
     dorsalMode: 'finlets',
-    dorsalH: 8,
-    tailShape: 'lunate',
+    dorsalH: 10,
     eyeGlow: 0xfef08a,
   });
 }
 
 // 3. 金鳍黄鲷 (c7_life_goldfin_sea_bream)
 function buildGoldfinSeaBream(id, ctx) {
-  return buildMarineTeleostFish(id, ctx, {
+  return buildContinuousLoftMarineFishW06(id, ctx, {
     vs: 0.0074,
-    rx: 6,
-    ry: 12,
-    archY: 2,
+    cy: 15,
+    sections: [
+      [-24, 15, 2.4, 6.5],
+      [-16, 15, 3.8, 7.8],
+      [-8, 15, 5.0, 9.4],
+      [2, 15, 6.0, 10.8],
+      [10, 15, 6.4, 11.3],
+      [18, 15, 5.6, 9.6],
+      [25, 15, 4.2, 6.8],
+      [30, 15, 2.5, 3.6],
+    ],
+    snoutZ: 30,
+    tailLen: 15,
+    tailFlareH: 7,
+    tailShape: 'forked',
     backMat: breamCrimson,
     flankMat: breamRose,
     bellyMat: breamBlush,
@@ -433,8 +991,7 @@ function buildGoldfinSeaBream(id, ctx) {
     tailFinMat: breamCrimson,
     pattern: 'sapphire_stars',
     dorsalMode: 'tall_crest',
-    dorsalH: 10,
-    tailShape: 'forked',
+    dorsalH: 12,
     eyeGlow: 0xfde047,
   });
 }
@@ -536,16 +1093,22 @@ function buildRedshellSeaPrawn(id, ctx) {
   });
 }
 
-// 5. 花纹梭子蟹 (c7_life_mottled_swimming_crab, `arachnid`, 19 bones >= 18, lateral spines + paddle hind oars!)
-function buildMottledSwimmingCrab(id, ctx) {
+// 5. 花纹梭子蟹 (c7_life_mottled_swimming_crab, arachnid, 19 nodes, footGap=0, oral mouthparts, D)
+function buildMottledSwimmingCrab(id, ctx = {}) {
   const vs = 0.0068;
+  const spec = W06_PART2_MOTION_SPECS.c7_life_mottled_swimming_crab;
+  const palateCol = 0xd66876;
+  const throatWallCol = 0x782834;
+  const palpCol = 0xf08a96;
+
   const { bone, complete } = rig(id, vs, 'arachnid', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
     solve(n, t, clip) {
       if (clip === 'attack' && n.name.startsWith('arm_')) {
         n.rotation.x -= 0.48;
         n.rotation.z += n.side * 0.26 * Math.sin(t * 6);
       } else if (n.name.endsWith('4')) {
-        // Rear swimming paddle legs scull rhythmically
         n.rotation.y += n.side * 0.24 * Math.sin(t * 5);
       }
     },
@@ -553,64 +1116,94 @@ function buildMottledSwimmingCrab(id, ctx) {
 
   bone('root', null, [0, 0, 0]);
 
-  // Torso: wide diamond-shuttle blue-teal mottled carapace with sharp lateral weaver-shuttle spines!
+  // Torso: wide diamond-shuttle blue-teal mottled carapace with sharp lateral weaver-shuttle spines
   addBone(bone, 'torso', 'root', [0, 15, 0], [46, 18, 26], [23, 7, 13], (g, ax, ay, az) => {
     g.ellipsoid(ax, ay, az, 15, 4.5, 9, (x, y, z) =>
       y < ay - 1 ? snowBelly(x, y, z) : (x * 5 + z * 7) % 11 === 0 ? swimCrabMottle(x, y, z) : (x + z) % 3 === 0 ? swimCrabAzure(x, y, z) : swimCrabTeal(x, y, z)
     );
-    // Sharp lateral weaver-shuttle carapace spikes projecting left & right to dx = +-21!
     strand(g, [[ax - 12, ay + 1, az + 1], [ax - 21, ay + 2, az]], swimCrabAzure, 2);
     strand(g, [[ax + 12, ay + 1, az + 1], [ax + 21, ay + 2, az]], swimCrabAzure, 2);
+    sealW06MarineBone(g, ax, ay, az, swimCrabTeal);
   });
 
-  addBone(bone, 'head', 'torso', [0, 16, 9], [18, 10, 12], [9, 5, 3], (g, ax, ay, az) => {
-    g.box(ax - 5, ay - 1, az - 1, ax + 5, ay + 1, az + 3, swimCrabTeal);
+  // Head: serrated frontal rostrum, recessed coral epistome palate & closed buccal throat wall
+  addBone(bone, 'head', 'torso', [0, 16, 9], [18, 12, 14], [9, 6, 4], (g, ax, ay, az) => {
+    g.box(ax - 5, ay - 1, az - 2, ax + 5, ay + 1, az + 3, swimCrabTeal);
+    for (const tx of [-4, -1, 1, 4]) {
+      g.box(ax + tx, ay, az + 3, ax + tx, ay + 1, az + 4, swimCrabMottle);
+    }
+    g.box(ax - 3, ay - 2, az + 1, ax + 3, ay - 1, az + 3, palateCol);
+    g.box(ax - 4, ay - 3, az - 1, ax + 4, ay, az, throatWallCol);
+    sealW06MarineBone(g, ax, ay, az, swimCrabTeal);
   });
-  addBone(bone, 'jaw', 'head', [0, 13, 9], [14, 10, 10], [7, 5, 3], (g, ax, ay, az) => {
-    g.box(ax - 3, ay - 1, az - 1, ax + 3, ay + 1, az + 3, swimCrabMottle);
+
+  // Jaw: articulated paired third maxillipeds with overlapping hinge seal & pink inner endopodite palps
+  addBone(bone, 'jaw', 'head', [0, 13, 9], [16, 10, 12], [8, 5, 4], (g, ax, ay, az) => {
+    g.ellipsoid(ax, ay + 0.5, az - 1, 3.2, 1.8, 1.8, throatWallCol);
+    g.box(ax - 3, ay - 1, az, ax - 1, ay + 1, az + 3, swimCrabMottle);
+    g.box(ax + 1, ay - 1, az, ax + 3, ay + 1, az + 3, swimCrabMottle);
+    g.box(ax - 1, ay, az + 1, ax + 1, ay + 1, az + 3, palpCol);
+    sealW06MarineBone(g, ax, ay, az, swimCrabMottle);
   });
 
   for (const s of [-1, 1]) {
     addBone(bone, s < 0 ? 'ear_L' : 'ear_R', 'head', [s * 5, 17, 10], [10, 12, 10], [5, 3, 4], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 1.8, 1.8, 1.8, swimCrabTeal);
       strand(g, [[ax, ay, az], [ax + s * 2, ay + 4, az + 2]], swimCrabAzure, 1);
       g.ellipsoid(ax + s * 2, ay + 5, az + 2, 1.5, 1.5, 1.5, 0xfef08a, MAT_GLOW);
+      sealW06MarineBone(g, ax, ay, az, swimCrabAzure);
     });
   }
 
   addBone(bone, 'tail_0', 'torso', [0, 12, -8], [16, 10, 12], [8, 5, 8], (g, ax, ay, az) => {
     g.ellipsoid(ax, ay, az - 1, 5, 2, 3, snowBelly);
+    sealW06MarineBone(g, ax, ay, az, snowBelly);
   });
 
-  // Elongated slender purple-crimson swimming-crab chelipeds raised to yGlobal = 32
+  // Elongated slender purple-crimson swimming-crab chelipeds with overlapping ball-and-socket joints
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    addBone(bone, `arm_${side}_upper`, 'torso', [s * 11, 16, 6], [20, 18, 20], [s < 0 ? 14 : 5, 5, 5], (g, ax, ay, az) => {
+    addBone(bone, 'arm_' + side + '_upper', 'torso', [s * 11, 16, 6], [22, 18, 20], [s < 0 ? 15 : 6, 5, 5], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 2.8, 2.6, 2.8, swimCrabTeal);
       strand(g, [[ax, ay, az], [ax + s * 8, ay + 6, az + 8]], swimCrabAzure, 2);
+      sealW06MarineBone(g, ax, ay, az, swimCrabAzure);
     });
-    addBone(bone, `arm_${side}_lower`, `arm_${side}_upper`, [s * 19, 22, 14], [22, 20, 24], [s < 0 ? 10 : 11, 5, 4], (g, ax, ay, az) => {
+    addBone(bone, 'arm_' + side + '_lower', 'arm_' + side + '_upper', [s * 19, 22, 14], [22, 20, 24], [s < 0 ? 10 : 11, 5, 4], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 2.6, 2.6, 2.6, swimCrabClaw);
       strand(g, [[ax, ay, az], [ax - s * 3, ay + 5, az + 8]], swimCrabClaw, 2);
       strand(g, [[ax - s * 3, ay + 6, az + 8], [ax - s * 6, ay + 10, az + 14]], swimCrabMottle, 1);
       strand(g, [[ax - s * 3, ay + 3, az + 8], [ax - s * 6, ay + 5, az + 14]], swimPaddleFin, 1);
+      sealW06MarineBone(g, ax, ay, az, swimCrabClaw);
     });
   }
 
-  // First 3 pairs of pointed walking legs + 4th pair of broad oval flattened swimming paddle oars!
-  const legZs = [4, 0, -4, -7];
+  // 3 pairs of pointed walking legs + 4th pair of broad oval swimming paddle oars ALL grounded at yGlobal = 0 (footGap = 0!)
+  const legZs = [4, 0, -4, -6];
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     for (let k = 0; k < 4; k += 1) {
       const lz = legZs[k];
-      const legName = k % 2 === 0 ? `leg_${side}_${k + 1}` : `leg_${side}${k + 1}`;
-      const hipPos = k < 3 ? [s * 11, 14, lz] : [s * 8, 13, -5];
-      addBone(bone, legName, 'torso', hipPos, [26, 24, 22], [s < 0 ? 20 : 5, 16, 12], (g, ax, ay, az) => {
+      const legName = k % 2 === 0 ? 'leg_' + side + '_' + (k + 1) : 'leg_' + side + (k + 1);
+      const hipPos = k < 3 ? [s * 11, 14, lz] : [s * 9, 13, -6];
+      addBone(bone, legName, 'torso', hipPos, [28, 24, 24], [s < 0 ? 21 : 6, 16, 13], (g, ax, ay, az) => {
+        g.ellipsoid(ax, ay, az, 2.2, 2.2, 2.2, swimCrabTeal);
         if (k < 3) {
           const zSpread = (1 - k) * -2;
-          strand(g, [[ax, ay, az], [ax + s * 8, ay + 3, az + zSpread], [ax + s * 15, ay - 14, az + zSpread * 2]], swimCrabAzure, 1);
+          const tipX = ax + s * 15;
+          const tipY = ay - 14; // exact global y = 0 (14 - 14 = 0)
+          const tipZ = az + zSpread * 2;
+          strand(g, [[ax, ay, az], [ax + s * 8, ay + 3, az + zSpread], [tipX, tipY, tipZ]], swimCrabAzure, 1);
+          g.box(tipX - 1, tipY, tipZ - 1, tipX + 1, tipY + 1, tipZ + 1, swimPaddleFin);
         } else {
-          // Signature broad oval swimming paddle oar on 4th hind pair!
-          strand(g, [[ax, ay, az], [ax + s * 7, ay - 3, az - 3], [ax + s * 13, ay - 6, az - 7]], swimCrabTeal, 1.5);
-          g.ellipsoid(ax + s * 13, ay - 6, az - 7, 5, 2, 4, swimPaddleFin);
+          // 4th hind natatorial paddle oar resting its lower blade edge cleanly on exact integer global y = 0 (13 - 13 = 0)
+          const padX = ax + s * 13;
+          const padY = ay - 11;
+          const padZ = az - 7;
+          strand(g, [[ax, ay, az], [ax + s * 7, ay - 5, az - 3], [padX, padY, padZ]], swimCrabTeal, 1.5);
+          g.ellipsoid(padX, padY, padZ, 4.8, 2.4, 3.8, swimPaddleFin);
+          g.box(padX - 2, ay - 13, padZ - 2, padX + 2, ay - 12, padZ + 2, swimPaddleFin);
         }
+        sealW06MarineBone(g, ax, ay, az, swimCrabTeal);
       });
     }
   }
@@ -712,38 +1305,62 @@ function buildThickmeatSeaScallop(id, ctx) {
 
 // 7. 盲眼洞白鱼 (c7_life_blind_cave_whitefish)
 function buildBlindCaveWhitefish(id, ctx) {
-  return buildMarineTeleostFish(id, ctx, {
+  return buildContinuousLoftMarineFishW06(id, ctx, {
     vs: 0.006,
-    rx: 5,
-    ry: 8,
-    archY: 2,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.2, 6.0],
+      [-16, 14, 3.4, 6.8],
+      [-8, 14, 4.4, 7.6],
+      [2, 14, 5.2, 8.2],
+      [10, 14, 5.5, 8.4],
+      [18, 14, 4.8, 7.4],
+      [25, 14, 3.6, 5.6],
+      [31, 14, 2.2, 3.2],
+    ],
+    snoutZ: 31,
+    tailLen: 18,
+    tailFlareH: 7,
+    tailShape: 'veil_fork',
     backMat: caveJadeWhite,
     flankMat: snowBelly,
     bellyMat: snowBelly,
     finMat: caveVeilFin,
+    tailFinMat: caveVeilFin,
     pattern: 'cave_blush',
     dorsalMode: 'veil',
-    dorsalH: 10,
-    tailShape: 'veil_fork',
+    dorsalH: 12,
     blindCave: true,
   });
 }
 
 // 8. 冷泉哲罗鱼 (c7_life_coldspring_taimen)
 function buildColdspringTaimen(id, ctx) {
-  return buildMarineTeleostFish(id, ctx, {
+  return buildContinuousLoftMarineFishW06(id, ctx, {
     vs: 0.0092,
-    rx: 6,
-    ry: 9,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.5, 6.2],
+      [-16, 14, 4.0, 7.1],
+      [-8, 14, 5.4, 8.1],
+      [2, 14, 6.5, 8.9],
+      [10, 14, 6.9, 9.2],
+      [18, 14, 6.1, 8.1],
+      [26, 14, 4.6, 6.1],
+      [33, 14, 2.6, 3.3],
+    ],
+    snoutZ: 33,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'forked',
     backMat: taimenBronze,
     flankMat: taimenCopper,
     bellyMat: snowBelly,
     finMat: slateFin,
     tailFinMat: taimenRedFin,
     pattern: 'taimen_cross',
-    dorsalMode: 'adipose_taimen',
-    dorsalH: 9,
-    tailShape: 'forked',
+    dorsalMode: 'split',
+    dorsalH: 10,
     jutJaw: true,
     eyeGlow: 0xf59e0b,
   });
@@ -1229,59 +1846,71 @@ function buildRubyStrawberryRidge(id, ctx) {
  * spring-green broad-leaf canopy hung with abundant twin-stem agate-red sweet cherry clusters,
  * leaning wooden orchard ladder & harvest fruit basket!
  */
+const CHERRY_TREE_ORIGIN_Y = -0.416; // 13 cells * 0.032m = -0.416m <= -0.35m
+
 function buildEarlySweetCherryTree(id, ctx) {
-  const g = grid(116, 134, 114, 0.032);
-  const cx = 58;
-  const cz = 57;
+  const g = grid(118, 140, 116, 0.032);
+  const cx = 59;
+  const cz = 58;
+  const gy = 13;
+  const barkQ = q2(cherryBark);
+  const leafTop = q2(sproutLime);
+  const leafMid = q2(lushEmerald);
+  const leafDeep = q2(deepFoliage);
 
-  // Moss-covered orchard grass mound bordered with fieldstones
-  lathe(g, cx, cz, [[0, 38], [5, 35], [9, 28]], darkLoam);
-  lathe(g, cx, cz, [[7, 29], [10, 24]], lushEmerald);
-  for (let i = 0; i < 14; i += 1) {
-    const a = (i / 14) * Math.PI * 2;
-    g.ellipsoid(cx + Math.round(35 * Math.cos(a)), 3, cz + Math.round(35 * Math.sin(a)), 5, 3.5, 5, bluestoneKerb);
-  }
-
-  // Radiating buttress roots & crooked multi-bend lenticel-banded cherry trunk
-  for (let i = 0; i < 7; i += 1) {
-    const a = i * 0.9;
+  // Deep subterranean taproot + 7 asymmetric bare flaring buttress roots plunging to y = 0 (-0.416m, zero base disk!)
+  strand(g, [[cx, gy + 10, cz], [cx - 2, 5, cz + 1], [cx - 3, 0, cz + 2]], barkQ, 3.4);
+  const rootAngles = [0.18, 0.96, 1.88, 2.74, 3.62, 4.55, 5.42];
+  for (let i = 0; i < rootAngles.length; i += 1) {
+    const a = rootAngles[i];
+    const reach = 23 + (i % 3) * 5;
+    const tipY = i % 2 === 0 ? 0 : 1;
+    const midX = cx + Math.round(reach * 0.58 * Math.cos(a));
+    const midZ = cz + Math.round(reach * 0.58 * Math.sin(a));
+    const tipX = cx + Math.round(reach * Math.cos(a));
+    const tipZ = cz + Math.round(reach * Math.sin(a));
     strand(
       g,
       [
-        [cx + Math.round(23 * Math.cos(a)), 7, cz + Math.round(23 * Math.sin(a))],
-        [cx + Math.round(11 * Math.cos(a)), 13, cz + Math.round(11 * Math.sin(a))],
-        [cx, 24, cz],
+        [cx + Math.round(4 * Math.cos(a)), gy + 15, cz + Math.round(4 * Math.sin(a))],
+        [midX, gy + 2, midZ],
+        [tipX, tipY, tipZ],
       ],
-      cherryBark,
-      3
+      barkQ,
+      2.6
     );
+    if (i % 2 === 0) {
+      g.ellipsoid(midX + (i === 0 ? 2 : -2), gy + 2, midZ, 3.2, 1.8, 3.0, i === 2 ? bluestoneKerb : leafMid);
+    }
   }
-  // Two-bend gnarled main trunk rising from (cx, 9, cz) -> (cx-5, 32, cz+3) -> (cx+3, 56, cz-2)
-  strand(g, [[cx, 9, cz], [cx - 5, 32, cz + 3], [cx + 3, 56, cz - 2]], cherryBark, 6);
 
-  // Nine wide-spreading main boughs + layered sunlit emerald leaf sub-crowns + hanging ruby cherry pairs!
-  // Radii reach +-52 voxels -> w & d ~ 108 voxels = 3.46m >= 0.83 * 4.13m (well above 0.6 * y!)
+  // Two-bend gnarled lenticel-banded cherry trunk rising from root collar
+  strand(g, [[cx, gy + 2, cz], [cx - 5, gy + 27, cz + 3], [cx + 3, gy + 51, cz - 2]], barkQ, 5.8);
+
+  // Nine asymmetric staggered wide-spreading main boughs + airy sky-lit sub-crowns + twin-stem cherry clusters
   const boughs = [
-    [38, 0, 82, 16, 8],
-    [-38, 4, 80, 16, 8],
-    [4, 38, 84, 16, 8],
-    [-4, -37, 81, 16, 8],
-    [29, 28, 94, 15, 7],
-    [-30, 27, 92, 15, 7],
-    [28, -28, 93, 15, 7],
-    [-28, -27, 95, 15, 7],
-    [2, 3, 114, 18, 10],
+    [40, -2, gy + 74, 13, 8.5],
+    [-40, 5, gy + 72, 13, 8.5],
+    [5, 40, gy + 77, 13, 8.5],
+    [-5, -39, gy + 73, 13, 8.5],
+    [30, 29, gy + 89, 12.5, 8.0],
+    [-31, 28, gy + 86, 12.5, 8.0],
+    [29, -29, gy + 88, 12.5, 8.0],
+    [-29, -28, gy + 91, 12.5, 8.0],
+    [2, 3, gy + 107, 14.5, 9.5],
   ];
   for (let i = 0; i < boughs.length; i += 1) {
     const [dx, dz, ty, rxC, ryC] = boughs[i];
-    const mx = cx + Math.round(dx * 0.55);
-    const mz = cz + Math.round(dz * 0.55);
+    const mx = cx + Math.round(dx * 0.54);
+    const mz = cz + Math.round(dz * 0.54);
     const tx = cx + dx;
     const tz = cz + dz;
-    strand(g, [[cx + 1, 50 + (i % 3) * 3, cz], [mx, ty - 16, mz], [tx, ty - 3, tz]], cherryBark, 3);
+    strand(g, [[cx + 1, gy + 45 + (i % 3) * 3, cz], [mx, ty - 15, mz], [tx, ty - 2, tz]], barkQ, 2.6);
 
-    // Three overlapping sky-lit foliage sub-clusters per bough
-    for (const [ox, oy, oz, sScale] of [[0, 0, 0, 1.0], [dx > 0 ? 6 : -6, 5, 4, 0.78], [-3, 8, dz > 0 ? 5 : -5, 0.72]]) {
+    for (const [ox, oy, oz, sScale] of [
+      [0, 0, 0, 1.0],
+      [dx >= 0 ? 5 : -5, 5, dz >= 0 ? 4 : -4, 0.78],
+    ]) {
       const lx = tx + ox;
       const ly = ty + oy;
       const lz = tz + oz;
@@ -1291,8 +1920,11 @@ function buildEarlySweetCherryTree(id, ctx) {
         lz,
         Math.round(rxC * sScale),
         Math.round(ryC * sScale),
-        Math.round(rxC * sScale),
-        (x, y, z) => (y > ly + 2 ? sproutLime(x, y, z) : y < ly - 2 ? deepFoliage(x, y, z) : lushEmerald(x, y, z))
+        Math.round((rxC - 0.5) * sScale),
+        (x, y, z) => {
+          if (y > ly + 4 && ((x >> 1) + (z >> 1)) % 9 === 0) return whitePetal(x, y, z);
+          return y > ly + 2 ? leafTop(x, y, z) : y < ly - 2 ? leafDeep(x, y, z) : leafMid(x, y, z);
+        }
       );
     }
 
@@ -1300,7 +1932,7 @@ function buildEarlySweetCherryTree(id, ctx) {
     for (const cShift of [-5, 5]) {
       const fx = tx + cShift;
       const fz = tz + (i % 2 === 0 ? 4 : -4);
-      const fy = ty - ryC;
+      const fy = ty - Math.floor(ryC) + 1;
       strand(g, [[fx, fy + 4, fz], [fx - 2, fy - 2, fz]], sproutLime, 0);
       strand(g, [[fx, fy + 4, fz], [fx + 2, fy - 3, fz + 1]], sproutLime, 0);
       g.ellipsoid(fx - 2, fy - 3, fz, 2.2, 2.2, 2.2, cherryBright);
@@ -1308,23 +1940,27 @@ function buildEarlySweetCherryTree(id, ctx) {
     }
   }
 
-  // Rustic wooden orchard picking ladder leaning from front-left mound up into lower cherry bough
+  // Rustic wooden orchard picking ladder grounded on front-left root spur & leaning into lower bough
+  strand(g, [[cx - 10, gy + 3, cz + 10], [cx - 21, gy + 1, cz + 21]], barkQ, 2.0);
   for (const s of [-3, 3]) {
-    strand(g, [[cx - 24 + s, 7, cz + 26], [cx - 14 + s, 66, cz + 12]], oakTimber, 1);
+    strand(g, [[cx - 21 + s, gy, cz + 21], [cx - 13 + s, gy + 60, cz + 10]], oakTimber, 1);
   }
   for (let step = 0; step < 6; step += 1) {
     const t = (step + 1) / 7;
-    const ry = Math.round(7 + t * 59);
-    const rz = Math.round(26 - t * 14);
-    const rxMid = Math.round(cx - 24 + t * 10);
+    const ry = Math.round(gy + t * 60);
+    const rz = Math.round(cz + 21 - t * 11);
+    const rxMid = Math.round(cx - 21 + t * 8);
     g.box(rxMid - 3, ry, rz - 1, rxMid + 3, ry + 1, rz + 1, pineSign);
   }
 
-  // Woven orchard harvest basket brimming with bright red sweet cherries at base of trunk
-  lathe(g, cx + 19, cz + 18, [[8, 6], [16, 8], [19, 8.5]], wickerBasket);
-  lathe(g, cx + 19, cz + 18, [[18, 7], [22, 5]], cherryBright);
+  // Woven harvest basket brimming with bright sweet cherries nestled against right surface root spur
+  const bx = cx + 14;
+  const bz = cz + 11;
+  strand(g, [[cx + 7, gy + 4, cz + 6], [bx, gy + 2, bz]], barkQ, 2.2);
+  lathe(g, bx, bz, [[gy, 5.5], [gy + 7, 7.2], [gy + 10, 7.6]], wickerBasket);
+  lathe(g, bx, bz, [[gy + 9, 6.2], [gy + 12, 4.2]], cherryBright);
 
-  return finalizeFlora(id, g, ctx);
+  return finalizeFlora(id, g, ctx, CHERRY_TREE_ORIGIN_Y);
 }
 
 /**
@@ -1398,17 +2034,23 @@ export const PART2_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_silverbelly_sea_bass: {
     build: buildSilverbellySeaBass,
     vs: 0.0076,
-    span: [33, 38, 73],
+    span: [33, 33, 71],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_silverbelly_sea_bass.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_silverbelly_sea_bass.availableActions,
   },
   c7_life_blueback_mackerel: {
     build: buildBluebackMackerel,
     vs: 0.0068,
-    span: [33, 37, 73],
+    span: [33, 31, 72],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_blueback_mackerel.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_blueback_mackerel.availableActions,
   },
   c7_life_goldfin_sea_bream: {
     build: buildGoldfinSeaBream,
     vs: 0.0074,
-    span: [33, 44, 73],
+    span: [33, 38, 69],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_goldfin_sea_bream.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_goldfin_sea_bream.availableActions,
   },
   c7_life_redshell_sea_prawn: {
     build: buildRedshellSeaPrawn,
@@ -1419,6 +2061,8 @@ export const PART2_SLOW_LIFE_SPECS = Object.freeze({
     build: buildMottledSwimmingCrab,
     vs: 0.0068,
     span: [55, 35, 46],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_mottled_swimming_crab.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_mottled_swimming_crab.availableActions,
   },
   c7_life_thickmeat_sea_scallop: {
     build: buildThickmeatSeaScallop,
@@ -1428,12 +2072,16 @@ export const PART2_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_blind_cave_whitefish: {
     build: buildBlindCaveWhitefish,
     vs: 0.006,
-    span: [31, 39, 77],
+    span: [31, 34, 74],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_blind_cave_whitefish.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_blind_cave_whitefish.availableActions,
   },
   c7_life_coldspring_taimen: {
     build: buildColdspringTaimen,
     vs: 0.0092,
-    span: [33, 38, 73],
+    span: [33, 33, 73],
+    motionProfile: W06_PART2_MOTION_SPECS.c7_life_coldspring_taimen.motionProfile,
+    availableActions: W06_PART2_MOTION_SPECS.c7_life_coldspring_taimen.availableActions,
   },
   c7_life_deeppool_snakehead: {
     build: buildDeeppoolSnakehead,
@@ -1480,7 +2128,8 @@ export const PART2_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_early_sweet_cherry_tree: {
     build: buildEarlySweetCherryTree,
     vs: 0.032,
-    span: [113, 130, 110],
+    span: [111, 133, 108],
+    originY: CHERRY_TREE_ORIGIN_Y,
   },
   c7_life_tender_green_tea_bush: {
     build: buildTenderGreenTeaBush,
@@ -1492,5 +2141,21 @@ export const PART2_SLOW_LIFE_SPECS = Object.freeze({
 export function upgradeSlowLifePart2Entry(entry) {
   const cfg = PART2_SLOW_LIFE_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.motionProfile) overrides.motionProfile = cfg.motionProfile;
+  if (cfg.availableActions) overrides.availableActions = cfg.availableActions;
+  if (cfg.originY) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    overrides.allowSubmergedBelowZero = true;
+    overrides.bounds = bounds;
+    overrides.colliders = colliders;
+  }
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

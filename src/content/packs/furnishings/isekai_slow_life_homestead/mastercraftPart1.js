@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/furnishings/isekai_slow_life_homestead/mastercraftPart1.js
- * Session 2 Voxel V3 Wave 07 (Carbon-02): Part 1 / 2 V3 Mastercraft Rework (18 Entries)
- * for `pack_c6_isekai_slow_life_homestead` (`furnishings_and_interiors`).
+ * Session 2 Voxel V3 Wave 07 (Carbon-02) & V3.2 Polish (W03 Carbon-08):
+ * Part 1 / 2 V3 Mastercraft Rework (18 Entries) for `pack_c6_isekai_slow_life_homestead`.
  *
  * Covers 18 slow-life garden trellises, beehives, greenhouses, planters, livestock ranch
  * pens/coops/stands/troughs, lakeside angling docks/creels/racks/tubs, and brewing stills:
@@ -39,6 +39,10 @@ import {
 const MAT_IRON = 'hammered_iron';
 const MAT_GLASS = 'translucent_glass';
 const MAT_EMBER = 'emissive_ember';
+
+const block4 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
+const block8 = (fn) => (x, y, z) => fn((x >> 3) << 3, (y >> 3) << 3, (z >> 3) << 3);
+const block16 = (fn) => (x, y, z) => fn((x >> 4) << 4, (y >> 3) << 3, (z >> 4) << 4);
 
 /* ============================================================================
  * Quantized Directional Timber, Masonry, Foliage, Metal & Homestead Painters
@@ -321,138 +325,124 @@ function finalizeHomestead(id, g, ctx, skipPrune = false) {
 }
 
 /* ============================================================================
- * 1. c6_home_wisteria_grape_trellis — 紫藤葡萄架 (~2.84m x 2.41m x 2.20m, vs = 0.018m)
+ * 1. c6_home_wisteria_grape_trellis — 紫藤葡萄架 (~2.77m x 2.39m x 2.12m, vs = 0.018m)
  * ========================================================================== */
 function buildWisteriaGrapeTrellis(id, ctx) {
   const g = grid(162, 136, 126, 0.018);
 
-  // Flagstone garden terrace pad uniting all 4 stone pier bases & garden bench (y = 0..3)
-  const tileGrey = (x, y, z) => M.cobbleGrey((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
-  const tileBlue = (x, y, z) => M.bluestone((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
-  g.box(8, 0, 8, 153, 2, 117, tileGrey, 1);
-  for (let z = 12; z <= 112; z += 14) {
-    for (let x = 12; x <= 148; x += 16) {
-      g.box(x, 2, z, x + 13, 3, z + 11, ((x + z) % 3 === 0) ? tileBlue : tileGrey, 1);
+  const B = {
+    cobbleGrey: block16(M.cobbleGrey),
+    bluestone: block16(M.bluestone),
+    bluestoneDark: block16(M.bluestoneDark),
+    cedarDark: block16(M.cedarDark),
+    cedarWarm: block16(M.cedarWarm),
+    oakHoney: block16(M.oakHoney),
+    vineTrunk: block16(M.vineTrunk),
+    leafDeep: block16(M.leafDeep),
+    leafMid: block16(M.leafMid),
+    leafSun: block16(M.leafSun),
+    wisteriaViolet: block16(M.wisteriaViolet),
+    wisteriaLilac: block16(M.wisteriaLilac),
+    wisteriaTip: block16(M.wisteriaTip),
+    grapePurple: block16(M.grapePurple),
+    grapeJade: block16(M.grapeJade),
+    brassGold: block16(M.brassGold),
+    bambooGold: block16(M.bambooGold),
+  };
+
+  // LOD1-aligned (2x2x2) flagstone garden terrace pad uniting all 4 pier bases & bench (y = 0..3)
+  g.box(8, 0, 8, 153, 3, 117, B.cobbleGrey, 1);
+  for (let z = 16; z <= 96; z += 32) {
+    for (let x = 16; x <= 128; x += 32) {
+      g.box(x, 2, z, x + 23, 3, z + 19, B.bluestone, 1);
     }
   }
-  // Mossy soil pockets around post corners
-  g.ellipsoid(22, 3, 22, 11, 2, 10, M.leafDeep, 1);
-  g.ellipsoid(139, 3, 103, 11, 2, 10, M.leafDeep, 1);
+  g.box(14, 4, 14, 27, 5, 27, B.leafDeep, 1);
+  g.box(134, 4, 98, 147, 5, 111, B.leafDeep, 1);
 
-  // 4 carved bluestone column shoes + mortised cedar posts + knee braces (y = 3..108)
+  // 4 carved bluestone column shoes + mortised cedar posts + 2x2x2-aligned knee braces (y = 4..107)
   const posts = [
     [20, 20, 1, 1],
-    [141, 20, -1, 1],
-    [20, 105, 1, -1],
-    [141, 105, -1, -1],
+    [140, 20, -1, 1],
+    [20, 104, 1, -1],
+    [140, 104, -1, -1],
   ];
   for (const [px, pz, sx, sz] of posts) {
-    g.box(px - 6, 3, pz - 6, px + 6, 10, pz + 6, M.bluestoneDark, 1);
-    g.box(px - 5, 10, pz - 5, px + 5, 12, pz + 5, M.bluestone, 1);
-    g.box(px - 4, 12, pz - 4, px + 4, 108, pz + 4, M.cedarDark, 1);
-    // Brass mortise strap bands
-    g.box(px - 5, 48, pz - 5, px + 5, 50, pz + 5, M.brassGold, MAT_IRON);
-    g.box(px - 5, 92, pz - 5, px + 5, 94, pz + 5, M.brassGold, MAT_IRON);
-    // Diagonal cedar knee braces into overhead beams
-    strand(g, [[px + sx * 4, 88, pz], [px + sx * 18, 106, pz]], M.cedarWarm, 2.4, 1);
-    strand(g, [[px, 88, pz + sz * 4], [px, 106, pz + sz * 16]], M.cedarWarm, 2.4, 1);
+    g.box(px - 6, 4, pz - 6, px + 5, 9, pz + 5, B.bluestoneDark, 1);
+    g.box(px - 4, 10, pz - 4, px + 3, 11, pz + 3, B.bluestone, 1);
+    g.box(px - 4, 12, pz - 4, px + 3, 107, pz + 3, B.cedarDark, 1);
+    g.box(px - 4, 48, pz - 4, px + 3, 49, pz + 3, B.brassGold, MAT_IRON);
+    g.box(px - 4, 92, pz - 4, px + 3, 93, pz + 3, B.brassGold, MAT_IRON);
+    const bx0 = sx > 0 ? px + 4 : px - 12;
+    const bx1 = sx > 0 ? px + 11 : px - 5;
+    const bz0 = sz > 0 ? pz + 4 : pz - 12;
+    const bz1 = sz > 0 ? pz + 11 : pz - 5;
+    g.box(bx0, 98, pz - 2, bx1, 107, pz + 1, B.cedarWarm, 1);
+    g.box(px - 2, 98, bz0, px + 1, 107, bz1, B.cedarWarm, 1);
   }
 
-  // Arched longitudinal main girders & cross-lattice pergola rafters (y = 105..122)
-  for (const bz of [20, 105]) {
-    for (let x = 4; x <= 157; x += 1) {
-      const arch = Math.round(Math.sin((Math.max(0, Math.min(153, x - 4)) / 153) * Math.PI) * 8);
-      g.box(x, 105 + arch, bz - 3, x, 111 + arch, bz + 3, M.cedarWarm, 1);
+  // Even-aligned stepped arched girders (x = 4..157 -> spanX = 154), cross-rafters (z = 4..121 -> spanZ = 118) & canopy!
+  const archBands = [
+    [4, 21, 0],
+    [22, 43, 4],
+    [44, 117, 8],
+    [118, 139, 4],
+    [140, 157, 0],
+  ];
+  for (const [x0, x1, a0] of archBands) {
+    for (const bz of [20, 104]) {
+      g.box(x0, 106 + a0, bz - 4, x1, 111 + a0, bz + 3, B.cedarWarm, 1);
+    }
+    const c0 = Math.max(12, x0);
+    const c1 = Math.min(149, x1);
+    if (c0 <= c1) {
+      g.box(c0, 116 + a0, 14, c1, 121 + a0, 111, B.leafDeep, 1);
     }
   }
-  for (let rx = 14; rx <= 148; rx += 13) {
-    const arch = Math.round(Math.sin(((rx - 4) / 153) * Math.PI) * 8);
-    g.box(rx - 1, 111 + arch, 4, rx + 2, 115 + arch, 121, M.cedarDark, 1);
-  }
-  for (let lz = 14; lz <= 112; lz += 14) {
-    for (let x = 8; x <= 153; x += 1) {
-      const arch = Math.round(Math.sin(((x - 4) / 153) * Math.PI) * 8);
-      g.box(x, 115 + arch, lz - 1, x, 117 + arch, lz + 1, M.oakHoney, 1);
-    }
+  for (const [rx, a0] of [[18, 0], [34, 4], [54, 8], [80, 8], [106, 8], [126, 4], [142, 0]]) {
+    g.box(rx, 112 + a0, 4, rx + 3, 115 + a0, 121, B.cedarDark, 1);
   }
 
-  // Gnarled spiralling old wisteria & grapevine trunks wrapping NW & SE posts up to canopy!
-  for (const [px, pz] of [[20, 20], [141, 105]]) {
-    const vinePts = [];
-    for (let s = 0; s <= 18; s += 1) {
-      const y = 4 + s * 6;
-      const a = s * 0.72;
-      vinePts.push([px + Math.cos(a) * 6.2, y, pz + Math.sin(a) * 6.2, 2.8 - s * 0.06, 2.6, 2.8 - s * 0.06]);
-    }
-    sweepLimb(g, vinePts, M.vineTrunk, 1);
-  }
+  // Woody wisteria & grapevine trunks climbing NW & SE posts up into canopy
+  g.box(24, 4, 18, 27, 107, 21, B.vineTrunk, 1);
+  g.box(132, 4, 102, 135, 107, 105, B.vineTrunk, 1);
 
-  // Lush multi-layered green vine canopy blanket draped across the arched pergola (y = 117..132)
-  const leafSheet = (painter) => (x, y, z) => painter((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
-  const L_SUN = leafSheet(M.leafSun);
-  const L_MID = leafSheet(M.leafMid);
-  const L_DEEP = leafSheet(M.leafDeep);
-  for (let x = 14; x <= 148; x += 1) {
-    const arch = Math.round(Math.sin(((x - 4) / 153) * Math.PI) * 8);
-    g.box(x, 118 + arch, 14, x, 120 + arch, 112, L_DEEP, 1);
-  }
-  for (let z = 14; z <= 112; z += 7) {
-    for (let x = 14; x <= 148; x += 7) {
-      const arch = Math.round(Math.sin(((x - 4) / 153) * Math.PI) * 8);
-      const bump = ((x * 3 + z * 5) % 4);
-      g.ellipsoid(
-        x,
-        120 + arch + bump * 0.55,
-        z,
-        5.2,
-        2.4,
-        5.2,
-        bump >= 2 ? L_SUN : (bump === 1 ? L_MID : L_DEEP),
-        1
-      );
-    }
-  }
+  // Sun-dappled upper vine foliage tiers reaching exact crown y = 132 (spanY = 133)
+  g.box(26, 122, 22, 135, 127, 103, B.leafMid, 1);
+  g.box(46, 128, 30, 115, 129, 95, B.leafSun, 1);
+  g.box(64, 130, 44, 97, 132, 81, B.leafSun, 1);
 
-  // 22 hanging cascading lilac wisteria blossom racemes & plump purple/jade grape clusters (y = 76..118)
-  for (let gx = 24; gx <= 138; gx += 19) {
-    for (let gz = 24; gz <= 102; gz += 25) {
-      const arch = Math.round(Math.sin(((gx - 4) / 153) * Math.PI) * 8);
-      const topY = 114 + arch;
-      const isWisteria = ((gx + gz) % 2 === 0);
+  // 12 clean 2x2x2-aligned cascading lilac wisteria blossom racemes & purple/jade grape clusters
+  for (const [gx, a0] of [[30, 4], [58, 8], [86, 8], [112, 8]]) {
+    for (const gz of [32, 64, 94]) {
+      const topY = 115 + a0;
+      const isWisteria = ((gx + gz) % 4 === 0);
       if (isWisteria) {
-        const drop = 20 + ((gx * 3 + gz) % 12);
-        strand(g, [[gx, topY, gz], [gx, topY - drop, gz]], M.leafMid, 0.9, 1);
-        for (let k = 0; k <= drop; k += 3) {
-          const rad = Math.max(1.3, 4.2 - (k / drop) * 2.8);
-          const col = k < drop * 0.4 ? M.wisteriaViolet : (k < drop * 0.78 ? M.wisteriaLilac : M.wisteriaTip);
-          g.ellipsoid(gx, topY - k, gz, rad, 2.0, rad, col, 1);
-        }
+        g.box(gx - 2, topY - 9, gz - 2, gx + 3, topY, gz + 3, B.wisteriaViolet, 1);
+        g.box(gx - 2, topY - 17, gz - 2, gx + 1, topY - 10, gz + 1, B.wisteriaLilac, 1);
+        g.box(gx, topY - 23, gz, gx + 1, topY - 18, gz + 1, B.wisteriaTip, 1);
       } else {
-        const gCol = (gx % 38 === 24) ? M.grapePurple : M.grapeJade;
-        strand(g, [[gx, topY, gz], [gx, topY - 13, gz]], M.vineTrunk, 0.9, 1);
-        for (let k = 0; k <= 12; k += 2) {
-          const rad = Math.max(1.2, 4.6 - (k / 12) * 3.2);
-          g.ellipsoid(gx + (k % 2 ? 0.8 : -0.8), topY - 2 - k, gz, rad, 1.8, rad, gCol, 1);
-        }
+        const gCol = (gx === 58 || gx === 112) ? B.grapePurple : B.grapeJade;
+        g.box(gx - 2, topY - 7, gz - 2, gx + 3, topY, gz + 3, gCol, 1);
+        g.box(gx - 2, topY - 13, gz - 2, gx + 1, topY - 8, gz + 1, gCol, 1);
       }
     }
   }
 
-  // Shaded slatted cedar garden bench under rear beam (x = 46..116, z = 24..46, y = 3..46)
-  for (const lx of [50, 112]) {
-    g.box(lx - 2, 3, 27, lx + 2, 26, 44, M.cedarDark, 1);
-    g.box(lx - 2, 26, 26, lx + 2, 35, 45, M.cedarWarm, 1); // armrests
-    g.box(lx - 2, 26, 26, lx + 2, 46, 29, M.cedarDark, 1);
+  // Shaded cedar garden bench under rear beam calibrated to seatY = 27 * 0.018 = 0.486m
+  for (const lx of [50, 110]) {
+    g.box(lx - 2, 4, 28, lx + 1, 25, 43, B.cedarDark, 1);
+    g.box(lx - 2, 26, 26, lx + 1, 35, 45, B.cedarWarm, 1);
+    g.box(lx - 2, 26, 26, lx + 1, 45, 29, B.cedarDark, 1);
   }
-  for (let sz = 29; sz <= 43; sz += 4) {
-    g.box(48, 25, sz, 114, 27, sz + 2, M.oakHoney, 1);
-  }
-  for (const by of [32, 38, 43]) {
-    g.box(48, by, 27, 114, by + 2, 28, M.oakHoney, 1);
-  }
-  // Straw garden sun-hat resting on bench seat
-  lathe(g, 96, 36, [[28, 8.5], [29, 7.5], [32, 4.5], [34, 3.8]], M.bambooGold, 1);
-  lathe(g, 96, 36, [[30, 5.0], [31, 5.0]], M.wisteriaViolet, 1);
+  g.box(48, 24, 28, 113, 26, 43, B.oakHoney, 1);
+  g.box(48, 32, 26, 113, 35, 27, B.oakHoney, 1);
+  g.box(48, 40, 26, 113, 43, 27, B.oakHoney, 1);
+
+  // Straw garden sun-hat resting on right end of bench seat
+  g.box(92, 27, 30, 105, 28, 41, B.bambooGold, 1);
+  g.box(94, 29, 32, 103, 30, 39, B.wisteriaViolet, 1);
+  g.box(94, 31, 32, 103, 32, 39, B.bambooGold, 1);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -545,123 +535,152 @@ function buildGabledWoodBeehive(id, ctx) {
 }
 
 /* ============================================================================
- * 3. c6_home_glass_greenhouse — 玻璃花房 (~3.08m x 2.51m x 2.28m, vs = 0.019m)
+ * 3. c6_home_glass_greenhouse — 玻璃花房 (~2.93m x 2.51m x 2.13m, vs = 0.019m)
  * ========================================================================== */
 function buildGlassGreenhouse(id, ctx) {
   const g = grid(166, 134, 124, 0.019);
 
-  // Interior & threshold herringbone stone floor slab (y = 0..3)
-  g.box(6, 0, 6, 159, 3, 117, M.cobbleGrey, 1);
+  const B = {
+    cobbleGrey: block16(M.cobbleGrey),
+    redBrick: block16(M.redBrick),
+    bluestone: block16(M.bluestone),
+    pumpGreen: block16(M.pumpGreen),
+    glassAqua: block16(M.glassAqua),
+    brassGold: block16(M.brassGold),
+    brassLight: block16(M.brassLight),
+    cedarWarm: block16(M.cedarWarm),
+    oakHoney: block16(M.oakHoney),
+    terracotta: block16(M.terracotta),
+    leafMid: block16(M.leafMid),
+    leafSun: block16(M.leafSun),
+    leafDeep: block16(M.leafDeep),
+    sageHerb: block16(M.sageHerb),
+    tomatoRed: block16(M.tomatoRed),
+    marigoldGold: block16(M.marigoldGold),
+    wisteriaLilac: block16(M.wisteriaLilac),
+    bambooGold: block16(M.bambooGold),
+    willowWicker: block16(M.willowWicker),
+  };
 
-  // Red-brick dwarf foundation walls (y = 3..26) with stone sill coping (y = 27..29), open front doorway x=66..99
-  const wallThick = 6;
-  g.box(8, 3, 8, 157, 26, 8 + wallThick, M.redBrick, 1);
-  g.box(8, 3, 8, 8 + wallThick, 26, 112, M.redBrick, 1);
-  g.box(157 - wallThick, 3, 8, 157, 26, 112, M.redBrick, 1);
-  g.box(8, 3, 112 - wallThick, 65, 26, 112, M.redBrick, 1);
-  g.box(100, 3, 112 - wallThick, 157, 26, 112, M.redBrick, 1);
-  // Stone sill caps atop dwarf brick walls
-  g.box(7, 27, 7, 158, 29, 15, M.bluestone, 1);
-  g.box(7, 27, 15, 15, 29, 113, M.bluestone, 1);
-  g.box(150, 27, 15, 158, 29, 113, M.bluestone, 1);
-  g.box(7, 27, 105, 66, 29, 113, M.bluestone, 1);
-  g.box(99, 27, 105, 158, 29, 113, M.bluestone, 1);
+  // LOD1-aligned (2x2x2) stone floor slab (x = 6..159 -> 154, z = 6..117 -> 112, y = 0..3)
+  g.box(6, 0, 6, 159, 3, 117, B.cobbleGrey, 1);
 
-  // Painted forest-green cast-iron vertical mullions, eave ring, doorway portal & roof rafters
-  const postXs = [9, 38, 65, 100, 127, 154];
-  for (const px of postXs) {
-    g.box(px, 29, 9, px + 3, 86, 12, M.pumpGreen, MAT_IRON);
-    g.box(px, 29, 109, px + 3, 86, 112, M.pumpGreen, MAT_IRON);
+  // Even-aligned red-brick dwarf foundation walls (y = 4..25) & bluestone sill coping (y = 26..27)
+  g.box(8, 4, 8, 157, 25, 13, B.redBrick, 1);
+  g.box(8, 4, 8, 13, 25, 113, B.redBrick, 1);
+  g.box(152, 4, 8, 157, 25, 113, B.redBrick, 1);
+  g.box(8, 4, 108, 65, 25, 113, B.redBrick, 1);
+  g.box(100, 4, 108, 157, 25, 113, B.redBrick, 1);
+
+  g.box(8, 26, 8, 157, 27, 15, B.bluestone, 1);
+  g.box(8, 26, 14, 15, 27, 113, B.bluestone, 1);
+  g.box(150, 26, 14, 157, 27, 113, B.bluestone, 1);
+  g.box(8, 26, 106, 65, 27, 113, B.bluestone, 1);
+  g.box(100, 26, 106, 157, 27, 113, B.bluestone, 1);
+
+  // Translucent aqua-celadon glass wall panes (`MAT_GLASS`, y = 28..83, aligned on 2-voxel planes)
+  g.box(12, 28, 10, 153, 83, 11, B.glassAqua, MAT_GLASS);
+  g.box(10, 28, 12, 11, 83, 109, B.glassAqua, MAT_GLASS);
+  g.box(154, 28, 12, 155, 83, 109, B.glassAqua, MAT_GLASS);
+  g.box(12, 28, 110, 63, 83, 111, B.glassAqua, MAT_GLASS);
+  g.box(102, 28, 110, 153, 83, 111, B.glassAqua, MAT_GLASS);
+  g.box(66, 72, 110, 99, 83, 111, B.glassAqua, MAT_GLASS);
+
+  // Painted forest-green cast-iron vertical mullions, transom bar & eave ring (even coordinates!)
+  for (const px of [8, 38, 64, 100, 126, 154]) {
+    g.box(px, 28, 8, px + 3, 85, 11, B.pumpGreen, MAT_IRON);
+    g.box(px, 28, 110, px + 3, 85, 113, B.pumpGreen, MAT_IRON);
   }
-  for (const pz of [34, 60, 86]) {
-    g.box(9, 29, pz, 12, 86, pz + 3, M.pumpGreen, MAT_IRON);
-    g.box(154, 29, pz, 157, 86, pz + 3, M.pumpGreen, MAT_IRON);
+  for (const pz of [36, 60, 84]) {
+    g.box(8, 28, pz, 11, 85, pz + 3, B.pumpGreen, MAT_IRON);
+    g.box(154, 28, pz, 157, 85, pz + 3, B.pumpGreen, MAT_IRON);
   }
-  // Horizontal mid-transom bar & eave plate
-  g.box(8, 56, 8, 157, 58, 11, M.pumpGreen, MAT_IRON);
-  g.box(8, 56, 11, 11, 58, 112, M.pumpGreen, MAT_IRON);
-  g.box(154, 56, 11, 157, 58, 112, M.pumpGreen, MAT_IRON);
-  g.box(8, 56, 110, 66, 58, 112, M.pumpGreen, MAT_IRON);
-  g.box(99, 56, 110, 157, 58, 112, M.pumpGreen, MAT_IRON);
-  g.box(7, 85, 7, 158, 88, 12, M.pumpGreen, MAT_IRON);
-  g.box(7, 85, 109, 158, 88, 114, M.pumpGreen, MAT_IRON);
-  g.box(7, 85, 12, 12, 88, 109, M.pumpGreen, MAT_IRON);
-  g.box(153, 85, 12, 158, 88, 109, M.pumpGreen, MAT_IRON);
+  g.box(64, 70, 110, 101, 71, 113, B.pumpGreen, MAT_IRON);
+  g.box(8, 84, 8, 157, 87, 11, B.pumpGreen, MAT_IRON);
+  g.box(8, 84, 110, 157, 87, 113, B.pumpGreen, MAT_IRON);
+  g.box(8, 84, 12, 11, 87, 109, B.pumpGreen, MAT_IRON);
+  g.box(154, 84, 12, 157, 87, 109, B.pumpGreen, MAT_IRON);
 
-  // Translucent aqua-celadon glass wall panes (`MAT_GLASS`, 4-cell pane shading for clean skylight quads)
-  const glassPane = (x, y, z) => M.glassAqua((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
-  const ironFrame = (x, y, z) => M.pumpGreen((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
-  g.box(12, 30, 10, 153, 84, 11, glassPane, MAT_GLASS);
-  g.box(10, 30, 12, 11, 84, 109, glassPane, MAT_GLASS);
-  g.box(154, 30, 12, 155, 84, 109, glassPane, MAT_GLASS);
-  g.box(12, 30, 110, 64, 84, 111, glassPane, MAT_GLASS);
-  g.box(101, 30, 110, 153, 84, 111, glassPane, MAT_GLASS);
-  // Glass transom above front doorway
-  g.box(68, 72, 110, 97, 84, 111, glassPane, MAT_GLASS);
-  g.box(65, 70, 109, 100, 72, 112, ironFrame, MAT_IRON);
-
-  // Pitched glazed skylight roof (ridge along X at z = 60, y = 88..126) + propped-open skylight vent!
-  for (let dz = -53; dz <= 53; dz += 1) {
-    const ry = 124 - Math.round(Math.abs(dz) * 0.68);
-    for (let x = 7; x <= 158; x += 1) {
-      const isRib = (x - 9) % 29 <= 2 || x <= 9 || x >= 156;
-      const inSkylightHole = dz >= 10 && dz <= 30 && x >= 102 && x <= 125;
-      if (inSkylightHole && !isRib) continue;
-      g.box(x, ry, 60 + dz, x, ry + 1, 60 + dz, isRib ? ironFrame : glassPane, isRib ? MAT_IRON : MAT_GLASS);
+  // 2x2x2-aligned lapped skylight roof courses (9 courses of 6 cells in Z, 4 cells in Y: y = 88..123)
+  const ribRanges = [[8, 11], [38, 41], [66, 69], [96, 99], [126, 129], [154, 157]];
+  for (let band = 0; band < 9; band += 1) {
+    const d0 = band * 6;
+    const d1 = Math.min(53, d0 + 5);
+    const ry = 120 - band * 4;
+    const yTop = ry + 3;
+    for (const sgn of [-1, 1]) {
+      const zA = sgn < 0 ? 60 - d1 : 60 + d0;
+      const zB = sgn < 0 ? 60 - d0 : 60 + d1;
+      if (sgn > 0 && band >= 2 && band <= 4) {
+        g.box(12, ry, zA, 99, yTop, zB, B.glassAqua, MAT_GLASS);
+        g.box(126, ry, zA, 153, yTop, zB, B.glassAqua, MAT_GLASS);
+      } else {
+        g.box(12, ry, zA, 153, yTop, zB, B.glassAqua, MAT_GLASS);
+      }
+      for (const [rx0, rx1] of ribRanges) {
+        g.box(rx0, ry, zA, rx1, yTop, zB, B.pumpGreen, MAT_IRON);
+      }
+      if (d1 <= 49 && ry > 88) {
+        g.box(10, 88, zA, 11, ry - 1, zB, B.glassAqua, MAT_GLASS);
+        g.box(154, 88, zA, 155, ry - 1, zB, B.glassAqua, MAT_GLASS);
+      }
     }
-    // Glazed end gables at x = 10 and x = 155
-    if (Math.abs(dz) <= 49 && ry > 88) {
-      g.box(10, 88, 60 + dz, 11, ry, 60 + dz, glassPane, MAT_GLASS);
-      g.box(154, 88, 60 + dz, 155, ry, 60 + dz, glassPane, MAT_GLASS);
-    }
   }
-  // Hinged propped-open skylight sash frame above front-right slope (x=101..126, dz=10..30)
-  for (let u = 0; u <= 20; u += 1) {
-    const sz = 70 + u;
-    const sy = 118 - Math.round(u * 0.32);
-    for (let x = 101; x <= 126; x += 1) {
-      const border = x <= 102 || x >= 125 || u <= 1 || u >= 19;
-      g.set(x, sy, sz, evalColor(border ? ironFrame : glassPane, x, sy, sz), border ? MAT_IRON : MAT_GLASS);
-    }
+  // Propped-open skylight vent sash above front-right roof bay (x=98..127, z=72..89)
+  for (let s = 0; s < 3; s += 1) {
+    const sz0 = 72 + s * 6;
+    const sz1 = sz0 + 5;
+    const sy = 116 - s * 2;
+    g.box(100, sy, sz0, 125, sy + 1, sz1, B.glassAqua, MAT_GLASS);
+    g.box(98, sy, sz0, 99, sy + 1, sz1, B.pumpGreen, MAT_IRON);
+    g.box(126, sy, sz0, 127, sy + 1, sz1, B.pumpGreen, MAT_IRON);
   }
-  strand(g, [[114, 98, 90], [114, 111, 89]], M.brassGold, 1.0, MAT_IRON);
-  // Cresting ridge beam & brass finials (reaching y = 131)
-  g.box(6, 124, 59, 159, 127, 62, M.pumpGreen, MAT_IRON);
-  for (let fx = 12; fx <= 154; fx += 28) {
-    g.box(fx, 127, 60, fx + 2, 131, 61, M.brassGold, MAT_IRON);
+  g.box(112, 106, 88, 113, 113, 89, B.brassGold, MAT_IRON);
+
+  // Cresting ridge beam & brass finials (reaching exact y = 131 -> spanY = 132)
+  g.box(6, 124, 58, 159, 127, 63, B.pumpGreen, MAT_IRON);
+  for (let fx = 12; fx <= 152; fx += 28) {
+    g.box(fx, 128, 60, fx + 3, 131, 61, B.brassGold, MAT_IRON);
   }
 
-  // Interior two-tier cedar nursery benches along West, East & North walls packed with potted crops!
-  g.box(16, 4, 18, 46, 34, 98, M.cedarWarm, 1);
-  g.clearBox(19, 4, 22, 46, 30, 94);
-  g.box(16, 35, 18, 32, 48, 98, M.oakHoney, 1);
+  // Interior two-tier cedar nursery benches along West & East walls (top y = 48 -> surfaceTopY = 0.931m)
+  g.box(16, 4, 18, 45, 33, 97, B.cedarWarm, 1);
+  g.clearBox(20, 4, 22, 45, 29, 93);
+  g.box(16, 34, 18, 31, 48, 97, B.oakHoney, 1);
 
-  g.box(119, 4, 18, 149, 34, 98, M.cedarWarm, 1);
-  g.clearBox(119, 4, 22, 146, 30, 94);
-  g.box(133, 35, 18, 149, 48, 98, M.oakHoney, 1);
+  g.box(120, 4, 18, 149, 33, 97, B.cedarWarm, 1);
+  g.clearBox(120, 4, 22, 145, 29, 93);
+  g.box(133, 34, 18, 149, 48, 97, B.oakHoney, 1);
 
-  // Potted tomato vines on bamboo stakes (left) & blooming hothouse flowers (right) + brass watering can
+  const putPot = (cx, y0, cz, plantCol, bloomCol) => {
+    g.box(cx - 2, y0, cz - 2, cx + 3, y0 + 5, cz + 3, B.terracotta, 1);
+    g.box(cx - 4, y0 + 6, cz - 4, cx + 3, y0 + 11, cz + 3, plantCol, 1);
+    g.box(cx - 2, y0 + 12, cz - 2, cx + 1, y0 + 15, cz + 1, bloomCol, 1);
+  };
+
   for (const pz of [28, 52, 76]) {
-    sculptFlowerPot(g, 24, 49, pz, 5.5, 8, M.leafMid, M.tomatoRed);
-    strand(g, [[24, 56, pz], [24, 78, pz]], M.bambooGold, 0.9, 1);
-    g.ellipsoid(24, 71, pz, 5.0, 6.0, 5.0, M.leafSun, 1);
-    g.ellipsoid(27, 72, pz + 2, 2.0, 2.0, 2.0, M.tomatoRed, 1);
-
-    sculptFlowerPot(g, 39, 35, pz + 8, 5.0, 7, M.sageHerb, M.marigoldGold);
-    sculptFlowerPot(g, 141, 49, pz, 5.5, 8, M.leafDeep, M.wisteriaLilac);
-    sculptFlowerPot(g, 126, 35, pz + 8, 5.0, 7, M.leafSun, M.tomatoRed);
+    putPot(24, 49, pz, B.leafMid, B.tomatoRed);
+    g.box(24, 56, pz, 25, 75, pz + 1, B.bambooGold, 1);
+    g.box(20, 68, pz - 2, 27, 73, pz + 3, B.leafSun, 1);
+    putPot(38, 34, pz + 6, B.sageHerb, B.marigoldGold);
+    putPot(126, 34, pz + 6, B.leafSun, B.tomatoRed);
   }
-  // Burlap potting-soil sack under bench & long-spout brass watering can in doorway aisle
-  g.ellipsoid(132, 11, 44, 9.0, 7.0, 11.0, M.willowWicker, 1);
-  lathe(g, 108, 90, [[4, 5.5], [16, 5.2]], M.brassGold, MAT_IRON);
-  strand(g, [[103, 8, 90], [95, 18, 90]], M.brassLight, 1.2, MAT_IRON);
-  strand(g, [[113, 15, 90], [116, 11, 90], [113, 7, 90]], M.brassGold, 1.0, MAT_IRON);
+  for (const pz of [26, 46]) {
+    putPot(142, 49, pz, B.leafDeep, B.wisteriaLilac);
+  }
+  // Bare potting-bench workspace on East upper bench (surfaceTopY = 49 * 0.019 = 0.931m)
+  g.clearBox(134, 49, 60, 148, 66, 95);
+
+  // Burlap potting-soil sack under bench & brass watering can in doorway aisle
+  g.box(126, 4, 34, 141, 17, 51, B.willowWicker, 1);
+  g.box(104, 4, 86, 111, 15, 93, B.brassGold, MAT_IRON);
+  g.box(96, 10, 88, 103, 15, 91, B.brassLight, MAT_IRON);
 
   return finalizeHomestead(id, g, ctx);
 }
 
 /* ============================================================================
- * 4. c6_home_herb_wood_planter — 香草木花箱 (~1.37m x 0.99m x 0.87m, vs = 0.014m)
+ * 4. c6_home_herb_wood_planter — 香草木花箱 (~1.22m x 1.04m x 0.76m, vs = 0.014m)
  * ========================================================================== */
 function buildHerbWoodPlanter(id, ctx) {
   const g = grid(102, 74, 66, 0.014);
@@ -680,19 +699,17 @@ function buildHerbWoodPlanter(id, ctx) {
     g.box(sx, 9, 12, sx + 4, 10, 54, M.oakHoney, 1);
   }
 
-  // Three stepped iron-strapped cedar herb troughs (high rear, mid center, low front)
+  // Three stepped iron-strapped cedar herb troughs (front right end fitted with bare cedar sorting deck!)
   const tiers = [
-    { z0: 42, z1: 59, y0: 14, y1: 26, herbs: [['thyme', 16, 48], ['mint', 52, 86]] },
+    { z0: 42, z1: 59, y0: 14, y1: 26, herbs: [['thyme', 16, 44], ['mint', 48, 72]] },
     { z0: 25, z1: 43, y0: 27, y1: 39, herbs: [['rosemary', 16, 50], ['sage', 52, 86]] },
     { z0: 8, z1: 26, y0: 40, y1: 52, herbs: [['lavender', 16, 86]] },
   ];
   for (const T of tiers) {
     g.box(8, T.y0, T.z0, 94, T.y1, T.z1, M.cedarWarm, 1);
-    // Wrought-iron corner & center reinforcement straps
     for (const ix of [8, 49, 91]) {
       g.box(ix, T.y0 + 1, T.z0 - 1, ix + 3, T.y1 - 1, T.z1 + 1, M.wroughtIron, MAT_IRON);
     }
-    // Rich dark fertile potting soil inside trough
     g.box(12, T.y0 + 3, T.z0 + 3, 90, T.y1 - 1, T.z1 - 3, M.soilRich, 1);
 
     for (const [kind, hx0, hx1] of T.herbs) {
@@ -716,16 +733,19 @@ function buildHerbWoodPlanter(id, ctx) {
           g.ellipsoid(hx, T.y1 + 3, cz, 4.8, 3.2, 4.6, M.thymeGold, 1);
         }
       }
-      // Wooden variety marker paddle stuck into soil
       const mx = Math.round((hx0 + hx1) * 0.5);
       g.box(mx, T.y1 - 1, T.z1 - 5, mx + 1, T.y1 + 8, T.z1 - 4, M.pineLight, 1);
       g.box(mx - 3, T.y1 + 5, T.z1 - 5, mx + 4, T.y1 + 10, T.z1 - 4, M.birchCream, 1);
     }
   }
 
-  // Steel-blade garden hand trowel parked in front herb bed + copper watering can & extra pots on lower shelf
-  strand(g, [[78, 25, 51], [83, 33, 55]], M.steelBright, 1.5, MAT_IRON);
-  strand(g, [[83, 33, 55], [88, 39, 58]], M.oakHoney, 1.6, 1);
+  // Fitted flush oak herb-snipping board on front-right bay (y = 25..26 -> surfaceTopY = 27 * 0.014 = 0.378m)
+  g.box(74, 24, 44, 92, 26, 58, M.oakHoney, 1);
+  g.clearBox(75, 27, 45, 91, 47, 58);
+
+  // Steel-blade garden hand trowel parked left of cutting board + copper watering can & pot on lower shelf
+  strand(g, [[64, 25, 51], [68, 33, 55]], M.steelBright, 1.4, MAT_IRON);
+  strand(g, [[68, 33, 55], [71, 38, 58]], M.oakHoney, 1.5, 1);
   lathe(g, 30, 32, [[11, 5.5], [21, 5.0]], M.copperBody, MAT_IRON);
   strand(g, [[25, 14, 32], [18, 22, 32]], M.copperBright, 1.1, MAT_IRON);
   sculptFlowerPot(g, 66, 11, 32, 5.5, 8, M.leafMid, null);
@@ -829,11 +849,14 @@ function buildTimberLivestockPen(id, ctx) {
   // Packed paddock earth, gravel threshold & golden straw bedding floor (y = 0..3)
   g.box(6, 0, 6, 161, 2, 127, M.gravelPad, 1);
   g.box(12, 2, 12, 155, 3, 121, M.soilRich, 1);
-  // Deep golden straw bedding mound under lean-to shelter corner
+  // Deep golden straw bedding mound under lean-to shelter corner (g.set avoids per-column box bloat)
   for (let z = 14; z <= 68; z += 1) {
     for (let x = 14; x <= 78; x += 1) {
       const h = 4 + ((x * 5 + z * 3) % 3);
-      g.box(x, 3, z, x, h, z, ((x + z) % 4 === 0) ? M.alfalfaGold : M.strawHay, 1);
+      const strawCol = ((x + z) % 4 === 0) ? block8(M.alfalfaGold) : block8(M.strawHay);
+      for (let y = 3; y <= h; y += 1) {
+        g.set(x, y, z, evalColor(strawCol, x, y, z), 1);
+      }
     }
   }
 
@@ -913,13 +936,25 @@ function buildTimberLivestockPen(id, ctx) {
  * 7. c6_home_sloped_wood_henhouse — 斜顶木鸡舍 (~1.82m x 1.65m x 1.34m, vs = 0.016m)
  * ========================================================================== */
 function buildSlopedWoodHenhouse(id, ctx) {
-  const g = grid(118, 106, 88, 0.016);
+  const g = grid(118, 106, 128, 0.016);
 
-  // Grassy scratch-yard & gravel base pad uniting stilts, ramp & grain feeder dish (y = 0..3)
-  g.box(6, 0, 8, 112, 3, 81, M.gravelPad, 1);
-  g.box(10, 3, 12, 108, 4, 77, M.leafDeep, 1);
+  // Grassy fenced poultry scratch-yard & gravel base pad uniting stilts, ramp, front pecking run & feeder dish (z = 8..122 -> d = 1.84m >= 1.80m)
+  g.box(6, 0, 8, 112, 3, 122, block8(M.gravelPad), 1);
+  g.box(10, 3, 12, 108, 4, 118, block8(M.leafDeep), 1);
 
-  // 4 elevated damp-proof pine stilts with diagonal braces (x=18..78, z=16..64, y=4..32)
+  // Low split-rail front poultry scratch-yard fence enclosing the sunny forecourt (z = 74..120, x = 14..106)
+  for (const [px, pz] of [[14, 76], [14, 118], [46, 118], [76, 118], [106, 118], [106, 86]]) {
+    g.box(px, 4, pz, px + 3, 22, pz + 3, M.cedarDark, 1);
+  }
+  for (const ry of [10, 17]) {
+    g.box(14, ry, 76, 16, ry + 2, 120, M.pineLight, 1);
+    g.box(107, ry, 86, 109, ry + 2, 120, M.pineLight, 1);
+    g.box(14, ry, 118, 48, ry + 2, 120, M.pineLight, 1);
+    g.box(76, ry, 118, 109, ry + 2, 120, M.pineLight, 1);
+  }
+  g.box(26, 4, 86, 66, 5, 108, block8(M.strawHay), 1);
+
+  // 4 elevated damp-proof pine stilts with diagonal braces (x = 18..78, z = 16..64, y = 4..32)
   for (const lx of [18, 74]) {
     for (const lz of [16, 60]) {
       g.box(lx, 4, lz, lx + 5, 32, lz + 5, M.cedarDark, 1);
@@ -929,19 +964,21 @@ function buildSlopedWoodHenhouse(id, ctx) {
   // Elevated coop floor deck (y = 32..35)
   g.box(16, 32, 14, 81, 35, 67, M.cedarWarm, 1);
 
-  // Coop walls (x=18..79, z=16..65, +Z front high y=97 sloping to -Z rear y=79 to join overhanging shed roof!)
+  // Coop walls (x = 18..79, z = 16..65, +Z front high y = 97 sloping to -Z rear y = 79) via g.set
   for (let z = 16; z <= 65; z += 1) {
     const yTop = Math.round(79 + ((z - 16) / 49) * 18);
     for (let x = 18; x <= 79; x += 1) {
       const onWall = x <= 20 || x >= 77 || z <= 18 || z >= 63;
       if (!onWall) continue;
-      const plankCol = (Math.floor((yTop + z) / 6) % 2 === 0) ? M.pineLight : M.oakHoney;
-      g.box(x, 36, z, x, yTop, z, plankCol, 1);
+      const plankCol = (Math.floor((yTop + z) / 6) % 2 === 0) ? block4(M.pineLight) : block4(M.oakHoney);
+      for (let y = 36; y <= yTop; y += 1) {
+        g.set(x, y, z, evalColor(plankCol, x, y, z), 1);
+      }
     }
   }
-  // Arched chicken pop-hole doorway on +X right side (x=77..79, z=36..48, y=36..56) + interior straw & perch
+  // Arched chicken pop-hole doorway on +X right side (x = 77..79, z = 36..48, y = 36..56) + interior straw & perch
   g.clearBox(76, 36, 36, 80, 55, 48);
-  g.box(21, 36, 19, 76, 39, 62, M.strawHay, 1);
+  g.box(21, 36, 19, 76, 39, 62, block8(M.strawHay), 1);
   g.box(21, 48, 30, 76, 50, 32, M.cedarDark, 1);
   // Front upper ventilation lattice window (+Z = 63..65, x = 32..65, y = 74..86)
   g.clearBox(32, 74, 62, 65, 86, 66);
@@ -950,28 +987,26 @@ function buildSlopedWoodHenhouse(id, ctx) {
   }
   g.box(30, 72, 64, 67, 74, 66, M.cedarDark, 1);
 
-  // Single-pitch overhanging red-cedar shingle shed roof (sloping from +Z front y=98 down to -Z rear y=78)
+  // Single-pitch overhanging red-cedar shingle shed roof (sloping from +Z front y = 98 down to -Z rear y = 78)
   for (let z = 10; z <= 72; z += 1) {
     const ry = Math.round(77 + ((z - 10) / 62) * 23);
-    const col = (z % 6 === 0) ? M.shingleDark : M.redShingle;
+    const col = (z % 6 === 0) ? block4(M.shingleDark) : block4(M.redShingle);
     g.box(12, ry, z, 84, ry + 3, z, col, 1);
   }
 
-  // Projecting side nesting box on -X left wall (x=4..18, z=24..56, y=36..56) with open hinged lid & eggs!
+  // Projecting side nesting box on -X left wall (x = 4..18, z = 24..56, y = 36..56) with open hinged lid & eggs
   g.box(5, 36, 24, 18, 52, 56, M.oakHoney, 1);
   g.clearBox(7, 39, 27, 18, 53, 53);
-  g.box(7, 39, 27, 17, 45, 53, M.strawHay, 1);
+  g.box(7, 39, 27, 17, 45, 53, block4(M.strawHay), 1);
   g.box(7, 39, 40, 17, 50, 41, M.cedarWarm, 1);
-  // Warm cream & brown speckled eggs nestled inside both straw compartments!
   g.ellipsoid(11, 47, 32, 2.2, 2.8, 2.2, M.eggCream, 1);
   g.ellipsoid(15, 47, 35, 2.2, 2.8, 2.2, M.eggBrown, 1);
   g.ellipsoid(12, 47, 47, 2.3, 2.8, 2.3, M.eggCream, 1);
-  // Propped-open hinged shingle lid above nesting box
   for (let u = 0; u <= 14; u += 1) {
-    g.box(18 - u, 56 + Math.round(u * 0.7), 23, 19 - u, 58 + Math.round(u * 0.7), 57, M.redShingle, 1);
+    g.box(18 - u, 56 + Math.round(u * 0.7), 23, 19 - u, 58 + Math.round(u * 0.7), 57, block4(M.redShingle), 1);
   }
 
-  // Cleated wooden chicken walking ramp descending from +X pop-hole (x=79..110, y=35..4) to grain dish!
+  // Cleated wooden chicken walking ramp descending from +X pop-hole (x = 79..110, y = 35..4)
   for (let u = 0; u <= 31; u += 1) {
     const rx = 79 + u;
     const ry = Math.max(4, Math.round(35 - u * 1.0));
@@ -981,10 +1016,10 @@ function buildSlopedWoodHenhouse(id, ctx) {
     }
   }
 
-  // Terracotta pecking grain dish & water bowl at foot of ramp
+  // Terracotta pecking grain dish & water bowl in sunny front scratch-yard (cx = 86, cz = 94)
   latheHollow(g, {
-    cx: 98,
-    cz: 63,
+    cx: 86,
+    cz: 94,
     profile: [[4, 7.5, 7.5], [9, 9.5, 9.5]],
     wall: 2.0,
     floorTopY: 6,
@@ -992,7 +1027,7 @@ function buildSlopedWoodHenhouse(id, ctx) {
     innerColor: M.oatGrain,
     mat: 1,
   });
-  fillDisc(g, 98, 8, 63, 7.2, 7.2, M.oatGrain, 1);
+  fillDisc(g, 86, 8, 94, 7.2, 7.2, M.oatGrain, 1);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1077,6 +1112,9 @@ function buildWoodMilkingStand(id, ctx) {
     [74, 26, 59, 1.1, 1.1, 1.1],
     [84, 21, 52, 1.1, 1.1, 1.1],
   ], M.wroughtIron, MAT_IRON);
+
+  // Guarantee unobstructed support surface headspace above oak milking platform (x = 33..81, z = 15..40, yTop = 25)
+  g.clearBox(33, 26, 15, 81, 60, 40);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1177,12 +1215,15 @@ function buildWoolShearingTable(id, ctx) {
       const dz = Math.min(z - 11, 57 - z);
       if (dx + dz < 6) continue;
       const border = dx <= 2 || dz <= 2;
-      g.box(x, 38, z, x, 42, z, border ? M.oakHoney : M.birchCream, 1);
+      const col = border ? block8(M.oakHoney) : block8(M.birchCream);
+      for (let y = 38; y <= 42; y += 1) {
+        g.set(x, y, z, evalColor(col, x, y, z), 1);
+      }
     }
   }
   fillDisc(g, 48, 37, 34, 10, 10, M.wroughtIron, MAT_IRON);
 
-  // Leather-padded sheep positioning bolster & steel L-arm grooming tether stanchion (reaching y = 76!)
+  // Leather-padded sheep positioning bolster & steel L-arm grooming tether stanchion (reaching y = 75)
   sweepLimb(g, [
     [22, 44, 20, 4.0, 3.5, 4.0],
     [48, 44, 18, 4.0, 3.5, 4.0],
@@ -1190,14 +1231,13 @@ function buildWoolShearingTable(id, ctx) {
   ], M.leatherTan, 1);
   g.box(18, 42, 32, 22, 75, 36, M.wroughtIron, MAT_IRON);
   g.box(18, 72, 32, 42, 75, 36, M.wroughtIron, MAT_IRON);
-  // Leather collar loop hanging from grooming arm
   for (let a = 0; a <= 14; a += 1) {
     const th = (a / 14) * Math.PI * 2;
     g.ellipsoid(39, 64 + Math.sin(th) * 6, 34 + Math.cos(th) * 4.5, 1.4, 1.4, 1.4, M.leatherTan, 1);
   }
-  // Fluffy freshly shorn wool tufts resting on tabletop
-  g.ellipsoid(52, 45, 36, 9.0, 4.0, 7.0, M.fleeceWhite, 1);
-  g.ellipsoid(60, 45, 39, 6.0, 3.5, 5.5, M.fleeceCream, 1);
+  // Fluffy freshly shorn wool tufts tucked neatly near bolster, leaving front-right tabletop clear for staging
+  g.ellipsoid(35, 45, 27, 7.5, 3.8, 5.2, M.fleeceWhite, 1);
+  g.ellipsoid(43, 45, 28, 5.5, 3.2, 4.5, M.fleeceCream, 1);
 
   // Side tool rail with forged-steel spring bow wool shears (羊毛手工剪) & wooden carding brush (刷梳)
   g.box(85, 35, 20, 88, 38, 48, M.oakHoney, 1);
@@ -1227,6 +1267,9 @@ function buildWoolShearingTable(id, ctx) {
   for (const [wx, wy, wz, r] of [[88, 24, 44, 13.5], [83, 29, 41, 8.5], [93, 28, 47, 8.0], [88, 32, 44, 7.5]]) {
     g.ellipsoid(wx, wy, wz, r, r * 0.65, r, (wy % 2 === 0) ? M.fleeceWhite : M.fleeceCream, 1);
   }
+
+  // Guarantee bare birch shearing tabletop staging rectangle (x = 46..79, z = 38..54, yTop = 42)
+  g.clearBox(46, 43, 38, 79, 75, 54);
 
   return finalizeHomestead(id, g, ctx);
 }
@@ -1321,16 +1364,28 @@ function buildBluestoneWaterTrough(id, ctx) {
 }
 
 /* ============================================================================
- * 12. c6_home_lakeside_fishing_dock — 湖畔木钓台 (~3.21m x 1.58m x 1.96m, vs = 0.019m)
+ * 12. c6_home_lakeside_fishing_dock — 湖畔木钓台 (~3.06m x 1.56m x 1.73m, vs = 0.019m)
  * ========================================================================== */
 function buildLakesideFishingDock(id, ctx) {
   const g = grid(172, 86, 106, 0.019);
 
+  const B4 = {
+    gravelPad: block4(M.gravelPad),
+    cobbleGrey: block4(M.cobbleGrey),
+    waterDeep: block4(M.waterDeep),
+    waterAqua: block4(M.waterAqua),
+    shipTimber: block4(M.shipTimber),
+    cedarDark: block4(M.cedarDark),
+    cedarWarm: block4(M.cedarWarm),
+    oakHoney: block4(M.oakHoney),
+    birchCream: block4(M.birchCream),
+  };
+
   // Shallow pebbled lakebed & translucent aqua shoreline water base uniting all 6 pilings (y = 0..5)
-  g.box(6, 0, 8, 165, 2, 98, M.gravelPad, 1);
-  g.box(6, 2, 8, 42, 5, 98, M.cobbleGrey, 1); // rocky shore bank on -X
-  g.box(43, 2, 8, 165, 4, 98, M.waterDeep, 1);
-  g.box(43, 4, 8, 165, 5, 98, M.waterAqua, 1);
+  g.box(6, 0, 8, 165, 2, 98, B4.gravelPad, 1);
+  g.box(6, 2, 8, 42, 5, 98, B4.cobbleGrey, 1);
+  g.box(43, 2, 8, 165, 4, 98, B4.waterDeep, 1);
+  g.box(43, 4, 8, 165, 5, 98, B4.waterAqua, 1);
   // Shoreline reeds on bank
   for (const rz of [16, 22, 84, 90]) {
     strand(g, [[36, 5, rz], [38, 28, rz + 1]], M.bambooGreen, 1.1, 1);
@@ -1341,19 +1396,22 @@ function buildLakesideFishingDock(id, ctx) {
   const pileXs = [24, 90, 154];
   for (const px of pileXs) {
     for (const pz of [20, 86]) {
-      const hTop = (px === 154 && pz === 20) ? 81 : 48; // tall lantern post at NE pier corner!
-      lathe(g, px, pz, [[2, 4.5], [hTop, 4.0]], M.shipTimber, 1);
+      const hTop = (px === 154 && pz === 20) ? 81 : 48;
+      lathe(g, px, pz, [[2, 4.5], [hTop, 4.0]], B4.shipTimber, 1);
       lathe(g, px, pz, [[34, 4.8], [36, 4.8]], M.hempRope, 1);
     }
-    // Heavy cross-girder bearer beam under pier deck
-    g.box(px - 3, 22, 16, px + 3, 26, 90, M.cedarDark, 1);
+    g.box(px - 3, 22, 16, px + 3, 26, 90, B4.cedarDark, 1);
   }
-  // Longitudinal stringers & gapped oak pier deck planks (y = 26..30, x = 14..160, z = 16..90)
-  g.box(14, 25, 22, 160, 27, 26, M.cedarDark, 1);
-  g.box(14, 25, 80, 160, 27, 84, M.cedarDark, 1);
+  // Longitudinal stringers & pier deck planks (solid flush tackle/table bay over x = 34..68, z = 28..78 at y = 27..29!)
+  g.box(14, 25, 22, 160, 27, 26, B4.cedarDark, 1);
+  g.box(14, 25, 80, 160, 27, 84, B4.cedarDark, 1);
   for (let dx = 14; dx <= 158; dx += 6) {
-    g.box(dx, 27, 16, dx + 4, 29, 90, (dx % 12 === 14 % 12) ? M.oakHoney : M.cedarWarm, 1);
+    g.box(dx, 27, 16, dx + 4, 29, 90, (dx % 12 === 14 % 12) ? B4.oakHoney : B4.cedarWarm, 1);
   }
+  // Flush joined plank deck bay on shoreward pier half (surfaceTopY = 30 * 0.019 = 0.57m)
+  g.box(34, 27, 28, 68, 29, 78, B4.oakHoney, 1);
+  g.clearBox(34, 30, 28, 68, 48, 78);
+
   // Forged iron mooring ring on pier front nose (+X = 160..165)
   g.box(159, 25, 51, 162, 29, 55, M.wroughtIron, MAT_IRON);
   for (let a = 0; a <= 14; a += 1) {
@@ -1361,38 +1419,37 @@ function buildLakesideFishingDock(id, ctx) {
     g.ellipsoid(163 + Math.cos(th) * 1.5, 23 + Math.sin(th) * 3.2, 53 + Math.cos(th) * 2.5, 1.1, 1.1, 1.1, M.wroughtIron, MAT_IRON);
   }
 
-  // Hanging brass hurricane storm lantern on tall NE corner post (x=154, z=20, y=60..83)
-  g.box(138, 77, 19, 155, 80, 22, M.cedarDark, 1);
+  // Hanging brass hurricane storm lantern on tall NE corner post (x=154, z=20, y=60..81)
+  g.box(138, 77, 19, 155, 80, 22, B4.cedarDark, 1);
   strand(g, [[141, 77, 20], [141, 71, 20]], M.wroughtIron, 0.9, MAT_IRON);
   lathe(g, 141, 20, [[58, 4.5], [61, 3.8], [69, 4.5], [71, 2.5]], M.brassGold, MAT_IRON);
   g.clearBox(136, 62, 19, 146, 68, 21);
   g.clearBox(140, 62, 15, 142, 68, 25);
   g.ellipsoid(141, 65, 20, 2.8, 3.4, 2.8, M.emberGold, MAT_EMBER);
 
-  // Twin angled bamboo fishing rods on notched Y-fork timber rod rest at pier head (reaching x=166, y=72!)
-  g.box(136, 30, 62, 139, 44, 65, M.cedarDark, 1);
-  g.box(136, 30, 76, 139, 44, 79, M.cedarDark, 1);
-  g.box(136, 41, 60, 139, 43, 81, M.cedarWarm, 1);
+  // Twin angled bamboo fishing rods on notched Y-fork timber rod rest at pier head (reaching x=166, y=73)
+  g.box(136, 30, 62, 139, 44, 65, B4.cedarDark, 1);
+  g.box(136, 30, 76, 139, 44, 79, B4.cedarDark, 1);
+  g.box(136, 41, 60, 139, 43, 81, B4.cedarWarm, 1);
   for (const [rz, tipY] of [[65, 68], [76, 73]]) {
     sweepLimb(g, [
       [112, 30, rz, 1.6, 1.6, 1.6],
       [138, 44, rz, 1.3, 1.3, 1.3],
       [165, tipY, rz, 0.8, 0.8, 0.8],
     ], M.bambooGold, 1);
-    // Fishing line dropping vertically from rod tip into the lake water + red-white bobber!
     strand(g, [[165, tipY, rz], [165, 5, rz]], M.fleeceWhite, 0, 1);
     g.ellipsoid(165, 6, rz, 1.8, 2.2, 1.8, M.koiRed, 1);
     g.ellipsoid(165, 8, rz, 1.5, 1.4, 1.5, M.milkWhite, 1);
   }
 
-  // Folding canvas-and-oak camp fishing chair (x = 76..102, z = 44..68, y = 30..58) & live-bait bucket
+  // Folding canvas-and-oak camp fishing chair (x = 76..102, z = 44..68, y = 30..60) & live-bait bucket
   for (const cz of [46, 66]) {
-    strand(g, [[78, 30, cz], [100, 44, cz]], M.cedarDark, 1.4, 1);
-    strand(g, [[100, 30, cz], [78, 44, cz]], M.cedarDark, 1.4, 1);
-    strand(g, [[78, 44, cz], [75, 60, cz]], M.cedarDark, 1.4, 1);
+    strand(g, [[78, 30, cz], [100, 44, cz]], B4.cedarDark, 1.4, 1);
+    strand(g, [[100, 30, cz], [78, 44, cz]], B4.cedarDark, 1.4, 1);
+    strand(g, [[78, 44, cz], [75, 60, cz]], B4.cedarDark, 1.4, 1);
   }
-  g.box(78, 43, 46, 100, 45, 66, M.birchCream, 1);
-  g.box(75, 50, 46, 78, 60, 66, M.birchCream, 1);
+  g.box(78, 43, 46, 100, 45, 66, B4.birchCream, 1);
+  g.box(75, 50, 46, 78, 60, 66, B4.birchCream, 1);
 
   latheHollow(g, {
     cx: 115,
@@ -1400,8 +1457,8 @@ function buildLakesideFishingDock(id, ctx) {
     profile: [[30, 6.5, 6.5], [44, 8.0, 8.0]],
     wall: 1.8,
     floorTopY: 32,
-    outerColor: M.oakHoney,
-    innerColor: M.waterAqua,
+    outerColor: B4.oakHoney,
+    innerColor: B4.waterAqua,
     bandY: 38,
     bandColor: M.wroughtIron,
     mat: 1,
@@ -1498,84 +1555,93 @@ function buildWillowFishCreel(id, ctx) {
  * ========================================================================== */
 function buildNetDryingRack(id, ctx) {
   const g = grid(138, 118, 60, 0.017);
+  const qNet = (x, y) => {
+    const band = ((x >> 4) + (y >> 4)) % 4;
+    return band === 0 ? 0xb4a07d : (band === 1 ? 0xa38f6e : (band === 2 ? 0x917e5e : 0x7e6d50));
+  };
 
-  // Coastal stone & weathered pier-plank deck base (z = 4..55 -> Z span >= 52!)
-  g.box(5, 0, 5, 132, 3, 54, M.cobbleGrey, 1);
+  // Coastal stone & weathered pier-plank deck base (z = 5..55, quantized block16 for rich ashlar/timber tones + merged quads)
+  g.box(5, 0, 5, 132, 3, 55, block16(M.cobbleGrey), 1);
   for (let px = 8; px <= 128; px += 9) {
-    g.box(px, 3, 7, px + 7, 5, 52, M.shipTimber, 1);
+    g.box(px, 3, 7, px + 7, 5, 53, block16(M.shipTimber), 1);
   }
 
-  // Twin cedar A-frame shear-legs at x = 16 & x = 118 rising to ridge crossbeam at y = 106!
+  // Twin cedar A-frame shear-legs at x = 16 & x = 118 rising to ridge crossbeam at y = 107
   for (const ax of [16, 118]) {
-    sweepLimb(g, [[ax, 5, 8, 3.0, 3.0, 3.0], [ax, 108, 29, 2.5, 2.5, 2.5]], M.cedarWarm, 1);
-    sweepLimb(g, [[ax, 5, 51, 3.0, 3.0, 3.0], [ax, 108, 31, 2.5, 2.5, 2.5]], M.cedarWarm, 1);
-    // Mid A-frame horizontal tie-collar & hemp lashing at apex
-    g.box(ax - 2, 52, 18, ax + 2, 55, 42, M.cedarDark, 1);
-    g.box(ax - 3, 102, 27, ax + 3, 107, 33, M.hempRope, 1);
+    sweepLimb(g, [[ax, 5, 8, 2.6, 2.6, 2.6], [ax, 108, 29, 2.3, 2.3, 2.3]], 0x7a5133, 1);
+    sweepLimb(g, [[ax, 5, 51, 2.6, 2.6, 2.6], [ax, 108, 31, 2.3, 2.3, 2.3]], 0x684329, 1);
+    g.box(ax - 2, 52, 18, ax + 2, 55, 42, 0x4e3320, 1);
+    g.box(ax - 3, 102, 27, ax + 3, 107, 33, 0xcba96e, 1);
   }
-  // Overhanging round cedar ridge drying pole (x = 4..133, y = 107, z = 30)
-  sweepLimb(g, [[4, 107, 30, 2.8, 2.8, 2.8], [133, 107, 30, 2.8, 2.8, 2.8]], M.pineLight, 1);
+  // Overhanging cedar ridge drying beam (x = 2..135, y = 105..109, z = 28..32)
+  g.box(2, 105, 28, 135, 109, 32, 0xc89d64, 1);
 
-  // Stone net-anchor weights, woven mending basket & coiled rope on deck before draping net
-  g.ellipsoid(26, 8, 46, 6.5, 4.0, 5.5, M.bluestoneDark, 1);
+  // Front oak net-mending & float-sorting plank bench along sunlit pier apron (x = 37..79, z = 45..53, y = 5..14)
+  g.box(39, 5, 46, 43, 12, 52, 0x4e3320, 1);
+  g.box(73, 5, 46, 77, 12, 52, 0x4e3320, 1);
+  g.box(37, 12, 45, 79, 14, 53, block16(M.oakHoney), 1);
+
+  // Stone net-anchor weight, woven mending basket & coiled rope flanking the bench
+  g.ellipsoid(26, 8, 46, 6.2, 3.8, 5.2, 0x414850, 1);
   latheHollow(g, {
     cx: 108,
     cz: 45,
     profile: [[5, 8.0, 8.0], [15, 10.5, 10.5]],
     wall: 2.0,
     floorTopY: 7,
-    outerColor: M.willowWicker,
-    innerColor: M.hempRope,
+    outerColor: 0xb38445,
+    innerColor: 0xcba96e,
     mat: 1,
   });
-  // Net-mending wooden shuttle needles sticking out of basket
-  strand(g, [[106, 11, 45], [114, 23, 48]], M.oakHoney, 1.1, 1);
-  lathe(g, 88, 46, [[5, 6.5], [10, 5.5]], M.hempRope, 1);
+  strand(g, [[106, 11, 45], [114, 23, 48]], 0xa47347, 1.1, 1);
+  lathe(g, 90, 46, [[5, 5.2], [10, 4.6]], 0xc6a059, 1);
 
-  // Prune BEFORE drape so `g.drapes` indices remain 100% populated (`0 DRAPE_GAP`)!
+  // Prune BEFORE drape so g.drapes indices remain 100% populated (0 DRAPE_GAP)
   pruneToLargestComponent(g);
 
-  // Continuous billowing fishing net draped over the ridge beam down both +Z and -Z slopes (`drape`)!
+  // Clean catenary fishing net drapes over ridge beam down both +Z (z <= 41) and -Z (z >= 19) slopes
   drape(
     g,
-    84,
-    78,
+    14,
+    12,
     (u, v) => {
-      const x = 25 + u;
-      const t = v / 78;
-      const sag = Math.sin((u / 84) * Math.PI * 3) * 3.5 * t;
-      const y = Math.round(106 - v * 1.18 - Math.max(0, sag));
-      const z = Math.round(30 + t * 16 + Math.sin(u * 0.25 + v * 0.18) * 2.2);
-      return [x, Math.max(5, y), z];
+      const x = 25 + u * 6;
+      const t = v / 12;
+      const sag = Math.sin((u / 14) * Math.PI * 3) * 3.0 * t;
+      const y = Math.round(106 - t * 92 - Math.max(0, sag));
+      const z = Math.round(30 + t * 11);
+      return [x, Math.max(6, y), z];
     },
-    M.netTwine
+    qNet
   );
   drape(
     g,
-    78,
-    68,
+    13,
+    11,
     (u, v) => {
-      const x = 28 + u;
-      const t = v / 68;
-      const y = Math.round(106 - v * 1.25);
-      const z = Math.round(30 - t * 15 - Math.cos(u * 0.22 + v * 0.16) * 2.0);
-      return [x, Math.max(5, y), z];
+      const x = 28 + u * 6;
+      const t = v / 11;
+      const y = Math.round(106 - t * 86);
+      const z = Math.round(30 - t * 11);
+      return [x, Math.max(6, y), z];
     },
-    M.netTwine
+    qNet
   );
 
-  // Tan cork headline floats along ridge beam, lead sinkers along bottom hem & orange sun-dried sea stars!
-  for (let fx = 28; fx <= 106; fx += 11) {
-    g.ellipsoid(fx, 110, 30, 3.0, 2.2, 2.4, M.corkFloat, 1);
-    g.ellipsoid(fx, 14, 46, 1.8, 2.0, 1.8, M.wroughtIron, MAT_IRON);
+  // Tan cork headline floats along ridge beam, lead sinkers along net hem (z = 41) & orange sun-dried sea stars
+  for (let fx = 31; fx <= 103; fx += 24) {
+    g.box(fx - 2, 109, 29, fx + 2, 112, 31, 0xd69f5c, 1);
+    g.box(fx - 1, 13, 40, fx + 1, 16, 42, 0x454c58, MAT_IRON);
   }
-  // Two 5-arm orange sun-dried sea stars tangled on front net face
-  for (const [sx, sy, sz] of [[48, 66, 38], [84, 52, 41]]) {
+  for (const [sx, sy, sz] of [[49, 66, 35], [85, 52, 37]]) {
     for (let arm = 0; arm < 5; arm += 1) {
       const a = (arm / 5) * Math.PI * 2 - 0.3;
-      strand(g, [[sx, sy, sz], [sx + Math.cos(a) * 5, sy + Math.sin(a) * 5, sz + 1]], M.lifeOrange, 1.1, 1);
+      strand(g, [[sx, sy, sz], [sx + Math.cos(a) * 4.5, sy + Math.sin(a) * 4.5, sz + 1]], 0xe05a28, 0.9, 1);
     }
   }
+
+  // Guarantee completely clear headspace above front net-mending bench (x = 38..78, z = 45..53, yTop = 14)
+  g.clearBox(38, 15, 45, 78, 70, 53);
 
   return finalizeHomestead(id, g, ctx, true);
 }
@@ -1856,126 +1922,179 @@ function buildBrewingOakCask(id, ctx) {
 }
 
 /* ============================================================================
- * 18. c6_home_copper_alembic_still — 红铜蒸馏器 (~1.66m x 1.78m x 0.96m, vs = 0.016m)
+ * 18. c6_home_copper_alembic_still — 红铜蒸馏器 (~1.57m x 1.82m x 0.86m, vs = 0.016m)
  * ========================================================================== */
 function buildCopperAlembicStill(id, ctx) {
   const g = grid(108, 114, 64, 0.016);
 
+  const B = {
+    bluestoneDark: block16(M.bluestoneDark),
+    bluestone: block16(M.bluestone),
+    redBrick: block16(M.redBrick),
+    brickMortar: block16(M.brickMortar),
+    castIron: block16(M.castIron),
+    wroughtIron: block16(M.wroughtIron),
+    copperBody: block16(M.copperBody),
+    copperBright: block16(M.copperBright),
+    brassGold: block16(M.brassGold),
+    brassLight: block16(M.brassLight),
+    cedarDark: block16(M.cedarDark),
+    oakHoney: block16(M.oakHoney),
+    waterAqua: block16(M.waterAqua),
+    glassAqua: block8(M.glassAqua),
+    barkRough: block8(M.barkRough),
+  };
+
   // Stepped brick & bluestone distillery floor plinth uniting firebox, condenser stand & receiver jar (y=0..4)
-  g.box(5, 0, 6, 102, 4, 58, M.bluestoneDark, 1);
+  g.box(5, 0, 6, 102, 4, 58, B.bluestoneDark, 1);
 
-  // Left: Circular red-brick wood-fired masonry furnace hearth (cx=30, cz=32, y = 4..34)
-  latheHollow(g, {
-    cx: 30,
-    cz: 32,
-    profile: [[4, 21, 21], [32, 20, 20], [34, 22, 22]],
-    wall: 4.5,
-    floorTopY: 7,
-    outerColor: M.redBrick,
-    innerColor: M.castIron,
-    rimColor: M.bluestone,
-    bandY: 18,
-    bandColor: M.brickMortar,
-    mat: 1,
-  });
-  // Arched front stoke doorway (+Z) revealing glowing firewood & orange-gold embers (`MAT_EMBER`)!
-  g.clearBox(24, 7, 46, 36, 20, 55);
-  g.box(23, 20, 48, 37, 22, 53, M.wroughtIron, MAT_IRON);
-  for (let ex = 23; ex <= 37; ex += 3) {
-    for (let ez = 25; ez <= 39; ez += 3) {
-      g.ellipsoid(ex, 9, ez, 2.4, 1.8, 2.4, ((ex + ez) % 2 === 0) ? M.emberOrange : M.emberGold, MAT_EMBER);
-    }
-  }
+  // Left: Solid-core red-brick wood-fired masonry furnace hearth with carved stoke firebox (+Z)
+  lathe(g, 30, 32, [[4, 21], [17, 20.5], [32, 20]], B.redBrick, 1);
+  lathe(g, 30, 32, [[18, 21.0], [19, 21.0]], B.brickMortar, 1);
+  lathe(g, 30, 32, [[33, 22], [34, 22]], B.bluestone, 1);
+  g.clearBox(24, 7, 36, 36, 20, 55);
+  g.box(23, 20, 48, 37, 22, 52, B.wroughtIron, MAT_IRON);
+  g.box(24, 7, 36, 36, 10, 47, M.emberOrange, MAT_EMBER);
+  g.box(26, 10, 38, 34, 12, 45, M.emberGold, MAT_EMBER);
   // Rear iron flue chimney pipe behind brick furnace
-  lathe(g, 16, 14, [[30, 3.2], [68, 2.8]], M.castIron, MAT_IRON);
+  g.box(14, 30, 12, 18, 68, 16, B.castIron, MAT_IRON);
 
-  // Hammered red-copper boiling cucurbit & onion-dome alembic helm (cx=30, cz=32, y = 34..92)
-  latheHollow(g, {
-    cx: 30,
-    cz: 32,
-    profile: [
-      [34, 16, 16],
-      [48, 19.5, 19.5],
-      [60, 13.5, 13.5],
-      [64, 15.0, 15.0], // riveted brass flange collar
-      [74, 17.5, 17.5], // onion-head vapor dome
-      [86, 10.0, 10.0],
-      [92, 5.5, 5.5],
-    ],
-    wall: 2.6,
-    floorTopY: 38,
-    outerColor: M.copperBody,
-    innerColor: M.copperBright,
-    bandY: 64,
-    bandColor: M.brassGold,
-    mat: MAT_IRON,
-  });
-  // Brass dial thermometer gauge mounted on front of onion dome
-  fillDisc(g, 30, 75, 50, 4.0, 1.5, M.brassLight, MAT_IRON);
-  fillDisc(g, 30, 75, 51, 2.8, 1.0, M.milkWhite, 1);
+  // Closed hammered red-copper boiling cucurbit & onion-dome alembic helm (solid lathe avoids unseen interior cavity!)
+  lathe(g, 30, 32, [
+    [34, 16],
+    [48, 19.5],
+    [60, 13.5],
+    [74, 17.5],
+    [86, 10.0],
+    [92, 5.5],
+  ], B.copperBody, MAT_IRON);
+  lathe(g, 30, 32, [[63, 15.2], [65, 15.2]], B.brassGold, MAT_IRON);
+  g.box(27, 73, 49, 33, 78, 50, B.brassLight, MAT_IRON);
+  g.box(28, 74, 51, 32, 77, 51, M.milkWhite, 1);
 
-  // Sweeping tapered copper swan-neck vapor lyne arm arching up to y = 110 and descending into condenser!
+  // Sweeping tapered copper swan-neck vapor lyne arm arching up to y = 113 and descending into condenser (cx=71)
   const swanPts = [
     [30, 91, 32, 4.8, 4.8, 4.8],
     [34, 104, 32, 3.8, 3.8, 3.8],
     [46, 110, 32, 3.2, 3.2, 3.2],
-    [60, 105, 32, 2.6, 2.6, 2.6],
-    [71, 88, 32, 2.2, 2.2, 2.2],
-    [74, 70, 32, 2.0, 2.0, 2.0],
+    [59, 105, 32, 2.6, 2.6, 2.6],
+    [68, 88, 32, 2.2, 2.2, 2.2],
+    [71, 70, 32, 2.0, 2.0, 2.0],
   ];
-  sweepLimb(g, swanPts, M.copperBright, MAT_IRON);
+  sweepLimb(g, swanPts, B.copperBright, MAT_IRON);
 
-  // Right: Timber stand (y=4..24) supporting iron-hooped oak cooling-water condenser tub (cx=74, cz=30, y=24..72)
-  for (const lx of [60, 86]) {
+  // Right: Extended oak condenser & bottle-resting workbench stand (x = 56..101, z = 15..45, y = 4..25)
+  for (const lx of [58, 84, 97]) {
     for (const lz of [17, 41]) {
-      g.box(lx, 4, lz, lx + 4, 24, lz + 4, M.cedarDark, 1);
+      g.box(lx, 4, lz, lx + 4, 24, lz + 4, B.cedarDark, 1);
     }
   }
-  g.box(58, 22, 15, 90, 25, 45, M.cedarWarm, 1);
+  g.box(56, 22, 15, 101, 25, 45, B.oakHoney, 1);
+
+  // Iron-hooped oak cooling-water condenser tub (solid below water level y=67 -> zero hidden internal walls!)
   latheHollow(g, {
-    cx: 74,
+    cx: 71,
     cz: 30,
     profile: [[25, 14.5, 14.5], [48, 16.5, 16.5], [71, 16.0, 16.0]],
     wall: 2.6,
-    floorTopY: 29,
-    outerColor: M.oakHoney,
-    innerColor: M.cedarDark,
+    floorTopY: 67,
+    outerColor: B.oakHoney,
+    innerColor: B.waterAqua,
     mat: 1,
   });
   for (const hy of [32, 50, 65]) {
-    lathe(g, 74, 30, [[hy, 16.8], [hy + 2, 16.8]], M.wroughtIron, MAT_IRON);
+    lathe(g, 71, 30, [[hy, 16.8], [hy + 2, 16.8]], B.wroughtIron, MAT_IRON);
   }
-  // Cooling water & visible copper spiral worm condenser coil inside top of oak tub!
-  for (let y = 30; y <= 67; y += 1) {
-    fillDisc(g, 74, y, 30, 13.2, 13.2, y >= 66 ? M.waterAqua : M.waterDeep, 1);
-  }
-  for (let t = 0; t <= 28; t += 1) {
-    const a = (t / 28) * Math.PI * 4;
-    g.ellipsoid(74 + Math.cos(a) * 8.5, 70 - (t / 28) * 8, 30 + Math.sin(a) * 8.5, 1.6, 1.6, 1.6, M.copperBright, MAT_IRON);
+  for (let t = 0; t <= 12; t += 1) {
+    const a = (t / 12) * Math.PI * 2;
+    g.box(
+      Math.round(71 + Math.cos(a) * 8) - 1,
+      68,
+      Math.round(30 + Math.sin(a) * 8) - 1,
+      Math.round(71 + Math.cos(a) * 8) + 1,
+      69,
+      Math.round(30 + Math.sin(a) * 8) + 1,
+      B.copperBright,
+      MAT_IRON
+    );
   }
 
-  // Lower copper distillate outlet spout pouring into a translucent aqua-glass spirit receiver demijohn!
-  sweepLimb(g, [
-    [74, 30, 45, 1.8, 1.8, 1.8],
-    [74, 28, 51, 1.5, 1.5, 1.5],
-  ], M.copperBright, MAT_IRON);
-  latheHollow(g, {
-    cx: 74,
-    cz: 51,
-    profile: [[5, 6.5, 6.5], [14, 8.5, 8.5], [22, 4.0, 4.0], [26, 4.5, 4.5]],
-    wall: 1.8,
-    floorTopY: 7,
-    outerColor: M.glassAqua,
-    innerColor: M.waterFoam,
-    mat: MAT_GLASS,
-  });
+  // Bare right-hand oak bottle shelf (x = 90..101, z = 16..44, surfaceTopY = 26 * 0.016 = 0.416m)
+  g.clearBox(90, 26, 16, 101, 48, 44);
+
+  // Lower copper distillate outlet spout pouring into celadon-aqua receiver demijohn (mat = 1 -> 3 draws!)
+  g.box(70, 28, 45, 72, 30, 52, B.copperBright, MAT_IRON);
+  lathe(g, 71, 51, [[5, 6.5], [14, 8.5], [22, 4.0], [26, 4.5]], B.glassAqua, 1);
+  fillDisc(g, 71, 26, 51, 2.5, 2.5, M.waterFoam, 1);
+
   // Stack of split firewood billets beside furnace on front-left
-  for (const [fx, fy] of [[50, 6], [54, 6], [52, 10]]) {
-    sweepLimb(g, [[fx, fy, 42, 2.0, 2.0, 2.0], [fx, fy, 53, 2.0, 2.0, 2.0]], M.barkRough, 1);
-    g.set(fx, fy, 54, M.woodEnd, 1);
+  for (const [fx, fy] of [[49, 6], [53, 6], [51, 10]]) {
+    g.box(fx - 1, fy - 1, 42, fx + 2, fy + 1, 53, B.barkRough, 1);
+    g.box(fx - 1, fy - 1, 54, fx + 2, fy + 1, 54, M.woodEnd, 1);
   }
 
   return finalizeHomestead(id, g, ctx);
+}
+
+/* ============================================================================
+ * Part 1 Socket & Support-Surface Metadata Helpers (W03 Target Items Only)
+ * ========================================================================== */
+
+const round4 = (n) => Math.round(n * 10000) / 10000;
+
+function makeLocalSocketTransform(socketId, x, y, z, yawRad = 0, parentBoneId = 'root') {
+  const half = yawRad * 0.5;
+  const sinHalf = round4(Math.sin(half));
+  const cosHalf = round4(Math.cos(half));
+  const cosYaw = round4(Math.cos(yawRad));
+  const sinYaw = round4(Math.sin(yawRad));
+  const px = round4(x);
+  const py = round4(y);
+  const pz = round4(z);
+
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position: Object.freeze({ x: px, y: py, z: pz }),
+    rotation: Object.freeze({ x: 0, y: sinHalf, z: 0, w: cosHalf }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix: Object.freeze([
+      cosYaw, 0, -sinYaw, 0,
+      0, 1, 0, 0,
+      sinYaw, 0, cosYaw, 0,
+      px, py, pz, 1,
+    ]),
+  });
+}
+
+function makeV3InteractionSocket({
+  entityId,
+  socketSuffix,
+  actionId,
+  actorAnchor = 'feet',
+  approachPos,
+  contactPos,
+  exitPos,
+  yawRad = Math.PI,
+}) {
+  const socketId = `sock_${entityId}_${socketSuffix}`;
+  return Object.freeze({
+    id: socketId,
+    entityId,
+    floorId: 0,
+    actionId,
+    approachLocal: makeLocalSocketTransform(`${socketId}_approach`, approachPos.x, approachPos.y, approachPos.z, yawRad),
+    contactLocal: makeLocalSocketTransform(`${socketId}_contact`, contactPos.x, contactPos.y, contactPos.z, yawRad),
+    exitLocal: makeLocalSocketTransform(`${socketId}_exit`, exitPos.x, exitPos.y, exitPos.z, yawRad),
+    actorAnchor,
+    approachRadius: 0.64,
+    facingTolerance: 0.2618,
+    alignDuration: 0.24,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  });
 }
 
 /* ============================================================================
@@ -1983,28 +2102,193 @@ function buildCopperAlembicStill(id, ctx) {
  * ========================================================================== */
 
 export const HOMESTEAD_PART1_BUILDERS = Object.freeze({
-  c6_home_wisteria_grape_trellis: { vs: 0.018, span: [154, 133, 118], build: buildWisteriaGrapeTrellis },
+  c6_home_wisteria_grape_trellis: {
+    vs: 0.018,
+    span: [154, 133, 118],
+    build: buildWisteriaGrapeTrellis,
+    metaPatch: {
+      seatY: 0.486,
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'sit_shade_bench',
+        actionId: 'rest_under_grape_trellis',
+        actorAnchor: 'pelvis',
+        approachPos: { x: 0, y: 0, z: 1.44 },
+        contactPos: { x: -0.18, y: 0.486, z: -0.48 },
+        exitPos: { x: 0, y: 0, z: 1.58 },
+        yawRad: 0,
+      },
+    ],
+  },
   c6_home_gabled_wood_beehive: { vs: 0.014, span: [80, 103, 66], build: buildGabledWoodBeehive },
-  c6_home_glass_greenhouse: { vs: 0.019, span: [154, 132, 112], build: buildGlassGreenhouse },
-  c6_home_herb_wood_planter: { vs: 0.014, span: [87, 74, 54], build: buildHerbWoodPlanter },
+  c6_home_glass_greenhouse: {
+    vs: 0.019,
+    span: [154, 132, 112],
+    build: buildGlassGreenhouse,
+    metaPatch: {
+      surfaceTopY: 0.931,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 1.102, z: 0.285, hx: 0.114, hz: 0.285 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'tend_seedlings',
+        actionId: 'water_greenhouse_plants',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 1.45 },
+        contactPos: { x: 0, y: 0, z: 1.08 },
+        exitPos: { x: 0, y: 0, z: 1.6 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
+  c6_home_herb_wood_planter: {
+    vs: 0.014,
+    span: [87, 74, 54],
+    build: buildHerbWoodPlanter,
+    metaPatch: {
+      surfaceTopY: 0.378,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.441, z: 0.245, hx: 0.098, hz: 0.077 }),
+      ]),
+    },
+  },
   c6_home_compost_ferment_bin: { vs: 0.015, span: [96, 77, 59], build: buildCompostFermentBin },
-  c6_home_timber_livestock_pen: { vs: 0.02, span: [156, 94, 122], build: buildTimberLivestockPen },
-  c6_home_sloped_wood_henhouse: { vs: 0.016, span: [109, 104, 74], build: buildSlopedWoodHenhouse },
-  c6_home_wood_milking_stand: { vs: 0.015, span: [104, 90, 59], build: buildWoodMilkingStand },
+  c6_home_timber_livestock_pen: {
+    vs: 0.02,
+    span: [156, 94, 122],
+    build: buildTimberLivestockPen,
+    socketsSpec: [
+      {
+        socketSuffix: 'tend_livestock_gate',
+        actionId: 'tend_paddock_livestock',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 1.74 },
+        contactPos: { x: 0, y: 0, z: 1.24 },
+        exitPos: { x: 0, y: 0, z: 1.9 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
+  c6_home_sloped_wood_henhouse: {
+    vs: 0.016,
+    span: [109, 104, 115],
+    build: buildSlopedWoodHenhouse,
+    socketsSpec: [
+      {
+        socketSuffix: 'collect_eggs_side',
+        actionId: 'gather_henhouse_eggs',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 1.32 },
+        contactPos: { x: 0, y: 0, z: 0.96 },
+        exitPos: { x: 0, y: 0, z: 1.48 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
+  c6_home_wood_milking_stand: {
+    vs: 0.015,
+    span: [104, 90, 59],
+    build: buildWoodMilkingStand,
+    metaPatch: {
+      surfaceTopY: 0.39,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.0075, z: -0.0975, hx: 0.3675, hz: 0.195 }),
+      ]),
+    },
+  },
   c6_home_hay_feeding_trough: { vs: 0.016, span: [112, 87, 51], build: buildHayFeedingTrough },
-  c6_home_wool_shearing_table: { vs: 0.014, span: [102, 76, 61], build: buildWoolShearingTable },
+  c6_home_wool_shearing_table: {
+    vs: 0.014,
+    span: [102, 76, 61],
+    build: buildWoolShearingTable,
+    metaPatch: {
+      surfaceTopY: 0.602,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.084, z: 0.14, hx: 0.238, hz: 0.119 }),
+      ]),
+    },
+  },
   c6_home_bluestone_water_trough: { vs: 0.015, span: [105, 76, 53], build: buildBluestoneWaterTrough },
-  c6_home_lakeside_fishing_dock: { vs: 0.019, span: [161, 82, 91], build: buildLakesideFishingDock },
+  c6_home_lakeside_fishing_dock: {
+    vs: 0.019,
+    span: [161, 82, 91],
+    build: buildLakesideFishingDock,
+    metaPatch: {
+      surfaceTopY: 0.57,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.6745, z: -0.0095, hx: 0.285, hz: 0.437 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'sit_fishing_stool',
+        actionId: 'angle_at_lakeside_dock',
+        actorAnchor: 'pelvis',
+        approachPos: { x: -0.03, y: 0, z: 1.25 },
+        contactPos: { x: -0.03, y: 0.78, z: 0.05 },
+        exitPos: { x: -0.03, y: 0, z: 1.4 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
   c6_home_willow_fish_creel: { vs: 0.014, span: [58, 54, 42], build: buildWillowFishCreel },
-  c6_home_net_drying_rack: { vs: 0.017, span: [134, 113, 51], build: buildNetDryingRack },
+  c6_home_net_drying_rack: {
+    vs: 0.017,
+    span: [134, 113, 51],
+    build: buildNetDryingRack,
+    metaPatch: {
+      surfaceTopY: 0.255,
+      supportRects: Object.freeze([
+        Object.freeze({ x: -0.1785, z: 0.323, hx: 0.3485, hz: 0.0765 }),
+      ]),
+    },
+    socketsSpec: [
+      {
+        socketSuffix: 'mend_fishing_net',
+        actionId: 'mend_hemp_fishing_net',
+        actorAnchor: 'feet',
+        approachPos: { x: 0, y: 0, z: 0.92 },
+        contactPos: { x: 0, y: 0, z: 0.58 },
+        exitPos: { x: 0, y: 0, z: 1.06 },
+        yawRad: Math.PI,
+      },
+    ],
+  },
   c6_home_live_fish_tub: { vs: 0.015, span: [76, 62, 65], build: buildLiveFishTub },
   c6_home_mooring_wood_post: { vs: 0.015, span: [56, 78, 48], build: buildMooringWoodPost },
   c6_home_brewing_oak_cask: { vs: 0.016, span: [84, 91, 68], build: buildBrewingOakCask },
-  c6_home_copper_alembic_still: { vs: 0.016, span: [98, 114, 54], build: buildCopperAlembicStill },
+  c6_home_copper_alembic_still: {
+    vs: 0.016,
+    span: [98, 114, 54],
+    build: buildCopperAlembicStill,
+    metaPatch: {
+      surfaceTopY: 0.416,
+      supportRects: Object.freeze([
+        Object.freeze({ x: 0.664, z: -0.048, hx: 0.088, hz: 0.208 }),
+      ]),
+    },
+  },
 });
 
 export function upgradeHomesteadPart1Entry(entry) {
   const spec = HOMESTEAD_PART1_BUILDERS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const base = upgrade(entry, spec.build, spec.vs, spec.span);
+  if (!spec.metaPatch && !spec.socketsSpec) return base;
+  const nextSockets = spec.socketsSpec
+    ? Object.freeze(spec.socketsSpec.map((s) => makeV3InteractionSocket({ entityId: entry.id, ...s })))
+    : base.interactionSockets;
+  const nextFurnishingMeta = Object.freeze({
+    ...base.furnishingMeta,
+    interactionSockets: nextSockets,
+    ...(spec.metaPatch || {}),
+  });
+  return Object.freeze({
+    ...base,
+    interactionSockets: nextSockets,
+    furnishingMeta: nextFurnishingMeta,
+  });
 }

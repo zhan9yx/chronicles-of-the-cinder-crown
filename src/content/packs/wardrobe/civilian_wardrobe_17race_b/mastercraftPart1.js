@@ -954,102 +954,139 @@ function buildDeepforgeForgeIronboots(id, ctx) {
  */
 function buildDragonkinScaleweaveRobe(id, ctx) {
   const { priHex, secHex } = resolveDyes(ctx, 0x8f2d22, 0xdba63b);
-  const g = grid(86, 126, 48, 0.0085);
-  const citadelWood = paint('timber', 0x4a2c1b);
-  const creamLining = paint('silk', 0xeadcc4);
-  const scaleBrocade = paint('scale', priHex);
-  const crimsonSilk = paint('silk', shadeColorHex(priHex, 0.72));
-  const goldLapel = paint('silk', secHex);
-  const goldBright = paint('silk', shadeColorHex(secHex, 1.2));
-  const agedBrass = paint('metal', 0xcf9c3e);
+  const g = grid(68, 108, 40, 0.0098);
+  const woodRaw = paint('timber', 0x4a2c1b);
+  const citadelWood = (x, y, z) => woodRaw(x >> 2, y >> 2, z >> 2);
+  const liningRaw = paint('plaster', 0xeadcc4);
+  const creamLining = (x, y, z) => liningRaw(x >> 2, y >> 2, z >> 2);
+  const brocadeRaw = paint('silk', priHex);
+  const crestRaw = paint('glaze', mixHex(priHex, secHex, 0.36));
+  const deepRaw = paint('silk', shadeColorHex(priHex, 0.70));
+  const crimsonSilk = (x, y, z) => deepRaw(x >> 2, y >> 2, z >> 2);
+  const lapelRaw = paint('silk', secHex);
+  const goldLapel = (x, y, z) => lapelRaw(x >> 2, y >> 2, z >> 2);
+  const brightRaw = paint('silk', shadeColorHex(secHex, 1.18));
+  const goldBright = (x, y, z) => brightRaw(x >> 2, y >> 2, z >> 2);
   const starGold = paint('metal', 0xf0c252);
 
-  const cx = 43;
-  const cz = 24;
+  // 2x2-aligned 3-tier diamond-scale brocade jacquard preserving draconic scale hierarchy across LOD0 & LOD1
+  const scaleBrocade = (x, y, z) => {
+    const sy = y >> 1;
+    const sx = (x >> 1) + (sy & 1) * 2;
+    const m = ((sx % 4) + 4) % 4;
+    if ((sy & 1) === 0 && m === 0) return crestRaw(x >> 2, y >> 2, z >> 2);
+    if ((sy & 1) === 1 && m === 2) return crimsonSilk(x, y, z);
+    return brocadeRaw(x >> 2, y >> 2, z >> 2);
+  };
 
-  // Citadel timber & brass regalia stand (y = 0..122)
-  stampTripodStand(g, cx, cz, 16, 121, 100, 21, citadelWood, starGold);
+  const cx = 34;
+  const cz = 20;
 
-  // Broad-chested dragonkin diamond-scale bodice with wide open V-lapels & dorsal spine slot (y = 50..105)
-  for (let y = 50; y <= 105; y += 1) {
-    const u = (y - 50) / 55;
-    const rx = 14.5 + u * 9.5;
-    const rz = 9.0 + u * 2.8;
-    const vGap = y > 74 ? Math.round(((y - 74) / 31) * 8) : 0;
+  // Citadel timber & star-gold regalia stand (y = 0..103)
+  stampTripodStand(g, cx, cz, 12, 102, 85, 16, citadelWood, starGold);
+
+  // Broad-chested dragonkin diamond-scale bodice with open V-collar lining cavity & dorsal spine slot (y = 43..89)
+  for (let y = 43; y <= 89; y += 1) {
+    const u = (y - 43) / 46;
+    const rx = 11.4 + u * 7.2;
+    const rz = 7.2 + u * 2.2;
+    const vGap = y > 63 ? Math.round(((y - 63) / 26) * 6) : 0;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const nx = (x - cx) / rx;
         const nz = (z - cz) / rz;
         const d2 = nx * nx + nz * nz;
         if (d2 > 1.0) continue;
-        // Wide open front V-neck for draconic throat scales
-        if (z > cz + 3 && vGap > 0 && Math.abs(x - cx) < vGap) continue;
-        // Rear dorsal-ridge spine clearance slot (y = 58..105, z < cz - 4)
-        if (z < cz - 4 && y >= 58 && Math.abs(x - cx) <= 2) continue;
-        if (d2 < 0.56) {
+        // Wide open front V-neck for draconic throat scales & rear dorsal-ridge spine clearance slot
+        if (z > cz + 2 && vGap > 0 && Math.abs(x - cx) < vGap) continue;
+        if (z < cz - 3 && y >= 50 && Math.abs(x - cx) <= 2) continue;
+        // Open wearable collar/throat cavity at upper chest (y >= 74) lined with cream silk
+        if (y >= 74 && d2 < 0.42 && Math.hypot(x - cx, z - cz) > 2.6) continue;
+        if (d2 < 0.62) {
           g.set(x, y, z, creamLining(x, y, z));
           continue;
         }
-        const onFrontLapel = z > cz + rz * 0.5 && Math.abs(Math.abs(x - cx) - Math.max(2, vGap)) <= 2;
-        const onDorsalBorder = z < cz - rz * 0.5 && y >= 58 && Math.abs(x - cx) === 3;
+        const onFrontLapel = z > cz + rz * 0.46 && Math.abs(Math.abs(x - cx) - Math.max(2, vGap)) <= 2;
+        const onDorsalBorder = z < cz - rz * 0.46 && y >= 50 && Math.abs(x - cx) === 3;
         g.set(x, y, z, (onFrontLapel || onDorsalBorder ? goldBright : scaleBrocade)(x, y, z));
       }
     }
   }
 
-  // Swept draconic standing wing-collar (y = 104..116, open at front throat & rear dorsal spine)
-  for (let deg = 22; deg <= 158; deg += 4) {
+  // Swept draconic standing wing-collar (y = 88..97, open at front throat & rear dorsal spine)
+  for (let deg = 24; deg <= 156; deg += 6) {
     for (const s of [-1, 1]) {
       const rad = ((90 + s * deg) * Math.PI) / 180;
-      for (let h = 0; h <= 11; h += 1) {
-        const px = cx + Math.round(Math.cos(rad) * (10.5 + h * 0.25));
-        const pz = cz + Math.round(Math.sin(rad) * (8.2 + h * 0.18));
-        g.box(px, 104 + h, pz, px + 1, 104 + h, pz + 1, h >= 9 ? goldBright : goldLapel);
+      for (let h = 0; h <= 8; h += 1) {
+        const px = cx + Math.round(Math.cos(rad) * (8.6 + h * 0.20));
+        const pz = cz + Math.round(Math.sin(rad) * (6.6 + h * 0.14));
+        g.box(px, 88 + h, pz, px + 1, 88 + h, pz + 1, h >= 7 ? goldBright : goldLapel);
       }
     }
   }
 
-  // Tiered draconic wing-ridge shoulder pauldrons & wide ceremonial sleeves (y = 40..109)
+  // Tiered draconic wing-ridge shoulder pauldrons & ceremonial bell sleeves with open lined cuff mouths (y = 35..92)
   for (const s of [-1, 1]) {
     for (let tier = 0; tier < 3; tier += 1) {
-      const py = 106 - tier * 5;
-      const px = cx + s * (21 + tier * 2.8);
-      g.ellipsoid(px, py, cz, 5.8, 3.2, 9.8 - tier * 0.7, tier === 0 ? starGold : goldLapel, tier === 0 ? MAT_METAL : MAT_CLOTH);
+      const py = 90 - tier * 4;
+      const px = cx + s * (17 + tier * 2.0);
+      g.ellipsoid(
+        px,
+        py,
+        cz,
+        4.6,
+        2.5,
+        7.6 - tier * 0.5,
+        tier === 0 ? starGold : goldLapel,
+        tier === 0 ? MAT_METAL : MAT_CLOTH
+      );
     }
-    for (let sy = 40; sy <= 96; sy += 1) {
-      const t = (96 - sy) / 56;
-      const sx = cx + s * (25 + Math.round(t * 7));
-      const sr = 6.4 - t * 0.8 + (sy <= 49 ? 1.8 : 0);
-      g.ellipsoid(sx, sy, cz, sr, 0.9, sr, sy <= 48 ? goldLapel : scaleBrocade);
+    for (let sy = 35; sy <= 82; sy += 1) {
+      const t = (82 - sy) / 47;
+      const sx = cx + s * (19 + Math.round(t * 5));
+      const sr = 4.8 - t * 0.4 + (sy <= 41 ? 1.3 : 0);
+      if (sy <= 40) {
+        // Open hollow lined ceremonial cuff cavity at wrist mouth
+        const rLim = Math.ceil(sr + 1);
+        for (let dz = -rLim; dz <= rLim; dz += 1) {
+          for (let dx = -rLim; dx <= rLim; dx += 1) {
+            const d = Math.hypot(dx / sr, dz / (sr * 0.92));
+            if (d > 1.0 || d < 0.52) continue;
+            g.set(sx + dx, sy, cz + dz, (d < 0.72 ? creamLining : goldLapel)(sx + dx, sy, cz + dz));
+          }
+        }
+      } else {
+        g.ellipsoid(sx, sy, cz, sr, 0.9, sr * 0.92, sy <= 42 ? goldLapel : scaleBrocade);
+      }
     }
   }
 
-  // Embossed brass dragon-claw waist girdle (y = 47..53) & split front/side robe panels leaving rear tail arch
-  stampEllipticBand(g, cx, cz, 47, 53, 15.8, 10.4, 3.2, goldLapel);
-  g.box(cx - 5, 46, cz + 9, cx + 5, 54, cz + 13, starGold, MAT_METAL);
-  g.ellipsoid(cx, 50, cz + 13, 2.0, 2.4, 1.4, 0xff5a36, MAT_GLOW);
+  // Embossed star-gold dragon-claw waist girdle (y = 40..45) & split robe panels with rear dragon-tail arch & open hem cavity
+  stampEllipticBand(g, cx, cz, 40, 45, 12.8, 8.6, 2.6, goldLapel);
+  g.box(cx - 4, 39, cz + 7, cx + 4, 46, cz + 10, starGold, MAT_METAL);
+  g.ellipsoid(cx, 42, cz + 10, 1.8, 2.0, 1.2, 0xff5a36, MAT_GLOW);
 
   for (const side of [-1, 1]) {
     drape(
       g,
-      18,
-      33,
+      14,
+      27,
       (ix, iy) => {
-        const u = ix / 18;
-        const t = iy / 33;
-        // Stops short of center-back (0.86*PI) to preserve rear dragon-tail clearance arch!
-        const ang = (0.1 + u * 0.74) * Math.PI;
-        const rx = 15.2 + t * 7.2 + Math.sin(u * Math.PI * 3) * (0.8 + t * 1.6);
-        const rz = 9.8 + t * 4.8;
-        const px = clampIdx(cx + side * Math.sin(ang) * rx, 4, 81);
-        const py = clampIdx(48 - iy, 6, 120);
-        const pz = clampIdx(cz + Math.cos(ang) * rz, 4, 43);
+        const u = ix / 14;
+        const t = iy / 27;
+        const ang = (0.10 + u * 0.74) * Math.PI;
+        const rx = 12.2 + t * 5.2 + Math.sin(u * Math.PI * 3) * (0.4 + t * 0.8);
+        const rz = 8.0 + t * 3.6;
+        const px = clampIdx(cx + side * Math.sin(ang) * rx, 3, 64);
+        const py = clampIdx(41 - iy, 5, 102);
+        const pz = clampIdx(cz + Math.cos(ang) * rz, 3, 36);
         return [px, py, pz];
       },
-      (x, y, z) => (y <= 19 || uBorder(x, cx) ? goldBright(x, y, z) : scaleBrocade(x, y, z))
+      (x, y, z) => (y <= 16 ? goldBright(x, y, z) : y === 17 ? creamLining(x, y, z) : uBorder(x, cx) ? goldBright(x, y, z) : scaleBrocade(x, y, z))
     );
   }
-  g.box(cx - 11, 26, cz - 5, cx + 11, 48, cz + 7, crimsonSilk);
+  // Upper-hip innercrimson silk stay (y = 28..41) leaving y = 14..27 lower hem & rear tail-port arch open as a hollow lined skirt cavity!
+  g.box(cx - 9, 28, cz - 4, cx + 9, 41, cz + 5, crimsonSilk);
 
   return finalizeGarment(id, g, ctx);
 }
@@ -2033,8 +2070,8 @@ export const WARDROBE_17RACE_B_PART1_SPECS = Object.freeze({
   },
   c11_wdb_dragonborn_scaleweave_robe: {
     build: buildDragonkinScaleweaveRobe,
-    vs: 0.0085,
-    span: [79, 123, 28],
+    vs: 0.0098,
+    span: [59, 104, 22],
   },
   c11_wdb_dragonborn_tailslit_kilt: {
     build: buildDragonkinTailslitKilt,

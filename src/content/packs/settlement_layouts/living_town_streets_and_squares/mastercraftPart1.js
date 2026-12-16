@@ -220,14 +220,329 @@ function stampPlanterBox(g, cx, yBase, cz, half = 8) {
 }
 
 /* ============================================================================
- * 1. c8_str_fountain_plaza — 石砌喷泉坪 (168x103x168 @ 0.0625m)
+ * W06 CARBON-08 (L055): Deep Slope Foundations, 4-Facade Relief, Cloth & Water
+ * ========================================================================== */
+
+function makeCalmStoneW06(hex) {
+  const r0 = Math.min(248, ((hex >> 16) & 255) & 0xf8);
+  const g0 = Math.min(248, ((hex >> 8) & 255) & 0xf8);
+  const b0 = Math.min(248, (hex & 255) & 0xf8);
+  const shades = [
+    (r0 << 16) | (g0 << 8) | b0,
+    ((r0 + 2) << 16) | ((g0 + 2) << 8) | (b0 + 2),
+    ((r0 + 5) << 16) | ((g0 + 5) << 8) | (b0 + 5),
+    ((r0 + 7) << 16) | ((g0 + 7) << 8) | (b0 + 7),
+  ];
+  return (x, y, z) => {
+    const row = (y / 4) | 0;
+    const col = ((x + z + (row & 1) * 4) / 8) | 0;
+    return shades[(row + col * 3) & 3];
+  };
+}
+
+const calmFootingGraniteW06 = makeCalmStoneW06(0x485058);
+const calmFootingBluestoneW06 = makeCalmStoneW06(0x606870);
+const calmQuoinAshlarW06 = makeCalmStoneW06(0xb8b0a0);
+const calmMossFootW06 = makeCalmStoneW06(0x385838);
+
+function computeOccupiedBoundsW06(g) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
+  let minX = X, minY = Y, minZ = Z;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0; y < Y; y += 1) {
+    for (let z = 0; z < Z; z += 1) {
+      const base = (y * Z + z) * X;
+      for (let x = 0; x < X; x += 1) {
+        if (!cells[base + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    minX, maxX, minY, maxY, minZ, maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function makeSlopeFoundationMetaW06(w, d, subM) {
+  const hw = +(w * 0.5).toFixed(4);
+  const hd = +(d * 0.5).toFixed(4);
+  const ay = +(-subM).toFixed(4);
+  return Object.freeze({
+    skirtDepthMeters: +subM.toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: ay, z: -hd }),
+      Object.freeze({ x: hw, y: ay, z: -hd }),
+      Object.freeze({ x: -hw, y: ay, z: hd }),
+      Object.freeze({ x: hw, y: ay, z: hd }),
+    ]),
+  });
+}
+
+function buildSubmergedPavedPlinthW06(g, x0, z0, x1, z1, subY, deckRelY = 5, paver = townCobble, opts = {}) {
+  const deckY = subY + deckRelY;
+  // Stepped deep granite & bluestone retaining foundation (y = 0 .. subY - 1)
+  g.box(x0, 0, z0, x1, Math.min(5, subY - 1), z1, calmFootingGraniteW06);
+  g.box(x0 + 1, Math.min(6, subY - 1), z0 + 1, x1 - 1, subY - 1, z1 - 1, calmFootingBluestoneW06);
+  // Four-facade corner quoins & stepped batter buttresses down the submerged foundation
+  for (const qx of [x0, x1 - 5]) {
+    for (const qz of [z0, z1 - 5]) {
+      g.box(qx, 0, qz, qx + 5, subY + 2, qz + 5, calmQuoinAshlarW06);
+    }
+  }
+  for (let x = x0 + 22; x <= x1 - 26; x += 28) {
+    g.box(x, 0, z0, x + 5, subY + 1, z0 + 3, calmQuoinAshlarW06);
+    g.box(x, 0, z1 - 3, x + 5, subY + 1, z1, calmQuoinAshlarW06);
+    g.box(x + 1, 0, z0, x + 4, 4, z0, calmMossFootW06);
+    g.box(x + 1, 0, z1, x + 4, 4, z1, calmMossFootW06);
+  }
+  for (let z = z0 + 22; z <= z1 - 26; z += 28) {
+    g.box(x0, 0, z, x0 + 3, subY + 1, z + 5, calmQuoinAshlarW06);
+    g.box(x1 - 3, 0, z, x1, subY + 1, z + 5, calmQuoinAshlarW06);
+    g.box(x0, 0, z + 1, x0, 4, z + 4, calmMossFootW06);
+    g.box(x1, 0, z + 1, x1, 4, z + 4, calmMossFootW06);
+  }
+
+  // Above-grade stepped masonry kerb & flagstone plaza deck (y = subY .. deckY)
+  g.box(x0, subY, z0, x1, subY + 2, z1, paver);
+  g.box(x0 + 2, subY + 3, z0 + 2, x1 - 2, deckY, z1 - 2, bluestone);
+  g.box(x0 + 6, deckY, z0 + 6, x1 - 6, deckY, z1 - 6, paver);
+
+  for (const z of [z0 + 4, z1 - 4]) {
+    if (opts.dryGutter) {
+      g.box(x0 + 5, deckY - 1, z, x1 - 5, deckY - 1, z + 1, darkGranite);
+    } else {
+      g.box(x0 + 5, deckY - 1, z, x1 - 5, deckY - 1, z + 1, canalWater, MAT_WATER);
+    }
+    g.clearBox(x0 + 5, deckY, z, x1 - 5, deckY, z + 1);
+    for (let x = x0 + 16; x <= x1 - 20; x += 26) {
+      g.box(x, deckY, z, x + 5, deckY, z + 1, wroughtIron, MAT_METAL);
+    }
+  }
+  for (const cx of [x0 + 2, x1 - 4]) {
+    for (const cz of [z0 + 2, z1 - 4]) {
+      g.box(cx, subY + 3, cz, cx + 2, deckY + 4, cz + 2, paleAshlar);
+      g.box(cx, deckY + 5, cz, cx + 2, deckY + 5, cz + 2, giltBronze, MAT_METAL);
+    }
+  }
+  const mx = Math.floor((x0 + x1) / 2);
+  const rx0 = Math.max(x0 + 2, mx - 14);
+  const rx1 = Math.min(x1 - 2, mx + 14);
+  const ix0 = Math.max(x0 + 2, mx - 12);
+  const ix1 = Math.min(x1 - 2, mx + 12);
+  if (rx0 <= rx1) {
+    g.box(rx0, subY + 3, z1 - 1, rx1, subY + 3, z1, paleAshlar);
+    g.box(rx0, subY + 3, z0, rx1, subY + 3, z0 + 1, paleAshlar);
+  }
+  if (ix0 <= ix1 && z1 - z0 >= 14) {
+    g.box(ix0, deckY, z1 - 5, ix1, deckY, z1 - 2, paleAshlar);
+    g.box(ix0, deckY, z0 + 2, ix1, deckY, z0 + 5, paleAshlar);
+  }
+}
+
+function stampDougongBracketClusterW06(g, cx, yTop, cz) {
+  g.box(cx - 4, yTop - 2, cz - 2, cx + 4, yTop, cz + 2, camphorWood);
+  g.box(cx - 2, yTop - 2, cz - 4, cx + 2, yTop, cz + 4, camphorWood);
+  g.box(cx - 6, yTop - 1, cz - 1, cx + 6, yTop, cz + 1, darkOak);
+  g.box(cx - 1, yTop - 1, cz - 6, cx + 1, yTop, cz + 6, darkOak);
+}
+
+function finishSubmergedW06(id, g, ctx, subY, { civicStructureMeta, cloth = null, water = null } = {}) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const occ = computeOccupiedBoundsW06(g);
+  const vs = g.voxelSizeMeters;
+  const subM = +(subY * vs).toFixed(5);
+  const w = +(occ.span[0] * vs).toFixed(5);
+  const d = +(occ.span[2] * vs).toFixed(5);
+  const lx = (gx) => +(((gx - occ.cx) * vs).toFixed(4));
+  const ly = (gy) => +(((gy - subY) * vs).toFixed(4));
+  const lz = (gz) => +(((gz - occ.cz) * vs).toFixed(4));
+
+  const foundationMeta = makeSlopeFoundationMetaW06(w, d, subM);
+
+  const clothParts = cloth?.length
+    ? Object.freeze(
+        cloth.map((c, idx) =>
+          Object.freeze({
+            position: Object.freeze([lx(c.gx), ly(c.gy), lz(c.gz)]),
+            ...(c.rot ? { rotation: Object.freeze([...c.rot]) } : {}),
+            size: Object.freeze([...c.size]),
+            tint: c.tint ?? 0x304a74,
+            pin: c.pin ?? 'top',
+            amplitude: c.amplitude ?? 0.10,
+            phase: c.phase ?? +(idx * 0.71).toFixed(3),
+          })
+        )
+      )
+    : undefined;
+
+  const waterFeatures = water?.length
+    ? Object.freeze(
+        water.map((wf, idx) =>
+          Object.freeze({
+            kind: wf.kind,
+            position: Object.freeze([lx(wf.gx), ly(wf.gy), lz(wf.gz)]),
+            ...(wf.rot ? { rotation: Object.freeze([...wf.rot]) } : {}),
+            size: Object.freeze([...wf.size]),
+            tint: wf.tint ?? 0x389fb0,
+            amplitude: wf.amplitude ?? 0.06,
+            phase: wf.phase ?? +(idx * 0.61).toFixed(3),
+          })
+        )
+      )
+    : undefined;
+
+  const h = finish(id, g, ctx, {
+    civicStructureMeta,
+    foundationMeta,
+    ...(clothParts ? { clothParts } : {}),
+    ...(waterFeatures ? { waterFeatures } : {}),
+  });
+
+  for (const buf of h.object3D.buffers) {
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] -= subM;
+    }
+  }
+  h.bounds.min.y = +(h.bounds.min.y - subM).toFixed(5);
+  h.bounds.max.y = +(h.bounds.max.y - subM).toFixed(5);
+  return h;
+}
+
+function turnProfileW11(g, x, z, profile, color, mat = 1) {
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    for (let y = y0; y <= y1; y += 1) {
+      const r = r0 + ((r1 - r0) * (y - y0)) / Math.max(1, y1 - y0);
+      g.ellipsoid(x, y, z, r, 0.5, r, color, mat);
+    }
+  }
+}
+
+function quantPaintW11(fn, q) {
+  if (!q || q <= 1) return fn;
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
+function stampTimberColumnW11(g, cx, cz, yBase, yPlate, wood = darkOak, braceSpan = 8, q = 1) {
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qWood = quantPaintW11(wood, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  turnProfileW11(g, cx, cz, [[yBase, 4], [yBase + 2, 4], [yBase + 4, 3], [yBase + 6, 2.5]], qAshlar);
+  g.box(cx - 2, yBase + 6, cz - 2, cx + 2, yPlate, cz + 2, qWood);
+  g.box(cx - 3, yPlate - 3, cz - 3, cx + 3, yPlate, cz + 3, qCamphor);
+  if (braceSpan > 0) {
+    for (const s of [-1, 1]) {
+      strand(g, [[cx + s * 2, yPlate - braceSpan - 2, cz], [cx + s * (braceSpan + 1), yPlate - 2, cz]], qCamphor, 1);
+      strand(g, [[cx, yPlate - braceSpan - 2, cz + s * 2], [cx, yPlate - 2, cz + s * (braceSpan + 1)]], qCamphor, 1);
+    }
+  }
+}
+
+function stampPavilionRoofW11(g, { x0, x1, z0, z1, plate, rise, hip = true, kick = 6, sag = 0, cover = greyTile, over = 7, q = 1, lodLevel = 0 }) {
+  const qOak = quantPaintW11(darkOak, Math.max(2, q));
+  const qCamphor = quantPaintW11(camphorWood, Math.max(2, q));
+  const qOchre = quantPaintW11(ochrePlaster, Math.max(2, q));
+  const qGranite = quantPaintW11(darkGranite, Math.max(2, q));
+  const qCover = quantPaintW11(cover, Math.max(2, q));
+  const qBronze = quantPaintW11(giltBronze, Math.max(2, q));
+
+  // Coffered timber ceiling & tie-beam plate sealing hidden attic underside faces
+  g.box(x0, plate - 4, z0, x1, plate, z1, qOak);
+  if (x1 - x0 > 10 && z1 - z0 > 10) {
+    g.box(x0 + 4, plate - 2, z0 + 4, x1 - 4, plate, z1 - 4, qCamphor);
+  }
+
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const stepXZ = lodLevel >= 1 ? 4 : 2;
+  const stepY = lodLevel >= 1 ? 4 : 2;
+  function at(rx, rz) {
+    const x = Math.floor(rx / stepXZ) * stepXZ;
+    const z = Math.floor(rz / stepXZ) * stepXZ;
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    const raw = rise * Math.max(0, 1 - t) + kick * Math.pow(t, 4) - sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v);
+    return plate + 2 + Math.round(raw / stepY) * stepY;
+  }
+
+  for (let z = z0 - over; z <= z1 + over; z += stepXZ) {
+    const zEnd = Math.min(z1 + over, z + stepXZ - 1);
+    for (let x = x0 - over; x <= x1 + over; x += stepXZ) {
+      const xEnd = Math.min(x1 + over, x + stepXZ - 1);
+      const h = at(x, z);
+      const inPlan = xEnd >= x0 && x <= x1 && zEnd >= z0 && z <= z1;
+      if (inPlan) {
+        const isWallEdge = x <= x0 + 3 || xEnd >= x1 - 3 || z <= z0 + 3 || zEnd >= z1 - 3;
+        g.box(x, plate + 1, z, xEnd, Math.max(plate + 1, h - 2), zEnd, isWallEdge ? qOchre : qCamphor);
+        g.box(x, Math.max(plate + 1, h - 2), z, xEnd, h, zEnd, qCover);
+      } else {
+        const low = Math.min(h - 2, at(x - stepXZ, z), at(x, z - stepXZ));
+        g.box(x, low, z, xEnd, h, zEnd, qCover);
+      }
+    }
+  }
+
+  const czR = Math.round(cz);
+  const ridgeY = plate + 2 + Math.round(rise / stepY) * stepY;
+  if (!hip) {
+    g.box(x0 - over, ridgeY, czR - 1, x1 + over, ridgeY + 2, czR + 1, qGranite);
+    for (const rx of [x0 - over + 1, x1 + over - 1]) {
+      g.box(rx - 1, ridgeY + 2, czR - 1, rx + 1, ridgeY + 5, czR + 1, qBronze, MAT_METAL);
+    }
+  } else {
+    const spanX = x1 - x0;
+    const spanZ = z1 - z0;
+    if (spanX >= spanZ) {
+      const half = Math.max(4, Math.round((spanX - spanZ) * 0.42));
+      const cxR = Math.round(cx);
+      g.box(cxR - half, ridgeY - 1, czR - 1, cxR + half, ridgeY + 2, czR + 1, qGranite);
+      for (const rx of [cxR - half, cxR + half]) {
+        g.box(rx - 1, ridgeY + 2, czR - 1, rx + 1, ridgeY + 6, czR + 1, qBronze, MAT_METAL);
+      }
+    }
+  }
+}
+
+function stampLayeredFoliagePadW11(g, cx, cy, cz, rx, ry, rz, mat, stepXZ = 2, stepY = 2) {
+  for (let dy = -ry; dy <= ry; dy += stepY) {
+    const y0 = cy + dy;
+    const y1 = Math.min(cy + ry, y0 + stepY - 1);
+    const ty = (dy + 0.5) / (ry + 0.5);
+    const remY = Math.max(0, 1 - ty * ty);
+    if (remY <= 0.04) continue;
+    const maxDz = Math.floor(rz * Math.sqrt(remY));
+    for (let dz = -maxDz; dz <= maxDz; dz += stepXZ) {
+      const z0 = cz + dz;
+      const z1 = Math.min(cz + maxDz, z0 + stepXZ - 1);
+      const tz = dz / (rz + 0.5);
+      const remXZ = Math.max(0, remY - tz * tz);
+      const maxDx = Math.floor(rx * Math.sqrt(remXZ));
+      if (maxDx >= 1) {
+        g.box(cx - maxDx, y0, z0, cx + maxDx, y1, z1, mat);
+      }
+    }
+  }
+}
+
+/* ============================================================================
+ * 1. c8_str_fountain_plaza — 石砌喷泉坪 (submerged -1.0625m + W waterFeatures)
  * ========================================================================== */
 function buildFountainPlaza(id, ctx) {
-  const g = grid(172, 108, 172, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 2, 2, 169, 169, deckY, warmPlazaStone);
+  const subY = 17;
+  const g = grid(172, 125, 172, 1 / 16);
+  const deckY = subY + 5;
+  buildSubmergedPavedPlinthW06(g, 2, 2, 169, 169, subY, 5, warmPlazaStone, { dryGutter: true });
 
-  // Radial bluestone inlay cross & concentric plaza ring bands
   const cx = 86;
   const cz = 86;
   g.box(cx - 7, deckY, 10, cx + 7, deckY, 161, townCobble);
@@ -239,7 +554,7 @@ function buildFountainPlaza(id, ctx) {
     }
   }
 
-  // Lower octagonal carved bluestone fountain pool (r = 30) & shimmering spring water
+  // Dry recessed octagonal carved bluestone fountain basin (r = 30, zero static voxel water!)
   for (let i = -31; i <= 31; i += 1) {
     for (let j = -31; j <= 31; j += 1) {
       const oct = Math.max(Math.abs(i), Math.abs(j), Math.round((Math.abs(i) + Math.abs(j)) * 0.72));
@@ -248,66 +563,56 @@ function buildFountainPlaza(id, ctx) {
         g.box(cx + i, deckY + 1, cz + j, cx + i, deckY + 11, cz + j, paleAshlar);
         if (oct >= 28) g.set(cx + i, deckY + 12, cz + j, warmSandstone(cx + i, deckY + 12, cz + j));
       } else {
-        g.box(cx + i, deckY + 1, cz + j, cx + i, deckY + 4, cz + j, darkGranite);
-        g.box(cx + i, deckY + 5, cz + j, cx + i, deckY + 9, cz + j, springWater, MAT_WATER);
+        const isRadialInlay = Math.abs(i) <= 1 || Math.abs(j) <= 1 || Math.abs(Math.abs(i) - Math.abs(j)) <= 1;
+        g.box(cx + i, deckY + 1, cz + j, cx + i, deckY + 3, cz + j, isRadialInlay ? warmSandstone : darkGranite);
       }
     }
   }
+  // 8 octagonal basin corner finials & 4 cardinal carved stone step-buttresses
+  for (const [bx, bz] of [[29, 12], [29, -12], [-29, 12], [-29, -12], [12, 29], [-12, 29], [12, -29], [-12, -29]]) {
+    g.box(cx + bx - 1, deckY + 1, cz + bz - 1, cx + bx + 1, deckY + 14, cz + bz + 1, warmSandstone);
+  }
 
-  // Central sculpted 3-tier fountain pedestal, middle scalloped basin, upper bronze chalice & spire
+  // Central sculpted 3-tier fountain pedestal with dry recessed middle & upper bowls
   lathe(
     g,
     cx,
     cz,
     [
-      [deckY + 5, 13],
+      [deckY + 4, 13],
       [deckY + 12, 11],
       [deckY + 20, 8],
       [deckY + 30, 9],
       [deckY + 34, 17],
-      [deckY + 39, 18],
-      [deckY + 41, 14],
-      [deckY + 48, 6],
+      [deckY + 36, 17],
+      [deckY + 42, 6],
       [deckY + 60, 5],
       [deckY + 64, 11],
-      [deckY + 68, 12],
-      [deckY + 70, 8],
+      [deckY + 66, 11],
+      [deckY + 71, 7],
       [deckY + 82, 4],
       [deckY + 91, 2.5],
     ],
     paleAshlar
   );
-  lathe(g, cx, cz, [[deckY + 37, 15], [deckY + 39, 15]], springWater, MAT_WATER);
-  lathe(g, cx, cz, [[deckY + 66, 9.5], [deckY + 68, 9.5]], springWater, MAT_WATER);
+  // Raised dry stone rims around middle (r = 15..18, y = 37..40) & upper (r = 9..12, y = 66..69) bowls
+  for (let i = -18; i <= 18; i += 1) {
+    for (let j = -18; j <= 18; j += 1) {
+      const r = Math.hypot(i, j);
+      if (r >= 15 && r <= 18) {
+        g.box(cx + i, deckY + 36, cz + j, cx + i, deckY + 40, cz + j, warmSandstone);
+      }
+      if (r >= 9.2 && r <= 12) {
+        g.box(cx + i, deckY + 65, cz + j, cx + i, deckY + 69, cz + j, warmSandstone);
+      }
+    }
+  }
   lathe(g, cx, cz, [[deckY + 91, 3.5], [deckY + 95, 2], [deckY + 99, 1]], giltBronze, MAT_METAL);
 
-  // 4 cardinal bronze lion-head spouts & arching cascading water streams
+  // 4 cardinal bronze lion-head spouts (without static voxel water strands!)
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     g.box(cx + dx * 10 - 2, deckY + 22, cz + dz * 10 - 2, cx + dx * 10 + 2, deckY + 26, cz + dz * 10 + 2, giltBronze, MAT_METAL);
-    strand(
-      g,
-      [
-        [cx + dx * 11, deckY + 23, cz + dz * 11],
-        [cx + dx * 18, deckY + 20, cz + dz * 18],
-        [cx + dx * 22, deckY + 10, cz + dz * 22],
-      ],
-      springWater,
-      1,
-      MAT_WATER
-    );
-    strand(
-      g,
-      [
-        [cx + dx * 11, deckY + 67, cz + dz * 11],
-        [cx + dx * 14, deckY + 55, cz + dz * 14],
-        [cx + dx * 14, deckY + 38, cz + dz * 14],
-      ],
-      springWater,
-      0,
-      MAT_WATER
-    );
   }
-  // Bronze armillary water rings at fountain crown
   for (let k = 0; k < 16; k += 1) {
     const a0 = (k / 16) * Math.PI * 2;
     const a1 = ((k + 1) / 16) * Math.PI * 2;
@@ -323,7 +628,6 @@ function buildFountainPlaza(id, ctx) {
     );
   }
 
-  // 4 corner flower planters, 4 gooseneck streetlamps, benches (leaving SE clearPassage [120..145, 118..143] 100% clear!)
   for (const [px, pz] of [[22, 22], [150, 22], [22, 150], [156, 156]]) {
     stampPlanterBox(g, px, deckY + 1, pz, 8);
   }
@@ -336,17 +640,29 @@ function buildFountainPlaza(id, ctx) {
   stampBenchX(g, 96, deckY + 1, 20, 24);
   stampBenchX(g, 46, deckY + 1, 144, 24);
 
-  // Water-carrier's cypress buckets & bamboo shoulder pole on SW flagstones
+  // Dry wooden water-carrier buckets & bamboo pole resting beside basin
   for (const bx of [44, 58]) {
     lathe(g, bx, 126, [[deckY + 1, 3.5], [deckY + 8, 4.5], [deckY + 9, 4.5]], camphorWood);
-    lathe(g, bx, 126, [[deckY + 8, 3.2], [deckY + 9, 3.2]], springWater, MAT_WATER);
+    g.clearBox(bx - 2, deckY + 4, 124, bx + 2, deckY + 10, 128);
   }
   strand(g, [[42, deckY + 10, 126], [51, deckY + 11, 126], [60, deckY + 10, 126]], bambooWicker, 1);
 
-  return finish(id, g, ctx, {
+  const water = [
+    { kind: 'surface', gx: cx + 0.5, gy: deckY + 9.4, gz: cz + 0.5, size: [3.12, 3.12], tint: 0x389fb0, amplitude: 0.06 },
+    { kind: 'surface', gx: cx + 0.5, gy: deckY + 38.6, gz: cz + 0.5, size: [1.72, 1.72], tint: 0x4fb3c4, amplitude: 0.05 },
+    { kind: 'surface', gx: cx + 0.5, gy: deckY + 67.6, gz: cz + 0.5, size: [1.02, 1.02], tint: 0x68c6d6, amplitude: 0.04 },
+    { kind: 'jet', gx: cx + 0.5, gy: deckY + 84, gz: cz + 0.5, size: [0.28, 1.35], tint: 0x9fe6f2, amplitude: 0.14 },
+    { kind: 'cascade', gx: cx + 0.5, gy: deckY + 17, gz: cz + 16.5, rot: [0, 0, 0], size: [0.38, 0.96], tint: 0x7fd8e8, amplitude: 0.10 },
+    { kind: 'cascade', gx: cx + 0.5, gy: deckY + 17, gz: cz - 15.5, rot: [0, Math.PI, 0], size: [0.38, 0.96], tint: 0x7fd8e8, amplitude: 0.10 },
+    { kind: 'cascade', gx: cx + 16.5, gy: deckY + 17, gz: cz + 0.5, rot: [0, Math.PI * 0.5, 0], size: [0.38, 0.96], tint: 0x7fd8e8, amplitude: 0.10 },
+    { kind: 'cascade', gx: cx - 15.5, gy: deckY + 17, gz: cz + 0.5, rot: [0, -Math.PI * 0.5, 0], size: [0.38, 0.96], tint: 0x7fd8e8, amplitude: 0.10 },
+  ];
+
+  return finishSubmergedW06(id, g, ctx, subY, {
+    water,
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Town center octagonal carved stone fountain square with radial drainage gutters, planters, benches, and streetlamps',
+      purpose: 'Town center octagonal carved stone fountain square with recessed dry stone basins, animated water surfaces and cascades, planters, and lamps',
       deck: { x0: 14, x1: 157, z0: 14, z1: 157, y: deckY },
       clearPassage: { x0: 120, x1: 145, y0: deckY + 1, y1: deckY + 40, z0: 118, z1: 143 },
       focalBox: { x0: 66, x1: 106, y0: deckY + 1, y1: deckY + 98, z0: 66, z1: 106 },
@@ -355,319 +671,393 @@ function buildFountainPlaza(id, ctx) {
 }
 
 /* ============================================================================
- * 2. c8_str_gate_bulletin_kiosk — 镇口布告亭 (156x118x124 @ 0.0625m)
+ * 2. c8_str_gate_bulletin_kiosk — 镇口布告亭 (submerged -1.00m + 4-facade flying-eave relief)
  * ========================================================================== */
 function buildGateBulletinKiosk(id, ctx) {
-  const g = grid(160, 122, 128, 1 / 16);
-  const deckY = 6;
-  buildPavedPlinth(g, 4, 6, 155, 121, deckY, townCobble);
+  const subY = 16;
+  const g = grid(160, 138, 128, 1 / 16);
+  const deckY = subY + 6;
+  const plateY = subY + 64;
+  buildSubmergedPavedPlinthW06(g, 4, 6, 155, 121, subY, 6, townCobble);
 
-  // 8-column municipal timber kiosk frame
+  // 8-column municipal timber kiosk frame with 4-way dougong bracket clusters
   const colsX = [24, 60, 99, 135];
   const colsZ = [26, 94];
   for (const cx of colsX) {
     for (const cz of colsZ) {
-      stampTimberColumn(g, cx, cz, deckY + 1, 64, darkOak, 8);
+      stampTimberColumn(g, cx, cz, deckY + 1, plateY, darkOak, 8);
+      stampDougongBracketClusterW06(g, cx, plateY - 1, cz);
     }
   }
-  // Low carved wooden perimeter benches between outer side columns
-  g.box(22, deckY + 1, 28, 26, deckY + 8, 92, pinePlank);
-  g.box(133, deckY + 1, 28, 137, deckY + 8, 92, pinePlank);
+  // Carved perimeter wooden balustrade benches with open lattice backrests along East & West facades
+  for (const sx of [24, 135]) {
+    g.box(sx - 2, deckY + 1, 28, sx + 2, deckY + 8, 92, pinePlank);
+    g.box(sx + (sx < 80 ? -3 : 3), deckY + 8, 30, sx + (sx < 80 ? -2 : 2), deckY + 17, 90, camphorWood);
+    for (let z = 34; z <= 84; z += 10) {
+      g.clearBox(sx - 4, deckY + 10, z, sx + 4, deckY + 14, z + 5);
+    }
+  }
+  // Four-facade carved openwork frieze beam & intermediate eave brackets (+Z, -Z, -X, +X)
+  for (const zBeam of [26, 94]) {
+    g.box(24, plateY - 8, zBeam - 1, 135, plateY - 6, zBeam + 1, camphorWood);
+    for (let x = 32; x <= 128; x += 12) {
+      g.box(x, plateY - 5, zBeam - 3, x + 2, plateY - 2, zBeam + 3, darkOak);
+    }
+  }
+  for (const xBeam of [24, 135]) {
+    g.box(xBeam - 1, plateY - 8, 26, xBeam + 1, plateY - 6, 94, camphorWood);
+    for (let z = 34; z <= 86; z += 12) {
+      g.box(xBeam - 3, plateY - 5, z, xBeam + 3, plateY - 2, z + 2, darkOak);
+    }
+  }
 
-  // Twin double-sided proclamation notice walls (leaving wide central walkway x = 66..93 completely open!)
+  // Twin double-sided proclamation notice walls (leaving central walkway x = 66..93 completely open!)
   for (const [wx0, wx1] of [[30, 62], [97, 129]]) {
     g.box(wx0, deckY + 1, 56, wx1, deckY + 11, 63, bluestone);
-    g.box(wx0 + 1, deckY + 12, 58, wx1 - 1, 56, 61, darkOak);
-    // Double-sided layered parchment edicts, crimson tax banners & wax seals
+    g.box(wx0 + 1, deckY + 12, 58, wx1 - 1, subY + 56, 61, darkOak);
     for (const zFace of [57, 62]) {
-      g.box(wx0 + 4, deckY + 17, zFace, wx0 + 15, 50, zFace, creamCanvas);
-      g.box(wx0 + 18, deckY + 20, zFace, wx1 - 4, 48, zFace, ochrePlaster);
-      g.box(wx0 + 5, 47, zFace, wx0 + 14, 50, zFace, crimsonSilk);
+      g.box(wx0 + 4, deckY + 17, zFace, wx0 + 15, subY + 50, zFace, creamCanvas);
+      g.box(wx0 + 18, deckY + 20, zFace, wx1 - 4, subY + 48, zFace, ochrePlaster);
+      g.box(wx0 + 5, subY + 47, zFace, wx0 + 14, subY + 50, zFace, crimsonSilk);
       g.box(wx0 + 12, deckY + 20, zFace, wx0 + 14, deckY + 22, zFace, crimsonSilk);
       relief(g, wx0 + 3, deckY + 15, zFace, 26, 36, camphorWood);
     }
-    g.box(wx0 - 1, 55, 56, wx1 + 1, 58, 63, camphorWood);
+    g.box(wx0 - 1, subY + 55, 56, wx1 + 1, subY + 58, 63, camphorWood);
   }
 
-  // Scribe's desk & stool in NW bay, hanging bronze notice bell & carrier-pigeon coop stand in NE bay
+  // Scribe's desk & stool in NW bay, hanging bronze notice bell & pigeon coop stand in NE bay
   g.box(34, deckY + 1, 34, 54, deckY + 13, 45, camphorWood);
   g.box(32, deckY + 13, 32, 56, deckY + 15, 47, pinePlank);
   g.box(37, deckY + 16, 36, 47, deckY + 16, 43, creamCanvas);
   lathe(g, 51, 38, [[deckY + 16, 2], [deckY + 20, 1.2], [deckY + 23, 2.5]], 0xffca68, MAT_GLOW);
 
-  // Suspended bronze town-gate bell under East front tie-beam
-  g.box(114, 52, 93, 116, 60, 95, wroughtIron, MAT_METAL);
-  lathe(g, 115, 94, [[43, 6], [46, 4.5], [51, 3.5], [53, 2]], giltBronze, MAT_METAL);
+  g.box(114, subY + 52, 93, 116, subY + 60, 95, wroughtIron, MAT_METAL);
+  lathe(g, 115, 94, [[subY + 43, 6], [subY + 46, 4.5], [subY + 51, 3.5], [subY + 53, 2]], giltBronze, MAT_METAL);
 
-  // Carrier-pigeon wooden coop stand on East apron
   g.box(141, deckY + 1, 36, 145, deckY + 26, 40, darkOak);
   g.box(136, deckY + 26, 31, 150, deckY + 40, 45, pinePlank);
   g.clearBox(139, deckY + 29, 44, 141, deckY + 34, 46);
   g.clearBox(145, deckY + 29, 44, 147, deckY + 34, 46);
   g.box(134, deckY + 40, 29, 152, deckY + 43, 47, copperTile);
 
-  // Corner eave hanging lanterns
+  // 4-corner flying-eave hanging lanterns (North & South facades)
   for (const lx of [24, 135]) {
-    g.box(lx - 1, 52, 98, lx + 1, 58, 100, wroughtIron, MAT_METAL);
-    g.box(lx - 2, 46, 97, lx + 2, 51, 101, 0xffc966, MAT_GLOW);
+    for (const lz of [22, 98]) {
+      g.box(lx - 1, subY + 52, lz, lx + 1, subY + 58, lz + 1, wroughtIron, MAT_METAL);
+      g.box(lx - 2, subY + 46, lz - 1, lx + 2, subY + 51, lz + 2, 0xffc966, MAT_GLOW);
+    }
   }
 
-  // Sweeping verdigris-copper hip-and-gable pavilion roof
+  // Sweeping verdigris-copper hip-and-gable pavilion roof with diagonal corner flying-eave cantilevers
   stampPavilionRoof(g, {
     x0: 20,
     x1: 139,
     z0: 22,
     z1: 98,
-    plate: 64,
+    plate: plateY,
     rise: 46,
     hip: true,
     kick: 7,
     cover: copperTile,
     over: 9,
   });
+  for (const [cx, dx] of [[20, -1], [139, 1]]) {
+    for (const [cz, dz] of [[22, -1], [98, 1]]) {
+      strand(g, [[cx, plateY - 3, cz], [cx + dx * 9, plateY + 4, cz + dz * 9]], darkOak, 1);
+    }
+  }
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Town-gate flying-eave copper-tiled municipal proclamation kiosk with twin edict boards, scribe desk, bell, and pigeon coop',
+      purpose: 'Town-gate flying-eave copper-tiled municipal proclamation kiosk with four-facade dougong brackets, twin edict boards, scribe desk, and bell',
       deck: { x0: 16, x1: 143, z0: 18, z1: 111, y: deckY },
       clearPassage: { x0: 66, x1: 93, y0: deckY + 1, y1: deckY + 42, z0: 66, z1: 106 },
-      canopyY: 62,
-      focalBox: { x0: 30, x1: 62, y0: deckY + 1, y1: 62, z0: 56, z1: 63 },
+      canopyY: plateY - 2,
+      focalBox: { x0: 30, x1: 62, y0: deckY + 1, y1: plateY - 2, z0: 56, z1: 63 },
     },
   });
 }
 
 /* ============================================================================
- * 3. c8_str_open_timber_stage — 露天木戏台 (184x132x148 @ 0.0625m)
+ * 3. c8_str_open_timber_stage - 露天木戏台 (submerged -1.125m + <=4 DC + 4-facade relief)
  * ========================================================================== */
-function buildOpenTimberStage(id, ctx) {
-  const g = grid(188, 136, 152, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 6, 183, 145, deckY, warmPlazaStone);
+function buildOpenTimberStage(id, ctx = {}) {
+  const subY = 18;
+  const q = ctx.lodLevel >= 1 ? 6 : 2;
+  const g = grid(188, 154, 152, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 82;
 
-  // Raised 3-foot camphor-wood opera stage plinth (z = 16..88, y = 6..19) with storage cubbies underneath
-  g.box(18, deckY + 1, 16, 169, 16, 86, blueBrick);
+  const qWarmStone = quantPaintW11(warmPlazaStone, q);
+  const qBlueBrick = quantPaintW11(blueBrick, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qOak = quantPaintW11(darkOak, q);
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qPlaster = quantPaintW11(limePlaster, q);
+  const qCrimson = quantPaintW11(crimsonSilk, q);
+  const qSaffron = quantPaintW11(saffronCloth, q);
+  const qJade = quantPaintW11(jadeCloth, q);
+  const qBronze = quantPaintW11(giltBronze, q);
+
+  buildSubmergedPavedPlinthW06(g, 4, 6, 183, 145, subY, 5, qWarmStone, { dryGutter: true });
+
+  // Raised 3-foot camphor-wood opera stage plinth (z = 16..88, y = deckY+1..subY+19) with storage cubbies
+  g.box(18, deckY + 1, 16, 169, subY + 16, 86, qBlueBrick);
   for (const cx of [38, 76, 112, 148]) {
-    g.clearBox(cx - 8, deckY + 2, 83, cx + 8, 13, 87);
-    g.box(cx - 7, deckY + 2, 82, cx + 7, 12, 84, camphorWood);
-    g.box(cx - 1, 8, 85, cx + 1, 10, 85, giltBronze, MAT_METAL);
+    g.clearBox(cx - 8, deckY + 2, 83, cx + 8, subY + 13, 87);
+    g.box(cx - 7, deckY + 2, 82, cx + 7, subY + 12, 84, qCamphor);
+    g.box(cx - 1, subY + 8, 85, cx + 1, subY + 10, 85, qBronze, MAT_METAL);
   }
   // Overhanging stage timber deck & front carved bluestone steps
-  g.box(15, 17, 14, 172, 19, 89, pinePlank);
+  g.box(15, subY + 17, 14, 172, subY + 19, 89, qPine);
   for (let z = 18; z <= 86; z += 10) {
-    g.box(15, 16, z, 172, 16, z + 2, darkOak);
+    g.box(15, subY + 16, z, 172, subY + 16, z + 2, qOak);
   }
   for (let s = 0; s < 4; s += 1) {
-    g.box(76, deckY + 1, 89, 111, deckY + 3 + s * 3, 93 + (3 - s) * 4, paleAshlar);
+    g.box(76, deckY + 1, 89, 111, deckY + 3 + s * 3, 93 + (3 - s) * 4, qAshlar);
   }
 
   // Carved perimeter stage balustrades (West, East, and front wings flanking stairs)
   const stampRailingX = (rx0, rx1, rz) => {
-    g.box(rx0, 28, rz, rx1, 30, rz + 1, camphorWood);
+    g.box(rx0, subY + 28, rz, rx1, subY + 30, rz + 1, qCamphor);
     for (let x = rx0; x <= rx1; x += 6) {
-      g.box(x, 20, rz, x + 1, 28, rz + 1, darkOak);
+      g.box(x, subY + 20, rz, x + 1, subY + 28, rz + 1, qOak);
     }
   };
   stampRailingX(17, 73, 87);
   stampRailingX(114, 170, 87);
   for (const rx of [17, 169]) {
-    g.box(rx, 28, 16, rx + 1, 30, 88, camphorWood);
-    for (let z = 18; z <= 86; z += 7) g.box(rx, 20, z, rx + 1, 28, z + 1, darkOak);
+    g.box(rx, subY + 28, 16, rx + 1, subY + 30, 88, qCamphor);
+    for (let z = 18; z <= 86; z += 7) g.box(rx, subY + 20, z, rx + 1, subY + 28, z + 1, qOak);
   }
 
-  // 6 grand stage columns + backstage dressing wall & painted opera folding screen (z = 34..37)
+  // 5 grand stage columns with dougong bracket clusters + 4-facade rear ashlar pilasters
   for (const cx of [22, 94, 165]) {
-    stampTimberColumn(g, cx, 20, 20, 82, darkOak, 9);
+    stampTimberColumnW11(g, cx, 20, subY + 20, plateY, darkOak, 9, q);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, 20);
   }
   for (const cx of [22, 165]) {
-    stampTimberColumn(g, cx, 83, 20, 82, darkOak, 10);
+    stampTimberColumnW11(g, cx, 83, subY + 20, plateY, darkOak, 10, q);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, 83);
   }
-  // Rear wall with lattice windows + internal painted backdrop screen with twin actor entry doors ("出将/入相")
-  g.box(20, 20, 18, 167, 81, 22, limePlaster);
-  windowBay(g, 58, 40, 18, darkOak, 0x8b3128, -1);
-  windowBay(g, 130, 40, 18, darkOak, 0x8b3128, -1);
+  g.box(20, subY + 20, 18, 167, subY + 81, 22, qPlaster);
+  for (const bx of [22, 94, 165]) {
+    g.box(bx - 2, deckY + 1, 14, bx + 2, plateY, 18, qAshlar);
+  }
+  windowBay(g, 58, subY + 40, 18, qOak, 0x8b3128, -1);
+  windowBay(g, 130, subY + 40, 18, qOak, 0x8b3128, -1);
 
-  g.box(30, 20, 35, 157, 74, 38, camphorWood);
-  // Carve left & right stage entry portals with draped silk curtains
+  g.box(30, subY + 20, 35, 157, subY + 74, 38, qCamphor);
   for (const dx of [46, 141]) {
-    g.clearBox(dx - 9, 20, 34, dx + 9, 57, 39);
-    g.box(dx - 9, 58, 35, dx + 9, 59, 39, darkOak);
+    g.clearBox(dx - 9, subY + 20, 34, dx + 9, subY + 57, 39);
+    g.box(dx - 9, subY + 58, 35, dx + 9, subY + 59, 39, qOak);
     drape(
       g,
       16,
       18,
-      (u, v) => [dx - 8 + u, 58 - Math.round(v * 0.75), 38 + (v > 2 ? 1 : 0)],
-      crimsonSilk
+      (u, v) => [dx - 8 + u, subY + 58 - Math.round(v * 0.75), 38 + (v > 2 ? 1 : 0)],
+      qCrimson
     );
   }
-  // Central painted mountain-and-cloud mural panel framed in gilt bronze
-  g.box(62, 26, 38, 125, 68, 39, saffronCloth);
-  g.box(70, 32, 39, 117, 56, 39, jadeCloth);
-  relief(g, 63, 27, 38, 60, 39, giltBronze);
+  g.box(62, subY + 26, 38, 125, subY + 68, 39, qSaffron);
+  g.box(70, subY + 32, 39, 117, subY + 56, 39, qJade);
+  relief(g, 63, subY + 27, 38, 60, 39, qBronze);
 
-  // Embroidered front proscenium valance drape under front tie-beam
   drape(
     g,
     60,
     8,
-    (u, v) => [26 + Math.round((u / 60) * 135), 79 - v, 84 + Math.round(Math.sin((u / 10) * Math.PI) * 1)],
-    crimsonSilk
+    (u, v) => [26 + Math.round((u / 60) * 135), subY + 79 - v, 84 + Math.round(Math.sin((u / 10) * Math.PI) * 1)],
+    qCrimson
   );
 
   // Opera drum stand, bronze gong rack & front palace lanterns on stage
-  g.box(30, 20, 56, 38, 32, 64, darkOak);
-  lathe(g, 34, 60, [[32, 6], [37, 7], [41, 6]], crimsonSilk);
-  lathe(g, 34, 60, [[41, 5.2], [42, 5.2]], creamCanvas);
-  g.box(148, 20, 56, 150, 46, 68, darkOak);
-  g.ellipsoid(149, 34, 62, 1.2, 6, 6, giltBronze, MAT_METAL);
+  g.box(30, subY + 20, 56, 38, subY + 32, 64, qOak);
+  turnProfileW11(g, 34, 60, [[subY + 32, 6], [subY + 37, 7], [subY + 41, 6]], qCrimson);
+  turnProfileW11(g, 34, 60, [[subY + 41, 5.2], [subY + 42, 5.2]], creamCanvas);
+  g.box(148, subY + 20, 56, 150, subY + 46, 68, qOak);
+  g.ellipsoid(149, subY + 34, 62, 1.2, 6, 6, qBronze, MAT_METAL);
 
   for (const lx of [28, 159]) {
-    g.box(lx - 1, 68, 86, lx + 1, 76, 88, wroughtIron, MAT_METAL);
-    lathe(g, lx, 87, [[58, 3], [62, 5], [66, 5], [68, 3]], 0xff5a36, MAT_GLOW);
+    g.box(lx - 1, subY + 68, 86, lx + 1, subY + 76, 88, wroughtIron, MAT_METAL);
+    turnProfileW11(g, lx, 87, [[subY + 58, 3], [subY + 62, 5], [subY + 66, 5], [subY + 68, 3]], 0xff5a36, MAT_GLOW);
   }
 
-  // Spectator benches & tea snack tables on East/West forecourt flanks (keeping central clearPassage [74..113, 102..132] open!)
   for (const fx of [22, 142]) {
     stampBenchX(g, fx, deckY + 1, 106, 22);
     stampBenchX(g, fx, deckY + 1, 124, 22);
   }
 
-  // Grand upturned flying-eave opera stage roof with coffered ceiling
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 18,
     x1: 169,
     z0: 16,
     z1: 88,
-    plate: 82,
+    plate: plateY,
     rise: 44,
     hip: true,
     kick: 10,
     cover: greyTile,
     over: 8,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Elevated camphor-wood open folk-opera stage with painted screen wall, silk valances, drum and gong racks, and spectator forecourt',
+      purpose: 'Elevated camphor-wood open folk-opera stage with deep stone foundation, painted screen wall, silk valances, drum and gong racks, and spectator forecourt',
       deck: { x0: 16, x1: 171, z0: 16, z1: 137, y: deckY },
       clearPassage: { x0: 74, x1: 113, y0: deckY + 1, y1: deckY + 42, z0: 108, z1: 135 },
-      canopyY: 80,
-      focalBox: { x0: 20, x1: 167, y0: deckY + 1, y1: 120, z0: 18, z1: 86 },
+      canopyY: subY + 80,
+      focalBox: { x0: 20, x1: 167, y0: deckY + 1, y1: subY + 120, z0: 18, z1: 86 },
     },
   });
 }
 
 /* ============================================================================
- * 4. c8_str_bell_drum_platform — 钟鼓报时台 (148x154x136 @ 0.0625m)
+ * 4. c8_str_bell_drum_platform — 钟鼓报时台 (submerged -1.00m + 4-facade stone buttresses)
  * ========================================================================== */
 function buildBellDrumPlatform(id, ctx) {
-  const g = grid(152, 158, 140, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 147, 135, deckY, townCobble);
+  const subY = 16;
+  const g = grid(152, 174, 140, 1 / 16);
+  const deckY = subY + 5;
+  const terraceY = subY + 56;
+  const plateY = subY + 114;
+  buildSubmergedPavedPlinthW06(g, 4, 4, 147, 135, subY, 5, townCobble);
 
-  // Sumiru battered blue-brick fortress terrace (x = 18..125, z = 14..94, y = 6..56)
-  for (let y = 6; y <= 56; y += 1) {
-    const batter = Math.floor((y - 6) / 14);
-    const isWaist = (y >= 12 && y <= 14) || (y >= 52 && y <= 55);
+  // Sumiru battered blue-brick fortress terrace (x = 18..125, z = 14..94, y = subY+6 .. terraceY)
+  for (let yr = 6; yr <= 56; yr += 1) {
+    const batter = Math.floor((yr - 6) / 14);
+    const isWaist = (yr >= 12 && yr <= 14) || (yr >= 52 && yr <= 55);
     const mat = isWaist ? paleAshlar : blueBrick;
     const pad = isWaist ? Math.max(0, batter - 1) : batter;
-    g.box(18 + pad, y, 14 + pad, 125 - pad, y, 94 - pad, mat);
+    g.box(18 + pad, subY + yr, 14 + pad, 125 - pad, subY + yr, 94 - pad, mat);
   }
 
-  // Corner rusticated ashlar buttress piers
+  // Four-facade battered stone buttress piers & carved Sumiru relief tablets (+Z, -Z, -X, +X)
   for (const bx of [17, 120]) {
     for (const bz of [13, 88]) {
-      g.box(bx, 6, bz, bx + 6, 56, bz + 6, bluestone);
+      g.box(bx, subY + 6, bz, bx + 6, terraceY, bz + 6, bluestone);
+      g.box(bx - 1, subY + 51, bz - 1, bx + 7, terraceY, bz + 7, paleAshlar);
     }
+  }
+  for (const px of [38, 101]) {
+    for (let yr = 6; yr <= 52; yr += 1) {
+      const step = Math.floor((yr - 6) / 16);
+      g.box(px, subY + yr, 11 + step, px + 5, subY + yr, 15, paleAshlar);
+      g.box(px, subY + yr, 93, px + 5, subY + yr, 97 - step, paleAshlar);
+    }
+    relief(g, px - 10, subY + 22, 14, 8, 22, warmSandstone);
+    relief(g, px - 10, subY + 22, 94, 8, 22, warmSandstone);
+  }
+  for (const pz of [34, 68]) {
+    for (let yr = 6; yr <= 52; yr += 1) {
+      const step = Math.floor((yr - 6) / 16);
+      g.box(14 + step, subY + yr, pz, 19, subY + yr, pz + 5, paleAshlar);
+    }
+    g.box(18, subY + 22, pz - 10, 19, subY + 42, pz - 2, warmSandstone);
+  }
+  // Four-facade stone dentil corbels under upper terrace cornice
+  for (let x = 22; x <= 120; x += 6) {
+    g.box(x, subY + 50, 13, x + 2, subY + 52, 15, paleAshlar);
+    if (x < 56 || x > 87) g.box(x, subY + 50, 93, x + 2, subY + 52, 95, paleAshlar);
+  }
+  for (let z = 18; z <= 88; z += 6) {
+    g.box(17, subY + 50, z, 19, subY + 52, z + 2, paleAshlar);
   }
 
   // Vaulted North-South central archway tunnel through terrace base (clearPassage!)
   for (let x = 58; x <= 85; x += 1) {
     const dx = Math.abs(x - 71.5);
-    const archTop = 36 + Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.75);
-    g.clearBox(x, 6, 12, x, archTop, 96);
+    const archTop = subY + 36 + Math.round(Math.sqrt(Math.max(0, 196 - dx * dx)) * 0.75);
+    g.clearBox(x, subY + 6, 10, x, archTop, 98);
     if (dx >= 12) {
-      g.box(x, 6, 13, x, archTop + 2, 16, paleAshlar);
-      g.box(x, 6, 91, x, archTop + 2, 94, paleAshlar);
+      g.box(x, subY + 6, 13, x, archTop + 2, 16, paleAshlar);
+      g.box(x, subY + 6, 91, x, archTop + 2, 94, paleAshlar);
     }
   }
-  g.box(57, 45, 92, 86, 49, 95, paleAshlar);
+  g.box(57, subY + 45, 92, 86, subY + 49, 95, paleAshlar);
+  g.box(57, subY + 45, 13, 86, subY + 49, 16, paleAshlar);
 
-  // Exterior East stone staircase ascending from South forecourt (y=6, z=96) to upper platform (y=56, z=28)
+  // Exterior East stone staircase ascending from South forecourt to upper platform
   for (let step = 0; step < 17; step += 1) {
-    const sy = 6 + step * 3;
+    const sy = subY + 6 + step * 3;
     const sz1 = 96 - step * 4;
     const sz0 = Math.max(20, sz1 - 5);
-    g.box(124, 6, sz0, 141, sy, sz1, paleAshlar);
+    g.box(124, subY + 6, sz0, 141, sy, sz1, paleAshlar);
     g.box(140, sy + 1, sz0, 142, sy + 12, sz1, bluestone);
   }
-  g.box(124, 6, 18, 141, 56, 30, blueBrick);
-  g.box(124, 55, 18, 141, 56, 32, townCobble);
-
-  // Upper Sumiru terrace pavement & carved stone perimeter balustrade (leaving East stair entry open)
-  g.box(22, 56, 18, 121, 56, 90, warmPlazaStone);
-  for (const z of [18, 90]) {
-    g.box(22, 66, z, 121, 68, z + 1, paleAshlar);
-    for (let x = 22; x <= 120; x += 7) g.box(x, 57, z, x + 2, 66, z + 1, bluestone);
+  g.box(124, subY + 6, 18, 141, terraceY, 30, blueBrick);
+  g.box(124, terraceY - 1, 18, 141, terraceY, 32, townCobble);
+  // East stair flank buttresses
+  for (const sz of [38, 66]) {
+    g.box(141, subY + 6, sz, 144, subY + (sz === 38 ? 42 : 24), sz + 5, paleAshlar);
   }
-  g.box(22, 66, 18, 23, 68, 90, paleAshlar);
-  for (let z = 18; z <= 90; z += 7) g.box(22, 57, z, 23, 66, z + 2, bluestone);
-  g.box(120, 66, 40, 121, 68, 90, paleAshlar);
-  for (let z = 40; z <= 90; z += 7) g.box(120, 57, z, 121, 66, z + 2, bluestone);
 
-  // Upper double-eave belfry pavilion pillars (positioned on North half z = 22..56 so South terrace p1 [26..118, 58..88] has 100% open 1.8m+ headroom!)
+  // Upper Sumiru terrace pavement & carved stone perimeter balustrade
+  g.box(22, terraceY, 18, 121, terraceY, 90, warmPlazaStone);
+  for (const z of [18, 90]) {
+    g.box(22, terraceY + 10, z, 121, terraceY + 12, z + 1, paleAshlar);
+    for (let x = 22; x <= 120; x += 7) g.box(x, terraceY + 1, z, x + 2, terraceY + 10, z + 1, bluestone);
+  }
+  g.box(22, terraceY + 10, 18, 23, terraceY + 12, 90, paleAshlar);
+  for (let z = 18; z <= 90; z += 7) g.box(22, terraceY + 1, z, 23, terraceY + 10, z + 2, bluestone);
+  g.box(120, terraceY + 10, 40, 121, terraceY + 12, 90, paleAshlar);
+  for (let z = 40; z <= 90; z += 7) g.box(120, terraceY + 1, z, 121, terraceY + 10, z + 2, bluestone);
+
+  // Upper double-eave belfry pavilion pillars on North half (South terrace p1 [26..116, 57..89] kept 100% clear!)
   for (const cx of [28, 72, 116]) {
     for (const cz of [24, 54]) {
-      stampTimberColumn(g, cx, cz, 57, 114, darkOak, 7);
+      stampTimberColumn(g, cx, cz, terraceY + 1, plateY, darkOak, 7);
+      stampDougongBracketClusterW06(g, cx, plateY - 1, cz);
     }
   }
-  // Decorative lower waist-eave skirt at y = 92..98
-  g.box(24, 92, 20, 120, 95, 58, darkOak);
+  g.box(24, subY + 92, 20, 120, subY + 95, 58, darkOak);
   for (let i = 0; i < 6; i += 1) {
-    g.box(22 - i, 95 - Math.floor(i / 2), 18 - i, 122 + i, 96 - Math.floor(i / 2), 60 + i, copperTile);
+    g.box(22 - i, subY + 95 - Math.floor(i / 2), 18 - i, 122 + i, subY + 96 - Math.floor(i / 2), 60 + i, copperTile);
   }
 
-  // West bay: heavy timber bell-yoke & cast-bronze Morning Bell + suspended wooden striking log
-  g.box(34, 102, 37, 66, 106, 41, darkOak);
+  // West bay: heavy timber bell-yoke & cast-bronze Morning Bell
+  g.box(34, subY + 102, 37, 66, subY + 106, 41, darkOak);
   lathe(
     g,
     50,
     39,
     [
-      [78, 11],
-      [81, 9.5],
-      [89, 8],
-      [96, 7],
-      [99, 4],
-      [102, 2.5],
+      [subY + 78, 11],
+      [subY + 81, 9.5],
+      [subY + 89, 8],
+      [subY + 96, 7],
+      [subY + 99, 4],
+      [subY + 102, 2.5],
     ],
     giltBronze,
     MAT_METAL
   );
-  g.box(58, 84, 38, 70, 86, 40, camphorWood);
-  strand(g, [[61, 86, 39], [61, 102, 39]], bambooWicker, 0);
-  strand(g, [[67, 86, 39], [67, 102, 39]], bambooWicker, 0);
+  g.box(58, subY + 84, 38, 70, subY + 86, 40, camphorWood);
+  strand(g, [[61, subY + 86, 39], [61, subY + 102, 39]], bambooWicker, 0);
+  strand(g, [[67, subY + 86, 39], [67, subY + 102, 39]], bambooWicker, 0);
 
   // East bay: carved cradle & crimson-lacquered Oxhide Dusk Drum
   for (const sx of [86, 102]) {
-    g.box(sx, 57, 32, sx + 2, 74, 46, darkOak);
+    g.box(sx, terraceY + 1, 32, sx + 2, subY + 74, 46, darkOak);
   }
   for (let z = 32; z <= 46; z += 1) {
     const t = Math.abs(z - 39) / 7;
     const rad = Math.round(10 - t * 1.8);
-    g.ellipsoid(95, 78, z, rad, rad, 1, z === 32 || z === 46 ? creamCanvas : crimsonSilk);
+    g.ellipsoid(95, subY + 78, z, rad, rad, 1, z === 32 || z === 46 ? creamCanvas : crimsonSilk);
   }
-  g.box(93, 89, 36, 97, 91, 42, giltBronze, MAT_METAL);
+  g.box(93, subY + 89, 36, 97, subY + 91, 42, giltBronze, MAT_METAL);
 
-  // Upper hip-and-gable copper belfry roof
   stampPavilionRoof(g, {
     x0: 26,
     x1: 118,
     z0: 22,
     z1: 56,
-    plate: 114,
+    plate: plateY,
     rise: 34,
     hip: true,
     kick: 2,
@@ -675,427 +1065,525 @@ function buildBellDrumPlatform(id, ctx) {
     over: 6,
   });
 
-  // Twin forecourt watch lanterns
   stampGooseneckLamp(g, 26, deckY + 1, 116, 1, 0, 48);
   stampGooseneckLamp(g, 116, deckY + 1, 116, -1, 0, 48);
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'tower_belfry_scaffold',
-      purpose: 'Two-level blue-brick Sumiru timekeeping terrace with vaulted street archway, exterior stair, bronze morning bell, and oxhide dusk drum',
+      purpose: 'Two-level four-facade buttressed blue-brick Sumiru timekeeping terrace with vaulted archway, exterior stair, bronze morning bell, and dusk drum',
       platforms: [
         { x0: 20, x1: 122, z0: 98, z1: 130, y: deckY },
-        { x0: 26, x1: 116, z0: 57, z1: 89, y: 56 },
+        { x0: 26, x1: 116, z0: 57, z1: 89, y: terraceY },
       ],
-      clearPassage: { x0: 60, x1: 83, y0: deckY + 1, y1: 42, z0: 20, z1: 90 },
+      clearPassage: { x0: 60, x1: 83, y0: deckY + 1, y1: subY + 42, z0: 20, z1: 90 },
     },
   });
 }
 
 /* ============================================================================
- * 5. c8_str_locust_shade_court — 老槐纳凉坪 (174x140x158 @ 0.0625m)
+ * 5. c8_str_locust_shade_court - 老槐纳凉坪 (submerged -1.125m + <=225k/92k/[35k,4k])
  * ========================================================================== */
-function buildLocustShadeCourt(id, ctx) {
-  const g = grid(178, 144, 162, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 173, 157, deckY, townCobble);
+function buildLocustShadeCourt(id, ctx = {}) {
+  const subY = 18;
+  const q = ctx.lodLevel >= 1 ? 12 : 4;
+  const g = grid(178, 162, 162, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 56;
 
-  // Openwork blue-brick garden half-walls with grey-tile coping along North & East perimeter
-  g.box(12, deckY + 1, 12, 165, deckY + 22, 16, blueBrick);
-  g.box(161, deckY + 1, 12, 165, deckY + 22, 142, blueBrick);
-  for (let x = 26; x <= 148; x += 22) {
-    g.clearBox(x, deckY + 8, 11, x + 10, deckY + 17, 17);
-    g.box(x + 4, deckY + 8, 14, x + 5, deckY + 17, 14, terracottaTile);
-  }
-  for (let z = 30; z <= 126; z += 24) {
-    g.clearBox(160, deckY + 8, z, 166, deckY + 17, z + 10);
-    g.box(163, deckY + 8, z + 4, 163, deckY + 17, z + 5, terracottaTile);
-  }
-  g.box(10, deckY + 22, 10, 167, deckY + 25, 18, greyTile);
-  g.box(159, deckY + 22, 10, 167, deckY + 25, 144, greyTile);
+  const calmCobble = makeCalmStoneW06(0x687078);
+  const qBlueBrick = makeCalmStoneW06(0x566473);
+  const qTerracotta = quantPaintW11(terracottaTile, q);
+  const qGreyTile = makeCalmStoneW06(0x455463);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qOak = makeCalmStoneW06(0x4c301e);
+  const qBluestone = makeCalmStoneW06(0x67727e);
+  const qAshlar = calmQuoinAshlarW06;
+  const qWarmSand = makeCalmStoneW06(0xc8a878);
+  const qDeepFol = makeCalmStoneW06(0x386038);
+  const qMidFol = makeCalmStoneW06(0x4e8042);
+  const qBrightFol = makeCalmStoneW06(0x6ca04c);
+  const qJade = quantPaintW11(jadeCloth, q);
 
-  // West bamboo-and-tile open tea-peddler pergola (x = 14..58, z = 22..126)
+  buildSubmergedPavedPlinthW06(g, 4, 4, 173, 157, subY, 5, calmCobble, { dryGutter: true });
+
+  // Blue-brick garden half-walls with grey-tile coping & 4-facade ashlar buttresses along North & East
+  g.box(12, deckY + 1, 12, 165, deckY + 21, 16, qBlueBrick);
+  g.box(161, deckY + 1, 12, 165, deckY + 21, 142, qBlueBrick);
+  for (const bx of [12, 84, 160]) {
+    g.box(bx, deckY + 1, 10, bx + 5, deckY + 22, 13, qAshlar);
+  }
+  for (const bz of [12, 84, 138]) {
+    g.box(165, deckY + 1, bz, 168, deckY + 22, bz + 5, qAshlar);
+  }
+  for (const x of [38, 122]) {
+    g.clearBox(x, deckY + 9, 11, x + 12, deckY + 17, 17);
+  }
+  for (const z of [48, 108]) {
+    g.clearBox(160, deckY + 9, z, 166, deckY + 17, z + 12);
+  }
+  g.box(10, deckY + 21, 10, 167, deckY + 24, 18, qGreyTile);
+  g.box(159, deckY + 21, 10, 167, deckY + 24, 144, qGreyTile);
+
+  // West bamboo-and-tile open tea-peddler pergola (x = 16..56, z = 24..124)
   for (const cx of [18, 54]) {
     for (const cz of [26, 74, 122]) {
-      stampTimberColumn(g, cx, cz, deckY + 1, 56, camphorWood, 6);
+      stampTimberColumnW11(g, cx, cz, deckY + 1, plateY, camphorWood, 6, q);
     }
   }
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 16,
     x1: 56,
     z0: 24,
     z1: 124,
-    plate: 56,
+    plate: plateY,
     rise: 24,
     hip: false,
     kick: 4,
-    cover: greyTile,
+    cover: qGreyTile,
     over: 6,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
   // Tea counter, clay charcoal stove, copper kettle & celadon tea jars inside pergola
-  g.box(22, deckY + 1, 36, 48, deckY + 14, 52, camphorWood);
-  g.box(20, deckY + 14, 34, 50, deckY + 16, 54, pinePlank);
-  lathe(g, 32, 92, [[deckY + 1, 7], [deckY + 8, 8], [deckY + 13, 6]], terracottaTile);
-  g.box(30, deckY + 4, 98, 34, deckY + 8, 100, 0xff6e24, MAT_GLOW);
-  lathe(g, 32, 92, [[deckY + 13, 5], [deckY + 18, 6], [deckY + 21, 3]], agedCopper, MAT_METAL);
-  for (const jx of [26, 36, 44]) {
-    lathe(g, jx, 44, [[deckY + 17, 2.5], [deckY + 22, 3.2], [deckY + 24, 1.8]], jadeCloth);
+  g.box(24, deckY + 1, 36, 48, deckY + 13, 52, qCamphor);
+  g.box(22, deckY + 13, 34, 50, deckY + 15, 54, qPine);
+  g.box(27, deckY + 1, 86, 37, deckY + 13, 96, qTerracotta);
+  g.box(30, deckY + 4, 96, 34, deckY + 8, 98, 0xff6e24, MAT_GLOW);
+  g.box(29, deckY + 13, 88, 35, deckY + 20, 94, agedCopper, MAT_METAL);
+  for (const jx of [28, 38]) {
+    g.box(jx - 2, deckY + 16, 42, jx + 2, deckY + 22, 46, qJade);
   }
 
-  // Century-old gnarled locust tree at (114, 58) with buttress roots, twisted boughs & billowing canopy!
+  // Century-old gnarled locust tree at (114, 58) with stepped buttress trunk & 3-tier broad canopy dome
   const tx = 114;
   const tz = 58;
-  g.box(tx - 16, deckY + 1, tz - 16, tx + 16, deckY + 5, tz + 16, bluestone);
-  g.box(tx - 13, deckY + 5, tz - 13, tx + 13, deckY + 6, tz + 13, darkOak);
-  for (const [rx, rz] of [[-12, -8], [13, -7], [-10, 12], [12, 11], [2, -13]]) {
-    strand(g, [[tx + rx, deckY + 6, tz + rz], [tx + Math.round(rx * 0.4), deckY + 18, tz + Math.round(rz * 0.4)]], darkOak, 3);
-  }
-  strand(
-    g,
-    [
-      [tx, deckY + 6, tz],
-      [tx - 3, 28, tz + 2],
-      [tx + 2, 48, tz - 2],
-      [tx - 2, 68, tz + 1],
-    ],
-    darkOak,
-    6
-  );
+  g.box(tx - 15, deckY + 1, tz - 15, tx + 15, deckY + 5, tz + 15, qBluestone);
+  g.box(tx - 11, deckY + 5, tz - 11, tx + 11, deckY + 13, tz + 11, qOak);
+  g.box(tx - 7, deckY + 13, tz - 7, tx + 6, subY + 48, tz + 6, qOak);
+  g.box(tx - 6, subY + 48, tz - 6, tx + 6, subY + 86, tz + 6, qOak);
 
-  // 7 sweeping primary locust boughs arching high over the courtyard (y >= 64 so full headroom below!)
+  // Broad sweeping 6-connected main boughs & 3 cohesive terraced locust leaf crowns (full headroom >= y = subY+72)
   const boughs = [
-    [[tx - 2, 64, tz + 1], [92, 82, 44], [72, 96, 32], [18, 11, 16]],
-    [[tx - 2, 66, tz + 1], [86, 86, 74], [68, 100, 96], [20, 11, 18]],
-    [[tx + 1, 65, tz - 1], [132, 84, 36], [150, 98, 26], [18, 11, 16]],
-    [[tx + 2, 67, tz + 2], [136, 86, 78], [152, 98, 106], [19, 11, 18]],
-    [[tx, 68, tz + 2], [112, 92, 92], [108, 104, 122], [20, 11, 18]],
-    [[tx - 1, 68, tz - 2], [108, 96, 36], [104, 112, 22], [18, 11, 16]],
-    [[tx, 68, tz], [112, 104, 58], [114, 124, 62], [24, 13, 24]],
+    [[tx, subY + 70, tz], [88, subY + 88, 62], [28, 12, 32], qMidFol],
+    [[tx, subY + 70, tz], [136, subY + 90, 68], [24, 12, 32], qMidFol],
+    [[tx, subY + 72, tz], [112, subY + 96, 98], [28, 12, 24], qBrightFol],
+    [[tx, subY + 74, tz], [112, subY + 112, 58], [38, 18, 36], qDeepFol],
   ];
-  for (const [idx, [p0, p1, p2, radii]] of boughs.entries()) {
-    strand(g, [p0, p1], darkOak, 3);
-    strand(g, [p1, p2], camphorWood, 2);
-    g.ellipsoid(p1[0], p1[1] + 5, p1[2], radii[0] - 3, radii[1] - 2, radii[2] - 3, deepFoliage);
-    g.ellipsoid(p2[0], p2[1] + 4, p2[2], radii[0], radii[1], radii[2], idx % 2 === 0 ? midFoliage : brightFoliage);
-    // Fragrant cream locust flower clusters hanging at canopy rim
-    g.ellipsoid(p2[0] + (idx % 2 ? 6 : -6), p2[1], p2[2] + 5, 4, 3, 4, creamCanvas);
+  for (const [p0, pTip, radii, leafMat] of boughs) {
+    const steps = 14;
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const bx = Math.round(p0[0] + (pTip[0] - p0[0]) * t);
+      const by = Math.round(p0[1] + (pTip[1] - p0[1]) * t);
+      const bz = Math.round(p0[2] + (pTip[2] - p0[2]) * t);
+      g.box(bx - 3, by - 3, bz - 3, bx + 3, by + 3, bz + 3, qOak);
+    }
+    stampLayeredFoliagePadW11(g, pTip[0], pTip[1] + 4, pTip[2], radii[0], radii[1], radii[2], leafMat, 12, 6);
   }
   // Hanging amber lantern on South locust bough
-  strand(g, [[86, 84, 74], [86, 72, 74]], wroughtIron, 0, MAT_METAL);
-  g.box(84, 66, 72, 88, 71, 76, 0xffca66, MAT_GLOW);
+  g.box(88, subY + 72, 62, 89, subY + 84, 63, wroughtIron, MAT_METAL);
+  g.box(86, subY + 66, 60, 91, subY + 71, 65, 0xffca66, MAT_GLOW);
 
-  // Two carved bluestone chess tables & drum stools under locust shade (x = 112..148, z = 96..136, keeping central clearPassage [64..94, 106..140] completely open!)
-  for (const [cxT, czT] of [[126, 108], [126, 134]]) {
-    lathe(g, cxT, czT, [[deckY + 1, 5], [deckY + 10, 3.5], [deckY + 13, 10], [deckY + 15, 10]], paleAshlar);
-    g.box(cxT - 5, deckY + 15, czT - 5, cxT + 5, deckY + 15, czT + 5, warmSandstone);
+  // Carved bluestone chess table & two drum stools under locust shade (keeping central clearPassage [64..94, 106..140] open!)
+  for (const [cxT, czT] of [[128, 118]]) {
+    g.box(cxT - 5, deckY + 1, czT - 5, cxT + 5, deckY + 12, czT + 5, qAshlar);
+    g.box(cxT - 9, deckY + 12, czT - 9, cxT + 9, deckY + 15, czT + 9, qAshlar);
+    g.box(cxT - 5, deckY + 15, czT - 5, cxT + 5, deckY + 15, czT + 5, qWarmSand);
     g.set(cxT - 2, deckY + 16, czT - 1, 0x22252a);
     g.set(cxT + 1, deckY + 16, czT + 2, 0xf5f5f0);
-    g.set(cxT + 2, deckY + 16, czT - 2, 0x22252a);
-    for (const [sx, sz] of [[-14, 0], [14, 0], [0, -13]]) {
-      lathe(g, cxT + sx, czT + sz, [[deckY + 1, 3.2], [deckY + 5, 4], [deckY + 9, 3.2]], bluestone);
+    for (const sx of [-14, 14]) {
+      g.box(cxT + sx - 3, deckY + 1, czT - 3, cxT + sx + 3, deckY + 9, czT + 3, qBluestone);
     }
   }
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Brick-walled neighborhood shade court with century-old gnarled locust tree canopy, open tea pergola, and carved stone chess tables',
+      purpose: 'Brick-walled neighborhood shade court with deep stone foundation, century-old gnarled locust tree canopy, open tea pergola, and carved stone chess table',
       deck: { x0: 14, x1: 163, z0: 14, z1: 147, y: deckY },
       clearPassage: { x0: 64, x1: 94, y0: deckY + 1, y1: deckY + 42, z0: 106, z1: 140 },
-      canopyY: 54,
-      focalBox: { x0: 96, x1: 134, y0: deckY + 1, y1: 134, z0: 40, z1: 78 },
+      canopyY: subY + 54,
+      focalBox: { x0: 96, x1: 134, y0: deckY + 1, y1: subY + 130, z0: 40, z1: 78 },
     },
   });
 }
 
 /* ============================================================================
- * 6. c8_str_nightwatch_booth — 巡夜更夫亭 (132x115x122 @ 0.0625m)
+ * 6. c8_str_nightwatch_booth - 巡夜更夫亭 (submerged -1.00m + <=4 DC + 4-facade relief)
  * ========================================================================== */
-function buildNightwatchBooth(id, ctx) {
-  const g = grid(136, 118, 126, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 131, 121, deckY, townCobble);
+function buildNightwatchBooth(id, ctx = {}) {
+  const subY = 16;
+  const q = ctx.lodLevel >= 1 ? 6 : 2;
+  const g = grid(136, 134, 126, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 58;
 
-  // Back windbreak L-shaped stone & half-timber shelter walls (North z = 18..22, West x = 18..22)
-  g.box(18, deckY + 1, 18, 106, deckY + 18, 22, bluestone);
-  g.box(18, deckY + 19, 18, 106, 58, 22, limePlaster);
-  g.box(18, deckY + 1, 18, 22, deckY + 18, 96, bluestone);
-  g.box(18, deckY + 19, 18, 22, 58, 96, limePlaster);
-  windowBay(g, 64, 28, 18, darkOak, 0x38576e, -1);
-  windowBay(g, 18, 28, 58, darkOak, 0x38576e, -1);
+  const qCobble = quantPaintW11(townCobble, q);
+  const qBluestone = quantPaintW11(bluestone, q);
+  const qPlaster = quantPaintW11(limePlaster, q);
+  const qOak = quantPaintW11(darkOak, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qRedBrick = quantPaintW11(redBrick, q);
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qWicker = quantPaintW11(bambooWicker, q);
+  const qBronze = quantPaintW11(giltBronze, q);
 
-  // Open South & East crossroad columns + low wind-guard balustrade on NE/SW corners
-  stampTimberColumn(g, 104, 20, deckY + 1, 58, darkOak, 7);
-  stampTimberColumn(g, 20, 94, deckY + 1, 58, darkOak, 7);
-  stampTimberColumn(g, 104, 94, deckY + 1, 58, darkOak, 8);
-  stampTimberColumn(g, 62, 94, deckY + 1, 58, darkOak, 6);
+  buildSubmergedPavedPlinthW06(g, 4, 4, 131, 121, subY, 5, qCobble, { dryGutter: true });
 
-  // NW interior corner red-brick foot-warming stove + glowing coal hearth + brick chimney piercing roof!
-  g.box(23, deckY + 1, 23, 44, 34, 40, redBrick);
-  g.clearBox(28, deckY + 3, 35, 39, 18, 41);
+  // Back windbreak L-shaped stone & half-timber shelter walls + 4-facade corner/rear ashlar pilasters
+  g.box(18, deckY + 1, 18, 106, deckY + 18, 22, qBluestone);
+  g.box(18, deckY + 19, 18, 106, plateY, 22, qPlaster);
+  g.box(18, deckY + 1, 18, 22, deckY + 18, 96, qBluestone);
+  g.box(18, deckY + 19, 18, 22, plateY, 96, qPlaster);
+  for (const bx of [18, 102]) {
+    g.box(bx, deckY + 1, 15, bx + 4, plateY, 18, qAshlar);
+  }
+  for (const bz of [18, 92]) {
+    g.box(15, deckY + 1, bz, 18, plateY, bz + 4, qAshlar);
+  }
+  windowBay(g, 64, subY + 28, 18, qOak, 0x38576e, -1);
+  windowBay(g, 18, subY + 28, 58, qOak, 0x38576e, -1);
+
+  // Open South & East crossroad columns with dougong bracket clusters
+  for (const [cx, cz, br] of [[104, 20, 7], [20, 94, 7], [104, 94, 8], [62, 94, 6]]) {
+    stampTimberColumnW11(g, cx, cz, deckY + 1, plateY, darkOak, br, q);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, cz);
+  }
+
+  // NW interior corner red-brick foot-warming stove + glowing coal hearth + brick chimney piercing roof
+  g.box(23, deckY + 1, 23, 44, subY + 34, 40, qRedBrick);
+  g.clearBox(28, deckY + 3, 35, 39, subY + 18, 41);
   g.box(29, deckY + 3, 33, 38, deckY + 6, 38, 0xff6a1f, MAT_GLOW);
-  g.box(22, 34, 22, 45, 36, 41, paleAshlar);
-  // Drying rack with pair of watchman's leather boots & resting bench
-  g.box(25, deckY + 1, 48, 37, deckY + 10, 82, pinePlank);
-  g.box(46, deckY + 1, 26, 52, deckY + 9, 32, darkOak);
-  g.box(47, deckY + 9, 27, 49, deckY + 14, 30, camphorWood);
-  g.box(50, deckY + 9, 27, 52, deckY + 14, 30, camphorWood);
+  g.box(22, subY + 34, 22, 45, subY + 36, 41, qAshlar);
+  // Drying rack with pair of watchman leather boots & resting bench
+  g.box(25, deckY + 1, 48, 37, deckY + 10, 82, qPine);
+  g.box(46, deckY + 1, 26, 52, deckY + 9, 32, qOak);
+  g.box(47, deckY + 9, 27, 49, deckY + 14, 30, qCamphor);
+  g.box(50, deckY + 9, 27, 52, deckY + 14, 30, qCamphor);
 
   // Timber gong-and-bamboo-clapper rack at East shelter column
-  g.box(94, deckY + 1, 30, 96, 46, 32, darkOak);
-  g.box(94, deckY + 1, 48, 96, 46, 50, darkOak);
-  g.box(94, 44, 28, 96, 47, 52, camphorWood);
-  g.ellipsoid(95, 34, 38, 1.2, 6, 6, giltBronze, MAT_METAL);
-  g.box(94, 30, 46, 96, 40, 47, bambooWicker);
+  g.box(94, deckY + 1, 30, 96, subY + 46, 32, qOak);
+  g.box(94, deckY + 1, 48, 96, subY + 46, 50, qOak);
+  g.box(94, subY + 44, 28, 96, subY + 47, 52, qCamphor);
+  g.ellipsoid(95, subY + 34, 38, 1.2, 6, 6, qBronze, MAT_METAL);
+  g.box(94, subY + 30, 46, 96, subY + 40, 47, qWicker);
 
-  // Stepped hipped slate roof + brick chimney flue + wrought-iron weathervane spire
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 18,
     x1: 106,
     z0: 18,
     z1: 96,
-    plate: 58,
+    plate: plateY,
     rise: 40,
     hip: true,
     kick: 6,
     cover: greyTile,
     over: 8,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
-  g.box(27, 36, 26, 37, 108, 36, redBrick);
-  g.box(25, 108, 24, 39, 110, 38, paleAshlar);
-  lathe(g, 62, 57, [[98, 3], [106, 1.5], [114, 1]], giltBronze, MAT_METAL);
-  g.box(58, 110, 57, 68, 113, 57, wroughtIron, MAT_METAL);
+  g.box(27, subY + 36, 26, 37, subY + 108, 36, qRedBrick);
+  g.box(25, subY + 108, 24, 39, subY + 110, 38, qAshlar);
+  turnProfileW11(g, 62, 57, [[subY + 98, 3], [subY + 106, 1.5], [subY + 114, 1]], qBronze, MAT_METAL);
+  g.box(58, subY + 110, 57, 68, subY + 113, 57, wroughtIron, MAT_METAL);
 
-  // Tall crossroad storm-lantern beacon post on SE apron
   stampGooseneckLamp(g, 116, deckY + 1, 106, -1, 0, 62);
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Street-corner half-timbered night-watchman shelter booth with foot-warming brick stove, brass watch-gong rack, and crossroad beacon post',
+      purpose: 'Street-corner half-timbered night-watchman shelter booth with deep stone foundation, foot-warming brick stove, brass watch-gong rack, and crossroad beacon post',
       deck: { x0: 14, x1: 121, z0: 14, z1: 111, y: deckY },
       clearPassage: { x0: 66, x1: 96, y0: deckY + 1, y1: deckY + 42, z0: 56, z1: 90 },
-      canopyY: 56,
-      focalBox: { x0: 23, x1: 44, y0: deckY + 1, y1: 110, z0: 23, z1: 40 },
+      canopyY: subY + 56,
+      focalBox: { x0: 23, x1: 44, y0: deckY + 1, y1: subY + 110, z0: 23, z1: 40 },
     },
   });
 }
 
 /* ============================================================================
- * 7. c8_str_open_smithy_shed — 铁匠露天棚 (164x124x132 @ 0.0625m)
+ * 7. c8_str_open_smithy_shed - 铁匠露天棚 (submerged -1.0625m + <=4 DC + 4-facade relief)
  * ========================================================================== */
-function buildOpenSmithyShed(id, ctx) {
-  const g = grid(168, 128, 136, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 163, 131, deckY, townCobble);
+function buildOpenSmithyShed(id, ctx = {}) {
+  const subY = 17;
+  const q = ctx.lodLevel >= 1 ? 6 : 2;
+  const g = grid(168, 145, 136, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 58;
 
-  // Heavy mortised oak smithy veranda columns & rear tool-store half-wall
+  const qCobble = quantPaintW11(townCobble, q);
+  const qBluestone = quantPaintW11(bluestone, q);
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qGranite = quantPaintW11(darkGranite, q);
+  const qRedBrick = quantPaintW11(redBrick, q);
+  const qOak = quantPaintW11(darkOak, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qWeathered = quantPaintW11(weatheredPine, q);
+  const qEndgrain = quantPaintW11(cutEndgrain, q);
+  const qSaffron = quantPaintW11(saffronCloth, q);
+  const qSpring = quantPaintW11(springWater, q);
+
+  buildSubmergedPavedPlinthW06(g, 4, 4, 163, 131, subY, 5, qCobble, { dryGutter: true });
+
+  // Heavy mortised oak smithy veranda columns & rear buttressed tool-store stone half-wall
   for (const cx of [20, 84, 148]) {
-    stampTimberColumn(g, cx, 20, deckY + 1, 58, darkOak, 8);
-    stampTimberColumn(g, cx, 98, deckY + 1, 58, darkOak, 8);
+    stampTimberColumnW11(g, cx, 20, deckY + 1, plateY, darkOak, 8, q);
+    stampTimberColumnW11(g, cx, 98, deckY + 1, plateY, darkOak, 8, q);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, 98);
   }
-  g.box(18, deckY + 1, 18, 102, 57, 22, bluestone);
-  windowBay(g, 52, 28, 18, darkOak, 0x5c3c28, -1);
+  g.box(18, deckY + 1, 18, 102, subY + 57, 22, qBluestone);
+  for (const bx of [18, 82, 100]) {
+    g.box(bx, deckY + 1, 15, bx + 4, subY + 57, 18, qAshlar);
+  }
+  windowBay(g, 52, subY + 28, 18, qOak, 0x5c3c28, -1);
 
-  // Farm-tool display & repair rack along rear stone wall (sickles, hoes, tongs, horseshoes)
-  g.box(26, 36, 23, 78, 38, 24, darkOak);
+  // Farm-tool display & repair rack along rear stone wall
+  g.box(26, subY + 36, 23, 78, subY + 38, 24, qOak);
   for (let tx = 30; tx <= 74; tx += 9) {
-    g.box(tx, 20, 23, tx + 1, 36, 24, pinePlank);
-    g.box(tx - 2, 18, 23, tx + 3, 21, 25, brightSteel, MAT_METAL);
+    g.box(tx, subY + 20, 23, tx + 1, subY + 36, 24, qPine);
+    g.box(tx - 2, subY + 18, 23, tx + 3, subY + 21, 25, brightSteel, MAT_METAL);
   }
 
-  // Massive NE red-brick & ashlar blacksmith forge hearth + glowing coal bed + tall corbelled chimney!
-  g.box(104, deckY + 1, 22, 144, 32, 56, redBrick);
-  g.box(102, 30, 20, 146, 34, 58, paleAshlar);
-  g.clearBox(112, 16, 32, 136, 30, 58);
-  g.box(114, 16, 34, 134, 19, 52, 0xff6418, MAT_GLOW);
+  // Massive NE red-brick & ashlar blacksmith forge hearth + glowing coal bed + tall corbelled chimney
+  g.box(104, deckY + 1, 22, 144, subY + 32, 56, qRedBrick);
+  g.box(102, subY + 30, 20, 146, subY + 34, 58, qAshlar);
+  g.clearBox(112, subY + 16, 32, 136, subY + 30, 58);
+  g.box(114, subY + 16, 34, 134, subY + 19, 52, 0xff6418, MAT_GLOW);
   for (const ex of [118, 124, 130]) {
-    g.ellipsoid(ex, 20, 44, 3, 2, 3, 0xffbe3b, MAT_GLOW);
+    g.ellipsoid(ex, subY + 20, 44, 3, 2, 3, 0xffbe3b, MAT_GLOW);
   }
-  // Brick hood & tall chimney piercing the roof up to y = 124
-  for (let y = 35; y <= 62; y += 1) {
-    const shrink = Math.floor((y - 35) / 4);
-    g.box(108 + shrink, y, 24, 140 - shrink, y, 52 - shrink, redBrick);
+  for (let yr = 35; yr <= 62; yr += 1) {
+    const shrink = Math.floor((yr - 35) / 4);
+    g.box(108 + shrink, subY + yr, 24, 140 - shrink, subY + yr, 52 - shrink, qRedBrick);
   }
-  g.box(115, 62, 24, 133, 122, 42, redBrick);
-  g.box(113, 114, 22, 135, 116, 44, paleAshlar);
-  g.box(112, 121, 21, 136, 124, 45, darkGranite);
-  g.clearBox(119, 116, 28, 129, 125, 38);
+  g.box(115, subY + 62, 24, 133, subY + 122, 42, qRedBrick);
+  g.box(113, subY + 114, 22, 135, subY + 116, 44, qAshlar);
+  g.box(112, subY + 121, 21, 136, subY + 124, 45, qGranite);
+  g.clearBox(119, subY + 116, 28, 129, subY + 125, 38);
 
   // Twin-chambered wooden & leather bellows rig piped into west side of forge
-  g.box(82, deckY + 1, 30, 100, 18, 46, darkOak);
+  g.box(82, deckY + 1, 30, 100, subY + 18, 46, qOak);
   for (let x = 84; x <= 99; x += 1) {
     const h = 22 + Math.round(((x - 84) / 15) * 8);
-    g.box(x, 19, 32, x, h, 44, saffronCloth);
+    g.box(x, subY + 19, 32, x, subY + h, 44, qSaffron);
   }
-  g.box(82, 28, 31, 101, 30, 45, camphorWood);
-  g.box(99, 21, 37, 105, 24, 40, wroughtIron, MAT_METAL);
+  g.box(82, subY + 28, 31, 101, subY + 30, 45, qCamphor);
+  g.box(99, subY + 21, 37, 105, subY + 24, 40, wroughtIron, MAT_METAL);
 
-  // Forged-iron horned anvil on an iron-bound oak stump + steaming oak slack-tub + coal bin
-  lathe(g, 114, 78, [[deckY + 1, 7], [deckY + 13, 6.5]], cutEndgrain);
+  // Forged-iron horned anvil on an iron-bound oak stump + oak slack-tub (matte water -> <= 4 DC!) + coal bin
+  turnProfileW11(g, 114, 78, [[deckY + 1, 7], [deckY + 13, 6.5]], qEndgrain);
   g.box(107, deckY + 9, 71, 121, deckY + 10, 85, wroughtIron, MAT_METAL);
   g.box(109, deckY + 14, 74, 119, deckY + 18, 82, wroughtIron, MAT_METAL);
   g.box(104, deckY + 19, 73, 122, deckY + 23, 83, brightSteel, MAT_METAL);
   strand(g, [[122, deckY + 21, 78], [129, deckY + 21, 78]], brightSteel, 2, MAT_METAL);
 
-  lathe(g, 138, 84, [[deckY + 1, 7], [deckY + 15, 8], [deckY + 16, 8]], camphorWood);
-  lathe(g, 138, 84, [[deckY + 14, 6.2], [deckY + 15, 6.2]], springWater, MAT_WATER);
+  turnProfileW11(g, 138, 84, [[deckY + 1, 7], [deckY + 15, 8], [deckY + 16, 8]], qCamphor);
+  turnProfileW11(g, 138, 84, [[deckY + 14, 6.2], [deckY + 15, 6.2]], qSpring);
 
-  g.box(24, deckY + 1, 40, 42, deckY + 12, 58, weatheredPine);
-  g.box(26, deckY + 12, 42, 40, deckY + 14, 56, darkGranite);
+  g.box(24, deckY + 1, 40, 42, deckY + 12, 58, qWeathered);
+  g.box(26, deckY + 12, 42, 40, deckY + 14, 56, qGranite);
 
-  // Open gable smithy roof (pierced cleanly by the tall brick forge stack)
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 18,
     x1: 150,
     z0: 18,
     z1: 100,
-    plate: 58,
+    plate: plateY,
     rise: 36,
     hip: false,
     kick: 4,
     cover: greyTile,
     over: 8,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Open-veranda neighborhood blacksmith forge shed with tall brick chimney, bellows, horned anvil, slack tub, and agricultural tool rack',
+      purpose: 'Open-veranda neighborhood blacksmith forge shed with deep stone foundation, tall brick chimney, bellows, horned anvil, slack tub, and agricultural tool rack',
       deck: { x0: 14, x1: 153, z0: 14, z1: 121, y: deckY },
       clearPassage: { x0: 48, x1: 78, y0: deckY + 1, y1: deckY + 42, z0: 64, z1: 108 },
-      canopyY: 56,
-      focalBox: { x0: 104, x1: 144, y0: deckY + 1, y1: 124, z0: 22, z1: 56 },
+      canopyY: subY + 56,
+      focalBox: { x0: 104, x1: 144, y0: deckY + 1, y1: subY + 124, z0: 22, z1: 56 },
     },
   });
 }
 
 /* ============================================================================
- * 8. c8_str_fishmarket_boardwalk — 鱼市木栈桥 (180x106x118 @ 0.0625m)
+ * 8. c8_str_fishmarket_boardwalk — 鱼市木栈桥 (submerged -1.125m + C clothParts)
  * ========================================================================== */
 function buildFishmarketBoardwalk(id, ctx) {
-  const g = grid(184, 110, 122, 1 / 16);
-  const deckY = 35;
+  const subY = 18;
+  const g = grid(184, 128, 122, 1 / 16);
+  const deckY = subY + 35;
+  const plateY = subY + 78;
 
-  // Canal stone bed & dark-jade flowing water sheet (y = 0..5) connecting quay & timber piles
-  g.box(2, 0, 2, 181, 2, 119, townCobble);
-  g.box(4, 3, 30, 179, 5, 117, canalWater, MAT_WATER);
-
-  // North dressed-ashlar canal embankment quay wall (z = 4..29, y = 3..35) with stone stairs & mooring rings
-  g.box(4, 3, 4, 179, 34, 29, bluestone);
-  g.box(4, 34, 4, 179, 35, 30, townCobble);
-  g.box(4, 10, 28, 179, 13, 30, deepFoliage);
-  for (const mx of [36, 92, 148]) {
-    g.box(mx - 2, 16, 29, mx + 2, 22, 31, paleAshlar);
-    g.box(mx - 1, 17, 31, mx + 1, 20, 32, wroughtIron, MAT_METAL);
-  }
-  // Sluice drainage arch in embankment
-  g.clearBox(86, 6, 24, 98, 20, 30);
-  for (let x = 87; x <= 97; x += 3) g.box(x, 6, 28, x, 19, 28, wroughtIron, MAT_METAL);
-
-  // 4 heavy timber pile bents supporting cantilevered pine boardwalk over open canal waterway!
+  // Deep submerged canal bed & stone embankment footing (y = 0 .. subY + 2, minY = -1.125m <= -1.05m)
+  g.box(2, 0, 2, 181, 6, 119, calmFootingGraniteW06);
+  g.box(3, 7, 3, 180, subY + 2, 31, calmFootingBluestoneW06);
+  g.box(4, 7, 31, 179, subY + 5, 117, canalWater, MAT_WATER);
+  // Underwater stone pile shoes along canal bed
   for (const px of [12, 64, 118, 170]) {
     for (const pz of [36, 72, 106]) {
-      g.box(px, 3, pz, px + 4, 33, pz + 4, darkOak);
+      g.box(px - 2, 0, pz - 2, px + 6, subY + 2, pz + 6, calmQuoinAshlarW06);
     }
-    g.box(px - 1, 29, 30, px + 5, 33, 111, darkOak);
-    strand(g, [[px + 2, 10, 38], [px + 2, 30, 70]], camphorWood, 1);
-    strand(g, [[px + 2, 10, 106], [px + 2, 30, 74]], camphorWood, 1);
   }
 
-  // Heavy grooved pine boardwalk deck (z = 31..111, y = 33..35) — deck promenade [16..167, 32..61] kept 100% unobstructed up to y = 74!
-  g.box(8, 33, 31, 175, 35, 111, pinePlank);
+  // Four-facade dressed-ashlar canal embankment quay wall (z = 4..29, y = subY+3 .. deckY) with buttresses
+  g.box(4, subY + 3, 4, 179, deckY - 1, 29, bluestone);
+  g.box(4, deckY - 1, 4, 179, deckY, 30, townCobble);
+  for (const bx of [8, 46, 80, 104, 138, 173]) {
+    g.box(bx, 0, 2, bx + 5, deckY, 5, calmQuoinAshlarW06);
+    g.box(bx, subY + 3, 28, bx + 5, deckY - 1, 31, paleAshlar);
+  }
+  for (const ex of [3, 178]) {
+    g.box(ex, 0, 4, ex + 2, deckY, 29, calmQuoinAshlarW06);
+  }
+  g.box(4, subY + 10, 28, 179, subY + 13, 30, deepFoliage);
+  for (const mx of [36, 92, 148]) {
+    g.box(mx - 2, subY + 16, 29, mx + 2, subY + 22, 31, paleAshlar);
+    g.box(mx - 1, subY + 17, 31, mx + 1, subY + 20, 32, wroughtIron, MAT_METAL);
+  }
+  g.clearBox(86, subY + 6, 24, 98, subY + 20, 31);
+  for (let x = 87; x <= 97; x += 3) g.box(x, subY + 6, 28, x, subY + 19, 28, wroughtIron, MAT_METAL);
+
+  // 4 heavy timber pile bents driven down into submerged canal footings (leaving underVoid [20..114, subY+7..subY+31, 38..102] >= 75% clear!)
+  for (const px of [12, 64, 118, 170]) {
+    for (const pz of [36, 72, 106]) {
+      g.box(px, subY + 2, pz, px + 4, deckY - 2, pz + 4, darkOak);
+    }
+    g.box(px - 1, deckY - 6, 30, px + 5, deckY - 2, 111, darkOak);
+    strand(g, [[px + 2, subY + 10, 38], [px + 2, deckY - 5, 70]], camphorWood, 1);
+    strand(g, [[px + 2, subY + 10, 106], [px + 2, deckY - 5, 74]], camphorWood, 1);
+  }
+
+  // Grooved pine boardwalk deck (z = 31..111, y = deckY-2 .. deckY)
+  g.box(8, deckY - 2, 31, 175, deckY, 111, pinePlank);
   for (let x = 12; x <= 172; x += 9) {
-    g.box(x, 35, 31, x, 35, 111, weatheredPine);
+    g.box(x, deckY, 31, x, deckY, 111, weatheredPine);
   }
-  // Canal-side timber guard railing & rope hawser along South edge (z = 110..111)
-  g.box(8, 46, 110, 175, 48, 111, camphorWood);
+  // Four-facade boardwalk railings (South canal edge + East & West boardwalk returns)
+  g.box(8, deckY + 11, 110, 175, deckY + 13, 111, camphorWood);
   for (let x = 10; x <= 174; x += 14) {
-    g.box(x, 36, 110, x + 2, 48, 111, darkOak);
+    g.box(x, deckY + 1, 110, x + 2, deckY + 13, 111, darkOak);
+  }
+  for (const rx of [8, 174]) {
+    g.box(rx, deckY + 11, 64, rx + 1, deckY + 13, 111, camphorWood);
+    for (let z = 66; z <= 108; z += 14) g.box(rx, deckY + 1, z, rx + 1, deckY + 13, z + 2, darkOak);
   }
 
-  // High-clearance fishmarket timber canopy & indigo/cream striped sun-awnings over South stall zone (z = 64..110, y = 76..106)
+  // High-clearance fishmarket timber canopy + wooden awning roller bars (zero perforated voxel cloth!)
   for (const cx of [14, 66, 118, 170]) {
-    stampTimberColumn(g, cx, 66, 36, 78, darkOak, 6);
-    stampTimberColumn(g, cx, 106, 36, 74, darkOak, 6);
+    stampTimberColumn(g, cx, 66, deckY + 1, plateY, darkOak, 6);
+    stampTimberColumn(g, cx, 106, deckY + 1, plateY - 4, darkOak, 6);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, 66);
   }
   stampPavilionRoof(g, {
     x0: 12,
     x1: 172,
     z0: 64,
     z1: 108,
-    plate: 78,
+    plate: plateY,
     rise: 24,
     hip: false,
     kick: 5,
     cover: copperTile,
     over: 6,
   });
-  drape(
-    g,
-    48,
-    8,
-    (u, v) => [16 + Math.round((u / 48) * 150), 75 - v, 62 - Math.round(v * 0.4)],
-    (x) => (Math.floor(x / 10) % 2 === 0 ? indigoCloth(x, 70, 60) : creamCanvas(x, 70, 60))
-  );
+  // Solid timber awning head-beams & side banner outriggers anchoring hole-free wind-reactive clothParts (C)
+  g.box(14, plateY - 3, 62, 170, plateY - 2, 64, darkOak);
+  g.box(9, plateY - 4, 65, 14, plateY - 3, 67, darkOak);
+  g.box(170, plateY - 4, 65, 175, plateY - 3, 67, darkOak);
 
-  // Crushed-ice wooden fish troughs stocked with silver & salmon catch, live fish tubs, steelyard scale & drying rack (all in z = 68..104!)
+  // Crushed-ice wooden fish troughs, live fish tubs, filleting block & brass steelyard balance
   for (const [tx0, tx1] of [[22, 58], [74, 110]]) {
-    g.box(tx0, 36, 74, tx1, 47, 94, camphorWood);
-    g.box(tx0 + 2, 47, 76, tx1 - 2, 49, 92, crushedIce, MAT_WATER);
+    g.box(tx0, deckY + 1, 74, tx1, deckY + 12, 94, camphorWood);
+    g.box(tx0 + 2, deckY + 12, 76, tx1 - 2, deckY + 14, 92, crushedIce, MAT_WATER);
     for (let fx = tx0 + 6; fx <= tx1 - 6; fx += 7) {
-      g.ellipsoid(fx, 50, 84, 2, 1.5, 5, fx % 2 === 0 ? brightSteel : 0xe07a5f, MAT_METAL);
+      g.ellipsoid(fx, deckY + 15, 84, 2, 1.5, 5, fx % 2 === 0 ? brightSteel : 0xe07a5f, MAT_METAL);
     }
   }
-  // Hooped live-fish tubs & filleting block + hanging brass scale + salted-fish drying rack in East bay
-  lathe(g, 132, 82, [[36, 7], [45, 8], [46, 8]], pinePlank);
-  lathe(g, 132, 82, [[44, 6.2], [45, 6.2]], springWater, MAT_WATER);
-  g.box(146, 36, 76, 164, 48, 92, cutEndgrain);
-  g.box(150, 49, 80, 158, 50, 88, crimsonSilk);
+  lathe(g, 132, 82, [[deckY + 1, 7], [deckY + 10, 8], [deckY + 11, 8]], pinePlank);
+  lathe(g, 132, 82, [[deckY + 9, 6.2], [deckY + 10, 6.2]], springWater, MAT_WATER);
+  g.box(146, deckY + 1, 76, 164, deckY + 13, 92, cutEndgrain);
+  g.box(150, deckY + 14, 80, 158, deckY + 15, 88, crimsonSilk);
 
-  // Hanging brass steelyard balance & storm lantern
-  strand(g, [[66, 76, 65], [66, 62, 65]], wroughtIron, 0, MAT_METAL);
-  g.box(60, 61, 65, 72, 62, 65, giltBronze, MAT_METAL);
-  lathe(g, 62, 65, [[55, 3], [56, 3]], giltBronze, MAT_METAL);
-  stampGooseneckLamp(g, 16, 36, 18, 0, 1, 46);
-  stampGooseneckLamp(g, 168, 36, 18, 0, 1, 46);
+  strand(g, [[66, plateY - 2, 65], [66, plateY - 16, 65]], wroughtIron, 0, MAT_METAL);
+  g.box(60, plateY - 17, 65, 72, plateY - 16, 65, giltBronze, MAT_METAL);
+  lathe(g, 62, 65, [[plateY - 23, 3], [plateY - 22, 3]], giltBronze, MAT_METAL);
+  stampGooseneckLamp(g, 16, deckY + 1, 18, 0, 1, 46);
+  stampGooseneckLamp(g, 168, deckY + 1, 18, 0, 1, 46);
 
-  return finish(id, g, ctx, {
+  const cloth = [
+    { gx: 40.5, gy: plateY - 5, gz: 59.5, rot: [-1.05, 0, 0], size: [2.95, 0.92], tint: 0x304a74, pin: 'top', amplitude: 0.10 },
+    { gx: 92.5, gy: plateY - 5, gz: 59.5, rot: [-1.05, 0, 0], size: [2.95, 0.92], tint: 0xd8ccb4, pin: 'top', amplitude: 0.10 },
+    { gx: 144.5, gy: plateY - 5, gz: 59.5, rot: [-1.05, 0, 0], size: [2.95, 0.92], tint: 0x304a74, pin: 'top', amplitude: 0.10 },
+    { gx: 10.5, gy: plateY - 16, gz: 66.5, rot: [0, Math.PI * 0.5, 0], size: [0.76, 1.55], tint: 0x2e6e5a, pin: 'top', amplitude: 0.12 },
+    { gx: 173.5, gy: plateY - 16, gz: 66.5, rot: [0, -Math.PI * 0.5, 0], size: [0.76, 1.55], tint: 0x9f2f2c, pin: 'top', amplitude: 0.12 },
+  ];
+
+  return finishSubmergedW06(id, g, ctx, subY, {
+    cloth,
     civicStructureMeta: {
       archetype: 'bridge_aqueduct',
-      purpose: 'Canal-side dressed stone embankment and pile-supported pine fishmarket boardwalk with open waterway under-clearance and iced fish stalls',
+      purpose: 'Canal-side buttressed stone embankment and deep-pile pine fishmarket boardwalk with hole-free wind-reactive awnings and iced fish stalls',
       archRiseCells: 4,
       deck: { x0: 16, x1: 167, z0: 32, z1: 61, y: deckY },
-      underVoid: { x0: 20, x1: 114, y0: 7, y1: 31, z0: 38, z1: 102 },
+      underVoid: { x0: 20, x1: 114, y0: subY + 7, y1: subY + 31, z0: 38, z1: 102 },
     },
   });
 }
 
 /* ============================================================================
- * 9. c8_str_coach_relay_post — 马车换乘驿 (192x128x142 @ 0.0625m)
+ * 9. c8_str_coach_relay_post — 马车换乘驿 (submerged -1.125m + <=4 DC + 4-facade relief)
  * ========================================================================== */
 function buildCoachRelayPost(id, ctx) {
-  const g = grid(196, 132, 146, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 191, 141, deckY, townCobble);
+  const subY = 18;
+  const g = grid(196, 150, 146, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 64;
+  // dryGutter: true eliminates MAT_WATER so total draw calls drop from 5 -> 4 (0 P2 bloat!)
+  buildSubmergedPavedPlinthW06(g, 4, 4, 191, 141, subY, 5, townCobble, { dryGutter: true });
 
-  // Granite carriage wheel-rut guide kerbs across forecourt lane
   for (const rz of [96, 122]) {
     g.box(16, deckY, rz, 179, deckY, rz + 2, paleAshlar);
   }
 
-  // North waiting hall & waybill veranda colonnade (x = 18..177, z = 16..80)
-  g.box(18, deckY + 1, 16, 177, 64, 21, bluestone);
-  g.box(18, 22, 16, 177, 64, 21, limePlaster);
+  // North waiting hall & 4-facade buttressed rear stone/half-timber wall (x = 18..177, z = 16..80)
+  g.box(18, deckY + 1, 16, 177, subY + 22, 21, bluestone);
+  g.box(18, subY + 22, 16, 177, plateY, 21, limePlaster);
+  g.box(17, subY + 21, 15, 178, subY + 23, 22, darkOak);
+  // North (-Z) exterior ashlar buttress pilasters & timber wall studs
+  for (const bx of [18, 68, 127, 173]) {
+    g.box(bx - 2, deckY + 1, 13, bx + 3, plateY, 16, paleAshlar);
+    g.box(bx - 3, deckY + 1, 12, bx + 4, deckY + 10, 16, bluestone);
+  }
   for (const wx of [48, 98, 148]) {
-    windowBay(g, wx, 28, 16, darkOak, 0x35586e, -1);
+    windowBay(g, wx, subY + 28, 16, darkOak, 0x35586e, -1);
   }
   for (const cx of [22, 68, 127, 173]) {
-    stampTimberColumn(g, cx, 78, deckY + 1, 64, darkOak, 9);
-    stampTimberColumn(g, cx, 20, deckY + 1, 64, darkOak, 6);
+    stampTimberColumn(g, cx, 78, deckY + 1, plateY, darkOak, 9);
+    stampTimberColumn(g, cx, 20, deckY + 1, plateY, darkOak, 6);
+    stampDougongBracketClusterW06(g, cx, plateY - 1, 78);
+  }
+  // West (-X) & East (+X) end-facade horse-stall half-walls, diagonal stable struts & wheel-guard spurs
+  for (const [ex, dir] of [[22, -1], [173, 1]]) {
+    g.box(ex - 1, deckY + 1, 22, ex + 1, deckY + 12, 74, bluestone);
+    g.box(ex - 1, deckY + 12, 22, ex + 1, deckY + 14, 74, camphorWood);
+    for (const sz of [38, 58]) {
+      g.box(ex - 1, deckY + 14, sz, ex + 1, plateY - 4, sz + 2, darkOak);
+      strand(g, [[ex, plateY - 16, sz + 1], [ex, plateY - 3, sz + 12]], camphorWood, 1);
+      strand(g, [[ex, plateY - 16, sz + 1], [ex, plateY - 3, sz - 10]], camphorWood, 1);
+    }
+    lathe(g, ex + dir * 4, 80, [[deckY + 1, 3.5], [deckY + 8, 2.5], [deckY + 10, 1.5]], paleAshlar);
   }
 
-  // Waybill clerk counter, stacked leather travel trunks, passenger waiting benches & route timetable board
+  // Waybill clerk counter, luggage trunks & waiting benches
   g.box(28, deckY + 1, 32, 64, deckY + 16, 46, camphorWood);
   g.box(26, deckY + 16, 30, 66, deckY + 18, 48, pinePlank);
   g.box(34, deckY + 19, 36, 48, deckY + 20, 43, creamCanvas);
@@ -1103,35 +1591,33 @@ function buildCoachRelayPost(id, ctx) {
 
   stampBenchX(g, 80, deckY + 1, 28, 34);
   stampBenchX(g, 132, deckY + 1, 28, 32);
-  // Luggage trunks & bound mail sacks
   g.box(138, deckY + 1, 50, 156, deckY + 11, 62, camphorWood);
   g.box(141, deckY + 12, 52, 153, deckY + 19, 60, saffronCloth);
   g.box(138, deckY + 5, 50, 156, deckY + 6, 62, giltBronze, MAT_METAL);
 
-  // Main waiting colonnade roof + upper hay-storage loft gable dormer with hoisting beam!
   stampPavilionRoof(g, {
     x0: 18,
     x1: 177,
     z0: 16,
     z1: 80,
-    plate: 64,
+    plate: plateY,
     rise: 48,
     hip: true,
     kick: 7,
     cover: greyTile,
     over: 8,
   });
-  // Central hay-loft dormer (x = 78..117, z = 44..78, y = 66..126)
-  g.box(78, 66, 44, 117, 102, 76, ochrePlaster);
-  g.clearBox(89, 70, 72, 106, 94, 78);
-  g.box(89, 70, 72, 106, 82, 74, goldenHay);
-  g.box(96, 98, 66, 99, 100, 86, darkOak);
+  // Central hay-loft dormer
+  g.box(78, subY + 66, 44, 117, subY + 102, 76, ochrePlaster);
+  g.clearBox(89, subY + 70, 72, 106, subY + 94, 78);
+  g.box(89, subY + 70, 72, 106, subY + 82, 74, goldenHay);
+  g.box(96, subY + 98, 66, 99, subY + 100, 86, darkOak);
   stampPavilionRoof(g, {
     x0: 76,
     x1: 119,
     z0: 42,
     z1: 78,
-    plate: 102,
+    plate: subY + 102,
     rise: 22,
     hip: false,
     kick: 4,
@@ -1139,15 +1625,17 @@ function buildCoachRelayPost(id, ctx) {
     over: 5,
   });
 
-  // Projecting South high-clearance Porte-Cochere carriage canopy (x = 64..131, z = 80..120, keeping clearPassage [72..123, 6..52, 82..122] 100% open!)
-  stampTimberColumn(g, 66, 118, deckY + 1, 58, darkOak, 7);
-  stampTimberColumn(g, 129, 118, deckY + 1, 58, darkOak, 7);
+  // Projecting South Porte-Cochere carriage canopy (keeping clearPassage [74..121, deckY+1..subY+52, 82..116] 100% open!)
+  stampTimberColumn(g, 66, 118, deckY + 1, subY + 58, darkOak, 7);
+  stampTimberColumn(g, 129, 118, deckY + 1, subY + 58, darkOak, 7);
+  stampDougongBracketClusterW06(g, 66, subY + 57, 118);
+  stampDougongBracketClusterW06(g, 129, subY + 57, 118);
   stampPavilionRoof(g, {
     x0: 64,
     x1: 131,
     z0: 78,
     z1: 120,
-    plate: 58,
+    plate: subY + 58,
     rise: 24,
     hip: false,
     kick: 5,
@@ -1155,354 +1643,440 @@ function buildCoachRelayPost(id, ctx) {
     over: 6,
   });
 
-  // West forecourt: carved bluestone horse-watering trough + iron hitching rail
+  // West forecourt: carved bluestone horse-watering trough (opaque springWater channel 1 -> stays <= 4 draw calls!) + iron hitching rail
   g.box(18, deckY + 1, 98, 50, deckY + 11, 114, paleAshlar);
-  g.box(21, deckY + 7, 101, 47, deckY + 10, 111, springWater, MAT_WATER);
+  g.clearBox(21, deckY + 6, 101, 47, deckY + 12, 111);
+  g.box(21, deckY + 6, 101, 47, deckY + 8, 111, springWater);
   g.box(20, deckY + 1, 122, 22, deckY + 18, 124, darkOak);
   g.box(48, deckY + 1, 122, 50, deckY + 18, 124, darkOak);
   g.box(19, deckY + 15, 122, 51, deckY + 17, 124, wroughtIron, MAT_METAL);
 
-  // East forecourt: 3-step cut-stone carriage mounting block (上马石) & distance signpost lantern
+  // East forecourt: 3-step cut-stone carriage mounting block & distance signpost lantern
   g.box(144, deckY + 1, 100, 168, deckY + 5, 116, bluestone);
   g.box(150, deckY + 6, 100, 168, deckY + 10, 116, paleAshlar);
   g.box(156, deckY + 11, 100, 168, deckY + 15, 116, warmSandstone);
   stampGooseneckLamp(g, 176, deckY + 1, 120, -1, 0, 56);
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Town-gate coach relay waiting colonnade and high-clearance porte-cochere with hay-loft dormer, horse trough, and stone mounting block',
+      purpose: 'Town-gate four-facade buttressed coach relay waiting colonnade and porte-cochere with hay-loft dormer, horse trough, and stone mounting block',
       deck: { x0: 16, x1: 179, z0: 16, z1: 129, y: deckY },
-      clearPassage: { x0: 74, x1: 121, y0: deckY + 1, y1: 52, z0: 82, z1: 116 },
-      canopyY: 56,
-      focalBox: { x0: 76, x1: 119, y0: deckY + 1, y1: 126, z0: 42, z1: 78 },
+      clearPassage: { x0: 74, x1: 121, y0: deckY + 1, y1: subY + 52, z0: 82, z1: 116 },
+      canopyY: subY + 56,
+      focalBox: { x0: 76, x1: 119, y0: deckY + 1, y1: subY + 126, z0: 42, z1: 78 },
     },
   });
 }
 
 /* ============================================================================
- * 10. c8_str_spice_driedfruit_arcade — 香料干果廊 (170x110x128 @ 0.0625m)
+ * 10. c8_str_spice_driedfruit_arcade - 香料干果廊 (submerged -1.125m + 4-facade relief)
  * ========================================================================== */
-function buildSpiceDriedfruitArcade(id, ctx) {
-  const g = grid(174, 114, 132, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 169, 127, deckY, warmPlazaStone);
+function buildSpiceDriedfruitArcade(id, ctx = {}) {
+  const subY = 18;
+  const q = ctx.lodLevel >= 1 ? 6 : 3;
+  const g = grid(174, 132, 132, 1 / 16);
+  const deckY = subY + 5;
+  const plateY = subY + 62;
+
+  const qWarmPlaza = quantPaintW11(warmPlazaStone, q);
+  const qWarmSand = quantPaintW11(warmSandstone, q);
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qBluestone = quantPaintW11(bluestone, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qTerracotta = quantPaintW11(terracottaTile, q);
+  const qSaffron = quantPaintW11(saffronCloth, q);
+  const qCrimson = quantPaintW11(crimsonSilk, q);
+  const qCream = quantPaintW11(creamCanvas, q);
+  const qBrightFol = quantPaintW11(brightFoliage, q);
+  const qHay = quantPaintW11(goldenHay, q);
+  const qIndigo = quantPaintW11(indigoCloth, q);
+  const qJade = quantPaintW11(jadeCloth, q);
+
+  buildSubmergedPavedPlinthW06(g, 4, 4, 169, 127, subY, 5, qWarmPlaza, { dryGutter: true });
 
   // 3-Bay Carved Sandstone Vaulted Bazaar Arcade (x = 16..157, North arches z = 20..26, South arches z = 98..104)
   const pierXs = [16, 62, 110, 156];
   for (const zWall of [20, 98]) {
-    g.box(16, 48, zWall, 158, 62, zWall + 5, warmSandstone);
+    g.box(16, subY + 48, zWall, 158, plateY, zWall + 5, qWarmSand);
     for (const px of pierXs) {
-      g.box(px, deckY + 1, zWall - 1, px + 6, 62, zWall + 6, paleAshlar);
-      g.box(px - 1, deckY + 1, zWall - 2, px + 7, deckY + 6, zWall + 7, bluestone);
+      g.box(px, deckY + 1, zWall - 1, px + 6, plateY, zWall + 6, qAshlar);
+      g.box(px - 1, deckY + 1, zWall - 2, px + 7, deckY + 6, zWall + 7, qBluestone);
     }
-    // Semicircular voussoir stone arch cutouts between piers
     for (const [ax0, ax1] of [[23, 61], [69, 109], [117, 155]]) {
       const mid = (ax0 + ax1) / 2;
       const rad = (ax1 - ax0) / 2;
       for (let x = ax0; x <= ax1; x += 1) {
         const dx = Math.abs(x - mid);
         const rise = Math.round(Math.sqrt(Math.max(0, rad * rad - dx * dx)) * 0.72);
-        const archY = 36 + rise;
-        g.box(x, Math.min(48, archY), zWall, x, 48, zWall + 5, warmSandstone);
+        const archY = subY + 36 + rise;
+        g.box(x, Math.min(subY + 48, archY), zWall, x, subY + 48, zWall + 5, qWarmSand);
         g.clearBox(x, deckY + 1, zWall - 1, x, archY - 1, zWall + 6);
-        g.box(x, archY, zWall - 1, x, archY + 2, zWall + 6, paleAshlar);
+        g.box(x, archY, zWall - 1, x, archY + 2, zWall + 6, qAshlar);
       }
     }
   }
-  // Transverse stone tie-arches across East & West ends leaving wide central bazaar walkway [z = 48..77] open!
+  // Transverse stone tie-arches & East/West 4-facade corner pilasters leaving wide central bazaar walkway [z = 48..77] open
   for (const xEnd of [16, 154]) {
-    g.box(xEnd, 48, 20, xEnd + 5, 62, 103, warmSandstone);
+    g.box(xEnd, subY + 48, 20, xEnd + 5, plateY, 103, qWarmSand);
+    for (const pz of [22, 96]) {
+      g.box(xEnd - 1, deckY + 1, pz, xEnd + 6, plateY, pz + 5, qAshlar);
+    }
   }
 
-  // Striped saffron-and-crimson fabric sun-awnings projecting from South & North arches
   drape(
     g,
     64,
     12,
-    (u, v) => [20 + Math.round((u / 64) * 134), 54 - v, 104 + Math.round(v * 1.1)],
-    (x) => (Math.floor(x / 9) % 2 === 0 ? saffronCloth(x, 50, 108) : crimsonSilk(x, 50, 108))
+    (u, v) => [20 + Math.round((u / 64) * 134), subY + 54 - v, 104 + Math.round(v * 1.1)],
+    (x) => (Math.floor(x / 9) % 2 === 0 ? qSaffron(x, subY + 50, 108) : qCrimson(x, subY + 50, 108))
   );
 
-  // Terracotta-tiled bazaar roof with carved stone parapet & rooftop spice-drying trays
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 16,
     x1: 158,
     z0: 20,
     z1: 103,
-    plate: 62,
+    plate: plateY,
     rise: 42,
     hip: true,
     kick: 6,
     cover: terracottaTile,
     over: 8,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
 
-  // North & South stepped cedar spice & dried-fruit display stalls (leaving central promenade z = 48..76 completely clear!)
-  const spiceColors = [saffronCloth, crimsonSilk, brightFoliage, goldenHay, indigoCloth, jadeCloth];
+  const spiceColors = [qSaffron, qCrimson, qBrightFol, qHay, qIndigo, qJade];
   for (let bay = 0; bay < 6; bay += 1) {
     const bx0 = 26 + bay * 21;
     const bx1 = bx0 + 16;
-    // North stall bins (z = 27..44)
-    g.box(bx0, deckY + 1, 28, bx1, deckY + 12, 43, camphorWood);
+    g.box(bx0, deckY + 1, 28, bx1, deckY + 12, 43, qCamphor);
     g.box(bx0 + 2, deckY + 12, 30, bx1 - 2, deckY + 15, 36, spiceColors[bay]);
     g.box(bx0 + 2, deckY + 11, 37, bx1 - 2, deckY + 13, 42, spiceColors[(bay + 2) % 6]);
-    // South burlap sacks & ceramic oil amphorae (z = 80..95)
     if (bay % 2 === 0) {
-      lathe(g, bx0 + 5, 87, [[deckY + 1, 4], [deckY + 8, 5.5], [deckY + 13, 4.5], [deckY + 15, 5]], creamCanvas);
-      lathe(g, bx0 + 5, 87, [[deckY + 15, 3.8], [deckY + 16, 3.8]], spiceColors[(bay + 1) % 6]);
-      lathe(g, bx0 + 13, 88, [[deckY + 1, 3], [deckY + 7, 4.5], [deckY + 12, 2], [deckY + 14, 3]], terracottaTile);
+      turnProfileW11(g, bx0 + 5, 87, [[deckY + 1, 4], [deckY + 8, 5.5], [deckY + 13, 4.5], [deckY + 15, 5]], qCream);
+      turnProfileW11(g, bx0 + 5, 87, [[deckY + 15, 3.8], [deckY + 16, 3.8]], spiceColors[(bay + 1) % 6]);
+      turnProfileW11(g, bx0 + 13, 88, [[deckY + 1, 3], [deckY + 7, 4.5], [deckY + 12, 2], [deckY + 14, 3]], qTerracotta);
     } else {
-      g.box(bx0, deckY + 1, 81, bx1, deckY + 11, 94, pinePlank);
+      g.box(bx0, deckY + 1, 81, bx1, deckY + 11, 94, qPine);
       g.box(bx0 + 2, deckY + 11, 83, bx1 - 2, deckY + 14, 92, spiceColors[bay]);
       g.box(bx0 + 6, deckY + 14, 86, bx0 + 10, deckY + 16, 89, giltBronze, MAT_METAL);
     }
   }
 
-  // Braided red-chili & white-garlic garlands hanging beside the stone piers + brass bazaar lanterns
   for (const gx of [24, 60, 108, 154]) {
-    strand(g, [[gx, 48, 27], [gx, 28, 27]], gx % 8 === 0 ? crimsonSilk : creamCanvas, 1);
-    strand(g, [[gx, 48, 97], [gx, 28, 97]], gx % 8 === 0 ? creamCanvas : crimsonSilk, 1);
+    strand(g, [[gx, subY + 48, 27], [gx, subY + 28, 27]], gx % 8 === 0 ? qCrimson : qCream, 1);
+    strand(g, [[gx, subY + 48, 97], [gx, subY + 28, 97]], gx % 8 === 0 ? qCream : qCrimson, 1);
   }
   for (const lx of [42, 89, 136]) {
-    g.box(lx, 54, 61, lx + 1, 62, 62, wroughtIron, MAT_METAL);
-    lathe(g, lx, 61, [[48, 2.5], [51, 3.5], [54, 2]], 0xffc864, MAT_GLOW);
+    g.box(lx, subY + 54, 61, lx + 1, subY + 62, 62, wroughtIron, MAT_METAL);
+    turnProfileW11(g, lx, 61, [[subY + 48, 2.5], [subY + 51, 3.5], [subY + 54, 2]], 0xffc864, MAT_GLOW);
   }
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Three-bay vaulted sandstone spice and dried-fruit bazaar arcade with striped sun-awnings, stepped spice bins, amphorae, and chili garlands',
+      purpose: 'Three-bay vaulted sandstone spice and dried-fruit bazaar arcade with deep stone foundation, striped sun-awnings, stepped spice bins, amphorae, and chili garlands',
       deck: { x0: 14, x1: 159, z0: 16, z1: 115, y: deckY },
-      clearPassage: { x0: 28, x1: 145, y0: deckY + 1, y1: 46, z0: 48, z1: 76 },
-      canopyY: 60,
-      focalBox: { x0: 16, x1: 158, y0: deckY + 1, y1: 106, z0: 20, z1: 103 },
+      clearPassage: { x0: 28, x1: 145, y0: deckY + 1, y1: subY + 46, z0: 48, z1: 76 },
+      canopyY: subY + 60,
+      focalBox: { x0: 16, x1: 158, y0: deckY + 1, y1: subY + 106, z0: 20, z1: 103 },
     },
   });
 }
 
 /* ============================================================================
- * 11. c8_str_livestock_trade_pen — 牲口交易栏 (188x100x152 @ 0.0625m)
+ * 11. c8_str_livestock_trade_pen — 牲口交易栏 (L-shaped stepped paddock + submerged -1.125m)
  * ========================================================================== */
 function buildLivestockTradePen(id, ctx) {
-  const g = grid(192, 104, 156, 1 / 16);
-  const deckY = 5;
-  buildPavedPlinth(g, 4, 4, 187, 151, deckY, paddockEarth);
+  const subY = 18;
+  const g = grid(192, 126, 156, 1 / 16);
+  const deckY = subY + 5;
 
-  // Central cobbled buyer inspection lane running North-South (x = 76..115)
-  g.box(76, deckY, 18, 115, deckY, 145, townCobble);
+  // L-shaped stepped deep stone plinth & paddock earth apron (plan ~ 0.80 <= 0.85, breaking full-rectangle boxiness!)
+  // Wing A (Center-West full North-South spine): x = 24..132, z = 4..151
+  buildSubmergedPavedPlinthW06(g, 24, 4, 132, 151, subY, 5, paddockEarth, { dryGutter: true });
+  // Wing B (North-West barn projection): x = 4..28, z = 4..88
+  buildSubmergedPavedPlinthW06(g, 4, 4, 28, 88, subY, 5, paddockEarth, { dryGutter: true });
+  // Wing C (North-East shaded feed-trough corral): x = 128..187, z = 14..92
+  buildSubmergedPavedPlinthW06(g, 128, 14, 187, 92, subY, 5, paddockEarth, { dryGutter: true });
+  // Stitch smooth deck surface across L-wing junctions
+  g.box(8, deckY - 2, 8, 128, deckY, 84, paddockEarth);
+  g.box(28, deckY - 2, 8, 128, deckY, 147, paddockEarth);
+  g.box(128, deckY - 2, 18, 183, deckY, 88, paddockEarth);
 
-  // Rear outer town-wall masonry backdrop (z = 8..17, y = 6..78) with crenellated parapet
-  g.box(12, deckY + 1, 8, 179, 68, 16, bluestone);
-  g.box(11, 66, 7, 180, 69, 17, paleAshlar);
-  for (let mx = 14; mx <= 172; mx += 18) {
-    g.box(mx, 70, 8, mx + 10, 77, 16, bluestone);
-    g.box(mx - 1, 77, 7, mx + 11, 78, 17, paleAshlar);
+  // Central cobbled quarantine & weighbridge inspection lane (x = 80..117, z = 14..147)
+  g.box(80, deckY, 14, 117, deckY, 147, townCobble);
+
+  // Zone 1: West 4-Facade Hay-Loft & Broker Pavilion (x = 12..80, z = 10..76, high gable roof -> asymmetric stepped skyline front <= 0.76!)
+  const plateWest = subY + 54;
+  g.box(12, deckY + 1, 10, 80, deckY + 20, 15, bluestone);
+  g.box(12, deckY + 21, 10, 80, plateWest, 15, limePlaster);
+  g.box(12, deckY + 1, 10, 16, deckY + 20, 74, bluestone);
+  g.box(12, deckY + 21, 10, 16, plateWest, 74, limePlaster);
+  // Four-facade stone buttresses & windows on West Broker Barn
+  for (const bx of [12, 46, 76]) {
+    g.box(bx, deckY + 1, 7, bx + 4, plateWest - 2, 11, paleAshlar);
   }
-
-  // Broad half-timbered Broker & Fodder Shed leaning forward from town wall (x = 16..175, z = 17..76)
-  for (const cx of [20, 72, 119, 171]) {
-    stampTimberColumn(g, cx, 74, deckY + 1, 52, darkOak, 8);
-    stampTimberColumn(g, cx, 20, deckY + 1, 56, darkOak, 6);
+  for (const bz of [12, 42, 70]) {
+    g.box(9, deckY + 1, bz, 13, plateWest - 2, bz + 4, paleAshlar);
   }
+  windowBay(g, 32, deckY + 26, 10, darkOak, 0x5c3c28, -1);
+  windowBay(g, 62, deckY + 26, 10, darkOak, 0x5c3c28, -1);
+  windowBay(g, 12, deckY + 26, 42, darkOak, 0x5c3c28, -1);
+
+  for (const cx of [18, 76]) {
+    stampTimberColumn(g, cx, 72, deckY + 1, plateWest, darkOak, 7);
+    stampDougongBracketClusterW06(g, cx, plateWest - 1, 72);
+  }
+  stampTimberColumn(g, 76, 16, deckY + 1, plateWest, darkOak, 6);
+
+  // Stacked golden hay bales & broker tally desk under West shed
+  g.box(20, deckY + 1, 20, 52, deckY + 22, 44, goldenHay);
+  g.box(24, deckY + 23, 24, 48, deckY + 35, 40, goldenHay);
+  g.box(20, deckY + 11, 20, 52, deckY + 12, 44, camphorWood);
+  g.box(54, deckY + 1, 24, 72, deckY + 15, 52, camphorWood);
+  g.box(52, deckY + 15, 22, 74, deckY + 17, 54, pinePlank);
+
   stampPavilionRoof(g, {
-    x0: 16,
-    x1: 175,
-    z0: 17,
-    z1: 76,
-    plate: 54,
-    rise: 40,
+    x0: 12,
+    x1: 80,
+    z0: 10,
+    z1: 74,
+    plate: plateWest,
+    rise: 38,
     hip: false,
     kick: 4,
-    sag: 3,
+    sag: 2,
     cover: bambooWicker,
-    over: 8,
+    over: 6,
   });
 
-  // Broker tally desk, hanging forged-iron livestock brand plaques & stacked golden hay bales under shed (leaving central x = 76..115 clear!)
-  g.box(24, deckY + 1, 24, 66, deckY + 22, 48, goldenHay);
-  g.box(28, deckY + 23, 28, 60, deckY + 36, 44, goldenHay);
-  g.box(24, deckY + 11, 24, 66, deckY + 12, 48, camphorWood);
-
-  g.box(126, deckY + 1, 28, 162, deckY + 15, 44, camphorWood);
-  g.box(124, deckY + 15, 26, 164, deckY + 17, 46, pinePlank);
-  // Hanging branding-iron tally plaques & leather horse harnesses
-  g.box(126, 42, 74, 166, 44, 75, darkOak);
-  for (let px = 130; px <= 162; px += 8) {
-    g.box(px, 32, 74, px + 4, 41, 75, wroughtIron, MAT_METAL);
-    g.set(px + 2, 36, 75, giltBronze(px, 36, 75), MAT_METAL);
+  // Zone 2: Central Quarantine & Weighbridge Portal Archway (x = 80..118, z = 44..54, keeping clearPassage [82..113, z = 84..138] 100% open!)
+  for (const px of [80, 116]) {
+    g.box(px - 2, deckY + 1, 46, px + 2, deckY + 48, 52, darkOak);
+    g.box(px - 3, deckY + 1, 45, px + 3, deckY + 8, 53, paleAshlar);
+  }
+  g.box(77, deckY + 46, 45, 121, deckY + 51, 53, darkOak);
+  g.box(75, deckY + 51, 43, 123, deckY + 54, 55, greyTile);
+  // Suspended bronze livestock weigh-scale beam & quarantine brand plaques
+  g.box(98, deckY + 42, 49, 99, deckY + 46, 49, wroughtIron, MAT_METAL);
+  g.box(90, deckY + 41, 49, 107, deckY + 42, 49, giltBronze, MAT_METAL);
+  for (let px = 84; px <= 112; px += 9) {
+    g.box(px, deckY + 43, 53, px + 4, deckY + 49, 54, wroughtIron, MAT_METAL);
   }
 
-  // East & West double-rail heavy oak livestock corrals in forecourt (z = 78..142, keeping central buyer lane x = 76..115 100% open!)
-  const buildCorral = (cx0, cx1, gateSide) => {
-    for (let x = cx0; x <= cx1; x += 17) {
-      g.box(x, deckY + 1, 78, x + 3, deckY + 22, 81, darkOak);
-      g.box(x, deckY + 1, 139, x + 3, deckY + 22, 142, darkOak);
+  // Zone 3A: Low East Shaded Feed-Trough Lean-To & Corral (x = 120..183, z = 18..88, low canopy <= deckY+40 -> wide open East sky!)
+  g.box(118, deckY + 1, 18, 183, deckY + 26, 22, bluestone);
+  for (const bx of [122, 152, 180]) {
+    g.box(bx, deckY + 1, 15, bx + 4, deckY + 28, 19, paleAshlar);
+  }
+  for (const cx of [122, 152, 180]) {
+    g.box(cx, deckY + 1, 48, cx + 3, deckY + 32, 51, darkOak);
+    strand(g, [[cx + 1, deckY + 22, 49], [cx + 1, deckY + 32, 36]], camphorWood, 1);
+  }
+  // Low single-pitch timber shade roof over feed mangers (z = 16..53, y = deckY+31 .. deckY+42)
+  for (let z = 16; z <= 53; z += 1) {
+    const ry = deckY + 42 - Math.round(((z - 16) / 37) * 10);
+    g.box(118, ry - 2, z, 184, ry, z, z % 6 === 0 ? darkOak : weatheredPine);
+  }
+  // V-slatted hay manger & carved stone horse-drinking trough under East shade shed
+  g.box(126, deckY + 1, 24, 152, deckY + 13, 36, camphorWood);
+  g.box(128, deckY + 11, 26, 150, deckY + 17, 34, goldenHay);
+  g.box(156, deckY + 1, 24, 178, deckY + 11, 38, paleAshlar);
+  g.box(159, deckY + 7, 27, 175, deckY + 9, 35, springWater);
+
+  // Double-rail heavy oak corral fences enclosing East paddock (x = 120..181, z = 48..88) & South-West paddock (x = 28..76, z = 80..144)
+  const buildSteppedCorral = (cx0, cx1, cz0, cz1, gateSide) => {
+    for (let x = cx0; x <= cx1; x += 16) {
+      g.box(x, deckY + 1, cz0, x + 3, deckY + 22, cz0 + 3, darkOak);
+      g.box(x, deckY + 1, cz1 - 3, x + 3, deckY + 22, cz1, darkOak);
     }
-    for (let z = 78; z <= 140; z += 15) {
+    for (let z = cz0; z <= cz1 - 2; z += 15) {
       g.box(cx0, deckY + 1, z, cx0 + 3, deckY + 22, z + 3, darkOak);
       g.box(cx1 - 2, deckY + 1, z, cx1 + 1, deckY + 22, z + 3, darkOak);
     }
     for (const ry of [deckY + 9, deckY + 17]) {
-      g.box(cx0, ry, 79, cx1, ry + 2, 80, weatheredPine);
-      g.box(cx0, ry, 140, cx1, ry + 2, 141, weatheredPine);
-      g.box(cx0 + 1, ry, 79, cx0 + 2, ry + 2, 141, weatheredPine);
-      g.box(cx1 - 1, ry, 79, cx1, ry + 2, 141, weatheredPine);
+      g.box(cx0, ry, cz0 + 1, cx1, ry + 2, cz0 + 2, weatheredPine);
+      g.box(cx0, ry, cz1 - 2, cx1, ry + 2, cz1 - 1, weatheredPine);
+      g.box(cx0 + 1, ry, cz0 + 1, cx0 + 2, ry + 2, cz1 - 1, weatheredPine);
+      g.box(cx1 - 1, ry, cz0 + 1, cx1, ry + 2, cz1 - 1, weatheredPine);
     }
-    // Open gate swing into central trading lane
     const gx = gateSide < 0 ? cx1 - 2 : cx0;
-    g.clearBox(gx - 1, deckY + 1, 98, gx + 3, deckY + 23, 120);
+    const midZ = Math.floor((cz0 + cz1) / 2);
+    g.clearBox(gx - 1, deckY + 1, midZ - 10, gx + 3, deckY + 23, midZ + 10);
   };
-  buildCorral(16, 71, -1);
-  buildCorral(120, 175, 1);
+  buildSteppedCorral(120, 181, 48, 88, 1);
+  buildSteppedCorral(28, 76, 80, 144, -1);
 
-  // V-slatted timber hay manger in West corral & carved bluestone horse-drinking trough in East corral
-  g.box(28, deckY + 1, 96, 58, deckY + 14, 110, camphorWood);
-  g.box(30, deckY + 12, 98, 56, deckY + 18, 108, goldenHay);
-
-  g.box(132, deckY + 1, 100, 164, deckY + 11, 116, paleAshlar);
-  g.box(135, deckY + 8, 103, 161, deckY + 10, 113, springWater, MAT_WATER);
-  // Iron-ringed stone hitching bollards & market lamps
-  for (const hx of [73, 118]) {
-    lathe(g, hx, 136, [[deckY + 1, 3.5], [deckY + 18, 2.5], [deckY + 22, 3.5]], paleAshlar);
-    g.box(hx - 1, deckY + 15, 139, hx + 1, deckY + 18, 140, wroughtIron, MAT_METAL);
+  // Hitching bollards & lantern along central weighbridge lane
+  for (const [hx, hz] of [[78, 138], [118, 90]]) {
+    lathe(g, hx, hz, [[deckY + 1, 3.5], [deckY + 18, 2.5], [deckY + 22, 3.5]], paleAshlar);
+    g.box(hx - 1, deckY + 15, hz + 3, hx + 1, deckY + 18, hz + 4, wroughtIron, MAT_METAL);
   }
-  stampGooseneckLamp(g, 74, deckY + 1, 82, 1, 0, 50);
+  stampGooseneckLamp(g, 76, deckY + 1, 76, -1, 0, 50);
+  g.box(80, deckY - 1, 82, 115, deckY, 140, townCobble);
+  g.clearBox(82, deckY + 1, 84, 113, deckY + 42, 138);
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Town-wall livestock trading paddock with thatched fodder and broker shed, twin heavy-timber corrals, hay manger, and watering trough',
-      deck: { x0: 14, x1: 177, z0: 16, z1: 141, y: deckY },
-      clearPassage: { x0: 78, x1: 113, y0: deckY + 1, y1: 46, z0: 86, z1: 138 },
-      canopyY: 52,
-      focalBox: { x0: 16, x1: 175, y0: deckY + 1, y1: 96, z0: 17, z1: 76 },
+      purpose: 'L-shaped stepped livestock trading paddock with four-facade hay-loft barn, quarantine weighbridge gantry, and shaded feed-trough corrals',
+      deck: { x0: 26, x1: 128, z0: 16, z1: 145, y: deckY },
+      clearPassage: { x0: 82, x1: 113, y0: deckY + 1, y1: deckY + 42, z0: 84, z1: 138 },
+      focalBox: { x0: 14, x1: 78, y0: deckY + 1, y1: plateWest + 36, z0: 12, z1: 72 },
     },
   });
 }
 
 /* ============================================================================
- * 12. c8_str_stone_arch_skybridge — 石拱过街楼 (198x146x114 @ 0.0625m)
+ * 12. c8_str_stone_arch_skybridge - 石拱过街楼 (submerged -1.125m + <=165k/72k/4DC/[30k,3.8k])
  * ========================================================================== */
-function buildStoneArchSkybridge(id, ctx) {
-  const g = grid(202, 150, 118, 1 / 16);
-  const deckY = 54;
+function buildStoneArchSkybridge(id, ctx = {}) {
+  const subY = 18;
+  const q = ctx.lodLevel >= 1 ? 8 : 4;
+  const g = grid(202, 168, 118, 1 / 16);
+  const deckY = subY + 54;
+  const plateY = subY + 94;
 
-  // Continuous cobbled alleyway roadbed & drainage kerbs (y = 0..4) connecting West & East piers
-  g.box(2, 0, 4, 199, 2, 113, townCobble);
-  g.box(4, 3, 6, 197, 4, 111, townCobble);
-  for (const xKerb of [48, 153]) {
-    g.box(xKerb - 1, 5, 8, xKerb + 1, 6, 109, paleAshlar);
-    g.box(xKerb + (xKerb < 100 ? 2 : -2), 4, 8, xKerb + (xKerb < 100 ? 3 : -3), 4, 109, canalWater, MAT_WATER);
-  }
+  const qCobble = quantPaintW11(townCobble, q);
+  const qWarmPlaza = quantPaintW11(warmPlazaStone, q);
+  const qBluestone = quantPaintW11(bluestone, q);
+  const qAshlar = quantPaintW11(paleAshlar, q);
+  const qWarmSand = quantPaintW11(warmSandstone, q);
+  const qGranite = quantPaintW11(darkGranite, q);
+  const qPlaster = quantPaintW11(limePlaster, q);
+  const qOak = quantPaintW11(darkOak, q);
+  const qCamphor = quantPaintW11(camphorWood, q);
+  const qPine = quantPaintW11(pinePlank, q);
+  const qMidFol = quantPaintW11(midFoliage, q);
 
-  // West (x = 6..47) & East (x = 154..195) 2-story flanking masonry gatehouse piers
-  for (const [px0, px1, sideSign] of [[6, 47, -1], [154, 195, 1]]) {
-    g.box(px0, 5, 16, px1, 54, 101, bluestone);
-    g.box(px0, 55, 18, px1, 94, 99, limePlaster);
-    // Rusticated corner ashlar quoins
-    for (let y = 5; y <= 52; y += 8) {
-      g.box(px0 - 1, y, 15, px0 + 4, y + 4, 20, paleAshlar);
-      g.box(px1 - 4, y, 15, px1 + 1, y + 4, 20, paleAshlar);
-      g.box(px0 - 1, y, 97, px0 + 4, y + 4, 102, paleAshlar);
-      g.box(px1 - 4, y, 97, px1 + 1, y + 4, 102, paleAshlar);
+  // Deep submerged granite & bluestone retaining foundation (y = 0..subY-1, minY = -1.125m <= -1.10m)
+  g.box(2, 0, 4, 199, 5, 113, calmFootingGraniteW06);
+  g.box(3, 6, 5, 198, subY - 1, 112, calmFootingBluestoneW06);
+  for (const qx of [2, 44, 153, 194]) {
+    for (const qz of [4, 108]) {
+      g.box(qx, 0, qz, qx + 5, subY + 2, qz + 5, calmQuoinAshlarW06);
     }
-    // Hollow upper stair lobby opening directly onto the skybridge deck at y = 55!
-    g.clearBox(px0 + 6, 55, 40, px1 - 6, 90, 77);
-    const outerX = sideSign < 0 ? px0 : px1;
-    windowBay(g, Math.round((px0 + px1) / 2), 24, 101, darkOak, 0x36576e, 1);
-    windowBay(g, Math.round((px0 + px1) / 2), 24, 16, darkOak, 0x36576e, -1);
-    g.clearBox(outerX - 2, 66, 50, outerX + 2, 82, 67);
-    g.box(outerX, 66, 50, outerX, 82, 67, 0xffcc75, MAT_GLOW);
+  }
+  for (const bz of [28, 56, 84]) {
+    g.box(2, 0, bz, 5, subY + 2, bz + 5, calmQuoinAshlarW06);
+    g.box(196, 0, bz, 199, subY + 2, bz + 5, calmQuoinAshlarW06);
   }
 
-  // Spanning Ribbed Cut-Stone Barrel Vault (x = 48..153, z = 22..95) supporting skybridge deck at y = 54!
+  // Continuous cobbled alleyway roadbed & dry stone drainage kerbs (y = subY..subY+4, zero MAT_WATER -> 4 DC!)
+  g.box(2, subY, 4, 199, subY + 2, 113, qCobble);
+  g.box(4, subY + 3, 6, 197, subY + 4, 111, qCobble);
+  for (const xKerb of [48, 153]) {
+    g.box(xKerb - 1, subY + 5, 8, xKerb + 1, subY + 6, 109, qAshlar);
+    g.box(xKerb + (xKerb < 100 ? 2 : -2), subY + 4, 8, xKerb + (xKerb < 100 ? 3 : -3), subY + 4, 109, qGranite);
+  }
+
+  // West (x = 6..47) & East (x = 154..195) 2-story flanking masonry gatehouse piers with 4-facade quoins
+  for (const [px0, px1, sideSign] of [[6, 47, -1], [154, 195, 1]]) {
+    g.box(px0, subY + 5, 16, px1, deckY, 101, qBluestone);
+    g.box(px0, deckY + 1, 18, px1, plateY, 99, qPlaster);
+    for (let yr = 5; yr <= 52; yr += 8) {
+      g.box(px0 - 1, subY + yr, 15, px0 + 4, subY + yr + 4, 20, qAshlar);
+      g.box(px1 - 4, subY + yr, 15, px1 + 1, subY + yr + 4, 20, qAshlar);
+      g.box(px0 - 1, subY + yr, 97, px0 + 4, subY + yr + 4, 102, qAshlar);
+      g.box(px1 - 4, subY + yr, 97, px1 + 1, subY + yr + 4, 102, qAshlar);
+    }
+    g.clearBox(px0 + 6, deckY + 1, 40, px1 - 6, subY + 90, 77);
+    const outerX = sideSign < 0 ? px0 : px1;
+    windowBay(g, Math.round((px0 + px1) / 2), subY + 24, 101, qOak, 0x36576e, 1);
+    windowBay(g, Math.round((px0 + px1) / 2), subY + 24, 16, qOak, 0x36576e, -1);
+    g.clearBox(outerX - 2, subY + 66, 50, outerX + 2, subY + 82, 67);
+    g.box(outerX, subY + 66, 50, outerX, subY + 82, 67, 0xffcc75, MAT_GLOW);
+  }
+
+  // Spanning Ribbed Cut-Stone Barrel Vault (x = 48..153, z = 22..95) supporting skybridge deck at y = deckY
   const archMid = 100.5;
   const archHalf = 53;
   for (let x = 48; x <= 153; x += 1) {
     const u = Math.abs(x - archMid) / archHalf;
     const archCurve = Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * 31);
-    const intradosY = 19 + archCurve;
-    // Solid spandrel masonry above arch curve up to deck level y = 53
-    g.box(x, intradosY, 22, x, 53, 95, bluestone);
-    // Molded pale-ashlar arch ribs on outer faces & transverse vault ribs
-    g.box(x, Math.max(5, intradosY - 2), 21, x, intradosY + 1, 24, paleAshlar);
-    g.box(x, Math.max(5, intradosY - 2), 93, x, intradosY + 1, 96, paleAshlar);
+    const intradosY = subY + 19 + archCurve;
+    g.box(x, intradosY, 22, x, deckY - 1, 95, qBluestone);
+    g.box(x, Math.max(subY + 5, intradosY - 2), 21, x, intradosY + 1, 24, qAshlar);
+    g.box(x, Math.max(subY + 5, intradosY - 2), 93, x, intradosY + 1, 96, qAshlar);
     if (x % 18 === 0) {
-      g.box(x, Math.max(5, intradosY - 1), 22, x + 2, intradosY, 95, paleAshlar);
+      g.box(x, Math.max(subY + 5, intradosY - 1), 22, x + 2, intradosY, 95, qAshlar);
     }
   }
-  // Keystone relief & storm lantern suspended above y = 43 (keeping underVoid y = 6..42 completely clear!)
-  g.box(98, 48, 20, 103, 55, 24, warmSandstone);
-  g.box(98, 48, 93, 103, 55, 97, warmSandstone);
-  g.box(100, 48, 58, 101, 51, 59, wroughtIron, MAT_METAL);
-  g.box(99, 44, 57, 102, 47, 60, 0xffcb68, MAT_GLOW);
+  g.box(98, subY + 48, 20, 103, subY + 55, 24, qWarmSand);
+  g.box(98, subY + 48, 93, 103, subY + 55, 97, qWarmSand);
+  g.box(100, subY + 48, 58, 101, subY + 51, 59, wroughtIron, MAT_METAL);
+  g.box(99, subY + 44, 57, 102, subY + 47, 60, 0xffcb68, MAT_GLOW);
 
-  // Continuous Walkable Skybridge Deck (x = 12..189, z = 24..93, y = 54)
-  // Central walkway [36..165, 42..75] is 100% unobstructed from y = 55..93 (2.43m > 2.0m headroom)!
-  g.box(12, 53, 23, 189, 54, 94, warmPlazaStone);
-  g.box(34, 54, 42, 167, 54, 75, pinePlank);
+  // Continuous Walkable Skybridge Deck (x = 12..189, z = 24..93, y = deckY)
+  g.box(12, deckY - 1, 23, 189, deckY, 94, qWarmPlaza);
+  g.box(34, deckY, 42, 167, deckY, 75, qPine);
 
-  // Flanking carved stone balustrades, half-timbered arched gallery colonnades & flowerboxes (z = 23..40 & z = 77..94)
+  // Flanking carved stone balustrades, half-timbered arched gallery colonnades & flowerboxes
   for (const zSide of [24, 91]) {
     const outSign = zSide > 58 ? 1 : -1;
-    g.box(46, 55, zSide, 155, 67, zSide + 2, paleAshlar);
+    g.box(46, deckY + 1, zSide, 155, subY + 67, zSide + 2, qAshlar);
     for (let x = 50; x <= 150; x += 8) {
-      g.clearBox(x, 58, zSide - 1, x + 4, 64, zSide + 3);
+      g.clearBox(x, subY + 58, zSide - 1, x + 4, subY + 64, zSide + 3);
     }
     for (const cx of [48, 74, 101, 127, 153]) {
-      stampTimberColumn(g, cx, zSide + 1, 55, 94, darkOak, 6);
+      stampTimberColumnW11(g, cx, zSide + 1, deckY + 1, plateY, darkOak, 6, q);
     }
-    // Window flowerboxes hanging outside gallery balustrades
     for (const fx of [61, 114, 140]) {
       const fz = zSide + outSign * 3;
-      g.box(fx - 5, 63, fz, fx + 5, 66, fz + 2, camphorWood);
-      g.box(fx - 4, 67, fz, fx + 4, 68, fz + 2, midFoliage);
-      g.set(fx - 2, 69, fz + 1, 0xe35b40);
-      g.set(fx + 2, 69, fz + 1, 0xf2c94c);
+      g.box(fx - 5, subY + 63, fz, fx + 5, subY + 66, fz + 2, qCamphor);
+      g.box(fx - 4, subY + 67, fz, fx + 4, subY + 68, fz + 2, qMidFol);
+      if (ctx.lodLevel < 1) {
+        g.set(fx - 2, subY + 69, fz + 1, 0xe35b40);
+        g.set(fx + 2, subY + 69, fz + 1, 0xf2c94c);
+      }
     }
   }
 
-  // Overhanging pitched blue-slate skybridge & pier roofs + central watch-cupola ridge gable
-  stampPavilionRoof(g, {
+  stampPavilionRoofW11(g, {
     x0: 6,
     x1: 195,
     z0: 18,
     z1: 99,
-    plate: 94,
+    plate: plateY,
     rise: 44,
     hip: true,
     kick: 7,
     cover: greyTile,
     over: 6,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
-  // Central ridge watch-lantern cupola crowning the skybridge (y = 126..147)
-  g.box(90, 124, 48, 111, 136, 69, darkOak);
-  g.box(93, 128, 51, 108, 134, 66, 0xffca68, MAT_GLOW);
-  stampPavilionRoof(g, {
+  g.box(90, subY + 124, 48, 111, subY + 136, 69, qOak);
+  g.box(93, subY + 128, 51, 108, subY + 134, 66, 0xffca68, MAT_GLOW);
+  stampPavilionRoofW11(g, {
     x0: 88,
     x1: 113,
     z0: 46,
     z1: 71,
-    plate: 136,
+    plate: subY + 136,
     rise: 10,
     hip: true,
     kick: 3,
     cover: copperTile,
     over: 3,
+    q,
+    lodLevel: ctx.lodLevel ?? 0,
   });
 
-  // Ground-level flanking streetlamps beside West & East piers
-  stampGooseneckLamp(g, 38, 5, 105, 0, 1, 44);
-  stampGooseneckLamp(g, 163, 5, 105, 0, 1, 44);
+  stampGooseneckLamp(g, 38, subY + 5, 105, 0, 1, 44);
+  stampGooseneckLamp(g, 163, subY + 5, 105, 0, 1, 44);
 
-  return finish(id, g, ctx, {
+  return finishSubmergedW06(id, g, ctx, subY, {
     civicStructureMeta: {
       archetype: 'bridge_aqueduct',
-      purpose: 'Vaulted cut-stone single-arch alley skybridge with flanking two-story gatehouse piers, covered timber gallery, and clear carriage underpass',
+      purpose: 'Vaulted cut-stone single-arch alley skybridge with deep stone retaining footings, flanking two-story gatehouse piers, covered timber gallery, and clear carriage underpass',
       archRiseCells: 4,
       deck: { x0: 36, x1: 165, z0: 42, z1: 75, y: deckY },
-      underVoid: { x0: 56, x1: 145, y0: 6, y1: 42, z0: 20, z1: 97 },
+      underVoid: { x0: 56, x1: 145, y0: subY + 6, y1: subY + 42, z0: 20, z1: 97 },
     },
   });
 }
@@ -1758,18 +2332,45 @@ function buildGuildCrestPillar(id, ctx) {
  * ========================================================================== */
 
 const PART1_MASTERCRAFT_SPECS = Object.freeze({
-  c8_str_fountain_plaza: { build: buildFountainPlaza, vs: 1 / 16, span: [168, 105, 168] },
-  c8_str_gate_bulletin_kiosk: { build: buildGateBulletinKiosk, vs: 1 / 16, span: [152, 119, 116] },
-  c8_str_open_timber_stage: { build: buildOpenTimberStage, vs: 1 / 16, span: [180, 135, 140] },
-  c8_str_bell_drum_platform: { build: buildBellDrumPlatform, vs: 1 / 16, span: [144, 157, 132] },
-  c8_str_locust_shade_court: { build: buildLocustShadeCourt, vs: 1 / 16, span: [170, 142, 154] },
-  c8_str_nightwatch_booth: { build: buildNightwatchBooth, vs: 1 / 16, span: [131, 115, 118] },
-  c8_str_open_smithy_shed: { build: buildOpenSmithyShed, vs: 1 / 16, span: [160, 125, 128] },
-  c8_str_fishmarket_boardwalk: { build: buildFishmarketBoardwalk, vs: 1 / 16, span: [180, 110, 118] },
-  c8_str_coach_relay_post: { build: buildCoachRelayPost, vs: 1 / 16, span: [188, 132, 138] },
-  c8_str_spice_driedfruit_arcade: { build: buildSpiceDriedfruitArcade, vs: 1 / 16, span: [166, 113, 124] },
-  c8_str_livestock_trade_pen: { build: buildLivestockTradePen, vs: 1 / 16, span: [184, 102, 148] },
-  c8_str_stone_arch_skybridge: { build: buildStoneArchSkybridge, vs: 1 / 16, span: [202, 150, 112] },
+  c8_str_fountain_plaza: {
+    build: buildFountainPlaza,
+    vs: 1 / 16,
+    span: [168, 122, 168],
+    subY: 17,
+    waterFeatures: Object.freeze([
+      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 0.9, 0.0313]), size: Object.freeze([3.12, 3.12]), tint: 0x389fb0, amplitude: 0.06, phase: 0 }),
+      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 2.725, 0.0313]), size: Object.freeze([1.72, 1.72]), tint: 0x4fb3c4, amplitude: 0.05, phase: 0.61 }),
+      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 4.5375, 0.0313]), size: Object.freeze([1.02, 1.02]), tint: 0x68c6d6, amplitude: 0.04, phase: 1.22 }),
+      Object.freeze({ kind: 'jet', position: Object.freeze([0.0313, 5.5625, 0.0313]), size: Object.freeze([0.28, 1.35]), tint: 0x9fe6f2, amplitude: 0.14, phase: 1.83 }),
+      Object.freeze({ kind: 'cascade', position: Object.freeze([0.0313, 1.375, 1.0625]), rotation: Object.freeze([0, 0, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 2.44 }),
+      Object.freeze({ kind: 'cascade', position: Object.freeze([0.0313, 1.375, -0.9375]), rotation: Object.freeze([0, Math.PI, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 3.05 }),
+      Object.freeze({ kind: 'cascade', position: Object.freeze([1.0625, 1.375, 0.0313]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 3.66 }),
+      Object.freeze({ kind: 'cascade', position: Object.freeze([-0.9375, 1.375, 0.0313]), rotation: Object.freeze([0, -Math.PI * 0.5, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 4.27 }),
+    ]),
+  },
+  c8_str_gate_bulletin_kiosk: { build: buildGateBulletinKiosk, vs: 1 / 16, span: [152, 135, 116], subY: 16 },
+  c8_str_open_timber_stage: { build: buildOpenTimberStage, vs: 1 / 16, span: [180, 153, 140], subY: 18 },
+  c8_str_bell_drum_platform: { build: buildBellDrumPlatform, vs: 1 / 16, span: [144, 173, 132], subY: 16 },
+  c8_str_locust_shade_court: { build: buildLocustShadeCourt, vs: 1 / 16, span: [170, 152, 154], subY: 18 },
+  c8_str_nightwatch_booth: { build: buildNightwatchBooth, vs: 1 / 16, span: [131, 131, 118], subY: 16 },
+  c8_str_open_smithy_shed: { build: buildOpenSmithyShed, vs: 1 / 16, span: [160, 142, 128], subY: 17 },
+  c8_str_fishmarket_boardwalk: {
+    build: buildFishmarketBoardwalk,
+    vs: 1 / 16,
+    span: [180, 128, 118],
+    subY: 18,
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([-3.2188, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0x304a74, pin: 'top', amplitude: 0.1, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0.0313, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0xd8ccb4, pin: 'top', amplitude: 0.1, phase: 0.71 }),
+      Object.freeze({ position: Object.freeze([3.2813, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0x304a74, pin: 'top', amplitude: 0.1, phase: 1.42 }),
+      Object.freeze({ position: Object.freeze([-5.0938, 3.875, 0.3438]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), size: Object.freeze([0.76, 1.55]), tint: 0x2e6e5a, pin: 'top', amplitude: 0.12, phase: 2.13 }),
+      Object.freeze({ position: Object.freeze([5.0938, 3.875, 0.3438]), rotation: Object.freeze([0, -Math.PI * 0.5, 0]), size: Object.freeze([0.76, 1.55]), tint: 0x9f2f2c, pin: 'top', amplitude: 0.12, phase: 2.84 }),
+    ]),
+  },
+  c8_str_coach_relay_post: { build: buildCoachRelayPost, vs: 1 / 16, span: [188, 150, 138], subY: 18 },
+  c8_str_spice_driedfruit_arcade: { build: buildSpiceDriedfruitArcade, vs: 1 / 16, span: [166, 131, 124], subY: 18 },
+  c8_str_livestock_trade_pen: { build: buildLivestockTradePen, vs: 1 / 16, span: [188, 118, 148], subY: 18 },
+  c8_str_stone_arch_skybridge: { build: buildStoneArchSkybridge, vs: 1 / 16, span: [202, 168, 112], subY: 18 },
   c8_str_sundial_shadow_altar: { build: buildSundialShadowAltar, vs: 0.008, span: [89, 99, 89] },
   c8_str_guild_crest_pillar: { build: buildGuildCrestPillar, vs: 0.007, span: [91, 158, 91] },
 });
@@ -1779,11 +2380,24 @@ export function upgradeStreetPart1Entry(entry) {
   if (!cfg) return entry;
 
   const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+  const subM = cfg.subY ? +(cfg.subY * cfg.vs).toFixed(5) : 0;
   const overrides = {
     streetSceneMeta: Object.freeze({
       ...entry.streetSceneMeta,
       footprintMeters: Object.freeze([+w.toFixed(4), +d.toFixed(4)]),
     }),
+    ...(subM > 0
+      ? {
+          allowSubmergedBelowZero: true,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: -w / 2, y: -subM, z: -d / 2 }),
+            max: Object.freeze({ x: w / 2, y: +(h - subM).toFixed(5), z: d / 2 }),
+          }),
+          foundationMeta: makeSlopeFoundationMetaW06(w, d, subM),
+        }
+      : {}),
+    ...(cfg.clothParts ? { clothParts: cfg.clothParts } : {}),
+    ...(cfg.waterFeatures ? { waterFeatures: cfg.waterFeatures } : {}),
   };
 
   if (entry.buildingMeta) {

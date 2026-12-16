@@ -1588,6 +1588,302 @@ export const PART2_COLLECTIBLE_SCULPT_SPECS = Object.freeze({
   }),
 });
 
+const INSTRUMENT_SOCKET_BONE_MAP = Object.freeze({
+  'grip.R': 'hand.R',
+  'grip.L': 'hand.L',
+  'back.high': 'chest',
+  'back.low': 'spine',
+  'belt.L': 'pelvis',
+  'belt.R': 'pelvis',
+});
+
+function roundSocket6(n) {
+  const v = Math.round(Number(n) * 1e6) / 1e6;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function roundSocket3(n) {
+  const v = Math.round(Number(n) * 1000) / 1000;
+  return Object.is(v, -0) ? 0 : v;
+}
+
+function eulerToInstrumentQuat(rx = 0, ry = 0, rz = 0) {
+  const cx = Math.cos(rx * 0.5);
+  const sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5);
+  const sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5);
+  const sz = Math.sin(rz * 0.5);
+
+  const qx = sx * cy * cz + cx * sy * sz;
+  const qy = cx * sy * cz - sx * cy * sz;
+  const qz = cx * cy * sz + sx * sy * cz;
+  const qw = cx * cy * cz - sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  return Object.freeze({
+    x: roundSocket6(qx / len),
+    y: roundSocket6(qy / len),
+    z: roundSocket6(qz / len),
+    w: roundSocket6(qw / len),
+  });
+}
+
+function composeInstrumentColMajorMat4(pos, quat, scale = { x: 1, y: 1, z: 1 }) {
+  const { x, y, z, w } = quat;
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = z * z2;
+
+  return Object.freeze([
+    roundSocket6((1 - (yy + zz)) * scale.x),
+    roundSocket6((xy + wz) * scale.x),
+    roundSocket6((xz - wy) * scale.x),
+    0,
+    roundSocket6((xy - wz) * scale.y),
+    roundSocket6((1 - (xx + zz)) * scale.y),
+    roundSocket6((yz + wx) * scale.y),
+    0,
+    roundSocket6((xz + wy) * scale.z),
+    roundSocket6((yz - wx) * scale.z),
+    roundSocket6((1 - (xx + yy)) * scale.z),
+    0,
+    roundSocket6(pos.x),
+    roundSocket6(pos.y),
+    roundSocket6(pos.z),
+    1,
+  ]);
+}
+
+function createInstrumentRigSocket(socketId, parentBoneId, pos, eulerRad = [0, 0, 0]) {
+  const position = Object.freeze({
+    x: roundSocket3(pos.x),
+    y: roundSocket3(pos.y),
+    z: roundSocket3(pos.z),
+  });
+  const rotation = eulerToInstrumentQuat(eulerRad[0] ?? 0, eulerRad[1] ?? 0, eulerRad[2] ?? 0);
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = composeInstrumentColMajorMat4(position, rotation, scale);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    inheritScale: false,
+    localMatrix,
+  });
+}
+
+function buildW08InstrumentAttachment(id, bounds, cfg) {
+  const primaryBone = INSTRUMENT_SOCKET_BONE_MAP[cfg.primarySocket] || 'hand.R';
+  const primaryGrip = createInstrumentRigSocket(
+    cfg.primarySocket,
+    primaryBone,
+    cfg.primaryPos,
+    cfg.primaryEuler
+  );
+  const secondaryBone = INSTRUMENT_SOCKET_BONE_MAP[cfg.secondarySocket] || 'hand.L';
+  const secondaryGrip = createInstrumentRigSocket(
+    cfg.secondarySocket,
+    secondaryBone,
+    cfg.secondaryPos,
+    cfg.secondaryEuler
+  );
+  const stowBone = INSTRUMENT_SOCKET_BONE_MAP[cfg.stowSocket] || 'chest';
+  const stowGrip = createInstrumentRigSocket(
+    cfg.stowSocket,
+    stowBone,
+    cfg.stowPos,
+    cfg.stowEuler
+  );
+
+  const clearanceCollider = Object.freeze({
+    id: `${id}_clearance_aabb`,
+    kind: 'aabb',
+    layerMask: 2,
+    isTrigger: false,
+    ownerId: id,
+    floorId: 0,
+    revision: 1,
+    tag: 'attachment_clearance',
+    bounds: Object.freeze({
+      min: Object.freeze({
+        x: roundSocket3(bounds.min.x - 0.02),
+        y: roundSocket3(bounds.min.y),
+        z: roundSocket3(bounds.min.z - 0.02),
+      }),
+      max: Object.freeze({
+        x: roundSocket3(bounds.max.x + 0.02),
+        y: roundSocket3(bounds.max.y + 0.02),
+        z: roundSocket3(bounds.max.z + 0.02),
+      }),
+    }),
+  });
+
+  const attachmentProfile = Object.freeze({
+    primarySocket: cfg.primarySocket,
+    primaryGrip,
+    secondarySocket: cfg.secondarySocket,
+    secondaryGrip,
+    stowSocket: cfg.stowSocket,
+    stowGrip,
+    inheritScale: false,
+    clearanceShapes: Object.freeze([clearanceCollider]),
+    exclusiveChannels: Object.freeze(['hand_r_tool', 'hand_l_tool']),
+  });
+
+  const gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+  return { attachmentProfile, gripSockets };
+}
+
+// W08 Carbon-07 (6) + W09 Carbon-02 (6) = all 12 playable cultural musical instruments avatar socket specs
+const INSTRUMENT_ATTACHMENT_SPECS = Object.freeze({
+  // W08 Carbon-07 (preserved verbatim)
+  c11_col_birch_carved_panpipes: Object.freeze({
+    primarySocket: 'grip.R',
+    primaryPos: { x: 0.092, y: 0.215, z: 0.012 },
+    primaryEuler: [0.06, 0, -0.05],
+    secondarySocket: 'grip.L',
+    secondaryPos: { x: -0.092, y: 0.195, z: 0.012 },
+    secondaryEuler: [0.06, 0, 0.05],
+    stowSocket: 'belt.R',
+    stowPos: { x: 0, y: 0.232, z: -0.042 },
+    stowEuler: [0, 1.570796, 0.18],
+  }),
+  c11_col_bronze_chime_bellrack: Object.freeze({
+    primarySocket: 'grip.R',
+    primaryPos: { x: 0.145, y: 0.115, z: 0.056 },
+    primaryEuler: [-0.22, 0, 0],
+    secondarySocket: 'grip.L',
+    secondaryPos: { x: -0.145, y: 0.115, z: 0.056 },
+    secondaryEuler: [-0.22, 0, 0],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.345, z: -0.052 },
+    stowEuler: [0, 0, 0],
+  }),
+  c11_col_clockwork_hurdy_gurdy: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: -0.058, y: 0.228, z: 0.036 },
+    primaryEuler: [0.12, 0.18, 0],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.218, y: 0.312, z: 0 },
+    secondaryEuler: [0, -0.35, 0.24],
+    stowSocket: 'back.low',
+    stowPos: { x: 0, y: 0.195, z: -0.068 },
+    stowEuler: [0, 0, 0.32],
+  }),
+  c11_col_crown_reed_portative: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: -0.064, y: 0.242, z: -0.068 },
+    primaryEuler: [0.18, 0, 0.08],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.048, y: 0.186, z: 0.076 },
+    secondaryEuler: [-0.24, 0, 0],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.335, z: -0.078 },
+    stowEuler: [0, 0, 0],
+  }),
+  c11_col_darkcrystal_string_harp: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: 0.108, y: 0.355, z: -0.012 },
+    primaryEuler: [0.08, -0.2, -0.14],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.012, y: 0.415, z: 0.024 },
+    secondaryEuler: [0, 0.26, 0],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.395, z: -0.048 },
+    stowEuler: [0, 0, 0.22],
+  }),
+  c11_col_dwarf_brass_basshorn: Object.freeze({
+    primarySocket: 'grip.R',
+    primaryPos: { x: 0.016, y: 0.312, z: 0.042 },
+    primaryEuler: [-0.15, 0.22, 0],
+    secondarySocket: 'grip.L',
+    secondaryPos: { x: -0.114, y: 0.285, z: 0.008 },
+    secondaryEuler: [0.1, -0.2, 0.12],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.362, z: -0.076 },
+    stowEuler: [0, 0, 0.18],
+  }),
+
+  // W09 Carbon-02 remaining 6 playable cultural musical instruments
+  c11_col_halfling_merry_piccolo: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: -0.056, y: 0.162, z: 0.018 },
+    primaryEuler: [0.05, 0, 1.570796],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.088, y: 0.162, z: 0.018 },
+    secondaryEuler: [0.05, 0, 1.570796],
+    stowSocket: 'belt.L',
+    stowPos: { x: 0, y: 0.162, z: -0.042 },
+    stowEuler: [0, 0, 0.24],
+  }),
+  c11_col_ironthorn_oxhorn_bugle: Object.freeze({
+    primarySocket: 'grip.R',
+    primaryPos: { x: -0.024, y: 0.222, z: 0.008 },
+    primaryEuler: [-0.14, 0.18, 0.22],
+    secondarySocket: 'grip.L',
+    secondaryPos: { x: 0.096, y: 0.258, z: 0.012 },
+    secondaryEuler: [-0.1, -0.16, -0.18],
+    stowSocket: 'belt.R',
+    stowPos: { x: 0, y: 0.215, z: -0.046 },
+    stowEuler: [0, 1.570796, 0.2],
+  }),
+  c11_col_island_cocoshell_lute: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: 0, y: 0.468, z: -0.008 },
+    primaryEuler: [0.12, -0.18, -0.45],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.024, y: 0.236, z: 0.032 },
+    secondaryEuler: [-0.16, 0.2, 0.35],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.345, z: -0.046 },
+    stowEuler: [0, 0, 0.26],
+  }),
+  c11_col_pearwood_bentneck_pipa: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: 0, y: 0.555, z: 0.008 },
+    primaryEuler: [0.08, -0.15, -0.18],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.032, y: 0.268, z: 0.034 },
+    secondaryEuler: [-0.14, 0.22, 0.16],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.415, z: -0.052 },
+    stowEuler: [0, 0, 0.2],
+  }),
+  c11_col_silverbell_hand_tambour: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: -0.118, y: 0.248, z: 0 },
+    primaryEuler: [0.08, 0.2, 0],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.036, y: 0.268, z: 0.024 },
+    secondaryEuler: [-0.18, -0.24, 0],
+    stowSocket: 'belt.L',
+    stowPos: { x: 0, y: 0.245, z: -0.042 },
+    stowEuler: [0, 1.570796, 0.12],
+  }),
+  c11_col_steppe_horsehead_fiddle: Object.freeze({
+    primarySocket: 'grip.L',
+    primaryPos: { x: 0, y: 0.535, z: -0.008 },
+    primaryEuler: [0.06, -0.16, -0.08],
+    secondarySocket: 'grip.R',
+    secondaryPos: { x: 0.078, y: 0.328, z: 0.034 },
+    secondaryEuler: [0, 0.25, 0.12],
+    stowSocket: 'back.high',
+    stowPos: { x: 0, y: 0.435, z: -0.054 },
+    stowEuler: [0, 0, 0.18],
+  }),
+});
+
 export function upgradeCollectiblePart2Entry(entry, rawSpec, makeSocketsFn) {
   if (!entry || entry.craftTier === MASTER) return entry;
   const sculpt = PART2_COLLECTIBLE_SCULPT_SPECS[entry.id];
@@ -1603,7 +1899,30 @@ export function upgradeCollectiblePart2Entry(entry, rawSpec, makeSocketsFn) {
       ? makeSocketsFn(rawSpec, nextBounds)
       : entry.interactionSockets;
 
+  const attachCfg = INSTRUMENT_ATTACHMENT_SPECS[entry.id];
+  if (!attachCfg) {
+    return upgrade(entry, sculpt.build, sculpt.vs, sculpt.span, {
+      interactionSockets: nextSockets,
+    });
+  }
+
+  const { attachmentProfile, gripSockets } = buildW08InstrumentAttachment(
+    entry.id,
+    nextBounds,
+    attachCfg
+  );
+  const baseCreateInstance = entry.createInstance;
+  function createInstance() {
+    const inst = baseCreateInstance();
+    inst.attachmentProfile = attachmentProfile;
+    inst.gripSockets = gripSockets;
+    return inst;
+  }
+
   return upgrade(entry, sculpt.build, sculpt.vs, sculpt.span, {
     interactionSockets: nextSockets,
+    attachmentProfile,
+    gripSockets,
+    createInstance,
   });
 }

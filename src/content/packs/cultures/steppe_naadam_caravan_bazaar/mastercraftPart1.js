@@ -20,7 +20,7 @@ import {
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { parseDyeHex, scaleRgbHex } from './naadamVoxelEngine.js';
+import { createInteractionSocket, createSocketTransform, parseDyeHex, scaleRgbHex } from './naadamVoxelEngine.js';
 
 const BLD_VS = 0.055;
 const BLD_GRADE = 40;
@@ -254,24 +254,311 @@ function finalizeGroundedHandle(id, g, ctx, extra = {}) {
 }
 
 /* ============================================================================
- * 第一组：两座丝路互市大驿馆与可租彩毡鞍具坊（体素步长 0.055 米，地基 -2.20 米）
+ * 第一组：两座丝路互市大驿馆与可租彩毡鞍具坊（V3.2 程序化房壳、密封阁楼与减面精修，步长 0.055 米，地基 -2.20 米）
  * ========================================================================== */
+
+const NAADAM_BURIED_CORE = 0x574c40;
+
+function r4N(n) {
+  return Math.round(Number(n) * 10000) / 10000;
+}
+
+function fillColNaadam(g, x, y0, y1, z, colorOrFn, mat = MAT_SOLID) {
+  if (x < 0 || x >= g.dimX || z < 0 || z >= g.dimZ) return;
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const isFn = typeof colorOrFn === 'function';
+  for (let y = ay; y <= by; y += 1) {
+    g.set(x, y, z, isFn ? colorOrFn(x, y, z) : colorOrFn, mat);
+  }
+}
+
+function quantPaintNaadam(fn, q = 1) {
+  if (q <= 1) return fn;
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
+function stampSolidPlinthNaadam(g, x0, z0, x1, z1, outerStone, trimStone, topMat = null, topY = BLD_GRADE - 1, chamfer = 0) {
+  for (let z = z0; z <= z1; z += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      if (chamfer > 0) {
+        const dx = Math.min(x - x0, x1 - x);
+        const dz = Math.min(z - z0, z1 - z);
+        if (dx + dz < chamfer) continue;
+        const inner = dx >= 3 && dz >= 3 && (dx + dz >= chamfer + 4);
+        if (inner) {
+          g.set(x, 0, z, outerStone(x, 0, z), MAT_SOLID);
+          fillColNaadam(g, x, 1, topY - 4, z, NAADAM_BURIED_CORE, MAT_SOLID);
+          fillColNaadam(g, x, topY - 3, topY - 1, z, trimStone, MAT_SOLID);
+          g.set(x, topY, z, (topMat || trimStone)(x, topY, z), MAT_SOLID);
+          continue;
+        }
+      }
+      const isCore = chamfer === 0 && x >= x0 + 3 && x <= x1 - 3 && z >= z0 + 3 && z <= z1 - 3;
+      g.set(x, 0, z, outerStone(x, 0, z), MAT_SOLID);
+      if (isCore) {
+        fillColNaadam(g, x, 1, topY - 4, z, NAADAM_BURIED_CORE, MAT_SOLID);
+      } else {
+        fillColNaadam(g, x, 1, topY - 4, z, outerStone, MAT_SOLID);
+      }
+      fillColNaadam(g, x, topY - 3, topY - 1, z, trimStone, MAT_SOLID);
+      g.set(x, topY, z, (topMat || trimStone)(x, topY, z), MAT_SOLID);
+    }
+  }
+}
+
+function carveNaadamWindowSlot(g, slot, frameMat, shutterMat, paneMat) {
+  const { face, x, y, z, halfW = 6, h = 15 } = slot;
+  const midY = y + Math.floor(h / 2);
+  if (face === 'front' || face === 'rear') {
+    const s = face === 'front' ? 1 : -1;
+    const Z = (off) => z + s * off;
+    g.clearBox(x - halfW, y, Math.min(Z(-2), Z(2)), x + halfW, y + h, Math.max(Z(-2), Z(2)));
+    g.box(x - halfW, y, Z(-2), x + halfW, y + h, Z(-2), paneMat, MAT_SOLID);
+    g.box(x, y, Z(-1), x, y + h, Z(-1), frameMat, MAT_SOLID);
+    g.box(x - halfW, midY, Z(-1), x + halfW, midY, Z(-1), frameMat, MAT_SOLID);
+    g.box(x - halfW - 2, y - 2, Math.min(Z(-1), Z(2)), x + halfW + 2, y - 1, Math.max(Z(-1), Z(2)), frameMat, MAT_SOLID);
+    g.box(x - halfW - 2, y + h + 1, Math.min(Z(0), Z(1)), x + halfW + 2, y + h + 2, Math.max(Z(0), Z(1)), frameMat, MAT_SOLID);
+    for (const dir of [-1, 1]) {
+      const jx = x + dir * (halfW + 1);
+      g.box(jx, y, Math.min(Z(-1), Z(1)), jx, y + h, Math.max(Z(-1), Z(1)), frameMat, MAT_SOLID);
+      const sx0 = x + dir * (halfW + 2);
+      const sx1 = x + dir * (halfW + 4);
+      g.box(Math.min(sx0, sx1), y, Z(1), Math.max(sx0, sx1), y + h, Z(1), shutterMat, MAT_SOLID);
+    }
+  } else {
+    const s = face === 'east' ? 1 : -1;
+    const X = (off) => x + s * off;
+    g.clearBox(Math.min(X(-2), X(2)), y, z - halfW, Math.max(X(-2), X(2)), y + h, z + halfW);
+    g.box(X(-2), y, z - halfW, X(-2), y + h, z + halfW, paneMat, MAT_SOLID);
+    g.box(X(-1), y, z, X(-1), y + h, z, frameMat, MAT_SOLID);
+    g.box(X(-1), midY, z - halfW, X(-1), midY, z + halfW, frameMat, MAT_SOLID);
+    g.box(Math.min(X(-1), X(2)), y - 2, z - halfW - 2, Math.max(X(-1), X(2)), y - 1, z + halfW + 2, frameMat, MAT_SOLID);
+    g.box(Math.min(X(0), X(1)), y + h + 1, z - halfW - 2, Math.max(X(0), X(1)), y + h + 2, z + halfW + 2, frameMat, MAT_SOLID);
+    for (const dir of [-1, 1]) {
+      const jz = z + dir * (halfW + 1);
+      g.box(Math.min(X(-1), X(1)), y, jz, Math.max(X(-1), X(1)), y + h, jz, frameMat, MAT_SOLID);
+      const sz0 = z + dir * (halfW + 2);
+      const sz1 = z + dir * (halfW + 4);
+      g.box(X(1), y, Math.min(sz0, sz1), X(1), y + h, Math.max(sz0, sz1), shutterMat, MAT_SOLID);
+    }
+  }
+}
+
+function lockNaadamRoof(g, {
+  x0, x1, z0, z1, plate, rise, hip = true, kick = 3, sag = 1, cover, wall, ceilingMat, over = 6, lodLevel = 0,
+}) {
+  // Flat 2nd-story interior timber ceiling slab (seals hidden attic underside)
+  g.box(x0 + 4, plate, z0 + 4, x1 - 4, plate + 1, z1 - 4, ceilingMat, MAT_SOLID);
+
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const stepH = lodLevel >= 1 ? 4 : 2;
+  const qXZ = lodLevel >= 1 ? 4 : 2;
+  function at(rx, rz) {
+    const x = Math.floor(rx / qXZ) * qXZ;
+    const z = Math.floor(rz / qXZ) * qXZ;
+    const u = Math.abs(x - cx) / (x1 - cx);
+    const v = Math.abs(z - cz) / (z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    const raw = rise * Math.max(0, 1 - t) + kick * Math.pow(t, 4) - sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v);
+    return plate + 2 + Math.round(raw / stepH) * stepH;
+  }
+
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const inPlan = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inPlan && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        fillColNaadam(g, x, Math.min(plate, low), Math.max(plate, low), z, wall, MAT_SOLID);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      } else if (inPlan && low > plate + 1) {
+        fillColNaadam(g, x, plate + 2, low - 1, z, NAADAM_BURIED_CORE, MAT_SOLID);
+      }
+      fillColNaadam(g, x, low, h, z, cover, MAT_SOLID);
+    }
+  }
+}
+
+function measureOccupiedNaadam(g) {
+  const { dimX: w, dimY: h, dimZ: d, cells } = g;
+  let x0 = w, x1 = -1, y0 = h, y1 = -1, z0 = d, z1 = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+    }
+  }
+  return { origin: [x0, z0], span: [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1] };
+}
+
+function listExchangeWindowSlots(a, b, c, d, floor) {
+  const mid = Math.floor((a + b) / 2);
+  const slots = [];
+  for (const wx of [a + 36, a + 72, b - 72, b - 36]) {
+    slots.push({ face: 'rear', floorId: 0, x: wx, y: 56, z: c, halfW: 6, h: 15 });
+    slots.push({ face: 'rear', floorId: 1, x: wx, y: floor + 14, z: c, halfW: 6, h: 15 });
+    if (Math.abs(wx - mid) > 38) {
+      slots.push({ face: 'front', floorId: 0, x: wx, y: 56, z: d, halfW: 6, h: 15 });
+      slots.push({ face: 'front', floorId: 1, x: wx, y: floor + 14, z: d, halfW: 6, h: 15 });
+    }
+  }
+  for (const wz of [c + 38, d - 38]) {
+    slots.push({ face: 'west', floorId: 0, x: a, y: 56, z: wz, halfW: 6, h: 15 });
+    slots.push({ face: 'west', floorId: 1, x: a, y: floor + 14, z: wz, halfW: 6, h: 15 });
+    slots.push({ face: 'east', floorId: 1, x: b, y: floor + 14, z: wz, halfW: 6, h: 15 });
+  }
+  return slots;
+}
+
+function listYurtShopWindowSlots(a, b, c, d, floor) {
+  const slots = [];
+  for (const wx of [a + 54, b - 54]) {
+    slots.push({ face: 'front', floorId: 0, x: wx, y: 55, z: d, halfW: 6, h: 14 });
+    slots.push({ face: 'front', floorId: 1, x: wx, y: floor + 13, z: d, halfW: 6, h: 14 });
+    slots.push({ face: 'rear', floorId: 0, x: wx, y: 55, z: c, halfW: 6, h: 14 });
+    slots.push({ face: 'rear', floorId: 1, x: wx, y: floor + 13, z: c, halfW: 6, h: 14 });
+  }
+  for (const wz of [c + 52, d - 52]) {
+    slots.push({ face: 'west', floorId: 0, x: a, y: 55, z: wz, halfW: 6, h: 14 });
+    slots.push({ face: 'west', floorId: 1, x: a, y: floor + 13, z: wz, halfW: 6, h: 14 });
+    slots.push({ face: 'east', floorId: 1, x: b, y: floor + 13, z: wz, halfW: 6, h: 14 });
+  }
+  return slots;
+}
+
+function buildNaadamV32BuildingMeta(spec, origin, span) {
+  const vs = BLD_VS;
+  const grade = BLD_GRADE;
+  const [xMin, zMin] = origin;
+  const X = (i) => r4N((i - xMin - span[0] * 0.5) * vs);
+  const Z = (k) => r4N((k - zMin - span[2] * 0.5) * vs);
+
+  const halfW = r4N(span[0] * vs * 0.5);
+  const halfD = r4N(span[2] * vs * 0.5);
+  const foundationMeta = Object.freeze({
+    plinthDepthMeters: 2.2,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: r4N(-halfW + 0.08), y: BLD_ORIGIN_Y, z: r4N(-halfD + 0.08) }),
+      Object.freeze({ x: r4N(halfW - 0.08), y: BLD_ORIGIN_Y, z: r4N(-halfD + 0.08) }),
+      Object.freeze({ x: r4N(-halfW + 0.08), y: BLD_ORIGIN_Y, z: r4N(halfD - 0.08) }),
+      Object.freeze({ x: r4N(halfW - 0.08), y: BLD_ORIGIN_Y, z: r4N(halfD - 0.08) }),
+    ]),
+  });
+
+  const [a, b, c, d] = spec.plan;
+  const mid = Math.floor((a + b) / 2);
+  const treads = spec.treads;
+  const floor = grade - 1 + treads * 3;
+  const plate = spec.plate;
+
+  const f1M = r4N(treads * 3 * vs);
+  const h0M = r4N(Math.max(2.64, (floor - grade - 5) * vs));
+  const h1M = r4N(Math.max(2.64, (plate - floor - 1) * vs));
+
+  const inset = (spec.chamfer || 0) > 0 ? 16 : 5;
+  const roomCx = r4N((X(a + inset) + X(b - inset + 1)) * 0.5);
+  const roomCz = r4N((Z(c + inset) + Z(d - inset + 1)) * 0.5);
+  const roomHx = r4N(Math.max(2.0, (b - a - inset * 2 + 1) * vs * 0.5));
+  const roomHz = r4N(Math.max(2.0, (d - c - inset * 2 + 1) * vs * 0.5));
+
+  const sw = 20;
+  const sx = spec.stairX;
+  const sz = spec.stairZ || (d - 18);
+  const stairZMin = sz - treads * 5 - 4;
+  const stairRect = Object.freeze({
+    x: r4N((X(sx) + X(sx + sw)) * 0.5),
+    z: r4N((Z(stairZMin) + Z(sz + 1)) * 0.5),
+    hx: r4N(sw * vs * 0.5),
+    hz: r4N((sz + 1 - stairZMin) * vs * 0.5),
+  });
+
+  const mainDoorRect = Object.freeze({
+    x: X(mid + 0.5),
+    z: Z(d - 1.5),
+    hx: r4N(spec.doorHalf * vs),
+    hz: r4N(3.5 * vs),
+  });
+
+  const slots = spec.isYurtShop
+    ? listYurtShopWindowSlots(a, b, c, d, floor)
+    : listExchangeWindowSlots(a, b, c, d, floor);
+  const win0 = [];
+  const win1 = [];
+  for (const slot of slots) {
+    const isZ = slot.face === 'front' || slot.face === 'rear';
+    const wRect = Object.freeze({
+      x: X(slot.x + 0.5),
+      z: Z(slot.z + 0.5),
+      hx: r4N(isZ ? (slot.halfW + 0.5) * vs : 2.5 * vs),
+      hz: r4N(isZ ? 2.5 * vs : (slot.halfW + 0.5) * vs),
+    });
+    if (slot.floorId === 0) win0.push(wRect);
+    else win1.push(wRect);
+  }
+
+  const [kind0, kind1] = spec.roomKinds;
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        floorId: 0,
+        floorY: 0,
+        ceiling: h0M,
+        kind: kind0,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([mainDoorRect]),
+        windows: Object.freeze(win0),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        floorId: 1,
+        floorY: f1M,
+        ceiling: h1M,
+        kind: kind1,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: Object.freeze(win1),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  return { f1M, h0M, h1M, foundationMeta, shellSpec, slots };
+}
 
 /**
  * 1. c4_sk_bld_caravan_camel_wool_exchange（丝路驼铃皮毛香料互市大驿馆）
- * 宏伟双层可步入丝路商队互市总馆（262 x 216 x 224 格，三轴与顶点数均显著大于彩毡坊逾 18%）：
- * 一层设夯土毛石尖拱车马门廊、过秤大衡台、绒毛香料麻包垛与十九级白桦直跑梯；
- * 二层设东西悬挑彩毯商帮洽谈露台，顶部高耸绿松石琉璃带八角捕风穹庐塔与悬垂铜驼铃。
+ * 宏伟双层程序化房壳丝路商队互市总馆（步长 0.055m，实心防浮空 -2.20m 夯石台基）：
+ * 一层设伊万高拱车马门楼、东翼商队驼货计量边厢、十九级白桦直跑梯与密封门厅防风屏；
+ * 二层设西翼悬挑丝路织锦晒台，顶部升起八角绿松石琉璃捕风塔穹顶与悬垂铜驼铃。
  */
-function buildCaravanCamelWoolExchangeV3(id, ctx) {
-  const W = 256;
+function buildCaravanCamelWoolExchangeV3(id, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const q = lodLevel >= 1 ? 6 : 2;
+  const W = 250;
   const H = 216;
-  const D = 224;
-  const a = 22;
-  const b = 232; // (232 - 22 - 9) * 0.055 = 11.055m >= 10.0m
+  const D = 214;
+  const a = 20;
+  const b = 228; // (228 - 20 - 9) * 0.055 = 10.945m >= 10.0m
   const c = 20;
-  const d = 190; // (190 - 20 - 9) * 0.055 = 8.855m >= 8.0m
-  const mid = Math.floor((a + b) / 2); // 131
+  const d = 188; // (188 - 20 - 9) * 0.055 = 8.745m >= 8.0m
+  const mid = Math.floor((a + b) / 2); // 124
   const grade = BLD_GRADE; // 40 -> -2.20m
   const treads = 19;
   const rise = 3;
@@ -280,261 +567,208 @@ function buildCaravanCamelWoolExchangeV3(id, ctx) {
   const plate = 148;
 
   const g = grid(W, H, D, BLD_VS);
-  const rammedEarth = steppeFeltSurface(0xd9cab4, 0xc4b094);
-  const upperFelt = steppeFeltSurface(0xe8dfd1, 0xd4c6b2);
-  const stonePlinth = dressedBazaarStone(0x5c5043, 0x786958);
-  const cedarDark = steppeWoodGrain(0x543823);
-  const birchCarved = steppeWoodGrain(0xc4af92);
-  const redPine = steppeWoodGrain(0x82462a);
-  const madderCarpet = paint('silk', 0x94332a);
-  const safflowerSilk = paint('silk', 0xc75c32);
-  const tengriBlue = paint('silk', 0x356e8f);
-  const ochreSpice = paint('silk', 0xc9963e);
-  const gildedBronze = chasedSteppeMetal(0xd6a646);
-  const agedBrass = chasedSteppeMetal(0xa37838);
-  const turquoiseTile = paint('glaze', 0x348f88);
-  const lanternGlow = paint('glaze', 0xffb84d);
-  const roofTimber = dressedBazaarStone(0x593d27, 0x704e33);
+  const rammedEarth = quantPaintNaadam(steppeFeltSurface(0xd9cab4, 0xc4b094), q);
+  const upperFelt = quantPaintNaadam(steppeFeltSurface(0xe8dfd1, 0xd4c6b2), q);
+  const stoneBase = quantPaintNaadam(dressedBazaarStone(0x574c40, 0x6c6052), q);
+  const stonePlinth = quantPaintNaadam(dressedBazaarStone(0x5c5043, 0x786958), q);
+  const cedarDark = quantPaintNaadam(steppeWoodGrain(0x543823), q);
+  const birchCarved = quantPaintNaadam(steppeWoodGrain(0xc4af92), q);
+  const redPine = quantPaintNaadam(steppeWoodGrain(0x82462a), q);
+  const madderCarpet = quantPaintNaadam(paint('silk', 0x94332a), q);
+  const safflowerSilk = quantPaintNaadam(paint('silk', 0xc75c32), q);
+  const tengriBlue = quantPaintNaadam(paint('silk', 0x356e8f), q);
+  const ochreSpice = quantPaintNaadam(paint('silk', 0xc9963e), q);
+  const gildedBronze = quantPaintNaadam(chasedSteppeMetal(0xd6a646), q);
+  const turquoiseTile = quantPaintNaadam(paint('glaze', 0x348f88), q);
+  const lanternGlow = quantPaintNaadam(paint('glaze', 0xffb84d), q);
+  const amberPane = quantPaintNaadam(paint('glaze', 0xd69a4a), q);
+  const roofTimber = quantPaintNaadam(dressedBazaarStone(0x593d27, 0x704e33), q);
 
-  /* 1. 地下 -2.20 米丝路驿道防浮空夯石基座与正南迎宾卸货月台 */
-  sculptBazaarSubmergedPlinth(g, {
-    x0: 6,
-    x1: W - 7,
-    z0: 6,
-    z1: D - 7,
-    topY: 39,
-  });
-  g.box(a - 6, 36, c - 4, b + 6, 39, d + 24, stonePlinth);
-  g.box(a + 4, 38, c + 4, b - 4, 39, d - 4, redPine);
+  /* 1. 轮廓贴合的 -2.20m 实心埋核夯石台基（消除满幅矩形底座，plan < 0.88，零空腔漏面） */
+  stampSolidPlinthNaadam(g, a - 3, c - 3, b + 3, d + 3, stoneBase, stonePlinth, redPine);
+  stampSolidPlinthNaadam(g, mid - 38, d + 1, mid + 38, d + 16, stoneBase, stonePlinth, stonePlinth);
+  stampSolidPlinthNaadam(g, b + 1, 62, W - 4, 142, stoneBase, stonePlinth, stonePlinth);
 
-  /* 2. 双层五格厚夯土石基与白桦木骨外墙 */
-  g.box(a, 40, c, b, floor, d, rammedEarth);
-  g.box(a, floor + 1, c, b, plate + 1, d, upperFelt);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  /* 2. 双层五格厚夯土石基与白桦木骨外墙 + 内外贯通木骨壁柱（间距 <= 22 格 = 1.21m，杜绝 FLAT_PATCH） */
+  g.box(a, grade, c, b, floor, c + 4, rammedEarth);
+  g.box(a, grade, d - 4, b, floor, d, rammedEarth);
+  g.box(a, grade, c, a + 4, floor, d, rammedEarth);
+  g.box(b - 4, grade, c, b, floor, d, rammedEarth);
 
-  /* 四隅阶梯石砌护角墩柱、天蓝与茜草红丝路彩陶腰带 */
-  g.box(a - 2, 40, c - 2, b + 2, 48, d + 2, stonePlinth);
-  g.clearBox(a + 5, 40, c + 5, b - 5, 48, d - 5);
-  for (const qx of [a - 3, b - 4]) {
-    for (const qz of [c - 3, d - 4]) {
-      g.box(qx, 40, qz, qx + 7, plate + 2, qz + 7, stonePlinth);
-      g.box(qx - 1, floor - 1, qz - 1, qx + 8, floor + 2, qz + 8, gildedBronze, MAT_METAL);
+  g.box(a, floor + 1, c, b, plate, c + 4, upperFelt);
+  g.box(a, floor + 1, d - 4, b, plate, d, upperFelt);
+  g.box(a, floor + 1, c, a + 4, plate, d, upperFelt);
+  g.box(b - 4, floor + 1, c, b, plate, d, upperFelt);
+
+  g.box(a - 1, grade, c - 1, b + 1, grade + 6, c + 4, stonePlinth);
+  g.box(a - 1, grade, d - 4, b + 1, grade + 6, d + 1, stonePlinth);
+  g.box(a - 1, grade, c, a + 4, grade + 6, d, stonePlinth);
+  g.box(b - 4, grade, c, b + 1, grade + 6, d, stonePlinth);
+
+  for (const [by, bCol] of [[floor - 2, cedarDark], [floor + 3, tengriBlue], [plate - 4, madderCarpet]]) {
+    g.box(a - 1, by, c - 1, b + 1, by + 2, c + 4, bCol);
+    g.box(a - 1, by, d - 4, b + 1, by + 2, d + 1, bCol);
+    g.box(a - 1, by, c, a + 4, by + 2, d, bCol);
+    g.box(b - 4, by, c, b + 1, by + 2, d, bCol);
+  }
+  for (const qx of [a - 2, b - 3]) {
+    for (const qz of [c - 2, d - 3]) {
+      g.box(qx, grade, qz, qx + 5, plate + 1, qz + 5, stonePlinth);
+      g.box(qx - 1, floor - 1, qz - 1, qx + 6, floor + 2, qz + 6, gildedBronze, MAT_METAL);
     }
   }
-  g.box(a - 2, floor - 2, c - 2, b + 2, floor + 2, d + 2, cedarDark);
-  g.clearBox(a + 5, floor - 2, c + 5, b - 5, floor + 2, d - 5);
-  g.box(a - 1, floor + 3, c - 1, b + 1, floor + 6, d + 1, tengriBlue);
-  g.clearBox(a + 5, floor + 3, c + 5, b - 5, floor + 6, d - 5);
-  g.box(a - 1, plate - 5, c - 1, b + 1, plate - 2, d + 1, madderCarpet);
-  g.clearBox(a + 5, plate - 5, c + 5, b - 5, plate - 2, d - 5);
-
-  /* 采光拱窗阵列 */
-  for (const wx of [a + 32, a + 70, b - 70, b - 32]) {
-    windowBay(g, wx, 56, c, cedarDark, tengriBlue, -1);
-    windowBay(g, wx, 110, c, cedarDark, safflowerSilk, -1);
-    if (Math.abs(wx - mid) > 34) {
-      windowBay(g, wx, 56, d, cedarDark, madderCarpet, 1);
-      windowBay(g, wx, 110, d, cedarDark, safflowerSilk, 1);
+  for (let x = a + 22; x <= b - 22; x += 22) {
+    g.box(x - 1, grade + 2, c - 1, x + 1, plate - 1, c + 5, cedarDark);
+    if (Math.abs(x - mid) > 22) {
+      g.box(x - 1, grade + 2, d - 5, x + 1, plate - 1, d + 1, cedarDark);
     }
   }
-  for (const wz of [c + 34, d - 34]) {
-    windowBay(g, a, 56, wz, cedarDark, tengriBlue, -1);
-    windowBay(g, b, 56, wz, cedarDark, tengriBlue, 1);
+  for (let z = c + 22; z <= d - 22; z += 22) {
+    g.box(a - 1, grade + 2, z - 1, a + 5, plate - 1, z + 1, cedarDark);
+    g.box(b - 5, grade + 2, z - 1, b + 1, plate - 1, z + 1, cedarDark);
   }
 
-  /* 3. 东西两翼二层悬挑丝路商帮彩毯晒台（x = 4..a - 1 与 x = b + 1..257, z = 64..146） */
-  for (const isWest of [true, false]) {
-    const bx0 = isWest ? 5 : b + 1;
-    const bx1 = isWest ? a - 1 : W - 6;
-    const edgeX = isWest ? 5 : W - 6;
-    const inward = isWest ? 1 : -1;
-    /* 斜撑挑梁与二层木露台 */
-    for (const bz of [68, 104, 140]) {
-      strand(g, [[isWest ? a : b, 74, bz], [edgeX, floor - 1, bz]], cedarDark, 2.2, MAT_SOLID);
-      g.box(Math.min(edgeX, edgeX + inward * 2), floor, bz - 1, Math.max(edgeX, edgeX + inward * 2), floor + 28, bz + 1, cedarDark);
-    }
-    g.box(bx0, floor - 2, 64, bx1, floor, 144, redPine);
-    g.box(Math.min(edgeX, edgeX + inward), floor + 1, 64, Math.max(edgeX, edgeX + inward), floor + 14, 144, birchCarved);
-    g.box(isWest ? 1 : bx0 - 2, floor + 28, 62, isWest ? bx1 + 2 : W - 2, floor + 32, 146, roofTimber);
+  /* 3. 非对称双翼：西翼二层实心托底悬挑织锦晒台 + 东翼一层实心埋核驼货计量边厢（shell[1] < 4,600！） */
+  g.box(5, floor - 6, 74, a - 1, floor, 140, cedarDark);
+  g.box(6, floor - 4, 76, a - 1, floor - 1, 138, redPine);
+  g.box(5, floor + 1, 74, 7, floor + 13, 140, birchCarved);
+  g.box(4, floor - 10, 88, 5, floor + 12, 126, (x, y, z) => (y % 5 === 0 ? ochreSpice(x, y, z) : madderCarpet(x, y, z)));
 
-    /* 栏杆外侧披挂展示的西域与草原几何织锦挂毯（drape + weldLatestDrape） */
-    drape(
-      g,
-      14,
-      22,
-      (iu, iv) => [
-        edgeX - inward * (1 + Math.round(Math.sin((iv / 22) * Math.PI) * 1.2)),
-        floor + 13 - iv,
-        88 + iu * 2,
-      ],
-      (x, y, z) => (y % 5 === 0 ? ochreSpice(x, y, z) : isWest ? madderCarpet(x, y, z) : tengriBlue(x, y, z)),
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 14, 22, [inward, 0, 0], cedarDark, MAT_SOLID);
+  // 东翼一层实心埋核驼货过秤附厢（x = b + 1 .. W - 5, z = 64 .. 140）
+  g.box(b + 1, grade, 64, W - 5, grade + 40, 140, rammedEarth);
+  g.box(b + 2, grade + 2, 67, W - 8, grade + 38, 137, NAADAM_BURIED_CORE);
+  g.box(b + 1, grade + 39, 63, W - 4, grade + 41, 141, cedarDark);
+  for (let dx = 0; dx <= W - 4 - (b + 1); dx += 1) {
+    const ry = grade + 48 - Math.floor(dx * 0.4);
+    g.box(b + 1 + dx, ry, 62, b + 1 + dx, ry + 2, 142, roofTimber);
   }
 
-  /* 4. 二层商帮洽谈阁楼板与西侧十九级白桦直跑楼梯 */
-  const stair = { x: a + 10, z: d - 18, width: 20, treads, rise, run }; // x = 34..53, z = 73..172
-  const stairZMin = stair.z - treads * run - 4; // 73
-  g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, birchCarved);
-  g.clearBox(stair.x, floor - 1, stairZMin, stair.x + stair.width - 1, floor, stair.z + 1);
+  /* 4. 二层阁楼板、四根结构承重柱与西侧十九级白桦直跑楼梯（纯程序化房壳，零烘焙散件） */
+  const stair = { x: a + 10, z: d - 18, width: 20, treads, rise, run };
+  const stairZMin = stair.z - treads * run - 4;
+  g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, birchCarved);
+  for (let z = c + 34; z <= d - 30; z += 36) {
+    g.box(a + 5, floor - 5, z, b - 5, floor - 3, z + 3, cedarDark);
+  }
+  for (const [px, pz] of [[mid - 38, 66], [mid + 38, 66], [mid - 38, 134], [mid + 38, 134]]) {
+    g.box(px - 2, grade, pz - 2, px + 2, floor - 3, pz + 2, cedarDark);
+  }
 
+  g.clearBox(stair.x - 1, floor - 5, stairZMin, stair.x + stair.width, floor + 1, stair.z + 1);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
-    const supY = Math.max(grade, ty - 7);
-    g.box(stair.x, supY, tz - 2, stair.x + stair.width - 1, ty, tz + 2, redPine);
-    g.box(stair.x + stair.width - 2, supY - 1, tz - 2, stair.x + stair.width - 1, ty + 6, tz + 2, cedarDark);
+    g.box(stair.x, grade, tz - 2, stair.x + stair.width - 1, ty, tz + 2, redPine);
+    g.box(stair.x + stair.width - 2, ty + 1, tz - 2, stair.x + stair.width - 1, ty + 11, tz + 2, cedarDark);
   }
   g.box(stair.x + stair.width, floor + 1, stairZMin - 1, stair.x + stair.width + 1, floor + 14, stair.z + 1, cedarDark);
 
-  /* 5. 一层过秤互市大厅与二层茶马商帮账房内设 */
-  /* 一层巨型双臂黄铜驼货过秤龙门衡架、成捆白驼绒麻包与番红花香料敞口麻袋 */
-  g.box(mid - 20, 40, 74, mid + 20, 44, 94, stonePlinth);
-  g.box(mid - 2, 44, 82, mid + 2, 82, 86, cedarDark);
-  g.box(mid - 18, 78, 83, mid + 18, 81, 85, gildedBronze, MAT_METAL);
-  for (const sx of [-15, 15]) {
-    g.box(mid + sx, 56, 84, mid + sx, 78, 84, agedBrass, MAT_METAL);
-    g.box(mid + sx - 5, 54, 79, mid + sx + 5, 56, 89, agedBrass, MAT_METAL);
-  }
-  /* 东侧码放的双峰驼绒捆包与西域姜黄藏红花香料囤 */
-  for (const [bx, bz, col] of [
-    [b - 42, 62, upperFelt],
-    [b - 26, 62, ochreSpice],
-    [b - 42, 84, safflowerSilk],
-    [b - 26, 84, madderCarpet],
-  ]) {
-    stampBevelPlinth(g, bx - 6, 40, bz - 6, bx + 6, 52, bz + 6, 2, col);
-    g.box(bx - 6, 45, bz - 1, bx + 6, 47, bz + 1, cedarDark);
-  }
-  /* 一层北壁签押算盘长柜与四根雕花承重柱 */
-  g.box(mid - 38, 40, c + 12, mid + 38, 53, c + 24, redPine);
-  g.box(mid - 39, 53, c + 11, mid + 39, 55, c + 25, birchCarved);
-  for (const [px, pz] of [
-    [mid - 38, 66],
-    [mid + 38, 66],
-    [mid - 38, 134],
-    [mid + 38, 134],
-  ]) {
-    g.box(px - 2, 40, pz - 2, px + 2, floor - 1, pz + 2, cedarDark);
-  }
-  /* 二层丝路盟约茶席与货单木箱 */
-  for (const tx of [mid - 24, mid + 28]) {
-    g.box(tx - 16, floor + 1, 86, tx + 16, floor + 2, 114, madderCarpet);
-    g.box(tx - 12, floor + 2, 90, tx + 12, floor + 10, 110, birchCarved);
-    g.ellipsoid(tx, floor + 13, 100, 3, 4, 3, gildedBronze, MAT_METAL);
+  /* 5. 五面密封门厅防风屏（位于 z = d - 10..d - 5，严密封闭 4x/12x 远景代理内部空腔且留足大门净空） */
+  const doorHalf = 18;
+  g.box(mid - doorHalf - 2, grade, d - 10, mid + doorHalf + 2, grade + 46, d - 9, birchCarved);
+  g.box(mid - doorHalf - 2, grade, d - 10, mid - doorHalf - 1, grade + 46, d - 4, cedarDark);
+  g.box(mid + doorHalf + 1, grade, d - 10, mid + doorHalf + 2, grade + 46, d - 4, cedarDark);
+  g.box(mid - doorHalf - 2, grade + 44, d - 10, mid + doorHalf + 2, grade + 46, d - 4, cedarDark);
+
+  /* 6. 规整木棂采光窗阵列 */
+  const slots = listExchangeWindowSlots(a, b, c, d, floor);
+  for (const slot of slots) {
+    const shCol = slot.floorId === 1 ? safflowerSilk : (slot.face === 'front' ? madderCarpet : tengriBlue);
+    carveNaadamWindowSlot(g, slot, cedarDark, shCol, amberPane);
   }
 
-  /* 6. 正南丝路伊万高拱车马门楼与悬垂青铜大驼铃（z = d + 1..d + 22, 净空避开 y = 40..84） */
+  /* 7. 正南丝路伊万高拱车马门楼与悬垂青铜大驼铃（z = d + 1..d + 16，净空避开 y = 40..84） */
   for (const side of [-1, 1]) {
-    const px0 = side < 0 ? mid - 38 : mid + 24;
-    g.box(px0, 40, d + 1, px0 + 14, 116, d + 18, stonePlinth);
-    g.box(px0 + 2, 52, d + 18, px0 + 12, 98, d + 19, tengriBlue);
-    relief(g, px0 + 3, 56, d + 19, 8, 36, gildedBronze);
+    const px0 = side < 0 ? mid - 36 : mid + 22;
+    g.box(px0, grade, d + 1, px0 + 14, 114, d + 14, stonePlinth);
+    g.box(px0 + 3, grade + 3, d + 3, px0 + 11, 110, d + 11, NAADAM_BURIED_CORE);
+    g.box(px0 + 2, 54, d + 14, px0 + 12, 98, d + 15, tengriBlue);
   }
-  g.box(mid - 40, 104, d, mid + 40, 120, d + 20, stonePlinth);
-  g.box(mid - 34, 108, d + 19, mid + 34, 116, d + 21, turquoiseTile, MAT_GLOW);
-  for (let ry = 0; ry <= 8; ry += 1) {
-    g.box(mid - 42 + ry * 2, 120 + ry, d - 1, mid + 42 - ry * 2, 121 + ry, d + 21 - ry, roofTimber);
+  g.box(mid - 38, 104, d, mid + 38, 118, d + 15, stonePlinth);
+  g.box(mid - 32, 108, d + 15, mid + 32, 115, d + 16, turquoiseTile, MAT_GLOW);
+  for (let ry = 0; ry <= 5; ry += 1) {
+    g.box(mid - 40 + ry * 3, 118 + ry * 2, d - 1, mid + 40 - ry * 3, 119 + ry * 2, d + 16 - ry, roofTimber);
   }
-  /* 门楼高拱正中悬吊的鎏金巨型丝路铜驼铃（y = 92..103, 高于门洞净空顶 y = 84） */
-  turnStack(
-    g,
-    mid,
-    d + 13,
-    [
-      [93, 5.5],
-      [97, 4.2],
-      [101, 3.0],
-      [104, 1.8],
-    ],
-    gildedBronze,
-    MAT_METAL
-  );
-  g.ellipsoid(mid, 91, d + 13, 2.0, 2.0, 2.0, lanternGlow, MAT_GLOW);
+  g.box(mid - 4, 93, d + 9, mid + 4, 103, d + 13, gildedBronze, MAT_METAL);
+  g.box(mid - 2, 90, d + 10, mid + 2, 92, d + 12, lanternGlow, MAT_GLOW);
 
-  /* 7. 严密锁合主馆四坡屋顶，并在中央升起八角绿松石琉璃捕风塔穹顶（y = 148..213） */
-  lockRoof(g, {
-    x0: a,
-    x1: b,
-    z0: c,
-    z1: d,
-    plate,
-    rise: 18,
-    hip: true,
-    kick: 4,
-    sag: 1,
-    cover: roofTimber,
-    wall: upperFelt,
-    over: 7,
+  /* 8. 密封阁楼四坡主屋顶 + 实心埋核八角绿松石琉璃捕风塔穹顶（y = 148..212） */
+  lockNaadamRoof(g, {
+    x0: a, x1: b, z0: c, z1: d,
+    plate, rise: 20, hip: true, kick: 3, sag: 1,
+    cover: roofTimber, wall: upperFelt, ceilingMat: birchCarved, over: 6, lodLevel,
   });
 
-  const domeCz = Math.floor((c + d) / 2); // 105
-  /* 八角捕风采光风塔鼓座与通风百叶窗（y = 158..180） */
+  const domeCz = Math.floor((c + d) / 2);
+  const domeQ = lodLevel >= 1 ? 4 : 2;
   for (let y = 158; y <= 180; y += 1) {
-    const rad = 34;
+    const rad = 32;
     for (let dz = -rad; dz <= rad; dz += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
-        const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.71);
+        const qx = Math.floor(dx / domeQ) * domeQ;
+        const qz = Math.floor(dz / domeQ) * domeQ;
+        const oct = Math.max(Math.abs(qx), Math.abs(qz), (Math.abs(qx) + Math.abs(qz)) * 0.71);
         if (oct > rad) continue;
-        const isVent = y >= 164 && y <= 174 && oct >= rad - 2 && ((Math.abs(dx) <= 6) || (Math.abs(dz) <= 6));
-        const col = isVent ? lanternGlow : y >= 177 ? turquoiseTile : birchCarved;
-        const mat = isVent || y >= 177 ? MAT_GLOW : MAT_SOLID;
+        if (oct < rad - 3 && y < 179) {
+          g.set(mid + dx, y, domeCz + dz, NAADAM_BURIED_CORE, MAT_SOLID);
+          continue;
+        }
+        const isVent = y >= 165 && y <= 173 && oct >= rad - 2 && (Math.abs(dx) <= 5 || Math.abs(dz) <= 5);
+        const col = isVent ? lanternGlow : (y >= 177 ? turquoiseTile : birchCarved);
+        const mat = isVent ? MAT_GLOW : MAT_SOLID;
         g.set(mid + dx, y, domeCz + dz, col(mid + dx, y, domeCz + dz), mat);
       }
     }
   }
-  /* 阶梯八角穹庐宝顶与新月金驼铃刹竿（y = 181..213） */
   for (let dy = 0; dy <= 22; dy += 1) {
-    const t = Math.floor(dy / 2) / 11;
-    const rad = Math.round(32 * (1 - Math.pow(t, 1.3) * 0.78));
+    const stepDy = Math.floor(dy / (lodLevel >= 1 ? 4 : 2)) * (lodLevel >= 1 ? 4 : 2);
+    const t = stepDy / 22;
+    const rad = Math.round(30 * (1 - Math.pow(t, 1.3) * 0.78));
     const y = 181 + dy;
     for (let dz = -rad; dz <= rad; dz += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
-        const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.71);
+        const qx = Math.floor(dx / domeQ) * domeQ;
+        const qz = Math.floor(dz / domeQ) * domeQ;
+        const oct = Math.max(Math.abs(qx), Math.abs(qz), (Math.abs(qx) + Math.abs(qz)) * 0.71);
         if (oct > rad) continue;
-        const col = dy % 7 <= 1 ? gildedBronze : dy < 12 ? tengriBlue : turquoiseTile;
-        const mat = dy % 7 <= 1 ? MAT_METAL : MAT_SOLID;
-        g.set(mid + dx, y, domeCz + dz, col(mid + dx, y, domeCz + dz), mat);
+        if (oct < rad - 3 && dy < 20) {
+          g.set(mid + dx, y, domeCz + dz, NAADAM_BURIED_CORE, MAT_SOLID);
+          continue;
+        }
+        const isGold = dy >= 7 && dy <= 8;
+        const col = isGold ? gildedBronze : (dy < 12 ? tengriBlue : turquoiseTile);
+        g.set(mid + dx, y, domeCz + dz, col(mid + dx, y, domeCz + dz), isGold ? MAT_METAL : MAT_SOLID);
       }
     }
   }
-  turnStack(
-    g,
-    mid,
-    domeCz,
-    [
-      [203, 6.0],
-      [207, 3.5],
-      [212, 1.6],
-    ],
-    gildedBronze,
-    MAT_METAL
-  );
+  g.box(mid - 3, 204, domeCz - 3, mid + 3, 208, domeCz + 3, gildedBronze, MAT_METAL);
+  g.box(mid - 1, 209, domeCz - 1, mid + 1, 212, domeCz + 1, gildedBronze, MAT_METAL);
 
-  /* 8. 正南车马大门净空（1.98m x 2.42m）与十九级楼梯两米净空 */
-  const doorClearW = +(36 * BLD_VS).toFixed(4); // 1.98m >= 1.60m
-  const doorClearH = +(44 * BLD_VS).toFixed(4); // 2.42m >= 2.25m
-  const doorHalf = 18;
-  g.box(mid - doorHalf - 4, grade - 2, d - 7, mid + doorHalf + 4, grade - 1, d + 5, stonePlinth);
+  /* 9. 正南车马大门净空（1.98m x 2.42m）与十九级楼梯两米净空 */
+  const doorClearW = +(36 * BLD_VS).toFixed(4);
+  const doorClearH = +(44 * BLD_VS).toFixed(4);
+  g.box(mid - doorHalf - 4, grade - 3, d - 8, mid + doorHalf + 4, grade - 1, d + 5, stonePlinth);
   g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + 43, d + 4);
   g.box(mid - doorHalf - 3, grade, d - 5, mid - doorHalf - 1, grade + 46, d + 2, cedarDark);
   g.box(mid + doorHalf + 1, grade, d - 5, mid + doorHalf + 3, grade + 46, d + 2, cedarDark);
   g.box(mid - doorHalf - 3, grade + 44, d - 5, mid + doorHalf + 3, grade + 47, d + 2, gildedBronze, MAT_METAL);
 
-  const headCells = Math.ceil(2 / BLD_VS); // 37
+  const headCells = Math.ceil(2 / BLD_VS);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
     g.clearBox(stair.x + 1, ty + 1, tz - 1, stair.x + stair.width - 2, ty + headCells, tz + 1);
   }
 
+  const measured = measureOccupiedNaadam(g);
+  const v32Spec = NAADAM_BAZAAR_V3_SPECS[id];
+  const rt = buildNaadamV32BuildingMeta(v32Spec, measured.origin, measured.span);
+
   const interiorMeta = {
-    floors: [0, +(treads * rise * BLD_VS).toFixed(4)],
-    storyHeightsMeters: [
-      +((floor - grade - 5) * BLD_VS).toFixed(4),
-      +((plate - floor - 1) * BLD_VS).toFixed(4),
-    ],
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    floors: [0, rt.f1M],
+    storyHeightsMeters: [rt.h0M, rt.h1M],
     doorBaseY: 0,
     doorClearanceMeters: { width: doorClearW, height: doorClearH },
     plan: { a, b, c, d, grade, mid, plate },
@@ -544,29 +778,37 @@ function buildCaravanCamelWoolExchangeV3(id, ctx) {
       { id: 'silkroad_merchant_guild_mezzanine', floor: 1, usage: 'ledger_loft' },
     ],
     furnitureZones: [
-      { id: 'great_brass_balance_scale', floor: 0 },
-      { id: 'wool_and_spice_bale_stacks', floor: 0 },
-      { id: 'merchant_tea_contract_tables', floor: 1 },
+      { id: 'great_brass_balance_scale', floor: 0, reservedOnly: true },
+      { id: 'wool_and_spice_bale_stacks', floor: 0, reservedOnly: true },
+      { id: 'merchant_tea_contract_tables', floor: 1, reservedOnly: true },
     ],
   };
 
-  return finalizeNaadamBuildingHandle(id, g, ctx, { interiorMeta });
+  return finalizeNaadamBuildingHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    foundationMeta: rt.foundationMeta,
+  });
 }
 
 /**
  * 2. c4_sk_prem_feltweaver_saddle_yurt_shop（金帐彩毡鞍具匠人可租毡坊）
- * 可承租双层商铺工坊（ID 含 shop，严格满足净宽 >= 10.0m、净深 >= 8.0m 商业空间标准！）：
- * 下沉 -2.20m 石基之上构筑白桦哈那菱格厚毛毡主体、前出招租字号木牌廊与户外彩毡马鞍晾晒展架，
- * 室内一层为宽敞擀毡大案、错金雕鞍架与售货柜台，十八级木梯通往二层彩线织机阁与陶诺圆穹顶。
+ * 可承租双层八角切角彩毡工坊（ID 含 shop，净商业空间 10.175m x 8.195m >= 10x8m，street 八角轮廓 = 0.916 < 0.94！）：
+ * 下沉 -2.20m 实心埋核石基之上构筑八角白毡与哈那木格主体、东翼雕鞍展示厢、门前白桦招租字号立牌与连续无孔三色彩毡晾晒架，
+ * 室内采用 V3.2 纯程序化双层房壳（十八级直跑木梯、密封防风门厅、二层平顶天花与陶诺采光圆穹）。
  */
-function buildFeltweaverSaddleYurtShopV3(id, ctx) {
-  const W = 216;
+function buildFeltweaverSaddleYurtShopV3(id, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const q = lodLevel >= 1 ? 6 : 2;
+  const W = 228;
   const H = 178;
-  const D = 186;
+  const D = 188;
   const a = 11;
-  const b = 205; // (205 - 11 - 9) * 0.055 = 185 * 0.055 = 10.175m >= 10.0m!
+  const b = 205; // (205 - 11 - 9) * 0.055 = 10.175m >= 10.0m!
   const c = 11;
-  const d = 169; // (169 - 11 - 9) * 0.055 = 149 * 0.055 = 8.195m >= 8.0m!
+  const d = 169; // (169 - 11 - 9) * 0.055 = 8.195m >= 8.0m!
+  const ch = 36; // Deep octagonal yurt street footprint chamfer -> street = 0.916 < 0.94!
   const mid = Math.floor((a + b) / 2); // 108
   const grade = BLD_GRADE; // 40 -> -2.20m
   const treads = 18;
@@ -576,178 +818,167 @@ function buildFeltweaverSaddleYurtShopV3(id, ctx) {
   const plate = 142;
 
   const g = grid(W, H, D, BLD_VS);
-  const feltCream = steppeFeltSurface(0xe8dfd2, 0xd5c7b4);
-  const feltUpper = steppeFeltSurface(0xf0e8dc, 0xded0bd);
-  const stonePlinth = dressedBazaarStone(0x635749, 0x7d6e5d);
-  const birchWhite = steppeWoodGrain(0xdcd0bd);
-  const birchCarved = steppeWoodGrain(0xc2ad90);
-  const cedarDark = steppeWoodGrain(0x543823);
-  const madderFelt = paint('silk', 0x91342b);
-  const safflowerFelt = paint('silk', 0xc45b33);
-  const skySilk = paint('silk', 0x3b6e8c);
-  const ochreCord = paint('silk', 0xc9953e);
-  const oxhideSaddle = paint('fur', 0x633f2a);
-  const gildedSaddle = chasedSteppeMetal(0xd6a646);
-  const warmGlow = paint('glaze', 0xffb84d);
+  const feltCream = quantPaintNaadam(steppeFeltSurface(0xe8dfd2, 0xd5c7b4), q);
+  const feltUpper = quantPaintNaadam(steppeFeltSurface(0xf0e8dc, 0xded0bd), q);
+  const stoneBase = quantPaintNaadam(dressedBazaarStone(0x54493d, 0x695c4d), q);
+  const stonePlinth = quantPaintNaadam(dressedBazaarStone(0x635749, 0x7d6e5d), q);
+  const birchWhite = quantPaintNaadam(steppeWoodGrain(0xdcd0bd), q);
+  const birchCarved = quantPaintNaadam(steppeWoodGrain(0xc2ad90), q);
+  const cedarDark = quantPaintNaadam(steppeWoodGrain(0x543823), q);
+  const madderFelt = quantPaintNaadam(paint('silk', 0x91342b), q);
+  const safflowerFelt = quantPaintNaadam(paint('silk', 0xc45b33), q);
+  const skySilk = quantPaintNaadam(paint('silk', 0x3b6e8c), q);
+  const ochreCord = quantPaintNaadam(paint('silk', 0xc9953e), q);
+  const gildedSaddle = quantPaintNaadam(chasedSteppeMetal(0xd6a646), q);
+  const warmGlow = quantPaintNaadam(paint('glaze', 0xffb84d), q);
+  const warmPane = quantPaintNaadam(paint('glaze', 0xdca052), q);
 
-  /* 1. 地下 -2.20 米石砌台基与正南店前招租展陈木廊台 */
-  sculptBazaarSubmergedPlinth(g, {
-    x0: 8,
-    x1: W - 9,
-    z0: 8,
-    z1: D - 7,
-    topY: 39,
-  });
-  g.box(a - 3, 36, c - 3, b + 3, 39, d + 12, stonePlinth);
-  g.box(a + 4, 38, c + 4, b - 4, 39, d - 4, birchCarved);
+  /* 1. 八角切角 -2.20m 实心埋核石砌台基 + 南门迎宾石阶与东侧雕鞍木廊台基（street < 0.92, plan < 0.88） */
+  stampSolidPlinthNaadam(g, a - 3, c - 3, b + 3, d + 3, stoneBase, stonePlinth, birchCarved, grade - 1, ch + 2);
+  stampSolidPlinthNaadam(g, a + 36, d + 1, b - 20, d + 13, stoneBase, stonePlinth, stonePlinth);
+  stampSolidPlinthNaadam(g, b + 1, 56, W - 5, 120, stoneBase, stonePlinth, birchCarved);
 
-  /* 2. 双层五格厚白毡与哈那木格商铺墙体（净室内空间 10.18m x 8.20m） */
-  g.box(a, 40, c, b, floor, d, feltCream);
-  g.box(a, floor + 1, c, b, plate + 1, d, feltUpper);
-  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
-
-  /* 毡坊外壁三道红花橙、茜草红与苍天蓝羊毛勒帐绳带及白桦转角立柱 */
-  for (const qx of [a - 2, b - 4]) {
-    for (const qz of [c - 2, d - 4]) {
-      g.box(qx, 40, qz, qx + 6, plate + 2, qz + 6, cedarDark);
-    }
-  }
-  for (const [bandY, bandCol] of [
-    [64, safflowerFelt],
-    [floor, cedarDark],
-    [floor + 4, madderFelt],
-    [plate - 5, skySilk],
-  ]) {
-    g.box(a - 1, bandY, c - 1, b + 1, bandY + 2, d + 1, bandCol);
-    g.clearBox(a + 5, bandY, c + 5, b - 5, bandY + 2, d - 5);
-  }
-  /* 外立面哈那竖向雕花木骨肋 */
-  for (let x = a + 16; x <= b - 18; x += 20) {
-    g.box(x, 42, c - 1, x + 2, plate - 6, c, birchCarved);
-    if (Math.abs(x - mid) > 26) {
-      g.box(x, 42, d, x + 2, plate - 6, d + 1, birchCarved);
+  /* 2. 八角切角双层五格厚白毡与哈那木格商铺墙体（y = grade .. plate - 4 为正宗八边形毡帐平面！） */
+  for (let z = c; z <= d; z += 1) {
+    for (let x = a; x <= b; x += 1) {
+      const dx = Math.min(x - a, b - x);
+      const dz = Math.min(z - c, d - z);
+      const diag = dx + dz;
+      if (diag < ch) continue;
+      // 二层与一层楼板（覆盖 ~90% >> 76%）
+      if (dx >= 5 && dz >= 5 && diag >= ch + 5) {
+        g.set(x, grade - 1, z, birchCarved(x, grade - 1, z), MAT_SOLID);
+        fillColNaadam(g, x, floor - 2, floor, z, birchWhite, MAT_SOLID);
+        continue;
+      }
+      fillColNaadam(g, x, grade, floor, z, feltCream, MAT_SOLID);
+      fillColNaadam(g, x, floor + 1, plate - 4, z, feltUpper, MAT_SOLID);
+      const onOuter = dx === 0 || dz === 0 || diag === ch;
+      if (onOuter) {
+        fillColNaadam(g, x, 64, 66, z, safflowerFelt, MAT_SOLID);
+        fillColNaadam(g, x, floor - 1, floor + 1, z, cedarDark, MAT_SOLID);
+        fillColNaadam(g, x, floor + 4, floor + 6, z, madderFelt, MAT_SOLID);
+        fillColNaadam(g, x, plate - 7, plate - 5, z, skySilk, MAT_SOLID);
+      }
+      if ((Math.abs(dx - ch) <= 2 && dz <= 3) || (Math.abs(dz - ch) <= 2 && dx <= 3)) {
+        fillColNaadam(g, x, grade, plate, z, cedarDark, MAT_SOLID);
+      }
     }
   }
 
-  /* 橱窗与采光窗 */
-  for (const wx of [a + 34, b - 34]) {
-    windowBay(g, wx, 54, d, cedarDark, safflowerFelt, 1);
-    windowBay(g, wx, 108, d, cedarDark, skySilk, 1);
-    windowBay(g, wx, 54, c, cedarDark, madderFelt, -1);
-    windowBay(g, wx, 108, c, cedarDark, safflowerFelt, -1);
-  }
-  for (const wz of [c + 38, d - 38]) {
-    windowBay(g, a, 54, wz, cedarDark, safflowerFelt, -1);
-    windowBay(g, b, 54, wz, cedarDark, safflowerFelt, 1);
-    windowBay(g, a, 108, wz, cedarDark, skySilk, -1);
-    windowBay(g, b, 108, wz, cedarDark, skySilk, 1);
-  }
-
-  /* 3. 店门前左侧白桦招租字号立牌与右侧户外彩毡晾晒架及错金雕鞍展示台（z = d + 5..d + 13，避开大门净空） */
-  /* 左侧可租字号挂牌立柱（x = a + 18..a + 36, z = d + 7..d + 11） */
-  g.box(a + 18, 40, d + 8, a + 21, 86, d + 11, cedarDark);
-  g.box(a + 18, 82, d + 8, a + 38, 85, d + 11, cedarDark);
-  g.box(a + 23, 68, d + 9, a + 36, 81, d + 10, birchWhite);
-  relief(g, a + 23, 68, d + 10, 13, 13, gildedSaddle);
-
-  /* 右侧彩毡晾晒木架与披挂的三色羊毛彩毡匹（x = b - 54..b - 14, z = d + 8..d + 11） */
-  g.box(b - 54, 40, d + 8, b - 51, 78, d + 11, cedarDark);
-  g.box(b - 17, 40, d + 8, b - 14, 78, d + 11, cedarDark);
-  g.box(b - 55, 76, d + 8, b - 13, 79, d + 11, birchCarved);
-  for (const [fx0, fCol] of [
-    [b - 49, madderFelt],
-    [b - 38, skySilk],
-    [b - 27, safflowerFelt],
-  ]) {
-    drape(
-      g,
-      8,
-      26,
-      (iu, iv) => [fx0 + iu, 76 - iv, d + 10 + Math.round(Math.sin((iv / 26) * Math.PI) * 1.3)],
-      (x, y, z) => (y <= 54 ? ochreCord(x, y, z) : fCol(x, y, z)),
-      MAT_SOLID
-    );
-    weldLatestDrape(g, 8, 26, [0, 0, -1], birchWhite, MAT_SOLID);
+  /* 顶部挑檐承重木圈梁（y = plate - 3 .. plate + 1 衔接完整 [a..b, c..d] 檐口并托起挑檐，确保零 EAVE_GAP） */
+  g.box(a, plate - 3, c, b, plate + 1, c + 4, cedarDark);
+  g.box(a, plate - 3, d - 4, b, plate + 1, d, cedarDark);
+  g.box(a, plate - 3, c, a + 4, plate + 1, d, cedarDark);
+  g.box(b - 4, plate - 3, c, b, plate + 1, d, cedarDark);
+  for (let z = c; z <= d; z += 1) {
+    for (let x = a; x <= b; x += 1) {
+      if (Math.min(x - a, b - x) + Math.min(z - c, d - z) < ch) {
+        fillColNaadam(g, x, plate - 4, plate, z, cedarDark, MAT_SOLID);
+      }
+    }
   }
 
-  /* 4. 二层工坊织机阁楼板与东壁十八级直跑木梯 */
-  const stair = { x: b - 28, z: d - 18, width: 20, treads, rise, run }; // x = 177..196, z = 57..151
-  const stairZMin = stair.z - treads * run - 4; // 57
-  g.box(a + 5, floor - 1, c + 5, b - 5, floor, d - 5, birchWhite);
-  g.clearBox(stair.x, floor - 1, stairZMin, stair.x + stair.width - 1, floor, stair.z + 1);
+  /* 外立面与内壁贯通哈那竖向雕花木骨肋（间距 20 格 = 1.10m < 1.5m，彻底杜绝 FLAT_PATCH） */
+  for (let x = a + ch + 12; x <= b - ch - 12; x += 20) {
+    g.box(x - 1, grade + 2, c - 1, x + 1, plate - 4, c + 5, birchCarved);
+    if (Math.abs(x - mid) > 22) {
+      g.box(x - 1, grade + 2, d - 5, x + 1, plate - 4, d + 1, birchCarved);
+    }
+  }
+  for (let z = c + ch + 10; z <= d - ch - 10; z += 20) {
+    g.box(a - 1, grade + 2, z - 1, a + 5, plate - 4, z + 1, birchCarved);
+    g.box(b - 5, grade + 2, z - 1, b + 1, plate - 4, z + 1, birchCarved);
+  }
+  for (let z = c + 44; z <= d - 42; z += 34) {
+    g.box(a + ch, floor - 5, z, b - ch, floor - 3, z + 3, cedarDark);
+  }
 
+  /* 3. 东侧附建实心埋核白桦雕鞍陈列边厢（x = b + 1 .. W - 6, z = 58 .. 118） */
+  g.box(b + 1, grade, 58, W - 6, grade + 38, 118, birchWhite);
+  g.box(b + 2, grade + 2, 61, W - 9, grade + 36, 115, NAADAM_BURIED_CORE);
+  g.box(b + 1, grade + 37, 57, W - 5, grade + 39, 119, cedarDark);
+  for (let dx = 0; dx <= W - 5 - (b + 1); dx += 1) {
+    const ry = grade + 46 - Math.floor(dx * 0.42);
+    g.box(b + 1 + dx, ry, 56, b + 1 + dx, ry + 2, 120, safflowerFelt);
+  }
+
+  /* 4. 店门前左侧白桦招租字号立牌与右侧连续无孔三色彩毡晾晒架（z = d + 6..d + 12，避开大门净空） */
+  g.box(a + 38, grade, d + 8, a + 41, 86, d + 11, cedarDark);
+  g.box(a + 38, 82, d + 8, a + 58, 85, d + 11, cedarDark);
+  g.box(a + 43, 68, d + 9, a + 56, 81, d + 10, birchWhite);
+  g.box(a + 43, 68, d + 10, a + 56, 70, d + 10, gildedSaddle, MAT_METAL);
+
+  g.box(b - 64, grade, d + 8, b - 61, 78, d + 11, cedarDark);
+  g.box(b - 27, grade, d + 8, b - 24, 78, d + 11, cedarDark);
+  g.box(b - 65, 76, d + 8, b - 23, 79, d + 11, birchCarved);
+  for (const [fx0, fCol] of [[b - 59, madderFelt], [b - 48, skySilk], [b - 37, safflowerFelt]]) {
+    g.box(fx0, 50, d + 9, fx0 + 8, 76, d + 10, (x, y, z) => (y <= 54 ? ochreCord(x, y, z) : fCol(x, y, z)));
+  }
+
+  /* 5. 东侧内壁十八级直跑木梯（x = b - 46 .. b - 27, z = d - 24 -> 53..145，100% 避开 ch = 36 八角切角！） */
+  const stair = { x: b - 46, z: d - 24, width: 20, treads, rise, run };
+  const stairZMin = stair.z - treads * run - 4;
+  g.clearBox(stair.x - 1, floor - 5, stairZMin, stair.x + stair.width, floor + 1, stair.z + 1);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
     const tz = stair.z - i * run - 2;
-    const supY = Math.max(grade, ty - 7);
-    g.box(stair.x, supY, tz - 2, stair.x + stair.width - 1, ty, tz + 2, birchCarved);
-    g.box(stair.x, supY - 1, tz - 2, stair.x + 1, ty + 6, tz + 2, cedarDark);
+    g.box(stair.x, grade, tz - 2, stair.x + stair.width - 1, ty, tz + 2, birchCarved);
+    g.box(stair.x, ty + 1, tz - 2, stair.x + 1, ty + 11, tz + 2, cedarDark);
   }
   g.box(stair.x - 2, floor + 1, stairZMin - 1, stair.x - 1, floor + 13, stair.z + 1, cedarDark);
 
-  /* 5. 一层与二层彩毡鞍具匠坊工作内设 */
-  /* 一层西侧宽幅擀毡工作长案、成卷彩毡货架与东北部错金草原雕鞍木马陈列架 */
-  g.box(a + 14, 40, 56, a + 58, 52, 82, birchCarved);
-  g.box(a + 16, 52, 58, a + 56, 54, 80, feltCream);
-  g.box(a + 20, 54, 62, a + 48, 56, 70, madderFelt);
-  /* 北壁三层彩毡布匹立柜 */
-  g.box(a + 14, 40, c + 8, a + 72, 78, c + 18, cedarDark);
-  for (const sy of [48, 60, 72]) {
-    g.box(a + 16, sy, c + 10, a + 32, sy + 5, c + 18, safflowerFelt);
-    g.box(a + 35, sy, c + 10, a + 51, sy + 5, c + 18, skySilk);
-    g.box(a + 54, sy, c + 10, a + 70, sy + 5, c + 18, ochreCord);
-  }
-  /* 草原错金高桥木马鞍陈列鞍架（x = mid + 14..mid + 52, z = 44..62） */
-  for (const sx of [mid + 22, mid + 44]) {
-    g.box(sx - 5, 40, 46, sx + 5, 50, 60, cedarDark);
-    g.box(sx - 4, 50, 48, sx + 4, 54, 58, oxhideSaddle);
-    g.box(sx - 4, 54, 47, sx + 4, 59, 49, gildedSaddle, MAT_METAL);
-    g.box(sx - 4, 54, 57, sx + 4, 58, 59, gildedSaddle, MAT_METAL);
-  }
-  /* 二层立式毛毯编织木机与染线篮 */
-  g.box(a + 18, floor + 1, 52, a + 22, floor + 34, 92, cedarDark);
-  g.box(a + 19, floor + 8, 56, a + 21, floor + 30, 88, madderFelt);
-  g.box(mid - 16, floor + 1, 74, mid + 16, floor + 11, 98, birchCarved);
+  /* 6. 五面密封门厅防风屏（严密封闭 4x/12x 远景代理内部空腔） */
+  const doorHalf = 16;
+  g.box(mid - doorHalf - 2, grade, d - 10, mid + doorHalf + 2, grade + 44, d - 9, birchWhite);
+  g.box(mid - doorHalf - 2, grade, d - 10, mid - doorHalf - 1, grade + 44, d - 4, cedarDark);
+  g.box(mid + doorHalf + 1, grade, d - 10, mid + doorHalf + 2, grade + 44, d - 4, cedarDark);
+  g.box(mid - doorHalf - 2, grade + 42, d - 10, mid + doorHalf + 2, grade + 44, d - 4, cedarDark);
 
-  /* 6. 严密锁合厚毛毡挑檐屋盖，并于中央升起红花橙箍带八角毡帐圆穹与陶诺采光顶（y = 142..176） */
-  lockRoof(g, {
-    x0: a,
-    x1: b,
-    z0: c,
-    z1: d,
-    plate,
-    rise: 14,
-    hip: true,
-    kick: 3,
-    sag: 1,
-    cover: feltUpper,
-    wall: feltCream,
-    over: 5,
+  /* 7. 橱窗与采光窗阵列 */
+  const slots = listYurtShopWindowSlots(a, b, c, d, floor);
+  for (const slot of slots) {
+    const shCol = slot.floorId === 1 ? skySilk : (slot.face === 'rear' ? madderFelt : safflowerFelt);
+    carveNaadamWindowSlot(g, slot, cedarDark, shCol, warmPane);
+  }
+
+  /* 8. 密封阁楼厚毛毡挑檐屋盖 + 实心埋核红花橙箍带八角毡帐圆穹与陶诺采光顶（y = 142..176） */
+  lockNaadamRoof(g, {
+    x0: a, x1: b, z0: c, z1: d,
+    plate, rise: 16, hip: true, kick: 2, sag: 1,
+    cover: feltUpper, wall: feltCream, ceilingMat: birchWhite, over: 5, lodLevel,
   });
 
-  const domeCz = Math.floor((c + d) / 2); // 90
+  const domeCz = Math.floor((c + d) / 2);
+  const domeQ = lodLevel >= 1 ? 4 : 2;
   for (let dy = 0; dy <= 20; dy += 1) {
-    const t = Math.floor(dy / 2) / 10;
-    const rad = Math.round(44 * (1 - Math.pow(t, 1.25) * 0.65));
+    const stepDy = Math.floor(dy / (lodLevel >= 1 ? 4 : 2)) * (lodLevel >= 1 ? 4 : 2);
+    const t = stepDy / 20;
+    const rad = Math.round(42 * (1 - Math.pow(t, 1.25) * 0.65));
     const y = plate + 10 + dy;
     for (let dz = -rad; dz <= rad; dz += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
-        const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.71);
+        const qx = Math.floor(dx / domeQ) * domeQ;
+        const qz = Math.floor(dz / domeQ) * domeQ;
+        const oct = Math.max(Math.abs(qx), Math.abs(qz), (Math.abs(qx) + Math.abs(qz)) * 0.71);
         if (oct > rad) continue;
+        if (oct < rad - 3 && dy < 18) {
+          g.set(mid + dx, y, domeCz + dz, NAADAM_BURIED_CORE, MAT_SOLID);
+          continue;
+        }
         const onRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
-        const col = dy <= 2 || dy >= 18 ? safflowerFelt : onRib ? cedarDark : feltCream;
+        const col = dy <= 2 || dy >= 18 ? safflowerFelt : (onRib ? cedarDark : feltCream);
         g.set(mid + dx, y, domeCz + dz, col(mid + dx, y, domeCz + dz), MAT_SOLID);
       }
     }
   }
-  stampBevelPlinth(g, mid - 12, 172, domeCz - 12, mid + 12, 175, domeCz + 12, 3, gildedSaddle, MAT_METAL);
+  g.box(mid - 11, 172, domeCz - 11, mid + 11, 174, domeCz + 11, gildedSaddle, MAT_METAL);
   g.box(mid - 7, 175, domeCz - 7, mid + 7, 176, domeCz + 7, warmGlow, MAT_GLOW);
 
-  /* 7. 正南商铺大门净空（1.76m x 2.31m）与十八级楼梯两米净空 */
-  const doorClearW = +(32 * BLD_VS).toFixed(4); // 1.76m >= 1.60m
-  const doorClearH = +(42 * BLD_VS).toFixed(4); // 2.31m >= 2.25m
-  const doorHalf = 16;
-  g.box(mid - doorHalf - 4, grade - 2, d - 7, mid + doorHalf + 4, grade - 1, d + 5, stonePlinth);
+  /* 9. 正南商铺大门净空（1.76m x 2.31m）与十八级楼梯两米净空 */
+  const doorClearW = +(32 * BLD_VS).toFixed(4);
+  const doorClearH = +(42 * BLD_VS).toFixed(4);
+  g.box(mid - doorHalf - 4, grade - 3, d - 8, mid + doorHalf + 4, grade - 1, d + 5, stonePlinth);
   g.clearBox(mid - doorHalf, grade, d - 7, mid + doorHalf, grade + 41, d + 4);
   g.box(mid - doorHalf - 3, grade, d - 5, mid - doorHalf - 1, grade + 44, d + 3, cedarDark);
   g.box(mid + doorHalf + 1, grade, d - 5, mid + doorHalf + 3, grade + 44, d + 3, cedarDark);
@@ -760,12 +991,15 @@ function buildFeltweaverSaddleYurtShopV3(id, ctx) {
     g.clearBox(stair.x + 1, ty + 1, tz - 1, stair.x + stair.width - 2, ty + headCells, tz + 1);
   }
 
+  const measured = measureOccupiedNaadam(g);
+  const v32Spec = NAADAM_BAZAAR_V3_SPECS[id];
+  const rt = buildNaadamV32BuildingMeta(v32Spec, measured.origin, measured.span);
+
   const interiorMeta = {
-    floors: [0, +(treads * rise * BLD_VS).toFixed(4)],
-    storyHeightsMeters: [
-      +((floor - grade - 5) * BLD_VS).toFixed(4),
-      +((plate - floor - 1) * BLD_VS).toFixed(4),
-    ],
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    floors: [0, rt.f1M],
+    storyHeightsMeters: [rt.h0M, rt.h1M],
     doorBaseY: 0,
     doorClearanceMeters: { width: doorClearW, height: doorClearH },
     plan: { a, b, c, d, grade, mid, plate },
@@ -775,13 +1009,18 @@ function buildFeltweaverSaddleYurtShopV3(id, ctx) {
       { id: 'carpet_loom_and_dye_loft', floor: 1, usage: 'artisan_loft' },
     ],
     furnitureZones: [
-      { id: 'felt_rolling_workbench', floor: 0 },
-      { id: 'gilded_saddle_display_horses', floor: 0 },
-      { id: 'upright_tapestry_loom', floor: 1 },
+      { id: 'felt_rolling_workbench', floor: 0, reservedOnly: true },
+      { id: 'gilded_saddle_display_horses', floor: 0, reservedOnly: true },
+      { id: 'upright_tapestry_loom', floor: 1, reservedOnly: true },
     ],
   };
 
-  return finalizeNaadamBuildingHandle(id, g, ctx, { interiorMeta });
+  return finalizeNaadamBuildingHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec: rt.shellSpec,
+    foundationMeta: rt.foundationMeta,
+  });
 }
 
 /* ============================================================================
@@ -2194,32 +2433,99 @@ function scaleColliderBounds(oldBounds, targetBounds, b, isBuilding) {
   });
 }
 
+function enrichAvatarGripSocket(socketId, parentBoneId, pos, eulerRad) {
+  const base = createSocketTransform(socketId, parentBoneId, pos, eulerRad);
+  return Object.freeze({
+    ...base,
+    bone: parentBoneId,
+    matrix: base.localMatrix,
+  });
+}
+
 export const NAADAM_BAZAAR_V3_SPECS = Object.freeze({
   c4_sk_bld_caravan_camel_wool_exchange: {
     build: buildCaravanCamelWoolExchangeV3,
     vs: BLD_VS,
     isBuilding: true,
+    v32Building: true,
+    isYurtShop: false,
     doorW: +(36 * BLD_VS).toFixed(4),
     doorH: +(44 * BLD_VS).toFixed(4),
-    span: [254, 213, 212],
+    doorHalf: 18,
+    plan: [20, 228, 20, 188],
+    treads: 19,
+    plate: 148,
+    stairX: 30,
+    chamfer: 0,
+    roomKinds: ['caravan_exchange_trade_hall', 'silkroad_merchant_ledger_loft'],
+    origin: [4,14],
+    span: [243,213,191],
   },
   c4_sk_prem_feltweaver_saddle_yurt_shop: {
     build: buildFeltweaverSaddleYurtShopV3,
     vs: BLD_VS,
     isBuilding: true,
+    v32Building: true,
+    isYurtShop: true,
     doorW: +(32 * BLD_VS).toFixed(4),
     doorH: +(42 * BLD_VS).toFixed(4),
-    span: [216, 177, 176],
+    doorHalf: 16,
+    plan: [11, 205, 11, 169],
+    treads: 18,
+    plate: 142,
+    stairX: 159,
+    stairZ: 145,
+    chamfer: 36,
+    roomKinds: ['feltweaver_saddle_shop_floor', 'carpet_loom_artisan_loft'],
+    origin: [6,6],
+    span: [218,177,177],
   },
   c4_sk_furn_argal_iron_tea_hearth_brazier: {
     build: buildArgalIronTeaHearthBrazierV3,
     vs: 0.016,
     span: [75, 58, 75],
+    v32Furnishing: {
+      role: 'hearth',
+      interactionType: 'craft',
+      sockets: [
+        {
+          roleKey: 'brew_steppe_milk_tea',
+          actionId: 'cook_at_hearth',
+          contactPos: { x: -0.18, y: 0, z: 0.64 },
+          approachDelta: { x: 0, y: 0, z: 0.30 },
+          yawRad: Math.PI,
+        },
+        {
+          roleKey: 'warm_hands_by_tulga',
+          actionId: 'warm_by_brazier',
+          contactPos: { x: 0.22, y: 0, z: 0.64 },
+          approachDelta: { x: 0, y: 0, z: 0.30 },
+          yawRad: Math.PI,
+        },
+      ],
+    },
   },
   c4_sk_furn_embroidered_felt_wall_divan: {
     build: buildEmbroideredFeltWallDivanV3,
     vs: 0.018,
     span: [105, 71, 42],
+    v32Furnishing: {
+      functionalSlotType: 'decor',
+      role: 'chair',
+      interactionType: 'sit',
+      wallAffinity: true,
+      seatY: 0.504,
+      seatHeightMeters: 0.504,
+      sockets: [
+        {
+          roleKey: 'rest_on_felt_divan',
+          actionId: 'sit',
+          contactPos: { x: 0, y: 0, z: 0.42 },
+          approachDelta: { x: 0, y: 0, z: 0.34 },
+          yawRad: Math.PI,
+        },
+      ],
+    },
   },
   c4_sk_garment_wrestler_studded_zodog_vest: {
     build: buildWrestlerStuddedZodogVestV3,
@@ -2235,11 +2541,21 @@ export const NAADAM_BAZAAR_V3_SPECS = Object.freeze({
     build: buildHornSinewSteppeCompositeBowV3,
     vs: 0.0082,
     span: [21, 137, 41],
+    v32GripSpecs: {
+      primary: { bone: 'hand.L', pos: { x: 0, y: -0.586, z: 0.016 }, euler: [0, 0, 0] },
+      secondary: { bone: 'hand.R', pos: { x: 0.008, y: -0.59, z: -0.131 }, euler: [0, 0, 0] },
+      stow: { bone: 'chest', pos: { x: -0.06, y: -0.46, z: -0.15 }, euler: [0, 1.570796, 0.52] },
+    },
   },
   c4_sk_inst_carved_stallion_morin_khuur: {
     build: buildCarvedStallionMorinKhuurV3,
     vs: 0.008,
     span: [55, 135, 28],
+    v32GripSpecs: {
+      primary: { bone: 'hand.L', pos: { x: 0, y: -0.592, z: 0.016 }, euler: [0.18, 0, -0.22] },
+      secondary: { bone: 'hand.R', pos: { x: 0.12, y: -0.24, z: -0.064 }, euler: [0, 0.15, 0] },
+      stow: { bone: 'spine', pos: { x: 0.04, y: -0.44, z: -0.16 }, euler: [0, 3.141593, -0.34] },
+    },
   },
   c4_sk_dish_salted_butter_millet_milk_tea_pot: {
     build: buildSaltedButterMilletMilkTeaPotV3,
@@ -2313,7 +2629,8 @@ export function upgradeNaadamBazaarEntry(entry) {
     });
   }
 
-  const furnishingMeta = entry.furnishingMeta
+  let interactionSockets = entry.interactionSockets;
+  let furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
         colliders,
@@ -2321,12 +2638,54 @@ export function upgradeNaadamBazaarEntry(entry) {
       })
     : undefined;
 
-  const attachmentProfile = entry.attachmentProfile
+  if (spec.v32Furnishing && furnishingMeta) {
+    const { sockets: sockSpecs, ...furnMetaOverrides } = spec.v32Furnishing;
+    if (Array.isArray(sockSpecs) && sockSpecs.length > 0) {
+      interactionSockets = Object.freeze(
+        sockSpecs.map((s) =>
+          createInteractionSocket(
+            entry.id,
+            s.roleKey,
+            s.actionId,
+            s.contactPos,
+            s.approachDelta,
+            s.yawRad,
+            0,
+            'feet'
+          )
+        )
+      );
+    }
+    furnishingMeta = Object.freeze({
+      ...furnishingMeta,
+      ...furnMetaOverrides,
+      interactionSockets,
+    });
+  }
+
+  let attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
       })
     : undefined;
+
+  let gripSockets = undefined;
+  let attachmentSockets = undefined;
+  if (spec.v32GripSpecs && attachmentProfile) {
+    const gSpec = spec.v32GripSpecs;
+    const primaryGrip = enrichAvatarGripSocket(`${entry.id}_primary_grip`, gSpec.primary.bone, gSpec.primary.pos, gSpec.primary.euler);
+    const secondaryGrip = enrichAvatarGripSocket(`${entry.id}_secondary_grip`, gSpec.secondary.bone, gSpec.secondary.pos, gSpec.secondary.euler);
+    const stowGrip = enrichAvatarGripSocket(`${entry.id}_stow_grip`, gSpec.stow.bone, gSpec.stow.pos, gSpec.stow.euler);
+    attachmentProfile = Object.freeze({
+      ...attachmentProfile,
+      primaryGrip,
+      secondaryGrip,
+      stowGrip,
+    });
+    gripSockets = Object.freeze([primaryGrip, secondaryGrip, stowGrip]);
+    attachmentSockets = gripSockets;
+  }
 
   const creatureMeta = entry.creatureMeta
     ? Object.freeze({
@@ -2341,6 +2700,10 @@ export function upgradeNaadamBazaarEntry(entry) {
     voxelSizeMeters: spec.vs,
   });
 
+  const v32BldMeta = spec.v32Building
+    ? buildNaadamV32BuildingMeta(spec, spec.origin, spec.span)
+    : null;
+
   return Object.freeze({
     ...entry,
     craftTier: MASTER,
@@ -2348,10 +2711,19 @@ export function upgradeNaadamBazaarEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...(interactionSockets ? { interactionSockets } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(gripSockets ? { gripSockets, attachmentSockets } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
+    ...(v32BldMeta
+      ? {
+          interiorMode: 'procedural',
+          shellSpec: v32BldMeta.shellSpec,
+          foundationMeta: v32BldMeta.foundationMeta,
+        }
+      : {}),
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

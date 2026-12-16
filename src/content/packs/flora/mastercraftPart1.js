@@ -266,53 +266,116 @@ function stampHexCrystalSpire(g, x0, y0, z0, dx, dy, dz, len, rBase, baseMat, mi
  * 1-3: SEASONAL CANOPY TREES (`min(w, d) >= 0.6 * y`, `y >= 2.5m`)
  * ========================================================================== */
 
-// 1. Summer Canopy White Oak (`c1_flora_summer_canopy_white_oak`) — vs = 0.036m (UNTOUCHED)
+// 1. Summer Canopy White Oak (`c1_flora_summer_canopy_white_oak`) - vs = 0.036m, originY = -0.36m
+// Reworked for W07 Carbon-04: zero base coaster disk, deep flaring anchor roots (minY = -0.36m),
+// multi-bough airy crown (crownVoid >= 0.27) & block-quantized foliage (LOD0 <= 155k, LOD1 <= 48k).
 export function buildSummerCanopyWhiteOak(id, ctx = {}) {
-  const g = grid(132, 138, 128, 0.036);
-  const cx = 66;
-  const cz = 64;
+  const g = grid(126, 136, 124, 0.036);
+  const cx = 63;
+  const cz = 62;
 
-  g.ellipsoid(cx, 2, cz, 30, 3.5, 29, (u, v, w) => ((u + w) % 5 === 0 ? F.richLoam(u, v, w) : F.mossDeep(u, v, w)));
-  for (let i = 0; i < 9; i += 1) {
-    const a = (i / 9) * Math.PI * 2 + 0.2;
-    const p = (r, y) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-    strand(g, [p(27, 2), p(16, 6), p(8, 15), p(3, 28)], F.oakBark, 3.2);
-  }
-
-  strand(g, [[cx, 5, cz], [cx - 4, 24, cz + 2], [cx + 3, 46, cz - 2], [cx - 1, 66, cz + 1]], F.oakBark, 7.5);
-  strand(g, [[cx + 2, 8, cz - 2], [cx - 2, 26, cz], [cx + 4, 48, cz - 1]], F.oakBarkDark, 5.2);
-
-  const tiers = [F.leafShadow, F.leafForest, F.leafJade, F.leafSunlit, F.leafGoldTip];
-  for (let i = 0; i < 9; i += 1) {
-    const a = i * 2.25;
-    const reach = 45 - (i % 3) * 5;
-    const topY = 78 + i * 5;
-    const pt = (r, y, sway = 0) => [
-      cx + r * Math.cos(a) - sway * Math.sin(a),
+  // 8 asymmetric gnarled buttress anchor roots plunging from collar (y = 10..28) to y = 0..2 (-0.36m)
+  const rootSpecs = [
+    [0.14, 30, 0],
+    [0.92, 22, 1],
+    [1.68, 32, 0],
+    [2.44, 20, 2],
+    [3.26, 29, 0],
+    [4.05, 23, 1],
+    [4.84, 31, 0],
+    [5.58, 21, 1],
+  ];
+  for (let i = 0; i < rootSpecs.length; i += 1) {
+    const [a, reach, tipY] = rootSpecs[i];
+    const sway = (i % 2 === 0 ? 1 : -1) * 3.5;
+    const p = (r, y, lat = 0) => [
+      cx + r * Math.cos(a) - lat * Math.sin(a),
       y,
-      cz + r * Math.sin(a) + sway * Math.cos(a),
+      cz + r * Math.sin(a) + lat * Math.cos(a),
     ];
-    strand(g, [[cx, 46 + i * 2, cz], pt(reach * 0.48, topY - 22, -5), pt(reach * 0.82, topY - 11, 4), pt(reach, topY, 0)], F.oakBark, 3.2);
-
-    for (const s of [-1, 0, 1]) {
-      const tip = pt(reach + s * 4, topY + s * 5, s * 13);
-      strand(g, [pt(reach * 0.82, topY - 11, 4), tip], F.oakBarkDark, 1.8);
-      for (let j = 0; j < 4; j += 1) {
-        const lx = tip[0] + Math.sin(j * 2.1 + i) * 7;
-        const lz = tip[2] + Math.cos(j * 2.1 + i) * 7;
-        const ly = tip[1] + j * 3;
-        g.ellipsoid(lx, ly, lz, 11.5, 6, 10.5, (u, v, w) => {
-          const band = Math.floor((v - tip[1] + 5) / 4) + ((Math.floor(u / 4) + Math.floor(w / 4)) % 2);
-          return tiers[Math.max(0, Math.min(4, band))](u, v, w);
-        });
-      }
+    strand(
+      g,
+      [p(reach, tipY, sway), p(reach * 0.56, 7, sway * 0.5), p(9, 17, 0), p(3, 29, 0)],
+      i % 2 === 0 ? F.oakBark : F.oakBarkDark,
+      2.8
+    );
+    if (i % 3 === 0) {
+      const [mx, , mz] = p(reach * 0.48, 9, sway * 0.35);
+      g.ellipsoid(mx, 9, mz, 3.2, 1.8, 2.8, F.mossDeep);
     }
   }
-  g.ellipsoid(cx, 124, cz, 19, 9, 18, (u, v, w) => (v > 127 ? F.leafGoldTip(u, v, w) : F.leafSunlit(u, v, w)));
-  strand(g, [[cx - 1, 66, cz + 1], [cx, 120, cz]], F.oakBark, 3.2);
+  // Single angular mossy granite fieldstone wedged into one root cleft (non-circular)
+  g.box(cx - 17, 4, cz + 9, cx - 9, 12, cz + 17, F.slateRock);
+  g.box(cx - 16, 12, cz + 10, cx - 10, 13, cz + 15, F.mossBright);
 
-  ensureSingleComponent(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  // Gnarled ancient white-oak main trunk + sturdy lower scaffold fork (natural trunk breadth & twists)
+  strand(
+    g,
+    [[cx, 6, cz], [cx - 4, 26, cz + 2], [cx + 4, 48, cz - 2], [cx - 2, 72, cz + 1], [cx + 1, 98, cz]],
+    F.oakBark,
+    6.4
+  );
+  strand(
+    g,
+    [[cx + 2, 18, cz - 1], [cx + 11, 38, cz + 5], [cx + 17, 58, cz + 8]],
+    F.oakBarkDark,
+    4.3
+  );
+  strand(
+    g,
+    [[cx - 2, 24, cz + 1], [cx - 12, 44, cz - 6], [cx - 18, 62, cz - 9]],
+    F.oakBarkDark,
+    4.0
+  );
+
+  // 7-tone sunlit summer oak canopy palette quantized in 6x4x6 leaf tufts for clean greedy meshing
+  const oakHex = [0x1c4521, 0x275c29, 0x357533, 0x478f3b, 0x5ea842, 0x7dc048, 0xa6cc4b];
+  const boughs = [
+    // [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]
+    [-14, 52, -7, -30, 58, -14, -44, 56, -20, 10.6, 9.2, 10.2, 0],
+    [15, 50, 7, 31, 56, 16, 44, 55, 23, 10.8, 9.2, 10.4, 0],
+    [-6, 56, 3, -20, 64, 22, -33, 66, 38, 10.2, 8.8, 10.6, 1],
+    [6, 58, -3, 21, 66, -21, 35, 65, -37, 10.4, 9.0, 10.2, 1],
+    [-16, 64, -8, -31, 74, 4, -43, 78, 12, 10.6, 9.4, 10.0, 1],
+    [16, 62, 7, 32, 73, -5, 44, 77, -12, 10.6, 9.4, 10.0, 1],
+    [-3, 74, 2, -14, 85, -22, -24, 90, -36, 10.2, 9.0, 10.4, 2],
+    [3, 76, -1, 15, 87, 21, 25, 92, 35, 10.2, 9.2, 10.4, 2],
+    [-4, 86, 1, -21, 97, 10, -31, 103, 17, 10.4, 9.4, 10.0, 2],
+    [4, 88, -1, 21, 99, -10, 31, 105, -16, 10.4, 9.4, 10.0, 2],
+    [-2, 96, 1, -11, 110, -8, -15, 117, -12, 11.0, 9.8, 10.6, 3],
+    [2, 98, 0, 10, 112, 9, 13, 120, 12, 11.2, 10.0, 10.8, 3],
+  ];
+
+  for (const [idx, [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]] of boughs.entries()) {
+    strand(
+      g,
+      [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]],
+      idx % 2 === 0 ? F.oakBark : F.oakBarkDark,
+      2.3
+    );
+    const subOffsets = idx % 3 === 0 ? [[0, 0, 0, 0.96]] : [[0, 0, 0, 0.94], [idx % 2 === 0 ? -5 : 5, 5, 4, 0.68]];
+    for (const [ox, oy, oz, sc] of subOffsets) {
+      const lx = cx + tx + ox;
+      const ly = ty + oy;
+      const lz = cz + tz + oz;
+      g.ellipsoid(lx, ly, lz, rx * sc, ry * sc, rz * sc, (u, v, w) => {
+        const patch = (Math.floor(u / 7) + Math.floor(w / 7) + Math.floor(v / 5)) % 3;
+        const grad = Math.floor((v - (ly - ry * sc)) / Math.max(2.6, ry * sc * 0.42));
+        const ti = Math.max(0, Math.min(6, grad + bias + patch - 1));
+        return oakHex[ti];
+      });
+    }
+  }
+
+  // High sunlit crown apex cluster with lateral sky gaps below
+  strand(g, [[cx + 1, 98, cz], [cx - 1, 121, cz + 1]], F.oakBark, 2.4);
+  g.ellipsoid(cx - 1, 124, cz + 1, 12.5, 9.6, 12.0, (u, v, w) => {
+    const patch = (Math.floor(u / 6) + Math.floor(w / 6)) % 2;
+    return v > 126 ? oakHex[6] : oakHex[4 + patch];
+  });
+
+  ensureSingleComponent(g, cx, 10, cz);
+  return finishSubmergedFlora(id, g, ctx, -0.36);
 }
 
 // 2. Autumn Crimson Maple Tree (`c1_flora_autumn_crimson_maple_tree`) — vs = 0.035m, originY = -0.21m
@@ -421,64 +484,104 @@ export function buildAutumnCrimsonMapleTree(id, ctx = {}) {
   return finishSubmergedFlora(id, g, ctx, MAPLE_ORIGIN_Y);
 }
 
-// 3. Winter Snow-Laden Larch (`c1_flora_winter_snowladen_larch`) — vs = 0.035m (UNTOUCHED)
+// 3. Winter Snow-Laden Larch (`c1_flora_winter_snowladen_larch`) - vs = 0.035m, originY = -0.385m
+// Reworked for W07 Carbon-04: zero base snow coaster disk, deep flaring anchor roots (minY = -0.385m),
+// airy drooping snow-laden boughs & quantized snow/needle clusters (LOD0 <= 155k, LOD1 <= 48k).
 export function buildWinterSnowladenLarch(id, ctx = {}) {
-  const g = grid(108, 130, 108, 0.035);
-  const cx = 54;
-  const cz = 54;
+  const g = grid(112, 134, 110, 0.035);
+  const cx = 56;
+  const cz = 55;
 
-  g.ellipsoid(cx, 3, cz, 45, 4, 45, (u, v, w) => (v >= 4 ? F.snowMid(u, v, w) : F.slateRock(u, v, w)));
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.25;
-    const rx = cx + Math.round(Math.cos(a) * 34);
-    const rz = cz + Math.round(Math.sin(a) * 34);
-    g.ellipsoid(rx, 5, rz, 8, 4.5, 7, (u, v, w) => (v > 6 ? F.snowPure(u, v, w) : F.slateLight(u, v, w)));
-    strand(g, [[rx, 4, rz], [cx + Math.round(Math.cos(a) * 12), 9, cz + Math.round(Math.sin(a) * 12)], [cx, 18, cz]], F.larchBark, 2.8);
+  // 7 asymmetric flaring subalpine larch anchor roots plunging from collar (y = 11..27) to y = 0..2 (-0.385m)
+  const rootSpecs = [
+    [0.22, 28, 0],
+    [1.14, 21, 1],
+    [2.02, 30, 0],
+    [2.94, 19, 2],
+    [3.82, 27, 0],
+    [4.72, 22, 1],
+    [5.54, 26, 0],
+  ];
+  for (let i = 0; i < rootSpecs.length; i += 1) {
+    const [a, reach, tipY] = rootSpecs[i];
+    const bend = (i % 2 === 0 ? 1 : -1) * 3.2;
+    const p = (r, y, lat = 0) => [
+      cx + r * Math.cos(a) - lat * Math.sin(a),
+      y,
+      cz + r * Math.sin(a) + lat * Math.cos(a),
+    ];
+    strand(
+      g,
+      [p(reach, tipY, bend), p(reach * 0.56, 8, bend * 0.4), p(8, 18, 0), p(2, 28, 0)],
+      F.larchBark,
+      2.6
+    );
+    if (i % 2 === 0) {
+      const [sx, , sz] = p(reach * 0.46, 11, bend * 0.3);
+      g.ellipsoid(sx, 11, sz, 3.0, 1.8, 2.8, 0xe1ebf5);
+    }
   }
+  // Asymmetric snow-hooded alpine slate blocks wedged into one root cleft (zero circular coaster)
+  g.box(cx + 8, 4, cz - 15, cx + 17, 12, cz - 7, F.slateRock);
+  g.box(cx + 9, 12, cz - 14, cx + 16, 14, cz - 8, 0xf7fbff);
 
-  strand(g, [[cx, 4, cz], [cx + 2, 42, cz - 1], [cx - 1, 84, cz + 1], [cx, 124, cz]], F.larchBark, 5.5);
-  strand(g, [[cx, 84, cz + 1], [cx, 126, cz]], F.larchBark, 2.2);
+  // Wind-curved subalpine larch trunk with gentle S-bend and low fork spur
+  strand(
+    g,
+    [[cx, 6, cz], [cx + 3, 38, cz - 2], [cx - 3, 76, cz + 2], [cx + 1, 112, cz], [cx, 127, cz]],
+    F.larchBark,
+    5.0
+  );
+  strand(g, [[cx + 2, 24, cz - 1], [cx + 10, 40, cz + 5]], F.larchBark, 3.1);
 
+  const larchHex = [0x1a382c, 0x264f3d, 0x3b6b56, 0x6f99ad, 0xc2d2e0, 0xe1ebf5, 0xf7fbff];
   const whorls = [
-    { y: 24, r: 45, branches: 10, drop: 7 },
-    { y: 42, r: 39, branches: 9, drop: 6 },
-    { y: 60, r: 32, branches: 8, drop: 5 },
-    { y: 78, r: 25, branches: 8, drop: 4 },
-    { y: 95, r: 18, branches: 7, drop: 3 },
-    { y: 110, r: 11, branches: 6, drop: 2 },
+    { y: 34, r: 46, branches: 6, drop: 7 },
+    { y: 54, r: 38, branches: 6, drop: 6 },
+    { y: 73, r: 31, branches: 5, drop: 5 },
+    { y: 91, r: 23, branches: 5, drop: 4 },
+    { y: 108, r: 15, branches: 4, drop: 3 },
   ];
 
   for (const [wIdx, wh] of whorls.entries()) {
     for (let b = 0; b < wh.branches; b += 1) {
-      const a = (b / wh.branches) * Math.PI * 2 + wIdx * 0.42;
-      const mx = cx + Math.cos(a) * (wh.r * 0.55);
-      const mz = cz + Math.sin(a) * (wh.r * 0.55);
-      const tx = cx + Math.cos(a) * wh.r;
-      const tz = cz + Math.sin(a) * wh.r;
-      const my = wh.y - Math.round(wh.drop * 0.4);
-      const ty = wh.y - wh.drop;
+      const a = (b / wh.branches) * Math.PI * 2 + wIdx * 0.52 + (b % 2) * 0.14;
+      const yOff = (b % 3) * 2 - 2;
+      const reach = wh.r - (b % 2) * 3;
+      const mx = cx + Math.cos(a) * (reach * 0.54);
+      const mz = cz + Math.sin(a) * (reach * 0.54);
+      const tx = cx + Math.cos(a) * reach;
+      const tz = cz + Math.sin(a) * reach;
+      const wy = wh.y + yOff;
+      const my = wy - Math.round(wh.drop * 0.45);
+      const ty = wy - wh.drop;
 
-      strand(g, [[cx, wh.y + 2, cz], [mx, my, mz], [tx, ty, tz]], F.larchBark, 1.8);
-      for (const frac of [0.52, 0.78, 1.0]) {
-        const px = cx + Math.cos(a) * (wh.r * frac);
-        const pz = cz + Math.sin(a) * (wh.r * frac);
-        const py = wh.y + 1 - Math.round(wh.drop * frac);
-        const padR = Math.max(4, Math.round((wh.r * 0.24) * (1.15 - frac * 0.25)));
-        g.ellipsoid(px, py, pz, padR, 3.2, padR, (u, v, w) => (v < py ? F.pineDeep(u, v, w) : F.pineMid(u, v, w)));
-        g.ellipsoid(px, py + 2.6, pz, padR - 0.6, 2.4, padR - 0.6, (u, v, w) =>
-          v > py + 3 ? F.snowPure(u, v, w) : F.snowShadow(u, v, w)
-        );
+      strand(g, [[cx, wy + 2, cz], [mx, my, mz], [tx, ty, tz]], F.larchBark, 1.8);
+      for (const [frac, sc] of [[0.56, 0.86], [0.94, 1.0]]) {
+        const px = cx + Math.cos(a) * (reach * frac);
+        const pz = cz + Math.sin(a) * (reach * frac);
+        const py = wy + 1 - Math.round(wh.drop * frac);
+        const rx = Math.max(5.2, reach * 0.18 * sc);
+        const ry = Math.max(4.6, rx * 0.82);
+        g.ellipsoid(px, py, pz, rx, ry, rx, (u, v, w) => {
+          const patch = (Math.floor(u / 7) + Math.floor(w / 7)) % 2;
+          const rel = (v - py) / ry;
+          if (rel > 0.34) return larchHex[6];
+          if (rel > 0.08) return larchHex[4 + patch];
+          if (rel > -0.22) return larchHex[2 + patch];
+          return larchHex[patch];
+        });
       }
-      if (b % 2 === 0) {
-        strand(g, [[tx, ty - 1, tz], [tx, ty - 5, tz]], F.rimeIce, 1, MAT_GLOW);
+      if (wIdx <= 3 && b % 2 === 0) {
+        strand(g, [[tx, ty - 1, tz], [tx, ty - 6, tz]], F.rimeIce, 1.0, MAT_GLOW);
       }
     }
   }
-  g.ellipsoid(cx, 122, cz, 5, 5, 5, F.pineFrost);
-  g.ellipsoid(cx, 125, cz, 4, 4, 4, F.snowPure);
+  g.ellipsoid(cx, 122, cz, 7.2, 6.8, 7.2, (u, v) => (v > 123 ? 0xf7fbff : 0x2d5944));
+  g.ellipsoid(cx, 128, cz, 4.5, 5.0, 4.5, 0xf7fbff);
 
-  ensureSingleComponent(g, cx, 3, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, 11, cz);
+  return finishSubmergedFlora(id, g, ctx, -0.385);
 }
 
 /* ============================================================================
@@ -1107,10 +1210,11 @@ export function buildTrellisWineGrapeVine(id, ctx = {}) {
 const PART1_FLORA_V3_SPECS = Object.freeze({
   c1_flora_summer_canopy_white_oak: {
     vs: 0.036,
+    originY: -0.36,
     build: buildSummerCanopyWhiteOak,
-    span: [128, 138, 119],
+    span: [112, 134, 96],
   },
-  c1_flora_autumn_crimson_maple_tree: {
+    c1_flora_autumn_crimson_maple_tree: {
     vs: 0.035,
     originY: MAPLE_ORIGIN_Y,
     build: buildAutumnCrimsonMapleTree,
@@ -1118,10 +1222,11 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
   },
   c1_flora_winter_snowladen_larch: {
     vs: 0.035,
+    originY: -0.385,
     build: buildWinterSnowladenLarch,
-    span: [108, 130, 105],
+    span: [99, 134, 91],
   },
-  c1_flora_moonlight_orchid_clump: {
+    c1_flora_moonlight_orchid_clump: {
     vs: 0.018,
     build: buildMoonlightOrchidClump,
     span: [56, 67, 56],

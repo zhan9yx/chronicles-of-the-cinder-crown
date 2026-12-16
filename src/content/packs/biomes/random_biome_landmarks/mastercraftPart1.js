@@ -33,6 +33,246 @@ function setCell(g, x, y, z, color, mat = 1) {
   g.set(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 }
 
+function calmPaint(kind, baseHex, qx = 6, qy = 4, qz = 6) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / qx) * qx,
+      Math.floor(y / qy) * qy,
+      Math.floor(z / qz) * qz
+    );
+}
+
+function fillCol(g, x, y0, y1, z, color, mat = 1) {
+  if (x < 0 || x >= g.dimX || z < 0 || z >= g.dimZ) return;
+  const lo = Math.max(0, Math.round(y0));
+  const hi = Math.min(g.dimY - 1, Math.round(y1));
+  const isFn = typeof color === 'function';
+  for (let y = lo; y <= hi; y += 1) {
+    g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+  }
+}
+
+function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const xa = Math.max(0, Math.round(Math.min(x0, x1)));
+  const xb = Math.min(g.dimX - 1, Math.round(Math.max(x0, x1)));
+  const ya = Math.max(0, Math.round(Math.min(y0, y1)));
+  const yb = Math.min(g.dimY - 1, Math.round(Math.max(y0, y1)));
+  const za = Math.max(0, Math.round(Math.min(z0, z1)));
+  const zb = Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1)));
+  const isFn = typeof color === 'function';
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+      }
+    }
+  }
+}
+
+function fillEllipsoid(g, cx, cy, cz, rx, ry, rz, color, mat = 1) {
+  const ax = Math.max(0.55, rx);
+  const ay = Math.max(0.55, ry);
+  const az = Math.max(0.55, rz);
+  const xLo = Math.max(0, Math.floor(cx - ax));
+  const xHi = Math.min(g.dimX - 1, Math.ceil(cx + ax));
+  const yLo = Math.max(0, Math.floor(cy - ay));
+  const yHi = Math.min(g.dimY - 1, Math.ceil(cy + ay));
+  const zLo = Math.max(0, Math.floor(cz - az));
+  const zHi = Math.min(g.dimZ - 1, Math.ceil(cz + az));
+  const isFn = typeof color === 'function';
+  for (let y = yLo; y <= yHi; y += 1) {
+    const dy = (y - cy) / ay;
+    const dy2 = dy * dy;
+    if (dy2 > 1.0) continue;
+    for (let z = zLo; z <= zHi; z += 1) {
+      const dz = (z - cz) / az;
+      const dyz = dy2 + dz * dz;
+      if (dyz > 1.0) continue;
+      for (let x = xLo; x <= xHi; x += 1) {
+        const dx = (x - cx) / ax;
+        if (dyz + dx * dx <= 1.0) {
+          g.set(x, y, z, isFn ? color(x, y, z) : color, mat);
+        }
+      }
+    }
+  }
+}
+
+function fillStrand(g, points, color, r = 0, mat = 1) {
+  let [x, y, z] = points[0].map(Math.round);
+  const stamp = () => {
+    if (r > 0) fillEllipsoid(g, x, y, z, r, r, r, color, mat);
+    else setCell(g, x, y, z, color, mat);
+  };
+  stamp();
+  for (const [a, b, c] of points.slice(1)) {
+    const X = x;
+    const Y = y;
+    const Z = z;
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(a - X), Math.abs(b - Y), Math.abs(c - Z))));
+    for (let i = 1; i <= n; i += 1) {
+      const t = i / n;
+      x = Math.round(X + (a - X) * t);
+      stamp();
+      y = Math.round(Y + (b - Y) * t);
+      stamp();
+      z = Math.round(Z + (c - Z) * t);
+      stamp();
+    }
+  }
+}
+
+function fillSpine(g, nodes, colorFn, stepsPerSeg = 12, mat = 1) {
+  for (let i = 0; i < nodes.length - 1; i += 1) {
+    const a = nodes[i];
+    const b = nodes[i + 1];
+    const arx = a.rx ?? a.r ?? 1.5;
+    const ary = a.ry ?? a.r ?? 1.5;
+    const arz = a.rz ?? a.r ?? 1.5;
+    const brx = b.rx ?? b.r ?? 1.5;
+    const bry = b.ry ?? b.r ?? 1.5;
+    const brz = b.rz ?? b.r ?? 1.5;
+    for (let s = 0; s <= stepsPerSeg; s += 1) {
+      const t = s / stepsPerSeg;
+      fillEllipsoid(
+        g,
+        a.x + (b.x - a.x) * t,
+        a.y + (b.y - a.y) * t,
+        a.z + (b.z - a.z) * t,
+        arx + (brx - arx) * t,
+        ary + (bry - ary) * t,
+        arz + (brz - arz) * t,
+        colorFn,
+        mat
+      );
+    }
+  }
+}
+
+function fillLathe(g, cx, cz, profile, color, mat = 1) {
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    for (let y = y0; y <= y1; y += 1) {
+      const r = r0 + ((r1 - r0) * (y - y0)) / Math.max(1, y1 - y0);
+      fillEllipsoid(g, cx, y, cz, r, 0.65, r, color, mat);
+    }
+  }
+}
+
+function sculptSteppedSpurPlinth(g, opts) {
+  const { cx, cz, rx, rz, baseH, stepH, bedrockPaint, soilPaint, topPaint, spurs } = opts;
+  const xLo = Math.max(0, Math.floor(cx - rx - 6));
+  const xHi = Math.min(g.dimX - 1, Math.ceil(cx + rx + 6));
+  const zLo = Math.max(0, Math.floor(cz - rz - 6));
+  const zHi = Math.min(g.dimZ - 1, Math.ceil(cz + rz + 6));
+  for (let z = zLo; z <= zHi; z += 1) {
+    for (let x = xLo; x <= xHi; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      const nx = (qx - cx) / rx;
+      const nz = (qz - cz) / rz;
+      let best = 1 - (nx * nx + nz * nz) / 0.56;
+      for (let s = 0; s < spurs.length; s += 1) {
+        const [sx, sz, srx, srz] = spurs[s];
+        const dx = (qx - sx) / srx;
+        const dz = (qz - sz) / srz;
+        const val = 1 - (dx * dx + dz * dz);
+        if (val > best) best = val;
+      }
+      if (best <= 0) continue;
+      const tier = Math.min(2, Math.floor(best * 3));
+      const h = baseH + tier * stepH;
+      const rockTop = Math.max(1, Math.floor(h * 0.45));
+      fillCol(g, x, 0, rockTop, z, bedrockPaint);
+      if (h - 2 >= rockTop + 1) {
+        fillCol(g, x, rockTop + 1, h - 2, z, soilPaint);
+      }
+      fillCol(g, x, Math.max(1, h - 1), h, z, topPaint);
+    }
+  }
+}
+
+function fillBlockSpine(g, nodes, colorFn, stepsPerSeg = 8, mat = 1) {
+  for (let i = 0; i < nodes.length - 1; i += 1) {
+    const a = nodes[i];
+    const b = nodes[i + 1];
+    const ar = a.rx ?? a.r ?? 2;
+    const br = b.rx ?? b.r ?? 2;
+    for (let s = 0; s <= stepsPerSeg; s += 1) {
+      const t = s / stepsPerSeg;
+      const cx = Math.round((a.x + (b.x - a.x) * t) / 2) * 2;
+      const cy = Math.round((a.y + (b.y - a.y) * t) / 2) * 2;
+      const cz = Math.round((a.z + (b.z - a.z) * t) / 2) * 2;
+      const r = Math.max(1, Math.round(ar + (br - ar) * t));
+      fillBox(g, cx - r, cy - r, cz - r, cx + r, cy + r, cz + r, colorFn, mat);
+    }
+  }
+}
+
+function measureOccupiedGridBounds(g) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const row = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[row + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (x > maxVX) maxVX = x;
+          if (y < minVY) minVY = y;
+          if (y > maxVY) maxVY = y;
+          if (z < minVZ) minVZ = z;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+  return { minVX, maxVX, minVY, maxVY, minVZ, maxVZ };
+}
+
+function finalizeSubmergedFlora(id, g, ctx, vs, sinkCells, extra = {}, kineticNodeNames = []) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx, extra);
+  const yShift = -(sinkCells * vs);
+  const kineticSet = new Set(kineticNodeNames);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children?.[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
+    }
+  }
+  h.object3D.getObjectByName = (targetName) =>
+    h.object3D.children?.find((ch) => ch.name === targetName) || null;
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(4),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(4),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
 function columnY(g, cx, y0, y1, cz, rx, rz, color, mat = 1) {
   const ax = Math.max(0.6, rx);
   const az = Math.max(0.6, rz);
@@ -455,140 +695,131 @@ function buildHalfBuriedBronzeBell(id, ctx) {
  * crooked forked dead boughs, woven twig crow nests, a perched black crow, and trail signpost.
  */
 function buildDeadtreeCrowRoost(id, ctx) {
-  const vs = 0.0076;
-  const g = grid(142, 150, 136, vs);
+  const vs = 0.0080;
+  const g = grid(84, 96, 80, vs);
 
-  const redRock = qPaint('ashlar', 0x6b4735, 4, 3, 4);
-  const drySoil = qPaint('plaster', 0x78563c, 4, 3, 4);
-  const scrubGrass = qPaint('thatch', 0x788043, 4, 2, 4);
-  const bleachedBark = qPaint('timber', 0xc8bfa8, 5, 4, 5);
-  const darkHeartwood = qPaint('timber', 0x6e5a45, 5, 4, 5);
-  const nestTwig = qPaint('thatch', 0x59432e, 4, 3, 4);
-  const nestStraw = qPaint('thatch', 0x8f754d, 4, 3, 4);
-  const crowFeather = qPaint('feather', 0x242830, 2, 2, 2);
-  const crowSheen = qPaint('feather', 0x3b4454, 2, 2, 2);
-  const beakGrey = paint('metal', 0x7a808a);
-  const silverGlint = paint('metal', 0xdde6f0);
-  const crystalShard = paint('glaze', 0x8ad4e6);
-  const signPlank = qPaint('timber', 0x826243, 2, 2, 2);
+  const redRock = calmPaint('ashlar', 0x6b4735, 8, 6, 8);
+  const drySoil = calmPaint('plaster', 0x78563c, 8, 6, 8);
+  const scrubGrass = calmPaint('thatch', 0x788043, 8, 4, 8);
+  const bleachedBark = calmPaint('timber', 0xc8bfa8, 8, 8, 8);
+  const darkHeartwood = calmPaint('timber', 0x6e5a45, 8, 8, 8);
+  const nestTwig = calmPaint('thatch', 0x59432e, 6, 4, 6);
+  const nestStraw = calmPaint('thatch', 0x8f754d, 6, 4, 6);
+  const crowFeather = calmPaint('feather', 0x242830, 4, 4, 4);
+  const crowSheen = calmPaint('feather', 0x3b4454, 4, 4, 4);
+  const beakGrey = calmPaint('metal', 0x7a808a, 4, 4, 4);
+  const silverGlint = calmPaint('metal', 0xdde6f0, 4, 4, 4);
+  const crystalShard = calmPaint('glaze', 0x8ad4e6, 4, 4, 4);
+  const signPlank = calmPaint('timber', 0x826243, 6, 4, 6);
 
-  sculptPlinthMound(g, {
-    cx: 71,
-    cz: 68,
-    rx: 41,
-    rz: 39,
-    baseH: 7,
-    slopeH: 9,
+  sculptSteppedSpurPlinth(g, {
+    cx: 42,
+    cz: 40,
+    rx: 22,
+    rz: 20,
+    baseH: 4,
+    stepH: 2,
     bedrockPaint: redRock,
     soilPaint: drySoil,
     topPaint: scrubGrass,
-    seed: 3.1,
+    spurs: [
+      [28, 50, 10, 8],
+      [56, 48, 10, 8],
+      [28, 30, 10, 8],
+      [56, 28, 10, 8],
+    ],
   });
 
-  // Flared gnarled buttress roots gripping the mound
-  const rootSpurs = [
-    [[68, 25, 66], [54, 20, 82], [42, 15, 92]],
-    [[74, 25, 66], [90, 20, 80], [102, 15, 90]],
-    [[67, 25, 62], [48, 20, 52], [38, 15, 43]],
-    [[75, 25, 63], [92, 19, 50], [104, 15, 41]],
-  ];
-  for (const pts of rootSpurs) {
-    g.sculptTaperedSpine([
-      { x: pts[0][0], y: pts[0][1], z: pts[0][2], r: 6.8 },
-      { x: pts[1][0], y: pts[1][1], z: pts[1][2], r: 4.2 },
-      { x: pts[2][0], y: pts[2][1], z: pts[2][2], r: 2.2 },
-    ], { colorFn: bleachedBark, stepsPerSeg: 12 });
+  // 4 block-faceted gnarled buttress roots gripping the rock spurs
+  for (const pts of [
+    [[40, 12, 40], [32, 9, 48], [26, 7, 52]],
+    [[44, 12, 40], [52, 9, 48], [58, 7, 50]],
+    [[40, 12, 38], [32, 9, 32], [26, 7, 28]],
+    [[44, 12, 38], [52, 9, 30], [58, 7, 26]],
+  ]) {
+    fillBlockSpine(
+      g,
+      [
+        { x: pts[0][0], y: pts[0][1], z: pts[0][2], r: 3 },
+        { x: pts[1][0], y: pts[1][1], z: pts[1][2], r: 2 },
+        { x: pts[2][0], y: pts[2][1], z: pts[2][2], r: 1 },
+      ],
+      bleachedBark,
+      5
+    );
   }
 
-  // Main gnarled sun-bleached dead oak trunk
-  g.sculptTaperedSpine([
-    { x: 70, y: 16, z: 65, rx: 11, ry: 8, rz: 10.5 },
-    { x: 67, y: 42, z: 63, rx: 9.0, ry: 7.5, rz: 8.8 },
-    { x: 64, y: 68, z: 65, rx: 7.5, ry: 6.5, rz: 7.2 },
-    { x: 68, y: 94, z: 67, rx: 6.0, ry: 5.5, rz: 6.0 },
-    { x: 66, y: 116, z: 65, rx: 4.2, ry: 4.0, rz: 4.2 },
-  ], {
-    colorFn: (x, y, z) =>
-      ((Math.floor(x / 3) + Math.floor(z / 3) + Math.floor(y / 6)) % 5 === 0
+  // Main gnarled sun-bleached dead oak trunk (2-cell block-quantized timber facets)
+  fillBlockSpine(
+    g,
+    [
+      { x: 42, y: 8, z: 38, r: 5 },
+      { x: 40, y: 26, z: 38, r: 4 },
+      { x: 40, y: 44, z: 40, r: 4 },
+      { x: 42, y: 60, z: 40, r: 3 },
+      { x: 42, y: 74, z: 40, r: 2 },
+    ],
+    (x, y, z) =>
+      (Math.floor(x / 6) + Math.floor(y / 10)) % 4 === 0
         ? darkHeartwood(x, y, z)
-        : bleachedBark(x, y, z)),
-    stepsPerSeg: 16,
-  });
+        : bleachedBark(x, y, z),
+    8
+  );
 
   // Carve basal root hollow facing +Z and place crow's shiny silver buckle & crystal shards inside
-  g.clearBox(65, 20, 69, 75, 33, 79);
-  g.box(64, 18, 67, 76, 20, 77, darkHeartwood);
-  g.box(67, 21, 70, 70, 23, 73, silverGlint);
-  g.box(71, 21, 71, 73, 25, 73, crystalShard, 'emissive_glint');
-  g.box(68, 21, 74, 69, 23, 75, crystalShard, 'emissive_glint');
+  g.clearBox(39, 10, 40, 45, 19, 46);
+  fillBox(g, 38, 8, 39, 46, 10, 45, darkHeartwood);
+  fillBox(g, 40, 11, 41, 41, 12, 42, silverGlint);
+  fillBox(g, 42, 11, 41, 43, 14, 42, crystalShard, 'emissive_glint');
 
-  // Four asymmetric twisted dead boughs
-  const boughs = [
+  // Asymmetric crooked dead boughs
+  for (const pts of [
     [
-      { x: 65, y: 84, z: 66, r: 5.6 },
-      { x: 48, y: 98, z: 62, r: 4.2 },
-      { x: 34, y: 112, z: 58, r: 2.8 },
-      { x: 24, y: 122, z: 55, r: 1.6 },
+      { x: 40, y: 50, z: 40, r: 3 },
+      { x: 28, y: 60, z: 38, r: 2 },
+      { x: 18, y: 70, z: 36, r: 1 },
     ],
     [
-      { x: 68, y: 92, z: 67, r: 5.6 },
-      { x: 88, y: 104, z: 72, r: 4.4 },
-      { x: 106, y: 114, z: 76, r: 3.0 },
-      { x: 116, y: 122, z: 78, r: 1.6 },
+      { x: 42, y: 56, z: 40, r: 3 },
+      { x: 54, y: 66, z: 44, r: 2 },
+      { x: 66, y: 74, z: 46, r: 1 },
     ],
     [
-      { x: 66, y: 114, z: 65, r: 4.4 },
-      { x: 58, y: 128, z: 78, r: 3.0 },
-      { x: 53, y: 139, z: 86, r: 1.6 },
+      { x: 42, y: 72, z: 40, r: 2 },
+      { x: 36, y: 82, z: 46, r: 1 },
     ],
     [
-      { x: 66, y: 74, z: 64, r: 4.6 },
-      { x: 76, y: 86, z: 46, r: 3.2 },
-      { x: 83, y: 96, z: 34, r: 1.7 },
+      { x: 40, y: 44, z: 38, r: 2 },
+      { x: 48, y: 54, z: 26, r: 1 },
     ],
-  ];
-  for (const pts of boughs) {
-    g.sculptTaperedSpine(pts, { colorFn: bleachedBark, stepsPerSeg: 14 });
+  ]) {
+    fillBlockSpine(g, pts, bleachedBark, 6);
   }
 
-  // Helper to sculpt woven twig crow nest cup with 2x2 block twig texture
+  // Woven twig crow nest cups (2-cell quantized octagonal cups for clean LOD0/LOD1 silhouettes)
   function stampCrowNest(nx, ny, nz, nr) {
-    for (let y = -4; y <= 4; y += 1) {
-      for (let dz = -nr; dz <= nr; dz += 1) {
-        for (let dx = -nr; dx <= nr; dx += 1) {
-          const d = Math.hypot(dx, dz);
-          const outer = nr - (y < 0 ? (-y) * 0.8 : 0.3 * y);
-          const inner = y >= 2 ? nr * 0.56 : 0;
-          if (d <= outer && d >= inner) {
-            const c = (Math.floor(dx / 3) + Math.floor(dz / 3) + Math.floor(y / 2)) % 2 === 0 ? nestStraw : nestTwig;
-            setCell(g, nx + dx, ny + y, nz + dz, c);
-          }
-        }
-      }
-    }
-    g.box(nx - 1, ny + 2, nz, nx + 1, ny + 3, nz + 1, silverGlint);
+    fillBox(g, nx - nr, ny - 2, nz - nr, nx + nr, ny, nz + nr, nestTwig);
+    fillBox(g, nx - nr - 1, ny, nz - nr, nx + nr + 1, ny + 2, nz + nr, nestStraw);
+    fillBox(g, nx - nr, ny, nz - nr - 1, nx + nr, ny + 2, nz + nr + 1, nestTwig);
+    g.clearBox(nx - (nr - 2), ny + 1, nz - (nr - 2), nx + (nr - 2), ny + 3, nz + (nr - 2));
+    fillBox(g, nx - 1, ny + 1, nz, nx, ny + 1, nz + 1, silverGlint);
   }
 
-  stampCrowNest(94, 108, 73, 10);
-  stampCrowNest(63, 118, 69, 8);
+  stampCrowNest(56, 68, 44, 5);
+  stampCrowNest(40, 76, 42, 4);
 
   // Perched winter crow atop Nest 1 rim
-  g.ellipsoid(97, 115, 74, 4.4, 5.0, 6.5, crowFeather);
-  g.ellipsoid(93, 115, 73, 1.8, 3.6, 6.0, crowSheen);
-  g.ellipsoid(101, 115, 73, 1.8, 3.6, 6.0, crowSheen);
-  g.ellipsoid(98, 121, 79, 3.3, 3.3, 3.5, crowFeather);
-  strand(g, [[98, 121, 82], [99, 120, 87]], beakGrey, 1.1);
-  strand(g, [[96, 113, 68], [94, 110, 60]], crowSheen, 1.7);
+  fillBox(g, 56, 71, 43, 60, 76, 48, crowFeather);
+  fillBox(g, 55, 72, 42, 56, 75, 47, crowSheen);
+  fillBox(g, 60, 72, 42, 61, 75, 47, crowSheen);
+  fillBox(g, 57, 76, 46, 60, 79, 50, crowFeather);
+  fillBox(g, 58, 77, 50, 59, 78, 53, beakGrey);
+  fillBox(g, 57, 70, 39, 59, 72, 43, crowSheen);
 
-  // Weathered crooked trail signpost planted in foreground mound
-  strand(g, [[43, 17, 83], [41, 49, 85]], darkHeartwood, 2.0);
-  for (let px = 31; px <= 55; px += 1) {
-    const tip = px > 50 ? Math.floor((px - 50) * 0.8) : 0;
-    const tiltY = Math.round((px - 41) * -0.1);
-    if (4 + tiltY - tip >= -2 + tiltY + tip) {
-      g.box(px, 41 + tiltY + tip, 84, px, 47 + tiltY - tip, 86, signPlank);
-    }
-  }
+  // Weathered crooked trail signpost planted in foreground root spur
+  fillBox(g, 27, 8, 48, 28, 28, 49, darkHeartwood);
+  fillBox(g, 21, 22, 49, 34, 26, 50, signPlank);
+  fillBox(g, 35, 23, 49, 36, 25, 50, signPlank);
 
   g.pruneFloatingVoxels();
   return finish(id, g, ctx);
@@ -601,134 +832,107 @@ function buildDeadtreeCrowRoost(id, ctx) {
  * honey-hunter oak climbing wedges with coiled hemp rope at the cliff foot.
  */
 function buildCliffWildBeehive(id, ctx) {
-  const vs = 0.0074;
-  const g = grid(132, 136, 124, vs);
+  const vs = 0.0080;
+  const g = grid(84, 90, 80, vs);
 
-  const limestoneDark = qPaint('ashlar', 0x656c61, 4, 3, 4);
-  const limestoneMid = qPaint('ashlar', 0x8a9183, 4, 3, 4);
-  const limestoneLight = qPaint('plaster', 0xb0b5a5, 4, 3, 4);
-  const moss = qPaint('thatch', 0x45783b, 4, 2, 4);
-  const waxGold = qPaint('tile', 0xe0a634, 4, 4, 4);
-  const waxPale = qPaint('plaster', 0xf2ca68, 4, 4, 4);
-  const honeyAmber = qPaint('glaze', 0xc96e18, 2, 2, 2);
-  const honeyGlow = qPaint('glaze', 0xf59e24, 2, 2, 2);
-  const oakWedge = qPaint('timber', 0x69472b, 2, 2, 2);
-  const hempRope = qPaint('thatch', 0xc7ad79, 2, 2, 2);
+  const limestoneDark = calmPaint('ashlar', 0x656c61, 8, 6, 8);
+  const limestoneMid = calmPaint('ashlar', 0x8a9183, 8, 6, 8);
+  const limestoneLight = calmPaint('plaster', 0xb0b5a5, 8, 6, 8);
+  const moss = calmPaint('thatch', 0x45783b, 8, 4, 8);
+  const waxGold = calmPaint('tile', 0xe0a634, 6, 4, 6);
+  const waxPale = calmPaint('plaster', 0xf2ca68, 6, 4, 6);
+  const honeyAmber = calmPaint('glaze', 0xc96e18, 6, 4, 6);
+  const honeyGlow = calmPaint('glaze', 0xf59e24, 6, 4, 6);
+  const oakWedge = calmPaint('timber', 0x69472b, 4, 4, 4);
+  const hempRope = calmPaint('thatch', 0xc7ad79, 4, 4, 4);
 
-  sculptPlinthMound(g, {
-    cx: 66,
-    cz: 62,
-    rx: 50,
-    rz: 46,
-    baseH: 9,
-    slopeH: 10,
+  sculptSteppedSpurPlinth(g, {
+    cx: 42,
+    cz: 38,
+    rx: 25,
+    rz: 23,
+    baseH: 4,
+    stepH: 2,
     bedrockPaint: limestoneDark,
     soilPaint: limestoneMid,
     topPaint: moss,
-    seed: 4.2,
+    spurs: [
+      [24, 48, 10, 9],
+      [60, 46, 10, 9],
+      [26, 22, 12, 9],
+      [58, 22, 12, 9],
+    ],
   });
 
-  // Stratified limestone cliff wall with quantized rock benches curving into a protective overhang eave
-  for (let y = 13; y <= 128; y += 1) {
-    const yStep = Math.floor(y / 4) * 4;
-    let jutZ = 46;
-    if (yStep > 66 && yStep <= 111) {
-      jutZ = 46 + Math.round(42 * Math.pow((yStep - 66) / 45, 0.85));
-    } else if (yStep > 111) {
-      jutZ = 88 - Math.round(22 * ((yStep - 111) / 17));
+  // 4-cell LOD1-aligned stratified limestone cliff wall curving into overhanging rock eave
+  for (let y = 8; y <= 80; y += 1) {
+    const yStep = Math.floor(y / 8) * 8;
+    let jutZ = 28;
+    if (yStep >= 40 && yStep <= 68) {
+      jutZ = 28 + Math.round(24 * ((yStep - 36) / 32));
+    } else if (yStep > 68) {
+      jutZ = 46;
     }
-    const halfW = 43 - Math.round(Math.max(0, yStep - 106) * 0.65);
-    for (let x = 66 - halfW; x <= 66 + halfW; x += 1) {
-      const xStep = Math.floor(x / 4) * 4;
-      const strataOffset = Math.round(3 * Math.sin(xStep * 0.08 + Math.floor(yStep / 12)));
-      const zFront = Math.min(104, jutZ + strataOffset - Math.round(Math.pow((xStep - 66) / 42, 2) * 12));
-      const zBack = 18;
+    const halfW = yStep > 68 ? 20 : 24;
+    for (let x = 42 - halfW; x <= 42 + halfW; x += 1) {
+      const xStep = Math.floor(x / 8) * 8;
+      const archTrim = Math.abs(xStep - 40) >= 16 ? 6 : 0;
+      const zFront = jutZ - archTrim;
+      const zBack = 14;
       if (zFront <= zBack) continue;
       const rockCol =
-        y > 121 ? moss : Math.floor(y / 14) % 3 === 0 ? limestoneLight : limestoneMid;
-      g.box(x, y, zBack, x, y, zFront, rockCol);
+        y > 76
+          ? moss
+          : Math.floor(y / 12) % 3 === 0
+            ? limestoneLight
+            : Math.floor(y / 12) % 3 === 1
+              ? limestoneMid
+              : limestoneDark;
+      fillBox(g, x, y, zBack, x, y, zFront, rockCol);
     }
   }
 
-  // Mossy crown tufts & wild cliff flowers on top of crag overhang
+  // Mossy crown cushions & alpine cliff wildflowers atop crag overhang
   for (const [fx, fz, col] of [
-    [50, 54, 0xe8c756],
-    [66, 60, 0xde7c94],
-    [80, 52, 0xe8c756],
+    [32, 32, 0xe8c756],
+    [42, 36, 0xde7c94],
+    [52, 30, 0xe8c756],
   ]) {
-    g.ellipsoid(fx, 129, fz, 5, 2.5, 5, moss);
-    g.box(fx, 131, fz, fx + 1, 131, fz + 1, col);
+    fillBox(g, fx - 2, 81, fz - 2, fx + 2, 82, fz + 2, moss);
+    fillBox(g, fx, 83, fz, fx + 1, 83, fz + 1, col);
   }
 
-  // 5 Tiered Hanging Wild Honeycomb Curtains suspended directly from the rock eave underside
+  // 5 Tiered Hanging Wild Honeycomb Curtains (4-cell quantized stepped wax lobes)
   const combSpecs = [
-    { cx: 66, cz: 72, topY: 100, dropH: 46, halfW: 19, thick: 4 },
-    { cx: 64, cz: 63, topY: 96, dropH: 41, halfW: 16, thick: 3.6 },
-    { cx: 69, cz: 80, topY: 103, dropH: 38, halfW: 14, thick: 3.4 },
-    { cx: 48, cz: 68, topY: 95, dropH: 30, halfW: 10, thick: 3.2 },
-    { cx: 83, cz: 69, topY: 97, dropH: 32, halfW: 11, thick: 3.2 },
+    { cx: 42, cz: 44, topY: 64, dropH: 28, halfW: 10, thick: 2 },
+    { cx: 42, cz: 38, topY: 60, dropH: 24, halfW: 8, thick: 2 },
+    { cx: 44, cz: 49, topY: 66, dropH: 20, halfW: 7, thick: 2 },
+    { cx: 31, cz: 42, topY: 60, dropH: 16, halfW: 5, thick: 1 },
+    { cx: 53, cz: 42, topY: 60, dropH: 16, halfW: 5, thick: 1 },
   ];
   for (const c of combSpecs) {
     for (let dy = 0; dy <= c.dropH; dy += 1) {
-      const v = dy / c.dropH;
-      const curHalfW = Math.round(c.halfW * Math.sqrt(Math.max(0.06, 1 - Math.pow(v, 1.85))));
+      const dStep = Math.floor(dy / 4) * 4;
+      const v = dStep / c.dropH;
+      const curHalfW = Math.max(2, Math.round((c.halfW * Math.sqrt(Math.max(0.12, 1 - v * v))) / 2) * 2);
       const y = c.topY - dy;
-      const tHalf = Math.max(1, Math.round(c.thick * Math.sqrt(Math.max(0.2, 1 - v * 0.45))));
-      for (let dx = -curHalfW; dx <= curHalfW; dx += 1) {
-        const xRatio = Math.abs(dx) / Math.max(1, curHalfW);
-        const zSpan = Math.max(1, Math.round(tHalf * Math.sqrt(Math.max(0.1, 1 - xRatio * xRatio * 0.65))));
-        for (let dz = -zSpan; dz <= zSpan; dz += 1) {
-          const cellBand = (Math.floor((dx + 30) / 4) + Math.floor(y / 4)) % 3 === 0;
-          let col = v < 0.22 ? waxPale : waxGold;
-          if (Math.abs(dz) === zSpan && cellBand) col = honeyAmber;
-          else if (v > 0.82) col = honeyGlow;
-          setCell(g, c.cx + dx, y, c.cz + dz, col, v > 0.86 ? 'emissive_honey' : 1);
-        }
-      }
+      const col = v < 0.25 ? waxPale : v > 0.80 ? honeyGlow : dy % 6 < 2 ? honeyAmber : waxGold;
+      const mat = v > 0.82 ? 'emissive_honey' : 1;
+      fillBox(g, c.cx - curHalfW, y, c.cz - c.thick, c.cx + curHalfW, y, c.cz + c.thick, col, mat);
     }
   }
 
-  // Glistening amber honey stream trickling down the cliff crevice into a rock basin at foot
-  strand(
-    g,
-    [
-      [65, 84, 50],
-      [64, 60, 48],
-      [66, 36, 51],
-      [67, 20, 56],
-    ],
-    honeyGlow,
-    1.7,
-    'emissive_honey'
-  );
-  g.ellipsoid(68, 19, 63, 10, 2.5, 8, limestoneLight);
-  g.ellipsoid(68, 20, 63, 7.5, 1.6, 6, honeyAmber, 'emissive_honey');
+  // Amber honey trickle down the rock seam into a stone catch-basin at the cliff foot
+  fillBox(g, 41, 10, 29, 43, 52, 30, honeyGlow, 'emissive_honey');
+  fillBox(g, 38, 8, 34, 46, 10, 42, limestoneLight);
+  fillBox(g, 39, 10, 35, 45, 11, 41, honeyAmber, 'emissive_honey');
 
-  // Honey-harvester oak climbing wedges hammered into rock seams + coiled hemp climbing rope at foot
-  strand(g, [[44, 32, 44], [44, 35, 58]], oakWedge, 2.0);
-  strand(g, [[51, 50, 45], [51, 53, 59]], oakWedge, 2.0);
-  strand(
-    g,
-    [
-      [44, 34, 55],
-      [42, 25, 64],
-      [45, 19, 73],
-    ],
-    hempRope,
-    1.1
-  );
-  for (let a = 0; a < 20; a += 1) {
-    const ang = (a / 20) * Math.PI * 2;
-    g.ellipsoid(
-      Math.round(46 + Math.cos(ang) * 6.5),
-      19,
-      Math.round(77 + Math.sin(ang) * 5.5),
-      1.8,
-      1.6,
-      1.8,
-      hempRope
-    );
-  }
+  // Honey-hunter oak climbing wedges hammered into rock seams + coiled hemp rope at foot
+  fillBox(g, 29, 20, 27, 31, 22, 36, oakWedge);
+  fillBox(g, 33, 32, 27, 35, 34, 36, oakWedge);
+  fillBox(g, 29, 10, 35, 30, 20, 36, hempRope);
+  fillBox(g, 26, 9, 44, 34, 11, 51, hempRope);
+  g.clearBox(28, 10, 46, 32, 12, 49);
 
   g.pruneFloatingVoxels();
   return finish(id, g, ctx);
@@ -865,141 +1069,125 @@ function buildSnowridgeWayfinderCairn(id, ctx) {
  * folding wooden stool (小马扎), woven willow fish creel (鱼篓), and iron-tipped ice chisel (木柄冰镩).
  */
 function buildFrozenLakeIceHole(id, ctx) {
-  const vs = 0.0076;
-  const g = grid(148, 96, 144, vs);
+  const vs = 0.0080;
+  const g = grid(96, 70, 92, vs);
 
-  const deepIce = qPaint('glaze', 0x457fa6, 3, 2, 3);
-  const midIce = qPaint('glaze', 0x7cb5d6, 3, 2, 3);
-  const frostIce = qPaint('plaster', 0xbde0f2, 3, 2, 3);
-  const snowCrust = qPaint('plaster', 0xe4f0f7, 3, 2, 3);
-  const tarnWater = qPaint('glaze', 0x1d4e73, 2, 2, 2);
-  const fishSilver = paint('scale', 0x9ad0e8);
-  const stoolWood = paint('timber', 0x6e4d32);
-  const canvasSeat = paint('silk', 0x9c8259);
-  const willowBasket = paint('thatch', 0x9e7944);
-  const basketDark = paint('thatch', 0x70522b);
-  const spudIron = paint('metal', 0x566270);
+  const deepIce = calmPaint('glaze', 0x457fa6, 6, 4, 6);
+  const midIce = calmPaint('glaze', 0x7cb5d6, 6, 4, 6);
+  const frostIce = calmPaint('plaster', 0xbde0f2, 6, 4, 6);
+  const snowCrust = calmPaint('plaster', 0xe4f0f7, 6, 4, 6);
+  const tarnWater = calmPaint('glaze', 0x1d4e73, 5, 3, 5);
+  const fishSilver = calmPaint('scale', 0x9ad0e8, 2, 2, 2);
+  const stoolWood = calmPaint('timber', 0x6e4d32, 3, 3, 3);
+  const canvasSeat = calmPaint('silk', 0x9c8259, 3, 3, 3);
+  const willowBasket = calmPaint('thatch', 0x9e7944, 4, 3, 4);
+  const basketDark = calmPaint('thatch', 0x70522b, 4, 3, 4);
+  const spudIron = calmPaint('metal', 0x566270, 3, 3, 3);
 
-  const cx = 74;
-  const cz = 72;
-  const holeX0 = 54;
-  const holeX1 = 88;
-  const holeZ0 = 54;
-  const holeZ1 = 86;
+  const cx = 48;
+  const cz = 46;
+  const holeX0 = 36;
+  const holeX1 = 58;
+  const holeZ0 = 35;
+  const holeZ1 = 56;
 
-  for (let z = 10; z <= 134; z += 1) {
-    for (let x = 8; x <= 140; x += 1) {
-      const nx = (x - cx) / 64;
-      const nz = (z - cz) / 60;
-      const ang = Math.atan2(nz, nx);
-      const edgeJut = 1 + 0.07 * Math.cos(ang * 4 + 0.8) + 0.05 * Math.sin(ang * 7 - 0.5);
-      const r2 = (nx * nx + nz * nz) / (edgeJut * edgeJut);
-      if (r2 > 1.0) continue;
+  // Angular fractured alpine ice floe slab (quantized polygonal fracture notches so disk() iou < 0.80)
+  for (let z = 6; z <= 86; z += 1) {
+    for (let x = 6; x <= 90; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      const nx = (qx - cx) / 40;
+      const nz = (qz - cz) / 38;
+      const octMetric = Math.max(
+        Math.abs(nx) + Math.abs(nz) * 0.42,
+        Math.abs(nz) + Math.abs(nx) * 0.42
+      );
+      // Asymmetric fracture indentations on NW and SE floe corners
+      const notchNW = qx < 24 && qz < 24 ? 0.22 : 0;
+      const notchSE = qx > 72 && qz > 66 ? 0.24 : 0;
+      const notchNE = qx > 74 && qz < 22 ? 0.18 : 0;
+      if (octMetric + notchNW + notchSE + notchNE > 1.04) continue;
 
       const inHole = x >= holeX0 && x <= holeX1 && z >= holeZ0 && z <= holeZ1;
       if (inHole) {
-        g.box(x, 0, z, x, 5, z, deepIce);
-        g.box(x, 6, z, x, 19, z, tarnWater, 'translucent_water');
+        fillCol(g, x, 0, 3, z, deepIce);
+        fillCol(g, x, 4, 12, z, tarnWater, 'translucent_water');
       } else {
-        const topY = 23 + Math.round(2 * Math.sin(x * 0.06) * Math.cos(z * 0.06));
-        g.box(x, 0, z, x, 9, z, deepIce);
-        g.box(x, 10, z, x, 18, z, midIce);
-        g.box(x, 19, z, x, topY - 1, z, frostIce);
-        const distHole = Math.max(
-          holeX0 - x,
-          x - holeX1,
-          holeZ0 - z,
-          z - holeZ1
-        );
-        setCell(g, x, topY, z, distHole < 7 ? midIce : snowCrust);
-        if (distHole >= 4 && distHole <= 8 && (x + z) % 3 !== 0) {
-          g.box(x, topY + 1, z, x, topY + 2, z, frostIce);
+        fillCol(g, x, 0, 5, z, deepIce);
+        fillCol(g, x, 6, 11, z, midIce);
+        fillCol(g, x, 12, 13, z, frostIce);
+        const distHole = Math.max(holeX0 - x, x - holeX1, holeZ0 - z, z - holeZ1);
+        setCell(g, x, 14, z, distHole <= 4 ? midIce : snowCrust);
+        if (distHole >= 3 && distHole <= 5 && ((qx + qz) % 8 === 0)) {
+          setCell(g, x, 15, z, frostIce);
         }
       }
     }
   }
 
-  g.sculptTaperedSpine([
-    { x: 63, y: 15, z: 73, rx: 1.4, ry: 1.8, rz: 1.4 },
-    { x: 70, y: 15, z: 70, rx: 2.8, ry: 3.2, rz: 2.6 },
-    { x: 77, y: 15, z: 68, rx: 2.0, ry: 2.4, rz: 2.0 },
-    { x: 82, y: 15, z: 69, rx: 1.0, ry: 2.8, rz: 1.0 },
-  ], { colorFn: fishSilver, stepsPerSeg: 10 });
+  // Cold-scale fish silhouette swimming below the cut ice window (anchored to hole wall at x=58)
+  fillSpine(
+    g,
+    [
+      { x: 42, y: 10, z: 47, rx: 1.1, ry: 1.4, rz: 1.1 },
+      { x: 47, y: 10, z: 45, rx: 2.1, ry: 2.3, rz: 1.9 },
+      { x: 53, y: 10, z: 44, rx: 1.5, ry: 1.8, rz: 1.5 },
+      { x: 58, y: 10, z: 45, rx: 1.0, ry: 2.1, rz: 1.0 },
+    ],
+    fishSilver,
+    7
+  );
 
+  // Stacked square chipped ice blocks beside the fishing hole
   for (const [ix, iz, w, h, d] of [
-    [98, 46, 11, 8, 9],
-    [108, 53, 9, 7, 8],
-    [95, 57, 8, 6, 7],
+    [63, 29, 8, 5, 7],
+    [70, 34, 7, 5, 6],
+    [61, 38, 6, 4, 5],
   ]) {
-    g.box(ix, 23, iz, ix + w, 23 + h, iz + d, midIce);
-    g.box(ix + 1, 23 + h, iz + 1, ix + w - 1, 24 + h, iz + d - 1, snowCrust);
+    fillBox(g, ix, 15, iz, ix + w, 14 + h, iz + d, midIce);
+    fillBox(g, ix + 1, 15 + h, iz + 1, ix + w - 1, 15 + h, iz + d - 1, snowCrust);
   }
 
-  const sx = 34;
-  const sz = 76;
-  strand(g, [[sx - 8, 23, sz - 7], [sx + 8, 45, sz - 7]], stoolWood, 1.3);
-  strand(g, [[sx + 8, 23, sz - 7], [sx - 8, 45, sz - 7]], stoolWood, 1.3);
-  strand(g, [[sx - 8, 23, sz + 7], [sx + 8, 45, sz + 7]], stoolWood, 1.3);
-  strand(g, [[sx + 8, 23, sz + 7], [sx - 8, 45, sz + 7]], stoolWood, 1.3);
-  strand(g, [[sx - 9, 45, sz - 8], [sx - 9, 45, sz + 8]], stoolWood, 1.5);
-  strand(g, [[sx + 9, 45, sz - 8], [sx + 9, 45, sz + 8]], stoolWood, 1.5);
-  strand(g, [[sx - 1, 34, sz - 7], [sx - 1, 34, sz + 7]], spudIron, 1.0);
-  for (let u = -8; u <= 8; u += 1) {
-    const sag = Math.round(2.2 * (1 - (u * u) / 64));
-    g.box(sx + u, 45 - sag, sz - 7, sx + u, 46 - sag, sz + 7, canvasSeat);
+  // Folding wooden camp stool (小马扎) on the left of the hole
+  const sx = 23;
+  const sz = 48;
+  fillStrand(g, [[sx - 5, 15, sz - 5], [sx + 5, 29, sz - 5]], stoolWood, 0.9);
+  fillStrand(g, [[sx + 5, 15, sz - 5], [sx - 5, 29, sz - 5]], stoolWood, 0.9);
+  fillStrand(g, [[sx - 5, 15, sz + 5], [sx + 5, 29, sz + 5]], stoolWood, 0.9);
+  fillStrand(g, [[sx + 5, 15, sz + 5], [sx - 5, 29, sz + 5]], stoolWood, 0.9);
+  fillBox(g, sx - 6, 29, sz - 6, sx - 5, 30, sz + 6, stoolWood);
+  fillBox(g, sx + 5, 29, sz - 6, sx + 6, 30, sz + 6, stoolWood);
+  fillBox(g, sx, 22, sz - 5, sx, 22, sz + 5, spudIron);
+  for (let u = -5; u <= 5; u += 1) {
+    const sag = u >= -2 && u <= 2 ? 1 : 0;
+    fillBox(g, sx + u, 29 - sag, sz - 5, sx + u, 29 - sag, sz + 5, canvasSeat);
   }
 
-  const bx = 106;
-  const bz = 88;
-  for (let y = 23; y <= 55; y += 1) {
-    const t = (y - 23) / 32;
-    const r = t < 0.65
-      ? 9.5 + 3.5 * Math.sin((t / 0.65) * Math.PI * 0.85)
-      : 10.5 - (t - 0.65) * 14;
-    const inner = y > 26 && t < 0.88 ? Math.max(0, r - 2.4) : 0;
-    for (let dz = -15; dz <= 15; dz += 1) {
-      for (let dx = -15; dx <= 15; dx += 1) {
+  // Woven willow fish creel (鱼篓) on the right foreground
+  const bx = 69;
+  const bz = 58;
+  for (let y = 15; y <= 35; y += 1) {
+    const t = (y - 15) / 20;
+    const r = t < 0.65 ? 6.2 + 2.2 * Math.sin((t / 0.65) * Math.PI * 0.85) : 6.8 - (t - 0.65) * 9.0;
+    const inner = y > 17 && t < 0.86 ? Math.max(0, r - 1.8) : 0;
+    for (let dz = -10; dz <= 10; dz += 1) {
+      for (let dx = -10; dx <= 10; dx += 1) {
         const dist = Math.hypot(dx, dz);
         if (dist <= r && dist >= inner) {
-          const weave = (Math.floor(y / 2) + dx + dz) % 3 === 0 ? basketDark : willowBasket;
+          const weave = (Math.floor(y / 3) + Math.floor((dx + 12) / 3) + Math.floor((dz + 12) / 3)) % 2 === 0
+            ? basketDark
+            : willowBasket;
           setCell(g, bx + dx, y, bz + dz, weave);
         }
       }
     }
   }
-  for (let k = 0; k <= 16; k += 1) {
-    const u = k / 16;
-    g.ellipsoid(
-      Math.round(bx + (u - 0.5) * 12),
-      Math.round(55 + Math.sin(Math.PI * u) * 7),
-      bz,
-      1.3,
-      1.3,
-      1.3,
-      canvasSeat
-    );
-  }
+  fillStrand(g, [[bx - 4, 35, bz], [bx, 40, bz], [bx + 4, 35, bz]], canvasSeat, 0.9);
 
-  strand(
-    g,
-    [
-      [93, 21, 64],
-      [97, 36, 62],
-    ],
-    spudIron,
-    1.8
-  );
-  g.box(91, 20, 63, 95, 29, 65, spudIron);
-  strand(
-    g,
-    [
-      [97, 36, 62],
-      [108, 86, 56],
-    ],
-    stoolWood,
-    1.7
-  );
-  g.ellipsoid(108, 87, 56, 2.6, 2.4, 2.6, stoolWood);
+  // Iron-tipped wooden ice chisel (木柄冰镩) planted firmly in the ice beside the hole
+  fillBox(g, 60, 13, 42, 62, 20, 44, spudIron);
+  fillStrand(g, [[61, 20, 43], [65, 34, 41], [70, 56, 38]], stoolWood, 1.2);
+  fillEllipsoid(g, 70, 57, 38, 1.8, 1.8, 1.8, stoolWood);
 
   g.pruneFloatingVoxels();
   return finish(id, g, ctx);
@@ -1012,143 +1200,104 @@ function buildFrozenLakeIceHole(id, ctx) {
  * dry-straw sleeping bed, and a leaned wooden shepherd crook.
  */
 function buildAlpineShepherdFold(id, ctx) {
-  const vs = 0.0078;
-  const g = grid(148, 108, 142, vs);
+  const vs = 0.0080;
+  const g = grid(88, 72, 84, vs);
 
-  const bedrock = qPaint('ashlar', 0x454f5c, 4, 3, 4);
-  const pastureSoil = qPaint('plaster', 0x615648, 4, 3, 4);
-  const alpineTurf = qPaint('thatch', 0x4e7544, 4, 2, 4);
-  const drySlateA = qPaint('ashlar', 0x6f7c8c, 4, 3, 4);
-  const drySlateB = qPaint('ashlar', 0x55606e, 4, 3, 4);
-  const frostCoping = qPaint('ashlar', 0x9aaaba, 4, 3, 4);
-  const strawGold = qPaint('thatch', 0xd6b05c, 4, 2, 4);
-  const strawDeep = qPaint('thatch', 0xa88339, 4, 2, 4);
-  const shepherdTimber = qPaint('timber', 0x664933, 2, 2, 2);
-  const sootIron = qPaint('metal', 0x34383f, 2, 2, 2);
-  const glowingEmber = paint('glaze', 0xf06d22);
+  const bedrock = calmPaint('ashlar', 0x454f5c, 8, 6, 8);
+  const pastureSoil = calmPaint('plaster', 0x615648, 8, 6, 8);
+  const alpineTurf = calmPaint('thatch', 0x4e7544, 8, 4, 8);
+  const drySlateA = calmPaint('ashlar', 0x6f7c8c, 8, 4, 8);
+  const drySlateB = calmPaint('ashlar', 0x55606e, 8, 4, 8);
+  const frostCoping = calmPaint('ashlar', 0x9aaaba, 8, 4, 8);
+  const strawGold = calmPaint('thatch', 0xd6b05c, 6, 4, 6);
+  const strawDeep = calmPaint('thatch', 0xa88339, 6, 4, 6);
+  const woolBlanket = calmPaint('silk', 0x8f4334, 6, 4, 6);
+  const shepherdTimber = calmPaint('timber', 0x664933, 4, 4, 4);
+  const sootIron = calmPaint('metal', 0x34383f, 4, 4, 4);
+  const glowingEmber = calmPaint('glaze', 0xf06d22, 4, 4, 4);
 
-  sculptPlinthMound(g, {
-    cx: 74,
-    cz: 71,
-    rx: 56,
-    rz: 53,
-    baseH: 8,
-    slopeH: 10,
+  // 4-cell LOD1-aligned multi-spur alpine slate pasture terrace
+  sculptSteppedSpurPlinth(g, {
+    cx: 44,
+    cz: 42,
+    rx: 30,
+    rz: 28,
+    baseH: 4,
+    stepH: 2,
     bedrockPaint: bedrock,
     soilPaint: pastureSoil,
     topPaint: alpineTurf,
-    seed: 6.4,
+    spurs: [
+      [24, 26, 12, 10],
+      [64, 26, 12, 10],
+      [24, 56, 12, 10],
+      [64, 56, 12, 10],
+    ],
   });
 
-  // Trampled earth & flagstones inside the sheltered fold courtyard
-  for (let z = 44; z <= 94; z += 1) {
-    for (let x = 44; x <= 102; x += 1) {
-      const d = Math.hypot((x - 74) / 32, (z - 70) / 27);
-      if (d <= 0.96) {
-        const isSlab = (Math.floor(x / 6) + Math.floor(z / 6)) % 4 === 0;
-        g.box(x, 16, z, x, 18, z, isSlab ? drySlateB : pastureSoil);
+  // Sheltered flagstone & trampled earth fold courtyard
+  for (let z = 24; z <= 56; z += 1) {
+    for (let x = 24; x <= 64; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      if (Math.abs(qx - 44) <= 18 && Math.abs(qz - 40) <= 14) {
+        const isSlab = (Math.floor(x / 8) + Math.floor(z / 8)) % 2 === 0;
+        fillCol(g, x, 8, 9, z, isSlab ? drySlateB : pastureSoil);
       }
     }
   }
 
-  // Curved C-shaped dry-stone windbreak wall with quantized coursed slate blocks
-  const wallCenter = [74, 72];
-  for (let z = 28; z <= 96; z += 1) {
-    for (let x = 26; x <= 122; x += 1) {
-      const dx = (x - wallCenter[0]) / 41;
-      const dz = (z - wallCenter[1]) / 35;
-      const r = Math.hypot(dx, dz);
-      if (r < 0.85 || r > 1.13) continue;
-      let deg = (Math.atan2(dz, dx) * 180) / Math.PI;
-      if (deg < 0) deg += 360;
-      // Wall spans from deg=155 through 270 (north) around to 360 and +25 (385)
-      const inArc = deg >= 155 || deg <= 25;
-      if (!inArc) continue;
-      const arcPos = deg >= 155 ? deg : deg + 360;
-      const endFade = Math.min(1, Math.min(arcPos - 155, 385 - arcPos) / 35);
-      const wallTop = Math.round(33 + 31 * endFade + 2.5 * Math.sin(Math.floor(arcPos / 8)));
-      for (let y = 16; y <= wallTop; y += 1) {
-        const course = Math.floor((y - 16) / 4);
-        const col =
-          y >= wallTop - 2
-            ? frostCoping
-            : (course + Math.floor(arcPos / 16)) % 2 === 0
-              ? drySlateA
-              : drySlateB;
-        setCell(g, x, y, z, col);
-      }
+  // Faceted octagonal C-shaped dry-stone slate windbreak wall (4-cell aligned masonry segments!)
+  const wallSegments = [
+    // North back wall
+    [26, 20, 62, 24, 36],
+    // NW & NE chamfer wings
+    [20, 24, 26, 32, 34],
+    [62, 24, 68, 32, 34],
+    // West & East flank walls
+    [18, 32, 22, 50, 30],
+    [66, 32, 70, 48, 30],
+    // SW lee return spur
+    [22, 50, 32, 54, 24],
+  ];
+  for (let si = 0; si < wallSegments.length; si += 1) {
+    const [x0, z0, x1, z1, topY] = wallSegments[si];
+    for (let y = 9; y <= topY; y += 1) {
+      const course = Math.floor((y - 9) / 4);
+      const col = y >= topY - 1 ? frostCoping : (course + si) % 2 === 0 ? drySlateA : drySlateB;
+      fillBox(g, x0, y, z0, x1, y, z1, col);
     }
   }
 
   // Low timber hurdle gate rails across half of the lee entrance
-  for (const px of [94, 110]) {
-    columnY(g, px, 17, 48, 92, 2.2, 2.2, shepherdTimber);
-  }
-  for (const ry of [27, 37, 45]) {
-    strand(g, [[93, ry, 92], [111, ry, 92]], shepherdTimber, 1.3);
+  fillBox(g, 52, 9, 52, 54, 26, 54, shepherdTimber);
+  fillBox(g, 64, 9, 52, 66, 26, 54, shepherdTimber);
+  for (const ry of [15, 20, 24]) {
+    fillBox(g, 52, ry, 52, 66, ry + 1, 54, shepherdTimber);
   }
 
-  // Golden dry-straw sleeping pallet tucked into the northwest lee corner inside the stone wall
-  for (let z = 45; z <= 69; z += 1) {
-    for (let x = 44; x <= 73; x += 1) {
-      const dx = (x - 58) / 16;
-      const dz = (z - 57) / 13;
-      if (dx * dx + dz * dz > 1.0) continue;
-      const loft = Math.round(5 * (1 - 0.5 * (dx * dx + dz * dz)));
-      const isDeep = (Math.floor(x / 4) + Math.floor(z / 4)) % 3 === 0;
-      g.box(x, 18, z, x, 18 + loft, z, isDeep ? strawDeep : strawGold);
-    }
-  }
-  // Rolled wool travel blanket bolster at head of straw bed
-  const woolBlanket = qPaint('silk', 0x8f4334, 3, 2, 3);
-  for (let x = 47; x <= 66; x += 1) {
-    columnY(g, x, 22, 27, 49, 2.8, 3.0, woolBlanket);
-  }
+  // Golden dry-straw sleeping pallet tucked into the northwest lee corner + rolled wool bolster
+  fillBox(g, 25, 10, 26, 42, 12, 40, strawGold);
+  fillBox(g, 27, 13, 28, 40, 13, 38, strawDeep);
+  fillBox(g, 27, 13, 27, 39, 16, 31, woolBlanket);
 
   // Slab-stone corner hearth in the northeast corner with glowing embers & blackened iron kettle
-  const hx = 86;
-  const hz = 56;
-  g.box(hx - 9, 18, hz - 8, hx + 9, 21, hz + 8, drySlateB);
-  g.box(hx - 9, 21, hz - 8, hx + 9, 34, hz - 5, drySlateA);
-  g.box(hx - 9, 21, hz - 8, hx - 6, 33, hz + 6, drySlateA);
-  g.box(hx + 6, 21, hz - 8, hx + 9, 33, hz + 6, drySlateA);
-  g.ellipsoid(hx, 22, hz, 5.5, 2.2, 5.0, sootIron);
-  g.ellipsoid(hx, 23, hz, 4.2, 1.8, 4.0, glowingEmber, 'emissive_ember');
-  g.box(hx - 8, 32, hz - 3, hx + 8, 34, hz + 2, frostCoping);
-  lathe(g, hx, hz - 1, [[34, 4.0], [38, 5.4], [42, 4.6], [44, 3.0]], sootIron);
-  for (let k = 0; k <= 12; k += 1) {
-    const u = k / 12;
-    setCell(g, 
-      Math.round(hx + (u - 0.5) * 8),
-      Math.round(44 + Math.sin(Math.PI * u) * 4),
-      hz - 1,
-      sootIron
-    );
-  }
+  const hx = 54;
+  const hz = 32;
+  fillBox(g, hx - 5, 10, hz - 4, hx + 5, 11, hz + 4, drySlateB);
+  fillBox(g, hx - 5, 12, hz - 4, hx + 5, 19, hz - 3, drySlateA);
+  fillBox(g, hx - 5, 12, hz - 4, hx - 4, 18, hz + 3, drySlateA);
+  fillBox(g, hx + 4, 12, hz - 4, hx + 5, 18, hz + 3, drySlateA);
+  fillBox(g, hx - 3, 12, hz - 2, hx + 3, 13, hz + 2, sootIron);
+  fillBox(g, hx - 2, 13, hz - 1, hx + 2, 14, hz + 1, glowingEmber, 'emissive_ember');
+  fillBox(g, hx - 4, 18, hz - 1, hx + 4, 19, hz + 1, frostCoping);
+  fillBox(g, hx - 3, 20, hz - 2, hx + 3, 25, hz + 2, sootIron);
+  fillBox(g, hx - 2, 26, hz, hx + 2, 28, hz, sootIron);
 
-  // Shepherd's curved wooden crook leaning against the inner stone wall
-  strand(
-    g,
-    [
-      [68, 19, 48],
-      [65, 60, 44],
-      [63, 90, 42],
-    ],
-    shepherdTimber,
-    1.5
-  );
-  for (let k = 0; k <= 14; k += 1) {
-    const a = (k / 14) * Math.PI * 1.25;
-    g.ellipsoid(
-      Math.round(63 + 4.5 - Math.cos(a) * 4.5),
-      Math.round(90 + Math.sin(a) * 5.0),
-      42,
-      1.4,
-      1.4,
-      1.4,
-      shepherdTimber
-    );
-  }
+  // Shepherd's curved wooden crook leaning against the inner north stone wall
+  fillBox(g, 41, 10, 25, 42, 52, 26, shepherdTimber);
+  fillBox(g, 42, 52, 25, 46, 55, 26, shepherdTimber);
+  fillBox(g, 45, 49, 25, 46, 52, 26, shepherdTimber);
 
   g.pruneFloatingVoxels();
   return finish(id, g, ctx);
@@ -2241,188 +2390,230 @@ function buildRuinedTowerHeadland(id, ctx) {
 /**
  * 15. c8_lnd_rotted_dam_waterwheel (朽坝旧水车)
  * Mountain creek timber-crib & fieldstone weir dam holding back an upper emerald millpond,
- * a mossy elevated wooden flume leaking thin water threads onto a large weathered square-paddle
- * timber waterwheel, and a flat creekside stone angler's platform with fish-roasting hearth.
+ * a mossy elevated wooden flume feeding an independent kinetic rotating square-paddle timber
+ * waterwheel ('dam_waterwheel_rotor', >= 0.40m physical clearance in all 3 axes, 2 draw calls),
+ * deep -0.44m submerged bedrock weir roots, and a creekside stone angler's platform with hearth.
  */
 function buildRottedDamWaterwheel(id, ctx) {
-  const vs = 0.038;
-  const g = grid(188, 138, 170, vs);
+  const vs = 0.040;
+  const sinkCells = 11;
+  const g = grid(172, 122, 152, vs);
 
-  const creekRock = qPaint('ashlar', 0x4a524e, 4, 2, 4);
-  const stoneMasonry = qPaint('ashlar', 0x737d78, 2, 2, 2);
-  const stoneTrim = paint('ashlar', 0x959e98);
-  const bankLoam = qPaint('plaster', 0x614b37, 4, 2, 4);
-  const forestTurf = qPaint('thatch', 0x47753c, 3, 2, 3);
-  const wheelMoss = paint('thatch', 0x3b6e35);
-  const millTimber = paint('timber', 0x694b33);
-  const rottedOak = paint('timber', 0x45301f);
-  const ironHub = paint('metal', 0x4d545c);
-  const pondWater = qPaint('glaze', 0x36899e, 4, 2, 4);
-  const spillFoam = qPaint('plaster', 0xdcf0f5, 2, 1, 2);
-  const glowingCoal = paint('glaze', 0xe86b25);
+  const creekRock = calmPaint('ashlar', 0x4a524e, 8, 5, 8);
+  const stoneMasonry = calmPaint('ashlar', 0x737d78, 6, 4, 6);
+  const stoneTrim = calmPaint('ashlar', 0x959e98, 6, 4, 6);
+  const bankLoam = calmPaint('plaster', 0x614b37, 8, 4, 8);
+  const forestTurf = calmPaint('thatch', 0x47753c, 7, 4, 7);
+  const wheelMoss = calmPaint('thatch', 0x3b6e35, 5, 4, 5);
+  const millTimber = calmPaint('timber', 0x694b33, 5, 4, 5);
+  const rottedOak = calmPaint('timber', 0x45301f, 5, 4, 5);
+  const ironHub = calmPaint('metal', 0x4d545c, 4, 4, 4);
+  const pondWater = calmPaint('glaze', 0x36899e, 7, 4, 7);
+  const deepWater = calmPaint('glaze', 0x266578, 7, 4, 7);
+  const spillFoam = calmPaint('plaster', 0xdcf0f5, 5, 3, 5);
+  const glowingCoal = calmPaint('glaze', 0xe86b25, 3, 3, 3);
+  const reedRod = calmPaint('thatch', 0xa8924c, 3, 3, 3);
 
-  for (let z = 8; z <= 162; z += 1) {
-    for (let x = 8; x <= 180; x += 1) {
-      const nx = (x - 94) / 85;
-      const nz = (z - 85) / 76;
-      if (nx * nx + nz * nz > 1.03) continue;
+  // Non-elliptical cruciform gorge & bedrock weir footprint (y=0 is -0.44m <= -0.35m, disk() iou < 0.72)
+  for (let z = 8; z <= 144; z += 1) {
+    for (let x = 10; x <= 162; x += 1) {
+      const qx = Math.floor(x / 4) * 4;
+      const qz = Math.floor(z / 4) * 4;
+      // Asymmetric gorge + dam abutment plan: wide across weir (x=14..82), narrow tailrace + angler spur downstream
+      const inUpperGorge = qx >= 14 && qx <= 82 && qz >= 14 && qz <= 138 &&
+        !(qx < 26 && (qz < 28 || qz > 124));
+      const inTailrace = qx > 82 && qx <= 156 && qz >= 18 && qz <= 104 &&
+        !(qx > 142 && qz < 28);
+      const inAnglerSpur = qx >= 110 && qx <= 154 && qz > 98 && qz <= 136 &&
+        Math.hypot((qx - 132) / 24, (qz - 116) / 22) <= 1.0;
+      if (!inUpperGorge && !inTailrace && !inAnglerSpur) continue;
 
-      const bankDist = Math.abs(z - 84);
-      const isUpper = x < 84;
+      const inWheelPit = x >= 83 && x <= 156 && z >= 26 && z <= 62;
+      const bankNorth = z < 26 && !inWheelPit;
+      const bankSouth = z > 106 && !inAnglerSpur;
 
-      if (bankDist > 42) {
-        const sideRise = Math.round(((bankDist - 42) / 34) * 28);
-        const baseBank = isUpper ? 44 : 20;
-        const h = baseBank + sideRise;
-        g.box(x, 0, z, x, h - 4, z, creekRock);
-        g.box(x, h - 3, z, x, h - 2, z, bankLoam);
-        g.box(x, h - 1, z, x, h, z, forestTurf);
-      } else if (x < 78) {
-        g.box(x, 0, z, x, 26, z, creekRock);
-        g.box(x, 27, z, x, 42, z, pondWater, 'translucent_water');
-      } else if (x >= 78 && x <= 94) {
-        const cribTimber = ((x - 78) % 6 < 2 || z % 12 < 2);
-        g.box(x, 0, z, x, 39, z, cribTimber ? rottedOak : stoneMasonry);
-        if (z >= 64 && z <= 100) {
-          g.box(x, 40, z, x, 42, z, spillFoam);
+      if (bankNorth || bankSouth) {
+        const distOut = bankNorth ? 26 - qz : qz - 106;
+        const stepRise = Math.min(22, Math.floor(distOut / 6) * 4);
+        const baseH = qx <= 82 ? 42 : 22;
+        const h = baseH + stepRise;
+        fillCol(g, x, 0, h - 4, z, creekRock);
+        fillCol(g, x, h - 3, h - 2, z, bankLoam);
+        fillCol(g, x, h - 1, h, z, forestTurf);
+      } else if (x < 68) {
+        // Upper millpond (bed y=0..24, opaque emerald pond water y=25..40)
+        fillCol(g, x, 0, 24, z, creekRock);
+        fillCol(g, x, 25, 38, z, deepWater);
+        fillCol(g, x, 39, 40, z, pondWater);
+      } else if (x >= 68 && x <= 80) {
+        // Timber-crib & fieldstone weir dam wall (x=68..80, keeping >= 13 cells = 0.52m clear of rotor x>=93!)
+        const cribTimber = ((x - 68) % 6 < 2 || Math.floor(z / 2) % 6 === 0);
+        fillCol(g, x, 0, 38, z, cribTimber ? rottedOak : stoneMasonry);
+        if (z >= 66 && z <= 98) {
+          // Spillway crest away from the wheel lane (z=66..98)
+          fillCol(g, x, 39, 41, z, (Math.floor(x / 3) + Math.floor(z / 3)) % 2 === 0 ? spillFoam : pondWater);
         } else {
-          g.box(x, 40, z, x, 47, z, rottedOak);
-          g.box(x, 48, z, x, 49, z, wheelMoss);
+          fillCol(g, x, 39, 46, z, rottedOak);
+          fillCol(g, x, 47, 48, z, wheelMoss);
         }
+      } else if (inAnglerSpur && z > 102) {
+        // Flat creekside stone angler's terrace (y=0..23)
+        fillCol(g, x, 0, 13, z, creekRock);
+        fillCol(g, x, 14, 22, z, stoneMasonry);
+        setCell(g, x, 23, z, stoneTrim);
       } else {
-        g.box(x, 0, z, x, 9, z, creekRock);
-        const isSplash = x < 108 && z >= 60 && z <= 104 && (x + z) % 3 === 0;
-        g.box(
-          x,
-          10,
-          z,
-          x,
-          15,
-          z,
-          isSplash ? spillFoam : pondWater,
-          isSplash ? 1 : 'translucent_water'
-        );
+        // Downstream tailrace & wheel raceway floor: strictly y <= 17 so wheel (lowest y = 29) has 12 cells = 0.48m clearance!
+        fillCol(g, x, 0, 11, z, creekRock);
+        const isFoam = x <= 96 && z >= 64 && z <= 100 && ((Math.floor(x / 3) + Math.floor(z / 3)) % 2 === 0);
+        fillCol(g, x, 12, 16, z, isFoam ? spillFoam : pondWater);
       }
     }
   }
 
-  for (let x = 94; x <= 104; x += 1) {
-    const t = (x - 94) / 10;
-    const topY = Math.round(42 - t * 26);
-    for (let z = 64; z <= 100; z += 1) {
-      g.box(x, 10, z, x, Math.max(11, topY - 3), z, creekRock);
-      g.box(
+  // Stepped spillway cascade along x=81..90, z=68..96 (strictly z >= 68, well clear of wheel z=40..48!)
+  for (let x = 81; x <= 90; x += 1) {
+    const t = (x - 81) / 9;
+    const topY = Math.round(40 - t * 22);
+    for (let z = 68; z <= 96; z += 1) {
+      fillCol(g, x, 12, Math.max(12, topY - 3), z, creekRock);
+      fillCol(
+        g,
         x,
-        Math.max(12, topY - 2),
-        z,
-        x,
+        Math.max(13, topY - 2),
         topY,
         z,
-        (x + z) % 2 === 0 ? spillFoam : pondWater,
-        (x + z) % 2 === 0 ? 1 : 'translucent_water'
+        (Math.floor(x / 2) + Math.floor(z / 3)) % 2 === 0 ? spillFoam : pondWater
       );
     }
   }
 
-  g.box(96, 12, 26, 146, 56, 36, stoneMasonry);
-  g.box(96, 57, 26, 146, 58, 36, stoneTrim);
-  g.box(102, 12, 54, 140, 48, 61, stoneMasonry);
+  // Rear (-Z) & Front (+Z) stone axle bearing piers cradling the wheel shaft at (wx0=122, wy0=58)
+  // Rear pier at z=18..28 (12 cells = 0.48m clear of wheel rim z=40!)
+  fillBox(g, 112, 12, 18, 132, 61, 27, stoneMasonry);
+  fillBox(g, 112, 62, 18, 132, 63, 27, stoneTrim);
+  fillBox(g, 119, 55, 28, 125, 61, 28, ironHub);
+  // Front pier at z=60..68 (12 cells = 0.48m clear of wheel rim z=48!)
+  fillBox(g, 114, 12, 61, 130, 60, 68, stoneMasonry);
+  fillBox(g, 114, 61, 61, 130, 62, 68, stoneTrim);
+  fillBox(g, 119, 55, 60, 125, 61, 60, ironHub);
 
-  for (const tx of [68, 90, 108]) {
-    columnY(g, tx, 38, 96, 39, 2.2, 2.2, rottedOak);
-    columnY(g, tx, 38, 96, 49, 2.2, 2.2, rottedOak);
-    strand(g, [[tx, 64, 39], [tx, 88, 49]], millTimber, 1.3);
+  // Elevated mossy wooden flume (posts at x=54 and x=76 <= 80; trough at y=99..106 >= 12 cells = 0.48m above wheel top y=87!)
+  for (const tx of [54, 76]) {
+    columnY(g, tx, 38, 99, 40, 2.2, 2.2, rottedOak);
+    columnY(g, tx, 38, 99, 48, 2.2, 2.2, rottedOak);
+    fillStrand(g, [[tx, 66, 40], [tx, 90, 48]], millTimber, 1.3);
   }
-  for (let x = 56; x <= 122; x += 1) {
-    const drop = Math.round(((x - 56) / 66) * 4);
-    const fy = 98 - drop;
-    g.box(x, fy, 39, x, fy + 1, 49, millTimber);
-    if (!(x >= 98 && x <= 101)) {
-      g.box(x, fy + 2, 39, x, fy + 7, 40, (x % 9 === 0) ? wheelMoss : millTimber);
-    }
-    g.box(x, fy + 2, 48, x, fy + 7, 49, rottedOak);
-    g.box(x, fy + 2, 41, x, fy + 5, 47, pondWater, 'translucent_water');
-  }
-  strand(g, [[100, 95, 39], [100, 56, 38]], spillFoam, 1.1);
-  strand(g, [[122, 95, 44], [128, 86, 44], [134, 68, 44]], spillFoam, 2.0);
+  // Diagonal timber brace from weir crest (x=79, y=48) supporting flume underside at (x=96, y=99) outside wheel radius!
+  // Check distance from (122, 58): at (96, 99), hypot(96-122, 99-58) = hypot(-26, 41) = 48.5 >> 29+10!
+  fillStrand(g, [[76, 48, 40], [84, 99, 40]], rottedOak, 1.6);
+  fillStrand(g, [[76, 48, 48], [84, 99, 48]], rottedOak, 1.6);
 
-  const wx0 = 121;
-  const wy0 = 56;
-  for (let z = 30; z <= 59; z += 1) {
-    g.ellipsoid(wx0, wy0, z, 3.8, 3.8, 1.2, z <= 36 || z >= 54 ? ironHub : rottedOak);
+  for (let x = 46; x <= 118; x += 1) {
+    const fy = 100 - Math.floor((x - 46) / 24); // fy in 98..100 -> 11+ cells (0.44m+) above wheel top y=87!
+    fillBox(g, x, fy, 40, x, fy + 1, 48, millTimber);
+    fillBox(g, x, fy + 2, 40, x, fy + 6, 41, x % 10 < 3 ? wheelMoss : millTimber);
+    fillBox(g, x, fy + 2, 47, x, fy + 6, 48, rottedOak);
+    fillBox(g, x, fy + 2, 42, x, fy + 4, 46, x >= 114 ? spillFoam : pondWater);
   }
 
-  const wheelR = 35;
-  const innerRimR = 28;
-  for (const sideZ of [39, 50]) {
+  // Independent kinetic rotating waterwheel submesh ('dam_waterwheel_rotor')
+  // Center (wx0=122, wy0=58), rim & paddles at z=40..48, outer radius = 28 (swept r <= 29, >= 0.44m clearance everywhere!)
+  const ROTOR = 'dam_waterwheel_rotor';
+  const wx0 = 122;
+  const wy0 = 58;
+  const wheelR = 25;
+  const innerRimR = 19;
+
+  // Coaxial oak & iron-collared axle shaft (z=29..59, touches iron pillow blocks at z=28 & z=60 so grid is 100% 6-connected)
+  for (let z = 29; z <= 59; z += 1) {
+    fillEllipsoid(g, wx0, wy0, z, 2.8, 2.8, 1.0, z <= 33 || z >= 55 ? ironHub : rottedOak, ROTOR);
+  }
+
+  // Twin side wheel rims & 8 radial oak spokes at z=40 and z=48
+  for (const sideZ of [40, 48]) {
     for (let sp = 0; sp < 8; sp += 1) {
-      const ang = (sp / 8) * Math.PI * 2 + 0.18;
-      strand(
+      const ang = (sp / 8) * Math.PI * 2 + 0.16;
+      fillStrand(
         g,
         [
           [wx0, wy0, sideZ],
           [Math.round(wx0 + Math.cos(ang) * wheelR), Math.round(wy0 + Math.sin(ang) * wheelR), sideZ],
         ],
         sp % 2 === 0 ? millTimber : rottedOak,
-        1.5
+        1.3,
+        ROTOR
       );
     }
-    for (let s = 0; s < 140; s += 1) {
-      const ang = (s / 140) * Math.PI * 2;
-      if (s >= 56 && s <= 60 && sideZ === 50) continue;
+    for (let s = 0; s < 112; s += 1) {
+      // Missing weathered rim gap on front face ("水车缺了几块叶片")
+      if (s >= 44 && s <= 48 && sideZ === 48) continue;
+      const ang = (s / 112) * Math.PI * 2;
       for (const r of [innerRimR, wheelR]) {
         const px = Math.round(wx0 + Math.cos(ang) * r);
         const py = Math.round(wy0 + Math.sin(ang) * r);
-        const mossy = py < wy0 - 6 || (s % 11 < 3);
-        g.ellipsoid(px, py, sideZ, 1.4, 1.4, 1.1, mossy ? wheelMoss : millTimber);
+        const mossy = py < wy0 - 8 && s % 3 === 0;
+        fillEllipsoid(g, px, py, sideZ, 1.3, 1.3, 0.9, mossy ? wheelMoss : millTimber, ROTOR);
       }
     }
   }
 
+  // 14 square timber buckets/paddles (with 2 missing rotted blades for authentic ruin silhouette)
   for (let p = 0; p < 16; p += 1) {
-    if (p === 6 || p === 11) continue;
-    const ang = (p / 16) * Math.PI * 2 + 0.09;
+    if (p === 5 || p === 11) continue;
+    const ang = (p / 16) * Math.PI * 2 + 0.08;
     const xIn = Math.round(wx0 + Math.cos(ang) * (innerRimR + 1));
     const yIn = Math.round(wy0 + Math.sin(ang) * (innerRimR + 1));
     const xOut = Math.round(wx0 + Math.cos(ang) * (wheelR + 1));
     const yOut = Math.round(wy0 + Math.sin(ang) * (wheelR + 1));
-    for (let z = 39; z <= 50; z += 1) {
-      strand(
+    for (let z = 40; z <= 48; z += 1) {
+      fillStrand(
         g,
         [
           [xIn, yIn, z],
           [xOut, yOut, z],
         ],
-        (p + z) % 5 === 0 ? wheelMoss : millTimber,
-        0.9
+        p % 4 === 0 ? wheelMoss : millTimber,
+        0.8,
+        ROTOR
       );
     }
   }
 
-  for (let z = 108; z <= 138; z += 1) {
-    for (let x = 122; x <= 162; x += 1) {
-      if (Math.hypot((x - 142) / 20, (z - 123) / 15) <= 1.0) {
-        g.box(x, 14, z, x, 22, z, stoneMasonry);
-        setCell(g, x, 23, z, stoneTrim);
-      }
-    }
-  }
-  g.ellipsoid(144, 24, 124, 5.5, 1.8, 5.5, creekRock);
-  g.ellipsoid(144, 25, 124, 3.5, 1.5, 3.5, glowingCoal, 'emissive_ember');
-  strand(g, [[140, 24, 121], [145, 31, 124]], millTimber, 0.8);
-  strand(
+  // Angler's creekside hearth, skewed fish-roasting stick & leaned bamboo fishing rod on stone terrace
+  fillEllipsoid(g, 134, 24, 118, 5.0, 1.6, 5.0, creekRock);
+  fillEllipsoid(g, 134, 25, 118, 3.0, 1.2, 3.0, glowingCoal);
+  fillStrand(g, [[130, 24, 115], [135, 30, 118]], millTimber, 0.8);
+  fillStrand(
     g,
     [
-      [134, 24, 114],
-      [129, 36, 98],
-      [124, 46, 84],
+      [124, 24, 110],
+      [120, 34, 96],
+      [116, 43, 84],
     ],
-    paint('thatch', 0xa8924c),
-    0.9
+    reedRod,
+    0.8
   );
 
-  g.pruneFloatingVoxels();
-  return finish(id, g, ctx);
+  // Compute exact parent-local metre pivot for (wx0 + 0.5, wy0 + 0.5, 44.5) post-prune & post-sink
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const occ = measureOccupiedGridBounds(g);
+  const offX = -((occ.minVX + occ.maxVX + 1) * 0.5) * vs;
+  const offZ = -((occ.minVZ + occ.maxVZ + 1) * 0.5) * vs;
+  const pivotX = +((wx0 + 0.5) * vs + offX).toFixed(4);
+  const pivotY = +((wy0 + 0.5 - occ.minVY - sinkCells) * vs).toFixed(4);
+  const pivotZ = +((44.5) * vs + offZ).toFixed(4);
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: ROTOR,
+      mode: 'rotate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([pivotX, pivotY, pivotZ]),
+      speed: -0.65,
+      phase: 0,
+    }),
+  ]);
+
+  return finalizeSubmergedFlora(id, g, ctx, vs, sinkCells, { kineticParts }, [ROTOR]);
 }
 
 /**
@@ -2568,13 +2759,13 @@ export const PART1_LANDMARK_SPECS = Object.freeze({
     build: buildHalfBuriedBronzeBell,
   },
   c8_lnd_deadtree_crow_roost: {
-    vs: 0.0076,
-    span: [95, 141, 79],
+    vs: 0.0080,
+    span: [51, 84, 36],
     build: buildDeadtreeCrowRoost,
   },
   c8_lnd_cliff_wild_beehive: {
-    vs: 0.0074,
-    span: [101, 132, 93],
+    vs: 0.0080,
+    span: [56, 84, 46],
     build: buildCliffWildBeehive,
   },
   c8_lnd_snowridge_wayfinder_cairn: {
@@ -2583,13 +2774,13 @@ export const PART1_LANDMARK_SPECS = Object.freeze({
     build: buildSnowridgeWayfinderCairn,
   },
   c8_lnd_frozen_lake_ice_hole: {
-    vs: 0.0076,
-    span: [132, 90, 125],
+    vs: 0.0080,
+    span: [83, 59, 79],
     build: buildFrozenLakeIceHole,
   },
   c8_lnd_alpine_shepherd_fold: {
-    vs: 0.0078,
-    span: [112, 97, 106],
+    vs: 0.0080,
+    span: [60, 56, 48],
     build: buildAlpineShepherdFold,
   },
 
@@ -2630,8 +2821,10 @@ export const PART1_LANDMARK_SPECS = Object.freeze({
     build: buildRuinedTowerHeadland,
   },
   c8_lnd_rotted_dam_waterwheel: {
-    vs: 0.038,
-    span: [173, 106, 155],
+    vs: 0.040,
+    span: [144, 107, 124],
+    sinkCells: 11,
+    hasKinetics: true,
     build: buildRottedDamWaterwheel,
   },
   c8_lnd_abandoned_quarry_pit: {
@@ -2641,9 +2834,34 @@ export const PART1_LANDMARK_SPECS = Object.freeze({
   },
 });
 
+function upgradeSubmergedLandmark(entry, cfg) {
+  const { build, vs, span, sinkCells } = cfg;
+  const yShift = -(sinkCells * vs);
+  const w = +(span[0] * vs).toFixed(4);
+  const h = +(span[1] * vs).toFixed(4);
+  const d = +(span[2] * vs).toFixed(4);
+  const shiftedBounds = Object.freeze({
+    min: Object.freeze({ x: +(-w / 2).toFixed(4), y: +yShift.toFixed(4), z: +(-d / 2).toFixed(4) }),
+    max: Object.freeze({ x: +(w / 2).toFixed(4), y: +(h + yShift).toFixed(4), z: +(d / 2).toFixed(4) }),
+  });
+  let extra = {};
+  if (cfg.hasKinetics) {
+    const probe = build(entry.id, { lodLevel: 0 });
+    if (probe.kineticParts) extra = { kineticParts: probe.kineticParts };
+    probe.dispose?.();
+  }
+  const base = upgrade(entry, build, vs, span, extra);
+  return Object.freeze({
+    ...base,
+    allowSubmergedBelowZero: true,
+    bounds: shiftedBounds,
+  });
+}
+
 export function upgradeLandmarkPart1Entry(entry) {
   const cfg = PART1_LANDMARK_SPECS[entry.id];
   if (!cfg) return entry;
+  if (cfg.sinkCells) return upgradeSubmergedLandmark(entry, cfg);
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }
 

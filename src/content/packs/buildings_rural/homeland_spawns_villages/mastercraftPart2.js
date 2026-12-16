@@ -33,6 +33,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 
 const BLD_VS = 1 / 16; // 0.0625m
 const PROP_VS = 0.0075; // 7.5mm (<= 0.008m ceiling)
@@ -245,6 +246,7 @@ function stampTwoStoryHouseCore(g, cfg) {
     glassHex = 0xffcf78,
     room0,
     room1,
+    proceduralOnly = false,
   } = cfg;
 
   const mid = Math.floor((a + b) / 2);
@@ -340,20 +342,22 @@ function stampTwoStoryHouseCore(g, cfg) {
 
   const tx = stairOnRight ? a + 28 : b - 28;
   const tz = Math.floor((c + d) / 2) + 6;
-  g.box(tx - 11, GRADE, tz - 11, tx + 11, GRADE, tz + 11, bedSilk);
-  for (const dx of [-8, 8]) {
-    for (const dz of [-6, 6]) {
-      g.box(tx + dx, GRADE + 1, tz + dz, tx + dx + 1, GRADE + 12, tz + dz + 1, framePaint);
-    }
-  }
-  g.box(tx - 10, GRADE + 12, tz - 8, tx + 10, GRADE + 13, tz + 8, plankPaint);
-  lathe(g, tx + 4, tz, [[GRADE + 14, 2], [GRADE + 17, 1], [GRADE + 20, 2]], 0xffc857, 'emissive_lamp');
-
   const bx = stairOnRight ? a + 26 : b - 26;
   const bz = c + 16;
-  g.box(bx - 8, floor + 1, bz, bx + 8, floor + 7, bz + 30, framePaint);
-  g.box(bx - 8, floor + 8, bz, bx + 8, floor + 10, bz + 30, bedSilk);
-  g.box(bx - 7, floor + 11, bz + 2, bx + 7, floor + 13, bz + 9, P2.sailCream);
+  if (!proceduralOnly) {
+    g.box(tx - 11, GRADE, tz - 11, tx + 11, GRADE, tz + 11, bedSilk);
+    for (const dx of [-8, 8]) {
+      for (const dz of [-6, 6]) {
+        g.box(tx + dx, GRADE + 1, tz + dz, tx + dx + 1, GRADE + 12, tz + dz + 1, framePaint);
+      }
+    }
+    g.box(tx - 10, GRADE + 12, tz - 8, tx + 10, GRADE + 13, tz + 8, plankPaint);
+    lathe(g, tx + 4, tz, [[GRADE + 14, 2], [GRADE + 17, 1], [GRADE + 20, 2]], 0xffc857, 'emissive_lamp');
+
+    g.box(bx - 8, floor + 1, bz, bx + 8, floor + 7, bz + 30, framePaint);
+    g.box(bx - 8, floor + 8, bz, bx + 8, floor + 10, bz + 30, bedSilk);
+    g.box(bx - 7, floor + 11, bz + 2, bx + 7, floor + 13, bz + 9, P2.sailCream);
+  }
 
   // 6. Front threshold, unobstructed 27x38 portal & entry canopy
   g.box(mid - 19, 0, d - 7, mid + 19, GRADE - 1, d + 13, pavingPaint);
@@ -397,8 +401,8 @@ function stampTwoStoryHouseCore(g, cfg) {
     rooms: [room0, room1],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: tx, z: tz },
-      { floor: 1, x: bx, z: bz },
+      { floor: 0, x: tx, z: tz, ...(proceduralOnly ? { reservedOnly: true } : {}) },
+      { floor: 1, x: bx, z: bz, ...(proceduralOnly ? { reservedOnly: true } : {}) },
     ],
     doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
     doorBaseY: 0,
@@ -529,7 +533,7 @@ function buildDragonObsidianWareStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03P2ElevatedCivic(id, g, ctx, civicStructureMeta, 0x353842);
 }
 
 /* ============================================================================
@@ -563,6 +567,7 @@ function buildDemonSlateCottage(id, ctx) {
     glassHex: 0xf2bf6b,
     room0: '青灰片岩驱瘴药灶堂',
     room1: '紫瓦角楼通风寝阁',
+    proceduralOnly: true,
   });
 
   const midZ = Math.floor((c + d) / 2);
@@ -625,7 +630,7 @@ function buildDemonSlateCottage(id, ctx) {
 
   core.recheckPassages();
   pruneToMainComponent(g, core.mid, 2, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { interiorMeta: core.interiorMeta, groundOffsetY: 0 }));
+  return finishW03P2ElevatedHouse(id, g, ctx, core.interiorMeta, 0x50545e, ['demon_apothecary_hall_1f', 'demon_slate_turret_2f']);
 }
 
 /* ============================================================================
@@ -730,7 +735,7 @@ function buildDemonRavineWatchpost(id, ctx) {
   };
 
   pruneToMainComponent(g, 40, 3, 40);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03P2ElevatedCivic(id, g, ctx, civicStructureMeta, 0x50545e);
 }
 
 /* ============================================================================
@@ -831,7 +836,7 @@ function buildDemonCrystalSundryStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW03P2ElevatedCivic(id, g, ctx, civicStructureMeta, 0x50545e);
 }
 
 /* ============================================================================
@@ -1084,7 +1089,7 @@ function buildHarborCanvasSeafoodStall(id, ctx) {
   };
 
   pruneToMainComponent(g, midX, 3, midZ);
-  return shiftGroundedHandle(finish(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 }));
+  return finishW10P2ElevatedCivic(id, g, ctx, civicStructureMeta, 0x677373);
 }
 
 /* ============================================================================
@@ -1442,6 +1447,835 @@ function buildHarborBronzeAnchorStele(id, ctx) {
 }
 
 /* ============================================================================
+ * V3.2 Wave W03 (Carbon-09 / L029) Part 2 Slope Plinth & Procedural Shell Helpers
+ * ========================================================================== */
+
+const PLINTH_DY_P2 = 10;
+const MIN_Y_P2 = -0.875;
+
+function makeW03P2CoursePaint(baseHex, gx = 16, gy = 12, gz = 16) {
+  const bucket = shadeColorHex(baseHex, 1.0) & 0xf8f8f8;
+  const stops = [
+    bucket | 0x010101,
+    bucket | 0x040404,
+    bucket | 0x070707,
+  ];
+  return (x, y, z) => {
+    const idx = ((Math.floor(x / gx) + Math.floor(y / gy) + Math.floor(z / gz)) % 3 + 3) % 3;
+    return stops[idx];
+  };
+}
+
+function measureW03P2Occupied(g) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
+  let minX = X, minY = Y, minZ = Z;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0, i = 0; y < Y; y += 1) {
+    for (let z = 0; z < Z; z += 1) {
+      for (let x = 0; x < X; x += 1, i += 1) {
+        if (cells[i]) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    origin: [minX, minZ],
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+  };
+}
+
+function makeW03P2SlopeFoundationMeta(span, minY = MIN_Y_P2) {
+  const halfW = +((span[0] * BLD_VS) * 0.5).toFixed(5);
+  const halfD = +((span[2] * BLD_VS) * 0.5).toFixed(5);
+  const reqY = +(0.16 - 0.06 * Math.max(span[0], span[2]) * BLD_VS).toFixed(5);
+  const anchorY = Math.min(minY, reqY);
+  return Object.freeze({
+    skirtDepthMeters: Math.abs(anchorY),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfW, y: anchorY, z: -halfD }),
+      Object.freeze({ x: halfW, y: anchorY, z: -halfD }),
+      Object.freeze({ x: -halfW, y: anchorY, z: halfD }),
+      Object.freeze({ x: halfW, y: anchorY, z: halfD }),
+    ]),
+  });
+}
+
+function elevateW03P2Grid(src, dy, plinthBaseHex) {
+  const dst = new VoxelCraftGrid(src.dimX, src.dimY + dy, src.dimZ, {
+    voxelSizeMeters: src.voxelSizeMeters,
+    materialKeys: src.materialKeys,
+  });
+  const S = src._strideY;
+  dst.cells.set(src.cells, dy * S);
+  const plinthPaint = makeW03P2CoursePaint(plinthBaseHex, 16, 12, 16);
+  for (let z = 0; z < src.dimZ; z += 1) {
+    const row = z * src.dimX;
+    for (let x = 0; x < src.dimX; x += 1) {
+      if (src.cells[row + x]) {
+        for (let y = 0; y < dy; y += 1) {
+          dst.cells[y * S + row + x] = (1 << 24) | plinthPaint(x, y, z);
+        }
+      }
+    }
+  }
+  if (src.drapes?.length) {
+    dst.drapes = src.drapes.map((sheet) => sheet.map((idx) => idx + dy * S));
+  }
+  if (src.roofSeams?.length) {
+    dst.roofSeams = src.roofSeams.map(([x, z, y0, y1]) => [x, z, y0 + dy, y1 + dy]);
+  }
+  return dst;
+}
+
+function finishW03P2ElevatedCivic(id, srcGrid, ctx, rawCivicMeta, plinthBaseHex) {
+  const g = elevateW03P2Grid(srcGrid, PLINTH_DY_P2, plinthBaseHex);
+  const occ = measureW03P2Occupied(g);
+  const civicStructureMeta = {
+    ...rawCivicMeta,
+    ...(rawCivicMeta.deck ? { deck: { ...rawCivicMeta.deck, y: rawCivicMeta.deck.y + PLINTH_DY_P2 } } : {}),
+    ...(rawCivicMeta.platforms
+      ? { platforms: rawCivicMeta.platforms.map((p) => ({ ...p, y: p.y + PLINTH_DY_P2 })) }
+      : {}),
+    clearPassage: {
+      ...rawCivicMeta.clearPassage,
+      y0: rawCivicMeta.clearPassage.y0 + PLINTH_DY_P2,
+      y1: rawCivicMeta.clearPassage.y1 + PLINTH_DY_P2,
+    },
+    ...(Number.isInteger(rawCivicMeta.canopyY) ? { canopyY: rawCivicMeta.canopyY + PLINTH_DY_P2 } : {}),
+    ...(rawCivicMeta.focalBox
+      ? {
+          focalBox: {
+            ...rawCivicMeta.focalBox,
+            y0: rawCivicMeta.focalBox.y0 + PLINTH_DY_P2,
+            y1: rawCivicMeta.focalBox.y1 + PLINTH_DY_P2,
+          },
+        }
+      : {}),
+  };
+  const foundationMeta = makeW03P2SlopeFoundationMeta(occ.span, MIN_Y_P2);
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 }),
+    MIN_Y_P2
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+function finishW03P2ElevatedHouse(id, srcGrid, ctx, rawInteriorMeta, plinthBaseHex, roomKinds) {
+  const g = elevateW03P2Grid(srcGrid, PLINTH_DY_P2, plinthBaseHex);
+  const occ = measureW03P2Occupied(g);
+  const [xMin, zMin] = occ.origin;
+  const { span } = occ;
+  const plan = {
+    ...rawInteriorMeta.plan,
+    grade: rawInteriorMeta.plan.grade + PLINTH_DY_P2,
+    plate: rawInteriorMeta.plan.plate + PLINTH_DY_P2,
+  };
+  const { a, b, c, d, mid, grade, plate } = plan;
+  const floor1M = rawInteriorMeta.floors[1];
+  const floor = grade + Math.round(floor1M / BLD_VS) - 1;
+  const lx = (gx) => +(((gx - xMin - span[0] * 0.5) * BLD_VS)).toFixed(4);
+  const lz = (gz) => +(((gz - zMin - span[2] * 0.5) * BLD_VS)).toFixed(4);
+
+  const roomX = +(((lx(a + 5) + lx(b - 4)) * 0.5)).toFixed(4);
+  const roomZ = +(((lz(c + 5) + lz(d - 4)) * 0.5)).toFixed(4);
+  const roomHx = +((Math.max(1.8, (b - a - 10) * BLD_VS * 0.5))).toFixed(4);
+  const roomHz = +((Math.max(1.6, (d - c - 10) * BLD_VS * 0.5))).toFixed(4);
+  const ceil1 = +((Math.max(2.65, (floor - grade - 3) * BLD_VS))).toFixed(4);
+  const ceil2 = +((Math.max(2.65, (plate - floor - 1) * BLD_VS))).toFixed(4);
+
+  const st = rawInteriorMeta.stairwell;
+  const stairEndZ = st.z - st.treads * st.run;
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 2),
+    hx: +((13.5 * BLD_VS)).toFixed(4),
+    hz: +((3 * BLD_VS)).toFixed(4),
+  });
+  const stairRect = Object.freeze({
+    x: +(((lx(st.x) + lx(st.x + st.width)) * 0.5)).toFixed(4),
+    z: +(((lz(stairEndZ) + lz(st.z)) * 0.5)).toFixed(4),
+    hx: +((st.width * BLD_VS * 0.5)).toFixed(4),
+    hz: +(((st.treads * st.run * BLD_VS) * 0.5)).toFixed(4),
+  });
+  const winRects = Object.freeze([
+    Object.freeze({ x: lx(a + 26), z: lz(d - 1), hx: 0.4, hz: 0.16 }),
+    Object.freeze({ x: lx(b - 26), z: lz(d - 1), hx: 0.4, hz: 0.16 }),
+  ]);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall_1f',
+        kind: roomKinds[0],
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil1,
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([doorRect]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'upper_loft_2f',
+        kind: roomKinds[1],
+        floorId: 1,
+        floorY: floor1M,
+        ceiling: ceil2,
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const foundationMeta = makeW03P2SlopeFoundationMeta(span, MIN_Y_P2);
+  const interiorMeta = {
+    ...rawInteriorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    plan,
+  };
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, {
+      interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      groundOffsetY: 0,
+    }),
+    MIN_Y_P2
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+/* ============================================================================
+ * V3.2 Wave W10 (Carbon-09 / L029) Part 2 Coastal Reworks:
+ * - Harbor Canvas Seafood Stall deepened to dy = 12 -> minY = -1.00m <= -0.95m + slopeAnchors
+ * - Harbor Shipwood Cot & Hawser Waystation deepened to GRADE_W10_P2 = 17 -> minY = -1.0625m <= -1.0m,
+ *   procedural 2-floor shellSpec, 4-facade (+Z, -Z, -X, +X) 3D stone-timber column pedestals,
+ *   window lintels/hoods, projecting eave brackets & exterior chimney relief,
+ *   with shell-bucket-aligned course painters keeping LOD0 <= 215k, LOD1 <= 92k, shell <= [35k, 4k].
+ * ========================================================================== */
+
+const PLINTH_DY_W10_P2_STALL = 12; // GRADE 4 -> 16 => minY = -1.00m <= -0.95m
+const MIN_Y_W10_P2_STALL = -1.0;
+const GRADE_W10_P2 = 17; // 17 * 0.0625m = 1.0625m => minY = -1.0625m <= -1.0m
+const MIN_Y_W10_P2_HOUSE = -1.0625;
+
+function setBoxFastP2(g, x0, y0, z0, x1, y1, z1, paintOrHex, mat = 1) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const isFn = typeof paintOrHex === 'function';
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, isFn ? paintOrHex(x, y, z) : paintOrHex, mat);
+      }
+    }
+  }
+}
+
+function lockW10CleanRoofP2(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        setBoxFastP2(g, x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      setBoxFastP2(g, x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+function finishW10P2ElevatedCivic(id, srcGrid, ctx, rawCivicMeta, plinthBaseHex) {
+  const g = elevateW03P2Grid(srcGrid, PLINTH_DY_W10_P2_STALL, plinthBaseHex);
+  const occ = measureW03P2Occupied(g);
+  const civicStructureMeta = {
+    ...rawCivicMeta,
+    ...(rawCivicMeta.deck ? { deck: { ...rawCivicMeta.deck, y: rawCivicMeta.deck.y + PLINTH_DY_W10_P2_STALL } } : {}),
+    clearPassage: {
+      ...rawCivicMeta.clearPassage,
+      y0: rawCivicMeta.clearPassage.y0 + PLINTH_DY_W10_P2_STALL,
+      y1: rawCivicMeta.clearPassage.y1 + PLINTH_DY_W10_P2_STALL,
+    },
+    ...(Number.isInteger(rawCivicMeta.canopyY) ? { canopyY: rawCivicMeta.canopyY + PLINTH_DY_W10_P2_STALL } : {}),
+    ...(rawCivicMeta.focalBox
+      ? {
+          focalBox: {
+            ...rawCivicMeta.focalBox,
+            y0: rawCivicMeta.focalBox.y0 + PLINTH_DY_W10_P2_STALL,
+            y1: rawCivicMeta.focalBox.y1 + PLINTH_DY_W10_P2_STALL,
+          },
+        }
+      : {}),
+  };
+  const foundationMeta = makeW03P2SlopeFoundationMeta(occ.span, MIN_Y_W10_P2_STALL);
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, { civicStructureMeta, foundationMeta, groundOffsetY: 0 }),
+    MIN_Y_W10_P2_STALL
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+function stampW10P2WindowZ(g, x, y, zWall, framePaint, plinthPaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const Z = (d) => zWall + side * d;
+  g.clearBox(x - 6, y, Math.min(Z(-4), Z(1)), x + 6, y + 14, Math.max(Z(-4), Z(1)));
+  g.box(x - 6, y, Z(-3), x + 6, y + 14, Z(-3), glassHex, 'emissive_glass');
+  g.box(x, y, Z(-2), x, y + 14, Z(-2), framePaint);
+  g.box(x - 6, y + 7, Z(-2), x + 6, y + 7, Z(-2), framePaint);
+  g.box(x - 9, y - 2, Math.min(Z(-1), Z(2)), x + 9, y - 1, Math.max(Z(-1), Z(2)), plinthPaint);
+  for (const bx of [x - 7, x + 7]) {
+    g.box(bx, y - 4, Math.min(zWall, Z(1)), bx + 1, y - 3, Math.max(zWall, Z(1)), framePaint);
+  }
+  g.box(x - 9, y + 15, Math.min(zWall, Z(2)), x + 9, y + 16, Math.max(zWall, Z(2)), framePaint);
+  g.box(x - 7, y + 17, Math.min(zWall, Z(1)), x + 7, y + 17, Math.max(zWall, Z(1)), plinthPaint);
+  for (const s of [-1, 1]) {
+    g.box(x + s * 7, y, Math.min(zWall, Z(1)), x + s * 10, y + 14, Math.max(zWall, Z(1)), shutterPaint);
+  }
+}
+
+function stampW10P2WindowX(g, xWall, y, z, framePaint, plinthPaint, shutterPaint, side = 1, glassHex = 0xffcf78) {
+  const X = (d) => xWall + side * d;
+  g.clearBox(Math.min(X(-4), X(1)), y, z - 6, Math.max(X(-4), X(1)), y + 14, z + 6);
+  g.box(X(-3), y, z - 6, X(-3), y + 14, z + 6, glassHex, 'emissive_glass');
+  g.box(X(-2), y, z, X(-2), y + 14, z, framePaint);
+  g.box(X(-2), y + 7, z - 6, X(-2), y + 7, z + 6, framePaint);
+  g.box(Math.min(X(-1), X(2)), y - 2, z - 9, Math.max(X(-1), X(2)), y - 1, z + 9, plinthPaint);
+  for (const bz of [z - 7, z + 7]) {
+    g.box(Math.min(xWall, X(1)), y - 4, bz, Math.max(xWall, X(1)), y - 3, bz + 1, framePaint);
+  }
+  g.box(Math.min(xWall, X(2)), y + 15, z - 9, Math.max(xWall, X(2)), y + 16, z + 9, framePaint);
+  g.box(Math.min(xWall, X(1)), y + 17, z - 7, Math.max(xWall, X(1)), y + 17, z + 7, plinthPaint);
+  for (const s of [-1, 1]) {
+    g.box(Math.min(xWall, X(1)), y, z + s * 7, Math.max(xWall, X(1)), y + 14, z + s * 10, shutterPaint);
+  }
+}
+
+function buildW10ProceduralTwoStoryCoreP2(g, cfg) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    floor1M = 3.0,
+    plate = 109,
+    stairOnRight = false,
+    wallPaint,
+    plinthPaint,
+    pavingPaint,
+    framePaint,
+    plankPaint,
+    shutterPaint,
+    roofCover,
+    roofRise = 38,
+    roofHip = false,
+    roofKick = 0,
+    roofSag = 0,
+    roofOver = 5,
+    hearthStone = plinthPaint,
+    chimneyTop = 160,
+    glassHex = 0xffcf78,
+    room0,
+    room1,
+    roomKinds = ['harbor_hall_1f', 'harbor_loft_2f'],
+    skip1FWestSide = false,
+    skip1FEastSide = false,
+  } = cfg;
+
+  const mid = Math.floor((a + b) / 2);
+  const midZ = Math.floor((c + d) / 2);
+  const floor = GRADE_W10_P2 + Math.round(floor1M / BLD_VS) - 1;
+  const treads = Math.round((floor - GRADE_W10_P2 + 1) / 3);
+  const sw = 18;
+  const stairs = {
+    x: stairOnRight ? b - 9 - sw : a + 9,
+    z: d - 15,
+    width: sw,
+    treads,
+    run: 5,
+    rise: 3,
+  };
+  const { x: sx, z: sz } = stairs;
+  const stairZ0 = sz - treads * 5 - 3;
+
+  // 1. Deep stepped slope-ready seawall plinth (y = 0 .. GRADE_W10_P2 - 1 => -1.0625m) & 2F plank slab
+  g.box(a - 3, 0, c - 3, b + 3, 5, d + 3, plinthPaint);
+  g.box(a - 2, 6, c - 2, b + 2, GRADE_W10_P2 - 1, d + 2, plinthPaint);
+  g.box(a + 4, GRADE_W10_P2 - 1, c + 4, b - 4, GRADE_W10_P2 - 1, d - 4, pavingPaint);
+  g.box(a, floor - 2, c, b, floor, d, plankPaint);
+  for (let z = c + 12; z < d - 10; z += 18) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, framePaint);
+  }
+
+  // 2. Straight stairwell with >= 2.0m clear headroom
+  g.clearBox(sx - 1, floor - 5, stairZ0, sx + sw + 1, floor + 1, sz + 1);
+  for (let i = 0; i < treads; i += 1) {
+    const ty = GRADE_W10_P2 - 1 + (i + 1) * 3;
+    const tz = sz - i * 5;
+    g.box(sx, Math.max(GRADE_W10_P2 - 1, ty - 4), tz - 4, sx + sw - 1, ty, tz, plankPaint);
+  }
+  const guardX = stairOnRight ? sx - 1 : sx + sw;
+  g.box(guardX, floor + 1, stairZ0, guardX, floor + 13, sz + 1, framePaint);
+
+  // 3. Five-cell perimeter walls & 4-facade 3D stone-timber column pedestals + pilasters
+  g.box(a, GRADE_W10_P2, c, b, plate, c + 4, wallPaint);
+  g.box(a, GRADE_W10_P2, d - 4, b, plate, d, wallPaint);
+  g.box(a, GRADE_W10_P2, c, a + 4, plate, d, wallPaint);
+  g.box(b - 4, GRADE_W10_P2, c, b, plate, d, wallPaint);
+
+  for (const [by, bm] of [
+    [GRADE_W10_P2, plinthPaint],
+    [floor - 2, framePaint],
+    [plate - 3, framePaint],
+  ]) {
+    g.box(a - 1, by, c - 1, b + 1, by + 2, c + 3, bm);
+    g.box(a - 1, by, d - 3, b + 1, by + 2, d + 1, bm);
+    g.box(a - 1, by, c - 1, a + 3, by + 2, d + 1, bm);
+    g.box(b - 3, by, c - 1, b + 1, by + 2, d + 1, bm);
+  }
+  for (const cx of [a, b]) {
+    for (const cz of [c, d]) {
+      g.box(cx - 3, 0, cz - 3, cx + 3, GRADE_W10_P2 + 7, cz + 3, plinthPaint);
+      g.box(cx - 2, GRADE_W10_P2 + 8, cz - 2, cx + 2, plate - 1, cz + 2, framePaint);
+      g.box(cx - 3, floor - 3, cz - 3, cx + 3, floor, cz + 3, plinthPaint);
+    }
+  }
+  for (const px of [a + 44, b - 46]) {
+    g.box(px - 1, 0, c - 3, px + 3, GRADE_W10_P2 + 6, c - 1, plinthPaint);
+    g.box(px, GRADE_W10_P2 + 7, c - 2, px + 2, plate - 3, c - 1, framePaint);
+    g.box(px - 1, plate - 6, c - 3, px + 3, plate - 4, c - 1, framePaint);
+
+    g.box(px - 1, 0, d + 1, px + 3, GRADE_W10_P2 + 6, d + 3, plinthPaint);
+    g.box(px, GRADE_W10_P2 + 7, d + 1, px + 2, plate - 3, d + 2, framePaint);
+    g.box(px - 1, plate - 6, d + 1, px + 3, plate - 4, d + 3, framePaint);
+  }
+  for (const pz of [midZ - 2]) {
+    if (!skip1FWestSide) g.box(a - 3, 0, pz - 1, a - 1, GRADE_W10_P2 + 6, pz + 3, plinthPaint);
+    g.box(a - 2, floor - 2, pz, a - 1, plate - 3, pz + 2, framePaint);
+    g.box(a - 3, plate - 6, pz - 1, a - 1, plate - 4, pz + 3, framePaint);
+
+    if (!skip1FEastSide) g.box(b + 1, 0, pz - 1, b + 3, GRADE_W10_P2 + 6, pz + 3, plinthPaint);
+    g.box(b + 1, floor - 2, pz, b + 2, plate - 3, pz + 2, framePaint);
+    g.box(b + 1, plate - 6, pz - 1, b + 3, plate - 4, pz + 3, framePaint);
+  }
+
+  // 4. Four-Facade 3D Window Surrounds & Overhanging Lintels (+Z, -Z, -X, +X)
+  const win1F = [];
+  const win2F = [];
+  for (const wx of [a + 24, b - 24]) {
+    stampW10P2WindowZ(g, wx, floor + 13, d, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    stampW10P2WindowZ(g, wx, floor + 13, c, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win2F.push([wx - 6, wx + 6, d - 3, d], [wx - 6, wx + 6, c, c + 3]);
+
+    stampW10P2WindowZ(g, wx, GRADE_W10_P2 + 14, d, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    stampW10P2WindowZ(g, wx, GRADE_W10_P2 + 14, c, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win1F.push([wx - 6, wx + 6, d - 3, d], [wx - 6, wx + 6, c, c + 3]);
+  }
+  for (const wz of [c + 24, d - 24]) {
+    stampW10P2WindowX(g, a, floor + 14, wz, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    stampW10P2WindowX(g, b, floor + 14, wz, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    win2F.push([a, a + 3, wz - 6, wz + 6], [b - 3, b, wz - 6, wz + 6]);
+  }
+  if (!skip1FWestSide) {
+    stampW10P2WindowX(g, a, GRADE_W10_P2 + 15, c + 24, framePaint, plinthPaint, shutterPaint, -1, glassHex);
+    win1F.push([a, a + 3, c + 18, c + 30]);
+  }
+  if (!skip1FEastSide) {
+    stampW10P2WindowX(g, b, GRADE_W10_P2 + 15, d - 24, framePaint, plinthPaint, shutterPaint, 1, glassHex);
+    win1F.push([b - 3, b, d - 30, d - 18]);
+  }
+
+  // 5. Exterior-Expressed Rear (-Z) 3D Stepped Masonry Chimney Breast & Flue Relief
+  const hx = stairOnRight ? mid - 12 : mid + 12;
+  g.box(hx - 9, 0, c - 4, hx + 9, floor, c + 9, hearthStone);
+  g.clearBox(hx - 5, GRADE_W10_P2 + 2, c + 3, hx + 5, GRADE_W10_P2 + 15, c + 10);
+  g.box(hx - 4, GRADE_W10_P2 + 2, c + 4, hx + 4, GRADE_W10_P2 + 3, c + 8, 0xff6e1c, 'emissive_coal');
+  g.box(hx - 6, floor + 1, c - 3, hx + 6, chimneyTop, c + 7, hearthStone);
+  g.box(hx - 3, GRADE_W10_P2 + 10, c - 4, hx + 3, floor - 4, c - 4, plinthPaint);
+  for (const cy of [GRADE_W10_P2 + 6, floor, plate, chimneyTop - 14]) {
+    g.box(hx - 7, cy, c - 4, hx + 7, cy + 2, c + 8, plinthPaint);
+  }
+  g.box(hx - 8, chimneyTop - 2, c - 5, hx + 8, chimneyTop, c + 8, plinthPaint);
+  for (const px of [hx - 3, hx + 2]) {
+    g.box(px, chimneyTop + 1, c, px + 2, chimneyTop + 4, c + 3, framePaint);
+  }
+
+  // 6. Front doorway threshold, 3D portal surround & porch canopy
+  g.box(mid - 18, 0, d - 6, mid + 18, GRADE_W10_P2 - 1, d + 12, pavingPaint);
+  g.clearBox(mid - 13, GRADE_W10_P2, d - 6, mid + 13, GRADE_W10_P2 + 38, d + 5);
+  for (const s of [-1, 1]) {
+    const px = mid + s * 15;
+    g.box(px - 2, 0, d + 1, px + 2, GRADE_W10_P2 + 40, d + 3, framePaint);
+    g.box(px - 2, GRADE_W10_P2 + 28, d + 3, px + 2, GRADE_W10_P2 + 39, d + 10, framePaint);
+  }
+  g.box(mid - 18, GRADE_W10_P2 + 39, d - 2, mid + 18, GRADE_W10_P2 + 42, d + 4, framePaint);
+  for (let i = 0; i <= 11; i += 1) {
+    const py = GRADE_W10_P2 + 43 - Math.floor(i / 3);
+    g.box(mid - 19, py, d + 1 + i, mid + 19, py + 2, d + 1 + i, roofCover);
+  }
+
+  // 7. Four-Facade Projecting Eave Rafter Tails & Verge Brackets (+Z, -Z, -X, +X) + Airtight Roof
+  for (let rx = a + 4; rx <= b - 4; rx += 14) {
+    g.box(rx, plate - 3, c - roofOver, rx + 2, plate - 1, c - 1, framePaint);
+    g.box(rx, plate - 3, d + 1, rx + 2, plate - 1, d + roofOver, framePaint);
+  }
+  for (let rz = c + 8; rz <= d - 8; rz += 16) {
+    g.box(a - roofOver, plate - 3, rz, a - 1, plate - 1, rz + 2, framePaint);
+    g.box(b + 1, plate - 3, rz, b + roofOver, plate - 1, rz + 2, framePaint);
+  }
+  g.box(a, plate - 2, c, b, plate + 1, c + 4, wallPaint);
+  g.box(a, plate - 2, d - 4, b, plate + 1, d, wallPaint);
+  g.box(a, plate - 2, c, a + 4, plate + 1, d, wallPaint);
+  g.box(b - 4, plate - 2, c, b, plate + 1, d, wallPaint);
+
+  lockW10CleanRoofP2(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: roofRise,
+    hip: roofHip,
+    kick: roofKick,
+    sag: roofSag,
+    cover: roofCover,
+    wall: wallPaint,
+    over: roofOver,
+  });
+
+  const recheck = () => {
+    g.box(mid - 14, 0, d - 6, mid + 14, GRADE_W10_P2 - 1, d + 4, pavingPaint);
+    g.clearBox(mid - 13, GRADE_W10_P2, d - 6, mid + 13, GRADE_W10_P2 + 38, d + 4);
+    for (let i = 0; i < treads; i += 1) {
+      const ty = GRADE_W10_P2 - 1 + (i + 1) * 3;
+      const tz = sz - i * 5 - 2;
+      g.clearBox(sx + 2, ty + 1, tz - 1, sx + sw - 3, ty + 33, tz + 1);
+    }
+  };
+  recheck();
+
+  const story2M = +(((plate - floor - 1) * BLD_VS)).toFixed(4);
+  const plan = { a, b, c, d, mid, grade: GRADE_W10_P2, plate };
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [0, floor1M],
+    rooms: [room0, room1],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: stairOnRight ? a + 28 : b - 28, z: midZ + 4, reservedOnly: true },
+      { floor: 1, x: stairOnRight ? a + 26 : b - 26, z: c + 26, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 27 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [floor1M, story2M],
+    plan,
+    footprintMeters: [+(((b - a - 9) * BLD_VS)).toFixed(4), +(((d - c - 9) * BLD_VS)).toFixed(4)],
+  };
+
+  return {
+    mid,
+    midZ,
+    floor,
+    stairs,
+    plan,
+    interiorMeta,
+    recheck,
+    roomKinds,
+    hearthRectGrid: [hx - 9, hx + 9, c + 4, c + 9],
+    win1F,
+    win2F,
+  };
+}
+
+function finalizeW10HouseP2(id, g, ctx, core) {
+  core.recheck();
+  pruneToMainComponent(g, core.mid, GRADE_W10_P2 - 2, core.midZ);
+  const occ = measureW03P2Occupied(g);
+  const [xMin, zMin] = occ.origin;
+  const { span } = occ;
+  const { a, b, c, d, mid, grade, plate } = core.plan;
+  const floor1M = core.interiorMeta.floors[1];
+  const floor = grade + Math.round(floor1M / BLD_VS) - 1;
+  const toRect = (x0, x1, z0, z1) =>
+    Object.freeze({
+      x: +((((x0 + x1 + 1) * 0.5 - xMin - span[0] * 0.5) * BLD_VS)).toFixed(4),
+      z: +((((z0 + z1 + 1) * 0.5 - zMin - span[2] * 0.5) * BLD_VS)).toFixed(4),
+      hx: +((Math.max(1, (x1 - x0 + 1) * 0.5) * BLD_VS)).toFixed(4),
+      hz: +((Math.max(1, (z1 - z0 + 1) * 0.5) * BLD_VS)).toFixed(4),
+    });
+
+  const roomRect = toRect(a + 5, b - 5, c + 5, d - 5);
+  const doorRect = toRect(mid - 13, mid + 13, d - 4, d);
+  const st = core.stairs;
+  const stairRect = toRect(st.x, st.x + st.width - 1, st.z - st.treads * st.run, st.z);
+  const hearthFixed = toRect(...core.hearthRectGrid);
+  const ceil1 = +((Math.max(2.65, (floor - grade - 3) * BLD_VS))).toFixed(4);
+  const ceil2 = +((Math.max(2.65, (plate - floor - 1) * BLD_VS))).toFixed(4);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall_1f',
+        kind: core.roomKinds[0],
+        floorId: 0,
+        floorY: 0,
+        ceiling: ceil1,
+        ...roomRect,
+        doors: Object.freeze([doorRect]),
+        windows: Object.freeze(core.win1F.map((w) => toRect(...w))),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([hearthFixed]),
+      }),
+      Object.freeze({
+        id: 'upper_loft_2f',
+        kind: core.roomKinds[1],
+        floorId: 1,
+        floorY: floor1M,
+        ceiling: ceil2,
+        ...roomRect,
+        doors: Object.freeze([]),
+        windows: Object.freeze(core.win2F.map((w) => toRect(...w))),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+
+  const foundationMeta = makeW03P2SlopeFoundationMeta(span, MIN_Y_W10_P2_HOUSE);
+  core.interiorMeta.shellSpec = shellSpec;
+  const h = shiftGroundedHandle(
+    finish(id, g, ctx, {
+      interiorMeta: core.interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      groundOffsetY: 0,
+    }),
+    MIN_Y_W10_P2_HOUSE
+  );
+  h._w03Occ = occ;
+  return h;
+}
+
+/* ============================================================================
+ * W10 #6: Harbor Salvaged-Shipwood Fisher Cot (c6_homeland_harbor_shipwood_cot)
+ * ========================================================================== */
+function buildHarborShipwoodCotW10(id, ctx) {
+  const g = grid(218, 178, 162, BLD_VS);
+  const tungShipwood = makeW03P2CoursePaint(0x735238, 16, 12, 16);
+  const harborStone = makeW03P2CoursePaint(0x677373, 16, 12, 16);
+  const harborPaving = makeW03P2CoursePaint(0x5b6767, 16, 12, 16);
+  const coralAshlar = makeW03P2CoursePaint(0xbec2b8, 16, 12, 16);
+  const tarredOak = makeW03P2CoursePaint(0x453122, 16, 12, 16);
+  const bleachedDeck = makeW03P2CoursePaint(0xb5956b, 16, 12, 16);
+  const driftwoodTile = makeW03P2CoursePaint(0x7d6042, 16, 10, 16);
+  const sailTeal = makeW03P2CoursePaint(0x2b6b68, 14, 10, 14);
+  const hempRope = makeW03P2CoursePaint(0xc2a165, 12, 10, 12);
+  const kelpGreen = makeW03P2CoursePaint(0x375e3d, 10, 10, 10);
+  const harborBrass = makeW03P2CoursePaint(0xcca045, 10, 10, 10);
+  const tribalRed = makeW03P2CoursePaint(0x9e3424, 10, 10, 10);
+
+  const a = 20, b = 164, c = 18, d = 128;
+  const core = buildW10ProceduralTwoStoryCoreP2(g, {
+    a, b, c, d,
+    floor1M: 3.0,
+    plate: 109,
+    stairOnRight: true,
+    wallPaint: tungShipwood,
+    plinthPaint: harborStone,
+    pavingPaint: harborPaving,
+    framePaint: tarredOak,
+    plankPaint: bleachedDeck,
+    shutterPaint: sailTeal,
+    roofCover: driftwoodTile,
+    roofRise: 40,
+    roofHip: false,
+    roofSag: 2,
+    roofOver: 5,
+    hearthStone: coralAshlar,
+    chimneyTop: 162,
+    glassHex: 0xffd175,
+    room0: '桐油船木渔网灶堂',
+    room1: '反扣船肋水手吊床阁',
+    roomKinds: ['harbor_shipwood_fisher_1f', 'harbor_inverted_hull_2f'],
+    skip1FEastSide: true,
+  });
+
+  // Inverted Ship-Hull Keel Spine, Prow/Stern Stems, External Ship-Rib Rafters & Brass Gable Portholes (-X & +X)
+  g.box(a - 8, 149, core.midZ - 2, b + 8, 153, core.midZ + 2, tarredOak);
+  for (const [px, dir] of [[a - 8, -1], [b + 8, 1]]) {
+    strand(g, [[px, 151, core.midZ], [px + dir * 8, 166, core.midZ]], tarredOak, 1.8);
+    g.box(px + dir * 7, 166, core.midZ - 1, px + dir * 9, 169, core.midZ + 1, harborBrass);
+  }
+  for (let rx = a + 14; rx <= b - 14; rx += 26) {
+    strand(
+      g,
+      [
+        [rx, 108, c - 5],
+        [rx, 130, c + 20],
+        [rx, 151, core.midZ],
+        [rx, 130, d - 20],
+        [rx, 108, d + 5],
+      ],
+      tarredOak,
+      1.0
+    );
+  }
+  for (const gx of [a - 1, b + 1]) {
+    g.box(gx, 121, core.midZ - 6, gx, 133, core.midZ + 6, harborBrass);
+    g.box(gx, 123, core.midZ - 4, gx, 131, core.midZ + 4, 0xffe08a, 'emissive_glass');
+  }
+
+  // East Stilt-Supported Fisher Boardwalk Deck + Hanging Kelp/Buoy Drying Rack & Lobster Pots
+  g.box(b + 1, 0, c + 16, b + 28, GRADE_W10_P2 - 1, d + 12, harborStone);
+  for (const pz of [c + 18, core.midZ, d + 8]) {
+    g.box(b + 24, GRADE_W10_P2, pz, b + 27, core.floor, pz + 3, tarredOak);
+  }
+  g.box(b + 1, core.floor - 2, c + 16, b + 27, core.floor, d + 12, bleachedDeck);
+  g.box(b + 25, core.floor + 12, c + 16, b + 27, core.floor + 14, d + 12, tarredOak);
+  for (let z = c + 20; z <= d + 8; z += 10) {
+    g.box(b + 25, core.floor + 1, z, b + 26, core.floor + 12, z + 1, hempRope);
+  }
+  g.box(b + 12, GRADE_W10_P2, c + 24, b + 14, core.floor - 2, c + 26, tarredOak);
+  g.box(b + 12, GRADE_W10_P2, d - 4, b + 14, core.floor - 2, d - 2, tarredOak);
+  g.box(b + 12, GRADE_W10_P2 + 34, c + 24, b + 14, GRADE_W10_P2 + 36, d - 2, tarredOak);
+  for (let kz = c + 32; kz <= d - 12; kz += 16) {
+    g.box(b + 12, GRADE_W10_P2 + 16, kz, b + 14, GRADE_W10_P2 + 33, kz + 4, kelpGreen);
+  }
+  g.box(b + 7, GRADE_W10_P2, c + 34, b + 17, GRADE_W10_P2 + 10, c + 44, hempRope);
+
+  // Front-West Painted Lifebuoy Relief & Net Crate
+  g.box(a + 32, GRADE_W10_P2 + 18, d + 1, a + 42, GRADE_W10_P2 + 28, d + 2, tribalRed);
+  g.clearBox(a + 35, GRADE_W10_P2 + 21, d + 1, a + 39, GRADE_W10_P2 + 25, d + 3);
+
+  return finalizeW10HouseP2(id, g, ctx, core);
+}
+
+/* ============================================================================
+ * W10 #5: Harbor Old-Quay Hawser Waystation (c6_homeland_harbor_hawser_waystation)
+ * ========================================================================== */
+function buildHarborHawserWaystationW10(id, ctx) {
+  const g = grid(206, 192, 174, BLD_VS);
+  const coralAshlar = makeW03P2CoursePaint(0xbec2b8, 16, 12, 16);
+  const harborStone = makeW03P2CoursePaint(0x677373, 16, 12, 16);
+  const harborPaving = makeW03P2CoursePaint(0x5b6767, 16, 12, 16);
+  const tungShipwood = makeW03P2CoursePaint(0x735238, 16, 12, 16);
+  const tarredOak = makeW03P2CoursePaint(0x453122, 16, 12, 16);
+  const bleachedDeck = makeW03P2CoursePaint(0xb5956b, 16, 12, 16);
+  const driftwoodTile = makeW03P2CoursePaint(0x7d6042, 16, 10, 16);
+  const sailTeal = makeW03P2CoursePaint(0x2b6b68, 14, 10, 14);
+  const hempRope = makeW03P2CoursePaint(0xc2a165, 12, 10, 12);
+  const verdigrisBronze = makeW03P2CoursePaint(0x4c8c7e, 10, 10, 10);
+  const harborBrass = makeW03P2CoursePaint(0xcca045, 10, 10, 10);
+
+  const a = 32, b = 176, c = 18, d = 132;
+  const core = buildW10ProceduralTwoStoryCoreP2(g, {
+    a, b, c, d,
+    floor1M: 3.1875,
+    plate: 112,
+    stairOnRight: false,
+    wallPaint: coralAshlar,
+    plinthPaint: harborStone,
+    pavingPaint: harborPaving,
+    framePaint: tarredOak,
+    plankPaint: bleachedDeck,
+    shutterPaint: sailTeal,
+    roofCover: driftwoodTile,
+    roofRise: 38,
+    roofHip: true,
+    roofKick: 4,
+    roofOver: 5,
+    hearthStone: harborStone,
+    chimneyTop: 168,
+    glassHex: 0xffca6b,
+    room0: '旧港船缆沥青补给堂与鱼汤灶',
+    room1: '远航游商海图通铺阁',
+    roomKinds: ['harbor_hawser_chandlery_1f', 'harbor_chart_bunk_loft_2f'],
+    skip1FWestSide: true,
+  });
+
+  // Prominent Front 2F Quay Cargo-Crane Gable Dormer lifting a coiled hemp hawser bundle
+  g.box(core.mid - 14, 112, d - 10, core.mid + 14, 136, d + 4, tarredOak);
+  g.box(core.mid - 11, 114, d - 8, core.mid + 11, 133, d + 3, tungShipwood);
+  for (let i = 0; i <= 15; i += 1) {
+    const hw = Math.max(2, 16 - i);
+    g.box(core.mid - hw, 135 + i, d - 12, core.mid + hw, 137 + i, d + 6, driftwoodTile);
+  }
+  g.box(core.mid - 2, 137, d - 4, core.mid + 2, 141, d + 19, tarredOak);
+  strand(g, [[core.mid, 126, d + 4], [core.mid, 138, d + 15]], tarredOak, 1.2);
+  g.box(core.mid, 106, d + 17, core.mid, 137, d + 17, hempRope);
+  g.box(core.mid - 3, 100, d + 14, core.mid + 3, 106, d + 20, hempRope);
+
+  // Roof Crest Verdigris-Bronze & Brass Weathervane Mast
+  g.box(core.mid - 1, 150, core.midZ - 1, core.mid + 1, 182, core.midZ + 1, verdigrisBronze);
+  g.box(core.mid, 175, core.midZ, core.mid + 11, 180, core.midZ + 1, harborBrass);
+
+  // Asymmetric West & Front-West Stone Quay Apron with Mooring Bollards, Tar Barrels & Bronze Anchor Relief
+  g.box(10, 0, c + 16, a - 1, GRADE_W10_P2 - 1, d + 20, harborStone);
+  g.box(a, 0, d + 1, core.mid - 19, GRADE_W10_P2 - 1, d + 20, harborStone);
+  for (const bx of [16, a + 10]) {
+    g.box(bx - 3, GRADE_W10_P2, d + 13, bx + 3, GRADE_W10_P2 + 12, d + 19, tarredOak);
+    g.box(bx - 4, GRADE_W10_P2 + 4, d + 12, bx + 4, GRADE_W10_P2 + 8, d + 20, hempRope);
+  }
+  strand(g, [[16, GRADE_W10_P2 + 8, d + 16], [28, GRADE_W10_P2 + 3, d + 16], [a + 10, GRADE_W10_P2 + 8, d + 16]], hempRope, 1.0);
+  for (const bz of [c + 32, c + 64]) {
+    g.box(13, GRADE_W10_P2, bz, 23, GRADE_W10_P2 + 14, bz + 10, tungShipwood);
+    g.box(14, GRADE_W10_P2 + 14, bz + 1, 22, GRADE_W10_P2 + 15, bz + 9, sailTeal);
+  }
+  // Bronze anchor wall relief beside portal
+  g.box(core.mid - 23, GRADE_W10_P2 + 16, d + 1, core.mid - 21, GRADE_W10_P2 + 30, d + 2, verdigrisBronze);
+  g.box(core.mid - 27, GRADE_W10_P2 + 16, d + 1, core.mid - 17, GRADE_W10_P2 + 18, d + 2, verdigrisBronze);
+
+  return finalizeW10HouseP2(id, g, ctx, core);
+}
+
+/* ============================================================================
  * Measured Tight-AABB Span & Upgrade Dispatch Table for the 14 Part 2 Entries
  * ========================================================================== */
 
@@ -1449,54 +2283,68 @@ export const PART2_BUILDING_CONFIGS = {
   c6_homeland_dragon_obsidian_ware_stall: {
     kind: 'pavilion',
     build: buildDragonObsidianWareStall,
-    span: [157, 122, 115],
-    origin: [6, 6],
+    span: [157,132,115],
+    origin: [6,6],
     doorGrid: [52, 116],
+    minY: MIN_Y_P2,
+    w03Upgraded: true,
   },
   c6_homeland_demon_slate_cottage: {
     kind: 'house',
     build: buildDemonSlateCottage,
-    span: [196, 186, 150],
-    origin: [4, 11],
+    span: [196,196,150],
+    origin: [4,11],
     plan: [18, 166, 18, 142],
     floor1M: 3.1875,
+    minY: MIN_Y_P2,
+    w03Upgraded: true,
   },
   c6_homeland_demon_ravine_watchpost: {
     kind: 'tower',
     build: buildDemonRavineWatchpost,
-    span: [139, 206, 135],
-    origin: [5, 5],
+    span: [139,216,135],
+    origin: [5,5],
     doorGrid: [74, 124],
+    minY: MIN_Y_P2,
+    w03Upgraded: true,
   },
   c6_homeland_demon_crystal_sundry_stall: {
     kind: 'pavilion',
     build: buildDemonCrystalSundryStall,
-    span: [144, 137, 130],
-    origin: [6, 6],
+    span: [144,147,130],
+    origin: [6,6],
     doorGrid: [48, 128],
+    minY: MIN_Y_P2,
+    w03Upgraded: true,
   },
   c6_homeland_harbor_shipwood_cot: {
     kind: 'house',
-    build: buildHarborShipwoodCot,
-    span: [214, 163, 145],
-    origin: [1, 10],
-    plan: [24, 186, 18, 138],
-    floor1M: 3.0,
+    build: buildHarborShipwoodCotW10,
+    span: [190, 170, 129],
+    origin: [3, 12],
+    plan: [20, 164, 18, 128],
+    floor1M: 3,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_harbor_hawser_waystation: {
     kind: 'house',
-    build: buildHarborHawserWaystation,
-    span: [187, 174, 161],
-    origin: [8, 9],
-    plan: [24, 184, 16, 144],
+    build: buildHarborHawserWaystationW10,
+    span: [172, 183, 140],
+    origin: [10, 13],
+    plan: [32, 176, 18, 132],
     floor1M: 3.1875,
+    minY: -1.0625,
+    w03Upgraded: true,
   },
   c6_homeland_harbor_canvas_seafood_stall: {
     kind: 'pavilion',
     build: buildHarborCanvasSeafoodStall,
-    span: [162, 144, 109],
+    span: [162, 156, 109],
     origin: [7, 7],
     doorGrid: [50, 112],
+    minY: -1,
+    w03Upgraded: true,
   },
 };
 
@@ -1550,8 +2398,25 @@ function makeSocketTransform(socketId, x, y, z) {
   });
 }
 
+const W03_P2_META_CACHE = new Map();
+function getW03P2CachedMeta(id, cfg) {
+  if (!W03_P2_META_CACHE.has(id)) {
+    const probe = cfg.build(id, { lodLevel: 0 });
+    const meta = {
+      ...(probe.foundationMeta ? { foundationMeta: probe.foundationMeta } : {}),
+      ...(probe.shellSpec ? { shellSpec: probe.shellSpec } : {}),
+      ...(probe.interiorMode ? { interiorMode: probe.interiorMode } : {}),
+      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
+    };
+    probe.dispose();
+    W03_P2_META_CACHE.set(id, meta);
+  }
+  return W03_P2_META_CACHE.get(id);
+}
+
 function upgradeHomelandPart2Building(entry, cfg) {
   const { span, origin } = cfg;
+  const minY = cfg.minY ?? -0.25;
   const [xMin, zMin] = origin;
   const X = (i) => +((i - xMin - span[0] / 2) * BLD_VS).toFixed(5);
   const Z = (i) => +((i - zMin - span[2] / 2) * BLD_VS).toFixed(5);
@@ -1588,6 +2453,9 @@ function upgradeHomelandPart2Building(entry, cfg) {
     doorWorldZ = Z(d + 1);
     stories = 2;
 
+    if (cfg.w03Upgraded) {
+      pushCollider('foundation_plinth', a - 2, c - 2, b + 2, d + 2, minY, 0);
+    }
     pushCollider('wall_masonry', a, c, b + 1, c + 5, 0, 5.8);
     pushCollider('wall_masonry', a, c, a + 5, d + 1, 0, 5.8);
     pushCollider('wall_masonry', b - 4, c, b + 1, d + 1, 0, 5.8);
@@ -1599,11 +2467,11 @@ function upgradeHomelandPart2Building(entry, cfg) {
       Object.freeze({
         ...floor0,
         bounds: Object.freeze({
-          min: Object.freeze({ x: X(a + 5), y: -0.25, z: Z(c + 5) }),
+          min: Object.freeze({ x: X(a + 5), y: minY, z: Z(c + 5) }),
           max: Object.freeze({ x: X(b - 5), y: 0, z: Z(d - 5) }),
         }),
         baseY: 0,
-        bottomY: -0.25,
+        bottomY: minY,
         topY: 0,
       }),
       Object.freeze({
@@ -1625,17 +2493,20 @@ function upgradeHomelandPart2Building(entry, cfg) {
     doorWorldZ = Z(dz - 4);
     stories = cfg.kind === 'tower' ? 3 : 1;
 
+    if (cfg.w03Upgraded) {
+      pushCollider('foundation_plinth', xMin + 2, zMin + 2, xMin + span[0] - 2, zMin + span[2] - 2, minY, 0);
+    }
     pushCollider('wall_masonry', xMin + 6, zMin + 6, xMin + 24, zMin + 22, 0, 3.2);
 
     floors = [
       Object.freeze({
         ...floor0,
         bounds: Object.freeze({
-          min: Object.freeze({ x: X(xMin + 6), y: -0.25, z: Z(zMin + 6) }),
+          min: Object.freeze({ x: X(xMin + 6), y: minY, z: Z(zMin + 6) }),
           max: Object.freeze({ x: X(xMin + span[0] - 6), y: 0.125, z: Z(zMin + span[2] - 6) }),
         }),
         baseY: 0,
-        bottomY: -0.25,
+        bottomY: minY,
         topY: 0.125,
       }),
     ];
@@ -1684,14 +2555,16 @@ function upgradeHomelandPart2Building(entry, cfg) {
     )
   );
 
+  const w03Extra = cfg.w03Upgraded ? getW03P2CachedMeta(entry.id, cfg) : {};
   const upgraded = upgrade(entry, cfg.build, BLD_VS, span, {
     allowSubmergedBelowZero: true,
     colliders: frozenColliders,
     interactionSockets,
     buildingMeta,
+    ...w03Extra,
   });
-  upgraded.bounds.min.y = -0.25;
-  upgraded.bounds.max.y = +(upgraded.bounds.max.y - 0.25).toFixed(5);
+  upgraded.bounds.min.y = minY;
+  upgraded.bounds.max.y = +(upgraded.bounds.max.y + minY).toFixed(5);
   return upgraded;
 }
 

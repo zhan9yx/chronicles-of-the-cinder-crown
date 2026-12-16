@@ -258,6 +258,257 @@ function sculptEye(wg, cx, cy, cz, rx, ry, rz, irisCol, hiCol = 0xffffff) {
   );
 }
 
+const W04_PART2_MOTION_SPECS = Object.freeze({
+  c10_amb_gobi_longleg_jerboa: {
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 3.35,
+      sway: 0.054,
+      lateral: 0.014,
+      counter: 0.082,
+      wingAsymmetry: 0.04,
+      glideRatio: 0.1,
+      wingLag: 0.4,
+      tailLag: 0.88,
+      crestLag: 0.19,
+      curiosity: 0.41,
+      breathHz: 1.12,
+      breath: 0.003,
+      idle: 'forage',
+      windup: 0.21,
+      strike: 0.12,
+      recovery: 0.27,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'graze', 'attack_bite', 'attack_pounce',
+      'attack_stomp', 'attack_tail_sweep', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_eave_house_swallows: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 3.85,
+      sway: 0.044,
+      lateral: 0.014,
+      counter: 0.042,
+      wingLag: 0.38,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.56,
+      tailLag: 0.46,
+      crestLag: 0.18,
+      curiosity: 0.33,
+      breathHz: 1.08,
+      breath: 0.003,
+      idle: 'perch',
+      windup: 0.19,
+      strike: 0.11,
+      recovery: 0.24,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'dive', 'land',
+      'backstep', 'attack_pounce', 'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_cliff_grey_rockdove: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.92,
+      sway: 0.046,
+      lateral: 0.012,
+      counter: 0.044,
+      wingLag: 0.46,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.44,
+      tailLag: 0.5,
+      crestLag: 0.21,
+      curiosity: 0.29,
+      breathHz: 0.86,
+      breath: 0.004,
+      idle: 'perch',
+      windup: 0.23,
+      strike: 0.13,
+      recovery: 0.29,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'land', 'backstep', 'graze',
+      'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_nightwood_longear_bat: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 3.65,
+      sway: 0.052,
+      lateral: 0.018,
+      counter: 0.05,
+      wingLag: 0.41,
+      wingAsymmetry: 0.11,
+      glideRatio: 0.28,
+      tailLag: 0.44,
+      crestLag: 0.17,
+      curiosity: 0.39,
+      breathHz: 1.15,
+      breath: 0.003,
+      idle: 'perch',
+      windup: 0.2,
+      strike: 0.11,
+      recovery: 0.26,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'dive', 'land', 'backstep',
+      'attack_bite', 'attack_pounce', 'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_ridge_tree_sparrows: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 3.55,
+      sway: 0.042,
+      lateral: 0.011,
+      counter: 0.038,
+      wingLag: 0.42,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.25,
+      tailLag: 0.46,
+      crestLag: 0.18,
+      curiosity: 0.4,
+      breathHz: 1.12,
+      breath: 0.003,
+      idle: 'forage',
+      windup: 0.18,
+      strike: 0.1,
+      recovery: 0.23,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'land', 'backstep', 'graze',
+      'attack_bite', 'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_riverbend_white_goose: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.04,
+      sway: 0.068,
+      lateral: 0.017,
+      counter: 0.056,
+      wingLag: 0.56,
+      wingAsymmetry: 0.07,
+      glideRatio: 0.46,
+      tailLag: 0.52,
+      crestLag: 0.32,
+      curiosity: 0.3,
+      breathHz: 0.58,
+      breath: 0.005,
+      idle: 'guard',
+      windup: 0.31,
+      strike: 0.16,
+      recovery: 0.37,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'land', 'swim', 'dive', 'surface',
+      'backstep', 'graze', 'roar', 'attack_bite', 'attack_wing_gust',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_tundra_snowy_owl: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.08,
+      sway: 0.048,
+      lateral: 0.014,
+      counter: 0.05,
+      wingLag: 0.58,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.64,
+      tailLag: 0.54,
+      crestLag: 0.24,
+      curiosity: 0.36,
+      breathHz: 0.55,
+      breath: 0.005,
+      idle: 'guard',
+      windup: 0.28,
+      strike: 0.14,
+      recovery: 0.34,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'dive', 'land', 'backstep',
+      'attack_bite', 'attack_pounce', 'attack_wing_gust',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c10_amb_snowfield_ptarmigan: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.68,
+      sway: 0.054,
+      lateral: 0.013,
+      counter: 0.046,
+      wingLag: 0.48,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.32,
+      tailLag: 0.5,
+      crestLag: 0.21,
+      curiosity: 0.31,
+      breathHz: 0.76,
+      breath: 0.004,
+      idle: 'forage',
+      windup: 0.24,
+      strike: 0.13,
+      recovery: 0.29,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'graze',
+      'attack_bite', 'attack_wing_gust', 'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+});
+
+function buildFourFoldWorldWing(wBone, s, side, cfg) {
+  const foldNames = ['shoulder', 'inner', 'wrist', 'tip'];
+  const { cuts, ridge, lead, chordAt, camber, minY, maxY, minZ, maxZ, sparMat, cuffMat, shadeFn, extraFn } = cfg;
+  for (let i = 0; i < 4; i += 1) {
+    const uStart = cuts[i];
+    const uEnd = cuts[i + 1];
+    const boneName = 'wing_' + side + '_' + foldNames[i];
+    const parentName = i === 0 ? 'torso' : 'wing_' + side + '_' + foldNames[i - 1];
+    const pivot = [s * uStart, ridge(uStart), lead(uStart)];
+    const xLo = s < 0 ? -uEnd - 3 : uStart - 3;
+    const xHi = s < 0 ? -uStart + 3 : uEnd + 3;
+    wBone(boneName, parentName, pivot, [xLo, xHi, minY, maxY, minZ, maxZ], (wg) => {
+      wg.ellipsoid(pivot[0], pivot[1], pivot[2] - 1, 2.1, 1.9, 2.3, cuffMat || sparMat);
+      for (let u = uStart - 1; u <= uEnd; u += 1) {
+        const along = (u - uStart) / Math.max(1, uEnd - uStart);
+        const top = ridge(u);
+        const front = lead(u);
+        const chord = chordAt(u, i, along);
+        let prevY = top;
+        for (let dz = 0; dz <= chord; dz += 1) {
+          const frac = dz / Math.max(1, chord);
+          const drop = Math.round(camber * (frac * 0.68 + 0.32 * Math.sin(Math.PI * frac)));
+          const curY = top - drop;
+          const yLo = Math.min(prevY, curY) - 1;
+          const yHi = dz <= 1 ? Math.max(prevY, curY) + 1 : Math.max(prevY, curY);
+          for (let yy = yLo; yy <= yHi; yy += 1) {
+            const col = shadeFn(s * u, yy, front - dz, i, dz, chord, u);
+            if (col != null) wg.set(s * u, yy, front - dz, col);
+          }
+          prevY = curY;
+        }
+      }
+      wg.line([[s * uStart, ridge(uStart), lead(uStart)], [s * uEnd, ridge(uEnd), lead(uEnd)]], sparMat, 1.15);
+      if (extraFn) extraFn(wg, i, uStart, uEnd);
+    });
+  }
+}
+
 /* ============================================================================
  * 1. `c10_amb_lotus_pond_frogs` (荷塘青蛙群 — `quadruped`, `0.0065m`, 19 nodes)
  * Alert lotus-pond emerald marsh frog poised in a raised-chest croaking crouch:
@@ -760,88 +1011,102 @@ function buildBrookLittleBeaver(id, ctx) {
  * jumping hindlegs, and a long sweeping black-and-white tufted balance tail!
  * ========================================================================== */
 
-function buildGobiLonglegJerboa(id, ctx) {
+function buildGobiLonglegJerboa(id, ctx = {}) {
   const gobiSand = paint('fur', 0xeab308);
   const warmTawny = paint('fur', 0xca8a04);
   const snowBelly = paint('fur', 0xf8fafc);
   const roseEar = paint('fur', 0xfda4af);
   const tuftBlack = paint('fur', 0x18181b);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_gobi_longleg_jerboa;
 
   const jerboaCoat = (x, y, z) => {
-    if (y < 16 || (z < -3 && y > 17 && y < 21 && Math.abs(x) > 4)) return snowBelly(x, y, z);
-    return y > 22 ? warmTawny(x, y, z) : gobiSand(x, y, z);
+    if (y < 12 || (z < -3 && y > 15 && y < 20 && Math.abs(x) > 4)) return snowBelly(x, y, z);
+    return y > 20 ? warmTawny(x, y, z) : gobiSand(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.0062, 'quadruped', ctx);
-
-  wBone('pelvis', 'root', [0, 18, -5], [-11, 11, 11, 26, -13, 3], (wg) => {
-    wg.ellipsoid(0, 18.5, -5, 7.2, 6.8, 7.2, jerboaCoat);
-    wg.ellipsoid(0, 19, 0, 6.6, 6.4, 3.2, jerboaCoat);
+  const { wBone, complete } = createWorldRig(id, 0.0062, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
   });
 
-  wBone('torso', 'pelvis', [0, 19, 0], [-11, 11, 12, 28, -4, 11], (wg) => {
-    wg.ellipsoid(0, 20.5, 4, 6.8, 6.6, 6.8, jerboaCoat);
+  wBone('pelvis', 'root', [0, 17, -5], [-11, 11, 9, 25, -13, 3], (wg) => {
+    wg.ellipsoid(0, 17.5, -5, 7.2, 6.8, 7.2, jerboaCoat);
+    wg.ellipsoid(0, 16.5, 0, 6.6, 6.2, 3.2, jerboaCoat);
   });
 
-  wBone('neck_0', 'torso', [0, 24, 7], [-8, 8, 19, 30, 3, 13], (wg) => {
-    wg.sweep([[0, 24, 7, 5.2, 5.0, 3.6], [0, 27.5, 9.5, 4.8, 4.8, 3.6]], jerboaCoat);
+  // Agile forward-poised foraging forebody so all 4 limbs land cleanly at y = 0 (footGap = 0)
+  wBone('torso', 'pelvis', [0, 15, 0], [-11, 11, 8, 24, -4, 11], (wg) => {
+    wg.ellipsoid(0, 15.5, 4, 6.6, 6.2, 6.8, jerboaCoat);
   });
 
-  wBone('head', 'neck_0', [0, 27.5, 9.5], [-9, 9, 23, 36, 5, 20], (wg) => {
-    wg.ellipsoid(0, 29.5, 11.5, 5.8, 5.4, 5.8, gobiSand);
-    wg.sweep([[0, 28, 14.5, 3.4, 2.8, 2.6], [0, 27.5, 17.8, 2.0, 1.8, 2.0]], snowBelly);
-    wg.ellipsoid(0, 28, 18.8, 1.3, 1.2, 1.3, roseEar);
+  wBone('neck_0', 'torso', [0, 19, 7], [-8, 8, 14, 26, 3, 13], (wg) => {
+    wg.sweep([[0, 19, 7, 5.0, 4.8, 3.6], [0, 23, 9.5, 4.6, 4.6, 3.6]], jerboaCoat);
+  });
+
+  wBone('head', 'neck_0', [0, 23, 9.5], [-9, 9, 18, 32, 5, 21], (wg) => {
+    wg.ellipsoid(0, 25, 11.5, 5.8, 5.2, 5.8, gobiSand);
+    wg.sweep([[0, 23.5, 14.5, 3.4, 2.6, 2.6], [0, 23.2, 18, 2.0, 1.7, 2.0]], snowBelly);
+    wg.ellipsoid(0, 23.8, 19, 1.3, 1.2, 1.3, roseEar);
+    // Recessed rose palate, rodent upper incisors & closed pharyngeal throat wall
+    wg.box(-1, 21, 14, 1, 22, 17, palateCol);
+    wg.box(-1, 21, 18, 1, 22, 18, 0xfef9c3);
+    wg.box(-2, 20, 12, 2, 23, 13, throatCol);
     for (const s of [-1, 1]) {
-      sculptEye(wg, s * 4.4, 30.5, 13.8, 1.8, 2.1, 2.1, 0x0f172a, 0xffffff);
+      sculptEye(wg, s * 4.4, 26, 13.8, 1.8, 2.1, 2.1, 0x0f172a, 0xffffff);
     }
   });
 
-  wBone('jaw', 'head', [0, 27, 12], [-5, 5, 23, 29, 9, 18], (wg) => {
-    wg.sweep([[0, 26.8, 12.2, 2.8, 1.8, 2.4], [0, 25.8, 16.2, 1.8, 1.5, 1.8]], snowBelly);
+  wBone('jaw', 'head', [0, 21.5, 12.5], [-5, 5, 17, 25, 9, 19], (wg) => {
+    wg.ellipsoid(0, 21.5, 12.5, 2.2, 1.8, 2.0, throatCol);
+    wg.sweep([[0, 21.2, 12.5, 2.7, 1.6, 2.4], [0, 20.5, 16.5, 1.8, 1.3, 1.8]], snowBelly);
+    wg.box(-1, 21, 13, 1, 22, 16, tongueCol);
   });
 
-  // Huge upright rabbit-like jerboa ears (`ear_L/R`), dainty tucked forepaws & long kangaroo hindlegs!
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 4, 33, 10.5], [-13, 13, 30, 46, 6, 15], (wg) => {
+    wBone('ear_' + side, 'head', [s * 4, 28.5, 10.5], [-13, 13, 25, 42, 6, 15], (wg) => {
       wg.sweep(
         [
-          [s * 4, 33, 10.5, 2.0, 2.0, 1.8],
-          [s * 7.5, 39, 9.8, 2.4, 3.0, 1.6],
-          [s * 9.0, 44, 9.2, 1.7, 2.2, 1.4],
+          [s * 4, 28.5, 10.5, 2.0, 2.0, 1.8],
+          [s * 7.5, 34.5, 9.8, 2.4, 3.0, 1.6],
+          [s * 9.0, 39.5, 9.2, 1.7, 2.2, 1.4],
         ],
         warmTawny
       );
-      wg.ellipsoid(s * 7.2, 39, 10.8, 1.5, 2.8, 1.0, roseEar);
+      wg.ellipsoid(s * 7.2, 34.5, 10.8, 1.5, 2.8, 1.0, roseEar);
     });
 
-    // Dainty short forepaws held neatly against the snowy chest
-    wBone(`leg_F${side}_upper`, 'torso', [s * 4.5, 18, 7], [-9, 9, 13, 21, 4, 13], (wg) => {
-      wg.sweep([[s * 4.5, 18, 7, 2.0, 2.2, 2.0], [s * 3.8, 15, 10, 1.7, 1.8, 1.8]], gobiSand);
+    // Slender grounded foraging forepaws touching exact integer y = 0
+    wBone('leg_F' + side + '_upper', 'torso', [s * 4.2, 11, 6.5], [-9, 9, 4, 15, 3, 12], (wg) => {
+      wg.sweep([[s * 4.2, 11, 6.5, 2.0, 2.2, 2.0], [s * 4.2, 5.5, 8.5, 1.7, 1.8, 1.8]], gobiSand);
     });
-    wBone(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 3.8, 15, 10], [-8, 8, 11, 18, 8, 16], (wg) => {
-      wg.sweep([[s * 3.8, 15, 10, 1.6, 1.6, 1.6], [s * 3.2, 13.5, 12.8, 1.6, 1.5, 1.8]], snowBelly);
+    wBone('leg_F' + side + '_lower', 'leg_F' + side + '_upper', [s * 4.2, 5.5, 8.5], [-9, 9, 0, 9, 5, 15], (wg) => {
+      wg.sweep([[s * 4.2, 5.5, 8.5, 1.6, 1.6, 1.6], [s * 4.2, 1.8, 10.2, 1.5, 1.3, 1.7]], snowBelly);
+      wg.box(s * 4 - 1, 0, 9, s * 4 + 1, 1, 12, snowBelly);
     });
 
-    // Long spring-loaded Z-folded kangaroo hindlegs grounded firmly across y = 0!
-    wBone(`leg_B${side}_upper`, 'pelvis', [s * 6.5, 16, -5], [-13, 13, 7, 19, -13, 2], (wg) => {
-      wg.sweep([[s * 6.5, 16, -5, 2.8, 3.4, 3.0], [s * 7.8, 9.5, -10, 2.1, 2.2, 2.2]], gobiSand);
+    // Long spring-loaded Z-folded kangaroo hindlegs grounded at exact integer y = 0
+    wBone('leg_B' + side + '_upper', 'pelvis', [s * 6.5, 15, -5], [-13, 13, 6, 19, -13, 2], (wg) => {
+      wg.sweep([[s * 6.5, 15, -5, 2.8, 3.4, 3.0], [s * 7.8, 9.5, -10, 2.1, 2.2, 2.2]], gobiSand);
     });
-    wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 7.8, 9.5, -10], [-14, 14, 0, 12, -13, 9], (wg) => {
+    wBone('leg_B' + side + '_lower', 'leg_B' + side + '_upper', [s * 7.8, 9.5, -10], [-14, 14, 0, 13, -13, 9], (wg) => {
       wg.sweep(
         [
           [s * 7.8, 9.5, -10, 1.9, 1.9, 1.9],
-          [s * 7.8, 2.0, -1, 1.8, 1.6, 2.0],
-          [s * 7.8, 1.4, 5.5, 2.3, 1.4, 2.8],
+          [s * 7.8, 2.2, -1, 1.8, 1.5, 2.0],
+          [s * 7.8, 1.8, 5.2, 2.1, 1.3, 2.6],
         ],
         snowBelly
       );
+      wg.box(Math.round(s * 7.8) - 2, 0, -1, Math.round(s * 7.8) + 2, 1, 7, snowBelly);
     });
   }
 
-  // Long sweeping S-curved balance tail ending in a bold black-and-white feather banner (`tail_0..2`)
-  wBone('tail_0', 'pelvis', [0, 16, -11], [-5, 5, 7, 19, -22, -8], (wg) => {
-    wg.sweep([[0, 16, -11, 2.1, 2.1, 2.1], [0, 9.5, -19.5, 1.8, 1.8, 1.9]], gobiSand);
+  wBone('tail_0', 'pelvis', [0, 15, -11], [-5, 5, 6, 19, -22, -8], (wg) => {
+    wg.sweep([[0, 15, -11, 2.1, 2.1, 2.1], [0, 9.5, -19.5, 1.8, 1.8, 1.9]], gobiSand);
   });
   wBone('tail_1', 'tail_0', [0, 9.5, -19.5], [-5, 5, 4, 14, -30, -17], (wg) => {
     wg.sweep([[0, 9.5, -19.5, 1.8, 1.8, 1.8], [0, 11.5, -27.5, 2.2, 2.0, 2.2]], tuftBlack);
@@ -857,25 +1122,29 @@ function buildGobiLonglegJerboa(id, ctx) {
 }
 
 /* ============================================================================
- * 7. `c10_amb_eave_house_swallows` (屋檐家燕群 — `avian`, `0.0062m`, 15 nodes)
- * Sleek barn swallow: glossy midnight-cobalt dorsal plumage & long swept scythe
- * wings, rich chestnut-crimson forehead & throat, crisp cream belly, and a deeply
- * forked scissor swallowtail!
+ * 7. c10_amb_eave_house_swallows (屋檐家燕群 - avian, 0.0062m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildEaveHouseSwallow(id, ctx) {
+function buildEaveHouseSwallow(id, ctx = {}) {
   const cobaltBack = paint('feather', 0x1e3a8a);
   const navyWing = paint('feather', 0x172554);
   const rufousThroat = paint('feather', 0xb91c1c);
   const creamBelly = paint('feather', 0xf8fafc);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_eave_house_swallows;
 
   const swallowTorso = (x, y, z) => {
     if (y < 14 && z < 6) return creamBelly(x, y, z);
-    if (z > 5 && y < 19) return cobaltBack(x, y, z); // dark pectoral band
+    if (z > 5 && y < 19) return cobaltBack(x, y, z);
     return y > 16 ? cobaltBack(x, y, z) : creamBelly(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.0062, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.0062, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 16, 0], [-10, 10, 8, 24, -12, 12], (wg) => {
     wg.ellipsoid(0, 16, 0, 6.8, 6.6, 9.6, swallowTorso);
@@ -887,43 +1156,58 @@ function buildEaveHouseSwallow(id, ctx) {
     );
   });
 
-  wBone('head', 'neck_0', [0, 23, 10], [-8, 8, 19, 31, 6, 20], (wg) => {
+  wBone('head', 'neck_0', [0, 23, 10], [-8, 8, 19, 31, 6, 22], (wg) => {
     wg.ellipsoid(0, 25, 12.5, 5.4, 4.8, 5.6, (x, y, z) =>
       z > 14 && (y < 24.5 || y > 26.5) ? rufousThroat(x, y, z) : cobaltBack(x, y, z)
     );
+    wg.sweep([[0, 25, 17, 2.0, 1.3, 1.8], [0, 24.7, 20.6, 1.0, 1.0, 1.5]], 0x0f172a);
+    wg.box(-1, 24, 17, 1, 24, 19, palateCol);
+    wg.box(-2, 23, 15, 2, 25, 16, throatCol);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 4.2, 25.8, 14.5, 1.4, 1.6, 1.6, 0x09090b, 0xffffff);
     }
   });
 
-  wBone('jaw', 'head', [0, 24, 17], [-4, 4, 21, 27, 14, 23], (wg) => {
-    wg.sweep([[0, 24.2, 17, 2.0, 1.5, 1.8], [0, 24, 20.5, 1.0, 1.0, 1.6]], 0x0f172a);
+  wBone('jaw', 'head', [0, 23.5, 16.5], [-4, 4, 20, 27, 13, 23], (wg) => {
+    wg.ellipsoid(0, 23.8, 16.5, 2.0, 1.6, 1.8, throatCol);
+    wg.sweep([[0, 23.6, 16.8, 1.9, 1.3, 1.8], [0, 23.6, 20.2, 1.0, 1.0, 1.5]], 0x0f172a);
+    wg.box(0, 24, 17, 0, 24, 19, tongueCol);
   });
 
-  // Swept pointed cobalt scythe wings (`wing_L/R_inner/outer`) & perching legs
+  const swallowWingCfg = {
+    cuts: [5, 10, 16, 22, 28],
+    ridge: (u) => 18 + Math.round(4 * ((u - 5) / 23)),
+    lead: (u) => 5 - Math.round(12 * Math.pow((u - 5) / 23, 1.15)),
+    chordAt: (u) => Math.max(3, Math.round(11 * (1 - ((u - 5) / 23) * 0.72))),
+    camber: 2,
+    minY: 12,
+    maxY: 27,
+    minZ: -18,
+    maxZ: 9,
+    sparMat: cobaltBack,
+    cuffMat: cobaltBack,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      return foldIdx >= 2 || dz >= chord - 1 ? navyWing(wx, wy, wz) : cobaltBack(wx, wy, wz);
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 6, 18, 2], [-18, 18, 13, 25, -10, 8], (wg) => {
-      wg.ellipsoid(s * 6, 18, 2, 2.2, 2.2, 2.4, cobaltBack);
-      wg.vane([s * 6, 19, 5], [s * 15, 21, -3], [s * 6, 15, -8], cobaltBack, navyWing, 1.2);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 15, 21, -3], [-26, 26, 16, 29, -20, 1], (wg) => {
-      wg.ellipsoid(s * 15, 21, -3, 1.9, 1.9, 2.0, navyWing);
-      wg.vane([s * 15, 21.5, -2], [s * 23, 26, -17], [s * 12, 17, -13], navyWing, cobaltBack, 1.1);
-    });
+    buildFourFoldWorldWing(wBone, s, side, swallowWingCfg);
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 3, 10, 1], [-7, 7, 4, 13, -3, 6], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 3, 10, 1], [-7, 7, 4, 13, -3, 6], (wg) => {
       wg.sweep([[s * 3, 10, 1, 1.8, 2.2, 1.8], [s * 3.5, 5, 1.5, 1.6, 1.7, 1.6]], creamBelly);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 3.5, 5, 1.5], [-8, 8, 0, 8, -3, 8], (wg) => {
-      wg.sweep([[s * 3.5, 5, 1.5, 1.5, 1.5, 1.5], [s * 3.5, 1.3, 2, 1.6, 1.3, 1.8]], 0x334155);
-      for (const tx of [-1.5, 0, 1.5]) {
-        wg.line([[s * 3.5, 1.2, 2], [s * 3.5 + tx, 0.8, 5.5]], 0x1e293b, 1.05);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 3.5, 5, 1.5], [-8, 8, 0, 8, -3, 8], (wg) => {
+      const lx = Math.round(s * 3.5);
+      wg.sweep([[s * 3.5, 5, 1.5, 1.5, 1.5, 1.5], [s * 3.5, 1.8, 2, 1.5, 1.3, 1.7]], 0x334155);
+      for (const tx of [-1, 0, 1]) {
+        wg.box(lx + tx, 0, 2, lx + tx, 1, 5, 0x1e293b);
       }
+      wg.box(lx, 0, 0, lx, 1, 2, 0x1e293b);
     });
   }
 
-  // Deeply forked scissor swallowtail (`tail_0 -> tail_1`)
   wBone('tail_0', 'torso', [0, 15, -8], [-7, 7, 11, 19, -18, -5], (wg) => {
     wg.sweep([[0, 15, -8, 3.8, 2.0, 2.6], [0, 14.5, -15, 4.8, 1.8, 2.8]], (x, y, z) =>
       Math.abs(x) === 2 && z < -12 ? creamBelly(x, y, z) : navyWing(x, y, z)
@@ -940,25 +1224,30 @@ function buildEaveHouseSwallow(id, ctx) {
 }
 
 /* ============================================================================
- * 8. `c10_amb_ridge_tree_sparrows` (田埂麻雀群 — `avian`, `0.006m`, 15 nodes)
- * Plump farmland tree sparrow: rich chestnut-mahogany crown, crisp white cheeks
- * each bearing the signature round jet-black ear-spot & black chin bib, streaked
- * russet mantle with white wing-bars & warm buff belly!
+ * 8. c10_amb_ridge_tree_sparrows (田埂麻雀群 - avian, 0.006m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildRidgeTreeSparrow(id, ctx) {
+function buildRidgeTreeSparrow(id, ctx = {}) {
   const chestnutCap = paint('feather', 0x7c2d12);
   const russetBack = paint('feather', 0x9a3412);
   const streakDark = paint('feather', 0x292524);
   const buffBelly = paint('feather', 0xe7e5e4);
   const whiteCheek = paint('feather', 0xffffff);
+  const footAmber = paint('timber', 0xb45309);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_ridge_tree_sparrows;
 
   const sparrowTorso = (x, y, z) => {
     if (z > 1 || y < 14) return buffBelly(x, y, z);
     return ((x + z) % 3 === 0) ? streakDark(x, y, z) : russetBack(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.006, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.006, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 17, 0], [-11, 11, 8, 27, -12, 12], (wg) => {
     wg.ellipsoid(0, 17.5, 0, 8.6, 8.6, 9.2, sparrowTorso);
@@ -968,42 +1257,61 @@ function buildRidgeTreeSparrow(id, ctx) {
     wg.sweep([[0, 24, 3, 6.2, 4.4, 5.8], [0, 28, 4.5, 5.8, 4.2, 5.6]], whiteCheek);
   });
 
-  // Tree sparrow head: mahogany crown, black throat bib & white cheeks with black spot (`head`)
-  wBone('head', 'neck_0', [0, 28, 4.5], [-10, 10, 25, 39, -4, 15], (wg) => {
+  // Tree sparrow head: mahogany crown, black throat bib, upper beak, palate & closed throat
+  wBone('head', 'neck_0', [0, 28, 4.5], [-10, 10, 25, 39, -4, 18], (wg) => {
     wg.ellipsoid(0, 31.5, 5.5, 6.6, 6.0, 6.6, (x, y, z) => {
       if (y > 33 || z < 3) return chestnutCap(x, y, z);
       if (z > 8.5 && Math.abs(x) < 2.6 && y < 30.5) return streakDark(x, y, z);
       return whiteCheek(x, y, z);
     });
+    wg.sweep([[0, 31.6, 11, 2.0, 1.4, 1.8], [0, 31.0, 15.4, 1.0, 1.0, 1.5]], streakDark);
+    wg.box(-1, 31, 11, 1, 31, 14, palateCol);
+    wg.box(-2, 30, 9, 2, 32, 10, throatCol);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 5.2, 30, 6, 1.8, 1.8, 1.8, streakDark); // signature black cheek spot!
+      wg.ellipsoid(s * 5.2, 30, 6, 1.8, 1.8, 1.8, streakDark);
       sculptEye(wg, s * 5.0, 32.5, 8.2, 1.5, 1.7, 1.7, 0x1c1917, 0xffffff);
     }
   });
 
-  wBone('jaw', 'head', [0, 30.5, 11], [-4, 4, 28, 34, 8, 17], (wg) => {
-    wg.sweep([[0, 30.8, 10.5, 2.2, 1.9, 2.0], [0, 30.4, 15, 1.1, 1.1, 1.7]], streakDark);
+  wBone('jaw', 'head', [0, 30.2, 10.5], [-4, 4, 27, 34, 7, 17], (wg) => {
+    wg.ellipsoid(0, 30.5, 10.5, 2.0, 1.6, 1.8, throatCol);
+    wg.sweep([[0, 30.2, 10.8, 1.9, 1.3, 1.8], [0, 30.0, 14.8, 1.0, 1.0, 1.4]], streakDark);
+    wg.box(0, 30, 11, 0, 31, 13, tongueCol);
   });
+
+  const sparrowWingCfg = {
+    cuts: [7, 11, 15, 19, 23],
+    ridge: (u) => 20 - Math.round(3 * ((u - 7) / 16)),
+    lead: (u) => 3 - Math.round(8 * ((u - 7) / 16)),
+    chordAt: (u) => Math.max(4, Math.round(10 * (1 - ((u - 7) / 16) * 0.52))),
+    camber: 2,
+    minY: 11,
+    maxY: 25,
+    minZ: -17,
+    maxZ: 7,
+    sparMat: russetBack,
+    cuffMat: russetBack,
+    shadeFn(wx, wy, wz, foldIdx, dz) {
+      if (foldIdx <= 1 && (dz === 3 || (foldIdx === 1 && dz === 6))) return whiteCheek(wx, wy, wz);
+      if (foldIdx >= 2) return ((Math.abs(wx) + dz) % 3 === 0) ? russetBack(wx, wy, wz) : streakDark(wx, wy, wz);
+      return russetBack(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 8, 20, 1], [-17, 17, 12, 25, -11, 7], (wg) => {
-      wg.ellipsoid(s * 8, 20, 1, 2.2, 2.4, 2.4, russetBack);
-      wg.vane([s * 8, 22, 3], [s * 14, 16, -4], [s * 8, 14, -8], russetBack, whiteCheek, 1.25);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 14, 16, -4], [-19, 19, 9, 20, -17, 0], (wg) => {
-      wg.ellipsoid(s * 14, 16, -4, 1.8, 1.8, 2.0, whiteCheek);
-      wg.vane([s * 14, 17, -3], [s * 16, 11, -14], [s * 10, 12, -12], streakDark, russetBack, 1.15);
-    });
+    buildFourFoldWorldWing(wBone, s, side, sparrowWingCfg);
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 3.5, 9, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 3.5, 9, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
       wg.sweep([[s * 3.5, 9, 1, 2.0, 2.4, 2.0], [s * 4, 4.8, 1.5, 1.7, 1.8, 1.7]], buffBelly);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4, 4.8, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
-      wg.sweep([[s * 4, 4.8, 1.5, 1.6, 1.6, 1.6], [s * 4, 1.3, 2, 1.6, 1.4, 1.8]], paint('timber', 0xb45309));
-      for (const [tx, tz] of [[-1.8, 4], [0, 4.5], [1.8, 4], [0, -2]]) {
-        wg.line([[s * 4, 1.3, 2], [s * 4 + tx, 0.8, 2 + tz]], chestnutCap, 1.05);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 4, 4.8, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
+      const lx = Math.round(s * 4);
+      wg.sweep([[s * 4, 4.8, 1.5, 1.6, 1.6, 1.6], [s * 4, 1.6, 2, 1.6, 1.3, 1.8]], footAmber);
+      for (const tx of [-2, 0, 2]) {
+        wg.box(lx + tx, 0, 2, lx + tx, 1, 6, chestnutCap);
       }
+      wg.box(lx, 0, 0, lx, 1, 2, chestnutCap);
     });
   }
 
@@ -1019,32 +1327,35 @@ function buildRidgeTreeSparrow(id, ctx) {
 }
 
 /* ============================================================================
- * 9. `c10_amb_riverbend_white_goose` (河湾大白鹅 — `avian`, `0.012m`, 16 nodes)
- * Proud riverbend white goose: plump boat-shaped snow-white & pearl-grey shaded
- * plumage, tall S-curved alert goose neck (`neck_0 -> neck_1`), bright tangerine
- * forehead basal knob & broad orange bill, and sturdy orange webbed paddles!
+ * 9. c10_amb_riverbend_white_goose (河湾大白鹅 - avian, 0.012m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildRiverbendWhiteGoose(id, ctx) {
+function buildRiverbendWhiteGoose(id, ctx = {}) {
   const snowPlume = paint('feather', 0xf8fafc);
   const pearlShade = paint('feather', 0xe2e8f0);
   const creamDown = paint('feather', 0xfffbeb);
   const gooseOrange = paint('glaze', 0xf97316);
   const knobGold = paint('glaze', 0xfb923c);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_riverbend_white_goose;
 
   const gooseTorso = (x, y, z) => {
     if (y < 14) return creamDown(x, y, z);
     return ((Math.abs(x) + y + z) % 6 === 0) ? pearlShade(x, y, z) : snowPlume(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.012, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.012, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 20, -2], [-14, 14, 10, 32, -20, 15], (wg) => {
     wg.ellipsoid(0, 20.5, -2, 10.6, 9.6, 15.2, gooseTorso);
     wg.ellipsoid(0, 22, 10, 8.6, 8.2, 6.0, snowPlume);
   });
 
-  // Tall graceful S-curved goose neck (`neck_0 -> neck_1`)
   wBone('neck_0', 'torso', [0, 27, 11], [-8, 8, 23, 45, 7, 19], (wg) => {
     wg.sweep([[0, 27, 11, 5.4, 5.4, 5.2], [0, 41, 14, 4.2, 4.2, 4.2]], snowPlume);
   });
@@ -1052,39 +1363,57 @@ function buildRiverbendWhiteGoose(id, ctx) {
     wg.sweep([[0, 41, 14, 4.0, 4.0, 4.0], [0, 52, 12.5, 3.8, 3.8, 3.8]], snowPlume);
   });
 
-  // Goose head with bright tangerine forehead knob & broad bill (`head`)
-  wBone('head', 'neck_1', [0, 52, 12.5], [-8, 8, 49, 63, 7, 27], (wg) => {
+  // Goose head with orange basal knob, broad upper bill, coral palate & closed throat wall
+  wBone('head', 'neck_1', [0, 52, 12.5], [-8, 8, 49, 63, 7, 28], (wg) => {
     wg.ellipsoid(0, 55, 13.5, 4.8, 4.6, 5.4, snowPlume);
-    // Signature prominent orange basal forehead tubercle!
     wg.ellipsoid(0, 58, 18.2, 2.8, 2.8, 2.6, knobGold);
-    wg.sweep([[0, 54.5, 18, 3.0, 2.2, 2.8], [0, 53.8, 24.5, 2.4, 1.5, 2.4]], gooseOrange);
+    wg.sweep([[0, 54.6, 18, 3.0, 2.0, 2.8], [0, 53.9, 24.6, 2.4, 1.4, 2.4]], gooseOrange);
+    wg.box(-2, 53, 18, 2, 54, 23, palateCol);
+    wg.box(-2, 52, 16, 2, 55, 17, throatCol);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 3.8, 56, 15.5, 1.4, 1.6, 1.6, 0x1e293b, 0xffffff);
     }
   });
 
-  wBone('jaw', 'head', [0, 53, 17], [-5, 5, 50, 56, 14, 26], (wg) => {
-    wg.sweep([[0, 53.6, 17, 2.7, 1.8, 2.6], [0, 52.6, 23.8, 2.1, 1.3, 2.2]], gooseOrange);
+  wBone('jaw', 'head', [0, 53, 17], [-5, 5, 50, 56, 14, 27], (wg) => {
+    wg.ellipsoid(0, 53.2, 17, 2.5, 1.8, 2.0, throatCol);
+    wg.sweep([[0, 52.8, 17.2, 2.6, 1.5, 2.5], [0, 52.3, 23.8, 2.0, 1.2, 2.2]], gooseOrange);
+    wg.box(-1, 53, 18, 1, 53, 22, tongueCol);
   });
+
+  const gooseWingCfg = {
+    cuts: [9, 15, 21, 27, 32],
+    ridge: (u) => 24 + Math.round(2 * Math.sin(((u - 9) / 23) * Math.PI)),
+    lead: (u) => 5 - Math.round(11 * ((u - 9) / 23)),
+    chordAt: (u) => Math.max(5, Math.round(14 * (1 - ((u - 9) / 23) * 0.55))),
+    camber: 3,
+    minY: 14,
+    maxY: 31,
+    minZ: -22,
+    maxZ: 9,
+    sparMat: snowPlume,
+    cuffMat: snowPlume,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (foldIdx >= 2 && dz >= chord - 3) return pearlShade(wx, wy, wz);
+      return ((Math.abs(wx) + dz) % 7 === 0) ? pearlShade(wx, wy, wz) : snowPlume(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 9.5, 23, 2], [-19, 19, 15, 30, -13, 10], (wg) => {
-      wg.ellipsoid(s * 9.5, 23, 2, 2.6, 2.8, 3.0, snowPlume);
-      wg.vane([s * 9.5, 26, 6], [s * 16, 21, -5], [s * 9.5, 17, -11], snowPlume, pearlShade, 1.35);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 16, 21, -5], [-21, 21, 14, 27, -23, -1], (wg) => {
-      wg.ellipsoid(s * 16, 21, -5, 2.1, 2.1, 2.4, pearlShade);
-      wg.vane([s * 16, 22, -4], [s * 17, 19, -20], [s * 10, 17, -17], pearlShade, snowPlume, 1.2);
-    });
+    buildFourFoldWorldWing(wBone, s, side, gooseWingCfg);
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 4.5, 12, -1], [-10, 10, 5, 16, -6, 5], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 4.5, 12, -1], [-10, 10, 5, 16, -6, 5], (wg) => {
       wg.sweep([[s * 4.5, 12, -1, 2.8, 3.2, 2.8], [s * 4.8, 6.5, 0, 2.1, 2.2, 2.1]], snowPlume);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4.8, 6.5, 0], [-11, 11, 0, 10, -4, 9], (wg) => {
-      wg.sweep([[s * 4.8, 6.5, 0, 1.9, 1.9, 1.9], [s * 4.8, 1.6, 1, 2.0, 1.6, 2.2]], gooseOrange);
-      // Broad webbed orange goose paddles grounded at y = 0!
-      wg.vane([s * 4.8, 1.0, 0], [s * 4.8 - 3.2, 0.9, 6.5], [s * 4.8 + 3.2, 0.9, 6.5], gooseOrange, knobGold, 0.95);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 4.8, 6.5, 0], [-11, 11, 0, 10, -4, 10], (wg) => {
+      const lx = Math.round(s * 4.8);
+      wg.sweep([[s * 4.8, 6.5, 0, 1.9, 1.9, 1.9], [s * 4.8, 1.6, 1, 2.0, 1.5, 2.2]], gooseOrange);
+      wg.box(lx - 2, 0, 1, lx + 2, 1, 6, gooseOrange);
+      for (const tx of [-3, 0, 3]) {
+        wg.box(lx + tx, 0, 3, lx + tx, 1, 7, knobGold);
+      }
+      wg.box(lx, 0, -1, lx, 1, 1, gooseOrange);
     });
   }
 
@@ -1100,17 +1429,18 @@ function buildRiverbendWhiteGoose(id, ctx) {
 }
 
 /* ============================================================================
- * 10. `c10_amb_tundra_snowy_owl` (冻原白雪鸮 — `avian`, `0.011m`, 15 nodes)
- * Arctic tundra snowy owl: rounded pure-white plumage dappled with slate-charcoal
- * wave bars, smooth rounded white head (no ear-tufts!), piercing golden-amber eyes,
- * broad barred wings & thickly feather-muffed talons!
+ * 10. c10_amb_tundra_snowy_owl (冻原白雪鸮 - avian, 0.011m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildTundraSnowyOwl(id, ctx) {
+function buildTundraSnowyOwl(id, ctx = {}) {
   const arcticWhite = paint('feather', 0xf8fafc);
   const frostGrey = paint('feather', 0xcbd5e1);
   const slateBar = paint('feather', 0x334155);
   const talonBlack = paint('scale', 0x0f172a);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_tundra_snowy_owl;
 
   const snowyPlumage = (x, y, z) => {
     if (z > 4 && y < 22) return arcticWhite(x, y, z);
@@ -1119,7 +1449,10 @@ function buildTundraSnowyOwl(id, ctx) {
     return ((x + y + z) % 5 === 0) ? frostGrey(x, y, z) : arcticWhite(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.011, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.011, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 20, 0], [-14, 14, 8, 33, -13, 13], (wg) => {
     wg.ellipsoid(0, 20.5, 0, 10.4, 11.4, 10.2, snowyPlumage);
@@ -1129,8 +1462,8 @@ function buildTundraSnowyOwl(id, ctx) {
     wg.sweep([[0, 30, 2, 7.8, 4.8, 7.4], [0, 34, 3, 7.4, 4.5, 7.0]], arcticWhite);
   });
 
-  // Smooth dome-shaped Arctic snowy owl head with golden eyes (`head`)
-  wBone('head', 'neck_0', [0, 34, 3], [-12, 12, 31, 49, -7, 16], (wg) => {
+  // Smooth rounded snowy owl head with hooked raptor maxilla, palate & closed throat wall
+  wBone('head', 'neck_0', [0, 34, 3], [-12, 12, 31, 49, -7, 18], (wg) => {
     wg.ellipsoid(0, 39.5, 3.5, 8.8, 8.0, 8.4, (x, y, z) =>
       z < 2 && (y % 4 === 0) && ((x + z) & 1) === 0 ? slateBar(x, y, z) : arcticWhite(x, y, z)
     );
@@ -1138,32 +1471,57 @@ function buildTundraSnowyOwl(id, ctx) {
       wg.ellipsoid(s * 3.6, 39.5, 9.2, 4.0, 4.0, 2.4, 0xffffff);
       sculptEye(wg, s * 3.6, 39.8, 11.0, 2.1, 2.2, 1.8, 0xf59e0b, 0x111827);
     }
+    wg.sweep(
+      [
+        [0, 38.6, 11.0, 2.1, 1.8, 1.8],
+        [0, 37.6, 13.8, 1.5, 1.6, 1.6],
+        [0, 36.2, 14.8, 1.0, 1.4, 1.2],
+      ],
+      talonBlack
+    );
+    wg.box(-1, 37, 11, 1, 38, 13, palateCol);
+    wg.box(-2, 36, 9, 2, 39, 10, throatCol);
   });
 
-  wBone('jaw', 'head', [0, 37, 11], [-4, 4, 33, 40, 8, 16], (wg) => {
-    wg.sweep([[0, 37.5, 11, 2.1, 2.0, 2.0], [0, 35.5, 13.8, 1.2, 1.6, 1.6]], talonBlack);
+  wBone('jaw', 'head', [0, 36.6, 10.8], [-4, 4, 33, 40, 8, 17], (wg) => {
+    wg.ellipsoid(0, 36.8, 10.8, 2.0, 1.6, 1.8, throatCol);
+    wg.sweep([[0, 36.4, 11.0, 1.8, 1.4, 1.6], [0, 35.8, 13.5, 1.1, 1.2, 1.4]], talonBlack);
+    wg.box(0, 37, 11, 0, 37, 13, tongueCol);
   });
 
-  // Broad barred snowy wings & thickly feather-muffed Arctic talons
+  const snowyOwlWingCfg = {
+    cuts: [9, 15, 21, 27, 33],
+    ridge: (u) => 24 - Math.round(4 * ((u - 9) / 24)),
+    lead: (u) => 4 - Math.round(9 * ((u - 9) / 24)),
+    chordAt: (u) => Math.max(5, Math.round(13 * (1 - ((u - 9) / 24) * 0.48))),
+    camber: 3,
+    minY: 11,
+    maxY: 29,
+    minZ: -20,
+    maxZ: 8,
+    sparMat: arcticWhite,
+    cuffMat: arcticWhite,
+    shadeFn(wx, wy, wz, foldIdx, dz) {
+      if (dz >= 3 && (dz % 3 === 0) && ((Math.abs(wx) + foldIdx) % 2 === 0)) return slateBar(wx, wy, wz);
+      return snowyPlumage(wx, wy, wz);
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 9.5, 24, 1], [-20, 20, 14, 30, -12, 9], (wg) => {
-      wg.ellipsoid(s * 9.5, 24, 1, 2.6, 2.8, 2.8, arcticWhite);
-      wg.vane([s * 9.5, 27, 5], [s * 17, 19, -3], [s * 9.5, 16, -9], snowyPlumage, slateBar, 1.4);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 17, 19, -3], [-25, 25, 9, 24, -19, 1], (wg) => {
-      wg.ellipsoid(s * 17, 19, -3, 2.1, 2.1, 2.3, arcticWhite);
-      wg.vane([s * 17, 20, -2], [s * 21, 11, -15], [s * 12, 13, -13], snowyPlumage, slateBar, 1.25);
-    });
+    buildFourFoldWorldWing(wBone, s, side, snowyOwlWingCfg);
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 4.5, 10, 1], [-10, 10, 4, 14, -4, 7], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 4.5, 10, 1], [-10, 10, 4, 14, -4, 7], (wg) => {
       wg.sweep([[s * 4.5, 10, 1, 3.2, 3.4, 3.2], [s * 5, 5, 1.5, 2.8, 2.6, 2.8]], arcticWhite);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 5, 5, 1.5], [-11, 11, 0, 9, -4, 9], (wg) => {
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 5, 5, 1.5], [-11, 11, 0, 9, -4, 10], (wg) => {
+      const lx = Math.round(s * 5);
       wg.sweep([[s * 5, 5, 1.5, 2.6, 2.4, 2.6], [s * 5, 1.6, 2, 2.8, 1.6, 3.0]], arcticWhite);
-      for (const [tx, tz] of [[-2, 4.8], [0, 5.4], [2, 4.8]]) {
-        wg.line([[s * 5, 1.4, 2.5], [s * 5 + tx, 0.8, 2 + tz]], talonBlack, 1.1);
+      for (const tx of [-2, 0, 2]) {
+        wg.box(lx + tx, 0, 2, lx + tx, 1, 6, arcticWhite);
+        wg.box(lx + tx, 0, 6, lx + tx, 1, 7, talonBlack);
       }
+      wg.box(lx, 0, -1, lx, 1, 1, talonBlack);
     });
   }
 
@@ -1179,22 +1537,26 @@ function buildTundraSnowyOwl(id, ctx) {
 }
 
 /* ============================================================================
- * 11. `c10_amb_snowfield_ptarmigan` (雪地白雷鸟 — `avian`, `0.009m`, 15 nodes)
- * Alpine rock ptarmigan in pure winter plumage: plump snow-white grouse body,
- * vivid scarlet-crimson eyebrow combs above dark lore stripes, jet-black outer
- * tail feathers & fluffy feathered snowshoe feet!
+ * 11. c10_amb_snowfield_ptarmigan (雪地白雷鸟 - avian, 0.009m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildSnowfieldPtarmigan(id, ctx) {
+function buildSnowfieldPtarmigan(id, ctx = {}) {
   const winterWhite = paint('feather', 0xffffff);
   const snowShade = paint('feather', 0xe2e8f0);
   const scarletComb = paint('glaze', 0xdc2626);
   const jetRectrix = paint('feather', 0x0f172a);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_snowfield_ptarmigan;
 
   const ptarmiganTorso = (x, y, z) =>
     ((Math.abs(x) + y + z) % 5 === 0 && y < 22) ? snowShade(x, y, z) : winterWhite(x, y, z);
 
-  const { wBone, complete } = createWorldRig(id, 0.009, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.009, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 17, 0], [-13, 13, 7, 28, -15, 13], (wg) => {
     wg.ellipsoid(0, 17.5, -1, 9.6, 9.0, 12.2, ptarmiganTorso);
@@ -1204,42 +1566,60 @@ function buildSnowfieldPtarmigan(id, ctx) {
     wg.sweep([[0, 23, 8, 6.0, 5.2, 5.2], [0, 28, 10.5, 5.2, 4.8, 4.8]], winterWhite);
   });
 
-  // Ptarmigan head with black lore mask & bright scarlet supraorbital combs (`head`)
-  wBone('head', 'neck_0', [0, 28, 10.5], [-9, 9, 25, 39, 5, 21], (wg) => {
+  // Ptarmigan head with scarlet combs, upper grouse beak, coral palate & closed throat wall
+  wBone('head', 'neck_0', [0, 28, 10.5], [-9, 9, 25, 39, 5, 24], (wg) => {
     wg.ellipsoid(0, 31.5, 12, 5.6, 5.4, 5.8, winterWhite);
     for (const s of [-1, 1]) {
-      // Vivid scarlet fleshy eyebrow comb!
       wg.sweep([[s * 3.6, 35, 10.5, 1.4, 1.8, 1.6], [s * 3.8, 35.5, 15, 1.4, 1.8, 1.6]], scarletComb);
-      wg.line([[s * 4.4, 31.5, 12], [s * 2.5, 31, 17]], jetRectrix, 1.1); // black eye-lore line
+      wg.line([[s * 4.4, 31.5, 12], [s * 2.5, 31, 17]], jetRectrix, 1.1);
       sculptEye(wg, s * 4.5, 32, 13.5, 1.4, 1.6, 1.6, 0x1e293b, 0xffffff);
     }
+    wg.sweep([[0, 31.4, 17.0, 2.0, 1.6, 1.8], [0, 30.6, 21.0, 1.1, 1.1, 1.5]], jetRectrix);
+    wg.box(-1, 30, 17, 1, 31, 19, palateCol);
+    wg.box(-2, 29, 15, 2, 32, 16, throatCol);
   });
 
-  wBone('jaw', 'head', [0, 30, 17], [-4, 4, 27, 33, 14, 23], (wg) => {
-    wg.sweep([[0, 30.5, 16.8, 2.0, 1.8, 1.8], [0, 30, 20.5, 1.1, 1.1, 1.6]], jetRectrix);
+  wBone('jaw', 'head', [0, 29.8, 16.5], [-4, 4, 27, 33, 13, 23], (wg) => {
+    wg.ellipsoid(0, 29.8, 16.5, 2.0, 1.6, 1.8, throatCol);
+    wg.sweep([[0, 29.5, 16.8, 1.8, 1.3, 1.7], [0, 29.4, 20.3, 1.0, 1.0, 1.4]], jetRectrix);
+    wg.box(0, 30, 17, 0, 30, 19, tongueCol);
   });
+
+  const ptarmiganWingCfg = {
+    cuts: [8, 13, 18, 23, 28],
+    ridge: (u) => 20 - Math.round(3 * ((u - 8) / 20)),
+    lead: (u) => 4 - Math.round(9 * ((u - 8) / 20)),
+    chordAt: (u) => Math.max(4, Math.round(11 * (1 - ((u - 8) / 20) * 0.5))),
+    camber: 2,
+    minY: 11,
+    maxY: 25,
+    minZ: -18,
+    maxZ: 8,
+    sparMat: winterWhite,
+    cuffMat: winterWhite,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (foldIdx >= 2 && (dz === 1 || dz >= chord - 1)) return snowShade(wx, wy, wz);
+      return ((Math.abs(wx) + dz) % 6 === 0) ? snowShade(wx, wy, wz) : winterWhite(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 9, 20, 1], [-18, 18, 12, 25, -12, 8], (wg) => {
-      wg.ellipsoid(s * 9, 20, 1, 2.4, 2.6, 2.6, winterWhite);
-      wg.vane([s * 9, 22, 4], [s * 15, 16, -4], [s * 9, 14, -9], winterWhite, snowShade, 1.3);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 15, 16, -4], [-20, 20, 10, 21, -18, 0], (wg) => {
-      wg.ellipsoid(s * 15, 16, -4, 1.9, 1.9, 2.1, snowShade);
-      wg.vane([s * 15, 17, -3], [s * 16, 12, -15], [s * 10, 13, -13], snowShade, winterWhite, 1.15);
-    });
+    buildFourFoldWorldWing(wBone, s, side, ptarmiganWingCfg);
 
-    // Heavily feathered snowshoe ptarmigan legs & toes
-    wBone(`leg_${side}_upper`, 'torso', [s * 4, 10, 0], [-9, 9, 4, 13, -4, 5], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 4, 10, 0], [-9, 9, 4, 13, -4, 5], (wg) => {
       wg.sweep([[s * 4, 10, 0, 2.6, 2.8, 2.6], [s * 4.5, 5, 0.5, 2.4, 2.4, 2.4]], winterWhite);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4.5, 5, 0.5], [-10, 10, 0, 8, -4, 8], (wg) => {
-      wg.sweep([[s * 4.5, 5, 0.5, 2.3, 2.2, 2.3], [s * 4.5, 1.5, 1.5, 2.8, 1.6, 3.4]], snowShade);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 4.5, 5, 0.5], [-10, 10, 0, 8, -4, 9], (wg) => {
+      const lx = Math.round(s * 4.5);
+      wg.sweep([[s * 4.5, 5, 0.5, 2.3, 2.2, 2.3], [s * 4.5, 1.6, 1.5, 2.8, 1.5, 3.4]], snowShade);
+      wg.box(lx - 2, 0, -1, lx + 2, 1, 5, snowShade);
+      for (const tx of [-2, 0, 2]) {
+        wg.box(lx + tx, 0, 5, lx + tx, 1, 6, jetRectrix);
+      }
     });
   }
 
-  // White upper coverts over contrasting jet-black outer ptarmigan tail (`tail_0 -> tail_1`)
   wBone('tail_0', 'torso', [0, 16, -12], [-8, 8, 12, 20, -21, -9], (wg) => {
     wg.sweep([[0, 16, -12, 4.6, 2.4, 2.8], [0, 15, -18, 5.4, 2.0, 2.8]], (x, y, z) =>
       Math.abs(x) > 2.5 ? jetRectrix(x, y, z) : winterWhite(x, y, z)
@@ -1260,7 +1640,7 @@ function buildSnowfieldPtarmigan(id, ctx) {
  * white fleshy bill cere, ruby-orange eyes & coral-red feet!
  * ========================================================================== */
 
-function buildCliffGreyRockdove(id, ctx) {
+function buildCliffGreyRockdove(id, ctx = {}) {
   const slateDove = paint('feather', 0x64748b);
   const paleWing = paint('feather', 0x94a3b8);
   const wingBlackBar = paint('feather', 0x0f172a);
@@ -1268,19 +1648,25 @@ function buildCliffGreyRockdove(id, ctx) {
   const purpleSheen = paint('glaze', 0x9333ea);
   const whiteRump = paint('feather', 0xf8fafc);
   const coralFoot = paint('scale', 0xe11d48);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_cliff_grey_rockdove;
 
   const doveTorso = (x, y, z) => {
     if (z < -6 && y > 18) return whiteRump(x, y, z);
     return slateDove(x, y, z);
   };
 
-  const { wBone, complete } = createWorldRig(id, 0.0085, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.0085, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 18, 0], [-12, 12, 8, 28, -14, 13], (wg) => {
     wg.ellipsoid(0, 18, 0, 8.8, 8.6, 11.4, doveTorso);
   });
 
-  // Iridescent emerald-and-amethyst rock-dove neck sheen (`neck_0`)
   wBone('neck_0', 'torso', [0, 25, 7], [-8, 8, 20, 33, 2, 13], (wg) => {
     wg.sweep(
       [[0, 25, 7, 6.0, 5.0, 5.2], [0, 30.5, 9.5, 5.0, 4.6, 4.8]],
@@ -1288,41 +1674,56 @@ function buildCliffGreyRockdove(id, ctx) {
     );
   });
 
-  wBone('head', 'neck_0', [0, 30.5, 9.5], [-8, 8, 28, 41, 5, 20], (wg) => {
+  wBone('head', 'neck_0', [0, 30.5, 9.5], [-8, 8, 28, 41, 5, 22], (wg) => {
     wg.ellipsoid(0, 34, 11, 5.2, 5.0, 5.6, slateDove);
-    wg.ellipsoid(0, 33.8, 16.2, 1.8, 1.4, 1.5, whiteRump); // white fleshy cere at bill base
+    wg.ellipsoid(0, 34.4, 16.2, 1.8, 1.4, 1.5, whiteRump);
+    wg.sweep([[0, 33.8, 16, 1.8, 1.3, 1.8], [0, 33.2, 20.2, 1.0, 1.0, 1.5]], wingBlackBar);
+    wg.box(-1, 33, 16, 1, 33, 19, palateCol);
+    wg.box(-2, 32, 14, 2, 34, 15, throatCol);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 4.1, 34.8, 12.8, 1.4, 1.6, 1.6, 0xea580c, 0xfef08a);
     }
   });
 
-  wBone('jaw', 'head', [0, 33, 15], [-4, 4, 30, 36, 12, 22], (wg) => {
-    wg.sweep([[0, 33.3, 15, 2.0, 1.7, 2.0], [0, 32.4, 20, 1.0, 1.0, 1.6]], wingBlackBar);
+  wBone('jaw', 'head', [0, 32.5, 15], [-4, 4, 29, 36, 12, 22], (wg) => {
+    wg.ellipsoid(0, 32.8, 15, 2.0, 1.6, 1.8, throatCol);
+    wg.sweep([[0, 32.6, 15.2, 1.9, 1.3, 1.9], [0, 32.2, 19.8, 1.0, 1.0, 1.5]], wingBlackBar);
+    wg.box(0, 33, 16, 0, 33, 18, tongueCol);
   });
 
-  // Pale pearl-grey wings crossed by TWO signature charcoal-black bars!
-  const twoBarShader = (x, y, z) =>
-    (z === -3 || z === -4 || z === -8 || z === -9) ? wingBlackBar(x, y, z) : paleWing(x, y, z);
+  const rockdoveWingCfg = {
+    cuts: [7, 12, 17, 22, 27],
+    ridge: (u) => 21 - Math.round(3 * ((u - 7) / 20)),
+    lead: (u) => 4 - Math.round(9 * ((u - 7) / 20)),
+    chordAt: (u) => Math.max(4, Math.round(12 * (1 - ((u - 7) / 20) * 0.56))),
+    camber: 2,
+    minY: 12,
+    maxY: 26,
+    minZ: -17,
+    maxZ: 8,
+    sparMat: paleWing,
+    cuffMat: paleWing,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (foldIdx <= 2 && (dz === 3 || dz === 4 || dz === 7 || dz === 8)) return wingBlackBar(wx, wy, wz);
+      if (foldIdx === 3 || dz >= chord - 1) return wingBlackBar(wx, wy, wz);
+      return paleWing(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 8.5, 20, 1], [-18, 18, 12, 26, -12, 8], (wg) => {
-      wg.ellipsoid(s * 8.5, 20, 1, 2.4, 2.5, 2.6, paleWing);
-      wg.vane([s * 8.5, 23, 4], [s * 15.5, 17, -4], [s * 8.5, 14.5, -10], twoBarShader, twoBarShader, 1.3);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 15.5, 17, -4], [-22, 22, 10, 22, -20, 0], (wg) => {
-      wg.ellipsoid(s * 15.5, 17, -4, 1.9, 1.9, 2.1, paleWing);
-      wg.vane([s * 15.5, 18, -3], [s * 18.5, 13, -17], [s * 11, 13.5, -15], paleWing, wingBlackBar, 1.15);
-    });
+    buildFourFoldWorldWing(wBone, s, side, rockdoveWingCfg);
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 3.8, 10, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 3.8, 10, 1], [-8, 8, 4, 13, -3, 6], (wg) => {
       wg.sweep([[s * 3.8, 10, 1, 2.1, 2.5, 2.1], [s * 4.2, 5, 1.5, 1.7, 1.8, 1.7]], slateDove);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4.2, 5, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
-      wg.sweep([[s * 4.2, 5, 1.5, 1.6, 1.6, 1.6], [s * 4.2, 1.3, 2, 1.6, 1.4, 1.8]], coralFoot);
-      for (const [tx, tz] of [[-1.8, 4.2], [0, 4.8], [1.8, 4.2], [0, -2]]) {
-        wg.line([[s * 4.2, 1.3, 2], [s * 4.2 + tx, 0.8, 2 + tz]], coralFoot, 1.05);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 4.2, 5, 1.5], [-9, 9, 0, 8, -4, 8], (wg) => {
+      const lx = Math.round(s * 4.2);
+      wg.sweep([[s * 4.2, 5, 1.5, 1.6, 1.6, 1.6], [s * 4.2, 1.8, 2, 1.6, 1.3, 1.8]], coralFoot);
+      for (const tx of [-2, 0, 2]) {
+        wg.box(lx + tx, 0, 2, lx + tx, 1, 6, coralFoot);
       }
+      wg.box(lx, 0, 0, lx, 1, 2, coralFoot);
     });
   }
 
@@ -1338,20 +1739,24 @@ function buildCliffGreyRockdove(id, ctx) {
 }
 
 /* ============================================================================
- * 13. `c10_amb_nightwood_longear_bat` (夜林棕长耳蝠 — `avian`, `0.006m`, 15 nodes)
- * Nocturnal brown long-eared bat: velvety chestnut-brown furry torso, pale buff
- * belly, enormous pleated translucent-rose long ears nearly matching body height,
- * and wide outstretched two-stage dark leathery chiropteran wing membranes!
+ * 13. c10_amb_nightwood_longear_bat (夜林棕长耳蝠 - avian, 0.006m, 4-fold wings, D)
  * ========================================================================== */
 
-function buildNightwoodLongearBat(id, ctx) {
+function buildNightwoodLongearBat(id, ctx = {}) {
   const umberFur = paint('fur', 0x5c341d);
   const buffChest = paint('fur', 0xd6b899);
   const darkPatagium = paint('silk', 0x291811);
   const wingRib = paint('scale', 0x45220f);
   const earRose = paint('glaze', 0xe899a2);
+  const palateCol = 0xd66876;
+  const throatCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const spec = W04_PART2_MOTION_SPECS.c10_amb_nightwood_longear_bat;
 
-  const { wBone, complete } = createWorldRig(id, 0.006, 'avian', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.006, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+  });
 
   wBone('torso', 'root', [0, 16, 0], [-10, 10, 8, 24, -10, 10], (wg) => {
     wg.ellipsoid(0, 16, 0, 6.4, 7.2, 6.8, (x, y, z) =>
@@ -1363,13 +1768,16 @@ function buildNightwoodLongearBat(id, ctx) {
     wg.sweep([[0, 22, 2, 5.0, 3.8, 4.8], [0, 25, 3.5, 4.6, 3.6, 4.5]], umberFur);
   });
 
-  // Bat head with towering pleated translucent-rose long ears (`head`, rising to y = 42!)
   wBone('head', 'neck_0', [0, 25, 3.5], [-14, 14, 22, 44, -5, 14], (wg) => {
     wg.ellipsoid(0, 27.5, 4.5, 5.2, 4.8, 5.2, umberFur);
-    wg.ellipsoid(0, 26.8, 9.5, 1.8, 2.0, 1.6, earRose); // bat nose-leaf
+    wg.ellipsoid(0, 27.2, 9.6, 1.8, 2.0, 1.6, earRose);
+    // Recessed rose palate, tiny ivory chiropteran canines & closed throat wall
+    wg.box(-1, 25, 8, 1, 26, 10, palateCol);
+    wg.set(-1, 25, 10, 0xfef9c3);
+    wg.set(1, 25, 10, 0xfef9c3);
+    wg.box(-2, 24, 6, 2, 27, 7, throatCol);
     for (const s of [-1, 1]) {
       sculptEye(wg, s * 3.6, 28, 7.8, 1.4, 1.6, 1.6, 0x09090b, 0xfef08a);
-      // Towering pleated long bat ears!
       wg.sweep(
         [
           [s * 3.5, 30, 4, 2.2, 2.2, 1.8],
@@ -1381,36 +1789,59 @@ function buildNightwoodLongearBat(id, ctx) {
     }
   });
 
-  wBone('jaw', 'head', [0, 26, 7], [-4, 4, 22, 28, 4, 13], (wg) => {
-    wg.sweep([[0, 25.8, 7, 2.4, 1.7, 2.0], [0, 24.8, 10.5, 1.5, 1.3, 1.5]], buffChest);
+  wBone('jaw', 'head', [0, 24.8, 7], [-4, 4, 21, 28, 4, 13], (wg) => {
+    wg.ellipsoid(0, 25.0, 7, 2.2, 1.7, 1.8, throatCol);
+    wg.sweep([[0, 24.6, 7.2, 2.3, 1.5, 2.0], [0, 24.0, 10.6, 1.5, 1.2, 1.5]], buffChest);
+    wg.box(-1, 25, 8, 1, 25, 10, tongueCol);
   });
 
-  // Wide outstretched two-stage dark leathery bat wings with finger struts!
+  const batWingCfg = {
+    cuts: [5, 11, 18, 25, 31],
+    ridge: (u) => 19 + Math.round(5 * Math.sin(((u - 5) / 26) * Math.PI * 0.82)),
+    lead: (u) => 4 - Math.round(4 * Math.pow((u - 5) / 26, 1.3)),
+    chordAt: (u, foldIdx) => Math.max(4, Math.round(11 - ((u - 5) / 26) * 5 - (foldIdx === 3 ? 1 : 0))),
+    camber: 3,
+    minY: 11,
+    maxY: 28,
+    minZ: -12,
+    maxZ: 8,
+    sparMat: wingRib,
+    cuffMat: umberFur,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord, u) {
+      if (dz <= 1 || dz === chord || (foldIdx >= 2 && (u === 18 || u === 24))) return wingRib(wx, wy, wz);
+      return darkPatagium(wx, wy, wz);
+    },
+    extraFn(wg, foldIdx, uStart) {
+      if (foldIdx === 2) {
+        const sx = (uStart === 18 ? 1 : 1) * uStart;
+        void sx;
+      }
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 6, 19, 1], [-22, 22, 10, 27, -9, 9], (wg) => {
-      wg.ellipsoid(s * 6, 19, 1, 2.2, 2.2, 2.4, umberFur);
-      wg.vane([s * 6, 20, 4], [s * 18, 24, 3], [s * 6, 12, -6], darkPatagium, wingRib, 1.15);
-      wg.ellipsoid(s * 17.5, 25, 4.5, 1.3, 1.6, 1.3, buffChest); // thumb hook claw
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 18, 24, 3], [-33, 33, 10, 28, -11, 8], (wg) => {
-      wg.ellipsoid(s * 18, 24, 3, 1.9, 1.9, 2.0, wingRib);
-      wg.vane([s * 18, 24.5, 4], [s * 30, 18, -3], [s * 16, 12, -8], darkPatagium, wingRib, 1.1);
-      wg.line([[s * 18, 24, 3], [s * 26, 14, -5]], wingRib, 1.05);
+    buildFourFoldWorldWing(wBone, s, side, {
+      ...batWingCfg,
+      extraFn(wg, foldIdx, uStart) {
+        if (foldIdx === 2) {
+          wg.ellipsoid(s * uStart, 24.8, 4.5, 1.3, 1.6, 1.3, buffChest);
+        }
+      },
     });
 
-    wBone(`leg_${side}_upper`, 'torso', [s * 3.5, 10, -1], [-8, 8, 4, 13, -5, 4], (wg) => {
+    wBone('leg_' + side + '_upper', 'torso', [s * 3.5, 10, -1], [-8, 8, 4, 13, -5, 4], (wg) => {
       wg.sweep([[s * 3.5, 10, -1, 1.9, 2.4, 1.9], [s * 4.2, 5, -0.5, 1.6, 1.8, 1.6]], umberFur);
     });
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4.2, 5, -0.5], [-9, 9, 0, 8, -5, 6], (wg) => {
-      wg.sweep([[s * 4.2, 5, -0.5, 1.5, 1.5, 1.5], [s * 4.5, 1.3, 0.5, 1.6, 1.3, 1.8]], wingRib);
-      for (const tx of [-1.4, 0, 1.4]) {
-        wg.line([[s * 4.5, 1.2, 0.5], [s * 4.5 + tx, 0.8, 3.8]], buffChest, 1.05);
+    wBone('leg_' + side + '_lower', 'leg_' + side + '_upper', [s * 4.2, 5, -0.5], [-9, 9, 0, 8, -5, 6], (wg) => {
+      const lx = Math.round(s * 4.5);
+      wg.sweep([[s * 4.2, 5, -0.5, 1.5, 1.5, 1.5], [s * 4.5, 1.8, 0.5, 1.5, 1.3, 1.7]], wingRib);
+      for (const tx of [-1, 0, 1]) {
+        wg.box(lx + tx, 0, 1, lx + tx, 1, 4, buffChest);
       }
     });
   }
 
-  // Interfemoral tail patagium (`tail_0 -> tail_1`)
   wBone('tail_0', 'torso', [0, 11, -5], [-6, 6, 7, 15, -13, -2], (wg) => {
     wg.vane([0, 12, -5], [-4.5, 9, -10.5], [4.5, 9, -10.5], darkPatagium, wingRib, 1.15);
   });
@@ -1760,12 +2191,16 @@ export const PART2_WILDLIFE_SPECS = Object.freeze({
   c10_amb_eave_house_swallows: {
     vs: 0.0062,
     build: buildEaveHouseSwallow,
-    span: [49, 30, 55],
+    span: [59, 30, 55],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_eave_house_swallows.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_eave_house_swallows.availableActions,
   },
   c10_amb_ridge_tree_sparrows: {
     vs: 0.006,
     build: buildRidgeTreeSparrow,
-    span: [35, 38, 39],
+    span: [49, 38, 39],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_ridge_tree_sparrows.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_ridge_tree_sparrows.availableActions,
   },
   c10_amb_beach_sand_crabs: {
     vs: 0.006,
@@ -1775,7 +2210,9 @@ export const PART2_WILDLIFE_SPECS = Object.freeze({
   c10_amb_riverbend_white_goose: {
     vs: 0.012,
     build: buildRiverbendWhiteGoose,
-    span: [37, 61, 54],
+    span: [67, 61, 54],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_riverbend_white_goose.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_riverbend_white_goose.availableActions,
   },
   c10_amb_nightwood_fireflies: {
     vs: 0.0058,
@@ -1795,7 +2232,9 @@ export const PART2_WILDLIFE_SPECS = Object.freeze({
   c10_amb_tundra_snowy_owl: {
     vs: 0.011,
     build: buildTundraSnowyOwl,
-    span: [45, 48, 38],
+    span: [69, 48, 38],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_tundra_snowy_owl.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_tundra_snowy_owl.availableActions,
   },
   c10_amb_dune_fennec_fox: {
     vs: 0.0085,
@@ -1810,7 +2249,9 @@ export const PART2_WILDLIFE_SPECS = Object.freeze({
   c10_amb_snowfield_ptarmigan: {
     vs: 0.009,
     build: buildSnowfieldPtarmigan,
-    span: [35, 38, 48],
+    span: [59, 38, 48],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_snowfield_ptarmigan.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_snowfield_ptarmigan.availableActions,
   },
   c10_amb_brook_little_beaver: {
     vs: 0.0105,
@@ -1820,17 +2261,23 @@ export const PART2_WILDLIFE_SPECS = Object.freeze({
   c10_amb_cliff_grey_rockdove: {
     vs: 0.0085,
     build: buildCliffGreyRockdove,
-    span: [39, 40, 48],
+    span: [57, 40, 48],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_cliff_grey_rockdove.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_cliff_grey_rockdove.availableActions,
   },
   c10_amb_gobi_longleg_jerboa: {
     vs: 0.0062,
     build: buildGobiLonglegJerboa,
-    span: [21, 46, 57],
+    span: [21, 42, 57],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_gobi_longleg_jerboa.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_gobi_longleg_jerboa.availableActions,
   },
   c10_amb_nightwood_longear_bat: {
     vs: 0.006,
     build: buildNightwoodLongearBat,
-    span: [63, 44, 28],
+    span: [65, 44, 29],
+    motionProfile: W04_PART2_MOTION_SPECS.c10_amb_nightwood_longear_bat.motionProfile,
+    availableActions: W04_PART2_MOTION_SPECS.c10_amb_nightwood_longear_bat.availableActions,
   },
 });
 
@@ -1840,7 +2287,10 @@ export function upgradePart2AmbientWildlifeEntry(entry) {
   }
   const cfg = PART2_WILDLIFE_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.motionProfile) overrides.motionProfile = cfg.motionProfile;
+  if (cfg.availableActions) overrides.availableActions = cfg.availableActions;
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }
 
 export const PART2_WILDLIFE_UPGRADED_IDS = Object.freeze(Object.keys(PART2_WILDLIFE_SPECS));

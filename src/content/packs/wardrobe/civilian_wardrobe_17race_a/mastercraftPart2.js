@@ -957,87 +957,95 @@ function buildDwfMasonDustproofCoat(id, ctx) {
 // 26. 山国羊毛寒氅 (c11_wda_dwf_highland_wool_cloak)
 function buildDwfHighlandWoolCloak(id, ctx) {
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0x5c382c, 0xd8cfc0);
-  const g = grid(66, 114, 44, 0.0080);
-  const cx = 33;
-  const cz = 22;
+  const g = grid(54, 96, 36, 0.0095);
+  const cx = 27;
+  const cz = 18;
 
   const hwRaw = paint('fur', priHex);
-  const heatherWool = (x, y, z) => hwRaw(x, y >> 1, z);
-  const stripeDark = paint('silk', shadeColorHex(priHex, 0.72));
+  const heatherWool = (x, y, z) => hwRaw(x >> 2, y >> 2, z >> 2);
+  const sdRaw = paint('silk', shadeColorHex(priHex, 0.72));
+  const stripeDark = (x, y, z) => sdRaw(x >> 2, y >> 2, z >> 2);
+  const liningRaw = paint('plaster', shadeColorHex(priHex, 0.60));
+  const woolLining = (x, y, z) => liningRaw(x >> 2, y >> 2, z >> 2);
   const rfRaw = paint('fur', secHex);
-  const ramFleece = (x, y, z) => rfRaw(x, y >> 1, z);
+  const ramFleece = (x, y, z) => rfRaw(x >> 2, y >> 2, z >> 2);
   const bronze = paint('metal', 0xc98c42);
 
-  stampTripodStand(g, cx, cz, { topY: 110, legSpread: 14, woodHex: 0x472d1c, metalHex: 0xc98c42, fourFoot: true });
+  stampTripodStand(g, cx, cz, { topY: 92, legSpread: 11, woodHex: 0x472d1c, metalHex: 0xc98c42, fourFoot: true });
 
   stampTailoredTorso(g, cx, cz, {
-    yHip: 68,
-    yWaist: 77,
-    yChest: 86,
-    yShoulder: 94,
-    rxHip: 12.0,
-    rzHip: 7.8,
-    rxWaist: 12.8,
-    rzWaist: 8.2,
-    rxChest: 15.0,
-    rzChest: 9.0,
-    rxShoulder: 17.0,
-    rzShoulder: 8.8,
+    yHip: 58,
+    yWaist: 65,
+    yChest: 72,
+    yShoulder: 79,
+    rxHip: 9.8,
+    rzHip: 6.4,
+    rxWaist: 10.4,
+    rzWaist: 6.8,
+    rxChest: 12.0,
+    rzChest: 7.2,
+    rxShoulder: 13.8,
+    rzShoulder: 7.0,
+    wall: 2.0,
     colorFn: stripeDark,
   });
+  // Open wearable front throat & cloak lining cavity before drapes
+  g.clearBox(cx - 2, 72, cz + 4, cx + 2, 80, cz + 9);
 
-  // 高岭重磅条纹盘羊呢御寒长氅（drape，y = 22..84）
+  // 高岭重磅条纹盘羊呢御寒长氅（正面敞口露出内衬空腔，y = 19..65）
   stampCircularPleatedSkirt(g, {
     cx,
     cz,
-    yTop: 84,
-    yBottom: 22,
-    angSteps: 50,
-    vSteps: 44,
-    rxTop: 15.2,
-    rzTop: 9.0,
-    rxHem: 22.2,
-    rzHem: 13.8,
-    folds: 9,
-    pleatAmp: 1.6,
-    angStartDeg: 106,
-    angEndDeg: 434,
-    colorFn: (x, y, z) => {
-      if (y <= 19 || (y >= 24 && y <= 26)) return ramFleece(x, y, z);
-      if (y >= 20 && y <= 23) return stripeDark(x, y, z);
+    yTop: 65,
+    yBottom: 19,
+    angSteps: 36,
+    vSteps: 30,
+    rxTop: 12.6,
+    rzTop: 7.4,
+    rxHem: 18.0,
+    rzHem: 11.2,
+    folds: 6,
+    pleatAmp: 0.75,
+    angStartDeg: 108,
+    angEndDeg: 432,
+    colorFn: (x, y, z, ang) => {
+      const deg = ((ang * 180) / Math.PI + 360) % 360;
+      const frontEdge = Math.abs(deg - 108) <= 6 || Math.abs(deg - 72) <= 6;
+      if (y <= 21 || frontEdge) return ramFleece(x, y, z);
+      if (y >= 22 && y <= 24) return woolLining(x, y, z);
       return ((y >> 3) & 1) === 0 ? heatherWool(x, y, z) : stripeDark(x, y, z);
     },
   });
 
-  // 肩部蓬松盘羊卷毛覆肩短披领（drape，y = 72..95）与厚实卷毛护颈圈
+  // 肩部蓬松盘羊卷毛覆肩短披领（y = 63..80）与厚实卷毛护颈圈
   stampCircularPleatedSkirt(g, {
     cx,
     cz,
-    yTop: 95,
-    yBottom: 72,
-    angSteps: 48,
-    vSteps: 20,
-    rxTop: 14.6,
-    rzTop: 8.6,
-    rxHem: 20.4,
-    rzHem: 12.6,
-    folds: 10,
-    pleatAmp: 1.1,
-    angStartDeg: 104,
-    angEndDeg: 436,
+    yTop: 80,
+    yBottom: 63,
+    angSteps: 34,
+    vSteps: 13,
+    rxTop: 12.0,
+    rzTop: 7.0,
+    rxHem: 16.4,
+    rzHem: 10.2,
+    folds: 7,
+    pleatAmp: 0.6,
+    angStartDeg: 106,
+    angEndDeg: 434,
     hemScallop: 2,
     colorFn: ramFleece,
   });
-  for (let deg = 20; deg <= 340; deg += 8) {
+  for (let deg = 20; deg <= 340; deg += 10) {
     if (deg > 72 && deg < 108) continue;
     const rad = (deg * Math.PI) / 180;
     g.ellipsoid(
-      Math.round(cx + Math.cos(rad) * 8.5),
-      96,
-      Math.round(cz + Math.sin(rad) * 7.0),
-      2.6,
-      2.8,
-      2.6,
+      Math.round(cx + Math.cos(rad) * 7.0),
+      81,
+      Math.round(cz + Math.sin(rad) * 5.6),
+      2.1,
+      2.2,
+      2.1,
       ramFleece,
       MAT_MATTE
     );
@@ -1045,9 +1053,9 @@ function buildDwfHighlandWoolCloak(id, ctx) {
 
   // 双枚锤纹矮人山徽青铜圆盘胸针与连接铜链
   for (const s of [-1, 1]) {
-    g.ellipsoid(cx + s * 7, 90, cz + 9, 2.8, 2.8, 1.5, bronze, MAT_METAL);
+    g.ellipsoid(cx + s * 6, 76, cz + 7, 2.2, 2.2, 1.3, bronze, MAT_METAL);
   }
-  strand(g, [[cx - 7, 90, cz + 10], [cx, 85, cz + 11], [cx + 7, 90, cz + 10]], bronze, 1.0, MAT_METAL);
+  strand(g, [[cx - 6, 76, cz + 8], [cx, 72, cz + 9], [cx + 6, 76, cz + 8]], bronze, 0.8, MAT_METAL);
 
   return finalizeGarmentPart2(id, g, ctx);
 }
@@ -1441,90 +1449,98 @@ function buildHorcFurJerkinVest(id, ctx) {
 // 32. 边塞狼皮猎氅 (c11_wda_horc_frontier_wolfpelt_cape)
 function buildHorcFrontierWolfpeltCape(id, ctx) {
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0x52575e, 0xc4c7cc);
-  const g = grid(68, 114, 44, 0.0080);
-  const cx = 34;
-  const cz = 22;
+  const g = grid(56, 96, 36, 0.0095);
+  const cx = 28;
+  const cz = 18;
 
   const wpRaw = paint('fur', priHex);
-  const wolfPelt = (x, y, z) => wpRaw(x, y >> 1, z);
+  const wolfPelt = (x, y, z) => wpRaw(x >> 2, y >> 2, z >> 2);
   const sdRaw = paint('fur', shadeColorHex(priHex, 0.68));
-  const spineDark = (x, y, z) => sdRaw(x, y >> 1, z);
+  const spineDark = (x, y, z) => sdRaw(x >> 2, y >> 2, z >> 2);
+  const hideRaw = paint('timber', shadeColorHex(priHex, 0.58));
+  const curedHideLining = (x, y, z) => hideRaw(x >> 2, y >> 2, z >> 2);
   const smRaw = paint('fur', secHex);
-  const silverMane = (x, y, z) => smRaw(x, y >> 1, z);
+  const silverMane = (x, y, z) => smRaw(x >> 2, y >> 2, z >> 2);
   const boneFang = paint('plaster', 0xf0e8d5);
   const blackIron = paint('metal', 0x363c45);
 
-  stampTripodStand(g, cx, cz, { topY: 110, legSpread: 14, woodHex: 0x3d291a, metalHex: 0x363c45, fourFoot: true });
+  stampTripodStand(g, cx, cz, { topY: 92, legSpread: 11, woodHex: 0x3d291a, metalHex: 0x363c45, fourFoot: true });
 
   stampTailoredTorso(g, cx, cz, {
-    yHip: 68,
-    yWaist: 77,
-    yChest: 86,
-    yShoulder: 94,
-    rxHip: 12.4,
-    rzHip: 8.0,
-    rxWaist: 13.2,
-    rzWaist: 8.4,
-    rxChest: 15.8,
-    rzChest: 9.2,
-    rxShoulder: 18.2,
-    rzShoulder: 9.0,
+    yHip: 58,
+    yWaist: 65,
+    yChest: 72,
+    yShoulder: 79,
+    rxHip: 10.0,
+    rzHip: 6.4,
+    rxWaist: 10.8,
+    rzWaist: 6.8,
+    rxChest: 12.8,
+    rzChest: 7.4,
+    rxShoulder: 14.6,
+    rzShoulder: 7.2,
+    wall: 2.0,
     colorFn: spineDark,
   });
+  // Open wearable front throat & cured-hide lining cavity before drapes
+  g.clearBox(cx - 2, 72, cz + 4, cx + 2, 80, cz + 9);
 
-  // 整张灰狼厚皮硝制边塞长氅（背脊深色狼毫纹 + 野性锯齿毛尾下摆，drape，y = 23..84）
+  // 整张灰狼厚皮硝制边塞长氅（背脊深色狼毫纹 + 野性锯齿毛尾下摆，正面敞口保留内衬空腔）
   stampCircularPleatedSkirt(g, {
     cx,
     cz,
-    yTop: 84,
-    yBottom: 23,
-    angSteps: 50,
-    vSteps: 44,
-    rxTop: 15.6,
-    rzTop: 9.2,
-    rxHem: 22.8,
-    rzHem: 14.0,
-    folds: 10,
-    pleatAmp: 1.7,
+    yTop: 65,
+    yBottom: 19,
+    angSteps: 36,
+    vSteps: 30,
+    rxTop: 12.8,
+    rzTop: 7.4,
+    rxHem: 18.6,
+    rzHem: 11.4,
+    folds: 7,
+    pleatAmp: 0.8,
     angStartDeg: 108,
     angEndDeg: 432,
-    hemScallop: 4,
-    colorFn: (x, y, z) => {
+    hemScallop: 3,
+    colorFn: (x, y, z, ang) => {
+      const deg = ((ang * 180) / Math.PI + 360) % 360;
+      const frontEdge = Math.abs(deg - 108) <= 6 || Math.abs(deg - 72) <= 6;
       if (Math.abs(x - cx) <= 3 && z < cz) return spineDark(x, y, z);
-      if (y <= 22) return silverMane(x, y, z);
+      if (y <= 21 || frontEdge) return silverMane(x, y, z);
+      if (y === 22) return curedHideLining(x, y, z);
       return wolfPelt(x, y, z);
     },
   });
 
-  // 双肩堆叠浓密银灰防风狼鬃披领（drape，y = 70..96）与高耸兽毛护颈
+  // 双肩堆叠浓密银灰防风狼鬃披领（y = 62..81）与高耸兽毛护颈
   stampCircularPleatedSkirt(g, {
     cx,
     cz,
-    yTop: 96,
-    yBottom: 70,
-    angSteps: 50,
-    vSteps: 22,
-    rxTop: 15.2,
-    rzTop: 8.8,
-    rxHem: 21.8,
-    rzHem: 13.0,
-    folds: 12,
-    pleatAmp: 1.3,
-    angStartDeg: 105,
-    angEndDeg: 435,
-    hemScallop: 3,
-    colorFn: (x, y, z) => (y >= 90 ? silverMane(x, y, z) : wolfPelt(x, y, z)),
+    yTop: 81,
+    yBottom: 62,
+    angSteps: 36,
+    vSteps: 14,
+    rxTop: 12.4,
+    rzTop: 7.2,
+    rxHem: 17.2,
+    rzHem: 10.6,
+    folds: 7,
+    pleatAmp: 0.65,
+    angStartDeg: 106,
+    angEndDeg: 434,
+    hemScallop: 2,
+    colorFn: (x, y, z) => (y >= 75 ? silverMane(x, y, z) : wolfPelt(x, y, z)),
   });
-  for (let deg = 18; deg <= 342; deg += 7) {
+  for (let deg = 18; deg <= 342; deg += 10) {
     if (deg > 72 && deg < 108) continue;
     const rad = (deg * Math.PI) / 180;
     g.ellipsoid(
-      Math.round(cx + Math.cos(rad) * 9.0),
-      97,
-      Math.round(cz + Math.sin(rad) * 7.2),
-      2.8,
-      3.0,
-      2.8,
+      Math.round(cx + Math.cos(rad) * 7.2),
+      82,
+      Math.round(cz + Math.sin(rad) * 5.8),
+      2.2,
+      2.3,
+      2.2,
       silverMane,
       MAT_MATTE
     );
@@ -1532,10 +1548,10 @@ function buildHorcFrontierWolfpeltCape(id, ctx) {
 
   // 黑铁锁链与双枚弯钩狼牙胸扣
   for (const s of [-1, 1]) {
-    g.ellipsoid(cx + s * 8, 91, cz + 9, 2.2, 2.2, 1.6, blackIron, MAT_METAL);
-    strand(g, [[cx + s * 8, 91, cz + 10], [cx + s * 5, 86, cz + 11]], boneFang, 1.1, MAT_MATTE);
+    g.ellipsoid(cx + s * 6, 76, cz + 7, 1.9, 1.9, 1.4, blackIron, MAT_METAL);
+    strand(g, [[cx + s * 6, 76, cz + 8], [cx + s * 4, 72, cz + 9]], boneFang, 0.9, MAT_MATTE);
   }
-  strand(g, [[cx - 8, 90, cz + 10], [cx, 85, cz + 11], [cx + 8, 90, cz + 10]], blackIron, 1.0, MAT_METAL);
+  strand(g, [[cx - 6, 75, cz + 8], [cx, 71, cz + 9], [cx + 6, 75, cz + 8]], blackIron, 0.8, MAT_METAL);
 
   return finalizeGarmentPart2(id, g, ctx);
 }
@@ -1877,8 +1893,8 @@ export const PART2_CIVILIAN_WARDROBE_A_SPECS = Object.freeze({
   },
   c11_wda_dwf_highland_wool_cloak: {
     build: buildDwfHighlandWoolCloak,
-    vs: 0.0080,
-    span: [47, 111, 28],
+    vs: 0.0095,
+    span: [37, 93, 24],
   },
   c11_wda_gnm_cogwork_tool_tunic: {
     build: buildGnmCogworkToolTunic,
@@ -1907,8 +1923,8 @@ export const PART2_CIVILIAN_WARDROBE_A_SPECS = Object.freeze({
   },
   c11_wda_horc_frontier_wolfpelt_cape: {
     build: buildHorcFrontierWolfpeltCape,
-    vs: 0.0080,
-    span: [49, 111, 30],
+    vs: 0.0095,
+    span: [39, 93, 24],
   },
   c11_wda_horc_lumberjack_flannel: {
     build: buildHorcLumberjackFlannel,

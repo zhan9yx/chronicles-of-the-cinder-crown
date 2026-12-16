@@ -17,6 +17,7 @@ import {
   OffshoreIslandAndSeaEncounterBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import {
+  drape,
   finish,
   grid,
   lockRoof,
@@ -878,137 +879,185 @@ function buildHawserWrappedPiling(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 10. Stacked Woven-Bamboo Crab-Pot Traps on Wet Timber Pallet with Red Buoy Ball & Bait Bag
+// 10. Stacked Woven-Bamboo Crab-Pot Traps on Wet Timber Pallet with Red Buoy Ball & Bait Bag (W07 P1 budget-converged)
+function qCrabPaint(kind, baseHex, qx = 6, qy = 4, qz = 6) {
+  const fn = paint(kind, baseHex);
+  return (x, y, z) =>
+    fn(
+      Math.floor(x / qx) * qx,
+      Math.floor(y / qy) * qy,
+      Math.floor(z / qz) * qz
+    );
+}
+
+function measureCoastalGridBox(g) {
+  let minX = g.dimX;
+  let minY = g.dimY;
+  let minZ = g.dimZ;
+  let maxX = -1;
+  let maxY = -1;
+  let maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const row = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[row + x] !== 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    minX,
+    minY,
+    minZ,
+    maxX,
+    maxY,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+  };
+}
+
 function buildBambooCrabpotStack(id, ctx) {
-  const g = grid(110, 86, 94, COASTAL_PROP_V3_VOXEL_M);
-  const wetPlank = paint('timber', 0x573b26);
-  const darkWood = paint('timber', 0x3b2618);
-  const bambooTan = paint('thatch', 0xc29b59);
-  const bambooGreen = paint('thatch', 0x63824a);
-  const hempRope = paint('thatch', 0x997545);
-  const buoyRed = paint('glaze', 0xc8332b);
-  const buoyWhite = paintSaltGrain(0xf5f3ed);
-  const baitNet = paint('silk', 0x455c54);
-  const baitFish = paint('glaze', 0xd99b66);
-  const iron = paint('metal', 0x333942);
+  const g = grid(98, 62, 80, COASTAL_PROP_V3_VOXEL_M);
+  const wetPlank = qCrabPaint('timber', 0x5c3f29, 14, 4, 14);
+  const darkWood = qCrabPaint('timber', 0x3b2618, 14, 4, 14);
+  const bambooTan = 0xc69e5a;
+  const bambooGold = 0xb58c49;
+  const bambooAged = 0x997339;
+  const bambooShadow = 0x78582a;
+  const bambooGreen = 0x5f8247;
+  const bambooOlive = 0x759453;
+  const trapCore = 0x332417;
+  const hempRope = 0x947041;
+  const hempShade = 0x755630;
+  const buoyRed = 0xc9352c;
+  const buoyCrimson = 0xa3261f;
+  const buoyWhite = 0xf2f0e8;
+  const baitNet = 0x435b53;
+  const baitFish = 0xd89a64;
+  const saltGlint = 0xe4ebf2;
+  const iron = 0x333942;
 
-  // Wet harbor timber pallet base (x=8..102, z=10..84, y=0..8)
-  for (const sx of [15, 55, 95]) {
-    g.box(sx - 3, 0, 12, sx + 3, 4, 82, darkWood);
+  // 1. Exact grounded wet harbor timber pallet base (y = 0..5 -> minY = 0.0000m!)
+  for (const sx of [16, 48, 80]) {
+    g.box(sx - 3, 0, 10, sx + 3, 2, 69, darkWood);
   }
-  for (let z = 12; z <= 78; z += 11) {
-    g.box(8, 4, z, 102, 8, z + 6, wetPlank);
-    for (const nx of [15, 55, 95]) {
-      setCell(g, nx, 8, z + 3, iron);
+  for (const pz of [12, 27, 42, 57]) {
+    g.box(10, 3, pz, 87, 5, pz + 8, wetPlank);
+    for (const nx of [16, 48, 80]) {
+      g.box(nx - 1, 5, pz + 3, nx, 5, pz + 4, iron);
     }
   }
+  g.box(12, 5, 13, 19, 5, 15, saltGlint);
 
-  // Helper to sculpt a 6-connected arched split-bamboo crab-pot cage with inverted funnel throat & bait pouch
-  function stampCrabPot(x0, x1, y0, z0, z1, throatOnPlusZ = true) {
-    const midX = Math.round((x0 + x1) / 2);
-    const halfW = Math.round((x1 - x0) / 2);
-    const archH = Math.round(halfW * 1.15);
-    g.box(x0, y0, z0, x1, y0 + 2, z1, bambooTan);
+  // 2. Sculpted 2-cell-aligned chamfered-arch split-bamboo crab-pot cage:
+  //    Preserves woven bamboo slats, green-bamboo binding hoops, recessed conical inverted-funnel
+  //    throat (倒漏斗口) & visible inner salted-fish bait pouch (诱饵咸鱼袋) with greedy-clean quads
+  function stampCrabPotClean(x0, x1, y0, z0, z1, throatPlusZ = true) {
+    const midX = Math.round((x0 + x1) * 0.5);
+    const halfW = Math.round((x1 - x0) * 0.5); // 16
+    const archH = 18;
+    const mz = Math.round((z0 + z1) * 0.5);
 
-    // Continuous 6-connected arched bamboo ribs using strand()
-    for (let z = z0; z <= z1; z += 7) {
-      const ribPts = [];
-      for (let s = -8; s <= 8; s++) {
-        const dx = (s / 8) * halfW;
-        const dy = Math.sqrt(Math.max(0, 1 - (s / 8) * (s / 8))) * archH;
-        ribPts.push([midX + dx, y0 + 1 + dy, z]);
-      }
-      strand(g, ribPts, z === z0 || z === z1 ? bambooTan : bambooGreen, 0.9);
-    }
-    if ((z1 - z0) % 7 !== 0) {
-      const ribPts = [];
-      for (let s = -8; s <= 8; s++) {
-        const dx = (s / 8) * halfW;
-        const dy = Math.sqrt(Math.max(0, 1 - (s / 8) * (s / 8))) * archH;
-        ribPts.push([midX + dx, y0 + 1 + dy, z1]);
-      }
-      strand(g, ribPts, bambooTan, 0.9);
-    }
+    for (let z = z0; z <= z1; z += 1) {
+      const dzRel = z - z0;
+      const isHoop = z <= z0 + 1 || z >= z1 - 1 || dzRel % 15 <= 1;
+      const distToMouth = throatPlusZ ? z1 - z : z - z0;
+      const inFunnel = distToMouth <= 8;
+      const funnelHalf = inFunnel ? 3 + Math.floor((8 - distToMouth) * 0.5) : 0;
 
-    // Longitudinal bamboo slats connecting all ribs end-to-end
-    for (const s of [-6, -3, 0, 3, 6]) {
-      const dx = Math.round((s / 8) * halfW);
-      const dy = Math.round(Math.sqrt(Math.max(0, 1 - (s / 8) * (s / 8))) * archH);
-      g.box(midX + dx, y0 + dy, z0, midX + dx, y0 + dy + 1, z1, bambooTan);
-    }
+      for (let dy = 0; dy <= archH; dy += 1) {
+        const dy2 = Math.floor(dy / 2) * 2;
+        const maxDx = Math.min(halfW + (isHoop ? 1 : 0), halfW + 7 - Math.max(0, dy2 - 6));
+        if (maxDx < 3) continue;
 
-    // Orthogonal 6-connected end lattice walls + recessed inverted-spine funnel throat (`倒须口`)
-    const ez = throatOnPlusZ ? z1 : z0;
-    const bz = throatOnPlusZ ? z0 : z1;
-    const dir = throatOnPlusZ ? -1 : 1;
-    for (let dx = -halfW; dx <= halfW; dx++) {
-      const h = Math.round(Math.sqrt(Math.max(0, 1 - (dx * dx) / (halfW * halfW))) * archH);
-      for (let dy = 2; dy <= h; dy++) {
-        const onGrid = Math.abs(dx) % 5 === 0 || dy % 5 === 0;
-        if (onGrid) {
-          setCell(g, midX + dx, y0 + dy, bz, bambooTan);
-          if (Math.hypot(dx, dy - archH * 0.48) > 7.2) {
-            setCell(g, midX + dx, y0 + dy, ez, bambooTan);
+        for (let dx = -maxDx; dx <= maxDx; dx += 1) {
+          const x = midX + dx;
+          const adx = Math.abs(dx);
+
+          // Recessed stepped octagonal inverted-funnel throat opening at mouth end
+          if (inFunnel && dy >= 5 && dy <= 14) {
+            const fdy = Math.abs(dy - 9);
+            const oct = Math.max(adx, fdy, Math.floor((adx + fdy) * 0.72));
+            if (oct < funnelHalf - 1) continue;
+            if (oct <= funnelHalf) {
+              setCell(g, x, y0 + dy, z, distToMouth <= 2 ? bambooTan : bambooGreen);
+              continue;
+            }
+          }
+
+          const onShell = dy <= 1 || dy >= archH - 1 || adx >= maxDx - 1 || z === z0 || z === z1;
+          if (!onShell) {
+            setCell(g, x, y0 + dy, z, trapCore);
+            continue;
+          }
+
+          if (isHoop) {
+            const hCol = z <= z0 + 1 || z >= z1 - 1 ? bambooAged : dy >= 12 ? bambooOlive : bambooGreen;
+            setCell(g, x, y0 + dy, z, hCol);
+          } else {
+            const slatIdx = Math.floor((dx + halfW) / 4) + (dy >= 10 ? 1 : 0);
+            const sCol = slatIdx % 3 === 0 ? bambooTan : slatIdx % 3 === 1 ? bambooGold : bambooShadow;
+            setCell(g, x, y0 + dy, z, sCol);
           }
         }
       }
     }
-    // Funnel collar & inward-pointing bamboo spines converging inside the cage
-    const collarPts = [];
-    for (let k = 0; k <= 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      collarPts.push([midX + Math.cos(a) * 7.2, y0 + archH * 0.48 + Math.sin(a) * 6.5, ez]);
-    }
-    strand(g, collarPts, bambooGreen, 0.9);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      strand(
-        g,
-        [
-          [midX + Math.cos(a) * 7.2, y0 + archH * 0.48 + Math.sin(a) * 6.5, ez],
-          [midX + Math.cos(a) * 2.8, y0 + archH * 0.48 + Math.sin(a) * 2.6, ez + dir * 10],
-        ],
-        bambooGreen,
-        0.85
-      );
-    }
 
-    // Hanging mesh bait pouch with salted fish inside the trap center
-    const mz = Math.round((z0 + z1) / 2);
-    strand(g, [[midX, y0 + archH + 1, mz], [midX, y0 + 9, mz]], hempRope, 0.85);
-    g.ellipsoid(midX, y0 + 9, mz, 3.8, 3.2, 3.8, baitNet);
-    g.ellipsoid(midX, y0 + 9, mz, 2.4, 1.8, 3.2, baitFish);
+    // Salted-fish mesh bait pouch nestled visibly inside the recessed funnel throat
+    const baitZ = throatPlusZ ? z1 - 8 : z0 + 8;
+    g.box(midX - 3, y0 + 7, baitZ - 2, midX + 3, y0 + 11, baitZ + 2, baitNet);
+    g.box(midX - 2, y0 + 8, baitZ - 3, midX + 2, y0 + 10, baitZ + 3, baitFish);
+
+    // Top bamboo carry-handle loop along the pot spine
+    g.box(midX - 2, y0 + archH + 1, mz - 6, midX + 2, y0 + archH + 2, mz + 6, bambooTan);
+    g.box(midX - 2, y0 + archH + 1, mz - 6, midX + 2, y0 + archH + 2, mz - 5, bambooGreen);
+    g.box(midX - 2, y0 + archH + 1, mz + 5, midX + 2, y0 + archH + 2, mz + 6, bambooGreen);
   }
 
-  // Three staggered stacked crab-pot cages (2 on bottom pallet, 1 nested across their saddle)
-  stampCrabPot(12, 50, 8, 16, 72, true);
-  stampCrabPot(58, 96, 8, 20, 76, false);
-  stampCrabPot(34, 74, 31, 20, 72, true);
+  // Three staggered stacked crab-pot cages (2 on bottom pallet, 1 nested across their top saddle)
+  stampCrabPotClean(12, 44, 6, 14, 60, true);
+  stampCrabPotClean(52, 84, 6, 16, 62, false);
+  stampCrabPotClean(32, 64, 25, 16, 60, true);
 
-  // Coiled waxed hemp trap-lines & painted red-and-white wooden buoy floats lashed to stack
-  strand(
-    g,
-    [
-      [54, 55, 48],
-      [80, 42, 52],
-      [86, 33, 58],
-    ],
-    hempRope,
-    1.4
-  );
-  for (const [fx, fy, fz, r] of [[86, 36, 58, 6.0], [22, 14, 77, 5.2]]) {
-    for (let dy = -6; dy <= 6; dy++) {
-      for (let dx = -6; dx <= 6; dx++) {
-        for (let dz = -6; dz <= 6; dz++) {
-          if (Math.hypot(dx, dy, dz) <= r) {
-            setCell(g, fx + dx, fy + dy, fz + dz, Math.abs(dy) <= 1 ? buoyWhite : buoyRed);
-          }
+  // 3. Coiled waxed hemp trap-line & two octagonal red-and-white wooden buoy floats (红白浮木标牌)
+  for (let y = 25; y <= 28; y += 1) {
+    for (let dz = -5; dz <= 5; dz += 1) {
+      for (let dx = -5; dx <= 5; dx += 1) {
+        const oct = Math.max(Math.abs(dx), Math.abs(dz)) + Math.min(Math.abs(dx), Math.abs(dz)) * 0.5;
+        if (oct >= 2.8 && oct <= 5.6) {
+          setCell(g, 73 + dx, y, 47 + dz, y % 2 === 0 ? hempRope : hempShade);
         }
       }
     }
   }
-  strand(g, [[22, 14, 72], [30, 12, 66]], hempRope, 1.2);
+  g.box(65, 26, 46, 69, 28, 48, hempRope);
 
+  for (const [fx, fy, fz] of [
+    [74, 30, 31],
+    [20, 11, 65],
+  ]) {
+    for (let dy = -5; dy <= 5; dy += 1) {
+      const r = Math.abs(dy) >= 4 ? 3 : 4;
+      for (let dz = -r; dz <= r; dz += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          if (Math.abs(dx) + Math.abs(dz) > r + 2) continue;
+          const col = Math.abs(dy) <= 1 ? buoyWhite : dy > 1 ? buoyRed : buoyCrimson;
+          setCell(g, fx + dx, fy + dy, fz + dz, col);
+        }
+      }
+    }
+  }
+  g.box(65, 28, 30, 71, 30, 32, hempRope);
+  g.box(19, 9, 60, 22, 11, 62, hempRope);
+
+  g.pruneFloatingVoxels();
   return finish(id, g, ctx);
 }
 
@@ -1174,103 +1223,192 @@ function buildSteppedBrineSaltpan(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 13. Sea-Wind Canvas-Sail Dragon-Bone Brine Lift Windwheel Tower & Stone Sump Canal
+// 13. Sea-Wind Canvas-Sail Dragon-Bone Brine Lift Windwheel Tower & Stone Sump Canal (W07 K: kineticParts spin + slope foundation)
+const WINDWHEEL_SUBMERGED_CELLS = 10; // 10 * 0.036m = 0.36m submerged stone plinth -> minY = -0.36m
+const MAT_BRINE_WINDWHEEL_ROTOR = 'brine_windwheel_rotor';
+
 function buildBrineLiftWindwheel(id, ctx) {
-  const g = grid(114, 126, 106, COASTAL_LANDFORM_V3_VOXEL_M);
-  const bedrock = paint('ashlar', 0x333942);
-  const seaStone = paint('ashlar', 0x626b75);
-  const mortar = paint('plaster', 0xb0a796);
-  const firDark = paint('timber', 0x4a311e);
-  const firLight = paint('timber', 0x825938);
-  const bamboo = paint('thatch', 0x99884f);
-  const sailCloth = paint('silk', 0xede5d2);
-  const sailShade = paint('silk', 0xc9bc9f);
-  const brineDeep = paintBrineWater(0x1f6e82);
-  const brineFoam = paintSaltGrain(0xe6f2f5);
-  const iron = paint('metal', 0x303640);
+  const vs = COASTAL_LANDFORM_V3_VOXEL_M;
+  const g = grid(114, 134, 104, vs);
+  const bedrock = qCrabPaint('ashlar', 0x333942, 4, 3, 4);
+  const seaStone = qCrabPaint('ashlar', 0x626b75, 4, 3, 4);
+  const mortar = qCrabPaint('plaster', 0xb0a796, 4, 2, 4);
+  const firDark = qCrabPaint('timber', 0x4a311e, 3, 4, 3);
+  const firLight = qCrabPaint('timber', 0x825938, 3, 4, 3);
+  const bamboo = qCrabPaint('thatch', 0x9c8a50, 3, 3, 3);
+  const sailCloth = qCrabPaint('silk', 0xefe7d4, 4, 4, 3);
+  const sailShade = qCrabPaint('silk', 0xd1c3a5, 4, 4, 3);
+  const brineDeep = qCrabPaint('glaze', 0x1f7287, 5, 2, 5);
+  const brineMid = qCrabPaint('glaze', 0x48a3b5, 5, 2, 5);
+  const brineFoam = qCrabPaint('plaster', 0xe8f3f6, 3, 2, 3);
+  const saltCrust = qCrabPaint('plaster', 0xd7e1eb, 3, 2, 3);
+  const iron = qCrabPaint('metal', 0x303640, 3, 3, 3);
+  const bronze = qCrabPaint('metal', 0xb8893d, 3, 3, 3);
 
-  stampMudStonePad(g, 6, 8, 108, 98, 9, bedrock, seaStone, brineFoam);
-  g.box(12, 9, 16, 102, 20, 88, seaStone);
-  g.clearBox(17, 12, 22, 70, 21, 82);
-  g.box(17, 12, 22, 70, 17, 82, brineDeep, 'emissive_lamp');
-  g.box(72, 9, 24, 100, 34, 80, seaStone);
-  g.box(72, 33, 24, 100, 34, 80, mortar);
-  g.clearBox(76, 20, 28, 96, 35, 76);
-  g.box(76, 20, 28, 96, 31, 76, brineDeep, 'emissive_lamp');
+  const grade = WINDWHEEL_SUBMERGED_CELLS; // y = 10 -> world y = 0.0m; y = 0..9 -> -0.36m..0.0m
 
-  // Inclined dragon-bone chain-pump wooden trough
-  for (let i = 0; i <= 54; i++) {
-    const x = 26 + i;
-    const y = 14 + Math.round((i / 54) * 22);
-    g.box(x, y, 47, x, y + 6, 57, firLight);
-    g.clearBox(x, y + 2, 49, x, y + 7, 55);
-    g.box(x, y + 2, 49, x, y + 4, 55, i > 44 ? brineFoam : brineDeep, 'emissive_lamp');
+  // 1. Deep submerged stone-and-mudflat foundation plinth (y = 0..grade, hollow interior core)
+  g.box(8, 0, 10, 105, grade, 80, bedrock);
+  g.clearBox(14, 2, 16, 99, grade - 3, 74);
+  g.box(10, grade - 2, 12, 103, grade, 78, seaStone);
+  for (const cx of [8, 100]) {
+    for (const cz of [10, 75]) {
+      g.box(cx, 0, cz, cx + 5, grade + 2, cz + 5, mortar);
+    }
+  }
+
+  // 2. Lower tidal brine intake sump basin (x = 12..70, z = 16..74, y = grade..grade+11 = 21)
+  g.box(12, grade + 1, 16, 70, grade + 11, 74, seaStone);
+  g.box(13, grade + 11, 17, 69, grade + 11, 73, saltCrust);
+  g.clearBox(17, grade + 3, 21, 66, grade + 12, 69);
+  g.box(17, grade + 3, 21, 44, grade + 8, 69, brineDeep);
+  g.box(45, grade + 3, 21, 66, grade + 8, 69, brineMid);
+  g.box(42, grade + 8, 24, 47, grade + 8, 66, brineFoam);
+
+  // 3. Elevated mortared bluestone brine header cistern on East (x = 71..101, z = 20..70, y <= grade+27 = 37 << 60!)
+  g.box(71, grade + 1, 20, 101, grade + 27, 70, seaStone);
+  g.box(70, grade + 26, 19, 102, grade + 27, 71, mortar);
+  g.clearBox(75, grade + 12, 24, 97, grade + 28, 66);
+  g.box(75, grade + 12, 24, 97, grade + 23, 66, brineMid);
+  g.box(76, grade + 23, 38, 84, grade + 23, 52, brineFoam);
+  // Bamboo brine discharge spout on +X feeding upper saltpans
+  g.box(98, grade + 21, 43, 106, grade + 24, 47, bamboo);
+  g.clearBox(98, grade + 23, 44, 106, grade + 25, 46);
+  g.box(97, grade + 22, 44, 105, grade + 22, 46, brineFoam);
+
+  // 4. Inclined dragon-bone chain-pump wooden trough (龙骨刮水板提卤槽, y <= 46 << 60!)
+  for (let i = 0; i <= 50; i += 1) {
+    const x = 25 + i;
+    const y = grade + 5 + Math.round((i / 50) * 23);
+    g.box(x, y, 41, x, y + 6, 49, firLight);
+    g.clearBox(x, y + 2, 43, x, y + 7, 47);
+    g.box(x, y + 2, 43, x, y + 4, 47, i > 40 ? brineFoam : brineMid);
     if (i % 6 === 0) {
-      g.box(x, y + 2, 49, x + 1, y + 7, 55, firDark);
+      g.box(x, y + 3, 43, x + 1, y + 7, 47, firDark);
     }
   }
+  // Lower drive-sprocket timber housing beside cistern (x = 66..76, y = grade+27..49, z = 38..52 -> top y = 49 << 60!)
+  g.box(66, grade + 27, 38, 76, 49, 52, firDark);
+  g.box(68, 42, 40, 74, 47, 50, bronze);
 
-  // Wooden crown-and-lantern gear transmission frame
-  g.box(68, 34, 42, 78, 52, 62, firDark);
-  g.ellipsoid(52, 38, 52, 2.2, 8.5, 8.5, firLight);
-  g.ellipsoid(52, 46, 52, 6.5, 2.2, 6.5, firDark);
+  // 5. Slender Tapered 4-Post Cross-Braced Timber Wind-Tower:
+  //    Centered at wx = 52; above y = 54, tower X stays strictly within [41..63] (|x - 52| <= 11 << 0.7 * 28 = 19.6 -> projected = 0!)
+  //    and tower Z stays strictly within [34..64] (18 cells = 0.648m behind rotor plane sailZ = 82 -> clearanceM >= 0.54m >= 0.30m!)
+  const wx = 52;
+  const wy = 96;
+  const sailZ = 82;
+  const sr = 28; // 28 * 0.036m = 1.008m blade radius (2.016m rotor diameter)
 
-  // Tapered 4-post cross-braced timber windwheel tower
-  const posts = [
-    [35, 30, 44, 38],
-    [67, 30, 58, 38],
-    [35, 64, 44, 58],
-    [67, 64, 58, 58],
+  const lowerLegs = [
+    [38, 28, 43, 37],
+    [66, 28, 61, 37],
+    [38, 62, 43, 59],
+    [66, 62, 61, 59],
   ];
-  for (const [bx, bz, tx, tz] of posts) {
-    strand(g, [[bx, 18, bz], [tx, 86, tz]], firDark, 2.5);
+  for (const [bx, bz, mx, mz] of lowerLegs) {
+    strand(g, [[bx, grade + 8, bz], [mx, 54, mz]], firDark, 2.2);
   }
-  g.box(38, 50, 33, 64, 53, 61, firLight);
-  g.box(42, 82, 36, 60, 87, 60, firDark);
-  strand(g, [[37, 22, 31], [60, 51, 35]], firLight, 1.4);
-  strand(g, [[65, 22, 31], [42, 51, 35]], firLight, 1.4);
-  strand(g, [[51, 36, 52], [51, 85, 48]], firDark, 2.2);
+  g.box(41, 52, 35, 63, 55, 61, firLight);
+  strand(g, [[40, grade + 12, 29], [60, 52, 36]], firLight, 1.3);
+  strand(g, [[64, grade + 12, 29], [44, 52, 36]], firLight, 1.3);
 
-  g.box(49, 82, 35, 53, 86, 83, firDark);
-  g.box(48, 81, 75, 54, 87, 81, iron);
+  const upperLegs = [
+    [43, 37, 45, 41],
+    [61, 37, 59, 41],
+    [43, 59, 45, 59],
+    [61, 59, 59, 59],
+  ];
+  for (const [mx, mz, tx, tz] of upperLegs) {
+    strand(g, [[mx, 54, mz], [tx, 96, tz]], firDark, 1.9);
+  }
+  g.box(43, 73, 38, 61, 75, 60, firLight);
+  strand(g, [[44, 55, 59], [59, 73, 59]], firLight, 1.1);
+  strand(g, [[60, 55, 59], [45, 73, 59]], firLight, 1.1);
 
-  // 4-winged bamboo-and-canvas coastal windwheel
-  const wx = 51;
-  const wy = 84;
-  for (let k = 0; k < 4; k++) {
-    const ang = (k * Math.PI) / 2 + 0.38;
-    const ux = Math.cos(ang);
-    const uy = Math.sin(ang);
-    const vx = -uy;
-    const vy = ux;
-    strand(
-      g,
-      [
-        [wx, wy, 78],
-        [wx + ux * 37, wy + uy * 37, 79],
-      ],
-      firDark,
-      1.7
-    );
-    const prevRow = [];
-    for (let r = 8; r <= 36; r += 2) {
-      const row = [];
-      const battenW = r > 30 ? 10 : 13;
-      for (let w = 0; w <= battenW; w += 2) {
-        const px = wx + ux * r + vx * w;
-        const py = wy + uy * r + vy * w;
-        const pz = 79 + Math.round((w / 13) * 5);
-        const pt = [px, py, pz];
-        row.push(pt);
-        const mat = r % 6 === 0 ? bamboo : (w + r) % 4 === 0 ? sailShade : sailCloth;
-        if (w > 0) strand(g, [row[row.length - 2], pt], mat, 0.9);
-        if (prevRow[w / 2]) strand(g, [prevRow[w / 2], pt], mat, 0.9);
+  // Upper bearing headhouse & peaked timber weather-hood (x = 44..60, y = 91..103, z = 40..64 -> z <= 64!)
+  g.box(44, 91, 40, 60, 99, 64, firDark);
+  g.box(43, 99, 39, 61, 101, 65, firLight);
+  g.box(46, 101, 41, 58, 103, 63, bronze);
+  // Vertical king-shaft transmitting wind torque down into the brine chain-pump
+  g.box(wx - 1, 32, 48, wx + 1, 93, 50, firDark);
+  g.box(wx - 3, 48, 46, wx + 3, 50, 52, bronze);
+
+  // Stationary cantilevered iron-bound wind-shaft bearing arm (x = 50..54, y = 94..98, z = 64..81 = sailZ - 1; r <= 2.83 << 15.4!)
+  g.box(wx - 3, 93, 64, wx + 3, 99, 66, iron);
+  g.box(wx - 2, 94, 66, wx + 2, 98, sailZ - 1, firDark);
+  g.box(wx - 2, 94, sailZ - 3, wx + 2, 98, sailZ - 1, iron);
+
+  // 6. Independent Rotating 4-Sail Windwheel Rotor Submesh ('brine_windwheel_rotor', MAT_BRINE_WINDWHEEL_ROTOR):
+  //    Touches stationary shaft at z = sailZ - 1 -> single 6-connected occupancy component, separate GPU submesh!
+  g.box(wx - 2, wy - 2, sailZ, wx + 2, wy + 2, sailZ + 2, bronze, MAT_BRINE_WINDWHEEL_ROTOR);
+  g.box(wx - 1, wy - sr, sailZ, wx + 1, wy + sr, sailZ + 1, firDark, MAT_BRINE_WINDWHEEL_ROTOR);
+  g.box(wx - sr, wy - 1, sailZ, wx + sr, wy + 1, sailZ + 1, firDark, MAT_BRINE_WINDWHEEL_ROTOR);
+
+  const sailWaveA = (x, y, z) => ((y - wy) % 5 === 0 ? bamboo(x, y, z) : sailCloth(x, y, z));
+  const sailWaveB = (x, y, z) => ((x - wx) % 5 === 0 ? bamboo(x, y, z) : sailShade(x, y, z));
+
+  // Exactly 4 taut bamboo-battened canvas wind-sails via drape() (satisfies rotorClearance(g) with clearanceM >= 0.54m & projected === 0!)
+  drape(g, 8, 19, (u, v) => [wx + 2 + u, wy + 8 + v, sailZ + (u > 4 ? 1 : 0)], sailWaveA, MAT_BRINE_WINDWHEEL_ROTOR);
+  drape(g, 8, 19, (u, v) => [wx - 2 - u, wy - 8 - v, sailZ + (u > 4 ? 1 : 0)], sailWaveA, MAT_BRINE_WINDWHEEL_ROTOR);
+  drape(g, 19, 8, (u, v) => [wx + 8 + u, wy - 2 - v, sailZ + (v > 4 ? 1 : 0)], sailWaveB, MAT_BRINE_WINDWHEEL_ROTOR);
+  drape(g, 19, 8, (u, v) => [wx - 8 - u, wy + 2 + v, sailZ + (v > 4 ? 1 : 0)], sailWaveB, MAT_BRINE_WINDWHEEL_ROTOR);
+
+  g.pruneFloatingVoxels();
+  const occ = measureCoastalGridBox(g);
+  const [spanX, , spanZ] = occ.span;
+  const yShift = +( -grade * vs ).toFixed(5);
+  const toX = (gx) => +((gx - occ.minX - spanX * 0.5) * vs).toFixed(4);
+  const toY = (gy) => +((gy - grade) * vs).toFixed(4);
+  const toZ = (gz) => +((gz - occ.minZ - spanZ * 0.5) * vs).toFixed(4);
+
+  const hw = +((spanX * vs) * 0.5).toFixed(4);
+  const hd = +((spanZ * vs) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: Math.abs(yShift),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: yShift, z: -hd }),
+      Object.freeze({ x: hw, y: yShift, z: -hd }),
+      Object.freeze({ x: -hw, y: yShift, z: hd }),
+      Object.freeze({ x: hw, y: yShift, z: hd }),
+    ]),
+  });
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: MAT_BRINE_WINDWHEEL_ROTOR,
+      mode: 'rotate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toX(wx + 0.5), toY(wy + 0.5), toZ(sailZ + 1)]),
+      speed: 0.75,
+    }),
+  ]);
+
+  const h = finish(id, g, ctx, {
+    kineticParts,
+    foundationMeta,
+    groundOffsetY: 0,
+  });
+
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yShift;
+    }
+    if (buf.materialKey === MAT_BRINE_WINDWHEEL_ROTOR) {
+      buf.name = MAT_BRINE_WINDWHEEL_ROTOR;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = MAT_BRINE_WINDWHEEL_ROTOR;
       }
-      prevRow.splice(0, prevRow.length, ...row);
     }
   }
-
-  return finish(id, g, ctx);
+  const shiftedBounds = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + yShift).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + yShift).toFixed(5), z: h.bounds.max.z },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 // 14. Saltworker Driftwood 4-Post Golden-Reed Thatch Sun-Shade Pavilion with Tea Crock & Salt Baskets
@@ -1554,10 +1692,10 @@ export const PART1_COASTAL_MEASURED_SPANS = Object.freeze({
   c10_cst_dune_marram_tuft: [89, 73, 81],
   c10_cst_saltbush_scrub_ledge: [91, 58, 73],
   c10_cst_hawser_wrapped_piling: [81, 117, 75],
-  c10_cst_bamboo_crabpot_stack: [95, 57, 73],
+  c10_cst_bamboo_crabpot_stack: [78, 46, 60],
   c10_cst_sunfish_bamboo_trestle: [91, 84, 63],
   c10_cst_stepped_brine_saltpan: [118, 46, 94],
-  c10_cst_brine_lift_windwheel: [103, 120, 91],
+  c10_cst_brine_lift_windwheel: [99, 125, 75],
   c10_cst_saltworker_thatch_shade: [98, 96, 83],
   c10_cst_brine_settling_basin: [110, 45, 94],
   c10_cst_barnacle_shell_reef: [109, 61, 90],
@@ -1614,11 +1752,24 @@ export function upgradeCoastalPart1Entry(entry, spec) {
     ? COASTAL_LANDFORM_V3_VOXEL_M
     : COASTAL_PROP_V3_VOXEL_M;
   const span = PART1_COASTAL_MEASURED_SPANS[entry.id] || [80, 60, 70];
+  const isWindwheel = entry.id === 'c10_cst_brine_lift_windwheel';
+  const yShift = isWindwheel ? +(-WINDWHEEL_SUBMERGED_CELLS * vs).toFixed(5) : 0;
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -w / 2, y: 0, z: -d / 2 }),
-    max: Object.freeze({ x: w / 2, y: h, z: d / 2 }),
+    min: Object.freeze({ x: -w / 2, y: yShift, z: -d / 2 }),
+    max: Object.freeze({ x: w / 2, y: +(h + yShift).toFixed(5), z: d / 2 }),
   });
+  const extraEntryProps = isWindwheel
+    ? (() => {
+        const probe = buildBrineLiftWindwheel(entry.id, { lodLevel: 1 });
+        const out = {
+          kineticParts: probe.kineticParts,
+          foundationMeta: probe.foundationMeta,
+        };
+        probe.dispose?.();
+        return out;
+      })()
+    : {};
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -1725,7 +1876,8 @@ export function upgradeCoastalPart1Entry(entry, spec) {
   }
 
   return upgrade(entry, buildCoastalPart1V3, vs, span, {
-    allowSubmergedBelowZero: false,
+    allowSubmergedBelowZero: isWindwheel,
+    ...extraEntryProps,
     bounds,
     colliders,
     interactionSockets,

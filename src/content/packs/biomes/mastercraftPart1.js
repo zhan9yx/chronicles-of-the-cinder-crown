@@ -189,6 +189,179 @@ function fillHeightfield(g, x0, x1, z0, z1, evalColumn) {
 }
 
 /* ============================================================================
+ * W07-C02 Direct Scanline, Deep Bedrock Root & Calm Geological Helpers
+ * ========================================================================== */
+
+function fillColScan(g, x, y0, y1, z, colFn, mat = 1) {
+  const ay = Math.max(0, y0 | 0);
+  const by = Math.min(g.dimY - 1, y1 | 0);
+  if (ay > by || x < 0 || x >= g.dimX || z < 0 || z >= g.dimZ) return;
+  const isFn = typeof colFn === 'function';
+  for (let y = ay; y <= by; y += 1) {
+    g.set(x, y, z, isFn ? colFn(x, y, z) : colFn, mat);
+  }
+}
+
+function sculptOctSlabScan(g, cx, y0, y1, cz, rx, rz, painter) {
+  const irx = Math.max(1, Math.round(rx));
+  const irz = Math.max(1, Math.round(rz));
+  const cut = Math.round((irx + irz) * 0.74);
+  const icx = Math.round(cx);
+  const icz = Math.round(cz);
+  for (let dz = -irz; dz <= irz; dz += 1) {
+    for (let dx = -irx; dx <= irx; dx += 1) {
+      if (Math.abs(dx) + Math.abs(dz) > cut) continue;
+      fillColScan(g, icx + dx, y0, y1, icz + dz, painter);
+    }
+  }
+}
+
+function sculptHexColumnScan(g, cx, cz, y0, y1, radius, bodyPainter, capPainter = null) {
+  const rCeil = Math.ceil(radius) + 1;
+  const s3 = 0.8660254;
+  for (let dz = -rCeil; dz <= rCeil; dz += 1) {
+    for (let dx = -rCeil; dx <= rCeil; dx += 1) {
+      const ax = Math.abs(dx);
+      const az = Math.abs(dz);
+      const hexDist = Math.max(ax, ax * 0.5 + az * s3);
+      if (hexDist <= radius) {
+        const x = Math.round(cx + dx);
+        const z = Math.round(cz + dz);
+        fillColScan(g, x, y0, y1 - 1, z, bodyPainter);
+        g.set(x, y1, z, (capPainter ?? bodyPainter)(x, y1, z));
+      }
+    }
+  }
+}
+
+function calmBlockShader(hexBase, loMul = 0.89, hiMul = 1.11) {
+  const cLo = shadeColorHex(hexBase, loMul);
+  const cMid = hexBase;
+  const cHi = shadeColorHex(hexBase, hiMul);
+  return (x, y, z) => {
+    const h = (((x >> 4) * 5 + (y >> 3) * 7 + (z >> 4) * 11) & 3);
+    return h === 0 ? cLo : h === 3 ? cHi : cMid;
+  };
+}
+
+function calmStrataShader(hexLayers, bandH = 6, tiltX = 0.08, tiltZ = 0.05) {
+  const bands = hexLayers.map((h) => calmBlockShader(h, 0.90, 1.10));
+  const count = bands.length;
+  return (x, y, z) => {
+    const qx = (x >> 3) * 8;
+    const qz = (z >> 3) * 8;
+    const warp = Math.sin(qx * 0.09 + qz * 0.07) * 1.6;
+    const effY = y + qx * tiltX + qz * tiltZ + warp;
+    const idx = ((Math.floor(effY / bandH) % count) + count) % count;
+    return bands[idx](x, y, z);
+  };
+}
+
+function calmTurfShader(hexA, hexB, hexFlower = null) {
+  const pA = calmBlockShader(hexA, 0.90, 1.10);
+  const pB = calmBlockShader(hexB, 0.90, 1.10);
+  return (x, y, z) => {
+    if (hexFlower && (((x >> 3) * 13 + (z >> 3) * 19 + (y >> 2)) % 17 === 0)) {
+      return hexFlower;
+    }
+    const patch = Math.sin((x >> 3) * 0.85) + Math.cos((z >> 3) * 0.90);
+    return patch > 0 ? pA(x, y, z) : pB(x, y, z);
+  };
+}
+
+function calmWaterShader(deepHex, shallowHex, foamHex) {
+  const pDeep = calmBlockShader(deepHex, 0.93, 1.07);
+  const pShal = calmBlockShader(shallowHex, 0.93, 1.07);
+  return (x, y, z) => {
+    const ripple = Math.sin((x >> 2) * 1.1 + (z >> 2) * 0.8) + Math.cos((z >> 2) * 1.3 - (x >> 2) * 0.6);
+    if (ripple > 1.52) return foamHex;
+    return ripple > 0.1 ? pShal(x, y, z) : pDeep(x, y, z);
+  };
+}
+
+function evalRootFloorY(dxNorm, dzNorm, rootCells, phase = 0.65) {
+  const qdx = Math.round(dxNorm * 16) / 16;
+  const qdz = Math.round(dzNorm * 16) / 16;
+  const r2 = qdx * qdx + qdz * qdz;
+  const ang = Math.atan2(qdz, qdx);
+  const lobe = 0.56 + 0.24 * Math.sin(ang * 3 + phase) + 0.14 * Math.cos(ang * 5 - phase * 0.7);
+  if (r2 <= lobe) return 0;
+  return Math.max(4, Math.floor(rootCells * 0.6));
+}
+
+function finalizeShiftedWonderV3(id, g, ctx, vs, rootCells, cx, cz, extra = {}) {
+  pruneDisconnected(g, cx, rootCells + 2, cz);
+  const yShift = -(rootCells * vs);
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+const AUTUMN_POTHOLE_WATER_FEATURES = Object.freeze([
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([-0.172, 3.55, -1.462]),
+    size: Object.freeze([1.32, 1.32]),
+    tint: 0x268f9c,
+    amplitude: 0.05,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0.0, 2.86, -0.645]),
+    rotation: Object.freeze([-0.24, 0, 0]),
+    size: Object.freeze([0.46, 1.42]),
+    tint: 0x6ce3eb,
+    amplitude: 0.14,
+    phase: 0.3,
+  }),
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0.172, 2.17, 0.086]),
+    size: Object.freeze([1.48, 1.48]),
+    tint: 0x268f9c,
+    amplitude: 0.06,
+    phase: 0.8,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0.043, 1.485, 0.989]),
+    rotation: Object.freeze([-0.24, 0, 0]),
+    size: Object.freeze([0.52, 1.41]),
+    tint: 0x6ce3eb,
+    amplitude: 0.15,
+    phase: 1.4,
+  }),
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([-0.086, 0.80, 1.634]),
+    size: Object.freeze([1.62, 1.62]),
+    tint: 0x228491,
+    amplitude: 0.07,
+    phase: 1.9,
+  }),
+]);
+
+/* ============================================================================
  * Part A: 12 Monumental Nine-Polity Natural Geological Wonders
  * ========================================================================== */
 
@@ -260,33 +433,39 @@ function buildMorningstarChalkEscarpment(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 2. Copperanvil Columnar Basalt Forest & Sulfur Fumarole Vent (`vs = 0.044m`)
+// 2. Copperanvil Columnar Basalt Forest & Sulfur Fumarole Vent (`vs = 0.044m`, W07-C02 deep root minY = -0.44m)
 function buildCopperanvilBasaltFumarole(id, ctx) {
   const vs = 0.044;
-  const g = grid(149, 152, 149, vs);
+  const R = 10; // -0.44m <= -0.35m
+  const g = grid(149, 162, 149, vs);
   const cx = 74;
   const cz = 74;
-  const basaltDark = paint('ashlar', 0x262930);
-  const basaltMid = paint('ashlar', 0x383d46);
-  const basaltCap = paint('ashlar', 0x525863);
-  const sulfurCrust = paint('plaster', 0xe0b422);
-  const sulfurPale = paint('plaster', 0xf2dc6b);
-  const magmaGlow = paint('glaze', 0xff6e1a);
-  const ashScree = paint('ashlar', 0x5b5c52);
+  const basaltDark = calmBlockShader(0x262930, 0.86, 1.12);
+  const basaltMid = calmBlockShader(0x383d46, 0.88, 1.12);
+  const basaltCap = calmBlockShader(0x525863, 0.90, 1.10);
+  const sulfurCrust = calmBlockShader(0xe0b422, 0.90, 1.10);
+  const sulfurPale = calmBlockShader(0xf2dc6b, 0.92, 1.08);
+  const magmaGlow = calmBlockShader(0xff6e1a, 0.92, 1.08);
+  const ashScree = calmBlockShader(0x5b5c52, 0.88, 1.10);
 
-  // Volcanic ash & dark basalt bedrock apron (`y = 0..14`)
+  // Volcanic ash apron + irregular fractured subterranean basalt root spurs (y = 0..R+14)
   fillHeightfield(g, 8, 140, 8, 140, (x, z) => {
+    const dx = (x - cx) / 65;
+    const dz = (z - cz) / 65;
     const r = Math.hypot(x - cx, z - cz);
     if (r > 65) return;
-    const craterBowl = r < 22 ? -Math.round((1 - r / 22) * 7) : 0;
-    const h = Math.max(3, Math.round(14 - (r / 65) * 8 + Math.sin(x * 0.15) * 1.5 + craterBowl));
-    g.box(x, 0, z, x, h, z, r < 25 ? sulfurCrust : r < 38 ? basaltDark : ashScree);
+    const y0 = evalRootFloorY(dx, dz, R, 0.55);
+    const qr = Math.hypot((x & ~1) - cx, (z & ~1) - cz);
+    const craterBowl = qr < 22 ? -Math.round((1 - qr / 22) * 6) : 0;
+    const h = R + Math.max(3, Math.round((14 - (qr / 65) * 8 + craterBowl) / 2) * 2);
+    fillColScan(g, x, y0, R + 1, z, basaltDark);
+    fillColScan(g, x, R + 2, h, z, r < 25 ? sulfurCrust : r < 38 ? basaltDark : ashScree);
   });
 
-  // 34 interlocking hexagonal prismatic basalt columns rising in dramatic amphitheater tiers!
-  const hexR = 6.8;
-  const dxStep = 11.5;
-  const dzStep = 10.0;
+  // 34 interlocking hexagonal prismatic basalt columns rising in amphitheater tiers (0 g.box calls!)
+  const hexR = 7.4;
+  const dxStep = 13.5;
+  const dzStep = 11.8;
   for (let row = -5; row <= 5; row += 1) {
     for (let col = -5; col <= 5; col += 1) {
       const px = cx + col * dxStep + ((row & 1) ? dxStep * 0.5 : 0);
@@ -297,37 +476,36 @@ function buildCopperanvilBasaltFumarole(id, ctx) {
       const ang = Math.atan2(pz - cz, px - cx);
       const ridgeBoost = Math.max(0, Math.sin(ang * 2.0 + 0.6)) * 46 + Math.max(0, Math.cos(ang - 0.9)) * 28;
       const stepNoise = (((row * 17 + col * 31) % 9) + 9) % 9;
-      const colTop = Math.min(
+      const colTop = R + Math.min(
         145,
         Math.max(22, Math.round(32 + (1 - Math.abs(dist - 33) / 28) * 56 + ridgeBoost + stepNoise * 3.5))
       );
       const bodyMat = (row + col) & 1 ? basaltDark : basaltMid;
       const capMat = dist < 26 ? sulfurCrust : basaltCap;
-      sculptHexColumn(g, px, pz, 4, colTop, hexR, bodyMat, capMat);
+      sculptHexColumnScan(g, px, pz, R + 4, colTop, hexR, bodyMat, capMat);
     }
   }
 
-  // Central glowing geothermal fumarole throat, sulfur crystal rims & molten magma fissures!
+  // Central glowing geothermal fumarole throat, sulfur crystal rims & molten magma fissures
   for (let deg = 0; deg < 360; deg += 15) {
     const rad = (deg * Math.PI) / 180;
     const sx = cx + Math.cos(rad) * 15;
     const sz = cz + Math.sin(rad) * 15;
-    g.ellipsoid(sx, 15 + (deg % 30 === 0 ? 4 : 1), sz, 4.5, 5.0, 4.5, deg % 30 === 0 ? sulfurPale : sulfurCrust);
+    g.ellipsoid(sx, R + 15 + (deg % 30 === 0 ? 4 : 1), sz, 4.5, 5.0, 4.5, deg % 30 === 0 ? sulfurPale : sulfurCrust);
   }
-  g.ellipsoid(cx, 8, cz, 12, 4.5, 12, magmaGlow, MAT_GLOW);
+  g.ellipsoid(cx, R + 8, cz, 12, 4.5, 12, magmaGlow, MAT_GLOW);
   for (let f = 0; f < 5; f += 1) {
     const fa = f * 1.25 + 0.2;
     strand(
       g,
-      [[cx, 9, cz], [cx + Math.cos(fa) * 20, 13, cz + Math.sin(fa) * 20]],
+      [[cx, R + 9, cz], [cx + Math.cos(fa) * 20, R + 13, cz + Math.sin(fa) * 20]],
       magmaGlow,
       1.6,
       MAT_GLOW
     );
   }
 
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz);
 }
 
 // 3. Emerald Bough Colossal Root Natural Arch & Bioluminescent Forest Brook (`vs = 0.043m`)
@@ -524,60 +702,65 @@ function buildSteppeOchreYardang(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 6. Greyharbor Tidal Limestone Sea Arch & Staghorn Coral Tidepools (`vs = 0.043m`)
+// 6. Greyharbor Tidal Limestone Sea Arch & Staghorn Coral Tidepools (vs = 0.043m, W07-C02 deep root minY = -0.43m)
 function buildGreyharborCoralArch(id, ctx) {
   const vs = 0.043;
-  const g = grid(155, 144, 145, vs);
+  const R = 10; // -0.43m <= -0.35m
+  const g = grid(155, 154, 145, vs);
   const cx = 77;
   const cz = 72;
-  const limestoneStrata = makeStrataShader(
+  const limestoneStrata = calmStrataShader(
     [0x8f8772, 0xb8af98, 0xd4cbb4, 0xa89f88, 0xded6c1],
     6,
     0.04,
-    0.06,
-    'ashlar'
+    0.06
   );
-  const tideWater = makeWaterShader(0x167996, 0x33b5c9, 0xe3fbff);
-  const coastalTurf = makeTurfShader(0x5b9441, 0x7ab054, 0xf08ca2);
-  const coralColors = [0xe86852, 0xf2a65a, 0xd95284, 0x9b6be0];
+  const tideWater = calmWaterShader(0x167996, 0x33b5c9, 0xe3fbff);
+  const coastalTurf = calmTurfShader(0x5b9441, 0x7ab054, 0xf08ca2);
+  const coralColors = [0xe86852, 0xf2a65a, 0xd95284, 0x9b6be0].map((c) => calmBlockShader(c, 0.90, 1.10));
 
-  // Wave-cut intertidal reef shelf & recessed turquoise tidepools (`y = 0..16`)
+  // Wave-cut intertidal reef shelf, deep fractured limestone root spurs & turquoise tidepools
   fillHeightfield(g, 8, 146, 8, 136, (x, z) => {
     const dx = (x - cx) / 68;
     const dz = (z - cz) / 63;
     if (dx * dx + dz * dz > 1.05) return;
+    const y0 = evalRootFloorY(dx, dz, R, 1.1);
 
-    const inChannel = Math.abs(x - cx) < 22 + Math.sin(z * 0.08) * 6;
-    const inSidePool = Math.hypot(x - (cx - 34), z - (cz + 26)) < 16 || Math.hypot(x - (cx + 34), z - (cz - 24)) < 16;
+    const qx = x & ~3;
+    const qz = z & ~3;
+    const inChannel = Math.abs(qx - cx) < 22 + Math.round(Math.sin(qz * 0.08) * 4);
+    const inSidePool = Math.hypot(qx - (cx - 34), qz - (cz + 26)) < 16 || Math.hypot(qx - (cx + 34), qz - (cz - 24)) < 16;
 
     if (inChannel || inSidePool) {
-      g.box(x, 0, z, x, 3, z, limestoneStrata);
-      g.box(x, 4, z, x, 7, z, tideWater);
+      fillColScan(g, x, y0, R + 3, z, limestoneStrata);
+      fillColScan(g, x, R + 4, R + 7, z, tideWater);
     } else {
-      const h = Math.round(12 + Math.sin(x * 0.11 + z * 0.13) * 2.5);
-      g.box(x, 0, z, x, h, z, limestoneStrata);
+      const h = R + 10 + (Math.round(Math.sin(qx * 0.09 + qz * 0.11) * 1.5) * 2);
+      fillColScan(g, x, y0, h, z, limestoneStrata);
     }
   });
 
-  // Twin wave-notched sea-cliff headland piers + soaring sea-eroded limestone arch (`y = 10..136`)!
+  // Twin wave-notched sea-cliff headland piers in clean 4-cell wave-eroded limestone strata benches (zero accordion fins!)
   for (const s of [-1, 1]) {
-    for (let y = 8; y <= 102; y += 1) {
+    for (let y = 8; y <= 100; y += 4) {
       const t = (y - 8) / 94;
       const waveNotch = 1 - 0.22 * Math.exp(-Math.pow((t - 0.16) / 0.1, 2));
-      const px = cx + s * (42 - t * 14);
-      g.ellipsoid(px, y, cz, 19 * waveNotch, 1.3, 22 * waveNotch * (1 - t * 0.25), limestoneStrata);
+      const px = Math.round((cx + s * (42 - t * 14)) / 2) * 2;
+      const rx = Math.round((19 * waveNotch) / 2) * 2;
+      const rz = Math.round((21 * waveNotch * (1 - t * 0.25)) / 2) * 2;
+      sculptOctSlabScan(g, px, R + y, R + y + 3, cz, rx, rz, limestoneStrata);
     }
   }
-  // Upper sea-arch span & coastal grass crown (`y = 92..136`)
-  for (let s = -34; s <= 34; s += 2) {
+  // Upper sea-arch span & coastal grass crown (y = R+90..R+134)
+  for (let s = -34; s <= 34; s += 4) {
     const u = s / 34;
-    const archBot = Math.round(98 - u * u * 22);
-    const archTop = Math.round(130 - u * u * 10);
-    g.ellipsoid(cx + s, (archBot + archTop) * 0.5, cz, 8.5, (archTop - archBot) * 0.52, 15.5, limestoneStrata);
-    g.ellipsoid(cx + s, archTop + 2, cz, 7.5, 2.5, 13.5, coastalTurf);
+    const archBot = R + Math.round((98 - u * u * 22) / 2) * 2;
+    const archTop = R + Math.round((130 - u * u * 10) / 2) * 2;
+    sculptOctSlabScan(g, cx + s, archBot, archTop, cz, 8, 15, limestoneStrata);
+    sculptOctSlabScan(g, cx + s, archTop + 1, archTop + 4, cz, 7, 13, coastalTurf);
   }
 
-  // Colorful branching 3D staghorn coral colonies thriving around the tidepools!
+  // Colorful branching 3D staghorn coral colonies thriving around the tidepools
   const coralSites = [
     [-26, 26, 0], [-38, 22, 1], [28, -24, 2], [38, -20, 3],
     [-22, -22, 1], [24, 26, 0], [-14, 34, 2], [16, -34, 3],
@@ -587,15 +770,14 @@ function buildGreyharborCoralArch(id, ctx) {
     const col = coralColors[cIdx];
     const bx = cx + ox;
     const bz = cz + oz;
-    g.ellipsoid(bx, 9, bz, 4.5, 3.0, 4.5, col);
-    for (let b = 0; b < 4; b += 1) {
-      const ba = i + b * 1.57;
-      strand(g, [[bx, 9, bz], [bx + Math.cos(ba) * 7, 18 + (b % 2) * 3, bz + Math.sin(ba) * 7]], col, 1.3);
+    sculptOctSlabScan(g, bx, R + 7, R + 11, bz, 4, 4, col);
+    for (let b = 0; b < 3; b += 1) {
+      const ba = i + b * 2.09;
+      strand(g, [[bx, R + 10, bz], [bx + Math.cos(ba) * 6, R + 18 + (b % 2) * 2, bz + Math.sin(ba) * 6]], col, 1.2);
     }
   }
 
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz);
 }
 
 // 7. Astral Meteor Impact Fulgurite Crater & Lightning-Tethered Crystals (`vs = 0.044m`)
@@ -745,79 +927,81 @@ function buildMistfenSpringTerraces(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 9. Clockwork Ruststone Gorge & Ruined Aqueduct Arch Waterfall (`vs = 0.044m`)
+// 9. Clockwork Ruststone Gorge & Ruined Aqueduct Arch Waterfall (`vs = 0.044m`, W07-C02 deep root minY = -0.44m)
 function buildClockworkAqueductGorge(id, ctx) {
   const vs = 0.044;
-  const g = grid(155, 152, 145, vs);
+  const R = 10; // -0.44m <= -0.35m
+  const g = grid(155, 162, 145, vs);
   const cx = 77;
   const cz = 72;
-  const rustStrata = makeStrataShader(
+  const rustStrata = calmStrataShader(
     [0x6e2f1b, 0x9c4528, 0xb85e35, 0x7d3720, 0xc77746],
     6,
     0.03,
-    0.07,
-    'ashlar'
+    0.07
   );
-  const canyonScrub = makeTurfShader(0x877b45, 0x667348, 0xd4a63b);
-  const aqueductStone = paint('ashlar', 0x999386);
-  const aqueductTrim = paint('ashlar', 0xb8b1a2);
-  const riverWater = makeWaterShader(0x1e6f8f, 0x45a9c9, 0xe3f9ff);
-  const waterfallFoam = paint('glaze', 0xd6f6ff);
+  const canyonScrub = calmTurfShader(0x877b45, 0x667348, 0xd4a63b);
+  const aqueductStone = calmBlockShader(0x999386, 0.90, 1.10);
+  const aqueductTrim = calmBlockShader(0xb8b1a2, 0.90, 1.10);
+  const riverWater = calmWaterShader(0x1e6f8f, 0x45a9c9, 0xe3f9ff);
+  const waterfallFoam = calmBlockShader(0xd6f6ff, 0.94, 1.05);
+  const bronzeMetal = calmBlockShader(0xd49b35, 0.88, 1.12);
+  const beaconGlow = calmBlockShader(0xffcf54, 0.92, 1.08);
 
-  // Deep ruststone canyon walls (`west & east`) flanking a churning gorge river (`y = 0..112`)
+  // Deep ruststone canyon walls + fractured subterranean canyon bedrock roots (0 g.box calls!)
   fillHeightfield(g, 8, 146, 8, 136, (x, z) => {
     const dx = (x - cx) / 68;
     const dz = (z - cz) / 63;
     if (dx * dx + dz * dz > 1.05) return;
+    const y0 = evalRootFloorY(dx, dz, R, 0.85);
 
-    const gorgeHalfW = 19 + Math.sin(z * 0.08) * 4;
-    const distRiver = Math.abs(x - cx);
+    const qx = x & ~3;
+    const qz = z & ~3;
+    const gorgeHalfW = 20 + Math.round(Math.sin(qz * 0.08) * 2) * 2;
+    const distRiver = Math.abs(qx - cx);
 
     if (distRiver < gorgeHalfW) {
-      g.box(x, 0, z, x, 4, z, rustStrata);
-      g.box(x, 5, z, x, 8, z, riverWater);
+      fillColScan(g, x, y0, R + 4, z, rustStrata);
+      fillColScan(g, x, R + 5, R + 8, z, riverWater);
     } else {
       const t = Math.min(1, (distRiver - gorgeHalfW) / 24);
-      const cliffH = Math.round(26 + Math.pow(t, 0.58) * 82 + Math.sin(z * 0.11 + x * 0.09) * 4);
-      g.box(x, 0, z, x, cliffH - 2, z, rustStrata);
-      g.box(x, cliffH - 1, z, x, cliffH, z, canyonScrub);
+      const rawCliff = 26 + Math.pow(t, 0.58) * 82 + Math.sin(qz * 0.09 + qx * 0.07) * 4;
+      const cliffH = R + Math.round(rawCliff / 6) * 6;
+      fillColScan(g, x, y0, cliffH - 2, z, rustStrata);
+      fillColScan(g, x, cliffH - 1, cliffH, z, canyonScrub);
     }
   });
 
-  // Ancient dressed-stone Aqueduct Arch spanning the canyon (`z = cz - 11 .. cz + 11, y = 70..138`)
-  // with a ruined breached spill-lip on `+Z` pouring a foaming waterfall straight into the gorge!
+  // Ancient dressed-stone Aqueduct Arch spanning the canyon via direct scanline columns
   for (let x = cx - 48; x <= cx + 48; x += 1) {
-    const dx = x - cx;
+    const dx = ((x & ~1) - cx);
     const spanNorm = Math.abs(dx) / 28;
-    const archCurve = spanNorm < 1 ? Math.round(108 - (1 - spanNorm * spanNorm) * 28) : 64;
+    const archCurve = spanNorm < 1 ? Math.round((108 - (1 - spanNorm * spanNorm) * 28) / 2) * 2 : 64;
     for (let z = cz - 10; z <= cz + 10; z += 1) {
-      const yStart = Math.abs(dx) < 28 ? Math.max(78, archCurve) : 72;
-      g.box(x, yStart, z, x, 126, z, aqueductStone);
-      // Aqueduct water conduit channel (`y = 127..134`)
+      const yStart = R + (Math.abs(dx) < 28 ? Math.max(78, archCurve) : 72);
+      fillColScan(g, x, yStart, R + 126, z, aqueductStone);
       const isSideWall = Math.abs(z - cz) >= 7;
       const isBreach = z > cz + 5 && Math.abs(dx - 4) <= 6;
       if (isSideWall && !isBreach) {
-        g.box(x, 127, z, x, 135, z, aqueductTrim);
+        fillColScan(g, x, R + 127, R + 135, z, aqueductTrim);
       } else if (!isSideWall) {
-        g.box(x, 127, z, x, 130, z, riverWater);
+        fillColScan(g, x, R + 127, R + 130, z, riverWater);
       }
     }
   }
 
-  // Plunging white-water aqueduct cascade falling from the breached lip (`y = 128 down to y = 8`)!
+  // Plunging white-water aqueduct cascade falling from the breached lip
   for (let y = 8; y <= 129; y += 1) {
     const t = (129 - y) / 121;
     const spread = 4.2 + t * 3.5;
     const wz = cz + 9 + Math.pow(t, 1.35) * 11;
-    g.ellipsoid(cx + 4, y, wz, spread, 1.4, 2.6 + t * 1.6, y % 4 === 0 ? waterfallFoam : riverWater);
+    g.ellipsoid(cx + 4, R + y, wz, spread, 1.4, 2.6 + t * 1.6, (y >> 2) & 1 ? waterfallFoam : riverWater);
   }
-  // Splash foam cauldron in the gorge river below + bronze survey beacon on west parapet!
-  g.ellipsoid(cx + 4, 10, cz + 20, 11, 3.5, 9, waterfallFoam);
-  sculptHexColumn(g, cx - 24, cz + 8, 135, 145, 3.0, paint('metal', 0xd49b35));
-  g.ellipsoid(cx - 24, 146, cz + 8, 2.2, 2.2, 2.2, paint('glaze', 0xffcf54), MAT_GLOW);
+  g.ellipsoid(cx + 4, R + 10, cz + 20, 11, 3.5, 9, waterfallFoam);
+  sculptHexColumnScan(g, cx - 24, cz + 8, R + 135, R + 145, 3.0, bronzeMetal);
+  g.ellipsoid(cx - 24, R + 146, cz + 8, 2.2, 2.2, 2.2, beaconGlow, MAT_GLOW);
 
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz);
 }
 
 // 10. Saltflat Mirror Brine Basin & Hexagonal Halite Crystal Prisms (`vs = 0.042m`)
@@ -889,108 +1073,128 @@ function buildSaltflatPrismBasin(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 11. Autumn Maple Glacial-Pothole Stepped Cascade Gorge (`vs = 0.043m`)
+// 11. Autumn Maple Glacial-Pothole Stepped Cascade Gorge (`vs = 0.043m`, W07-C02 deep root + W waterFeatures, 0 fake water!)
 function buildAutumnPotholeCascade(id, ctx) {
   const vs = 0.043;
-  const g = grid(153, 138, 153, vs);
+  const R = 10; // -0.43m <= -0.35m
+  const g = grid(153, 148, 153, vs);
   const cx = 76;
   const cz = 76;
-  const graniteStrata = makeStrataShader(
+  const graniteStrata = calmStrataShader(
     [0x4b5259, 0x666f78, 0x7e8791, 0x586069],
     7,
     0.05,
-    0.05,
-    'ashlar'
+    0.05
   );
-  const mossTurf = makeTurfShader(0x567d34, 0x7aa142, 0xe09628);
-  const crimsonLeaves = paint('thatch', 0xc93b28);
-  const amberLeaves = paint('thatch', 0xe68a24);
-  const jadePool = makeWaterShader(0x166d7a, 0x3eb5bd, 0xe6fcff);
-  const foam = paint('glaze', 0xe8fbff);
-  const mapleWood = paint('timber', 0x4f382e);
+  const wetBasinRock = calmBlockShader(0x323940, 0.88, 1.10);
+  const riverCobble = calmBlockShader(0x525861, 0.90, 1.10);
+  const mossTurf = calmTurfShader(0x567d34, 0x7aa142, 0xe09628);
+  const crimsonLeaves = calmBlockShader(0xc93b28, 0.88, 1.12);
+  const amberLeaves = calmBlockShader(0xe68a24, 0.88, 1.12);
+  const mapleWood = calmBlockShader(0x4f382e, 0.88, 1.10);
 
-  // 3-step granite mountain gorge (`north high -> south low`) with 3 deeply scoured glacial potholes!
+  // 3-step granite mountain gorge (north high -> south low) with 3 deeply scoured DRY concave glacial pothole stone cauldrons!
+  // Zero static voxel fake water — runtime animated pools & cascades are rendered via waterFeatures (surface + cascade)!
   const potholes = [
-    [cx - 4, cz - 34, 19, 86], // Upper pothole emerald pool
-    [cx + 5, cz + 2, 22, 54],  // Middle pothole emerald pool
-    [cx - 2, cz + 38, 24, 22], // Lower plunge pothole pool
+    [cx - 4, cz - 34, 19, 88, 12], // Upper pothole dry stone cauldron (rim R+88, floor R+76)
+    [cx + 4, cz + 2, 21, 56, 13],  // Middle pothole dry stone cauldron (rim R+56, floor R+43)
+    [cx - 2, cz + 38, 23, 24, 14], // Lower plunge dry stone cauldron (rim R+24, floor R+10)
   ];
 
   fillHeightfield(g, 8, 144, 8, 144, (x, z) => {
     const dx = (x - cx) / 67;
     const dz = (z - cz) / 67;
-    if (dx * dx + dz * dz > 1.05) return;
+    const isCardinalPin =
+      (x === 76 && (z === 8 || z === 144)) ||
+      (z === 76 && (x === 8 || x === 144));
+    if (!isCardinalPin && dx * dx + dz * dz > 1.05) return;
+    const y0 = evalRootFloorY(dx, dz, R, 0.42);
 
-    // Base stepped bedrock elevation descending from -Z to +Z
-    const stepDeck = z < cz - 16 ? 90 : z < cz + 20 ? 58 : 26;
-    const canyonWallBoost = Math.max(0, (Math.abs(x - cx) - 24) * 1.15);
-    let h = Math.round(stepDeck + canyonWallBoost + Math.sin(x * 0.12 + z * 0.1) * 2.5);
-    h = Math.min(118, h);
+    const qx = x & ~1;
+    const qz = z & ~1;
+    const stepDeck = qz < cz - 16 ? 90 : qz < cz + 20 ? 58 : 26;
+    const canyonWallBoost = Math.max(0, (Math.abs(qx - cx) - 24) * 1.15);
+    let h = Math.min(118, Math.round((stepDeck + canyonWallBoost + Math.sin(qx * 0.10 + qz * 0.08) * 2.5) / 2) * 2);
 
-    // Check if inside one of the 3 water-swirled glacial potholes
-    for (const [px, pz, pr, waterY] of potholes) {
-      const dist = Math.hypot(x - px, z - pz);
+    // Carve concave dry stone pothole basins lined with water-polished dark granite & river cobbles
+    for (const [px, pz, pr, rimH, depth] of potholes) {
+      const dist = Math.hypot(qx - px, qz - pz);
       if (dist < pr) {
-        const bowlFloor = Math.max(4, Math.round(waterY - 10 * (1 - (dist / pr) * (dist / pr))));
-        g.box(x, 0, z, x, bowlFloor, z, graniteStrata);
-        g.box(x, bowlFloor + 1, z, x, waterY, z, jadePool);
+        const u = dist / pr;
+        const bowlFloor = R + Math.max(3, Math.round((rimH - depth * (1 - u * u)) / 2) * 2);
+        fillColScan(g, x, y0, bowlFloor - 2, z, graniteStrata);
+        fillColScan(g, x, bowlFloor - 1, bowlFloor, z, u < 0.55 ? riverCobble : wetBasinRock);
         return;
       }
     }
 
-    g.box(x, 0, z, x, h - 2, z, graniteStrata);
+    // Carved U-shaped rock spillway notches & fluted waterfall rock chutes linking the 3 dry pothole bowls
+    if (z >= cz - 18 && z <= cz - 12 && Math.abs(x - cx) <= 6) {
+      const chuteH = R + Math.round(83 - ((z - (cz - 18)) / 6) * 24);
+      fillColScan(g, x, y0, chuteH - 2, z, graniteStrata);
+      fillColScan(g, x, chuteH - 1, chuteH, z, wetBasinRock);
+      return;
+    }
+    if (z >= cz + 18 && z <= cz + 24 && Math.abs(x - (cx + 1)) <= 7) {
+      const chuteH = R + Math.round(51 - ((z - (cz + 18)) / 6) * 24);
+      fillColScan(g, x, y0, chuteH - 2, z, graniteStrata);
+      fillColScan(g, x, chuteH - 1, chuteH, z, wetBasinRock);
+      return;
+    }
+
+    const topY = R + h;
+    fillColScan(g, x, y0, topY - 2, z, graniteStrata);
     const topMat = Math.abs(x - cx) > 30
-      ? (((x + z) % 17 < 8) ? crimsonLeaves : amberLeaves)
+      ? ((((x >> 3) + (z >> 3)) & 1) ? crimsonLeaves : amberLeaves)
       : mossTurf;
-    g.box(x, h - 1, z, x, h, z, topMat);
+    fillColScan(g, x, topY - 1, topY, z, topMat);
   });
 
-  // Two foaming white-water cascades plunging between the 3 glacial potholes!
-  for (let y = 54; y <= 87; y += 1) {
-    const t = (87 - y) / 33;
-    g.ellipsoid(cx, y, cz - 16 + t * 5, 6.5, 1.4, 3.0, y % 3 === 0 ? foam : jadePool);
-  }
-  for (let y = 22; y <= 55; y += 1) {
-    const t = (55 - y) / 33;
-    g.ellipsoid(cx + 2, y, cz + 20 + t * 5, 7.5, 1.4, 3.2, y % 3 === 0 ? foam : jadePool);
-  }
+  // Overhanging cliff-edge dwarf crimson & gold autumn maple branches framing the upper gorge
+  sculptTaperedTube(g, [[cx - 46, R + 114, cz - 28], [cx - 32, R + 124, cz - 22], [cx - 18, R + 128, cz - 18]], 3.2, 1.4, mapleWood);
+  g.ellipsoid(cx - 22, R + 130, cz - 19, 14, 6.5, 12, crimsonLeaves);
+  sculptTaperedTube(g, [[cx + 46, R + 108, cz - 12], [cx + 32, R + 118, cz - 8], [cx + 20, R + 122, cz - 6]], 3.0, 1.3, mapleWood);
+  g.ellipsoid(cx + 22, R + 124, cz - 6, 13, 6.0, 11, amberLeaves);
 
-  // Overhanging cliff-edge dwarf crimson & gold autumn maple branches framing the upper gorge!
-  sculptTaperedTube(g, [[cx - 46, 114, cz - 28], [cx - 32, 124, cz - 22], [cx - 18, 128, cz - 18]], 3.2, 1.4, mapleWood);
-  g.ellipsoid(cx - 22, 130, cz - 19, 14, 6.5, 12, crimsonLeaves);
-  sculptTaperedTube(g, [[cx + 46, 108, cz - 12], [cx + 32, 118, cz - 8], [cx + 20, 122, cz - 6]], 3.0, 1.3, mapleWood);
-  g.ellipsoid(cx + 22, 124, cz - 6, 13, 6.0, 11, amberLeaves);
-
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz, {
+    waterFeatures: AUTUMN_POTHOLE_WATER_FEATURES,
+  });
 }
 
-// 12. Highland Purple-Heather Moor & Pillow-Weathered Granite Tor (`vs = 0.044m`)
+// 12. Highland Purple-Heather Moor & Pillow-Weathered Granite Tor (`vs = 0.044m`, W07-C02 deep root minY = -0.44m)
 function buildHighlandHeatherTor(id, ctx) {
   const vs = 0.044;
-  const g = grid(155, 146, 147, vs);
+  const R = 10; // -0.44m <= -0.35m
+  const g = grid(155, 156, 147, vs);
   const cx = 77;
   const cz = 73;
-  const peatEarth = paint('timber', 0x473a30);
-  const moorTurf = makeTurfShader(0x527339, 0x7c457a, 0xd9a830);
-  const heatherDeep = paint('thatch', 0x753c78);
-  const heatherBright = paint('thatch', 0xa65ca1);
-  const gorseGold = paint('thatch', 0xdead2c);
-  const graniteTor = paint('ashlar', 0x858178);
-  const graniteDark = paint('ashlar', 0x69655e);
-  const lichenGranite = paint('ashlar', 0xa39d86);
+  const peatEarth = calmBlockShader(0x473a30, 0.88, 1.10);
+  const moorBedrock = calmBlockShader(0x57534c, 0.88, 1.10);
+  const moorTurf = calmTurfShader(0x527339, 0x7c457a, 0xd9a830);
+  const heatherDeep = calmBlockShader(0x753c78, 0.88, 1.12);
+  const heatherBright = calmBlockShader(0xa65ca1, 0.88, 1.12);
+  const gorseGold = calmBlockShader(0xdead2c, 0.90, 1.10);
+  const graniteTor = calmBlockShader(0x858178, 0.89, 1.11);
+  const graniteDark = calmBlockShader(0x69655e, 0.88, 1.12);
+  const lichenGranite = calmBlockShader(0xa39d86, 0.90, 1.10);
 
-  // Rolling highland peat moorland blanketed in purple heather & golden gorse (`y = 0..42`)
+  // Rolling highland peat moorland + deep fractured granite moor bedrock roots (0 g.box calls!)
   fillHeightfield(g, 8, 146, 8, 138, (x, z) => {
     const dx = (x - cx) / 68;
     const dz = (z - cz) / 64;
     if (dx * dx + dz * dz > 1.05) return;
-    const mound = (1 - (dx * dx + dz * dz) * 0.72) * 32 + Math.sin(x * 0.08) * 4 + Math.cos(z * 0.09) * 4;
-    const h = Math.max(5, Math.round(mound));
-    g.box(x, 0, z, x, h - 3, z, peatEarth);
-    const heatherPatch = Math.sin(x * 0.14 + z * 0.11);
+    const y0 = evalRootFloorY(dx, dz, R, 1.35);
+    const qx = x & ~3;
+    const qz = z & ~3;
+    const qdx = (qx - cx) / 68;
+    const qdz = (qz - cz) / 64;
+    const mound = (1 - (qdx * qdx + qdz * qdz) * 0.72) * 32 + Math.sin(qx * 0.08) * 4 + Math.cos(qz * 0.09) * 4;
+    const h = R + Math.max(6, Math.round(mound / 4) * 4);
+    fillColScan(g, x, y0, R, z, moorBedrock);
+    fillColScan(g, x, R + 1, h - 3, z, peatEarth);
+    const heatherPatch = Math.sin((x >> 2) * 0.56 + (z >> 2) * 0.44);
     const cap = heatherPatch > 0.35 ? heatherBright : heatherPatch > -0.2 ? heatherDeep : moorTurf;
-    g.box(x, h - 2, z, x, h, z, cap);
+    fillColScan(g, x, h - 2, h, z, cap);
   });
 
   // Lush rounded heather & golden gorse cushions across the moor slopes
@@ -999,10 +1203,10 @@ function buildHighlandHeatherTor(id, ctx) {
     const dist = 24 + (i % 4) * 9;
     const hx = cx + Math.cos(ang) * dist;
     const hz = cz + Math.sin(ang) * (dist * 0.9);
-    g.ellipsoid(hx, 22 + (4 - (i % 4)) * 3, hz, 7.5, 4.0, 7.0, i % 5 === 0 ? gorseGold : i % 2 === 0 ? heatherBright : heatherDeep);
+    g.ellipsoid(hx, R + 22 + (4 - (i % 4)) * 3, hz, 7.5, 4.0, 7.0, i % 5 === 0 ? gorseGold : i % 2 === 0 ? heatherBright : heatherDeep);
   }
 
-  // Twin pillow-weathered horizontal-jointed Granite Tor boulder stacks (`reaching y = 138 -> ~6.07m`)!
+  // Twin pillow-weathered horizontal-jointed Granite Tor boulder stacks
   const mainTorSlabs = [
     [-10, -4, 38, 25, 11, 18, graniteDark],
     [-11, -3, 55, 23, 10, 16, graniteTor],
@@ -1020,11 +1224,14 @@ function buildHighlandHeatherTor(id, ctx) {
   ];
 
   for (const [ox, oz, sy, rx, ry, rz, mat] of [...mainTorSlabs, ...eastTorSlabs]) {
-    g.ellipsoid(cx + ox, sy, cz + oz, rx, ry, rz, mat);
+    const y0 = R + Math.round(sy - ry * 0.85);
+    const y1 = R + Math.round(sy + ry * 0.85);
+    sculptOctSlabScan(g, cx + ox, y0 + 2, y1 - 2, cz + oz, rx, rz, mat);
+    sculptOctSlabScan(g, cx + ox, y0, y0 + 1, cz + oz, Math.max(3, rx - 3), Math.max(3, rz - 2), mat);
+    sculptOctSlabScan(g, cx + ox, y1 - 1, y1, cz + oz, Math.max(3, rx - 3), Math.max(3, rz - 2), mat);
   }
 
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz);
 }
 
 /* ============================================================================
@@ -1415,42 +1622,44 @@ function buildRoadsideCairnWayshrine(id, ctx) {
   return finish(id, g, ctx);
 }
 
-// 19. Cliffside Jade-White Fan Travertine Spring Seep & Mossy Basin (`vs = 0.028m`)
+// 19. Cliffside Jade-White Fan Travertine Spring Seep & Mossy Basin (`vs = 0.028m`, W07-C02 deep root minY = -0.392m)
 function buildTravertineSpringSeep(id, ctx) {
   const vs = 0.028;
-  const g = grid(135, 110, 137, vs);
+  const R = 14; // 14 * 0.028m = -0.392m <= -0.35m
+  const g = grid(135, 124, 137, vs);
   const cx = 67;
   const cz = 68;
-  const cliffStone = makeStrataShader([0x696459, 0x827b6d, 0x57534a], 6, 0.06, 0.04, 'ashlar');
-  const travertineWhite = paint('plaster', 0xf2ede1);
-  const travertineCream = paint('plaster', 0xd9ccb2);
-  const moss = makeTurfShader(0x447a2c, 0x63993b, 0xa8d669);
-  const aquaWater = makeWaterShader(0x167887, 0x3cc7c2, 0xe8ffff);
+  const cliffStone = calmStrataShader([0x696459, 0x827b6d, 0x57534a], 6, 0.06, 0.04);
+  const travertineWhite = calmBlockShader(0xf2ede1, 0.92, 1.06);
+  const travertineCream = calmBlockShader(0xd9ccb2, 0.90, 1.08);
+  const moss = calmTurfShader(0x447a2c, 0x63993b, 0xa8d669);
+  const aquaWater = calmWaterShader(0x167887, 0x3cc7c2, 0xe8ffff);
 
-  // Craggy moss-crowned limestone cliff headwall at `-Z` (`reaching y = 104 -> ~2.91m`) + lower mossy basin
+  // Craggy moss-crowned limestone cliff headwall + deep fractured karst bedrock root spurs (0 g.box calls!)
   fillHeightfield(g, 10, 124, 10, 126, (x, z) => {
     const dx = (x - cx) / 57;
     const dz = (z - cz) / 58;
     if (dx * dx + dz * dz > 1.05) return;
+    const y0 = evalRootFloorY(dx, dz, R, 0.95);
 
     if (z < 36) {
-      const cliffH = Math.min(104, Math.round(74 + (36 - z) * 1.15 - Math.abs(x - cx) * 0.25 + Math.sin(x * 0.15) * 4));
-      g.box(x, 0, z, x, cliffH - 3, z, cliffStone);
-      g.box(x, cliffH - 2, z, x, cliffH, z, moss);
+      const cliffH = R + Math.min(104, Math.round(74 + (36 - z) * 1.15 - Math.abs(x - cx) * 0.25 + Math.sin(x * 0.15) * 4));
+      fillColScan(g, x, y0, cliffH - 3, z, cliffStone);
+      fillColScan(g, x, cliffH - 2, cliffH, z, moss);
     } else {
       const basinDist = Math.hypot((x - cx) / 36, (z - 98) / 22);
       if (basinDist < 1.0) {
-        g.box(x, 0, z, x, 5, z, travertineCream);
-        g.box(x, 6, z, x, 11, z, aquaWater);
+        fillColScan(g, x, y0, R + 5, z, travertineCream);
+        fillColScan(g, x, R + 6, R + 11, z, aquaWater);
       } else {
-        const bankH = Math.max(8, Math.round(14 + (116 - z) * 0.14 + Math.sin(x * 0.14 + z * 0.12) * 2));
-        g.box(x, 0, z, x, bankH - 2, z, cliffStone);
-        g.box(x, bankH - 1, z, x, bankH, z, moss);
+        const bankH = R + Math.max(8, Math.round(14 + (116 - z) * 0.14 + Math.sin(x * 0.14 + z * 0.12) * 2));
+        fillColScan(g, x, y0, bankH - 2, z, cliffStone);
+        fillColScan(g, x, bankH - 1, bankH, z, moss);
       }
     }
   });
 
-  // 5 scalloped fan-shaped jade-white travertine rimstone water terraces cascading from the cliff seep!
+  // 5 scalloped fan-shaped jade-white travertine rimstone water terraces cascading from the cliff seep (0 g.box calls!)
   const fanTiers = [
     [36, 74, 18, 12],
     [48, 58, 25, 15],
@@ -1467,19 +1676,22 @@ function buildTravertineSpringSeep(id, ctx) {
         const x = cx + dx;
         const z = pz + dz;
         if (nd >= 0.85) {
-          g.box(x, 5, z, x, topY, z, nd > 0.95 ? travertineCream : travertineWhite);
+          fillColScan(g, x, R + 5, R + topY, z, nd > 0.95 ? travertineCream : travertineWhite);
         } else {
-          g.box(x, 5, z, x, topY - 3, z, travertineCream);
-          g.box(x, topY - 2, z, x, topY - 1, z, aquaWater);
+          fillColScan(g, x, R + 5, R + topY - 3, z, travertineCream);
+          fillColScan(g, x, R + topY - 2, R + topY - 1, z, aquaWater);
         }
       }
     }
   }
-  // Bubbling cliff-fissure spring cascade ribbon
-  strand(g, [[cx, 84, 30], [cx, 74, 38], [cx - 2, 58, 50], [cx + 2, 44, 62], [cx, 30, 75], [cx, 12, 92]], 0xeaffff, 2.2);
+  strand(
+    g,
+    [[cx, R + 84, 30], [cx, R + 74, 38], [cx - 2, R + 58, 50], [cx + 2, R + 44, 62], [cx, R + 30, 75], [cx, R + 12, 92]],
+    0xeaffff,
+    2.2
+  );
 
-  pruneDisconnected(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  return finalizeShiftedWonderV3(id, g, ctx, vs, R, cx, cz);
 }
 
 // 20. Rutted Cobble Road Verge, Grassy Shoulder & Bluestone Milestone Pillar (`vs = 0.027m`)
@@ -1548,24 +1760,30 @@ function buildRuttedCobbleMilestone(id, ctx) {
 
 export const BIOMES_SURFACE_WONDERS_V3_CONFIGS = Object.freeze({
   c1_biome_morningstar_chalk_escarpment: { vs: 0.044, span: [131, 122, 123], build: buildMorningstarChalkEscarpment },
-  c1_biome_copperanvil_basalt_fumarole: { vs: 0.044, span: [131, 146, 131], build: buildCopperanvilBasaltFumarole },
+  c1_biome_copperanvil_basalt_fumarole: { vs: 0.044, span: [131, 156, 131], rootCells: 10, build: buildCopperanvilBasaltFumarole },
   c1_biome_emeraldbough_root_arch_glade: { vs: 0.043, span: [139, 137, 129], build: buildEmeraldBoughRootArch },
   c1_biome_ironthorn_serrated_glacier_spire: { vs: 0.045, span: [137, 173, 133], build: buildIronthornGlacierSpire },
   c1_biome_steppe_ochre_yardang_mesa: { vs: 0.044, span: [141, 140, 131], build: buildSteppeOchreYardang },
-  c1_biome_greyharbor_tidal_coral_arch: { vs: 0.043, span: [139, 135, 129], build: buildGreyharborCoralArch },
+  c1_biome_greyharbor_tidal_coral_arch: { vs: 0.043, span: [139, 145, 129], rootCells: 10, build: buildGreyharborCoralArch },
   c1_biome_astral_meteor_fulgurite_crater: { vs: 0.044, span: [137, 160, 137], build: buildAstralFulguriteCrater },
   c1_biome_mistfen_peat_spring_terraces: { vs: 0.042, span: [141, 116, 133], build: buildMistfenSpringTerraces },
-  c1_biome_clockwork_ruststone_aqueduct_gorge: { vs: 0.044, span: [139, 149, 129], build: buildClockworkAqueductGorge },
+  c1_biome_clockwork_ruststone_aqueduct_gorge: { vs: 0.044, span: [139, 159, 129], rootCells: 10, build: buildClockworkAqueductGorge },
   c1_biome_saltflat_mirror_prism_basin: { vs: 0.042, span: [141, 124, 137], build: buildSaltflatPrismBasin },
-  c1_biome_autumn_pothole_cascade_gorge: { vs: 0.043, span: [137, 137, 137], build: buildAutumnPotholeCascade },
-  c1_biome_highland_heather_tor_moor: { vs: 0.044, span: [139, 139, 131], build: buildHighlandHeatherTor },
+  c1_biome_autumn_pothole_cascade_gorge: {
+    vs: 0.043,
+    span: [137, 147, 137],
+    rootCells: 10,
+    waterFeatures: AUTUMN_POTHOLE_WATER_FEATURES,
+    build: buildAutumnPotholeCascade,
+  },
+  c1_biome_highland_heather_tor_moor: { vs: 0.044, span: [139, 149, 131], rootCells: 10, build: buildHighlandHeatherTor },
   c5_bio_mossy_flagstone_terrace_steps: { vs: 0.028, span: [115, 103, 119], build: buildFlagstoneTerraceSteps },
   c5_bio_dry_stone_lichen_field_wall: { vs: 0.026, span: [119, 90, 105], build: buildDryStoneFieldWall },
   c5_bio_split_rail_pasture_timber_fence: { vs: 0.026, span: [123, 96, 99], build: buildSplitRailPastureFence },
   c5_bio_harvest_golden_haystack_fork: { vs: 0.028, span: [113, 120, 111], build: buildHarvestHaystackFork },
   c5_bio_brook_stepping_stones_driftwood: { vs: 0.027, span: [119, 84, 115], build: buildBrookSteppingStones },
   c5_bio_roadside_moss_cairn_wayshrine: { vs: 0.027, span: [117, 105, 105], build: buildRoadsideCairnWayshrine },
-  c5_bio_travertine_tiered_spring_seep: { vs: 0.028, span: [115, 105, 117], build: buildTravertineSpringSeep },
+  c5_bio_travertine_tiered_spring_seep: { vs: 0.028, span: [115, 119, 117], rootCells: 14, build: buildTravertineSpringSeep },
   c5_bio_rutted_cobble_verge_milestone: { vs: 0.027, span: [121, 93, 103], build: buildRuttedCobbleMilestone },
 });
 
@@ -1580,5 +1798,33 @@ export function buildBiomesSurfaceWonderV3(id, ctx = {}) {
 export function upgradeBiomesSurfaceWonderEntry(entry) {
   const cfg = BIOMES_SURFACE_WONDERS_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
+  if (cfg.rootCells) {
+    const yShift = -(cfg.rootCells * cfg.vs);
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const shiftedBounds = Object.freeze({
+      min: Object.freeze({ x: -w / 2, y: +yShift.toFixed(5), z: -d / 2 }),
+      max: Object.freeze({ x: w / 2, y: +(h + yShift).toFixed(5), z: d / 2 }),
+    });
+    const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+      ...(cfg.waterFeatures ? { waterFeatures: cfg.waterFeatures } : {}),
+    });
+    const colliders = upgraded.colliders?.map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: Object.freeze({ ...c.bounds.min, y: +(c.bounds.min.y + yShift).toFixed(5) }),
+              max: Object.freeze({ ...c.bounds.max, y: +(c.bounds.max.y + yShift).toFixed(5) }),
+            }),
+          })
+        : c
+    );
+    return Object.freeze({
+      ...upgraded,
+      bounds: shiftedBounds,
+      ...(colliders ? { colliders } : {}),
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

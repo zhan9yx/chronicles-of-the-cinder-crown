@@ -186,7 +186,39 @@ export const pack = Object.freeze({
 
 export default pack;
 
+function makeDaybedSocket(baseSocket, approachZ, contactZ) {
+  const mkTf = (baseTf, zPos) =>
+    Object.freeze({
+      ...baseTf,
+      position: Object.freeze({ x: 0, y: 0, z: zPos }),
+    });
+  return Object.freeze({
+    ...baseSocket,
+    approachLocal: mkTf(baseSocket.approachLocal, approachZ),
+    contactLocal: mkTf(baseSocket.contactLocal, contactZ),
+    exitLocal: mkTf(baseSocket.exitLocal, +(approachZ + 0.25).toFixed(4)),
+  });
+}
+
 function masterEntry(entry) {
-  if (entry.id === 'c4_eb_furn_moss_canopy_cradle_daybed') return upgrade(entry, wisteria, 0.018, [100, 132, 132]);
+  if (entry.id === 'c4_eb_furn_moss_canopy_cradle_daybed') {
+    const upgraded = upgrade(entry, wisteria, 0.018, [100, 132, 132]);
+    // d = 2.376m -> halfD = 1.188m; approachZ = 1.56m >= halfD + 0.30m (1.488m), seatY = 27 * 0.018 = 0.486m
+    const sockets = Object.freeze(
+      (entry.furnishingMeta?.interactionSockets || entry.interactionSockets || []).map((s) =>
+        makeDaybedSocket(s, 1.56, 1.22)
+      )
+    );
+    return Object.freeze({
+      ...upgraded,
+      interactionSockets: sockets,
+      furnishingMeta: Object.freeze({
+        ...upgraded.furnishingMeta,
+        seatY: 0.486,
+        seatHeightMeters: 0.486,
+        interactionSockets: sockets,
+      }),
+    });
+  }
   return upgradeStarlightSanctumEntry(entry);
 }

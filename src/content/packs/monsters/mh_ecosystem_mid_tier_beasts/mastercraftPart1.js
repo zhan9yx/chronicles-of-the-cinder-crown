@@ -35,6 +35,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import {
   drape,
   finish,
@@ -1226,6 +1227,9 @@ export function buildIronmaneSplitwoodBoar(id, ctx = {}) {
       }
     },
     onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall & upper palate so open-jaw roaring never looks hollow
+      wg.box(-5, hy - 7, hz + 3, 5, hy - 1, hz + 7, S.velvetCrimson);
+      wg.box(-4, hy - 3, hz + 7, 4, hy - 2, sz - 2, S.flameSacDeep);
       // Flattened wedge wood-ramming snout disc & double-tiered upturned white splitwood tusks!
       wg.ellipsoid(0, hy, sz + 2, 6.0, 5.2, 2.5, ironSlate);
       for (const s of [-1, 1]) {
@@ -1246,6 +1250,14 @@ export function buildIronmaneSplitwoodBoar(id, ctx = {}) {
           ],
           S.boneIvory
         );
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, lower throat seal, fleshy tongue & lower tusks
+      wg.ellipsoid(0, jy + 1, jz, 5.2, 2.8, 3.0, boarBelly);
+      wg.box(-3, jy + 1, jz + 2, 3, jy + 2, sz - 4, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 5, s * 4, jy + 3, sz - 3, S.boneIvory);
       }
     },
     onFoot(wg, _s, _f, [kx, , az]) {
@@ -1302,6 +1314,22 @@ export function buildVenomthornCrestLizard(id, ctx = {}) {
     onPelvis(wg) {
       for (const z of [-24, -18, -12]) {
         wg.sweep([[0, 24, z, 1.8, 1.8, 1.8], [0, 33, z - 3, 0.9, 0.9, 0.9]], violetSpot);
+      }
+    },
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall, upper mucosal palate & twin venom fangs
+      wg.box(-4, hy - 5, hz + 2, 4, hy - 1, hz + 6, S.velvetCrimson);
+      wg.box(-3, hy - 3, hz + 6, 3, hy - 2, sz - 2, S.flameSacDeep);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 5, sz - 4, s * 4, hy - 2, sz - 2, S.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy forked lizard tongue & lower venom teeth
+      wg.ellipsoid(0, jy + 1, jz, 4.2, 2.2, 2.6, mossBelly);
+      wg.box(-2, jy + 1, jz + 2, 2, jy + 2, sz - 3, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 2, jy + 1, sz - 4, s * 3, jy + 3, sz - 2, S.boneIvory);
       }
     },
     onEar(wg, s, [ex, ey, ez]) {
@@ -1368,6 +1396,22 @@ export function buildMossbackMaulBear(id, ctx = {}) {
     onPelvis(wg) {
       wg.ellipsoid(0, 39, -16, 11, 4.5, 11, S.mossGreen);
     },
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall, upper palate & upper ursine canines
+      wg.box(-5, hy - 7, hz + 3, 5, hy - 1, hz + 7, S.velvetCrimson);
+      wg.box(-4, hy - 3, hz + 7, 4, hy - 2, sz - 2, S.flameSacDeep);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 5, sz - 4, s * 4, hy - 2, sz - 2, S.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy bear tongue & lower fangs
+      wg.ellipsoid(0, jy + 1, jz, 5.5, 2.8, 3.0, tanMuzzle);
+      wg.box(-3, jy + 1, jz + 2, 3, jy + 2, sz - 3, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, S.boneIvory);
+      }
+    },
     onEar(wg, s, [ex, ey, ez]) {
       // Rounded thick bear ears
       wg.ellipsoid(ex + s * 2, ey + 4, ez - 1, 3.8, 4.0, 2.5, barkFur);
@@ -1421,6 +1465,22 @@ export function buildTwintailGaleWeasel(id, ctx = {}) {
     bellyCol: galeSilver,
     darkCol: S.clawDark,
     accentCol: cyanBlade,
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall, upper palate & sharp mustelid canines
+      wg.box(-3, hy - 5, hz + 2, 3, hy - 1, hz + 6, S.velvetCrimson);
+      wg.box(-3, hy - 3, hz + 6, 3, hy - 2, sz - 2, S.flameSacDeep);
+      for (const s of [-1, 1]) {
+        wg.box(s * 2, hy - 5, sz - 3, s * 3, hy - 2, sz - 1, S.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy crimson tongue & lower mustelid fangs
+      wg.ellipsoid(0, jy + 1, jz, 3.8, 2.2, 2.5, galeSilver);
+      wg.box(-2, jy + 1, jz + 2, 2, jy + 2, sz - 2, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 2, jy + 1, sz - 3, s * 3, jy + 3, sz - 1, S.boneIvory);
+      }
+    },
     onEar(wg, s, [ex, ey, ez]) {
       // Swept-back aerodynamic wind-blade ear crests!
       wg.vane([ex, ey, ez], [ex + s * 10, ey + 13, ez - 14], [ex + s * 4, ey + 3, ez - 11], galeSilver, cyanBlade, 1.0);
@@ -1484,6 +1544,9 @@ export function buildFrostfangTundraWolf(id, ctx = {}) {
       }
     },
     onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall & upper palate behind twin saber-fangs
+      wg.box(-4, hy - 6, hz + 3, 4, hy - 1, hz + 6, S.velvetCrimson);
+      wg.box(-3, hy - 3, hz + 6, 3, hy - 2, sz - 2, S.flameSacDeep);
       // Twin elongated frost-crystal saber-fangs projecting downward from upper lupine jaw!
       for (const s of [-1, 1]) {
         wg.sweep(
@@ -1493,6 +1556,14 @@ export function buildFrostfangTundraWolf(id, ctx = {}) {
           ],
           S.frostIce
         );
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy wolf tongue & lower frost-white fangs
+      wg.ellipsoid(0, jy + 1, jz, 4.6, 2.5, 2.8, snowRuff);
+      wg.box(-2, jy + 1, jz + 2, 2, jy + 2, sz - 3, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, S.frostWhite);
       }
     },
     onEar(wg, s, [ex, ey, ez]) {
@@ -1548,8 +1619,21 @@ export function buildRimeplateBoulderArmadillo(id, ctx = {}) {
       }
     },
     onHead(wg, hy, hz, sz) {
-      // Armored shovel-shaped icebreaker forehead shield
+      // Armored shovel-shaped icebreaker forehead shield + sealed pharyngeal back-wall & palate
       wg.box(-6, hy + 2, hz + 2, 6, hy + 6, sz + 1, S.frostIce);
+      wg.box(-4, hy - 5, hz + 2, 4, hy - 1, hz + 6, S.velvetCrimson);
+      wg.box(-3, hy - 3, hz + 6, 3, hy - 2, sz - 2, S.flameSacDeep);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 4, sz - 4, s * 4, hy - 2, sz - 2, S.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy crimson tongue & stone-crushing lower teeth
+      wg.ellipsoid(0, jy + 1, jz, 4.5, 2.4, 2.8, underHide);
+      wg.box(-2, jy + 1, jz + 2, 2, jy + 2, sz - 3, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, S.boneIvory);
+      }
     },
     onTail(wg, j, _p0, [x1, y1, z1]) {
       if (j === 2) {
@@ -1606,15 +1690,20 @@ export function buildVoltfinTigerLandshark(id, ctx = {}) {
       wg.vane([0, 31, 20], [0, 60, 1], [0, 31, -4], abyssalHide, voltCyan, 1.4);
       wg.line([[0, 36, 14], [0, 48, 6], [0, 57, 2]], tigerStripe, 1.2);
     },
-    onHead(wg, hy, _hz, sz) {
-      // Serrated white shark teeth lining upper predatory snout!
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall, upper shark palate & serrated predatory teeth
+      wg.box(-5, hy - 6, hz + 3, 5, hy - 1, hz + 7, S.velvetCrimson);
+      wg.box(-4, hy - 3, hz + 7, 4, hy - 2, sz - 2, S.flameSacDeep);
       for (const s of [-1, 1]) {
         for (let tz = sz - 10; tz <= sz - 2; tz += 3) {
           wg.line([[s * 5, hy - 3, tz], [s * 5, hy - 6, tz]], S.boneIvory, 0.9);
         }
       }
     },
-    onJaw(wg, jy, _jz, sz) {
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, broad fleshy shark tongue & lower serrated teeth
+      wg.ellipsoid(0, jy + 1, jz, 5.5, 2.8, 3.0, sharkBelly);
+      wg.box(-3, jy + 1, jz + 2, 3, jy + 2, sz - 3, S.velvetCrimson);
       for (const s of [-1, 1]) {
         for (let tz = sz - 9; tz <= sz - 3; tz += 3) {
           wg.line([[s * 4, jy + 1, tz], [s * 4, jy + 4, tz]], S.boneIvory, 0.9);
@@ -1679,11 +1768,22 @@ export function buildSaltcrustWaterjetBeast(id, ctx = {}) {
     onNeck(wg, ny, nz) {
       wg.ellipsoid(0, ny + 1, nz + 4, 15.5, 13.5, 8.5, spongeGold);
     },
-    onHead(wg, hy, _hz, sz) {
-      // Broad flattened hydrojet blowhole nozzle snout!
+    onHead(wg, hy, hz, sz) {
+      // Broad flattened hydrojet blowhole nozzle snout + sealed pharyngeal back-wall & palate
       wg.ellipsoid(0, hy + 1, sz, 7.5, 4.0, 4.5, seaHide);
+      wg.box(-5, hy - 6, hz + 3, 5, hy - 1, hz + 7, S.velvetCrimson);
+      wg.box(-4, hy - 3, hz + 7, 4, hy - 2, sz - 2, S.flameSacDeep);
       for (const s of [-1, 1]) {
         wg.box(s * 3 - 1, hy + 3, sz - 1, s * 3 + 1, hy + 5, sz + 1, S.thunderCyan);
+        wg.box(s * 3, hy - 4, sz - 4, s * 4, hy - 2, sz - 2, S.boneIvory);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping mandibular hinge, fleshy crimson tongue & lower aquatic crushing teeth
+      wg.ellipsoid(0, jy + 1, jz, 5.2, 2.6, 2.8, S.crystalSalt);
+      wg.box(-3, jy + 1, jz + 2, 3, jy + 2, sz - 3, S.velvetCrimson);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, jy + 1, sz - 4, s * 4, jy + 3, sz - 2, S.boneIvory);
       }
     },
     onFoot(wg, s, _f, [kx, , az]) {
@@ -1700,7 +1800,8 @@ export function buildSaltcrustWaterjetBeast(id, ctx = {}) {
 }
 
 /**
- * 22. 珊瑚刺背龟 (`c11_mhb_mon_coral_thornback_turtle`) — `quadruped`, vs = 0.023m
+ * 22. 珊瑚刺背龟 (`c11_mhb_mon_coral_thornback_turtle`) - `quadruped`, vs = 0.023m
+ * Sculpted snapping keratin beak oral cavity with crimson palate, tongue & closed pharyngeal back-wall.
  */
 export function buildCoralThornbackTurtle(id, ctx = {}) {
   const reefShell = paint('ashlar', 0x375e58);
@@ -1708,6 +1809,8 @@ export function buildCoralThornbackTurtle(id, ctx = {}) {
   const coralRed = paint('glaze', 0xe3546a);
   const coralOrange = paint('glaze', 0xf7944d);
   const coralTeal = paint('glaze', 0x52debf);
+  const palateCrimson = paint('glaze', 0x992636);
+  const pharynxDark = paint('glaze', 0x4f121b);
 
   return buildQuadrupedChassis(id, ctx, {
     vs: 0.023,
@@ -1736,7 +1839,6 @@ export function buildCoralThornbackTurtle(id, ctx = {}) {
     darkCol: S.bluestone,
     accentCol: coralRed,
     onTorso(wg) {
-      // Broad flanged tortoise carapace rim + towering symbiotic branching reef-coral pillars & thorns!
       wg.ellipsoid(0, 24, 6, 23, 13, 21, reefShell);
       wg.ellipsoid(0, 16, 6, 24, 3, 22, plastronSand);
       const spires = [
@@ -1755,12 +1857,22 @@ export function buildCoralThornbackTurtle(id, ctx = {}) {
       wg.ellipsoid(0, 22, -14, 19, 11, 14, reefShell);
       wg.sweep([[0, 31, -14, 3.5, 3.5, 3.5], [0, 46, -19, 1.5, 1.5, 1.5]], coralRed);
     },
-    onHead(wg, hy, _hz, sz) {
-      // Sharp hooked snapping-tortoise keratin beak
-      wg.sweep([[0, hy, sz - 2, 4.5, 4.2, 3.0], [0, hy - 4, sz + 3, 1.5, 2.2, 2.0]], plastronSand);
+    onHead(wg, hy, hz, sz) {
+      // Closed pharyngeal throat back-wall + upper palatal vault + serrated snapping keratin upper beak
+      wg.box(-4, hy - 5, hz + 3, 4, hy + 1, hz + 6, pharynxDark);
+      wg.box(-3, hy - 2, hz + 7, 3, hy - 1, sz - 1, palateCrimson);
+      wg.sweep([[0, hy, sz - 2, 4.6, 4.2, 3.0], [0, hy - 4, sz + 3, 1.6, 2.3, 2.0]], plastronSand);
+      for (const s of [-1, 1]) {
+        wg.box(s * 3, hy - 3, hz + 8, s * 4, hy - 2, sz, plastronSand);
+      }
+    },
+    onJaw(wg, jy, jz, sz) {
+      // Overlapping jaw hinge condyles + hooked lower keratin tomium + fleshy coral-pink tortoise tongue
+      wg.ellipsoid(0, jy + 2, jz, 4.6, 2.6, 2.6, reefShell);
+      wg.box(-2, jy + 1, jz + 2, 2, jy + 2, sz - 3, coralRed);
+      wg.sweep([[0, jy, sz - 3, 3.2, 2.2, 2.2], [0, jy + 2, sz + 1, 1.4, 1.8, 1.6]], plastronSand);
     },
     onEar(wg, s, [ex, ey, ez]) {
-      // Lateral armored cheek horn-scutes (`ear_L` / `ear_R`)
       wg.sweep([[ex, ey - 2, ez, 2.5, 2.5, 2.5], [ex + s * 6, ey, ez - 5, 1.2, 1.2, 1.2]], coralOrange);
     },
   });
@@ -1772,9 +1884,9 @@ export function buildCoralThornbackTurtle(id, ctx = {}) {
  * ========================================================================== */
 
 /**
- * 17. 寒冠白毛猿 (`c11_mhb_mon_chillcrest_white_ape`) — `biped` (>= 12 bones, `roar`), vs = 0.023m
- * Forward-leaning muscular snow-white alpine great-ape, crimson roaring face crowned by a
- * towering translucent ice-blue prism crest, frost-encrusted heavy knuckle-fists, and powerful legs.
+ * 17. 寒冠白毛猿 (`c11_mhb_mon_chillcrest_white_ape`) - `biped` (>= 12 bones, `roar`), vs = 0.023m
+ * Forward-leaning muscular snow-white alpine great-ape with sculpted roaring oral cavity,
+ * closed pharyngeal throat wall, fleshy tongue, canine tusks, and deep socket overlaps.
  */
 export function buildChillcrestWhiteApe(id, ctx = {}) {
   const vs = 0.023;
@@ -1784,56 +1896,58 @@ export function buildChillcrestWhiteApe(id, ctx = {}) {
   const silverFur = paint('fur', 0xb0c2d4);
   const slateSkin = paint('scale', 0x3b4959);
   const crimsonFace = paint('glaze', 0xd64535);
+  const palateRose = paint('glaze', 0xb83342);
+  const pharynxDark = paint('glaze', 0x4d121a);
 
-  // Pelvis (y = 28, z = -6)
   wBone('pelvis', 'root', [0, 28, -6], [-18, 18, 18, 40, -18, 8], (wg) => {
     wg.ellipsoid(0, 28, -6, 13.5, 9.5, 10.5, silverFur);
   });
 
-  // Broad barrel-chested forward-leaning ape torso (y = 44, z = 4)
-  wBone('torso', 'pelvis', [0, 34, -3], [-24, 24, 28, 64, -14, 22], (wg) => {
+  wBone('torso', 'pelvis', [0, 34, -3], [-24, 24, 26, 64, -14, 22], (wg) => {
     wg.sweep(
       [
-        [0, 33, -4, 13.0, 9.5, 10.0],
+        [0, 31, -5, 13.2, 9.8, 10.2],
         [0, 46, 5, 18.5, 14.5, 13.5],
         [0, 54, 10, 15.0, 11.5, 10.5],
       ],
       (x, y, z) => (z > 9 && Math.abs(x) < 10 && y < 50 ? slateSkin(x, y, z) : snowPelt(x, y, z))
     );
-    // Dorsal frost-crystal ridge plates along shoulder hump
     for (const z of [-2, 4, 10]) {
       wg.sweep([[0, 56, z, 3.0, 3.0, 2.5], [0, 63, z - 4, 1.2, 1.2, 1.2]], S.frostIce);
     }
   });
 
-  // Thick muscular neck_0 (y = 55, z = 11)
-  wBone('neck_0', 'torso', [0, 54, 10], [-14, 14, 48, 66, 3, 22], (wg) => {
-    wg.ellipsoid(0, 57, 13, 10.5, 7.0, 8.0, snowPelt);
+  wBone('neck_0', 'torso', [0, 54, 10], [-14, 14, 47, 66, 3, 23], (wg) => {
+    wg.ellipsoid(0, 56, 12, 11.0, 7.5, 8.5, snowPelt);
   });
 
-  // Roaring crimson-masked ape head crowned with towering ice-blue crystalline prism crest!
-  wBone('head', 'neck_0', [0, 59, 15], [-16, 16, 53, 86, 6, 32], (wg) => {
+  wBone('head', 'neck_0', [0, 59, 15], [-16, 16, 52, 86, 6, 32], (wg) => {
     wg.ellipsoid(0, 62, 18, 9.5, 9.0, 9.5, snowPelt);
     wg.ellipsoid(0, 61, 24, 6.8, 5.8, 4.5, crimsonFace);
-    // Heavy brow ridge & fierce eyes
+    // Closed pharyngeal throat back-wall + upper mucosal palate + upper canine fangs & incisor ridge
+    wg.box(-4, 55, 18, 4, 60, 21, pharynxDark);
+    wg.box(-4, 58, 22, 4, 60, 27, palateRose);
+    wg.box(-3, 57, 27, 3, 58, 28, S.boneIvory);
     wg.box(-6, 64, 25, 6, 66, 28, silverFur);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 3.5, 63, 27, 1.4, 1.4, 1.5, 0xffe45c);
-      // White cheek beard mutton-chops
+      wg.line([[s * 4, 58, 26], [s * 4, 55, 27]], S.boneIvory, 1.1);
       wg.sweep([[s * 8, 60, 19, 3.5, 4.0, 3.5], [s * 12, 55, 21, 1.6, 2.0, 1.8]], snowPelt);
     }
-    // Signature Towering Triple-Pronged Ice-Blue Prism Crest (`头顶冰蓝棱冠`, y = 68..84)!
     wg.sweep([[0, 68, 18, 4.2, 4.0, 4.5], [0, 84, 12, 1.4, 1.4, 1.8]], S.frostIce);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 4, 67, 18, 3.0, 3.0, 3.2], [s * 9, 79, 13, 1.2, 1.2, 1.4]], S.frostDeep);
     }
   });
 
-  // Roaring fanged lower ape jaw
-  wBone('jaw', 'head', [0, 56, 20], [-10, 10, 49, 60, 16, 31], (wg) => {
-    wg.ellipsoid(0, 55, 24, 6.0, 3.5, 5.2, slateSkin);
+  // Roaring fanged lower ape jaw with condyle socket overlap, concave gum trough & muscular tongue
+  wBone('jaw', 'head', [0, 56, 20], [-10, 10, 49, 61, 15, 31], (wg) => {
+    wg.ellipsoid(0, 57, 19, 5.2, 3.0, 3.0, slateSkin);
+    wg.ellipsoid(0, 54, 24, 6.0, 3.2, 5.2, slateSkin);
+    wg.box(-3, 55, 21, 3, 56, 27, palateRose);
+    wg.box(-2, 56, 27, 2, 57, 28, S.boneIvory);
     for (const s of [-1, 1]) {
-      wg.line([[s * 4, 56, 27], [s * 4, 60, 28]], S.boneIvory, 1.1);
+      wg.line([[s * 4, 55, 26], [s * 4, 59, 28]], S.boneIvory, 1.1);
     }
   });
 
@@ -1842,36 +1956,38 @@ export function buildChillcrestWhiteApe(id, ctx = {}) {
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
     wBone(`ear_${side}`, 'head', [s * 9, 62, 18], [...xBox(7, 16), 58, 68, 14, 23], (wg) => {
-      wg.ellipsoid(s * 10, 62, 18, 2.2, 3.0, 2.2, slateSkin);
+      wg.ellipsoid(s * 10, 62, 18, 2.4, 3.0, 2.4, slateSkin);
     });
 
-    // Long powerhouse brawler arms (`arm_L/R_upper` -> `arm_L/R_lower` -> `hand_L/R` frost-fists!)
-    wBone(`arm_${side}_upper`, 'torso', [s * 17, 50, 7], [...xBox(12, 32), 26, 58, -2, 20], (wg) => {
-      wg.sweep([[s * 16, 50, 7, 7.0, 7.5, 7.0], [s * 23, 31, 11, 6.2, 6.2, 6.2]], snowPelt);
+    wBone(`arm_${side}_upper`, 'torso', [s * 17, 50, 7], [...xBox(11, 32), 26, 58, -2, 20], (wg) => {
+      wg.ellipsoid(s * 16, 50, 7, 7.2, 7.5, 7.2, snowPelt);
+      wg.sweep([[s * 16, 50, 7, 7.0, 7.5, 7.0], [s * 23, 31, 11, 6.4, 6.4, 6.4]], snowPelt);
     });
 
-    wBone(`arm_${side}_lower`, `arm_${side}_upper`, [s * 23, 31, 11], [...xBox(15, 34), 8, 36, 4, 26], (wg) => {
+    wBone(`arm_${side}_lower`, `arm_${side}_upper`, [s * 23, 31, 11], [...xBox(15, 34), 8, 37, 4, 26], (wg) => {
+      wg.ellipsoid(s * 23, 31, 11, 6.5, 6.5, 6.5, snowPelt);
       wg.sweep([[s * 23, 31, 11, 6.4, 6.4, 6.4], [s * 24, 12, 18, 7.2, 7.2, 7.2]], snowPelt);
-      // Frozen rime-ice forearm bracer plates!
       wg.sweep([[s * 26, 27, 12, 3.0, 4.0, 3.0], [s * 29, 15, 17, 2.5, 3.5, 2.5]], S.frostIce);
     });
 
-    wBone(`hand_${side}`, `arm_${side}_lower`, [s * 24, 12, 18], [...xBox(15, 34), 0, 16, 10, 28], (wg) => {
-      // Colossal frost-encrusted ice-knuckle fist resting at ground level!
+    wBone(`hand_${side}`, `arm_${side}_lower`, [s * 24, 12, 18], [...xBox(15, 34), 0, 17, 10, 28], (wg) => {
+      wg.ellipsoid(s * 24, 12, 18, 6.6, 4.2, 6.6, snowPelt);
       wg.ellipsoid(s * 24, 6, 19, 7.5, 6.0, 7.5, slateSkin);
       wg.ellipsoid(s * 24, 7, 23, 7.0, 4.5, 3.5, S.frostIce);
     });
 
-    // Sturdy plantigrade ape hindlegs (`leg_L/R_upper` -> `leg_L/R_lower` -> `foot_L/R`)
-    wBone(`leg_${side}_upper`, 'pelvis', [s * 11, 25, -6], [...xBox(4, 21), 11, 30, -14, 4], (wg) => {
+    wBone(`leg_${side}_upper`, 'pelvis', [s * 11, 25, -6], [...xBox(4, 21), 11, 31, -14, 4], (wg) => {
+      wg.ellipsoid(s * 11, 26, -6, 6.6, 6.8, 6.6, silverFur);
       wg.sweep([[s * 11, 26, -6, 6.5, 6.8, 6.5], [s * 13, 14, -2, 5.5, 5.5, 5.5]], silverFur);
     });
 
-    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 13, 14, -2], [...xBox(6, 21), 2, 18, -11, 5], (wg) => {
-      wg.sweep([[s * 13, 14, -2, 5.2, 5.2, 5.2], [s * 13, 4, -5, 4.5, 4.5, 4.5]], silverFur);
+    wBone(`leg_${side}_lower`, `leg_${side}_upper`, [s * 13, 14, -2], [...xBox(6, 21), 2, 19, -11, 5], (wg) => {
+      wg.ellipsoid(s * 13, 14, -2, 5.4, 5.4, 5.4, silverFur);
+      wg.sweep([[s * 13, 14, -2, 5.2, 5.2, 5.2], [s * 13, 4, -5, 4.6, 4.6, 4.6]], silverFur);
     });
 
-    wBone(`foot_${side}`, `leg_${side}_lower`, [s * 13, 4, -5], [...xBox(6, 21), 0, 7, -11, 7], (wg) => {
+    wBone(`foot_${side}`, `leg_${side}_lower`, [s * 13, 4, -5], [...xBox(6, 21), 0, 8, -11, 7], (wg) => {
+      wg.ellipsoid(s * 13, 4, -5, 4.6, 3.2, 4.6, silverFur);
       wg.ellipsoid(s * 13, 2.5, -1, 5.2, 2.8, 6.8, slateSkin);
     });
   }
@@ -1880,9 +1996,9 @@ export function buildChillcrestWhiteApe(id, ctx = {}) {
 }
 
 /**
- * 18. 雪峰钩爪鹫 (`c11_mhb_mon_snowpeak_hooktalon_vulture`) — `avian` (>= 10 bones, `fly`), vs = 0.022m
- * Broad charcoal-and-frost-white primary wings, snow-white downy neck collar, pale bone-crested
- * vulture skull with hooked golden tearing beak, and curved forged-steel raptor talons.
+ * 18. 雪峰钩爪鹫 (`c11_mhb_mon_snowpeak_hooktalon_vulture`) - `avian` (4-fold wings [4,4], `fly`), vs = 0.022m
+ * Upgraded to 4-fold articulated alpine soaring wings (`shoulder -> inner -> wrist -> tip`),
+ * sculpted hooked raptor beak oral cavity with closed pharyngeal throat back-wall & tongue, and socket overlaps.
  */
 export function buildSnowpeakHooktalonVulture(id, ctx = {}) {
   const vs = 0.022;
@@ -1893,6 +2009,8 @@ export function buildSnowpeakHooktalonVulture(id, ctx = {}) {
   const whiteDown = paint('fur', 0xf2f7fc);
   const raptorGold = paint('scale', 0xd99e32);
   const crimsonSkin = paint('glaze', 0xd94b38);
+  const palateRose = paint('glaze', 0xb83240);
+  const pharynxDark = paint('glaze', 0x52131b);
 
   wBone('pelvis', 'root', [0, 30, -8], [-16, 16, 19, 42, -22, 6], (wg) => {
     wg.ellipsoid(0, 30, -8, 10.5, 9.0, 12.0, charcoalPlume);
@@ -1901,28 +2019,28 @@ export function buildSnowpeakHooktalonVulture(id, ctx = {}) {
   wBone('torso', 'pelvis', [0, 34, 2], [-20, 20, 22, 52, -8, 26], (wg) => {
     wg.sweep(
       [
-        [0, 32, -2, 10.5, 9.0, 8.0],
+        [0, 31, -3, 10.6, 9.2, 8.5],
         [0, 39, 10, 13.0, 12.0, 11.5],
         [0, 44, 19, 10.5, 9.5, 7.5],
       ],
       (x, y, z) => (y < 33 ? frostFeather(x, y, z) : charcoalPlume(x, y, z))
     );
-    // Fluffy snow-white downy neck-ruff collar (`披雪白颈绒围领`)!
     wg.ellipsoid(0, 45, 20, 12.5, 9.5, 7.0, whiteDown);
   });
 
   wBone('neck_0', 'torso', [0, 46, 21], [-10, 10, 40, 62, 15, 34], (wg) => {
-    wg.sweep([[0, 46, 20, 6.5, 6.5, 5.5], [0, 56, 28, 4.8, 4.8, 4.8]], crimsonSkin);
+    wg.sweep([[0, 45, 19, 6.8, 6.8, 5.8], [0, 56, 28, 5.0, 5.0, 5.0]], crimsonSkin);
   });
 
   wBone('head', 'neck_0', [0, 56, 28], [-12, 12, 50, 74, 20, 50], (wg) => {
     wg.ellipsoid(0, 58, 31, 6.2, 5.8, 7.2, crimsonSkin);
-    // Pale ossified bone helmet-crest crowning the vulture skull (`苍白骨质冠`)!
     wg.sweep([[0, 62, 31, 3.2, 3.5, 5.5], [0, 71, 24, 1.4, 2.0, 2.5]], S.boneIvory);
-    // Wickedly hooked golden-amber tearing raptor upper beak!
+    // Closed pharyngeal throat back-wall + upper palatal vault + hooked golden tearing upper beak
+    wg.box(-3, 53, 33, 3, 58, 36, pharynxDark);
+    wg.box(-2, 56, 36, 2, 57, 42, palateRose);
     wg.sweep(
       [
-        [0, 58, 36, 3.8, 3.6, 3.5],
+        [0, 58, 36, 3.8, 3.4, 3.5],
         [0, 57, 44, 2.4, 2.8, 3.0],
         [0, 52, 46, 1.1, 1.8, 1.5],
       ],
@@ -1930,48 +2048,66 @@ export function buildSnowpeakHooktalonVulture(id, ctx = {}) {
     );
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.2, 59, 33, 1.6, 1.6, 1.8, 0xffe454);
+      wg.box(s * 2, 55, 38, s * 3, 56, 43, raptorGold);
     }
   });
 
   wBone('jaw', 'head', [0, 54, 34], [-7, 7, 49, 58, 30, 45], (wg) => {
-    wg.sweep([[0, 54, 34, 3.0, 2.0, 3.0], [0, 54, 42, 1.5, 1.3, 2.2]], raptorGold);
+    wg.ellipsoid(0, 55, 33, 3.4, 2.4, 2.6, crimsonSkin);
+    wg.sweep([[0, 53, 34, 3.0, 1.9, 3.0], [0, 53, 42, 1.5, 1.3, 2.2]], raptorGold);
+    wg.box(-1, 54, 35, 1, 55, 40, palateRose);
   });
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    // Swept bone brow horns (`ear_L` / `ear_R`)
     wBone(`ear_${side}`, 'head', [s * 5, 61, 29], [...xBox(3, 13), 58, 69, 21, 32], (wg) => {
-      wg.sweep([[s * 5, 61, 29, 1.8, 1.8, 1.8], [s * 10, 66, 23, 1.0, 1.0, 1.0]], S.boneIvory);
+      wg.sweep([[s * 5, 61, 29, 1.9, 1.9, 1.9], [s * 10, 66, 23, 1.0, 1.0, 1.0]], S.boneIvory);
     });
 
-    // Broad two-stage alpine soaring wings (`wing_L/R_inner` + `wing_L/R_outer`) with frost-white trailing primaries!
-    wBone(`wing_${side}_inner`, 'torso', [s * 11, 42, 12], [...xBox(8, 46), 32, 66, -18, 24], (wg) => {
-      wg.sweep([[s * 11, 42, 12, 4.2, 3.8, 4.2], [s * 40, 58, 16, 3.2, 3.0, 3.2]], charcoalPlume);
-      wg.vane([s * 11, 42, 12], [s * 40, 58, 16], [s * 20, 36, -14], charcoalPlume, frostFeather, 1.1);
+    // Four-Fold Articulated Alpine Soaring Wings (shoulder -> inner -> wrist -> tip) with 2-cell hinge overlaps!
+    const pSh = [s * 11, 42, 12];
+    const pEl = [s * 27, 50, 14];
+    const pWr = [s * 47, 58, 15];
+    const pMid = [s * 67, 55, 9];
+    const pTip = [s * 84, 50, 2];
+
+    wBone(`wing_${side}_shoulder`, 'torso', pSh, [...xBox(8, 31), 32, 56, -14, 20], (wg) => {
+      wg.ellipsoid(pSh[0], pSh[1], pSh[2], 4.4, 4.0, 4.4, charcoalPlume);
+      wg.sweep([[...pSh, 4.2, 3.8, 4.2], [...pEl, 3.8, 3.4, 3.8]], charcoalPlume);
+      wg.vane(pSh, pEl, [s * 18, 36, -10], charcoalPlume, frostFeather, 1.1);
     });
 
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 40, 58, 16], [...xBox(36, 86), 34, 66, -26, 22], (wg) => {
-      const wrist = [s * 40, 58, 16];
-      const p1 = [s * 82, 52, 4];
-      const p2 = [s * 72, 43, -12];
-      const p3 = [s * 52, 38, -22];
-      wg.sweep([[...wrist, 3.0, 2.8, 3.0], [...p1, 1.3, 1.3, 1.3]], charcoalPlume);
-      wg.vane(wrist, p1, p2, charcoalPlume, frostFeather, 1.0);
-      wg.vane(wrist, p2, p3, frostFeather, charcoalPlume, 1.0);
+    wBone(`wing_${side}_inner`, `wing_${side}_shoulder`, pEl, [...xBox(23, 51), 34, 63, -18, 21], (wg) => {
+      wg.ellipsoid(pEl[0], pEl[1], pEl[2], 3.9, 3.5, 3.9, charcoalPlume);
+      wg.sweep([[...pEl, 3.6, 3.2, 3.6], [...pWr, 3.2, 3.0, 3.2]], charcoalPlume);
+      wg.vane(pEl, pWr, [s * 34, 38, -14], charcoalPlume, frostFeather, 1.05);
     });
 
-    // Scaled raptor legs & steel-curved tearing hook-talons (`leg_BL/R_upper/lower` -> `foot_BL/R`)
+    wBone(`wing_${side}_wrist`, `wing_${side}_inner`, pWr, [...xBox(43, 71), 36, 63, -22, 20], (wg) => {
+      wg.ellipsoid(pWr[0], pWr[1], pWr[2], 3.3, 3.0, 3.3, charcoalPlume);
+      wg.sweep([[...pWr, 3.0, 2.8, 3.0], [...pMid, 2.2, 2.1, 2.2]], charcoalPlume);
+      wg.vane(pWr, pMid, [s * 54, 40, -18], charcoalPlume, frostFeather, 1.0);
+    });
+
+    wBone(`wing_${side}_tip`, `wing_${side}_wrist`, pMid, [...xBox(63, 87), 36, 60, -20, 15], (wg) => {
+      wg.ellipsoid(pMid[0], pMid[1], pMid[2], 2.4, 2.2, 2.4, charcoalPlume);
+      wg.sweep([[...pMid, 2.1, 2.0, 2.1], [...pTip, 1.3, 1.3, 1.3]], frostFeather);
+      wg.vane(pMid, pTip, [s * 74, 41, -14], frostFeather, charcoalPlume, 0.95);
+    });
+
     wBone(`leg_B${side}_upper`, 'pelvis', [s * 8, 26, -4], [...xBox(3, 16), 12, 31, -12, 6], (wg) => {
-      wg.sweep([[s * 8, 27, -4, 5.2, 5.5, 5.2], [s * 10, 15, 1, 3.6, 3.6, 3.6]], charcoalPlume);
+      wg.sweep([[s * 8, 27, -4, 5.2, 5.5, 5.2], [s * 10, 15, 1, 3.7, 3.7, 3.7]], charcoalPlume);
     });
 
     wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 10, 15, 1], [...xBox(5, 16), 2, 19, -9, 6], (wg) => {
-      wg.sweep([[s * 10, 15, 1, 3.2, 3.2, 3.2], [s * 10, 4, -3, 2.5, 2.5, 2.5]], raptorGold);
+      wg.ellipsoid(s * 10, 15, 1, 3.6, 3.6, 3.6, charcoalPlume);
+      wg.sweep([[s * 10, 15, 1, 3.2, 3.2, 3.2], [s * 10, 4, -3, 2.6, 2.6, 2.6]], raptorGold);
     });
 
     wBone(`foot_B${side}`, `leg_B${side}_lower`, [s * 10, 4, -3], [...xBox(3, 18), 0, 8, -13, 12], (wg) => {
+      wg.ellipsoid(s * 10, 4, -3, 2.8, 2.6, 2.8, raptorGold);
       wg.ellipsoid(s * 10, 3, -2, 3.5, 2.2, 3.8, raptorGold);
       for (const dx of [-3, 0, 3]) {
         wg.sweep([[s * 10 + dx, 3, 0, 1.5, 1.5, 1.5], [s * 10 + dx * 1.3, 1, 9, 0.9, 0.9, 0.9]], S.forgedIron);
@@ -1980,12 +2116,11 @@ export function buildSnowpeakHooktalonVulture(id, ctx = {}) {
     });
   }
 
-  // Two-stage wedge tail fan (`tail_0` -> `tail_1`)
   wBone('tail_0', 'pelvis', [0, 29, -18], [-12, 12, 22, 36, -36, -14], (wg) => {
-    wg.vane([0, 30, -17], [-10, 26, -34], [10, 26, -34], charcoalPlume, frostFeather, 1.1);
+    wg.vane([0, 30, -16], [-10, 26, -34], [10, 26, -34], charcoalPlume, frostFeather, 1.1);
   });
   wBone('tail_1', 'tail_0', [0, 26, -33], [-16, 16, 18, 32, -52, -30], (wg) => {
-    wg.vane([0, 27, -32], [-14, 22, -49], [14, 22, -49], frostFeather, charcoalPlume, 1.0);
+    wg.vane([0, 27, -31], [-14, 22, -49], [14, 22, -49], frostFeather, charcoalPlume, 1.0);
   });
 
   return complete();
@@ -2023,11 +2158,18 @@ export function buildSawclawReefGiantcrab(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 19, 17], [-14, 14, 12, 28, 12, 27], (wg) => {
     wg.ellipsoid(0, 19, 19, 10.5, 5.5, 5.2, shellPurple);
+    // Sealed pharyngeal oral back-wall & reef-teal upper labrum palate
+    wg.box(-4, 15, 16, 4, 20, 19, shellPurple);
+    wg.box(-3, 16, 19, 3, 17, 23, reefTeal);
   });
 
   wBone('jaw', 'head', [0, 15, 20], [-10, 10, 10, 20, 16, 28], (wg) => {
+    // Overlapping mandibular hinge, crimson hypopharynx oral lobe & twin serrated bone mandibles
+    wg.ellipsoid(0, 16, 20, 4.5, 2.2, 2.5, shellPurple);
+    wg.box(-2, 15, 20, 2, 16, 24, S.velvetCrimson);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 3.8, 15, 23, 3.5, 2.5, 3.2, reefTeal);
+      wg.box(s * 2, 14, 24, s * 3, 16, 26, S.boneIvory);
     }
   });
 
@@ -2129,14 +2271,21 @@ export function buildSanddiveSickleScorpion(id, ctx = {}) {
 
   wBone('head', 'torso', [0, 16, 16], [-14, 14, 10, 24, 11, 28], (wg) => {
     wg.ellipsoid(0, 16, 19, 10.5, 5.5, 6.5, ironChitin);
+    // Sealed pharyngeal oral back-wall & crimson upper palate
+    wg.box(-4, 12, 16, 4, 17, 19, ironChitin);
+    wg.box(-3, 13, 19, 3, 14, 24, S.velvetCrimson);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5, 18, 23, 1.6, 1.6, 1.8, 0xff5238);
     }
   });
 
   wBone('jaw', 'head', [0, 13, 22], [-9, 9, 9, 18, 18, 30], (wg) => {
+    // Overlapping cheliceral hinge, crimson oral tongue lobe & twin pincer chelicerae
+    wg.ellipsoid(0, 14, 21, 4.0, 2.2, 2.5, ironChitin);
+    wg.box(-2, 13, 21, 2, 14, 25, S.velvetCrimson);
     for (const s of [-1, 1]) {
       wg.sweep([[s * 3, 13, 22, 2.5, 2.2, 2.5], [s * 2, 12, 28, 1.2, 1.2, 1.5]], ironChitin);
+      wg.box(s * 2, 12, 26, s * 2, 13, 28, S.boneIvory);
     }
   });
 
@@ -2209,147 +2358,243 @@ export function buildSanddiveSickleScorpion(id, ctx = {}) {
 }
 
 /**
- * 24. 红岩撞角龙 (`c11_mhb_mon_redrock_ramhorn_drake`) — `winged_drake` (>= 18 bones, `fly`), vs = 0.024m
- * Strictly provides ALL 18 `quadruped` joints PLUS `wing_L_inner, wing_L_outer, wing_R_inner, wing_R_outer` (27 nodes)!
- * Heavily armored russet-basalt scaled drake body, massive forward-coiled red-gold siege ram-horns,
- * wide two-stage dark-crimson magma-veined wing membranes, four clawed legs, and heavy rock-crushing tail club.
+ * 24. 红岩撞角龙 (`c11_mhb_mon_redrock_ramhorn_drake`) - `winged_drake` (4-fold wings [4,4], `fly`), vs = 0.025m
+ * Adult canyon siege-drake scale (span ~5.35m, length ~5.20m, height ~2.42m) built with continuous
+ * Hermite axialProfile loft, 4-fold articulated magma-veined wings, coiled red-gold siege ram-horns,
+ * sculpted oral cavity with closed pharyngeal back-wall & tongue, and spiked basalt tail mace.
  */
-export function buildRedrockRamhornDrake(id, ctx = {}) {
-  const vs = 0.024;
-  const { wBone, complete } = createWorldRig(id, vs, 'winged_drake', ctx);
+const RAMHORN_HIDE_A = paint('scale', 0x8a3d2c);
+const RAMHORN_HIDE_B = paint('scale', 0xa64d36);
+const RAMHORN_BELLY = paint('plaster', 0xc9a184);
+const RAMHORN_RIDGE = paint('ashlar', 0x3b241f);
+const RAMHORN_MEMBRANE = paint('scale', 0x6b2620);
 
-  const redrockScale = paint('scale', 0x874332);
-  const basaltPlate = paint('ashlar', 0x3b2722);
-  const sandBelly = paint('scale', 0xc9a184);
-  const ramGold = paint('metal', 0xd99241);
-  const wingMembrane = paint('feather', 0x6b2820);
-  const bodyShade = (x, y, z) => (y < 24 ? sandBelly(x, y, z) : redrockScale(x, y, z));
+const RAMHORN_SECTIONS = axialProfile([
+  [-110, 36, 2.2, 2.2],
+  [-87, 35, 3.8, 4.0],
+  [-62, 36, 5.8, 6.0],
+  [-38, 39, 8.8, 9.0],
+  [-18, 42, 13.8, 13.0],
+  [0, 44, 15.2, 15.0],
+  [19, 47, 17.5, 18.2],
+  [33, 53, 12.8, 14.0],
+  [47, 65, 9.0, 9.8],
+  [60, 75, 8.6, 8.5],
+  [71, 78, 10.6, 9.8],
+  [82, 77, 9.4, 8.2],
+  [93, 75, 6.4, 5.2],
+  [97, 74, 3.6, 2.8],
+]);
 
-  wBone('pelvis', 'root', [0, 29, -18], [-18, 18, 16, 46, -36, 4], (wg) => {
-    wg.ellipsoid(0, 29, -18, 13.5, 11.5, 15.5, bodyShade);
-    for (const z of [-26, -18, -10]) {
-      wg.sweep([[0, 39, z, 2.5, 2.5, 2.5], [0, 45, z - 3, 1.2, 1.2, 1.2]], basaltPlate);
-    }
-  });
+function ramhornScaleShade(x, y, z, v) {
+  const bx = x >> 3;
+  const by = y >> 2;
+  const bz = z >> 3;
+  if (v < -0.52) return RAMHORN_BELLY(bx, by, bz);
+  if (v > 0.76) return RAMHORN_RIDGE(bx, by, bz);
+  return (by + bz) % 3 === 0 ? RAMHORN_HIDE_B(bx, by, bz) : RAMHORN_HIDE_A(bx, by, bz);
+}
 
-  wBone('torso', 'pelvis', [0, 32, -2], [-22, 22, 18, 54, -8, 28], (wg) => {
-    wg.sweep(
-      [
-        [0, 31, -4, 13.5, 11.5, 8.0],
-        [0, 35, 10, 16.5, 14.5, 14.0],
-        [0, 37, 22, 13.0, 12.0, 7.0],
-      ],
-      bodyShade
+function addRamhornFourFoldWing(part, s, side) {
+  const names = ['shoulder', 'inner', 'wrist', 'tip'];
+  const cuts = [13, 37, 61, 85, 107];
+  const chordAt = (u, along) =>
+    Math.floor(
+      Math.min(
+        10 + 1.15 * (u - 13),
+        4 + Math.pow(Math.max(0, 1 - (u - 13) / 94), 0.62) * (36 - 7 * Math.sin(Math.PI * along))
+      )
     );
-    for (const z of [0, 8, 16]) {
-      wg.sweep([[0, 46, z, 2.8, 2.8, 2.5], [0, 53, z - 4, 1.2, 1.2, 1.2]], basaltPlate);
+  const ridge = (u) => 56 + Math.round(7 * Math.sin((u - 13) * 0.042));
+  const edge = (u) => 18 + Math.round(5 * Math.sin((u - 13) * 0.046) - 0.19 * (u - 13));
+
+  for (let i = 0; i < 4; i += 1) {
+    const start = cuts[i];
+    const end = cuts[i + 1];
+    const boneName = `wing_${side}_`;
+    part(
+      boneName + names[i],
+      i ? boneName + names[i - 1] : 'torso',
+      [s * start, ridge(start), edge(start)],
+      [s < 0 ? -end - 2 : start - 2, 34, -38],
+      [s < 0 ? 2 - start : end + 2, 74, 30],
+      ({ point, rod }) => {
+        for (let u = start - 1; u <= end + (i < 3 ? 1 : 0); u += 1) {
+          const along = Math.max(0, Math.min(1, (u - start) / Math.max(1, end - start)));
+          const chord = chordAt(u, along);
+          const top = ridge(u);
+          const front = edge(u);
+          let previous = top;
+          for (let z = 0; z <= chord; z += 1) {
+            const camber = Math.max(0, Math.sin(Math.PI * along));
+            const y = top - camber * ((4 * z) / Math.max(1, chord) + 2.4 * Math.sin((Math.PI * z) / Math.max(1, chord)));
+            const isMagmaRib = z > 4 && z < chord - 4 && u % 18 <= 1;
+            const tint =
+              z < 3
+                ? 0x87402e
+                : z > chord - 3
+                  ? 0x3b241f
+                  : isMagmaRib
+                    ? 0xe86125
+                    : z < chord * 0.42
+                      ? 0x6e2820
+                      : 0x541e1a;
+            const next = Math.round(y);
+            for (let j = Math.min(previous, next) - 1; j <= Math.max(previous, next); j += 1) {
+              point(s * u, j, front - z, tint);
+            }
+            previous = next;
+          }
+        }
+        rod(
+          [
+            [s * start, ridge(start), edge(start), 2.6 - i * 0.24],
+            [s * end, ridge(end), edge(end), 1.8 - i * 0.2],
+          ],
+          0x87402e
+        );
+        const reach = chordAt(start, 0);
+        rod(
+          [
+            [s * start, ridge(start), edge(start), 1.8],
+            [s * (start + 3), ridge(start) - 1, edge(start) - reach + 3, 1.0],
+          ],
+          0x3b241f
+        );
+        if (i === 2) {
+          rod(
+            [
+              [s * start, ridge(start), edge(start), 2.2],
+              [s * (start + 3), ridge(start) + 6, edge(start) + 4, 1.0],
+            ],
+            0xd99241
+          );
+        }
+      }
+    );
+  }
+}
+
+function addRamhornDrakeLimb(part, s, side, front) {
+  const name = `leg_${front ? 'F' : 'B'}${side}`;
+  const z = front ? 19 : -18;
+  const hip = [s * 11, front ? 44 : 40, z];
+  const knee = [s * 17, 23, z + (front ? -6 : 6)];
+  const ankle = [s * 16, 6, z + (front ? 0 : -5)];
+  const from = s < 0 ? -26 : 3;
+  const to = s < 0 ? -3 : 26;
+
+  part(`${name}_upper`, front ? 'torso' : 'pelvis', hip, [from, 15, z - 16], [to, 54, z + 16], ({ rod }) => {
+    rod([[...hip, front ? 6.8 : 8.0], [...knee, 5.0]], 0x87402e);
+    rod([[s * 16, 35, z, 4.2], [...knee, 3.6]], 0xa34b34);
+  });
+  part(`${name}_lower`, `${name}_upper`, knee, [from, 2, z - 15], [to, 30, z + 15], ({ rod }) => {
+    rod([[...knee, 4.5], [...ankle, 3.5]], 0x3b241f);
+    rod([[...knee, 2.8], [s * 18, 16, z, 2.4]], 0x87402e);
+  });
+  part(`paw_${front ? 'F' : 'B'}${side}`, `${name}_lower`, ankle, [from, 0, z - 13], [to, 12, z + 19], ({ rod }) => {
+    rod([[...ankle, 3.6], [s * 16, 4, ankle[2] + 5, 4.2]], 0x3b241f);
+    for (const dx of [-3, 0, 3]) {
+      rod([[s * 16 + dx, 4, ankle[2] + 5, 2.1], [s * 16 + dx * 1.35, 1, ankle[2] + 11 - Math.abs(dx), 1.3]], 0xebe2cf);
     }
   });
+}
 
-  wBone('neck_0', 'torso', [0, 38, 22], [-14, 14, 28, 54, 17, 40], (wg) => {
-    wg.sweep([[0, 38, 21, 10.5, 10.0, 6.0], [0, 44, 35, 8.5, 8.5, 6.0]], bodyShade);
-    wg.sweep([[0, 47, 28, 2.4, 2.4, 2.2], [0, 53, 25, 1.1, 1.1, 1.1]], basaltPlate);
+export function buildRedrockRamhornDrake(id, ctx = {}) {
+  const r = rig(id, 0.025, 'winged_drake', ctx, {
+    lodStep: 3,
+    solve: makeBeastSolve(0.025, 'winged_drake'),
   });
+  const part = sculptor(r);
 
-  wBone('head', 'neck_0', [0, 44, 35], [-26, 26, 33, 64, 24, 62], (wg) => {
-    // Heavily domed battering-ram skull dome & armored muzzle!
-    wg.ellipsoid(0, 46, 41, 10.0, 9.0, 10.5, redrockScale);
-    wg.ellipsoid(0, 50, 44, 8.5, 5.5, 8.5, basaltPlate); // reinforced siege forehead dome
-    wg.sweep([[0, 44, 46, 7.2, 5.5, 5.0], [0, 43, 57, 4.8, 4.2, 4.5]], redrockScale);
+  const chain = [
+    ['pelvis', 'root', -35, 3, -16],
+    ['torso', 'pelvis', -2, 33, 0],
+    ['neck_0', 'torso', 30, 49, 32],
+    ['neck_1', 'neck_0', 46, 63, 47],
+    ['tail_0', 'pelvis', -58, -32, -34],
+    ['tail_1', 'tail_0', -83, -55, -57],
+    ['tail_2', 'tail_1', -110, -80, -81],
+  ];
+  for (const [name, parent, from, to, pivot] of chain) {
+    part(name, parent, [0, Math.round(RAMHORN_SECTIONS(pivot)[0]), pivot], [-22, 16, from - 8], [22, 102, to + 5], ({ loft, rod }) => {
+      loft(RAMHORN_SECTIONS, from, to, ramhornScaleShade);
+      for (let z = from + 5; z < to; z += 10) {
+        const [cy, , ry] = RAMHORN_SECTIONS(z);
+        const y = cy + ry - 1;
+        rod([[0, y - 1, z, 2.2], [0, y + Math.min(8, ry * 0.7), z - 5, 1.0]], 0x3b241f);
+      }
+      if (name === 'tail_2') {
+        // Signature Spiked Basalt Siege-Hammer Tail Mace!
+        rod([[0, 36, -95, 5.2], [0, 36, -108, 6.6]], 0x3b241f);
+        for (const s of [-1, 1]) {
+          rod([[s * 5, 36, -100, 2.3], [s * 11, 38, -104, 1.1]], 0xd99241);
+          rod([[s * 5, 36, -106, 2.1], [s * 10, 37, -110, 1.0]], 0xd99241);
+        }
+      }
+    });
+  }
 
-    // Colossal Coiled Red-Gold Siege Ram-Horns (`头顶向两侧盘曲粗壮赤金攻城巨羊角`)!
+  // Battering-ram armored skull + coiled red-gold siege ram-horns + sculpted upper palate & closed pharynx!
+  part('head', 'neck_1', [0, 75, 61], [-24, 64, 44], [24, 106, 99], ({ loft, rod, point }) => {
+    loft(RAMHORN_SECTIONS, 60, 97, (x, y, z, v) => {
+      if (y < 74) return null;
+      if (z > 69 && z < 94 && Math.abs(x) < 5 && y >= 74 && y <= 76) {
+        return y === 76 ? 0xa3323a : null; // upper mucosal palate vault
+      }
+      if (z >= 65 && z <= 69 && Math.abs(x) <= 5 && y >= 74 && y <= 77) {
+        return 0x52141c; // solid closed pharyngeal throat back-wall
+      }
+      return v > 0.55 && z > 67 && z < 89 ? RAMHORN_RIDGE(x >> 3, y >> 2, z >> 3) : ramhornScaleShade(x, y, z, v);
+    });
+    rod([[0, 85, 72, 5.8], [0, 84, 85, 4.8]], 0x3b241f);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 7.5, 46, 44, 2.0, 2.2, 2.5, 0xffbe3b);
-      wg.sweep(
+      rod(
         [
-          [s * 7, 50, 40, 4.5, 4.5, 4.5],
-          [s * 16, 56, 33, 4.0, 4.0, 4.0],
-          [s * 22, 47, 34, 3.2, 3.2, 3.2],
-          [s * 19, 39, 44, 2.2, 2.2, 2.2],
-          [s * 15, 42, 51, 1.3, 1.3, 1.3],
+          [s * 6, 84, 74, 4.2],
+          [s * 14, 93, 64, 3.5],
+          [s * 19, 84, 63, 2.8],
+          [s * 18, 73, 72, 2.1],
+          [s * 13, 76, 81, 1.3],
         ],
-        ramGold
+        0xd99241
       );
+      rod([[s * 8, 79, 79, 1.9], [s * 9, 80, 76, 1.4]], 0xffbe3b);
+      for (let z = 74; z <= 92; z += 5) {
+        const fx = s * (z > 86 ? 5 : 6);
+        point(fx, 74, z, 0xebe2cf);
+        point(fx, 73, z, 0xebe2cf);
+      }
     }
   });
 
-  wBone('jaw', 'head', [0, 39, 40], [-10, 10, 33, 44, 36, 57], (wg) => {
-    wg.sweep([[0, 39, 40, 6.0, 3.2, 4.5], [0, 38, 54, 3.8, 2.5, 4.0]], sandBelly);
+  // Articulated lower jaw with hinge overlap, concave oral floor, fleshy crimson tongue & lower fangs!
+  part('jaw', 'head', [0, 73, 65], [-13, 63, 60], [13, 79, 97], ({ loft, rod }) => {
+    loft(RAMHORN_SECTIONS, 61, 96, (x, y, z, v) => {
+      if (y >= 74) return null;
+      if (z >= 65 && z <= 69 && Math.abs(x) <= 4 && y >= 71) return 0x52141c;
+      if (z > 69 && z < 91 && Math.abs(x) <= 3 && y >= 72) return 0xc9424e; // muscular crimson tongue
+      return v < -0.55 ? RAMHORN_BELLY(x >> 3, y >> 2, z >> 3) : RAMHORN_RIDGE(x >> 3, y >> 2, z >> 3);
+    });
     for (const s of [-1, 1]) {
-      wg.line([[s * 3, 40, 51], [s * 3, 43, 52]], S.boneIvory, 1.0);
+      for (let z = 75; z <= 91; z += 5) {
+        const fx = s * (z > 85 ? 4 : 5);
+        rod([[fx, 72, z, 1.2], [fx, 75, z, 0.9]], 0xebe2cf);
+      }
     }
   });
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
-
-    // Jaw-angle armored cheek spikes (`ear_L` / `ear_R`)
-    wBone(`ear_${side}`, 'head', [s * 9, 44, 37], [...xBox(6, 18), 39, 50, 28, 40], (wg) => {
-      wg.sweep([[s * 9, 44, 37, 2.4, 2.4, 2.4], [s * 15, 46, 30, 1.1, 1.1, 1.1]], basaltPlate);
+    part(`ear_${side}`, 'head', [s * 9, 80, 69], [s < 0 ? -19 : 5, 74, 55], [s < 0 ? -5 : 19, 90, 74], ({ rod }) => {
+      rod([[s * 8, 80, 69, 2.4], [s * 15, 83, 60, 1.2]], 0x3b241f);
     });
-
-    // Wide Two-Stage Magma-Veined Drake Wings (`wing_L/R_inner` + `wing_L/R_outer`)!
-    wBone(`wing_${side}_inner`, 'torso', [s * 14, 41, 12], [...xBox(10, 50), 30, 68, -20, 26], (wg) => {
-      wg.sweep([[s * 14, 41, 12, 4.4, 4.4, 4.4], [s * 44, 60, 17, 3.5, 3.5, 3.5]], redrockScale);
-      wg.sweep([[s * 44, 60, 17, 2.2, 2.2, 2.2], [s * 46, 65, 23, 1.1, 1.1, 1.1]], ramGold);
-      wg.vane([s * 14, 40, 12], [s * 44, 59, 16], [s * 20, 33, -16], wingMembrane, S.lavaCrack, 1.0);
-    });
-
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 44, 60, 17], [...xBox(40, 88), 28, 66, -28, 22], (wg) => {
-      const wrist = [s * 44, 60, 17];
-      const t1 = [s * 84, 50, 4];
-      const t2 = [s * 72, 39, -14];
-      const t3 = [s * 54, 33, -24];
-      wg.sweep([[...wrist, 3.4, 3.4, 3.4], [...t1, 1.3, 1.3, 1.3]], redrockScale);
-      wg.vane(wrist, t1, t2, wingMembrane, S.lavaCrack, 0.95);
-      wg.vane(wrist, t2, t3, basaltPlate, S.lavaCrack, 0.95);
-    });
-
-    // Four Grounded Heavy Scaled Drake Limbs (`leg_FL/FR/BL/BR_upper/lower` -> `foot_FL/FR/BL/BR`)
-    for (const isFront of [true, false]) {
-      const key = `leg_${isFront ? 'F' : 'B'}${side}`;
-      const par = isFront ? 'torso' : 'pelvis';
-      const topY = isFront ? 30 : 27;
-      const topZ = isFront ? 14 : -18;
-      const hx = s * 13;
-      const kneeY = 15;
-      const kneeZ = topZ + (isFront ? -4 : 5);
-      const ankleZ = topZ + (isFront ? 1 : -1);
-
-      wBone(`${key}_upper`, par, [hx, topY, topZ], [...xBox(6, 21), 11, 35, Math.min(topZ, kneeZ) - 7, Math.max(topZ, kneeZ) + 7], (wg) => {
-        wg.sweep([[hx - s * 2, topY + 1, topZ, 6.2, 6.5, 6.2], [hx, kneeY, kneeZ, 4.8, 4.8, 4.8]], redrockScale);
-      });
-
-      wBone(`${key}_lower`, `${key}_upper`, [hx, kneeY, kneeZ], [...xBox(7, 20), 2, 20, Math.min(kneeZ, ankleZ) - 7, Math.max(kneeZ, ankleZ) + 7], (wg) => {
-        wg.sweep([[hx, kneeY, kneeZ, 4.6, 4.6, 4.6], [hx, 4, ankleZ, 4.0, 4.0, 4.0]], basaltPlate);
-      });
-
-      wBone(`foot_${isFront ? 'F' : 'B'}${side}`, `${key}_lower`, [hx, 4, ankleZ], [...xBox(6, 21), 0, 8, ankleZ - 7, ankleZ + 12], (wg) => {
-        wg.ellipsoid(hx, 2.5, ankleZ + 2, 5.2, 2.8, 6.2, basaltPlate);
-        for (const c of [-3, 0, 3]) {
-          wg.line([[hx + c, 2, ankleZ + 6], [hx + c, 1, ankleZ + 10]], S.boneIvory, 1.1);
-        }
-      });
-    }
+    addRamhornFourFoldWing(part, s, side);
+    addRamhornDrakeLimb(part, s, side, true);
+    addRamhornDrakeLimb(part, s, side, false);
   }
 
-  // Three-Segment Heavy Basalt-Mace Tail (`tail_0` -> `tail_1` -> `tail_2`)
-  wBone('tail_0', 'pelvis', [0, 28, -31], [-12, 12, 19, 39, -52, -27], (wg) => {
-    wg.sweep([[0, 28, -30, 7.8, 7.2, 5.0], [0, 25, -48, 5.8, 5.5, 5.0]], bodyShade);
-  });
-  wBone('tail_1', 'tail_0', [0, 25, -48], [-10, 10, 17, 35, -70, -44], (wg) => {
-    wg.sweep([[0, 25, -47, 5.6, 5.2, 5.0], [0, 23, -66, 4.2, 4.2, 5.0]], bodyShade);
-  });
-  wBone('tail_2', 'tail_1', [0, 23, -66], [-15, 15, 14, 34, -90, -62], (wg) => {
-    // Spiked basalt siege-hammer tail club!
-    wg.sweep([[0, 23, -65, 4.0, 4.0, 4.0], [0, 23, -80, 7.5, 6.0, 8.0]], basaltPlate);
-    for (const s of [-1, 1]) {
-      wg.sweep([[s * 6, 24, -79, 2.4, 2.4, 2.4], [s * 13, 25, -83, 1.1, 1.1, 1.1]], ramGold);
-    }
-  });
-
-  return complete();
+  return r.complete();
 }
 
 /* ==========================================================================
@@ -2414,77 +2659,548 @@ export const PART1_MID_TIER_V3_SPECS = Object.freeze({
     build: buildIronmaneSplitwoodBoar,
     vs: 0.022,
     span: [35, 65, 119],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.56,
+      sway: 0.072,
+      lateral: 0.028,
+      counter: 0.095,
+      tailLag: 0.52,
+      crestLag: 0.24,
+      breathHz: 0.52,
+      breath: 0.011,
+      curiosity: 0.14,
+      idle: 'forage',
+      windup: 0.42,
+      strike: 0.18,
+      recovery: 0.48,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_charge',
+      'attack_stomp',
+      'attack_pounce',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_venomthorn_crest_lizard: {
     build: buildVenomthornCrestLizard,
     vs: 0.02,
     span: [57, 49, 133],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.78,
+      sway: 0.135,
+      lateral: 0.028,
+      counter: 0.092,
+      tailLag: 0.86,
+      crestLag: 0.42,
+      breathHz: 0.56,
+      breath: 0.011,
+      curiosity: 0.19,
+      idle: 'prowl',
+      windup: 0.34,
+      strike: 0.15,
+      recovery: 0.44,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_pounce',
+      'attack_breath',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_mossback_maul_bear: {
     build: buildMossbackMaulBear,
     vs: 0.023,
     span: [45, 56, 103],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 0.96,
+      sway: 0.088,
+      lateral: 0.032,
+      counter: 0.078,
+      tailLag: 0.44,
+      crestLag: 0.22,
+      breathHz: 0.36,
+      breath: 0.013,
+      curiosity: 0.12,
+      idle: 'guard',
+      windup: 0.52,
+      strike: 0.22,
+      recovery: 0.58,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_charge',
+      'attack_stomp',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_twintail_gale_weasel: {
     build: buildTwintailGaleWeasel,
     vs: 0.02,
     span: [33, 52, 141],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 2.12,
+      sway: 0.068,
+      lateral: 0.022,
+      counter: 0.118,
+      tailLag: 0.84,
+      crestLag: 0.34,
+      breathHz: 0.62,
+      breath: 0.008,
+      curiosity: 0.24,
+      idle: 'prowl',
+      windup: 0.28,
+      strike: 0.13,
+      recovery: 0.38,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_pounce',
+      'attack_charge',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_frostfang_tundra_wolf: {
     build: buildFrostfangTundraWolf,
     vs: 0.021,
     span: [35, 57, 124],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.88,
+      sway: 0.054,
+      lateral: 0.022,
+      counter: 0.105,
+      tailLag: 0.72,
+      crestLag: 0.28,
+      breathHz: 0.56,
+      breath: 0.009,
+      curiosity: 0.2,
+      idle: 'prowl',
+      windup: 0.34,
+      strike: 0.15,
+      recovery: 0.42,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_charge',
+      'attack_breath',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_rimeplate_boulder_armadillo: {
     build: buildRimeplateBoulderArmadillo,
     vs: 0.022,
     span: [43, 42, 116],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 0.94,
+      sway: 0.072,
+      lateral: 0.032,
+      counter: 0.06,
+      tailLag: 0.56,
+      crestLag: 0.2,
+      breathHz: 0.34,
+      breath: 0.01,
+      curiosity: 0.1,
+      idle: 'guard',
+      windup: 0.52,
+      strike: 0.21,
+      recovery: 0.6,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_charge',
+      'attack_stomp',
+      'attack_tail_sweep',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_chillcrest_white_ape: {
     build: buildChillcrestWhiteApe,
     vs: 0.023,
     span: [63, 86, 46],
+    motionProfile: Object.freeze({
+      archetype: 'biped',
+      strideHz: 1.18,
+      sway: 0.068,
+      lateral: 0.024,
+      counter: 0.11,
+      tailLag: 0.45,
+      crestLag: 0.31,
+      breathHz: 0.46,
+      breath: 0.011,
+      curiosity: 0.15,
+      idle: 'guard',
+      windup: 0.48,
+      strike: 0.19,
+      recovery: 0.54,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_charge',
+      'attack_pounce',
+      'attack_stomp',
+      'attack_breath',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'graze',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_snowpeak_hooktalon_vulture: {
     build: buildSnowpeakHooktalonVulture,
     vs: 0.022,
-    span: [167, 73, 98],
+    span: [171, 73, 98],
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.52,
+      sway: 0.04,
+      lateral: 0.012,
+      counter: 0.04,
+      wingLag: 0.72,
+      wingAsymmetry: 0.11,
+      glideRatio: 0.74,
+      tailLag: 0.66,
+      crestLag: 0.34,
+      breathHz: 0.32,
+      breath: 0.006,
+      curiosity: 0.18,
+      idle: 'preen',
+      windup: 0.48,
+      strike: 0.2,
+      recovery: 0.54,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_tail_sweep',
+      'graze',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_sawclaw_reef_giantcrab: {
     build: buildSawclawReefGiantcrab,
     vs: 0.023,
     span: [103, 45, 82],
+    motionProfile: Object.freeze({
+      archetype: 'crustacean_arachnid',
+      strideHz: 1.12,
+      sway: 0.045,
+      lateral: 0.048,
+      counter: 0.052,
+      tailLag: 0.4,
+      crestLag: 0.24,
+      breathHz: 0.34,
+      breath: 0.007,
+      curiosity: 0.14,
+      idle: 'guard',
+      windup: 0.48,
+      strike: 0.2,
+      recovery: 0.56,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'swim',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_charge',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_voltfin_tiger_landshark: {
     build: buildVoltfinTigerLandshark,
     vs: 0.023,
     span: [47, 62, 135],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.44,
+      sway: 0.12,
+      lateral: 0.028,
+      counter: 0.088,
+      tailLag: 0.88,
+      crestLag: 0.32,
+      breathHz: 0.46,
+      breath: 0.011,
+      curiosity: 0.15,
+      idle: 'prowl',
+      windup: 0.4,
+      strike: 0.17,
+      recovery: 0.48,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'swim',
+      'dive',
+      'surface',
+      'attack_bite',
+      'attack_charge',
+      'attack_tail_sweep',
+      'attack_pounce',
+      'attack_breath',
+      'attack_breach_slam',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_saltcrust_waterjet_beast: {
     build: buildSaltcrustWaterjetBeast,
     vs: 0.022,
     span: [41, 43, 122],
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.06,
+      sway: 0.095,
+      lateral: 0.03,
+      counter: 0.068,
+      tailLag: 0.74,
+      crestLag: 0.26,
+      breathHz: 0.38,
+      breath: 0.012,
+      curiosity: 0.14,
+      idle: 'forage',
+      windup: 0.46,
+      strike: 0.19,
+      recovery: 0.54,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'swim',
+      'dive',
+      'surface',
+      'attack_bite',
+      'attack_charge',
+      'attack_tail_sweep',
+      'attack_breath',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_coral_thornback_turtle: {
     build: buildCoralThornbackTurtle,
     vs: 0.023,
     span: [49, 61, 107],
+    motionProfile: Object.freeze({
+      archetype: 'colossal_boss',
+      strideHz: 0.62,
+      sway: 0.035,
+      lateral: 0.022,
+      counter: 0.03,
+      tailLag: 0.52,
+      crestLag: 0.22,
+      breathHz: 0.24,
+      breath: 0.008,
+      curiosity: 0.07,
+      idle: 'guard',
+      windup: 0.52,
+      strike: 0.24,
+      recovery: 0.66,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'swim',
+      'dive',
+      'surface',
+      'attack_bite',
+      'attack_charge',
+      'attack_stomp',
+      'attack_tail_sweep',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'graze',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_sanddive_sickle_scorpion: {
     build: buildSanddiveSickleScorpion,
     vs: 0.022,
     span: [81, 61, 96],
+    motionProfile: Object.freeze({
+      archetype: 'crustacean_arachnid',
+      strideHz: 1.66,
+      sway: 0.044,
+      lateral: 0.04,
+      counter: 0.056,
+      tailLag: 0.72,
+      crestLag: 0.28,
+      breathHz: 0.42,
+      breath: 0.006,
+      curiosity: 0.16,
+      idle: 'prowl',
+      windup: 0.36,
+      strike: 0.16,
+      recovery: 0.44,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_pounce',
+      'attack_charge',
+      'hit_flinch',
+      'stagger',
+      'sleep',
+      'death',
+    ]),
   },
   c11_mhb_mon_redrock_ramhorn_drake: {
     build: buildRedrockRamhornDrake,
-    vs: 0.024,
-    span: [171, 67, 150],
+    vs: 0.025,
+    span: [217, 97, 212],
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.04,
+      sway: 0.056,
+      lateral: 0.018,
+      counter: 0.062,
+      wingLag: 0.62,
+      wingAsymmetry: 0.07,
+      glideRatio: 0.36,
+      tailLag: 0.68,
+      crestLag: 0.28,
+      breathHz: 0.34,
+      breath: 0.009,
+      curiosity: 0.09,
+      idle: 'guard',
+      windup: 0.52,
+      strike: 0.21,
+      recovery: 0.62,
+    }),
+    availableActions: Object.freeze([
+      'prowl',
+      'backstep',
+      'takeoff',
+      'fly_flap',
+      'fly_glide',
+      'land',
+      'attack_bite',
+      'attack_claw_l',
+      'attack_claw_r',
+      'attack_tail_sweep',
+      'attack_charge',
+      'attack_pounce',
+      'attack_wing_gust',
+      'attack_breath',
+      'attack_stomp',
+      'hit_flinch',
+      'stagger',
+      'roar',
+      'sleep',
+      'death',
+    ]),
   },
 });
 
 export function upgradeMidTierBeastPart1Entry(entry) {
   const spec = PART1_MID_TIER_V3_SPECS[entry.id];
   if (spec) {
+    if (spec.motionProfile) {
+      const wrappedBuild = (id, ctx = {}) =>
+        spec.build(id, {
+          motionProfile: spec.motionProfile,
+          availableActions: spec.availableActions,
+          ...ctx,
+        });
+      const base = upgrade(entry, wrappedBuild, spec.vs, spec.span, {
+        motionProfile: spec.motionProfile,
+        availableActions: Object.freeze([
+          ...new Set(['idle', 'walk', 'run', 'attack', 'special', ...(spec.availableActions || [])]),
+        ]),
+      });
+      return base;
+    }
     return upgrade(entry, spec.build, spec.vs, spec.span);
   }
   return entry;

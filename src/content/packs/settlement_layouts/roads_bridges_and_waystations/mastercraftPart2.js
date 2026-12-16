@@ -724,64 +724,117 @@ export function buildRoadsideHorseTrough(id, ctx = {}) {
 }
 
 // 13. Traveling peddler slanted striped-awning pack stall with rattan basket, dry rations & brass bells
+function makeOctantPropW08(baseHex, count = 6) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = Math.min(7, i);
+    out.push((Math.min(255, r0 + d) << 16) | (Math.min(255, g0 + d) << 8) | Math.min(255, b0 + d));
+  }
+  return out;
+}
+
+function calmCoursePropW08(baseHex, lodLevel = 0, sx = 8, sy = 4, sz = 8) {
+  if (lodLevel >= 1) {
+    const c0 = baseHex & 0xf8f8f8;
+    return () => c0;
+  }
+  const pal = makeOctantPropW08(baseHex, 6);
+  return (x, y, z) => pal[((((x / sx) | 0) * 3 + ((y / sy) | 0) * 5 + ((z / sz) | 0) * 7) & 0x7fffffff) % 6];
+}
+
 export function buildPeddlerAwningPackStall(id, ctx = {}) {
-  const g = grid(120, 130, 92, 0.0076);
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const g = grid(96, 108, 68, 0.008);
 
-  g.box(6, 0, 8, 113, 4, 83, bluestone);
+  const stoneBase = calmCoursePropW08(0x5c6b7c, lodLevel, 10, 4, 10);
+  const stoneTrim = calmCoursePropW08(0x8893a0, lodLevel, 8, 4, 8);
+  const oakDark = calmCoursePropW08(0x4b3120, lodLevel, 8, 6, 8);
+  const pineBoard = calmCoursePropW08(0xa6784b, lodLevel, 10, 4, 6);
+  const bambooPole = calmCoursePropW08(0x9ca35a, lodLevel, 6, 10, 6);
+  const rattanWeave = calmCoursePropW08(0xb88b4c, lodLevel, 6, 3, 6);
+  const ropeGold = calmCoursePropW08(0xc9a35e, lodLevel, 6, 4, 6);
+  const brassBell = calmCoursePropW08(0xd19f43, lodLevel, 6, 4, 6);
+  const glazeCobalt = calmCoursePropW08(0x2a4f8e, lodLevel, 6, 4, 6);
+  const glazeCeladon = calmCoursePropW08(0x76a08d, lodLevel, 6, 4, 6);
+  const cakeGold = calmCoursePropW08(0xc2742d, lodLevel, 6, 4, 6);
+  const clothIndigo = calmCoursePropW08(0x2d4d7c, lodLevel, 8, 6, 10);
+  const clothCream = calmCoursePropW08(0xeae0c8, lodLevel, 8, 6, 10);
+  const clothCrimson = calmCoursePropW08(0xa8322c, lodLevel, 6, 6, 8);
 
-  for (const lx of [22, 78]) {
-    strand(g, [[lx, 5, 28], [lx, 44, 62]], darkOak, 2);
-    strand(g, [[lx, 5, 62], [lx, 44, 28]], darkOak, 2);
-  }
-  g.box(14, 44, 24, 86, 48, 66, pinePlank);
+  // 1. Dressed bluestone roadside curb base (y = 0..4, exact minY = 0)
+  g.box(4, 0, 6, 91, 3, 61, stoneBase);
+  g.box(6, 3, 8, 89, 4, 59, stoneTrim);
 
-  lathe(g, 99, 45, [[5, 9], [28, 11], [54, 12.5], [68, 13]], rattan);
-  for (const hy of [20, 44, 65]) g.ellipsoid(99, hy, 45, 13, 1.3, 13, darkOak);
-  g.ellipsoid(99, 70, 45, 10, 4, 10, silkIndigo);
-  strand(g, [[108, 5, 24], [98, 98, 24]], bamboo, 1.6);
+  // 2. Folding mortised dark-oak trestle legs, stretcher rails & pine-plank display table (y = 5..38)
+  for (const lx of [16, 62]) {
+    g.box(lx - 2, 5, 20, lx + 1, 34, 23, oakDark);
+    g.box(lx - 2, 5, 46, lx + 1, 34, 49, oakDark);
+    g.box(lx - 2, 16, 20, lx + 1, 19, 49, oakDark);
+    g.box(lx - 1, 28, 23, lx, 33, 28, oakDark);
+    g.box(lx - 1, 28, 41, lx, 33, 46, oakDark);
+  }
+  g.box(14, 20, 33, 64, 22, 36, oakDark);
+  g.box(10, 34, 17, 68, 37, 52, pineBoard);
+  g.box(10, 32, 17, 68, 34, 19, oakDark);
+  g.box(10, 32, 50, 68, 34, 52, oakDark);
 
-  for (let i = 0; i < 3; i += 1) {
-    lathe(g, 24 + i * 11, 36, [[49, 3.5], [55, 4.2], [59, 2.5], [61, 3.5]], i % 2 === 0 ? porcelainCobalt : celadonGlaze);
-    g.ellipsoid(24 + i * 11, 62, 36, 2.8, 1.3, 2.8, silkCrimson);
+  // 3. Peddler wares on display counter: glazed spice/tea jars, lacquered ration tray & rolled cloth bolts
+  for (const [jx, glazeFn] of [[19, glazeCobalt], [29, glazeCeladon]]) {
+    g.box(jx - 3, 38, 23, jx + 3, 46, 29, glazeFn);
+    g.box(jx - 2, 47, 24, jx + 2, 49, 28, clothCrimson);
   }
-  g.box(20, 49, 47, 48, 50, 61, darkOak);
-  for (let r = 0; r < 3; r += 1) {
-    g.ellipsoid(26 + r * 7, 52, 54, 3, 2, 4.5, rationGlaze);
+  g.box(15, 38, 34, 37, 39, 48, oakDark);
+  for (const rx of [19, 26, 33]) {
+    g.box(rx - 2, 40, 37, rx + 2, 43, 45, cakeGold);
   }
-  for (const [bz, mat] of [[49, silkIndigo], [56, silkCrimson], [53, silkCream]]) {
-    strand(g, [[56, bz === 53 ? 55 : 51, bz], [79, bz === 53 ? 55 : 51, bz]], mat, 2.5);
-  }
+  g.box(43, 38, 33, 63, 42, 39, clothIndigo);
+  g.box(43, 38, 41, 63, 42, 47, clothCrimson);
+  g.box(45, 43, 37, 61, 47, 43, clothCream);
+  g.box(52, 38, 33, 54, 47, 47, ropeGold);
 
-  for (const px of [16, 84]) {
-    g.box(px - 2, 5, 20, px + 2, 124, 24, bamboo);
-    g.box(px - 2, 48, 64, px + 2, 100, 68, bamboo);
+  // 4. Side woven rattan cargo pack basket with dark-oak hoops, cloth bundle & shoulder carrying-pole
+  g.box(72, 5, 25, 86, 20, 42, rattanWeave);
+  g.box(71, 21, 24, 87, 48, 43, rattanWeave);
+  for (const hy of [13, 30, 46]) {
+    g.box(70, hy, 23, 88, hy + 2, 44, oakDark);
   }
-  g.box(13, 122, 20, 87, 125, 24, bamboo);
-  g.box(13, 98, 64, 87, 101, 68, bamboo);
+  g.box(74, 49, 27, 84, 55, 40, clothIndigo);
+  g.box(78, 49, 26, 81, 56, 41, ropeGold);
+  g.box(83, 5, 17, 86, 84, 20, bambooPole);
+  g.box(82, 42, 16, 87, 44, 21, ropeGold);
 
-  for (const bx of [28, 52, 74]) {
-    strand(g, [[bx, 98, 66], [bx, 90, 66]], hempRope, 0);
-    lathe(g, bx, 66, [[85, 3], [88, 2.2], [90, 1.3]], burnishedBrass);
+  // 5. Four bamboo awning uprights, cross-poles, brass merchant bells & clean stepped striped sunshade canopy
+  for (const px of [12, 66]) {
+    g.box(px - 1, 5, 16, px + 2, 99, 19, bambooPole);
+    g.box(px - 1, 38, 50, px + 2, 80, 53, bambooPole);
+    g.box(px - 2, 62, 15, px + 3, 64, 20, ropeGold);
   }
-  strand(g, [[18, 96, 66], [18, 78, 66]], silkCrimson, 1.6);
+  g.box(8, 97, 16, 70, 100, 19, bambooPole);
+  g.box(8, 78, 50, 70, 81, 53, bambooPole);
+  g.box(11, 80, 18, 14, 82, 51, bambooPole);
+  g.box(65, 80, 18, 68, 82, 51, bambooPole);
+
+  // Slanted indigo-and-cream striped canvas canopy built from 6 clean pitched course bands
+  const stripeW = lodLevel >= 1 ? 16 : 8;
+  const stripeShader = (x, y, z) => ((((x - 8) / stripeW) | 0) % 2 === 0 ? clothIndigo(x, y, z) : clothCream(x, y, z));
+  for (let b = 0; b < 6; b += 1) {
+    const z0 = 14 + b * 7;
+    const z1 = Math.min(56, z0 + 7);
+    const yTop = 102 - b * 4;
+    g.box(8, yTop - 3, z0, 70, yTop, z1, stripeShader);
+  }
+  // Front crimson trim valance & 3 hanging burnished-brass bells
+  g.box(8, 78, 55, 70, 81, 56, clothCrimson);
+  for (const bx of [22, 39, 56]) {
+    g.box(bx, 73, 54, bx + 1, 78, 55, ropeGold);
+    g.box(bx - 1, 70, 53, bx + 2, 73, 56, brassBell);
+  }
+  g.box(12, 64, 52, 14, 77, 54, clothCrimson);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
-
-  drape(
-    g,
-    72,
-    46,
-    (u, v) => {
-      const x = 14 + u;
-      const t = v / 46;
-      const z = 21 + t * 46;
-      const sag = Math.sin((u / 72) * Math.PI) * Math.sin(t * Math.PI) * 2.5;
-      const y = 124 - t * 23 - sag;
-      return [x, y, z];
-    },
-    (x) => (Math.floor(x / 7) % 2 === 0 ? silkIndigo(x, 112, 44) : silkCream(x, 112, 44))
-  );
-
   return finish(id, g, ctx);
 }
 
@@ -1070,9 +1123,9 @@ export const PART2_C10_SPECS = Object.freeze({
     span: [137, 105, 73],
   },
   c10_rdw_peddler_awning_pack_stall: {
-    vs: 0.0076,
+    vs: 0.008,
     build: buildPeddlerAwningPackStall,
-    span: [108, 126, 76],
+    span: [88, 103, 56],
   },
   c10_rdw_field_diversion_sluice: {
     vs: 0.0072,

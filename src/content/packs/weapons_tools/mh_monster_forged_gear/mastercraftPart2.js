@@ -1322,94 +1322,437 @@ function buildStrigibearPlumeCloak(id, ctx = {}) {
 }
 
 /**
- * 31. c6_mhg_arm_magmacore_heavy_plate（熔核重铠）
- * 铆铁重装军械台架、六角熔核铁龟黑曜玄武主胸背重铠、包铁攻城巨肩甲、
- * 防火绗缝赤褐重护腰及胸心炽红熔岩散热炉格与龟甲岩浆裂脉。
+ * 31. c6_mhg_arm_magmacore_heavy_plate（熔核重铠 - V3.2 W02-C01 展架解耦与胸腰髋重塑版）
+ * - 展台与穿戴件完全解耦：默认画廊态（displayStand !== false 且非 worn）仅配低调窄薄锻铁十字底座与内藏细立柱；
+ *   试穿态（ctx.worn === true || ctx.mode === 'worn' || ctx.displayStand === false）完全剔除底座与立柱，输出纯净中空可穿戴重铠。
+ * - 1.75m 英雄重甲体态：宽阔八角棱面六角玄武胸背龟甲（chest）-> 明显内收的锻铁束腰（waist）-> 外扩三叠铰接护胯甲裙与防火绗缝底衬（hip）。
+ * - 摒弃同心椭球圈肩甲，改用三层叠压棱角攻城护肩、竖立护颈挡刃翼（haute-piece）与内嵌赤晶熔岩裂脉。
  */
+const MAGMACORE_VS = 0.01;
+const MAGMACORE_STAND_CLEAR_CELLS = 12; // 0.12m stand clearance below tasset hem
+
+function makeExactUnitQuatV32(rx = 0, ry = 0, rz = 0) {
+  const cx = Math.cos(rx * 0.5);
+  const sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5);
+  const sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5);
+  const sz = Math.sin(rz * 0.5);
+  const qx = sx * cy * cz + cx * sy * sz;
+  const qy = cx * sy * cz - sx * cy * sz;
+  const qz = cx * cy * sz + sx * sy * cz;
+  const qw = cx * cy * cz - sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  const r6 = (n) => {
+    const v = Math.round(n * 1e6) / 1e6;
+    return Object.is(v, -0) ? 0 : v;
+  };
+  return Object.freeze({
+    x: r6(qx / len),
+    y: r6(qy / len),
+    z: r6(qz / len),
+    w: r6(qw / len),
+  });
+}
+
+function makeExactColMajorMat4V32(pos, quat) {
+  const { x, y, z, w } = quat;
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = w * z2;
+  const r6 = (n) => {
+    const v = Math.round(n * 1e6) / 1e6;
+    return Object.is(v, -0) ? 0 : v;
+  };
+  return Object.freeze([
+    r6(1 - (yy + zz)),
+    r6(xy + wz),
+    r6(xz - wy),
+    0,
+    r6(xy - wz),
+    r6(1 - (xx + zz)),
+    r6(yz + wx),
+    0,
+    r6(xz + wy),
+    r6(yz - wx),
+    r6(1 - (xx + yy)),
+    0,
+    r6(pos.x),
+    r6(pos.y),
+    r6(pos.z),
+    1,
+  ]);
+}
+
+function makeAvatarSocketV32(socketId, parentBoneId, pos, eulerRad = [0, 0, 0]) {
+  const r4 = (n) => {
+    const v = Math.round(Number(n) * 1e4) / 1e4;
+    return Object.is(v, -0) ? 0 : v;
+  };
+  const position = Object.freeze({
+    x: r4(pos.x ?? 0),
+    y: r4(pos.y ?? 0),
+    z: r4(pos.z ?? 0),
+  });
+  const rotation = makeExactUnitQuatV32(eulerRad[0] ?? 0, eulerRad[1] ?? 0, eulerRad[2] ?? 0);
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = makeExactColMajorMat4V32(position, rotation);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    inheritScale: false,
+    localMatrix,
+    matrix: localMatrix,
+  });
+}
+
+const MAGMACORE_DISPLAY_STAND_SPEC = Object.freeze({
+  decoupled: true,
+  displayOnly: true,
+  standHeightMeters: +(MAGMACORE_STAND_CLEAR_CELLS * MAGMACORE_VS).toFixed(4),
+  tryOnOption: Object.freeze({ worn: true, displayStand: false }),
+});
+
+const MAGMACORE_ATTACHMENT_SOCKETS = Object.freeze([
+  makeAvatarSocketV32('armor.chest', 'chest', { x: 0, y: 0, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('armor.spine', 'spine', { x: 0, y: 0.01, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('armor.pelvis', 'pelvis', { x: 0, y: 0, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('armor.shoulder.L', 'shoulder.L', { x: -0.01, y: 0.01, z: 0 }, [0, 0, 0.08]),
+  makeAvatarSocketV32('armor.shoulder.R', 'shoulder.R', { x: 0.01, y: 0.01, z: 0 }, [0, 0, -0.08]),
+]);
+
+const MAGMACORE_DISPLAY_SOCKETS = Object.freeze([
+  makeAvatarSocketV32('display.stand_root', 'root', { x: 0, y: 0, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('display.chest_anchor', 'chest', { x: 0, y: 0, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('display.waist_girdle', 'spine', { x: 0, y: -0.01, z: 0 }, [0, 0, 0]),
+  makeAvatarSocketV32('display.pauldron.L', 'shoulder.L', { x: -0.01, y: 0.01, z: 0 }, [0, 0, 0.08]),
+  makeAvatarSocketV32('display.pauldron.R', 'shoulder.R', { x: 0.01, y: 0.01, z: 0 }, [0, 0, -0.08]),
+]);
+
+const MAGMACORE_REGION_CLEARANCE_METERS = Object.freeze({
+  shoulder: 0.058,
+  chest: 0.048,
+  waist: 0.042,
+  hip: 0.052,
+});
+
+const MAGMACORE_BODY_REGION_CLEARANCE = Object.freeze({
+  CHEST: 0.048,
+  BACK: 0.056,
+  ABDOMEN: 0.042,
+  PELVIS: 0.052,
+  UPPER_ARM_L: 0.058,
+  UPPER_ARM_R: 0.058,
+});
+
+function facetedPlateNorm(adx, adz, rx, rz) {
+  const nx = adx / Math.max(1, rx);
+  const nz = adz / Math.max(1, rz);
+  const qnx = (Math.floor(adx / 4) * 4) / Math.max(1, rx);
+  const qnz = (Math.floor(adz / 4) * 4) / Math.max(1, rz);
+  return Math.max(nx, nz, (qnx + qnz) * 0.72);
+}
+
 function buildMagmacoreHeavyPlate(id, ctx = {}) {
-  const g = grid(80, 108, 48, 0.0085);
+  const isWorn = Boolean(
+    ctx?.worn === true || ctx?.mode === 'worn' || ctx?.displayStand === false
+  );
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const vs = MAGMACORE_VS;
+  const g = grid(64, 84, 38, vs);
+
   const primaryHex = resolveDyeHex(ctx?.primaryDyeHex, 0x3b3533);
   const secondaryHex = resolveDyeHex(ctx?.secondaryDyeHex, 0x70291c);
 
-  const basaltPlate = paint('ashlar', primaryHex);
-  const obsidianShell = paint('ashlar', shadeColorHex(primaryHex, 0.55));
-  const quiltedPad = paint('fur', secondaryHex);
-  const forgedIron = paint('metal', 0x5c626e);
-  const darkIron = paint('metal', 0x2e3238);
-  const magmaCore = paint('glaze', 0xff551f);
-  const magmaGold = paint('glaze', 0xffcc47);
+  // Sculptural plate palette (18+ distinct tones, crisp planar facets for LOD0 <= 24k & LOD1 <= 8k!)
+  const bas0 = shadeColorHex(primaryHex, 0.54);
+  const bas1 = shadeColorHex(primaryHex, 0.78);
+  const bas2 = shadeColorHex(primaryHex, 1.00);
+  const bas3 = shadeColorHex(primaryHex, 1.22);
+  const bas4 = shadeColorHex(primaryHex, 1.42);
+  const boneRidge = 0x8f7e72;
 
-  const cx = 40;
-  const cz = 24;
+  const pad0 = shadeColorHex(secondaryHex, 0.62);
+  const pad1 = shadeColorHex(secondaryHex, 0.90);
+  const pad2 = shadeColorHex(secondaryHex, 1.18);
+  const strapHide = 0x3d2419;
 
-  // 1. 矮人铆铁重铠承重台座（零至一百零四格）
-  stampBevelPlinth(g, cx - 20, 0, cz - 14, cx + 20, 5, cz + 14, 3, darkIron, MAT_METAL);
-  stampBevelPlinth(g, cx - 15, 5, cz - 10, cx + 15, 9, cz + 10, 2, forgedIron, MAT_METAL);
-  revolveSteps(g, cx, cz, [[9, 5.2], [28, 4.0], [98, 3.2], [104, 1.8]], darkIron, MAT_METAL);
-  for (let dx = -22; dx <= 22; dx += 1) {
-    g.ellipsoid(cx + dx, 86 - Math.round((dx * dx) / 105), cz, 2.4, 2.6, 3.2, darkIron, MAT_METAL);
-  }
+  const ironDark = 0x2a2e36;
+  const ironMid = 0x484f5c;
+  const ironBright = 0x6b7485;
+  const ironEdge = 0x8b95a8;
+  const brassRivet = 0xc9933b;
 
-  // 2. 厚重六角玄武龟甲包铁主胸背铠（三十六至八十八格，表面龟裂炽红熔岩脉纹）
-  for (let y = 36; y <= 88; y += 1) {
-    const t = (y - 36) / 52;
-    const rx = 15.2 + Math.sin(t * Math.PI * 0.75) * 4.2;
-    const rz = 10.5 + Math.sin(t * Math.PI * 0.75) * 3.8;
-    const isIronBelt = y <= 40 || y >= 85 || y === 58;
+  const magmaOrange = 0xff591f;
+  const magmaAmber = 0xff942e;
+  const magmaGold = 0xffd45c;
 
-    for (let deg = 0; deg < 360; deg += 4) {
-      const rad = (deg * Math.PI) / 180;
-      const px = Math.round(cx + Math.cos(rad) * rx);
-      const pz = Math.round(cz + Math.sin(rad) * rz);
-      if (y >= 73 && Math.abs(px - cx) >= 16) continue;
+  const cx = 32;
+  const cz = 19;
 
-      // 六角龟甲板接缝熔岩脉纹
-      const hexSeam = ((px + (y >> 1)) % 11 === 0 || (y % 11 === 0 && ((px >> 2) & 1))) && y > 42 && y < 84;
-      const col = isIronBelt ? forgedIron : hexSeam ? magmaCore : ((px >> 3) + (y >> 3)) & 1 ? basaltPlate : obsidianShell;
-      const mKey = isIronBelt ? MAT_METAL : hexSeam ? MAT_GLOW : MAT_SOLID;
-      g.box(px - 1, y, pz - 1, px + 1, y, pz + 1, col, mKey);
+  // 1. Torso: Cinched Waist Girdle (y = 35..41) -> Broad Octagonal-Faceted Chest & Tortoise Carapace (y = 42..73)
+  //    Waist span = 25 cells (0.25m); Bare chest carapace span = 37 cells (0.37m); Hip span = 39 cells (0.39m)!
+  const torsoCourses = [
+    [34, 35, 13, 9, 10, 'girdle_low'],
+    [36, 41, 12, 9, 9, 'girdle_cinch'], // Cinched forged-iron waist minimum: X=25 (0.25m)!
+    [42, 47, 14, 10, 11, 'abdomen_lame'],
+    [48, 53, 16, 12, 13, 'lower_chest'],
+    [54, 65, 18, 13, 14, 'main_chest'], // Broad heroic chest: bare torso X=37 (0.37m)!
+    [66, 69, 17, 12, 13, 'collar_yoke'],
+    [70, 73, 14, 10, 11, 'gorget_base'],
+  ];
+
+  for (const [y0, y1, rx, rzF, rzB, kind] of torsoCourses) {
+    for (let y = y0; y <= y1; y += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        const adx = Math.abs(dx);
+        for (let dz = -rzB; dz <= rzF; dz += 1) {
+          const adz = Math.abs(dz);
+          const rz = dz >= 0 ? rzF : rzB;
+          const outN = facetedPlateNorm(adx, adz, rx, rz);
+          if (outN > 1.0) continue;
+
+          let col = bas1;
+          let mat = MAT_SOLID;
+
+          if (kind === 'girdle_cinch' || y >= 72) {
+            mat = MAT_METAL;
+            col = (y <= 37 || y >= 72) ? ironEdge : (y <= 39) ? ironDark : ironMid;
+          } else if (dz <= -(rzB - 2) && outN >= 0.88) {
+            // Dorsal Hexagonal Tortoise Carapace with glowing magma scute seams!
+            const onHorizFissure = (y === 50 || y === 60) && adx <= 12;
+            const onVertFissure = y >= 48 && y <= 66 && adx === 6;
+            if (onHorizFissure || onVertFissure) {
+              col = y >= 58 ? magmaGold : magmaOrange;
+              mat = MAT_GLOW;
+            } else if (adx <= 2) {
+              col = boneRidge;
+            } else {
+              col = y >= 61 ? bas3 : y >= 51 ? bas2 : bas1;
+            }
+          } else if (dz >= rzF - 2 && outN >= 0.88) {
+            // Front Faceted Pectoral Breastplate & Abdominal Lames
+            if (y === 46) {
+              col = ironMid;
+              mat = MAT_METAL;
+            } else if (y >= 54 && (adx <= 3 || adx === 10)) {
+              col = bas4;
+            } else {
+              col = y >= 54 ? bas2 : bas1;
+            }
+          } else {
+            col = bas0;
+          }
+
+          g.set(cx + dx, y, cz + dz, col, mat);
+        }
+      }
     }
   }
 
-  // 胸口中央赤晶熔炉散热格栅（五十八至七十六格，+Z正面深嵌金红火光配黑铁护条）
-  g.box(cx - 7, 58, cz + 12, cx + 7, 76, cz + 15, magmaGold, MAT_GLOW);
-  g.box(cx - 8, 57, cz + 14, cx + 8, 59, cz + 16, forgedIron, MAT_METAL);
-  g.box(cx - 8, 75, cz + 14, cx + 8, 77, cz + 16, forgedIron, MAT_METAL);
-  for (const gx of [cx - 7, cx - 3, cx + 1, cx + 5, cx + 7]) {
-    g.box(gx, 58, cz + 15, gx + 1, 76, cz + 16, darkIron, MAT_METAL);
+  // Clean uniform hollow wearable torso cavity (eliminates hidden internal ledges while keeping full avatar fit!)
+  if (!isDistant || isWorn) g.clearBox(cx - 8, 36, cz - 5, cx + 7, 73, cz + 4);
+  // Deep sculpted armhole openings on upper flanks (y = 56..67)
+  g.clearBox(cx - 20, 56, cz - 5, cx - 15, 67, cz + 4);
+  g.clearBox(cx + 14, 56, cz - 5, cx + 19, 67, cz + 4);
+  // Front throat V-notch at collar top
+  g.clearBox(cx - 4, 71, cz + 5, cx + 4, 79, cz + 12);
+
+  // Raised dorsal vertebral tortoise-scute keel bosses (-Z)
+  for (const [sy, sz] of [[48, -14], [56, -15], [64, -15]]) {
+    g.box(cx - 2, sy - 1, cz + sz, cx + 2, sy + 2, cz + sz, bas3, MAT_SOLID);
   }
 
-  // 3. 包铁攻城重型龟甲双肩铠与下摆防火绗缝重甲裙（十八至四十格）
+  // Cinched waist octagonal dwarf-forged belt buckle & glowing ember core (+Z at y = 37..41)
+  g.box(cx - 4, 37, cz + 9, cx + 4, 41, cz + 10, ironBright, MAT_METAL);
+  g.box(cx - 2, 38, cz + 11, cx + 2, 40, cz + 11, brassRivet, MAT_METAL);
+  g.set(cx, 39, cz + 11, magmaGold, MAT_GLOW);
+
+  // Sternum Hexagonal Magma-Furnace Vent Grille (+Z at y = 54..65)
+  g.box(cx - 5, 54, cz + 13, cx + 5, 65, cz + 13, ironMid, MAT_METAL);
+  g.box(cx - 4, 55, cz + 13, cx + 4, 64, cz + 13, magmaOrange, MAT_GLOW);
+  g.box(cx - 2, 57, cz + 13, cx + 2, 62, cz + 13, magmaGold, MAT_GLOW);
+  g.box(cx - 5, 54, cz + 14, cx + 5, 54, cz + 14, ironEdge, MAT_METAL);
+  g.box(cx - 5, 65, cz + 14, cx + 5, 65, cz + 14, ironEdge, MAT_METAL);
+  for (const gx of (isDistant ? [cx - 5, cx + 5] : [cx - 5, cx - 2, cx + 2, cx + 5])) {
+    g.box(gx, 55, cz + 14, gx, 64, cz + 14, ironDark, MAT_METAL);
+  }
+
+  // 2. Flared Multi-Plate Hinged Faulds, Tassets & Fireproof Quilted Under-Skirt (y = 12..34)
+  //    Flush solid-backed lames over single clean hollow hip cavity -> zero trapped air pockets, hip span = 39 cells (0.39m)!
+  const hipCourses = [
+    [28, 33, 15, 10, true],
+    [22, 27, 17, 11, true],
+    [16, 21, 19, 12, true],  // Flared hip tasset Lame 3: X span = 39 cells (0.39m >> 0.25m waist)!
+    [12, 15, 18, 11, false], // Crimson-russet quilted fireproof gambeson under-skirt hem
+  ];
+
+  for (let cIdx = 0; cIdx < hipCourses.length; cIdx += 1) {
+    const [y0, y1, hRx, hRz, hasTasset] = hipCourses[cIdx];
+    const padRx = hasTasset ? hRx - 1 : hRx;
+    const padRz = hasTasset ? hRz - 1 : hRz;
+    for (let y = y0; y <= y1; y += 1) {
+      for (let dx = -padRx; dx <= padRx; dx += 1) {
+        for (let dz = -padRz; dz <= padRz; dz += 1) {
+          if (facetedPlateNorm(Math.abs(dx), Math.abs(dz), padRx, padRz) > 1.0) continue;
+          const col = y <= 13 ? pad2 : ((cx + dx) >> 3) & 1 ? pad1 : pad0;
+          g.set(cx + dx, y, cz + dz, col, MAT_SOLID);
+        }
+      }
+
+      if (!hasTasset) continue;
+      const isRim = y <= y0 + 1;
+      for (const s of [-1, 1]) {
+        for (let adx = 7; adx <= hRx; adx += 1) {
+          for (let dz = -hRz; dz <= hRz; dz += 1) {
+            const adz = Math.abs(dz);
+            const outN = facetedPlateNorm(adx, adz, hRx, hRz);
+            if (outN > 1.0 || outN < 0.84) continue;
+            if (adx <= 8 && y < 24) continue;
+            const isRivet = !isDistant && y === y0 + 2 && adx === hRx && adz === 4;
+            const mat = (isRim || isRivet) ? MAT_METAL : MAT_SOLID;
+            const col = isRivet ? brassRivet : isRim ? ironBright : cIdx === 1 ? bas2 : bas1;
+            g.set(cx + s * adx, y, cz + dz, col, mat);
+          }
+        }
+      }
+    }
+  }
+
+  // Carve single clean hollow hip/leg cavity + front/rear riding stride splits!
+  if (!isDistant || isWorn) g.clearBox(cx - 12, 12, cz - 7, cx + 11, 35, cz + 6);
+  g.clearBox(cx - 4, 12, cz - 15, cx + 3, 25, cz + 14);
+
+  // Front divided fauld apron (y = 21..34) & Rear tail-guard plate (y = 20..34)
+  g.box(cx - 4, 28, cz + 9, cx + 4, 34, cz + 11, bas2, MAT_SOLID);
+  g.box(cx - 3, 21, cz + 10, cx + 3, 27, cz + 12, bas1, MAT_SOLID);
+  g.box(cx - 3, 21, cz + 12, cx + 3, 22, cz + 12, ironBright, MAT_METAL);
+  g.box(cx - 5, 27, cz - 11, cx + 5, 34, cz - 9, bas1, MAT_SOLID);
+  g.box(cx - 4, 20, cz - 12, cx + 4, 26, cz - 10, ironMid, MAT_METAL);
+
+  // 3. Layered Overlapping Angular Siege Pauldrons & Haute-Piece Neck-Guards (ZERO concentric ellipsoids!)
+  //    3 solidly connected angular stepped tiers spanning X = 59 cells (0.59m)!
   for (const s of [-1, 1]) {
-    for (let tier = 0; tier < 3; tier += 1) {
-      const sx = cx + s * (20 + tier * 3);
-      const sy = 86 - tier * 6;
-      g.ellipsoid(sx, sy, cz, 7.5, 4.2, 10.5 - tier, tier === 1 ? forgedIron : basaltPlate, tier === 1 ? MAT_METAL : MAT_SOLID);
+    const yx0 = s < 0 ? cx - 20 : cx + 12;
+    const yx1 = s < 0 ? cx - 12 : cx + 20;
+    g.box(yx0, 67, cz - 6, yx1, 72, cz + 6, ironMid, MAT_METAL);
+
+    // (A) Upright Haute-Piece Blade-Catching Neck Guard Fin (|dx| = 13..14, y = 73..81)
+    const hx0 = Math.min(cx + s * 13, cx + s * 14);
+    const hx1 = Math.max(cx + s * 13, cx + s * 14);
+    g.box(hx0, 73, cz - 7, hx1, 79, cz + 6, bas3, MAT_SOLID);
+    g.box(hx0, 80, cz - 5, hx1, 81, cz + 4, ironEdge, MAT_METAL);
+
+    // (B) Three Angular Overlapping Siege Pauldron Lames (quantized in 4-cell planar courses!)
+    const tiers = [
+      // Tier 0: Upper Swept Hexagonal Basalt Siege Carapace + Magma Seam (|dx| = 14..26)
+      { u0: 14, u1: 26, yTop: 76, stepEvery: 4, zHalf: 10, magmaU: 17, colMain: bas3, colRidge: bas4 },
+      // Tier 1: Middle Overlapping Deltoid Siege Plate (|dx| = 17..28, overlaps Tier 0 & Yoke!)
+      { u0: 17, u1: 28, yTop: 70, stepEvery: 4, zHalf: 8, magmaU: -1, colMain: bas2, colRidge: bas3 },
+      // Tier 2: Lower Articulated Upper-Arm Guard Lame (|dx| = 20..29, overlaps Tier 1 solidly -> X span = 59!)
+      { u0: 20, u1: 29, yTop: 66, stepEvery: 4, zHalf: 7, magmaU: -1, colMain: bas1, colRidge: bas2 },
+    ];
+
+    for (const t of tiers) {
+      for (let u = t.u0; u <= t.u1; u += 1) {
+        const x = cx + s * u;
+        const dropOut = Math.floor((u - t.u0) / t.stepEvery) * 2;
+        const hornKick = (t.magmaU > 0 && u >= t.u1 - 2) ? 1 : 0;
+        const localZ = u >= t.u1 - 2 ? Math.max(4, t.zHalf - 2) : t.zHalf;
+        const ridgeY = t.yTop - dropOut + hornKick;
+
+        for (let dz = -localZ; dz <= localZ; dz += 1) {
+          const pitchDrop = Math.floor(Math.abs(dz) / 4) * 2;
+          const pyTop = ridgeY - pitchDrop;
+          const pyBot = pyTop - 2;
+          const isRim = u === t.u1 || Math.abs(dz) === localZ;
+          const isMagma = u === t.magmaU && Math.abs(dz) >= 2 && Math.abs(dz) <= localZ - 2;
+
+          for (let py = pyBot; py <= pyTop; py += 1) {
+            if (isMagma && py === pyTop) {
+              g.set(x, py, cz + dz, magmaAmber, MAT_GLOW);
+              continue;
+            }
+            const mat = isRim ? MAT_METAL : MAT_SOLID;
+            const col = isRim
+              ? (py === pyTop ? ironEdge : ironMid)
+              : Math.abs(dz) <= 2
+                ? t.colRidge
+                : t.colMain;
+            g.set(x, py, cz + dz, col, mat);
+          }
+        }
+      }
     }
-    // 两侧重型玄武铁甲护胯板与防火赤褐软衬
-    for (let y = 20; y <= 38; y += 1) {
-      const flare = (38 - y) * 0.22;
-      g.box(
-        Math.round(cx + s * (11 + flare)) - 5,
-        y,
-        cz - 9,
-        Math.round(cx + s * (11 + flare)) + 5,
-        y,
-        cz + 10,
-        y % 6 === 0 ? forgedIron : y <= 24 ? quiltedPad : obsidianShell,
-        y % 6 === 0 ? MAT_METAL : MAT_SOLID
-      );
-    }
-  }
-  // 高耸包铁护喉重领（八十八至九十五格）
-  for (let deg = -140; deg <= 140; deg += 6) {
-    const rad = ((deg - 90) * Math.PI) / 180;
-    const px = Math.round(cx + Math.cos(rad) * 10.5);
-    const pz = Math.round(cz + Math.sin(rad) * 8.5);
-    g.box(px - 1, 88, pz - 1, px + 1, 95, pz + 1, forgedIron, MAT_METAL);
   }
 
-  return finalizeGearHandle(id, g, ctx);
+  // 4. Beveled Armored Gorget Collar around Open Hollow Neck Cavity (y = 74..78)
+  g.box(cx - 10, 74, cz - 8, cx + 10, 77, cz + 7, ironDark, MAT_METAL);
+  g.box(cx - 10, 78, cz - 8, cx + 10, 78, cz + 7, ironEdge, MAT_METAL);
+  g.clearBox(cx - 7, 73, cz - 5, cx + 7, 79, cz + 4);
+  g.clearBox(cx - 4, 73, cz + 4, cx + 4, 79, cz + 9);
+
+  // 5. Display-Only Understated Armourer's Rack (placed last when !isWorn; omitted 100% when isWorn!)
+  if (!isWorn) {
+    g.box(cx - 8, 0, cz - 2, cx + 8, 1, cz + 2, ironDark, MAT_METAL);
+    g.box(cx - 2, 0, cz - 6, cx + 2, 1, cz + 6, ironDark, MAT_METAL);
+    g.box(cx - 4, 2, cz - 3, cx + 4, 2, cz + 3, ironMid, MAT_METAL);
+    g.box(cx - 1, 3, cz - 1, cx + 1, 68, cz + 1, strapHide, MAT_SOLID);
+    g.box(cx - 11, 67, cz - 1, cx + 11, 68, cz + 1, strapHide, MAT_SOLID);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+
+  const standMeta = Object.freeze({
+    ...MAGMACORE_DISPLAY_STAND_SPEC,
+    includedInBuild: !isWorn,
+  });
+
+  const h = finish(id, g, ctx, {
+    displayStand: standMeta,
+    wornMode: isWorn,
+    regionClearanceMeters: MAGMACORE_REGION_CLEARANCE_METERS,
+    attachmentSockets: MAGMACORE_ATTACHMENT_SOCKETS,
+    displaySockets: MAGMACORE_DISPLAY_SOCKETS,
+  });
+
+  if (isWorn) {
+    const yLift = +(MAGMACORE_STAND_CLEAR_CELLS * vs).toFixed(4);
+    for (const buf of h.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += yLift;
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + yLift).toFixed(4),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + yLift).toFixed(4),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shiftedBounds;
+    h.object3D.bounds = shiftedBounds;
+  }
+
+  return h;
 }
 
 /**
@@ -1583,9 +1926,9 @@ export const PART2_MONSTER_FORGED_V3_SPECS = Object.freeze({
     span: [61, 118, 25],
   },
   c6_mhg_arm_magmacore_heavy_plate: {
-    vs: 0.0085,
+    vs: MAGMACORE_VS,
     build: buildMagmacoreHeavyPlate,
-    span: [67, 105, 32],
+    span: [59, 82, 30],
   },
   c6_mhg_arm_ironscale_sabatons: {
     vs: 0.0072,
@@ -1600,5 +1943,30 @@ export function upgradeMonsterForgedPart2Entry(entry) {
   if (entry.id === GOLDEN_EXEMPLAR_FROSTHORN_ID) return entry;
   const cfg = PART2_MONSTER_FORGED_V3_SPECS[entry.id];
   if (!cfg) return entry;
+  if (entry.id === 'c6_mhg_arm_magmacore_heavy_plate') {
+    const upgradedGarmentMeta = Object.freeze({
+      ...entry.garmentMeta,
+      clearanceByRegion: MAGMACORE_BODY_REGION_CLEARANCE,
+      regionClearanceMeters: MAGMACORE_REGION_CLEARANCE_METERS,
+      displayStand: MAGMACORE_DISPLAY_STAND_SPEC,
+      attachmentSockets: MAGMACORE_ATTACHMENT_SOCKETS,
+      displaySockets: MAGMACORE_DISPLAY_SOCKETS,
+      tryOnProfile: Object.freeze({
+        avatarHeightMeters: 1.75,
+        shoulderSpanMeters: 0.59,
+        chestWidthMeters: 0.37,
+        waistWidthMeters: 0.25,
+        hipWidthMeters: 0.39,
+        displayBoundsMinY: 0,
+        wornBoundsMinY: +(MAGMACORE_STAND_CLEAR_CELLS * MAGMACORE_VS).toFixed(4),
+      }),
+    });
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      garmentMeta: upgradedGarmentMeta,
+      displayStand: MAGMACORE_DISPLAY_STAND_SPEC,
+      attachmentSockets: MAGMACORE_ATTACHMENT_SOCKETS,
+      displaySockets: MAGMACORE_DISPLAY_SOCKETS,
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

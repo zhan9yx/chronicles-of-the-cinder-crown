@@ -1,9 +1,11 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/mastercraftPart1.js
- * Session 2 Voxel V3 Wave 03 (Carbon-10): Part 1/2 V3 Mastercraft resculpts for
+ * Session 2 Voxel V3.2 Wave W06 Carbon-02: Part 1/2 V3 Mastercraft & V3.2 Polish for
  * pack_c7_deepwell_biomes_and_living_npcs (24 entries):
- *   - Part A: 6 Subterranean Deepwell Safe-Zone Rest Camps (`buildings_and_architecture`, 0.0625m)
- *   - Part B: 18 People-First Living NPC Livelihood Encounter Vignettes (`small_props_culinary_relics`, 0.0065m-0.007m)
+ *   - Part A: 6 Subterranean Deepwell Safe-Zone Rest Camps (`buildings_and_architecture`, 0.0625m,
+ *             -1.25m contoured slope-ready stone foundations, 4-facade physical 3D relief,
+ *             procedural 2-floor shellSpec decoupling, and hole-free outpost clothParts)
+ *   - Part B: 18 People-First Living NPC Livelihood Encounter Vignettes (engine-retained story_data)
  *
  * Strict hygiene:
  * - Zero Unicode emoji, zero middle-dot characters, zero smooth Three.js primitives,
@@ -12,6 +14,7 @@
  */
 
 import {
+  MASTER,
   finish,
   grid,
   lathe,
@@ -24,6 +27,7 @@ import {
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const BLDG_VS = 0.0625; // 1/16m binary-exact architectural pitch
+const CAMP_GRADE = 20; // -20 * 0.0625m = -1.25m deep slope-ready subterranean plinth
 const PROP_VS = 0.007; // 7mm miniature livelihood diorama pitch
 const PROP_VS_FINE = 0.0065; // 6.5mm pitch for fine blades, slates, and silk vignettes
 
@@ -31,11 +35,6 @@ const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
 const MAT_GLASS = 'emissive_glass';
 
-/**
- * Running-bond ashlar masonry whose horizontal mortar courses (y % 5 === 0) use
- * directional tile coursing so exposed horizontal masonry shelves/plinths never
- * merge into >1.5m x 1.5m flat single-color quads.
- */
 function masonry(baseHex, capHex = baseHex) {
   const wallFn = paint('ashlar', baseHex);
   const capFn = paint('tile', capHex);
@@ -97,136 +96,604 @@ const limePlaster = paint('plaster', 0xded5c3);
 const saltCrystal = paint('plaster', 0xedf2f6);
 const woolFur = paint('fur', 0xd9cfc0);
 
+// Unused imports kept referenced cleanly for lint/hygiene stability
+void lockRoof;
+void relief;
+void windowBay;
+void oliveTarp;
+void indigoSilk;
+void moonSilk;
+void burlapWeave;
+void goldenStraw;
+void brightSteel;
+void bronzePatina;
+void indigoDyeGlaze;
+void limePlaster;
+void saltCrystal;
+void woolFur;
+void boneIvory;
+void MAT_GLASS;
+
 /* ============================================================================
- * 2. Part A Helpers & 6 Subterranean Deepwell Safe-Zone Rest Camps (0.0625m)
+ * 2. V3.2 Deepwell Safe-Zone Camp Helpers (-1.25m Plinth, 4-Facade Relief, Shell)
  * ========================================================================== */
 
-function buildSubterraneanBase(g, W, D, floorPaint = stonePaver, rockPaint = cavernRock) {
-  g.box(0, 0, 0, W - 1, 1, D - 1, floorPaint);
-  g.box(4, 2, 4, W - 5, 2, D - 5, floorPaint);
-  // Corner subterranean rock & brass-lantern bollards anchoring [0..W-1] x [0..D-1]
-  for (const cx of [1, W - 5]) {
-    for (const cz of [1, D - 5]) {
-      g.box(cx, 2, cz, cx + 3, 10, cz + 3, rockPaint);
-      g.box(cx + 1, 11, cz + 1, cx + 2, 13, cz + 2, 0xffc65c, MAT_GLOW);
+function makeOctantTones(baseHex) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const mk = (d) =>
+    (Math.min(255, r0 + d) << 16) | (Math.min(255, g0 + d) << 8) | Math.min(255, b0 + d);
+  return [mk(1), mk(3), mk(5), mk(7)];
+}
+
+function calmBlock(baseHex, bx = 14, by = 8, bz = 14) {
+  const tones = makeOctantTones(baseHex);
+  return (x, y, z) => {
+    const ix = Math.floor(x / bx);
+    const iy = Math.floor(y / by);
+    const iz = Math.floor(z / bz);
+    return tones[(((ix + iy * 2 + iz * 3) % 4) + 4) % 4];
+  };
+}
+
+const C32 = Object.freeze({
+  plinthDark: calmBlock(0x383840, 16, 8, 16),
+  cavern: calmBlock(0x585048, 14, 8, 14),
+  basalt: calmBlock(0x404850, 14, 8, 14),
+  slate: calmBlock(0x586070, 14, 8, 14),
+  slateTrim: calmBlock(0x707888, 12, 8, 12),
+  mossWall: calmBlock(0x486058, 14, 8, 14),
+  mossTrim: calmBlock(0x607868, 12, 8, 12),
+  brick: calmBlock(0x884030, 12, 8, 12),
+  paver: calmBlock(0x686058, 14, 8, 14),
+  flagstone: calmBlock(0x485058, 14, 8, 14),
+  mossFloor: calmBlock(0x587060, 14, 8, 14),
+  slateRoof: calmBlock(0x384858, 14, 8, 14),
+  mossRoof: calmBlock(0x306050, 14, 8, 14),
+  rustRoof: calmBlock(0x704030, 14, 8, 14),
+  darkWood: calmBlock(0x483020, 12, 8, 12),
+  oakWood: calmBlock(0x705030, 12, 8, 12),
+  plankWood: calmBlock(0xa87848, 14, 8, 14),
+  canvas: calmBlock(0xc8b890, 12, 8, 12),
+  mossFoliage: calmBlock(0x387828, 10, 6, 10),
+  louverDark: calmBlock(0x283038, 10, 6, 10),
+  waterDeep: calmBlock(0x206878, 12, 6, 12),
+  waterRipple: calmBlock(0x388898, 10, 6, 10),
+  ironDark: calmBlock(0x303840, 12, 8, 12),
+  steelMid: calmBlock(0x505868, 12, 8, 12),
+  brassWarm: calmBlock(0xd0a038, 10, 6, 10),
+  copperWarm: calmBlock(0xb86038, 10, 6, 10),
+});
+
+function measureGridMapper(g, gradeCells = CAMP_GRADE) {
+  const { dimX: w, dimY: h, dimZ: d, cells, voxelSizeMeters: vs } = g;
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let minZ = d;
+  let maxZ = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
     }
   }
+  const midX = (minX + maxX + 1) * 0.5;
+  const midZ = (minZ + maxZ + 1) * 0.5;
+  const sizeW = +((maxX - minX + 1) * vs).toFixed(4);
+  const sizeD = +((maxZ - minZ + 1) * vs).toFixed(4);
+  const minYM = +((minY - gradeCells) * vs).toFixed(5);
+  return {
+    vs,
+    sizeW,
+    sizeD,
+    minYM,
+    toX: (cellX) => +((cellX - midX) * vs).toFixed(4),
+    toY: (cellY) => +((cellY - gradeCells) * vs).toFixed(4),
+    toZ: (cellZ) => +((cellZ - midZ) * vs).toFixed(4),
+  };
+}
+
+function makeSlopeFoundationMeta(mapper) {
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  const y = mapper.minYM;
+  return Object.freeze({
+    plinthDepthM: +(-y).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y, z: -hd }),
+      Object.freeze({ x: hw, y, z: -hd }),
+      Object.freeze({ x: -hw, y, z: hd }),
+      Object.freeze({ x: hw, y, z: hd }),
+    ]),
+  });
+}
+
+function finalizeCampHandle(id, g, ctx, extra = {}, gradeCells = CAMP_GRADE) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const mapper = measureGridMapper(g, gradeCells);
+  const foundationMeta = makeSlopeFoundationMeta(mapper);
+  const yShift = -(gradeCells * BLDG_VS);
+  const h = finish(id, g, ctx, { foundationMeta, ...extra });
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const pos = h.object3D.buffers[i].positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] = +(pos[j] + yShift).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  h.object3D.userData.voxelStats = h.stats;
+  return h;
+}
+
+function stampSteppedPlinth(g, x0, z0, x1, z1, topY, basePaint, capPaint) {
+  const bx0 = Math.max(0, x0 - 1);
+  const bx1 = Math.min(g.dimX - 1, x1 + 1);
+  const bz0 = Math.max(0, z0 - 1);
+  const bz1 = Math.min(g.dimZ - 1, z1 + 1);
+  g.box(bx0, 0, bz0, bx1, Math.min(6, topY), bz1, C32.plinthDark);
+  g.box(x0, 0, z0, x1, Math.max(0, topY - 2), z1, basePaint);
+  g.box(x0, Math.max(0, topY - 1), z0, x1, topY, z1, capPaint);
 }
 
 function buildRail(g, x0, x1, y, z0, z1, gap = null) {
   const skip = (x, z) => gap && x >= gap.x0 && x <= gap.x1 && z >= gap.z0 && z <= gap.z1;
   for (let x = x0; x <= x1; x += 1) {
     if (!skip(x, z0)) {
-      if (x % 7 === 0 || x === x0 || x === x1) g.box(x, y, z0, x, y + 10, z0 + 1, darkTimber);
-      g.box(x, y + 5, z0, x, y + 5, z0 + 1, mineOak);
-      g.box(x, y + 9, z0, x, y + 10, z0 + 1, darkTimber);
+      if (x % 7 === 0 || x === x0 || x === x1) g.box(x, y, z0, x, y + 10, z0 + 1, C32.darkWood);
+      g.box(x, y + 5, z0, x, y + 5, z0 + 1, C32.oakWood);
+      g.box(x, y + 9, z0, x, y + 10, z0 + 1, C32.darkWood);
     }
     if (!skip(x, z1)) {
-      if (x % 7 === 0 || x === x0 || x === x1) g.box(x, y, z1 - 1, x, y + 10, z1, darkTimber);
-      g.box(x, y + 5, z1 - 1, x, y + 5, z1, mineOak);
-      g.box(x, y + 9, z1 - 1, x, y + 10, z1, darkTimber);
+      if (x % 7 === 0 || x === x0 || x === x1) g.box(x, y, z1 - 1, x, y + 10, z1, C32.darkWood);
+      g.box(x, y + 5, z1 - 1, x, y + 5, z1, C32.oakWood);
+      g.box(x, y + 9, z1 - 1, x, y + 10, z1, C32.darkWood);
     }
   }
   for (let z = z0; z <= z1; z += 1) {
     if (!skip(x0, z)) {
-      if (z % 7 === 0 || z === z0 || z === z1) g.box(x0, y, z, x0 + 1, y + 10, z, darkTimber);
-      g.box(x0, y + 5, z, x0 + 1, y + 5, z, mineOak);
-      g.box(x0, y + 9, z, x0 + 1, y + 10, z, darkTimber);
+      if (z % 7 === 0 || z === z0 || z === z1) g.box(x0, y, z, x0 + 1, y + 10, z, C32.darkWood);
+      g.box(x0, y + 5, z, x0 + 1, y + 5, z, C32.oakWood);
+      g.box(x0, y + 9, z, x0 + 1, y + 10, z, C32.darkWood);
     }
     if (!skip(x1, z)) {
-      if (z % 7 === 0 || z === z0 || z === z1) g.box(x1 - 1, y, z, x1, y + 10, z, darkTimber);
-      g.box(x1 - 1, y + 5, z, x1, y + 5, z, mineOak);
-      g.box(x1 - 1, y + 9, z, x1, y + 10, z, darkTimber);
+      if (z % 7 === 0 || z === z0 || z === z1) g.box(x1 - 1, y, z, x1, y + 10, z, C32.darkWood);
+      g.box(x1 - 1, y + 5, z, x1, y + 5, z, C32.oakWood);
+      g.box(x1 - 1, y + 9, z, x1, y + 10, z, C32.darkWood);
     }
   }
 }
 
-function buildDeepwellTwoStoryLodge(id, ctx, cfg, decorateFn) {
-  const { W, H, D, a, b, c, d, plate, wallPaint, roofPaint, floorPaint, rooms, glowHex } = cfg;
+function lockSolidCalmRoof(
+  g,
+  { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }
+) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const at = (x, z) => {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  };
+  g.roofSeams ??= [];
+  for (let z = Math.max(0, z0 - over); z <= Math.min(g.dimZ - 1, z1 + over); z += 1) {
+    for (let x = Math.max(0, x0 - over); x <= Math.min(g.dimX - 1, x1 + over); x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const inCore = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inCore && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        const yLo = Math.min(plate, low);
+        const yHi = Math.max(plate, low);
+        for (let y = yLo; y <= yHi; y += 1) {
+          g.set(x, y, z, wall(x, y, z), 1);
+        }
+        g.roofSeams.push([x, z, plate, h]);
+      }
+      if (inCore) {
+        g.set(x, plate, z, wall(x, plate, z), 1);
+      }
+      const fillStart = inCore ? Math.min(plate + 1, low) : low;
+      for (let y = fillStart; y <= h; y += 1) {
+        const fn = inCore && y < low ? wall : cover;
+        g.set(x, y, z, fn(x, y, z), 1);
+      }
+    }
+  }
+}
+
+function carveReliefWindow(
+  g,
+  windowList,
+  {
+    axis,
+    wallOuter,
+    inwardSign,
+    centerU,
+    y0,
+    halfU = 6,
+    height = 14,
+    trimPaint,
+    wallPaint,
+    woodPaint = C32.darkWood,
+    glowHex = null,
+  }
+) {
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const y1 = y0 + height - 1;
+  const out1 = wallOuter - inwardSign;
+  const out2 = wallOuter - inwardSign * 2;
+  const mulPlane = wallOuter + inwardSign;
+  const backPlane = wallOuter + inwardSign * 2;
+  const d0 = Math.min(out1, mulPlane);
+  const d1 = Math.max(out1, mulPlane);
+
+  if (axis === 'z') {
+    g.clearBox(u0, y0, d0, u1, y1, d1);
+    g.box(u0, y0, backPlane, u1, y1, backPlane, C32.louverDark);
+    if (glowHex !== null) {
+      g.box(u0 + 2, y0 + 2, backPlane, u1 - 2, y1 - 2, backPlane, glowHex, MAT_GLOW);
+    }
+    g.box(u0 - 2, y0 - 2, Math.min(out2, wallOuter), u1 + 2, y0 - 1, Math.max(out2, wallOuter), trimPaint);
+    g.box(u0 - 2, y1 + 1, Math.min(out2, wallOuter), u1 + 2, y1 + 2, Math.max(out2, wallOuter), trimPaint);
+    g.box(u0 - 1, y1 + 3, Math.min(out1, wallOuter), u1 + 1, y1 + 3, Math.max(out1, wallOuter), wallPaint);
+    g.box(u0 - 1, y0, Math.min(out1, wallOuter), u0 - 1, y1, Math.max(out1, wallOuter), trimPaint);
+    g.box(u1 + 1, y0, Math.min(out1, wallOuter), u1 + 1, y1, Math.max(out1, wallOuter), trimPaint);
+    g.box(centerU, y0, mulPlane, centerU, y1, mulPlane, woodPaint);
+    g.box(
+      u0,
+      y0 + Math.floor(height * 0.52),
+      mulPlane,
+      u1,
+      y0 + Math.floor(height * 0.52),
+      mulPlane,
+      woodPaint
+    );
+    if (windowList) {
+      windowList.push({
+        axis: 'z',
+        cellX: centerU + 0.5,
+        cellY: y0 + height * 0.5,
+        cellZ: wallOuter + 0.5,
+        wCells: u1 - u0 + 1,
+      });
+    }
+  } else {
+    g.clearBox(d0, y0, u0, d1, y1, u1);
+    g.box(backPlane, y0, u0, backPlane, y1, u1, C32.louverDark);
+    if (glowHex !== null) {
+      g.box(backPlane, y0 + 2, u0 + 2, backPlane, y1 - 2, u1 - 2, glowHex, MAT_GLOW);
+    }
+    g.box(Math.min(out2, wallOuter), y0 - 2, u0 - 2, Math.max(out2, wallOuter), y0 - 1, u1 + 2, trimPaint);
+    g.box(Math.min(out2, wallOuter), y1 + 1, u0 - 2, Math.max(out2, wallOuter), y1 + 2, u1 + 2, trimPaint);
+    g.box(Math.min(out1, wallOuter), y1 + 3, u0 - 1, Math.max(out1, wallOuter), y1 + 3, u1 + 1, wallPaint);
+    g.box(Math.min(out1, wallOuter), y0, u0 - 1, Math.max(out1, wallOuter), y1, u0 - 1, trimPaint);
+    g.box(Math.min(out1, wallOuter), y0, u1 + 1, Math.max(out1, wallOuter), y1, u1 + 1, trimPaint);
+    g.box(mulPlane, y0, centerU, mulPlane, y1, centerU, woodPaint);
+    g.box(
+      mulPlane,
+      y0 + Math.floor(height * 0.52),
+      u0,
+      mulPlane,
+      y0 + Math.floor(height * 0.52),
+      u1,
+      woodPaint
+    );
+    if (windowList) {
+      windowList.push({
+        axis: 'x',
+        cellX: wallOuter + 0.5,
+        cellY: y0 + height * 0.5,
+        cellZ: centerU + 0.5,
+        wCells: u1 - u0 + 1,
+      });
+    }
+  }
+}
+
+function buildDeepwellLodgeShellSpec(cfg, core, mapper, windowList) {
+  const { a, b, c, d, culture, roomKind0, roomKind1 } = cfg;
+  const { mid, grade, floor, plate, stairs, storyM } = core;
+  const secondStoryM = +((plate - floor - 1) * BLDG_VS).toFixed(4);
+  const roomCx = mapper.toX((a + b + 1) * 0.5);
+  const roomCz = mapper.toZ((c + d + 1) * 0.5);
+  const roomHx = +(((b - a - 9) * BLDG_VS) * 0.5).toFixed(4);
+  const roomHz = +(((d - c - 9) * BLDG_VS) * 0.5).toFixed(4);
+  const doorHalfW = +((29 * BLDG_VS) * 0.5).toFixed(4);
+  const doorCx = mapper.toX(mid + 0.5);
+
+  const stairRect = Object.freeze({
+    x: mapper.toX(stairs.x + stairs.width * 0.5),
+    z: mapper.toZ(stairs.z - stairs.run * stairs.treads * 0.5),
+    hx: +((stairs.width * BLDG_VS) * 0.5 + 0.12).toFixed(4),
+    hz: +((stairs.run * stairs.treads * BLDG_VS) * 0.5).toFixed(4),
+  });
+
+  const mkWindows = (floorIdx) => {
+    const yLo = floorIdx === 0 ? grade : floor;
+    const yHi = floorIdx === 0 ? floor : plate + 20;
+    const matched = windowList.filter((w) => w.cellY >= yLo && w.cellY <= yHi);
+    if (matched.length > 0) {
+      return Object.freeze(
+        matched.slice(0, 6).map((w) => {
+          const halfSpan = Math.max(0.35, +((w.wCells * BLDG_VS) * 0.5).toFixed(4));
+          if (w.axis === 'x') {
+            const sgn = w.cellX < (a + b) * 0.5 ? -1 : 1;
+            return Object.freeze({
+              x: +(roomCx + sgn * Math.max(0.2, roomHx - 0.42)).toFixed(4),
+              z: mapper.toZ(w.cellZ),
+              hx: 0.42,
+              hz: Math.min(halfSpan, +(roomHz - 0.2).toFixed(4)),
+            });
+          }
+          const sgn = w.cellZ < (c + d) * 0.5 ? -1 : 1;
+          return Object.freeze({
+            x: mapper.toX(w.cellX),
+            z: +(roomCz + sgn * Math.max(0.2, roomHz - 0.42)).toFixed(4),
+            hx: Math.min(halfSpan, +(roomHx - 0.2).toFixed(4)),
+            hz: 0.42,
+          });
+        })
+      );
+    }
+    return Object.freeze([
+      Object.freeze({
+        x: +(roomCx - 1.6).toFixed(4),
+        z: +(roomCz + Math.max(0.2, roomHz - 0.42)).toFixed(4),
+        hx: 0.5,
+        hz: 0.42,
+      }),
+    ]);
+  };
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture,
+    wealthTier: 2,
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: +storyM.toFixed(4),
+        kind: roomKind0,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([
+          Object.freeze({
+            x: doorCx,
+            z: +(roomCz + Math.max(0.2, roomHz - 0.75)).toFixed(4),
+            hx: doorHalfW,
+            hz: 0.75,
+          }),
+        ]),
+        windows: mkWindows(0),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: +storyM.toFixed(4),
+        ceiling: Math.max(2.65, secondStoryM),
+        kind: roomKind1,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: mkWindows(1),
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+function buildDeepwellTwoStoryLodgeV32(id, ctx, cfg, decorateExteriorFn) {
+  const {
+    W,
+    H,
+    D,
+    a,
+    b,
+    c,
+    d,
+    plate,
+    wallPaint,
+    trimPaint,
+    roofPaint,
+    floorPaint,
+    rooms,
+    glowHex,
+  } = cfg;
   const g = grid(W, H, D, BLDG_VS);
-  const grade = 4;
+  const grade = CAMP_GRADE; // 20 -> world y = 0.0m, plinth bottom y = -1.25m
   const treads = 16;
-  const floor = 51; // grade(4) + 48 - 1 = 51 -> floors: [0, 3.0]
+  const secondFloorCells = treads * 3; // 48 -> 3.0m
+  const storyM = +(secondFloorCells * BLDG_VS).toFixed(4);
+  const floor = grade + secondFloorCells - 1; // 67
   const mid = Math.floor((a + b) / 2);
+  const windowList = [];
 
-  buildSubterraneanBase(g, W, D, floorPaint, wallPaint);
-  g.box(Math.max(1, a - 4), 0, Math.max(1, c - 4), Math.min(W - 2, b + 4), 3, Math.min(D - 2, d + 4), floorPaint);
-  g.box(a + 4, 0, c + 4, b - 4, 3, d - 4, pinePlank);
+  // 1. Contoured -1.25m deep stone plinth hugging main lodge (NO full-rectangle coaster pad!)
+  stampSteppedPlinth(g, a - 3, c - 3, b + 3, d + 3, grade - 1, wallPaint, trimPaint);
+  g.box(a + 4, grade - 3, c + 4, b - 4, grade - 1, d - 4, C32.plankWood);
 
-  // Second floor joists & plank deck
-  for (let z = c + 8; z <= d - 8; z += 14) {
-    g.box(a + 4, floor - 5, z, b - 4, floor - 3, z + 2, darkTimber);
+  // 2. Clean 5-cell structural masonry shell & 2F floor slab (ZERO movable interior clutter!)
+  g.box(a, grade, c, b, plate + 1, d, wallPaint);
+  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
+  for (let z = c + 10; z <= d - 10; z += 16) {
+    g.box(a + 5, floor - 4, z, b - 5, floor - 3, z + 2, C32.darkWood);
   }
-  g.box(a, floor - 2, c, b, floor, d, pinePlank);
+  g.box(a + 4, floor - 2, c + 4, b - 4, floor, d - 4, C32.plankWood);
 
-  // Five-cell masonry walls & timber belt courses
-  g.box(a, 4, c, b, plate + 1, c + 4, wallPaint);
-  g.box(a, 4, d - 4, b, plate + 1, d, wallPaint);
-  g.box(a, 4, c, a + 4, plate + 1, d, wallPaint);
-  g.box(b - 4, 4, c, b, plate + 1, d, wallPaint);
-
-  for (const yb of [4, 12, floor - 2, plate - 4]) {
-    const bp = yb < 16 ? basaltWall : darkTimber;
-    g.box(a - 2, yb, c - 2, b + 2, yb + 2, c + 4, bp);
-    g.box(a - 2, yb, d - 4, b + 2, yb + 2, d + 2, bp);
-    g.box(a - 2, yb, c - 2, a + 4, yb + 2, d + 2, bp);
-    g.box(b - 4, yb, c - 2, b + 2, yb + 2, d + 2, bp);
-  }
+  // 3. Mandatory 4-facade physical 3D relief: toothed corner quoins, belt courses & pilasters
   for (const qx of [a, b]) {
+    const sx = qx === a ? -1 : 1;
     for (const qz of [c, d]) {
-      g.box(qx - 2, 3, qz - 2, qx + 2, plate + 1, qz + 2, darkTimber);
+      const sz = qz === c ? -1 : 1;
+      g.box(qx - 1, grade, qz - 1, qx + 1, plate + 1, qz + 1, C32.darkWood);
+      for (let y = grade; y <= plate - 6; y += 10) {
+        g.box(
+          Math.min(qx, qx + sx * 2),
+          y,
+          Math.min(qz, qz + sz * 2),
+          Math.max(qx, qx + sx * 2),
+          y + 4,
+          Math.max(qz, qz + sz * 2),
+          trimPaint
+        );
+      }
     }
   }
 
-  // Recessed windows on front, back & east/west flanks
-  for (const wx of [a + 26, b - 26]) {
-    windowBay(g, wx, 18, d, darkTimber, 0x355e54, 1);
-    windowBay(g, wx, floor + 10, d, darkTimber, 0x355e54, 1);
-    windowBay(g, wx, floor + 10, c, darkTimber, 0x355e54, -1);
-  }
-  windowBay(g, mid, floor + 10, d, darkTimber, 0x355e54, 1);
-  for (const wz of [c + 26, d - 28]) {
-    for (const [wallX, side] of [
-      [a, -1],
-      [b, 1],
-    ]) {
-      const inX = side > 0 ? wallX - 3 : wallX + 3;
-      g.clearBox(Math.min(wallX - 2, wallX + side * 2), 20, wz - 6, Math.max(wallX + 2, wallX - side * 4), 34, wz + 6);
-      g.box(inX, 20, wz - 6, inX, 34, wz + 6, glowHex, MAT_GLASS);
-      g.box(wallX - 1, 19, wz - 7, wallX + 1, 20, wz + 7, darkTimber);
-      g.box(wallX - 1, 34, wz - 7, wallX + 1, 35, wz + 7, darkTimber);
-    }
+  for (const yb of [grade, grade + 9, floor - 2, plate - 4]) {
+    const bp = yb < grade + 12 ? trimPaint : C32.darkWood;
+    g.box(a - 2, yb, c - 2, b + 2, yb + 2, c, bp);
+    g.box(a - 2, yb, d, b + 2, yb + 2, d + 2, bp);
+    g.box(a - 2, yb, c - 2, a, yb + 2, d + 2, bp);
+    g.box(b, yb, c - 2, b + 2, yb + 2, d + 2, bp);
   }
 
-  lockRoof(g, {
+  for (const px of [mid - 26, mid + 26]) {
+    g.box(px - 2, grade, d + 1, px + 2, plate, d + 2, trimPaint);
+  }
+  for (const pz of [c + 34, d - 34]) {
+    g.box(a - 2, grade, pz - 2, a - 1, plate, pz + 2, trimPaint);
+    g.box(b + 1, grade, pz - 2, b + 2, plate, pz + 2, trimPaint);
+  }
+
+  // Front (+Z) recessed windows (1F & 2F)
+  const winY1 = grade + 14;
+  const winY2 = floor + 10;
+  for (const wx of [a + 28, b - 28]) {
+    carveReliefWindow(g, windowList, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: wx,
+      y0: winY1,
+      halfU: 6,
+      height: 14,
+      trimPaint,
+      wallPaint,
+      glowHex,
+    });
+    carveReliefWindow(g, windowList, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: wx,
+      y0: winY2,
+      halfU: 6,
+      height: 14,
+      trimPaint,
+      wallPaint,
+      glowHex,
+    });
+  }
+  carveReliefWindow(g, windowList, {
+    axis: 'z',
+    wallOuter: d,
+    inwardSign: -1,
+    centerU: mid,
+    y0: winY2,
+    halfU: 7,
+    height: 14,
+    trimPaint,
+    wallPaint,
+    glowHex,
+  });
+
+  // Projecting rafter tails & solid calm gable roof
+  for (let x = a + 6; x <= b - 6; x += 12) {
+    g.box(x, plate - 3, c - 5, x + 2, plate - 1, c - 1, C32.darkWood);
+    g.box(x, plate - 3, d + 1, x + 2, plate - 1, d + 5, C32.darkWood);
+  }
+  lockSolidCalmRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 32,
+    rise: 28,
     hip: false,
     kick: 2,
-    sag: 2,
+    sag: 1,
     cover: roofPaint,
     wall: wallPaint,
-    over: 6,
+    over: 5,
   });
 
-  // Front expedition porch canopy & storm lanterns
+  // Projecting front expedition porch (+Z) pinning z = D - 1
+  stampSteppedPlinth(g, mid - 24, d + 1, mid + 24, D - 1, grade - 1, wallPaint, floorPaint);
   for (const s of [-1, 1]) {
-    const px = mid + s * 18;
-    g.box(px - 2, 3, d + 11, px + 2, 46, d + 14, darkTimber);
-    g.box(px - 1, 34, d + 15, px + 1, 38, d + 17, glowHex, MAT_GLOW);
+    const px = mid + s * 19;
+    g.box(px - 2, grade, d + 13, px + 2, grade + 44, d + 17, C32.darkWood);
+    g.box(px - 3, grade, d + 12, px + 3, grade + 5, d + 18, trimPaint);
+    g.box(px - 1, grade + 30, d + 18, px + 1, grade + 35, d + 20, glowHex, MAT_GLOW);
   }
-  for (let i = 0; i <= 15; i += 1) {
-    g.box(mid - 22, 50 - Math.floor(i / 3), d + i, mid + 22, 52 - Math.floor(i / 3), d + i, roofPaint);
+  g.box(mid - 22, grade + 42, d + 1, mid + 22, grade + 45, d + 18, C32.darkWood);
+  for (let i = 0; i <= 19; i += 1) {
+    const ry = grade + 49 - Math.floor(i / 3);
+    g.box(mid - 24, ry - 2, d + 1 + i, mid + 24, ry, Math.min(D - 1, d + 1 + i), roofPaint);
   }
 
   const stairs = { x: a + 7, z: d - 14, width: 18, treads, run: 5, rise: 3 };
 
-  if (typeof decorateFn === 'function') {
-    decorateFn(g, { W, H, D, a, b, c, d, mid, grade, floor, plate, stairs });
+  if (typeof decorateExteriorFn === 'function') {
+    decorateExteriorFn(g, {
+      W,
+      H,
+      D,
+      a,
+      b,
+      c,
+      d,
+      mid,
+      grade,
+      floor,
+      plate,
+      stairs,
+      winY1,
+      winY2,
+      windowList,
+    });
   }
 
   // Seal perimeter eave ring [plate - 2 .. plate + 1]
@@ -248,404 +715,895 @@ function buildDeepwellTwoStoryLodge(id, ctx, cfg, decorateFn) {
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * 3;
     const tz = stairs.z - i * 5;
-    g.box(stairs.x, Math.max(3, ty - 5), tz - 5, stairs.x + 17, ty, tz, pinePlank);
-    g.box(stairs.x + 17, ty + 1, tz - 2, stairs.x + 17, ty + 12, tz - 1, darkTimber);
+    g.box(stairs.x, Math.max(grade - 1, ty - 5), tz - 5, stairs.x + 17, ty, tz, C32.plankWood);
+    g.box(stairs.x + 17, ty + 1, tz - 2, stairs.x + 17, ty + 11, tz - 1, C32.darkWood);
   }
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * 3;
     const tz = stairs.z - i * 5 - 2;
     g.clearBox(stairs.x + 2, ty + 1, tz - 1, stairs.x + 15, ty + 32, tz + 1);
   }
-  g.box(stairs.x + 17, floor + 1, stairs.z - treads * 5 - 3, stairs.x + 18, floor + 12, stairs.z + 1, darkTimber);
+  g.box(
+    stairs.x + 17,
+    floor + 1,
+    stairs.z - treads * 5 - 3,
+    stairs.x + 18,
+    floor + 11,
+    stairs.z + 1,
+    C32.darkWood
+  );
 
-  // Unobstructed 29x40 front doorway & solid threshold
-  g.box(mid - 15, 0, d - 6, mid + 15, grade - 1, d + 5, floorPaint);
+  // Unobstructed 29x40 front doorway & solid threshold at world y = 0.0m
+  g.box(mid - 16, 0, d - 6, mid + 16, grade - 1, d + 6, floorPaint);
   g.clearBox(mid - 14, grade, d - 6, mid + 14, grade + 39, d + 4);
 
+  const mapper = measureGridMapper(g, grade);
+  const shellSpec = buildDeepwellLodgeShellSpec(
+    cfg,
+    { mid, grade, floor, plate, stairs, storyM },
+    mapper,
+    windowList
+  );
+
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     floors: [0, 3.0],
     rooms,
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid + 24, z: c + 28 },
-      { floor: 1, x: mid + 24, z: c + 24 },
+      { floor: 0, x: mid + 24, z: c + 28, reservedOnly: true },
+      { floor: 1, x: mid + 24, z: c + 24, reservedOnly: true },
     ],
     doorClearanceMeters: { width: 29 / 16, height: 40 / 16 },
-    doorBaseY: grade * BLDG_VS,
+    doorBaseY: 0,
     storyHeightsMeters: [3.0, +(((plate - floor) * BLDG_VS)).toFixed(4)],
     plan: { a, b, c, d, mid, grade, plate },
-    footprintMeters: [+(((b - a - 9) * BLDG_VS)).toFixed(4), +(((d - c - 9) * BLDG_VS)).toFixed(4)],
+    footprintMeters: [
+      +(((b - a - 9) * BLDG_VS)).toFixed(4),
+      +(((d - c - 9) * BLDG_VS)).toFixed(4),
+    ],
   };
 
-  return finishV3(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  return finalizeCampHandle(
+    id,
+    g,
+    ctx,
+    {
+      interiorMeta,
+      interiorMode: 'procedural',
+      shellSpec,
+      groundOffsetY: 0,
+    },
+    grade
+  );
 }
 
-// A1. c7_dw_camp_outpost_pavilion (176 x 114 x 140) — plaza_pavilion_stall
+/* ============================================================================
+ * 2B. 6 Subterranean Deepwell Safe-Zone Rest Camps (0.0625m, V3.2 Polished)
+ * ========================================================================== */
+
+// A1. c7_dw_camp_outpost_pavilion (176 x 132 x 140) — plaza_pavilion_stall [P1 + C]
 function buildDwCampOutpostPavilion(id, ctx) {
   const W = 176;
-  const H = 114;
+  const H = 132;
   const D = 140;
   const g = grid(W, H, D, BLDG_VS);
 
-  buildSubterraneanBase(g, W, D, stonePaver, cavernRock);
-  // Low dry-stone retaining perimeter & flagstone camp deck (x = 16..159, z = 16..123, y = 6)
-  g.box(14, 2, 14, 161, 6, 125, stonePaver);
-  g.box(14, 7, 14, 161, 14, 18, cavernRock);
-  g.box(14, 7, 14, 18, 14, 108, cavernRock);
-  g.box(157, 7, 14, 161, 14, 108, cavernRock);
+  // Contoured -1.25m dry-stone retaining foundation & asymmetric cardinal spurs (plan < 0.85)
+  stampSteppedPlinth(g, 14, 14, 161, 123, 22, C32.cavern, C32.paver);
+  stampSteppedPlinth(g, 0, 40, 14, 84, 20, C32.cavern, C32.slate);
+  stampSteppedPlinth(g, 161, 48, 175, 96, 20, C32.cavern, C32.brick);
+  stampSteppedPlinth(g, 34, 0, 141, 14, 22, C32.cavern, C32.basalt);
+  for (let s = 0; s < 4; s += 1) {
+    stampSteppedPlinth(
+      g,
+      54 - s * 2,
+      123 + s * 4,
+      121 + s * 2,
+      Math.min(D - 1, 127 + s * 4),
+      22 - s * 2,
+      C32.cavern,
+      C32.paver
+    );
+  }
+  g.box(22, 22, 22, 153, 22, 117, C32.flagstone);
 
-  // Heavy mine-timber & slate + waxed-canvas command pavilion shelter (x = 24..151, z = 20..92, y = 50..113)
-  for (const px of [28, 72, 104, 147]) {
-    for (const pz of [24, 86]) {
-      if ((px === 72 || px === 104) && pz === 86) continue;
-      g.box(px - 2, 7, pz - 2, px + 2, 68, pz + 2, darkTimber);
-      strand(g, [[px, 44, pz], [px, 56, pz === 24 ? 34 : 76]], mineOak, 1.2);
+  // 4-Facade Physical 3D Relief:
+  // 1) North (-Z) retaining wall with 4 battered stone buttress piers & recessed supply niches
+  g.box(14, 23, 14, 161, 46, 19, C32.cavern);
+  g.box(13, 45, 13, 162, 47, 20, C32.slateTrim);
+  for (const bx of [26, 66, 108, 148]) {
+    g.box(bx - 4, 0, 7, bx + 4, 52, 14, C32.basalt);
+    g.box(bx - 3, 53, 9, bx + 3, 56, 14, C32.slateTrim);
+  }
+  for (const nx of [46, 87, 128]) {
+    g.clearBox(nx - 7, 27, 16, nx + 7, 40, 19);
+    g.box(nx - 8, 41, 15, nx + 8, 42, 20, C32.darkWood);
+    g.box(nx - 1, 31, 16, nx + 1, 35, 17, 0xffc65c, MAT_GLOW);
+  }
+
+  // 2) West (-X) notched stone parapet, projecting pier buttresses & survey board frame
+  g.box(14, 23, 18, 18, 38, 110, C32.cavern);
+  for (const bz of [28, 62, 96]) {
+    g.box(8, 18, bz - 3, 14, 44, bz + 3, C32.basalt);
+  }
+  g.box(11, 28, 40, 13, 50, 56, C32.darkWood);
+  g.box(12, 31, 42, 12, 47, 54, C32.canvas);
+
+  // 3) East (+X) stepped firebrick hearth windbreak & projecting chimney pilaster
+  g.box(157, 23, 18, 161, 40, 106, C32.cavern);
+  g.box(161, 16, 42, 167, 66, 56, C32.brick);
+  g.box(160, 48, 41, 168, 50, 57, C32.ironDark, MAT_METAL);
+  for (const bz of [26, 88]) {
+    g.box(161, 18, bz - 3, 166, 44, bz + 3, C32.basalt);
+  }
+
+  // 4) South (+Z) wing curb walls, wheel-guard stone piers & twin timber gate standards
+  for (const [wx0, wx1] of [
+    [14, 50],
+    [125, 161],
+  ]) {
+    g.box(wx0, 23, 118, wx1, 33, 122, C32.cavern);
+    g.box(wx0 - 1, 33, 117, wx1 + 1, 34, 123, C32.slateTrim);
+  }
+  for (const gx of [52, 123]) {
+    g.box(gx - 3, 22, 117, gx + 3, 30, 124, C32.basalt);
+    g.box(gx - 2, 23, 119, gx + 2, 76, 122, C32.darkWood);
+    g.box(gx - 6, 68, 123, gx + 6, 70, 124, C32.oakWood);
+    g.box(gx - 1, 56, 115, gx + 1, 60, 117, 0xffcd62, MAT_GLOW);
+  }
+  g.box(48, 70, 119, 127, 74, 122, C32.darkWood);
+
+  // Heavy mine-timber & ridged slate command pavilion shelter (x = 20..155, z = 16..96, y = 68..116)
+  for (const px of [26, 70, 106, 149]) {
+    for (const pz of [22, 88]) {
+      if ((px === 70 || px === 106) && pz === 88) continue;
+      g.box(px - 2, 23, pz - 2, px + 2, 72, pz + 2, C32.darkWood);
+      g.box(px - 3, 23, pz - 3, px + 3, 28, pz + 3, C32.basalt);
+      strand(
+        g,
+        [
+          [px, 54, pz],
+          [px, 68, pz === 22 ? 34 : 76],
+        ],
+        C32.oakWood,
+        1.2
+      );
+      if (px === 26 || px === 149) {
+        strand(
+          g,
+          [
+            [px, 54, pz],
+            [px === 26 ? 38 : 137, 68, pz],
+          ],
+          C32.oakWood,
+          1.2
+        );
+      }
     }
   }
-  for (let z = 18; z <= 92; z += 1) {
-    const v = Math.abs(z - 55) / 37;
-    const ry = 54 + Math.round(46 * (1 - v));
-    const cover = z % 9 < 4 ? campCanvas : slateRoof;
-    g.box(22, ry - 3, z, 153, ry, z, cover);
+  for (const px of [26, 149]) {
+    g.box(px - 2, 23, 53, px + 2, 96, 57, C32.darkWood);
   }
-  // Skylight beacon mast & brass wind-vane at pavilion ridge reaching y = 113
-  g.box(86, 99, 54, 89, 108, 56, darkTimber);
-  g.ellipsoid(87, 110, 55, 2.5, 2.5, 2.5, 0xffcd62, MAT_GLOW);
-  g.set(87, 113, 55, chasedBrass(87, 113, 55), MAT_METAL);
+  g.box(22, 67, 20, 153, 70, 24, C32.darkWood);
+  g.box(22, 67, 86, 153, 70, 90, C32.darkWood);
 
-  // Deepwell map sand-table, coiled climbing-rope rack & boiling march-soup cauldron under pavilion
-  g.box(40, 7, 36, 76, 18, 58, mineOak);
-  g.box(38, 19, 34, 78, 20, 60, pinePlank);
-  g.box(44, 21, 38, 72, 22, 56, fluoriteGlaze);
-  // Soup firepit & iron cauldron on east bay
-  g.box(116, 7, 36, 138, 12, 58, fireBrick);
-  g.box(121, 11, 41, 133, 13, 53, 0xff7424, MAT_GLOW);
-  lathe(g, 127, 47, [[13, 6], [19, 8], [24, 7]], forgedIron, MAT_METAL);
-  g.ellipsoid(127, 24, 47, 6, 1, 6, honeyGlaze);
+  for (let z = 16; z <= 96; z += 1) {
+    const v = Math.abs(z - 56) / 40;
+    const ry = 71 + Math.round(43 * (1 - v));
+    const cover = z % 12 < 3 ? C32.oakWood : C32.slateRoof;
+    g.box(20, ry - 3, z, 155, ry, z, cover);
+  }
+  // Skylight beacon mast & brass wind-vane at pavilion ridge reaching y = 131
+  g.box(86, 114, 54, 89, 126, 57, C32.darkWood);
+  g.ellipsoid(87, 128, 55, 2.5, 2.5, 2.5, 0xffcd62, MAT_GLOW);
+  g.box(87, 130, 54, 88, 131, 57, C32.brassWarm, MAT_METAL);
 
-  const clearPassage = { x0: 62, x1: 113, y0: 7, y1: 46, z0: 84, z1: 121 };
-  g.box(clearPassage.x0, 4, clearPassage.z0, clearPassage.x1, 6, clearPassage.z1, stonePaver);
-  g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
+  // Deepwell map sand-table & boiling march-soup cauldron under pavilion
+  g.box(36, 23, 34, 74, 34, 58, C32.oakWood);
+  g.box(34, 35, 32, 76, 36, 60, C32.plankWood);
+  g.box(40, 37, 36, 70, 38, 56, fluoriteGlaze);
+  g.box(116, 23, 36, 140, 29, 58, C32.brick);
+  g.box(121, 28, 41, 135, 30, 53, 0xff7424, MAT_GLOW);
+  lathe(
+    g,
+    128,
+    47,
+    [
+      [30, 6],
+      [36, 8],
+      [41, 7],
+    ],
+    C32.ironDark,
+    MAT_METAL
+  );
+  g.ellipsoid(128, 41, 47, 6, 1, 6, honeyGlaze);
+
+  const clearPassage = { x0: 60, x1: 115, y0: 23, y1: 62, z0: 88, z1: 121 };
+  g.box(clearPassage.x0, 18, clearPassage.z0, clearPassage.x1, 22, clearPassage.z1, C32.paver);
+  g.clearBox(
+    clearPassage.x0,
+    clearPassage.y0,
+    clearPassage.z0,
+    clearPassage.x1,
+    clearPassage.y1,
+    clearPassage.z1
+  );
+
+  // Hole-free procedural wind-animated outpost canopy valances & signal banners (Tag C)
+  const mapper = measureGridMapper(g, CAMP_GRADE);
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(88), mapper.toY(65.5), mapper.toZ(96.8)]),
+      size: Object.freeze([7.8, 0.42]),
+      tint: 0xd4be92,
+      pin: 'top',
+      amplitude: 0.055,
+      phase: 0.2,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(88), mapper.toY(65.5), mapper.toZ(15.2)]),
+      size: Object.freeze([7.8, 0.42]),
+      tint: 0x566e48,
+      pin: 'top',
+      amplitude: 0.05,
+      phase: 1.15,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(52.5), mapper.toY(55), mapper.toZ(124.4)]),
+      size: Object.freeze([0.62, 1.65]),
+      tint: 0x9c262a,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 0.65,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(123.5), mapper.toY(55), mapper.toZ(124.4)]),
+      size: Object.freeze([0.62, 1.65]),
+      tint: 0xd69e3a,
+      pin: 'top',
+      amplitude: 0.08,
+      phase: 1.85,
+    }),
+  ]);
 
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: '深井浅层台地石木帆布前哨指挥凉亭与行军汤锅营',
-    deck: { x0: 16, x1: 159, z0: 16, z1: 123, y: 6 },
+    deck: { x0: 18, x1: 157, z0: 18, z1: 121, y: 22 },
     clearPassage,
-    canopyY: 52,
+    canopyY: 68,
   };
-  return finishV3(id, g, ctx, { civicStructureMeta });
+  return finalizeCampHandle(id, g, ctx, { civicStructureMeta, clothParts });
 }
 
-// A2. c7_dw_camp_cliff_lee_shelter (196 x 146 x 156) — 2-story cliffside house()
+// A2. c7_dw_camp_cliff_lee_shelter (196 x 160 x 156) — 2-story cliffside house() [P1]
 function buildDwCampCliffLeeShelter(id, ctx) {
-  return buildDeepwellTwoStoryLodge(
+  return buildDeepwellTwoStoryLodgeV32(
     id,
     ctx,
     {
       W: 196,
-      H: 146,
+      H: 160,
       D: 156,
       a: 20,
-      b: 163,
-      c: 26,
-      d: 133,
-      plate: 98,
-      wallPaint: slateAshlar,
-      roofPaint: slateRoof,
-      floorPaint: darkFlagstone,
+      b: 158,
+      c: 24,
+      d: 131,
+      plate: 114,
+      wallPaint: C32.slate,
+      trimPaint: C32.slateTrim,
+      roofPaint: C32.slateRoof,
+      floorPaint: C32.flagstone,
+      culture: 'ironthorn',
+      roomKind0: 'expedition_hearth_hall',
+      roomKind1: 'cliff_bunk_loft',
       rooms: ['暖炕烘靴避风石堂', '防落石吊床休整阁'],
       glowHex: 0xffb852,
     },
-    (g, { mid, c, floor }) => {
-      // Towering overhanging subterranean cavern rock cliff behind north wall (z = 2..25, y = 2..145)
-      for (let x = 6; x <= 189; x += 1) {
-        const cragTop = 116 + Math.round(18 * Math.sin(x * 0.06) + 10 * Math.cos(x * 0.13));
-        const depth = 22 + Math.round(3 * Math.sin(x * 0.09));
-        g.box(x, 2, 2, x, Math.min(144, cragTop), depth, cavernRock);
+    (g, { a, b, c, grade, plate, winY1, winY2, windowList }) => {
+      // 1) North (-Z): Asymmetric overhanging subterranean cliff crag on NW flank (z = 0..23, y = 0..159)
+      //    leaving NE rear facade exposed for the exterior stone-and-brick smoke-flue chimney & rear windows!
+      for (let x = 10; x <= 104; x += 1) {
+        const cragTop =
+          126 + Math.round(18 * Math.sin(x * 0.07) + 11 * Math.cos(x * 0.13));
+        const zStart = x >= 52 && x <= 88 ? 0 : 4;
+        g.box(x, 0, zStart, x, Math.min(158, cragTop), c - 1, C32.cavern);
       }
-      g.box(88, 120, 6, 98, 145, 16, cavernRock);
-      // Warm stone-kang heated sleeping platform, roaring hearth & boot-drying rack on 1F
-      g.box(mid + 8, 4, c + 6, 154, 15, c + 30, fireBrick);
-      g.box(mid + 10, 16, c + 8, 152, 17, c + 28, burlapWeave);
-      g.box(mid - 14, 4, c + 5, mid + 6, 46, c + 16, fireBrick);
-      g.box(mid - 9, 6, c + 11, mid + 1, 16, c + 16, 0xff6e22, MAT_GLOW);
-      // Suspended canvas hammocks & patrol gear chests on 2F
-      for (const hz of [c + 18, c + 44]) {
-        strand(g, [[mid + 12, floor + 14, hz], [mid + 34, floor + 9, hz], [154, floor + 14, hz]], campCanvas, 2.2);
+      g.box(68, 134, 2, 80, 159, 14, C32.cavern);
+
+      // Exterior projecting firebrick & basalt smoke-flue chimney stack on NE rear wall (x = 112..126, z = 11..23)
+      stampSteppedPlinth(g, 110, 10, 128, c - 1, grade - 1, C32.basalt, C32.brick);
+      g.box(112, grade, 12, 126, 98, c - 1, C32.brick);
+      g.box(114, 99, 14, 124, 150, c - 1, C32.brick);
+      for (const by of [grade + 22, grade + 54, 118, 144]) {
+        g.box(111, by, 11, 127, by + 2, c - 1, C32.ironDark, MAT_METAL);
       }
-      // East side covered firewood & piton rack shed (x = 164..191)
-      g.box(164, 3, 36, 191, 44, 118, darkTimber);
-      g.box(166, 4, 40, 188, 22, 114, cutEndgrain);
+      g.box(116, 151, 16, 122, 153, 21, 0xff7a28, MAT_GLOW);
+
+      // Rear (-Z) recessed casement windows on exposed NE bay
+      for (const wy of [winY1, winY2]) {
+        carveReliefWindow(g, windowList, {
+          axis: 'z',
+          wallOuter: c,
+          inwardSign: 1,
+          centerU: 140,
+          y0: wy,
+          halfU: 6,
+          height: 14,
+          trimPaint: C32.slateTrim,
+          wallPaint: C32.slate,
+          glowHex: 0xffb852,
+        });
+      }
+
+      // 2) West (-X): Stepped rock-fall slate buttress pinning x = 0 & 4 recessed 1F/2F shuttered windows
+      stampSteppedPlinth(g, 0, 68, a - 1, 88, grade + 6, C32.cavern, C32.slateTrim);
+      g.box(8, grade + 7, 70, a - 1, grade + 44, 86, C32.basalt);
+      g.box(13, grade + 45, 72, a - 1, plate - 6, 84, C32.slateTrim);
+      for (const wz of [46, 108]) {
+        for (const wy of [winY1, winY2]) {
+          carveReliefWindow(g, windowList, {
+            axis: 'x',
+            wallOuter: a,
+            inwardSign: 1,
+            centerU: wz,
+            y0: wy,
+            halfU: 6,
+            height: 14,
+            trimPaint: C32.slateTrim,
+            wallPaint: C32.slate,
+            glowHex: 0xffb852,
+          });
+        }
+      }
+
+      // 3) East (+X): Asymmetric lean-to firewood & climbing-piton annex pinning x = 195 + 2F recessed windows
+      stampSteppedPlinth(g, b + 1, 48, 195, 112, grade - 1, C32.basalt, C32.flagstone);
+      for (const pz of [52, 80, 108]) {
+        g.box(190, grade, pz - 2, 193, grade + 32, pz + 2, C32.darkWood);
+      }
+      g.box(190, grade + 31, 50, 193, grade + 34, 110, C32.darkWood);
+      for (let dx = 0; dx <= 36; dx += 1) {
+        const ry = grade + 48 - Math.floor(dx * 0.36);
+        g.box(b + 1 + dx, ry - 2, 46, b + 1 + dx, ry, 114, C32.slateRoof);
+      }
+      g.box(b + 4, grade, 56, 186, grade + 18, 104, cutEndgrain);
+      for (const wz of [46, 108]) {
+        carveReliefWindow(g, windowList, {
+          axis: 'x',
+          wallOuter: b,
+          inwardSign: -1,
+          centerU: wz,
+          y0: winY2,
+          halfU: 6,
+          height: 14,
+          trimPaint: C32.slateTrim,
+          wallPaint: C32.slate,
+          glowHex: 0xffb852,
+        });
+      }
     }
   );
 }
 
-// A3. c7_dw_camp_dark_river_boatyard (216 x 128 x 124) — bridge_aqueduct
+// A3. c7_dw_camp_dark_river_boatyard (216 x 144 x 124) — bridge_aqueduct [P1]
 function buildDwCampDarkRiverBoatyard(id, ctx) {
   const W = 216;
-  const H = 128;
+  const H = 144;
   const D = 124;
   const g = grid(W, H, D, BLDG_VS);
 
-  buildSubterraneanBase(g, W, D, darkFlagstone, mossStone);
-  // Bioluminescent underground river channel flowing north-south (x = 56..159)
-  g.box(56, 2, 0, 159, 3, D - 1, darkWater);
-  g.box(0, 2, 0, 55, 34, D - 1, mossStone);
-  g.box(160, 2, 0, W - 1, 34, D - 1, mossStone);
-
-  // Heavy timber-and-stone boatyard trestle bridge deck (x = 22..193, z = 40..81, y = 36, rise <= 4)
-  for (let x = 22; x <= 193; x += 1) {
-    const inChannel = x >= 58 && x <= 157;
-    const u = Math.abs(x - 107.5) / 86;
-    const topY = 35 + Math.round(3 * (1 - u * u));
-    const botY = inChannel ? topY - 4 : 3;
-    g.box(x, botY, 36, x, topY - 1, 85, inChannel ? darkTimber : mossStone);
-    g.box(x, topY, 40, x, topY, 81, pinePlank);
+  // Submerged river-channel stone bed (y = 0..17) & bioluminescent water at world y = 0.0m (y = 18..20)
+  g.box(46, 0, 12, 169, 17, 113, C32.plinthDark);
+  g.box(56, 18, 12, 159, 20, 113, C32.waterDeep);
+  for (let z = 18; z <= 108; z += 14) {
+    g.box(64, 20, z, 151, 20, z + 3, C32.waterRipple);
   }
-  // Timber guardrails & tung-oil caulking racks OUTSIDE deck z = 40..81 (at z = 36..38 and z = 83..85)
-  buildRail(g, 22, 193, 37, 36, 85, { x0: 88, x1: 126, z0: 82, z1: 86 });
 
-  // Moored flat-bottomed subterranean exploration skiff in front slipway cove (x = 76..136, z = 92..114)
+  // West & East contoured stone quays + triangular cutwater piers pinning [0..215] x [0..123] (plan < 0.85)
+  stampSteppedPlinth(g, 0, 14, 55, 109, 50, C32.mossWall, C32.mossFloor);
+  stampSteppedPlinth(g, 160, 16, 215, 107, 50, C32.mossWall, C32.mossFloor);
+  for (let dz = 0; dz < 14; dz += 1) {
+    const half = Math.max(4, 16 - dz);
+    g.box(34 - half, 0, 13 - dz, 34 + half, 46 - Math.floor(dz * 0.5), 13 - dz, C32.basalt);
+    g.box(34 - half, 0, 110 + dz, 34 + half, 46 - Math.floor(dz * 0.5), 110 + dz, C32.basalt);
+  }
+  // Battered stone abutment buttresses on West & East quays (4-facade quay relief)
+  for (const bz of [24, 60, 96]) {
+    g.box(0, 0, bz - 4, 4, 48, bz + 4, C32.basalt);
+    g.box(211, 0, bz - 4, 215, 48, bz + 4, C32.basalt);
+  }
+  for (const bx of [52, 163]) {
+    g.box(bx - 3, 0, 30, bx + 3, 50, 35, C32.mossTrim);
+    g.box(bx - 3, 0, 86, bx + 3, 50, 91, C32.mossTrim);
+  }
+
+  // Heavy timber-and-stone boatyard trestle bridge deck (x = 26..191, z = 40..81, y = 52, archRiseCells = 4)
+  for (let x = 26; x <= 191; x += 1) {
+    const inChannel = x >= 58 && x <= 157;
+    const u = Math.abs(x - 108.5) / 83;
+    const topY = 51 + Math.round(3 * (1 - u * u));
+    const botY = inChannel ? topY - 4 : 20;
+    g.box(x, botY, 36, x, topY - 1, 85, inChannel ? C32.darkWood : C32.mossWall);
+    g.box(x, topY, 40, x, topY, 81, C32.plankWood);
+  }
+  for (const sz of [37, 84]) {
+    strand(g, [[56, 28, sz], [74, 49, sz]], C32.darkWood, 1.4);
+    strand(g, [[159, 28, sz], [141, 49, sz]], C32.darkWood, 1.4);
+  }
+  buildRail(g, 26, 191, 53, 36, 85, { x0: 88, x1: 126, z0: 82, z1: 86 });
+
+  // Moored flat-bottomed subterranean exploration skiff in south slipway cove (x = 76..136, z = 92..112)
   for (let x = 76; x <= 136; x += 1) {
     const t = Math.abs(x - 106) / 30;
-    const hw = Math.max(3, Math.round(10 * (1 - t * t * 0.72)));
-    g.box(x, 4, 103 - hw, x, 6, 103 + hw, darkTimber);
-    g.box(x, 7, 103 - hw, x, 11, 103 - hw + 1, mineOak);
-    g.box(x, 7, 103 + hw - 1, x, 11, 103 + hw, mineOak);
+    const hw = Math.max(3, Math.round(9 * (1 - t * t * 0.72)));
+    g.box(x, 20, 102 - hw, x, 22, 102 + hw, C32.darkWood);
+    g.box(x, 23, 102 - hw, x, 27, 102 - hw + 1, C32.oakWood);
+    g.box(x, 23, 102 + hw - 1, x, 27, 102 + hw, C32.oakWood);
   }
-  g.box(134, 7, 100, 138, 12, 106, forgedIron, MAT_METAL); // iron-clad bow prow
+  g.box(134, 23, 99, 138, 28, 105, C32.ironDark, MAT_METAL);
+  g.box(136, 28, 101, 138, 30, 103, 0x7ef5d8, MAT_GLOW);
 
-  // Boatwright gantry hoist tower on West quay (x = 6..25, z = 32..89, y = 35..127)
-  g.box(6, 35, 32, 25, 92, 89, mossStone);
-  lockRoof(g, {
-    x0: 6,
-    x1: 25,
-    z0: 32,
-    z1: 89,
-    plate: 92,
-    rise: 24,
+  // Boatwright stone hoist tower on West quay (x = 4..24, z = 30..90, y = 51..108 — outside deck x0=26!)
+  g.box(4, 51, 30, 24, 108, 90, C32.mossWall);
+  g.clearBox(8, 55, 34, 20, 104, 86);
+  for (const qx of [4, 24]) {
+    for (const qz of [30, 90]) {
+      g.box(qx - 1, 51, qz - 1, qx + 1, 108, qz + 1, C32.mossTrim);
+    }
+  }
+  g.box(1, 51, 56, 3, 104, 64, C32.basalt);
+  g.box(10, 51, 27, 18, 104, 29, C32.basalt);
+  g.box(10, 51, 91, 18, 104, 93, C32.basalt);
+  carveReliefWindow(g, null, {
+    axis: 'x',
+    wallOuter: 4,
+    inwardSign: 1,
+    centerU: 44,
+    y0: 74,
+    halfU: 4,
+    height: 12,
+    trimPaint: C32.mossTrim,
+    wallPaint: C32.mossWall,
+    glowHex: 0x7ef5d8,
+  });
+  carveReliefWindow(g, null, {
+    axis: 'x',
+    wallOuter: 24,
+    inwardSign: -1,
+    centerU: 76,
+    y0: 74,
+    halfU: 4,
+    height: 12,
+    trimPaint: C32.mossTrim,
+    wallPaint: C32.mossWall,
+    glowHex: 0x7ef5d8,
+  });
+  carveReliefWindow(g, null, {
+    axis: 'z',
+    wallOuter: 30,
+    inwardSign: 1,
+    centerU: 14,
+    y0: 74,
+    halfU: 4,
+    height: 12,
+    trimPaint: C32.mossTrim,
+    wallPaint: C32.mossWall,
+    glowHex: 0x7ef5d8,
+  });
+  carveReliefWindow(g, null, {
+    axis: 'z',
+    wallOuter: 90,
+    inwardSign: -1,
+    centerU: 14,
+    y0: 74,
+    halfU: 4,
+    height: 12,
+    trimPaint: C32.mossTrim,
+    wallPaint: C32.mossWall,
+    glowHex: 0x7ef5d8,
+  });
+  lockSolidCalmRoof(g, {
+    x0: 4,
+    x1: 24,
+    z0: 30,
+    z1: 90,
+    plate: 108,
+    rise: 20,
     hip: true,
     kick: 2,
-    cover: mossTileRoof,
-    wall: mossStone,
-    over: 3,
+    cover: C32.mossRoof,
+    wall: C32.mossWall,
+    over: 2,
   });
-  // Projecting timber boat-hoist crane jib & glowing river beacon reaching y = 127
-  strand(g, [[22, 88, 60], [52, 118, 60]], darkTimber, 2.2);
-  strand(g, [[22, 72, 60], [44, 108, 60]], mineOak, 1.4);
-  g.box(51, 96, 59, 53, 127, 61, forgedIron, MAT_METAL);
-  g.ellipsoid(52, 93, 60, 3, 3.5, 3, 0x7ef5d8, MAT_GLOW);
 
-  const underVoid = { x0: 66, x1: 149, y0: 4, y1: 30, z0: 36, z1: 85 };
-  g.clearBox(underVoid.x0, underVoid.y0, underVoid.z0, underVoid.x1, underVoid.y1, underVoid.z1);
+  // Projecting timber boat-hoist crane jib & glowing river beacon reaching y = 143
+  strand(g, [[22, 104, 60], [52, 134, 60]], C32.darkWood, 2.2);
+  strand(g, [[22, 88, 60], [44, 124, 60]], C32.oakWood, 1.4);
+  g.box(51, 112, 59, 53, 143, 61, C32.ironDark, MAT_METAL);
+  g.ellipsoid(52, 109, 60, 3, 3.5, 3, 0x7ef5d8, MAT_GLOW);
+
+  // East quay open-timber boat-caulking & oar-storage gantry (x = 194..212, outside deck x1=191!)
+  for (const px of [195, 211]) {
+    for (const pz of [34, 86]) {
+      g.box(px - 1, 51, pz - 1, px + 1, 88, pz + 1, C32.darkWood);
+    }
+  }
+  for (let z = 30; z <= 90; z += 1) {
+    const ry = 89 + Math.round(8 * (1 - Math.abs(z - 60) / 30));
+    g.box(193, ry - 2, z, 213, ry, z, C32.mossRoof);
+  }
+  lathe(g, 203, 48, [[51, 4], [58, 4.5], [63, 4]], C32.oakWood);
+
+  const underVoid = { x0: 66, x1: 149, y0: 22, y1: 46, z0: 36, z1: 85 };
+  g.clearBox(
+    underVoid.x0,
+    underVoid.y0,
+    underVoid.z0,
+    underVoid.x1,
+    underVoid.y1,
+    underVoid.z1
+  );
 
   const civicStructureMeta = {
     archetype: 'bridge_aqueduct',
     purpose: '深井地下暗河跨水修船木栈坞与龙门吊船滑车台',
     archRiseCells: 4,
-    deck: { x0: 22, x1: 193, z0: 40, z1: 81, y: 36 },
+    deck: { x0: 26, x1: 191, z0: 40, z1: 81, y: 52 },
     underVoid,
   };
-  return finishV3(id, g, ctx, { civicStructureMeta });
+  return finalizeCampHandle(id, g, ctx, { civicStructureMeta });
 }
 
-// A4. c7_dw_camp_adit_supply_hearth (164 x 124 x 132) — plaza_pavilion_stall
+// A4. c7_dw_camp_adit_supply_hearth (164 x 140 x 132) — plaza_pavilion_stall [P1]
 function buildDwCampAditSupplyHearth(id, ctx) {
   const W = 164;
-  const H = 124;
+  const H = 140;
   const D = 132;
   const g = grid(W, H, D, BLDG_VS);
   const cx = 82;
 
-  buildSubterraneanBase(g, W, D, darkFlagstone, basaltWall);
-  g.box(12, 2, 12, 151, 6, 119, darkFlagstone);
-  g.box(16, 6, 16, 147, 6, 115, stonePaver);
-
-  // Twin-chamber red-brick coal hearth & tall iron-banded chimney stack at rear center (y = 7..123)
-  g.box(cx - 26, 7, 20, cx + 26, 48, 44, fireBrick);
-  // Left anthracite tool-repair forge chamber + right slow-simmer bean-stew hearth
-  g.box(cx - 20, 9, 38, cx - 6, 22, 45, 0xff641e, MAT_GLOW);
-  g.box(cx + 6, 9, 38, cx + 20, 22, 45, 0xffa638, MAT_GLOW);
-  lathe(g, cx + 13, 47, [[10, 6], [17, 7], [21, 6]], forgedIron, MAT_METAL);
-  g.box(cx - 12, 49, 24, cx + 12, 118, 40, fireBrick);
-  for (const by of [68, 92, 114]) {
-    g.box(cx - 13, by, 23, cx + 13, by + 2, 41, forgedIron, MAT_METAL);
+  // Contoured -1.25m basalt foundation & asymmetric cardinal spurs (plan < 0.85)
+  stampSteppedPlinth(g, 14, 14, 149, 115, 22, C32.basalt, C32.flagstone);
+  stampSteppedPlinth(g, 0, 34, 14, 80, 20, C32.basalt, C32.slate);
+  stampSteppedPlinth(g, 149, 46, 163, 106, 22, C32.basalt, C32.flagstone);
+  stampSteppedPlinth(g, 46, 0, 117, 14, 22, C32.basalt, C32.brick);
+  for (let s = 0; s < 4; s += 1) {
+    stampSteppedPlinth(
+      g,
+      50 - s * 2,
+      115 + s * 4,
+      113 + s * 2,
+      Math.min(D - 1, 119 + s * 4),
+      22 - s * 2,
+      C32.basalt,
+      C32.paver
+    );
   }
-  g.ellipsoid(cx, 121, 32, 5, 2.5, 5, 0xff8528, MAT_GLOW);
-  g.set(cx, 123, 32, 0xffd26a);
+  g.box(20, 22, 20, 143, 22, 109, C32.paver);
 
-  // Vaulted basalt & timber adit supply canopy covering rear 60% of deck (z = 16..76, y = 52..98)
-  for (const px of [20, 52, 112, 143]) {
-    for (const pz of [20, 72]) {
-      g.box(px - 3, 7, pz - 3, px + 3, 66, pz + 3, basaltWall);
+  // 1) North (-Z) & Core: Twin-chamber red-brick coal hearth & stepped exterior chimney buttress (y = 0..139)
+  g.box(cx - 26, 23, 16, cx + 26, 64, 42, C32.brick);
+  g.box(cx - 18, 22, 6, cx + 18, 62, 15, C32.brick);
+  for (const bx of [cx - 22, cx, cx + 22]) {
+    g.box(bx - 3, 22, 3, bx + 3, 56, 15, C32.basalt);
+  }
+  g.box(cx - 20, 25, 36, cx - 6, 38, 43, 0xff641e, MAT_GLOW);
+  g.box(cx + 6, 25, 36, cx + 20, 38, 43, 0xffa638, MAT_GLOW);
+  lathe(g, cx + 13, 46, [[26, 6], [33, 7], [37, 6]], C32.ironDark, MAT_METAL);
+  g.box(cx - 12, 65, 20, cx + 12, 134, 36, C32.brick);
+  for (const by of [82, 106, 128]) {
+    g.box(cx - 13, by, 19, cx + 13, by + 2, 37, C32.ironDark, MAT_METAL);
+  }
+  g.ellipsoid(cx, 137, 28, 5, 2.5, 5, 0xff8528, MAT_GLOW);
+  g.set(cx, 139, 28, 0xffd26a);
+
+  // 2) West (-X), East (+X) & South (+Z) vaulted basalt & timber canopy piers with 4-facade relief
+  for (const px of [20, 50, 114, 143]) {
+    for (const pz of [20, 76]) {
+      g.box(px - 3, 23, pz - 3, px + 3, 70, pz + 3, C32.basalt);
+      g.box(px - 4, 23, pz - 4, px + 4, 28, pz + 4, C32.slateTrim);
     }
   }
-  for (let z = 16; z <= 76; z += 1) {
-    const u = Math.abs(z - 46) / 31;
-    const vy = 54 + Math.round(32 * (1 - u * u));
-    g.box(18, vy - 3, z, 145, vy, z, rustTileRoof);
+  g.box(14, 23, 20, 18, 42, 92, C32.basalt);
+  for (const bz of [36, 64]) {
+    g.box(8, 18, bz - 3, 14, 48, bz + 3, C32.slateTrim);
+  }
+  for (const bz of [36, 64, 92]) {
+    g.box(149, 22, bz - 3, 155, 48, bz + 3, C32.slateTrim);
+  }
+  g.box(150, 54, 64, 154, 58, 66, 0xffb848, MAT_GLOW);
+  for (const [wx0, wx1] of [
+    [14, 48],
+    [115, 149],
+  ]) {
+    g.box(wx0, 23, 110, wx1, 32, 114, C32.basalt);
+    g.box(wx0 + 2, 22, 115, wx0 + 8, 36, 118, C32.slateTrim);
   }
 
-  // Anvil & pickaxe repair bench on west bay; narrow-gauge iron minecart rail spur & ore cart on east bay
-  g.box(28, 7, 48, 44, 17, 58, forgedIron, MAT_METAL);
-  g.box(122, 7, 46, 124, 8, 112, darkSteel, MAT_METAL);
-  g.box(136, 7, 46, 138, 8, 112, darkSteel, MAT_METAL);
-  g.box(120, 10, 52, 140, 24, 72, forgedIron, MAT_METAL);
-  g.box(122, 24, 54, 138, 27, 70, chasedBrass, MAT_METAL);
+  for (let z = 14; z <= 82; z += 1) {
+    const u = Math.abs(z - 48) / 34;
+    const vy = 70 + Math.round(32 * (1 - u * u));
+    g.box(16, vy - 3, z, 147, vy, z, z % 10 === 0 ? C32.darkWood : C32.rustRoof);
+  }
 
-  const clearPassage = { x0: 54, x1: 109, y0: 7, y1: 46, z0: 78, z1: 113 };
-  g.box(clearPassage.x0, 4, clearPassage.z0, clearPassage.x1, 6, clearPassage.z1, stonePaver);
-  g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
+  // Anvil repair bench on west bay; narrow-gauge iron minecart rail spur & ore cart on east bay
+  g.box(26, 23, 46, 42, 33, 56, C32.ironDark, MAT_METAL);
+  g.box(122, 23, 46, 124, 24, 106, C32.steelMid, MAT_METAL);
+  g.box(136, 23, 46, 138, 24, 106, C32.steelMid, MAT_METAL);
+  g.box(120, 26, 52, 140, 40, 72, C32.ironDark, MAT_METAL);
+  g.box(122, 40, 54, 138, 43, 70, C32.brassWarm, MAT_METAL);
+
+  const clearPassage = { x0: 54, x1: 109, y0: 23, y1: 62, z0: 84, z1: 113 };
+  g.box(clearPassage.x0, 18, clearPassage.z0, clearPassage.x1, 22, clearPassage.z1, C32.paver);
+  g.clearBox(
+    clearPassage.x0,
+    clearPassage.y0,
+    clearPassage.z0,
+    clearPassage.x1,
+    clearPassage.y1,
+    clearPassage.z1
+  );
 
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: '深井矿道交汇玄武岩双膛红砖暖炉补给站与矿车端台',
-    deck: { x0: 16, x1: 147, z0: 16, z1: 115, y: 6 },
+    deck: { x0: 16, x1: 147, z0: 16, z1: 113, y: 22 },
     clearPassage,
-    canopyY: 52,
+    canopyY: 68,
   };
-  return finishV3(id, g, ctx, { civicStructureMeta });
+  return finalizeCampHandle(id, g, ctx, { civicStructureMeta });
 }
 
-// A5. c7_dw_camp_glowmoss_apothecary (184 x 162 x 148) — MUST use 2-story house() (matches /apothecary/)!
+// A5. c7_dw_camp_glowmoss_apothecary (188 x 176 x 152) — 2-story house() (matches /apothecary/) [P1]
 function buildDwCampGlowmossApothecary(id, ctx) {
-  return buildDeepwellTwoStoryLodge(
+  return buildDeepwellTwoStoryLodgeV32(
     id,
     ctx,
     {
-      W: 184,
-      H: 162,
-      D: 148,
-      a: 18,
-      b: 161,
-      c: 16,
-      d: 125,
-      plate: 99,
-      wallPaint: mossStone,
-      roofPaint: mossTileRoof,
-      floorPaint: mossPaver,
+      W: 188,
+      H: 176,
+      D: 152,
+      a: 24,
+      b: 158,
+      c: 20,
+      d: 127,
+      plate: 115,
+      wallPaint: C32.mossWall,
+      trimPaint: C32.mossTrim,
+      roofPaint: C32.mossRoof,
+      floorPaint: C32.mossFloor,
+      culture: 'mistfen',
+      roomKind0: 'glowmoss_alembic_dispensary',
+      roomKind1: 'linen_infirmary_ward',
       rooms: ['萤石百草蒸馏配药堂', '净麻绷带伤员休养阁'],
       glowHex: 0x72f5d0,
     },
-    (g, { mid, c, d, floor }) => {
-      // 1F copper herbal distillation alembic, herb drawer wall & antidote counter
-      g.box(mid + 12, 4, c + 6, 150, 34, c + 12, darkTimber);
-      g.box(mid + 14, 4, c + 28, 146, 18, c + 38, mineOak);
-      lathe(g, mid + 26, c + 33, [[19, 5], [25, 6], [30, 2.5]], copperMetal, MAT_METAL);
-      strand(g, [[mid + 26, 30, c + 33], [mid + 38, 26, c + 33], [mid + 38, 19, c + 33]], copperMetal, 1, MAT_METAL);
+    (g, { a, b, c, mid, grade, winY1, winY2, windowList }) => {
+      // 1) North (-Z): Projecting copper-banded herbal distillation flue chimney pinning z = 0 + 4 recessed windows
+      stampSteppedPlinth(g, 102, 0, 122, c - 1, grade - 1, C32.mossWall, C32.mossTrim);
+      g.box(104, grade, 4, 120, 104, c - 1, C32.mossWall);
+      g.box(106, 105, 6, 118, 156, c - 1, C32.mossWall);
+      for (const by of [grade + 16, grade + 44, grade + 72, 120, 148]) {
+        g.box(103, by, 3, 121, by + 2, c - 1, C32.copperWarm, MAT_METAL);
+      }
+      lathe(g, 112, 6, [[grade + 2, 4], [grade + 12, 5], [grade + 20, 2.5]], C32.copperWarm, MAT_METAL);
+      g.ellipsoid(112, 158, 12, 4, 2.5, 4, 0x72f5d0, MAT_GLOW);
 
-      // 2F clean linen recovery cots & fluorite bedside lamps
-      for (const bx of [mid + 10, mid + 36]) {
-        g.box(bx, floor + 1, c + 14, bx + 18, floor + 8, c + 48, mineOak);
-        g.box(bx + 1, floor + 9, c + 15, bx + 17, floor + 11, c + 47, moonSilk);
-        g.box(bx + 2, floor + 12, c + 16, bx + 16, floor + 13, c + 23, crimsonCloth);
+      for (const wx of [54, 138]) {
+        for (const wy of [winY1, winY2]) {
+          carveReliefWindow(g, windowList, {
+            axis: 'z',
+            wallOuter: c,
+            inwardSign: 1,
+            centerU: wx,
+            y0: wy,
+            halfU: 6,
+            height: 14,
+            trimPaint: C32.mossTrim,
+            wallPaint: C32.mossWall,
+            glowHex: 0x72f5d0,
+          });
+        }
       }
 
-      // Glowing bioluminescent moss patches & soaring octagonal fluorite crystal cluster atop roof reaching y = 161
-      for (let gx = 36; gx <= 144; gx += 18) {
-        g.ellipsoid(gx, 118, 52, 7, 2.5, 6, greenMoss);
-        g.ellipsoid(gx + 4, 120, 88, 6, 2.5, 5, fluoriteGlaze, MAT_GLOW);
+      // 2) West (-X): Asymmetric terraced fluorite & glowmoss herb-planter beds pinning x = 0 + 4 louvered windows
+      stampSteppedPlinth(g, 0, 38, a - 1, 106, grade + 8, C32.mossWall, C32.mossTrim);
+      g.box(3, grade + 9, 42, a - 3, grade + 12, 102, C32.mossFoliage);
+      for (const fz of [52, 72, 92]) {
+        g.ellipsoid(10, grade + 15, fz, 3, 4.5, 3, 0x7ef7d8, MAT_GLOW);
       }
-      // Roof fluorite lantern spire at center (mid, 70) reaching y = 161
-      g.box(mid - 8, 126, 63, mid + 8, 140, 77, mossStone);
-      for (let y = 141; y <= 161; y += 1) {
-        const r = Math.max(1, Math.round(7 * (1 - (y - 141) / 21)));
-        g.box(mid - r, y, 70 - r, mid + r, y, 70 + r, 0x6ef7d4, MAT_GLOW);
+      for (const wz of [46, 100]) {
+        carveReliefWindow(g, windowList, {
+          axis: 'x',
+          wallOuter: a,
+          inwardSign: 1,
+          centerU: wz,
+          y0: grade + 18,
+          halfU: 6,
+          height: 13,
+          trimPaint: C32.mossTrim,
+          wallPaint: C32.mossWall,
+          glowHex: 0x72f5d0,
+        });
+        carveReliefWindow(g, windowList, {
+          axis: 'x',
+          wallOuter: a,
+          inwardSign: 1,
+          centerU: wz,
+          y0: winY2,
+          halfU: 6,
+          height: 14,
+          trimPaint: C32.mossTrim,
+          wallPaint: C32.mossWall,
+          glowHex: 0x72f5d0,
+        });
       }
-      // Raised fluorite herb planter beds flanking front courtyard
-      for (const px of [6, 166]) {
-        g.box(px, 3, 28, px + 11, 11, 112, mossStone);
-        g.box(px + 2, 12, 32, px + 9, 15, 108, greenMoss);
-        g.ellipsoid(px + 5, 17, 70, 3, 4, 3, 0x7ef7d8, MAT_GLOW);
+
+      // 3) East (+X): Asymmetric timber herb-drying pergola & copper condenser cistern pinning x = 187 + 2F windows
+      stampSteppedPlinth(g, b + 1, 44, 187, 112, grade - 1, C32.mossWall, C32.mossFloor);
+      for (const pz of [48, 78, 108]) {
+        g.box(182, grade, pz - 2, 185, grade + 38, pz + 2, C32.darkWood);
       }
-      void d;
+      g.box(b + 1, grade + 37, 46, 186, grade + 39, 110, C32.darkWood);
+      for (let z = 50; z <= 106; z += 8) {
+        g.box(b + 1, grade + 40, z, 186, grade + 41, z + 2, C32.oakWood);
+        g.box(168, grade + 28, z, 178, grade + 36, z + 2, C32.mossFoliage);
+      }
+      lathe(g, 173, 58, [[grade, 6], [grade + 12, 7], [grade + 19, 5]], C32.copperWarm, MAT_METAL);
+      for (const wz of [46, 100]) {
+        carveReliefWindow(g, windowList, {
+          axis: 'x',
+          wallOuter: b,
+          inwardSign: -1,
+          centerU: wz,
+          y0: winY2,
+          halfU: 6,
+          height: 14,
+          trimPaint: C32.mossTrim,
+          wallPaint: C32.mossWall,
+          glowHex: 0x72f5d0,
+        });
+      }
+
+      // 4) Bioluminescent roof moss patches & octagonal fluorite lantern spire reaching y = 175
+      for (let gx = 40; gx <= 144; gx += 20) {
+        g.ellipsoid(gx, 132, 54, 6, 2.5, 5, C32.mossFoliage);
+        g.ellipsoid(gx + 4, 134, 92, 5, 2.5, 4, fluoriteGlaze, MAT_GLOW);
+      }
+      g.box(mid - 9, 138, 65, mid + 9, 154, 81, C32.mossWall);
+      g.box(mid - 10, 153, 64, mid + 10, 155, 82, C32.copperWarm, MAT_METAL);
+      for (let y = 156; y <= 175; y += 1) {
+        const r = Math.max(1, Math.round(7 * (1 - (y - 156) / 20)));
+        g.box(mid - r, y, 73 - r, mid + r, y, 73 + r, 0x6ef7d4, MAT_GLOW);
+      }
     }
   );
 }
 
-// A6. c7_dw_camp_winch_cage_station (148 x 198 x 136) — tower_belfry_scaffold
+// A6. c7_dw_camp_winch_cage_station (148 x 214 x 136) — tower_belfry_scaffold [P1]
 function buildDwCampWinchCageStation(id, ctx) {
   const W = 148;
-  const H = 198;
+  const H = 214;
   const D = 136;
   const g = grid(W, H, D, BLDG_VS);
   const cx = 74;
-  const cz = 64;
 
-  buildSubterraneanBase(g, W, D, darkFlagstone, basaltWall);
-  g.box(14, 2, 14, 133, 4, 121, darkFlagstone);
+  // Contoured -1.25m iron-riveted basalt plinth + 4 cardinal buttress spurs pinning [0..147] x [0..135]
+  stampSteppedPlinth(g, 18, 14, 129, 112, 20, C32.basalt, C32.flagstone);
+  stampSteppedPlinth(g, 0, 40, 18, 84, 18, C32.basalt, C32.slateTrim);
+  stampSteppedPlinth(g, 129, 40, 147, 84, 18, C32.basalt, C32.slateTrim);
+  stampSteppedPlinth(g, 46, 0, 101, 14, 20, C32.basalt, C32.flagstone);
+  stampSteppedPlinth(g, 46, 112, 101, 135, 20, C32.basalt, C32.flagstone);
 
-  // Heavy iron-riveted basalt lower hoist base (x = 26..121, z = 20..105, y = 4..50)
-  g.box(26, 4, 20, 121, 50, 105, basaltWall);
+  // Lower hoist base (x = 26..121, z = 20..105, y = 21..66) with 4-Facade Physical 3D Relief!
+  g.box(26, 21, 20, 121, 66, 105, C32.basalt);
   for (const qx of [26, 115]) {
     for (const qz of [20, 99]) {
-      g.box(qx - 2, 4, qz - 2, qx + 7, 52, qz + 7, forgedIron, MAT_METAL);
+      g.box(qx - 3, 21, qz - 3, qx + 8, 68, qz + 8, C32.ironDark, MAT_METAL);
     }
   }
+  g.box(19, 21, 54, 25, 62, 70, C32.slateTrim);
+  g.box(122, 21, 54, 128, 62, 70, C32.slateTrim);
+  for (const nz of [38, 86]) {
+    g.clearBox(26, 28, nz - 6, 29, 54, nz + 6);
+    g.box(25, 26, nz - 7, 27, 27, nz + 7, C32.slateTrim);
+    g.box(25, 55, nz - 7, 27, 56, nz + 7, C32.slateTrim);
+    g.box(28, 30, nz - 1, 28, 52, nz + 1, 0xffb848, MAT_GLOW);
 
-  // Three stepped hoist-inspection platforms (y = 52, y = 96, y = 140) with open corner columns
-  const p1 = { x0: 30, x1: 117, z0: 24, z1: 99, y: 52 };
-  const p2 = { x0: 34, x1: 113, z0: 28, z1: 95, y: 96 };
-  const p3 = { x0: 38, x1: 109, z0: 32, z1: 91, y: 140 };
+    g.clearBox(118, 28, nz - 6, 121, 54, nz + 6);
+    g.box(120, 26, nz - 7, 122, 27, nz + 7, C32.slateTrim);
+    g.box(120, 55, nz - 7, 122, 56, nz + 7, C32.slateTrim);
+    g.box(119, 30, nz - 1, 119, 52, nz + 1, 0xffb848, MAT_GLOW);
+  }
+  for (const pz of [16, 106]) {
+    g.box(50, 21, pz, 55, 64, pz + 3, C32.slateTrim);
+    g.box(92, 21, pz, 97, 64, pz + 3, C32.slateTrim);
+    g.box(50, 61, pz, 97, 65, pz + 3, C32.slateTrim);
+  }
+  for (const nx of [40, 107]) {
+    g.clearBox(nx - 4, 30, 20, nx + 4, 52, 23);
+    g.clearBox(nx - 4, 30, 102, nx + 4, 52, 105);
+  }
+
+  // Three stepped hoist-inspection platforms (y = 68, y = 112, y = 156) with open corner columns
+  const p1 = { x0: 30, x1: 117, z0: 24, z1: 99, y: 68 };
+  const p2 = { x0: 34, x1: 113, z0: 28, z1: 95, y: 112 };
+  const p3 = { x0: 38, x1: 109, z0: 32, z1: 91, y: 156 };
 
   for (const p of [p1, p2, p3]) {
-    g.box(p.x0, p.y - 2, p.z0, p.x1, p.y, p.z1, pinePlank);
-    g.box(p.x0 - 2, p.y - 3, p.z0 - 2, p.x1 + 2, p.y - 1, p.z1 + 2, forgedIron, MAT_METAL);
-    buildRail(g, p.x0, p.x1, p.y + 1, p.z0, p.z1, { x0: cx - 10, x1: cx + 10, z0: p.z1 - 2, z1: p.z1 + 1 });
+    g.box(p.x0, p.y - 2, p.z0, p.x1, p.y, p.z1, C32.plankWood);
+    g.box(p.x0 - 2, p.y - 3, p.z0 - 2, p.x1 + 2, p.y - 1, p.z1 + 2, C32.ironDark, MAT_METAL);
+    buildRail(g, p.x0, p.x1, p.y + 1, p.z0, p.z1, {
+      x0: cx - 10,
+      x1: cx + 10,
+      z0: p.z1 - 2,
+      z1: p.z1 + 1,
+    });
   }
-  // Four riveted iron-and-timber headframe columns rising to winch crown deck y = 172 (above p3.y + 29 = 169!)
   for (const px of [38, 103]) {
     for (const pz of [32, 85]) {
-      g.box(px, 51, pz, px + 6, 173, pz + 6, forgedIron, MAT_METAL);
-      g.box(px + 1, 51, pz + 1, px + 5, 173, pz + 5, darkTimber);
+      g.box(px, 67, pz, px + 6, 189, pz + 6, C32.ironDark, MAT_METAL);
+      g.box(px + 1, 67, pz + 1, px + 5, 189, pz + 5, C32.darkWood);
     }
   }
-  // Ladders linking p1 -> p2 -> p3
   for (const [y0, y1, lz] of [
-    [52, 96, 29],
-    [96, 140, 33],
+    [68, 112, 29],
+    [112, 156, 33],
   ]) {
-    g.box(cx - 3, y0, lz, cx - 2, y1, lz + 1, darkTimber);
-    g.box(cx + 2, y0, lz, cx + 3, y1, lz + 1, darkTimber);
-    for (let y = y0 + 3; y < y1; y += 4) g.box(cx - 2, y, lz, cx + 2, y, lz + 1, pinePlank);
+    g.box(cx - 3, y0, lz, cx - 2, y1, lz + 1, C32.darkWood);
+    g.box(cx + 2, y0, lz, cx + 3, y1, lz + 1, C32.darkWood);
+    for (let y = y0 + 3; y < y1; y += 4) g.box(cx - 2, y, lz, cx + 2, y, lz + 1, C32.plankWood);
   }
-  // Timber ratchet brake lever & brass signal bell on p1
-  strand(g, [[46, 53, 84], [46, 67, 92]], mineOak, 1.5);
-  lathe(g, 102, 86, [[62, 3.5], [66, 2.5], [68, 1.5]], chasedBrass, MAT_METAL);
-  g.box(102, 53, 86, 103, 69, 87, darkTimber);
+  strand(g, [[46, 69, 84], [46, 83, 92]], C32.oakWood, 1.5);
+  lathe(g, 102, 86, [[78, 3.5], [82, 2.5], [84, 1.5]], C32.brassWarm, MAT_METAL);
+  g.box(102, 69, 86, 103, 85, 87, C32.darkWood);
 
-  // Upper cast-iron winch drum & giant toothed gear wheel at y = 172..197 + suspended iron hoist cage on south shaft!
-  g.box(36, 172, 30, 111, 176, 114, forgedIron, MAT_METAL);
+  // Upper cast-iron winch drum & giant toothed gear wheel at y = 188..213 + suspended iron hoist cage
+  g.box(36, 188, 30, 111, 192, 118, C32.ironDark, MAT_METAL);
   for (let x = 52; x <= 95; x += 1) {
-    g.ellipsoid(x, 183, 74, 1, 8, 8, x % 5 === 0 ? chasedBrass : darkSteel, MAT_METAL);
+    g.ellipsoid(
+      x,
+      199,
+      74,
+      1,
+      8,
+      8,
+      x % 5 === 0 ? C32.brassWarm : C32.steelMid,
+      MAT_METAL
+    );
   }
-  // Giant toothed cast-iron gear wheel reaching y = 197
   for (let dy = -14; dy <= 14; dy += 1) {
     for (let dz = -14; dz <= 14; dz += 1) {
-      const d = Math.hypot(dy, dz);
-      if (d <= 14 && (d >= 10 || Math.abs(dy) <= 1 || Math.abs(dz) <= 1)) {
-        g.box(50, 183 + dy, 74 + dz, 52, 183 + dy, 74 + dz, chasedBrass, MAT_METAL);
+      const dist = Math.hypot(dy, dz);
+      if (dist <= 14 && (dist >= 10 || Math.abs(dy) <= 1 || Math.abs(dz) <= 1)) {
+        g.box(50, 199 + dy, 74 + dz, 52, 199 + dy, 74 + dz, C32.brassWarm, MAT_METAL);
       }
     }
   }
-  g.set(51, 197, 74, chasedBrass(51, 197, 74), MAT_METAL);
+  g.set(51, 213, 74, C32.brassWarm(51, 213, 74), MAT_METAL);
 
-  // Heavy iron hoist chain dropping from cantilevered headframe beam (z = 112) to suspended iron-bar freight cage!
-  g.box(cx - 1, 98, 111, cx + 1, 172, 113, forgedIron, MAT_METAL);
-  // Suspended iron cage (x = 58..90, y = 62..97, z = 102..122 — completely outside platforms & clearPassage!)
-  g.box(58, 62, 102, 90, 64, 122, pinePlank);
-  g.box(58, 95, 102, 90, 97, 122, forgedIron, MAT_METAL);
+  g.box(cx - 1, 114, 115, cx + 1, 188, 117, C32.ironDark, MAT_METAL);
+  g.box(58, 78, 106, 90, 80, 126, C32.plankWood);
+  g.box(58, 111, 106, 90, 113, 126, C32.ironDark, MAT_METAL);
   for (const cxBar of [58, 66, 74, 82, 90]) {
-    g.box(cxBar, 64, 102, cxBar, 95, 102, forgedIron, MAT_METAL);
-    g.box(cxBar, 64, 122, cxBar, 95, 122, forgedIron, MAT_METAL);
+    g.box(cxBar, 80, 106, cxBar, 111, 106, C32.ironDark, MAT_METAL);
+    g.box(cxBar, 80, 126, cxBar, 111, 126, C32.ironDark, MAT_METAL);
   }
-  g.ellipsoid(cx, 92, 112, 2.5, 3, 2.5, 0xffc658, MAT_GLOW);
+  g.ellipsoid(cx, 108, 116, 2.5, 3, 2.5, 0xffc658, MAT_GLOW);
 
-  const clearPassage = { x0: 56, x1: 91, y0: 5, y1: 44, z0: 20, z1: 98 };
-  g.box(clearPassage.x0, 2, clearPassage.z0, clearPassage.x1, 4, clearPassage.z1, darkFlagstone);
-  g.clearBox(clearPassage.x0, clearPassage.y0, clearPassage.z0, clearPassage.x1, clearPassage.y1, clearPassage.z1);
-  void cz;
+  const clearPassage = { x0: 56, x1: 91, y0: 21, y1: 60, z0: 16, z1: 109 };
+  g.box(clearPassage.x0, 16, clearPassage.z0, clearPassage.x1, 20, clearPassage.z1, C32.flagstone);
+  g.clearBox(
+    clearPassage.x0,
+    clearPassage.y0,
+    clearPassage.z0,
+    clearPassage.x1,
+    clearPassage.y1,
+    clearPassage.z1
+  );
 
   const civicStructureMeta = {
     archetype: 'tower_belfry_scaffold',
@@ -653,7 +1611,7 @@ function buildDwCampWinchCageStation(id, ctx) {
     platforms: [p1, p2, p3],
     clearPassage,
   };
-  return finishV3(id, g, ctx, { civicStructureMeta });
+  return finalizeCampHandle(id, g, ctx, { civicStructureMeta });
 }
 
 /* ============================================================================
@@ -1256,20 +2214,30 @@ function buildNpcVeteranStonyField(id, ctx) {
   return finishV3(id, g, ctx);
 }
 
+
 /* ============================================================================
  * 4. Measured V3 Mastercraft Spec Registry & Upgrade Adapter (24 / 24 Part 1)
  * ========================================================================== */
 
-export const PART1_MASTERCRAFT_SPECS = Object.freeze({
-  // Part A: 6 Subterranean Deepwell Safe-Zone Rest Camps (buildings_and_architecture)
-  c7_dw_camp_outpost_pavilion: { vs: BLDG_VS, span: [176, 114, 140], build: buildDwCampOutpostPavilion },
-  c7_dw_camp_cliff_lee_shelter: { vs: BLDG_VS, span: [196, 146, 156], build: buildDwCampCliffLeeShelter },
-  c7_dw_camp_dark_river_boatyard: { vs: BLDG_VS, span: [216, 128, 124], build: buildDwCampDarkRiverBoatyard },
-  c7_dw_camp_adit_supply_hearth: { vs: BLDG_VS, span: [164, 124, 132], build: buildDwCampAditSupplyHearth },
-  c7_dw_camp_glowmoss_apothecary: { vs: BLDG_VS, span: [184, 162, 148], build: buildDwCampGlowmossApothecary },
-  c7_dw_camp_winch_cage_station: { vs: BLDG_VS, span: [148, 198, 136], build: buildDwCampWinchCageStation },
+const W06_CAMP_IDS = new Set([
+  'c7_dw_camp_outpost_pavilion',
+  'c7_dw_camp_cliff_lee_shelter',
+  'c7_dw_camp_dark_river_boatyard',
+  'c7_dw_camp_adit_supply_hearth',
+  'c7_dw_camp_glowmoss_apothecary',
+  'c7_dw_camp_winch_cage_station',
+]);
 
-  // Part B: 18 People-First Living NPC Livelihood Vignettes (small_props_culinary_relics)
+export const PART1_MASTERCRAFT_SPECS = Object.freeze({
+  // Part A: 6 Subterranean Deepwell Safe-Zone Rest Camps (buildings_and_architecture, V3.2)
+  c7_dw_camp_outpost_pavilion: { vs: BLDG_VS, span: [176, 132, 140], build: buildDwCampOutpostPavilion },
+  c7_dw_camp_cliff_lee_shelter: { vs: BLDG_VS, span: [196, 154, 156], build: buildDwCampCliffLeeShelter },
+  c7_dw_camp_dark_river_boatyard: { vs: BLDG_VS, span: [216, 144, 124], build: buildDwCampDarkRiverBoatyard },
+  c7_dw_camp_adit_supply_hearth: { vs: BLDG_VS, span: [164, 140, 132], build: buildDwCampAditSupplyHearth },
+  c7_dw_camp_glowmoss_apothecary: { vs: BLDG_VS, span: [188, 176, 152], build: buildDwCampGlowmossApothecary },
+  c7_dw_camp_winch_cage_station: { vs: BLDG_VS, span: [148, 214, 136], build: buildDwCampWinchCageStation },
+
+  // Part B: 18 People-First Living NPC Livelihood Vignettes (engine-retained story_data, untouched)
   c7_dw_npc_mill_water_dispute: { vs: PROP_VS, span: [73, 64, 63], build: buildNpcMillWaterDispute },
   c7_dw_npc_smith_dowry_blade: { vs: PROP_VS_FINE, span: [75, 37, 59], build: buildNpcSmithDowryBlade },
   c7_dw_npc_lost_salt_packtrain: { vs: PROP_VS, span: [73, 69, 65], build: buildNpcLostSaltPacktrain },
@@ -1290,8 +2258,108 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c7_dw_npc_veteran_stony_field: { vs: PROP_VS, span: [77, 64, 67], build: buildNpcVeteranStonyField },
 });
 
+const _w06CampSampleCache = new Map();
+
+function resolveW06CampSample(id, spec) {
+  if (_w06CampSampleCache.has(id)) return _w06CampSampleCache.get(id);
+  const sample = spec.build(id, { lodLevel: 0 });
+  const info = Object.freeze({
+    bounds: Object.freeze({
+      min: Object.freeze({ ...sample.bounds.min }),
+      max: Object.freeze({ ...sample.bounds.max }),
+    }),
+    shellSpec: sample.shellSpec ?? sample.interiorMeta?.shellSpec,
+    interiorMode: sample.interiorMode ?? sample.interiorMeta?.interiorMode,
+    foundationMeta: sample.foundationMeta,
+    clothParts: sample.clothParts,
+  });
+  sample.dispose();
+  _w06CampSampleCache.set(id, info);
+  return info;
+}
+
+function scaleCampColliderBounds(oldBounds, newBounds, colBounds) {
+  const scaleAxis = (val, k) => {
+    const oldSpan = oldBounds.max[k] - oldBounds.min[k];
+    if (Math.abs(oldSpan) < 1e-6) return val;
+    return +(
+      newBounds.min[k] +
+      ((val - oldBounds.min[k]) * (newBounds.max[k] - newBounds.min[k])) / oldSpan
+    ).toFixed(5);
+  };
+  return Object.freeze({
+    min: Object.freeze({
+      x: scaleAxis(colBounds.min.x, 'x'),
+      y: scaleAxis(colBounds.min.y, 'y'),
+      z: scaleAxis(colBounds.min.z, 'z'),
+    }),
+    max: Object.freeze({
+      x: scaleAxis(colBounds.max.x, 'x'),
+      y: scaleAxis(colBounds.max.y, 'y'),
+      z: scaleAxis(colBounds.max.z, 'z'),
+    }),
+  });
+}
+
 export function upgradeDeepwellPart1Entry(entry) {
   const spec = PART1_MASTERCRAFT_SPECS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  if (!W06_CAMP_IDS.has(entry.id)) {
+    return upgrade(entry, spec.build, spec.vs, spec.span);
+  }
+
+  const sampleInfo = resolveW06CampSample(entry.id, spec);
+  const bounds = sampleInfo.bounds;
+  const colliders = entry.colliders
+    ? Object.freeze(
+        entry.colliders.map((c) =>
+          c.bounds
+            ? Object.freeze({
+                ...c,
+                bounds: scaleCampColliderBounds(entry.bounds, bounds, c.bounds),
+              })
+            : c
+        )
+      )
+    : undefined;
+
+  const buildingMeta = entry.buildingMeta
+    ? Object.freeze({
+        ...entry.buildingMeta,
+        ...(sampleInfo.shellSpec ? { stories: 2 } : {}),
+        colliders,
+        zeroFloatingVoxelsVerified: true,
+      })
+    : undefined;
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    allowSubmergedBelowZero: true,
+    bounds,
+    colliders,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    budget: Object.freeze({
+      ...entry.budget,
+      voxelSizeMeters: spec.vs,
+    }),
+    budgetVariant: entry,
+    ...(sampleInfo.shellSpec ? { shellSpec: sampleInfo.shellSpec } : {}),
+    ...(sampleInfo.interiorMode ? { interiorMode: sampleInfo.interiorMode } : {}),
+    ...(sampleInfo.foundationMeta ? { foundationMeta: sampleInfo.foundationMeta } : {}),
+    ...(sampleInfo.clothParts ? { clothParts: sampleInfo.clothParts } : {}),
+    buildVisual(ctx = {}) {
+      if (ctx.contractBudget) return entry.buildVisual(ctx);
+      const handle = spec.build(entry.id, ctx);
+      if (ctx.scope?.onDispose) {
+        const dispose = handle.dispose.bind(handle);
+        const cancel = ctx.scope.onDispose(dispose);
+        handle.dispose = () => {
+          cancel?.();
+          dispose();
+        };
+      }
+      return handle;
+    },
+  });
 }

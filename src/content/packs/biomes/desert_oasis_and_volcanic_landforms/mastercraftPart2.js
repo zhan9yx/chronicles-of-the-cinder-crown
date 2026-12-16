@@ -10,7 +10,58 @@
  * - 100% 6-connected grounded single-component landforms (`0 DISCONNECTED`)
  */
 
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, lathe, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+function calmP2Block(hexBase, loMul = 0.89, hiMul = 1.11) {
+  const cLo = shadeColorHex(hexBase, loMul);
+  const cMid = hexBase;
+  const cHi = shadeColorHex(hexBase, hiMul);
+  return (x, y, z) => {
+    const h = (((x >> 4) * 5 + (y >> 3) * 7 + (z >> 4) * 11) & 3);
+    return h === 0 ? cLo : h === 3 ? cHi : cMid;
+  };
+}
+
+function calmP2Strata(paletteHexes, bandHeight = 6) {
+  const bands = paletteHexes.map((hex) => calmP2Block(hex, 0.90, 1.10));
+  return (x, y, z) => {
+    const qx = (x >> 3) * 8;
+    const qz = (z >> 3) * 8;
+    const warp = Math.round(Math.sin(qx * 0.065 + qz * 0.05) * 2.0 + Math.cos(qz * 0.08) * 1.3);
+    const idx = Math.abs(Math.floor((y + warp) / bandHeight)) % bands.length;
+    return bands[idx](x, y, z);
+  };
+}
+
+function fillXScan(g, x0, x1, y, z, fn) {
+  const ax = Math.max(0, x0 | 0);
+  const bx = Math.min(g.dimX - 1, x1 | 0);
+  if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ || ax > bx) return;
+  const isFn = typeof fn === 'function';
+  for (let x = ax; x <= bx; x += 1) {
+    g.set(x, y, z, isFn ? fn(x, y, z) : fn);
+  }
+}
+
+function fillZScanP2(g, x, y, z0, z1, fn) {
+  const az = Math.max(0, z0 | 0);
+  const bz = Math.min(g.dimZ - 1, z1 | 0);
+  if (y < 0 || y >= g.dimY || x < 0 || x >= g.dimX || az > bz) return;
+  const isFn = typeof fn === 'function';
+  for (let z = az; z <= bz; z += 1) {
+    g.set(x, y, z, isFn ? fn(x, y, z) : fn);
+  }
+}
+
+function evalAsymRootY0(nx, nz, sink, phase = 0.6) {
+  const qx = Math.round(nx * 16) / 16;
+  const qz = Math.round(nz * 16) / 16;
+  const r2 = qx * qx + qz * qz;
+  const ang = Math.atan2(qz, qx);
+  const lobe = 0.54 + 0.25 * Math.sin(ang * 3 + phase) + 0.14 * Math.cos(ang * 5 - phase * 0.8);
+  return r2 <= lobe ? 0 : Math.max(4, Math.floor(sink * 0.6));
+}
 
 const EMISSIVE = 'emissive_glass';
 
@@ -111,8 +162,12 @@ function finalizeLandform(id, g, ctx, sinkM = 0) {
         buf.positions[i] -= sinkM;
       }
     }
-    h.bounds.min.y = +(h.bounds.min.y - sinkM).toFixed(5);
-    h.bounds.max.y = +(h.bounds.max.y - sinkM).toFixed(5);
+    const shifted = {
+      min: { x: h.bounds.min.x, y: +(h.bounds.min.y - sinkM).toFixed(5), z: h.bounds.min.z },
+      max: { x: h.bounds.max.x, y: +(h.bounds.max.y - sinkM).toFixed(5), z: h.bounds.max.z },
+    };
+    h.bounds = shifted;
+    h.object3D.bounds = shifted;
   }
   return h;
 }
@@ -215,21 +270,35 @@ const S = {
 };
 
 // ============================================================================
-// 1. `c10_dsv_layered_sandstone_hoodoo` (层叠蘑菇砂岩 — `0.036m`)
+// 1. `c10_dsv_layered_sandstone_hoodoo` (层叠蘑菇砂岩 — `0.036m`, W08-C03 minY = -0.396m, boxes = 0)
 // ============================================================================
 
 function buildLayeredSandstoneHoodooV3(id, ctx) {
-  const g = grid(126, 124, 122, 0.036);
-  const strata = canyonStrata([0x4a2419, 0x63434d, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b, 0xf2d9a6], 5);
+  const vs = 0.036;
+  const sink = 11; // 11 * 0.036m = 0.396m -> minY = -0.396m <= -0.35m!
+  const g = grid(126, 136, 122, vs);
+  const strata = calmP2Strata([0x4a2419, 0x63434d, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b, 0xf2d9a6], 5);
+  const sand = calmP2Block(0xdfb062, 0.90, 1.10);
+  const creamCap = calmP2Block(0xf2d9a6, 0.92, 1.08);
+  const shaleNeck = calmP2Block(0x63434d, 0.88, 1.12);
+  const rustRock = calmP2Block(0xa63f24, 0.88, 1.12);
+  const scrubA = calmP2Block(0x537539, 0.88, 1.12);
+  const scrubB = calmP2Block(0x769656, 0.88, 1.12);
 
+  // Asymmetric 3-lobed sandstone & sand apron + deep fractured bedrock root spurs (0 g.box calls!)
   for (let z = 6; z <= 115; z += 1) {
     for (let x = 6; x <= 119; x += 1) {
-      const nx = (x - 62) / 56;
-      const nz = (z - 60) / 54;
+      const qx = x & ~1;
+      const qz = z & ~1;
+      const nx = (qx - 62) / 56;
+      const nz = (qz - 60) / 54;
+      const ang = Math.atan2(nz, nx);
+      const maxR = 0.88 + 0.12 * Math.sin(ang * 3 + 0.7) + 0.06 * Math.cos(ang * 4);
       const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 13 + Math.sin(x * 0.14 + z * 0.11) * 1.5));
-      g.box(x, 0, z, x, h, z, d < 0.62 ? strata : S.sandGold);
+      if (d > maxR) continue;
+      const y0 = evalAsymRootY0(nx, nz, sink, 0.7);
+      const h = sink + Math.max(2, Math.round(((1 - (d / maxR) ** 2) * 12 + Math.sin(qx * 0.12 + qz * 0.10) * 1.4) / 2) * 2);
+      fillCol(g, x, y0, h, z, d < 0.62 ? strata : sand);
     }
   }
 
@@ -260,15 +329,15 @@ function buildLayeredSandstoneHoodooV3(id, ctx) {
     const cz = 58 + Math.round(Math.cos(y * 0.045) * 2.0);
     const rMaxX = Math.ceil(rx + 2);
     const rMaxZ = Math.ceil(rz + 2);
-    const layerPaint =
-      y >= 110 ? S.calicheCream : (y >= 34 && y < 64) ? S.purpleShale : strata;
+    const layerPaint = y >= 110 ? creamCap : (y >= 34 && y < 64) ? shaleNeck : strata;
+    const gy = sink + y;
 
     for (let dz = -rMaxZ; dz <= rMaxZ; dz += 1) {
       for (let dx = -rMaxX; dx <= rMaxX; dx += 1) {
         const ang = Math.atan2(dz, dx);
         const lobe = 1 + 0.09 * Math.sin(ang * 5 + y * 0.08) + 0.05 * Math.cos(ang * 3);
         if (Math.hypot(dx / (rx * lobe), dz / (rz * lobe)) <= 1.0) {
-          g.set(cx + dx, y, cz + dz, layerPaint(cx + dx, y, cz + dz));
+          g.set(cx + dx, gy, cz + dz, layerPaint(cx + dx, gy, cz + dz));
         }
       }
     }
@@ -277,80 +346,126 @@ function buildLayeredSandstoneHoodooV3(id, ctx) {
   for (let y = 9; y <= 64; y += 1) {
     const neck = y > 24 && y < 42 ? -3.2 : y >= 42 ? 4.5 * Math.sin(((y - 42) / 22) * Math.PI) : 0;
     const r = Math.max(4.5, 13 - (y - 9) * 0.1 + neck);
-    g.ellipsoid(92, y, 74, r * 1.1, 1.0, r * 0.95, y > 56 ? S.calicheCream : strata);
+    g.ellipsoid(92, sink + y, 74, r * 1.1, 1.0, r * 0.95, y > 56 ? creamCap : strata);
   }
 
-  g.ellipsoid(30, 13, 84, 9, 5, 7, S.redrockRust);
-  g.ellipsoid(74, 13, 34, 8, 4.5, 6, S.scrubOlive);
-  g.ellipsoid(38, 12, 38, 7, 4, 6, S.scrubSage);
+  g.ellipsoid(30, sink + 13, 84, 9, 5, 7, rustRock);
+  g.ellipsoid(74, sink + 13, 34, 8, 4.5, 6, scrubA);
+  g.ellipsoid(38, sink + 12, 38, 7, 4, 6, scrubB);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
-// 2. `c10_dsv_redrock_slot_skyline` (红岩一线狭谷 — `0.038m`)
+// 2. `c10_dsv_redrock_slot_skyline` (红岩一线狭谷 — `0.038m`, W08-C03 minY = -0.38m, <=145k/44k, boxes = 0)
 // ============================================================================
 
 function buildRedrockSlotSkylineV3(id, ctx) {
-  const g = grid(134, 122, 128, 0.038);
-  const strata = canyonStrata([0x3b221c, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b], 6);
+  const vs = 0.038;
+  const sink = 10; // 10 * 0.038m = 0.380m -> minY = -0.380m <= -0.35m!
+  const g = grid(134, 132, 128, vs);
+  const strata = calmP2Strata([0x3b221c, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b], 6);
+  const sand = calmP2Block(0xdcae60, 0.90, 1.10);
+  const gravel = calmP2Block(0x857e73, 0.90, 1.10);
+  const cobble = calmP2Block(0xa69076, 0.90, 1.10);
+  const creamCap = calmP2Block(0xf2d9a6, 0.92, 1.08);
+  const scrub = calmP2Block(0x537539, 0.88, 1.12);
 
+  // Canyon floor & asymmetric West/East cliff bedrock root spurs reaching y = 0 (-0.38m, 0 g.box calls!)
   for (let z = 5; z <= 122; z += 1) {
     for (let x = 6; x <= 127; x += 1) {
-      const floorH = 6 + Math.round(Math.sin(z * 0.09) * 1.5);
-      g.box(x, 0, z, x, floorH, z, (x + z) % 9 === 0 ? S.gravelGrey : S.sandGold);
+      const qx = x & ~3;
+      const qz = z & ~3;
+      const nx = (qx - 67) / 60;
+      const nz = (qz - 64) / 58;
+      const underCliff = Math.abs(qx - 67) > 20 && (Math.abs(nz) < 0.86);
+      const y0 = underCliff ? evalAsymRootY0(nx, nz, sink, 1.1) : 6;
+      const floorH = sink + 6 + Math.round(Math.sin(qz * 0.09) * 1);
+      fillCol(g, x, y0, floorH, z, ((qx + qz) & 8) ? gravel : sand);
     }
   }
 
+  // Winding slot-canyon water-fluted sandstone walls quantized on clean 2-cell wave ledges via fillXScan (0 g.box calls!)
   for (let z = 6; z <= 121; z += 1) {
-    const slotCenter = 67 + Math.sin(z * 0.058) * 11;
-    const wallTopW = 115 - Math.round(Math.abs(z - 64) * 0.16 + Math.sin(z * 0.11) * 3);
-    const wallTopE = 118 - Math.round(Math.abs(z - 60) * 0.15 + Math.cos(z * 0.1) * 3);
+    const qz = z & ~3;
+    const slotCenter = 67 + Math.sin(qz * 0.058) * 11;
+    const wallTopW = 114 - Math.round((Math.abs(qz - 64) * 0.16 + Math.sin(qz * 0.11) * 3) / 4) * 4;
+    const wallTopE = 118 - Math.round((Math.abs(qz - 60) * 0.15 + Math.cos(qz * 0.1) * 3) / 4) * 4;
+    const maxTop = Math.max(wallTopW, wallTopE);
 
-    for (let y = 6; y <= Math.max(wallTopW, wallTopE); y += 1) {
-      const pinch = Math.sin((y / 118) * Math.PI * 0.92) * 7.5;
-      const waveW = Math.sin(z * 0.09 + y * 0.085) * 4.2;
-      const waveE = Math.cos(z * 0.085 - y * 0.08) * 4.2;
+    for (let y = 6; y <= maxTop; y += 1) {
+      const qy = y & ~3;
+      const pinch = Math.sin((qy / 118) * Math.PI * 0.92) * 7.5;
+      const waveW = Math.sin(qz * 0.09 + qy * 0.085) * 4.0;
+      const waveE = Math.cos(qz * 0.085 - qy * 0.08) * 4.0;
       const halfGap = Math.max(4.5, 13.5 - pinch);
 
-      const westInner = Math.round(slotCenter - halfGap + waveW);
-      const eastInner = Math.round(slotCenter + halfGap + waveE);
-      const westOuter = 8 + Math.round((y / 120) * 8 + Math.sin(z * 0.06) * 2);
-      const eastOuter = 125 - Math.round((y / 120) * 8 + Math.cos(z * 0.06) * 2);
+      const westInner = Math.round((slotCenter - halfGap + waveW) / 4) * 4;
+      const eastInner = Math.round((slotCenter + halfGap + waveE) / 4) * 4;
+      const westOuter = 8 + Math.round(((qy / 120) * 8 + Math.sin(qz * 0.06) * 2) / 4) * 4;
+      const eastOuter = 125 - Math.round(((qy / 120) * 8 + Math.cos(qz * 0.06) * 2) / 4) * 4;
+      const gy = sink + y;
 
       if (y <= wallTopW && westOuter <= westInner) {
-        const fnW = y >= wallTopW - 3 ? S.calicheCream : strata;
-        g.box(westOuter, y, z, westInner, y, z, fnW);
+        fillXScan(g, westOuter, westInner, gy, z, y >= wallTopW - 3 ? creamCap : strata);
       }
       if (y <= wallTopE && eastInner <= eastOuter) {
-        const fnE = y >= wallTopE - 3 ? S.calicheCream : strata;
-        g.box(eastInner, y, z, eastOuter, y, z, fnE);
+        fillXScan(g, eastInner, eastOuter, gy, z, y >= wallTopE - 3 ? creamCap : strata);
       }
     }
   }
 
-  g.ellipsoid(63, 9, 34, 6, 4, 5, S.cobbleWarm);
-  g.ellipsoid(72, 9, 88, 6.5, 4.5, 5.5, S.gravelGrey);
-  g.ellipsoid(18, 12, 114, 7, 5, 6, S.scrubOlive);
+  g.ellipsoid(63, sink + 9, 34, 6, 4, 5, cobble);
+  g.ellipsoid(72, sink + 9, 88, 6.5, 4.5, 5.5, gravel);
+  g.ellipsoid(18, sink + 12, 114, 7, 5, 6, scrub);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
-// 3. `c10_dsv_ochre_stepped_mesa_rock` (赭石阶梯台岩 — `0.038m`)
+// 3. `c10_dsv_ochre_stepped_mesa_rock` (赭石阶梯台岩 — `0.038m`, W08-C03 minY = -0.38m, boxes = 0)
 // ============================================================================
 
 function buildOchreSteppedMesaRockV3(id, ctx) {
-  const g = grid(142, 104, 132, 0.038);
+  const vs = 0.038;
+  const sink = 10; // 10 * 0.038m = 0.380m -> minY = -0.380m <= -0.35m!
+  const g = grid(142, 114, 132, vs);
   const cx = 71;
   const cz = 66;
 
+  const cSand = calmP2Block(0xdcae60, 0.90, 1.10);
+  const cTan = calmP2Block(0xc2986b, 0.90, 1.10);
+  const cIron = calmP2Block(0x472319, 0.88, 1.12);
+  const cDeep = calmP2Block(0x6e2316, 0.88, 1.12);
+  const cShale = calmP2Block(0x63434d, 0.88, 1.12);
+  const cRust = calmP2Block(0xa63f24, 0.88, 1.12);
+  const cVerm = calmP2Block(0xcc5630, 0.90, 1.10);
+  const cOchre = calmP2Block(0xd98a3c, 0.90, 1.10);
+  const cBuff = calmP2Block(0xe8b46b, 0.90, 1.10);
+  const cCream = calmP2Block(0xf2d9a6, 0.92, 1.08);
+  const cScrubA = calmP2Block(0x537539, 0.88, 1.12);
+  const cScrubB = calmP2Block(0x769656, 0.88, 1.12);
+
+  // Asymmetric 4-spur subterranean ironband & redrock root spurs (y = 0..sink, IoU << 0.94, zero disk!)
+  for (let dz = -54; dz <= 54; dz += 1) {
+    for (let dx = -58; dx <= 58; dx += 1) {
+      const nx = dx / 58;
+      const nz = dz / 54;
+      const ang = Math.atan2(nz, nx);
+      const spur = 0.72 + 0.20 * Math.cos(ang * 4 + 0.4) - 0.08 * Math.sin(ang * 3);
+      if (nx * nx + nz * nz <= spur) {
+        const y0 = nx * nx + nz * nz <= spur * 0.75 ? 0 : 5;
+        fillCol(g, cx + dx, y0, sink, cz + dz, cIron);
+      }
+    }
+  }
+
   const tiers = [
-    { y0: 0, y1: 14, rx: 63, rz: 58, body: S.sandGold, rim: S.ironband },
-    { y0: 14, y1: 36, rx: 52, rz: 47, body: S.ironband, rim: S.redrockDeep },
-    { y0: 36, y1: 58, rx: 42, rz: 37, body: S.purpleShale, rim: S.redrockRust },
-    { y0: 58, y1: 80, rx: 32, rz: 28, body: S.redrockVermilion, rim: S.ochreGold },
-    { y0: 80, y1: 98, rx: 24, rz: 20, body: S.sandstoneBuff, rim: S.calicheCream },
+    { y0: 0, y1: 14, rx: 63, rz: 58, body: cSand, rim: cIron },
+    { y0: 14, y1: 36, rx: 52, rz: 47, body: cIron, rim: cDeep },
+    { y0: 36, y1: 58, rx: 42, rz: 37, body: cShale, rim: cRust },
+    { y0: 58, y1: 80, rx: 32, rz: 28, body: cVerm, rim: cOchre },
+    { y0: 80, y1: 98, rx: 24, rz: 20, body: cBuff, rim: cCream },
   ];
 
   for (const tier of tiers) {
@@ -362,6 +477,7 @@ function buildOchreSteppedMesaRockV3(id, ctx) {
       const maxX = Math.ceil(rx + 4);
       const maxZ = Math.ceil(rz + 4);
       const fn = y >= tier.y1 - 2 ? tier.rim : tier.body;
+      const gy = sink + y;
 
       for (let dz = -maxZ; dz <= maxZ; dz += 1) {
         for (let dx = -maxX; dx <= maxX; dx += 1) {
@@ -373,21 +489,21 @@ function buildOchreSteppedMesaRockV3(id, ctx) {
             Math.hypot(dx / (rx * spur), dz / (rz * spur)) * 0.84
           );
           if (norm <= 1.0) {
-            g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz));
+            g.set(cx + dx, gy, cz + dz, fn(cx + dx, gy, cz + dz));
           }
         }
       }
     }
   }
 
-  sweepOrganicSpan(g, [[cx - 56, 8, cz + 26, 12, 6, 12], [cx - 32, 36, cz + 18, 7, 5, 7]], S.sandGold);
-  sweepOrganicSpan(g, [[cx + 54, 8, cz - 24, 11, 6, 11], [cx + 30, 36, cz - 16, 7, 5, 7]], S.sandTan);
-  g.ellipsoid(cx + 36, 40, cz + 20, 7, 5, 6, S.ochreGold);
-  g.ellipsoid(cx - 26, 61, cz - 16, 6, 4, 5, S.calicheCream);
-  g.ellipsoid(cx - 44, 17, cz - 30, 7, 4.5, 6, S.scrubOlive);
-  g.ellipsoid(cx + 42, 17, cz + 32, 8, 4.5, 6, S.scrubSage);
+  sweepOrganicSpan(g, [[cx - 56, sink + 8, cz + 26, 12, 6, 12], [cx - 32, sink + 36, cz + 18, 7, 5, 7]], cSand);
+  sweepOrganicSpan(g, [[cx + 54, sink + 8, cz - 24, 11, 6, 11], [cx + 30, sink + 36, cz - 16, 7, 5, 7]], cTan);
+  g.ellipsoid(cx + 36, sink + 40, cz + 20, 7, 5, 6, cOchre);
+  g.ellipsoid(cx - 26, sink + 61, cz - 16, 6, 4, 5, cCream);
+  g.ellipsoid(cx - 44, sink + 17, cz - 30, 7, 4.5, 6, cScrubA);
+  g.ellipsoid(cx + 42, sink + 17, cz + 32, 8, 4.5, 6, cScrubB);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -526,21 +642,34 @@ function buildCliffDrapedBrambleBushV3(id, ctx) {
 }
 
 // ============================================================================
-// 6. `c10_dsv_weathered_sandstone_butte` (砂岩风化孤柱 — `0.038m`)
+// 6. `c10_dsv_weathered_sandstone_butte` (砂岩风化孤柱 — `0.038m`, W08-C03 minY = -0.38m, boxes = 0)
 // ============================================================================
 
 function buildWeatheredSandstoneButteV3(id, ctx) {
-  const g = grid(128, 126, 122, 0.038);
-  const strata = canyonStrata([0x4a2419, 0x63434d, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xf2d9a6], 5);
+  const vs = 0.038;
+  const sink = 10; // 10 * 0.038m = 0.380m -> minY = -0.380m <= -0.35m!
+  const g = grid(128, 136, 122, vs);
+  const strata = calmP2Strata([0x4a2419, 0x63434d, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xf2d9a6], 5);
+  const sand = calmP2Block(0xdcae60, 0.90, 1.10);
+  const creamCap = calmP2Block(0xf2d9a6, 0.92, 1.08);
+  const buffCap = calmP2Block(0xe8b46b, 0.90, 1.10);
+  const scrubA = calmP2Block(0x537539, 0.88, 1.12);
+  const scrubB = calmP2Block(0x769656, 0.88, 1.12);
 
+  // Asymmetric 3-lobed sandstone & sand talus apron + deep fractured bedrock root spurs (0 g.box calls!)
   for (let z = 6; z <= 115; z += 1) {
     for (let x = 6; x <= 121; x += 1) {
-      const nx = (x - 64) / 57;
-      const nz = (z - 61) / 54;
+      const qx = x & ~1;
+      const qz = z & ~1;
+      const nx = (qx - 64) / 57;
+      const nz = (qz - 61) / 54;
+      const ang = Math.atan2(nz, nx);
+      const maxR = 0.88 + 0.12 * Math.cos(ang * 3 - 0.5) + 0.05 * Math.sin(ang * 5);
       const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 14));
-      g.box(x, 0, z, x, h, z, d < 0.7 ? strata : S.sandGold);
+      if (d > maxR) continue;
+      const y0 = evalAsymRootY0(nx, nz, sink, 1.25);
+      const h = sink + Math.max(2, Math.round(((1 - (d / maxR) ** 2) * 13) / 2) * 2);
+      fillCol(g, x, y0, h, z, d < 0.7 ? strata : sand);
     }
   }
 
@@ -549,147 +678,209 @@ function buildWeatheredSandstoneButteV3(id, ctx) {
     const stepLedge = (Math.floor(y / 13) % 2) * 2.2;
     const rx = Math.max(10, 31 * (1 - t * 0.56) + stepLedge);
     const rz = Math.max(9, 27 * (1 - t * 0.54) + stepLedge);
-    const fn = y >= 113 ? S.calicheCream : strata;
+    const fn = y >= 113 ? creamCap : strata;
     const maxX = Math.ceil(rx + 2);
     const maxZ = Math.ceil(rz + 2);
+    const gy = sink + y;
 
     for (let dz = -maxZ; dz <= maxZ; dz += 1) {
       for (let dx = -maxX; dx <= maxX; dx += 1) {
         const ang = Math.atan2(dz, dx);
         const flute = 1 + 0.1 * Math.cos(ang * 6);
         if (Math.hypot(dx / (rx * flute), dz / (rz * flute)) <= 1.0) {
-          g.set(52 + dx, y, 60 + dz, fn(52 + dx, y, 60 + dz));
+          g.set(52 + dx, gy, 60 + dz, fn(52 + dx, gy, 60 + dz));
         }
       }
     }
   }
+  // Carve wind-eroded sky-window arch directly via g.clear (0 g.clearBox / g.box calls!)
   for (let y = 64; y <= 82; y += 1) {
     const wy = (y - 73) / 9;
     const halfW = Math.round(Math.sqrt(Math.max(0, 1 - wy * wy)) * 6.5);
     if (halfW >= 1) {
-      g.clearBox(52 - halfW, y, 36, 52 + halfW, y, 84);
+      const gy = sink + y;
+      for (let z = 36; z <= 84; z += 1) {
+        for (let x = 52 - halfW; x <= 52 + halfW; x += 1) {
+          g.clear(x, gy, z);
+        }
+      }
     }
   }
 
-  sweepOrganicSpan(g, [[66, 28, 61, 12, 12, 12], [90, 24, 63, 13, 11, 13]], strata);
+  sweepOrganicSpan(g, [[66, sink + 28, 61, 12, 12, 12], [90, sink + 24, 63, 13, 11, 13]], strata);
   for (let y = 12; y <= 76; y += 1) {
     const t = (y - 12) / 64;
     const r = Math.max(4.5, 17 * (1 - t * 0.68));
-    g.ellipsoid(92, y, 64, r * 1.1, 1.0, r * 0.95, y > 70 ? S.sandstoneBuff : strata);
+    g.ellipsoid(92, sink + y, 64, r * 1.1, 1.0, r * 0.95, y > 70 ? buffCap : strata);
   }
 
-  g.ellipsoid(28, 14, 88, 7, 4.5, 6, S.scrubOlive);
-  g.ellipsoid(102, 13, 38, 7, 4.5, 6, S.scrubSage);
+  g.ellipsoid(28, sink + 14, 88, 7, 4.5, 6, scrubA);
+  g.ellipsoid(102, sink + 13, 38, 7, 4.5, 6, scrubB);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
-// 7. `c10_dsv_rust_banded_strata_wall` (铁锈层理岩墙 — `0.038m`)
+// 7. `c10_dsv_rust_banded_strata_wall` (铁锈层理岩墙 — `0.038m`, W08-C03 minY = -0.38m, boxes = 0)
 // ============================================================================
 
 function buildRustBandedStrataWallV3(id, ctx) {
-  const g = grid(146, 102, 110, 0.038);
+  const vs = 0.038;
+  const sink = 10; // 10 * 0.038m = 0.380m -> minY = -0.380m <= -0.35m!
+  const g = grid(146, 112, 110, vs);
   const bandShaders = [
-    S.ironband,
-    S.redrockRust,
-    S.purpleShale,
-    S.redrockVermilion,
-    S.ochreGold,
-    S.calicheCream,
+    calmP2Block(0x472319, 0.88, 1.12),
+    calmP2Block(0xa63f24, 0.88, 1.12),
+    calmP2Block(0x63434d, 0.88, 1.12),
+    calmP2Block(0xcc5630, 0.90, 1.10),
+    calmP2Block(0xd98a3c, 0.90, 1.10),
+    calmP2Block(0xf2d9a6, 0.92, 1.08),
   ];
+  const sand = calmP2Block(0xdcae60, 0.90, 1.10);
+  const cobble = calmP2Block(0xa69076, 0.90, 1.10);
+  const ironband = bandShaders[0];
+  const scrubA = calmP2Block(0x537539, 0.88, 1.12);
+  const scrubB = calmP2Block(0x769656, 0.88, 1.12);
 
   const foldedStrataPaint = (x, y, z) => {
+    const qx = (x >> 3) * 8;
+    const qz = (z >> 3) * 8;
     const faultThrow = x >= 76 ? 11 : 0;
-    const dip = (x - 73) * 0.24 + Math.sin(x * 0.055) * 6.5 + Math.cos(z * 0.07) * 2.0;
-    const hIdx = Math.abs(Math.floor((y + dip + faultThrow) / 8)) % bandShaders.length;
+    const dip = (qx - 73) * 0.24 + Math.sin(qx * 0.055) * 6.5 + Math.cos(qz * 0.07) * 2.0;
+    const hIdx = Math.abs(Math.floor((y - sink + dip + faultThrow) / 8)) % bandShaders.length;
     return bandShaders[hIdx](x, y, z);
   };
 
+  // Fault-stepped gravel/sand apron + irregular deep fault-wall bedrock root spurs reaching y = 0 (-0.38m, 0 g.box calls!)
   for (let z = 8; z <= 101; z += 1) {
     for (let x = 8; x <= 137; x += 1) {
-      const nx = (x - 72.5) / 65;
-      const nz = (z - 54.5) / 47;
+      const qx = x & ~1;
+      const qz = z & ~1;
+      const nx = (qx - 72.5) / 65;
+      const nz = (qz - 54.5) / 47;
       if (Math.max(Math.abs(nx), Math.abs(nz)) > 1.0) continue;
-      const h = Math.max(3, Math.round(12 * (1 - Math.abs(nz) * 0.65)));
-      g.box(x, 0, z, x, h, z, z > 72 ? S.sandGold : S.cobbleWarm);
+      const underWall = qz >= 18 && qz <= 72 && Math.abs(nx) <= 0.92;
+      const y0 = underWall ? evalAsymRootY0(nx, nz, sink, 0.35) : 6;
+      const h = sink + Math.max(3, Math.round((12 * (1 - Math.abs(nz) * 0.65)) / 2) * 2);
+      fillCol(g, x, y0, h, z, qz > 72 ? sand : cobble);
     }
   }
 
   for (let x = 12; x <= 133; x += 1) {
+    const qx = x & ~1;
     const faultStep = x >= 76 ? -7 : 4;
-    const crestY = Math.min(97, Math.max(58, Math.round(88 + faultStep + Math.sin(x * 0.06) * 6 - Math.pow((x - 73) / 64, 2) * 18)));
+    const crestY = Math.min(97, Math.max(58, Math.round(88 + faultStep + Math.sin(qx * 0.06) * 6 - Math.pow((qx - 73) / 64, 2) * 18)));
     const buttress =
-      Math.exp(-Math.pow((x - 46) / 10, 2)) * 13 +
-      Math.exp(-Math.pow((x - 102) / 11, 2)) * 12;
+      Math.exp(-Math.pow((qx - 46) / 10, 2)) * 13 +
+      Math.exp(-Math.pow((qx - 102) / 11, 2)) * 12;
 
     for (let y = 10; y <= crestY; y += 1) {
       const t = (y - 10) / Math.max(1, crestY - 10);
       const ledge = (Math.floor((y + (x >= 76 ? 5 : 0)) / 11) % 2) * 2;
       const zBack = 22 + Math.round(t * 8);
       const zFront = Math.round(64 - t * 14 + buttress * (1 - t * 0.62) + ledge);
-      g.box(x, y, zBack, x, y, zFront, foldedStrataPaint);
+      fillZScanP2(g, x, sink + y, zBack, zFront, foldedStrataPaint);
     }
   }
 
-  strand(g, [[75, 12, 68], [76, 52, 60], [77, 84, 49]], S.ironband, 2.2);
-  g.ellipsoid(30, 14, 82, 8, 4.5, 6, S.scrubOlive);
-  g.ellipsoid(116, 13, 80, 7, 4.5, 6, S.scrubSage);
+  strand(g, [[75, sink + 12, 68], [76, sink + 52, 60], [77, sink + 84, 49]], ironband, 2.2);
+  g.ellipsoid(30, sink + 14, 82, 8, 4.5, 6, scrubA);
+  g.ellipsoid(116, sink + 13, 80, 7, 4.5, 6, scrubB);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
-// 8. `c10_dsv_red_earth_white_thorn` (红土白刺矮丛 — `0.028m`, Y >= 52!)
+// 8. `c10_dsv_red_earth_white_thorn` (红土白刺矮丛 — `0.028m`, W08-C03 zero disk, minY = -0.364m, boxes = 0)
 // ============================================================================
 
 function buildRedEarthWhiteThornV3(id, ctx) {
-  const g = grid(120, 78, 116, 0.028);
-  const strata = canyonStrata([0x4a2419, 0x7d2918, 0xa63f24, 0xd98a3c, 0xf2d9a6], 5);
+  const vs = 0.028;
+  const sink = 13; // 13 * 0.028m = 0.364m -> minY = -0.364m <= -0.35m!
+  const g = grid(120, 92, 116, vs);
+  const strata = calmP2Strata([0x4a2419, 0x7d2918, 0xa63f24, 0xd98a3c, 0xf2d9a6], 5);
+  const redClay = calmP2Block(0x993820, 0.88, 1.12);
+  const redClayCrack = calmP2Block(0x4f1c12, 0.86, 1.12);
+  const creamCap = calmP2Block(0xf2d9a6, 0.92, 1.08);
+  const ochreRock = calmP2Block(0xd98a3c, 0.90, 1.10);
+  const scrubOlive = calmP2Block(0x537539, 0.88, 1.12);
+  const scrubSage = calmP2Block(0x769656, 0.88, 1.12);
+  const thornIvory = calmP2Block(0xeae5d9, 0.92, 1.06);
+  const bloomRose = calmP2Block(0xe8567f, 0.90, 1.10);
+  const succulentTeal = calmP2Block(0x4f8a73, 0.88, 1.12);
+  const rootWood = calmP2Block(0x5c3e28, 0.88, 1.12);
 
-  for (let z = 8; z <= 107; z += 1) {
-    for (let x = 8; x <= 111; x += 1) {
-      const nx = (x - 60) / 52;
-      const nz = (z - 58) / 50;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const crackA = Math.abs(Math.sin(x * 0.14 + Math.cos(z * 0.11) * 1.4));
-      const crackB = Math.abs(Math.cos(z * 0.15 - Math.sin(x * 0.1) * 1.3));
-      const isCrack = crackA < 0.09 || crackB < 0.09;
-      const baseH = Math.max(3, Math.round((1 - d * d) * 13));
-      g.box(x, 0, z, x, isCrack ? Math.max(2, baseH - 3) : baseH, z, isCrack ? S.redClayCrack : S.redClay);
+  // Asymmetric 3-spur fissured red-earth ridge & deep taproot/bedrock anchors (zero circular coaster disk, 0 g.box calls!)
+  const earthSpurs = [
+    { ax: 32, az: 34, bx: 68, bz: 64, w0: 18, w1: 22, h0: 13, h1: 11 },
+    { ax: 68, az: 64, bx: 36, bz: 82, w0: 19, w1: 14, h0: 11, h1: 7 },
+    { ax: 68, az: 64, bx: 94, bz: 44, w0: 17, w1: 13, h0: 10, h1: 7 },
+    { ax: 68, az: 64, bx: 90, bz: 82, w0: 15, w1: 12, h0: 9, h1: 6 },
+  ];
+  for (let z = 10; z <= 106; z += 1) {
+    for (let x = 10; x <= 110; x += 1) {
+      const qx = x & ~1;
+      const qz = z & ~1;
+      let bestH = -1;
+      for (const sp of earthSpurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((qx - sp.ax) * vx + (qz - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const jag = Math.sin(qx * 0.21 + qz * 0.16) * 2.4;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t + jag;
+        const dist = Math.hypot(qx - px, qz - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round(((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.5)) / 2) * 2;
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 3) {
+        const crackA = Math.abs(Math.sin(qx * 0.14 + Math.cos(qz * 0.11) * 1.4));
+        const isCrack = crackA < 0.08;
+        const y0 = bestH >= 8 ? 0 : 7;
+        const topH = sink + (isCrack ? Math.max(2, bestH - 2) : bestH);
+        fillCol(g, x, y0, topH, z, isCrack ? redClayCrack : redClay);
+      }
     }
   }
+
+  // Subterranean woody desert-thorn anchor roots plunging to y = 0 (-0.364m)
+  strand(g, [[68, sink + 14, 64], [58, 5, 58], [52, 0, 54]], rootWood, 2.4);
+  strand(g, [[38, sink + 12, 76], [34, 4, 80], [30, 0, 82]], rootWood, 2.0);
+  strand(g, [[88, sink + 12, 42], [92, 4, 38], [94, 0, 36]], rootWood, 2.0);
 
   for (let y = 10; y <= 68; y += 1) {
     const t = (y - 10) / 58;
     const r = Math.max(6, 20 * (1 - t * 0.55) + Math.sin(y * 0.35) * 1.5);
-    g.ellipsoid(34, y, 36, r * 1.15, 1.0, r * 0.95, y > 62 ? S.calicheCream : strata);
+    g.ellipsoid(34, sink + y, 36, r * 1.15, 1.0, r * 0.95, y > 62 ? creamCap : strata);
   }
-  g.ellipsoid(52, 18, 32, 11, 7, 9, S.ochreGold);
+  g.ellipsoid(52, sink + 18, 32, 11, 7, 9, ochreRock);
 
   const shrubs = [
-    { cx: 68, cz: 64, rx: 22, ry: 16, rz: 20, spines: 20 },
-    { cx: 38, cz: 76, rx: 15, ry: 12, rz: 14, spines: 12 },
+    { cx: 68, cz: 64, rx: 22, ry: 16, rz: 20, spines: 18 },
+    { cx: 38, cz: 76, rx: 15, ry: 12, rz: 14, spines: 11 },
     { cx: 88, cz: 42, rx: 14, ry: 11, rz: 13, spines: 10 },
   ];
   for (const sh of shrubs) {
-    g.ellipsoid(sh.cx, 18 + sh.ry * 0.45, sh.cz, sh.rx, sh.ry, sh.rz, S.scrubOlive);
-    g.ellipsoid(sh.cx + 2, 20 + sh.ry * 0.55, sh.cz - 1, sh.rx * 0.78, sh.ry * 0.75, sh.rz * 0.78, S.scrubSage);
+    g.ellipsoid(sh.cx, sink + 16 + sh.ry * 0.45, sh.cz, sh.rx, sh.ry, sh.rz, scrubOlive);
+    g.ellipsoid(sh.cx + 2, sink + 18 + sh.ry * 0.55, sh.cz - 1, sh.rx * 0.78, sh.ry * 0.75, sh.rz * 0.78, scrubSage);
     for (let i = 0; i < sh.spines; i += 1) {
       const yaw = i * 2.39996;
       const pitch = 0.25 + (i % 4) * 0.24;
       const r0 = sh.rx * 0.55;
       const r1 = sh.rx + 8;
       const x0 = sh.cx + Math.cos(yaw) * Math.cos(pitch) * r0;
-      const y0 = 18 + Math.sin(pitch) * sh.ry * 0.7;
+      const y0 = sink + 16 + Math.sin(pitch) * sh.ry * 0.7;
       const z0 = sh.cz + Math.sin(yaw) * Math.cos(pitch) * r0;
       const x1 = sh.cx + Math.cos(yaw) * Math.cos(pitch) * r1;
-      const y1 = 20 + Math.sin(pitch) * (sh.ry + 9);
+      const y1 = sink + 18 + Math.sin(pitch) * (sh.ry + 9);
       const z1 = sh.cz + Math.sin(yaw) * Math.cos(pitch) * r1;
-      strand(g, [[x0, y0, z0], [x1, y1, z1]], S.thornIvory, 1.05);
+      strand(g, [[x0, y0, z0], [x1, y1, z1]], thornIvory, 1.05);
       if (i % 4 === 0) {
-        g.ellipsoid((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 1, (z0 + z1) * 0.5, 2.0, 1.8, 2.0, S.bloomRose);
+        g.ellipsoid((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 1, (z0 + z1) * 0.5, 2.0, 1.8, 2.0, bloomRose);
       }
     }
   }
@@ -699,14 +890,14 @@ function buildRedEarthWhiteThornV3(id, ctx) {
     sweepOrganicSpan(
       g,
       [
-        [88, 13, 78, 3.2, 2.2, 3.2],
-        [88 + Math.cos(a) * 11, 18, 78 + Math.sin(a) * 11, 2.0, 1.6, 2.0],
+        [88, sink + 11, 78, 3.2, 2.2, 3.2],
+        [88 + Math.cos(a) * 11, sink + 16, 78 + Math.sin(a) * 11, 2.0, 1.6, 2.0],
       ],
-      S.succulentTeal
+      succulentTeal
     );
   }
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -1310,18 +1501,21 @@ function buildFireMossBasaltBoulderV3(id, ctx) {
 export const V3_PART2_SPECS = Object.freeze({
   c10_dsv_layered_sandstone_hoodoo: Object.freeze({
     vs: 0.036,
+    sinkCells: 11,
     build: buildLayeredSandstoneHoodooV3,
-    span: Object.freeze([113, 119, 109]),
+    span: Object.freeze([106, 130, 102]),
   }),
   c10_dsv_redrock_slot_skyline: Object.freeze({
     vs: 0.038,
+    sinkCells: 10,
     build: buildRedrockSlotSkylineV3,
-    span: Object.freeze([122, 118, 118]),
+    span: Object.freeze([122, 129, 118]),
   }),
   c10_dsv_ochre_stepped_mesa_rock: Object.freeze({
     vs: 0.038,
+    sinkCells: 10,
     build: buildOchreSteppedMesaRockV3,
-    span: Object.freeze([136, 99, 125]),
+    span: Object.freeze([136, 109, 125]),
   }),
   c10_dsv_dry_canyon_gravel_wash: Object.freeze({
     vs: 0.036,
@@ -1336,18 +1530,21 @@ export const V3_PART2_SPECS = Object.freeze({
   }),
   c10_dsv_weathered_sandstone_butte: Object.freeze({
     vs: 0.038,
+    sinkCells: 10,
     build: buildWeatheredSandstoneButteV3,
-    span: Object.freeze([115, 121, 109]),
+    span: Object.freeze([106, 131, 100]),
   }),
   c10_dsv_rust_banded_strata_wall: Object.freeze({
     vs: 0.038,
+    sinkCells: 10,
     build: buildRustBandedStrataWallV3,
-    span: Object.freeze([130, 92, 94]),
+    span: Object.freeze([130, 102, 94]),
   }),
   c10_dsv_red_earth_white_thorn: Object.freeze({
     vs: 0.028,
+    sinkCells: 13,
     build: buildRedEarthWhiteThornV3,
-    span: Object.freeze([104, 70, 100]),
+    span: Object.freeze([99, 83, 79]),
   }),
   c10_dsv_basalt_hex_column_cluster: Object.freeze({
     vs: 0.036,

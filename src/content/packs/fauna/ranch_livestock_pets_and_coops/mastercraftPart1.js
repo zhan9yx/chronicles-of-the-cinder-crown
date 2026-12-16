@@ -500,74 +500,100 @@ function buildDovecoteHomingPerch(id, ctx) {
   return finalizeProp(id, g, ctx);
 }
 
-// 8. Three-Super Stacked Cedar Apiary with Exposed Honeycomb & Smoker (vs = 0.0074m, ~0.86m x 1.01m x 0.71m)
+// 8. Three-Super Stacked Cedar Apiary with Exposed Honeycomb & Smoker (vs = 0.0074m, LOD0 <= 24k, LOD1 <= 8.5k, draws = 1)
+function shiftRgb(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
+function paintApiaryBlock(hex, sx = 8, sy = 6, sz = 8, distant = false) {
+  if (distant) return () => hex;
+  const tones = [shiftRgb(hex, -18), hex, shiftRgb(hex, 14), shiftRgb(hex, 24)];
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx);
+    const by = Math.floor(y / sy);
+    const bz = Math.floor(z / sz);
+    return tones[(((bx + by * 2 + bz * 3) % 4) + 4) % 4];
+  };
+}
+
 function buildMultiBoxCedarApiary(id, ctx) {
   const vs = 0.0074;
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(118, 138, 98, vs);
-  const cedar = paint('timber', 0xb87a42);
-  const darkCedar = paint('timber', 0x6b4322);
-  const skyPaint = paint('plaster', 0xcfe0e8);
-  const tinRoof = paint('metal', 0x7e8a96);
-  const brass = paint('metal', 0xd8a846);
-  const copper = paint('metal', 0xc66d3b);
-  const honeyGold = paint('glaze', 0xf0af24);
-  const cloverMeadow = paint('thatch', 0x4b823c);
-  const leather = paint('silk', 0x5c3622);
+  const cedar = paintApiaryBlock(0xb87a42, 10, 6, 10, isDistant);
+  const darkCedar = paintApiaryBlock(0x6b4322, 10, 6, 10, isDistant);
+  const skyPaint = paintApiaryBlock(0xcfe0e8, 10, 6, 10, isDistant);
+  const tinRoof = paintApiaryBlock(0x7e8a96, 12, 4, 8, isDistant);
+  const brass = paintApiaryBlock(0xd8a846, 8, 6, 8, isDistant);
+  const copper = paintApiaryBlock(0xc66d3b, 6, 6, 6, isDistant);
+  const honeyGold = paintApiaryBlock(0xf0af24, 6, 6, 8, isDistant);
+  const cloverMeadow = paintApiaryBlock(0x4b823c, 12, 4, 12, isDistant);
+  const leather = paintApiaryBlock(0x5c3622, 6, 6, 6, isDistant);
 
-  // Timber apiary stand & clover-bordered base platform (x = 8..108, z = 12..84, y = 0..24)
-  g.box(8, 0, 12, 108, 4, 84, cloverMeadow);
+  // Damp-proof clover-bordered apiary base & 4 mortised dark-cedar stand legs (exact minY = 0)
+  g.box(8, 0, 12, 108, 3, 84, cloverMeadow);
   for (const lx of [14, 74]) {
     for (const lz of [18, 70]) {
-      g.box(lx, 4, lz, lx + 6, 22, lz + 6, darkCedar);
+      g.box(lx, 4, lz, lx + 7, 21, lz + 7, darkCedar);
     }
   }
   g.box(12, 20, 16, 84, 24, 82, darkCedar);
-  // Sloped front bee alighting board & narrow dark hive entrance slot (z = 74..88)
-  for (let s = 0; s <= 10; s += 1) {
-    g.box(20, 23 - Math.floor(s / 2), 76 + s, 76, 24 - Math.floor(s / 2), 77 + s, cedar);
+  // Even-stepped front bee alighting board (z = 76..86)
+  for (let s = 0; s < 5; s += 1) {
+    g.box(20, 23 - s, 76 + s * 2, 76, 24 - s, 77 + s * 2, cedar);
   }
 
-  // Three stacked Langstroth cedar hive supers (y = 25..52, 53..80, 81..108)
+  // Three stacked Langstroth cedar hive supers with overhanging weather rims & side grip cleats
   const supers = [
     [25, 51, cedar],
     [53, 79, skyPaint],
-    [81, 106, cedar],
+    [81, 107, cedar],
   ];
   for (const [y0, y1, boxPaint] of supers) {
     g.box(16, y0, 20, 80, y1, 76, boxPaint);
-    g.box(15, y1 - 1, 19, 81, y1 + 1, 77, darkCedar);
-    // Rabbeted side finger-grip handles
-    g.box(15, y0 + 11, 38, 16, y0 + 15, 58, darkCedar);
-    g.box(80, y0 + 11, 38, 81, y0 + 15, 58, darkCedar);
+    g.box(14, y1, 18, 82, y1 + 1, 78, darkCedar);
+    g.box(14, y0 + 10, 38, 15, y0 + 15, 58, darkCedar);
+    g.box(81, y0 + 10, 38, 82, y0 + 15, 58, darkCedar);
   }
-  // Dark entrance slot at base of bottom brood box + golden propolis/honey drip
-  g.clearBox(30, 25, 73, 66, 28, 77);
+  // Recessed dark hive entrance slot & golden propolis/honey drip on alighting board
+  g.clearBox(30, 25, 74, 66, 28, 77);
+  g.box(30, 25, 73, 66, 28, 73, 0x261d16);
   g.box(44, 24, 76, 54, 25, 81, honeyGold);
 
-  // Carve top super interior & sculpt 6 parallel removable wood frames dripping with golden honeycomb
-  g.clearBox(20, 86, 24, 76, 108, 72);
-  for (let f = 0; f < 6; f += 1) {
-    const fx = 23 + f * 9;
-    const lift = f === 4 ? 8 : 0;
-    g.box(fx, 88 + lift, 25, fx + 5, 105 + lift, 71, honeyGold);
-    g.box(fx, 105 + lift, 23, fx + 5, 107 + lift, 73, cedar);
-  }
-
-  // Tilted galvanized-tin gabled hive cover resting slightly offset over exposed honey frames (y = 108..135)
-  for (let z = 15; z <= 79; z += 1) {
-    const rise = Math.round(16 * (1 - Math.abs(z - 47) / 33));
-    if (z >= 20 && z <= 74) {
-      g.box(14, 108, z, 68, 113 + rise, z, darkCedar);
+  // Top super honeycomb frames (at LOD0: 4 crisp removable frames with 1 lifted; at LOD1: consolidated block)
+  if (isDistant) {
+    g.box(22, 92, 26, 74, 108, 70, honeyGold);
+    g.box(58, 100, 25, 65, 113, 71, honeyGold);
+  } else {
+    g.clearBox(20, 88, 24, 76, 108, 72);
+    for (let f = 0; f < 4; f += 1) {
+      const fx = 23 + f * 13;
+      const lift = f === 3 ? 6 : 0;
+      g.box(fx, 89 + lift, 26, fx + 8, 105 + lift, 70, honeyGold);
+      g.box(fx, 106 + lift, 24, fx + 8, 107 + lift, 72, cedar);
     }
-    g.box(11, 113 + rise, z, 72, 116 + rise, z, tinRoof);
   }
-  g.box(11, 130, 46, 72, 133, 48, brass);
 
-  // Connected right-side beekeeper shelf holding copper-and-steel bellows bee-smoker (x = 82..106)
+  // Clean 2-cell terraced galvanized-tin gabled hive cover & brass ridge cap (y = 108..134)
+  for (let z = 16; z <= 78; z += 2) {
+    const rise = 2 * Math.round((16 * (1 - Math.abs(z - 47) / 33)) / 2);
+    if (z >= 20 && z <= 74) {
+      g.box(14, 108, z, 68, 112 + rise, Math.min(78, z + 1), darkCedar);
+    }
+    g.box(11, 112 + rise, z, 72, 115 + rise, Math.min(78, z + 1), tinRoof);
+  }
+  g.box(11, 129, 45, 72, 133, 49, brass);
+
+  // Right-side beekeeper shelf holding copper-and-leather bellows bee-smoker (x = 80..106)
   g.box(80, 20, 32, 106, 24, 64, darkCedar);
-  lathe(g, 96, 48, [[25, 7], [44, 7], [52, 3], [56, 2]], copper);
-  g.box(85, 27, 43, 90, 44, 53, leather);
-  g.box(84, 27, 42, 86, 44, 54, darkCedar);
+  g.box(91, 25, 43, 101, 45, 53, copper);
+  g.box(93, 45, 45, 99, 52, 51, copper);
+  g.box(95, 52, 47, 97, 56, 49, brass);
+  g.box(84, 27, 43, 90, 43, 53, leather);
+  g.box(83, 27, 42, 85, 43, 54, darkCedar);
 
   return finalizeProp(id, g, ctx);
 }
@@ -1333,7 +1359,7 @@ function buildShortEarMeadowRabbit(id, ctx) {
   });
 }
 
-// Shared 15-bone Avian rig builder for Barred Hen, Grey Goose & Mallard Duck
+// Shared 19-bone Four-Fold Wing Avian rig builder for Barred Hen, Grey Goose & Mallard Duck
 function buildRanchAvian(id, ctx, cfg) {
   const {
     vs,
@@ -1346,9 +1372,9 @@ function buildRanchAvian(id, ctx, cfg) {
     headR,
     billLen,
     billR,
+    flatBill = false,
     legX,
     thighLen,
-    shankLen,
     webbed,
     wingSpanX,
     wingBackZ,
@@ -1363,12 +1389,21 @@ function buildRanchAvian(id, ctx, cfg) {
     wingInnerPaint,
     wingOuterPaint,
     tailPaint,
+    motionProfile,
+    availableActions,
     sculptHeadExtra,
     sculptJawExtra,
     sculptWingExtra,
   } = cfg;
 
-  const { bone, complete } = rig(id, vs, 'avian', ctx);
+  const palatePink = paint('glaze', 0xd9787c);
+  const tonguePink = paint('glaze', 0xe88c8e);
+  const pharynxWall = 0x591f26;
+
+  const { bone, complete } = rig(id, vs, 'avian', ctx, {
+    motionProfile,
+    availableActions,
+  });
   bone('root', null, [0, 0, 0]);
 
   const [rxB, ryB, rzB] = bodyR;
@@ -1386,7 +1421,7 @@ function buildRanchAvian(id, ctx, cfg) {
     }
   );
 
-  // 2. Torso (plump breast & keel overlapping pelvis)
+  // 2. Torso (ball-and-socket lumbar overlap into pelvis)
   const torsoZ = -4 + rzB - 4;
   bone(
     'torso',
@@ -1395,13 +1430,14 @@ function buildRanchAvian(id, ctx, cfg) {
     [rxB * 2 + 12, ryB * 2 + 14, frontLen + rzB * 2 + 10],
     [rxB + 6, ryB + 6, 6],
     (g, x, y, z) => {
+      g.ellipsoid(x, y, z - 1, Math.max(3, rxB - 2), Math.max(3, ryB - 2), 4, breastPaint || bodyPaint);
       strand(g, [[x, y, z], [x, y + 1, z + frontLen]], breastPaint || bodyPaint, Math.min(rxB, ryB) - 1);
       g.ellipsoid(x, y, z + Math.round(frontLen * 0.6), rxB, ryB, Math.round(rzB * 0.85), breastPaint || bodyPaint);
       g.pruneFloatingVoxels({ policy: 'largest_component' });
     }
   );
 
-  // 3. Neck (`neck_0`)
+  // 3. Neck (`neck_0`, spherical ball-socket overlap at chest & cranial base)
   const neckZ = torsoZ + frontLen;
   const neckY = bodyY + 4;
   bone(
@@ -1411,12 +1447,14 @@ function buildRanchAvian(id, ctx, cfg) {
     [neckR * 2 + 14, neckDY + neckR * 2 + 14, Math.abs(neckDZ) + neckR * 2 + 14],
     [neckR + 7, neckR + 5, neckR + 5],
     (g, x, y, z) => {
+      g.ellipsoid(x, y - 1, z - 1, neckR + 1, neckR + 1, neckR + 1, neckPaint);
       strand(g, [[x, y, z], [x, y + neckDY, z + neckDZ]], neckPaint, neckR);
+      g.ellipsoid(x, y + neckDY, z + neckDZ, neckR, neckR, neckR, neckPaint);
       g.pruneFloatingVoxels({ policy: 'largest_component' });
     }
   );
 
-  // 4. Head + upper bill/comb/knob
+  // 4. Head + upper bill/beak with hollow palatal roof & closed dark-crimson pharynx wall
   const headY = neckY + neckDY;
   const headZ = neckZ + neckDZ;
   bone(
@@ -1426,8 +1464,26 @@ function buildRanchAvian(id, ctx, cfg) {
     [headR * 2 + 16, headR * 2 + 24, headR * 2 + billLen + 18],
     [headR + 8, headR + 8, headR + 5],
     (g, x, y, z) => {
+      g.ellipsoid(x, y - 2, z, Math.max(2, headR - 1), Math.max(2, headR - 1), Math.max(2, headR - 1), headPaint);
       g.ellipsoid(x, y, z + 1, headR, headR, headR + 1, headPaint);
-      strand(g, [[x, y - 1, z + headR], [x, y - 1, z + headR + billLen]], billPaint, billR);
+      if (flatBill) {
+        // Broad spatulate waterfowl upper bill with lateral filter lamellae, palatal groove & closed pharynx wall
+        g.box(x - 3, y - 1, z + headR - 1, x + 3, y, z + headR + billLen - 2, billPaint);
+        g.box(x - 2, y - 1, z + headR + billLen - 1, x + 2, y, z + headR + billLen, billPaint);
+        g.set(x, y, z + headR + billLen, 0x2b231e);
+        g.set(x - 1, y + 1, z + headR + 2, 0x3b2d24);
+        g.set(x + 1, y + 1, z + headR + 2, 0x3b2d24);
+        g.clearBox(x - 2, y - 1, z + headR + 1, x + 2, y - 1, z + headR + billLen - 2);
+        g.box(x - 2, y, z + headR + 1, x + 2, y, z + headR + billLen - 2, palatePink);
+        g.box(x - 2, y - 2, z + headR - 1, x + 2, y, z + headR, pharynxWall);
+      } else {
+        // Tapered poultry upper culmen with recessed palatal mucosa & closed pharynx back wall
+        g.box(x - 2, y - 1, z + headR - 1, x + 2, y + 1, z + headR + 2, billPaint);
+        strand(g, [[x, y, z + headR + 1], [x, y - 1, z + headR + billLen]], billPaint, 1);
+        g.clearBox(x - 1, y - 1, z + headR + 1, x + 1, y - 1, z + headR + Math.max(2, billLen - 2));
+        g.box(x - 1, y, z + headR + 1, x + 1, y, z + headR + Math.max(2, billLen - 2), palatePink);
+        g.box(x - 1, y - 2, z + headR - 1, x + 1, y, z + headR, pharynxWall);
+      }
       for (const s of [-1, 1]) {
         g.ellipsoid(x + s * (headR - 1), y + 1, z + 2, 1, 2, 2, 0x161413);
         g.set(x + s * headR, y + 2, z + 3, 0xffffff);
@@ -1437,69 +1493,124 @@ function buildRanchAvian(id, ctx, cfg) {
     }
   );
 
-  // 5. Jaw (lower bill & wattles)
+  // 5. Jaw (lower mandible trough, sculpted fleshy tongue & closed pharyngeal floor)
   bone(
     'jaw',
     'head',
     [0, headY - 2, headZ + headR - 1],
-    [billR * 2 + 12, 18, billLen + 14],
-    [billR + 6, 10, 4],
+    [billR * 2 + 14, 18, billLen + 14],
+    [billR + 7, 10, 4],
     (g, x, y, z) => {
-      strand(g, [[x, y, z], [x, y, z + billLen - 1]], billPaint, Math.max(2, billR - 1));
+      if (flatBill) {
+        g.box(x - 3, y - 1, z, x + 3, y, z + billLen - 2, billPaint);
+        g.box(x - 2, y - 1, z + billLen - 1, x + 2, y - 1, z + billLen - 1, billPaint);
+        g.clearBox(x - 2, y, z + 1, x + 2, y, z + billLen - 3);
+        g.box(x - 1, y, z + 2, x + 1, y, z + Math.max(3, billLen - 3), tonguePink);
+        g.box(x - 2, y, z, x + 2, y + 1, z + 1, pharynxWall);
+      } else {
+        g.box(x - 2, y - 1, z, x + 2, y, z + Math.max(2, billLen - 2), billPaint);
+        g.set(x, y - 1, z + billLen - 1, billPaint(x, y, z));
+        g.clearBox(x - 1, y, z + 1, x + 1, y, z + Math.max(2, billLen - 2));
+        g.box(x, y, z + 1, x, y, z + Math.max(2, billLen - 2), tonguePink);
+        g.box(x - 1, y, z, x + 1, y + 1, z, pharynxWall);
+      }
       sculptJawExtra?.(g, x, y, z);
       g.pruneFloatingVoxels({ policy: 'largest_component' });
     }
   );
 
-  // 6. Two-segment Wings (`wing_L/R_inner`, `wing_L/R_outer`) & Two-segment Legs (`leg_L/R_upper/lower`)
+  // 6. Four-Fold Articulated Wings (`wing_L/R_shoulder -> inner -> wrist -> tip`, wings=[4,4]) & Grounded Legs
+  const sdx = 2;
+  const sdz = 3;
+  const idx = Math.max(2, wingSpanX - 1);
+  const idz = Math.max(4, Math.round(wingBackZ * 0.42));
+  const wdx = 2;
+  const wdz = Math.max(3, Math.round(wingBackZ * 0.32));
+  const tdz = Math.max(4, Math.round(wingBackZ * 0.36));
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const wx = s * (rxB - 2);
     const wy = bodyY + 3;
-    const wz = torsoZ + Math.round(frontLen * 0.45);
+    const wz = torsoZ + Math.round(frontLen * 0.55);
 
     bone(
-      `wing_${side}_inner`,
+      `wing_${side}_shoulder`,
       'torso',
       [wx, wy, wz],
-      [wingSpanX + 16, 22, wingBackZ + 18],
-      [8, 12, wingBackZ + 8],
+      [20, 20, 22],
+      [10, 10, 14],
       (g, x, y, z) => {
-        const tipX = x + s * wingSpanX;
-        strand(g, [[x, y, z], [tipX, y - 1, z - Math.round(wingBackZ * 0.5)]], wingInnerPaint, 3);
-        for (let k = 0; k <= wingBackZ; k += 2) {
-          strand(
-            g,
-            [[x, y - 1, z - k], [x + s * Math.max(2, wingSpanX - Math.floor(k / 4)), y - 3, z - k]],
-            wingInnerPaint,
-            2
-          );
-        }
-        sculptWingExtra?.(g, x, y, z, s, wingSpanX, wingBackZ);
+        g.ellipsoid(x, y, z, 2, 2, 3, wingInnerPaint);
+        strand(g, [[x, y, z], [x + s * sdx, y, z - sdz]], wingInnerPaint, 2);
+        g.box(Math.min(x, x + s * sdx), y - 2, z - sdz, Math.max(x, x + s * sdx), y + 1, z + 1, wingInnerPaint);
         g.pruneFloatingVoxels({ policy: 'largest_component' });
       }
     );
 
+    const inX = wx + s * sdx;
+    const inY = wy;
+    const inZ = wz - sdz;
     bone(
-      `wing_${side}_outer`,
       `wing_${side}_inner`,
-      [wx + s * wingSpanX, wy - 1, wz - Math.round(wingBackZ * 0.5)],
-      [18, 20, wingBackZ + 18],
-      [9, 11, 6],
+      `wing_${side}_shoulder`,
+      [inX, inY, inZ],
+      [idx * 2 + 16, 22, idz + 18],
+      [idx + 8, 11, idz + 7],
       (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingInnerPaint);
+        strand(g, [[x, y, z], [x + s * idx, y - 1, z - idz]], wingInnerPaint, 2);
+        for (let k = 0; k <= idz; k += 2) {
+          strand(g, [[x, y - 1, z - k], [x + s * idx, y - 3, z - k]], wingInnerPaint, 2);
+        }
+        sculptWingExtra?.(g, x, y, z, s, idx, idz);
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const wrX = inX + s * idx;
+    const wrY = inY - 1;
+    const wrZ = inZ - idz;
+    bone(
+      `wing_${side}_wrist`,
+      `wing_${side}_inner`,
+      [wrX, wrY, wrZ],
+      [wdx * 2 + 16, 20, wdz + 18],
+      [wdx + 8, 10, wdz + 7],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingInnerPaint);
+        strand(g, [[x, y + 1, z + 1], [x + s * (wdx + 1), y + 1, z - 2]], wingOuterPaint, 1);
+        for (let k = 0; k <= wdz; k += 2) {
+          strand(g, [[x, y - 1, z - k], [x + s * wdx, y - 2, z - k]], wingOuterPaint, 2);
+        }
+        g.pruneFloatingVoxels({ policy: 'largest_component' });
+      }
+    );
+
+    const tpX = wrX + s * wdx;
+    const tpY = wrY - 1;
+    const tpZ = wrZ - wdz;
+    bone(
+      `wing_${side}_tip`,
+      `wing_${side}_wrist`,
+      [tpX, tpY, tpZ],
+      [18, 20, tdz + 18],
+      [9, 11, tdz + 6],
+      (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, wingOuterPaint);
         for (let f = 0; f < 3; f += 1) {
           strand(
             g,
-            [[x, y - f, z], [x + s * 2, y - 2 - f * 2, z - wingBackZ + f * 2]],
+            [[x, y - f, z], [x + s * 2, y - 1 - f, z - tdz + f * 2]],
             wingOuterPaint,
-            2
+            1
           );
         }
         g.pruneFloatingVoxels({ policy: 'largest_component' });
       }
     );
 
-    // Feathered drumstick (`leg_L/R_upper`) & scaly shank + toes/webbed foot (`leg_L/R_lower`)
+    // Feathered drumstick (`leg_L/R_upper`) & scaly shank + grounded foot (`leg_L/R_lower`, footGap = 0)
     const lx = s * legX;
     const hipLegY = bodyY - ryB + 4;
     bone(
@@ -1509,6 +1620,7 @@ function buildRanchAvian(id, ctx, cfg) {
       [16, thighLen + 12, 16],
       [8, thighLen + 5, 8],
       (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 3, 3, 3, bodyPaint);
         strand(g, [[x, y, z], [x, y - thighLen, z - 2]], bodyPaint, 3);
         g.pruneFloatingVoxels({ policy: 'largest_component' });
       }
@@ -1522,6 +1634,7 @@ function buildRanchAvian(id, ctx, cfg) {
       [18, kneeY + 8, 24],
       [9, kneeY + 2, 8],
       (g, x, y, z) => {
+        g.ellipsoid(x, y, z, 2, 2, 2, legPaint);
         strand(g, [[x, y, z], [x, 2, z + 2]], legPaint, 2);
         if (webbed) {
           g.box(x - 4, 0, z + 1, x + 4, 2, z + 10, legPaint);
@@ -1544,6 +1657,7 @@ function buildRanchAvian(id, ctx, cfg) {
     [22, Math.abs(tailDY) + 20, Math.abs(tailDZ) + 20],
     [11, 8, Math.abs(tailDZ) + 12],
     (g, x, y, z) => {
+      g.ellipsoid(x, y, z + 1, 3, 3, 3, tailPaint);
       for (const sx of [-2, 0, 2]) {
         strand(g, [[x, y, z], [x + sx, y + tailDY, z - tailDZ]], tailPaint, 2);
       }
@@ -1554,7 +1668,85 @@ function buildRanchAvian(id, ctx, cfg) {
   return complete();
 }
 
-// 13. Red-Comb Barred Plymouth Hen (`红冠芦花鸡`, avian, vs = 0.0085m)
+const HEN_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'forage',
+  strideHz: 2.25,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.09,
+  glideRatio: 0.22,
+  tailLag: 0.56,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.19,
+  windup: 0.35,
+  strike: 0.17,
+  recovery: 0.45,
+  wingLag: 0.52,
+});
+const HEN_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'graze',
+  'attack_bite', 'attack_wing_gust', 'attack_pounce', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+const GOOSE_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'guard',
+  strideHz: 1.85,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.48,
+  tailLag: 0.64,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.15,
+  windup: 0.42,
+  strike: 0.2,
+  recovery: 0.5,
+  wingLag: 0.62,
+});
+const GOOSE_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'swim', 'backstep', 'graze', 'roar',
+  'attack_bite', 'attack_wing_gust', 'attack_charge', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+const DUCK_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'preen',
+  strideHz: 2.1,
+  sway: 0.045,
+  lateral: 0.012,
+  counter: 0.04,
+  wingAsymmetry: 0.07,
+  glideRatio: 0.42,
+  tailLag: 0.6,
+  crestLag: 0.3,
+  breathHz: 0.35,
+  breath: 0.006,
+  curiosity: 0.17,
+  windup: 0.36,
+  strike: 0.18,
+  recovery: 0.45,
+  wingLag: 0.55,
+});
+const DUCK_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'special',
+  'takeoff', 'fly_flap', 'fly_glide', 'land', 'swim', 'dive', 'surface', 'backstep', 'graze',
+  'attack_bite', 'attack_wing_gust', 'attack_tail_sweep',
+  'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+// 13. Red-Comb Barred Plymouth Hen (`红冠芦花鸡`, 4-fold wing avian, vs = 0.0085m)
 function buildRedCombBarredHen(id, ctx) {
   const darkBar = paint('feather', 0x3b3a3f);
   const silverBar = paint('feather', 0xdcd9d0);
@@ -1575,9 +1767,9 @@ function buildRedCombBarredHen(id, ctx) {
     headR: 5,
     billLen: 5,
     billR: 2,
+    flatBill: false,
     legX: 5,
     thighLen: 8,
-    shankLen: 9,
     webbed: false,
     wingSpanX: 4,
     wingBackZ: 12,
@@ -1592,21 +1784,21 @@ function buildRedCombBarredHen(id, ctx) {
     wingInnerPaint: barredPlumage,
     wingOuterPaint: darkBar,
     tailPaint: barredPlumage,
+    motionProfile: HEN_MOTION_PROFILE,
+    availableActions: HEN_ACTIONS.slice(5),
     sculptHeadExtra(g, x, y, z) {
-      // Bright crimson 4-point serrated single comb crowning the head
       for (let k = -2; k <= 4; k += 2) {
         strand(g, [[x, y + 4, z + k], [x, y + 10 - Math.abs(k - 1), z + k]], combRed, 1);
       }
       g.box(x - 1, y + 4, z - 2, x + 1, y + 7, z + 5, combRed);
     },
     sculptJawExtra(g, x, y, z) {
-      // Twin crimson wattles hanging below beak
       g.ellipsoid(x, y - 3, z + 1, 2, 3, 2, combRed);
     },
   });
 }
 
-// 14. White-Plumed Grey Farm Goose (`白羽大灰鹅`, avian, vs = 0.011m)
+// 14. White-Plumed Grey Farm Goose (`白羽大灰鹅`, 4-fold wing avian, vs = 0.011m)
 function buildWhitePlumeGreyGoose(id, ctx) {
   const snowPlume = paint('feather', 0xf4f2eb);
   const ashWing = paint('feather', 0x8d8981);
@@ -1627,9 +1819,9 @@ function buildWhitePlumeGreyGoose(id, ctx) {
     headR: 5,
     billLen: 8,
     billR: 3,
+    flatBill: true,
     legX: 5,
     thighLen: 8,
-    shankLen: 9,
     webbed: true,
     wingSpanX: 5,
     wingBackZ: 16,
@@ -1644,14 +1836,15 @@ function buildWhitePlumeGreyGoose(id, ctx) {
     wingInnerPaint: ashWing,
     wingOuterPaint: darkPrimary,
     tailPaint: snowPlume,
+    motionProfile: GOOSE_MOTION_PROFILE,
+    availableActions: GOOSE_ACTIONS.slice(5),
     sculptHeadExtra(g, x, y, z, headR) {
-      // Iconic bright orange forehead basal knob above goose bill
       g.ellipsoid(x, y + 2, z + headR + 1, 3, 3, 3, orangeBill);
     },
   });
 }
 
-// 16. Iridescent Green-Headed Mallard Puddle Duck (`绿头水麻鸭`, avian, vs = 0.0095m)
+// 16. Iridescent Green-Headed Mallard Puddle Duck (`绿头水麻鸭`, 4-fold wing avian, vs = 0.0095m)
 function buildMallardPuddleDuck(id, ctx) {
   const mallardGreen = paint('glaze', 0x1e6e4c);
   const whiteRing = paint('plaster', 0xf3f1ea);
@@ -1678,9 +1871,9 @@ function buildMallardPuddleDuck(id, ctx) {
     headR: 5,
     billLen: 8,
     billR: 3,
+    flatBill: true,
     legX: 5,
     thighLen: 6,
-    shankLen: 7,
     webbed: true,
     wingSpanX: 4,
     wingBackZ: 14,
@@ -1695,10 +1888,27 @@ function buildMallardPuddleDuck(id, ctx) {
     wingInnerPaint: brownWing,
     wingOuterPaint: brownWing,
     tailPaint: mottledBody,
-    sculptWingExtra(g, x, y, z, s) {
-      // Iridescent cobalt-blue white-bordered mallard speculum wing patch
-      g.box(x + s * 3, y - 3, z - 10, x + s * 5, y - 1, z - 4, speculumBlue);
-      g.box(x + s * 3, y - 3, z - 11, x + s * 5, y - 1, z - 11, whiteRing);
+    motionProfile: DUCK_MOTION_PROFILE,
+    availableActions: DUCK_ACTIONS.slice(5),
+    sculptWingExtra(g, x, y, z, s, idx, idz) {
+      g.box(
+        Math.min(x + s, x + s * idx),
+        y - 3,
+        z - idz + 1,
+        Math.max(x + s, x + s * idx),
+        y - 1,
+        z - 1,
+        speculumBlue
+      );
+      g.box(
+        Math.min(x + s, x + s * idx),
+        y - 3,
+        z - idz,
+        Math.max(x + s, x + s * idx),
+        y - 1,
+        z - idz,
+        whiteRing
+      );
     },
   });
 }
@@ -1741,7 +1951,7 @@ export const PART1_RANCH_SPECS = Object.freeze({
   },
   c8_rnch_multi_box_cedar_apiary: {
     vs: 0.0074,
-    span: [101, 134, 76],
+    span: [101, 134, 74],
     build: buildMultiBoxCedarApiary,
   },
   c8_rnch_holstein_dairy_cow: {
@@ -1766,18 +1976,24 @@ export const PART1_RANCH_SPECS = Object.freeze({
   },
   c8_rnch_red_comb_barred_hen: {
     vs: 0.0085,
-    span: [33, 50, 57],
+    span: [37, 50, 56],
     build: buildRedCombBarredHen,
+    motionProfile: HEN_MOTION_PROFILE,
+    availableActions: HEN_ACTIONS,
   },
   c8_rnch_white_plume_grey_goose: {
     vs: 0.011,
-    span: [35, 57, 69],
+    span: [41, 57, 66],
     build: buildWhitePlumeGreyGoose,
+    motionProfile: GOOSE_MOTION_PROFILE,
+    availableActions: GOOSE_ACTIONS,
   },
   c8_rnch_mallard_puddle_duck: {
     vs: 0.0095,
-    span: [31, 43, 64],
+    span: [37, 43, 61],
     build: buildMallardPuddleDuck,
+    motionProfile: DUCK_MOTION_PROFILE,
+    availableActions: DUCK_ACTIONS,
   },
   c8_rnch_pink_snout_spotted_pig: {
     vs: 0.014,
@@ -1799,5 +2015,8 @@ export const PART1_RANCH_SPECS = Object.freeze({
 export function upgradeRanchPart1Entry(entry) {
   const spec = PART1_RANCH_SPECS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const overrides = spec.motionProfile
+    ? { motionProfile: spec.motionProfile, availableActions: spec.availableActions }
+    : {};
+  return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

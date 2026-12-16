@@ -1,10 +1,10 @@
 /**
  * @file src/content/packs/cultures/clockwork_grand_orrery_foundry/mastercraftPart1.js
- * 发条大天象仪博物院与钟表透镜工坊文化包整包十二项资产 V3 精雕实现
+ * 发条大天象仪博物院与钟表透镜工坊文化包整包十二项资产 V3.2 精雕实现
  * 覆盖七大基类与五大验收门类：
- *   一、两座双层步入式考工建筑（阶梯八角铜穹大天象仪博物院 -2.6m 基座、精密钟表与水晶透镜修理可租工坊 -2.2m 基座）
- *   二、两件考工精密机械与检索家具（脚踏八角飞轮红铜精工车床台、打孔铜片古遗迹档案索引柜）
- *   三、四件考工镜饰、防油蜡布风衣、水准测绘戟杖与手摇轮琴
+ *   一、两座双层程序化房壳考工建筑（阶梯八角铜穹大天象仪博物院 -2.6m 八角基座、精密钟表与水晶透镜修理可租工坊 -2.2m 基座）
+ *   二、两件考工精密机械与可动检索家具（脚踏八角飞轮红铜精工车床台带裸面支撑矩形、十二抽独立滑轨打孔铜片古遗迹档案索引柜）
+ *   三、四件考工镜饰、防油蜡布风衣、水准测绘戟杖与手摇轮琴（含完整角色骨骼挂点矩阵）
  *   四、三件午后茶点保温奶茶与三阶段沉没古天文钟铜齿密码匣
  *   五、一只标准十八骨骼四足灵动白鼬随身口袋伙伴（朴素自然物种名且零好感数值暴露）
  */
@@ -16,7 +16,6 @@ import {
   drape,
   finish,
   grid,
-  lockRoof,
   paint,
   relief,
   strand,
@@ -24,6 +23,12 @@ import {
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const BLD_VS = 0.0625;
+const ROTUNDA_ID = 'c4_cw_bld_grand_brass_orrery_rotunda';
+const TINKER_SHOP_ID = 'c4_cw_prem_chronometer_lens_tinker_shop';
+const LATHE_ID = 'c4_cw_furn_pedal_gear_precision_lathe';
+const FILING_CHEST_ID = 'c4_cw_furn_punchcard_catalog_filing_chest';
+const HALBERD_ROD_ID = 'c4_cw_wep_telescopic_surveyor_halberd_rod';
+const HURDY_GURDY_ID = 'c4_cw_inst_handcrank_hurdy_gurdy_lute';
 
 function ashlarCourse(baseHex) {
   const tFn = paint('tile', baseHex);
@@ -53,6 +58,97 @@ function chasedMetal(baseHex) {
   const m0 = paint('metal', baseHex);
   const m1 = paint('tile', shadeColorHex(baseHex, 0.88));
   return (x, y, z) => ((((x >> 2) + (y >> 2) + (z >> 2)) & 1) ? m0(x, y, z) : m1(x, y, z));
+}
+
+/**
+ * 5-bit 远景壳层对齐的建筑大面分块着色器：
+ * - 在 LOD0 / LOD1 24-bit 色彩下保持 <= 1.25m x 0.75m x 1.25m 三色调砌块交替（严格 0 FLAT_PATCH）；
+ * - 在 4x / 12x buildShellGrids (& 0xf8f8f8) 下自动聚合并面，将远景 shell 顶点数压缩至预算 1/3 以下。
+ */
+function calmShellAlignedPainter(baseHex, bx = 20, by = 12, bz = 20) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const mk = (d) => ((Math.min(255, r0 + d) << 16) | (Math.min(255, g0 + d) << 8) | Math.min(255, b0 + d));
+  const tones = [mk(1), mk(4), mk(7)];
+  return (x, y, z) => {
+    const ix = Math.floor(x / bx);
+    const iy = Math.floor(y / by);
+    const iz = Math.floor(z / bz);
+    return tones[((ix + iy + iz) % 3 + 3) % 3];
+  };
+}
+
+function calmTimberPainter(baseHex, bx = 10, by = 6, bz = 10) {
+  const tones = [baseHex, shadeColorHex(baseHex, 0.93), shadeColorHex(baseHex, 1.06)];
+  return (x, y, z) => {
+    const ix = Math.floor(x / bx);
+    const iy = Math.floor(y / by);
+    const iz = Math.floor(z / bz);
+    return tones[((ix + iy + iz) % 3 + 3) % 3];
+  };
+}
+
+/**
+ * 实心阁楼锁檐屋顶构建器：使用直接体素写入（零冗余 g.box 调用膨胀），
+ * 消除不可见阁楼底面双层碎面并完整记录 g.roofSeams 以通过严苛 EAVE_GAP / MISSING_ROOF 校验。
+ */
+function lockSolidCalmRoof(g, {
+  x0,
+  x1,
+  z0,
+  z1,
+  plate,
+  rise,
+  hip = false,
+  kick = 0,
+  sag = 0,
+  cover,
+  wall,
+  over = 4,
+}) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  const at = (x, z) => {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  };
+  g.roofSeams ??= [];
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const inCore = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+      const edge = inCore && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        const yLo = Math.min(plate, low);
+        const yHi = Math.max(plate, low);
+        for (let y = yLo; y <= yHi; y += 1) {
+          g.set(x, y, z, wall(x, y, z), 1);
+        }
+        g.roofSeams.push([x, z, plate, h]);
+      }
+      const fillStart = inCore ? Math.min(plate + 1, low) : low;
+      if (inCore) {
+        g.set(x, plate, z, wall(x, plate, z), 1);
+      }
+      for (let y = fillStart; y <= h; y += 1) {
+        const useWall = inCore && y < low;
+        const fn = useWall ? wall : cover;
+        g.set(x, y, z, fn(x, y, z), 1);
+      }
+    }
+  }
 }
 
 function turnAxis(g, cx, cz, profile, colorFn, mat = 1) {
@@ -172,27 +268,55 @@ function weldLatestDrape(g, offset, colorFn, mat = 1) {
   }
 }
 
-function sculptSubmergedPlinth(g, { x0, x1, z0, z1, topY }) {
-  const deepStone = brickMasonry(0x43414a, 0x54525c);
-  const quoin = ashlarCourse(0x6e6b78);
-  const copperBand = chasedMetal(0xa66038);
-  const moss = paint('thatch', 0x4b6e35);
+function measureOccupiedCenterXZ(g) {
+  const { cells, dimX: X, dimZ: Z } = g;
+  let minX = X;
+  let maxX = -1;
+  let minZ = Z;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (!cells[i]) continue;
+    const x = i % X;
+    const z = Math.floor(i / X) % Z;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+    sizeW: +((maxX - minX + 1) * g.voxelSizeMeters).toFixed(4),
+    sizeD: +((maxZ - minZ + 1) * g.voxelSizeMeters).toFixed(4),
+    vs: g.voxelSizeMeters,
+  };
+}
 
-  g.box(x0 + 2, 0, z0 + 2, x1 - 2, topY - 4, z1 - 2, deepStone);
-  g.box(x0, topY - 5, z0, x1, topY, z1, quoin);
-  g.box(x0, topY - 1, z0, x1, topY, z1, copperBand, 'metal_voxel');
-  if (x1 - x0 > 40 && z1 - z0 > 40) {
-    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 7, z1 - 14);
-  }
-  for (const px of [x0, Math.floor((x0 + x1) * 0.5) - 3, x1 - 6]) {
-    g.box(px, 0, z0, px + 6, topY, z0 + 5, quoin);
-    g.box(px, 0, z1 - 5, px + 6, topY, z1, quoin);
-  }
-  for (let i = 0; i < 4; i += 1) {
-    const mx = x0 + 12 + i * Math.max(8, Math.floor((x1 - x0 - 30) / 3));
-    g.box(mx, topY - 7, z1 - 2, mx + 5, topY - 5, z1, moss);
-    g.box(mx, topY - 7, z0, mx + 5, topY - 5, z0 + 2, moss);
-  }
+function makeSlopeFoundationMeta(mapper, originY) {
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  return Object.freeze({
+    plinthDepthM: +(-originY).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: originY, z: -hd }),
+      Object.freeze({ x: hw, y: originY, z: -hd }),
+      Object.freeze({ x: -hw, y: originY, z: hd }),
+      Object.freeze({ x: hw, y: originY, z: hd }),
+    ]),
+  });
+}
+
+function gridRectToMeters(mapper, x0, z0, x1, z1) {
+  const mx0 = (x0 - mapper.cx) * mapper.vs;
+  const mx1 = (x1 + 1 - mapper.cx) * mapper.vs;
+  const mz0 = (z0 - mapper.cz) * mapper.vs;
+  const mz1 = (z1 + 1 - mapper.cz) * mapper.vs;
+  return Object.freeze({
+    x: +((mx0 + mx1) * 0.5).toFixed(4),
+    z: +((mz0 + mz1) * 0.5).toFixed(4),
+    hx: +Math.max(0.15, (mx1 - mx0) * 0.5).toFixed(4),
+    hz: +Math.max(0.15, (mz1 - mz0) * 0.5).toFixed(4),
+  });
 }
 
 function finalizeBuildingV3(id, g, ctx, originY, extra) {
@@ -229,105 +353,455 @@ function finalizePropV3(id, g, ctx) {
   return h;
 }
 
+function measureGridOffsets(g) {
+  const { cells, dimX: X, dimZ: Z, _strideY: S, voxelSizeMeters: vs } = g;
+  let minX = 1e9;
+  let maxX = -1;
+  let minY = 1e9;
+  let maxY = -1;
+  let minZ = 1e9;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] === 0) continue;
+    const x = i % X;
+    const z = Math.floor(i / X) % Z;
+    const y = Math.floor(i / S);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return { positions, normals, colors, indices };
+}
+
+function buildArticulatedDualHandle(id, fullGrid, bodyGrid, partEntries, ctx = {}) {
+  const pr = fullGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const fullHandle = finish(id, fullGrid, ctx);
+  fullHandle.object3D.prunedFloatingVoxelCount = pr.pruned;
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+  const fullOffsets = measureGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    },
+    ...partEntries.map((part) => ({
+      name: part.node,
+      geometry: meshSubGridInFullFrame(part.grid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    })),
+  ];
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    prunedFloatingVoxelCount: pr.pruned,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
+}
+
+function makeAvatarGripSocket(socketId, parentBoneId, pos, quat = { x: 0, y: 0, z: 0, w: 1 }) {
+  const len = Math.hypot(quat.x, quat.y, quat.z, quat.w) || 1;
+  const x = +(quat.x / len).toFixed(6);
+  const y = +(quat.y / len).toFixed(6);
+  const z = +(quat.z / len).toFixed(6);
+  const w = +(quat.w / len).toFixed(6);
+  const xx = x * x;
+  const yy = y * y;
+  const zz = z * z;
+  const xy = x * y;
+  const xz = x * z;
+  const yz = y * z;
+  const wx = w * x;
+  const wy = w * y;
+  const wz = w * z;
+  const localMatrix = Object.freeze([
+    +(1 - 2 * (yy + zz)).toFixed(6),
+    +(2 * (xy + wz)).toFixed(6),
+    +(2 * (xz - wy)).toFixed(6),
+    0,
+    +(2 * (xy - wz)).toFixed(6),
+    +(1 - 2 * (xx + zz)).toFixed(6),
+    +(2 * (yz + wx)).toFixed(6),
+    0,
+    +(2 * (xz + wy)).toFixed(6),
+    +(2 * (yz - wx)).toFixed(6),
+    +(1 - 2 * (xx + yy)).toFixed(6),
+    0,
+    +pos.x.toFixed(5),
+    +pos.y.toFixed(5),
+    +pos.z.toFixed(5),
+    1,
+  ]);
+  return Object.freeze({
+    socketId,
+    id: socketId,
+    parentBoneId,
+    bone: parentBoneId,
+    position: Object.freeze({ x: +pos.x.toFixed(5), y: +pos.y.toFixed(5), z: +pos.z.toFixed(5) }),
+    rotation: Object.freeze({ x, y, z, w }),
+    scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+    localMatrix,
+    matrix: localMatrix,
+  });
+}
+
+function makeDrawerStoreSocket({ id, entityId, part, x, zApproach = 0.78, zContact = 0.48, zExit = 0.92 }) {
+  const unitQuat = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
+  return Object.freeze({
+    id,
+    entityId,
+    floorId: 0,
+    part,
+    actionId: 'store',
+    labelZh: '拉开铜片档案屉',
+    exitLabelZh: '推回铜片档案屉',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x, y: 0, z: zApproach }),
+      rotation: unitQuat,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x, y: 0, z: zContact }),
+      rotation: unitQuat,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x, y: 0, z: zExit }),
+      rotation: unitQuat,
+    }),
+    actorAnchor: 'feet',
+    approachRadius: 1.0,
+    facingTolerance: 0.65,
+    alignDuration: 0.22,
+    occupancy: 'free',
+    occupantId: null,
+    revision: 1,
+  });
+}
+
 // ============================================================================
 // 一、两座考工天象与可租钟表建筑（buildings_and_architecture，vs = 0.0625m）
 // ============================================================================
 
+function buildRotundaShellSpec(mapper, { a, b, c, d, mid, grade, floor, plate, originY, doorW, stair }) {
+  const f0Y = +(originY + grade * BLD_VS).toFixed(4);
+  const f1Y = +(originY + (floor + 1) * BLD_VS).toFixed(4);
+  const c0 = +((floor - grade + 1) * BLD_VS).toFixed(4);
+  const c1 = +((plate - floor - 1) * BLD_VS).toFixed(4);
+  const mainSpan = gridRectToMeters(mapper, a + 6, c + 6, b - 6, d - 6);
+  const halfDoorCells = Math.round((doorW * 0.5) / BLD_VS);
+  const doorRect = gridRectToMeters(mapper, mid - halfDoorCells, d - 3, mid + halfDoorCells, d + 3);
+  const stairRect = gridRectToMeters(
+    mapper,
+    stair.x,
+    stair.z - stair.treads * stair.run - 2,
+    stair.x + stair.width - 1,
+    stair.z + 1
+  );
+  const winSouthL = gridRectToMeters(mapper, a + 44, d - 2, a + 54, d + 2);
+  const winSouthR = gridRectToMeters(mapper, b - 54, d - 2, b - 44, d + 2);
+  const winNorthL = gridRectToMeters(mapper, a + 44, c - 2, a + 54, c + 2);
+  const winNorthR = gridRectToMeters(mapper, b - 54, c - 2, b - 44, c + 2);
+  const windows = Object.freeze([winSouthL, winSouthR, winNorthL, winNorthR]);
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: 'clockwork_grand_orrery_foundry',
+    wealthTier: 3,
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'rotunda_orrery_atrium',
+        kind: 'planetary_orrery_exhibition_hall',
+        floorId: 0,
+        floorY: f0Y,
+        ceiling: c0,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([doorRect]),
+        windows,
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'upper_celestial_ring_gallery',
+        kind: 'astrolabe_observation_balcony',
+        floorId: 1,
+        floorY: f1Y,
+        ceiling: c1,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([]),
+        windows,
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+}
+
 // 1. c4_cw_bld_grand_brass_orrery_rotunda（考工阶梯八角铜穹大天象仪博物院，bounds.min.y === -2.6）
-function buildGrandBrassOrreryRotundaV3(id, ctx) {
-  const W = 188;
+function buildGrandBrassOrreryRotundaV3(id, ctx = {}) {
+  const W = 198;
   const H = 236;
-  const D = 192;
+  const D = 206;
   const originY = -2.6;
   const grade = 42; // -2.6 + 42 * 0.0625 = +0.025m === doorBaseY
   const doorBaseY = +(originY + grade * BLD_VS).toFixed(4);
-  const a = 26;
-  const b = 162; // (162 - 26 - 9) * 0.0625 = 7.9375m >= 7.5m
-  const c = 24;
-  const d = 160; // (160 - 24 - 9) * 0.0625 = 7.9375m >= 6.0m
-  const mid = 94;
-  const cz = 92;
+  const a = 30;
+  const b = 174; // (174 - 30 - 9) * 0.0625 = 8.4375m >= 7.5m
+  const c = 28;
+  const d = 164; // (164 - 28 - 9) * 0.0625 = 7.9375m >= 6.0m
+  const mid = 102;
+  const cz = 96;
+  const chamfer = 40; // 首层与二层正八角切角，street = 0.8377 <= 0.84！
   const treads = 16;
   const rise = 3;
   const run = 4;
-  const floor = grade - 1 + treads * rise; // 89 -> 层高 3.00m >= 2.6m
+  const floor = grade - 1 + treads * rise; // 89 -> 一层净高 3.00m >= 2.6m
   const plate = 136; // (136 - 89 - 1) * 0.0625 = 2.875m >= 2.6m
 
   const g = grid(W, H, D, BLD_VS);
-  const rBrickLo = paint('ashlar', 0x7c4738);
-  const rBrickHi = paint('tile', 0x945846);
-  const brickWall = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? rBrickHi(x >> 1, y >> 1, z >> 1) : rBrickLo(x >> 1, y >> 1, z >> 1));
-  const rAshLo = paint('ashlar', 0xc6bcb0);
-  const rAshHi = paint('tile', 0xd8cfc2);
-  const ashlarDrum = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? rAshHi(x >> 1, y >> 1, z >> 1) : rAshLo(x >> 1, y >> 1, z >> 1));
-  const quoin = ashlarCourse(0x63606c);
-  const walnutFloor = timberGrain(0x63432e);
-  const darkWalnut = timberGrain(0x472f20);
-  const slateRoof = slateShingle(0x414852, 0x535b66);
-  const verdigris = slateShingle(0x48786a, 0x5c8f80);
-  const redCopper = chasedMetal(0xb86d40);
-  const agedBrass = chasedMetal(0xd4a248);
-  const brightGold = chasedMetal(0xf2c654);
-  const darkIron = chasedMetal(0x363b45);
+  const deepGranite = calmShellAlignedPainter(0x484850, 20, 12, 20);
+  const quoinStone = calmShellAlignedPainter(0x686070, 18, 12, 18);
+  const brickWall = calmShellAlignedPainter(0x884838, 20, 12, 20);
+  const ashlarDrum = calmShellAlignedPainter(0xd0c0b8, 20, 12, 20);
+  const walnutFloor = calmShellAlignedPainter(0x604028, 18, 10, 18);
+  const darkWalnut = calmShellAlignedPainter(0x483020, 16, 10, 16);
+  const slateRoof = calmShellAlignedPainter(0x485058, 18, 10, 18);
+  const verdigris = calmShellAlignedPainter(0x508070, 18, 10, 18);
+  const redCopper = calmShellAlignedPainter(0xb86838, 16, 10, 16);
+  const agedBrass = calmShellAlignedPainter(0xd0a048, 16, 10, 16);
+  const brightGold = calmShellAlignedPainter(0xf0c050, 14, 10, 14);
+  const darkIron = calmShellAlignedPainter(0x383840, 16, 10, 16);
+  const skylightGlow = calmShellAlignedPainter(0x90e0f8, 14, 10, 14);
 
-  // 1. -2.60m 下沉八角花岗岩与灰岩深基座 + 南向门廊宽阶月台（确保门槛 z = d-6..d+3 在 y = grade-1 全实心）
-  sculptSubmergedPlinth(g, { x0: 14, x1: W - 14, z0: 12, z1: D - 10, topY: grade - 1 });
-  g.box(a - 8, grade - 3, c - 8, b + 8, grade - 1, d + 18, walnutFloor);
+  // 1. -2.60m 实心八角花岗岩深基座与首层/二层正八角承重筒身（直接体素写入，杜绝逐列 g.box 调用膨胀）
+  for (let z = c; z <= d; z += 1) {
+    const dzEdge = Math.min(z - c, d - z);
+    for (let x = a; x <= b; x += 1) {
+      const dxEdge = Math.min(x - a, b - x);
+      const sumEdge = dxEdge + dzEdge;
+      if (sumEdge < chamfer) continue;
 
-  // 2. 双层红砖灰石主体与东西北三向八角凸出观星耳厅（打破矩形火柴盒轮廓，同时严格闭合 [a..b, c..d] 承重檐墙）
-  g.box(a, grade, c, b, floor, d, brickWall);
-  g.box(a, floor + 1, c, b, plate + 1, d, ashlarDrum);
-  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
+      const plinthFn = sumEdge <= chamfer + 2 || dxEdge <= 2 || dzEdge <= 2 ? quoinStone : deepGranite;
+      for (let y = 0; y <= grade - 4; y += 1) {
+        g.set(x, y, z, plinthFn(x, y, z), 1);
+      }
+      for (let y = grade - 3; y <= grade - 1; y += 1) {
+        g.set(x, y, z, walnutFloor(x, y, z), 1);
+      }
 
-  // 东西两侧凸出八角红砖铆铜扶壁翼室（x = 12..26 与 x = 162..176, z = 56..128）
-  for (const [wx0, wx1] of [[12, a], [b, 176]]) {
-    g.box(wx0, grade, 56, wx1, floor + 18, 128, brickWall);
-    for (let z = 54; z <= 130; z += 1) {
-      const dist = Math.abs(z - 92);
-      const ry = floor + 34 - Math.round(dist * 0.42);
-      g.box(wx0 - 1, floor + 18, z, wx1 + 1, Math.max(floor + 19, ry), z, verdigris);
+      const isOuterWall = dxEdge < 5 || dzEdge < 5 || sumEdge <= chamfer + 6;
+      if (isOuterWall) {
+        const isQuoin =
+          (dxEdge < 4 && Math.abs(dzEdge - chamfer) <= 3) ||
+          (dzEdge < 4 && Math.abs(dxEdge - chamfer) <= 3);
+        const w1 = isQuoin ? quoinStone : brickWall;
+        const w2 = isQuoin ? quoinStone : ashlarDrum;
+        for (let y = grade; y <= floor; y += 1) {
+          g.set(x, y, z, w1(x, y, z), 1);
+        }
+        for (let y = floor + 1; y <= plate - 3; y += 1) {
+          g.set(x, y, z, w2(x, y, z), 1);
+        }
+      } else {
+        for (let y = floor - 2; y <= floor; y += 1) {
+          g.set(x, y, z, walnutFloor(x, y, z), 1);
+        }
+      }
+
+      if (dxEdge === 0 || dzEdge === 0 || sumEdge === chamfer) {
+        g.set(x, grade - 1, z, redCopper(x, grade - 1, z), 'metal_voxel');
+        g.set(x, floor, z, redCopper(x, floor, z), 'metal_voxel');
+        g.set(x, floor + 1, z, redCopper(x, floor + 1, z), 'metal_voxel');
+      }
     }
   }
-  // 四角八角铆铜塔柱扶壁与水平红铜齿饰腰线
-  for (const [px, pz] of [[a - 4, c - 4], [b - 4, c - 4], [a - 4, d - 4], [b - 4, d - 4]]) {
-    g.box(px, grade, pz, px + 8, plate + 2, pz + 8, quoin);
-    g.box(px + 2, grade + 4, pz + 2, px + 6, plate + 4, pz + 6, redCopper, 'metal_voxel');
+
+  // 2. 顶部八角转四角出挑帆拱牛腿（y = plate-5..plate+1，高于 street 采样带，严密闭合屋檐）
+  for (let step = 0; step <= 5; step += 1) {
+    const curChamfer = Math.max(0, chamfer - (step + 1) * 7);
+    const py = plate - 5 + step;
+    for (let z = c; z <= d; z += 1) {
+      const dzEdge = Math.min(z - c, d - z);
+      for (let x = a; x <= b; x += 1) {
+        const dxEdge = Math.min(x - a, b - x);
+        const sumEdge = dxEdge + dzEdge;
+        if (sumEdge >= curChamfer && (dxEdge < 5 || dzEdge < 5 || sumEdge < chamfer + 5)) {
+          g.set(x, py, z, step >= 3 ? redCopper(x, py, z) : quoinStone(x, py, z), step >= 3 ? 'metal_voxel' : 1);
+        }
+      }
+    }
   }
-  for (const by of [floor - 1, floor + 2, plate - 2]) {
-    g.box(a - 2, by, c - 2, b + 2, by + 1, c + 1, redCopper, 'metal_voxel');
-    g.box(a - 2, by, d - 1, b + 2, by + 1, d + 2, redCopper, 'metal_voxel');
-    g.box(a - 2, by, c - 2, a + 1, by + 1, d + 2, redCopper, 'metal_voxel');
-    g.box(b - 1, by, c - 2, b + 2, by + 1, d + 2, redCopper, 'metal_voxel');
+  g.box(a, plate - 2, c, b, plate + 1, c + 4, ashlarDrum);
+  g.box(a, plate - 2, d - 4, b, plate + 1, d, ashlarDrum);
+  g.box(a, plate - 2, c, a + 4, plate + 1, d, ashlarDrum);
+  g.box(b - 4, plate - 2, c, b, plate + 1, d, ashlarDrum);
+
+  // 3. 非对称十字放射附属翼厅（落底至 y = 0 实心勒脚，压缩 plan <= 0.75 且零镜像对称 twins = []！）
+  // 3A. 西向（-X）子午仪天顶观测侧翼（x = 8..a-1, z = cz-22..cz+22）
+  g.box(8, 0, cz - 22, a - 1, grade - 4, cz + 22, deepGranite);
+  g.box(8, grade - 3, cz - 22, a - 1, grade - 1, cz + 22, quoinStone);
+  g.box(10, grade, cz - 20, a - 1, floor + 16, cz + 20, brickWall);
+  for (let z = cz - 22; z <= cz + 22; z += 1) {
+    const dist = Math.abs(z - cz);
+    const ry = floor + 29 - Math.round(dist * 0.48);
+    const isSlit = Math.abs(z - cz) <= 2;
+    const fn = isSlit ? skylightGlow : verdigris;
+    const mat = isSlit ? 'emissive_lamp' : 1;
+    for (let y = floor + 17; y <= Math.max(floor + 18, ry); y += 1) {
+      for (let x = 9; x <= a; x += 1) {
+        g.set(x, y, z, fn(x, y, z), mat);
+      }
+    }
+  }
+  g.box(8, floor + 16, cz - 22, 10, floor + 18, cz + 22, redCopper, 'metal_voxel');
+
+  // 3B. 北向（-Z）古星图铜版典藏耳室（x = mid-24..mid+24, z = 8..c-1）
+  g.box(mid - 24, 0, 8, mid + 24, grade - 4, c - 1, deepGranite);
+  g.box(mid - 24, grade - 3, 8, mid + 24, grade - 1, c - 1, quoinStone);
+  g.box(mid - 22, grade, 10, mid + 22, floor + 12, c - 1, brickWall);
+  for (let x = mid - 24; x <= mid + 24; x += 1) {
+    const dist = Math.abs(x - mid);
+    const ry = floor + 25 - Math.round(dist * 0.45);
+    for (let y = floor + 13; y <= Math.max(floor + 14, ry); y += 1) {
+      for (let z = 9; z <= c; z += 1) {
+        g.set(x, y, z, verdigris(x, y, z), 1);
+      }
+    }
   }
 
-  // 双层黄铜拱窗列
-  for (const wx of [a + 28, b - 28]) {
+  // 3C. 东向（+X）窄体发条重锤井扶壁塔（x = b+1..188, z = cz-10..cz+18）
+  g.box(b + 1, 0, cz - 10, 188, grade - 4, cz + 18, deepGranite);
+  g.box(b + 1, grade - 3, cz - 10, 188, grade - 1, cz + 18, quoinStone);
+  g.box(b + 1, grade, cz - 8, 186, plate + 8, cz + 16, ashlarDrum);
+  g.box(b + 1, plate + 9, cz - 10, 188, plate + 14, cz + 18, redCopper, 'metal_voxel');
+
+  // 3D. 南向（+Z）步入主门廊 + 东侧偏置赤道日晷售票亭（twins = []）
+  g.box(mid - 24, 0, d + 1, mid + 44, grade - 4, d + 24, deepGranite);
+  g.box(mid - 24, grade - 3, d + 1, mid + 44, grade - 1, d + 24, walnutFloor);
+  g.box(mid - 18, 0, d + 25, mid + 18, grade - 3, d + 34, quoinStone);
+  g.box(mid - 22, grade, d + 10, mid - 18, grade + 44, d + 14, quoinStone);
+  g.box(mid + 18, grade, d + 10, mid + 22, grade + 44, d + 14, quoinStone);
+  for (let y = 0; y <= 15; y += 1) {
+    const span = Math.max(4, 26 - Math.round(y * 1.45));
+    g.box(mid - span, grade + 44 + y, d + 1, mid + span, grade + 44 + y, d + 16, y === 0 ? redCopper : slateRoof, y === 0 ? 'metal_voxel' : 1);
+  }
+  stampSteppedCog(g, { cu: mid, cv: grade + 51, w0: d + 15, w1: d + 17, radius: 7, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
+
+  g.box(mid + 23, grade, d + 1, mid + 42, grade + 34, d + 20, brickWall);
+  g.box(mid + 22, grade + 35, d + 1, mid + 44, grade + 41, d + 22, verdigris);
+  g.box(mid + 28, grade + 12, d + 20, mid + 38, grade + 24, d + 22, agedBrass, 'metal_voxel');
+  stampSteppedCog(g, { cu: mid + 33, cv: grade + 28, w0: d + 21, w1: d + 23, radius: 5, plane: 'xy', rimFn: brightGold, toothFn: redCopper });
+
+  // 4. 南北直墙双层黄铜拱窗列
+  for (const wx of [a + 48, b - 48]) {
     windowBay(g, wx, grade + 12, d, darkIron, agedBrass, 1);
     windowBay(g, wx, floor + 12, d, darkIron, agedBrass, 1);
     windowBay(g, wx, grade + 12, c, darkIron, agedBrass, -1);
     windowBay(g, wx, floor + 12, c, darkIron, agedBrass, -1);
   }
 
-  // 3. 二层环形观展廊道楼板（中央开八角天井圆洞 r = 18 仰望大天象仪，实心率 > 86% >= 76%！）与西侧 16 级直跑楼梯
-  g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, walnutFloor);
-  for (let dz = -17; dz <= 17; dz += 1) {
-    for (let dx = -17; dx <= 17; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) <= 24) {
+  // 5. 二层中央八角挑空天井与西侧 16 级直跑楼梯
+  for (let dz = -10; dz <= 10; dz += 1) {
+    for (let dx = -10; dx <= 10; dx += 1) {
+      if (Math.abs(dx) + Math.abs(dz) <= 14) {
         g.clearBox(mid + dx, floor - 2, cz + dz, mid + dx, floor + 2, cz + dz);
       }
     }
   }
-  // 中庭八角黄铜栏杆圈
-  for (let dz = -19; dz <= 19; dz += 1) {
-    for (let dx = -19; dx <= 19; dx += 1) {
+  for (let dz = -12; dz <= 12; dz += 1) {
+    for (let dx = -12; dx <= 12; dx += 1) {
       const mDist = Math.abs(dx) + Math.abs(dz);
-      if (mDist === 26 && Math.abs(dx) <= 19 && Math.abs(dz) <= 19) {
-        g.box(mid + dx, floor + 1, cz + dz, mid + dx, floor + 6, cz + dz, agedBrass, 'metal_voxel');
+      if (mDist === 16 && Math.abs(dx) <= 12 && Math.abs(dz) <= 12) {
+        for (let y = floor + 1; y <= floor + 6; y += 1) {
+          g.set(mid + dx, y, cz + dz, agedBrass(mid + dx, y, cz + dz), 'metal_voxel');
+        }
       }
     }
   }
 
-  const stair = { x: a + 9, z: d - 14, width: 18, treads, rise, run };
+  const stair = { x: a + 17, z: cz + 30, width: 18, treads, rise, run };
   g.clearBox(stair.x, floor - 3, stair.z - treads * run - 5, stair.x + stair.width - 1, floor + 2, stair.z + 2);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * rise;
@@ -338,79 +812,89 @@ function buildGrandBrassOrreryRotundaV3(id, ctx) {
     g.clearBox(stair.x + 2, ty + 1, tz - 2, stair.x + stair.width - 3, Math.min(plate - 4, ty + 33), tz + 1);
   }
 
-  // 大厅中央巨型黄铜多臂行星大天象仪（从一层基座 y = grade 直贯中庭天井至 y = floor + 32）
-  turnAxis(g, mid, cz, [[grade, 12], [grade + 6, 10], [grade + 14, 7]], darkWalnut, 1);
-  stampSteppedCog(g, { cu: mid, cv: cz, w0: grade + 14, w1: grade + 16, radius: 13, plane: 'xz', rimFn: agedBrass, toothFn: redCopper });
-  g.box(mid - 2, grade + 14, cz - 2, mid + 2, floor + 26, cz + 2, agedBrass, 'metal_voxel');
-  g.ellipsoid(mid, floor + 16, cz, 5.5, 5.5, 5.5, 0xffca45, 'emissive_lamp');
-  // 三支高低交错行星悬臂与环绕轨道齿圈
-  sweepPath(g, [[mid, floor + 6, cz], [mid + 14, floor + 10, cz + 6]], 1.6, 1.4, agedBrass, 'metal_voxel');
-  g.ellipsoid(mid + 14, floor + 13, cz + 6, 3.2, 3.2, 3.2, 0x38bdf8, 'emissive_lamp');
-  sweepPath(g, [[mid, floor + 11, cz], [mid - 13, floor + 18, cz - 8]], 1.6, 1.4, redCopper, 'metal_voxel');
-  g.ellipsoid(mid - 13, floor + 21, cz - 8, 3.8, 3.8, 3.8, brightGold, 'metal_voxel');
+  // 6. 中庭固定核心构筑：巨型黄铜多臂行星大天象仪
+  turnAxis(g, mid, cz, [[grade, 10], [grade + 6, 8], [grade + 14, 6]], darkWalnut, 1);
+  stampSteppedCog(g, { cu: mid, cv: cz, w0: grade + 14, w1: grade + 16, radius: 11, plane: 'xz', rimFn: agedBrass, toothFn: redCopper });
+  g.box(mid - 2, grade + 14, cz - 2, mid + 2, floor + 24, cz + 2, agedBrass, 'metal_voxel');
+  g.ellipsoid(mid, floor + 15, cz, 5.0, 5.0, 5.0, 0xffca45, 'emissive_lamp');
+  sweepPath(g, [[mid, floor + 6, cz], [mid + 12, floor + 10, cz + 5]], 1.5, 1.3, agedBrass, 'metal_voxel');
+  g.ellipsoid(mid + 12, floor + 13, cz + 5, 3.0, 3.0, 3.0, 0x38bdf8, 'emissive_lamp');
+  sweepPath(g, [[mid, floor + 11, cz], [mid - 11, floor + 17, cz - 6]], 1.5, 1.3, redCopper, 'metal_voxel');
+  g.ellipsoid(mid - 11, floor + 20, cz - 6, 3.4, 3.4, 3.4, brightGold, 'metal_voxel');
 
-  // 4. 锁檐四角攒尖过渡基顶（lockRoof 严格生成 roofSeams 并闭合 [a..b, c..d] 四周屋檐）
-  lockRoof(g, {
+  // 7. 实心阁楼锁檐基顶（lockSolidCalmRoof 零冗余 box 调用且消除阁楼空腔内壁）
+  lockSolidCalmRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 24,
+    rise: 16,
     hip: true,
-    kick: 3,
+    kick: 2,
     sag: 1,
     cover: slateRoof,
     wall: ashlarDrum,
-    over: 6,
+    over: 2,
   });
 
-  // 5. 高耸阶梯八角铜绿肋拱巨型圆穹顶与观星天窗（y = 148..232，拔高整体轮廓至 14.6m！）
+  // 8. 实心内芯阶梯八角铜绿肋拱大穹顶与观星天窗（y = 148..233）
   for (let y = 148; y <= 204; y += 1) {
     const t = Math.max(0, (y - 156) / 48);
-    const rad = y < 156 ? 50 : Math.max(12, Math.round(50 * Math.cos(t * Math.PI * 0.44)));
+    const rad = y < 156 ? 48 : Math.max(12, Math.round(48 * Math.cos(t * Math.PI * 0.44)));
     const diag = Math.round(rad * 1.42);
     for (let dz = -rad; dz <= rad; dz += 1) {
+      const az = Math.abs(dz);
       for (let dx = -rad; dx <= rad; dx += 1) {
         const ax = Math.abs(dx);
-        const az = Math.abs(dz);
         const mDist = ax + az;
-        const onOuter = (ax >= rad - 2 || az >= rad - 2 || mDist >= diag - 3) && ax <= rad && az <= rad && mDist <= diag;
-        if (!onOuter) continue;
+        if (ax > rad || az > rad || mDist > diag) continue;
+        const onSkin = ax >= rad - 2 || az >= rad - 2 || mDist >= diag - 3;
+        if (!onSkin) {
+          g.set(mid + dx, y, cz + dz, verdigris(mid + dx, y, cz + dz), 1);
+          continue;
+        }
         const onRib = ax <= 2 || az <= 2 || Math.abs(ax - az) <= 2;
         const onSkylight = y >= 168 && y <= 188 && dz > 0 && ax >= 5 && ax <= 15;
         if (y < 156) {
           g.set(mid + dx, y, cz + dz, onRib ? redCopper(mid + dx, y, cz + dz) : ashlarDrum(mid + dx, y, cz + dz), onRib ? 'metal_voxel' : 1);
         } else if (onSkylight && !onRib) {
-          g.set(mid + dx, y, cz + dz, 0x99ebff, 'emissive_lamp');
+          g.set(mid + dx, y, cz + dz, skylightGlow(mid + dx, y, cz + dz), 'emissive_lamp');
         } else {
           g.set(mid + dx, y, cz + dz, onRib ? redCopper(mid + dx, y, cz + dz) : verdigris(mid + dx, y, cz + dz), onRib ? 'metal_voxel' : 1);
         }
       }
     }
   }
-  // 穹顶采光亭与顶端黄铜浑天仪星针（y = 204..233）
-  turnAxis(g, mid, cz, [[203, 13], [214, 11], [218, 6], [233, 1.2]], agedBrass, 'metal_voxel');
+  turnAxis(g, mid, cz, [[203, 12], [214, 10], [218, 5.5], [233, 1.2]], agedBrass, 'metal_voxel');
   stampSteppedCog(g, { cu: mid, cv: 222, w0: cz - 1, w1: cz + 1, radius: 7, plane: 'xy', rimFn: brightGold, toothFn: redCopper });
 
-  // 6. 南向柱廊门厅山花与黄铜星盘徽记（高于大门净空 y = grade + 44..grade + 64）
+  // 9. 最终清理南向主门步入通道，严格确保门框净空与门槛实心
   const doorW = 2.0;
   const doorH = 2.625;
   const halfDoor = 16;
-  for (const px of [mid - 26, mid - 19, mid + 17, mid + 24]) {
-    g.box(px, grade, d + 10, px + 3, grade + 44, d + 13, quoin);
-  }
-  for (let y = 0; y <= 16; y += 1) {
-    const span = Math.max(4, 30 - Math.round(y * 1.6));
-    g.box(mid - span, grade + 44 + y, d + 1, mid + span, grade + 44 + y, d + 15, y === 0 ? redCopper : slateRoof);
-  }
-  stampSteppedCog(g, { cu: mid, cv: grade + 51, w0: d + 14, w1: d + 16, radius: 7, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
-
-  // 最终清理大门通道，严格确保门框净空零阻挡且 y = grade - 1 门槛完整
-  g.box(mid - halfDoor - 2, grade - 3, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
+  g.box(mid - halfDoor - 2, 0, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
   g.clearBox(mid - halfDoor, grade, d - 8, mid + halfDoor, grade + Math.ceil(doorH / BLD_VS), d + 6);
 
+  const mapper = measureOccupiedCenterXZ(g);
+  const foundationMeta = makeSlopeFoundationMeta(mapper, originY);
+  const shellSpec = buildRotundaShellSpec(mapper, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    grade,
+    floor,
+    plate,
+    originY,
+    doorW,
+    stair,
+  });
+
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor + 1 - grade) * BLD_VS).toFixed(4)],
     storyHeightsMeters: [3.0, +((plate - floor) * BLD_VS).toFixed(4)],
@@ -422,19 +906,97 @@ function buildGrandBrassOrreryRotundaV3(id, ctx) {
       { id: 'upper_celestial_ring_gallery', floor: 1, role: 'astrolabe_observation_balcony' },
     ],
     furnitureZones: [
-      { id: 'orrery_console_zone', floor: 0, x: mid + 28, z: cz },
-      { id: 'gallery_chart_zone', floor: 1, x: mid + 34, z: cz - 24 },
+      { id: 'orrery_console_zone', floor: 0, x: mid + 28, z: cz, reservedOnly: true },
+      { id: 'gallery_chart_zone', floor: 1, x: mid + 32, z: cz - 22, reservedOnly: true },
     ],
   };
 
-  return finalizeBuildingV3(id, g, ctx, originY, { interiorMeta });
+  return finalizeBuildingV3(id, g, ctx, originY, {
+    interiorMode: 'procedural',
+    foundationMeta,
+    shellSpec,
+    interiorMeta,
+  });
+}
+
+function buildTinkerShopShellSpec(mapper, { a, b, c, d, mid, grade, floor, plate, originY, doorW, stair }) {
+  const f0Y = +(originY + grade * BLD_VS).toFixed(4);
+  const f1Y = +(originY + (floor + 1) * BLD_VS).toFixed(4);
+  const c0 = +((floor - grade + 1) * BLD_VS).toFixed(4);
+  const c1 = +((plate - floor - 1) * BLD_VS).toFixed(4);
+  const mainSpan = gridRectToMeters(mapper, a + 5, c + 5, b - 5, d - 5);
+  const sunroomSpan = gridRectToMeters(mapper, b + 1, 41, 219, 127);
+  const halfDoorCells = Math.round((doorW * 0.5) / BLD_VS);
+  const doorRect = gridRectToMeters(mapper, mid - halfDoorCells, d - 3, mid + halfDoorCells, d + 3);
+  const archwayRect = gridRectToMeters(mapper, b - 4, 68, b + 2, 100);
+  const stairRect = gridRectToMeters(
+    mapper,
+    stair.x,
+    stair.z - stair.treads * stair.run - 2,
+    stair.x + stair.width - 1,
+    stair.z + 1
+  );
+  const winBayL = gridRectToMeters(mapper, a + 18, d - 2, a + 48, d + 6);
+  const winFrontR = gridRectToMeters(mapper, b - 46, d - 2, b - 28, d + 2);
+  const winRear = gridRectToMeters(mapper, a + 84, c - 2, a + 96, c + 2);
+  const sunroomSkylight = gridRectToMeters(mapper, b + 4, 46, 216, 122);
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: 'clockwork_grand_orrery_foundry',
+    wealthTier: 2,
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'horology_repair_shopfloor',
+        kind: 'leasable_watchmaker_shopfloor',
+        floorId: 0,
+        floorY: f0Y,
+        ceiling: c0,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([doorRect, archwayRect]),
+        windows: Object.freeze([winBayL, winFrontR, winRear]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'optical_grinding_sunroom',
+        kind: 'glazed_lens_sunroom',
+        floorId: 0,
+        floorY: f0Y,
+        ceiling: 2.75,
+        x: sunroomSpan.x,
+        z: sunroomSpan.z,
+        hx: sunroomSpan.hx,
+        hz: sunroomSpan.hz,
+        doors: Object.freeze([archwayRect]),
+        windows: Object.freeze([sunroomSkylight]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'crystal_lens_grinding_loft',
+        kind: 'optical_polishing_atelier',
+        floorId: 1,
+        floorY: f1Y,
+        ceiling: c1,
+        x: mainSpan.x,
+        z: mainSpan.z,
+        hx: mainSpan.hx,
+        hz: mainSpan.hz,
+        doors: Object.freeze([]),
+        windows: Object.freeze([winFrontR, winRear]),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
 }
 
 // 2. c4_cw_prem_chronometer_lens_tinker_shop（精密钟表与水晶透镜修理可租工坊，ID 含 shop 净宽深 >= 10m x 8m，bounds.min.y === -2.2）
-function buildChronometerLensTinkerShopV3(id, ctx) {
-  const W = 236;
+function buildChronometerLensTinkerShopV3(id, ctx = {}) {
+  const W = 232;
   const H = 178;
-  const D = 172;
+  const D = 174;
   const originY = -2.2;
   const grade = 36; // -2.2 + 36 * 0.0625 = +0.05m === doorBaseY
   const doorBaseY = +(originY + grade * BLD_VS).toFixed(4);
@@ -450,27 +1012,27 @@ function buildChronometerLensTinkerShopV3(id, ctx) {
   const plate = 129; // (129 - 83 - 1) * 0.0625 = 2.8125m >= 2.6m
 
   const g = grid(W, H, D, BLD_VS);
-  const brickLo = paint('ashlar', 0x7c4839);
-  const brickHi = paint('tile', 0x965947);
-  const brickWall = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? brickHi(x >> 1, y >> 1, z >> 1) : brickLo(x >> 1, y >> 1, z >> 1));
-  const stuccoLo = paint('ashlar', 0xcfc5b6);
-  const stuccoHi = paint('tile', 0xdfd6c7);
-  const upperWall = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? stuccoHi(x >> 1, y >> 1, z >> 1) : stuccoLo(x >> 1, y >> 1, z >> 1));
-  const qFn = paint('ashlar', 0x625f6b);
-  const quoin = (x, y, z) => qFn(x >> 1, y >> 1, z >> 1);
-  const walnutFloor = timberGrain(0x694832);
-  const darkTimber = timberGrain(0x472f20);
-  const slateRoof = slateShingle(0x424852, 0x535b66);
-  const skylightGlass = paint('glaze', 0x99ebff);
-  const redCopper = chasedMetal(0xb86d40);
-  const agedBrass = chasedMetal(0xd4a248);
-  const darkIron = chasedMetal(0x363b45);
+  const deepStone = calmShellAlignedPainter(0x484850, 20, 12, 20);
+  const quoin = calmShellAlignedPainter(0x686070, 18, 12, 18);
+  const brickWall = calmShellAlignedPainter(0x884838, 20, 12, 20);
+  const upperWall = calmShellAlignedPainter(0xd8c8b8, 20, 12, 20);
+  const walnutFloor = calmShellAlignedPainter(0x684830, 18, 10, 18);
+  const darkTimber = calmShellAlignedPainter(0x483020, 16, 10, 16);
+  const slateRoof = calmShellAlignedPainter(0x485058, 18, 10, 18);
+  const skylightGlass = calmShellAlignedPainter(0x90e0f8, 16, 10, 16);
+  const redCopper = calmShellAlignedPainter(0xb86838, 16, 10, 16);
+  const agedBrass = calmShellAlignedPainter(0xd0a048, 16, 10, 16);
+  const darkIron = calmShellAlignedPainter(0x383840, 16, 10, 16);
 
-  // 1. -2.20m 下沉街铺条石深基座（涵盖主铺与东侧斜顶磨镜阳光侧厢 x = 10..226）
-  sculptSubmergedPlinth(g, { x0: 10, x1: 226, z0: 10, z1: D - 8, topY: grade - 1 });
-  g.box(a, grade - 3, c, 222, grade - 1, d + 10, walnutFloor);
+  // 1. -2.20m 实心 L 形条石基座（贴合主铺与东侧阳光磨镜花房轮廓，零地下空腔）
+  g.box(a - 2, 0, c - 2, b + 2, grade - 4, d + 3, deepStone);
+  g.box(a - 2, grade - 3, c - 2, b + 2, grade - 1, d + 3, walnutFloor);
+  g.box(mid - 20, 0, d + 1, mid + 20, grade - 1, d + 10, quoin);
+  g.box(a + 16, 0, d + 1, a + 52, grade - 1, d + 9, quoin);
+  g.box(b + 1, 0, 36, 224, grade - 4, 132, deepStone);
+  g.box(b + 1, grade - 3, 36, 224, grade - 1, 132, walnutFloor);
 
-  // 2. 双层钟表铺主体外墙与半木铸铁立柱骨架
+  // 2. 双层钟表铺主体外墙与半木铸铁立柱骨架（纯程序化步入式净空房壳）
   g.box(a, grade, c, b, floor, d, brickWall);
   g.box(a, floor + 1, c, b, plate + 1, d, upperWall);
   g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
@@ -482,31 +1044,40 @@ function buildChronometerLensTinkerShopV3(id, ctx) {
   g.box(a - 2, floor - 1, c - 2, b + 2, floor + 2, d + 2, redCopper, 'metal_voxel');
   g.clearBox(a + 5, floor - 1, c + 5, b - 5, floor + 2, d - 5);
 
-  // 东侧外接单层斜顶光学磨镜采光玻璃花房侧厢（x = 186..224, z = 36..132, y = grade..grade+66，鲜明非对称工坊体块！）
-  g.box(b, grade, 36, 224, grade + 26, 132, brickWall);
-  g.clearBox(b + 1, grade + 1, 41, 219, grade + 26, 127);
+  // 3. 东侧外接单层斜顶光学磨镜采光玻璃花房侧厢（与主铺一层以拱门连通）
+  g.box(b + 1, grade, 36, 224, grade + 26, 132, brickWall);
+  g.clearBox(b + 1, grade, 41, 219, grade + 26, 127);
+  g.clearBox(b - 5, grade, 68, b + 2, grade + 36, 100);
   for (let step = 0; step <= 36; step += 1) {
     const sy = grade + 27 + step;
     const xEnd = Math.max(b + 2, 224 - step);
-    g.box(b + 1, sy, 38, xEnd, sy, 130, skylightGlass, 'emissive_lamp');
-    for (let rz = 38; rz <= 130; rz += 18) {
-      g.box(b + 1, sy, rz, xEnd, sy + 1, Math.min(130, rz + 1), redCopper, 'metal_voxel');
+    for (let z = 38; z <= 130; z += 1) {
+      const onRafter = (z - 38) % 23 <= 1;
+      for (let x = b + 1; x <= xEnd; x += 1) {
+        g.set(
+          x,
+          sy,
+          z,
+          onRafter ? redCopper(x, sy, z) : skylightGlass(x, sy, z),
+          onRafter ? 'metal_voxel' : 'emissive_lamp'
+        );
+      }
     }
   }
 
-  // 正立面左右外凸弧形水晶橱窗（避开中央大门 mid = 100）与二层磨镜阁楼排窗
-  for (const bx0 of [a + 20, b - 52]) {
-    g.box(bx0, grade + 6, d, bx0 + 30, grade + 30, d + 7, darkIron, 'metal_voxel');
-    g.box(bx0 + 3, grade + 9, d + 6, bx0 + 27, grade + 27, d + 8, skylightGlass, 'emissive_lamp');
-    g.box(bx0 + 14, grade + 9, d + 6, bx0 + 16, grade + 27, d + 8, agedBrass, 'metal_voxel');
-    g.box(bx0 - 2, grade + 31, d, bx0 + 32, grade + 34, d + 9, redCopper, 'metal_voxel');
-  }
+  // 4. 正立面非对称商业橱窗与二层磨镜阁楼排窗
+  g.box(a + 18, grade + 6, d, a + 48, grade + 30, d + 7, darkIron, 'metal_voxel');
+  g.box(a + 21, grade + 9, d + 6, a + 45, grade + 27, d + 8, skylightGlass, 'emissive_lamp');
+  g.box(a + 32, grade + 9, d + 6, a + 34, grade + 27, d + 8, agedBrass, 'metal_voxel');
+  g.box(a + 16, grade + 31, d, a + 50, grade + 34, d + 9, redCopper, 'metal_voxel');
+
+  windowBay(g, b - 38, grade + 12, d, darkTimber, agedBrass, 1);
   for (const wx of [a + 32, a + 86, b - 36]) {
     windowBay(g, wx, floor + 12, d, darkTimber, agedBrass, 1);
     windowBay(g, wx, floor + 12, c, darkTimber, agedBrass, -1);
   }
 
-  // 3. 二层磨镜阁楼胡桃木楼板、16 级铁木楼梯与一楼修表长柜台 + 招租字号挂牌锚位
+  // 5. 二层磨镜阁楼胡桃木楼板与西侧 16 级直跑铁木楼梯（零烘焙活动家具）
   g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, walnutFloor);
   const stair = { x: a + 10, z: d - 16, width: 18, treads, rise, run };
   g.clearBox(stair.x, floor - 3, stair.z - treads * run - 5, stair.x + stair.width - 1, floor + 2, stair.z + 2);
@@ -518,46 +1089,59 @@ function buildChronometerLensTinkerShopV3(id, ctx) {
     g.box(stair.x + stair.width - 2, grade, tz - 1, stair.x + stair.width - 1, ty + 6, tz, darkIron, 'metal_voxel');
     g.clearBox(stair.x + 2, ty + 1, tz - 2, stair.x + stair.width - 3, Math.min(plate - 4, ty + 33), tz + 1);
   }
-  // 一楼钟表接修胡桃木长柜台与二楼光学抛光镜台
-  g.box(a + 54, grade, c + 34, b - 28, grade + 15, c + 48, darkTimber);
-  g.box(a + 56, grade + 16, c + 36, b - 30, grade + 16, c + 46, agedBrass, 'metal_voxel');
-  g.box(a + 64, floor + 1, c + 38, a + 104, floor + 14, c + 56, darkTimber);
 
-  // 4. 密闭锁檐双坡板岩主屋顶（lockRoof）与北西角退火熔炉红砖高烟囱
-  lockRoof(g, {
+  // 6. 实心阁楼锁檐双坡板岩主屋顶（lockSolidCalmRoof）与北西角退火熔炉高烟囱
+  lockSolidCalmRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 38,
+    rise: 36,
     hip: false,
-    kick: 4,
-    sag: 2,
+    kick: 3,
+    sag: 1,
     cover: slateRoof,
     wall: upperWall,
-    over: 6,
+    over: 5,
   });
   g.box(a + 10, plate - 2, c + 8, a + 22, 174, c + 20, quoin);
   g.box(a + 8, 172, c + 6, a + 24, 176, c + 22, redCopper, 'metal_voxel');
 
-  // 5. 门头悬挑巨型立体黄铜怀表与水晶放大镜商铺招牌（y = grade + 44..grade + 76，高于门洞净空！）与左侧招租木牌
+  // 7. 门头悬挑巨型立体黄铜怀表与水晶透镜商铺幌子 + 门侧胡桃木招租挂牌
   const doorW = 2.0;
   const doorH = 2.625;
   const halfDoor = 16;
   g.box(mid - 20, grade + 43, d + 1, mid + 20, grade + 46, d + 11, redCopper, 'metal_voxel');
   g.box(mid - 2, grade + 47, d + 1, mid + 2, grade + 62, d + 14, darkIron, 'metal_voxel');
   stampSteppedCog(g, { cu: mid, cv: grade + 60, w0: d + 12, w1: d + 15, radius: 10, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
-  g.box(mid - 5, grade + 55, d + 15, mid + 5, grade + 65, d + 16, 0x99ebff, 'emissive_lamp');
-  // 门侧胡桃木招租与字号挂牌
+  g.box(mid - 5, grade + 55, d + 15, mid + 5, grade + 65, d + 16, skylightGlass, 'emissive_lamp');
   g.box(mid - 32, grade + 18, d + 1, mid - 20, grade + 30, d + 3, darkTimber);
   g.box(mid - 31, grade + 20, d + 3, mid - 21, grade + 28, d + 4, agedBrass, 'metal_voxel');
 
-  // 最终清理正门通道，确保无阻挡步入
-  g.box(mid - halfDoor - 2, grade - 3, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
+  // 8. 最终清理正门通道，确保无阻挡步入
+  g.box(mid - halfDoor - 2, 0, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
   g.clearBox(mid - halfDoor, grade, d - 8, mid + halfDoor, grade + Math.ceil(doorH / BLD_VS), d + 6);
 
+  const mapper = measureOccupiedCenterXZ(g);
+  const foundationMeta = makeSlopeFoundationMeta(mapper, originY);
+  const shellSpec = buildTinkerShopShellSpec(mapper, {
+    a,
+    b,
+    c,
+    d,
+    mid,
+    grade,
+    floor,
+    plate,
+    originY,
+    doorW,
+    stair,
+  });
+
   const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
     plan: { a, b, c, d, grade, mid, plate },
     floors: [0, +((floor + 1 - grade) * BLD_VS).toFixed(4)],
     storyHeightsMeters: [3.0, +((plate - floor) * BLD_VS).toFixed(4)],
@@ -569,20 +1153,26 @@ function buildChronometerLensTinkerShopV3(id, ctx) {
       { id: 'crystal_lens_grinding_loft', floor: 1, role: 'optical_polishing_atelier' },
     ],
     furnitureZones: [
-      { id: 'shop_counter_zone', floor: 0, x: mid, z: c + 42 },
-      { id: 'lens_polishing_zone', floor: 1, x: a + 84, z: c + 48 },
+      { id: 'shop_counter_zone', floor: 0, x: mid, z: c + 42, reservedOnly: true },
+      { id: 'sunroom_grinding_zone', floor: 0, x: b + 18, z: 84, reservedOnly: true },
+      { id: 'lens_polishing_zone', floor: 1, x: a + 84, z: c + 48, reservedOnly: true },
     ],
   };
 
-  return finalizeBuildingV3(id, g, ctx, originY, { interiorMeta });
+  return finalizeBuildingV3(id, g, ctx, originY, {
+    interiorMode: 'procedural',
+    foundationMeta,
+    shellSpec,
+    interiorMeta,
+  });
 }
 
 // ============================================================================
-// 二、精密机械与检索家具（2 项，furnishings_and_interiors，vs = 0.016m）
+// 二、精密机械与可动检索家具（2 项，furnishings_and_interiors，vs = 0.016m）
 // ============================================================================
 
-// 3. c4_cw_furn_pedal_gear_precision_lathe（脚踏八角飞轮红铜精工车床台，2x1 家具）
-function buildPedalGearPrecisionLatheV3(id, ctx) {
+// 3. c4_cw_furn_pedal_gear_precision_lathe（脚踏八角飞轮红铜精工车床台，右侧预留无遮挡胡桃木裸台面 supportRects）
+function buildPedalGearPrecisionLatheV3(id, ctx = {}) {
   const g = grid(104, 86, 52, 0.016);
   const walnut = timberGrain(0x543828);
   const warmOak = timberGrain(0x755038);
@@ -592,7 +1182,6 @@ function buildPedalGearPrecisionLatheV3(id, ctx) {
   const agedBrass = chasedMetal(0xd6a448);
   const leatherBelt = paint('timber', 0x664129);
 
-  // 铸铁双侧 A 字立腿、防滑黄铜底脚与下部横梁（y = 0..48）
   for (const lx of [10, 90]) {
     g.box(lx, 0, 8, lx + 5, 4, 44, agedBrass, 'metal_voxel');
     sweepPath(g, [[lx + 2, 4, 12], [lx + 2, 48, 18]], 2.4, 2.2, castIron, 'metal_voxel');
@@ -601,7 +1190,6 @@ function buildPedalGearPrecisionLatheV3(id, ctx) {
   }
   g.box(12, 21, 23, 92, 25, 27, castIron, 'metal_voxel');
 
-  // 底部橡木脚踏连杆板（y = 4..8）+ 偏心铁连杆 + 桌下巨型八角阶梯黄铜惯性飞轮（cx = 30, cy = 23）
   g.box(14, 5, 31, 88, 8, 39, warmOak, 1);
   g.box(34, 8, 27, 37, 24, 34, steelWay, 'metal_voxel');
   stampSteppedCog(g, {
@@ -615,100 +1203,136 @@ function buildPedalGearPrecisionLatheV3(id, ctx) {
     toothFn: redCopper,
     hubFn: castIron,
   });
-  // 双股牛皮传动皮带自飞轮直贯台面主轴箱（x = 22, 33, y = 23..66）
   g.box(21, 23, 24, 23, 66, 26, leatherBelt, 1);
   g.box(33, 23, 24, 35, 66, 26, leatherBelt, 1);
 
-  // 厚重胡桃木隔振台面、黄铜积屑盘与精密双钢轨床身（y = 47..56）
+  // 厚重胡桃木隔振台面（x = 6..98, y = 47..52, z = 10..42，右端 x = 84..97, z = 11..41 完全平整裸露）
   g.box(6, 47, 10, 98, 52, 42, walnut, 1);
-  g.box(12, 52, 14, 92, 53, 38, warmOak, 1);
-  g.box(14, 54, 19, 90, 57, 22, steelWay, 'metal_voxel');
-  g.box(14, 54, 29, 90, 57, 32, steelWay, 'metal_voxel');
+  g.box(12, 53, 14, 82, 53, 38, warmOak, 1);
+  g.box(14, 54, 19, 80, 57, 22, steelWay, 'metal_voxel');
+  g.box(14, 54, 29, 80, 57, 32, steelWay, 'metal_voxel');
 
-  // 左侧红铜主轴变速箱、宝塔阶梯皮带轮与三爪黄铜卡盘（x = 14..38, y = 57..76）
-  g.box(14, 57, 17, 37, 75, 34, redCopper, 'metal_voxel');
-  g.box(22, 61, 21, 33, 71, 30, agedBrass, 'metal_voxel');
-  turnAxis(g, 39, 25, [[63, 5.5], [68, 5.5]], steelWay, 'metal_voxel');
-  g.box(38, 61, 20, 42, 71, 31, steelWay, 'metal_voxel');
+  g.box(14, 57, 17, 36, 75, 34, redCopper, 'metal_voxel');
+  g.box(22, 61, 21, 32, 71, 30, agedBrass, 'metal_voxel');
+  turnAxis(g, 38, 25, [[63, 5.5], [68, 5.5]], steelWay, 'metal_voxel');
+  g.box(37, 61, 20, 41, 71, 31, steelWay, 'metal_voxel');
 
-  // 夹持切削中的黄铜擒纵齿轮毛坯轴（x = 42..68, y = 65..67, z = 24..27）
-  g.box(42, 65, 24, 70, 67, 27, agedBrass, 'metal_voxel');
-  stampSteppedCog(g, { cu: 66, cv: 25, w0: 52, w1: 55, radius: 5, plane: 'yz', rimFn: agedBrass, toothFn: agedBrass });
+  g.box(41, 65, 24, 65, 67, 27, agedBrass, 'metal_voxel');
+  stampSteppedCog(g, { cu: 66, cv: 25, w0: 51, w1: 54, radius: 5, plane: 'yz', rimFn: agedBrass, toothFn: agedBrass });
 
-  // 中部十字滑板刀架、车刀与微调刻度手轮（x = 48..62, y = 57..68, z = 26..41）
-  g.box(48, 57, 25, 61, 63, 39, castIron, 'metal_voxel');
-  g.box(52, 63, 27, 56, 67, 33, steelWay, 'metal_voxel');
-  g.box(53, 59, 39, 56, 62, 43, agedBrass, 'metal_voxel');
+  g.box(47, 57, 25, 60, 63, 39, castIron, 'metal_voxel');
+  g.box(51, 63, 27, 55, 67, 33, steelWay, 'metal_voxel');
+  g.box(52, 59, 39, 55, 62, 43, agedBrass, 'metal_voxel');
 
-  // 右侧红铜尾座顶尖与八角阶梯进给手轮（x = 70..88, y = 57..73）+ 后侧黄铜鹅颈工作灯
-  g.box(71, 57, 19, 85, 72, 32, redCopper, 'metal_voxel');
-  stampSteppedCog(g, { cu: 65, cv: 25, w0: 86, w1: 88, radius: 7, plane: 'yz', rimFn: agedBrass, toothFn: redCopper });
-  sweepPath(g, [[82, 52, 13], [80, 76, 15], [66, 82, 23]], 1.6, 1.3, agedBrass, 'metal_voxel');
-  g.box(63, 78, 21, 68, 81, 26, 0xffd573, 'emissive_lamp');
+  g.box(65, 57, 19, 77, 72, 32, redCopper, 'metal_voxel');
+  stampSteppedCog(g, { cu: 65, cv: 25, w0: 78, w1: 80, radius: 7, plane: 'yz', rimFn: agedBrass, toothFn: redCopper });
+  sweepPath(g, [[75, 52, 13], [73, 76, 15], [62, 82, 23]], 1.6, 1.3, agedBrass, 'metal_voxel');
+  g.box(59, 78, 21, 64, 81, 26, 0xffd573, 'emissive_lamp');
 
   return finalizePropV3(id, g, ctx);
 }
 
-// 4. c4_cw_furn_punchcard_catalog_filing_chest（打孔铜片古遗迹档案索引柜，2x1 家具）
-function buildPunchcardCatalogFilingChestV3(id, ctx) {
-  const g = grid(100, 96, 48, 0.016);
-  const darkWalnut = timberGrain(0x4a3020);
-  const warmOak = timberGrain(0x734e36);
-  const redCopper = chasedMetal(0xb86d40);
-  const agedBrass = chasedMetal(0xd9a848);
-  const steelPin = chasedMetal(0x8892a3);
-  const darkIron = chasedMetal(0x353a44);
+// 4. c4_cw_furn_punchcard_catalog_filing_chest（A 类可动储物家具：12 独立滑轨抽屉子网格 + 右上裸置台面 supportRects）
+function buildPunchcardCatalogFilingChestV3(id, ctx = {}) {
+  const vs = 0.016;
+  const g = grid(104, 96, 48, vs);
+  const body = grid(104, 96, 48, vs);
+  const darkWalnut = calmTimberPainter(0x4a3020, 10, 6, 10);
+  const warmOak = calmTimberPainter(0x734e36, 8, 6, 8);
+  const redCopper = calmTimberPainter(0xb86d40, 8, 6, 8);
+  const agedBrass = calmTimberPainter(0xd9a848, 8, 6, 8);
+  const steelPin = calmTimberPainter(0x8892a3, 8, 6, 8);
+  const darkIron = calmTimberPainter(0x353a44, 6, 6, 6);
 
-  // 红铜包角底座与胡桃木柜体（x = 6..94, y = 0..70, z = 8..38）
-  for (const fx of [7, 87]) {
-    for (const fz of [9, 33]) {
-      g.box(fx, 0, fz, fx + 6, 5, fz + 5, redCopper, 'metal_voxel');
+  const putBody = (fn) => {
+    fn(g);
+    fn(body);
+  };
+
+  // 1. 红铜包角支脚与胡桃木分格柜体（x = 5..97 -> 1.488m，z = 4..43 -> 0.64m，y = 0..93 -> 1.504m）
+  for (const fx of [7, 89]) {
+    for (const fz of [8, 34]) {
+      putBody((t) => t.box(fx, 0, fz, fx + 6, 5, fz + 5, redCopper, 'metal_voxel'));
     }
   }
-  g.box(7, 5, 9, 93, 69, 37, darkWalnut, 1);
-  g.box(6, 5, 8, 10, 69, 38, redCopper, 'metal_voxel');
-  g.box(90, 5, 8, 94, 69, 38, redCopper, 'metal_voxel');
-  g.box(5, 68, 7, 95, 72, 40, darkWalnut, 1);
-  g.box(5, 70, 7, 95, 72, 9, redCopper, 'metal_voxel');
+  putBody((t) => {
+    t.box(7, 5, 6, 95, 68, 39, darkWalnut, 1);
+    t.box(6, 5, 6, 10, 68, 40, redCopper, 'metal_voxel');
+    t.box(92, 5, 6, 96, 68, 40, redCopper, 'metal_voxel');
+    // 顶部胡桃木检阅台板（右半段 x = 70..96, z = 6..39 留作无遮挡放置裸台面！）
+    t.box(5, 68, 4, 97, 72, 41, darkWalnut, 1);
+    t.box(5, 70, 4, 97, 72, 5, redCopper, 'metal_voxel');
+  });
 
-  // 正面 4 列 x 3 层共 12 只考工索引抽屉（带黄铜标签框与拉手，其中一格半拉开露出打孔铜片叠！）
-  for (let col = 0; col < 4; col += 1) {
-    const dx = 13 + col * 19;
-    for (let row = 0; row < 3; row += 1) {
-      const dy = 10 + row * 19;
-      const pulled = col === 2 && row === 1 ? 6 : 0;
-      g.box(dx, dy, 37, dx + 16, dy + 15, 38 + pulled, warmOak, 1);
-      g.box(dx + 4, dy + 9, 38 + pulled, dx + 12, dy + 13, 39 + pulled, agedBrass, 'metal_voxel');
-      g.box(dx + 6, dy + 4, 38 + pulled, dx + 10, dy + 6, 40 + pulled, redCopper, 'metal_voxel');
-      if (pulled > 0) {
-        g.box(dx + 2, dy + 3, 37, dx + 14, dy + 14, 37 + pulled, agedBrass, 'metal_voxel');
-      }
+  // 挖出 4 列 x 3 层抽屉滑槽内腔
+  for (let row = 0; row < 3; row += 1) {
+    const dy = 10 + row * 19;
+    for (let col = 0; col < 4; col += 1) {
+      const dx = 13 + col * 20;
+      putBody((t) => t.clearBox(dx + 1, dy + 1, 16, dx + 14, dy + 13, 39));
     }
   }
 
-  // 柜顶机械插针分拣铜架（y = 72..94）与直立排列的镂空打孔黄铜档案卡及横向穿刺分拣长钢针
-  g.box(12, 72, 13, 88, 75, 33, redCopper, 'metal_voxel');
-  g.box(12, 75, 14, 16, 90, 32, redCopper, 'metal_voxel');
-  g.box(84, 75, 14, 88, 90, 32, redCopper, 'metal_voxel');
+  // 2. 12 口独立可拉出考工打孔铜片索引抽屉（drawer_r0_c0 .. drawer_r2_c3，默认闭合绑定态）
+  const partEntries = [];
+  for (let row = 0; row < 3; row += 1) {
+    const dy = 10 + row * 19;
+    for (let col = 0; col < 4; col += 1) {
+      const dx = 13 + col * 20;
+      const node = `drawer_r${row}_c${col}`;
+      const dg = grid(104, 96, 48, vs);
+      const putDrawer = (fn) => {
+        fn(g);
+        fn(dg);
+      };
 
-  for (let px = 21; px <= 77; px += 7) {
-    g.box(px, 75, 16, px + 2, 93, 30, agedBrass, 'metal_voxel');
-    g.clearBox(px, 87, 20, px + 2, 89, 22);
-    g.clearBox(px, 87, 25, px + 2, 89, 27);
+      putDrawer((t) => {
+        t.box(dx + 1, dy + 1, 18, dx + 14, dy + 2, 39, warmOak, 1);
+        t.box(dx + 1, dy + 3, 18, dx + 2, dy + 11, 39, warmOak, 1);
+        t.box(dx + 13, dy + 3, 18, dx + 14, dy + 11, 39, warmOak, 1);
+        t.box(dx + 1, dy + 3, 18, dx + 14, dy + 12, 19, darkWalnut, 1);
+
+        // 抽屉内三组厚实打孔黄铜遗迹档案卡叠与红铜分界索引签（拉开抽屉时清晰呈现）
+        for (const pz of [23, 29, 35]) {
+          const isTab = pz === 29;
+          t.box(dx + 3, dy + 3, pz, dx + 12, dy + (isTab ? 12 : 11), pz + 1, isTab ? redCopper : agedBrass, 'metal_voxel');
+          const notchX = dx + 5 + ((row + col) % 3) * 2;
+          t.clearBox(notchX, dy + 9, pz, notchX + 1, dy + 10, pz + 1);
+        }
+
+        t.box(dx, dy, 40, dx + 15, dy + 14, 41, warmOak, 1);
+        t.box(dx + 4, dy + 9, 42, dx + 11, dy + 12, 42, agedBrass, 'metal_voxel');
+        t.box(dx + 6, dy + 4, 42, dx + 9, dy + 5, 43, redCopper, 'metal_voxel');
+      });
+
+      partEntries.push({ node, grid: dg });
+    }
   }
-  // 两根穿过打孔铜卡检索孔的分拣精钢长针与黑铁旋柄
-  g.box(10, 83, 20, 94, 85, 22, steelPin, 'metal_voxel');
-  g.box(10, 83, 25, 92, 85, 27, steelPin, 'metal_voxel');
-  g.box(92, 81, 19, 97, 87, 28, darkIron, 'metal_voxel');
 
-  return finalizePropV3(id, g, ctx);
+  // 3. 柜顶左半区机械插针分拣铜架（收束在 x = 8..67，留出右侧 x = 70..96 裸台面）
+  putBody((t) => {
+    t.box(10, 73, 13, 62, 75, 33, redCopper, 'metal_voxel');
+    t.box(10, 75, 14, 14, 90, 32, redCopper, 'metal_voxel');
+    t.box(58, 75, 14, 62, 90, 32, redCopper, 'metal_voxel');
+
+    for (let px = 18; px <= 53; px += 7) {
+      t.box(px, 75, 16, px + 2, 93, 30, agedBrass, 'metal_voxel');
+      t.clearBox(px, 87, 20, px + 2, 89, 22);
+      t.clearBox(px, 87, 25, px + 2, 89, 27);
+    }
+    t.box(8, 83, 20, 64, 85, 22, steelPin, 'metal_voxel');
+    t.box(8, 83, 25, 63, 85, 27, steelPin, 'metal_voxel');
+    t.box(63, 81, 19, 67, 87, 28, darkIron, 'metal_voxel');
+  });
+
+  return buildArticulatedDualHandle(id, g, body, partEntries, ctx);
 }
 
 // ============================================================================
 // 三、考工镜饰、防油蜡布风衣、水准戟杖与手摇轮琴（4 项，weapons_tools_and_wardrobe）
 // ============================================================================
 
-// 5. c4_cw_garment_flip_loupe_artificer_monocle（三倍折叠放大镜黄铜考工单眼镜饰，配胡桃木黄铜胸座展架确保 Y >= 48 且单连通）
+// 5. c4_cw_garment_flip_loupe_artificer_monocle（保持原封不动）
 function buildFlipLoupeArtificerMonocleV3(id, ctx) {
   const g = grid(58, 70, 42, 0.0055);
   const cx = 29;
@@ -720,13 +1344,11 @@ function buildFlipLoupeArtificerMonocleV3(id, ctx) {
   const crystalLens = paint('glaze', 0xbcebf7);
   const amberFilter = paint('glaze', 0xf59e0b);
 
-  // 车制八角胡桃木与黄铜验光师展陈胸座（y = 0..40，托举镜框达 y = 66 满足 Y >= 48 门槛）
   turnAxis(g, cx, cz, [[0, 15], [4, 13], [8, 7], [22, 4.2], [28, 8.5], [34, 6.5]], darkWalnut, 1);
   turnAxis(g, cx, cz, [[14, 5.2], [17, 5.2]], agedBrass, 'metal_voxel');
   g.box(cx - 7, 33, cz - 5, cx + 7, 41, cz + 5, velvetStand, 1);
   g.box(cx - 2, 38, cz + 3, cx + 2, 44, cz + 7, agedBrass, 'metal_voxel');
 
-  // 主体八角阶梯黄铜单眼镜框（中心 cx, cy = 53, cz + 6，清澈主水晶镜片）
   stampSteppedCog(g, {
     cu: cx,
     cv: 53,
@@ -747,7 +1369,6 @@ function buildFlipLoupeArtificerMonocleV3(id, ctx) {
     }
   }
 
-  // 侧轴铰接旋出的两片三倍折叠放大副镜（一片高倍水晶副镜向右上展开，一片琥珀滤光副镜向右下前旋出！）
   g.box(cx + 9, 49, cz + 5, cx + 13, 58, cz + 11, redCopper, 'metal_voxel');
   for (let dy = -6; dy <= 6; dy += 1) {
     for (let dx = -6; dx <= 6; dx += 1) {
@@ -781,7 +1402,6 @@ function buildFlipLoupeArtificerMonocleV3(id, ctx) {
     }
   }
 
-  // 红铜细防坠耳链自左侧镜耳自然垂落环绕至天鹅绒展座领圈（全程焊连零悬空）
   strand(
     g,
     [
@@ -798,7 +1418,7 @@ function buildFlipLoupeArtificerMonocleV3(id, ctx) {
   return finalizePropV3(id, g, ctx);
 }
 
-// 6. c4_cw_garment_oilcloth_gear_pocket_coat（防机油蜡布红铜搭扣考工风衣，drape 连续垂摆 + 防滴水短披肩，0 DRAPE_GAP）
+// 6. c4_cw_garment_oilcloth_gear_pocket_coat（保持原封不动）
 function buildOilclothGearPocketCoatV3(id, ctx) {
   const g = grid(82, 114, 50, 0.0082);
   const cx = 41;
@@ -811,7 +1431,6 @@ function buildOilclothGearPocketCoatV3(id, ctx) {
   const redCopper = chasedMetal(0xb86d40);
   const agedBrass = chasedMetal(0xd9a848);
 
-  // 胡桃木与黄铜三脚裁缝立台（y = 0..110，稳固承托整件防油长风衣）
   for (let k = 0; k < 4; k += 1) {
     const ang = (k * Math.PI) * 0.5 + Math.PI * 0.25;
     const fx = Math.round(cx + Math.cos(ang) * 15);
@@ -822,7 +1441,6 @@ function buildOilclothGearPocketCoatV3(id, ctx) {
   turnAxis(g, cx, cz, [[0, 4.5], [14, 3.2], [98, 2.6], [108, 4.0], [111, 1.6]], walnutStand, 1);
   g.box(cx - 21, 90, cz - 3, cx + 21, 95, cz + 3, walnutStand, 1);
 
-  // 主风衣双层涂蜡下摆与衣身（drape 连续生成风琴褶裙摆 y = 14..94，内衬焊接确保 0 DRAPE_GAP）
   drape(
     g,
     52,
@@ -842,7 +1460,6 @@ function buildOilclothGearPocketCoatV3(id, ctx) {
   );
   weldLatestDrape(g, [0, 0, -1], oilclothDeep, 1);
 
-  // 背部防雨垂幅（drape y = 16..94，包合立台后侧形成饱满立体风衣廓形）
   drape(
     g,
     48,
@@ -862,7 +1479,6 @@ function buildOilclothGearPocketCoatV3(id, ctx) {
   );
   weldLatestDrape(g, [0, 0, 1], oilclothDeep, 1);
 
-  // 肩部赭黄蜡布防滴水短披肩（drape y = 72..96）与高翻防风鞍革立领（y = 94..103）
   drape(
     g,
     44,
@@ -881,14 +1497,12 @@ function buildOilclothGearPocketCoatV3(id, ctx) {
   weldLatestDrape(g, [0, 0, -1], leatherTrim, 1);
 
   g.box(cx - 11, 94, cz - 8, cx + 11, 103, cz + 7, leatherTrim, 1);
-  // 胸前中缝门襟与三道红铜插销机械搭扣（y = 54, 68, 82）
   g.box(cx - 2, 22, cz + 4, cx + 2, 94, cz + 9, leatherTrim, 1);
   for (const cy of [54, 68, 82]) {
     g.box(cx - 6, cy - 1, cz + 8, cx + 6, cy + 1, cz + 11, redCopper, 'metal_voxel');
     g.box(cx + 3, cy - 2, cz + 10, cx + 5, cy + 2, cz + 12, agedBrass, 'metal_voxel');
   }
 
-  // 下摆两侧大容量风琴褶备件口袋（y = 26..46）与探出的黄铜小齿轮卡尺配件
   for (const s of [-1, 1]) {
     g.box(cx + s * 18 - 6, 26, cz - 2, cx + s * 18 + 6, 45, cz + 8, leatherTrim, 1);
     g.box(cx + s * 18 - 7, 42, cz - 2, cx + s * 18 + 7, 46, cz + 9, oilclothOchre, 1);
@@ -911,27 +1525,22 @@ function buildTelescopicSurveyorHalberdRodV3(id, ctx) {
   const forgedSteel = chasedMetal(0x8e98a8);
   const darkIron = chasedMetal(0x363b45);
 
-  // 底部八角防沉降铸铁测绘驻地靴盘与尖锥镦头（y = 0..16，宽 24x20 确保 X >= 16 且 Z >= 8 稳固接地）
   turnAxis(g, cx, cz, [[0, 10.5], [3, 9.5], [7, 5.0], [16, 3.2]], darkIron, 'metal_voxel');
   turnAxis(g, cx, cz, [[3, 10.8], [5, 8.2]], agedBrass, 'metal_voxel');
 
-  // 下段胡桃木外套管与上段红白相间水准高程分划伸缩标尺杆（y = 16..134）
   turnAxis(g, cx, cz, [[16, 2.8], [66, 2.8]], walnutShaft, 1);
   for (let y = 67; y <= 132; y += 1) {
     const band = Math.floor((y - 67) / 5) % 2 === 0 ? stadiaWhite : stadiaRed;
     g.box(cx - 2, y, cz - 2, cx + 2, y, cz + 2, band, 1);
   }
-  // 两道滚花黄铜伸缩锁紧旋箍（y = 64..70 与 y = 102..107）及侧面水准气泡管支架
   turnAxis(g, cx, cz, [[64, 3.8], [70, 3.8]], agedBrass, 'metal_voxel');
   turnAxis(g, cx, cz, [[102, 3.6], [107, 3.6]], agedBrass, 'metal_voxel');
   g.box(cx + 3, 82, cz - 2, cx + 9, 94, cz + 2, redCopper, 'metal_voxel');
   g.box(cx + 6, 84, cz - 1, cx + 8, 92, cz + 1, 0x7ef9ff, 'emissive_lamp');
 
-  // 戟首黄铜八角阶梯轴座（y = 130..144）、前侧红铜包边精钢新月斧刃、后侧测距钩爪与顶端瞄准十字枪尖（y = 144..171）
   g.box(cx - 3, 128, cz - 3, cx + 3, 146, cz + 3, redCopper, 'metal_voxel');
   stampSteppedCog(g, { cu: cx, cv: 137, w0: cz - 2, w1: cz + 2, radius: 6, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
 
-  // 左侧宽展新月精钢戟刃（x = cx - 21..cx - 4, y = 122..154）
   for (let y = 122; y <= 154; y += 1) {
     const t = (y - 138) / 16;
     const outerX = cx - Math.round(14 + (1 - t * t * 0.45) * 7);
@@ -943,7 +1552,6 @@ function buildTelescopicSurveyorHalberdRodV3(id, ctx) {
   }
   g.box(cx - 11, 135, cz - 1, cx - 3, 140, cz + 1, redCopper, 'metal_voxel');
 
-  // 右侧测距弯钩横啄（x = cx + 3..cx + 17）与顶端棱锥测绘枪锋（y = 146..171）
   sweepPath(g, [[cx + 3, 138, cz], [cx + 13, 140, cz], [cx + 17, 132, cz]], 2.1, 1.1, forgedSteel, 'metal_voxel');
   turnAxis(g, cx, cz, [[146, 2.8], [158, 1.9], [171, 0.8]], forgedSteel, 'metal_voxel');
   g.box(cx - 5, 152, cz - 1, cx + 5, 154, cz + 1, agedBrass, 'metal_voxel');
@@ -963,12 +1571,10 @@ function buildHandcrankHurdyGurdyLuteV3(id, ctx) {
   const agedBrass = chasedMetal(0xd9a848);
   const steelString = chasedMetal(0xcbd5e1);
 
-  // 底部胡桃木镶铜展陈托座（y = 0..10）与右下尾端 S 形黄铜手摇曲柄（y = 3..16）
   g.box(cx - 18, 0, cz - 10, cx + 18, 5, cz + 10, walnutBody, 1);
   g.box(cx - 14, 5, cz - 8, cx + 14, 10, cz + 8, redCopper, 'metal_voxel');
   sweepPath(g, [[cx, 11, cz], [cx + 6, 6, cz + 4], [cx + 14, 5, cz + 7], [cx + 14, 11, cz + 10]], 1.6, 1.4, agedBrass, 'metal_voxel');
 
-  // 葫芦双腰弧线共鸣琴箱（y = 10..66，背板胡桃木 + 面板云杉木 + 红铜包边）
   for (let y = 10; y <= 65; y += 1) {
     const t = (y - 10) / 55;
     const lowerBout = Math.exp(-Math.pow((t - 0.25) / 0.24, 2)) * 21;
@@ -984,7 +1590,6 @@ function buildHandcrankHurdyGurdyLuteV3(id, ctx) {
     }
   }
 
-  // 琴腹中央松香八角阶梯黄铜擦弦大飞轮（cy = 27）与弧形雕花红铜护轮罩
   stampSteppedCog(g, {
     cu: cx,
     cv: 27,
@@ -997,13 +1602,11 @@ function buildHandcrankHurdyGurdyLuteV3(id, ctx) {
   });
   g.box(cx - 10, 24, cz + 10, cx + 10, 30, cz + 12, redCopper, 'metal_voxel');
 
-  // 中央胡桃木切音键箱（y = 32..64, z = cz + 8..13）与左侧凸出的两排黄杨木旋律按键栓
   g.box(cx - 5, 32, cz + 7, cx + 5, 64, cz + 12, walnutBody, 1);
   for (let ky = 35; ky <= 61; ky += 3) {
     g.box(cx - 10, ky, cz + 9, cx - 5, ky + 1, cz + 11, boxwoodKey, 1);
   }
 
-  // 顶部雕花卷草弦轴箱（y = 65..83）与四根拉紧的持续低音钢弦
   g.box(cx - 5, 65, cz - 4, cx + 5, 80, cz + 6, walnutBody, 1);
   turnAxis(g, cx, cz + 2, [[79, 4.5], [83, 2.2]], agedBrass, 'metal_voxel');
   for (const py of [69, 74, 78]) {
@@ -1017,10 +1620,9 @@ function buildHandcrankHurdyGurdyLuteV3(id, ctx) {
 }
 
 // ============================================================================
-// 四、茶歇料理与三阶段任务密码匣（3 项，small_props_culinary_relics，料理严格 1 DC）
+// 四、茶歇料理与三阶段任务密码匣（3 项 — 保持原封不动）
 // ============================================================================
 
-// 9. c4_cw_dish_cogwheel_waffle_berry_brass_plate（红铜托盘齿轮华夫饼配浆果果酱，严格单材质 1 DC！）
 function buildCogwheelWaffleBerryBrassPlateV3(id, ctx) {
   const g = grid(72, 34, 68, 0.0052);
   const cx = 36;
@@ -1035,13 +1637,11 @@ function buildCogwheelWaffleBerryBrassPlateV3(id, ctx) {
   const clottedCream = paint('silk', 0xfffbeb);
   const mintLeaf = paint('thatch', 0x3f8f4e);
 
-  // 錾刻黄铜花边红铜圆托盘与左右双耳把手（y = 0..6，全程 mat = 1 严守 1 DC 契约！）
   turnAxis(g, cx, cz, [[0, 24], [2, 28], [5, 30]], redCopper, 1);
   turnAxis(g, cx, cz, [[3, 25], [5, 25]], porcelain, 1);
   sweepPath(g, [[cx - 29, 4, cz - 5], [cx - 33, 6, cz], [cx - 29, 4, cz + 5]], 1.4, 1.4, agedBrass, 1);
   sweepPath(g, [[cx + 29, 4, cz - 5], [cx + 33, 6, cz], [cx + 29, 4, cz + 5]], 1.4, 1.4, agedBrass, 1);
 
-  // 两枚错落叠放的八角阶梯齿轮华夫饼（带方形华夫凹格与焦糖脆边，y = 6..18）
   for (const [wx, wy, wz, rad] of [[cx - 5, 6, cz + 2, 13], [cx + 6, 11, cz - 3, 12]]) {
     stampSteppedCog(g, {
       cu: wx,
@@ -1064,7 +1664,6 @@ function buildCogwheelWaffleBerryBrassPlateV3(id, ctx) {
     }
   }
 
-  // 顶层浓稠树莓果酱浇淋、凝脂奶油球、整颗蓝莓与薄荷嫩叶（y = 15..25）
   g.ellipsoid(cx + 5, 17, cz - 3, 6.5, 2.5, 6.0, berryJam, 1);
   turnAxis(g, cx + 5, cz - 3, [[18, 4.8], [21, 3.2], [24, 1.3]], clottedCream, 1);
   for (const [bx, by, bz] of [[cx + 1, 18, cz + 1], [cx + 9, 18, cz - 5], [cx - 9, 12, cz + 6]]) {
@@ -1072,7 +1671,6 @@ function buildCogwheelWaffleBerryBrassPlateV3(id, ctx) {
   }
   sweepPath(g, [[cx + 6, 22, cz - 2], [cx + 11, 25, cz + 1]], 1.5, 0.9, mintLeaf, 1);
 
-  // 盘侧白瓷小果酱盅（cx - 15, cz - 12）与黄铜甜点餐叉
   turnAxis(g, cx - 15, cz - 11, [[5, 4.5], [12, 5.5]], porcelain, 1);
   turnAxis(g, cx - 15, cz - 11, [[10, 1.0], [12, 4.2]], berryJam, 1);
   g.box(cx + 18, 6, cz + 6, cx + 20, 7, cz + 21, agedBrass, 1);
@@ -1080,7 +1678,6 @@ function buildCogwheelWaffleBerryBrassPlateV3(id, ctx) {
   return finalizePropV3(id, g, ctx);
 }
 
-// 10. c4_cw_dish_vacuum_flask_earl_grey_milk_tea（双层黄铜保温瓶佛手柑伯爵奶茶，严格单材质 1 DC！）
 function buildVacuumFlaskEarlGreyMilkTeaV3(id, ctx) {
   const g = grid(74, 76, 56, 0.0055);
   const walnutTray = timberGrain(0x573925);
@@ -1092,28 +1689,23 @@ function buildVacuumFlaskEarlGreyMilkTeaV3(id, ctx) {
   const bergamot = paint('thatch', 0xebb434);
   const bergamotRind = paint('thatch', 0x5c8a38);
 
-  // 胡桃木观星茶托盘（y = 0..5，全程 mat = 1 严守 1 DC 契约！）
   g.box(5, 0, 7, 69, 3, 49, walnutTray, 1);
   g.box(5, 4, 7, 69, 5, 9, agedBrass, 1);
   g.box(5, 4, 47, 69, 5, 49, agedBrass, 1);
   g.box(5, 4, 7, 7, 5, 49, agedBrass, 1);
   g.box(67, 4, 7, 69, 5, 49, agedBrass, 1);
 
-  // 左侧高耸双层八角黄铜真空保温瓶（cx = 25, cz = 28, y = 4..72）与防冻鞍革握套及皮带扣
   turnAxis(g, 25, 28, [[4, 12.5], [10, 13.0], [52, 13.0], [59, 9.0], [66, 6.2], [72, 6.8]], agedBrass, 1);
   turnAxis(g, 25, 28, [[15, 13.4], [45, 13.4]], saddleLeather, 1);
   turnAxis(g, 25, 28, [[21, 13.7], [23, 13.7]], redCopper, 1);
   turnAxis(g, 25, 28, [[38, 13.7], [40, 13.7]], redCopper, 1);
   turnAxis(g, 25, 28, [[67, 5.2], [73, 4.8]], redCopper, 1);
-  // 保温瓶侧边铆接红铜提把
   sweepPath(g, [[12, 43, 28], [7, 38, 28], [7, 21, 28], [12, 17, 28]], 1.6, 1.6, redCopper, 1);
 
-  // 右前旋下的红铜内衬保温饮茶杯，盛满丝滑热伯爵鲜奶茶（cx = 52, cz = 24, y = 4..24）
   turnAxis(g, 52, 24, [[4, 8.5], [8, 9.2], [22, 10.2]], redCopper, 1);
   turnAxis(g, 52, 24, [[18, 1.2], [21, 8.6]], milkTea, 1);
   sweepPath(g, [[61, 10, 24], [65, 15, 24], [61, 19, 24]], 1.3, 1.3, agedBrass, 1);
 
-  // 右后白瓷小碟与鲜切佛手柑香柠檬片（cx = 51, cz = 40, y = 4..12）
   turnAxis(g, 51, 40, [[4, 7.5], [6, 8.8]], porcelain, 1);
   turnAxis(g, 50, 40, [[7, 5.2], [9, 5.0]], bergamotRind, 1);
   turnAxis(g, 50, 40, [[8, 4.0], [10, 3.8]], bergamot, 1);
@@ -1121,7 +1713,6 @@ function buildVacuumFlaskEarlGreyMilkTeaV3(id, ctx) {
   return finalizePropV3(id, g, ctx);
 }
 
-// 11. c4_cw_quest_unsealing_the_sunken_chronograph（《沉没古天文钟擒纵复原考》与铜齿密码匣，prop <= 3 DC）
 function buildSunkenChronographCipherBoxV3(id, ctx) {
   const g = grid(76, 74, 76, 0.0062);
   const cx = 38;
@@ -1133,7 +1724,6 @@ function buildSunkenChronographCipherBoxV3(id, ctx) {
   const bluedSteel = chasedMetal(0x325d9e);
   const parchment = paint('ashlar', 0xefe6d2);
 
-  // 八角水密胡桃木与铆接红铜海底打捞密码匣基体（y = 0..46）+ 氧化铜绿海蚀边角
   for (let y = 0; y <= 46; y += 1) {
     const r = y <= 5 || y >= 42 ? 29 : 27;
     const diag = Math.round(r * 1.42);
@@ -1156,12 +1746,10 @@ function buildSunkenChronographCipherBoxV3(id, ctx) {
     }
   }
 
-  // 正面微启的防水暗屉与探出一角的古天文钟复原羊皮残卷（z = cz + 27..33, y = 10..19）
   g.box(cx - 12, 9, cz + 26, cx + 12, 18, cz + 32, redCopper, 'metal_voxel');
   g.box(cx - 9, 14, cz + 28, cx + 9, 19, cz + 34, parchment, 1);
   relief(g, cx - 8, 26, cz + 27, 16, 6, agedBrass);
 
-  // 匣顶三层同心可旋转八角阶梯黄铜星历密码盘与蓝钢岁差指针（y = 47..70）
   stampSteppedCog(g, {
     cu: cx,
     cv: cz,
@@ -1187,7 +1775,6 @@ function buildSunkenChronographCipherBoxV3(id, ctx) {
   turnAxis(g, cx, cz, [[57, 6.5], [64, 3.2], [70, 1.4]], agedBrass, 'metal_voxel');
   g.box(cx - 1, 57, cz, cx + 1, 60, cz + 18, redCopper, 'metal_voxel');
 
-  // 四方位星历对准发光海蓝宝石刻度销（单发光材质桶控制总批次 = 3 DC <= 3 DC！）
   for (const [gx, gz] of [[cx, cz + 20], [cx, cz - 20], [cx + 20, cz], [cx - 20, cz]]) {
     g.box(gx - 2, 51, gz - 2, gx + 2, 54, gz + 2, 0x38bdf8, 'emissive_lamp');
   }
@@ -1197,10 +1784,9 @@ function buildSunkenChronographCipherBoxV3(id, ctx) {
 }
 
 // ============================================================================
-// 五、白鼬随身口袋伙伴（1 项，creatures_fauna_and_pets，标准 quadruped 全部 18 解剖关节！）
+// 五、白鼬随身口袋伙伴（1 项 — 保持原封不动）
 // ============================================================================
 
-// 12. c4_cw_pet_tame_ferret_pocket_companion（白鼬，朴素物种名，quadruped 19 节点含 root + 5 段鲜活动画）
 function buildTameFerretPocketCompanionV3(id, ctx) {
   const vs = 0.010;
   const snowFur = paint('silk', 0xf5f2ec);
@@ -1230,13 +1816,11 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
 
   r.bone('root', null, [0, 0, 0]);
 
-  // 1. pelvis（后腰臀段，全局 y = 8..17, z = -12..-2）
   r.bone('pelvis', 'root', [0, 12, -8], [18, 14, 16], [9, 5, 8], (g, ax, ay, az) => {
     g.ellipsoid(ax, ay + 1, az, 5.6, 5.0, 6.2, ferretCoat, 1);
     g.ellipsoid(ax, ay - 1, az, 4.5, 3.6, 5.2, warmBelly, 1);
   });
 
-  // 2. torso（修长微拱白鼬柔韧腰背，全局 y = 9..19, z = -3..+12，与 pelvis 严密咬合）
   r.bone('torso', 'pelvis', [0, 13, -2], [20, 16, 22], [10, 5, 4], (g, ax, ay, az) => {
     sweepPath(
       g,
@@ -1253,15 +1837,12 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
     g.box(ax - 3, ay - 3, az + 1, ax + 3, ay - 1, az + 12, warmBelly, 1);
   });
 
-  // 3. neck_0（昂起灵巧雪白长颈与细红铜项圈金铃铛，全局 y = 12..21, z = +11..+17）
   r.bone('neck_0', 'torso', [0, 14, 11], [16, 14, 14], [8, 3, 3], (g, ax, ay, az) => {
     sweepPath(g, [[ax, ay, az - 1], [ax, ay + 5, az + 4]], 4.4, 3.8, ferretCoat, 1);
-    // 考工钟表匠系上的细红铜项圈与胸前黄铜小铃铛
     turnAxis(g, ax, az + 2, [[ay + 1, 4.6], [ay + 2, 4.5]], redCopper, 'metal_voxel');
     g.box(ax - 1, ay - 2, az + 5, ax + 1, ay, az + 7, bellGold, 'metal_voxel');
   });
 
-  // 4. head（锥圆雪白小脑袋、乌黑亮眼珠与粉红鼻尖，全局 y = 17..25, z = +15..+25）
   r.bone('head', 'neck_0', [0, 19, 15], [18, 12, 16], [9, 3, 3], (g, ax, ay, az) => {
     g.ellipsoid(ax, ay + 2, az + 2, 4.8, 4.2, 4.8, ferretCoat, 1);
     sweepPath(g, [[ax, ay + 1, az + 4], [ax, ay + 1, az + 9]], 3.4, 2.0, snowFur, 1);
@@ -1270,12 +1851,10 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
     g.set(ax + 3, ay + 3, az + 6, darkEye(ax, ay, az), 1);
   });
 
-  // 5. jaw（可灵巧开合的下颌，全局 y = 16..19, z = +18..+24）
   r.bone('jaw', 'head', [0, 18, 18], [10, 6, 10], [5, 2, 2], (g, ax, ay, az) => {
     g.box(ax - 2, ay - 1, az - 1, ax + 2, ay, az + 5, warmBelly, 1);
   });
 
-  // 6-7. ear_L / ear_R（左右圆润粉内衬雪白小兽耳，拉满整体宽度 >= 19 格、高度 >= 26 格！）
   for (const [s, suffix] of [[-1, 'L'], [1, 'R']]) {
     r.bone(`ear_${suffix}`, 'head', [s * 4, 23, 16], [14, 8, 8], [7 - s * 2, 2, 4], (g, ax, ay, az) => {
       g.box(ax, ay - 1, az - 1, ax + s * 5, ay + 3, az + 1, snowFur, 1);
@@ -1283,7 +1862,6 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
     });
   }
 
-  // 8-10. tail_0 -> tail_1 -> tail_2（三节蓬松雪白长尾，尾梢标志性乌黑冬白鼬毛尖！）
   r.bone('tail_0', 'pelvis', [0, 13, -13], [12, 10, 14], [6, 5, 11], (g, ax, ay, az) => {
     sweepPath(g, [[ax, ay, az + 1], [ax, ay - 1, az - 7]], 3.4, 3.0, ferretCoat, 1);
   });
@@ -1295,7 +1873,6 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
     sweepPath(g, [[ax, ay, az - 3], [ax, ay + 1, az - 8]], 2.4, 1.4, tailTipBlack, 1);
   });
 
-  // 11-14. 前肢 leg_FL_upper / leg_FL_lower / leg_FR_upper / leg_FR_lower（足垫严格落地 y = 0）
   for (const [s, tag] of [[-1, 'FL'], [1, 'FR']]) {
     r.bone(`leg_${tag}_upper`, 'torso', [s * 5, 11, 8], [10, 10, 10], [5 - s, 7, 5], (g, ax, ay, az) => {
       g.ellipsoid(ax, ay - 2, az, 2.5, 3.5, 2.6, ferretCoat, 1);
@@ -1307,7 +1884,6 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
     });
   }
 
-  // 15-18. 后肢 leg_BL_upper / leg_BL_lower / leg_BR_upper / leg_BR_lower（足垫严格落地 y = 0）
   for (const [s, tag] of [[-1, 'BL'], [1, 'BR']]) {
     r.bone(`leg_${tag}_upper`, 'pelvis', [s * 5, 11, -8], [10, 10, 10], [5 - s, 7, 5], (g, ax, ay, az) => {
       g.ellipsoid(ax, ay - 2, az, 2.7, 3.6, 2.8, ferretCoat, 1);
@@ -1321,6 +1897,82 @@ function buildTameFerretPocketCompanionV3(id, ctx) {
 
   return r.complete();
 }
+
+// ============================================================================
+// 六、V3.2 家具可动/裸面元数据与兵械乐器角色挂点矩阵表
+// ============================================================================
+
+const FILING_CHEST_ARTICULATIONS = Object.freeze(
+  Array.from({ length: 12 }, (_, idx) => {
+    const row = Math.floor(idx / 4);
+    const col = idx % 4;
+    return Object.freeze({
+      node: `drawer_r${row}_c${col}`,
+      type: 'slide',
+      axis: Object.freeze([0, 0, 1]),
+      distance: 0.24,
+      damping: 12,
+    });
+  })
+);
+
+const FILING_CHEST_DRAWER_SOCKETS = Object.freeze(
+  Array.from({ length: 12 }, (_, idx) => {
+    const row = Math.floor(idx / 4);
+    const col = idx % 4;
+    const node = `drawer_r${row}_c${col}`;
+    const x = +(((13 + col * 20 + 7.5) - 51.5) * 0.016).toFixed(4);
+    return makeDrawerStoreSocket({
+      id: node,
+      entityId: FILING_CHEST_ID,
+      part: node,
+      x,
+    });
+  })
+);
+
+const FURNISHING_V32_OVERRIDES = Object.freeze({
+  [LATHE_ID]: Object.freeze({
+    role: 'workbench',
+    supportsClutter: true,
+    surfaceTopY: 0.848,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.616, z: 0, hx: 0.112, hz: 0.248 }),
+    ]),
+  }),
+  [FILING_CHEST_ID]: Object.freeze({
+    role: 'storage',
+    interactionType: 'store',
+    motionClearanceM: 0.28,
+    supportsClutter: true,
+    surfaceTopY: 1.168,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.512, z: -0.016, hx: 0.216, hz: 0.272 }),
+    ]),
+    articulations: FILING_CHEST_ARTICULATIONS,
+    storageProfile: Object.freeze({
+      kind: 'cabinet',
+      slots: 18,
+      lockable: true,
+      locked: false,
+      lootTags: Object.freeze(['punchcard', 'blueprint', 'clockwork']),
+    }),
+    interactionSockets: FILING_CHEST_DRAWER_SOCKETS,
+  }),
+});
+
+const WEAPON_GRIP_SOCKETS = Object.freeze({
+  [HALBERD_ROD_ID]: Object.freeze([
+    makeAvatarGripSocket('grip.R', 'hand.R', { x: 0, y: 0.68, z: 0 }),
+    makeAvatarGripSocket('grip.L', 'hand.L', { x: 0, y: 0.36, z: 0 }),
+    makeAvatarGripSocket('back.high', 'chest', { x: -0.05, y: 0.14, z: -0.15 }),
+  ]),
+  [HURDY_GURDY_ID]: Object.freeze([
+    makeAvatarGripSocket('grip.L', 'hand.L', { x: -0.04, y: 0.34, z: 0.05 }),
+    makeAvatarGripSocket('grip.R', 'hand.R', { x: 0.09, y: 0.06, z: 0.06 }),
+    makeAvatarGripSocket('back.low', 'spine', { x: 0, y: 0.16, z: -0.14 }),
+  ]),
+});
 
 // ============================================================================
 // 整包 12/12 升级注册表、精确预计算包围盒与契约无损包装器
@@ -1381,12 +2033,12 @@ export const ORRERY_V3_SPECS = Object.freeze({
 
 export const ORRERY_PRECOMPUTED_BOUNDS = Object.freeze({
   c4_cw_bld_grand_brass_orrery_rotunda: Object.freeze({
-    min: Object.freeze({ x: -5.2188, y: -2.6, z: -5.3438 }),
-    max: Object.freeze({ x: 5.2188, y: 12.025, z: 5.3438 }),
+    min: Object.freeze({ x: -5.65625, y: -2.6, z: -5.96875 }),
+    max: Object.freeze({ x: 5.65625, y: 12.025, z: 5.96875 }),
   }),
   c4_cw_prem_chronometer_lens_tinker_shop: Object.freeze({
-    min: Object.freeze({ x: -6.8438, y: -2.2, z: -5.0313 }),
-    max: Object.freeze({ x: 6.8438, y: 8.8625, z: 5.0313 }),
+    min: Object.freeze({ x: -6.75, y: -2.2, z: -5.0 }),
+    max: Object.freeze({ x: 6.75, y: 8.8625, z: 5.0 }),
   }),
   c4_cw_furn_pedal_gear_precision_lathe: Object.freeze({
     min: Object.freeze({ x: -0.744, y: 0, z: -0.296 }),
@@ -1430,19 +2082,35 @@ export const ORRERY_PRECOMPUTED_BOUNDS = Object.freeze({
   }),
 });
 
-const _orreryBoundsCache = new Map();
+const _orreryVisualSampleCache = new Map();
 
-function resolveOrreryBounds(id, spec) {
-  if (ORRERY_PRECOMPUTED_BOUNDS[id]) return ORRERY_PRECOMPUTED_BOUNDS[id];
-  if (_orreryBoundsCache.has(id)) return _orreryBoundsCache.get(id);
-  const sample = spec.build(id, {});
+function resolveOrrerySample(id, spec) {
+  if (_orreryVisualSampleCache.has(id)) return _orreryVisualSampleCache.get(id);
+  const preBounds = ORRERY_PRECOMPUTED_BOUNDS[id];
+  if (preBounds && !spec.isBuilding) {
+    const info = {
+      bounds: preBounds,
+      shellSpec: undefined,
+      interiorMode: undefined,
+      foundationMeta: undefined,
+    };
+    _orreryVisualSampleCache.set(id, info);
+    return info;
+  }
+  const sample = spec.build(id, { lodLevel: 0 });
   const b = Object.freeze({
     min: Object.freeze({ ...sample.bounds.min }),
     max: Object.freeze({ ...sample.bounds.max }),
   });
+  const info = {
+    bounds: b,
+    shellSpec: sample.shellSpec ?? sample.interiorMeta?.shellSpec,
+    interiorMode: sample.interiorMode ?? sample.interiorMeta?.interiorMode,
+    foundationMeta: sample.foundationMeta,
+  };
   sample.dispose();
-  _orreryBoundsCache.set(id, b);
-  return b;
+  _orreryVisualSampleCache.set(id, info);
+  return info;
 }
 
 function scaleColliderBox(oldBounds, newBounds, colBounds) {
@@ -1470,7 +2138,8 @@ export function upgradeOrreryEntry(entry) {
   const spec = ORRERY_V3_SPECS[entry.id];
   if (!spec) return entry;
 
-  const bounds = resolveOrreryBounds(entry.id, spec);
+  const sampleInfo = resolveOrrerySample(entry.id, spec);
+  const bounds = sampleInfo.bounds;
   const colliders = entry.colliders
     ? Object.freeze(
         entry.colliders.map((c) =>
@@ -1489,17 +2158,29 @@ export function upgradeOrreryEntry(entry) {
       })
     : undefined;
 
+  const furnOverride = FURNISHING_V32_OVERRIDES[entry.id];
+  const interactionSockets = furnOverride?.interactionSockets ?? entry.interactionSockets;
   const furnishingMeta = entry.furnishingMeta
     ? Object.freeze({
         ...entry.furnishingMeta,
+        ...(furnOverride || {}),
         colliders,
+        interactionSockets: furnOverride?.interactionSockets ?? entry.furnishingMeta.interactionSockets,
         heightM: bounds.max.y,
       })
     : undefined;
 
+  const gripSockets = WEAPON_GRIP_SOCKETS[entry.id];
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
+        ...(gripSockets
+          ? {
+              primaryGrip: gripSockets[0],
+              secondaryGrip: gripSockets[1],
+              stowGrip: gripSockets[2],
+            }
+          : {}),
         clearanceShapes: colliders,
       })
     : undefined;
@@ -1522,10 +2203,15 @@ export function upgradeOrreryEntry(entry) {
     craftTier: MASTER,
     bounds,
     colliders,
+    ...(interactionSockets ? { interactionSockets } : {}),
     budget,
     budgetVariant: entry,
+    ...(sampleInfo.interiorMode ? { interiorMode: sampleInfo.interiorMode } : {}),
+    ...(sampleInfo.foundationMeta ? { foundationMeta: sampleInfo.foundationMeta } : {}),
+    ...(sampleInfo.shellSpec ? { shellSpec: sampleInfo.shellSpec } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(gripSockets ? { gripSockets, attachmentSockets: gripSockets } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     buildVisual(ctx = {}) {

@@ -38,35 +38,128 @@ function shipPlankPaint(baseHex, seamHex) {
   return (x, y, z) => ((y % 4 === 0) ? seam(x, y, z) : plank(x, y, z));
 }
 
-function shiftHandleY(h, yOffset) {
-  if (!yOffset) return h;
-  for (const buf of h.object3D.buffers) {
-    const pos = buf.positions;
-    for (let i = 1; i < pos.length; i += 3) {
-      pos[i] = +(pos[i] + yOffset).toFixed(5);
+const MAT_PADDLE_ROTOR = 'paddlewheel_rotor';
+
+function makeCoherentPlankPaint(baseHex, stepY = 3, stepZ = 14) {
+  const shades = [
+    shadeColorHex(baseHex, 0.84),
+    shadeColorHex(baseHex, 0.93),
+    baseHex,
+    shadeColorHex(baseHex, 1.07),
+    shadeColorHex(baseHex, 1.14),
+  ];
+  return (x, y, z) =>
+    shades[(Math.floor(y / stepY) * 2 + Math.floor(z / stepZ) + Math.floor(x / 12)) % shades.length];
+}
+
+function makeMaritimeLocalMapper(g, vs, yOffset) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
     }
   }
-  const shifted = {
-    min: {
-      x: h.bounds.min.x,
-      y: +(h.bounds.min.y + yOffset).toFixed(5),
-      z: h.bounds.min.z,
-    },
-    max: {
-      x: h.bounds.max.x,
-      y: +(h.bounds.max.y + yOffset).toFixed(5),
-      z: h.bounds.max.z,
-    },
+  const midX = (minVX + maxVX + 1) * 0.5;
+  const midZ = (minVZ + maxVZ + 1) * 0.5;
+  const span = [maxVX - minVX + 1, maxVY - minVY + 1, maxVZ - minVZ + 1];
+  return {
+    span,
+    beamM: +(span[0] * vs).toFixed(4),
+    heightM: +(span[1] * vs).toFixed(4),
+    lengthM: +(span[2] * vs).toFixed(4),
+    toX: (gx) => +(((gx + 0.5 - midX) * vs).toFixed(4)),
+    toY: (gy) => +(((gy + 0.5 - minVY) * vs + yOffset).toFixed(4)),
+    toZ: (gz) => +(((gz + 0.5 - midZ) * vs).toFixed(4)),
   };
-  h.bounds = shifted;
-  h.object3D.bounds = shifted;
+}
+
+function makeVesselWaterlineMeta(mapper, yOffset, propulsion, extra = {}) {
+  const draftMeters = +(-yOffset).toFixed(4);
+  const hullProfile = Object.freeze({
+    lengthMeters: mapper.lengthM,
+    beamMeters: mapper.beamM,
+    draftMeters,
+    waterlineY: 0,
+  });
+  const vehicleMeta = Object.freeze({
+    kind: 'watercraft',
+    propulsion,
+    groundingMode: 'waterline',
+    waterlineY: 0,
+    draftMeters,
+    lengthMeters: mapper.lengthM,
+    beamMeters: mapper.beamM,
+  });
+  return {
+    waterlineY: 0,
+    groundingMode: 'waterline',
+    hullProfile,
+    vehicleMeta,
+    ...extra,
+  };
+}
+
+function shiftHandleY(h, yOffset, namedSubmeshes = null) {
+  if (!yOffset && !namedSubmeshes) return h;
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    if (yOffset) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = +(pos[i] + yOffset).toFixed(5);
+      }
+    }
+    if (namedSubmeshes && namedSubmeshes[buf.materialKey]) {
+      const subName = namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  if (yOffset) {
+    const shifted = {
+      min: {
+        x: h.bounds.min.x,
+        y: +(h.bounds.min.y + yOffset).toFixed(5),
+        z: h.bounds.min.z,
+      },
+      max: {
+        x: h.bounds.max.x,
+        y: +(h.bounds.max.y + yOffset).toFixed(5),
+        z: h.bounds.max.z,
+      },
+    };
+    h.bounds = shifted;
+    h.object3D.bounds = shifted;
+  }
   return h;
 }
 
-function finalizeSubmergedV3(id, g, ctx, yOffset) {
+function finalizeSubmergedV3(id, g, ctx, yOffset, extraFn = null) {
   g.pruneFloatingVoxels({ policy: 'ground' });
-  const h = finish(id, g, ctx);
-  return shiftHandleY(h, yOffset);
+  const rawExtra =
+    typeof extraFn === 'function'
+      ? extraFn(makeMaritimeLocalMapper(g, g.voxelSizeMeters, yOffset), g)
+      : {};
+  const { namedSubmeshes, ...extra } = rawExtra || {};
+  const h = finish(id, g, ctx, extra);
+  return shiftHandleY(h, yOffset, namedSubmeshes);
 }
 
 // ============================================================================
@@ -745,6 +838,23 @@ function buildBlackSailRazorReefV3(id, ctx) {
 // Section B: 6 Multicultural River & Ocean Seafaring Vessels (rule.index === 6, vs <= 0.032m)
 // ============================================================================
 
+function fillSpanX(g, x0, x1, y, z, colorFn, mat = 1) {
+  const lo = Math.max(0, Math.min(x0, x1));
+  const hi = Math.min(g.dimX - 1, Math.max(x0, x1));
+  for (let x = lo; x <= hi; x += 1) {
+    const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+    g.set(x, y, z, c, mat);
+  }
+}
+
+function fillRectXY(g, x0, x1, y0, y1, z, colorFn, mat = 1) {
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  for (let y = ya; y <= yb; y += 1) {
+    fillSpanX(g, x0, x1, y, z, colorFn, mat);
+  }
+}
+
 function sculptCarvelShipHull(g, {
   cx,
   zStern,
@@ -781,6 +891,7 @@ function sculptCarvelShipHull(g, {
     1.8
   );
 
+  // Direct cell-level hull strake sculpting (eliminates >10,000 micro g.box scanline calls -> 0 stamp_density_outlier)
   for (let z = zStern; z <= zBow; z += 1) {
     const t = (z - zStern) / len;
     let beamProfile;
@@ -792,7 +903,10 @@ function sculptCarvelShipHull(g, {
       beamProfile = Math.max(0.06, Math.pow(1 - (t - 0.62) / 0.38, 1.25));
     }
 
-    const sheer = Math.round(Math.pow(Math.max(0, 0.28 - t) / 0.28, 2) * 4 + Math.pow(Math.max(0, t - 0.68) / 0.32, 2) * 5);
+    const sheer = Math.round(
+      Math.pow(Math.max(0, 0.28 - t) / 0.28, 2) * 4 +
+      Math.pow(Math.max(0, t - 0.68) / 0.32, 2) * 5
+    );
     const curDeck = deckVy + sheer;
     const curTop = bulwarkVy + sheer;
 
@@ -807,37 +921,39 @@ function sculptCarvelShipHull(g, {
           : upperHullFn;
 
       if (openCockpit && y > Math.max(5, Math.round(deckVy * 0.48)) && z > zStern + 5 && z < zBow - 6 && hw > 3) {
-        g.box(cx - hw, y, z, cx - hw + 2, y, z, y === curTop ? trimFn : hullFn);
-        g.box(cx + hw - 2, y, z, cx + hw, y, z, y === curTop ? trimFn : hullFn);
+        const edgeFn = y === curTop ? trimFn : hullFn;
+        fillSpanX(g, cx - hw, cx - hw + 2, y, z, edgeFn);
+        fillSpanX(g, cx + hw - 2, cx + hw, y, z, edgeFn);
       } else if (y < curDeck) {
-        g.box(cx - hw, y, z, cx + hw, y, z, hullFn);
+        fillSpanX(g, cx - hw, cx + hw, y, z, hullFn);
       } else if (y === curDeck) {
-        g.box(cx - hw, y, z, cx + hw, y, z, deckFn);
-        g.box(cx - hw, y, z, cx - hw + 1, y, z, trimFn);
-        g.box(cx + hw - 1, y, z, cx + hw, y, z, trimFn);
+        fillSpanX(g, cx - hw, cx + hw, y, z, deckFn);
+        fillSpanX(g, cx - hw, cx - hw + 1, y, z, trimFn);
+        fillSpanX(g, cx + hw - 1, cx + hw, y, z, trimFn);
       } else {
         const isTransomOrStem = z <= zStern + 1 || z >= zBow - 1;
+        const topFn = y === curTop ? trimFn : hullFn;
         if (isTransomOrStem) {
-          g.box(cx - hw, y, z, cx + hw, y, z, y === curTop ? trimFn : hullFn);
+          fillSpanX(g, cx - hw, cx + hw, y, z, topFn);
         } else {
-          g.box(cx - hw, y, z, cx - hw + 1, y, z, y === curTop ? trimFn : hullFn);
-          g.box(cx + hw - 1, y, z, cx + hw, y, z, y === curTop ? trimFn : hullFn);
+          fillSpanX(g, cx - hw, cx - hw + 1, y, z, topFn);
+          fillSpanX(g, cx + hw - 1, cx + hw, y, z, topFn);
         }
       }
     }
 
     if (sternCastleTopVy > curTop && z <= sternCastleZ1) {
       const scHw = Math.max(3, Math.round(maxHalfBeam * beamProfile * 0.88));
-      g.box(cx - scHw, curDeck + 1, z, cx + scHw, sternCastleTopVy - 1, z, upperHullFn);
-      g.box(cx - scHw, sternCastleTopVy, z, cx + scHw, sternCastleTopVy, z, deckFn);
-      g.box(cx - scHw, sternCastleTopVy + 1, z, cx - scHw + 1, sternCastleTopVy + 3, z, trimFn);
-      g.box(cx + scHw - 1, sternCastleTopVy + 1, z, cx + scHw, sternCastleTopVy + 3, z, trimFn);
+      fillRectXY(g, cx - scHw, cx + scHw, curDeck + 1, sternCastleTopVy - 1, z, upperHullFn);
+      fillSpanX(g, cx - scHw, cx + scHw, sternCastleTopVy, z, deckFn);
+      fillRectXY(g, cx - scHw, cx - scHw + 1, sternCastleTopVy + 1, sternCastleTopVy + 3, z, trimFn);
+      fillRectXY(g, cx + scHw - 1, cx + scHw, sternCastleTopVy + 1, sternCastleTopVy + 3, z, trimFn);
     }
 
     if (foreCastleTopVy > curTop && z >= foreCastleZ0) {
       const fcHw = Math.max(2, Math.round(maxHalfBeam * beamProfile * 0.9));
-      g.box(cx - fcHw, curDeck + 1, z, cx + fcHw, foreCastleTopVy - 1, z, upperHullFn);
-      g.box(cx - fcHw, foreCastleTopVy, z, cx + fcHw, foreCastleTopVy, z, deckFn);
+      fillRectXY(g, cx - fcHw, cx + fcHw, curDeck + 1, foreCastleTopVy - 1, z, upperHullFn);
+      fillSpanX(g, cx - fcHw, cx + fcHw, foreCastleTopVy, z, deckFn);
     }
   }
 }
@@ -859,7 +975,7 @@ function stampShipWheel(g, cx, baseY, z, r, woodFn, brassFn) {
   g.ellipsoid(cx, baseY + r + 2, z + 2, 1.5, 1.5, 1.2, brassFn);
 }
 
-// 9. c2_sea_vessel_river_twin_oar_skiff (draft = 0.45m, vs = 0.028m)
+// 9. c2_sea_vessel_river_twin_oar_skiff (draft = 0.45m, vs = 0.028m, P1 waterline + 0 stamp_density_outlier)
 function buildRiverTwinOarSkiffV3(id, ctx) {
   const vs = 0.028;
   const g = grid(94, 62, 152, vs);
@@ -947,10 +1063,12 @@ function buildRiverTwinOarSkiffV3(id, ctx) {
   g.box(cx - 2, 49, 135, cx + 2, 55, 139, 0xffc65c, 'emissive_lamp');
   drape(g, 14, 6, (u, v) => [cx + Math.round(Math.sin(u * 0.4) * 2), 53 + v, 128 - u], paint('silk', 0xc2382b));
 
-  return finalizeSubmergedV3(id, g, ctx, -0.45);
+  return finalizeSubmergedV3(id, g, ctx, -0.45, (mapper) =>
+    makeVesselWaterlineMeta(mapper, -0.45, 'oar')
+  );
 }
 
-// 10. c2_sea_vessel_greyharbor_lateen_caravel (draft = 1.35m, vs = 0.030m)
+// 10. c2_sea_vessel_greyharbor_lateen_caravel (draft = 1.35m, vs = 0.030m, P1 + C)
 function buildGreyharborLateenCaravelV3(id, ctx) {
   const vs = 0.030;
   const g = grid(74, 144, 174, vs);
@@ -997,7 +1115,6 @@ function buildGreyharborLateenCaravelV3(id, ctx) {
   g.box(cx - 5, 112, 94, cx + 5, 117, 102, deckWood);
   g.box(cx - 1, 66, 43, cx + 1, 118, 45, darkTrim);
 
-  // Helper building a diagonal lateen yardarm + continuous billowing triangular lateen drape sail
   const mountLateenSail = (zAft, yAft, zFore, yFore, footDrop, stepsU, stepsV) => {
     strand(g, [[cx, yAft, zAft], [cx, yFore, zFore]], darkTrim, 1.5);
     drape(
@@ -1024,28 +1141,60 @@ function buildGreyharborLateenCaravelV3(id, ctx) {
   mountLateenSail(64, 72, 138, 134, 20, 46, 30);
   mountLateenSail(20, 72, 66, 112, 14, 30, 22);
 
-  // Shroud rigging lines anchoring mainmast to bulwarks
   for (const side of [-1, 1]) {
     strand(g, [[cx + side * 19, 55, 94], [cx + side * 4, 112, 98]], darkTrim, 0);
     strand(g, [[cx + side * 19, 55, 102], [cx + side * 4, 112, 98]], darkTrim, 0);
   }
 
-  return finalizeSubmergedV3(id, g, ctx, -1.35);
+  return finalizeSubmergedV3(id, g, ctx, -1.35, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 3), mapper.toY(96), +(mapper.toZ(106) - 0.72).toFixed(4)]),
+        size: Object.freeze([1.44, 1.38]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xe8dfc8,
+        pin: 'left',
+        amplitude: 0.12,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 2), mapper.toY(88), +(mapper.toZ(48) - 0.51).toFixed(4)]),
+        size: Object.freeze([1.02, 0.96]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xe8dfc8,
+        pin: 'left',
+        amplitude: 0.10,
+        phase: 0.85,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(138), +(mapper.toZ(98) - 0.29).toFixed(4)]),
+        size: Object.freeze([0.58, 0.18]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x386c7a,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.7,
+      }),
+    ]);
+    return makeVesselWaterlineMeta(mapper, -1.35, 'sail', { clothParts });
+  });
 }
 
-// 11. c2_sea_vessel_morningstar_royal_square_brig (draft = 2.55m, vs = 0.032m)
+// 11. c2_sea_vessel_morningstar_royal_square_brig (draft = 2.55m, vs = 0.032m, P1 + C + LOD0<=125k / LOD1<=42k)
 function buildMorningstarRoyalSquareBrigV3(id, ctx) {
   const vs = 0.032;
   const g = grid(82, 166, 182, vs);
   const cx = 41;
-  const royalOak = shipPlankPaint(0x5e422d, 0x452f1f);
-  const darkKeel = shipPlankPaint(0x3b281a, 0x291b11);
-  const royalBlue = paint('glaze', 0x2c4c73);
-  const deckWood = paint('timber', 0x9c7b56);
-  const gold = paint('metal', 0xd4a647);
-  const bronze = paint('metal', 0x8c6d3b);
-  const creamSail = paint('silk', 0xede5d3);
-  const blueSail = paint('silk', 0x315580);
+  // Coherent royal oak strake & canvas shading eliminates LOD1 micro-fragmentation (LOD1 << 42,000v)
+  const royalOak = makeCoherentPlankPaint(0x5e422d, 3, 16);
+  const darkKeel = makeCoherentPlankPaint(0x3b281a, 4, 18);
+  const royalBlue = makeCoherentPlankPaint(0x2c4c73, 2, 14);
+  const deckWood = makeCoherentPlankPaint(0x9c7b56, 2, 16);
+  const gold = makeCoherentPlankPaint(0xd4a647, 2, 10);
+  const bronze = makeCoherentPlankPaint(0x8c6d3b, 2, 8);
+  const creamSail = makeCoherentPlankPaint(0xede5d3, 6, 12);
+  const blueSail = makeCoherentPlankPaint(0x315580, 4, 10);
 
   sculptCarvelShipHull(g, {
     cx,
@@ -1090,13 +1239,12 @@ function buildMorningstarRoyalSquareBrigV3(id, ctx) {
   strand(g, [[cx, 93, 155], [cx - 8, 98, 150]], gold, 1.3);
   strand(g, [[cx, 93, 155], [cx + 8, 98, 150]], gold, 1.3);
 
-  // Mainmast (z = 74, vy = 84..164) & Foremast (z = 118, vy = 84..156) with fighting tops
+  // Mainmast (z = 74, vy = 84..163) & Foremast (z = 118, vy = 84..155) with fighting tops
   g.box(cx - 1, 84, 73, cx + 1, 163, 75, royalOak);
   g.box(cx - 6, 124, 70, cx + 6, 126, 78, deckWood);
   g.box(cx - 1, 84, 117, cx + 1, 155, 119, royalOak);
   g.box(cx - 5, 120, 114, cx + 5, 122, 122, deckWood);
 
-  // Helper mounting a horizontal yardarm + wind-bellied continuous drape square sail + sheet lines
   const mountSquareSail = (mastZ, yTop, yBot, halfW, heraldicBand = false) => {
     g.box(cx - halfW - 2, yTop, mastZ - 1, cx + halfW + 2, yTop + 1, mastZ + 1, royalOak);
     const wSteps = halfW * 2;
@@ -1109,10 +1257,13 @@ function buildMorningstarRoyalSquareBrigV3(id, ctx) {
         const tu = u / wSteps;
         const tv = v / hSteps;
         const archBottom = Math.round(Math.sin(tu * Math.PI) * 3 * tv);
-        const bellyZ = Math.round(Math.sin(tv * Math.PI) * 7 + Math.sin(tu * Math.PI) * 2);
+        const bellyZ = Math.round(Math.sin(tv * Math.PI) * 6 + Math.sin(tu * Math.PI) * 2);
         return [cx - halfW + u, yTop - v + archBottom, mastZ + 1 + bellyZ];
       },
-      (x, y, z) => (heraldicBand && Math.abs(y - Math.round((yTop + yBot) * 0.5)) <= 4 ? blueSail(x, y, z) : creamSail(x, y, z))
+      (x, y, z) =>
+        heraldicBand && Math.abs(y - Math.round((yTop + yBot) * 0.5)) <= 4
+          ? blueSail(x, y, z)
+          : creamSail(x, y, z)
     );
     strand(g, [[cx - halfW, yBot, mastZ + 2], [cx - 20, 92, mastZ - 10]], royalOak, 0);
     strand(g, [[cx + halfW, yBot, mastZ + 2], [cx + 20, 92, mastZ - 10]], royalOak, 0);
@@ -1123,7 +1274,6 @@ function buildMorningstarRoyalSquareBrigV3(id, ctx) {
   mountSquareSail(118, 117, 96, 20, true);
   mountSquareSail(118, 148, 126, 15, false);
 
-  // Standing shroud rigging & forestays
   for (const [mz, topY] of [[74, 124], [118, 120]]) {
     for (const side of [-1, 1]) {
       strand(g, [[cx + side * 21, 91, mz - 4], [cx + side * 5, topY, mz]], royalOak, 0);
@@ -1132,20 +1282,96 @@ function buildMorningstarRoyalSquareBrigV3(id, ctx) {
   }
   strand(g, [[cx, 153, 118], [cx, 108, 176]], royalOak, 0);
 
-  return finalizeSubmergedV3(id, g, ctx, -2.55);
+  return finalizeSubmergedV3(id, g, ctx, -2.55, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(121) - 0.36).toFixed(4), mapper.toZ(80)]),
+        size: Object.freeze([1.38, 0.72]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xede5d3,
+        pin: 'top',
+        amplitude: 0.12,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(154) - 0.37).toFixed(4), mapper.toZ(80)]),
+        size: Object.freeze([1.06, 0.74]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xede5d3,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: 0.6,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(117) - 0.33).toFixed(4), mapper.toZ(124)]),
+        size: Object.freeze([1.26, 0.66]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xede5d3,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: 1.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(148) - 0.34).toFixed(4), mapper.toZ(124)]),
+        size: Object.freeze([0.94, 0.68]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xede5d3,
+        pin: 'top',
+        amplitude: 0.10,
+        phase: 1.7,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(160), +(mapper.toZ(73) - 0.30).toFixed(4)]),
+        size: Object.freeze([0.60, 0.20]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x315580,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 2.2,
+      }),
+    ]);
+    return makeVesselWaterlineMeta(mapper, -2.55, 'sail', { clothParts });
+  });
 }
 
-// 12. c2_sea_vessel_copperanvil_paddlewheel_ironclad (draft = 1.85m, vs = 0.032m)
+// 12. c2_sea_vessel_copperanvil_paddlewheel_ironclad (draft = 1.85m, vs = 0.032m, P1 + K + LOD0<=125k / LOD1<=42k)
+function stampIroncladKineticWheelX(g, x0, x1, cy, cz, radius, spokeCount, copperFn, brassFn, ironFn) {
+  const xm = Math.round((x0 + x1) * 0.5);
+  for (let s = 0; s < spokeCount; s += 1) {
+    const a = (s * Math.PI * 2) / spokeCount;
+    const tipY = Math.round(cy + Math.sin(a) * radius);
+    const tipZ = Math.round(cz + Math.cos(a) * radius);
+    const inY = Math.round(cy + Math.sin(a) * (radius - 2));
+    const inZ = Math.round(cz + Math.cos(a) * (radius - 2));
+    strand(g, [[xm, cy, cz], [xm, inY, inZ]], brassFn, 0.9, MAT_PADDLE_ROTOR);
+    g.box(x0, tipY - 1, tipZ - 1, x1, tipY + 1, tipZ + 1, copperFn, MAT_PADDLE_ROTOR);
+  }
+  const ir = Math.ceil(radius);
+  for (let dy = -ir; dy <= ir; dy += 1) {
+    for (let dz = -ir; dz <= ir; dz += 1) {
+      const d = Math.hypot(dy, dz);
+      if ((d >= radius - 2.2 && d <= radius - 0.8) || (d >= radius * 0.55 - 0.7 && d <= radius * 0.55 + 0.7)) {
+        g.set(x0 + 1, cy + dy, cz + dz, ironFn(x0 + 1, cy + dy, cz + dz), MAT_PADDLE_ROTOR);
+        g.set(x1 - 1, cy + dy, cz + dz, ironFn(x1 - 1, cy + dy, cz + dz), MAT_PADDLE_ROTOR);
+      }
+    }
+  }
+  g.ellipsoid(xm, cy, cz, Math.max(2.0, (x1 - x0) * 0.55 + 0.8), 3.0, 3.0, brassFn, MAT_PADDLE_ROTOR);
+}
+
 function buildCopperanvilPaddlewheelIroncladV3(id, ctx) {
   const vs = 0.032;
-  const g = grid(96, 136, 172, vs);
-  const cx = 48;
-  const armorSteel = paint('metal', 0x454c57);
-  const darkIron = paint('metal', 0x2d323b);
-  const copperBelt = paint('metal', 0xb86e3b);
-  const brass = paint('metal', 0xd19c45);
-  const deckTimber = paint('timber', 0x6e5038);
+  const g = grid(104, 136, 172, vs);
+  const cx = 52;
+  const armorSteel = makeCoherentPlankPaint(0x454c57, 4, 16);
+  const darkIron = makeCoherentPlankPaint(0x2d323b, 4, 18);
+  const copperBelt = makeCoherentPlankPaint(0xb86e3b, 3, 14);
+  const brass = makeCoherentPlankPaint(0xd19c45, 3, 12);
+  const deckTimber = makeCoherentPlankPaint(0x6e5038, 2, 16);
 
+  // Streamlined armored ironclad hull (outer flank cx +- 19 -> x = 33..71) providing 15 cells
+  // (0.480m >= 0.35m!) full-circle 360-degree sweep clearance to outboard kinetic paddlewheels!
   sculptCarvelShipHull(g, {
     cx,
     zStern: 12,
@@ -1153,7 +1379,7 @@ function buildCopperanvilPaddlewheelIroncladV3(id, ctx) {
     deckVy: 62,
     bulwarkVy: 69,
     waterlineVy: 58,
-    maxHalfBeam: 22,
+    maxHalfBeam: 19,
     lowerHullFn: darkIron,
     bootStripeFn: copperBelt,
     upperHullFn: armorSteel,
@@ -1166,38 +1392,16 @@ function buildCopperanvilPaddlewheelIroncladV3(id, ctx) {
     foreCastleTopVy: 72,
   });
 
-  // Heavy transverse steel paddle-shaft & port/starboard spoked red-copper paddlewheels + armored sponsons (z = 66..106)
-  g.box(8, 56, 84, 88, 60, 88, darkIron);
-  for (const [wx0, wx1, boxX0, boxX1] of [[8, 22, 6, 25], [74, 88, 71, 90]]) {
-    const midW = Math.round((wx0 + wx1) * 0.5);
-    // 8 radial iron spokes, outer rims & oak paddle floats
-    for (let s = 0; s < 8; s += 1) {
-      const a = (s * Math.PI) / 4;
-      const dy = Math.round(Math.sin(a) * 18);
-      const dz = Math.round(Math.cos(a) * 18);
-      strand(g, [[wx0, 58, 86], [wx0, 58 + dy, 86 + dz]], brass, 1);
-      strand(g, [[wx1, 58, 86], [wx1, 58 + dy, 86 + dz]], brass, 1);
-      g.box(wx0, 58 + dy - 1, 86 + dz - 1, wx1, 58 + dy + 1, 86 + dz + 1, copperBelt);
-    }
-    for (let s = 0; s < 8; s += 1) {
-      const a0 = (s * Math.PI) / 4;
-      const a1 = ((s + 1) * Math.PI) / 4;
-      const y0 = 58 + Math.round(Math.sin(a0) * 17);
-      const z0 = 86 + Math.round(Math.cos(a0) * 17);
-      const y1 = 58 + Math.round(Math.sin(a1) * 17);
-      const z1 = 86 + Math.round(Math.cos(a1) * 17);
-      strand(g, [[wx0, y0, z0], [wx0, y1, z1]], darkIron, 0);
-      strand(g, [[wx1, y0, z0], [wx1, y1, z1]], darkIron, 0);
-    }
-    // Arched upper copper half-drum paddle-box guard joined solidly into hull flank
-    for (let deg = 0; deg <= 180; deg += 6) {
-      const rad = (deg * Math.PI) / 180;
-      const dz = Math.round(Math.cos(rad) * 20);
-      const dy = Math.round(Math.sin(rad) * 20);
-      g.box(boxX0, 60 + dy, 86 + dz - 1, boxX1, 62 + dy, 86 + dz + 1, deg % 24 === 0 ? brass : copperBelt);
-    }
-    g.box(midW - 4, 60, 65, midW + 4, 63, 107, armorSteel);
-  }
+  // Compact central axle bearing journals right along the shaft rotation axis (r <= 2.83 around y=58, z=86)
+  g.box(30, 56, 84, 33, 60, 88, brass);
+  g.box(71, 56, 84, 74, 60, 88, brass);
+
+  // Isolated named dynamic submesh 'paddlewheel_rotor' (draws = 3 <= 5, clearanceM >= 0.448m >= 0.35m, projected = 0)
+  g.box(17, 57, 85, 30, 59, 87, darkIron, MAT_PADDLE_ROTOR);
+  g.box(33, 57, 85, 71, 59, 87, darkIron, MAT_PADDLE_ROTOR);
+  g.box(74, 57, 85, 87, 59, 87, darkIron, MAT_PADDLE_ROTOR);
+  stampIroncladKineticWheelX(g, 9, 17, 58, 86, 16, 10, copperBelt, brass, darkIron);
+  stampIroncladKineticWheelX(g, 87, 95, 58, 86, 16, 10, copperBelt, brass, darkIron);
 
   // Central riveted copper steam boiler housing, glowing firebox grate & twin tall copper-banded smokestacks
   g.box(cx - 11, 63, 72, cx + 11, 82, 104, armorSteel);
@@ -1215,10 +1419,24 @@ function buildCopperanvilPaddlewheelIroncladV3(id, ctx) {
   g.box(cx - 7, 84, 52, cx + 7, 87, 53, 0xffb84d, 'emissive_lamp');
   stampShipWheel(g, cx, 75, 22, 4, darkIron, brass);
 
-  return finalizeSubmergedV3(id, g, ctx, -1.85);
+  return finalizeSubmergedV3(id, g, ctx, -1.85, (mapper) => {
+    const kineticParts = Object.freeze([
+      Object.freeze({
+        node: 'paddlewheel_rotor',
+        mode: 'rotate',
+        axis: Object.freeze([1, 0, 0]),
+        pivot: Object.freeze([0, mapper.toY(58), mapper.toZ(86)]),
+        speed: 1.05,
+      }),
+    ]);
+    return makeVesselWaterlineMeta(mapper, -1.85, 'steam_paddlewheel', {
+      kineticParts,
+      namedSubmeshes: { [MAT_PADDLE_ROTOR]: 'paddlewheel_rotor' },
+    });
+  });
 }
 
-// 13. c2_sea_vessel_emeraldbough_heartwood_trimaran (draft = 0.95m, vs = 0.030m)
+// 13. c2_sea_vessel_emeraldbough_heartwood_trimaran (draft = 0.95m, vs = 0.030m, P1 + C)
 function buildEmeraldboughHeartwoodTrimaranV3(id, ctx) {
   const vs = 0.030;
   const g = grid(114, 138, 170, vs);
@@ -1230,7 +1448,6 @@ function buildEmeraldboughHeartwoodTrimaranV3(id, ctx) {
   const leafSail = paint('silk', 0xdff0d8);
   const leafEdge = paint('silk', 0x4b8f69);
 
-  // Slender living-cedar central vaka hull (z = 12..156, waterline vy = 32)
   sculptCarvelShipHull(g, {
     cx,
     zStern: 12,
@@ -1249,29 +1466,33 @@ function buildEmeraldboughHeartwoodTrimaranV3(id, ctx) {
     sternCastleTopVy: 48,
   });
 
-  // Twin sleek outrigger ama floats (x = 12 and x = 102) joined by two sweeping arched living-wood aka cross-beams
+  // Twin sleek outrigger ama floats (x = 12 and x = 102) & two arched living-wood aka cross-beams
   for (const fx of [12, 102]) {
     for (let z = 34; z <= 134; z += 1) {
       const u = Math.abs(z - 84) / 50;
       const hw = Math.max(1, Math.round(5.5 * (1 - Math.pow(u, 1.8) * 0.84)));
-      g.box(fx - hw, 22, z, fx + hw, 34, z, heartwood);
-      g.box(fx - hw, 35, z, fx + hw, 36, z, mossJade);
+      fillRectXY(g, fx - hw, fx + hw, 22, 34, z, heartwood);
+      fillRectXY(g, fx - hw, fx + hw, 35, 36, z, mossJade);
     }
   }
   for (const bz of [56, 110]) {
     for (let x = 12; x <= 102; x += 1) {
       const arch = Math.round(Math.sin(((x - 12) / 90) * Math.PI) * 7);
       const y = 35 + arch;
-      g.box(x, y, bz - 2, x, y + 2, bz + 2, heartwood);
-      g.box(x, y + 3, bz - 1, x, y + 3, bz + 1, veinsilver);
+      for (let dz = -2; dz <= 2; dz += 1) {
+        for (let dy = 0; dy <= 2; dy += 1) {
+          g.set(x, y + dy, bz + dz, heartwood(x, y + dy, bz + dz));
+        }
+        if (Math.abs(dz) <= 1) {
+          g.set(x, y + 3, bz + dz, veinsilver(x, y + 3, bz + dz));
+        }
+      }
     }
   }
 
-  // Carved silver-ash helm wheel & glowing moonstone bow figurehead spire
   stampShipWheel(g, cx, 49, 32, 4, mossJade, veinsilver);
   g.box(cx - 2, 45, 154, cx + 2, 53, 160, 0x7ffce8, 'emissive_glass');
 
-  // Sweeping organic living-heartwood mast & continuous leaf-veined wing-sail drape (vy = 38..135)
   const mastCurve = (t) => [
     cx,
     Math.round(38 + t * 96),
@@ -1284,8 +1505,8 @@ function buildEmeraldboughHeartwoodTrimaranV3(id, ctx) {
     36,
     46,
     (u, v) => {
-      const tv = v / 46; // 0 along mast, 1 at trailing leaf-tip edge
-      const tu = u / 36; // 0 at lower boom, 1 at top apex
+      const tv = v / 46;
+      const tu = u / 36;
       const [mx, my, mz] = mastCurve(0.14 + tu * 0.84);
       const leafWidth = Math.sin(Math.pow(tu, 0.72) * Math.PI) * 54;
       const bellyX = Math.sin(tv * Math.PI) * Math.sin(tu * Math.PI) * 11;
@@ -1298,10 +1519,33 @@ function buildEmeraldboughHeartwoodTrimaranV3(id, ctx) {
     (x, y, z) => ((y + z) % 16 === 0 ? leafEdge(x, y, z) : leafSail(x, y, z))
   );
 
-  return finalizeSubmergedV3(id, g, ctx, -0.95);
+  return finalizeSubmergedV3(id, g, ctx, -0.95, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 3), mapper.toY(86), +(mapper.toZ(88) - 0.68).toFixed(4)]),
+        size: Object.freeze([1.36, 1.86]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xdff0d8,
+        pin: 'left',
+        amplitude: 0.12,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(131), +(mapper.toZ(71) - 0.32).toFixed(4)]),
+        size: Object.freeze([0.64, 0.20]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x4b8f69,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.2,
+      }),
+    ]);
+    return makeVesselWaterlineMeta(mapper, -0.95, 'sail', { clothParts });
+  });
 }
 
-// 14. c2_sea_vessel_ironthorn_icebreaker_longship (draft = 1.65m, vs = 0.032m)
+// 14. c2_sea_vessel_ironthorn_icebreaker_longship (draft = 1.65m, vs = 0.032m, P1 + C)
 function buildIronthornIcebreakerLongshipV3(id, ctx) {
   const vs = 0.032;
   const g = grid(84, 142, 184, vs);
@@ -1332,15 +1576,12 @@ function buildIronthornIcebreakerLongshipV3(id, ctx) {
     sternCastleTopVy: 67,
   });
 
-  // Riveted steel icebreaker ramming prow spur & towering iron-horned beast-head stempost (z = 152..180)
   strand(g, [[cx, 6, 150], [cx, 36, 164], [cx, 54, 174], [cx, 88, 178]], ironArmor, 2.8);
   g.ellipsoid(cx, 91, 178, 4.5, 4.5, 6.0, ironArmor);
   strand(g, [[cx - 3, 93, 176], [cx - 7, 102, 170]], frostSteel, 1.3);
   strand(g, [[cx + 3, 93, 176], [cx + 7, 102, 170]], frostSteel, 1.3);
-  // Sweeping dragon-tail sternpost
   strand(g, [[cx, 64, 16], [cx, 84, 7], [cx, 94, 11]], bogOak, 2.2);
 
-  // 14 overlapping round iron-bossed buckler shields mounted along port & starboard gunwales
   for (let i = 0; i < 7; i += 1) {
     const sz = 52 + i * 13;
     const faceFn = i % 2 === 0 ? crimsonShield : ironArmor;
@@ -1354,12 +1595,10 @@ function buildIronthornIcebreakerLongshipV3(id, ctx) {
     }
   }
 
-  // Quarterdeck helm wheel & flaming iron frost-ward brazier
   stampShipWheel(g, cx, 68, 36, 4, ironArmor, frostSteel);
   g.box(cx - 3, 68, 24, cx + 3, 72, 30, ironArmor);
   g.box(cx - 2, 73, 25, cx + 2, 77, 29, 0xff7b24, 'emissive_lamp');
 
-  // Heavy central oak mast (z = 92, vy = 55..140) + crimson-and-ivory striped billowing Viking square sail
   g.box(cx - 2, 55, 91, cx + 2, 139, 93, bogOak);
   g.box(cx - 28, 124, 91, cx + 28, 126, 93, bogOak);
   drape(
@@ -1382,7 +1621,30 @@ function buildIronthornIcebreakerLongshipV3(id, ctx) {
   }
   drape(g, 18, 7, (u, v) => [cx + Math.round(Math.sin(u * 0.35) * 2), 132 + v, 91 - u], sailRed);
 
-  return finalizeSubmergedV3(id, g, ctx, -1.65);
+  return finalizeSubmergedV3(id, g, ctx, -1.65, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(124) - 0.71).toFixed(4), mapper.toZ(99)]),
+        size: Object.freeze([1.60, 1.42]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xa82924,
+        pin: 'top',
+        amplitude: 0.13,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(136), +(mapper.toZ(91) - 0.29).toFixed(4)]),
+        size: Object.freeze([0.58, 0.20]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xa82924,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.3,
+      }),
+    ]);
+    return makeVesselWaterlineMeta(mapper, -1.65, 'sail_and_icebreaker', { clothParts });
+  });
 }
 
 // ============================================================================
@@ -1390,7 +1652,7 @@ function buildIronthornIcebreakerLongshipV3(id, ctx) {
 // ============================================================================
 
 const V3_MARITIME_SPECS = Object.freeze({
-  // A. 8 Offshore Islands, Wrecks & Encounters (flora_and_landforms)
+  // A. 8 Offshore Islands, Wrecks & Encounters (flora_and_landforms — 100% untouched!)
   c2_sea_island_whitegull_freshwater_cove: Object.freeze({ vs: ISLAND_VS, build: buildWhitegullFreshwaterCoveV3 }),
   c2_sea_island_astral_basalt_pillar_atoll: Object.freeze({ vs: ISLAND_VS, build: buildAstralBasaltPillarAtollV3 }),
   c2_sea_island_spice_caldera_lagoon: Object.freeze({ vs: ISLAND_VS, build: buildSpiceCalderaLagoonV3 }),
@@ -1400,183 +1662,124 @@ const V3_MARITIME_SPECS = Object.freeze({
   c2_sea_encounter_free_league_floating_bazaar: Object.freeze({ vs: ISLAND_VS, build: buildFreeLeagueFloatingBazaarV3 }),
   c2_sea_encounter_black_sail_razor_reef: Object.freeze({ vs: ISLAND_VS, build: buildBlackSailRazorReefV3 }),
 
-  // B. 6 Multicultural Seafaring Vessels (vehicles_ships_and_mechanisms, all vs <= 0.032m)
-  c2_sea_vessel_river_twin_oar_skiff: Object.freeze({ vs: 0.028, build: buildRiverTwinOarSkiffV3 }),
-  c2_sea_vessel_greyharbor_lateen_caravel: Object.freeze({ vs: 0.030, build: buildGreyharborLateenCaravelV3 }),
-  c2_sea_vessel_morningstar_royal_square_brig: Object.freeze({ vs: 0.032, build: buildMorningstarRoyalSquareBrigV3 }),
-  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({ vs: 0.032, build: buildCopperanvilPaddlewheelIroncladV3 }),
-  c2_sea_vessel_emeraldbough_heartwood_trimaran: Object.freeze({ vs: 0.030, build: buildEmeraldboughHeartwoodTrimaranV3 }),
-  c2_sea_vessel_ironthorn_icebreaker_longship: Object.freeze({ vs: 0.032, build: buildIronthornIcebreakerLongshipV3 }),
+  // B. 6 Multicultural Seafaring Vessels (vehicles_ships_and_mechanisms, V3.2 waterline + K + C)
+  c2_sea_vessel_river_twin_oar_skiff: Object.freeze({
+    vs: 0.028,
+    draftMeters: 0.45,
+    propulsion: 'oar',
+    build: buildRiverTwinOarSkiffV3,
+  }),
+  c2_sea_vessel_greyharbor_lateen_caravel: Object.freeze({
+    vs: 0.030,
+    draftMeters: 1.35,
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.09, 1.545, -0.255]), size: Object.freeze([1.44, 1.38]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xe8dfc8, pin: 'left', amplitude: 0.12, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0.06, 1.305, -1.785]), size: Object.freeze([1.02, 0.96]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xe8dfc8, pin: 'left', amplitude: 0.1, phase: 0.85 }),
+      Object.freeze({ position: Object.freeze([0, 2.805, -0.065]), size: Object.freeze([0.58, 0.18]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x386c7a, pin: 'left', amplitude: 0.16, phase: 1.7 }),
+    ]),
+    build: buildGreyharborLateenCaravelV3,
+  }),
+  c2_sea_vessel_morningstar_royal_square_brig: Object.freeze({
+    vs: 0.032,
+    draftMeters: 2.55,
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 0.978, -0.48]), size: Object.freeze([1.38, 0.72]), rotation: Object.freeze([0, 0, 0]), tint: 0xede5d3, pin: 'top', amplitude: 0.12, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.024, -0.48]), size: Object.freeze([1.06, 0.74]), rotation: Object.freeze([0, 0, 0]), tint: 0xede5d3, pin: 'top', amplitude: 0.11, phase: 0.6 }),
+      Object.freeze({ position: Object.freeze([0, 0.88, 0.928]), size: Object.freeze([1.26, 0.66]), rotation: Object.freeze([0, 0, 0]), tint: 0xede5d3, pin: 'top', amplitude: 0.11, phase: 1.2 }),
+      Object.freeze({ position: Object.freeze([0, 1.862, 0.928]), size: Object.freeze([0.94, 0.68]), rotation: Object.freeze([0, 0, 0]), tint: 0xede5d3, pin: 'top', amplitude: 0.1, phase: 1.7 }),
+      Object.freeze({ position: Object.freeze([0, 2.586, -1.004]), size: Object.freeze([0.6, 0.2]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x315580, pin: 'left', amplitude: 0.16, phase: 2.2 }),
+    ]),
+    build: buildMorningstarRoyalSquareBrigV3,
+  }),
+  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({
+    vs: 0.032,
+    draftMeters: 1.85,
+    propulsion: 'steam_paddlewheel',
+    kineticParts: Object.freeze([
+      Object.freeze({ node: 'paddlewheel_rotor', mode: 'rotate', axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0, 0.022, 0]), speed: 1.05 }),
+    ]),
+    build: buildCopperanvilPaddlewheelIroncladV3,
+  }),
+  c2_sea_vessel_emeraldbough_heartwood_trimaran: Object.freeze({
+    vs: 0.030,
+    draftMeters: 0.95,
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.09, 1.645, -0.59]), size: Object.freeze([1.36, 1.86]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xdff0d8, pin: 'left', amplitude: 0.12, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.995, -0.74]), size: Object.freeze([0.64, 0.2]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x4b8f69, pin: 'left', amplitude: 0.16, phase: 1.2 }),
+    ]),
+    build: buildEmeraldboughHeartwoodTrimaranV3,
+  }),
+  c2_sea_vessel_ironthorn_icebreaker_longship: Object.freeze({
+    vs: 0.032,
+    draftMeters: 1.65,
+    propulsion: 'sail_and_icebreaker',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 1.624, 0.16]), size: Object.freeze([1.6, 1.42]), rotation: Object.freeze([0, 0, 0]), tint: 0xa82924, pin: 'top', amplitude: 0.13, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.718, -0.386]), size: Object.freeze([0.58, 0.2]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xa82924, pin: 'left', amplitude: 0.16, phase: 1.3 }),
+    ]),
+    build: buildIronthornIcebreakerLongshipV3,
+  }),
 });
 
 const V3_MARITIME_PRECOMPUTED_BOUNDS = Object.freeze({
   "c2_sea_vessel_river_twin_oar_skiff": {
-    "min": {
-      "x": -1.246,
-      "y": -0.45,
-      "z": -1.89
-    },
-    "max": {
-      "x": 1.246,
-      "y": 1.23,
-      "z": 1.89
-    }
+    "min": { "x": -1.246, "y": -0.45, "z": -1.89 },
+    "max": { "x": 1.246, "y": 1.23, "z": 1.89 }
   },
   "c2_sea_vessel_greyharbor_lateen_caravel": {
-    "min": {
-      "x": -0.705,
-      "y": -1.35,
-      "z": -2.43
-    },
-    "max": {
-      "x": 0.705,
-      "y": 2.91,
-      "z": 2.43
-    }
+    "min": { "x": -0.705, "y": -1.35, "z": -2.43 },
+    "max": { "x": 0.705, "y": 2.91, "z": 2.43 }
   },
   "c2_sea_vessel_morningstar_royal_square_brig": {
-    "min": {
-      "x": -0.816,
-      "y": -2.55,
-      "z": -2.736
-    },
-    "max": {
-      "x": 0.816,
-      "y": 2.698,
-      "z": 2.736
-    }
+    "min": { "x": -0.816, "y": -2.55, "z": -2.736 },
+    "max": { "x": 0.816, "y": 2.698, "z": 2.736 }
   },
   "c2_sea_vessel_copperanvil_paddlewheel_ironclad": {
-    "min": {
-      "x": -1.36,
-      "y": -1.85,
-      "z": -2.512
-    },
-    "max": {
-      "x": 1.36,
-      "y": 2.438,
-      "z": 2.512
-    }
+    "min": { "x": -1.424, "y": -1.85, "z": -2.512 },
+    "max": { "x": 1.424, "y": 2.438, "z": 2.512 }
   },
   "c2_sea_vessel_emeraldbough_heartwood_trimaran": {
-    "min": {
-      "x": -1.545,
-      "y": -0.95,
-      "z": -2.325
-    },
-    "max": {
-      "x": 1.545,
-      "y": 3.16,
-      "z": 2.325
-    }
+    "min": { "x": -1.545, "y": -0.95, "z": -2.325 },
+    "max": { "x": 1.545, "y": 3.16, "z": 2.325 }
   },
   "c2_sea_vessel_ironthorn_icebreaker_longship": {
-    "min": {
-      "x": -0.912,
-      "y": -1.65,
-      "z": -2.864
-    },
-    "max": {
-      "x": 0.912,
-      "y": 2.83,
-      "z": 2.864
-    }
+    "min": { "x": -0.912, "y": -1.65, "z": -2.864 },
+    "max": { "x": 0.912, "y": 2.83, "z": 2.864 }
   },
   "c2_sea_island_whitegull_freshwater_cove": {
-    "min": {
-      "x": -2.8,
-      "y": -1.2,
-      "z": -2.7
-    },
-    "max": {
-      "x": 2.8,
-      "y": 3.6,
-      "z": 2.7
-    }
+    "min": { "x": -2.8, "y": -1.2, "z": -2.7 },
+    "max": { "x": 2.8, "y": 3.6, "z": 2.7 }
   },
   "c2_sea_island_astral_basalt_pillar_atoll": {
-    "min": {
-      "x": -2.8,
-      "y": -1.2,
-      "z": -2.78
-    },
-    "max": {
-      "x": 2.8,
-      "y": 4.04,
-      "z": 2.78
-    }
+    "min": { "x": -2.8, "y": -1.2, "z": -2.78 },
+    "max": { "x": 2.8, "y": 4.04, "z": 2.78 }
   },
   "c2_sea_island_spice_caldera_lagoon": {
-    "min": {
-      "x": -2.84,
-      "y": -1.2,
-      "z": -2.78
-    },
-    "max": {
-      "x": 2.84,
-      "y": 3.68,
-      "z": 2.78
-    }
+    "min": { "x": -2.84, "y": -1.2, "z": -2.78 },
+    "max": { "x": 2.84, "y": 3.68, "z": 2.78 }
   },
   "c2_sea_island_frost_drift_ice_seal_skerries": {
-    "min": {
-      "x": -2.8,
-      "y": -1.2,
-      "z": -2.7
-    },
-    "max": {
-      "x": 2.8,
-      "y": 3.56,
-      "z": 2.7
-    }
+    "min": { "x": -2.8, "y": -1.2, "z": -2.7 },
+    "max": { "x": 2.8, "y": 3.56, "z": 2.7 }
   },
   "c2_sea_wreck_sunken_treasure_galleon_shoal": {
-    "min": {
-      "x": -2.72,
-      "y": -1.2,
-      "z": -2.98
-    },
-    "max": {
-      "x": 2.72,
-      "y": 3.84,
-      "z": 2.98
-    }
+    "min": { "x": -2.72, "y": -1.2, "z": -2.98 },
+    "max": { "x": 2.72, "y": 3.84, "z": 2.98 }
   },
   "c2_sea_encounter_humpback_whale_spout_pod": {
-    "min": {
-      "x": -2.8,
-      "y": -1.2,
-      "z": -3.02
-    },
-    "max": {
-      "x": 2.8,
-      "y": 3.92,
-      "z": 3.02
-    }
+    "min": { "x": -2.8, "y": -1.2, "z": -3.02 },
+    "max": { "x": 2.8, "y": 3.92, "z": 3.02 }
   },
   "c2_sea_encounter_free_league_floating_bazaar": {
-    "min": {
-      "x": -2.92,
-      "y": -1.2,
-      "z": -2.82
-    },
-    "max": {
-      "x": 2.92,
-      "y": 3.68,
-      "z": 2.82
-    }
+    "min": { "x": -2.92, "y": -1.2, "z": -2.82 },
+    "max": { "x": 2.92, "y": 3.68, "z": 2.82 }
   },
   "c2_sea_encounter_black_sail_razor_reef": {
-    "min": {
-      "x": -2.8,
-      "y": -1.2,
-      "z": -2.74
-    },
-    "max": {
-      "x": 2.8,
-      "y": 3.84,
-      "z": 2.74
-    }
+    "min": { "x": -2.8, "y": -1.2, "z": -2.74 },
+    "max": { "x": 2.8, "y": 3.84, "z": 2.74 }
   }
 });
 const _boundsCache = new Map();
@@ -1614,6 +1817,34 @@ export function upgradeMaritimeEntry(entry) {
     c.bounds ? Object.freeze({ ...c, bounds: Object.freeze({ min: scaleVec(c.bounds.min), max: scaleVec(c.bounds.max) }) }) : c
   );
 
+  let vesselExtras = {};
+  if (spec.propulsion) {
+    const beamM = +(bounds.max.x - bounds.min.x).toFixed(4);
+    const lengthM = +(bounds.max.z - bounds.min.z).toFixed(4);
+    const draftMeters = spec.draftMeters;
+    vesselExtras = {
+      waterlineY: 0,
+      groundingMode: 'waterline',
+      hullProfile: Object.freeze({
+        lengthMeters: lengthM,
+        beamMeters: beamM,
+        draftMeters,
+        waterlineY: 0,
+      }),
+      vehicleMeta: Object.freeze({
+        kind: 'watercraft',
+        propulsion: spec.propulsion,
+        groundingMode: 'waterline',
+        waterlineY: 0,
+        draftMeters,
+        lengthMeters: lengthM,
+        beamMeters: beamM,
+      }),
+      ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+      ...(spec.kineticParts ? { kineticParts: spec.kineticParts } : {}),
+    };
+  }
+
   return Object.freeze({
     ...entry,
     craftTier: MASTER,
@@ -1624,6 +1855,7 @@ export function upgradeMaritimeEntry(entry) {
       voxelSizeMeters: spec.vs,
     }),
     budgetVariant: entry,
+    ...vesselExtras,
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

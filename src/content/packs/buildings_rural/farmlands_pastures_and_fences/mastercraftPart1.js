@@ -13,6 +13,7 @@
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import {
+  drape,
   finish,
   grid,
   lathe,
@@ -1080,6 +1081,7 @@ export const PART1_RURAL_MEASURED_SPANS = Object.freeze({
 });
 
 export function upgradePart1RuralEntry(entry) {
+  if (W04_PART1_RURAL_SPECS[entry.id]) return upgradeW04Part1RuralEntry(entry);
   const v3 = PART1_RURAL_V3_BUILDERS[entry.id];
   if (!v3) return entry;
   const span = PART1_RURAL_MEASURED_SPANS[entry.id];
@@ -1192,5 +1194,872 @@ export function upgradePart1RuralEntry(entry) {
   return Object.freeze({
     ...upgraded,
     bounds: shiftedBounds,
+  });
+}
+
+
+/* ============================================================================
+ * Session 2 W04-C08 V3.2 Rural Windmill Kinetics, 4-Facade Thatch Shed & Wattle Hurdle
+ * (Strictly scoped to 3 W04 IDs; remaining 13 Part 1 siblings remain untouched!)
+ * ========================================================================== */
+
+const GRADE_W04_RUR = 16; // 16 * 0.0625m = 1.00m submerged stone plinth -> minY = -1.00m <= -0.90m (slope_foundation_gap = 0)
+
+function makeOctantPalW04(baseHex, count = 6) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = Math.min(7, i);
+    out.push(
+      (Math.min(255, r0 + d) << 16) |
+        (Math.min(255, g0 + d) << 8) |
+        Math.min(255, b0 + d)
+    );
+  }
+  return out;
+}
+
+function calmStoneRurW04(baseHex, isDistant = false) {
+  if (isDistant) {
+    const pal = makeOctantPalW04(baseHex, 2);
+    return (x, y, z) => pal[(((x / 28) | 0) + ((y / 20) | 0) + ((z / 28) | 0)) & 1];
+  }
+  const pal = makeOctantPalW04(baseHex, 6);
+  return (x, y, z) => {
+    const cy = (y / 5) | 0;
+    const cx = ((x + z + (cy & 1) * 5) / 10) | 0;
+    return pal[(cx * 5 + cy * 11) % 6];
+  };
+}
+
+function calmPlasterRurW04(baseHex, isDistant = false) {
+  if (isDistant) {
+    const pal = makeOctantPalW04(baseHex, 2);
+    return (x, y, z) => pal[(((x / 28) | 0) + ((y / 20) | 0) + ((z / 28) | 0)) & 1];
+  }
+  const pal = makeOctantPalW04(baseHex, 6);
+  return (x, y, z) => pal[(((x / 9) | 0) * 3 + ((y / 7) | 0) * 7 + ((z / 9) | 0) * 5) % 6];
+}
+
+function calmWoodRurW04(baseHex, isDistant = false) {
+  if (isDistant) {
+    const pal = makeOctantPalW04(baseHex, 2);
+    return (x, y, z) => pal[(((x / 28) | 0) + ((y / 20) | 0) + ((z / 28) | 0)) & 1];
+  }
+  const pal = makeOctantPalW04(baseHex, 6);
+  return (x, y, z) => pal[(((x / 10) | 0) + ((z / 10) | 0) + ((y / 5) | 0)) % 6];
+}
+
+function calmThatchRurW04(baseHex, isDistant = false) {
+  if (isDistant) {
+    const pal = makeOctantPalW04(baseHex, 2);
+    return (x, y, z) => pal[(((x / 28) | 0) + ((z / 24) | 0)) & 1];
+  }
+  const pal = makeOctantPalW04(baseHex, 8);
+  return (x, y, z) => {
+    const row = (z / 6) | 0;
+    const col = ((x + (row & 1) * 5) / 10) | 0;
+    return pal[(col * 5 + row * 11 + ((y / 4) | 0)) & 7];
+  };
+}
+
+function lockCalmRuralRoofW04(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 6 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      g.box(x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+function sculptHollowRuralPlinthW04(g, x0, z0, x1, z1, plinthMat, cobbleMat, quoinMat, topY = GRADE_W04_RUR - 1) {
+  g.box(x0, 0, z0, x1, topY - 4, z1, plinthMat);
+  g.box(x0 + 1, topY - 4, z0 + 1, x1 - 1, topY, z1 - 1, cobbleMat);
+  if (x1 - x0 > 26 && z1 - z0 > 26) {
+    g.clearBox(x0 + 6, 2, z0 + 6, x1 - 6, topY - 5, z1 - 6);
+  }
+  for (const cx of [x0, x1 - 5]) {
+    for (const cz of [z0, z1 - 5]) {
+      g.box(cx, 0, cz, cx + 5, topY, cz + 5, quoinMat);
+    }
+  }
+}
+
+function cutRuralReliefWindowZW04(g, wx, wy, zWall, side, oak, shutter, glass, isDistant, halfW = 6, h = 13) {
+  const Z = (d) => zWall + side * d;
+  g.clearBox(wx - halfW, wy, Math.min(Z(-5), Z(2)), wx + halfW, wy + h, Math.max(Z(-5), Z(2)));
+  g.box(wx - halfW, wy, Z(-4), wx + halfW, wy + h, Z(-4), glass);
+  g.box(wx - halfW - 3, wy - 2, Math.min(Z(-2), Z(2)), wx + halfW + 3, wy - 1, Math.max(Z(-2), Z(2)), oak);
+  g.box(wx - halfW - 3, wy + h + 1, Math.min(zWall, Z(2)), wx + halfW + 3, wy + h + 2, Math.max(zWall, Z(2)), oak);
+  for (const s of [-1, 1]) {
+    g.box(wx + s * (halfW + 1), wy, Math.min(Z(-3), Z(1)), wx + s * (halfW + 1), wy + h, Math.max(Z(-3), Z(1)), oak);
+    const sx0 = Math.min(wx + s * (halfW + 2), wx + s * (halfW + 5));
+    const sx1 = Math.max(wx + s * (halfW + 2), wx + s * (halfW + 5));
+    g.box(sx0, wy, Math.min(zWall, Z(1)), sx1, wy + h - 1, Math.max(zWall, Z(1)), shutter);
+  }
+  if (!isDistant) {
+    g.box(wx, wy, Z(-2), wx, wy + h, Z(-2), oak);
+    g.box(wx - halfW, wy + 7, Z(-2), wx + halfW, wy + 7, Z(-2), oak);
+  }
+}
+
+function cutRuralReliefWindowXW04(g, xWall, wy, wz, side, oak, shutter, glass, isDistant, halfW = 6, h = 13) {
+  const X = (d) => xWall + side * d;
+  g.clearBox(Math.min(X(-5), X(2)), wy, wz - halfW, Math.max(X(-5), X(2)), wy + h, wz + halfW);
+  g.box(X(-4), wy, wz - halfW, X(-4), wy + h, wz + halfW, glass);
+  g.box(Math.min(X(-2), X(2)), wy - 2, wz - halfW - 3, Math.max(X(-2), X(2)), wy - 1, wz + halfW + 3, oak);
+  g.box(Math.min(xWall, X(2)), wy + h + 1, wz - halfW - 3, Math.max(xWall, X(2)), wy + h + 2, wz + halfW + 3, oak);
+  for (const s of [-1, 1]) {
+    g.box(Math.min(X(-3), X(1)), wy, wz + s * (halfW + 1), Math.max(X(-3), X(1)), wy + h, wz + s * (halfW + 1), oak);
+    const sz0 = Math.min(wz + s * (halfW + 2), wz + s * (halfW + 5));
+    const sz1 = Math.max(wz + s * (halfW + 2), wz + s * (halfW + 5));
+    g.box(Math.min(xWall, X(1)), wy, sz0, Math.max(xWall, X(1)), wy + h - 1, sz1, shutter);
+  }
+  if (!isDistant) {
+    g.box(X(-2), wy, wz, X(-2), wy + h, wz, oak);
+    g.box(X(-2), wy + 7, wz - halfW, X(-2), wy + 7, wz + halfW, oak);
+  }
+}
+
+function measureOccupiedBoxRurW04(g) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
+  const S = X * Z;
+  let x0 = X, x1 = -1, y0 = Y, y1 = -1, z0 = Z, z1 = -1;
+  for (let y = 0; y < Y; y += 1) {
+    for (let z = 0; z < Z; z += 1) {
+      const row = y * S + z * X;
+      for (let x = 0; x < X; x += 1) {
+        if (!cells[row + x]) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+    }
+  }
+  return [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1, x0, z0];
+}
+
+function makeRuralShellSpecW04(plan, stairs, measured, roomKind0, roomKind1) {
+  const [spanX, , spanZ, xMin, zMin] = measured;
+  const [a, b, c, d] = plan.bounds;
+  const { floor, plate, doorW } = plan;
+  const mid = Math.floor((a + b) / 2);
+  const X = (coord) => +((coord - xMin - spanX * 0.5) * BLD_VS).toFixed(4);
+  const Z = (coord) => +((coord - zMin - spanZ * 0.5) * BLD_VS).toFixed(4);
+
+  const story1M = +((floor - GRADE_W04_RUR + 1) * BLD_VS).toFixed(4);
+  const story2M = +((plate - floor) * BLD_VS).toFixed(4);
+  const roomCx = X((a + b + 1) * 0.5);
+  const roomCz = Z((c + d + 1) * 0.5);
+  const roomHx = +(((b - a - 9) * BLD_VS) * 0.5).toFixed(4);
+  const roomHz = +(((d - c - 9) * BLD_VS) * 0.5).toFixed(4);
+  const doorHalfM = +((doorW * BLD_VS) * 0.5).toFixed(4);
+
+  const stairRect = {
+    x: X(stairs.x + stairs.width * 0.5),
+    z: Z(stairs.z - (stairs.treads * stairs.run) * 0.5),
+    hx: +((stairs.width * BLD_VS) * 0.5 + 0.1).toFixed(4),
+    hz: +((stairs.treads * stairs.run * BLD_VS) * 0.5).toFixed(4),
+  };
+
+  const wOff = Math.max(28, Math.floor((b - a) * 0.28));
+  const windows = Object.freeze([
+    Object.freeze({ x: X(mid - wOff + 0.5), z: +(roomCz + roomHz - 0.4).toFixed(4), hx: 0.5, hz: 0.4 }),
+    Object.freeze({ x: X(mid + wOff + 0.5), z: +(roomCz + roomHz - 0.4).toFixed(4), hx: 0.5, hz: 0.4 }),
+    Object.freeze({ x: +(roomCx - roomHx + 0.4).toFixed(4), z: roomCz, hx: 0.4, hz: 0.5 }),
+    Object.freeze({ x: +(roomCx + roomHx - 0.4).toFixed(4), z: roomCz, hx: 0.4, hz: 0.5 }),
+  ]);
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: 'kingdom_morningstar',
+    wealthTier: 2,
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: story1M,
+        kind: roomKind0,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([
+          Object.freeze({
+            x: X(mid + 0.5),
+            z: +(roomCz + roomHz - 0.75).toFixed(4),
+            hx: doorHalfM,
+            hz: 0.75,
+          }),
+        ]),
+        windows,
+        stairs: Object.freeze([Object.freeze({ ...stairRect, landing: 'south' })]),
+        fixed: Object.freeze([]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: story1M,
+        ceiling: story2M,
+        kind: roomKind1,
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows,
+        stairs: Object.freeze([Object.freeze({ ...stairRect, landing: 'north' })]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+function makeRuralFoundationMetaW04(spanX, spanZ) {
+  const hw = +((spanX * BLD_VS) * 0.5).toFixed(4);
+  const hd = +((spanZ * BLD_VS) * 0.5).toFixed(4);
+  const minY = +(-GRADE_W04_RUR * BLD_VS).toFixed(4);
+  return Object.freeze({
+    plinthDepthM: 1.0,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: minY, z: -hd }),
+      Object.freeze({ x: hw, y: minY, z: -hd }),
+      Object.freeze({ x: -hw, y: minY, z: hd }),
+      Object.freeze({ x: hw, y: minY, z: hd }),
+    ]),
+  });
+}
+
+function buildRuralProceduralFourFacadeCoreW04(cfg, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = GRADE_W04_RUR;
+  const floor = 66; // 16 + 17 * 3 - 1 = 66 (3.1875m clear story 1 height, exact STAIR_SPEC!)
+  const plate = cfg.plate; // 114 -> (114 - 66) * 0.0625 = 3.0m clear story 2 height!
+
+  const g = grid(W, H, D, BLD_VS);
+  const plinthStone = calmStoneRurW04(0x5c5850, isDistant);
+  const quoinStone = calmStoneRurW04(0x746e64, isDistant);
+  const cobbleYard = calmStoneRurW04(0x7e766a, isDistant);
+  const wall = calmPlasterRurW04(cfg.wallHex, isDistant);
+  const oak = calmWoodRurW04(cfg.woodHex, isDistant);
+  const plank = calmWoodRurW04(cfg.floorHex, isDistant);
+  const shutter = calmWoodRurW04(cfg.shutterHex, isDistant);
+  const cover = calmThatchRurW04(cfg.roofHex, isDistant);
+  const iron = calmStoneRurW04(0x3a404a, isDistant);
+  const brass = calmStoneRurW04(0xc8963a, isDistant);
+  const glass = calmPlasterRurW04(0x88c0d8, isDistant);
+  const brick = calmStoneRurW04(0x844c3c, isDistant);
+
+  // 1. Hollow-cored -1.00m continuous battered stone plinth + walkable floor slab
+  sculptHollowRuralPlinthW04(g, cfg.yard[0], cfg.yard[1], cfg.yard[2], cfg.yard[3], plinthStone, cobbleYard, quoinStone, grade - 1);
+  g.box(a, grade - 2, c, b, grade - 1, d + 8, plank);
+
+  // 2. 5-cell exterior walls with battered stone dado + empty procedural rooms
+  g.box(a, grade, c, b, plate + 1, d, wall);
+  g.box(a, grade, c, b, grade + 10, d, plinthStone);
+  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
+
+  // 3. 4-FACADE PHYSICAL 3D RELIEF:
+  // Stepped corner quoins, dado coping, mid-story belt beams, eave wall-plates, and pilasters/buttresses every <= 24 cells (1.5m <= 2.5m)!
+  for (const cx of [a, b - 4]) {
+    for (const cz of [c, d - 4]) {
+      g.box(cx - 2, 0, cz - 2, cx + 5, floor + 2, cz + 5, oak);
+      g.box(cx - 1, floor + 3, cz - 1, cx + 4, plate - 2, cz + 4, oak);
+    }
+  }
+  for (const by of [grade + 2, grade + 9, floor - 1, plate - 4]) {
+    const mat = by < grade + 12 ? quoinStone : oak;
+    g.box(a - 2, by, c - 1, b + 2, by + 2, c, mat);
+    g.box(a - 2, by, d, b + 2, by + 2, d + 1, mat);
+    g.box(a - 1, by, c - 1, a, by + 2, d + 1, mat);
+    g.box(b, by, c - 1, b + 1, by + 2, d + 1, mat);
+  }
+  for (let px = a + 22; px <= b - 22; px += 24) {
+    // Rear (-Z) stepped stone & timber buttresses
+    g.box(px - 2, 0, c - 3, px + 2, floor + 1, c - 1, quoinStone);
+    g.box(px - 1, floor + 2, c - 2, px + 1, plate - 3, c - 1, oak);
+    // Front (+Z) stepped pilasters (outside front doorway)
+    if (Math.abs(px - mid) > 20) {
+      g.box(px - 2, 0, d + 1, px + 2, floor + 1, d + 3, quoinStone);
+      g.box(px - 1, floor + 2, d + 1, px + 1, plate - 3, d + 2, oak);
+    }
+  }
+  for (let pz = c + 22; pz <= d - 22; pz += 24) {
+    // West (-X) & East (+X) stepped buttresses & timber framing posts
+    g.box(a - 3, 0, pz - 2, a - 1, floor + 1, pz + 2, quoinStone);
+    g.box(a - 2, floor + 2, pz - 1, a - 1, plate - 3, pz + 1, oak);
+    g.box(b + 1, 0, pz - 2, b + 3, floor + 1, pz + 2, quoinStone);
+    g.box(b + 1, floor + 2, pz - 1, b + 2, plate - 3, pz + 1, oak);
+  }
+  // Projecting eave rafter tails & gable corbels on ALL 4 FACADES!
+  for (let rx = a + 6; rx <= b - 6; rx += 16) {
+    g.box(rx, plate - 3, c - 5, rx + 2, plate - 1, c - 1, oak);
+    g.box(rx, plate - 3, d + 1, rx + 2, plate - 1, d + 5, oak);
+  }
+  for (let rz = c + 10; rz <= d - 10; rz += 16) {
+    g.box(a - 4, plate - 4, rz, a - 1, plate - 2, rz + 2, oak);
+    g.box(b + 1, plate - 4, rz, b + 4, plate - 2, rz + 2, oak);
+  }
+
+  // Rear (-Z) Recessed Barn/Mill Delivery Service Door + Projecting Hood Beam & Rainwater Drain Channel!
+  const rearDoorX = mid + 16;
+  g.clearBox(rearDoorX - 7, grade, c, rearDoorX + 7, grade + 30, c + 2);
+  g.box(rearDoorX - 7, grade, c + 2, rearDoorX + 7, grade + 30, c + 3, plank);
+  g.box(rearDoorX - 9, grade, c - 2, rearDoorX - 8, grade + 32, c, oak);
+  g.box(rearDoorX + 8, grade, c - 2, rearDoorX + 9, grade + 32, c, oak);
+  g.box(rearDoorX - 10, grade + 31, c - 3, rearDoorX + 10, grade + 34, c, oak);
+  g.box(b - 14, grade, c - 2, b - 12, plate - 4, c - 1, iron);
+
+  // 4. Upper 2F floor slab + 17-tread walkable timber staircase (omitted at distant LOD1)
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  const stairs = { x: a + 8, z: d - 15, width: 20, treads: 17, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  if (!isDistant) {
+    for (let z = c + 12; z <= d - 12; z += 18) {
+      g.box(stairs.x + stairs.width + 3, floor - 4, z, b - 5, floor - 3, z + 2, oak);
+    }
+    g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+    g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, oak);
+    for (let i = 0; i < stairs.treads; i += 1) {
+      const ty = grade - 1 + (i + 1) * stairs.rise;
+      const tz0 = stairs.z - i * stairs.run - 3;
+      const tz1 = stairs.z - i * stairs.run;
+      g.box(stairs.x, Math.max(grade, ty - 4), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+      g.box(stairs.x + stairs.width - 2, grade, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 10), tz1, oak);
+    }
+    for (let i = 0; i < stairs.treads; i += 1) {
+      const ty = grade - 1 + (i + 1) * stairs.rise;
+      const tz0 = stairs.z - i * stairs.run - 3;
+      const tz1 = stairs.z - i * stairs.run;
+      g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+    }
+  }
+
+  // 5. Recessed 5-cell windows with 3D sills, lintels & shutters on ALL 4 FACADES!
+  const wxOff = Math.max(28, Math.floor((b - a) * 0.28));
+  for (const s of [-1, 1]) {
+    cutRuralReliefWindowZW04(g, mid + s * wxOff, grade + 14, d, 1, oak, shutter, glass, isDistant);
+    cutRuralReliefWindowZW04(g, mid + s * wxOff, floor + 12, d, 1, oak, shutter, glass, isDistant);
+    if (Math.abs((mid + s * wxOff) - rearDoorX) > 16) {
+      cutRuralReliefWindowZW04(g, mid + s * wxOff, grade + 14, c, -1, oak, shutter, glass, isDistant);
+    }
+    cutRuralReliefWindowZW04(g, mid + s * wxOff, floor + 12, c, -1, oak, shutter, glass, isDistant);
+  }
+  for (const wz of [c + 28, d - 30]) {
+    cutRuralReliefWindowXW04(g, b, floor + 12, wz, 1, oak, shutter, glass, isDistant);
+    cutRuralReliefWindowXW04(g, a, floor + 12, wz, -1, oak, shutter, glass, isDistant);
+  }
+
+  // 6. Front walkable doorway (29 cells = 1.8125m x 44 cells = 2.75m) + porch hood
+  g.clearBox(mid - 14, grade, d - 6, mid + 14, grade + 43, d + 5);
+  g.box(mid - 17, grade, d - 2, mid - 15, grade + 45, d + 4, oak);
+  g.box(mid + 15, grade, d - 2, mid + 17, grade + 45, d + 4, oak);
+  g.box(mid - 18, grade + 44, d - 2, mid + 18, grade + 47, d + 5, oak);
+  for (let dz = 0; dz <= 10; dz += 1) {
+    const py = grade + 48 - Math.floor(dz / 3);
+    g.box(mid - 20, py, d + dz, mid + 20, py + 2, d + dz, cover);
+  }
+
+  // 7. Watertight roof closure
+  lockCalmRuralRoofW04(g, {
+    x0: a, x1: b, z0: c, z1: d,
+    plate, rise: cfg.rise, hip: cfg.hip ?? false, kick: cfg.kick ?? 0, sag: cfg.sag ?? 0,
+    cover, wall, over: cfg.over ?? 6,
+  });
+
+  return {
+    g, isDistant, plinthStone, quoinStone, cobbleYard, wall, oak, plank, shutter, cover, iron, brass, glass, brick,
+    a, b, c, d, mid, grade, floor, plate, stairs,
+  };
+}
+
+function finalizeW04RuralBuilding(id, core, cfg, ctx, extraOpts = {}) {
+  const { g, a, b, c, d, mid, grade, floor, plate, stairs, plinthStone } = core;
+  g.box(mid - 15, grade - 2, d - 6, mid + 15, grade - 1, d + 6, plinthStone);
+  g.clearBox(mid - 14, grade, d - 6, mid + 14, grade + 43, d + 6);
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+
+  const measured = measureOccupiedBoxRurW04(g);
+  const [spanX, , spanZ, xMin, zMin] = measured;
+  const toX = (gx) => +((gx - xMin - spanX * 0.5) * BLD_VS).toFixed(4);
+  const toY = (gy) => +((gy - GRADE_W04_RUR) * BLD_VS).toFixed(4);
+  const toZ = (gz) => +((gz - zMin - spanZ * 0.5) * BLD_VS).toFixed(4);
+
+  const shellSpec = makeRuralShellSpecW04(
+    { bounds: [a, b, c, d], floor, plate, doorW: 29 },
+    stairs,
+    measured,
+    cfg.roomKinds[0],
+    cfg.roomKinds[1]
+  );
+  const foundationMeta = makeRuralFoundationMetaW04(spanX, spanZ);
+
+  const kineticParts = extraOpts.gridKineticParts
+    ? Object.freeze(
+        extraOpts.gridKineticParts.map((kp) =>
+          Object.freeze({
+            node: kp.node,
+            mode: kp.mode ?? 'rotate',
+            axis: Object.freeze([...kp.axis]),
+            pivot: Object.freeze([toX(kp.gx), toY(kp.gy), toZ(kp.gz)]),
+            speed: kp.speed ?? 0.68,
+          })
+        )
+      )
+    : undefined;
+
+  const story1M = +((floor - grade + 1) * BLD_VS).toFixed(4);
+  const story2M = +((plate - floor) * BLD_VS).toFixed(4);
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, story1M],
+    rooms: [
+      { id: 'ground_workshop', floor: 0, bounds: [a + 5, grade, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'upper_granary_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: mid + 24, z: c + 36, reservedOnly: true },
+      { floor: 1, x: mid + 24, z: c + 36, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 29 * BLD_VS, height: 44 * BLD_VS },
+    doorBaseY: 0,
+    storyHeightsMeters: [story1M, story2M],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
+  };
+
+  const yShift = -(GRADE_W04_RUR * BLD_VS); // -1.00m
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    ...(kineticParts ? { kineticParts } : {}),
+    groundOffsetY: 0,
+  });
+
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yShift;
+    }
+    if (extraOpts.namedSubmeshes && extraOpts.namedSubmeshes[buf.materialKey]) {
+      const subName = extraOpts.namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + yShift).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + yShift).toFixed(5), z: h.bounds.max.z },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  h._w04Measured = measured;
+  return attachRuralVoxelStats(h, g, yShift);
+}
+
+// 1. W04 V3.2 Water & Wind Dual-Drive Timber-Stone Grain Mill ('c10_frm_timber_water_windmill', P1 + K)
+function buildW04TimberWaterWindmillV3(id, ctx) {
+  const MAT_ROTOR = 'windmill_rotor';
+  const MAT_WHEEL = 'waterwheel_rotor';
+  const plan = [36, 184, 22, 138]; // inner 139 x 107 = 8.69m x 6.69m >= 7.5m x 6.0m
+  const cfg = {
+    dims: [204, 228, 166],
+    plan,
+    yard: [4, 12, 198, 152],
+    plate: 114,
+    rise: 28, // Main roof peaks at 114 + 2 + 28 = 144 < 147 (100% below rotor sweep circle -> projected = 0!)
+    hip: false,
+    over: 6,
+    wallHex: 0xded2ba,
+    woodHex: 0x583820,
+    floorHex: 0x8c603a,
+    shutterHex: 0x385c48,
+    roofHex: 0xb68238,
+    roomKinds: ['water_wind_mill_hall', 'grain_hopper_loft'],
+  };
+  const core = buildRuralProceduralFourFacadeCoreW04(cfg, ctx);
+  const { g, isDistant, plinthStone, quoinStone, oak, plank, iron, brass, brick, mid, grade } = core;
+  const sailCloth = calmPlasterRurW04(0xf0e6d2, isDistant);
+  const sailClothAlt = calmPlasterRurW04(0xd8c6a6, isDistant);
+  const streamWater = calmPlasterRurW04(0x2894c4, isDistant);
+
+  // Rear (-Z) Exterior Stepped Brick Chimney Flue (adds asymmetric rear 3D relief!)
+  g.box(mid - 26, 0, 14, mid - 14, 150, 22, brick);
+  g.box(mid - 27, 147, 13, mid - 13, 150, 23, quoinStone);
+
+  // West (-X) Elevated Stone-and-Timber Aqueduct Flume & Isolated Rotating Spoked Waterwheel ('waterwheel_rotor')
+  g.box(6, grade, 40, 16, grade + 48, 48, plinthStone);
+  g.box(6, grade, 112, 16, grade + 48, 120, plinthStone);
+  g.box(5, grade + 46, 36, 17, grade + 54, 124, oak);
+  g.box(7, grade + 49, 38, 15, grade + 53, 122, streamWater);
+
+  // Stationary iron drive axle piercing west wall (x = 24..40) + rotating waterwheel submesh (x = 18..23, cy = grade + 38, cz = 80, r = 24)
+  const wCy = grade + 38;
+  const wCz = 80;
+  g.box(24, wCy - 2, wCz - 2, 41, wCy + 2, wCz + 2, iron, 'forged_metal');
+  g.box(18, wCy - 3, wCz - 3, 23, wCy + 3, wCz + 3, iron, MAT_WHEEL);
+  for (let dy = -24; dy <= 24; dy += 1) {
+    for (let dz = -24; dz <= 24; dz += 1) {
+      const r = Math.hypot(dy, dz);
+      const isRim = r >= 19.5 && r <= 24;
+      const isSpoke = r < 19.5 && (Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1);
+      if (isRim || isSpoke) {
+        g.box(19, wCy + dy, wCz + dz, 22, wCy + dy, wCz + dz, isRim ? oak : plank, MAT_WHEEL);
+      }
+    }
+  }
+
+  // Rooftop Slender Octagonal Timber-and-Stone Wind-Cap Tower (|x - mid| <= 15 <= 0.7 * 34 = 23.8 -> projected = 0!)
+  const tcz = 78;
+  for (let dy = 122; dy <= 196; dy += 1) {
+    for (let dz = -15; dz <= 15; dz += 1) {
+      for (let dx = -15; dx <= 15; dx += 1) {
+        const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dx) + Math.abs(dz) - 9);
+        if (oct > 15) continue;
+        if (oct >= 12 || dy === 122 || dy === 196) {
+          const isRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
+          g.set(mid + dx, dy, tcz + dz, (isRib ? oak : quoinStone)(mid + dx, dy, tcz + dz));
+        }
+      }
+    }
+  }
+  for (let s = 0; s <= 12; s += 1) {
+    const r = Math.max(2, 16 - Math.floor((s * 14) / 12));
+    g.box(mid - r, 197 + s, tcz - r, mid + r, 197 + s, tcz + r, brass);
+  }
+
+  // Forward Wind-Shaft (inside hub r < 0.55 * 34 = 18.7) + Isolated 4-Sail Windmill Rotor ('windmill_rotor', clearanceM = 0.6875m >= 0.45m!)
+  const axY = 186;
+  const sailZ = tcz + 26; // 104: 11 cells (0.6875m >= 0.45m!) forward of tower front face z = 93!
+  const sr = 34;
+  g.box(mid - 2, axY - 2, tcz + 12, mid + 2, axY + 2, sailZ - 1, iron, 'forged_metal');
+
+  // Rotor hub & 4 orthogonal cross spars at sailZ..sailZ+1 (satisfies rotorClearance(g) in v3-kinetics.mjs!)
+  g.box(mid - 2, axY - 2, sailZ, mid + 2, axY + 2, sailZ + 2, iron, MAT_ROTOR);
+  g.box(mid - 1, axY - sr, sailZ, mid + 1, axY + sr, sailZ + 1, oak, MAT_ROTOR);
+  g.box(mid - sr, axY - 1, sailZ, mid + sr, axY + 1, sailZ + 1, oak, MAT_ROTOR);
+
+  // Exactly 4 taut canvas sail drapes (g.drapes.length === 4, zero holes, MAT_ROTOR submesh!)
+  drape(g, 9, 23, (u, v) => [mid + 2 + u, axY + 9 + v, sailZ + (u > 5 ? 1 : 0)], sailCloth, MAT_ROTOR);
+  drape(g, 9, 23, (u, v) => [mid - 2 - u, axY - 9 - v, sailZ + (u > 5 ? 1 : 0)], sailCloth, MAT_ROTOR);
+  drape(g, 23, 9, (u, v) => [mid + 9 + u, axY - 2 - v, sailZ + (v > 5 ? 1 : 0)], sailClothAlt, MAT_ROTOR);
+  drape(g, 23, 9, (u, v) => [mid - 9 - u, axY + 2 + v, sailZ + (v > 5 ? 1 : 0)], sailClothAlt, MAT_ROTOR);
+
+  return finalizeW04RuralBuilding(id, core, cfg, ctx, {
+    namedSubmeshes: {
+      [MAT_ROTOR]: 'windmill_rotor',
+      [MAT_WHEEL]: 'waterwheel_rotor',
+    },
+    gridKineticParts: [
+      { node: 'windmill_rotor', mode: 'rotate', axis: [0, 0, 1], gx: mid + 0.5, gy: axY + 0.5, gz: sailZ + 1, speed: 0.72 },
+      { node: 'waterwheel_rotor', mode: 'rotate', axis: [1, 0, 0], gx: 20.5, gy: wCy + 0.5, gz: wCz + 0.5, speed: -0.95 },
+    ],
+  });
+}
+
+// 2. W04 V3.2 Thick-Thatched Heavy-Timber Farm Tool & Forage Barn ('c10_frm_tool_thatch_shed', P1)
+function buildW04ToolThatchShedV3(id, ctx) {
+  const plan = [20, 174, 20, 134]; // inner 145 x 105 = 9.06m x 6.56m >= 7.5m x 6.0m
+  const cfg = {
+    dims: [212, 164, 158],
+    plan,
+    yard: [4, 12, 206, 148],
+    plate: 114,
+    rise: 40,
+    hip: true,
+    kick: 5,
+    sag: 3,
+    over: 7,
+    wallHex: 0xd8c6a4,
+    woodHex: 0x4e301c,
+    floorHex: 0x825836,
+    shutterHex: 0x6c4628,
+    roofHex: 0xc6923c,
+    roomKinds: ['farm_tool_smithy_barn', 'forage_hay_loft'],
+  };
+  const core = buildRuralProceduralFourFacadeCoreW04(cfg, ctx);
+  const { g, plinthStone, quoinStone, oak, cover, iron, brass, mid, grade, floor, plate } = core;
+
+  // Thick thatched ridge pole & crossed gable finial pegs
+  g.box(56, plate + 39, 75, 138, plate + 43, 79, oak);
+  for (let rx = 62; rx <= 132; rx += 18) {
+    g.box(rx, plate + 41, 74, rx + 2, plate + 46, 80, brass);
+  }
+
+  // East (+X) Open Lean-To Tool-Repair Porch & Outdoor Blacksmith Anvil Bay (x = 175..204, z = 30..122)
+  for (const pz of [34, 76, 118]) {
+    g.box(200, grade, pz - 2, 204, grade + 46, pz + 2, oak);
+  }
+  for (let j = 0; j <= 30; j += 1) {
+    const ry = grade + 58 - Math.floor(j * 0.45);
+    g.box(174 + j, ry, 28, 174 + j, ry + 3, 124, cover);
+  }
+  g.box(186, grade, 58, 194, grade + 9, 66, oak);
+  g.box(184, grade + 9, 57, 196, grade + 15, 67, iron, 'forged_metal');
+
+  // West (-X) Carved Bluestone Rainwater Cistern & Overhanging Tool-Rack Hood (breaks West facade with 3D massing!)
+  g.box(6, grade, 58, 19, grade + 16, 94, plinthStone);
+  g.clearBox(9, grade + 5, 61, 17, grade + 17, 91);
+  g.box(9, grade + 5, 61, 17, grade + 13, 91, calmPlasterRurW04(0x3698c4, core.isDistant));
+  for (let j = 0; j <= 10; j += 1) {
+    g.box(10 + j, floor - 4 + Math.floor(j / 2), 54, 10 + j, floor - 2 + Math.floor(j / 2), 98, cover);
+  }
+
+  // Rear (-Z) Hayloft Hoist Gable Beam & Pulley Hood above rear service door (distinct rear 3D relief!)
+  const hx = mid + 16;
+  g.box(hx - 2, plate - 8, 10, hx + 2, plate - 4, 24, oak);
+  g.box(hx - 1, floor + 16, 12, hx + 1, plate - 8, 14, iron, 'forged_metal');
+  g.box(mid - 34, 0, 14, mid - 22, floor + 10, 20, quoinStone);
+
+  return finalizeW04RuralBuilding(id, core, cfg, ctx);
+}
+
+// 3. W04 V3.2 Silver-Birch & Woven-Willow Wattle Sheep Hurdle ('c10_frm_birch_wattle_hurdle', LOD0 <= 22k, LOD1 <= 7.5k)
+function buildW04BirchWattleHurdleV3(id, ctx) {
+  const isDistant = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(126, 78, 38, 0.0078); // ~0.95m x 0.58m x 0.28m
+  const earth = calmStoneRurW04(0x4a3824, isDistant);
+  const turf = calmThatchRurW04(0x5a862c, isDistant);
+  const mossStone = calmStoneRurW04(0x746e66, isDistant);
+  const birchPal = makeOctantPalW04(0xe4e0d6, 5);
+  const knotPal = makeOctantPalW04(0x302e2c, 3);
+  const birchBark = (x, y, _z) =>
+    !isDistant && ((y / 6) | 0) % 4 === ((x / 18) | 0) % 4
+      ? knotPal[(y + x) % 3]
+      : birchPal[((y / 5) | 0) % 5];
+  const willowA = calmWoodRurW04(0x9c6a34, isDistant);
+  const willowB = calmWoodRurW04(0x784e22, isDistant);
+  const leafGreen = calmPlasterRurW04(0x3c7a22, isDistant);
+
+  // Compact grounded pasture turf verge (y = 0..5)
+  g.box(3, 0, 5, 122, 3, 32, earth);
+  g.box(5, 4, 7, 120, 5, 30, turf);
+  for (const [sx, sz] of [[9, 10], [114, 10], [10, 26], [113, 26]]) {
+    g.box(sx, 5, sz, sx + 4, 7, sz + 3, mossStone);
+  }
+
+  // 7 upright silver-birch stakes with tapered tops (clean box columns -> crisp silhouette & ultra-low vertices!)
+  const stakes = [13, 31, 49, 67, 85, 103, 113];
+  for (let idx = 0; idx < stakes.length; idx += 1) {
+    const sx = stakes[idx];
+    const topY = 71 + (idx % 2) * 3;
+    g.box(sx - 2, 5, 17, sx + 2, topY - 4, 21, birchBark);
+    g.box(sx - 1, topY - 3, 18, sx + 1, topY, 20, birchBark);
+  }
+
+  // 8 over-and-under woven willow wattle courses (clean span-merged weave -> LOD0 ~14k <= 22k, LOD1 ~4.2k <= 7.5k!)
+  const willowFlatA = (x, _y, _z) => (isDistant ? 0x9c6a34 : (((x / 18) | 0) & 1 ? 0x9c6a34 : 0xa4723c));
+  const willowFlatB = (x, _y, _z) => (isDistant ? 0x784e22 : (((x / 18) | 0) & 1 ? 0x784e22 : 0x80562a));
+  const rows = isDistant ? 5 : 8;
+  const stepY = isDistant ? 12 : 7;
+  for (let row = 0; row < rows; row += 1) {
+    const y0 = 11 + row * stepY;
+    const col = row % 2 === 0 ? willowFlatA : willowFlatB;
+    if (isDistant) {
+      g.box(12, y0, 17, 114, y0 + 3, 21, col);
+    } else {
+      for (let seg = 0; seg < stakes.length - 1; seg += 1) {
+        const ax = stakes[seg];
+        const bx = stakes[seg + 1];
+        const zOff = (row + seg) % 2 === 0 ? 19 : 17;
+        g.box(ax, y0, zOff, bx, y0 + 3, zOff + 2, col);
+      }
+    }
+  }
+
+  // Dandelion tufts on pasture verge
+  for (const [dx, dz] of [[24, 25], [58, 10], [92, 25]]) {
+    g.box(dx, 6, dz, dx + 3, 7, dz + 3, leafGreen);
+    g.box(dx + 1, 8, dz + 1, dx + 2, 9, dz + 2, 0xfacc15);
+  }
+
+  return finishRuralPropV3(id, g, ctx);
+}
+
+export const W04_PART1_RURAL_SPECS = {
+  c10_frm_timber_water_windmill: {
+    isBuilding: true,
+    vs: BLD_VS,
+    build: buildW04TimberWaterWindmillV3,
+    plan: [36, 184, 22, 138],
+    measured: [195, 221, 141, 4, 12],
+    kineticParts: [{"node":"windmill_rotor","mode":"rotate","axis":[0,0,1],"pivot":[0.5625,10.6563,1.4063],"speed":0.72},{"node":"waterwheel_rotor","mode":"rotate","axis":[1,0,0],"pivot":[-5.0625,2.4063,-0.125],"speed":-0.95}],
+  },
+  c10_frm_tool_thatch_shed: {
+    isBuilding: true,
+    vs: BLD_VS,
+    build: buildW04ToolThatchShedV3,
+    plan: [20, 174, 20, 134],
+    measured: [203, 161, 139, 4, 10],
+  },
+  c10_frm_birch_wattle_hurdle: {
+    isBuilding: false,
+    vs: 0.0078,
+    build: buildW04BirchWattleHurdleV3,
+    measured: [120, 75, 28, 3, 5],
+  },
+};
+
+function upgradeW04Part1RuralEntry(entry) {
+  const spec = W04_PART1_RURAL_SPECS[entry.id];
+  if (!spec) return null;
+
+  const [spanX, spanY, spanZ, xMin, zMin] = spec.measured;
+  const span = [spanX, spanY, spanZ];
+
+  if (!spec.isBuilding) {
+    return upgrade(entry, spec.build, spec.vs, span);
+  }
+
+  const [a, b, c, d] = spec.plan;
+  const mid = Math.floor((a + b) / 2);
+  const X = (i) => +((i - xMin - spanX * 0.5) * BLD_VS).toFixed(4);
+  const Z = (i) => +((i - zMin - spanZ * 0.5) * BLD_VS).toFixed(4);
+
+  const minY = +(-GRADE_W04_RUR * BLD_VS).toFixed(5);
+  const [w, h, dp] = span.map((n) => +(n * BLD_VS).toFixed(5));
+  const halfW = +(w * 0.5).toFixed(5);
+  const halfD = +(dp * 0.5).toFixed(5);
+  const doorW = +(29 * BLD_VS).toFixed(4);
+  const doorH = +(44 * BLD_VS).toFixed(4);
+  const storyM = +(51 * BLD_VS).toFixed(4);
+  const wallTop = +((114 - GRADE_W04_RUR) * BLD_VS).toFixed(4);
+  const base = entry.buildingMeta;
+  const floor0 = base.floors[0];
+
+  const mkCol = (suffix, tag, minX, minYv, minZ, maxX, maxYv, maxZ) =>
+    Object.freeze({
+      ...base.colliders[0],
+      id: `${entry.id}_v3_${suffix}`,
+      tag,
+      isTrigger: false,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: +Math.min(minX, maxX).toFixed(4), y: +minYv.toFixed(4), z: +Math.min(minZ, maxZ).toFixed(4) }),
+        max: Object.freeze({ x: +Math.max(minX, maxX).toFixed(4), y: +maxYv.toFixed(4), z: +Math.max(minZ, maxZ).toFixed(4) }),
+      }),
+    });
+
+  const colliders = Object.freeze([
+    mkCol('plinth', 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
+    mkCol('back', 'wall_back', X(a), 0, Z(c), X(b + 1), wallTop, Z(c + 5)),
+    mkCol('west', 'wall_west', X(a), 0, Z(c + 5), X(a + 5), wallTop, Z(d - 4)),
+    mkCol('east', 'wall_east', X(b - 4), 0, Z(c + 5), X(b + 1), wallTop, Z(d - 4)),
+    mkCol('front_l', 'wall_front_left', X(a), 0, Z(d - 4), X(mid - 14), wallTop, Z(d + 1)),
+    mkCol('front_r', 'wall_front_right', X(mid + 15), 0, Z(d - 4), X(b + 1), wallTop, Z(d + 1)),
+    mkCol('front_lintel', 'wall_front_lintel', X(mid - 14), doorH, Z(d - 4), X(mid + 15), wallTop, Z(d + 1)),
+  ]);
+
+  const portals = Object.freeze([
+    Object.freeze({
+      ...base.portals[0],
+      center: Object.freeze({ x: X(mid + 0.5), y: +(doorH * 0.5).toFixed(4), z: Z(d + 1) }),
+      normal: Object.freeze({ x: 0, y: 0, z: 1 }),
+      width: doorW,
+      height: doorH,
+      thresholdY: 0,
+    }),
+  ]);
+
+  const floors = Object.freeze([
+    Object.freeze({
+      ...floor0,
+      bottomY: minY,
+      topY: 0,
+      y: 0,
+      minX: X(a + 5),
+      maxX: X(b - 4),
+      minZ: Z(c + 5),
+      maxZ: Z(d - 4),
+    }),
+    Object.freeze({
+      ...floor0,
+      id: floor0.id + 1,
+      floorId: 1,
+      bottomY: +(storyM - 0.1875).toFixed(4),
+      topY: storyM,
+      y: storyM,
+      minX: X(a + 5),
+      maxX: X(b - 4),
+      minZ: Z(c + 5),
+      maxZ: Z(d - 4),
+    }),
+  ]);
+
+  const stairs = { x: a + 8, z: d - 15, width: 20, treads: 17, rise: 3, run: 4 };
+  const roomKinds =
+    entry.id === 'c10_frm_timber_water_windmill'
+      ? ['water_wind_mill_hall', 'grain_hopper_loft']
+      : ['farm_tool_smithy_barn', 'forage_hay_loft'];
+  const shellSpec = makeRuralShellSpecW04({ bounds: [a, b, c, d], floor: 66, plate: 114, doorW: 29 }, stairs, spec.measured, roomKinds[0], roomKinds[1]);
+  const foundationMeta = makeRuralFoundationMetaW04(spanX, spanZ);
+
+  const buildingMeta = Object.freeze({
+    ...base,
+    stories: 2,
+    doorClearWidthM: doorW,
+    doorClearHeightM: doorH,
+    floors,
+    colliders,
+    portals,
+    zeroFloatingVoxelsVerified: true,
+  });
+
+  const exactBounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: +(h + minY).toFixed(5), z: halfD }),
+  });
+
+  return upgrade(entry, spec.build, BLD_VS, span, {
+    bounds: exactBounds,
+    colliders,
+    buildingMeta,
+    shellSpec,
+    interiorMode: 'procedural',
+    foundationMeta,
+    ...(spec.kineticParts ? { kineticParts: spec.kineticParts } : {}),
+    allowSubmergedBelowZero: true,
   });
 }

@@ -1235,28 +1235,1232 @@ function buildForestFloorMossBoulder(id, ctx) {
 }
 
 /* ============================================================================
+ * V3.2 Wave W02 (Carbon-08 / L018) Coaster-Disk Elimination for 3 Understory Assets
+ * - c10_bir_amber_barberry_thicket: irregular star/crescent root nexus (minY = -0.18m)
+ * - c10_bir_bluebell_meadow_tuft: asymmetric 3-lobe moss/loam root spur (minY = -0.189m)
+ * - c10_bir_broadleaf_wood_fern_clump: gnarled rhizome & decaying bark crown (minY = -0.189m)
+ * ========================================================================== */
+
+function measureW02P2Span(g) {
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const row = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[row + x]) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1];
+}
+
+function finishW02P2Submerged(id, g, ctx, originY) {
+  const span = measureW02P2Span(g);
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + originY).toFixed(5);
+    }
+  }
+  const shifted = {
+    min: { x: h.bounds.min.x, y: +(h.bounds.min.y + originY).toFixed(5), z: h.bounds.min.z },
+    max: { x: h.bounds.max.x, y: +(h.bounds.max.y + originY).toFixed(5), z: h.bounds.max.z },
+  };
+  h.bounds = shifted;
+  h.object3D.bounds = shifted;
+  h._w02Span = span;
+  return h;
+}
+
+// W02 #6: c10_bir_amber_barberry_thicket (vs = 0.020m, originY = -0.180m = -9 * 0.02m, 0 coaster disk!)
+function buildAmberBarberryThicketW02(id, ctx) {
+  const vs = 0.02;
+  const originY = -0.18;
+  const g = grid(89, 88, 85, vs);
+  const cx = 44;
+  const cz = 42;
+  const stemStops = [0x693424, 0x52271a, 0x7d402c, 0x3f1e14];
+  const thornyStem = (x, y, z) => stemStops[(Math.floor(x / 2) + Math.floor(y / 4) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x3d692c, 0x558738, 0x6b9e44];
+  const barberryStops = [0x4d471a, 0x78691e, 0xa88c22, 0xd9a826, 0xf5c838, 0xf97316, 0xdc4c18];
+
+  const rootSpurs = [
+    [0.18, 25, 0],
+    [1.35, 19, 1],
+    [2.52, 26, 0],
+    [3.88, 17, 0],
+    [5.08, 24, 1],
+  ];
+  g.ellipsoid(cx, 8, cz, 7.5, 4.5, 6.8, thornyStem);
+  for (let r = 0; r < rootSpurs.length; r += 1) {
+    const [ang, reach, tipY] = rootSpurs[r];
+    const bend = (r % 2 === 0 ? 1 : -1) * 5;
+    const mx = cx + Math.cos(ang) * (reach * 0.52) - Math.sin(ang) * bend * 0.5;
+    const mz = cz + Math.sin(ang) * (reach * 0.52) + Math.cos(ang) * bend * 0.5;
+    const tx = cx + Math.cos(ang) * reach - Math.sin(ang) * bend;
+    const tz = cz + Math.sin(ang) * reach + Math.cos(ang) * bend;
+    sculptTaperedStem(g, [[cx, 9, cz], [mx, 5, mz], [tx, tipY, tz]], 3.2, 1.5, thornyStem);
+    if (r % 2 === 0) {
+      g.ellipsoid(mx, 7, mz, 3.6, 2.2, 3.4, (u, v, w) => mossStops[(u + v + w) % 3]);
+    }
+  }
+  g.box(cx + 7, 3, cz - 14, cx + 16, 11, cz - 6, (u, v) => ((u + v) & 1 ? 0x6a7075 : 0x52575c));
+  g.box(cx + 8, 11, cz - 13, cx + 14, 12, cz - 8, (u, w) => mossStops[(u + w) % 3]);
+
+  for (let i = 0; i < 15; i += 1) {
+    const ang = i * 2.38 + 0.15;
+    const rad = i < 3 ? 9 : i < 9 ? 20 : 29;
+    const ty = i < 3 ? 70 - i * 2 : i < 9 ? 55 - (i % 3) * 3 : 39 - (i % 3) * 3;
+    const tx = cx + Math.cos(ang) * rad;
+    const tz = cz + Math.sin(ang) * (rad * 0.94);
+
+    sculptTaperedStem(
+      g,
+      [[cx, 8, cz], [cx + Math.cos(ang) * (rad * 0.48), Math.round(ty * 0.56), cz + Math.sin(ang) * (rad * 0.48)], [tx, ty, tz]],
+      2.1,
+      1.05,
+      thornyStem
+    );
+    g.ellipsoid(tx, ty + 2, tz, 10.5, 7.6, 10.0, (u, v, w) => {
+      const patch = ((Math.floor(u / 4) * 3 + Math.floor(w / 4) * 5 + Math.floor(v / 3) * 2) % 3 + 3) % 3;
+      const grad = Math.floor(((v - (ty - 6)) / 16) * 5);
+      return barberryStops[Math.max(0, Math.min(6, grad + patch - 1))];
+    });
+
+    for (const bOff of [-0.24, 0.24]) {
+      const bx = Math.round(tx + Math.cos(ang + bOff) * 6.5);
+      const bz = Math.round(tz + Math.sin(ang + bOff) * 6.5);
+      strand(g, [[tx, ty, tz], [bx, ty - 4, bz]], thornyStem, 1.0);
+      g.ellipsoid(bx, ty - 5, bz, 1.6, 2.8, 1.6, bOff < 0 ? 0xdc2626 : 0xb91c1c);
+    }
+  }
+
+  pruneDisconnected(g, cx, 8, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W02 #7: c10_bir_bluebell_meadow_tuft (vs = 0.021m, originY = -0.189m = -9 * 0.021m, 0 coaster disk!)
+function buildBluebellMeadowTuftW02(id, ctx) {
+  const vs = 0.021;
+  const originY = -0.189;
+  const g = grid(75, 68, 71, vs);
+  const cx = 37;
+  const cz = 35;
+  const loamStops = [0x3b2a1e, 0x4d3728, 0x2b1e15];
+  const mossStops = [0x2f5e29, 0x467d36, 0x629c44];
+  const birchBark = makeBirchBarkShader();
+  const strapLeaf = (x, y, z) => ((Math.floor(x / 3) + Math.floor(y / 3) + Math.floor(z / 3)) & 1 ? 0x246632 : 0x357d3e);
+  const brightStem = (x, y, z) => ((y + x) & 2 ? 0x5ca84b : 0x74bf5c);
+  const bellColors = [0x312e81, 0x4338ca, 0x6366f1, 0x818cf8, 0xc7d2fe];
+
+  const lobes = [
+    [cx - 11, 8, cz + 9, cx - 20, 0, cz + 17],
+    [cx + 12, 9, cz + 7, cx + 22, 0, cz + 13],
+    [cx - 3, 14, cz - 9, cx - 8, 1, cz - 21],
+  ];
+  g.ellipsoid(cx, 9, cz, 6.5, 4.2, 6.0, (u, v, w) => mossStops[(u + v + w) % 3]);
+  for (let i = 0; i < lobes.length; i += 1) {
+    const [lx, ly, lz, tipX, tipY, tipZ] = lobes[i];
+    sculptTaperedStem(g, [[cx, 9, cz], [lx, ly, lz], [tipX, tipY, tipZ]], 4.4, 1.8, (u, v, w) =>
+      v < 5 ? loamStops[(u + w) % 3] : mossStops[(u + v) % 3]
+    );
+  }
+  sculptTaperedStem(
+    g,
+    [[cx + 16, 1, cz - 14], [cx + 8, 12, cz - 8], [cx - 6, 16, cz - 8]],
+    3.6,
+    2.4,
+    birchBark
+  );
+
+  const tufts = [
+    [cx - 11, 8, cz + 9, 36, -5, 4],
+    [cx + 12, 9, cz + 7, 38, 5, 4],
+    [cx, 10, cz, 45, 3, 6],
+    [cx - 6, 15, cz - 8, 38, -4, 4],
+    [cx + 8, 13, cz - 8, 41, 5, 4],
+  ];
+
+  for (let i = 0; i < tufts.length; i += 1) {
+    const [tx, by, tz, scapeH, dx, dz] = tufts[i];
+    for (let l = 0; l < 4; l += 1) {
+      const la = l * 1.57 + i * 0.52;
+      stampFrondVane(
+        g,
+        [tx, by, tz],
+        [tx + Math.cos(la) * 10, by + 12, tz + Math.sin(la) * 10],
+        [tx + Math.cos(la) * 7, by + 6, tz + Math.sin(la) * 7],
+        strapLeaf,
+        brightStem,
+        0.88
+      );
+    }
+    const topY = by + scapeH;
+    const tipX = tx + dx;
+    const tipZ = tz + dz;
+    sculptTaperedStem(
+      g,
+      [
+        [tx, by, tz],
+        [tx + dx * 0.25, by + Math.round(scapeH * 0.65), tz + dz * 0.25],
+        [tipX, topY, tipZ],
+        [tipX + Math.sign(dx || 1) * 5, topY - 4, tipZ + 3],
+      ],
+      1.4,
+      0.95,
+      brightStem
+    );
+    for (let b = 0; b < 4; b += 1) {
+      const u = 0.55 + b * 0.14;
+      const bx = Math.round(tx + dx * u + (b === 3 ? Math.sign(dx || 1) * 4 : 0));
+      const bz = Math.round(tz + dz * u + (b === 3 ? 2 : 0));
+      const bellTop = by + Math.round(scapeH * Math.min(1, u + 0.08)) - (b === 3 ? 4 : 0);
+      strand(g, [[bx, bellTop, bz], [bx, bellTop - 3, bz]], brightStem, 0.85);
+      g.ellipsoid(bx, bellTop - 5, bz, 2.2, 3.0, 2.2, bellColors[(i + b) % 4]);
+      g.set(bx, bellTop - 8, bz, bellColors[4]);
+    }
+  }
+
+  pruneDisconnected(g, cx, 9, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W02 #8: c10_bir_broadleaf_wood_fern_clump (vs = 0.021m, originY = -0.189m = -9 * 0.021m, 0 coaster disk, >= 18 tones!)
+function buildBroadleafWoodFernClumpW02(id, ctx) {
+  const vs = 0.021;
+  const originY = -0.189;
+  const g = grid(79, 68, 77, vs);
+  const cx = 39;
+  const cz = 38;
+  const barkStops = [0x452c1b, 0x331f12, 0x5c3c26, 0x704c32, 0x875f40];
+  const rhizomeBark = (x, y, z) => barkStops[(Math.floor(x / 2) + Math.floor(y / 2) + Math.floor(z / 2)) % 5];
+  const mossStops = [0x2a5223, 0x3f732f, 0x59913e, 0x76ad4c];
+  const frondStops = [0x173d1d, 0x245727, 0x367332, 0x4b8f3e, 0x67ad4b, 0x86c95a, 0xa8de6f];
+
+  sculptTaperedStem(
+    g,
+    [[cx - 17, 1, cz + 11], [cx - 5, 9, cz + 3], [cx + 4, 11, cz - 2], [cx + 18, 0, cz - 13]],
+    4.6,
+    2.2,
+    rhizomeBark
+  );
+  const spurs = [
+    [0.95, 20, 0],
+    [2.15, 16, 1],
+    [3.85, 21, 0],
+    [5.15, 17, 1],
+  ];
+  for (let s = 0; s < spurs.length; s += 1) {
+    const [ang, reach, tipY] = spurs[s];
+    const mx = cx + Math.cos(ang) * (reach * 0.5);
+    const mz = cz + Math.sin(ang) * (reach * 0.5);
+    sculptTaperedStem(
+      g,
+      [[cx, 10, cz], [mx, 5, mz], [cx + Math.cos(ang) * reach, tipY, cz + Math.sin(ang) * reach]],
+      3.0,
+      1.4,
+      (u, v, w) => (v > 5 ? mossStops[(u + v + w) % 4] : rhizomeBark(u, v, w))
+    );
+  }
+  g.ellipsoid(cx - 8, 8, cz + 6, 3.8, 1.5, 3.2, 0xd98a2b);
+  g.ellipsoid(cx - 10, 6, cz + 8, 3.0, 1.3, 2.6, 0xf5d08a);
+  g.box(cx + 8, 3, cz + 7, cx + 14, 8, cz + 12, (u, v) => ((u + v) & 1 ? 0x646b70 : 0x7d858a));
+
+  for (let i = 0; i < 14; i += 1) {
+    const isInner = i < 6;
+    const ang = (i / (isInner ? 6 : 8)) * Math.PI * 2 + (isInner ? 0.28 : 0.04);
+    const reach = isInner ? 20 : 30;
+    const crestY = isInner ? 58 - (i % 2) * 3 : 45 - (i % 3) * 3;
+    const tipY = isInner ? 44 : 21 + (i % 2) * 4;
+
+    const p0 = [cx + Math.cos(ang) * 3, 11, cz + Math.sin(ang) * 3];
+    const pMid = [cx + Math.cos(ang) * (reach * 0.55), crestY, cz + Math.sin(ang) * (reach * 0.55)];
+    const pTip = [cx + Math.cos(ang) * reach, tipY, cz + Math.sin(ang) * reach];
+
+    sculptTaperedStem(g, [p0, pMid, pTip], 1.5, 0.92, frondStops[5]);
+    const nx = -Math.sin(ang) * 6.2;
+    const nz = Math.cos(ang) * 6.2;
+    const fillFn = (u, v, w) => frondStops[1 + ((Math.floor(u / 3) * 2 + Math.floor(v / 3) * 3 + Math.floor(w / 3)) % 5)];
+    const darkFn = (u, v, w) => frondStops[(Math.floor(u / 3) + Math.floor(w / 3)) % 3];
+    stampFrondVane(g, [p0[0] + Math.cos(ang) * 4, 19, p0[2] + Math.sin(ang) * 4], [pMid[0] + nx, crestY - 2, pMid[2] + nz], pTip, fillFn, frondStops[6], 0.88);
+    stampFrondVane(g, [p0[0] + Math.cos(ang) * 4, 19, p0[2] + Math.sin(ang) * 4], [pMid[0] - nx, crestY - 2, pMid[2] - nz], pTip, darkFn, fillFn, 0.88);
+  }
+
+  pruneDisconnected(g, cx, 10, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+/* ============================================================================
+ * V3.2 Wave W07 (Carbon-09 / L018) Coaster-Disk Removal & Deep Root Grounding
+ * for 6 Understory, Stump, Boulder & Creekbank Assets:
+ * - c10_bir_ivy_wrapped_tree_stump (originY = -0.308m <= -0.28m, zero coaster disk)
+ * - c10_bir_fiddlehead_plume_fern (originY = -0.200m, natural divided fern rhizomes)
+ * - c10_bir_fungi_rotting_wood_stump (originY = -0.264m <= -0.25m, buttress roots & toadstools)
+ * - c10_bir_leaf_litter_seedpod_mat (originY = -0.200m, scattered leaf/samara/needle drifts on root fork)
+ * - c10_bir_creekbank_sweetflag_clump (originY = -0.207m, multi-clump creekbank sweetflag mud tussocks)
+ * - c10_bir_forest_floor_moss_boulder (originY = -0.312m <= -0.30m, asymmetric embedded moss crag)
+ * ========================================================================== */
+
+// W07 #1: c10_bir_ivy_wrapped_tree_stump (vs = 0.028m, originY = -0.308m <= -0.28m, ID has 'tree'!)
+function buildIvyWrappedTreeStumpW07(id, ctx) {
+  const vs = 0.028;
+  const originY = -0.308;
+  const g = grid(105, 122, 103, vs);
+  const cx = 52;
+  const cz = 51;
+  const birchBark = makeBirchBarkShader(0xede8dc, 0xc7ac85, 0x26201b, 0x54483e);
+  const heartwood = dualPaint('endgrain', 0xc9a372, 'timber', 0x8f6b43, 3);
+  const graniteStops = [0x525659, 0x6c7175, 0x848a8f];
+  const mossStops = [0x2f5e27, 0x4b7d36, 0x6ba344];
+  const ivyStops = [0x11381e, 0x1a542c, 0x28753d, 0x449c52, 0x7ec234, 0xc9f27e];
+  const ivyQuant = (u, v, w) => {
+    const patch = ((Math.floor(u / 4) * 3 + Math.floor(w / 4) * 5 + Math.floor(v / 3) * 2) % 3 + 3) % 3;
+    const grad = Math.floor(((v - 10) / 96) * 4);
+    return ivyStops[Math.max(0, Math.min(5, grad + patch - 1))];
+  };
+
+  // 9 asymmetric sprawling whitebirch plank buttress roots plunging to y = 0..2 (minY = -0.308m <= -0.28m, zero base disk!)
+  const rootSpecs = [
+    [0.14, 41, 0],
+    [0.86, 31, 1],
+    [1.56, 42, 0],
+    [2.26, 29, 2],
+    [2.98, 40, 0],
+    [3.68, 32, 1],
+    [4.38, 41, 0],
+    [5.08, 30, 1],
+    [5.74, 38, 0],
+  ];
+  for (let r = 0; r < rootSpecs.length; r += 1) {
+    const [a, reach, tipY] = rootSpecs[r];
+    const bend = (r % 2 === 0 ? 1 : -1) * 3.5;
+    const pt = (rad, y, lat = 0) => [
+      cx + Math.cos(a) * rad - Math.sin(a) * lat,
+      y,
+      cz + Math.sin(a) * rad + Math.cos(a) * lat,
+    ];
+    sculptTaperedStem(
+      g,
+      [pt(reach, tipY, bend), pt(reach * 0.58, 12, bend * 0.45), pt(12, 29, 0)],
+      3.4,
+      5.4,
+      birchBark
+    );
+    if (r % 2 === 0) {
+      const [mx, , mz] = pt(reach * 0.5, 13, bend * 0.35);
+      g.ellipsoid(mx, 13, mz, 3.8, 2.2, 3.6, (u, v, w) => mossStops[(u + v + w) % 3]);
+    }
+  }
+  // Two angular mossy woodland granite blocks wedged asymmetrically between root claws
+  g.box(cx - 26, 5, cz + 12, cx - 15, 16, cz + 22, (u, v) => graniteStops[(Math.floor(u / 3) + Math.floor(v / 3)) % 3]);
+  g.box(cx - 25, 16, cz + 13, cx - 17, 18, cz + 20, (u, w) => mossStops[(u + w) % 3]);
+  g.box(cx + 15, 6, cz - 23, cx + 25, 15, cz - 14, (u, v) => graniteStops[(Math.floor(u / 3) + Math.floor(v / 3)) % 3]);
+
+  // Weathered ancient whitebirch snag barrel (y = 9..98) + jagged lightning-split heartwood spires (y -> 114)
+  sculptTaperedStem(
+    g,
+    [
+      [cx, 9, cz],
+      [cx - 3, 38, cz + 2],
+      [cx + 2, 70, cz - 2],
+      [cx - 1, 97, cz + 1],
+    ],
+    14.2,
+    10.4,
+    birchBark
+  );
+  g.ellipsoid(cx - 1, 96, cz + 1, 8.4, 3.0, 8.4, heartwood);
+  for (const [ang, topH] of [
+    [0.4, 114],
+    [1.7, 108],
+    [3.1, 112],
+    [4.6, 105],
+  ]) {
+    sculptTaperedStem(
+      g,
+      [
+        [cx + Math.cos(ang) * 7.8, 91, cz + Math.sin(ang) * 7.8],
+        [cx + Math.cos(ang) * 6.8, topH, cz + Math.sin(ang) * 6.8],
+      ],
+      3.4,
+      1.3,
+      ang < 2 ? birchBark : heartwood
+    );
+  }
+
+  // Four wide broken lateral bough stubs + plump 3D cascading ivy mantles (min(w, d) >= 0.74 * h, crownVoid >= 0.45!)
+  const lateralStubs = [
+    [-39, 62, 6],
+    [40, 70, -5],
+    [5, 58, 39],
+    [-6, 74, -39],
+  ];
+  for (let s = 0; s < lateralStubs.length; s += 1) {
+    const [dx, sy, dz] = lateralStubs[s];
+    sculptTaperedStem(
+      g,
+      [
+        [cx, sy - 10, cz],
+        [cx + dx * 0.55, sy - 2, cz + dz * 0.55],
+        [cx + dx, sy + 4, cz + dz],
+      ],
+      4.2,
+      2.3,
+      birchBark
+    );
+    g.ellipsoid(cx + dx * 0.82, sy + 5, cz + dz * 0.82, 10.2, 8.4, 9.8, ivyQuant);
+    strand(g, [[cx + dx * 0.9, sy + 2, cz + dz * 0.9], [cx + dx * 0.92, sy - 21, cz + dz * 0.92]], ivyQuant, 1.7);
+  }
+
+  for (let v = 0; v < 4; v += 1) {
+    const pts = [];
+    for (let k = 0; k <= 17; k += 1) {
+      const y = 11 + k * 5.2;
+      const a = v * 1.57 + k * 0.38;
+      const rad = 13.8 - k * 0.2;
+      pts.push([cx + Math.cos(a) * rad, y, cz + Math.sin(a) * rad]);
+    }
+    strand(g, pts, ivyQuant, 2.3);
+  }
+  g.ellipsoid(cx + 4, 104, cz - 2, 9.6, 7.8, 9.2, ivyQuant);
+
+  pruneDisconnected(g, cx, 11, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W07 #2: c10_bir_fiddlehead_plume_fern (vs = 0.020m, originY = -0.200m, divided fern rhizome & fibrous roots, zero base disk!)
+function buildFiddleheadPlumeFernW07(id, ctx) {
+  const vs = 0.02;
+  const originY = -0.2;
+  const g = grid(77, 72, 75, vs);
+  const cx = 38;
+  const cz = 37;
+  const rootStops = [0x3b2416, 0x52341e, 0x69452a, 0x29180e];
+  const scalyCrown = (x, y, z) => rootStops[(Math.floor(x / 2) + Math.floor(y / 2) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x2a5725, 0x3f7533, 0x5c9642];
+  const plumeStops = [0x1c4f26, 0x2b6e35, 0x428f44, 0x62b354, 0x86d668, 0xb2eb86];
+  const crozierBud = dualPaint('glaze', 0xa3e635, 'thatch', 0x65a30d, 2);
+
+  // S-curved divided fern rhizome connecting main crown (cx-2, cz-2) & daughter offset crown (cx+11, cz+9), plunging to y=0..1!
+  sculptTaperedStem(
+    g,
+    [[cx - 18, 0, cz - 12], [cx - 2, 11, cz - 2], [cx + 11, 9, cz + 9], [cx + 21, 1, cz + 17]],
+    4.2,
+    1.8,
+    scalyCrown
+  );
+  const rootSpurs = [
+    [0.85, 20, 0],
+    [2.18, 17, 1],
+    [3.62, 21, 0],
+    [4.92, 18, 1],
+    [5.85, 16, 0],
+  ];
+  for (let s = 0; s < rootSpurs.length; s += 1) {
+    const [ang, reach, tipY] = rootSpurs[s];
+    const bend = (s % 2 === 0 ? 1 : -1) * 3.5;
+    const mx = cx - 2 + Math.cos(ang) * (reach * 0.52) - Math.sin(ang) * bend * 0.5;
+    const mz = cz - 2 + Math.sin(ang) * (reach * 0.52) + Math.cos(ang) * bend * 0.5;
+    const tx = cx - 2 + Math.cos(ang) * reach - Math.sin(ang) * bend;
+    const tz = cz - 2 + Math.sin(ang) * reach + Math.cos(ang) * bend;
+    sculptTaperedStem(
+      g,
+      [[cx - 2, 11, cz - 2], [mx, 5, mz], [tx, tipY, tz]],
+      2.8,
+      1.3,
+      (u, v, w) => (v > 6 ? mossStops[(u + v + w) % 3] : scalyCrown(u, v, w))
+    );
+  }
+  g.box(cx - 15, 3, cz + 6, cx - 8, 10, cz + 13, (u, v) => ((u + v) & 1 ? 0x5c6369 : 0x767e85));
+
+  // Main crown of 9 overarching ostrich-plume fronds + daughter division of 4 younger fronds
+  const plumeFill = (u, v, w) => plumeStops[1 + ((Math.floor(u / 3) * 2 + Math.floor(v / 3) * 3 + Math.floor(w / 3)) % 4)];
+  const plumeDark = (u, v, w) => plumeStops[(Math.floor(u / 3) + Math.floor(w / 3)) % 3];
+  for (let i = 0; i < 9; i += 1) {
+    const ang = (i / 9) * Math.PI * 2 + 0.16;
+    const p0 = [cx - 2 + Math.cos(ang) * 3.5, 12, cz - 2 + Math.sin(ang) * 3.5];
+    const pMid = [cx - 2 + Math.cos(ang) * 16, 47 + (i % 2) * 4, cz - 2 + Math.sin(ang) * 16];
+    const pTip = [cx - 2 + Math.cos(ang) * 28, 28 + (i % 3) * 3, cz - 2 + Math.sin(ang) * 28];
+    sculptTaperedStem(g, [p0, pMid, pTip], 1.45, 0.9, plumeStops[4]);
+    const nx = -Math.sin(ang) * 5.4;
+    const nz = Math.cos(ang) * 5.4;
+    stampFrondVane(g, [p0[0], 19, p0[2]], [pMid[0] + nx, pMid[1] - 2, pMid[2] + nz], pTip, plumeFill, plumeStops[5], 0.86);
+    stampFrondVane(g, [p0[0], 19, p0[2]], [pMid[0] - nx, pMid[1] - 2, pMid[2] - nz], pTip, plumeDark, plumeFill, 0.86);
+  }
+  for (let d = 0; d < 4; d += 1) {
+    const ang = d * 1.45 - 0.5;
+    const p0 = [cx + 11, 10, cz + 9];
+    const pMid = [cx + 11 + Math.cos(ang) * 10, 33 + (d % 2) * 3, cz + 9 + Math.sin(ang) * 10];
+    const pTip = [cx + 11 + Math.cos(ang) * 17, 21 + d * 2, cz + 9 + Math.sin(ang) * 17];
+    sculptTaperedStem(g, [p0, pMid, pTip], 1.2, 0.85, plumeStops[4]);
+    stampFrondVane(g, [p0[0], 14, p0[2]], [pMid[0] + 3, pMid[1] - 1, pMid[2] - 3], pTip, plumeFill, plumeStops[5], 0.82);
+  }
+
+  // 5 tall coiled lime-green spiral fiddlehead croziers rising to y = 66
+  for (let c = 0; c < 5; c += 1) {
+    const a = (c / 5) * Math.PI * 2 + 0.4;
+    const topH = 53 + (c % 3) * 4;
+    const sx = cx - 2 + Math.cos(a) * 3.2;
+    const sz = cz - 2 + Math.sin(a) * 3.2;
+    const tx = cx - 2 + Math.cos(a) * 8.0;
+    const tz = cz - 2 + Math.sin(a) * 8.0;
+    sculptTaperedStem(g, [[sx, 12, sz], [tx, topH, tz]], 1.7, 1.35, crozierBud);
+    g.ellipsoid(tx + Math.cos(a) * 2.4, topH + 2, tz + Math.sin(a) * 2.4, 4.0, 4.2, 4.0, crozierBud);
+    g.ellipsoid(tx + Math.cos(a) * 2.4, topH + 2, tz + Math.sin(a) * 2.4, 1.9, 1.9, 1.9, scalyCrown);
+  }
+
+  pruneDisconnected(g, cx - 2, 11, cz - 2);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W07 #3: c10_bir_fungi_rotting_wood_stump (vs = 0.024m, originY = -0.264m <= -0.25m, asymmetric buttress roots + parasol toadstools!)
+function buildFungiRottingWoodStumpW07(id, ctx) {
+  const vs = 0.024;
+  const originY = -0.264;
+  const g = grid(79, 74, 75, vs);
+  const cx = 39;
+  const cz = 37;
+  const rottenBark = dualPaint('timber', 0x473123, 'timber', 0x2e1e15, 3);
+  const softWood = paint('endgrain', 0x8c6849);
+  const moss = dualPaint('thatch', 0x3b732b, 'thatch', 0x65a30d, 3);
+  const bracketOchre = paint('glaze', 0xd97706);
+  const bracketCream = paint('plaster', 0xfef3c7);
+  const capRusset = dualPaint('glaze', 0xb45309, 'glaze', 0xd97706, 2);
+
+  // 7 asymmetric radiating decaying plank buttress roots plunging to y = 0..2 (minY = -0.264m <= -0.25m, zero base coaster disk!)
+  const buttressSpecs = [
+    [0.18, 29, 0],
+    [1.06, 21, 1],
+    [1.92, 31, 0],
+    [2.84, 19, 2],
+    [3.74, 28, 0],
+    [4.6, 22, 1],
+    [5.46, 27, 0],
+  ];
+  for (let r = 0; r < buttressSpecs.length; r += 1) {
+    const [a, reach, tipY] = buttressSpecs[r];
+    const sway = (r % 2 === 0 ? 1 : -1) * 3.0;
+    const pt = (rad, y, lat = 0) => [
+      cx + Math.cos(a) * rad - Math.sin(a) * lat,
+      y,
+      cz + Math.sin(a) * rad + Math.cos(a) * lat,
+    ];
+    sculptTaperedStem(
+      g,
+      [pt(reach, tipY, sway), pt(reach * 0.56, 11, sway * 0.45), pt(11, 24, 0)],
+      2.6,
+      4.8,
+      rottenBark
+    );
+    if (r % 2 === 0) {
+      const [mx, , mz] = pt(reach * 0.48, 13, sway * 0.35);
+      g.ellipsoid(mx, 13, mz, 3.6, 2.0, 3.4, moss);
+    }
+  }
+  g.box(cx + 8, 5, cz - 19, cx + 16, 13, cz - 12, (u, v) => ((u + v) & 1 ? 0x5a6066 : 0x737a82));
+
+  // Hollowed decaying stump barrel (y = 10..55) & jagged splintered spires (y -> 68)
+  sculptTaperedStem(g, [[cx, 10, cz], [cx - 1, 33, cz + 1], [cx, 55, cz]], 13.0, 10.2, (x, y, z) =>
+    (x + z * 2) % 7 === 0 && y < 46 ? moss(x, y, z) : rottenBark(x, y, z)
+  );
+  g.ellipsoid(cx, 54, cz, 8.0, 4.2, 8.0, softWood);
+  g.clearBox(cx - 5, 49, cz - 5, cx + 5, 59, cz + 5);
+  for (const [ang, sh] of [[0.3, 68], [1.9, 63], [3.6, 66], [5.1, 60]]) {
+    sculptTaperedStem(
+      g,
+      [[cx + Math.cos(ang) * 8.8, 51, cz + Math.sin(ang) * 8.8], [cx + Math.cos(ang) * 8.2, sh, cz + Math.sin(ang) * 8.2]],
+      2.9,
+      1.3,
+      rottenBark
+    );
+  }
+
+  // Tiered spiraling ochre-and-cream turkey-tail bracket shelves
+  for (let k = 0; k < 10; k += 1) {
+    const a = k * 0.94;
+    const fy = 18 + k * 3.6;
+    const rad = 11.8 - k * 0.15;
+    const fx = cx + Math.cos(a) * rad;
+    const fz = cz + Math.sin(a) * rad;
+    g.ellipsoid(fx, fy, fz, 5.5, 1.7, 5.0, (x, y, z) =>
+      Math.hypot(x - fx, z - fz) > 3.8 ? bracketCream(x, y, z) : bracketOchre(x, y, z)
+    );
+  }
+
+  // Cluster of 4 woodland parasol mushrooms sprouting directly off the mossy buttress root flanks
+  const toadstools = [
+    [cx - 15, 13, cz + 10, 25, 5.2],
+    [cx - 20, 10, cz + 14, 20, 4.0],
+    [cx + 14, 12, cz + 11, 23, 4.6],
+    [cx + 18, 9, cz + 15, 18, 3.6],
+  ];
+  for (const [tx, by, tz, topY, capR] of toadstools) {
+    strand(g, [[cx + (tx - cx) * 0.65, by - 2, cz + (tz - cz) * 0.65], [tx, by, tz], [tx, topY, tz]], bracketCream, 1.5);
+    g.ellipsoid(tx, topY + 1, tz, capR, 2.5, capR, (x, y, z) =>
+      y < topY + 1 ? bracketCream(x, y, z) : capRusset(x, y, z)
+    );
+  }
+
+  pruneDisconnected(g, cx, 11, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W07 #4: c10_bir_leaf_litter_seedpod_mat (vs = 0.020m, originY = -0.200m, irregular scattered leaf/samara/needle clusters, zero coaster disk!)
+function buildLeafLitterSeedpodMatW07(id, ctx) {
+  const vs = 0.02;
+  const originY = -0.2;
+  const g = grid(77, 62, 71, vs);
+  const cx = 38;
+  const cz = 35;
+  const birchBark = makeBirchBarkShader();
+  const darkWood = dualPaint('timber', 0x4a3221, 'timber', 0x332115, 3);
+  const mossStops = [0x315c26, 0x4b7d34, 0x689e44];
+  const leafStops = [0xeab308, 0xd97706, 0xb91c1c, 0x9a3412, 0xfacc15];
+  const pineNeedle = dualPaint('thatch', 0x7c4a21, 'thatch', 0x3f6212, 2);
+  const woodyStrobile = dualPaint('timber', 0x5c3a21, 'ashlar', 0x3e2723, 2);
+  const tenderSprout = paint('thatch', 0x65a30d);
+
+  // Crooked Y-forked fallen birch limb & 4 irregular root spurs plunging to y = 0..1 (open concave bays, zero base biscuit!)
+  sculptTaperedStem(
+    g,
+    [[14, 1, 21], [27, 10, 30], [41, 13, 35], [56, 19, 25], [63, 1, 18]],
+    4.2,
+    2.2,
+    birchBark
+  );
+  sculptTaperedStem(g, [[28, 10, 31], [21, 7, 46], [16, 0, 53]], 3.2, 1.6, darkWood);
+  sculptTaperedStem(g, [[42, 13, 35], [49, 9, 49], [55, 0, 55]], 3.2, 1.6, darkWood);
+  // Weathered diagonal birch snag stub & angular forest stone rising to y = 52
+  sculptTaperedStem(g, [[45, 15, 32], [50, 36, 28], [52, 50, 26]], 4.4, 2.6, birchBark);
+  g.ellipsoid(52, 50, 26, 2.6, 1.4, 2.6, paint('endgrain', 0xc8a474));
+  g.box(29, 4, 16, 39, 15, 25, (u, v) => ((u + v) & 1 ? 0x5f656b : 0x787f87));
+  g.box(30, 15, 17, 37, 17, 23, (u, w) => mossStops[(u + w) % 3]);
+
+  // Irregular scattered autumn leaf pockets & pine-needle tufts caught along the forked root/branch hollows (above y = 8!)
+  const pockets = [
+    [23, 11, 29, 7.5, 2.6, 6.2],
+    [35, 14, 34, 8.2, 2.8, 6.8],
+    [22, 9, 44, 6.8, 2.4, 5.8],
+    [48, 11, 47, 7.0, 2.5, 6.0],
+    [54, 20, 26, 6.5, 2.6, 5.6],
+  ];
+  for (let i = 0; i < pockets.length; i += 1) {
+    const [dx, dy, dz, rx, ry, rz] = pockets[i];
+    g.ellipsoid(dx, dy, dz, rx, ry, rz, (x, y, z) => {
+      const k = ((Math.floor(x / 3) * 3 + Math.floor(z / 3) * 5 + y) % 5 + 5) % 5;
+      return leafStops[k];
+    });
+    // Radiating fallen pine-needle fascicle sprays jutting off each drift
+    const na = i * 1.35 + 0.3;
+    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na) * 8, dy + 3, dz + Math.sin(na) * 8]], pineNeedle, 0.9);
+    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na + 0.55) * 7, dy + 2, dz + Math.sin(na + 0.55) * 7]], pineNeedle, 0.9);
+  }
+
+  // V-winged maple samara seedpods, woody strobiles & young woodland shoots rising to y = 55
+  const podSites = [
+    [25, 13, 30, 0.4, 18],
+    [37, 16, 35, 1.9, 24],
+    [23, 11, 43, 3.2, 16],
+    [47, 13, 46, 4.7, 21],
+    [53, 22, 27, 2.5, 31],
+  ];
+  for (const [px, py, pz, sAng, shootH] of podSites) {
+    g.ellipsoid(px, py + 2, pz, 2.6, 3.4, 2.6, woodyStrobile);
+    // Paired V-winged samara seedpod blades
+    stampFrondVane(
+      g,
+      [px + 2, py + 2, pz],
+      [px + 2 + Math.cos(sAng) * 6, py + 5, pz + Math.sin(sAng) * 6],
+      [px + 2 + Math.cos(sAng + 0.35) * 4, py + 3, pz + Math.sin(sAng + 0.35) * 4],
+      leafStops[1],
+      leafStops[4],
+      0.8
+    );
+    sculptTaperedStem(g, [[px - 2, py, pz + 1], [px - 1, py + shootH, pz + 2]], 1.15, 0.85, tenderSprout);
+    stampFrondVane(
+      g,
+      [px - 1, py + shootH - 2, pz + 2],
+      [px + 5, py + shootH + 2, pz + 5],
+      [px + 3, py + shootH - 3, pz + 3],
+      tenderSprout,
+      leafStops[0],
+      0.85
+    );
+  }
+
+  pruneDisconnected(g, 35, 13, 34);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W07 #5: c10_bir_creekbank_sweetflag_clump (vs = 0.023m, originY = -0.207m, multi-clump creekbank sweetflag mud tussocks, zero base disk!)
+function buildCreekbankSweetflagClumpW07(id, ctx) {
+  const vs = 0.023;
+  const originY = -0.207;
+  const g = grid(75, 74, 71, vs);
+  const cx = 37;
+  const cz = 35;
+  const peatMud = dualPaint('ashlar', 0x332b24, 'timber', 0x473a2e, 3);
+  const wetMoss = dualPaint('thatch', 0x285e3a, 'thatch', 0x458752, 3);
+  const wetCobble = dualPaint('ashlar', 0x576066, 'ashlar', 0x3d4449, 3);
+  const bladeStops = [0x174a2a, 0x23693b, 0x388c4e, 0x56b567, 0x82d487];
+  const spadixGold = dualPaint('plaster', 0xc99e44, 'thatch', 0x84cc16, 2);
+
+  // 3 staggered unequal creekbank mud-rhizome tussocks + 4 submerged anchor roots plunging to y = 0..1 (zero circular pad!)
+  const tussocks = [
+    [cx - 11, 10, cz + 9, 18],
+    [cx + 1, 11, cz - 1, 24],
+    [cx + 13, 9, cz - 10, 15],
+  ];
+  sculptTaperedStem(g, [[cx - 19, 0, cz + 16], [cx - 11, 10, cz + 9], [cx + 1, 11, cz - 1], [cx + 13, 9, cz - 10], [cx + 21, 1, cz - 16]], 3.8, 1.8, peatMud);
+  sculptTaperedStem(g, [[cx + 1, 10, cz - 1], [cx - 9, 5, cz - 11], [cx - 15, 0, cz - 17]], 3.2, 1.5, peatMud);
+  sculptTaperedStem(g, [[cx + 1, 10, cz - 1], [cx + 10, 5, cz + 9], [cx + 16, 1, cz + 15]], 3.0, 1.5, peatMud);
+  for (const [tx, ty, tz] of tussocks) {
+    g.ellipsoid(tx, ty + 1, tz, 6.2, 3.6, 5.6, (u, v, w) => (v > ty + 1 ? wetMoss(u, v, w) : peatMud(u, v, w)));
+  }
+  g.box(cx - 15, 4, cz - 11, cx - 7, 12, cz - 4, wetCobble);
+  g.box(cx + 7, 3, cz + 6, cx + 14, 10, cz + 13, wetCobble);
+
+  // Multi-height sword-shaped sweetflag blades & diagonal golden-chartreuse spadix spikes across the 3 clumps
+  for (let cIdx = 0; cIdx < tussocks.length; cIdx += 1) {
+    const [bx0, by0, bz0, baseBonus] = tussocks[cIdx];
+    const bladeCount = cIdx === 1 ? 8 : 6;
+    for (let i = 0; i < bladeCount; i += 1) {
+      const ang = (i / bladeCount) * Math.PI * 2 + cIdx * 0.65;
+      const bladeH = 34 + baseBonus + (i % 3) * 4;
+      const splay = 9 + (i % 3) * 4;
+      const sx = bx0 + Math.cos(ang) * 2.2;
+      const sz = bz0 + Math.sin(ang) * 2.2;
+      const tx = sx + Math.cos(ang) * splay;
+      const tz = sz + Math.sin(ang) * splay;
+      const colFn = (u, v) => bladeStops[Math.max(0, Math.min(4, Math.floor(((v - by0) / bladeH) * 4) + (i & 1)))];
+
+      sculptTaperedStem(
+        g,
+        [
+          [sx, by0, sz],
+          [sx + Math.cos(ang) * (splay * 0.45), by0 + bladeH * 0.6, sz + Math.sin(ang) * (splay * 0.45)],
+          [tx, by0 + bladeH, tz],
+        ],
+        1.6,
+        0.88,
+        colFn
+      );
+
+      if (i % 3 === 0) {
+        const mx = sx + Math.cos(ang) * (splay * 0.46);
+        const my = by0 + Math.round(bladeH * 0.56);
+        const mz = sz + Math.sin(ang) * (splay * 0.46);
+        sculptTaperedStem(
+          g,
+          [[mx, my, mz], [mx + Math.cos(ang + 0.48) * 8.5, my + 10, mz + Math.sin(ang + 0.48) * 8.5]],
+          1.9,
+          1.25,
+          spadixGold
+        );
+      }
+    }
+  }
+
+  pruneDisconnected(g, cx + 1, 10, cz - 1);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W07 #6: c10_bir_forest_floor_moss_boulder (vs = 0.026m, originY = -0.312m <= -0.30m, asymmetric embedded moss crag, zero coaster disk!)
+function buildForestFloorMossBoulderW07(id, ctx) {
+  const vs = 0.026;
+  const originY = -0.312;
+  const g = grid(83, 70, 75, vs);
+  const cx = 41;
+  const cz = 37;
+  const graniteLight = paint('ashlar', 0x8e918b);
+  const graniteDark = paint('ashlar', 0x565955);
+  const velvetMoss = dualPaint('thatch', 0x3b6e28, 'thatch', 0x65a30d, 3);
+  const sageLichen = paint('plaster', 0xb5cf9e);
+  const birchRoot = makeBirchBarkShader();
+
+  // 3 asymmetric L/Y-angled embedded bedrock roots plunging to y = 0..1 (minY = -0.312m <= -0.30m, deep open bays, zero coaster disk!)
+  g.box(cx - 23, 0, cz - 16, cx - 6, 20, cz - 2, graniteDark);
+  g.box(cx - 10, 2, cz - 8, cx + 11, 32, cz + 9, (x, y, z) => (x + z > cx + cz ? graniteLight(x, y, z) : graniteDark(x, y, z)));
+  g.box(cx + 7, 0, cz + 4, cx + 23, 18, cz + 19, graniteLight);
+  g.box(cx - 7, 1, cz + 8, cx + 5, 16, cz + 22, graniteDark);
+
+  // Stepped glaciated granite crag blocks & ridge crest rising to y = 52 with velvet moss & lichen mantle
+  g.box(cx - 14, 14, cz - 11, cx + 6, 40, cz + 5, (x, y, z) =>
+    y > 31 ? velvetMoss(x, y, z) : graniteLight(x, y, z)
+  );
+  g.ellipsoid(cx - 3, 42, cz - 2, 12.5, 11.5, 10.5, (x, y, z) => {
+    if (y > 44) {
+      return (Math.floor(x / 4) + Math.floor(z / 4)) % 4 === 0 ? sageLichen(x, y, z) : velvetMoss(x, y, z);
+    }
+    return x > cx - 3 ? graniteLight(x, y, z) : graniteDark(x, y, z);
+  });
+  g.ellipsoid(cx + 13, 21, cz + 10, 9.5, 8.2, 8.5, (x, y, z) => (y > 24 ? velvetMoss(x, y, z) : graniteLight(x, y, z)));
+
+  // Gnarled creeping whitebirch surface root clasping the boulder cleft & plunging to y = 1
+  sculptTaperedStem(
+    g,
+    [[cx - 25, 1, cz + 12], [cx - 12, 17, cz + 8], [cx - 1, 28, cz + 7], [cx + 12, 16, cz - 8], [cx + 20, 1, cz - 15]],
+    3.4,
+    1.7,
+    birchRoot
+  );
+
+  // Crevice woodland fern fronds sprouting from the high mossy granite fissure up to y = 65
+  for (let f = 0; f < 5; f += 1) {
+    const fa = f * 1.24 + 0.3;
+    stampFrondVane(
+      g,
+      [cx + 3, 43, cz - 1],
+      [cx + 3 + Math.cos(fa) * 11, 63, cz - 1 + Math.sin(fa) * 10],
+      [cx + 3 + Math.cos(fa) * 7, 52, cz - 1 + Math.sin(fa) * 7],
+      velvetMoss,
+      sageLichen,
+      0.9
+    );
+  }
+
+  pruneDisconnected(g, cx, 14, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+/* ============================================================================
+ * V3.2 Wave W08 (Carbon-02 / L018) Coaster-Disk Removal & Deep Root Grounding
+ * for Final 6 Shrubs & Woodland Herbs:
+ * - c10_bir_red_twig_dogwood_shrub (originY = -0.242m <= -0.22m)
+ * - c10_bir_woodshade_honeysuckle_bush (originY = -0.231m <= -0.22m)
+ * - c10_bir_viburnum_white_bloom_shrub (originY = -0.230m <= -0.22m)
+ * - c10_bir_purple_elderberry_thicket (originY = -0.250m <= -0.22m)
+ * - c10_bir_marigold_dandelion_tuft (originY = -0.200m <= -0.20m)
+ * - c10_bir_mottled_saxifrage_rosette (originY = -0.200m <= -0.20m)
+ * ========================================================================== */
+
+function sculptW08DividedShrubRoots(g, cx, cz, collarY, spurs, rootFn, mossStops, rockBox = null) {
+  g.ellipsoid(cx, collarY - 1, cz, 7.2, 4.2, 6.6, rootFn);
+  for (let r = 0; r < spurs.length; r += 1) {
+    const [ang, reach, tipY] = spurs[r];
+    const bend = (r % 2 === 0 ? 1 : -1) * 4.5;
+    const mx = cx + Math.cos(ang) * (reach * 0.52) - Math.sin(ang) * bend * 0.5;
+    const mz = cz + Math.sin(ang) * (reach * 0.52) + Math.cos(ang) * bend * 0.5;
+    const tx = cx + Math.cos(ang) * reach - Math.sin(ang) * bend;
+    const tz = cz + Math.sin(ang) * reach + Math.cos(ang) * bend;
+    sculptTaperedStem(g, [[cx, collarY, cz], [mx, Math.max(4, collarY - 5), mz], [tx, tipY, tz]], 3.1, 1.45, rootFn);
+    if (r % 2 === 0) {
+      g.ellipsoid(mx, Math.max(5, collarY - 3), mz, 3.6, 2.0, 3.4, (u, v, w) => mossStops[(u + v + w) % mossStops.length]);
+    }
+  }
+  if (rockBox) {
+    const [x0, y0, z0, x1, y1, z1] = rockBox;
+    g.box(x0, y0, z0, x1, y1, z1, (u, v) => ((u + v) & 1 ? 0x686e73 : 0x50555a));
+    g.box(x0 + 1, y1, z0 + 1, x1 - 1, y1 + 1, z1 - 1, (u, w) => mossStops[(u + w) % mossStops.length]);
+  }
+}
+
+function stampW08QuantizedLobe(g, lx, ly, lz, rx, ry, rz, stops, gx = 4, gy = 3, gz = 4) {
+  const n = stops.length;
+  g.ellipsoid(lx, ly, lz, rx, ry, rz, (u, v, w) => {
+    const patch = ((Math.floor(u / gx) * 3 + Math.floor(w / gz) * 5 + Math.floor(v / gy) * 2) % 3 + 3) % 3;
+    const grad = Math.floor(((v - (ly - ry)) / Math.max(2, ry * 2)) * (n - 2));
+    return stops[Math.max(0, Math.min(n - 1, grad + patch - 1))];
+  });
+}
+
+// W08 #1: c10_bir_red_twig_dogwood_shrub (vs = 0.022m, originY = -0.242m <= -0.22m, multi-cane red dogwood roots, zero base disk!)
+function buildRedTwigDogwoodShrubW08(id, ctx) {
+  const vs = 0.022;
+  const originY = -0.242;
+  const g = grid(95, 98, 91, vs);
+  const cx = 47;
+  const cz = 45;
+  const rootStops = [0x592226, 0x73292f, 0x42181b, 0x8c2d35];
+  const rootWood = (x, y, z) => rootStops[(Math.floor(x / 2) + Math.floor(y / 3) + Math.floor(z / 2)) & 3];
+  const caneStops = [0x9e1c24, 0xc4252f, 0xe11d48, 0x7d171e];
+  const crimsonCane = (x, y, z) => caneStops[(Math.floor(x / 2) + Math.floor(y / 4) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x36632a, 0x4d8237, 0x679e46];
+  const leafStops = [0x1b421e, 0x2b5e2d, 0x417d3b, 0x5c9e4c, 0x7ec262, 0xa3db7d];
+  const corymbStops = [0xe2e8f0, 0xf1f5f9, 0xffffff];
+
+  sculptW08DividedShrubRoots(
+    g,
+    cx,
+    cz,
+    11,
+    [
+      [0.2, 26, 0],
+      [1.24, 19, 1],
+      [2.32, 27, 0],
+      [3.46, 18, 1],
+      [4.52, 25, 0],
+      [5.48, 20, 1],
+    ],
+    rootWood,
+    mossStops,
+    [cx - 17, 4, cz + 8, cx - 9, 12, cz + 16]
+  );
+
+  // 15 vivid coral-crimson dogwood canes radiating from the multi-stem root crown
+  for (let i = 0; i < 15; i += 1) {
+    const ang = (i / 15) * Math.PI * 2 + 0.18;
+    const isOuter = i % 2 === 0;
+    const reach = isOuter ? 32 : 20;
+    const topY = isOuter ? 60 + (i % 3) * 5 : 79 + (i % 3) * 5;
+    const mx = cx + Math.cos(ang) * (reach * 0.52);
+    const mz = cz + Math.sin(ang) * (reach * 0.52);
+    const tx = cx + Math.cos(ang + 0.08) * reach;
+    const tz = cz + Math.sin(ang + 0.08) * reach;
+
+    sculptTaperedStem(
+      g,
+      [[cx + Math.cos(ang) * 2, 10, cz + Math.sin(ang) * 2], [mx, Math.round(topY * 0.52), mz], [tx, topY, tz]],
+      2.2,
+      1.15,
+      crimsonCane
+    );
+    stampW08QuantizedLobe(g, tx, topY - 1, tz, 9.6, 6.6, 9.2, leafStops);
+    g.ellipsoid(tx, topY + 5, tz, 5.8, 2.4, 5.8, (u, v, w) => corymbStops[(u + v + w) % 3]);
+    g.ellipsoid(tx + 2, topY + 6, tz - 1, 1.9, 1.8, 1.9, 0xd9f99d);
+  }
+
+  pruneDisconnected(g, cx, 10, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W08 #2: c10_bir_woodshade_honeysuckle_bush (vs = 0.021m, originY = -0.231m <= -0.22m, divided honeysuckle roots, zero base disk!)
+function buildWoodshadeHoneysuckleBushW08(id, ctx) {
+  const vs = 0.021;
+  const originY = -0.231;
+  const g = grid(93, 92, 89, vs);
+  const cx = 46;
+  const cz = 44;
+  const stemStops = [0x594a3b, 0x6e5c4a, 0x87725e, 0x45382c];
+  const peelingStem = (x, y, z) => stemStops[(Math.floor(x / 2) + Math.floor(y / 3) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x336129, 0x497d36, 0x639945];
+  const sageStops = [0x1e4527, 0x2e6138, 0x44804c, 0x62a165, 0x86c284, 0xadd9a7];
+
+  sculptW08DividedShrubRoots(
+    g,
+    cx,
+    cz,
+    11,
+    [
+      [0.28, 25, 0],
+      [1.46, 18, 1],
+      [2.64, 26, 0],
+      [3.88, 19, 0],
+      [5.06, 24, 1],
+    ],
+    peelingStem,
+    mossStops,
+    [cx + 8, 4, cz - 15, cx + 16, 12, cz - 7]
+  );
+
+  for (let i = 0; i < 14; i += 1) {
+    const ang = i * 2.39 + 0.25;
+    const reach = i < 4 ? 12 : i < 9 ? 22 : 31;
+    const topY = i < 4 ? 75 - i * 2 : i < 9 ? 59 - (i % 3) * 4 : 43 - (i % 3) * 3;
+    const tx = cx + Math.cos(ang) * reach;
+    const tz = cz + Math.sin(ang) * (reach * 0.95);
+
+    sculptTaperedStem(
+      g,
+      [[cx, 10, cz], [cx + Math.cos(ang) * (reach * 0.5), Math.round(topY * 0.6), cz + Math.sin(ang) * (reach * 0.5)], [tx, topY, tz]],
+      2.1,
+      1.05,
+      peelingStem
+    );
+    stampW08QuantizedLobe(g, tx, topY, tz, 10.6, 7.2, 10.2, sageStops);
+
+    // Paired bicolored silver-white & butter-gold honeysuckle blooms + twin ruby berries
+    for (const pairSide of [-1, 1]) {
+      const fx = Math.round(tx + Math.cos(ang + pairSide * 0.32) * 6.5);
+      const fz = Math.round(tz + Math.sin(ang + pairSide * 0.32) * 6.5);
+      const fy = topY + 4 + (pairSide > 0 ? 1 : 0);
+      const bloomCol = pairSide < 0 ? 0xf8fafc : 0xfacc15;
+      strand(g, [[tx, topY + 1, tz], [fx, fy, fz], [fx + Math.round(Math.cos(ang) * 3.5), fy + 3, fz + Math.round(Math.sin(ang) * 3.5)]], bloomCol, 1.25);
+      g.set(fx + Math.round(Math.cos(ang) * 4), fy + 4, fz + Math.round(Math.sin(ang) * 4), 0xf59e0b);
+    }
+    if (i % 2 === 0) {
+      g.ellipsoid(tx, topY - 4, tz + 5, 1.8, 1.8, 1.8, 0xdc2626);
+    }
+  }
+
+  pruneDisconnected(g, cx, 10, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W08 #3: c10_bir_viburnum_white_bloom_shrub (vs = 0.023m, originY = -0.230m <= -0.22m, divided viburnum root crown, zero base disk!)
+function buildViburnumWhiteBloomShrubW08(id, ctx) {
+  const vs = 0.023;
+  const originY = -0.23;
+  const g = grid(99, 100, 95, vs);
+  const cx = 49;
+  const cz = 47;
+  const stemStops = [0x52463b, 0x66584a, 0x7a6a5a, 0x3f352c];
+  const greyStem = (x, y, z) => stemStops[(Math.floor(x / 2) + Math.floor(y / 3) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x35632a, 0x4c8037, 0x679e46];
+  const leafStops = [0x1a3d1f, 0x29592d, 0x3c753c, 0x55944f, 0x74b366, 0x99cf82];
+  const snowStops = [0xdbe4ef, 0xf1f5f9, 0xffffff];
+
+  sculptW08DividedShrubRoots(
+    g,
+    cx,
+    cz,
+    10,
+    [
+      [0.16, 27, 0],
+      [1.22, 20, 1],
+      [2.28, 28, 0],
+      [3.38, 19, 1],
+      [4.44, 26, 0],
+      [5.46, 21, 1],
+    ],
+    greyStem,
+    mossStops,
+    [cx - 16, 4, cz - 15, cx - 8, 12, cz - 7]
+  );
+
+  // Staggered 3-tier viburnum branching with snowball-white flower heads & ruby berry clusters
+  const tiers = [
+    [36, 33, 7],
+    [58, 24, 6],
+    [79, 14, 4],
+  ];
+  for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+    const [tierY, rad, count] = tiers[tIdx];
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + tIdx * 0.52;
+      const yLocal = tierY + ((i % 3) - 1) * 2;
+      const mx = cx + Math.cos(ang) * (rad * 0.46);
+      const mz = cz + Math.sin(ang) * (rad * 0.46);
+      const tx = cx + Math.cos(ang) * rad;
+      const tz = cz + Math.sin(ang) * rad;
+
+      sculptTaperedStem(g, [[cx, 10 + tIdx * 9, cz], [mx, yLocal - 5, mz], [tx, yLocal, tz]], 2.4 - tIdx * 0.25, 1.15, greyStem);
+      stampW08QuantizedLobe(g, tx, yLocal + 1, tz, 11.2, 5.4, 10.6, leafStops);
+      g.ellipsoid(tx, yLocal + 6, tz, 6.2, 4.6, 6.0, (u, v, w) => snowStops[(Math.floor(u / 3) + Math.floor(v / 2) + Math.floor(w / 3)) % 3]);
+      if (tIdx <= 1 && i % 2 === 0) {
+        g.ellipsoid(tx + Math.cos(ang) * 5.5, yLocal - 2, tz + Math.sin(ang) * 5.5, 2.3, 2.0, 2.3, 0xdc2626);
+      }
+    }
+  }
+  sculptTaperedStem(g, [[cx, 10, cz], [cx + 2, 48, cz - 1], [cx, 86, cz]], 3.0, 1.5, greyStem);
+  g.ellipsoid(cx, 90, cz, 8.0, 5.4, 8.0, (u, v, w) => snowStops[(Math.floor(u / 3) + Math.floor(v / 2) + Math.floor(w / 3)) % 3]);
+
+  pruneDisconnected(g, cx, 10, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W08 #4: c10_bir_purple_elderberry_thicket (vs = 0.025m, originY = -0.250m <= -0.22m, corky elderberry root claws, zero base disk!)
+function buildPurpleElderberryThicketW08(id, ctx) {
+  const vs = 0.025;
+  const originY = -0.25;
+  const g = grid(99, 106, 95, vs);
+  const cx = 49;
+  const cz = 47;
+  const barkStops = [0x4f4235, 0x635343, 0x7d6b58, 0x91806c];
+  const corkyBark = (x, y, z) => barkStops[(Math.floor(x / 2) + Math.floor(y / 3) + Math.floor(z / 2)) & 3];
+  const mossStops = [0x336129, 0x4a7d36, 0x649c45];
+  const elderStops = [0x1c3f1e, 0x2c5c2c, 0x427a3c, 0x5e9c50, 0x80bd68, 0xa4d984];
+  const berryStops = [0x240b4d, 0x3b1278, 0x581c87, 0x9f1239];
+
+  sculptW08DividedShrubRoots(
+    g,
+    cx,
+    cz,
+    10,
+    [
+      [0.24, 28, 0],
+      [1.28, 20, 1],
+      [2.36, 29, 0],
+      [3.44, 19, 1],
+      [4.5, 27, 0],
+      [5.52, 21, 1],
+    ],
+    corkyBark,
+    mossStops,
+    [cx + 8, 4, cz + 8, cx + 17, 12, cz + 16]
+  );
+
+  for (let i = 0; i < 12; i += 1) {
+    const ang = (i / 12) * Math.PI * 2 + 0.2;
+    const reach = i % 2 === 0 ? 32 : 21;
+    const topY = i % 2 === 0 ? 68 + (i % 3) * 5 : 88 + (i % 3) * 4;
+    const mx = cx + Math.cos(ang) * (reach * 0.5);
+    const mz = cz + Math.sin(ang) * (reach * 0.5);
+    const tx = cx + Math.cos(ang + 0.1) * reach;
+    const tz = cz + Math.sin(ang + 0.1) * reach;
+
+    sculptTaperedStem(g, [[cx, 10, cz], [mx, Math.round(topY * 0.58), mz], [tx, topY, tz]], 2.5, 1.2, corkyBark);
+    stampW08QuantizedLobe(g, tx, topY + 2, tz, 11.4, 7.4, 11.0, elderStops);
+
+    // Drooping magenta-stemmed umbels of glossy purple-black elderberries + creamy elderflower cymes
+    const ux = Math.round(tx + Math.cos(ang) * 6.5);
+    const uz = Math.round(tz + Math.sin(ang) * 6.5);
+    strand(g, [[tx, topY + 1, tz], [ux, topY - 4, uz]], berryStops[3], 1.15);
+    g.ellipsoid(ux, topY - 8, uz, 5.2, 4.6, 5.2, (x, y, z) =>
+      y > topY - 6 ? berryStops[3] : berryStops[(x + y + z) % 3]
+    );
+    if (i % 3 === 0) {
+      g.ellipsoid(tx - Math.cos(ang) * 4, topY + 9, tz - Math.sin(ang) * 4, 4.8, 2.2, 4.8, 0xfefce8);
+    }
+  }
+
+  pruneDisconnected(g, cx, 10, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W08 #5: c10_bir_marigold_dandelion_tuft (vs = 0.020m, originY = -0.200m, multi-clump dandelion & marigold taproots, zero base disk!)
+function buildMarigoldDandelionTuftW08(id, ctx) {
+  const vs = 0.02;
+  const originY = -0.2;
+  const g = grid(75, 68, 71, vs);
+  const cx = 37;
+  const cz = 35;
+  const loamStops = [0x3b2a1e, 0x4f3828, 0x291c14];
+  const mossStops = [0x2c5c27, 0x457d35, 0x629e44];
+  const birchBark = makeBirchBarkShader();
+  const jaggedLeaf = paint('thatch', 0x26632b);
+  const hollowScape = paint('thatch', 0x73ab4b);
+  const marigoldBloom = dualPaint('glaze', 0xfacc15, 'glaze', 0xf97316, 2);
+  const puffballDown = dualPaint('plaster', 0xf8fafc, 'plaster', 0xcbd5e1, 2);
+
+  // 3 staggered unequal dandelion-and-marigold root tussocks + 4 deep taproot spurs plunging to y = 0..1 (zero base coaster disk!)
+  sculptTaperedStem(g, [[cx - 19, 0, cz + 15], [cx - 10, 10, cz + 8], [cx + 1, 12, cz - 1], [cx + 12, 10, cz - 9], [cx + 20, 1, cz - 16]], 3.8, 1.7, (u, v, w) =>
+    v < 6 ? loamStops[(u + w) % 3] : mossStops[(u + v) % 3]
+  );
+  sculptTaperedStem(g, [[cx + 1, 11, cz - 1], [cx + 10, 6, cz + 9], [cx + 17, 0, cz + 16]], 3.2, 1.5, (u, v, w) =>
+    v < 6 ? loamStops[(u + w) % 3] : mossStops[(u + v) % 3]
+  );
+  sculptTaperedStem(g, [[cx - 16, 1, cz - 13], [cx - 7, 13, cz - 8], [cx + 5, 16, cz - 8]], 3.4, 2.2, birchBark);
+  g.box(cx - 15, 4, cz - 14, cx - 8, 12, cz - 7, (u, v) => ((u + v) & 1 ? 0x5e656b : 0x788087));
+
+  const stems = [
+    [cx - 11, 10, cz + 9, 28, false],
+    [cx + 11, 10, cz - 9, 26, true],
+    [cx + 9, 9, cz + 9, 24, false],
+    [cx - 2, 12, cz, 36, false],
+    [cx + 5, 13, cz - 2, 39, true],
+    [cx - 7, 15, cz - 7, 32, true],
+    [cx + 3, 17, cz - 8, 36, false],
+  ];
+
+  for (let i = 0; i < stems.length; i += 1) {
+    const [sx, by, sz, sh, isPuff] = stems[i];
+    for (let l = 0; l < 4; l += 1) {
+      const la = l * 1.57 + i * 0.36;
+      stampFrondVane(
+        g,
+        [sx, by + 1, sz],
+        [sx + Math.cos(la) * 8.5, by + 6, sz + Math.sin(la) * 8.5],
+        [sx + Math.cos(la) * 5.5, by + 3, sz + Math.sin(la) * 5.5],
+        jaggedLeaf,
+        hollowScape,
+        0.84
+      );
+    }
+    const topY = by + sh;
+    const tx = sx + (i % 2 === 0 ? 2 : -2);
+    sculptTaperedStem(g, [[sx, by + 1, sz], [tx, topY, sz]], 1.3, 1.0, hollowScape);
+    if (isPuff) {
+      g.ellipsoid(tx, topY + 2, sz, 4.6, 4.6, 4.6, puffballDown);
+      g.ellipsoid(tx, topY + 2, sz, 2.0, 2.0, 2.0, 0x64748b);
+    } else {
+      g.ellipsoid(tx, topY - 1, sz, 2.9, 1.8, 2.9, jaggedLeaf);
+      g.ellipsoid(tx, topY + 1, sz, 5.0, 2.5, 5.0, marigoldBloom);
+    }
+  }
+
+  pruneDisconnected(g, cx, 12, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+// W08 #6: c10_bir_mottled_saxifrage_rosette (vs = 0.020m, originY = -0.200m, fractured rock-crevice saxifrage rosettes, zero base disk!)
+function buildMottledSaxifrageRosetteW08(id, ctx) {
+  const vs = 0.02;
+  const originY = -0.2;
+  const g = grid(73, 66, 69, vs);
+  const cx = 36;
+  const cz = 34;
+  const graniteDark = paint('ashlar', 0x525759);
+  const graniteLight = paint('ashlar', 0x7c8285);
+  const mossStops = [0x2b5929, 0x427836, 0x5e9647];
+  const mottledLeaf = (x, y, z) =>
+    Math.abs(x - z) % 4 === 0 ? paint('plaster', 0xcbe3d2)(x, y, z) : paint('thatch', 0x2c6142)(x, y, z);
+  const burgundyBack = paint('glaze', 0x70243c);
+  const redPanicleStem = paint('glaze', 0x9f1239);
+  const starryBloom = dualPaint('plaster', 0xfdf2f8, 'glaze', 0xf9a8d4, 2);
+
+  // Asymmetric L/Z-stepped damp granite crevice crags plunging to y = 0..1 (open concave bays, zero circular coaster disk!)
+  g.box(cx - 21, 0, cz + 3, cx - 5, 16, cz + 17, graniteDark);
+  g.box(cx - 9, 2, cz - 7, cx + 9, 24, cz + 8, (x, y, z) => (x + z > cx + cz ? graniteLight(x, y, z) : graniteDark(x, y, z)));
+  g.box(cx + 4, 0, cz - 18, cx + 20, 29, cz - 3, graniteLight);
+  g.box(cx - 12, 10, cz - 14, cx + 2, 21, cz - 3, graniteDark);
+  g.box(cx + 5, 29, cz - 16, cx + 18, 31, cz - 5, (u, w) => mossStops[(u + w) % 3]);
+  // Fibrous red-tinted creeping saxifrage stolons bridging the rock fissures & rooting to y = 1
+  sculptTaperedStem(g, [[cx - 14, 15, cz + 11], [cx - 1, 23, cz + 1], [cx + 11, 29, cz - 9]], 1.8, 1.3, redPanicleStem);
+  sculptTaperedStem(g, [[cx - 6, 13, cz + 5], [cx + 8, 9, cz + 12], [cx + 15, 1, cz + 16]], 2.2, 1.2, graniteDark);
+
+  const rosettes = [
+    [cx - 13, 16, cz + 10, 22],
+    [cx + 8, 10, cz + 11, 24],
+    [cx - 1, 24, cz + 1, 27],
+    [cx - 7, 21, cz - 9, 25],
+    [cx + 11, 31, cz - 10, 27],
+  ];
+
+  for (let i = 0; i < rosettes.length; i += 1) {
+    const [rx, ry, rz, panicleH] = rosettes[i];
+    g.ellipsoid(rx, ry, rz, 6.6, 1.8, 6.6, burgundyBack);
+    g.ellipsoid(rx, ry + 1.5, rz, 6.2, 2.1, 6.2, mottledLeaf);
+
+    const topY = ry + panicleH;
+    strand(g, [[rx, ry + 2, rz], [rx, topY, rz]], redPanicleStem, 1.0);
+    for (let b = 0; b < 4; b += 1) {
+      const ba = b * 1.57 + i * 0.4;
+      const by = topY - 6 + (b % 2) * 4;
+      const fx = Math.round(rx + Math.cos(ba) * 4.8);
+      const fz = Math.round(rz + Math.sin(ba) * 4.8);
+      strand(g, [[rx, by - 2, rz], [fx, by, fz]], redPanicleStem, 0.85);
+      g.ellipsoid(fx, by + 1, fz, 2.1, 1.8, 2.1, starryBloom);
+    }
+    g.ellipsoid(rx, topY + 1, rz, 2.3, 1.9, 2.3, starryBloom);
+  }
+
+  pruneDisconnected(g, cx, 14, cz);
+  return finishW02P2Submerged(id, g, ctx, originY);
+}
+
+/* ============================================================================
  * Part 2/2 Registry (18 Species) & Descriptor Upgrader -> Full-Pack 36/36
  * ========================================================================== */
 
 export const BIRCH_FOREST_PART2_CONFIGS = Object.freeze({
-  c10_bir_red_twig_dogwood_shrub: { vs: 0.022, span: [83, 91, 82], build: buildRedTwigDogwoodShrub },
-  c10_bir_woodshade_honeysuckle_bush: { vs: 0.021, span: [88, 80, 79], build: buildWoodshadeHoneysuckleBush },
-  c10_bir_viburnum_white_bloom_shrub: { vs: 0.023, span: [90, 92, 89], build: buildViburnumWhiteBloomShrub },
-  c10_bir_purple_elderberry_thicket: { vs: 0.025, span: [89, 102, 89], build: buildPurpleElderberryThicket },
-  c10_bir_amber_barberry_thicket: { vs: 0.02, span: [76, 74, 71], build: buildAmberBarberryThicket },
-  c10_bir_ivy_wrapped_tree_stump: { vs: 0.028, span: [86, 109, 84], build: buildIvyWrappedTreeStump },
-  c10_bir_broadleaf_wood_fern_clump: { vs: 0.021, span: [63, 56, 63], build: buildBroadleafWoodFernClump },
-  c10_bir_fiddlehead_plume_fern: { vs: 0.02, span: [59, 64, 59], build: buildFiddleheadPlumeFern },
+  c10_bir_red_twig_dogwood_shrub: { vs: 0.022, originY: -0.242, span: [81, 97, 80], build: buildRedTwigDogwoodShrubW08 },
+  c10_bir_woodshade_honeysuckle_bush: { vs: 0.021, originY: -0.231, span: [83, 85, 75], build: buildWoodshadeHoneysuckleBushW08 },
+  c10_bir_viburnum_white_bloom_shrub: { vs: 0.023, originY: -0.23, span: [85, 96, 85], build: buildViburnumWhiteBloomShrubW08 },
+  c10_bir_purple_elderberry_thicket: { vs: 0.025, originY: -0.25, span: [85, 106, 85], build: buildPurpleElderberryThicketW08 },
+  c10_bir_amber_barberry_thicket: { vs: 0.02, originY: -0.18, span: [74,80,71], build: buildAmberBarberryThicketW02 },
+  c10_bir_ivy_wrapped_tree_stump: { vs: 0.028, originY: -0.308, span: [87, 116, 89], build: buildIvyWrappedTreeStumpW07 },
+  c10_bir_broadleaf_wood_fern_clump: { vs: 0.021, originY: -0.189, span: [61,60,61], build: buildBroadleafWoodFernClumpW02 },
+  c10_bir_fiddlehead_plume_fern: { vs: 0.02, originY: -0.2, span: [57, 68, 56], build: buildFiddleheadPlumeFernW07 },
   c10_bir_clover_wildflower_sward: { vs: 0.02, span: [59, 51, 56], build: buildCloverWildflowerSward },
-  c10_bir_bluebell_meadow_tuft: { vs: 0.021, span: [57, 58, 54], build: buildBluebellMeadowTuft },
+  c10_bir_bluebell_meadow_tuft: { vs: 0.021, originY: -0.189, span: [46,57,42], build: buildBluebellMeadowTuftW02 },
   c10_bir_glade_white_daisy_patch: { vs: 0.021, span: [57, 58, 54], build: buildGladeWhiteDaisyPatch },
-  c10_bir_marigold_dandelion_tuft: { vs: 0.02, span: [57, 57, 54], build: buildMarigoldDandelionTuft },
+  c10_bir_marigold_dandelion_tuft: { vs: 0.02, originY: -0.2, span: [44, 59, 36], build: buildMarigoldDandelionTuftW08 },
   c10_bir_mossy_fallen_birch_log: { vs: 0.025, span: [79, 56, 53], build: buildMossyFallenBirchLog },
-  c10_bir_fungi_rotting_wood_stump: { vs: 0.024, span: [61, 61, 57], build: buildFungiRottingWoodStump },
-  c10_bir_leaf_litter_seedpod_mat: { vs: 0.02, span: [61, 55, 56], build: buildLeafLitterSeedpodMat },
-  c10_bir_creekbank_sweetflag_clump: { vs: 0.023, span: [61, 66, 61], build: buildCreekbankSweetflagClump },
-  c10_bir_mottled_saxifrage_rosette: { vs: 0.02, span: [55, 56, 52], build: buildMottledSaxifrageRosette },
-  c10_bir_forest_floor_moss_boulder: { vs: 0.026, span: [69, 55, 61], build: buildForestFloorMossBoulder },
+  c10_bir_fungi_rotting_wood_stump: { vs: 0.024, originY: -0.264, span: [55, 70, 55], build: buildFungiRottingWoodStumpW07 },
+  c10_bir_leaf_litter_seedpod_mat: { vs: 0.02, originY: -0.2, span: [56, 56, 41], build: buildLeafLitterSeedpodMatW07 },
+  c10_bir_creekbank_sweetflag_clump: { vs: 0.023, originY: -0.207, span: [59, 74, 52], build: buildCreekbankSweetflagClumpW07 },
+  c10_bir_mottled_saxifrage_rosette: { vs: 0.02, originY: -0.2, span: [42, 61, 36], build: buildMottledSaxifrageRosetteW08 },
+  c10_bir_forest_floor_moss_boulder: { vs: 0.026, originY: -0.312, span: [52, 64, 39], build: buildForestFloorMossBoulderW07 },
 });
 
 export function buildBirchForestPart2V3(id, ctx = {}) {
@@ -1270,5 +2474,30 @@ export function buildBirchForestPart2V3(id, ctx = {}) {
 export function upgradeBirchForestPart2Entry(entry) {
   const cfg = BIRCH_FOREST_PART2_CONFIGS[entry.id];
   if (!cfg) return entry;
+  if (typeof cfg.originY === 'number') {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) =>
+        c.bounds
+          ? Object.freeze({
+              ...c,
+              bounds: Object.freeze({
+                min: Object.freeze({ x: +(bounds.min.x * 0.7).toFixed(3), y: 0, z: +(bounds.min.z * 0.7).toFixed(3) }),
+                max: Object.freeze({ x: +(bounds.max.x * 0.7).toFixed(3), y: +(Math.max(0.2, bounds.max.y * 0.8)).toFixed(3), z: +(bounds.max.z * 0.7).toFixed(3) }),
+              }),
+            })
+          : c
+      )
+    );
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

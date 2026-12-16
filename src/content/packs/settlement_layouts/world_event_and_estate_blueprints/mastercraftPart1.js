@@ -3325,6 +3325,931 @@ function buildAntiquarianTomeBranchW01(id, ctx) {
   });
 }
 
+
+/* ============================================================================
+ * Wave 11 (Carbon-08) 4-Facade Relief, Multi-Room Procedural Shell & -1.0625m Slope Foundation
+ * ========================================================================== */
+
+const GRADE_W11 = 17; // 17 * 0.0625m = 1.0625m deep stepped slope foundation -> minY = -1.0625m <= -1.0m
+const ORIGIN_Y_W11 = -(GRADE_W11 * VS);
+const MAT_TANNERY_DRUM = 'tannery_gear_drum';
+const MAT_HOROLOGY_HANDS = 'horology_clock_hands';
+
+function stampW11ServiceDoorZ(g, cx, grade, zWall, dirZ, m) {
+  // Deeply recessed 2-cell exterior logistics service portal with stone jambs, threshold step & hood
+  const zOut = zWall + dirZ;
+  const zRecess0 = dirZ < 0 ? zWall : zWall - 1;
+  const zRecess1 = dirZ < 0 ? zWall + 1 : zWall;
+  const zDoor = dirZ < 0 ? zWall + 2 : zWall - 2;
+  fillW01Box(g, cx - 10, 0, Math.min(zWall, zOut + dirZ * 4), cx + 10, grade - 1, Math.max(zWall, zOut + dirZ * 4), m.cobble);
+  clearW01Box(g, cx - 6, grade, zRecess0, cx + 6, grade + 30, zRecess1);
+  fillW01Box(g, cx - 6, grade, zDoor, cx + 6, grade + 30, zDoor, m.plank);
+  fillW01Box(g, cx, grade + 2, zDoor, cx, grade + 29, zDoor, m.timber);
+  for (const hy of [grade + 8, grade + 22]) {
+    fillW01Box(g, cx - 5, hy, zRecess1, cx + 5, hy + 1, zRecess1, m.iron, MAT_METAL);
+  }
+  fillW01Box(g, cx - 8, grade, Math.min(zWall, zOut), cx - 7, grade + 32, Math.max(zWall, zOut), m.quoin);
+  fillW01Box(g, cx + 7, grade, Math.min(zWall, zOut), cx + 8, grade + 32, Math.max(zWall, zOut), m.quoin);
+  fillW01Box(g, cx - 9, grade + 31, Math.min(zWall, zOut + dirZ), cx + 9, grade + 34, Math.max(zWall, zOut + dirZ), m.quoin);
+}
+
+function stampW11ServiceDoorX(g, xWall, grade, cz, dirX, m) {
+  const xOut = xWall + dirX;
+  const xRecess0 = dirX < 0 ? xWall : xWall - 1;
+  const xRecess1 = dirX < 0 ? xWall + 1 : xWall;
+  const xDoor = dirX < 0 ? xWall + 2 : xWall - 2;
+  fillW01Box(g, Math.min(xWall, xOut + dirX * 4), 0, cz - 10, Math.max(xWall, xOut + dirX * 4), grade - 1, cz + 10, m.cobble);
+  clearW01Box(g, xRecess0, grade, cz - 6, xRecess1, grade + 30, cz + 6);
+  fillW01Box(g, xDoor, grade, cz - 6, xDoor, grade + 30, cz + 6, m.plank);
+  fillW01Box(g, xDoor, grade + 2, cz, xDoor, grade + 29, cz, m.timber);
+  fillW01Box(g, Math.min(xWall, xOut), grade, cz - 8, Math.max(xWall, xOut), grade + 32, cz - 7, m.quoin);
+  fillW01Box(g, Math.min(xWall, xOut), grade, cz + 7, Math.max(xWall, xOut), grade + 32, cz + 8, m.quoin);
+  fillW01Box(g, Math.min(xWall, xOut + dirX), grade + 31, cz - 9, Math.max(xWall, xOut + dirX), grade + 34, cz + 9, m.quoin);
+}
+
+function buildW11TwoStoryShell(g, plan, m, opts = {}) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    mid = Math.floor((a + b) / 2),
+    treads = 17,
+    plate = 116,
+    rise = 32,
+    hip = false,
+    kick = 0,
+    sag = 0,
+    over = 5,
+    stairOnEast = false,
+  } = plan;
+
+  const grade = GRADE_W11;
+  const stairRise = 3;
+  const stairRun = 4;
+  const stairWidth = opts.stairWidth || 18;
+  const floor = grade + treads * stairRise - 1; // 67 for 17 treads, 70 for 18 treads
+  const upperMeters = +((treads * stairRise) * VS).toFixed(4);
+  const doorHalf = 15;
+  const doorTopY = grade + 44;
+  const panes = opts.collectGlass ? [] : null;
+  const glassTint = opts.glassTint ?? 0xd8eff6;
+
+  // 1. Two-tier stepped battered slope stone plinth (-1.0625m..0m) with hollowed vault for ultra-low shell cost
+  fillW01Box(g, a - 4, 0, c - 4, b + 4, 9, d + 4, m.plinth);
+  fillW01Box(g, a - 2, 10, c - 2, b + 2, grade - 1, d + 2, m.wainscot);
+  if (b - a > 40 && d - c > 40) {
+    clearW01Box(g, a + 10, 4, c + 10, b - 10, grade - 4, d - 10);
+  }
+  fillW01Box(g, mid - 24, 0, d, mid + 24, grade - 1, d + 14, m.cobble);
+  fillW01Box(g, a + 5, grade - 2, c + 5, b - 5, grade - 1, d - 5, m.floor1);
+
+  // 2. 5-cell thick exterior walls with lower stone wainscot & upper plaster/ashlar
+  const wallSection = (x0, z0, x1, z1) => {
+    fillW01Box(g, x0, grade, z0, x1, grade + 15, z1, m.wainscot);
+    fillW01Box(g, x0, grade + 16, z0, x1, plate, z1, m.wall);
+  };
+  wallSection(a, c, b, c + 4);
+  wallSection(a, d - 4, b, d);
+  wallSection(a, c, a + 4, d);
+  wallSection(b - 4, c, b, d);
+
+  // Projecting stone water-table ledge, 2F stringcourse waist-band & upper cornice on ALL 4 FACADES (+Z, -Z, +X, -X)
+  for (const [y0, y1, matFn] of [
+    [grade + 14, grade + 15, m.quoin],
+    [floor - 2, floor + 1, m.timber],
+    [plate - 3, plate - 1, m.timber],
+  ]) {
+    fillW01Box(g, a - 1, y0, c - 1, b + 1, y1, c, matFn);
+    fillW01Box(g, a - 1, y0, d, b + 1, y1, d + 1, matFn);
+    fillW01Box(g, a - 1, y0, c - 1, a, y1, d + 1, matFn);
+    fillW01Box(g, b, y0, c - 1, b + 1, y1, d + 1, matFn);
+  }
+
+  // Stepped corner quoins & battered corner buttresses on all 4 corners
+  for (const [qx, qz, sx, sz] of [
+    [a, c, -1, -1],
+    [b - 4, c, 1, -1],
+    [a, d - 4, -1, 1],
+    [b - 4, d - 4, 1, 1],
+  ]) {
+    fillW01Box(g, qx - 1, grade, qz - 1, qx + 5, plate - 2, qz + 5, m.quoin);
+    fillW01Box(
+      g,
+      sx < 0 ? a - 2 : b + 1,
+      0,
+      sz < 0 ? c - 2 : d + 1,
+      sx < 0 ? a : b + 2,
+      grade + 22,
+      sz < 0 ? c : d + 2,
+      m.quoin
+    );
+  }
+
+  // Projecting vertical pilasters & stone buttress bases every 22 cells (1.375m << 2.5m) across ALL 4 FACADES!
+  const bayStep = opts.bayStep || 22;
+  for (let x = a + bayStep; x <= b - bayStep; x += bayStep) {
+    if (Math.abs(x - mid) >= 21) {
+      fillW01Box(g, x - 1, grade, d + 1, x + 1, grade + 16, d + 2, m.quoin);
+      fillW01Box(g, x - 1, grade + 16, d, x + 1, plate - 2, d + 1, m.timber);
+    }
+    fillW01Box(g, x - 1, grade, c - 2, x + 1, grade + 16, c - 1, m.quoin);
+    fillW01Box(g, x - 1, grade + 16, c - 1, x + 1, plate - 2, c, m.timber);
+  }
+  for (let z = c + bayStep; z <= d - bayStep; z += bayStep) {
+    if (!opts.skipWestRelief) {
+      fillW01Box(g, a - 2, grade, z - 1, a - 1, grade + 16, z + 1, m.quoin);
+      fillW01Box(g, a - 1, grade + 16, z - 1, a, plate - 2, z + 1, m.timber);
+    }
+    if (!opts.skipEastRelief) {
+      fillW01Box(g, b + 1, grade, z - 1, b + 2, grade + 16, z + 1, m.quoin);
+      fillW01Box(g, b, grade + 16, z - 1, b + 1, plate - 2, z + 1, m.timber);
+    }
+  }
+
+  // Projecting eave rafter tails (出檐椽头) along +Z, -Z eaves and -X, +X gable verges
+  for (let x = a + 10; x <= b - 10; x += 14) {
+    fillW01Box(g, x, plate - 2, d + 1, x + 1, plate, d + 4, m.timber);
+    fillW01Box(g, x, plate - 2, c - 4, x + 1, plate, c - 1, m.timber);
+  }
+  for (let z = c + 12; z <= d - 12; z += 16) {
+    if (!opts.skipWestRelief) fillW01Box(g, a - 3, plate - 2, z, a - 1, plate, z + 1, m.timber);
+    if (!opts.skipEastRelief) fillW01Box(g, b + 1, plate - 2, z, b + 3, plate, z + 1, m.timber);
+  }
+
+  // 3. 2F structural plank floor slab
+  fillW01Box(g, a + 5, floor - 1, c + 5, b - 5, floor, d - 5, m.floor2);
+
+  // 4. Full-flight walkable staircase with >= 2.0m clear headroom
+  const sx = stairOnEast ? b - 6 - stairWidth : a + 7;
+  const sz = opts.stairStartZ || d - 16;
+  const stairEndZ = sz - treads * stairRun;
+  const stairs = {
+    x: sx,
+    z: sz,
+    width: stairWidth,
+    treads,
+    rise: stairRise,
+    run: stairRun,
+  };
+
+  clearW01Box(g, sx, floor - 3, stairEndZ + 1, sx + stairWidth - 1, floor + 2, sz + 1);
+  fillW01Box(g, sx, grade, stairEndZ, sx + stairWidth - 1, floor - 1, stairEndZ + 2, m.timber);
+
+  for (let i = 0; i < treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairRise;
+    const tz = sz - i * stairRun;
+    const botY = i === 0 ? grade : Math.max(grade, ty - stairRise - 2);
+    fillW01Box(g, sx, botY, tz - stairRun, sx + stairWidth - 1, ty, tz, m.plank);
+    fillW01Box(g, sx, botY, tz - stairRun, sx + 1, ty + 2, tz, m.timber);
+    fillW01Box(g, sx + stairWidth - 2, botY, tz - stairRun, sx + stairWidth - 1, ty + 2, tz, m.timber);
+  }
+  const innerRailX = stairOnEast ? sx - 1 : sx + stairWidth;
+  fillW01Box(g, innerRailX, floor + 1, stairEndZ, innerRailX, floor + 13, sz + 2, m.timber);
+
+  // 5. Deeply recessed through-wall open windows with projecting sills & lintel hoods across all 4 facades
+  const frontWinXs = opts.frontWinXs || [a + 30, b - 30];
+  const upperFrontWinXs = opts.upperFrontWinXs || [a + 30, mid, b - 30];
+  const backWinXs = opts.backWinXs || [a + 30, b - 30];
+  const sideWinZs = opts.sideWinZs || [c + 34, d - 34];
+
+  const y1Win = grade + 14;
+  const y2Win = floor + 10;
+  const hearthX = opts.hearthX ?? (stairOnEast ? a + 34 : b - 34);
+  const serviceDoorX = opts.serviceDoorX ?? (stairOnEast ? b - 36 : a + 38);
+
+  for (const wx of frontWinXs) {
+    if (Math.abs(wx - mid) < 28) continue;
+    carveW01OpenWindowZ(g, wx, y1Win, d, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wx of upperFrontWinXs) {
+    carveW01OpenWindowZ(g, wx, y2Win, d, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wx of backWinXs) {
+    if (opts.withHearth !== false && Math.abs(wx - hearthX) < 22) continue;
+    if (opts.rearServiceDoor !== false && Math.abs(wx - serviceDoorX) < 18) {
+      carveW01OpenWindowZ(g, wx, y2Win, c, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+      continue;
+    }
+    carveW01OpenWindowZ(g, wx, y1Win, c, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    carveW01OpenWindowZ(g, wx, y2Win, c, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wz of sideWinZs) {
+    if (!opts.skipWestWindows) {
+      if (stairOnEast) carveW01OpenWindowX(g, a, y1Win, wz, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+      carveW01OpenWindowX(g, a, y2Win, wz, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    }
+    if (!opts.skipEastWindows) {
+      if (!stairOnEast) carveW01OpenWindowX(g, b, y1Win, wz, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+      carveW01OpenWindowX(g, b, y2Win, wz, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    }
+  }
+
+  // Rear (-Z) recessed logistics service door
+  if (opts.rearServiceDoor !== false) {
+    stampW11ServiceDoorZ(g, serviceDoorX, grade, c, -1, m);
+  }
+
+  // 6. Watertight roof via sculptW01Roof
+  sculptW01Roof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise,
+    hip,
+    kick,
+    sag,
+    cover: m.roof,
+    wall: m.wall,
+    over,
+  });
+  if (!hip) {
+    const cz = Math.round((c + d) * 0.5);
+    const ridgeTop = plate + 2 + rise;
+    fillW01Box(g, a - over, ridgeTop - 1, cz - 1, b + over, ridgeTop + 1, cz + 1, m.timber);
+  }
+  if (opts.dormers !== false) {
+    for (const dx of opts.dormerXs || [a + 36, b - 36]) {
+      if (dx > a + 18 && dx < b - 18) stampW01DormerOpenZ(g, dx, plate, d, 1, m, panes, glassTint);
+    }
+  }
+
+  // 7. Structural interior room-dividing partition wall with open walk-through arch (ZERO movable furniture!)
+  const partX = stairOnEast ? mid - 22 : mid + 22;
+  const archZ = Math.round((c + 5 + d - 34) * 0.5);
+  if (!opts.skipPartition && partX > a + 34 && partX < b - 34) {
+    fillW01Box(g, partX, grade, c + 5, partX + 2, floor - 2, d - 34, m.wall);
+    clearW01Box(g, partX, grade, archZ - 11, partX + 2, grade + 36, archZ + 11);
+    fillW01Box(g, partX, grade + 37, archZ - 12, partX + 2, grade + 39, archZ + 12, m.timber);
+  }
+
+  // 8. Structural rear masonry hearth & exterior chimney stack (on -Z facade)
+  if (opts.withHearth !== false) {
+    const hw = opts.wideHearth ? 13 : 10;
+    const zBack = c + 4;
+    fillW01Box(g, hearthX - hw, 0, c - 4, hearthX + hw, grade - 1, c + 2, m.plinth);
+    fillW01Box(g, hearthX - hw, grade, c - 3, hearthX + hw, floor - 1, zBack + 8, m.brick);
+    clearW01Box(g, hearthX - hw + 4, grade + 2, zBack + 1, hearthX + hw - 4, grade + 16, zBack + 8);
+    fillW01Box(g, hearthX - hw + 5, grade + 2, zBack + 2, hearthX + hw - 5, grade + 4, zBack + 6, 0xff5a1f, MAT_LAMP);
+    fillW01Box(g, hearthX - hw - 1, grade + 17, zBack, hearthX + hw + 1, grade + 19, zBack + 9, m.timber);
+    const topRoofY = plate + Math.round(rise * 0.72);
+    fillW01Box(g, hearthX - 7, floor, c - 3, hearthX + 7, topRoofY + 14, zBack + 5, m.brick);
+    fillW01Box(g, hearthX - 9, topRoofY + 13, c - 4, hearthX + 9, topRoofY + 15, zBack + 6, m.quoin);
+  }
+
+  // 9. Entrance portal & asymmetric porch hood, iron lantern + guild bracket signboard (zero twins!)
+  clearW01Box(g, mid - doorHalf, grade, d - 6, mid + doorHalf, doorTopY, d + 4);
+  for (const s of [-1, 1]) {
+    const jx0 = s < 0 ? mid - doorHalf - 4 : mid + doorHalf + 1;
+    const jx1 = s < 0 ? mid - doorHalf - 1 : mid + doorHalf + 4;
+    fillW01Box(g, jx0, grade, d - 5, jx1, doorTopY + 3, d + 2, m.quoin);
+    const px = mid + s * (doorHalf + 7);
+    fillW01Box(g, px - 1, grade, d + 10, px + 1, doorTopY + 4, d + 12, m.timber);
+  }
+  fillW01Box(g, mid - doorHalf - 7, doorTopY + 1, d - 4, mid + doorHalf + 7, doorTopY + 4, d + 13, m.roofAlt);
+  stampWallLanternZ(g, mid - doorHalf - 8, grade + 25, d + 1, 1, m);
+  const signX = mid + doorHalf + 10;
+  fillW01Box(g, signX, grade + 36, d + 1, signX + 1, grade + 38, d + 13, m.iron, MAT_METAL);
+  fillW01Box(g, signX, grade + 26, d + 4, signX + 1, grade + 35, d + 12, m.plank);
+
+  return {
+    grade,
+    floor,
+    upperMeters,
+    mid,
+    doorHalf,
+    doorTopY,
+    stairs,
+    stairEndZ,
+    partX,
+    archZ,
+    hearthX,
+    panes,
+  };
+}
+
+function buildW11ShellSpecAndFoundation(plan, core, occ, roomKinds = []) {
+  const { a, b, c, d, plate, stairOnEast = false } = plan;
+  const { grade, floor, upperMeters, mid, stairs, partX, archZ } = core;
+  const lx = (gx) => +(((gx - occ.cx) * VS).toFixed(4));
+  const lz = (gz) => +(((gz - occ.cz) * VS).toFixed(4));
+  const ly = (gy) => +(((gy - grade) * VS).toFixed(4));
+  const ceil1 = +(((floor - 2 - grade) * VS).toFixed(4));
+  const ceil2 = +(((plate - floor - 1) * VS).toFixed(4));
+
+  const rz0 = lz(c + 5);
+  const rz1 = lz(d - 4);
+  const roomZ = +((rz0 + rz1) * 0.5).toFixed(4);
+  const roomHz = +Math.max(1.5, (rz1 - rz0) * 0.5).toFixed(4);
+
+  const fullX0 = lx(a + 5);
+  const fullX1 = lx(b - 4);
+  const splitX = lx(partX + 1);
+
+  // Split 1F into two genuine archway-connected rooms (main stair hall + side craft chamber)
+  const mainX0 = stairOnEast ? splitX : fullX0;
+  const mainX1 = stairOnEast ? fullX1 : splitX;
+  const annexX0 = stairOnEast ? fullX0 : splitX;
+  const annexX1 = stairOnEast ? splitX : fullX1;
+
+  const sEndZ = stairs.z - stairs.treads * stairs.run;
+  const stairRect = Object.freeze({
+    x: +(((stairs.x + stairs.width * 0.5 - occ.cx) * VS).toFixed(4)),
+    z: +((((sEndZ + stairs.z) * 0.5 - occ.cz) * VS).toFixed(4)),
+    hx: +((stairs.width * 0.5 * VS).toFixed(4)),
+    hz: +(((stairs.treads * 2) * VS).toFixed(4)),
+  });
+
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 1),
+    hx: +(15 * VS).toFixed(4),
+    hz: +(3 * VS).toFixed(4),
+  });
+
+  const archDoorRect = Object.freeze({
+    x: splitX,
+    z: lz(archZ),
+    hx: +(2 * VS).toFixed(4),
+    hz: +(11 * VS).toFixed(4),
+  });
+
+  const winWest = Object.freeze({ x: lx(a + 30.5), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) });
+  const winEast = Object.freeze({ x: lx(b - 29.5), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) });
+  const winRear = Object.freeze({ x: lx(a + 30.5), z: lz(c + 2), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) });
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_main_hall_1f',
+        kind: roomKinds[0] || 'blueprint_ground_hall',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: +((mainX0 + mainX1) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.2, (mainX1 - mainX0) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([doorRect, archDoorRect]),
+        windows: Object.freeze([stairOnEast ? winEast : winWest, winRear]),
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'ground_craft_parlor_1f',
+        kind: roomKinds[1] || 'blueprint_craft_chamber',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: +((annexX0 + annexX1) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.2, (annexX1 - annexX0) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([archDoorRect]),
+        windows: Object.freeze([stairOnEast ? winWest : winEast]),
+        stairs: Object.freeze([]),
+      }),
+      Object.freeze({
+        id: 'upper_gallery_loft_2f',
+        kind: roomKinds[2] || 'blueprint_upper_loft',
+        floorId: 1,
+        floorY: upperMeters,
+        ceiling: Math.max(2.65, ceil2),
+        x: +((fullX0 + fullX1) * 0.5).toFixed(4),
+        z: roomZ,
+        hx: +Math.max(1.5, (fullX1 - fullX0) * 0.5).toFixed(4),
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: Object.freeze([winWest, winEast, winRear]),
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const halfWM = +((occ.span[0] * VS) * 0.5).toFixed(4);
+  const halfDM = +((occ.span[2] * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(grade * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_W11, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_W11, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_W11, z: halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_W11, z: halfDM }),
+    ]),
+  });
+
+  return { shellSpec, foundationMeta, lx, lz, ly };
+}
+
+function finalizeW11House(id, g, ctx, plan, core, metaSpec) {
+  const { a, b, c, d, plate } = plan;
+  const { grade, floor, upperMeters, mid, doorHalf, doorTopY, stairs, panes } = core;
+
+  fillW01Box(g, mid - doorHalf, 0, d - 6, mid + doorHalf, grade - 1, d + 4, metaSpec.thresholdPaint);
+  clearW01Box(g, mid - doorHalf, grade, d - 6, mid + doorHalf, doorTopY, d + 4);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz = stairs.z - i * stairs.run;
+    clearW01Box(g, stairs.x + 2, ty + 1, tz - stairs.run, stairs.x + stairs.width - 3, ty + 33, tz);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const occ = computeOccupiedBoundsGrid(g);
+  const { shellSpec, foundationMeta, lx, lz, ly } = buildW11ShellSpecAndFoundation(
+    plan,
+    core,
+    occ,
+    metaSpec.rooms || []
+  );
+
+  const allRawPanes = [...(panes || []), ...(metaSpec.extraGridPanes || [])];
+  const glassPanes =
+    allRawPanes.length > 0
+      ? Object.freeze(
+          allRawPanes.map((p) =>
+            Object.freeze({
+              position: Object.freeze([lx(p.gx), ly(p.gy), lz(p.gz)]),
+              rotation: Object.freeze([...p.rot]),
+              size: Object.freeze([...p.size]),
+              tint: p.tint ?? 0xd8eff6,
+            })
+          )
+        )
+      : undefined;
+
+  const kineticParts =
+    metaSpec.gridKineticParts && metaSpec.gridKineticParts.length > 0
+      ? Object.freeze(
+          metaSpec.gridKineticParts.map((kp) =>
+            Object.freeze({
+              node: kp.node,
+              mode: kp.mode ?? 'rotate',
+              axis: Object.freeze([...kp.axis]),
+              pivot: Object.freeze([lx(kp.gx), ly(kp.gy), lz(kp.gz)]),
+              speed: kp.speed ?? 0.65,
+              ...(kp.amplitude !== undefined ? { amplitude: kp.amplitude } : {}),
+              ...(kp.periodHours !== undefined ? { periodHours: kp.periodHours } : {}),
+              ...(kp.phase !== undefined ? { phase: kp.phase } : {}),
+            })
+          )
+        )
+      : undefined;
+
+  const reservedZones = (metaSpec.furnitureZones || []).map((z) => ({
+    ...z,
+    reservedOnly: true,
+  }));
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, upperMeters],
+    rooms: metaSpec.rooms,
+    stairwell: stairs,
+    furnitureZones: reservedZones,
+    doorClearanceMeters: { width: 30 / 16, height: 45 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [upperMeters, +((plate - floor) * VS).toFixed(4)],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  const extra = {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+    ...(glassPanes ? { glassPanes } : {}),
+    ...(kineticParts ? { kineticParts } : {}),
+  };
+
+  const h = finish(id, g, ctx, extra);
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y_W11;
+    }
+    if (metaSpec.namedSubmeshes && metaSpec.namedSubmeshes[buf.materialKey]) {
+      const subName = metaSpec.namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  h.bounds.min.y = ORIGIN_Y_W11;
+  h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y_W11).toFixed(4);
+  h.object3D.bounds = h.bounds;
+  return h;
+}
+
+// W11 #1: c9_blp_highland_hearth_manor — Highland Granite Manor + East Twin-Flue Chimney Buttress + West Snow-Shielded Woodshed Portico
+function buildHighlandHearthManorW11(id, ctx) {
+  const g = grid(224, 196, 180, VS);
+  const m = makeW01Materials({
+    plinth: 0x454950,
+    wainscot: 0x5c626b,
+    quoin: 0x767d88,
+    wall: 0xa2a8b0,
+    timber: 0x3f2b1d,
+    plank: 0x785336,
+    floor1: 0x63432b,
+    roof: 0x353e4a,
+    roofAlt: 0x28303b,
+    shutter: 0x5c3c28,
+    brick: 0x7d3f32,
+    silkA: 0x96452c,
+    silkB: 0xc9a063,
+  });
+  const plan = { a: 36, b: 184, c: 22, d: 148, treads: 18, plate: 120, rise: 36, hip: false, sag: 3, over: 5 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    withHearth: false,
+    skipEastWindows: true,
+    dormerXs: [72, 148],
+  });
+  const { grade } = core;
+
+  // Massive East Twin-Flue Highland Granite & Kiln-Brick Chimney Buttress (+X facade 3D landmark)
+  const cz = 85;
+  fillW01Box(g, plan.b + 1, 0, cz - 22, 208, grade - 1, cz + 22, m.plinth);
+  clearW01Box(g, plan.b + 5, 4, cz - 16, 204, grade - 4, cz + 16);
+  fillW01Box(g, plan.b - 4, grade, cz - 19, 206, grade + 48, cz + 19, m.quoin);
+  fillW01Box(g, plan.b - 3, grade + 49, cz - 15, 202, plan.plate + 34, cz + 15, m.brick);
+  fillW01Box(g, plan.b - 4, plan.plate + 34, cz - 17, 204, plan.plate + 37, cz + 17, m.quoin);
+  for (const dz of [-8, 8]) {
+    fillW01Box(g, plan.b + 1, plan.plate + 38, cz + dz - 4, 200, plan.plate + 45, cz + dz + 4, m.brick);
+    fillW01Box(g, plan.b + 3, plan.plate + 45, cz + dz - 2, 198, plan.plate + 46, cz + dz + 2, 0xff6e28, MAT_LAMP);
+  }
+  // Structural arched masonry hearth alcove flush in 1F east wall (zero movable props!)
+  clearW01Box(g, plan.b - 6, grade + 2, cz - 12, plan.b + 1, grade + 20, cz + 12);
+  fillW01Box(g, plan.b - 1, grade + 2, cz - 10, plan.b + 2, grade + 4, cz + 10, 0xff551a, MAT_LAMP);
+  fillW01Box(g, plan.b - 7, grade + 21, cz - 14, plan.b - 3, grade + 24, cz + 14, m.timber);
+
+  // West Snow-Shielded Timber Woodshed Portico (-X facade stepped structural veranda, z = 44..124 -> plan < 0.87)
+  fillW01Box(g, 14, 0, 44, plan.a - 1, grade - 1, 124, m.plinth);
+  clearW01Box(g, 18, 4, 50, plan.a - 5, grade - 4, 118);
+  for (const pz of [46, 84, 120]) {
+    fillW01Box(g, 16, grade, pz, 19, grade + 30, pz + 3, m.timber);
+  }
+  fillW01Box(g, 16, grade + 28, 45, 19, grade + 31, 123, m.timber);
+  for (let s = 0; s <= 21; s += 1) {
+    const ry = grade + 31 + Math.floor(s * 0.58);
+    fillW01Box(g, 14 + s, ry, 42, 15 + s, ry + 2, 126, m.roofAlt);
+  }
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['highland_spit_hearth_hall', 'granite_chimney_parlor', 'warden_wool_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 24, z: 85, tag: 'feast_trestle_table' },
+      { floor: 0, x: plan.b - 8, z: cz, tag: 'twin_flue_spit_hearth' },
+      { floor: 1, x: core.partX + 20, z: 54, tag: 'warden_bedchamber' },
+    ],
+  });
+}
+
+// W11 #2: c9_blp_baycliff_belvedere_villa — Coastal Stucco Villa + East Arched-Pier Cliffside Belvedere Sea-Viewing Pavilion
+function buildBaycliffBelvedereVillaW11(id, ctx) {
+  const g = grid(236, 180, 176, VS);
+  const m = makeW01Materials({
+    plinth: 0x6b685f,
+    wainscot: 0x8c8577,
+    quoin: 0xa69d8b,
+    wall: 0xf0e7d3,
+    timber: 0x593d28,
+    plank: 0x997049,
+    floor1: 0x855f3d,
+    roof: 0x246282,
+    roofAlt: 0x1b4b63,
+    shutter: 0x2a758f,
+    brick: 0xb0583c,
+    silkA: 0x23688a,
+    silkB: 0xe8c56b,
+  });
+  const plan = { a: 16, b: 162, c: 22, d: 144, treads: 17, plate: 114, rise: 30, hip: true, kick: 4, over: 5 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    skipEastWindows: true,
+    dormerXs: [52, 126],
+  });
+  const { grade } = core;
+
+  // Walk-through 1F coastal loggia archway out to East Cliffside Belvedere Pavilion
+  clearW01Box(g, plan.b - 5, grade, 72, plan.b + 2, grade + 35, 94);
+
+  // Arched limestone cliff foundation piers descending to y = 0 (-1.0625m) & colonnaded sea-viewing belvedere (x = 163..224, z = 38..128)
+  fillW01Box(g, plan.b + 1, 0, 38, 224, grade + 6, 128, m.wainscot);
+  clearW01Box(g, plan.b + 10, 0, 48, 224, grade + 2, 74);
+  clearW01Box(g, plan.b + 10, 0, 92, 224, grade + 2, 118);
+  fillW01Box(g, plan.b + 1, grade + 6, 40, 222, grade + 7, 126, m.cobble);
+  // Stepped entry steps from 1F floor up to belvedere terrace (+7 cells = +0.4375m)
+  for (let s = 0; s < 3; s += 1) {
+    fillW01Box(g, plan.b + 1 + s * 3, grade + s * 2, 73, plan.b + 3 + s * 3, grade + 1 + s * 2, 93, m.quoin);
+  }
+  // Open-embrasure terracotta sea-cliff balustrade
+  fillW01Box(g, plan.b + 1, grade + 8, 40, 222, grade + 18, 42, m.brick);
+  fillW01Box(g, plan.b + 1, grade + 8, 124, 222, grade + 18, 126, m.brick);
+  fillW01Box(g, 220, grade + 8, 40, 222, grade + 18, 126, m.brick);
+  for (let z = 48; z <= 116; z += 12) {
+    clearW01Box(g, 220, grade + 10, z, 222, grade + 15, z + 6);
+  }
+  // 5 dressed-limestone belvedere columns supporting hipped azure tile cupola
+  for (const [px, pz] of [[172, 44], [216, 44], [216, 83], [172, 122], [216, 122]]) {
+    fillW01Box(g, px - 2, grade + 8, pz - 2, px + 2, grade + 50, pz + 2, m.quoin);
+  }
+  sculptW01Roof(g, {
+    x0: plan.b + 2,
+    x1: 220,
+    z0: 42,
+    z1: 124,
+    plate: grade + 51,
+    rise: 24,
+    hip: true,
+    kick: 4,
+    cover: m.roof,
+    wall: m.quoin,
+    over: 4,
+  });
+
+  // West (-X) garden loggia side-portal hood for asymmetric 4-facade relief
+  stampW11ServiceDoorX(g, plan.a, grade, 83, -1, m);
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['maritime_chart_parlor', 'cliffside_belvedere_loggia', 'admiral_seaview_suite'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 22, z: 83, tag: 'maritime_chart_table' },
+      { floor: 0, x: 204, z: 83, tag: 'belvedere_spyglass' },
+      { floor: 1, x: core.partX + 20, z: 54, tag: 'seaview_bedchamber' },
+    ],
+  });
+}
+
+// W11 #3: c9_blp_huntgear_tannery_branch — Ranger Outfitter Lodge + East Covered Tanning Yard & Animated Gear-Driven Tanning Drum
+function buildHuntgearTanneryBranchW11(id, ctx) {
+  const g = grid(220, 186, 170, VS);
+  const m = makeW01Materials({
+    plinth: 0x4b4843,
+    wainscot: 0x665e54,
+    quoin: 0x7f7568,
+    wall: 0xc9b99e,
+    timber: 0x473121,
+    plank: 0x875f3b,
+    floor1: 0x6e4c30,
+    roof: 0x5e4633,
+    roofAlt: 0x4a3627,
+    shutter: 0x3b543b,
+    brick: 0x784535,
+    silkA: 0xa66b38,
+    silkB: 0xd4b687,
+  });
+  const plan = { a: 16, b: 156, c: 22, d: 138, treads: 17, plate: 112, rise: 38, hip: false, sag: 2, over: 5 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    dormerXs: [52, 120],
+  });
+  const { grade } = core;
+
+  // East Covered Tanning Yard (x = 157..206, z = 32..128 — stepped narrower than main lodge so plan < 0.88)
+  fillW01Box(g, plan.b + 1, 0, 32, 206, grade - 1, 128, m.plinth);
+  clearW01Box(g, plan.b + 6, 4, 38, 201, grade - 4, 122);
+  fillW01Box(g, plan.b + 1, grade - 1, 34, 204, grade - 1, 126, m.cobble);
+  for (const pz of [36, 80, 122]) {
+    fillW01Box(g, 200, grade, pz, 203, grade + 38, pz + 3, m.timber);
+  }
+  fillW01Box(g, 200, grade + 36, 35, 203, grade + 39, 125, m.timber);
+  for (let s = 0; s <= 47; s += 1) {
+    const ry = grade + 48 - Math.floor(s * 0.22);
+    fillW01Box(g, plan.b + 1 + s, ry, 33, plan.b + 1 + s, ry + 1, 127, m.roofAlt);
+  }
+
+  // Twin masonry oak-bark soaking vats in north half of tanning yard
+  for (const vz of [40, 62]) {
+    fillW01Box(g, 165, grade, vz, 191, grade + 9, vz + 15, m.quoin);
+    fillW01Box(g, 168, grade + 6, vz + 3, 188, grade + 8, vz + 12, m.plank);
+  }
+
+  // Stationary iron A-frame axle standards & drive shaft in south half of tanning yard (cx = 180, cz = 104, cy = grade + 20)
+  const dcx = 180;
+  const dcy = grade + 20;
+  const dcz = 104;
+  fillW01Box(g, dcx - 2, grade, dcz - 15, dcx + 2, dcy + 2, dcz - 12, m.iron, MAT_METAL);
+  fillW01Box(g, dcx - 2, grade, dcz + 12, dcx + 2, dcy + 2, dcz + 15, m.iron, MAT_METAL);
+  fillW01Box(g, dcx - 1, dcy - 1, dcz - 12, dcx + 1, dcy + 1, dcz + 12, m.iron, MAT_METAL);
+
+  // Named animated oak-stave & iron spur-gear rotary tanning drum ('tanning_gear_drum') touching drive axle!
+  for (let dz = -9; dz <= 9; dz += 1) {
+    for (let dy = -11; dy <= 11; dy += 1) {
+      for (let dx = -11; dx <= 11; dx += 1) {
+        const r = Math.hypot(dx, dy);
+        if (dz <= -8 && r <= 11.5) {
+          // Toothed iron drive gear ring on north end of drum
+          const angleIdx = Math.round(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 12) % 2;
+          if (r <= 9.5 || angleIdx === 0) {
+            g.set(dcx + dx, dcy + dy, dcz + dz, m.iron(dcx + dx, dcy + dy, dcz + dz), MAT_TANNERY_DRUM);
+          }
+        } else if (r >= 7.2 && r <= 10.2) {
+          const bandCol = Math.abs(dz) === 5 ? m.iron : m.plank;
+          g.set(dcx + dx, dcy + dy, dcz + dz, bandCol(dcx + dx, dcy + dy, dcz + dz), MAT_TANNERY_DRUM);
+        } else if (Math.abs(dz) === 9 && r <= 7.5) {
+          g.set(dcx + dx, dcy + dy, dcz + dz, m.timber(dcx + dx, dcy + dy, dcz + dz), MAT_TANNERY_DRUM);
+        }
+      }
+    }
+  }
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['huntgear_outfitter_shop', 'oak_bark_tanning_parlor', 'cured_leather_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 20, z: 76, tag: 'leather_cutting_bench' },
+      { floor: 0, x: 180, z: 54, tag: 'oak_bark_tanning_vats' },
+      { floor: 1, x: core.partX + 19, z: 50, tag: 'ranger_loft_bed' },
+    ],
+    namedSubmeshes: { [MAT_TANNERY_DRUM]: 'tanning_gear_drum' },
+    gridKineticParts: [
+      { node: 'tanning_gear_drum', mode: 'rotate', axis: [0, 0, 1], gx: dcx + 0.5, gy: dcy + 0.5, gz: dcz + 0.5, speed: 0.58 },
+    ],
+  });
+}
+
+// W11 #4: c9_blp_corner_horology_branch — Mansard Chronometer Shop + Street-Corner Brass Clock Tower with Animated Clock Hands
+function buildCornerHorologyBranchW11(id, ctx) {
+  const g = grid(218, 224, 178, VS);
+  const m = makeW01Materials({
+    plinth: 0x4e535c,
+    wainscot: 0x6b727d,
+    quoin: 0x868f9c,
+    wall: 0xe6dfd0,
+    timber: 0x453122,
+    plank: 0x8c643e,
+    floor1: 0x735133,
+    roof: 0x374557,
+    roofAlt: 0x293442,
+    shutter: 0x2c4f63,
+    brick: 0x7d4638,
+    silkA: 0x2c4f6b,
+    silkB: 0xd9b35f,
+  });
+  const plan = { a: 18, b: 160, c: 22, d: 140, treads: 17, plate: 114, rise: 32, hip: true, kick: 3, over: 5 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    dormerXs: [54, 124],
+  });
+  const { grade } = core;
+
+  // Front-East Street-Corner Clock Tower (x = 161..202, z = 88..142, rising to copper spire y = 214)
+  const tx0 = plan.b + 1;
+  const tx1 = 202;
+  const tz0 = 88;
+  const tz1 = 142;
+  const tcx = 181;
+  const tcz = 115;
+  fillW01Box(g, tx0, 0, 30, tx1 + 3, grade - 1, tz1 + 3, m.plinth);
+  clearW01Box(g, tx0 + 5, 4, 36, tx1 - 3, grade - 4, tz1 - 4);
+  fillW01Box(g, tx0, grade - 1, 32, tx1 + 1, grade - 1, tz1 + 1, m.cobble);
+  fillW01Box(g, tx0, grade, tz0, tx1, grade + 20, tz1, m.wainscot);
+  fillW01Box(g, tx0, grade + 21, tz0, tx1, 158, tz1, m.wall);
+  clearW01Box(g, tx0 + 5, grade + 4, tz0 + 5, tx1 - 5, 154, tz1 - 5);
+
+  // Projecting corner quoins & mid-shaft stone stringcourses on all 4 faces of clock tower
+  for (const [cx, cz] of [[tx0 - 1, tz0 - 1], [tx1 - 2, tz0 - 1], [tx0 - 1, tz1 - 2], [tx1 - 2, tz1 - 2]]) {
+    fillW01Box(g, cx, grade, cz, cx + 3, 158, cz + 3, m.quoin);
+  }
+  for (const sy of [grade + 48, grade + 92]) {
+    fillW01Box(g, tx0 - 1, sy, tz0 - 1, tx1 + 1, sy + 2, tz1 + 1, m.quoin);
+  }
+
+  // 3D Recessed Illuminated Brass Clock Dials on South (+Z), North (-Z) & East (+X) tower faces (y = 136)
+  const dialY = 136;
+  for (let du = -10; du <= 10; du += 1) {
+    for (let dv = -10; dv <= 10; dv += 1) {
+      const dist = Math.hypot(du, dv);
+      if (dist <= 10.2) {
+        const rim = dist >= 8.4;
+        const colFn = rim ? m.brass : () => 0xfff0c2;
+        const matKey = rim ? MAT_METAL : MAT_LAMP;
+        g.set(tcx + du, dialY + dv, tz1 + 1, colFn(tcx + du, dialY + dv, tz1 + 1), matKey);
+        g.set(tcx + du, dialY + dv, tz0 - 1, colFn(tcx + du, dialY + dv, tz0 - 1), matKey);
+        g.set(tx1 + 1, dialY + dv, tcz + du, colFn(tx1 + 1, dialY + dv, tcz + du), matKey);
+      }
+    }
+  }
+  // Stationary central brass dial spindle & animated front clock hands ('horology_clock_hands')
+  fillW01Box(g, tcx - 1, dialY - 1, tz1, tcx + 1, dialY + 1, tz1 + 2, m.brass, MAT_METAL);
+  fillW01Box(g, tcx, dialY, tz1 + 3, tcx, dialY + 7, tz1 + 3, m.iron, MAT_HOROLOGY_HANDS);
+  fillW01Box(g, tcx, dialY, tz1 + 3, tcx + 5, dialY, tz1 + 3, m.brass, MAT_HOROLOGY_HANDS);
+  // East & North static architectural hands
+  strand(g, [[tx1 + 2, dialY, tcz], [tx1 + 2, dialY + 6, tcz + 4]], m.iron, 0, MAT_METAL);
+  strand(g, [[tcx, dialY, tz0 - 2], [tcx - 4, dialY + 6, tz0 - 2]], m.iron, 0, MAT_METAL);
+
+  // Open 4-pillar belfry cupola (y = 159..182) & stepped copper spire (y = 183..214)
+  fillW01Box(g, tx0 - 2, 159, tz0 - 2, tx1 + 2, 162, tz1 + 2, m.quoin);
+  for (const cx of [tx0 + 3, tx1 - 5]) {
+    for (const cz of [tz0 + 3, tz1 - 5]) {
+      fillW01Box(g, cx, 163, cz, cx + 2, 180, cz + 2, m.quoin);
+    }
+  }
+  lathe(g, tcx, tcz, [[166, 5.5], [172, 3.8], [177, 2.0]], m.brass, MAT_METAL);
+  for (let s = 0; s <= 30; s += 1) {
+    const r = Math.max(1, Math.round(21 * (1 - s / 31)));
+    fillW01Box(g, tcx - r, 181 + s, tcz - r, tcx + r, 181 + s, tcz + r, s > 24 ? m.brass : m.roof, s > 24 ? MAT_METAL : 1);
+  }
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['chronometer_showroom', 'horology_gear_atelier', 'escapement_calibration_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 18, z: 76, tag: 'chronometer_display_counter' },
+      { floor: 0, x: core.partX + 16, z: plan.c + 14, tag: 'grandfather_clocks' },
+      { floor: 1, x: core.partX + 22, z: 58, tag: 'horologist_workbench' },
+    ],
+    namedSubmeshes: { [MAT_HOROLOGY_HANDS]: 'horology_clock_hands' },
+    gridKineticParts: [
+      { node: 'horology_clock_hands', mode: 'clock', periodHours: 12, axis: [0, 0, 1], gx: tcx + 0.5, gy: dialY + 0.5, gz: tz1 + 3.0, speed: 1 },
+    ],
+  });
+}
+
+// W11 #5: c9_blp_brickoven_bakery_branch — Half-Timber Bakehouse + West Domed Brick Kiln, Tall Chimney & Shingle Pastry Hood
+function buildBrickovenBakeryBranchW11(id, ctx) {
+  const g = grid(202, 198, 174, VS);
+  const m = makeW01Materials({
+    plinth: 0x574c45,
+    wainscot: 0x8f4e3c,
+    quoin: 0x9c8b7a,
+    wall: 0xf0e3cc,
+    timber: 0x523623,
+    plank: 0x9e7147,
+    floor1: 0x855e3b,
+    roof: 0xa85238,
+    roofAlt: 0x873e28,
+    shutter: 0x7d432d,
+    brick: 0x9c4835,
+    silkA: 0xc45133,
+    silkB: 0xf5e5c4,
+  });
+  const plan = {
+    a: 42,
+    b: 180,
+    c: 22,
+    d: 138,
+    treads: 17,
+    plate: 112,
+    rise: 34,
+    hip: false,
+    over: 5,
+    stairOnEast: true,
+  };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    withHearth: false,
+    skipWestWindows: true,
+    dormerXs: [76, 146],
+  });
+  const { grade } = core;
+
+  // West Domed Red-Brick Bread Kiln & Tall Corbelled Square Bakery Chimney (-X facade 3D landmark, x = 10..41, z = 46..114)
+  fillW01Box(g, 10, 0, 44, plan.a - 1, grade - 1, 116, m.plinth);
+  clearW01Box(g, 15, 4, 50, plan.a - 5, grade - 4, 110);
+  fillW01Box(g, 12, grade, 48, plan.a + 3, grade + 28, 112, m.brick);
+  for (let dy = 0; dy <= 10; dy += 1) {
+    const shrink = Math.round(dy * 0.9);
+    fillW01Box(g, 13 + shrink, grade + 29 + dy, 50 + shrink, plan.a - shrink, grade + 29 + dy, 110 - shrink, m.brick);
+  }
+  // Tall corbelled square brick bakery chimney rising to y = 188
+  fillW01Box(g, 18, grade + 36, 70, 36, 180, 90, m.brick);
+  clearW01Box(g, 22, grade + 42, 74, 32, 178, 86);
+  fillW01Box(g, 16, 178, 68, 38, 182, 92, m.quoin);
+  fillW01Box(g, 21, 183, 73, 33, 186, 87, m.roofAlt);
+  fillW01Box(g, 24, 186, 76, 30, 187, 84, 0xff7b2e, MAT_LAMP);
+
+  // Structural arched brick oven firebox opening flush inside 1F west wall (ZERO loose loaves/peel!)
+  clearW01Box(g, plan.a - 3, grade + 10, 73, plan.a + 4, grade + 22, 87);
+  fillW01Box(g, plan.a - 5, grade + 10, 74, plan.a - 2, grade + 13, 86, 0xff6e24, MAT_LAMP);
+  fillW01Box(g, plan.a + 3, grade + 23, 71, plan.a + 5, grade + 25, 89, m.quoin);
+
+  // Front West asymmetric structural timber pastry window sill & pitched shingle awning hood (+Z relief)
+  fillW01Box(g, plan.a + 8, grade + 10, plan.d + 1, core.mid - 22, grade + 13, plan.d + 7, m.plank);
+  for (let s = 0; s <= 10; s += 1) {
+    const ay = grade + 36 - Math.floor(s * 0.5);
+    fillW01Box(g, plan.a + 6, ay, plan.d + 1 + s, core.mid - 20, ay + 1, plan.d + 1 + s, s % 3 === 0 ? m.roofAlt : m.roof);
+  }
+
+  // Rear (-Z) overhanging flour-sack hoist gable beam above service doorway
+  fillW01Box(g, core.mid + 12, plan.plate - 8, plan.c - 10, core.mid + 15, plan.plate - 5, plan.c + 2, m.timber);
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['pastry_shopfront_hall', 'brickoven_kneading_chamber', 'flour_loft_quarters'],
+    furnitureZones: [
+      { floor: 0, x: plan.a + 14, z: 80, tag: 'domed_brick_bread_oven' },
+      { floor: 0, x: plan.a + 28, z: 50, tag: 'dough_kneading_trough' },
+      { floor: 1, x: plan.a + 26, z: 54, tag: 'baker_bedchamber' },
+    ],
+  });
+}
+
 function makeLa01CourtyardWaterLayout(lodLevel = 0) {
   const fx = 0;
   const fz = 3.875;
@@ -3453,6 +4378,158 @@ function getW01Part1CachedMeta(id, cfg) {
 }
 
 /* ============================================================================
+ * Wave 12 (Carbon-08) Part 1 Builders (-1.0625m Slope Plinth, 4-Facade Relief & Procedural Shells)
+ * ========================================================================== */
+
+// W12 #1: c9_blp_whitebirch_spring_villa (Pale Birch Timber + West 3-Tier Hot Spring + 2F Veranda)
+function buildWhitebirchSpringVillaW11(id, ctx) {
+  const g = grid(214, 178, 178, VS);
+  const m = makeW01Materials({
+    plinth: 0x5c6468,
+    wainscot: 0x768085,
+    quoin: 0x8e989c,
+    wall: 0xebe6db,
+    timber: 0xa89b86,
+    plank: 0xc8b493,
+    floor1: 0xa68963,
+    roof: 0x355c4d,
+    shutter: 0x3f6e5c,
+    brick: 0x757d82,
+    silkA: 0x3c7563,
+    silkB: 0xe6dec8,
+  });
+  const plan = { a: 48, b: 196, c: 22, d: 142, treads: 17, plate: 114, rise: 36, hip: false, kick: 5 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    skipWestWindows: true,
+    skipFrontWindows: false,
+    skipEastService: true,
+  });
+  const gr = GRADE_W11;
+
+  // Grounded front veranda stone terrace plinth (welds all 4 veranda posts into main plinth)
+  g.box(plan.a + 12, 0, plan.d, plan.b - 12, gr - 1, plan.d + 16, m.plinth);
+  g.clearBox(plan.a + 20, 4, plan.d + 4, plan.b - 20, gr - 4, plan.d + 12);
+
+  // 2F Cantilevered white-birch front floral veranda & pier-grounded timber columns
+  g.box(plan.a + 14, core.floor - 1, plan.d + 1, core.mid - 20, core.floor + 1, plan.d + 14, m.plank);
+  g.box(core.mid + 20, core.floor - 1, plan.d + 1, plan.b - 14, core.floor + 1, plan.d + 14, m.plank);
+  g.box(core.mid - 20, core.floor - 1, plan.d + 12, core.mid + 20, core.floor + 1, plan.d + 16, m.plank);
+  for (const vx of [plan.a + 16, core.mid - 22, core.mid + 22, plan.b - 16]) {
+    g.box(vx - 1, gr, plan.d + 12, vx + 1, core.floor, plan.d + 14, m.timber);
+  }
+  for (let bx = plan.a + 15; bx <= plan.b - 15; bx += 6) {
+    const zRail = Math.abs(bx - core.mid) <= 20 ? plan.d + 16 : plan.d + 14;
+    g.box(bx, core.floor + 2, zRail, bx + 1, core.floor + 13, zRail, m.timber);
+  }
+  g.box(plan.a + 14, core.floor + 13, plan.d + 14, core.mid - 20, core.floor + 14, plan.d + 15, m.timber);
+  g.box(core.mid + 20, core.floor + 13, plan.d + 14, plan.b - 14, core.floor + 14, plan.d + 15, m.timber);
+  g.box(core.mid - 20, core.floor + 13, plan.d + 16, core.mid + 20, core.floor + 14, plan.d + 17, m.timber);
+
+  // West 3-tier stepped river-stone mountain hot-spring cascade & bamboo spout (-1.0625m deep plinth, hollowed core)
+  g.box(12, 0, 28, plan.a, gr - 1, 134, m.plinth);
+  g.clearBox(18, 4, 34, plan.a - 6, gr - 4, 128);
+  const pools = [
+    { z0: 30, z1: 62, h: 16 },
+    { z0: 63, z1: 98, h: 11 },
+    { z0: 99, z1: 132, h: 7 },
+  ];
+  for (const p of pools) {
+    g.box(14, gr, p.z0, plan.a - 1, gr + p.h, p.z1, m.wainscot);
+    g.box(18, gr + 2, p.z0 + 4, plan.a - 5, gr + p.h - 1, p.z1 - 4, paint('glaze', 0x58c4d8), MAT_GLASS);
+    g.box(24, gr + p.h - 1, p.z1 - 3, 36, gr + p.h, p.z1, 0x8be4f0, MAT_GLASS);
+  }
+  // Bamboo spring spout feeding upper hot-spring pool
+  g.box(26, gr + 16, 28, 29, gr + 26, 31, 0x6b8e4e);
+  g.box(27, gr + 23, 31, 28, gr + 24, 38, 0x6b8e4e);
+  g.box(27, gr + 16, 37, 28, gr + 22, 38, 0x8be4f0, MAT_GLASS);
+
+  // East (+X) service terrace portal & welded timber awning for 4-facade architectural rhythm
+  stampW11ServiceDoorX(g, plan.b, gr, 82, 1, m);
+  g.box(plan.b - 1, gr + 32, 70, plan.b + 9, gr + 34, 94, m.timber);
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['birch_spring_tea_salon_1f', 'herbal_infusion_parlor_1f', 'veranda_canopy_bedroom_2f'],
+    furnitureZones: [
+      { floor: 0, x: plan.a + 38, z: 86, tag: 'birch_tea_lounge' },
+      { floor: 0, x: core.partX + 20, z: 78, tag: 'spring_kettle_counter' },
+      { floor: 1, x: plan.a + 28, z: 54, tag: 'birch_master_bed' },
+    ],
+  });
+}
+
+// W12 #2: c9_blp_silk_dyehouse_branch (Upturned Tile Roof + East Dyeing Patio, Stone Vats & Silk Drying Gantry)
+function buildSilkDyehouseBranchW11(id, ctx) {
+  const g = grid(236, 178, 172, VS);
+  const m = makeW01Materials({
+    plinth: 0x575350,
+    wainscot: 0x736c66,
+    quoin: 0x8c847c,
+    wall: 0xf2ece1,
+    timber: 0x4d3224,
+    plank: 0x966b46,
+    floor1: 0x7d5839,
+    roof: 0x9e3038,
+    roofAlt: 0x3b4d5e,
+    shutter: 0x30586e,
+    brick: 0x8c4638,
+    silkA: 0xc22f42,
+    silkB: 0x2b5c8f,
+  });
+  const plan = { a: 16, b: 164, c: 20, d: 144, treads: 17, plate: 114, rise: 38, hip: false, kick: 6 };
+  const core = buildW11TwoStoryShell(g, plan, m, {
+    skipEastWindows: true,
+    skipEastService: true,
+  });
+  const gr = GRADE_W11;
+
+  // East Dyeworks Patio (-1.0625m deep stepped plinth welded to main plinth, hollowed vault)
+  g.box(plan.b - 1, 0, 26, 224, gr - 1, 134, m.cobble);
+  g.clearBox(plan.b + 7, 4, 32, 218, gr - 4, 128);
+  const vats = [
+    { z: 34, dye: 0xb8283c },
+    { z: 60, dye: 0x244d8a },
+  ];
+  for (const v of vats) {
+    g.box(174, gr, v.z, 200, gr + 10, v.z + 18, m.quoin);
+    g.box(177, gr + 7, v.z + 3, 197, gr + 10, v.z + 15, paint('glaze', v.dye), MAT_GLASS);
+    g.box(187, gr + 10, v.z + 8, 189, gr + 22, v.z + 10, m.plank);
+  }
+
+  // Tall timber silk-drying gantry (z = 88..128, y = gr..gr+54) with 4 clean hanging silk panels (low vertex cost)
+  for (const gx of [172, 218]) {
+    for (const gz of [88, 126]) {
+      g.box(gx, gr, gz, gx + 3, gr + 54, gz + 3, m.timber);
+    }
+  }
+  g.box(170, gr + 52, 88, 221, gr + 54, 91, m.timber);
+  g.box(170, gr + 52, 126, 221, gr + 54, 129, m.timber);
+  g.box(171, gr + 52, 88, 174, gr + 54, 129, m.timber);
+  g.box(217, gr + 52, 88, 220, gr + 54, 129, m.timber);
+  const silkPaints = [m.silkA, m.silkB, paint('silk', 0xe0b243), paint('silk', 0x3b8a6e)];
+  for (let i = 0; i < 4; i += 1) {
+    const beamZ = 95 + i * 9;
+    g.box(171, gr + 53, beamZ, 220, gr + 54, beamZ + 1, m.plank);
+    g.box(179, gr + 16, beamZ, 211, gr + 52, beamZ + 1, silkPaints[i]);
+    g.box(181, gr + 14, beamZ + 1, 209, gr + 24, beamZ + 2, silkPaints[i]);
+  }
+
+  // West (-X) timber delivery porch & welded awning for 4-facade relief
+  stampW11ServiceDoorX(g, plan.a, gr, 80, -1, m);
+  g.box(plan.a - 8, gr + 32, 68, plan.a + 1, gr + 34, 92, m.timber);
+
+  return finalizeW11House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['jacquard_loom_showroom_1f', 'madder_indigo_dyeroom_1f', 'tailor_silk_salon_2f'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 18, z: 54, tag: 'treadle_silk_loom' },
+      { floor: 0, x: plan.a + 44, z: 86, tag: 'silk_bolt_counter' },
+      { floor: 1, x: core.partX + 20, z: 48, tag: 'tailor_fitting_loft' },
+    ],
+  });
+}
+
+/* ============================================================================
  * Measured Tight Span & Origin Registry + Upgrade Entry Mapper
  * ========================================================================== */
 
@@ -3462,25 +4539,28 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     build: la01VineyardEstateManor.build,
   },
   c9_blp_whitebirch_spring_villa: {
-    build: buildWhitebirchSpringVilla,
+    build: buildWhitebirchSpringVillaW11,
+    isW11: true,
     plan: [48, 196, 22, 142],
-    treads: 16,
-    span: [194, 143, 147],
-    origin: [10, 15],
+    treads: 17,
+    span: [194, 156, 143],
+    origin: [12, 17],
   },
   c9_blp_highland_hearth_manor: {
-    build: buildHighlandHearthManor,
-    plan: [36, 188, 22, 150],
+    build: buildHighlandHearthManorW11,
+    isW11: true,
+    plan: [36, 184, 22, 148],
     treads: 18,
-    span: [205, 156, 152],
-    origin: [10, 15],
+    span: [195, 167, 146],
+    origin: [14, 17],
   },
   c9_blp_baycliff_belvedere_villa: {
-    build: buildBaycliffBelvedereVilla,
-    plan: [16, 164, 22, 146],
-    treads: 16,
-    span: [221, 141, 148],
-    origin: [9, 15],
+    build: buildBaycliffBelvedereVillaW11,
+    isW11: true,
+    plan: [16, 162, 22, 144],
+    treads: 17,
+    span: [214, 152, 142],
+    origin: [11, 17],
   },
   c9_blp_windmill_granary_estate: {
     ...la01WindmillGranaryEstate.spec,
@@ -3503,32 +4583,36 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     build: la01GlasshouseTeaParlor.build,
   },
   c9_blp_huntgear_tannery_branch: {
-    build: buildHuntgearTanneryBranch,
+    build: buildHuntgearTanneryBranchW11,
+    isW11: true,
     plan: [16, 156, 22, 138],
-    treads: 16,
-    span: [204, 147, 140],
-    origin: [9, 15],
+    treads: 17,
+    span: [196, 155, 136],
+    origin: [11, 17],
   },
   c9_blp_corner_horology_branch: {
-    build: buildCornerHorologyBranch,
-    plan: [18, 162, 22, 142],
-    treads: 16,
-    span: [200, 202, 144],
-    origin: [11, 15],
+    build: buildCornerHorologyBranchW11,
+    isW11: true,
+    plan: [18, 160, 22, 140],
+    treads: 17,
+    span: [193, 181, 138],
+    origin: [13, 17],
   },
   c9_blp_silk_dyehouse_branch: {
-    build: buildSilkDyehouseBranch,
+    build: buildSilkDyehouseBranchW11,
+    isW11: true,
     plan: [16, 164, 20, 144],
-    treads: 16,
-    span: [220, 147, 148],
-    origin: [9, 13],
+    treads: 17,
+    span: [217, 157, 144],
+    origin: [8, 15],
   },
   c9_blp_brickoven_bakery_branch: {
-    build: buildBrickovenBakeryBranch,
+    build: buildBrickovenBakeryBranchW11,
+    isW11: true,
     plan: [42, 180, 22, 138],
-    treads: 16,
-    span: [178, 177, 140],
-    origin: [10, 15],
+    treads: 17,
+    span: [176, 188, 141],
+    origin: [10, 12],
   },
   c9_blp_antiquarian_tome_branch: {
     ...la01AntiquarianTomeBranch.spec,
@@ -3546,7 +4630,7 @@ export function upgradePart1BlueprintEntry(entry) {
   const mid = Math.floor((a + b) / 2);
   const [xMin, zMin] = cfg.origin;
   const { span } = cfg;
-  const minY = cfg.minY ?? (cfg.isW01 ? ORIGIN_Y_W01 : -0.25);
+  const minY = cfg.minY ?? (cfg.isW11 ? ORIGIN_Y_W11 : cfg.isW01 ? ORIGIN_Y_W01 : -0.25);
   const upperTopY = +((cfg.treads * 3) * VS).toFixed(4);
 
   const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
@@ -3629,7 +4713,7 @@ export function upgradePart1BlueprintEntry(entry) {
     floors,
   });
 
-  const w01Extra = cfg.isW01 ? getW01Part1CachedMeta(entry.id, cfg) : {};
+  const w01Extra = (cfg.isW01 || cfg.isW11) ? getW01Part1CachedMeta(entry.id, cfg) : {};
 
   const upgraded = upgrade(entry, cfg.build, VS, span, {
     colliders: frozenColliders,

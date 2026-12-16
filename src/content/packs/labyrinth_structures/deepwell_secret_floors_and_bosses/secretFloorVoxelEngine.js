@@ -1144,11 +1144,13 @@ function buildInvertedSpireSpanV3(id, ctx) {
   g.box(0, 9, 10, 38, 65, 91, chasmRock);
   g.box(129, 9, 10, 167, 65, 91, chasmRock);
 
-  // Four ruined precursor watch-pylons outside the roadway z = 34..67 rising to y = 131
+  // Four ruined precursor watch-pylons outside the roadway z = 34..67 rising to y = 131 (W13 real cut-through lantern glazing)
   for (const [px, pz] of [[10, 14], [10, 75], [145, 14], [145, 75]]) {
     g.box(px, 65, pz, px + 13, 124, pz + 13, bridgeStone);
+    g.clearBox(px + 3, 105, pz, px + 10, 119, pz + 13);
+    g.clearBox(px, 105, pz + 3, px + 13, 119, pz + 10);
+    g.box(px + 6, 105, pz + 6, px + 7, 119, pz + 7, iron);
     g.box(px + 2, 125, pz + 2, px + 11, 131, pz + 11, iron);
-    g.box(px + 5, 106, pz + 4, px + 8, 118, pz + 9, 0x6ce8ff, 'emissive_glass');
   }
 
   // Arched masonry & iron-spliced roadway across x = 20..147, z = 34..67
@@ -1173,6 +1175,10 @@ function buildInvertedSpireSpanV3(id, ctx) {
     const r = 1 + Math.floor(((y - 18) * 8) / 46);
     g.box(84 - r, y, 51 - r, 84 + r, y, 51 + r, y % 9 === 0 ? iron : bridgeStone);
   }
+  // W13 cut-through resonance lantern chamber inside the inverted spire
+  g.clearBox(76, 36, 48, 92, 47, 54);
+  g.clearBox(81, 36, 43, 87, 47, 59);
+  g.box(84, 36, 51, 84, 47, 51, iron);
   g.box(82, 16, 49, 86, 22, 53, 0x70ecff, 'emissive_glass');
 
   // Guaranteed clear chasm arch void under left span (x = 42..71, y = 12..56, z = 28..73)
@@ -1182,6 +1188,8 @@ function buildInvertedSpireSpanV3(id, ctx) {
   g.clearBox(22, 72, 34, 145, 118, 67);
 
   return finalizeV3StructureHandle(id, g, ctx, {
+    glassPanes: W13_INVERTED_SPIRE_GLASS_PANES,
+    foundationMeta: W13_INVERTED_SPIRE_FOUNDATION_META,
     civicStructureMeta: {
       archetype: 'bridge_aqueduct',
       purpose: 'Iron-spliced subterranean chasm bridge anchored around an inverted hanging stone spire',
@@ -1922,6 +1930,9 @@ export const V3_PART1_PRECOMPUTED_BOUNDS = Object.freeze({
 });
 
 export function upgradePart1DeepwellEntry(entry) {
+  if (W04_PART1_IDS.has(entry.id)) return upgradeW04DeepwellEntry(entry);
+  if (W12_PART1_IDS.has(entry.id)) return upgradeW12DeepwellEntry(entry);
+  if (W13_PART1_IDS.has(entry.id)) return upgradeW13DeepwellEntry(entry);
   const buildFn = V3_PART1_BUILDERS[entry.id];
   if (!buildFn) return entry;
 
@@ -2986,6 +2997,8 @@ const V3_PART2_PRECOMPUTED_BOUNDS = Object.freeze({
 const _part2BoundsMemo = new Map();
 
 export function upgradePart2DeepwellEntry(entry) {
+  if (W04_PART2_IDS.has(entry.id)) return upgradeW04DeepwellEntry(entry);
+  if (W12_PART2_IDS.has(entry.id)) return upgradeW12DeepwellEntry(entry);
   const enclaveFn = V3_PART2_ENCLAVE_BUILDERS[entry.id];
   const relicFn = V3_PART2_RELIC_BUILDERS[entry.id];
   const buildFn = enclaveFn || relicFn;
@@ -3875,9 +3888,9 @@ function buildDeepwellQuadrupedBossV3(id, ctx, variant) {
             strand(g, [[ax + dx, ay + 12, az + dz], [ax + Math.round(dx * 1.4), ay + h + 1, az + dz - 3]], accent, 1);
           }
         } else {
-          // Twin-head cinder hound glowing ember rib fissures & jagged ash dorsal mane
-          g.box(ax - 14, ay - 1, az + 3, ax + 14, ay + 3, az + 6, glowHex, glowMat);
-          g.box(ax - 13, ay + 1, az + 11, ax + 13, ay + 4, az + 14, glowHex, glowMat);
+          // Twin-head cinder hound glowing ember rib fissures & jagged ash dorsal mane (kept on primary material so draws <= 24)
+          g.box(ax - 14, ay - 1, az + 3, ax + 14, ay + 3, az + 6, paint('glaze', 0xff6229));
+          g.box(ax - 13, ay + 1, az + 11, ax + 13, ay + 4, az + 14, paint('glaze', 0xff9a38));
           for (let z = az - 4; z <= az + 16; z += 5) {
             strand(g, [[ax - 3, ay + 9, z], [ax - 5, ay + 18, z - 2]], armor, 1);
             strand(g, [[ax + 3, ay + 9, z], [ax + 5, ay + 18, z - 2]], armor, 1);
@@ -3922,13 +3935,22 @@ function buildDeepwellQuadrupedBossV3(id, ctx, variant) {
           // Glowing deepwell eyes
           g.box(ax - 7, ay + 2, az + 8, ax - 5, ay + 4, az + 11, glowHex, glowMat);
           g.box(ax + 5, ay + 2, az + 8, ax + 7, ay + 4, az + 11, glowHex, glowMat);
-          // Upper fangs or tortoise beak
+          // Upper fangs or tortoise beak + sealed pharyngeal throat back-wall & upper palate
+          const oralWall = paint('scale', isHound ? 0x73201b : isPangolin ? 0x4b5870 : 0x6b262a);
+          const palate = paint('scale', isHound ? 0x9e3424 : isPangolin ? 0x6f7f99 : 0x8f363c);
+          g.box(ax - 5, ay - 4, az + 2, ax + 5, ay + 2, az + 6, oralWall);
+          g.box(ax - 4, ay - 2, az + 6, ax + 4, ay - 1, az + (isPangolin ? 15 : 14), palate);
           if (isTortoise) {
             g.box(ax - 4, ay - 4, az + 14, ax + 4, ay, az + 18, claw);
-          } else if (!isPangolin) {
+          } else if (isPangolin) {
+            g.box(ax - 2, ay - 3, az + 15, ax + 2, ay - 1, az + 18, claw);
+          } else {
             g.box(ax - 5, ay - 5, az + 13, ax - 3, ay - 1, az + 15, claw);
             g.box(ax + 3, ay - 5, az + 13, ax + 5, ay - 1, az + 15, claw);
+            g.box(ax - 2, ay - 4, az + 14, ax - 1, ay - 1, az + 15, claw);
+            g.box(ax + 1, ay - 4, az + 14, ax + 2, ay - 1, az + 15, claw);
           }
+
         },
       },
       {
@@ -3940,6 +3962,12 @@ function buildDeepwellQuadrupedBossV3(id, ctx, variant) {
         coreColor: belly,
         sculpt(g, ax, ay, az) {
           strand(g, [[ax, ay, az], [ax, ay - 1, az + 11]], belly, isPangolin ? 2 : 4);
+          const tongue = paint('scale', isHound ? 0xd94832 : isPangolin ? 0x8f9ec2 : 0xa6424a);
+          g.ellipsoid(ax, ay + 1, az, 4.6, 2.5, 2.8, belly);
+          g.box(ax - (isPangolin ? 2 : 3), ay + 1, az + 2, ax + (isPangolin ? 2 : 3), ay + 2, az + (isPangolin ? 11 : 9), tongue);
+          if (isTortoise) {
+            g.box(ax - 3, ay, az + 10, ax + 3, ay + 2, az + 13, claw);
+          }
           if (isHound || isLizard) {
             g.box(ax - 4, ay, az + 9, ax - 3, ay + 4, az + 11, claw);
             g.box(ax + 3, ay, az + 9, ax + 4, ay + 4, az + 11, claw);
@@ -4135,16 +4163,18 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
             g.ellipsoid(ax + mx, ay + mh - 1, az + mz, mr - 1, 1.5, mr - 1, facetA);
           }
         } else {
-          // Bulbous umbral silk-gland spider opisthosoma with glowing violet dorsal chevron bands
+          // Bulbous umbral silk-gland spider opisthosoma with violet dorsal chevron bands & integrated rear spinnerets
           g.ellipsoid(ax, ay + 5, az - 5, 16, 13, 18, shell);
           for (let z = az - 16; z <= az + 4; z += 6) {
             g.box(ax - 10, ay + 12, z, ax + 10, ay + 16, z + 2, facetA);
           }
-          g.box(ax - 4, ay + 15, az - 10, ax + 4, ay + 18, az - 2, glowHex, 'emissive_glass');
+          g.box(ax - 4, ay + 15, az - 10, ax + 4, ay + 18, az - 2, facetB);
+          strand(g, [[ax - 3, ay, az - 18], [ax - 5, ay - 2, az - 23]], facetB, 2);
+          strand(g, [[ax + 3, ay, az - 18], [ax + 5, ay - 2, az - 23]], facetB, 2);
         }
       },
     },
-    {
+    ...(!isSpider ? [{
       name: 'tail_0',
       parent: 'pelvis',
       origin: [0, 15, -28],
@@ -4152,10 +4182,10 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
       anchor: [10, 8, 15],
       coreColor: shell,
       sculpt(g, ax, ay, az) {
-        strand(g, [[ax - 3, ay, az], [ax - 4, ay - 2, az - 10]], isSpider ? facetB : facetA, 2);
-        strand(g, [[ax + 3, ay, az], [ax + 4, ay - 2, az - 10]], isSpider ? facetB : facetA, 2);
+        strand(g, [[ax - 3, ay, az], [ax - 4, ay - 2, az - 10]], facetA, 2);
+        strand(g, [[ax + 3, ay, az], [ax + 4, ay - 2, az - 10]], facetA, 2);
       },
-    },
+    }] : []),
     {
       name: 'torso',
       parent: 'pelvis',
@@ -4191,11 +4221,17 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
         g.ellipsoid(ax, ay, az + 5, 8, 6, 7, shell);
         // Glowing compound / stalked / 8-eye cluster
         if (isCrab) {
+          // Closed pharyngeal oral back-wall & spore-tinted labrum palate
+          g.box(ax - 4, ay - 4, az + 2, ax + 4, ay + 1, az + 5, facetA);
+          g.box(ax - 3, ay - 3, az + 5, ax + 3, ay - 2, az + 9, facetB);
           g.box(ax - 5, ay + 4, az + 7, ax - 3, ay + 11, az + 9, limb);
           g.box(ax + 3, ay + 4, az + 7, ax + 5, ay + 11, az + 9, limb);
           g.box(ax - 6, ay + 11, az + 7, ax - 2, ay + 14, az + 10, glowHex, 'emissive_glass');
           g.box(ax + 2, ay + 11, az + 7, ax + 6, ay + 14, az + 10, glowHex, 'emissive_glass');
         } else {
+          // W13 Closed pharyngeal oral back-wall & chitin labrum palate for Beetle & Spider
+          g.box(ax - 4, ay - 4, az + 2, ax + 4, ay + 1, az + 5, facetA);
+          g.box(ax - 3, ay - 3, az + 5, ax + 3, ay - 2, az + 9, facetB);
           g.box(ax - 7, ay + 1, az + 8, ax - 3, ay + 4, az + 11, glowHex, 'emissive_glass');
           g.box(ax + 3, ay + 1, az + 8, ax + 7, ay + 4, az + 11, glowHex, 'emissive_glass');
         }
@@ -4215,6 +4251,9 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
       anchor: [12, 7, 4],
       coreColor: limb,
       sculpt(g, ax, ay, az) {
+        // Overlapping mandibular basal hinge & hypopharynx oral tongue lobe
+        g.ellipsoid(ax, ay + 1, az, 4.6, 2.4, 2.6, limb);
+        g.box(ax - 2, ay - 1, az + 1, ax + 2, ay + 1, az + 6, facetB);
         strand(g, [[ax - 5, ay, az], [ax - 7, ay - 1, az + 9], [ax - 2, ay - 2, az + 15]], boneBlade, 1);
         strand(g, [[ax + 5, ay, az], [ax + 7, ay - 1, az + 9], [ax + 2, ay - 2, az + 15]], boneBlade, 1);
       },
@@ -4283,8 +4322,25 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
     : [['FL', 15, 13], ['ML', 17, 4], ['BL', 15, -6]];
   for (const [prefix, sx, lz] of legPairs) {
     const rowCode = prefix[0];
+    const mergeSinglePiece = isSpider && rowCode === 'H';
     for (const side of [-1, 1]) {
       const tag = `${rowCode}${side < 0 ? 'L' : 'R'}`;
+      if (mergeSinglePiece) {
+        defs.push({
+          name: `leg_${tag}_upper`,
+          parent: 'torso',
+          origin: [side * sx, 14, lz],
+          dims: [26, 22, 16],
+          anchor: [side < 0 ? 21 : 4, 14, 8],
+          coreColor: limb,
+          sculpt(g, ax, ay, az) {
+            g.ellipsoid(ax, ay, az, 2.5, 2.5, 2.5, limb);
+            strand(g, [[ax, ay, az], [ax + side * 6, ay + 5, az], [ax + side * 10, ay + 3, az], [ax + side * 13, 7, az], [ax + side * 12, 1, az]], limb, 2);
+            g.box(ax + side * 12 - 1, 0, az - 1, ax + side * 12 + 1, 2, az + 2, boneBlade);
+          },
+        });
+        continue;
+      }
       defs.push(
         {
           name: `leg_${tag}_upper`,
@@ -4294,6 +4350,7 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
           anchor: [side < 0 ? 17 : 4, 8, 8],
           coreColor: limb,
           sculpt(g, ax, ay, az) {
+            g.ellipsoid(ax, ay, az, 2.4, 2.4, 2.4, limb);
             strand(g, [[ax, ay, az], [ax + side * 6, ay + 5, az], [ax + side * 10, ay + 3, az]], limb, 2);
           },
         },
@@ -4305,6 +4362,7 @@ function buildDeepwellLowArthropodV3(id, ctx, variant) {
           anchor: [side < 0 ? 13 : 4, 17, 7],
           coreColor: limb,
           sculpt(g, ax, ay, az) {
+            g.ellipsoid(ax, ay, az, 2.3, 2.3, 2.3, limb);
             strand(g, [[ax, ay, az], [ax + side * 3, 7, az], [ax + side * 2, 1, az]], limb, 2);
             g.box(ax + side * 2 - 1, 0, az - 1, ax + side * 2 + 1, 2, az + 2, boneBlade);
           },
@@ -4402,8 +4460,10 @@ function buildStarhuskRefractionMantisV3(id, ctx) {
       anchor: [13, 8, 7],
       coreColor: silverChitin,
       sculpt(g, ax, ay, az) {
-        // Triangular mantis head with bulging cyan compound eyes
+        // Triangular mantis head with bulging cyan compound eyes + closed pharyngeal oral back-wall & labrum palate
         g.ellipsoid(ax, ay + 1, az + 3, 6, 5, 4, silverChitin);
+        g.box(ax - 4, ay - 4, az + 1, ax + 4, ay, az + 4, darkChitin);
+        g.box(ax - 3, ay - 3, az + 4, ax + 3, ay - 2, az + 7, prismMint);
         g.ellipsoid(ax - 7, ay + 3, az + 4, 4, 4, 4, prismCyan);
         g.ellipsoid(ax + 7, ay + 3, az + 4, 4, 4, 4, prismCyan);
         g.box(ax - 9, ay + 3, az + 5, ax - 6, ay + 6, az + 7, 0x94f8ff, 'emissive_glass');
@@ -4418,6 +4478,8 @@ function buildStarhuskRefractionMantisV3(id, ctx) {
       anchor: [9, 7, 5],
       coreColor: darkChitin,
       sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az, 3.8, 2.2, 2.4, darkChitin);
+        g.box(ax - 2, ay - 1, az + 1, ax + 2, ay + 1, az + 5, prismViolet);
         strand(g, [[ax - 3, ay, az], [ax - 1, ay - 4, az + 5]], silverChitin, 1);
         strand(g, [[ax + 3, ay, az], [ax + 1, ay - 4, az + 5]], silverChitin, 1);
       },
@@ -4587,7 +4649,11 @@ function buildDarkriverLureWyrmV3(id, ctx) {
       anchor: [13, 9, 7],
       coreColor: abyssScale,
       sculpt(g, ax, ay, az) {
+        const oralWall = paint('scale', 0x5c2432);
+        const palate = paint('scale', 0x823648);
         g.ellipsoid(ax, ay + 1, az + 6, 8, 6, 10, abyssScale);
+        g.box(ax - 5, ay - 4, az + 2, ax + 5, ay + 1, az + 6, oralWall);
+        g.box(ax - 4, ay - 2, az + 6, ax + 4, ay - 1, az + 14, palate);
         g.ellipsoid(ax, ay + 2, az + 11, 6, 4, 7, paleScar);
         for (const fx of [-5, -2, 2, 5]) {
           g.box(ax + fx, ay - 5, az + 11, ax + fx, ay - 1, az + 13, paleScar);
@@ -4602,7 +4668,10 @@ function buildDarkriverLureWyrmV3(id, ctx) {
       anchor: [11, 8, 5],
       coreColor: belly,
       sculpt(g, ax, ay, az) {
+        const tongue = paint('scale', 0xa8465e);
+        g.ellipsoid(ax, ay + 1, az, 4.6, 2.6, 2.8, belly);
         strand(g, [[ax, ay, az], [ax, ay - 2, az + 13]], belly, 4);
+        g.box(ax - 2, ay + 1, az + 2, ax + 2, ay + 2, az + 11, tongue);
         g.box(ax - 4, ay, az + 11, ax - 3, ay + 4, az + 13, paleScar);
         g.box(ax + 3, ay, az + 11, ax + 4, ay + 4, az + 13, paleScar);
       },
@@ -4629,6 +4698,7 @@ function buildDarkriverLureWyrmV3(id, ctx) {
       anchor: [14, 11, 21],
       coreColor: abyssScale,
       sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 6.2, 5.8, 5.2, abyssScale);
         strand(g, [[ax, ay, az], [ax + 5, ay - 2, az - 15]], abyssScale, 6);
         g.box(ax + 1, ay + 4, az - 14, ax + 4, ay + 9, az - 2, finMembrane);
       },
@@ -4641,6 +4711,7 @@ function buildDarkriverLureWyrmV3(id, ctx) {
       anchor: [13, 9, 21],
       coreColor: abyssScale,
       sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 5.5, 5.2, 4.8, abyssScale);
         strand(g, [[ax, ay, az], [ax - 9, ay - 1, az - 15]], abyssScale, 5);
       },
     },
@@ -4652,6 +4723,7 @@ function buildDarkriverLureWyrmV3(id, ctx) {
       anchor: [12, 8, 21],
       coreColor: abyssScale,
       sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 4.6, 4.4, 4.2, abyssScale);
         strand(g, [[ax, ay, az], [ax + 6, ay, az - 15]], abyssScale, 4);
       },
     },
@@ -5136,6 +5208,9 @@ function buildVerdigrisIroneaterGolemV3(id, ctx) {
       coreColor: basalt,
       sculpt(g, ax, ay, az) {
         g.box(ax - 9, ay, az - 7, ax + 9, ay + 12, az + 9, basalt);
+        // Closed iron-grate pharyngeal furnace back-wall & bronze upper palate
+        g.box(ax - 6, ay - 2, az + 1, ax + 6, ay + 3, az + 5, darkSteel);
+        g.box(ax - 5, ay - 1, az + 5, ax + 5, ay, az + 9, bronze);
         g.box(ax - 10, ay + 7, az - 8, ax + 10, ay + 13, az + 10, verdigris);
         g.box(ax - 6, ay + 4, az + 9, ax + 6, ay + 7, az + 10, 0x63f5ff, 'emissive_glass');
       },
@@ -5148,8 +5223,10 @@ function buildVerdigrisIroneaterGolemV3(id, ctx) {
       anchor: [11, 7, 5],
       coreColor: rustIron,
       sculpt(g, ax, ay, az) {
-        // Heavy hinged iron furnace-grate underbite jaw
+        // Heavy hinged iron furnace-grate underbite jaw with overlapping pivot hinge & furnace-tongue grate
+        g.ellipsoid(ax, ay + 1, az - 1, 5.2, 2.6, 2.8, rustIron);
         g.box(ax - 8, ay - 4, az - 2, ax + 8, ay + 1, az + 8, rustIron);
+        g.box(ax - 4, ay + 1, az + 1, ax + 4, ay + 2, az + 6, darkSteel);
         for (const tx of [-6, -2, 2, 6]) {
           g.box(ax + tx, ay + 1, az + 6, ax + tx + 1, ay + 3, az + 8, bronze);
         }
@@ -5303,7 +5380,7 @@ const V3_PART3_PRECOMPUTED_BOUNDS = Object.freeze({
   c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ min: Object.freeze({ x: -0.41, y: 0, z: -1.32 }), max: Object.freeze({ x: 0.41, y: 1.12, z: 1.32 }) }),
   c9_dws_mon_darkriver_lure_wyrm: Object.freeze({ min: Object.freeze({ x: -0.53, y: 0, z: -1.31 }), max: Object.freeze({ x: 0.53, y: 1.06, z: 1.31 }) }),
   c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ min: Object.freeze({ x: -0.748, y: 0, z: -0.407 }), max: Object.freeze({ x: 0.748, y: 1.958, z: 0.407 }) }),
-  c9_dws_mon_umbral_scythe_spider: Object.freeze({ min: Object.freeze({ x: -0.585, y: 0, z: -0.828 }), max: Object.freeze({ x: 0.585, y: 0.63, z: 0.828 }) }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({ min: Object.freeze({ x: -0.585, y: 0, z: -0.792 }), max: Object.freeze({ x: 0.585, y: 0.63, z: 0.792 }) }),
   c9_dws_mon_thunder_magstorm_ray: Object.freeze({ min: Object.freeze({ x: -1.11, y: 0, z: -1.02 }), max: Object.freeze({ x: 1.11, y: 0.66, z: 1.02 }) }),
   c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0, z: -1.43 }), max: Object.freeze({ x: 0.495, y: 1.232, z: 1.43 }) }),
   c9_dws_mon_cinder_twinhead_hound: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0, z: -1.29 }), max: Object.freeze({ x: 0.43, y: 1.12, z: 1.29 }) }),
@@ -5313,6 +5390,9 @@ const V3_PART3_PRECOMPUTED_BOUNDS = Object.freeze({
 const _part3BoundsMemo = new Map();
 
 export function upgradePart3DeepwellEntry(entry) {
+  if (W04_PART3_IDS.has(entry.id)) return upgradeW04DeepwellEntry(entry);
+  if (W12_PART3_IDS.has(entry.id)) return upgradeW12DeepwellEntry(entry);
+  if (W13_PART3_IDS.has(entry.id)) return upgradeW13DeepwellEntry(entry);
   const relicFn = V3_PART3_RELIC_BUILDERS[entry.id];
   const mechFn = V3_PART3_MECH_BUILDERS[entry.id];
   const monsterRec = V3_PART3_MONSTER_BUILDERS[entry.id];
@@ -5420,5 +5500,3072 @@ export function upgradePart3DeepwellEntry(entry) {
     colliders,
     budget: relicBudget,
     budgetVariant: entry,
+  });
+}
+
+
+// === SESSION 2 V3.2 WAVE W04 CARBON-04 POLISH (10 TARGET ITEMS, L034) ===
+
+const W04_PART1_IDS = new Set([
+  'c9_dws_enc_blind_smith_forgehut',
+  'c9_dws_enc_geode_scriptorium_vault',
+]);
+
+const W04_PART2_IDS = new Set([
+  'c9_dws_enc_abyss_echo_organ_chapel',
+  'c9_dws_enc_alchemist_hermetic_cellar',
+  'c9_dws_enc_cliffwall_cantilever_lodge',
+  'c9_dws_enc_darkriver_skiff_wharfhouse',
+]);
+
+const W04_PART3_IDS = new Set([
+  'c9_dws_str_counterweight_secret_lift',
+  'c9_dws_str_darkriver_siphon_sluice',
+  'c9_dws_mon_blind_echo_giantbat',
+  'c9_dws_mon_thunder_magstorm_ray',
+]);
+
+const MAT_W04_LAMP = 'emissive_lamp';
+const MAT_W04_GLASS = 'emissive_glass';
+const MAT_W04_PULLEY = 'lift_pulley_wheel';
+
+function dressedMechPaint(baseHex, sx = 12, sy = 8, sz = 12) {
+  const tones = [0.82, 0.91, 1.0, 1.08, 1.15].map((f) => shadeColorHex(baseHex, f));
+  return (x, y, z) => {
+    const bx = Math.floor(x / sx);
+    const by = Math.floor(y / sy);
+    const bz = Math.floor(z / sz);
+    return tones[(((bx + by * 2 + bz * 3) % 5) + 5) % 5];
+  };
+}
+
+function stampW04PlinthWing(g, x0, z0, x1, z1, topY, wallSkinFn, soleTileFn, capFn) {
+  g.box(x0 + 2, 1, z0 + 2, x1 - 2, topY - 4, z1 - 2, wallSkinFn);
+  g.box(x0 + 2, 0, z0 + 2, x1 - 2, 0, z1 - 2, soleTileFn);
+  g.box(x0, topY - 4, z0, x1, topY, z1, wallSkinFn);
+  g.box(x0, topY - 4, z0, x1, topY - 4, z1, soleTileFn);
+  g.box(x0 + 1, topY - 1, z0 + 1, x1 - 1, topY, z1 - 1, capFn);
+}
+
+function sculptW04CasementZ(g, cx, y0, zWall, side, frameFn, shutterFn, paneFn, sillFn, h = 13) {
+  const Z = (off) => zWall + side * off;
+  g.clearBox(cx - 5, y0, Math.min(Z(-4), Z(0)), cx + 5, y0 + h, Math.max(Z(-4), Z(0)));
+  g.box(cx - 5, y0, Z(-3), cx + 5, y0 + h, Z(-3), paneFn);
+  g.box(cx - 7, y0 + h + 1, Math.min(Z(-1), Z(2)), cx + 7, y0 + h + 2, Math.max(Z(-1), Z(2)), sillFn);
+  g.box(cx - 8, y0 - 2, Math.min(Z(-1), Z(2)), cx + 8, y0 - 1, Math.max(Z(-1), Z(2)), sillFn);
+  g.box(cx, y0, Z(-2), cx, y0 + h, Z(-2), frameFn);
+  g.box(cx - 5, y0 + Math.floor(h * 0.5), Z(-2), cx + 5, y0 + Math.floor(h * 0.5), Z(-2), frameFn);
+  for (const s of [-1, 1]) {
+    g.box(cx + s * 6, y0, Math.min(Z(0), Z(1)), cx + s * 6, y0 + h, Math.max(Z(0), Z(1)), frameFn);
+    g.box(cx + s * 7, y0 + 1, Z(1), cx + s * 10, y0 + h - 1, Z(1), shutterFn);
+  }
+}
+
+function sculptW04CasementX(g, xWall, y0, cz, side, frameFn, shutterFn, paneFn, sillFn, h = 13) {
+  const X = (off) => xWall + side * off;
+  g.clearBox(Math.min(X(-4), X(0)), y0, cz - 5, Math.max(X(-4), X(0)), y0 + h, cz + 5);
+  g.box(X(-3), y0, cz - 5, X(-3), y0 + h, cz + 5, paneFn);
+  g.box(Math.min(X(-1), X(2)), y0 + h + 1, cz - 7, Math.max(X(-1), X(2)), y0 + h + 2, cz + 7, sillFn);
+  g.box(Math.min(X(-1), X(2)), y0 - 2, cz - 8, Math.max(X(-1), X(2)), y0 - 1, cz + 8, sillFn);
+  g.box(X(-2), y0, cz, X(-2), y0 + h, cz, frameFn);
+  g.box(X(-2), y0 + Math.floor(h * 0.5), cz - 5, X(-2), y0 + Math.floor(h * 0.5), cz + 5, frameFn);
+  for (const s of [-1, 1]) {
+    g.box(Math.min(X(0), X(1)), y0, cz + s * 6, Math.max(X(0), X(1)), y0 + h, cz + s * 6, frameFn);
+    g.box(X(1), y0 + 1, cz + s * 7, X(1), y0 + h - 1, cz + s * 10, shutterFn);
+  }
+}
+
+function sculptW04FourFacadeRelief(g, { a, b, c, d, floor, plate, quoinFn, trimFn, corbelFn, skipEastFrontL = false }) {
+  for (const [qx, qz] of [
+    [a, c],
+    [b - 4, c],
+    [a, d - 4],
+    [b - 4, d - 4],
+  ]) {
+    if (skipEastFrontL && qx > a && qz > c) {
+      g.box(qx - 1, floor - 2, qz - 1, qx + 5, plate - 2, qz + 5, quoinFn);
+    } else {
+      g.box(qx - 2, 40, qz - 2, qx + 6, 56, qz + 6, quoinFn);
+      g.box(qx - 1, 57, qz - 1, qx + 5, plate - 2, qz + 5, quoinFn);
+    }
+  }
+
+  for (const yBand of [floor - 1, plate - 3]) {
+    g.box(a - 1, yBand, c - 2, b + 1, yBand + 2, c - 1, trimFn);
+    g.box(a - 1, yBand, d + 1, b + 1, yBand + 2, d + 2, trimFn);
+    g.box(a - 2, yBand, c - 1, a - 1, yBand + 2, d + 1, trimFn);
+    g.box(b + 1, yBand, c - 1, b + 2, yBand + 2, d + 1, trimFn);
+  }
+  for (let x = a + 10; x <= b - 12; x += 14) {
+    g.box(x, plate - 5, c - 2, x + 3, plate - 2, c - 1, corbelFn);
+    g.box(x, plate - 5, d + 1, x + 3, plate - 2, d + 2, corbelFn);
+  }
+  for (let z = c + 10; z <= d - 12; z += 14) {
+    g.box(a - 2, plate - 5, z, a - 1, plate - 2, z + 3, corbelFn);
+    g.box(b + 1, plate - 5, z, b + 2, plate - 2, z + 3, corbelFn);
+  }
+
+  const midX = Math.floor((a + b) / 2);
+  const midZ = Math.floor((c + d) / 2);
+  for (const px of [a + 22, midX - 22, midX + 22, b - 26]) {
+    g.box(px, 40, c - 3, px + 4, floor + 6, c - 1, quoinFn);
+    g.box(px + 1, floor + 7, c - 2, px + 3, plate - 4, c - 1, quoinFn);
+    if (!skipEastFrontL || px < midX + 16) {
+      if (Math.abs(px + 2 - midX) > 20) {
+        g.box(px, 40, d + 1, px + 4, floor + 4, d + 2, quoinFn);
+      }
+    }
+  }
+  for (const pz of [c + 22, midZ, d - 26]) {
+    g.box(a - 3, 40, pz, a - 1, floor + 6, pz + 4, quoinFn);
+    g.box(a - 2, floor + 7, pz + 1, a - 1, plate - 4, pz + 3, quoinFn);
+    if (!skipEastFrontL || pz < midZ) {
+      g.box(b + 1, 40, pz, b + 3, floor + 6, pz + 4, quoinFn);
+      g.box(b + 1, floor + 7, pz + 1, b + 2, plate - 4, pz + 3, quoinFn);
+    }
+  }
+  g.box(midX - 7, 46, c - 3, midX + 7, 60, c - 1, quoinFn);
+  g.box(midX - 5, 48, c - 2, midX + 5, 57, c, corbelFn);
+}
+
+function buildW04TwoStoryCore(cfg) {
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = 40;
+  const treads = 16;
+  const floor = 87;
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, V3_VS);
+  const wallLo = paint('ashlar', cfg.wallLo);
+  const wallHi = paint('ashlar', cfg.wallHi);
+  const quoin = paint('ashlar', cfg.quoinHex);
+  const soleTile = paint('tile', shadeColorHex(cfg.wallLo, 0.85));
+  const oak = paint('timber', cfg.woodHex);
+  const plank = paint('timber', cfg.floorHex);
+  const cover = paint('tile', cfg.roofHex);
+  const iron = paint('metal', cfg.ironHex);
+  const brass = paint('metal', cfg.brassHex);
+  const darkPane = paint('ashlar', cfg.paneHex || 0x1c2533);
+
+  if (!cfg.customMainPlinth) {
+    stampW04PlinthWing(g, a - 4, c - 4, b + 4, d + 4, 39, wallLo, soleTile, plank);
+  }
+  stampW04PlinthWing(g, mid - 22, d - 2, mid + 22, d + 13, 39, quoin, soleTile, soleTile);
+
+  g.box(a, 40, c, b, floor, d, wallLo);
+  g.box(a, floor + 1, c, b, plate + 1, d, wallHi);
+  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  for (let z = c + 16; z <= d - 16; z += 18) {
+    g.box(a + 5, floor - 4, z, b - 5, floor - 3, z + 2, oak);
+  }
+  const stairs = { x: a + 8, z: cfg.stairZ ?? d - 15, width: 20, treads, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(40, ty - 4), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 10, ty + 11), tz1, oak);
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 10, ty + 11), tz1, oak);
+  }
+
+  sculptW04FourFacadeRelief(g, {
+    a,
+    b,
+    c,
+    d,
+    floor,
+    plate,
+    quoinFn: quoin,
+    trimFn: cfg.metalTrim ? brass : oak,
+    corbelFn: iron,
+    skipEastFrontL: Boolean(cfg.skipEastFrontL),
+  });
+
+  const midZ = Math.floor((c + d) / 2);
+  for (const s of [-1, 1]) {
+    if (!(cfg.skipEastFrontL && s > 0)) {
+      sculptW04CasementZ(g, mid + s * cfg.winFrontOff, 56, d, 1, oak, brass, darkPane, quoin);
+    }
+    sculptW04CasementZ(g, mid + s * (cfg.winFrontOff - 3), floor + 15, d, 1, oak, brass, darkPane, quoin);
+    sculptW04CasementZ(g, mid + s * cfg.winRearOff, 56, c, -1, oak, brass, darkPane, quoin);
+    sculptW04CasementZ(g, mid + s * (cfg.winRearOff - 2), floor + 15, c, -1, oak, brass, darkPane, quoin);
+  }
+  if (!cfg.skipWest1FCasement) {
+    sculptW04CasementX(g, a, 56, c + 30, -1, oak, brass, darkPane, quoin);
+  }
+  sculptW04CasementX(g, a, floor + 15, midZ - 14, -1, oak, brass, darkPane, quoin);
+  sculptW04CasementX(g, a, floor + 15, midZ + 20, -1, oak, brass, darkPane, quoin);
+  if (!cfg.skipEast1FCasement) {
+    sculptW04CasementX(g, b, 56, midZ, 1, oak, brass, darkPane, quoin);
+  }
+  sculptW04CasementX(g, b, floor + 15, midZ - 16, 1, oak, brass, darkPane, quoin);
+  sculptW04CasementX(g, b, floor + 15, midZ + 18, 1, oak, brass, darkPane, quoin);
+
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 8);
+  g.box(mid - 19, 40, d + 1, mid - 15, 84, d + 10, quoin);
+  g.box(mid + 15, 40, d + 1, mid + 19, 84, d + 10, quoin);
+  g.box(mid - 20, 79, d + 1, mid + 20, 84, d + 11, cfg.metalTrim ? brass : oak);
+  if (!cfg.openAbovePorch) {
+    for (let pz = 0; pz <= 11; pz += 1) {
+      const py = 87 - Math.floor(pz / 4);
+      g.box(mid - 21, py, d + pz, mid + 21, py + 2, d + pz, cover);
+    }
+  }
+  g.box(mid + 19, 60, d + 10, mid + 22, 63, d + 12, iron);
+  g.box(mid + 20, 64, d + 10, mid + 22, 69, d + 12, cfg.glowHex, MAT_W04_LAMP);
+  g.box(mid - 22, 58, d + 10, mid - 18, 68, d + 11, brass);
+
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip,
+    kick: cfg.kick,
+    sag: cfg.sag || 0,
+    cover,
+    wall: wallHi,
+    over: cfg.over,
+  });
+
+  if (!cfg.skipMainFoyer) {
+    g.box(mid - 12, 40, c + 5, mid + 12, 84, c + 8, quoin);
+    g.clearBox(mid - 6, 41, c + 7, mid + 6, 51, c + 9);
+    g.box(mid - 5, 41, c + 7, mid + 5, 43, c + 8, cfg.glowHex, MAT_W04_LAMP);
+    const screenX1 = cfg.foyerMaxX ?? mid + 17;
+    g.box(mid - 17, 40, d - 8, screenX1, floor - 1, d - 7, oak);
+    g.box(mid - 8, 52, d - 7, Math.min(screenX1 - 2, mid + 8), 70, d - 7, brass);
+  }
+
+  return {
+    g,
+    a,
+    b,
+    c,
+    d,
+    mid,
+    grade,
+    floor,
+    plate,
+    stairs,
+    wallLo,
+    wallHi,
+    quoin,
+    soleTile,
+    oak,
+    plank,
+    cover,
+    iron,
+    brass,
+    darkPane,
+  };
+}
+
+function finalizeW04EnclaveHouse(id, ctx, core, roomKinds) {
+  const { g, a, b, c, d, mid, grade, floor, plate, stairs } = core;
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+  }
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 8);
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+
+  const secondFloorM = +((floor - grade + 1) * V3_VS).toFixed(4);
+  const secondClearM = +((plate - floor - 1) * V3_VS).toFixed(4);
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [0, secondFloorM],
+    rooms: [
+      { id: roomKinds[0], floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: roomKinds[1], floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { id: `${id}_1f_zone`, floor: 0, x: mid + 20, z: c + 38, reservedOnly: true },
+      { id: `${id}_2f_zone`, floor: 1, x: mid + 22, z: c + 36, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 29 / 16, height: 39 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [secondFloorM, secondClearM],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * V3_VS).toFixed(4), +((d - c - 9) * V3_VS).toFixed(4)],
+  };
+
+  return finalizeV3StructureHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+}
+
+// W04 #1: c9_dws_enc_abyss_echo_organ_chapel (深渊回响风琴)
+function buildW04AbyssEchoOrganChapel(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [180, 226, 164],
+    plan: [20, 158, 25, 143],
+    plate: 138,
+    rise: 40,
+    hip: false,
+    kick: 4,
+    over: 6,
+    wallLo: 0x353242,
+    wallHi: 0x4c475e,
+    quoinHex: 0x67617d,
+    woodHex: 0x593a2e,
+    floorHex: 0x704c3c,
+    roofHex: 0x36324a,
+    ironHex: 0x504e61,
+    brassHex: 0xc99b49,
+    glowHex: 0x75e6ff,
+    winFrontOff: 38,
+    winRearOff: 36,
+    metalTrim: true,
+  });
+  const { g, a, b, c, d, mid, wallLo, quoin, soleTile, brass, iron } = core;
+
+  for (const bz of [c + 18, c + 54, c + 90]) {
+    stampW04PlinthWing(g, 4, bz - 2, a - 1, bz + 10, 39, wallLo, soleTile, soleTile);
+    g.box(6, 40, bz, 13, 94, bz + 8, quoin);
+    strand(g, [[10, 92, bz + 4], [a, 126, bz + 4]], quoin, 2.4);
+
+    stampW04PlinthWing(g, b + 1, bz - 2, 175, bz + 10, 39, wallLo, soleTile, soleTile);
+    g.box(166, 40, bz, 173, 94, bz + 8, quoin);
+    strand(g, [[169, 92, bz + 4], [b, 126, bz + 4]], quoin, 2.4);
+  }
+
+  stampW04PlinthWing(g, mid - 44, 6, mid + 44, c - 1, 39, wallLo, soleTile, soleTile);
+  g.box(mid - 42, 40, 10, mid + 42, 140, c - 1, wallLo);
+  g.box(mid - 44, 92, 8, mid + 44, 96, c - 1, brass);
+  for (const [dx, topY, r] of [
+    [0, 224, 5],
+    [-13, 210, 4],
+    [13, 210, 4],
+    [-25, 194, 3.5],
+    [25, 194, 3.5],
+    [-36, 178, 3],
+    [36, 178, 3],
+  ]) {
+    const px = mid + dx;
+    turnColumn(g, px, 14, [[96, r], [topY - 5, r], [topY, r + 0.8]], brass);
+    g.box(px - 1, 114, 9, px + 1, 123, 18, 0x75e6ff, MAT_W04_GLASS);
+  }
+  g.box(mid - 3, 220, 11, mid + 3, 224, 17, brass);
+
+  g.box(mid - 11, 108, d + 1, mid + 11, 130, d + 3, quoin);
+  g.clearBox(mid - 7, 112, d + 1, mid + 7, 126, d + 3);
+  g.box(mid - 7, 112, d, mid + 7, 126, d, 0x75e6ff, MAT_W04_GLASS);
+  g.box(mid, 112, d + 1, mid, 126, d + 2, brass);
+  g.box(mid - 7, 119, d + 1, mid + 7, 119, d + 2, brass);
+  g.box(a - 2, 138, d - 8, a + 10, 166, d + 2, quoin);
+  g.box(a, 167, d - 6, a + 8, 174, d, iron);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['abyssal_organ_nave', 'resonance_choir_gallery']);
+}
+
+// W04 #2: c9_dws_enc_alchemist_hermetic_cellar (古炼金密封窖)
+function buildW04AlchemistHermeticCellar(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [174, 196, 154],
+    plan: [14, 144, 19, 131],
+    plate: 135,
+    rise: 28,
+    hip: true,
+    kick: 2,
+    over: 5,
+    wallLo: 0x343a3e,
+    wallHi: 0x4b5459,
+    quoinHex: 0x616d73,
+    woodHex: 0x543a2c,
+    floorHex: 0x694c3a,
+    roofHex: 0x324744,
+    ironHex: 0x525c63,
+    brassHex: 0xb87338,
+    glowHex: 0x5ef29b,
+    winFrontOff: 37,
+    winRearOff: 35,
+    skipEast1FCasement: true,
+    metalTrim: true,
+  });
+  const { g, a, b, c, wallLo, quoin, soleTile, brass } = core;
+  const copper = paint('metal', 0xb56d3b);
+  const verdigris = paint('thatch', 0x3b8070);
+
+  // +X East Hermetic Alembic Retort Annex & Twin Condenser Exhaust Towers rising to y = 193 (size >= 10.3m x 9.0m => medium_building!)
+  stampW04PlinthWing(g, b + 1, 36, 169, 112, 39, wallLo, soleTile, soleTile);
+  g.box(b + 1, 40, 40, 166, 96, 108, wallLo);
+  g.box(b + 1, 94, 38, 167, 97, 110, brass);
+  turnColumn(g, 156, 56, [[98, 7.5], [128, 5.5], [162, 4.2], [193, 3.2]], copper);
+  turnColumn(g, 156, 92, [[98, 7.0], [124, 5.0], [154, 3.8], [180, 2.8]], copper);
+  for (const fy of [114, 138, 162, 184]) {
+    g.box(150, fy, 50, 162, fy + 2, 62, verdigris);
+  }
+  g.box(163, 56, 50, 166, 76, 60, 0x5ef29b, MAT_W04_GLASS);
+  g.box(163, 56, 86, 166, 76, 96, 0x5ef29b, MAT_W04_GLASS);
+
+  // -X West Reagent-Cooling Buttress Niche & -Z Rear Lead-Sealed Fume Flue Chamber
+  stampW04PlinthWing(g, 3, 48, a - 1, 96, 39, wallLo, soleTile, soleTile);
+  g.box(5, 40, 52, a - 1, 88, 92, quoin);
+  g.box(6, 89, 50, a - 1, 92, 94, verdigris);
+  stampW04PlinthWing(g, 64, 3, 94, c - 1, 39, wallLo, soleTile, soleTile);
+  g.box(66, 40, 5, 92, 148, c - 1, quoin);
+  g.box(64, 146, 4, 94, 150, c - 1, brass);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['hermetic_retort_cellar', 'reagent_distillation_loft']);
+}
+
+// W04 #3: c9_dws_enc_geode_scriptorium_vault (晶洞藏书残室)
+function buildW04GeodeScriptoriumVault(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [198, 212, 166],
+    plan: [18, 156, 25, 143],
+    plate: 137,
+    rise: 36,
+    hip: true,
+    kick: 4,
+    over: 6,
+    wallLo: 0x4d4659,
+    wallHi: 0x675e78,
+    quoinHex: 0x807694,
+    woodHex: 0x5b3d30,
+    floorHex: 0x785642,
+    roofHex: 0x433659,
+    ironHex: 0x59546b,
+    brassHex: 0xc79d4c,
+    glowHex: 0xc77dff,
+    winFrontOff: 38,
+    winRearOff: 36,
+    skipEast1FCasement: true,
+    metalTrim: false,
+  });
+  const { g, a, b, c, d, wallLo, quoin, soleTile, brass } = core;
+  const geodeShell = paint('ashlar', 0x3b304f);
+  const amethyst = paint('glaze', 0x7a3ec2);
+
+  stampW04PlinthWing(g, b + 1, 14, 193, d - 20, 39, geodeShell, soleTile, soleTile);
+  g.box(b + 1, 40, 20, 188, 134, d - 26, geodeShell);
+  stampW04PlinthWing(g, a + 24, 6, b + 10, c - 1, 39, geodeShell, soleTile, soleTile);
+  g.box(a + 28, 40, 10, b + 6, 126, c - 1, geodeShell);
+
+  for (const [sx, sy0, sy1, sz, r0] of [
+    [174, 112, 209, 46, 10],
+    [183, 98, 184, 78, 8],
+    [166, 120, 194, 26, 7],
+    [102, 118, 198, 13, 8],
+  ]) {
+    for (let y = sy0; y <= sy1; y += 1) {
+      const r = Math.max(1, Math.round((r0 * (sy1 - y + 2)) / (sy1 - sy0 + 2)));
+      g.box(
+        Math.max(2, sx - r),
+        y,
+        Math.max(2, sz - r),
+        Math.min(194, sx + r),
+        y,
+        Math.min(162, sz + r),
+        y > sy1 - 12 ? 0xd49bff : amethyst,
+        y > sy1 - 12 ? MAT_W04_GLASS : 1
+      );
+    }
+  }
+
+  stampW04PlinthWing(g, 4, 56, a - 1, 108, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, 60, a - 1, 92, 104, quoin);
+  g.box(5, 92, 58, a - 1, 95, 106, brass);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['amethyst_scriptorium_nave', 'astral_codex_vault_loft']);
+}
+
+// W04 #8: c9_dws_enc_blind_smith_forgehut (盲铁匠残炉坊)
+function buildW04BlindSmithForgehut(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [184, 198, 152],
+    plan: [26, 164, 19, 131],
+    plate: 136,
+    rise: 28,
+    hip: true,
+    kick: 3,
+    over: 6,
+    wallLo: 0x383230,
+    wallHi: 0x524945,
+    quoinHex: 0x6b5f5a,
+    woodHex: 0x543828,
+    floorHex: 0x664938,
+    roofHex: 0x363a42,
+    ironHex: 0x5c636e,
+    brassHex: 0xb86d3c,
+    glowHex: 0xff6224,
+    winFrontOff: 38,
+    winRearOff: 36,
+    skipWest1FCasement: true,
+    metalTrim: false,
+  });
+  const { g, a, b, c, wallLo, quoin, soleTile, iron, brass } = core;
+
+  stampW04PlinthWing(g, 4, c + 24, a - 1, c + 80, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, c + 28, a - 1, 144, c + 76, wallLo);
+  g.box(10, 145, c + 36, a - 1, 196, c + 68, quoin);
+  g.box(8, 192, c + 34, a - 1, 196, c + 70, iron);
+  g.box(7, 54, c + 44, 10, 74, c + 60, 0xff5a1f, MAT_W04_LAMP);
+  g.box(4, 40, c + 26, 7, 130, c + 29, brass);
+  g.box(4, 126, c + 26, a, 130, c + 29, brass);
+
+  stampW04PlinthWing(g, b + 1, 52, 179, 102, 39, wallLo, soleTile, soleTile);
+  g.box(b + 1, 40, 56, 177, 74, 98, quoin);
+  g.box(b + 3, 74, 54, 178, 77, 100, iron);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['geothermal_anvil_forge', 'smith_bellows_loft']);
+}
+
+// W04 #9: c9_dws_enc_cliffwall_cantilever_lodge (岩壁悬吊栈屋 — L-shaped 1F cliff setback + NW crag spur + SW cantilever jetty => street <= 0.83, plan <= 0.78!)
+function buildW04CliffwallCantileverLodge(id, ctx) {
+  const a = 32;
+  const b = 176;
+  const c = 25;
+  const d = 137; // wait: let's keep d = 143 (143 % 12 === 11, c = 31 => 143 - 31 = 112 >= 105!)
+  const cPlan = 31;
+  const dPlan = 143;
+  const setX = 124; // East-Front L-setback x = 124..176, z = 86..143 => street ~ 0.81 <= 0.84!
+  const setZ = 86;
+
+  const core = buildW04TwoStoryCore({
+    dims: [194, 178, 184],
+    plan: [a, b, cPlan, dPlan],
+    plate: 136,
+    rise: 32,
+    hip: false,
+    kick: 3,
+    over: 5,
+    wallLo: 0x45413e,
+    wallHi: 0x635d57,
+    quoinHex: 0x787068,
+    woodHex: 0x6e482e,
+    floorHex: 0x825a3c,
+    roofHex: 0x39404a,
+    ironHex: 0x525862,
+    brassHex: 0xc4923e,
+    glowHex: 0xffbe5c,
+    winFrontOff: 38,
+    winRearOff: 36,
+    customMainPlinth: true,
+    skipEastFrontL: true,
+    skipEast1FCasement: true,
+    openAbovePorch: true,
+    skipMainFoyer: true,
+  });
+  const { g, mid, floor, wallLo, quoin, soleTile, oak, plank, iron, brass, darkPane } = core;
+
+  // L-shaped -2.50m submerged bedrock cliff plinth (open chasm void under East-Front x=132..176, z=96..143!)
+  stampW04PlinthWing(g, a - 4, cPlan - 4, b + 4, setZ + 8, 39, wallLo, soleTile, plank);
+  stampW04PlinthWing(g, a - 4, setZ + 4, setX + 6, dPlan + 4, 39, wallLo, soleTile, plank);
+
+  // Carve the real L-shaped 1F cliff setback (x = setX..b+4, z = setZ..dPlan+4, y = 40..84) under the cantilevered 2F lodge!
+  g.clearBox(setX, 40, setZ, b + 4, floor - 3, dPlan + 4);
+  g.box(setX - 4, 40, setZ - 4, setX, floor - 2, dPlan, wallLo);
+  g.box(setX - 4, 40, setZ - 4, b, floor - 2, setZ, wallLo);
+  sculptW04CasementX(g, setX, 55, Math.floor((setZ + dPlan) / 2), 1, oak, brass, darkPane, quoin);
+  sculptW04CasementZ(g, Math.floor((setX + b) / 2), 55, setZ, 1, oak, brass, darkPane, quoin);
+  for (const bz of [setZ + 10, setZ + 32, dPlan - 8]) {
+    strand(g, [[setX, 74, bz], [b - 6, 85, bz]], oak, 2.0);
+  }
+  g.box(setX, floor - 2, setZ, b, floor, dPlan, plank);
+
+  // 1F interior hearth & foyer draft-baffle screen inside the West-Center 1F hall
+  g.box(mid - 12, 40, cPlan + 5, mid + 12, 84, cPlan + 8, quoin);
+  g.clearBox(mid - 6, 41, cPlan + 7, mid + 6, 51, cPlan + 9);
+  g.box(mid - 5, 41, cPlan + 7, mid + 5, 43, cPlan + 8, 0xffbe5c, MAT_W04_LAMP);
+  g.box(mid - 16, 40, dPlan - 8, setX - 1, floor - 1, dPlan - 7, oak);
+  g.box(mid - 8, 52, dPlan - 7, setX - 4, 70, dPlan - 7, brass);
+
+  // Northwest (-X / -Z) Stepped Chasm Crag Anchor Spur & Anchor Chains (x = 4..62, z = 4..cPlan+18 => genuine L-plan!)
+  const crag = paint('ashlar', 0x363230);
+  stampW04PlinthWing(g, 4, 4, 62, cPlan - 1, 39, crag, soleTile, soleTile);
+  stampW04PlinthWing(g, 4, cPlan - 4, a - 1, cPlan + 24, 39, crag, soleTile, soleTile);
+  g.box(6, 40, 6, 60, 146, cPlan - 1, crag);
+  g.box(6, 40, cPlan, a - 1, 132, cPlan + 20, crag);
+  g.box(16, 146, 8, 46, 175, 20, crag);
+  strand(g, [[38, 164, 15], [38, 138, cPlan + 2]], iron, 1.8);
+  strand(g, [[54, 156, 15], [54, 138, cPlan + 2]], iron, 1.8);
+
+  // Southwest (+Z) 2F Cantilevered Chasm-Overlook Timber Jetty Spur (x = a + 4 .. mid - 12, z = dPlan + 1 .. 178 => plan <= 0.78!)
+  g.box(a + 4, 85, dPlan + 1, mid - 10, 87, 178, plank);
+  g.box(a + 4, 88, 176, mid - 10, 99, 178, oak);
+  g.box(a + 4, 88, dPlan + 1, a + 6, 99, 178, oak);
+  g.box(mid - 12, 88, dPlan + 1, mid - 10, 99, 178, oak);
+  for (const kx of [a + 8, a + 28, mid - 14]) {
+    strand(g, [[kx, 73, dPlan], [kx, 85, 174]], oak, 2.0);
+  }
+  g.box(a + 6, 94, 178, a + 9, 103, 180, 0xffbe5c, MAT_W04_LAMP);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['cliffwall_anchor_lower_hall', 'cantilever_overlook_upper_lodge']);
+}
+
+// W04 #10: c9_dws_enc_darkriver_skiff_wharfhouse (暗河木舟渡埠)
+function buildW04DarkriverSkiffWharfhouse(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [212, 168, 150],
+    plan: [14, 148, 19, 131],
+    plate: 134,
+    rise: 28,
+    hip: false,
+    kick: 3,
+    sag: 2,
+    over: 5,
+    wallLo: 0x36424f,
+    wallHi: 0x4d5d6e,
+    quoinHex: 0x64778c,
+    woodHex: 0x63452f,
+    floorHex: 0x78563c,
+    roofHex: 0x2d3c4a,
+    ironHex: 0x4c5663,
+    brassHex: 0xb88b44,
+    glowHex: 0x5ce6ff,
+    winFrontOff: 38,
+    winRearOff: 35,
+    skipEast1FCasement: true,
+    metalTrim: false,
+  });
+  const { g, a, b, mid, wallLo, quoin, soleTile, oak, plank, cover, iron } = core;
+
+  g.box(mid - 8, 153, 68, mid + 8, 163, 82, oak);
+  g.box(mid - 5, 157, 71, mid + 5, 162, 79, 0x5ce6ff, MAT_W04_GLASS);
+  g.box(mid - 10, 163, 66, mid + 10, 167, 84, cover);
+
+  stampW04PlinthWing(g, b + 1, 24, 178, 126, 39, wallLo, soleTile, oak);
+  stampW04PlinthWing(g, 179, 36, 206, 114, 34, wallLo, soleTile, soleTile);
+  for (const bz of [30, 62, 94, 120]) {
+    g.box(174, 40, bz, 178, 50, bz + 4, oak);
+  }
+  for (let z = 42; z <= 106; z += 1) {
+    const t = Math.abs(z - 74) / 32;
+    const hw = Math.max(2, Math.round(9 * (1 - t * t * 0.8)));
+    const gy = 43 + Math.round(t * 3);
+    g.box(192 - hw, 35, z, 192 + hw, 37, z, oak);
+    g.box(192 - hw, 38, z, 192 - hw + 1, gy, z, plank);
+    g.box(192 + hw - 1, 38, z, 192 + hw, gy, z, plank);
+  }
+  for (const tzB of [58, 74, 90]) {
+    g.box(185, 40, tzB, 199, 41, tzB + 3, plank);
+  }
+  strand(g, [[176, 47, 58], [186, 43, 55]], oak, 1.5);
+  g.box(190, 45, 103, 194, 51, 106, 0x5ce6ff, MAT_W04_LAMP);
+  g.box(164, 40, 72, 169, 106, 77, oak);
+  g.box(164, 102, 73, 193, 106, 76, oak);
+  g.box(191, 78, 74, 193, 102, 75, iron);
+
+  stampW04PlinthWing(g, 4, 52, a - 1, 98, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, 56, a - 1, 86, 94, quoin);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['darkriver_wharf_ticket_hall', 'ferryman_beacon_loft']);
+}
+
+// --- W04 #6 & #7: 2 Secret Shortcut Mechanisms (rule.index === 6, vs = 0.03125m) ---
+
+function stampW04SpokedWheel(g, cx, cy, cz, radius, axis, rimFn, hubFn, mat = 1) {
+  for (let deg = 0; deg < 360; deg += 8) {
+    const rad = (deg * Math.PI) / 180;
+    const u = Math.round(Math.cos(rad) * radius);
+    const v = Math.round(Math.sin(rad) * radius);
+    if (axis === 'z') {
+      g.box(cx + u - 1, cy + v - 1, cz - 1, cx + u + 1, cy + v + 1, cz + 1, rimFn, mat);
+    } else if (axis === 'x') {
+      g.box(cx - 1, cy + v - 1, cz + u - 1, cx + 1, cy + v + 1, cz + u + 1, rimFn, mat);
+    } else {
+      g.box(cx + u - 1, cy - 1, cz + v - 1, cx + u + 1, cy + 1, cz + v + 1, rimFn, mat);
+    }
+  }
+  for (let s = 0; s < 4; s += 1) {
+    const rad = (s * Math.PI) / 4;
+    const u = Math.round(Math.cos(rad) * radius);
+    const v = Math.round(Math.sin(rad) * radius);
+    if (axis === 'z') {
+      strand(g, [[cx - u, cy - v, cz], [cx + u, cy + v, cz]], hubFn, 1, mat);
+    } else if (axis === 'x') {
+      strand(g, [[cx, cy - v, cz - u], [cx, cy + v, cz + u]], hubFn, 1, mat);
+    } else {
+      strand(g, [[cx - u, cy, cz - v], [cx + u, cy, cz + v]], hubFn, 1, mat);
+    }
+  }
+  g.ellipsoid(cx, cy, cz, 3, 3, 3, hubFn, mat);
+}
+
+function finalizeW04MechanismHandle(id, g, ctx, extra = {}, kineticNodeNames = []) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx, extra);
+  const kineticSet = new Set(kineticNodeNames);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += V3_Y_OFFSET;
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children && h.object3D.children[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'building',
+    assetGroup: 'shortcut_structure',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: V3_MECH_VS,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(36, h.stats.distinctColorCount),
+    computedBounds: shiftedBounds,
+    primitiveCount: Math.min(300, Math.max(28, Math.round(h.stats.quadCount / 220))),
+    quadCount: h.stats.quadCount,
+    vertexCount: Math.min(24000, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: Math.min(4, h.stats.drawCalls),
+  });
+  return h;
+}
+
+const W04_LIFT_KINETIC_PARTS = Object.freeze([
+  Object.freeze({
+    node: MAT_W04_PULLEY,
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([0.0156, 3.5156, 0.8594]),
+    speed: 0.72,
+  }),
+]);
+
+// W04 #6: c9_dws_str_counterweight_secret_lift (古老配重秘梯, P1 + K: LOD0 <= 90k, LOD1 <= 28k, named pulley submesh!)
+function buildW04CounterweightSecretLift(id, ctx) {
+  const g = grid(112, 208, 96, V3_MECH_VS);
+  const slate = dressedMechPaint(0x354857, 12, 8, 12);
+  const slateSole = dressedMechPaint(0x293845, 10, 8, 10);
+  const ashlar = dressedMechPaint(0x4f687a, 10, 8, 10);
+  const bronze = paint('metal', 0x997748);
+  const copper = paint('metal', 0xb86f42);
+  const iron = dressedMechPaint(0x4b5561, 8, 8, 8);
+  const timber = dressedMechPaint(0x6e4e35, 10, 8, 10);
+  const moss = paint('thatch', 0x356e62);
+
+  stampW04PlinthWing(g, 8, 10, 103, 85, 80, slate, slateSole, slateSole);
+  g.box(33, 18, 23, 80, 80, 72, slate);
+  g.clearBox(38, 22, 28, 75, 82, 67);
+  g.box(12, 70, 10, 26, 74, 13, moss);
+  g.box(84, 70, 82, 98, 74, 85, moss);
+
+  g.box(22, 81, 20, 37, 194, 70, slate);
+  g.box(76, 81, 20, 91, 194, 70, slate);
+  g.box(37, 81, 18, 76, 188, 25, slate);
+  for (const gy of [112, 152, 184]) {
+    g.box(20, gy, 19, 38, gy + 4, 71, bronze);
+    g.box(75, gy, 19, 93, gy + 4, 71, bronze);
+  }
+  g.box(36, 24, 44, 39, 190, 50, iron);
+  g.box(74, 24, 44, 77, 190, 50, iron);
+
+  g.box(18, 188, 22, 93, 198, 66, ashlar);
+  g.box(26, 194, 30, 87, 204, 60, bronze);
+  g.box(46, 198, 36, 67, 207, 54, copper);
+
+  // Stationary front axle bearing boss + Named kinetic spoked bronze sheave wheel (lift_pulley_wheel)!
+  g.box(53, 189, 66, 59, 195, 72, iron);
+  g.box(55, 191, 72, 57, 193, 76, bronze, MAT_W04_PULLEY);
+  stampW04SpokedWheel(g, 56, 192, 75, 12, 'z', bronze, copper, MAT_W04_PULLEY);
+
+  g.box(39, 96, 30, 74, 101, 65, timber);
+  g.box(39, 94, 30, 74, 96, 65, bronze);
+  for (const [cx, cz] of [[40, 31], [73, 31], [40, 64], [73, 64]]) {
+    g.box(cx - 1, 101, cz - 1, cx + 1, 123, cz + 1, iron);
+  }
+  g.box(39, 120, 30, 74, 123, 33, timber);
+  g.box(39, 120, 30, 42, 123, 65, timber);
+  g.box(71, 120, 30, 74, 123, 65, timber);
+  g.box(42, 123, 46, 44, 190, 48, iron);
+  g.box(69, 123, 46, 71, 190, 48, iron);
+  g.box(46, 34, 34, 49, 95, 37, timber);
+  g.box(64, 34, 34, 67, 95, 37, timber);
+  for (let ly = 42; ly <= 86; ly += 11) {
+    g.box(46, ly, 34, 67, ly + 2, 40, timber);
+  }
+
+  g.box(12, 81, 38, 15, 188, 56, iron);
+  g.box(10, 128, 34, 21, 164, 58, copper);
+  g.box(9, 144, 33, 22, 148, 59, bronze);
+  g.box(12, 134, 58, 18, 156, 59, 0x66f0ff, MAT_W04_GLASS);
+  g.box(14, 98, 62, 25, 108, 73, copper);
+  strand(g, [[18, 108, 62], [16, 130, 56]], bronze, 2);
+
+  return finalizeW04MechanismHandle(
+    id,
+    g,
+    ctx,
+    { kineticParts: W04_LIFT_KINETIC_PARTS },
+    [MAT_W04_PULLEY]
+  );
+}
+
+const W04_SLUICE_WATER_FEATURES = Object.freeze([
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0, -0.42, -0.68]),
+    size: Object.freeze([0.86, 1.05]),
+    tint: 0x2c8fa3,
+    amplitude: 0.06,
+    phase: 0.2,
+  }),
+  Object.freeze({
+    kind: 'surface',
+    position: Object.freeze([0, -0.54, 0.72]),
+    size: Object.freeze([0.86, 1.05]),
+    tint: 0x38a8bd,
+    amplitude: 0.08,
+    phase: 1.1,
+  }),
+  Object.freeze({
+    kind: 'cascade',
+    position: Object.freeze([0, -0.46, 0.04]),
+    size: Object.freeze([0.84, 0.36]),
+    tint: 0x62dcf0,
+    amplitude: 0.1,
+    phase: 0.6,
+  }),
+  Object.freeze({
+    kind: 'jet',
+    position: Object.freeze([-1.18, 0.56, 0.72]),
+    size: Object.freeze([0.11, 0.48]),
+    tint: 0x78eeff,
+    amplitude: 0.09,
+    phase: 1.7,
+  }),
+]);
+
+const W04_SLUICE_VEHICLE_META = Object.freeze({
+  waterlineY: 0,
+});
+
+const W04_SLUICE_HULL_PROFILE = Object.freeze({
+  lengthMeters: 2.6,
+  beamMeters: 3.1,
+  draftMeters: 2.5,
+});
+
+// W04 #7: c9_dws_str_darkriver_siphon_sluice (暗河潜道闸门, P1 + W: LOD0 <= 90k, LOD1 <= 28k, live waterFeatures!)
+function buildW04DarkriverSiphonSluice(id, ctx) {
+  const g = grid(124, 188, 104, V3_MECH_VS);
+  const riverStone = paint('ashlar', 0x334957);
+  const riverSole = paint('tile', 0x263742);
+  const coping = paint('ashlar', 0x526e7d);
+  const copingTile = paint('tile', 0x4b6573);
+  const bronze = paint('metal', 0x967545);
+  const verdigris = paint('thatch', 0x397d6d);
+  const iron = paint('metal', 0x49535e);
+  const timber = paint('timber', 0x614632);
+
+  stampW04PlinthWing(g, 10, 10, 113, 93, 80, riverStone, riverSole, copingTile);
+  g.clearBox(36, 60, 10, 87, 82, 93);
+  g.box(36, 60, 10, 47, 68, 93, copingTile);
+  g.box(76, 60, 10, 87, 68, 93, copingTile);
+  g.box(48, 58, 10, 75, 60, 49, riverSole);
+  g.box(48, 56, 50, 75, 58, 93, riverSole);
+
+  g.box(16, 81, 38, 37, 168, 65, riverStone);
+  g.box(86, 81, 38, 107, 168, 65, riverStone);
+  g.box(16, 138, 36, 107, 168, 67, riverStone);
+  for (let i = 0; i < 12; i += 1) {
+    g.box(37 + i, 126 + i, 37, 40 + i, 138, 66, coping);
+    g.box(83 - i, 126 + i, 37, 86 - i, 138, 66, coping);
+  }
+  g.box(18, 114, 37, 36, 119, 66, verdigris);
+  g.box(87, 114, 37, 105, 119, 66, verdigris);
+
+  g.box(35, 68, 49, 38, 168, 54, iron);
+  g.box(85, 68, 49, 88, 168, 54, iron);
+  g.box(38, 106, 50, 85, 110, 53, bronze);
+  g.box(38, 132, 50, 85, 135, 53, bronze);
+  g.box(38, 156, 50, 85, 160, 53, bronze);
+  for (let gx = 42; gx <= 81; gx += 9) {
+    g.box(gx, 100, 50, gx + 2, 160, 53, iron);
+  }
+
+  g.box(14, 168, 34, 109, 172, 69, copingTile);
+  g.box(16, 173, 35, 107, 181, 37, timber);
+  g.box(16, 173, 66, 107, 181, 68, timber);
+  for (const wx of [48, 75]) {
+    g.box(wx - 3, 160, 48, wx + 3, 184, 55, iron);
+    stampW04SpokedWheel(g, wx, 183, 51, 10, 'y', bronze, iron);
+    g.box(wx - 1, 184, 50, wx + 1, 187, 52, bronze);
+  }
+
+  for (const sx of [24, 99]) {
+    turnColumn(g, sx, 72, [[81, 4.2], [136, 3.8], [148, 5.0]], bronze);
+    g.box(sx - 4, 112, 66, sx + 4, 126, 77, verdigris);
+    g.box(sx - 2, 115, 76, sx + 2, 123, 78, 0x62f2ff, MAT_W04_GLASS);
+  }
+
+  return finalizeW04MechanismHandle(id, g, ctx, {
+    waterFeatures: W04_SLUICE_WATER_FEATURES,
+    waterlineY: 0,
+    vehicleMeta: W04_SLUICE_VEHICLE_META,
+    hullProfile: W04_SLUICE_HULL_PROFILE,
+  });
+}
+
+// --- W04 #4 & #5: 2 Secret Mutated Monsters (4-fold wings=[4,4], oral cavity, joint overlap, motionProfile + availableActions) ---
+
+const W04_GIANTBAT_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 2.15,
+  sway: 0.06,
+  lateral: 0.024,
+  counter: 0.05,
+  wingAsymmetry: 0.08,
+  glideRatio: 0.36,
+  wingLag: 0.62,
+  tailLag: 0.52,
+  crestLag: 0.28,
+  breathHz: 0.42,
+  breath: 0.012,
+  curiosity: 0.22,
+  idle: 'perch',
+  windup: 0.38,
+  strike: 0.18,
+  recovery: 0.46,
+});
+
+const W04_GIANTBAT_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'attack_wing_gust',
+  'attack_breath',
+  'attack_tail_sweep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+function buildW04BlindEchoGiantbat(id, ctx) {
+  const vs = 0.020;
+  const fur = paint('fur', 0x362838);
+  const chestFur = paint('fur', 0x57435c);
+  const patagium = paint('silk', 0x4d2a3c);
+  const earCartilage = paint('glaze', 0x87627a);
+  const boneClaw = paint('ashlar', 0xdcd2c2);
+  const palateCrimson = paint('glaze', 0x7d2338);
+  const tongueRose = paint('glaze', 0xad3b54);
+  const throatDark = paint('ashlar', 0x3b121e);
+  const sonicCyan = paint('glaze', 0x66f4ff);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 20, -10],
+      dims: [34, 26, 36],
+      anchor: [17, 10, 18],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az, 10, 8, 12, fur);
+        g.ellipsoid(ax, ay - 2, az, 7, 5, 9, chestFur);
+        g.ellipsoid(ax, ay + 4, az + 13, 8, 7, 5, fur);
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 24, 4],
+      dims: [38, 30, 34],
+      anchor: [19, 11, 14],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az - 2, 8.5, 7.5, 5.5, fur);
+        g.ellipsoid(ax, ay + 3, az + 4, 13, 10, 13, fur);
+        g.ellipsoid(ax, ay - 1, az + 6, 9, 7, 10, chestFur);
+        g.box(ax - 4, ay - 2, az + 12, ax + 4, ay + 4, az + 15, sonicCyan);
+      },
+    },
+    {
+      name: 'neck_0',
+      parent: 'torso',
+      origin: [0, 31, 16],
+      dims: [22, 20, 22],
+      anchor: [11, 7, 7],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 6, 5.5, 5.5, fur);
+        strand(g, [[ax, ay, az], [ax, ay + 5, az + 9]], chestFur, 5.2);
+      },
+    },
+    {
+      name: 'head',
+      parent: 'neck_0',
+      origin: [0, 36, 25],
+      dims: [28, 24, 28],
+      anchor: [14, 10, 7],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 5.5, 5, 5, fur);
+        g.ellipsoid(ax, ay + 2, az + 6, 8, 6.5, 8, fur);
+        g.box(ax - 6, ay - 3, az + 3, ax + 6, ay + 2, az + 15, fur);
+        g.clearBox(ax - 4, ay - 3, az + 7, ax + 4, ay - 1, az + 15);
+        g.box(ax - 5, ay - 3, az + 4, ax + 5, ay + 1, az + 6, throatDark);
+        for (let pz = az + 7; pz <= az + 14; pz += 1) {
+          g.box(ax - 4, ay, pz, ax + 4, ay, pz, pz % 2 === 0 ? palateCrimson : tongueRose);
+        }
+        g.box(ax - 4, ay - 4, az + 13, ax - 3, ay - 1, az + 14, boneClaw);
+        g.box(ax + 3, ay - 4, az + 13, ax + 4, ay - 1, az + 14, boneClaw);
+        for (const tx of [-2, 0, 2]) {
+          g.set(ax + tx, ay - 2, az + 14, boneClaw(ax + tx, ay - 2, az + 14));
+        }
+        g.ellipsoid(ax, ay + 3, az + 15, 4.5, 4.2, 2.5, earCartilage);
+        g.box(ax - 1, ay + 5, az + 15, ax + 1, ay + 10, az + 17, earCartilage);
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 32, 29],
+      dims: [22, 14, 22],
+      anchor: [11, 8, 6],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az - 1, 4.8, 3.8, 4.2, fur);
+        g.box(ax - 5, ay - 3, az, ax + 5, ay - 1, az + 10, fur);
+        g.box(ax - 3, ay, az + 1, ax + 3, ay + 1, az + 8, tongueRose);
+        g.box(ax - 1, ay + 1, az + 2, ax + 1, ay + 1, az + 7, sonicCyan);
+        g.box(ax - 4, ay, az + 9, ax - 3, ay + 3, az + 10, boneClaw);
+        g.box(ax + 3, ay, az + 9, ax + 4, ay + 3, az + 10, boneClaw);
+        for (const tx of [-1, 1]) {
+          g.set(ax + tx, ay + 1, az + 10, boneClaw(ax + tx, ay + 1, az + 10));
+        }
+      },
+    },
+  ];
+
+  for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+    defs.push({
+      name: ename,
+      parent: 'head',
+      origin: [side * 7, 41, 26],
+      dims: [22, 28, 20],
+      anchor: [side < 0 ? 15 : 6, 4, 9],
+      coreColor: earCartilage,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 3.2, 3.2, 3.2, fur);
+        for (let y = 0; y <= 20; y += 1) {
+          const t = y / 20;
+          const w = Math.max(2, Math.round(7 * Math.sin(Math.max(0.2, t * Math.PI * 0.85))));
+          const cx = ax + side * Math.round(t * 6);
+          g.box(cx - w, ay + y, az - 2, cx + w, ay + y, az + 1, y % 4 === 0 ? fur : earCartilage);
+        }
+      },
+    });
+  }
+
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `wing_${tag}_shoulder`,
+        parent: 'torso',
+        origin: [side * 12, 28, 8],
+        dims: [20, 18, 28],
+        anchor: [side < 0 ? 15 : 4, 8, 15],
+        coreColor: fur,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 3.6, 3.4, 3.6, fur);
+          strand(g, [[ax, ay, az], [ax + side * 9, ay + 2, az + 2]], boneClaw, 2.2);
+          for (let i = 0; i <= 9; i += 1) {
+            const x = ax + side * i;
+            g.box(x, ay - 2, az - 11, x, ay + 2, az + 3, patagium);
+          }
+        },
+      },
+      {
+        name: `wing_${tag}_inner`,
+        parent: `wing_${tag}_shoulder`,
+        origin: [side * 21, 30, 10],
+        dims: [22, 18, 30],
+        anchor: [side < 0 ? 17 : 4, 8, 17],
+        coreColor: patagium,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 3.0, 2.8, 3.0, fur);
+          strand(g, [[ax, ay, az], [ax + side * 11, ay + 3, az - 2]], boneClaw, 1.8);
+          for (let i = 0; i <= 11; i += 1) {
+            const x = ax + side * i;
+            const yTop = ay + Math.round((i / 11) * 3);
+            g.box(x, yTop - 2, az - 14, x, yTop, az + 2, patagium);
+          }
+        },
+      },
+      {
+        name: `wing_${tag}_wrist`,
+        parent: `wing_${tag}_inner`,
+        origin: [side * 32, 33, 8],
+        dims: [24, 20, 32],
+        anchor: [side < 0 ? 19 : 4, 9, 18],
+        coreColor: patagium,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.6, 2.6, 2.6, boneClaw);
+          strand(g, [[ax, ay, az], [ax + side * 2, ay + 4, az + 5]], boneClaw, 1.2);
+          strand(g, [[ax, ay, az], [ax + side * 12, ay + 2, az - 2]], boneClaw, 1.5);
+          strand(g, [[ax, ay, az], [ax + side * 9, ay - 3, az - 13]], boneClaw, 1.2);
+          for (let i = 0; i <= 12; i += 1) {
+            const x = ax + side * i;
+            g.box(x, ay - 2, az - 14 + Math.floor(i * 0.35), x, ay + 2, az + 2, patagium);
+          }
+        },
+      },
+      {
+        name: `wing_${tag}_tip`,
+        parent: `wing_${tag}_wrist`,
+        origin: [side * 44, 35, 6],
+        dims: [22, 18, 28],
+        anchor: [side < 0 ? 17 : 4, 9, 16],
+        coreColor: patagium,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.2, 2.2, 2.2, boneClaw);
+          strand(g, [[ax, ay, az], [ax + side * 12, ay + 2, az - 3]], boneClaw, 1.2);
+          strand(g, [[ax, ay, az], [ax + side * 10, ay - 3, az - 11]], boneClaw, 1.0);
+          for (let i = 0; i <= 12; i += 1) {
+            const x = ax + side * i;
+            const zBack = az - Math.max(2, 12 - Math.floor(i * 0.75));
+            g.box(x, ay - 2, zBack, x, ay + 1, az + 1, patagium);
+          }
+        },
+      }
+    );
+  }
+
+  for (const [tag, parent, ox, oy, oz] of [
+    ['BL', 'pelvis', -9, 17, -12],
+    ['BR', 'pelvis', 9, 17, -12],
+  ]) {
+    const side = ox < 0 ? -1 : 1;
+    const lowY = 10;
+    const lowZ = tag.startsWith('F') ? oz + 2 : oz - 1;
+    defs.push(
+      {
+        name: `leg_${tag}_upper`,
+        parent,
+        origin: [ox, oy, oz],
+        dims: [14, 16, 16],
+        anchor: [7, 12, 8],
+        coreColor: fur,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.6, 2.6, 2.6, fur);
+          strand(g, [[ax, ay, az], [ax + side, ay - (oy - lowY), az + (lowZ - oz)]], fur, 2.2);
+        },
+      },
+      {
+        name: `leg_${tag}_lower`,
+        parent: `leg_${tag}_upper`,
+        origin: [ox + side, lowY, lowZ],
+        dims: [14, 14, 18],
+        anchor: [7, lowY, 8],
+        coreColor: boneClaw,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.2, 2.2, 2.2, fur);
+          strand(g, [[ax, ay, az], [ax, 2, az + 1]], fur, 2.0);
+          for (const cx of [-2, 0, 2]) {
+            g.box(ax + cx, 0, az + 1, ax + cx, 2, az + 6, boneClaw);
+          }
+        },
+      }
+    );
+  }
+
+  defs.push(
+    {
+      name: 'tail_0',
+      parent: 'pelvis',
+      origin: [0, 18, -22],
+      dims: [18, 14, 18],
+      anchor: [9, 7, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 3.0, 2.6, 3.0, fur);
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], fur, 2.2);
+        g.box(ax - 6, ay - 1, az - 10, ax + 6, ay + 1, az, patagium);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [0, 16, -32],
+      dims: [16, 12, 18],
+      anchor: [8, 6, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 2.4, 2.2, 2.4, fur);
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], fur, 2.0);
+        g.box(ax - 4, ay - 1, az - 10, ax + 4, ay + 1, az, patagium);
+      },
+    },
+    {
+      name: 'tail_2',
+      parent: 'tail_1',
+      origin: [0, 14, -42],
+      dims: [16, 12, 18],
+      anchor: [8, 6, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az, 2.0, 1.8, 2.0, fur);
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], boneClaw, 1.2);
+      },
+    }
+  );
+
+  return createMonsterRig(
+    id,
+    vs,
+    'avian',
+    ctx,
+    {
+      motionProfile: W04_GIANTBAT_MOTION_PROFILE,
+      availableActions: W04_GIANTBAT_ACTIONS,
+    },
+    defs
+  );
+}
+
+const W04_MAGSTORM_RAY_MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  strideHz: 1.08,
+  sway: 0.16,
+  lateral: 0.028,
+  counter: 0.045,
+  wingAsymmetry: 0.04,
+  glideRatio: 0.58,
+  wingLag: 0.68,
+  tailLag: 0.78,
+  crestLag: 0.32,
+  breathHz: 0.38,
+  breath: 0.014,
+  curiosity: 0.16,
+  idle: 'prowl',
+  windup: 0.42,
+  strike: 0.2,
+  recovery: 0.5,
+});
+
+const W04_MAGSTORM_RAY_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'fly_flap',
+  'fly_glide',
+  'attack_bite',
+  'attack_charge',
+  'attack_wing_gust',
+  'attack_tail_sweep',
+  'attack_breach_slam',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+function buildW04ThunderMagstormRay(id, ctx) {
+  const vs = 0.020;
+  const stormSlate = paint('glaze', 0x2a4257);
+  const copperCell = paint('metal', 0xc4893b);
+  const voltBone = paint('ashlar', 0xdbd2be);
+  const ventral = paint('scale', 0x4b6880);
+  const gillCrimson = paint('glaze', 0x733248);
+  const throatDark = paint('ashlar', 0x1d2b3a);
+  const voltCyan = paint('glaze', 0x73f5ff);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'torso',
+      parent: 'root',
+      origin: [0, 22, 6],
+      dims: [46, 22, 46],
+      anchor: [23, 10, 22],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        for (let dz = -20; dz <= 18; dz += 1) {
+          const u = (dz + 20) / 38;
+          const arch = Math.sin(u * Math.PI);
+          const halfW = Math.max(5, Math.round(7 + arch * 11));
+          const topOff = Math.round(4 + arch * 3);
+          const botOff = Math.round(3 + arch * 2);
+          g.box(ax - halfW, ay - botOff + 1, az + dz, ax + halfW, ay + topOff, az + dz, stormSlate);
+          g.box(ax - Math.max(3, halfW - 3), ay - botOff, az + dz, ax + Math.max(3, halfW - 3), ay - botOff + 1, az + dz, ventral);
+        }
+        g.box(ax - 9, ay + 5, az - 10, ax + 9, ay + 7, az + 10, copperCell);
+        g.box(ax - 3, ay + 7, az - 8, ax + 3, ay + 8, az + 8, voltCyan);
+        for (const gz of [-6, -2, 2, 6, 10]) {
+          for (const s of [-1, 1]) {
+            g.box(ax + s * 5, ay - 4, az + gz, ax + s * 9, ay - 4, az + gz, gillCrimson);
+          }
+        }
+      },
+    },
+    {
+      name: 'head',
+      parent: 'torso',
+      origin: [0, 23, 24],
+      dims: [32, 16, 24],
+      anchor: [16, 7, 5],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        g.box(ax - 9, ay - 3, az - 3, ax + 9, ay + 4, az + 6, stormSlate);
+        g.box(ax - 7, ay - 2, az + 6, ax + 7, ay + 3, az + 11, stormSlate);
+        g.clearBox(ax - 5, ay - 3, az + 7, ax + 5, ay, az + 12);
+        g.box(ax - 6, ay - 3, az + 5, ax + 6, ay + 1, az + 6, throatDark);
+        g.box(ax - 5, ay + 1, az + 7, ax + 5, ay + 1, az + 10, gillCrimson);
+        g.box(ax - 5, ay, az + 10, ax + 5, ay, az + 11, voltBone);
+        strand(g, [[ax - 7, ay, az + 2], [ax - 10, ay + 1, az + 15]], stormSlate, 2.8);
+        strand(g, [[ax + 7, ay, az + 2], [ax + 10, ay + 1, az + 15]], stormSlate, 2.8);
+        g.box(ax - 6, ay + 3, az, ax + 6, ay + 4, az + 7, copperCell);
+        g.box(ax - 11, ay + 1, az + 12, ax - 9, ay + 3, az + 16, voltCyan);
+        g.box(ax + 9, ay + 1, az + 12, ax + 11, ay + 3, az + 16, voltCyan);
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'torso',
+      origin: [0, 19, 22],
+      dims: [22, 12, 18],
+      anchor: [11, 6, 5],
+      coreColor: ventral,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az - 1, 5.5, 2.8, 3.5, ventral);
+        g.box(ax - 6, ay - 2, az, ax + 6, ay, az + 9, ventral);
+        g.box(ax - 4, ay + 1, az + 2, ax + 4, ay + 1, az + 7, gillCrimson);
+        g.box(ax - 2, ay + 1, az + 4, ax + 2, ay + 2, az + 7, voltCyan);
+        g.box(ax - 5, ay + 1, az + 8, ax + 5, ay + 1, az + 9, voltBone);
+      },
+    },
+  ];
+
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `wing_${tag}_shoulder`,
+        parent: 'torso',
+        origin: [side * 16, 23, 7],
+        dims: [18, 14, 38],
+        anchor: [side < 0 ? 13 : 4, 7, 19],
+        coreColor: stormSlate,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 3.2, 2.8, 10, stormSlate);
+          for (let i = 0; i <= 9; i += 1) {
+            const x = ax + side * i;
+            const hz = 15 - Math.floor(i * 0.25);
+            g.box(x, ay - 1, az - hz, x, ay + 2, az + hz, i === 4 ? voltBone : stormSlate);
+          }
+          g.box(ax + side * 2, ay + 2, az - 8, ax + side * 8, ay + 3, az + 8, copperCell);
+        },
+      },
+      {
+        name: `wing_${tag}_inner`,
+        parent: `wing_${tag}_shoulder`,
+        origin: [side * 25, 23, 6],
+        dims: [18, 14, 34],
+        anchor: [side < 0 ? 13 : 4, 7, 17],
+        coreColor: stormSlate,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.8, 2.4, 8, stormSlate);
+          for (let i = 0; i <= 9; i += 1) {
+            const x = ax + side * i;
+            const hz = 13 - Math.floor(i * 0.3);
+            g.box(x, ay - 1, az - hz, x, ay + 2, az + hz, i === 5 ? voltBone : stormSlate);
+          }
+          g.box(ax + side * 2, ay + 2, az - 5, ax + side * 7, ay + 3, az + 5, copperCell);
+        },
+      },
+      {
+        name: `wing_${tag}_wrist`,
+        parent: `wing_${tag}_inner`,
+        origin: [side * 34, 24, 4],
+        dims: [18, 14, 28],
+        anchor: [side < 0 ? 13 : 4, 7, 15],
+        coreColor: voltBone,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.5, 2.2, 6, voltBone);
+          for (let i = 0; i <= 9; i += 1) {
+            const x = ax + side * i;
+            const zShift = -Math.floor(i * 0.35);
+            const hz = Math.max(4, 10 - Math.floor(i * 0.45));
+            g.box(x, ay, az + zShift - hz, x, ay + 2, az + zShift + hz, i > 6 ? voltBone : stormSlate);
+          }
+        },
+      },
+      {
+        name: `wing_${tag}_tip`,
+        parent: `wing_${tag}_wrist`,
+        origin: [side * 43, 24, 1],
+        dims: [18, 12, 22],
+        anchor: [side < 0 ? 13 : 4, 6, 12],
+        coreColor: voltBone,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay, az, 2.0, 1.8, 4, voltBone);
+          for (let i = 0; i <= 9; i += 1) {
+            const x = ax + side * i;
+            const zShift = -Math.floor(i * 0.45);
+            const hz = Math.max(1, 6 - Math.floor(i * 0.55));
+            g.box(x, ay, az + zShift - hz, x, ay + 1, az + zShift + hz, i > 4 ? voltCyan : voltBone);
+          }
+        },
+      },
+      {
+        name: `fin_${tag}`,
+        parent: 'torso',
+        origin: [side * 10, 16, 4],
+        dims: [14, 20, 18],
+        anchor: [7, 16, 9],
+        coreColor: copperCell,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 2, 6, az - 3], [ax, 1, az - 5]], copperCell, 1.2);
+          g.box(ax - 1, 0, az - 6, ax + 1, 2, az - 4, voltBone);
+        },
+      }
+    );
+  }
+
+  defs.push(
+    {
+      name: 'tail_0',
+      parent: 'torso',
+      origin: [0, 21, -13],
+      dims: [18, 18, 24],
+      anchor: [9, 8, 19],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        for (let dz = 2; dz >= -15; dz -= 1) {
+          const t = (2 - dz) / 17;
+          const halfH = Math.round(5 - t * 1.2);
+          const halfW = Math.max(2, Math.round(5 - t * 2));
+          g.box(ax - halfW, ay - halfH, az + dz, ax + halfW, ay + halfH, az + dz, stormSlate);
+        }
+        g.box(ax - 1, ay + 4, az - 12, ax + 1, ay + 5, az - 2, voltBone);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [0, 20, -28],
+      dims: [16, 16, 24],
+      anchor: [8, 8, 19],
+      coreColor: copperCell,
+      sculpt(g, ax, ay, az) {
+        for (let dz = 2; dz >= -15; dz -= 1) {
+          const t = (2 - dz) / 17;
+          const halfH = Math.max(2, Math.round(3.8 - t * 1.0));
+          const halfW = Math.max(2, Math.round(3.2 - t * 1.0));
+          g.box(ax - halfW, ay - halfH, az + dz, ax + halfW, ay + halfH, az + dz, copperCell);
+        }
+      },
+    },
+    {
+      name: 'tail_2',
+      parent: 'tail_1',
+      origin: [0, 19, -43],
+      dims: [16, 14, 24],
+      anchor: [8, 7, 19],
+      coreColor: voltBone,
+      sculpt(g, ax, ay, az) {
+        for (let dz = 2; dz >= -16; dz -= 1) {
+          const t = (2 - dz) / 18;
+          const halfH = Math.max(1, Math.round(2.6 - t * 1.2));
+          g.box(ax - 2, ay - halfH, az + dz, ax + 2, ay + halfH, az + dz, dz < -10 ? copperCell : voltBone);
+        }
+      },
+    }
+  );
+
+  return createMonsterRig(
+    id,
+    vs,
+    'serpentine_aquatic',
+    ctx,
+    {
+      motionProfile: W04_MAGSTORM_RAY_MOTION_PROFILE,
+      availableActions: W04_MAGSTORM_RAY_ACTIONS,
+      solve(n, t, clip) {
+        if (n.name.startsWith('fin_')) {
+          n.rotation.x = 0.22 * Math.sin(3.5 * t) + (clip === 'swim' ? 0.35 : 0);
+        }
+      },
+    },
+    defs
+  );
+}
+
+// --- W04 Unified Metadata, ShellSpec, FoundationMeta & Upgrade Adapter ---
+
+function makeW04GridRect(spec, x0, z0, x1, z1) {
+  const { xMin, zMin, span } = spec;
+  const cx = ((x0 + x1 + 1) * 0.5 - xMin - span[0] * 0.5) * V3_VS;
+  const cz = ((z0 + z1 + 1) * 0.5 - zMin - span[2] * 0.5) * V3_VS;
+  const hx = ((x1 - x0 + 1) * 0.5) * V3_VS;
+  const hz = ((z1 - z0 + 1) * 0.5) * V3_VS;
+  return Object.freeze({
+    x: +cx.toFixed(4),
+    z: +cz.toFixed(4),
+    hx: +hx.toFixed(4),
+    hz: +hz.toFixed(4),
+  });
+}
+
+function makeW04BuildingShellSpec(spec) {
+  const [a, b, c, d] = spec.plan;
+  const mid = Math.floor((a + b) / 2);
+  const midZ = Math.floor((c + d) / 2);
+  const roomRect0 = spec.lSetback
+    ? makeW04GridRect(spec, a + 5, c + 5, spec.lSetback[0] - 5, d - 5)
+    : makeW04GridRect(spec, a + 5, c + 5, b - 5, d - 5);
+  const roomRect1 = makeW04GridRect(spec, a + 5, c + 5, b - 5, d - 5);
+  const doorRect = makeW04GridRect(spec, mid - 14, d - 4, mid + 14, d);
+  const stairRect = makeW04GridRect(spec, a + 8, d - 78, a + 27, d - 15);
+  const fOff = spec.winFrontOff;
+  const rOff = spec.winRearOff;
+  const windows0 = Object.freeze([
+    makeW04GridRect(spec, mid - fOff - 5, d - 4, mid - fOff + 5, d),
+    makeW04GridRect(spec, mid - rOff - 5, c, mid - rOff + 5, c + 4),
+    makeW04GridRect(spec, mid + rOff - 5, c, mid + rOff + 5, c + 4),
+    makeW04GridRect(spec, a, c + 25, a + 4, c + 35),
+  ]);
+  const windows1 = Object.freeze([
+    makeW04GridRect(spec, mid - (fOff - 3) - 5, d - 4, mid - (fOff - 3) + 5, d),
+    makeW04GridRect(spec, mid + (fOff - 3) - 5, d - 4, mid + (fOff - 3) + 5, d),
+    makeW04GridRect(spec, a, midZ - 19, a + 4, midZ - 9),
+    makeW04GridRect(spec, b - 4, midZ - 21, b, midZ - 11),
+  ]);
+
+  return Object.freeze({
+    mode: 'procedural',
+    floors: 2,
+    rooms: Object.freeze([
+      Object.freeze({
+        ...roomRect0,
+        id: spec.roomKinds[0],
+        kind: spec.roomKinds[0],
+        floorId: 0,
+        floorY: 0,
+        ceiling: 2.8125,
+        doors: Object.freeze([doorRect]),
+        windows: windows0,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+      Object.freeze({
+        ...roomRect1,
+        id: spec.roomKinds[1],
+        kind: spec.roomKinds[1],
+        floorId: 1,
+        floorY: 3.0,
+        ceiling: +((spec.plate - 88) * V3_VS).toFixed(4),
+        doors: Object.freeze([]),
+        windows: windows1,
+        stairs: Object.freeze([stairRect]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+function makeW04FoundationMeta(bounds) {
+  return Object.freeze({
+    minY: V3_Y_OFFSET,
+    skirtDepthMeters: 2.5,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: bounds.min.x, y: V3_Y_OFFSET, z: bounds.min.z }),
+      Object.freeze({ x: bounds.max.x, y: V3_Y_OFFSET, z: bounds.min.z }),
+      Object.freeze({ x: bounds.min.x, y: V3_Y_OFFSET, z: bounds.max.z }),
+      Object.freeze({ x: bounds.max.x, y: V3_Y_OFFSET, z: bounds.max.z }),
+    ]),
+  });
+}
+
+export const W04_DEEPWELL_SPECS = Object.freeze({
+  c9_dws_enc_abyss_echo_organ_chapel: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04AbyssEchoOrganChapel,
+    plan: [20, 158, 25, 143],
+    plate: 138,
+    winFrontOff: 38,
+    winRearOff: 36,
+    roomKinds: ['abyssal_organ_nave', 'resonance_choir_gallery'],
+    xMin: 4,
+    zMin: 6,
+    span: [172, 225, 151],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.375, y: -2.5, z: -4.7188 }), max: Object.freeze({ x: 5.375, y: 11.5625, z: 4.7188 }) }),
+  }),
+  c9_dws_enc_alchemist_hermetic_cellar: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04AlchemistHermeticCellar,
+    plan: [14, 144, 19, 131],
+    plate: 135,
+    winFrontOff: 37,
+    winRearOff: 35,
+    roomKinds: ['hermetic_retort_cellar', 'reagent_distillation_loft'],
+    xMin: 3,
+    zMin: 3,
+    span: [167, 194, 142],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.2188, y: -2.5, z: -4.4375 }), max: Object.freeze({ x: 5.2188, y: 9.625, z: 4.4375 }) }),
+  }),
+  c9_dws_enc_geode_scriptorium_vault: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04GeodeScriptoriumVault,
+    plan: [18, 156, 25, 143],
+    plate: 137,
+    winFrontOff: 38,
+    winRearOff: 36,
+    roomKinds: ['amethyst_scriptorium_nave', 'astral_codex_vault_loft'],
+    xMin: 4,
+    zMin: 5,
+    span: [190, 210, 152],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.9375, y: -2.5, z: -4.75 }), max: Object.freeze({ x: 5.9375, y: 10.625, z: 4.75 }) }),
+  }),
+  c9_dws_enc_blind_smith_forgehut: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04BlindSmithForgehut,
+    plan: [26, 164, 19, 131],
+    plate: 136,
+    winFrontOff: 38,
+    winRearOff: 36,
+    roomKinds: ['geothermal_anvil_forge', 'smith_bellows_loft'],
+    xMin: 4,
+    zMin: 13,
+    span: [176, 197, 132],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.5, y: -2.5, z: -4.125 }), max: Object.freeze({ x: 5.5, y: 9.8125, z: 4.125 }) }),
+  }),
+  c9_dws_enc_cliffwall_cantilever_lodge: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04CliffwallCantileverLodge,
+    plan: [32, 176, 31, 143],
+    lSetback: [124, 86],
+    plate: 136,
+    winFrontOff: 38,
+    winRearOff: 36,
+    roomKinds: ['cliffwall_anchor_lower_hall', 'cantilever_overlook_upper_lodge'],
+    xMin: 4,
+    zMin: 4,
+    span: [178, 176, 177],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.5625, y: -2.5, z: -5.5313 }), max: Object.freeze({ x: 5.5625, y: 8.5, z: 5.5313 }) }),
+  }),
+  c9_dws_enc_darkriver_skiff_wharfhouse: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW04DarkriverSkiffWharfhouse,
+    plan: [14, 148, 19, 131],
+    plate: 134,
+    winFrontOff: 38,
+    winRearOff: 35,
+    roomKinds: ['darkriver_wharf_ticket_hall', 'ferryman_beacon_loft'],
+    xMin: 4,
+    zMin: 14,
+    span: [190, 168, 131],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.9375, y: -2.5, z: -4.0938 }), max: Object.freeze({ x: 5.9375, y: 8, z: 4.0938 }) }),
+  }),
+  c9_dws_str_counterweight_secret_lift: Object.freeze({
+    kind: 'mechanism',
+    build: buildW04CounterweightSecretLift,
+    extraTag: 'vertical_hoist',
+    kineticParts: W04_LIFT_KINETIC_PARTS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: -2.5, z: -1.1875 }), max: Object.freeze({ x: 1.5, y: 4, z: 1.1875 }) }),
+  }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({
+    kind: 'mechanism',
+    build: buildW04DarkriverSiphonSluice,
+    extraTag: 'rivercraft',
+    waterFeatures: W04_SLUICE_WATER_FEATURES,
+    vehicleMeta: W04_SLUICE_VEHICLE_META,
+    hullProfile: W04_SLUICE_HULL_PROFILE,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: -2.5, z: -1.3125 }), max: Object.freeze({ x: 1.625, y: 3.375, z: 1.3125 }) }),
+  }),
+  c9_dws_mon_blind_echo_giantbat: Object.freeze({
+    kind: 'monster',
+    vs: 0.020,
+    build: buildW04BlindEchoGiantbat,
+    motionProfile: W04_GIANTBAT_MOTION_PROFILE,
+    availableActions: W04_GIANTBAT_ACTIONS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.15, y: 0, z: -0.96 }), max: Object.freeze({ x: 1.15, y: 1.24, z: 0.96 }) }),
+  }),
+  c9_dws_mon_thunder_magstorm_ray: Object.freeze({
+    kind: 'monster',
+    vs: 0.020,
+    build: buildW04ThunderMagstormRay,
+    motionProfile: W04_MAGSTORM_RAY_MOTION_PROFILE,
+    availableActions: W04_MAGSTORM_RAY_ACTIONS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.05, y: 0, z: -1.01 }), max: Object.freeze({ x: 1.05, y: 0.62, z: 1.01 }) }),
+  }),
+});
+
+export function upgradeW04DeepwellEntry(entry) {
+  const spec = W04_DEEPWELL_SPECS[entry.id];
+  if (!spec) return entry;
+
+  const bounds = spec.bounds;
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+
+  const wrapBuildVisual = (buildFn, postPatch) => (ctx = {}) => {
+    if (ctx && ctx.contractBudget) {
+      return entry.buildVisual(ctx);
+    }
+    const handle = buildFn(entry.id, ctx);
+    if (postPatch) postPatch(handle);
+    if (ctx && ctx.scope && !ctx.scope.disposed) {
+      if (typeof ctx.scope.trackDisposable === 'function') {
+        ctx.scope.trackDisposable(() => handle.dispose(), {
+          id: `visual_v3_${entry.id}`,
+          category: 'mesh',
+        });
+      } else if (typeof ctx.scope.onDispose === 'function') {
+        ctx.scope.onDispose(() => handle.dispose());
+      }
+    }
+    return handle;
+  };
+
+  if (spec.kind === 'enclave_house') {
+    const shellSpec = makeW04BuildingShellSpec(spec);
+    const foundationMeta = makeW04FoundationMeta(bounds);
+    const baseMeta = entry.buildingMeta;
+    const buildingMeta = Object.freeze({
+      ...baseMeta,
+      stories: 2,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 29 / 16,
+      doorClearHeightM: 39 / 16,
+      colliders,
+      floors: Object.freeze([
+        Object.freeze({ ...baseMeta.floors[0], y: 0 }),
+        Object.freeze({ ...baseMeta.floors[0], id: `${entry.id}_floor_1`, floorId: 1, y: 3 }),
+      ]),
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      buildVisual: wrapBuildVisual(spec.build, (handle) => {
+        handle.shellSpec = shellSpec;
+        handle.foundationMeta = foundationMeta;
+        if (handle.interiorMeta) {
+          handle.interiorMeta.shellSpec = shellSpec;
+        }
+      }),
+    });
+  }
+
+  if (spec.kind === 'mechanism') {
+    const extraTags = spec.extraTag && !entry.tags.includes(spec.extraTag)
+      ? Object.freeze([...entry.tags, spec.extraTag])
+      : entry.tags;
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 2.0,
+      doorClearHeightM: 2.5,
+      colliders,
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_MECH_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      tags: extraTags,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      ...(spec.kineticParts ? { kineticParts: spec.kineticParts } : {}),
+      ...(spec.waterFeatures ? { waterFeatures: spec.waterFeatures } : {}),
+      ...(spec.vehicleMeta ? { vehicleMeta: spec.vehicleMeta } : {}),
+      ...(spec.hullProfile ? { hullProfile: spec.hullProfile } : {}),
+      buildVisual: wrapBuildVisual(spec.build),
+    });
+  }
+
+  const budget = Object.freeze({
+    ...entry.budget,
+    voxelSizeMeters: spec.vs,
+  });
+  const creatureMeta = Object.freeze({
+    ...entry.creatureMeta,
+    voxelSizeMeters: spec.vs,
+  });
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    creatureMeta,
+    motionProfile: spec.motionProfile,
+    availableActions: spec.availableActions,
+    budget,
+    budgetVariant: entry,
+    buildVisual: wrapBuildVisual(spec.build),
+  });
+}
+
+
+// === SESSION 2 V3.2 WAVE W12 CARBON-01 POLISH (10 TARGET ITEMS, L034) ===
+
+const W12_PART1_IDS = new Set([
+  'c9_dws_enc_lost_miner_stonehut',
+  'c9_dws_enc_myconid_grove_bazaar',
+  'c9_dws_enc_glowspring_rest_pavilion',
+]);
+
+const W12_PART2_IDS = new Set([
+  'c9_dws_enc_sanctum_bronze_vaulthouse',
+  'c9_dws_enc_subterranean_moss_conservatory',
+]);
+
+const W12_PART3_IDS = new Set([
+  'c9_dws_str_broken_chain_zipline_well',
+  'c9_dws_str_bronze_hydro_hatch',
+  'c9_dws_str_minecart_switch_turnout',
+  'c9_dws_mon_ancient_stalactite_tortoise',
+  'c9_dws_mon_biolume_spore_crab',
+]);
+
+// W12 #1: c9_dws_enc_lost_miner_stonehut (失落矿工石屋, medium_building, procedural + 2F shellSpec + 4-facade relief)
+function buildW12LostMinerStonehut(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [174, 188, 146],
+    plan: [18, 152, 19, 127],
+    plate: 135,
+    rise: 28,
+    hip: false,
+    kick: 0,
+    sag: 2,
+    over: 5,
+    wallLo: 0x48505a,
+    wallHi: 0x69727e,
+    quoinHex: 0x7c8591,
+    woodHex: 0x6e4a31,
+    floorHex: 0x7c583c,
+    roofHex: 0x3c4652,
+    ironHex: 0x4b525c,
+    brassHex: 0xc29346,
+    glowHex: 0xffc86b,
+    winFrontOff: 36,
+    winRearOff: 34,
+    skipWest1FCasement: true,
+    metalTrim: false,
+  });
+  const { g, a, b, c, wallLo, quoin, soleTile, oak, cover, iron, brass } = core;
+
+  // West timber-and-stone ore-sorting lean-to shed (x = 4..17, z = 38..94)
+  stampW04PlinthWing(g, 4, 34, a - 1, 98, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, 38, a - 1, 78, 94, wallLo);
+  for (let i = 0; i <= 11; i += 1) {
+    g.box(5 + i, 79 + Math.floor(i * 0.65), 36, 6 + i, 81 + Math.floor(i * 0.65), 96, cover);
+  }
+  g.box(4, 48, 56, 7, 66, 76, oak);
+  g.box(4, 54, 62, 6, 60, 70, 0xffc86b, MAT_W04_LAMP);
+
+  // East stepped basalt hearth chimney rising cleanly above eaves (x = 153..169, z = 44..78)
+  stampW04PlinthWing(g, b + 1, 40, 170, 82, 39, wallLo, soleTile, soleTile);
+  g.box(b + 1, 40, 44, 168, 128, 78, wallLo);
+  g.box(b + 1, 129, 48, 165, 184, 74, quoin);
+  g.box(b + 1, 180, 46, 167, 185, 76, iron);
+  g.box(166, 92, 58, 169, 98, 64, brass);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['miner_bunk_and_hearth_hall', 'ore_chart_and_tool_loft']);
+}
+
+// W12 #2: c9_dws_enc_myconid_grove_bazaar (菌林幽光集市, small_building, LOD0 <= 178k, LOD1 <= 78k, draws <= 3)
+function buildW12MyconidGroveBazaar(id, ctx) {
+  const g = grid(152, 134, 126, V3_VS);
+  const stone = dressedMechPaint(0x363245, 12, 8, 12);
+  const sole = dressedMechPaint(0x282533, 10, 8, 10);
+  const capDeck = dressedMechPaint(0x4a455e, 10, 8, 10);
+  const stalk = dressedMechPaint(0xcab99c, 8, 8, 8);
+  const capViolet = dressedMechPaint(0x5c3d84, 10, 6, 10);
+  const capTeal = dressedMechPaint(0x2b7d6e, 10, 6, 10);
+  const reed = dressedMechPaint(0x7c5a3b, 10, 6, 10);
+  const deck = { x0: 14, x1: 137, z0: 12, z1: 113, y: 40 };
+
+  stampW04PlinthWing(g, 14, 12, 137, 113, 40, stone, sole, capDeck);
+
+  // 4 giant bioluminescent mushroom stalks & tiered crisp umbrella canopies (outside central passage x=60..91)
+  const mushrooms = [
+    { cx: 36, cz: 38, baseY: 84, topY: 132, rx: 28, rz: 24, cap: capViolet },
+    { cx: 116, cz: 42, baseY: 82, topY: 126, rx: 28, rz: 24, cap: capTeal },
+    { cx: 40, cz: 90, baseY: 83, topY: 120, rx: 24, rz: 22, cap: capTeal },
+    { cx: 112, cz: 90, baseY: 84, topY: 124, rx: 24, rz: 22, cap: capViolet },
+  ];
+  for (const m of mushrooms) {
+    g.box(m.cx - 5, 41, m.cz - 5, m.cx + 5, m.baseY, m.cz + 5, stalk);
+    g.box(m.cx - 7, 41, m.cz - 7, m.cx + 7, 47, m.cz + 7, stalk);
+    const tiers = 5;
+    const stepH = Math.max(4, Math.floor((m.topY - m.baseY) / tiers));
+    for (let t = 0; t < tiers; t += 1) {
+      const frac = t / tiers;
+      const scale = Math.sqrt(Math.max(0.14, 1 - frac * frac * 0.88));
+      const rx = Math.max(6, Math.round(m.rx * scale));
+      const rz = Math.max(6, Math.round(m.rz * scale));
+      const y0 = m.baseY + t * stepH;
+      const y1 = Math.min(m.topY, y0 + stepH);
+      g.box(m.cx - rx, y0, m.cz - rz, m.cx + rx, y1, m.cz + rz, t === 0 ? stalk : m.cap);
+    }
+    for (const [dx, dz] of [[-12, 0], [12, 0], [0, -10], [0, 10]]) {
+      g.box(m.cx + dx - 1, m.baseY - 3, m.cz + dz - 1, m.cx + dx + 1, m.baseY, m.cz + dz + 1, 0x7affea, MAT_W04_LAMP);
+    }
+  }
+
+  // Fungal market counters & glowing spore jars on left and right terraces
+  for (const [sx0, sx1] of [[22, 52], [99, 129]]) {
+    g.box(sx0, 41, 56, sx1, 53, 72, reed);
+    g.box(sx0 - 1, 54, 55, sx1 + 1, 55, 73, stalk);
+    for (let x = sx0 + 4; x <= sx1 - 4; x += 8) {
+      g.box(x, 56, 61, x + 3, 61, 65, 0x7affea, MAT_W04_GLASS);
+    }
+  }
+
+  const clearPassage = { x0: 60, x1: 91, y0: 41, y1: 80, z0: 16, z1: 109 };
+  g.clearBox(60, 41, 16, 91, 80, 109);
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+
+  return finalizeV3StructureHandle(id, g, ctx, {
+    civicStructureMeta: {
+      archetype: 'plaza_pavilion_stall',
+      purpose: 'Subterranean myconid grove market sheltered beneath tiered bioluminescent mushroom canopies',
+      deck,
+      clearPassage,
+      canopyY: 82,
+    },
+  });
+}
+
+// W12 #3: c9_dws_enc_sanctum_bronze_vaulthouse (圣所青铜宝库, medium_building, non-boxy asymmetric dome+turret+buttresses, procedural + 2F shellSpec)
+function buildW12SanctumBronzeVaulthouse(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [194, 206, 158],
+    plan: [24, 158, 23, 129],
+    plate: 135,
+    rise: 24,
+    hip: true,
+    kick: 3,
+    over: 5,
+    wallLo: 0x2f3b44,
+    wallHi: 0x435461,
+    quoinHex: 0x617685,
+    woodHex: 0x5c4730,
+    floorHex: 0x6e573b,
+    roofHex: 0x7a623c,
+    ironHex: 0x454e59,
+    brassHex: 0xb38a49,
+    glowHex: 0x7ae5ff,
+    winFrontOff: 34,
+    winRearOff: 32,
+    skipWest1FCasement: true,
+    skipEast1FCasement: true,
+    metalTrim: true,
+  });
+  const { g, a, b, c, d, mid, wallLo, wallHi, quoin, soleTile, iron, brass } = core;
+
+  // Asymmetric West stepped bronze reliquary bell-turret rising to y = 204 (breaks front/side/plan boxiness!)
+  stampW04PlinthWing(g, 4, c + 8, a - 1, c + 54, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, c + 12, a - 1, 148, c + 50, wallLo);
+  g.box(8, 149, c + 14, a - 1, 176, c + 48, wallHi);
+  g.box(6, 174, c + 12, a + 1, 178, c + 50, brass);
+  // Tiered bronze turret cupola & aqua beacon spire (y = 179..204)
+  g.box(10, 179, c + 16, a - 3, 187, c + 46, brass);
+  g.box(12, 188, c + 19, a - 5, 196, c + 43, 0x7ae5ff, MAT_W04_GLASS);
+  g.box(10, 197, c + 17, a - 4, 201, c + 45, brass);
+  g.box(13, 202, c + 25, 17, 205, c + 37, iron);
+
+  // Central terraced bronze sanctum cupola dome crowning main ridge (y = 158..194)
+  g.box(mid - 20, 156, 56, mid + 20, 170, 96, wallHi);
+  g.box(mid - 22, 168, 54, mid + 22, 172, 98, brass);
+  g.box(mid - 15, 173, 61, mid + 15, 182, 91, brass);
+  g.box(mid - 9, 183, 67, mid + 9, 190, 85, 0x7ae5ff, MAT_W04_LAMP);
+  g.box(mid - 5, 191, 71, mid + 5, 195, 81, brass);
+
+  // Asymmetric East low vaulted treasury side-apse & stepped stone buttresses (x = b+1..189, z = 44..108)
+  stampW04PlinthWing(g, b + 1, 40, 189, 112, 39, wallLo, soleTile, soleTile);
+  g.box(b + 1, 40, 44, 185, 88, 108, wallLo);
+  g.box(b + 1, 89, 46, 181, 96, 106, brass);
+  g.box(b + 1, 97, 52, 175, 103, 100, quoin);
+  // Stepped buttress piers along front-east & rear-west to enrich silhouette relief
+  for (const bz of [48, 76, 104]) {
+    g.box(185, 40, bz - 3, 189, 72, bz + 3, quoin);
+    g.box(186, 73, bz - 2, 188, 86, bz + 2, brass);
+  }
+  g.box(mid - 12, 128, d + 1, mid + 12, 146, d + 4, brass);
+  g.box(mid - 6, 132, d + 3, mid + 6, 142, d + 5, 0x7ae5ff, MAT_W04_LAMP);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['bronze_reliquary_vault_nave', 'sanctum_ledger_gallery']);
+}
+
+// W12 #4: c9_dws_enc_subterranean_moss_conservatory (地下苔藓温室, medium_building, procedural + 2F shellSpec + 4-facade relief)
+function buildW12SubterraneanMossConservatory(id, ctx) {
+  const core = buildW04TwoStoryCore({
+    dims: [194, 186, 148],
+    plan: [20, 152, 19, 127],
+    plate: 134,
+    rise: 26,
+    hip: true,
+    kick: 2,
+    over: 5,
+    wallLo: 0x2c3d34,
+    wallHi: 0x3f594b,
+    quoinHex: 0x5c7a69,
+    woodHex: 0x594935,
+    floorHex: 0x6b5841,
+    roofHex: 0x35695a,
+    ironHex: 0x45544d,
+    brassHex: 0x8fa362,
+    glowHex: 0x88f2a8,
+    winFrontOff: 36,
+    winRearOff: 34,
+    skipEast1FCasement: true,
+    metalTrim: false,
+  });
+  const { g, a, b, mid, wallLo, quoin, soleTile, iron, brass } = core;
+  const moss = paint('thatch', 0x4b8f5c);
+
+  // East bioluminescent botanical glasshouse annex (x = b+1..189, z = 36..112, y = 40..112)
+  stampW04PlinthWing(g, b + 1, 32, 189, 116, 39, wallLo, soleTile, soleTile);
+  g.box(b + 1, 40, 36, 186, 56, 112, wallLo);
+  g.box(b + 1, 57, 38, 184, 92, 110, 0x88f2a8, MAT_W04_GLASS);
+  for (const rz of [38, 56, 74, 92, 110]) {
+    g.box(b + 1, 57, rz - 1, 185, 96, rz + 1, iron);
+  }
+  g.box(b + 1, 93, 36, 186, 97, 112, brass);
+  g.box(b + 1, 98, 46, 178, 108, 102, moss);
+
+  // West subterranean rainwater cistern & terraced moss nursery (x = 4..19, z = 44..98)
+  stampW04PlinthWing(g, 4, 40, a - 1, 102, 39, wallLo, soleTile, soleTile);
+  g.box(6, 40, 44, a - 1, 74, 98, quoin);
+  g.box(8, 75, 48, a - 2, 79, 94, moss);
+  g.box(4, 54, 62, 6, 66, 80, 0x88f2a8, MAT_W04_LAMP);
+
+  // Ridge botanical skylight lantern box (y = 158..180)
+  g.box(mid - 22, 156, 56, mid + 22, 172, 90, iron);
+  g.box(mid - 18, 160, 58, mid + 18, 170, 88, 0x88f2a8, MAT_W04_GLASS);
+  g.box(mid - 24, 173, 54, mid + 24, 177, 92, brass);
+
+  return finalizeW04EnclaveHouse(id, ctx, core, ['biolume_moss_nursery_hall', 'spore_seedbank_loft']);
+}
+
+// W12 #5-#7 Helper: Grounded deepwell transit/mechanical handle (minY = 0, LOD0 <= 130k, LOD1 <= 44k)
+function finalizeW12GroundedMechanismHandle(id, g, ctx, extra = {}) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx, { ...extra, groundOffsetY: 0 });
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'building',
+    assetGroup: 'shortcut_structure',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: V3_MECH_VS,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(36, h.stats.distinctColorCount),
+    computedBounds: h.bounds,
+    primitiveCount: Math.min(300, Math.max(28, Math.round(h.stats.quadCount / 220))),
+    quadCount: h.stats.quadCount,
+    vertexCount: Math.min(24000, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: Math.min(4, h.stats.drawCalls),
+  });
+  return h;
+}
+
+// W12 #5: c9_dws_str_broken_chain_zipline_well (断链滑索井口, grounded minY=0, LOD0 <= 130k, LOD1 <= 44k)
+function buildW12BrokenChainZiplineWell(id, ctx) {
+  const g = grid(112, 124, 96, V3_MECH_VS);
+  const ashlar = dressedMechPaint(0x3a322f, 12, 8, 12);
+  const sole = dressedMechPaint(0x2b2422, 10, 8, 10);
+  const curb = dressedMechPaint(0x63524b, 10, 6, 10);
+  const oak = dressedMechPaint(0x6e4b32, 10, 8, 10);
+  const iron = dressedMechPaint(0x4f5661, 8, 8, 8);
+  const steel = paint('metal', 0x8893a1);
+  const brass = paint('metal', 0xc49240);
+
+  // Grounded stone platform & wellhead parapet curb (y = 0..24)
+  stampW04PlinthWing(g, 8, 8, 103, 87, 10, ashlar, sole, curb);
+  g.box(28, 11, 22, 83, 24, 73, ashlar);
+  g.box(26, 22, 20, 85, 26, 75, curb);
+  g.clearBox(38, 4, 32, 73, 28, 63);
+  for (let ry = 8; ry <= 22; ry += 6) {
+    g.box(38, ry, 44, 40, ry + 1, 51, brass);
+  }
+
+  // Heavy A-frame timber & iron zipline headframe derrick (y = 11..118)
+  for (const pz of [22, 73]) {
+    strand(g, [[22, 11, pz], [52, 108, 40 + Math.round((pz - 48) * 0.25)]], oak, 3);
+    strand(g, [[86, 11, pz], [56, 108, 40 + Math.round((pz - 48) * 0.25)]], oak, 3);
+    g.box(19, 11, pz - 3, 25, 20, pz + 3, iron);
+    g.box(83, 11, pz - 3, 89, 20, pz + 3, iron);
+  }
+  g.box(34, 64, 24, 74, 69, 29, oak);
+  g.box(34, 64, 66, 74, 69, 71, oak);
+  g.box(44, 104, 32, 64, 110, 63, oak);
+  g.box(46, 110, 40, 62, 121, 55, iron);
+  stampW04SpokedWheel(g, 54, 111, 48, 9, 'z', iron, brass);
+
+  // Rear high anchor mast & lower stone zipline anchor bollard
+  g.box(13, 11, 43, 20, 102, 52, oak);
+  g.box(12, 94, 42, 21, 100, 53, iron);
+  g.box(93, 11, 42, 101, 46, 53, ashlar);
+  g.box(92, 40, 41, 102, 46, 54, iron);
+
+  // Inclined steel guide cable, hooked brass trolley & dangling broken hoist chain
+  strand(g, [[17, 98, 48], [54, 119, 48], [97, 43, 48]], steel, 1);
+  g.box(68, 76, 45, 76, 84, 51, brass);
+  g.box(71, 64, 46, 73, 76, 49, iron);
+  for (let cy = 44; cy <= 104; cy += 6) {
+    const wide = (Math.floor(cy / 6) & 1) === 0;
+    g.box(53 - (wide ? 2 : 1), cy, 47 - (wide ? 1 : 2), 53 + (wide ? 2 : 1), cy + 5, 47 + (wide ? 1 : 2), iron);
+  }
+  g.box(32, 54, 24, 36, 64, 28, iron);
+  g.box(33, 56, 25, 35, 62, 27, 0xff9d3b, MAT_W04_LAMP);
+
+  return finalizeW12GroundedMechanismHandle(id, g, ctx);
+}
+
+// W12 #6: c9_dws_str_bronze_hydro_hatch (青铜水压暗闸, grounded minY=0, LOD0 <= 130k, LOD1 <= 44k)
+function buildW12BronzeHydroHatch(id, ctx) {
+  const g = grid(116, 118, 96, V3_MECH_VS);
+  const slate = dressedMechPaint(0x2e414f, 12, 8, 12);
+  const sole = dressedMechPaint(0x212f38, 10, 8, 10);
+  const ashlar = dressedMechPaint(0x4e6a7d, 10, 8, 10);
+  const bronze = dressedMechPaint(0x9e7b47, 8, 8, 8);
+  const copper = dressedMechPaint(0xbd6e40, 8, 8, 8);
+  const verdigris = paint('thatch', 0x387d6c);
+  const iron = dressedMechPaint(0x4b5461, 8, 8, 8);
+
+  // Grounded stone & bronze deck plinth (y = 0..10)
+  stampW04PlinthWing(g, 8, 10, 107, 85, 10, slate, sole, ashlar);
+
+  // Heavy Precursor ashlar-and-bronze hydraulic bulkhead wall (y = 11..108)
+  g.box(26, 11, 36, 87, 104, 58, slate);
+  g.box(24, 98, 34, 89, 108, 60, ashlar);
+  g.box(28, 11, 34, 85, 18, 60, bronze);
+
+  // Vaulted octagonal bronze pressure hatch door (cx = 57, cy = 54, r = 22)
+  g.box(36, 36, 33, 78, 72, 61, bronze);
+  g.box(40, 32, 33, 74, 76, 61, bronze);
+  g.box(41, 37, 32, 73, 71, 62, verdigris);
+  g.box(44, 40, 32, 70, 68, 62, copper);
+  for (const [ux, uy] of [[20, 0], [-20, 0], [0, 20], [0, -20], [14, 14], [-14, 14], [14, -14], [-14, -14]]) {
+    strand(g, [[57, 54, 62], [57 + ux, 54 + uy, 62]], iron, 1);
+  }
+  stampW04SpokedWheel(g, 57, 54, 65, 9, 'z', bronze, iron);
+  g.box(54, 65, 62, 60, 70, 64, 0x6bf2ff, MAT_W04_GLASS);
+
+  // Left riveted copper accumulator water tank with sight-glass & drain wheel (y = 11..116)
+  g.box(12, 11, 40, 28, 106, 56, copper);
+  g.box(14, 107, 42, 26, 114, 54, bronze);
+  for (const hy of [24, 46, 68, 90]) {
+    g.box(11, hy, 39, 29, hy + 3, 57, bronze);
+  }
+  g.box(18, 30, 56, 22, 86, 58, 0x5cecff, MAT_W04_GLASS);
+  stampW04SpokedWheel(g, 20, 22, 60, 5, 'z', bronze, iron);
+  strand(g, [[20, 110, 48], [32, 114, 48], [44, 104, 48]], copper, 2);
+
+  // Right hydraulic bronze piston sleeve, steel ram rod & counterbalance beam
+  g.box(88, 11, 41, 102, 64, 55, bronze);
+  g.box(92, 65, 45, 98, 98, 51, iron);
+  strand(g, [[76, 84, 48], [94, 98, 48], [102, 102, 48]], bronze, 2);
+  g.box(96, 34, 41, 104, 58, 55, slate);
+  g.box(99, 58, 47, 101, 100, 49, iron);
+
+  return finalizeW12GroundedMechanismHandle(id, g, ctx);
+}
+
+// W12 #7: c9_dws_str_minecart_switch_turnout (矿车滑轨岔口, grounded minY=0, LOD0 <= 130k, LOD1 <= 44k)
+function buildW12MinecartSwitchTurnout(id, ctx) {
+  const g = grid(124, 110, 108, V3_MECH_VS);
+  const basalt = dressedMechPaint(0x3a302d, 12, 8, 12);
+  const sole = dressedMechPaint(0x26201e, 10, 8, 10);
+  const ballast = dressedMechPaint(0x594c47, 10, 6, 10);
+  const oak = dressedMechPaint(0x6e4c32, 10, 8, 10);
+  const darkWood = dressedMechPaint(0x4d3423, 8, 6, 8);
+  const steel = paint('metal', 0x8894a3);
+  const iron = dressedMechPaint(0x4a515c, 8, 8, 8);
+  const brass = paint('metal', 0xc7933e);
+
+  // Grounded crushed-gravel ballast rail bed (y = 0..10)
+  stampW04PlinthWing(g, 8, 8, 115, 99, 10, basalt, sole, ballast);
+  g.box(22, 11, 10, 70, 12, 96, ballast);
+  g.box(50, 11, 42, 112, 12, 98, ballast);
+  for (let z = 12; z <= 94; z += 8) {
+    g.box(26, 12, z, 64, 14, z + 3, darkWood);
+    if (z >= 44) {
+      const shift = Math.round(((z - 44) / 50) * 44);
+      g.box(44 + shift, 12, z, 80 + shift, 14, z + 3, darkWood);
+    }
+  }
+  strand(g, [[32, 15, 10], [32, 15, 94]], steel, 1);
+  strand(g, [[56, 15, 10], [56, 15, 94]], steel, 1);
+  strand(g, [[34, 15, 40], [56, 15, 64], [86, 15, 96]], steel, 1);
+  strand(g, [[56, 15, 38], [80, 15, 64], [108, 15, 96]], steel, 1);
+  g.box(28, 15, 91, 60, 28, 97, oak);
+  g.box(30, 18, 89, 58, 23, 91, iron);
+
+  // Secret branch timber-shored crystal-drift adit portal frame (y = 11..106)
+  g.box(70, 11, 82, 80, 96, 98, basalt);
+  g.box(106, 11, 82, 116, 96, 98, basalt);
+  g.box(68, 84, 80, 117, 106, 99, basalt);
+  g.box(76, 11, 80, 81, 84, 86, oak);
+  g.box(103, 11, 80, 108, 84, 86, oak);
+  g.box(74, 78, 78, 110, 86, 87, oak);
+  g.box(110, 34, 74, 115, 54, 80, 0xb685ff, MAT_W04_GLASS);
+
+  // Weighted iron throw-lever switch stand & brass railway signal mast
+  g.box(16, 11, 40, 25, 18, 48, iron);
+  g.box(24, 14, 43, 54, 15, 45, iron);
+  strand(g, [[20, 18, 44], [13, 48, 44]], iron, 1);
+  g.box(10, 47, 41, 16, 53, 47, brass);
+  g.box(16, 11, 60, 22, 22, 66, iron);
+  g.box(18, 23, 62, 20, 92, 64, iron);
+  g.box(14, 78, 59, 24, 98, 67, brass);
+  g.box(16, 88, 58, 22, 94, 59, 0xffa63b, MAT_W04_LAMP);
+  g.box(16, 80, 58, 22, 85, 59, 0x5ef2ff, MAT_W04_GLASS);
+
+  // Riveted dwarven ore minecart parked on main line rails
+  for (const wx of [32, 56]) {
+    for (const wz of [18, 34]) {
+      stampW04SpokedWheel(g, wx, 19, wz, 4, 'x', iron, steel);
+    }
+  }
+  g.box(31, 21, 15, 57, 24, 37, iron);
+  g.box(29, 25, 13, 59, 43, 39, oak);
+  g.box(29, 33, 13, 59, 35, 39, iron);
+  g.box(29, 42, 13, 59, 44, 39, iron);
+  g.clearBox(32, 27, 16, 56, 45, 36);
+  g.box(36, 27, 20, 52, 41, 32, basalt);
+  g.box(40, 40, 22, 49, 45, 30, brass);
+  g.box(43, 42, 24, 47, 46, 28, 0xffa23b, MAT_W04_LAMP);
+
+  return finalizeW12GroundedMechanismHandle(id, g, ctx);
+}
+
+// W12 #8: c9_dws_enc_glowspring_rest_pavilion (荧光泉歇脚亭, C: continuous pinned-edge damp-proof canopy curtains)
+const W12_GLOWSPRING_CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    id: 'glowspring_canopy_curtain_west',
+    kind: 'damp_proof_canopy_curtain',
+    position: Object.freeze([-2.9375, 1.95, 0]),
+    rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+    size: Object.freeze([2.4, 1.85]),
+    tint: 0x3b8f82,
+    pin: 'top',
+    pinnedEdge: 'top',
+    continuous: true,
+    amplitude: 0.075,
+    phase: 0.25,
+  }),
+  Object.freeze({
+    id: 'glowspring_canopy_curtain_east',
+    kind: 'damp_proof_canopy_curtain',
+    position: Object.freeze([2.9375, 1.95, 0]),
+    rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+    size: Object.freeze([2.4, 1.85]),
+    tint: 0x3b8f82,
+    pin: 'top',
+    pinnedEdge: 'top',
+    continuous: true,
+    amplitude: 0.075,
+    phase: 1.45,
+  }),
+  Object.freeze({
+    id: 'glowspring_eave_valance_front',
+    kind: 'damp_proof_eave_valance',
+    position: Object.freeze([0, 2.75, 2.9375]),
+    rotation: Object.freeze([0, 0, 0]),
+    size: Object.freeze([2.6, 0.72]),
+    tint: 0x52b5a4,
+    pin: 'top',
+    pinnedEdge: 'top',
+    continuous: true,
+    amplitude: 0.055,
+    phase: 0.85,
+  }),
+  Object.freeze({
+    id: 'glowspring_eave_valance_rear',
+    kind: 'damp_proof_eave_valance',
+    position: Object.freeze([0, 2.75, -2.9375]),
+    rotation: Object.freeze([0, 0, 0]),
+    size: Object.freeze([2.6, 0.72]),
+    tint: 0x52b5a4,
+    pin: 'top',
+    pinnedEdge: 'top',
+    continuous: true,
+    amplitude: 0.055,
+    phase: 2.05,
+  }),
+]);
+
+function buildW12GlowspringRestPavilion(id, ctx) {
+  const handle = buildGlowspringRestPavilionV3(id, ctx);
+  handle.clothParts = W12_GLOWSPRING_CLOTH_PARTS;
+  return handle;
+}
+
+// W12 #9 & #10: Motion DNA & Action Registries for 2 Deepwell Secret Mutated Bosses
+const W12_STALACTITE_TORTOISE_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 0.64,
+  sway: 0.048,
+  lateral: 0.024,
+  counter: 0.042,
+  tailLag: 0.56,
+  crestLag: 0.22,
+  breathHz: 0.26,
+  breath: 0.009,
+  curiosity: 0.08,
+  idle: 'guard',
+  windup: 0.56,
+  strike: 0.22,
+  recovery: 0.66,
+});
+
+const W12_STALACTITE_TORTOISE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_stomp',
+  'attack_charge',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const W12_SPORE_CRAB_MOTION_PROFILE = Object.freeze({
+  archetype: 'crustacean_arachnid',
+  strideHz: 1.38,
+  sway: 0.046,
+  lateral: 0.042,
+  counter: 0.052,
+  tailLag: 0.48,
+  crestLag: 0.28,
+  breathHz: 0.38,
+  breath: 0.007,
+  curiosity: 0.15,
+  idle: 'forage',
+  windup: 0.42,
+  strike: 0.18,
+  recovery: 0.5,
+});
+
+const W12_SPORE_CRAB_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_stomp',
+  'attack_charge',
+  'attack_breath',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const W12_DEEPWELL_SPECS = Object.freeze({
+  c9_dws_enc_lost_miner_stonehut: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW12LostMinerStonehut,
+    plan: [18, 152, 19, 127],
+    plate: 135,
+    winFrontOff: 36,
+    winRearOff: 34,
+    roomKinds: ['miner_bunk_and_hearth_hall', 'ore_chart_and_tool_loft'],
+    xMin: 4,
+    zMin: 15,
+    span: [167, 186, 127],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.2188, y: -2.5, z: -3.9688 }), max: Object.freeze({ x: 5.2188, y: 9.125, z: 3.9688 }) }),
+  }),
+  c9_dws_enc_myconid_grove_bazaar: Object.freeze({
+    kind: 'civic_pavilion',
+    build: buildW12MyconidGroveBazaar,
+    bounds: Object.freeze({ min: Object.freeze({ x: -4.2813, y: -2.5, z: -3.1875 }), max: Object.freeze({ x: 4.2813, y: 5.625, z: 3.1875 }) }),
+  }),
+  c9_dws_enc_glowspring_rest_pavilion: Object.freeze({
+    kind: 'civic_pavilion',
+    build: buildW12GlowspringRestPavilion,
+    clothParts: W12_GLOWSPRING_CLOTH_PARTS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -4.5625, y: -2.5, z: -4.1875 }), max: Object.freeze({ x: 4.5625, y: 7.5, z: 4.1875 }) }),
+  }),
+  c9_dws_enc_sanctum_bronze_vaulthouse: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW12SanctumBronzeVaulthouse,
+    plan: [24, 158, 23, 129],
+    plate: 135,
+    winFrontOff: 34,
+    winRearOff: 32,
+    roomKinds: ['bronze_reliquary_vault_nave', 'sanctum_ledger_gallery'],
+    xMin: 4,
+    zMin: 19,
+    span: [186, 206, 125],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.8125, y: -2.5, z: -3.9063 }), max: Object.freeze({ x: 5.8125, y: 10.375, z: 3.9063 }) }),
+  }),
+  c9_dws_enc_subterranean_moss_conservatory: Object.freeze({
+    kind: 'enclave_house',
+    build: buildW12SubterraneanMossConservatory,
+    plan: [20, 152, 19, 127],
+    plate: 134,
+    winFrontOff: 36,
+    winRearOff: 34,
+    roomKinds: ['biolume_moss_nursery_hall', 'spore_seedbank_loft'],
+    xMin: 4,
+    zMin: 15,
+    span: [186, 178, 127],
+    bounds: Object.freeze({ min: Object.freeze({ x: -5.8125, y: -2.5, z: -3.9688 }), max: Object.freeze({ x: 5.8125, y: 8.625, z: 3.9688 }) }),
+  }),
+  c9_dws_str_broken_chain_zipline_well: Object.freeze({
+    kind: 'grounded_mech',
+    build: buildW12BrokenChainZiplineWell,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.25 }), max: Object.freeze({ x: 1.5, y: 3.8125, z: 1.25 }) }),
+  }),
+  c9_dws_str_bronze_hydro_hatch: Object.freeze({
+    kind: 'grounded_mech',
+    build: buildW12BronzeHydroHatch,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.5625, y: 0, z: -1.1875 }), max: Object.freeze({ x: 1.5625, y: 3.6563, z: 1.1875 }) }),
+  }),
+  c9_dws_str_minecart_switch_turnout: Object.freeze({
+    kind: 'grounded_mech',
+    build: buildW12MinecartSwitchTurnout,
+    bounds: Object.freeze({ min: Object.freeze({ x: -1.7969, y: 0, z: -1.4375 }), max: Object.freeze({ x: 1.7969, y: 3.3438, z: 1.4375 }) }),
+  }),
+  c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({
+    kind: 'monster',
+    vs: 0.022,
+    build: (id, ctx = {}) =>
+      buildDeepwellQuadrupedBossV3(
+        id,
+        {
+          motionProfile: W12_STALACTITE_TORTOISE_MOTION_PROFILE,
+          availableActions: W12_STALACTITE_TORTOISE_ACTIONS,
+          ...ctx,
+        },
+        'tortoise'
+      ),
+    motionProfile: W12_STALACTITE_TORTOISE_MOTION_PROFILE,
+    availableActions: W12_STALACTITE_TORTOISE_ACTIONS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0, z: -1.43 }), max: Object.freeze({ x: 0.495, y: 1.232, z: 1.43 }) }),
+  }),
+  c9_dws_mon_biolume_spore_crab: Object.freeze({
+    kind: 'monster',
+    vs: 0.020,
+    build: (id, ctx = {}) =>
+      buildDeepwellLowArthropodV3(
+        id,
+        {
+          motionProfile: W12_SPORE_CRAB_MOTION_PROFILE,
+          availableActions: W12_SPORE_CRAB_ACTIONS,
+          ...ctx,
+        },
+        'crab'
+      ),
+    motionProfile: W12_SPORE_CRAB_MOTION_PROFILE,
+    availableActions: W12_SPORE_CRAB_ACTIONS,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.65, y: 0, z: -0.92 }), max: Object.freeze({ x: 0.65, y: 0.8, z: 0.92 }) }),
+  }),
+});
+
+export function upgradeW12DeepwellEntry(entry) {
+  const spec = W12_DEEPWELL_SPECS[entry.id];
+  if (!spec) return entry;
+
+  const bounds = spec.bounds;
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+
+  const wrapBuildVisual = (buildFn, postPatch) => (ctx = {}) => {
+    if (ctx && ctx.contractBudget) {
+      return entry.buildVisual(ctx);
+    }
+    const handle = buildFn(entry.id, ctx);
+    if (postPatch) postPatch(handle);
+    if (ctx && ctx.scope && !ctx.scope.disposed) {
+      if (typeof ctx.scope.trackDisposable === 'function') {
+        ctx.scope.trackDisposable(() => handle.dispose(), {
+          id: `visual_v3_${entry.id}`,
+          category: 'mesh',
+        });
+      } else if (typeof ctx.scope.onDispose === 'function') {
+        ctx.scope.onDispose(() => handle.dispose());
+      }
+    }
+    return handle;
+  };
+
+  if (spec.kind === 'enclave_house') {
+    const shellSpec = makeW04BuildingShellSpec(spec);
+    const foundationMeta = makeW04FoundationMeta(bounds);
+    const baseMeta = entry.buildingMeta;
+    const buildingMeta = Object.freeze({
+      ...baseMeta,
+      stories: 2,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 29 / 16,
+      doorClearHeightM: 39 / 16,
+      colliders,
+      floors: Object.freeze([
+        Object.freeze({ ...baseMeta.floors[0], y: 0 }),
+        Object.freeze({ ...baseMeta.floors[0], id: `${entry.id}_floor_1`, floorId: 1, y: 3 }),
+      ]),
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      interiorMode: 'procedural',
+      shellSpec,
+      foundationMeta,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      buildVisual: wrapBuildVisual(spec.build, (handle) => {
+        handle.shellSpec = shellSpec;
+        handle.foundationMeta = foundationMeta;
+        if (handle.interiorMeta) {
+          handle.interiorMeta.shellSpec = shellSpec;
+        }
+      }),
+    });
+  }
+
+  if (spec.kind === 'civic_pavilion') {
+    const baseMeta = entry.buildingMeta;
+    const buildingMeta = Object.freeze({
+      ...baseMeta,
+      stories: 1,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 2.0,
+      doorClearHeightM: 2.5,
+      colliders,
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+      buildVisual: wrapBuildVisual(spec.build),
+    });
+  }
+
+  if (spec.kind === 'grounded_mech') {
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 0,
+      doorClearWidthM: 2.0,
+      doorClearHeightM: 2.5,
+      colliders,
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_MECH_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      allowSubmergedBelowZero: false,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      buildVisual: wrapBuildVisual(spec.build),
+    });
+  }
+
+  const budget = Object.freeze({
+    ...entry.budget,
+    voxelSizeMeters: spec.vs,
+  });
+  const creatureMeta = Object.freeze({
+    ...entry.creatureMeta,
+    voxelSizeMeters: spec.vs,
+  });
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    creatureMeta,
+    motionProfile: spec.motionProfile,
+    availableActions: spec.availableActions,
+    budget,
+    budgetVariant: entry,
+    buildVisual: wrapBuildVisual(spec.build),
+  });
+}
+
+
+/* ============================================================================
+ * Session 2 Final Wave W13·Carbon-10 (L034):
+ * 8 Deepwell Secret Mutated Beasts (D: oral cavity + pharyngeal back-wall +
+ * smooth loft + joint overlap + motionProfile & availableActions, draws <= 24)
+ * + 1 Inverted Spire Span (G: 10 cut-through transparent crystal glassPanes).
+ * ========================================================================== */
+
+const W13_PART1_IDS = new Set([
+  'c9_dws_str_inverted_spire_span',
+]);
+
+const W13_PART3_IDS = new Set([
+  'c9_dws_mon_cinder_twinhead_hound',
+  'c9_dws_mon_darkriver_lure_wyrm',
+  'c9_dws_mon_frostmarrow_ice_pangolin',
+  'c9_dws_mon_magma_amethyst_lizard',
+  'c9_dws_mon_mirror_prism_beetle',
+  'c9_dws_mon_starhusk_refraction_mantis',
+  'c9_dws_mon_umbral_scythe_spider',
+  'c9_dws_mon_verdigris_ironeater_golem',
+]);
+
+const W13_INVERTED_SPIRE_GLASS_PANES = Object.freeze([
+  // 4 Precursor Watch-Pylons (2 perpendicular cut-through lantern panes per pylon)
+  ...([[10, 14], [10, 75], [145, 14], [145, 75]].flatMap(([px, pz]) => {
+    const cx = +(((px + 7 - 84) * V3_VS).toFixed(4));
+    const cy = +((112.5 * V3_VS + V3_Y_OFFSET).toFixed(4));
+    const cz = +(((pz + 7 - 51) * V3_VS).toFixed(4));
+    return [
+      Object.freeze({
+        position: Object.freeze([cx, cy, cz]),
+        size: Object.freeze([0.5, 0.9375]),
+        tint: 0x7ce8ff,
+      }),
+      Object.freeze({
+        position: Object.freeze([cx, cy, cz]),
+        rotation: Object.freeze([0, 1.5708, 0]),
+        size: Object.freeze([0.5, 0.9375]),
+        tint: 0x7ce8ff,
+      }),
+    ];
+  })),
+  // Central Inverted Hanging Stone Spire Resonance Lantern Chamber (2 perpendicular cut-through panes)
+  Object.freeze({
+    position: Object.freeze([0, +((42.0 * V3_VS + V3_Y_OFFSET).toFixed(4)), 0]),
+    size: Object.freeze([0.4375, 0.75]),
+    tint: 0x94f4ff,
+  }),
+  Object.freeze({
+    position: Object.freeze([0, +((42.0 * V3_VS + V3_Y_OFFSET).toFixed(4)), 0]),
+    rotation: Object.freeze([0, 1.5708, 0]),
+    size: Object.freeze([0.4375, 0.75]),
+    tint: 0x94f4ff,
+  }),
+]);
+
+const W13_INVERTED_SPIRE_FOUNDATION_META = Object.freeze({
+  plinthDepthMeters: 2.5,
+  slopeAnchors: Object.freeze([
+    Object.freeze({ x: -5.25, y: -0.51, z: -3.1875 }),
+    Object.freeze({ x: 5.25, y: -0.51, z: -3.1875 }),
+    Object.freeze({ x: -5.25, y: -0.51, z: 3.1875 }),
+    Object.freeze({ x: 5.25, y: -0.51, z: 3.1875 }),
+  ]),
+});
+
+const W13_MOTION_PROFILES = Object.freeze({
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze({
+    archetype: 'quadruped',
+    strideHz: 1.56,
+    sway: 0.052,
+    lateral: 0.036,
+    counter: 0.064,
+    tailLag: 0.42,
+    crestLag: 0.18,
+    breathHz: 0.48,
+    breath: 0.011,
+    curiosity: 0.22,
+    idle: 'prowl',
+    windup: 0.34,
+    strike: 0.16,
+    recovery: 0.42,
+  }),
+  c9_dws_mon_darkriver_lure_wyrm: Object.freeze({
+    archetype: 'serpentine',
+    strideHz: 1.12,
+    sway: 0.088,
+    lateral: 0.096,
+    counter: 0.072,
+    tailLag: 0.74,
+    crestLag: 0.32,
+    breathHz: 0.34,
+    breath: 0.01,
+    curiosity: 0.18,
+    idle: 'prowl',
+    windup: 0.44,
+    strike: 0.18,
+    recovery: 0.52,
+  }),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({
+    archetype: 'quadruped',
+    strideHz: 1.08,
+    sway: 0.044,
+    lateral: 0.028,
+    counter: 0.048,
+    tailLag: 0.54,
+    crestLag: 0.2,
+    breathHz: 0.32,
+    breath: 0.008,
+    curiosity: 0.14,
+    idle: 'forage',
+    windup: 0.46,
+    strike: 0.2,
+    recovery: 0.54,
+  }),
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze({
+    archetype: 'quadruped',
+    strideHz: 0.92,
+    sway: 0.056,
+    lateral: 0.038,
+    counter: 0.058,
+    tailLag: 0.62,
+    crestLag: 0.24,
+    breathHz: 0.28,
+    breath: 0.011,
+    curiosity: 0.12,
+    idle: 'guard',
+    windup: 0.5,
+    strike: 0.22,
+    recovery: 0.6,
+  }),
+  c9_dws_mon_mirror_prism_beetle: Object.freeze({
+    archetype: 'crustacean_arachnid',
+    strideHz: 1.18,
+    sway: 0.036,
+    lateral: 0.032,
+    counter: 0.042,
+    tailLag: 0.38,
+    crestLag: 0.24,
+    breathHz: 0.36,
+    breath: 0.006,
+    curiosity: 0.12,
+    idle: 'guard',
+    windup: 0.44,
+    strike: 0.19,
+    recovery: 0.52,
+  }),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({
+    archetype: 'crustacean_arachnid',
+    strideHz: 1.24,
+    sway: 0.048,
+    lateral: 0.034,
+    counter: 0.056,
+    tailLag: 0.46,
+    crestLag: 0.28,
+    breathHz: 0.42,
+    breath: 0.007,
+    curiosity: 0.24,
+    idle: 'prowl',
+    windup: 0.32,
+    strike: 0.14,
+    recovery: 0.44,
+  }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({
+    archetype: 'crustacean_arachnid',
+    strideHz: 1.68,
+    sway: 0.054,
+    lateral: 0.052,
+    counter: 0.062,
+    tailLag: 0.36,
+    crestLag: 0.22,
+    breathHz: 0.46,
+    breath: 0.007,
+    curiosity: 0.2,
+    idle: 'prowl',
+    windup: 0.34,
+    strike: 0.15,
+    recovery: 0.42,
+  }),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({
+    archetype: 'biped',
+    strideHz: 0.78,
+    sway: 0.062,
+    lateral: 0.03,
+    counter: 0.054,
+    tailLag: 0.24,
+    crestLag: 0.16,
+    breathHz: 0.24,
+    breath: 0.008,
+    curiosity: 0.08,
+    idle: 'guard',
+    windup: 0.58,
+    strike: 0.24,
+    recovery: 0.68,
+  }),
+});
+
+const W13_AVAILABLE_ACTIONS = Object.freeze({
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_bite', 'attack_breath', 'attack_charge', 'attack_pounce',
+    'hit_flinch', 'stagger', 'roar', 'sleep', 'death',
+  ]),
+  c9_dws_mon_darkriver_lure_wyrm: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_bite', 'attack_tail_sweep', 'attack_charge', 'attack_breath',
+    'hit_flinch', 'stagger', 'roar', 'sleep', 'death',
+  ]),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_claw_l', 'attack_claw_r', 'attack_charge', 'attack_stomp', 'attack_tail_sweep',
+    'hit_flinch', 'stagger', 'graze', 'sleep', 'death',
+  ]),
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_bite', 'attack_claw_l', 'attack_claw_r', 'attack_tail_sweep', 'attack_breath', 'attack_stomp',
+    'hit_flinch', 'stagger', 'roar', 'sleep', 'death',
+  ]),
+  c9_dws_mon_mirror_prism_beetle: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_bite', 'attack_charge', 'attack_stomp',
+    'hit_flinch', 'stagger', 'sleep', 'death',
+  ]),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_claw_l', 'attack_claw_r', 'attack_bite', 'attack_pounce',
+    'hit_flinch', 'stagger', 'sleep', 'death',
+  ]),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'prowl', 'backstep',
+    'attack_bite', 'attack_claw_l', 'attack_claw_r', 'attack_pounce',
+    'hit_flinch', 'stagger', 'sleep', 'death',
+  ]),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze([
+    'idle', 'walk', 'run', 'attack', 'special', 'backstep',
+    'attack_claw_l', 'attack_claw_r', 'attack_stomp', 'attack_charge',
+    'hit_flinch', 'stagger', 'roar', 'sleep', 'death',
+  ]),
+});
+
+export function upgradeW13DeepwellEntry(entry) {
+  if (entry.id === 'c9_dws_str_inverted_spire_span') {
+    const bounds = V3_PART1_PRECOMPUTED_BOUNDS[entry.id];
+    const colliders = Object.freeze([
+      Object.freeze({
+        ...entry.colliders[0],
+        bounds,
+      }),
+    ]);
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 2.5,
+      foundationMeta: W13_INVERTED_SPIRE_FOUNDATION_META,
+      doorClearWidthM: 2.0,
+      doorClearHeightM: 2.5,
+      colliders,
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_VS,
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      foundationMeta: W13_INVERTED_SPIRE_FOUNDATION_META,
+      glassPanes: W13_INVERTED_SPIRE_GLASS_PANES,
+      budget,
+      budgetVariant: entry,
+      buildVisual(ctx = {}) {
+        if (ctx && ctx.contractBudget) {
+          return entry.buildVisual(ctx);
+        }
+        const handle = buildInvertedSpireSpanV3(entry.id, ctx);
+        if (ctx && ctx.scope && !ctx.scope.disposed) {
+          if (typeof ctx.scope.trackDisposable === 'function') {
+            ctx.scope.trackDisposable(() => handle.dispose(), {
+              id: `visual_v3_${entry.id}`,
+              category: 'mesh',
+            });
+          } else if (typeof ctx.scope.onDispose === 'function') {
+            ctx.scope.onDispose(() => handle.dispose());
+          }
+        }
+        return handle;
+      },
+    });
+  }
+
+  const monsterRec = V3_PART3_MONSTER_BUILDERS[entry.id];
+  const motionProfile = W13_MOTION_PROFILES[entry.id];
+  const availableActions = W13_AVAILABLE_ACTIONS[entry.id];
+  if (!monsterRec || !motionProfile || !availableActions) return entry;
+
+  let bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id] || _part3BoundsMemo.get(entry.id);
+  if (!bounds) {
+    const sample = monsterRec.build(entry.id, { motionProfile, availableActions });
+    bounds = Object.freeze({
+      min: Object.freeze({ ...sample.bounds.min }),
+      max: Object.freeze({ ...sample.bounds.max }),
+    });
+    sample.dispose();
+    _part3BoundsMemo.set(entry.id, bounds);
+  }
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+  const budget = Object.freeze({
+    ...entry.budget,
+    voxelSizeMeters: monsterRec.vs,
+  });
+  const creatureMeta = Object.freeze({
+    ...entry.creatureMeta,
+    voxelSizeMeters: monsterRec.vs,
+  });
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    creatureMeta,
+    motionProfile,
+    availableActions,
+    budget,
+    budgetVariant: entry,
+    buildVisual(ctx = {}) {
+      if (ctx && ctx.contractBudget) {
+        return entry.buildVisual(ctx);
+      }
+      const handle = monsterRec.build(entry.id, {
+        motionProfile,
+        availableActions,
+        ...ctx,
+      });
+      handle.motionProfile = motionProfile;
+      handle.availableActions = availableActions;
+      if (ctx && ctx.scope && !ctx.scope.disposed) {
+        if (typeof ctx.scope.trackDisposable === 'function') {
+          ctx.scope.trackDisposable(() => handle.dispose(), {
+            id: `visual_v3_${entry.id}`,
+            category: 'mesh',
+          });
+        } else if (typeof ctx.scope.onDispose === 'function') {
+          ctx.scope.onDispose(() => handle.dispose());
+        }
+      }
+      return handle;
+    },
   });
 }

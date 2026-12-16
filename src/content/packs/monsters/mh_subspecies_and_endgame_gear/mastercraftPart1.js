@@ -17,6 +17,7 @@ import {
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile } from '../../../../core/creature_motion/AnatomyLoft.js';
 
 function round4(n) {
   return Math.round(Number(n) * 10000) / 10000;
@@ -890,8 +891,333 @@ function makeEndgameSolve(vs, extraFn = null) {
   };
 }
 
-function createWorldRig(id, vs, archetype, ctx, extraSolve = null) {
+function sealEndgameBone(g, ax, ay, az) {
+  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
+  let fallback = 0;
+  for (let r = 0; r <= 4 && !fallback; r += 1) {
+    for (let dy = -r; dy <= r && !fallback; dy += 1) {
+      for (let dz = -r; dz <= r && !fallback; dz += 1) {
+        for (let dx = -r; dx <= r && !fallback; dx += 1) {
+          const v = g.get(x0 + dx, y0 + dy, z0 + dz);
+          if (v) fallback = v & 0xffffff;
+        }
+      }
+    }
+  }
+  if (fallback) {
+    for (let dy = 0; dy <= 1; dy += 1) {
+      for (let dz = 0; dz <= 1; dz += 1) {
+        for (let dx = 0; dx <= 1; dx += 1) {
+          if (!g.get(x0 + dx, y0 + dy, z0 + dz)) {
+            g.set(x0 + dx, y0 + dy, z0 + dz, fallback, 1);
+          }
+        }
+      }
+    }
+  }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+}
+
+function buildFourFoldEndgameWing(wBone, s, side, cfg) {
+  const foldNames = ['shoulder', 'inner', 'wrist', 'tip'];
+  const {
+    parentRoot = 'torso',
+    cuts,
+    ridge,
+    lead,
+    chordAt,
+    camber = 4,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    sparMat,
+    cuffMat,
+    clawMat = null,
+    shadeFn,
+    extraFn = null,
+  } = cfg;
+
+  for (let i = 0; i < 4; i += 1) {
+    const uStart = cuts[i];
+    const uEnd = cuts[i + 1];
+    const boneName = 'wing_' + side + '_' + foldNames[i];
+    const parentName = i === 0 ? parentRoot : 'wing_' + side + '_' + foldNames[i - 1];
+    const pivot = [s * uStart, ridge(uStart), lead(uStart)];
+    const xLo = s < 0 ? -uEnd - 3 : uStart - 3;
+    const xHi = s < 0 ? -uStart + 3 : uEnd + 3;
+
+    wBone(boneName, parentName, pivot, [xLo, xHi, minY, maxY, minZ, maxZ], (wg) => {
+      wg.ellipsoid(pivot[0], pivot[1], pivot[2] - 1, 2.8, 2.5, 2.8, cuffMat || sparMat);
+      for (let u = uStart - 1; u <= uEnd; u += 1) {
+        const along = (u - uStart) / Math.max(1, uEnd - uStart);
+        const top = ridge(u);
+        const front = lead(u);
+        const chord = chordAt(u, i, along);
+        let prevY = top;
+        for (let dz = 0; dz <= chord; dz += 1) {
+          const frac = dz / Math.max(1, chord);
+          const drop = Math.round(camber * (frac * 0.65 + 0.35 * Math.sin(Math.PI * frac)));
+          const curY = top - drop;
+          const yLo = Math.min(prevY, curY) - 1;
+          const yHi = dz <= 1 ? Math.max(prevY, curY) + 1 : Math.max(prevY, curY);
+          for (let yy = yLo; yy <= yHi; yy += 1) {
+            const col = shadeFn(s * u, yy, front - dz, i, dz, chord, u);
+            if (col != null) wg.set(s * u, yy, front - dz, col);
+          }
+          prevY = curY;
+        }
+      }
+      wg.limb(
+        [
+          [s * uStart, ridge(uStart), lead(uStart), i === 0 ? 2.6 : 2.1, i === 0 ? 2.4 : 1.9, i === 0 ? 2.6 : 2.1],
+          [s * uEnd, ridge(uEnd), lead(uEnd), i === 3 ? 1.1 : 1.8, i === 3 ? 1.1 : 1.7, i === 3 ? 1.2 : 1.8],
+        ],
+        sparMat
+      );
+      if (clawMat && i === 2) {
+        wg.limb(
+          [
+            [s * uStart, ridge(uStart) + 1, lead(uStart), 1.9, 1.9, 1.9],
+            [s * (uStart + 3), ridge(uStart) + 6, lead(uStart) + 5, 1.0, 1.0, 1.0],
+          ],
+          clawMat
+        );
+      }
+      if (extraFn) extraFn(wg, i, uStart, uEnd);
+    });
+  }
+}
+
+const W06_PART1_ENDGAME_MOTION = Object.freeze({
+  c8_end_storm_azurewyvern: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 1.32,
+      sway: 0.052,
+      lateral: 0.016,
+      counter: 0.064,
+      wingLag: 0.64,
+      wingAsymmetry: 0.07,
+      glideRatio: 0.48,
+      tailLag: 0.72,
+      crestLag: 0.26,
+      curiosity: 0.22,
+      breathHz: 0.48,
+      breath: 0.007,
+      idle: 'guard',
+      windup: 0.46,
+      strike: 0.2,
+      recovery: 0.54,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'takeoff', 'fly_flap', 'fly_glide', 'bank', 'dive', 'land', 'roar',
+      'attack_bite', 'attack_tail_sweep', 'attack_wing_gust', 'attack_breath', 'attack_pounce',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_venomfog_plumeserpent: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.44,
+      sway: 0.14,
+      lateral: 0.028,
+      counter: 0.05,
+      wingLag: 0.54,
+      wingAsymmetry: 0.08,
+      glideRatio: 0.42,
+      tailLag: 0.78,
+      crestLag: 0.3,
+      curiosity: 0.32,
+      breathHz: 0.52,
+      breath: 0.006,
+      idle: 'coil',
+      windup: 0.38,
+      strike: 0.17,
+      recovery: 0.46,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'takeoff', 'fly_flap', 'fly_glide', 'land', 'backstep', 'roar',
+      'attack_bite', 'attack_breath', 'attack_tail_sweep', 'attack_wing_gust',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_silvercrest_galehawk: {
+    motionProfile: Object.freeze({
+      archetype: 'avian_winged',
+      strideHz: 2.16,
+      sway: 0.048,
+      lateral: 0.014,
+      counter: 0.052,
+      wingLag: 0.52,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.66,
+      tailLag: 0.5,
+      crestLag: 0.22,
+      curiosity: 0.34,
+      breathHz: 0.64,
+      breath: 0.005,
+      idle: 'guard',
+      windup: 0.3,
+      strike: 0.14,
+      recovery: 0.36,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'takeoff', 'fly_flap', 'fly_glide', 'bank', 'dive', 'land', 'backstep', 'roar',
+      'attack_bite', 'attack_pounce', 'attack_wing_gust',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_abyssjaw_lanternwhale: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 0.48,
+      sway: 0.056,
+      lateral: 0.018,
+      counter: 0.04,
+      wingLag: 0.62,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.72,
+      tailLag: 0.78,
+      crestLag: 0.32,
+      curiosity: 0.12,
+      breathHz: 0.28,
+      breath: 0.008,
+      idle: 'prowl',
+      windup: 0.78,
+      strike: 0.34,
+      recovery: 0.88,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank', 'roar',
+      'attack_breach_slam', 'attack_tail_sweep', 'attack_charge', 'attack_bite',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+});
+
+
+const W13_PART1_ENDGAME_MOTION = Object.freeze({
+  c8_end_rediron_moltencrab: {
+    motionProfile: Object.freeze({
+      archetype: 'crustacean_arachnid',
+      strideHz: 1.48,
+      sway: 0.055,
+      lateral: 0.024,
+      counter: 0.042,
+      wingLag: 0,
+      wingAsymmetry: 0,
+      glideRatio: 0,
+      tailLag: 0.28,
+      crestLag: 0.22,
+      curiosity: 0.16,
+      breathHz: 0.44,
+      breath: 0.006,
+      idle: 'guard',
+      windup: 0.54,
+      strike: 0.24,
+      recovery: 0.62,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'roar',
+      'attack_claw_l', 'attack_claw_r', 'attack_charge', 'attack_stomp', 'attack_breath',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_frostbone_archmammoth: {
+    motionProfile: Object.freeze({
+      archetype: 'colossal_boss',
+      strideHz: 0.72,
+      sway: 0.036,
+      lateral: 0.012,
+      counter: 0.048,
+      wingLag: 0,
+      wingAsymmetry: 0,
+      glideRatio: 0,
+      tailLag: 0.56,
+      crestLag: 0.18,
+      curiosity: 0.14,
+      breathHz: 0.32,
+      breath: 0.008,
+      idle: 'guard',
+      windup: 0.76,
+      strike: 0.34,
+      recovery: 0.84,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'roar',
+      'attack_charge', 'attack_stomp', 'attack_tail_sweep', 'attack_breath',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_prismhorn_monocular: {
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.42,
+      sway: 0.044,
+      lateral: 0.015,
+      counter: 0.056,
+      wingLag: 0,
+      wingAsymmetry: 0,
+      glideRatio: 0,
+      tailLag: 0.62,
+      crestLag: 0.24,
+      curiosity: 0.22,
+      breathHz: 0.46,
+      breath: 0.006,
+      idle: 'guard',
+      windup: 0.52,
+      strike: 0.22,
+      recovery: 0.56,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'roar',
+      'attack_charge', 'attack_bite', 'attack_stomp', 'attack_tail_sweep', 'attack_breath',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c8_end_embermane_flamelion: {
+    motionProfile: Object.freeze({
+      archetype: 'quadruped',
+      strideHz: 1.76,
+      sway: 0.058,
+      lateral: 0.018,
+      counter: 0.072,
+      wingLag: 0,
+      wingAsymmetry: 0,
+      glideRatio: 0,
+      tailLag: 0.68,
+      crestLag: 0.28,
+      curiosity: 0.26,
+      breathHz: 0.54,
+      breath: 0.007,
+      idle: 'prowl',
+      windup: 0.36,
+      strike: 0.16,
+      recovery: 0.44,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'backstep', 'roar',
+      'attack_bite', 'attack_pounce', 'attack_claw_l', 'attack_claw_r', 'attack_tail_sweep', 'attack_breath',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+});
+
+function createWorldRig(id, vs, archetype, ctx, extraSolve = null, rigOptions = {}) {
+  const { sealJoints = false, ...restOpts } = rigOptions;
   const { bone, complete } = rig(id, vs, archetype, ctx, {
+    ...restOpts,
     solve: makeEndgameSolve(vs, extraSolve),
   });
   bone('root', null, [0, 0, 0]);
@@ -956,155 +1282,207 @@ function createWorldRig(id, vs, archetype, ctx, extraSolve = null) {
           );
         },
       };
+      wg.limb = (samples, c, m = 1) => {
+        for (let i = 0; i < samples.length - 1; i += 1) {
+          const a = samples[i];
+          const b = samples[i + 1];
+          const dist = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+          const steps = Math.max(2, Math.ceil(dist * 1.8));
+          for (let s = 0; s <= steps; s += 1) {
+            const t = s / steps;
+            g.ellipsoid(
+              a[0] - wx0 + (b[0] - a[0]) * t,
+              a[1] - wy0 + (b[1] - a[1]) * t,
+              a[2] - wz0 + (b[2] - a[2]) * t,
+              a[3] + (b[3] - a[3]) * t,
+              a[4] + (b[4] - a[4]) * t,
+              a[5] + (b[5] - a[5]) * t,
+              wrapCol(c),
+              m
+            );
+          }
+        }
+      };
       sculptFn(wg);
+      if (sealJoints) {
+        sealEndgameBone(g, anchor[0], anchor[1], anchor[2]);
+      }
     });
   }
 
   return { wBone, complete };
 }
 
-// 17. c8_end_storm_azurewyvern (雷暴苍翼龙) — Bipedal thunder wyvern (`avian`, vs=0.028m, 22 nodes)
+// 17. c8_end_storm_azurewyvern (雷暴苍翼龙) - Bipedal thunder wyvern (avian, vs=0.028m, 4-fold wings, <=132k LOD0, D)
 export function buildStormAzurewyvern(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.028, 'avian', ctx);
+  const spec = W06_PART1_ENDGAME_MOTION.c8_end_storm_azurewyvern;
+  const { wBone, complete } = createWorldRig(id, 0.028, 'avian', ctx, null, {
+    lodStep: 3,
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
   const azureScale = paint('scale', 0x1e4e8c);
   const deepCobalt = paint('scale', 0x10284a);
   const paleBelly = paint('scale', 0xa8c7e6);
   const stormCyan = paint('glaze', 0x45f0ff);
   const thunderGold = paint('metal', 0xf0c246);
   const wyvernHorn = paint('endgrain', 0xf2ebd9);
+  const palateCol = 0xc84b68;
+  const throatWallCol = 0x5e1928;
+  const tongueCol = 0xe06d85;
 
-  const bodyShade = (x, y, z) => (y < 36 ? paleBelly(x, y, z) : azureScale(x, y, z));
+  const bodyShade = (x, y, z) => (y < 36 ? paleBelly(x, y, z) : y > 54 ? deepCobalt(x, y, z) : azureScale(x, y, z));
 
-  wBone('pelvis', 'root', [0, 38, -8], [-20, 20, 22, 60, -28, 12], (wg) => {
-    wg.ellipsoid(0, 38, -8, 12.5, 11.0, 15.0, bodyShade);
+  wBone('pelvis', 'root', [0, 38, -8], [-18, 18, 22, 58, -26, 10], (wg) => {
+    wg.ellipsoid(0, 38, -8, 11.8, 10.4, 14.2, bodyShade);
     for (const z of [-18, -10, -2]) {
-      wg.tube([[0, 47, z, 2.2, 2.2, 2.5], [0, 56, z - 4, 1.0, 1.0, 1.2]], thunderGold);
+      wg.limb([[0, 47, z, 2.0, 2.0, 2.2], [0, 55, z - 4, 0.9, 0.9, 1.0]], thunderGold);
     }
   });
 
-  wBone('torso', 'pelvis', [0, 42, 4], [-24, 24, 26, 70, -6, 38], (wg) => {
-    wg.tube(
+  wBone('torso', 'pelvis', [0, 42, 4], [-22, 22, 26, 68, -6, 36], (wg) => {
+    wg.limb(
       [
-        [0, 42, 1, 12.0, 10.5, 8.0],
-        [0, 47, 14, 15.0, 13.5, 12.0],
-        [0, 51, 26, 12.5, 11.5, 9.5],
+        [0, 42, 1, 11.4, 10.0, 7.6],
+        [0, 47, 14, 14.0, 12.6, 11.2],
+        [0, 51, 26, 11.8, 10.8, 8.8],
       ],
-      (x, y, z) => (y < 41 && Math.abs(x) < 8 ? stormCyan(x, y, z) : bodyShade(x, y, z))
+      (x, y, z) => (y < 41 && Math.abs(x) < 7 ? stormCyan(x, y, z) : bodyShade(x, y, z))
     );
-    // Sternum capacitor keel & dorsal thunder spines
-    wg.tube([[0, 37, 10, 4.5, 3.5, 4.5], [0, 42, 26, 4.0, 3.5, 4.0]], stormCyan);
+    wg.limb([[0, 37, 10, 4.0, 3.2, 4.2], [0, 42, 26, 3.6, 3.2, 3.6]], stormCyan);
     for (const z of [7, 16, 24]) {
-      wg.tube([[0, 58, z, 2.4, 2.4, 2.4], [0, 67, z - 4, 1.0, 1.0, 1.0]], thunderGold);
+      wg.limb([[0, 57, z, 2.2, 2.2, 2.2], [0, 66, z - 4, 0.9, 0.9, 0.9]], thunderGold);
     }
   });
 
-  wBone('neck_0', 'torso', [0, 52, 28], [-14, 14, 42, 74, 20, 48], (wg) => {
-    wg.tube([[0, 52, 28, 8.5, 8.5, 6.5], [0, 61, 40, 7.0, 7.0, 6.0]], bodyShade);
-    wg.tube([[0, 60, 34, 1.8, 1.8, 1.8], [0, 68, 30, 0.9, 0.9, 0.9]], thunderGold);
+  wBone('neck_0', 'torso', [0, 52, 28], [-13, 13, 42, 72, 20, 46], (wg) => {
+    wg.ellipsoid(0, 52, 28, 8.2, 8.0, 5.5, azureScale);
+    wg.limb([[0, 52, 28, 8.0, 8.0, 6.0], [0, 61, 40, 6.6, 6.6, 5.6]], bodyShade);
+    wg.limb([[0, 60, 34, 1.7, 1.7, 1.7], [0, 67, 30, 0.9, 0.9, 0.9]], thunderGold);
   });
 
-  wBone('neck_1', 'neck_0', [0, 61, 40], [-13, 13, 52, 82, 33, 59], (wg) => {
-    wg.tube([[0, 61, 40, 6.8, 6.8, 5.5], [0, 69, 51, 5.8, 5.8, 5.5]], bodyShade);
-    wg.tube([[0, 68, 45, 1.6, 1.6, 1.6], [0, 76, 41, 0.9, 0.9, 0.9]], thunderGold);
+  wBone('neck_1', 'neck_0', [0, 61, 40], [-12, 12, 52, 80, 33, 57], (wg) => {
+    wg.ellipsoid(0, 61, 40, 6.6, 6.4, 5.0, azureScale);
+    wg.limb([[0, 61, 40, 6.5, 6.5, 5.2], [0, 69, 51, 5.6, 5.6, 5.2]], bodyShade);
+    wg.limb([[0, 68, 45, 1.5, 1.5, 1.5], [0, 75, 41, 0.9, 0.9, 0.9]], thunderGold);
   });
 
-  wBone('head', 'neck_1', [0, 69, 51], [-24, 24, 56, 94, 30, 84], (wg) => {
-    wg.ellipsoid(0, 70, 56, 8.5, 7.5, 10.0, azureScale);
-    wg.tube([[0, 69, 60, 6.5, 5.5, 6.0], [0, 68, 73, 4.0, 3.8, 5.0], [0, 66, 79, 2.0, 2.4, 2.5]], deepCobalt);
-    wg.tube([[0, 72, 73, 1.6, 1.6, 1.6], [0, 78, 77, 0.9, 0.9, 0.9]], thunderGold);
+  // Roaring azure-wyvern skull with maxillary fangs, coral palate & closed pharyngeal throat back-wall
+  wBone('head', 'neck_1', [0, 69, 51], [-22, 22, 58, 93, 32, 83], (wg) => {
+    wg.ellipsoid(0, 70, 56, 8.2, 7.2, 9.6, azureScale);
+    wg.limb([[0, 69, 60, 6.2, 5.0, 5.6], [0, 68, 72, 3.8, 3.5, 4.8], [0, 67, 79, 2.0, 2.2, 2.4]], deepCobalt);
+    wg.limb([[0, 72, 73, 1.5, 1.5, 1.5], [0, 78, 77, 0.9, 0.9, 0.9]], thunderGold);
+    // Upper coral palate, glowing lightning breath groove & closed pharyngeal throat back-wall
+    wg.box(-3, 66, 60, 3, 67, 74, palateCol);
+    wg.box(-1, 66, 61, 1, 66, 70, stormCyan);
+    wg.box(-5, 63, 56, 5, 69, 59, throatWallCol);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 6.5, 71, 60, 2.2, 2.4, 2.8, stormCyan);
-      wg.tube(
+      wg.ellipsoid(s * 6.2, 71, 60, 2.1, 2.3, 2.6, stormCyan);
+      wg.set(s * 7, 71, 61, deepCobalt);
+      wg.limb(
         [
-          [s * 5, 74, 54, 3.0, 3.0, 3.0],
-          [s * 11, 82, 44, 2.2, 2.2, 2.2],
-          [s * 16, 90, 34, 1.0, 1.0, 1.0],
+          [s * 5, 74, 54, 2.8, 2.8, 2.8],
+          [s * 11, 82, 44, 2.0, 2.0, 2.0],
+          [s * 16, 89, 35, 1.0, 1.0, 1.0],
         ],
         thunderGold
       );
+      wg.limb([[s * 7, 68, 53, 2.0, 2.0, 2.0], [s * 15, 73, 42, 0.9, 0.9, 0.9]], stormCyan);
       for (const fz of [64, 69, 74]) {
-        wg.line([[s * 3.5, 66, fz], [s * 3.5, 62, fz]], wyvernHorn, 0.8);
+        wg.line([[s * 3, 66, fz], [s * 3, 63, fz]], wyvernHorn, 0.8);
       }
     }
   });
 
-  wBone('jaw', 'head', [0, 64, 55], [-11, 11, 56, 70, 49, 79], (wg) => {
-    wg.tube([[0, 64, 55, 5.5, 3.2, 4.5], [0, 62, 72, 3.0, 2.2, 4.0]], paleBelly);
+  // Articulated lower wyvern jaw with overlapping pharyngeal hinge cuff, mandibular fangs & arched tongue
+  wBone('jaw', 'head', [0, 64, 56], [-10, 10, 56, 70, 50, 78], (wg) => {
+    wg.ellipsoid(0, 65, 56, 4.6, 3.2, 3.4, throatWallCol);
+    wg.limb([[0, 63, 57, 5.0, 2.8, 4.2], [0, 61, 72, 2.8, 2.0, 3.8]], paleBelly);
+    wg.limb([[0, 64, 60, 2.4, 1.5, 3.0], [0, 63, 70, 1.4, 1.2, 2.6]], tongueCol);
     for (const s of [-1, 1]) {
-      wg.line([[s * 2.5, 63, 70], [s * 2.5, 66, 71]], wyvernHorn, 0.8);
+      for (const fz of [63, 68, 72]) {
+        wg.line([[s * 2.5, 62, fz], [s * 2.5, 65, fz + 1]], wyvernHorn, 0.75);
+      }
     }
   });
+
+  const wyvernWingCfg = {
+    cuts: [12, 31, 51, 69, 86],
+    ridge: (u) => 54 + Math.round(16 * Math.sin(((u - 12) / 74) * Math.PI * 0.82)),
+    lead: (u) => 19 + Math.round(5 * Math.sin(((u - 12) / 74) * Math.PI) - ((u - 12) / 74) * 14),
+    chordAt: (u, foldIdx, along) =>
+      Math.max(7, Math.round((34 - ((u - 12) / 74) * 21) * (1 - 0.08 * Math.sin(Math.PI * along)))),
+    camber: 5,
+    minY: 38,
+    maxY: 79,
+    minZ: -32,
+    maxZ: 30,
+    sparMat: azureScale,
+    cuffMat: azureScale,
+    clawMat: thunderGold,
+    shadeFn(_wx, _wy, _wz, foldIdx, dz, chord) {
+      if (dz <= 1) return 0xf0c246;
+      if (dz >= chord - 2) return 0x45f0ff;
+      if (dz < chord * 0.38) return foldIdx >= 2 ? 0x163a6b : 0x1e4e8c;
+      return foldIdx >= 2 ? 0x10284a : 0x163a6b;
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    wBone(`ear_${side}`, 'head', [s * 7, 68, 52], [...xBox(4, 20), 62, 78, 38, 56], (wg) => {
-      wg.tube([[s * 7, 68, 52, 2.2, 2.2, 2.2], [s * 16, 73, 42, 1.0, 1.0, 1.0]], stormCyan);
+    buildFourFoldEndgameWing(wBone, s, side, wyvernWingCfg);
+
+    wBone('leg_B' + side + '_upper', 'pelvis', [s * 10, 34, -8], [...xBox(3, 21), 15, 42, -18, 10], (wg) => {
+      wg.ellipsoid(s * 10, 34, -8, 6.2, 6.2, 6.0, azureScale);
+      wg.limb([[s * 10, 34, -8, 5.8, 6.0, 5.8], [s * 13, 20, 2, 4.2, 4.2, 4.2]], azureScale);
     });
 
-    // Inner & outer electric-veined storm wings
-    wBone(`wing_${side}_inner`, 'torso', [s * 13, 53, 18], [...xBox(9, 48), 40, 84, -22, 34], (wg) => {
-      wg.tube([[s * 13, 53, 18, 4.2, 4.2, 4.2], [s * 42, 74, 22, 3.4, 3.4, 3.4]], azureScale);
-      wg.tube([[s * 42, 74, 22, 2.2, 2.2, 2.2], [s * 44, 80, 30, 1.0, 1.0, 1.0]], thunderGold);
-      wg.tri([s * 13, 52, 18], [s * 42, 73, 21], [s * 19, 45, -16], deepCobalt, stormCyan, 0.9);
-      wg.line([[s * 18, 55, 14], [s * 30, 60, 2], [s * 38, 69, 14]], stormCyan, 1.0);
-    });
-
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 42, 74, 22], [...xBox(38, 90), 38, 80, -32, 28], (wg) => {
-      const wrist = [s * 42, 74, 22];
-      const tip1 = [s * 85, 62, 6];
-      const tip2 = [s * 74, 50, -16];
-      const tip3 = [s * 54, 44, -26];
-      wg.tube([[...wrist, 3.2, 3.2, 3.2], [...tip1, 1.3, 1.3, 1.3]], azureScale);
-      wg.line([wrist, tip2], deepCobalt, 1.4);
-      wg.line([wrist, tip3], deepCobalt, 1.4);
-      wg.tri(wrist, tip1, tip2, azureScale, stormCyan, 0.85);
-      wg.tri(wrist, tip2, tip3, deepCobalt, stormCyan, 0.85);
-      wg.line([[s * 46, 71, 16], [s * 65, 61, 2], [s * 79, 61, 4]], thunderGold, 0.9);
-    });
-
-    // Digitigrade wyvern hindlegs
-    wBone(`leg_B${side}_upper`, 'pelvis', [s * 10, 34, -8], [...xBox(3, 22), 15, 42, -18, 10], (wg) => {
-      wg.tube([[s * 10, 34, -8, 6.2, 6.5, 6.2], [s * 13, 20, 2, 4.4, 4.4, 4.4]], azureScale);
-    });
-
-    wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 13, 20, 2], [...xBox(6, 21), 1, 26, -13, 9], (wg) => {
-      wg.tube(
+    wBone('leg_B' + side + '_lower', 'leg_B' + side + '_upper', [s * 13, 20, 2], [...xBox(6, 21), 2, 26, -13, 9], (wg) => {
+      wg.ellipsoid(s * 13, 20, 2, 4.3, 4.3, 4.3, deepCobalt);
+      wg.limb(
         [
-          [s * 13, 20, 2, 4.2, 4.2, 4.2],
-          [s * 13, 11, -7, 3.2, 3.2, 3.2],
-          [s * 13, 4, -2, 3.0, 3.0, 3.0],
+          [s * 13, 20, 2, 4.0, 4.0, 4.0],
+          [s * 13, 11, -7, 3.1, 3.1, 3.1],
+          [s * 13, 4, -2, 2.9, 2.9, 2.9],
         ],
         deepCobalt
       );
     });
 
-    wBone(`foot_B${side}`, `leg_B${side}_lower`, [s * 13, 4, -2], [...xBox(5, 22), 0, 9, -13, 13], (wg) => {
-      wg.ellipsoid(s * 13, 3, -1, 4.2, 2.8, 4.5, deepCobalt);
+    wBone('foot_B' + side, 'leg_B' + side + '_lower', [s * 13, 4, -2], [...xBox(5, 22), 0, 9, -13, 13], (wg) => {
+      const fx = s * 13;
+      wg.ellipsoid(fx, 3, -1, 4.0, 2.6, 4.2, deepCobalt);
+      wg.box(fx - 3, 0, -4, fx + 3, 1, 5, deepCobalt);
       for (const dx of [-3, 0, 3]) {
-        wg.tube([[s * 13 + dx, 2.5, 1, 1.6, 1.6, 1.6], [s * 13 + dx * 1.2, 1.2, 10, 0.9, 0.9, 0.9]], wyvernHorn);
+        wg.limb([[fx + dx, 2.2, 2, 1.5, 1.4, 1.5], [fx + Math.round(dx * 1.2), 0.8, 10, 0.9, 0.8, 0.9]], wyvernHorn);
+        wg.box(fx + Math.round(dx * 1.2), 0, 7, fx + Math.round(dx * 1.2), 1, 10, wyvernHorn);
       }
-      wg.tube([[s * 13, 2.5, -3, 1.5, 1.5, 1.5], [s * 13, 1.2, -10, 0.9, 0.9, 0.9]], wyvernHorn);
+      wg.box(fx - 1, 0, -10, fx + 1, 1, -4, wyvernHorn);
     });
   }
 
-  wBone('tail_0', 'pelvis', [0, 37, -21], [-12, 12, 26, 50, -47, -16], (wg) => {
-    wg.tube([[0, 37, -21, 7.5, 7.0, 6.0], [0, 33, -42, 5.5, 5.2, 5.5]], bodyShade);
-    wg.tube([[0, 42, -31, 1.6, 1.6, 1.6], [0, 48, -35, 0.9, 0.9, 0.9]], thunderGold);
+  wBone('tail_0', 'pelvis', [0, 37, -21], [-11, 11, 26, 50, -47, -16], (wg) => {
+    wg.ellipsoid(0, 37, -21, 7.4, 6.8, 5.5, azureScale);
+    wg.limb([[0, 37, -21, 7.2, 6.8, 5.6], [0, 33, -42, 5.2, 5.0, 5.2]], bodyShade);
+    wg.limb([[0, 42, -31, 1.5, 1.5, 1.5], [0, 48, -35, 0.9, 0.9, 0.9]], thunderGold);
   });
 
   wBone('tail_1', 'tail_0', [0, 33, -42], [-10, 10, 23, 45, -69, -37], (wg) => {
-    wg.tube([[0, 33, -42, 5.4, 5.0, 5.0], [0, 30, -64, 3.8, 3.8, 4.5]], bodyShade);
-    wg.tube([[0, 37, -53, 1.5, 1.5, 1.5], [0, 43, -57, 0.9, 0.9, 0.9]], thunderGold);
+    wg.ellipsoid(0, 33, -42, 5.3, 4.9, 4.6, azureScale);
+    wg.limb([[0, 33, -42, 5.2, 4.8, 4.8], [0, 30, -64, 3.6, 3.6, 4.2]], bodyShade);
+    wg.limb([[0, 37, -53, 1.4, 1.4, 1.4], [0, 43, -57, 0.9, 0.9, 0.9]], thunderGold);
   });
 
   wBone('tail_2', 'tail_1', [0, 30, -64], [-15, 15, 20, 42, -92, -60], (wg) => {
-    wg.tube([[0, 30, -64, 3.6, 3.6, 4.0], [0, 29, -82, 5.8, 4.6, 6.5]], deepCobalt);
+    wg.ellipsoid(0, 30, -64, 3.7, 3.6, 3.8, deepCobalt);
+    wg.limb([[0, 30, -64, 3.5, 3.5, 3.8], [0, 29, -82, 5.4, 4.2, 6.0]], deepCobalt);
     for (const s of [-1, 1]) {
-      wg.tube([[s * 4, 30, -78, 2.0, 2.0, 2.0], [s * 12, 31, -85, 1.0, 1.0, 1.0]], thunderGold);
+      wg.limb([[s * 4, 30, -78, 1.8, 1.8, 1.8], [s * 12, 31, -85, 0.9, 0.9, 0.9]], thunderGold);
     }
-    wg.tube([[0, 32, -80, 2.2, 2.2, 2.2], [0, 38, -89, 1.0, 1.0, 1.0]], stormCyan);
+    wg.limb([[0, 32, -80, 2.0, 2.0, 2.0], [0, 38, -89, 0.9, 0.9, 0.9]], stormCyan);
   });
 
   return complete();
@@ -1112,11 +1490,24 @@ export function buildStormAzurewyvern(id, ctx = {}) {
 
 // 18. c8_end_rediron_moltencrab (赤铁熔甲蟹) — Asymmetric furnace fortress crab (`arachnid`, vs=0.028m, 23 nodes)
 export function buildRedironMoltencrab(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.028, 'arachnid', ctx, (n, t, clip) => {
-    if (n.name === 'arm_L_lower' && clip === 'attack') {
-      n.rotation.x -= 0.42 * Math.sin(5 * t);
+  const spec = W13_PART1_ENDGAME_MOTION.c8_end_rediron_moltencrab;
+  const { wBone, complete } = createWorldRig(
+    id,
+    0.028,
+    'arachnid',
+    ctx,
+    (n, t, clip) => {
+      if (n.name === 'arm_L_lower' && clip === 'attack') {
+        n.rotation.x -= 0.42 * Math.sin(5 * t);
+      }
+    },
+    {
+      motionProfile: ctx.motionProfile ?? spec.motionProfile,
+      availableActions: ctx.availableActions ?? spec.availableActions,
+      sealJoints: true,
     }
-  });
+  );
+  const pharynxDark = paint('ashlar', 0x160a0a);
   const redIron = paint('scale', 0x8f2418);
   const slagBasalt = paint('ashlar', 0x2a1f1e);
   const forgedBronze = paint('metal', 0xc8762e);
@@ -1155,11 +1546,22 @@ export function buildRedironMoltencrab(id, ctx = {}) {
   wBone('head', 'torso', [0, 21, 20], [-16, 16, 13, 32, 15, 31], (wg) => {
     wg.ellipsoid(0, 21, 22, 12.0, 6.5, 6.0, slagBasalt);
     wg.ellipsoid(0, 23, 27, 8.0, 3.5, 3.0, forgedBronze);
+    // Closed pharyngeal furnace wall, ribbed upper mouthplate & crusher teeth
+    wg.box(-7, 16, 20, 7, 23, 23, pharynxDark);
+    wg.box(-5, 20, 24, 5, 21, 27, forgedBronze);
+    for (const x of [-4, -1, 1, 4]) {
+      wg.box(x, 19, 27, x, 20, 28, molarBone);
+    }
   });
 
   wBone('jaw', 'head', [0, 17, 23], [-12, 12, 11, 22, 19, 32], (wg) => {
+    wg.box(-6, 14, 21, 6, 18, 23, pharynxDark);
+    wg.ellipsoid(0, 17, 25, 3.6, 1.3, 3.0, magmaGlow);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 4.5, 16, 26, 4.2, 3.0, 4.0, redIron);
+    }
+    for (const x of [-3, 0, 3]) {
+      wg.box(x, 18, 27, x, 19, 28, molarBone);
     }
     wg.line([[-4, 16, 29], [0, 16, 30], [4, 16, 29]], magmaCore, 1.0);
   });
@@ -1253,12 +1655,68 @@ export function buildRedironMoltencrab(id, ctx = {}) {
 
 // 19. c8_end_frostbone_archmammoth (霜骸古猛犸) — Exo-ribbed glacier mammoth (`quadruped`, vs=0.030m, 23 nodes)
 export function buildFrostboneArchmammoth(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.030, 'quadruped', ctx);
-  const mammothWool = paint('fur', 0x4b3a33);
-  const hoarfrostFur = paint('fur', 0x9ab3c9);
-  const frostBone = paint('endgrain', 0xede6d6);
+  const spec = W13_PART1_ENDGAME_MOTION.c8_end_frostbone_archmammoth;
+  const K = 0.030 / 0.036;
+  const sc = (v) => Math.round(v * K);
+  const { wBone: rawWBone, complete } = createWorldRig(id, 0.036, 'quadruped', ctx, null, {
+    lodStep: 3,
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
+  const wBone = (name, parent, pivot, wBox, sculptFn) => {
+    const sPivot = [sc(pivot[0]), sc(pivot[1]), sc(pivot[2])];
+    const sBox = [
+      Math.floor(wBox[0] * K) - 1,
+      Math.ceil(wBox[1] * K) + 1,
+      Math.max(0, Math.floor(wBox[2] * K) - (wBox[2] === 0 ? 0 : 1)),
+      Math.ceil(wBox[3] * K) + 1,
+      Math.floor(wBox[4] * K) - 1,
+      Math.ceil(wBox[5] * K) + 1,
+    ];
+    rawWBone(name, parent, sPivot, sBox, (wg) => {
+      const swg = {
+        raw: wg.raw,
+        set(x, y, z, c, m = 1) {
+          wg.set(x * K, y * K, z * K, c, m);
+        },
+        box(x0, y0, z0, x1, y1, z1, c, m = 1) {
+          wg.box(x0 * K, y0 * K, z0 * K, x1 * K, y1 * K, z1 * K, c, m);
+        },
+        ellipsoid(cx, cy, cz, rx, ry, rz, c, m = 1) {
+          wg.ellipsoid(cx * K, cy * K, cz * K, rx * K, ry * K, rz * K, c, m);
+        },
+        tube(samples, c, m = 1) {
+          wg.tube(
+            samples.map((s) => [s[0] * K, s[1] * K, s[2] * K, s[3] * K, s[4] * K, s[5] * K]),
+            c,
+            m
+          );
+        },
+        line(pts, c, r = 0, m = 1) {
+          wg.line(
+            pts.map((p) => [p[0] * K, p[1] * K, p[2] * K]),
+            c,
+            r * K,
+            m
+          );
+        },
+      };
+      sculptFn(swg);
+    });
+  };
+  const rawWool = paint('fur', 0x4b3a33);
+  const rawHoarfrost = paint('fur', 0x9ab3c9);
+  const mammothWool = (x, y, z) => rawWool(x & ~3, y & ~3, z & ~3);
+  const hoarfrostFur = (x, y, z) => rawHoarfrost(x & ~3, y & ~3, z & ~3);
+  const rawBone = paint('endgrain', 0xede6d6);
+  const frostBone = (x, y, z) => rawBone(x & ~3, y & ~3, z & ~3);
   const glacierIce = paint('glaze', 0x70e4ff);
-  const deepSlate = paint('ashlar', 0x263240);
+  const rawSlate = paint('ashlar', 0x263240);
+  const deepSlate = (x, y, z) => rawSlate(x & ~3, y & ~3, z & ~3);
+  const pharynxDark = paint('ashlar', 0x181016);
+  const oralTongue = paint('fur', 0x9c4654);
+  const upperPalate = paint('fur', 0x5c2632);
 
   const coatShade = (x, y, z) => (y > 68 || y < 28 ? hoarfrostFur(x, y, z) : mammothWool(x, y, z));
 
@@ -1307,10 +1765,25 @@ export function buildFrostboneArchmammoth(id, ctx = {}) {
       wg.ellipsoid(s * 11, 74, 52, 2.2, 2.2, 2.4, glacierIce);
     }
     wg.tube([[0, 68, 52, 8.5, 8.5, 7.0], [0, 64, 57, 7.5, 7.5, 5.0]], mammothWool);
+    // Closed pharyngeal back-wall, ribbed upper palate & grinding molars
+    wg.box(-6, 58, 41, 6, 67, 44, pharynxDark);
+    wg.box(-5, 62, 45, 5, 64, 53, upperPalate);
+    for (const s of [-1, 1]) {
+      for (const z of [47, 50, 53]) {
+        wg.box(s * 4, 60, z, s * 5, 62, z + 1, frostBone);
+      }
+    }
   });
 
   wBone('jaw', 'head', [0, 58, 43], [-12, 12, 48, 65, 38, 57], (wg) => {
     wg.tube([[0, 58, 43, 7.5, 5.0, 6.0], [0, 55, 52, 5.5, 4.0, 4.5]], hoarfrostFur);
+    wg.box(-5, 54, 41, 5, 59, 44, pharynxDark);
+    wg.ellipsoid(0, 57.5, 47, 3.2, 1.4, 4.6, oralTongue);
+    for (const s of [-1, 1]) {
+      for (const z of [46, 49, 51]) {
+        wg.box(s * 4, 58, z, s * 4, 59, z + 1, frostBone);
+      }
+    }
   });
 
   // 2-stage articulated prehensile mammoth trunk
@@ -1383,107 +1856,129 @@ export function buildFrostboneArchmammoth(id, ctx = {}) {
   return complete();
 }
 
-// 20. c8_end_venomfog_plumeserpent (毒雾飞羽蛇) — Rearing S-coiled winged serpent (`serpentine_aquatic`, vs=0.026m, 16 nodes)
+// 20. c8_end_venomfog_plumeserpent (毒雾飞羽蛇) - Rearing S-coiled 4-fold winged serpent (serpentine_aquatic, vs=0.026m, pinches=0, D)
 export function buildVenomfogPlumeserpent(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.026, 'serpentine_aquatic', ctx);
+  const spec = W06_PART1_ENDGAME_MOTION.c8_end_venomfog_plumeserpent;
+  const { wBone, complete } = createWorldRig(id, 0.026, 'serpentine_aquatic', ctx, null, {
+    lodStep: 2,
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
   const emeraldScale = paint('scale', 0x117a56);
   const abyssalViolet = paint('feather', 0x4b227a);
   const venomMagenta = paint('glaze', 0xe040fb);
   const acidGold = paint('scale', 0xd9c24c);
   const cyanPlume = paint('glaze', 0x3ef0d8);
   const ivoryFang = paint('endgrain', 0xf7f1e1);
+  const palateCol = 0xb83dba;
+  const throatWallCol = 0x4a153b;
 
   const bellyScale = (x, y, z) => (z > 10 && Math.abs(x) < 6 ? acidGold(x, y, z) : emeraldScale(x, y, z));
 
-  // Grounded heavy S-coil resting cleanly on y = 0
-  wBone('pelvis', 'root', [0, 9, -4], [-28, 28, 0, 26, -26, 22], (wg) => {
-    wg.tube(
+  // Grounded heavy S-coil resting cleanly on y = 0 with smooth rear transition into tail_0
+  wBone('pelvis', 'root', [0, 9, -4], [-26, 26, 0, 26, -24, 21], (wg) => {
+    wg.limb(
       [
-        [-20, 7, -18, 7.0, 7.0, 7.0],
-        [-4, 7, -6, 8.2, 7.2, 8.2],
-        [17, 7, 8, 8.5, 7.2, 8.5],
-        [4, 17, 10, 8.0, 8.0, 8.0],
+        [-18, 7, -18, 6.8, 6.6, 6.8],
+        [-4, 8, -6, 8.0, 7.4, 8.0],
+        [15, 8, 8, 8.4, 7.6, 8.4],
+        [4, 17, 11, 8.0, 8.0, 8.0],
       ],
       emeraldScale
     );
-    wg.box(-8, 0, -10, 18, 2, 12, acidGold);
+    wg.box(-8, 0, -10, 16, 2, 12, acidGold);
   });
 
-  wBone('torso', 'pelvis', [4, 17, 10], [-18, 18, 11, 74, -8, 22], (wg) => {
-    wg.tube(
+  wBone('torso', 'pelvis', [4, 17, 11], [-16, 16, 10, 73, -6, 22], (wg) => {
+    wg.limb(
       [
-        [4, 17, 10, 7.8, 7.8, 7.8],
-        [-5, 42, 4, 7.6, 7.6, 7.6],
-        [0, 68, 12, 7.2, 7.2, 7.2],
+        [4, 17, 11, 7.8, 7.8, 7.8],
+        [-3, 42, 8, 7.5, 7.5, 7.5],
+        [0, 68, 13, 7.2, 7.2, 7.2],
       ],
       bellyScale
     );
-    for (let y = 26; y <= 62; y += 9) {
-      wg.tube([[0, y, 4, 2.0, 2.0, 2.0], [0, y + 6, -3, 1.0, 1.0, 1.0]], cyanPlume);
-    }
   });
 
-  wBone('neck_0', 'torso', [0, 68, 12], [-18, 18, 62, 92, 4, 32], (wg) => {
-    wg.tube([[0, 68, 12, 7.0, 7.0, 7.0], [0, 86, 18, 6.5, 6.5, 6.5]], bellyScale);
-    // Inflated glowing magenta-violet venom-fog throat sac
-    wg.ellipsoid(0, 77, 22, 8.2, 9.5, 6.5, venomMagenta);
+  wBone('neck_0', 'torso', [0, 68, 13], [-16, 16, 61, 91, 5, 30], (wg) => {
+    wg.limb([[0, 68, 13, 7.0, 7.0, 7.0], [0, 86, 18, 6.5, 6.5, 6.5]], bellyScale);
+    wg.ellipsoid(0, 77, 21, 7.8, 9.0, 6.2, venomMagenta);
   });
 
-  wBone('neck_1', 'neck_0', [0, 86, 18], [-16, 16, 80, 104, 10, 32], (wg) => {
-    wg.tube([[0, 86, 18, 6.4, 6.4, 6.0], [0, 97, 23, 6.0, 5.8, 5.8]], abyssalViolet);
+  wBone('neck_1', 'neck_0', [0, 86, 18], [-14, 14, 79, 103, 10, 31], (wg) => {
+    wg.limb([[0, 86, 18, 6.4, 6.4, 6.0], [0, 97, 23, 6.0, 5.8, 5.8]], abyssalViolet);
   });
 
-  wBone('head', 'neck_1', [0, 97, 23], [-16, 16, 88, 112, 17, 48], (wg) => {
-    wg.ellipsoid(0, 99, 29, 7.8, 6.0, 9.0, emeraldScale);
-    wg.tube([[0, 98, 33, 6.0, 4.5, 5.5], [0, 97, 43, 3.6, 3.0, 4.0]], emeraldScale);
+  // Venomous serpent skull with hollow fangs, recessed venomous palate & closed pharyngeal back-wall
+  wBone('head', 'neck_1', [0, 97, 23], [-14, 14, 89, 110, 17, 47], (wg) => {
+    wg.ellipsoid(0, 99, 28, 7.4, 5.8, 8.2, emeraldScale);
+    wg.limb([[0, 98, 32, 5.8, 4.2, 5.2], [0, 97, 43, 3.4, 2.8, 3.8]], emeraldScale);
+    wg.box(-3, 95, 31, 3, 96, 41, palateCol);
+    wg.box(-4, 92, 27, 4, 98, 30, throatWallCol);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 5.8, 100, 33, 1.8, 2.0, 2.4, acidGold);
-      wg.tube([[s * 3.2, 96, 40, 1.5, 1.5, 1.5], [s * 3.0, 89, 41, 0.8, 0.8, 0.8]], ivoryFang);
+      wg.ellipsoid(s * 5.6, 100, 33, 1.8, 2.0, 2.3, acidGold);
+      wg.set(s * 6, 100, 34, abyssalViolet);
+      wg.limb([[s * 3.0, 96, 39, 1.3, 1.3, 1.3], [s * 2.8, 92, 41, 0.8, 0.8, 0.8]], ivoryFang);
     }
   });
 
-  wBone('jaw', 'head', [0, 93, 26], [-10, 10, 85, 97, 22, 53], (wg) => {
-    wg.tube([[0, 93, 26, 5.0, 2.6, 4.0], [0, 91, 41, 2.8, 2.0, 3.5]], acidGold);
-    // Forked magenta serpent tongue
-    wg.line([[0, 92, 40], [0, 91, 46]], venomMagenta, 0.9);
-    wg.line([[0, 91, 46], [-3, 90, 50]], venomMagenta, 0.8);
-    wg.line([[0, 91, 46], [3, 90, 50]], venomMagenta, 0.8);
+  // Articulated lower serpent mandible with overlapping hinge seal & forked magenta tongue
+  wBone('jaw', 'head', [0, 93, 27], [-9, 9, 88, 97, 23, 47], (wg) => {
+    wg.ellipsoid(0, 94, 27, 4.0, 2.4, 2.6, throatWallCol);
+    wg.limb([[0, 93, 28, 4.6, 2.2, 3.8], [0, 92, 42, 2.6, 1.8, 3.2]], acidGold);
+    wg.line([[0, 93, 35], [0, 93, 43]], venomMagenta, 0.9);
+    wg.line([[0, 93, 43], [-2, 93, 46]], venomMagenta, 0.75);
+    wg.line([[0, 93, 43], [2, 93, 46]], venomMagenta, 0.75);
   });
+
+  const serpentWingCfg = {
+    parentRoot: 'neck_0',
+    cuts: [7, 19, 32, 44, 55],
+    ridge: (u) => 80 + Math.round(14 * Math.sin(((u - 7) / 48) * Math.PI * 0.78)),
+    lead: (u) => 16 - Math.round(10 * ((u - 7) / 48)),
+    chordAt: (u) => Math.max(6, Math.round(24 * (1 - ((u - 7) / 48) * 0.5))),
+    camber: 4,
+    minY: 54,
+    maxY: 102,
+    minZ: -20,
+    maxZ: 22,
+    sparMat: abyssalViolet,
+    cuffMat: emeraldScale,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (dz <= 1) return emeraldScale(wx, wy, wz);
+      if (dz >= chord - 2) return venomMagenta(wx, wy, wz);
+      if ((Math.abs(wx) + dz) % 6 === 0) return cyanPlume(wx, wy, wz);
+      return foldIdx >= 2 ? cyanPlume(wx, wy, wz) : abyssalViolet(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    // Swept iridescent head-crest plumes
-    wBone(`ear_${side}`, 'head', [s * 5, 102, 26], [...xBox(2, 20), 98, 118, 6, 30], (wg) => {
-      wg.tube([[s * 5, 102, 26, 2.2, 2.2, 2.2], [s * 15, 114, 10, 1.0, 1.0, 1.0]], cyanPlume);
+    wBone('ear_' + side, 'head', [s * 5, 102, 26], [...xBox(2, 20), 98, 118, 6, 30], (wg) => {
+      wg.limb([[s * 5, 102, 26, 2.1, 2.1, 2.1], [s * 15, 114, 10, 1.0, 1.0, 1.0]], cyanPlume);
       wg.tri([s * 5, 101, 25], [s * 15, 114, 10], [s * 11, 102, 13], abyssalViolet, venomMagenta, 0.8);
     });
 
-    // Feathered cobra-hood miasma plume-wings
-    wBone(`wing_${side}_inner`, 'neck_0', [s * 7, 78, 15], [...xBox(4, 34), 56, 98, 2, 24], (wg) => {
-      wg.tube([[s * 7, 78, 15, 3.4, 3.4, 3.0], [s * 28, 90, 12, 2.6, 2.6, 2.4]], abyssalViolet);
-      wg.tri([s * 7, 78, 15], [s * 28, 90, 12], [s * 14, 60, 10], abyssalViolet, cyanPlume, 0.9);
-    });
-
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 28, 90, 12], [...xBox(24, 58), 52, 106, -4, 18], (wg) => {
-      const root = [s * 28, 90, 12];
-      wg.tube([[...root, 2.5, 2.5, 2.4], [s * 53, 98, 5, 1.2, 1.2, 1.2]], emeraldScale);
-      wg.tri(root, [s * 53, 98, 5], [s * 47, 76, 3], cyanPlume, venomMagenta, 0.85);
-      wg.tri(root, [s * 47, 76, 3], [s * 34, 58, 5], abyssalViolet, cyanPlume, 0.85);
-    });
+    buildFourFoldEndgameWing(wBone, s, side, serpentWingCfg);
   }
 
-  wBone('tail_0', 'pelvis', [-20, 7, -18], [-28, -4, 0, 16, -42, -12], (wg) => {
-    wg.tube([[-20, 7, -18, 6.6, 6.4, 6.6], [-10, 6, -36, 5.4, 5.2, 5.4]], emeraldScale);
+  // Smoothly monotonically tapering posterior serpent tail chain (pinches = []) + non-axial tail plume fan
+  wBone('tail_0', 'pelvis', [-18, 7, -18], [-26, -4, 1, 15, -39, -12], (wg) => {
+    wg.limb([[-18, 7, -18, 6.2, 5.6, 6.0], [-9, 7, -35, 5.0, 4.6, 5.0]], emeraldScale);
   });
-  wBone('tail_1', 'tail_0', [-10, 6, -36], [-17, 14, 1, 18, -57, -31], (wg) => {
-    wg.tube([[-10, 6, -36, 5.2, 5.0, 5.2], [7, 10, -52, 4.0, 4.0, 4.0]], emeraldScale);
+  wBone('tail_1', 'tail_0', [-9, 7, -35], [-16, 12, 2, 14, -54, -30], (wg) => {
+    wg.limb([[-9, 7, -35, 4.8, 4.4, 4.8], [5, 7, -50, 3.8, 3.5, 3.8]], emeraldScale);
   });
-  wBone('tail_2', 'tail_1', [7, 10, -52], [-14, 16, 5, 34, -74, -47], (wg) => {
-    wg.tube([[7, 10, -52, 3.8, 3.8, 3.8], [0, 20, -65, 3.2, 3.2, 3.2]], abyssalViolet);
+  wBone('tail_2', 'tail_1', [5, 7, -50], [-8, 12, 3, 13, -67, -46], (wg) => {
+    wg.limb([[5, 7, -50, 3.6, 3.3, 3.6], [0, 7, -64, 2.4, 2.2, 2.6]], abyssalViolet);
+  });
+  wBone('plume_tail', 'tail_2', [0, 7, -64], [-14, 14, 4, 24, -75, -60], (wg) => {
+    wg.ellipsoid(0, 7, -64, 2.4, 2.2, 2.4, abyssalViolet);
     for (let k = -2; k <= 2; k += 1) {
-      wg.tri([0, 20, -64], [k * 5, 30 - Math.abs(k) * 2, -70], [k * 3, 21, -68], cyanPlume, venomMagenta, 0.8);
+      wg.tri([0, 8, -63], [k * 5, 20 - Math.abs(k) * 2, -72], [k * 3, 10, -68], cyanPlume, venomMagenta, 0.8);
     }
   });
 
@@ -1492,7 +1987,15 @@ export function buildVenomfogPlumeserpent(id, ctx = {}) {
 
 // 21. c8_end_prismhorn_monocular (晶角独目兽) — Cyclops prism-horn charger (`quadruped`, vs=0.024m, 20 nodes)
 export function buildPrismhornMonocular(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.024, 'quadruped', ctx);
+  const spec = W13_PART1_ENDGAME_MOTION.c8_end_prismhorn_monocular;
+  const { wBone, complete } = createWorldRig(id, 0.024, 'quadruped', ctx, null, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
+  const pharynxDark = paint('ashlar', 0x140d21);
+  const oralTongue = paint('fur', 0x8f3a66);
+  const upperPalate = paint('fur', 0x4b1d3d);
   const indigoCarapace = paint('scale', 0x26294a);
   const slateHide = paint('ashlar', 0x3f466b);
   const prismCyan = paint('glaze', 0x4df4ff);
@@ -1537,6 +2040,14 @@ export function buildPrismhornMonocular(id, ctx = {}) {
     wg.ellipsoid(0, 43, 50, 5.6, 5.2, 3.2, prismCyan);
     wg.ellipsoid(0, 43, 51.5, 3.6, 3.6, 2.2, cyclopsGold);
     wg.box(0, 41, 53, 0, 45, 54, indigoCarapace);
+    // Closed pharyngeal back-wall, ribbed upper palate & upper fangs
+    wg.box(-6, 34, 35, 6, 41, 38, pharynxDark);
+    wg.box(-5, 36, 39, 5, 38, 49, upperPalate);
+    for (const s of [-1, 1]) {
+      for (const z of [42, 46, 49]) {
+        wg.box(s * 4, 34, z, s * 5, 36, z + 1, crystalWhite);
+      }
+    }
   });
 
   // Colossal helical refraction prism horn jutting forward from brow
@@ -1554,8 +2065,13 @@ export function buildPrismhornMonocular(id, ctx = {}) {
 
   wBone('jaw', 'head', [0, 33, 38], [-13, 13, 25, 42, 33, 57], (wg) => {
     wg.tube([[0, 33, 38, 8.5, 4.5, 5.5], [0, 31, 51, 6.5, 3.8, 5.0]], slateHide);
+    wg.box(-5, 31, 36, 5, 35, 39, pharynxDark);
+    wg.ellipsoid(0, 34, 44, 3.2, 1.3, 5.0, oralTongue);
     for (const s of [-1, 1]) {
       wg.tube([[s * 6, 32, 49, 2.0, 2.0, 2.0], [s * 8, 39, 54, 0.9, 0.9, 0.9]], crystalWhite);
+      for (const z of [41, 45, 48]) {
+        wg.box(s * 4, 34, z, s * 4, 35, z, crystalWhite);
+      }
     }
   });
 
@@ -1613,7 +2129,15 @@ export function buildPrismhornMonocular(id, ctx = {}) {
 
 // 22. c8_end_embermane_flamelion (烬鬃炎狮兽) — Blazing crown-maned apex lion (`quadruped`, vs=0.024m, 20 nodes)
 export function buildEmbermaneFlamelion(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.024, 'quadruped', ctx);
+  const spec = W13_PART1_ENDGAME_MOTION.c8_end_embermane_flamelion;
+  const { wBone, complete } = createWorldRig(id, 0.024, 'quadruped', ctx, null, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
+  const pharynxDark = paint('ashlar', 0x1b0909);
+  const oralTongue = paint('fur', 0xb83232);
+  const upperPalate = paint('fur', 0x631919);
   const tawnyBronze = paint('fur', 0x9c3d16);
   const obsidianHide = paint('scale', 0x291a18);
   const crimsonMane = paint('fur', 0xc92a18);
@@ -1666,14 +2190,26 @@ export function buildEmbermaneFlamelion(id, ctx = {}) {
     wg.ellipsoid(0, 53, 39, 9.5, 8.5, 9.0, tawnyBronze);
     wg.tube([[0, 51, 43, 6.5, 5.0, 5.5], [0, 50, 50, 4.8, 4.0, 4.0]], tawnyBronze);
     wg.ellipsoid(0, 52, 52, 2.2, 1.6, 1.6, obsidianHide);
+    // Closed pharyngeal back-wall, ribbed upper palate & upper cheek teeth
+    wg.box(-5, 46, 35, 5, 52, 38, pharynxDark);
+    wg.box(-4, 48, 39, 4, 50, 49, upperPalate);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.2, 55, 44, 1.8, 1.8, 2.0, solarGold);
       wg.tube([[s * 3.6, 48, 48, 1.5, 1.5, 1.5], [s * 3.5, 43, 49, 0.8, 0.8, 0.8]], lionFang);
+      for (const z of [42, 45]) {
+        wg.box(s * 3, 47, z, s * 4, 48, z, lionFang);
+      }
     }
   });
 
   wBone('jaw', 'head', [0, 45, 37], [-10, 10, 35, 50, 32, 53], (wg) => {
     wg.tube([[0, 45, 37, 5.8, 3.2, 4.5], [0, 43, 48, 4.0, 2.6, 4.0]], tawnyBronze);
+    wg.box(-4, 43, 35, 4, 46, 38, pharynxDark);
+    wg.ellipsoid(0, 45.5, 43, 2.6, 1.1, 4.4, oralTongue);
+    for (const s of [-1, 1]) {
+      wg.box(s * 3, 45, 46, s * 3, 47, 47, lionFang);
+      wg.box(s * 3, 45, 42, s * 3, 46, 43, lionFang);
+    }
     wg.tube([[0, 42, 45, 2.6, 2.6, 2.6], [0, 37, 41, 1.1, 1.1, 1.1]], emberOrange);
   });
 
@@ -1728,21 +2264,30 @@ export function buildEmbermaneFlamelion(id, ctx = {}) {
   return complete();
 }
 
-// 23. c8_end_silvercrest_galehawk (银冠裂风鹰) — Proud silver-crested storm raptor (`avian`, vs=0.024m, 19 nodes)
+// 23. c8_end_silvercrest_galehawk (银冠裂风鹰) - Proud silver-crested storm raptor (avian, vs=0.024m, 4-fold wings, footGap=0, D)
 export function buildSilvercrestGalehawk(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.024, 'avian', ctx);
+  const spec = W06_PART1_ENDGAME_MOTION.c8_end_silvercrest_galehawk;
+  const { wBone, complete } = createWorldRig(id, 0.024, 'avian', ctx, null, {
+    lodStep: 2,
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
   const silverPlume = paint('feather', 0xdce6f2);
   const stormSlate = paint('feather', 0x3b4f6b);
   const galeCyan = paint('glaze', 0x4ef2e2);
   const raptorGold = paint('metal', 0xebb63b);
   const talonObsidian = paint('metal', 0x1e242e);
+  const palateCol = 0xd66876;
+  const throatWallCol = 0x782834;
+  const tongueCol = 0xf08a96;
 
   wBone('pelvis', 'root', [0, 31, -7], [-16, 16, 18, 45, -23, 8], (wg) => {
     wg.ellipsoid(0, 31, -7, 10.5, 10.0, 13.0, stormSlate);
   });
 
   wBone('torso', 'pelvis', [0, 42, 4], [-18, 18, 28, 62, -10, 22], (wg) => {
-    wg.tube(
+    wg.limb(
       [
         [0, 35, -3, 11.0, 10.5, 9.5],
         [0, 45, 5, 13.0, 13.5, 12.0],
@@ -1754,81 +2299,93 @@ export function buildSilvercrestGalehawk(id, ctx = {}) {
   });
 
   wBone('neck_0', 'torso', [0, 55, 10], [-13, 13, 49, 69, 2, 23], (wg) => {
-    wg.tube([[0, 55, 10, 8.2, 8.0, 7.5], [0, 64, 14, 6.8, 6.8, 6.5]], silverPlume);
+    wg.ellipsoid(0, 55, 10, 8.2, 8.0, 7.2, silverPlume);
+    wg.limb([[0, 55, 10, 8.2, 8.0, 7.5], [0, 64, 14, 6.8, 6.8, 6.5]], silverPlume);
   });
 
+  // Storm-raptor skull with hooked golden maxilla, recessed coral palate & closed pharyngeal back-wall
   wBone('head', 'neck_0', [0, 64, 14], [-12, 12, 56, 86, -4, 36], (wg) => {
     wg.ellipsoid(0, 66, 18, 7.2, 6.8, 8.0, silverPlume);
-    // Hooked golden storm-raptor upper beak
-    wg.tube(
+    wg.limb(
       [
-        [0, 65, 24, 4.0, 3.8, 4.0],
-        [0, 64, 30, 2.2, 2.5, 3.0],
+        [0, 65, 24, 4.0, 3.6, 4.0],
+        [0, 64, 30, 2.2, 2.4, 3.0],
         [0, 59, 32, 1.0, 1.4, 1.2],
       ],
       raptorGold
     );
-    // Central razor-edged silver wind-cutter crest
+    wg.box(-2, 62, 24, 2, 63, 29, palateCol);
+    wg.box(-3, 60, 20, 3, 65, 23, throatWallCol);
     wg.tri([0, 70, 19], [0, 83, 1], [0, 68, 8], silverPlume, galeCyan, 1.0);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.5, 67, 21, 1.8, 1.8, 2.0, raptorGold);
+      wg.set(s * 6, 67, 22, talonObsidian);
     }
   });
 
-  wBone('jaw', 'head', [0, 60, 19], [-7, 7, 55, 65, 16, 31], (wg) => {
-    wg.tube([[0, 60, 19, 3.2, 2.0, 3.0], [0, 60, 27, 1.6, 1.4, 2.2]], raptorGold);
+  wBone('jaw', 'head', [0, 60, 20], [-7, 7, 55, 65, 16, 31], (wg) => {
+    wg.ellipsoid(0, 61, 20, 3.0, 2.0, 2.2, throatWallCol);
+    wg.limb([[0, 60, 20, 3.0, 1.8, 2.8], [0, 60, 28, 1.5, 1.3, 2.0]], raptorGold);
+    wg.box(-1, 61, 22, 1, 61, 27, tongueCol);
   });
+
+  const galehawkWingCfg = {
+    cuts: [11, 27, 44, 59, 72],
+    ridge: (u) => 50 + Math.round(15 * Math.sin(((u - 11) / 61) * Math.PI * 0.78)),
+    lead: (u) => 8 + Math.round(3 * Math.sin(((u - 11) / 61) * Math.PI) - ((u - 11) / 61) * 14),
+    chordAt: (u, foldIdx, along) =>
+      Math.max(6, Math.round((27 - ((u - 11) / 61) * 16) * (1 - 0.06 * Math.sin(Math.PI * along)))),
+    camber: 4,
+    minY: 36,
+    maxY: 72,
+    minZ: -30,
+    maxZ: 16,
+    sparMat: silverPlume,
+    cuffMat: silverPlume,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (dz <= 1) return silverPlume(wx, wy, wz);
+      if (dz >= chord - 2) return galeCyan(wx, wy, wz);
+      if (foldIdx === 0) return silverPlume(wx, wy, wz);
+      return (foldIdx + dz) % 4 === 0 ? silverPlume(wx, wy, wz) : stormSlate(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    wBone(`ear_${side}`, 'head', [s * 5, 68, 15], [...xBox(3, 18), 64, 81, -2, 19], (wg) => {
-      wg.tube([[s * 5, 68, 15, 2.0, 2.0, 2.0], [s * 14, 78, 2, 0.9, 0.9, 0.9]], galeCyan);
+    wBone('ear_' + side, 'head', [s * 5, 68, 15], [...xBox(3, 18), 64, 81, -2, 19], (wg) => {
+      wg.limb([[s * 5, 68, 15, 2.0, 2.0, 2.0], [s * 14, 78, 2, 0.9, 0.9, 0.9]], galeCyan);
     });
 
-    // Mantled layered feathered raptor wings
-    wBone(`wing_${side}_inner`, 'torso', [s * 11, 50, 7], [...xBox(8, 41), 38, 72, -20, 16], (wg) => {
-      wg.tube([[s * 11, 50, 7, 3.8, 3.8, 3.8], [s * 36, 66, 9, 3.2, 3.2, 3.2]], silverPlume);
-      wg.tri([s * 11, 49, 7], [s * 36, 65, 8], [s * 22, 43, -15], silverPlume, stormSlate, 1.0);
-      wg.tri([s * 22, 43, -15], [s * 36, 65, 8], [s * 37, 47, -15], stormSlate, galeCyan, 0.95);
+    buildFourFoldEndgameWing(wBone, s, side, galehawkWingCfg);
+
+    wBone('leg_B' + side + '_upper', 'pelvis', [s * 8, 27, -4], [...xBox(2, 16), 11, 33, -11, 6], (wg) => {
+      wg.ellipsoid(s * 8, 27, -4, 4.8, 5.0, 4.8, silverPlume);
+      wg.limb([[s * 8, 27, -4, 4.6, 5.0, 4.6], [s * 9, 14, 1, 3.4, 3.4, 3.4]], silverPlume);
     });
 
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 36, 66, 9], [...xBox(32, 74), 38, 72, -28, 14], (wg) => {
-      const wrist = [s * 36, 66, 9];
-      wg.tube([[...wrist, 3.0, 3.0, 3.0], [s * 70, 56, -4, 1.3, 1.3, 1.3]], silverPlume);
-      const tips = [
-        [s * 70, 56, -4],
-        [s * 65, 50, -14],
-        [s * 56, 46, -21],
-        [s * 44, 44, -22],
-      ];
-      for (let i = 0; i < tips.length - 1; i += 1) {
-        wg.tri(wrist, tips[i], tips[i + 1], i % 2 === 0 ? silverPlume : stormSlate, galeCyan, 0.9);
-      }
-    });
-
-    // Feathered tibia & golden-scaled taloned raptor tarsi grounded at y = 0
-    wBone(`leg_B${side}_upper`, 'pelvis', [s * 8, 27, -4], [...xBox(2, 16), 11, 33, -11, 6], (wg) => {
-      wg.tube([[s * 8, 27, -4, 4.8, 5.2, 4.8], [s * 9, 14, 1, 3.4, 3.4, 3.4]], silverPlume);
-    });
-
-    wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 9, 14, 1], [...xBox(2, 17), 0, 19, -9, 13], (wg) => {
-      wg.tube([[s * 9, 14, 1, 3.0, 3.0, 3.0], [s * 9, 3, 2, 2.8, 2.5, 2.8]], raptorGold);
+    wBone('leg_B' + side + '_lower', 'leg_B' + side + '_upper', [s * 9, 14, 1], [...xBox(2, 17), 0, 19, -9, 13], (wg) => {
+      const lx = s * 9;
+      wg.ellipsoid(lx, 14, 1, 3.2, 3.2, 3.2, raptorGold);
+      wg.limb([[lx, 14, 1, 3.0, 3.0, 3.0], [lx, 2.5, 2, 2.8, 2.3, 2.8]], raptorGold);
+      wg.box(lx - 2, 0, -1, lx + 2, 1, 5, raptorGold);
       for (const dx of [-3, 0, 3]) {
-        wg.tube([[s * 9 + dx, 2.5, 3, 1.4, 1.4, 1.4], [s * 9 + dx * 1.1, 1.0, 10, 0.9, 0.9, 0.9]], talonObsidian);
+        wg.limb([[lx + dx, 2.2, 3, 1.3, 1.3, 1.3], [lx + Math.round(dx * 1.1), 0.8, 10, 0.9, 0.8, 0.9]], talonObsidian);
+        wg.box(lx + Math.round(dx * 1.1), 0, 7, lx + Math.round(dx * 1.1), 1, 10, talonObsidian);
       }
-      wg.tube([[s * 9, 2.5, 0, 1.4, 1.4, 1.4], [s * 9, 1.0, -7, 0.9, 0.9, 0.9]], talonObsidian);
+      wg.box(lx - 1, 0, -7, lx + 1, 1, -1, talonObsidian);
     });
   }
 
   wBone('tail_0', 'pelvis', [0, 28, -18], [-10, 10, 19, 34, -36, -14], (wg) => {
-    wg.tube([[0, 28, -18, 5.8, 4.0, 5.0], [0, 23, -32, 5.2, 3.2, 4.5]], stormSlate);
+    wg.limb([[0, 28, -18, 5.8, 4.0, 5.0], [0, 23, -32, 5.2, 3.2, 4.5]], stormSlate);
   });
   wBone('tail_1', 'tail_0', [0, 23, -32], [-13, 13, 14, 28, -49, -28], (wg) => {
-    wg.tube([[0, 23, -32, 5.2, 3.0, 4.0], [0, 18, -45, 7.0, 2.6, 4.0]], silverPlume);
+    wg.limb([[0, 23, -32, 5.2, 3.0, 4.0], [0, 18, -45, 7.0, 2.6, 4.0]], silverPlume);
   });
   wBone('tail_2', 'tail_1', [0, 18, -45], [-19, 19, 9, 24, -66, -41], (wg) => {
+    wg.ellipsoid(0, 18, -45, 4.2, 2.4, 3.0, silverPlume);
     for (const s of [-1, 1]) {
       wg.tri([0, 18, -45], [s * 16, 13, -62], [s * 5, 15, -56], silverPlume, galeCyan, 0.95);
     }
@@ -1837,113 +2394,214 @@ export function buildSilvercrestGalehawk(id, ctx = {}) {
   return complete();
 }
 
-// 24. c8_end_abyssjaw_lanternwhale (渊颚灯笼鲸) — Bioluminescent abyssal angler-leviathan (`serpentine_aquatic`, vs=0.030m, 15 nodes)
+// 24. c8_end_abyssjaw_lanternwhale (渊颚灯笼鲸) - Continuous loft leviathan + 4-fold flippers + baleen/tongue/closed throat + D
+const LANTERNWHALE_SECTIONS = axialProfile([
+  [-82, 22, 3.6, 3.8],
+  [-62, 22, 7.4, 7.0],
+  [-42, 22, 11.6, 10.8],
+  [-20, 22, 16.4, 15.6],
+  [4, 22, 20.8, 20.6],
+  [14, 22, 21.5, 22.0],
+  [28, 24, 19.2, 19.6],
+  [42, 25, 16.2, 16.4],
+  [54, 26, 12.2, 11.8],
+  [62, 26, 7.2, 6.8],
+  [65, 26, 3.6, 3.4],
+]);
+
 export function buildAbyssjawLanternwhale(id, ctx = {}) {
-  const { wBone, complete } = createWorldRig(id, 0.030, 'serpentine_aquatic', ctx);
+  const spec = W06_PART1_ENDGAME_MOTION.c8_end_abyssjaw_lanternwhale;
+  const { wBone, complete } = createWorldRig(id, 0.03, 'serpentine_aquatic', ctx, null, {
+    lodStep: 2,
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    sealJoints: true,
+  });
   const trenchBlue = paint('scale', 0x10213b);
   const abyssalIndigo = paint('scale', 0x1f3d63);
   const throatPleat = paint('timber', 0x67809e);
+  const pleatGroove = paint('scale', 0x384e69);
   const lureCyan = paint('glaze', 0x3bf7ff);
   const lanternGold = paint('glaze', 0xffe46b);
   const whaleFang = paint('endgrain', 0xf2ece1);
+  const baleenMat = paint('thatch', 0x9aa8bf);
+  const palateCol = 0x702d4a;
+  const throatWallCol = 0x3d1628;
+  const whaleTongueCol = 0x9e3b58;
 
-  const whaleShade = (x, y, z) => {
-    if (y < 14) return throatPleat(x, y, z);
-    if (Math.abs(y - 24) <= 2 && Math.abs(z) % 8 < 3) return lureCyan(x, y, z);
-    return y > 32 ? trenchBlue(x, y, z) : abyssalIndigo(x, y, z);
+  const whaleSkin = (wx, wy, wz, cY, rY) => {
+    const vNorm = (wy - cY) / Math.max(1, rY);
+    if (vNorm < -0.34) {
+      if (wz > -8 && Math.abs(wx) % 3 === 1) return pleatGroove(wx, wy, wz);
+      return throatPleat(wx, wy, wz);
+    }
+    if (Math.abs(wy - 25) <= 1.5 && Math.abs(wz) % 9 < 3) return lureCyan(wx, wy, wz);
+    return vNorm > 0.3 ? trenchBlue(wx, wy, wz) : abyssalIndigo(wx, wy, wz);
   };
 
-  wBone('torso', 'root', [0, 24, 6], [-26, 26, 0, 48, -28, 38], (wg) => {
-    wg.ellipsoid(0, 24, 6, 21.5, 19.0, 29.0, whaleShade);
-    // Twin ventral armored keel skids touching y = 0 cleanly
-    for (const s of [-1, 1]) {
-      wg.box(s * 8 - 2, 0, -6, s * 8 + 2, 7, 18, trenchBlue);
+  function loftWhale(wg, wz0, wz1, filterFn = null) {
+    for (let wz = wz0; wz <= wz1; wz += 1) {
+      const [cY, rX, rY] = LANTERNWHALE_SECTIONS(wz);
+      const maxDx = Math.floor(rX);
+      for (let wx = -maxDx; wx <= maxDx; wx += 1) {
+        const dy = rY * Math.sqrt(Math.max(0, 1 - (wx / Math.max(0.8, rX)) ** 2));
+        const yLo = Math.ceil(cY - dy);
+        const yHi = Math.floor(cY + dy);
+        for (let wy = yLo; wy <= yHi; wy += 1) {
+          const col = filterFn
+            ? filterFn(wx, wy, wz, cY, rX, rY, yLo, yHi)
+            : whaleSkin(wx, wy, wz, cY, rY);
+          if (col != null) wg.set(wx, wy, wz, col);
+        }
+      }
     }
+  }
+
+  // Torso (wz = -19..29, touches exact y = 0 smoothly at chest wz = 14)
+  wBone('torso', 'root', [0, 22, 8], [-24, 24, 0, 46, -21, 31], (wg) => {
+    loftWhale(wg, -19, 29);
   });
 
-  wBone('fin_dorsal', 'torso', [0, 41, -4], [-5, 5, 38, 62, -23, 3], (wg) => {
-    wg.tri([0, 41, 0], [0, 59, -19], [0, 41, -15], trenchBlue, lureCyan, 1.1);
+  wBone('fin_dorsal', 'torso', [0, 40, -5], [-5, 5, 36, 61, -24, 3], (wg) => {
+    wg.tri([0, 39, 1], [0, 58, -19], [0, 39, -15], trenchBlue, lureCyan, 1.1);
   });
 
-  wBone('head', 'torso', [0, 27, 31], [-22, 22, 14, 47, 25, 63], (wg) => {
-    wg.ellipsoid(0, 29, 43, 18.0, 14.5, 16.5, trenchBlue);
+  // Head: arched abyssal rostrum + hanging fringed baleen plates + outer fangs + vaulted palate + closed pharyngeal throat wall
+  wBone('head', 'torso', [0, 27, 29], [-22, 22, 18, 46, 26, 67], (wg) => {
+    loftWhale(wg, 27, 65, (wx, wy, wz, cY, rX, rY) => {
+      if (wz >= 33 && wz <= 64 && wy < 25) {
+        // Hanging baleen comb curtain along upper jaw margins above open mouth chamber
+        const edgeDist = rX * Math.sqrt(Math.max(0, 1 - ((25 - cY) / Math.max(1, rY)) ** 2)) - Math.abs(wx);
+        if (wz >= 36 && wz <= 59 && wy >= 20 && edgeDist >= 0.6 && edgeDist <= 2.4 && wz % 2 === 0) {
+          return baleenMat(wx, wy, wz);
+        }
+        return null;
+      }
+      // Solidly closed dark-crimson pharyngeal throat back-wall sealing rear of oral cavity (wz = 28..33)
+      if (wz >= 28 && wz <= 33 && Math.abs(wx) <= Math.max(3, Math.floor(rX - 3)) && wy >= 19 && wy <= 31) {
+        return throatWallCol;
+      }
+      // Vaulted oral roof palate inside open upper rostrum
+      if (wz >= 34 && wz <= 61 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 3)) && wy >= 25 && wy <= 26) {
+        return palateCol;
+      }
+      return whaleSkin(wx, wy, wz, cY, rY);
+    });
+
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 15, 29, 45, 2.4, 2.4, 2.8, lanternGold);
-      for (const z of [39, 45, 51, 56]) {
-        wg.tube([[s * (13 - (z - 39) * 0.35), 19, z, 1.6, 1.6, 1.6], [s * (12 - (z - 39) * 0.35), 14, z, 0.8, 0.8, 0.8]], whaleFang);
+      wg.ellipsoid(s * 15, 30, 43, 2.2, 2.2, 2.6, lanternGold);
+      wg.set(s * 16, 30, 44, trenchBlue);
+      for (const fz of [39, 45, 51, 57]) {
+        const [, rX] = LANTERNWHALE_SECTIONS(fz);
+        const fx = s * Math.max(3, Math.floor(rX - 2));
+        wg.limb([[fx, 25, fz, 1.3, 1.3, 1.3], [fx, 21, fz, 0.8, 0.8, 0.8]], whaleFang);
       }
     }
   });
 
-  // Cavernous fanged abyssal angler lower jaw
-  wBone('jaw', 'head', [0, 16, 30], [-20, 20, 4, 26, 25, 67], (wg) => {
-    wg.tube(
-      [
-        [0, 16, 30, 15.5, 5.5, 6.0],
-        [0, 11, 46, 14.5, 5.0, 10.0],
-        [0, 15, 61, 9.5, 4.5, 5.5],
-      ],
-      throatPleat
-    );
+  // Cavernous rorqual lower jaw with grooved pleats, massive domed whale tongue, outer fangs & closed pharyngeal back-wall
+  wBone('jaw', 'head', [0, 17, 30], [-21, 21, 2, 25, 26, 66], (wg) => {
+    loftWhale(wg, 27, 64, (wx, wy, wz, cY, rX, rY, yLo) => {
+      if (wy > 21) return null;
+      if (wz <= 33 && Math.abs(wx) <= Math.max(3, Math.floor(rX - 3)) && wy >= 14) {
+        return throatWallCol;
+      }
+      // Open cavernous lower oral bowl with domed muscular whale tongue in center
+      if (wz >= 34 && wz <= 60 && wy >= yLo + 4) {
+        const maxW = Math.max(2, rX - 3);
+        if (Math.abs(wx) < maxW) {
+          const tongueTop = yLo + 5 + Math.round(2.5 * Math.cos(((wz - 46) / 16) * Math.PI * 0.5) * (1 - (wx / maxW) ** 2));
+          return wy <= tongueTop && wz <= 56 ? whaleTongueCol : null;
+        }
+      }
+      return whaleSkin(wx, wy, wz, cY, rY);
+    });
+
     for (const s of [-1, 1]) {
-      for (const z of [38, 44, 50, 56, 61]) {
-        const x = s * (13 - (z - 38) * 0.3);
-        wg.tube([[x, 14, z, 1.8, 1.8, 1.8], [x * 0.92, 22, z - 1, 0.9, 0.9, 0.9]], whaleFang);
+      for (const fz of [38, 44, 50, 56, 61]) {
+        const [, rX] = LANTERNWHALE_SECTIONS(fz);
+        const fx = s * Math.max(3, Math.floor(rX - 2));
+        wg.limb([[fx, 19, fz, 1.4, 1.4, 1.4], [fx, 23, fz - 1, 0.8, 0.8, 0.8]], whaleFang);
       }
     }
   });
 
-  // Overarching bioluminescent angler stalk & lantern orb
-  wBone('lure_stalk', 'head', [0, 41, 43], [-6, 6, 38, 62, 39, 76], (wg) => {
-    wg.tube(
+  wBone('lure_stalk', 'head', [0, 39, 43], [-6, 6, 36, 61, 39, 76], (wg) => {
+    wg.limb(
       [
-        [0, 41, 43, 3.0, 3.0, 3.0],
-        [0, 57, 56, 2.2, 2.2, 2.2],
-        [0, 49, 72, 1.8, 1.8, 1.8],
+        [0, 39, 43, 2.8, 2.8, 2.8],
+        [0, 56, 56, 2.1, 2.1, 2.1],
+        [0, 49, 72, 1.7, 1.7, 1.7],
       ],
       abyssalIndigo
     );
   });
 
   wBone('lure_bulb', 'lure_stalk', [0, 49, 72], [-10, 10, 34, 57, 65, 81], (wg) => {
-    wg.ellipsoid(0, 47, 73, 5.8, 6.5, 5.8, lureCyan);
-    wg.ellipsoid(0, 47, 75, 3.4, 3.8, 3.4, lanternGold);
+    wg.ellipsoid(0, 47, 73, 5.5, 6.2, 5.5, lureCyan);
+    wg.ellipsoid(0, 47, 75, 3.2, 3.6, 3.2, lanternGold);
     for (const dx of [-3, 0, 3]) {
-      wg.line([[dx, 42, 73], [dx * 1.3, 36, 71]], lureCyan, 0.9);
+      wg.line([[dx, 42, 73], [Math.round(dx * 1.3), 36, 71]], lureCyan, 0.9);
     }
   });
+
+  // 4-Fold Long Humpback-Style Pectoral Flippers (wings = [4, 4]) with scalloped cyan nodules & overlapping joint cuffs
+  const whaleFlipperCfg = {
+    cuts: [19, 31, 43, 54, 65],
+    ridge: (u) => 17 - Math.round(9 * Math.sin(((u - 19) / 46) * Math.PI * 0.65)),
+    lead: (u) => 14 - Math.round(22 * Math.pow((u - 19) / 46, 1.18)),
+    chordAt: (u) => Math.max(5, Math.round(16 * Math.pow(1 - (u - 19) / 50, 0.55) + 1.5 * Math.sin(u * 0.8))),
+    camber: 2,
+    minY: 3,
+    maxY: 22,
+    minZ: -28,
+    maxZ: 18,
+    sparMat: trenchBlue,
+    cuffMat: trenchBlue,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord, u) {
+      if (dz <= 1) return u % 4 === 0 ? lureCyan(wx, wy, wz) : trenchBlue(wx, wy, wz);
+      if (dz >= chord - 1) return lureCyan(wx, wy, wz);
+      return foldIdx >= 2 ? trenchBlue(wx, wy, wz) : abyssalIndigo(wx, wy, wz);
+    },
+  };
 
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const xBox = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
 
-    wBone(`ear_${side}`, 'head', [s * 16, 23, 40], [...xBox(13, 29), 10, 27, 30, 44], (wg) => {
-      wg.tube([[s * 16, 23, 40, 2.0, 2.0, 2.0], [s * 26, 13, 34, 1.0, 1.0, 1.0]], lureCyan);
+    wBone('ear_' + side, 'head', [s * 16, 26, 38], [...xBox(13, 28), 14, 30, 29, 43], (wg) => {
+      wg.limb([[s * 16, 26, 38, 2.0, 2.0, 2.0], [s * 25, 16, 32, 1.0, 1.0, 1.0]], lureCyan);
     });
 
-    // Swept pectoral flippers
-    wBone(`wing_${side}_inner`, 'torso', [s * 19, 17, 12], [...xBox(16, 53), 4, 22, -16, 18], (wg) => {
-      wg.tube([[s * 19, 17, 12, 4.2, 2.5, 5.5], [s * 49, 7, -10, 2.0, 1.4, 3.0]], trenchBlue);
-      wg.tri([s * 19, 17, 14], [s * 49, 7, -10], [s * 23, 14, -8], abyssalIndigo, lureCyan, 1.0);
-    });
+    buildFourFoldEndgameWing(wBone, s, side, whaleFlipperCfg);
   }
 
-  wBone('pelvis', 'torso', [0, 23, -21], [-18, 18, 10, 37, -48, -16], (wg) => {
-    wg.tube([[0, 23, -21, 15.0, 13.5, 8.0], [0, 22, -43, 11.0, 10.0, 8.0]], whaleShade);
+  // Continuous posterior body & peduncle chain (pelvis -> tail_0 -> tail_1 -> horizontal flukes tail_2)
+  wBone('pelvis', 'torso', [0, 22, -20], [-19, 19, 5, 40, -44, -17], (wg) => {
+    loftWhale(wg, -42, -18);
   });
 
-  wBone('tail_0', 'pelvis', [0, 22, -43], [-14, 14, 12, 33, -67, -38], (wg) => {
-    wg.tube([[0, 22, -43, 10.5, 9.5, 6.0], [0, 22, -62, 7.5, 7.0, 6.0]], abyssalIndigo);
+  wBone('tail_0', 'pelvis', [0, 22, -42], [-14, 14, 10, 35, -64, -39], (wg) => {
+    loftWhale(wg, -62, -40);
   });
 
-  wBone('tail_1', 'tail_0', [0, 22, -62], [-10, 10, 14, 30, -84, -57], (wg) => {
-    wg.tube([[0, 22, -62, 7.2, 6.8, 5.5], [0, 22, -80, 4.8, 4.5, 5.0]], trenchBlue);
+  wBone('tail_1', 'tail_0', [0, 22, -62], [-10, 10, 14, 31, -84, -59], (wg) => {
+    loftWhale(wg, -82, -60);
   });
 
-  wBone('tail_2', 'tail_1', [0, 22, -80], [-36, 36, 17, 27, -104, -76], (wg) => {
-    wg.ellipsoid(0, 22, -82, 5.5, 3.0, 5.0, trenchBlue);
-    for (const s of [-1, 1]) {
-      wg.tri([0, 22, -80], [s * 33, 22, -100], [s * 8, 22, -93], trenchBlue, lureCyan, 1.05);
+  // Broad horizontal whale tail flukes keeping vertical envelope strictly non-increasing (pinches = 0!)
+  wBone('tail_2', 'tail_1', [0, 22, -81], [-36, 36, 17, 27, -104, -78], (wg) => {
+    wg.ellipsoid(0, 22, -81, 4.2, 3.2, 3.5, trenchBlue);
+    for (let x = -34; x <= 34; x += 1) {
+      const t = Math.abs(x) / 34;
+      const front = -80 - Math.round(15 * Math.pow(t, 1.35));
+      const chord = Math.max(3, Math.round(4 + 12 * Math.pow(1 - t, 0.6) - 5 * Math.max(0, 1 - t * 7)));
+      const liftY = Math.round(2 * t * t);
+      const halfThick = t < 0.35 ? 2 : 1;
+      for (let dz = 0; dz <= chord; dz += 1) {
+        const col = dz >= chord - 1 ? lureCyan : Math.abs(x) % 7 === 0 ? abyssalIndigo : trenchBlue;
+        wg.box(x, 22 - halfThick + liftY, front - dz, x, 22 + halfThick + liftY, front - dz, col);
+      }
     }
   });
 
@@ -1974,20 +2632,71 @@ export const PART1_ENDGAME_CONFIGS = Object.freeze({
   c8_end_part_galewing_dunefish: Object.freeze({ build: buildPartGalewingDunefish, vs: 0.0066, span: [54, 62, 31] }),
 
   // 8 Articulated Endgame Subspecies & Elder-Class Monsters (`creatures_fauna_and_pets`)
-  c8_end_storm_azurewyvern: Object.freeze({ build: buildStormAzurewyvern, vs: 0.028, span: [173, 91, 172] }),
-  c8_end_rediron_moltencrab: Object.freeze({ build: buildRedironMoltencrab, vs: 0.028, span: [127, 58, 94] }),
-  c8_end_frostbone_archmammoth: Object.freeze({ build: buildFrostboneArchmammoth, vs: 0.03, span: [53, 105, 157] }),
-  c8_end_venomfog_plumeserpent: Object.freeze({ build: buildVenomfogPlumeserpent, vs: 0.026, span: [109, 116, 121] }),
-  c8_end_prismhorn_monocular: Object.freeze({ build: buildPrismhornMonocular, vs: 0.024, span: [47, 68, 165] }),
-  c8_end_embermane_flamelion: Object.freeze({ build: buildEmbermaneFlamelion, vs: 0.024, span: [51, 79, 135] }),
-  c8_end_silvercrest_galehawk: Object.freeze({ build: buildSilvercrestGalehawk, vs: 0.024, span: [143, 84, 96] }),
-  c8_end_abyssjaw_lanternwhale: Object.freeze({ build: buildAbyssjawLanternwhale, vs: 0.03, span: [103, 61, 180] }),
+  c8_end_storm_azurewyvern: Object.freeze({
+    build: buildStormAzurewyvern,
+    vs: 0.028,
+    span: [175, 91, 171],
+    motionProfile: W06_PART1_ENDGAME_MOTION.c8_end_storm_azurewyvern.motionProfile,
+    availableActions: W06_PART1_ENDGAME_MOTION.c8_end_storm_azurewyvern.availableActions,
+  }),
+  c8_end_rediron_moltencrab: Object.freeze({
+    build: buildRedironMoltencrab,
+    vs: 0.028,
+    span: [127, 58, 94],
+    motionProfile: W13_PART1_ENDGAME_MOTION.c8_end_rediron_moltencrab.motionProfile,
+    availableActions: W13_PART1_ENDGAME_MOTION.c8_end_rediron_moltencrab.availableActions,
+  }),
+  c8_end_frostbone_archmammoth: Object.freeze({
+    build: buildFrostboneArchmammoth,
+    vs: 0.036,
+    span: [43, 87, 130],
+    motionProfile: W13_PART1_ENDGAME_MOTION.c8_end_frostbone_archmammoth.motionProfile,
+    availableActions: W13_PART1_ENDGAME_MOTION.c8_end_frostbone_archmammoth.availableActions,
+  }),
+  c8_end_venomfog_plumeserpent: Object.freeze({
+    build: buildVenomfogPlumeserpent,
+    vs: 0.026,
+    span: [113, 116, 119],
+    motionProfile: W06_PART1_ENDGAME_MOTION.c8_end_venomfog_plumeserpent.motionProfile,
+    availableActions: W06_PART1_ENDGAME_MOTION.c8_end_venomfog_plumeserpent.availableActions,
+  }),
+  c8_end_prismhorn_monocular: Object.freeze({
+    build: buildPrismhornMonocular,
+    vs: 0.024,
+    span: [47, 68, 165],
+    motionProfile: W13_PART1_ENDGAME_MOTION.c8_end_prismhorn_monocular.motionProfile,
+    availableActions: W13_PART1_ENDGAME_MOTION.c8_end_prismhorn_monocular.availableActions,
+  }),
+  c8_end_embermane_flamelion: Object.freeze({
+    build: buildEmbermaneFlamelion,
+    vs: 0.024,
+    span: [51, 79, 135],
+    motionProfile: W13_PART1_ENDGAME_MOTION.c8_end_embermane_flamelion.motionProfile,
+    availableActions: W13_PART1_ENDGAME_MOTION.c8_end_embermane_flamelion.availableActions,
+  }),
+  c8_end_silvercrest_galehawk: Object.freeze({
+    build: buildSilvercrestGalehawk,
+    vs: 0.024,
+    span: [147, 85, 96],
+    motionProfile: W06_PART1_ENDGAME_MOTION.c8_end_silvercrest_galehawk.motionProfile,
+    availableActions: W06_PART1_ENDGAME_MOTION.c8_end_silvercrest_galehawk.availableActions,
+  }),
+  c8_end_abyssjaw_lanternwhale: Object.freeze({
+    build: buildAbyssjawLanternwhale,
+    vs: 0.03,
+    span: [133, 60, 179],
+    motionProfile: W06_PART1_ENDGAME_MOTION.c8_end_abyssjaw_lanternwhale.motionProfile,
+    availableActions: W06_PART1_ENDGAME_MOTION.c8_end_abyssjaw_lanternwhale.availableActions,
+  }),
 });
 
 export function upgradePart1EndgameEntry(entry) {
   const cfg = PART1_ENDGAME_CONFIGS[entry.id];
   if (!cfg) return entry;
-  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.motionProfile) overrides.motionProfile = cfg.motionProfile;
+  if (cfg.availableActions) overrides.availableActions = cfg.availableActions;
+  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
   if (!upgraded.creatureMeta) return upgraded;
   const b = upgraded.bounds;
   const scaledSockets = Object.freeze(

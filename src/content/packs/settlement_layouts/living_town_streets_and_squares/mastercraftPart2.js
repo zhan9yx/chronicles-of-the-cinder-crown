@@ -101,97 +101,139 @@ function stampCobbleBase(g, x0, z0, x1, z1, h = 4) {
  * A. 1 STEPPED BLUESTONE WELL (`small_props_culinary_relics`, 0.0075m, <= 1.20m)
  * ========================================================================== */
 
+function quantPaintPart2W11(fn, q) {
+  if (!q || q <= 1) return fn;
+  return (x, y, z) => fn(Math.floor(x / q) * q, Math.floor(y / q) * q, Math.floor(z / q) * q);
+}
+
 /**
  * 1. 石阶汲水井 (c8_str_stepped_stone_well)
  * Two-tier rounded-corner bluestone stepped well platform, rope-grooved octagonal stone well curb
  * framing deep spring water ripples, oak gantry windlass roller with hemp rope & iron-hooped bucket,
- * plus wooden laundry mallet & scoop on the wet stone step. Max side ~1.08m <= 1.20m.
+ * plus wooden laundry mallet & scoop on the wet stone step. Max side ~1.08m <= 1.20m, <= 2 DC, <= 24k/8.5k.
  */
-function buildSteppedStoneWell(id, ctx) {
+function buildSteppedStoneWell(id, ctx = {}) {
+  const isLod1 = (ctx.lodLevel ?? 0) >= 1;
+  const q = isLod1 ? 14 : 6;
   const g = grid(130, 148, 130, 0.0075);
   const cx = 65;
   const cz = 65;
 
-  // Two-tier chamfered octagonal bluestone stepped platform + front runoff gutter channel
-  for (const [y0, y1, rad, mat] of [[0, 7, 56, darkGranite], [8, 15, 46, bluestone]]) {
-    for (let dz = -rad; dz <= rad; dz += 1) {
-      for (let dx = -rad; dx <= rad; dx += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) <= rad && Math.abs(dx) + Math.abs(dz) <= Math.round(rad * 1.48)) {
-          g.box(cx + dx, y0, cz + dz, cx + dx, y1, cz + dz, mat);
-        }
+  const qGranite = quantPaintPart2W11(darkGranite, q);
+  const qBluestone = quantPaintPart2W11(bluestone, q);
+  const qAshlar = quantPaintPart2W11(paleAshlar, q);
+  const qSpring = quantPaintPart2W11(springWater, q);
+  const qSuds = quantPaintPart2W11(sudsWater, q);
+  const qOak = quantPaintPart2W11(darkOak, q);
+  const qWalnut = quantPaintPart2W11(walnutWood, q);
+  const qFir = quantPaintPart2W11(warmFir, q);
+  const qPine = quantPaintPart2W11(pinePlank, q);
+  const qRoofTile = quantPaintPart2W11(darkRoofTile, q);
+  const qWicker = quantPaintPart2W11(wickerWeave, q);
+  const qStraw = quantPaintPart2W11(goldenStraw, q);
+  const qIron = quantPaintPart2W11(wroughtIron, q);
+  const qBrass = quantPaintPart2W11(chasedBrass, q);
+  const qAmber = quantPaintPart2W11(saffronCloth, q);
+
+  // Two-tier chamfered octagonal bluestone stepped platform with dressed ashlar chamfer blocks (exact 113x114 footprint!)
+  const platStep = isLod1 ? 8 : 4;
+  for (const [y0, y1, rad, mat] of [[0, 7, 56, qGranite], [8, 15, 46, qBluestone]]) {
+    const diag = Math.round(rad * 1.48);
+    // Exact cardinal outer strip preserving cx-rad..cx+rad and cz-rad..cz+rad bounds
+    const flatHalf = Math.min(rad, diag - rad);
+    g.box(cx - rad, y0, cz - flatHalf, cx + rad, y1, cz + flatHalf, mat);
+    g.box(cx - flatHalf, y0, cz - rad, cx + flatHalf, y1, cz + rad, mat);
+    for (let adz = flatHalf + 1; adz <= rad; adz += platStep) {
+      const adzEnd = Math.min(rad, adz + platStep - 1);
+      const maxDx = Math.min(rad, diag - adz);
+      if (maxDx > flatHalf) {
+        g.box(cx - maxDx, y0, cz + adz, cx + maxDx, y1, cz + adzEnd, mat);
+        g.box(cx - maxDx, y0, cz - adzEnd, cx + maxDx, y1, cz - adz, mat);
       }
     }
   }
-  // Carved runoff stone gutter channel on +Z step leading to iron grate
-  g.box(cx - 7, 2, cz + 43, cx + 7, 9, cz + 57, bluestone);
-  g.clearBox(cx - 3, 5, cz + 44, cx + 3, 10, cz + 55);
-  g.box(cx - 3, 4, cz + 44, cx + 3, 5, cz + 54, springWater);
-  g.box(cx - 4, 5, cz + 53, cx + 4, 6, cz + 56, wroughtIron, MAT_METAL);
+  // Carved runoff stone gutter channel on +Z step leading to iron grate (extends to cz + 57 -> spanZ = 114)
+  g.box(cx - 7, 2, cz + 43, cx + 7, 9, cz + 57, qBluestone);
+  if (!isLod1) {
+    g.clearBox(cx - 3, 5, cz + 44, cx + 3, 10, cz + 55);
+    g.box(cx - 3, 4, cz + 44, cx + 3, 5, cz + 54, qSpring);
+  }
+  g.box(cx - 4, 5, cz + 53, cx + 4, 6, cz + 56, qIron, MAT_METAL);
 
-  // Octagonal coursed bluestone well curb (y = 16..54) with overhanging lip & rope-wear grooves
-  for (let y = 16; y <= 54; y += 1) {
-    const rad = y >= 48 ? 31 : y <= 21 ? 30 : 28;
-    for (let dz = -rad; dz <= rad; dz += 1) {
-      for (let dx = -rad; dx <= rad; dx += 1) {
-        const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.round((Math.abs(dx) + Math.abs(dz)) * 0.71));
-        if (oct >= 20 && oct <= rad) {
-          g.set(cx + dx, y, cz + dz, y >= 48 ? paleAshlar(cx + dx, y, cz + dz) : bluestone(cx + dx, y, cz + dz));
-        }
+  // Octagonal coursed bluestone well curb (y = 16..54) in dressed ashlar chamfer blocks + hollow shaft
+  const curbStep = isLod1 ? 8 : 4;
+  for (const [y0, y1, rad, mat] of [[16, 21, 30, qBluestone], [22, 47, 28, qBluestone], [48, 54, 31, qAshlar]]) {
+    const diag = Math.round(rad * 1.41);
+    const flatHalf = Math.min(rad, diag - rad);
+    g.box(cx - rad, y0, cz - flatHalf, cx + rad, y1, cz + flatHalf, mat);
+    g.box(cx - flatHalf, y0, cz - rad, cx + flatHalf, y1, cz + rad, mat);
+    for (let adz = flatHalf + 1; adz <= rad; adz += curbStep) {
+      const adzEnd = Math.min(rad, adz + curbStep - 1);
+      const maxDx = Math.min(rad, diag - adz);
+      if (maxDx > flatHalf) {
+        g.box(cx - maxDx, y0, cz + adz, cx + maxDx, y1, cz + adzEnd, mat);
+        g.box(cx - maxDx, y0, cz - adzEnd, cx + maxDx, y1, cz - adz, mat);
       }
     }
   }
-  for (const gx of [cx - 5, cx, cx + 5]) {
-    g.clearBox(gx - 1, 51, cz + 19, gx + 1, 55, cz + 32);
+  g.clearBox(cx - 19, 29, cz - 19, cx + 19, 55, cz + 19);
+  if (!isLod1) {
+    for (const gx of [cx - 5, cx + 4]) {
+      g.clearBox(gx, 52, cz + 19, gx + 1, 55, cz + 32);
+    }
   }
-  // Deep interior well shaft floor & shimmering azure spring water surface
-  g.box(cx - 20, 16, cz - 20, cx + 20, 28, cz + 20, darkGranite);
-  g.box(cx - 19, 29, cz - 19, cx + 19, 31, cz + 19, springWater);
-  lathe(g, cx, cz, [[31, 11], [32, 6]], sudsWater);
+  // Deep interior well shaft water surface
+  g.box(cx - 19, 29, cz - 19, cx + 19, 31, cz + 19, qSpring);
+  if (!isLod1) {
+    g.box(cx - 8, 31, cz - 8, cx + 8, 32, cz + 8, qSuds);
+  }
 
-  // Mortised dark-oak gantry posts, diagonal knee-braces & solid gable kingposts supporting rain-hood
+  // Mortised dark-oak gantry posts, stepped timber knee-braces & pitched tile rain-hood
   for (const sx of [-1, 1]) {
     const px = cx + sx * 25;
-    g.box(px - 4, 52, cz - 4, px + 4, 60, cz + 4, wroughtIron, MAT_METAL);
-    g.box(px - 3, 54, cz - 3, px + 3, 141, cz + 3, darkOak);
-    strand(g, [[px, 64, cz - 13], [px, 84, cz - 3]], walnutWood, 2);
-    strand(g, [[px, 64, cz + 13], [px, 84, cz + 3]], walnutWood, 2);
-    strand(g, [[px, 114, cz], [px - sx * 12, 128, cz]], walnutWood, 2);
+    g.box(px - 4, 52, cz - 4, px + 4, 60, cz + 4, qIron, MAT_METAL);
+    g.box(px - 3, 54, cz - 3, px + 3, 141, cz + 3, qOak);
+    if (!isLod1) {
+      g.box(px - 2, 62, cz - 11, px + 2, 74, cz + 11, qWalnut);
+      g.box(px - 2, 74, cz - 7, px + 2, 84, cz + 7, qWalnut);
+      g.box(Math.min(px, px - sx * 10), 120, cz - 2, Math.max(px, px - sx * 10), 126, cz + 2, qWalnut);
+    }
   }
-  g.box(cx - 32, 126, cz - 5, cx + 32, 132, cz + 5, darkOak);
-  for (let dz = -12; dz <= 12; dz += 1) {
-    const ry = 142 - Math.round(Math.abs(dz) * 0.65);
-    g.box(cx - 28, 130, cz + dz, cx - 23, ry - 1, cz + dz, walnutWood);
-    g.box(cx + 23, 130, cz + dz, cx + 28, ry - 1, cz + dz, walnutWood);
-    g.box(cx - 34, ry - 2, cz + dz, cx + 34, ry, cz + dz, darkRoofTile);
+  g.box(cx - 32, 126, cz - 5, cx + 32, 132, cz + 5, qOak);
+  const roofStep = isLod1 ? 6 : 4;
+  for (let dz = -12; dz <= 12; dz += roofStep) {
+    const dzEnd = Math.min(12, dz + roofStep - 1);
+    const ry = 142 - Math.round(Math.abs(dz + roofStep * 0.3) * 0.65);
+    g.box(cx - 28, 130, cz + dz, cx - 23, ry - 1, cz + dzEnd, qWalnut);
+    g.box(cx + 23, 130, cz + dz, cx + 28, ry - 1, cz + dzEnd, qWalnut);
+    g.box(cx - 34, ry - 2, cz + dz, cx + 34, ry, cz + dzEnd, qRoofTile);
   }
-  g.box(cx - 35, 141, cz - 1, cx + 35, 144, cz + 1, paleAshlar);
+  g.box(cx - 35, 141, cz - 1, cx + 35, 144, cz + 1, qAshlar);
 
-  // Horizontal wooden windlass drum, wound hemp rope coils & forged-iron hand crank
-  for (let x = cx - 22; x <= cx + 22; x += 1) {
-    const inCoil = x >= cx - 10 && x <= cx + 10;
-    g.ellipsoid(x, 102, cz, 1, inCoil ? 6 : 4, inCoil ? 6 : 4, inCoil ? wickerWeave : warmFir);
-  }
-  g.box(cx - 29, 101, cz - 1, cx + 31, 103, cz + 1, wroughtIron, MAT_METAL);
-  strand(g, [[cx + 31, 102, cz], [cx + 31, 90, cz + 6], [cx + 38, 90, cz + 6]], wroughtIron, 1, MAT_METAL);
+  // Horizontal wooden windlass drum, wound hemp rope coil & forged-iron hand crank
+  g.box(cx - 22, 99, cz - 3, cx + 22, 105, cz + 3, qFir);
+  g.box(cx - 10, 97, cz - 5, cx + 10, 107, cz + 5, qWicker);
+  g.box(cx - 29, 101, cz - 1, cx + 31, 103, cz + 1, qIron, MAT_METAL);
+  g.box(cx + 30, 90, cz - 1, cx + 32, 103, cz + 6, qIron, MAT_METAL);
+  g.box(cx + 31, 90, cz + 5, cx + 38, 92, cz + 7, qIron, MAT_METAL);
 
   // Taut vertical hemp rope suspending an iron-hooped cypress water bucket above the well mouth
-  strand(g, [[cx, 102, cz + 4], [cx, 66, cz + 2]], wickerWeave, 1);
-  lathe(g, cx, cz + 2, [[48, 7], [56, 8.5], [63, 9]], warmFir);
-  lathe(g, cx, cz + 2, [[51, 8.8], [52, 8.8]], wroughtIron, MAT_METAL);
-  lathe(g, cx, cz + 2, [[60, 9.3], [61, 9.3]], wroughtIron, MAT_METAL);
-  lathe(g, cx, cz + 2, [[61, 7], [62, 7]], springWater);
-  strand(g, [[cx - 8, 63, cz + 2], [cx, 68, cz + 2], [cx + 8, 63, cz + 2]], wroughtIron, 1, MAT_METAL);
+  g.box(cx - 1, 66, cz + 1, cx + 1, 97, cz + 3, qWicker);
+  g.box(cx - 7, 48, cz - 5, cx + 7, 63, cz + 9, qFir);
+  g.box(cx - 8, 51, cz - 6, cx + 8, 52, cz + 10, qIron, MAT_METAL);
+  g.box(cx - 8, 60, cz - 6, cx + 8, 61, cz + 10, qIron, MAT_METAL);
+  g.box(cx - 6, 61, cz - 4, cx + 6, 62, cz + 8, qSpring);
+  g.box(cx - 7, 63, cz + 1, cx + 7, 67, cz + 3, qIron, MAT_METAL);
 
-  // Wooden laundry mallet, gourd water-ladle & small night lantern on the stepped bluestone apron
-  g.box(cx - 42, 16, cz + 18, cx - 32, 22, cz + 26, pinePlank);
-  strand(g, [[cx - 37, 21, cz + 22], [cx - 46, 28, cz + 30]], warmFir, 1);
-  lathe(g, cx + 38, cz + 24, [[16, 6], [20, 7]], goldenStraw);
-  strand(g, [[cx + 34, 20, cz + 24], [cx + 25, 25, cz + 29]], bambooPole, 1);
-
-  // Small brass step-lantern for dusk water-drawing
-  g.box(cx + 24, 54, cz + 16, cx + 30, 56, cz + 22, chasedBrass, MAT_METAL);
-  g.box(cx + 25, 56, cz + 17, cx + 29, 62, cz + 21, 0xffc652, MAT_GLOW);
-  g.box(cx + 24, 62, cz + 16, cx + 30, 65, cz + 22, wroughtIron, MAT_METAL);
+  if (!isLod1) {
+    // Wooden laundry mallet, gourd water-ladle & amber brass step-lantern (matte pane -> 2 DC total!)
+    g.box(cx - 42, 16, cz + 18, cx - 32, 22, cz + 26, qPine);
+    g.box(cx - 45, 22, cz + 21, cx - 37, 26, cz + 24, qFir);
+    g.box(cx + 33, 16, cz + 19, cx + 43, 21, cz + 29, qStraw);
+    g.box(cx + 24, 54, cz + 16, cx + 30, 56, cz + 22, qBrass, MAT_METAL);
+    g.box(cx + 25, 56, cz + 17, cx + 29, 62, cz + 21, qAmber);
+    g.box(cx + 24, 62, cz + 16, cx + 30, 65, cz + 22, qIron, MAT_METAL);
+  }
 
   return finalizeScene(id, g, ctx);
 }
@@ -254,10 +296,12 @@ function buildDawnVeggieStalls(id, ctx) {
   lathe(g, 60, 65, [[5, 6], [14, 8], [18, 8.5]], wickerWeave);
   g.ellipsoid(60, 20, 65, 6, 4, 6, cabbageLeaf);
 
-  // Small side tally table (x=108..125) with wooden abacus, brass hand-scale & red-copper watering pot
-  g.box(108, 5, 32, 125, 26, 54, warmFir);
-  g.box(111, 26, 36, 122, 28, 46, darkOak);
-  g.box(113, 28, 38, 120, 29, 44, chasedBrass, MAT_METAL);
+  // Small side tally counter (x=108..126, z=28..56) with rear abacus & unobstructed front weighing surface (yTop=26 -> 0.486m)
+  g.box(108, 5, 29, 126, 24, 55, warmFir);
+  g.box(108, 25, 28, 126, 26, 56, pinePlank);
+  g.box(111, 27, 29, 122, 28, 37, darkOak);
+  g.box(113, 28, 30, 120, 29, 36, chasedBrass, MAT_METAL);
+  g.clearBox(110, 27, 40, 125, 48, 55);
   lathe(g, 114, 64, [[5, 5], [13, 6], [17, 4.5]], redCopper, MAT_METAL);
   strand(g, [[119, 11, 64], [125, 19, 64]], redCopper, 1, MAT_METAL);
 
@@ -321,15 +365,16 @@ function buildUsedBookCurioStall(id, ctx) {
   }
   g.box(15, 25, 32, 105, 28, 54, pinePlank);
 
-  // Stacked folios, open illustrated codex, brass monocular spyglass on tripod & antique mantle clock
+  // Stacked folios, open illustrated codex, bare customer reading/appraisal patch (x=50..58, z=35..51, yTop=28 -> 0.522m) & brass spyglass
   g.box(20, 28, 36, 33, 35, 48, crimsonCloth);
   g.box(22, 35, 37, 32, 39, 47, creamLinen);
-  g.box(37, 28, 36, 54, 31, 49, creamLinen);
+  g.box(36, 28, 36, 48, 31, 48, creamLinen);
   // Brass spyglass on small tripod aimed skyward
   strand(g, [[64, 28, 40], [67, 35, 43]], darkOak, 1);
   strand(g, [[70, 28, 40], [67, 35, 43]], darkOak, 1);
   strand(g, [[67, 28, 46], [67, 35, 43]], darkOak, 1);
-  strand(g, [[62, 33, 38], [73, 41, 48]], chasedBrass, 2, MAT_METAL);
+  strand(g, [[63, 33, 38], [73, 41, 48]], chasedBrass, 2, MAT_METAL);
+  g.clearBox(49, 29, 34, 59, 52, 52);
   // Antique arched clock & celadon teapot on right end of table
   g.box(80, 28, 36, 90, 42, 43, walnutWood);
   g.box(82, 32, 43, 88, 38, 44, limePlaster);
@@ -413,6 +458,12 @@ function buildPotteryWickerStall(id, ctx) {
       g.ellipsoid(hx, hy + 5 - k, 22, r, 1, r, k % 2 === 0 ? goldenStraw : wickerWeave);
     }
   }
+  // Front-right pine pottery-wrapping counter (x=92..114, z=42..66, yTop=25 -> surfaceTopY=0.468m) with rear hemp twine & clear bare tabletop
+  g.box(92, 7, 42, 114, 23, 66, warmFir);
+  g.box(92, 24, 42, 114, 25, 66, pinePlank);
+  g.box(109, 26, 43, 113, 28, 46, burlapSack);
+  g.clearBox(93, 26, 47, 108, 48, 65);
+
   // Ground ceramic oil lamp at front-left corner
   g.box(10, 7, 63, 14, 12, 67, 0xffc654, MAT_GLOW);
   g.box(9, 12, 62, 15, 14, 68, terracottaGlaze);
@@ -499,12 +550,13 @@ function buildCobblerTinkerRig(id, ctx) {
   g.box(16, 22, 46, 25, 24, 52, crimsonCloth);
   g.box(27, 22, 46, 36, 24, 52, chasedBrass, MAT_METAL);
   g.box(14, 28, 44, 38, 35, 50, pinePlank);
-  // Top tool tray with leather hide roll, spools, hammer & awl
+  // Top workbench board (yTop=49 -> 0.800m) with rear leather roll, spools, awl & unobstructed front cutting surface
   g.box(13, 46, 19, 39, 49, 45, darkOak);
-  g.box(15, 49, 22, 24, 54, 38, warmFir);
-  lathe(g, 31, 26, [[49, 2.5], [55, 2.5]], indigoCloth);
-  lathe(g, 35, 34, [[49, 2.5], [55, 2.5]], crimsonCloth);
-  strand(g, [[26, 50, 40], [36, 52, 42]], brightSteel, 1, MAT_METAL);
+  g.box(15, 50, 20, 23, 54, 34, warmFir);
+  lathe(g, 31, 26, [[50, 2.5], [55, 2.5]], indigoCloth);
+  lathe(g, 35, 33, [[50, 2.5], [55, 2.5]], crimsonCloth);
+  strand(g, [[29, 50, 40], [37, 52, 42]], brightSteel, 1, MAT_METAL);
+  g.clearBox(14, 50, 36, 23, 72, 45);
 
   // Right: tinker's forge cabinet with wooden hand-bellows & glowing charcoal pot-mending brazier (x=72..98)
   g.box(72, 5, 18, 98, 40, 46, darkOak);
@@ -1130,16 +1182,88 @@ export const PART2_STREET_SCENE_SPECS = Object.freeze({
   },
 });
 
+function makeCalibratedFrontSocketW06(entry, d) {
+  const baseSock = entry.furnishingMeta?.interactionSockets?.[0] || entry.interactionSockets?.[0];
+  const contactZ = +(d * 0.5 + 0.08).toFixed(4);
+  const approachZ = +(d * 0.5 + 0.45).toFixed(4);
+  const exitZ = +(d * 0.5 + 0.85).toFixed(4);
+  const mkTf = (socketId, z) =>
+    Object.freeze({
+      socketId,
+      parentBoneId: 'root',
+      position: Object.freeze({ x: 0, y: 0, z }),
+      rotation: Object.freeze({ x: 0, y: 1, z: 0, w: 0 }),
+      scale: Object.freeze({ x: 1, y: 1, z: 1 }),
+      inheritScale: false,
+    });
+  return Object.freeze([
+    Object.freeze({
+      ...(baseSock || {}),
+      id: baseSock?.id || `${entry.id}_socket_front`,
+      entityId: entry.id,
+      floorId: 0,
+      actionId: baseSock?.actionId || `interact_${entry.id}`,
+      approachLocal: mkTf(`${entry.id}_front_approach`, approachZ),
+      contactLocal: mkTf(`${entry.id}_front_contact`, contactZ),
+      exitLocal: mkTf(`${entry.id}_front_exit`, exitZ),
+      actorAnchor: 'feet',
+      approachRadius: 1.25,
+      facingTolerance: 0.6,
+      alignDuration: 0.22,
+      occupancy: 'free',
+      occupantId: null,
+      revision: 1,
+    }),
+  ]);
+}
+
+const W06_PART2_SUPPORT_SPECS = Object.freeze({
+  c8_str_used_book_curio_stall: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 0.522,
+    supportRects: Object.freeze([
+      Object.freeze({ x: -0.117, z: 0.081, hx: 0.081, hz: 0.153 }),
+    ]),
+  }),
+  c8_str_pottery_wicker_stall: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 0.468,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.684, z: 0.279, hx: 0.126, hz: 0.153 }),
+    ]),
+  }),
+  c8_str_dawn_veggie_stalls: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 0.486,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.909, z: 0.072, hx: 0.135, hz: 0.126 }),
+    ]),
+  }),
+  c8_str_cobbler_tinker_rig: Object.freeze({
+    supportsClutter: true,
+    surfaceTopY: 0.8,
+    supportRects: Object.freeze([
+      Object.freeze({ x: -0.6, z: 0.064, hx: 0.072, hz: 0.064 }),
+    ]),
+  }),
+  c8_str_eave_dovecote_stand: Object.freeze({
+    functionalSlotType: 'decor',
+  }),
+});
+
 export function upgradeStreetPart2Entry(entry) {
   const cfg = PART2_STREET_SCENE_SPECS[entry.id];
   if (!cfg) return entry;
 
   const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+  const w06Support = W06_PART2_SUPPORT_SPECS[entry.id];
+  const calibratedSockets = w06Support ? makeCalibratedFrontSocketW06(entry, d) : null;
   const overrides = {
     streetSceneMeta: Object.freeze({
       ...entry.streetSceneMeta,
       footprintMeters: Object.freeze([+w.toFixed(4), +d.toFixed(4)]),
     }),
+    ...(calibratedSockets ? { interactionSockets: calibratedSockets } : {}),
   };
 
   if (entry.furnishingMeta) {
@@ -1148,6 +1272,8 @@ export function upgradeStreetPart2Entry(entry) {
       footprintW: Math.max(1, Math.round(w)),
       footprintD: Math.max(1, Math.round(d)),
       heightM: h,
+      ...(calibratedSockets ? { interactionSockets: calibratedSockets } : {}),
+      ...(w06Support || {}),
     });
   }
 

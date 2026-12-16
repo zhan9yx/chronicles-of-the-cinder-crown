@@ -282,13 +282,94 @@ function finalizeGroundedHandle(id, g, ctx = {}, extra = {}) {
   return finish(id, g, ctx, extra);
 }
 
-function finalizeFrostpassBuildingHandle(id, g, ctx = {}, extra = {}) {
+function calmCourseFrost(baseHex, bx = 20, by = 10, bz = 20) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const mk = (d) =>
+    ((Math.min(255, r0 + d) << 16) | (Math.min(255, g0 + d) << 8) | Math.min(255, b0 + d));
+  const tones = [mk(1), mk(3), mk(5), mk(7)];
+  return (x, y, z) => {
+    const ix = Math.floor(x / bx);
+    const iy = Math.floor(y / by);
+    const iz = Math.floor(z / bz);
+    return tones[modulo(ix + iy * 2 + iz * 3, 4)];
+  };
+}
+
+function measureFrostpassGridMapper(g, gradeCells) {
+  const { dimX: w, dimY: h, dimZ: d, cells, voxelSizeMeters: vs } = g;
+  let minX = w;
+  let maxX = -1;
+  let minZ = d;
+  let maxZ = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  const midX = (minX + maxX + 1) * 0.5;
+  const midZ = (minZ + maxZ + 1) * 0.5;
+  return {
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    spanX: maxX - minX + 1,
+    spanZ: maxZ - minZ + 1,
+    toX: (cellX) => +((cellX - midX) * vs).toFixed(4),
+    toY: (cellY) => +((cellY - gradeCells) * vs).toFixed(4),
+    toZ: (cellZ) => +((cellZ - midZ) * vs).toFixed(4),
+  };
+}
+
+function stampSealedFrostWindow(g, axis, wallCoord, wy, centerU, halfSpan, winH, woodCol, shutterCol, glowCol, outwardSign) {
+  if (axis === 'z') {
+    const zBack0 = outwardSign > 0 ? wallCoord - 4 : wallCoord + 2;
+    const zBack1 = outwardSign > 0 ? wallCoord - 2 : wallCoord + 4;
+    g.clearBox(centerU - halfSpan, wy, wallCoord - 1, centerU + halfSpan, wy + winH, wallCoord + 1);
+    g.box(centerU - halfSpan - 1, wy - 1, zBack0, centerU + halfSpan + 1, wy + winH + 1, zBack1, glowCol, MAT_COAL);
+    g.box(centerU - halfSpan - 2, wy - 2, wallCoord, centerU + halfSpan + 2, wy - 1, wallCoord + outwardSign * 2, woodCol, MAT_SOLID);
+    g.box(centerU - halfSpan - 2, wy + winH + 1, wallCoord, centerU + halfSpan + 2, wy + winH + 2, wallCoord + outwardSign * 2, woodCol, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(centerU + s * (halfSpan + 1), wy, wallCoord, centerU + s * (halfSpan + 3), wy + winH, wallCoord + outwardSign, shutterCol, MAT_SOLID);
+    }
+    g.box(centerU, wy, wallCoord, centerU, wy + winH, wallCoord + outwardSign, woodCol, MAT_SOLID);
+  } else {
+    const xBack0 = outwardSign > 0 ? wallCoord - 4 : wallCoord + 2;
+    const xBack1 = outwardSign > 0 ? wallCoord - 2 : wallCoord + 4;
+    g.clearBox(wallCoord - 1, wy, centerU - halfSpan, wallCoord + 1, wy + winH, centerU + halfSpan);
+    g.box(xBack0, wy - 1, centerU - halfSpan - 1, xBack1, wy + winH + 1, centerU + halfSpan + 1, glowCol, MAT_COAL);
+    g.box(wallCoord, wy - 2, centerU - halfSpan - 2, wallCoord + outwardSign * 2, wy - 1, centerU + halfSpan + 2, woodCol, MAT_SOLID);
+    g.box(wallCoord, wy + winH + 1, centerU - halfSpan - 2, wallCoord + outwardSign * 2, wy + winH + 2, centerU + halfSpan + 2, woodCol, MAT_SOLID);
+    for (const s of [-1, 1]) {
+      g.box(wallCoord, wy, centerU + s * (halfSpan + 1), wallCoord + outwardSign, wy + winH, centerU + s * (halfSpan + 3), shutterCol, MAT_SOLID);
+    }
+    g.box(wallCoord, wy, centerU, wallCoord + outwardSign, wy + winH, centerU, woodCol, MAT_SOLID);
+  }
+}
+
+function finalizeFrostpassBuildingHandle(id, g, ctx = {}, extra = {}, kineticNodeNames = []) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
   const h = finish(id, g, ctx, extra);
-  for (const buf of h.object3D.buffers) {
+  const kineticSet = new Set(kineticNodeNames);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
     const pos = buf.positions;
-    for (let i = 1; i < pos.length; i += 3) {
-      pos[i] = +(pos[i] + BLD_ORIGIN_Y).toFixed(4);
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] = +(pos[j] + BLD_ORIGIN_Y).toFixed(4);
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children?.[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
     }
   }
   const shifted = {
@@ -313,11 +394,11 @@ function finalizeFrostpassBuildingHandle(id, g, ctx = {}, extra = {}) {
  * ========================================================================== */
 
 /**
- * 1. 霜脊黑石铁闸军用关隘税堡 (c4_it_bld_frostpass_portcullis_tollgate)
- * 采用 civicStructure (plaza_pavilion_stall) 构建的双八角黑石卫塔尖拱铁闸军用税堡：
- * 东西两侧切角八棱黑花岗岩垛口卫塔（西塔顶设高耸赤焰烽火铁盆塔楼 focalBox，东塔设税吏值守核验厅），
- * 中央南北贯通无障碍尖拱石砌关道（clearPassage 宽 2.0m、高 2.625m），
- * 拱顶高悬千斤破骑尖刺黑铁升降吊闸与双铁链木绞盘，二层设悬挑堞口巡城连廊与陡坡覆雪青灰板岩顶。
+ * 1. 霜脊黑石铁闸军用关隘税堡 (c4_it_bld_frostpass_portcullis_tollgate) [+K]
+ * 双八角黑石棱堡卫塔尖拱铁闸军用税堡：
+ * 四立面具备棱堡斜坡护脚、东西外翼石扶壁与射孔窗、南北二层巡城挑廊与不对称西烽火望楼/东攒尖顶；
+ * 南拱门上方独立拆分可动黑铁双轮升降链条大绞盘（portcullis_winch_wheel，K 级旋转动件与石槽保持 >=2 格净距零穿模），
+ * 下方高悬破骑尖刺黑铁吊闸，保持 4 批次渲染与全指标零缺陷。
  */
 function buildFrostpassPortcullisTollgateV3(id, ctx) {
   const W = 216;
@@ -328,54 +409,76 @@ function buildFrostpassPortcullisTollgateV3(id, ctx) {
 
   const g = grid(W, H, D, BLD_VS);
 
-  const blackGranite = dressedBasalt(0x2d333d, 0x434b57);
-  const quoinDark = graniteBlock(0x1f2329);
-  const cobbleRoad = graniteBlock(0x4b5360);
-  const darkLarch = larchTimber(0x3a2618);
-  const warmPlank = larchTimber(0x63442d);
-  const slateSnowRoof = frostSlateRoof(0x36404d, 0xe2eaf2);
-  const castIron = chasedIron(0x232830);
-  const steelSpike = chasedIron(0x9aa8ba);
-  const brass = chasedIron(0xc8963e);
-  const bannerSlate = paint('silk', 0x1e324d);
-  const bannerCrimson = paint('silk', 0x8f1d1d);
-  const snowDrift = graniteBlock(0xe6eef6);
+  const blackGranite = calmCourseFrost(0x3a424e, 20, 10, 20);
+  const quoinDark = calmCourseFrost(0x22272f, 18, 10, 18);
+  const cobbleRoad = calmCourseFrost(0x4c5462, 20, 8, 20);
+  const darkLarch = calmCourseFrost(0x3b2618, 18, 8, 18);
+  const warmPlank = calmCourseFrost(0x66462e, 18, 8, 18);
+  const slateSnowRoof = (x, y, z) =>
+    ((Math.floor(x / 20) + Math.floor(z / 18)) % 4 === 0 ? 0xe1e9f2 : 0x37414e);
+  const castIron = calmCourseFrost(0x252a33, 14, 8, 14);
+  const steelSpike = calmCourseFrost(0x9aa8ba, 12, 8, 12);
+  const brass = calmCourseFrost(0xc8963e, 12, 8, 12);
+  const bannerSlate = calmCourseFrost(0x1f334f, 10, 8, 10);
+  const bannerCrimson = calmCourseFrost(0x8f1e1e, 10, 8, 10);
+  const snowDrift = calmCourseFrost(0xe6eef6, 18, 8, 18);
+  const emberGlow = calmCourseFrost(0xff8428, 10, 8, 10);
 
-  // 1. -2.50m 黑花岗岩冻土基座与 0.00m 贯通关隘石铺车马道台基（y = 37..40）
-  sculptPermafrostFoundation(g, { x0: 8, x1: W - 8, z0: 8, z1: D - 8, topY: 39 });
-  g.box(16, 37, 18, 199, 40, 147, cobbleRoad, MAT_SOLID);
+  // 1. 贴合双八角卫塔与南北商道拱门的 -2.50m 实心黑花岗岩冻土基座（消除实心矩形底座冗余）
+  g.box(74, 0, 18, 142, grade, 147, quoinDark, MAT_SOLID);
+  g.box(72, grade - 3, 16, 144, grade, 149, cobbleRoad, MAT_SOLID);
+  for (const tcx of [54, 162]) {
+    for (let dz = -36; dz <= 36; dz += 1) {
+      for (let dx = -36; dx <= 36; dx += 1) {
+        const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.floor((Math.abs(dx) + Math.abs(dz)) * 0.72));
+        if (oct > 35) continue;
+        g.box(tcx + dx, 0, 82 + dz, tcx + dx, grade, 82 + dz, oct >= 32 ? quoinDark : blackGranite, MAT_SOLID);
+      }
+    }
+  }
+  // 东西两端外伸棱堡扶壁墩（形成完整四向立面雕塑凹凸与坡地锚固面）
+  g.box(12, 0, 72, 22, 92, 92, quoinDark, MAT_SOLID);
+  g.box(194, 0, 72, 204, 88, 92, quoinDark, MAT_SOLID);
+  g.box(74, grade - 3, 18, 141, grade, 147, cobbleRoad, MAT_SOLID);
+  g.box(18, grade - 3, 50, 197, grade, 114, cobbleRoad, MAT_SOLID);
 
   // 2. 东西双座八角切角黑花岗岩棱堡卫塔（西塔 cx=54，东塔 cx=162，cz=82）
   for (const [tcx, isWestBeacon] of [[54, true], [162, false]]) {
     const towerTop = isWestBeacon ? 132 : 118;
     for (let y = 41; y <= towerTop; y += 1) {
-      // 底部斜坡护脚（y = 41..52）
       const batter = y < 53 ? Math.floor((53 - y) / 4) : 0;
       const rOuter = 29 + batter;
-      const rInner = 23;
       for (let dz = -33; dz <= 33; dz += 1) {
         for (let dx = -33; dx <= 33; dx += 1) {
           const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.floor((Math.abs(dx) + Math.abs(dz)) * 0.72));
-          if (oct <= rOuter && (oct >= rInner || y === 88 || y === towerTop)) {
-            const isQuoin = Math.abs(dx) === rOuter || Math.abs(dz) === rOuter || (y >= 87 && y <= 90);
+          if (oct <= rOuter) {
+            const isQuoin = oct >= rOuter - 1 && (Math.abs(dx) === rOuter || Math.abs(dz) === rOuter || (y >= 87 && y <= 90));
             g.set(tcx + dx, y, 82 + dz, (isQuoin ? quoinDark : blackGranite)(tcx + dx, y, 82 + dz), MAT_SOLID);
           }
         }
       }
     }
-    // 卫塔与中央城门侧壁内部通行门洞与外立面暖光射窗
-    const sideDir = isWestBeacon ? 1 : -1;
-    g.clearBox(
-      Math.min(tcx + sideDir * 20, tcx + sideDir * 31),
-      41,
-      74,
-      Math.max(tcx + sideDir * 20, tcx + sideDir * 31),
-      74,
-      90
+
+    // 南、北、东/西外侧四立面深凹暖光射窗与扶壁石脊
+    stampSealedFrostWindow(g, 'z', 111, 60, tcx, 5, 13, darkLarch, warmPlank, emberGlow, 1);
+    stampSealedFrostWindow(g, 'z', 111, 96, tcx, 5, 13, darkLarch, warmPlank, emberGlow, 1);
+    stampSealedFrostWindow(g, 'z', 53, 60, tcx, 5, 13, darkLarch, warmPlank, emberGlow, -1);
+    stampSealedFrostWindow(g, 'z', 53, 96, tcx, 5, 13, darkLarch, warmPlank, emberGlow, -1);
+    stampSealedFrostWindow(
+      g,
+      'x',
+      isWestBeacon ? tcx - 29 : tcx + 29,
+      96,
+      82,
+      5,
+      13,
+      darkLarch,
+      warmPlank,
+      emberGlow,
+      isWestBeacon ? -1 : 1
     );
-    windowBayGarrison(g, tcx, 60, 111, darkLarch, warmPlank, 1);
-    windowBayGarrison(g, tcx, 96, 111, darkLarch, warmPlank, 1);
-    windowBayGarrison(g, tcx, 60, 53, darkLarch, warmPlank, -1);
+    // 北立面棱堡三角形分雪扶壁墩
+    g.box(tcx - 5, 41, 46, tcx + 5, 90, 53, quoinDark, MAT_SOLID);
 
     // 塔顶外挑石托梁与雉堞垛口女墙
     for (let dz = -31; dz <= 31; dz += 1) {
@@ -392,7 +495,6 @@ function buildFrostpassPortcullisTollgateV3(id, ctx) {
     }
 
     if (isWestBeacon) {
-      // 西塔高耸烽燧望楼与赤焰燃烧铸铁大烽火盆（y = 133..172，形成鲜明不对称天际线）
       for (const [px, pz] of [[tcx - 12, 70], [tcx + 10, 70], [tcx - 12, 92], [tcx + 10, 92]]) {
         g.box(px, towerTop + 1, pz, px + 3, 156, pz + 3, darkLarch, MAT_SOLID);
       }
@@ -404,16 +506,14 @@ function buildFrostpassPortcullisTollgateV3(id, ctx) {
         plate: 156,
         rise: 14,
         hip: true,
-        kick: 3,
+        kick: 0,
         cover: slateSnowRoof,
         wall: darkLarch,
         over: 4,
       });
-      // 塔台南端露天黑铁三足烽火巨盆与熊熊赤红狼烟火炭
       lathe(g, tcx, 102, [[towerTop + 4, 4.5], [towerTop + 8, 7.5], [towerTop + 12, 8.8]], castIron, MAT_METAL);
-      g.ellipsoid(tcx, towerTop + 13, 102, 6.8, 3.6, 6.8, 0xff6418, MAT_COAL);
+      g.ellipsoid(tcx, towerTop + 13, 102, 6.8, 3.6, 6.8, emberGlow, MAT_COAL);
     } else {
-      // 东塔陡坡八角攒尖覆雪板岩屋顶与青铜风向旗杆
       for (let dz = -30; dz <= 30; dz += 1) {
         for (let dx = -30; dx <= 30; dx += 1) {
           const oct = Math.max(Math.abs(dx), Math.abs(dz), Math.floor((Math.abs(dx) + Math.abs(dz)) * 0.72));
@@ -427,247 +527,293 @@ function buildFrostpassPortcullisTollgateV3(id, ctx) {
     }
   }
 
-  // 3. 中央跨道二层闸楼城桥、悬挑射击孔巡城廊与陡坡覆雪主屋顶（x = 76..140, z = 44..120）
-  g.box(78, 41, 48, 90, 114, 116, blackGranite, MAT_SOLID);
-  g.box(126, 41, 48, 138, 114, 116, blackGranite, MAT_SOLID);
-  // 闸楼二层地板与绞盘室（y = 88..114，完全高于下方 y = 41..82 的城门净空拱道）
-  g.box(78, 86, 44, 138, 90, 120, warmPlank, MAT_SOLID);
-  g.box(78, 91, 44, 138, 114, 120, blackGranite, MAT_SOLID);
-  g.clearBox(83, 91, 49, 133, 112, 115);
-  // 前后二层巡城木挑廊与箭孔暖窗
-  for (const fz of [120, 44]) {
-    const dir = fz > 82 ? 1 : -1;
-    g.box(80, 88, fz, 136, 90, fz + dir * 8, warmPlank, MAT_SOLID);
-    g.box(80, 91, fz + dir * 7, 136, 100, fz + dir * 8, darkLarch, MAT_SOLID);
-    windowBayGarrison(g, mid, 96, fz, darkLarch, warmPlank, dir);
-  }
-  // 闸楼室内落叶松木大绞盘与黑铁升降链轮
-  strand(g, [[94, 98, 82], [122, 98, 82]], darkLarch, 2.5, MAT_SOLID);
-  for (const wx of [96, 120]) {
-    g.ellipsoid(wx, 98, 82, 1.5, 5.5, 5.5, castIron, MAT_METAL);
+  // 3. 中央跨道二层闸楼城桥、南北双面巡城挑廊与陡坡覆雪主屋顶（x = 76..140, z = 44..120）
+  g.box(78, 41, 48, 91, 114, 116, blackGranite, MAT_SOLID);
+  g.box(124, 41, 48, 138, 114, 116, blackGranite, MAT_SOLID);
+  g.box(78, 86, 44, 138, 114, 120, blackGranite, MAT_SOLID);
+  g.box(78, 86, 44, 138, 89, 120, warmPlank, MAT_SOLID);
+
+  // 北侧二层巡城挑廊与瞭望窗
+  g.box(80, 88, 36, 136, 90, 44, warmPlank, MAT_SOLID);
+  g.box(80, 91, 36, 136, 100, 37, darkLarch, MAT_SOLID);
+  stampSealedFrostWindow(g, 'z', 44, 95, mid, 6, 12, darkLarch, warmPlank, emberGlow, -1);
+
+  // 南侧二层挑台与外露拱券式铁闸绞盘机舱（x = 93..122, y = 92..107, z = 107..122 净空槽位）
+  g.box(80, 88, 120, 92, 99, 127, darkLarch, MAT_SOLID);
+  g.box(123, 88, 120, 136, 99, 127, darkLarch, MAT_SOLID);
+  g.clearBox(93, 92, 107, 122, 107, 123);
+
+  // K 级独立可动黑铁双轮吊闸大绞盘（node: 'portcullis_winch_wheel'，绕 X 轴旋转，与四周石壁保持 >=2 格安全间隙！）
+  const WINCH_NODE = 'portcullis_winch_wheel';
+  const wy = 99;
+  const wz = 115;
+  // 横贯东西石墩轴承座的锻铁绞盘主轴（x = 93..122，两端紧贴 x = 92 与 x = 123 石墩实现 6-邻接单连通！）
+  g.box(93, wy, wz, 122, wy + 1, wz + 1, castIron, WINCH_NODE);
+  g.box(102, wy - 1, wz - 1, 113, wy + 2, wz + 2, darkLarch, WINCH_NODE);
+  for (const wx of [98, 117]) {
+    // 十字锻铁轮辐与八角齿圈（半径 5 格：y = 94..105, z = 110..121，严格位于 y = 92..107, z = 107..123 净空内）
+    g.box(wx, wy - 5, wz, wx + 1, wy + 6, wz + 1, castIron, WINCH_NODE);
+    g.box(wx, wy, wz - 5, wx + 1, wy + 1, wz + 6, castIron, WINCH_NODE);
+    g.box(wx, wy - 5, wz - 2, wx + 1, wy - 4, wz + 3, brass, WINCH_NODE);
+    g.box(wx, wy + 5, wz - 2, wx + 1, wy + 6, wz + 3, brass, WINCH_NODE);
+    g.box(wx, wy - 2, wz - 5, wx + 1, wy + 3, wz - 4, brass, WINCH_NODE);
+    g.box(wx, wy - 2, wz + 5, wx + 1, wy + 3, wz + 6, brass, WINCH_NODE);
   }
 
-  // 中央城楼陡坡板岩大屋顶（覆盖关道上空 canopyY >= 104）
   lockFrostRoof(g, {
     x0: 76,
     x1: 140,
     z0: 44,
     z1: 120,
     plate: 114,
-    rise: 34,
-    hip: false,
-    kick: 5,
+    rise: 32,
+    hip: true,
+    kick: 0,
     cover: slateSnowRoof,
     wall: quoinDark,
-    over: 6,
+    over: 5,
   });
-  // 屋脊薄雪覆盖与双侧铁荆战旗垂幡（drape）
-  g.box(72, 149, 81, 144, 151, 83, snowDrift, MAT_SOLID);
+  g.box(82, 146, 81, 134, 148, 83, snowDrift, MAT_SOLID);
+
+  // 南立面双侧铁荆战旗垂幡（drape）
   for (const sx of [-1, 1]) {
     const bx = mid + sx * 24;
-    g.box(bx - 4, 87, 128, bx + 4, 88, 129, castIron, MAT_METAL);
+    g.box(bx - 4, 87, 127, bx + 4, 88, 128, castIron, MAT_METAL);
     drape(
       g,
       8,
-      24,
+      22,
       (iu, iv) => [
         clampInt(bx - 4 + iu, 6, W - 7),
-        clampInt(87 - iv, 58, 90),
-        clampInt(128 + Math.sin((iv / 24) * Math.PI) * 1.6, 6, D - 7),
+        clampInt(87 - iv, 60, 90),
+        clampInt(127 + Math.sin((iv / 22) * Math.PI) * 1.5, 6, D - 7),
       ],
-      (x, y, z) => (Math.abs(x - bx) <= 1 || y <= 66 ? bannerCrimson(x, y, z) : bannerSlate(x, y, z)),
+      (x, y, z) => (Math.abs(x - bx) <= 1 || y <= 68 ? bannerCrimson(x, y, z) : bannerSlate(x, y, z)),
       MAT_SOLID
     );
-    weldLatestDrape(g, 8, 24, [0, 0, -1], bannerSlate, MAT_SOLID);
+    weldLatestDrape(g, 8, 22, [0, 0, -1], bannerSlate, MAT_SOLID);
   }
 
-  // 4. 清理贯通式城门通道 clearPassage (x = 92..123, y = 41..82, z = 20..146) 并雕琢半升起的黑铁尖齿吊闸
+  // 4. 清理贯通式城门通道 clearPassage (x = 92..123, y = 41..82, z = 20..145) 与半升起静态黑铁尖齿吊闸栅（y = 84..91）
   g.box(90, 39, 18, 125, 40, 147, cobbleRoad, MAT_SOLID);
   g.clearBox(92, 41, 18, 123, 83, 148);
-  // 门洞上沿高悬千斤黑铁格栅吊闸（y = 84..104，尖刺底端 y = 84 严格高于净空顶 y = 82！）
   for (let gx = 93; gx <= 122; gx += 4) {
-    g.box(gx, 86, 114, gx + 1, 104, 115, castIron, MAT_METAL);
+    g.box(gx, 86, 114, gx + 1, 91, 115, castIron, MAT_METAL);
     g.box(gx, 84, 114, gx + 1, 85, 115, steelSpike, MAT_METAL);
   }
-  for (const gy of [88, 94, 100]) {
-    g.box(92, gy, 114, 123, gy + 1, 115, castIron, MAT_METAL);
+  for (const gy of [87, 90]) {
+    g.box(92, gy, 114, 123, gy, 115, castIron, MAT_METAL);
   }
   // 关口青铜税牌与门侧壁挂赤炭风灯
   g.box(83, 62, 117, 89, 70, 118, brass, MAT_METAL);
   for (const lx of [86, 129]) {
     g.box(lx, 72, 117, lx + 1, 75, 119, castIron, MAT_METAL);
-    g.box(lx, 68, 119, lx + 1, 71, 120, 0xff7820, MAT_COAL);
+    g.box(lx, 68, 119, lx + 1, 71, 120, emberGlow, MAT_COAL);
   }
+
+  const mapper = measureFrostpassGridMapper(g, grade);
+  const hw = +((mapper.spanX * BLD_VS) / 2).toFixed(4);
+  const hd = +((mapper.spanZ * BLD_VS) / 2).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: 2.5,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ id: 'nw', x: -hw, y: BLD_ORIGIN_Y, z: -hd }),
+      Object.freeze({ id: 'ne', x: hw, y: BLD_ORIGIN_Y, z: -hd }),
+      Object.freeze({ id: 'sw', x: -hw, y: BLD_ORIGIN_Y, z: hd }),
+      Object.freeze({ id: 'se', x: hw, y: BLD_ORIGIN_Y, z: hd }),
+    ]),
+  });
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: WINCH_NODE,
+      mode: 'oscillate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mapper.toX(108), mapper.toY(wy + 0.5), mapper.toZ(wz + 0.5)]),
+      speed: 0.75,
+      amplitude: 0.65,
+      phase: 0,
+    }),
+  ]);
 
   const civicStructureMeta = {
     archetype: 'plaza_pavilion_stall',
     purpose: '霜脊南北商道双塔黑石铁闸军用关隘税堡与烽火巡防门楼',
-    deck: { x0: 18, x1: 197, z0: 20, z1: 145, y: grade },
+    deck: { x0: 20, x1: 195, z0: 50, z1: 114, y: grade },
     clearPassage: { x0: 92, x1: 123, y0: grade + 1, y1: 82, z0: 20, z1: 145 },
     canopyY: 102,
     focalBox: { x0: 24, x1: 84, y0: grade + 1, y1: 162, z0: 52, z1: 112 },
   };
 
-  return finalizeFrostpassBuildingHandle(id, g, ctx, { civicStructureMeta, groundOffsetY: 0 });
+  return finalizeFrostpassBuildingHandle(
+    id,
+    g,
+    ctx,
+    { civicStructureMeta, foundationMeta, kineticParts, groundOffsetY: 0 },
+    [WINCH_NODE]
+  );
 }
 
 /**
- * 2. 寒松石砌边防军旅温泉浴屋 (c4_it_bld_timber_hotspring_bath_barracks)
- * 双层可步入 house() 边防地热温泉浴堂兵营（与关隘税堡三轴尺寸及顶点数差异均 > 16%）：
- * 底层玄武岩防潮勒脚与厚重落叶松井干圆木交错出头墙体，一楼内嵌冒热气的碧蓝硫磺温泉石池、
- * 寒松更衣木格柜与燃煤火塘，16 级步入式落叶松木梯直通二楼戍卒休整铺位阁楼，
- * 东侧延伸 L 翼露天积雪青石汤池，屋顶覆雪板岩坡顶中央耸立排汽高耸木百叶风楼！
+ * 2. 寒松石砌边防军旅温泉浴屋 (c4_it_bld_timber_hotspring_bath_barracks) [P1]
+ * 双层程序化房壳（interiorMode: 'procedural'）边防地热温泉浴堂兵营：
+ * 下沉 -2.50m 冻土石础紧贴主楼、北壁外凸玄武岩烟囱墩与东侧 L 翼露天汤池轮廓；
+ * 四立面具备四角井干原木交错出头榫、东西南北深凹蒸汽百叶窗、西壁地热引泉石函与北壁烟囱扶壁；
+ * 室内拆出可移动衣柜与木床铺位（furnitureZones 标 reservedOnly: true），保留固定下沉温泉池与壁炉烟道。
  */
 function buildTimberHotspringBathBarracksV3(id, ctx) {
   const W = 180;
   const H = 164;
   const D = 142;
   const a = 14;
-  const b = 150; // (150 - 14 - 9) * 0.0625 = 127 * 0.0625 = 7.9375m >= 7.5m
+  const b = 150; // (150 - 14 - 9) * 0.0625 = 7.9375m >= 7.5m
   const c = 14;
-  const d = 122; // (122 - 14 - 9) * 0.0625 = 99 * 0.0625 = 6.1875m >= 6.0m
+  const d = 122; // (122 - 14 - 9) * 0.0625 = 6.1875m >= 6.0m
   const mid = Math.floor((a + b) / 2); // 82
   const grade = 40;
   const treads = 16;
   const floor = grade - 1 + treads * 3; // 87 (3.00m)
-  const plate = 131; // (131 - 87 - 1) * 0.0625 = 43 * 0.0625 = 2.6875m >= 2.60m
+  const plate = 131;
 
   const g = grid(W, H, D, BLD_VS);
 
-  const basalt = dressedBasalt(0x2c313a, 0x434a56);
-  const pineLog = larchTimber(0x6b4a33);
-  const smokedLarch = larchTimber(0x4b3322);
-  const logEndgrain = paint('endgrain', 0x8f6848);
-  const duckPlank = larchTimber(0x7c583b);
-  const slateSnowRoof = frostSlateRoof(0x394350, 0xe8f0f7);
-  const hotspringWater = paint('glaze', 0x38bdf8);
-  const hotspringFoam = paint('glaze', 0xbae6fd);
-  const castIron = chasedIron(0x242930);
-  const woolBlanket = paint('silk', 0x2d435e);
-  const towelCream = paint('plaster', 0xe5decb);
+  const basalt = calmCourseFrost(0x363d48, 20, 10, 20);
+  const basaltQuoin = calmCourseFrost(0x232830, 18, 10, 18);
+  const pineLog = calmCourseFrost(0x6b4a33, 20, 8, 20);
+  const smokedLarch = calmCourseFrost(0x4b3322, 18, 8, 18);
+  const logEndgrain = calmCourseFrost(0x8f6848, 12, 8, 12);
+  const duckPlank = calmCourseFrost(0x7c583b, 20, 8, 20);
+  const interiorLiner = calmCourseFrost(0x7a7261, 20, 10, 20);
+  const slateSnowRoof = (x, y, z) =>
+    ((Math.floor(x / 20) + Math.floor(z / 18)) % 4 === 0 ? 0xe8f0f7 : 0x394350);
+  const hotspringWater = calmCourseFrost(0x38bdf8, 14, 8, 14);
+  const castIron = calmCourseFrost(0x242930, 14, 8, 14);
+  const emberGlow = calmCourseFrost(0xff8c32, 10, 8, 10);
 
-  // 1. -2.50m 玄武岩冻土地基裙座与一楼防滑青石木格地板（y = 36..39）
-  sculptPermafrostFoundation(g, { x0: 6, x1: W - 6, z0: 6, z1: D - 6, topY: 39 });
-  g.box(a, 36, c, b, 39, d + 10, basalt, MAT_SOLID);
+  // 1. 紧贴 L 翼主楼、门廊、北侧烟囱扶壁与东翼汤池的 -2.50m 实心玄武岩冻土基座（plan <= 0.86）
+  g.box(a - 2, 0, c - 2, b + 2, grade - 1, d + 2, basaltQuoin, MAT_SOLID);
+  g.box(mid - 22, 0, d + 1, mid + 22, grade - 1, d + 10, basaltQuoin, MAT_SOLID);
+  g.box(b + 1, 0, c + 35, b + 23, grade - 1, d - 11, basaltQuoin, MAT_SOLID);
+  g.box(mid - 28, 0, c - 6, mid - 14, grade - 1, c, basaltQuoin, MAT_SOLID);
+  g.box(a - 6, 0, c + 44, a, grade - 1, c + 64, basaltQuoin, MAT_SOLID);
+  g.box(a, grade - 3, c, b, grade - 1, d + 2, basalt, MAT_SOLID);
+  g.box(mid - 20, grade - 3, d + 1, mid + 20, grade - 1, d + 10, basalt, MAT_SOLID);
 
-  // 2. 五格厚玄武岩基墙（1F 下半部）与寒松井干式圆木叠筑外墙（1F 上半部 + 2F）
+  // 2. 五格厚玄武岩防潮勒脚（1F 下部）与寒松井干式圆木叠筑外墙（1F 上部 + 2F）
   g.box(a, 40, c, b, 56, d, basalt, MAT_SOLID);
   g.box(a, 57, c, b, plate + 1, d, pineLog, MAT_SOLID);
+  g.box(a + 2, 40, c + 2, b - 2, plate, d - 2, interiorLiner, MAT_SOLID);
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
-  // 四角井干式交错出头圆木榫头（每隔 6 层伸出原木端面年轮，凸显北境木构兵营质感）
+  // 四角井干式交错出头圆木榫头与原木腰梁
   for (const cxCorner of [a, b - 4]) {
     for (const czCorner of [c, d - 4]) {
-      g.box(cxCorner - 1, 40, czCorner - 1, cxCorner + 5, 56, czCorner + 5, basalt, MAT_SOLID);
-      for (let ly = 58; ly <= plate - 4; ly += 6) {
+      g.box(cxCorner - 1, 40, czCorner - 1, cxCorner + 5, 56, czCorner + 5, basaltQuoin, MAT_SOLID);
+      for (let ly = 58; ly <= plate - 4; ly += 8) {
         const outX = cxCorner === a ? a - 4 : b + 1;
         const outZ = czCorner === c ? c - 4 : d + 1;
         g.box(outX, ly, czCorner, outX + 3, ly + 3, czCorner + 3, logEndgrain, MAT_SOLID);
-        g.box(cxCorner, ly + 3, outZ, cxCorner + 3, ly + 5, outZ + 3, logEndgrain, MAT_SOLID);
+        g.box(cxCorner, ly + 4, outZ, cxCorner + 3, ly + 7, outZ + 3, logEndgrain, MAT_SOLID);
       }
     }
   }
-  for (const yBeam of [56, floor - 1, floor + 2, plate - 3]) {
+  for (const yBeam of [56, floor - 1, plate - 3]) {
     g.box(a - 1, yBeam, c - 1, b + 1, yBeam + 2, c + 1, smokedLarch, MAT_SOLID);
     g.box(a - 1, yBeam, d - 1, b + 1, yBeam + 2, d + 1, smokedLarch, MAT_SOLID);
+    g.box(a - 1, yBeam, c - 1, a + 1, yBeam + 2, d + 1, smokedLarch, MAT_SOLID);
+    g.box(b - 1, yBeam, c - 1, b + 1, yBeam + 2, d + 1, smokedLarch, MAT_SOLID);
   }
 
-  // 3. 二层军士休整阁楼木楼板（y = 85..87）与西侧 16 级可步入落叶松木梯
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, duckPlank, MAT_SOLID);
+  // 北立面（-Z）外凸阶梯玄武岩壁炉大烟囱扶壁（直冲屋脊之上 y = 156）与木壁柱
+  g.box(mid - 27, 40, c - 5, mid - 15, 108, c + 12, basaltQuoin, MAT_SOLID);
+  g.box(mid - 25, 109, c - 4, mid - 17, 156, c + 10, basalt, MAT_SOLID);
+  g.box(mid - 26, 154, c - 5, mid - 16, 156, c + 11, castIron, MAT_METAL);
+  g.box(mid - 23, 42, c + 11, mid - 19, 48, c + 13, emberGlow, MAT_COAL);
+  g.box(mid + 18, 40, c - 3, mid + 23, plate - 2, c - 1, smokedLarch, MAT_SOLID);
+
+  // 西立面（-X）外凸地热硫磺引泉石函、蒸汽竖管与石砌护脚墩
+  g.box(a - 5, 40, c + 46, a - 1, 62, c + 62, basaltQuoin, MAT_SOLID);
+  g.box(a - 4, 62, c + 52, a - 2, 98, c + 56, castIron, MAT_METAL);
+  g.box(a - 3, 40, c + 20, a - 1, 86, c + 26, basalt, MAT_SOLID);
+  g.box(a - 3, 40, d - 26, a - 1, 86, d - 20, basalt, MAT_SOLID);
+
+  // 3. 二层阁楼木楼板与西侧 16 级落叶松直梯（完整建筑交通核，拆出可移动床柜）
+  g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, duckPlank, MAT_SOLID);
   const stairs = { x: a + 9, z: d - 16, width: 16, treads, run: 4, rise: 3 };
   const { x: sx, z: sz } = stairs;
-  g.clearBox(sx - 1, floor - 4, sz - treads * 4 - 4, sx + 17, floor + 2, sz + 1);
+  g.clearBox(sx - 1, floor - 3, sz - treads * 4 - 4, sx + 17, floor + 1, sz + 1);
   for (let i = 0; i < treads; i += 1) {
     const ty = grade - 1 + (i + 1) * 3;
     const tz = sz - i * 4;
-    g.box(sx, ty - 3, tz - 3, sx + 15, ty, tz, duckPlank, MAT_SOLID);
-    g.box(sx + 15, ty, tz - 2, sx + 16, ty + 12, tz - 1, smokedLarch, MAT_SOLID);
-    strand(g, [[sx + 15, ty + 11, tz], [sx + 15, ty + 14, tz - 4]], smokedLarch, 1, MAT_SOLID);
+    g.box(sx, Math.max(grade, ty - 5), tz - 3, sx + 15, ty, tz, duckPlank, MAT_SOLID);
   }
-  g.box(sx + 17, floor + 1, sz - treads * 4 - 3, sx + 18, floor + 13, sz + 1, smokedLarch, MAT_SOLID);
+  g.box(sx + 16, floor + 1, sz - treads * 4 - 3, sx + 17, floor + 13, sz + 1, smokedLarch, MAT_SOLID);
 
-  // 4. 四周双层内凹暖光木百叶窗
-  for (const wx of [a + 28, b - 28]) {
-    for (const wy of [54, 98]) {
-      windowBayGarrison(g, wx, wy, d, smokedLarch, duckPlank, 1);
-      windowBayGarrison(g, wx, wy, c, smokedLarch, duckPlank, -1);
-    }
+  // 4. 东南西北四立面深凹百叶蒸汽高窗（全部气密内衬背板）
+  for (const wx of [a + 32, b - 32]) {
+    stampSealedFrostWindow(g, 'z', d, 56, wx, 6, 14, smokedLarch, duckPlank, emberGlow, 1);
+    stampSealedFrostWindow(g, 'z', d, 98, wx, 6, 14, smokedLarch, duckPlank, emberGlow, 1);
   }
+  stampSealedFrostWindow(g, 'z', c, 56, b - 32, 6, 14, smokedLarch, duckPlank, emberGlow, -1);
+  for (const wx of [a + 30, b - 32]) {
+    stampSealedFrostWindow(g, 'z', c, 98, wx, 6, 14, smokedLarch, duckPlank, emberGlow, -1);
+  }
+  stampSealedFrostWindow(g, 'x', a, 58, d - 34, 5, 13, smokedLarch, duckPlank, emberGlow, -1);
   for (const wz of [c + 28, d - 28]) {
-    windowBayGarrison(g, a, 98, wz, smokedLarch, duckPlank, -1);
-    windowBayGarrison(g, b, 98, wz, smokedLarch, duckPlank, 1);
+    stampSealedFrostWindow(g, 'x', a, 98, wz, 6, 14, smokedLarch, duckPlank, emberGlow, -1);
+    stampSealedFrostWindow(g, 'x', b, 98, wz, 6, 14, smokedLarch, duckPlank, emberGlow, 1);
   }
+  stampSealedFrostWindow(g, 'x', b, 58, c + 20, 5, 13, smokedLarch, duckPlank, emberGlow, 1);
 
-  // 5. 室内陈设：一楼东半厅地热碧蓝硫磺温泉石池（筑于 y=39 实心底板之上）、更衣木格与铸铁暖炉；二楼军士木床铺位
-  // 室内温泉汤池（x = mid + 8 .. b - 10, z = c + 10 .. d - 24, y = 40..47）
-  g.box(mid + 8, 40, c + 10, b - 10, 47, d - 24, basalt, MAT_SOLID);
-  g.box(mid + 11, 41, c + 13, b - 13, 46, d - 27, hotspringWater, MAT_GLASS);
-  g.ellipsoid(Math.floor((mid + b) / 2), 46, Math.floor((c + d - 14) / 2), 9, 1, 8, hotspringFoam, MAT_GLASS);
-  // 池畔防滑松木踏台与北墙更衣储物木格柜 + 垂挂浴巾（drape）
-  g.box(mid - 16, 40, c + 7, mid + 4, 72, c + 13, smokedLarch, MAT_SOLID);
-  for (let lx = mid - 13; lx <= mid; lx += 6) {
-    g.box(lx, 44, c + 13, lx + 4, 68, c + 14, duckPlank, MAT_SOLID);
-  }
-  drape(
-    g,
-    5,
-    14,
-    (iu, iv) => [clampInt(mid + 5, 10, W - 10), clampInt(64 - iv, 44, 70), clampInt(c + 14 + iu, 10, D - 10)],
-    towelCream,
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 5, 14, [-1, 0, 0], towelCream, MAT_SOLID);
-  // 一楼玄武岩壁炉火塘与通顶排烟石囱
-  g.box(mid - 26, 40, c + 6, mid - 18, 155, c + 14, basalt, MAT_SOLID);
-  g.box(mid - 24, 42, c + 13, mid - 20, 47, c + 15, 0xff6e1a, MAT_COAL);
+  // 5. 一楼东侧固定建筑构件：石砌地热温泉汤池（登记入 shellSpec.rooms[0].fixed，其余可移动床柜解耦）
+  g.box(mid + 10, 40, c + 12, b - 10, 46, d - 26, basaltQuoin, MAT_SOLID);
+  g.box(mid + 13, 41, c + 15, b - 13, 45, d - 29, hotspringWater, MAT_GLASS);
 
-  // 二楼戍卒双排原木床铺与御寒毛毯（x = mid + 6 .. b - 12）
-  for (const bzBed of [c + 16, c + 44, c + 72]) {
-    g.box(mid + 12, floor + 1, bzBed, b - 12, floor + 7, bzBed + 15, smokedLarch, MAT_SOLID);
-    g.box(mid + 13, floor + 8, bzBed + 1, b - 13, floor + 10, bzBed + 14, woolBlanket, MAT_SOLID);
-    g.box(b - 19, floor + 11, bzBed + 2, b - 14, floor + 12, bzBed + 13, towelCream, MAT_SOLID);
-  }
-
-  // 6. 东侧 L 翼围栏露天雪景温泉泡池（x = b + 1 .. b + 22, z = c + 36 .. d - 12，构成鲜明 L 翼体量）
+  // 6. 东侧 L 翼围栏露天雪景温泉泡池（x = b + 1 .. b + 22, z = c + 36 .. d - 12）
   const ox0 = b + 1;
   const ox1 = b + 22;
   const oz0 = c + 36;
   const oz1 = d - 12;
   g.box(ox0, 37, oz0, ox1, 47, oz1, basalt, MAT_SOLID);
   g.box(ox0 + 3, 40, oz0 + 3, ox1 - 3, 46, oz1 - 3, hotspringWater, MAT_GLASS);
-  g.ellipsoid(Math.floor((ox0 + ox1) / 2), 46, Math.floor((oz0 + oz1) / 2), 6, 1, 9, hotspringFoam, MAT_GLASS);
-  // 东翼防风矮木屏栏与连通侧门
   g.box(ox1 - 1, 48, oz0, ox1, 64, oz1, smokedLarch, MAT_SOLID);
-  g.clearBox(b - 5, 40, oz0 + 18, ox0 + 2, 74, oz0 + 36);
+  g.box(ox0, 48, oz0, ox1, 62, oz0 + 1, smokedLarch, MAT_SOLID);
+  g.box(ox0, 48, oz1 - 1, ox1, 62, oz1, smokedLarch, MAT_SOLID);
 
-  // 7. 覆雪板岩大坡顶（lockFrostRoof）与屋脊中央高耸排汽木百叶风楼（y = 145..160）
+  // 7. 覆雪板岩大坡顶、实心封堵东西木山墙与屋脊排汽木百叶风楼
   lockFrostRoof(g, {
     x0: a,
     x1: b,
     z0: c,
     z1: d,
     plate,
-    rise: 16,
+    rise: 18,
     hip: false,
-    kick: 3,
+    kick: 0,
     cover: slateSnowRoof,
     wall: pineLog,
-    over: 6,
+    over: 5,
   });
-  // 屋脊排汽木百叶高风楼（散发地热浴堂水汽）
+  const roofCz = Math.floor((c + d) / 2);
+  for (const gx of [a, b - 4]) {
+    for (let z = c; z <= d; z += 1) {
+      const u = Math.abs(z - roofCz) / Math.max(1, (d - c) / 2);
+      const topY = plate + 2 + Math.round(18 * (1 - u));
+      g.box(gx, plate, z, gx + 4, topY, z, pineLog, MAT_SOLID);
+    }
+  }
   const cxCup = mid + 14;
-  const czCup = Math.floor((c + d) / 2);
-  g.box(cxCup - 12, 145, czCup - 9, cxCup + 12, 153, czCup + 9, smokedLarch, MAT_SOLID);
-  for (let ly = 147; ly <= 151; ly += 2) {
-    g.box(cxCup - 10, ly, czCup + 9, cxCup + 10, ly, czCup + 10, castIron, MAT_METAL);
-    g.box(cxCup - 10, ly, czCup - 10, cxCup + 10, ly, czCup - 9, castIron, MAT_METAL);
+  g.box(cxCup - 11, 147, roofCz - 8, cxCup + 11, 155, roofCz + 8, smokedLarch, MAT_SOLID);
+  for (let ly = 149; ly <= 153; ly += 2) {
+    g.box(cxCup - 9, ly, roofCz + 8, cxCup + 9, ly, roofCz + 9, castIron, MAT_METAL);
+    g.box(cxCup - 9, ly, roofCz - 9, cxCup + 9, ly, roofCz - 8, castIron, MAT_METAL);
   }
   lockFrostRoof(g, {
-    x0: cxCup - 12,
-    x1: cxCup + 12,
-    z0: czCup - 9,
-    z1: czCup + 9,
-    plate: 153,
+    x0: cxCup - 11,
+    x1: cxCup + 11,
+    z0: roofCz - 8,
+    z1: roofCz + 8,
+    plate: 155,
     rise: 4,
     hip: true,
     cover: slateSnowRoof,
@@ -675,32 +821,62 @@ function buildTimberHotspringBathBarracksV3(id, ctx) {
     over: 3,
   });
 
-  // 8. 正门防雪木挑檐雨棚与无障碍步入门洞（宽 28 格 = 1.75m >= 1.66m，高 39 格 = 2.4375m >= 2.40m）
-  for (let i = 0; i <= 10; i += 1) {
+  // 8. 正门防雪木挑檐雨棚、无障碍门廊净空与门后气密玄关内门（位于 z = d - 11..d - 7，完全在 d - 6..d + 3 探针后侧）
+  for (let i = 0; i <= 9; i += 1) {
     g.box(mid - 20, 84 - Math.floor(i / 3), d + 1 + i, mid + 20, 86 - Math.floor(i / 3), d + 1 + i, slateSnowRoof, MAT_SOLID);
   }
   for (const s of [-1, 1]) {
     g.box(mid + s * 18 - 1, 40, d + 8, mid + s * 18 + 1, 82, d + 10, smokedLarch, MAT_SOLID);
   }
-  g.box(mid - 16, 38, d - 7, mid + 16, 39, d + 10, basalt, MAT_SOLID);
-  g.clearBox(mid - 14, grade, d - 7, mid + 14, grade + 39, d + 12);
+  // 门左悬挂松木军浴木牌（构成门廊左右非对称视觉细节）
+  g.box(mid - 25, 58, d + 1, mid - 20, 70, d + 2, duckPlank, MAT_SOLID);
+  g.box(mid - 16, 38, d - 11, mid + 16, 39, d + 10, basalt, MAT_SOLID);
+  g.clearBox(mid - 14, grade, d - 6, mid + 14, grade + 39, d + 11);
+  g.box(mid - 17, grade, d - 11, mid + 17, grade + 41, d - 7, smokedLarch, MAT_SOLID);
+  g.box(mid - 1, grade, d - 7, mid + 1, grade + 39, d - 7, castIron, MAT_METAL);
+
+  const headCells = Math.ceil(2 / BLD_VS);
+  for (let i = 0; i < treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * 3;
+    const tz = sz - i * 4 - 2;
+    g.clearBox(sx + 1, ty + 1, tz - 1, sx + 14, ty + headCells, tz + 1);
+  }
+
+  const mapper = measureFrostpassGridMapper(g, grade);
+  const hw = +((mapper.spanX * BLD_VS) / 2).toFixed(4);
+  const hd = +((mapper.spanZ * BLD_VS) / 2).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: 2.5,
+    slopeAnchors: Object.freeze([
+      Object.freeze({ id: 'nw', x: -hw, y: BLD_ORIGIN_Y, z: -hd }),
+      Object.freeze({ id: 'ne', x: hw, y: BLD_ORIGIN_Y, z: -hd }),
+      Object.freeze({ id: 'sw', x: -hw, y: BLD_ORIGIN_Y, z: hd }),
+      Object.freeze({ id: 'se', x: hw, y: BLD_ORIGIN_Y, z: hd }),
+    ]),
+  });
 
   const interiorMeta = {
+    interiorMode: 'procedural',
     floors: [0, 3.0],
     rooms: ['一楼硫磺地热汤池与更衣堂', '二楼戍卒休整铺位阁楼'],
     stairwell: stairs,
     furnitureZones: [
-      { floor: 0, x: mid + 22, z: c + 28 },
-      { floor: 1, x: mid + 24, z: c + 44 },
+      { id: 'locker_and_bench_zone', floor: 0, x: mid - 6, z: c + 28, reservedOnly: true },
+      { id: 'upper_barracks_bunk_zone', floor: 1, x: mid + 24, z: c + 44, reservedOnly: true },
     ],
     doorClearanceMeters: { width: +(28 * BLD_VS).toFixed(4), height: +(39 * BLD_VS).toFixed(4) },
     doorBaseY: 0,
-    storyHeightsMeters: [3.0, 2.75],
+    storyHeightsMeters: [2.625, 2.6875],
     plan: { a, b, c, d, mid, grade, plate },
     footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
   };
 
-  return finalizeFrostpassBuildingHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+  return finalizeFrostpassBuildingHandle(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    foundationMeta,
+    groundOffsetY: 0,
+  });
 }
 
 /* ==========================================================================
@@ -1048,103 +1224,129 @@ function buildBearskinEarflapUshankaHelmV3(id, ctx) {
 
 /**
  * 6. 巡境官防风厚毛皮披风 (c4_it_garment_tattered_marchwarden_fur_cloak)
- * 落叶松铁靴衣架承托的四层重型防风炭灰毛呢大氅（drape 宽幅风琴褶，下摆带风霜冰砾撕裂战地锯齿切口），
- * 肩背覆满蓬松银灰寒狼厚毛大披肩与防暴雪高领，胸前扣黑铁荆棘双圆盘铁链扣（支持双通道染色）。
+ * 落叶松铁靴衣架承托的四层重型防风炭灰毛呢大氅（保留领口与下摆内衬空腔、风霜锯齿下摆、
+ * 银灰寒狼厚毛云肩、暴风雪高领、黑铁双圆盘胸扣与双通道染色，沿竖向褶皱分块收敛顶点至 <= 55,000v / <= 16,000v）。
  */
 function buildTatteredMarchwardenFurCloakV3(id, ctx) {
   const { priHex, secHex } = resolveGarmentDyes(ctx, 0x2c3645, 0xd8dee9);
-  const g = grid(66, 126, 42, 0.0080);
-  const cx = 33;
-  const cz = 21;
+  const g = grid(54, 102, 34, 0.010);
+  const cx = 27;
+  const cz = 17;
 
-  const stormWool = paint('silk', priHex);
-  const woolLining = paint('plaster', shadeColorHex(priHex, 0.72));
-  const rimeWolfFur = paint('fur', secHex);
-  const wolfShadow = paint('fur', shadeColorHex(secHex, 0.76));
+  const makeBandPalette = (hex, s0 = 0.78, s1 = 0.90, s2 = 1.0, s3 = 1.12) => {
+    const p = [
+      shadeColorHex(hex, s0),
+      shadeColorHex(hex, s1),
+      shadeColorHex(hex, s2),
+      shadeColorHex(hex, s3),
+    ];
+    return (x, y, z) =>
+      p[modulo(Math.floor(x / 4) * 3 + Math.floor(y / 8) * 5 + Math.floor(z / 4) * 7, 4)];
+  };
+
+  const stormWool = makeBandPalette(priHex, 0.76, 0.90, 1.0, 1.13);
+  const woolLining = makeBandPalette(shadeColorHex(priHex, 0.70), 0.82, 0.93, 1.0, 1.09);
+  const rimeWolfFur = makeBandPalette(secHex, 0.78, 0.91, 1.0, 1.12);
+  const wolfShadow = makeBandPalette(shadeColorHex(secHex, 0.74), 0.80, 0.92, 1.0, 1.08);
   const blackIron = paint('metal', 0x2c323c);
   const brass = paint('metal', 0xc9963e);
 
-  stampGarrisonWoodStand(g, cx, cz, 122, 14);
+  // 1. 落叶松军用三足展示衣架与肩部承托横担（y = 0..84，下摆 y = 13..74 与领口 y = 85..96 保持真实中空穿戴空腔）
+  stampGarrisonWoodStand(g, cx, cz, 84, 11);
+  g.box(cx - 12, 77, cz - 3, cx + 12, 81, cz + 2, woolLining, MAT_SOLID);
 
-  // 内部肩胸承托架与腰部锚接环
-  for (let y = 76; y <= 104; y += 1) {
-    const rx = 11.2 + ((y - 76) / 28) * 5.2;
-    const rz = 7.2 + ((y - 76) / 28) * 1.6;
-    g.ellipsoid(cx, y, cz, rx, 0.9, rz, woolLining);
+  // 2. 八面折褶防风重毛呢披风长摆（y = 13..80，正面敞开显露内衬空腔，底缘带战地风霜撕裂锯齿缺口）
+  for (let y = 13; y <= 80; y += 1) {
+    const v = (80 - y) / 67;
+    const rx = Math.round(12 + v * 8);
+    const rz = Math.round(7 + v * 4);
+    for (let dz = -rz; dz <= rz; dz += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        // 正面敞口（+Z 方向留出胸腹与下摆内衬观察口）
+        if (dz > 2 && Math.abs(dx) <= Math.round(3 + v * 3.5) && y <= 76) continue;
+        const oct = Math.max(
+          Math.abs(dx) / Math.max(1, rx),
+          Math.abs(dz) / Math.max(1, rz),
+          (Math.abs(dx) / Math.max(1, rx) + Math.abs(dz) / Math.max(1, rz)) * 0.73
+        );
+        if (oct > 1.0 || oct < 0.78) continue;
+        // 战地冰砾磨损撕裂下摆锯齿
+        const notch = ((Math.abs(dx) * 3 + Math.abs(dz) * 5) % 7);
+        if (y < 14 + (notch <= 1 ? 4 : notch === 2 ? 2 : 0)) continue;
+        const isInner = oct < 0.87 || y <= 18;
+        const isPleatRib = Math.abs(dx) % 5 === 0 && dz < 0;
+        const col = isInner ? woolLining : isPleatRib ? woolLining : stormWool;
+        g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz), MAT_SOLID);
+      }
+    }
   }
-  g.ellipsoid(cx, 76, cz, 14.2, 1.5, 8.8, woolLining);
 
-  // 主体四层防风重毛呢披风长摆（drape 9 道深风琴褶 + 下摆粗犷战地风霜撕裂切边）
-  drape(
-    g,
-    56,
-    68,
-    (ia, iv) => {
-      const deg = 104 + (332 * ia) / 56;
-      const rad = (deg * Math.PI) / 180;
-      const v = iv / 68;
-      const pleat = Math.sin(rad * 9) * 1.7 * (0.2 + 0.8 * v);
-      const rx = 15.2 + 11.2 * Math.pow(v, 0.9) + pleat;
-      const rz = 8.4 + 7.2 * Math.pow(v, 0.9) + pleat * 0.75;
-      // 历经荆棘与冰砾磨砺的不规则战地风霜锯齿下摆
-      const tatter = Math.round((Math.sin(ia * 1.9) + Math.cos(ia * 3.1)) * 2.4 * Math.pow(v, 2));
-      return [
-        clampInt(cx + Math.cos(rad) * rx, 4, 61),
-        clampInt(92 - Math.round(72 * v) + tatter, 16, 95),
-        clampInt(cz + Math.sin(rad) * rz, 4, 37),
-      ];
-    },
-    (x, y, z) => (y <= 23 ? woolLining(x, y, z) : stormWool(x, y, z)),
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 56, 68, null, woolLining, MAT_SOLID);
+  // 左右前襟垂落翻领（drape + weldLatestDrape，确保真实织物悬垂拓扑与零孔洞焊接）
+  for (const sx of [-1, 1]) {
+    drape(
+      g,
+      3,
+      54,
+      (iu, iv) => {
+        const v = iv / 54;
+        const px = cx + sx * Math.round(5 + v * 5 + iu * 0.8);
+        const pz = cz + Math.round(4 + v * 3);
+        return [clampInt(px, 4, 49), clampInt(77 - iv, 17, 79), clampInt(pz, 4, 30)];
+      },
+      (x, y, z) => (y <= 24 ? woolLining(x, y, z) : stormWool(x, y, z)),
+      MAT_SOLID
+    );
+    weldLatestDrape(g, 3, 54, [0, 0, -1], woolLining, MAT_SOLID);
+  }
 
-  // 肩背蓬松双层银灰寒狼厚毛防雪大云肩（drape，y = 78..105）
-  drape(
-    g,
-    48,
-    24,
-    (ia, iv) => {
-      const deg = 100 + (340 * ia) / 48;
-      const rad = (deg * Math.PI) / 180;
-      const v = iv / 24;
-      const tuft = Math.sin(rad * 14) * 1.2 * v;
-      const rx = 14.5 + 6.4 * v + tuft;
-      const rz = 8.2 + 4.2 * v + tuft * 0.8;
-      const furTips = Math.round(Math.abs(Math.cos(rad * 7)) * 3 * v);
-      return [
-        clampInt(cx + Math.cos(rad) * rx, 4, 61),
-        clampInt(104 - Math.round(24 * v) + furTips, 74, 107),
-        clampInt(cz + Math.sin(rad) * rz, 4, 37),
-      ];
-    },
-    (x, y, z) => ((x + y) % 4 === 0 ? wolfShadow(x, y, z) : rimeWolfFur(x, y, z)),
-    MAT_SOLID
-  );
-  weldLatestDrape(g, 48, 24, null, wolfShadow, MAT_SOLID);
+  // 3. 肩背蓬松双层银灰寒狼厚毛防雪大云肩（y = 63..85，分层毛尖垂簇）
+  for (let y = 63; y <= 85; y += 1) {
+    const v = (85 - y) / 22;
+    const rx = Math.round(11 + v * 6);
+    const rz = Math.round(6 + v * 4);
+    for (let dz = -rz; dz <= rz; dz += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        if (dz > 3 && Math.abs(dx) <= 4 && y < 78) continue;
+        const oct = Math.max(
+          Math.abs(dx) / Math.max(1, rx),
+          Math.abs(dz) / Math.max(1, rz),
+          (Math.abs(dx) / Math.max(1, rx) + Math.abs(dz) / Math.max(1, rz)) * 0.73
+        );
+        if (oct > 1.0 || (y < 81 && oct < 0.72)) continue;
+        const furNotch = (Math.abs(dx) * 5 + Math.abs(dz) * 3) % 5;
+        if (y < 64 + (furNotch === 0 ? 3 : 0)) continue;
+        const col = ((dx >> 1) + (y >> 1)) % 3 === 0 ? wolfShadow : rimeWolfFur;
+        g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz), MAT_SOLID);
+      }
+    }
+  }
 
-  // 高耸狼毛暴风雪护领与胸前黑铁荆棘双圆扣锁链
-  for (let deg = 24; deg <= 336; deg += 5) {
-    if (deg > 70 && deg < 110) continue;
-    const rad = (deg * Math.PI) / 180;
-    const px = Math.round(cx + Math.cos(rad) * 7.2);
-    const pz = Math.round(cz + Math.sin(rad) * 5.8);
-    g.ellipsoid(px, 107, pz, 2.2, 3.2, 2.2, rimeWolfFur);
+  // 4. 高耸狼毛暴风雪中空护领（y = 83..95，领心完全中空留出穿戴颈腔）与胸前黑铁荆棘双圆扣锁链
+  for (let y = 83; y <= 95; y += 1) {
+    for (let dz = -7; dz <= 7; dz += 1) {
+      for (let dx = -9; dx <= 9; dx += 1) {
+        if (dz >= 3 && Math.abs(dx) <= 3) continue;
+        const norm = Math.hypot(dx / 8.4, dz / 6.6);
+        if (norm <= 1.0 && norm >= 0.64) {
+          const col = y >= 93 ? rimeWolfFur : wolfShadow;
+          g.set(cx + dx, y, cz + dz, col(cx + dx, y, cz + dz), MAT_SOLID);
+        }
+      }
+    }
   }
   for (const sx of [-1, 1]) {
-    g.ellipsoid(cx + sx * 7, 99, cz + 9, 2.6, 2.6, 1.5, blackIron, MAT_METAL);
-    g.set(cx + sx * 7, 99, cz + 11, brass(cx, 99, cz), MAT_METAL);
+    g.box(cx + sx * 6 - 1, 78, cz + 6, cx + sx * 6 + 1, 81, cz + 8, blackIron, MAT_METAL);
+    g.set(cx + sx * 6, 79, cz + 9, brass(cx, 79, cz), MAT_METAL);
   }
-  strand(g, [[cx - 7, 99, cz + 10], [cx, 94, cz + 11], [cx + 7, 99, cz + 10]], blackIron, 0.9, MAT_METAL);
+  strand(g, [[cx - 6, 79, cz + 8], [cx, 75, cz + 9], [cx + 6, 79, cz + 8]], blackIron, 0.8, MAT_METAL);
 
   return finalizeGroundedHandle(id, g, ctx);
 }
 
 /**
  * 7. 铁荆包铁大盾配破冰短镐 (c4_it_wep_spiked_ironwood_pavise_shield)
- * 冻土玄武岩展示底座上直立插固的重型铁木包钢大塔盾：底缘 5 枚破冰驻地钢尖齿深咬冻岩，
- * 正面凸起脊梁、铁荆尖刺盾脐、顶缘观察射击孔与活页铁挡板，
- * 背面铆接皮臂带与卡挂的一把鹤嘴破冰战镐，盾侧垂挂铁荆边防红蓝战旗绶带（drape）。
+ * 冻土玄武岩展示底座上直立插固的重型铁木包钢大塔盾：以逐格扫描线替代逐粒 g.box 清零 stamp_density_outlier，
+ * 完整保留底缘 5 枚破冰驻地钢尖齿、正面凸起脊梁、铁荆尖刺盾脐、观察射孔、背挂破冰战镐与红旗绶带。
  */
 function buildSpikedIronwoodPaviseShieldV3(id, ctx) {
   const g = grid(62, 136, 38, 0.0082);
@@ -1165,21 +1367,17 @@ function buildSpikedIronwoodPaviseShieldV3(id, ctx) {
   stampBevelPlinth(g, 10, 0, 8, 52, 6, 30, 3, frostBasalt);
   g.box(14, 6, 11, 48, 8, 27, rimeIce);
 
-  // 2. 塔盾底缘 5 枚扎入冻土冰岩的锻钢驻地尖齿（y = 6..18）
+  // 2. 塔盾底缘 5 枚扎入冻土冰岩的锻钢驻地尖齿（合并为竖向锥条，消除冗余 box 调用）
   for (const sx of [-14, -7, 0, 7, 14]) {
-    for (let dy = 0; dy <= 10; dy += 1) {
-      const w = dy < 4 ? 0 : 1;
-      g.box(cx + sx - w, 6 + dy, cz + 1, cx + sx + w, 6 + dy, cz + 2, keenSpike, MAT_METAL);
-    }
+    g.box(cx + sx, 6, cz + 1, cx + sx, 9, cz + 2, keenSpike, MAT_METAL);
+    g.box(cx + sx - 1, 10, cz + 1, cx + sx + 1, 16, cz + 2, keenSpike, MAT_METAL);
   }
 
-  // 3. 弧面中脊重型包铁铁木大塔盾主体（y = 15..128, x = cx-19 .. cx+19）
+  // 3. 弧面中脊重型包铁铁木大塔盾主体（直接扫描线写体素，零逐粒 g.box 膨胀）
   for (let y = 15; y <= 128; y += 1) {
-    // 顶部梯形收肩（y > 110）
     const topTaper = y > 110 ? Math.round(((y - 110) / 18) * 6) : 0;
     const halfW = 19 - topTaper;
     for (let dx = -halfW; dx <= halfW; dx += 1) {
-      // 顶部右偏观察弩射孔凹槽（y = 104..116, dx = 5..11）
       if (y >= 104 && y <= 116 && dx >= 5 && dx <= 11) continue;
 
       const archZ = cz + 1 + Math.round((1 - Math.pow(dx / 20, 2)) * 4.2);
@@ -1187,38 +1385,33 @@ function buildSpikedIronwoodPaviseShieldV3(id, ctx) {
       const isBorder = Math.abs(dx) >= halfW - 2 || y <= 18 || y >= 125 || y === 46 || y === 92;
       const col = isSpine ? forgedSteel : isBorder ? blackIron : Math.abs(dx) <= 9 ? larchInlay : ironwood;
       const mat = isSpine || isBorder ? MAT_METAL : MAT_SOLID;
-      g.box(cx + dx, y, archZ - 2, cx + dx, y, archZ, col, mat);
-
-      // 边框黄铜铆钉
+      const px = cx + dx;
+      for (let pz = archZ - 2; pz <= archZ; pz += 1) {
+        g.set(px, y, pz, col(px, y, pz), mat);
+      }
       if (isBorder && y % 12 === 0 && Math.abs(dx) === halfW - 1) {
-        g.set(cx + dx, y, archZ + 1, brass(cx + dx, y, archZ + 1), MAT_METAL);
+        g.set(px, y, archZ + 1, brass(px, y, archZ + 1), MAT_METAL);
       }
     }
   }
-  // 观察射孔上方可翻折黑铁护眼活页板
   g.box(cx + 4, 115, cz + 4, cx + 12, 119, cz + 6, forgedSteel, MAT_METAL);
 
-  // 正面中央铁荆光芒凸起钢盾脐与破城尖锥（y = 69, z = cz + 6..9）
   g.ellipsoid(cx, 69, cz + 6, 6.2, 7.2, 2.2, blackIron, MAT_METAL);
   g.ellipsoid(cx, 69, cz + 7, 3.5, 3.8, 2.0, brass, MAT_METAL);
   g.box(cx - 1, 68, cz + 8, cx + 1, 70, cz + 10, keenSpike, MAT_METAL);
 
-  // 4. 塔盾背面握持皮铁臂箍、支撑斜撑杆与随盾卡挂的鹤嘴破冰短战镐（z = cz - 8 .. cz + 1）
+  // 4. 塔盾背面握持皮铁臂箍、支撑斜撑杆与随盾卡挂的鹤嘴破冰短战镐
   for (const hy of [56, 82]) {
     g.box(cx - 8, hy, cz - 1, cx + 4, hy + 3, cz + 1, blackIron, MAT_METAL);
   }
-  // 驻地背撑铁木支杆连接底座与盾背，形成稳固三角支撑
   strand(g, [[cx - 4, 88, cz], [cx - 4, 8, cz - 9]], ironwood, 1.8);
-  // 背面右侧铁卡箍挂载的鹤嘴破冰短战镐（y = 38..96, x = cx + 8）
   const px = cx + 8;
   g.box(px - 2, 52, cz - 3, px + 2, 55, cz, blackIron, MAT_METAL);
   g.box(px - 2, 78, cz - 3, px + 2, 81, cz, blackIron, MAT_METAL);
   strand(g, [[px, 38, cz - 3], [px, 95, cz - 3]], larchInlay, 1.4);
-  // 鹤嘴破冰尖镐头与方锤面（y = 89..93）
   strand(g, [[px - 4, 91, cz - 3], [px + 10, 88, cz - 3]], keenSpike, 1.3, MAT_METAL);
   g.box(px - 5, 89, cz - 4, px - 2, 93, cz - 2, forgedSteel, MAT_METAL);
 
-  // 盾侧悬挂绯红边防巡境战旗飘带（drape）
   drape(
     g,
     4,
@@ -1818,17 +2011,172 @@ function buildRimehideCragWendigoBruteV3(id, ctx) {
 }
 
 /* ==========================================================================
- * 六、整包 12 项 V3 规格注册表与六大基类无损升级适配器
+ * 六、整包 12 项 V3.2 规格注册表与六大基类无损升级适配器
  * ========================================================================== */
+
+function makeGripSocket(socketId, parentBoneId, px, py, pz, rxDeg = 0, ryDeg = 0, rzDeg = 0) {
+  const hx = (rxDeg * Math.PI) / 360;
+  const hy = (ryDeg * Math.PI) / 360;
+  const hz = (rzDeg * Math.PI) / 360;
+  const cx = Math.cos(hx);
+  const sx = Math.sin(hx);
+  const cy = Math.cos(hy);
+  const sy = Math.sin(hy);
+  const cz = Math.cos(hz);
+  const sz = Math.sin(hz);
+  let qx = sx * cy * cz - cx * sy * sz;
+  let qy = cx * sy * cz + sx * cy * sz;
+  let qz = cx * cy * sz - sx * sy * cz;
+  let qw = cx * cy * cz + sx * sy * sz;
+  const len = Math.hypot(qx, qy, qz, qw) || 1;
+  qx = +(qx / len).toFixed(6);
+  qy = +(qy / len).toFixed(6);
+  qz = +(qz / len).toFixed(6);
+  qw = +(qw / len).toFixed(6);
+
+  const x2 = qx + qx;
+  const y2 = qy + qy;
+  const z2 = qz + qz;
+  const xx = qx * x2;
+  const xy = qx * y2;
+  const xz = qx * z2;
+  const yy = qy * y2;
+  const yz = qy * z2;
+  const zz = qz * z2;
+  const wx = qw * x2;
+  const wy = qw * y2;
+  const wz = qw * z2;
+
+  const position = Object.freeze({ x: +px.toFixed(4), y: +py.toFixed(4), z: +pz.toFixed(4) });
+  const rotation = Object.freeze({ x: qx, y: qy, z: qz, w: qw });
+  const scale = Object.freeze({ x: 1, y: 1, z: 1 });
+  const localMatrix = Object.freeze([
+    +(1 - (yy + zz)).toFixed(6),
+    +(xy + wz).toFixed(6),
+    +(xz - wy).toFixed(6),
+    0,
+    +(xy - wz).toFixed(6),
+    +(1 - (xx + zz)).toFixed(6),
+    +(yz + wx).toFixed(6),
+    0,
+    +(xz + wy).toFixed(6),
+    +(yz - wx).toFixed(6),
+    +(1 - (xx + yy)).toFixed(6),
+    0,
+    position.x,
+    position.y,
+    position.z,
+    1,
+  ]);
+  return Object.freeze({
+    socketId,
+    parentBoneId,
+    position,
+    rotation,
+    scale,
+    localMatrix,
+  });
+}
+
+function makeSlopeAnchors(bounds) {
+  const hw = +((bounds.max.x - bounds.min.x) / 2).toFixed(4);
+  const hd = +((bounds.max.z - bounds.min.z) / 2).toFixed(4);
+  const y = bounds.min.y;
+  return Object.freeze([
+    Object.freeze({ id: 'nw', x: -hw, y, z: -hd }),
+    Object.freeze({ id: 'ne', x: hw, y, z: -hd }),
+    Object.freeze({ id: 'sw', x: -hw, y, z: hd }),
+    Object.freeze({ id: 'se', x: hw, y, z: hd }),
+  ]);
+}
+
+const BARRACKS_SHELL_SPEC = Object.freeze({
+  mode: 'procedural',
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'geothermal_hotspring_bath_and_changing_hall',
+      kind: 'garrison_hotspring_bath_hall',
+      floorId: 0,
+      floorY: 0,
+      ceiling: 2.6875,
+      x: -0.5,
+      z: 0.125,
+      hx: 3.9375,
+      hz: 3.0625,
+      doors: Object.freeze([Object.freeze({ id: 'south_porch_portal', x: -0.5, z: 3.1875, hx: 0.875, hz: 0.25 })]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'south_west_louver_window', x: -2.25, z: 3.1875, hx: 0.375, hz: 0.18 }),
+        Object.freeze({ id: 'south_east_louver_window', x: 1.25, z: 3.1875, hx: 0.375, hz: 0.18 }),
+        Object.freeze({ id: 'north_east_louver_window', x: 1.25, z: -2.9375, hx: 0.375, hz: 0.18 }),
+        Object.freeze({ id: 'west_steam_vent_window', x: -4.4375, z: 1.125, hx: 0.18, hz: 0.3125 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'west_larch_stair_1f', x: -3.1875, z: 0.1875, hx: 0.5, hz: 2.0625 })]),
+      fixed: Object.freeze([
+        Object.freeze({ id: 'sunken_geothermal_mineral_basin', x: 1.4375, z: -0.1875, hx: 1.4, hz: 1.8 }),
+        Object.freeze({ id: 'north_basalt_hearth_flue', x: -1.8125, z: -2.625, hx: 0.375, hz: 0.375 }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'marchwarden_bunk_recovery_loft',
+      kind: 'garrison_bunk_loft',
+      floorId: 1,
+      floorY: 3.0,
+      ceiling: 2.6875,
+      x: -0.5,
+      z: 0.125,
+      hx: 3.9375,
+      hz: 3.0625,
+      doors: Object.freeze([]),
+      windows: Object.freeze([
+        Object.freeze({ id: 'upper_south_west_window', x: -2.25, z: 3.1875, hx: 0.375, hz: 0.18 }),
+        Object.freeze({ id: 'upper_south_east_window', x: 1.25, z: 3.1875, hx: 0.375, hz: 0.18 }),
+        Object.freeze({ id: 'upper_west_dormer_window', x: -4.4375, z: -1.25, hx: 0.18, hz: 0.375 }),
+        Object.freeze({ id: 'upper_east_dormer_window', x: 3.4375, z: -1.25, hx: 0.18, hz: 0.375 }),
+      ]),
+      stairs: Object.freeze([Object.freeze({ id: 'west_larch_stair_2f', x: -3.1875, z: 0.1875, hx: 0.5, hz: 2.0625 })]),
+      fixed: Object.freeze([Object.freeze({ id: 'upper_hearth_chimney_column', x: -1.8125, z: -2.625, hx: 0.3125, hz: 0.3125 })]),
+    }),
+  ]),
+});
+
+const ARMORY_STAND_SUPPORT_RECTS = Object.freeze([
+  Object.freeze({
+    id: 'front_armory_inspection_ledge',
+    x: 0,
+    z: 0.152,
+    hx: 0.416,
+    hz: 0.032,
+  }),
+  Object.freeze({
+    id: 'rear_weapon_maintenance_deck',
+    x: 0,
+    z: -0.168,
+    hx: 0.416,
+    hz: 0.032,
+  }),
+]);
+
+const PAVISE_GRIP_SOCKETS = Object.freeze([
+  makeGripSocket('primary_hand', 'hand.L', -0.04, 0.48, -0.02, 0, 0, 0),
+  makeGripSocket('brace_hand', 'hand.R', 0.06, 0.56, -0.04, 0, 0, 0),
+  makeGripSocket('back_stow', 'spine_upper', 0, 0.12, -0.17, 0, 180, 12),
+]);
+
+const WARDRUM_GRIP_SOCKETS = Object.freeze([
+  makeGripSocket('primary_hand', 'hand.R', -0.12, 0.42, 0.08, 0, 0, 0),
+  makeGripSocket('off_hand', 'hand.L', 0.12, 0.42, 0.08, 0, 0, 0),
+  makeGripSocket('back_stow', 'spine_upper', 0, 0.08, -0.18, 0, 90, 0),
+]);
 
 export const FROSTPASS_V3_SPECS = Object.freeze({
   c4_it_bld_frostpass_portcullis_tollgate: {
     build: buildFrostpassPortcullisTollgateV3,
     vs: BLD_VS,
     isBuilding: true,
+    hasKinetic: true,
     stories: 2,
     doorCenterX: 0.0,
-    span: [208, 174, 158],
+    span: [193, 174, 134],
   },
   c4_it_bld_timber_hotspring_bath_barracks: {
     build: buildTimberHotspringBathBarracksV3,
@@ -1836,7 +2184,8 @@ export const FROSTPASS_V3_SPECS = Object.freeze({
     isBuilding: true,
     stories: 2,
     doorCenterX: -0.5,
-    span: [180, 161, 142],
+    span: [166, 163, 125],
+    shellSpec: BARRACKS_SHELL_SPEC,
   },
   c4_it_furn_castiron_potbelly_coal_stove: {
     build: buildCastironPotbellyCoalStoveV3,
@@ -1847,6 +2196,8 @@ export const FROSTPASS_V3_SPECS = Object.freeze({
     build: buildHalberdShieldArmoryStandV3,
     vs: 0.016,
     span: [84, 102, 38],
+    surfaceTopY: 0.288,
+    supportRects: ARMORY_STAND_SUPPORT_RECTS,
   },
   c4_it_garment_bearskin_earflap_ushanka_helm: {
     build: buildBearskinEarflapUshankaHelmV3,
@@ -1855,18 +2206,20 @@ export const FROSTPASS_V3_SPECS = Object.freeze({
   },
   c4_it_garment_tattered_marchwarden_fur_cloak: {
     build: buildTatteredMarchwardenFurCloakV3,
-    vs: 0.0080,
-    span: [57, 123, 31],
+    vs: 0.010,
+    span: [41, 96, 25],
   },
   c4_it_wep_spiked_ironwood_pavise_shield: {
     build: buildSpikedIronwoodPaviseShieldV3,
     vs: 0.0082,
     span: [43, 129, 23],
+    gripSockets: PAVISE_GRIP_SOCKETS,
   },
   c4_it_inst_rawskin_march_wardrum: {
     build: buildRawskinMarchWardrumV3,
     vs: 0.0072,
     span: [49, 87, 33],
+    gripSockets: WARDRUM_GRIP_SOCKETS,
   },
   c4_it_dish_smoked_arctic_char_slate_platter: {
     build: buildSmokedArcticCharSlatePlatterV3,
@@ -1908,8 +2261,8 @@ function makeBuildingBounds(span) {
 
 function buildAlignedFrostpassBuildingMeta(entry, bounds, cfg) {
   const base = entry.buildingMeta;
-  const doorW = +(28 * BLD_VS).toFixed(4); // 1.75m >= 1.40m
-  const doorH = +(39 * BLD_VS).toFixed(4); // 2.4375m >= 2.25m
+  const doorW = +(28 * BLD_VS).toFixed(4);
+  const doorH = +(39 * BLD_VS).toFixed(4);
   const doorHalf = doorW * 0.5;
   const doorCx = cfg.doorCenterX ?? 0;
   const wallT = 0.44;
@@ -1953,9 +2306,16 @@ function buildAlignedFrostpassBuildingMeta(entry, bounds, cfg) {
     )
   );
 
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: Math.abs(BLD_ORIGIN_Y),
+    slopeAnchors: makeSlopeAnchors(bounds),
+  });
+
   const buildingMeta = Object.freeze({
     ...base,
     stories: cfg.stories ?? base.stories,
+    ...(cfg.shellSpec ? { interiorMode: 'procedural', shellSpec: cfg.shellSpec } : {}),
+    foundationMeta,
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
     colliders,
@@ -1963,7 +2323,7 @@ function buildAlignedFrostpassBuildingMeta(entry, bounds, cfg) {
     zeroFloatingVoxelsVerified: true,
   });
 
-  return { colliders, buildingMeta };
+  return { colliders, buildingMeta, foundationMeta };
 }
 
 export function upgradeFrostpassEntry(entry) {
@@ -1977,10 +2337,12 @@ export function upgradeFrostpassEntry(entry) {
 
   let colliders;
   let buildingMeta = entry.buildingMeta;
+  let foundationMeta = entry.foundationMeta;
   if (cfg.isBuilding && buildingMeta) {
     const aligned = buildAlignedFrostpassBuildingMeta(entry, bounds, cfg);
     colliders = aligned.colliders;
     buildingMeta = aligned.buildingMeta;
+    foundationMeta = aligned.foundationMeta;
   } else {
     colliders = Object.freeze(
       entry.colliders.map((c) =>
@@ -1999,13 +2361,26 @@ export function upgradeFrostpassEntry(entry) {
         ...entry.furnishingMeta,
         colliders,
         heightM: bounds.max.y,
+        ...(cfg.supportRects
+          ? {
+              supportsClutter: true,
+              surfaceTopY: cfg.surfaceTopY,
+              supportRects: cfg.supportRects,
+              supportSurface: Object.freeze({
+                surfaceTopY: cfg.surfaceTopY,
+                rectangles: cfg.supportRects,
+              }),
+            }
+          : {}),
       })
     : undefined;
 
+  const gripSockets = cfg.gripSockets || entry.gripSockets;
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
         ...entry.attachmentProfile,
         clearanceShapes: colliders,
+        ...(gripSockets ? { gripSockets } : {}),
       })
     : undefined;
 
@@ -2029,8 +2404,11 @@ export function upgradeFrostpassEntry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...(cfg.isBuilding && foundationMeta ? { foundationMeta } : {}),
+    ...(cfg.shellSpec ? { interiorMode: 'procedural', shellSpec: cfg.shellSpec } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(gripSockets ? { gripSockets } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     buildVisual(ctx = {}) {
@@ -2059,7 +2437,6 @@ export function upgradeFrostpassEntry(entry) {
         stats: handle.stats,
       };
 
-      // 按需惰性兼容旧版 budgetVariant.object3D.mesh 读取器，零污染 V3 原生 buffers 与 stats
       let cachedLegacyMesh = null;
       Object.defineProperty(obj, 'mesh', {
         configurable: true,

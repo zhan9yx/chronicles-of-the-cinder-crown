@@ -832,6 +832,9 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
   }
 
   const attachmentProfile = Object.freeze(rawProfile);
+  const gripSockets = Object.freeze(
+    [primaryGrip, rawProfile.secondaryGrip, stowGrip].filter(Boolean)
+  );
   const iconRecipe = makeIconRecipe(spec.id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 26);
 
 
@@ -852,6 +855,7 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
+    gripSockets,
     attachmentProfile,
     budget,
     iconRecipe,

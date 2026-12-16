@@ -10,6 +10,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile } from '../../../../core/creature_motion/AnatomyLoft.js';
 import {
   drape,
   finish,
@@ -760,21 +761,562 @@ function buildArticulatedTeleostFish(id, ctx, cfg) {
   return finalizeRig(complete);
 }
 
+/* ==========================================================================
+ * W06 V3.2 Continuous Axial Loft Freshwater Fish Builder (5 W06 Species Only)
+ * ========================================================================== */
+
+function setFishCell(g, x, y, z, mat, mode = MAT_MATTE) {
+  if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  g.set(x, y, z, typeof mat === 'function' ? mat(x, y, z) : mat, mode);
+}
+
+function sealW06Bone(g, ax, ay, az, coreMat) {
+  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
+  for (let dy = 0; dy <= 1; dy += 1) {
+    for (let dz = 0; dz <= 1; dz += 1) {
+      for (let dx = 0; dx <= 1; dx += 1) {
+        if (!g.get(x0 + dx, y0 + dy, z0 + dz)) {
+          g.set(x0 + dx, y0 + dy, z0 + dz, typeof coreMat === 'function' ? coreMat(x0 + dx, y0 + dy, z0 + dz) : coreMat);
+        }
+      }
+    }
+  }
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+}
+
+const W06_PART1_MOTION_SPECS = Object.freeze({
+  c7_life_redspot_brook_trout: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.34,
+      sway: 0.058,
+      lateral: 0.018,
+      counter: 0.042,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.48,
+      wingLag: 0.44,
+      tailLag: 0.62,
+      crestLag: 0.2,
+      curiosity: 0.28,
+      breathHz: 0.78,
+      breath: 0.004,
+      idle: 'prowl',
+      windup: 0.24,
+      strike: 0.13,
+      recovery: 0.3,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_goldwhisker_river_carp: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.48,
+      sway: 0.064,
+      lateral: 0.02,
+      counter: 0.044,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.52,
+      wingLag: 0.48,
+      tailLag: 0.73,
+      crestLag: 0.22,
+      curiosity: 0.24,
+      breathHz: 0.62,
+      breath: 0.005,
+      idle: 'forage',
+      windup: 0.32,
+      strike: 0.17,
+      recovery: 0.4,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_largemouth_black_bass: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.9,
+      sway: 0.055,
+      lateral: 0.017,
+      counter: 0.046,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.42,
+      wingLag: 0.45,
+      tailLag: 0.64,
+      crestLag: 0.19,
+      curiosity: 0.34,
+      breathHz: 0.72,
+      breath: 0.005,
+      idle: 'guard',
+      windup: 0.22,
+      strike: 0.12,
+      recovery: 0.28,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_broadback_black_carp: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.34,
+      sway: 0.06,
+      lateral: 0.019,
+      counter: 0.045,
+      wingAsymmetry: 0.04,
+      glideRatio: 0.55,
+      wingLag: 0.5,
+      tailLag: 0.76,
+      crestLag: 0.24,
+      curiosity: 0.19,
+      breathHz: 0.56,
+      breath: 0.005,
+      idle: 'prowl',
+      windup: 0.35,
+      strike: 0.18,
+      recovery: 0.43,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_silverscale_minnow: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.86,
+      sway: 0.052,
+      lateral: 0.016,
+      counter: 0.04,
+      wingAsymmetry: 0.04,
+      glideRatio: 0.58,
+      wingLag: 0.38,
+      tailLag: 0.55,
+      crestLag: 0.17,
+      curiosity: 0.3,
+      breathHz: 0.88,
+      breath: 0.004,
+      idle: 'forage',
+      windup: 0.19,
+      strike: 0.11,
+      recovery: 0.25,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_yellowbelly_pond_loach: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 2.34,
+      sway: 0.076,
+      lateral: 0.024,
+      counter: 0.048,
+      wingAsymmetry: 0.05,
+      glideRatio: 0.46,
+      wingLag: 0.44,
+      tailLag: 0.8,
+      crestLag: 0.2,
+      curiosity: 0.33,
+      breathHz: 0.74,
+      breath: 0.004,
+      idle: 'forage',
+      windup: 0.23,
+      strike: 0.13,
+      recovery: 0.3,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+  c7_life_longwhisker_catfish: {
+    motionProfile: Object.freeze({
+      archetype: 'aquatic',
+      strideHz: 1.56,
+      sway: 0.078,
+      lateral: 0.024,
+      counter: 0.048,
+      wingAsymmetry: 0.06,
+      glideRatio: 0.44,
+      wingLag: 0.47,
+      tailLag: 0.84,
+      crestLag: 0.21,
+      curiosity: 0.27,
+      breathHz: 0.6,
+      breath: 0.005,
+      idle: 'prowl',
+      windup: 0.28,
+      strike: 0.15,
+      recovery: 0.36,
+    }),
+    availableActions: Object.freeze([
+      'idle', 'walk', 'run', 'attack', 'special',
+      'prowl', 'swim', 'dive', 'surface', 'bank',
+      'attack_bite', 'attack_charge', 'attack_tail_sweep',
+      'hit_flinch', 'stagger', 'sleep', 'death',
+    ]),
+  },
+});
+
+function buildContinuousLoftFreshwaterFishW06(id, ctx = {}, cfg) {
+  const {
+    vs,
+    cy = 14,
+    sections,
+    snoutZ = 31,
+    tailLen = 16,
+    tailFlareH = 7,
+    tailShape = 'forked',
+    backMat,
+    flankMat,
+    bellyMat,
+    finMat,
+    spotMat = null,
+    stripeMat = null,
+    dorsalH = 10,
+    dorsalStyle = 'standard',
+    secondDorsal = 'none',
+    analLong = false,
+    barbels = 'none',
+    wideGape = false,
+    jutJaw = false,
+    eyeGlow = 0xfbbf24,
+  } = cfg;
+
+  const profile = axialProfile(sections);
+  const spec = W06_PART1_MOTION_SPECS[id];
+  const palateCol = 0xd66876;
+  const throatWallCol = 0x782834;
+  const tongueCol = 0xf08a96;
+  const toothCol = 0xf5efe4;
+
+  const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
+    motionProfile: ctx.motionProfile ?? spec.motionProfile,
+    availableActions: ctx.availableActions ?? spec.availableActions,
+    solve(n, t, clip) {
+      const rate = clip === 'run' ? 6.8 : clip === 'swim' ? 5.2 : 3.0;
+      const amp = clip === 'idle' ? 0.14 : 0.32;
+      if (n.name === 'fin_L' || n.name === 'fin_R') {
+        n.rotation.z = n.side * (0.2 + amp * Math.sin(t * rate + n.side));
+        n.rotation.y = n.side * 0.15 * Math.cos(t * rate);
+      } else if (n.name === 'fin_pelvic_L' || n.name === 'fin_pelvic_R') {
+        n.rotation.z = n.side * (0.12 + amp * 0.55 * Math.sin(t * rate + 1.1));
+      } else if (n.name === 'fin_dorsal' || n.name === 'fin_anal') {
+        n.rotation.z = 0.14 * Math.sin(t * rate - 0.6);
+      } else if (n.name === 'barbel_L' || n.name === 'barbel_R') {
+        n.rotation.y = n.side * 0.12 * Math.sin(t * rate + 0.8);
+      }
+    },
+  });
+
+  bone('root', null, [0, 0, 0]);
+
+  function paintScale(wx, wy, wz, cY, rY) {
+    const dy = wy - cY;
+    if (stripeMat && Math.abs(dy) <= 1.2 && (stripeMat !== bassTiger || (wz + Math.abs(wx)) % 3 !== 0)) {
+      return stripeMat(wx, wy, wz);
+    }
+    if (spotMat && dy > -2 && ((Math.abs(wx) * 7 + wy * 13 + Math.abs(wz) * 5) % 15 === 0)) {
+      return spotMat(wx, wy, wz);
+    }
+    if (dy > rY * 0.26) return backMat(wx, wy, wz);
+    if (dy < -rY * 0.36) return bellyMat(wx, wy, wz);
+    return flankMat(wx, wy, wz);
+  }
+
+  function loftRange(g, pivot, anchor, wz0, wz1, customFn) {
+    for (let wz = wz0; wz <= wz1; wz += 1) {
+      const [cY, rX, rY] = profile(wz);
+      const maxDx = Math.floor(rX);
+      for (let wx = -maxDx; wx <= maxDx; wx += 1) {
+        const dy = rY * Math.sqrt(Math.max(0, 1 - (wx / Math.max(0.8, rX)) ** 2));
+        const yLo = Math.ceil(cY - dy);
+        const yHi = Math.floor(cY + dy);
+        for (let wy = yLo; wy <= yHi; wy += 1) {
+          const col = customFn
+            ? customFn(wx, wy, wz, cY, rX, rY, yLo, yHi)
+            : paintScale(wx, wy, wz, cY, rY);
+          if (col != null) {
+            setFishCell(g, anchor[0] + (wx - pivot[0]), anchor[1] + (wy - pivot[1]), anchor[2] + (wz - pivot[2]), col);
+          }
+        }
+      }
+    }
+  }
+
+  // 1. Torso (anterior continuous trunk wz = 2..19)
+  const torsoPivot = [0, cy, 10];
+  const torsoAnchor = [13, 14, 10];
+  bone('torso', 'root', torsoPivot, [27, 29, 24], torsoAnchor, (g, ax, ay, az) => {
+    loftRange(g, torsoPivot, torsoAnchor, 2, 19);
+    sealW06Bone(g, ax, ay, az, flankMat);
+  });
+
+  // 2. Head + Operculum + Eyes + Open Recessed Oral Roof & Closed Pharyngeal Back-Wall (wz = 18..snoutZ)
+  const headPivot = [0, cy, 19];
+  const headAnchor = [13, 14, 3];
+  const mouthSplitY = wideGape ? cy : cy - 1;
+  bone('head', 'torso', headPivot, [27, 29, 20], headAnchor, (g, ax, ay, az) => {
+    const putW = (wx, wy, wz, mat, mode = MAT_MATTE) =>
+      setFishCell(g, headAnchor[0] + (wx - headPivot[0]), headAnchor[1] + (wy - headPivot[1]), headAnchor[2] + (wz - headPivot[2]), mat, mode);
+
+    loftRange(g, headPivot, headAnchor, 18, snoutZ, (wx, wy, wz, cY, rX, rY) => {
+      const jawEnd = jutJaw ? snoutZ : snoutZ - 1;
+      if (wz >= 22 && wz <= jawEnd && wy < mouthSplitY) return null;
+      // Solidly closed pharyngeal back-wall sealing behind the oral gape
+      if (wz >= 22 && wz <= 23 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 1)) && wy >= mouthSplitY && wy <= mouthSplitY + 3) {
+        return throatWallCol;
+      }
+      // Carved open oral chamber roof & coral upper palate on wide-gaping predators & teleosts
+      if (wideGape && wz >= 24 && wz <= snoutZ - 2 && Math.abs(wx) <= Math.max(1, Math.floor(rX - 2)) && wy === mouthSplitY) {
+        return null;
+      }
+      if (wz >= 24 && wz <= snoutZ - 1 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 2)) && wy === (wideGape ? mouthSplitY + 1 : mouthSplitY)) {
+        return palateCol;
+      }
+      return paintScale(wx, wy, wz, cY, rY);
+    });
+
+    const [hCy, hRx] = profile(24);
+    const eyeX = Math.max(3, Math.floor(hRx));
+    const eyeY = Math.round(hCy + 2);
+    for (const s of [-1, 1]) {
+      putW(s * Math.max(3, Math.floor(hRx)), Math.round(hCy), 20, chasedBrass);
+      putW(s * Math.max(3, Math.floor(hRx)), Math.round(hCy - 1), 20, chasedBrass);
+      putW(s * eyeX, eyeY, 24, eyeGlow, MAT_GLOW);
+      putW(s * eyeX, eyeY - 1, 24, eyeGlow, MAT_GLOW);
+      putW(s * (eyeX - 1), eyeY, 25, eyeGlow, MAT_GLOW);
+      putW(s * eyeX, eyeY, 25, wroughtIron);
+      if (wideGape || jutJaw) {
+        putW(s * 2, mouthSplitY, snoutZ - 2, toothCol);
+      }
+    }
+    sealW06Bone(g, ax, ay, az, flankMat);
+  });
+
+  // 3. Articulated Lower Mandible (jaw) with Overlapping Pharyngeal Hinge, Fleshy Tongue & Lower Lip
+  const jawTopY = mouthSplitY - 1;
+  const jawPivot = [0, jawTopY - 1, 22];
+  const jawAnchor = [12, 10, 3];
+  bone('jaw', 'head', jawPivot, [25, 18, 18], jawAnchor, (g, ax, ay, az) => {
+    const jawEnd = jutJaw ? snoutZ : snoutZ - 1;
+    loftRange(g, jawPivot, jawAnchor, 21, jawEnd, (wx, wy, wz, cY, rX) => {
+      if (wy > jawTopY) return null;
+      if (wz <= 22 && Math.abs(wx) <= Math.max(2, Math.floor(rX - 1)) && wy >= jawTopY - 2) {
+        return throatWallCol;
+      }
+      if (wideGape && wz >= 25 && wz <= jawEnd - 2 && Math.abs(wx) <= Math.max(1, Math.floor(rX - 2)) && wy === jawTopY) {
+        return Math.abs(wx) <= 1 ? tongueCol : null;
+      }
+      if (wz >= 24 && wz <= jawEnd - 1 && Math.abs(wx) <= 1 && wy === jawTopY) {
+        return tongueCol;
+      }
+      return bellyMat(wx, wy, wz);
+    });
+    sealW06Bone(g, ax, ay, az, bellyMat);
+  });
+
+  // Optional non-axial tactile barbels (barbel_L, barbel_R) for river carp, pond loach & longwhisker catfish
+  if (barbels === 'carp' || barbels === 'catfish' || barbels === 'loach') {
+    const [, bRx] = profile(28);
+    const bx = Math.max(3, Math.floor(bRx));
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? 'L' : 'R';
+      bone('barbel_' + side, 'head', [s * bx, mouthSplitY - 1, 28], [22, 18, 22], [11, 11, 14], (g, ax, ay, az) => {
+        if (barbels === 'catfish') {
+          strand(g, [[ax, ay, az], [ax + s * 6, ay - 3, az - 3], [ax + s * 10, ay - 7, az - 10]], catfishCloud, 1);
+          strand(g, [[ax - s, ay - 1, az + 1], [ax + s * 4, ay - 6, az - 2]], catfishBelly, 1);
+        } else if (barbels === 'loach') {
+          strand(g, [[ax, ay, az], [ax + s * 2, ay - 2, az + 1], [ax + s * 3, ay - 4, az - 1]], loachYellow, 0);
+          strand(g, [[ax - s, ay + 1, az + 1], [ax + s * 2, ay - 1, az + 3]], loachMottle, 0);
+          strand(g, [[ax, ay - 1, az - 1], [ax + s * 2, ay - 3, az - 3]], loachYellow, 0);
+        } else {
+          strand(g, [[ax, ay, az], [ax + s * 4, ay - 4, az + 1], [ax + s * 5, ay - 6, az - 2]], chasedBrass, 1);
+        }
+        sealW06Bone(g, ax, ay, az, barbels === 'catfish' ? catfishCloud : barbels === 'loach' ? loachYellow : chasedBrass);
+      });
+    }
+  }
+
+  // 4. Non-axial Dorsal Fin Crest (fin_dorsal, parent torso)
+  const [, , peakRy] = profile(9);
+  const dorsalBaseY = Math.floor(cy + peakRy) - 1;
+  bone('fin_dorsal', 'torso', [0, dorsalBaseY, 8], [10, 24, 34], [5, 4, 20], (g, ax, ay, az) => {
+    const zSpan = dorsalStyle === 'carp_long' ? 18 : dorsalStyle === 'catfish_spine' ? 9 : 15;
+    for (let i = 0; i <= zSpan; i += 1) {
+      const u = i / zSpan;
+      let h = Math.max(3, Math.round(dorsalH * Math.sin(Math.pow(u, 0.72) * Math.PI)));
+      if (dorsalStyle === 'notched_bass') {
+        h = u < 0.48
+          ? Math.max(3, Math.round(dorsalH * 0.85 * Math.sin((u / 0.48) * Math.PI)))
+          : Math.max(3, Math.round(dorsalH * Math.sin(((u - 0.42) / 0.58) * Math.PI)));
+      }
+      g.box(ax, ay - 2, az - i + 3, ax + (i < 3 ? 1 : 0), ay + h, az - i + 3, i % 2 === 0 ? finMat : backMat);
+    }
+    sealW06Bone(g, ax, ay, az, finMat);
+  });
+
+  // 5 & 6. Non-axial Pectoral Fins (fin_L, fin_R) fanning out & touching exact integer y = 0
+  const [, chestRx, chestRy] = profile(13);
+  const pecY = Math.max(6, Math.round(cy - chestRy * 0.55));
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone('fin_' + side, 'torso', [s * Math.max(4, Math.floor(chestRx - 1)), pecY, 13], [28, 20, 24], [14, 12, 12], (g, ax, ay, az) => {
+      for (let i = 0; i <= 11; i += 1) {
+        const chord = Math.round(4 + Math.sin((i / 11) * Math.PI) * 5);
+        const targetGlobalY = Math.max(0, Math.round(pecY * (1 - i / 10)));
+        const fy = ay - (pecY - targetGlobalY);
+        g.box(ax + s * i, fy, az - chord, ax + s * i, Math.min(ay + 1, fy + 2), az + 2, i === 0 ? pearlBelly : finMat);
+      }
+      sealW06Bone(g, ax, ay, az, finMat);
+    });
+  }
+
+  // 7. Mid-posterior continuous trunk (segment_0, wz = -8..3)
+  const seg0Pivot = [0, cy, 2];
+  const seg0Anchor = [12, 14, 12];
+  bone('segment_0', 'torso', seg0Pivot, [25, 29, 18], seg0Anchor, (g, ax, ay, az) => {
+    loftRange(g, seg0Pivot, seg0Anchor, -8, 3);
+    sealW06Bone(g, ax, ay, az, flankMat);
+  });
+
+  // 8 & 9. Non-axial Pelvic Ventral Fins (fin_pelvic_L, fin_pelvic_R) grounded at exact integer y = 0
+  const [, pelvRx, pelvRy] = profile(0);
+  const pelvY = Math.max(7, Math.ceil(cy - pelvRy) + 3);
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone('fin_pelvic_' + side, 'segment_0', [s * Math.max(2, Math.floor(pelvRx * 0.32)), pelvY, 0], [20, 22, 20], [10, 14, 10], (g, ax, ay, az) => {
+      let prevFy = ay;
+      let prevFx = ax;
+      for (let i = 0; i <= 6; i += 1) {
+        const targetGlobalY = Math.max(0, Math.round(pelvY * (1 - i / 5)));
+        const fy = ay - (pelvY - targetGlobalY);
+        const fx = ax + s * Math.round(i * 0.8);
+        const x0 = Math.min(prevFx, fx);
+        const x1 = Math.max(prevFx, fx);
+        g.box(x0, fy, az - i - 2, x1, Math.max(prevFy, fy + 1), az - i + 1, finMat);
+        prevFy = fy;
+        prevFx = fx;
+      }
+      sealW06Bone(g, ax, ay, az, finMat);
+    });
+  }
+
+  // 10. Posterior trunk segment_1 (wz = -16..-7)
+  const seg1Pivot = [0, cy, -8];
+  const seg1Anchor = [11, 14, 11];
+  bone('segment_1', 'segment_0', seg1Pivot, [23, 29, 16], seg1Anchor, (g, ax, ay, az) => {
+    loftRange(g, seg1Pivot, seg1Anchor, -16, -7);
+    sealW06Bone(g, ax, ay, az, flankMat);
+  });
+
+  // 11. Non-axial Ventral Anal Fin (& optional dorsal adipose bridge on fin_anal, parent segment_1)
+  const [, , analRy] = profile(-11);
+  const analBaseY = Math.max(4, Math.ceil(cy - analRy) + 1);
+  bone('fin_anal', 'segment_1', [0, analBaseY, -10], [10, 26, 24], [5, 8, 14], (g, ax, ay, az) => {
+    const aSpan = analLong ? 11 : 7;
+    for (let i = 0; i <= aSpan; i += 1) {
+      const drop = Math.min(analBaseY, Math.max(2, Math.round(5 * Math.sin(((i + 1) / (aSpan + 2)) * Math.PI))));
+      g.box(ax, ay - drop, az - i + 2, ax, ay + 2, az - i + 2, finMat);
+    }
+    if (secondDorsal === 'adipose') {
+      // Connect via internal midline rib or keep anal crisp while adipose sits on dorsal fin_dorsal?
+      // Note: fin_anal must stay single-component, so adipose is placed on fin_dorsal or connected!
+    }
+    sealW06Bone(g, ax, ay, az, finMat);
+  });
+
+  // 12. Caudal peduncle tail_0 (wz = -24..-15)
+  const tail0Pivot = [0, cy, -16];
+  const tail0Anchor = [9, 14, 11];
+  bone('tail_0', 'segment_1', tail0Pivot, [19, 29, 16], tail0Anchor, (g, ax, ay, az) => {
+    loftRange(g, tail0Pivot, tail0Anchor, -24, -15);
+    sealW06Bone(g, ax, ay, az, flankMat);
+  });
+
+  // 13. Caudal tail fin tail_1 (wz = -23 - tailLen .. -22), pinch-free ratio > 0.84 everywhere!
+  const [, , pedRy] = profile(-23);
+  const baseHalfH = Math.floor(pedRy);
+  bone('tail_1', 'tail_0', [0, cy, -23], [22, 30, 26], [11, 15, 21], (g, ax, ay, az) => {
+    for (let i = -1; i <= tailLen; i += 1) {
+      const p = Math.max(0, i);
+      const t = p / tailLen;
+      let halfH = baseHalfH;
+      if (tailShape === 'paddle') {
+        halfH = t < 0.72 ? baseHalfH + (t > 0.2 ? 1 : 0) : Math.max(3, baseHalfH - Math.round((t - 0.72) * 8));
+      } else {
+        halfH = t < 0.68 ? Math.min(tailFlareH, baseHalfH + (t > 0.18 ? 1 : 0)) : Math.max(3, tailFlareH - Math.floor((t - 0.68) * 9));
+      }
+      let notch = 0;
+      if (tailShape === 'deep_fork') {
+        notch = t > 0.36 ? Math.min(halfH - 2, Math.floor((t - 0.36) * 8)) : 0;
+      } else if (tailShape === 'forked') {
+        notch = t > 0.45 ? Math.min(halfH - 2, Math.floor((t - 0.45) * 7)) : 0;
+      } else if (tailShape === 'fan') {
+        notch = t > 0.7 ? Math.min(halfH - 3, 1) : 0;
+      }
+      const waveX = Math.round(Math.sin(p * 0.25) * 1.2);
+      for (let dy = -halfH; dy <= halfH; dy += 1) {
+        if (Math.abs(dy) < notch) continue;
+        const flare = tailShape === 'paddle'
+          ? Math.round(t * 2.2)
+          : Math.round(t * 3.6 * (Math.abs(dy) / Math.max(1, halfH)));
+        const col = Math.abs(dy) % 3 === 0 ? backMat : finMat;
+        g.box(ax + waveX - flare, ay + dy, az - i, ax + waveX + flare, ay + dy, az - i, col);
+      }
+    }
+    sealW06Bone(g, ax, ay, az, finMat);
+  });
+
+  return finalizeRig(complete);
+}
+
 // 7. 红点溪鳟 (c7_life_redspot_brook_trout)
 function buildRedspotBrookTrout(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0062,
-    rx: 6,
-    ry: 9,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.4, 6.2],
+      [-16, 14, 3.8, 7.0],
+      [-8, 14, 5.2, 7.9],
+      [2, 14, 6.2, 8.6],
+      [10, 14, 6.5, 8.8],
+      [18, 14, 5.8, 7.7],
+      [25, 14, 4.4, 5.9],
+      [31, 14, 2.5, 3.2],
+    ],
+    snoutZ: 31,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'forked',
     backMat: troutOlive,
     flankMat: troutFlank,
     bellyMat: salmonBelly,
     finMat: amberFin,
     spotMat: crimsonSpot,
     stripeMat: roseStripe,
-    dorsalH: 9,
-    secondDorsal: 'adipose',
-    tailShape: 'forked',
+    dorsalH: 10,
     jutJaw: true,
     eyeGlow: 0xfacc15,
   });
@@ -782,18 +1324,28 @@ function buildRedspotBrookTrout(id, ctx) {
 
 // 8. 银鳞白条 (c7_life_silverscale_minnow)
 function buildSilverscaleMinnow(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0056,
-    rx: 5,
-    ry: 7,
-    archY: 2,
+    cy: 13,
+    sections: [
+      [-24, 13, 2.2, 5.5],
+      [-16, 13, 3.4, 6.3],
+      [-8, 13, 4.7, 7.2],
+      [2, 13, 5.5, 7.9],
+      [10, 13, 5.7, 8.0],
+      [18, 13, 5.1, 7.0],
+      [25, 13, 3.9, 5.3],
+      [31, 13, 2.3, 3.0],
+    ],
+    snoutZ: 31,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'deep_fork',
     backMat: minnowBack,
     flankMat: silverScale,
     bellyMat: pearlBelly,
     finMat: paleGoldFin,
     dorsalH: 9,
-    secondDorsal: 'none',
-    tailShape: 'deep_fork',
     jutJaw: true,
     eyeGlow: 0xfde047,
   });
@@ -801,18 +1353,29 @@ function buildSilverscaleMinnow(id, ctx) {
 
 // 9. 金须河鲤 (c7_life_goldwhisker_river_carp)
 function buildGoldwhiskerRiverCarp(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.008,
-    rx: 7,
-    ry: 11,
-    archY: 2,
+    cy: 15,
+    sections: [
+      [-24, 15, 2.8, 6.4],
+      [-16, 15, 4.4, 7.5],
+      [-8, 15, 6.0, 8.9],
+      [2, 15, 7.2, 10.1],
+      [10, 15, 7.6, 10.6],
+      [18, 15, 6.6, 9.0],
+      [25, 15, 4.8, 6.5],
+      [31, 15, 2.8, 3.5],
+    ],
+    snoutZ: 31,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'forked',
     backMat: carpBronze,
     flankMat: carpGold,
     bellyMat: carpBelly,
     finMat: carpRedFin,
-    dorsalH: 10,
-    secondDorsal: 'soft_lobe',
-    tailShape: 'forked',
+    dorsalH: 11,
+    dorsalStyle: 'carp_long',
     barbels: 'carp',
     eyeGlow: 0xffb703,
   });
@@ -820,18 +1383,31 @@ function buildGoldwhiskerRiverCarp(id, ctx) {
 
 // 10. 宽口黑鲈 (c7_life_largemouth_black_bass)
 function buildLargemouthBlackBass(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0076,
-    rx: 7,
-    ry: 10,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.6, 6.3],
+      [-16, 14, 4.2, 7.2],
+      [-8, 14, 5.8, 8.4],
+      [2, 14, 7.0, 9.4],
+      [10, 14, 7.5, 9.8],
+      [18, 14, 6.8, 8.6],
+      [25, 14, 5.2, 6.8],
+      [32, 14, 2.8, 3.6],
+    ],
+    snoutZ: 32,
+    tailLen: 15,
+    tailFlareH: 7,
+    tailShape: 'fan',
     backMat: bassDarkGreen,
     flankMat: bassMoss,
     bellyMat: eelSilverBelly,
     finMat: oliveFin,
     stripeMat: bassTiger,
-    dorsalH: 9,
-    secondDorsal: 'soft_lobe',
-    tailShape: 'fan',
+    dorsalH: 10,
+    dorsalStyle: 'notched_bass',
+    wideGape: true,
     jutJaw: true,
     eyeGlow: 0xf59e0b,
   });
@@ -1042,36 +1618,58 @@ function buildIronshellCreekCrab(id, ctx) {
 
 // 13. 宽背青鱼 (c7_life_broadback_black_carp)
 function buildBroadbackBlackCarp(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0088,
-    rx: 7,
-    ry: 10,
+    cy: 14,
+    sections: [
+      [-24, 14, 2.8, 6.3],
+      [-16, 14, 4.5, 7.4],
+      [-8, 14, 6.4, 8.6],
+      [2, 14, 7.8, 9.5],
+      [10, 14, 8.3, 9.8],
+      [18, 14, 7.2, 8.5],
+      [25, 14, 5.2, 6.4],
+      [32, 14, 2.8, 3.4],
+    ],
+    snoutZ: 32,
+    tailLen: 16,
+    tailFlareH: 7,
+    tailShape: 'deep_fork',
     backMat: blackCarpDark,
     flankMat: blackCarpMid,
     bellyMat: eelSilverBelly,
     finMat: minnowBack,
-    dorsalH: 9,
-    secondDorsal: 'none',
-    tailShape: 'deep_fork',
+    dorsalH: 11,
     eyeGlow: 0xd97706,
   });
 }
 
 // 14. 黄腹泥鳅 (c7_life_yellowbelly_pond_loach)
 function buildYellowbellyPondLoach(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0056,
-    rx: 5,
-    ry: 7,
-    archY: 4,
+    cy: 13,
+    sections: [
+      [-24, 13, 2.5, 5.4],
+      [-16, 13, 3.8, 6.0],
+      [-8, 13, 5.0, 6.6],
+      [2, 13, 5.7, 7.0],
+      [10, 13, 5.9, 7.1],
+      [18, 13, 5.5, 6.5],
+      [25, 13, 4.4, 5.3],
+      [31, 13, 2.8, 3.2],
+    ],
+    snoutZ: 31,
+    tailLen: 16,
+    tailFlareH: 6,
+    tailShape: 'paddle',
     backMat: loachBrown,
     flankMat: loachMottle,
     bellyMat: loachYellow,
     finMat: amberFin,
     spotMat: bassTiger,
     dorsalH: 8,
-    secondDorsal: 'none',
-    tailShape: 'paddle',
+    analLong: true,
     barbels: 'loach',
     eyeGlow: 0xfacc15,
   });
@@ -1079,21 +1677,32 @@ function buildYellowbellyPondLoach(id, ctx) {
 
 // 15. 长须大鲶 (c7_life_longwhisker_catfish)
 function buildLongwhiskerCatfish(id, ctx) {
-  return buildArticulatedTeleostFish(id, ctx, {
+  return buildContinuousLoftFreshwaterFishW06(id, ctx, {
     vs: 0.0084,
-    rx: 7,
-    ry: 8,
-    archY: 2,
+    cy: 13,
+    sections: [
+      [-24, 13, 2.4, 5.8],
+      [-16, 13, 3.8, 6.5],
+      [-8, 13, 5.6, 7.2],
+      [2, 13, 7.4, 7.7],
+      [10, 13, 8.6, 7.9],
+      [18, 13, 8.8, 7.2],
+      [25, 13, 7.0, 5.6],
+      [31, 13, 3.8, 3.2],
+    ],
+    snoutZ: 31,
+    tailLen: 17,
+    tailFlareH: 6,
+    tailShape: 'paddle',
     backMat: catfishSkin,
     flankMat: catfishCloud,
     bellyMat: catfishBelly,
     finMat: catfishSkin,
-    dorsalH: 7,
-    secondDorsal: 'adipose',
+    dorsalH: 10,
+    dorsalStyle: 'catfish_spine',
     analLong: true,
-    tailShape: 'paddle',
     barbels: 'catfish',
-    flatHead: true,
+    wideGape: true,
     eyeGlow: 0xfbbf24,
   });
 }
@@ -1421,26 +2030,34 @@ export const PART1_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_redspot_brook_trout: {
     build: buildRedspotBrookTrout,
     vs: 0.0062,
-    span: [33, 37, 73],
+    span: [33, 32, 71],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_redspot_brook_trout.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_redspot_brook_trout.availableActions,
   },
   c7_life_silverscale_minnow: {
     build: buildSilverscaleMinnow,
     vs: 0.0056,
-    span: [31, 35, 73],
+    span: [31, 29, 71],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_silverscale_minnow.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_silverscale_minnow.availableActions,
   },
   c7_life_goldwhisker_river_carp: {
     build: buildGoldwhiskerRiverCarp,
     vs: 0.008,
-    span: [35, 42, 73],
+    span: [35, 36, 71],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_goldwhisker_river_carp.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_goldwhisker_river_carp.availableActions,
   },
   c7_life_largemouth_black_bass: {
     build: buildLargemouthBlackBass,
     vs: 0.0076,
-    span: [35, 38, 73],
+    span: [35, 33, 71],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_largemouth_black_bass.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_largemouth_black_bass.availableActions,
   },
   c7_life_blueback_river_eel: {
     build: buildBluebackRiverEel,
@@ -1457,20 +2074,26 @@ export const PART1_SLOW_LIFE_SPECS = Object.freeze({
   c7_life_broadback_black_carp: {
     build: buildBroadbackBlackCarp,
     vs: 0.0088,
-    span: [35, 38, 73],
+    span: [37, 34, 72],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_broadback_black_carp.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_broadback_black_carp.availableActions,
   },
   c7_life_yellowbelly_pond_loach: {
     build: buildYellowbellyPondLoach,
     vs: 0.0056,
-    span: [31, 33, 74],
+    span: [31, 28, 71],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_yellowbelly_pond_loach.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_yellowbelly_pond_loach.availableActions,
   },
   c7_life_longwhisker_catfish: {
     build: buildLongwhiskerCatfish,
     vs: 0.0084,
-    span: [37, 32, 73],
+    span: [37, 30, 72],
     rigCategory: 'serpentine_aquatic',
+    motionProfile: W06_PART1_MOTION_SPECS.c7_life_longwhisker_catfish.motionProfile,
+    availableActions: W06_PART1_MOTION_SPECS.c7_life_longwhisker_catfish.availableActions,
   },
   c7_life_reedbed_grass_shrimp: {
     build: buildReedbedGrassShrimp,
@@ -1495,5 +2118,8 @@ export const PART1_SLOW_LIFE_SPECS = Object.freeze({
 export function upgradeSlowLifePart1Entry(entry) {
   const cfg = PART1_SLOW_LIFE_SPECS[entry.id];
   if (!cfg) return entry;
-  return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+  const overrides = {};
+  if (cfg.motionProfile) overrides.motionProfile = cfg.motionProfile;
+  if (cfg.availableActions) overrides.availableActions = cfg.availableActions;
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
 }

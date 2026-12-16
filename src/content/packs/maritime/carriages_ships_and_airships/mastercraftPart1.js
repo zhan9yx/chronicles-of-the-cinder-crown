@@ -21,6 +21,11 @@ import {
   strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
+import {
+  SHARED_VEHICLE_MATERIALS,
+  buildVehicleInteractionSockets,
+} from './vehicleVoxelEngine.js';
 
 const MAT_SOLID = 1;
 const MAT_METAL = 'forged_hardware';
@@ -111,14 +116,51 @@ function forgedMetal(baseHex) {
   return (x, y, z) => (((x >> 2) + (y >> 2) + (z >> 2)) & 1 ? m0(x, y, z) : m1(x, y, z));
 }
 
-function finalizeGroundedHandle(id, g, ctx) {
+function finalizeGroundedHandle(id, g, ctx, extra = {}) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
-  return finish(id, g, ctx);
+  return finish(id, g, ctx, extra);
 }
 
-function finalizeSubmergedVessel(id, g, ctx, originY) {
+function makeGridLocalMapperP1(g, vs, originY) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+  const midX = (minVX + maxVX + 1) * 0.5;
+  const midZ = (minVZ + maxVZ + 1) * 0.5;
+  const span = [maxVX - minVX + 1, maxVY - minVY + 1, maxVZ - minVZ + 1];
+  return {
+    span,
+    beamM: +(span[0] * vs).toFixed(4),
+    heightM: +(span[1] * vs).toFixed(4),
+    lengthM: +(span[2] * vs).toFixed(4),
+    toX: (gx) => +(((gx + 0.5 - midX) * vs).toFixed(4)),
+    toY: (gy) => +(((gy + 0.5 - minVY) * vs + originY).toFixed(4)),
+    toZ: (gz) => +(((gz + 0.5 - midZ) * vs).toFixed(4)),
+  };
+}
+
+function finalizeSubmergedVessel(id, g, ctx, originY, extraFn = null) {
   g.pruneFloatingVoxels({ policy: 'largest_component' });
-  const h = finish(id, g, ctx);
+  const extra = typeof extraFn === 'function' ? extraFn(makeGridLocalMapperP1(g, g.voxelSizeMeters, originY), g) : {};
+  const h = finish(id, g, ctx, extra);
   for (const buf of h.object3D.buffers) {
     const pos = buf.positions;
     for (let i = 1; i < pos.length; i += 3) {
@@ -376,8 +418,29 @@ function buildGildedNobleCarriageV3(id, ctx) {
  * Twin-row overland passenger stagecoach with 4 spoked oak-and-iron wheels, rolled leather window curtains
  * (`drape`), high coachman box, rear boot trunk, rooftop iron luggage rail with strapped trunks, and draft shafts.
  */
+const STAGECOACH_VEHICLE_RIG = Object.freeze({
+  kind: 'wheeled_carriage',
+  groundingMode: 'wheels',
+  minY: 0,
+  wheelCount: 4,
+  wheels: Object.freeze([
+    Object.freeze({ bone: 'wheel_BL', axleLocal: Object.freeze([-0.84, 0.448, -1.008]), radiusM: 0.448 }),
+    Object.freeze({ bone: 'wheel_BR', axleLocal: Object.freeze([0.84, 0.448, -1.008]), radiusM: 0.448 }),
+    Object.freeze({ bone: 'wheel_FL', axleLocal: Object.freeze([-0.84, 0.392, 0.868]), radiusM: 0.392 }),
+    Object.freeze({ bone: 'wheel_FR', axleLocal: Object.freeze([0.84, 0.392, 0.868]), radiusM: 0.392 }),
+  ]),
+  driverSeat: Object.freeze([0, 1.18, 0.84]),
+  passengerSeats: Object.freeze([
+    Object.freeze([-0.34, 0.92, -0.56]),
+    Object.freeze([0.34, 0.92, -0.56]),
+    Object.freeze([-0.34, 0.92, 0.28]),
+    Object.freeze([0.34, 0.92, 0.28]),
+  ]),
+});
+
 function buildDoubleRowStagecoachV3(id, ctx) {
-  const g = grid(70, 88, 122, 0.028);
+  const vs = 0.028;
+  const { bone, complete } = rig(id, vs, 'wagon', ctx);
   const oiledOak = timberGrain(0x7c4b2b);
   const darkOak = timberGrain(0x4a2c19);
   const redLacquer = paint('silk', 0x8f2924);
@@ -388,96 +451,132 @@ function buildDoubleRowStagecoachV3(id, ctx) {
   const brassTrim = forgedMetal(0xc9963b);
   const warmGlass = paint('glaze', 0xfde68a);
 
-  const cx = 35;
+  // `root` stagecoach chassis, axles, twin-row passenger cabin, rolled curtains, roof baggage & driver box
+  bone('root', null, [0, 0, 0], [70, 88, 122], [35, 0, 61], (g, cx) => {
+    const zRear = 25;
+    const zFront = 92;
 
-  // Four spoked stagecoach wheels grounded at y = 0 (rear r = 16 at z = 25, front r = 14 at z = 92)
-  stampSpokedWheelX(g, 3, 7, 16, 25, 16, 12, wroughtIron, oiledOak, redLacquer, brassTrim);
-  stampSpokedWheelX(g, 62, 66, 16, 25, 16, 12, wroughtIron, oiledOak, redLacquer, brassTrim);
-  stampSpokedWheelX(g, 3, 7, 14, 92, 14, 10, wroughtIron, oiledOak, redLacquer, brassTrim);
-  stampSpokedWheelX(g, 62, 66, 14, 92, 14, 10, wroughtIron, oiledOak, redLacquer, brassTrim);
-
-  // Forged iron axles, thoroughbrace leather suspension straps & longitudinal oak chassis
-  g.box(5, 15, 23, 64, 18, 27, wroughtIron, MAT_METAL);
-  g.box(5, 13, 90, 64, 16, 94, wroughtIron, MAT_METAL);
-  for (const bx of [16, 51]) {
-    g.box(bx, 16, 12, bx + 3, 21, 104, darkOak);
-  }
-
-  // Rear triangular leather luggage boot (`z = 6..21, y = 21..38`) with strapped mail trunks
-  g.box(14, 21, 6, 55, 24, 22, darkOak);
-  g.box(16, 24, 8, 53, 37, 21, tanLeather);
-  g.box(15, 30, 7, 54, 32, 21, wroughtIron, MAT_METAL);
-
-  // Twin-row passenger coach body (`z = 22..86, y = 21..68`) with curved rocker panels
-  for (let y = 21; y <= 68; y += 1) {
-    const swell = Math.round(Math.sin(((y - 21) / 47) * Math.PI) * 2);
-    const col = y <= 36 ? redLacquer : y === 37 || y >= 66 ? darkOak : oiledOak;
-    g.box(12 - swell, y, 22, 57 + swell, y, 86, col);
-  }
-  g.clearBox(15, 25, 25, 54, 64, 83);
-  // Two rows of passenger benches inside
-  for (const sz of [27, 52, 72]) {
-    g.box(15, 25, sz, 54, 33, sz + 9, seatPlush);
-  }
-
-  // Twin side window bays (`z = 28..49` & `z = 59..80`) + rolled tanned-leather storm curtains (`drape`)!
-  for (const s of [-1, 1]) {
-    const xClear0 = s < 0 ? 9 : 53;
-    const xClear1 = s < 0 ? 16 : 60;
-    const gx = s < 0 ? 13 : 56;
-    for (const [wz0, wz1] of [
-      [28, 48],
-      [60, 80],
-    ]) {
-      g.clearBox(xClear0, 42, wz0, xClear1, 61, wz1);
-      g.box(gx, 42, wz0, gx, 56, wz1, warmGlass, MAT_GLOW);
-      g.box(gx - 1, 42, Math.floor((wz0 + wz1) / 2), gx + 1, 61, Math.floor((wz0 + wz1) / 2) + 1, darkOak);
-      // Rolled leather rain curtain hanging over upper third of each window (`drape`)
-      drape(
-        g,
-        wz1 - wz0,
-        7,
-        (iu, iv) => [
-          s < 0 ? 11 : 58,
-          62 - iv,
-          wz0 + iu,
-        ],
-        tanLeather,
-        MAT_SOLID
-      );
-      weldLatestDrape(g, wz1 - wz0, 7, [s < 0 ? 2 : -2, 0, 0], darkOak, MAT_SOLID);
+    // Forged iron transverse axles reaching wheel hubs at x = 5 and x = 65 + longitudinal oak chassis
+    g.box(4, 15, zRear - 2, 66, 18, zRear + 2, wroughtIron);
+    g.box(4, 13, zFront - 2, 66, 16, zFront + 2, wroughtIron);
+    for (const bx of [16, 51]) {
+      g.box(bx, 16, 12, bx + 3, 21, 104, darkOak);
     }
-    // Side iron boarding step
-    g.box(s < 0 ? 8 : 58, 12, 51, s < 0 ? 12 : 61, 21, 57, wroughtIron, MAT_METAL);
-  }
 
-  // Cambered roof deck (`y = 68..72`), wrought-iron roof luggage rail & strapped baggage (`y = 72..85`)
-  g.box(11, 68, 21, 58, 71, 87, darkOak);
-  for (const rx of [12, 57]) {
-    g.box(rx, 75, 23, rx, 76, 85, wroughtIron, MAT_METAL);
-    for (let rz = 23; rz <= 85; rz += 12) {
-      g.box(rx, 71, rz, rx, 75, rz + 1, wroughtIron, MAT_METAL);
+    // Rear triangular leather luggage boot (`z = 6..21, y = 21..38`) with strapped mail trunks
+    g.box(14, 21, 6, 56, 24, 22, darkOak);
+    g.box(16, 24, 8, 54, 37, 21, tanLeather);
+    g.box(15, 30, 7, 55, 32, 21, wroughtIron);
+
+    // Twin-row passenger coach body (`z = 22..86, y = 21..68`) with curved rocker panels
+    for (let y = 21; y <= 68; y += 1) {
+      const swell = Math.round(Math.sin(((y - 21) / 47) * Math.PI) * 2);
+      const col = y <= 36 ? redLacquer : y === 37 || y >= 66 ? darkOak : oiledOak;
+      g.box(12 - swell, y, 22, 58 + swell, y, 86, col);
     }
-  }
-  g.box(12, 75, 23, 57, 76, 24, wroughtIron, MAT_METAL);
-  g.box(12, 75, 84, 57, 76, 85, wroughtIron, MAT_METAL);
-  // Rooftop trunks & canvas bedrolls
-  g.box(17, 72, 30, 36, 81, 52, tanLeather);
-  g.box(38, 72, 32, 52, 80, 56, oiledOak);
-  g.ellipsoid(34, 76, 68, 14, 4.8, 7.5, canvasRoll);
+    g.clearBox(15, 25, 25, 55, 64, 83);
+    for (const sz of [27, 52, 72]) {
+      g.box(15, 25, sz, 55, 33, sz + 9, seatPlush);
+    }
 
-  // Elevated front driver box (`z = 86..102, y = 22..52`), twin brass lamps & forward horse draft shafts!
-  g.box(14, 21, 86, 55, 38, 98, darkOak);
-  g.box(14, 38, 86, 55, 42, 96, tanLeather);
-  g.box(14, 21, 98, 55, 27, 105, oiledOak);
-  stampCoachLantern(g, 10, 52, 86, brassTrim, warmGlass);
-  stampCoachLantern(g, 59, 52, 86, brassTrim, warmGlass);
-  for (const sx of [-11, 11]) {
-    strand(g, [[cx + sx, 15, 95], [cx + sx, 18, 119]], oiledOak, 1.8);
-  }
-  g.box(cx - 13, 15, 99, cx + 13, 17, 101, wroughtIron, MAT_METAL);
+    // Twin side window bays (`z = 28..48` & `z = 60..80`) + rolled tanned-leather storm curtains (`drape`)!
+    for (const s of [-1, 1]) {
+      const xClear0 = s < 0 ? 9 : 54;
+      const xClear1 = s < 0 ? 16 : 61;
+      const gx = s < 0 ? 13 : 57;
+      for (const [wz0, wz1] of [
+        [28, 48],
+        [60, 80],
+      ]) {
+        g.clearBox(xClear0, 42, wz0, xClear1, 61, wz1);
+        g.box(gx, 42, wz0, gx, 56, wz1, warmGlass, MAT_GLOW);
+        g.box(gx - 1, 42, Math.floor((wz0 + wz1) / 2), gx + 1, 61, Math.floor((wz0 + wz1) / 2) + 1, darkOak);
+        drape(
+          g,
+          wz1 - wz0,
+          7,
+          (iu, iv) => [
+            s < 0 ? 11 : 59,
+            62 - iv,
+            wz0 + iu,
+          ],
+          tanLeather,
+          MAT_SOLID
+        );
+        weldLatestDrape(g, wz1 - wz0, 7, [s < 0 ? 2 : -2, 0, 0], darkOak, MAT_SOLID);
+      }
+      g.box(s < 0 ? 8 : 59, 12, 51, s < 0 ? 12 : 62, 21, 57, wroughtIron);
+    }
 
-  return finalizeGroundedHandle(id, g, ctx);
+    // Cambered roof deck (`y = 68..71`), wrought-iron roof luggage rail & strapped baggage (`y = 72..82`)
+    g.box(11, 68, 21, 59, 71, 87, darkOak);
+    for (const rx of [12, 58]) {
+      g.box(rx, 75, 23, rx, 76, 85, wroughtIron);
+      for (let rz = 23; rz <= 85; rz += 12) {
+        g.box(rx, 71, rz, rx, 75, rz + 1, wroughtIron);
+      }
+    }
+    g.box(12, 75, 23, 58, 76, 24, wroughtIron);
+    g.box(12, 75, 84, 58, 76, 85, wroughtIron);
+    g.box(17, 72, 30, 36, 81, 52, tanLeather);
+    g.box(38, 72, 32, 53, 80, 56, oiledOak);
+    g.ellipsoid(35, 76, 68, 14, 4.8, 7.5, canvasRoll);
+
+    // Elevated front driver box (`z = 86..105`), twin glowing brass lamps & forward horse draft shafts!
+    g.box(14, 21, 86, 56, 38, 98, darkOak);
+    g.box(14, 38, 86, 56, 42, 96, tanLeather);
+    g.box(14, 21, 98, 56, 27, 105, oiledOak);
+    for (const lx of [10, 60]) {
+      g.box(lx - 2, 51, 84, lx + 2, 51, 88, brassTrim);
+      g.box(lx - 1, 52, 85, lx + 1, 56, 87, warmGlass, MAT_GLOW);
+      g.box(lx - 2, 57, 84, lx + 2, 58, 88, brassTrim);
+    }
+    for (const sx of [-11, 11]) {
+      strand(g, [[cx + sx, 15, 95], [cx + sx, 18, 119]], oiledOak, 1.8);
+    }
+    g.box(cx - 13, 15, 99, cx + 13, 17, 101, wroughtIron);
+  });
+
+  // 4 Required `wheel_*` articulated child bones grounded cleanly at y = 0!
+  const wheelConfigs = [
+    { name: 'wheel_BL', sx: -30, wy: 16, dz: -36, r: 16, spokes: 12 },
+    { name: 'wheel_BR', sx: 30, wy: 16, dz: -36, r: 16, spokes: 12 },
+    { name: 'wheel_FL', sx: -30, wy: 14, dz: 31, r: 14, spokes: 10 },
+    { name: 'wheel_FR', sx: 30, wy: 14, dz: 31, r: 14, spokes: 10 },
+  ];
+  for (const wc of wheelConfigs) {
+    const dim = wc.r * 2 + 3;
+    const mid = wc.r; // wy = wc.r -> bottom v = -wc.r lands at exact local y = 0 -> world y = 0!
+    bone(wc.name, 'root', [wc.sx, wc.wy, wc.dz], [9, dim, dim], [4, mid, wc.r + 1], (g, wx, wy, wz) => {
+      for (let i = 0; i < wc.spokes; i += 1) {
+        const a = (i * Math.PI * 2) / wc.spokes;
+        strand(
+          g,
+          [
+            [wx, wy, wz],
+            [wx, Math.round(wy + (wc.r - 2) * Math.sin(a)), Math.round(wz + (wc.r - 2) * Math.cos(a))],
+          ],
+          redLacquer,
+          1.0
+        );
+      }
+      for (let v = -wc.r; v <= wc.r; v += 1) {
+        for (let w = -wc.r; w <= wc.r; w += 1) {
+          const d = Math.hypot(v, w);
+          if (d >= wc.r - 2.3 && d <= wc.r + 0.45) {
+            const col = d >= wc.r - 0.9 ? wroughtIron : oiledOak;
+            g.box(2, wy + v, wz + w, 6, wy + v, wz + w, col, MAT_SOLID);
+          }
+        }
+      }
+      g.ellipsoid(wx, wy, wz, 4.0, 3.4, 3.4, brassTrim, MAT_SOLID);
+    });
+  }
+
+  const h = complete();
+  h.vehicleRig = STAGECOACH_VEHICLE_RIG;
+  h.vehicleMeta = STAGECOACH_VEHICLE_RIG;
+  return h;
 }
 
 /**
@@ -1256,7 +1355,69 @@ function buildGreysailBrigantineClipperV3(id, ctx) {
   // Pennant flag streaming from mainmast peak (`y = 123..129`)
   g.box(cx, 123, 39, cx, 128, 51, slateStripe);
 
-  return finalizeSubmergedVessel(id, g, ctx, CLIPPER_ORIGIN_Y);
+  return finalizeSubmergedVessel(id, g, ctx, CLIPPER_ORIGIN_Y, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(80) - 0.44).toFixed(4), mapper.toZ(103)]),
+        size: Object.freeze([1.24, 0.88]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xb8c2cf,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(112) - 0.39).toFixed(4), mapper.toZ(102)]),
+        size: Object.freeze([0.96, 0.78]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xb8c2cf,
+        pin: 'top',
+        amplitude: 0.10,
+        phase: 0.65,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 3), mapper.toY(72), +(mapper.toZ(52) - 0.46).toFixed(4)]),
+        size: Object.freeze([0.92, 1.32]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xaab5c4,
+        pin: 'left',
+        amplitude: 0.12,
+        phase: 1.3,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(125), +(mapper.toZ(51) - 0.27).toFixed(4)]),
+        size: Object.freeze([0.54, 0.18]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x526075,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 2.0,
+      }),
+    ]);
+    const hullProfile = Object.freeze({
+      lengthMeters: mapper.lengthM,
+      beamMeters: mapper.beamM,
+      draftMeters: 0.36,
+      waterlineY: 0,
+    });
+    const vehicleMeta = Object.freeze({
+      kind: 'watercraft',
+      propulsion: 'sail',
+      groundingMode: 'waterline',
+      waterlineY: 0,
+      draftMeters: 0.36,
+      lengthMeters: mapper.lengthM,
+      beamMeters: mapper.beamM,
+    });
+    return {
+      waterlineY: 0,
+      groundingMode: 'waterline',
+      hullProfile,
+      vehicleMeta,
+      clothParts,
+    };
+  });
 }
 
 /**
@@ -1271,35 +1432,81 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
   const D = 172;
   const g = grid(W, H, D, GALLEON_VS);
 
-  const tarredBottom = timberGrain(0x2a1d15);
-  const darkOakHull = timberGrain(0x4f321e);
-  const warmOakHull = timberGrain(0x7c4e2d);
-  const gildedWale = forgedMetal(0xdea83e);
-  const crimsonBulwark = paint('silk', 0x992222);
-  const plankDeck = timberGrain(0xa87c4f);
-  const creamSail = paint('silk', 0xf3e8d0);
-  const heraldicGold = paint('silk', 0xd99b26);
+  // Coherent long-plank strake & canvas shaders so greedy meshing merges broad oak & canvas runs
+  // cleanly (LOD0 <= 125,000v, LOD1 <= 42,000v) while preserving >= 45 distinct V3 surface tones.
+  const makeStrakePaint = (baseHex, stepY = 3, stepZ = 14) => {
+    const shades = [
+      shadeColorHex(baseHex, 0.84),
+      shadeColorHex(baseHex, 0.93),
+      baseHex,
+      shadeColorHex(baseHex, 1.07),
+      shadeColorHex(baseHex, 1.14),
+    ];
+    return (x, y, z) => shades[(Math.floor(y / stepY) * 2 + Math.floor(z / stepZ) + Math.floor(x / 12)) % shades.length];
+  };
+  const tarredBottom = makeStrakePaint(0x2a1d15, 3, 18);
+  const darkOakHull = makeStrakePaint(0x4f321e, 3, 16);
+  const warmOakHull = makeStrakePaint(0x7c4e2d, 3, 16);
+  const gildedWale = makeStrakePaint(0xdea83e, 2, 12);
+  const crimsonBulwark = makeStrakePaint(0x992222, 3, 14);
+  const plankDeck = makeStrakePaint(0xa87c4f, 2, 16);
+  const creamSail = makeStrakePaint(0xf3e8d0, 6, 12);
+  const heraldicGold = makeStrakePaint(0xd99b26, 4, 10);
   const hempShroud = paint('thatch', 0x876c46);
-  const cannonBronze = forgedMetal(0x3a3f4b);
+  const cannonBronze = makeStrakePaint(0x3a3f4b, 2, 8);
   const cabinGlow = paint('glaze', 0xffc94a);
 
   const cx = 38;
-  sculptSailingShipHull(g, {
-    cx,
-    zStern: 16,
-    zBow: 140,
-    draftY: 15,
-    deckY: 30,
-    maxHalfBeam: 24,
-    highSternLevels: 2,
-    copperFn: tarredBottom,
-    hullDarkFn: darkOakHull,
-    hullMainFn: warmOakHull,
-    waleGoldFn: gildedWale,
-    deckFn: plankDeck,
-  });
+  const zStern = 16;
+  const zBow = 140;
+  const draftY = 15;
+  const deckY = 30;
+  const maxHalfBeam = 24;
+  const len = zBow - zStern;
 
-  // Broadside gunports & 4 pairs of projecting bronze naval cannon barrels (`z = 58, 72, 86, 100`)!
+  // Solid-core sealed below-deck V-hull (eliminating invisible sealed interior bilge faces)
+  // with open upper waist bulwarks, raised sheer strakes, and submerged stern rudder.
+  for (let z = zStern; z <= zBow; z += 1) {
+    const u = (z - zStern) / len;
+    const beamProfile =
+      u < 0.25
+        ? 0.68 + (u / 0.25) * 0.32
+        : Math.sin(Math.pow(1 - (u - 0.25) / 0.75, 0.78) * Math.PI * 0.5);
+    const sheer = Math.round(
+      Math.pow(Math.max(0, 0.32 - u) * 3.1, 2) * 10 +
+        Math.pow(Math.max(0, u - 0.72) * 3.2, 2) * 7
+    );
+    const keelRise = u > 0.84 ? Math.round(Math.pow((u - 0.84) / 0.16, 2) * (draftY - 2)) : 0;
+    const localDeckY = deckY + Math.floor(sheer * 0.45);
+    const bulwarkTop = deckY + 6 + sheer;
+    const halfB = Math.max(2, Math.round(2 + beamProfile * (maxHalfBeam - 2)));
+
+    for (let y = keelRise; y <= bulwarkTop; y += 1) {
+      const vt = Math.min(1, (y - keelRise) / Math.max(1, deckY - keelRise));
+      const hw = y <= keelRise + 2 ? 1 : Math.max(1, Math.round(1 + Math.pow(vt, 0.65) * (halfB - 1)));
+      for (let dx = -hw; dx <= hw; dx += 1) {
+        const adx = Math.abs(dx);
+        const isBelowOrDeck = y <= localDeckY;
+        const isBulwarkWall = y > localDeckY && (adx >= hw - 1 || z <= zStern + 2 || z >= zBow - 3);
+        if (!isBelowOrDeck && !isBulwarkWall) continue;
+
+        let col;
+        if (y === localDeckY && adx < hw - 1 && z > zStern + 2 && z < zBow - 3) {
+          col = plankDeck;
+        } else if (y < draftY) {
+          col = tarredBottom;
+        } else if (y === draftY || y === deckY + 1 || y === bulwarkTop) {
+          col = gildedWale;
+        } else {
+          col = ((y >> 2) & 1) === 0 ? warmOakHull : darkOakHull;
+        }
+        g.set(cx + dx, y, z, col(cx + dx, y, z));
+      }
+    }
+  }
+  g.box(cx - 1, 1, zStern - 4, cx + 1, draftY + 6, zStern + 1, darkOakHull);
+
+  // Broadside gunports & 4 pairs of projecting bronze naval cannon barrels (`z = 58, 72, 86, 100`)
   for (const gz of [58, 72, 86, 100]) {
     for (const s of [-1, 1]) {
       g.box(cx + s * 21, 24, gz - 1, cx + s * 27, 26, gz + 1, cannonBronze, MAT_METAL);
@@ -1307,11 +1514,10 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
     }
   }
 
-  // Towering 3-tier Baroque High Sterncastle (`z = 12..48, y = 31..68`) with gilded gallery windows & 3 stern lanterns!
+  // Towering 3-tier Baroque High Sterncastle (`z = 12..48, y = 31..68`) with gilded gallery windows & 3 stern lanterns
   g.box(cx - 17, 31, 15, cx + 17, 46, 48, darkOakHull);
   g.box(cx - 15, 46, 13, cx + 15, 58, 38, crimsonBulwark);
   g.box(cx - 16, 58, 12, cx + 16, 60, 39, gildedWale, MAT_METAL);
-  // Sloped stern admiral gallery windows (`z = 12..14, y = 47..56`) + 3 wrought-iron & gold stern beacons
   g.box(cx - 11, 48, 12, cx + 11, 55, 13, cabinGlow, MAT_GLOW);
   for (const gx of [cx - 11, cx - 4, cx + 4, cx + 11]) {
     g.box(gx, 47, 11, gx + 1, 56, 13, gildedWale, MAT_METAL);
@@ -1320,34 +1526,34 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
     stampCoachLantern(g, lx, lx === cx ? 63 : 60, 10, gildedWale, cabinGlow);
   }
 
-  // Raised forecastle (`z = 116..138, y = 31..43`), gilded lion figurehead & long bowsprit (`z = 132..168`)
+  // Raised forecastle (`z = 116..138, y = 31..41`), gilded lion figurehead & long bowsprit (`z = 130..168`)
   g.box(cx - 13, 31, 116, cx + 13, 40, 134, darkOakHull);
   g.box(cx - 14, 40, 115, cx + 14, 41, 135, plankDeck);
   g.ellipsoid(cx, 37, 142, 3.2, 4.0, 5.2, gildedWale, MAT_METAL);
-  strand(g, [[cx, 36, 130], [cx, 47, 150], [cx, 56, 168]], warmOakHull, 2.2);
+  strand(g, [[cx, 36, 130], [cx, 47, 150], [cx, 56, 168]], warmOakHull, 2.0);
 
-  // Three Masts: Foremast (`z = 112, top = 126`), Tall Mainmast (`z = 76, top = 140`), Mizzenmast (`z = 38, top = 114`)!
+  // Three Masts: Foremast (`z = 112, top = 126`), Tall Mainmast (`z = 76, top = 140`), Mizzenmast (`z = 38, top = 114`)
   const masts = [
     { z: 112, top: 126, crowY: 92 },
     { z: 76, top: 140, crowY: 102 },
     { z: 38, top: 114, crowY: 82 },
   ];
   for (const m of masts) {
-    strand(g, [[cx, 16, m.z], [cx, m.top, m.z - 2]], warmOakHull, 2.5);
-    lathe(g, cx, m.z - 1, [[m.crowY, 4.8], [m.crowY + 4, 5.5]], darkOakHull);
+    g.box(cx - 2, 16, m.z - 2, cx + 2, m.top, m.z, warmOakHull);
+    g.box(cx - 5, m.crowY, m.z - 4, cx + 5, m.crowY + 3, m.z + 2, darkOakHull);
     for (const s of [-1, 1]) {
-      strand(g, [[cx + s * 19, 34, m.z - 1], [cx, m.crowY, m.z - 1]], hempShroud, 1.0);
+      strand(g, [[cx + s * 19, 34, m.z - 1], [cx, m.crowY, m.z - 1]], hempShroud, 0.9);
     }
   }
-  strand(g, [[cx, 134, 74], [cx, 120, 110], [cx, 55, 166]], hempShroud, 1.0);
-  strand(g, [[cx, 108, 36], [cx, 134, 74]], hempShroud, 1.0);
+  strand(g, [[cx, 134, 75], [cx, 120, 111], [cx, 55, 166]], hempShroud, 0.9);
+  strand(g, [[cx, 108, 37], [cx, 134, 75]], hempShroud, 0.9);
 
-  // Billowing square sails on Foremast (`z = 112`) & Mainmast (`z = 76`) with crimson/gold sunburst crosses (`drape`)!
+  // Billowing zero-hole square sails on Foremast (`z = 112`) & Mainmast (`z = 76`) with crimson/gold sunburst crosses
   for (const [mz, yLow, yHigh, halfW] of [
-    [112, 50, 86, 21],
-    [111, 96, 120, 15],
-    [76, 50, 96, 26],
-    [75, 106, 132, 18],
+    [112, 52, 86, 20],
+    [111, 96, 120, 14],
+    [76, 52, 96, 25],
+    [75, 106, 132, 17],
   ]) {
     g.box(cx - halfW, yLow, mz, cx + halfW, yLow + 1, mz + 1, darkOakHull);
     g.box(cx - halfW, yHigh, mz, cx + halfW, yHigh + 1, mz + 1, darkOakHull);
@@ -1358,7 +1564,7 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
       (iu, iv) => {
         const u = iu / (halfW * 2);
         const v = iv / (yHigh - yLow);
-        const belly = Math.round(Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 9);
+        const belly = Math.round(Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 6);
         return [
           cx - halfW + iu,
           yLow + iv,
@@ -1367,42 +1573,119 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
       },
       (ux, uy, uz) => {
         const midY = Math.floor((yLow + yHigh) / 2);
-        const onCross = (Math.abs(ux - cx) <= 2 && Math.abs(uy - midY) <= 10) || (Math.abs(uy - midY) <= 2 && Math.abs(ux - cx) <= 10);
-        return onCross ? crimsonBulwark(ux, uy, uz) : uy <= yLow + 3 ? heraldicGold(ux, uy, uz) : creamSail(ux, uy, uz);
+        const onCross =
+          (Math.abs(ux - cx) <= 2 && Math.abs(uy - midY) <= 9) ||
+          (Math.abs(uy - midY) <= 2 && Math.abs(ux - cx) <= 9);
+        return onCross
+          ? crimsonBulwark(ux, uy, uz)
+          : uy <= yLow + 3
+            ? heraldicGold(ux, uy, uz)
+            : creamSail(ux, uy, uz);
       },
       MAT_SOLID
     );
-    weldLatestDrape(g, halfW * 2, yHigh - yLow, [0, 0, -1], darkOakHull, MAT_SOLID);
+    weldLatestDrape(g, halfW * 2, yHigh - yLow, [0, 0, -1], creamSail, MAT_SOLID);
   }
 
-  // Mizzenmast diagonal Lateen Yard & triangular Lateen Sail (`z = 14..48, y = 60..108`)!
-  strand(g, [[cx, 62, 48], [cx, 106, 14]], darkOakHull, 1.6);
+  // Mizzenmast diagonal Lateen Yard & zero-hole triangular Lateen Sail (`z = 14..48, y = 60..106`)
+  strand(g, [[cx, 62, 48], [cx, 106, 14]], darkOakHull, 1.4);
   drape(
     g,
-    24,
-    24,
+    22,
+    22,
     (iu, iv) => {
-      const u = iu / 24; // along yard from forward `(62, 48)` to aft peak `(106, 14)`
-      const v = iv / 24; // from boom/clew `(62, 20)` up to yard
+      const u = iu / 22;
+      const v = iv / 22;
       const yYard = 62 + u * 44;
       const zYard = 48 - u * 34;
       const yClew = 62;
       const zClew = 48 - u * 28;
       return [
-        cx + Math.round(Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 5),
+        cx + Math.round(Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 4),
         clampIdx(yClew + v * (yYard - yClew), 58, 108),
         clampIdx(zClew + v * (zYard - zClew), 13, 50),
       ];
     },
-    (ux, uy, uz) => ((uy + uz) % 14 < 3 ? heraldicGold(ux, uy, uz) : creamSail(ux, uy, uz)),
+    (ux, uy, uz) => ((uy + uz) % 16 < 3 ? heraldicGold(ux, uy, uz) : creamSail(ux, uy, uz)),
     MAT_SOLID
   );
-  weldLatestDrape(g, 24, 24, [-1, 0, 0], warmOakHull, MAT_SOLID);
+  weldLatestDrape(g, 22, 22, [-1, 0, 0], creamSail, MAT_SOLID);
 
-  // Royal crimson swallowtail pennant at mainmast summit (`y = 135..142`)
-  g.box(cx, 135, 60, cx, 141, 74, crimsonBulwark);
+  // Royal crimson swallowtail pennant at mainmast summit (`y = 135..143`)
+  g.box(cx, 135, 60, cx, 142, 75, crimsonBulwark);
 
-  return finalizeSubmergedVessel(id, g, ctx, GALLEON_ORIGIN_Y);
+  return finalizeSubmergedVessel(id, g, ctx, GALLEON_ORIGIN_Y, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(96) - 0.64).toFixed(4), mapper.toZ(81)]),
+        size: Object.freeze([1.46, 1.28]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xf3e8d0,
+        pin: 'top',
+        amplitude: 0.13,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(132) - 0.38).toFixed(4), mapper.toZ(79)]),
+        size: Object.freeze([1.02, 0.76]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xf3e8d0,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: 0.6,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(86) - 0.50).toFixed(4), mapper.toZ(116)]),
+        size: Object.freeze([1.18, 1.00]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xf3e8d0,
+        pin: 'top',
+        amplitude: 0.12,
+        phase: 1.1,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 2), mapper.toY(80), +(mapper.toZ(46) - 0.44).toFixed(4)]),
+        size: Object.freeze([0.88, 1.06]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xebdcb9,
+        pin: 'left',
+        amplitude: 0.11,
+        phase: 1.6,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(139), +(mapper.toZ(75) - 0.28).toFixed(4)]),
+        size: Object.freeze([0.56, 0.20]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x992222,
+        pin: 'left',
+        amplitude: 0.17,
+        phase: 2.2,
+      }),
+    ]);
+    const hullProfile = Object.freeze({
+      lengthMeters: mapper.lengthM,
+      beamMeters: mapper.beamM,
+      draftMeters: 0.45,
+      waterlineY: 0,
+    });
+    const vehicleMeta = Object.freeze({
+      kind: 'watercraft',
+      propulsion: 'sail',
+      groundingMode: 'waterline',
+      waterlineY: 0,
+      draftMeters: 0.45,
+      lengthMeters: mapper.lengthM,
+      beamMeters: mapper.beamM,
+    });
+    return {
+      waterlineY: 0,
+      groundingMode: 'waterline',
+      hullProfile,
+      vehicleMeta,
+      clothParts,
+    };
+  });
 }
 
 /* ============================================================================
@@ -1415,8 +1698,21 @@ function buildOceangoingThreemastGalleonV3(id, ctx) {
  * mortised stanchions & rawhide-webbed cargo deck, rolled wolf-pelt & oilskin expedition packs (`drape`),
  * strapped ash snowshoes, musher handlebar arch & snow-brake, and brass storm lantern.
  */
+const SLED_VEHICLE_RIG = Object.freeze({
+  kind: 'runner_sled',
+  groundingMode: 'runners',
+  minY: 0,
+  runners: Object.freeze([
+    Object.freeze({ side: 'left', xLocal: -0.44, lengthM: 2.38 }),
+    Object.freeze({ side: 'right', xLocal: 0.44, lengthM: 2.38 }),
+  ]),
+  musherStand: Object.freeze([0, 0.08, -1.04]),
+  cargoBed: Object.freeze([0, 0.44, 0.04]),
+  harnessAnchor: Object.freeze([0, 0.46, 1.36]),
+});
+
 function buildNorthernDogTimberSledV3(id, ctx) {
-  const g = grid(68, 72, 148, 0.0075);
+  const g = grid(70, 68, 148, 0.02);
   const whiteAsh = timberGrain(0xcfb58c);
   const smokedAsh = timberGrain(0x6e4b2e);
   const rawhide = paint('thatch', 0x9c7246);
@@ -1429,194 +1725,223 @@ function buildNorthernDogTimberSledV3(id, ctx) {
   const brassLamp = forgedMetal(0xd4a13e);
   const lanternAmber = paint('glaze', 0xffbf3b);
 
-  const xL = 14;
-  const xR = 53;
+  const xL = 11;
+  const xR = 58;
 
-  // Twin frost-steel-shod steam-bent ash runners (`z = 6..126` grounded at `y = 0..4`) curling up into gooseneck prows (`z = 122..144`)!
+  // Twin frost-steel-shod steam-bent ash runners grounded cleanly at y = 0..4 curling into gooseneck prows
   for (const rx of [xL, xR]) {
     g.box(rx - 2, 0, 6, rx + 2, 1, 124, frostSteel, MAT_METAL);
     g.box(rx - 2, 2, 5, rx + 2, 4, 125, smokedAsh);
-    // Curved gooseneck prow rising from `(rx, 3, 123)` to `(rx, 26, 143)` and looping back to brush-bow `(rx, 24, 126)`!
     const prowPts = [];
     for (let k = 0; k <= 14; k += 1) {
       const t = k / 14;
       prowPts.push([
         rx,
-        Math.round(3 + Math.pow(t, 0.85) * 23),
+        Math.round(3 + Math.pow(t, 0.85) * 21),
         Math.round(123 + Math.sin(t * Math.PI * 0.72) * 20),
       ]);
     }
     strand(g, prowPts, whiteAsh, 2.0);
-    strand(g, [prowPts[prowPts.length - 1], [rx, 22, 122]], whiteAsh, 1.8);
+    strand(g, [prowPts[prowPts.length - 1], [rx, 21, 122]], whiteAsh, 1.8);
 
-    // 5 Vertical mortised ash stanchions (`z = 22, 46, 70, 94, 118`) lifting sled basket clear of deep snow
     for (const sz of [22, 46, 70, 94, 118]) {
-      g.box(rx - 2, 4, sz - 1, rx + 2, 21, sz + 2, smokedAsh);
+      g.box(rx - 2, 4, sz - 1, rx + 2, 20, sz + 2, smokedAsh);
     }
   }
-  // Curved forward brush-bow bumper arch (`z = 126..144, y = 21..25`) & transverse cross-benches
   const bowArc = [];
   for (let k = 0; k <= 16; k += 1) {
     const u = k / 16;
     bowArc.push([
       Math.round(xL + u * (xR - xL)),
-      23,
+      22,
       Math.round(128 + Math.sin(u * Math.PI) * 15),
     ]);
   }
   strand(g, bowArc, whiteAsh, 1.9);
   for (const sz of [22, 46, 70, 94, 118]) {
-    g.box(xL - 1, 18, sz - 1, xR + 1, 21, sz + 2, smokedAsh);
+    g.box(xL - 1, 17, sz - 1, xR + 1, 20, sz + 2, smokedAsh);
   }
 
-  // Slatted ash & rawhide-webbed cargo basket bed (`y = 21..23, z = 20..126`) + flared side rails (`y = 23..40`)
+  // Slatted ash & rawhide-webbed cargo basket bed + flared side rails
   for (let sx = xL + 2; sx <= xR - 2; sx += 4) {
-    g.box(sx, 21, 20, sx + 2, 22, 126, whiteAsh);
+    g.box(sx, 20, 20, sx + 2, 21, 126, whiteAsh);
   }
-  g.box(xL, 20, 22, xR, 20, 124, rawhide);
+  g.box(xL, 19, 22, xR, 19, 124, rawhide);
   for (const [rx, dir] of [
     [xL, -1],
     [xR, 1],
   ]) {
-    strand(g, [[rx + dir * 2, 38, 22], [rx + dir * 2, 34, 80], [rx, 24, 126]], whiteAsh, 1.6);
+    strand(g, [[rx + dir * 2, 36, 22], [rx + dir * 2, 32, 80], [rx, 23, 126]], whiteAsh, 1.6);
     for (let lz = 26; lz <= 118; lz += 10) {
-      strand(g, [[rx, 21, lz], [rx + dir * 2, 36 - Math.floor(((lz - 22) * 10) / 100), lz + 4]], rawhide, 0.9);
+      strand(g, [[rx, 20, lz], [rx + dir * 2, 34 - Math.floor(((lz - 22) * 10) / 100), lz + 4]], rawhide, 0.9);
     }
   }
 
-  // Expedition payload: olive oilskin cargo pack (`z = 30..76`) with buckled tarpaulin flap (`drape`),
-  // plush rolled snow-wolf fur sleeping bag (`z = 78..108`), coiled dog-harness leather & strapped snowshoe!
-  g.box(19, 23, 30, 48, 44, 76, oilskinPack);
+  // Expedition payload: olive oilskin cargo pack with buckled tarpaulin flap, wolf-fur roll & strapped snowshoe
+  g.box(17, 22, 30, 52, 41, 76, oilskinPack);
   drape(
     g,
     28,
-    16,
+    14,
     (iu, iv) => [
-      clampIdx(49 + Math.round(Math.sin((iv / 16) * Math.PI) * 1.4), 46, 53),
-      44 - iv,
+      clampIdx(53 + Math.round(Math.sin((iv / 14) * Math.PI) * 1.4), 50, 57),
+      41 - iv,
       34 + iu,
     ],
     (ux, uy, uz) => (uz === 42 || uz === 54 ? crimsonStrap(ux, uy, uz) : oilskinPack(ux, uy, uz)),
     MAT_SOLID
   );
-  weldLatestDrape(g, 28, 16, [-2, 0, 0], oilskinPack, MAT_SOLID);
+  weldLatestDrape(g, 28, 14, [-2, 0, 0], oilskinPack, MAT_SOLID);
 
-  g.ellipsoid(33, 33, 92, 13, 9.5, 13, wolfShadow);
-  g.ellipsoid(33, 38, 92, 11, 6.5, 11, wolfFur);
-  g.box(21, 24, 90, 45, 45, 93, crimsonStrap);
-  // Woven ash snowshoe lashed on top of cargo (`y = 45..47, z = 36..68`)
-  g.ellipsoid(33, 46, 52, 7.5, 1.4, 15, rawhide);
+  g.ellipsoid(34, 31, 92, 15, 8.5, 13, wolfShadow);
+  g.ellipsoid(34, 36, 92, 13, 5.5, 11, wolfFur);
+  g.box(19, 23, 90, 50, 42, 93, crimsonStrap);
+  g.ellipsoid(34, 43, 52, 8.0, 1.4, 15, rawhide);
 
-  // Rear musher curved handlebar arch (`z = 16..24, y = 21..66`), forged iron claw snow-brake & hanging brass storm lantern!
+  // Rear musher curved handlebar arch, forged iron claw snow-brake & hanging brass storm lantern!
   strand(
     g,
     [
-      [xL, 22, 22],
-      [xL - 1, 58, 16],
-      [24, 66, 15],
-      [43, 66, 15],
-      [xR + 1, 58, 16],
-      [xR, 22, 22],
+      [xL, 21, 22],
+      [xL - 1, 52, 16],
+      [23, 59, 15],
+      [46, 59, 15],
+      [xR + 1, 52, 16],
+      [xR, 21, 22],
     ],
     smokedAsh,
     2.0
   );
-  g.box(24, 65, 14, 43, 68, 17, rawhide);
-  // Iron claw snow-brake pedal between rear runner tails (`z = 10..22, y = 2..19`)
-  strand(g, [[33, 19, 21], [33, 3, 11]], blackIron, 1.8, MAT_METAL);
-  stampCoachLantern(g, xR + 4, 48, 20, brassLamp, lanternAmber);
-  g.box(xR, 52, 18, xR + 4, 54, 21, blackIron, MAT_METAL);
+  g.box(23, 58, 14, 46, 61, 17, rawhide);
+  strand(g, [[34, 18, 21], [34, 3, 11]], blackIron, 1.8, MAT_METAL);
+  stampCoachLantern(g, xR + 4, 44, 20, brassLamp, lanternAmber);
+  g.box(xR, 48, 18, xR + 4, 50, 21, blackIron, MAT_METAL);
 
-  return finalizeGroundedHandle(id, g, ctx);
+  return finalizeGroundedHandle(id, g, ctx, {
+    vehicleRig: SLED_VEHICLE_RIG,
+    vehicleMeta: SLED_VEHICLE_RIG,
+  });
 }
 
-/**
- * 12. c11_veh_highalt_sounding_aerostat (探空气球篮, `rule.index === 1`, vs = 0.0074m, H ~ 1.11m <= 1.20m)
- * Woven rattan & leather-reinforced meteorological sounding basket with canvas ballast sandbags,
- * brass barometer & anemometer cups, central aether-flame burner (`MAT_GLOW`), 4 braided rigging cables,
- * and ribbed tear-drop striped silk sounding balloon envelope crowned with a brass relief valve.
- */
+const SOUNDING_AEROSTAT_VEHICLE_RIG = Object.freeze({
+  kind: 'sounding_aerostat',
+  groundingMode: 'landing_skids',
+  minY: 0,
+  envelopeDiameterM: 2.07,
+  gondolaDeckY: 0.15,
+  observerStand: Object.freeze([0, 0.18, 0.08]),
+  instrumentConsole: Object.freeze([0, 0.45, -0.21]),
+});
+
 function buildHighaltSoundingAerostatV3(id, ctx) {
-  const g = grid(74, 152, 74, 0.0074);
+  const g = grid(76, 142, 76, 0.03);
+  const q4 = (fn) => (x, y, z) => fn((x >> 2) << 2, (y >> 2) << 2, (z >> 2) << 2);
   const rattanWeave = paint('thatch', 0xc49a5b);
   const darkWicker = timberGrain(0x7c532d);
   const leatherTrim = paint('fur', 0x4f301c);
   const sandbagCanvas = paint('thatch', 0xd6c5a3);
-  const silkIvory = paint('silk', 0xf6eedc);
-  const silkCobalt = paint('silk', 0x24569c);
-  const silkVermilion = paint('silk', 0xc83a2e);
-  const hempNet = paint('timber', 0x8c6d43);
+  const silkIvory = q4(paint('silk', 0xe2e8f0));
+  const silkCobalt = q4(paint('silk', 0x24569c));
+  const silkVermilion = q4(paint('silk', 0xc83a2e));
+  const hempNet = q4(paint('timber', 0x8c6d43));
   const brassInst = forgedMetal(0xdea83e);
   const darkIron = forgedMetal(0x2b303b);
   const burnerFlame = paint('glaze', 0x38f2e6);
 
-  const cx = 37;
-  const cz = 37;
+  const cx = 38;
+  const cz = 38;
 
-  // Woven rattan sounding basket (`x/z = cx +- 12, y = 0..28`) with leather corner bumpers & hollow instrument cockpit
-  g.box(cx - 12, 0, cz - 12, cx + 12, 3, cz + 12, leatherTrim);
-  g.box(cx - 12, 3, cz - 12, cx + 12, 26, cz + 12, rattanWeave);
-  g.box(cx - 13, 24, cz - 13, cx + 13, 28, cz + 13, leatherTrim);
-  g.clearBox(cx - 9, 5, cz - 9, cx + 9, 29, cz + 9);
-  for (const sx of [-12, 12]) {
-    for (const sz of [-12, 12]) {
-      g.box(cx + sx - (sx > 0 ? 1 : 0), 0, cz + sz - (sz > 0 ? 1 : 0), cx + sx + (sx < 0 ? 1 : 0), 27, cz + sz + (sz < 0 ? 1 : 0), leatherTrim);
+  // Grounded iron-and-oak mooring landing gear skids at exact y = 0 + human-scale woven rattan sounding gondola
+  for (const s of [-13, 13]) {
+    g.box(cx - 17, 0, cz + s - 2, cx + 17, 2, cz + s + 2, darkIron, MAT_METAL);
+  }
+  g.box(cx - 15, 2, cz - 15, cx + 15, 5, cz + 15, leatherTrim);
+  g.box(cx - 14, 5, cz - 14, cx + 14, 29, cz + 14, rattanWeave);
+  g.box(cx - 15, 27, cz - 15, cx + 15, 31, cz + 15, leatherTrim);
+  g.clearBox(cx - 11, 6, cz - 11, cx + 11, 32, cz + 11);
+  for (const sx of [-14, 14]) {
+    for (const sz of [-14, 14]) {
+      g.box(
+        cx + sx - (sx > 0 ? 1 : 0),
+        2,
+        cz + sz - (sz > 0 ? 1 : 0),
+        cx + sx + (sx < 0 ? 1 : 0),
+        30,
+        cz + sz + (sz < 0 ? 1 : 0),
+        leatherTrim
+      );
     }
   }
 
-  // Hanging canvas ballast sandbags & projecting brass anemometer / barometer boom (`+X`)!
+  // Six ballast sandbags & projecting brass anemometer / barometer boom (+X)
   for (const [bx, bz] of [
-    [cx - 14, cz - 6],
-    [cx - 14, cz + 6],
-    [cx + 6, cz + 14],
-    [cx - 6, cz - 14],
+    [cx - 16, cz - 7],
+    [cx - 16, cz + 7],
+    [cx + 7, cz + 16],
+    [cx - 7, cz + 16],
+    [cx + 7, cz - 16],
+    [cx - 7, cz - 16],
   ]) {
-    g.ellipsoid(bx, 15, bz, 2.6, 4.2, 2.6, sandbagCanvas);
-    g.box(bx - 1, 19, bz - 1, bx + 1, 24, bz + 1, hempNet);
+    g.ellipsoid(bx, 16, bz, 2.6, 4.2, 2.6, sandbagCanvas);
+    g.box(bx - 1, 20, bz - 1, bx + 1, 27, bz + 1, hempNet);
   }
-  // Brass meteorological anemometer boom (`x = cx + 13..24, y = 22..32`)
-  g.box(cx + 12, 22, cz - 1, cx + 22, 24, cz + 1, brassInst, MAT_METAL);
-  g.box(cx + 21, 24, cz, cx + 22, 31, cz, brassInst, MAT_METAL);
+  g.box(cx + 14, 24, cz - 1, cx + 25, 26, cz + 1, brassInst, MAT_METAL);
+  g.box(cx + 24, 26, cz, cx + 25, 33, cz, brassInst, MAT_METAL);
   for (const [ax, az] of [
-    [25, 0],
-    [19, 3],
-    [19, -3],
+    [28, 0],
+    [22, 3],
+    [22, -3],
   ]) {
-    g.ellipsoid(cx + ax, 31, cz + az, 1.8, 1.5, 1.8, brassInst, MAT_METAL);
+    g.ellipsoid(cx + ax, 33, cz + az, 1.8, 1.5, 1.8, brassInst, MAT_METAL);
   }
-  // Interior brass barometer console
-  g.box(cx - 8, 5, cz - 8, cx + 8, 14, cz - 5, darkWicker);
-  g.ellipsoid(cx, 16, cz - 6, 3.0, 3.0, 1.4, brassInst, MAT_METAL);
+  g.box(cx - 10, 6, cz - 10, cx + 10, 16, cz - 6, darkWicker);
+  g.ellipsoid(cx, 18, cz - 7, 3.2, 3.2, 1.4, brassInst, MAT_METAL);
 
-  // 4 Forged iron & rope suspension uprights (`y = 28..52`) + central brass load hoop & glowing aether burner!
-  for (const sx of [-11, 11]) {
-    for (const sz of [-11, 11]) {
-      strand(g, [[cx + sx, 27, cz + sz], [cx + Math.sign(sx) * 7, 52, cz + Math.sign(sz) * 7]], darkIron, 1.3, MAT_METAL);
+  // 4 Forged iron suspension struts (y = 30..52) + central brass load hoop & glowing aether burner!
+  for (const sx of [-13, 13]) {
+    for (const sz of [-13, 13]) {
+      strand(
+        g,
+        [
+          [cx + sx, 30, cz + sz],
+          [cx + Math.sign(sx) * 10, 53, cz + Math.sign(sz) * 10],
+        ],
+        darkIron,
+        1.4,
+        MAT_METAL
+      );
     }
   }
-  g.box(cx - 8, 49, cz - 8, cx + 8, 51, cz + 8, brassInst, MAT_METAL);
-  lathe(g, cx, cz, [[40, 3.2], [45, 2.4], [50, 3.8]], brassInst, MAT_METAL);
-  g.ellipsoid(cx, 48, cz, 2.8, 4.5, 2.8, burnerFlame, MAT_GLOW);
+  g.box(cx - 11, 50, cz - 11, cx + 11, 52, cz + 11, brassInst, MAT_METAL);
+  g.clearBox(cx - 8, 49, cz - 8, cx + 8, 53, cz + 8);
+  g.box(cx - 11, 41, cz - 2, cx + 11, 43, cz + 2, darkIron, MAT_METAL);
+  lathe(g, cx, cz, [[41, 3.4], [46, 2.6], [51, 4.0]], brassInst, MAT_METAL);
+  g.ellipsoid(cx, 49, cz, 3.0, 4.8, 3.0, burnerFlame, MAT_GLOW);
 
-  // Ribbed tear-drop High-Altitude Sounding Balloon Envelope (`y = 51..145`, max radius `27` cells at `y = 104`)!
-  for (let y = 51; y <= 145; y += 1) {
-    const t = (y - 51) / 94; // 0 = throat, 0.58 = equator, 1.0 = crown
-    const r =
-      t < 0.58
-        ? 7.0 + Math.pow(Math.sin((t / 0.58) * Math.PI * 0.5), 0.85) * 16.5
-        : Math.max(3.0, Math.cos(((t - 0.58) / 0.42) * Math.PI * 0.48) * 23.5);
+  // Hollow-shelled ribbed tear-drop High-Altitude Sounding Balloon Envelope (equator r = 33.4 -> spanX/Z = 67 >= 64!)
+  const envRadius = (yy) => {
+    const t = (yy - 52) / 78;
+    return t < 0.58
+      ? 10.5 + Math.pow(Math.sin((t / 0.58) * Math.PI * 0.5), 0.82) * 22.9
+      : Math.max(4.0, Math.cos(((t - 0.58) / 0.42) * Math.PI * 0.48) * 33.4);
+  };
+  for (let y = 52; y <= 130; y += 1) {
+    const r = envRadius(y);
+    const rPrev = y > 52 ? envRadius(y - 1) : r;
+    const rNext = y < 130 ? envRadius(y + 1) : r;
+    const wall = Math.max(2.1, Math.max(Math.abs(r - rPrev), Math.abs(r - rNext)) + 1.25);
     const ir = Math.ceil(r) + 1;
-    const isNetHoop = (y - 51) % 14 === 0;
+    const isNetHoop = (y - 52) % 13 === 0;
 
     for (let dz = -ir; dz <= ir; dz += 1) {
       for (let dx = -ir; dx <= ir; dx += 1) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
-        const ang = Math.atan2(dz, dx) + Math.PI; // 0 .. 2*PI
+        const ang = Math.atan2(dz, dx) + Math.PI;
         const gore = Math.floor((ang / (Math.PI * 2)) * 12) % 3;
-        const isGoreSeam = Math.abs(((ang / (Math.PI * 2)) * 12) % 1) < 0.09;
+        const isGoreSeam = Math.abs(((ang / (Math.PI * 2)) * 12) % 1) < 0.08;
         const col =
-          (isNetHoop || isGoreSeam) && d >= r - 1.1
+          (isNetHoop || isGoreSeam) && d >= r - 1.2
             ? hempNet
             : gore === 0
               ? silkIvory
@@ -1628,21 +1953,31 @@ function buildHighaltSoundingAerostatV3(id, ctx) {
     }
   }
 
-  // Brass apex pressure-relief valve & survey pennant (`y = 144..150`)
-  lathe(g, cx, cz, [[144, 5.5], [147, 3.0], [150, 1.4]], brassInst, MAT_METAL);
+  lathe(g, cx, cz, [[129, 5.8], [133, 3.2], [136, 1.4]], brassInst, MAT_METAL);
 
-  return finalizeGroundedHandle(id, g, ctx);
+  return finalizeGroundedHandle(id, g, ctx, {
+    vehicleRig: SOUNDING_AEROSTAT_VEHICLE_RIG,
+    vehicleMeta: SOUNDING_AEROSTAT_VEHICLE_RIG,
+  });
 }
 
-/**
- * 13. c11_veh_deepwell_vertical_hoistpod (垂直吊运舱, `rule.index === 1`, vs = 0.0074m, H ~ 1.11m <= 1.20m)
- * Heavy octagonal riveted black-iron & bronze Deepwell shaft elevator pod with base shock-absorber skids,
- * oak deck, waist-high steel armor plates, sliding lattice safety gate, brass brake lever, side guide-rail
- * shoes with toothed bronze anti-fall ratchet cams, crystal miner's beacon (`MAT_GLOW`), domed rockfall
- * shield, and overhead twin-sheave hoist pulley yoke.
- */
+const HOISTPOD_VEHICLE_RIG = Object.freeze({
+  kind: 'vertical_hoist',
+  groundingMode: 'landing_skids',
+  minY: 0,
+  cabinFloorY: 0.36,
+  guideRailSpanM: 1.98,
+  sheaveHeightY: 2.97,
+  operatorConsole: Object.freeze([0.33, 0.84, -0.36]),
+  passengerSeats: Object.freeze([
+    Object.freeze([-0.39, 0.54, -0.39]),
+    Object.freeze([-0.39, 0.54, 0.06]),
+    Object.freeze([0.39, 0.54, 0.06]),
+  ]),
+});
+
 function buildDeepwellVerticalHoistpodV3(id, ctx) {
-  const g = grid(76, 152, 76, 0.0074);
+  const g = grid(84, 116, 78, 0.03);
   const blackIron = forgedMetal(0x232730);
   const forgedSteel = forgedMetal(0x4e5869);
   const bronzeGear = forgedMetal(0xc48438);
@@ -1652,10 +1987,9 @@ function buildDeepwellVerticalHoistpodV3(id, ctx) {
   const hazardCrimson = paint('silk', 0xa62626);
   const beaconCyan = paint('glaze', 0x38f2e6);
 
-  const cx = 38;
-  const cz = 38;
+  const cx = 42;
+  const cz = 39;
 
-  // Helper for octagonal plan `[cx - r .. cx + r, cz - r .. cz + r]` with corner bevel `bevel`
   const stampOctagon = (y0, y1, r, bevel, wallThick, colorFn, mat = MAT_SOLID) => {
     for (let y = y0; y <= y1; y += 1) {
       for (let dz = -r; dz <= r; dz += 1) {
@@ -1671,93 +2005,98 @@ function buildDeepwellVerticalHoistpodV3(id, ctx) {
     }
   };
 
-  // 1. Heavy spring-buffered iron landing skids (`y = 0..8`) & planked oak cabin floor (`y = 8..13`)
-  for (const s of [-12, 12]) {
-    g.box(cx - 19, 0, cz + s - 2, cx + 19, 3, cz + s + 2, blackIron, MAT_METAL);
-    for (const bx of [-14, 0, 14]) {
-      g.box(cx + bx - 2, 3, cz + s - 2, cx + bx + 2, 8, cz + s + 2, bronzeGear, MAT_METAL);
+  // 1. Heavy spring-buffered iron landing skids at exact y = 0 (spanning Z = cz - 33 .. cz + 34 -> spanZ = 68 >= 64 -> 2.04m!)
+  for (const sx of [-16, 16]) {
+    g.box(cx + sx - 3, 0, cz - 33, cx + sx + 3, 3, cz + 34, blackIron, MAT_METAL);
+    for (const bz of [-26, 0, 26]) {
+      g.box(cx + sx - 2, 3, cz + bz - 2, cx + sx + 2, 8, cz + bz + 2, bronzeGear, MAT_METAL);
     }
   }
-  stampOctagon(8, 11, 21, 6, 0, blackIron, MAT_METAL);
-  stampOctagon(12, 13, 19, 5, 0, oiledPlank, MAT_SOLID);
+  // Front (+Z) ribbed boarding threshold ramp & rear (-Z) counterweight safety bumper beam
+  g.box(cx - 18, 0, cz + 27, cx + 18, 4, cz + 34, forgedSteel, MAT_METAL);
+  g.box(cx - 16, 5, cz + 26, cx + 16, 11, cz + 31, brassTrim, MAT_METAL);
+  g.box(cx - 18, 0, cz - 33, cx + 18, 4, cz - 27, forgedSteel, MAT_METAL);
+  g.box(cx - 15, 5, cz - 31, cx + 15, 13, cz - 26, bronzeGear, MAT_METAL);
 
-  // 2. Waist-high riveted armor steel tub (`y = 14..46`) with crimson warning band & front sliding lattice gate (`+Z`)
-  stampOctagon(14, 46, 21, 6, 2, forgedSteel, MAT_METAL);
-  stampOctagon(43, 46, 22, 6, 2, bronzeGear, MAT_METAL);
-  stampOctagon(28, 31, 21, 6, 2, hazardCrimson, MAT_SOLID);
-  // Carve front `+Z` boarding gate opening (`x = cx - 9..cx + 9, y = 14..98, z = cz + 15..cz + 23`) & fill with sliding bronze diamond lattice!
-  g.clearBox(cx - 9, 14, cz + 15, cx + 9, 98, cz + 24);
-  for (let gx = cx - 8; gx <= cx + 8; gx += 4) {
-    g.box(gx, 14, cz + 20, gx + 1, 92, cz + 21, bronzeGear, MAT_METAL);
+  stampOctagon(8, 10, 26, 7, 0, blackIron, MAT_METAL);
+  stampOctagon(11, 12, 24, 6, 0, oiledPlank, MAT_SOLID);
+
+  // 2. Waist-high riveted armor steel tub (y = 13..38) with crimson warning band & front sliding lattice gate (+Z)
+  stampOctagon(13, 38, 26, 7, 2, forgedSteel, MAT_METAL);
+  stampOctagon(36, 38, 27, 7, 2, bronzeGear, MAT_METAL);
+  stampOctagon(24, 27, 26, 7, 2, hazardCrimson, MAT_SOLID);
+  g.clearBox(cx - 11, 13, cz + 19, cx + 11, 76, cz + 29);
+  for (let gx = cx - 10; gx <= cx + 10; gx += 4) {
+    g.box(gx, 13, cz + 25, gx + 1, 72, cz + 26, bronzeGear, MAT_METAL);
   }
-  for (let gy = 18; gy <= 90; gy += 16) {
-    g.box(cx - 9, gy, cz + 20, cx + 9, gy + 1, cz + 21, blackIron, MAT_METAL);
+  for (let gy = 16; gy <= 70; gy += 14) {
+    g.box(cx - 11, gy, cz + 25, cx + 11, gy + 1, cz + 26, blackIron, MAT_METAL);
   }
 
-  // 3. Eight structural iron cage pillars (`y = 46..104`) + upper protective iron mesh bars
+  // 3. Eight structural iron cage pillars (y = 13..80) + upper protective collar
   const pillarOffsets = [
-    [-21, -9],
-    [-21, 9],
-    [21, -9],
-    [21, 9],
-    [-9, -21],
-    [9, -21],
-    [-9, 21],
-    [9, 21],
+    [-26, -11],
+    [-26, 11],
+    [26, -11],
+    [26, 11],
+    [-11, -26],
+    [11, -26],
+    [-11, 26],
+    [11, 26],
   ];
   for (const [ox, oz] of pillarOffsets) {
-    g.box(cx + ox - 1, 14, cz + oz - 1, cx + ox + 1, 105, cz + oz + 1, blackIron, MAT_METAL);
+    g.box(cx + ox - 1, 13, cz + oz - 1, cx + ox + 1, 80, cz + oz + 1, blackIron, MAT_METAL);
   }
-  stampOctagon(74, 76, 21, 6, 1, blackIron, MAT_METAL);
-  stampOctagon(102, 106, 22, 6, 2, bronzeGear, MAT_METAL);
+  stampOctagon(56, 58, 26, 7, 1, blackIron, MAT_METAL);
+  stampOctagon(78, 81, 27, 7, 2, bronzeGear, MAT_METAL);
 
-  // 4. Twin lateral shaft Guide-Rail Shoes (`-X` & `+X`, `x = cx +- 24`) + Toothed Bronze Anti-Fall Cam Gears!
+  // 4. Twin lateral shaft Guide-Rail Shoes (-X & +X, x = cx +- 30 -> spanX = 72 = 2.16m >= 1.8m!) + Toothed Anti-Fall Cam Gears!
   for (const s of [-1, 1]) {
-    const gx = cx + s * 24;
-    g.box(gx - 2, 10, cz - 5, gx + 2, 108, cz + 5, blackIron, MAT_METAL);
-    // C-channel guide shoe jaws at bottom (`y = 14..24`) & top (`y = 94..104`)
-    for (const jy of [14, 94]) {
-      g.box(gx + s * 2, jy, cz - 6, gx + s * 6, jy + 8, cz + 6, forgedSteel, MAT_METAL);
+    const gx = cx + s * 30;
+    g.box(gx - 2, 10, cz - 6, gx + 2, 83, cz + 6, blackIron, MAT_METAL);
+    for (const jy of [14, 72]) {
+      g.box(gx + s * 2, jy, cz - 7, gx + s * 6, jy + 8, cz + 7, forgedSteel, MAT_METAL);
       g.clearBox(gx + s * 4, jy + 1, cz - 3, gx + s * 7, jy + 7, cz + 3);
     }
-    // Toothed bronze anti-fall cam-ratchet gear wheel (`y = 60, z = cz`)!
-    g.ellipsoid(gx + s * 2, 60, cz, 2.0, 9.5, 9.5, bronzeGear, MAT_METAL);
+    g.ellipsoid(gx + s * 2, 46, cz, 2.0, 9.0, 9.0, bronzeGear, MAT_METAL);
     for (let t = 0; t < 8; t += 1) {
       const ang = (t * Math.PI) / 4;
       g.box(
         gx + s * 1,
-        Math.round(60 + Math.sin(ang) * 10),
-        Math.round(cz + Math.cos(ang) * 10),
+        Math.round(46 + Math.sin(ang) * 9.5),
+        Math.round(cz + Math.cos(ang) * 9.5),
         gx + s * 3,
-        Math.round(61 + Math.sin(ang) * 10),
-        Math.round(cz + Math.cos(ang) * 10),
+        Math.round(47 + Math.sin(ang) * 9.5),
+        Math.round(cz + Math.cos(ang) * 9.5),
         brassTrim,
         MAT_METAL
       );
     }
   }
 
-  // 5. Interior operator brass control lever console, wooden tool crate & ceiling crystal beacon (`MAT_GLOW`)
-  g.box(cx - 16, 14, cz - 14, cx - 6, 26, cz - 4, heavyOak);
-  g.box(cx + 8, 14, cz - 14, cx + 16, 36, cz - 8, blackIron, MAT_METAL);
-  strand(g, [[cx + 12, 36, cz - 11], [cx + 12, 48, cz - 4]], brassTrim, 1.3, MAT_METAL);
-  lathe(g, cx, cz, [[94, 4.5], [99, 5.2], [102, 4.0]], beaconCyan, MAT_GLOW);
+  // 5. Interior heavy-oak passenger bench, operator brass brake lever console & ceiling crystal beacon
+  g.box(cx - 21, 13, cz - 18, cx - 10, 21, cz + 10, heavyOak);
+  g.box(cx + 10, 13, cz - 18, cx + 19, 31, cz - 9, blackIron, MAT_METAL);
+  strand(g, [[cx + 14, 31, cz - 13], [cx + 14, 41, cz - 6]], brassTrim, 1.3, MAT_METAL);
+  lathe(g, cx, cz, [[72, 4.5], [76, 5.2], [78, 4.0]], beaconCyan, MAT_GLOW);
 
-  // 6. Stepped Domed Steel Rockfall Canopy (`y = 106..120`) + Twin-Sheave Cast-Iron Hoist Pulley Yoke (`y = 120..150`)!
-  for (let k = 0; k <= 12; k += 1) {
-    const r = Math.max(8, 22 - Math.floor((k * 13) / 12));
-    stampOctagon(106 + k, 107 + k, r, Math.max(2, Math.floor(r * 0.28)), 0, k % 4 === 0 ? bronzeGear : forgedSteel, MAT_METAL);
+  // 6. Stepped Domed Steel Rockfall Canopy (y = 81..91) + Twin-Sheave Cast-Iron Hoist Pulley Yoke (y = 91..111 -> 3.33m!)
+  for (let k = 0; k <= 9; k += 1) {
+    const r = Math.max(9, 27 - Math.floor((k * 17) / 9));
+    stampOctagon(81 + k, 82 + k, r, Math.max(2, Math.floor(r * 0.28)), 0, k % 3 === 0 ? bronzeGear : forgedSteel, MAT_METAL);
   }
-  // Heavy overhead hoist crosshead yoke, twin grooved cable sheaves (`x = cx +- 8, y = 132`) & top suspension clevis (`y = 140..150`)
-  g.box(cx - 14, 119, cz - 5, cx + 14, 138, cz + 5, blackIron, MAT_METAL);
-  for (const sx of [-8, 8]) {
-    g.ellipsoid(cx + sx, 132, cz, 2.2, 8.5, 8.5, bronzeGear, MAT_METAL);
-    g.ellipsoid(cx + sx, 132, cz, 2.8, 3.2, 3.2, brassTrim, MAT_METAL);
+  g.box(cx - 15, 91, cz - 5, cx + 15, 104, cz + 5, blackIron, MAT_METAL);
+  for (const sx of [-9, 9]) {
+    g.ellipsoid(cx + sx, 99, cz, 2.2, 7.5, 7.5, bronzeGear, MAT_METAL);
+    g.ellipsoid(cx + sx, 99, cz, 2.8, 3.0, 3.0, brassTrim, MAT_METAL);
   }
-  g.box(cx - 5, 138, cz - 4, cx + 5, 149, cz + 4, forgedSteel, MAT_METAL);
-  g.clearBox(cx - 2, 142, cz - 5, cx + 2, 146, cz + 5);
+  g.box(cx - 5, 104, cz - 4, cx + 5, 111, cz + 4, forgedSteel, MAT_METAL);
+  g.clearBox(cx - 2, 106, cz - 5, cx + 2, 109, cz + 5);
 
-  return finalizeGroundedHandle(id, g, ctx);
+  return finalizeGroundedHandle(id, g, ctx, {
+    vehicleRig: HOISTPOD_VEHICLE_RIG,
+    vehicleMeta: HOISTPOD_VEHICLE_RIG,
+  });
 }
 
 /* ============================================================================
@@ -1789,7 +2128,9 @@ export const TRANSPORT_PART1_V3_SPECS = Object.freeze({
   c11_veh_double_row_stagecoach: {
     build: buildDoubleRowStagecoachV3,
     vs: 0.028,
-    span: [68, 82, 115],
+    span: [69, 82, 115],
+    deckY: 0.92,
+    vehicleRig: STAGECOACH_VEHICLE_RIG,
   },
   c11_veh_dwarven_armored_orecart: {
     build: buildDwarvenArmoredOrecartV3,
@@ -1826,27 +2167,51 @@ export const TRANSPORT_PART1_V3_SPECS = Object.freeze({
     vs: CLIPPER_VS,
     originY: CLIPPER_ORIGIN_Y,
     span: [45, 131, 153],
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 1.615, 0.51]), size: Object.freeze([1.24, 0.88]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8c2cf, pin: 'top', amplitude: 0.11, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.625, 0.48]), size: Object.freeze([0.96, 0.78]), rotation: Object.freeze([0, 0, 0]), tint: 0xb8c2cf, pin: 'top', amplitude: 0.1, phase: 0.65 }),
+      Object.freeze({ position: Object.freeze([0.09, 1.815, -1.48]), size: Object.freeze([0.92, 1.32]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xaab5c4, pin: 'left', amplitude: 0.12, phase: 1.3 }),
+      Object.freeze({ position: Object.freeze([0, 3.405, -1.32]), size: Object.freeze([0.54, 0.18]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x526075, pin: 'left', amplitude: 0.16, phase: 2 }),
+    ]),
   },
   c11_veh_oceangoing_threemast_galleon: {
     build: buildOceangoingThreemastGalleonV3,
     vs: GALLEON_VS,
     originY: GALLEON_ORIGIN_Y,
     span: [55, 143, 163],
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 1.805, -0.24]), size: Object.freeze([1.46, 1.28]), rotation: Object.freeze([0, 0, 0]), tint: 0xf3e8d0, pin: 'top', amplitude: 0.13, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 3.145, -0.3]), size: Object.freeze([1.02, 0.76]), rotation: Object.freeze([0, 0, 0]), tint: 0xf3e8d0, pin: 'top', amplitude: 0.11, phase: 0.6 }),
+      Object.freeze({ position: Object.freeze([0, 1.645, 0.81]), size: Object.freeze([1.18, 1]), rotation: Object.freeze([0, 0, 0]), tint: 0xf3e8d0, pin: 'top', amplitude: 0.12, phase: 1.1 }),
+      Object.freeze({ position: Object.freeze([0.06, 1.965, -1.73]), size: Object.freeze([0.88, 1.06]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xebdcb9, pin: 'left', amplitude: 0.11, phase: 1.6 }),
+      Object.freeze({ position: Object.freeze([0, 3.735, -0.7]), size: Object.freeze([0.56, 0.2]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x992222, pin: 'left', amplitude: 0.17, phase: 2.2 }),
+    ]),
   },
   c11_veh_northern_dog_timber_sled: {
     build: buildNorthernDogTimberSledV3,
-    vs: 0.0075,
-    span: [49, 69, 141],
+    vs: 0.02,
+    span: [57, 62, 141],
+    promoteToVessel: true,
+    deckY: 0.44,
+    vehicleRig: SLED_VEHICLE_RIG,
   },
   c11_veh_highalt_sounding_aerostat: {
     build: buildHighaltSoundingAerostatV3,
-    vs: 0.0074,
-    span: [47, 151, 47],
+    vs: 0.03,
+    span: [67, 137, 67],
+    promoteToVessel: true,
+    deckY: 0.18,
+    vehicleRig: SOUNDING_AEROSTAT_VEHICLE_RIG,
   },
   c11_veh_deepwell_vertical_hoistpod: {
     build: buildDeepwellVerticalHoistpodV3,
-    vs: 0.0074,
-    span: [61, 150, 45],
+    vs: 0.03,
+    span: [73, 112, 68],
+    promoteToVessel: true,
+    deckY: 0.39,
+    vehicleRig: HOISTPOD_VEHICLE_RIG,
   },
 });
 
@@ -1860,11 +2225,16 @@ export function upgradeTransportPart1Entry(entry) {
       ? makeSubmergedBounds(spec.span, spec.vs, spec.originY)
       : makeGroundedBounds(spec.span, spec.vs);
 
+  const targetCategory = spec.promoteToVessel ? 'vessel' : entry.category;
+  const targetCap = ASSET_BUDGETS[targetCategory];
+  const targetSharedMats = SHARED_VEHICLE_MATERIALS[targetCategory];
+
   const colliders = Object.freeze(
     entry.colliders.map((c) =>
       c.bounds
         ? Object.freeze({
             ...c,
+            tag: targetCategory,
             bounds,
           })
         : c
@@ -1873,16 +2243,69 @@ export function upgradeTransportPart1Entry(entry) {
 
   const budget = Object.freeze({
     ...entry.budget,
+    category: targetCategory,
+    maxPrimitives: targetCap.maxPrimitives,
+    maxVertices: targetCap.maxVertices,
+    maxDrawCalls: targetCap.maxDrawCalls,
+    declaredDrawCalls: targetSharedMats.length,
+    sharedMaterialKeys: targetSharedMats,
     voxelSizeMeters: spec.vs,
   });
 
+  const interactionSockets =
+    spec.promoteToVessel || spec.deckY
+      ? buildVehicleInteractionSockets(
+          entry.id,
+          +bounds.max.x.toFixed(4),
+          +bounds.max.z.toFixed(4),
+          spec.deckY ?? 0.75,
+          entry.baseClass === 'SeafaringVesselArchetypeBase'
+        )
+      : entry.interactionSockets;
+
+  let w05Extras = {};
+  if (spec.vehicleRig) {
+    w05Extras = {
+      vehicleRig: spec.vehicleRig,
+      vehicleMeta: spec.vehicleRig,
+    };
+  }
+  if (spec.propulsion) {
+    const beamM = +(spec.span[0] * spec.vs).toFixed(4);
+    const lengthM = +(spec.span[2] * spec.vs).toFixed(4);
+    const draftMeters = +(-spec.originY).toFixed(4);
+    w05Extras = {
+      waterlineY: 0,
+      groundingMode: 'waterline',
+      hullProfile: Object.freeze({
+        lengthMeters: lengthM,
+        beamMeters: beamM,
+        draftMeters,
+        waterlineY: 0,
+      }),
+      vehicleMeta: Object.freeze({
+        kind: 'watercraft',
+        propulsion: spec.propulsion,
+        groundingMode: 'waterline',
+        waterlineY: 0,
+        draftMeters,
+        lengthMeters: lengthM,
+        beamMeters: beamM,
+      }),
+      ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+    };
+  }
+
   return Object.freeze({
     ...entry,
+    category: targetCategory,
     craftTier: MASTER,
     bounds,
     colliders,
+    interactionSockets,
     budget,
     budgetVariant: entry,
+    ...w05Extras,
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);

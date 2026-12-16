@@ -268,20 +268,94 @@ function sculptDirigibleEnvelopeZ(g, {
   }
 }
 
-function finalizeGroundedPart2(id, g, ctx) {
+function finalizeGroundedPart2(id, g, ctx, extra = {}) {
   const pr = g.pruneFloatingVoxels({ policy: 'ground' });
-  const h = finish(id, g, ctx);
+  const h = finish(id, g, ctx, extra);
   h.object3D.prunedFloatingVoxelCount = pr.pruned;
   return h;
 }
 
-function finalizeSubmergedPart2(id, g, ctx, originY) {
+const MAT_ROTOR = 'paddlewheel_rotor';
+
+function makeGridLocalMapperP2(g, vs, originY) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+          if (x > maxVX) maxVX = x;
+          if (y > maxVY) maxVY = y;
+          if (z > maxVZ) maxVZ = z;
+        }
+      }
+    }
+  }
+  const midX = (minVX + maxVX + 1) * 0.5;
+  const midZ = (minVZ + maxVZ + 1) * 0.5;
+  const span = [maxVX - minVX + 1, maxVY - minVY + 1, maxVZ - minVZ + 1];
+  return {
+    span,
+    beamM: +(span[0] * vs).toFixed(4),
+    heightM: +(span[1] * vs).toFixed(4),
+    lengthM: +(span[2] * vs).toFixed(4),
+    toX: (gx) => +(((gx + 0.5 - midX) * vs).toFixed(4)),
+    toY: (gy) => +(((gy + 0.5 - minVY) * vs + originY).toFixed(4)),
+    toZ: (gz) => +(((gz + 0.5 - midZ) * vs).toFixed(4)),
+  };
+}
+
+function makeWatercraftMetaP2(mapper, originY, propulsion, extra = {}) {
+  const draftMeters = +(-originY).toFixed(4);
+  const hullProfile = Object.freeze({
+    lengthMeters: mapper.lengthM,
+    beamMeters: mapper.beamM,
+    draftMeters,
+    waterlineY: 0,
+  });
+  const vehicleMeta = Object.freeze({
+    kind: 'watercraft',
+    propulsion,
+    groundingMode: 'waterline',
+    waterlineY: 0,
+    draftMeters,
+    lengthMeters: mapper.lengthM,
+    beamMeters: mapper.beamM,
+  });
+  return {
+    waterlineY: 0,
+    groundingMode: 'waterline',
+    hullProfile,
+    vehicleMeta,
+    ...extra,
+  };
+}
+
+function finalizeSubmergedPart2(id, g, ctx, originY, extraFn = null) {
   const pr = g.pruneFloatingVoxels({ policy: 'ground' });
-  const h = finish(id, g, ctx);
-  for (const buf of h.object3D.buffers) {
+  const rawExtra = typeof extraFn === 'function' ? extraFn(makeGridLocalMapperP2(g, g.voxelSizeMeters, originY), g) : {};
+  const { namedSubmeshes, ...extra } = rawExtra || {};
+  const h = finish(id, g, ctx, extra);
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
     const pos = buf.positions;
     for (let i = 1; i < pos.length; i += 3) {
       pos[i] = +(pos[i] + originY).toFixed(5);
+    }
+    if (namedSubmeshes && namedSubmeshes[buf.materialKey]) {
+      const subName = namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
     }
   }
   const shiftedBounds = {
@@ -397,15 +471,38 @@ function buildNorthlandKeelLongshipV3(id, ctx) {
   // 桅顶北境红金燕尾战旗
   g.box(cx, 111, 64, cx, 117, 78, crimsonSail);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), +(mapper.toY(92) - 0.68).toFixed(4), mapper.toZ(85)]),
+        size: Object.freeze([1.32, 1.36]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xb91c1c,
+        pin: 'top',
+        amplitude: 0.13,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(114), +(mapper.toZ(78) - 0.28).toFixed(4)]),
+        size: Object.freeze([0.56, 0.18]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xb91c1c,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.2,
+      }),
+    ]);
+    return makeWatercraftMetaP2(mapper, originY, 'sail_and_oar', { clothParts });
+  });
 }
 
 // 2. c11_veh_inland_flatbottom_grainbarge（平底运粮驳，vs = 0.028m，min.y = -0.28m）
 function buildInlandFlatbottomGrainbargeV3(id, ctx) {
   const vs = 0.028;
   const originY = -0.28; // 10 * 0.028m
-  const g = grid(62, 68, 152, vs);
-  const cx = 31;
+  const g = grid(68, 68, 152, vs);
+  const cx = 34;
 
   const pitchOak = timberGrain(0x3b261a);
   const canalPine = timberGrain(0x6e4830);
@@ -426,7 +523,7 @@ function buildInlandFlatbottomGrainbargeV3(id, ctx) {
     zBow: 140,
     draftY: 10,
     deckY: 19,
-    maxHalfBeam: 23,
+    maxHalfBeam: 26,
     flatBottom: true,
     sternSheer: 2,
     bowSheer: 2,
@@ -501,7 +598,15 @@ function buildInlandFlatbottomGrainbargeV3(id, ctx) {
   weldLatestDrape(g, 28, 24, [0, -1, 0], canalPine, MAT_SOLID);
   strand(g, [[cx, 25, 20], [cx + 2, 14, 4]], pitchOak, 1.9);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const meta = makeWatercraftMetaP2(mapper, originY, 'pole_and_scull');
+    const vehicleRig = Object.freeze({
+      ...meta.vehicleMeta,
+      freeboardMeters: 0.252,
+      helmDeckPos: Object.freeze([0, 0.28, -1.26]),
+    });
+    return { ...meta, vehicleRig };
+  });
 }
 
 // 3. c11_veh_silverlake_painted_pleasureboat（银镜湖画舫，vs = 0.028m，min.y = -0.28m）
@@ -557,14 +662,18 @@ function buildSilverlakePaintedPleasureboatV3(id, ctx) {
     g.box(cx + 16, 28, wz, cx + 17, 40, wz + 8, silkLantern, MAT_GLOW);
   }
 
-  // 一层四角飞翘翠绿琉璃挑檐（x = 8..60, z = 24..116, y = 46..52）与四角垂挂暖黄纱灯
+  // 一层四角飞翘翠绿琉璃挑檐（x = 9..59, z = 24..116, y = 46..52，直接逐格写入零碎盒污染！）
   for (let z = 24; z <= 116; z += 1) {
     const endKick = (z < 30 ? (30 - z) : z > 110 ? (z - 110) : 0);
     for (let dx = -25; dx <= 25; dx += 1) {
       const sideKick = Math.max(0, Math.abs(dx) - 18);
       const ey = 47 + Math.round((endKick + sideKick) * 0.45);
       const isEdge = Math.abs(dx) >= 24 || z <= 25 || z >= 115;
-      g.box(cx + dx, 46, z, cx + dx, ey, z, isEdge ? gildedGold : jadeRoof, isEdge ? MAT_METAL : MAT_SOLID);
+      const fn = isEdge ? gildedGold : jadeRoof;
+      const mat = isEdge ? MAT_METAL : MAT_SOLID;
+      for (let yy = 46; yy <= ey; yy += 1) {
+        g.set(cx + dx, yy, z, fn(cx + dx, yy, z), mat);
+      }
     }
   }
   for (const [lx, lz] of [[10, 26], [58, 26], [10, 114], [58, 114]]) {
@@ -587,12 +696,24 @@ function buildSilverlakePaintedPleasureboatV3(id, ctx) {
       const kick = Math.round(Math.max(0, Math.abs(dx) - 14 + zDist * 0.6) * 0.5);
       const ry = 71 + slope + kick;
       const onRidge = Math.abs(dx) <= 1 || Math.abs(dx) >= 18;
-      g.box(cx + dx, 71, z, cx + dx, ry, z, onRidge ? gildedGold : azureRoof, onRidge ? MAT_METAL : MAT_SOLID);
+      const fn = onRidge ? gildedGold : azureRoof;
+      const mat = onRidge ? MAT_METAL : MAT_SOLID;
+      for (let yy = 71; yy <= ry; yy += 1) {
+        g.set(cx + dx, yy, z, fn(cx + dx, yy, z), mat);
+      }
     }
   }
   turnAxisY(g, cx, 70, [[84, 3.2], [91, 1.2]], gildedGold, MAT_METAL);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const meta = makeWatercraftMetaP2(mapper, originY, 'oar_and_pole');
+    const vehicleRig = Object.freeze({
+      ...meta.vehicleMeta,
+      freeboardMeters: 0.28,
+      helmDeckPos: Object.freeze([0, 0.31, -1.28]),
+    });
+    return { ...meta, vehicleRig };
+  });
 }
 
 // 4. c11_veh_catamaran_coral_fishingboat（双体捕鱼船，vs = 0.026m，min.y = -0.26m）
@@ -707,7 +828,30 @@ function buildCatamaranCoralFishingboatV3(id, ctx) {
   g.box(cx - 1, 23, 103, cx + 1, 25, 105, darkCedar);
   stampLantern(g, cx, 26, 104, brass, waterGlow);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 3), mapper.toY(62), +(mapper.toZ(72) - 0.59).toFixed(4)]),
+        size: Object.freeze([1.18, 1.24]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xfce7b2,
+        pin: 'left',
+        amplitude: 0.11,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(99), +(mapper.toZ(75) - 0.31).toFixed(4)]),
+        size: Object.freeze([0.62, 0.18]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0x0d9488,
+        pin: 'left',
+        amplitude: 0.15,
+        phase: 1.1,
+      }),
+    ]);
+    return makeWatercraftMetaP2(mapper, originY, 'sail', { clothParts });
+  });
 }
 
 // 5. c11_veh_canopied_blackawn_ferry（乌篷渡客舟，vs = 0.025m，min.y = -0.25m）
@@ -780,7 +924,9 @@ function buildCanopiedBlackawnFerryV3(id, ctx) {
   g.box(cx, 39, 127, cx, 42, 127, crimsonTassel);
   strand(g, [[cx + 2, 24, 20], [cx + 4, 21, 12], [cx + 5, 11, 3]], seatPlank, 1.6);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) =>
+    makeWatercraftMetaP2(mapper, originY, 'oar')
+  );
 }
 
 // 6. c11_veh_lighthouse_patrol_cutter（灯塔巡逻艇，vs = 0.028m，min.y = -0.336m）
@@ -886,7 +1032,39 @@ function buildLighthousePatrolCutterV3(id, ctx) {
   );
   weldLatestDrape(g, 28, 32, [-1, 0, 0], spruceMast, MAT_SOLID);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const halfPi = +(Math.PI / 2).toFixed(6);
+    const clothParts = Object.freeze([
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 3), mapper.toY(70), +(mapper.toZ(78) - 0.73).toFixed(4)]),
+        size: Object.freeze([1.46, 1.38]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xf8fafc,
+        pin: 'left',
+        amplitude: 0.12,
+        phase: 0.0,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx + 2), mapper.toY(64), +(mapper.toZ(81) + 0.55).toFixed(4)]),
+        size: Object.freeze([1.10, 1.16]),
+        rotation: Object.freeze([0, -halfPi, 0]),
+        tint: 0xf1f5f9,
+        pin: 'left',
+        amplitude: 0.10,
+        phase: 0.8,
+      }),
+      Object.freeze({
+        position: Object.freeze([mapper.toX(cx), mapper.toY(111), +(mapper.toZ(77) - 0.29).toFixed(4)]),
+        size: Object.freeze([0.58, 0.18]),
+        rotation: Object.freeze([0, halfPi, 0]),
+        tint: 0xdc2626,
+        pin: 'left',
+        amplitude: 0.16,
+        phase: 1.6,
+      }),
+    ]);
+    return makeWatercraftMetaP2(mapper, originY, 'sail', { clothParts });
+  });
 }
 
 // 7. c11_veh_deepwater_salvage_winchship（打捞绞盘船，vs = 0.028m，min.y = -0.364m）
@@ -955,15 +1133,53 @@ function buildDeepwaterSalvageWinchshipV3(id, ctx) {
   turnAxisY(g, cx, 11, [[26, 9.5], [34, 9.0], [46, 7.2], [52, 3.5]], bronzeBell, MAT_METAL);
   g.box(cx - 3, 38, 18, cx + 3, 43, 20, cyanLamp, MAT_GLOW);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) =>
+    makeWatercraftMetaP2(mapper, originY, 'steam_winch')
+  );
 }
 
-// 8. c11_veh_steam_paddlewheel_riverboat（蒸汽明轮船，vs = 0.028m，min.y = -0.308m）
+// 8. c11_veh_steam_paddlewheel_riverboat（蒸汽明轮船，vs = 0.028m，min.y = -0.308m，独立动态明轮转子 paddlewheel_rotor）
+function stampKineticPaddlewheelX(g, x0, x1, cy, cz, radius, spokeCount, paddleRedFn, oakFloatFn, hubBrassFn) {
+  const xm = Math.round((x0 + x1) * 0.5);
+  for (let i = 0; i < spokeCount; i += 1) {
+    const ang = (i * Math.PI * 2) / spokeCount;
+    const tipY = Math.round(cy + radius * Math.sin(ang));
+    const tipZ = Math.round(cz + radius * Math.cos(ang));
+    const innerY = Math.round(cy + (radius - 2) * Math.sin(ang));
+    const innerZ = Math.round(cz + (radius - 2) * Math.cos(ang));
+    strand(g, [[xm, cy, cz], [xm, innerY, innerZ]], paddleRedFn, 0.9, MAT_ROTOR);
+    // Transverse oak paddle float across wheel width at each spoke tip
+    g.box(
+      x0,
+      clampIdx(tipY - 1, 1, g.dimY - 2),
+      clampIdx(tipZ - 1, 1, g.dimZ - 2),
+      x1,
+      clampIdx(tipY + 1, 1, g.dimY - 2),
+      clampIdx(tipZ + 1, 1, g.dimZ - 2),
+      oakFloatFn,
+      MAT_ROTOR
+    );
+  }
+  const ir = Math.ceil(radius);
+  for (let dy = -ir; dy <= ir; dy += 1) {
+    for (let dz = -ir; dz <= ir; dz += 1) {
+      const d = Math.hypot(dy, dz);
+      if ((d >= radius - 2.2 && d <= radius - 0.8) || (d >= radius * 0.56 - 0.7 && d <= radius * 0.56 + 0.7)) {
+        const py = clampIdx(cy + dy, 1, g.dimY - 2);
+        const pz = clampIdx(cz + dz, 1, g.dimZ - 2);
+        g.set(x0 + 1, py, pz, paddleRedFn(x0 + 1, py, pz), MAT_ROTOR);
+        g.set(x1 - 1, py, pz, paddleRedFn(x1 - 1, py, pz), MAT_ROTOR);
+      }
+    }
+  }
+  g.ellipsoid(xm, cy, cz, Math.max(2.0, (x1 - x0) * 0.65 + 1.0), 3.0, 3.0, hubBrassFn, MAT_ROTOR);
+}
+
 function buildSteamPaddlewheelRiverboatV3(id, ctx) {
   const vs = 0.028;
   const originY = -0.308; // 11 * 0.028m
-  const g = grid(82, 108, 160, vs);
-  const cx = 41;
+  const g = grid(89, 108, 160, vs);
+  const cx = 44;
 
   const ironKeel = forgedMetal(0x1e293b);
   const crimsonBottom = paint('silk', 0x7f1d1d);
@@ -975,13 +1191,15 @@ function buildSteamPaddlewheelRiverboatV3(id, ctx) {
   const stackIron = forgedMetal(0x1f242d);
   const saloonGlow = paint('glaze', 0xffe066);
 
+  // Streamlined river packet hull (outer beam cx +- 17 -> x = 27..61) leaving >= 15 cells (0.42m >= 0.35m)
+  // unobstructed full-circle 360-degree sweep clearance to outboard paddlewheels at x = 6..12 and 76..82!
   sculptWatercraftHull(g, {
     cx,
     zStern: 12,
     zBow: 148,
     draftY: 11,
     deckY: 22,
-    maxHalfBeam: 22,
+    maxHalfBeam: 17,
     flatBottom: false,
     sternSheer: 3,
     bowSheer: 4,
@@ -993,47 +1211,59 @@ function buildSteamPaddlewheelRiverboatV3(id, ctx) {
     deckFn: walnutDeck,
   });
 
-  // 贯通横向明轮铁主轴与两侧赤红辐条拍水大明轮及弧形护轮罩箱（x = 6..76 -> X 跨度 = 73！）
-  g.box(7, 21, 76, 75, 25, 80, stackIron, MAT_METAL);
-  for (const [wx0, wx1, boxX0, boxX1] of [[7, 13, 5, 18], [69, 75, 64, 77]]) {
-    stampSpokedWheelX(g, wx0, wx1, 23, 78, 15, 12, paddleRed, paddleRed, walnutDeck, brassBoiler);
-    // 上半弧形白色金徽防溅轮罩壳（y = 24..42, z = 60..96）
-    for (let dz = -17; dz <= 17; dz += 1) {
-      const archH = Math.round(Math.sqrt(Math.max(0, 17 * 17 - dz * dz)));
-      if (archH >= 3) {
-        g.box(boxX0, 23 + archH - 1, 78 + dz, boxX1, 24 + archH, 78 + dz, Math.abs(dz) <= 2 ? brassBoiler : packetWhite, Math.abs(dz) <= 2 ? MAT_METAL : MAT_SOLID);
-      }
-    }
-    g.box(Math.min(cx, boxX1), 22, 62, Math.max(cx, boxX0), 25, 94, walnutDeck);
-  }
+  // Compact central iron axle bearing journals along rotation axis (r <= 2.8 around y=23, z=78)
+  g.box(24, 21, 76, 27, 25, 80, brassBoiler, MAT_METAL);
+  g.box(61, 21, 76, 64, 25, 80, brassBoiler, MAT_METAL);
 
-  // 双层明亮长廊客舱沙龙（z = 28..126, y = 23..56）与三层玻璃领航舵室（z = 88..112, y = 57..74）
-  g.box(cx - 17, 23, 28, cx + 17, 40, 126, packetWhite);
-  g.box(cx - 19, 40, 26, cx + 19, 42, 128, walnutDeck);
-  g.box(cx - 15, 42, 34, cx + 15, 56, 118, packetWhite);
-  g.box(cx - 17, 56, 32, cx + 17, 58, 120, trimTeal);
+  // Isolated kinetic submesh 'paddlewheel_rotor': transverse iron drive-shaft + twin 12-spoke red/walnut side-wheels
+  // Centered at (cy = 23, cz = 78), radius = 14 (bottom y = 8 >= 0, dipping below waterline y = 11; 0.42m hull clearance!)
+  g.box(12, 22, 77, 24, 24, 79, stackIron, MAT_ROTOR);
+  g.box(64, 22, 77, 76, 24, 79, stackIron, MAT_ROTOR);
+  g.box(27, 22, 77, 61, 24, 79, stackIron, MAT_ROTOR);
+  stampKineticPaddlewheelX(g, 6, 12, 23, 78, 14, 12, paddleRed, walnutDeck, brassBoiler);
+  stampKineticPaddlewheelX(g, 76, 82, 23, 78, 14, 12, paddleRed, walnutDeck, brassBoiler);
+
+  // Two-tier bright riverboat passenger saloon (x = 29..59, z = 28..126, y = 23..58) & 3rd-tier pilot house
+  g.box(cx - 14, 23, 28, cx + 14, 40, 126, packetWhite);
+  g.box(cx - 15, 40, 26, cx + 15, 42, 128, walnutDeck);
+  g.box(cx - 12, 42, 34, cx + 12, 56, 118, packetWhite);
+  g.box(cx - 14, 56, 32, cx + 14, 58, 120, trimTeal);
 
   for (let wz = 36; wz <= 112; wz += 14) {
-    g.box(cx - 18, 28, wz, cx - 17, 36, wz + 7, saloonGlow, MAT_GLOW);
-    g.box(cx + 17, 28, wz, cx + 18, 36, wz + 7, saloonGlow, MAT_GLOW);
+    g.box(cx - 15, 28, wz, cx - 14, 36, wz + 7, saloonGlow, MAT_GLOW);
+    g.box(cx + 14, 28, wz, cx + 15, 36, wz + 7, saloonGlow, MAT_GLOW);
     if (wz >= 40 && wz <= 106) {
-      g.box(cx - 16, 46, wz, cx - 15, 53, wz + 6, saloonGlow, MAT_GLOW);
-      g.box(cx + 15, 46, wz, cx + 16, 53, wz + 6, saloonGlow, MAT_GLOW);
+      g.box(cx - 13, 46, wz, cx - 12, 53, wz + 6, saloonGlow, MAT_GLOW);
+      g.box(cx + 12, 46, wz, cx + 13, 53, wz + 6, saloonGlow, MAT_GLOW);
     }
   }
 
-  g.box(cx - 10, 58, 86, cx + 10, 72, 110, packetWhite);
-  g.box(cx - 11, 72, 85, cx + 11, 74, 111, walnutDeck);
-  g.box(cx - 8, 63, 110, cx + 8, 69, 111, saloonGlow, MAT_GLOW);
+  g.box(cx - 9, 58, 86, cx + 9, 72, 110, packetWhite);
+  g.box(cx - 10, 72, 85, cx + 10, 74, 111, walnutDeck);
+  g.box(cx - 7, 63, 110, cx + 7, 69, 111, saloonGlow, MAT_GLOW);
 
-  // 黄铜蒸汽锅炉座与并列双根高耸黑铁金冠大烟囱（z = 68, y = 58..104）及横联铁桁架
-  for (const sx of [-9, 9]) {
-    turnAxisY(g, cx + sx, 68, [[58, 4.2], [98, 3.6], [103, 5.0], [105, 3.8]], stackIron, MAT_METAL);
-    turnAxisY(g, cx + sx, 68, [[96, 4.4], [99, 4.4]], brassBoiler, MAT_METAL);
+  // Twin tall black-iron & brass crown smokestacks (z = 68, y = 58..105) + tie-bar
+  for (const sx of [-8, 8]) {
+    turnAxisY(g, cx + sx, 68, [[58, 4.0], [98, 3.5], [103, 4.8], [105, 3.6]], stackIron, MAT_METAL);
+    turnAxisY(g, cx + sx, 68, [[96, 4.2], [99, 4.2]], brassBoiler, MAT_METAL);
   }
-  g.box(cx - 9, 86, 67, cx + 9, 88, 69, brassBoiler, MAT_METAL);
+  g.box(cx - 8, 86, 67, cx + 8, 88, 69, brassBoiler, MAT_METAL);
 
-  return finalizeSubmergedPart2(id, g, ctx, originY);
+  return finalizeSubmergedPart2(id, g, ctx, originY, (mapper) => {
+    const kineticParts = Object.freeze([
+      Object.freeze({
+        node: 'paddlewheel_rotor',
+        mode: 'rotate',
+        axis: Object.freeze([1, 0, 0]),
+        pivot: Object.freeze([0, mapper.toY(23), mapper.toZ(78)]),
+        speed: 1.15,
+      }),
+    ]);
+    return makeWatercraftMetaP2(mapper, originY, 'steam_paddlewheel', {
+      kineticParts,
+      namedSubmeshes: { [MAT_ROTOR]: 'paddlewheel_rotor' },
+    });
+  });
 }
 
 // ============================================================================
@@ -1219,9 +1449,50 @@ function buildStripedSilkAerostatV3(id, ctx) {
   return finalizeGroundedPart2(id, g, ctx);
 }
 
-// 11. c11_veh_cliffcrosser_sail_glider（风帆滑翔舟，vs = 0.026m，min.y = 0，确保 XxYxZ >= 42x36x64）
+const SAIL_GLIDER_CLOTH_PARTS = Object.freeze([
+  // Left & right double-sided taut wing-sail cloth membranes pinned ('top') along the swept bamboo leading-edge spars
+  Object.freeze({
+    position: Object.freeze([-0.96, 0.94, 0.08]),
+    size: Object.freeze([1.56, 0.88]),
+    rotation: Object.freeze([-1.45, 0.34, 0.13]),
+    tint: 0xfef3c7,
+    pin: 'top',
+    amplitude: 0.09,
+    phase: 0.0,
+  }),
+  Object.freeze({
+    position: Object.freeze([0.96, 0.94, 0.08]),
+    size: Object.freeze([1.56, 0.88]),
+    rotation: Object.freeze([-1.45, -0.34, -0.13]),
+    tint: 0xfef3c7,
+    pin: 'top',
+    amplitude: 0.09,
+    phase: 0.45,
+  }),
+  // Dorsal kingpost crimson wind-streamer pennant
+  Object.freeze({
+    position: Object.freeze([0, 1.66, -0.08]),
+    size: Object.freeze([0.52, 0.16]),
+    rotation: Object.freeze([0, 1.570796, 0]),
+    tint: 0xe11d48,
+    pin: 'left',
+    amplitude: 0.14,
+    phase: 1.1,
+  }),
+]);
+
+const SAIL_GLIDER_VEHICLE_RIG = Object.freeze({
+  kind: 'sail_glider',
+  groundingMode: 'launch_skids',
+  minY: 0,
+  wingspanMeters: 3.552,
+  lengthMeters: 3.328,
+  pilotSeatPos: Object.freeze([0, 0.48, 0.16]),
+});
+
+// 11. c11_veh_cliffcrosser_sail_glider（风帆滑翔舟，vs = 0.032m，min.y = 0，翼展 3.55m 真实载人尺度 + 双面翼帆 clothParts）
 function buildCliffcrosserSailGliderV3(id, ctx) {
-  const vs = 0.026;
+  const vs = 0.032;
   const g = grid(124, 58, 114, vs);
   const cx = 62;
 
@@ -1275,7 +1546,8 @@ function buildCliffcrosserSailGliderV3(id, ctx) {
         const camber = Math.round(Math.sin(chordU * Math.PI) * 2);
         const onRib = span % 8 === 0 || z >= zLead - 2 || z === zTrail;
         const fn = onRib ? bambooSpar : (chordU > 0.62 ? wingEmerald : wingCream);
-        g.box(wx, dihedralY + camber, z, wx, dihedralY + camber + 1, z, fn);
+        g.set(wx, dihedralY + camber, z, fn(wx, dihedralY + camber, z));
+        g.set(wx, dihedralY + camber + 1, z, fn(wx, dihedralY + camber + 1, z));
       }
     }
     strand(g, [[cx + s * 9, 14, 68], [cx + s * 32, 29, 68]], bambooSpar, 1.5);
@@ -1292,7 +1564,11 @@ function buildCliffcrosserSailGliderV3(id, ctx) {
   }
   g.box(cx - 18, 23, 10, cx + 18, 25, 22, wingEmerald);
 
-  return finalizeGroundedPart2(id, g, ctx);
+  return finalizeGroundedPart2(id, g, ctx, {
+    clothParts: SAIL_GLIDER_CLOTH_PARTS,
+    vehicleRig: SAIL_GLIDER_VEHICLE_RIG,
+    vehicleMeta: SAIL_GLIDER_VEHICLE_RIG,
+  });
 }
 
 // 12. c11_veh_copperanvil_gear_scoutcraft（齿轮观测艇，vs = 0.026m，min.y = 0）
@@ -1558,48 +1834,72 @@ export const TRANSPORT_PART2_V3_SPECS = Object.freeze({
     vs: 0.028,
     originY: -0.336,
     span: [67, 118, 147],
+    propulsion: 'sail_and_oar',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 1.574, 0.112]), size: Object.freeze([1.32, 1.36]), rotation: Object.freeze([0, 0, 0]), tint: 0xb91c1c, pin: 'top', amplitude: 0.13, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.87, -0.364]), size: Object.freeze([0.56, 0.18]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xb91c1c, pin: 'left', amplitude: 0.16, phase: 1.2 }),
+    ]),
   },
   c11_veh_inland_flatbottom_grainbarge: {
     build: buildInlandFlatbottomGrainbargeV3,
     vs: 0.028,
     originY: -0.28,
-    span: [47, 65, 138],
+    span: [53, 65, 138],
+    propulsion: 'pole_and_scull',
   },
   c11_veh_silverlake_painted_pleasureboat: {
     build: buildSilverlakePaintedPleasureboatV3,
     vs: 0.028,
     originY: -0.28,
     span: [53, 92, 133],
+    propulsion: 'oar_and_pole',
   },
   c11_veh_catamaran_coral_fishingboat: {
     build: buildCatamaranCoralFishingboatV3,
     vs: 0.026,
     originY: -0.26,
     span: [63, 105, 122],
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.078, 1.365, -0.603]), size: Object.freeze([1.18, 1.24]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xfce7b2, pin: 'left', amplitude: 0.11, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0, 2.327, -0.245]), size: Object.freeze([0.62, 0.18]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0x0d9488, pin: 'left', amplitude: 0.15, phase: 1.1 }),
+    ]),
   },
   c11_veh_canopied_blackawn_ferry: {
     build: buildCanopiedBlackawnFerryV3,
     vs: 0.025,
     originY: -0.25,
     span: [51, 53, 129],
+    propulsion: 'oar',
   },
   c11_veh_lighthouse_patrol_cutter: {
     build: buildLighthousePatrolCutterV3,
     vs: 0.028,
     originY: -0.336,
     span: [51, 117, 136],
+    propulsion: 'sail',
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.084, 1.638, -0.828]), size: Object.freeze([1.46, 1.38]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xf8fafc, pin: 'left', amplitude: 0.12, phase: 0 }),
+      Object.freeze({ position: Object.freeze([0.056, 1.47, 0.536]), size: Object.freeze([1.1, 1.16]), rotation: Object.freeze([0, -1.570796, 0]), tint: 0xf1f5f9, pin: 'left', amplitude: 0.1, phase: 0.8 }),
+      Object.freeze({ position: Object.freeze([0, 2.786, -0.416]), size: Object.freeze([0.58, 0.18]), rotation: Object.freeze([0, 1.570796, 0]), tint: 0xdc2626, pin: 'left', amplitude: 0.16, phase: 1.6 }),
+    ]),
   },
   c11_veh_deepwater_salvage_winchship: {
     build: buildDeepwaterSalvageWinchshipV3,
     vs: 0.028,
     originY: -0.364,
     span: [49, 105, 143],
+    propulsion: 'steam_winch',
   },
   c11_veh_steam_paddlewheel_riverboat: {
     build: buildSteamPaddlewheelRiverboatV3,
     vs: 0.028,
     originY: -0.308,
-    span: [75, 106, 137],
+    span: [79, 106, 137],
+    propulsion: 'steam_paddlewheel',
+    kineticParts: Object.freeze([
+      Object.freeze({ node: 'paddlewheel_rotor', mode: 'rotate', axis: Object.freeze([1, 0, 0]), pivot: Object.freeze([0, 0.35, -0.056]), speed: 1.15 }),
+    ]),
   },
   c11_veh_twinprop_magitech_airship: {
     build: buildTwinpropMagitechAirshipV3,
@@ -1613,8 +1913,10 @@ export const TRANSPORT_PART2_V3_SPECS = Object.freeze({
   },
   c11_veh_cliffcrosser_sail_glider: {
     build: buildCliffcrosserSailGliderV3,
-    vs: 0.026,
+    vs: 0.032,
     span: [111, 57, 104],
+    clothParts: SAIL_GLIDER_CLOTH_PARTS,
+    vehicleRig: SAIL_GLIDER_VEHICLE_RIG,
   },
   c11_veh_copperanvil_gear_scoutcraft: {
     build: buildCopperanvilGearScoutcraftV3,
@@ -1659,6 +1961,43 @@ export function upgradeTransportPart2Entry(entry) {
     voxelSizeMeters: spec.vs,
   });
 
+  let w05Extras = {};
+  if (spec.vehicleRig) {
+    w05Extras = {
+      vehicleRig: spec.vehicleRig,
+      vehicleMeta: spec.vehicleRig,
+      ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+    };
+  }
+  if (spec.propulsion) {
+    const beamM = +(spec.span[0] * spec.vs).toFixed(4);
+    const lengthM = +(spec.span[2] * spec.vs).toFixed(4);
+    const draftMeters = +(-spec.originY).toFixed(4);
+    const watercraftMeta = Object.freeze({
+      kind: 'watercraft',
+      propulsion: spec.propulsion,
+      groundingMode: 'waterline',
+      waterlineY: 0,
+      draftMeters,
+      lengthMeters: lengthM,
+      beamMeters: beamM,
+    });
+    w05Extras = {
+      waterlineY: 0,
+      groundingMode: 'waterline',
+      hullProfile: Object.freeze({
+        lengthMeters: lengthM,
+        beamMeters: beamM,
+        draftMeters,
+        waterlineY: 0,
+      }),
+      vehicleMeta: watercraftMeta,
+      vehicleRig: watercraftMeta,
+      ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+      ...(spec.kineticParts ? { kineticParts: spec.kineticParts } : {}),
+    };
+  }
+
   return Object.freeze({
     ...entry,
     craftTier: MASTER,
@@ -1666,6 +2005,7 @@ export function upgradeTransportPart2Entry(entry) {
     colliders,
     budget,
     budgetVariant: entry,
+    ...w05Extras,
     buildVisual(ctx = {}) {
       if (ctx && ctx.contractBudget) {
         return entry.buildVisual(ctx);
