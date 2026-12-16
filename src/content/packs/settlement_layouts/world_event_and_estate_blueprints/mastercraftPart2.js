@@ -24,6 +24,9 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la01RedredgedCanalWatermill from './la01_redredged_canal_watermill.js';
+import * as la01LanternGalaTavern from './la01_lantern_gala_tavern.js';
+import * as la01PennantGuildExchange from './la01_pennant_guild_exchange.js';
 
 const VS = 1 / 16; // 0.0625m exact architectural voxel grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y = 0
@@ -1929,12 +1932,12 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_rebraced_timber_granary: { span: [186, 164, 152], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRebracedTimberGranaryV3 },
   c9_blp_peace_arbor_memorial_arch: { span: [196, 152, 134], isHouse: false, doorW: 2.5, doorH: 3.25, build: buildPeaceArborMemorialArchV3 },
   c9_blp_reopened_hearth_smithy: { span: [212, 168, 146], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildReopenedHearthSmithyV3 },
-  c9_blp_redredged_canal_watermill: { span: [198, 181, 130], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRedredgedCanalWatermillW01 },
-  c9_blp_lantern_gala_tavern: { span: [187, 195, 164], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildLanternGalaTavernW01 },
+  c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
+  c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
   c9_blp_garland_ribbon_belltower: { span: [152, 248, 146], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildGarlandRibbonBelltowerV3 },
   c9_blp_wheatsheaf_festive_hall: { span: [246, 176, 184], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildWheatsheafFestiveHallV3 },
   c9_blp_pinebough_lantern_waystation: { span: [218, 162, 164], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPineboughLanternWaystationV3 },
-  c9_blp_pennant_guild_exchange: { span: [179, 221, 151], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPennantGuildExchangeW01 },
+  c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, build: la01PennantGuildExchange.build },
 });
 
 export function upgradePart2BlueprintEntry(entry) {
@@ -1942,28 +1945,50 @@ export function upgradePart2BlueprintEntry(entry) {
   if (!cfg) return entry;
 
   const { span, isHouse, isW01, doorW, doorH, build } = cfg;
-  const minY = isW01 ? ORIGIN_Y_P2_W01 : -0.25;
+  const minY = cfg.minY ?? (isW01 ? ORIGIN_Y_P2_W01 : -0.25);
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];
   const [w, h, d] = span.map((n) => +(n * VS).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
   const halfD = +(d / 2).toFixed(5);
-  const upperTopY = +(51 * VS).toFixed(4); // 3.1875m
+  const upperTopY = +(((cfg.treads ?? 17) * 3) * VS).toFixed(4); // 3.1875m
 
-  const portals = Object.freeze(
-    base.portals.map((p, idx) =>
-      Object.freeze({
-        ...p,
-        center:
-          idx === 0
-            ? Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: halfD })
-            : Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: -halfD }),
-        width: doorW,
-        height: doorH,
-        thresholdY: 0,
-      })
-    )
-  );
+  const portals = cfg.plan && cfg.origin
+    ? (() => {
+        const [a, b, c, d] = cfg.plan;
+        const mid = Math.floor((a + b) / 2);
+        const [xMin, zMin] = cfg.origin;
+        const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
+        const Z = (i) => +(((i - zMin - span[2] / 2) * VS).toFixed(5));
+        return Object.freeze(
+          base.portals.map((p, idx) =>
+            Object.freeze({
+              ...p,
+              center:
+                idx === 0
+                  ? Object.freeze({ x: X(mid + 0.5), y: +(doorH * 0.5).toFixed(4), z: Z(d + 1) })
+                  : Object.freeze({ x: X(mid + 0.5), y: +(doorH * 0.5).toFixed(4), z: Z(c - 1) }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          )
+        );
+      })()
+    : Object.freeze(
+        base.portals.map((p, idx) =>
+          Object.freeze({
+            ...p,
+            center:
+              idx === 0
+                ? Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: halfD })
+                : Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: -halfD }),
+            width: doorW,
+            height: doorH,
+            thresholdY: 0,
+          })
+        )
+      );
 
   const mkCol = (suffix, tag, minX, minYc, minZ, maxX, maxYc, maxZ) =>
     Object.freeze({
@@ -1980,41 +2005,70 @@ export function upgradePart2BlueprintEntry(entry) {
   const fh = doorW * 0.5;
   const wallT = 0.4;
   const wallTop = Math.max(5.5, +(h + minY - 1.5).toFixed(3));
-  const frozenColliders = Object.freeze([
-    mkCol('plinth', 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
-    mkCol('back', 'wall_masonry', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT),
-    mkCol('west', 'wall_masonry', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT),
-    mkCol('east', 'wall_masonry', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT),
-    mkCol('front_l', 'wall_masonry', -halfW, 0, halfD - wallT, -fh, wallTop, halfD),
-    mkCol('front_r', 'wall_masonry', fh, 0, halfD - wallT, halfW, wallTop, halfD),
-    mkCol('front_lintel', 'wall_masonry', -fh, doorH, halfD - wallT, fh, wallTop, halfD),
-  ]);
+  const frozenColliders = cfg.plan && cfg.origin
+    ? (() => {
+        const [a, b, c, d] = cfg.plan;
+        const mid = Math.floor((a + b) / 2);
+        const [xMin, zMin] = cfg.origin;
+        const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
+        const Z = (i) => +(((i - zMin - span[2] / 2) * VS).toFixed(5));
+        const doorHalfCells = Math.ceil((doorW / VS) * 0.5);
+        return Object.freeze([
+          mkCol('plinth', 'foundation_plinth', X(a - 3), minY, Z(c - 3), X(b + 4), 0, Z(d + 4)),
+          mkCol('back', 'wall_masonry', X(a), 0, Z(c), X(b + 1), 6.2, Z(c + 5)),
+          mkCol('west', 'wall_masonry', X(a), 0, Z(c), X(a + 5), 6.2, Z(d + 1)),
+          mkCol('east', 'wall_masonry', X(b - 4), 0, Z(c), X(b + 1), 6.2, Z(d + 1)),
+          mkCol('front_l', 'wall_masonry', X(a), 0, Z(d - 4), X(mid - doorHalfCells), 6.2, Z(d + 1)),
+          mkCol('front_r', 'wall_masonry', X(mid + doorHalfCells + 1), 0, Z(d - 4), X(b + 1), 6.2, Z(d + 1)),
+          mkCol('front_lintel', 'wall_masonry', X(mid - doorHalfCells), doorH, Z(d - 4), X(mid + doorHalfCells + 1), 6.2, Z(d + 1)),
+        ]);
+      })()
+    : Object.freeze([
+        mkCol('plinth', 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
+        mkCol('back', 'wall_masonry', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT),
+        mkCol('west', 'wall_masonry', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT),
+        mkCol('east', 'wall_masonry', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT),
+        mkCol('front_l', 'wall_masonry', -halfW, 0, halfD - wallT, -fh, wallTop, halfD),
+        mkCol('front_r', 'wall_masonry', fh, 0, halfD - wallT, halfW, wallTop, halfD),
+        mkCol('front_lintel', 'wall_masonry', -fh, doorH, halfD - wallT, fh, wallTop, halfD),
+      ]);
 
   const floors = isHouse
-    ? Object.freeze([
-        Object.freeze({
-          ...floor0,
-          bottomY: minY,
-          topY: 0,
-          y: 0,
-          minX: +(-halfW + 0.75).toFixed(3),
-          maxX: +(halfW - 0.75).toFixed(3),
-          minZ: +(-halfD + 0.75).toFixed(3),
-          maxZ: +(halfD - 0.75).toFixed(3),
-        }),
-        Object.freeze({
-          ...floor0,
-          id: floor0.id + 1,
-          floorId: 1,
-          bottomY: +(upperTopY - 0.1875).toFixed(4),
-          topY: upperTopY,
-          y: upperTopY,
-          minX: +(-halfW + 0.75).toFixed(3),
-          maxX: +(halfW - 0.75).toFixed(3),
-          minZ: +(-halfD + 0.75).toFixed(3),
-          maxZ: +(halfD - 0.75).toFixed(3),
-        }),
-      ])
+    ? (() => {
+        const [flMinX, flMaxX, flMinZ, flMaxZ] = cfg.plan && cfg.origin
+          ? (() => {
+              const [a, b, c, d] = cfg.plan;
+              const [xMin, zMin] = cfg.origin;
+              const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
+              const Z = (i) => +(((i - zMin - span[2] / 2) * VS).toFixed(5));
+              return [X(a + 5), X(b - 4), Z(c + 5), Z(d - 4)];
+            })()
+          : [+(-halfW + 0.75).toFixed(3), +(halfW - 0.75).toFixed(3), +(-halfD + 0.75).toFixed(3), +(halfD - 0.75).toFixed(3)];
+        return Object.freeze([
+          Object.freeze({
+            ...floor0,
+            bottomY: minY,
+            topY: 0,
+            y: 0,
+            minX: flMinX,
+            maxX: flMaxX,
+            minZ: flMinZ,
+            maxZ: flMaxZ,
+          }),
+          Object.freeze({
+            ...floor0,
+            id: floor0.id + 1,
+            floorId: 1,
+            bottomY: +(upperTopY - 0.1875).toFixed(4),
+            topY: upperTopY,
+            y: upperTopY,
+            minX: flMinX,
+            maxX: flMaxX,
+            minZ: flMinZ,
+            maxZ: flMaxZ,
+          }),
+        ]);
+      })()
     : base.floors;
 
   const buildingMeta = Object.freeze({

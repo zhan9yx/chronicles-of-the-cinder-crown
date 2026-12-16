@@ -44,7 +44,7 @@ function rays(handle) {
 
 for (const [id,specs,tops,gap] of [
   ['c5_civ_griffin_basin_fountain_plaza_pavilion',CIVIC_V3_SPECS,[1.625,1.625],.06],
-  ['c9_blp_fountain_atrium_courtyard',PART1_MASTERCRAFT_SPECS,[1.0625,1.125],.0462],
+  ['c9_blp_fountain_atrium_courtyard',PART1_MASTERCRAFT_SPECS,[1.0625,1.125],.0525],
 ]) for (const lodLevel of [0,1]) {
   test(id + ' measures the built upper bed and all four curtain gaps at LOD ' + lodLevel,() => {
     const handle = specs[id].build(id,{lodLevel});
@@ -52,7 +52,8 @@ for (const [id,specs,tops,gap] of [
       const probe = rays(handle);
       const result = surveyLegacyWater(handle.waterFeatures,probe);
       assert.equal(result.status,'failed');
-      const [,upper,jet,...curtains] = result.candidates;
+      const [,upper,jet] = result.candidates;
+      const curtains = result.candidates.filter(c => c.kind === 'cascade');
       assert.equal(jet.direction,'unknown');
       const top = tops[lodLevel];
       const [x,y,z] = handle.waterFeatures[1].position;

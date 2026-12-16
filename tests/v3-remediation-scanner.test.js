@@ -99,7 +99,7 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
 
 test('all 7 categories, 13 visual controls and a disjoint complete ten-seat dispatch',async()=>{
   const result=await scan({'all-v3':true});
-  assert.equal(result.rows.length+result.skipped.length,2663);
+  assert.equal(result.rows.length+result.skipped.length,2673);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
   for(const id of ['c2_dish_feast_greyharbor_seafood_paella_pan','c4_eb_furn_moss_canopy_cradle_daybed',
     'c10_amb_forest_sika_deer','c7_apex_frostwing_icedrake','c1_flora_spring_blossom_cherry_tree',
@@ -267,7 +267,8 @@ function verifyCalibration(scan) {
   assert.ok(byId.get('c9_blp_fountain_atrium_courtyard').shape.facade.areaM2>120);
   const {requests}=JSON.parse(readFileSync('docs/voxel_v3/QUEST_CUSTOM_ASSET_REQUESTS.json'));
   const plan=polishPlan(scan,requests),seen=new Set();
-  assert.equal(plan.packs.length,101);
+  const manifestPacks=JSON.parse(readFileSync('src/content/packs/manifest.json','utf8')).packs.length;
+  assert.equal(plan.packs.length,manifestPacks);
   const reference=verifySchedule(scan);
   assert.equal(reference.replacements.length,150);
   const scheduled=makeSchedule(scan,true).waves.flatMap(w=>w.assignments.flatMap(j=>j.entries));

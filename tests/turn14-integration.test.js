@@ -48,15 +48,25 @@ for (const id of [c5,c9,'arcade']) test('real two-level fixture through gallery 
         assert.deepEqual(roles,id==='arcade'?['pool','pour']:['pool','jet','cascade']);
         for (const p of pools) {
           assert.ok(p.levelY-p.waveM>p.bottomY && p.levelY+p.waveM<p.rimY);
-          assert.ok(p.outlineXZ.length===(id==='arcade'?4:8));
+          const expectedCorners=id==='arcade' || p.id==='rear_intake'?4:8;
+          assert.equal(p.outlineXZ.length,expectedCorners);
         }
         if (id==='arcade') {
           assert.equal(flows[0].source[1],lodLevel?1.375:1.4375);
           assert.equal(gallery.features.waterFeatures,undefined);
-        } else {
-          const floor=id===c5?[1.625,1.625]:[1.0625,1.125];
+        } else if (id===c9) {
+          const floor=[1.0625,1.125];
+          assert.equal(pools.length,3);
           assert.ok(Math.abs(pools[1].bottomY-floor[lodLevel])<1e-5);
-          assert.equal(flows[0].source[1],(id===c5?[2.4375,2.5]:[1.8125,1.875])[lodLevel]);
+          assert.equal(flows[0].source[1],1.875);
+          assert.ok(flows[0].apexY>flows[0].source[1]);
+          assert.equal(flows.length,5);
+          assert.equal(gallery.features.waterFeatures,undefined);
+          for (const f of flows.slice(1)) assert.equal(f.source[1],pools[1].rimY);
+        } else {
+          const floor=[1.625,1.625];
+          assert.ok(Math.abs(pools[1].bottomY-floor[lodLevel])<1e-5);
+          assert.equal(flows[0].source[1],[2.4375,2.5][lodLevel]);
           assert.ok(flows[0].apexY>flows[0].source[1]);
           assert.equal(flows.length,5);
           assert.equal(fixture.survey.status,'failed');

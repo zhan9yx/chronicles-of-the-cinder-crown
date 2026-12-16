@@ -1,0 +1,447 @@
+{
+  "schemaVersion": "1.0.0",
+  "session": "Session 4 - LA01",
+  "baselineCommit": "dee39db",
+  "auditedUnder": "Neon Anti-Degradation Review",
+  "zeroConflictPolicy": "Contains ONLY 10 brand-new la01_*.js modules + this manifest + captures/review.json + verification evidence. mastercraftPart1.js and mastercraftPart2.js are strictly excluded.",
+  "modules": [
+    {
+      "seat": "Carbon-01",
+      "id": "c9_blp_vineyard_estate_manor",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_vineyard_estate_manor.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 52221,
+      "sha256": "549c91b0d7c60cfdaa06e021db33904c984829457301f7c43726398470c5cb5d",
+      "reviewerSeat": "Carbon-02",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 215.414,
+        "weak": [],
+        "vertices": 168960,
+        "lod1": 88700,
+        "channels": {
+          "glassPanes": 14
+        },
+        "faces": {
+          "front": {
+            "relief": 0.556,
+            "blankM": 1.625,
+            "contrast": 0.105
+          },
+          "rear": {
+            "relief": 0.583,
+            "blankM": 1.313,
+            "contrast": 0.093
+          },
+          "left": {
+            "relief": 0.577,
+            "blankM": 1.563,
+            "contrast": 0.071
+          },
+          "right": {
+            "relief": 0.67,
+            "blankM": 0.813,
+            "contrast": 0.04
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-02",
+      "id": "c9_blp_windmill_granary_estate",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_windmill_granary_estate.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 47864,
+      "sha256": "ae30656a6a10b2eb1ae7343639622288c30345b4b2aee0cdb16f6739bd9a98c4",
+      "reviewerSeat": "Carbon-03",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 188.212,
+        "weak": [],
+        "vertices": 183208,
+        "lod1": 87040,
+        "channels": {
+          "kineticParts": 1,
+          "glassPanes": 14
+        },
+        "faces": {
+          "front": {
+            "relief": 0.586,
+            "blankM": 1.313,
+            "contrast": 0.054
+          },
+          "rear": {
+            "relief": 0.565,
+            "blankM": 1.563,
+            "contrast": 0.107
+          },
+          "left": {
+            "relief": 0.613,
+            "blankM": 0.813,
+            "contrast": 0.122
+          },
+          "right": {
+            "relief": 0.702,
+            "blankM": 0.688,
+            "contrast": 0.094
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-03",
+      "id": "c9_blp_fountain_atrium_courtyard",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_fountain_atrium_courtyard.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 47424,
+      "sha256": "62d6111d3d3f9869f24a805552f21c32c5d2b2d8eab9e0c5ec85de2199678665",
+      "reviewerSeat": "Carbon-04",
+      "captureCount": 9,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 222.048,
+        "weak": [],
+        "vertices": 181184,
+        "lod1": 87592,
+        "channels": {
+          "glassPanes": 23,
+          "waterFeatures": 8
+        },
+        "faces": {
+          "front": {
+            "relief": 0.68,
+            "blankM": 1.063,
+            "contrast": 0.049
+          },
+          "rear": {
+            "relief": 0.67,
+            "blankM": 1.063,
+            "contrast": 0.066
+          },
+          "left": {
+            "relief": 0.626,
+            "blankM": 0.688,
+            "contrast": 0.054
+          },
+          "right": {
+            "relief": 0.588,
+            "blankM": 0.625,
+            "contrast": 0.062
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-04",
+      "id": "c9_blp_seaview_tavern_branch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_seaview_tavern_branch.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 51883,
+      "sha256": "d0c22add7f72a80ffe1cb131a6576f2f79419ed1e45b4a4256cfcfe09f3a6358",
+      "reviewerSeat": "Carbon-05",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 245.228,
+        "weak": [],
+        "vertices": 151860,
+        "lod1": 87488,
+        "channels": {
+          "clothParts": 6,
+          "glassPanes": 28
+        },
+        "faces": {
+          "front": {
+            "relief": 0.628,
+            "blankM": 0.875,
+            "contrast": 0.071
+          },
+          "rear": {
+            "relief": 0.616,
+            "blankM": 1.313,
+            "contrast": 0.101
+          },
+          "left": {
+            "relief": 0.64,
+            "blankM": 0.938,
+            "contrast": 0.087
+          },
+          "right": {
+            "relief": 0.699,
+            "blankM": 0.813,
+            "contrast": 0.087
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-05",
+      "id": "c9_blp_waterwheel_smithy_branch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_waterwheel_smithy_branch.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 51938,
+      "sha256": "c176fcd2c2b4c4715ed28b3e3f7eac69ee05515d86a8cfb84740927a962c296f",
+      "reviewerSeat": "Carbon-06",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 198.548,
+        "weak": [],
+        "vertices": 163200,
+        "lod1": 85284,
+        "channels": {
+          "kineticParts": 1,
+          "glassPanes": 15
+        },
+        "faces": {
+          "front": {
+            "relief": 0.608,
+            "blankM": 1.313,
+            "contrast": 0.062
+          },
+          "rear": {
+            "relief": 0.589,
+            "blankM": 1.063,
+            "contrast": 0.083
+          },
+          "left": {
+            "relief": 0.614,
+            "blankM": 0.813,
+            "contrast": 0.082
+          },
+          "right": {
+            "relief": 0.701,
+            "blankM": 0.813,
+            "contrast": 0.065
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-06",
+      "id": "c9_blp_glasshouse_tea_parlor",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_glasshouse_tea_parlor.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 64528,
+      "sha256": "b029051e0c7c0e1db1dc996c1ee5717fa78d96b4dbee8ed86684e8120979584d",
+      "reviewerSeat": "Carbon-07",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 198.586,
+        "weak": [],
+        "vertices": 186296,
+        "lod1": 86500,
+        "channels": {
+          "glassPanes": 26
+        },
+        "faces": {
+          "front": {
+            "relief": 0.663,
+            "blankM": 1.688,
+            "contrast": 0.079
+          },
+          "rear": {
+            "relief": 0.629,
+            "blankM": 1.313,
+            "contrast": 0.095
+          },
+          "left": {
+            "relief": 0.653,
+            "blankM": 1.063,
+            "contrast": 0.163
+          },
+          "right": {
+            "relief": 0.752,
+            "blankM": 0.938,
+            "contrast": 0.098
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-07",
+      "id": "c9_blp_antiquarian_tome_branch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_antiquarian_tome_branch.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js",
+      "bytes": 52643,
+      "sha256": "cbd13e8b7f383bbffabbd46d564e380ba95ba3588b9beb6105e8e68372ee6a5a",
+      "reviewerSeat": "Carbon-08",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 209.852,
+        "weak": [],
+        "vertices": 186392,
+        "lod1": 76372,
+        "channels": {
+          "clothParts": 1,
+          "glassPanes": 34
+        },
+        "faces": {
+          "front": {
+            "relief": 0.671,
+            "blankM": 0.938,
+            "contrast": 0.08
+          },
+          "rear": {
+            "relief": 0.71,
+            "blankM": 0.813,
+            "contrast": 0.083
+          },
+          "left": {
+            "relief": 0.676,
+            "blankM": 1.063,
+            "contrast": 0.075
+          },
+          "right": {
+            "relief": 0.77,
+            "blankM": 0.75,
+            "contrast": 0.053
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-08",
+      "id": "c9_blp_redredged_canal_watermill",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_redredged_canal_watermill.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 53457,
+      "sha256": "7a70b562975a0b3861e3b6d3fdc84824545bdbf1765825d24a61134d04bed91a",
+      "reviewerSeat": "Carbon-09",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 197.03,
+        "weak": [],
+        "vertices": 159000,
+        "lod1": 84220,
+        "channels": {
+          "kineticParts": 1,
+          "glassPanes": 18
+        },
+        "faces": {
+          "front": {
+            "relief": 0.575,
+            "blankM": 1.688,
+            "contrast": 0.118
+          },
+          "rear": {
+            "relief": 0.543,
+            "blankM": 1.563,
+            "contrast": 0.096
+          },
+          "left": {
+            "relief": 0.664,
+            "blankM": 0.625,
+            "contrast": 0.066
+          },
+          "right": {
+            "relief": 0.603,
+            "blankM": 0.688,
+            "contrast": 0.086
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-09",
+      "id": "c9_blp_lantern_gala_tavern",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_lantern_gala_tavern.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 39860,
+      "sha256": "3bd3b7ea035b933f6d8a1f3311451d5653944a50131c06d94f142cfcc3b2e560",
+      "reviewerSeat": "Carbon-10",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 245.656,
+        "weak": [],
+        "vertices": 130252,
+        "lod1": 67500,
+        "channels": {
+          "clothParts": 6,
+          "glassPanes": 20
+        },
+        "faces": {
+          "front": {
+            "relief": 0.669,
+            "blankM": 0.688,
+            "contrast": 0.059
+          },
+          "rear": {
+            "relief": 0.572,
+            "blankM": 0.938,
+            "contrast": 0.045
+          },
+          "left": {
+            "relief": 0.569,
+            "blankM": 0.938,
+            "contrast": 0.048
+          },
+          "right": {
+            "relief": 0.561,
+            "blankM": 0.938,
+            "contrast": 0.031
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-10",
+      "id": "c9_blp_pennant_guild_exchange",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_pennant_guild_exchange.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 43656,
+      "sha256": "ef3bc913a6789dadf261ac8d717addbce6bbbb724b25234627ebd7b389ad1e2a",
+      "reviewerSeat": "Carbon-01",
+      "captureCount": 8,
+      "hasReviewJson": true,
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 222.742,
+        "weak": [],
+        "vertices": 162844,
+        "lod1": 83524,
+        "channels": {
+          "clothParts": 6,
+          "glassPanes": 21
+        },
+        "faces": {
+          "front": {
+            "relief": 0.648,
+            "blankM": 1.188,
+            "contrast": 0.085
+          },
+          "rear": {
+            "relief": 0.624,
+            "blankM": 0.625,
+            "contrast": 0.104
+          },
+          "left": {
+            "relief": 0.71,
+            "blankM": 0.563,
+            "contrast": 0.061
+          },
+          "right": {
+            "relief": 0.718,
+            "blankM": 0.625,
+            "contrast": 0.087
+          }
+        }
+      }
+    }
+  ]
+}

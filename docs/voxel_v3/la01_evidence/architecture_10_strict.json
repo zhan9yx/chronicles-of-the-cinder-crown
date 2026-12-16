@@ -1,0 +1,640 @@
+[
+  {
+    "id": "c9_blp_vineyard_estate_manor",
+    "vertices": 168960,
+    "calls": 3,
+    "lod1": 88700,
+    "submitted": {
+      "vertices": 169016,
+      "calls": 4,
+      "triangles": 84508
+    },
+    "channels": {
+      "glassPanes": 14
+    },
+    "survey": {
+      "areaM2": 215.414,
+      "faces": {
+        "front": {
+          "areaM2": 58.613,
+          "relief": 0.556,
+          "contrast": 0.105,
+          "blankM": 1.625,
+          "corner": [
+            87,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 58.613,
+          "relief": 0.583,
+          "contrast": 0.093,
+          "blankM": 1.313,
+          "corner": [
+            114,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 49.094,
+          "relief": 0.577,
+          "contrast": 0.071,
+          "blankM": 1.563,
+          "corner": [
+            80,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 49.094,
+          "relief": 0.67,
+          "contrast": 0.04,
+          "blankM": 0.813,
+          "corner": [
+            100,
+            23
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "443b88e0a1997bf8c4903dd1b6054cf8ba4cf9533835fb31fc13c12ed053da4f",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_windmill_granary_estate",
+    "vertices": 183208,
+    "calls": 4,
+    "lod1": 87040,
+    "submitted": {
+      "vertices": 183264,
+      "calls": 5,
+      "triangles": 91632
+    },
+    "channels": {
+      "kineticParts": 1,
+      "glassPanes": 14
+    },
+    "survey": {
+      "areaM2": 188.212,
+      "faces": {
+        "front": {
+          "areaM2": 49.672,
+          "relief": 0.586,
+          "contrast": 0.054,
+          "blankM": 1.313,
+          "corner": [
+            73,
+            33
+          ]
+        },
+        "rear": {
+          "areaM2": 49.672,
+          "relief": 0.565,
+          "contrast": 0.107,
+          "blankM": 1.563,
+          "corner": [
+            110,
+            35
+          ]
+        },
+        "left": {
+          "areaM2": 44.434,
+          "relief": 0.613,
+          "contrast": 0.122,
+          "blankM": 0.813,
+          "corner": [
+            41,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 44.434,
+          "relief": 0.702,
+          "contrast": 0.094,
+          "blankM": 0.688,
+          "corner": [
+            67,
+            14
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "99ae832aa7966d427caea54fadaffbbf3d87342522339f1d18fdeefa6cdb8c2c",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_fountain_atrium_courtyard",
+    "vertices": 181184,
+    "calls": 3,
+    "lod1": 87592,
+    "submitted": {
+      "vertices": 181322,
+      "calls": 6,
+      "triangles": 90668
+    },
+    "channels": {
+      "glassPanes": 23,
+      "waterFeatures": 8
+    },
+    "survey": {
+      "areaM2": 222.048,
+      "faces": {
+        "front": {
+          "areaM2": 69.938,
+          "relief": 0.68,
+          "contrast": 0.049,
+          "blankM": 1.063,
+          "corner": [
+            79,
+            79
+          ]
+        },
+        "rear": {
+          "areaM2": 69.938,
+          "relief": 0.67,
+          "contrast": 0.066,
+          "blankM": 1.063,
+          "corner": [
+            153,
+            79
+          ]
+        },
+        "left": {
+          "areaM2": 41.086,
+          "relief": 0.626,
+          "contrast": 0.054,
+          "blankM": 0.688,
+          "corner": [
+            51,
+            51
+          ]
+        },
+        "right": {
+          "areaM2": 41.086,
+          "relief": 0.588,
+          "contrast": 0.062,
+          "blankM": 0.625,
+          "corner": [
+            39,
+            53
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "66bf2b0c6cf2a1be4a26c991feafaafbac4c5fee3625021af94b01d9fcb46f8e",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_seaview_tavern_branch",
+    "vertices": 151860,
+    "calls": 3,
+    "lod1": 87488,
+    "submitted": {
+      "vertices": 152830,
+      "calls": 5,
+      "triangles": 77426
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 28
+    },
+    "survey": {
+      "areaM2": 245.228,
+      "faces": {
+        "front": {
+          "areaM2": 66.219,
+          "relief": 0.628,
+          "contrast": 0.071,
+          "blankM": 0.875,
+          "corner": [
+            89,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 66.219,
+          "relief": 0.616,
+          "contrast": 0.101,
+          "blankM": 1.313,
+          "corner": [
+            144,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 56.395,
+          "relief": 0.64,
+          "contrast": 0.087,
+          "blankM": 0.938,
+          "corner": [
+            48,
+            32
+          ]
+        },
+        "right": {
+          "areaM2": 56.395,
+          "relief": 0.699,
+          "contrast": 0.087,
+          "blankM": 0.813,
+          "corner": [
+            21,
+            99
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "7dd4f2c4ae612141d035dd6f1967fe6bbc3e535e9f3e808eb88668ddf91ebe86",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_waterwheel_smithy_branch",
+    "vertices": 163200,
+    "calls": 4,
+    "lod1": 85284,
+    "submitted": {
+      "vertices": 163260,
+      "calls": 6,
+      "triangles": 81630
+    },
+    "channels": {
+      "kineticParts": 1,
+      "glassPanes": 15
+    },
+    "survey": {
+      "areaM2": 198.548,
+      "faces": {
+        "front": {
+          "areaM2": 52.766,
+          "relief": 0.608,
+          "contrast": 0.062,
+          "blankM": 1.313,
+          "corner": [
+            127,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 52.766,
+          "relief": 0.589,
+          "contrast": 0.083,
+          "blankM": 1.063,
+          "corner": [
+            169,
+            93
+          ]
+        },
+        "left": {
+          "areaM2": 46.508,
+          "relief": 0.614,
+          "contrast": 0.082,
+          "blankM": 0.813,
+          "corner": [
+            40,
+            97
+          ]
+        },
+        "right": {
+          "areaM2": 46.508,
+          "relief": 0.701,
+          "contrast": 0.065,
+          "blankM": 0.813,
+          "corner": [
+            40,
+            97
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "609cc8a5808ad49844f73abeed78beec12bbceec1c45bf970f67f9606a7c785d",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_glasshouse_tea_parlor",
+    "vertices": 186296,
+    "calls": 3,
+    "lod1": 86500,
+    "submitted": {
+      "vertices": 186400,
+      "calls": 4,
+      "triangles": 93200
+    },
+    "channels": {
+      "glassPanes": 26
+    },
+    "survey": {
+      "areaM2": 198.586,
+      "faces": {
+        "front": {
+          "areaM2": 54.211,
+          "relief": 0.663,
+          "contrast": 0.079,
+          "blankM": 1.688,
+          "corner": [
+            77,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 54.211,
+          "relief": 0.629,
+          "contrast": 0.095,
+          "blankM": 1.313,
+          "corner": [
+            114,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 45.082,
+          "relief": 0.653,
+          "contrast": 0.163,
+          "blankM": 1.063,
+          "corner": [
+            43,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 45.082,
+          "relief": 0.752,
+          "contrast": 0.098,
+          "blankM": 0.938,
+          "corner": [
+            122,
+            25
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "5ec79aad9bd94158a8ea228394e721a3e742ddb22f6416280790683e16825a71",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_antiquarian_tome_branch",
+    "vertices": 186392,
+    "calls": 3,
+    "lod1": 76372,
+    "submitted": {
+      "vertices": 186671,
+      "calls": 5,
+      "triangles": 93504
+    },
+    "channels": {
+      "clothParts": 1,
+      "glassPanes": 34
+    },
+    "survey": {
+      "areaM2": 209.852,
+      "faces": {
+        "front": {
+          "areaM2": 57.285,
+          "relief": 0.671,
+          "contrast": 0.08,
+          "blankM": 0.938,
+          "corner": [
+            91,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 57.285,
+          "relief": 0.71,
+          "contrast": 0.083,
+          "blankM": 0.813,
+          "corner": [
+            92,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 47.641,
+          "relief": 0.676,
+          "contrast": 0.075,
+          "blankM": 1.063,
+          "corner": [
+            100,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 47.641,
+          "relief": 0.77,
+          "contrast": 0.053,
+          "blankM": 0.75,
+          "corner": [
+            36,
+            102
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "fe8edc02e86258ab2f30b24ecf59b781971cabb2effd0186854752f271f531b5",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_redredged_canal_watermill",
+    "vertices": 159000,
+    "calls": 4,
+    "lod1": 84220,
+    "submitted": {
+      "vertices": 159072,
+      "calls": 6,
+      "triangles": 79536
+    },
+    "channels": {
+      "kineticParts": 1,
+      "glassPanes": 18
+    },
+    "survey": {
+      "areaM2": 197.03,
+      "faces": {
+        "front": {
+          "areaM2": 54.984,
+          "relief": 0.575,
+          "contrast": 0.118,
+          "blankM": 1.688,
+          "corner": [
+            133,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 54.984,
+          "relief": 0.543,
+          "contrast": 0.096,
+          "blankM": 1.563,
+          "corner": [
+            132,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 43.531,
+          "relief": 0.664,
+          "contrast": 0.066,
+          "blankM": 0.625,
+          "corner": [
+            88,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 43.531,
+          "relief": 0.603,
+          "contrast": 0.086,
+          "blankM": 0.688,
+          "corner": [
+            81,
+            25
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b876e75671d205d286ab77d6e5a778b1c7bb6a6720c084ac2540d536f3fa9368",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_lantern_gala_tavern",
+    "vertices": 130252,
+    "calls": 3,
+    "lod1": 67500,
+    "submitted": {
+      "vertices": 131190,
+      "calls": 5,
+      "triangles": 66606
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 20
+    },
+    "survey": {
+      "areaM2": 245.656,
+      "faces": {
+        "front": {
+          "areaM2": 68.445,
+          "relief": 0.669,
+          "contrast": 0.059,
+          "blankM": 0.688,
+          "corner": [
+            37,
+            47
+          ]
+        },
+        "rear": {
+          "areaM2": 68.445,
+          "relief": 0.572,
+          "contrast": 0.045,
+          "blankM": 0.938,
+          "corner": [
+            86,
+            45
+          ]
+        },
+        "left": {
+          "areaM2": 54.383,
+          "relief": 0.569,
+          "contrast": 0.048,
+          "blankM": 0.938,
+          "corner": [
+            70,
+            45
+          ]
+        },
+        "right": {
+          "areaM2": 54.383,
+          "relief": 0.561,
+          "contrast": 0.031,
+          "blankM": 0.938,
+          "corner": [
+            70,
+            45
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "73f24e0af0f0a45a3079123e06a7f1dbe25cf89a64e55df8f5edb9868570f5ab",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_pennant_guild_exchange",
+    "vertices": 162844,
+    "calls": 3,
+    "lod1": 83524,
+    "submitted": {
+      "vertices": 163786,
+      "calls": 5,
+      "triangles": 82904
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 222.742,
+      "faces": {
+        "front": {
+          "areaM2": 63.516,
+          "relief": 0.648,
+          "contrast": 0.085,
+          "blankM": 1.188,
+          "corner": [
+            98,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 63.516,
+          "relief": 0.624,
+          "contrast": 0.104,
+          "blankM": 0.625,
+          "corner": [
+            114,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 47.855,
+          "relief": 0.71,
+          "contrast": 0.061,
+          "blankM": 0.563,
+          "corner": [
+            67,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 47.855,
+          "relief": 0.718,
+          "contrast": 0.087,
+          "blankM": 0.625,
+          "corner": [
+            34,
+            95
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "e47917745949e30e6e24e1174dee4c69fed1f596099cb28c4c8a9bb870e06ef4",
+    "errors": []
+  }
+]

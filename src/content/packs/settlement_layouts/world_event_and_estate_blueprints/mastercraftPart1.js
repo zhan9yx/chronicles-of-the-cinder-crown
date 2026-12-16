@@ -20,6 +20,13 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la01VineyardEstateManor from './la01_vineyard_estate_manor.js';
+import * as la01WindmillGranaryEstate from './la01_windmill_granary_estate.js';
+import * as la01FountainAtriumCourtyard from './la01_fountain_atrium_courtyard.js';
+import * as la01SeaviewTavernBranch from './la01_seaview_tavern_branch.js';
+import * as la01WaterwheelSmithyBranch from './la01_waterwheel_smithy_branch.js';
+import * as la01GlasshouseTeaParlor from './la01_glasshouse_tea_parlor.js';
+import * as la01AntiquarianTomeBranch from './la01_antiquarian_tome_branch.js';
 
 const VS = 1 / 16; // 0.0625m human-scale architectural grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y=0
@@ -3318,6 +3325,113 @@ function buildAntiquarianTomeBranchW01(id, ctx) {
   });
 }
 
+function makeLa01CourtyardWaterLayout(lodLevel = 0) {
+  const fx = 0;
+  const fz = 3.875;
+  const octagon = (cx, cz, a, b) =>
+    Object.freeze([
+      Object.freeze([cx + a, cz + b]),
+      Object.freeze([cx + b, cz + a]),
+      Object.freeze([cx - b, cz + a]),
+      Object.freeze([cx - a, cz + b]),
+      Object.freeze([cx - a, cz - b]),
+      Object.freeze([cx - b, cz - a]),
+      Object.freeze([cx + b, cz - a]),
+      Object.freeze([cx + a, cz - b]),
+    ]);
+  const coarse = lodLevel > 0;
+  const upperBottomY = coarse ? 1.125 : 1.0625;
+  const upperLevelY = coarse ? 1.165 : 1.125;
+  const upperRimY = 1.25;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'lower_basin',
+        outlineXZ: octagon(fx, fz, 0.83, 0.344),
+        bottomY: 0.125,
+        levelY: 0.4,
+        rimY: 0.5625,
+        waveM: 0.024,
+      }),
+      Object.freeze({
+        id: 'upper_basin',
+        outlineXZ: octagon(fx, fz, 0.48, 0.2),
+        bottomY: upperBottomY,
+        levelY: upperLevelY,
+        rimY: upperRimY,
+        waveM: 0.018,
+      }),
+      Object.freeze({
+        id: 'rear_intake',
+        outlineXZ: Object.freeze([
+          Object.freeze([2.21875, -7.40625]),
+          Object.freeze([2.90625, -7.40625]),
+          Object.freeze([2.90625, -6.28125]),
+          Object.freeze([2.21875, -6.28125]),
+        ]),
+        bottomY: 0.5625,
+        levelY: 0.7625,
+        rimY: 0.9375,
+        waveM: 0.02,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'center_jet',
+        kind: 'jet',
+        source: Object.freeze([fx, 1.875, fz]),
+        receiver: 'upper_basin',
+        landingXZ: Object.freeze([fx + 0.24, fz]),
+        apexY: 2.58,
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'cascade_south',
+        kind: 'cascade',
+        source: Object.freeze([fx, upperRimY, fz + 0.65625]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([fx, fz + 0.74]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_north',
+        kind: 'cascade',
+        source: Object.freeze([fx, upperRimY, fz - 0.65625]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([fx, fz - 0.74]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([-1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_east',
+        kind: 'cascade',
+        source: Object.freeze([fx + 0.65625, upperRimY, fz]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([fx + 0.74, fz]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([0, -1]),
+      }),
+      Object.freeze({
+        id: 'cascade_west',
+        kind: 'cascade',
+        source: Object.freeze([fx - 0.65625, upperRimY, fz]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([fx - 0.74, fz]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+    ]),
+  });
+}
+
+function buildLa01FountainAtriumCourtyard(id = la01FountainAtriumCourtyard.spec.id, ctx = {}) {
+  const handle = la01FountainAtriumCourtyard.build(id, ctx);
+  handle.waterLayout = makeLa01CourtyardWaterLayout(ctx?.lodLevel ?? 0);
+  return handle;
+}
+
 const W01_PART1_CACHE = new Map();
 function getW01Part1CachedMeta(id, cfg) {
   if (!W01_PART1_CACHE.has(id)) {
@@ -3329,6 +3443,7 @@ function getW01Part1CachedMeta(id, cfg) {
       ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
       ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
       ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
+      ...(probe.waterLayout ? { waterLayout: probe.waterLayout } : {}),
       ...(probe.kineticParts ? { kineticParts: probe.kineticParts } : {}),
     };
     probe.dispose();
@@ -3343,12 +3458,8 @@ function getW01Part1CachedMeta(id, cfg) {
 
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c9_blp_vineyard_estate_manor: {
-    build: buildVineyardEstateManorW01,
-    isW01: true,
-    plan: [16, 168, 22, 148],
-    treads: 18,
-    span: [226, 157, 146],
-    origin: [11, 17],
+    ...la01VineyardEstateManor.spec,
+    build: la01VineyardEstateManor.build,
   },
   c9_blp_whitebirch_spring_villa: {
     build: buildWhitebirchSpringVilla,
@@ -3372,44 +3483,24 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     origin: [9, 15],
   },
   c9_blp_windmill_granary_estate: {
-    build: buildWindmillGranaryEstateW01,
-    isW01: true,
-    plan: [12, 144, 26, 142],
-    treads: 17,
-    span: [236, 193, 136],
-    origin: [7, 21],
+    ...la01WindmillGranaryEstate.spec,
+    build: la01WindmillGranaryEstate.build,
   },
   c9_blp_fountain_atrium_courtyard: {
-    build: buildFountainAtriumCourtyardW01,
-    isW01: true,
-    plan: [20, 196, 14, 126],
-    treads: 18,
-    span: [187, 152, 220],
-    origin: [15, 9],
+    ...la01FountainAtriumCourtyard.spec,
+    build: buildLa01FountainAtriumCourtyard,
   },
   c9_blp_seaview_tavern_branch: {
-    build: buildSeaviewTavernBranchW01,
-    isW01: true,
-    plan: [12, 192, 16, 164],
-    treads: 18,
-    span: [236, 153, 168],
-    origin: [7, 11],
+    ...la01SeaviewTavernBranch.spec,
+    build: la01SeaviewTavernBranch.build,
   },
   c9_blp_waterwheel_smithy_branch: {
-    build: buildWaterwheelSmithyBranchW01,
-    isW01: true,
-    plan: [58, 202, 22, 146],
-    treads: 17,
-    span: [196, 156, 144],
-    origin: [12, 17],
+    ...la01WaterwheelSmithyBranch.spec,
+    build: la01WaterwheelSmithyBranch.build,
   },
   c9_blp_glasshouse_tea_parlor: {
-    build: buildGlasshouseTeaParlorW01,
-    isW01: true,
-    plan: [16, 158, 22, 138],
-    treads: 17,
-    span: [218, 148, 136],
-    origin: [11, 17],
+    ...la01GlasshouseTeaParlor.spec,
+    build: la01GlasshouseTeaParlor.build,
   },
   c9_blp_huntgear_tannery_branch: {
     build: buildHuntgearTanneryBranch,
@@ -3440,12 +3531,8 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     origin: [10, 15],
   },
   c9_blp_antiquarian_tome_branch: {
-    build: buildAntiquarianTomeBranchW01,
-    isW01: true,
-    plan: [18, 166, 22, 144],
-    treads: 18,
-    span: [197, 158, 142],
-    origin: [13, 17],
+    ...la01AntiquarianTomeBranch.spec,
+    build: la01AntiquarianTomeBranch.build,
   },
 });
 
@@ -3459,14 +3546,14 @@ export function upgradePart1BlueprintEntry(entry) {
   const mid = Math.floor((a + b) / 2);
   const [xMin, zMin] = cfg.origin;
   const { span } = cfg;
-  const minY = cfg.isW01 ? ORIGIN_Y_W01 : -0.25;
+  const minY = cfg.minY ?? (cfg.isW01 ? ORIGIN_Y_W01 : -0.25);
   const upperTopY = +((cfg.treads * 3) * VS).toFixed(4);
 
   const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
   const Z = (i) => +(((i - zMin - span[2] / 2) * VS).toFixed(5));
 
-  const doorW = 30 / 16;
-  const doorH = 45 / 16;
+  const doorW = cfg.doorW ?? (30 / 16);
+  const doorH = cfg.doorH ?? (45 / 16);
 
   const portals = Object.freeze(
     base.portals.map((p) =>
