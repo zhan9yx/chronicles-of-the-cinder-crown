@@ -3002,8 +3002,12 @@ export class HostAuthoritativeSession {
         }
       }
 
+      if (!isNonEmptyString(p.kind)) {
+        return this._wrapFailure(commandId, 'INVALID_COMMAND', 'world/region_op requires a non-empty kind');
+      }
+
       const op = this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: p.kind || 'custom.mutation',
+        kind: p.kind.trim(),
         entityId: p.entityId,
         actorId,
         passportId: this._peersById.get(clientId)?.passportId || null,
@@ -3011,7 +3015,7 @@ export class HostAuthoritativeSession {
         payload: isPlainObject(p.payload) ? p.payload : {},
       });
       if (!op) {
-        return this._wrapFailure(commandId, 'BLOCKED', 'Region operation blocked by privacy policy');
+        return this._wrapFailure(commandId, 'BLOCKED', 'Region operation rejected');
       }
       const ev = this._nextDomainEvent('world/region_delta', 'world', actorId, commandId, {
         regionId: regionKey.regionId,

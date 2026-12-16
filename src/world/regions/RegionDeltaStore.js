@@ -67,6 +67,37 @@ const LEGACY_WORLD_FLAG_METADATA_KEYS = Object.freeze([
   'summaryZh',
 ]);
 
+/**
+ * Validates a candidate `RegionOperation` using `RegionDeltaStore`'s shared
+ * `validateRegionOperation` rules, registered legacy `custom.*` kinds, and
+ * shipped `world.flag.set` provenance metadata keys.
+ *
+ * @param {object} operation
+ * @param {{ worldId?: string, regionKey?: object | string }} [scope]
+ */
+export function validateRegionDeltaOperation(operation, scope) {
+  if (scope === undefined) {
+    return validateRegionOperation(operation, {
+      allowedCustomKinds: LEGACY_CUSTOM_REGION_OPERATION_KINDS,
+      allowedWorldFlagMetadataKeys: LEGACY_WORLD_FLAG_METADATA_KEYS,
+    });
+  }
+  if (scope === null || typeof scope !== 'object' || Array.isArray(scope)) {
+    return validateRegionOperation(operation, scope);
+  }
+  const validationOptions = {
+    allowedCustomKinds: LEGACY_CUSTOM_REGION_OPERATION_KINDS,
+    allowedWorldFlagMetadataKeys: LEGACY_WORLD_FLAG_METADATA_KEYS,
+  };
+  if (scope.worldId !== undefined) {
+    validationOptions.worldId = scope.worldId;
+  }
+  if (scope.regionKey !== undefined) {
+    validationOptions.regionKey = scope.regionKey;
+  }
+  return validateRegionOperation(operation, validationOptions);
+}
+
 const RANGE_ERROR_REASONS = new Set([
   'unsupported_region_operation',
   'disguised_world_flag',
@@ -319,11 +350,9 @@ export class RegionDeltaStore {
 
     // Pre-validate the entire batch before allocating sequence numbers, creating
     // a new region partition, or mutating any existing region state.
-    const validationOptions = {
+    const validationScope = {
       worldId: this.worldId,
       regionKey,
-      allowedCustomKinds: LEGACY_CUSTOM_REGION_OPERATION_KINDS,
-      allowedWorldFlagMetadataKeys: LEGACY_WORLD_FLAG_METADATA_KEYS,
     };
     const validatedBatch = new Array(rawOperations.length);
     for (let i = 0; i < rawOperations.length; i += 1) {
@@ -331,7 +360,7 @@ export class RegionDeltaStore {
       if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
         throw new TypeError(`Operation at index ${i} must be an object`);
       }
-      const checked = validateRegionOperation(desc.value, validationOptions);
+      const checked = validateRegionDeltaOperation(desc.value, validationScope);
       if (!checked.ok) {
         throw createOperationValidationError(i, checked);
       }

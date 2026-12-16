@@ -11,6 +11,7 @@ import {
   canPeerEnterOuterWorld,
   evaluatePeerVisibility,
 } from '../core/RealmVisibilityPolicy.js';
+import { validateRegionDeltaOperation } from '../world/regions/RegionDeltaStore.js';
 import {
   canonicalStringify,
   computeCanonicalStateHash,
@@ -579,37 +580,40 @@ export class RegionSubscriptionManager {
     return stripped;
   }
 
+  _createRegionBucket(key, token) {
+    const genesisHash = computeCanonicalStateHash({
+      regionKey: key,
+      epoch: this.epoch,
+      revision: 0,
+      entities: {},
+      flags: {},
+    });
+    return {
+      token,
+      key,
+      epoch: this.epoch,
+      revision: 0,
+      stateHash: genesisHash,
+      lastCheckpointRevision: 0,
+      updatedAtUtc: new Date().toISOString(),
+      entities: {},
+      flags: {},
+      pendingOps: [],
+      pendingBaseRevision: 0,
+      pendingBaseHash: genesisHash,
+      patchLog: [],
+      retainedBytes: 0,
+      latestCheckpoint: null,
+      realmMeta: null,
+    };
+  }
+
   _ensureRegionBucket(regionKeyInput) {
     const key = normalizeRegionKey(regionKeyInput, this.worldId);
     const token = formatRegionKey(key, this.worldId);
     let bucket = this._regions.get(token);
     if (!bucket) {
-      const initialState = {
-        regionKey: key,
-        epoch: this.epoch,
-        revision: 0,
-        entities: {},
-        flags: {},
-      };
-      const genesisHash = computeCanonicalStateHash(initialState);
-      bucket = {
-        token,
-        key,
-        epoch: this.epoch,
-        revision: 0,
-        stateHash: genesisHash,
-        lastCheckpointRevision: 0,
-        updatedAtUtc: new Date().toISOString(),
-        entities: {},
-        flags: {},
-        pendingOps: [],
-        pendingBaseRevision: 0,
-        pendingBaseHash: genesisHash,
-        patchLog: [],
-        retainedBytes: 0,
-        latestCheckpoint: null,
-        realmMeta: null,
-      };
+      bucket = this._createRegionBucket(key, token);
       this._regions.set(token, bucket);
     }
     return bucket;
@@ -938,72 +942,115 @@ export class RegionSubscriptionManager {
    * @returns {import('../contracts/RegionDelta.js').RegionOperation | null}
    */
   recordOperation(regionKeyInput, opSpec = {}) {
-    const kind = isNonEmptyString(opSpec.kind) ? opSpec.kind.trim() : 'custom.mutation';
+    if (!isPlainObject(opSpec) || !isNonEmptyString(opSpec.kind)) {
+      return null;
+    }
+    const kind = opSpec.kind.trim();
     const privacy = sanitizeRegionOperationPayload(opSpec.payload || {}, kind);
     if (privacy.blocked) {
       return null;
     }
 
-    const bucket = this._ensureRegionBucket(regionKeyInput);
-    if (bucket.pendingOps.length === 0) {
-      bucket.pendingBaseRevision = bucket.revision;
-      bucket.pendingBaseHash = bucket.stateHash;
-    }
-
-    bucket.revision += 1;
-    this._opCounter += 1;
+    const key = normalizeRegionKey(regionKeyInput, this.worldId);
+    const token = formatRegionKey(key, this.worldId);
+    const existingBucket = this._regions.get(token) || null;
+    const nextRevision = (existingBucket ? existingBucket.revision : 0) + 1;
+    const nextOpCounter = this._opCounter + 1;
 
     const entityId = isNonEmptyString(opSpec.entityId)
       ? opSpec.entityId.trim()
-      : `entity_${this._opCounter}`;
+      : `entity_${nextOpCounter}`;
 
-    /** @type {import('../contracts/RegionDelta.js').RegionOperation} */
-    const operation = {
+    const candidateOperation = {
       opId: isNonEmptyString(opSpec.opId)
         ? opSpec.opId.trim()
-        : `rop_${computeFnv1a32Hex(`${bucket.token}:${bucket.revision}:${this._opCounter}`)}`,
+        : `rop_${computeFnv1a32Hex(`${token}:${nextRevision}:${nextOpCounter}`)}`,
       kind,
       entityId,
       actorId: isNonEmptyString(opSpec.actorId) ? opSpec.actorId.trim() : null,
       passportId: isNonEmptyString(opSpec.passportId) ? opSpec.passportId.trim() : null,
-      revision: bucket.revision,
-      gameSeconds: Number.isFinite(Number(opSpec.gameSeconds)) ? Number(opSpec.gameSeconds) : 0,
-      payload: deepClonePlain(privacy.sanitized),
+      revision: nextRevision,
+      gameSeconds: opSpec.gameSeconds === undefined ? 0 : opSpec.gameSeconds,
+      payload: privacy.sanitized,
       ...(privacy.redactedFields > 0 || opSpec.redactedForNonParticipants
         ? { redactedForNonParticipants: true }
         : {}),
     };
 
-    // Materialize into region state snapshot so checkpoints remain compact and self-contained
+    const validation = validateRegionDeltaOperation(candidateOperation, {
+      worldId: this.worldId,
+      regionKey: key,
+    });
+    if (!validation.ok) {
+      return null;
+    }
+
+    /** @type {import('../contracts/RegionDelta.js').RegionOperation} */
+    const operation = {
+      ...candidateOperation,
+      gameSeconds: validation.operation.gameSeconds,
+      payload: deepClonePlain(validation.operation.payload),
+    };
+
+    const baseBucket = existingBucket || this._createRegionBucket(key, token);
+    const nextEntities = { ...baseBucket.entities };
+    const nextFlags = { ...baseBucket.flags };
+
+    // Stage materialized state before writing to any external store or mutating the bucket
     if (kind === 'plot.object.removed') {
-      delete bucket.entities[entityId];
+      delete nextEntities[entityId];
     } else if (kind === 'world.flag.set') {
       const flagKey = isNonEmptyString(operation.payload.flagId) ? operation.payload.flagId : entityId;
-      bucket.flags[flagKey] = operation.payload.value !== false;
+      nextFlags[flagKey] = operation.payload.value !== false;
     } else {
-      bucket.entities[entityId] = {
+      nextEntities[entityId] = {
         kind,
-        revision: bucket.revision,
+        revision: nextRevision,
         actorId: operation.actorId,
         gameSeconds: operation.gameSeconds,
         payload: deepClonePlain(operation.payload),
       };
     }
 
-    bucket.updatedAtUtc = new Date().toISOString();
-    bucket.stateHash = computeCanonicalStateHash({
-      regionKey: bucket.key,
-      epoch: bucket.epoch,
-      revision: bucket.revision,
-      entities: bucket.entities,
-      flags: bucket.flags,
+    const updatedAtUtc = new Date().toISOString();
+    const nextStateHash = computeCanonicalStateHash({
+      regionKey: baseBucket.key,
+      epoch: baseBucket.epoch,
+      revision: nextRevision,
+      entities: nextEntities,
+      flags: nextFlags,
     });
 
-    bucket.pendingOps.push(operation);
-
     if (this.externalRegionDeltaStore && typeof this.externalRegionDeltaStore.appendOperation === 'function') {
-      this.externalRegionDeltaStore.appendOperation(bucket.key, operation);
+      let appendResult;
+      try {
+        appendResult = this.externalRegionDeltaStore.appendOperation(
+          { ...baseBucket.key },
+          deepClonePlain(operation)
+        );
+      } catch {
+        return null;
+      }
+      if (!appendResult || appendResult.ok === false) {
+        return null;
+      }
     }
+
+    if (!existingBucket) {
+      this._regions.set(token, baseBucket);
+    }
+    if (baseBucket.pendingOps.length === 0) {
+      baseBucket.pendingBaseRevision = baseBucket.revision;
+      baseBucket.pendingBaseHash = baseBucket.stateHash;
+    }
+
+    baseBucket.revision = nextRevision;
+    this._opCounter = nextOpCounter;
+    baseBucket.entities = nextEntities;
+    baseBucket.flags = nextFlags;
+    baseBucket.updatedAtUtc = updatedAtUtc;
+    baseBucket.stateHash = nextStateHash;
+    baseBucket.pendingOps.push(operation);
 
     return operation;
   }

@@ -28,6 +28,8 @@ import {
   createActorId,
   createPassportId,
   createPeerId,
+  createProfileId,
+  createRoomId,
   createWorldId,
 } from '../src/core/IdentityIds.js';
 import {
@@ -42,6 +44,8 @@ import {
   validateRegionOperation,
 } from '../src/world/regions/RegionSubjectKey.js';
 import { RegionDeltaStore } from '../src/world/regions/RegionDeltaStore.js';
+import { RegionSubscriptionManager, formatRegionKey } from '../src/network/RegionSubscriptionManager.js';
+import { HostAuthoritativeSession } from '../src/network/HostAuthoritativeSession.js';
 import {
   ApexMonsterEcologyService,
   ECOLOGY_REGION_OP_KINDS,
@@ -852,4 +856,333 @@ test('RareEncounterEngine world.flag.set provenance metadata passes RegionDeltaS
     );
   }
   assert.deepEqual(store.getRegionSnapshot(regionKey), baselineSnap);
+});
+
+test('RegionSubscriptionManager.recordOperation shares RegionDeltaStore pre-validation and stages writes atomically', () => {
+  const regionKey = { worldId: WORLD_A, domainId: 0, floorId: 0, regionId: 'meadow_atomic' };
+  const token = formatRegionKey(regionKey, WORLD_A);
+  let appendCalls = 0;
+  let appendMode = 'accept';
+  const stubStore = {
+    appendOperation(rk, op) {
+      appendCalls += 1;
+      if (appendMode === 'throw') {
+        throw new Error('store write failed');
+      }
+      if (appendMode === 'ok_false') {
+        return { ok: false, reason: 'rejected' };
+      }
+      if (appendMode === 'null') {
+        return null;
+      }
+      if (appendMode === 'undefined') {
+        return undefined;
+      }
+      if (appendMode === 'false') {
+        return false;
+      }
+      return { ok: true, regionKey: rk, opId: op.opId };
+    },
+  };
+
+  const mgr = new RegionSubscriptionManager({ worldId: WORLD_A, externalRegionDeltaStore: stubStore });
+  const twin = new RegionSubscriptionManager({ worldId: WORLD_A });
+
+  // Omitted/blank/non-string kind and invalid operations fail pre-validation before bucket creation or external store call.
+  const preValidationRejects = [
+    [regionKey, null],
+    [regionKey, {}],
+    [regionKey, { kind: undefined, entityId: 'e1' }],
+    [regionKey, { kind: '', entityId: 'e1' }],
+    [regionKey, { kind: '   ', entityId: 'e1' }],
+    [regionKey, { kind: null, entityId: 'e1' }],
+    [regionKey, { kind: 123, entityId: 'e1' }],
+    [regionKey, { kind: 'custom.mutation', entityId: 'e1', payload: {} }],
+    [regionKey, { kind: 'custom.windmill.gears_tuned', entityId: 'wm1', payload: { rpm: 12 } }],
+    [regionKey, { kind: 'world.flag.set', entityId: 'status.warmth', payload: { value: true } }],
+    [regionKey, { kind: 'world.flag.set', entityId: 'flag_ok', payload: { value: 'yes' } }],
+    [regionKey, { kind: 'crop.harvested', entityId: 'e1', gameSeconds: -1, payload: {} }],
+    [regionKey, { kind: 'crop.harvested', entityId: 'e1', gameSeconds: Number.NaN, payload: {} }],
+    [regionKey, { kind: 'crop.harvested', entityId: 'e1', payload: { count: Number.POSITIVE_INFINITY } }],
+    [{ worldId: WORLD_B, domainId: 0, floorId: 0, regionId: 'other' }, { kind: 'crop.harvested', entityId: 'e1', payload: {} }],
+  ];
+  for (const [rk, spec] of preValidationRejects) {
+    assert.equal(mgr.recordOperation(rk, spec), null, `Expected reject for ${JSON.stringify(spec)}`);
+    assert.equal(mgr._regions.size, 0);
+    assert.equal(mgr._opCounter, 0);
+    assert.equal(mgr.getRegionStateSnapshot(rk), null);
+    assert.deepEqual(mgr.exportRevisionIndex().entries, {});
+    assert.deepEqual(mgr.flushPendingPatches(), []);
+  }
+  assert.equal(appendCalls, 0);
+
+  // Without an external store, omitted kind and unregistered custom.mutation are also rejected atomically.
+  assert.equal(twin.recordOperation(regionKey, { entityId: 'e1' }), null);
+  assert.equal(twin.recordOperation(regionKey, { kind: 'custom.mutation', entityId: 'e1' }), null);
+  assert.equal(twin._regions.size, 0);
+  assert.equal(twin._opCounter, 0);
+
+  // External store rejection on a fresh region leaves zero bucket, counter, or pending op mutation.
+  const validCrop = { kind: 'crop.harvested', entityId: 'wheat_01', actorId: ACTOR_A, passportId: PASS_A, gameSeconds: 12, payload: { count: 3 } };
+  for (const mode of ['ok_false', 'null', 'undefined', 'false', 'throw']) {
+    appendMode = mode;
+    assert.equal(mgr.recordOperation(regionKey, validCrop), null, `Expected reject for external mode ${mode}`);
+    assert.equal(mgr._regions.has(token), false);
+    assert.equal(mgr._regions.size, 0);
+    assert.equal(mgr._opCounter, 0);
+    assert.equal(mgr.getRegionStateSnapshot(regionKey), null);
+    assert.deepEqual(mgr.flushPendingPatches(), []);
+  }
+  assert.equal(appendCalls, 5);
+
+  // First accepted write matches untouched twin manager (proving counter and revision never drifted).
+  appendMode = 'accept';
+  const committed = mgr.recordOperation(regionKey, validCrop);
+  const twinCommitted = twin.recordOperation(regionKey, validCrop);
+  assert.ok(committed);
+  assert.equal(committed.opId, twinCommitted.opId);
+  assert.equal(committed.revision, 1);
+  assert.equal(mgr._opCounter, 1);
+
+  // Registered legacy custom.* kind and 5-key world.flag.set provenance metadata remain accepted.
+  const legacyOp = mgr.recordOperation(regionKey, {
+    kind: 'custom.deepwell.mechanism.resolved',
+    entityId: 'mech_01',
+    actorId: ACTOR_A,
+    gameSeconds: 15,
+    payload: { solved: true },
+  });
+  assert.ok(legacyOp);
+  assert.equal(legacyOp.revision, 2);
+
+  const flagOp = mgr.recordOperation(regionKey, {
+    kind: 'world.flag.set',
+    entityId: 'flag_harbor_lit',
+    actorId: ACTOR_A,
+    gameSeconds: 18,
+    payload: {
+      flagKey: 'harbor_lit',
+      value: true,
+      opportunityId: 'opp_1',
+      templateId: 'tpl_1',
+      solutionId: 'sol_1',
+      mutationId: 'mut_1',
+      summaryZh: '灯塔已重新点亮。',
+    },
+  });
+  assert.ok(flagOp);
+  assert.equal(flagOp.revision, 3);
+
+  const snapshotBucket = () => {
+    const b = mgr._regions.get(token);
+    return {
+      revision: b.revision,
+      stateHash: b.stateHash,
+      updatedAtUtc: b.updatedAtUtc,
+      entities: structuredClone(b.entities),
+      flags: structuredClone(b.flags),
+      pendingOps: structuredClone(b.pendingOps),
+      pendingBaseRevision: b.pendingBaseRevision,
+      pendingBaseHash: b.pendingBaseHash,
+      opCounter: mgr._opCounter,
+    };
+  };
+
+  // External store rejection on an existing bucket with pending ops leaves every field intact.
+  const beforePendingReject = snapshotBucket();
+  appendMode = 'ok_false';
+  assert.equal(
+    mgr.recordOperation(regionKey, { kind: 'plot.object.removed', entityId: 'wheat_01', gameSeconds: 20 }),
+    null
+  );
+  appendMode = 'throw';
+  assert.equal(
+    mgr.recordOperation(regionKey, { kind: 'world.flag.set', entityId: 'flag_harbor_lit', gameSeconds: 21, payload: { value: false } }),
+    null
+  );
+  appendMode = 'null';
+  assert.equal(
+    mgr.recordOperation(regionKey, { kind: 'crop.harvested', entityId: 'wheat_02', gameSeconds: 22, payload: { count: 1 } }),
+    null
+  );
+  assert.deepEqual(snapshotBucket(), beforePendingReject);
+
+  // Flush pending ops, then verify rejection with empty pendingOps also leaves base revision/hash untouched.
+  assert.equal(mgr.flushPendingPatches().length, 1);
+  const bucket = mgr._regions.get(token);
+  bucket.pendingBaseRevision = 0;
+  bucket.pendingBaseHash = 'sentinel_base_hash';
+  const beforeEmptyPendingReject = snapshotBucket();
+  appendMode = 'ok_false';
+  assert.equal(
+    mgr.recordOperation(regionKey, { kind: 'crop.harvested', entityId: 'wheat_03', gameSeconds: 25, payload: { count: 4 } }),
+    null
+  );
+  assert.deepEqual(snapshotBucket(), beforeEmptyPendingReject);
+
+  // Real RegionDeltaStore with mismatched worldId throws during appendOperation and leaves manager untouched.
+  const wrongWorldStore = new RegionDeltaStore({ worldId: WORLD_B });
+  const mgrReal = new RegionSubscriptionManager({ worldId: WORLD_A, externalRegionDeltaStore: wrongWorldStore });
+  assert.equal(mgrReal.recordOperation(regionKey, validCrop), null);
+  assert.equal(mgrReal._regions.size, 0);
+  assert.equal(mgrReal._opCounter, 0);
+  assert.deepEqual(wrongWorldStore.getRevisionIndex().entries, {});
+});
+
+test('HostAuthoritativeSession rejects invalid or failed region ops atomically without broadcasting', async (t) => {
+  const realStore = new RegionDeltaStore({ worldId: WORLD_A, nowMs: () => 50000 });
+  let storeMode = 'delegate';
+  let delegateCalls = 0;
+  const wrappedStore = {
+    appendOperation(rk, op) {
+      delegateCalls += 1;
+      if (storeMode === 'throw') throw new Error('injected failure');
+      if (storeMode === 'ok_false') return { ok: false };
+      if (storeMode === 'null') return null;
+      return realStore.appendOperation(rk, op);
+    },
+  };
+
+  const sentPackets = [];
+  const transport = {
+    localPeerId: PEER_A,
+    impairment: {},
+    state: 'HANDSHAKING',
+    onMessage() {
+      return () => {};
+    },
+    onTransportReconnected() {
+      return () => {};
+    },
+    notifySessionPhase(next) {
+      this.state = next;
+    },
+    getMetrics() {
+      return {};
+    },
+    send(packet) {
+      sentPackets.push(packet);
+      return 1;
+    },
+  };
+
+  const host = new HostAuthoritativeSession({
+    transport,
+    localPeerId: PEER_A,
+    localActorId: ACTOR_A,
+    profileId: createProfileId({ deterministicSeed: 'turn19-wp19b2-prof' }),
+    passportId: PASS_A,
+    worldDescriptor: { worldId: WORLD_A },
+    regionDeltaStore: wrappedStore,
+  });
+  t.after(async () => {
+    await host.dispose();
+  });
+
+  const roomId = createRoomId({ deterministicSeed: 'turn19-wp19b2-room' });
+  await host.joinRoom(roomId, { role: 'host', regionId: 'hub_atomic_test' });
+
+  const emittedFrames = [];
+  host.onSyncFrame((frame) => emittedFrames.push(frame));
+  sentPackets.length = 0;
+
+  const targetRegion = { worldId: WORLD_A, domainId: 0, floorId: 0, regionId: 'meadow_host_atomic' };
+  const targetToken = formatRegionKey(targetRegion, WORLD_A);
+  const captureState = () => {
+    const bucket = host.regionSubscriptionManager._regions.get(targetToken) || null;
+    return {
+      serverRevision: host.serverRevision,
+      lastFrameSeq: host.lastFrameSeq,
+      bucketCount: host.regionSubscriptionManager._regions.size,
+      hasTargetBucket: bucket !== null,
+      targetSnapshot: host.regionSubscriptionManager.getRegionStateSnapshot(targetRegion),
+      targetPendingOps: bucket ? structuredClone(bucket.pendingOps) : null,
+      targetPendingBaseRevision: bucket ? bucket.pendingBaseRevision : null,
+      targetPendingBaseHash: bucket ? bucket.pendingBaseHash : null,
+      opCounter: host.regionSubscriptionManager._opCounter,
+      storeIndex: realStore.getRevisionIndex(),
+      sentCount: sentPackets.length,
+      frameCount: emittedFrames.length,
+    };
+  };
+
+  const baseline = captureState();
+
+  // Omitted, blank, and non-string kind return INVALID_COMMAND without mutating state or calling store.
+  for (const payload of [
+    { regionKey: targetRegion, entityId: 'e1' },
+    { regionKey: targetRegion, kind: '', entityId: 'e1' },
+    { regionKey: targetRegion, kind: '   ', entityId: 'e1' },
+    { regionKey: targetRegion, kind: 42, entityId: 'e1' },
+  ]) {
+    const res = await host.submitCommand('world/region_op', payload);
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'INVALID_COMMAND');
+    assert.deepEqual(captureState(), baseline);
+  }
+  assert.equal(delegateCalls, 0);
+
+  // Unregistered custom.mutation and disguised world.flag.set fail cleanly before mutating or calling store.
+  for (const payload of [
+    { regionKey: targetRegion, kind: 'custom.mutation', entityId: 'e1', payload: {} },
+    { regionKey: targetRegion, kind: 'custom.windmill.gears_tuned', entityId: 'wm1', payload: { rpm: 10 } },
+    { regionKey: targetRegion, kind: 'world.flag.set', entityId: 'status.warmth', payload: { value: true } },
+  ]) {
+    const res = await host.submitCommand('world/region_op', payload);
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'BLOCKED');
+    assert.deepEqual(captureState(), baseline);
+  }
+  assert.equal(delegateCalls, 0);
+
+  // External store rejection leaves zero bucket, revision, counter, or sync frame mutation for both command and direct host call.
+  for (const mode of ['ok_false', 'null', 'throw']) {
+    storeMode = mode;
+    const cmdRes = await host.submitCommand('world/region_op', {
+      regionKey: targetRegion,
+      kind: 'crop.harvested',
+      entityId: 'barley_01',
+      payload: { count: 2 },
+    });
+    assert.equal(cmdRes.ok, false);
+    assert.equal(cmdRes.code, 'BLOCKED');
+    assert.deepEqual(captureState(), baseline);
+
+    const directRes = host.recordRegionOperation(targetRegion, {
+      kind: 'crop.harvested',
+      entityId: 'barley_02',
+      actorId: ACTOR_A,
+      payload: { count: 1 },
+    });
+    assert.equal(directRes, null);
+    assert.deepEqual(captureState(), baseline);
+  }
+  assert.equal(delegateCalls, 6);
+
+  // Valid write succeeds once external store accepts, then a subsequent rejected write leaves the existing bucket intact.
+  storeMode = 'delegate';
+  const okRes = await host.submitCommand('world/region_op', {
+    regionKey: targetRegion,
+    kind: 'crop.harvested',
+    entityId: 'barley_01',
+    payload: { count: 2 },
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.data.revision, 1);
+  assert.equal(host.serverRevision, baseline.serverRevision + 1);
+  assert.equal(host.regionSubscriptionManager.getRegionStateSnapshot(targetRegion).revision, 1);
+  assert.equal(realStore.getRegionSnapshot(targetRegion).revision, 1);
+  assert.equal(emittedFrames.length, 1);
+
+  const afterOk = captureState();
+  storeMode = 'throw';
+  const failedSecond = await host.submitCommand('world/region_op', {
+    regionKey: targetRegion,
+    kind: 'plot.object.removed',
+    entityId: 'barley_01',
+  });
+  assert.equal(failedSecond.ok, false);
+  assert.equal(failedSecond.code, 'BLOCKED');
+  assert.deepEqual(captureState(), afterOk);
+  assert.deepEqual(host.regionSubscriptionManager.flushPendingPatches(), []);
 });

@@ -36,6 +36,8 @@ import {
   REGION_SUBSCRIPTION_PRIORITIES,
   RegionCheckpointManager,
   RegionDeltaStore,
+  applyRegionOperationToSnapshot,
+  computeRegionStateHash,
   formatRegionKeyToken,
   isValidRegionOperationKind,
   parseRegionKeyToken,
@@ -458,7 +460,7 @@ test('W8-B6-03.4: Coordinate quantization and 100-seed logical region hash invar
   assert.equal('animFrame' in inspected.canonicalData, false);
 });
 
-test('W8-B6-03.5: RegionDeltaStore supports all 13 standard operation kinds + custom.*, monotonic revisions, and hash chain verification', () => {
+test('W8-B6-03.5: RegionDeltaStore supports all 13 standard operation kinds + registered custom.*, monotonic revisions, hash chain, legacy replay, and unregistered rejection', () => {
   const worldId = createWorldId({ seed: 'delta-ops-world', createdAtMs: 1765692000000 });
   const actorId = createActorId('host_captain');
   const passportId = createPassportId({ publicKeyHint: 'host_pubkey_ed25519' });
@@ -497,7 +499,7 @@ test('W8-B6-03.5: RegionDeltaStore supports all 13 standard operation kinds + cu
     { kind: 'settlement.prosperity.changed', entityId: 'stl_market_ward', gameSeconds: 70, payload: { score: 78, tier: 'thriving' } },
     { kind: 'world.flag.set', entityId: 'flag_harbor_gate_opened', gameSeconds: 75, payload: { value: true } },
     { kind: 'container.mutated', entityId: 'chest_guild_vault_01', actorId, passportId, gameSeconds: 80, payload: { slotsUsed: 5 } },
-    { kind: 'custom.windmill.gears_tuned', entityId: 'windmill_north', actorId, gameSeconds: 85, payload: { rpm: 24 } },
+    { kind: 'custom.deepwell.mechanism.resolved', entityId: 'windmill_north', actorId, gameSeconds: 85, payload: { rpm: 24 } },
   ];
 
   const patches = [];
@@ -530,6 +532,69 @@ test('W8-B6-03.5: RegionDeltaStore supports all 13 standard operation kinds + cu
   assert.equal('obj_anvil_01' in restored.snapshotData.plotObjects, true);
   assert.equal(restored.snapshotData.worldFlags.flag_harbor_gate_opened, true);
   assert.equal(restored.snapshotData.encounters.enc_ancient_well.status, 'resolved');
+  assert.equal(
+    restored.snapshotData.customEntities['custom.deepwell.mechanism.resolved:windmill_north'].rpm,
+    24
+  );
+
+  // Unregistered custom.* writes are rejected without mutating stored state
+  const beforeRejectSnap = store.getRegionSnapshot(regionKey);
+  assert.throws(
+    () =>
+      store.appendOperation(
+        regionKey,
+        { kind: 'custom.windmill.gears_tuned', entityId: 'windmill_north', actorId, gameSeconds: 90, payload: { rpm: 24 } },
+        { timestampMs: 3000 }
+      ),
+    (err) =>
+      err instanceof RangeError &&
+      err.code === 'ERR_INVALID_REGION_OPERATION' &&
+      err.reason === 'unsupported_region_operation' &&
+      err.storage === 'world_systems_slice'
+  );
+  assert.deepEqual(store.getRegionSnapshot(regionKey), beforeRejectSnap);
+
+  // Historical patches containing unregistered custom.* operations still replay cleanly
+  const legacyOp = {
+    opId: 'rop_legacy_windmill_gears_tuned',
+    kind: 'custom.windmill.gears_tuned',
+    entityId: 'windmill_north',
+    actorId,
+    revision: restored.revision + 1,
+    gameSeconds: 90,
+    payload: { rpm: 24 },
+  };
+  const legacySnapshot = applyRegionOperationToSnapshot(beforeRejectSnap.snapshotData, legacyOp);
+  const legacyResultHash = computeRegionStateHash({
+    regionKey,
+    epoch: 0,
+    revision: legacyOp.revision,
+    snapshotData: legacySnapshot,
+  });
+  const legacyRestored = store.checkpointManager.restoreAndVerifyRegionState({
+    regionKey,
+    trailingPatches: [
+      ...patches,
+      {
+        worldId,
+        domainId: 0,
+        floorId: 0,
+        regionId: regionKey.regionId,
+        epoch: 0,
+        baseHash: restored.stateHash,
+        fromRevision: restored.revision,
+        toRevision: legacyOp.revision,
+        operations: [legacyOp],
+        resultHash: legacyResultHash,
+      },
+    ],
+  });
+  assert.equal(legacyRestored.revision, legacyOp.revision);
+  assert.equal(legacyRestored.stateHash, legacyResultHash);
+  assert.equal(
+    legacyRestored.snapshotData.customEntities['custom.windmill.gears_tuned:windmill_north'].rpm,
+    24
+  );
 });
 
 test('W8-B6-03.6: 4-peer partitioned subscription filtering enforces zero cross-region leakage and omitsFullDomainBundle=true', () => {
