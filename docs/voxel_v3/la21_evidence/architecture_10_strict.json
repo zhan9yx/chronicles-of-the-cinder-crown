@@ -1,0 +1,793 @@
+{
+  "wave": "LA21",
+  "baselineCommit": "be8a991",
+  "checked": 10,
+  "passed": 10,
+  "failed": 0,
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "entries": [
+    {
+      "status": "PASS",
+      "entryId": "c8_str_open_smithy_shed",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_open_smithy_shed.js",
+      "bytes": 27138,
+      "sha256": "43089a9c6edc55a66578c8f37beedd72acf81a0f6f61f350d1fcffab9c7454ce",
+      "lod0": {
+        "vertices": 193796,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 66708,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.7188,
+          "y": -1,
+          "z": -3.6875
+        },
+        "max": {
+          "x": 4.7188,
+          "y": 9.4375,
+          "z": 3.6875
+        }
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 3,
+        "kineticParts": 1
+      },
+      "areaM2": 98.97,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 31.922,
+          "relief": 0.705,
+          "contrast": 0.084,
+          "blankM": 0.75,
+          "corner": [
+            128,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 31.922,
+          "relief": 0.469,
+          "contrast": 0.129,
+          "blankM": 1.5,
+          "corner": [
+            114,
+            48
+          ]
+        },
+        "left": {
+          "areaM2": 17.563,
+          "relief": 0.452,
+          "contrast": 0.132,
+          "blankM": 1.063,
+          "corner": [
+            16,
+            25
+          ]
+        },
+        "right": {
+          "areaM2": 17.563,
+          "relief": 0.474,
+          "contrast": 0.154,
+          "blankM": 1,
+          "corner": [
+            29,
+            25
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_fishmarket_boardwalk",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_fishmarket_boardwalk.js",
+      "bytes": 31061,
+      "sha256": "814a8abb800b1aedeecec3042096e8989185377ee3cc77e5379980f09e6da460",
+      "lod0": {
+        "vertices": 82272,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 45632,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -1,
+          "z": -4.125
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 4.125,
+          "z": 4.125
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "areaM2": 92.892,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 35.93,
+          "relief": 0.891,
+          "contrast": 0.045,
+          "blankM": 0.375,
+          "corner": [
+            90,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 35.93,
+          "relief": 0.833,
+          "contrast": 0.038,
+          "blankM": 0.813,
+          "corner": [
+            70,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 10.516,
+          "relief": 0.617,
+          "contrast": 0.078,
+          "blankM": 1.125,
+          "corner": [
+            96,
+            21
+          ]
+        },
+        "right": {
+          "areaM2": 10.516,
+          "relief": 0.617,
+          "contrast": 0.078,
+          "blankM": 1.125,
+          "corner": [
+            96,
+            21
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_coach_relay_post",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_coach_relay_post.js",
+      "bytes": 28808,
+      "sha256": "7f25011b0fcec6fec49cd6235fd9e2a0c741d1362ebca0e5b1a1e2b94b41993b",
+      "lod0": {
+        "vertices": 133840,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 58900,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -0.875,
+          "z": -4.4688
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 9.25,
+          "z": 4.4688
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "areaM2": 126.032,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 40.758,
+          "relief": 0.627,
+          "contrast": 0.176,
+          "blankM": 1.188,
+          "corner": [
+            130,
+            42
+          ]
+        },
+        "rear": {
+          "areaM2": 40.758,
+          "relief": 0.546,
+          "contrast": 0.274,
+          "blankM": 1.063,
+          "corner": [
+            29,
+            43
+          ]
+        },
+        "left": {
+          "areaM2": 22.258,
+          "relief": 0.451,
+          "contrast": 0.378,
+          "blankM": 1.188,
+          "corner": [
+            56,
+            20
+          ]
+        },
+        "right": {
+          "areaM2": 22.258,
+          "relief": 0.547,
+          "contrast": 0.147,
+          "blankM": 0.875,
+          "corner": [
+            83,
+            21
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_spice_driedfruit_arcade",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_spice_driedfruit_arcade.js",
+      "bytes": 34731,
+      "sha256": "968e356efb4b6fe838172765d3f84064dc5e49d7f0e0cb3444c8f923ca2bb8b2",
+      "lod0": {
+        "vertices": 127584,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 59256,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -1,
+          "z": -3.9063
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 8.875,
+          "z": 3.9063
+        }
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 8
+      },
+      "areaM2": 174.648,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 54.734,
+          "relief": 0.563,
+          "contrast": 0.165,
+          "blankM": 1.188,
+          "corner": [
+            75,
+            73
+          ]
+        },
+        "rear": {
+          "areaM2": 54.734,
+          "relief": 0.652,
+          "contrast": 0.194,
+          "blankM": 0.938,
+          "corner": [
+            71,
+            21
+          ]
+        },
+        "left": {
+          "areaM2": 32.59,
+          "relief": 0.586,
+          "contrast": 0.197,
+          "blankM": 1.063,
+          "corner": [
+            72,
+            84
+          ]
+        },
+        "right": {
+          "areaM2": 32.59,
+          "relief": 0.586,
+          "contrast": 0.204,
+          "blankM": 1.063,
+          "corner": [
+            72,
+            84
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_livestock_trade_pen",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_livestock_trade_pen.js",
+      "bytes": 25952,
+      "sha256": "e8951ba6a8dcebe1b6aa0ec6ce06e60a7c7bd6f1033c8fe0732d658a8bfcf441",
+      "lod0": {
+        "vertices": 60288,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 32492,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -3.4063
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 5.5625,
+          "z": 3.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6
+      },
+      "areaM2": 89.054,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 25.164,
+          "relief": 0.72,
+          "contrast": 0.158,
+          "blankM": 0.688,
+          "corner": [
+            109,
+            35
+          ]
+        },
+        "rear": {
+          "areaM2": 25.164,
+          "relief": 0.504,
+          "contrast": 0.33,
+          "blankM": 1.063,
+          "corner": [
+            62,
+            23
+          ]
+        },
+        "left": {
+          "areaM2": 19.363,
+          "relief": 0.527,
+          "contrast": 0.261,
+          "blankM": 0.813,
+          "corner": [
+            34,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 19.363,
+          "relief": 0.68,
+          "contrast": 0.217,
+          "blankM": 0.813,
+          "corner": [
+            40,
+            20
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_str_stone_arch_skybridge",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_stone_arch_skybridge.js",
+      "bytes": 28812,
+      "sha256": "303c0863f0f86f8ab73f9f40ac8403b91c7b1639d9d50ca6208be193242f5bc5",
+      "lod0": {
+        "vertices": 110900,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 49676,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.2813,
+          "y": -1,
+          "z": -2.2813
+        },
+        "max": {
+          "x": 5.2813,
+          "y": 9,
+          "z": 2.2813
+        }
+      },
+      "channels": {
+        "glassPanes": 28,
+        "clothParts": 8
+      },
+      "areaM2": 130.82,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 44.926,
+          "relief": 0.554,
+          "contrast": 0.285,
+          "blankM": 0.813,
+          "corner": [
+            35,
+            20
+          ]
+        },
+        "rear": {
+          "areaM2": 44.926,
+          "relief": 0.554,
+          "contrast": 0.285,
+          "blankM": 0.813,
+          "corner": [
+            35,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 20.484,
+          "relief": 0.475,
+          "contrast": 0.387,
+          "blankM": 1,
+          "corner": [
+            36,
+            52
+          ]
+        },
+        "right": {
+          "areaM2": 20.484,
+          "relief": 0.475,
+          "contrast": 0.376,
+          "blankM": 1,
+          "corner": [
+            36,
+            52
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_hundred_herb_apothecary",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_hundred_herb_apothecary.js",
+      "bytes": 42640,
+      "sha256": "dab74183f6be4997fc841204802f5602e40589b046ee07f3b7c7d3376e56ad21",
+      "lod0": {
+        "vertices": 166856,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 79520,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.375,
+          "y": -1,
+          "z": -4.9063
+        },
+        "max": {
+          "x": 5.375,
+          "y": 9.875,
+          "z": 4.9063
+        }
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 6
+      },
+      "areaM2": 196.602,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 53.641,
+          "relief": 0.643,
+          "contrast": 0.146,
+          "blankM": 0.75,
+          "corner": [
+            88,
+            19
+          ]
+        },
+        "rear": {
+          "areaM2": 53.641,
+          "relief": 0.528,
+          "contrast": 0.157,
+          "blankM": 0.938,
+          "corner": [
+            71,
+            33
+          ]
+        },
+        "left": {
+          "areaM2": 44.66,
+          "relief": 0.481,
+          "contrast": 0.155,
+          "blankM": 1.438,
+          "corner": [
+            71,
+            29
+          ]
+        },
+        "right": {
+          "areaM2": 44.66,
+          "relief": 0.52,
+          "contrast": 0.124,
+          "blankM": 0.938,
+          "corner": [
+            32,
+            33
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_heavy_armor_fitting_hall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_heavy_armor_fitting_hall.js",
+      "bytes": 41352,
+      "sha256": "d5e3f2c7d4c0a085f7d851ccb928a8b26387006c73aff93afd583f3f3975464d",
+      "lod0": {
+        "vertices": 140556,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 70944,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.6563,
+          "y": -1,
+          "z": -4.0938
+        },
+        "max": {
+          "x": 5.6563,
+          "y": 10.3125,
+          "z": 4.0938
+        }
+      },
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 6
+      },
+      "areaM2": 184.116,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 53.613,
+          "relief": 0.689,
+          "contrast": 0.11,
+          "blankM": 0.813,
+          "corner": [
+            102,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 53.613,
+          "relief": 0.641,
+          "contrast": 0.1,
+          "blankM": 0.813,
+          "corner": [
+            102,
+            24
+          ]
+        },
+        "left": {
+          "areaM2": 38.445,
+          "relief": 0.538,
+          "contrast": 0.141,
+          "blankM": 1.188,
+          "corner": [
+            73,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 38.445,
+          "relief": 0.697,
+          "contrast": 0.088,
+          "blankM": 0.625,
+          "corner": [
+            68,
+            35
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_tiered_archive_bookhall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_tiered_archive_bookhall.js",
+      "bytes": 31299,
+      "sha256": "f17552e5d689cc3acbb21460d827a4fea982e9ba26e19c52881382737d8c11f1",
+      "lod0": {
+        "vertices": 200224,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 91972,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -1,
+          "z": -4.3125
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 10.75,
+          "z": 4.3125
+        }
+      },
+      "channels": {
+        "glassPanes": 33,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "areaM2": 210.298,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 58.063,
+          "relief": 0.654,
+          "contrast": 0.183,
+          "blankM": 1,
+          "corner": [
+            83,
+            37
+          ]
+        },
+        "rear": {
+          "areaM2": 58.063,
+          "relief": 0.59,
+          "contrast": 0.079,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            77
+          ]
+        },
+        "left": {
+          "areaM2": 47.086,
+          "relief": 0.48,
+          "contrast": 0.082,
+          "blankM": 1.188,
+          "corner": [
+            69,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 47.086,
+          "relief": 0.675,
+          "contrast": 0.068,
+          "blankM": 0.563,
+          "corner": [
+            22,
+            23
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_redbrick_hearth_bakery",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_redbrick_hearth_bakery.js",
+      "bytes": 28217,
+      "sha256": "3530f07162b4925dd01275ed57bb2ca77b829f5aac2434c71cf7d06af513e5c6",
+      "lod0": {
+        "vertices": 162796,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 70808,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -0.875,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 10.3125,
+          "z": 4.2188
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 4
+      },
+      "areaM2": 176.094,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 50.914,
+          "relief": 0.6,
+          "contrast": 0.303,
+          "blankM": 1,
+          "corner": [
+            50,
+            81
+          ]
+        },
+        "rear": {
+          "areaM2": 50.914,
+          "relief": 0.545,
+          "contrast": 0.363,
+          "blankM": 1.063,
+          "corner": [
+            90,
+            79
+          ]
+        },
+        "left": {
+          "areaM2": 37.133,
+          "relief": 0.461,
+          "contrast": 0.42,
+          "blankM": 1.563,
+          "corner": [
+            67,
+            33
+          ]
+        },
+        "right": {
+          "areaM2": 37.133,
+          "relief": 0.521,
+          "contrast": 0.387,
+          "blankM": 1.625,
+          "corner": [
+            65,
+            70
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

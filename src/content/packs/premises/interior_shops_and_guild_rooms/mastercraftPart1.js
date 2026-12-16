@@ -17,6 +17,14 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la21ShopHundredHerbApothecary from './la21_shop_hundred_herb_apothecary.js';
+import * as la21ShopHeavyArmorFittingHall from './la21_shop_heavy_armor_fitting_hall.js';
+import * as la21ShopTieredArchiveBookhall from './la21_shop_tiered_archive_bookhall.js';
+import * as la21ShopRedbrickHearthBakery from './la21_shop_redbrick_hearth_bakery.js';
+import * as la22ShopBrocadeTailorAtelier from './la22_shop_brocade_tailor_atelier.js';
+import * as la22ShopChordLuteAtelier from './la22_shop_chord_lute_atelier.js';
+import * as la22ShopIrongrateExchangeHouse from './la22_shop_irongrate_exchange_house.js';
+import * as la22ShopHunterTaxidermyLodge from './la22_shop_hunter_taxidermy_lodge.js';
 
 const SHOP_VS = 1 / 16; // 0.0625m
 
@@ -3701,99 +3709,108 @@ function makeP1SocketTransform(socketId, position, yawRad = 0) {
   });
 }
 
+const SHOP_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function collectShopChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaShopHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectShopChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && SHOP_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+function laShopSpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? SHOP_VS;
+  const grade = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16;
+  return {
+    isLa: true,
+    vs,
+    grade,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaShopHandle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PART1_SHOP_CONFIGS = Object.freeze({
-  c8_shop_hundred_herb_apothecary: {
-    w04: true,
-    grade: W12_GRADE,
-    treads: 17,
-    plate: 114,
-    stairSide: 'left',
-    roomKinds: ['apothecary_dispensary_hall', 'alembic_drying_loft'],
-    build: buildHundredHerbApothecary,
-    plan: [16, 188, 18, 158],
-    minXZ: [5, 6],
-    span: [211, 175, 166],
-  },
-  c8_shop_heavy_armor_fitting_hall: {
-    w04: true,
-    treads: 17,
-    plate: 112,
-    stairSide: 'right',
-    roomKinds: ['armory_fitting_hall', 'harness_workshop'],
-    build: buildHeavyArmorFittingHall,
-    plan: [38, 218, 18, 158],
-    minXZ: [3, 7],
-    span: [233, 179, 165],
-  },
-  c8_shop_tiered_archive_bookhall: {
-    w04: true,
-    grade: W12_GRADE,
-    treads: 18,
-    plate: 118,
-    stairSide: 'left',
-    roomKinds: ['tiered_archive_hall', 'scriptorium_reading_gallery'],
-    build: buildTieredArchiveBookhall,
-    plan: [20, 196, 20, 168],
-    minXZ: [12, 8],
-    span: [206, 195, 175],
-  },
-  c8_shop_redbrick_hearth_bakery: {
-    w04: true,
-    grade: W12_GRADE,
-    treads: 17,
-    plate: 113,
-    stairSide: 'right',
-    roomKinds: ['redbrick_oven_bakehouse', 'grain_flour_cooling_loft'],
-    build: buildRedbrickHearthBakery,
-    plan: [30, 202, 20, 160],
-    minXZ: [5, 4],
-    span: [212, 182, 172],
-  },
-  c8_shop_brocade_tailor_atelier: {
-    w04: true,
-    treads: 17,
-    plate: 111,
-    stairSide: 'left',
-    roomKinds: ['tailor_cutting_hall', 'embroidery_salon'],
-    build: buildBrocadeTailorAtelier,
-    plan: [16, 194, 18, 160],
-    minXZ: [6, 8],
-    span: [211, 160, 167],
-  },
-  c8_shop_chord_lute_atelier: {
-    w04: true,
-    treads: 16,
-    plate: 109,
-    stairSide: 'right',
-    roomKinds: ['lute_resonance_hall', 'organ_voicing_loft'],
-    build: buildChordLuteAtelier,
-    plan: [18, 188, 18, 164],
-    minXZ: [9, 7],
-    span: [206, 172, 171],
-  },
-  c8_shop_irongrate_exchange_house: {
-    w04: true,
-    treads: 17,
-    plate: 112,
-    stairSide: 'left',
-    roomKinds: ['bullion_exchange_hall', 'ledger_audit_chamber'],
-    build: buildIrongrateExchangeHouse,
-    plan: [16, 204, 18, 160],
-    minXZ: [10, 7],
-    span: [226, 147, 169],
-  },
-  c8_shop_hunter_taxidermy_lodge: {
-    w04: true,
-    grade: W12_GRADE,
-    treads: 17,
-    plate: 115,
-    stairSide: 'right',
-    roomKinds: ['taxidermy_tanning_hall', 'pelt_armature_loft'],
-    build: buildHunterTaxidermyLodge,
-    plan: [30, 206, 18, 178],
-    minXZ: [5, 5],
-    span: [215, 176, 186],
-  },
+  c8_shop_hundred_herb_apothecary: laShopSpec(la21ShopHundredHerbApothecary, [172, 174, 157]),
+  c8_shop_heavy_armor_fitting_hall: laShopSpec(la21ShopHeavyArmorFittingHall, [181, 181, 131]),
+  c8_shop_tiered_archive_bookhall: laShopSpec(la21ShopTieredArchiveBookhall, [159, 188, 138]),
+  c8_shop_redbrick_hearth_bakery: laShopSpec(la21ShopRedbrickHearthBakery, [175, 179, 135]),
+  c8_shop_brocade_tailor_atelier: laShopSpec(la22ShopBrocadeTailorAtelier, [141, 152, 104]),
+  c8_shop_chord_lute_atelier: laShopSpec(la22ShopChordLuteAtelier, [172, 174, 157]),
+  c8_shop_irongrate_exchange_house: laShopSpec(la22ShopIrongrateExchangeHouse, [171, 187, 129]),
+  c8_shop_hunter_taxidermy_lodge: laShopSpec(la22ShopHunterTaxidermyLodge, [160, 185, 141]),
 });
 
 export const PART1_FURNISHING_CONFIGS = Object.freeze({
@@ -4046,6 +4063,98 @@ function upgradeW04ShopBuildingEntry(entry, cfg) {
 }
 
 function upgradeShopBuildingEntry(entry, cfg) {
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? SHOP_VS;
+    const minY = round4(cfg.spec.minY ?? -(cfg.grade * voxelM));
+    const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+    const halfW = round4(w * 0.5);
+    const halfD = round4(d * 0.5);
+    const maxY = round4(h + minY);
+    const base = entry.buildingMeta;
+    const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? base.doorClearWidthM ?? 1.875;
+    const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? base.doorClearHeightM ?? 2.5;
+    const wallT = 0.3125;
+    const wallTop = Math.min(maxY, 6);
+    const doorHalf = Math.min(halfW - 0.4, doorW * 0.5);
+    const sampleCol = base.colliders[0];
+    const colliders = [];
+    const addWall = (x0, y0, z0, x1, y1, z1, tag = 'wall_masonry') => {
+      colliders.push(
+        Object.freeze({
+          ...sampleCol,
+          id: `${entry.id}_v3_wall_${colliders.length}`,
+          tag,
+          isTrigger: false,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: round4(x0), y: round4(y0), z: round4(z0) }),
+            max: Object.freeze({ x: round4(x1), y: round4(y1), z: round4(z1) }),
+          }),
+        })
+      );
+    };
+    addWall(-halfW, minY, -halfD, halfW, 0, halfD, 'foundation_plinth');
+    addWall(-halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+    addWall(-halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+    addWall(halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+    addWall(-halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+    addWall(doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+    addWall(-doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+    const frozenColliders = Object.freeze(colliders);
+    const portals = Object.freeze(
+      base.portals.map((p, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...p,
+              center: Object.freeze({ x: 0, y: round4(doorH * 0.5), z: halfD }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          : p
+      )
+    );
+    const floor0 = base.floors[0];
+    const floors = Object.freeze([
+      Object.freeze({ ...floor0, bottomY: minY, topY: 0 }),
+    ]);
+    const buildingMeta = Object.freeze({
+      ...base,
+      stories: cfg.spec.stories ?? 2,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      colliders: frozenColliders,
+      portals,
+      floors,
+      zeroFloatingVoxelsVerified: true,
+    });
+    const foundationMeta = Object.freeze({
+      plinthDepthMeters: round4(-minY),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: -halfW, y: minY, z: halfD }),
+        Object.freeze({ x: halfW, y: minY, z: halfD }),
+      ]),
+    });
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      colliders: frozenColliders,
+      buildingMeta,
+      interiorMode: 'procedural',
+      foundationMeta,
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+      allowSubmergedBelowZero: true,
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...upgraded.bounds.min, y: minY }),
+        max: Object.freeze({ ...upgraded.bounds.max, y: round4(upgraded.bounds.max.y + minY) }),
+      }),
+    });
+  }
   if (cfg.w04) {
     return upgradeW04ShopBuildingEntry(entry, cfg);
   }

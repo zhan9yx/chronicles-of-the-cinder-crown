@@ -1,0 +1,217 @@
+{
+  "wave": "LA21",
+  "baselineCommit": "be8a991",
+  "total": 10,
+  "passCount": 10,
+  "failCount": 0,
+  "maxLod0Vertices": 200224,
+  "maxLod1Vertices": 91972,
+  "maxDraws": 3,
+  "minFaceRelief": 0.451,
+  "maxBlankM": 1.625,
+  "allGroundedAndAligned": true,
+  "entries": [
+    {
+      "id": "c8_str_open_smithy_shed",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_open_smithy_shed.js",
+      "lod0": {
+        "vertices": 193796,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 66708,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 3,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_str_fishmarket_boardwalk",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_fishmarket_boardwalk.js",
+      "lod0": {
+        "vertices": 82272,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 45632,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_str_coach_relay_post",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_coach_relay_post.js",
+      "lod0": {
+        "vertices": 133840,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 58900,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_str_spice_driedfruit_arcade",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_spice_driedfruit_arcade.js",
+      "lod0": {
+        "vertices": 127584,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 59256,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_str_livestock_trade_pen",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_livestock_trade_pen.js",
+      "lod0": {
+        "vertices": 60288,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 32492,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_stone_arch_skybridge.js",
+      "lod0": {
+        "vertices": 110900,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 49676,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 28,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_shop_hundred_herb_apothecary",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_hundred_herb_apothecary.js",
+      "lod0": {
+        "vertices": 166856,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 79520,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_shop_heavy_armor_fitting_hall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_heavy_armor_fitting_hall.js",
+      "lod0": {
+        "vertices": 140556,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 70944,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_shop_tiered_archive_bookhall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_tiered_archive_bookhall.js",
+      "lod0": {
+        "vertices": 200224,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 91972,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 33,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c8_shop_redbrick_hearth_bakery",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/la21_shop_redbrick_hearth_bakery.js",
+      "lod0": {
+        "vertices": 162796,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 70808,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 4
+      },
+      "weak": []
+    }
+  ]
+}

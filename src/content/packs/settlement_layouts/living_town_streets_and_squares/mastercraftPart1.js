@@ -22,6 +22,12 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la21StrOpenSmithyShed from './la21_str_open_smithy_shed.js';
+import * as la21StrFishmarketBoardwalk from './la21_str_fishmarket_boardwalk.js';
+import * as la21StrCoachRelayPost from './la21_str_coach_relay_post.js';
+import * as la21StrSpiceDriedfruitArcade from './la21_str_spice_driedfruit_arcade.js';
+import * as la21StrLivestockTradePen from './la21_str_livestock_trade_pen.js';
+import * as la21StrStoneArchSkybridge from './la21_str_stone_arch_skybridge.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
@@ -2331,6 +2337,99 @@ function buildGuildCrestPillar(id, ctx) {
  * Descriptor Registry & Tight-Span Upgrade Map for Wave 01 Carbon-04 (14 IDs)
  * ========================================================================== */
 
+const STR_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function collectChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaStreetHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && STR_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+function laStreetSpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? (1 / 16);
+  const subY = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16;
+  return {
+    isLa: true,
+    vs,
+    span,
+    subY,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaStreetHandle(mod.build(id, ctx), mod),
+  };
+}
+
 const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c8_str_fountain_plaza: {
     build: buildFountainPlaza,
@@ -2353,24 +2452,12 @@ const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c8_str_bell_drum_platform: { build: buildBellDrumPlatform, vs: 1 / 16, span: [144, 173, 132], subY: 16 },
   c8_str_locust_shade_court: { build: buildLocustShadeCourt, vs: 1 / 16, span: [170, 152, 154], subY: 18 },
   c8_str_nightwatch_booth: { build: buildNightwatchBooth, vs: 1 / 16, span: [131, 131, 118], subY: 16 },
-  c8_str_open_smithy_shed: { build: buildOpenSmithyShed, vs: 1 / 16, span: [160, 142, 128], subY: 17 },
-  c8_str_fishmarket_boardwalk: {
-    build: buildFishmarketBoardwalk,
-    vs: 1 / 16,
-    span: [180, 128, 118],
-    subY: 18,
-    clothParts: Object.freeze([
-      Object.freeze({ position: Object.freeze([-3.2188, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0x304a74, pin: 'top', amplitude: 0.1, phase: 0 }),
-      Object.freeze({ position: Object.freeze([0.0313, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0xd8ccb4, pin: 'top', amplitude: 0.1, phase: 0.71 }),
-      Object.freeze({ position: Object.freeze([3.2813, 4.5625, -0.0938]), rotation: Object.freeze([-1.05, 0, 0]), size: Object.freeze([2.95, 0.92]), tint: 0x304a74, pin: 'top', amplitude: 0.1, phase: 1.42 }),
-      Object.freeze({ position: Object.freeze([-5.0938, 3.875, 0.3438]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), size: Object.freeze([0.76, 1.55]), tint: 0x2e6e5a, pin: 'top', amplitude: 0.12, phase: 2.13 }),
-      Object.freeze({ position: Object.freeze([5.0938, 3.875, 0.3438]), rotation: Object.freeze([0, -Math.PI * 0.5, 0]), size: Object.freeze([0.76, 1.55]), tint: 0x9f2f2c, pin: 'top', amplitude: 0.12, phase: 2.84 }),
-    ]),
-  },
-  c8_str_coach_relay_post: { build: buildCoachRelayPost, vs: 1 / 16, span: [188, 150, 138], subY: 18 },
-  c8_str_spice_driedfruit_arcade: { build: buildSpiceDriedfruitArcade, vs: 1 / 16, span: [166, 131, 124], subY: 18 },
-  c8_str_livestock_trade_pen: { build: buildLivestockTradePen, vs: 1 / 16, span: [188, 118, 148], subY: 18 },
-  c8_str_stone_arch_skybridge: { build: buildStoneArchSkybridge, vs: 1 / 16, span: [202, 168, 112], subY: 18 },
+  c8_str_open_smithy_shed: laStreetSpec(la21StrOpenSmithyShed, [151, 167, 118]),
+  c8_str_fishmarket_boardwalk: laStreetSpec(la21StrFishmarketBoardwalk, [183, 82, 132]),
+  c8_str_coach_relay_post: laStreetSpec(la21StrCoachRelayPost, [183, 162, 143]),
+  c8_str_spice_driedfruit_arcade: laStreetSpec(la21StrSpiceDriedfruitArcade, [177, 158, 125]),
+  c8_str_livestock_trade_pen: laStreetSpec(la21StrLivestockTradePen, [145, 105, 109]),
+  c8_str_stone_arch_skybridge: laStreetSpec(la21StrStoneArchSkybridge, [169, 160, 73]),
   c8_str_sundial_shadow_altar: { build: buildSundialShadowAltar, vs: 0.008, span: [89, 99, 89] },
   c8_str_guild_crest_pillar: { build: buildGuildCrestPillar, vs: 0.007, span: [91, 158, 91] },
 });
@@ -2398,6 +2485,15 @@ export function upgradeStreetPart1Entry(entry) {
       : {}),
     ...(cfg.clothParts ? { clothParts: cfg.clothParts } : {}),
     ...(cfg.waterFeatures ? { waterFeatures: cfg.waterFeatures } : {}),
+    ...(cfg.isLa
+      ? {
+          interiorMode: 'procedural',
+          spec: cfg.spec,
+          facadePlan: cfg.facadePlan,
+          interiorMeta: cfg.interiorMeta,
+          ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+        }
+      : {}),
   };
 
   if (entry.buildingMeta) {
