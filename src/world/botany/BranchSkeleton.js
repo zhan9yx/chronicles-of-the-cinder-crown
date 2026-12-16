@@ -278,3 +278,201 @@ export function buildBranchSkeleton(habit, { rng, lod = 0, contacts } = {}) {
     throw error;
   }
 }
+
+const INVALID_SKELETON = Object.freeze({ ok: false, reason: 'invalid_skeleton' });
+
+function unitVec3(x, y, z, fallback) {
+  const len = Math.hypot(x, y, z);
+  if (!Number.isFinite(len) || len <= 1e-8) return [fallback[0], fallback[1], fallback[2]];
+  return [x / len, y / len, z / len];
+}
+
+function crossVec3(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function basisFromAxis(axis, hint) {
+  const u = unitVec3(axis[0], axis[1], axis[2], [0, 1, 0]);
+  let ref = hint ? unitVec3(hint[0], hint[1], hint[2], [0, 0, 0]) : [0, 0, 0];
+  const refLen = Math.hypot(ref[0], ref[1], ref[2]);
+  if (refLen < 0.5 || Math.abs(u[0] * ref[0] + u[1] * ref[1] + u[2] * ref[2]) >= 0.985) {
+    ref = Math.abs(u[1]) < 0.985 ? [0, 1, 0] : [1, 0, 0];
+  }
+  const rRaw = crossVec3(ref, u);
+  const right = unitVec3(rRaw[0], rRaw[1], rRaw[2], [1, 0, 0]);
+  const fRaw = crossVec3(right, u);
+  const forward = unitVec3(fRaw[0], fRaw[1], fRaw[2], [0, 0, 1]);
+  return { axis: u, right, forward };
+}
+
+function classifyClusterKind(segmentId) {
+  if (segmentId.endsWith('/bloom')) return 'bloom';
+  if (segmentId.startsWith('shelf:')) return 'shelf';
+  if (segmentId.includes('/blade:')) return 'blade';
+  if (segmentId.includes('/twig:')) return 'twig';
+  return 'canopy';
+}
+
+function primaryGroupId(segmentId) {
+  if (segmentId.startsWith('branch:') || segmentId.startsWith('stem:') || segmentId.startsWith('shelf:')) {
+    const slash = segmentId.indexOf('/');
+    return slash >= 0 ? segmentId.slice(0, slash) : segmentId;
+  }
+  return segmentId;
+}
+
+function azimuthQuadrant(at) {
+  if (at[0] === 0 && at[2] === 0) return 0;
+  const angle = (Math.atan2(at[2], at[0]) + tau) % tau;
+  return Math.floor(angle / (Math.PI / 2)) & 3;
+}
+
+function finiteTriple(v) {
+  return Array.isArray(v) && v.length === 3 &&
+    Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]);
+}
+
+function codePointCompare(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Derive deterministic, branch-axis-oriented foliage anchor frames from a
+ * skeleton produced by `buildBranchSkeleton`, without mutating the skeleton or
+ * referencing any camera. When `merge` is true (distant LOD), merges canopy
+ * and twig clusters within each trunk tier quadrant (or clump quadrant) while
+ * keeping the enclosing crown silhouette AABB intact.
+ *
+ * Consumed by `PlantBatch.js` in hybrid foliage mode.
+ */
+export function skeletonFoliageAnchors(skeleton, { merge = false } = {}) {
+  if (!skeleton || typeof skeleton !== 'object' ||
+      !Array.isArray(skeleton.segments) || !Array.isArray(skeleton.clusters)) {
+    return INVALID_SKELETON;
+  }
+  const segById = new Map();
+  for (const s of skeleton.segments) {
+    if (!s || typeof s.id !== 'string' || !finiteTriple(s.from) || !finiteTriple(s.to)) {
+      return INVALID_SKELETON;
+    }
+    const dx = s.to[0] - s.from[0];
+    const dy = s.to[1] - s.from[1];
+    const dz = s.to[2] - s.from[2];
+    const lengthM = Math.hypot(dx, dy, dz);
+    const axis = unitVec3(dx, dy, dz, [0, 1, 0]);
+    segById.set(s.id, { segment: s, axis, lengthM });
+  }
+
+  const raw = [];
+  for (let i = 0; i < skeleton.clusters.length; i += 1) {
+    const c = skeleton.clusters[i];
+    if (!c || typeof c.segmentId !== 'string' || !finiteTriple(c.at) || !finiteTriple(c.radii) ||
+        c.radii[0] <= 0 || c.radii[1] <= 0 || c.radii[2] <= 0) {
+      return INVALID_SKELETON;
+    }
+    const entry = segById.get(c.segmentId);
+    if (!entry) return INVALID_SKELETON;
+    const parentId = entry.segment.parentId;
+    const parent = typeof parentId === 'string' ? segById.get(parentId) : null;
+    const hint = parent ? parent.axis : [c.at[0], 0, c.at[2]];
+    const { axis, right, forward } = basisFromAxis(entry.axis, hint);
+    const leafKind = classifyClusterKind(c.segmentId);
+    const groupId = primaryGroupId(c.segmentId);
+    raw.push({
+      segmentId: c.segmentId,
+      groupId,
+      index: i,
+      leafKind,
+      at: [c.at[0], c.at[1], c.at[2]],
+      radii: [c.radii[0], c.radii[1], c.radii[2]],
+      axis,
+      right,
+      forward,
+      mergedCount: 1,
+    });
+  }
+
+  if (!merge) return raw;
+
+  const buckets = new Map();
+  for (const anchor of raw) {
+    let bucketKey;
+    if (anchor.leafKind === 'canopy' || anchor.leafKind === 'twig') {
+      const groupSeg = segById.get(anchor.groupId)?.segment;
+      let tierId = anchor.groupId;
+      if (groupSeg && groupSeg.id.startsWith('branch:') && typeof groupSeg.parentId === 'string') {
+        tierId = groupSeg.parentId + ':' + azimuthQuadrant(anchor.at);
+      } else if (groupSeg && groupSeg.id.startsWith('stem:')) {
+        tierId = 'clump:' + azimuthQuadrant(anchor.at);
+      }
+      bucketKey = 'canopy|' + tierId;
+    } else if (anchor.leafKind === 'blade') {
+      bucketKey = 'blade|' + anchor.segmentId + '|' + anchor.index;
+    } else {
+      bucketKey = anchor.leafKind + '|' + anchor.segmentId + '|' + anchor.index;
+    }
+    let listForKey = buckets.get(bucketKey);
+    if (!listForKey) {
+      listForKey = [];
+      buckets.set(bucketKey, listForKey);
+    }
+    listForKey.push(anchor);
+  }
+
+  const keys = [...buckets.keys()].sort(codePointCompare);
+  const merged = [];
+  for (let bi = 0; bi < keys.length; bi += 1) {
+    const members = buckets.get(keys[bi]);
+    if (members.length === 1) {
+      const m = members[0];
+      merged.push({ ...m, index: m.index, mergedCount: 1 });
+      continue;
+    }
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    let ax = 0, ay = 0, az = 0;
+    let best = members[0];
+    let bestVol = -1;
+    for (const m of members) {
+      minX = Math.min(minX, m.at[0] - m.radii[0]);
+      minY = Math.min(minY, m.at[1] - m.radii[1]);
+      minZ = Math.min(minZ, m.at[2] - m.radii[2]);
+      maxX = Math.max(maxX, m.at[0] + m.radii[0]);
+      maxY = Math.max(maxY, m.at[1] + m.radii[1]);
+      maxZ = Math.max(maxZ, m.at[2] + m.radii[2]);
+      const vol = m.radii[0] * m.radii[1] * m.radii[2];
+      ax += m.axis[0] * vol;
+      ay += m.axis[1] * vol;
+      az += m.axis[2] * vol;
+      if (vol > bestVol || (vol === bestVol && codePointCompare(m.segmentId, best.segmentId) < 0)) {
+        best = m;
+        bestVol = vol;
+      }
+    }
+    const at = [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
+    const radii = [
+      Math.max(1e-4, (maxX - minX) * 0.5),
+      Math.max(1e-4, (maxY - minY) * 0.5),
+      Math.max(1e-4, (maxZ - minZ) * 0.5),
+    ];
+    const avgAxis = unitVec3(ax, ay, az, best.axis);
+    const { axis, right, forward } = basisFromAxis(avgAxis, [at[0], 0, at[2]]);
+    merged.push({
+      segmentId: best.segmentId,
+      groupId: best.groupId,
+      index: best.index,
+      leafKind: 'canopy',
+      at,
+      radii,
+      axis,
+      right,
+      forward,
+      mergedCount: members.length,
+    });
+  }
+  return merged;
+}
