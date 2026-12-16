@@ -167,11 +167,23 @@ export class UnifiedWorldRuntime {
   step(dt,underground,projectionOnly=false) {
     const g=this.game,clock=g.worldClock;
     const session=this.online ? g.multiplayerRuntime.session : null;
-    if ((this.room?.session ?? null)!==session) {
+    const roomId=session?.roomId, roomEpoch=session?.worldEffectsStatus?.epoch;
+    if ((this.room?.session ?? null)!==session || this.roomId!==roomId ||
+        this.roomEpoch!==roomEpoch || this.roomRole!==session?.role) {
+      const reused=this.room && this.room.session===session && this.roomId===roomId;
       this.room?.dispose();
       this.battle?.dispose();
       this.battle=null;
       if (session) this.wild.hide();
+      this.roomId=roomId;
+      this.roomEpoch=roomEpoch;
+      this.roomRole=session?.role;
+      // A rejoined guest can keep the same transport and room ID. Discard
+      // stale local plant projections before accepting the new public scene.
+      if (reused && session.role==='client' && g.atomicWorld?.client===session) {
+        g.atomicWorld.plants.resetRoom();
+        g.atomicWorld.receiveScene(session.portScene ?? {slots:[],active:null});
+      }
       this.room=session ? new OnlineCombatView(g,session) : null;
     }
     const pause=this.paused();
@@ -307,6 +319,7 @@ export class UnifiedWorldRuntime {
 }
 
 export function queueWorldRestore(game,snapshot) {
+  game.worldBinding?.surfaces?.reset();
   game.unifiedWorld?.dispose();
   game.unifiedWorld=null;
   game.pendingUnifiedWorld=snapshot ?? null;

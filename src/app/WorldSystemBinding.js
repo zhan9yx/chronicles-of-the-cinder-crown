@@ -1,4 +1,5 @@
 import { readFrame, subject, subjectKey, worldFact } from '../domain/world/WorldContext.js';
+import { surfaceFrame, sameSurfaceFrame } from '../core/asset_runtime/SurfaceFrame.js';
 import { createAmbientTemperature } from '../world/AmbientTemperature.js';
 import { sampleEnvironment } from '../world/EnvironmentSample.js';
 import { SpatialDomainId, SurfaceFlags } from '../physics/SurfaceTypes.js';
@@ -15,6 +16,18 @@ const roomOf = g => g.multiplayerRuntime?.session?.roomId ? g.multiplayerRuntime
 const roleOf = room => !room ? 'solo' : room.role === 'host' ? 'host' : 'guest';
 const actorKey = (worldId, id) => subjectKey({ worldId, kind: 'actor', id });
 const disabled = ports => ports.worldSystems === false || ports.worldSystems?.enabled === false;
+
+// SceneRenderer updates the legacy global time again just before drawing.
+// Keep that cell writable for legacy users, but read the factory's confirmed
+// frame while it owns water presentation. No clock, cache or new material.
+export function worldWaterUniforms(g, shared) {
+  const ports = g.worldPorts ?? {};
+  if (disabled(ports) || ports.surfaceFrame?.enabled !== true) return shared;
+  return { ...shared, uTime: {
+    get value() { return g.shaderSystem?.water?.surfaceFrame?.seconds ?? shared.uTime.value; },
+    set value(seconds) { shared.uTime.value = seconds; },
+  } };
+}
 
 function wind(g) {
   const calendar = g.weather3d?.calendar ?? g.seasonWeather3d?.calendar;
@@ -39,6 +52,13 @@ function heatVisible(g, a, b, domainId) {
   return g.spatialWorld.hasLineOfSight(raised(a), raised(b), { domainId });
 }
 
+function heatAt(g, at, position, { domainId, floorId }) {
+  if (!g.atomicWorld || at.authority === 'guest') return [];
+  return facilityInputs(g.atomicWorld, { ...at, paused: true }, {
+    domainId, floorId, fromPosition: position, lineOfSight: (a, b) => heatVisible(g, a, b, domainId),
+  }).heatSources ?? [];
+}
+
 // Plated food has coordinates, but need not be a mounted inventory subject.
 export function directorWorldOptions(g) {
   const location = () => ({
@@ -60,10 +80,7 @@ export function directorWorldOptions(g) {
       if (!g.atomicWorld || !g.worldBinding || roleOf(roomOf(g)) === 'guest') return [];
       const frame = g.worldBinding.frame();
       if (frame.ok === false) return [];
-      const at = location();
-      return facilityInputs(g.atomicWorld, { ...frame, paused: true }, {
-        ...at, fromPosition: p, lineOfSight: (a, b) => heatVisible(g, a, b, at.domainId),
-      }).heatSources ?? [];
+      return heatAt(g, frame, p, location());
     },
   });
   return options;
@@ -148,6 +165,150 @@ function deliver(consequences, fact) {
   return { ok: true };
 }
 
+// One presentation ticket samples the last committed simulation time, before
+// the director updates its pack. Never run the pack driver from this adapter.
+function bindSurfaces(g, base, frame, windAt, report) {
+  const opts = base.worldSystemPorts ?? {};
+  const config = base.surfaceFrame;
+  const outside = { domainId: SpatialDomainId.OVERWORLD, floorId: 0 };
+  let current, sky, pack, interior, insideFrame, closed = false;
+
+  function releaseChannels(channels, owned) {
+    if (!owned || !channels) return;
+    if (channels.surfaceFrame === owned) channels.surfaceFrame = null;
+    for (const material of channels.materials?.values() ?? []) {
+      if (material.userData?.surfaceFrame === owned) material.userData.surfaceFrame = null;
+    }
+  }
+
+  function reset() {
+    if (!current) return;
+    // Drivers are borrowed. Only release the frames installed by this session.
+    for (const target of [sky, sky?.skyAuroraDome, sky?.waterShaderFactory, sky?.effectsShaderPolicy, pack]) {
+      if (target?.surfaceFrame === current.open) target.surfaceFrame = null;
+    }
+    releaseChannels(pack?.materials?.base, current.open);
+    releaseChannels(interior, insideFrame);
+    sky = pack = interior = insideFrame = current = null;
+  }
+
+  function sample(ctx, p, loc, open = false) {
+    const position = { x: p.x, y: p.y, z: p.z };
+    const location = { domainId: loc.domainId, floorId: loc.floorId, position };
+    // Sky and the plant batch often share a point. Reuse the raw weather,
+    // never the occlusion or heat of a different floor or domain.
+    const prior = ctx.outdoor;
+    const reuse = prior && prior.x === p.x && prior.y === p.y && prior.z === p.z &&
+      loc.domainId === outside.domainId && loc.floorId === outside.floorId;
+    const weatherAt = opts.weather ?? base.weather;
+    const weather = reuse ? prior.weather : typeof weatherAt === 'function' ? weatherAt(position, location) : ctx.weather;
+    const cover = open ? 0 : (opts.shelterAt ?? base.shelterAt)?.(position, location) ?? shelter(g, position, location);
+    const flow = reuse ? prior.flow : windAt(position, location);
+    const climate = g.worldDirector?.macroGraph ?? g.macroGraph;
+    const temperature = prior && prior.x === p.x && prior.z === p.z ? prior.temperature :
+      climate?.getMacroLandformDetailAt?.(p.x, p.z)?.temperature ?? climate?.sampleMacro?.(p.x, p.z)?.temperature;
+    if (open) ctx.outdoor = { ...position, weather, flow, temperature };
+    const local = sampleEnvironment({ position, hour: ctx.at.hour, weather, shelter: cover,
+      wind: { x: flow?.x, z: flow?.z }, climate01: temperature,
+      heatSources: open ? [] : heatAt(g, ctx.at, position, location) });
+    if (local.ok === false) return local;
+    return surfaceFrame({ frame: ctx.at, sample: local, tier: ctx.tier, sunDirection: ctx.sunDirection });
+  }
+
+  function prepare(hero) {
+    if (closed || g.inTitleFlythrough || !hero?.position) return reset();
+    const raw = frame(), room = roomOf(g);
+    if (raw.ok === false || (room && room.worldDescriptor?.worldId !== raw.worldId)) {
+      reset();
+      return report(raw.reason ?? 'cross_world_identity');
+    }
+    // A guest has no committed host simMs on this protocol. Keep the original
+    // display path instead of animating with a parked solo clock or a new timer.
+    if (raw.authority === 'guest') return reset();
+    const epoch = room?.worldEffectsStatus?.epoch;
+    if (current && (current.room !== room || current.roomId !== room?.roomId || current.epoch !== epoch ||
+        current.at.authority !== raw.authority || current.at.worldId !== raw.worldId)) reset();
+    const at = raw.paused && current ? current.at : raw;
+    // Do not feed yesterday's computed light vector back into today's sun.
+    // The default arc is the inverse of the dome's hour-from-elevation rule.
+    const angle = at.hour * Math.PI / 12;
+    const low = g.renderer3d?.isSoftwareRenderer ||
+      g.weather3d?.getCapabilityGaps?.().some(gap => gap.id === 'no_standard_derivatives');
+    const ctx = { at, room, roomId: room?.roomId, epoch, weather: g._getActiveV18WeatherId?.() ?? g.weather,
+      tier: low ? 'LOW' :
+        g.shaderSystem?.getConfig?.()?.tier ?? g.renderer3d?.getRenderQualityTier?.() ?? 'LOW',
+      sunDirection: typeof config.sunDirection === 'function' ? config.sunDirection(at) :
+        config.sunDirection ?? { x: Math.sin(angle), y: -Math.cos(angle), z: 0 } };
+    let open = sample(ctx, hero.position, outside, true);
+    if (open.ok === false) { reset(); return report(open.reason); }
+    const nextSky = g.weather3d;
+    const nextPack = g.worldDirector?.packWorldHydrator?.assetRuntime;
+    if (sky !== nextSky || pack !== nextPack) reset();
+    if (sameSurfaceFrame(current?.open, open)) open = current.open;
+    const delta = current && !raw.paused ? open.seconds - current.open.seconds : 0;
+    current = { ...ctx, open };
+    sky = nextSky;
+    pack = nextPack;
+    // Atmosphere.update delegates the seasonal blend while a frame is bound.
+    // Zero is a legacy 1/60 fallback, so paused and rewound frames skip it.
+    if (delta > 0 && sky?.applySurfaceFrame) sky.calendar?.update?.(Math.min(0.1, delta));
+    for (const target of [sky, pack]) {
+      const result = target?.applySurfaceFrame?.(open);
+      if (result?.ok === false) report(result.reason);
+    }
+  }
+
+  function begin(hero) {
+    try { prepare(hero); }
+    catch (error) { reset(); report(error?.message ?? 'surface_frame_failed'); }
+  }
+
+  function localAt(position, location) {
+    const room = roomOf(g);
+    if (!current || current.at.worldId !== g.activeWorldId || current.at.authority !== roleOf(room) ||
+        current.room !== room || current.roomId !== room?.roomId || current.epoch !== room?.worldEffectsStatus?.epoch)
+      return null;
+    let local;
+    try { local = sample(current, position, location); }
+    catch (error) { report(error?.message ?? 'surface_frame_failed'); return null; }
+    if (local.ok === false) { report(local.reason); return null; }
+    return local;
+  }
+
+  function fixtures(channels, value) {
+    // Material variants are shared by role/tier/tint. Never walk scene meshes.
+    for (const material of channels?.materials?.values() ?? []) {
+      if (!material.applySurfaceFrame) continue;
+      const result = material.applySurfaceFrame(value, { fogDensity: g.renderer3d?.scene?.fog?.density });
+      if (result?.ok === false) report(result.reason);
+    }
+  }
+
+  function finish(hero, driver) {
+    if (!current) return false;
+    fixtures(pack?.materials?.base, current.open);
+    if (interior !== driver?.materials) {
+      releaseChannels(interior, insideFrame);
+      interior = driver?.materials;
+      insideFrame = null;
+    }
+    if (!hero?.position || !driver?.materials?.applySurfaceFrame) return false;
+    const local = localAt(hero.position, { domainId: SpatialDomainId.INTERIOR_INSTANCE, floorId: hero.floorId ?? 0 });
+    if (!local) return false;
+    const inside = sameSurfaceFrame(insideFrame, local) ? insideFrame : local;
+    insideFrame = inside;
+    // KineticAndWaterDriver.update writes legacy time and glow first.
+    driver.update(inside.seconds, current.at.hour, hero.position, current.at.hour, inside.wind);
+    const applied = interior.applySurfaceFrame(inside);
+    if (!applied.ok) report(applied.reason);
+    else fixtures(interior, inside);
+    return true;
+  }
+
+  return Object.freeze({ begin, localAt, finish, reset, get active() { return Boolean(current); },
+    dispose() { closed = true; reset(); } });
+}
+
 export function installWorldBinding(g) {
   g.worldBinding?.dispose();
   const base = g.worldPorts ?? {};
@@ -156,7 +317,7 @@ export function installWorldBinding(g) {
   const windAt = base.worldSystemPorts?.windAt ?? base.windAt ?? (() => wind(g));
   const cooking = g.fishingCookingManager?.cooking;
   let disposed = false;
-  let lastRainSample, lastResult, lastError, lastWindScan, boundRoom, unsubscribe;
+  let lastRainSample, lastResult, lastError, lastWindScan, boundRoom, boundId, boundEpoch, unsubscribe;
 
   function frame(runtime = g.unifiedWorld ?? g.pendingUnifiedWorld) {
     if (disposed) return fail('disposed');
@@ -168,6 +329,9 @@ export function installWorldBinding(g) {
     });
   }
 
+  const surfaces = base.surfaceFrame?.enabled === true
+    ? bindSurfaces(g, base, frame, windAt, reason => { lastError = reason; }) : null;
+
   function ensure() {
     if (disposed) return null;
     const room = roomOf(g), authority = roleOf(room);
@@ -175,11 +339,13 @@ export function installWorldBinding(g) {
     if (authority === 'guest' || !worldId || (room && room.worldDescriptor?.worldId !== worldId)) {
       if (g.worldSystems) detach(g, true);
       unsubscribe?.();
-      boundRoom = unsubscribe = lastRainSample = null;
+      boundRoom = boundId = boundEpoch = unsubscribe = lastRainSample = null;
+      lastResult = undefined;
       return null;
     }
+    const roomId = room?.roomId, epoch = room?.worldEffectsStatus?.epoch;
     if (g.worldSystems?.worldId === worldId && g.worldSystems.authority === authority &&
-        !g.worldSystems.disposed && boundRoom === room)
+        !g.worldSystems.disposed && boundRoom === room && boundId === roomId && boundEpoch === epoch)
       return g.worldSystems;
     if (g.worldSystems) detach(g, g.worldSystems.worldId === worldId);
     const peers = new Map();
@@ -188,20 +354,25 @@ export function installWorldBinding(g) {
     // inventories, interpolate client meshes or serialize a room per query.
     if (room && !adapter.actors) adapter.actors = peers;
     const ports = createWorldSystemPorts(g, adapter);
+    const projection = room ? { ...adapter, raidScope: { worldId, roomId, ...(epoch ? { epoch } : {}) } } : adapter;
     const consequences = createConsequences(consequencePorts(g, {
       authorizeTrade: () => false, ...base.worldConsequences, worldId,
     }));
     const { definitions, consumptionRules, limits, publicTags, publicValueFields, regionOf, onCue } = config;
     const systems = createWorldSystems({
       worldId, authority, ...ports, definitions, consumptionRules, limits, publicTags, publicValueFields, regionOf, onCue,
-      ephemeralRows: (key, sub, at) => readEphemeralRows(g, key, sub, at, adapter),
+      ephemeralRows: (key, sub, at) => readEphemeralRows(g, key, sub, at, projection),
       onCommitted: fact => deliver(consequences, fact),
     });
     attach(g, systems, consequences);
     unsubscribe?.();
     boundRoom = room;
+    boundId = roomId;
+    boundEpoch = epoch;
+    lastResult = undefined;
     unsubscribe = room?.onSyncFrame?.(update => {
-      if (room !== roomOf(g) || room.role !== 'host' || !Array.isArray(update.peers)) return;
+      if (disposed || systems !== g.worldSystems || room !== roomOf(g) || room.role !== 'host' ||
+          room.roomId !== roomId || room.worldEffectsStatus?.epoch !== epoch || !Array.isArray(update.peers)) return;
       peers.clear();
       for (const p of update.peers) {
         if (!p.position || p.peerId === room.localPeerId || g.party?.some(u => u.id === p.actorId)) continue;
@@ -282,7 +453,7 @@ export function installWorldBinding(g) {
     const at = frame();
     if (at.ok === false) return null;
     const result = systems.inspect(actorKey(at.worldId, id), at);
-    return result.ok === false ? null : result;
+    return !result || result.ok === false ? null : result;
   }
 
   function travelEffect() {
@@ -322,7 +493,11 @@ export function installWorldBinding(g) {
     // to new rotors without executing another render or animation step.
     const bindings = g.worldDirector?.packWorldHydrator?.assetRuntime?.driver?.bindings;
     const second = g.worldClock?.getTotalGameSeconds?.();
-    if (bindings && (lastWindScan?.bindings !== bindings || lastWindScan.size !== bindings.size ||
+    if (surfaces?.active && lastWindScan) {
+      for (const b of lastWindScan.bindings) if (b.wind === windAt) b.setWind(null);
+      lastWindScan = null;
+    }
+    if (!surfaces?.active && bindings && (lastWindScan?.bindings !== bindings || lastWindScan.size !== bindings.size ||
         lastWindScan.second !== second)) {
       lastWindScan = { bindings, size: bindings.size, second };
       for (const b of bindings) {
@@ -361,14 +536,17 @@ export function installWorldBinding(g) {
   const merged = {
     ...base, planner, windAt, dining, onFact,
     sharePlantFood: base.sharePlantFood ?? true,
-    wildActorPos: base.wildActorPos ?? (id => g.unifiedWorld?.wild?.entities.get(id)?.unit?.position),
+    wildActorPos: base.wildActorPos ?? (id => g.unifiedWorld?.wild?.entities?.get(id)?.unit?.position ??
+      g.unifiedWorld?.wild?.population?.actorPosition?.(id)),
     atomic: { ...base.atomic, onFact: atomicFact },
-    plants: { ...base.plants, onFact: base.plants?.onFact === null ? null :
+    plants: { ...(surfaces ? { surfaceFrameAt: surfaces.localAt } : {}), ...base.plants,
+      onFact: base.plants?.onFact === null ? null :
       sink(base.plants?.onFact ?? base.atomic?.onFact ?? base.onFact) },
   };
   function dispose() {
     if (disposed) return;
     disposed = true;
+    surfaces?.dispose();
     unsubscribe?.();
     boundRoom = unsubscribe = lastRainSample = null;
     for (const b of lastWindScan?.bindings ?? []) if (b.wind === windAt) b.setWind(null);
@@ -378,7 +556,7 @@ export function installWorldBinding(g) {
     g.worldBinding = null;
   }
   g.worldPorts = merged;
-  g.worldBinding = Object.freeze({ ensure, frame, step, accept, inspectActor, travelEffect, dispose,
+  g.worldBinding = Object.freeze({ ensure, frame, surfaces, step, accept, inspectActor, travelEffect, dispose,
     get lastResult() { return lastResult; }, get lastError() { return lastError; } });
   cooking?.bindDomainServices?.({ actorId: g.party?.[0]?.id, onFact, factContext });
   return g.worldBinding;

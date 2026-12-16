@@ -6,7 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
-| **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
+| **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
 | **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
@@ -31,6 +31,60 @@
 3. **核心代码库归 Astra 维护**：非 Astra subagent 严禁改动核心引擎代码（`src/core/**`、`src/app/**`、`src/domain/**`、`src/network/**`、`src/ai/**`、`src/features/**`、`src/world/**`、`src/save/**`、`src/physics/**`、`src/contracts/**`、`src/main.js`）。
 
 ---
+
+<a id="turn-19o"></a>
+
+## Turn 19O 生产接线与拒收复核
+
+**定向门禁通过，整轮待验。** 复审范围为 `c47a103..8592607` 和 O 的五个文件。按新增名称去重，排除移动和改签名后，A–N 在 `src` 和 `scripts` 新增 21 个具名导出，均找到非测试调用。O 将 `surfaceFrame` 接到会话，同时新增 `worldWaterUniforms` 供 `main.js` 构造水面工厂。18B 标出的五个悬空导出已由 B、D、N 接入。下表区分静态追踪、本席实测和宿主既有结果。
+
+### 启用与撤回
+
+- 创建应用时显式传 `worldPorts.surfaceFrame.enabled=true`。单人和主机只在 `SessionFrame.begin` 签发 presentation 票据后、Director 更新前读取最近一次已提交的模拟毫秒和现有日历。正时间差驱动季节过渡，暂停不补步。天气和包驱动各走原入口。共享河面时间在渲染末段仍读已绑定的展示秒。访客协议无主机模拟毫秒，沿用原展示路径，不能拿停放的单人时间补算。
+- 天空和露天包用无遮蔽样本。植物批次按所在域和楼层取焦点样本，室内家具使用独立通道。采样已含遮蔽、风冷和可见热源。局部热源只读同域、同楼层且视线可达的设施。每张票据按通道更新已有材质变体，未逐株、逐网格另开循环。共享批次无法逐株区分树荫，包内若混用室内外材质仍需拆分注册表。
+- `worldPorts.plants.hybrid`、`development`、`forage` 独立选配。保留作者的 `surfaceFrameAt`。生长需固定版本、来源秒、配置和存储支持，主机须协商。觅食者须有真实授权、位置和库存，失败不补建账户。软件渲染或天空报告缺标准导数时，展示帧统一降为 LOW。材质已编译变体仍遵守原缓存规则。
+- 不传这些实验选项即可沿用旧路径。保留 18B 的 `worldSystems=false` 和独立的流送开关。勿用删档或删生长标记回退。查 `worldBinding.lastError`、`getCapabilityGaps()`、`plants.getDevelopmentStatus()`、`lastForageReport` 和批次统计。读档、换房及销毁撤回旧帧和相关订阅，不销毁借用的工厂。重新使用同一房间对象时比较房间 ID、身份和 epoch，同世界持久切片保留，旧代次查询和访客植物投影失效。
+
+### 逐席处置
+
+| 席位 | 对照 18B 拒收条件的结果 |
+|---|---|
+| A | 生产分块在 `MicroVoxelDioramaBuilder.js:5090–5101,5129,5377` 传入微植被证据并复查上传与挂载，缺证据退同步。独立调用 `StreamingPolicy.js:698` 省略全部微植被字段仍可能通过，不能据此签等价。旧 18D.4 陆块测试待改用明确关闭微植被的对照或实测空块。Worker 仍默认关。 |
+| B | `SurfaceRules.js:746` 从 `SURFACE_REACTION_RULES` 建索引，`RegionDeltaStore.js:334–337` 用 `validateRegionOperation` 整批预验。存储入口已接，联机调用方的原子性阻塞见下。 |
+| C | 数值楼层不冒充实测高度。四个烟道和网格检查、缺口收集与排序导出由 `WorldFacilities.js:46–125` 使用。缺烟道隔离，裁缝站仍缺。绕过标准入口的 `InteriorFurnishingRuntimeAdapter.js:42–43` 仍可能对数字调用 `.at(-1)`，需先验数组。 |
+| D | `WeatherPreview.js:155` 使用 `supportsWeatherPreview`，`uiPreviewViews.js:69–72` 使用 `PREVIEW_VIEWS`。批注展示保留原始键，DOM 验收改为有界等待。宿主首波 Chrome 记录为 42 项实时天气、108 项隐藏替代，最终产物待复验。 |
+| E | `ProductionService` 保留实例并核对回执，`FishingAndCookingSystem.js:16805` 查询生产回执。本席两份同款菜独立。旧堆混装待修，直接库存路径无跨档生产回执保证。 |
+| F | `PlantStand`、`PlantWorld` 使用配置编译、阶段推导及两个校验器。本席实测跨日冷启动枫树升阶，形态种子不变。无增量旧档未自动升级。 |
+| G | 三个帧函数由绑定、包和材质通道消费。实测露天布、水和室内水盆分域，暂停保持、缺导数和软件档降级。未测全库特殊材质覆盖。 |
+| H | `WorldSystemPorts.js:663–678` 只向主机查询限定范围的临时行。O 修复缺席演员空值、同对象换房和重开。本席实测主机复用、访客隔离和内存协议重建，未测物理断网。 |
+| I | `PlantBatch.js:666,805,1036,1439,1444` 使用骨架叶簇锚点、刷动容量、着色器、分档和选择函数。实测角色进入刷动列表、最多三批、卸载归零和释放。过绘及 GPU 时间仍为 unknown。 |
+| J | `AtmosphereAndWeather3D.js:1337,1397–1401,3451` 驱动天光、水和效果，O 补设施水和渲染末段时钟对照。实测雨量、雾、暂停和共用时间。云风、热量等未支持能力按运行时缺口保留。 |
+| K | `WildernessStream`、种群、营地和现场植物使用请求排序、站点解析及动词判定。O 补 `WildPopulation.actorPosition` 回退。两头真实野猪竞争同一批果实，只有一个库存入账，随后玩家采集失败，只发一条收成事实。 |
+| L | `BuildingVisual.js:519` 和 `LayoutVariant.js:351` 使用 `evaluateFixtureBindings`，`check-asset-routes.mjs:44` 读真实入池结果。目录接通，实建入口缓存和扫掠仍阻塞。 |
+| M | `PlantWorld.js:1518–1755,1894–1911,2000–2011` 接权威命令和局部展示。实测卸载再入、耗尽、读档去重和旧路径对照。访客换代无新场景时撤下旧植株。跨端配置一致性待验，普通种群动物觅食前未保证全部参与压草。 |
+| N | `inspect-world-cost.mjs:329,379` 调用 `comparePairedRenderSamples` 和 `inspectSourceModules`。CLI 已接，产物、实机配对与性能签收仍待宿主执行。 |
+
+### 退回原席和相邻写锁
+
+以下为代码路径复核，未在 O 重跑外部失败套件。超出原席授权的相邻文件需宿主单独授锁。
+
+1. **B 联机写入阻塞。** `src/network/HostAuthoritativeSession.js:355,3005–3015` 接外部存储并将缺省种类回落为 `custom.mutation`。`src/network/RegionSubscriptionManager.js:941–955,977–1005` 先改桶、序号、实体、哈希和待发队列，随后外部存储才按 `RegionSubjectKey.js:475–479` 和 `RegionDeltaStore.js:334–337` 拒绝未注册种类。共用同一预验，暂存变更，外部失败时不留桶或增量并返回拒绝。W8-B6-03 的 `rng-streams-and-region-deltas.test.js:500` 应改测合法写入或旧操作回放与新写拒绝。
+2. **E 旧菜扣槽阻塞。** `src/systems/FishingAndCookingSystem.js:18904–18914` 的无实例菜只按物品 ID 请求，`src/domain/inventory/InventoryService.js:663–667` 按槽序可先扣同款实例。只匹配无实例槽，或有歧义时拒绝，覆盖两种排列。另将 `tests/turn18-meals.test.js:793–805` 的旧合堆预期更新为满包拒绝、原料和旧堆不变。
+3. **L 实建复用阻塞。** `src/world/PackWorldHydrator.js:1087–1095,1099–1102,1124` 未传扫掠探针，写缓存用布局键，读取可能用 `BuildingVisual.js:402–416,566` 的完整键，命中时先克隆后才检查成功标志。先拒绝失败，再以同一完整键读写，提供可信包围盒探针，缺探针继续拒绝。未实测错误缓存命中。
+4. **M 联机生长先保持关停。** `src/app/PlantWorld.js:957–976,1095–1114,1952` 镜像判断只比版本，未复核本地阻断原因和协商，不能证明同版本配置相同。由 M 复核旧档和未协商场景，缺一致性证据时退旧路径。此处是静态风险，未复现跨端分歧。
+5. **资产另锁。** 宿主记录 `tests/interior-furnishing.test.js:94` 的 `c8_shop_brocade_tailor_atelier` 缺可信裁缝房间。W8-B6-01 两例在 `PartTransform.js:12` 缺 `cogwheel_main_dial`，`la22_homeb_gnome_cogwheel_horology.js:654–678` 的普通对象子件没有进入缓冲模板。补真实房间和可动子件，保留缺件拒绝。182 件 Hydrogen 预审及其余[资产债务](TURN19_SEED_PLAN.md)仍独立签收。
+
+### O 定向记录与宿主边界
+
+以下三条按顺序退出 0。集成测试 14/14 通过，含 18B 的 9 项和本席 5 项。两项严检各扫描 4 文件，均为 0 错误、0 警告。对照哈希覆盖当前旧路径和仅开视觉选项的植物、资源、荒野、世界效果及后果切片，未与旧发行版的完整存档逐字节对比。
+
+```sh
+node --test --test-concurrency=1 tests/turn19-seed-integration.test.js tests/turn18-world-integration.test.js
+node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/WorldSystemBinding.js src/app/UnifiedWorldRuntime.js tests/turn19-seed-integration.test.js
+npm run eng:copy-ip -- --strict src/main.js src/app/WorldSystemBinding.js src/app/UnifiedWorldRuntime.js tests/turn19-seed-integration.test.js
+```
+
+宿主合流后按[方案 §5](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md)串行终验和双构建，再跑 [N 的四条宿主命令](engineering/astra_turn19_fleet.json)，分别检查 `dist-pages`、`dist`、界面测试与 DOM 验收。首波两份产物报告各有 `missing=1`，须复核 HUD 懒依赖及未引用项。离线环境缺 `jsdom` 时单列未验。真实主游戏、断线重连、同设备同视角的盒体与混合叶簇、冷热首交互、CPU 分位数、GPU 时间、过绘、上传与回收均待实测。现阶段不签提速、桌面 60 FPS 或默认提档。
 
 <a id="turn-18b"></a>
 

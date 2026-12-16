@@ -186,7 +186,7 @@ import { captureServices, restoreServices, connectAtomicWorld } from './app/Sess
 import { nearbyIntent } from './app/InteriorIntents.js';
 import { createSessionFrame } from './app/frame/SessionFrame.js';
 import { queueWorldRestore, validateWorldSeed } from './app/UnifiedWorldRuntime.js';
-import { applyWeatherSurfaces, directorWorldOptions, installWorldBinding, roomWorldOptions } from './app/WorldSystemBinding.js';
+import { applyWeatherSurfaces, directorWorldOptions, installWorldBinding, roomWorldOptions, worldWaterUniforms } from './app/WorldSystemBinding.js';
 import { queueSeedRestore } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
@@ -1093,7 +1093,7 @@ class CinderCrownSteamApp {
       tier: recommendedShaderTier,
       sharedSeasonUniforms: GLOBAL_SEASON_SHADER_UNIFORMS,
       sharedLightingUniforms: GLOBAL_VOXEL_LIGHTING_UNIFORMS,
-      sharedWaterUniforms: GLOBAL_WATER_SHADER_UNIFORMS
+      sharedWaterUniforms: worldWaterUniforms(this, GLOBAL_WATER_SHADER_UNIFORMS)
     });
 
     // Track A Wave 3 (WP-03-09): Camera Spring-Arm Collision & Visual-Only Room Cutaway Controller
@@ -1171,7 +1171,10 @@ class CinderCrownSteamApp {
       }
     });
 
-    this.weather3d = new AtmosphereAndWeather3D(this.renderer3d);
+    this.weather3d = new AtmosphereAndWeather3D(this.renderer3d, {
+      waterShaderFactory: this.shaderSystem.water,
+      effectsShaderPolicy: this.shaderSystem.effects
+    });
     this.weather3d.setWeather('falling_leaves');
     this.seasonWeather3d = new SeasonsAndDynamicWeather3D(null, {
       daysPerSeason: 7,
@@ -17984,7 +17987,7 @@ class CinderCrownSteamApp {
     this._syncDynamicInputContexts?.();
     this._syncWorldClockPauseTokens?.();
     this.sessionFrame ??= createSessionFrame(this);
-    this.sessionFrame.begin(frameId,dt);
+    const framePass = this.sessionFrame.begin(frameId,dt);
     this._syncCameraOrbitToRenderer?.(dt);
     if (
       !this.inTitleFlythrough &&
@@ -18070,6 +18073,7 @@ class CinderCrownSteamApp {
     //     18 Fixed + 20 Procedural Kingdom Settlements, 24 Wonders & 84 Fauna!
     const tWorld = probe ? probe.start() : 0;
     const inLabyrinthNow = Boolean(this.labyrinthController?.isInsideLabyrinth?.());
+    if (framePass?.ran?.includes('presentation')) this.worldBinding?.surfaces?.begin(hero);
     this.worldDirector.setLivePlayerContext({
       playerPos: hero?.position || null,
       combatActive: Boolean(this.combat?.inCombat)
@@ -30446,8 +30450,11 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     if (this.sessionFrame?.finish(activeFrameId,hero,inLabyrinthNow)) {
       atomic?.plants.update(hero,inLabyrinthNow);
       atomic?.updateFacilities({seconds:this.elapsed});
-      this.interiorFurnitureController?.featureDriver?.update(this.elapsed,this.worldDirector?._hourOfDay??12,
-        hero?.position, this.worldClock?.getHourOfDayFloat?.(), this.worldPorts.windAt);
+      const driver = this.interiorFurnitureController?.featureDriver;
+      if (!this.worldBinding?.surfaces?.finish(hero, driver)) {
+        driver?.update(this.elapsed,this.worldDirector?._hourOfDay??12,
+          hero?.position, this.worldClock?.getHourOfDayFloat?.(), this.worldPorts.windAt);
+      }
     }
     this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
       .catch(error => console.error('Interior entry', error));
