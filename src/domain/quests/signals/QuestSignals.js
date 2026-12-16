@@ -3,10 +3,22 @@ const isRecord = value => value !== null && typeof value === 'object' &&
   [null, Object.prototype].includes(Object.getPrototypeOf(value));
 const isId = value => typeof value === 'string' && value.length > 0 && value.trim() === value;
 const isKey = value => isId(value) && /^[a-zA-Z0-9_][\w.:/-]*$/.test(value) &&
-  !Object.hasOwn(Object.prototype, value);
+  value !== '__proto__' && value !== 'prototype' && !Object.hasOwn(Object.prototype, value);
 
 // Only own data properties can supply facts. Never invoke a getter from a rule or a receipt.
 const field = (row, key) => Object.getOwnPropertyDescriptor(row, key)?.value;
+
+function readKeyList(value) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype ||
+      Reflect.ownKeys(value).length !== value.length + 1) return null;
+  const out = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(value, i);
+    if (!desc || !desc.enumerable || !Object.hasOwn(desc, 'value') || !isKey(desc.value)) return null;
+    out.push(desc.value);
+  }
+  return out;
+}
 
 function condition(key, expected) {
   switch (key) {
@@ -27,8 +39,29 @@ function condition(key, expected) {
       return host => field(host, key) === expected;
     case 'fishId':
     case 'speciesId':
+    case 'itemId':
+    case 'cardId':
+    case 'siteId':
+    case 'via':
+    case 'verb':
+    case 'portId':
+    case 'species':
+    case 'temperature':
       if (!isKey(expected)) break;
       return (_, payload) => field(payload, key) === expected;
+    case 'credited':
+      if (typeof expected !== 'boolean') break;
+      return (_, payload) => field(payload, key) === expected;
+    case 'from':
+    case 'conditions': {
+      const required = isKey(expected) ? [expected] : readKeyList(expected);
+      if (!required || required.length === 0) break;
+      const snapshot = [...required];
+      return (_, payload) => {
+        const actual = readKeyList(field(payload, key));
+        return actual !== null && snapshot.every(item => actual.includes(item));
+      };
+    }
   }
   throw TypeError('Invalid quest signal condition ' + String(key));
 }
@@ -92,4 +125,34 @@ export function compileQuestSignals(rules, allowedHooks) {
     return [...signals.values()];
   }
   return Object.freeze({match});
+}
+
+/**
+ * Converts a canonical worldFact into a QuestSignals event input using cumulative
+ * gameHour = gameSec / 3600. Returns null for unowned (actorId === null) natural
+ * events, or frozen {ok:false, reason} for malformed records without calling getters.
+ */
+export function eventFromWorldFact(fact) {
+  if (!isRecord(fact)) return Object.freeze({ok:false, reason:'invalid_event'});
+  const eventDesc = Object.getOwnPropertyDescriptor(fact, 'eventId');
+  const typeDesc = Object.getOwnPropertyDescriptor(fact, 'type');
+  const actorDesc = Object.getOwnPropertyDescriptor(fact, 'actorId');
+  const secDesc = Object.getOwnPropertyDescriptor(fact, 'gameSec');
+  const payloadDesc = Object.getOwnPropertyDescriptor(fact, 'payload');
+  if (!eventDesc || !typeDesc || !actorDesc || !secDesc || !payloadDesc ||
+      !Object.hasOwn(eventDesc, 'value') || !Object.hasOwn(typeDesc, 'value') ||
+      !Object.hasOwn(actorDesc, 'value') || !Object.hasOwn(secDesc, 'value') ||
+      !Object.hasOwn(payloadDesc, 'value')) {
+    return Object.freeze({ok:false, reason:'invalid_event'});
+  }
+  const eventId = eventDesc.value, type = typeDesc.value;
+  const actorId = actorDesc.value, gameSec = secDesc.value, payload = payloadDesc.value;
+  if (!isId(eventId) || !isKey(type) || typeof gameSec !== 'number' ||
+      !Number.isFinite(gameSec) || gameSec < 0 || !isRecord(payload)) {
+    return Object.freeze({ok:false, reason:'invalid_event'});
+  }
+  if (actorId === null) return null;
+  if (!isId(actorId)) return Object.freeze({ok:false, reason:'invalid_event'});
+  const gameHour = gameSec === 0 ? 0 : gameSec / 3600;
+  return Object.freeze({eventId, type, actorId, gameHour, payload});
 }

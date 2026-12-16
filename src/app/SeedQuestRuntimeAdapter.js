@@ -1,6 +1,7 @@
-import { compileQuestSignals } from '../domain/quests/signals/QuestSignals.js';
+import { compileQuestSignals, eventFromWorldFact } from '../domain/quests/signals/QuestSignals.js';
 import { SignalWindow } from '../domain/quests/signals/SignalWindow.js';
 import { hooks } from '../domain/quests/seed/SeedQuestSchema.js';
+import { worldFact } from '../domain/world/WorldContext.js';
 import { connectQuestJournal } from './SeedQuestJournalAdapter.js';
 import { seedQuests } from '../content/quest_packs/index.js';
 import { QuestWorldBinder } from '../domain/quests/seed/QuestWorldBinder.js';
@@ -9,12 +10,50 @@ import { findSceneAnchor, portLandmark, spawnQuestEntity, startQuestCombat } fro
 import { gameHour, readQuestContext, weatherAt } from './SeedQuestTelemetry.js';
 import { createSceneReader, sceneReadings, storylines } from './StorylineReading.js';
 
-const signals=compileQuestSignals([
+const defaultSignalRules=[
   {id:'storm',eventType:'catch',hook:'fished_during_storm',where:{weather:'storm'},withinHours:24},
   {id:'auction',eventType:'interact',hook:'read_auction_marks',withinHours:24,
     where:{locationId:'auction_hall',interaction:'inspect',explicit:true,withinMeters:8}},
   {id:'care',eventType:'tended_stag',hook:'tended_stag',where:{},withinHours:24},
-],hooks);
+];
+const defaultSignals=compileQuestSignals(defaultSignalRules,hooks);
+const isPlainRecord=value=>value!==null && typeof value==='object' && !Array.isArray(value) &&
+  [Object.prototype,null].includes(Object.getPrototypeOf(value));
+function subjectWorldId(raw) {
+  if (typeof raw!=='string') return null;
+  try {
+    const parts=JSON.parse(raw);
+    return Array.isArray(parts) && parts.length===3 && typeof parts[0]==='string' ? parts[0] : null;
+  } catch { return null; }
+}
+function copyOwnHost(host) {
+  if (host===undefined) return {};
+  if (!isPlainRecord(host)) return null;
+  const out={};
+  for (const key of Reflect.ownKeys(host)) {
+    if (typeof key!=='string' || key==='__proto__' || key==='constructor' || key==='prototype') return null;
+    const desc=Object.getOwnPropertyDescriptor(host,key);
+    if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) continue;
+    out[key]=desc.value;
+  }
+  return out;
+}
+function buildSignalMatcher(options,content) {
+  const rawRules=options.signalRules??content?.signalRules;
+  const rawHooks=options.signalHooks??content?.signalHooks;
+  const extraRules=Array.isArray(rawRules)?rawRules:null;
+  const extraHooks=Array.isArray(rawHooks)||rawHooks instanceof Set?[...rawHooks]:null;
+  const allowedHookSet=new Set(extraHooks?[...hooks,...extraHooks]:hooks);
+  const rules=extraRules?[...defaultSignalRules,...extraRules]:defaultSignalRules;
+  const matcher=extraRules||extraHooks?compileQuestSignals(rules,allowedHookSet):defaultSignals;
+  const allowedWindows=new Map();
+  for (const h of hooks) allowedWindows.set(h,new Set([24]));
+  for (const rule of rules) {
+    if (!allowedWindows.has(rule.hook)) allowedWindows.set(rule.hook,new Set());
+    allowedWindows.get(rule.hook).add(rule.withinHours);
+  }
+  return {matcher,allowedHookSet,allowedWindows};
+}
 const nearby=(a,b,r)=>b && Math.hypot(a.x-b.x,a.z-b.z)<r;
 
 /** One director per session. Lazy startup leaves the opening and character selection untouched. */
@@ -28,6 +67,7 @@ export function createSeedRuntime(game,passportId,options={}) {
   const passport=game._getActivePassportRecord?.();
   const owner=passport?.passportId===passportId?passport:rewards.getPassport(passportId)||{passportId};
   rewards.registerPassport(owner);
+  const {matcher,allowedHookSet,allowedWindows}=buildSignalMatcher(options,content);
   const window=new SignalWindow({maxEntries:256});
   // Preserve the timestamp projection for legacy readers, never use it as a second trigger.
   const events=()=>Object.fromEntries(window.serialize().entries.map(row=>[row.hook,row.gameHour]));
@@ -86,11 +126,60 @@ export function createSeedRuntime(game,passportId,options={}) {
   const context=hero=>({...readQuestContext(game,hero,passportId,{}),
     recentBehaviors:window.recent(passportId,gameHour(game))});
   let regionId,currentSession,closed=false;
+  function recordWorldFact(fact,host) {
+    if (closed) return Object.freeze({ok:false,reason:'disposed'});
+    if (online()) return Object.freeze({ok:false,reason:'online_paused'});
+    const clean=worldFact(fact);
+    if (clean.ok===false) return clean;
+    if (clean.actorId===null) return Object.freeze({ok:false,reason:'missing_actor'});
+    if (clean.actorId!==passportId) return Object.freeze({ok:false,reason:'actor_mismatch'});
+    const factWorld=subjectWorldId(clean.sourceKey)??subjectWorldId(clean.targetKey);
+    if (factWorld && budget?.worldId && factWorld!==budget.worldId) {
+      return Object.freeze({ok:false,reason:'cross_world_identity'});
+    }
+    const cleanHost=copyOwnHost(host);
+    if (!cleanHost) return Object.freeze({ok:false,reason:'invalid_context'});
+    if (Object.hasOwn(cleanHost,'actorId') && cleanHost.actorId!==undefined && cleanHost.actorId!==passportId) {
+      return Object.freeze({ok:false,reason:'actor_mismatch'});
+    }
+    if (!Object.hasOwn(cleanHost,'weather') && typeof game._getActiveV18WeatherId==='function') {
+      cleanHost.weather=weatherAt(game);
+    }
+    if (!Object.hasOwn(cleanHost,'regionId') && regionId!==undefined) {
+      cleanHost.regionId=regionId;
+    }
+    cleanHost.actorId=passportId;
+    const event=eventFromWorldFact(clean);
+    if (!event || event.ok===false) return Object.freeze(event??{ok:false,reason:'missing_actor'});
+    const rows=matcher.match(event,cleanHost);
+    if (!Array.isArray(rows)) return Object.freeze(rows);
+    const recordedHooks=[];
+    for (const row of rows) {
+      const res=window.record(row);
+      if (!res.ok) return Object.freeze(res);
+      if (res.recorded) recordedHooks.push(row.hook);
+    }
+    return Object.freeze({
+      ok:true,
+      matched:rows.length>0,
+      recorded:recordedHooks.length>0,
+      duplicate:rows.length>0 && recordedHooks.length===0,
+      hooks:Object.freeze(recordedHooks),
+      matchedHooks:Object.freeze(rows.map(r=>r.hook)),
+      signals:Object.freeze(rows.map(r=>Object.freeze({...r}))),
+    });
+  }
   function recordFact(type,host,eventId) {
-    if (closed || game.multiplayerRuntime?.session?.roomId) return false;
+    if (closed || online()) return false;
+    if (type!==null && typeof type==='object') return recordWorldFact(type,host).recorded===true;
+    const cleanHost=copyOwnHost(host);
+    if (!cleanHost) return false;
+    if (Object.hasOwn(cleanHost,'actorId') && cleanHost.actorId!==undefined && cleanHost.actorId!==passportId) {
+      return false;
+    }
     const hour=gameHour(game);
-    const rows=signals.match({type,eventId:eventId??type+'/'+hour,actorId:passportId,gameHour:hour,payload:{}},
-      {...host,actorId:passportId});
+    const rows=matcher.match({type,eventId:eventId??type+'/'+hour,actorId:passportId,gameHour:hour,payload:{}},
+      {...cleanHost,actorId:passportId});
     return Array.isArray(rows) && rows.some(row=>window.record(row).recorded);
   }
   function record(type,eventId) {
@@ -145,7 +234,8 @@ export function createSeedRuntime(game,passportId,options={}) {
     return true;
   }
   return {
-    binder,record,interact,...journal.api,
+    binder,passportId,get worldId(){return budget.worldId;},record,recordFact,recordWorldFact,
+    recentSignals:(hour=gameHour(game))=>window.recent(passportId,hour),interact,...journal.api,
     canInteract(hero) {
       if (closed || online() || closing || binder.inEncounter() || !hero?.position) return false;
       const person=binder.entities[0]?.position;
@@ -193,7 +283,7 @@ export function createSeedRuntime(game,passportId,options={}) {
       const data=save.signals??{version:1,entries:Object.entries(save.events??{}).filter(([key])=>hooks.includes(key))
         .map(([hook,gameHour])=>({hook,gameHour,actorId:passportId,eventId:'legacy/'+hook,withinHours:24}))};
       if (!Array.isArray(data.entries) || data.entries.some(r=>r?.actorId!==passportId ||
-          !hooks.includes(r.hook) || r.withinHours!==24) || !window.restore(data).ok)
+          !allowedHookSet.has(r.hook) || !allowedWindows.get(r.hook)?.has(r.withinHours)) || !window.restore(data).ok)
         throw Error('Invalid quest signal history');
       const ctx=context(hero);
       const resume=director.prepareRestore(save.director,ctx,restoreOptions,save.rewards);

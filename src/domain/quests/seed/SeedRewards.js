@@ -1,3 +1,4 @@
+import { computeRewardClaimKey, createEncounterId, isValidIdentityId } from '../../../core/IdentityIds.js';
 import { createDefaultRewardCatalog, RewardCatalog } from '../../../core/RewardCatalog.js';
 
 // Flavor is independent of mechanical descriptions, rarity fallback and grant IDs.
@@ -48,3 +49,28 @@ export const seedRewardCatalog=new RewardCatalog([
     familyId:'fam_ttl_'+key,gameplayEffectId:'eff_ttl_'+key,titleSpec:{socialTags:[key]},
   })),
 ]);
+
+const isId=value=>typeof value==='string' && value.length>0 && value.trim()===value;
+
+/** Read-only lookup of a canonical reward definition on the seed (or injected) catalog. */
+export function resolveSeedReward(rewardId,catalog=seedRewardCatalog) {
+  if (!isId(rewardId) || typeof catalog?.get!=='function') return null;
+  return catalog.get(rewardId) ?? null;
+}
+
+/**
+ * Derives the deterministic RewardGrantService-compatible claimKey for a reward slot,
+ * matching ensureCanonicalEncounterId + computeRewardClaimKey semantics.
+ */
+export function seedRewardClaimKey({worldId,opportunityId,stageId='final',rewardSlotId,rewardId,scope='passport',beneficiaryId}) {
+  const canonicalOpp=isValidIdentityId(opportunityId,'encounter')
+    ? opportunityId
+    : createEncounterId({deterministicSeed:'quest_or_encounter:'+(isId(opportunityId)?opportunityId:'frontier_encounter')});
+  const normScope=scope==='world' || scope==='world_unique'
+    ? 'world'
+    : scope==='shared_world' ? 'shared_world' : 'passport';
+  const slot=isId(rewardSlotId)?rewardSlotId:rewardId;
+  return computeRewardClaimKey({
+    worldId,opportunityId:canonicalOpp,stageId,rewardSlotId:slot,scope:normScope,beneficiaryId,
+  });
+}
