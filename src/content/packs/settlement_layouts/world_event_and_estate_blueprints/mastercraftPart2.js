@@ -27,6 +27,9 @@ import {
 import * as la01RedredgedCanalWatermill from './la01_redredged_canal_watermill.js';
 import * as la01LanternGalaTavern from './la01_lantern_gala_tavern.js';
 import * as la01PennantGuildExchange from './la01_pennant_guild_exchange.js';
+import * as la08RenewedWatchtower from './la08_renewed_watchtower.js';
+import * as la08RebracedGranary from './la08_rebraced_granary.js';
+import * as la08ReopenedSmithy from './la08_reopened_smithy.js';
 
 const VS = 1 / 16; // 0.0625m exact architectural voxel grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y = 0
@@ -3265,15 +3268,27 @@ function getW01Part2CachedMeta(id, cfg) {
  * Part 2 Descriptor Upgrade Registry (14 / 14 Entries -> Pack Total 28 / 28)
  * ========================================================================== */
 
+function la08Part2Spec(mod, span) {
+  return {
+    isLa08: true,
+    minY: 0,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (_id, ctx = {}) => mod.build(ctx),
+  };
+}
+
 export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_twin_wagon_caravan_camp: { span: [146, 131, 138], isHouse: false, isW11: true, doorW: 2.375, doorH: 2.8125, build: buildTwinWagonCaravanCampW12 },
   c9_blp_steppe_felt_trade_camp: { span: [164, 141, 148], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildSteppeFeltTradeCampW12 },
   c9_blp_deepwell_outpost_stockade: { span: [163, 202, 144], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildDeepwellOutpostStockadeW11 },
   c9_blp_riverbank_amphibious_depot: { span: [175, 171, 118], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildRiverbankAmphibiousDepotW12 },
-  c9_blp_renewed_stone_watchtower: { span: [124, 241, 118], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildRenewedStoneWatchtowerW12 },
-  c9_blp_rebraced_timber_granary: { span: [180, 178, 133], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRebracedTimberGranaryW12 },
+  c9_blp_renewed_stone_watchtower: la08Part2Spec(la08RenewedWatchtower, [142, 228, 136]),
+  c9_blp_rebraced_timber_granary: la08Part2Spec(la08RebracedGranary, [183, 163, 148]),
   c9_blp_peace_arbor_memorial_arch: { span: [176, 164, 120], isHouse: false, isW11: true, doorW: 2.5, doorH: 3.25, build: buildPeaceArborMemorialArchW11 },
-  c9_blp_reopened_hearth_smithy: { span: [211, 187, 127], isHouse: true, isW11: true, doorW: 31 * VS, doorH: 45 * VS, build: buildReopenedHearthSmithyW12 },
+  c9_blp_reopened_hearth_smithy: la08Part2Spec(la08ReopenedSmithy, [204, 146, 160]),
   c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
   c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
   c9_blp_garland_ribbon_belltower: { span: [120, 256, 114], isHouse: false, isW11: true, doorW: 1.875, doorH: 2.8125, build: buildGarlandRibbonBelltowerW11 },
@@ -3285,6 +3300,42 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
 export function upgradePart2BlueprintEntry(entry) {
   const cfg = PART2_BLUEPRINT_SPECS[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.isLa08) {
+    const upgraded = upgrade(entry, cfg.build, VS, cfg.span, {
+      allowSubmergedBelowZero: true,
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+    });
+    const base = entry.buildingMeta;
+    const halfD = upgraded.bounds.max.z;
+    const doorW = cfg.spec.doorClearWidthM ?? base.doorClearWidthM;
+    const doorH = cfg.spec.doorClearHeightM ?? base.doorClearHeightM;
+    const portals = Object.freeze(
+      base.portals.map((p, idx) =>
+        Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: idx === 0 ? halfD : -halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        })
+      )
+    );
+    const buildingMeta = Object.freeze({
+      ...base,
+      stories: cfg.spec.stories ?? base.stories,
+      voxelSizeMeters: VS,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      foundationSkirtMeters: 0,
+      colliders: upgraded.colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+    return Object.freeze({ ...upgraded, buildingMeta });
+  }
 
   const { span, isHouse, isW01, isW11, isW12, doorW, doorH, build } = cfg;
   const minY = cfg.minY ?? (isW12 ? ORIGIN_Y_P2_W12 : isW11 ? ORIGIN_Y_P2_W11 : isW01 ? ORIGIN_Y_P2_W01 : -0.25);

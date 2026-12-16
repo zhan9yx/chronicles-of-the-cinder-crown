@@ -1,0 +1,774 @@
+{
+  "wave": "LA12",
+  "baselineCommit": "be8a991",
+  "checked": 10,
+  "passed": 10,
+  "failed": 0,
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "entries": [
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_roadside_wayfarer_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/la12_roadside_wayfarer_pavilion.js",
+      "bytes": 23870,
+      "sha256": "7b9375100d43dbd9a63f283e82df847ac234205c8e0e1871e42e30870f987bbe",
+      "lod0": {
+        "vertices": 149660,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 51196,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -1,
+          "z": -3.2813
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 8.375,
+          "z": 3.2813
+        }
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6
+      },
+      "areaM2": 71.258,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 20.453,
+          "relief": 0.853,
+          "contrast": 0.054,
+          "blankM": 0.438,
+          "corner": [
+            145,
+            28
+          ]
+        },
+        "rear": {
+          "areaM2": 20.453,
+          "relief": 0.849,
+          "contrast": 0.036,
+          "blankM": 0.438,
+          "corner": [
+            145,
+            28
+          ]
+        },
+        "left": {
+          "areaM2": 15.176,
+          "relief": 0.857,
+          "contrast": 0.072,
+          "blankM": 0.688,
+          "corner": [
+            60,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 15.176,
+          "relief": 0.811,
+          "contrast": 0.066,
+          "blankM": 0.438,
+          "corner": [
+            71,
+            28
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_stepped_plaza_fountain_obelisk",
+      "modulePath": "src/content/packs/settlement_layouts/la12_stepped_plaza_fountain_obelisk.js",
+      "bytes": 37636,
+      "sha256": "f8194d6c025cf413ce2c938bae9b5d3b2099d2c4366e2c9127f1b938d7796b82",
+      "lod0": {
+        "vertices": 133132,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 50044,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -4.5313
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 10.0625,
+          "z": 4.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "areaM2": 73.22,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 18.305,
+          "relief": 0.799,
+          "contrast": 0.11,
+          "blankM": 0.375,
+          "corner": [
+            81,
+            77
+          ]
+        },
+        "rear": {
+          "areaM2": 18.305,
+          "relief": 0.799,
+          "contrast": 0.114,
+          "blankM": 0.375,
+          "corner": [
+            81,
+            77
+          ]
+        },
+        "left": {
+          "areaM2": 18.305,
+          "relief": 0.799,
+          "contrast": 0.114,
+          "blankM": 0.375,
+          "corner": [
+            81,
+            77
+          ]
+        },
+        "right": {
+          "areaM2": 18.305,
+          "relief": 0.799,
+          "contrast": 0.113,
+          "blankM": 0.375,
+          "corner": [
+            81,
+            77
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_three_arch_stone_bridge",
+      "modulePath": "src/content/packs/settlement_layouts/la12_three_arch_stone_bridge.js",
+      "bytes": 24008,
+      "sha256": "b4ed1161519a617d448df459a270d6446f0b18047a6c2770364889d396c1616c",
+      "lod0": {
+        "vertices": 103132,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 41128,
+        "draws": 2
+      },
+      "bounds": {
+        "min": {
+          "x": -7.6563,
+          "y": -1.5,
+          "z": -3.4063
+        },
+        "max": {
+          "x": 7.6563,
+          "y": 6.3125,
+          "z": 3.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 4
+      },
+      "areaM2": 97.806,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 33.055,
+          "relief": 0.773,
+          "contrast": 0.098,
+          "blankM": 0.688,
+          "corner": [
+            22,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 33.055,
+          "relief": 0.773,
+          "contrast": 0.098,
+          "blankM": 0.688,
+          "corner": [
+            22,
+            31
+          ]
+        },
+        "left": {
+          "areaM2": 15.848,
+          "relief": 0.907,
+          "contrast": 0.025,
+          "blankM": 0.25,
+          "corner": [
+            32,
+            24
+          ]
+        },
+        "right": {
+          "areaM2": 15.848,
+          "relief": 0.907,
+          "contrast": 0.025,
+          "blankM": 0.25,
+          "corner": [
+            32,
+            24
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_twin_tower_barbican_gatehouse",
+      "modulePath": "src/content/packs/settlement_layouts/la12_twin_tower_barbican_gatehouse.js",
+      "bytes": 32794,
+      "sha256": "8c2754e2c32410d02408da75ae497b8f8b0d305cdd6d6df9deef084d98799834",
+      "lod0": {
+        "vertices": 208456,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 108488,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -7.3438,
+          "y": -1,
+          "z": -3.2813
+        },
+        "max": {
+          "x": 7.3438,
+          "y": 13.0625,
+          "z": 3.2813
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "areaM2": 247.914,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 85.543,
+          "relief": 0.629,
+          "contrast": 0.079,
+          "blankM": 1.375,
+          "corner": [
+            36,
+            16
+          ]
+        },
+        "rear": {
+          "areaM2": 85.543,
+          "relief": 0.629,
+          "contrast": 0.079,
+          "blankM": 1.375,
+          "corner": [
+            36,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 38.414,
+          "relief": 0.723,
+          "contrast": 0.045,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            21
+          ]
+        },
+        "right": {
+          "areaM2": 38.414,
+          "relief": 0.723,
+          "contrast": 0.045,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            21
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_fruitwood_cured_smokehouse",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/la12_fruitwood_cured_smokehouse.js",
+      "bytes": 28694,
+      "sha256": "7d9aa3ee07f26b22a8f9c90a2bc653dc84a613a25ffcf098b340c3c7f1924cad",
+      "lod0": {
+        "vertices": 96080,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 44272,
+        "draws": 2
+      },
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -1,
+          "z": -4.0313
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 11.6875,
+          "z": 4.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 13,
+        "clothParts": 6
+      },
+      "areaM2": 156,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 42.375,
+          "relief": 0.584,
+          "contrast": 0.229,
+          "blankM": 1.313,
+          "corner": [
+            45,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 42.375,
+          "relief": 0.613,
+          "contrast": 0.221,
+          "blankM": 1.75,
+          "corner": [
+            68,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 35.625,
+          "relief": 0.667,
+          "contrast": 0.183,
+          "blankM": 0.5,
+          "corner": [
+            34,
+            100
+          ]
+        },
+        "right": {
+          "areaM2": 35.625,
+          "relief": 0.73,
+          "contrast": 0.108,
+          "blankM": 0.5,
+          "corner": [
+            34,
+            100
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_mch_twin_granite_stone_mill",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/la12_twin_granite_stone_mill.js",
+      "bytes": 36780,
+      "sha256": "c3fbbdf0a12c3b67d8ce51ba45d6f8c8d4a2e789b88b7551da878fafb7eeae94",
+      "lod0": {
+        "vertices": 127452,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 66740,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -1,
+          "z": -5.0313
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 9.1875,
+          "z": 5.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 5
+      },
+      "areaM2": 190.736,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 50.805,
+          "relief": 0.707,
+          "contrast": 0.119,
+          "blankM": 1.063,
+          "corner": [
+            110,
+            75
+          ]
+        },
+        "rear": {
+          "areaM2": 50.805,
+          "relief": 0.631,
+          "contrast": 0.075,
+          "blankM": 0.563,
+          "corner": [
+            67,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 44.563,
+          "relief": 0.639,
+          "contrast": 0.087,
+          "blankM": 0.875,
+          "corner": [
+            40,
+            22
+          ]
+        },
+        "right": {
+          "areaM2": 44.563,
+          "relief": 0.63,
+          "contrast": 0.11,
+          "blankM": 0.563,
+          "corner": [
+            41,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_adventurer_mess_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_adventurer_mess_hall.js",
+      "bytes": 36887,
+      "sha256": "03b10a89ae5958fa8d703518c198be073d90d6c5e17227a1f58d2424f011f6ef",
+      "lod0": {
+        "vertices": 134940,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 66032,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -6.0313,
+          "y": -0.875,
+          "z": -4.8125
+        },
+        "max": {
+          "x": 6.0313,
+          "y": 10.875,
+          "z": 4.8125
+        }
+      },
+      "channels": {
+        "glassPanes": 29,
+        "clothParts": 6
+      },
+      "areaM2": 190.132,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 51.824,
+          "relief": 0.541,
+          "contrast": 0.134,
+          "blankM": 1.188,
+          "corner": [
+            99,
+            18
+          ]
+        },
+        "rear": {
+          "areaM2": 51.824,
+          "relief": 0.525,
+          "contrast": 0.157,
+          "blankM": 1.063,
+          "corner": [
+            100,
+            66
+          ]
+        },
+        "left": {
+          "areaM2": 43.242,
+          "relief": 0.497,
+          "contrast": 0.174,
+          "blankM": 0.875,
+          "corner": [
+            28,
+            66
+          ]
+        },
+        "right": {
+          "areaM2": 43.242,
+          "relief": 0.476,
+          "contrast": 0.146,
+          "blankM": 1.188,
+          "corner": [
+            77,
+            84
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_beast_tamer_paddock",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_beast_tamer_paddock.js",
+      "bytes": 32810,
+      "sha256": "421fd40d2a70565f4f9ba962ea4f4f4f32f0e6763e37ad8e18428fad518975aa",
+      "lod0": {
+        "vertices": 91368,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 57088,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -6.0313,
+          "y": -1,
+          "z": -5.6563
+        },
+        "max": {
+          "x": 6.0313,
+          "y": 9.125,
+          "z": 5.6563
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "areaM2": 225.664,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 69,
+          "relief": 0.608,
+          "contrast": 0.087,
+          "blankM": 1.438,
+          "corner": [
+            97,
+            19
+          ]
+        },
+        "rear": {
+          "areaM2": 69,
+          "relief": 0.502,
+          "contrast": 0.076,
+          "blankM": 1.5,
+          "corner": [
+            35,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 43.832,
+          "relief": 0.51,
+          "contrast": 0.115,
+          "blankM": 1.5,
+          "corner": [
+            38,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 43.832,
+          "relief": 0.508,
+          "contrast": 0.09,
+          "blankM": 1.5,
+          "corner": [
+            38,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_belltower_sentry_post",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_belltower_sentry_post.js",
+      "bytes": 35168,
+      "sha256": "949e60d8b771b6a5d88a90459ba4d3a506697c5aad1ad3171897144cbdb1af03",
+      "lod0": {
+        "vertices": 162920,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 85508,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -3.4688,
+          "y": -1,
+          "z": -3.5313
+        },
+        "max": {
+          "x": 3.4688,
+          "y": 13.5625,
+          "z": 3.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "areaM2": 172.68,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.102,
+          "relief": 0.658,
+          "contrast": 0.083,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            30
+          ]
+        },
+        "rear": {
+          "areaM2": 43.102,
+          "relief": 0.598,
+          "contrast": 0.115,
+          "blankM": 0.688,
+          "corner": [
+            32,
+            70
+          ]
+        },
+        "left": {
+          "areaM2": 43.238,
+          "relief": 0.617,
+          "contrast": 0.107,
+          "blankM": 0.75,
+          "corner": [
+            39,
+            30
+          ]
+        },
+        "right": {
+          "areaM2": 43.238,
+          "relief": 0.553,
+          "contrast": 0.109,
+          "blankM": 1.313,
+          "corner": [
+            64,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_caravan_customs_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la12_caravan_customs_hall.js",
+      "bytes": 36102,
+      "sha256": "63f3e61d0572d6328a586493e1a23f7d3ceac8e077501968c9eb12d78bb8275d",
+      "lod0": {
+        "vertices": 107008,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 57556,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -6.2813,
+          "y": -1,
+          "z": -5.125
+        },
+        "max": {
+          "x": 6.2813,
+          "y": 10.0625,
+          "z": 5.125
+        }
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 5
+      },
+      "areaM2": 194.5,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 48.605,
+          "relief": 0.663,
+          "contrast": 0.083,
+          "blankM": 0.875,
+          "corner": [
+            69,
+            96
+          ]
+        },
+        "rear": {
+          "areaM2": 48.605,
+          "relief": 0.637,
+          "contrast": 0.088,
+          "blankM": 0.5,
+          "corner": [
+            69,
+            74
+          ]
+        },
+        "left": {
+          "areaM2": 48.645,
+          "relief": 0.551,
+          "contrast": 0.095,
+          "blankM": 1.063,
+          "corner": [
+            80,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 48.645,
+          "relief": 0.595,
+          "contrast": 0.049,
+          "blankM": 1.188,
+          "corner": [
+            35,
+            30
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA02-civic10",
+  "packId": "pack_c1_buildings_civic_landmarks",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in mastercraftPart1.js to its corresponding ./la02_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c1_civic_adventurer_guild_grand_headquarters",
+      "shortName": "adventurer_guild_headquarters",
+      "label": "冒险者公会铭牌总堂",
+      "batch": "A",
+      "module": "./la02_adventurer_guild_headquarters.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 28
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "shortName": "morningstar_auction_hall",
+      "label": "晨星阶梯穹顶拍卖行",
+      "batch": "A",
+      "module": "./la02_morningstar_auction_hall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 64
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_brocade_silk_couture_atelier",
+      "shortName": "brocade_silk_couture_atelier",
+      "label": "锦缎丝绸华服庄",
+      "batch": "A",
+      "module": "./la02_brocade_silk_couture_atelier.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 3,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 44
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_three_story_banquet_grand_tavern",
+      "shortName": "three_story_banquet_tavern",
+      "label": "三层宴会大酒楼",
+      "batch": "A",
+      "module": "./la02_three_story_banquet_tavern.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "shortName": "greyharbor_drydock_shipyard",
+      "label": "灰港龙门干船坞",
+      "batch": "A",
+      "module": "./la02_greyharbor_drydock_shipyard.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "kineticParts": 1,
+        "clothParts": 2,
+        "glassPanes": 37
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_civic_astral_orrery_alchemical_spire",
+      "shortName": "astral_orrery_alchemical_spire",
+      "label": "星象浑天炼金高塔",
+      "batch": "B",
+      "module": "./la02_astral_orrery_alchemical_spire.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 4,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "glassPanes": 47
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "shortName": "dawn_crown_twin_belfry_sanctuary",
+      "label": "晨冠双塔圣殿",
+      "batch": "B",
+      "module": "./la02_dawn_crown_twin_belfry_sanctuary.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 2,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 25
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_copperanvil_blast_mint_armory",
+      "shortName": "copperanvil_blast_mint_armory",
+      "label": "铜砧鼓风铸币兵工厂",
+      "batch": "B",
+      "module": "./la02_copperanvil_blast_mint_armory.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 2,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "shortName": "emeraldbough_conservatory_herbarium",
+      "label": "翠枝温室植物标本馆",
+      "batch": "B",
+      "module": "./la02_emeraldbough_conservatory_herbarium.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 35
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_civic_master_luthier_music_conservatory",
+      "shortName": "master_luthier_music_conservatory",
+      "label": "制琴大师音乐学院",
+      "batch": "B",
+      "module": "./la02_master_luthier_music_conservatory.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 29
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

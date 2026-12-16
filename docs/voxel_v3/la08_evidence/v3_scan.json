@@ -1,0 +1,282 @@
+[
+  {
+    "id": "c9_blp_whitebirch_spring_villa",
+    "module": "la08_whitebirch_villa.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      192,
+      147,
+      147
+    ],
+    "exposedColors": 116,
+    "groundedMinY": 0,
+    "vertices": 248164,
+    "lod1Vertices": 124936,
+    "drawCalls": 3,
+    "submittedVertices": 249241,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 19
+    },
+    "areaM2": 173.866,
+    "minFaceRelief": 0.609,
+    "maxFaceBlankM": 0.75,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_highland_hearth_manor",
+    "module": "la08_highland_manor.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      204,
+      155,
+      153
+    ],
+    "exposedColors": 58,
+    "groundedMinY": 0,
+    "vertices": 228640,
+    "lod1Vertices": 111504,
+    "drawCalls": 3,
+    "submittedVertices": 229276,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 16
+    },
+    "areaM2": 227.5,
+    "minFaceRelief": 0.656,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_baycliff_belvedere_villa",
+    "module": "la08_baycliff_villa.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      220,
+      147,
+      148
+    ],
+    "exposedColors": 82,
+    "groundedMinY": 0,
+    "vertices": 368168,
+    "lod1Vertices": 144856,
+    "drawCalls": 3,
+    "submittedVertices": 369674,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 19
+    },
+    "areaM2": 217.164,
+    "minFaceRelief": 0.676,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_huntgear_tannery_branch",
+    "module": "la08_huntgear_tannery.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      202,
+      152,
+      143
+    ],
+    "exposedColors": 85,
+    "groundedMinY": 0,
+    "vertices": 216556,
+    "lod1Vertices": 95484,
+    "drawCalls": 3,
+    "submittedVertices": 218304,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 12,
+      "glassPanes": 8
+    },
+    "areaM2": 190.336,
+    "minFaceRelief": 0.638,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_corner_horology_branch",
+    "module": "la08_corner_horology.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      203,
+      202,
+      146
+    ],
+    "exposedColors": 50,
+    "groundedMinY": 0,
+    "vertices": 306504,
+    "lod1Vertices": 135544,
+    "drawCalls": 3,
+    "submittedVertices": 307160,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "areaM2": 267.126,
+    "minFaceRelief": 0.638,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_silk_dyehouse_branch",
+    "module": "la08_silk_dyehouse.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      212,
+      147,
+      144
+    ],
+    "exposedColors": 92,
+    "groundedMinY": 0,
+    "vertices": 381236,
+    "lod1Vertices": 144648,
+    "drawCalls": 3,
+    "submittedVertices": 383318,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 20
+    },
+    "areaM2": 197.57,
+    "minFaceRelief": 0.633,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_brickoven_bakery_branch",
+    "module": "la08_brickoven_bakery.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      178,
+      176,
+      140
+    ],
+    "exposedColors": 90,
+    "groundedMinY": 0,
+    "vertices": 305116,
+    "lod1Vertices": 122784,
+    "drawCalls": 3,
+    "submittedVertices": 306034,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 15
+    },
+    "areaM2": 176.5,
+    "minFaceRelief": 0.515,
+    "maxFaceBlankM": 1.813,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_renewed_stone_watchtower",
+    "module": "la08_renewed_watchtower.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      142,
+      228,
+      136
+    ],
+    "exposedColors": 117,
+    "groundedMinY": 0,
+    "vertices": 256336,
+    "lod1Vertices": 123768,
+    "drawCalls": 3,
+    "submittedVertices": 257802,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 9
+    },
+    "areaM2": 218.61,
+    "minFaceRelief": 0.627,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_rebraced_timber_granary",
+    "module": "la08_rebraced_granary.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      183,
+      163,
+      148
+    ],
+    "exposedColors": 52,
+    "groundedMinY": 0,
+    "vertices": 366544,
+    "lod1Vertices": 132884,
+    "drawCalls": 3,
+    "submittedVertices": 367160,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 11
+    },
+    "areaM2": 178.712,
+    "minFaceRelief": 0.626,
+    "maxFaceBlankM": 0.75,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_reopened_hearth_smithy",
+    "module": "la08_reopened_smithy.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      204,
+      146,
+      160
+    ],
+    "exposedColors": 132,
+    "groundedMinY": 0,
+    "vertices": 357200,
+    "lod1Vertices": 137788,
+    "drawCalls": 3,
+    "submittedVertices": 358269,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 17
+    },
+    "areaM2": 197.744,
+    "minFaceRelief": 0.632,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

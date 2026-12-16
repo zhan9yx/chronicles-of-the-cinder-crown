@@ -1,0 +1,282 @@
+[
+  {
+    "id": "c6_guild_bounty_board_hall",
+    "module": "./la07_bounty_hall.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      201,
+      167,
+      173
+    ],
+    "exposedColors": 61,
+    "groundedMinY": 0,
+    "vertices": 279684,
+    "lod1Vertices": 132360,
+    "drawCalls": 3,
+    "submittedVertices": 280670,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 32
+    },
+    "areaM2": 222.578,
+    "minFaceRelief": 0.589,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_appraisal_counter_hall",
+    "module": "./la07_appraisal_hall.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      192,
+      177,
+      155
+    ],
+    "exposedColors": 44,
+    "groundedMinY": 0,
+    "vertices": 269652,
+    "lod1Vertices": 123348,
+    "drawCalls": 3,
+    "submittedVertices": 270507,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 35
+    },
+    "areaM2": 259.438,
+    "minFaceRelief": 0.645,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_blacksmith_forge_yard",
+    "module": "./la07_forge_yard.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      168,
+      153,
+      148
+    ],
+    "exposedColors": 60,
+    "groundedMinY": 0,
+    "vertices": 199532,
+    "lod1Vertices": 99524,
+    "drawCalls": 3,
+    "submittedVertices": 200196,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 23
+    },
+    "areaM2": 187.376,
+    "minFaceRelief": 0.551,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_alchemist_retort_workshop",
+    "module": "./la07_alchemist_workshop.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      203,
+      169,
+      154
+    ],
+    "exposedColors": 51,
+    "groundedMinY": 0,
+    "vertices": 226884,
+    "lod1Vertices": 99384,
+    "drawCalls": 3,
+    "submittedVertices": 227568,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 28
+    },
+    "areaM2": 226.874,
+    "minFaceRelief": 0.494,
+    "maxFaceBlankM": 1.313,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_mana_crystal_watchtower",
+    "module": "./la07_mana_watchtower.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      132,
+      232,
+      132
+    ],
+    "exposedColors": 57,
+    "groundedMinY": 0,
+    "vertices": 318496,
+    "lod1Vertices": 135380,
+    "drawCalls": 4,
+    "submittedVertices": 319152,
+    "submittedDrawCalls": 6,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "areaM2": 186.592,
+    "minFaceRelief": 0.766,
+    "maxFaceBlankM": 0.375,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_lord_council_chamber",
+    "module": "./la07_council_chamber.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      165,
+      177,
+      179
+    ],
+    "exposedColors": 112,
+    "groundedMinY": 0,
+    "vertices": 384156,
+    "lod1Vertices": 157748,
+    "drawCalls": 3,
+    "submittedVertices": 385027,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 39
+    },
+    "areaM2": 219.898,
+    "minFaceRelief": 0.611,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_homestead_timber_granary",
+    "module": "./la07_timber_granary.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      152,
+      155,
+      136
+    ],
+    "exposedColors": 43,
+    "groundedMinY": 0,
+    "vertices": 275412,
+    "lod1Vertices": 113108,
+    "drawCalls": 3,
+    "submittedVertices": 276008,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 6
+    },
+    "areaM2": 167.336,
+    "minFaceRelief": 0.526,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_stone_windmill_gristmill",
+    "module": "./la07_windmill_gristmill.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      227,
+      199,
+      111
+    ],
+    "exposedColors": 74,
+    "groundedMinY": 0,
+    "vertices": 371724,
+    "lod1Vertices": 142612,
+    "drawCalls": 3,
+    "submittedVertices": 372515,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 19
+    },
+    "areaM2": 204.664,
+    "minFaceRelief": 0.582,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_stabled_waystation_inn",
+    "module": "./la07_waystation_inn.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      234,
+      153,
+      147
+    ],
+    "exposedColors": 53,
+    "groundedMinY": 0,
+    "vertices": 195688,
+    "lod1Vertices": 109340,
+    "drawCalls": 3,
+    "submittedVertices": 196344,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "areaM2": 256.642,
+    "minFaceRelief": 0.579,
+    "maxFaceBlankM": 1,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_hotspring_bathhouse_inn",
+    "module": "./la07_hotspring_inn.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      212,
+      158,
+      185
+    ],
+    "exposedColors": 60,
+    "groundedMinY": 0,
+    "vertices": 243740,
+    "lod1Vertices": 119996,
+    "drawCalls": 3,
+    "submittedVertices": 244829,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 22
+    },
+    "areaM2": 206.186,
+    "minFaceRelief": 0.668,
+    "maxFaceBlankM": 1.25,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

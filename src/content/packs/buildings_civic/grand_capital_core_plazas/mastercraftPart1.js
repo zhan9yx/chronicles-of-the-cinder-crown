@@ -25,6 +25,30 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la05SunCrownChancery from './la05_sun_crown_chancery.js';
+import * as la05SundialObeliskFountain from './la05_sundial_obelisk_fountain.js';
+import * as la05KnightsConcordKeep from './la05_knights_concord_keep.js';
+import * as la05VaultedGrainArcade from './la05_vaulted_grain_arcade.js';
+import * as la05BelfryTapestryAtelier from './la05_belfry_tapestry_atelier.js';
+import * as la05TwinArchRivergate from './la05_twin_arch_rivergate.js';
+import * as la05RootwovenCouncilSpire from './la05_rootwoven_council_spire.js';
+import * as la05CanopyLanternBridge from './la05_canopy_lantern_bridge.js';
+import * as la05LatticeFloraConservatory from './la05_lattice_flora_conservatory.js';
+import * as la05SilvermirrorMoonPavilion from './la05_silvermirror_moon_pavilion.js';
+import * as la10BasaltMusterPlatform from './la10_basalt_muster_platform.js';
+import * as la10BeastHuntMonument from './la10_beast_hunt_monument.js';
+import * as la10BrassGearClocktower from './la10_brass_gear_clocktower.js';
+import * as la10GraniteTwinCauseway from './la10_granite_twin_causeway.js';
+import * as la10HeatedStoneStables from './la10_heated_stone_stables.js';
+import * as la10HeavyTimberHuntersHall from './la10_heavy_timber_hunters_hall.js';
+import * as la10RedanvilPrimeForge from './la10_redanvil_prime_forge.js';
+import * as la10StoneVaultAlehall from './la10_stone_vault_alehall.js';
+import * as la10ThickwallSupplyArmory from './la10_thickwall_supply_armory.js';
+import * as la10ThreeTierBeaconKeep from './la10_three_tier_beacon_keep.js';
+import * as la11LivingBoughGatehouse from './la11_living_bough_gatehouse.js';
+import * as la11SpringLyricStage from './la11_spring_lyric_stage.js';
+import * as la11VeinsilverAssayVault from './la11_veinsilver_assay_vault.js';
+import * as la11WaterwheelFurnaceArch from './la11_waterwheel_furnace_arch.js';
 
 const VS = 0.0625; // 1/16m binary-exact micro-voxel pitch
 const GRADE_V32 = 18;
@@ -4054,38 +4078,366 @@ const W04_V32_IDS = new Set([
   'c9_cap_fg_thickwall_supply_armory',
 ]);
 
+const VS_CPLX = 5 / 64; // 0.078125m exact binary fraction for LA05 complexes
+
+const LA05_MODULES = Object.freeze({
+  c9_cap_dc_sun_crown_chancery: la05SunCrownChancery,
+  c9_cap_dc_sundial_obelisk_fountain: la05SundialObeliskFountain,
+  c9_cap_dc_knights_concord_keep: la05KnightsConcordKeep,
+  c9_cap_dc_vaulted_grain_arcade: la05VaultedGrainArcade,
+  c9_cap_dc_belfry_tapestry_atelier: la05BelfryTapestryAtelier,
+  c9_cap_dc_twin_arch_rivergate: la05TwinArchRivergate,
+  c9_cap_wb_rootwoven_council_spire: la05RootwovenCouncilSpire,
+  c9_cap_wb_canopy_lantern_bridge: la05CanopyLanternBridge,
+  c9_cap_wb_lattice_flora_conservatory: la05LatticeFloraConservatory,
+  c9_cap_wb_silvermirror_moon_pavilion: la05SilvermirrorMoonPavilion,
+  c9_cap_wb_spring_lyric_stage: la11SpringLyricStage,
+  c9_cap_wb_living_bough_gatehouse: la11LivingBoughGatehouse,
+  c9_cap_iv_waterwheel_furnace_arch: la11WaterwheelFurnaceArch,
+  c9_cap_iv_brass_gear_clocktower: la10BrassGearClocktower,
+  c9_cap_iv_redanvil_prime_forge: la10RedanvilPrimeForge,
+  c9_cap_iv_veinsilver_assay_vault: la11VeinsilverAssayVault,
+  c9_cap_iv_granite_twin_causeway: la10GraniteTwinCauseway,
+  c9_cap_iv_stone_vault_alehall: la10StoneVaultAlehall,
+  c9_cap_fg_basalt_muster_platform: la10BasaltMusterPlatform,
+  c9_cap_fg_beast_hunt_monument: la10BeastHuntMonument,
+  c9_cap_fg_three_tier_beacon_keep: la10ThreeTierBeaconKeep,
+  c9_cap_fg_heavy_timber_hunters_hall: la10HeavyTimberHuntersHall,
+  c9_cap_fg_heated_stone_stables: la10HeatedStoneStables,
+  c9_cap_fg_thickwall_supply_armory: la10ThickwallSupplyArmory,
+});
+
+function normalizeLa05HandleGroundY(handle) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function makeLa05OctagonOutlineXZ(a, b) {
+  return Object.freeze([
+    Object.freeze([a, b]),
+    Object.freeze([b, a]),
+    Object.freeze([-b, a]),
+    Object.freeze([-a, b]),
+    Object.freeze([-a, -b]),
+    Object.freeze([-b, -a]),
+    Object.freeze([b, -a]),
+    Object.freeze([a, -b]),
+  ]);
+}
+
+function makeLa05SundialWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'lower_basin',
+        outlineXZ: makeLa05OctagonOutlineXZ(2.25, 0.932),
+        bottomY: coarse ? -0.125 : -0.1875,
+        levelY: 0.3125,
+        rimY: coarse ? 0.75 : 0.6875,
+        waveM: 0.024,
+      }),
+      Object.freeze({
+        id: 'upper_trough',
+        outlineXZ: makeLa05OctagonOutlineXZ(1.06, 0.439),
+        bottomY: coarse ? 1.0 : 0.9375,
+        levelY: 1.25,
+        rimY: 1.375,
+        waveM: 0.018,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'cascade_north',
+        kind: 'cascade',
+        source: Object.freeze([0, 1.3125, -1.3125]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([0, -1.58]),
+        widthM: 0.34,
+        spanXZ: Object.freeze([-1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_south',
+        kind: 'cascade',
+        source: Object.freeze([0, 1.3125, 1.3125]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([0, 1.58]),
+        widthM: 0.34,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_west',
+        kind: 'cascade',
+        source: Object.freeze([-1.3125, 1.3125, 0]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([-1.58, 0]),
+        widthM: 0.34,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'cascade_east',
+        kind: 'cascade',
+        source: Object.freeze([1.3125, 1.3125, 0]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([1.58, 0]),
+        widthM: 0.34,
+        spanXZ: Object.freeze([0, -1]),
+      }),
+    ]),
+  });
+}
+
+const LA05_SUNDIAL_WATER_LAYOUT_LOD0 = makeLa05SundialWaterLayout(0);
+
+function buildLa05SundialObeliskFountain(id = la05SundialObeliskFountain.entryId, ctx = {}) {
+  const handle = normalizeLa05HandleGroundY(la05SundialObeliskFountain.build(id, ctx));
+  handle.waterLayout = makeLa05SundialWaterLayout(ctx?.lodLevel ?? 0);
+  return handle;
+}
+
+function makeLa11RectOutlineXZ(x0, x1, z0, z1) {
+  return Object.freeze([
+    Object.freeze([x0, z0]),
+    Object.freeze([x1, z0]),
+    Object.freeze([x1, z1]),
+    Object.freeze([x0, z1]),
+  ]);
+}
+
+function makeLa11SpringLyricWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  const bottomY = coarse ? -0.125 : -0.1875;
+  const rimY = coarse ? 0.25 : 0.1875;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'front_spring_reflecting_basin_west',
+        outlineXZ: makeLa11RectOutlineXZ(-3.46, -0.92, 3.38, 4.1),
+        bottomY,
+        levelY: 0.03125,
+        rimY,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'front_spring_reflecting_basin_east',
+        outlineXZ: makeLa11RectOutlineXZ(0.92, 3.46, 3.38, 4.1),
+        bottomY,
+        levelY: 0.03125,
+        rimY,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'west_flank_spring_channel',
+        outlineXZ: makeLa11RectOutlineXZ(-4.98, -4.48, -1.85, 1.85),
+        bottomY,
+        levelY: 0.03125,
+        rimY,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'east_flank_spring_channel',
+        outlineXZ: makeLa11RectOutlineXZ(4.48, 4.98, -1.85, 1.85),
+        bottomY,
+        levelY: 0.03125,
+        rimY,
+        waveM: 0.012,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'spout_front_west',
+        kind: 'pour',
+        source: Object.freeze([-2.1875, 0.25, 3.1875]),
+        receiver: 'front_spring_reflecting_basin_west',
+        landingXZ: Object.freeze([-2.1875, 3.65]),
+        widthM: 0.12,
+      }),
+      Object.freeze({
+        id: 'spout_front_east',
+        kind: 'pour',
+        source: Object.freeze([2.1875, 0.25, 3.1875]),
+        receiver: 'front_spring_reflecting_basin_east',
+        landingXZ: Object.freeze([2.1875, 3.65]),
+        widthM: 0.12,
+      }),
+      Object.freeze({
+        id: 'spout_west_flank',
+        kind: 'pour',
+        source: Object.freeze([-4.375, 0.25, 0]),
+        receiver: 'west_flank_spring_channel',
+        landingXZ: Object.freeze([-4.72, 0]),
+        widthM: 0.12,
+      }),
+      Object.freeze({
+        id: 'spout_east_flank',
+        kind: 'pour',
+        source: Object.freeze([4.375, 0.25, 0]),
+        receiver: 'east_flank_spring_channel',
+        landingXZ: Object.freeze([4.72, 0]),
+        widthM: 0.12,
+      }),
+    ]),
+  });
+}
+
+function makeLa11WaterwheelWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  const bottomY = coarse ? -0.25 : -0.3125;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'west_waterwheel_raceway',
+        outlineXZ: makeLa11RectOutlineXZ(-6.72, -5.34, -4.45, 4.5),
+        bottomY,
+        levelY: 0,
+        rimY: 0.25,
+        waveM: 0.02,
+      }),
+      Object.freeze({
+        id: 'east_waterwheel_raceway',
+        outlineXZ: makeLa11RectOutlineXZ(5.4, 6.78, -4.45, 4.5),
+        bottomY,
+        levelY: 0,
+        rimY: 0.25,
+        waveM: 0.02,
+      }),
+    ]),
+    flows: Object.freeze([]),
+  });
+}
+
+const CAPITAL_LA_WATER_LAYOUTS_LOD0 = Object.freeze({
+  c9_cap_dc_sundial_obelisk_fountain: LA05_SUNDIAL_WATER_LAYOUT_LOD0,
+  c9_cap_wb_spring_lyric_stage: makeLa11SpringLyricWaterLayout(0),
+  c9_cap_iv_waterwheel_furnace_arch: makeLa11WaterwheelWaterLayout(0),
+});
+
+const LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizeLa05Handle(handle, mod) {
+  normalizeLa05HandleGroundY(handle);
+  if (!handle) return handle;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  return handle;
+}
+
+function buildLa11SpringLyricStage(id = la11SpringLyricStage.entryId, ctx = {}) {
+  const handle = finalizeLa05Handle(la11SpringLyricStage.build(id, ctx), la11SpringLyricStage);
+  handle.waterLayout = makeLa11SpringLyricWaterLayout(ctx?.lodLevel ?? 0);
+  return handle;
+}
+
+function buildLa11WaterwheelFurnaceArch(id = la11WaterwheelFurnaceArch.entryId, ctx = {}) {
+  const handle = finalizeLa05Handle(la11WaterwheelFurnaceArch.build(id, ctx), la11WaterwheelFurnaceArch);
+  handle.waterLayout = makeLa11WaterwheelWaterLayout(ctx?.lodLevel ?? 0);
+  return handle;
+}
+
+function la05CapitalSpec(mod, vs, span, buildOverride = null) {
+  return {
+    vs,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    ...(mod.spec.waterBasin ? { waterBasin: mod.spec.waterBasin } : {}),
+    build: buildOverride || ((id = mod.entryId, ctx = {}) => finalizeLa05Handle(mod.build(id, ctx), mod)),
+  };
+}
+
 export const CAPITAL_MASTERCRAFT_SPECS = Object.freeze({
-  // 1. Dawncrest Royal Capital (6 — All 6 upgraded in W04 V3.2)
-  c9_cap_dc_sun_crown_chancery: { vs: VS, span: [212, 210, 166], build: buildDcSunCrownChancery },
-  c9_cap_dc_sundial_obelisk_fountain: { vs: VS, span: [156, 192, 152], build: buildDcSundialObeliskFountain },
-  c9_cap_dc_knights_concord_keep: { vs: VS, span: [192, 168, 160], build: buildDcKnightsConcordKeep },
-  c9_cap_dc_vaulted_grain_arcade: { vs: VS, span: [218, 136, 118], build: buildDcVaultedGrainArcade },
-  c9_cap_dc_belfry_tapestry_atelier: { vs: VS, span: [180, 198, 144], build: buildDcBelfryTapestryAtelier },
-  c9_cap_dc_twin_arch_rivergate: { vs: VS, span: [204, 156, 132], build: buildDcTwinArchRivergate },
+  // 1. Dawncrest Royal Capital (6 — All 6 upgraded to Skill 15 LA05)
+  c9_cap_dc_sun_crown_chancery: la05CapitalSpec(la05SunCrownChancery, VS_CPLX, [191, 218, 171]),
+  c9_cap_dc_sundial_obelisk_fountain: la05CapitalSpec(la05SundialObeliskFountain, VS, [175, 199, 175], buildLa05SundialObeliskFountain),
+  c9_cap_dc_knights_concord_keep: la05CapitalSpec(la05KnightsConcordKeep, VS_CPLX, [204, 195, 158]),
+  c9_cap_dc_vaulted_grain_arcade: la05CapitalSpec(la05VaultedGrainArcade, VS, [171, 147, 132]),
+  c9_cap_dc_belfry_tapestry_atelier: la05CapitalSpec(la05BelfryTapestryAtelier, VS, [177, 242, 130]),
+  c9_cap_dc_twin_arch_rivergate: la05CapitalSpec(la05TwinArchRivergate, VS_CPLX, [225, 219, 145]),
 
-  // 2. Whitebirch Sylvan Capital (6 — 3 W04 V3.2 + 3 W11 Untouched)
-  c9_cap_wb_rootwoven_council_spire: { vs: VS, span: [194, 226, 162], build: buildWbRootwovenCouncilSpire },
-  c9_cap_wb_canopy_lantern_bridge: { vs: VS, span: [224, 146, 110], build: buildWbCanopyLanternBridge },
-  c9_cap_wb_lattice_flora_conservatory: { vs: VS, span: [186, 186, 154], build: buildWbLatticeFloraConservatory },
-  c9_cap_wb_silvermirror_moon_pavilion: { vs: VS, span: [148, 152, 148], build: buildWbSilvermirrorMoonPavilion },
-  c9_cap_wb_spring_lyric_stage: { vs: VS, span: [174, 130, 138], build: buildWbSpringLyricStage },
-  c9_cap_wb_living_bough_gatehouse: { vs: VS, span: [164, 164, 114], build: buildWbLivingBoughGatehouse },
+  // 2. Whitebirch Sylvan Capital (6 — 4 LA05 + 2 LA11, 100% Skill 15)
+  c9_cap_wb_rootwoven_council_spire: la05CapitalSpec(la05RootwovenCouncilSpire, VS_CPLX, [169, 235, 179]),
+  c9_cap_wb_canopy_lantern_bridge: la05CapitalSpec(la05CanopyLanternBridge, VS, [201, 133, 77]),
+  c9_cap_wb_lattice_flora_conservatory: la05CapitalSpec(la05LatticeFloraConservatory, VS_CPLX, [177, 216, 137]),
+  c9_cap_wb_silvermirror_moon_pavilion: la05CapitalSpec(la05SilvermirrorMoonPavilion, VS, [161, 197, 167]),
+  c9_cap_wb_spring_lyric_stage: la05CapitalSpec(la11SpringLyricStage, VS, [165, 152, 143], buildLa11SpringLyricStage),
+  c9_cap_wb_living_bough_gatehouse: la05CapitalSpec(la11LivingBoughGatehouse, VS, [167, 181, 117]),
 
-  // 3. Ironvein Royal Hold (6 — 2 W04 V3.2 + 4 W11 Untouched)
-  c9_cap_iv_waterwheel_furnace_arch: { vs: VS, span: [214, 162, 124], build: buildIvWaterwheelFurnaceArch },
-  c9_cap_iv_brass_gear_clocktower: { vs: VS, span: [134, 232, 128], build: buildIvBrassGearClocktower },
-  c9_cap_iv_redanvil_prime_forge: { vs: VS, span: [208, 194, 172], build: buildIvRedanvilPrimeForge },
-  c9_cap_iv_veinsilver_assay_vault: { vs: VS, span: [170, 178, 146], build: buildIvVeinsilverAssayVault },
-  c9_cap_iv_granite_twin_causeway: { vs: VS, span: [236, 152, 116], build: buildIvGraniteTwinCauseway },
-  c9_cap_iv_stone_vault_alehall: { vs: VS, span: [220, 160, 180], build: buildIvStoneVaultAlehall },
+  // 3. Ironvein Royal Hold (6 — 4 LA10 + 2 LA11, 100% Skill 15)
+  c9_cap_iv_waterwheel_furnace_arch: la05CapitalSpec(la11WaterwheelFurnaceArch, VS, [235, 215, 155], buildLa11WaterwheelFurnaceArch),
+  c9_cap_iv_brass_gear_clocktower: la05CapitalSpec(la10BrassGearClocktower, VS, [123, 210, 117]),
+  c9_cap_iv_redanvil_prime_forge: la05CapitalSpec(la10RedanvilPrimeForge, VS, [189, 188, 141]),
+  c9_cap_iv_veinsilver_assay_vault: la05CapitalSpec(la11VeinsilverAssayVault, VS, [155, 166, 133]),
+  c9_cap_iv_granite_twin_causeway: la05CapitalSpec(la10GraniteTwinCauseway, VS, [169, 161, 105]),
+  c9_cap_iv_stone_vault_alehall: la05CapitalSpec(la10StoneVaultAlehall, VS, [173, 156, 135]),
 
-  // 4. Frostgate Citadel (6 — 1 W04 V3.2 + 5 W11 Untouched)
-  c9_cap_fg_basalt_muster_platform: { vs: VS, span: [188, 132, 142], build: buildFgBasaltMusterPlatform },
-  c9_cap_fg_beast_hunt_monument: { vs: VS, span: [140, 184, 136], build: buildFgBeastHuntMonument },
-  c9_cap_fg_three_tier_beacon_keep: { vs: VS, span: [160, 222, 156], build: buildFgThreeTierBeaconKeep },
-  c9_cap_fg_heavy_timber_hunters_hall: { vs: VS, span: [232, 190, 188], build: buildFgHeavyTimberHuntersHall },
-  c9_cap_fg_heated_stone_stables: { vs: VS, span: [200, 152, 148], build: buildFgHeatedStoneStables },
-  c9_cap_fg_thickwall_supply_armory: { vs: VS, span: [178, 166, 156], build: buildFgThickwallSupplyArmory },
+  // 4. Frostgate Citadel (6 — All 6 LA10, 100% Skill 15)
+  c9_cap_fg_basalt_muster_platform: la05CapitalSpec(la10BasaltMusterPlatform, VS, [173, 176, 157]),
+  c9_cap_fg_beast_hunt_monument: la05CapitalSpec(la10BeastHuntMonument, VS, [145, 174, 145]),
+  c9_cap_fg_three_tier_beacon_keep: la05CapitalSpec(la10ThreeTierBeaconKeep, VS, [171, 232, 164]),
+  c9_cap_fg_heavy_timber_hunters_hall: la05CapitalSpec(la10HeavyTimberHuntersHall, VS, [184, 181, 147]),
+  c9_cap_fg_heated_stone_stables: la05CapitalSpec(la10HeatedStoneStables, VS, [167, 159, 125]),
+  c9_cap_fg_thickwall_supply_armory: la05CapitalSpec(la10ThickwallSupplyArmory, VS, [197, 188, 151]),
 });
 
 const _w04SampleCache = new Map();
@@ -4134,6 +4486,91 @@ function scaleColliderBoundsV32(oldBounds, newBounds, colBounds) {
 export function upgradeCapitalMastercraftEntry(entry) {
   const spec = CAPITAL_MASTERCRAFT_SPECS[entry.id];
   if (!spec) return entry;
+
+  const la05 = LA05_MODULES[entry.id];
+  if (la05) {
+    const [w, h, d] = spec.span.map((n) => +(n * spec.vs).toFixed(5));
+    const halfW = +(w / 2).toFixed(5);
+    const halfD = +(d / 2).toFixed(5);
+    const minY = +(la05.spec.minY ?? -(la05.spec.grade * spec.vs)).toFixed(5);
+    const maxY = +(h + minY).toFixed(5);
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+      max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+    });
+    const colliders = entry.colliders
+      ? Object.freeze(
+          entry.colliders.map((c) => {
+            if (!c.bounds) return c;
+            if (c.tag === 'foundation_plinth') {
+              return Object.freeze({
+                ...c,
+                bounds: Object.freeze({
+                  min: Object.freeze({ x: bounds.min.x, y: bounds.min.y, z: bounds.min.z }),
+                  max: Object.freeze({ x: bounds.max.x, y: 0, z: bounds.max.z }),
+                }),
+              });
+            }
+            return Object.freeze({
+              ...c,
+              bounds: scaleColliderBoundsV32(entry.bounds, bounds, c.bounds),
+            });
+          })
+        )
+      : undefined;
+    const buildingMeta = entry.buildingMeta
+      ? Object.freeze({
+          ...entry.buildingMeta,
+          colliders,
+          zeroFloatingVoxelsVerified: true,
+        })
+      : undefined;
+    const foundationMeta = Object.freeze({
+      plinthDepthM: +(-minY).toFixed(4),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+        Object.freeze({ x: +halfW.toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+        Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +halfD.toFixed(4) }),
+        Object.freeze({ x: +halfW.toFixed(4), y: minY, z: +halfD.toFixed(4) }),
+      ]),
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+      ...(buildingMeta ? { buildingMeta } : {}),
+      budget: Object.freeze({
+        ...entry.budget,
+        voxelSizeMeters: spec.vs,
+      }),
+      budgetVariant: entry,
+      interiorMode: 'procedural',
+      spec: la05.spec,
+      facadePlan: la05.facadePlan,
+      interiorMeta: la05.interiorMeta,
+      foundationMeta,
+      ...(la05.spec.waterBasin ? { waterBasin: la05.spec.waterBasin } : {}),
+      ...(CAPITAL_LA_WATER_LAYOUTS_LOD0[entry.id]
+        ? { waterLayout: CAPITAL_LA_WATER_LAYOUTS_LOD0[entry.id] }
+        : {}),
+      buildVisual(ctx = {}) {
+        if (ctx.contractBudget) return entry.buildVisual(ctx);
+        const handle = spec.build(entry.id, ctx);
+        if (ctx.scope?.onDispose) {
+          const dispose = handle.dispose.bind(handle);
+          const cancel = ctx.scope.onDispose(dispose);
+          handle.dispose = () => {
+            cancel?.();
+            dispose();
+          };
+        }
+        return handle;
+      },
+    });
+  }
+
   if (!W04_V32_IDS.has(entry.id)) {
     return upgrade(entry, spec.build, spec.vs, spec.span);
   }

@@ -36,6 +36,8 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la12FruitwoodCuredSmokehouse from './la12_fruitwood_cured_smokehouse.js';
+import * as la12TwinGraniteStoneMill from './la12_twin_granite_stone_mill.js';
 
 const BLD_VS = 1 / 16; // 0.0625m exact
 const BLD_GRADE = 36; // 36 * 0.0625m = 2.25m submerged foundation skirt
@@ -2234,31 +2236,28 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
   });
 }
 
+function la12WorkshopBuildingSpec(mod, span) {
+  return {
+    isLa12: true,
+    span,
+    minY: +(mod.spec.minY ?? -(mod.spec.grade * BLD_VS)).toFixed(5),
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => {
+      const handle = mod.build(id, ctx);
+      handle.groundOffsetY = 0;
+      if (!handle.spec && mod.spec) handle.spec = mod.spec;
+      if (!handle.facadePlan && mod.facadePlan) handle.facadePlan = mod.facadePlan;
+      if (!handle.interiorMeta && mod.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+      return handle;
+    },
+  };
+}
+
 const PART1_BUILDING_SPECS = Object.freeze({
-  c11_mch_twin_granite_stone_mill: {
-    build: buildTwinGraniteStoneMill,
-    span: [180, 173, 135],
-    minVX: 6,
-    maxVX: 185,
-    minVZ: 11,
-    maxVZ: 145,
-    a: 44,
-    b: 178,
-    c: 18,
-    d: 128,
-  },
-  c11_mch_fruitwood_cured_smokehouse: {
-    build: buildFruitwoodCuredSmokehouse,
-    span: [176, 199, 136],
-    minVX: 11,
-    maxVX: 186,
-    minVZ: 13,
-    maxVZ: 148,
-    a: 18,
-    b: 150,
-    c: 22,
-    d: 134,
-  },
+  c11_mch_twin_granite_stone_mill: la12WorkshopBuildingSpec(la12TwinGraniteStoneMill, [187, 163, 161]),
+  c11_mch_fruitwood_cured_smokehouse: la12WorkshopBuildingSpec(la12FruitwoodCuredSmokehouse, [153, 203, 129]),
 });
 
 const PART1_OBJECT_SPECS = Object.freeze({
@@ -2589,6 +2588,69 @@ function getMeasuredPart1Meta(id, oSpec) {
 export function upgradeArtisanWorkshopPart1Entry(entry) {
   const bSpec = PART1_BUILDING_SPECS[entry.id];
   if (bSpec) {
+    if (bSpec.isLa12) {
+      const [w, hTotal, d] = bSpec.span.map((n) => +(n * BLD_VS).toFixed(5));
+      const minY = bSpec.minY;
+      const halfW = round4(w / 2);
+      const halfD = round4(d / 2);
+      const maxY = round4(hTotal + minY);
+      const bounds = Object.freeze({
+        min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+      });
+      const doorW = bSpec.spec.doorW ?? 2;
+      const doorH = bSpec.spec.doorH ?? 2.5;
+      const wallT = 0.3125;
+      const wallTopY = Math.min(maxY, 5.75);
+      const doorHalfM = doorW * 0.5;
+      const colliders = Object.freeze([
+        makeAabbCollider(`${entry.id}_col_plinth`, entry.id, 0, 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
+        makeAabbCollider(`${entry.id}_col_back`, entry.id, 0, 'exterior_wall_back', -halfW, 0, -halfD, halfW, wallTopY, -halfD + wallT),
+        makeAabbCollider(`${entry.id}_col_west`, entry.id, 0, 'exterior_wall_west', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTopY, halfD - wallT),
+        makeAabbCollider(`${entry.id}_col_east`, entry.id, 0, 'exterior_wall_east', halfW - wallT, 0, -halfD + wallT, halfW, wallTopY, halfD - wallT),
+        makeAabbCollider(`${entry.id}_col_front_west`, entry.id, 0, 'exterior_wall_front_west', -halfW, 0, halfD - wallT, -doorHalfM, wallTopY, halfD),
+        makeAabbCollider(`${entry.id}_col_front_east`, entry.id, 0, 'exterior_wall_front_east', doorHalfM, 0, halfD - wallT, halfW, wallTopY, halfD),
+        makeAabbCollider(`${entry.id}_col_front_lintel`, entry.id, 0, 'exterior_door_lintel', -doorHalfM, doorH, halfD - wallT, doorHalfM, wallTopY, halfD),
+      ]);
+      const portals = Object.freeze(
+        entry.buildingMeta.portals.map((p, idx) =>
+          Object.freeze({
+            ...p,
+            center: Object.freeze({ x: 0, y: round4(doorH * 0.5), z: idx === 0 ? halfD : 0 }),
+            ...(idx === 0 ? { width: doorW, height: doorH, thresholdY: 0 } : {}),
+          })
+        )
+      );
+      const buildingMeta = Object.freeze({
+        ...entry.buildingMeta,
+        stories: 2,
+        doorClearWidthM: doorW,
+        doorClearHeightM: doorH,
+        colliders,
+        portals,
+        zeroFloatingVoxelsVerified: true,
+      });
+      const foundationMeta = Object.freeze({
+        plinthDepthM: round4(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      });
+      return upgrade(entry, bSpec.build, BLD_VS, bSpec.span, {
+        bounds,
+        colliders,
+        buildingMeta,
+        foundationMeta,
+        allowSubmergedBelowZero: true,
+        interiorMode: 'procedural',
+        spec: bSpec.spec,
+        facadePlan: bSpec.facadePlan,
+        interiorMeta: bSpec.interiorMeta,
+      });
+    }
     const upgradedBld = upgradeWorkshopBuildingEntry(entry, bSpec);
     const isSmokehouse = entry.id === 'c11_mch_fruitwood_cured_smokehouse';
     return Object.freeze({

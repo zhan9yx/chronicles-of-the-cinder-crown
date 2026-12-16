@@ -1,0 +1,244 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA04-civic10",
+  "packId": "pack_c1_buildings_civic_landmarks",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding ./la04_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c1_civic_ironthorn_bastion_magistrate_ward",
+      "shortName": "ironthorn_bastion_magistrate_ward",
+      "label": "铁荆棱堡典狱治安署",
+      "batch": "A",
+      "module": "./la04_ironthorn_bastion_magistrate_ward.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_civic_royal_coaching_exchange_stables",
+      "shortName": "royal_coaching_exchange_stables",
+      "label": "王都四方通衢驿马总站",
+      "batch": "A",
+      "module": "./la04_royal_coaching_exchange_stables.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 34
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_twin_turret_portcullis_gatehouse",
+      "shortName": "twin_turret_portcullis_gatehouse",
+      "label": "双阙雉堞铁闸瓮城城门楼",
+      "batch": "A",
+      "module": "./la04_twin_turret_portcullis_gatehouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 2,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "kineticParts": 1,
+        "clothParts": 4,
+        "glassPanes": 14
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_carillon_astronomic_clocktower",
+      "shortName": "carillon_astronomic_clocktower",
+      "label": "八角阶梯表盘重檐铜钟报时塔",
+      "batch": "A",
+      "module": "./la04_carillon_astronomic_clocktower.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 3,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "kineticParts": 2,
+        "clothParts": 4,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "shortName": "griffin_basin_fountain_plaza_pavilion",
+      "label": "八角石栏涌泉广场饮水凉亭",
+      "batch": "A",
+      "module": "./la04_griffin_basin_fountain_plaza_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 8,
+        "waterFeatures": 7
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c5_civ_vaulted_colonnade_arcade_market",
+      "shortName": "vaulted_colonnade_arcade_market",
+      "label": "石拱连廊条纹彩棚有顶市集坊",
+      "batch": "B",
+      "module": "./la04_vaulted_colonnade_arcade_market.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 2,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 30
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_bridgehead_customs_guardhouse",
+      "shortName": "bridgehead_customs_guardhouse",
+      "label": "石桥头堡铁栅税关哨所",
+      "batch": "B",
+      "module": "./la04_bridgehead_customs_guardhouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "shortName": "masonry_sewer_sluice_gate_vault",
+      "label": "石砌下水道拱券铁栅水闸管理亭",
+      "batch": "B",
+      "module": "./la04_masonry_sewer_sluice_gate_vault.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 2,
+        "glassPanes": 25
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c5_civ_wrought_iron_merchant_sign_archway",
+      "shortName": "wrought_iron_merchant_sign_archway",
+      "label": "商业街锻铁桁架立体商号牌坊连廊",
+      "batch": "B",
+      "module": "./la04_wrought_iron_merchant_sign_archway.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 14
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "shortName": "copper_eave_municipal_bulletin_kiosk",
+      "label": "铜瓦飞檐市政布告阅报亭配街灯长凳",
+      "batch": "B",
+      "module": "./la04_copper_eave_municipal_bulletin_kiosk.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 14
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

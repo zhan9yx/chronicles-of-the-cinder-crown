@@ -1,0 +1,731 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA06-freeport10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "lowReliefCount": 0,
+    "invalidShellCount": 0,
+    "hybridBudgetViolations": 0,
+    "invalidLod1Count": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c9_fpt_counterweight_winch_tower",
+      "shortName": "counterweight_winch_tower",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_counterweight_winch_tower.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -4.9609,
+          "y": -1.0937,
+          "z": -6.0547
+        },
+        "max": {
+          "x": 4.9609,
+          "y": 12.7343,
+          "z": 6.0547
+        }
+      },
+      "lod0Vertices": 279124,
+      "lod1Vertices": 125100,
+      "voxelDrawCalls": 4,
+      "submitted": {
+        "vertices": 279816,
+        "calls": 6,
+        "triangles": 140582
+      },
+      "channels": {
+        "kineticParts": 1,
+        "clothParts": 4,
+        "glassPanes": 30
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 315.992,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 82.904,
+            "relief": 0.718,
+            "contrast": 0.242,
+            "blankM": 1.953
+          },
+          "rear": {
+            "areaM2": 82.904,
+            "relief": 0.668,
+            "contrast": 0.295,
+            "blankM": 0.859
+          },
+          "left": {
+            "areaM2": 75.092,
+            "relief": 0.639,
+            "contrast": 0.31,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 75.092,
+            "relief": 0.639,
+            "contrast": 0.306,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_expedition_supply_vault",
+      "shortName": "expedition_supply_vault",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_expedition_supply_vault.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -4.625
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 9.6875,
+          "z": 4.625
+        }
+      },
+      "lod0Vertices": 171640,
+      "lod1Vertices": 63360,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 172594,
+        "calls": 4,
+        "triangles": 87308
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 199.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 57.773,
+            "relief": 0.619,
+            "contrast": 0.25,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 57.773,
+            "relief": 0.603,
+            "contrast": 0.253,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 41.836,
+            "relief": 0.607,
+            "contrast": 0.258,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 41.836,
+            "relief": 0.546,
+            "contrast": 0.289,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_estate_portal_pavilion",
+      "shortName": "estate_portal_pavilion",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_estate_portal_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.2188,
+          "y": -0.875,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 4.2188,
+          "y": 10.6875,
+          "z": 4.2188
+        }
+      },
+      "lod0Vertices": 303176,
+      "lod1Vertices": 100984,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 303812,
+        "calls": 5,
+        "triangles": 152580
+      },
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 93.08,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 23.27,
+            "relief": 0.715,
+            "contrast": 0.258,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 23.27,
+            "relief": 0.715,
+            "contrast": 0.263,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 23.27,
+            "relief": 0.715,
+            "contrast": 0.263,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 23.27,
+            "relief": 0.715,
+            "contrast": 0.258,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_blueprint_model_wharf",
+      "shortName": "blueprint_model_wharf",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_blueprint_model_wharf.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -0.875,
+          "z": -6.5625
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 10.375,
+          "z": 6.5625
+        }
+      },
+      "lod0Vertices": 153488,
+      "lod1Vertices": 80124,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 154470,
+        "calls": 5,
+        "triangles": 78246
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 31
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 229.79,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 53.809,
+            "relief": 0.646,
+            "contrast": 0.075,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 53.809,
+            "relief": 0.605,
+            "contrast": 0.064,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 61.086,
+            "relief": 0.561,
+            "contrast": 0.098,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 61.086,
+            "relief": 0.561,
+            "contrast": 0.098,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_freeport_land_chancery",
+      "shortName": "freeport_land_chancery",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_freeport_land_chancery.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5938,
+          "y": -0.875,
+          "z": -4.2813
+        },
+        "max": {
+          "x": 5.5938,
+          "y": 11.5,
+          "z": 4.2813
+        }
+      },
+      "lod0Vertices": 203592,
+      "lod1Vertices": 105260,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 204594,
+        "calls": 5,
+        "triangles": 103308
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 36
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 191.32,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 57.883,
+            "relief": 0.736,
+            "contrast": 0.184,
+            "blankM": 0.438
+          },
+          "rear": {
+            "areaM2": 57.883,
+            "relief": 0.715,
+            "contrast": 0.225,
+            "blankM": 0.438
+          },
+          "left": {
+            "areaM2": 37.777,
+            "relief": 0.693,
+            "contrast": 0.226,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 37.777,
+            "relief": 0.685,
+            "contrast": 0.215,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_glass_alchemy_orangery",
+      "shortName": "glass_alchemy_orangery",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_glass_alchemy_orangery.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -6.7813,
+          "y": -0.875,
+          "z": -5.125
+        },
+        "max": {
+          "x": 6.7813,
+          "y": 11.125,
+          "z": 5.125
+        }
+      },
+      "lod0Vertices": 188460,
+      "lod1Vertices": 102312,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 189454,
+        "calls": 4,
+        "triangles": 95738
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 34
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 208.688,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 64.156,
+            "relief": 0.751,
+            "contrast": 0.038,
+            "blankM": 0.438
+          },
+          "rear": {
+            "areaM2": 64.156,
+            "relief": 0.722,
+            "contrast": 0.049,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 40.188,
+            "relief": 0.789,
+            "contrast": 0.035,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 40.188,
+            "relief": 0.789,
+            "contrast": 0.035,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_silk_dye_tailor_house",
+      "shortName": "silk_dye_tailor_house",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_silk_dye_tailor_house.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.625,
+          "y": -0.875,
+          "z": -4
+        },
+        "max": {
+          "x": 4.625,
+          "y": 9.875,
+          "z": 4
+        }
+      },
+      "lod0Vertices": 186568,
+      "lod1Vertices": 93864,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 188384,
+        "calls": 5,
+        "triangles": 96214
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 25
+      },
+      "waterBasin": {
+        "surfaceY": 0.0625,
+        "bottomY": -0.25,
+        "min": {
+          "x": -4.25,
+          "y": -0.25,
+          "z": -1.625
+        },
+        "max": {
+          "x": -3.4375,
+          "y": 0.125,
+          "z": 1.9375
+        },
+        "vats": [
+          {
+            "id": "indigo_dye_vat",
+            "min": [
+              -4.25,
+              -0.25,
+              -1.625
+            ],
+            "max": [
+              -3.4375,
+              0.125,
+              -0.1875
+            ]
+          },
+          {
+            "id": "crimson_dye_vat",
+            "min": [
+              -4.25,
+              -0.25,
+              0.5
+            ],
+            "max": [
+              -3.4375,
+              0.125,
+              1.9375
+            ]
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 158.14,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 40.238,
+            "relief": 0.706,
+            "contrast": 0.155,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 40.238,
+            "relief": 0.579,
+            "contrast": 0.293,
+            "blankM": 1.125
+          },
+          "left": {
+            "areaM2": 38.832,
+            "relief": 0.557,
+            "contrast": 0.296,
+            "blankM": 1.063
+          },
+          "right": {
+            "areaM2": 38.832,
+            "relief": 0.646,
+            "contrast": 0.229,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_seafront_grand_tavern",
+      "shortName": "seafront_grand_tavern",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_seafront_grand_tavern.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -6.5234,
+          "y": -1.0937,
+          "z": -5.6641
+        },
+        "max": {
+          "x": 6.5234,
+          "y": 13.5938,
+          "z": 5.6641
+        }
+      },
+      "lod0Vertices": 196596,
+      "lod1Vertices": 80748,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 197884,
+        "calls": 4,
+        "triangles": 100290
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 36
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 372.072,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 112.061,
+            "relief": 0.739,
+            "contrast": 0.104,
+            "blankM": 0.859
+          },
+          "rear": {
+            "areaM2": 112.061,
+            "relief": 0.679,
+            "contrast": 0.156,
+            "blankM": 1.406
+          },
+          "left": {
+            "areaM2": 73.975,
+            "relief": 0.633,
+            "contrast": 0.19,
+            "blankM": 1.172
+          },
+          "right": {
+            "areaM2": 73.975,
+            "relief": 0.639,
+            "contrast": 0.166,
+            "blankM": 1.016
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_open_flame_kitchen_stage",
+      "shortName": "open_flame_kitchen_stage",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_open_flame_kitchen_stage.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.6563,
+          "y": -0.875,
+          "z": -4.0625
+        },
+        "max": {
+          "x": 5.6563,
+          "y": 10.6875,
+          "z": 4.0625
+        }
+      },
+      "lod0Vertices": 114528,
+      "lod1Vertices": 61072,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 115752,
+        "calls": 5,
+        "triangles": 59224
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 148.024,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 49.383,
+            "relief": 0.595,
+            "contrast": 0.305,
+            "blankM": 1.375
+          },
+          "rear": {
+            "areaM2": 49.383,
+            "relief": 0.481,
+            "contrast": 0.372,
+            "blankM": 1.813
+          },
+          "left": {
+            "areaM2": 24.629,
+            "relief": 0.608,
+            "contrast": 0.252,
+            "blankM": 1
+          },
+          "right": {
+            "areaM2": 24.629,
+            "relief": 0.608,
+            "contrast": 0.252,
+            "blankM": 1
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_fpt_tiered_bard_theater",
+      "shortName": "tiered_bard_theater",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la06_tiered_bard_theater.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 2,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -7.0703,
+          "y": -1.0937,
+          "z": -7.7734
+        },
+        "max": {
+          "x": 7.0703,
+          "y": 14.1407,
+          "z": 7.7734
+        }
+      },
+      "lod0Vertices": 164532,
+      "lod1Vertices": 82288,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 166086,
+        "calls": 5,
+        "triangles": 84728
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 31
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 395.874,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 99.536,
+            "relief": 0.6,
+            "contrast": 0.051,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 99.536,
+            "relief": 0.464,
+            "contrast": 0.073,
+            "blankM": 1.094
+          },
+          "left": {
+            "areaM2": 98.401,
+            "relief": 0.632,
+            "contrast": 0.114,
+            "blankM": 0.547
+          },
+          "right": {
+            "areaM2": 98.401,
+            "relief": 0.632,
+            "contrast": 0.114,
+            "blankM": 0.547
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

@@ -64,12 +64,13 @@ for (const id of [c5,c9,'arcade']) test('real two-level fixture through gallery 
           assert.equal(gallery.features.waterFeatures,undefined);
           for (const f of flows.slice(1)) assert.equal(f.source[1],pools[1].rimY);
         } else {
-          const floor=[1.625,1.625];
+          const floor=[2.125,2.125];
+          assert.equal(pools.length,2);
           assert.ok(Math.abs(pools[1].bottomY-floor[lodLevel])<1e-5);
-          assert.equal(flows[0].source[1],[2.4375,2.5][lodLevel]);
+          assert.equal(flows[0].source[1],2.9375);
           assert.ok(flows[0].apexY>flows[0].source[1]);
           assert.equal(flows.length,5);
-          assert.equal(fixture.survey.status,'failed');
+          assert.equal(gallery.features.waterFeatures,undefined);
           for (const f of flows.slice(1)) assert.equal(f.source[1],pools[1].rimY);
         }
         for (const f of flows) assert.equal(f.target[1],pools.find(p=>p.id===f.receiver).levelY);

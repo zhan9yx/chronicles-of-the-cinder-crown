@@ -1,0 +1,652 @@
+[
+  {
+    "id": "c9_fpt_grand_adventurers_guild",
+    "vertices": 371984,
+    "calls": 3,
+    "lod1": 169352,
+    "submitted": {
+      "vertices": 373086,
+      "calls": 5,
+      "triangles": 187554
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 61
+    },
+    "survey": {
+      "areaM2": 518.782,
+      "faces": {
+        "front": {
+          "areaM2": 148.241,
+          "relief": 0.719,
+          "contrast": 0.065,
+          "blankM": 0.75,
+          "corner": [
+            104,
+            9
+          ]
+        },
+        "rear": {
+          "areaM2": 148.241,
+          "relief": 0.761,
+          "contrast": 0.06,
+          "blankM": 0.45,
+          "corner": [
+            201,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 111.15,
+          "relief": 0.648,
+          "contrast": 0.088,
+          "blankM": 1.125,
+          "corner": [
+            84,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 111.15,
+          "relief": 0.711,
+          "contrast": 0.081,
+          "blankM": 0.825,
+          "corner": [
+            68,
+            102
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "a0576f2c3828f29e237aa6c88428fa76f5ff416db983aa6be85f22bfbd168748",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_octagonal_auction_hall",
+    "vertices": 374660,
+    "calls": 2,
+    "lod1": 167672,
+    "submitted": {
+      "vertices": 375710,
+      "calls": 4,
+      "triangles": 188866
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 48
+    },
+    "survey": {
+      "areaM2": 528.998,
+      "faces": {
+        "front": {
+          "areaM2": 135.872,
+          "relief": 0.831,
+          "contrast": 0.037,
+          "blankM": 0.675,
+          "corner": [
+            67,
+            115
+          ]
+        },
+        "rear": {
+          "areaM2": 135.872,
+          "relief": 0.824,
+          "contrast": 0.014,
+          "blankM": 0.675,
+          "corner": [
+            67,
+            75
+          ]
+        },
+        "left": {
+          "areaM2": 128.627,
+          "relief": 0.84,
+          "contrast": 0.016,
+          "blankM": 0.6,
+          "corner": [
+            78,
+            47
+          ]
+        },
+        "right": {
+          "areaM2": 128.627,
+          "relief": 0.84,
+          "contrast": 0.015,
+          "blankM": 0.6,
+          "corner": [
+            78,
+            47
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "35c42c491a7a163dd8c71a8786fd75f330b0e0996251465c93fc4b2f30e108f6",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_deepwell_collar_plaza",
+    "vertices": 344180,
+    "calls": 3,
+    "lod1": 169432,
+    "submitted": {
+      "vertices": 345564,
+      "calls": 5,
+      "triangles": 174130
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 60
+    },
+    "survey": {
+      "areaM2": 525.286,
+      "faces": {
+        "front": {
+          "areaM2": 135.017,
+          "relief": 0.601,
+          "contrast": 0.211,
+          "blankM": 1.275,
+          "corner": [
+            12,
+            16
+          ]
+        },
+        "rear": {
+          "areaM2": 135.017,
+          "relief": 0.601,
+          "contrast": 0.211,
+          "blankM": 1.275,
+          "corner": [
+            12,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 127.626,
+          "relief": 0.602,
+          "contrast": 0.209,
+          "blankM": 1.275,
+          "corner": [
+            12,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 127.626,
+          "relief": 0.602,
+          "contrast": 0.209,
+          "blankM": 1.275,
+          "corner": [
+            12,
+            16
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b61cfc6dd69376042449e741924673d73246b7b7449027091033df1ebe8e931e",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_harbor_beacon_lighthouse",
+    "vertices": 339700,
+    "calls": 3,
+    "lod1": 138880,
+    "submitted": {
+      "vertices": 340416,
+      "calls": 5,
+      "triangles": 170882
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 36
+    },
+    "survey": {
+      "areaM2": 484.608,
+      "faces": {
+        "front": {
+          "areaM2": 123.066,
+          "relief": 0.774,
+          "contrast": 0.117,
+          "blankM": 0.72,
+          "corner": [
+            51,
+            71
+          ]
+        },
+        "rear": {
+          "areaM2": 123.066,
+          "relief": 0.77,
+          "contrast": 0.12,
+          "blankM": 0.72,
+          "corner": [
+            51,
+            71
+          ]
+        },
+        "left": {
+          "areaM2": 119.238,
+          "relief": 0.72,
+          "contrast": 0.144,
+          "blankM": 0.96,
+          "corner": [
+            82,
+            12
+          ]
+        },
+        "right": {
+          "areaM2": 119.238,
+          "relief": 0.798,
+          "contrast": 0.105,
+          "blankM": 0.56,
+          "corner": [
+            75,
+            141
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "5e34b8d1f835a287fcd5f10e6c9491cc054f50fc98b4c066873667564762bd43",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_four_realms_exchange",
+    "vertices": 304428,
+    "calls": 3,
+    "lod1": 140732,
+    "submitted": {
+      "vertices": 305148,
+      "calls": 5,
+      "triangles": 153248
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 37
+    },
+    "survey": {
+      "areaM2": 271.274,
+      "faces": {
+        "front": {
+          "areaM2": 81.199,
+          "relief": 0.691,
+          "contrast": 0.146,
+          "blankM": 0.813,
+          "corner": [
+            92,
+            11
+          ]
+        },
+        "rear": {
+          "areaM2": 81.199,
+          "relief": 0.65,
+          "contrast": 0.188,
+          "blankM": 1,
+          "corner": [
+            58,
+            80
+          ]
+        },
+        "left": {
+          "areaM2": 54.438,
+          "relief": 0.676,
+          "contrast": 0.185,
+          "blankM": 0.813,
+          "corner": [
+            48,
+            20
+          ]
+        },
+        "right": {
+          "areaM2": 54.438,
+          "relief": 0.697,
+          "contrast": 0.171,
+          "blankM": 0.375,
+          "corner": [
+            69,
+            18
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "913f4fad1b018cfb7fcd31d2b37dfda6d1a93e67e0392e2092ae4fb5979f127c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_skylit_market_arcade",
+    "vertices": 255936,
+    "calls": 3,
+    "lod1": 122228,
+    "submitted": {
+      "vertices": 257836,
+      "calls": 5,
+      "triangles": 130940
+    },
+    "channels": {
+      "clothParts": 12,
+      "glassPanes": 46
+    },
+    "survey": {
+      "areaM2": 347.928,
+      "faces": {
+        "front": {
+          "areaM2": 99.647,
+          "relief": 0.671,
+          "contrast": 0.126,
+          "blankM": 0.525,
+          "corner": [
+            43,
+            79
+          ]
+        },
+        "rear": {
+          "areaM2": 99.647,
+          "relief": 0.666,
+          "contrast": 0.124,
+          "blankM": 0.525,
+          "corner": [
+            43,
+            79
+          ]
+        },
+        "left": {
+          "areaM2": 74.317,
+          "relief": 0.645,
+          "contrast": 0.133,
+          "blankM": 0.75,
+          "corner": [
+            79,
+            47
+          ]
+        },
+        "right": {
+          "areaM2": 74.317,
+          "relief": 0.645,
+          "contrast": 0.133,
+          "blankM": 0.75,
+          "corner": [
+            79,
+            47
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "737f6b43af326e5c8fe6383ea929338b4cef5e6852486897f0810769c334e24e",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_bounty_recruit_atrium",
+    "vertices": 264980,
+    "calls": 3,
+    "lod1": 110400,
+    "submitted": {
+      "vertices": 266292,
+      "calls": 5,
+      "triangles": 134494
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 42
+    },
+    "survey": {
+      "areaM2": 264.108,
+      "faces": {
+        "front": {
+          "areaM2": 75.816,
+          "relief": 0.72,
+          "contrast": 0.107,
+          "blankM": 0.875,
+          "corner": [
+            97,
+            66
+          ]
+        },
+        "rear": {
+          "areaM2": 75.816,
+          "relief": 0.701,
+          "contrast": 0.096,
+          "blankM": 0.813,
+          "corner": [
+            98,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 56.238,
+          "relief": 0.711,
+          "contrast": 0.093,
+          "blankM": 0.375,
+          "corner": [
+            16,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 56.238,
+          "relief": 0.714,
+          "contrast": 0.091,
+          "blankM": 0.375,
+          "corner": [
+            16,
+            6
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "ab469cb2e0ce0bc7dfea03acc0c8072b7b8712c670bef6030fe8d7fa3b8c07c7",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_airship_mooring_bridge",
+    "vertices": 389532,
+    "calls": 3,
+    "lod1": 173392,
+    "submitted": {
+      "vertices": 390446,
+      "calls": 5,
+      "triangles": 196234
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 14
+    },
+    "survey": {
+      "areaM2": 433.068,
+      "faces": {
+        "front": {
+          "areaM2": 118.811,
+          "relief": 0.553,
+          "contrast": 0.306,
+          "blankM": 1.125,
+          "corner": [
+            30,
+            71
+          ]
+        },
+        "rear": {
+          "areaM2": 118.811,
+          "relief": 0.55,
+          "contrast": 0.307,
+          "blankM": 1.125,
+          "corner": [
+            30,
+            71
+          ]
+        },
+        "left": {
+          "areaM2": 97.723,
+          "relief": 0.525,
+          "contrast": 0.298,
+          "blankM": 1.125,
+          "corner": [
+            34,
+            71
+          ]
+        },
+        "right": {
+          "areaM2": 97.723,
+          "relief": 0.531,
+          "contrast": 0.301,
+          "blankM": 1.125,
+          "corner": [
+            34,
+            71
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "c3c19012b2f1e2c4e6ca3e312045efa23666a0f549860fc869c15b3d5956dc83",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_bronze_tide_clock_arch",
+    "vertices": 325884,
+    "calls": 3,
+    "lod1": 132356,
+    "submitted": {
+      "vertices": 327092,
+      "calls": 5,
+      "triangles": 164894
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 16
+    },
+    "survey": {
+      "areaM2": 261.844,
+      "faces": {
+        "front": {
+          "areaM2": 73.102,
+          "relief": 0.629,
+          "contrast": 0.195,
+          "blankM": 1.063,
+          "corner": [
+            38,
+            24
+          ]
+        },
+        "rear": {
+          "areaM2": 73.102,
+          "relief": 0.629,
+          "contrast": 0.194,
+          "blankM": 1.063,
+          "corner": [
+            38,
+            24
+          ]
+        },
+        "left": {
+          "areaM2": 57.82,
+          "relief": 0.666,
+          "contrast": 0.19,
+          "blankM": 0.375,
+          "corner": [
+            25,
+            74
+          ]
+        },
+        "right": {
+          "areaM2": 57.82,
+          "relief": 0.67,
+          "contrast": 0.188,
+          "blankM": 0.375,
+          "corner": [
+            25,
+            74
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "d2c983fafe07042a968a92a5c492f9cf5cee8b85e350be1fe1afbcec4faae1fb",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_waterwheel_master_smithy",
+    "vertices": 266764,
+    "calls": 3,
+    "lod1": 123912,
+    "submitted": {
+      "vertices": 267440,
+      "calls": 5,
+      "triangles": 134394
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 26
+    },
+    "survey": {
+      "areaM2": 245.578,
+      "faces": {
+        "front": {
+          "areaM2": 69.105,
+          "relief": 0.727,
+          "contrast": 0.121,
+          "blankM": 0.375,
+          "corner": [
+            36,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 69.105,
+          "relief": 0.624,
+          "contrast": 0.206,
+          "blankM": 0.938,
+          "corner": [
+            69,
+            8
+          ]
+        },
+        "left": {
+          "areaM2": 53.684,
+          "relief": 0.705,
+          "contrast": 0.164,
+          "blankM": 0.688,
+          "corner": [
+            85,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 53.684,
+          "relief": 0.736,
+          "contrast": 0.16,
+          "blankM": 0.375,
+          "corner": [
+            68,
+            19
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "8bdb3ec0fe672d5c2281e91ca737057effd81a8500c09140341c16a2fe5da44d",
+    "status": "PASS",
+    "errors": []
+  }
+]

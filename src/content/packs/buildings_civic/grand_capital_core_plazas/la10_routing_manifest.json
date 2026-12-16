@@ -1,0 +1,760 @@
+{
+  "schemaVersion": "1.0.0",
+  "session": "Session 2 - LA10",
+  "baselineCommit": "be8a991",
+  "auditedUnder": "Neon Skill 15 + Turn 14 Zero-Conflict Review",
+  "zeroConflictPolicy": "Contains ONLY 10 brand-new la10_*.js modules + this manifest + verification evidence. Zero tracked files modified.",
+  "modules": [
+    {
+      "seat": "Carbon-01",
+      "id": "c9_cap_fg_basalt_muster_platform",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_basalt_muster_platform.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 33942,
+      "sha256": "2d25b5d12378b8620310a6e20a2216c8e4ae2ae1b187365bffa6b569d975ba1a",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 149.14,
+        "weak": [],
+        "vertices": 104388,
+        "draws": 3,
+        "lod1": 61112,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.4063,
+            "y": -0.875,
+            "z": -4.9063
+          },
+          "max": {
+            "x": 5.4063,
+            "y": 10.125,
+            "z": 4.9063
+          }
+        },
+        "channels": {
+          "glassPanes": 26,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 37.652,
+            "relief": 0.598,
+            "contrast": 0.112,
+            "blankM": 0.5,
+            "corner": [
+              34,
+              30
+            ]
+          },
+          "rear": {
+            "areaM2": 37.652,
+            "relief": 0.566,
+            "contrast": 0.107,
+            "blankM": 0.5,
+            "corner": [
+              34,
+              30
+            ]
+          },
+          "left": {
+            "areaM2": 36.918,
+            "relief": 0.532,
+            "contrast": 0.097,
+            "blankM": 0.563,
+            "corner": [
+              70,
+              26
+            ]
+          },
+          "right": {
+            "areaM2": 36.918,
+            "relief": 0.532,
+            "contrast": 0.103,
+            "blankM": 0.563,
+            "corner": [
+              70,
+              26
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-02",
+      "id": "c9_cap_fg_beast_hunt_monument",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_beast_hunt_monument.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 28146,
+      "sha256": "06f396289fddee5072fa8c8af6e2ec919e4c1bbc505163c5d117705b72e76331",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 139.344,
+        "weak": [],
+        "vertices": 155252,
+        "draws": 3,
+        "lod1": 67260,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -4.5313,
+            "y": -0.875,
+            "z": -4.5313
+          },
+          "max": {
+            "x": 4.5313,
+            "y": 10,
+            "z": 4.5313
+          }
+        },
+        "channels": {
+          "glassPanes": 8,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 34.813,
+            "relief": 0.629,
+            "contrast": 0.107,
+            "blankM": 0.813,
+            "corner": [
+              78,
+              37
+            ]
+          },
+          "rear": {
+            "areaM2": 34.813,
+            "relief": 0.629,
+            "contrast": 0.107,
+            "blankM": 0.813,
+            "corner": [
+              78,
+              37
+            ]
+          },
+          "left": {
+            "areaM2": 34.859,
+            "relief": 0.629,
+            "contrast": 0.107,
+            "blankM": 0.813,
+            "corner": [
+              78,
+              37
+            ]
+          },
+          "right": {
+            "areaM2": 34.859,
+            "relief": 0.629,
+            "contrast": 0.107,
+            "blankM": 0.813,
+            "corner": [
+              78,
+              37
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-03",
+      "id": "c9_cap_fg_heated_stone_stables",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heated_stone_stables.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 37730,
+      "sha256": "f26eacdcda56342b53828fac922893dd534d7c40c05ce270ea56425d9879f6da",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 162.61,
+        "weak": [],
+        "vertices": 145072,
+        "draws": 3,
+        "lod1": 60112,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.2188,
+            "y": -0.875,
+            "z": -3.9063
+          },
+          "max": {
+            "x": 5.2188,
+            "y": 9.0625,
+            "z": 3.9063
+          }
+        },
+        "channels": {
+          "glassPanes": 35,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 49.992,
+            "relief": 0.648,
+            "contrast": 0.093,
+            "blankM": 1.313,
+            "corner": [
+              82,
+              37
+            ]
+          },
+          "rear": {
+            "areaM2": 49.992,
+            "relief": 0.562,
+            "contrast": 0.217,
+            "blankM": 1.313,
+            "corner": [
+              82,
+              14
+            ]
+          },
+          "left": {
+            "areaM2": 31.313,
+            "relief": 0.652,
+            "contrast": 0.144,
+            "blankM": 0.5,
+            "corner": [
+              44,
+              76
+            ]
+          },
+          "right": {
+            "areaM2": 31.313,
+            "relief": 0.646,
+            "contrast": 0.146,
+            "blankM": 0.5,
+            "corner": [
+              44,
+              76
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-04",
+      "id": "c9_cap_fg_heavy_timber_hunters_hall",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_heavy_timber_hunters_hall.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 44690,
+      "sha256": "49d74345f73fe2439e2bcbb28a2f730d682eef6c58dfb2c62523241c4835c73a",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 195.648,
+        "weak": [],
+        "vertices": 184120,
+        "draws": 3,
+        "lod1": 76160,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.75,
+            "y": -0.875,
+            "z": -4.5938
+          },
+          "max": {
+            "x": 5.75,
+            "y": 10.4375,
+            "z": 4.5938
+          }
+        },
+        "channels": {
+          "glassPanes": 26,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 54.758,
+            "relief": 0.59,
+            "contrast": 0.084,
+            "blankM": 1.063,
+            "corner": [
+              84,
+              30
+            ]
+          },
+          "rear": {
+            "areaM2": 54.758,
+            "relief": 0.553,
+            "contrast": 0.099,
+            "blankM": 0.625,
+            "corner": [
+              53,
+              14
+            ]
+          },
+          "left": {
+            "areaM2": 43.066,
+            "relief": 0.508,
+            "contrast": 0.126,
+            "blankM": 1.813,
+            "corner": [
+              68,
+              14
+            ]
+          },
+          "right": {
+            "areaM2": 43.066,
+            "relief": 0.651,
+            "contrast": 0.099,
+            "blankM": 0.688,
+            "corner": [
+              65,
+              31
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-05",
+      "id": "c9_cap_fg_thickwall_supply_armory",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_thickwall_supply_armory.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 48638,
+      "sha256": "443c3d134ebad336d8f5f2f7a42c660ceb2940c728badb410b419d761c1402ab",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 187.688,
+        "weak": [],
+        "vertices": 184592,
+        "draws": 3,
+        "lod1": 74300,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -6.1563,
+            "y": -0.875,
+            "z": -4.7188
+          },
+          "max": {
+            "x": 6.1563,
+            "y": 10.875,
+            "z": 4.7188
+          }
+        },
+        "channels": {
+          "glassPanes": 48,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 43.668,
+            "relief": 0.683,
+            "contrast": 0.144,
+            "blankM": 0.438,
+            "corner": [
+              47,
+              14
+            ]
+          },
+          "rear": {
+            "areaM2": 43.668,
+            "relief": 0.671,
+            "contrast": 0.153,
+            "blankM": 0.438,
+            "corner": [
+              47,
+              14
+            ]
+          },
+          "left": {
+            "areaM2": 50.176,
+            "relief": 0.659,
+            "contrast": 0.149,
+            "blankM": 0.438,
+            "corner": [
+              47,
+              14
+            ]
+          },
+          "right": {
+            "areaM2": 50.176,
+            "relief": 0.707,
+            "contrast": 0.143,
+            "blankM": 0.625,
+            "corner": [
+              54,
+              14
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-06",
+      "id": "c9_cap_fg_three_tier_beacon_keep",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_three_tier_beacon_keep.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 33872,
+      "sha256": "234e10af84ec7c6f9d395028a1a3e12499c78573b10ff1a4ed6b49f3af29a6bf",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 117.548,
+        "weak": [],
+        "vertices": 168164,
+        "draws": 3,
+        "lod1": 88100,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.3438,
+            "y": -1,
+            "z": -5.125
+          },
+          "max": {
+            "x": 5.3438,
+            "y": 13.5,
+            "z": 5.125
+          }
+        },
+        "channels": {
+          "glassPanes": 22,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 28.805,
+            "relief": 0.612,
+            "contrast": 0.047,
+            "blankM": 0.563,
+            "corner": [
+              94,
+              35
+            ]
+          },
+          "rear": {
+            "areaM2": 28.805,
+            "relief": 0.56,
+            "contrast": 0.048,
+            "blankM": 0.563,
+            "corner": [
+              94,
+              20
+            ]
+          },
+          "left": {
+            "areaM2": 29.969,
+            "relief": 0.53,
+            "contrast": 0.043,
+            "blankM": 0.563,
+            "corner": [
+              58,
+              19
+            ]
+          },
+          "right": {
+            "areaM2": 29.969,
+            "relief": 0.53,
+            "contrast": 0.043,
+            "blankM": 0.563,
+            "corner": [
+              58,
+              19
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-07",
+      "id": "c9_cap_iv_brass_gear_clocktower",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_brass_gear_clocktower.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 26948,
+      "sha256": "58ea6a038b1b9e28eca6f326d60a27a0c0943d44b66138973eead79dddcf04d9",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 185.382,
+        "weak": [],
+        "vertices": 212380,
+        "draws": 3,
+        "lod1": 84288,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -3.8438,
+            "y": -0.875,
+            "z": -3.6563
+          },
+          "max": {
+            "x": 3.8438,
+            "y": 12.25,
+            "z": 3.6563
+          }
+        },
+        "channels": {
+          "glassPanes": 12,
+          "clothParts": 4,
+          "kineticParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 45.73,
+            "relief": 0.632,
+            "contrast": 0.171,
+            "blankM": 1,
+            "corner": [
+              64,
+              21
+            ]
+          },
+          "rear": {
+            "areaM2": 45.73,
+            "relief": 0.632,
+            "contrast": 0.174,
+            "blankM": 1,
+            "corner": [
+              64,
+              21
+            ]
+          },
+          "left": {
+            "areaM2": 46.961,
+            "relief": 0.629,
+            "contrast": 0.177,
+            "blankM": 0.438,
+            "corner": [
+              27,
+              17
+            ]
+          },
+          "right": {
+            "areaM2": 46.961,
+            "relief": 0.637,
+            "contrast": 0.169,
+            "blankM": 0.438,
+            "corner": [
+              27,
+              17
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-08",
+      "id": "c9_cap_iv_granite_twin_causeway",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_granite_twin_causeway.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 33590,
+      "sha256": "78b588bfc202740df0c8cdb9a273286f805c7e76b6eaa49fdc2fcf6698168e1f",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 173.156,
+        "weak": [],
+        "vertices": 145380,
+        "draws": 3,
+        "lod1": 69304,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.2813,
+            "y": -0.875,
+            "z": -3.2813
+          },
+          "max": {
+            "x": 5.2813,
+            "y": 9.1875,
+            "z": 3.2813
+          }
+        },
+        "channels": {
+          "glassPanes": 54,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 49.367,
+            "relief": 0.605,
+            "contrast": 0.096,
+            "blankM": 0.625,
+            "corner": [
+              26,
+              61
+            ]
+          },
+          "rear": {
+            "areaM2": 49.367,
+            "relief": 0.605,
+            "contrast": 0.097,
+            "blankM": 0.625,
+            "corner": [
+              26,
+              61
+            ]
+          },
+          "left": {
+            "areaM2": 37.211,
+            "relief": 0.554,
+            "contrast": 0.097,
+            "blankM": 0.688,
+            "corner": [
+              53,
+              17
+            ]
+          },
+          "right": {
+            "areaM2": 37.211,
+            "relief": 0.554,
+            "contrast": 0.092,
+            "blankM": 0.688,
+            "corner": [
+              53,
+              17
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-09",
+      "id": "c9_cap_iv_redanvil_prime_forge",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_redanvil_prime_forge.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 38736,
+      "sha256": "6bb202d2e7665eae9963459a0eaf5ec71e0bf180a47a2d9788eaf0d46cbaa8de",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 198.938,
+        "weak": [],
+        "vertices": 180280,
+        "draws": 3,
+        "lod1": 76792,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.9063,
+            "y": -0.875,
+            "z": -4.4063
+          },
+          "max": {
+            "x": 5.9063,
+            "y": 10.875,
+            "z": 4.4063
+          }
+        },
+        "channels": {
+          "glassPanes": 40,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 56.539,
+            "relief": 0.653,
+            "contrast": 0.179,
+            "blankM": 1.125,
+            "corner": [
+              85,
+              87
+            ]
+          },
+          "rear": {
+            "areaM2": 56.539,
+            "relief": 0.725,
+            "contrast": 0.181,
+            "blankM": 0.563,
+            "corner": [
+              64,
+              14
+            ]
+          },
+          "left": {
+            "areaM2": 42.93,
+            "relief": 0.473,
+            "contrast": 0.24,
+            "blankM": 2.063,
+            "corner": [
+              64,
+              14
+            ]
+          },
+          "right": {
+            "areaM2": 42.93,
+            "relief": 0.473,
+            "contrast": 0.241,
+            "blankM": 2.063,
+            "corner": [
+              64,
+              14
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-10",
+      "id": "c9_cap_iv_stone_vault_alehall",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la10_stone_vault_alehall.js",
+      "targetCoordinator": "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js",
+      "bytes": 27030,
+      "sha256": "b9d5fb0abf97e7bf65862cc2085d2ff28511336883c337f755de17a7ddfe0f93",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 139.554,
+        "weak": [],
+        "vertices": 155860,
+        "draws": 3,
+        "lod1": 70612,
+        "lod1Draws": 3,
+        "bounds": {
+          "min": {
+            "x": -5.4063,
+            "y": -0.875,
+            "z": -4.2188
+          },
+          "max": {
+            "x": 5.4063,
+            "y": 8.875,
+            "z": 4.2188
+          }
+        },
+        "channels": {
+          "glassPanes": 18,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 40.082,
+            "relief": 0.658,
+            "contrast": 0.104,
+            "blankM": 0.938,
+            "corner": [
+              81,
+              39
+            ]
+          },
+          "rear": {
+            "areaM2": 40.082,
+            "relief": 0.554,
+            "contrast": 0.105,
+            "blankM": 1.563,
+            "corner": [
+              80,
+              14
+            ]
+          },
+          "left": {
+            "areaM2": 29.695,
+            "relief": 0.689,
+            "contrast": 0.065,
+            "blankM": 1.125,
+            "corner": [
+              66,
+              21
+            ]
+          },
+          "right": {
+            "areaM2": 29.695,
+            "relief": 0.645,
+            "contrast": 0.079,
+            "blankM": 0.563,
+            "corner": [
+              65,
+              14
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

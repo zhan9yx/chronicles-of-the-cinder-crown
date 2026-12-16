@@ -1,0 +1,68 @@
+{
+  "wave": "LA08",
+  "packId": "pack_c9_world_event_and_estate_blueprints",
+  "packDir": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints",
+  "generatedAt": "2026-12-16",
+  "routes": [
+    {
+      "entryId": "c9_blp_whitebirch_spring_villa",
+      "modulePath": "la08_whitebirch_villa.js",
+      "name": "白桦泉木别墅",
+      "nameEn": "Whitebirch Spring Villa"
+    },
+    {
+      "entryId": "c9_blp_highland_hearth_manor",
+      "modulePath": "la08_highland_manor.js",
+      "name": "高原石暖炉庄",
+      "nameEn": "Highland Hearth Manor"
+    },
+    {
+      "entryId": "c9_blp_baycliff_belvedere_villa",
+      "modulePath": "la08_baycliff_villa.js",
+      "name": "海湾崖观景墅",
+      "nameEn": "Baycliff Belvedere Villa"
+    },
+    {
+      "entryId": "c9_blp_huntgear_tannery_branch",
+      "modulePath": "la08_huntgear_tannery.js",
+      "name": "猎具鞣革分铺",
+      "nameEn": "Huntgear Tannery Branch"
+    },
+    {
+      "entryId": "c9_blp_corner_horology_branch",
+      "modulePath": "la08_corner_horology.js",
+      "name": "街角钟表分铺",
+      "nameEn": "Corner Horology Branch"
+    },
+    {
+      "entryId": "c9_blp_silk_dyehouse_branch",
+      "modulePath": "la08_silk_dyehouse.js",
+      "name": "丝绸双染分馆",
+      "nameEn": "Silk Dyehouse Branch"
+    },
+    {
+      "entryId": "c9_blp_brickoven_bakery_branch",
+      "modulePath": "la08_brickoven_bakery.js",
+      "name": "砖炉烘焙分铺",
+      "nameEn": "Brickoven Bakery Branch"
+    },
+    {
+      "entryId": "c9_blp_renewed_stone_watchtower",
+      "modulePath": "la08_renewed_watchtower.js",
+      "name": "新石修缮哨塔",
+      "nameEn": "Renewed Stone Watchtower"
+    },
+    {
+      "entryId": "c9_blp_rebraced_timber_granary",
+      "modulePath": "la08_rebraced_granary.js",
+      "name": "新梁加固谷仓",
+      "nameEn": "Rebraced Timber Granary"
+    },
+    {
+      "entryId": "c9_blp_reopened_hearth_smithy",
+      "modulePath": "la08_reopened_smithy.js",
+      "name": "重开张铁匠铺",
+      "nameEn": "Reopened Hearth Smithy"
+    }
+  ]
+}

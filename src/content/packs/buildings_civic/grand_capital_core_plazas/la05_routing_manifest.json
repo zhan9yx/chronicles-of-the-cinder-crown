@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA05-capital10",
+  "packId": "pack_c9_grand_capital_core_plazas",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding ./la05_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c9_cap_dc_sun_crown_chancery",
+      "shortName": "sun_crown_chancery",
+      "label": "金顶圣冠厅",
+      "batch": "A",
+      "module": "./la05_sun_crown_chancery.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 31
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_dc_sundial_obelisk_fountain",
+      "shortName": "sundial_obelisk_fountain",
+      "label": "日晷方尖泉",
+      "batch": "A",
+      "module": "./la05_sundial_obelisk_fountain.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_cap_dc_knights_concord_keep",
+      "shortName": "knights_concord_keep",
+      "label": "骑士演武楼",
+      "batch": "A",
+      "module": "./la05_knights_concord_keep.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 34
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_dc_vaulted_grain_arcade",
+      "shortName": "vaulted_grain_arcade",
+      "label": "丰饶粮市廊",
+      "batch": "A",
+      "module": "./la05_vaulted_grain_arcade.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_dc_belfry_tapestry_atelier",
+      "shortName": "belfry_tapestry_atelier",
+      "label": "钟楼织毯坊",
+      "batch": "A",
+      "module": "./la05_belfry_tapestry_atelier.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 30
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_dc_twin_arch_rivergate",
+      "shortName": "twin_arch_rivergate",
+      "label": "双拱漕运楼",
+      "batch": "B",
+      "module": "./la05_twin_arch_rivergate.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 2,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 32
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_cap_wb_rootwoven_council_spire",
+      "shortName": "rootwoven_council_spire",
+      "label": "盘根议政厅",
+      "batch": "B",
+      "module": "./la05_rootwoven_council_spire.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 3,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 34
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_wb_canopy_lantern_bridge",
+      "shortName": "canopy_lantern_bridge",
+      "label": "树冠提灯桥",
+      "batch": "B",
+      "module": "./la05_canopy_lantern_bridge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_wb_lattice_flora_conservatory",
+      "shortName": "lattice_flora_conservatory",
+      "label": "花窗温室馆",
+      "batch": "B",
+      "module": "./la05_lattice_flora_conservatory.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 2,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 38
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_cap_wb_silvermirror_moon_pavilion",
+      "shortName": "silvermirror_moon_pavilion",
+      "label": "映月临湖亭",
+      "batch": "B",
+      "module": "./la05_silvermirror_moon_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    }
+  ]
+}
