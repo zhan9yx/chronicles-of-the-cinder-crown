@@ -35,6 +35,20 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _atFwMod0 from './at2_01_home_brewing_oak_cask.js';
+import * as _atFwMod1 from './at2_01_home_compost_ferment_bin.js';
+import * as _atFwMod2 from './at2_01_home_copper_alembic_still.js';
+import * as _atFwMod3 from './at2_01_home_gabled_wood_beehive.js';
+import * as _atFwMod4 from './at2_01_home_glass_greenhouse.js';
+import * as _atFwMod5 from './at2_02_home_herb_wood_planter.js';
+import * as _atFwMod6 from './at2_02_home_lakeside_fishing_dock.js';
+import * as _atFwMod7 from './at2_02_home_live_fish_tub.js';
+import * as _atFwMod8 from './at2_02_home_net_drying_rack.js';
+import * as _atFwMod9 from './at2_03_home_willow_fish_creel.js';
+import * as _atFwMod10 from './at2_03_home_wood_milking_stand.js';
+import * as _atFwMod11 from './at2_03_home_wool_shearing_table.js';
+import * as _atFwMod12 from './wt_02_bluestone_water_trough.js';
+import * as _atFwMod13 from './wt_02_hay_feeding_trough.js';
 
 const MAT_IRON = 'hammered_iron';
 const MAT_GLASS = 'translucent_glass';
@@ -2273,7 +2287,334 @@ export const HOMESTEAD_PART1_BUILDERS = Object.freeze({
   },
 });
 
+
+const _AT_FW_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function _parseAtFwTint(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const raw = val.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw.slice(1), 16);
+    if (/^0x[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw.slice(2), 16);
+    if (/^[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw, 16);
+  }
+  return fallback;
+}
+
+function _collectAtFwChildNames(root, out = new Set()) {
+  if (!root || typeof root !== 'object') return out;
+  for (const child of root.children || []) {
+    if (child?.name) out.add(child.name);
+    _collectAtFwChildNames(child, out);
+  }
+  return out;
+}
+
+function _normalizeAtFwGlassPane(p) {
+  if (!p || typeof p !== 'object') return p;
+  const needsTint =
+    typeof p.tint === 'string' ||
+    (p.tint === undefined && (p.tintHex !== undefined || p.colorHex !== undefined || p.color !== undefined));
+  if (Array.isArray(p.position) && Array.isArray(p.size) && p.rot === undefined && !needsTint) {
+    return p;
+  }
+  const position = Array.isArray(p.position)
+    ? p.position
+    : Array.isArray(p.pos)
+      ? p.pos
+      : Number.isFinite(p.cx)
+        ? [p.cx, p.cy, p.cz]
+        : null;
+  const size = Array.isArray(p.size)
+    ? p.size
+    : Number.isFinite(p.w) && Number.isFinite(p.h)
+      ? [p.w, p.h]
+      : Number.isFinite(p.widthM) && Number.isFinite(p.heightM)
+        ? [p.widthM, p.heightM]
+        : null;
+  if (!position || !size) return p;
+  const rotation = Array.isArray(p.rotation)
+    ? p.rotation
+    : Array.isArray(p.rot)
+      ? p.rot
+      : [p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0];
+  return Object.freeze({
+    position: Object.freeze([...position]),
+    size: Object.freeze([...size]),
+    rotation: Object.freeze([...rotation]),
+    tint: _parseAtFwTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+    ...(Number.isFinite(p.opacity) ? { opacity: p.opacity } : {}),
+  });
+}
+
+function _normalizeAtFwClothPart(p, idx) {
+  if (!p || typeof p !== 'object') return p;
+  const pin = p.pin === 'left' ? 'left' : 'top';
+  const hasBadPin = p.pin !== undefined && p.pin !== 'top' && p.pin !== 'left';
+  const needsTint =
+    typeof p.tint === 'string' ||
+    (p.tint === undefined && (p.color !== undefined || p.colorHex !== undefined || p.tintHex !== undefined));
+  if (
+    Array.isArray(p.position) &&
+    Array.isArray(p.size) &&
+    Array.isArray(p.rotation) &&
+    !hasBadPin &&
+    !needsTint &&
+    Number.isFinite(p.amplitude) &&
+    Number.isFinite(p.phase)
+  ) {
+    return p;
+  }
+  const size = Array.isArray(p.size)
+    ? p.size
+    : Number.isFinite(p.w) && Number.isFinite(p.h)
+      ? [p.w, p.h]
+      : Number.isFinite(p.widthM) && Number.isFinite(p.heightM)
+        ? [p.widthM, p.heightM]
+        : null;
+  let position = null;
+  if (Array.isArray(p.position)) {
+    position = p.position;
+  } else if (Array.isArray(p.pos)) {
+    position = p.pos;
+  } else if (Array.isArray(p.anchor) && size) {
+    const centerY = pin === 'top' ? +(p.anchor[1] - size[1] * 0.5).toFixed(5) : p.anchor[1];
+    position = [p.anchor[0], centerY, p.anchor[2]];
+  } else if (Number.isFinite(p.cx)) {
+    position = [p.cx, p.cy, p.cz];
+  }
+  if (!position || !size) return p;
+  const idStr = typeof p.id === 'string' ? p.id : '';
+  const defaultRot =
+    Array.isArray(p.anchor) && /_left$/i.test(idStr)
+      ? [0, -Math.PI * 0.5, 0]
+      : Array.isArray(p.anchor) && /_right$/i.test(idStr)
+        ? [0, Math.PI * 0.5, 0]
+        : [p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0];
+  const rotation = Array.isArray(p.rotation) ? p.rotation : Array.isArray(p.rot) ? p.rot : defaultRot;
+  return Object.freeze({
+    position: Object.freeze([...position]),
+    size: Object.freeze([...size]),
+    rotation: Object.freeze([...rotation]),
+    tint: _parseAtFwTint(p.tint ?? p.colorHex ?? p.tintHex ?? p.color, 0x962626),
+    pin,
+    amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+    phase: Number.isFinite(p.phase) ? p.phase : idx * 0.71,
+  });
+}
+
+function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
+  if (Number.isFinite(targetMinY) && allBufLists.length > 0) {
+    let bufMinY = Infinity;
+    for (const list of allBufLists) {
+      for (const buf of list) {
+        const pos = buf?.positions;
+        if (!pos) continue;
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < bufMinY) bufMinY = pos[i];
+        }
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 1e-4) {
+      const seen = new Set();
+      for (const list of allBufLists) {
+        for (const buf of list) {
+          const pos = buf?.positions;
+          if (!pos || seen.has(pos)) continue;
+          seen.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+          if (buf.bounds?.min && buf.bounds?.max) {
+            buf.bounds.min.y = +(buf.bounds.min.y + deltaY).toFixed(5);
+            buf.bounds.max.y = +(buf.bounds.max.y + deltaY).toFixed(5);
+          }
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.max) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + deltaY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + deltaY).toFixed(5);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seen.has(arr)) {
+            seen.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb.max) {
+            bb.min.y = +(bb.min.y + deltaY).toFixed(5);
+            bb.max.y = +(bb.max.y + deltaY).toFixed(5);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = _collectAtFwChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) =>
+        p &&
+        typeof p.node === 'string' &&
+        _AT_FW_KINETIC_MODES.has(p.mode) &&
+        Array.isArray(p.axis) &&
+        p.axis.length === 3 &&
+        childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.length > 0) {
+    let changed = false;
+    const next = handle.glassPanes.map((p) => {
+      const np = _normalizeAtFwGlassPane(p);
+      if (np !== p) changed = true;
+      return np;
+    });
+    if (changed) handle.glassPanes = Object.freeze(next);
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.length > 0) {
+    let changed = false;
+    const next = handle.clothParts.map((p, idx) => {
+      const np = _normalizeAtFwClothPart(p, idx);
+      if (np !== p) changed = true;
+      return np;
+    });
+    if (changed) handle.clothParts = Object.freeze(next);
+  }
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) {
+    handle.spec = Object.freeze({
+      id: mod?.entryId || '',
+      voxelSizeMeters: handle.stats?.voxelSizeMeters ?? 0.02,
+      grade: 'v3_mastercraft',
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters) && Number.isFinite(handle.spec?.voxelSizeMeters)) {
+    handle.stats.voxelSizeMeters = handle.spec.voxelSizeMeters;
+  }
+  const specGrade =
+    typeof handle.spec?.grade === 'string'
+      ? handle.spec.grade
+      : typeof mod?.spec?.grade === 'string'
+        ? mod.spec.grade
+        : null;
+  if (!handle.grade || typeof handle.grade !== 'string') handle.grade = specGrade || 'v3_mastercraft';
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic && rawAtomic.version === 1 && ('ports' in rawAtomic) !== ('item' in rawAtomic)) {
+    handle.atomicSpec = rawAtomic;
+  } else if (rawAtomic) {
+    if (!handle.atomicMetadata) handle.atomicMetadata = rawAtomic;
+    delete handle.atomicSpec;
+  }
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  if (waterLayout) {
+    handle.waterLayout = waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _buildAtFwDelegate(id, ctx, cfg) {
+  const opts = typeof id === 'object' && id !== null ? id : (ctx || {});
+  const origInspect = opts.inspectGrid;
+  const mergedCtx = {
+    ...opts,
+    lodLevel: opts.lodLevel ?? opts.lod ?? 0,
+    ...(cfg.clearZeroColorVoxels
+      ? {
+          inspectGrid(g, tag) {
+            if (g?.cells) {
+              for (let i = 0; i < g.cells.length; i += 1) {
+                if (g.cells[i] === 0x01000000) g.cells[i] = 0;
+              }
+            }
+            return origInspect?.(g, tag);
+          },
+        }
+      : {}),
+  };
+  const targetId = typeof id === 'string' ? id : (cfg.mod.entryId || '');
+  const raw = cfg.oneArg ? cfg.mod.build(mergedCtx) : cfg.mod.build(targetId, mergedCtx);
+  return _finalizeAtFwHandle(raw, cfg.mod, cfg.waterLayout || null);
+}
+
+function _upgradeAtFwEntry(entry, cfg) {
+  const base = entry.budgetVariant || entry;
+  const up = upgrade(base, (idOrCtx, maybeCtx) => _buildAtFwDelegate(idOrCtx, maybeCtx, cfg), cfg.vs, cfg.span);
+  const hasV1Atomic = Boolean(
+    cfg.mod.atomicSpec &&
+      cfg.mod.atomicSpec.version === 1 &&
+      ('ports' in cfg.mod.atomicSpec) !== ('item' in cfg.mod.atomicSpec)
+  );
+  const fmBase = up.furnishingMeta || {};
+  const fmMod = cfg.mod.furnishingMeta || null;
+  let mergedFm = up.furnishingMeta;
+  if (fmMod) {
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      ...(fmBase.heightM ? { heightM: fmBase.heightM } : {}),
+      ...(fmBase.colliders ? { colliders: fmBase.colliders } : {}),
+    };
+    if (hasV1Atomic && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  }
+  const out = {
+    ...up,
+    bounds: cfg.bounds,
+    ...(cfg.mod.spec ? { spec: cfg.mod.spec } : {}),
+    ...(cfg.mod.spec?.waterBasin ? { waterBasin: cfg.mod.spec.waterBasin } : {}),
+    ...(hasV1Atomic ? { atomicSpec: cfg.mod.atomicSpec } : {}),
+    ...(!hasV1Atomic && cfg.mod.atomicSpec ? { atomicMetadata: cfg.mod.atomicSpec } : {}),
+    ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
+    ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(cfg.mod.facadePlan ? { facadePlan: cfg.mod.facadePlan } : {}),
+    ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _AT_FW_DELEGATES = Object.freeze({
+  c6_home_brewing_oak_cask: Object.freeze({ mod: _atFwMod0, vs: 0.016, span: Object.freeze([81, 79, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.648, y: 0, z: -0.512 }), max: Object.freeze({ x: 0.648, y: 1.264, z: 0.512 }) }), oneArg: false }),
+  c6_home_compost_ferment_bin: Object.freeze({ mod: _atFwMod1, vs: 0.015, span: Object.freeze([108, 76, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.81, y: 0, z: -0.435 }), max: Object.freeze({ x: 0.81, y: 1.14, z: 0.435 }) }), oneArg: false }),
+  c6_home_copper_alembic_still: Object.freeze({ mod: _atFwMod2, vs: 0.016, span: Object.freeze([103, 113, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.824, y: 0, z: -0.392 }), max: Object.freeze({ x: 0.824, y: 1.808, z: 0.392 }) }), oneArg: false }),
+  c6_home_gabled_wood_beehive: Object.freeze({ mod: _atFwMod3, vs: 0.014, span: Object.freeze([69, 103, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -0.483, y: 0, z: -0.385 }), max: Object.freeze({ x: 0.483, y: 1.442, z: 0.385 }) }), oneArg: false }),
+  c6_home_glass_greenhouse: Object.freeze({ mod: _atFwMod4, vs: 0.02, span: Object.freeze([136, 124, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -1.36, y: 0, z: -1 }), max: Object.freeze({ x: 1.36, y: 2.48, z: 1 }) }), oneArg: false }),
+  c6_home_herb_wood_planter: Object.freeze({ mod: _atFwMod5, vs: 0.014, span: Object.freeze([93, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.651, y: 0, z: -0.378 }), max: Object.freeze({ x: 0.651, y: 0.952, z: 0.378 }) }), oneArg: false }),
+  c6_home_lakeside_fishing_dock: Object.freeze({ mod: _atFwMod6, vs: 0.02, span: Object.freeze([114, 79, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -1.14, y: 0, z: -0.73 }), max: Object.freeze({ x: 1.14, y: 1.58, z: 0.73 }) }), oneArg: false }),
+  c6_home_live_fish_tub: Object.freeze({ mod: _atFwMod7, vs: 0.015, span: Object.freeze([80, 64, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6, y: 0, z: -0.4875 }), max: Object.freeze({ x: 0.6, y: 0.96, z: 0.4875 }) }), oneArg: false }),
+  c6_home_net_drying_rack: Object.freeze({ mod: _atFwMod8, vs: 0.017, span: Object.freeze([129, 114, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0965, y: 0, z: -0.3995 }), max: Object.freeze({ x: 1.0965, y: 1.938, z: 0.3995 }) }), oneArg: false }),
+  c6_home_willow_fish_creel: Object.freeze({ mod: _atFwMod9, vs: 0.014, span: Object.freeze([55, 42, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.385, y: 0, z: -0.259 }), max: Object.freeze({ x: 0.385, y: 0.588, z: 0.259 }) }), oneArg: false }),
+  c6_home_wood_milking_stand: Object.freeze({ mod: _atFwMod10, vs: 0.015, span: Object.freeze([104, 91, 59]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.4425 }), max: Object.freeze({ x: 0.78, y: 1.365, z: 0.4425 }) }), oneArg: false }),
+  c6_home_wool_shearing_table: Object.freeze({ mod: _atFwMod11, vs: 0.015, span: Object.freeze([97, 73, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7275, y: 0, z: -0.3675 }), max: Object.freeze({ x: 0.7275, y: 1.095, z: 0.3675 }) }), oneArg: false }),
+  c6_home_bluestone_water_trough: Object.freeze({ mod: _atFwMod12, vs: 0.016, span: Object.freeze([110, 66, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.88, y: 0, z: -0.48 }), max: Object.freeze({ x: 0.88, y: 1.056, z: 0.48 }) }), oneArg: true, waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "bluestone_spring_trough_cavity", outlineXZ: Object.freeze([Object.freeze([-0.476, -0.204]), Object.freeze([0.652, -0.204]), Object.freeze([0.652, 0.22]), Object.freeze([-0.476, 0.22])]), bottomY: 0.32, levelY: 0.616, rimY: 0.64, waveM: 0.01 })]), flows: Object.freeze([Object.freeze({ id: "bamboo_spring_spout_pour", kind: "pour", source: Object.freeze([-0.32, 0.824, 0.008]), receiver: "bluestone_spring_trough_cavity", landingXZ: Object.freeze([-0.22, 0.008]), widthM: 0.036 })]) }) }),
+  c6_home_hay_feeding_trough: Object.freeze({ mod: _atFwMod13, vs: 0.016, span: Object.freeze([101, 83, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -0.808, y: 0, z: -0.424 }), max: Object.freeze({ x: 0.808, y: 1.328, z: 0.424 }) }), oneArg: true, waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "manger_side_drinking_basin", outlineXZ: Object.freeze([Object.freeze([0.284, -0.292]), Object.freeze([0.74, -0.292]), Object.freeze([0.74, 0.292]), Object.freeze([0.284, 0.292])]), bottomY: 0.4, levelY: 0.592, rimY: 0.672, waveM: 0.008 })]), flows: Object.freeze([]) }) }),
+});
+
 export function upgradeHomesteadPart1Entry(entry) {
+  if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
+    return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
+  }
   const spec = HOMESTEAD_PART1_BUILDERS[entry.id];
   if (!spec) return entry;
   const base = upgrade(entry, spec.build, spec.vs, spec.span);

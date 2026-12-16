@@ -1,0 +1,540 @@
+{
+  "wave": "AT2-04",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "items": [
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_guild_dossier_cabinet",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_guild_dossier_cabinet.js",
+      "bytes": 16454,
+      "sha256": "18ab4319b956d044f1af9104d9072c3f666d3c86aa8f7a3b2d8ce5cb5f897376",
+      "lod0": {
+        "vertices": 28216,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 18648,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.38,
+      "bounds": {
+        "min": {
+          "x": -0.884,
+          "y": 0,
+          "z": -0.391
+        },
+        "max": {
+          "x": 0.884,
+          "y": 2.159,
+          "z": 0.391
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "text",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.833,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_herb_drying_cabinet",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_herb_drying_cabinet.js",
+      "bytes": 16683,
+      "sha256": "4d2393ccb437ec3fe0fc8989dfb2258b262fa9f694b73fcd455bc99be123bab4",
+      "lod0": {
+        "vertices": 27864,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 11900,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1,
+      "bounds": {
+        "min": {
+          "x": -0.712,
+          "y": 0,
+          "z": -0.352
+        },
+        "max": {
+          "x": 0.712,
+          "y": 2.08,
+          "z": 0.352
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "door",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.944,
+        "articulations": 4
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_lute_chord_rack",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_lute_chord_rack.js",
+      "bytes": 13891,
+      "sha256": "046a7ba3bb07ef8890b8693662d50326ec1d52d3076bec0d6a1887fa59c425c8",
+      "lod0": {
+        "vertices": 15860,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 14108,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.86,
+      "bounds": {
+        "min": {
+          "x": -0.6975,
+          "y": 0,
+          "z": -0.3075
+        },
+        "max": {
+          "x": 0.6975,
+          "y": 2.07,
+          "z": 0.3075
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.375,
+        "articulations": 1
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 1
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_mortar_dosing_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_mortar_dosing_desk.js",
+      "bytes": 12912,
+      "sha256": "972adb93c8e65de2b0b6646e11b27d6369a547922cae8eea2a74b9a3cd3617c8",
+      "lod0": {
+        "vertices": 20008,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 10244,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.36,
+      "bounds": {
+        "min": {
+          "x": -0.904,
+          "y": 0,
+          "z": -0.376
+        },
+        "max": {
+          "x": 0.904,
+          "y": 1.36,
+          "z": 0.376
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.8,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_movable_type_press",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_movable_type_press.js",
+      "bytes": 19933,
+      "sha256": "978dd6909296769b66eb62e01f5b6a8dd08b95954e47a4b0d43d5dbba333ba27",
+      "lod0": {
+        "vertices": 41864,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 35844,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.76,
+      "bounds": {
+        "min": {
+          "x": -0.808,
+          "y": 0,
+          "z": -0.544
+        },
+        "max": {
+          "x": 0.808,
+          "y": 1.728,
+          "z": 0.544
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "control",
+          "input",
+          "output",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.848,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_pawnbroker_high_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pawnbroker_high_desk.js",
+      "bytes": 17164,
+      "sha256": "a998f60159c8f589602ed3a5d21c5e8b2797aac55d59823aee2874eb970237f4",
+      "lod0": {
+        "vertices": 21776,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 11996,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.96,
+      "bounds": {
+        "min": {
+          "x": -0.768,
+          "y": 0,
+          "z": -0.312
+        },
+        "max": {
+          "x": 0.768,
+          "y": 1.44,
+          "z": 0.312
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "counter",
+          "station",
+          "text",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.992,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_pelt_stretcher_frame",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pelt_stretcher_frame.js",
+      "bytes": 14946,
+      "sha256": "6b8e8a913472f4234667390c3702c277e95268fb420bba8aba29a3b36298fef5",
+      "lod0": {
+        "vertices": 12956,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 7236,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.24,
+      "bounds": {
+        "min": {
+          "x": -0.792,
+          "y": 0,
+          "z": -0.392
+        },
+        "max": {
+          "x": 0.792,
+          "y": 1.952,
+          "z": 0.392
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.304,
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_pitch_resonance_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pitch_resonance_desk.js",
+      "bytes": 15258,
+      "sha256": "6fd8e3f786c3cf4df16b83f50117a5c18aa1beea597abaf3882cb10f2ae9cc3a",
+      "lod0": {
+        "vertices": 12340,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 7556,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.98,
+      "bounds": {
+        "min": {
+          "x": -0.78,
+          "y": 0,
+          "z": -0.315
+        },
+        "max": {
+          "x": 0.78,
+          "y": 1.23,
+          "z": 0.315
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.78,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_silk_bolt_rack",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_silk_bolt_rack.js",
+      "bytes": 18253,
+      "sha256": "2f3585f5b015bc8bd135630a32938000f9afb49ea720fd66fe44dea920edfb32",
+      "lod0": {
+        "vertices": 32748,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 17228,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.41,
+      "bounds": {
+        "min": {
+          "x": -0.88,
+          "y": 0,
+          "z": -0.4
+        },
+        "max": {
+          "x": 0.88,
+          "y": 1.824,
+          "z": 0.4
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.384,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_furn_specimen_glass_case",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_specimen_glass_case.js",
+      "bytes": 17282,
+      "sha256": "9e6235bf6e2f55f4dd291b59d2d4a53ae6f632d7c9e9a61de8bb1c8208e1a771",
+      "lod0": {
+        "vertices": 20580,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 11504,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.88,
+      "bounds": {
+        "min": {
+          "x": -0.64,
+          "y": 0,
+          "z": -0.344
+        },
+        "max": {
+          "x": 0.64,
+          "y": 1.952,
+          "z": 0.344
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "door",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.736,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 5,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    }
+  ]
+}

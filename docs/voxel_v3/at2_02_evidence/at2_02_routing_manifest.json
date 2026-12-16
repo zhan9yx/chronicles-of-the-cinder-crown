@@ -1,0 +1,261 @@
+{
+  "wave": "AT2-02",
+  "generatedAt": "2026-12-16T11:37:18.811Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c6_home_herb_wood_planter",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_herb_wood_planter.js",
+      "bytes": 12741,
+      "sha256": "6540afdc4362cf9987bd5f509e3d8e65426472b38d3d6ca067ead87a055d0562",
+      "footprintM2": 0.98,
+      "lod0Vertices": 12900,
+      "lod1Vertices": 7816,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "resource",
+          "station",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.49,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c6_home_hide_stretching_frame",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_hide_stretching_frame.js",
+      "bytes": 13186,
+      "sha256": "0bef96c27b2da1220d140d97d13fee0642e071c7bb5421576a64ab5e085ef639",
+      "footprintM2": 1.42,
+      "lod0Vertices": 19296,
+      "lod1Vertices": 10524,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.336,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c6_home_indigo_dye_stone_vat",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_indigo_dye_stone_vat.js",
+      "bytes": 16864,
+      "sha256": "5db5a47cef81b1493af870abd2bbfaad83b4c0cec25456be7e0ec29471e50fa7",
+      "footprintM2": 1.89,
+      "lod0Vertices": 41804,
+      "lod1Vertices": 37380,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "water",
+          "input",
+          "output",
+          "storage",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.416,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c6_home_lakeside_fishing_dock",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_lakeside_fishing_dock.js",
+      "bytes": 15905,
+      "sha256": "9a555797dade39c6fb7e84206f914e90cd3c918f3f3fbc46481cb05f4ae80058",
+      "footprintM2": 3.33,
+      "lod0Vertices": 26988,
+      "lod1Vertices": 20500,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "seat",
+          "display",
+          "surface",
+          "storage",
+          "light"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.52,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c6_home_live_fish_tub",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_live_fish_tub.js",
+      "bytes": 16187,
+      "sha256": "6bc18cec3920b2c7eefbc50e2ee934be54a21d5c5608c29ce8909a674222b20e",
+      "footprintM2": 1.17,
+      "lod0Vertices": 59656,
+      "lod1Vertices": 16252,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "water",
+          "storage",
+          "display",
+          "surface",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.645,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c6_home_net_drying_rack",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_net_drying_rack.js",
+      "bytes": 11498,
+      "sha256": "344cc307c10c7bc4cafbb00cdb864f16c4a66ddfd82e0493c3fa50f17c51f59c",
+      "footprintM2": 1.75,
+      "lod0Vertices": 32080,
+      "lod1Vertices": 11716,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "seat",
+          "display",
+          "surface",
+          "input",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.459,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c6_home_patio_tea_table",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_patio_tea_table.js",
+      "bytes": 13269,
+      "sha256": "2f4ab5d40c437bae58e9f13b427a62bee8915a68672e31c6d8011183257740eb",
+      "footprintM2": 1.48,
+      "lod0Vertices": 26724,
+      "lod1Vertices": 10696,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.78,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c6_home_rattan_rocking_chair",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_rattan_rocking_chair.js",
+      "bytes": 12726,
+      "sha256": "c786264b0f3670b96129eb3d3c30a3c564c5431a60ff9dfa913044761180e548",
+      "footprintM2": 0.66,
+      "lod0Vertices": 29944,
+      "lod1Vertices": 11428,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "seat",
+          "rest",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.448,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c6_home_stone_flour_quern",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_stone_flour_quern.js",
+      "bytes": 15694,
+      "sha256": "d70baca3af3e0315fdb46b9ffa222dfa77ed65c2221b93b90728f4250b8903fa",
+      "footprintM2": 1.26,
+      "lod0Vertices": 28512,
+      "lod1Vertices": 27108,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "control",
+          "input",
+          "output",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.78,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c6_home_treadle_weaving_loom",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_02_home_treadle_weaving_loom.js",
+      "bytes": 18794,
+      "sha256": "a3441cec5984d56f6c5c04e6ed09890d9d89f25b553d2817cf584ea742b03c6d",
+      "footprintM2": 1.65,
+      "lod0Vertices": 31612,
+      "lod1Vertices": 20948,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "seat",
+          "input",
+          "output",
+          "control",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.896,
+        "articulations": 3
+      }
+    }
+  ]
+}

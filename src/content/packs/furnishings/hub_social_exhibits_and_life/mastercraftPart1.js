@@ -30,6 +30,17 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _atFwMod0 from './at2_05_exh_artisan_crest_casket.js';
+import * as _atFwMod1 from './at2_05_exh_attire_turntable_dais.js';
+import * as _atFwMod2 from './at2_05_exh_auction_gavel_rostrum.js';
+import * as _atFwMod3 from './at2_05_exh_carved_twinblade_rack.js';
+import * as _atFwMod4 from './at2_06_exh_draped_cloak_mannequin.js';
+import * as _atFwMod5 from './at2_06_exh_four_realms_rate_board.js';
+import * as _atFwMod6 from './at2_06_exh_grand_guild_bounty_board.js';
+import * as _atFwMod7 from './at2_06_exh_miniature_estate_table.js';
+import * as _atFwMod8 from './at2_06_exh_party_recruit_board.js';
+import * as _atFwMod9 from './at2_06_exh_provenance_weapon_vitrine.js';
+import * as _atFwMod10 from './at2_06_exh_velvet_relic_pedestal.js';
 
 export const PART1_HUB_EXHIBIT_IDS = Object.freeze([
   'c9_exh_provenance_weapon_vitrine',
@@ -1742,7 +1753,292 @@ function rebuildUpgradedExhibitSockets(entry, bounds) {
 
 let _hubExhibitPart1ScopeSeq = 0;
 
+
+const _AT_FW_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function _parseAtFwTint(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const raw = val.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw.slice(1), 16);
+    if (/^0x[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw.slice(2), 16);
+    if (/^[0-9a-fA-F]{6}$/.test(raw)) return Number.parseInt(raw, 16);
+  }
+  return fallback;
+}
+
+function _collectAtFwChildNames(root, out = new Set()) {
+  if (!root || typeof root !== 'object') return out;
+  for (const child of root.children || []) {
+    if (child?.name) out.add(child.name);
+    _collectAtFwChildNames(child, out);
+  }
+  return out;
+}
+
+function _normalizeAtFwGlassPane(p) {
+  if (!p || typeof p !== 'object') return p;
+  const needsTint =
+    typeof p.tint === 'string' ||
+    (p.tint === undefined && (p.tintHex !== undefined || p.colorHex !== undefined || p.color !== undefined));
+  if (Array.isArray(p.position) && Array.isArray(p.size) && p.rot === undefined && !needsTint) {
+    return p;
+  }
+  const position = Array.isArray(p.position)
+    ? p.position
+    : Array.isArray(p.pos)
+      ? p.pos
+      : Number.isFinite(p.cx)
+        ? [p.cx, p.cy, p.cz]
+        : null;
+  const size = Array.isArray(p.size)
+    ? p.size
+    : Number.isFinite(p.w) && Number.isFinite(p.h)
+      ? [p.w, p.h]
+      : Number.isFinite(p.widthM) && Number.isFinite(p.heightM)
+        ? [p.widthM, p.heightM]
+        : null;
+  if (!position || !size) return p;
+  const rotation = Array.isArray(p.rotation)
+    ? p.rotation
+    : Array.isArray(p.rot)
+      ? p.rot
+      : [p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0];
+  return Object.freeze({
+    position: Object.freeze([...position]),
+    size: Object.freeze([...size]),
+    rotation: Object.freeze([...rotation]),
+    tint: _parseAtFwTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+    ...(Number.isFinite(p.opacity) ? { opacity: p.opacity } : {}),
+  });
+}
+
+function _normalizeAtFwClothPart(p, idx) {
+  if (!p || typeof p !== 'object') return p;
+  const pin = p.pin === 'left' ? 'left' : 'top';
+  const hasBadPin = p.pin !== undefined && p.pin !== 'top' && p.pin !== 'left';
+  const needsTint =
+    typeof p.tint === 'string' ||
+    (p.tint === undefined && (p.color !== undefined || p.colorHex !== undefined || p.tintHex !== undefined));
+  if (
+    Array.isArray(p.position) &&
+    Array.isArray(p.size) &&
+    Array.isArray(p.rotation) &&
+    !hasBadPin &&
+    !needsTint &&
+    Number.isFinite(p.amplitude) &&
+    Number.isFinite(p.phase)
+  ) {
+    return p;
+  }
+  const size = Array.isArray(p.size)
+    ? p.size
+    : Number.isFinite(p.w) && Number.isFinite(p.h)
+      ? [p.w, p.h]
+      : Number.isFinite(p.widthM) && Number.isFinite(p.heightM)
+        ? [p.widthM, p.heightM]
+        : null;
+  let position = null;
+  if (Array.isArray(p.position)) {
+    position = p.position;
+  } else if (Array.isArray(p.pos)) {
+    position = p.pos;
+  } else if (Array.isArray(p.anchor) && size) {
+    const centerY = pin === 'top' ? +(p.anchor[1] - size[1] * 0.5).toFixed(5) : p.anchor[1];
+    position = [p.anchor[0], centerY, p.anchor[2]];
+  } else if (Number.isFinite(p.cx)) {
+    position = [p.cx, p.cy, p.cz];
+  }
+  if (!position || !size) return p;
+  const idStr = typeof p.id === 'string' ? p.id : '';
+  const defaultRot =
+    Array.isArray(p.anchor) && /_left$/i.test(idStr)
+      ? [0, -Math.PI * 0.5, 0]
+      : Array.isArray(p.anchor) && /_right$/i.test(idStr)
+        ? [0, Math.PI * 0.5, 0]
+        : [p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0];
+  const rotation = Array.isArray(p.rotation) ? p.rotation : Array.isArray(p.rot) ? p.rot : defaultRot;
+  return Object.freeze({
+    position: Object.freeze([...position]),
+    size: Object.freeze([...size]),
+    rotation: Object.freeze([...rotation]),
+    tint: _parseAtFwTint(p.tint ?? p.colorHex ?? p.tintHex ?? p.color, 0x962626),
+    pin,
+    amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+    phase: Number.isFinite(p.phase) ? p.phase : idx * 0.71,
+  });
+}
+
+function _finalizeAtFwHandle(handle, mod, waterLayout = null) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
+  if (Number.isFinite(targetMinY) && allBufLists.length > 0) {
+    let bufMinY = Infinity;
+    for (const list of allBufLists) {
+      for (const buf of list) {
+        const pos = buf?.positions;
+        if (!pos) continue;
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < bufMinY) bufMinY = pos[i];
+        }
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 1e-4) {
+      const seen = new Set();
+      for (const list of allBufLists) {
+        for (const buf of list) {
+          const pos = buf?.positions;
+          if (!pos || seen.has(pos)) continue;
+          seen.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+          if (buf.bounds?.min && buf.bounds?.max) {
+            buf.bounds.min.y = +(buf.bounds.min.y + deltaY).toFixed(5);
+            buf.bounds.max.y = +(buf.bounds.max.y + deltaY).toFixed(5);
+          }
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.max) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + deltaY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + deltaY).toFixed(5);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seen.has(arr)) {
+            seen.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb.max) {
+            bb.min.y = +(bb.min.y + deltaY).toFixed(5);
+            bb.max.y = +(bb.max.y + deltaY).toFixed(5);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = _collectAtFwChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) =>
+        p &&
+        typeof p.node === 'string' &&
+        _AT_FW_KINETIC_MODES.has(p.mode) &&
+        Array.isArray(p.axis) &&
+        p.axis.length === 3 &&
+        childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.length > 0) {
+    let changed = false;
+    const next = handle.glassPanes.map((p) => {
+      const np = _normalizeAtFwGlassPane(p);
+      if (np !== p) changed = true;
+      return np;
+    });
+    if (changed) handle.glassPanes = Object.freeze(next);
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.length > 0) {
+    let changed = false;
+    const next = handle.clothParts.map((p, idx) => {
+      const np = _normalizeAtFwClothPart(p, idx);
+      if (np !== p) changed = true;
+      return np;
+    });
+    if (changed) handle.clothParts = Object.freeze(next);
+  }
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) {
+    handle.spec = Object.freeze({
+      id: mod?.entryId || '',
+      voxelSizeMeters: handle.stats?.voxelSizeMeters ?? 0.02,
+      grade: 'v3_mastercraft',
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters) && Number.isFinite(handle.spec?.voxelSizeMeters)) {
+    handle.stats.voxelSizeMeters = handle.spec.voxelSizeMeters;
+  }
+  if (!handle.grade) handle.grade = handle.spec?.grade || mod?.spec?.grade || 'v3_mastercraft';
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.atomicSpec && mod?.atomicSpec) handle.atomicSpec = mod.atomicSpec;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  if (waterLayout) {
+    handle.waterLayout = waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _buildAtFwDelegate(id, ctx, cfg) {
+  const opts = typeof id === 'object' && id !== null ? id : (ctx || {});
+  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const targetId = typeof id === 'string' ? id : (cfg.mod.entryId || '');
+  const raw = cfg.oneArg ? cfg.mod.build(mergedCtx) : cfg.mod.build(targetId, mergedCtx);
+  return _finalizeAtFwHandle(raw, cfg.mod, cfg.waterLayout || null);
+}
+
+function _upgradeAtFwEntry(entry, cfg) {
+  const base = entry.budgetVariant || entry;
+  const up = upgrade(base, (idOrCtx, maybeCtx) => _buildAtFwDelegate(idOrCtx, maybeCtx, cfg), cfg.vs, cfg.span);
+  const fmBase = up.furnishingMeta || {};
+  const fmMod = cfg.mod.furnishingMeta || null;
+  let mergedFm = up.furnishingMeta;
+  if (fmMod) {
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      ...(fmBase.heightM ? { heightM: fmBase.heightM } : {}),
+      ...(fmBase.colliders ? { colliders: fmBase.colliders } : {}),
+    };
+    if (cfg.mod.atomicSpec && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  }
+  const out = {
+    ...up,
+    bounds: cfg.bounds,
+    ...(cfg.mod.spec ? { spec: cfg.mod.spec } : {}),
+    ...(cfg.mod.spec?.waterBasin ? { waterBasin: cfg.mod.spec.waterBasin } : {}),
+    ...(cfg.mod.atomicSpec ? { atomicSpec: cfg.mod.atomicSpec } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _AT_FW_DELEGATES = Object.freeze({
+  c9_exh_artisan_crest_casket: Object.freeze({ mod: _atFwMod0, vs: 0.015, span: Object.freeze([72, 87, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.54, y: 0, z: -0.375 }), max: Object.freeze({ x: 0.54, y: 1.305, z: 0.375 }) }), oneArg: false }),
+  c9_exh_attire_turntable_dais: Object.freeze({ mod: _atFwMod1, vs: 0.018, span: Object.freeze([89, 56, 89]), bounds: Object.freeze({ min: Object.freeze({ x: -0.801, y: 0, z: -0.801 }), max: Object.freeze({ x: 0.801, y: 1.008, z: 0.801 }) }), oneArg: false }),
+  c9_exh_auction_gavel_rostrum: Object.freeze({ mod: _atFwMod2, vs: 0.016, span: Object.freeze([84, 78, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.672, y: 0, z: -0.576 }), max: Object.freeze({ x: 0.672, y: 1.248, z: 0.576 }) }), oneArg: false }),
+  c9_exh_carved_twinblade_rack: Object.freeze({ mod: _atFwMod3, vs: 0.016, span: Object.freeze([84, 96, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.672, y: 0, z: -0.304 }), max: Object.freeze({ x: 0.672, y: 1.536, z: 0.304 }) }), oneArg: false }),
+  c9_exh_draped_cloak_mannequin: Object.freeze({ mod: _atFwMod4, vs: 0.015, span: Object.freeze([49, 118, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3675, y: 0, z: -0.36 }), max: Object.freeze({ x: 0.3675, y: 1.77, z: 0.36 }) }), oneArg: false }),
+  c9_exh_four_realms_rate_board: Object.freeze({ mod: _atFwMod5, vs: 0.017, span: Object.freeze([120, 125, 39]), bounds: Object.freeze({ min: Object.freeze({ x: -1.02, y: 0, z: -0.3315 }), max: Object.freeze({ x: 1.02, y: 2.125, z: 0.3315 }) }), oneArg: false }),
+  c9_exh_grand_guild_bounty_board: Object.freeze({ mod: _atFwMod6, vs: 0.019, span: Object.freeze([140, 128, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -1.33, y: 0, z: -0.399 }), max: Object.freeze({ x: 1.33, y: 2.432, z: 0.399 }) }), oneArg: false }),
+  c9_exh_miniature_estate_table: Object.freeze({ mod: _atFwMod7, vs: 0.018, span: Object.freeze([118, 78, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.062, y: 0, z: -0.684 }), max: Object.freeze({ x: 1.062, y: 1.404, z: 0.684 }) }), oneArg: false }),
+  c9_exh_party_recruit_board: Object.freeze({ mod: _atFwMod8, vs: 0.017, span: Object.freeze([101, 120, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8585, y: 0, z: -0.3485 }), max: Object.freeze({ x: 0.8585, y: 2.04, z: 0.3485 }) }), oneArg: false }),
+  c9_exh_provenance_weapon_vitrine: Object.freeze({ mod: _atFwMod9, vs: 0.016, span: Object.freeze([92, 124, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.736, y: 0, z: -0.352 }), max: Object.freeze({ x: 0.736, y: 1.984, z: 0.352 }) }), oneArg: false }),
+  c9_exh_velvet_relic_pedestal: Object.freeze({ mod: _atFwMod10, vs: 0.015, span: Object.freeze([49, 109, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3675, y: 0, z: -0.3675 }), max: Object.freeze({ x: 0.3675, y: 1.635, z: 0.3675 }) }), oneArg: false }),
+});
+
 export function buildHubExhibitsPart1V3(id, ctx = {}) {
+  if (Object.hasOwn(_AT_FW_DELEGATES, id)) {
+    return _buildAtFwDelegate(id, ctx, _AT_FW_DELEGATES[id]);
+  }
   const fn = PART1_HUB_EXHIBIT_BUILDERS[id];
   if (!fn) {
     throw new Error(`Unknown Hub Exhibits Part 1 V3 asset id: ${id}`);
@@ -1798,6 +2094,9 @@ const PART1_W12_SUPPORT_SURFACES = Object.freeze({
 });
 
 export function upgradeHubExhibitsPart1Entry(entry) {
+  if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
+    return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
+  }
   if (!PART1_HUB_EXHIBIT_BUILDERS[entry.id]) {
     return entry;
   }

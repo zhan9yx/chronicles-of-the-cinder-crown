@@ -1,0 +1,259 @@
+{
+  "wave": "AT2-04",
+  "generatedAt": "2026-12-16T11:51:41.416Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c8_shop_furn_guild_dossier_cabinet",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_guild_dossier_cabinet.js",
+      "bytes": 16454,
+      "sha256": "18ab4319b956d044f1af9104d9072c3f666d3c86aa8f7a3b2d8ce5cb5f897376",
+      "footprintM2": 1.38,
+      "lod0Vertices": 28216,
+      "lod1Vertices": 18648,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "text",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.833,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_herb_drying_cabinet",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_herb_drying_cabinet.js",
+      "bytes": 16683,
+      "sha256": "4d2393ccb437ec3fe0fc8989dfb2258b262fa9f694b73fcd455bc99be123bab4",
+      "footprintM2": 1,
+      "lod0Vertices": 27864,
+      "lod1Vertices": 11900,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "door",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.944,
+        "articulations": 4
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_lute_chord_rack",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_lute_chord_rack.js",
+      "bytes": 13891,
+      "sha256": "046a7ba3bb07ef8890b8693662d50326ec1d52d3076bec0d6a1887fa59c425c8",
+      "footprintM2": 0.86,
+      "lod0Vertices": 15860,
+      "lod1Vertices": 14108,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.375,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_mortar_dosing_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_mortar_dosing_desk.js",
+      "bytes": 12912,
+      "sha256": "972adb93c8e65de2b0b6646e11b27d6369a547922cae8eea2a74b9a3cd3617c8",
+      "footprintM2": 1.36,
+      "lod0Vertices": 20008,
+      "lod1Vertices": 10244,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.8,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_movable_type_press",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_movable_type_press.js",
+      "bytes": 19933,
+      "sha256": "978dd6909296769b66eb62e01f5b6a8dd08b95954e47a4b0d43d5dbba333ba27",
+      "footprintM2": 1.76,
+      "lod0Vertices": 41864,
+      "lod1Vertices": 35844,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "control",
+          "input",
+          "output",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.848,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_pawnbroker_high_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pawnbroker_high_desk.js",
+      "bytes": 17164,
+      "sha256": "a998f60159c8f589602ed3a5d21c5e8b2797aac55d59823aee2874eb970237f4",
+      "footprintM2": 0.96,
+      "lod0Vertices": 21776,
+      "lod1Vertices": 11996,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "counter",
+          "station",
+          "text",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.992,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_pelt_stretcher_frame",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pelt_stretcher_frame.js",
+      "bytes": 14946,
+      "sha256": "6b8e8a913472f4234667390c3702c277e95268fb420bba8aba29a3b36298fef5",
+      "footprintM2": 1.24,
+      "lod0Vertices": 12956,
+      "lod1Vertices": 7236,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.304,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_pitch_resonance_desk",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_pitch_resonance_desk.js",
+      "bytes": 15258,
+      "sha256": "6fd8e3f786c3cf4df16b83f50117a5c18aa1beea597abaf3882cb10f2ae9cc3a",
+      "footprintM2": 0.98,
+      "lod0Vertices": 12340,
+      "lod1Vertices": 7556,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.78,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_silk_bolt_rack",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_silk_bolt_rack.js",
+      "bytes": 18253,
+      "sha256": "2f3585f5b015bc8bd135630a32938000f9afb49ea720fd66fe44dea920edfb32",
+      "footprintM2": 1.41,
+      "lod0Vertices": 32748,
+      "lod1Vertices": 17228,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.384,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_specimen_glass_case",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_04_shop_furn_specimen_glass_case.js",
+      "bytes": 17282,
+      "sha256": "9e6235bf6e2f55f4dd291b59d2d4a53ae6f632d7c9e9a61de8bb1c8208e1a771",
+      "footprintM2": 0.88,
+      "lod0Vertices": 20580,
+      "lod1Vertices": 11504,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "door",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.736,
+        "articulations": 3
+      }
+    }
+  ]
+}

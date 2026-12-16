@@ -1,0 +1,546 @@
+{
+  "wave": "AT2-01",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "items": [
+    {
+      "status": "PASS",
+      "entryId": "c6_home_beeswax_candle_bench",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_beeswax_candle_bench.js",
+      "bytes": 14924,
+      "sha256": "9f1d82eb034cc05b597a467fe62acfe834d4b25908c6f5c93dd616fc987607f7",
+      "lod0": {
+        "vertices": 18908,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 10180,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.17,
+      "bounds": {
+        "min": {
+          "x": -0.81,
+          "y": 0,
+          "z": -0.36
+        },
+        "max": {
+          "x": 0.81,
+          "y": 1.62,
+          "z": 0.36
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "input",
+          "fuel",
+          "output",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.72,
+        "articulations": 1
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_brewing_oak_cask",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_brewing_oak_cask.js",
+      "bytes": 18363,
+      "sha256": "80d7cc5a7531e0f0853653b044ab11380170f004e29ddf8a90a13e97df9c0814",
+      "lod0": {
+        "vertices": 66172,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 60780,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.33,
+      "bounds": {
+        "min": {
+          "x": -0.648,
+          "y": 0,
+          "z": -0.512
+        },
+        "max": {
+          "x": 0.648,
+          "y": 1.264,
+          "z": 0.512
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "storage",
+          "water",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.416,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_carpenter_planing_bench",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_carpenter_planing_bench.js",
+      "bytes": 18734,
+      "sha256": "dc12fcd668f004131cce29b13a939910a87c27f96375c045d94dfd15b5b2ac9e",
+      "lod0": {
+        "vertices": 21664,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 11588,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.45,
+      "bounds": {
+        "min": {
+          "x": -0.915,
+          "y": 0,
+          "z": -0.3975
+        },
+        "max": {
+          "x": 0.915,
+          "y": 1.02,
+          "z": 0.3975
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "control",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.855,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_compost_ferment_bin",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_compost_ferment_bin.js",
+      "bytes": 17265,
+      "sha256": "893f3344428aabcc99a3a7aa2f58d964aafd6103bbc0a2b570cf5e5ddece5687",
+      "lod0": {
+        "vertices": 106368,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 29184,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.41,
+      "bounds": {
+        "min": {
+          "x": -0.81,
+          "y": 0,
+          "z": -0.435
+        },
+        "max": {
+          "x": 0.81,
+          "y": 1.14,
+          "z": 0.435
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "storage",
+          "output",
+          "surface",
+          "display"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.99,
+        "articulations": 4
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_copper_alembic_still",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_copper_alembic_still.js",
+      "bytes": 15633,
+      "sha256": "3f5ccbbbec6c96919f36dcb550bc55c785e84a87d9cf4766bccd70a9466d33c7",
+      "lod0": {
+        "vertices": 78784,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 26528,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.29,
+      "bounds": {
+        "min": {
+          "x": -0.824,
+          "y": 0,
+          "z": -0.392
+        },
+        "max": {
+          "x": 0.824,
+          "y": 1.808,
+          "z": 0.392
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "fuel",
+          "water",
+          "control",
+          "output",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.624,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_courtyard_wood_swing",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_courtyard_wood_swing.js",
+      "bytes": 15741,
+      "sha256": "27d7aa4dbf263b804dab9c76470bcf91d1eaaadaeb87992e06ca804b5ca31c79",
+      "lod0": {
+        "vertices": 32844,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 19872,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 3.39,
+      "bounds": {
+        "min": {
+          "x": -1.161,
+          "y": 0,
+          "z": -0.729
+        },
+        "max": {
+          "x": 1.161,
+          "y": 2.232,
+          "z": 0.729
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "surface",
+          "display"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.486,
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_gabled_wood_beehive",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_gabled_wood_beehive.js",
+      "bytes": 17570,
+      "sha256": "3d07f7fb8c0c8297e9643a4363e0eeba355e4148c1831dcc12facdf73e8985b1",
+      "lod0": {
+        "vertices": 20280,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 13540,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.74,
+      "bounds": {
+        "min": {
+          "x": -0.483,
+          "y": 0,
+          "z": -0.385
+        },
+        "max": {
+          "x": 0.483,
+          "y": 1.442,
+          "z": 0.385
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "resource",
+          "output",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.406,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_glass_greenhouse",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_glass_greenhouse.js",
+      "bytes": 22703,
+      "sha256": "4cb7ac4330655ec41722d00d4a18774c38bcd3526028036b7590cfdd0ac92da3",
+      "lod0": {
+        "vertices": 121244,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 57612,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 5.44,
+      "bounds": {
+        "min": {
+          "x": -1.36,
+          "y": 0,
+          "z": -1
+        },
+        "max": {
+          "x": 1.36,
+          "y": 2.48,
+          "z": 1
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "station",
+          "door",
+          "control",
+          "surface",
+          "display",
+          "storage",
+          "water"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.92,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 23,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_hemp_clothesline_rack",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_hemp_clothesline_rack.js",
+      "bytes": 16344,
+      "sha256": "e7c8f8e1a1e8c9870e55a94454862775cb9635514d8949ae4d6b27c7b937b701",
+      "lod0": {
+        "vertices": 24468,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 14784,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.11,
+      "bounds": {
+        "min": {
+          "x": -1.048,
+          "y": 0,
+          "z": -0.264
+        },
+        "max": {
+          "x": 1.048,
+          "y": 2.032,
+          "z": 0.264
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.288,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 2,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_home_herb_drying_rack",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_01_home_herb_drying_rack.js",
+      "bytes": 14349,
+      "sha256": "f866362e7eafee714da96081bffb2998f22b8e51e5da6edf8b8c277e1992ef18",
+      "lod0": {
+        "vertices": 34024,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 13860,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.08,
+      "bounds": {
+        "min": {
+          "x": -0.824,
+          "y": 0,
+          "z": -0.328
+        },
+        "max": {
+          "x": 0.824,
+          "y": 1.936,
+          "z": 0.328
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.8,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    }
+  ]
+}

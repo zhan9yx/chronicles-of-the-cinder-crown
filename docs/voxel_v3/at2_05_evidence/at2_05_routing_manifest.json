@@ -1,0 +1,253 @@
+{
+  "wave": "AT2-05",
+  "generatedAt": "2026-12-16T11:51:53.810Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c8_shop_furn_stepped_book_wall",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_05_shop_furn_stepped_book_wall.js",
+      "bytes": 15542,
+      "sha256": "94222c6a7c27a952729790ad30811e56efad9e1c5b8dc293f4bf826b8ada94b9",
+      "footprintM2": 1.69,
+      "lod0Vertices": 16320,
+      "lod1Vertices": 11312,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "surface",
+          "text",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.784,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_tactical_sand_table",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_05_shop_furn_tactical_sand_table.js",
+      "bytes": 18125,
+      "sha256": "ea81ebd31d95af0c92dee3995957d4da0581f397969c456b89a089b4a2cc31e8",
+      "footprintM2": 3.32,
+      "lod0Vertices": 51448,
+      "lod1Vertices": 43784,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.918,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_tailor_cutting_table",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_05_shop_furn_tailor_cutting_table.js",
+      "bytes": 14285,
+      "sha256": "5430c21fa74e8cde9ca9da5f96b06d8df071abca855ad4a89d88eddbe543f239",
+      "footprintM2": 2.16,
+      "lod0Vertices": 19032,
+      "lod1Vertices": 7552,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.864,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_artisan_crest_casket",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_artisan_crest_casket.js",
+      "bytes": 13734,
+      "sha256": "e0f8d77d40d5caab46957bf4ade998f3ed6ca787204e5f502249842c525380ea",
+      "footprintM2": 0.81,
+      "lod0Vertices": 14524,
+      "lod1Vertices": 7904,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.72,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c9_exh_attire_turntable_dais",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_attire_turntable_dais.js",
+      "bytes": 17239,
+      "sha256": "972fc9f92fc7660734365346e9163f8896d1df3e0d23b804f904f65692eb17b2",
+      "footprintM2": 2.57,
+      "lod0Vertices": 36336,
+      "lod1Vertices": 13908,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "text",
+          "control",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.36,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_auction_gavel_rostrum",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_auction_gavel_rostrum.js",
+      "bytes": 18526,
+      "sha256": "c36c949721c92047b0e6b5fff726cecd9861811dbc26264d62e5605100b9169c",
+      "footprintM2": 1.55,
+      "lod0Vertices": 18480,
+      "lod1Vertices": 16036,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.088,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c9_exh_bard_tip_coffer_stand",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_bard_tip_coffer_stand.js",
+      "bytes": 16371,
+      "sha256": "b626699161937e05543113d842e28893a48d1b11c1892894a0d81d97b44e4f03",
+      "footprintM2": 0.58,
+      "lod0Vertices": 22400,
+      "lod1Vertices": 18792,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "storage",
+          "display",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.9,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c9_exh_caravan_sample_wagon",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_caravan_sample_wagon.js",
+      "bytes": 18567,
+      "sha256": "e64d5d169fb3b2a495bc3a3a3a0ac7d7187934dbcee947288a0376458a96048d",
+      "footprintM2": 4.66,
+      "lod0Vertices": 28812,
+      "lod1Vertices": 21232,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "surface",
+          "display",
+          "cargo",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.88,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c9_exh_carrier_dove_post_pillar",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_carrier_dove_post_pillar.js",
+      "bytes": 16221,
+      "sha256": "f545c51dab87c06bd5236c1da1e565ee59cb94e3ccada57af37ae0ca03b07196",
+      "footprintM2": 0.72,
+      "lod0Vertices": 24716,
+      "lod1Vertices": 12000,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "surface",
+          "display",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.976,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_carved_twinblade_rack",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_05_exh_carved_twinblade_rack.js",
+      "bytes": 15649,
+      "sha256": "eaba66f9fa04d66720d495cb6ad569c411f9397e7a05e4cbf9cbcf90f6638f87",
+      "footprintM2": 0.82,
+      "lod0Vertices": 16260,
+      "lod1Vertices": 7124,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.48,
+        "articulations": 3
+      }
+    }
+  ]
+}

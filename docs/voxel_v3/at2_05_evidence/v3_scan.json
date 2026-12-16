@@ -1,0 +1,9 @@
+{
+  "wave": "AT2-05",
+  "status": "PASS",
+  "scanned": 10,
+  "totalPorts": 61,
+  "maxLod0Vertices": 51448,
+  "maxLod1Vertices": 43784,
+  "maxDraws": 3
+}

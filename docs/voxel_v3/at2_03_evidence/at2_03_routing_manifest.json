@@ -1,0 +1,260 @@
+{
+  "wave": "AT2-03",
+  "generatedAt": "2026-12-16T11:37:31.826Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c6_home_willow_fish_creel",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_03_home_willow_fish_creel.js",
+      "bytes": 12270,
+      "sha256": "2734c2ba6f37a5c9c986805eb48b482ebf0c01e1636107053f890728b3e9c4c5",
+      "footprintM2": 0.4,
+      "lod0Vertices": 37696,
+      "lod1Vertices": 10252,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "storage",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.588,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c6_home_wood_chopping_block",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_03_home_wood_chopping_block.js",
+      "bytes": 13139,
+      "sha256": "797383e3601ae2611d6482dab465fbddef28a9ae625908379e77d232bb0c49d6",
+      "footprintM2": 1.08,
+      "lod0Vertices": 22616,
+      "lod1Vertices": 9400,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.616,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c6_home_wood_milking_stand",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_03_home_wood_milking_stand.js",
+      "bytes": 15038,
+      "sha256": "46160b3bc28a6100abd21c231e14557d3b3b0d568e948dfddc0ac735358e004b",
+      "footprintM2": 1.38,
+      "lod0Vertices": 14120,
+      "lod1Vertices": 11960,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "seat",
+          "input",
+          "output",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.375,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c6_home_wool_shearing_table",
+      "modulePath": "src/content/packs/furnishings/isekai_slow_life_homestead/at2_03_home_wool_shearing_table.js",
+      "bytes": 14900,
+      "sha256": "f260e668df95652d877c723105c8180375afe262968f62f90baeecff0f1880df",
+      "footprintM2": 1.07,
+      "lod0Vertices": 19636,
+      "lod1Vertices": 9372,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "storage",
+          "display"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.795,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_armor_fitting_stand",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_armor_fitting_stand.js",
+      "bytes": 13973,
+      "sha256": "c28823ba55861c26d264a31a30396c357c31fbed1a6a7bf825d07b6bc63c4f51",
+      "footprintM2": 0.5,
+      "lod0Vertices": 19396,
+      "lod1Vertices": 8752,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.72,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_blade_test_dummy",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_blade_test_dummy.js",
+      "bytes": 16251,
+      "sha256": "6f08bc84ca47f5a8c9499db9ab23b4e172f14bf232e43bd02f88debec66c7b55",
+      "footprintM2": 1.12,
+      "lod0Vertices": 36008,
+      "lod1Vertices": 13420,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "control",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.72,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_bounty_payout_wicket",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_bounty_payout_wicket.js",
+      "bytes": 16757,
+      "sha256": "6e19ecd1cdd0462f5da0f9302e9b6c01c5036cbb18cded88c9a0710296d2a789",
+      "footprintM2": 1.59,
+      "lod0Vertices": 12392,
+      "lod1Vertices": 5424,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "counter",
+          "station",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.003,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_bullion_assay_table",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_bullion_assay_table.js",
+      "bytes": 17476,
+      "sha256": "6486b5a4f67bc1aff467278198264aa9a63f85cfab99185cd37af4a3d087ab2c",
+      "footprintM2": 1.19,
+      "lod0Vertices": 6008,
+      "lod1Vertices": 5528,
+      "draws": 4,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "storage",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.8,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_bullion_grate_counter",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_bullion_grate_counter.js",
+      "bytes": 17287,
+      "sha256": "b1e664bb6c9bf25df45402baf72c45b054fdf3bfb0d29d052acf1b789dbf7868",
+      "footprintM2": 1.55,
+      "lod0Vertices": 20132,
+      "lod1Vertices": 10684,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "counter",
+          "station",
+          "surface",
+          "display",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.056,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c8_shop_furn_dough_proof_cabinet",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/at2_03_shop_furn_dough_proof_cabinet.js",
+      "bytes": 14612,
+      "sha256": "b6da278e2700504760af57695cfea27d1563fd69d3e0bc33fbe5e354ce4929ea",
+      "footprintM2": 0.91,
+      "lod0Vertices": 32276,
+      "lod1Vertices": 14900,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "station",
+          "door",
+          "input",
+          "output",
+          "storage",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.552,
+        "articulations": 3
+      }
+    }
+  ]
+}

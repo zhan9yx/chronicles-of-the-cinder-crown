@@ -1,0 +1,246 @@
+{
+  "wave": "AT2-06",
+  "generatedAt": "2026-12-16T11:52:06.955Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c9_exh_deed_registry_desk",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_deed_registry_desk.js",
+      "bytes": 16445,
+      "sha256": "710da691c916dfff947dfb4715cd30ce5a9ca818d39976a4139c0db1f272293f",
+      "footprintM2": 1.84,
+      "lod0Vertices": 45172,
+      "lod1Vertices": 35848,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.918,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_dockside_jib_hoist",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_dockside_jib_hoist.js",
+      "bytes": 20851,
+      "sha256": "17bca4e389e91d459e33d3364975866e4eab5e4c5d6b846aa151f7358f0b3140",
+      "footprintM2": 2.56,
+      "lod0Vertices": 50700,
+      "lod1Vertices": 18292,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "cargo",
+          "control",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.2,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_draped_cloak_mannequin",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_draped_cloak_mannequin.js",
+      "bytes": 16831,
+      "sha256": "358d9a030dd79fd42e7c1a894e4bda4883e26c0a39a74352b45a11c053eed919",
+      "footprintM2": 0.53,
+      "lod0Vertices": 27312,
+      "lod1Vertices": 26020,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.21,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c9_exh_four_realms_rate_board",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_four_realms_rate_board.js",
+      "bytes": 13711,
+      "sha256": "cf05cebb6d5881eed70d0df51fdc9a6efa9cd2fbc5eaab36c116f206c712a130",
+      "footprintM2": 1.35,
+      "lod0Vertices": 14756,
+      "lod1Vertices": 7576,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "text",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.748,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_grand_guild_bounty_board",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_grand_guild_bounty_board.js",
+      "bytes": 17108,
+      "sha256": "d9771b144e99c6ae73793dfe9ef8e4a7c7021b4e2f3915c77ffc4b50c84d446e",
+      "footprintM2": 2.12,
+      "lod0Vertices": 30876,
+      "lod1Vertices": 14824,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "text",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.684,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c9_exh_miniature_estate_table",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_miniature_estate_table.js",
+      "bytes": 16811,
+      "sha256": "2f82543927e0c3a560d3742c5b0dacedb199b26c2836ff5fa15b525a61994ca2",
+      "footprintM2": 2.91,
+      "lod0Vertices": 37760,
+      "lod1Vertices": 32084,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.9,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_parasol_cafe_table_set",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_parasol_cafe_table_set.js",
+      "bytes": 19540,
+      "sha256": "740a19002cd5d9d3be6dd9039f8180c2401104ddd5d5f8d9ef754ef8129dcbe2",
+      "footprintM2": 2.55,
+      "lod0Vertices": 96780,
+      "lod1Vertices": 29748,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "surface",
+          "display"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.774,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c9_exh_party_recruit_board",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_party_recruit_board.js",
+      "bytes": 13349,
+      "sha256": "8c8f5c606ec36b61a54a04b6571a63e3e4c1992083c04ca08a982164fc9e7093",
+      "footprintM2": 1.2,
+      "lod0Vertices": 13132,
+      "lod1Vertices": 10900,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "text",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.748,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_provenance_weapon_vitrine",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_provenance_weapon_vitrine.js",
+      "bytes": 17314,
+      "sha256": "065aaec5c5e0de7ada897fcac97249817f7adc8b2d5f2658fb10d2fb1a10b58f",
+      "footprintM2": 1.04,
+      "lod0Vertices": 22276,
+      "lod1Vertices": 11224,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.768,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c9_exh_velvet_relic_pedestal",
+      "modulePath": "src/content/packs/furnishings/hub_social_exhibits_and_life/at2_06_exh_velvet_relic_pedestal.js",
+      "bytes": 14824,
+      "sha256": "ff27551d6e2ec66bcce47ab46275899d7a9d7e2eb0ffa108bbded771417dfc05",
+      "footprintM2": 0.54,
+      "lod0Vertices": 32876,
+      "lod1Vertices": 24504,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 4,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.11,
+        "articulations": 2
+      }
+    }
+  ]
+}
