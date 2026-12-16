@@ -28,6 +28,8 @@ export class GalleryExperienceController {
     this.activeSheetTab = 'controls';
     this._unbindLifecycle = null;
     this._unbindTouch = null;
+    this._unsubAnnotations = null;
+    this._panRightVec = new THREE.Vector3();
     this.annotationDock = null;
     this._mobileQuery =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -40,12 +42,11 @@ export class GalleryExperienceController {
   }
 
   onAfterInit() {
-    this._applyDeviceRenderBudget();
+    this._applyDeviceRenderBudget({ skipResize: true });
     this._installTouchGestures();
     this._bindGalleryChrome();
     this._bindLifecycleCleanup();
     this._applyInitialDrawerState();
-    this._refreshCachePanel();
     this._mountAnnotationDock();
   }
 
@@ -76,27 +77,40 @@ export class GalleryExperienceController {
         return false;
       },
     }).mount();
+    if (this.annotationDock?.store && !this._unsubAnnotations) {
+      this._unsubAnnotations = this.annotationDock.store.subscribe(() => {
+        this.viewer?.onAnnotationsChanged?.();
+      });
+    }
   }
 
   onViewerContextChanged() {
     this.annotationDock?.refreshContext();
   }
 
-  _applyDeviceRenderBudget() {
+  _applyDeviceRenderBudget({ skipResize = false } = {}) {
     const renderer = this.viewer?.renderer;
     if (!renderer) return;
     const targetRatio = Math.min(window.devicePixelRatio || 1, this.profile.pixelRatioCap);
-    renderer.setPixelRatio(targetRatio);
+    if (typeof renderer.getPixelRatio !== 'function' || renderer.getPixelRatio() !== targetRatio) {
+      renderer.setPixelRatio(targetRatio);
+    }
 
     if (this.profile.isMobile && this.viewer.sunLight?.shadow?.mapSize) {
       const sz = this.profile.shadowMapSize;
-      this.viewer.sunLight.shadow.mapSize.set(sz, sz);
-      if (this.viewer.sunLight.shadow.map) {
-        this.viewer.sunLight.shadow.map.dispose();
-        this.viewer.sunLight.shadow.map = null;
+      const cur = this.viewer.sunLight.shadow.mapSize;
+      if (cur.x !== sz || cur.y !== sz) {
+        cur.set(sz, sz);
+        if (this.viewer.sunLight.shadow.map) {
+          this.viewer.sunLight.shadow.map.dispose();
+          this.viewer.sunLight.shadow.map = null;
+        }
+        this.viewer.requestRender?.({ shadow: true });
       }
     }
-    this.viewer._handleResize?.();
+    if (!skipResize) {
+      this.viewer._handleResize?.();
+    }
   }
 
   _applyInitialDrawerState() {
@@ -134,8 +148,10 @@ export class GalleryExperienceController {
       this.viewer.setSidebarCollapsed(true);
     }
     if (this.detailsOpen) {
-      this._refreshCachePanel();
+      if (this.activeSheetTab === 'cache') this._refreshCachePanel();
+      if (this.activeSheetTab === 'inspector') this.viewer?.flushInspectorPanel?.();
     }
+    this.viewer?.onDetailsModeChanged?.(this.detailsOpen);
   }
 
   setSheetTab(tabId) {
@@ -149,8 +165,10 @@ export class GalleryExperienceController {
     document.querySelectorAll('[data-sheet-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.sheetPanel !== valid;
     });
-    if (valid === 'cache') {
+    if (valid === 'cache' && this.detailsOpen) {
       this._refreshCachePanel();
+    } else if (valid === 'inspector' && this.detailsOpen) {
+      this.viewer?.flushInspectorPanel?.();
     }
   }
 
@@ -249,7 +267,11 @@ export class GalleryExperienceController {
       });
     }
 
-    this.cache.subscribe(() => this._refreshCachePanel());
+    this.cache.subscribe(() => {
+      if (this.detailsOpen && this.activeSheetTab === 'cache') {
+        this._refreshCachePanel();
+      }
+    });
   }
 
   _installTouchGestures() {
@@ -301,13 +323,14 @@ export class GalleryExperienceController {
           const dx = pair.midX - prevMidX;
           const dy = pair.midY - prevMidY;
           const panScale = this.viewer.distance * 0.0014;
-          const right = new THREE.Vector3(Math.cos(this.viewer.yaw), 0, -Math.sin(this.viewer.yaw));
-          this.viewer.target.addScaledVector(right, -dx * panScale);
+          this._panRightVec.set(Math.cos(this.viewer.yaw), 0, -Math.sin(this.viewer.yaw));
+          this.viewer.target.addScaledVector(this._panRightVec, -dx * panScale);
           this.viewer.target.y += dy * panScale;
 
           prevDist = pair.dist;
           prevMidX = pair.midX;
           prevMidY = pair.midY;
+          this.viewer.requestRender?.();
         }
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -340,14 +363,20 @@ export class GalleryExperienceController {
     this._unbindLifecycle = this.cache.bindLifecycleHandlers({
       canvas,
       onContextLost: (freed) => {
+        this.viewer.onWebGLContextLost?.();
         this.releaseActiveVisual(true);
         this.viewer._setStatus(
           `显卡上下文已重置，已自动释放 ${freed.gpuEntriesFreed} 项三维缓存，请刷新或重新选择展品。`
         );
       },
+      onContextRestored: () => {
+        this.viewer.onWebGLContextRestored?.();
+      },
       onEvictInactive: () => {
         this.viewer?.renderer?.renderLists?.dispose?.();
-        this._refreshCachePanel();
+        if (this.detailsOpen && this.activeSheetTab === 'cache') {
+          this._refreshCachePanel();
+        }
       },
       onPageHide: () => {
         this.releaseActiveVisual(true);
@@ -366,13 +395,18 @@ export class GalleryExperienceController {
 
   onCatalogReady() {
     const all = this.viewer?.allEntries || [];
-    const v3Count = all.filter((item) => item.craftTier === 'v3_mastercraft').length;
+    let v3Count = 0;
+    for (let i = 0; i < all.length; i += 1) {
+      if (all[i].craftTier === 'v3_mastercraft') v3Count += 1;
+    }
     this.cache.saveCatalogSummary({
-      packCount: this.viewer?.loadedPacks?.size || 0,
+      packCount: this.viewer?.indexedPackCount || this.viewer?.loadedPacks?.size || 0,
       entryCount: all.length,
       v3Count,
     });
-    this._refreshCachePanel();
+    if (this.detailsOpen && this.activeSheetTab === 'cache') {
+      this._refreshCachePanel();
+    }
     this.annotationDock?.refreshContext();
   }
 
@@ -445,7 +479,9 @@ export class GalleryExperienceController {
       building: payload.building,
       approxBytes: estimateConvertedBytes(payload.converted),
     });
-    this._refreshCachePanel();
+    if (this.detailsOpen && this.activeSheetTab === 'cache') {
+      this._refreshCachePanel();
+    }
   }
 
   async clearAllCaches() {
@@ -481,12 +517,14 @@ export class GalleryExperienceController {
     }
     if (modeEl) {
       modeEl.textContent = snap.isMobile
-        ? `移动低耗档 · 像素比上限 ${this.profile.pixelRatioCap}x`
-        : `桌面高清档 · 像素比上限 ${this.profile.pixelRatioCap}x`;
+        ? `移动低耗档 | 像素比上限 ${this.profile.pixelRatioCap}x`
+        : `桌面高清档 | 像素比上限 ${this.profile.pixelRatioCap}x`;
     }
   }
 
   dispose() {
+    this._unsubAnnotations?.();
+    this._unsubAnnotations = null;
     this.annotationDock?.dispose();
     this.annotationDock = null;
     this._unbindLifecycle?.();

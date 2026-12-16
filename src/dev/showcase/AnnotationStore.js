@@ -53,9 +53,17 @@ export function buildDispatchedIndex(registryData = dispatchedRegistryData) {
   return index;
 }
 
+let _cachedDefaultDispatchedIndex = null;
+
 export function getDispatchedBatchForId(id, registryData = dispatchedRegistryData) {
   const cleanId = String(id || '').trim();
   if (!cleanId) return null;
+  if (registryData === dispatchedRegistryData) {
+    if (!_cachedDefaultDispatchedIndex) {
+      _cachedDefaultDispatchedIndex = buildDispatchedIndex(dispatchedRegistryData);
+    }
+    return _cachedDefaultDispatchedIndex.get(cleanId) || null;
+  }
   return buildDispatchedIndex(registryData).get(cleanId) || null;
 }
 
@@ -532,9 +540,46 @@ export class AnnotationStore {
         : dispatchedRegistryData;
     this._memoryFallback = [];
     this._listeners = new Set();
+    this._indexDirty = true;
+    this._statusCountsCache = null;
+    this._targetSummaryCache = null;
     this._records = this._load();
     this.reconcileDispatched({ silent: true });
     this._bindStorageSync();
+  }
+
+  _invalidateIndex() {
+    this._indexDirty = true;
+    this._statusCountsCache = null;
+    this._targetSummaryCache = null;
+  }
+
+  _ensureIndex() {
+    if (!this._indexDirty && this._statusCountsCache && this._targetSummaryCache) {
+      return;
+    }
+    const targetMap = new Map();
+    let open = 0;
+    let dispatched = 0;
+    for (let i = 0; i < this._records.length; i += 1) {
+      const r = this._records[i];
+      if (!r) continue;
+      const isDisp = isAnnotationDispatched(r);
+      if (isDisp) dispatched += 1;
+      else open += 1;
+      const key = makeTargetKey(r.targetType, r.targetId);
+      let entry = targetMap.get(key);
+      if (!entry) {
+        entry = { total: 0, open: 0, dispatched: 0 };
+        targetMap.set(key, entry);
+      }
+      entry.total += 1;
+      if (isDisp) entry.dispatched += 1;
+      else entry.open += 1;
+    }
+    this._statusCountsCache = { total: open + dispatched, open, dispatched };
+    this._targetSummaryCache = targetMap;
+    this._indexDirty = false;
   }
 
   _bindStorageSync() {
@@ -542,6 +587,7 @@ export class AnnotationStore {
     this._onWindowStorage = (event) => {
       if (event && event.key && event.key !== ANNOTATION_STORAGE_KEY) return;
       this._records = this._load();
+      this._invalidateIndex();
       this.reconcileDispatched({ silent: true });
       this._notify('sync');
     };
@@ -578,6 +624,7 @@ export class AnnotationStore {
   _save() {
     const sorted = this._records.slice().sort(compareRecordsNewestFirst);
     this._records = sorted;
+    this._invalidateIndex();
     if (!this.storage) {
       this._memoryFallback = sorted.map(cloneRecord);
       return true;
@@ -626,6 +673,7 @@ export class AnnotationStore {
 
   reload() {
     this._records = this._load();
+    this._invalidateIndex();
     this.reconcileDispatched({ silent: true });
     return this.list();
   }
@@ -691,29 +739,19 @@ export class AnnotationStore {
   }
 
   countOpen() {
-    let n = 0;
-    for (const r of this._records) {
-      if (!isAnnotationDispatched(r)) n += 1;
-    }
-    return n;
+    this._ensureIndex();
+    return this._statusCountsCache.open;
   }
 
   countDispatched() {
-    let n = 0;
-    for (const r of this._records) {
-      if (isAnnotationDispatched(r)) n += 1;
-    }
-    return n;
+    this._ensureIndex();
+    return this._statusCountsCache.dispatched;
   }
 
   countByStatus() {
-    const open = this.countOpen();
-    const total = this._records.length;
-    return {
-      total,
-      open,
-      dispatched: total - open,
-    };
+    this._ensureIndex();
+    const { total, open, dispatched } = this._statusCountsCache;
+    return { total, open, dispatched };
   }
 
   getById(id) {
@@ -729,29 +767,15 @@ export class AnnotationStore {
   }
 
   countForTarget(targetType, targetId) {
-    const key = makeTargetKey(targetType, targetId);
-    let n = 0;
-    for (const r of this._records) {
-      if (makeTargetKey(r.targetType, r.targetId) === key) n += 1;
-    }
-    return n;
+    this._ensureIndex();
+    const hit = this._targetSummaryCache.get(makeTargetKey(targetType, targetId));
+    return hit ? hit.total : 0;
   }
 
   getTargetStatusSummary(targetType, targetId) {
-    const key = makeTargetKey(targetType, targetId);
-    let total = 0;
-    let open = 0;
-    let dispatched = 0;
-    for (const r of this._records) {
-      if (makeTargetKey(r.targetType, r.targetId) !== key) continue;
-      total += 1;
-      if (isAnnotationDispatched(r)) {
-        dispatched += 1;
-      } else {
-        open += 1;
-      }
-    }
-    return { total, open, dispatched };
+    this._ensureIndex();
+    const hit = this._targetSummaryCache.get(makeTargetKey(targetType, targetId));
+    return hit ? { total: hit.total, open: hit.open, dispatched: hit.dispatched } : { total: 0, open: 0, dispatched: 0 };
   }
 
   countByTargetMap() {

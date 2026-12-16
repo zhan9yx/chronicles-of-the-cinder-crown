@@ -19,6 +19,9 @@ import { packSources, readDescriptor, selectSources } from '../core/asset_runtim
 import { GalleryExperienceController } from './showcase/GalleryExperienceController.js';
 import { GalleryBackdropDiorama } from './showcase/GalleryBackdropDiorama.js';
 import { StageActionBarController } from './showcase/StageActionBar.js';
+import { detectDeviceProfile } from './showcase/ShowcaseCacheManager.js';
+import { loadPrebuiltCatalogIndex } from './showcase/CatalogIndexClient.js';
+import { VirtualAssetList } from './showcase/VirtualAssetList.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -773,6 +776,7 @@ export function detectCraftTelemetry({
 export function filterCatalogItems(allEntries, options = {}) {
   const {
     audit12Mode = false,
+    audit12Items = null,
     craftFilter = 'all',
     domain = 'all',
     packId = 'all',
@@ -781,33 +785,46 @@ export function filterCatalogItems(allEntries, options = {}) {
 
   let baseList;
   if (audit12Mode) {
-    const byId = new Map();
-    for (const item of allEntries) {
-      if (item?.entry?.id && AUDIT_12_BY_ID[item.entry.id]) {
-        byId.set(item.entry.id, item);
+    if (Array.isArray(audit12Items)) {
+      baseList = audit12Items;
+    } else {
+      const byId = new Map();
+      for (const item of allEntries) {
+        if (item?.entry?.id && AUDIT_12_BY_ID[item.entry.id]) {
+          byId.set(item.entry.id, item);
+        }
       }
-    }
-    baseList = [];
-    for (const spec of AUDIT_12_PRESET) {
-      const match = byId.get(spec.id);
-      if (match) baseList.push(match);
+      baseList = [];
+      for (const spec of AUDIT_12_PRESET) {
+        const match = byId.get(spec.id);
+        if (match) baseList.push(match);
+      }
     }
   } else {
     baseList = allEntries;
   }
 
-  const query = String(searchQuery || '').trim().toLowerCase();
+  const query = typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : String(searchQuery || '').trim().toLowerCase();
+  const hasCraft = craftFilter !== 'all';
+  const hasDomain = !audit12Mode && domain !== 'all';
+  const hasPack = !audit12Mode && packId !== 'all';
+  if (!hasCraft && !hasDomain && !hasPack && !query) {
+    return baseList.slice();
+  }
 
-  return baseList.filter((item) => {
-    const tier = item.craftTier || 'v1_legacy';
-    if (craftFilter !== 'all' && tier !== craftFilter) return false;
-    if (!audit12Mode) {
-      if (domain !== 'all' && item.domain !== domain) return false;
-      if (packId !== 'all' && item.packId !== packId) return false;
+  const out = [];
+  for (let i = 0; i < baseList.length; i += 1) {
+    const item = baseList[i];
+    if (hasCraft && (item.craftTier || 'v1_legacy') !== craftFilter) continue;
+    if (hasDomain && item.domain !== domain) continue;
+    if (hasPack && item.packId !== packId) continue;
+    if (query) {
+      const hay = typeof item.searchText === 'string' ? item.searchText : String(item.searchText || '');
+      if (!hay.includes(query)) continue;
     }
-    if (query && !String(item.searchText || '').includes(query)) return false;
-    return true;
-  });
+    out.push(item);
+  }
+  return out;
 }
 
 function normalizeColorArray(rawColors, vertexCount) {
@@ -954,6 +971,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
   const bindings = [];
   const createdGeos = [];
   const createdMats = [];
+  const matCache = new Map();
   const channels = new SpecialMaterialChannels();
   let totalVertices = 0;
   let totalTriangles = 0;
@@ -965,15 +983,25 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     const geo = res instanceof THREE.BufferGeometry ? res : res.geometry;
     const hasVC = res instanceof THREE.BufferGeometry ? Boolean(geo.getAttribute('color')) : res.hasVertexColors;
     const key = hasVC && voxelSurfaceChannel(materialKey);
-    const mat = key ? channels.get(key) : makeMaterialForKey(materialKey, hasVC, wireframe);
+    let mat;
+    if (key) {
+      mat = channels.get(key);
+    } else {
+      const cacheKey = `${String(materialKey || '').toLowerCase()}|${hasVC ? 1 : 0}|${wireframe ? 1 : 0}`;
+      mat = matCache.get(cacheKey);
+      if (!mat) {
+        mat = makeMaterialForKey(materialKey, hasVC, wireframe);
+        matCache.set(cacheKey, mat);
+        createdMats.push(mat);
+      }
+    }
     const mesh = new THREE.Mesh(geo, mat);
     if (key) {
-      channels.bind(mesh,key);
-      mat.wireframe=wireframe;
+      channels.bind(mesh, key);
+      mat.wireframe = wireframe;
     } else {
       mesh.castShadow = !String(materialKey).includes('glass');
       mesh.receiveShadow = true;
-      createdMats.push(mat);
     }
     mesh.name = rawGeo.name || transformNode?.name || '';
     if (transformNode) applyNodeTransform(mesh, transformNode);
@@ -1107,12 +1135,32 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
   }
   const {vertices,calls,triangles} = measureRenderCost(group);
   const aoAnalysis = isDataOnly ? analyzeVertexColorAO([]) : analyzeVertexColorAO(createdGeos);
+  let hasDynamicKinetic = false;
+  if (binding?.nodes?.size) {
+    for (const node of binding.nodes.values()) {
+      if (node.mode !== 'clock') {
+        hasDynamicKinetic = true;
+        break;
+      }
+    }
+  }
+  const hasAnimatedChannel =
+    channels.materials.has('emissive_rune') ||
+    channels.materials.has('translucent_gel') ||
+    channels.materials.has('cloth_wind') ||
+    channels.materials.has('water_surface');
+  const hasAnimatedSurfaces = Boolean(
+    binding?.water || features?.clothParts?.length || hasDynamicKinetic || hasAnimatedChannel
+  );
+  const hasAnimatedShadowCasters = hasDynamicKinetic;
 
   return {
     group,
     isDataOnly,
     geometries: createdGeos,
     aoAnalysis,
+    hasAnimatedSurfaces,
+    hasAnimatedShadowCasters,
     // Keep voxel admission separate from submitted instance work.
     stats: { totalVertices, totalTriangles, drawCalls, submitted:{vertices,calls,triangles} },
     features, binding,
@@ -1127,8 +1175,37 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
 export class AssetMuseumViewer {
   constructor() {
     this._urlParams = parseViewerUrlParams(window.location.search);
+    this._deviceProfile = detectDeviceProfile();
     this.packManifestEntries = packSources();
     this.loadedPacks = new Map();
+    this._packLoadPromises = new Map();
+    this._entryById = new Map();
+    this._entriesByPackId = new Map();
+    this._audit12Items = [];
+    this.indexedPackCount = 0;
+    this._v2Count = 0;
+    this._selectionToken = 0;
+    this._usingPrebuiltIndex = false;
+    this._inspectorDirty = false;
+    this._lastInspectorArgs = null;
+    this._virtualList = null;
+    this._searchDebounceTimer = null;
+    this._searchComposing = false;
+    this._tmpBox = new THREE.Box3();
+    this._tmpCenter = new THREE.Vector3();
+    this._panRightVec = new THREE.Vector3();
+    this._lastCanvasWidth = 0;
+    this._lastCanvasHeight = 0;
+    this._needsRender = true;
+    this._needsShadowUpdate = true;
+    this._rafId = 0;
+    this._isHidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
+    this._contextLost = false;
+    this._boundTick = this._tick.bind(this);
+    this.surfaceTime = 0;
+    this.clipTime = 0;
+    this.lastTick = performance.now();
+
     this.allEntries = [];
     this.filteredEntries = [];
     this.selectedDomain = 'all';
@@ -1167,9 +1244,12 @@ export class AssetMuseumViewer {
     this._applyUrlParams();
     this.showcaseExperience = new GalleryExperienceController(this);
     this.showcaseExperience.onAfterInit();
+    this._initVirtualList();
+    this._bindVisibilityListener();
+    this._maybeLoadBackdropDiorama();
     window.__assetViewer = this;
     this._bootCatalog();
-    this._animate();
+    this.requestRender({ shadow: true });
   }
 
   _applyUrlParams() {
@@ -1213,6 +1293,12 @@ export class AssetMuseumViewer {
       app.classList.toggle('sidebar-collapsed', this.sidebarCollapsed);
     }
     this._handleResize();
+    if (!this.sidebarCollapsed) {
+      this._virtualList?.refreshLayout();
+      if (this.currentIndex >= 0) {
+        this._virtualList?.scrollToIndex(this.currentIndex, { block: 'nearest' });
+      }
+    }
   }
 
   setLightPreset(presetIdOrIdx) {
@@ -1252,6 +1338,8 @@ export class AssetMuseumViewer {
     this.backdropDiorama?.applyLightPreset(p, { respectUserOverride: false });
     this._syncNaturalSceneUi();
     this._syncShadowFloorVisibility();
+    this._maybeLoadBackdropDiorama();
+    this.requestRender?.({ shadow: true });
 
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lightPreset === p.id);
@@ -1263,6 +1351,25 @@ export class AssetMuseumViewer {
     this.backdropDiorama?.setEnabled(Boolean(enabled), { isUserAction });
     this._syncNaturalSceneUi();
     this._syncShadowFloorVisibility();
+    this._maybeLoadBackdropDiorama();
+    this.requestRender?.({ shadow: true });
+  }
+
+  _maybeLoadBackdropDiorama() {
+    if (!this.backdropDiorama || !this.backdropDiorama.enabled || this.backdropDiorama.loaded) return;
+    if (!this.showcaseExperience) return;
+    const versionHash =
+      typeof document !== 'undefined'
+        ? document.querySelector('meta[name="cc-diorama-hash"]')?.getAttribute('content') || ''
+        : '';
+    this.backdropDiorama
+      .load(null, { cache: this.showcaseExperience?.cache || null, versionHash })
+      .then((stats) => {
+        if (!stats) return;
+        this._syncShadowFloorVisibility();
+        this._syncNaturalSceneUi();
+        this.requestRender?.({ shadow: true });
+      });
   }
 
   _syncNaturalSceneUi() {
@@ -1331,9 +1438,8 @@ export class AssetMuseumViewer {
 
   async selectById(assetId, options = {}) {
     await this._catalogReadyPromise;
-    const idx = this.allEntries.findIndex((x) => x.entry.id === assetId);
-    if (idx < 0) return { ok: false, error: `Asset not found: ${assetId}` };
-    const item = this.allEntries[idx];
+    const item = this._entryById?.get(assetId) || this.allEntries.find((x) => x.entry.id === assetId);
+    if (!item) return { ok: false, error: `Asset not found: ${assetId}` };
     if (options.spin !== undefined) {
       this.autoSpin = Boolean(options.spin);
       document.getElementById('btn-spin')?.classList.toggle('active', this.autoSpin);
@@ -1346,11 +1452,13 @@ export class AssetMuseumViewer {
     if (options.light) {
       this.setLightPreset(options.light);
     }
-    this._renderEntry(item);
+    await this._renderEntry(item);
     if (typeof options.yaw === 'number') this.yaw = options.yaw;
     if (typeof options.pitch === 'number') this.pitch = options.pitch;
     if (typeof options.zoomFactor === 'number') this.distance *= options.zoomFactor;
+    this._needsShadowUpdate = true;
     this._drawView();
+    if (this._hasContinuousAnimation()) this.requestRender();
     return {
       ok: true,
       id: item.entry.id,
@@ -1365,9 +1473,13 @@ export class AssetMuseumViewer {
     if (!this.host || !this.camera || !this.renderer) return;
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
+    if (w === this._lastCanvasWidth && h === this._lastCanvasHeight) return;
+    this._lastCanvasWidth = w;
+    this._lastCanvasHeight = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.requestRender?.();
   }
 
   _initScene() {
@@ -1376,17 +1488,20 @@ export class AssetMuseumViewer {
     const initialPreset = STUDIO_LIGHT_PRESETS[0];
     this.scene.background = new THREE.Color(initialPreset.bg);
 
-    this.camera = new THREE.PerspectiveCamera(
-      42,
-      Math.max(1, this.host.clientWidth) / Math.max(1, this.host.clientHeight),
-      0.04,
-      900
-    );
+    const initW = Math.max(1, this.host.clientWidth);
+    const initH = Math.max(1, this.host.clientHeight);
+    this._lastCanvasWidth = initW;
+    this._lastCanvasHeight = initH;
+
+    this.camera = new THREE.PerspectiveCamera(42, initW / initH, 0.04, 900);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight));
+    const dprCap = this._deviceProfile?.pixelRatioCap ?? 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = initialPreset.exposure;
     this.host.appendChild(this.renderer.domElement);
@@ -1399,10 +1514,11 @@ export class AssetMuseumViewer {
     );
     this.scene.add(this.hemiLight);
 
+    const shadowSize = this._deviceProfile?.shadowMapSize ?? 2048;
     this.sunLight = new THREE.DirectionalLight(initialPreset.sunColor, initialPreset.sunInt);
     this.sunLight.position.set(initialPreset.sunPos[0], initialPreset.sunPos[1], initialPreset.sunPos[2]);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.sunLight.shadow.bias = -0.0006;
     this.sunLight.shadow.normalBias = 0.02;
     this.sunLight.shadow.camera.near = 0.5;
@@ -1431,11 +1547,6 @@ export class AssetMuseumViewer {
     this.shadowFloor.position.y = -0.002;
     this.shadowFloor.receiveShadow = true;
     this.scene.add(this.shadowFloor);
-
-    this.backdropDiorama.load().then(() => {
-      this._syncShadowFloorVisibility();
-      this._syncNaturalSceneUi();
-    });
 
     this.turntableGroup = new THREE.Group();
     this.scene.add(this.turntableGroup);
@@ -1568,10 +1679,11 @@ export class AssetMuseumViewer {
         this.pitch = Math.max(-0.45, Math.min(1.42, this.pitch + dy * 0.007));
       } else if (dragging === 'pan') {
         const panScale = this.distance * 0.0016;
-        const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        this.target.addScaledVector(right, -dx * panScale);
+        this._panRightVec.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+        this.target.addScaledVector(this._panRightVec, -dx * panScale);
         this.target.y += dy * panScale;
       }
+      this.requestRender?.();
     });
     el.addEventListener('pointerup', (e) => {
       dragging = null;
@@ -1585,6 +1697,7 @@ export class AssetMuseumViewer {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 1.12 : 0.89;
         this.distance = Math.max(0.35, Math.min(140, this.distance * factor));
+        this.requestRender?.();
       },
       { passive: false }
     );
@@ -1615,10 +1728,33 @@ export class AssetMuseumViewer {
       });
     });
 
-    document.getElementById('search-input')?.addEventListener('input', (e) => {
-      this.searchQuery = String(e.target.value || '').trim().toLowerCase();
-      this._applyFilter();
-    });
+    const searchInput = document.getElementById('search-input');
+    if (searchInput) {
+      const commitSearch = (raw) => {
+        const next = String(raw || '').trim().toLowerCase();
+        if (next === this.searchQuery) return;
+        this.searchQuery = next;
+        this._applyFilter();
+      };
+      searchInput.addEventListener('compositionstart', () => {
+        this._searchComposing = true;
+      });
+      searchInput.addEventListener('compositionend', (e) => {
+        this._searchComposing = false;
+        if (this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
+        commitSearch(e.target.value);
+      });
+      searchInput.addEventListener('input', (e) => {
+        if (this._searchComposing) return;
+        const val = String(e.target.value || '');
+        if (this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
+        if (!val.trim()) {
+          commitSearch('');
+          return;
+        }
+        this._searchDebounceTimer = setTimeout(() => commitSearch(val), 90);
+      });
+    }
     document.getElementById('pack-select')?.addEventListener('change', (e) => {
       this.selectedPackId = e.target.value;
       if (this.audit12Mode && this.selectedPackId !== 'all') {
@@ -1649,6 +1785,7 @@ export class AssetMuseumViewer {
     document.getElementById('btn-spin')?.addEventListener('click', (e) => {
       this.autoSpin = !this.autoSpin;
       e.currentTarget.classList.toggle('active', this.autoSpin);
+      this.requestRender?.({ shadow: this.autoSpin });
     });
     document.getElementById('btn-wire')?.addEventListener('click', (e) => {
       this.wireframe = !this.wireframe;
@@ -1661,11 +1798,13 @@ export class AssetMuseumViewer {
       this.showScaleRef = !this.showScaleRef;
       e.currentTarget.classList.toggle('active', this.showScaleRef);
       if (this.scaleRefGroup) this.scaleRefGroup.visible = this.showScaleRef;
+      this.requestRender?.({ shadow: true });
     });
     document.getElementById('btn-grid')?.addEventListener('click', (e) => {
       this.showMetricGrid = !this.showMetricGrid;
       e.currentTarget.classList.toggle('active', this.showMetricGrid);
       if (this.metricGridGroup) this.metricGridGroup.visible = this.showMetricGrid;
+      this.requestRender?.();
     });
 
     for (const lod of [0, 1, 2]) {
@@ -1686,6 +1825,7 @@ export class AssetMuseumViewer {
       this.pitch = this.defaultView.pitch;
       this.distance = this.defaultView.distance;
       this.target.copy(this.defaultView.target);
+      this.requestRender?.();
     });
 
     this.stageActionBar = new StageActionBarController({
@@ -1694,6 +1834,7 @@ export class AssetMuseumViewer {
       },
       onAfterChange: () => {
         this.showcaseExperience?.onViewerContextChanged?.();
+        this.requestRender?.({ shadow: true });
       },
     }).mount();
 
@@ -1752,14 +1893,146 @@ export class AssetMuseumViewer {
     } catch (_err) {}
   }
 
+  _initVirtualList() {
+    const listEl = document.getElementById('asset-list');
+    if (!listEl || this._virtualList) return;
+    this._virtualList = new VirtualAssetList(listEl, {
+      isDetailsMode: () => Boolean(this.showcaseExperience?.detailsOpen),
+      isMobileMode: () => Boolean(this.showcaseExperience?.isMobileViewport?.()),
+      formatRow: (item) => {
+        const assetId = item.entry.id;
+        const auditMeta = this.audit12Mode ? AUDIT_12_BY_ID[assetId] || null : null;
+        const isV2 = item.craftTier !== 'v1_legacy';
+        const annStore = this.showcaseExperience?.annotationDock?.store || null;
+        const annSummary = annStore ? annStore.getTargetStatusSummary('asset', assetId) : null;
+        return {
+          assetId,
+          name: item.entry.name || assetId,
+          auditLabel: auditMeta ? `#${String(auditMeta.index + 1).padStart(2, '0')}` : '',
+          tierClass: isV2 ? 'tier-pill--v2' : 'tier-pill--v1',
+          tierLabel: item.craftTier === 'v3_mastercraft' ? 'v3' : isV2 ? 'v2' : 'v1',
+          domainLabel: DOMAIN_LABELS_ZH[item.domain] || item.domain,
+          metaSub: auditMeta
+            ? `旧评 ${auditMeta.baselineScore.toFixed(1)}/10 | ${assetId}`
+            : `${item.packId} | ${assetId}`,
+          annotationOpen: annSummary ? annSummary.open : 0,
+          annotationDispatched: annSummary ? annSummary.dispatched : 0,
+        };
+      },
+      onSelect: (idx) => {
+        this._selectFilteredIndex(idx);
+      },
+    });
+  }
+
+  onDetailsModeChanged() {
+    this._virtualList?.refreshLayout();
+  }
+
+  onAnnotationsChanged() {
+    this._virtualList?.refreshVisibleRows();
+  }
+
+  _bindVisibilityListener() {
+    if (typeof document === 'undefined') return;
+    this._isHidden = Boolean(document.hidden);
+    this._onVisibilityChange = () => {
+      const hidden = Boolean(document.hidden);
+      this._isHidden = hidden;
+      if (hidden) {
+        this._cancelScheduledFrame();
+      } else {
+        this.lastTick = performance.now();
+        this.requestRender();
+      }
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+  }
+
+  onWebGLContextLost() {
+    this._contextLost = true;
+    this._cancelScheduledFrame();
+  }
+
+  onWebGLContextRestored() {
+    this._contextLost = false;
+    this._setStatus('');
+    if (this.currentItem) {
+      this._renderEntry(this.currentItem);
+    } else {
+      this.requestRender({ shadow: true });
+    }
+  }
+
+  isRenderLoopActive() {
+    return Boolean(this._rafId);
+  }
+
+  _hasContinuousAnimation() {
+    if (this._isHidden || this._contextLost) return false;
+    if (this.autoSpin && this.activeConverted) return true;
+    if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function') return true;
+    if (!this.paused && this.activeConverted?.hasAnimatedSurfaces) return true;
+    return false;
+  }
+
+  _cancelScheduledFrame() {
+    if (this._rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this._rafId);
+    }
+    this._rafId = 0;
+  }
+
+  requestRender({ shadow = false } = {}) {
+    this._needsRender = true;
+    if (shadow) this._needsShadowUpdate = true;
+    if (this._isHidden || this._contextLost || this._rafId) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    this.lastTick = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this._boundTick ??= this._tick.bind(this);
+    this._rafId = requestAnimationFrame(this._boundTick);
+  }
+
+  _registerCatalogItem(item) {
+    this.allEntries.push(item);
+    const id = item?.entry?.id;
+    if (id && !this._entryById.has(id)) {
+      this._entryById.set(id, item);
+    }
+    if (item?.packId) {
+      let bucket = this._entriesByPackId.get(item.packId);
+      if (!bucket) {
+        bucket = [];
+        this._entriesByPackId.set(item.packId, bucket);
+      }
+      bucket.push(item);
+    }
+    if (item?.craftTier === 'v2_sculpted') {
+      this._v2Count += 1;
+    }
+  }
+
+  _rebuildAudit12Cache() {
+    const out = [];
+    for (let i = 0; i < AUDIT_12_PRESET.length; i += 1) {
+      const match = this._entryById.get(AUDIT_12_PRESET[i].id);
+      if (match) out.push(match);
+    }
+    this._audit12Items = out;
+  }
+
   _updateV2CoveragePill() {
     const pill = document.getElementById('v2-coverage-pill');
     if (!pill) return;
-    let v2Count = 0;
-    for (const item of this.allEntries) {
-      if (item.craftTier === 'v2_sculpted') v2Count += 1;
+    pill.textContent = `精雕 v2: ${this._v2Count} / ${this.allEntries.length}`;
+  }
+
+  _recomputeV2Count() {
+    let v2 = 0;
+    for (let i = 0; i < this.allEntries.length; i += 1) {
+      if (this.allEntries[i].craftTier === 'v2_sculpted') v2 += 1;
     }
-    pill.textContent = `精雕 v2: ${v2Count} / ${this.allEntries.length}`;
+    this._v2Count = v2;
   }
 
   _setStatus(text) {
@@ -1773,11 +2046,58 @@ export class AssetMuseumViewer {
     el.style.display = 'block';
   }
 
+  _hydratePackItems(packId, pack, rec) {
+    const items = this._entriesByPackId?.get(packId);
+    if (!items || !items.length || !Array.isArray(pack?.entries)) return;
+    const realById = new Map();
+    for (let i = 0; i < pack.entries.length; i += 1) {
+      const entry = pack.entries[i];
+      if (entry?.id) realById.set(entry.id, entry);
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      const realEntry = realById.get(item.entry?.id);
+      if (realEntry) {
+        item.entry = realEntry;
+      }
+      item.pack = pack;
+      item.manifestRec = rec;
+      item._hydrated = true;
+    }
+  }
+
   async _loadPackByManifestRec(rec) {
+    if (!rec?.packId) return null;
     if (this.loadedPacks.has(rec.packId)) return this.loadedPacks.get(rec.packId);
-    const pack = await readDescriptor(rec);
-    this.loadedPacks.set(rec.packId, pack);
-    return pack;
+    if (this._packLoadPromises?.has(rec.packId)) {
+      return this._packLoadPromises.get(rec.packId);
+    }
+    const promise = readDescriptor(rec)
+      .then((pack) => {
+        this.loadedPacks.set(rec.packId, pack);
+        this._hydratePackItems(rec.packId, pack, rec);
+        return pack;
+      })
+      .finally(() => {
+        this._packLoadPromises?.delete(rec.packId);
+      });
+    this._packLoadPromises?.set(rec.packId, promise);
+    return promise;
+  }
+
+  async _ensureItemHydrated(item) {
+    if (!item || item._hydrated !== false) return item;
+    const rec = item.manifestRec || this.packManifestEntries.find((r) => r.packId === item.packId);
+    if (!rec) {
+      item._hydrated = true;
+      return item;
+    }
+    if (this.loadedPacks.has(rec.packId)) {
+      this._hydratePackItems(rec.packId, this.loadedPacks.get(rec.packId), rec);
+      return item;
+    }
+    await this._loadPackByManifestRec(rec);
+    return item;
   }
 
   async _probePackCraftTiers() {
@@ -1797,7 +2117,7 @@ export class AssetMuseumViewer {
         const targets = [];
         let repAdded = false;
         for (const it of items) {
-          if (typeof it.entry?.buildVisual !== 'function') continue;
+          if (it._hydrated === false || typeof it.entry?.buildVisual !== 'function') continue;
           if (AUDIT_12_BY_ID[it.entry.id]) {
             targets.push(it);
           } else if (!repAdded) {
@@ -1841,6 +2161,7 @@ export class AssetMuseumViewer {
         }
       }
       this._craftProbeDone = true;
+      this._recomputeV2Count();
       this._updateV2CoveragePill();
     } finally {
       this._craftProbing = false;
@@ -1853,6 +2174,24 @@ export class AssetMuseumViewer {
     return this._catalogReadyPromise;
   }
 
+  _pickDefaultInitialIndex() {
+    const list = this.filteredEntries;
+    if (!list.length) return -1;
+    const packHint = this._urlParams?.pack;
+    if (packHint) {
+      const hintIdx = list.findIndex((x) => x.packId === packHint);
+      if (hintIdx >= 0) return hintIdx;
+    }
+    // Prefer fast-evaluating civic landmarks packs first (avoids packs with heavy
+    // top-level descriptor build probes such as homeland/world_event on cold boot).
+    const civicIdx = list.findIndex((x) => x.packId.includes('buildings_civic'));
+    if (civicIdx >= 0) return civicIdx;
+    const fallbackRich = list.findIndex(
+      (x) => x.packId.includes('guild') || x.packId.includes('homeland')
+    );
+    return fallbackRich >= 0 ? fallbackRich : 0;
+  }
+
   async _bootCatalogInternal() {
     try {
       this.packManifestEntries = selectSources(this.packManifestEntries, this._urlParams?.onlyPack);
@@ -1860,41 +2199,165 @@ export class AssetMuseumViewer {
       this._setStatus('未找到指定素材包，请检查 onlyPack。');
       return;
     }
-    this._setStatus(`正在索引 ${this.packManifestEntries.length} 个素材包...`);
+    this._setStatus('正在加载展品目录...');
 
     const packSelect = document.getElementById('pack-select');
-    packSelect.innerHTML = `<option value="all">全部素材包 (${this.packManifestEntries.length} 包)</option>`;
     const domains = new Set(['all']);
-    for (const rec of this.packManifestEntries) {
-      domains.add(rec.domain);
-      const opt = document.createElement('option');
-      opt.value = rec.packId;
-      opt.textContent = `[${DOMAIN_LABELS_ZH[rec.domain] || rec.domain}] ${rec.packId}`;
-      packSelect.appendChild(opt);
+    if (packSelect) {
+      const optFrag = document.createDocumentFragment();
+      const allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = `全部素材包 (${this.packManifestEntries.length} 包)`;
+      optFrag.appendChild(allOpt);
+      for (const rec of this.packManifestEntries) {
+        domains.add(rec.domain);
+        const opt = document.createElement('option');
+        opt.value = rec.packId;
+        opt.textContent = `[${DOMAIN_LABELS_ZH[rec.domain] || rec.domain}] ${rec.packId}`;
+        optFrag.appendChild(opt);
+      }
+      packSelect.replaceChildren(optFrag);
+    } else {
+      for (const rec of this.packManifestEntries) domains.add(rec.domain);
     }
 
     const chipHost = document.getElementById('domain-chips');
-    chipHost.innerHTML = '';
-    for (const dom of domains) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.domain = dom;
-      btn.className = `chip ${dom === 'all' ? 'active' : ''}`;
-      btn.textContent = DOMAIN_LABELS_ZH[dom] || dom;
-      btn.addEventListener('click', () => {
+    if (chipHost) {
+      const chipFrag = document.createDocumentFragment();
+      for (const dom of domains) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.domain = dom;
+        btn.className = `chip ${dom === 'all' ? 'active' : ''}`;
+        btn.textContent = DOMAIN_LABELS_ZH[dom] || dom;
+        chipFrag.appendChild(btn);
+      }
+      chipHost.replaceChildren(chipFrag);
+      chipHost.addEventListener('click', (event) => {
+        const btn = event.target?.closest?.('.chip');
+        if (!btn || !chipHost.contains(btn)) return;
+        const dom = btn.dataset.domain || 'all';
         this.selectedDomain = dom;
         if (this.audit12Mode && dom !== 'all') {
           this.audit12Mode = false;
           this._syncAudit12Ui();
         }
-        chipHost.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+        chipHost.querySelectorAll('.chip.active').forEach((c) => c.classList.remove('active'));
         btn.classList.add('active');
         this._applyFilter();
       });
-      chipHost.appendChild(btn);
     }
 
-    // Prioritize Audit-12 packs when ?preset=audit12 is requested so the curated playlist loads first
+    // Preview prototypes only by explicit URL. Keep the production catalog and coverage untouched.
+    if (['exemplar_humpback', 'exemplar_fourfold_wyvern'].includes(this._requestedAssetId)) {
+      const whale = this._requestedAssetId === 'exemplar_humpback';
+      const buildVisual = whale
+        ? (await import('../core/creature_motion/HumpbackExemplar.js')).buildColossalHumpbackWhaleExemplar
+        : (await import('../core/creature_motion/WyvernExemplar.js')).buildFourFoldWyvernExemplar;
+      const entry = {
+        id: this._requestedAssetId,
+        category: 'creature',
+        craftTier: 'v3_mastercraft',
+        buildVisual,
+        creatureMeta: { sizeTier: whale ? 'colossal_megafauna' : 'apex' },
+        name: whale ? '近海座头鲸 / 放样样板' : '赤鳞飞龙 / 四段翼样板',
+      };
+      this._registerCatalogItem({
+        entry,
+        domain: 'fauna',
+        packId: 'dev_exemplars',
+        craftTier: entry.craftTier,
+        hasBakedAO: true,
+        searchText: `${entry.name} ${entry.id}`.toLowerCase(),
+        _hydrated: true,
+      });
+    }
+    const preview = await liveExemplar(this._requestedAssetId);
+    if (preview) {
+      this._registerCatalogItem({
+        entry: preview,
+        domain:
+          preview.category === 'building'
+            ? 'buildings_civic'
+            : preview.id === 'exemplar_slime'
+              ? 'monsters'
+              : 'wardrobe',
+        packId: 'dev_exemplars',
+        craftTier: preview.craftTier,
+        hasBakedAO: preview.craftTier !== 'v1_legacy',
+        searchText: `${preview.name} ${preview.id}`.toLowerCase(),
+        _hydrated: true,
+      });
+    }
+
+    // Fast path: load compact content-hashed catalog index without importing any pack JS.
+    let prebuilt = null;
+    try {
+      prebuilt = await loadPrebuiltCatalogIndex({
+        manifestEntries: this.packManifestEntries,
+        cache: this.showcaseExperience?.cache || null,
+      });
+    } catch (err) {
+      console.warn('[AssetMuseumViewer] Prebuilt catalog index unavailable, falling back:', err);
+    }
+
+    if (prebuilt && prebuilt.items.length > 0) {
+      this._usingPrebuiltIndex = true;
+      for (let i = 0; i < prebuilt.items.length; i += 1) {
+        this._registerCatalogItem(prebuilt.items[i]);
+      }
+      this._rebuildAudit12Cache();
+      this.indexedPackCount = prebuilt.matchedPackCount;
+      this._craftProbeDone = Boolean(prebuilt.probed);
+
+      const totalEl = document.getElementById('total-summary');
+      if (totalEl) {
+        totalEl.textContent = `${this.indexedPackCount} 包 / ${this.allEntries.length} 项`;
+      }
+      this._updateV2CoveragePill();
+      this._setStatus('');
+
+      let initialPromise = null;
+      if (this._requestedAudit12) {
+        this.audit12Mode = true;
+        this._syncAudit12Ui();
+        this._applyFilter(false);
+        if (this.filteredEntries.length > 0) {
+          initialPromise = this._selectFilteredIndex(
+            Math.min(this._requestedAuditIndex, this.filteredEntries.length - 1)
+          );
+        }
+      } else {
+        this._applyFilter(false);
+        if (this._requestedAssetId) {
+          const matchIdx = this.filteredEntries.findIndex((x) => x.entry.id === this._requestedAssetId);
+          if (matchIdx >= 0) {
+            initialPromise = this._selectFilteredIndex(matchIdx);
+          } else {
+            const match = this._entryById.get(this._requestedAssetId);
+            if (match) {
+              initialPromise = this._renderEntry(match);
+            } else {
+              this._setStatus(`当前目录未收录 ${this._requestedAssetId}`);
+            }
+          }
+        } else {
+          const defaultIdx = this._pickDefaultInitialIndex();
+          if (defaultIdx >= 0) {
+            initialPromise = this._selectFilteredIndex(defaultIdx);
+          }
+        }
+      }
+
+      if (initialPromise && typeof initialPromise.then === 'function') {
+        await initialPromise;
+      }
+      this.showcaseExperience?.onCatalogReady();
+      return;
+    }
+
+    // Development fallback (when served by vite.config.js without prebuilt catalog index).
+    this._setStatus(`正在索引 ${this.packManifestEntries.length} 个素材包...`);
     const auditPackSet = new Set(AUDIT_12_PRESET.map((a) => a.packId));
     const baseOrderedRecs = this._requestedAudit12
       ? [
@@ -1906,39 +2369,34 @@ export class AssetMuseumViewer {
       ? this.showcaseExperience.prioritizePacks(baseOrderedRecs, this._urlParams)
       : baseOrderedRecs;
 
-    // Preview prototypes only by explicit URL. Keep the production catalog and coverage untouched.
-    if (['exemplar_humpback','exemplar_fourfold_wyvern'].includes(this._requestedAssetId)) {
-      const whale = this._requestedAssetId === 'exemplar_humpback';
-      const buildVisual = whale
-        ? (await import('../core/creature_motion/HumpbackExemplar.js')).buildColossalHumpbackWhaleExemplar
-        : (await import('../core/creature_motion/WyvernExemplar.js')).buildFourFoldWyvernExemplar;
-      const entry = { id:this._requestedAssetId, category:'creature', craftTier:'v3_mastercraft', buildVisual,
-        creatureMeta:{sizeTier:whale?'colossal_megafauna':'apex'}, name:whale?'近海座头鲸 / 放样样板':'赤鳞飞龙 / 四段翼样板' };
-      this.allEntries.push({entry, domain:'fauna', packId:'dev_exemplars', craftTier:entry.craftTier,
-        hasBakedAO:true, searchText:entry.name+' '+entry.id});
-    }
-    const preview = await liveExemplar(this._requestedAssetId);
-    if (preview) this.allEntries.push({entry:preview, domain:preview.category==='building'?'buildings_civic':preview.id==='exemplar_slime'?'monsters':'wardrobe',
-      packId:'dev_exemplars',craftTier:preview.craftTier,searchText:preview.name+' '+preview.id});
-    let totalEntries = this.allEntries.length;
     let initialVisualRendered = false;
     const failedPacks = [];
-    const batchSize = 10;
 
+    if (this._requestedAssetId && this._entryById.has(this._requestedAssetId)) {
+      this._renderEntry(this._entryById.get(this._requestedAssetId));
+      initialVisualRendered = true;
+    }
+
+    // Smaller batches keep the dev UI responsive while progressive indexing runs.
+    const batchSize = 4;
     for (let i = 0; i < orderedRecs.length; i += batchSize) {
       const batch = orderedRecs.slice(i, i + batchSize);
-      const loaded = await Promise.all(batch.map((r) => this._loadPackByManifestRec(r).catch(error => {
-        failedPacks.push(r.packId);
-        console.warn('Cannot load gallery pack',r.packId,error);
-        return null;
-      })));
+      const loaded = await Promise.all(
+        batch.map((r) =>
+          this._loadPackByManifestRec(r).catch((error) => {
+            failedPacks.push(r.packId);
+            console.warn('Cannot load gallery pack', r.packId, error);
+            return null;
+          })
+        )
+      );
       for (let j = 0; j < batch.length; j += 1) {
         const rec = batch[j];
         const pack = loaded[j];
         if (!pack) continue;
         for (const entry of pack.entries) {
           const staticTier = detectStaticCraftTier(entry, pack, rec);
-          this.allEntries.push({
+          this._registerCatalogItem({
             packId: rec.packId,
             domain: rec.domain,
             pack,
@@ -1946,20 +2404,22 @@ export class AssetMuseumViewer {
             entry,
             craftTier: staticTier,
             hasBakedAO: staticTier !== 'v1_legacy',
+            hasBuildVisual: typeof entry.buildVisual === 'function',
             searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
+            _hydrated: true,
           });
-          totalEntries += 1;
         }
       }
+      this.indexedPackCount = this.loadedPacks.size;
       const totalEl = document.getElementById('total-summary');
       if (totalEl) {
-        totalEl.textContent = `${this.loadedPacks.size} 包 / ${totalEntries} 项`;
+        totalEl.textContent = `${this.indexedPackCount} 包 / ${this.allEntries.length} 项`;
       }
       this._updateV2CoveragePill();
 
       if (!initialVisualRendered && this._requestedAudit12) {
-        const auditMatches = filterCatalogItems(this.allEntries, { audit12Mode: true });
-        if (auditMatches.length === AUDIT_12_PRESET.length) {
+        this._rebuildAudit12Cache();
+        if (this._audit12Items.length === AUDIT_12_PRESET.length) {
           this.audit12Mode = true;
           this._syncAudit12Ui();
           this._applyFilter(false);
@@ -1967,26 +2427,23 @@ export class AssetMuseumViewer {
           initialVisualRendered = true;
         }
       } else if (!initialVisualRendered && this._requestedAssetId) {
-        const earlyMatch = this.allEntries.find((x) => x.entry.id === this._requestedAssetId);
+        const earlyMatch = this._entryById.get(this._requestedAssetId);
         if (earlyMatch) {
           this._renderEntry(earlyMatch);
           initialVisualRendered = true;
         }
-      } else if (!initialVisualRendered && i === 0 && !this._requestedAssetId) {
+      } else if (!initialVisualRendered && i === 0 && !this._requestedAssetId && this.allEntries.length > 0) {
         this._applyFilter();
-        const firstRich = this.filteredEntries.findIndex(
-          (x) =>
-            x.packId.includes('guild') ||
-            x.packId.includes('homeland') ||
-            x.packId.includes('buildings_civic')
-        );
-        if (this.filteredEntries.length > 0) {
-          this._selectFilteredIndex(firstRich >= 0 ? firstRich : 0);
+        const firstIdx = this._pickDefaultInitialIndex();
+        if (firstIdx >= 0) {
+          this._selectFilteredIndex(firstIdx);
           initialVisualRendered = true;
         }
       }
+      await new Promise((r) => setTimeout(r, 0));
     }
 
+    this._rebuildAudit12Cache();
     if (this._requestedAudit12 && !initialVisualRendered) {
       this.audit12Mode = true;
       this._syncAudit12Ui();
@@ -2004,17 +2461,22 @@ export class AssetMuseumViewer {
         if (matchIdx >= 0) {
           this._selectFilteredIndex(matchIdx);
         } else {
-          const match = this.allEntries.find((x) => x.entry.id === this._requestedAssetId);
+          const match = this._entryById.get(this._requestedAssetId);
           if (match) this._renderEntry(match);
         }
       } else if (!initialVisualRendered && this.filteredEntries.length > 0) {
-        this._selectFilteredIndex(0);
+        this._selectFilteredIndex(this._pickDefaultInitialIndex());
       }
     }
 
-    const missing = this._requestedAssetId && !this.allEntries.some(x=>x.entry.id===this._requestedAssetId);
-    this._setStatus(failedPacks.length ? '素材包未加载 '+failedPacks.sort().join('、') :
-      missing ? '当前目录未收录 '+this._requestedAssetId : '');
+    const missing = this._requestedAssetId && !this._entryById.has(this._requestedAssetId);
+    this._setStatus(
+      failedPacks.length
+        ? `素材包未加载 ${failedPacks.sort().join('、')}`
+        : missing
+          ? `当前目录未收录 ${this._requestedAssetId}`
+          : ''
+    );
     this.showcaseExperience?.onCatalogReady();
   }
 
@@ -2026,6 +2488,7 @@ export class AssetMuseumViewer {
 
     this.filteredEntries = filterCatalogItems(this.allEntries, {
       audit12Mode: this.audit12Mode,
+      audit12Items: this._audit12Items,
       craftFilter: this.selectedCraftFilter,
       domain: this.selectedDomain,
       packId: this.selectedPackId,
@@ -2039,82 +2502,40 @@ export class AssetMuseumViewer {
         : `显示 ${this.filteredEntries.length} / ${this.allEntries.length} 项`;
     }
 
-    const listEl = document.getElementById('asset-list');
-    if (!listEl) return;
-    listEl.innerHTML = '';
-
-    const renderLimit = Math.min(this.filteredEntries.length, 400);
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < renderLimit; i += 1) {
-      const item = this.filteredEntries[i];
-      const auditMeta = AUDIT_12_BY_ID[item.entry.id] || null;
-      const isV2 = item.craftTier !== 'v1_legacy';
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'asset-item';
-      el.dataset.idx = String(i);
-      el.dataset.assetId = item.entry.id;
-
-      const auditBadgeHtml =
-        this.audit12Mode && auditMeta
-          ? `<span class="audit-idx">#${String(auditMeta.index + 1).padStart(2, '0')}</span>`
-          : '';
-      const tierBadgeHtml = item.craftTier === 'v3_mastercraft'
-        ? '<span class="tier-pill tier-pill--v2">v3</span>' : isV2
-        ? '<span class="tier-pill tier-pill--v2">v2</span>'
-        : '<span class="tier-pill tier-pill--v1">v1</span>';
-      const metaSub =
-        this.audit12Mode && auditMeta
-          ? `旧评 ${auditMeta.baselineScore.toFixed(1)}/10 | ${item.entry.id}`
-          : `${item.packId} | ${item.entry.id}`;
-
-      el.innerHTML = `
-        <div class="row1">
-          <div class="row1-left">
-            ${auditBadgeHtml}
-            <span class="name">${escapeHtml(item.entry.name || item.entry.id)}</span>
-          </div>
-          <div class="row1-right">
-            ${tierBadgeHtml}
-            <span class="cat">${escapeHtml(DOMAIN_LABELS_ZH[item.domain] || item.domain)}</span>
-          </div>
-        </div>
-        <div class="meta">${escapeHtml(metaSub)}</div>
-      `;
-      el.addEventListener('click', () => this._selectFilteredIndex(i));
-      frag.appendChild(el);
-    }
-
-    if (this.filteredEntries.length === 0) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'padding:18px 12px;text-align:center;color:#988b76;font-size:12px;';
-      empty.textContent =
-        this.selectedCraftFilter === 'v2_sculpted'
-          ? '当前尚未检出精雕 v2 资产（待重雕合入后即刻显现）'
-          : '未找到符合筛选条件的资产';
-      frag.appendChild(empty);
-    } else if (this.filteredEntries.length > renderLimit) {
-      const more = document.createElement('div');
-      more.style.cssText = 'padding:8px;text-align:center;color:#988b76;font-size:11px;';
-      more.textContent = `还有 ${this.filteredEntries.length - renderLimit} 项，请用搜索、分包或工艺分级筛选`;
-      frag.appendChild(more);
-    }
-    listEl.appendChild(frag);
-
+    let nextActiveIndex = -1;
     if (currentId) {
-      const idx = this.filteredEntries.findIndex((x) => x.entry.id === currentId);
-      if (idx >= 0) {
-        this.currentIndex = idx;
-        this._highlightRow(idx);
-      } else {
-        this.currentIndex = -1;
+      nextActiveIndex = this.filteredEntries.findIndex((x) => x.entry.id === currentId);
+    }
+    this.currentIndex = nextActiveIndex;
+
+    const emptyMessage =
+      this.selectedCraftFilter === 'v2_sculpted'
+        ? '当前尚未检出精雕 v2 资产（待重雕合入后即刻显现）'
+        : '未找到符合筛选条件的资产';
+
+    if (!this._virtualList) {
+      this._initVirtualList();
+    }
+    if (this._virtualList) {
+      this._virtualList.setItems(this.filteredEntries, {
+        emptyMessage,
+        activeIndex: nextActiveIndex,
+        resetScroll: !preserveSelection,
+      });
+      if (nextActiveIndex >= 0) {
+        this._virtualList.scrollToIndex(nextActiveIndex, { block: 'nearest' });
       }
     }
+
     this._syncAudit12Ui();
     this.showcaseExperience?.onViewerContextChanged?.();
   }
 
   _highlightRow(idx) {
+    if (this._virtualList) {
+      this._virtualList.setActiveIndex(idx, { scroll: true });
+      return;
+    }
     const listEl = document.getElementById('asset-list');
     if (!listEl) return;
     listEl.querySelectorAll('.asset-item.active').forEach((n) => n.classList.remove('active'));
@@ -2126,6 +2547,10 @@ export class AssetMuseumViewer {
   }
 
   _updateRowTierBadge(item) {
+    if (this._virtualList) {
+      this._virtualList.refreshVisibleRows();
+      return;
+    }
     const row = document.querySelector(`.asset-item[data-asset-id="${CSS.escape(item.entry.id)}"]`);
     if (!row) return;
     const pill = row.querySelector('.tier-pill');
@@ -2143,14 +2568,15 @@ export class AssetMuseumViewer {
   }
 
   _selectFilteredIndex(idx) {
-    if (idx < 0 || idx >= this.filteredEntries.length) return;
+    if (idx < 0 || idx >= this.filteredEntries.length) return null;
     this.currentIndex = idx;
     this._highlightRow(idx);
     this._syncAudit12Ui();
     if (this.audit12Mode) this._syncUrlState();
     const item = this.filteredEntries[idx];
-    this._renderEntry(item);
+    const renderResult = this._renderEntry(item);
     this.showcaseExperience?.onAssetSelected(item);
+    return renderResult;
   }
 
   _clearActiveVisual(forceDispose = false) {
@@ -2176,6 +2602,47 @@ export class AssetMuseumViewer {
   }
 
   _renderEntry(item) {
+    if (!item) return false;
+    const token = ++this._selectionToken;
+    this.currentItem = item;
+
+    const nameEl = typeof document !== 'undefined' ? document.getElementById('insp-name') : null;
+    if (nameEl && item.entry) {
+      nameEl.textContent = item.entry.name || item.entry.id || '';
+    }
+
+    if (item._hydrated === false) {
+      return this._hydrateAndRenderEntry(item, token);
+    }
+    return this._renderHydratedEntry(item, token);
+  }
+
+  async _hydrateAndRenderEntry(item, token) {
+    const needsLoad = !this.loadedPacks.has(item.packId);
+    if (needsLoad) {
+      this._setStatus(`正在加载素材包 ${item.packId}...`);
+      // Yield one macrotask so the active highlight, title, and status banner paint
+      // before importing a pack module whose top-level evaluation may take seconds.
+      await new Promise((r) => setTimeout(r, 0));
+      if (token !== this._selectionToken) return false;
+    }
+
+    try {
+      await this._ensureItemHydrated(item);
+    } catch (err) {
+      if (token !== this._selectionToken) return false;
+      console.warn('Cannot load gallery pack', item.packId, err);
+      this._setStatus(`素材包未加载 ${item.packId}`);
+      return false;
+    }
+
+    if (token !== this._selectionToken) return false;
+    if (needsLoad) this._setStatus('');
+    return this._renderHydratedEntry(item, token);
+  }
+
+  _renderHydratedEntry(item, token) {
+    if (token !== undefined && token !== this._selectionToken) return false;
     this._clearActiveVisual();
     this.currentItem = item;
     this.activeViewPreset = '';
@@ -2226,9 +2693,9 @@ export class AssetMuseumViewer {
       this.turntableGroup.add(converted.group);
 
       // Center X/Z and place bottom at y = 0
-      const box = new THREE.Box3().setFromObject(converted.group);
+      const box = (this._tmpBox ?? new THREE.Box3()).setFromObject(converted.group);
       size = new THREE.Vector3();
-      const center = new THREE.Vector3();
+      const center = this._tmpCenter ?? new THREE.Vector3();
       box.getSize(size);
       box.getCenter(center);
 
@@ -2305,14 +2772,18 @@ export class AssetMuseumViewer {
 
     // Sync live tier back into catalog row & coverage pill
     if (item.craftTier !== telemetry.craftTier) {
+      if (item.craftTier === 'v2_sculpted') this._v2Count = Math.max(0, this._v2Count - 1);
       item.craftTier = telemetry.craftTier;
       item.hasBakedAO = telemetry.hasBakedAO;
+      if (item.craftTier === 'v2_sculpted') this._v2Count += 1;
       this._updateRowTierBadge(item);
       this._updateV2CoveragePill();
     }
 
     this._renderInspectorPanel(item, telemetry, buildError);
     this.showcaseExperience?.onViewerContextChanged?.();
+    this.requestRender?.({ shadow: true });
+    return true;
   }
 
   getAnnotationContext() {
@@ -2356,16 +2827,18 @@ export class AssetMuseumViewer {
     };
   }
 
-  _renderInspectorPanel(item, telemetry, buildError) {
+  flushInspectorPanel() {
+    if (!this._inspectorDirty || !this._lastInspectorArgs) return;
+    const { item, telemetry, buildError } = this._lastInspectorArgs;
+    this._renderInspectorPanel(item, telemetry, buildError, { force: true });
+  }
+
+  _renderInspectorPanel(item, telemetry, buildError, { force = false } = {}) {
     const { entry, packId, domain } = item;
 
     const nameEl = document.getElementById('insp-name');
     const subEl = document.getElementById('insp-sub');
     const badgeEl = document.getElementById('insp-craft-badge');
-    const auditNoteEl = document.getElementById('insp-audit-note');
-    const loreEl = document.getElementById('insp-lore');
-    const statsEl = document.getElementById('insp-stats');
-    const tagsEl = document.getElementById('insp-tags');
 
     if (nameEl) nameEl.textContent = entry.name || entry.id;
     if (subEl) subEl.textContent = `${entry.nameEn || entry.id} | ${packId}`;
@@ -2379,6 +2852,22 @@ export class AssetMuseumViewer {
         ? '<span>精雕 v2</span><span class="seal-code">v2_sculpted</span>'
         : '<span>待重雕 v1</span><span class="seal-code">v1_legacy</span>';
     }
+
+    this._lastInspectorArgs = { item, telemetry, buildError };
+    const inspectorHidden =
+      !force &&
+      Boolean(this.showcaseExperience) &&
+      (!this.showcaseExperience.detailsOpen || this.showcaseExperience.activeSheetTab !== 'inspector');
+    if (inspectorHidden) {
+      this._inspectorDirty = true;
+      return;
+    }
+    this._inspectorDirty = false;
+
+    const auditNoteEl = document.getElementById('insp-audit-note');
+    const loreEl = document.getElementById('insp-lore');
+    const statsEl = document.getElementById('insp-stats');
+    const tagsEl = document.getElementById('insp-tags');
 
     if (auditNoteEl) {
       if (telemetry.audit12Entry) {
@@ -2517,6 +3006,9 @@ export class AssetMuseumViewer {
     if (!fromExternalBar) {
       this.stageActionBar?.syncExternalPaused(this.paused);
     }
+    if (!this.paused) {
+      this.requestRender?.({ shadow: true });
+    }
   }
 
   _configurePreview(handle, building, size, minY) {
@@ -2549,6 +3041,7 @@ export class AssetMuseumViewer {
         this.stageActionBar?.syncExternalSelect(idx, { scrollChip: true });
       }
       this.showcaseExperience?.onViewerContextChanged?.();
+      this.requestRender?.();
     };
 
     const addSelectable = (label, action, { selected = false, resumesPlayback = false } = {}) => {
@@ -2591,7 +3084,6 @@ export class AssetMuseumViewer {
     const hasKineticBinding = Boolean(this.activeConverted?.binding);
 
     if (building) {
-      this.renderer.localClippingEnabled = true;
       const lower = minY < -0.3 ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] : [];
       const clip = (height) => {
         this.waterDepth = null;
@@ -2601,11 +3093,30 @@ export class AssetMuseumViewer {
           this.distance = this.defaultView.distance;
         }
         const planes = height ? [...lower, new THREE.Plane(new THREE.Vector3(0, -1, 0), height)] : lower;
+        const hasPlanes = planes.length > 0;
+        if (this.renderer) {
+          this.renderer.localClippingEnabled = hasPlanes;
+        }
+        let clipChanged = false;
+        const seenMats = new Set();
         this.activeConverted.group.traverse((mesh) => {
-          if (!mesh.material) return;
-          mesh.material.clippingPlanes = planes;
-          mesh.material.clipShadows = true;
-          mesh.material.needsUpdate = true;
+          const mat = mesh.material;
+          if (!mat || seenMats.has(mat)) return;
+          seenMats.add(mat);
+          const prevPlanes = Array.isArray(mat.clippingPlanes) ? mat.clippingPlanes : null;
+          const prevLen = prevPlanes ? prevPlanes.length : 0;
+          if (prevLen !== planes.length) {
+            mat.clippingPlanes = planes;
+            mat.clipShadows = hasPlanes;
+            mat.needsUpdate = true;
+            clipChanged = true;
+          } else if (hasPlanes) {
+            mat.clippingPlanes = planes;
+            mat.clipShadows = true;
+            clipChanged = true;
+          } else if (!prevPlanes) {
+            mat.clippingPlanes = planes;
+          }
         });
         if (height) {
           this.pitch = 1.05;
@@ -2614,6 +3125,7 @@ export class AssetMuseumViewer {
           this.pitch = this.defaultView.pitch;
           this.target.y = size.y * 0.46;
         }
+        this.requestRender?.({ shadow: clipChanged });
       };
       const [first, second] = handle?.interiorMeta?.storyHeightsMeters || [size.y * 0.45, size.y * 0.34];
       clip(0);
@@ -2636,6 +3148,7 @@ export class AssetMuseumViewer {
         this.autoSpin = false;
         document.getElementById('btn-spin')?.classList.remove('active');
         this.turntableGroup.rotation.y = 0;
+        this.requestRender?.({ shadow: true });
       };
       for (const [label, yaw] of [
         ['正面', 0],
@@ -2684,6 +3197,8 @@ export class AssetMuseumViewer {
           this.yaw = tall ? 0.18 : 0.24;
         });
       }
+    } else if (this.renderer) {
+      this.renderer.localClippingEnabled = false;
     }
 
     if (hasAnimate) {
@@ -2696,6 +3211,7 @@ export class AssetMuseumViewer {
         this.activeClip = key;
         this.clipTime = 0;
         this._applyPreviewPausedState(false);
+        this.requestRender?.({ shadow: true });
       };
       primary.forEach(({key,label}, i) =>
         addSelectable(label, selectClip(key), {
@@ -2717,6 +3233,7 @@ export class AssetMuseumViewer {
           pedestalBtn.setAttribute('aria-pressed', String(exhibit));
           pedestalBtn.classList.toggle('active', exhibit);
           this.stageActionBar?.syncExtraToggle('avatar_pedestal', { label: nextLabel, pressed: exhibit });
+          this.requestRender?.({ shadow: true });
         });
         extraToggles.push({
           id: 'avatar_pedestal',
@@ -2773,29 +3290,68 @@ export class AssetMuseumViewer {
   }
 
   _animate() {
-    this.nextFrame ??= this._animate.bind(this);
-    requestAnimationFrame(this.nextFrame);
-    const now = performance.now();
+    this._tick();
+  }
+
+  _tick() {
+    this._rafId = 0;
+    if (this._isHidden || this._contextLost) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dt = Math.max(0, Math.min(0.1, (now - (this.lastTick ?? now)) / 1000));
+    this.lastTick = now;
+
     const handle = this.activeBuiltHandle;
-    if (!this.paused && this.activeConverted?.updateSurfaces) {
-      this.surfaceTime += Math.min(.1,(now-this.lastTick)/1000);
-      this.activeConverted.updateSurfaces(this.surfaceTime,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
+    const converted = this.activeConverted;
+    let moved = false;
+    let shadowDirty = Boolean(this._needsShadowUpdate);
+
+    if (!this.paused && converted?.hasAnimatedSurfaces && converted?.updateSurfaces) {
+      this.surfaceTime = (this.surfaceTime ?? 0) + dt;
+      converted.updateSurfaces(
+        this.surfaceTime,
+        STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.hour ?? 12
+      );
+      moved = true;
+      if (converted.hasAnimatedShadowCasters) shadowDirty = true;
     }
     if (!this.paused && typeof handle?.animate === 'function') {
-      this.clipTime += Math.min(.1, (now - this.lastTick) / 1000);
+      this.clipTime = (this.clipTime ?? 0) + dt;
       if (handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
       else if (handle.nativePreview) {
         const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
-        handle.animate(this.clipTime,this.activeClip,{actionElapsed:once ? this.clipTime%1.55 : this.clipTime});
-      } else handle.animate(this.clipTime, this.activeClip,
-        previewTiming(handle,this.activeClip,this.clipTime,this.postureGauge?.surface));
-      if (!handle.rigSchema) this.activeConverted.syncPose();
+        handle.animate(this.clipTime, this.activeClip, {
+          actionElapsed: once ? this.clipTime % 1.55 : this.clipTime,
+        });
+      } else {
+        handle.animate(
+          this.clipTime,
+          this.activeClip,
+          previewTiming(handle, this.activeClip, this.clipTime, this.postureGauge?.surface)
+        );
+      }
+      if (!handle.rigSchema) converted?.syncPose?.();
+      moved = true;
+      shadowDirty = true;
     }
-    this.lastTick = now;
-    if (this.autoSpin) {
-      this.turntableGroup.rotation.y += 0.005;
+    if (this.autoSpin && converted) {
+      // 0.3 rad/s matches legacy 0.005 rad/frame at 60 FPS and stays steady on 120 Hz displays.
+      this.turntableGroup.rotation.y += 0.3 * (dt > 0 ? dt : 1 / 60);
+      moved = true;
+      shadowDirty = true;
     }
-    this._drawView();
+
+    if (this._needsRender || moved || shadowDirty) {
+      this._needsRender = false;
+      this._needsShadowUpdate = shadowDirty;
+      this._drawView();
+    }
+
+    if (this._hasContinuousAnimation()) {
+      this._boundTick ??= this._tick.bind(this);
+      if (typeof requestAnimationFrame === 'function') {
+        this._rafId = requestAnimationFrame(this._boundTick);
+      }
+    }
   }
 
   _drawView() {
@@ -2831,6 +3387,10 @@ export class AssetMuseumViewer {
       this.target.z + Math.cos(this.yaw) * cosP * distance
     );
     camera.lookAt(this.target);
+    if (this._needsShadowUpdate && this.renderer?.shadowMap) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this._needsShadowUpdate = false;
+    }
     this.renderer.render(this.scene,camera);
   }
 }

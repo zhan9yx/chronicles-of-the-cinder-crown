@@ -27,6 +27,14 @@ function align4(n) {
   return (n + 3) & ~3;
 }
 
+const _dioramaBufferCache = new Map();
+
+function yieldToMainThread() {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -422,8 +430,14 @@ export function createGradientSkyDome(radius = 230) {
   const cOut = new THREE.Color();
   const vDir = new THREE.Vector3();
   const sunDir = new THREE.Vector3(0.45, 0.72, 0.52).normalize();
+  let lastPresetSignature = '';
 
   function updateColors(preset) {
+    const sunPos = Array.isArray(preset?.sunPos) && preset.sunPos.length === 3 ? preset.sunPos : null;
+    const sig = `${preset?.id || ''}|${preset?.skyZenith ?? ''}|${preset?.skyMid ?? ''}|${preset?.skyHorizon ?? ''}|${preset?.skyGround ?? ''}|${preset?.skySunGlow ?? ''}|${preset?.skySunGlowStrength ?? ''}|${sunPos ? sunPos.join(',') : ''}`;
+    if (sig === lastPresetSignature) return;
+    lastPresetSignature = sig;
+
     cZenith.setHex(preset?.skyZenith ?? 0x6db3ee);
     cMid.setHex(preset?.skyMid ?? 0xa5d5fa);
     cHorizon.setHex(preset?.skyHorizon ?? 0xd9eeff);
@@ -505,19 +519,40 @@ export class GalleryBackdropDiorama {
     return Boolean(this.enabled && this.dioramaBuilt && this.rootGroup.visible);
   }
 
-  async load(assetUrl = null) {
+  async load(assetUrl = null, options = {}) {
     if (this.loaded && this.dioramaBuilt) return this.dioramaBuilt.stats;
     if (this.loadingPromise) return this.loadingPromise;
 
-    const url = assetUrl || resolveGalleryDioramaAssetUrl('gallery-diorama.bin');
+    const baseUrl = assetUrl || resolveGalleryDioramaAssetUrl('gallery-diorama.bin');
+    const versionHash = typeof options?.versionHash === 'string' ? options.versionHash.trim() : '';
+    const url = versionHash && !baseUrl.includes('?') ? `${baseUrl}?v=${encodeURIComponent(versionHash)}` : baseUrl;
+    const cache = versionHash && options?.cache ? options.cache : null;
+    const yieldWork = options?.yieldWork !== false;
     this.loadingPromise = (async () => {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Failed to fetch baked gallery diorama (${resp.status}): ${url}`);
+      let bufPromise = _dioramaBufferCache.get(url);
+      if (!bufPromise) {
+        bufPromise = (async () => {
+          if (cache && typeof cache.fetchCachedArrayBuffer === 'function') {
+            return cache.fetchCachedArrayBuffer(url, { prunePrefix: 'gallery-diorama' });
+          }
+          const resp = await fetch(url);
+          if (!resp.ok) {
+            throw new Error(`Failed to fetch baked gallery diorama (${resp.status}): ${url}`);
+          }
+          return resp.arrayBuffer();
+        })().catch((err) => {
+          _dioramaBufferCache.delete(url);
+          throw err;
+        });
+        _dioramaBufferCache.set(url, bufPromise);
       }
-      const buf = await resp.arrayBuffer();
+      const buf = await bufPromise;
+      if (this.disposed) return null;
+      if (yieldWork) await yieldToMainThread();
       if (this.disposed) return null;
       const decoded = decodeGalleryDioramaBinary(buf);
+      if (yieldWork) await yieldToMainThread();
+      if (this.disposed) return null;
       const built = buildDioramaMeshesFromDecoded(decoded);
       if (this.disposed) {
         built.dispose();

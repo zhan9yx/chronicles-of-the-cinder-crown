@@ -1,0 +1,187 @@
+/**
+ * @file src/dev/showcase/CatalogIndexClient.js
+ * Client-side decoder and CacheStorage-backed fetcher for the compact,
+ * content-hashed showcase catalog index emitted by `showcaseIndexesPlugin()`.
+ * Hydrates 2,697+ lightweight catalog items in a few milliseconds with zero
+ * eager imports of the 104+ Track C pack JS chunks.
+ */
+
+export const TIER_BY_CODE = Object.freeze(['v1_legacy', 'v2_sculpted', 'v3_mastercraft']);
+export const CATALOG_INDEX_CACHE_PREFIX = 'showcase-catalog-index-';
+
+export function readCatalogIndexMeta(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc || typeof doc.querySelector !== 'function') return null;
+  const url = doc.querySelector('meta[name="cc-catalog-index"]')?.getAttribute('content')?.trim() || '';
+  if (!url) return null;
+  const hash = doc.querySelector('meta[name="cc-catalog-hash"]')?.getAttribute('content')?.trim() || '';
+  return { url, hash };
+}
+
+export function resolveCatalogIndexUrl(rawUrl, baseHref = null) {
+  if (!rawUrl) return null;
+  const base = baseHref || (typeof window !== 'undefined' ? window.location?.href : null);
+  if (base) {
+    try {
+      return new URL(rawUrl, base).href;
+    } catch {
+      return rawUrl;
+    }
+  }
+  return rawUrl;
+}
+
+/**
+ * Decode a compact `showcase-catalog-index` JSON payload into lightweight
+ * `AssetMuseumViewer` catalog records.
+ *
+ * Each item has `_hydrated: false` and `pack: null` until its owning pack JS
+ * chunk is lazily loaded via `readDescriptor()`.
+ *
+ * @param {object} payload
+ * @param {Array<object>} manifestEntries Filtered `packSources()` records (already narrowed by `?onlyPack=` if set)
+ */
+export function decodeCatalogIndex(payload, manifestEntries = []) {
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.packs) || !Array.isArray(payload.entries)) {
+    return null;
+  }
+
+  const domains = Array.isArray(payload.domains) ? payload.domains : [];
+  const categories = Array.isArray(payload.categories) ? payload.categories : [];
+  const tagTable = Array.isArray(payload.tags) ? payload.tags : [];
+  const rawPacks = payload.packs;
+  const rawEntries = payload.entries;
+
+  const manifestByPackId = new Map();
+  for (let i = 0; i < manifestEntries.length; i += 1) {
+    const rec = manifestEntries[i];
+    if (rec?.packId) manifestByPackId.set(rec.packId, rec);
+  }
+  const hasManifestFilter = manifestEntries.length > 0;
+
+  // Map raw pack index -> resolved pack descriptor (or null when excluded by onlyPack).
+  const packMetaByIdx = new Array(rawPacks.length);
+  const matchedPackIds = new Set();
+  for (let i = 0; i < rawPacks.length; i += 1) {
+    const row = rawPacks[i];
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const packId = String(row[0] || '');
+    const domain = String(domains[row[1]] || '');
+    const manifestRec = manifestByPackId.get(packId) || null;
+    if (hasManifestFilter && !manifestRec) {
+      packMetaByIdx[i] = null;
+      continue;
+    }
+    matchedPackIds.add(packId);
+    packMetaByIdx[i] = { packId, domain: manifestRec?.domain || domain, manifestRec };
+  }
+
+  const items = [];
+  let v1Count = 0;
+  let v2Count = 0;
+  let v3Count = 0;
+
+  for (let i = 0; i < rawEntries.length; i += 1) {
+    const tuple = rawEntries[i];
+    if (!Array.isArray(tuple) || tuple.length < 7) continue;
+    const packMeta = packMetaByIdx[tuple[0]];
+    if (!packMeta) continue;
+
+    const id = String(tuple[1] || '');
+    const name = tuple[2] ? String(tuple[2]) : id;
+    const nameEn = tuple[3] ? String(tuple[3]) : '';
+    const catIdx = tuple[4];
+    const category = catIdx >= 0 && catIdx < categories.length ? String(categories[catIdx]) : '';
+    const tierCode = tuple[5] === 2 ? 2 : tuple[5] === 1 ? 1 : 0;
+    const craftTier = TIER_BY_CODE[tierCode];
+    const flags = Number(tuple[6]) || 0;
+    const hasBakedAO = (flags & 1) !== 0;
+    const hasBuildVisual = (flags & 2) !== 0;
+
+    if (tierCode === 2) v3Count += 1;
+    else if (tierCode === 1) v2Count += 1;
+    else v1Count += 1;
+
+    const rawTagIds = tuple[7];
+    let tags = [];
+    let tagsText = '';
+    if (Array.isArray(rawTagIds) && rawTagIds.length > 0) {
+      tags = new Array(rawTagIds.length);
+      for (let t = 0; t < rawTagIds.length; t += 1) {
+        tags[t] = String(tagTable[rawTagIds[t]] || '');
+      }
+      tagsText = tags.join(' ');
+    }
+
+    const searchText = `${name} ${nameEn} ${id} ${packMeta.packId} ${category} ${tagsText}`.toLowerCase();
+
+    items.push({
+      packId: packMeta.packId,
+      domain: packMeta.domain,
+      pack: null,
+      manifestRec: packMeta.manifestRec,
+      entry: {
+        id,
+        name,
+        nameEn,
+        category,
+        craftTier,
+        hasBakedAO,
+        tags,
+        _isIndexStub: true,
+        _hasBuildVisual: hasBuildVisual,
+      },
+      craftTier,
+      hasBakedAO,
+      hasBuildVisual,
+      searchText,
+      _hydrated: false,
+    });
+  }
+
+  return {
+    items,
+    probed: Boolean(payload.probed),
+    matchedPackCount: matchedPackIds.size,
+    tierCounts: { v1_legacy: v1Count, v2_sculpted: v2Count, v3_mastercraft: v3Count },
+  };
+}
+
+/**
+ * Fetch and decode the prebuilt catalog index if `<meta name="cc-catalog-index">`
+ * is present. Uses `ShowcaseCacheManager.fetchCachedJson` when provided so repeat
+ * visits read directly from CacheStorage and stale hashed indexes are purged.
+ */
+export async function loadPrebuiltCatalogIndex({
+  manifestEntries = [],
+  cache = null,
+  doc = typeof document !== 'undefined' ? document : null,
+  baseHref = null,
+} = {}) {
+  const meta = readCatalogIndexMeta(doc);
+  if (!meta) return null;
+  const resolvedUrl = resolveCatalogIndexUrl(meta.url, baseHref);
+  if (!resolvedUrl) return null;
+
+  const isHashed = Boolean(meta.hash) && resolvedUrl.includes(CATALOG_INDEX_CACHE_PREFIX);
+  let payload = null;
+  if (isHashed && cache && typeof cache.fetchCachedJson === 'function') {
+    payload = await cache.fetchCachedJson(resolvedUrl, {
+      prunePrefix: CATALOG_INDEX_CACHE_PREFIX,
+      fetchOptions: { credentials: 'same-origin' },
+    });
+  } else {
+    const resp = await fetch(resolvedUrl, { credentials: 'same-origin' });
+    if (!resp.ok) {
+      throw new Error(`Failed to fetch showcase catalog index (${resp.status})`);
+    }
+    payload = await resp.json();
+  }
+
+  const decoded = decodeCatalogIndex(payload, manifestEntries);
+  if (!decoded) return null;
+  return {
+    ...decoded,
+    url: resolvedUrl,
+    hash: meta.hash || '',
+  };
+}

@@ -104,15 +104,21 @@ function getSafeStorage() {
   }
 }
 
-function disposeMaterialDeep(material) {
+function disposeMaterialDeep(material, seenMats, seenTextures) {
   if (!material) return;
   if (Array.isArray(material)) {
-    for (const item of material) disposeMaterialDeep(item);
+    for (const item of material) disposeMaterialDeep(item, seenMats, seenTextures);
     return;
+  }
+  if (seenMats) {
+    if (seenMats.has(material)) return;
+    seenMats.add(material);
   }
   for (const slot of TEXTURE_SLOTS) {
     const tex = material[slot];
     if (tex && typeof tex.dispose === 'function') {
+      if (seenTextures && seenTextures.has(tex)) continue;
+      seenTextures?.add(tex);
       try {
         tex.dispose();
       } catch {
@@ -129,22 +135,72 @@ function disposeMaterialDeep(material) {
   }
 }
 
+function measureGeometryBytes(geo, seenGeos) {
+  if (!geo || (seenGeos && seenGeos.has(geo))) return 0;
+  seenGeos?.add(geo);
+  let bytes = 0;
+  const attrs = geo.attributes || {};
+  for (const attr of Object.values(attrs)) {
+    if (attr?.array?.byteLength) {
+      bytes += attr.array.byteLength;
+    }
+  }
+  if (geo.index?.array?.byteLength) {
+    bytes += geo.index.array.byteLength;
+  }
+  return bytes;
+}
+
+function measureMaterialTextureBytes(material, seenMats, seenTextures) {
+  if (!material) return 0;
+  if (Array.isArray(material)) {
+    let total = 0;
+    for (const item of material) total += measureMaterialTextureBytes(item, seenMats, seenTextures);
+    return total;
+  }
+  if (seenMats.has(material)) return 0;
+  seenMats.add(material);
+  let bytes = 0;
+  for (const slot of TEXTURE_SLOTS) {
+    const tex = material[slot];
+    if (!tex || seenTextures.has(tex)) continue;
+    seenTextures.add(tex);
+    const img = tex.image;
+    const w = Number(img?.width) || 0;
+    const h = Number(img?.height) || 0;
+    if (w > 0 && h > 0) bytes += w * h * 4;
+  }
+  return bytes;
+}
+
 export function estimateConvertedBytes(converted) {
   if (!converted) return 0;
   let bytes = 0;
+  const seenGeos = new Set();
+  const seenMats = new Set();
+  const seenTextures = new Set();
+
   const geos = Array.isArray(converted.geometries) ? converted.geometries : [];
   for (const geo of geos) {
-    if (!geo) continue;
-    const attrs = geo.attributes || {};
-    for (const attr of Object.values(attrs)) {
-      if (attr?.array?.byteLength) {
-        bytes += attr.array.byteLength;
-      }
-    }
-    if (geo.index?.array?.byteLength) {
-      bytes += geo.index.array.byteLength;
+    bytes += measureGeometryBytes(geo, seenGeos);
+  }
+
+  if (converted.group && typeof converted.group.traverse === 'function') {
+    try {
+      converted.group.traverse((node) => {
+        if (!node) return;
+        if (node.geometry) bytes += measureGeometryBytes(node.geometry, seenGeos);
+        if (node.isInstancedMesh) {
+          if (node.instanceMatrix?.array?.byteLength) bytes += node.instanceMatrix.array.byteLength;
+          if (node.instanceColor?.array?.byteLength) bytes += node.instanceColor.array.byteLength;
+        }
+        if (node.material) bytes += measureMaterialTextureBytes(node.material, seenMats, seenTextures);
+      });
+    } catch {
+      // Defensive sizing only.
     }
   }
+
   if (bytes === 0 && converted.stats?.totalVertices) {
     bytes = converted.stats.totalVertices * 44;
   }
@@ -172,13 +228,25 @@ export function deepDisposeGpuEntry(record) {
 
   const shouldTraverseMeshes = !builtHandle?.nativePreview;
   if (shouldTraverseMeshes && converted?.group && typeof converted.group.traverse === 'function') {
+    const seenGeos = new Set();
+    const seenMats = new Set();
+    const seenTextures = new Set();
     try {
       converted.group.traverse((node) => {
-        if (node?.geometry && typeof node.geometry.dispose === 'function') {
+        if (!node) return;
+        if (node.isInstancedMesh && typeof node.dispose === 'function') {
+          try {
+            node.dispose();
+          } catch {
+            // Ignore already-disposed instanced buffers.
+          }
+        }
+        if (node.geometry && !seenGeos.has(node.geometry) && typeof node.geometry.dispose === 'function') {
+          seenGeos.add(node.geometry);
           node.geometry.dispose();
         }
-        if (node?.material) {
-          disposeMaterialDeep(node.material);
+        if (node.material) {
+          disposeMaterialDeep(node.material, seenMats, seenTextures);
         }
       });
     } catch {
@@ -227,6 +295,7 @@ export class ShowcaseCacheManager {
   }
 
   _emitChange() {
+    if (this._listeners.size === 0) return;
     const snapshot = this.getSnapshot();
     for (const fn of this._listeners) {
       try {
@@ -295,6 +364,86 @@ export class ShowcaseCacheManager {
     } catch {
       return 0;
     }
+  }
+
+  async _openCurrentCache() {
+    if (typeof globalThis === 'undefined' || !('caches' in globalThis)) return null;
+    try {
+      return await globalThis.caches.open(CACHE_STORAGE_CURRENT);
+    } catch {
+      return null;
+    }
+  }
+
+  async pruneCacheEntriesByPrefix(prefix, keepUrl = null) {
+    if (!prefix) return 0;
+    const bucket = await this._openCurrentCache();
+    if (!bucket) return 0;
+    try {
+      const keys = await bucket.keys();
+      let deleted = 0;
+      for (const req of keys) {
+        const reqUrl = String(req?.url || '');
+        if (!reqUrl.includes(prefix)) continue;
+        if (keepUrl && reqUrl === keepUrl) continue;
+        if (await bucket.delete(req)) deleted += 1;
+      }
+      return deleted;
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
+   * Cache-first fetch helper for immutable/content-hashed static assets (such as
+   * `showcase-catalog-index-<hash>.json`). Automatically deletes older entries
+   * matching `prunePrefix` so iPhone Safari storage quota never accumulates stale
+   * revisions across GitHub Pages deploys (where HTTP max-age is only 10 min).
+   */
+  async fetchCachedResponse(url, { prunePrefix = '', fetchOptions = undefined } = {}) {
+    const targetUrl = String(url || '');
+    const bucket = await this._openCurrentCache();
+    if (bucket) {
+      try {
+        const hit = await bucket.match(targetUrl);
+        if (hit && hit.ok) {
+          return hit;
+        }
+      } catch {
+        // Ignore match error and fall back to network.
+      }
+    }
+
+    const resp = await fetch(targetUrl, fetchOptions);
+    if (!resp.ok) {
+      throw new Error(`Failed to fetch cached asset (${resp.status}): ${targetUrl}`);
+    }
+
+    if (bucket && typeof resp.clone === 'function') {
+      const toStore = resp.clone();
+      bucket
+        .put(targetUrl, toStore)
+        .then(() => {
+          if (prunePrefix) {
+            return this.pruneCacheEntriesByPrefix(prunePrefix, targetUrl);
+          }
+          return 0;
+        })
+        .catch(() => {
+          // Ignore quota or opaque-response errors.
+        });
+    }
+    return resp;
+  }
+
+  async fetchCachedJson(url, options = {}) {
+    const resp = await this.fetchCachedResponse(url, options);
+    return resp.json();
+  }
+
+  async fetchCachedArrayBuffer(url, options = {}) {
+    const resp = await this.fetchCachedResponse(url, options);
+    return resp.arrayBuffer();
   }
 
   getState(key, fallback = null) {
@@ -508,7 +657,7 @@ export class ShowcaseCacheManager {
     return { gpuEntriesFreed: freedCount, estimatedBytesFreed: freedBytes };
   }
 
-  bindLifecycleHandlers({ canvas, onContextLost, onEvictInactive, onPageHide } = {}) {
+  bindLifecycleHandlers({ canvas, onContextLost, onContextRestored, onEvictInactive, onPageHide } = {}) {
     const cleanups = [];
 
     if (canvas && typeof canvas.addEventListener === 'function') {
@@ -519,8 +668,13 @@ export class ShowcaseCacheManager {
         const freed = this.evictAllGpu();
         onContextLost?.(freed);
       };
+      const handleRestored = () => {
+        onContextRestored?.();
+      };
       canvas.addEventListener('webglcontextlost', handleLost, false);
+      canvas.addEventListener('webglcontextrestored', handleRestored, false);
       cleanups.push(() => canvas.removeEventListener('webglcontextlost', handleLost, false));
+      cleanups.push(() => canvas.removeEventListener('webglcontextrestored', handleRestored, false));
     }
 
     if (typeof document !== 'undefined') {

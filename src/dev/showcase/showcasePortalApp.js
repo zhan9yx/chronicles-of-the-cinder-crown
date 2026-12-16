@@ -1,70 +1,37 @@
 /**
  * @file src/dev/showcase/showcasePortalApp.js
  * Lightweight dynamic curator script for preview-portal.html (GitHub Pages root).
- * Reads real counts from pack manifest, world registry, quest stories, and world
- * bible without loading heavy 3D asset packs or open-world runtime bundles.
+ * Reads build-time precomputed metrics injected by `showcaseIndexesPlugin()` so
+ * the landing page never downloads markdown stories, world bible docs, pack
+ * manifests, or the 301-card world registry just to display summary counts.
  */
 
-import packManifest from '../../content/packs/manifest.json';
-import { worldRegistry } from '../../content/world_registry/index.js';
 import { initShowcaseHeader, formatCacheClearSummary } from './ShowcaseNav.js';
 import { getShowcaseCacheManager } from './ShowcaseCacheManager.js';
 import { AnnotationDock } from './AnnotationDock.js';
 
-const storyRawModules = import.meta.glob('../../../docs/quest_stories/**/*.md', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
-
-const worldBibleModules = import.meta.glob('../../../docs/world_bible/**/*.md', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
-
-const WORLD_BIBLE_EXCLUDED = new Set(['INDEX.md', 'REGISTRY_AND_SESSION3.md']);
-
-function extractMarkdownTitle(raw, fallback) {
-  const match = String(raw || '').match(/^#\s+(.+)$/m);
-  return match ? match[1].trim() : fallback;
+function readEmbeddedPortalMetrics() {
+  if (typeof document === 'undefined') return null;
+  const el = document.getElementById('cc-portal-metrics');
+  if (!el || !el.textContent) return null;
+  try {
+    const parsed = JSON.parse(el.textContent);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
-function countMarkdownSections(raw) {
-  return (String(raw || '').match(/^##\s+/gm) || []).length;
-}
+async function resolvePortalMetrics() {
+  const embedded = readEmbeddedPortalMetrics();
+  if (embedded) return embedded;
 
-function collectPortalMetrics() {
-  const enabledPacks = (packManifest?.packs || []).filter((p) => p.enabled !== false);
-  const domains = new Set(enabledPacks.map((p) => p.domain).filter(Boolean));
+  if (import.meta.env && import.meta.env.DEV) {
+    const mod = await import('./showcasePortalDevFallback.js');
+    return mod.collectLivePortalMetrics();
+  }
 
-  const stories = Object.entries(storyRawModules).map(([pathKey, raw]) => {
-    const cleanName = pathKey.split('/').pop()?.replace(/\.md$/i, '') || '未命名故事';
-    return {
-      pathKey,
-      title: extractMarkdownTitle(raw, cleanName),
-      sections: countMarkdownSections(raw),
-    };
-  });
-
-  const bibleVolumes = Object.keys(worldBibleModules).filter((pathKey) => {
-    const base = pathKey.split('/').pop() || '';
-    return !WORLD_BIBLE_EXCLUDED.has(base);
-  });
-
-  const allCards = worldRegistry.all();
-  const assetBoundCount = allCards.filter((card) => Array.isArray(card.asset) && card.asset.length === 2).length;
-
-  return {
-    packCount: enabledPacks.length,
-    domainCount: domains.size,
-    storyCount: stories.length,
-    storySectionTotal: stories.reduce((sum, item) => sum + item.sections, 0),
-    latestStoryTitle: stories[0]?.title || '',
-    codexCount: allCards.length,
-    assetBoundCount,
-    worldBibleCount: bibleVolumes.length,
-  };
+  return null;
 }
 
 function escapeHtml(text) {
@@ -98,32 +65,34 @@ function renderRecentStrip(cache) {
     .join('');
 }
 
-function bootPortal() {
-  const cache = getShowcaseCacheManager();
-  initShowcaseHeader();
-
-  const metrics = collectPortalMetrics();
-  const cachedCatalog = cache.getCatalogSummary();
-
+function renderPortalMetrics(metrics, cachedCatalog) {
+  if (!metrics) return;
   const galleryMetaEl = document.getElementById('wing-gallery-meta');
   if (galleryMetaEl) {
-    const entryPart =
-      cachedCatalog?.entryCount > 0
-        ? ` · ${cachedCatalog.entryCount.toLocaleString()} 件展品`
-        : '';
-    galleryMetaEl.textContent = `${metrics.packCount} 个素材包 · ${metrics.domainCount} 类工艺域${entryPart}`;
+    const entryCount = Number(metrics.entryCount) || Number(cachedCatalog?.entryCount) || 0;
+    const entryPart = entryCount > 0 ? ` | ${entryCount.toLocaleString()} 件展品` : '';
+    galleryMetaEl.textContent = `${metrics.packCount} 个素材包 | ${metrics.domainCount} 类工艺域${entryPart}`;
   }
 
   const storiesMetaEl = document.getElementById('wing-stories-meta');
   if (storiesMetaEl) {
-    const titlePart = metrics.latestStoryTitle ? ` · ${metrics.latestStoryTitle}` : '';
-    storiesMetaEl.textContent = `${metrics.storyCount} 篇原始初稿 · ${metrics.storySectionTotal} 节正文${titlePart}`;
+    const titlePart = metrics.latestStoryTitle ? ` | ${metrics.latestStoryTitle}` : '';
+    storiesMetaEl.textContent = `${metrics.storyCount} 篇原始初稿 | ${metrics.storySectionTotal} 节正文${titlePart}`;
   }
 
   const codexMetaEl = document.getElementById('wing-codex-meta');
   if (codexMetaEl) {
-    codexMetaEl.textContent = `${metrics.codexCount} 条五层词条 · ${metrics.assetBoundCount} 件关联模型 · ${metrics.worldBibleCount} 篇世界志`;
+    codexMetaEl.textContent = `${metrics.codexCount} 条五层词条 | ${metrics.assetBoundCount} 件关联模型 | ${metrics.worldBibleCount} 篇世界志`;
   }
+}
+
+async function bootPortal() {
+  const cache = getShowcaseCacheManager();
+  initShowcaseHeader();
+
+  const cachedCatalog = cache.getCatalogSummary();
+  const metrics = await resolvePortalMetrics();
+  renderPortalMetrics(metrics, cachedCatalog);
 
   renderRecentStrip(cache);
 

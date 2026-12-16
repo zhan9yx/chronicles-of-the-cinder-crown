@@ -234,6 +234,8 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 28px 24px;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 560px;
     }
 
     .exhibit-plate {
@@ -368,6 +370,8 @@
       width: 100%;
       border-top: 1px solid var(--mg-border);
       background-color: var(--mg-surface);
+      content-visibility: auto;
+      contain-intrinsic-size: auto 220px;
       padding:
         36px
         max(20px, var(--mg-safe-right))
@@ -545,7 +549,7 @@
   </header>
 
   <section class="portal-hero" aria-label="展馆开屏">
-    <img class="portal-hero-media" src="/src/title/freeport.webp" alt="" aria-hidden="true" />
+    <img class="portal-hero-media" src="/src/title/freeport.webp" alt="" aria-hidden="true" fetchpriority="high" decoding="async" />
     <div class="portal-hero-scrim" aria-hidden="true"></div>
     <div class="portal-hero-inner">
       <h1>烬冠之门典藏馆</h1>

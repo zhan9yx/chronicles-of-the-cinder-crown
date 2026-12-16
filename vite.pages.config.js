@@ -1,5 +1,6 @@
 import { packDelivery } from './scripts/build/pack-delivery.mjs';
 import { copyArtGlyphsArtifacts } from './scripts/build/art-glyphs.mjs';
+import { showcaseIndexesPlugin } from './scripts/build/showcase-index.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +42,7 @@ export default defineConfig({
   base: './',
   publicDir: 'public',
   clearScreen: false,
-  plugins: [packDelivery('asset-viewer.html'), githubPagesStaticShowcasePlugin()],
+  plugins: [packDelivery('asset-viewer.html'), showcaseIndexesPlugin(), githubPagesStaticShowcasePlugin()],
   esbuild: {
     keepNames: true,
   },
