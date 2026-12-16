@@ -1636,7 +1636,23 @@ function _finalizeWtHmHandle(handle, cfg) {
 
 function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
   const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
-  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const origInspect = opts.inspectGrid;
+  const mergedCtx = {
+    ...opts,
+    lodLevel: opts.lodLevel ?? opts.lod ?? 0,
+    ...(cfg.clearZeroColorVoxels
+      ? {
+          inspectGrid(g, tag) {
+            if (g?.cells) {
+              for (let i = 0; i < g.cells.length; i += 1) {
+                if (g.cells[i] === 0x01000000) g.cells[i] = 0;
+              }
+            }
+            return origInspect?.(g, tag);
+          },
+        }
+      : {}),
+  };
   return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
 }
 
@@ -1728,7 +1744,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 
 const _WT_HM_DELEGATES = Object.freeze({
   c8_str_flatbread_soup_stall: Object.freeze({ mod: _wtHmMod0, vs: 0.02, span: Object.freeze([116, 128, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.16, y: 0, z: -0.84 }), max: Object.freeze({ x: 1.16, y: 2.56, z: 0.84 }) }) }),
-  c8_str_stepped_stone_well: Object.freeze({ mod: _wtHmMod1, vs: 0.008, span: Object.freeze([115, 108, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -0.46, y: 0, z: -0.46 }), max: Object.freeze({ x: 0.46, y: 0.864, z: 0.46 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "stepped_well_shaft_pool", outlineXZ: Object.freeze([Object.freeze([-0.05592, -0.135]), Object.freeze([0.05592, -0.135]), Object.freeze([0.135, -0.05592]), Object.freeze([0.135, 0.05592]), Object.freeze([0.05592, 0.135]), Object.freeze([-0.05592, 0.135]), Object.freeze([-0.135, 0.05592]), Object.freeze([-0.135, -0.05592])]), bottomY: 0.048, levelY: 0.24, rimY: 0.448, waveM: 0.0025 }), Object.freeze({ id: "well_runoff_gutter_pool", outlineXZ: Object.freeze([Object.freeze([0.096, 0.192]), Object.freeze([0.16, 0.192]), Object.freeze([0.16, 0.368]), Object.freeze([0.096, 0.368])]), bottomY: 0.064, levelY: 0.0768, rimY: 0.088, waveM: 0.0018 })]), flows: Object.freeze([]) }) }),
+  c8_str_stepped_stone_well: Object.freeze({ mod: _wtHmMod1, clearZeroColorVoxels: true, vs: 0.008, span: Object.freeze([115, 108, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -0.46, y: 0, z: -0.46 }), max: Object.freeze({ x: 0.46, y: 0.864, z: 0.46 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "stepped_well_shaft_pool", outlineXZ: Object.freeze([Object.freeze([-0.05592, -0.135]), Object.freeze([0.05592, -0.135]), Object.freeze([0.135, -0.05592]), Object.freeze([0.135, 0.05592]), Object.freeze([0.05592, 0.135]), Object.freeze([-0.05592, 0.135]), Object.freeze([-0.135, 0.05592]), Object.freeze([-0.135, -0.05592])]), bottomY: 0.048, levelY: 0.24, rimY: 0.448, waveM: 0.0025 }), Object.freeze({ id: "well_runoff_gutter_pool", outlineXZ: Object.freeze([Object.freeze([0.096, 0.192]), Object.freeze([0.16, 0.192]), Object.freeze([0.16, 0.368]), Object.freeze([0.096, 0.368])]), bottomY: 0.064, levelY: 0.0768, rimY: 0.088, waveM: 0.0018 })]), flows: Object.freeze([]) }) }),
 });
 
 export function upgradeStreetPart2Entry(entry) {

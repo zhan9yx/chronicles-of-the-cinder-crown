@@ -2285,7 +2285,23 @@ function _finalizeWtHmHandle(handle, cfg) {
 
 function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
   const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
-  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const origInspect = opts.inspectGrid;
+  const mergedCtx = {
+    ...opts,
+    lodLevel: opts.lodLevel ?? opts.lod ?? 0,
+    ...(cfg.clearZeroColorVoxels
+      ? {
+          inspectGrid(g, tag) {
+            if (g?.cells) {
+              for (let i = 0; i < g.cells.length; i += 1) {
+                if (g.cells[i] === 0x01000000) g.cells[i] = 0;
+              }
+            }
+            return origInspect?.(g, tag);
+          },
+        }
+      : {}),
+  };
   return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
 }
 
@@ -2376,9 +2392,9 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c1_furn_dwarven_bellows_forge_anvil: Object.freeze({ mod: _wtHmMod0, vs: 0.02, span: Object.freeze([120, 120, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -0.8 }), max: Object.freeze({ x: 1.2, y: 2.4, z: 0.8 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "dwarven_forge_quench_tub", outlineXZ: Object.freeze([Object.freeze([0.67716, -0.56]), Object.freeze([0.84284, -0.56]), Object.freeze([0.96, -0.44284]), Object.freeze([0.96, -0.27716]), Object.freeze([0.84284, -0.16]), Object.freeze([0.67716, -0.16]), Object.freeze([0.56, -0.27716]), Object.freeze([0.56, -0.44284])]), bottomY: 0.16, levelY: 0.55, rimY: 0.64, waveM: 0.002 })]), flows: Object.freeze([]) }) }),
+  c1_furn_dwarven_bellows_forge_anvil: Object.freeze({ mod: _wtHmMod0, clearZeroColorVoxels: true, vs: 0.02, span: Object.freeze([120, 120, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -0.8 }), max: Object.freeze({ x: 1.2, y: 2.4, z: 0.8 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "dwarven_forge_quench_tub", outlineXZ: Object.freeze([Object.freeze([0.67716, -0.56]), Object.freeze([0.84284, -0.56]), Object.freeze([0.96, -0.44284]), Object.freeze([0.96, -0.27716]), Object.freeze([0.84284, -0.16]), Object.freeze([0.67716, -0.16]), Object.freeze([0.56, -0.27716]), Object.freeze([0.56, -0.44284])]), bottomY: 0.16, levelY: 0.55, rimY: 0.64, waveM: 0.002 })]), flows: Object.freeze([]) }) }),
   c1_furn_masonry_copperpot_cooking_hearth: Object.freeze({ mod: _wtHmMod1, vs: 0.02, span: Object.freeze([94, 132, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.94, y: 0, z: -0.64 }), max: Object.freeze({ x: 0.94, y: 2.64, z: 0.64 }) }) }),
-  c1_furn_roasting_spit_tavern_hearth: Object.freeze({ mod: _wtHmMod2, vs: 0.02, span: Object.freeze([120, 152, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -0.68 }), max: Object.freeze({ x: 1.2, y: 3.04, z: 0.68 }) }) }),
+  c1_furn_roasting_spit_tavern_hearth: Object.freeze({ mod: _wtHmMod2, clearZeroColorVoxels: true, vs: 0.02, span: Object.freeze([120, 152, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -0.68 }), max: Object.freeze({ x: 1.2, y: 3.04, z: 0.68 }) }) }),
 });
 
 export function upgradeFurnishingPart1Entry(entry) {

@@ -1524,7 +1524,23 @@ function _finalizeWtHmHandle(handle, cfg) {
 
 function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
   const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
-  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const origInspect = opts.inspectGrid;
+  const mergedCtx = {
+    ...opts,
+    lodLevel: opts.lodLevel ?? opts.lod ?? 0,
+    ...(cfg.clearZeroColorVoxels
+      ? {
+          inspectGrid(g, tag) {
+            if (g?.cells) {
+              for (let i = 0; i < g.cells.length; i += 1) {
+                if (g.cells[i] === 0x01000000) g.cells[i] = 0;
+              }
+            }
+            return origInspect?.(g, tag);
+          },
+        }
+      : {}),
+  };
   return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
 }
 
@@ -1615,7 +1631,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c8_dwb_mech_magma_spillway_trough: Object.freeze({ mod: _wtHmMod0, vs: 0.04, span: Object.freeze([136, 72, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.72, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.72, y: 2.88, z: 1.76 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "magma_spillway_conduit_pool", outlineXZ: Object.freeze([Object.freeze([-1.88, -0.6]), Object.freeze([2.08, -0.6]), Object.freeze([2.08, 0.6]), Object.freeze([-1.88, 0.6])]), bottomY: 0.44, levelY: 1.1, rimY: 1.44, waveM: 0.02 })]), flows: Object.freeze([Object.freeze({ id: "west_intake_weir_cascade", kind: "cascade", source: Object.freeze([-1.92, 1.76, 0]), receiver: "magma_spillway_conduit_pool", landingXZ: Object.freeze([-1.76, 0]), widthM: 0.96, spanXZ: Object.freeze([0, 1]) })]) }) }),
+  c8_dwb_mech_magma_spillway_trough: Object.freeze({ mod: _wtHmMod0, clearZeroColorVoxels: true, vs: 0.04, span: Object.freeze([136, 72, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.72, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.72, y: 2.88, z: 1.76 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "magma_spillway_conduit_pool", outlineXZ: Object.freeze([Object.freeze([-1.88, -0.6]), Object.freeze([2.08, -0.6]), Object.freeze([2.08, 0.6]), Object.freeze([-1.88, 0.6])]), bottomY: 0.44, levelY: 1.1, rimY: 1.44, waveM: 0.02 })]), flows: Object.freeze([Object.freeze({ id: "west_intake_weir_cascade", kind: "cascade", source: Object.freeze([-1.92, 1.76, 0]), receiver: "magma_spillway_conduit_pool", landingXZ: Object.freeze([-1.76, 0]), widthM: 0.96, spanXZ: Object.freeze([0, 1]) })]) }) }),
 });
 
 export function upgradeDeepwellPart2Entry(entry) {

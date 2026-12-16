@@ -2112,7 +2112,23 @@ function _finalizeWtHmHandle(handle, cfg) {
 
 function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
   const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
-  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const origInspect = opts.inspectGrid;
+  const mergedCtx = {
+    ...opts,
+    lodLevel: opts.lodLevel ?? opts.lod ?? 0,
+    ...(cfg.clearZeroColorVoxels
+      ? {
+          inspectGrid(g, tag) {
+            if (g?.cells) {
+              for (let i = 0; i < g.cells.length; i += 1) {
+                if (g.cells[i] === 0x01000000) g.cells[i] = 0;
+              }
+            }
+            return origInspect?.(g, tag);
+          },
+        }
+      : {}),
+  };
   return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
 }
 
@@ -2203,7 +2219,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c5_furn_inn_copper_washbasin_mirror_vanity: Object.freeze({ mod: _wtHmMod0, vs: 0.015, span: Object.freeze([88, 112, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0, z: -0.39 }), max: Object.freeze({ x: 0.66, y: 1.68, z: 0.39 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "copper_washbasin_pool", outlineXZ: Object.freeze([Object.freeze([-0.06006, -0.175]), Object.freeze([0.06006, -0.175]), Object.freeze([0.145, -0.09006]), Object.freeze([0.145, 0.03006]), Object.freeze([0.06006, 0.115]), Object.freeze([-0.06006, 0.115]), Object.freeze([-0.145, 0.03006]), Object.freeze([-0.145, -0.09006])]), bottomY: 0.69, levelY: 0.7875, rimY: 0.84, waveM: 0.008 })]), flows: Object.freeze([]) }) }),
+  c5_furn_inn_copper_washbasin_mirror_vanity: Object.freeze({ mod: _wtHmMod0, clearZeroColorVoxels: true, vs: 0.015, span: Object.freeze([88, 112, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0, z: -0.39 }), max: Object.freeze({ x: 0.66, y: 1.68, z: 0.39 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "copper_washbasin_pool", outlineXZ: Object.freeze([Object.freeze([-0.06006, -0.175]), Object.freeze([0.06006, -0.175]), Object.freeze([0.145, -0.09006]), Object.freeze([0.145, 0.03006]), Object.freeze([0.06006, 0.115]), Object.freeze([-0.06006, 0.115]), Object.freeze([-0.145, 0.03006]), Object.freeze([-0.145, -0.09006])]), bottomY: 0.69, levelY: 0.7875, rimY: 0.84, waveM: 0.008 })]), flows: Object.freeze([]) }) }),
   c5_furn_masonry_fireplace_irons_log_basket: Object.freeze({ mod: _wtHmMod1, vs: 0.02, span: Object.freeze([104, 133, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0, z: -0.48 }), max: Object.freeze({ x: 1.04, y: 2.66, z: 0.48 }) }), atomicV1: true }),
   c5_furn_smithy_leather_bellows_coal_forge: Object.freeze({ mod: _wtHmMod2, vs: 0.02, span: Object.freeze([140, 125, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -1.4, y: 0, z: -0.8 }), max: Object.freeze({ x: 1.4, y: 2.5, z: 0.8 }) }) }),
 });
