@@ -83,6 +83,15 @@ function isPlainRecord(value) {
   return proto === Object.prototype || proto === null;
 }
 
+function readOwnDataField(obj, key) {
+  if (!hasOwn(obj, key)) return { present: false, valid: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+    return { present: true, valid: false, value: undefined };
+  }
+  return { present: true, valid: true, value: desc.value };
+}
+
 function parseCanonicalSubjectKey(raw) {
   if (typeof raw !== 'string' || raw.length < 7 || raw[0] !== '[' || raw[raw.length - 1] !== ']') {
     return null;
@@ -254,7 +263,7 @@ function buildCurrentFrame(game, worldId) {
   });
 }
 
-function findActorRecord(game, id, extraActors) {
+function findActorRecord(game, id, extraActors, worldId) {
   if (extraActors && typeof extraActors.get === 'function') {
     const custom = extraActors.get(id);
     if (custom && custom.removed !== true) {
@@ -298,10 +307,34 @@ function findActorRecord(game, id, extraActors) {
       return { id, entity: null, unit: u, resident: null, isParty: true, isNpc: false };
     }
   }
-  const combatant =
-    game?.combatService?.getCombatant?.(id) ?? game?.combat?.combatants?.get?.(id) ?? null;
-  if (combatant) {
-    return { id, entity: null, unit: combatant, resident: null, isParty: false, isNpc: false };
+  const session = game?.multiplayerRuntime?.session;
+  if (session?.roomId) {
+    if (session.role === 'host' && isNonEmptyTrimmed(worldId) && typeof session.readRaidCombatant === 'function') {
+      const raidActor = session.readRaidCombatant(id, worldId);
+      if (raidActor) {
+        const sharedUnit =
+          game?.combatService && game.combatService === session.combatService
+            ? game.combatService.getCombatant?.(id) ?? null
+            : null;
+        return {
+          id,
+          entity: null,
+          unit: sharedUnit && sharedUnit.id === id ? sharedUnit : raidActor,
+          resident: null,
+          isParty: Boolean(raidActor.isParty),
+          isNpc: false,
+        };
+      }
+    }
+  } else {
+    const inCombat = game?.combatService?.engine?.inCombat ?? game?.combat?.inCombat;
+    const combatant =
+      inCombat !== false
+        ? game?.combatService?.getCombatant?.(id) ?? game?.combat?.combatants?.get?.(id) ?? null
+        : null;
+    if (combatant) {
+      return { id, entity: null, unit: combatant, resident: null, isParty: false, isNpc: false };
+    }
   }
   if (Array.isArray(game?.worldEntities)) {
     for (let i = 0; i < game.worldEntities.length; i += 1) {
@@ -600,16 +633,52 @@ function parseOptions(raw) {
  * @returns {ReadonlyArray<object>}
  */
 export function readEphemeralRows(game, key, baseSubject, frame, options = {}) {
-  if (!game || typeof game !== 'object' || !baseSubject || typeof key !== 'string') {
+  if (!game || typeof game !== 'object' || game.disposed === true || !baseSubject || typeof key !== 'string') {
     return Object.freeze([]);
   }
+  if (!isPlainRecord(frame)) return Object.freeze([]);
   const parsed = parseCanonicalSubjectKey(key);
   if (!parsed || parsed.kind !== baseSubject.kind) return Object.freeze([]);
-  const scratch = new Vector3();
-  const scratchOrigin = new Vector3();
+
+  const frameWorld = readOwnDataField(frame, 'worldId');
+  if (frameWorld.present && (!frameWorld.valid || frameWorld.value !== parsed.worldId)) {
+    return Object.freeze([]);
+  }
+  const frameAuth = readOwnDataField(frame, 'authority');
+  if (frameAuth.present && !frameAuth.valid) return Object.freeze([]);
+  const frameAuthority = frameAuth.present ? frameAuth.value : null;
+
+  const hasOpts = options !== null && typeof options === 'object';
+  const optWorld = hasOpts ? readOwnDataField(options, 'worldId') : { present: false, valid: true, value: undefined };
+  if (optWorld.present && optWorld.value !== undefined) {
+    if (!optWorld.valid || optWorld.value !== parsed.worldId) return Object.freeze([]);
+  } else if (isNonEmptyTrimmed(game.activeWorldId) && game.activeWorldId !== parsed.worldId) {
+    return Object.freeze([]);
+  } else if (!isNonEmptyTrimmed(game.activeWorldId) && isNonEmptyTrimmed(game.worldId) && game.worldId !== parsed.worldId) {
+    return Object.freeze([]);
+  }
 
   if (parsed.kind === 'actor') {
-    const rec = findActorRecord(game, parsed.id, options?.actors);
+    const authority = resolveGameAuthority(game);
+    if (authority === 'guest' || frameAuthority === 'guest') {
+      return Object.freeze([]);
+    }
+    if (frameAuthority !== null && frameAuthority !== 'solo' && frameAuthority !== 'host') {
+      return Object.freeze([]);
+    }
+    if (authority === 'host') {
+      if (frameAuthority === 'solo') return Object.freeze([]);
+      const session = game.multiplayerRuntime.session;
+      if (typeof session?.readRaidCombatRows !== 'function') return Object.freeze([]);
+      const scopeField = hasOpts
+        ? readOwnDataField(options, 'raidScope')
+        : { present: false, valid: true, value: undefined };
+      if (scopeField.present && !scopeField.valid) return Object.freeze([]);
+      const scope = scopeField.present ? scopeField.value : undefined;
+      const rows = session.readRaidCombatRows(parsed.id, frame, scope);
+      return Array.isArray(rows) ? rows : Object.freeze([]);
+    }
+    const rec = findActorRecord(game, parsed.id, hasOpts ? options.actors : undefined, parsed.worldId);
     const unit = rec?.unit;
     if (!unit) return Object.freeze([]);
     const conditionState = game.unifiedWorld?.battle?.conditionState ?? null;
@@ -624,7 +693,9 @@ export function readEphemeralRows(game, key, baseSubject, frame, options = {}) {
     } else if (typeof game.worldPorts?.thermalStatusFor === 'function') {
       status = game.worldPorts.thermalStatusFor(parsed.id) ?? null;
     } else {
-      const rec = findItemRecord(game, parsed.id, options?.items, scratch, scratchOrigin);
+      const scratch = new Vector3();
+      const scratchOrigin = new Vector3();
+      const rec = findItemRecord(game, parsed.id, hasOpts ? options.items : undefined, scratch, scratchOrigin);
       status = rec?.thermalStatus ?? null;
     }
     if (!status) return Object.freeze([]);
@@ -722,7 +793,7 @@ export function createWorldSystemPorts(game, rawOptions) {
     const { kind, id } = parsed;
 
     if (kind === 'actor') {
-      const rec = findActorRecord(game, id, opts.actors);
+      const rec = findActorRecord(game, id, opts.actors, worldId);
       if (!rec) return null;
       const pos = plainPoint(rec.entity?.mesh?.position ?? rec.unit?.position);
       const domainId = Number.isInteger(rec.entity?.domainId)

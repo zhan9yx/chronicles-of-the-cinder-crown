@@ -86,6 +86,44 @@ function deepCloneJson(v) {
   return JSON.parse(JSON.stringify(v));
 }
 
+const RAID_QUERY_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const RAID_QUERY_SCOPE_KEYS = new Set(['roomId', 'epoch', 'encounterId', 'raidEpoch', 'worldId']);
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const failRaidQuery = (reason) => Object.freeze({ ok: false, reason });
+const isNonEmptyTrimmed = (v) => typeof v === 'string' && v.length > 0 && v.trim() === v;
+
+function isStrictPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnDataField(obj, key) {
+  if (!hasOwn(obj, key)) return { present: false, valid: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+    return { present: true, valid: false, value: undefined };
+  }
+  return { present: true, valid: true, value: desc.value };
+}
+
+function parseRaidQueryScope(scope) {
+  if (scope === undefined) return { ok: true, value: {} };
+  if (!isStrictPlainRecord(scope)) return failRaidQuery('invalid_scope');
+  const keys = Reflect.ownKeys(scope);
+  const out = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string') return failRaidQuery('invalid_field_key');
+    if (RAID_QUERY_DANGEROUS_KEYS.has(k)) return failRaidQuery('dangerous_property');
+    if (!RAID_QUERY_SCOPE_KEYS.has(k)) return failRaidQuery('unknown_field');
+    const field = readOwnDataField(scope, k);
+    if (!field.valid) return failRaidQuery('invalid_scope');
+    out[k] = field.value;
+  }
+  return { ok: true, value: out };
+}
+
 export class HostAuthoritativeSession {
   /**
    * @param {object} options
@@ -445,6 +483,111 @@ export class HostAuthoritativeSession {
 
   requestWorldEffectsRebuild() {
     return this._effects.requestRebuild();
+  }
+
+  _releaseHostRaid() {
+    if (this._hostRaid && this.combatService?.engine?.inCombat) {
+      this.combatService.engine.turnCoordinator.endEncounter({ ended: true, winnerFaction: 'party_escaped' });
+    }
+    if (this._hostRaid) {
+      this._hostRaid.dispose();
+      this._hostRaid = null;
+      this._raidEpoch += 1;
+      return true;
+    }
+    return false;
+  }
+
+  _resolveActiveRaidForQuery(scope) {
+    if (this._disposed) return failRaidQuery('disposed');
+    if (this._role !== 'host' || !isNonEmptyTrimmed(this._roomId)) {
+      return failRaidQuery('not_host_authority');
+    }
+    const parsed = parseRaidQueryScope(scope);
+    if (!parsed.ok) return parsed;
+    const s = parsed.value;
+    if (s.roomId !== undefined && (!isNonEmptyTrimmed(s.roomId) || s.roomId !== this._roomId)) {
+      return failRaidQuery('room_mismatch');
+    }
+    if (s.epoch !== undefined && (!isNonEmptyTrimmed(s.epoch) || s.epoch !== this._effects?.epoch)) {
+      return failRaidQuery('epoch_mismatch');
+    }
+    if (
+      s.raidEpoch !== undefined &&
+      (!Number.isSafeInteger(s.raidEpoch) || s.raidEpoch < 0 || s.raidEpoch !== this._raidEpoch)
+    ) {
+      return failRaidQuery('stale_encounter');
+    }
+    const raid = this._hostRaid;
+    if (!raid || typeof raid.readCombatRows !== 'function') {
+      return failRaidQuery('no_active_raid');
+    }
+    const encounterId = raid.raid?.roster?.raidId ?? null;
+    if (!isNonEmptyTrimmed(encounterId)) {
+      return failRaidQuery('no_active_raid');
+    }
+    if (s.encounterId !== undefined && (!isNonEmptyTrimmed(s.encounterId) || s.encounterId !== encounterId)) {
+      return failRaidQuery('stale_encounter');
+    }
+    const systems = this._effects?.getSystems?.() ?? null;
+    const descriptorWorldId = isNonEmptyTrimmed(this._worldDescriptor?.worldId)
+      ? this._worldDescriptor.worldId
+      : null;
+    if (systems && descriptorWorldId && systems.worldId !== descriptorWorldId) {
+      return failRaidQuery('cross_world_identity');
+    }
+    const worldId = systems?.worldId ?? descriptorWorldId;
+    if (!isNonEmptyTrimmed(worldId)) {
+      return failRaidQuery('missing_world_id');
+    }
+    if (s.worldId !== undefined && (!isNonEmptyTrimmed(s.worldId) || s.worldId !== worldId)) {
+      return failRaidQuery('cross_world_identity');
+    }
+    return { ok: true, raid, encounterId, raidEpoch: this._raidEpoch, worldId };
+  }
+
+  // Restricted host-local single-actor read of ephemeral raid combatRows.
+  // Rejects guests, offline/disposed sessions, cross-world frames, and stale room/raid scopes.
+  readRaidCombatRows(actorId, frame, scope = undefined) {
+    const resolved = this._resolveActiveRaidForQuery(scope);
+    if (!resolved.ok) return resolved;
+    if (!isNonEmptyTrimmed(actorId)) return failRaidQuery('invalid_actor_id');
+    if (actorId.startsWith('port/') || actorId.startsWith('system/')) {
+      return failRaidQuery('unauthorized_actor');
+    }
+    if (!isStrictPlainRecord(frame)) return failRaidQuery('invalid_frame');
+    const worldField = readOwnDataField(frame, 'worldId');
+    if (!worldField.present || !worldField.valid || !isNonEmptyTrimmed(worldField.value)) {
+      return failRaidQuery('invalid_frame');
+    }
+    if (worldField.value !== resolved.worldId) return failRaidQuery('cross_world_identity');
+    const authField = readOwnDataField(frame, 'authority');
+    if (authField.present) {
+      if (!authField.valid) return failRaidQuery('invalid_frame');
+      if (authField.value === 'guest' || authField.value === 'solo') return failRaidQuery('not_host_authority');
+      if (authField.value !== 'host') return failRaidQuery('invalid_frame');
+    }
+    return resolved.raid.readCombatRows(actorId, frame, {
+      encounterId: resolved.encounterId,
+      raidEpoch: resolved.raidEpoch,
+      worldId: resolved.worldId,
+    });
+  }
+
+  // Minimal host-local descriptor for a valid active raid participant (no conditions or private NPC data).
+  readRaidCombatant(actorId, worldId, scope = undefined) {
+    const resolved = this._resolveActiveRaidForQuery(scope);
+    if (!resolved.ok) return null;
+    if (!isNonEmptyTrimmed(actorId) || actorId.startsWith('port/') || actorId.startsWith('system/')) {
+      return null;
+    }
+    if (!isNonEmptyTrimmed(worldId) || worldId !== resolved.worldId) return null;
+    if (typeof resolved.raid.readCombatant !== 'function') return null;
+    return resolved.raid.readCombatant(actorId, {
+      encounterId: resolved.encounterId,
+      raidEpoch: resolved.raidEpoch,
+      worldId: resolved.worldId,
+    });
   }
 
   get roomId() {
@@ -1885,6 +2028,10 @@ export class HostAuthoritativeSession {
       return;
     }
 
+    if (this._releaseHostRaid()) {
+      this._combatSummary = { inCombat: false, initiativeOrder: [], combatants: {}, round: 0, activeCombatantId: null };
+      this._combatProjectionVersion++;
+    }
     this._ports.reset();
     this._effects.reset('joining');
     this._expectedPeerStreamSeq = 1;
@@ -2047,6 +2194,10 @@ export class HostAuthoritativeSession {
   }
 
   _bootstrapHostRoomState(options = {}) {
+    if (this._releaseHostRaid() || this._combatSummary.inCombat) {
+      this._combatSummary = { inCombat: false, initiativeOrder: [], combatants: {}, round: 0, activeCombatantId: null };
+      this._combatProjectionVersion++;
+    }
     this._ports.reset();
     this._effects.beginHostRoom(options);
     this._reconnectVaultByPeerId.clear();
@@ -2240,9 +2391,7 @@ export class HostAuthoritativeSession {
    * Releases active passport travel lock and NEVER disposes host domain services (P0-2).
    */
   async leaveRoom(reason = 'leave_room') {
-    if (this._hostRaid && this.combatService.engine.inCombat)
-      this.combatService.engine.turnCoordinator.endEncounter({ended:true,winnerFaction:'party_escaped'});
-    this._hostRaid?.dispose();
+    this._releaseHostRaid();
     this._hostRaid = null;
     this._combatSummary = {inCombat:false,initiativeOrder:[],combatants:{},round:0,activeCombatantId:null};
     this._combatProjectionVersion++;
