@@ -14,7 +14,7 @@ export class FamilyRuntime {
     this.roll=roll;
     this.attention=new Map();
     this.attentionTick=-1;
-    this.wild=new WildPopulation({profiles:families.wild,roll,
+    this.wild=new WildPopulation({profiles:families.wild,roll,worldId:ports.worldId,
       reachable:ports.wildReachable??(()=>false),observe:ports.observeWild});
     // Initial authoring data only. A restored population owns its resident IDs
     // and must not be repopulated on each tick or when a depleted site reloads.
@@ -101,6 +101,14 @@ export class FamilyRuntime {
     this.ports.onPopulation?.({wild,domestic});
     return {wild,domestic};
   }
+
+  actorPosition(actorId) { return this.wild.actorPosition(actorId); }
+
+  hasWildActor(actorId) { return this.wild.hasActor(actorId); }
+
+  drainForageCandidates() { return this.wild.drainForageCandidates(); }
+
+  applyForageFeedback(feedback) { return this.wild.applyForageFeedback(feedback); }
 
   serialize() { return {version:1,wild:this.wild.serialize(),domestic:this.bonds.serialize()}; }
 

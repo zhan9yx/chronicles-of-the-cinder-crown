@@ -18,6 +18,7 @@ import {
   toEntityKey,
   validateActorValues,
 } from '../DecisionPolicy.js';
+import { isForageVerb, parseSiteSubjectKey } from './ForageRequests.js';
 
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byId = (a, b) => compare(a.actorId, b.actorId);
@@ -29,6 +30,58 @@ const id = value => typeof value === 'string' && !!value.trim();
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const ids = list => Array.isArray(list) && list.every(id) && new Set(list).size === list.length;
 const empty = () => ({ decisions: [], sounds: [], appearances: [] });
+const FORAGE_GRANT_TTL_SEC = 600;
+const FORAGE_REJECT_TTL_SEC = 300;
+const FORAGE_MEMORY_REASONS = new Set([
+  'denied', 'unauthorized', 'no_access', 'forbidden', 'unsupported', 'unbound', 'unbound_source',
+  'depleted', 'already_claimed', 'already_committed', 'not_ready', 'missing_source',
+  'no_matching_source', 'unavailable',
+]);
+
+function isSiteSuppressed(suppressed, actorId, siteKey, gameSec) {
+  const entries = suppressed.get(actorId);
+  if (!entries) return false;
+  const row = entries.get(siteKey);
+  if (!row) return false;
+  if (gameSec >= row.untilSec) {
+    entries.delete(siteKey);
+    if (!entries.size) suppressed.delete(actorId);
+    return false;
+  }
+  return true;
+}
+
+function suppressSite(suppressed, actorId, siteKey, untilSec, reason) {
+  if (!Number.isFinite(untilSec)) return;
+  let entries = suppressed.get(actorId);
+  if (!entries) {
+    entries = new Map();
+    suppressed.set(actorId, entries);
+  }
+  const prev = entries.get(siteKey);
+  if (!prev || untilSec > prev.untilSec) entries.set(siteKey, { untilSec, reason });
+}
+
+function validDropCue(s, gameSec, worldId, domainId, floorId) {
+  if (s.visible === false || s.occlusion || s.hidden === true || s.occluded === true || s.alive === false) {
+    return false;
+  }
+  if (s.kind !== 'food') return true;
+  if (s.available === false || s.bound === false) return false;
+  const parsedSite = parseSiteSubjectKey(s.sourceId);
+  if (parsedSite && worldId && parsedSite.worldId !== worldId) return false;
+  const cueDomain = Number.isSafeInteger(s.domainId) ? s.domainId : parsedSite?.domainId;
+  const cueFloor = Number.isSafeInteger(s.floorId) ? s.floorId : parsedSite?.floorId;
+  if (Number.isSafeInteger(domainId) && cueDomain !== undefined && cueDomain !== domainId) return false;
+  if (Number.isSafeInteger(floorId) && cueFloor !== undefined && cueFloor !== floorId) return false;
+  if (s.observedAt !== undefined && (!Number.isFinite(s.observedAt) || s.observedAt < 0 || s.observedAt > gameSec)) {
+    return false;
+  }
+  if (s.expiresAt !== undefined && s.expiresAt !== null && (!Number.isFinite(s.expiresAt) || gameSec >= s.expiresAt)) {
+    return false;
+  }
+  return true;
+}
 // A veteran learns one additional manoeuvre compatible with its existing anatomy.
 const basicMoves = Object.values(MOVE_MATRIX).flat().filter(move =>
   move.skillId !== 'unarmed_guard_parry' && move.skillId !== 'claw_leap');
@@ -459,7 +512,7 @@ function buildCampFoodCandidates(item, worldId, canRoar, allyCount) {
   return candidates;
 }
 
-function reserveItems(tasks, camps, reachable, frame, worldId, roll) {
+function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed, frameGameSec) {
   const reserved = new Set(camps.flatMap(c => [...c.taken, ...c.records.map(r => r.itemId).filter(Boolean)]));
   const requests = [];
   const dFrame = toDecisionFrame(frame);
@@ -480,6 +533,8 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll) {
       const allyCount = (m.visibleActors ?? []).filter(v => v.kind === 'ally').length;
       const canRoar = actor.availableActions.includes('roar') && !actor.brokenParts.includes('throat') && !actor.silenced;
       for (const item of anchorsFor(m, [...c.spawn.anchors, ...m.drops], reachable)) {
+        if (item.kind === 'food' && (item.accessible === false || item.authorized === false ||
+            isSiteSuppressed(suppressed, actor.actorId, item.id, frameGameSec))) continue;
         const d = distance(actor.pos, item.pos);
         const isOwnedFood = item.kind === 'food' && Boolean(item.owned || item.ownerId || item.contested);
         const policyFood = item.kind === 'food' && d <= 12 && spec.eats &&
@@ -529,18 +584,24 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll) {
   }
 }
 
-function observeMember(m, sight, observe, elapsed, safe, allowSight) {
+function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSec, worldId, domainId, floorId) {
   const { actor, record } = m;
   const queried = sight.has(actor.actorId);
   const observations = queried ? observe(actor.actorId) : [];
   m.drops = observations
-    .filter(s => ['food', 'weapon', 'item'].includes(s.kind) && s.visible !== false && !s.occlusion)
+    .filter(s => ['food', 'weapon', 'item'].includes(s.kind) && validDropCue(s, frameGameSec, worldId, domainId, floorId))
     .map(s => ({
       id: s.sourceId, kind: s.kind, pos: point(s.origin), slots: 1,
       ...(s.owned ? { owned: true } : {}),
       ...(id(s.ownerId) ? { ownerId: s.ownerId } : {}),
       ...(s.contested ? { contested: true } : {}),
       ...(validPoint(s.ownerPos) ? { ownerPos: point(s.ownerPos) } : {}),
+      ...(Number.isFinite(s.observedAt) && s.observedAt >= 0 ? { observedAt: s.observedAt } : {}),
+      ...(s.expiresAt !== undefined ? { expiresAt: s.expiresAt } : {}),
+      ...(typeof s.accessible === 'boolean' ? { accessible: s.accessible } : {}),
+      ...(typeof s.authorized === 'boolean' ? { authorized: s.authorized } : {}),
+      ...(Number.isSafeInteger(s.domainId) ? { domainId: s.domainId } : {}),
+      ...(Number.isSafeInteger(s.floorId) ? { floorId: s.floorId } : {}),
     }));
   m.visibleActors = observations
     .filter(s => ['sight', 'ally'].includes(s.kind) && s.visible !== false && !s.occlusion &&
@@ -600,7 +661,7 @@ function away(pos, threat) {
   return { x: pos.x + (length ? dx / length : 1) * 6, y: pos.y, z: pos.z + (length ? dz / length : 0) * 6 };
 }
 
-function decide(task, frame, ready, reachable, output, worldId, roll) {
+function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec) {
   const { c, living, casualties, hz } = task;
   const home = c.spawn.center;
   const roles = assignRoles(living.map(m => m.actor), c.spawn.anchors);
@@ -664,6 +725,40 @@ function decide(task, frame, ready, reachable, output, worldId, roll) {
     if (target && !c.offer) decision.engaged = true;
     output.decisions.push(decision);
     output.appearances.push(publicLook(look));
+    let forageItem = null;
+    let forageVerb = null;
+    if (m.foodIntent && decision.intent?.verb === m.foodIntent.candidate.verb && isForageVerb(m.foodIntent.candidate.verb)) {
+      forageItem = m.foodIntent.item;
+      forageVerb = m.foodIntent.candidate.verb;
+    } else if (!m.foodIntent && m.item?.kind === 'food' && decision.kind === 'interact' && decision.anchorId === m.item.id) {
+      forageItem = m.item;
+      forageVerb = 'forage';
+    }
+    if (onDuty && forageItem && parseSiteSubjectKey(forageItem.id)) {
+      forage.candidates.push({
+        actorId,
+        siteKey: forageItem.id,
+        observedAt: Number.isFinite(forageItem.observedAt) && forageItem.observedAt >= 0 ? forageItem.observedAt : frameGameSec,
+        ...(forageItem.expiresAt !== undefined ? { expiresAt: forageItem.expiresAt } : {}),
+        distanceM: distance(pos, forageItem.pos),
+        ...(Number.isFinite(actor.moveSpeedMeters) && actor.moveSpeedMeters > 0 ? { moveSpeedMeters: actor.moveSpeedMeters } : {}),
+        verb: forageVerb,
+        ...(typeof forageItem.accessible === 'boolean' ? { accessible: forageItem.accessible } : {}),
+        ...(typeof forageItem.authorized === 'boolean' ? { authorized: forageItem.authorized } : {}),
+        ...(Number.isSafeInteger(forageItem.domainId) ? { siteDomainId: forageItem.domainId } : {}),
+        ...(Number.isSafeInteger(forageItem.floorId) ? { siteFloorId: forageItem.floorId } : {}),
+        ...(Number.isSafeInteger(actor.domainId) ? { actorDomainId: actor.domainId } : {}),
+        ...(Number.isSafeInteger(actor.floorId) ? { actorFloorId: actor.floorId } : {}),
+        reachable: true,
+        visible: true,
+        alive: true,
+        loaded: true,
+        mounted: true,
+      });
+    } else if (queried.has(actorId) || m.hazard || c.offer || state !== 'ROUTINE' ||
+        (m.foodIntent && !isForageVerb(m.foodIntent.candidate.verb))) {
+      forage.cleared.push(actorId);
+    }
   }
 }
 
@@ -682,6 +777,8 @@ export class CampSimulation {
   #species;
   #duties;
   #worldId;
+  #forageBatch = { candidates: [], cleared: [] };
+  #forageSuppressed = new Map();
 
   constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local' }) {
     this.#species = species;
@@ -756,6 +853,80 @@ export class CampSimulation {
   consume(event) {
     if (!id(event?.eventId) || event.ok === false || event.payload?.ok === false || !event.payload) return;
     for (const c of this.#data.camps) projectEvent(c, event, this.#worldId);
+  }
+
+  hasActor(actorId) {
+    if (!id(actorId)) return false;
+    return this.#data.camps.some(c => c.actors.some(a => a.actorId === actorId && a.alive));
+  }
+
+  drainForageCandidates() {
+    const batch = this.#forageBatch;
+    this.#forageBatch = { candidates: [], cleared: [] };
+    return batch;
+  }
+
+  applyForageFeedback(feedback) {
+    if (!feedback || typeof feedback !== 'object' || !id(feedback.actorId) || !id(feedback.siteKey) ||
+        !id(feedback.commandId) || typeof feedback.ok !== 'boolean') return false;
+    const { actorId, siteKey, commandId, ok, reason, winnerId, loserIds, witnessIds, remaining } = feedback;
+    let foundCamp = null;
+    let foundRecord = null;
+    for (const c of this.#data.camps) {
+      const idx = c.actors.findIndex(a => a.actorId === actorId && a.alive);
+      if (idx >= 0) {
+        foundCamp = c;
+        foundRecord = c.records[idx];
+        break;
+      }
+    }
+    if (!foundCamp || !foundRecord) return false;
+    const worldId = id(feedback.worldId) ? feedback.worldId : this.#worldId;
+    const gameSec = Number.isFinite(feedback.gameSec) && feedback.gameSec >= 0 ? feedback.gameSec : (foundCamp.gameSec ?? 0);
+    const defaultTtl = ok ? FORAGE_GRANT_TTL_SEC : FORAGE_REJECT_TTL_SEC;
+    const ttlSec = Number.isFinite(feedback.ttlSec) && feedback.ttlSec > 0 ? feedback.ttlSec : defaultTtl;
+    const eventId = id(feedback.eventId) ? feedback.eventId : 'forage_result:' + commandId;
+    if (foundRecord.itemId === siteKey) foundRecord.itemId = null;
+    if (ok) {
+      if (remaining === undefined || remaining === 0) {
+        suppressSite(this.#forageSuppressed, actorId, siteKey, gameSec + ttlSec, 'granted');
+      }
+      if ((Array.isArray(loserIds) && loserIds.length) || (Array.isArray(witnessIds) && witnessIds.length)) {
+        const updates = deriveFactMemoryUpdates({
+          eventId, type: 'ration.claimed', actorId, gameSec,
+          payload: {
+            itemId: siteKey, itemKey: siteKey, winnerId: actorId, ttlSec,
+            ...(Array.isArray(loserIds) ? { loserIds } : {}),
+            ...(Array.isArray(witnessIds) ? { witnessIds } : {}),
+          },
+        }, { worldId, gameSec, defaultTtlSec: ttlSec });
+        for (const c of this.#data.camps) applyKnownUpdates(c, updates, gameSec);
+      }
+      return true;
+    }
+    suppressSite(this.#forageSuppressed, actorId, siteKey, gameSec + ttlSec, id(reason) ? reason : 'rejected');
+    if (id(winnerId) && winnerId !== actorId) {
+      const updates = deriveFactMemoryUpdates({
+        eventId, type: 'item.rejected', actorId, gameSec,
+        payload: {
+          itemId: siteKey, itemKey: siteKey, targetId: actorId, holderId: winnerId, ttlSec,
+          ...(Array.isArray(witnessIds) ? { witnessIds } : {}),
+        },
+      }, { worldId, gameSec, defaultTtlSec: ttlSec });
+      for (const c of this.#data.camps) applyKnownUpdates(c, updates, gameSec);
+    } else if (FORAGE_MEMORY_REASONS.has(reason)) {
+      const actorKey = toEntityKey(worldId, 'actor', actorId);
+      applyKnownUpdates(foundCamp, [{
+        actorId,
+        record: {
+          key: siteKey, observedAt: gameSec, expiresAt: gameSec + ttlSec,
+          kind: 'ration_contest', verb: 'forage', eventId,
+          sourceKey: siteKey, targetKey: actorKey,
+          role: 'loser', outcome: 'rejected', relation: 'wary', weight: 1,
+        },
+      }], gameSec);
+    }
+    return true;
   }
 
   step(frame, players) {
@@ -839,12 +1010,13 @@ export class CampSimulation {
       const { c, living, elapsed, hz } = task;
       for (const m of living) {
         if (hz >= 5 || m.record.pending.length || m.record.memory.state !== 'ROUTINE') {
-          observeMember(m, queried, this.#observe, elapsed, c.passageUntil > frame.date.day, hz >= 5);
+          observeMember(m, queried, this.#observe, elapsed, c.passageUntil > frame.date.day, hz >= 5, frameGameSec, worldId, frame.domainId, frame.floorId);
         }
       }
       coordinate(task, frame, this.#roll);
     }
-    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll);
+    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec);
+    const forage = { candidates: [], cleared: [] };
     for (const task of tasks) {
       const { c, living, watch, hz } = task;
       schedule(c, living, watch, frame, this.#reachable);
@@ -861,8 +1033,9 @@ export class CampSimulation {
           m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
         }
       }
-      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll);
+      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec);
     }
+    this.#forageBatch = forage;
     output.decisions.sort(byId);
     output.appearances.sort(byId);
     output.sounds.sort((a, b) => compare(a.sourceId, b.sourceId));
@@ -875,18 +1048,28 @@ export class CampSimulation {
 
   restore(save) {
     this.#data = readSave(save,this.#species);
+    this.#forageBatch = { candidates: [], cleared: [] };
+    this.#forageSuppressed.clear();
   }
 
   unmount(campId) {
     const data = this.#data;
     const index = data.camps.findIndex(c => c.spawn.campId === campId);
     if (index < 0) throw RangeError('Unknown camp');
+    const removedIds = new Set(data.camps[index].actors.map(a => a.actorId));
     const snapshot = canonical({ ...data, camps: [data.camps[index]] });
     data.camps.splice(index, 1);
+    for (const actorId of removedIds) {
+      this.#forageSuppressed.delete(actorId);
+      this.#forageBatch.cleared.push(actorId);
+    }
+    this.#forageBatch.candidates = this.#forageBatch.candidates.filter(row => !removedIds.has(row.actorId));
     return { schemaVersion: 1, data: snapshot };
   }
 
   dispose() {
     this.#data = { camps: [], cursor: 0, lords: [], lastTick: null };
+    this.#forageBatch = { candidates: [], cleared: [] };
+    this.#forageSuppressed.clear();
   }
 }

@@ -9,6 +9,8 @@ import { worldRegistry } from '../content/world_registry/index.js';
 import { catalogLoadout } from '../ai/ecology/MoveRepertoire.js';
 import { canPursue,planRegion } from '../world/topology/WildernessPlanner.js';
 import { CampSimulation } from '../ai/ecology/CampSimulation.js';
+import { resolveFrameGameSec } from '../ai/DecisionPolicy.js';
+import { forageRequests } from '../ai/ecology/ForageRequests.js';
 import { rollCamp } from '../ai/ecology/VariantSpawner.js';
 import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
@@ -16,6 +18,102 @@ import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
 const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const plainPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.z)
   ? { x: p.x, y: Number.isFinite(p.y) ? p.y : 0, z: p.z } : null;
+const DEFAULT_FORAGE_SPEED_MPS = 1.55;
+const MAX_FORAGE_HISTORY = 1024;
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const RETRYABLE_FORAGE_REASONS = new Set([
+  'out_of_range', 'not_arrived', 'too_far', 'stale', 'busy', 'occupied', 'lost_reservation', 'source_conflict',
+]);
+const DENIED_FORAGE_REASONS = new Set([
+  'denied', 'unauthorized', 'no_access', 'forbidden', 'unsupported', 'unbound', 'unbound_source',
+  'guest_authority', 'invalid_actor', 'no_inventory', 'missing_inventory', 'inventory_full', 'INVENTORY_FULL',
+]);
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const isTrimmedString = (v, max = 256) => typeof v === 'string' && v.length > 0 && v.length <= max && v.trim() === v;
+const compareCodePoint = (a, b) => {
+  if (a === b) return 0;
+  let i = 0;
+  while (i < a.length && i < b.length) {
+    const ca = a.codePointAt(i), cb = b.codePointAt(i);
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += ca > 0xffff ? 2 : 1;
+  }
+  return a.length < b.length ? -1 : 1;
+};
+
+function rememberBounded(set, key, limit) {
+  if (set.has(key)) return;
+  if (set.size >= limit) set.delete(set.values().next().value);
+  set.add(key);
+}
+
+function setBounded(map, key, value, limit) {
+  if (map.has(key)) map.delete(key);
+  else if (map.size >= limit) map.delete(map.keys().next().value);
+  map.set(key, value);
+}
+
+function readOptionalIdList(raw) {
+  if (!Array.isArray(raw) || Object.getPrototypeOf(raw) !== Array.prototype ||
+      Reflect.ownKeys(raw).length !== raw.length + 1 || raw.length > 256) return null;
+  const out = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(raw, i);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value') || !isTrimmedString(desc.value)) return null;
+    out.push(desc.value);
+  }
+  return out;
+}
+
+function readForageResult(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) return null;
+  for (const k of Reflect.ownKeys(raw)) {
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return null;
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return null;
+  }
+  if (typeof raw.ok !== 'boolean') return null;
+  const out = { ok: raw.ok };
+  for (const [k, max] of [
+    ['reason', 256], ['commandId', 256], ['actorId', 256], ['siteKey', 2048],
+    ['worldId', 256], ['winnerId', 256], ['holderId', 256], ['ownerId', 256], ['eventId', 512],
+  ]) {
+    if (hasOwn(raw, k) && raw[k] !== undefined) {
+      if (!isTrimmedString(raw[k], max)) return null;
+      out[k] = raw[k];
+    }
+  }
+  for (const k of ['retryable', 'replay', 'idempotentReplay']) {
+    if (hasOwn(raw, k) && raw[k] !== undefined) {
+      if (typeof raw[k] !== 'boolean') return null;
+      out[k] = raw[k];
+    }
+  }
+  for (const k of ['loserIds', 'witnessIds']) {
+    if (hasOwn(raw, k) && raw[k] !== undefined) {
+      const list = readOptionalIdList(raw[k]);
+      if (!list) return null;
+      out[k] = list;
+    }
+  }
+  if (hasOwn(raw, 'remaining') && raw.remaining !== undefined) {
+    if (!Number.isSafeInteger(raw.remaining) || raw.remaining < 0) return null;
+    out.remaining = raw.remaining === 0 ? 0 : raw.remaining;
+  }
+  for (const k of ['gameSec', 'readyAtMs']) {
+    if (hasOwn(raw, k) && raw[k] !== undefined) {
+      if (typeof raw[k] !== 'number' || !Number.isFinite(raw[k]) || raw[k] < 0) return null;
+      out[k] = raw[k] === 0 ? 0 : raw[k];
+    }
+  }
+  if (hasOwn(raw, 'ttlSec') && raw.ttlSec !== undefined) {
+    if (typeof raw.ttlSec !== 'number' || !Number.isFinite(raw.ttlSec) || raw.ttlSec <= 0) return null;
+    out.ttlSec = raw.ttlSec;
+  }
+  return out;
+}
 const names = {
   goblin_scavenger:'地精拾荒者',mossback_bear:'苔背熊',skeleton_warden:'守墓骷髅',
   lizardfolk_stalker:'蜥人猎手',mire_slime:'泥沼史莱姆',
@@ -70,16 +168,33 @@ export class WildernessStream {
     this.siteRegions = new Map();
     this.siteKey = null;
     this.lastFrame = null;
+    this.forageEnabled = ports.forageRequests !== false;
+    this.forageQueue = [];
+    this.forageInFlight = new Map();
+    this.forageSettled = new Set();
+    this.activeForageDecisions = new Map();
+    this.actorForageSeq = new Map();
+    this.lastForageTick = null;
     this.foodEnabled = ports.observeFood !== false && (ports.siteGeneration?.enabled === true ||
       ports.sharePlantFood === true || typeof ports.siteFoodSource === 'function');
+    const worldId = this.siteWorldId();
     const species=ports.species ?? families.residents;
     this.species=species;
-    const familyPorts = this.foodEnabled && typeof ports.wildActorPos === 'function'
-      ? { ...ports, observeWild: id => [...(ports.observeWild?.(id) ?? []), ...this.foodCuesFor(id, ports.wildActorPos(id), 24)] }
-      : ports;
+    const familyPorts = this.foodEnabled
+      ? {
+        ...ports,
+        worldId,
+        observeWild: id => {
+          const origin = typeof ports.wildActorPos === 'function'
+            ? ports.wildActorPos(id)
+            : this.population?.actorPosition?.(id);
+          return [...(ports.observeWild?.(id) ?? []), ...this.foodCuesFor(id, origin, 24)];
+        },
+      }
+      : { ...ports, worldId };
     this.population=new FamilyRuntime(familyPorts,this.roll);
     this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
-    this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,
+    this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,worldId,
       duties:ports.species?undefined:this.population.duties.bind(this.population),
       ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
       observe:id=>{
@@ -268,7 +383,298 @@ export class WildernessStream {
     const pt = !this.disposed ? plainPoint(origin) : null;
     if (!pt) return [];
     const canSee = p => worldSight(this.game, pt, p, this.ports.visible);
-    return [...this.nearbyFood(pt, { maxDistanceM, frame: this.lastFrame, simMs: this.simMs, canSee }).cues];
+    const observedAt = this.lastFrame ? resolveFrameGameSec(this.lastFrame) : 0;
+    const res = this.nearbyFood(pt, { maxDistanceM, frame: this.lastFrame, simMs: this.simMs, observedAt, canSee });
+    return res.entries.map(e => ({
+      ...e.cue,
+      observedAt: e.known.observedAt,
+      expiresAt: e.known.expiresAt,
+    }));
+  }
+
+  #authority(frame) {
+    if (frame?.authority === 'guest') return 'guest';
+    const session = this.game.multiplayerRuntime?.session;
+    if (session?.roomId) return session.role === 'host' ? 'host' : 'guest';
+    if (frame?.authority === 'solo' || frame?.authority === 'host') return frame.authority;
+    return 'solo';
+  }
+
+  #isActorLive(actorId, source) {
+    if (this.disposed) return false;
+    if (source === 'wild') return this.population.hasWildActor(actorId);
+    if (source === 'camp') return this.entities.has(actorId) && this.camps.hasActor(actorId);
+    return false;
+  }
+
+  #dropActorForage(actorId) {
+    this.activeForageDecisions.delete(actorId);
+    this.actorForageSeq.delete(actorId);
+    if (this.forageQueue.length) {
+      this.forageQueue = this.forageQueue.filter(item => item.request.actorId !== actorId);
+    }
+  }
+
+  #clearForageState(clearHistory = false) {
+    this.forageQueue = [];
+    this.forageInFlight.clear();
+    this.activeForageDecisions.clear();
+    this.actorForageSeq.clear();
+    this.population?.drainForageCandidates?.();
+    this.camps?.drainForageCandidates?.();
+    if (clearHistory) {
+      this.forageSettled.clear();
+      this.lastForageTick = null;
+    }
+  }
+
+  #collectForageRequests(frame) {
+    if (this.disposed) return;
+    const authority = this.#authority(frame);
+    if (authority === 'guest' || frame?.paused === true || !this.forageEnabled) {
+      this.population.drainForageCandidates();
+      this.camps.drainForageCandidates();
+      this.forageQueue = [];
+      return;
+    }
+    const tick = Number.isSafeInteger(frame?.tick) && frame.tick >= 0 ? frame.tick : null;
+    if (!(frame?.dtMs > 0) || (this.lastForageTick !== null && tick !== null && tick <= this.lastForageTick)) {
+      if (this.forageQueue.length) {
+        this.forageQueue = this.forageQueue.filter(item => this.#isActorLive(item.request.actorId, item.meta.source));
+      }
+      return;
+    }
+    if (tick !== null) this.lastForageTick = tick;
+    const wildBatch = this.population.drainForageCandidates();
+    const campBatch = this.camps.drainForageCandidates();
+    for (const actorId of wildBatch.cleared) this.activeForageDecisions.delete(actorId);
+    for (const actorId of campBatch.cleared) this.activeForageDecisions.delete(actorId);
+    const raw = [];
+    for (const row of wildBatch.candidates) {
+      if (this.#isActorLive(row.actorId, 'wild')) raw.push({ ...row, source: 'wild' });
+    }
+    for (const row of campBatch.candidates) {
+      if (this.#isActorLive(row.actorId, 'camp')) raw.push({ ...row, source: 'camp' });
+    }
+    if (!raw.length) {
+      this.forageQueue = [];
+      return;
+    }
+    raw.sort((a, b) =>
+      compareCodePoint(a.actorId, b.actorId) ||
+      compareCodePoint(a.siteKey, b.siteKey) ||
+      compareCodePoint(a.source, b.source)
+    );
+    const worldId = isTrimmedString(frame?.worldId) ? frame.worldId : this.siteWorldId();
+    const gameSec = resolveFrameGameSec(frame);
+    const safeTick = tick ?? 0;
+    const domainId = Number.isSafeInteger(frame?.domainId) ? frame.domainId
+      : (Number.isSafeInteger(this.ports.domainId) ? this.ports.domainId : undefined);
+    const floorId = Number.isSafeInteger(frame?.floorId) ? frame.floorId
+      : (Number.isSafeInteger(this.ports.floorId) ? this.ports.floorId : undefined);
+    const reqFrame = {
+      worldId,
+      authority,
+      tick: safeTick,
+      gameSec,
+      ...(Number.isFinite(frame?.simMs) && frame.simMs >= 0 ? { simMs: frame.simMs } : {}),
+      ...(typeof frame?.paused === 'boolean' ? { paused: frame.paused } : {}),
+      ...(domainId !== undefined ? { domainId } : {}),
+      ...(floorId !== undefined ? { floorId } : {}),
+    };
+    const defaultSpeed = Number.isFinite(this.ports.forageSpeedMps) && this.ports.forageSpeedMps > 0
+      ? this.ports.forageSpeedMps
+      : DEFAULT_FORAGE_SPEED_MPS;
+    const candidates = [];
+    const metaByPair = new Map();
+    const plannedSeq = new Map();
+    for (const row of raw) {
+      let authorized = row.authorized;
+      if (authorized !== false && typeof this.ports.canForage === 'function') {
+        try { authorized = this.ports.canForage(row.actorId, row.siteKey, reqFrame) === true; }
+        catch { authorized = false; }
+      }
+      if (authorized === false) this.activeForageDecisions.delete(row.actorId);
+      const speed = Number.isFinite(row.moveSpeedMeters) && row.moveSpeedMeters > 0
+        ? row.moveSpeedMeters
+        : defaultSpeed;
+      const dist = Number.isFinite(row.distanceM) && row.distanceM > 0 ? row.distanceM : 0;
+      const arrivalAt = gameSec + (dist > 0 ? dist / speed : 0);
+      const prev = this.activeForageDecisions.get(row.actorId);
+      const reuse = prev && prev.siteKey === row.siteKey && !this.forageSettled.has(prev.commandId);
+      let decisionId = reuse ? prev.decisionId : undefined;
+      let createdTick = reuse ? prev.createdTick : safeTick;
+      let nextSeq;
+      if (!reuse && authorized !== false && row.accessible !== false && row.reachable !== false) {
+        const baseSeq = plannedSeq.get(row.actorId) ?? this.actorForageSeq.get(row.actorId) ?? 0;
+        nextSeq = baseSeq + 1;
+        plannedSeq.set(row.actorId, nextSeq);
+        decisionId = 'forage:' + JSON.stringify([row.actorId, safeTick, nextSeq]);
+      }
+      const pairKey = JSON.stringify([row.actorId, row.siteKey]);
+      if (!metaByPair.has(pairKey)) {
+        metaByPair.set(pairKey, { source: row.source, decisionId, createdTick, nextSeq, worldId });
+      }
+      candidates.push({
+        actorId: row.actorId,
+        siteKey: row.siteKey,
+        observedAt: row.observedAt,
+        arrivalAt,
+        ...(row.expiresAt !== undefined ? { expiresAt: row.expiresAt } : {}),
+        ...(decisionId !== undefined ? { decisionId } : {}),
+        ...(reuse && prev.commandId ? { commandId: prev.commandId } : {}),
+        ...(row.verb !== undefined ? { verb: row.verb } : {}),
+        ...(row.siteDomainId !== undefined ? { siteDomainId: row.siteDomainId } : {}),
+        ...(row.siteFloorId !== undefined ? { siteFloorId: row.siteFloorId } : {}),
+        ...(row.actorDomainId !== undefined ? { actorDomainId: row.actorDomainId } : {}),
+        ...(row.actorFloorId !== undefined ? { actorFloorId: row.actorFloorId } : {}),
+        ...(row.accessible !== undefined ? { accessible: row.accessible } : {}),
+        ...(authorized !== undefined ? { authorized } : {}),
+        ...(row.reachable !== undefined ? { reachable: row.reachable } : {}),
+        ...(row.available !== undefined ? { available: row.available } : {}),
+        ...(row.bound !== undefined ? { bound: row.bound } : {}),
+        visible: true,
+        alive: true,
+        loaded: true,
+        mounted: true,
+      });
+    }
+    const built = forageRequests({
+      frame: reqFrame,
+      candidates,
+      ...(this.ports.forageLimit !== undefined ? { limit: this.ports.forageLimit } : {}),
+    });
+    if (!Array.isArray(built)) {
+      this.forageQueue = [];
+      return;
+    }
+    const nextQueue = [];
+    for (const req of built) {
+      const meta = metaByPair.get(JSON.stringify([req.actorId, req.siteKey]));
+      if (!meta) continue;
+      if (meta.nextSeq !== undefined) this.actorForageSeq.set(req.actorId, meta.nextSeq);
+      this.activeForageDecisions.set(req.actorId, {
+        siteKey: req.siteKey,
+        decisionId: meta.decisionId,
+        commandId: req.commandId,
+        createdTick: meta.createdTick,
+      });
+      nextQueue.push({ request: req, meta });
+    }
+    this.forageQueue = nextQueue;
+  }
+
+  drainForageRequests() {
+    if (this.disposed || !this.forageEnabled || !this.forageQueue.length) {
+      this.forageQueue = [];
+      return Object.freeze([]);
+    }
+    if (this.#authority(this.lastFrame) === 'guest') {
+      this.forageQueue = [];
+      return Object.freeze([]);
+    }
+    const queued = this.forageQueue;
+    this.forageQueue = [];
+    const out = [];
+    for (const { request, meta } of queued) {
+      if (!this.#isActorLive(request.actorId, meta.source)) {
+        this.activeForageDecisions.delete(request.actorId);
+        this.actorForageSeq.delete(request.actorId);
+        continue;
+      }
+      setBounded(this.forageInFlight, request.commandId, {
+        actorId: request.actorId,
+        siteKey: request.siteKey,
+        source: meta.source,
+        decisionId: meta.decisionId,
+        commandId: request.commandId,
+        worldId: meta.worldId,
+      }, MAX_FORAGE_HISTORY);
+      out.push(request);
+    }
+    return Object.freeze(out);
+  }
+
+  reportForageResult(commandId, result) {
+    if (this.disposed) return Object.freeze({ ok: false, reason: 'disposed' });
+    if (this.#authority(this.lastFrame) === 'guest') {
+      return Object.freeze({ ok: false, reason: 'guest_authority' });
+    }
+    if (!isTrimmedString(commandId)) return Object.freeze({ ok: false, reason: 'invalid_command_id' });
+    const parsed = readForageResult(result);
+    if (!parsed) return Object.freeze({ ok: false, reason: 'invalid_result' });
+    const entry = this.forageInFlight.get(commandId);
+    if (!entry) {
+      if (this.forageSettled.has(commandId)) {
+        return Object.freeze({ ok: true, applied: false, replay: true });
+      }
+      return Object.freeze({ ok: false, reason: 'unknown_command' });
+    }
+    if (parsed.commandId !== undefined && parsed.commandId !== commandId) {
+      return Object.freeze({ ok: false, reason: 'command_mismatch' });
+    }
+    if (parsed.actorId !== undefined && parsed.actorId !== entry.actorId) {
+      return Object.freeze({ ok: false, reason: 'actor_mismatch' });
+    }
+    if (parsed.siteKey !== undefined && parsed.siteKey !== entry.siteKey) {
+      return Object.freeze({ ok: false, reason: 'site_mismatch' });
+    }
+    if (parsed.worldId !== undefined && parsed.worldId !== entry.worldId) {
+      return Object.freeze({ ok: false, reason: 'cross_world_identity' });
+    }
+    const isLive = this.#isActorLive(entry.actorId, entry.source);
+    this.forageInFlight.delete(commandId);
+    const active = this.activeForageDecisions.get(entry.actorId);
+    if (!isLive) {
+      if (active?.commandId === commandId) this.activeForageDecisions.delete(entry.actorId);
+      return Object.freeze({ ok: false, reason: 'actor_unloaded' });
+    }
+    const deliver = () => {
+      const gameSec = parsed.gameSec ?? (this.lastFrame ? resolveFrameGameSec(this.lastFrame) : 0);
+      let ttlSec = parsed.ttlSec;
+      if (ttlSec === undefined && parsed.readyAtMs !== undefined && Number.isFinite(this.simMs) &&
+          parsed.readyAtMs > this.simMs) {
+        ttlSec = (parsed.readyAtMs - this.simMs) / 1000;
+      }
+      const winnerId = parsed.winnerId ?? parsed.holderId ?? parsed.ownerId;
+      const feedback = {
+        actorId: entry.actorId,
+        siteKey: entry.siteKey,
+        commandId: entry.commandId,
+        worldId: entry.worldId,
+        ok: parsed.ok,
+        gameSec,
+        ...(parsed.reason !== undefined ? { reason: parsed.reason } : {}),
+        ...(winnerId !== undefined ? { winnerId } : {}),
+        ...(parsed.loserIds !== undefined ? { loserIds: parsed.loserIds } : {}),
+        ...(parsed.witnessIds !== undefined ? { witnessIds: parsed.witnessIds } : {}),
+        ...(parsed.eventId !== undefined ? { eventId: parsed.eventId } : {}),
+        ...(parsed.remaining !== undefined ? { remaining: parsed.remaining } : {}),
+        ...(ttlSec !== undefined ? { ttlSec } : {}),
+      };
+      if (entry.source === 'wild') this.population.applyForageFeedback(feedback);
+      else if (entry.source === 'camp') this.camps.applyForageFeedback(feedback);
+    };
+    if (parsed.ok) {
+      if (active?.commandId === commandId) this.activeForageDecisions.delete(entry.actorId);
+      rememberBounded(this.forageSettled, commandId, MAX_FORAGE_HISTORY);
+      if (parsed.replay === true || parsed.idempotentReplay === true) {
+        return Object.freeze({ ok: true, applied: false, replay: true });
+      }
+      deliver();
+      return Object.freeze({ ok: true, applied: true, replay: false, outcome: 'granted' });
+    }
+    const retryable = parsed.retryable !== undefined
+      ? parsed.retryable
+      : (parsed.reason !== undefined && RETRYABLE_FORAGE_REASONS.has(parsed.reason));
+    if (retryable) {
+      return Object.freeze({ ok: true, applied: true, replay: false, outcome: 'retry' });
+    }
+    if (active?.commandId === commandId) this.activeForageDecisions.delete(entry.actorId);
+    rememberBounded(this.forageSettled, commandId, MAX_FORAGE_HISTORY);
+    deliver();
+    const outcome = parsed.reason !== undefined && DENIED_FORAGE_REASONS.has(parsed.reason) ? 'denied' : 'rejected';
+    return Object.freeze({ ok: true, applied: true, replay: false, outcome });
   }
 
   campsites(family,s) {
@@ -359,6 +765,7 @@ export class WildernessStream {
     this.entities.delete(id);
     this.awaitingVisual.delete(id);
     this.goals.delete(id);
+    this.#dropActorForage(id);
     this.dirty=true;
   }
 
@@ -383,6 +790,7 @@ export class WildernessStream {
     this.offer=null;
     this.clearSites();
     for (const id of this.entities.keys()) this.remove(id);
+    this.#clearForageState();
     this.refresh();
   }
 
@@ -393,7 +801,13 @@ export class WildernessStream {
     const g=this.game, pos=players[0].pos;
     if (underground) return this.hide();
     this.stream(pos);
-    this.population.step({...frame,highTide:this.highTide},players);
+    const stepFrame = {
+      ...frame,
+      highTide: this.highTide,
+      ...(Number.isSafeInteger(this.ports.domainId) && frame.domainId === undefined ? { domainId: this.ports.domainId } : {}),
+      ...(Number.isSafeInteger(this.ports.floorId) && frame.floorId === undefined ? { floorId: this.ports.floorId } : {}),
+    };
+    this.population.step(stepFrame,players);
     const visible = new Set();
     for (const a of this.camps.actors(pos,125)) {
       visible.add(a.actorId);
@@ -404,8 +818,8 @@ export class WildernessStream {
     }
     for (const id of this.entities.keys()) if (!visible.has(id)) this.remove(id);
     this.refresh();
-    if (!this.mounted.size) { this.offer=null; return; }
-    const {decisions}=this.camps.step({...frame,highTide:this.highTide},players);
+    if (!this.mounted.size) { this.offer=null; this.#collectForageRequests(frame); return; }
+    const {decisions}=this.camps.step(stepFrame,players);
     const signalling=new Set(decisions.filter(d=>d.kind==='signal').map(d=>this.entities.get(d.actorId)?.unit.campId));
     if (!this.entities.has(this.offer?.actorId) || this.offer.expiresAtMs<=frame.simMs) this.offer=null;
     for (const d of decisions) {
@@ -421,6 +835,7 @@ export class WildernessStream {
       this.lastOffer=this.offer.expiresAtMs;
       g.hud?.showRegionBanner(this.offer.lineZh,(this.offer.tellZh ?? '')+' [Shift+U] 交涉');
     }
+    this.#collectForageRequests(frame);
   }
 
   animate(dt,time,timelines) {
@@ -476,12 +891,14 @@ export class WildernessStream {
     this.camps.restore(save.active);
     this.mounted=new Set(save.active.data.camps.map(c=>c.spawn.campId));
     this.dormant=new Map(save.dormant);
+    this.#clearForageState(true);
   }
 
   dispose() {
     this.disposed=true;
     this.lastFrame=null;
     this.hide();
+    this.#clearForageState(true);
     this.population.dispose();
     this.camps.dispose();
   }

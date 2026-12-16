@@ -18,6 +18,7 @@ import {
   toEntityKey,
   validateActorValues,
 } from '../../DecisionPolicy.js';
+import { isForageVerb, parseSiteSubjectKey } from '../ForageRequests.js';
 
 const definitions = new Map(wildDefinitions.map(row => [row.spec.speciesId, row]));
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -33,6 +34,38 @@ const water = a => a.water !== false && ['water', 'current', 'shallows', 'deep_w
 const at = (pos, anchor) => distance(pos, anchor.pos) <= 0.35;
 const inWater = (site, pos) => site.anchors.some(a => a.active && a.slots && water(a) && at(pos, a));
 const empty = () => ({ decisions: [], appearances: [], events: [] });
+const FORAGE_GRANT_TTL_SEC = 600;
+const FORAGE_REJECT_TTL_SEC = 300;
+const FORAGE_MEMORY_REASONS = new Set([
+  'denied', 'unauthorized', 'no_access', 'forbidden', 'unsupported', 'unbound', 'unbound_source',
+  'depleted', 'already_claimed', 'already_committed', 'not_ready', 'missing_source',
+  'no_matching_source', 'unavailable',
+]);
+
+function isSiteSuppressed(suppressed, actorId, siteKey, gameSec) {
+  const row = suppressed.get(actorId)?.get(siteKey);
+  return Boolean(row && gameSec < row.untilSec);
+}
+
+function pruneSuppressed(suppressed, gameSec) {
+  for (const [actorId, entries] of suppressed) {
+    for (const [siteKey, row] of entries) {
+      if (gameSec >= row.untilSec) entries.delete(siteKey);
+    }
+    if (!entries.size) suppressed.delete(actorId);
+  }
+}
+
+function suppressSite(suppressed, actorId, siteKey, untilSec, reason) {
+  if (!Number.isFinite(untilSec)) return;
+  let entries = suppressed.get(actorId);
+  if (!entries) {
+    entries = new Map();
+    suppressed.set(actorId, entries);
+  }
+  const prev = entries.get(siteKey);
+  if (!prev || untilSec > prev.untilSec) entries.set(siteKey, { untilSec, reason });
+}
 
 function check(ok, field) {
   if (!ok) throw RangeError('Invalid wild ' + field);
@@ -258,16 +291,34 @@ function project(event, frame, batch, ports, output) {
 
 // observe supplies evidence for this listener only. Players determine simulation
 // detail, never a target position. Sound carries a disturbance, not an identity.
-function observeMember(m, observations, hit) {
+function observeMember(m, observations, hit, gameSec, worldId, domainId, floorId) {
   const cues = observations.filter(s => {
     if (!id(s?.sourceId) || s.sourceId === m.actorId || !validPoint(s.origin) || s.alive === false) return false;
     const d = distance(m.pos, s.origin);
     if (s.kind === 'sound') return d <= (s.strength ?? 14) * 0.5 ** Number(s.occlusion ?? 0);
-    return d <= 24 && !s.occlusion && s.visible !== false && s.strength !== 0 && (s.kind !== 'sight' || s.light !== 0);
+    if (d > 24 || s.occlusion || s.occluded === true || s.hidden === true || s.visible === false ||
+        s.strength === 0 || (s.kind === 'sight' && s.light === 0)) return false;
+    if (s.kind === 'food') {
+      if (s.available === false || s.bound === false) return false;
+      const parsedSite = parseSiteSubjectKey(s.sourceId);
+      if (parsedSite && worldId && parsedSite.worldId !== worldId) return false;
+      const cueDomain = Number.isSafeInteger(s.domainId) ? s.domainId : parsedSite?.domainId;
+      const cueFloor = Number.isSafeInteger(s.floorId) ? s.floorId : parsedSite?.floorId;
+      if (Number.isSafeInteger(domainId) && cueDomain !== undefined && cueDomain !== domainId) return false;
+      if (Number.isSafeInteger(floorId) && cueFloor !== undefined && cueFloor !== floorId) return false;
+      if (s.observedAt !== undefined && (!Number.isFinite(s.observedAt) || s.observedAt < 0 || s.observedAt > gameSec)) {
+        return false;
+      }
+      if (s.expiresAt !== undefined && s.expiresAt !== null && (!Number.isFinite(s.expiresAt) || gameSec >= s.expiresAt)) {
+        return false;
+      }
+    }
+    return true;
   }).sort((a, b) => distance(m.pos, a.origin) - distance(m.pos, b.origin) || compare(a.sourceId, b.sourceId));
   const find = (...kinds) => cues.find(s => kinds.includes(s.kind));
+  const foods = cues.filter(s => s.kind === 'food');
   return { danger: hit ?? find('threat', 'hazard', 'sight', 'sound', 'fire'),
-    prey: find('prey'), food: find('food'), cub: find('cub'), fire: find('fire'),
+    prey: find('prey'), food: foods[0], foods, cub: find('cub'), fire: find('fire'),
     light: find('light', 'fire'), vibration: find('vibration'), hit };
 }
 
@@ -289,10 +340,13 @@ const homes = {
 };
 const flight = ['takeoff', 'fly_flap', 'fly_glide', 'land'];
 
-function decide(m, peers, signs, site, frame, seats, ports) {
+function decide(m, peers, signs, site, frame, seats, ports, forage, suppressed, retreatPending, consumedRetreats, gameSec) {
   const { actorId, pos, look } = m, spec = ports.profiles[look.speciesId];
   const key = spec.family.id, index = peers.indexOf(m);
-  const { danger, prey, cub, food, fire, light, vibration, hit } = signs;
+  const { danger, prey, cub, fire, light, vibration, hit } = signs;
+  const rawFoods = signs.foods ?? (signs.food ? [signs.food] : []);
+  const food = rawFoods.find(f => f.accessible !== false && f.authorized !== false &&
+    !isSiteSuppressed(suppressed, actorId, f.sourceId, gameSec));
   const reachable = p => inside(site, p) && ports.reachable(actorId, point(p)) === true;
   const anchors = site.anchors.filter(a => a.active && a.slots > (seats.get(a.id) ?? 0) &&
     (!highTide(frame) || a.kind !== 'shallows') && (key !== 'brook_fish' || water(a)) && reachable(a.pos))
@@ -409,11 +463,42 @@ function decide(m, peers, signs, site, frame, seats, ports) {
     } else {
       step = act('confront', pickClip('roar', 'attack_charge', 'prowl', 'run', 'idle'));
     }
-    if (attachIntent) step.intent = { id: chosen.id, verb: orig.verb, targetKey: orig.targetKey, reasons: [...chosen.reasons] };
+    if (attachIntent) {
+      step.intent = { id: chosen.id, verb: orig.verb, targetKey: orig.targetKey, reasons: [...chosen.reasons] };
+      if (isForageVerb(orig.verb) && parseSiteSubjectKey(food.sourceId)) {
+        forage.candidates.push({
+          actorId,
+          siteKey: food.sourceId,
+          observedAt: Number.isFinite(food.observedAt) && food.observedAt >= 0 ? food.observedAt : gameSec,
+          ...(food.expiresAt !== undefined ? { expiresAt: food.expiresAt } : {}),
+          distanceM: distance(pos, food.origin),
+          ...(Number.isFinite(m.values?.moveSpeedMeters) && m.values.moveSpeedMeters > 0
+            ? { moveSpeedMeters: m.values.moveSpeedMeters } : {}),
+          verb: orig.verb,
+          reachable: reachable(food.origin),
+          ...(typeof food.accessible === 'boolean' ? { accessible: food.accessible } : {}),
+          ...(typeof food.authorized === 'boolean' ? { authorized: food.authorized } : {}),
+          ...(typeof food.available === 'boolean' ? { available: food.available } : {}),
+          ...(typeof food.bound === 'boolean' ? { bound: food.bound } : {}),
+          ...(Number.isSafeInteger(food.domainId) ? { siteDomainId: food.domainId } : {}),
+          ...(Number.isSafeInteger(food.floorId) ? { siteFloorId: food.floorId } : {}),
+          visible: true,
+          alive: true,
+          loaded: true,
+          mounted: true,
+        });
+        forage.emitted.add(actorId);
+      }
+    }
+    if (retreatPending.has(actorId)) consumedRetreats.add(actorId);
     return step;
   };
 
   if (danger) m.returning = true;
+  if (!food && retreatPending.has(actorId)) {
+    m.returning = true;
+    consumedRetreats.add(actorId);
+  }
   const hasPolicy = Boolean(m.values || m.known?.length);
   if (food && spec.eats !== false && key !== 'slime' && !hit && !fire &&
       !(key === 'giant_bat' && light) && !(danger && cub)) {
@@ -562,13 +647,18 @@ function detail(site, players = []) {
   return cadenceHz(nearest, false);
 }
 
-function plan(groups, frame, hits, ports, output) {
+function plan(groups, frame, hits, ports, output, suppressed, retreatPending) {
   const tasks = [], observers = [];
   const gameSec = resolveFrameGameSec(frame);
+  const forage = { candidates: [], cleared: [], emitted: new Set() };
+  const consumedRetreats = new Set();
   for (const { group: { site, members }, hz } of groups) {
     const families = new Map();
     for (const m of members) {
-      if (!m.alive) continue;
+      if (!m.alive) {
+        forage.cleared.push(m.actorId);
+        continue;
+      }
       if (m.known?.length) {
         const kept = pruneKnownFacts(m.known, gameSec);
         if (kept.length) m.known = kept;
@@ -586,18 +676,29 @@ function plan(groups, frame, hits, ports, output) {
   for (const { site, families } of tasks) {
     const seats = new Map();
     for (const peers of families.values()) {
+      const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
       const signs = new Map(peers.map(m => {
         const cues = m.lastSight === frame.tick ? ports.observe(m.actorId) : [];
-        return [m.actorId, observeMember(m, cues, hits.get(m.actorId))];
+        return [m.actorId, observeMember(m, cues, hits.get(m.actorId), gameSec, worldId, frame.domainId, frame.floorId)];
       }));
       for (const m of peers) {
-        output.decisions.push(decide(m, peers, packSigns(m, peers, signs), site, frame, seats, ports));
+        const decision = decide(
+          m, peers, packSigns(m, peers, signs), site, frame, seats, ports,
+          forage, suppressed, retreatPending, consumedRetreats, gameSec
+        );
+        output.decisions.push(decision);
         output.appearances.push(structuredClone(m.look));
+        if (!forage.emitted.has(m.actorId) && (m.lastSight === frame.tick || m.returning ||
+            (decision.intent && !isForageVerb(decision.intent.verb)) ||
+            ['yield_food', 'retreat', 'scatter', 'veer', 'yield'].includes(decision.activity))) {
+          forage.cleared.push(m.actorId);
+        }
       }
     }
   }
   output.decisions.sort(byActor);
   output.appearances.sort(byActor);
+  return { batch: { candidates: forage.candidates, cleared: forage.cleared }, consumedRetreats, gameSec };
 }
 
 /**
@@ -611,6 +712,9 @@ export class WildPopulation {
   #groups = [];
   #ports;
   #busy = false;
+  #forageBatch = { candidates: [], cleared: [] };
+  #forageSuppressed = new Map();
+  #retreatPending = new Set();
 
   constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local' }) {
     check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
@@ -661,13 +765,18 @@ export class WildPopulation {
         for (const event of events) project(event, frame, batch, this.#ports, output);
         for (const group of active) group.members.sort(byActor);
       }
-      plan(visible, frame, hits, this.#ports, output);
+      const planned = plan(visible, frame, hits, this.#ports, output, this.#forageSuppressed, this.#retreatPending);
       // Append only after the last callback succeeds. Historical receipts can
       // stay in place instead of being recopied on every movement event.
       for (const [eventId, group] of receipts) group.seen.add(eventId);
       for (const group of active) {
         group.lastTick = frame.tick;
         group.simMs = frame.simMs;
+      }
+      for (const actorId of planned.consumedRetreats) this.#retreatPending.delete(actorId);
+      if (active.length) {
+        pruneSuppressed(this.#forageSuppressed, planned.gameSec);
+        this.#forageBatch = planned.batch;
       }
       this.#groups = next;
       return output;
@@ -676,12 +785,99 @@ export class WildPopulation {
     }
   }
 
+  hasActor(actorId) {
+    if (!id(actorId)) return false;
+    return this.#groups.some(g => g.members.some(m => m.actorId === actorId && m.alive));
+  }
+
+  actorPosition(actorId) {
+    if (!id(actorId)) return null;
+    for (const g of this.#groups) {
+      const m = g.members.find(row => row.actorId === actorId && row.alive);
+      if (m) return point(m.pos);
+    }
+    return null;
+  }
+
+  drainForageCandidates() {
+    const batch = this.#forageBatch;
+    this.#forageBatch = { candidates: [], cleared: [] };
+    return batch;
+  }
+
+  applyForageFeedback(feedback) {
+    if (this.#busy || !feedback || typeof feedback !== 'object' || !id(feedback.actorId) ||
+        !id(feedback.siteKey) || !id(feedback.commandId) || typeof feedback.ok !== 'boolean') return false;
+    const { actorId, siteKey, commandId, ok, reason, winnerId, loserIds, witnessIds, remaining } = feedback;
+    const index = new Map();
+    for (const g of this.#groups) for (const m of g.members) index.set(m.actorId, m);
+    const member = index.get(actorId);
+    if (!member || !member.alive) return false;
+    const worldId = id(feedback.worldId) ? feedback.worldId : this.#ports.worldId;
+    const gameSec = Number.isFinite(feedback.gameSec) && feedback.gameSec >= 0 ? feedback.gameSec : 0;
+    const defaultTtl = ok ? FORAGE_GRANT_TTL_SEC : FORAGE_REJECT_TTL_SEC;
+    const ttlSec = Number.isFinite(feedback.ttlSec) && feedback.ttlSec > 0 ? feedback.ttlSec : defaultTtl;
+    const eventId = id(feedback.eventId) ? feedback.eventId : 'forage_result:' + commandId;
+    const applyUpdates = updates => {
+      for (const u of updates) {
+        const target = index.get(u.actorId);
+        if (!target || !target.alive) continue;
+        target.known = recordKnownFact(target.known ?? [], u.record);
+      }
+    };
+    if (ok) {
+      this.#retreatPending.delete(actorId);
+      if (remaining === undefined || remaining === 0) {
+        suppressSite(this.#forageSuppressed, actorId, siteKey, gameSec + ttlSec, 'granted');
+      }
+      if ((Array.isArray(loserIds) && loserIds.length) || (Array.isArray(witnessIds) && witnessIds.length)) {
+        applyUpdates(deriveFactMemoryUpdates({
+          eventId, type: 'ration.claimed', actorId, gameSec,
+          payload: {
+            itemId: siteKey, itemKey: siteKey, winnerId: actorId, ttlSec,
+            ...(Array.isArray(loserIds) ? { loserIds } : {}),
+            ...(Array.isArray(witnessIds) ? { witnessIds } : {}),
+          },
+        }, { worldId, gameSec, defaultTtlSec: ttlSec }));
+      }
+      return true;
+    }
+    suppressSite(this.#forageSuppressed, actorId, siteKey, gameSec + ttlSec, id(reason) ? reason : 'rejected');
+    const boldness = Number.isFinite(member.values?.boldness) ? member.values.boldness : 0.5;
+    if (boldness < 0.5) this.#retreatPending.add(actorId);
+    if (id(winnerId) && winnerId !== actorId) {
+      applyUpdates(deriveFactMemoryUpdates({
+        eventId, type: 'item.rejected', actorId, gameSec,
+        payload: {
+          itemId: siteKey, itemKey: siteKey, targetId: actorId, holderId: winnerId, ttlSec,
+          ...(Array.isArray(witnessIds) ? { witnessIds } : {}),
+        },
+      }, { worldId, gameSec, defaultTtlSec: ttlSec }));
+    } else if (FORAGE_MEMORY_REASONS.has(reason)) {
+      const actorKey = toEntityKey(worldId, 'actor', actorId);
+      member.known = recordKnownFact(member.known ?? [], {
+        key: siteKey, observedAt: gameSec, expiresAt: gameSec + ttlSec,
+        kind: 'ration_contest', verb: 'forage', eventId,
+        sourceKey: siteKey, targetKey: actorKey,
+        role: 'loser', outcome: 'rejected', relation: 'wary', weight: 1,
+      });
+    }
+    return true;
+  }
+
   unmount(siteId) {
     check(!this.#busy, 'reentry');
     const group = this.#groups.find(g => g.site.id === siteId);
     check(group, 'unknown site');
+    const removedIds = new Set(group.members.map(m => m.actorId));
     const save = snapshot([group]);
     this.#groups = this.#groups.filter(g => g !== group);
+    for (const actorId of removedIds) {
+      this.#forageSuppressed.delete(actorId);
+      this.#retreatPending.delete(actorId);
+      this.#forageBatch.cleared.push(actorId);
+    }
+    this.#forageBatch.candidates = this.#forageBatch.candidates.filter(row => !removedIds.has(row.actorId));
     return save;
   }
 
@@ -692,10 +888,16 @@ export class WildPopulation {
   restore(save) {
     check(!this.#busy, 'reentry');
     this.#groups = readSave(save, this.#ports.profiles);
+    this.#forageBatch = { candidates: [], cleared: [] };
+    this.#forageSuppressed.clear();
+    this.#retreatPending.clear();
   }
 
   dispose() {
     check(!this.#busy, 'reentry');
     this.#groups = [];
+    this.#forageBatch = { candidates: [], cleared: [] };
+    this.#forageSuppressed.clear();
+    this.#retreatPending.clear();
   }
 }
