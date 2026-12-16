@@ -381,12 +381,18 @@ export class VirtualAssetList {
     }
 
     const stride = this._stride();
-    const scrollTop = Math.max(0, this.container.scrollTop || 0);
     const viewHeight = this.container.clientHeight || 520;
+    const contentHeight = Math.max(0, total * stride - this.rowGap);
+    const maxScrollTop = Math.max(0, contentHeight - viewHeight);
+    const rawScrollTop = Math.max(0, this.container.scrollTop || 0);
+    const scrollTop = Math.min(rawScrollTop, maxScrollTop);
+    if (scrollTop !== rawScrollTop && this.container.clientHeight > 0) {
+      this.container.scrollTop = scrollTop;
+    }
     const rawStart = Math.floor(scrollTop / stride);
     const visibleCount = Math.max(1, Math.ceil(viewHeight / stride));
-    const start = Math.max(0, rawStart - this.overscan);
     const end = Math.min(total - 1, rawStart + visibleCount + this.overscan);
+    const start = Math.min(end, Math.max(0, rawStart - this.overscan));
 
     if (!force && start === this._startIndex && end === this._endIndex) {
       return;
@@ -394,7 +400,7 @@ export class VirtualAssetList {
 
     this._startIndex = start;
     this._endIndex = end;
-    const needed = end - start + 1;
+    const needed = Math.max(0, end - start + 1);
 
     while (this._pool.length < needed) {
       const slot = this._createRowSlot();

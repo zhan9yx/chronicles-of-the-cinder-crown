@@ -396,6 +396,18 @@ test('VirtualAssetList bounds rendered DOM rows for 3,500 items, recycles pool, 
   container.dispatchEvent({ type: 'click', target: slot2500.name });
   assert.deepEqual(selected, [2500]);
 
+  // Shrinking from 3,500 items down to 42 while scrolled far past row 42 must clamp without throwing
+  assert.doesNotThrow(() => list.setItems(items.slice(0, 42)));
+  const rShrunk = list.getRenderedRange();
+  assert.ok(rShrunk.start >= 0 && rShrunk.end >= rShrunk.start && rShrunk.end < 42);
+  assert.ok(rShrunk.renderedCount >= 1);
+  // Also guard when collapsed (clientHeight === 0) and scrolled past end of a 1-item list
+  container.clientHeight = 0;
+  container.scrollTop = 99999;
+  assert.doesNotThrow(() => list.setItems(items.slice(0, 1)));
+  assert.equal(list.getRenderedRange().renderedCount, 1);
+  container.clientHeight = 460;
+
   // Empty state hides all pooled rows
   list.setItems([], { emptyMessage: '空列表' });
   assert.equal(list.getRenderedRange().renderedCount, 0);
