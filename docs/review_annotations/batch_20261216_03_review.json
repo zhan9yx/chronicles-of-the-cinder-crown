@@ -1,0 +1,1256 @@
+{
+  "version": 3,
+  "batchId": "batch_20261216_03",
+  "sourceBase": "b170d49",
+  "sourceSha256": "5208bb8e91be6404172265b2b856046140d8e9c2b3a7340d7d2bf9589095bbf3",
+  "items": [
+    {
+      "number": 1,
+      "annotationId": "ann_mxpwbqkb_xjhpn",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "targetId": "c5_fau_forest_spotted_deer",
+      "severity": "P0",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`B6_CREATURES_WEARABLES`",
+      "sourceRefs": [
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:406",
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:1879",
+        "src/content/packs/fauna/mastercraftPart2.js:19",
+        "src/content/packs/fauna/mastercraftPart2.js:728",
+        "src/content/packs/fauna/mastercraftPart2.js:1868"
+      ],
+      "camera": {
+        "yaw": 0.68,
+        "pitch": 0.34,
+        "distance": 3.4
+      },
+      "route": "legacy",
+      "seats": [
+        "motion"
+      ],
+      "requiredChecks": [
+        "hearing_response",
+        "muzzle_contact",
+        "distinct_clips"
+      ],
+      "process": true,
+      "diagnosis": "林鹿仍由旧自然动物包驱动，族群样板不会替换该入口。",
+      "verify": "听声先停、抬首定向，安全后低首找食。双档看口鼻与四蹄，休息不能重播待机。犬猫兔逐种交差异。",
+      "preReview": "local_hydrogen",
+      "assetAction": "upgrade",
+      "requiredSequences": [
+        "alert",
+        "graze",
+        "rest"
+      ]
+    },
+    {
+      "number": 2,
+      "annotationId": "ann_mxq7srca_cssy8",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_morningstar_auction_hall.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js:4",
+        "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js:481",
+        "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js:825",
+        "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js:834"
+      ],
+      "camera": {
+        "yaw": 3.004,
+        "pitch": 0.214,
+        "distance": 4.36
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "roof_closure",
+        "room_finish"
+      ],
+      "process": false,
+      "diagnosis": "侧窗已有标准旋转，穹顶缺面和室内空白需分别核壳体与装修。",
+      "verify": "仰视查屋脊和塔体交面，逐层核柱脚、墙地与窗框。替换一组内饰后重走通路。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 3,
+      "annotationId": "ann_mxq7tyd4_nrw4h",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_brocade_silk_couture_atelier",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_brocade_silk_couture_atelier.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_brocade_silk_couture_atelier.js:12",
+        "src/content/packs/buildings_civic/la02_brocade_silk_couture_atelier.js:290",
+        "src/content/packs/buildings_civic/la02_brocade_silk_couture_atelier.js:605",
+        "src/content/packs/buildings_civic/la02_brocade_silk_couture_atelier.js:612"
+      ],
+      "camera": {
+        "yaw": -5.145,
+        "pitch": 0.147,
+        "distance": 11.74
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "side_normal",
+        "glass_seat"
+      ],
+      "process": false,
+      "diagnosis": "侧窗把局部 rotY 导出成 rotationY，旧读取器回落零角。",
+      "verify": "重导标准弧度，左右各取一扇查玻璃法向与四角嵌入。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 4,
+      "annotationId": "ann_mxq7v8tc_85hjq",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_greyharbor_drydock_shipyard.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js:31",
+        "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js:885",
+        "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js:918",
+        "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js:937",
+        "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js:964"
+      ],
+      "camera": {
+        "yaw": 0.757,
+        "pitch": 0.095,
+        "distance": 19.2
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "side_normal",
+        "glass_seat"
+      ],
+      "process": false,
+      "diagnosis": "船坞窗给出墙法向 axis，旧实例矩阵忽略。",
+      "verify": "沿两翼纵深复拍，核横竖窗棂与玻璃共面，另核吊机。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 5,
+      "annotationId": "ann_mxq7vtgg_b4tws",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_astral_orrery_alchemical_spire",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_astral_orrery_alchemical_spire.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_astral_orrery_alchemical_spire.js:13",
+        "src/content/packs/buildings_civic/la02_astral_orrery_alchemical_spire.js:272",
+        "src/content/packs/buildings_civic/la02_astral_orrery_alchemical_spire.js:517"
+      ],
+      "camera": {
+        "yaw": 1.289,
+        "pitch": 1.309,
+        "distance": 24.32
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "side_normal",
+        "tower_route"
+      ],
+      "process": false,
+      "diagnosis": "高塔 rawPanes 将偏航写进 rotationY，二楼还有原批通行问题。",
+      "verify": "以二层剖切重查内外窗面和塔楼往返，沿用首批塔内目标。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 6,
+      "annotationId": "ann_mxq7x2w9_ua48y",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_dawn_crown_twin_belfry_sanctuary.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:5",
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:344",
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:472",
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:559",
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:574",
+        "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js:575"
+      ],
+      "camera": {
+        "yaw": 3.424,
+        "pitch": 0.354,
+        "distance": 30.77
+      },
+      "route": "inspect",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "ridge_contact",
+        "beam_axis"
+      ],
+      "process": false,
+      "diagnosis": "中央脊饰沿 Z，双塔另有旗杆横梁。单句无法识别具体横杠。",
+      "verify": "按暮光原机位标出构件，两端与坡面测接触，分别核对横梁方向与脊饰悬距。",
+      "preReview": "local_hydrogen",
+      "assetAction": "locate_first"
+    },
+    {
+      "number": 7,
+      "annotationId": "ann_mxq7xly6_o2df6",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_copperanvil_blast_mint_armory",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_copperanvil_blast_mint_armory.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_copperanvil_blast_mint_armory.js:30",
+        "src/content/packs/buildings_civic/la02_copperanvil_blast_mint_armory.js:730",
+        "src/content/packs/buildings_civic/la02_copperanvil_blast_mint_armory.js:764",
+        "src/content/packs/buildings_civic/la02_copperanvil_blast_mint_armory.js:783"
+      ],
+      "camera": {
+        "yaw": 0.05,
+        "pitch": 0.025,
+        "distance": 23.66
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "side_normal",
+        "glass_seat"
+      ],
+      "process": false,
+      "diagnosis": "侧墙开洞使用 axis，面片仍带该字段。",
+      "verify": "从炉侧及背面量玻璃法向、洞边漏缝和贴合。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 8,
+      "annotationId": "ann_mxq7yieb_t9v35",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_emeraldbough_conservatory_herbarium.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:14",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:311",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:495",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:496",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:497",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:562",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:748",
+        "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js:759"
+      ],
+      "camera": {
+        "yaw": 3.137,
+        "pitch": 0.011,
+        "distance": 18.82
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "rear_clear",
+        "glass_overlap",
+        "roof_coverage"
+      ],
+      "process": false,
+      "diagnosis": "先切后门再布后窗，屋面另有铁肋。侧窗标准角不能保证后门畅通。",
+      "verify": "后门和窗联检，园丁能进出，仰视标出实盖和采光区边界。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair",
+      "doorSamples": [
+        {
+          "id": "rear",
+          "sourceSha256": "d49dbb784ad0b9b297b0f6abbcf4a74e13d58f602c2e0170cc164b2752ccfd3b",
+          "cellX": 58,
+          "cellZ": 32,
+          "widthCells": 21,
+          "cellY": 14,
+          "depthM": 0.375
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "annotationId": "ann_mxq7zrwq_68su7",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_master_luthier_music_conservatory",
+      "severity": "P1",
+      "sourceLabel": "la02 -> `./la02_master_luthier_music_conservatory.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la02_master_luthier_music_conservatory.js:13",
+        "src/content/packs/buildings_civic/la02_master_luthier_music_conservatory.js:225",
+        "src/content/packs/buildings_civic/la02_master_luthier_music_conservatory.js:538",
+        "src/content/packs/buildings_civic/la02_master_luthier_music_conservatory.js:545"
+      ],
+      "camera": {
+        "yaw": -7.16,
+        "pitch": 0.046,
+        "distance": 23.66
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "per_storey_facade"
+      ],
+      "process": false,
+      "diagnosis": "两侧成排开窗需要按用途重排。",
+      "verify": "一层按声学与作坊留实墙，二层按采光选开间，逐面提交理由及立面图。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 10,
+      "annotationId": "ann_mxq81i2k_38457",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_royal_coaching_exchange_stables",
+      "severity": "P0",
+      "sourceLabel": "la04 -> `./la04_royal_coaching_exchange_stables.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js:4",
+        "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js:272",
+        "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js:593",
+        "src/content/packs/buildings_civic/la04_royal_coaching_exchange_stables.js:602"
+      ],
+      "camera": {
+        "yaw": -3.394,
+        "pitch": 0.033,
+        "distance": 22.18
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "opening_material",
+        "door_travel"
+      ],
+      "process": false,
+      "diagnosis": "侧窗已用标准旋转。马厩的通风、避雨、搬运需求与全玻璃模板不合。",
+      "verify": "试装木百叶和宽门，测开合净空，保留值房采光，替换后复验。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 11,
+      "annotationId": "ann_mxq83i2y_1z1vo",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_carillon_astronomic_clocktower",
+      "severity": "P0",
+      "sourceLabel": "la04 -> `./la04_carillon_astronomic_clocktower.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:14",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:360",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:531",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:584",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:647",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:658",
+        "src/content/packs/buildings_civic/la04_carillon_astronomic_clocktower.js:672"
+      ],
+      "camera": {
+        "yaw": -1.63,
+        "pitch": -0.038,
+        "distance": 24.06
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L",
+        "WP-13M"
+      ],
+      "requiredChecks": [
+        "hour_period",
+        "minute_period",
+        "bell_control"
+      ],
+      "process": true,
+      "diagnosis": "正面已有 hour 和 minute 两个 clock 节点，五口钟仍为静态形体，缺可操作响铃回路。",
+      "verify": "跨整点对时，逐节点核手动鸣钟、停止、碰撞与回执，同场拍正面及钟楼。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime",
+      "requiredSequences": [
+        "clock",
+        "ring"
+      ]
+    },
+    {
+      "number": 12,
+      "annotationId": "ann_mxq84bjl_lty2y",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "severity": "P1",
+      "sourceLabel": "la04 -> `./la04_griffin_basin_fountain_plaza_pavilion.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_griffin_basin_fountain_plaza_pavilion.js:13",
+        "src/content/packs/buildings_civic/la04_griffin_basin_fountain_plaza_pavilion.js:170",
+        "src/content/packs/buildings_civic/la04_griffin_basin_fountain_plaza_pavilion.js:394",
+        "src/content/packs/buildings_civic/la04_griffin_basin_fountain_plaza_pavilion.js:401"
+      ],
+      "camera": {
+        "yaw": -1.448,
+        "pitch": 0.292,
+        "distance": 14.46
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "facet_normal",
+        "roof_material"
+      ],
+      "process": false,
+      "diagnosis": "八角窗含斜向偏航，亭子可使用敞开或遮阳方案。",
+      "verify": "逐面查斜角与檐口，保留合理开敞面，饮水点另验。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 13,
+      "annotationId": "ann_mxq85mrv_iim63",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_vaulted_colonnade_arcade_market",
+      "severity": "P1",
+      "sourceLabel": "la04 -> `./la04_vaulted_colonnade_arcade_market.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:12",
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:182",
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:236",
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:277",
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:450",
+        "src/content/packs/buildings_civic/la04_vaulted_colonnade_arcade_market.js:457"
+      ],
+      "camera": {
+        "yaw": 1.751,
+        "pitch": 0.2,
+        "distance": 26.51
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "upper_route",
+        "slab_support",
+        "sign_swap"
+      ],
+      "process": false,
+      "diagnosis": "作者声明两层和夹层，所见第三层需判为真实楼层或非通行顶冠。",
+      "verify": "能进入的层全部双向走通，补两侧支撑。原话“棋子”先按可换小件核实用途，招牌独立拆装。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 14,
+      "annotationId": "ann_mxq866d2_qyxiw",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_bridgehead_customs_guardhouse",
+      "severity": "P1",
+      "sourceLabel": "la04 -> `./la04_bridgehead_customs_guardhouse.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_bridgehead_customs_guardhouse.js:5",
+        "src/content/packs/buildings_civic/la04_bridgehead_customs_guardhouse.js:250",
+        "src/content/packs/buildings_civic/la04_bridgehead_customs_guardhouse.js:500",
+        "src/content/packs/buildings_civic/la04_bridgehead_customs_guardhouse.js:501"
+      ],
+      "camera": {
+        "yaw": 0.267,
+        "pitch": -0.038,
+        "distance": 23.5
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L",
+        "WP-13M"
+      ],
+      "requiredChecks": [
+        "gate_control",
+        "sweep_clear"
+      ],
+      "process": true,
+      "diagnosis": "入口栅栏为外观结构，静态网格不能响应控制。",
+      "verify": "门闸独立轴或导轨、控制点与碰撞同步，测两侧开关、占用拒绝及读档。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime",
+      "requiredSequences": [
+        "open",
+        "close"
+      ]
+    },
+    {
+      "number": 15,
+      "annotationId": "ann_mxq87jcs_c1ich",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "severity": "P0",
+      "sourceLabel": "la04 -> `./la04_masonry_sewer_sluice_gate_vault.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:4",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:207",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:291",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:383",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:430",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:572",
+        "src/content/packs/buildings_civic/la04_masonry_sewer_sluice_gate_vault.js:581"
+      ],
+      "camera": {
+        "yaw": 0.463,
+        "pitch": 0.074,
+        "distance": 21.14
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L",
+        "WP-13M"
+      ],
+      "requiredChecks": [
+        "stair_route",
+        "balcony_turn",
+        "gate_control"
+      ],
+      "process": false,
+      "diagnosis": "声明二层外入口、内梯和栅条，几何楼梯不保证着陆与回转空间。",
+      "verify": "铁栅通风，外阶到平台到室内双向实走；测水闸和绞盘联动。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 16,
+      "annotationId": "ann_mxq88mz3_1vhwr",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_wrought_iron_merchant_sign_archway",
+      "severity": "P1",
+      "sourceLabel": "la04 -> `./la04_wrought_iron_merchant_sign_archway.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_wrought_iron_merchant_sign_archway.js:29",
+        "src/content/packs/buildings_civic/la04_wrought_iron_merchant_sign_archway.js:575",
+        "src/content/packs/buildings_civic/la04_wrought_iron_merchant_sign_archway.js:610",
+        "src/content/packs/buildings_civic/la04_wrought_iron_merchant_sign_archway.js:630"
+      ],
+      "camera": {
+        "yaw": -0.881,
+        "pitch": 0.032,
+        "distance": 21.14
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "vitrine_normal",
+        "arch_clear"
+      ],
+      "process": false,
+      "diagnosis": "两侧亭和内街橱窗用 axis。",
+      "verify": "外侧、内街和拱顶逐一复验法向和净空。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 17,
+      "annotationId": "ann_mxq88svt_sibk1",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "severity": "P1",
+      "sourceLabel": "la04 -> `./la04_copper_eave_municipal_bulletin_kiosk.js` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/la04_copper_eave_municipal_bulletin_kiosk.js:13",
+        "src/content/packs/buildings_civic/la04_copper_eave_municipal_bulletin_kiosk.js:203",
+        "src/content/packs/buildings_civic/la04_copper_eave_municipal_bulletin_kiosk.js:386",
+        "src/content/packs/buildings_civic/la04_copper_eave_municipal_bulletin_kiosk.js:393"
+      ],
+      "camera": {
+        "yaw": 0.68,
+        "pitch": 0.34,
+        "distance": 17.86
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "pane_fit",
+        "bulletin_read"
+      ],
+      "process": false,
+      "diagnosis": "原话只指出窗户，朝向和框深都要实测。",
+      "verify": "暮光回看四面，查透面、窗深、布告可读与长凳可坐。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 18,
+      "annotationId": "ann_mxq89zti_m19rw",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_canal_hearth_two_story_tavern",
+      "severity": "GOOD",
+      "sourceLabel": "la09 -> `` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/premises/la09_canal_tavern.js:23",
+        "src/content/packs/premises/la09_canal_tavern.js:434",
+        "src/content/packs/premises/la09_canal_tavern.js:664",
+        "src/content/packs/premises/la09_canal_tavern.js:1072",
+        "src/content/packs/premises/la09_canal_tavern.js:1090"
+      ],
+      "camera": {
+        "yaw": 0.862,
+        "pitch": 0.081,
+        "distance": 25.8
+      },
+      "route": "reference",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "reference_facade"
+      ],
+      "process": false,
+      "diagnosis": "运河酒馆获正评，保留为同用途对照。",
+      "verify": "固定原机位和剖面留样，换驱动后复拍，独立验证通达。",
+      "preReview": "local_hydrogen",
+      "assetAction": "retain_reference"
+    },
+    {
+      "number": 19,
+      "annotationId": "ann_mxq8ahew_hltko",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "severity": "P1",
+      "sourceLabel": "la09 -> `` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/premises/la09_copperanvil_smithy.js:27",
+        "src/content/packs/premises/la09_copperanvil_smithy.js:386",
+        "src/content/packs/premises/la09_copperanvil_smithy.js:852",
+        "src/content/packs/premises/la09_copperanvil_smithy.js:874",
+        "src/content/packs/premises/la09_copperanvil_smithy.js:892"
+      ],
+      "camera": {
+        "yaw": 1.653,
+        "pitch": -0.073,
+        "distance": 22.92
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "flag_pin",
+        "wind_sweep"
+      ],
+      "process": false,
+      "diagnosis": "侧旗已提供带倾角旋转，偏移需核局部原点、幅宽和钉边。",
+      "verify": "静风下量杆与固定边两端，强风下查穿墙及翻面。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 20,
+      "annotationId": "ann_mxq8avrn_wc4bc",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "severity": "GOOD",
+      "sourceLabel": "la09 -> `` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/premises/la09_mistfen_apothecary.js:24",
+        "src/content/packs/premises/la09_mistfen_apothecary.js:374",
+        "src/content/packs/premises/la09_mistfen_apothecary.js:611",
+        "src/content/packs/premises/la09_mistfen_apothecary.js:937",
+        "src/content/packs/premises/la09_mistfen_apothecary.js:968"
+      ],
+      "camera": {
+        "yaw": 6.518,
+        "pitch": -0.066,
+        "distance": 16.72
+      },
+      "route": "reference",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "reference_skylight"
+      ],
+      "process": false,
+      "diagnosis": "药房获正评，保留采光构图。",
+      "verify": "天窗、侧窗和内景同机位留样，复核真实通行。",
+      "preReview": "local_hydrogen",
+      "assetAction": "retain_reference"
+    },
+    {
+      "number": 21,
+      "annotationId": "ann_mxq8blfh_mdcoa",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_greyharbor_teak_fish_warehouse",
+      "severity": "GOOD",
+      "sourceLabel": "la09 -> `` | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/premises/la09_greyharbor_warehouse.js:23",
+        "src/content/packs/premises/la09_greyharbor_warehouse.js:457",
+        "src/content/packs/premises/la09_greyharbor_warehouse.js:717",
+        "src/content/packs/premises/la09_greyharbor_warehouse.js:1040",
+        "src/content/packs/premises/la09_greyharbor_warehouse.js:1058"
+      ],
+      "camera": {
+        "yaw": -1.567,
+        "pitch": 0.039,
+        "distance": 23.92
+      },
+      "route": "reference",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "reference_material"
+      ],
+      "process": false,
+      "diagnosis": "仓库获正评，按源文件和最终构建对照 LA09，分离构件细节与方向兼容。",
+      "verify": "保留仓门、侧面、屋脊近景和室内路线作样本，不按字节数评分。",
+      "preReview": "local_hydrogen",
+      "assetAction": "retain_reference"
+    },
+    {
+      "number": 22,
+      "annotationId": "ann_mxq8clf9_e1mno",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_astral_vellum_scriptorium_shop",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=32006",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js:5",
+        "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js:240",
+        "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js:466",
+        "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js:607",
+        "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js:608"
+      ],
+      "camera": {
+        "yaw": -2.974,
+        "pitch": 0.06,
+        "distance": 22.08
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "front_open",
+        "rear_open",
+        "ridge_contact"
+      ],
+      "process": false,
+      "diagnosis": "书斋声明门位和后门装饰，需核实门扇、通孔及屋脊位置。",
+      "verify": "正背面均交开门和通过证据，仰视核梁上构件及侧窗。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 23,
+      "annotationId": "ann_mxq8cy3t_7kpgp",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_vineyard_cellar_suburban_manor",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=29374",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js:18",
+        "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js:264",
+        "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js:661",
+        "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js:672"
+      ],
+      "camera": {
+        "yaw": 0.883,
+        "pitch": 0.144,
+        "distance": 23.7
+      },
+      "route": "inspect",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "support_contact"
+      ],
+      "process": false,
+      "diagnosis": "庄园批注未指定悬空部位，不能仅凭包围盒认定地基问题。",
+      "verify": "按视角分离坡脚、门廊、布件和屋脊，标出缺支撑件及间距。",
+      "preReview": "local_hydrogen",
+      "assetAction": "locate_first"
+    },
+    {
+      "number": 24,
+      "annotationId": "ann_mxq8duts_483di",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c5_prem_antiquarian_vellum_bookshop",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_antiquarian_vellum_bookshop.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=False bytes=33525",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:31",
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:479",
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:480",
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:776",
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:812",
+        "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js:832"
+      ],
+      "camera": {
+        "yaw": 3.179,
+        "pitch": -0.143,
+        "distance": 19.8
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "rear_clear",
+        "glass_overlap"
+      ],
+      "process": false,
+      "diagnosis": "后门用深色木盒和拱圈填饰，未切通，房间门区仅记前门。",
+      "verify": "切穿并加室内后门区，重排相邻后窗；站在门内外分别查净空。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair",
+      "doorSamples": [
+        {
+          "id": "rear",
+          "sourceSha256": "5952042b62ca28c540e0b1bf5a576c1abe8f49925a04b2341cd9c0c7a58e6f08",
+          "cellX": 64,
+          "cellZ": 34,
+          "widthCells": 13,
+          "cellY": 14,
+          "depthM": 0.375
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "annotationId": "ann_mxq8e9up_9focj",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=28580",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js:4",
+        "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js:278",
+        "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js:766",
+        "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js:775"
+      ],
+      "camera": {
+        "yaw": 1.093,
+        "pitch": 0.032,
+        "distance": 22.27
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "flag_normal",
+        "pin_contact"
+      ],
+      "process": false,
+      "diagnosis": "侧布有位置缺带符号的转角，无法由中心推回钉边。",
+      "verify": "两侧分别声明转角、钉边，静风和大风测贴杆与离墙。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 26,
+      "annotationId": "ann_mxq8elmx_qh926",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c5_prem_indigo_loom_silk_dyeworks",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=29690",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js:5",
+        "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js:286",
+        "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js:598",
+        "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js:599",
+        "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js:643"
+      ],
+      "camera": {
+        "yaw": -0.818,
+        "pitch": -0.01,
+        "distance": 21.72
+      },
+      "route": "hybrid",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "silk_pin",
+        "cloth_sweep"
+      ],
+      "process": false,
+      "diagnosis": "侧挂染布使用 rotationY，标签另指出悬空或穿模。",
+      "verify": "逐幅挂点与横杆对齐，风动全过程复测净距和朝向。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime"
+    },
+    {
+      "number": 27,
+      "annotationId": "ann_mxq8esnw_ib7xe",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c5_prem_brass_pendulum_clockmaker_shop",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=29689",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:16",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:266",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:578",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:589",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:600",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:698",
+        "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js:709"
+      ],
+      "camera": {
+        "yaw": 0.659,
+        "pitch": 0.165,
+        "distance": 22.18
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L",
+        "WP-13M"
+      ],
+      "requiredChecks": [
+        "dial_drive",
+        "bell_control",
+        "sign_contact"
+      ],
+      "process": true,
+      "diagnosis": "钟表铺把指针固定为十点十分，钟与齿轮招牌需分清功能和装饰。",
+      "verify": "先对标注视角测支点和朝向，再交指针走时与钟铃触发证据。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair",
+      "requiredSequences": [
+        "clock",
+        "ring"
+      ]
+    },
+    {
+      "number": 28,
+      "annotationId": "ann_mxq8fkk1_g95fl",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c5_prem_sunlit_bay_florist_conservatory",
+      "severity": "P1",
+      "sourceLabel": "la15 -> `src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js` | Backlog 桶：`-` | gp=True cp=True kp=False rot=True bytes=29801",
+      "sourceRefs": [
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:4",
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:288",
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:482",
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:504",
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:779",
+        "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js:788"
+      ],
+      "camera": {
+        "yaw": 6.756,
+        "pitch": 0.109,
+        "distance": 22.29
+      },
+      "route": "asset",
+      "seats": [
+        "WP-13K",
+        "WP-13L"
+      ],
+      "requiredChecks": [
+        "annex_access",
+        "glazing_closure"
+      ],
+      "process": false,
+      "diagnosis": "侧翼只清出种植床与肋架，未提供可证明通达的温室房间和门。",
+      "verify": "补门与可站路径，屋斜面按坡封合，温室采摘点和主街往返。",
+      "preReview": "local_hydrogen",
+      "assetAction": "repair"
+    },
+    {
+      "number": 29,
+      "annotationId": "ann_mxq8h78g_h0epp",
+      "packId": "pack_c1_weather_curtains_volumetric",
+      "targetId": "c1_weather_thunder_tempest_deluge",
+      "severity": "P0",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/weather_curtains/mastercraftPart1.js:36",
+        "src/content/packs/weather_curtains/mastercraftPart1.js:2065",
+        "src/content/packs/weather_curtains/weatherCurtainProfiles.js:290"
+      ],
+      "camera": {
+        "yaw": 0.68,
+        "pitch": 0.34,
+        "distance": 12.13
+      },
+      "route": "engine",
+      "seats": [
+        "weather"
+      ],
+      "requiredChecks": [
+        "policy_route",
+        "weather_lifecycle"
+      ],
+      "process": true,
+      "diagnosis": "天气帘已从世界物理资产路由排除，旧展馆仍展示过静态模型。",
+      "verify": "切换引擎预览并重复进出，核降水随时间变化、资源释放、无实体碰撞，勿发体素重雕。",
+      "preReview": "local_hydrogen",
+      "assetAction": "engine_only",
+      "requiredSequences": [
+        "weather"
+      ]
+    },
+    {
+      "number": 30,
+      "annotationId": "ann_mxq8hv82_19s1k",
+      "packId": "pack_c2_races_classes_builds",
+      "targetId": "c2_rc_race_morningstar_human",
+      "severity": "P1",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/races_classes/mastercraftPart1.js:906",
+        "src/content/packs/races_classes/mastercraftPart1.js:1254",
+        "src/content/packs/races_classes/raceSpecs.js:9"
+      ],
+      "camera": {
+        "yaw": 0.071,
+        "pitch": 0.2,
+        "distance": 4.32
+      },
+      "route": "legacy",
+      "seats": [
+        "motion"
+      ],
+      "requiredChecks": [
+        "sole_height"
+      ],
+      "process": true,
+      "diagnosis": "旧种族模板与可玩 Avatar 是两条入口，待机脚底需用真实网格量。",
+      "verify": "两档量鞋底全过程最低点，验证展台与世界人物，不用相机补偏。",
+      "preReview": "local_hydrogen",
+      "assetAction": "upgrade",
+      "requiredSequences": [
+        "idle",
+        "walk"
+      ]
+    },
+    {
+      "number": 31,
+      "annotationId": "ann_mxq8lddq_pqclf",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "targetId": "c2_mon_colonial_living_plate_armor",
+      "severity": "P1",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`B6_CREATURES_WEARABLES`",
+      "sourceRefs": [
+        "src/content/packs/monsters/articulatedMonsterMesher.js:89",
+        "src/content/packs/monsters/mastercraftPart1.js:225",
+        "src/content/packs/monsters/mastercraftPart1.js:2815",
+        "src/content/packs/monsters/monsterSculpts.js:16",
+        "src/content/packs/monsters/monsterSculpts.js:383",
+        "src/content/packs/monsters/monsterSculpts.js:497"
+      ],
+      "camera": {
+        "yaw": 3.977,
+        "pitch": 0.473,
+        "distance": 4.84
+      },
+      "route": "legacy",
+      "seats": [
+        "motion"
+      ],
+      "requiredChecks": [
+        "attack_effector",
+        "limb_phase"
+      ],
+      "process": true,
+      "diagnosis": "旧板甲右臂与剑同件，旧通用攻击强调头部，奔跑与装备脱节。",
+      "verify": "对照主手轨迹和头位移，核盾臂、跑步承重、异步相位，后续拆出装备。",
+      "preReview": "local_hydrogen",
+      "assetAction": "upgrade",
+      "requiredSequences": [
+        "run",
+        "attack"
+      ]
+    },
+    {
+      "number": 32,
+      "annotationId": "ann_mxq8mp0c_eqttv",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "targetId": "c2_mon_treasure_chest_hermit_mimic",
+      "severity": "P1",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`B6_CREATURES_WEARABLES`",
+      "sourceRefs": [
+        "src/content/packs/monsters/articulatedMonsterMesher.js:326",
+        "src/content/packs/monsters/mastercraftPart1.js:752",
+        "src/content/packs/monsters/mastercraftPart1.js:2842",
+        "src/content/packs/monsters/monsterSculpts.js:42",
+        "src/content/packs/monsters/monsterSculpts.js:358"
+      ],
+      "camera": {
+        "yaw": 2.724,
+        "pitch": 0.788,
+        "distance": 4.59
+      },
+      "route": "legacy",
+      "seats": [
+        "motion"
+      ],
+      "requiredChecks": [
+        "tongue_clear",
+        "lid_clear"
+      ],
+      "process": true,
+      "diagnosis": "舌体挂在下颌附近，需按真实箱体开口分段检查。",
+      "verify": "双档逐帧核舌尖、舌中和箱壁，张盖后伸出，回收后闭盖。",
+      "preReview": "local_hydrogen",
+      "assetAction": "upgrade",
+      "requiredSequences": [
+        "attack"
+      ]
+    },
+    {
+      "number": 33,
+      "annotationId": "ann_mxq8oich_8iqyu",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "targetId": "c2_mon_sporelight_walking_myconid_guard",
+      "severity": "P0",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`B6_CREATURES_WEARABLES`",
+      "sourceRefs": [
+        "src/content/packs/monsters/articulatedMonsterMesher.js:432",
+        "src/content/packs/monsters/mastercraftPart1.js:1036",
+        "src/content/packs/monsters/mastercraftPart1.js:2860",
+        "src/content/packs/monsters/monsterSculpts.js:574",
+        "src/content/packs/monsters/monsterSculpts.js:823"
+      ],
+      "camera": {
+        "yaw": -0.013,
+        "pitch": 0.348,
+        "distance": 3.87
+      },
+      "route": "legacy",
+      "seats": [
+        "motion"
+      ],
+      "requiredChecks": [
+        "attack_effector",
+        "stance_support"
+      ],
+      "process": true,
+      "diagnosis": "菇卫实模是晶矛手臂，足垫与腿合体。动作应由已装备类型和动作意图选取。",
+      "verify": "复拍持矛动作和跑动承重，拆足垫，另用相应骨架验证不同攻击变体。",
+      "preReview": "local_hydrogen",
+      "assetAction": "upgrade",
+      "requiredSequences": [
+        "attack"
+      ]
+    },
+    {
+      "number": 34,
+      "annotationId": "ann_mxq8xujm_j6bsd",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "targetId": "c2_dish_ironplate_spicy_salamander_loin",
+      "severity": "GOOD",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/culinary_tableware/culinaryRecipes.js:338",
+        "src/content/packs/culinary_tableware/culinaryRecipes.js:621",
+        "src/content/packs/culinary_tableware/index.js:725",
+        "src/content/packs/culinary_tableware/mastercraftPart1.js:813",
+        "src/content/packs/culinary_tableware/mastercraftPart1.js:1097"
+      ],
+      "camera": {
+        "yaw": 0.68,
+        "pitch": 0.34,
+        "distance": 0.75
+      },
+      "route": "engine",
+      "seats": [
+        "thermal"
+      ],
+      "requiredChecks": [
+        "hot_threshold",
+        "cold_threshold",
+        "expiry"
+      ],
+      "process": true,
+      "diagnosis": "菜品外观留样。温度表现取决于对象状态、世界时间与环境，进食效果归角色。",
+      "verify": "冷热跨阈值和过期对照，试暂停、读档、撤盘，确保状态与视觉同步且不重复施加。",
+      "preReview": "local_hydrogen",
+      "assetAction": "engine_only",
+      "requiredSequences": [
+        "hot",
+        "cold",
+        "expired"
+      ]
+    },
+    {
+      "number": 35,
+      "annotationId": "ann_mxq910zs_le0qi",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "targetId": "c3_ca_garment_miner_lantern_brass_helm",
+      "severity": "P0",
+      "sourceLabel": "NO_LA_WAVE_FOUND (legacy/other) | Backlog 桶：`-`",
+      "sourceRefs": [
+        "src/content/packs/cultures/commonwealth_copperanvil/copperanvilCatalog.js:1027",
+        "src/content/packs/cultures/commonwealth_copperanvil/mastercraftPart1.js:2106"
+      ],
+      "camera": {
+        "yaw": 0.68,
+        "pitch": 0.34,
+        "distance": 1.09
+      },
+      "route": "hybrid",
+      "seats": [
+        "wearable"
+      ],
+      "requiredChecks": [
+        "head_mount",
+        "stand_removed",
+        "cloth_binding"
+      ],
+      "process": true,
+      "diagnosis": "旧矿灯盔含支架，缺正式穿戴分区。硬盔走头部挂点，软片另验。",
+      "verify": "人体试戴时去支架、查颈部穿插与转身，另用软披风核固定边与布料响应。",
+      "preReview": "local_hydrogen",
+      "assetAction": "recheck_after_runtime",
+      "requiredSequences": [
+        "idle",
+        "walk"
+      ]
+    }
+  ]
+}

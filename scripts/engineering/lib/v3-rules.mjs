@@ -206,9 +206,12 @@ export function diagnose(row) {
       add('scale_or_aspect_anomaly',1,row.size,{min:1.5,cart:[1.5,1.5,2.5]},'用人像复测舱室与轮距，重校车体尺寸。');
     }
     const hullMismatch=ship && (row.hull?.length>d*1.1 || row.hull?.beam>w*1.1);
-    if(hullMismatch || (cart && (row.rig?.wheels!==4 || row.rig?.errors?.length || row.rig?.footGap>.04)) ||
+    const axle=row.rig ?? row.parked;
+    if(cart && !row.rig && row.parked) add('static_wheel_motion',1,row.parked,{movingWheels:4},
+      '停放时逐轮查接地，行驶前拆出四个轮节点并测滚动与轮轴。');
+    if(hullMismatch || (cart && (axle?.wheels!==4 || axle.errors?.length || !(axle.footGap<=.04))) ||
       (!ship && !flying && Math.abs(row.minY)>.01) || (ship && !(row.waterline>row.minY && row.waterline<row.minY+h))) {
-      add('vehicle_grounding_or_wheel_gap',1,{minY:row.minY,rig:row.rig??null,waterline:row.waterline??null,hull:row.hull,size:row.size},
+      add('vehicle_grounding_or_wheel_gap',1,{minY:row.minY,rig:row.rig??null,parked:row.parked,waterline:row.waterline??null,hull:row.hull,size:row.size},
         {cartWheels:4,maxWheelGap:.04,tolerance:.01,waterlineInsideHull:true,maxHullToBounds:1.1},'核对轮缘、轴心、吃水和船体长宽，复测滚动、甲板站位与靠岸。');
     }
   }

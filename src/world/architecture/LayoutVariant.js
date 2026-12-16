@@ -38,7 +38,7 @@ function stairZones({x,z,hx,hz,polygon}) {
 }
 
 function assemble(root, plan, slots) {
-  const rooms = plan.rooms.map(r => ({...r,stairs:[],windows:[...r.windows]}));
+  const rooms = plan.rooms.map(r => ({...r,stairs:[],doors:[...r.doors],windows:[...r.windows],fixed:[...r.fixed]}));
   const byRoom = new Map(rooms.map(r => [r.roomId,r]));
   const bySlot = new Map(slots.map(s => [s.id,s]));
   const connectors = plan.connectors.map(edge => {
@@ -54,6 +54,8 @@ function assemble(root, plan, slots) {
   });
   for (const slot of slots) {
     if (slot.kind === 'window') byRoom.get(slot.roomId).windows.push(slot.zone);
+    if (slot.kind === 'door') byRoom.get(slot.roomId).doors.push(slot.zone);
+    if (slot.kind === 'column') byRoom.get(slot.roomId).fixed.push(slot.zone);
   }
   const obstacles = rooms.flatMap(({roomId,floorId,floorY,fixed,obstacles}) =>
     [...fixed,...obstacles].map(rect => ({roomId,floorId,floorY,...rect})));

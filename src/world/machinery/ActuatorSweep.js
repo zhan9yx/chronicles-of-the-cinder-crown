@@ -22,6 +22,19 @@ function envelope({min,max,from,to},motion) {
   const {axis,pivot,phase,amplitude} = motion;
   const mid = (from+to)/2;
   const angle = phase + amplitude*mid;
+  if (motion.slide) {
+    const delta = axis.toArray().map(v=>v*angle);
+    const halfTravel = Math.abs(amplitude*(to-from))/2;
+    const pad = axis.toArray().map(v=>Math.abs(v)*halfTravel);
+    const at = min.map((v,i)=>(v+max[i])/2+delta[i]);
+    const low = min.map((v,i)=>v+delta[i]-pad[i]);
+    const high = max.map((v,i)=>v+delta[i]+pad[i]);
+    if (!point(low) || !point(high) || !point(at)) return null;
+    // Axis-aligned travel fills the swept box exactly. For diagonal slides
+    // subdivide in time until any overhang is below contact tolerance.
+    return {at,mid,angle,split:-1,uncertaintyM:pad.filter(Boolean).length<2 ? 0 : halfTravel,
+      min:low,max:high,inner:Math.min(...min.map((v,i)=>(max[i]-v)/2))};
+  }
   const rotation = new Matrix4().makeRotationAxis(axis,angle);
   const half = max.map((v,i)=>(v-min[i])/2);
   const center = new Vector3(...min.map((v,i)=>v+half[i])).sub(pivot);
@@ -100,7 +113,9 @@ export function checkActuatorSweep(part,options) {
   const from = progress(options?.from), to = progress(options?.to);
   if (!part?.node || !axis || !pivot || from == null || to == null)
     return reject('unverified','missing_motion');
-  if (part.mode !== 'actuator' || !name(part.node) || !point(axis) || !point(pivot) ||
+  if ((part.travel!==undefined && !['rotate','slide'].includes(part.travel)) ||
+      (part.cycleSeconds!==undefined && (!finite(part.cycleSeconds) || part.cycleSeconds<=0)) ||
+      part.mode !== 'actuator' || !name(part.node) || !point(axis) || !point(pivot) ||
       ![phase,amplitude,speed].every(finite) || speed === 0 || amplitude === 0 ||
       ![from,to].every(v=>finite(v) && v>=0 && v<=1 && finite(phase+v*amplitude)))
     return reject('failed','invalid_motion');
@@ -115,7 +130,7 @@ export function checkActuatorSweep(part,options) {
   const invalid = boxes.indexOf(null);
   if (invalid >= 0) return reject('failed','invalid_bounds',{measured:{index:invalid}});
   const {x,y,z} = direction.normalize();
-  const motion = {axis:direction,pivot:new Vector3(...pivot),phase,amplitude,
+  const motion = {slide:part.travel==='slide',axis:direction,pivot:new Vector3(...pivot),phase,amplitude,
     transverse:[Math.hypot(y,z),Math.hypot(x,z),Math.hypot(x,y)]};
 
   function query(sample) {

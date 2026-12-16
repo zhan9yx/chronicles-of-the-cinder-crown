@@ -1,5 +1,11 @@
 # 18 固定构件复用与素材接入
 
+## 先查绑定再验收
+
+按 [20](20_LOCAL_ASSET_REVIEW.md) 以主控锁定的 ID 列表执行。取最新实建清单的 catalogByPack 做交集，按 routed 分出系统项，按 assets[].modules 与 descriptor 查落点。skipped 表示尚未实建。每件保留可追溯的源文件和最终句柄两个层次。曝光在文件里的关键词仅用于定位。
+
+导入 pack 时仅登记数据，尺寸和预算由离线实测回填。build、buildVisual、meshWithBakedAO 不在模块顶层、静态字段、顶层 map 或立即执行表达式中触发。收件看 eager 的调用栈，先确认实际调用文件再移走顶层工作。展馆维持预编索引、按需读包、列表虚拟化与隐藏暂停。
+
 适用 Session 2、族群专场、场景装配、编剧与验收席。结合 [15 建筑](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md)、[16 挂点](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)、[17 族群](17_CREATURE_FAMILIES_AND_VARIANTS.md)。同一内容只登记一份身份。画廊里看得见、运行时能装载、正式场景选用了、主机允许操作，分别留证。
 
 ## 先查再建

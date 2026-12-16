@@ -85,7 +85,34 @@ function bearingPose(input,base,posed,loaded,lean) {
   return {pose:best.pose,planted:true};
 }
 
-export function solveForage({fit,joints,pose,actorWorld,target,normal,supports}) {
+export function solveForage({browseTime,...input}) {
+  if (!Number.isFinite(browseTime) || !input.target || !input.normal) return reach(input);
+  // A high-necked grazer first transfers weight onto its forelegs. Reach
+  // from that posture, then interpolate the approach and chewing recovery.
+  const {pose,fit,joints,actorWorld}=input;
+  const prepared={mainDelta:[0,0,0],rotation:{...pose.rotation,
+    pelvis:[.16,0,0],torso:[.2,0,0],neck_0:[.34,0,0],neck_1:[.34,0,0],head:[.3,0,0]}};
+  const result=reach({...input,pose:prepared});
+  if (result.status==='unverified') return {...result,pose};
+  const u=browseTime%4.8;
+  const stage=u<1?'lower':u<2.9?'browse':u<3.85?'raise':'chew';
+  if (stage==='browse') return {...result,stage};
+  const q=stage==='lower'?u:stage==='raise'?(3.85-u)/.95:0;
+  const weight=q*q*(3-2*q);
+  const mix=(a,b)=>b.map((v,i)=>(a?.[i]??0)*(1-weight)+v*weight);
+  const rotation={...pose.rotation};
+  for (const name of ['pelvis','torso','neck_0','neck_1','head']) {
+    const rest=name==='head'?[.12,.09*Math.sin(browseTime),0]:[0,0,0];
+    rotation[name]=mix(rest,result.pose.rotation[name]);
+  }
+  const next={rotation,mainDelta:mix([0,0,0],result.pose.mainDelta)};
+  const anchor=fit.anchors.find(a=>a.id==='muzzle');
+  const frame=poseFrame({joints,pose:next,actorWorld}),n=frame.nodes[anchor.bone];
+  const residualM=point3(anchor.at).applyQuaternion(n.q).add(n.at).distanceTo(point3(input.target));
+  return {stage,pose:next,residualM,reachable:false};
+}
+
+function reach({fit,joints,pose,actorWorld,target,normal,supports}) {
   const frame=poseFrame({pose,joints,actorWorld});
   const missing=()=>({pose:frame.result(),reachable:false,residualM:null,status:'unverified'});
   const anchor=fit.anchors?.find(a=>a.id==='muzzle');

@@ -63,3 +63,19 @@ export function builtInteriorMeta(handle,layout,report) {
     layoutOverrides:Object.fromEntries(layout.slots.map(s=>[s.id,s.variantId])),
     architecture:report};
 }
+
+// Reproduce one stable, placement-scoped sample for the gallery and the
+// non-exhaustive inventory. Formal approval still checks every substitution.
+export function buildInspectionVisual(entry,context={}) {
+  if (!Object.hasOwn(entry,'roomKit')) return entry.buildVisual(context);
+  const result=buildBuildingVisual(entry,context,{worldSeed:'architecture',regionId:'inspection',
+    placementId:entry.id,review:true});
+  if (!result.handle) throw Error('No inspection layout for '+entry.id);
+  try {
+    if (result.grid) context.inspectGrid?.(result.grid,'root');
+    return result.handle;
+  } catch (error) {
+    result.handle.dispose?.();
+    throw error;
+  }
+}

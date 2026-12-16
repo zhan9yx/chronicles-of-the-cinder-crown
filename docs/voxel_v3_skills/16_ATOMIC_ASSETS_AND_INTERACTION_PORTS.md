@@ -1,5 +1,12 @@
 # 16 可拆素材与交互挂点
 
+## 由外观推导操作义务
+
+首次建模先在草图上编号所有会动、可取、可坐、可开启或有计时含义的构件。逐项交代使用者、触发、可达点、时源、独立节点、占用、终止、读档与拒绝反馈。明显功能缺少现成端口时先登记缺口，保留固定壳和独立件。只有装饰须给出理由和可视差异。主控按 [20](20_LOCAL_ASSET_REVIEW.md) 要求本地复验人独立反列功能，并对每个声明端口提交 use_ 加端口 ID 的实测记录。
+
+- 公共钟的时针、分针分别用 clock 的 periodHours 12、1。手动鸣钟、闸门、吊机用 control 与同名 actuator 节点，交行程、占用和两端验证。垂直门用 travel 为 slide，amplitude 为米，往复摆铃用 cycleSeconds，角幅为弧度。控件只请求主机，展馆试动只动副本。音效和碰撞另验。
+- 上货口、尾板、车轮、制动杆都应有用途。kineticMetadata 只可提供枢轴线索，四个轮缘分别接地不等于能滚动。实际持有与撤下仍由库存、宿主和物品协议决定。每个需要实物的端口必须找到同目录中能通过 fitItem 的真实物件。
+
 [总控排期](../PRODUCTION_WORKFLOW.md) · [声明校验](../../src/world/interaction/AtomicSpec.js) · [纯数据模板](../../src/core/authoring/PortDeclarations.js) · [空架夹具](../../src/world/interaction/AtomicTemplates.js) · [构件与挂点](18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) · [库存事务](../../src/world/interaction/AtomicTransfer.js) · [验收测试](../../tests/atomic-interaction.test.js)
 
 ## 先画一张空架

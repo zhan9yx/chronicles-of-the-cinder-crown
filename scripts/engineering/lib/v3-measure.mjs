@@ -1,3 +1,4 @@
+import { buildInspectionVisual } from '../../../src/world/architecture/BuildingVisual.js';
 import { facadeSurvey } from '../../../src/core/FacadeSurvey.js';
 import { VoxelCraftGrid } from '../../../src/core/VoxelCraftKernel.js';
 import { buildShellGrids } from '../../../src/core/asset_runtime/PackAssetRuntime.js';
@@ -66,6 +67,25 @@ function rigEvidence(h,grids) {
     footGap:feet.length ? round(Math.max(...feet)-Math.min(...base)) : 0};
 }
 
+// A welded wheel can support a parked wagon without having a rolling rig.
+// Verify solid hubs and separate contact columns under the declared axles.
+export function parkedContacts(g,metadata) {
+  const axles=metadata?.filter(p=>p.kind==='spoked_wagon_wheel' && p.axis==='x') ?? [];
+  const cell=g.voxelSizeMeters, seen=new Set(), gaps=[];
+  for (const p of axles) {
+    if (p.pivotMeters?.length!==3 || !p.pivotMeters.every(Number.isFinite)) continue;
+    const [px,py,pz]=p.pivotMeters;
+    const x=Math.round(g.dimX/2+px/cell),z=Math.round(g.dimZ/2+pz/cell);
+    const hub=Math.round(py/cell);
+    if (hub<1 || !g.get(x,hub,z) || seen.has(x+','+z)) continue;
+    seen.add(x+','+z);
+    let y=0;
+    while (y<hub && !g.get(x,y,z)) y++;
+    gaps.push(round(y*cell));
+  }
+  return {wheels:gaps.length,gaps,footGap:Math.max(0,...gaps)};
+}
+
 function slopeEvidence(anchors,[w,,d]) {
   if(!Array.isArray(anchors)) return false;
   return [-1,1].every(a=>[-1,1].every(b=>anchors.some(p=>p && [p.x,p.z,p.y].every(Number.isFinite) &&
@@ -93,7 +113,7 @@ export function measure(entry,packId,fast=false) {
   };
   proto.meshWithBakedAO=function(options){return countMesh(this,options);};
   try {
-    h=entry.buildVisual({...context,lodLevel:0,inspectGrid:(g,name='root',origin=[0,0,0])=>grids.set(name,{g,origin})});
+    h=buildInspectionVisual(entry,{...context,lodLevel:0,inspectGrid:(g,name='root',origin=[0,0,0])=>grids.set(name,{g,origin})});
     const g=grids.get('root')?.g,meta=h.interiorMeta;
     if(!grids.size || (!g && !h.joints)) throw Error('Missing inspection grid');
     const {min,max}=h.bounds,size=['x','y','z'].map(k=>round(max[k]-min[k]));
@@ -130,6 +150,7 @@ export function measure(entry,packId,fast=false) {
       row.garment=entry.garmentMeta;
     }
     if(kind===6) {
+      if (g && !row.rig && Array.isArray(h.kineticMetadata)) row.parked=parkedContacts(g,h.kineticMetadata);
       row.tags=entry.tags;
       row.waterline=entry.vehicleMeta?.waterlineY??h.waterlineY;
       const hull=entry.hullProfile;
@@ -141,7 +162,7 @@ export function measure(entry,packId,fast=false) {
     if(!fast) {
       // Rebuild through the LOD1 entry point to respect bespoke distant shells.
       const distant=new Map();
-      lod=entry.buildVisual({...context,lodLevel:1,
+      lod=buildInspectionVisual(entry,{...context,lodLevel:1,
         inspectMeshGrid:(g,name,origin,step)=>distant.set(name,{g,origin,step})});
       if(kind===3 && lod.joints && distant.size) {
         row.rig.distant=posedJointGapAudit(lod,distant);
@@ -160,7 +181,7 @@ export function measure(entry,packId,fast=false) {
     const complexWork=Boolean(entry.atomicSpec || entry.furnishingMeta?.articulations?.length ||
       entry.kineticParts?.length || entry.waterFeatures?.length || entry.clothParts?.length ||
       entry.glassPanes?.length || h.joints);
-    return {id,name,packId,category,tier,complexWork,replacement,size,minY,boxes:row.boxes,density,lod0,lod1,shell,shape,rig,defects};
+    return {id,name,packId,category,tier,complexWork,replacement,size,minY,boxes:row.boxes,density,lod0,lod1,shell,shape,rig,parked:row.parked,defects};
   } catch(error) {
     const row={id:entry.id,name:entry.name,packId,kind,replacement,error:error.message};
     return {...row,category:categories[kind],defects:diagnose(row)};

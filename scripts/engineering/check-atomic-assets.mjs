@@ -9,7 +9,7 @@ import { familyBacklog } from './lib/family-backlog.mjs';
 import { probeEntry, auditCatalog } from './lib/atomic-audit.mjs';
 
 const flag={type:'boolean'},value={type:'string'};
-const {values:v}=parseArgs({options:{json:flag,entry:value,require:value}});
+const {values:v}=parseArgs({options:{json:flag,entry:value,require:value,strict:flag}});
 if (v.require && (!v.entry || !['host','item','family'].includes(v.require))) throw Error('Use --entry ID --require host|item|family');
 const profiles=catalogFamilies.byCard;
 const models=[];
@@ -42,7 +42,7 @@ for (const p of descriptors) {
   }
 }
 rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-const {catalog,summary}=auditCatalog(rows);
+const {catalog,summary,unmatched}=auditCatalog(rows,{requireFit:false});
 const families=familyBacklog(catalog,worldRegistry,catalogFamilies.profiles);
 const selected=catalog.get(v.entry);
 if (v.entry && !selected) throw Error('Unknown asset '+v.entry);
@@ -55,5 +55,10 @@ const missingLooks=Object.values(coverage).reduce((n,v)=>n+v.missing.length,0);
 summary.families={familyModels,missingLooks,targets:families.length,cards:families.filter(r=>r.card).length,
   species:families.filter(r=>r.species).length,references:families.filter(r=>r.reference).length,
   linkedModels:families.filter(r=>r.model).length};
-if (v.json || selected) console.log(JSON.stringify(selected??{summary,families,rows,coverage}));
-else console.log('PASS metadata only, review signals overlap',summary);
+const gaps=unmatched.filter(p=>!selected || p.id===selected.id);
+if (gaps.length && (v.strict || v.require==='host')) process.exitCode=1;
+if (v.json || selected) console.log(JSON.stringify(selected?{...selected,unmatched:gaps}:{summary,families,rows,coverage,unmatched}));
+else {
+  console.log('Metadata audit, compatibility gaps listed separately',summary);
+  for (const p of gaps) console.log('No compatible asset',p.id+'/'+p.portId,p.accepts.join(','));
+}

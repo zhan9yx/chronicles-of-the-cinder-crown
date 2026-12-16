@@ -49,6 +49,8 @@ export class DiningSessionCoordinator {
     this._worldClock = options.worldClock ?? null;
     this._eventBus = options.eventBus ?? null;
     this._authority = options.diningAuthority ?? null;
+    this._baseClimate = {gameSeconds:this._platingDirector.gameSeconds, ambientCAt:this._platingDirector.ambientCAt};
+    this._configureTableClimate();
     this._portions = restoreServings();
     this._servingBusy = false;
 
@@ -79,6 +81,13 @@ export class DiningSessionCoordinator {
     return this._disposed;
   }
 
+  _configureTableClimate() {
+    this._platingDirector.gameSeconds = this._worldClock?.getTotalGameSeconds?.bind(this._worldClock)
+      ?? this._baseClimate.gameSeconds;
+    this._platingDirector.ambientCAt = this._authority?.ambientCAt?.bind(this._authority)
+      ?? this._baseClimate.ambientCAt;
+  }
+
   bindServices(services = {}) {
     if (!services || typeof services !== 'object') return this;
     if (services.diningAuthority !== undefined) this._authority = services.diningAuthority;
@@ -100,6 +109,7 @@ export class DiningSessionCoordinator {
     if (services.eventBus !== undefined) {
       this._eventBus = services.eventBus || null;
     }
+    this._configureTableClimate();
     return this;
   }
 
@@ -663,6 +673,7 @@ export class DiningSessionCoordinator {
       customerId: actorId,
       isPlayerOrder: true,
       dishId: recipeId,
+      dishThermalStatus: cookedDish?.thermalStatus ?? null,
       drinkId: request.drinkId,
       dishVesselId: request.dishVesselId || cookedDish?.tablewareId,
       drinkVesselId: request.drinkVesselId,
@@ -814,14 +825,18 @@ export class DiningSessionCoordinator {
     }
 
     const serving = session.currentServing;
+    const order = this._platingDirector.getOrderByServingId?.(serving.servingId);
+    const servedTemperature = order?.dishThermalStatus ?? null;
     this._platingDirector.advanceSeatConsumption3D(serving.servingId, 1.0);
 
     let buffResult = null;
     if (this._cookingSystem && typeof this._cookingSystem.consumeMeal === 'function') {
-      const dishPayload = serving.dishInstance || serving.recipeId;
+      const dishPayload = serving.dishInstance
+        ? {...serving.dishInstance,thermalStatus:servedTemperature} : serving.recipeId;
       buffResult = this._cookingSystem.consumeMeal(dishPayload, {
         ...(options.partyContext || {}),
         alreadyConsumedFromInventory: true,
+        servedTemperature,
       });
     }
 
@@ -1002,6 +1017,8 @@ export class DiningSessionCoordinator {
     }
     this._portions = restoreServings();
     this._authority = null;
+    this._worldClock = null;
+    this._configureTableClimate();
     this._receiptsByCommandId.clear();
     this._receiptsByServingId.clear();
 

@@ -274,7 +274,7 @@ export class StageActionBarController {
       btn.className = 'sab-chip sab-chip--toggle';
       btn.dataset.extraToggleId = extra.id;
       btn.textContent = extra.label;
-      btn.setAttribute('aria-pressed', String(Boolean(extra.pressed)));
+      if (!extra.command) btn.setAttribute('aria-pressed', String(Boolean(extra.pressed)));
       btn.classList.toggle('is-active', Boolean(extra.pressed));
       btn.addEventListener('click', () => {
         extra.onToggle?.();

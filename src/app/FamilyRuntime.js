@@ -11,6 +11,8 @@ export class FamilyRuntime {
   constructor(ports,roll) {
     this.ports=ports;
     this.roll=roll;
+    this.attention=new Map();
+    this.attentionTick=-1;
     this.wild=new WildPopulation({profiles:families.wild,roll,
       reachable:ports.wildReachable??(()=>false),observe:ports.observeWild});
     // Initial authoring data only. A restored population owns its resident IDs
@@ -25,7 +27,7 @@ export class FamilyRuntime {
     const ports=this.ports;
     const models=entries.map(entry=>({entry,matches:declaredLooks(families.byCard[entry.creatureFamily.id],entry)}));
     this.visuals=new FamilyVisuals({resolveEntry:ports.resolveFamily??(look=>models.find(m=>m.matches(look))?.entry),
-      wear:ports.fitCreature,channels});
+      activityFor:id=>this.attention.get(id),wear:ports.fitCreature,channels});
     this.hasModels=Boolean(models.length || ports.resolveFamily);
   }
 
@@ -48,6 +50,14 @@ export class FamilyRuntime {
   step(frame,players) {
     const wild=this.wild.step({...frame,players},this.ports.wildFacts?.(frame)??[]);
     const domestic=this.bonds.step(frame,[...players,...(this.ports.domesticActors?.(frame)??[])]);
+    // Guard and listen share a legacy idle slot. Keep their visual intent
+    // for this tick only. It grants no senses, actions or persistent state.
+    if (frame.dtMs>0 && frame.tick>this.attentionTick) {
+      this.attentionTick=frame.tick;
+      this.attention.clear();
+      for (const batch of [wild,domestic]) for (const {actorId,activity,clip} of batch.decisions)
+        if (clip==='idle' && (activity==='guard'||activity==='listen')) this.attention.set(actorId,activity);
+    }
     this.ports.onPopulation?.({wild,domestic});
     return {wild,domestic};
   }
@@ -60,9 +70,12 @@ export class FamilyRuntime {
     this.wild.restore(save.wild);
     try { this.bonds.restore(save.domestic); }
     catch (error) { this.wild.restore(prev); throw error; }
+    this.attention.clear();
+    this.attentionTick=-1;
   }
 
   dispose() {
+    this.attention.clear();
     this.bonds.dispose();
     this.wild.dispose();
   }

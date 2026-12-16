@@ -1,7 +1,7 @@
 import { fits, overlaps } from '../interior/InteriorCirculation.js';
 
 const EPS = 1e-8;
-const kinds = ['plan', 'stair', 'window', 'floor', 'wall'];
+const kinds = ['plan', 'stair', 'door', 'window', 'floor', 'wall', 'column', 'sign'];
 const key = s => typeof s === 'string' && s.trim() === s && s.length > 0;
 const finite = Number.isFinite;
 const positive = n => finite(n) && n > 0;
@@ -194,14 +194,28 @@ function option(slot, variant, parent, planYaw) {
   const pose = {id,kind,variantId:variant.id,at:parent.point(at),yaw:planYaw+yaw,sizeM};
   check(finite(pose.yaw), 'composed yaw');
   if (kind === 'stair') return {...pose, ...flight(variant,pose)};
-  if (kind === 'window') {
-    fields(variant, ['id','kind','frame','sizeM']);
+  if (kind === 'window' || kind === 'door') {
+    fields(variant, kind === 'window' ? ['id','kind','frame','sizeM','infill','material']
+      : ['id','kind','frame','sizeM']);
     const dims = size(variant.sizeM);
-    check(key(variant.frame) && dims.every((m,i) => m <= sizeM[i]), 'window fit ' + variant.id);
+    check(key(variant.frame) && dims.every((m,i) => m <= sizeM[i]), kind + ' fit ' + variant.id);
+    if (variant.infill !== undefined) {
+      check(['open','glass','shutter','louver','bars'].includes(variant.infill), 'window infill ' + variant.id);
+      pose.infill = variant.infill;
+    }
+    if (variant.material !== undefined) {
+      check(['shutter','louver','bars'].includes(variant.infill) && key(variant.material),
+        'window material ' + variant.id);
+      pose.material = variant.material;
+    }
     const zone = frame(pose.at,pose.yaw).rect({x:0,z:0,hx:dims[0]/2,hz:dims[2]/2});
     return {...pose,frame:variant.frame,opening:{at:pose.at,yaw:pose.yaw,sizeM:dims},zone};
   }
-  fields(variant, ['id','kind','material']);
+  fields(variant, kind === 'sign' ? ['id','kind','material','motif'] : ['id','kind','material']);
+  if (kind === 'sign') {
+    check(key(variant.motif), 'sign motif ' + variant.id);
+    pose.motif = variant.motif;
+  }
   check(key(variant.material), 'finish ' + variant.id);
   return {...pose,material:variant.material};
 }
@@ -234,13 +248,55 @@ function fitOption(part, room, to) {
     }
     return part;
   }
-  const dims = kind === 'window' ? part.opening.sizeM : sizeM;
+  const dims = part.opening?.sizeM ?? sizeM;
   const area = part.zone ?? frame(at,yaw).rect({x:0,z:0,hx:dims[0]/2,hz:dims[2]/2});
   check(overlaps(room,area,EPS) && at[1] >= room.floorY-EPS &&
     at[1]+dims[1] <= room.floorY+room.ceiling+EPS &&
-    (kind !== 'floor' || Math.abs(at[1]-room.floorY) <= EPS), 'part outside room ' + part.id);
-  if (kind === 'window') check(meetsWall(room,part.opening), 'unsupported window ' + part.id);
+    (!['floor','door','column'].includes(kind) || Math.abs(at[1]-room.floorY) <= EPS),
+    'part outside room ' + part.id);
+  if (part.opening) check(meetsWall(room,part.opening), 'unsupported ' + kind + ' ' + part.id);
+  if (kind === 'column') {
+    check(fits(room,area,-EPS), 'column outside room ' + part.id);
+    return {...part,roomId:room.roomId,zone:area};
+  }
   return {...part,roomId:room.roomId};
+}
+
+// Compare actual oriented aperture volumes, not their furnishing AABBs.
+// Alternative sizes in two independent slots can always be drawn together.
+function intersect(a,b) {
+  if (a.at[1]+a.sizeM[1] <= b.at[1]+EPS || b.at[1]+b.sizeM[1] <= a.at[1]+EPS) return false;
+  const dx=b.at[0]-a.at[0], dz=b.at[2]-a.at[2];
+  const span = (p,axis) => (Math.abs(Math.cos(p.yaw-axis))*p.sizeM[0] +
+    Math.abs(Math.sin(p.yaw-axis))*p.sizeM[2])/2;
+  return [a.yaw,b.yaw,a.yaw+Math.PI/2,b.yaw+Math.PI/2].every(axis =>
+    Math.abs(dx*Math.cos(axis)-dz*Math.sin(axis)) < span(a,axis)+span(b,axis)-EPS);
+}
+
+function reservedZone({x,z,hx,hz,polygon},{floorY,ceiling}) {
+  const [a,b,c]=polygon ?? [];
+  const yaw=a ? Math.atan2(a[1]-b[1],b[0]-a[0]) : 0;
+  const sizeM=a ? [Math.hypot(a[0]-b[0],a[1]-b[1]),ceiling,Math.hypot(b[0]-c[0],b[1]-c[1])]
+    : [2*hx,ceiling,2*hz];
+  return {at:[x,floorY,z],sizeM,yaw};
+}
+
+function checkOpenings(rooms,parts) {
+  for (const room of rooms.values()) for (const door of room.doors) for (const window of room.windows)
+    check(!intersect(reservedZone(door,room),reservedZone(window,room)),'door/window conflict ' + room.roomId);
+  const openings = parts.filter(p=>p.kind==='door' || p.kind==='window');
+  for (const [i,part] of openings.entries()) for (const choice of part.options) {
+    const room=rooms.get(choice.roomId);
+    // Older door/window rectangles reserve approach and furniture space. They
+    // don't identify wall depth. Only the aperture plane is comparable here.
+    const plane={...choice.opening,sizeM:[...choice.opening.sizeM.slice(0,2),0]};
+    for (const zone of part.kind==='door' ? room.windows : room.doors) {
+      check(!intersect(plane,reservedZone(zone,room)), 'door/window conflict ' + part.id);
+    }
+    for (let j=0;j<i;j++) for (const other of openings[j].options) {
+      check(!intersect(choice.opening,other.opening), 'overlapping openings ' + part.id + ' / ' + other.id);
+    }
+  }
 }
 
 function checkConnected(rooms, edges) {
@@ -313,6 +369,7 @@ function compilePlan(v, root, slots, parent) {
     bind(part,rooms.get(part.roomId));
   }
   const ordered = [...active.values()].sort((a,b) => kinds.indexOf(a.kind)-kinds.indexOf(b.kind) || byId(a,b));
+  checkOpenings(rooms,ordered);
   return {id:v.id,use,rooms:[...rooms.values()],connectors:connectors.sort(byId),targets:targets.sort(byId),parts:ordered};
 }
 
@@ -321,9 +378,10 @@ function compilePlan(v, root, slots, parent) {
  * variant has a unique id and kind. A plan lists InteriorShellSpec rooms
  * (with roomId), a target {id,at,kind} per usable room, fixed
  * same-level connectors and stair edges whose id names the stair slot.
- * A stair gives widthM and ascending points in its slot frame. A window
- * gives frame and sizeM at the sill. A wall or floor gives material only.
- * Its parts [{id,roomId,options?}] bind window/frame and floor/wall materials.
+ * A stair gives widthM and ascending points in its slot frame. A door or
+ * window gives frame and clear sizeM at floor/sill. A sign adds a motif to
+ * its material. Floor, wall and column variants specify material only.
+ * Its parts [{id,roomId,options?}] bind the selected fixed assemblies.
  * A binding (including a stair edge) can narrow the slot's options. Landmark
  * stairs and all legacy bindings are singletons. Legacy plans are opt-in.
  */

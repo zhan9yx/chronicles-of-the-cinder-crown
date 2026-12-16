@@ -80,3 +80,12 @@
 ## 并行后台工厂跟踪（15 分钟自动守望）
 - **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— 首轮 Waves 01–16（**2,661 / 2,661 = 100%**）已全部合入并上线 `gh-pages`（`ded1510`）；即刻拉取 Turn 6B 最新 `origin/main` 启动 **Final Polish W01–W13（首段 W01–W03，满编 10 Carbon/波）**，本地期间严格冻结 `src/content/packs/**` 零冲突。
 - **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— 暂停等待用户点头后，按 `docs/world_bible/` 渐进世界观 + `SEED_QUEST_AUTHORING_SKILL.md` v3.2 开展 **Stage A 自由多分支故事试点（首批 5 包）**。
+
+## Turn 17 后续复核
+
+以 [第三批复审](TURN17_WORLD_REVIEW.md) 和 [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md) 取代历史轮询与分包安排。接线完成后刷新实建与身份快照，再生成单次完整队列。
+
+- 复核书店、温室、钟楼、关闸和外梯，按实测路径验证功能。对旧件逐批提供 roomKit、双档入口、楼层目标、附着面和主机端口，先解除功能阻断再扩产。
+- 补齐 105 个槽位的真实物件、哥布林精英族群的实例工厂、商车四轮运动和三件旧水景 v2。核对各新波的同类问题与移交锁。
+- 对全部生物、种族和服饰按 ID 走本地 Hydrogen。补箱怪舌根、菇卫足垫、装备独立件、人体全体型穿戴和动态布边实拍。测低端机、真实房间同屏、长时卸载、热雾实际着色和暂停。
+- 由素材集成席按 eager 栈移出包顶层构建。UI 专席在独立写锁下拆分 DiegeticHudController 的展示依赖，记录 uiPreview 前后字节和入口加载轨迹。保持展馆索引、虚拟列表、按需绘制与移动批注回归。

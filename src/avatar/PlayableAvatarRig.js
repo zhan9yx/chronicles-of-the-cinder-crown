@@ -41,7 +41,7 @@ function portrait() {
 }
 
 export function createPlayableAvatar({
-  actorId, raceId = 'human', heightScale = 1, bodyBuildId = 'balanced', channels,
+  actorId, raceId = 'human', heightScale = 1, bodyBuildId = 'balanced', channels, headSockets = false,
 }) {
   if (typeof actorId !== 'string' || !actorId.trim() || !PLAYABLE_17_RACE_IDS.includes(raceId) ||
       !Number.isFinite(heightScale)) throw new RangeError('Invalid playable avatar');
@@ -136,7 +136,7 @@ export function createPlayableAvatar({
     node.removeFromParent();
 
   const sockets = attachNonEnumerableMapCompat({...bones});
-  for (const id of extraSockets) {
+  for (const id of headSockets ? [...extraSockets, 'head.crown', 'head.face'] : extraSockets) {
     const def = defs[id], node = new THREE.Group();
     node.name = id;
     node.userData.socketId = id;

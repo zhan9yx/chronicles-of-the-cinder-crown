@@ -36,8 +36,9 @@ export function borrowPreview(handle, wireframe, analyze) {
     material.wireframe = wireframe;
     geometries.push(geometry);
     const n = geometry.attributes.position.count;
-    stats.totalVertices += n;
-    stats.totalTriangles += (geometry.index?.count ?? n)/3;
+    const instances = node.isInstancedMesh ? node.count : 1;
+    stats.totalVertices += n * instances;
+    stats.totalTriangles += (geometry.index?.count ?? n) * instances / 3;
     stats.drawCalls++;
   });
   return {

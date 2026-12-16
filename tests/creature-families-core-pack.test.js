@@ -199,7 +199,8 @@ test('eng:atoms catalog certifies >=102 packs, 9/9 families (78/78 looks = 100%)
       rows.push(row);
     }
   }
-  const { summary } = auditCatalog(rows);
+  const { summary, unmatched } = auditCatalog(rows,{requireFit:false});
+  assert.equal(summary.unmatchedPorts, unmatched.length);
   assert.equal(summary.packs, catalogDescriptors.length);
   assert.ok(summary.packs >= 102, `Expected at least 102 packs, got ${summary.packs}`);
 

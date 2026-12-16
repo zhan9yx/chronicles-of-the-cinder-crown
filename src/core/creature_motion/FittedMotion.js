@@ -9,9 +9,10 @@ import { sampleGait } from './GaitLibrary.js';
 import { sampleBipedSwing } from './BipedSwing.js';
 import { samplePosture } from './PostureCycle.js';
 import { sampleGelCycle } from './GelCycle.js';
+import { variantNames } from './MotionVariants.js';
 
 const moving=new Set(['walk','run','backstep','prowl','trot','gallop']);
-const resting=new Set(['idle','graze','roar','guard','forage']);
+const resting=new Set(['idle','graze','roar','guard','forage','alert']);
 const posture=new Set(['crouch','sit','lie_down']);
 const identity=new Matrix4().elements;
 const up=[0,1,0];
@@ -56,7 +57,7 @@ function stepClock(last,t,clip,params,strideM,hz,initial) {
   const delta=actor ? (jump?0:Math.hypot(dx,dz)*(dx*actor[8]+dz*actor[10]<0?-1:1)) :
     speed*(reset?t:dt);
   const {cycle,phase}=advanceStride({cycle:jump?initial:last.cycle,distanceM:delta,strideM,clip,previousClip:previous});
-  const belt=actor?0:(jump?0:last.belt)+(travel?delta:0);
+  const belt=actor || !travel?0:(jump?0:last.belt)+delta;
   const world=actor?Array.from(actor):null;
   const actorWorld=world??(belt?new Matrix4().makeTranslation(0,0,belt).elements:identity);
   const changed=jump || previous!==clip || dt>.25 || (last && Math.abs(last.cycle-cycle)>.25);
@@ -89,7 +90,7 @@ function gelPass({fit,joints,main,pose,actorWorld,clip,heightM,t,sampleGround}) 
 
 // One instance per real handle or scene clone. Never change the world entity,
 // inventory or animation clock. Named motions remain model capabilities only.
-export function createFittedMotion({fit,nodes,bounds}) {
+export function createFittedMotion({fit,nodes,bounds,variants}) {
   if (!fit) return;
   const joints=Object.fromEntries(nodes.map(j=>[j.name,j]));
   const main=nodes.find(j=>j.main);
@@ -138,12 +139,25 @@ export function createFittedMotion({fit,nodes,bounds}) {
         }
       } else {
         const heavy=fit.preset==='heavy' && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
-        let feet=resting.has(clip)?standing:null;
+        const browse=clip==='graze' && anchor && variants?.browseAt;
+        const planted=humanoid && (clip==='attack' || Object.hasOwn(variantNames,clip));
+        let feet=resting.has(clip)||planted||(clip==='sleep' && variants?.hearing)?standing:null;
         if (moving.has(clip)) {
           const step=humanoid?sampleBipedSwing({fit,phase,speedMps,legM,strideM,occupiedHands:params.occupiedHands}):
             sampleGait({fit,phase,speedMps,strideM,legM,clip,lead:params.lead});
           for (const [key,angles] of Object.entries(step.pose.rotation)) {
             if (joints[key]) pose.rotation[key]=angles;
+          }
+          if (variants?.handAction) {
+            // Integrated props follow the forearm. A free-running arm curl
+            // would fold them through the head or the opposite shoulder.
+            const swing=Math.sin(phase*2*Math.PI);
+            pose.rotation.arm_R_upper=[-.15+.08*swing,0,.13];
+            pose.rotation.arm_R_lower=[.16-.05*swing,0,0];
+            if (variants.shield) {
+              pose.rotation.arm_L_upper=[-.18-.07*swing,0,-.1];
+              pose.rotation.arm_L_lower=[-.08,0,0];
+            }
           }
           pose.mainDelta=step.pose.mainDelta;
           feet=step.feet;
@@ -154,24 +168,38 @@ export function createFittedMotion({fit,nodes,bounds}) {
           info.stage=strike.stage;
         }
         if (feet) {
-          const worldByBone=poseWorldByBone({...input,pose});
+          // The deer braces slightly fore and aft before lowering its head.
+          // Probe those footprints in actor space once, then lock the patches.
+          let stance=pose;
+          if (browse) {
+            stance={mainDelta:[0,0,0],rotation:{}};
+            for (const {chain,id} of fit.contacts) {
+              const tilt=id.startsWith('F')?-.074:.074;
+              stance.rotation[chain[0]]=[tilt,0,0];
+              stance.rotation[chain.at(-1)]=[-tilt,0,0];
+            }
+          }
+          const worldByBone=poseWorldByBone({...input,pose:stance});
           const {supports,next}=resolveSupportTargets({fit,phase:feet,worldByBone,sampleGround,previous:clock.previous});
           clock.locks=next;
           info.supports=supports;
           if (clip==='graze' && anchor) {
-            const ground=sampleGround?.(point(anchor.at,worldByBone[anchor.bone]).toArray());
+            const ground=sampleGround?.(browse && !clock.world?browse:point(anchor.at,worldByBone[anchor.bone]).toArray());
             const food=params.forageTarget??(!clock.world && ground?
-              {at:ground.at.map((v,i)=>v+ground.normal[i]*.06),normal:ground.normal}:null);
-            const result=solveForage({...input,pose,supports,target:food?.at,normal:food?.normal});
+              {at:ground.at.map((v,i)=>v+ground.normal[i]*(browse?.[1]??.06)),normal:ground.normal}:null);
+            const result=solveForage({...input,pose,supports,target:food?.at,normal:food?.normal,
+              browseTime:browse?elapsed:undefined});
             pose=result.pose;
             info.forage={reachable:result.reachable,residualM:result.residualM,target:food?.at};
+            if (result.stage) info.stage=result.stage;
           }
           // Stance load can fade without sliding the sole across a fixed patch.
           // Force transfer and geometric constraints are separate, including
           // the last instant before a heavy forepaw leaves the ground.
           const constraints=supports.map(row=>row.stance && row.weight>0 ?
             {...row,weight:1}:row);
-          const result=solveGroundPose({...input,pose,supports:constraints,allowMain:!info.forage?.target,
+          const result=solveGroundPose({...input,pose,supports:constraints,allowMain:!info.forage?.target ||
+            (!!browse && info.stage!=='browse'),
             clearSwing:moving.has(clip)||heavy});
           pose=result.pose;
           info.residuals=result.residuals;
@@ -181,6 +209,11 @@ export function createFittedMotion({fit,nodes,bounds}) {
       // Read back the constrained pose. A scaled gel has a non-rigid world
       // matrix, so carry its deformation separately from the joint frames.
       info.worldByBone=poseWorldByBone({...input,pose});
+      if (info.forage?.residualM!=null) {
+        const muzzle=point(anchor.at,info.worldByBone[anchor.bone]);
+        info.forage.residualM=muzzle.distanceTo(new Vector3(...info.forage.target));
+        info.forage.reachable &&= info.forage.residualM<=.001;
+      }
       state=info;
       // Drop the previous support set instead of retaining a history chain.
       last=clock;

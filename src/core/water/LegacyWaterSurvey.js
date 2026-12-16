@@ -4,14 +4,23 @@ const EPS = 1e-6;
 const finite = n => Number.isFinite(n) && Number.isFinite(Math.fround(n));
 const vector = (v,n) => Array.isArray(v) && v.length === n && Array.from(v).every(finite);
 
-function readFeature(feature,index) {
+// Some old builders store the quarter turn of the plane normal to four decimal
+// places. Restore that precise representation only, without widening EPS for
+// outlet contacts, bed depths, genuinely sloped surfaces or cascade rotations.
+const quarterTurn = Math.PI / 2;
+const roundedQuarterTurn = Number(quarterTurn.toFixed(4));
+
+export function readLegacyWaterFeature(feature,index) {
   const { kind, position, size, id = 'water_' + index } = feature;
   const surface = kind === 'surface';
-  const rotation = feature.rotation ?? [surface ? -Math.PI / 2 : 0,0,0];
+  let rotation = feature.rotation ?? [surface ? -quarterTurn : 0,0,0];
   if (!['surface','cascade','jet'].includes(kind) || typeof id !== 'string' || !id.trim() ||
       !vector(position,3) || !vector(rotation,3) || !vector(size,2) || !size.every(n => Math.fround(n) > 0) ||
       !finite(feature.phase ?? 0) || !finite(feature.amplitude ?? 0) || (feature.amplitude ?? 0) < 0)
     throw TypeError('Invalid legacy water feature ' + index);
+
+  if (surface && Math.abs(rotation[0]) === roundedQuarterTurn)
+    rotation = [Math.sign(rotation[0])*quarterTurn,rotation[1],rotation[2]];
 
   // Same intrinsic XYZ rotation, centre pivot and width/height axes as the old driver.
   const euler = new Euler(...rotation);
@@ -34,7 +43,8 @@ function readFeature(feature,index) {
     candidate.widthM = width;
     candidate.direction = kind === 'cascade' && v.y > EPS ? 'down' : 'unknown';
   }
-  return { kind, center, u, v, width, height, point, candidate };
+  const level = surface && Math.max(Math.abs(u.y),Math.abs(v.y)) < EPS;
+  return { kind, center, u, v, width, height, point, candidate, rotation, level };
 }
 
 // Walk to the first air/solid transition, without skipping a voxel. Refine it
@@ -165,12 +175,12 @@ export function surveyLegacyWater(features,{sampleSolid,cellM} = {}) {
   if (!Array.isArray(features) || (sampleSolid != null && typeof sampleSolid !== 'function') ||
       (cellM != null && !(finite(cellM) && Math.fround(cellM) > 0)))
     throw TypeError('Invalid legacy water survey');
-  const rows = Array.from(features,readFeature);
+  const rows = Array.from(features,readLegacyWaterFeature);
   const candidates = rows.map(r => r.candidate);
   if (new Set(candidates.map(c => c.subjectId)).size !== rows.length)
     throw TypeError('Duplicate legacy water ID');
   const findings = [];
-  const pools = rows.filter(r => r.kind === 'surface' && Math.max(Math.abs(r.u.y),Math.abs(r.v.y)) < EPS);
+  const pools = rows.filter(r => r.level);
   const probe = p => {
     const at = p.toArray();
     if (!at.every(Number.isFinite)) throw RangeError('Invalid water sample position');

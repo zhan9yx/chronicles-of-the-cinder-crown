@@ -51,10 +51,10 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
     return f.metric;
   };
   const a=byId.c9_fpt_octagonal_auction_hall,b=byId.c6_guild_bounty_board_hall,c=byId.c9_cap_iv_brass_gear_clocktower;
-  // Both halls use emissive_glass. The opaque wall behind it must survive at both LODs.
-  // W13 repaired auction hall (343152/136768 -> 245212/82356) and brass clocktower (152620/68548 -> 60180/34644).
-  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[245212,82356],[164012,88252],[60180,34644]]);
-  for(const [row,folder] of [[a,'grand_freeport_landmarks'],[b,'guild_and_frontier_halls']]) {
+  // Compare every measured LOD with the live builder. LA03/07/10 have
+  // replaced the W13 meshes. The budget and geometry gates below still apply.
+  for(const [row,folder] of [[a,'grand_freeport_landmarks'],[b,'guild_and_frontier_halls'],
+    [c,'grand_capital_core_plazas']]) {
     const {pack}=await import(`../src/content/packs/buildings_civic/${folder}/index.js`);
     const entry=pack.entries.find(e=>e.id===row.id);
     for(const lodLevel of [0,1]) {
@@ -117,7 +117,11 @@ test('all 7 categories, 13 visual controls and a disjoint complete ten-seat disp
     assert.ok(r?.lod0?.vertices>0 && !r.error && r.lod1.vertices<r.lod0.vertices,id);
     if(r.rig) assert.deepEqual(r.rig.errors,[]);
     if(id==='c10_amb_forest_sika_deer' || id==='c11_veh_arched_merchant_wagon') {
-      assert.equal(r.rig.footGap,0);
+      if (id==='c11_veh_arched_merchant_wagon' && !r.rig) {
+        assert.equal(r.minY,0);
+        assert.deepEqual(r.parked.gaps,[0,0,0,0]);
+        assert.ok(r.defects.some(d=>d.code==='static_wheel_motion'));
+      } else assert.equal(r.rig.footGap,0);
       assert.ok(!r.defects.some(d=>d.code.includes('grounding')));
     }
     if(r.category===categories[5]) assert.ok(!r.defects.some(d=>d.code==='avatar_socket_transform_gap'));

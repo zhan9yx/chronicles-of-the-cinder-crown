@@ -1,9 +1,19 @@
-// Migration records for the seven measured Batch 2 rigs. These are visual
+// Migration records for measured legacy rigs. These are visual
 // observations in bone-local metres, never a species lookup or ride policy.
 // Replace a record with the author's motionFit when the rig is re-sculpted.
 const frame = {up:[0,1,0],forward:[0,0,1]};
 const anchor = (id,bone,at) => ({id,bone,at,...frame});
 const records = {
+  c5_fau_forest_spotted_deer: {
+    preset:'ungulate', distal:'paw', soles:[[.0073,-.029,.0217],[0,-.0435,.029]],
+    muzzles:[[.0073,-.02175,.2465],[.0145,-.0145,.261]],
+  },
+  c2_rc_race_morningstar_human: {
+    preset:'humanoid', distal:'foot', soles:[[.009,-.126,.045],[.018,-.144,.036]],
+  },
+  c2_mon_colonial_living_plate_armor: {
+    preset:'humanoid', distal:'foot', soles:[[.008,-.112,.048],[0,-.112,.08]],
+  },
   c2_fauna_bramble_wild_boar: {
     preset:'ungulate', soles:[[.008,-.144,.024],[.016,-.144,.032]],
     muzzles:[[.008,-.048,.320],[.016,-.048,.336]],
@@ -32,6 +42,33 @@ const records = {
     preset:'gel', soles:[[0,0,0],[0,0,0]],
   },
 };
+
+// Compatibility only. New creatures name their response in motionProfile.
+// Exact visual IDs keep a similar name from opting a different rig in.
+const hearing = new Map([
+  ['deer',['c5_fau_forest_spotted_deer','c2_fauna_forest_sika_deer','c10_amb_forest_sika_deer','c4_wildlife_deer']],
+  ['hare',['c5_fau_meadow_brown_hare','c2_fauna_meadow_grey_hare','c10_amb_thicket_grey_hare',
+    'c8_rnch_short_ear_meadow_rabbit','c4_wildlife_hare']],
+  ['hound',['cfam_hound_domestic_companion','c2_pet_border_shepherd_dog','c2_pet_golden_retriever_hound',
+    'c2_pet_frost_husky_sled_dog','c5_pet_courtyard_yellow_hound','c8_rnch_homestead_sheepdog',
+    'c6_mnt_short_leg_hound','c9_pet_blacknose_truffle_hound']],
+  ['cat',['cfam_cat_mouser_domestic','c2_pet_calico_mouser_cat','c2_pet_orange_tabby_hearth_cat',
+    'c5_pet_hearth_ginger_cat','c6_mnt_tabby_hearth_cat','c9_pet_hearth_tabby_cat','c10_amb_striped_leopard_cat']],
+].flatMap(([habit,ids])=>ids.map(id=>[id,habit])));
+
+export function reviewedMotionTraits(id,joints) {
+  const origin=(name,...xyz)=>xyz.every((n,i)=>joints[name]?.origin?.[i]===n);
+  if (id==='c2_mon_colonial_living_plate_armor' && origin('arm_R_lower',18,57,2))
+    return {handAction:'sword',shield:true};
+  if (id==='c2_mon_sporelight_walking_myconid_guard' && origin('arm_R_lower',20,38,3))
+    return {handAction:'spear',shield:true};
+  if (id==='c2_mon_treasure_chest_hermit_mimic' && origin('head',0,28,-11) &&
+      origin('jaw',0,24,4) && joints.jaw.parentId==='torso' && joints.head.parentId==='torso')
+    return {coffer:true};
+  if (id==='c5_fau_forest_spotted_deer' && origin('head',0,53,23) && origin('pelvis',0,33,-15))
+    return {hearing:'deer',browseAt:[0,.06,.45]};
+  return {hearing:hearing.get(id)};
+}
 
 export function reviewedMotionFit(id,joints,step) {
   if (!Object.hasOwn(records,id) || (step!==1 && step!==2)) return;

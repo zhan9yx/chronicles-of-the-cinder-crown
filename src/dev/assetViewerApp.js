@@ -9,6 +9,9 @@ import { threeVisualGeometry } from '../core/geometry/ThreeVisualGeometry.js';
 
 import * as THREE from 'three';
 import { featureSpec, KineticAndWaterDriver } from '../core/asset_runtime/KineticAndWaterDriver.js';
+import { replacementSystem } from '../core/asset_runtime/WorldAssetPolicy.js';
+import { attachMechanismPreview } from './showcase/MechanismPreview.js';
+import { mealThermalProfile } from '../domain/dining/ThermalStatus.js';
 import { measureRenderCost } from '../core/asset_runtime/DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from '../core/asset_runtime/SpecialMaterialChannels.js';
 import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
@@ -719,7 +722,9 @@ export function detectCraftTelemetry({
   const triangleBudgetRatio = triangleBudget > 0 ? triangles / triangleBudget : 0;
 
   let budgetHealth = 'optimal';
-  if (converted?.isDataOnly) {
+  if (builtHandle?.engineEffect) {
+    budgetHealth = 'engine_effect';
+  } else if (converted?.isDataOnly) {
     budgetHealth = 'data_only';
   } else if (vertices > vertexBudget || drawCalls > drawCallBudget) {
     budgetHealth = 'over_budget';
@@ -733,13 +738,14 @@ export function detectCraftTelemetry({
     entry?.budget?.voxelSizeMeters ??
     entry?.creatureMeta?.voxelSizeMeters ??
     null;
-  const voxelSizeMeters = typeof voxelSizeRaw === 'number' && voxelSizeRaw > 0 ? voxelSizeRaw : null;
+  const voxelSizeMeters = !builtHandle?.engineEffect && typeof voxelSizeRaw === 'number' && voxelSizeRaw > 0 ? voxelSizeRaw : null;
 
   const socketInfo = countInteractionSocketsAndRooms(entry, builtHandle);
   const audit12Entry = entry?.id ? AUDIT_12_BY_ID[entry.id] || null : null;
 
   return {
     craftTier,
+    engineEffect: builtHandle?.engineEffect,
     hasBakedAO,
     bakedAoSource,
     bakedAoLabelZh,
@@ -1164,7 +1170,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     // Keep voxel admission separate from submitted instance work.
     stats: { totalVertices, totalTriangles, drawCalls, submitted:{vertices,calls,triangles} },
     features, binding,
-    updateSurfaces:(seconds,hour)=>driver.update(seconds,hour,group.getWorldPosition(focus)),
+    updateSurfaces:(seconds,hour,clockHour)=>driver.update(seconds,hour,group.getWorldPosition(focus),clockHour),
     syncPose() {
       for (let i = 0; i < bindings.length; i++) applyNodeTransform(bindings[i].object3D, bindings[i]);
     },
@@ -1452,7 +1458,7 @@ export class AssetMuseumViewer {
     if (options.light) {
       this.setLightPreset(options.light);
     }
-    await this._renderEntry(item);
+    if (!(await this._renderEntry(item))) return { ok: false, error: '展品已切换或加载失败' };
     if (typeof options.yaw === 'number') this.yaw = options.yaw;
     if (typeof options.pitch === 'number') this.pitch = options.pitch;
     if (typeof options.zoomFactor === 'number') this.distance *= options.zoomFactor;
@@ -1939,6 +1945,7 @@ export class AssetMuseumViewer {
     this._onVisibilityChange = () => {
       const hidden = Boolean(document.hidden);
       this._isHidden = hidden;
+      this.activeConverted?.stage?.setSuspended?.(hidden || this.paused);
       if (hidden) {
         this._cancelScheduledFrame();
       } else {
@@ -1950,6 +1957,7 @@ export class AssetMuseumViewer {
   }
 
   onWebGLContextLost() {
+    ++this._selectionToken;
     this._contextLost = true;
     this._cancelScheduledFrame();
   }
@@ -1973,6 +1981,7 @@ export class AssetMuseumViewer {
     if (this.autoSpin && this.activeConverted) return true;
     if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function') return true;
     if (!this.paused && this.activeConverted?.hasAnimatedSurfaces) return true;
+    if (!this.paused && this.activeConverted?.stage?.active) return true;
     return false;
   }
 
@@ -2130,6 +2139,8 @@ export class AssetMuseumViewer {
         for (const t of targets) {
           let h = null;
           try {
+            // Never allocate a full architectural survey to warm the list.
+            if (Object.hasOwn(t.entry,'roomKit')) continue;
             h = t.entry.buildVisual({ lodLevel: 2 });
             const root = h?.object3D || h?.root || h?.group || h;
             const isV2 =
@@ -2580,6 +2591,8 @@ export class AssetMuseumViewer {
   }
 
   _clearActiveVisual(forceDispose = false) {
+    this._stageStatus?.remove();
+    this._stageStatus = null;
     this.postureGauge?.dispose();
     this.postureGauge = null;
     if (this.showcaseExperience) {
@@ -2641,7 +2654,7 @@ export class AssetMuseumViewer {
     return this._renderHydratedEntry(item, token);
   }
 
-  _renderHydratedEntry(item, token) {
+  async _renderHydratedEntry(item, token = this._selectionToken) {
     if (token !== undefined && token !== this._selectionToken) return false;
     this._clearActiveVisual();
     this.currentItem = item;
@@ -2669,19 +2682,50 @@ export class AssetMuseumViewer {
       this.turntableGroup.rotation.y = 0;
       this.turntableGroup.add(converted.group);
     } else {
+      let attachThermal;
       try {
-        if (typeof entry.buildVisual === 'function') {
-          let grid;
-          this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
-            inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
-            motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions });
+        const system = replacementSystem(packId, entry);
+        let grid, preview;
+        const ctx = { lodLevel: this.currentLod, isMobile: this._deviceProfile?.isMobile,
+          inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
+          motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions };
+        // Only the hydrated selection may import an engine or allocate a rig.
+        // A late chunk must never replace or dispose a more recent selection.
+        const stale = () => token !== this._selectionToken || this._contextLost;
+        if (system === 'weather_fx' || system === 'water_weather_fx') {
+          const { buildWeatherPreview } = await import('./showcase/WeatherPreview.js');
+          if (stale()) return false;
+          preview = await buildWeatherPreview(entry, ctx);
+          if (stale()) { preview.handle.dispose(); return false; }
+        } else if (typeof entry.buildVisual === 'function' &&
+            (entry.category === 'garment' || entry.garmentMeta?.slot || entry.rigSchema === 'voxel_v3_wearable')) {
+          const { buildWearablePreview } = await import('../avatar/WearablePreview.js');
+          if (stale()) return false;
+          preview = buildWearablePreview(item, ctx);
+        } else if (Object.hasOwn(entry,'roomKit')) {
+          const { buildInspectionVisual } = await import('../world/architecture/BuildingVisual.js');
+          if (stale()) return false;
+          preview = {handle:buildInspectionVisual(entry,ctx),note:'固定布局样本，通达与替换按建筑审查结果验收。'};
+        } else if (mealThermalProfile({ id: entry.id })) {
+          attachThermal = (await import('./showcase/ThermalPreview.js')).attachThermalPreview;
+          if (stale()) return false;
+        }
+        if (preview || typeof entry.buildVisual === 'function') {
+          this.activeBuiltHandle = preview ? preview.handle : entry.buildVisual(ctx);
           converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
+          converted.previewNote = preview?.note;
+          converted.wearableGap = preview?.wearableGap;
+          converted.stage = this.activeBuiltHandle.stage;
           const {interiorMeta,facadePlan} = this.activeBuiltHandle;
           if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
         } else {
           converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
         }
       } catch (err) {
+        if (token !== this._selectionToken || this._contextLost) return false;
+        converted?.dispose();
+        this.activeBuiltHandle?.dispose?.();
+        this.activeBuiltHandle = null;
         buildError = err;
         converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
       }
@@ -2693,7 +2737,8 @@ export class AssetMuseumViewer {
       this.turntableGroup.add(converted.group);
 
       // Center X/Z and place bottom at y = 0
-      const box = (this._tmpBox ?? new THREE.Box3()).setFromObject(converted.group);
+      const box = this.activeBuiltHandle?.previewBounds ??
+        (this._tmpBox ?? new THREE.Box3()).setFromObject(converted.group);
       size = new THREE.Vector3();
       const center = this._tmpCenter ?? new THREE.Vector3();
       box.getSize(size);
@@ -2709,6 +2754,8 @@ export class AssetMuseumViewer {
       if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
       minY = box.min.y;
       if (!buildError) {
+        attachThermal?.(converted, entry.id);
+        attachMechanismPreview(converted);
         this.showcaseExperience?.storeBuiltEntry(item, {
           builtHandle: this.activeBuiltHandle,
           converted,
@@ -2718,6 +2765,8 @@ export class AssetMuseumViewer {
         });
       }
     }
+    converted.stage?.reset();
+    if (converted.stage && converted.binding) converted.updateSurfaces?.(0,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
     this._configurePreview(handle, building, size, minY);
 
     // Automatically expand outer baked diorama clearing for huge buildings (> 13m radius)
@@ -2751,6 +2800,17 @@ export class AssetMuseumViewer {
     this.distance = Math.max(0.75, radius * 2.55 * portraitBoost);
     this.yaw = 0.68;
     this.pitch = 0.34;
+    if (converted.stage?.surface) this.pitch = 0.72;
+    if (converted.stage?.alignSky) {
+      this.pitch = -0.08;
+      this.distance = 10.5 * Math.max(1, 0.7 / aspect);
+    }
+    if (handle?.avatar && !handle.setMode) {
+      this.yaw = 0.35;
+      this.pitch = 0.08;
+      this.target.y = size.y * 0.5;
+      this.distance = size.y * 1.58 * Math.max(1, size.x / (size.y * aspect));
+    }
     this.defaultView = {
       yaw: this.yaw,
       pitch: this.pitch,
@@ -2843,7 +2903,11 @@ export class AssetMuseumViewer {
     if (nameEl) nameEl.textContent = entry.name || entry.id;
     if (subEl) subEl.textContent = `${entry.nameEn || entry.id} | ${packId}`;
 
-    if (badgeEl) {
+    if (badgeEl && telemetry.engineEffect) {
+      badgeEl.className = 'craft-seal craft-seal--v2';
+      badgeEl.dataset.craftTier = telemetry.craftTier;
+      badgeEl.textContent = '引擎动态预览';
+    } else if (badgeEl) {
       const isV2 = telemetry.craftTier !== 'v1_legacy';
       badgeEl.className = `craft-seal ${isV2 ? 'craft-seal--v2' : 'craft-seal--v1'}`;
       badgeEl.dataset.craftTier = telemetry.craftTier;
@@ -2883,10 +2947,21 @@ export class AssetMuseumViewer {
     if (loreEl) {
       loreEl.textContent = buildError
         ? `构建提示：${buildError.message}`
-        : entry.lore || '（纯结构或数据资产条目）';
+        : [this.activeConverted?.previewNote, entry.lore].filter(Boolean).join(' ') || '（纯结构或数据资产条目）';
     }
 
-    if (statsEl) {
+    if (statsEl && telemetry.engineEffect) {
+      statsEl.innerHTML = `<div class="stat-box">
+        <div class="k">动态展台</div>
+        <div class="v">${escapeHtml(telemetry.engineEffect)}</div>
+        <div class="subv">取样范围 ${escapeHtml(telemetry.dimensions.formatted)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="k">网格和实例</div>
+        <div class="v">${telemetry.vertices.toLocaleString()} 顶点</div>
+        <div class="subv">${telemetry.triangles.toLocaleString()} 面 | LOD ${this.currentLod}</div>
+      </div>`;
+    } else if (statsEl) {
       const aoCls = telemetry.hasBakedAO ? 'stat-v--ok' : 'stat-v--warn';
       const aoSub =
         telemetry.aoModulatedVertexRatio !== null
@@ -2965,7 +3040,9 @@ export class AssetMuseumViewer {
 
     if (tagsEl) {
       const tags = [];
-      if (telemetry.craftTier !== 'v1_legacy') {
+      if (telemetry.engineEffect) {
+        tags.push({ text: '引擎着色器', cls: 'emerald' });
+      } else if (telemetry.craftTier !== 'v1_legacy') {
         tags.push({ text: 'VoxelCraftKernel 精雕', cls: 'emerald' });
       }
       if (this.activeConverted?.isDataOnly) {
@@ -2991,6 +3068,8 @@ export class AssetMuseumViewer {
 
   _applyPreviewPausedState(nextPaused, { fromExternalBar = false } = {}) {
     this.paused = Boolean(nextPaused);
+    this.activeConverted?.stage?.setSuspended?.(this.paused || this._isHidden);
+    this._syncStageStatus();
     if (this._previewPauseButton) {
       const isKineticOnly = this._previewPauseButton.dataset.kineticOnly === '1';
       this._previewPauseButton.textContent = isKineticOnly
@@ -3011,6 +3090,12 @@ export class AssetMuseumViewer {
     }
   }
 
+  _syncStageStatus() {
+    if (!this._stageStatus) return;
+    const label = this.activeConverted?.stage?.status || this.activeConverted?.previewNote || '';
+    if (this._stageStatus.textContent !== label) this._stageStatus.textContent = label;
+  }
+
   _configurePreview(handle, building, size, minY) {
     const bar = document.getElementById('preview-controls');
     bar.replaceChildren();
@@ -3021,6 +3106,7 @@ export class AssetMuseumViewer {
     this.clipTime = 0;
     this.lastTick = performance.now();
     this._previewPauseButton = null;
+    this._stageStatus = null;
 
     const selectableButtons = [];
     const stageItems = [];
@@ -3081,7 +3167,8 @@ export class AssetMuseumViewer {
     };
 
     const hasAnimate = typeof handle?.animate === 'function';
-    const hasKineticBinding = Boolean(this.activeConverted?.binding);
+    const stage = this.activeConverted?.stage;
+    const hasKineticBinding = Boolean(this.activeConverted?.binding || stage);
 
     if (building) {
       const lower = minY < -0.3 ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] : [];
@@ -3201,6 +3288,32 @@ export class AssetMuseumViewer {
       this.renderer.localClippingEnabled = false;
     }
 
+    if (stage) {
+      stage.choices.forEach(([label, select], i) => {
+        addSelectable(label, () => { select(); this._syncStageStatus(); }, { selected: i === 0 });
+      });
+      for (const [label, run] of stage.commands || []) {
+        const button = addToggleButton(label, () => {
+          run();
+          if (this.activeConverted.binding) {
+            this.activeConverted.updateSurfaces?.(this.surfaceTime,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
+          }
+          this._syncStageStatus();
+          this.requestRender({shadow:true});
+        });
+        button.removeAttribute('aria-pressed');
+        extraToggles.push({ id: label, label, command: true, onToggle: () => button.click() });
+      }
+    }
+    if (stage?.status || this.activeConverted?.wearableGap) {
+      this._stageStatus = document.createElement('span');
+      this._stageStatus.className = 'status-banner';
+      this._stageStatus.style.display = 'block';
+      const row = document.getElementById('status-banner')?.parentElement || bar;
+      row.appendChild(this._stageStatus);
+      this._syncStageStatus();
+    }
+
     if (hasAnimate) {
       const {primary,extra} = previewClips(handle);
       const selectClip = (key) => () => {
@@ -3224,7 +3337,7 @@ export class AssetMuseumViewer {
         this._applyPreviewPausedState(!this.paused);
       });
 
-      if (handle.avatar) {
+      if (handle.avatar && handle.setMode) {
         const pedestalBtn = addToggleButton('陈列底座', () => {
           const exhibit = handle.group.userData.mode !== 'exhibit';
           handle.setMode(exhibit ? 'exhibit' : 'wearable');
@@ -3241,6 +3354,8 @@ export class AssetMuseumViewer {
           pressed: false,
           onToggle: () => pedestalBtn.click(),
         });
+      }
+      if (handle.avatar) {
         for (const [key, label] of Object.entries(avatarLabels)) {
           addSelectable(label, selectClip(key), { resumesPlayback: true });
         }
@@ -3279,6 +3394,7 @@ export class AssetMuseumViewer {
       this.stageActionBar?.configure({
         mode: 'kinetic',
         items: [],
+        extraToggles,
         canPause: true,
         paused: this.paused,
         pauseLabelActive: '暂停动态',
@@ -3305,22 +3421,29 @@ export class AssetMuseumViewer {
     let moved = false;
     let shadowDirty = Boolean(this._needsShadowUpdate);
 
-    if (!this.paused && converted?.hasAnimatedSurfaces && converted?.updateSurfaces) {
+    if (!this.paused && converted?.stage?.active) {
+      converted.stage.advance(dt);
+      this._syncStageStatus();
+      moved = true;
+    }
+    if (!this.paused && (converted?.hasAnimatedSurfaces || converted?.stage?.active && converted.binding) && converted?.updateSurfaces) {
       this.surfaceTime = (this.surfaceTime ?? 0) + dt;
       converted.updateSurfaces(
         this.surfaceTime,
         STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0]?.hour ?? 12
       );
       moved = true;
-      if (converted.hasAnimatedShadowCasters) shadowDirty = true;
+      if (converted.hasAnimatedShadowCasters || converted.stage?.active && converted.binding) shadowDirty = true;
     }
     if (!this.paused && typeof handle?.animate === 'function') {
       this.clipTime = (this.clipTime ?? 0) + dt;
-      if (handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
+      if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
       else if (handle.nativePreview) {
         const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
         handle.animate(this.clipTime, this.activeClip, {
           actionElapsed: once ? this.clipTime % 1.55 : this.clipTime,
+          distanceM: this.distance,
+          hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
         });
       } else {
         handle.animate(
@@ -3387,6 +3510,7 @@ export class AssetMuseumViewer {
       this.target.z + Math.cos(this.yaw) * cosP * distance
     );
     camera.lookAt(this.target);
+    this.activeConverted?.stage?.alignSky?.(camera);
     if (this._needsShadowUpdate && this.renderer?.shadowMap) {
       this.renderer.shadowMap.needsUpdate = true;
       this._needsShadowUpdate = false;

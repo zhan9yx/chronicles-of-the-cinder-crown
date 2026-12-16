@@ -70,3 +70,11 @@ const creatureFamily = {
 营地默认读取已启用的 fauna/creature_families_ 系列包描述符。按外观元组选一条工厂，只构建靠近玩家的演员。扩充包时给每个条目实测 buildVisual，另验证包自己的 load 与 dispose。如果 load 调用全部条目的 createInstance，逐条验证该入口。外观目录覆盖和整包加载分别验收。
 
 对照 [骑乘联调](../../tests/turn16-interactions.test.js)。主机在 `worldPorts.resolveRide` 按 mount、update、restore 和下骑阶段返回实时许可、鞍锚、骨矩阵、骨盆坐标、负重和落脚条件。家养个体同时交 AnimalBonds 与 animalId。上骑成功才确认请求，恢复时核对原槽位。拍急转、出口被占、被打断和换乘各一次。
+
+## 从活动意图验到实际关节
+
+[FamilyRuntime](../../src/app/FamilyRuntime.js) 把本次野生、家养决策里的 guard 和 listen 交给已绑定的外观。保留原有 idle 回执，具备相应习性和双耳的骨架才播放 alert。已知方向可传演员局部偏航 `alertYaw`，单位为弧度。没有方向时个体按自身相位巡视。新决定和读档都会清除过时的警戒姿态。危险触发散逃、避险或回巢时，仍先执行主机决定。
+
+- 以鹿群换哨为例，两个活体跨时段轮换，近景拍当班个体侧耳、抬首和转向，核实另一只仍在取食或休息。兔竖耳后停住，狗歪头追听，猫压低头并轻摆尾尖。为不同耳型和体龄分别复验，只有耳形贴图的旧模应列为缺骨。
+- 营地把已确认的技能 ID 和时序交给 [动作驱动](../../src/core/creature_motion/CreatureMotionDriver.js)。切换装备和打断动作时，对照右臂、持物端、左臂与躯干，逐帧核对时间和触地。缺模型、缺动作、未获装备授权各报一项。相同模板的不同名字或播放速度不能算作新动作。
+- 运行 [第三批实模测试](../../tests/turn17-motion.test.js)，再按 [11 的验收流程](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 补齐完整过程与独立审片。族群样板通过后仍要复测批注指向的旧包 ID。

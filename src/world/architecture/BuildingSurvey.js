@@ -2,6 +2,7 @@ import { DEFAULT_CAPSULE_CONFIG } from '../../physics/KinematicCapsule.js';
 import { surveyAttachment } from '../../core/geometry/AttachmentSurvey.js';
 import { footprint, stanceCell, walkSurface } from './WalkSurface.js';
 import { surveyAccess } from './AccessSurvey.js';
+import { surveyApertures } from './ApertureSurvey.js';
 
 // VoxelCraftKernel inspects the authoring canvas before meshing. Reproduce the
 // mesher's vote at the pitch it actually emitted. A gutter is not a wall, and
@@ -182,8 +183,11 @@ export function surveyBuilding(entry,handle,raw,layout,{scale=1,retain=false,blo
     throw TypeError('Invalid building attachments');
   for (const required of declared.attachments ?? [])
     if (!attachments.some(a=>a.id===required.id)) issue('missing_attachment',{id:required.id});
+  for (const slot of layout?.slots ?? []) if (['sign','column'].includes(slot.kind) &&
+    !attachments.some(a=>a.id===slot.id)) issue('missing_attachment',{id:slot.id});
   const grid=buildingGrid(raw,handle);
   if (!grid) issue('missing_grid');
+  const apertures=surveyApertures(entry,handle,grid,layout);
   const joints=attachments.map(a=>surveyAttachment(grid,a));
   const spec={entrances,targets:[...targets.values()],rooms,stories,floors,
     connectors:layout?.connectors ?? actual.connectors ?? declared.connectors ?? [],slots:layout?.slots};
@@ -198,10 +202,12 @@ export function surveyBuilding(entry,handle,raw,layout,{scale=1,retain=false,blo
     {status:'unverified',findings:findings.filter(f=>['missing_entrances','missing_targets','missing_grid'].includes(f.code)),routes:[]};
   const inconsistent=findings.some(f=>['story_count','floor_height','layout_not_built','missing_attachment'].includes(f.code));
   const declaration={status:inconsistent?'failed':findings.length?'unverified':'passed'};
-  const status=combinedStatus([declaration,access,...joints]);
-  for (const report of [access,...joints]) for (const f of report.findings) if (!findings.includes(f)) findings.push(f);
+  const reports=[access,...joints];
+  if (apertures) reports.push(apertures);
+  const status=combinedStatus([declaration,...reports]);
+  for (const report of reports) for (const f of report.findings) if (!findings.includes(f)) findings.push(f);
   const result={status,findings,profile,cellM:grid?.cellM ?? null,origin:grid?.origin ?? null,
-    stories:stories ?? null,floors:meta?.floors ?? null,access,attachments:joints};
+    stories:stories ?? null,floors:meta?.floors ?? null,access,attachments:joints,...(apertures && {apertures})};
   if (retain && status==='passed') snapshots.set(layout ?? result,{...state,grid:snapshot(grid)});
   return result;
 }

@@ -321,7 +321,9 @@ export class WildernessStream {
       e.animState=clip==='death'?'dead':clip;
       const h=e.campVisual;
       if (h) {
-        const params=active?{actionElapsed:active.elapsedMs/1000}:{};
+        const params=active?{actionElapsed:active.elapsedMs/1000,skillId:active.skillId,
+          timeline:{startMs:active.startMs,activeAtMs:active.activeAtMs,recoverAtMs:active.recoverAtMs,
+            endMs:active.endMs,elapsedMs:active.elapsedMs}}:{activity:d?.activity};
         if (e.motionTerrain) {
           e.motionTerrain(params);
           if (moving && dt>0) params.speedMps=Math.hypot(p.x-startX,p.z-startZ)/dt;

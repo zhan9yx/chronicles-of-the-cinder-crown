@@ -95,7 +95,10 @@ export function resolveFixtureWater(handle,features) {
   const rows=survey.candidates.map((c,i)=>({c,p:legacy[i]}));
   const tiers=rows.filter(r=>r.c.kind==='surface').sort((a,b)=>a.c.levelY-b.c.levelY);
   if (!tiers.length || survey.findings.some(f=>f.code==='surface_tilted')) return {survey};
-  const tiered=tiers.length>1 && rows.some(r=>r.c.kind==='cascade');
+  // Separate stream pools are not tiers of one octagonal fountain.
+  const tiered=tiers.length>1 && rows.some(r=>r.c.kind==='cascade') &&
+    tiers.every(({p})=>Math.hypot(p.position[0]-tiers[0].p.position[0],
+      p.position[2]-tiers[0].p.position[2])<1e-5);
   const pools=tiers.map(({c,p})=>poolOf(c,p,tiered));
   const flows=[];
   for (const {c,p} of rows) {
@@ -110,14 +113,15 @@ export function resolveFixtureWater(handle,features) {
       // A descending tap requires explicit pour data. Never infer direction
       // from a file name or mount a rising stream through a solid pedestal.
       if (!tiered && (!top || top<pool.levelY)) continue;
-      const offset=Math.min(...tiers[i].p.size)*.365;
+      const diameter=Math.min(...tiers[i].p.size);
+      const offset=Math.max(0,Math.min(diameter*.365,(diameter-c.widthM)/2-.001));
       if (nozzleY>pool.levelY && nozzleY<c.upper[1]) flows.push({...flow,kind:'jet',
         source:[x,nozzleY,z],landingXZ:[x+offset,z],apexY:c.upper[1]});
     } else {
       const angle=p.rotation?.[1]??0;
       const spanXZ=[Math.cos(angle),-Math.sin(angle)||0];
       const dx=-spanXZ[1],dz=spanXZ[0];
-      const center=tiers[i+1]?.p.position;
+      const center=tiered && tiers[i+1]?.p.position;
       const edge=center && lipEdge(probe,pools[i+1],center,dx,dz);
       let source=c.upper;
       if (edge) {
@@ -129,5 +133,17 @@ export function resolveFixtureWater(handle,features) {
       flows.push({...flow,source,kind:'cascade',spanXZ});
     }
   }
-  return {layout:readWaterLayout({version:2,pools,flows}),survey,tint:tiers[0].p.tint};
+  // Suppress just the unresolved legacy stream, never the whole asset or
+  // other valid flows. Retain a strict finding for the author. An explicit
+  // v2 declaration above always goes through the full layout validator.
+  const valid=flows.filter(flow=>{
+    try {readWaterLayout({version:2,pools,flows:[flow]});return true;}
+    catch (error) {
+      if (!['Water layout: landing outside pool','Water layout: fall direction'].includes(error.message)) throw error;
+      survey.status='failed';
+      survey.findings.push({code:'legacy_flow_rejected',subjectId:flow.id,measured:{reason:error.message}});
+      return false;
+    }
+  });
+  return {layout:readWaterLayout({version:2,pools,flows:valid}),survey,tint:tiers[0].p.tint};
 }

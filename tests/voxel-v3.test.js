@@ -7,6 +7,7 @@ import {convertHandleToThreeGroup, AssetMuseumViewer,parseViewerUrlParams} from 
 import {ResourceScope} from '../src/core/ResourceScope.js';
 import {categoryIndex} from '../src/core/VoxelV3Standards.js';
 import {grid,paint,finish,upgrade} from '../src/core/VoxelV3SurfaceCraft.js';
+import {W07_RURAL_BUILDERS} from '../src/content/packs/buildings_rural/mastercraftPart1.js';
 
 const packs=new URL('../src/content/packs/',import.meta.url);
 const entries=new Map();
@@ -121,7 +122,14 @@ test('11 production descriptors, LOD, bound Three hierarchies and lifecycle',()=
     assert.equal(h.craftTier,'v3_mastercraft');
     assert.equal(cv.stats.totalVertices,h.stats.vertexCount);
     assert.equal(cv.stats.drawCalls,h.stats.drawCalls);
-    const b=new Box3().setFromObject(cv.group);
+    // The descriptor bounds describe the voxel hull. Live sheets can hang
+    // outside it, so check the two sets of submitted geometry independently.
+    const b=new Box3();
+    const sheets=new Set(cv.binding?.meshes);
+    for(const child of cv.group.children){
+      if(!sheets.has(child))b.expandByObject(child);
+      else assert.ok(!new Box3().setFromObject(child).isEmpty(),e.id);
+    }
     for(const key of ['min','max'])for(const k of ['x','y','z'])assert(Math.abs(b[key][k]-e.bounds[key][k])<.001,e.id);
     if(h.animate){
       const nodes=Object.values(h.joints);
@@ -140,22 +148,24 @@ test('11 production descriptors, LOD, bound Three hierarchies and lifecycle',()=
 });
 
 test('negative controls reject damaged geometry and frozen or idle-only rigs',()=>{
-  function corrupt(index,fn){
+  function corrupt(index,fn,build=get(index).buildVisual){
     const e=get(index);
     return inspect(e,{build(ctx){
       let g;
-      const h=e.buildVisual({...ctx,inspectGrid:(grid,...args)=>{g=grid;ctx.inspectGrid?.(grid,...args);}});
+      const h=build({...ctx,inspectGrid:(grid,...args)=>{g=grid;ctx.inspectGrid?.(grid,...args);}});
       if(!ctx.lodLevel)fn(g,h);
       return h;
     }}).issues;
   }
+  // LA26 is a single-storey hovel. Sabotage the real two-storey W07
+  // builder retained in the pack to keep all three negative controls.
   const issues=corrupt(1,(g,h)=>{
-    const {mid,d,plate}=h.interiorMeta.plan;
-    g.set(mid,8,d,0xffffff);
+    const {mid,d,plate,grade}=h.interiorMeta.plan;
+    g.set(mid,grade+4,d,0xffffff);
     g.clearBox(0,plate,0,g.dimX-1,plate,g.dimZ-1);
-    const {x,z}=h.interiorMeta.stairwell;
-    g.clear(x+5,6,z-2);
-  });
+    const {x,z,rise}=h.interiorMeta.stairwell;
+    g.clear(x+5,grade-1+rise,z-2);
+  },ctx=>W07_RURAL_BUILDERS[get(1).id].build(get(1).id,ctx));
   for(const code of ['BLOCKED_DOOR','EAVE_GAP','MISSING_TREAD'])assert(issues.includes(code),issues.join(','));
   assert(corrupt(6,g=>{g.cells[g.drapes[0][44]]=0;}).includes('DRAPE_GAP'));
   assert(corrupt(4,g=>g.set(1,23,1,0xfeeadd)).includes('DISCONNECTED(2)'));
@@ -311,9 +321,19 @@ test('cutaway planes, clip selection and pause toggle through viewer handlers',(
       AssetMuseumViewer.prototype._configurePreview.call(viewer,h,i===2,{y:10},h.bounds.min.y);
       if(i===2){
         const material=cv.group.children[0].material;
-        bar.children[2].onclick();assert.equal(material.clippingPlanes[0].constant,2.52);
-        bar.children[1].onclick();assert.equal(material.clippingPlanes[0].constant,5.45);
-        bar.children[0].onclick();assert.equal(material.clippingPlanes.length,0);
+        // Use the delivered story heights, not a previous sculpt's ceiling.
+        // A below-grade foundation can add an independent lower clip.
+        const [first,second]=h.interiorMeta.storyHeightsMeters;
+        assert.ok(first>1.75 && second>1.75);
+        const upper=()=>material.clippingPlanes.filter(p=>p.normal.y===-1).map(p=>p.constant);
+        bar.children[2].onclick();assert.deepEqual(upper(),[first-.48]);
+        bar.children[1].onclick();assert.deepEqual(upper(),[first+second-.55]);
+        bar.children[0].onclick();assert.deepEqual(upper(),[]);
+        assert.equal(material.clippingPlanes.length,h.bounds.min.y<-.3?1:0);
+      }else if(i===10 && !h.animate){
+        assert.equal(h.bounds.min.y,0);
+        assert.equal(bar.children.some(b=>b.textContent==='暂停'),false);
+        assert.equal(bar.childElementCount,cv.binding?1:0);
       }else{
         bar.children[4].onclick();assert.equal(viewer.activeClip,h.clips[4]);
         bar.children[5].onclick();assert(viewer.paused);

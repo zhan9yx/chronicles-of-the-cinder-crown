@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { featureSpec } from '../../../src/core/asset_runtime/KineticAndWaterDriver.js';
+import { inspectSurfaceSpec } from '../../../src/core/asset_runtime/SurfaceSpec.js';
 import { compileRoomKit } from '../../../src/world/architecture/RoomKit.js';
 import { buildBuildingVisual } from '../../../src/world/architecture/BuildingVisual.js';
 import { combinedStatus } from '../../../src/world/architecture/BuildingSurvey.js';
@@ -20,13 +22,20 @@ function* variants(entry) {
   }
 }
 
-function fingerprint({grid,handle}) {
+function fingerprint({grid,handle},entry) {
   const hash=createHash('sha256');
   if (grid?.cells) hash.update(grid.cells);
   for (const buffer of handle?.object3D?.buffers ?? []) {
     hash.update(String(buffer.materialKey));
     for (const key of ['positions','colors','indices']) if (ArrayBuffer.isView(buffer[key])) hash.update(buffer[key]);
   }
+  // A glazed bay and an open one can share every static voxel. Compare only
+  // rendered sheet properties, never the slot name, input order or metadata.
+  const {glassPanes}=featureSpec(handle,entry);
+  const {normalized}=inspectSurfaceSpec({glassPanes});
+  const glass=normalized.glassPanes.filter(p=>p && p.opacity!==0)
+    .map(p=>JSON.stringify([p.position,p.rotation,p.size,p.tint,p.opacity ?? .58])).sort();
+  if (glass.length) hash.update(JSON.stringify(glass));
   return hash.digest('hex');
 }
 
@@ -48,7 +57,7 @@ export function inspectLayouts(entry,inspectShell) {
       shell ??= visual;
       for (const issue of visual.issues) issues.add(issue);
       const variantKey=near.layout?.variantKey ?? null;
-      const lods=builds.map((build,lodLevel)=>({lodLevel,digest:fingerprint(build),...build.report}));
+      const lods=builds.map((build,lodLevel)=>({lodLevel,digest:fingerprint(build,entry),...build.report}));
       const result={variantKey,slots:overrides ?? {},lods,status:combinedStatus(lods)};
       if (!changed) reference=lods[0].digest;
       else if (reference===lods[0].digest) {

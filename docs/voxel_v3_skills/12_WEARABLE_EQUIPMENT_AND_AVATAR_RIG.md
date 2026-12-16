@@ -37,6 +37,10 @@ const jacket = {
 
 ## 接入与交付检查
 
+展馆选中服饰后才加载[人体试穿](../../src/avatar/WearablePreview.js)。以该件 `entry.id` 调用 `entry.buildVisual({mode:'wearable', lodLevel})`，返回的 `garmentMeta.id` 或 `itemId` 必须匹配。通过 [WearableMounts](../../src/avatar/WearableMounts.js) 校验后，展馆只展示此件与独立角色，按角色动作检查贴合。没有独立缓冲的旧陈列件保留原样并标注缺件，不借用其他衣物。只声明槽位、染色或软区仍不能试穿。普通角色保留原有 27 个挂点。需要刚性头饰的角色可在 `createPlayableAvatar` 指定 `headSockets:true`，沿用标准 `head.crown` 和 `head.face` 矩阵。头饰以指定挂点的局部米制坐标交付。
+
+[黄铜矿灯盔](../../asset-viewer.html?asset=c3_ca_garment_miner_lantern_brass_helm&pack=pack_c3_culture_commonwealth_copperanvil&spin=0) 有单件展馆适配。对照原始格网，在副本中去掉砧座、支柱和盔内木芯，保留护颈、护鼻、灯匣和盔脊。按标准人形头部拟合到 `head.crown`，分别使用 `metallic_forged` 和 `emissive_rune`。换版后应由素材包直接提供独立穿戴描述，展馆优先使用该描述。此适配不授予主游戏装备、染色或掉落，也不代表其他旧件可穿。运行 `node --test tests/turn17-viewer.test.js` 检查两档挂接、头部包围盒与盔体三角形是否相交，以及换件释放。另验正侧背面、护颈和肩部的连续动作接触，以及不同角色体型。
+
 在 [穿戴展台](../../asset-viewer.html?asset=exemplar_wearable_avatar&craft=v3&spin=0) 切换两档细节，点“陈列底座”和“移除底座”，再验举臂、蹲伏、转身、格挡和披风。样板的 `descriptors` 分列上衣、护臂、帽、披风和提灯，`setMode` 只增删底座。物品本身的获取、消耗和栏位仍交给背包与装备服务。
 
 [主角外观](../../src/app/PlayerPerspective.js) 按装备版本查询目录或 `game.worldPorts.wearable(itemId)`。返回上面的描述，缺适配时返回 null。角色更换装备时一次验证整套，回退时保留原模型。按 Shift+V 核对第一人称的前臂、提灯、头部遮挡与投影，切回第三人称检查图层和镜头恢复。异形怪物通过 `buildMonster(appearance)` 进入同类挂接流程，须先实现骨骼映射。

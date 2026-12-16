@@ -27,7 +27,7 @@ export function probeEntry(packId,entry) {
     if (role==='storage_chest' && !signals.length) signals.push('review_storage_use');
     if (['workbench_anvil','cooking_hearth'].includes(role)) signals.push('station');
     if (['counter','dining_table'].includes(role) || fm?.supportsClutter) signals.push('surface');
-    if (type===6 && /cargo|merchant|freight|wagon|cart|barge|caravan/.test(id)) signals.push('cargo');
+    if (type===6 && /(?:^|_)(cargo|merchant|freight|wagon|cart|barge|caravan)(?:_|$)/.test(id)) signals.push('cargo');
     if (entry.category==='dish_tableware' && /platter|tray|banquet|feast|service/.test(id)) signals.push('serving');
   }
   const unresolved=signals.filter(key=>!(key==='serving' && spec?.item) &&
@@ -38,8 +38,8 @@ export function probeEntry(packId,entry) {
     motion:!!entry.motionProfile && !!entry.availableActions?.length};
 }
 
-export function auditCatalog(rows) {
-  const catalog=new Map(),signals={};
+export function auditCatalog(rows,{requireFit=true}={}) {
+  const catalog=new Map(),signals={},unmatched=[];
   const items=rows.filter(r=>r.spec?.item);
   for (const row of rows) {
     if (!row.id || catalog.has(row.id)) throw Error('Duplicate or missing id '+row.id);
@@ -47,7 +47,7 @@ export function auditCatalog(rows) {
     for (const key of row.signals) signals[key]=(signals[key]??0)+1;
     for (const p of row.spec?.ports??[]) {
       if (visibleKinds.includes(p.kind) && !items.some(i=>fitItem(p,i.spec.item).ok))
-        throw Error('No compatible asset '+row.id+'/'+p.id);
+        unmatched.push({id:row.id,portId:p.id,kind:p.kind,accepts:p.accepts,clearanceM:p.clearanceM});
     }
   }
   const count=fn=>rows.filter(fn).length;
@@ -55,5 +55,7 @@ export function auditCatalog(rows) {
     hosts:count(r=>r.spec?.ports),items:items.length,review:count(r=>r.signals.length),signals,
     creatures:count(r=>r.creature),motionDeclarations:count(r=>r.creature && r.motion),
     articulatedStorage:count(r=>r.joints && r.slots)};
-  return {catalog,summary};
+  if (requireFit && unmatched.length)
+    throw Error('No compatible asset '+unmatched.map(p=>p.id+'/'+p.portId).join(', '));
+  return {catalog,summary:{...summary,unmatchedPorts:unmatched.length},unmatched};
 }

@@ -515,3 +515,51 @@ test('action evidence needs three distinct times per required clip, on both LODs
     assert.ok(review(changed,job).reasons.includes('missing_action_sequences'));
   }
 });
+
+test('local pre-review is a separate signed decision over the exact captures and build',()=>{
+  const job={...plant,preReview:'local_hydrogen',requiredChecks:['contact']};
+  const evidence=evidenceFor(job);
+  const r=evidence.receipts[0];
+  r.checks.push({code:'contact',at:[1,2,3],measured:.002,status:'passed'});
+  sign(job,r);
+  assert.ok(review(evidence,job).reasons.includes('missing_hydrogen'));
+  const result={runtime:'local',model:'gemini-4-hydrogen-medium',runId:'test-run',
+    targetId:r.targetId,assetDigest:r.assetDigest,decision:'approved',reviewer:r.reviewer,
+    observations:{contact:'Both feet on measured support'},frames:r.captures.map(c=>c.sha256)};
+  function archive(overrides={}) {
+    const bytes=Buffer.from(JSON.stringify({...result,...overrides}));
+    evidence.files['run.json']=bytes;
+    r.hydrogen={path:'run.json',sha256:sha(bytes)};
+    sign(job,r);
+    return review(evidence,job);
+  }
+  assert.equal(archive().status,'passed');
+  assert.ok(archive({runtime:'remote'}).reasons.includes('hydrogen_identity_or_verdict'));
+  assert.ok(archive({observations:{}}).reasons.includes('missing_hydrogen_observation:contact'));
+  assert.ok(archive({frames:result.frames.slice(1)}).reasons.includes('hydrogen_frame_mismatch'));
+  assert.ok(archive({assetDigest:sha('stale')}).reasons.includes('hydrogen_identity_or_verdict'));
+  archive();
+  evidence.files['run.json'][0]=0;
+  assert.ok(review(evidence,job).reasons.includes('hydrogen_digest'));
+});
+
+test('Hydrogen must review the architecture views as well as same-screen captures',()=>{
+  const job={...queue.items[15],preReview:'local_hydrogen',requiredChecks:['access']};
+  const evidence=evidenceFor(job),receipt=evidence.receipts[0];
+  receipt.checks.push({code:'access',at:[0,0,0],measured:1,status:'passed'});
+  const verify=()=>{
+    const bytes=Buffer.from(JSON.stringify({runtime:'local',model:'flash',runId:'tower',
+      targetId:job.targetId,assetDigest:receipt.assetDigest,decision:'approved',reviewer:receipt.reviewer,
+      observations:{access:'Route through stair and landing'},frames:receipt.captures.map(c=>c.sha256)}));
+    evidence.files['run.json']=bytes;
+    receipt.hydrogen={path:'run.json',sha256:sha(bytes)};
+    sign(job,receipt);
+    return review(evidence,job);
+  };
+  assert.equal(verify().reasons.filter(r=>r.startsWith('missing_architecture_frame:')).length,8);
+  for (const [path,bytes] of Object.entries(evidence.files)) {
+    if (path.startsWith('captures/') && path.endsWith('.png'))
+      receipt.captures.push({...receipt.captures[0],path,sha256:sha(bytes),lod:path.endsWith('lod1.png')?1:0});
+  }
+  assert.equal(verify().status,'passed');
+});

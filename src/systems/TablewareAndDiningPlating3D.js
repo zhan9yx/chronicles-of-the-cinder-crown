@@ -33,6 +33,8 @@ import {
   createVoxelEmissiveMaterial
 } from '../engine/VoxelMesherAndShaders.js';
 import { CULINARY_RECIPES } from '../systems/FishingAndCookingSystem.js';
+import { createThermalVisual } from '../core/asset_runtime/ThermalVisual.js';
+import { activeMealTemperature, sampleMealTemperature, startMealTemperature } from '../domain/dining/ThermalStatus.js';
 
 export const TABLEWARE_MIN_VOXEL_SIZE_M = 0.016;
 export const TABLEWARE_MAX_VOXEL_SIZE_M = 0.022;
@@ -1612,25 +1614,9 @@ function sculptVesselAndFoodVolume(vesselSpec, entry, stage = 3) {
   return { vol, steamTopVoxelY };
 }
 
-function buildSteppedSteamPuffCluster3D(voxelSize = 0.018, sharedMats = {}) {
-  const puffGroup = new THREE.Group();
-  puffGroup.name = 'dining_micro_voxel_steam';
-  for (let i = 0; i < 3; i++) {
-    const pVol = new MicroVoxelVolume(5, 5, 5);
-    pVol.box(1, 1, 1, 3, 3, 3, 0xf8fafc, MAT_MATTE);
-    pVol.set(2, 4, 2, 0xffffff, MAT_MATTE);
-    const puffMesh = buildVoxelMeshGroup(
-      pVol,
-      voxelSize * 0.8,
-      { x: -2 * voxelSize * 0.8, y: 0, z: -2 * voxelSize * 0.8 },
-      sharedMats
-    );
-    puffMesh.position.set((i - 1) * 0.032, i * 0.045, ((i & 1) ? 1 : -1) * 0.016);
-    puffMesh.userData.steamPhase = i * 2.09;
-    puffGroup.add(puffMesh);
-  }
-  return puffGroup;
-}
+// The table's existing subtree ledger owns both the thermal geometry and its
+// material. Keep animation handles outside serializable Three userData.
+const thermalVisuals = new WeakMap();
 
 export function buildPlaceSettingCutleryAndMat3D(cutleryStyle = 'chopsticks', sharedMats = {}) {
   const vs = 0.016;
@@ -1683,9 +1669,8 @@ const _VESSEL_GEOM_PROTO_CACHE = new Map();
 export function buildPlatedFoodAndVesselMesh3D(itemOrOptions = {}, sharedMats = {}) {
   const opts =
     typeof itemOrOptions === 'string' ? { itemId: itemOrOptions } : itemOrOptions || {};
-  const entry = resolveFoodOrDrinkEntry(
-    opts.entry || opts.itemId || opts.dishId || opts.drinkId || opts
-  );
+  const source = opts.entry || opts.itemId || opts.dishId || opts.drinkId || opts;
+  const entry = resolveFoodOrDrinkEntry(source);
   const vesselId =
     opts.vesselId && TABLEWARE_VESSELS_24_CATALOG[opts.vesselId]
       ? opts.vesselId
@@ -1752,16 +1737,15 @@ export function buildPlatedFoodAndVesselMesh3D(itemOrOptions = {}, sharedMats = 
   const bodyClone = cached.protoGroup.clone(true);
   root.add(bodyClone);
 
-  const shouldEmitSteam =
-    stage > 0 &&
-    (opts.includeSteam !== undefined ? Boolean(opts.includeSteam) : Boolean(entry.isHot));
-
-  let steamGroup = null;
-  if (shouldEmitSteam) {
-    steamGroup = buildSteppedSteamPuffCluster3D(vs, sharedMats);
-    steamGroup.position.set(0, cached.steamOriginY, 0);
-    root.add(steamGroup);
-  }
+  const gameSec = opts.gameSec ?? 0;
+  const thermalStatus = stage === 0 || opts.includeSteam === false ||
+    (typeof source === 'string' && source !== entry.id) ? null :
+    Object.hasOwn(opts, 'thermalStatus') ? activeMealTemperature(opts.thermalStatus, gameSec) :
+      startMealTemperature(entry, gameSec);
+  const visual = thermalStatus && createThermalVisual({
+    root, kind:thermalStatus.kind, originY:cached.steamOriginY,
+  });
+  if (visual) thermalVisuals.set(root, visual);
 
   root.userData = {
     entryId: entry.id,
@@ -1773,27 +1757,26 @@ export function buildPlatedFoodAndVesselMesh3D(itemOrOptions = {}, sharedMats = 
     consumptionStage: stage,
     filledVoxelCount: cached.filledVoxelCount,
     isEmptyVessel: stage === 0,
-    isSteaming: Boolean(steamGroup),
+    thermalStatus,
+    isSteaming: false,
     steamOriginY: cached.steamOriginY,
-    steamGroup
+    steamGroup: visual?.node ?? null
   };
-
+  animatePlatedSteamVisuals3D(root, opts.animationSec ?? 0, opts.ambientC, gameSec);
   return root;
 }
 
-export function animatePlatedSteamVisuals3D(vesselRoot, elapsedSec = 0) {
-  const ud = vesselRoot?.userData;
-  const steamGroup = ud?.steamGroup;
-  if (!steamGroup || !steamGroup.visible) return;
-  for (let i = 0; i < steamGroup.children.length; i++) {
-    const puff = steamGroup.children[i];
-    const phase = Number(puff.userData?.steamPhase || 0);
-    const cyc = ((elapsedSec * 0.55 + phase * 0.31) % 1 + 1) % 1;
-    puff.position.y = cyc * 0.14;
-    puff.position.x = Math.sin(elapsedSec * 1.9 + phase) * 0.022;
-    puff.position.z = Math.cos(elapsedSec * 1.6 + phase) * 0.018;
-    const s = 0.65 + Math.sin(cyc * Math.PI) * 0.45;
-    puff.scale.setScalar(Math.max(0.25, s));
+export function animatePlatedSteamVisuals3D(vesselRoot, elapsedSec = 0, ambientC = 20, gameSec = elapsedSec) {
+  const visual = thermalVisuals.get(vesselRoot);
+  if (!visual) return;
+  const ud = vesselRoot.userData;
+  const state = sampleMealTemperature(ud.thermalStatus, gameSec, ambientC);
+  visual.update(state, elapsedSec);
+  ud.isSteaming = state.effect === 'steam';
+  ud.thermalEffect = state.effect;
+  if (!state.kind) {
+    ud.thermalStatus = null;
+    thermalVisuals.delete(vesselRoot);
   }
 }
 
@@ -2706,6 +2689,8 @@ export class TabletopDiningPlatingDirector3D {
       idempotentReplays: 0
     };
     this.elapsedSec = 0;
+    this.gameSeconds = options.gameSeconds;
+    this.ambientCAt = options.ambientCAt;
     this._orderSeq = 1;
     this._disposed = false;
   }
@@ -2748,6 +2733,27 @@ export class TabletopDiningPlatingDirector3D {
 
   getSeatOrder(tableId, seatIndex = 0) {
     return this.activeSeatOrders.get(this._buildSeatKey(tableId, seatIndex)) || null;
+  }
+
+  _thermalContext(position) {
+    return {
+      gameSec:this.gameSeconds?.() ?? this.elapsedSec,
+      animationSec:this.elapsedSec,
+      ambientC:this.ambientCAt ? this.ambientCAt(position) : 20,
+    };
+  }
+
+  _updateTemperatures(rec) {
+    if (!rec.dishThermalStatus && !rec.drinkThermalStatus) return;
+    const {gameSec, animationSec, ambientC} = this._thermalContext(rec.tableWorldPos);
+    rec.dishThermalStatus = activeMealTemperature(rec.dishThermalStatus, gameSec);
+    rec.drinkThermalStatus = activeMealTemperature(rec.drinkThermalStatus, gameSec);
+    animatePlatedSteamVisuals3D(rec.dishMesh, animationSec, ambientC, gameSec);
+    animatePlatedSteamVisuals3D(rec.drinkMesh, animationSec + 0.7, ambientC, gameSec);
+    if (rec.currentStage === 3) {
+      rec.state = rec.dishMesh.userData.isSteaming || rec.drinkMesh.userData.isSteaming
+        ? 'steaming_fresh' : 'served_fresh';
+    }
   }
 
   _computeSeatTransform({
@@ -2863,8 +2869,18 @@ export class TabletopDiningPlatingDirector3D {
     const placematMesh = buildPlaceSettingCutleryAndMat3D(cutleryStyle, this.sharedMaterials);
     seatAnchor.add(placematMesh);
 
+    const context = this._thermalContext(tableWorldPos);
+    // Older unregistered menu ids can fall back to a generic display model.
+    // They must not inherit that model's temperature or gameplay benefit.
+    const servingStatus = (key, id, entry) => Object.hasOwn(orderParams, key)
+      ? activeMealTemperature(orderParams[key], context.gameSec, entry)
+      : id && id !== entry.id ? null : startMealTemperature(entry, context.gameSec);
+    const dishThermalStatus = servingStatus('dishThermalStatus', orderParams.dishId, dishEntry);
+    const drinkThermalStatus = servingStatus('drinkThermalStatus', orderParams.drinkId, drinkEntry);
     const dishMesh = buildPlatedFoodAndVesselMesh3D(
       {
+        ...context,
+        thermalStatus:dishThermalStatus,
         entry: dishEntry,
         vesselId: dishVesselSpec.id,
         stage: 3
@@ -2876,6 +2892,8 @@ export class TabletopDiningPlatingDirector3D {
 
     const drinkMesh = buildPlatedFoodAndVesselMesh3D(
       {
+        ...context,
+        thermalStatus:drinkThermalStatus,
         entry: drinkEntry,
         vesselId: drinkVesselSpec.id,
         stage: 3
@@ -2923,6 +2941,8 @@ export class TabletopDiningPlatingDirector3D {
       bussingDelaySec: Math.max(0, Number(orderParams.bussingDelaySec ?? 2.0)),
       stageZeroReachedAtSec: null,
       morselsSharedCount: 0,
+      dishThermalStatus,
+      drinkThermalStatus,
       dishEntry,
       drinkEntry,
       dishVesselId: dishVesselSpec.id,
@@ -2951,6 +2971,9 @@ export class TabletopDiningPlatingDirector3D {
     if (!record || record.currentStage === nextStage) return;
     record.currentStage = nextStage;
     this._geometryLedger.totalStageSwaps += 1;
+    const context = this._thermalContext(record.tableWorldPos);
+    record.dishThermalStatus = nextStage ? activeMealTemperature(record.dishThermalStatus, context.gameSec) : null;
+    record.drinkThermalStatus = nextStage ? activeMealTemperature(record.drinkThermalStatus, context.gameSec) : null;
 
     if (record.dishMesh) {
       record.seatAnchor.remove(record.dishMesh);
@@ -2965,6 +2988,8 @@ export class TabletopDiningPlatingDirector3D {
 
     record.dishMesh = buildPlatedFoodAndVesselMesh3D(
       {
+        ...context,
+        thermalStatus:record.dishThermalStatus,
         entry: record.dishEntry,
         vesselId: record.dishVesselId,
         stage: nextStage
@@ -2977,6 +3002,8 @@ export class TabletopDiningPlatingDirector3D {
 
     record.drinkMesh = buildPlatedFoodAndVesselMesh3D(
       {
+        ...context,
+        thermalStatus:record.drinkThermalStatus,
         entry: record.drinkEntry,
         vesselId: record.drinkVesselId,
         stage: nextStage
@@ -3036,12 +3063,7 @@ export class TabletopDiningPlatingDirector3D {
     const autoConsume = options.autoAdvanceConsumption !== false;
 
     for (const rec of this.activeSeatOrders.values()) {
-      if (rec.dishMesh?.userData?.isSteaming) {
-        animatePlatedSteamVisuals3D(rec.dishMesh, this.elapsedSec);
-      }
-      if (rec.drinkMesh?.userData?.isSteaming) {
-        animatePlatedSteamVisuals3D(rec.drinkMesh, this.elapsedSec + 0.7);
-      }
+      this._updateTemperatures(rec);
       if (autoConsume && rec.currentStage > 0 && dt > 0) {
         this.advanceSeatConsumption3D(rec.seatKey, dt / rec.totalDurationSec);
       }
@@ -3184,12 +3206,7 @@ export class TabletopDiningPlatingDirector3D {
       if (!rec.isAmbientNpcOrder) continue;
       if (targetTableIdSet.size > 0 && !targetTableIdSet.has(rec.tableId)) continue;
 
-      if (rec.dishMesh?.userData?.isSteaming) {
-        animatePlatedSteamVisuals3D(rec.dishMesh, this.elapsedSec);
-      }
-      if (rec.drinkMesh?.userData?.isSteaming) {
-        animatePlatedSteamVisuals3D(rec.drinkMesh, this.elapsedSec + 0.7);
-      }
+      this._updateTemperatures(rec);
 
       if (dtSec > 0 && rec.currentStage > 0) {
         const prevStage = rec.currentStage;
@@ -3484,6 +3501,7 @@ export class TabletopDiningPlatingDirector3D {
 
   serializeState() {
     const orders = [];
+    const gameSec = this.gameSeconds?.() ?? this.elapsedSec;
     for (const rec of this.activeSeatOrders.values()) {
       orders.push({
         orderId: rec.orderId,
@@ -3508,6 +3526,8 @@ export class TabletopDiningPlatingDirector3D {
         morselsSharedCount: rec.morselsSharedCount,
         dishId: rec.dishEntry?.id || null,
         drinkId: rec.drinkEntry?.id || null,
+        dishThermalStatus: activeMealTemperature(rec.dishThermalStatus, gameSec),
+        drinkThermalStatus: activeMealTemperature(rec.drinkThermalStatus, gameSec),
         dishVesselId: rec.dishVesselId,
         drinkVesselId: rec.drinkVesselId,
         cutleryStyle: rec.cutleryStyle,
@@ -3557,6 +3577,8 @@ export class TabletopDiningPlatingDirector3D {
           bussingDelaySec: item.bussingDelaySec,
           dishId: item.dishId,
           drinkId: item.drinkId,
+          dishThermalStatus: item.dishThermalStatus ?? null,
+          drinkThermalStatus: item.drinkThermalStatus ?? null,
           dishVesselId: item.dishVesselId,
           drinkVesselId: item.drinkVesselId,
           cutleryStyle: item.cutleryStyle,

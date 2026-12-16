@@ -126,6 +126,7 @@ function buildingReview(item, current, receipt, read, report) {
   const survey = current?.architecture;
   if (!record(survey) || !record(survey.channels)) return report('missing_architecture');
   const { errors = [], digest: declared, ...row } = survey;
+  if (item.architectureDigest && sha(JSON.stringify(row))!==item.architectureDigest) report('changed_architecture',true);
   if (row.id !== item.targetId || !Array.isArray(row.issues) || row.issues.length ||
       !Array.isArray(errors) || errors.length || (declared && declared !== sha(JSON.stringify(row)))) {
     report('invalid_architecture', true);
@@ -145,6 +146,11 @@ function buildingReview(item, current, receipt, read, report) {
       if (!text(legacy.author) || legacy.author !== receipt.owner || !text(legacy.reviewer) ||
           person(legacy.author) === person(legacy.reviewer))
         report('architecture_identity', true);
+    } else if (item.preReview==='local_hydrogen' &&
+        !(Array.isArray(receipt.captures) && receipt.captures.some(shot=>shot?.sha256===sha(data)))) {
+      // Bind the architect's actual view set to the model review as well.
+      // A pair of unrelated, signed world frames cannot stand in for it.
+      report('missing_architecture_frame:'+file);
     }
     return data;
   });
@@ -208,6 +214,32 @@ function captures(item, current, receipt, read, register, report) {
   if (active && !groups.some(sequence)) report('missing_sequence');
   if (groups.some(paired) && groups.some(together) && groups.some(sequence) &&
       !groups.some(g => paired(g) && together(g) && sequence(g))) report('mixed_sessions', true);
+}
+
+// Require the separately archived local model output, bound to the exact
+// asset and captures reviewed. The local operator still authenticates the run.
+function localReview(item,receipt,read,report) {
+  const h=receipt.hydrogen;
+  if (!h || !text(h.path) || !digest(h.sha256)) return report('missing_hydrogen');
+  let result;
+  try {
+    const raw=read(h.path);
+    if (sha(raw)!==h.sha256) return report('hydrogen_digest',true);
+    result=JSON.parse(raw);
+  } catch (error) {
+    return report('invalid_hydrogen',error.code!=='ENOENT');
+  }
+  if (!record(result) || result.runtime!=='local' ||
+      !['gemini-4-hydrogen-medium','gemini-4-hydrogen-flash','flash'].includes(result.model) ||
+      !text(result.runId) || result.targetId!==item.targetId || result.assetDigest!==receipt.assetDigest ||
+      result.decision!=='approved' || result.reviewer!==receipt.reviewer)
+    return report('hydrogen_identity_or_verdict',true);
+  const shots=new Set(Array.isArray(receipt.captures)?receipt.captures.map(s=>s?.sha256):[]);
+  if (!Array.isArray(result.frames) || result.frames.length!==shots.size ||
+      new Set(result.frames).size!==shots.size || !result.frames.every(hash=>shots.has(hash)))
+    report('hydrogen_frame_mismatch',true);
+  for (const code of item.requiredChecks ?? [])
+    if (!text(result.observations?.[code])) report('missing_hydrogen_observation:'+code);
 }
 
 function checkBuild(item, current, receipt, read, report) {
@@ -308,6 +340,8 @@ export function checkWorldReview({ queue, evidence = {}, strict = false }) {
       !(record(evidence) || text(evidence))) throw TypeError('Invalid review request');
   for (const [rows, field] of [[items, 'annotationId'], [supplemental, 'supplementalId']]) {
     for (const row of rows) {
+      if (queue.version===3 && (row?.preReview!=='local_hydrogen' || !row.requiredChecks?.length))
+        throw TypeError('Missing local pre-review requirements');
       if (!record(row) || !validIdentity(row) || !key(row[field]) || !key(row.targetId) || !text(row.verify) ||
           !Array.isArray(row.seats) || !row.seats.length || !row.seats.every(key) ||
           (row.requiredSequences !== undefined && !(Array.isArray(row.requiredSequences) &&
@@ -359,6 +393,11 @@ export function checkWorldReview({ queue, evidence = {}, strict = false }) {
     if (!text(owner) || !text(reviewer)) report('missing_identity');
     else if (person(owner) === person(reviewer)) report('self_review', true);
 
+    if (item.preReview==='local_hydrogen') {
+      if (item.owner && item.owner!==owner) report('builder_mismatch',true);
+      if (item.assetDigest && item.assetDigest!==receipt.assetDigest) report('changed_intake',true);
+      localReview(item,receipt,read,report);
+    }
     checkBuild(item, build, receipt, read, report);
     measurements(item, receipt.checks, report);
     captures(item, build, receipt, read, register(receipt, report), report);

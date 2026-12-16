@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three';
+import { activeMealTemperature, startMealTemperature } from '../domain/dining/ThermalStatus.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -16453,6 +16454,7 @@ export class CookingSystemV10 {
     this._lastProcessedIntervalSeq = null;
     this._lastSyncedTotalGameSeconds = 0;
     this.elapsedGameSeconds = 0;
+    this._gameSeconds = options.gameSeconds;
 
     this._onDishCookedCallbacks = [];
 
@@ -16514,7 +16516,7 @@ export class CookingSystemV10 {
     if (this._worldClock && typeof this._worldClock.getTotalGameSeconds === 'function') {
       return this._worldClock.getTotalGameSeconds();
     }
-    return this.elapsedGameSeconds;
+    return this._gameSeconds?.() ?? this.elapsedGameSeconds;
   }
 
   bindWorldClock(worldClock) {
@@ -16560,6 +16562,10 @@ export class CookingSystemV10 {
     this.elapsedGameSeconds = toSec;
 
     if (this.activeMealBuff && typeof this.activeMealBuff.remainingGameSeconds === 'number') {
+      if (this.activeMealBuff.thermalStatus &&
+          !activeMealTemperature(this.activeMealBuff.thermalStatus, toSec)) {
+        this.activeMealBuff.thermalStatus = null;
+      }
       this.activeMealBuff.remainingGameSeconds = Math.max(
         0,
         this.activeMealBuff.remainingGameSeconds - elapsedSec
@@ -17702,6 +17708,7 @@ export class CookingSystemV10 {
     const dishInstance = {
       uid: `dish_inst_${this._dishSeq++}`,
       recipeId: `emergent_${utensilId}_${this._dishSeq}`,
+      thermalStatus: startMealTemperature({category:utensilDef.techniqueId}, this._getCurrentGameSeconds()),
       isDungeonMeshiDish: emergentMonsterPrep.hasMonsterIngredients,
       monsterPrepState: emergentMonsterPrep.monsterPrepState,
       monsterPrepMultiplier: emergentMonsterPrep.prepMultiplier,
@@ -17921,6 +17928,7 @@ export class CookingSystemV10 {
       name: recipe.name,
       displayName,
       category: recipe.category,
+      thermalStatus: startMealTemperature(recipe, this._getCurrentGameSeconds()),
       utensilId,
       utensilNameZh: utensilDef.nameZh,
       cookingTechnique: recipe.cookingTechnique || chosenTechnique,
@@ -18458,7 +18466,9 @@ export class CookingSystemV10 {
     let dish = null;
     if (typeof dishOrUid === 'string') {
       const normalizedDishRecipe = dishOrUid.startsWith('dish_') ? dishOrUid.slice(5) : dishOrUid;
-      const idx = this.cookedDishes.findIndex(
+      // A purchased plate is a distinct item even if the pouch contains the same recipe.
+      const served = partyContext.alreadyConsumedFromInventory && Object.hasOwn(partyContext, 'servedTemperature');
+      const idx = served ? -1 : this.cookedDishes.findIndex(
         (d) => d.uid === dishOrUid || d.recipeId === dishOrUid || d.itemId === dishOrUid || d.recipeId === normalizedDishRecipe
       );
       if (idx >= 0) {
@@ -18469,6 +18479,7 @@ export class CookingSystemV10 {
         dish = {
           uid: `direct_${this._dishSeq++}`,
           recipeId: rec.id,
+          thermalStatus: served ? partyContext.servedTemperature : startMealTemperature(rec, this._getCurrentGameSeconds()),
           name: rec.name,
           displayName: rec.name,
           category: rec.category,
@@ -18630,6 +18641,7 @@ export class CookingSystemV10 {
 
     this.activeMealBuff = {
       recipeId: dish.recipeId,
+      thermalStatus: activeMealTemperature(dish.thermalStatus, appliedAtGameSec, recForReactions ?? dish),
       dishName: dish.displayName,
       isThreeCourseBanquet: false,
       isGreatSuccess: dish.isGreatSuccess,
@@ -18657,6 +18669,8 @@ export class CookingSystemV10 {
     const mealInstantHeal = Number(
       dish.buffEffects?.instantHealHp || dish.buffEffects?.satietyInstantHealHp || 0
     );
+    const servingNote = this.activeMealBuff.thermalStatus?.kind === 'warm' ? '趁热' :
+      this.activeMealBuff.thermalStatus?.kind === 'chilled' ? '趁凉' : '';
     return {
       ok: true,
       isDubious: false,
@@ -18665,8 +18679,8 @@ export class CookingSystemV10 {
       companionReactions,
       messageZh:
         companionReactions.length > 0
-          ? `全队趁热享用了《${dish.displayName}》！${companionReactions.map((r) => `${r.companionName}大为赞叹（默契 +${r.affinityGained}，连携暴击率 +${r.linkCritBonusPct}%）`).join('；')}！`
-          : `全队趁热享用了《${dish.displayName}》，${dish.buffSummaryZh || '获得了丰盛的营火料理增益'}！`,
+          ? `全队${servingNote}享用了《${dish.displayName}》！${companionReactions.map((r) => `${r.companionName}大为赞叹（默契 +${r.affinityGained}，连携暴击率 +${r.linkCritBonusPct}%）`).join('；')}！`
+          : `全队${servingNote}享用了《${dish.displayName}》，${dish.buffSummaryZh || '获得了丰盛的营火料理增益'}！`,
     };
   }
 
@@ -18715,6 +18729,7 @@ export class CookingSystemV10 {
     return {
       hasActiveMeal: true,
       dishName: this.activeMealBuff.dishName,
+      thermalStatus: activeMealTemperature(this.activeMealBuff.thermalStatus, this._getCurrentGameSeconds()),
       durationGameSeconds: this.activeMealBuff.durationGameSeconds ?? 0,
       remainingGameSeconds: this.activeMealBuff.remainingGameSeconds ?? 0,
       appliedAtGameSec: this.activeMealBuff.appliedAtGameSec ?? 0,
@@ -18803,7 +18818,7 @@ export class CookingSystemV10 {
   serialize() {
     return {
       version: 14,
-      elapsedGameSeconds: this.elapsedGameSeconds,
+      elapsedGameSeconds: this._getCurrentGameSeconds(),
       activeUtensilId: this.activeUtensilId,
       ingredients: { ...this.ingredients },
       unlockedRecipes: Array.from(this.unlockedRecipes),
@@ -18826,6 +18841,10 @@ export class CookingSystemV10 {
 
   deserialize(data = {}) {
     if (!data || typeof data !== 'object') return this;
+    if (Number.isFinite(data.elapsedGameSeconds) && data.elapsedGameSeconds >= 0) {
+      this.elapsedGameSeconds = data.elapsedGameSeconds;
+      this._lastSyncedTotalGameSeconds = this.elapsedGameSeconds;
+    }
     if (data.ingredients) {
       for (const k of Object.keys(this.ingredients)) delete this.ingredients[k];
       for (const [rawKey, qty] of Object.entries(data.ingredients)) {
@@ -18910,6 +18929,10 @@ export class CookingSystemV10 {
     this.activeMealBuff = data.activeMealBuff
       ? JSON.parse(JSON.stringify(data.activeMealBuff))
       : null;
+    if (this.activeMealBuff?.thermalStatus) {
+      this.activeMealBuff.thermalStatus = activeMealTemperature(this.activeMealBuff.thermalStatus,
+        this._getCurrentGameSeconds(), RECIPES_BY_ID[this.activeMealBuff.recipeId]);
+    }
     if (data.companionTableAffinity) {
       for (const [cid, state] of Object.entries(data.companionTableAffinity)) {
         if (this.companionTableAffinity[cid]) {
@@ -18956,9 +18979,11 @@ export class FishingAndCookingManager {
   constructor(options = {}) {
     const sharedIngredients = createStarterPantryInventory(options.initialIngredients);
 
+    this.tabletopDiningDirector = options.tabletopDiningDirector;
     this.cooking = new CookingSystemV10({
       seed: options.seed ? `${options.seed}::cooking` : undefined,
       sharedInventory: sharedIngredients,
+      gameSeconds: options.gameSeconds,
     });
 
     this.macroWorld = options.macroWorld || options.macroGraph || null;
@@ -19318,6 +19343,7 @@ export class FishingAndCookingManager {
       version: 11,
       fishing: this.fishing.serialize(),
       cooking: this.cooking.serialize(),
+      ...(this.tabletopDiningDirector ? {tabletop:this.tabletopDiningDirector.serializeState()} : {}),
       commissionState: JSON.parse(JSON.stringify(this.commissionState)),
       goldEarnedFromCommissions: this.goldEarnedFromCommissions,
       renownEarnedFromCommissions: this.renownEarnedFromCommissions,
@@ -19331,6 +19357,7 @@ export class FishingAndCookingManager {
   deserialize(data = {}) {
     if (!data || typeof data !== 'object') return this;
     if (data.cooking) this.cooking.deserialize(data.cooking);
+    if (data.tabletop) this.tabletopDiningDirector?.restoreState(data.tabletop);
     if (data.fishing) this.fishing.deserialize(data.fishing);
     // Keep shared ingredient pouch reference unified
     this.fishing.setSharedInventory(this.cooking.ingredients);

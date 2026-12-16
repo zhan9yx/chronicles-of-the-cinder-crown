@@ -35,7 +35,21 @@ function snapshot(annotation, batchId) {
 
 // Parse the archived index by section. A substring elsewhere in the file is not evidence.
 function indexRows(index) {
-  return index.replaceAll('\r\n', '\n').split(/^### |^## (?=\d+\. \[)/m).slice(1).map(section => {
+  return index.replaceAll('\r\n', '\n').split(/^### |^## (?=\d+\. [\[`])/m).slice(1).map(section => {
+    const wave = /^(\d+)\. `([^`]+)` \| `([^`]+)` \| (.+) \(`([^`]+)`\)$/.exec(section.split('\n')[0]);
+    if (wave) {
+      const [,number,annotationId,severity,targetName,targetId]=wave;
+      const meta=/^- 所属包：`([^`]+)` \| 分类：(.+) \| 标签：(.*)$/m.exec(section);
+      const view=/^- 视角：`([^`]*)` \| 光照：`([^`]+)` \| 视口：`([^`]+)` \| URL：`([^`]+)`$/m.exec(section);
+      const source=/^- 命中波次\/源码：(.+)$/m.exec(section);
+      const notes=[...section.matchAll(/^- \*\*用户原话\*\*：(.*)$/gm)];
+      requireData(meta && view && source && notes.length===1, 'malformed wave index');
+      const note=notes[0][1];
+      return {number:Number(number),annotationId,severity,targetName,targetId,packId:meta[1],category:meta[2],
+        tags:meta[3]==='-'?[]:meta[3].split(', ').sort(),sourceLabel:source[1],
+        note:note==='（无文字备注，仅标签/评级）'?'':note,
+        context:{viewPreset:view[1],lighting:view[2],viewport:view[3],url:view[4]}};
+    }
     const header = /^(\d+)\. \[([^\]]+)\] (.+) \(`([^`]+)`\)$/m.exec(section);
     const field = label => {
       const matches = [...section.matchAll(new RegExp('\\*\\*' + label + '\\*\\*[：:]([^|\\n]*)', 'g'))];
@@ -84,10 +98,18 @@ function compareIndex(source, entry, item) {
   if ('camera' in entry && JSON.stringify(canonical(entry.camera))!==JSON.stringify(canonical(source.context.cameraPose)))
     mismatches.push('camera');
   if (!text(item.verify)) mismatches.push('verify');
-  if (entry.view !== view) mismatches.push('view');
+  if (entry.context) {
+    for (const [k,v] of Object.entries(entry.context)) if (v!==source.context[k]) mismatches.push(k);
+    if (source.category!==entry.category) mismatches.push('category');
+    if (entry.sourceLabel!==item.sourceLabel) mismatches.push('sourceLabel');
+    if (!Array.isArray(item.sourceRefs) || !item.sourceRefs.length ||
+        item.sourceRefs.some(s=>!/^src\/content\/packs\/[\w/]+\.js:[1-9]\d*$/.test(s))) mismatches.push('sourceRefs');
+    if (JSON.stringify(canonical(item.camera ?? null))!==JSON.stringify(canonical(source.context.cameraPose)))
+      mismatches.push('camera');
+  } else if (entry.view !== view) mismatches.push('view');
   if (JSON.stringify(entry.tags) !== JSON.stringify([...source.tags].sort())) mismatches.push('tags');
   if (entry.number !== item.number) mismatches.push('number');
-  if (!entry.sourceRefs.length || JSON.stringify(entry.sourceRefs) !== JSON.stringify(item.sourceRefs))
+  if (!entry.context && (!entry.sourceRefs.length || JSON.stringify(entry.sourceRefs) !== JSON.stringify(item.sourceRefs)))
     mismatches.push('sourceRefs');
   return mismatches;
 }

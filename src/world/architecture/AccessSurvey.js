@@ -171,7 +171,7 @@ function route(s, id, starts, {prev,door}) {
   }
   // Edges were proven reciprocal at construction, including head clearance
   // on descent. A reversed path therefore witnesses an actual return trip.
-  return {entranceId:starts.get(i),threshold:s.at(door[id]),
+  return {entranceId:starts.get(i),threshold:door[id]<0 ? null : s.at(door[id]),
     outbound:path.slice().reverse(),returnPath:path};
 }
 
@@ -203,7 +203,7 @@ function interiorComponents(s, search) {
 // Optional independent building evidence is the resolved shell's rooms, the
 // building's stories and its floors (topY rows or local metre elevations).
 // With just the J handoff, check the measured chambers and connector endpoints.
-function auditLayout(s, spec, goals, {area,measured,landings}, search, report) {
+function auditLayout(s, spec, goals, {area,measured,landings}, search, gate, report) {
   const {rooms,stories,floors,targets} = spec;
   const byRoom = new Map(), covered = new Set(), levels = new Set(), decorative = new Set();
   for (const t of targets) if (t.kind==='decorative') {
@@ -224,8 +224,16 @@ function auditLayout(s, spec, goals, {area,measured,landings}, search, report) {
   for (const room of rooms ?? []) {
     const id = room.roomId ?? room.id;
     byRoom.set(id,room);
-    if (!goals.some(g => g.node>=0 && contains(s,room,g.at)))
+    const inside=goals.filter(g=>g.node>=0 && contains(s,room,g.at));
+    if (!inside.length)
       report('room_without_target',id,[room.x,room.floorY,room.z]);
+    if (room.kind==='balcony') {
+      if (!spec.connectors.some(c=>c.kind==='door' && (c.from===id || c.to===id) &&
+        rooms.some(r=>(r.roomId ?? r.id)===(c.from===id ? c.to : c.from) && r.kind!=='balcony')))
+        report('balcony_connection',id,[room.x,room.floorY,room.z]);
+      if (inside.length && !inside.some(g=>turningPad(s,room,g.node,area)))
+        report('balcony_clearance',id,inside[0].at,{radiusM:s.radiusM});
+    }
   }
   if (rooms) for (const g of goals) {
     if (!rooms.some(r => contains(s,r,g.at))) report('target_outside_rooms',g.id,g.at);
@@ -252,29 +260,68 @@ function auditLayout(s, spec, goals, {area,measured,landings}, search, report) {
   if (stories!==undefined && (stories!==levels.size || (floors && stories!==floors.length)))
     report('story_count','building',undefined,{declared:stories,observed:levels.size});
 
-  if (spec.connectors.length) auditConnectors(s,spec,goals,byRoom,area,search,report);
+  for (const part of spec.slots ?? []) if (part.kind==='door')
+    auditDoor(s,part,search,gate,report);
+  if (spec.connectors.length) auditConnectors(s,spec,goals,byRoom,area,search,gate,report);
 }
 
-// Endpoints on two storeys can both be reached by another flight. Require a
-// monotone ascent inside each selected run, including its actual turning pad.
-function followsFlight(s, start, end, a, b, widthM) {
+// The room beyond the door cannot supply the balcony's turning space.
+// As in flatAreas, require a body-wide square of supported, level stances.
+function turningPad(s,room,node,area) {
+  if (area[node]<0) return false;
+  const [x,y,z]=s.cell(node);
+  const side=Math.max(2,Math.ceil(2*s.radiusM/s.cellM-1e-9));
+  if (side*side>s.size) return false;
+  for (let i=0;i<side;i++) for (let j=0;j<side;j++) {
+    const cell=[x+i-Math.floor(side/2),y,z+j-Math.floor(side/2)];
+    const [u,,v]=s.world(cell);
+    if (area[s.locate(cell)]!==area[node] || !fits(room,{x:u,z:v,hx:s.radiusM,hz:s.radiusM},0)) return false;
+  }
+  return true;
+}
+
+// A route elsewhere on the same floor (or by a different staircase) cannot
+// certify this connector. Search only the declared segment and its two pads.
+function passage(s, start, end, a, b, widthM, gate) {
   const dx=b[0]-a[0], dz=b[2]-a[2], distance2=dx*dx+dz*dz;
-  if (!distance2 || s.level(start)>=s.level(end)) return false;
-  const seen=new Set([start]);
-  for (const i of seen) {
-    if (i===end) return true;
+  if (!distance2 || (gate ? s.level(start)!==s.level(end) : s.level(start)>=s.level(end))) return null;
+  const seen=new Map([[start,false]]);
+  for (const [i,framed] of seen) {
+    if (i===end) return {framed};
     for (let dir=0;dir<4;dir++) {
       const j=s.neighbor(i,dir);
       if (j<0 || seen.has(j) || s.level(j)<s.level(i) || s.level(j)>s.level(end)) continue;
       const [x,,z]=s.at(j);
       const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/distance2));
-      if (Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz)<=widthM/2+s.cellM/2) seen.add(j);
+      if (Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz)<=widthM/2+s.cellM/2)
+        seen.set(j,framed || Boolean(gate && (gate[i]|gate[j]) & (1<<(dir&2))));
     }
   }
-  return false;
+  return null;
 }
 
-function auditConnectors(s, {connectors,rooms,slots}, goals, byRoom, area, search, report) {
+// Test the selected opening even when the room has another working entrance.
+// Sample beyond both wall faces. The capsule must have real ground, clearance
+// and a measured frame between the two approaches in this collision snapshot.
+function auditDoor(s,{id,opening:{at,yaw,sizeM}},search,gate,report) {
+  const [width,height,depth]=sizeM;
+  if (width<2*s.radiusM || height<s.heightM) {
+    report('door_clearance',id,at,{width,height});
+    return;
+  }
+  const offset=depth/2+s.radiusM+s.cellM/2;
+  const [a,b]=[-offset,offset].map(d=>[at[0]+Math.sin(yaw)*d,at[1],at[2]+Math.cos(yaw)*d]);
+  const [start,end]=[a,b].map(p=>s.locate(s.toCell(p)));
+  for (const [i,p] of [[start,a],[end,b]]) if (i<0 || search.prev[i]<0) {
+    const cell=s.toCell(p);
+    report('door_approach',id,p,s.obstruction(cell) ?? {cell});
+    return;
+  }
+  const crossing=passage(s,start,end,a,b,width-2*s.radiusM,gate);
+  if (!crossing?.framed) report(crossing?'missing_door_frame':'door_obstructed',id,at,{from:a,to:b});
+}
+
+function auditConnectors(s, {connectors,rooms,slots}, goals, byRoom, area, search, gate, report) {
   const component = interiorComponents(s,search);
   for (const {id,from,to,points,kind} of connectors) {
     for (const [roomId,at] of [[from,points[0]],[to,points.at(-1)]]) {
@@ -287,21 +334,34 @@ function auditConnectors(s, {connectors,rooms,slots}, goals, byRoom, area, searc
       }
     }
     const flight=kind==='stair' && slots?.find(slot=>slot.kind==='stair' && slot.id===id);
-    let first = -1, previous = -1;
+    // An exterior flight can reach the balcony before any doorway. Its
+    // interior endpoint must still have crossed a measured frame, and the
+    // local connector itself must pass the same gate test as any other door.
+    const outsideFrom=kind==='door' && byRoom.get(from)?.kind==='balcony';
+    const outsideTo=kind==='door' && byRoom.get(to)?.kind==='balcony';
+    const balcony=outsideFrom || outsideTo;
+    let first = -1, previous = -1, framed=false;
     for (const [index,at] of points.entries()) {
       const cell = s.toCell(at), i = s.locate(cell);
-      if (i<0 || search.door[i]<0) {
+      const indoor=!balcony || (!index && !outsideFrom) || (index===points.length-1 && !outsideTo);
+      if (i<0 || search.prev[i]<0 || (indoor && search.door[i]<0)) {
         report('connector_blocked',id,at,s.obstruction(cell) ?? {cell});
         break;
       }
       if (first<0) first = component[i];
-      else if (component[i]!==first) {
+      else if (!balcony && component[i]!==first) {
         report('connector_disconnected',id,at,{cell});
         break;
       }
-      if (flight && index && !followsFlight(s,previous,i,points[index-1],at,flight.widthM)) {
-        report('missing_flight',id,at,{cell,from:points[index-1]});
-        break;
+      if (index && (kind==='stair' || kind==='door')) {
+        const path=passage(s,previous,i,points[index-1],at,flight?.widthM ?? 2*s.radiusM,
+          kind==='door' ? gate : null);
+        if (!path) {
+          report(kind==='door'?'door_obstructed':'missing_flight',id,at,{cell,from:points[index-1]});
+          break;
+        }
+        framed ||= path.framed;
+        if (kind==='door' && index===points.length-1 && !framed) report('missing_door_frame',id,at,{cell});
       }
       previous=i;
     }
@@ -354,7 +414,8 @@ export function surveyAccess(surface, options = {}) {
     if (node<0) hit = s.obstruction(cell);
     else if (!starts.size) hit = {code:'no_exterior_start',cell};
     else if (search.prev[node]<0) hit = s.firstBlock(node,search.prev) ?? frontier(s,search.visited,cell);
-    else if (search.door[node]<0) hit = {code:'no_door_crossing',cell};
+    else if (search.door[node]<0 && !spec.rooms?.some(r=>r.kind==='balcony' && contains(s,r,at)))
+      hit = {code:'no_door_crossing',cell};
     if (hit) {
       const {code,...measured} = hit;
       const firstBlock = {code,at:s.world(hit.cell),measured};
@@ -364,6 +425,6 @@ export function surveyAccess(surface, options = {}) {
       routes.push({targetId:id,...route(s,node,starts,search)});
     }
   }
-  auditLayout(s,spec,goals,flatAreas(s,shape),search,report);
+  auditLayout(s,spec,goals,flatAreas(s,shape),search,shape.gate,report);
   return finish(findings.length ? 'failed' : 'passed');
 }

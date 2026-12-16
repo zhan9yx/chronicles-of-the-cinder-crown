@@ -1,5 +1,7 @@
 # Voxel V3 核心与准入标准
 
+每件开工与交件均按 [20 单轮生产与本地氢模型复审](20_LOCAL_ASSET_REVIEW.md)。先写可见用途清单和实际操作，再写构件。作者自检、自动化、双档实拍、本地 Hydrogen 和独立签收逐项留证，缺项停在本地。
+
 开工前先查 [18 固定构件与素材接入](18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md)。复用结构与材质，独立交付可取物件。收件时核对单包预览、精确引用和实际使用位置。
 
 普通资产以 1.75 m 人像定标，V3.2 生物专用 1.80 m 参照。先写功能与负空间，再雕外轮廓，最后按材质铺色。重做前在 `asset-viewer.html?craft=v3&spin=0` 查同类样板。运行规则在 [VoxelV3Standards.js](../../src/core/VoxelV3Standards.js)，验证在 [check-voxel-v3-admission.mjs](../../scripts/engineering/check-voxel-v3-admission.mjs)。逐条读取 category、baseClass、名称与 ID。文化、宠物和首领包都混有其他类别。

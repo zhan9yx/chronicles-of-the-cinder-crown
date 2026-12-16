@@ -96,6 +96,46 @@ function deriveFunctionalSlots(tier, meta, buildingMeta, socketCount) {
   return jobs + Math.ceil(beds * 0.5) + stories + sockets;
 }
 
+// A rebuilt facade can recede or move off-centre. Reserve the union on the
+// ground, but keep the current building's vertical limits and physical shape.
+function extendPlotBounds(current, previous) {
+  if (!previous) return current;
+  const { min, max } = current;
+  return Object.freeze({
+    min: Object.freeze({ x: Math.min(min.x, previous.min.x), y: min.y, z: Math.min(min.z, previous.min.z) }),
+    max: Object.freeze({ x: Math.max(max.x, previous.max.x), y: max.y, z: Math.max(max.z, previous.max.z) }),
+  });
+}
+
+function reserveUpgradeFootprints(kitsById, linesById) {
+  // Saves, blueprint sizing and edit leases resolve by assetId alone. Include
+  // all paths to shared kits (notably the fortified gate / tower barbican).
+  const reservations = new Map();
+  for (const chain of linesById.values()) {
+    chain.sort((a, b) => a.tier - b.tier);
+    let previous = null;
+    for (const kit of chain) {
+      previous = extendPlotBounds(reservations.get(kit.assetId) ?? kit.bounds, previous);
+      reservations.set(kit.assetId, previous);
+    }
+  }
+  for (const [id, kit] of kitsById) {
+    const bounds = reservations.get(id);
+    const footprintM = Object.freeze({
+      widthM: Number((bounds.max.x - bounds.min.x).toFixed(3)),
+      depthM: Number((bounds.max.z - bounds.min.z).toFixed(3)),
+      heightM: Number((bounds.max.y - Math.max(0, bounds.min.y)).toFixed(3)),
+    });
+    kitsById.set(id, Object.freeze({ ...kit, bounds, footprintM }));
+  }
+  for (const [lineId, chain] of linesById) {
+    linesById.set(lineId, Object.freeze(chain.map((step) => {
+      const { bounds, footprintM } = kitsById.get(step.assetId);
+      return Object.freeze({ ...step, bounds, footprintM });
+    })));
+  }
+}
+
 /**
  * Builds the normalized C7 kit & 1-3 tier progression registry from `pack_c7_territory_town_building_kits`.
  */
@@ -108,10 +148,10 @@ function buildTerritoryKitCatalog() {
   for (const entry of TERRITORY_TOWN_KIT_ENTRIES) {
     const tMeta = entry.territoryKitMeta || {};
     const bMeta = entry.buildingMeta || {};
-    const bounds = deepClone(entry.bounds);
-    const widthM = Number((bounds.max.x - bounds.min.x).toFixed(3));
-    const depthM = Number((bounds.max.z - bounds.min.z).toFixed(3));
-    const heightM = Number((bounds.max.y - Math.max(0, bounds.min.y)).toFixed(3));
+    const bounds = Object.freeze({
+      min: Object.freeze({ ...entry.bounds.min }),
+      max: Object.freeze({ ...entry.bounds.max }),
+    });
     const socketCount = Array.isArray(entry.interactionSockets) ? entry.interactionSockets.length : 1;
     const tier = Number(tMeta.tier) || 1;
     const lineId = String(tMeta.upgradeLineId || 'misc');
@@ -136,8 +176,8 @@ function buildTerritoryKitCatalog() {
       defenseRating: Number(tMeta.defenseRating) || 0,
       storageCapacitySlots: deriveStorageCapacitySlots(lineId, tier, tMeta),
       functionalSlots: deriveFunctionalSlots(tier, tMeta, bMeta, socketCount),
-      footprintM: Object.freeze({ widthM, depthM, heightM }),
-      bounds: Object.freeze(bounds),
+      bounds,
+      assetBounds: bounds,
       buildingMeta: Object.freeze(deepClone(bMeta)),
       colliders: Object.freeze(deepClone(entry.colliders || bMeta.colliders || [])),
     });
@@ -235,8 +275,8 @@ function buildTerritoryKitCatalog() {
       ...h3Meta,
       storageCapacitySlots: deriveStorageCapacitySlots('artisan_housing', 3, h3Meta),
       functionalSlots: deriveFunctionalSlots(3, h3Meta, h3BuildingMeta, 3),
-      footprintM: Object.freeze({ widthM: 13.0, depthM: 10.0, heightM: 10.0 }),
       bounds: Object.freeze(t3Bounds),
+      assetBounds: houseT2.assetBounds,
       buildingMeta: Object.freeze(h3BuildingMeta),
       colliders: houseT2.colliders,
     });
@@ -245,10 +285,7 @@ function buildTerritoryKitCatalog() {
     linesById.set('resident_housing', [h1, h2, h3]);
   }
 
-  for (const [lineId, arr] of linesById.entries()) {
-    arr.sort((a, b) => a.tier - b.tier);
-    linesById.set(lineId, Object.freeze(arr));
-  }
+  reserveUpgradeFootprints(kitsById, linesById);
 
   return { kitsById, linesById };
 }
@@ -352,7 +389,7 @@ export class TerritoryUpgradeService {
     plotLayoutService.setAssetBoundsResolver((assetId, kind) => {
       if (kind === 'building') {
         const kit = getTerritoryBuildingKit(assetId);
-        return kit ? kit.bounds : null;
+        return kit ? kit.assetBounds : null;
       }
       return null;
     });

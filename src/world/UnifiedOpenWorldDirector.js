@@ -30,6 +30,7 @@
  */
 
 import * as THREE from 'three';
+import { createAmbientTemperature } from './AmbientTemperature.js';
 import {
   MacroWorldGraph,
   KINGDOM_DEFINITIONS,
@@ -14910,10 +14911,15 @@ export class UnifiedOpenWorldDirector {
       });
 
     // 6) 3D Tabletop Dining Plating & Street/Tavern Bardic Performance Directors
+    this.ambientCAt = options.ambientCAt ?? createAmbientTemperature({
+      macroGraph:this.macroGraph, hourOfDay:() => this._hourOfDay, weather:() => this._weatherState,
+    });
     this.tabletopDiningDirector =
       options.tabletopDiningDirector ||
       new TabletopDiningPlatingDirector3D({
         scene: this.scene,
+        ambientCAt: this.ambientCAt,
+        gameSeconds: options.gameSeconds,
         pbrMaterial: this.sharedMaterials?.pbrMaterial,
         emissiveMaterial: this.sharedMaterials?.emissiveMaterial,
       });
@@ -15062,17 +15068,23 @@ export class UnifiedOpenWorldDirector {
     if (this._v19TabletopMealsMaterialized || !this.tabletopDiningDirector) return false;
     this._v19TabletopMealsMaterialized = true;
     const tavernPrem = LEASABLE_PREMISES_CATALOG.riverside_hearth_tavern;
-    this.tabletopDiningDirector.serveOrderOntoDiningTable3D({
-      tableId: 'riverside_tavern_hearth_table_1',
-      tableWorldPos: { x: tavernPrem.worldPos.x, y: tavernPrem.worldPos.y, z: tavernPrem.worldPos.z - 3.0 },
-      tableTopY: tavernPrem.worldPos.y + 0.78,
-      seatIndex: 0,
-    });
-    this.tabletopDiningDirector.serveOrderOntoDiningTable3D({
-      tableId: 'dawncrest_grand_banquet_table_1',
-      tableWorldPos: { x: 242.0, y: this.getWalkableY(242.0, 398.0), z: 398.0 },
-      seatIndex: 1,
-    });
+    // A restored order may exist before either venue streams in. Preserve its
+    // original serving time, remaining portions and receipt.
+    if (!this.tabletopDiningDirector.getSeatOrder?.('riverside_tavern_hearth_table_1', 0)) {
+      this.tabletopDiningDirector.serveOrderOntoDiningTable3D({
+        tableId: 'riverside_tavern_hearth_table_1',
+        tableWorldPos: { x: tavernPrem.worldPos.x, y: tavernPrem.worldPos.y, z: tavernPrem.worldPos.z - 3.0 },
+        tableTopY: tavernPrem.worldPos.y + 0.78,
+        seatIndex: 0,
+      });
+    }
+    if (!this.tabletopDiningDirector.getSeatOrder?.('dawncrest_grand_banquet_table_1', 1)) {
+      this.tabletopDiningDirector.serveOrderOntoDiningTable3D({
+        tableId: 'dawncrest_grand_banquet_table_1',
+        tableWorldPos: { x: 242.0, y: this.getWalkableY(242.0, 398.0), z: 398.0 },
+        seatIndex: 1,
+      });
+    }
     return true;
   }
 

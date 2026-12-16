@@ -86,3 +86,30 @@ Tier A 的 house 检查仍要求 `interiorMeta.furnitureZones` 非空。默认�
 ## 内外门槛与多翼
 
 门洞中心可在墙厚内，另标室内侧可站点。门、楼梯、角色接近点和出场点按实际半径、净高、家具活动范围与实格走完。复验偏窄阁楼、低梁下的副座、靠墙桌与另一组家具种子。每个房间标明用途，保留地方名称，专用名称按所在建筑功能选布置规则。多街口、重复标准层、跨翼与室外连廊继续走 [19](19_COMPLEX_BUILDINGS_AND_PRECINCTS.md)。
+
+## 按层和用途选门窗、墙地、柱与店招
+
+先列每层每面墙服务的房间。正门、后门、内门、室外梯和附属温室各占一行，逐个写明两侧站位、门楣高度和墙厚。保留隔声实墙时，直接在该户型省去相应窗槽。马厩可用木扇和百叶，闸室可用铁栅，值房再留采光窗。按用途决定各层开间，避免四面照搬首层窗列。把门扇开启时扫过的区域、旗杆、展示品、布告和坐凳一并画在平面图上。
+
+沿用 [RoomKit](../../src/world/architecture/RoomKit.js)。每个槽位在 `slots` 登记 `id,kind,at,yaw,sizeM,options`，在当前 plan 的 `parts` 用 `{id,roomId}` 绑定。父平面只变换一次。局部长度用米，尺寸是全宽、高、深，偏航是绕 Y 轴的弧度。选项名称在同一个 `variants` 表内唯一。楼梯仍由 `connectors` 绑定。完整小样见[双档房壳测试](../../tests/turn17-rooms.test.js)。
+
+| 选件 | 建模与约束 |
+|---|---|
+| `door` | `at` 在地坪与门洞中线相交处。选项给 `frame,sizeM`，净洞不含边框，深度贯穿墙厚。正背门分槽。按相邻房间补齐门区与扫区。固定件只做门框，活动门扇、卷闸和锁另接[主机交互](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)。 |
+| `window` | `at` 取窗台上沿。选项给 `frame,sizeM,infill`。填充可选 `glass / shutter / louver / bars / open`。木扇、百叶和栅条可指定独立的 `material`。有启闭功能的扇叶另拆，勿在洞里重复烘焙固定叶片。 |
+| `floor / wall` | 选项给 `material`。地板取完成面顶高，向下换材。墙面从底边向上换材。先建承托结构，预留楼梯和烟道，换饰面时只改已有实格。 |
+| `column / sign` | 柱脚贴地，柱占地进入固定障碍。店招给 `material,motif`，图案随选件替换。两者都在 `architecture.attachments` 用槽位 ID 交实测接触片。挂件、棋子或商品若可独立取走，按 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 拆宿主、挂位和物品，避免换招牌时改库存。 |
+
+正交件可由包内构建器调用 [stampRoomParts](../../src/core/authoring/RoomParts.js)。下例在已建完结构的 `g` 上执行。按实物提供 `origin`，即格网零格最低 XYZ 角在成品局部系的位置，计入偏心留白和地坪偏移。`finishes` 以材质名查 `{kind,base,materialKey?}`，如 `{kind:'timber',base:0x865436}`。`motifs` 按图案名给 `{material,rows}`，每行等长，按从上到下的顺序用 `#` 标前景、`.` 标底板。开洞向左右和上沿各留一格给框，窗台另留一格。斜墙、拱券、斜天窗用专雕构建器，保留同一局部坐标和实测约定。
+
+~~~js
+const {glassPanes} = stampRoomParts(g, ctx.layout.slots, {origin, finishes, motifs})
+return finish(id, g, ctx, {
+  glassPanes: [...glassPanes, ...roofPanes],
+  interiorMeta: {...interiorMeta, variantKey: ctx.layout.variantKey}
+})
+~~~
+
+世界和建筑严检会传入 `ctx.layout`。展馆与体素测量通过 [buildInspectionVisual](../../src/world/architecture/BuildingVisual.js) 选取固定样本。送审时对照同一选项的实建结果。旧调用方若直接调 `entry.buildVisual(ctx)` 且未传布局，须保留可构建的默认样式和原有预算版。预览不得覆盖已传入的布局或代填正式布局键。
+
+只将已对格的正交件传给助手。混合建筑要先筛出这一组，余件由同一次构建落到同一壳体。每个玻璃窗用槽位 ID 输出一片中心对齐的玻璃。连排分格窗逐格登记。斜屋面按设计图在 `entry.architecture.skylights` 逐片给 `id,position,size,rotation`，实建 `glassPanes` 从各自边框生成。无玻璃的瓦顶和开放檐廊走实体接触与实拍检查。选件身份通过 `layoutOverrides` 复用，两档重算同一布局，禁止导入模块时建整屋。

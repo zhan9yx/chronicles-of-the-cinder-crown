@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { TERRITORY_TOWN_KIT_ENTRIES } from '../../../src/content/packs/settlement_layouts/territory_town_building_kits/index.js';
 import {
   validatePlotLocalDocument,
   validateTextHygiene,
@@ -37,8 +38,10 @@ import {
   TERRITORY_BUILDING_PACK_ID,
   TERRITORY_PERMISSION_LEVELS,
   TerritoryUpgradeService,
+  computeRequiredFootprintCells,
   createPlotInstance,
   createPlotLayoutDocument,
+  listTerritoryUpgradeLines,
   normalizeAngleRad,
   plotLocalToWorldTransform,
   validatePortableBlueprint,
@@ -188,9 +191,25 @@ test('2. Plot-local <-> World rigid transform precision, spatial bundle & Premis
   assert.ok(bundle.portals[0].effectiveClearWidthM >= 1.75);
   assert.ok(bundle.supportSurfaces.length >= 1);
   assert.ok(bundle.worldColliders.length >= 4);
-  // Manor portal at local (0, 1.325, 3.75) rotated +90 deg around (300, 12, -150) -> world x = 303.75, z = -150
-  assert.ok(Math.abs(bundle.portals[0].center.x - 303.75) < 1e-3);
-  assert.ok(Math.abs(bundle.portals[0].center.z - -150) < 1e-3);
+  // At +90 degrees the declared doorway's local +Z faces world +X.
+  const manor = TERRITORY_TOWN_KIT_ENTRIES.find((entry) => entry.id === 'c7_town_lord_manor_t1');
+  const door = manor.buildingMeta.portals[0];
+  const portal = bundle.portals.find((p) => p.id === `${plot.plotId}:manor_main:${door.id}`);
+  assert.ok(portal);
+  assert.deepEqual(portal.plotLocalCenter, door.center);
+  assert.ok(Math.abs(portal.center.x - (plot.origin.x + door.center.z)) < 1e-5);
+  assert.ok(Math.abs(portal.center.y - (plot.origin.y + door.center.y)) < 1e-5);
+  assert.ok(Math.abs(portal.center.z - (plot.origin.z - door.center.x)) < 1e-5);
+  assert.ok(Math.abs(portal.normal.x - door.normal.z) < 1e-5);
+  assert.ok(Math.abs(portal.normal.z + door.normal.x) < 1e-5);
+
+  const upgraded = upgradeService.upgradeBuilding(plot, { placementId: 'manor_main', budget: wallet });
+  assert.equal(upgraded.ok, true);
+  const manorT2 = TERRITORY_TOWN_KIT_ENTRIES.find((entry) => entry.id === upgraded.newAssetId);
+  const rebuilt = layoutService.deriveWorldSpatialBundle(plot);
+  assert.deepEqual(rebuilt.worldBuildings[0].plotLocalAabb, manorT2.bounds);
+  assert.deepEqual(rebuilt.portals[0].plotLocalCenter, manorT2.buildingMeta.portals[0].center);
+  assert.deepEqual(upgraded.placement.colliders, manorT2.colliders);
 
   // Bridge with LeasablePremisesAndShopkeeping3D interior 0.5m grid
   const samplePremises = LEASABLE_PREMISES_LIST[0];
@@ -255,6 +274,23 @@ test('3. C7 Tier 1-to-3 territory building progression, prerequisites, budgets &
     `Monotonicity audit failed: ${JSON.stringify(audit.reports, null, 2)}`
   );
   assert.equal(CANONICAL_TERRITORY_UPGRADE_LINE_IDS.length, 9);
+  for (const chain of Object.values(listTerritoryUpgradeLines())) {
+    let previous;
+    for (const kit of chain) {
+      const visual = TERRITORY_TOWN_KIT_ENTRIES.find((entry) => entry.id === kit.visualKitId);
+      const registered = upgradeService.getKit(kit.assetId);
+      assert.deepEqual(registered.bounds, kit.bounds, kit.assetId);
+      assert.deepEqual(registered.footprintM, kit.footprintM, kit.assetId);
+      assert.deepEqual(kit.assetBounds, visual.bounds, kit.assetId);
+      for (const axis of ['x', 'z']) {
+        for (const required of [visual.bounds, previous].filter(Boolean)) {
+          assert.ok(kit.bounds.min[axis] <= required.min[axis], `${kit.assetId} min ${axis}`);
+          assert.ok(kit.bounds.max[axis] >= required.max[axis], `${kit.assetId} max ${axis}`);
+        }
+      }
+      previous = kit.bounds;
+    }
+  }
 
   const plot = createPlotInstance({
     plotId: createPlotId({ deterministicSeed: 'plot_upgrade_01' }),
@@ -400,6 +436,28 @@ test('3. C7 Tier 1-to-3 territory building progression, prerequisites, budgets &
   assert.ok(statsT1.totalDefenseRating < statsT2.totalDefenseRating && statsT2.totalDefenseRating < statsT3.totalDefenseRating);
   assert.equal(statsT3.settlementTier, 3);
   assert.equal(validatePlotLocalDocument(plot.layout).ok, true);
+
+  // The T3 granary's facade recedes. Another T1 would clear its mesh at
+  // the next grid line but still encroach on the original granary's plot.
+  const granary = plot.layout.buildings.find((b) => b.placementId === 'b_granary_barn');
+  const [starter, , final] = upgradeService.getUpgradeChain('granary_barn');
+  const edge = Math.ceil(final.assetBounds.max.z / PLOT_GRID_SIZE_M);
+  const offset = edge - Math.floor(starter.assetBounds.min.z / PLOT_GRID_SIZE_M);
+  const { x, z } = granary.transform.localPos;
+  const beforeAttempt = { ...richBudget };
+  const encroachment = upgradeService.constructBuilding(plot, {
+    upgradeLineId: 'granary_barn',
+    placementId: 'encroaching_granary',
+    localPos: { x, y: 0, z: z + offset * PLOT_GRID_SIZE_M },
+    budget: richBudget,
+  });
+  assert.equal(encroachment.code, 'BUILDING_FOOTPRINT_OVERLAP');
+  assert.equal(encroachment.collidingPlacementId, granary.placementId);
+  assert.deepEqual(richBudget, beforeAttempt);
+  assert.equal(
+    computeRequiredFootprintCells([granary]).depth,
+    Math.ceil((final.bounds.max.z - final.bounds.min.z) / PLOT_GRID_SIZE_M)
+  );
 
   // Beyond max tier is cleanly rejected
   const overMax = upgradeService.upgradeBuilding(plot, {

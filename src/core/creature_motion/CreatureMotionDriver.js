@@ -2,6 +2,7 @@ import { commitJoint, jointLimits } from './JointConstraints.js';
 import { ActionPose, actionKey } from './CreatureActions.js';
 import { animationDue } from '../asset_runtime/AssetCadence.js';
 import { motionDNA, phaseFor } from './CreatureMotionDNA.js';
+import { resolveMotionClip, hearingPose, applyHearing, applyCoffer, applyHandAction, variantNames } from './MotionVariants.js';
 
 const tau = 2*Math.PI, empty = Object.freeze({});
 const {sin,cos} = Math;
@@ -67,6 +68,9 @@ export class CreatureMotionDriver {
   update(t,clip='idle',params=empty) {
     if (this.handle.disposed) return false;
     clip=actionKey(clip,this.handle.special);
+    const variants=this.handle.variants;
+    const basic=clip==='attack';
+    clip=resolveMotionClip(clip,variants,params);
     const distance=params.distance??0;
     if (distance>=95 || (this.clip===clip && !animationDue(distance,t,this.last))) return false;
     if (clip!==this.clip || t<this.last) this.start=t;
@@ -80,8 +84,21 @@ export class CreatureMotionDriver {
     const pulse=Math.pow((1+sin(t*0.93+this.phase))/2,4);
     const elapsed=Math.max(0,params.attackElapsed??params.actionElapsed??(t-this.start));
     let attackTime=elapsed;
-    if(clip==='attack' && params.attackElapsed==null && params.actionElapsed==null)
+    if(basic && params.attackElapsed==null && params.actionElapsed==null)
       attackTime%=d.windup+d.strike+d.recovery;
+    const hand=variants?.arms && (basic || variants.clips.includes(clip)) &&
+      clip.startsWith('attack_') && Object.hasOwn(variantNames,clip);
+    const hearing=variants?.hearing && hearingPose(variants.hearing,clip,elapsed,this.phase,params.alertYaw);
+    const timeline=params.timeline;
+    if (hand && timeline) {
+      // The confirmed window can be shorter than the authored preview.
+      const {startMs,activeAtMs,recoverAtMs,endMs,elapsedMs}=timeline;
+      const now=startMs+elapsedMs;
+      if (startMs<=activeAtMs && activeAtMs<recoverAtMs && recoverAtMs<endMs && Number.isFinite(now))
+        attackTime=now<activeAtMs?d.windup*elapsedMs/(activeAtMs-startMs):
+          now<recoverAtMs?d.windup+d.strike*(now-activeAtMs)/(recoverAtMs-activeAtMs):
+          d.windup+d.strike+d.recovery*(now-recoverAtMs)/(endMs-recoverAtMs);
+    }
     const heavy=this.handle.motionFit?.preset==='heavy' && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
     const baseClip=this.action.sample(heavy?'idle':clip,attackTime,beat,d);
     const windup=clip==='attack' && elapsed<d.windup;
@@ -110,15 +127,24 @@ export class CreatureMotionDriver {
         r.z+=side*motion*0.29*sin(beat+segment*1.7);
         r.y+=side*motion*0.23*cos(beat+segment*1.7);
       }
-      if (role==='head') r.y+=d.curiosity*sin(t*1.37+this.phase)*pulse;
+      if (role==='head' && !hearing && !hand) r.y+=d.curiosity*sin(t*1.37+this.phase)*pulse;
       if (role==='crest' || role==='ear') r.x+=0.09*sin(beat-d.crestLag);
       if (role==='tail'||role==='segment'||role==='fin') {
         const bend=sin(beat-(segment+1)*d.tailLag);
         r.y+=d.sway*motion*bend*(type==='serpentine'?1.85:1);
         if (type==='aquatic') r.z+=0.075*bend;
       }
-      if (clip==='idle'||clip==='preen') idlePose(joint,role,clip==='preen'?'preen':d.idle,pulse,beat,bone.share);
-      this.action.apply(bone);
+      if ((!hearing && clip==='idle')||clip==='preen') idlePose(joint,role,clip==='preen'?'preen':d.idle,pulse,beat,bone.share);
+      if (!(variants?.coffer && clip==='attack_bite')) this.action.apply(bone);
+      if (hearing) applyHearing(bone,hearing);
+      if (hand) applyHandAction(bone,this.action,variants.shield);
+      // A fused lower leg cannot flatten an ankle. On a level stance leave
+      // the pelvis in bind and shift breathing/rotation to the free trunk.
+      if (bone.main && bone.rear && variants?.handAction && !this.handle.fitted && (hand || clip==='idle')) {
+        Object.assign(p,joint.pivotLocal);
+        r.x=r.y=r.z=0;
+      }
+      if (variants?.coffer) applyCoffer(bone,this.action);
       if (!this.handle.fitted) commitJoint(joint);
     }
     this.handle.fitted?.finish(t,clip,params,d,attackTime,this.phase/tau);

@@ -7,6 +7,7 @@ import { ResourceScope } from '../ResourceScope.js';
 import { copyVoxelGeometry, SpecialMaterialChannels, voxelSurfaceChannel }
   from '../asset_runtime/SpecialMaterialChannels.js';
 import { motionDNA, phaseFor } from './CreatureMotionDNA.js';
+import { resolveMotionClip } from './MotionVariants.js';
 import { declaredLooks } from './FamilyCoverage.js';
 
 // Give visual adapters only the eight public fields, never a mutable roster or inventory.
@@ -183,11 +184,12 @@ function dress(group, handle, entry, ctx, wear, scope) {
  * or null. The host owns the catalog and shared channels. Each mount owns its handles.
  */
 export class FamilyVisuals {
-  constructor({ resolveEntry, build = (entry, ctx) => entry.buildVisual(ctx), wear, channels }) {
+  constructor({ resolveEntry, build = (entry, ctx) => entry.buildVisual(ctx), wear, channels, activityFor }) {
     this.resolveEntry = resolveEntry;
     this.build = build;
     this.wear = wear;
     this.channels = channels;
+    this.activityFor = activityFor;
   }
 
   mount(spec, appearance, lod = 0) {
@@ -223,9 +225,13 @@ export class FamilyVisuals {
         if (scope.disposed) return false;
         if (!availableActions.includes(clip)) throw RangeError('Unsupported creature action ' + clip);
         if (ownsChannels) channels.update(seconds, params.hour, params.focus);
+        if (clip==='idle' && motion.variants?.hearing && params.activity==null) {
+          const activity=this.activityFor?.(saved.actorId);
+          if (activity) params={...params,activity};
+        }
         const sampled = sample(seconds, clip, params);
         if (sampled === false) return false;
-        group.userData.clip = clip;
+        group.userData.clip = resolveMotionClip(clip,motion.variants,params);
         for (const frame of rigid) compensateMountedNodeRigidWorldMatrix(frame);
         return true;
       };

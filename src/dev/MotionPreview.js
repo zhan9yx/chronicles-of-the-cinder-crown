@@ -1,7 +1,8 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { actionKey, actionNames } from '../core/creature_motion/CreatureActions.js';
+import { variantNames } from '../core/creature_motion/MotionVariants.js';
 
-const labels={...actionNames,fly:'飞行',scuttle:'疾行',roll:'滚动',pulse:'弹跳',trot:'快步',gallop:'疾驰',
+const labels={...actionNames,...variantNames,fly:'飞行',scuttle:'疾行',roll:'滚动',pulse:'弹跳',trot:'快步',gallop:'疾驰',
   crouch:'蹲伏',sit:'坐下',lie_down:'躺下'};
 
 // Keep the familiar five slots while de-duplicating the underlying action,
@@ -11,7 +12,9 @@ export function previewClips(handle) {
   const keys=new Set();
   const choices=[];
   function add(key) {
-    const clip=actionKey(key,handle.special??clips[4]);
+    const resolved=actionKey(key,handle.special??clips[4]);
+    const clip=resolved==='attack'?handle.variants?.attack??resolved:resolved;
+    if (handle.variants?.handAction && (clip==='attack_claw_l'||clip==='attack_claw_r')) return;
     if (keys.has(clip)) return;
     keys.add(clip);
     choices.push({key:clip,label:labels[clip]??labels[key]??'特技'});

@@ -799,6 +799,7 @@ import {
   V19_EXPANDED_FOOD_AND_DRINK_399,
   TABLEWARE_VESSELS_24_CATALOG
 } from './systems/TablewareAndDiningPlating3D.js';
+import { mealTravelEffect } from './domain/dining/ThermalStatus.js';
 import {
   MiningAndGeologyDirector3D,
   MetallurgySmeltingDirector3D,
@@ -6184,8 +6185,16 @@ class CinderCrownSteamApp {
             this.dayCount = ev.date.day;
           }
         },
-        onTimeAdvanced: () => {
+        onTimeAdvanced: (interval) => {
           syncDayFromClock();
+          const cooking = this.fishingCookingManager?.cooking;
+          const previous = cooking?.activeMealBuff;
+          cooking?.onTimeInterval?.(interval);
+          if (previous && previous === this.activeMealBuff && !cooking.activeMealBuff) {
+            this.activeMealBuff = null;
+            this._syncPartyV10Buffs();
+            this.hud?.updateGuildAndMealHudBadges?.({ activeMealBuff:null });
+          }
         }
       });
     }
@@ -8092,6 +8101,7 @@ class CinderCrownSteamApp {
             : new MacroWorldGraph(this.seed));
     this.worldDirector = new UnifiedOpenWorldDirector({
       wonderState,
+      gameSeconds: () => this.worldClock?.getTotalGameSeconds(),
       scene: this.renderer3d.scene,
       renderer3d: this.renderer3d,
       cameraController: this.renderer3d.cameraController,
@@ -8248,6 +8258,8 @@ class CinderCrownSteamApp {
     // Starter Fishing & Cooking Manager stocked with generous starter baits & culinary pantry
     this.fishingCookingManager = new FishingAndCookingManager({
       seed: this.seed,
+      gameSeconds: () => this.worldClock?.getTotalGameSeconds(),
+      tabletopDiningDirector: this.worldDirector?.tabletopDiningDirector,
       initialBaits: {
         bait_earthworm: 18,
         bait_dwarven_malt_dough: 8,
@@ -11791,8 +11803,8 @@ class CinderCrownSteamApp {
     }
     const isSig = Boolean(dish.isSignatureRecipe && dish.recipeId && RECIPES_BY_ID[dish.recipeId]);
     const itemId = isSig ? dish.recipeId : (dish.uid || dish.recipeId || `dish_inst_${Date.now()}`);
-    const displayTitle = dish.displayName || dish.name || '热腾营火料理';
-    const buffSummary = dish.buffSummaryZh || '趁热享用可恢复全队生命并赋予四器战阵赐福';
+    const displayTitle = dish.displayName || dish.name || '营火料理';
+    const buffSummary = dish.buffSummaryZh || '食用可恢复全队生命并赋予四器战阵赐福';
     const existingStack = isSig
       ? this.inventory.find((it) => it.id === itemId && !dish.isGreatSuccess && !it.isGreatSuccess)
       : null;
@@ -11825,22 +11837,23 @@ class CinderCrownSteamApp {
 
   _consumeCookedDishFromInventoryBox(dishOrUid, explicitInventoryItem = null) {
     if (!Array.isArray(this.inventory)) return;
-    if (explicitInventoryItem && this.inventory.includes(explicitInventoryItem)) {
-      explicitInventoryItem.qty = Math.max(0, (explicitInventoryItem.qty || 1) - 1);
-      if (explicitInventoryItem.qty <= 0) {
-        this.inventory = this.inventory.filter((it) => it !== explicitInventoryItem);
-      }
-      return;
-    }
     const targetUid = typeof dishOrUid === 'object' ? dishOrUid?.uid : String(dishOrUid || '');
     const targetRec = typeof dishOrUid === 'object' ? dishOrUid?.recipeId : String(dishOrUid || '');
     const hit =
+      (explicitInventoryItem && this.inventory.includes(explicitInventoryItem) && explicitInventoryItem) ||
       this.inventory.find((it) => targetUid && (it.dishUid === targetUid || it.id === targetUid)) ||
       this.inventory.find((it) => targetRec && (it.id === targetRec || it.recipeId === targetRec));
     if (hit) {
       hit.qty = Math.max(0, (hit.qty || 1) - 1);
       if (hit.qty <= 0) {
         this.inventory = this.inventory.filter((it) => it !== hit);
+      } else if (hit.dishData) {
+        // A menu stack can hold portions cooked at different times. Its next
+        // click must use a remaining dish's own uid and thermal origin.
+        const next = this.fishingCookingManager?.cooking?.cookedDishes?.find(d =>
+          d.recipeId === hit.recipeId && Boolean(d.isGreatSuccess) === Boolean(hit.isGreatSuccess));
+        hit.dishData = next ?? {...hit.dishData, thermalStatus:null};
+        hit.dishUid = hit.dishData.uid;
       }
     }
   }
@@ -13400,10 +13413,11 @@ class CinderCrownSteamApp {
       this.tradeSystem.deserialize(data.tradeState);
       this.tradeSystem.gold = this.gold;
     }
-    this.activeMealBuff =
-      data.activeMealBuff ||
-      this.fishingCookingManager?.cooking?.activeMealBuff ||
-      null;
+    // Reuse the ticking object when the legacy top-level mirror describes the
+    // same meal. Other sources (e.g. quest meals) may have their own lifetime.
+    const restoredMeal = this.fishingCookingManager?.cooking?.activeMealBuff;
+    this.activeMealBuff = restoredMeal && (!data.activeMealBuff || restoredMeal.recipeId === data.activeMealBuff.recipeId)
+      ? restoredMeal : data.activeMealBuff || null;
 
     // Backward-compatible V11 subsystem deserialization (gracefully skipped for V7-V10 saves)
     if (data.seasonWeatherState && typeof data.seasonWeatherState === 'object') {
@@ -22204,6 +22218,7 @@ class CinderCrownSteamApp {
       biome: land?.macroBiome || land?.legacyBiome || 'plains',
       macroZone: land?.macroZone || 'central_basin',
       subLandform: land?.subLandform || land?.landform || 'plains',
+      temperature: land?.temperature,
       slope: slopeDeg,
       rawSlope: Number(land?.slope) || 0,
       isOcean: Boolean(land?.isOcean),
@@ -22250,11 +22265,13 @@ class CinderCrownSteamApp {
     const activePack = String(
       this.mountController?.packCompanionEnabled ? this.mountController?.packCompanionBeastId || '' : ''
     );
+    const temperature = this.activeMealBuff?.thermalStatus;
+    const mealEffect = temperature && mealTravelEffect(temperature, this.worldClock?.getTotalGameSeconds(),
+      temperature.kind === 'chilled' ? this.worldDirector?.ambientCAt?.({x:wx,z:wz}, sample.temperature) : null);
     const hasWarmKumisOrSoup =
       Number(this._v17WarmKumisColdImmunityTimer || 0) > 0 ||
       Boolean(this.utilityPropState?.coldImmunityActive) ||
-      String(this.activeMealBuff?.dishName || this.activeMealBuff?.id || '').includes('奶') ||
-      String(this.activeMealBuff?.dishName || '').includes('汤');
+      mealEffect === 'warmth';
 
     if (curWeather.includes('blizzard') || snowDepth >= 0.48) {
       const hasColdImmuneBeast =
@@ -22275,6 +22292,8 @@ class CinderCrownSteamApp {
       if (hasGaleEnduranceBeast) {
         mul *= 1.14;
       }
+    } else if (mealEffect === 'heat_relief') {
+      mul *= 1.06;
     }
 
     return clamp(mul, 0.72, 1.52);
@@ -24679,7 +24698,8 @@ class CinderCrownSteamApp {
     const weatherMods = this.seasonWeather3d?.getActiveGameplayModifiers?.({
       mountId: this.mountController?.activeMountId,
       packBeastId: this.mountController?.packCompanionBeastId,
-      coldImmune: this._v17WarmKumisColdImmunityTimer > 0
+      coldImmune: this._v17WarmKumisColdImmunityTimer > 0 ||
+        mealTravelEffect(this.activeMealBuff?.thermalStatus, this.worldClock?.getTotalGameSeconds()) === 'warmth'
     });
     const customWeatherBuff = dispelStatus?.active
       ? `梵铃/驱雾结界生效中（周身 ${Math.round(dispelStatus.radiusM || 18)}m 毒灰寒雾净除）`
@@ -25663,7 +25683,7 @@ class CinderCrownSteamApp {
         manaRegenBonus: Number(eff.spellSaveDcBonus || 1),
         tempHpBonus: Number(eff.tempHp || 12)
       };
-      if (eff.blizzardColdImmunity || eff.coldImmunity || String(mealBuff.dishName || '').includes('火锅') || String(mealBuff.dishName || '').includes('浓汤')) {
+      if (eff.blizzardColdImmunity || eff.coldImmunity) {
         this._v17WarmKumisColdImmunityTimer = Math.max(this._v17WarmKumisColdImmunityTimer || 0, 240);
         if (this.utilityPropState) this.utilityPropState.coldImmunityActive = true;
       }

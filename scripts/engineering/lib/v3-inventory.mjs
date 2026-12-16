@@ -59,7 +59,9 @@ export async function scan(options={}) {
   if(severity.some(x=>!levels.some(l=>l.slice(0,2)===x))) throw Error('Invalid --severity');
   const rows=[],skipped=[];
   const queue=jobs.slice().sort((a,b)=>(b.ids?.length||0)-(a.ids?.length||0));
-  const concurrency=Math.min(jobs.length,10,Math.max(1,availableParallelism()-1));
+  const slots=Number(process.env.ASTRA_V3_WORKERS ?? 10);
+  if (!Number.isInteger(slots) || slots<1) throw Error('Invalid ASTRA_V3_WORKERS');
+  const concurrency=Math.min(jobs.length,slots,10,Math.max(1,availableParallelism()-1));
   async function run() {
     const worker=new Worker(new URL('./v3-worker.mjs',import.meta.url),{execArgv:[]});
     try {
