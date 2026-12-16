@@ -579,6 +579,7 @@
       font-size: var(--mg-text-sm);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       pointer-events: auto;
     }
 
@@ -628,7 +629,7 @@
       position: absolute;
       top: calc(64px + var(--mg-safe-top));
       right: max(12px, var(--mg-safe-right));
-      bottom: calc(14px + var(--mg-safe-bottom));
+      bottom: calc(84px + var(--mg-safe-bottom));
       width: 360px;
       max-width: calc(100% - 24px);
       display: flex;
@@ -1062,6 +1063,10 @@
         gap: 6px;
       }
 
+      .floating-status-row {
+        top: calc(74px + var(--mg-safe-top));
+      }
+
       .topbar-desktop-only {
         display: none;
       }
@@ -1069,12 +1074,17 @@
       .topbar-center {
         flex: 1;
         max-width: none;
-        justify-content: space-between;
+        justify-content: center;
+      }
+
+      .topbar-center #btn-prev,
+      .topbar-center #btn-next {
+        display: none;
       }
 
       .dock-title {
         font-size: var(--mg-text-sm);
-        padding: 0 4px;
+        padding: 0 6px;
       }
 
       /* Mobile Bottom Sheet for Control & Inspector */
@@ -1104,16 +1114,16 @@
       }
     }
   </style>
-  <script type="module" crossorigin src="./assets/assetViewer-D0zV4Qqe.js"></script>
+  <script type="module" crossorigin src="./assets/assetViewer-CmCRFBAv.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
-  <link rel="modulepreload" crossorigin href="./assets/ShowcaseNav-BDft-4Gx.js">
+  <link rel="modulepreload" crossorigin href="./assets/AnnotationDock-17lU2-3q.js">
   <link rel="modulepreload" crossorigin href="./assets/validators-B0xvRtSB.js">
   <link rel="modulepreload" crossorigin href="./assets/vendor-three-aYq-A_lN.js">
   <link rel="modulepreload" crossorigin href="./assets/manifest-CPcThNsO.js">
   <link rel="modulepreload" crossorigin href="./assets/PackSources-DetJ85r_.js">
   <link rel="modulepreload" crossorigin href="./assets/CreatureActions-fQPiyfhD.js">
   <link rel="modulepreload" crossorigin href="./assets/PartTransform-CGKDtke7.js">
-  <link rel="stylesheet" crossorigin href="./assets/ShowcaseNav-DpNFDAmj.css">
+  <link rel="stylesheet" crossorigin href="./assets/AnnotationDock-CjlhVwq-.css">
 </head>
 <body class="mg-theme-dark">
   <div id="app">
@@ -1312,6 +1322,7 @@
               </div>
             </div>
             <button id="btn-gallery-clear-cache" class="cache-clear-primary" type="button">清理全部缓存与显存</button>
+            <p class="cache-kv-label" style="margin-top:8px;">批注记录独立保存，清理缓存不会删除任何批注。</p>
             <p id="gallery-cache-feedback" class="cache-feedback-msg" aria-live="polite"></p>
           </div>
         </div>
