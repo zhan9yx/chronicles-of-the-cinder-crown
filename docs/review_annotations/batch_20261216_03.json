@@ -1,0 +1,1158 @@
+{
+  "schemaVersion": 1,
+  "project": "chronicles-of-the-cinder-crown",
+  "batchId": "batch_20261216_03",
+  "mergedAt": "2026-12-16T15:05:00Z",
+  "sources": [
+    "user_external_export (34 records, 2026-12-16T15:04:05Z)",
+    "builtin_browser_ghpages_export (1 open record, 2026-12-16T15:00:43Z)"
+  ],
+  "count": 35,
+  "severityCounts": {
+    "P0": 7,
+    "P1": 24,
+    "GOOD": 4
+  },
+  "annotations": [
+    {
+      "id": "ann_mxpwbqkb_xjhpn",
+      "createdAt": "2026-12-16T08:56:16.955Z",
+      "updatedAt": "2026-12-16T08:56:16.955Z",
+      "targetType": "asset",
+      "targetId": "c5_fau_forest_spotted_deer",
+      "targetName": "林鹿",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "category": "自然动物",
+      "severity": "P0",
+      "tags": [],
+      "note": "鹿应该有自己的逻辑吧，比如鹿、狗、猫、兔等这种听觉比较灵敏的动物，他们应该会有警觉什么这样的动作吧？全都用一个模版的动作太死板了，需要根据动物自己的习性也一起考虑的。这个觅食也没有做好动作，有些动作是重复的。",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "休息",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 3.4
+        },
+        "url": "./asset-viewer.html?asset=c5_fau_forest_spotted_deer&pack=pack_c2_fauna_natural_wildlife&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x799"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "builtin_ghpages_2300"
+    },
+    {
+      "id": "ann_mxq7srca_cssy8",
+      "createdAt": "2026-12-16T14:17:26.890Z",
+      "updatedAt": "2026-12-16T14:17:26.890Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "targetName": "晨星阶梯穹窿皇家拍卖行",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "顶上有几个面是空的；窗户好像有问题；内部柱子、地面、墙壁等完全没有，这些是之后可以用原子粒度的材料去更换吗?",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 3.004,
+          "pitch": 0.214,
+          "distance": 4.36
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_morningstar_stepped_vault_auction_hall&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7tyd4_nrw4h",
+      "createdAt": "2026-12-16T14:18:22.648Z",
+      "updatedAt": "2026-12-16T14:18:22.648Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_brocade_silk_couture_atelier",
+      "targetName": "锦绣云裳绸缎华服庄",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "两侧窗户玻璃的方向错了，垂直于窗户了",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "正面",
+        "cameraPose": {
+          "yaw": -5.145,
+          "pitch": 0.147,
+          "distance": 11.74
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_brocade_silk_couture_atelier&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7v8tc_85hjq",
+      "createdAt": "2026-12-16T14:19:22.848Z",
+      "updatedAt": "2026-12-16T14:19:22.848Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "targetName": "灰港龙门吊架深水造船坞",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "一样的问题，玻璃是垂直的",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.757,
+          "pitch": 0.095,
+          "distance": 19.2
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_greyharbor_gantry_drydock_shipyard&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7vtgg_b4tws",
+      "createdAt": "2026-12-16T14:19:49.600Z",
+      "updatedAt": "2026-12-16T14:19:49.600Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_astral_orrery_alchemical_spire",
+      "targetName": "星陨黄铜星轨炼金高塔",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "这一批好多玻璃问题",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "二层剖切",
+        "cameraPose": {
+          "yaw": 1.289,
+          "pitch": 1.309,
+          "distance": 24.32
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_astral_orrery_alchemical_spire&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7x2w9_ua48y",
+      "createdAt": "2026-12-16T14:20:48.489Z",
+      "updatedAt": "2026-12-16T14:20:48.489Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "targetName": "破晓圣冠双钟塔大圣殿",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "屋顶一个横杠是啥 是方向错了吗",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 3.424,
+          "pitch": 0.354,
+          "distance": 30.77
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_dawn_crown_twin_belfry_sanctuary&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7xly6_o2df6",
+      "createdAt": "2026-12-16T14:21:13.182Z",
+      "updatedAt": "2026-12-16T14:21:13.182Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_copperanvil_blast_mint_armory",
+      "targetName": "铜砧高炉铸币与军械总署",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "这一批的都有玻璃方向错的问题",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.05,
+          "pitch": 0.025,
+          "distance": 23.66
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_copperanvil_blast_mint_armory&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7yieb_t9v35",
+      "createdAt": "2026-12-16T14:21:55.235Z",
+      "updatedAt": "2026-12-16T14:21:55.235Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "targetName": "翠环阳光采光百草花房",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "后门和玻璃重叠了；顶上没有玻璃",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 3.137,
+          "pitch": 0.011,
+          "distance": 18.82
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_emeraldbough_conservatory_herbarium&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq7zrwq_68su7",
+      "createdAt": "2026-12-16T14:22:54.218Z",
+      "updatedAt": "2026-12-16T14:22:54.218Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_master_luthier_music_conservatory",
+      "targetName": "天籁制琴工坊与雅乐堂",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "我感觉房子的两侧不一定都要全是有窗户的，比如一楼可以只有前后有，二楼可能有都有窗户？现在感觉窗户的布局都太统一了",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -7.16,
+          "pitch": 0.046,
+          "distance": 23.66
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_master_luthier_music_conservatory&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq81i2k_38457",
+      "createdAt": "2026-12-16T14:24:14.780Z",
+      "updatedAt": "2026-12-16T14:24:14.780Z",
+      "targetType": "asset",
+      "targetId": "c1_civic_royal_coaching_exchange_stables",
+      "targetName": "王都四方通衢驿马总站",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P0",
+      "tags": [],
+      "note": "玻璃和门的材质有问题。对了，我感觉不一定都要用玻璃吧，比如可以用木制的/百叶窗等等，窗户/门/地板/墙纸等这些应该也是基础单元，可以排列组合来生成更多变体的",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -3.394,
+          "pitch": 0.033,
+          "distance": 22.18
+        },
+        "url": "./asset-viewer.html?asset=c1_civic_royal_coaching_exchange_stables&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq83i2y_1z1vo",
+      "createdAt": "2026-12-16T14:25:48.106Z",
+      "updatedAt": "2026-12-16T14:25:48.106Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_carillon_astronomic_clocktower",
+      "targetName": "八角阶梯表盘重檐铜钟报时塔",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P0",
+      "tags": [],
+      "note": "时钟这种东西明显也是需要交互的，可以运作的；还有楼上的铃。这种不应该让我一个个提出来，难道模型自己没有思考吗？除了搭建什么都不想？这应该是skill的问题！！！需要完善和返工，不只是我说的这些内容。明显可交互的东西需要实现",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -1.63,
+          "pitch": -0.038,
+          "distance": 24.06
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_carillon_astronomic_clocktower&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq84bjl_lty2y",
+      "createdAt": "2026-12-16T14:26:26.289Z",
+      "updatedAt": "2026-12-16T14:26:26.289Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "targetName": "八角石栏涌泉广场饮水凉亭",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "楼顶的玻璃。我觉得也不一定都要有玻璃，或者用玻璃。",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -1.448,
+          "pitch": 0.292,
+          "distance": 14.46
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_griffin_basin_fountain_plaza_pavilion&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq85mrv_iim63",
+      "createdAt": "2026-12-16T14:27:27.499Z",
+      "updatedAt": "2026-12-16T14:27:27.499Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_vaulted_colonnade_arcade_market",
+      "targetName": "石拱连廊条纹彩棚有顶市集坊",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "无法去到第三层，且第三层两侧悬空漏洞；棋子这种东西应该也是单元，可以更换的。可以有更精细的棋子，以及店的招牌等",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 1.751,
+          "pitch": 0.2,
+          "distance": 26.51
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_vaulted_colonnade_arcade_market&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq866d2_qyxiw",
+      "createdAt": "2026-12-16T14:27:52.886Z",
+      "updatedAt": "2026-12-16T14:27:52.886Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_bridgehead_customs_guardhouse",
+      "targetName": "石桥头堡铁栅税关哨所",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [
+        "焊死/缺交互"
+      ],
+      "note": "门口的闸子应该也是可以交互的",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.267,
+          "pitch": -0.038,
+          "distance": 23.5
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_bridgehead_customs_guardhouse&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq87jcs_c1ich",
+      "createdAt": "2026-12-16T14:28:56.380Z",
+      "updatedAt": "2026-12-16T14:28:56.380Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_masonry_sewer_sluice_gate_vault",
+      "targetName": "石砌下水道拱券铁栅水闸管理亭",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P0",
+      "tags": [],
+      "note": "窗户材质，这里应该是用铁杆吧？旁边有个楼梯，但是实际无法通往二楼。这种情况非常多，比如二楼有个阳台，有个梯子看起来要往那走，但是根本没有衔接上。并且阳台的面积非常小，根本无法行走，也无法从阳台进入室内",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.463,
+          "pitch": 0.074,
+          "distance": 21.14
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_masonry_sewer_sluice_gate_vault&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq88mz3_1vhwr",
+      "createdAt": "2026-12-16T14:29:47.727Z",
+      "updatedAt": "2026-12-16T14:29:47.727Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_wrought_iron_merchant_sign_archway",
+      "targetName": "商业街锻铁桁架立体商号牌坊连廊",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "窗户",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -0.881,
+          "pitch": 0.032,
+          "distance": 21.14
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_wrought_iron_merchant_sign_archway&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq88svt_sibk1",
+      "createdAt": "2026-12-16T14:29:55.385Z",
+      "updatedAt": "2026-12-16T14:29:55.385Z",
+      "targetType": "asset",
+      "targetId": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "targetName": "铜瓦飞檐市政布告阅报亭配街灯长凳",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "主城/公共",
+      "severity": "P1",
+      "tags": [],
+      "note": "窗户",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "暮金斜照",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 17.86
+        },
+        "url": "./asset-viewer.html?asset=c5_civ_copper_eave_municipal_bulletin_kiosk&pack=pack_c1_buildings_civic_landmarks&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq89zti_m19rw",
+      "createdAt": "2026-12-16T14:30:51.030Z",
+      "updatedAt": "2026-12-16T14:30:51.030Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_canal_hearth_two_story_tavern",
+      "targetName": "运河暖炉双层风情酒馆",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "GOOD",
+      "tags": [
+        "其他"
+      ],
+      "note": "",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.862,
+          "pitch": 0.081,
+          "distance": 25.8
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_canal_hearth_two_story_tavern&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8ahew_hltko",
+      "createdAt": "2026-12-16T14:31:13.832Z",
+      "updatedAt": "2026-12-16T14:31:13.832Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "targetName": "铜砧高炉铁匠锻造工坊",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [],
+      "note": "旁边旗子位置错了",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 1.653,
+          "pitch": -0.073,
+          "distance": 22.92
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_copperanvil_blast_smithy_workshop&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8avrn_wc4bc",
+      "createdAt": "2026-12-16T14:31:32.435Z",
+      "updatedAt": "2026-12-16T14:31:32.435Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "targetName": "雾沼采光百草炼金药房",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "GOOD",
+      "tags": [
+        "其他"
+      ],
+      "note": "",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 6.518,
+          "pitch": -0.066,
+          "distance": 16.72
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_mistfen_skylight_apothecary_lab&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8blfh_mdcoa",
+      "createdAt": "2026-12-16T14:32:05.693Z",
+      "updatedAt": "2026-12-16T14:32:05.693Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_greyharbor_teak_fish_warehouse",
+      "targetName": "灰港柚木海产盐藏大货仓",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "GOOD",
+      "tags": [
+        "其他"
+      ],
+      "note": "这一批质量明显比前面的好，为啥呢？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -1.567,
+          "pitch": 0.039,
+          "distance": 23.92
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_greyharbor_teak_fish_warehouse&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8clf9_e1mno",
+      "createdAt": "2026-12-16T14:32:52.341Z",
+      "updatedAt": "2026-12-16T14:32:52.341Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_astral_vellum_scriptorium_shop",
+      "targetName": "星陨羊皮古籍装帧书斋",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [],
+      "note": "没有门，而且窗户啥的感觉好像也有问题，还有房梁顶上的那个东西",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -2.974,
+          "pitch": 0.06,
+          "distance": 22.08
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_astral_vellum_scriptorium_shop&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8cy3t_7kpgp",
+      "createdAt": "2026-12-16T14:33:08.777Z",
+      "updatedAt": "2026-12-16T14:33:08.777Z",
+      "targetType": "asset",
+      "targetId": "c1_prem_vineyard_cellar_suburban_manor",
+      "targetName": "城郊葡萄庄园带酒窖主宅",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [],
+      "note": "悬空，这里开始质量又查了",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.883,
+          "pitch": 0.144,
+          "distance": 23.7
+        },
+        "url": "./asset-viewer.html?asset=c1_prem_vineyard_cellar_suburban_manor&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8duts_483di",
+      "createdAt": "2026-12-16T14:33:51.184Z",
+      "updatedAt": "2026-12-16T14:33:51.184Z",
+      "targetType": "asset",
+      "targetId": "c5_prem_antiquarian_vellum_bookshop",
+      "targetName": "墨香挑台古籍羊皮卷书店",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [],
+      "note": "有后门但是没开空，而且和窗户冲突了。这一类我不再点评了，后续要求agent自己先审查一遍。并且在门禁/skill里要有这类的强调",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 3.179,
+          "pitch": -0.143,
+          "distance": 19.8
+        },
+        "url": "./asset-viewer.html?asset=c5_prem_antiquarian_vellum_bookshop&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8e9up_9focj",
+      "createdAt": "2026-12-16T14:34:10.657Z",
+      "updatedAt": "2026-12-16T14:34:10.657Z",
+      "targetType": "asset",
+      "targetId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "targetName": "翠瓶橱窗炼金百草魔药铺",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [],
+      "note": "两侧旗子方向。我不在赘述了",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 1.093,
+          "pitch": 0.032,
+          "distance": 22.27
+        },
+        "url": "./asset-viewer.html?asset=c5_prem_emerald_retort_alchemy_apothecarion&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8elmx_qh926",
+      "createdAt": "2026-12-16T14:34:25.929Z",
+      "updatedAt": "2026-12-16T14:34:25.929Z",
+      "targetType": "asset",
+      "targetId": "c5_prem_indigo_loom_silk_dyeworks",
+      "targetName": "彩绸晾架锦绣织染绸缎庄",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [
+        "穿模/悬空",
+        "朝向/居中异常"
+      ],
+      "note": "",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": -0.818,
+          "pitch": -0.01,
+          "distance": 21.72
+        },
+        "url": "./asset-viewer.html?asset=c5_prem_indigo_loom_silk_dyeworks&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8esnw_ib7xe",
+      "createdAt": "2026-12-16T14:34:35.036Z",
+      "updatedAt": "2026-12-16T14:34:35.036Z",
+      "targetType": "asset",
+      "targetId": "c5_prem_brass_pendulum_clockmaker_shop",
+      "targetName": "齿轮悬招精密发条钟表铺",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [
+        "朝向/居中异常",
+        "穿模/悬空"
+      ],
+      "note": "",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 0.659,
+          "pitch": 0.165,
+          "distance": 22.18
+        },
+        "url": "./asset-viewer.html?asset=c5_prem_brass_pendulum_clockmaker_shop&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8fkk1_g95fl",
+      "createdAt": "2026-12-16T14:35:11.185Z",
+      "updatedAt": "2026-12-16T14:35:11.185Z",
+      "targetType": "asset",
+      "targetId": "c5_prem_sunlit_bay_florist_conservatory",
+      "targetName": "玻璃花窗四季鲜花绿植店",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "category": "室内店铺",
+      "severity": "P1",
+      "tags": [
+        "穿模/悬空"
+      ],
+      "note": "玻璃漏了，并且不能进入旁边的温室，没有门。这种逻辑问题，可以解决吗，不要光顾着建模",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "外观",
+        "cameraPose": {
+          "yaw": 6.756,
+          "pitch": 0.109,
+          "distance": 22.29
+        },
+        "url": "./asset-viewer.html?asset=c5_prem_sunlit_bay_florist_conservatory&pack=pack_c1_premises_leasable_blueprints&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8h78g_h0epp",
+      "createdAt": "2026-12-16T14:36:27.232Z",
+      "updatedAt": "2026-12-16T14:36:27.232Z",
+      "targetType": "asset",
+      "targetId": "c1_weather_thunder_tempest_deluge",
+      "targetName": "雷暴冰雹狂澜雨幕",
+      "packId": "pack_c1_weather_curtains_volumetric",
+      "category": "水雾气象",
+      "severity": "P0",
+      "tags": [],
+      "note": "这些本来应该是动态的吗？这些是用体素来渲染表示吗，这一类？？水雾气象这一类？？！这个云，这个水，用体素表现?",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 12.13
+        },
+        "url": "./asset-viewer.html?asset=c1_weather_thunder_tempest_deluge&pack=pack_c1_weather_curtains_volumetric&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8hv82_19s1k",
+      "createdAt": "2026-12-16T14:36:58.322Z",
+      "updatedAt": "2026-12-16T14:36:58.322Z",
+      "targetType": "asset",
+      "targetId": "c2_rc_race_morningstar_human",
+      "targetName": "晨星王冠人类",
+      "packId": "pack_c2_races_classes_builds",
+      "category": "种族表情",
+      "severity": "P1",
+      "tags": [],
+      "note": "静息悬空，应该是还没优化",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "待机",
+        "cameraPose": {
+          "yaw": 0.071,
+          "pitch": 0.2,
+          "distance": 4.32
+        },
+        "url": "./asset-viewer.html?asset=c2_rc_race_morningstar_human&pack=pack_c2_races_classes_builds&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8lddq_pqclf",
+      "createdAt": "2026-12-16T14:39:41.822Z",
+      "updatedAt": "2026-12-16T14:39:41.822Z",
+      "targetType": "asset",
+      "targetId": "c2_mon_colonial_living_plate_armor",
+      "targetName": "群体寄生活动板甲",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "category": "生态魔物",
+      "severity": "P1",
+      "tags": [],
+      "note": "攻击不应该是舞剑吗，头动什么；奔跑逻辑也很怪，这些全部让本地氢模型review吧。全部生物。或者说等这些根据astra优化后再说",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "奔跑",
+        "cameraPose": {
+          "yaw": 3.977,
+          "pitch": 0.473,
+          "distance": 4.84
+        },
+        "url": "./asset-viewer.html?asset=c2_mon_colonial_living_plate_armor&pack=pack_c2_monsters_isekai_ecology&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8mp0c_eqttv",
+      "createdAt": "2026-12-16T14:40:43.548Z",
+      "updatedAt": "2026-12-16T14:40:43.548Z",
+      "targetType": "asset",
+      "targetId": "c2_mon_treasure_chest_hermit_mimic",
+      "targetName": "晶壳拟态宝箱寄居蟹",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "category": "生态魔物",
+      "severity": "P1",
+      "tags": [
+        "穿模/悬空"
+      ],
+      "note": "舌头穿模",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "攻击",
+        "cameraPose": {
+          "yaw": 2.724,
+          "pitch": 0.788,
+          "distance": 4.59
+        },
+        "url": "./asset-viewer.html?asset=c2_mon_treasure_chest_hermit_mimic&pack=pack_c2_monsters_isekai_ecology&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8oich_8iqyu",
+      "createdAt": "2026-12-16T14:42:08.225Z",
+      "updatedAt": "2026-12-16T14:42:08.225Z",
+      "targetType": "asset",
+      "targetId": "c2_mon_sporelight_walking_myconid_guard",
+      "targetName": "巨蕈孢子步行菇卫",
+      "packId": "pack_c2_monsters_isekai_ecology",
+      "category": "生态魔物",
+      "severity": "P0",
+      "tags": [],
+      "note": "攻击为啥全是头往前??不应该分用不同武器的攻击吗（剑（突击，横扫，劈砍等)，锤子（砸），法杖/施法攻击等等？？？）",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "攻击",
+        "cameraPose": {
+          "yaw": -0.013,
+          "pitch": 0.348,
+          "distance": 3.87
+        },
+        "url": "./asset-viewer.html?asset=c2_mon_sporelight_walking_myconid_guard&pack=pack_c2_monsters_isekai_ecology&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq8xujm_j6bsd",
+      "createdAt": "2026-12-16T14:49:23.938Z",
+      "updatedAt": "2026-12-16T14:49:23.938Z",
+      "targetType": "asset",
+      "targetId": "c2_dish_ironplate_spicy_salamander_loin",
+      "targetName": "滋滋铁板椒麻炙火蜥蜴里脊",
+      "packId": "pack_c2_culinary_tableware_feasts",
+      "category": "美食宴席",
+      "severity": "GOOD",
+      "tags": [
+        "焊死/缺交互"
+      ],
+      "note": "我觉得像热菜、世界底层应该有渲染（可以以buff的形式出现），比如食用一个物品，可以为使用者带来增益/debuff嘛，然后一些buff可能会带来环境的影响，比如温热，那么这个菜的上方就会有一些热气的渲染【在环境温度低于一个阈值的时候出现】（但是buff过一会消失了，对应菜就凉了）；或者是冰凉，那可能会有额外对应的（当然，当温度高于一个阈值的）。我觉得可以通过buff去关联这些内容。这个非常重要，需要让astra在世界模型底层实现。！！！！！",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 0.75
+        },
+        "url": "./asset-viewer.html?asset=c2_dish_ironplate_spicy_salamander_loin&pack=pack_c2_culinary_tableware_feasts&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    },
+    {
+      "id": "ann_mxq910zs_le0qi",
+      "createdAt": "2026-12-16T14:51:52.264Z",
+      "updatedAt": "2026-12-16T14:51:52.264Z",
+      "targetType": "asset",
+      "targetId": "c3_ca_garment_miner_lantern_brass_helm",
+      "targetName": "矮人黄铜防落石矿灯盔",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "category": "文化庆典",
+      "severity": "P0",
+      "tags": [],
+      "note": "服饰相关的，应该直接在人体上展示。astra对这些服饰材质相关的，推进了吗？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 1.09
+        },
+        "url": "./asset-viewer.html?asset=c3_ca_garment_miner_lantern_brass_helm&pack=pack_c3_culture_commonwealth_copperanvil&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "1912x960"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false,
+      "_sourceExport": "user_external_2304"
+    }
+  ]
+}

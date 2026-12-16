@@ -46,6 +46,48 @@
         "ann_mxpralz0_x5a3a",
         "ann_mxpr9i1l_eyfw9"
       ]
+    },
+    {
+      "batchId": "batch_20261216_03",
+      "label": "Astra Turn 17",
+      "dispatchedAt": "2026-12-16T15:06:00Z",
+      "annotationIds": [
+        "ann_mxpwbqkb_xjhpn",
+        "ann_mxq7srca_cssy8",
+        "ann_mxq7tyd4_nrw4h",
+        "ann_mxq7v8tc_85hjq",
+        "ann_mxq7vtgg_b4tws",
+        "ann_mxq7x2w9_ua48y",
+        "ann_mxq7xly6_o2df6",
+        "ann_mxq7yieb_t9v35",
+        "ann_mxq7zrwq_68su7",
+        "ann_mxq81i2k_38457",
+        "ann_mxq83i2y_1z1vo",
+        "ann_mxq84bjl_lty2y",
+        "ann_mxq85mrv_iim63",
+        "ann_mxq866d2_qyxiw",
+        "ann_mxq87jcs_c1ich",
+        "ann_mxq88mz3_1vhwr",
+        "ann_mxq88svt_sibk1",
+        "ann_mxq89zti_m19rw",
+        "ann_mxq8ahew_hltko",
+        "ann_mxq8avrn_wc4bc",
+        "ann_mxq8blfh_mdcoa",
+        "ann_mxq8clf9_e1mno",
+        "ann_mxq8cy3t_7kpgp",
+        "ann_mxq8duts_483di",
+        "ann_mxq8e9up_9focj",
+        "ann_mxq8elmx_qh926",
+        "ann_mxq8esnw_ib7xe",
+        "ann_mxq8fkk1_g95fl",
+        "ann_mxq8h78g_h0epp",
+        "ann_mxq8hv82_19s1k",
+        "ann_mxq8lddq_pqclf",
+        "ann_mxq8mp0c_eqttv",
+        "ann_mxq8oich_8iqyu",
+        "ann_mxq8xujm_j6bsd",
+        "ann_mxq910zs_le0qi"
+      ]
     }
   ]
 }
