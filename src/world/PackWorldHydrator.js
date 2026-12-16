@@ -888,6 +888,7 @@ export class PackWorldHydrator {
    * @param {object} [options.packLoader]
    * @param {function(number, number): number} [options.sampleGroundY]
    * @param {function(): Array<object>} [options.getExclusionBoxes]
+   * @param {function(object): (boolean|null|undefined)} [options.fixtureBlocked]
    * @param {function(object): void} [options.onHydratedInteractivePropsChanged]
    * @param {number} [options.hydrationRadiusM=60]
    * @param {number} [options.unloadRadiusM=92]
@@ -910,6 +911,7 @@ export class PackWorldHydrator {
     this._sampleGroundYFn = typeof options.sampleGroundY === 'function' ? options.sampleGroundY : null;
     this._getExclusionBoxesFn =
       typeof options.getExclusionBoxes === 'function' ? options.getExclusionBoxes : null;
+    this._fixtureBlockedFn = options.fixtureBlocked;
     this._onHydratedInteractivePropsChanged =
       typeof options.onHydratedInteractivePropsChanged === 'function'
         ? options.onHydratedInteractivePropsChanged
@@ -1084,23 +1086,35 @@ export class PackWorldHydrator {
       monumentFlag,Boolean(buildCtx.streamShell),variantKey,hasArchitecture(entry)?scale:null]);
     let build;
     try {
+      const isCellBlocked = typeof buildCtx.blocked === 'function' && buildCtx.blocked.length >= 2;
+      const fixtureBlocked = buildCtx.fixtureBlocked !== undefined
+        ? buildCtx.fixtureBlocked
+        : (buildCtx.blocked !== undefined && !isCellBlocked ? undefined : this._fixtureBlockedFn);
+      const request={
+        worldSeed:this.seed,generatorVersion:this.generatorVersion,regionId:buildCtx.regionId ?? packId,
+        placementId:buildCtx.placementId ?? resolvedId,overrides:buildCtx.layoutOverrides,scale,
+        lookup:key=>!streamScope && this._prototypeTemplateCache.get(cacheKey(key)),
+      };
+      if (fixtureBlocked !== undefined) request.fixtureBlocked=fixtureBlocked;
+      for (const field of ['blocked','accessBlocked','boundsFor','worldId','hostId','strictFixtures','resolveRoot','reviewBasis']) {
+        if (buildCtx[field] !== undefined) request[field]=buildCtx[field];
+      }
       build=buildBuildingVisual(entry,{
         motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions,
         interiorMode, shellOnly: interiorMode === 'procedural',
         seed,lod,lodLevel:lod,polityId:polityKey,prosperityState,
-      },{
-        worldSeed:this.seed,generatorVersion:this.generatorVersion,regionId:buildCtx.regionId ?? packId,
-        placementId:buildCtx.placementId ?? resolvedId,overrides:buildCtx.layoutOverrides,scale,
-        lookup:key=>!streamScope && this._prototypeTemplateCache.get(cacheKey(key)),
-      });
+      },request);
     } catch (_err) {
       return null;
     }
-    const {handle:visual,grid,layout,report,cached}=build;
+    const {handle:visual,grid,layout,report,cached,cacheKey:buildKey,fixtures,fixtureGaps}=build;
+    if (!build.ok) {
+      if (visual && visual !== cached) visual.dispose?.();
+      return null;
+    }
     if (cached) return this._cloneTemplateGroup(cached);
     let template;
     try {
-      if (!build.ok) return null;
       const scope=streamScope??this._prototypeScope;
       template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(buildCtx.isMonumentCenterpiece),scope);
       if (!template) return null;
@@ -1109,6 +1123,19 @@ export class PackWorldHydrator {
       if (layout) template.userData.interiorMeta=builtInteriorMeta(visual,layout,report);
       else if (report) template.userData.interiorMeta={...visual.interiorMeta,architecture:report};
       else if (visual?.interiorMeta) template.userData.interiorMeta=captureShellRooms(visual.interiorMeta,grid);
+      if (fixtures !== undefined || fixtureGaps !== undefined) {
+        template.userData.interiorMeta={
+          ...template.userData.interiorMeta,
+          ...(fixtures !== undefined ? {fixtures} : {}),
+          ...(fixtureGaps !== undefined ? {fixtureGaps} : {}),
+        };
+      }
+      if (buildKey !== undefined) {
+        template.userData.cacheKey=buildKey;
+        if (template.userData.interiorMeta) {
+          template.userData.interiorMeta={...template.userData.interiorMeta,cacheKey:buildKey};
+        }
+      }
       if (visual?.buildingMeta) template.userData.buildingMeta=visual.buildingMeta;
       const spec=visual?.shellSpec ?? visual?.interiorMeta?.shellSpec ??
         (report && visual?.interiorMeta?.shellRooms ? {...entry.shellSpec,rooms:visual.interiorMeta.shellRooms} : entry.shellSpec);
@@ -1121,7 +1148,7 @@ export class PackWorldHydrator {
       visual?.dispose?.();
     }
     if (streamScope) return template;
-    this._prototypeTemplateCache.set(cacheKey(layout?.variantKey), template);
+    this._prototypeTemplateCache.set(cacheKey(buildKey ?? layout?.variantKey), template);
     return this._cloneTemplateGroup(template);
   }
 

@@ -212,16 +212,31 @@ function readCachedResult(cached, entryId, expectedCacheKey, expectedVariantKey,
     if (expectsFixtures) return { hit: true, ok: false, cached, status: 'unverified', reason: 'unverified_cache' };
     return { hit: true, ok: true, cached, status: 'passed' };
   }
-  const cachedKey = readOwnData(cached, 'cacheKey');
-  if (cachedKey === ACCESSOR) {
+  const userData = readOwnData(cached, 'userData');
+  if (userData === ACCESSOR) {
     return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
   }
-  if (cachedKey !== undefined && cachedKey !== expectedCacheKey) return { hit: false };
+  const hasUserObj = Boolean(userData && typeof userData === 'object');
+  const interiorMeta = hasUserObj ? readOwnData(userData, 'interiorMeta') : undefined;
+  if (interiorMeta === ACCESSOR) {
+    return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
+  }
+  const hasMetaObj = Boolean(interiorMeta && typeof interiorMeta === 'object');
 
-  const userData = readOwnData(cached, 'userData');
-  const interiorMeta = userData && userData !== ACCESSOR ? readOwnData(userData, 'interiorMeta') : undefined;
+  const directKey = readOwnData(cached, 'cacheKey');
+  const metaKey = hasMetaObj ? readOwnData(interiorMeta, 'cacheKey') : undefined;
+  const userKey = hasUserObj ? readOwnData(userData, 'cacheKey') : undefined;
+  if (directKey === ACCESSOR || metaKey === ACCESSOR || userKey === ACCESSOR) {
+    return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
+  }
+  if ((directKey !== undefined && directKey !== expectedCacheKey) ||
+      (metaKey !== undefined && metaKey !== expectedCacheKey) ||
+      (userKey !== undefined && userKey !== expectedCacheKey)) {
+    return { hit: false };
+  }
+
   const directReport = readOwnData(cached, 'report');
-  const metaReport = interiorMeta && interiorMeta !== ACCESSOR ? readOwnData(interiorMeta, 'architecture') : undefined;
+  const metaReport = hasMetaObj ? readOwnData(interiorMeta, 'architecture') : undefined;
   if (directReport === ACCESSOR || metaReport === ACCESSOR) {
     return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
   }
@@ -230,7 +245,7 @@ function readCachedResult(cached, entryId, expectedCacheKey, expectedVariantKey,
   const cachedLayout = readOwnData(cached, 'layout');
   const directVariant = readOwnData(cached, 'variantKey');
   const layoutVariant = cachedLayout && cachedLayout !== ACCESSOR ? readOwnData(cachedLayout, 'variantKey') : undefined;
-  const metaVariant = interiorMeta && interiorMeta !== ACCESSOR ? readOwnData(interiorMeta, 'variantKey') : undefined;
+  const metaVariant = hasMetaObj ? readOwnData(interiorMeta, 'variantKey') : undefined;
   const cachedVariant = directVariant !== undefined ? directVariant : layoutVariant !== undefined ? layoutVariant : metaVariant;
   if (expectedVariantKey !== null && cachedVariant !== undefined && cachedVariant !== expectedVariantKey) {
     return { hit: false };
@@ -239,12 +254,15 @@ function readCachedResult(cached, entryId, expectedCacheKey, expectedVariantKey,
   const directFixtures = readOwnData(cached, 'fixtures');
   const reportFixtures = cachedReport && typeof cachedReport === 'object' ? readOwnData(cachedReport, 'fixtures') : undefined;
   const layoutFixtures = cachedLayout && cachedLayout !== ACCESSOR ? readOwnData(cachedLayout, 'fixtures') : undefined;
-  if (directFixtures === ACCESSOR || reportFixtures === ACCESSOR || layoutFixtures === ACCESSOR) {
+  const metaFixtures = hasMetaObj ? readOwnData(interiorMeta, 'fixtures') : undefined;
+  if (directFixtures === ACCESSOR || reportFixtures === ACCESSOR || layoutFixtures === ACCESSOR || metaFixtures === ACCESSOR) {
     return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
   }
   const cachedFixtures = directFixtures !== undefined
     ? directFixtures
-    : reportFixtures !== undefined ? reportFixtures : layoutFixtures;
+    : reportFixtures !== undefined
+      ? reportFixtures
+      : layoutFixtures !== undefined ? layoutFixtures : metaFixtures;
 
   if (cachedFixtures && typeof cachedFixtures === 'object') {
     const cachedEntryId = readOwnData(cachedFixtures, 'entryId');
@@ -257,12 +275,15 @@ function readCachedResult(cached, entryId, expectedCacheKey, expectedVariantKey,
   const directGaps = readOwnData(cached, 'fixtureGaps');
   const reportGaps = cachedReport && typeof cachedReport === 'object' ? readOwnData(cachedReport, 'fixtureGaps') : undefined;
   const layoutGaps = cachedLayout && cachedLayout !== ACCESSOR ? readOwnData(cachedLayout, 'fixtureGaps') : undefined;
-  if (directGaps === ACCESSOR || reportGaps === ACCESSOR || layoutGaps === ACCESSOR) {
+  const metaGaps = hasMetaObj ? readOwnData(interiorMeta, 'fixtureGaps') : undefined;
+  if (directGaps === ACCESSOR || reportGaps === ACCESSOR || layoutGaps === ACCESSOR || metaGaps === ACCESSOR) {
     return { hit: true, ok: false, cached, status: 'unverified', reason: 'invalid_cache_entry' };
   }
   const cachedGaps = directGaps !== undefined
     ? directGaps
-    : reportGaps !== undefined ? reportGaps : layoutGaps;
+    : reportGaps !== undefined
+      ? reportGaps
+      : layoutGaps !== undefined ? layoutGaps : metaGaps;
 
   const cachedOk = readOwnData(cached, 'ok');
   const cachedStatus = cachedReport && typeof cachedReport === 'object' ? readOwnData(cachedReport, 'status') : undefined;

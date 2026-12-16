@@ -1309,3 +1309,268 @@ test('check-asset-routes reads item.inPool and roleSource directly without pack-
   const catalogImport = staticImports.find((i) => i.specifier.includes('InteriorAssetCatalogIndex'));
   assert.ok(catalogImport);
 });
+
+test('PackWorldHydrator enforces sweep probes, unifies full cacheKey, and never clones failed cached hits', async (t) => {
+  const guest = makeGuestroom();
+  const splitProp = makeStandaloneHall({ withArchitecture: false, withSash: true, includeDeferred: false });
+  const world = new PackWorldHydrator({
+    seed: 'cinder',
+    generatorVersion: 3,
+    packLoader: { loadPack: async () => ({ entries: [guest, splitProp] }) },
+  });
+  t.after(() => world.dispose());
+  await world.preloadPacks(['pack_t19l2']);
+
+  const baseCtx = {
+    regionId: 'inn_quarter',
+    placementId: 'plot_guest_l2',
+    layoutOverrides: baseOverrides,
+  };
+
+  // 1. Missing, null, unknown, async, non-function, and 3-arg cell-only probes all fail closed and never cache
+  let cellCalls = 0;
+  const cellOnlyProbe = (x, y, z) => {
+    cellCalls += 1;
+    return typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number';
+  };
+  for (const extra of [
+    {},
+    { fixtureBlocked: null },
+    { fixtureBlocked: () => null },
+    { fixtureBlocked: async () => false },
+    { fixtureBlocked: 42 },
+    { blocked: cellOnlyProbe },
+  ]) {
+    assert.equal(world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...baseCtx, ...extra }), null);
+  }
+  assert.ok(cellCalls > 0);
+  assert.equal(world._prototypeTemplateCache.size, 0);
+  assert.ok(guest.built.every((h) => h.disposed));
+
+  // 2. Real AABB sweep probe: blocked inside swing arc fails closed; clear outside swing arc passes and caches
+  const blockers = [[[3.4, 1.0, -2.5], [3.8, 2.0, -2.1]]];
+  let probeCalls = 0;
+  const arcProbe = (sample) => {
+    probeCalls += 1;
+    assert.equal(Array.isArray(sample.min) && sample.min.length === 3, true);
+    assert.equal(Array.isArray(sample.max) && sample.max.length === 3, true);
+    return blockers.some(([bMin, bMax]) => boxesOverlap(sample.min, sample.max, bMin, bMax));
+  };
+  assert.equal(
+    world._instantiatePackAssetSync('pack_t19l2', guest.id, {
+      ...baseCtx,
+      fixtureBlocked: arcProbe,
+      reviewBasis: 'rev_blocked',
+    }),
+    null
+  );
+  assert.ok(probeCalls > 0);
+  assert.equal(world._prototypeTemplateCache.size, 0);
+  assert.ok(guest.built.every((h) => h.disposed));
+
+  blockers.length = 0;
+  blockers.push([[8.0, 1.0, 8.0], [9.0, 2.0, 9.0]]);
+  const firstCtx = { ...baseCtx, fixtureBlocked: arcProbe, reviewBasis: 'rev_1', worldId: 'w_l2', hostId: 'h_l2' };
+  const builtBeforeFirst = guest.built.length;
+  const first = world._instantiatePackAssetSync('pack_t19l2', guest.id, firstCtx);
+  assert.ok(first);
+  assert.ok(first.getObjectByName('sash_leaf'));
+  assert.equal(guest.built.length, builtBeforeFirst + 1);
+  assert.equal(guest.built.at(-1).disposed, true);
+  assert.equal(world._prototypeTemplateCache.size, 1);
+  assert.equal(typeof first.userData.cacheKey, 'string');
+  assert.equal(first.userData.interiorMeta.cacheKey, first.userData.cacheKey);
+  assert.equal(first.userData.interiorMeta.fixtures.articulations[0].sweep.status, 'passed');
+  assert.deepEqual(first.userData.interiorMeta.fixtureGaps, []);
+
+  // Stored map key uses full build.cacheKey (not bare layout.variantKey)
+  const [[storedMapKey, storedTemplate]] = Array.from(world._prototypeTemplateCache.entries());
+  assert.equal(storedMapKey.includes(first.userData.cacheKey), true);
+
+  // 3. Second call with identical inputs hits unified cacheKey without rebuilding
+  const second = world._instantiatePackAssetSync('pack_t19l2', guest.id, firstCtx);
+  assert.ok(second && second !== first);
+  assert.equal(guest.built.length, builtBeforeFirst + 1);
+  assert.deepEqual(second.userData.interiorMeta.fixtures, first.userData.interiorMeta.fixtures);
+  assert.equal(second.userData.cacheKey, first.userData.cacheKey);
+
+  // Direct buildBuildingVisual lookup against the stored template sees verified fixtures and cacheKey
+  const directHit = buildBuildingVisual(
+    guest,
+    { lodLevel: 0, interiorMode: 'procedural', shellOnly: true },
+    {
+      ...baseAddress,
+      placementId: 'plot_guest_l2',
+      overrides: baseOverrides,
+      fixtureBlocked: arcProbe,
+      reviewBasis: 'rev_1',
+      worldId: 'w_l2',
+      hostId: 'h_l2',
+      lookup: (k) => (k === first.userData.cacheKey ? storedTemplate : undefined),
+    }
+  );
+  assert.equal(directHit.ok, true);
+  assert.equal(directHit.cacheKey, first.userData.cacheKey);
+  assert.equal(directHit.cached, storedTemplate);
+  assert.deepEqual(directHit.fixtures, first.userData.interiorMeta.fixtures);
+  assert.equal(guest.built.length, builtBeforeFirst + 1);
+
+  // 4. Changing reviewBasis, probe, scale, or lod misses the cache
+  const otherProbe = () => false;
+  const rev2 = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, reviewBasis: 'rev_2' });
+  assert.ok(rev2);
+  assert.notEqual(rev2.userData.cacheKey, first.userData.cacheKey);
+  assert.equal(guest.built.length, builtBeforeFirst + 2);
+  const rev2MapKey = storedMapKey.replace(first.userData.cacheKey, rev2.userData.cacheKey);
+
+  const probeMiss = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, fixtureBlocked: otherProbe });
+  assert.ok(probeMiss);
+  assert.notEqual(probeMiss.userData.cacheKey, first.userData.cacheKey);
+  assert.equal(guest.built.length, builtBeforeFirst + 3);
+
+  const scalePass = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, scale: 1.1 });
+  assert.ok(scalePass);
+  assert.notEqual(scalePass.userData.cacheKey, first.userData.cacheKey);
+  assert.equal(guest.built.length, builtBeforeFirst + 4);
+
+  const scaleFail = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, scale: 0.5 });
+  assert.equal(scaleFail, null);
+  assert.equal(guest.built.length, builtBeforeFirst + 5);
+
+  const lodMiss = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, lod: 1 });
+  assert.equal(guest.built.length, builtBeforeFirst + 6);
+  if (lodMiss) assert.notEqual(lodMiss.userData.cacheKey, first.userData.cacheKey);
+
+  // 5. Failed or unverified cached hits return null and NEVER invoke _cloneTemplateGroup or dispose cached template
+  const origClone = world._cloneTemplateGroup.bind(world);
+  let cloneCalls = 0;
+  world._cloneTemplateGroup = (tpl) => {
+    cloneCalls += 1;
+    return origClone(tpl);
+  };
+  let poisonedDisposed = 0;
+  const failedGroup = new Group();
+  failedGroup.ok = false;
+  failedGroup.dispose = () => {
+    poisonedDisposed += 1;
+  };
+  const failedReportGroup = new Group();
+  failedReportGroup.userData.interiorMeta = { architecture: { status: 'failed', findings: [] } };
+  const unverifiedReportGroup = new Group();
+  unverifiedReportGroup.userData.interiorMeta = { architecture: { status: 'unverified', findings: [] } };
+  const bareGroup = new Group();
+  const forgedSweepGroup = new Group();
+  forgedSweepGroup.userData.interiorMeta = {
+    architecture: { status: 'passed', findings: [] },
+    fixtures: {
+      entryId: guest.id,
+      articulations: [{ node: 'sash_leaf', sweep: { status: 'unverified', reason: 'missing_probe' } }],
+      actuators: [],
+    },
+  };
+
+  const builtBeforeFailedCache = guest.built.length;
+  for (const poisoned of [failedGroup, failedReportGroup, unverifiedReportGroup, bareGroup, forgedSweepGroup]) {
+    world._prototypeTemplateCache.set(storedMapKey, poisoned);
+    assert.equal(world._instantiatePackAssetSync('pack_t19l2', guest.id, firstCtx), null);
+  }
+  assert.equal(cloneCalls, 0);
+  assert.equal(poisonedDisposed, 0);
+  assert.equal(guest.built.length, builtBeforeFailedCache);
+
+  // Poisoning rev_2 slot with rev_1 template is rejected as a cacheKey mismatch (treated as miss and rebuilt)
+  world._prototypeTemplateCache.set(rev2MapKey, storedTemplate);
+  const rebuiltRev2 = world._instantiatePackAssetSync('pack_t19l2', guest.id, { ...firstCtx, reviewBasis: 'rev_2' });
+  assert.ok(rebuiltRev2);
+  assert.equal(rebuiltRev2.userData.cacheKey, rev2.userData.cacheKey);
+  assert.equal(guest.built.length, builtBeforeFailedCache + 1);
+  assert.equal(cloneCalls, 1);
+
+  // 6. Legacy non-architectural prop keeps ok: true without probe, caches cleanly, and isolates probed entries
+  const propNoProbe1 = world._instantiatePackAssetSync('pack_t19l2', splitProp.id, { placementId: 'prop_1' });
+  const propNoProbe2 = world._instantiatePackAssetSync('pack_t19l2', splitProp.id, { placementId: 'prop_1' });
+  assert.ok(propNoProbe1 && propNoProbe2 && propNoProbe1 !== propNoProbe2);
+  assert.equal(propNoProbe1.userData.interiorMeta.fixtures.articulations[0].sweep.status, 'unverified');
+  assert.equal(splitProp.built.length, 1);
+
+  const propClear1 = world._instantiatePackAssetSync('pack_t19l2', splitProp.id, {
+    placementId: 'prop_1',
+    fixtureBlocked: otherProbe,
+  });
+  const propClear2 = world._instantiatePackAssetSync('pack_t19l2', splitProp.id, {
+    placementId: 'prop_1',
+    fixtureBlocked: otherProbe,
+  });
+  assert.ok(propClear1 && propClear2 && propClear1 !== propClear2);
+  assert.equal(propClear1.userData.interiorMeta.fixtures.articulations[0].sweep.status, 'passed');
+  assert.equal(splitProp.built.length, 2);
+
+  assert.equal(
+    world._instantiatePackAssetSync('pack_t19l2', splitProp.id, {
+      placementId: 'prop_1',
+      fixtureBlocked: () => true,
+    }),
+    null
+  );
+
+  // Non-roomKit failed cached entry also returns null without cloning
+  const propClearKey = Array.from(world._prototypeTemplateCache.keys()).find((k) =>
+    k.includes(propClear1.userData.cacheKey)
+  );
+  assert.ok(propClearKey);
+  cloneCalls = 0;
+  world._prototypeTemplateCache.set(propClearKey, { ok: false, report: { status: 'failed', findings: [] } });
+  assert.equal(
+    world._instantiatePackAssetSync('pack_t19l2', splitProp.id, {
+      placementId: 'prop_1',
+      fixtureBlocked: otherProbe,
+    }),
+    null
+  );
+  assert.equal(cloneCalls, 0);
+
+  // 7. Instance-level options.fixtureBlocked applies by default, combines with 3-arg cell probe, and respects null override
+  let hostSweepCalls = 0;
+  const hostProbe = () => {
+    hostSweepCalls += 1;
+    return false;
+  };
+  let hostCellCalls = 0;
+  const hostCellProbe = () => {
+    hostCellCalls += 1;
+    return false;
+  };
+  const hostGuest = makeGuestroom({ id: 'inn_guestroom_host_l2' });
+  const hostWorld = new PackWorldHydrator({
+    seed: 'cinder',
+    generatorVersion: 3,
+    fixtureBlocked: hostProbe,
+    packLoader: { loadPack: async () => ({ entries: [hostGuest] }) },
+  });
+  t.after(() => hostWorld.dispose());
+  await hostWorld.preloadPacks(['pack_host_l2']);
+
+  const h1 = hostWorld._instantiatePackAssetSync('pack_host_l2', hostGuest.id, baseCtx);
+  const h2 = hostWorld._instantiatePackAssetSync('pack_host_l2', hostGuest.id, baseCtx);
+  assert.ok(h1 && h2 && h1 !== h2);
+  assert.ok(hostSweepCalls > 0);
+  assert.equal(hostGuest.built.length, 1);
+
+  assert.equal(
+    hostWorld._instantiatePackAssetSync('pack_host_l2', hostGuest.id, { ...baseCtx, fixtureBlocked: null }),
+    null
+  );
+  assert.equal(
+    hostWorld._instantiatePackAssetSync('pack_host_l2', hostGuest.id, { ...baseCtx, blocked: null }),
+    null
+  );
+
+  const sweepBeforeCell = hostSweepCalls;
+  const combined = hostWorld._instantiatePackAssetSync('pack_host_l2', hostGuest.id, {
+    ...baseCtx,
+    blocked: (x, y, z) => (typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? hostCellProbe() : true),
+  });
+  assert.ok(combined);
+  assert.ok(hostCellCalls > 0);
+  assert.ok(hostSweepCalls > sweepBeforeCell);
+});
