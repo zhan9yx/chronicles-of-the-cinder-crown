@@ -1881,6 +1881,9 @@ function buildCivicWellPavilion(id, spec, ctx) {
 const TOWN_P2_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
 const townP2R5 = (n) => +n.toFixed(5);
 const townP2ParseTint = (val, fallback) => {
+  if (typeof val === 'function') {
+    try { val = val(0, 0, 0); } catch { return fallback; }
+  }
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string') {
     const s = val.trim().replace(/^#/, '');
@@ -2018,7 +2021,7 @@ function finalizeLaTownPart2Handle(handle, mod) {
   }
   if (
     Array.isArray(handle.clothParts) &&
-    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint === 'string' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint !== 'number' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
   ) {
     handle.clothParts = Object.freeze(
       handle.clothParts.map((p, idx) => {

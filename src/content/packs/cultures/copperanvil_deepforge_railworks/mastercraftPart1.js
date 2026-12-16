@@ -2670,7 +2670,7 @@ function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 1
   }
   if (
     Array.isArray(handle.clothParts) &&
-    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint === 'string' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint !== 'number' || !Array.isArray(p.rotation) || 'color' in p || 'trimColor' in p || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
   ) {
     handle.clothParts = Object.freeze(
       handle.clothParts.map((p, idx) => {
@@ -2701,9 +2701,10 @@ function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 1
             phase,
           });
         }
+        const { rotationY, rotY, color, trimColor, ...restC } = p;
         return Object.freeze({
-          ...p,
-          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          ...restC,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([p.rotX ?? 0, rotationY ?? rotY ?? 0, p.rotZ ?? 0]),
           tint,
           pin,
           amplitude,

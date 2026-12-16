@@ -4453,6 +4453,7 @@ function _upgradeAtFwEntry(entry, cfg) {
       ...(fmBase.colliders ? { colliders: fmBase.colliders } : {}),
     };
     if (hasV1Atomic && !fmMod.storageProfile) delete nextFm.storageProfile;
+    if (nextFm.storageProfile && !nextFm.storageProfile.kind) nextFm.storageProfile = Object.freeze({ ...nextFm.storageProfile, kind: fmBase.storageProfile?.kind || 'storage_container' });
     mergedFm = Object.freeze(nextFm);
   }
   const out = {
@@ -4471,6 +4472,21 @@ function _upgradeAtFwEntry(entry, cfg) {
     ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
   };
   if (cfg.waterLayout) delete out.waterFeatures;
+  const _rawArts = out.furnishingMeta?.articulations;
+  if (Array.isArray(_rawArts) && _rawArts.length > 0 && _rawArts.some((a) => !a || !['slide', 'hinge', 'pivot'].includes(a.type) || !Number.isFinite(a.type === 'slide' ? a.distance : a.angle))) {
+    const _dropNodes = new Set(_rawArts.map((a) => a?.node).filter(Boolean));
+    const _fmCopy = { ...out.furnishingMeta };
+    delete _fmCopy.articulations;
+    if (Array.isArray(_fmCopy.interactionSockets)) {
+      _fmCopy.interactionSockets = Object.freeze(_fmCopy.interactionSockets.map((s) => { if (!s || !('part' in s)) return s; const { part: _p, ...rs } = s; return Object.freeze(rs); }));
+      out.interactionSockets = _fmCopy.interactionSockets;
+    }
+    out.furnishingMeta = Object.freeze(_fmCopy);
+    out.articulationMetadata = _rawArts;
+    if (out.atomicSpec && Array.isArray(out.atomicSpec.ports) && _dropNodes.size > 0) {
+      out.atomicSpec = Object.freeze({ ...out.atomicSpec, ports: Object.freeze(out.atomicSpec.ports.map((pt) => { if (!pt || !('node' in pt) || !_dropNodes.has(pt.node)) return pt; const { node: _n, ...rp } = pt; return Object.freeze(rp); })) });
+    }
+  }
   return Object.freeze(out);
 }
 
