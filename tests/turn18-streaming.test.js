@@ -607,10 +607,12 @@ test('Turn 18D.4: Same-seed sync vs worker chunk parity (height, AO, surface, Na
 
   const syncStreamer = new ChunkStreamer3D(syncScene, graph, {
     renderRadius: 3,
+    enableMicroFoliage: false,
     streaming: { enabled: false },
   });
   const workerStreamer = new ChunkStreamer3D(workerScene, graph, {
     renderRadius: 3,
+    enableMicroFoliage: false,
     streaming: {
       enabled: true,
       budget: { tier: 'standard', maxQueueDepth: 8, maxSyncFallbacksPerFrame: 2 },
