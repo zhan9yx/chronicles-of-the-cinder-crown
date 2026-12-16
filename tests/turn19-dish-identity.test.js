@@ -4,7 +4,7 @@ import { EventBus } from '../src/core/EventBus.js';
 import { createInstanceId } from '../src/core/IdentityIds.js';
 import { WorldClock } from '../src/time/WorldClock.js';
 import { readFrame, subject } from '../src/domain/world/WorldContext.js';
-import { InventoryService } from '../src/domain/inventory/InventoryService.js';
+import { INVENTORY_ERROR_CODES, InventoryService } from '../src/domain/inventory/InventoryService.js';
 import { EquipmentService } from '../src/domain/inventory/EquipmentService.js';
 import { EconomyLedger } from '../src/domain/economy/EconomyLedger.js';
 import {
@@ -985,4 +985,171 @@ test('ordinary stackable recipes stay stackable without instanceId, while Transa
   assert.deepEqual(busRes.data.produced, [{ itemId: 'tea_cup', quantity: 1, instanceId: busInstId }]);
   assert.equal(busRes.events[0].payload.produced[0].instanceId, busInstId);
   assert.ok(inv.getEntryByInstanceId('ada', busInstId));
+});
+
+test('uninstanced legacy dish consumption never deducts an instanced hot dish in either slot order or when instanced-only', (t) => {
+  const makeLegacyDishRecord = (uid) => ({
+    uid,
+    recipeId: HOT_RECIPE_ID,
+    itemId: HOT_DISH_ITEM_ID,
+    name: HOT_RECIPE.name,
+    displayName: HOT_RECIPE.name,
+    category: HOT_RECIPE.category,
+    buffEffects: { tempHp: 8 },
+    durationBattles: 4,
+  });
+
+  for (const order of ['instanced_first', 'legacy_first']) {
+    const clock = new WorldClock({ totalGameSeconds: 300 });
+    const inv = new InventoryService({ defaultMaxSlots: 8 });
+    const facts = [];
+    const hotId = createInstanceId({ deterministicSeed: `wp19e2_hot_${order}` });
+    const instSlot = { id: HOT_DISH_ITEM_ID, quantity: 1, instanceId: hotId };
+    const legacySlot = { id: HOT_DISH_ITEM_ID, quantity: 2 };
+    inv.ensureActor('ada', order === 'instanced_first' ? [instSlot, legacySlot] : [legacySlot, instSlot]);
+
+    assert.equal(inv.getItemCount('ada', HOT_DISH_ITEM_ID), 3);
+    assert.equal(inv.getItemCount('ada', { itemId: HOT_DISH_ITEM_ID, uninstancedOnly: true }), 2);
+    assert.equal(inv.hasItem('ada', { itemId: HOT_DISH_ITEM_ID, uninstancedOnly: true }, 2), true);
+    assert.equal(inv.hasItem('ada', { itemId: HOT_DISH_ITEM_ID, uninstancedOnly: true }, 3), false);
+    assert.equal(inv.getItemCount('ada', { itemId: HOT_DISH_ITEM_ID, instanceId: hotId, uninstancedOnly: true }), 0);
+    assert.equal(inv.getItemCount('ada', { itemId: HOT_DISH_ITEM_ID, uninstancedOnly: 'yes' }), 0);
+
+    const revBeforeInvalid = inv.getRevision();
+    const badCombo = inv.removeItems('ada', [
+      { itemId: HOT_DISH_ITEM_ID, instanceId: hotId, quantity: 1, uninstancedOnly: true },
+    ]);
+    assert.equal(badCombo.ok, false);
+    assert.equal(badCombo.code, INVENTORY_ERROR_CODES.INVALID_ITEM);
+    const badType = inv.removeItems('ada', [
+      { itemId: HOT_DISH_ITEM_ID, quantity: 1, uninstancedOnly: 'yes' },
+    ]);
+    assert.equal(badType.ok, false);
+    assert.equal(badType.code, INVENTORY_ERROR_CODES.INVALID_ITEM);
+    const tooManyUninstanced = inv.removeItems('ada', [
+      { itemId: HOT_DISH_ITEM_ID, quantity: 3, uninstancedOnly: true },
+    ]);
+    assert.equal(tooManyUninstanced.ok, false);
+    assert.equal(tooManyUninstanced.code, INVENTORY_ERROR_CODES.INSUFFICIENT_ITEMS);
+    assert.equal(inv.getRevision(), revBeforeInvalid);
+
+    const cooking = new CookingSystemV10({
+      worldClock: clock,
+      inventoryService: inv,
+      actorId: 'ada',
+      onFact: (fact) => facts.push(fact),
+      factContext: makeFactContext(clock),
+    });
+    cooking.deserialize({
+      version: 14,
+      cookedDishes: [
+        {
+          uid: hotId,
+          instanceId: hotId,
+          recipeId: HOT_RECIPE_ID,
+          itemId: HOT_DISH_ITEM_ID,
+          thermalStatus: { kind: 'warm', startedAtGameSec: 300 },
+          name: HOT_RECIPE.name,
+          displayName: HOT_RECIPE.name,
+          category: HOT_RECIPE.category,
+          buffEffects: { tempHp: 8 },
+          durationBattles: 4,
+        },
+        makeLegacyDishRecord('legacy_dish_1'),
+      ],
+      dishSeq: 3,
+    });
+    t.after(() => {
+      cooking.dispose();
+      inv.dispose();
+      clock.dispose();
+    });
+
+    // Consuming the uninstanced legacy dish deducts only the legacy stack and keeps the instanced hot dish intact.
+    const ateLegacy = cooking.consumeMeal('legacy_dish_1', {
+      actorId: 'ada',
+      commandId: `cmd_eat_legacy_${order}`,
+    });
+    assert.equal(ateLegacy.ok, true, ateLegacy.reason);
+    assert.equal(ateLegacy.receipt, undefined);
+    assert.equal(facts.length, 0);
+    assert.deepEqual(inv.getEntryByInstanceId('ada', hotId), instSlot);
+    assert.equal(inv.getItemCount('ada', { itemId: HOT_DISH_ITEM_ID, uninstancedOnly: true }), 1);
+    assert.equal(cooking.cookedDishes.length, 1);
+    assert.equal(cooking.cookedDishes[0].instanceId, hotId);
+
+    // Exhaust the final uninstanced legacy unit, leaving only the instanced hot dish.
+    const remLastLegacy = inv.removeItems('ada', [{ itemId: HOT_DISH_ITEM_ID, quantity: 1, uninstancedOnly: true }]);
+    assert.equal(remLastLegacy.ok, true, remLastLegacy.reason);
+    assert.deepEqual(inv.getInventory('ada'), [instSlot]);
+
+    // Add an uninstanced pouch entry and confirm both commanded and uncommanded consumeMeal reject without eating hotId or splicing.
+    cooking.cookedDishes.push(makeLegacyDishRecord('legacy_dish_stale'));
+    const revBeforeReject = inv.getRevision();
+    const buffRefBeforeReject = cooking.activeMealBuff;
+    const buffBeforeReject = roundTrip(cooking.activeMealBuff);
+
+    const rejectWithCmd = cooking.consumeMeal('legacy_dish_stale', {
+      actorId: 'ada',
+      commandId: `cmd_eat_stale_${order}`,
+    });
+    assert.equal(rejectWithCmd.ok, false);
+    assert.equal(rejectWithCmd.reason, 'dish_not_found');
+
+    const rejectNoCmd = cooking.consumeMeal('legacy_dish_stale', { actorId: 'ada' });
+    assert.equal(rejectNoCmd.ok, false);
+    assert.equal(rejectNoCmd.reason, 'dish_not_found');
+
+    assert.equal(inv.getRevision(), revBeforeReject);
+    assert.deepEqual(inv.getInventory('ada'), [instSlot]);
+    assert.equal(cooking.cookedDishes.some((d) => d.uid === 'legacy_dish_stale'), true);
+    assert.equal(cooking.activeMealBuff, buffRefBeforeReject);
+    assert.deepEqual(roundTrip(cooking.activeMealBuff), buffBeforeReject);
+    assert.equal(facts.length, 0);
+
+    // The preserved instanced hot dish can still be consumed directly by instanceId and emits its thermal fact.
+    const ateHot = cooking.consumeMeal(hotId, {
+      actorId: 'ada',
+      commandId: `cmd_eat_hot_${order}`,
+    });
+    assert.equal(ateHot.ok, true, ateHot.reason);
+    assert.equal(ateHot.receipt.dishUid, hotId);
+    assert.equal(inv.getEntryByInstanceId('ada', hotId), null);
+    assert.equal(facts.length, 1);
+    assert.equal(facts[0].payload.dishUid, hotId);
+    assert.equal(facts[0].payload.temperature, 'warm');
+
+    // With an empty inventory and bound InventoryService, an uninstanced pouch dish is rejected without splicing.
+    const rejectEmpty = cooking.consumeMeal('legacy_dish_stale');
+    assert.equal(rejectEmpty.ok, false);
+    assert.equal(rejectEmpty.reason, 'dish_not_found');
+    assert.equal(cooking.cookedDishes.some((d) => d.uid === 'legacy_dish_stale'), true);
+  }
+
+  // Recipe-string shortcut (empty pouch, no commandId) with only an instanced hot dish rejects instead of deducting it.
+  const clock = new WorldClock({ totalGameSeconds: 400 });
+  const inv = new InventoryService({ defaultMaxSlots: 4 });
+  const hotOnlyId = createInstanceId({ deterministicSeed: 'wp19e2_hot_only_shortcut' });
+  const hotOnlySlot = { id: HOT_DISH_ITEM_ID, quantity: 1, instanceId: hotOnlyId };
+  inv.ensureActor('ada', [hotOnlySlot]);
+  const cooking = new CookingSystemV10({ worldClock: clock, inventoryService: inv, actorId: 'ada' });
+  t.after(() => {
+    cooking.dispose();
+    inv.dispose();
+    clock.dispose();
+  });
+  const revBefore = inv.getRevision();
+  const shortcutReject = cooking.consumeMeal(HOT_RECIPE_ID);
+  assert.equal(shortcutReject.ok, false);
+  assert.equal(shortcutReject.reason, 'dish_not_found');
+  assert.equal(inv.getRevision(), revBefore);
+  assert.deepEqual(inv.getInventory('ada'), [hotOnlySlot]);
+  assert.equal(cooking.activeMealBuff, null);
+
+  // When a legacy stack is added behind the instanced dish, the recipe-string shortcut consumes only the legacy stack.
+  assert.equal(inv.addItems('ada', [{ itemId: HOT_DISH_ITEM_ID, quantity: 1 }]).ok, true);
+  const shortcutOk = cooking.consumeMeal(HOT_RECIPE_ID);
+  assert.equal(shortcutOk.ok, true, shortcutOk.reason);
+  assert.equal(shortcutOk.receipt, undefined);
+  assert.deepEqual(inv.getInventory('ada'), [hotOnlySlot]);
 });

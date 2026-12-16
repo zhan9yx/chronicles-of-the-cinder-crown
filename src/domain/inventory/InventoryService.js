@@ -461,10 +461,10 @@ export class InventoryService {
   }
 
   /**
-   * Counts total matching units for an item id or filter ({ id, itemId, instanceId, quality }).
+   * Counts total matching units for an item id or filter ({ id, itemId, instanceId, quality, uninstancedOnly }).
    *
    * @param {string} actorId
-   * @param {string | { id?: string, itemId?: string, instanceId?: string, quality?: string }} matcher
+   * @param {string | { id?: string, itemId?: string, instanceId?: string, quality?: string, uninstancedOnly?: boolean }} matcher
    * @returns {number}
    */
   getItemCount(actorId, matcher) {
@@ -475,10 +475,14 @@ export class InventoryService {
     let targetId = null;
     let targetInstanceId = null;
     let targetQuality = null;
+    let uninstancedOnly = false;
 
     if (typeof matcher === 'string') {
       targetId = matcher.trim();
     } else if (isPlainObject(matcher)) {
+      if (matcher.uninstancedOnly !== undefined && typeof matcher.uninstancedOnly !== 'boolean') {
+        return 0;
+      }
       targetId = isNonEmptyString(matcher.id)
         ? matcher.id.trim()
         : isNonEmptyString(matcher.itemId)
@@ -486,14 +490,17 @@ export class InventoryService {
           : null;
       targetInstanceId = isNonEmptyString(matcher.instanceId) ? matcher.instanceId.trim() : null;
       targetQuality = isNonEmptyString(matcher.quality) ? matcher.quality.trim() : null;
+      uninstancedOnly = matcher.uninstancedOnly === true;
     }
 
     if (!targetId && !targetInstanceId) return 0;
+    if (uninstancedOnly && targetInstanceId) return 0;
 
     let count = 0;
     for (const slot of container.slots) {
       if (targetId && slot.id !== targetId) continue;
       if (targetInstanceId && slot.instanceId !== targetInstanceId) continue;
+      if (uninstancedOnly && slot.instanceId !== undefined) continue;
       if (targetQuality && (!isPlainObject(slot.metadata) || slot.metadata.quality !== targetQuality)) {
         continue;
       }
@@ -624,6 +631,7 @@ export class InventoryService {
       }
 
       const reqInstanceId = isNonEmptyString(req.instanceId) ? req.instanceId.trim() : null;
+      const reqUninstancedOnly = req.uninstancedOnly === true;
       const reqId = isNonEmptyString(req.id)
         ? req.id.trim()
         : isNonEmptyString(req.itemId)
@@ -657,12 +665,27 @@ export class InventoryService {
           reason: `Removal by instanceId "${reqInstanceId}" requires quantity === 1`,
         };
       }
+      if (req.uninstancedOnly !== undefined && typeof req.uninstancedOnly !== 'boolean') {
+        return {
+          ok: false,
+          code: INVENTORY_ERROR_CODES.INVALID_ITEM,
+          reason: 'Removal entry uninstancedOnly must be a boolean',
+        };
+      }
+      if (reqUninstancedOnly && reqInstanceId) {
+        return {
+          ok: false,
+          code: INVENTORY_ERROR_CODES.INVALID_ITEM,
+          reason: 'Removal entry cannot combine instanceId with uninstancedOnly',
+        };
+      }
 
       let remaining = reqQty;
 
       for (let s = 0; s < workingSlots.length && remaining > 0; s += 1) {
         const slot = workingSlots[s];
         if (reqInstanceId && slot.instanceId !== reqInstanceId) continue;
+        if (reqUninstancedOnly && slot.instanceId !== undefined) continue;
         if (reqId && slot.id !== reqId) continue;
         if (reqQuality && (!isPlainObject(slot.metadata) || slot.metadata.quality !== reqQuality)) {
           continue;

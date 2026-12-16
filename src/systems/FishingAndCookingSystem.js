@@ -18901,18 +18901,26 @@ export class CookingSystemV10 {
           return { ok: false, reason: 'dish_not_found' };
         }
       } else {
-        const candDishIds = [dish.itemId, dish.recipeId ? `dish_${dish.recipeId}` : null, dish.recipeId].filter(Boolean);
+        const candDishIds = [
+          ...new Set([dish.itemId, dish.recipeId ? `dish_${dish.recipeId}` : null, dish.recipeId].filter(Boolean)),
+        ];
         let removed = false;
+        let hasMatchingSlot = false;
         for (const cid of candDishIds) {
-          if (this._inventoryService.hasItem(actorId, cid, 1)) {
-            const rem = this._inventoryService.removeItems(actorId, [{ itemId: cid, quantity: 1 }]);
+          if (this._inventoryService.hasItem(actorId, { itemId: cid, uninstancedOnly: true }, 1)) {
+            const rem = this._inventoryService.removeItems(actorId, [
+              { itemId: cid, quantity: 1, uninstancedOnly: true },
+            ]);
             if (rem.ok) {
               removed = true;
               break;
             }
+            hasMatchingSlot = true;
+          } else if (!hasMatchingSlot && this._inventoryService.hasItem(actorId, cid, 1)) {
+            hasMatchingSlot = true;
           }
         }
-        if (!removed && explicitCommandId) {
+        if (!removed && (explicitCommandId || fromPouch || hasMatchingSlot)) {
           return { ok: false, reason: 'dish_not_found' };
         }
       }

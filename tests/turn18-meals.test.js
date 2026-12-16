@@ -790,18 +790,19 @@ test('servingFact, consumptionEdits and aggregate stack guards reject invalid in
   assert.equal(tightInv.getInventory('ada')[0].instanceId, undefined);
   assert.equal(tightInv.getInventory('ada')[0].metadata, undefined);
 
-  // With ProductionService (which strips instanceId) and a full bag, merged aggregate stack stays uninstanced and loses thermalStatus.
+  // With ProductionService (WP-19E preserves instanceId) and a full bag, reject instead of merging into the legacy stack.
   const prod = new ProductionService({ inventoryService: tightInv });
   directCooking.bindDomainServices({ productionService: prod });
   const prodFacts = [];
   directCooking.bindDomainServices({ onFact: (f) => prodFacts.push(f), factContext: makeFactContext(clock) });
-  const merged = directCooking.cookByRecipe(TROUT_RECIPE, { forcedD20: 14, disableMasteryProc: true });
-  assert.equal(merged.ok, true);
-  assert.equal(merged.dish.instanceId, undefined);
-  assert.equal(merged.dish.thermalStatus, null);
-  const ateMerged = directCooking.consumeMeal(merged.dish.uid, { actorId: 'ada', commandId: 'm1' });
-  assert.equal(ateMerged.ok, true);
-  assert.equal(ateMerged.receipt, undefined);
+  const invBeforeProd = JSON.parse(JSON.stringify(tightInv.getInventory('ada')));
+  const fullProd = directCooking.cookByRecipe(TROUT_RECIPE, { forcedD20: 14, disableMasteryProc: true });
+  assert.equal(fullProd.ok, false);
+  assert.equal(fullProd.reason, 'inventory_full');
+  assert.equal(tightInv.getInventory('ada')[0].quantity, 2);
+  assert.equal(tightInv.getInventory('ada')[0].instanceId, undefined);
+  assert.deepEqual(tightInv.getInventory('ada'), invBeforeProd);
+  assert.equal(directCooking.cookedDishes.length, 0);
   assert.equal(prodFacts.length, 0);
 
   // Legacy recipe-string shortcut without commandId remains compatible without emitting a receipt/fact;
