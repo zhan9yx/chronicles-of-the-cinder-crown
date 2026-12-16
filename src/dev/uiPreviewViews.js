@@ -60,6 +60,32 @@ const HUD_ONLY_VIEWS = new Set([
   'trade',
 ]);
 
+const WAVE8_VIEWS = new Set([
+  'journal',
+  'roster',
+  'estate',
+]);
+
+const PREVIEW_VIEW_SET = new Set(PREVIEW_VIEWS);
+const DEFAULT_VIEW_LOADER_KEYS = new Map();
+for (let i = 0; i < PREVIEW_VIEWS.length; i += 1) {
+  const viewId = PREVIEW_VIEWS[i];
+  if (viewId === 'title') {
+    DEFAULT_VIEW_LOADER_KEYS.set(viewId, Object.freeze([]));
+  } else if (viewId === 'dialogue') {
+    DEFAULT_VIEW_LOADER_KEYS.set(viewId, Object.freeze(['dialogue']));
+  } else if (viewId === 'hud' || viewId === 'combat') {
+    DEFAULT_VIEW_LOADER_KEYS.set(viewId, Object.freeze(['glyphs', 'hud', 'minimap', 'realmPolicy']));
+  } else if (HUD_ONLY_VIEWS.has(viewId)) {
+    DEFAULT_VIEW_LOADER_KEYS.set(viewId, Object.freeze(['glyphs', 'hud']));
+  } else if (WAVE8_VIEWS.has(viewId)) {
+    DEFAULT_VIEW_LOADER_KEYS.set(
+      viewId,
+      Object.freeze(['glyphs', 'hud', 'realmPolicy', 'discoveryJournal', 'hiddenLuck'])
+    );
+  }
+}
+
 const hasOwn = Object.prototype.hasOwnProperty;
 
 function safeCall(fn) {
@@ -486,11 +512,12 @@ export function createDefaultPreviewLoaders() {
 export function syncPreviewSwitcher(nav, view, params) {
   if (!nav) return;
   nav.hidden = Boolean(params && params.get('chrome') === '0');
+  const activeView = PREVIEW_VIEW_SET.has(view) ? view : null;
   const links = typeof nav.querySelectorAll === 'function' ? nav.querySelectorAll('a[data-view]') : [];
   for (let i = 0; i < links.length; i += 1) {
     const link = links[i];
     const linkView = link.dataset ? link.dataset.view : (link.getAttribute && link.getAttribute('data-view'));
-    if (linkView === view) {
+    if (activeView && linkView === activeView) {
       if (typeof link.setAttribute === 'function') link.setAttribute('aria-current', 'page');
     } else if (typeof link.removeAttribute === 'function') {
       link.removeAttribute('aria-current');
@@ -499,11 +526,9 @@ export function syncPreviewSwitcher(nav, view, params) {
 }
 
 export function getViewLoaderKeys(view) {
-  if (view === 'title') return [];
-  if (view === 'dialogue') return ['dialogue'];
-  if (view === 'hud' || view === 'combat') return ['glyphs', 'hud', 'minimap', 'realmPolicy'];
-  if (HUD_ONLY_VIEWS.has(view)) return ['glyphs', 'hud'];
-  return ['glyphs', 'hud', 'realmPolicy', 'discoveryJournal', 'hiddenLuck'];
+  if (!PREVIEW_VIEW_SET.has(view)) return [];
+  const keys = DEFAULT_VIEW_LOADER_KEYS.get(view);
+  return keys ? keys.slice() : [];
 }
 
 function invokeTitleHudAction(hud, action, navigate) {
@@ -886,7 +911,7 @@ export function createPreviewController(options) {
           hud.openFishingOverlay({});
         } else if (view === 'trade') {
           hud.openRegionalTradeModal({ onSite: true, distanceM: 1.5, partyGold: 240 });
-        } else {
+        } else if (WAVE8_VIEWS.has(view)) {
           const tab = view === 'estate' || view === 'roster' ? view : 'codex';
           const wave8Data = composeSampleWave8ViewData({
             resolveZoneRealmPolicy: mods.realmPolicy.resolveZoneRealmPolicy,
@@ -894,6 +919,8 @@ export function createPreviewController(options) {
             getPublicFortuneView: mods.hiddenLuck.getPublicFortuneView,
           });
           hud.openWave8RosterAndCodexModal(tab, wave8Data);
+        } else {
+          throw new Error('Unknown preview view: ' + String(view));
         }
       }
     } catch (err) {
@@ -919,12 +946,17 @@ export function createPreviewController(options) {
   }
 
   function show(viewName, rawParams) {
-    const view = typeof viewName === 'string' && viewName.length > 0 ? viewName : 'title';
+    const view = viewName === undefined || viewName === null || viewName === ''
+      ? 'title'
+      : (typeof viewName === 'string' ? viewName : null);
     if (disposed) {
-      return Promise.resolve({ ok: false, reason: 'disposed', view: view });
+      return Promise.resolve({ ok: false, reason: 'disposed', view: view !== null ? view : viewName });
     }
     if (!root || !doc) {
-      return Promise.resolve({ ok: false, reason: 'missing_root', view: view });
+      return Promise.resolve({ ok: false, reason: 'missing_root', view: view !== null ? view : viewName });
+    }
+    if (!PREVIEW_VIEW_SET.has(view)) {
+      return Promise.resolve({ ok: false, reason: 'unknown_view', view: viewName });
     }
 
     const params = rawParams instanceof URLSearchParams

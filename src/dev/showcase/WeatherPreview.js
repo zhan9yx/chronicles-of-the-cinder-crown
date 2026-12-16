@@ -150,7 +150,13 @@ async function recipePreview(group, entry, tier) {
   }
 }
 
-export async function buildWeatherPreview(entry, { lodLevel = 0, isMobile = false } = {}) {
+export async function buildWeatherPreview(entry, options = {}) {
+  const { lodLevel = 0, isMobile = false, packId = '' } = options || {};
+  if (!supportsWeatherPreview(entry, packId)) {
+    const error = new Error('缺少可用的气象粒子和风场配置');
+    error.reason = 'unsupported_weather_preview';
+    throw error;
+  }
   const tier = isMobile || lodLevel > 0 ? 'LOW' : 'MEDIUM';
   const group = new Group();
   const effect = entry.recipeFamily ? await recipePreview(group, entry, tier) :

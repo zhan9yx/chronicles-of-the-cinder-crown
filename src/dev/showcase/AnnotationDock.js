@@ -7,6 +7,10 @@
  */
 
 import {
+  formatCraftTierLabel,
+  formatPackDisplayName,
+} from './PreviewCapabilities.js';
+import {
   SEVERITY_BY_ID,
   SEVERITY_OPTIONS,
   TARGET_TYPE_LABELS,
@@ -43,21 +47,34 @@ function formatShortTime(iso) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const CRAFT_TIER_ALIASES = Object.freeze({
+  v3: 'v3_mastercraft',
+  v3_mastercraft: 'v3_mastercraft',
+  v2: 'v2_sculpted',
+  v2_sculpted: 'v2_sculpted',
+  v1: 'v1_legacy',
+  v1_legacy: 'v1_legacy',
+});
+
 function formatCraftLabel(craft) {
-  if (craft === 'v3_mastercraft') return '精雕 v3';
-  if (craft === 'v2_sculpted') return '精雕 v2';
-  if (craft === 'v1_legacy') return '旧版 v1';
-  return craft || '';
+  const raw = String(craft || '').trim();
+  if (!raw) return '';
+  const key = raw.toLowerCase();
+  const normalized = Object.prototype.hasOwnProperty.call(CRAFT_TIER_ALIASES, key)
+    ? CRAFT_TIER_ALIASES[key]
+    : raw;
+  return formatCraftTierLabel(normalized);
 }
 
 function buildContextSummaryParts(target) {
   const parts = [];
-  if (target?.packId) parts.push(target.packId);
+  const packLabel = formatPackDisplayName(target?.packId);
+  if (packLabel) parts.push(packLabel);
   const craftLabel = formatCraftLabel(target?.context?.craft);
   if (craftLabel) parts.push(craftLabel);
   if (target?.context?.lighting) parts.push(target.context.lighting);
   if (target?.context?.viewPreset) parts.push(target.context.viewPreset);
-  if (!target?.packId && target?.category) parts.push(target.category);
+  if (!packLabel && target?.category) parts.push(target.category);
   return parts;
 }
 
@@ -787,7 +804,8 @@ export class AnnotationDock {
         subEl.textContent = subParts.length ? subParts.join(' / ') : '点按展开目录';
       } else {
         const typeLabel = TARGET_TYPE_LABELS[target.targetType] || '当前条目';
-        subEl.textContent = target.packId ? `${typeLabel} / ${target.packId}` : typeLabel;
+        const packLabel = formatPackDisplayName(target.packId);
+        subEl.textContent = packLabel ? `${typeLabel} / ${packLabel}` : typeLabel;
       }
     }
 
@@ -1294,6 +1312,8 @@ export class AnnotationDock {
           rec.targetName,
           rec.targetId,
           rec.packId,
+          formatPackDisplayName(rec.packId),
+          formatCraftLabel(rec.context?.craft),
           rec.category,
           rec.note,
           rec.dispatchedBatch,
