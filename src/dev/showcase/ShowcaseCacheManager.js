@@ -5,11 +5,35 @@
  * static showcase museum.
  */
 
+import { ANNOTATION_STORAGE_KEY } from './AnnotationStore.js';
+
 export const CACHE_SCHEMA_VERSION = '2';
 export const STORAGE_PREFIX = `cc_showcase_v${CACHE_SCHEMA_VERSION}:`;
 export const STORAGE_VERSION_KEY = 'cc_showcase_schema_version';
 export const CACHE_STORAGE_PREFIX = 'cc-showcase-';
 export const CACHE_STORAGE_CURRENT = `${CACHE_STORAGE_PREFIX}v${CACHE_SCHEMA_VERSION}`;
+export const PROTECTED_STORAGE_KEYS = Object.freeze([
+  STORAGE_VERSION_KEY,
+  ANNOTATION_STORAGE_KEY,
+]);
+
+export function isProtectedStorageKey(key) {
+  return PROTECTED_STORAGE_KEYS.includes(key);
+}
+
+function readPreservedAnnotationCount(storage) {
+  if (!storage) return 0;
+  try {
+    const raw = storage.getItem(ANNOTATION_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.length;
+    if (Array.isArray(parsed?.annotations)) return parsed.annotations.length;
+    return 0;
+  } catch {
+    return 0;
+  }
+}
 
 const DEFAULT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_RECENT_ASSETS = 10;
@@ -182,7 +206,7 @@ export function deepDisposeGpuEntry(record) {
 export class ShowcaseCacheManager {
   constructor(options = {}) {
     this.profile = options.profile || detectDeviceProfile();
-    this.storage = getSafeStorage();
+    this.storage = options.storage !== undefined ? options.storage : getSafeStorage();
     this.gpuCache = new Map();
     this.activeGpuKey = null;
     this._listeners = new Set();
@@ -224,7 +248,7 @@ export class ShowcaseCacheManager {
         for (let i = 0; i < this.storage.length; i += 1) {
           const key = this.storage.key(i);
           if (!key || !key.startsWith('cc_showcase_')) continue;
-          if (key === STORAGE_VERSION_KEY) continue;
+          if (isProtectedStorageKey(key)) continue;
           if (!key.startsWith(STORAGE_PREFIX)) {
             keysToDelete.push(key);
             continue;
@@ -533,7 +557,7 @@ export class ShowcaseCacheManager {
         for (let i = 0; i < this.storage.length; i += 1) {
           const key = this.storage.key(i);
           if (!key || !key.startsWith('cc_showcase_')) continue;
-          if (key === STORAGE_VERSION_KEY) continue;
+          if (isProtectedStorageKey(key)) continue;
           count += 1;
           const val = this.storage.getItem(key) || '';
           bytes += (key.length + val.length) * 2;
@@ -580,7 +604,7 @@ export class ShowcaseCacheManager {
         const keys = [];
         for (let i = 0; i < this.storage.length; i += 1) {
           const key = this.storage.key(i);
-          if (key && key.startsWith('cc_showcase_') && key !== STORAGE_VERSION_KEY) {
+          if (key && key.startsWith('cc_showcase_') && !isProtectedStorageKey(key)) {
             keys.push(key);
           }
         }
@@ -612,12 +636,14 @@ export class ShowcaseCacheManager {
       }
     }
 
+    const preservedAnnotationsCount = readPreservedAnnotationCount(this.storage);
     this._stats.lastClearedAt = Date.now();
     const result = {
       gpuEntriesFreed: gpuResult.gpuEntriesFreed,
       estimatedBytesFreed: gpuResult.estimatedBytesFreed + storageBytesCleared,
       storageKeysCleared,
       cacheBucketsCleared,
+      preservedAnnotationsCount,
     };
 
     onAfterClear?.(result);

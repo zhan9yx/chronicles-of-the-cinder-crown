@@ -1,4 +1,27 @@
-# 总控执行单 · 先验证玩法，再扩充素材
+# 总控执行单 · 唯一入口路由与生产规范
+
+## 0. Subagent 唯一入口路由与拓展反馈规范
+
+所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
+
+| 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
+|---|---|---|---|
+| **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
+| **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) · [Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
+| **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
+| **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) · Skills `11–14` · `FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
+| **原子构件与交互拆件专波** | [Skill 16](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 指定家具/架具包（空架与物品解耦，仅交纯数据 `atomicSpec`） | `eng:atoms --require host/item`、`eng:fused`、争用/读档实测 |
+| **剧情创作：Stage A 纯短篇小说 → 审稿筛选** | [短篇小说创作 Skill](SHORT_STORY_CRAFT_SKILL.md)（独立于任务引擎，先写好小说再择优） | `docs/quest_stories/<主题>/<篇名>.md` + `.world.json` | 独立小说编辑择优门禁（**未过审不进 Stage B**）+ `eng:world -- --stories` |
+| **剧情拆解：Stage B 入选小说入任务包** | [任务拆解 Skill v4.0](SEED_QUEST_AUTHORING_SKILL.md) · [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) | `docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
+| **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) · [语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
+| **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范 · `src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
+
+**三条强约束（强制执行）：**
+1. **缺口/新分支必须反馈**：遇无匹配 workflow 或需新增/拓展分支，**立即停止并向主控反馈**，严禁硬塞或私自发明平行流程。
+2. **协议与交互端口可拓展**：`AtomicSpec` 当前 20 类交互端口、`FeaturePlan`/`FeaturePorts`、`FamilyProfile`、世界设定库 5 层分类均为**可拓展基线**；若现有定义无法自然表达新玩法或新交互，提交结构化拓展提案交 **Astra** 评审扩展，禁止硬套错类。
+3. **核心代码库归 Astra 维护**：非 Astra subagent 严禁改动核心引擎代码（`src/core/**`、`src/app/**`、`src/domain/**`、`src/network/**`、`src/ai/**`、`src/features/**`、`src/world/**`、`src/save/**`、`src/physics/**`、`src/contracts/**`、`src/main.js`）。
+
+---
 
 **Turn 11 合流基线为 `2c8f03e`。** [A–J](ASTRA_TURN10_WORKPACKAGES.md) 与 [K–V](ASTRA_TURN10B_WORKPACKAGES.md) 共 22 席、66 个独占文件均已收件。合流使用 `npm run eng:fleet -- --wave all` 检查路径，原来的空路径预检只适合派工前。主控统一提交、发版。Session 2 继续 W04–W13，Session 3 的第二批压缩包须单独收件，未进入本次本地故事统计。
 

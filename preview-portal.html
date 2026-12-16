@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>烬冠之门 | 典藏展示馆</title>
   <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
+  <link rel="stylesheet" href="/src/dev/showcase/annotationDock.css" />
   <style>
     .portal-hero {
       position: relative;
@@ -370,7 +371,7 @@
       padding:
         36px
         max(20px, var(--mg-safe-right))
-        calc(36px + var(--mg-safe-bottom))
+        calc(100px + var(--mg-safe-bottom))
         max(20px, var(--mg-safe-left));
     }
 
@@ -525,7 +526,7 @@
         </button>
         <div id="mg-cache-popover" class="mg-cache-popover" hidden>
           <p class="mg-cache-popover-title">展馆缓存管理</p>
-          <p class="mg-cache-popover-desc">清理已保存的最近浏览、阅读进度与离线缓存，释放浏览器本地空间。</p>
+          <p class="mg-cache-popover-desc">清理已保存的最近浏览、阅读进度与离线缓存，释放浏览器本地空间（不会删除批注记录）。</p>
           <div class="mg-cache-stats">
             <div>
               <span class="mg-cache-stat-label">本地记录</span>

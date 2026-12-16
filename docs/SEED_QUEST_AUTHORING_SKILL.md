@@ -1,44 +1,40 @@
-# 烬冠之门 · 种子任务写作与验收 v3.3
+# 烬冠之门 · 种子任务创作、选稿与拆解验收 v4.0
 
-面向 Session 3 的编剧、关卡作者与审稿人。动笔前请按需加载世界观与技法参考：
+面向 Session 3 的短篇编剧、审稿编辑、关卡拆解作者与验收人。动笔前请按所处阶段精准加载规范，**不要把阶段 A 的文学创作与阶段 B 的程序入包混为一谈**：
+- **阶段 A（纯短篇小说创作与择优录取）必读**：[短篇小说创作与选稿 Skill](SHORT_STORY_CRAFT_SKILL.md)（独立管好故事骨架、因果清晰度、人物声口与选稿红线）。
 - **通用设定与地方档案**先查 [分层注册库与工作流](world_bible/REGISTRY_AND_SESSION3.md) 和 [加载索引](world_bible/INDEX.md)，故事用到四城一港时再加 [地方背景](world_bible/00_CORE_WORLD_LORE.md)、对应地区及 [角色认知边界](world_bible/07_factions_and_epistemic_boundaries.md)。不可让路人代替作者背设定。
-- **风格与文笔参考**：[异世界轻小说语料](narrative_reference/03_isekai_lightnovel_corpus.md)、[真实 RPG 官中实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 病理复盘](narrative_reference/05_round_q1_tone_postmortem.md)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md)、[RPG 中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。
+- **风格与文笔参考**：[异世界轻小说语料](narrative_reference/03_isekai_lightnovel_corpus.md)、[真实 RPG 官中实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 病理复盘](narrative_reference/05_round_q1_tone_postmortem.md)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md)、[RPG 中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)、[官方与开源短篇小说 Skill 与选稿标准调研](narrative_reference/08_official_and_opensource_fiction_skills_synthesis.md)。
 - **历史补充**：[物证与因果](narrative_reference/01_western_crpg_quest_corpus.md)、[世界事件](narrative_reference/02_mmorpg_isekai_quest_corpus.md)。
 
-出现口径分歧时，一律以本页与当前校验器为准。所有参考语料只学结构、节奏与人物塑造，严禁把外部作品的角色名、专有名词、原句或标题带入游戏。
+出现口径分歧时，一律以本页、[短篇小说创作 Skill](SHORT_STORY_CRAFT_SKILL.md) 与当前校验器为准。所有参考语料只学结构、节奏与人物塑造，严禁把外部作品的角色名、专有名词、原句或标题带入游戏。
 
 ---
 
-## 交稿流程：先自由写完整故事，再拆解成游戏任务
+## 交稿流程：纯短篇小说创作 → 择优录取门禁 → 任务拆解与入包
 
-创作与结构化彻底解耦，让氢模型编剧在动笔时**不受任何表单字段、JSON 语法或引擎拍数束缚**：
+**源头小说写不好，再完美的任务工作流也毫无意义。** 本项目实行严格的三段式解耦管线，只有经编辑正式录用的优质短篇小说，才允许投入阶段 B 的任务工程化：
 
-1. **阶段 A · 自由体完整故事**。先确定人物利害，查清关键名物。设定编辑先补缺失的生物、栖地、物性、取得方式和限制，跑 `npm run eng:world`。编剧只写中文正文，生活细节能解释清楚的地方不堆术语。留足人物试探、误判、抉择和余波。专属建模需要交给编辑另记。
-   - 存 `docs/quest_stories/<主题>/<故事名>.md`，编辑另交 [同名旁单示例](quest_stories/海岸/晾盐人的工钱.world.json)。跑 `npm run eng:world -- --stories`。审核全稿、代表单线汉字数和单线场景数，按三者共同够到的档位标记，取消固定比例。
-   - **微型事件** 适合一个眼前难题。**短任务** 至少 1,800 / 900 字、2 场。**中型支线** 至少 4,500 / 2,400 字、4 场。**长篇任务** 至少 10,000 / 5,200 字、7 场。场景要有实质变化，单线不可拼接互斥结局。完整判据和首批重标见[四档说明](world_bible/REGISTRY_AND_SESSION3.md)。
-2. **阶段 B · 结构化拆解与入包（`docs/quest_scripts/` 可选拆解单 → `src/content/quest_packs/seed_*_packNN.js`）**：
-   - 故事本身读顺定稿后，再由结构化作者将其拆解为可执行的 `beats`、`combatBeat`、`seriesSpec`、`timeLimitSpec`、`discoverySpec`、`customAssetRequests` 与奖励绑定；需要逐拍抽查时可先经 [拆解单模板](SEED_QUEST_SCRIPT_TEMPLATE.md) 并跑 `npm run eng:quest-scripts`。
-   - 拆解时**完整保留原稿中写活的对白口吻与自然标点**（逗号、顿号、破折号、零分号），若某句因 HUD/按钮长度上限必须精简，须标回原句由作者收束，禁止机械剁成电报体。
-   - 回填旁单 questIds，每章 story 的 `worldRefs` 用卡片 ID 直接引用关键名物。入包后跑完 `npm run eng:world`、`npm run eng:quests`、`npm run eng:quest-assets` 与 `node --test tests/seed-quest*.test.js`。
+1. **阶段 A · 纯短篇小说创作（详见 [SHORT_STORY_CRAFT_SKILL.md](SHORT_STORY_CRAFT_SKILL.md)）**：
+   - 编剧在既定奇幻世界观下**专心写一篇独立成立、因果清澈、人物鲜活的短篇小说**，彻底忘掉 `StoryBuilder`、JSON 字段、拍数公式、奖励表与引擎触发器，绝不拿几百字设定测试样例冒充小说。
+   - 写前先用 `npm run eng:world -- --find <词>` 查清关键名物；设定编辑先补齐缺失生物、栖地、物性与来源并跑 `npm run eng:world`。编剧只写纯中文故事正文，存 `docs/quest_stories/<主题>/<故事名>.md`，编辑另交同名旁单（标杆示例见 [晾盐人的工钱.md](quest_stories/海岸/晾盐人的工钱.md) 与 [晾盐人的工钱.world.json](quest_stories/海岸/晾盐人的工钱.world.json)），跑 `npm run eng:world -- --stories` 校验词条、无分号与体量档位。
+   - **微型事件** 适合一桩眼前难题。**短任务** 至少 1,800 / 900 字、2 场（短篇主力推荐 2,400–3,800 字、3–4 场）。**中型支线** 至少 4,500 / 2,400 字、4 场。**长篇任务** 至少 10,000 / 5,200 字、7 场。场景须有实质局势变化，单线不可拼接互斥结局。完整判据见 [四档说明](world_bible/REGISTRY_AND_SESSION3.md)。
+2. **核心闸门 · 独立编辑选稿门禁（择优录取，未过审绝不拆解！）**：
+   - 小说完稿后必须由独立审稿编辑按 [SHORT_STORY_CRAFT_SKILL.md §五](SHORT_STORY_CRAFT_SKILL.md) 逐项评审：先查 **6 条一票否决淘汰红线（R1 不知所云/谜语人、R2 人物工具化、R3 机械电报体/重度 AI 腔、R4 低幼童话/说教结尾、R5 设定夹具冒充小说、R6 假分岔）**，再按 **6 维评分表（因果、人物、冲突、文笔、世界、分支）** 打分。
+   - **唯有零红线且总分 ≥ 24/30（每维 ≥ 4）的稿件才准予录用进入阶段 B**；不达标者退回大修或直接淘汰归档，绝不把烂故事硬塞进拆解与资产管线。
+3. **阶段 B · 结构化拆解与入包（仅面向已录用定稿：`docs/quest_scripts/` 可选拆解单 → `src/content/quest_packs/seed_*_packNN.js`）**：
+   - 由结构化作者将**已通过选稿门禁的小说**忠实拆解为可执行的 `beats`、`combatBeat`、`seriesSpec`、`timeLimitSpec`、`discoverySpec`、`customAssetRequests` 与奖励绑定；需要逐拍抽查时可先经 [拆解单模板](SEED_QUEST_SCRIPT_TEMPLATE.md) 并跑 `npm run eng:quest-scripts`。
+   - 拆解时**完整保留获批小说中写活的人物声口、因果脉络与自然标点**（逗号、顿号、破折号、零分号），若某句因 HUD/按钮长度上限必须精简，须标回原句由作者收束，禁止机械剁成电报体或删掉关键因果钩子。
+   - 回填旁单 `questIds`，每章 story 的 `worldRefs` 用卡片 ID 直接引用关键名物。入包后跑完 `npm run eng:world`、`npm run eng:quests`、`npm run eng:quest-assets` 与 `node --test tests/world-registry.test.js tests/seed-quest*.test.js`。
 
-拆解单与入包对照见 [猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 与 [交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文的构思与独立审稿用于把关故事质量，程序接口与三份可执行示例供阶段 B 入包作者使用。
+拆解单与入包对照见 [猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 与 [交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文第一节概括阶段 A 与阶段 B 的衔接口径（阶段 A 完整创作工艺与审稿单见 [SHORT_STORY_CRAFT_SKILL.md](SHORT_STORY_CRAFT_SKILL.md)），第二至五节为阶段 B 拆解、程序接口、三份可执行示例与出厂验收规范。
 
-## 一、先立住人与事（写改硬分离，两段式作业）
+## 一、阶段 A 创作衔接与批次配比（先立活人与清因果，写改硬分离）
 
-借鉴 `oh-story-claudecode`、`ximen-aimazi`、`MAXCUK/renwei`、`haowjy/creative-writing-skills` 等开源写作工作流的核心经验，批量创作必须拆成**构思起草**与**独立审修**两步，不要在起草时把禁词表塞满脑子（否则模型容易被吓成僵硬电报体）：
+阶段 A 编剧必须完整执行 [SHORT_STORY_CRAFT_SKILL.md](SHORT_STORY_CRAFT_SKILL.md) 的写改硬分离流程（先立清晰因果与 4 行声纹卡起草正文，完稿后再独立审稿与去味），切勿在起草时把长篇禁词表或引擎接口塞满脑子：
 
-1. **第一段 · 构思卡与正稿起草**：
-   - 先用三句话定死骨架：谁今天想办成什么事、玩家能抓住哪条规则或物证扭转局面、玩家走后谁要买单。
-   - 先写无人干预的自然结果，再落两条值得犹豫的路线。让陌生的奇幻法则落到一个可反复观察的细节上，留出空间让玩家早于 NPC 看破门道。
-   - 为每位出场 NPC 写一张 **4 行微型声纹卡**（只留在构思草稿里，不写进代码）：
-     - **处境压力**：此刻最怕丢什么、最急什么；
-     - **说话节奏**：急躁连珠、老练留半拍、公事公办还是冷嘲拐弯；
-     - **常用词域**：码头的潮汛与舱单、王庭的案卷与座次、矿道的支护与工号；
-     - **回避禁区**：死活不肯直说的那件事（决定潜台词从哪儿漏出来）。
-   - 起草时只盯人物处境、自然口语和正面样本，让话顺着情绪流出来。
-2. **第二段 · 独立审稿与去味**：
-   - 完稿后做**遮名盲测**：把同一包里所有 NPC 台词抽出来抹掉人名横着读，要是分不出哪句是老水手、哪句是宫廷书记官、哪句是商队补给官，就得原地返工。
-   - 审稿时再核对双极偏差——既防 **Q1 式的低龄童话与无厘头闹剧**，也防 **GPT 式的句号碎切电报体与全员憋金句**。
+1. **阶段 A 起草底线**：开篇 300 字交代清人、地、眼前急事与现实利害（绝不装谜语人）；场与场之间靠“因此 / 但是”严密咬合，中段必有试探、验明或局势翻盘，末尾由人物逻辑自然分出至少两条代价对称的结局。
+2. **选稿与遮名盲测**：独立审稿编辑除核对 R1–R6 红线与六维评分外，必须做**遮名盲测**——把所有 NPC 台词抽出来抹掉人名横着读，分不出身份声口就原地退修；同时严防 **Q1 式低龄童话**、**GPT 式电报碎句** 与 **伪极简谜语人** 三类偏差。
+3. **阶段 B 拆解保真**：进入阶段 B 时，不许把小说里已写透的因果删成晦涩谜面，也不许为了凑齐固定拍数而凭空注水；每批入包再核对下方的题材与分级配比。
 
 ### 题材与分量配比
 

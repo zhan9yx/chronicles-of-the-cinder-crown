@@ -1,10 +1,10 @@
 [
   {"id":"freeport","nameZh":"灰帆大自由港","aliases":["灰帆港","自由港"],"kind":"place","region":"hub_grand_freeport","summaryZh":"港务、拍卖和深井运输在这里相接，外礁航路受潮汐影响。"},
-  {"id":"dawncrest","nameZh":"晨辉城","kind":"place","region":"capital_morningstar_dawncrest","summaryZh":"王庭与民间证人之间隔着书记官、卷宗和传唤程序。"},
-  {"id":"whitebirch","nameZh":"白桦城","kind":"place","region":"capital_emeraldbough_whitebirch","summaryZh":"林缘村落在这里登记旧水权与巡林争议。"},
+  {"id":"dawncrest","nameZh":"晨辉城","kind":"place","region":"capital_morningstar_dawncrest","summaryZh":"晨星王国的王都与粮运中心，王庭和民间证人之间总隔着书记官、厚重卷宗与层层传唤程序。"},
+  {"id":"whitebirch","nameZh":"白桦城","kind":"place","region":"capital_emeraldbough_whitebirch","summaryZh":"翡翠枝林盟坐落于银镜湖畔的核心林城，林缘村落常来此核对旧水权契约与巡林地界争议。"},
   {"id":"ironvein","nameZh":"铁脉城","kind":"place","region":"capital_copperanvil_ironvein","summaryZh":"山地矿道与工坊相接，矿石成色须由当地验矿人核定。"},
-  {"id":"frostgate","nameZh":"霜关城","kind":"place","region":"capital_ironthorn_frostgate","summaryZh":"冬季的关门时刻牵动山口驻军与最后一班雪橇。"},
-  {"id":"wilderness","nameZh":"荒野","kind":"place","region":"wilderness","summaryZh":"聚落之间的道路、林地和私领，巡逻队不能覆盖全境。"},
-  {"id":"deepwell","nameZh":"百层深井","aliases":["深井"],"kind":"place","region":"deepwell","summaryZh":"沿旧矿道形成的地下通路，地表行会的地图只保证勘测时的路况。"},
+  {"id":"frostgate","nameZh":"霜关城","kind":"place","region":"capital_ironthorn_frostgate","summaryZh":"北境雪线上的边防重城，一到冬日封关时辰，城门落锁直接牵动山口驻军与最后一班回城雪橇。"},
+  {"id":"wilderness","nameZh":"荒野","kind":"place","region":"wilderness","summaryZh":"城镇聚落之间广袤的官道、山林与私人领地，各城巡逻队鞭长莫及，常藏着野兽、匪患与旧遗迹。"},
+  {"id":"deepwell","nameZh":"百层深井","aliases":["深井"],"kind":"place","region":"deepwell","summaryZh":"沿溶洞、暗河与旧矿道一路向下凿通的地下深网，地表行会卖出的地图顶多作数到勘测那一天，深处常因塌方或异动改道。"},
   {"id":"north_pass","nameZh":"北隘口","kind":"place","requires":["frostgate","snow_pass"],"tracked":true,"summaryZh":"北境矿工回城的关口，守军按点名册核对撤离人数。"}
 ]

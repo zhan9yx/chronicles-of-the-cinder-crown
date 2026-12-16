@@ -16,6 +16,7 @@ import {
   getShowcaseCacheManager,
 } from './ShowcaseCacheManager.js';
 import { formatCacheClearSummary } from './ShowcaseNav.js';
+import { AnnotationDock } from './AnnotationDock.js';
 
 export class GalleryExperienceController {
   constructor(viewer) {
@@ -27,6 +28,7 @@ export class GalleryExperienceController {
     this.activeSheetTab = 'controls';
     this._unbindLifecycle = null;
     this._unbindTouch = null;
+    this.annotationDock = null;
     this._mobileQuery =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia('(max-width: 768px)')
@@ -44,6 +46,40 @@ export class GalleryExperienceController {
     this._bindLifecycleCleanup();
     this._applyInitialDrawerState();
     this._refreshCachePanel();
+    this._mountAnnotationDock();
+  }
+
+  _mountAnnotationDock() {
+    if (typeof document === 'undefined' || this.annotationDock) return;
+    this.annotationDock = new AnnotationDock({
+      mode: 'asset',
+      getTargetContext: () =>
+        typeof this.viewer?.getAnnotationContext === 'function'
+          ? this.viewer.getAnnotationContext()
+          : {
+              targetType: 'asset',
+              targetId: 'asset-viewer',
+              targetName: '3D 素材画廊',
+              context: { url: './asset-viewer.html', page: 'asset-viewer' },
+            },
+      onPrev: () => this.viewer?._stepSelection?.(-1),
+      onNext: () => this.viewer?._stepSelection?.(1),
+      onOpenCatalog: () => {
+        if (this.detailsOpen) this.setDetailsOpen(false);
+        this.viewer?.setSidebarCollapsed?.(false);
+      },
+      onJumpToRecord: (rec) => {
+        if (rec?.targetType === 'asset' && rec.targetId && typeof this.viewer?.selectById === 'function') {
+          this.viewer.selectById(rec.targetId, { spin: false });
+          return true;
+        }
+        return false;
+      },
+    }).mount();
+  }
+
+  onViewerContextChanged() {
+    this.annotationDock?.refreshContext();
   }
 
   _applyDeviceRenderBudget() {
@@ -337,6 +373,7 @@ export class GalleryExperienceController {
       v3Count,
     });
     this._refreshCachePanel();
+    this.annotationDock?.refreshContext();
   }
 
   onAssetSelected(item) {
@@ -351,6 +388,7 @@ export class GalleryExperienceController {
     if (this.isMobileViewport() && !this.viewer.sidebarCollapsed) {
       this.viewer.setSidebarCollapsed(true);
     }
+    this.annotationDock?.refreshContext();
   }
 
   buildCacheKey(item) {
@@ -449,6 +487,8 @@ export class GalleryExperienceController {
   }
 
   dispose() {
+    this.annotationDock?.dispose();
+    this.annotationDock = null;
     this._unbindLifecycle?.();
     this._unbindTouch?.();
     this.releaseActiveVisual(true);

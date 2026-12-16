@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>烬冠之门 | 故事初稿与世界典藏</title>
   <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
+  <link rel="stylesheet" href="/src/dev/showcase/annotationDock.css" />
   <style>
     /* Thin reading progress bar tucked cleanly under sticky header */
     .reading-progress-track {
@@ -37,7 +38,7 @@
       padding:
         28px
         max(20px, var(--mg-safe-right))
-        calc(64px + var(--mg-safe-bottom))
+        calc(104px + var(--mg-safe-bottom))
         max(20px, var(--mg-safe-left));
     }
 
@@ -847,7 +848,7 @@
         </button>
         <div id="mg-cache-popover" class="mg-cache-popover" hidden>
           <p class="mg-cache-popover-title">展馆缓存管理</p>
-          <p class="mg-cache-popover-desc">清理已保存的阅读进度、筛选偏好与本地缓存。</p>
+          <p class="mg-cache-popover-desc">清理已保存的阅读进度、筛选偏好与本地缓存（不会删除批注记录）。</p>
           <div class="mg-cache-stats">
             <div>
               <span class="mg-cache-stat-label">本地记录</span>

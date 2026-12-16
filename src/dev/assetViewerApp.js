@@ -1090,6 +1090,8 @@ export class AssetMuseumViewer {
     this.activeBuiltHandle = null;
     this.activeConverted = null;
     this.activeTelemetry = null;
+    this.currentItem = null;
+    this.activeViewPreset = '';
 
     // Orbit camera state
     this.yaw = 0.65;
@@ -1187,6 +1189,7 @@ export class AssetMuseumViewer {
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lightPreset === p.id);
     });
+    this.showcaseExperience?.onViewerContextChanged?.();
   }
 
   async activateAudit12Preset(index = 0) {
@@ -1586,7 +1589,9 @@ export class AssetMuseumViewer {
     });
 
     window.addEventListener('keydown', (e) => {
-      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         this._stepSelection(-1);
@@ -1997,6 +2002,7 @@ export class AssetMuseumViewer {
       }
     }
     this._syncAudit12Ui();
+    this.showcaseExperience?.onViewerContextChanged?.();
   }
 
   _highlightRow(idx) {
@@ -2060,6 +2066,8 @@ export class AssetMuseumViewer {
 
   _renderEntry(item) {
     this._clearActiveVisual();
+    this.currentItem = item;
+    this.activeViewPreset = '';
     const { entry, packId, domain, pack, manifestRec } = item;
 
     const cached = this.showcaseExperience?.tryRestoreCachedEntry(item) || null;
@@ -2190,6 +2198,48 @@ export class AssetMuseumViewer {
     }
 
     this._renderInspectorPanel(item, telemetry, buildError);
+    this.showcaseExperience?.onViewerContextChanged?.();
+  }
+
+  getAnnotationContext() {
+    const item = this.currentItem || (this.currentIndex >= 0 ? this.filteredEntries[this.currentIndex] : null);
+    const total = this.filteredEntries.length;
+    const idx =
+      this.currentIndex >= 0
+        ? this.currentIndex
+        : item
+          ? this.filteredEntries.findIndex((x) => x.entry?.id === item.entry?.id)
+          : -1;
+    const indexLabel = total > 0 && idx >= 0 ? `${idx + 1}/${total}` : total > 0 ? `0/${total}` : '';
+    const lightPreset = STUDIO_LIGHT_PRESETS[this.lightPresetIdx] || STUDIO_LIGHT_PRESETS[0];
+    const entry = item?.entry || null;
+    const assetId = entry?.id || 'asset-viewer';
+    const packPart = item?.packId ? `&pack=${encodeURIComponent(item.packId)}` : '';
+    const url = entry?.id
+      ? `./asset-viewer.html?asset=${encodeURIComponent(entry.id)}${packPart}&spin=0`
+      : './asset-viewer.html';
+
+    return {
+      targetType: 'asset',
+      targetId: assetId,
+      targetName: entry?.name || entry?.id || '3D 素材画廊',
+      packId: item?.packId || '',
+      category: DOMAIN_LABELS_ZH[item?.domain] || entry?.category || item?.domain || '',
+      indexLabel,
+      context: {
+        craft: this.activeTelemetry?.craftTier || item?.craftTier || '',
+        lighting: lightPreset?.label || '',
+        viewPreset: this.activeViewPreset || '',
+        cameraPose: {
+          yaw: Number(this.yaw) || 0,
+          pitch: Number(this.pitch) || 0,
+          distance: Number(this.distance) || 0,
+        },
+        url,
+        page: 'asset-viewer',
+        tab: this.audit12Mode ? 'audit12' : '',
+      },
+    };
   }
 
   _renderInspectorPanel(item, telemetry, buildError) {
@@ -2352,10 +2402,12 @@ export class AssetMuseumViewer {
       button.setAttribute('aria-pressed', String(selected));
       button.onclick = () => {
         if (action(button) === false) return;
+        this.activeViewPreset = label;
         for (const other of bar.children) {
           other.classList.toggle('active', other === button);
           other.setAttribute('aria-pressed', String(other === button));
         }
+        this.showcaseExperience?.onViewerContextChanged?.();
       };
       bar.appendChild(button);
       return button;

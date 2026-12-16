@@ -9,6 +9,7 @@ import packManifest from '../../content/packs/manifest.json';
 import { worldRegistry } from '../../content/world_registry/index.js';
 import { initShowcaseHeader, formatCacheClearSummary } from './ShowcaseNav.js';
 import { getShowcaseCacheManager } from './ShowcaseCacheManager.js';
+import { AnnotationDock } from './AnnotationDock.js';
 
 const storyRawModules = import.meta.glob('../../../docs/quest_stories/**/*.md', {
   query: '?raw',
@@ -146,6 +147,22 @@ function bootPortal() {
   window.addEventListener('showcase-cache-cleared', () => {
     renderRecentStrip(cache);
   });
+
+  new AnnotationDock({
+    mode: 'portal',
+    getTargetContext: () => ({
+      targetType: 'page',
+      targetId: 'preview-portal',
+      targetName: '展馆首页',
+      packId: 'showcase',
+      category: '展馆门户',
+      context: {
+        url: './preview-portal.html',
+        page: 'preview-portal',
+        tab: '',
+      },
+    }),
+  }).mount();
 }
 
 if (typeof document !== 'undefined') {

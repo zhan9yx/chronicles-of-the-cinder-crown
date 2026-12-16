@@ -17,12 +17,14 @@ export function formatCacheClearSummary(result) {
   if (result.cacheBucketsCleared > 0) {
     parts.push(`${result.cacheBucketsCleared} 组离线缓存`);
   }
+  const annCount = Number(result?.preservedAnnotationsCount) || 0;
+  const annNote = annCount > 0 ? `（批注已保留 ${annCount} 条）` : '（批注已保留）';
   if (parts.length === 0) {
-    return '当前无待清理缓存，状态已重置。';
+    return `当前无待清理缓存，状态已重置${annNote}。`;
   }
   const sizePart =
     result.estimatedBytesFreed > 0 ? `，约释放 ${formatBytes(result.estimatedBytesFreed)}` : '';
-  return `已清理 ${parts.join('、')}${sizePart}。`;
+  return `已清理 ${parts.join('、')}${sizePart}${annNote}。`;
 }
 
 export function initShowcaseHeader(options = {}) {

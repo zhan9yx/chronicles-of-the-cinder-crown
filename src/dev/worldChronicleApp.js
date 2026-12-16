@@ -9,6 +9,7 @@
 import { worldLayers, worldRegistry } from '../content/world_registry/index.js';
 import { initShowcaseHeader } from './showcase/ShowcaseNav.js';
 import { getShowcaseCacheManager } from './showcase/ShowcaseCacheManager.js';
+import { AnnotationDock } from './showcase/AnnotationDock.js';
 
 const storyRawModules = import.meta.glob('../../docs/quest_stories/**/*.md', {
   query: '?raw',
@@ -413,13 +414,121 @@ class WorldChronicleApp {
     this.codexSearch = '';
     this.expandedCardId = null;
     this._scrollSaveTimer = null;
+    this.annotationDock = null;
 
     initShowcaseHeader();
     this._syncCounts();
     this._bindEvents();
     this._applyFontScale();
     this._applyHashRoute(true);
+    this._mountAnnotationDock();
     window.addEventListener('hashchange', () => this._applyHashRoute(false));
+  }
+
+  _mountAnnotationDock() {
+    if (typeof document === 'undefined' || this.annotationDock) return;
+    this.annotationDock = new AnnotationDock({
+      mode: 'chronicle',
+      getTargetContext: () => this._getAnnotationContext(),
+      onJumpToRecord: (rec) => {
+        if (!rec) return false;
+        if (rec.targetType === 'story' && this.stories.some((s) => s.id === rec.targetId)) {
+          this.switchMainTab('stories', false);
+          this.selectStory(rec.targetId, true);
+          return true;
+        }
+        if (rec.targetType === 'world_card' && this.codex.cardById.has(rec.targetId)) {
+          this.openCodexCard(rec.targetId);
+          return true;
+        }
+        if (rec.targetType === 'lore' && this.bibleDocs.some((d) => d.id === rec.targetId)) {
+          this.switchMainTab('world', false);
+          this.selectBibleDoc(rec.targetId, true);
+          return true;
+        }
+        return false;
+      },
+    }).mount();
+  }
+
+  _getAnnotationContext() {
+    if (this.activeTab === 'stories') {
+      const story = this.stories.find((s) => s.id === this.activeStoryId) || this.stories[0];
+      if (story) {
+        return {
+          targetType: 'story',
+          targetId: story.id,
+          targetName: story.title,
+          packId: story.regionGroup,
+          category: '故事初稿',
+          context: {
+            url: `./world-chronicle.html#stories/${encodeURIComponent(story.id)}`,
+            page: 'world-chronicle',
+            tab: 'stories',
+          },
+        };
+      }
+    }
+
+    if (this.activeTab === 'codex') {
+      const card = this.expandedCardId ? this.codex.cardById.get(this.expandedCardId) : null;
+      if (card) {
+        return {
+          targetType: 'world_card',
+          targetId: card.id,
+          targetName: card.nameZh,
+          packId: card.layerGroupLabel,
+          category: card.kindLabel,
+          context: {
+            url: `./world-chronicle.html#codex/${encodeURIComponent(card.id)}`,
+            page: 'world-chronicle',
+            tab: 'codex',
+          },
+        };
+      }
+      const layerMeta = LAYER_META.find((m) => m.id === this.codexLayer) || LAYER_META[0];
+      return {
+        targetType: 'world_card',
+        targetId: `codex:${layerMeta.id}`,
+        targetName: `世界词条库 (${layerMeta.label})`,
+        packId: layerMeta.label,
+        category: '世界词条',
+        context: {
+          url: './world-chronicle.html#codex',
+          page: 'world-chronicle',
+          tab: 'codex',
+        },
+      };
+    }
+
+    const doc = this.bibleDocs.find((d) => d.id === this.activeBibleId) || this.bibleDocs[0];
+    if (doc) {
+      return {
+        targetType: 'lore',
+        targetId: doc.id,
+        targetName: doc.title,
+        packId: doc.isAppendix ? '编撰附录' : doc.isRegion ? '地区志' : '核心世界观',
+        category: '世界观文档',
+        context: {
+          url: `./world-chronicle.html#world/${encodeURIComponent(doc.id)}`,
+          page: 'world-chronicle',
+          tab: 'world',
+        },
+      };
+    }
+
+    return {
+      targetType: 'page',
+      targetId: 'world-chronicle',
+      targetName: '故事与世界典藏',
+      packId: 'chronicle',
+      category: '展馆页面',
+      context: {
+        url: './world-chronicle.html',
+        page: 'world-chronicle',
+        tab: this.activeTab,
+      },
+    };
   }
 
   _syncCounts() {
@@ -594,6 +703,7 @@ class WorldChronicleApp {
         // Ignore history restriction.
       }
     }
+    this.annotationDock?.refreshContext();
   }
 
   // --- Stories Tab (#stories) ---
@@ -759,6 +869,7 @@ class WorldChronicleApp {
     }
 
     this._updateStoryReadingProgress(false);
+    this.annotationDock?.refreshContext();
   }
 
   _updateStoryReadingProgress(persist = true) {
@@ -856,6 +967,7 @@ class WorldChronicleApp {
         const id = btn.dataset.toggleCard;
         this.expandedCardId = this.expandedCardId === id ? null : id;
         this._renderCodexList();
+        this.annotationDock?.refreshContext();
       });
     });
 
@@ -865,6 +977,7 @@ class WorldChronicleApp {
         this.openCodexCard(btn.dataset.jumpCodex);
       });
     });
+    this.annotationDock?.refreshContext();
   }
 
   _renderCardRefLink(refId) {
@@ -1057,6 +1170,7 @@ class WorldChronicleApp {
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
+    this.annotationDock?.refreshContext();
   }
 }
 
