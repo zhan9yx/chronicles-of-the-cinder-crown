@@ -2,17 +2,23 @@ import { Group, Vector3 } from 'three';
 import { ALL_ITEMS_CATALOG } from '../rules/UnifiedRulesAndNarrativeBridge.js';
 import { worldRegistry } from '../content/world_registry/index.js';
 import { sourcesFor } from '../domain/world/WorldSources.js';
-import { readFrame } from '../domain/world/WorldContext.js';
+import { readFrame, subjectKey } from '../domain/world/WorldContext.js';
 import { computeDeterministicHash128 } from '../core/IdentityIds.js';
+import { readSurfaceFrame } from '../core/asset_runtime/SurfaceFrame.js';
+import { parseSiteSubjectKey } from '../ai/ecology/ForageRequests.js';
 import { CHUNK_SIZE_M } from '../world/MacroWorldGraph.js';
 import { terrain } from '../world/placement/PlacementCandidates.js';
-import { gatherFact, knownFoodFromSites, siteSubject } from '../world/placement/SiteSubjects.js';
+import { createSiteRoll, gatherFact, knownFoodFromSites, siteSubject, siteSubjectId } from '../world/placement/SiteSubjects.js';
 import { createSettlementTopology } from '../world/topology/SettlementTopology.js';
 import { planRegion } from '../world/topology/WildernessPlanner.js';
-import { closestPointsSegmentLocalBox, quatInverseRotateVec3 } from '../physics/SpatialWorld.js';
+import {
+  aabbOverlaps, closestPointsSegmentLocalBox, computeColliderWorldAabb,
+  quatInverseRotateVec3, quatRotateVec3,
+} from '../physics/SpatialWorld.js';
 import { runPortAction } from '../world/interaction/StationRecipes.js';
 import { hostSpec } from '../core/authoring/PortDeclarations.js';
 import { createPlantSource } from '../world/botany/PlantSource.js';
+import { compilePlantProfile, plantDevelopment } from '../world/botany/PlantDevelopment.js';
 import { buildPlant, planPlant, plantSite, plantVersion } from '../world/botany/PlantStand.js';
 import { bindPlantBatch } from '../world/botany/PlantBatch.js';
 import { worldSight } from './WorldSight.js';
@@ -40,6 +46,346 @@ const clock=g=>g.unifiedWorld?.simMs??g.pendingUnifiedWorld?.simMs??0;
 const ground=(x,y,z)=>({position:{x,y,z},yaw:Math.PI});
 const plainPoint=p=>p && Number.isFinite(p.x) && Number.isFinite(p.z)
   ? {x:p.x,y:Number.isFinite(p.y)?p.y:0,z:p.z} : null;
+const cleanZero=n=>n===0?0:n;
+const EMPTY_ARRAY=Object.freeze([]);
+const DANGEROUS_KEYS=new Set(['__proto__','constructor','prototype']);
+const DEV_OPTION_KEYS=new Set([
+  'enabled','version','originSec','profiles','negotiated','stream','roll','checkBlocked','storageSupported',
+]);
+const DEV_SAVE_KEYS=new Set(['version','originSec','digest']);
+const FORAGE_OPTION_KEYS=new Set([
+  'enabled','stream','source','drain','report','actorFor','authorize','canSee','maxDistanceM','maxPerStep','brushes',
+]);
+const FORAGE_REQ_KEYS=new Set(['actorId','siteKey','observedAt','commandId']);
+const HEX32_RE=/^[a-f0-9]{32}$/;
+const MAX_DEV_STAGES=64;
+const MAX_FORAGE_PER_STEP=256;
+const MAX_FORAGE_COMMITTED=256;
+const MAX_RECENT_FORAGE_ACTORS=64;
+const MAX_BRUSH_INPUTS=1024;
+const MAX_BRUSH_RANGE_M=48;
+const DEFAULT_BRUSH_RADIUS_M=0.65;
+const DEFAULT_FORAGE_DISTANCE_M=2.6;
+const SAT_FACE_EPS=1e-5;
+const IDENTITY_AXES=Object.freeze([
+  Object.freeze({x:1,y:0,z:0}),
+  Object.freeze({x:0,y:1,z:0}),
+  Object.freeze({x:0,y:0,z:1}),
+]);
+const isTrimmedString=(v,max=256)=>typeof v==='string' && v.length>0 && v.length<=max && v.trim()===v;
+const isPlainRecord=v=>v!==null && typeof v==='object' && !Array.isArray(v) &&
+  (Object.getPrototypeOf(v)===Object.prototype || Object.getPrototypeOf(v)===null);
+
+function compareCodePoint(a,b) {
+  if (a===b) return 0;
+  let i=0;
+  while (i<a.length && i<b.length) {
+    const ca=a.codePointAt(i),cb=b.codePointAt(i);
+    if (ca!==cb) return ca<cb?-1:1;
+    i+=ca>0xffff?2:1;
+  }
+  return a.length<b.length?-1:1;
+}
+
+function readOwnData(obj,key) {
+  if (!obj || typeof obj!=='object' || !Object.hasOwn(obj,key)) return {present:false,valid:true,value:undefined};
+  const desc=Object.getOwnPropertyDescriptor(obj,key);
+  if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) return {present:true,valid:false,value:undefined};
+  return {present:true,valid:true,value:desc.value};
+}
+
+function readPlainRecord(raw,allowedKeys,invalidReason,unknownReason='unknown_field') {
+  if (!isPlainRecord(raw)) return fail(invalidReason);
+  const out={};
+  for (const key of Reflect.ownKeys(raw)) {
+    if (typeof key!=='string') return fail(invalidReason);
+    if (DANGEROUS_KEYS.has(key)) return fail('dangerous_property');
+    const desc=Object.getOwnPropertyDescriptor(raw,key);
+    if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) return fail(invalidReason);
+    if (allowedKeys && !allowedKeys.has(key)) return fail(unknownReason);
+    out[key]=desc.value;
+  }
+  return {ok:true,value:out};
+}
+
+function rememberBounded(map,key,value,limit) {
+  if (map.has(key)) map.delete(key);
+  else if (map.size>=limit) map.delete(map.keys().next().value);
+  map.set(key,value);
+}
+
+function stageIndexForAge(stages,age) {
+  let lo=0,hi=stages.length-1;
+  while (lo<hi) {
+    const mid=(lo+hi+1)>>1;
+    if (age>=stages[mid].minAge) lo=mid;
+    else hi=mid-1;
+  }
+  return lo;
+}
+
+function clonePlacement(p) {
+  return {
+    regionId:p.regionId,
+    placementId:p.placementId,
+    species:p.species,
+    at:[p.at[0],p.at[1],p.at[2]],
+    yaw:p.yaw??0,
+    age:p.age??1,
+    ...(p.habitat!==undefined?{habitat:structuredClone(p.habitat)}:{}),
+  };
+}
+
+function sameRootOffsets(a,b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length!==b.length) return false;
+  for (let i=0;i<a.length;i+=1) {
+    if (a[i][0]!==b[i][0] || a[i][1]!==b[i][1] || a[i][2]!==b[i][2]) return false;
+  }
+  return true;
+}
+
+function parseDevelopmentConfig(raw) {
+  const disabled=Object.freeze({ok:true,enabled:false,active:false,reason:'disabled'});
+  if (raw===undefined || raw===null || raw===false) return {config:null,status:disabled};
+  const reject=reason=>({config:null,status:Object.freeze({ok:false,enabled:true,active:false,reason})});
+  const checked=readPlainRecord(raw,DEV_OPTION_KEYS,'invalid_development_config','unknown_development_field');
+  if (!checked.ok) return reject(checked.reason);
+  const own=checked.value;
+  if (own.enabled!==undefined && typeof own.enabled!=='boolean') return reject('invalid_development_config');
+  if (own.enabled===false) return {config:null,status:disabled};
+  if (own.storageSupported!==undefined && typeof own.storageSupported!=='boolean') {
+    return reject('invalid_development_config');
+  }
+  if (own.storageSupported===false) return reject('unsupported_storage');
+  if (own.version===undefined) return reject('missing_development_version');
+  if (typeof own.version!=='number' || !Number.isSafeInteger(own.version) || own.version<1) {
+    return reject('invalid_development_version');
+  }
+  if (own.originSec===undefined) return reject('missing_development_origin');
+  if (typeof own.originSec!=='number' || !Number.isFinite(own.originSec) || own.originSec<0) {
+    return reject('invalid_development_origin');
+  }
+  if (own.negotiated!==undefined && typeof own.negotiated!=='boolean' && typeof own.negotiated!=='function') {
+    return reject('invalid_development_config');
+  }
+  if (own.roll!==undefined && typeof own.roll!=='function') return reject('invalid_development_config');
+  if (own.checkBlocked!==undefined && typeof own.checkBlocked!=='function') {
+    return reject('invalid_development_config');
+  }
+  const stream=own.stream===undefined?'ecology':own.stream;
+  if (!isTrimmedString(stream,64)) return reject('invalid_development_stream');
+  const entries=[];
+  if (own.profiles instanceof Map) {
+    for (const [species,spec] of own.profiles.entries()) entries.push([species,spec]);
+  } else {
+    const profChecked=readPlainRecord(own.profiles,null,'invalid_development_profiles');
+    if (!profChecked.ok) return reject(profChecked.reason);
+    for (const [species,spec] of Object.entries(profChecked.value)) entries.push([species,spec]);
+  }
+  if (!entries.length) return reject('empty_development_profiles');
+  entries.sort((a,b)=>compareCodePoint(String(a[0]),String(b[0])));
+  const profiles=new Map();
+  const digestRows=[];
+  for (const [species,spec] of entries) {
+    if (!isTrimmedString(species,64) || profiles.has(species)) return reject('invalid_development_profiles');
+    const compiled=compilePlantProfile(spec);
+    if (compiled.ok===false) return reject(compiled.reason);
+    profiles.set(species,compiled);
+    digestRows.push([species,compiled]);
+  }
+  const originSec=cleanZero(own.originSec);
+  const digest=computeDeterministicHash128(JSON.stringify([own.version,digestRows]));
+  return {
+    config:Object.freeze({
+      version:own.version,
+      originSec,
+      digest,
+      profiles,
+      negotiated:own.negotiated??false,
+      stream,
+      roll:own.roll??null,
+      checkBlocked:own.checkBlocked??null,
+    }),
+    status:Object.freeze({ok:true,enabled:true,active:true,reason:'active'}),
+  };
+}
+
+function parseSaveDevelopment(raw) {
+  const checked=readPlainRecord(raw,DEV_SAVE_KEYS,'invalid_development_save','invalid_development_save');
+  if (!checked.ok) throw Error('Invalid plant development save');
+  const own=checked.value;
+  if (Object.keys(own).length!==DEV_SAVE_KEYS.size ||
+      typeof own.version!=='number' || !Number.isSafeInteger(own.version) || own.version<1 ||
+      typeof own.originSec!=='number' || !Number.isFinite(own.originSec) || own.originSec<0 ||
+      typeof own.digest!=='string' || !HEX32_RE.test(own.digest)) {
+    throw Error('Invalid plant development save');
+  }
+  return Object.freeze({version:own.version,originSec:cleanZero(own.originSec),digest:own.digest});
+}
+
+function parseHybridOption(raw) {
+  if (raw===undefined || raw===null || raw===false) return {value:false,error:null};
+  if (raw===true) return {value:true,error:null};
+  const checked=readPlainRecord(raw,null,'invalid_hybrid_options');
+  if (!checked.ok) return {value:false,error:checked.reason};
+  if (checked.value.enabled===false) return {value:false,error:null};
+  try {
+    return {value:structuredClone(checked.value),error:null};
+  } catch {
+    return {value:false,error:'invalid_hybrid_options'};
+  }
+}
+
+function parseForageConfig(raw) {
+  if (raw===undefined || raw===null || raw===false) return {enabled:false,error:null};
+  if (raw===true) return {enabled:true,maxDistanceM:DEFAULT_FORAGE_DISTANCE_M,maxPerStep:16,error:null};
+  const checked=readPlainRecord(raw,FORAGE_OPTION_KEYS,'invalid_forage_config','unknown_forage_field');
+  if (!checked.ok) return {enabled:false,error:checked.reason};
+  const own=checked.value;
+  if (own.enabled!==undefined && typeof own.enabled!=='boolean') {
+    return {enabled:false,error:'invalid_forage_config'};
+  }
+  if (own.enabled===false) return {enabled:false,error:null};
+  for (const key of ['drain','report','actorFor','authorize','canSee','brushes']) {
+    if (own[key]!==undefined && typeof own[key]!=='function') {
+      return {enabled:false,error:'invalid_forage_config'};
+    }
+  }
+  const stream=own.stream??own.source??null;
+  if (stream!==null && typeof stream!=='object') return {enabled:false,error:'invalid_forage_config'};
+  let maxDistanceM=DEFAULT_FORAGE_DISTANCE_M;
+  if (own.maxDistanceM!==undefined) {
+    if (typeof own.maxDistanceM!=='number' || !Number.isFinite(own.maxDistanceM) ||
+        own.maxDistanceM<=0 || own.maxDistanceM>DEFAULT_FORAGE_DISTANCE_M) {
+      return {enabled:false,error:'invalid_forage_config'};
+    }
+    maxDistanceM=own.maxDistanceM;
+  }
+  let maxPerStep=16;
+  if (own.maxPerStep!==undefined) {
+    if (typeof own.maxPerStep!=='number' || !Number.isSafeInteger(own.maxPerStep) ||
+        own.maxPerStep<1 || own.maxPerStep>MAX_FORAGE_PER_STEP) {
+      return {enabled:false,error:'invalid_forage_config'};
+    }
+    maxPerStep=own.maxPerStep;
+  }
+  return {
+    enabled:true,
+    stream,
+    drain:own.drain??null,
+    report:own.report??null,
+    actorFor:own.actorFor??null,
+    authorize:own.authorize??null,
+    canSee:own.canSee??null,
+    brushes:own.brushes??null,
+    maxDistanceM,
+    maxPerStep,
+    error:null,
+  };
+}
+
+function parseRemoteDevelopment(raw,states) {
+  if (raw===undefined || raw===null) return null;
+  const checked=readPlainRecord(raw,new Set(['version','stages']),'invalid_remote_development');
+  if (!checked.ok) return null;
+  const {version,stages:rows}=checked.value;
+  if (typeof version!=='number' || !Number.isSafeInteger(version) || version<1 || !Array.isArray(rows)) return null;
+  const stages=new Map();
+  for (const pair of rows) {
+    if (!Array.isArray(pair) || pair.length!==2 || typeof pair[0]!=='string' ||
+        !states.has(pair[0]) || stages.has(pair[0]) ||
+        typeof pair[1]!=='number' || !Number.isSafeInteger(pair[1]) || pair[1]<0 || pair[1]>=MAX_DEV_STAGES) {
+      return null;
+    }
+    stages.set(pair[0],pair[1]);
+  }
+  return {version,stages};
+}
+
+function parseForageRequest(raw) {
+  const checked=readPlainRecord(raw,FORAGE_REQ_KEYS,'invalid_request');
+  if (!checked.ok) {
+    const cmdDesc=raw && typeof raw==='object'?Object.getOwnPropertyDescriptor(raw,'commandId'):null;
+    const commandId=cmdDesc && cmdDesc.enumerable && Object.hasOwn(cmdDesc,'value') &&
+      isTrimmedString(cmdDesc.value)?cmdDesc.value:null;
+    return {ok:false,reason:checked.reason,commandId};
+  }
+  const {actorId,siteKey,observedAt,commandId}=checked.value;
+  if (!isTrimmedString(commandId)) return {ok:false,reason:'invalid_request',commandId:null};
+  if (!isTrimmedString(actorId) || actorId.startsWith('port/') ||
+      !isTrimmedString(siteKey,2048) ||
+      typeof observedAt!=='number' || !Number.isFinite(observedAt) || observedAt<0) {
+    return {ok:false,reason:'invalid_request',commandId};
+  }
+  return {ok:true,value:{actorId,siteKey,observedAt:cleanZero(observedAt),commandId}};
+}
+
+const dot3=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+
+function obbFromCollider(col) {
+  if (col.kind==='obb' && col.bounds?.center && col.bounds?.halfExtents && col.bounds?.orientation) {
+    const q=col.bounds.orientation;
+    const e=col.bounds.halfExtents;
+    return {
+      center:col.bounds.center,
+      e:[e.x,e.y,e.z],
+      axes:[quatRotateVec3(q,1,0,0),quatRotateVec3(q,0,1,0),quatRotateVec3(q,0,0,1)],
+    };
+  }
+  if (col.kind==='aabb' && col.bounds?.min && col.bounds?.max) {
+    const {min,max}=col.bounds;
+    return {
+      center:{x:(min.x+max.x)*0.5,y:(min.y+max.y)*0.5,z:(min.z+max.z)*0.5},
+      e:[(max.x-min.x)*0.5,(max.y-min.y)*0.5,(max.z-min.z)*0.5],
+      axes:IDENTITY_AXES,
+    };
+  }
+  return null;
+}
+
+function obbOverlapsObb(a,b) {
+  const R=[[0,0,0],[0,0,0],[0,0,0]];
+  const AbsR=[[0,0,0],[0,0,0],[0,0,0]];
+  for (let i=0;i<3;i+=1) {
+    for (let j=0;j<3;j+=1) {
+      R[i][j]=dot3(a.axes[i],b.axes[j]);
+      AbsR[i][j]=Math.abs(R[i][j])+1e-7;
+    }
+  }
+  const tv={x:b.center.x-a.center.x,y:b.center.y-a.center.y,z:b.center.z-a.center.z};
+  const t=[dot3(tv,a.axes[0]),dot3(tv,a.axes[1]),dot3(tv,a.axes[2])];
+  const ae=a.e,be=b.e;
+  for (let i=0;i<3;i+=1) {
+    const rb=be[0]*AbsR[i][0]+be[1]*AbsR[i][1]+be[2]*AbsR[i][2];
+    if (Math.abs(t[i])>=ae[i]+rb-SAT_FACE_EPS) return false;
+  }
+  for (let j=0;j<3;j+=1) {
+    const ra=ae[0]*AbsR[0][j]+ae[1]*AbsR[1][j]+ae[2]*AbsR[2][j];
+    const proj=t[0]*R[0][j]+t[1]*R[1][j]+t[2]*R[2][j];
+    if (Math.abs(proj)>=ra+be[j]-SAT_FACE_EPS) return false;
+  }
+  for (let i=0;i<3;i+=1) {
+    const i1=(i+1)%3,i2=(i+2)%3;
+    for (let j=0;j<3;j+=1) {
+      const j1=(j+1)%3,j2=(j+2)%3;
+      const ra=ae[i1]*AbsR[i2][j]+ae[i2]*AbsR[i1][j];
+      const rb=be[j1]*AbsR[i][j2]+be[j2]*AbsR[i][j1];
+      const proj=t[i2]*R[i1][j]-t[i1]*R[i2][j];
+      if (Math.abs(proj)>ra+rb) return false;
+    }
+  }
+  return true;
+}
+
+function collidersOverlap(obbCol,other) {
+  const aBox=computeColliderWorldAabb(obbCol);
+  const bBox=other._worldAabb??computeColliderWorldAabb(other);
+  if (!aabbOverlaps(aBox,bBox)) return false;
+  const a=obbFromCollider(obbCol);
+  const b=obbFromCollider(other);
+  if (a && b) return obbOverlapsObb(a,b);
+  return true;
+}
 const FOOD_CATEGORIES=new Set(['food','pet_taming_food','meal','ration','fruit','berry','produce']);
 function catalogIsFood(itemId,cardId) {
   const def=ALL_ITEMS_CATALOG[itemId];
@@ -141,6 +487,41 @@ export class PlantWorld {
     this.isFoodItem=typeof options?.isFood==='function'?options.isFood:catalogIsFood;
     this.lastFactError=null;
     this.siteTopology=null;
+    this.siteRolls=new Map();
+    this.forageCommitted=new Map();
+    this.recentForageActorIds=new Set();
+    this.lastForageReport=EMPTY_ARRAY;
+    this.forageBusy=false;
+    this.hybridActive=false;
+    this.devModeKey=null;
+    this.developmentBlockedReason=null;
+    this.developmentMissingClock=false;
+    this.developmentPersisted=null;
+    this.savedDevelopment=null;
+    this.legacySave=false;
+    const opts=options && typeof options==='object'?options:null;
+    const devField=readOwnData(opts,'development');
+    const devParsed=devField.valid?parseDevelopmentConfig(devField.value)
+      :{config:null,status:Object.freeze({ok:false,enabled:true,active:false,reason:'invalid_development_config'})};
+    this.devConfig=devParsed.config;
+    this.developmentStatus=devParsed.status;
+    if (!devParsed.status.ok) this.lastFinding=fail(devParsed.status.reason);
+    const hybridField=readOwnData(opts,'hybrid');
+    const hybridParsed=hybridField.valid?parseHybridOption(hybridField.value):{value:false,error:'invalid_hybrid_options'};
+    this.hybridOption=hybridParsed.value;
+    if (hybridParsed.error) this.lastFinding=fail(hybridParsed.error);
+    const forageField=readOwnData(opts,'forage');
+    this.forageConfig=forageField.valid?parseForageConfig(forageField.value):{enabled:false,error:'invalid_forage_config'};
+    if (this.forageConfig.error) this.lastFinding=fail(this.forageConfig.error);
+    const sfField=readOwnData(opts,'surfaceFrameAt');
+    if (sfField.valid && typeof sfField.value==='function') this.surfaceFrameAt=sfField.value;
+    else {
+      this.surfaceFrameAt=null;
+      if (!sfField.valid || (sfField.present && sfField.value!=null)) this.lastFinding=fail('invalid_surface_frame_at');
+    }
+    const brushField=readOwnData(opts,'brushes');
+    if (brushField.valid && typeof brushField.value==='function') this.brushesProvider=brushField.value;
+    else this.brushesProvider=this.forageConfig.brushes??null;
     if (options?.placements) {
       this.placements=new Map();
       const ids=new Set();
@@ -170,6 +551,36 @@ export class PlantWorld {
         this.changed.set(id,structuredClone(record));
       }
       verifyHarvests(expected,claimed,typeof world.options?.readSource==='function');
+      if (Object.hasOwn(save,'development')) {
+        const desc=Object.getOwnPropertyDescriptor(save,'development');
+        if (!desc || !desc.enumerable || !Object.hasOwn(desc,'value')) throw Error('Invalid plant development save');
+        if (desc.value!==undefined) {
+          const parsedDev=parseSaveDevelopment(desc.value);
+          this.savedDevelopment=parsedDev;
+          this.developmentPersisted=parsedDev;
+          if (this.devConfig) {
+            if (parsedDev.version!==this.devConfig.version || parsedDev.digest!==this.devConfig.digest) {
+              this.developmentBlockedReason='development_version_mismatch';
+              this.lastFinding=fail('development_version_mismatch');
+            } else if (parsedDev.originSec!==this.devConfig.originSec) {
+              this.developmentBlockedReason='development_origin_mismatch';
+              this.lastFinding=fail('development_origin_mismatch');
+            }
+          }
+        } else {
+          this.legacySave=true;
+          if (this.devConfig) this.developmentBlockedReason='legacy_save';
+        }
+      } else {
+        this.legacySave=true;
+        if (this.devConfig) this.developmentBlockedReason='legacy_save';
+      }
+    } else if (this.devConfig) {
+      this.developmentPersisted=Object.freeze({
+        version:this.devConfig.version,
+        originSec:this.devConfig.originSec,
+        digest:this.devConfig.digest,
+      });
     }
   }
 
@@ -185,7 +596,8 @@ export class PlantWorld {
 
   gather(cmd,ctx) {
     const row=this.rows.get(cmd.hostId);
-    if (!row?.source || this.world.client || !outdoor(ctx.actor)) return fail('denied');
+    if (!row?.source || this.world.client || !outdoor(ctx.actor) ||
+        (ctx.actor.domainId??0)!==this.domainId || (ctx.actor.floorId??0)!==this.floorId) return fail('denied');
     if (!row.source.advance(ctx.simMs).ok) return fail('invalid_time');
     const {site}=row.plant;
     const state=row.source.inspect(cmd.hostId,cmd.portId);
@@ -200,6 +612,10 @@ export class PlantWorld {
     const revBefore=ctx.inventory?.getRevision?.();
     const result=this.world.resources.handle(cmd,ctx);
     if (result?.ok===true && result.replay!==true && result.idempotentReplay!==true) {
+      const stateAfter=row.source.inspect(cmd.hostId,cmd.portId);
+      if (stateAfter && (stateAfter.remaining===0 || stateAfter.remaining<state.remaining)) {
+        row.lastHarvester={actorId:cmd.actorId,generation:stateAfter.generation};
+      }
       this.emitGatherFact(row,cmd,ctx,result,state,revBefore);
     }
     return result;
@@ -515,13 +931,28 @@ export class PlantWorld {
     for (const row of this.rows.values()) this.remember(row);
     if (!this.worldId) return null;
     const sites=[...this.changed.keys()].sort().map(id=>structuredClone(this.changed.get(id)));
-    return {version:plantVersion,seedKey:this.seedKey,worldId:this.worldId,sites};
+    return {
+      version:plantVersion,
+      seedKey:this.seedKey,
+      worldId:this.worldId,
+      sites,
+      ...(this.developmentPersisted?{development:{...this.developmentPersisted}}:{}),
+    };
   }
 
   publicScene() {
     if (!this.worldId || this.world.client) return null;
-    return {version:plantVersion,worldId:this.worldId,seedKey:this.seedKey,
+    const out={version:plantVersion,worldId:this.worldId,seedKey:this.seedKey,
       rows:[...this.rows.values()].map(row=>[row.plant.id,this.stage(row)])};
+    if (this.isDevelopmentActive() && !this.developmentMissingClock) {
+      const stages=[];
+      for (const row of this.rows.values()) {
+        if (Number.isSafeInteger(row.devStageIndex)) stages.push([row.plant.id,row.devStageIndex]);
+      }
+      stages.sort((a,b)=>compareCodePoint(a[0],b[0]));
+      out.development={version:this.devConfig.version,stages};
+    }
+    return out;
   }
 
   receiveScene(scene) {
@@ -536,10 +967,13 @@ export class PlantWorld {
             !['ready','spent','cut','wild'].includes(pair[1])) break;
         states.set(pair[0],pair[1]);
       }
-      if (states.size===scene.rows.length)
-        this.remote={worldId:scene.worldId,seedKey:scene.seedKey,states};
+      if (states.size===scene.rows.length) {
+        const development=parseRemoteDevelopment(scene.development,states);
+        this.remote={worldId:scene.worldId,seedKey:scene.seedKey,states,development};
+      }
     }
-    if (previous?.worldId!==this.remote?.worldId || previous?.seedKey!==this.remote?.seedKey) this.clear();
+    if (previous?.worldId!==this.remote?.worldId || previous?.seedKey!==this.remote?.seedKey ||
+        previous?.development?.version!==this.remote?.development?.version) this.clear();
   }
 
   nearest(hero) {
@@ -572,9 +1006,23 @@ export class PlantWorld {
     return scale;
   }
 
-  mount(plant,regionId=null,meta=null) {
+  mount(plant,regionId=null,meta=null,devMeta=null) {
     const {site,id}=plant;
-    const row={plant,colliders:[],regionId:site?.regionId??regionId,meta};
+    const row={
+      plant,
+      colliders:[],
+      regionId:site?.regionId??regionId,
+      meta,
+      ...(devMeta?{
+        devProfile:devMeta.profile,
+        placement:devMeta.placement,
+        devSiteKey:devMeta.siteKey,
+        devStageIndex:devMeta.stageIndex,
+        devEvaluatedAtSec:devMeta.evaluatedAtSec,
+        devBlocked:devMeta.blocked,
+        devTransitionCount:0,
+      }:{}),
+    };
     const sockets=this.world.controller.socketRegistry;
     try {
       const bound=site && this.world.bindings.itemsForCard(site.itemId).length===1 &&
@@ -582,7 +1030,9 @@ export class PlantWorld {
       if (bound) {
         if (!this.world.client) {
           const authorize=(cmd,ctx)=>!this.world.client && this.world.lease.current(cmd.actorId)===ctx.session &&
-            ctx.session?.phase==='Active' && outdoor(ctx.actor) && (cmd.verb==='gather' || cmd.amount===1);
+            ctx.session?.phase==='Active' && outdoor(ctx.actor) &&
+            (ctx.actor.domainId??0)===this.domainId && (ctx.actor.floorId??0)===this.floorId &&
+            (cmd.verb==='gather' || cmd.amount===1);
           row.source=loadSource(site,authorize,this.changed.get(id)?.source);
         }
         const host=harvestHost(plant);
@@ -610,13 +1060,355 @@ export class PlantWorld {
     this.dirty=true;
   }
 
-  project(row,pos) {
+  readGameSec() {
+    const sec=this.game.worldClock?.getTotalGameSeconds?.();
+    return typeof sec==='number' && Number.isFinite(sec) && sec>=0?cleanZero(sec):null;
+  }
+
+  isPaused() {
+    if (this.game.unifiedWorld?.mode==='ACTIVE_PAUSE') return true;
+    if (typeof this.game.unifiedWorld?.paused==='function') return this.game.unifiedWorld.paused()===true;
+    const reasons=this.game.worldClock?.getActivePauseReasons?.();
+    return Array.isArray(reasons) && reasons.some(k=>k!=='combat_freeze');
+  }
+
+  isRoomDevelopmentNegotiated(room) {
+    if (!this.devConfig || !room?.roomId) return false;
+    const neg=this.devConfig.negotiated;
+    if (neg===true) return true;
+    if (typeof neg==='function') {
+      try { if (neg(room)===true) return true; }
+      catch { return false; }
+    }
+    return room.plantDevelopmentVersion===this.devConfig.version ||
+      room.worldDescriptor?.plantDevelopmentVersion===this.devConfig.version;
+  }
+
+  isDevelopmentActive() {
+    if (!this.devConfig || this.disposed || this.developmentBlockedReason) return false;
+    if (this.world.client) return false;
+    const room=this.game.multiplayerRuntime?.session;
+    if (room?.roomId) return room.role==='host' && this.isRoomDevelopmentNegotiated(room);
+    return true;
+  }
+
+  isRemoteDevelopmentActive() {
+    return Boolean(this.world.client && !this.disposed && this.devConfig &&
+      this.remote?.development && this.remote.development.version===this.devConfig.version);
+  }
+
+  getDevelopmentStatus() {
+    if (!this.devConfig) return this.developmentStatus;
+    const base={
+      version:this.devConfig.version,
+      originSec:this.devConfig.originSec,
+      digest:this.devConfig.digest,
+    };
+    if (this.developmentBlockedReason) {
+      const ok=this.developmentBlockedReason==='legacy_save';
+      return Object.freeze({ok,enabled:true,active:false,reason:this.developmentBlockedReason,...base});
+    }
+    if (this.world.client) {
+      const mirrored=this.isRemoteDevelopmentActive();
+      return Object.freeze({ok:true,enabled:true,active:false,mirrored,
+        reason:mirrored?'remote_mirrored':'guest_read_only',...base});
+    }
+    const room=this.game.multiplayerRuntime?.session;
+    if (room?.roomId && (room.role!=='host' || !this.isRoomDevelopmentNegotiated(room))) {
+      return Object.freeze({ok:true,enabled:true,active:false,reason:'unnegotiated_room',...base});
+    }
+    if (this.developmentMissingClock) {
+      return Object.freeze({ok:false,enabled:true,active:false,reason:'missing_world_clock',...base});
+    }
+    return Object.freeze({ok:true,enabled:true,active:!this.disposed,reason:this.disposed?'disposed':'active',...base});
+  }
+
+  devWorldId(worldId) {
+    if (this.world.client) {
+      return this.game.multiplayerRuntime?.session?.worldDescriptor?.worldId??this.remote?.worldId??worldId;
+    }
+    return this.subjectWorldId()??worldId;
+  }
+
+  siteKeyForPlacement(p,id,worldId) {
+    if (isTrimmedString(p.siteSubjectKey,2048)) return p.siteSubjectKey;
+    const swId=this.devWorldId(worldId);
+    const genVer=p.generatorVersion??(this.siteGeneration?.enabled===true
+      ?(this.siteGeneration.generatorVersion??2):plantVersion);
+    const localId=siteSubjectId({
+      generatorVersion:genVer,
+      domainId:this.domainId,
+      floorId:this.floorId,
+      regionId:p.regionId,
+      siteId:id,
+    });
+    if (typeof localId!=='string') return id;
+    const full=subjectKey({worldId:swId,kind:'site',id:localId});
+    return typeof full==='string'?full:id;
+  }
+
+  siteRollFor(regionId,seed,worldId) {
+    const key=JSON.stringify([worldId,String(seed),this.devConfig.version,
+      this.domainId,this.floorId,regionId,this.devConfig.stream]);
+    const cached=this.siteRolls.get(key);
+    if (cached) return cached;
+    const created=createSiteRoll({
+      worldId,
+      worldSeed:String(seed),
+      generatorVersion:this.devConfig.version,
+      domainId:this.domainId,
+      floorId:this.floorId,
+      regionId,
+      stream:this.devConfig.stream,
+      scope:'plant.development',
+    });
+    if (created.ok===false) return created;
+    rememberBounded(this.siteRolls,key,created.roll,128);
+    return created.roll;
+  }
+
+  evaluateDevelopment(profile,siteKey,placement,gameSec,seed,worldId) {
+    const initialAge=typeof placement.age==='number' && Number.isFinite(placement.age) && placement.age>=0
+      ?placement.age:1;
+    let rollFn;
+    if (this.devConfig.roll) {
+      rollFn=(purpose,ordinal)=>this.devConfig.roll(siteKey,purpose,ordinal);
+    } else {
+      const sr=this.siteRollFor(placement.regionId,seed,this.devWorldId(worldId));
+      if (sr?.ok===false) return sr;
+      rollFn=(purpose,ordinal)=>sr(siteKey,purpose,ordinal);
+    }
+    return plantDevelopment(profile,{
+      siteKey,
+      initialAge,
+      originSec:this.devConfig.originSec,
+      gameSec,
+      ...(placement.habitat!==undefined?{habitat:placement.habitat}:{}),
+      roll:rollFn,
+    });
+  }
+
+  evaluateDevelopmentStage(profile,siteKey,placement,stageIndex,seed,worldId) {
+    if (!Number.isSafeInteger(stageIndex) || stageIndex<0 || stageIndex>=profile.stages.length) {
+      return fail('invalid_development_stage');
+    }
+    const initialAge=typeof placement.age==='number' && Number.isFinite(placement.age) && placement.age>=0
+      ?placement.age:1;
+    const targetAge=Math.max(initialAge,profile.stages[stageIndex].minAge);
+    let targetSec=this.devConfig.originSec+(targetAge-initialAge)*profile.secondsPerAge;
+    if (!Number.isFinite(targetSec)) return fail('time_overflow');
+    let dev=this.evaluateDevelopment(profile,siteKey,placement,targetSec,seed,worldId);
+    let guard=0;
+    while (dev.ok!==false && dev.stageIndex<stageIndex && guard<8) {
+      targetSec+=Math.max(Number.MIN_VALUE,Number.EPSILON*Math.max(1,targetSec));
+      dev=this.evaluateDevelopment(profile,siteKey,placement,targetSec,seed,worldId);
+      guard+=1;
+    }
+    if (dev.ok!==false && dev.stageIndex!==stageIndex) return fail('development_stage_mismatch');
+    return dev;
+  }
+
+  isCandidateBlocked(candidate,ownerId,row,context) {
+    if (this.devConfig?.checkBlocked) {
+      try { if (this.devConfig.checkBlocked(candidate,row,context)===true) return true; }
+      catch { return true; }
+    }
+    if (!this.spatial?.queryCollidersInAabb) return false;
+    for (const collider of candidate.shape.colliders) {
+      if (collider.isTrigger) continue;
+      const bounds=computeColliderWorldAabb(collider);
+      const hits=this.spatial.queryCollidersInAabb(bounds,{
+        domainId:this.domainId,
+        layerMask:collider.layerMask??1,
+        includeTriggers:false,
+        ignoreOwnerId:ownerId,
+      });
+      for (const hit of hits) if (collidersOverlap(collider,hit)) return true;
+    }
+    return false;
+  }
+
+  buildInitialPlant(seed,worldId,p,sample,ctx) {
+    const profile=(ctx.devActive || ctx.remoteDevActive)?this.devConfig?.profiles.get(p.species):null;
+    if (!profile) {
+      const plant=buildPlant(seed,worldId,p,sample);
+      return plant.ok?{ok:true,plant,devMeta:null}:plant;
+    }
+    const {id}=plantSite(worldId,p.regionId,p.placementId,p.species);
+    const placement=clonePlacement(p);
+    const siteKey=this.siteKeyForPlacement(p,id,worldId);
+    if (ctx.remoteDevActive) {
+      const remoteStage=this.remote?.development?.stages.get(id);
+      if (remoteStage===undefined) {
+        const plant=buildPlant(seed,worldId,p,sample);
+        return plant.ok?{ok:true,plant,devMeta:null}:plant;
+      }
+      const dev=this.evaluateDevelopmentStage(profile,siteKey,placement,remoteStage,seed,worldId);
+      if (dev.ok===false) return dev;
+      const plant=buildPlant(seed,worldId,{...placement,development:{...dev,profile}},sample);
+      if (!plant.ok) return plant;
+      return {ok:true,plant,devMeta:{profile,placement,siteKey,stageIndex:dev.stageIndex,
+        evaluatedAtSec:null,blocked:null}};
+    }
+    const target=this.evaluateDevelopment(profile,siteKey,placement,ctx.gameSec,seed,worldId);
+    if (target.ok===false) return target;
+    const initialAge=typeof placement.age==='number' && Number.isFinite(placement.age) && placement.age>=0
+      ?placement.age:1;
+    const minStage=stageIndexForAge(profile.stages,initialAge);
+    let lastFail=null;
+    for (let s=target.stageIndex;s>=minStage;s-=1) {
+      const dev=s===target.stageIndex?target
+        :this.evaluateDevelopmentStage(profile,siteKey,placement,s,seed,worldId);
+      if (dev.ok===false) { lastFail=dev; continue; }
+      let candidate;
+      try { candidate=buildPlant(seed,worldId,{...placement,development:{...dev,profile}},sample); }
+      catch (error) { lastFail=fail(error?.message??'stage_build_failed'); continue; }
+      if (!candidate.ok) { lastFail=candidate; continue; }
+      if (this.isCandidateBlocked(candidate,id,null,{gameSec:ctx.gameSec,stageIndex:s,initial:true})) {
+        candidate.wind.dispose();
+        lastFail=fail('stage_blocked');
+        continue;
+      }
+      const blocked=s<target.stageIndex?{
+        targetStageIndex:target.stageIndex,
+        spatialRevision:this.spatial?.revision??0,
+        gameSec:ctx.gameSec,
+        reason:lastFail?.reason??'stage_blocked',
+      }:null;
+      if (blocked) this.lastFinding=fail(blocked.reason);
+      return {ok:true,plant:candidate,devMeta:{profile,placement,siteKey,stageIndex:s,
+        evaluatedAtSec:ctx.gameSec,blocked}};
+    }
+    return lastFail??fail('stage_blocked');
+  }
+
+  swapRowPlant(row,candidate,nextStageIndex,gameSec) {
+    const prev=row.plant;
+    if (candidate.id!==prev.id ||
+        candidate.fit.at[0]!==prev.fit.at[0] ||
+        candidate.fit.at[2]!==prev.fit.at[2] ||
+        Math.abs(candidate.fit.at[1]-prev.fit.at[1])>1e-6) {
+      candidate.wind.dispose();
+      return fail('stage_anchor_mismatch');
+    }
+    candidate.site=prev.site;
+    if (sameRootOffsets(candidate.habit.rootOffsets,prev.habit.rootOffsets)) {
+      candidate.fit=prev.fit;
+    }
+    if (this.spatial && row.visible) {
+      const prevColliders=prev.shape.colliders;
+      const prevIds=[...row.colliders];
+      const registered=[];
+      for (const cid of prevIds) this.spatial.unregisterCollider(cid);
+      try {
+        for (const collider of candidate.shape.colliders) {
+          this.spatial.registerCollider(collider);
+          registered.push(collider.id);
+        }
+      } catch (error) {
+        for (const cid of registered) this.spatial.unregisterCollider(cid);
+        const restoredIds=[];
+        for (const collider of prevColliders) {
+          this.spatial.registerCollider(collider);
+          restoredIds.push(collider.id);
+        }
+        row.colliders=restoredIds;
+        candidate.wind.dispose();
+        return fail(error?.message??'stage_collider_failed');
+      }
+      row.colliders=registered;
+    }
+    prev.wind.dispose();
+    row.plant=candidate;
+    row.devStageIndex=nextStageIndex;
+    row.devBlocked=null;
+    row.devEvaluatedAtSec=gameSec;
+    row.devTransitionCount=(row.devTransitionCount??0)+1;
+    this.dirty=true;
+    return {ok:true};
+  }
+
+  updateRowDevelopment(row,ctx) {
+    const profile=row.devProfile;
+    if (!profile) return false;
+    if (ctx.remoteDevActive) {
+      const remoteStage=this.remote?.development?.stages.get(row.plant.id);
+      if (remoteStage===undefined || remoteStage===row.devStageIndex) return false;
+      const dev=this.evaluateDevelopmentStage(profile,row.devSiteKey,row.placement,remoteStage,ctx.seed,ctx.worldId);
+      if (dev.ok===false) { this.lastFinding=dev; return false; }
+      let candidate;
+      try { candidate=buildPlant(ctx.seed,ctx.worldId,{...row.placement,development:{...dev,profile}},ctx.sample); }
+      catch (error) { this.lastFinding=fail(error?.message??'stage_build_failed'); return false; }
+      if (!candidate.ok) { this.lastFinding=candidate; return false; }
+      const swapped=this.swapRowPlant(row,candidate,dev.stageIndex,null);
+      if (!swapped.ok) { this.lastFinding=swapped; return false; }
+      return true;
+    }
+    if (!ctx.devActive || this.world.client || this.isPaused()) return false;
+    const curDev=row.plant.development;
+    const gameSec=ctx.gameSec;
+    if (!curDev) return false;
+    const spatialRev=this.spatial?.revision??0;
+    if (curDev.nextGameSec===null) {
+      if (gameSec<row.devEvaluatedAtSec) this.lastFinding=fail('development_clock_rewind');
+      return false;
+    }
+    if (gameSec<curDev.nextGameSec) {
+      if (gameSec<row.devEvaluatedAtSec) this.lastFinding=fail('development_clock_rewind');
+      else row.devEvaluatedAtSec=gameSec;
+      return false;
+    }
+    const nextDev=this.evaluateDevelopment(profile,row.devSiteKey,row.placement,gameSec,ctx.seed,ctx.worldId);
+    if (nextDev.ok===false) { this.lastFinding=nextDev; return false; }
+    if (nextDev.stageIndex<=curDev.stageIndex) {
+      if (nextDev.stageIndex<curDev.stageIndex) this.lastFinding=fail('development_clock_rewind');
+      else row.devEvaluatedAtSec=gameSec;
+      return false;
+    }
+    if (row.devBlocked &&
+        row.devBlocked.targetStageIndex===nextDev.stageIndex &&
+        row.devBlocked.spatialRevision===spatialRev &&
+        row.devBlocked.gameSec===gameSec) {
+      return false;
+    }
+    let candidate;
+    try { candidate=buildPlant(ctx.seed,ctx.worldId,{...row.placement,development:{...nextDev,profile}},ctx.sample); }
+    catch (error) {
+      const reason=error?.message??'stage_build_failed';
+      this.lastFinding=fail(reason);
+      row.devBlocked={targetStageIndex:nextDev.stageIndex,spatialRevision:spatialRev,gameSec,reason};
+      return false;
+    }
+    if (!candidate.ok) {
+      this.lastFinding=candidate;
+      row.devBlocked={targetStageIndex:nextDev.stageIndex,spatialRevision:spatialRev,gameSec,
+        reason:candidate.reason??'stage_build_failed'};
+      return false;
+    }
+    if (this.isCandidateBlocked(candidate,row.plant.id,row,{gameSec,stageIndex:nextDev.stageIndex,initial:false})) {
+      candidate.wind.dispose();
+      this.lastFinding=fail('stage_blocked');
+      row.devBlocked={targetStageIndex:nextDev.stageIndex,spatialRevision:spatialRev,gameSec,reason:'stage_blocked'};
+      return false;
+    }
+    const swapped=this.swapRowPlant(row,candidate,nextDev.stageIndex,gameSec);
+    if (!swapped.ok) {
+      this.lastFinding=swapped;
+      row.devBlocked={targetStageIndex:nextDev.stageIndex,spatialRevision:spatialRev,gameSec,reason:swapped.reason};
+      return false;
+    }
+    return true;
+  }
+
+  project(row,pos,ctx=null) {
+    const devChanged=ctx?this.updateRowDevelopment(row,ctx):false;
     const {plant,source}=row;
     if (source) source.advance(clock(this.game));
     const stage=this.stage(row);
     const [x,,z]=plant.fit.at;
-    const lod=Math.hypot(pos.x-x,pos.z-z)<18?0:1;
-    if (row.stage===stage && row.lod===lod) return;
+    const dist=Math.hypot(pos.x-x,pos.z-z);
+    const lod=this.hybridOption?(dist<18?0:dist<34?1:dist<54?2:3):(dist<18?0:1);
+    if (!devChanged && row.stage===stage && row.lod===lod) return false;
     const visible=stage!=='hidden' && (stage!=='spent' || !!plant.kind.perennial);
     if (this.spatial && visible!==row.visible) {
       if (visible) for (const collider of plant.shape.colliders) {
@@ -627,6 +1419,498 @@ export class PlantWorld {
     }
     Object.assign(row,{stage,lod,visible});
     this.dirty=true;
+    return devChanged;
+  }
+
+  findRowBySiteKey(siteKey,parsedKey,worldId,simMs) {
+    if (parsedKey.siteId) {
+      const direct=this.rows.get(parsedKey.siteId);
+      if (direct) return direct;
+    }
+    for (const row of this.rows.values()) {
+      if (row.meta?.siteSubjectKey===siteKey) return row;
+      const subj=this.rowSubject(row,{worldId,simMs});
+      if (subj.ok!==false && subj.key===siteKey) return row;
+    }
+    return null;
+  }
+
+  resolveForageActor(actorId,wildStream) {
+    const normalize=(raw,extra={})=>{
+      if (!raw || typeof raw!=='object') return fail('invalid_actor');
+      const id=raw.actorId??raw.id;
+      if (id!==undefined && id!==actorId) return fail('invalid_actor');
+      if (raw.removed===true) return fail('invalid_actor');
+      const alive=raw.alive!==false && !(raw.hp<=0);
+      if (!alive) return fail('actor_dead');
+      const visible=extra.visible!==false && raw.visible!==false && raw.hidden!==true && raw.occluded!==true;
+      if (!visible) return fail('not_visible');
+      if (raw.inCombat===true) return fail('in_combat');
+      const position=plainPoint(raw.position??extra.position);
+      if (!position) return fail('invalid_actor');
+      const domainId=Number.isInteger(raw.domainId)?raw.domainId:(extra.domainId??0);
+      const floorId=Number.isInteger(raw.floorId)?raw.floorId:(extra.floorId??0);
+      const execActor={
+        id:actorId,
+        actorId,
+        position,
+        domainId,
+        floorId,
+        hp:Number.isFinite(raw.hp)?raw.hp:1,
+        alive:true,
+        inCombat:false,
+        ...(Number.isFinite(raw.heightScale)?{heightScale:raw.heightScale}:{}),
+      };
+      return {ok:true,actor:execActor,raw,position,domainId,floorId};
+    };
+    if (this.forageConfig.actorFor) {
+      let raw;
+      try { raw=this.forageConfig.actorFor(actorId); }
+      catch { return fail('invalid_actor'); }
+      return normalize(raw);
+    }
+    if (typeof this.world.options?.actorFor==='function') {
+      try {
+        const raw=this.world.options.actorFor(actorId);
+        if (raw) return normalize(raw);
+      } catch {
+        return fail('invalid_actor');
+      }
+    }
+    const campEnt=wildStream?.entities?.get?.(actorId);
+    if (campEnt) {
+      if (campEnt.removed===true || !campEnt.unit || wildStream.camps?.hasActor?.(actorId)===false) {
+        return fail('invalid_actor');
+      }
+      return normalize(campEnt.unit,{
+        position:campEnt.mesh?.position,
+        visible:campEnt.visible!==false && campEnt.mesh?.visible!==false,
+        domainId:Number.isInteger(campEnt.domainId)?campEnt.domainId:(wildStream.ports?.domainId??0),
+        floorId:Number.isInteger(campEnt.floorId)?campEnt.floorId:(wildStream.ports?.floorId??0),
+      });
+    }
+    if (wildStream?.population?.hasWildActor?.(actorId)===true) {
+      const pos=plainPoint(wildStream.population.actorPosition(actorId)??
+        this.game.worldPorts?.wildActorPos?.(actorId));
+      if (!pos) return fail('invalid_actor');
+      return normalize({
+        id:actorId,
+        position:pos,
+        domainId:Number.isInteger(wildStream.ports?.domainId)?wildStream.ports.domainId:0,
+        floorId:Number.isInteger(wildStream.ports?.floorId)?wildStream.ports.floorId:0,
+        hp:1,
+        alive:true,
+      });
+    }
+    const resident=this.game.unifiedWorld?.residents?.visible?.get?.(actorId);
+    if (resident && resident.removed!==true) {
+      return normalize(resident.unit??resident,{
+        position:resident.mesh?.position,
+        visible:resident.visible!==false && resident.mesh?.visible!==false,
+        domainId:Number.isInteger(resident.domainId)?resident.domainId:0,
+        floorId:Number.isInteger(resident.floorId)?resident.floorId:0,
+      });
+    }
+    return fail('invalid_actor');
+  }
+
+  processForageRequests(pos,projectCtx) {
+    if (!this.forageConfig?.enabled || this.forageBusy || this.disposed ||
+        this.world.client || this.world.disposed || this.world.busy ||
+        this.authority()==='guest' || this.isPaused() ||
+        this.game.combat?.inCombat || this.game.unifiedWorld?.room?.active) {
+      return;
+    }
+    const wildStream=this.forageConfig.stream??this.game.unifiedWorld?.wild??null;
+    const drain=this.forageConfig.drain??(wildStream?.drainForageRequests
+      ?()=>wildStream.drainForageRequests():null);
+    if (!drain) return;
+    const report=this.forageConfig.report??(wildStream?.reportForageResult
+      ?(commandId,result)=>wildStream.reportForageResult(commandId,result):null);
+    this.forageBusy=true;
+    let anyCommitted=false;
+    const summary=[];
+    try {
+      let drained;
+      try { drained=drain(); }
+      catch (error) { this.lastFinding=fail(error?.message??'forage_drain_failed'); return; }
+      if (!Array.isArray(drained) || !drained.length) return;
+      const worldId=this.subjectWorldId();
+      const simMs=clock(this.game);
+      const gameSec=this.readGameSec();
+      const reply=(commandId,payload,req=null,includeWorldId=false)=>{
+        if (req) summary.push(Object.freeze({
+          commandId,actorId:req.actorId,siteKey:req.siteKey,ok:payload.ok===true,
+          ...(payload.reason?{reason:payload.reason}:{}),
+        }));
+        if (!report || !commandId) return;
+        try {
+          report(commandId,{
+            ...payload,
+            ...(req?{actorId:req.actorId,siteKey:req.siteKey}:{}),
+            ...(includeWorldId && worldId?{worldId}:{}),
+            ...(gameSec!==null?{gameSec}:{}),
+          });
+        } catch (error) {
+          this.lastFinding=fail(error?.message??'forage_report_failed');
+        }
+      };
+      const seenBatch=new Map();
+      let processed=0;
+      for (const raw of drained) {
+        const parsedReq=parseForageRequest(raw);
+        if (!parsedReq.ok) {
+          if (parsedReq.commandId) reply(parsedReq.commandId,{ok:false,reason:parsedReq.reason});
+          continue;
+        }
+        const req=parsedReq.value;
+        if (wildStream?.population?.hasWildActor?.(req.actorId)===true) {
+          if (this.recentForageActorIds.size>=MAX_RECENT_FORAGE_ACTORS && !this.recentForageActorIds.has(req.actorId)) {
+            this.recentForageActorIds.delete(this.recentForageActorIds.values().next().value);
+          }
+          this.recentForageActorIds.add(req.actorId);
+        }
+        const batchPrior=seenBatch.get(req.commandId);
+        if (batchPrior) {
+          if (batchPrior.actorId!==req.actorId || batchPrior.siteKey!==req.siteKey) {
+            reply(req.commandId,{ok:false,reason:'command_conflict'},req);
+          }
+          continue;
+        }
+        seenBatch.set(req.commandId,req);
+        if (processed>=this.forageConfig.maxPerStep) {
+          reply(req.commandId,{ok:false,reason:'busy',retryable:true},req);
+          continue;
+        }
+        processed+=1;
+        const priorCommitted=this.forageCommitted.get(req.commandId);
+        if (priorCommitted) {
+          if (priorCommitted.actorId===req.actorId && priorCommitted.siteKey===req.siteKey) {
+            reply(req.commandId,{ok:true,replay:true,
+              ...(priorCommitted.eventId?{eventId:priorCommitted.eventId}:{})},req,true);
+          } else {
+            reply(req.commandId,{ok:false,reason:'command_conflict'},req);
+          }
+          continue;
+        }
+        const parsedKey=parseSiteSubjectKey(req.siteKey);
+        if (!parsedKey) { reply(req.commandId,{ok:false,reason:'invalid_site_key'},req); continue; }
+        if (!worldId || parsedKey.worldId!==worldId) {
+          reply(req.commandId,{ok:false,reason:'cross_world_identity'},req,false);
+          continue;
+        }
+        if (parsedKey.domainId!==undefined && parsedKey.domainId!==this.domainId) {
+          reply(req.commandId,{ok:false,reason:'domain_mismatch'},req,true);
+          continue;
+        }
+        if (parsedKey.floorId!==undefined && parsedKey.floorId!==this.floorId) {
+          reply(req.commandId,{ok:false,reason:'floor_mismatch'},req,true);
+          continue;
+        }
+        if (gameSec!==null && req.observedAt>gameSec) {
+          reply(req.commandId,{ok:false,reason:'stale_observation'},req,true);
+          continue;
+        }
+        const resolvedActor=this.resolveForageActor(req.actorId,wildStream);
+        if (!resolvedActor.ok) {
+          reply(req.commandId,{ok:false,reason:resolvedActor.reason,
+            ...(resolvedActor.reason==='in_combat'?{retryable:true}:{})},req,true);
+          continue;
+        }
+        const {actor:execActor,raw:rawActor,position,domainId,floorId}=resolvedActor;
+        if (domainId!==this.domainId) { reply(req.commandId,{ok:false,reason:'domain_mismatch'},req,true); continue; }
+        if (floorId!==this.floorId) { reply(req.commandId,{ok:false,reason:'floor_mismatch'},req,true); continue; }
+        if (!outdoor(execActor)) { reply(req.commandId,{ok:false,reason:'domain_mismatch'},req,true); continue; }
+        const row=this.findRowBySiteKey(req.siteKey,parsedKey,worldId,simMs);
+        if (!row?.host || !row.source || !row.plant.site || !this.world.hosts.has(row.host.id)) {
+          reply(req.commandId,{ok:false,reason:'unbound'},req,true);
+          continue;
+        }
+        const rowGenVer=row.meta?.generatorVersion??(this.siteGeneration?.enabled===true
+          ?(this.siteGeneration.generatorVersion??2):(row.plant.site.generatorVersion??plantVersion));
+        if (parsedKey.generatorVersion!==undefined && parsedKey.generatorVersion!==rowGenVer) {
+          reply(req.commandId,{ok:false,reason:'version_mismatch'},req,true);
+          continue;
+        }
+        if (parsedKey.regionId!==undefined && row.regionId!==parsedKey.regionId &&
+            row.meta?.siteSubjectKey!==req.siteKey) {
+          reply(req.commandId,{ok:false,reason:'region_mismatch'},req,true);
+          continue;
+        }
+        if (row.meta?.siteSubjectKey!==req.siteKey) {
+          const liveSubj=this.rowSubject(row,{worldId,simMs});
+          if (liveSubj.ok===false || liveSubj.key!==req.siteKey) {
+            reply(req.commandId,{ok:false,reason:'unbound'},req,true);
+            continue;
+          }
+        }
+        if (!row.source.advance(simMs).ok) {
+          reply(req.commandId,{ok:false,reason:'invalid_time'},req,true);
+          continue;
+        }
+        const state=row.source.inspect(row.host.id,row.plant.site.portId);
+        if (!state) { reply(req.commandId,{ok:false,reason:'missing_source'},req,true); continue; }
+        const winnerFor=st=>row.lastHarvester && row.lastHarvester.generation===st.generation &&
+          row.lastHarvester.actorId!==req.actorId?row.lastHarvester.actorId:undefined;
+        if (state.remaining<=0) {
+          const winnerId=winnerFor(state);
+          reply(req.commandId,{ok:false,reason:'depleted',remaining:0,readyAtMs:state.readyAtMs,
+            ...(winnerId?{winnerId}:{})},req,true);
+          continue;
+        }
+        if (simMs<state.readyAtMs) {
+          reply(req.commandId,{ok:false,reason:'not_ready',remaining:state.remaining,readyAtMs:state.readyAtMs},req,true);
+          continue;
+        }
+        if (!['ready','cut'].includes(this.stage(row))) {
+          reply(req.commandId,{ok:false,reason:'depleted',remaining:state.remaining,readyAtMs:state.readyAtMs},req,true);
+          continue;
+        }
+        if (this.world.inventory?.hasActor?.(req.actorId)!==true) {
+          reply(req.commandId,{ok:false,reason:'no_inventory'},req,true);
+          continue;
+        }
+        if (this.forageConfig.authorize) {
+          let approved=false;
+          try {
+            approved=this.forageConfig.authorize(req,{actor:rawActor,row,host:row.host,
+              site:row.plant.site,gameSec,simMs})===true;
+          } catch { approved=false; }
+          if (!approved) { reply(req.commandId,{ok:false,reason:'denied'},req,true); continue; }
+        }
+        const contact=row.host.contact;
+        const dist=Math.hypot(contact.x-position.x,contact.y-position.y,contact.z-position.z);
+        if (!(dist<=this.forageConfig.maxDistanceM)) {
+          reply(req.commandId,{ok:false,reason:'out_of_range'},req,true);
+          continue;
+        }
+        const targetPos={x:contact.x,y:contact.y,z:contact.z};
+        let visible=false;
+        try {
+          visible=this.forageConfig.canSee
+            ?this.forageConfig.canSee(rawActor,targetPos,row)===true
+            :worldSight(this.game,position,targetPos);
+        } catch { visible=false; }
+        if (!visible) { reply(req.commandId,{ok:false,reason:'occluded'},req,true); continue; }
+        const sockets=this.world.controller.socketRegistry;
+        const socket=sockets.getSocket(row.host.socket.id);
+        if (!socket || socket.disposed) {
+          reply(req.commandId,{ok:false,reason:'unbound'},req,true);
+          continue;
+        }
+        if (socket.occupancy!=='free' && socket.occupantId!==req.actorId) {
+          const holderId=isTrimmedString(socket.occupantId)?socket.occupantId:undefined;
+          reply(req.commandId,{ok:false,reason:'occupied',...(holderId?{holderId}:{})},req,true);
+          continue;
+        }
+        const currentLease=this.world.lease.current(req.actorId);
+        if (currentLease && (currentLease.hostId!==row.host.id || currentLease.portId!==row.plant.site.portId)) {
+          reply(req.commandId,{ok:false,reason:'occupied'},req,true);
+          continue;
+        }
+        const activeRes=sockets.getActiveReservationForActor?.(req.actorId);
+        if (activeRes && activeRes.socketId!==socket.id) {
+          reply(req.commandId,{ok:false,reason:'occupied'},req,true);
+          continue;
+        }
+        const cmd={
+          actorId:req.actorId,
+          hostId:row.host.id,
+          portId:row.plant.site.portId,
+          verb:'gather',
+          commandId:req.commandId,
+          sequence:this.world.authority.nextSequence(req.actorId),
+          expectedRevision:this.world.inventory.getRevision(),
+        };
+        const result=this.world.execute(cmd,execActor);
+        if (result?.ok===true) {
+          anyCommitted=true;
+          const stateAfter=row.source?.inspect?.(row.host.id,row.plant.site.portId);
+          this.project(row,pos,projectCtx);
+          const eventId=Array.isArray(result.events)
+            ?result.events.find(e=>e?.type==='world.yield_collected')?.eventId:undefined;
+          if (stateAfter && (stateAfter.remaining===0 || stateAfter.remaining<state.remaining)) {
+            row.lastHarvester={actorId:req.actorId,generation:stateAfter.generation};
+          }
+          rememberBounded(this.forageCommitted,req.commandId,{
+            actorId:req.actorId,siteKey:req.siteKey,eventId:isTrimmedString(eventId,512)?eventId:null,
+          },MAX_FORAGE_COMMITTED);
+          reply(req.commandId,{
+            ok:true,
+            replay:result.replay===true,
+            ...(stateAfter?{remaining:stateAfter.remaining,readyAtMs:stateAfter.readyAtMs}:{}),
+            ...(isTrimmedString(eventId,512)?{eventId}:{}),
+          },req,true);
+        } else {
+          let reason=isTrimmedString(result?.reason)?result.reason:'rejected';
+          if (reason==='unavailable') {
+            if (this.world.busy) reason='busy';
+            else if (socket.occupancy!=='free' && socket.occupantId!==req.actorId) reason='occupied';
+          }
+          const retryable=reason==='ACTOR_BUSY' || reason==='SOCKET_OCCUPIED';
+          const stateAfter=row.source?.inspect?.(row.host.id,row.plant.site.portId);
+          const winnerId=stateAfter && (reason==='depleted' || reason==='already_claimed' || reason==='not_ready')
+            ?winnerFor(stateAfter):undefined;
+          const holderId=reason==='occupied' && isTrimmedString(socket.occupantId)?socket.occupantId:undefined;
+          reply(req.commandId,{
+            ok:false,
+            reason,
+            ...(retryable?{retryable:true}:{}),
+            ...(stateAfter?{remaining:stateAfter.remaining,readyAtMs:stateAfter.readyAtMs}:{}),
+            ...(winnerId?{winnerId}:{}),
+            ...(holderId?{holderId}:{}),
+          },req,true);
+        }
+      }
+      if (summary.length) this.lastForageReport=Object.freeze(summary);
+      if (anyCommitted) {
+        const room=this.game.multiplayerRuntime?.session;
+        if (room?.role==='host') room.syncPortChanges?.();
+      }
+    } finally {
+      this.forageBusy=false;
+    }
+  }
+
+  ensureBatch(parent) {
+    if (this.batch) return;
+    if (this.hybridOption) {
+      try {
+        this.batch=bindPlantBatch(parent,{hybrid:this.hybridOption,domainId:this.domainId});
+        this.hybridActive=true;
+        return;
+      } catch (error) {
+        this.lastFinding=fail(error?.message??'invalid_hybrid_options');
+        this.hybridOption=false;
+        this.hybridActive=false;
+      }
+    }
+    this.hybridActive=false;
+    this.batch=bindPlantBatch(parent);
+  }
+
+  collectBrushes(hero,pos) {
+    if (!this.hybridActive && !this.brushesProvider) return undefined;
+    const out=[];
+    const seen=new Set();
+    const push=(key,rawPos,radiusM,strength01,domainId)=>{
+      if (out.length>=MAX_BRUSH_INPUTS || !isTrimmedString(key)) return;
+      const pt=plainPoint(rawPos);
+      if (!pt || Math.hypot(pt.x-pos.x,pt.z-pos.z)>MAX_BRUSH_RANGE_M) return;
+      if (typeof radiusM!=='number' || !Number.isFinite(radiusM) || radiusM<=0) return;
+      if (typeof strength01!=='number' || !Number.isFinite(strength01) || strength01<=0) return;
+      const dom=Number.isSafeInteger(domainId)?domainId:this.domainId;
+      const dedup=dom+'\0'+key;
+      if (seen.has(dedup)) return;
+      seen.add(dedup);
+      out.push({
+        key,
+        position:{x:cleanZero(pt.x),y:cleanZero(pt.y),z:cleanZero(pt.z)},
+        radiusM:Math.min(radiusM,1000),
+        strength01:Math.min(strength01,1),
+        domainId:dom,
+      });
+    };
+    if (this.brushesProvider) {
+      let rawList;
+      try {
+        rawList=this.brushesProvider({
+          hero,
+          position:{x:pos.x,y:pos.y,z:pos.z},
+          domainId:this.domainId,
+          floorId:this.floorId,
+        });
+      } catch (error) {
+        this.lastFinding=fail(error?.message??'invalid_brushes');
+        return EMPTY_ARRAY;
+      }
+      if (!Array.isArray(rawList)) {
+        if (rawList!=null) this.lastFinding=fail('invalid_brushes');
+        return EMPTY_ARRAY;
+      }
+      for (const item of rawList) {
+        const rec=readPlainRecord(item,null,'invalid_brush');
+        if (!rec.ok) { this.lastFinding=fail(rec.reason); continue; }
+        const v=rec.value;
+        push(v.key,v.position,v.radiusM,v.strength01,v.domainId);
+      }
+      return out;
+    }
+    const addActor=(raw,fallbackId,fallbackPos)=>{
+      if (!raw || typeof raw!=='object' || raw.removed===true || raw.alive===false || raw.hp<=0) return;
+      if ((raw.floorId??0)!==this.floorId) return;
+      const id=raw.actorId??raw.id??fallbackId;
+      if (!isTrimmedString(id)) return;
+      const radius=Number.isFinite(raw.brushRadiusM) && raw.brushRadiusM>0
+        ?raw.brushRadiusM:DEFAULT_BRUSH_RADIUS_M;
+      const strength=Number.isFinite(raw.brushStrength01)?raw.brushStrength01:1;
+      push(id,raw.position??fallbackPos,radius,strength,Number.isInteger(raw.domainId)?raw.domainId:this.domainId);
+    };
+    addActor(hero,'hero');
+    if (Array.isArray(this.game.party)) {
+      for (const member of this.game.party) addActor(member);
+    }
+    const wild=this.forageConfig?.stream??this.game.unifiedWorld?.wild;
+    if (wild?.entities instanceof Map) {
+      for (const ent of wild.entities.values()) {
+        if (ent && ent.removed!==true && ent.visible!==false && ent.mesh?.visible!==false) {
+          addActor(ent.unit??ent,ent.id,ent.mesh?.position);
+        }
+      }
+    }
+    if (wild?.population && this.recentForageActorIds.size) {
+      const wildDomain=Number.isInteger(wild.ports?.domainId)?wild.ports.domainId:this.domainId;
+      const wildFloor=Number.isInteger(wild.ports?.floorId)?wild.ports.floorId:this.floorId;
+      for (const actorId of [...this.recentForageActorIds]) {
+        if (wild.population.hasWildActor(actorId)!==true) {
+          this.recentForageActorIds.delete(actorId);
+          continue;
+        }
+        if (wildFloor!==this.floorId) continue;
+        const p=wild.population.actorPosition(actorId);
+        if (p) push(actorId,p,DEFAULT_BRUSH_RADIUS_M,1,wildDomain);
+      }
+    }
+    const residents=this.game.unifiedWorld?.residents?.visible;
+    if (residents instanceof Map) {
+      for (const res of residents.values()) {
+        if (res && res.removed!==true && res.visible!==false && res.mesh?.visible!==false) {
+          addActor(res.unit??res,res.id,res.mesh?.position);
+        }
+      }
+    }
+    if (Array.isArray(this.game.worldEntities)) {
+      for (const ent of this.game.worldEntities) {
+        if (ent && ent.removed!==true && ent.visible!==false && ent.mesh?.visible!==false) {
+          addActor(ent.unit??ent,ent.id,ent.mesh?.position);
+        }
+      }
+    }
+    return out;
+  }
+
+  buildBatchFrame(baseFrame,hero,pos) {
+    let parsedSf=null;
+    if (this.surfaceFrameAt) {
+      try {
+        const location={domainId:this.domainId,floorId:this.floorId,position:{x:pos.x,y:pos.y,z:pos.z}};
+        const rawSf=this.surfaceFrameAt({x:pos.x,y:pos.y,z:pos.z},location);
+        if (rawSf!=null) {
+          const checked=readSurfaceFrame(rawSf);
+          if (checked.ok===false) this.lastFinding=checked;
+          else parsedSf=checked;
+        }
+      } catch (error) {
+        this.lastFinding=fail(error?.message??'surface_frame_failed');
+      }
+    }
+    const brushList=this.collectBrushes(hero,pos);
+    if (parsedSf===null && brushList===undefined) return baseFrame;
+    const out={...(baseFrame && typeof baseFrame==='object'?baseFrame:{})};
+    out.focus={x:cleanZero(pos.x),y:cleanZero(pos.y),z:cleanZero(pos.z)};
+    if (parsedSf!==null) out.surfaceFrame=parsedSf;
+    if (brushList!==undefined) out.brushes=brushList;
+    return out;
   }
 
   update(hero,underground=false) {
@@ -660,18 +1944,33 @@ export class PlantWorld {
     this.zones=zones;
     this.zoneCount=zones?.length;
     const forbidden=p=>stream.microFoliage?.isInsideExclusionZone?.(p.at[0],p.at[2],.5);
+    const devWanted=this.isDevelopmentActive();
+    const gameSec=devWanted?this.readGameSec():null;
+    this.developmentMissingClock=devWanted && gameSec===null;
+    if (this.developmentMissingClock) this.lastFinding=fail('missing_world_clock');
+    const devActive=devWanted && !this.developmentMissingClock;
+    const remoteDevActive=this.isRemoteDevelopmentActive();
+    const devModeKey=devActive?'auth:'+this.devConfig.version
+      :(remoteDevActive?'remote:'+this.devConfig.version:'legacy');
+    if (this.devModeKey!==devModeKey) {
+      if (this.regions.size) this.clear();
+      this.devModeKey=devModeKey;
+    }
     const sample=(x,z)=>director.samplePlantTerrain(x,z);
+    const devCtx={devActive,remoteDevActive,gameSec,seed,worldId,sample};
     const pos=hero.position;
     const cx=Math.floor(pos.x/CHUNK_SIZE_M),cz=Math.floor(pos.z/CHUNK_SIZE_M);
     const nearby=new Map();
     for (const chunk of stream.loadedChunks.values()) {
       if (Math.abs(chunk.cx-cx)<=2 && Math.abs(chunk.cz-cz)<=2) nearby.set(chunk.cx+','+chunk.cz,chunk);
     }
+    let anySceneChanged=false;
     for (const [key,r] of this.regions) {
       if (nearby.get(key)===r.chunk && (!exclusionsChanged ||
           (r.rows.length && !r.rows.some(row=>forbidden(row.plant.fit)) && !r.excluded))) continue;
       for (const row of r.rows) this.unmount(row);
       this.regions.delete(key);
+      anySceneChanged=true;
     }
     for (const [regionId,chunk] of nearby) {
       if (this.regions.has(regionId)) continue;
@@ -684,22 +1983,33 @@ export class PlantWorld {
         let excluded=false;
         for (const p of placements) {
           if (!p || forbidden(p)) { excluded=true; continue; }
-          const plant=buildPlant(seed,worldId,p,sample);
-          if (plant.ok) rows.push(this.mount(plant,regionId,extractMeta(p)));
-          else this.lastFinding=plant;
+          const built=this.buildInitialPlant(seed,worldId,p,sample,devCtx);
+          if (built.ok) rows.push(this.mount(built.plant,regionId,extractMeta(p),built.devMeta));
+          else this.lastFinding=built;
         }
         this.regions.set(regionId,{chunk,rows,excluded});
+        if (rows.length) anySceneChanged=true;
       } catch (error) {
         for (const row of rows) this.unmount(row);
         this.lastFinding=fail(error.message);
       }
     }
     try {
-      for (const row of this.rows.values()) this.project(row,pos);
+      let anyDevChanged=false;
+      for (const row of this.rows.values()) {
+        if (this.project(row,pos,devCtx)) anyDevChanged=true;
+      }
+      this.processForageRequests(pos,devCtx);
+      if ((anyDevChanged || anySceneChanged) && !client) {
+        const room=this.game.multiplayerRuntime?.session;
+        if (room?.role==='host') room.syncPortChanges?.();
+      }
       if (parent) {
-        this.batch??=bindPlantBatch(parent);
+        this.ensureBatch(parent);
         if (this.dirty) this.batch.sync([...this.rows.values()]);
-        this.batch.update(stream.microFoliage?.plantFrame?.()??{seconds:clock(this.game)/1000,wind:[0,0,0]});
+        const baseFrame=stream.microFoliage?.plantFrame?.()??{seconds:clock(this.game)/1000,wind:[0,0,0]};
+        const batchRes=this.batch.update(this.buildBatchFrame(baseFrame,hero,pos));
+        if (batchRes?.ok===false) this.lastFinding=batchRes;
       }
       this.dirty=false;
     } catch (error) {
@@ -711,11 +2021,20 @@ export class PlantWorld {
   clear() {
     for (const row of this.rows.values()) this.unmount(row);
     this.regions.clear();
+    this.siteRolls.clear();
     this.batch?.dispose();
     this.batch=null;
+    this.hybridActive=false;
   }
 
-  resetRoom() { this.clear(); this.remote=null; }
+  resetRoom() {
+    this.clear();
+    this.remote=null;
+    this.forageCommitted.clear();
+    this.recentForageActorIds.clear();
+    this.lastForageReport=EMPTY_ARRAY;
+    this.devModeKey=null;
+  }
   dispose() {
     if (this.disposed) return;
     this.resetRoom();
@@ -724,6 +2043,11 @@ export class PlantWorld {
     this.factContext=null;
     this.siteGeneration=null;
     this.siteTopology=null;
+    this.devConfig=null;
+    this.forageConfig={enabled:false,error:null};
+    this.hybridOption=false;
+    this.surfaceFrameAt=null;
+    this.brushesProvider=null;
     this.disposed=true;
   }
 }

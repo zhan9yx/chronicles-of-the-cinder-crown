@@ -66,7 +66,9 @@ export class AtomicWorld {
     this.lease=new PortLease({sockets,reachable:(actor,host,port)=>{
       const socket=sockets.getSocket(host.id+'::'+port.socket);
       if (!actor.position || !socket || !host.root?.isObject3D ||
-          (actor.floorId??0)!==(socket.floorId??0)) return false;
+          (actor.floorId??0)!==(socket.floorId??0) ||
+          (this.plants.owns(host.id) &&
+            ((actor.domainId??0)!==this.plants.domainId || (actor.floorId??0)!==this.plants.floorId))) return false;
       const p=new Vector3().fromArray(socket.contactLocal,12);
       host.root.updateWorldMatrix(true,false);
       p.applyQuaternion(host.root.getWorldQuaternion(host.root.quaternion.clone()))
@@ -103,7 +105,7 @@ export class AtomicWorld {
     this.authority=new InteractionAuthority({inventory:this.inventory,lookupItem,lease:this.lease,handlers,
       authorize:(cmd,ctx)=>{
         const actor=this.networkActor??options.actorFor?.(cmd.actorId)??game.party?.find(u=>u.id===cmd.actorId);
-        if (!actor || actor.hp<=0 || actor.alive===false || actor.inCombat || game.combat?.inCombat ||
+        if (!actor || actor.hp<=0 || actor.alive===false || actor.removed===true || actor.inCombat || game.combat?.inCombat ||
             game.unifiedWorld?.room?.active || !this.inventory.hasActor(cmd.actorId)) return false;
         const contact=(ctx.host.exterior || this.plants.owns(cmd.hostId)) && actor.position ? {...actor,position:{...actor.position}} : actor;
         Object.assign(ctx,{actor:contact,simMs:game.unifiedWorld?.simMs??game.pendingUnifiedWorld?.simMs??0,tick:game.unifiedWorld?.tickId??0});
