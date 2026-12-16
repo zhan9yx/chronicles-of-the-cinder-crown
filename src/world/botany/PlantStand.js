@@ -2,7 +2,8 @@ import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
 import { createRegionRngStreams } from '../generation/WorldRngStreams.js';
 import { BOTANICAL_TREE_SPECIES_IDS, sampleBotanicalTreeGenome } from '../ProceduralBotanicalTrees3D.js';
 import { BIOMES, CHUNK_SIZE_M } from '../MacroWorldGraph.js';
-import { samplePlantHabit } from './PlantHabit.js';
+import { samplePlantHabit, validatePlantHabitat } from './PlantHabit.js';
+import { compilePlantProfile } from './PlantDevelopment.js';
 import { buildBranchSkeleton } from './BranchSkeleton.js';
 import { fitPlantRoots } from './RootContact.js';
 import { plantWindBinding } from './PlantWind.js';
@@ -101,11 +102,144 @@ export function planPlant(seed,chunk,sample) {
     habitat:{competition:rng.nextFloat(),exposure:1-surface.normal[1],moisture:depth>=-.105?1:.5}};
 }
 
+const DEV_KEYS=new Set(['age','stageIndex','nextGameSec','shapeSeed','profile']);
+const DANGEROUS_KEYS=new Set(['__proto__','constructor','prototype']);
+const MAX_STAGES=64;
+const MAX_SHAPE_SEED_LENGTH=256;
+const cleanZero=n=>n===0?0:n;
+const fail=reason=>Object.freeze({ok:false,reason});
+const isNonNegativeFinite=n=>typeof n==='number' && Number.isFinite(n) && n>=0;
+
+function stageIndexForAge(stages,age) {
+  let lo=0,hi=stages.length-1;
+  while (lo<hi) {
+    const mid=(lo+hi+1)>>1;
+    if (age>=stages[mid].minAge) lo=mid;
+    else hi=mid-1;
+  }
+  return lo;
+}
+
+function parseDevelopment(raw,expectedForm) {
+  if (!raw || typeof raw!=='object' || Array.isArray(raw)) return fail('invalid_development');
+  const proto=Object.getPrototypeOf(raw);
+  if (proto!==Object.prototype && proto!==null) return fail('invalid_development');
+  const own=Object.create(null);
+  for (const key of Reflect.ownKeys(raw)) {
+    if (typeof key!=='string') return fail('invalid_field_key');
+    if (DANGEROUS_KEYS.has(key)) return fail('dangerous_property');
+    const desc=Object.getOwnPropertyDescriptor(raw,key);
+    if (!desc) return fail('invalid_development');
+    if (!Object.hasOwn(desc,'value')) return fail('accessor_property');
+    if (!desc.enumerable) return fail('non_enumerable_property');
+    own[key]=desc.value;
+  }
+  if (own.ok===false) {
+    const reason=typeof own.reason==='string' && own.reason.trim().length>0 ? own.reason : 'invalid_development';
+    return fail(reason);
+  }
+  for (const key of Object.keys(own)) {
+    if (!DEV_KEYS.has(key)) return fail('unknown_field');
+  }
+  if (!isNonNegativeFinite(own.age)) return fail('invalid_development_age');
+  if (typeof own.stageIndex!=='number' || !Number.isSafeInteger(own.stageIndex) ||
+      own.stageIndex<0 || own.stageIndex>=MAX_STAGES) return fail('invalid_development_stage');
+  if (own.nextGameSec!==null && !isNonNegativeFinite(own.nextGameSec)) {
+    return fail('invalid_development_next_game_sec');
+  }
+  if (typeof own.shapeSeed!=='string' || !own.shapeSeed.length ||
+      own.shapeSeed.trim()!==own.shapeSeed || own.shapeSeed.length>MAX_SHAPE_SEED_LENGTH) {
+    return fail('invalid_shape_seed');
+  }
+  const age=cleanZero(own.age);
+  const stageIndex=cleanZero(own.stageIndex);
+  const nextGameSec=own.nextGameSec===null?null:cleanZero(own.nextGameSec);
+  const shapeSeed=own.shapeSeed;
+  let compiled=null;
+  if (own.profile!==undefined) {
+    const checked=compilePlantProfile(own.profile);
+    if (checked.ok===false) return checked;
+    if (checked.form!==expectedForm) return fail('profile_form_mismatch');
+    if (stageIndexForAge(checked.stages,age)!==stageIndex) return fail('development_stage_mismatch');
+    const isLast=stageIndex===checked.stages.length-1;
+    if (isLast ? nextGameSec!==null : nextGameSec===null) return fail('development_next_game_sec_mismatch');
+    compiled=checked;
+  }
+  const value={age,stageIndex,nextGameSec,shapeSeed};
+  if (compiled) value.profile=compiled;
+  return {ok:true,value:Object.freeze(value)};
+}
+
+function treeColors(kind,rng) {
+  const g=sampleBotanicalTreeGenome(kind.tree,rng.nextUint32(),{successionRole:'mature'});
+  return [g.barkHex,g.midCrownHex,g.sunlitCrownHex];
+}
+
+function buildDevelopedPlant(info,baseRng,at,yaw,habitat,rawDevelopment,sample) {
+  const {kind,id}=info;
+  const expectedForm=kind.tree?'tree':kind.profile.form;
+  const parsed=parseDevelopment(rawDevelopment,expectedForm);
+  if (!parsed.ok) return parsed;
+  const env=validatePlantHabitat(habitat,true);
+  if (!env.ok) return fail(env.reason);
+  const development=parsed.value;
+  const devRng=baseRng.fork('development/'+development.shapeSeed);
+  const {profile,colors}=development.profile
+    ? {profile:{form:development.profile.form,stages:development.profile.stages},
+      colors:kind.tree?treeColors(kind,devRng.fork('palette')):[...kind.colors]}
+    : kind.tree?treeProfile(kind,development.age,devRng.fork('genome')):kind;
+  let habit;
+  try {
+    habit=samplePlantHabit(profile,{id,age:development.age,habitat:env.value,rng:devRng.fork('habit')});
+  } catch {
+    return fail('invalid_habit');
+  }
+  if (habit.ok===false) return fail(habit.reason);
+  let fit;
+  try {
+    fit=fitPlantRoots(habit,{at,yaw,sample});
+  } catch {
+    return fail('invalid_root_fit');
+  }
+  if (!fit.ok) return fit;
+  const skeletonRng=devRng.fork('skeleton');
+  const skeleton=lod=>buildBranchSkeleton(habit,{rng:skeletonRng,lod,contacts:fit.contacts});
+  let permanent;
+  try {
+    permanent=skeleton(1);
+  } catch {
+    return fail('invalid_skeleton');
+  }
+  if (permanent.ok===false) return fail(permanent.reason);
+  let shape;
+  try {
+    shape=plantColliders(habit,permanent,{at:fit.at,yaw,policy:kind.policy});
+  } catch {
+    return fail('invalid_collider');
+  }
+  let wind;
+  try {
+    wind=plantWindBinding(habit,fit);
+  } catch {
+    return fail('invalid_wind');
+  }
+  return {ok:true,...info,fit,habit,yaw,colors,shape,wind,permanent,development,
+    skeleton:lod=>lod===0 || lod==='near'?skeleton(0):permanent};
+}
+
 export function buildPlant(seed,worldId,placement,sample) {
   const {regionId,placementId,species,at,yaw=0,age=1,habitat={}}=placement;
   const info=plantSite(worldId,regionId,placementId,species);
   const {kind,id}=info;
   const rng=rngFor(seed,regionId).fork('plants/'+placementId);
+  if (Object.hasOwn(placement,'development')) {
+    const devDesc=Object.getOwnPropertyDescriptor(placement,'development');
+    if (!devDesc || !Object.hasOwn(devDesc,'value')) return fail('accessor_property');
+    if (!devDesc.enumerable) return fail('non_enumerable_property');
+    if (devDesc.value!==undefined) {
+      return buildDevelopedPlant(info,rng,at,yaw,habitat,devDesc.value,sample);
+    }
+  }
   const {profile,colors}=kind.tree?treeProfile(kind,age,rng.fork('genome')):kind;
   const habit=samplePlantHabit(profile,{id,age,habitat,rng});
   if (habit.ok===false) return habit;
