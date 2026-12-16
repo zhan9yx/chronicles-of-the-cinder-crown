@@ -1,9 +1,31 @@
 import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
+import { sortBodyGaps } from '../../core/creature_motion/BodyBindings.js';
 import { compileFixtureBindings } from './FixtureBindings.js';
 
 const reject = reason => ({ok:false,reason});
 const key = value => typeof value === 'string' && value.trim() === value && value.length > 0;
 const ACCESSOR = Symbol('layout_accessor');
+const BUILT_CONTEXT_FIELDS = new Set(['root','handle','grid','blocked']);
+const UNVERIFIED_SWEEP_REASONS = new Set([
+  'missing_probe',
+  'sweep_missing_probe',
+  'sweep_missing_motion',
+  'sweep_missing_bounds',
+  'sweep_probe_budget',
+  'sweep_numeric_range',
+  'sweep_unknown_occupancy',
+  'sweep_probe_error',
+]);
+const SOFT_GAP_REASONS = new Set([
+  'missing_root',
+  'missing_grid',
+  'contact_unverified',
+  'unsplit_articulation_metadata',
+  'unsplit_port_node',
+  'deferred_atomic_metadata',
+  'deferred_kinetic_metadata',
+  ...UNVERIFIED_SWEEP_REASONS,
+]);
 
 function readOwnData(obj, name) {
   if (!obj || typeof obj !== 'object') return undefined;
@@ -105,6 +127,134 @@ function verifyBuild(verify, candidate) {
   }
 }
 
+function isMissingRootLayoutGap(gap) {
+  return gap.scope === 'layout' && gap.reason === 'missing_slot_binding' && gap.detail.endsWith('(missing_root)');
+}
+
+function isUnverifiedLayoutGap(gap) {
+  if (gap.scope !== 'layout' || gap.reason !== 'missing_slot_binding') return false;
+  if (gap.detail.endsWith('(missing_root)')) return true;
+  for (const reason of UNVERIFIED_SWEEP_REASONS) {
+    if (gap.detail.endsWith(`(${reason})`)) return true;
+  }
+  return false;
+}
+
+/**
+ * Shared fixture binding evaluation used by both `resolveLayout` and `buildBuildingVisual`.
+ * Turns missing sweep probes on active movable parts into explicit `missing_probe` gaps so
+ * callers never sign `passed` without sweep evidence, while keeping non-layout monolith
+ * gaps non-blocking unless `strict` is enabled.
+ */
+export function evaluateFixtureBindings(input, options = {}) {
+  const strict = options?.strict === true;
+  const hasLayout = options?.hasLayout === true;
+  const hasBuiltHandle = options?.hasBuiltHandle === true;
+  const compiled = compileFixtureBindings(input);
+  if (compiled.ok === false) return compiled;
+
+  const extraGaps = [];
+  for (const list of [compiled.bindings.articulations, compiled.bindings.actuators]) {
+    for (let i = 0; i < list.length; i += 1) {
+      const part = list[i];
+      if (part?.sweep?.status === 'unverified') {
+        const reason = part.sweep.reason ?? 'missing_probe';
+        extraGaps.push({
+          scope: 'sweep',
+          target: part.node,
+          reason,
+          detail: `sweep unverified: ${reason}`,
+        });
+      }
+    }
+  }
+  const gaps = extraGaps.length ? sortBodyGaps([...compiled.gaps, ...extraGaps]) : compiled.gaps;
+  const hasRoot = input.root !== undefined && input.root !== null;
+
+  let failedLayout = false;
+  let unverifiedLayout = false;
+  let failedSweep = false;
+  let unverifiedSweep = extraGaps.length > 0;
+  let failedContact = false;
+  let unverifiedContact = false;
+  let hasHardGap = false;
+  let hasSoftGap = extraGaps.length > 0;
+
+  for (let i = 0; i < gaps.length; i += 1) {
+    const g = gaps[i];
+    if (g.scope === 'layout') {
+      if (isUnverifiedLayoutGap(g)) {
+        hasSoftGap = true;
+        if (hasRoot || hasBuiltHandle || !isMissingRootLayoutGap(g)) unverifiedLayout = true;
+      } else {
+        hasHardGap = true;
+        failedLayout = true;
+      }
+    } else if (g.scope === 'sweep') {
+      if (UNVERIFIED_SWEEP_REASONS.has(g.reason)) {
+        hasSoftGap = true;
+        unverifiedSweep = true;
+      } else {
+        hasHardGap = true;
+        failedSweep = true;
+      }
+    } else if (g.scope === 'contact') {
+      if (g.reason === 'missing_grid' || g.reason === 'contact_unverified') {
+        hasSoftGap = true;
+        unverifiedContact = true;
+      } else {
+        hasHardGap = true;
+        failedContact = true;
+      }
+    } else if (g.scope === 'aperture') {
+      hasHardGap = true;
+      failedContact = true;
+    } else if (
+      SOFT_GAP_REASONS.has(g.reason) ||
+      g.detail.endsWith('(missing_root)') ||
+      (!hasRoot && g.scope === 'socket' && g.reason === 'missing_socket_part')
+    ) {
+      hasSoftGap = true;
+    } else {
+      hasHardGap = true;
+    }
+  }
+
+  let status = 'passed';
+  if (hasHardGap) status = 'failed';
+  else if (hasSoftGap) status = 'unverified';
+
+  let blocking = false;
+  let blockStatus = 'passed';
+  if (strict && gaps.length > 0) {
+    blocking = true;
+    blockStatus = hasHardGap ? 'failed' : 'unverified';
+  } else if (hasLayout) {
+    if (failedLayout || failedSweep || failedContact) {
+      blocking = true;
+      blockStatus = 'failed';
+    } else if (unverifiedLayout || unverifiedSweep || unverifiedContact) {
+      blocking = true;
+      blockStatus = 'unverified';
+    }
+  } else if (failedSweep) {
+    blocking = true;
+    blockStatus = 'failed';
+  } else if (unverifiedSweep) {
+    blocking = true;
+    blockStatus = 'unverified';
+  }
+
+  return Object.freeze({
+    ok: true,
+    status,
+    blocking,
+    blockStatus,
+    bindings: compiled.bindings,
+    gaps,
+  });
+}
+
 function resolveFixtureContext(request, report) {
   const names = ['entry','root','handle','grid','blocked','boundsFor','worldId','hostId','strictFixtures'];
   const out = {};
@@ -113,15 +263,20 @@ function resolveFixtureContext(request, report) {
     if (reqVal === ACCESSOR) return reject('invalid-layout');
     const repVal = name === 'strictFixtures' ? undefined : readOwnData(report, name);
     if (repVal === ACCESSOR) return reject('invalid-layout');
-    out[name] = reqVal !== undefined ? reqVal : repVal;
+    out[name] = BUILT_CONTEXT_FIELDS.has(name)
+      ? (repVal !== undefined ? repVal : reqVal)
+      : (reqVal !== undefined ? reqVal : repVal);
   }
   if (out.strictFixtures !== undefined && typeof out.strictFixtures !== 'boolean') {
     return reject('invalid-layout');
   }
-  if (out.root === undefined && out.handle && typeof out.handle === 'object') {
+  if (out.root === undefined && out.handle && typeof out.handle === 'object' && !Array.isArray(out.handle)) {
     const obj = readOwnData(out.handle, 'object3D');
-    if (obj && obj !== ACCESSOR && typeof obj === 'object' && (obj.isObject3D || Array.isArray(obj.children))) {
+    if (obj === ACCESSOR) return reject('invalid-layout');
+    if (obj && typeof obj === 'object' && !Array.isArray(obj) && (obj.isObject3D || Array.isArray(obj.children))) {
       out.root = obj;
+    } else if (out.handle.isObject3D || Array.isArray(out.handle.children)) {
+      out.root = out.handle;
     }
   }
   return out;
@@ -172,26 +327,38 @@ export function resolveLayout(kit, request) {
     const candidate = freeze({variantKey:'room_' + digest,...layout});
     const {failure,report} = verifyBuild(verify,candidate);
     if (failure) return reject(failure);
+    const cachedFlag = readOwnData(report, 'cached');
+    if (cachedFlag === ACCESSOR) return reject('invalid-layout');
     const ctx = resolveFixtureContext(request,report);
     if (ctx.ok === false) return ctx;
     if (ctx.entry === undefined || ctx.entry === null) {
       return Object.freeze({ok:true,...candidate});
     }
+    if (cachedFlag === true) {
+      const cachedFixtures = readOwnData(report, 'fixtures');
+      const cachedGaps = readOwnData(report, 'fixtureGaps');
+      if (cachedFixtures === ACCESSOR || cachedGaps === ACCESSOR) return reject('invalid-layout');
+      if (cachedFixtures === undefined) {
+        return ctx.strictFixtures === true ? reject('unverified') : Object.freeze({ok:true,...candidate});
+      }
+      const gaps = Array.isArray(cachedGaps) ? cachedGaps : Object.freeze([]);
+      return Object.freeze({ok:true,...candidate,fixtures:cachedFixtures,fixtureGaps:gaps});
+    }
     const input = {entry:ctx.entry,layout:candidate};
     for (const name of ['root','handle','grid','blocked','boundsFor','worldId','hostId']) {
       if (ctx[name] !== undefined) input[name] = ctx[name];
     }
-    const compiled = compileFixtureBindings(input);
-    if (compiled.ok === false) return compiled;
-    const hasRoot = ctx.root !== undefined && ctx.root !== null;
-    const blockedByGap = compiled.gaps.some(g =>
-      ctx.strictFixtures === true ||
-      (g.scope === 'layout' && (hasRoot || !(g.reason === 'missing_slot_binding' && g.detail.endsWith('(missing_root)'))))
-    );
-    if (blockedByGap) {
-      return Object.freeze({ok:false,reason:'fixture-binding-failed',gaps:compiled.gaps});
+    const evaluated = evaluateFixtureBindings(input, {
+      strict: ctx.strictFixtures === true,
+      hasLayout: true,
+      hasBuiltHandle: ctx.handle !== undefined && ctx.handle !== null,
+    });
+    if (evaluated.ok === false) return evaluated;
+    if (evaluated.blocking) {
+      const reason = evaluated.blockStatus === 'failed' ? 'fixture-binding-failed' : 'unverified';
+      return Object.freeze({ok:false,reason,gaps:evaluated.gaps,fixtures:evaluated.bindings});
     }
-    return Object.freeze({ok:true,...candidate,fixtures:compiled.bindings,fixtureGaps:compiled.gaps});
+    return Object.freeze({ok:true,...candidate,fixtures:evaluated.bindings,fixtureGaps:evaluated.gaps});
   } catch {
     return reject('invalid-layout');
   }

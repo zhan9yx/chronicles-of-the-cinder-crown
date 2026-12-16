@@ -7,7 +7,7 @@ import { loadQuestCatalog } from './lib/quest-catalog.mjs';
 import { registerQuestPacks } from '../../src/content/quest_packs/index.js';
 import { worldRegistry } from '../../src/content/world_registry/index.js';
 import { listFixedHubSitePlans } from '../../src/world/FixedHubSitePlans.js';
-import { indexInteriorAssets, interiorPacks } from '../../src/world/interior/InteriorAssetCatalogIndex.js';
+import { indexInteriorAssets } from '../../src/world/interior/InteriorAssetCatalogIndex.js';
 
 export function traceRoutes({routes,descriptors},cards,quests,hubs) {
   const errors=[], links=new Map(), counts={},channels={},systems={};
@@ -36,12 +36,12 @@ export function traceRoutes({routes,descriptors},cards,quests,hubs) {
     for (const p of [h.centerpiece,...h.buildings,...h.streetFurniture,...h.streetTrees,...h.npcs])
       if (p?.assetId) link('hub',h.hubId+'/'+p.placementId,p.packId,p.assetId);
   }
-  // The legacy role classifier suggests candidates. Only the current shortlist feeds interiors.
+  // Reuse the interior catalog index directly for pool eligibility and role provenance.
   const roles=new Map();
   for (const d of descriptors) {
     const entries=d.entries.filter(e=>routes.exact(d.packId,e.assetId??e.id));
-    for (const [role,items] of indexInteriorAssets(entries)) for (const item of items)
-      roles.set(item.assetId,{role,inPool:interiorPacks.includes(d.packId)});
+    for (const [role,items] of indexInteriorAssets(entries,{packId:d.packId,filterByPack:true})) for (const item of items)
+      roles.set(item.assetId,{role,inPool:item.inPool===true,roleSource:item.roleSource??null});
   }
   const rows=routes.all.map(row=>{
     if (row.system) systems[row.system]=(systems[row.system]??0)+1;
