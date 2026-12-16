@@ -1,0 +1,139 @@
+import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
+
+const reject = reason => ({ok:false,reason});
+const key = value => typeof value === 'string' && value.trim() === value && value.length > 0;
+
+function pins(overrides) {
+  if (!overrides || ![Object.prototype,null].includes(Object.getPrototypeOf(overrides))) return null;
+  const result = new Map();
+  for (const id of Reflect.ownKeys(overrides)) {
+    const d = Object.getOwnPropertyDescriptor(overrides,id);
+    if (!key(id) || !d.enumerable || !key(d.value)) return null;
+    result.set(id,d.value);
+  }
+  return result;
+}
+
+// WorldRngStreams.settlement is already scoped by world, generator and region.
+// Address each draw independently. Pinning a finish cannot shift another draw.
+function choose(rng, placementId, slot, options) {
+  if (options.length === 1) return options[0];
+  const u = rng.fork(JSON.stringify(['room-kit',placementId,slot.kind,slot.id])).nextFloat();
+  if (!Number.isFinite(u) || u < 0 || u >= 1) throw RangeError('Invalid layout draw');
+  return options[Math.floor(u*options.length)];
+}
+
+function landingAt([x,,z], [u,,v]) {
+  const landing = Math.abs(x-u) > Math.abs(z-v)
+    ? (x < u ? 'west' : 'east') : (z < v ? 'north' : 'south');
+  return {landing, approach:{x,z}};
+}
+
+// InteriorCirculation blocks axis-aligned rectangles. At a diagonal the
+// enclosing box of a whole run can cover both approach centres. Bound its
+// four quadrants separately, keeping the exact polygon for the slab cutter.
+function stairZones({x,z,hx,hz,polygon}) {
+  if (!polygon) return [{x,z,hx,hz}];
+  return polygon.map(([u,v]) => ({x:x/2+u/2,z:z/2+v/2,hx:hx/2,hz:hz/2}));
+}
+
+function assemble(root, plan, slots) {
+  const rooms = plan.rooms.map(r => ({...r,stairs:[],windows:[...r.windows]}));
+  const byRoom = new Map(rooms.map(r => [r.roomId,r]));
+  const bySlot = new Map(slots.map(s => [s.id,s]));
+  const connectors = plan.connectors.map(edge => {
+    if (edge.kind !== 'stair') return edge;
+    const {landings:points,opening} = bySlot.get(edge.id);
+    const lower = landingAt(points[0],points[1]);
+    const upper = landingAt(points.at(-1),points.at(-2));
+    for (const rect of opening.flatMap(stairZones)) {
+      byRoom.get(edge.from).stairs.push({...rect,...lower});
+      byRoom.get(edge.to).stairs.push({...rect,...upper});
+    }
+    return {...edge,points};
+  });
+  for (const slot of slots) {
+    if (slot.kind === 'window') byRoom.get(slot.roomId).windows.push(slot.zone);
+  }
+  const obstacles = rooms.flatMap(({roomId,floorId,floorY,fixed,obstacles}) =>
+    [...fixed,...obstacles].map(rect => ({roomId,floorId,floorY,...rect})));
+  return {slots:[{...root,variantId:plan.id},...slots], rooms,connectors,targets:plan.targets,obstacles};
+}
+
+function freeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.values(value).forEach(freeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+// Verification is synchronous and fail-closed. The host owns any temporary
+// grid/mesh and its release. No candidate enters a cache or save on this path.
+function verifyBuild(verify, candidate) {
+  try {
+    const report = verify(candidate);
+    if (report === true) return null;
+    if (report === false) return 'failed';
+    if (report instanceof Promise) {
+      report.catch(() => {});
+      return 'unverified';
+    }
+    if (!report || typeof report !== 'object' || typeof report.then === 'function') return 'unverified';
+    if (report.status === 'failed' || report.ok === false) return 'failed';
+    if (Object.hasOwn(report,'status')) return report.status === 'passed' ? null : 'unverified';
+    return report.ok === true ? null : 'unverified';
+  } catch {
+    return 'verification-error';
+  }
+}
+
+/**
+ * overrides maps slot ids to saved or explicitly requested variant ids.
+ * Restore a complete selection with Object.fromEntries(slots.map(s => [s.id,s.variantId])).
+ * verify receives the read-only local-metre layout and variantKey for this build.
+ * A rejected placement never retries with a different floor plan behind the caller's back.
+ */
+export function resolveLayout(kit, request) {
+  try {
+    const {placementId,rng,overrides = {},verify} = request ?? {};
+    if (!key(placementId)) return reject('placement');
+    if (!kit?.root || !Array.isArray(kit.plans)) return reject('kit');
+    if (typeof rng?.fork !== 'function') return reject('rng');
+    const selected = pins(overrides);
+    if (!selected) return reject('overrides');
+    const {root,plans} = kit;
+    // Child overrides constrain only the chosen plan. A different wallpaper
+    // must never switch the resident into a different house.
+    const eligible = plans.filter(plan => selected.has(root.id)
+      ? plan.id === selected.get(root.id) : plan.use !== 'legacy');
+    if (!eligible.length) return reject('incompatible-layout');
+    if (typeof verify !== 'function' || verify.constructor !== Function) return reject('unverified');
+
+    const slots = [];
+    let plan;
+    try {
+      plan = choose(rng,placementId,root,eligible);
+      selected.delete(root.id);
+      for (const part of plan.parts) {
+        const choice = selected.has(part.id)
+          ? part.options.find(o => o.variantId === selected.get(part.id))
+          : choose(rng,placementId,part,part.options);
+        if (!choice) return reject('incompatible-layout');
+        selected.delete(part.id);
+        slots.push(choice);
+      }
+      if (selected.size) return reject('incompatible-layout');
+    } catch {
+      return reject('rng');
+    }
+    const layout = assemble(root,plan,slots);
+    const scope = key(rng.seedString) ? rng.seedString : '';
+    const digest = computeDeterministicHash128(JSON.stringify(['room-layout/v1',scope,placementId,layout]));
+    const candidate = freeze({variantKey:'room_' + digest,...layout});
+    const failure = verifyBuild(verify,candidate);
+    return failure ? reject(failure) : Object.freeze({ok:true,...candidate});
+  } catch {
+    return reject('invalid-layout');
+  }
+}
