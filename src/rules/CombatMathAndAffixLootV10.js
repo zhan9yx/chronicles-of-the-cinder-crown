@@ -95,6 +95,7 @@ import {
 import {
   WANTED_OUTLAW_WARRANTS_CATALOG
 } from '../factions/FactionTerritoriesAndDiplomacy.js';
+import { combatEffects } from '../combat/effects/EncounterConditions.js';
 import {
   computeDeterministicHash128,
   computeShortDigest
@@ -4257,11 +4258,59 @@ function extractFlexibleStatBlock(raw) {
   };
 }
 
+const PROJECTED_GUILD_EFFECT_IDS = new Set(
+  combatEffects.filter((d) => d.id.startsWith('combat.guild.')).map((d) => d.id)
+);
+const PROJECTED_ELIXIR_EFFECT_IDS = new Set(
+  combatEffects.filter((d) => d.id.startsWith('combat.elixir.')).map((d) => d.id)
+);
+
+// Non-migrated V10 fields that stay owned by evaluateUnitV10CombatModifiers:
+// meal, affixGear, setBonus, weaponOil, bardicWarSong, guild.activePctBonus (+0.05),
+// guild.resistances, elixir.setMinSTR, elixir.actionOnKill, elixir.tempHp, elixir.grantResistances.
+function resolveExcludedV10Sources(unit, options) {
+  const excluded = new Set();
+  if (!options || typeof options !== 'object') return excluded;
+  if (options.excludeSources && typeof options.excludeSources[Symbol.iterator] === 'function') {
+    for (const src of options.excludeSources) {
+      if (src === 'guild' || src === 'elixir') excluded.add(src);
+    }
+  }
+  const rows = Array.isArray(options.statusRows) ? options.statusRows : null;
+  if (rows && rows.length > 0) {
+    const targetKey = typeof options.targetKey === 'string' && options.targetKey.trim() ? options.targetKey : null;
+    const rankId =
+      typeof unit.guildRankBonus === 'string'
+        ? unit.guildRankBonus.trim()
+        : typeof unit.guildRankBonus?.id === 'string'
+          ? unit.guildRankBonus.id.trim()
+          : '';
+    const expectedGuildId = rankId ? `combat.guild.${rankId}` : '';
+    const elixirId =
+      typeof unit.activeElixirBuff?.id === 'string' ? unit.activeElixirBuff.id.trim() : '';
+    const expectedElixirId = elixirId ? `combat.elixir.${elixirId}` : '';
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      if (!row || typeof row !== 'object') continue;
+      if (targetKey && row.targetKey !== targetKey) continue;
+      if (expectedGuildId && row.effectId === expectedGuildId && PROJECTED_GUILD_EFFECT_IDS.has(row.effectId)) {
+        excluded.add('guild');
+      }
+      if (expectedElixirId && row.effectId === expectedElixirId && PROJECTED_ELIXIR_EFFECT_IDS.has(row.effectId)) {
+        excluded.add('elixir');
+      }
+    }
+  }
+  return excluded;
+}
+
 /**
  * Unified Combat Modifier Evaluator for BG3CombatEngine:
  * Reads activeMealBuff, guildRankBonus, equippedAffixItems, socketed Runestones, 3-Piece Set Bonuses & Active Elixirs/Oils!
+ * Pass optional `{ excludeSources, statusRows, targetKey }` when guild/elixir bonuses
+ * are already projected via StatusEffects so they are never double-added.
  */
-export function evaluateUnitV10CombatModifiers(unit) {
+export function evaluateUnitV10CombatModifiers(unit, options = null) {
   const result = {
     meal: { active: false, name: null, attackBonus: 0, damageBonus: 0, spellAttackBonus: 0, spellDcBonus: 0, saveBonus: 0, acBonus: 0, moveSpeedBonus: 0, poiseDamageBonus: 0 },
     guild: { active: false, name: null, attackBonus: 0, damageBonus: 0, spellAttackBonus: 0, spellDcBonus: 0, saveBonus: 0, acBonus: 0, moveSpeedBonus: 0, poiseDamageBonus: 0 },
@@ -4298,9 +4347,12 @@ export function evaluateUnitV10CombatModifiers(unit) {
     result.meal = { active: true, ...mealBlock };
   }
 
+  const excludedSources = resolveExcludedV10Sources(unit, options);
+
   // 2. Guild Rank Bonus (guildRankBonus)
-  const rawGuild =
-    typeof unit.guildRankBonus === 'string'
+  const rawGuild = excludedSources.has('guild')
+    ? null
+    : typeof unit.guildRankBonus === 'string'
       ? GUILD_RANK_BONUSES_V10[unit.guildRankBonus]
       : unit.guildRankBonus;
   const guildBlock = extractFlexibleStatBlock(rawGuild);
@@ -4402,7 +4454,7 @@ export function evaluateUnitV10CombatModifiers(unit) {
   }
 
   // 5. Active Alchemy Elixir, Alchemical Silver-Dust/Toad-Venom Weapon Oil & Bardic Hunting-Horn War Song
-  const elixir = unit.activeElixirBuff || null;
+  const elixir = excludedSources.has('elixir') ? null : (unit.activeElixirBuff || null);
   const oil = unit.activeWeaponOil || null;
   const warSong = unit.activeBardicWarSong || null;
   result.elixir = elixir;
@@ -4709,6 +4761,10 @@ export function evaluateUnitV10CombatModifiers(unit) {
     ...setBonus.resistances
   ]);
   t.resistances = Array.from(resSet);
+
+  if (excludedSources.size > 0) {
+    result.excludedSources = Array.from(excludedSources).sort();
+  }
 
   return result;
 }

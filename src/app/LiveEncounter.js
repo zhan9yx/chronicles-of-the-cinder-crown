@@ -1,5 +1,4 @@
-import { compileEffectPlan } from '../combat/effects/EffectPlan.js';
-import { advanceEffects } from '../combat/effects/EffectTiming.js';
+import { createConditionProjection, selectCombatTarget } from '../combat/effects/EncounterConditions.js';
 import { worldSight } from './WorldSight.js';
 import { HybridEncounter } from '../combat/hybrid/HybridEncounter.js';
 import { createEncounterCatalog } from '../combat/hybrid/EncounterSkills.js';
@@ -35,13 +34,58 @@ export class LiveEncounter extends HybridEncounter {
       },
     });
     this.effects=effects;
-    this.effectPlan=compileEffectPlan(g.worldPorts?.conditionRules??[],id=>catalog.get(id));
+    this.projection=createConditionProjection({
+      catalog,
+      conditionRules:g.worldPorts?.conditionRules,
+      getCombatant:id=>g.combatService.getCombatant(id),
+      onConditions:changes=>g.worldPorts?.onConditions?.(changes),
+      onFact:typeof g.worldPorts?.onFact==='function' ? fact=>g.worldPorts.onFact(fact) : null,
+      resolveContactTarget:g.worldPorts?.resolveContactTarget,
+      worldId:()=>g.activeWorldId ?? g.worldId ?? 'local',
+      authority:()=>world.online ? (g.multiplayerRuntime?.session?.role==='host' ? 'host' : 'guest') : 'solo',
+      clock:g.worldClock,
+    });
+    this.effectPlan=this.projection.effectPlan;
     this.presentations=new Map();
     this.world=world;
     this.nextDecision=0;
     this.turnWait=0;
     this.timelines=[];
     raid.begin(g.combat.combatants.values());
+  }
+
+  get conditionState() { return this.projection.state; }
+  get lastConditionError() { return this.projection.lastConditionError; }
+  get lastFactError() { return this.projection.lastFactError; }
+
+  _policyFrame(simMs=this.clock.simMs) {
+    const g=this.world.game;
+    const rawSec=typeof g.worldClock?.getTotalGameSeconds==='function'
+      ? g.worldClock.getTotalGameSeconds() : Math.floor(simMs/1000);
+    return {
+      worldId:g.activeWorldId ?? g.worldId ?? 'local',
+      gameSec:Number.isFinite(rawSec) && rawSec>=0 ? rawSec : 0,
+      simMs,
+      round:this.combat.engine.round,
+      tick:Number.isSafeInteger(this.world.tickId) && this.world.tickId>=0 ? this.world.tickId : 0,
+    };
+  }
+
+  _pickTarget(actorUnit,candidateUnits,preferredTargetId,frame) {
+    if (!actorUnit || !candidateUnits.length) return null;
+    const ports=this.world.game.worldPorts;
+    const picked=selectCombatTarget({
+      actor:actorUnit,
+      targets:candidateUnits,
+      conditionState:this.conditionState,
+      frame,
+      known:ports?.getKnown?.(actorUnit.id) ?? [],
+      preferredTargetId,
+      smartCasterFocus:Boolean(this.combat.engine.difficultyConfig?.aiFocusSquishyCasters),
+      roll:ports?.decisionRoll,
+    });
+    if (!picked || picked.ok===false || !picked.targetId) return null;
+    return this.actor(picked.targetId);
   }
 
   play(actor,def,target,point,resolveImpact,present) {
@@ -104,10 +148,10 @@ export class LiveEncounter extends HybridEncounter {
       if (this.turnWait<350) return;
       this.turnWait=0;
       const actor=this.actor(id);
-      const allies=[...raid.slots.keys()].map(key=>this.actor(key)).filter(a=>a?.alive);
-      const targetId=raid.threat.get(id)?.choose({simMs:this.clock.simMs,dtMs:0},allies);
-      const target=allies.find(u=>u.actorId===targetId) ??
-        allies.sort((a,b)=>distance(a.pos,actor.pos)-distance(b.pos,actor.pos))[0];
+      const allyUnits=[...raid.slots.keys()].map(key=>this.combat.getCombatant(key)).filter(u=>u && u.hp>0);
+      const allies=allyUnits.map(u=>this.actor(u.id)).filter(a=>a?.alive);
+      const preferred=raid.threat.get(id)?.choose({simMs:this.clock.simMs,dtMs:0},allies);
+      const target=this._pickTarget(active,allyUnits,preferred,this._policyFrame());
       if (this.advanceNpc(actor,target)?.ok) return;
     }
     const round=engine.round;
@@ -160,42 +204,40 @@ export class LiveEncounter extends HybridEncounter {
       g.hud?.showRegionBanner('团队提示',g.worldPorts?.callout?.(c.calloutKey) ??
         warnings[area?.shape] ?? '避开首领攻击范围。');
     }
-    const party=[...raid.slots.keys()].map(id=>this.actor(id)).filter(a=>a?.alive);
+    const partyUnits=[...raid.slots.keys()].map(id=>this.combat.getCombatant(id)).filter(u=>u && u.hp>0);
     const enemies=tactics.enemies.filter(e=>e.alive);
+    const enemyUnits=enemies.map(e=>this.combat.getCombatant(e.actorId)).filter(u=>u && u.hp>0);
+    const policyFrame=this._policyFrame(output.simMs);
     for (const e of enemies) {
-      const target=party.find(a=>a.actorId===e.targetActorId) ??
-        [...party].sort((a,b)=>distance(e.pos,a.pos)-distance(e.pos,b.pos))[0];
+      const unit=this.combat.getCombatant(e.actorId);
+      const target=this._pickTarget(unit,partyUnits,e.targetActorId,policyFrame);
       this.advanceNpc(e,target);
     }
     for (const d of tactics.proposals) {
-      if (d.actorId!==g.selectedPartyId) this.advanceNpc(this.actor(d.actorId),enemies[0],d);
+      if (d.actorId!==g.selectedPartyId) {
+        const unit=this.combat.getCombatant(d.actorId);
+        const fallback=this._pickTarget(unit,enemyUnits,enemies[0]?.actorId ?? null,policyFrame);
+        this.advanceNpc(this.actor(d.actorId),fallback,d);
+      }
     }
   }
 
   projectEffects(output) {
     if (!this.conditionState && !output.receipts.length) return;
-    const proposals=[];
+    const entries=[];
     for (const receipt of output.receipts) {
-      if (!receipt.ok) continue;
+      if (!receipt?.ok) continue;
       const command=receipt.events?.find(e=>e.type==='combat/action_resolved')?.causedByCommandId;
       const timeline=output.timelines.find(t=>t.commandId===command);
-      if (!timeline) continue;
-      const targets=receipt.targetIds.map(targetId=>({targetId,
-        immunities:this.combat.getCombatant(targetId)?.immunities??[]}));
-      const rows=this.effectPlan.resolve({ok:true,receipt,timeline},targets);
-      if (Array.isArray(rows)) proposals.push(...rows);
+      if (timeline) entries.push({receipt,timeline});
     }
-    if (!this.conditionState && !proposals.length) return;
-    const result=advanceEffects(this.conditionState,{mode:this.mode,simMs:this.clock.simMs,
-      round:this.combat.engine.round,paused:this.mode==='ACTIVE_PAUSE',
-      convertDuration:({value,to})=>to==='round'?Math.ceil(value/6000):value*6000},proposals);
-    if (!result.state) throw Error('Invalid condition projection '+result.reason);
-    this.conditionState=result.state;
-    if (result.changes.length) {
-      // A failed presentation cannot roll back a hit or interrupt the pipeline clock.
-      try { this.world.game.worldPorts?.onConditions?.(result.changes); }
-      catch (error) { this.lastConditionError=error.message; }
-    }
+    this.projection.project({
+      entries,
+      mode:this.mode,
+      simMs:this.clock.simMs,
+      round:this.combat.engine.round,
+      paused:output.paused===true || this.mode==='ACTIVE_PAUSE',
+    });
   }
 
   serialize() {
@@ -205,11 +247,8 @@ export class LiveEncounter extends HybridEncounter {
 
   restore(save) {
     super.restore(save);
-    if (save.conditions) {
-      const state=advanceEffects(save.conditions,{...save.conditions,paused:true},[]).state;
-      if (!state) throw Error('Invalid saved conditions');
-      this.conditionState=state;
-    }
+    if (save.conditions) this.projection.restore(save.conditions);
+    else if (save.conditions===null) this.projection.restore(null);
     this.nextDecision=save.nextDecision ?? this.clock.simMs;
     this.turnWait=save.turnWait ?? 0;
     const g=this.world.game;
@@ -227,6 +266,7 @@ export class LiveEncounter extends HybridEncounter {
   dispose() {
     this.effects.clear();
     this.presentations.clear();
+    this.projection.dispose();
     super.dispose();
   }
 }

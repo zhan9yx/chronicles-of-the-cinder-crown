@@ -62,6 +62,8 @@ import {
   TURN_ADVANCE_CODES,
   formatCanonicalTurnId
 } from '../combat/TurnProgressionCoordinator.js';
+import { lookupSurface } from './expansions/SurfaceRules.js';
+import { selectCombatTarget } from '../combat/effects/EncounterConditions.js';
 
 export {
   MAX_LEVEL_V10,
@@ -4712,14 +4714,31 @@ export function resolveElementalSurfaceComboReaction(
   }
 
   const triggered = [];
-  for (const surf of engine.surfaces) {
+  const existingSurfaces = engine.surfaces.slice();
+  const removedSurfaces = new Set();
+  for (const surf of existingSurfaces) {
+    if (!surf) continue;
     if (engine.distance2D(impactPoint, surf) > (Number(surf.radius) || 3.0) + blastRadius) continue;
 
-    const combo = resolveAdvancedSurfaceCombo(surf.type, incomingDamageType);
+    const reaction = lookupSurface({ surface: surf.type, trigger: incomingDamageType, context: 'combat' });
+    if (!reaction) continue;
+    if (reaction.remove) {
+      removedSurfaces.add(surf);
+      triggered.push({
+        comboId: null,
+        previousSurface: surf.type,
+        resultSurface: null,
+        removed: true,
+        affectedFoes: [],
+        healedAllies: []
+      });
+      continue;
+    }
+    const combo = reaction.combo;
     if (!combo) continue;
 
     const prevType = surf.type;
-    surf.type = combo.resultSurface;
+    surf.type = reaction.next || combo.resultSurface;
     surf.turnsRemaining = combo.durationTurns || 3;
     surf.colorHex = combo.colorHex;
     if (sourceId) surf.ownerId = sourceId;
@@ -4840,6 +4859,10 @@ export function resolveElementalSurfaceComboReaction(
       affectedFoes,
       healedAllies
     });
+  }
+
+  if (removedSurfaces.size > 0) {
+    engine.surfaces = engine.surfaces.filter((s) => !removedSurfaces.has(s));
   }
 
   return triggered;
@@ -8838,7 +8861,7 @@ export class BG3CombatEngine {
     };
   }
 
-  _computeHostileTurnPlan(actorId) {
+  _computeHostileTurnPlan(actorId, options = null) {
     const actor = this.combatants.get(actorId);
     if (!actor || actor.hp <= 0 || actor.faction === 'party') {
       return {
@@ -8850,7 +8873,13 @@ export class BG3CombatEngine {
     }
 
     const targets = Array.from(this.combatants.values()).filter(
-      (u) => u.hp > 0 && u.faction === 'party' && !shouldProtectFriendlyEntityFromHarm(u, actor)
+      (u) =>
+        u &&
+        u.hp > 0 &&
+        u.faction === 'party' &&
+        u.hidden !== true &&
+        u.visible !== false &&
+        !shouldProtectFriendlyEntityFromHarm(u, actor)
     );
     if (targets.length === 0) {
       return {
@@ -8861,40 +8890,57 @@ export class BG3CombatEngine {
       };
     }
 
-    const squishyClasses = new Set(['wizard', 'sorcerer', 'warlock', 'bard']);
     const smartCasterFocus = Boolean(this.difficultyConfig.aiFocusSquishyCasters);
-
-    const scoreTarget = (u) => {
-      let score = 0;
-      if (u.concentratingOn) score += 15;
-      if (smartCasterFocus && squishyClasses.has(u.classId)) score += 30;
-      if (smartCasterFocus) score += Math.max(0, 20 - getEffectiveAC(u)) * 2;
-      if (this.difficultyConfig.aiSeekLedgeShove) {
-        const dx = u.position.x - actor.position.x;
-        const dz = u.position.z - actor.position.z;
-        const len = Math.max(0.01, Math.hypot(dx, dz));
-        const landY = this.getElevationAt(
-          u.position.x + (dx / len) * 3.5,
-          u.position.z + (dz / len) * 3.5,
-          u.position.y
-        );
-        if (u.position.y - landY >= 2.0) score += 25;
-      }
-      score += Math.max(0, 50 - u.hp) * 0.5;
-      return score;
+    const hasLedgeShove = (u) => {
+      if (!this.difficultyConfig.aiSeekLedgeShove || !u?.position || !actor?.position) return false;
+      const dx = u.position.x - actor.position.x;
+      const dz = u.position.z - actor.position.z;
+      const len = Math.max(0.01, Math.hypot(dx, dz));
+      const landY = this.getElevationAt(
+        u.position.x + (dx / len) * 3.5,
+        u.position.z + (dz / len) * 3.5,
+        u.position.y
+      );
+      return u.position.y - landY >= 2.0;
     };
 
-    targets.sort((a, b) => scoreTarget(b) - scoreTarget(a) || String(a.id).localeCompare(String(b.id)));
-    const primary = targets[0];
+    const opts = options && typeof options === 'object' ? options : null;
+    const defaultFrame = {
+      worldId: typeof opts?.worldId === 'string' && opts.worldId.trim() ? opts.worldId : 'local',
+      gameSec: Math.max(0, (Number(this.round) || 0) * 6),
+      tick: Number.isSafeInteger(this.turnIndex) && this.turnIndex >= 0 ? this.turnIndex : 0
+    };
+    const selection = selectCombatTarget({
+      actor,
+      targets,
+      conditionState: opts?.conditionState ?? null,
+      frame: opts?.frame ?? defaultFrame,
+      known: opts?.known,
+      smartCasterFocus,
+      roll: opts?.roll,
+      getEffectiveAC,
+      hasLedgeShove
+    });
+    if (!selection || selection.ok === false || !selection.target) {
+      return {
+        noop: true,
+        reason: selection?.ok === false ? selection.reason : 'NO_VALID_TARGETS',
+        primaryTargetId: null,
+        candidateCount: 0
+      };
+    }
+
+    const primary = selection.target;
     const prefersRanged =
       actor.classId === 'wizard' || actor.classId === 'warlock' || actor.classId === 'ranger';
 
     return {
       noop: false,
       primaryTargetId: primary.id,
-      candidateCount: targets.length,
+      candidateCount: selection.candidateCount,
       prefersRanged,
-      smartCasterFocus
+      smartCasterFocus,
+      reasons: selection.reasons
     };
   }
 
@@ -9032,8 +9078,8 @@ export class BG3CombatEngine {
   /**
    * Phase 1 of Hostile AI Turn: Compute tactical plan without mutating initiative order.
    */
-  planHostileTurn(actorId) {
-    return this.turnCoordinator.planHostileTurn(actorId, (id) => this._computeHostileTurnPlan(id));
+  planHostileTurn(actorId, options = null) {
+    return this.turnCoordinator.planHostileTurn(actorId, (id) => this._computeHostileTurnPlan(id, options));
   }
 
   /**
