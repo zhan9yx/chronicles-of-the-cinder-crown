@@ -1,4 +1,5 @@
 import { socketTransformToMat4 } from '../../physics/InteractionSocket.js';
+import { compileFixtureBindings, resolveFixtureRole } from '../architecture/FixtureBindings.js';
 
 /** Selection uses real pack entries. Never use a decorative high point as a table surface. */
 export const interiorPacks = [
@@ -7,6 +8,7 @@ export const interiorPacks = [
   'pack_c10_urban_streets_lanterns_and_clutter','pack_c2_culinary_tableware_feasts',
   'pack_c2_relics_artifacts_curios','pack_c8_artisan_crafts_music_and_alchemy',
 ];
+const INTERIOR_PACK_SET = new Set(interiorPacks);
 const roles = [
   [/sconce|hanging_tapestry/,'wall'],[/chair|stool/,'chair'],[/bar_counter/,'bar'],
   [/tailor|cutting_table|loom/,'tailor'],[/forge_anvil/,'anvil'],[/forge/,'forge'],
@@ -26,12 +28,43 @@ function clearApproach(p,hx,hz) {
   return {...p,z:(p.z<0?-1:1)*(hz+pad)};
 }
 
-export function indexInteriorAssets(entries) {
+function staticCatalogGaps(compiled, entryId) {
+  if (compiled.ok === false) {
+    return Object.freeze([Object.freeze({ scope: 'entry', target: entryId ?? null, reason: compiled.reason, detail: '' })]);
+  }
+  const missingRootNodes = new Set();
+  for (const g of compiled.gaps) {
+    if (g.reason === 'missing_root' && g.target) missingRootNodes.add(g.target);
+  }
+  if (missingRootNodes.size === 0) return compiled.gaps;
+  return Object.freeze(compiled.gaps.filter(g => {
+    if (g.reason === 'missing_root') return false;
+    if (g.reason === 'unbound_node' && g.detail.endsWith('(missing_root)')) return false;
+    if (g.scope === 'socket' && g.reason === 'missing_socket_part') {
+      const part = g.detail.slice('socket references unavailable part '.length);
+      if (missingRootNodes.has(part)) return false;
+    }
+    return true;
+  }));
+}
+
+export function indexInteriorAssets(entries, options = {}) {
   const index = new Map();
+  const allowedPacks = options?.packs ? new Set(options.packs) : INTERIOR_PACK_SET;
+  const filterByPack = options?.packs !== undefined || options?.filterByPack === true;
+  const defaultPackId = typeof options?.packId === 'string' && options.packId.trim() ? options.packId.trim() : null;
   for (const e of entries) {
     const meta = e.furnishingMeta || {};
     if (/dock|outdoor|_swing|_alley_|lamppost|awning|_row$|_canopy$/.test(e.id)) continue;
-    const role = meta.role || (meta.storageProfile && 'storage') || roles.find(([re]) => re.test(e.id+' '+(meta.functionalSlotType==='dining_table'?'':meta.functionalSlotType)))?.[1];
+    const packId = typeof e.packId === 'string' && e.packId.trim() ? e.packId.trim() : defaultPackId;
+    const declared = resolveFixtureRole(e);
+    const inLegacyWhitelist = packId ? allowedPacks.has(packId) : !filterByPack;
+    let role = declared ? declared.role : null;
+    let roleSource = declared ? 'declared' : null;
+    if (!role && inLegacyWhitelist) {
+      role = roles.find(([re]) => re.test(e.id+' '+(meta.functionalSlotType==='dining_table'?'':meta.functionalSlotType)))?.[1] ?? null;
+      if (role) roleSource = 'legacy';
+    }
     if (!role || !e.bounds || (!e.furnishingMeta && !['rug','clutter'].includes(role))) continue;
     const { min,max } = e.bounds;
     const hx = Math.max(Math.abs(min.x),Math.abs(max.x)), hz = Math.max(Math.abs(min.z),Math.abs(max.z)) + (meta.motionClearanceM??0);
@@ -52,7 +85,11 @@ export function indexInteriorAssets(entries) {
       const m=socketTransformToMat4(s.approachLocal ?? {z:halfZ+.55});
       return {x:m[12],z:m[14]};
     });
-    const item = {liveApproaches,liveApproach:liveApproaches[0] ?? {x:0,z:halfZ+.58}, assetId:e.id,role,hx,hz,height:max.y-min.y,base:min.y,
+    const compiled = compileFixtureBindings({ entry: e });
+    const fixtureGaps = staticCatalogGaps(compiled, e.id);
+    const item = {liveApproaches,liveApproach:liveApproaches[0] ?? {x:0,z:halfZ+.58}, assetId:e.id,role,roleSource,
+      declaredRole:roleSource==='declared',inPool:roleSource==='declared' || inLegacyWhitelist,fixtureGaps,
+      hx,hz,height:max.y-min.y,base:min.y,
       articulations:meta.articulations, storageProfile:meta.storageProfile, interactionSockets:meta.interactionSockets,
       footprint:[hx*2,hz*2],wallAffinity:meta.wallAffinity ?? !['chair','table','clutter','rug'].includes(role),
       surfaceTopY, supports, supportsClutter:Number.isFinite(surfaceTopY)&&supports.length>0,

@@ -1,4 +1,6 @@
 import { bindPart } from '../../core/asset_runtime/PartTransform.js';
+import { compileFixtureBindings, parentLocalBounds } from '../architecture/FixtureBindings.js';
+import { checkActuatorSweep } from '../machinery/ActuatorSweep.js';
 
 /**
  * @typedef {{node:string,type:'slide'|'hinge'|'pivot',axis:number[],pivot?:number[],
@@ -10,15 +12,44 @@ function validateProfile(profile) {
       (profile.locked && !profile.lockable))) throw Error('Invalid storage profile');
 }
 
-function motion(root,spec) {
+function findChildNode(root, nodeName) {
+  if (!root || typeof root !== 'object' || root.name === nodeName) return null;
+  const stack = Array.isArray(root.children) ? [...root.children] : [];
+  const seen = new WeakSet([root]);
+  let found = null;
+  while (stack.length > 0) {
+    const obj = stack.pop();
+    if (!obj || typeof obj !== 'object' || seen.has(obj)) continue;
+    seen.add(obj);
+    if (obj.name === nodeName) {
+      if (found) return null;
+      found = obj;
+    }
+    if (Array.isArray(obj.children)) {
+      for (let i = 0; i < obj.children.length; i += 1) stack.push(obj.children[i]);
+    }
+  }
+  return found;
+}
+
+function motion(root,spec,target) {
   const slide = spec.type==='slide';
   const amount = slide ? spec.distance : spec.angle;
   const damping = spec.damping??12;
   if (!['slide','hinge','pivot'].includes(spec.type) || !Number.isFinite(amount) || !amount ||
       (slide && amount<0) || !Number.isFinite(damping) || damping<=0)
     throw RangeError('Invalid articulation '+spec.node);
+  const resolvedTarget = target ?? findChildNode(root,spec.node);
+  if (!resolvedTarget || resolvedTarget===root) throw Error('Missing movable child '+spec.node);
+  const pivot = spec.pivot ? [...spec.pivot] : [resolvedTarget.position.x,resolvedTarget.position.y,resolvedTarget.position.z];
+  const bindBounds = parentLocalBounds(resolvedTarget,spec.node);
   const apply = bindPart(root,spec,slide);
-  return {node:spec.node,amount,damping,apply,value:0,open:false};
+  const actuator = Object.freeze({
+    node:spec.node,mode:'actuator',travel:slide?'slide':'rotate',
+    axis:Object.freeze([...spec.axis]),pivot:Object.freeze(pivot),
+    phase:0,amplitude:amount,speed:1,
+  });
+  return {node:spec.node,amount,damping,apply,value:0,open:false,target:resolvedTarget,actuator,bindBounds};
 }
 
 /** The interaction system owns transactions. This controller shares its authoritative container map. */
@@ -29,25 +60,82 @@ export class ArticulatedFurnitureController {
     this.moving = new Set();
     this.containers = new Map();
     this.saved = new Map();
+    this.gaps = new Map();
     this.hits = new WeakMap();
   }
 
-  bind(id,root,meta,containerId) {
-    validateProfile(meta.storageProfile);
+  bind(id,root,meta,containerId,options) {
+    const opts = options && typeof options === 'object' ? options : null;
+    const effectiveMeta = meta && typeof meta === 'object'
+      ? meta
+      : (opts?.entry?.furnishingMeta && typeof opts.entry.furnishingMeta === 'object' ? opts.entry.furnishingMeta : {});
+    validateProfile(effectiveMeta.storageProfile);
+    const entry = opts?.entry ?? {
+      id: typeof id === 'string' && id.trim() ? id.trim() : 'fixture',
+      furnishingMeta: effectiveMeta,
+      ...(Object.prototype.hasOwnProperty.call(effectiveMeta,'articulationMetadata')
+        ? {articulationMetadata:effectiveMeta.articulationMetadata} : {}),
+    };
+    const compileInput = {entry,root};
+    if (opts?.layout !== undefined) compileInput.layout = opts.layout;
+    if (opts?.handle !== undefined) compileInput.handle = opts.handle;
+    if (opts?.grid !== undefined) compileInput.grid = opts.grid;
+    if (opts?.blocked !== undefined) compileInput.blocked = opts.blocked;
+    if (opts?.boundsFor !== undefined) compileInput.boundsFor = opts.boundsFor;
+    if (opts?.worldId !== undefined) compileInput.worldId = opts.worldId;
+    if (opts?.hostId !== undefined) compileInput.hostId = opts.hostId;
+    const compiled = compileFixtureBindings(compileInput);
+    if (compiled.ok === false) return compiled;
+
+    const rawArts = effectiveMeta.articulations;
+    const rawArtCount = Array.isArray(rawArts) ? rawArts.length : (rawArts !== undefined && rawArts !== null ? 1 : 0);
+    const blockingGaps = compiled.gaps.filter(g =>
+      g.scope === 'sweep' || (g.scope === 'articulation' && g.reason !== 'unsplit_articulation_metadata'));
+    if ((opts?.strict === true && blockingGaps.length > 0) ||
+        (rawArtCount > 0 && compiled.bindings.articulations.length === 0)) {
+      return Object.freeze({ok:false,reason:blockingGaps[0]?.reason ?? 'no_valid_articulations',gaps:compiled.gaps});
+    }
+
     const parts = new Map();
-    for (const a of meta.articulations??[]) {
-      if (parts.has(a.node)) throw Error('Repeated articulation '+a.node);
-      parts.set(a.node,motion(root,a));
+    const rawByNode = new Map();
+    if (Array.isArray(rawArts)) {
+      for (const a of rawArts) if (a?.node && !rawByNode.has(a.node)) rawByNode.set(a.node,a);
     }
-    for (const s of meta.interactionSockets??[]) {
-      if (s.part && !parts.has(s.part)) throw Error('Missing socket part '+s.part);
+    try {
+      for (const a of compiled.bindings.articulations) {
+        const target = findChildNode(root,a.node);
+        if (!target || target === root) {
+          return Object.freeze({ok:false,reason:'missing_node',gaps:compiled.gaps});
+        }
+        const raw = rawByNode.get(a.node);
+        const part = motion(root,a,target);
+        if (raw?.bounds !== undefined) part.customBounds = raw.bounds;
+        parts.set(a.node,part);
+      }
+    } catch {
+      return Object.freeze({ok:false,reason:'bind_failed',gaps:compiled.gaps});
     }
-    const b = {id,parts,containerId,root};
+
+    const prev = this.bindings.get(id);
+    if (prev) {
+      for (const p of prev.parts.values()) {
+        this.moving.delete(p);
+        const oldNode = p.target ?? prev.root?.getObjectByName?.(p.node);
+        if (oldNode) this.hits.delete(oldNode);
+      }
+    }
+    const b = {
+      id,parts,containerId,root,
+      fixtures:compiled.bindings,gaps:compiled.gaps,
+      blocked:opts?.blocked ?? null,boundsFor:opts?.boundsFor ?? null,
+    };
     this.bindings.set(id,b);
+    this.gaps.set(id,compiled.gaps);
     for (const [name,part] of parts) {
-      this.hits.set(root.getObjectByName(name),{id,node:name});
+      this.hits.set(part.target,{id,node:name});
       this.applySaved(id,part);
     }
+    return Object.freeze({ok:true,bindings:compiled.bindings,gaps:compiled.gaps});
   }
 
   applySaved(id,part) {
@@ -74,11 +162,32 @@ export class ArticulatedFurnitureController {
     return true;
   }
 
-  setOpen(id,open,node) {
+  setOpen(id,open,node,options) {
     const b = this.bindings.get(id);
     if (!b || (node && !b.parts.has(node))) return false;
     const c = this.containers.get(b.containerId);
     if (open && c?.locked) return false;
+    if (b.parts.size === 0 && !c) return false;
+    const blocked = options && Object.prototype.hasOwnProperty.call(options,'blocked') ? options.blocked : b.blocked;
+    const boundsFor = options && Object.prototype.hasOwnProperty.call(options,'boundsFor') ? options.boundsFor : b.boundsFor;
+    if (blocked !== null && blocked !== undefined) {
+      if (typeof blocked !== 'function') return false;
+      for (const p of b.parts.values()) {
+        const target = !!open && (!node || node===p.node);
+        if (p.open===target || p.value===Number(target)) continue;
+        let bounds = p.customBounds ?? p.bindBounds;
+        if (typeof boundsFor === 'function') {
+          try {
+            const custom = boundsFor(p.node,p.target,p.actuator);
+            if (custom !== undefined && custom !== null) bounds = custom;
+          } catch {
+            return false;
+          }
+        }
+        const report = checkActuatorSweep(p.actuator,{from:p.value,to:Number(target),bounds,blocked});
+        if (!report.ok || report.status !== 'passed') return false;
+      }
+    }
     for (const p of b.parts.values()) {
       const target = !!open && (!node || node===p.node);
       if (p.open===target) continue;
@@ -113,9 +222,11 @@ export class ArticulatedFurnitureController {
     this.remember(b);
     for (const p of b.parts.values()) {
       this.moving.delete(p);
-      this.hits.delete(b.root.getObjectByName(p.node));
+      const target = p.target ?? b.root?.getObjectByName?.(p.node);
+      if (target) this.hits.delete(target);
     }
     this.bindings.delete(id);
+    this.gaps.delete(id);
   }
 
   serialize() {

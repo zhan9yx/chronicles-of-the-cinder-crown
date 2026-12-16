@@ -49,10 +49,20 @@ const box = itemSpec(['small_box'], { kind: 'display', at: [0, 0, 0], sizeM: [0.
 | 声明 | 自动发现或校验 | 仍须提供的玩法证据 |
 |---|---|---|
 | 已启用 manifest 记录、模块 packId/domain、条目 id 与 buildVisual | 包内新增条目沿原 entries 导出，画廊与目录自动收录。新包由唯一合流者登记 manifest，入口按 `./目录/index.js`。Vite 从两端检查输出可达性 | 真实世界落点由固定计划或地区规则提供。视觉预览不能授权生成。跨包重名、错包、被禁用、分流到天气与 UI 的条目不能充当实体回退 |
-| furnishingMeta.role、surfaceTopY、supportRects、interactionSockets | `eng:routes` 给出用途候选、是否在现有八包室内池。`eng:atoms` 查宿主和物件声明 | 进房间实际布置，检查接触、人物路径、抽屉扫掠、移动后退出。未进房间池不能宣称已接入，专属剧情物不强行塞进常规店铺 |
-| atomicSpec、articulations、storageProfile、kineticParts、clothParts、glassPanes、waterFeatures | 端口用 readAtomicSpec，姿态用 fitItem，动态面用 KineticAndWaterDriver。描述符和已构建句柄分开核对，同一通道由句柄优先，远档可显式空数组 | 试空、满、换货、双人争用、存读、卸载与夜景。新 A–E 接入前不把仅有声明的动作设成剧情必经条件 |
+| furnishingMeta.role、surfaceTopY、supportRects、interactionSockets | `InteriorAssetCatalogIndex` 通过 `resolveFixtureRole` 优先读取显式声明角色（`furnishingMeta.role`、`storageProfile`），不再受限于旧 `interiorPacks` 八包白名单；旧名称正则匹配仅作用于旧白名单包（或未带 `packId` 的旧调用）。`eng:routes` 给出用途候选，`eng:atoms` 查宿主和物件声明 | 进房间实际布置，检查接触、人物路径、抽屉扫掠、移动后退出。专属剧情物不强行塞进常规店铺 |
+| atomicSpec、articulations、storageProfile、kineticParts、clothParts、glassPanes、waterFeatures | `FixtureBindings.compileFixtureBindings({ entry, root, layout, ... })` 复用 `readAtomicSpec`、`portVerbs`、`RoomKit`、`BodyBindings.sortBodyGaps`、`ActuatorSweep`、`AttachmentSurvey`、`ApertureSurvey` 与 `WorldContext.subjectKey`，返回冻结纯数据 `{ bindings, gaps }`（异常输入返回 `{ ok: false, reason }`）。未拆件 `articulationMetadata`、`atomicMetadata`、`kineticMetadata` 仅输出 gap，绝不绑定或旋转 `root` | 试空、满、换货、双人争用、座位占用、扫掠受阻、存读、卸载与夜景。表现不完整时不展示虚假动作 |
+| roomKit（含门/窗变体可选 `portId`、`node`） | `compileRoomKit` 校验槽位几何、开洞冲突及同方案内不重复的 `portId`/`node`；`LayoutVariant.resolveLayout` 在未传 `entry` 时保持旧 `variantKey`、存档覆盖与选择顺序不变，传入 `entry`（或 `verify` 返回 `root`/`handle`）后接入 `compileFixtureBindings`，任一校验失败或槽位绑定缺失/受阻均整次退回无残留 | 实建双档核对门窗、楼梯净空与双向通达；替换失败时保留前态并释放临时句柄 |
 | creatureFamily、motionProfile、availableActions、栖地和模型对 | 族群卡、行为键和近远模型分别验证，缺一项交对应编辑或引擎席 | G–J 合流后再验可生成地域、非战斗动作、形态与角色职责。外观名和稀有度不自动生成新物种 |
 | 设定卡 asset、任务 cast、scene、customAssetRequests | Session 3 先验词条和物源，后引用精确包件对。已交专模和替代品都要可用。任务和目录复用同一批实体引用 | 实际触发、替代与提升、正确归属、失败路径和唯一结算。无实装的取得路径标缺口，不用文案兜底 |
+
+## 可替换建筑构件编译与节点约束（Turn 18）
+
+- 统一编译入口为 [FixtureBindings](../../src/world/architecture/FixtureBindings.js) 导出的 `compileFixtureBindings({ entry, root, layout, handle?, grid?, blocked?, boundsFor?, worldId?, hostId? })`。成功返回深度冻结的 `{ bindings, gaps }`；所有 gap 复用 [BodyBindings](../../src/core/creature_motion/BodyBindings.js) 的 `sortBodyGaps`，固定四键 `{ scope, target, reason, detail }`。
+- 复用既有原子端口与动词：`door/open/close`、`control/activate/reset`、`seat/sit/leave`、`fuel/deposit`、`light/light/extinguish`（以及既有 `display`/`surface`/`cargo`/`storage` 等）。提供 `worldId` 与 `hostId` 时，端口 `subjectKey` 通过 [WorldContext](../../src/domain/world/WorldContext.js) 生成 `JSON.stringify([worldId, "port", JSON.stringify([hostId, portId])])`。
+- 真实动作必须对应 `root` 下**唯一独立子节点**（`target !== root`，且 `root.name` 不得与可动节点同名，不得存在重名子节点或 `staticBaked` 节点），并具备合法非零有限 `axis` 与安全数值范围内的有限 `pivot`。缺少 `root` 时输出 `missing_root` 且不暴露为可用活动绑定。
+- 延期或未拆件的 `articulationMetadata`（例如未迁移为 `type`/`angle`/`distance` 的旧字段）以及 `atomicMetadata`、`kineticMetadata` **只输出 gap**（如 `unsplit_articulation_metadata`），禁止自动提升为可动件或旋转整屋/整件 `root`。在存在未拆件 `articulationMetadata` 时，缺失 `node` 的 `door`/`control` 端口输出 `unsplit_port_node` 且不进入可用 `bindings.ports`。
+- 提供 `blocked` 探针时，活动件与 `actuator` 复走 [ActuatorSweep](../../src/world/machinery/ActuatorSweep.js) 的 `checkActuatorSweep`（未显式传 `bounds`/`boundsFor` 时由 `parentLocalBounds` 从绑定态几何计算父局部包围盒）；未提供探针时诚实标记 `sweep: { status: "unverified", reason: "missing_probe" }`。[ArticulatedFurnitureController](../../src/world/interior/ArticulatedFurnitureController.js) 的 `bind` 与 `setOpen` 已接入该校验，失败时保持既有绑定、命中表与状态零残留。
+- [FixtureRecipes](../../src/core/authoring/FixtureRecipes.js) 的 `buildFixtureRecipe` 保留原有 `slots`（`display`/`surface`/`cargo`）契约，并支持可选 `ports` 数组声明 `door`/`control`/`seat`/`fuel`/`light` 锚点（`seat` 校验底部实格支撑，`fuel` 校验 `slots` 与 `accepts`，写入失败整批回滚格网与材质表）。
 
 ## 当前基线和收件
 
@@ -66,7 +76,7 @@ const box = itemSpec(['small_box'], { kind: 'display', at: [0, 0, 0], sizeM: [0.
 npm run eng:routes -- --entry "$id"
 npm run eng:v3-admission -- --entry "$id" --strict-v3
 npm run eng:v3-scan -- --entry "$id" --json
-node --test tests/asset-pipeline.test.js tests/atomic-interaction.test.js
+node --test tests/asset-pipeline.test.js tests/atomic-interaction.test.js tests/turn18-fixtures.test.js
 ~~~
 
 新挂点件按类型另跑 `npm run eng:atoms -- --entry "$id" --require host`，物件用 item，族群用 family。建筑用 `npm run eng:architecture -- --entry "$id" --strict`，整波依 15 交审图。总控保留完整包、设定、任务、双构建和主线回归。成功读到目录只能证明引用有效，不能替代真实模型、交互与画面验收。

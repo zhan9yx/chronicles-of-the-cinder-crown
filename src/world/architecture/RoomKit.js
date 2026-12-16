@@ -3,6 +3,7 @@ import { fits, overlaps } from '../interior/InteriorCirculation.js';
 const EPS = 1e-8;
 const kinds = ['plan', 'stair', 'door', 'window', 'floor', 'wall', 'column', 'sign'];
 const key = s => typeof s === 'string' && s.trim() === s && s.length > 0;
+const portIdentifier = s => typeof s === 'string' && /^[a-z][a-z0-9_]{0,95}$/.test(s);
 const finite = Number.isFinite;
 const positive = n => finite(n) && n > 0;
 const byId = (a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -195,8 +196,8 @@ function option(slot, variant, parent, planYaw) {
   check(finite(pose.yaw), 'composed yaw');
   if (kind === 'stair') return {...pose, ...flight(variant,pose)};
   if (kind === 'window' || kind === 'door') {
-    fields(variant, kind === 'window' ? ['id','kind','frame','sizeM','infill','material']
-      : ['id','kind','frame','sizeM']);
+    fields(variant, kind === 'window' ? ['id','kind','frame','sizeM','infill','material','portId','node']
+      : ['id','kind','frame','sizeM','portId','node']);
     const dims = size(variant.sizeM);
     check(key(variant.frame) && dims.every((m,i) => m <= sizeM[i]), kind + ' fit ' + variant.id);
     if (variant.infill !== undefined) {
@@ -207,6 +208,14 @@ function option(slot, variant, parent, planYaw) {
       check(['shutter','louver','bars'].includes(variant.infill) && key(variant.material),
         'window material ' + variant.id);
       pose.material = variant.material;
+    }
+    if (Object.hasOwn(variant, 'portId')) {
+      check(portIdentifier(variant.portId), kind + ' portId ' + variant.id);
+      pose.portId = variant.portId;
+    }
+    if (Object.hasOwn(variant, 'node')) {
+      check(key(variant.node), kind + ' node ' + variant.id);
+      pose.node = variant.node;
     }
     const zone = frame(pose.at,pose.yaw).rect({x:0,z:0,hx:dims[0]/2,hz:dims[2]/2});
     return {...pose,frame:variant.frame,opening:{at:pose.at,yaw:pose.yaw,sizeM:dims},zone};
@@ -299,6 +308,26 @@ function checkOpenings(rooms,parts) {
   }
 }
 
+function checkFixtureLinks(parts) {
+  const ports = new Map();
+  const nodes = new Map();
+  for (const part of parts) {
+    if (part.kind !== 'door' && part.kind !== 'window') continue;
+    for (const choice of part.options) {
+      if (choice.portId !== undefined) {
+        const owner = ports.get(choice.portId);
+        check(!owner || owner === part.id, 'duplicate fixture portId ' + choice.portId);
+        ports.set(choice.portId, part.id);
+      }
+      if (choice.node !== undefined) {
+        const owner = nodes.get(choice.node);
+        check(!owner || owner === part.id, 'duplicate fixture node ' + choice.node);
+        nodes.set(choice.node, part.id);
+      }
+    }
+  }
+}
+
 function checkConnected(rooms, edges) {
   const adjacent = new Map([...rooms.keys()].map(id => [id,[]]));
   for (const {from,to} of edges) {
@@ -370,6 +399,7 @@ function compilePlan(v, root, slots, parent) {
   }
   const ordered = [...active.values()].sort((a,b) => kinds.indexOf(a.kind)-kinds.indexOf(b.kind) || byId(a,b));
   checkOpenings(rooms,ordered);
+  checkFixtureLinks(ordered);
   return {id:v.id,use,rooms:[...rooms.values()],connectors:connectors.sort(byId),targets:targets.sort(byId),parts:ordered};
 }
 

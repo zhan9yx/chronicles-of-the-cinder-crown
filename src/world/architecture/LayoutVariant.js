@@ -1,7 +1,17 @@
 import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
+import { compileFixtureBindings } from './FixtureBindings.js';
 
 const reject = reason => ({ok:false,reason});
 const key = value => typeof value === 'string' && value.trim() === value && value.length > 0;
+const ACCESSOR = Symbol('layout_accessor');
+
+function readOwnData(obj, name) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const d = Object.getOwnPropertyDescriptor(obj, name);
+  if (!d) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(d, 'value')) return ACCESSOR;
+  return d.enumerable ? d.value : undefined;
+}
 
 function pins(overrides) {
   if (!overrides || ![Object.prototype,null].includes(Object.getPrototypeOf(overrides))) return null;
@@ -75,19 +85,46 @@ function freeze(value) {
 function verifyBuild(verify, candidate) {
   try {
     const report = verify(candidate);
-    if (report === true) return null;
-    if (report === false) return 'failed';
+    if (report === true) return {failure:null,report:null};
+    if (report === false) return {failure:'failed',report:null};
     if (report instanceof Promise) {
       report.catch(() => {});
-      return 'unverified';
+      return {failure:'unverified',report:null};
     }
-    if (!report || typeof report !== 'object' || typeof report.then === 'function') return 'unverified';
-    if (report.status === 'failed' || report.ok === false) return 'failed';
-    if (Object.hasOwn(report,'status')) return report.status === 'passed' ? null : 'unverified';
-    return report.ok === true ? null : 'unverified';
+    if (!report || typeof report !== 'object') return {failure:'unverified',report:null};
+    const thenProp = readOwnData(report, 'then');
+    if (thenProp === ACCESSOR || typeof thenProp === 'function') return {failure:'unverified',report:null};
+    const status = readOwnData(report, 'status');
+    const ok = readOwnData(report, 'ok');
+    if (status === ACCESSOR || ok === ACCESSOR) return {failure:'unverified',report:null};
+    if (status === 'failed' || ok === false) return {failure:'failed',report};
+    if (Object.hasOwn(report,'status')) return {failure:status === 'passed' ? null : 'unverified',report};
+    return {failure:ok === true ? null : 'unverified',report};
   } catch {
-    return 'verification-error';
+    return {failure:'verification-error',report:null};
   }
+}
+
+function resolveFixtureContext(request, report) {
+  const names = ['entry','root','handle','grid','blocked','boundsFor','worldId','hostId','strictFixtures'];
+  const out = {};
+  for (const name of names) {
+    const reqVal = readOwnData(request, name);
+    if (reqVal === ACCESSOR) return reject('invalid-layout');
+    const repVal = name === 'strictFixtures' ? undefined : readOwnData(report, name);
+    if (repVal === ACCESSOR) return reject('invalid-layout');
+    out[name] = reqVal !== undefined ? reqVal : repVal;
+  }
+  if (out.strictFixtures !== undefined && typeof out.strictFixtures !== 'boolean') {
+    return reject('invalid-layout');
+  }
+  if (out.root === undefined && out.handle && typeof out.handle === 'object') {
+    const obj = readOwnData(out.handle, 'object3D');
+    if (obj && obj !== ACCESSOR && typeof obj === 'object' && (obj.isObject3D || Array.isArray(obj.children))) {
+      out.root = obj;
+    }
+  }
+  return out;
 }
 
 /**
@@ -133,8 +170,28 @@ export function resolveLayout(kit, request) {
     const scope = key(rng.seedString) ? rng.seedString : '';
     const digest = computeDeterministicHash128(JSON.stringify(['room-layout/v1',scope,placementId,layout]));
     const candidate = freeze({variantKey:'room_' + digest,...layout});
-    const failure = verifyBuild(verify,candidate);
-    return failure ? reject(failure) : Object.freeze({ok:true,...candidate});
+    const {failure,report} = verifyBuild(verify,candidate);
+    if (failure) return reject(failure);
+    const ctx = resolveFixtureContext(request,report);
+    if (ctx.ok === false) return ctx;
+    if (ctx.entry === undefined || ctx.entry === null) {
+      return Object.freeze({ok:true,...candidate});
+    }
+    const input = {entry:ctx.entry,layout:candidate};
+    for (const name of ['root','handle','grid','blocked','boundsFor','worldId','hostId']) {
+      if (ctx[name] !== undefined) input[name] = ctx[name];
+    }
+    const compiled = compileFixtureBindings(input);
+    if (compiled.ok === false) return compiled;
+    const hasRoot = ctx.root !== undefined && ctx.root !== null;
+    const blockedByGap = compiled.gaps.some(g =>
+      ctx.strictFixtures === true ||
+      (g.scope === 'layout' && (hasRoot || !(g.reason === 'missing_slot_binding' && g.detail.endsWith('(missing_root)'))))
+    );
+    if (blockedByGap) {
+      return Object.freeze({ok:false,reason:'fixture-binding-failed',gaps:compiled.gaps});
+    }
+    return Object.freeze({ok:true,...candidate,fixtures:compiled.bindings,fixtureGaps:compiled.gaps});
   } catch {
     return reject('invalid-layout');
   }
