@@ -1,0 +1,281 @@
+[
+  {
+    "id": "c1_prem_sunmeadow_walled_courtyard_cottage",
+    "module": "la09_sunmeadow_cottage.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      151,
+      141,
+      165
+    ],
+    "exposedColors": 103,
+    "groundedMinY": 0,
+    "vertices": 295296,
+    "lod1Vertices": 115844,
+    "drawCalls": 3,
+    "submittedVertices": 296234,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 20
+    },
+    "areaM2": 152.25,
+    "minFaceRelief": 0.582,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_bridgehead_stone_general_shop",
+    "module": "la09_bridgehead_shop.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      212,
+      166,
+      153
+    ],
+    "exposedColors": 95,
+    "groundedMinY": 0,
+    "vertices": 282428,
+    "lod1Vertices": 125540,
+    "drawCalls": 3,
+    "submittedVertices": 284514,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 21
+    },
+    "areaM2": 221.79,
+    "minFaceRelief": 0.601,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_canal_hearth_two_story_tavern",
+    "module": "la09_canal_tavern.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      212,
+      174,
+      172
+    ],
+    "exposedColors": 80,
+    "groundedMinY": 0,
+    "vertices": 366668,
+    "lod1Vertices": 141312,
+    "drawCalls": 3,
+    "submittedVertices": 367888,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 19
+    },
+    "areaM2": 218.594,
+    "minFaceRelief": 0.65,
+    "maxFaceBlankM": 1.313,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_copperanvil_blast_smithy_workshop",
+    "module": "la09_copperanvil_smithy.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      222,
+      164,
+      176
+    ],
+    "exposedColors": 52,
+    "groundedMinY": 0,
+    "vertices": 335944,
+    "lod1Vertices": 123804,
+    "drawCalls": 3,
+    "submittedVertices": 336608,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 23
+    },
+    "areaM2": 231.586,
+    "minFaceRelief": 0.665,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_mistfen_skylight_apothecary_lab",
+    "module": "la09_mistfen_apothecary.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      167,
+      155,
+      140
+    ],
+    "exposedColors": 101,
+    "groundedMinY": 0,
+    "vertices": 375596,
+    "lod1Vertices": 135664,
+    "drawCalls": 3,
+    "submittedVertices": 376550,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 24
+    },
+    "areaM2": 165.444,
+    "minFaceRelief": 0.633,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_greyharbor_teak_fish_warehouse",
+    "module": "la09_greyharbor_warehouse.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      206,
+      164,
+      144
+    ],
+    "exposedColors": 97,
+    "groundedMinY": 0,
+    "vertices": 305400,
+    "lod1Vertices": 124200,
+    "drawCalls": 3,
+    "submittedVertices": 307478,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 19
+    },
+    "areaM2": 203.968,
+    "minFaceRelief": 0.624,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_royal_road_coaching_inn_yard",
+    "module": "la09_royal_coaching_inn.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      243,
+      179,
+      169
+    ],
+    "exposedColors": 104,
+    "groundedMinY": 0,
+    "vertices": 332844,
+    "lod1Vertices": 151428,
+    "drawCalls": 3,
+    "submittedVertices": 335212,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 16,
+      "glassPanes": 20
+    },
+    "areaM2": 265.96,
+    "minFaceRelief": 0.6,
+    "maxFaceBlankM": 1.438,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_karst_wharf_subterranean_post",
+    "module": "la09_karst_wharf_post.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      201,
+      137,
+      140
+    ],
+    "exposedColors": 94,
+    "groundedMinY": 0,
+    "vertices": 269184,
+    "lod1Vertices": 112312,
+    "drawCalls": 3,
+    "submittedVertices": 269268,
+    "submittedDrawCalls": 4,
+    "channels": {
+      "glassPanes": 21
+    },
+    "areaM2": 175.444,
+    "minFaceRelief": 0.629,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_emeraldbough_silk_florist_pavilion",
+    "module": "la09_emeraldbough_florist.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      187,
+      166,
+      147
+    ],
+    "exposedColors": 102,
+    "groundedMinY": 0,
+    "vertices": 289948,
+    "lod1Vertices": 124684,
+    "drawCalls": 3,
+    "submittedVertices": 292034,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 21
+    },
+    "areaM2": 199.266,
+    "minFaceRelief": 0.619,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_ironthorn_fur_armory_trading_hall",
+    "module": "la09_ironthorn_trading_hall.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      215,
+      169,
+      150
+    ],
+    "exposedColors": 105,
+    "groundedMinY": 0,
+    "vertices": 331612,
+    "lod1Vertices": 137524,
+    "drawCalls": 3,
+    "submittedVertices": 332840,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 21
+    },
+    "areaM2": 224.79,
+    "minFaceRelief": 0.576,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

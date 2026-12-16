@@ -1,0 +1,216 @@
+{
+  "wave": "LA16",
+  "baselineCommit": "be8a991",
+  "total": 10,
+  "passCount": 10,
+  "failCount": 0,
+  "maxLod0Vertices": 205064,
+  "maxLod1Vertices": 83124,
+  "maxDraws": 3,
+  "minFaceRelief": 0.457,
+  "maxBlankM": 1.938,
+  "allGroundedAndAligned": true,
+  "entries": [
+    {
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_deepwell_outpost_stockade.js",
+      "lod0": {
+        "vertices": 135604,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 64196,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 5
+      },
+      "weak": []
+    },
+    {
+      "id": "c9_blp_riverbank_amphibious_depot",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_riverbank_amphibious_depot.js",
+      "lod0": {
+        "vertices": 98092,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 42156,
+        "draws": 2
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c9_blp_peace_arbor_memorial_arch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_peace_arbor_memorial_arch.js",
+      "lod0": {
+        "vertices": 165472,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 54288,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c9_blp_garland_ribbon_belltower",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_garland_ribbon_belltower.js",
+      "lod0": {
+        "vertices": 82424,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 45060,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 8,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_wheatsheaf_festive_hall.js",
+      "lod0": {
+        "vertices": 115588,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 59460,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c9_blp_pinebough_lantern_waystation",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_pinebough_lantern_waystation.js",
+      "lod0": {
+        "vertices": 163768,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 71040,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 30,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_lord_manor_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t1.js",
+      "lod0": {
+        "vertices": 98744,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 55548,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_lord_manor_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t2.js",
+      "lod0": {
+        "vertices": 146816,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 60264,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_granary_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t1.js",
+      "lod0": {
+        "vertices": 96388,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 47152,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_granary_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t2.js",
+      "lod0": {
+        "vertices": 205064,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 83124,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 5
+      },
+      "weak": []
+    }
+  ]
+}

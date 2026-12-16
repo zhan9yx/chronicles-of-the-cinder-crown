@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA15-premises10",
+  "packId": "pack_c1_premises_leasable_blueprints+pack_c9_world_event_and_estate_blueprints",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la15_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c1_prem_astral_vellum_scriptorium_shop",
+      "shortName": "astral_vellum_scriptorium_shop",
+      "label": "星陨羊皮古籍装帧书斋",
+      "batch": "A",
+      "module": "src/content/packs/premises/la15_astral_vellum_scriptorium_shop.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 26
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_prem_vineyard_cellar_suburban_manor",
+      "shortName": "vineyard_cellar_suburban_manor",
+      "label": "城郊葡萄庄园带酒窖主宅",
+      "batch": "A",
+      "module": "src/content/packs/premises/la15_vineyard_cellar_suburban_manor.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_prem_antiquarian_vellum_bookshop",
+      "shortName": "antiquarian_vellum_bookshop",
+      "label": "墨香挑台古籍羊皮卷书店",
+      "batch": "A",
+      "module": "src/content/packs/premises/la15_antiquarian_vellum_bookshop.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "shortName": "emerald_retort_alchemy_apothecarion",
+      "label": "翠瓶橱窗炼金百草魔药铺",
+      "batch": "A",
+      "module": "src/content/packs/premises/la15_emerald_retort_alchemy_apothecarion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 30
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_prem_golden_crust_brick_oven_bakery",
+      "shortName": "golden_crust_brick_oven_bakery",
+      "label": "麦穗条纹棚柴火麦香烘焙坊",
+      "batch": "A",
+      "module": "src/content/packs/premises/la15_golden_crust_brick_oven_bakery.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_prem_indigo_loom_silk_dyeworks",
+      "shortName": "indigo_loom_silk_dyeworks",
+      "label": "彩绸晾架锦绣织染绸缎庄",
+      "batch": "B",
+      "module": "src/content/packs/premises/la15_indigo_loom_silk_dyeworks.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 26
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c5_prem_brass_pendulum_clockmaker_shop",
+      "shortName": "brass_pendulum_clockmaker_shop",
+      "label": "齿轮悬招精密发条钟表铺",
+      "batch": "B",
+      "module": "src/content/packs/premises/la15_brass_pendulum_clockmaker_shop.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c5_prem_sunlit_bay_florist_conservatory",
+      "shortName": "sunlit_bay_florist_conservatory",
+      "label": "玻璃花窗四季鲜花绿植店",
+      "batch": "B",
+      "module": "src/content/packs/premises/la15_sunlit_bay_florist_conservatory.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 38
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_blp_twin_wagon_caravan_camp",
+      "shortName": "twin_wagon_caravan_camp",
+      "label": "双篷车行商营",
+      "batch": "B",
+      "module": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la15_twin_wagon_caravan_camp.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 15
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_blp_steppe_felt_trade_camp",
+      "shortName": "steppe_felt_trade_camp",
+      "label": "草原毡帐贸营",
+      "batch": "B",
+      "module": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la15_steppe_felt_trade_camp.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.078125,
+      "minY": -1.0937,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA14-warfront10",
+  "packId": "pack_c8_warfront_and_calamity_setpieces",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la14_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c8_war_frontline_command_camp",
+      "shortName": "frontline_command_camp",
+      "label": "前线帅帐营",
+      "batch": "A",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_frontline_command_camp.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_beacon_signal_tower",
+      "shortName": "beacon_signal_tower",
+      "label": "烽火信号塔",
+      "batch": "A",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_beacon_signal_tower.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 3,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 26
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_field_triage_pavilion",
+      "shortName": "field_triage_pavilion",
+      "label": "野战包扎棚",
+      "batch": "A",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_field_triage_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_patrol_watch_post",
+      "shortName": "patrol_watch_post",
+      "label": "巡防瞭望哨",
+      "batch": "A",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_patrol_watch_post.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 21
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_calamity_observatory_pavilion",
+      "shortName": "calamity_observatory_pavilion",
+      "label": "灾潮观测亭",
+      "batch": "A",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_calamity_observatory_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 27
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_alarm_bronze_belfry",
+      "shortName": "alarm_bronze_belfry",
+      "label": "警报铜钟台",
+      "batch": "B",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_alarm_bronze_belfry.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_refugee_relief_shelter",
+      "shortName": "refugee_relief_shelter",
+      "label": "难民救济棚",
+      "batch": "B",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_refugee_relief_shelter.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_postwar_repair_scaffolding",
+      "shortName": "postwar_repair_scaffolding",
+      "label": "战后脚手架",
+      "batch": "B",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_postwar_repair_scaffolding.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_porridge_cauldron_shed",
+      "shortName": "porridge_cauldron_shed",
+      "label": "施粥大锅棚",
+      "batch": "B",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_porridge_cauldron_shed.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c8_war_donation_supply_depot",
+      "shortName": "donation_supply_depot",
+      "label": "募捐物资站",
+      "batch": "B",
+      "module": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_donation_supply_depot.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 33
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

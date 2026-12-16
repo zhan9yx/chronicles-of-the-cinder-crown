@@ -1,0 +1,635 @@
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { MASTER, finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c8_war_refugee_relief_shelter';
+
+const VS = 1 / 16; // 0.0625m exact binary fraction
+const GRADE = 14;
+const FLOOR_1 = GRADE; // 14 -> 0.0m
+const PLATE = 76; // +3.875m single-story shelter eaves
+
+const PLAN_A = 32;
+const PLAN_B = 200;
+const PLAN_C = 36;
+const PLAN_D = 124;
+const PLAN_MID = 116;
+
+export const facadePlan = Object.freeze({
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: PLAN_MID,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([
+    (PLATE - FLOOR_1) * VS,
+  ]),
+  door: Object.freeze({
+    face: 'front',
+    x: PLAN_MID,
+    y: GRADE,
+    z: PLAN_D,
+    widthMeters: 24 * VS,
+    heightMeters: 34 * VS,
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'refugee_relief_long_hall',
+      name: '灾后难民安置与救济长厅',
+      story: 1,
+      floorY: 0,
+      ceilingY: (PLATE - FLOOR_1 - 3) * VS,
+      boundsVoxels: Object.freeze({ x0: PLAN_A + 4, x1: PLAN_B - 4, z0: PLAN_C + 4, z1: PLAN_D - 4 }),
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'refugee_relief_shelter',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  minY: -(GRADE * VS),
+});
+
+function measureOccupiedCenter(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function shiftHandleByGrade(handle, gradeMeters) {
+  if (!handle) return;
+  if (handle.bounds) {
+    handle.bounds.min.y -= gradeMeters;
+    handle.bounds.max.y -= gradeMeters;
+  }
+  if (Array.isArray(handle.buffers)) {
+    for (const buf of handle.buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] -= gradeMeters;
+      }
+    }
+  }
+  if (handle.object3D) {
+    handle.object3D.traverse?.((obj) => {
+      const posAttr = obj?.geometry?.attributes?.position;
+      if (!posAttr) return;
+      const arr = posAttr.array;
+      for (let i = 1; i < arr.length; i += 3) {
+        arr[i] -= gradeMeters;
+      }
+      posAttr.needsUpdate = true;
+      obj.geometry.computeBoundingBox?.();
+      obj.geometry.computeBoundingSphere?.();
+    });
+  }
+}
+
+function addShelterLantern(g, x, y, z, mat) {
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron);
+  g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.iron);
+  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.lampGlow, 'emissive_lamp');
+  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.brass);
+}
+
+function carveShelterWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassPanes, local) {
+  const y1 = y0 + height;
+  const openW = halfW * 2 - 1;
+  const openH = height - 1;
+
+  if (face === 'front' || face === 'rear') {
+    const out = face === 'front' ? 1 : -1;
+    const zMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
+    const zMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
+
+    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+
+    g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.timberDark);
+    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.timber);
+    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.timber);
+    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 2, wallCoord + out * 3, mat.timberDark);
+
+    const barZ = wallCoord - out;
+    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.timberDark);
+    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.timberDark);
+
+    const gz = wallCoord - out * 2;
+    glassPanes.push({
+      position: local(centerAlong + 0.5, y0 + height * 0.5, gz + 0.5),
+      size: [openW * VS, openH * VS],
+      rotationY: face === 'front' ? 0 : Math.PI,
+      tint: 0xa8c6cf,
+      opacity: 0.42,
+    });
+  } else {
+    const out = face === 'right' ? 1 : -1;
+    const xMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
+    const xMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
+
+    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+
+    g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.timberDark);
+    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.timber);
+    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.timber);
+    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 3, y1 + 2, centerAlong + halfW + 2, mat.timberDark);
+
+    const barX = wallCoord - out;
+    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.timberDark);
+    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.timberDark);
+
+    const gx = wallCoord - out * 2;
+    glassPanes.push({
+      position: local(gx + 0.5, y0 + height * 0.5, centerAlong + 0.5),
+      size: [openW * VS, openH * VS],
+      rotationY: face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5,
+      tint: 0xa8c6cf,
+      opacity: 0.42,
+    });
+  }
+}
+
+function addShelterDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) {
+  const halfW = 7;
+  const h = 13;
+  const depth = 11;
+  const zBack = zFace - outSign * depth;
+  const z0 = Math.min(zFace, zBack);
+  const z1 = Math.max(zFace, zBack);
+
+  g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.timber);
+  g.clear(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
+  g.clear(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
+
+  g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.timberDark);
+  g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
+  for (let step = 0; step <= halfW + 2; step += 1) {
+    const ry = baseY + h + step;
+    const span = halfW + 2 - step;
+    g.box(cx - span, ry, z0 - 1, cx + span, ry, z1 + 1, mat.tarpOlive);
+    g.box(cx - span, ry, zFace + outSign, cx + span, ry, zFace + outSign * 2, mat.timberDark);
+  }
+
+  glassPanes.push({
+    position: local(cx + 0.5, baseY + h * 0.5, zFace - outSign + 0.5),
+    size: [(halfW * 2 - 4) * VS, (h - 4) * VS],
+    rotationY: outSign > 0 ? 0 : Math.PI,
+    tint: 0xa8c6cf,
+    opacity: 0.42,
+  });
+}
+
+function addTwoTierBunk(g, x0, z0, floorY, mat, bedColor) {
+  // 4 timber corner posts (18 wide x 10 deep x 22 high).
+  const x1 = x0 + 18;
+  const z1 = z0 + 10;
+  for (const px of [x0, x1]) {
+    for (const pz of [z0, z1]) {
+      g.box(px, floorY + 1, pz, px + 1, floorY + 22, pz + 1, mat.timberDark);
+    }
+  }
+  // Lower bunk platform & rolled bedding.
+  g.box(x0, floorY + 5, z0, x1 + 1, floorY + 6, z1 + 1, mat.timber);
+  g.box(x0 + 2, floorY + 7, z0 + 1, x1 - 1, floorY + 8, z1, bedColor);
+  g.box(x0 + 2, floorY + 9, z0 + 2, x0 + 5, floorY + 10, z1 - 1, mat.linen);
+  // Upper bunk platform & folded blanket.
+  g.box(x0, floorY + 15, z0, x1 + 1, floorY + 16, z1 + 1, mat.timber);
+  g.box(x0 + 2, floorY + 17, z0 + 1, x1 - 1, floorY + 18, z1, bedColor);
+  g.box(x0 + 2, floorY + 19, z0 + 2, x0 + 5, floorY + 20, z1 - 1, mat.linen);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(236, 156, 172, VS);
+
+  const mat = {
+    rubbleBase: paint('ashlar', 0x575856),
+    rubbleCap: paint('ashlar', 0x73726c),
+    stoneWall: paint('ashlar', 0x868178),
+    stoneDark: paint('ashlar', 0x6e6a62),
+    timberBoard: paint('plaster', 0x9c7b56),
+    trim: 0xb2a998,
+    trimDark: 0x878072,
+    timber: 0x614328,
+    timberDark: 0x422d1a,
+    timberLight: 0x855f3b,
+    iron: 0x2f343a,
+    brass: 0xc99a3a,
+    tarpOlive: 0x566146,
+    tarpTan: 0x998762,
+    roofShingle: 0x5c3e29,
+    roofRidge: 0x3d281a,
+    floorWood: 0x6e4f32,
+    linen: 0xd6cab3,
+    blanketRed: 0x8f3f32,
+    blanketBlue: 0x3d5c6e,
+    crateWood: 0x805b38,
+    lampGlow: shadeColorHex(0xffd26e, 1.0),
+  };
+
+  const stampFront = wallFrame(g, 'front', PLAN_D);
+  const stampRear = wallFrame(g, 'rear', PLAN_C);
+  const stampLeft = wallFrame(g, 'left', PLAN_A);
+  const stampRight = wallFrame(g, 'right', PLAN_B);
+
+  // =========================================================================
+  // 1. MOISTURE-PROOF RUBBLE PLINTH, ELEVATED PORCH PIERS & ENTRY STAIRS (TO gy=0)
+  // =========================================================================
+  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.rubbleBase);
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 6, PLAN_D + 5, mat.rubbleBase);
+  g.box(PLAN_A - 4, GRADE - 2, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.rubbleCap);
+
+  // Front elevated 4-bay timber rain porch deck resting on solid stone piers down to gy=0.
+  const porchZ1 = PLAN_D + 20;
+  g.box(PLAN_A + 2, GRADE - 2, PLAN_D + 1, PLAN_B - 2, GRADE, porchZ1, mat.floorWood);
+  g.box(PLAN_A + 1, GRADE - 3, porchZ1 - 1, PLAN_B - 1, GRADE, porchZ1 + 1, mat.timberDark);
+
+  const porchPosts = [PLAN_A + 6, PLAN_A + 46, PLAN_MID - 18, PLAN_MID + 18, PLAN_B - 46, PLAN_B - 6];
+  for (const px of porchPosts) {
+    g.box(px - 4, 0, PLAN_D + 1, px + 4, GRADE - 2, porchZ1, mat.rubbleBase);
+    g.box(px - 5, 0, porchZ1 - 5, px + 5, 6, porchZ1 + 1, mat.rubbleBase);
+    g.box(px - 4, GRADE - 3, porchZ1 - 5, px + 4, GRADE - 2, porchZ1 + 1, mat.rubbleCap);
+  }
+  // Solid timber-and-stone entry steps at central bay grounded to gy=0.
+  for (let step = 0; step < 7; step += 1) {
+    const sy = Math.max(2, GRADE - step * 2);
+    g.box(PLAN_MID - 16, 0, porchZ1 + 1 + step * 2, PLAN_MID + 16, sy, porchZ1 + 2 + step * 2, mat.rubbleBase);
+    g.box(PLAN_MID - 16, sy, porchZ1 + 1 + step * 2, PLAN_MID + 16, sy, porchZ1 + 2 + step * 2, mat.timberLight);
+  }
+  for (const sx of [PLAN_MID - 18, PLAN_MID + 16]) {
+    g.box(sx, 0, porchZ1 + 1, sx + 2, GRADE + 4, porchZ1 + 14, mat.rubbleCap);
+  }
+
+  // Rear service step landing grounded to gy=0.
+  g.box(PLAN_MID - 14, 0, PLAN_C - 12, PLAN_MID + 14, GRADE, PLAN_C - 1, mat.rubbleBase);
+  g.box(PLAN_MID - 15, GRADE - 1, PLAN_C - 12, PLAN_MID + 15, GRADE, PLAN_C - 1, mat.rubbleCap);
+
+  // =========================================================================
+  // 2. HALF-HEIGHT STONE WINDBREAK WALLS + UPPER TIMBER WALLS & EAVES
+  // =========================================================================
+  const halfWallY = 44;
+  // Lower half thick stone windbreak walls (gy = 15..44).
+  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, halfWallY, PLAN_D, mat.stoneWall);
+  // Upper half warm timber-plank & plaster walls (gy = 45..76).
+  g.box(PLAN_A, halfWallY + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.timberBoard);
+  // Hollow spacious shelter hall interior.
+  g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
+  g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorWood);
+
+  // Mid-wall horizontal timber windbreak sill beam & top eaves plate beam.
+  for (const by of [halfWallY, PLATE]) {
+    g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark);
+    g.clear(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
+  }
+  // External timber framing studs & diagonal wind braces on upper half-walls.
+  for (let tx = PLAN_A; tx <= PLAN_B; tx += 21) {
+    g.box(tx - 1, halfWallY + 1, PLAN_D - 1, tx + 1, PLATE - 2, PLAN_D + 2, mat.timberDark);
+    g.box(tx - 1, halfWallY + 1, PLAN_C - 2, tx + 1, PLATE - 2, PLAN_C + 1, mat.timberDark);
+  }
+  for (let tz = PLAN_C; tz <= PLAN_D; tz += 22) {
+    g.box(PLAN_A - 2, halfWallY + 1, tz - 1, PLAN_A + 1, PLATE - 2, tz + 1, mat.timberDark);
+    g.box(PLAN_B - 1, halfWallY + 1, tz - 1, PLAN_B + 2, PLATE - 2, tz + 1, mat.timberDark);
+  }
+  // Projecting roof eave timber corbels around all 4 sides.
+  for (let cx = PLAN_A + 6; cx <= PLAN_B - 6; cx += 10) {
+    g.box(cx - 1, PLATE - 5, PLAN_D + 1, cx + 1, PLATE - 2, PLAN_D + 4, mat.timberDark);
+    g.box(cx - 1, PLATE - 5, PLAN_C - 4, cx + 1, PLATE - 2, PLAN_C - 1, mat.timberDark);
+  }
+  for (let cz = PLAN_C + 6; cz <= PLAN_D - 6; cz += 10) {
+    g.box(PLAN_A - 4, PLATE - 5, cz - 1, PLAN_A - 1, PLATE - 2, cz + 1, mat.timberDark);
+    g.box(PLAN_B + 1, PLATE - 5, cz - 1, PLAN_B + 4, PLATE - 2, cz + 1, mat.timberDark);
+  }
+
+  // =========================================================================
+  // 3. GRADUATED TIMBER-AND-STONE STEPPED-PIER BUTTRESSES (SOLID TO gy=0)
+  // =========================================================================
+  for (const bx of [PLAN_A + 10, PLAN_A + 48, PLAN_MID - 24, PLAN_MID + 24, PLAN_B - 48, PLAN_B - 10]) {
+    steppedPier(stampRear, { center: bx, base: 0, spring: halfWallY, half: 4, stone: mat.stoneDark, trim: mat.trim });
+    steppedPier(stampRear, { center: bx, base: halfWallY + 1, spring: PLATE - 3, half: 3, stone: mat.timber, trim: mat.timberDark });
+  }
+  for (const bz of [PLAN_C + 10, 80, PLAN_D - 10]) {
+    steppedPier(stampLeft, { center: bz, base: 0, spring: halfWallY, half: 4, stone: mat.stoneDark, trim: mat.trim });
+    steppedPier(stampLeft, { center: bz, base: halfWallY + 1, spring: PLATE - 3, half: 3, stone: mat.timber, trim: mat.timberDark });
+  }
+  for (const bz of [PLAN_C + 10, PLAN_D - 10]) {
+    steppedPier(stampRight, { center: bz, base: 0, spring: halfWallY, half: 4, stone: mat.stoneDark, trim: mat.trim });
+    steppedPier(stampRight, { center: bz, base: halfWallY + 1, spring: PLATE - 3, half: 3, stone: mat.timber, trim: mat.timberDark });
+  }
+
+  // =========================================================================
+  // 4. FRONT 4-BAY TIMBER RAIN PORCH, REGISTRATION COUNTER & WARM LANTERNS
+  // =========================================================================
+  // Wide front shelter entry archway.
+  g.clear(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 12, FLOOR_1 + 26, PLAN_D + 5);
+  archRing(stampFront, {
+    center: PLAN_MID,
+    spring: FLOOR_1 + 24,
+    radius: 12,
+    thickness: 3,
+    depth: 5,
+    stone: mat.timberDark,
+    joint: mat.timber,
+    key: mat.trim,
+  });
+  for (let dx = -11; dx <= 11; dx += 1) {
+    const dyMax = Math.floor(Math.sqrt(Math.max(0, 121 - dx * dx)));
+    g.clear(PLAN_MID + dx, FLOOR_1 + 24, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_D + 2);
+  }
+
+  // Front porch timber columns, diagonal knee braces, railing & sloped oiled-tarp/shingle canopy.
+  for (const px of porchPosts) {
+    g.box(px - 2, GRADE + 1, porchZ1 - 4, px + 2, GRADE + 6, porchZ1, mat.rubbleCap);
+    g.box(px - 1, GRADE + 6, porchZ1 - 3, px + 1, 56, porchZ1 - 1, mat.timberDark);
+    g.box(px - 1, 54, PLAN_D + 1, px + 1, 57, porchZ1, mat.timber);
+    // Diagonal knee braces along Z and X.
+    for (let s = 0; s < 8; s += 1) {
+      g.box(px - 1, 46 + s, porchZ1 - 3 - s, px + 1, 47 + s, porchZ1 - 2 - s, mat.timberLight);
+    }
+    if (px < PLAN_B - 10) {
+      for (let s = 0; s < 6; s += 1) {
+        g.box(px + 1 + s, 48 + s, porchZ1 - 3, px + 2 + s, 49 + s, porchZ1 - 1, mat.timberLight);
+      }
+    }
+    if (px > PLAN_A + 10) {
+      for (let s = 0; s < 6; s += 1) {
+        g.box(px - 2 - s, 48 + s, porchZ1 - 3, px - 1 - s, 49 + s, porchZ1 - 1, mat.timberLight);
+      }
+    }
+  }
+  g.box(PLAN_A + 4, 54, porchZ1 - 3, PLAN_B - 4, 57, porchZ1, mat.timberDark);
+
+  // Sloped waterproof oiled-tarp & wood-shingle front porch roof.
+  for (let dz = 1; dz <= 21; dz += 1) {
+    const ry = 67 - Math.floor(dz * 0.48);
+    const patchMat = (dz % 5 === 0) ? mat.tarpTan : mat.tarpOlive;
+    g.box(PLAN_A + 2, ry, PLAN_D + dz, PLAN_B - 2, ry + 1, PLAN_D + dz, patchMat);
+  }
+  // Porch timber balustrades flanking central entry.
+  for (const [rx0, rx1] of [[PLAN_A + 8, PLAN_MID - 18], [PLAN_MID + 18, PLAN_B - 8]]) {
+    g.box(rx0, GRADE + 1, porchZ1 - 2, rx1, GRADE + 2, porchZ1 - 1, mat.timberDark);
+    g.box(rx0, GRADE + 11, porchZ1 - 2, rx1, GRADE + 12, porchZ1 - 1, mat.timberLight);
+    for (let bx = rx0 + 4; bx <= rx1 - 4; bx += 6) {
+      g.box(bx, GRADE + 2, porchZ1 - 2, bx + 1, GRADE + 11, porchZ1 - 1, mat.timber);
+    }
+  }
+
+  // Relief Registration Timber Counter (救济登记木柜台) under front-left porch bay.
+  g.box(PLAN_A + 14, FLOOR_1 + 1, PLAN_D + 5, PLAN_A + 40, FLOOR_1 + 13, PLAN_D + 11, mat.timber);
+  g.box(PLAN_A + 13, FLOOR_1 + 13, PLAN_D + 4, PLAN_A + 41, FLOOR_1 + 14, PLAN_D + 12, mat.timberLight);
+  g.box(PLAN_A + 18, FLOOR_1 + 15, PLAN_D + 6, PLAN_A + 26, FLOOR_1 + 16, PLAN_D + 10, mat.linen);
+
+  // Warm hanging shelter lanterns (`emissive_lamp`) across the front 4 porch bays & rear entry.
+  for (const lx of [PLAN_A + 26, PLAN_A + 66, PLAN_MID, PLAN_B - 66, PLAN_B - 26]) {
+    addShelterLantern(g, lx, 48, porchZ1 - 2, mat);
+  }
+
+  // Rear service doorway.
+  g.clear(PLAN_MID - 9, FLOOR_1 + 1, PLAN_C - 4, PLAN_MID + 9, FLOOR_1 + 24, PLAN_C + 4);
+  g.box(PLAN_MID - 10, FLOOR_1 + 24, PLAN_C - 2, PLAN_MID + 10, FLOOR_1 + 27, PLAN_C + 2, mat.timberDark);
+  addShelterLantern(g, PLAN_MID - 13, FLOOR_1 + 22, PLAN_C - 3, mat);
+  addShelterLantern(g, PLAN_MID + 13, FLOOR_1 + 22, PLAN_C - 3, mat);
+
+  // =========================================================================
+  // 5. RIGHT-FLANK HEATING STOVE HOLLOW CHIMNEY (STRICTLY NO STATIC FIRE/SMOKE)
+  // =========================================================================
+  const chimZ0 = 72;
+  const chimZ1 = 88;
+  g.box(PLAN_B - 6, 0, chimZ0, PLAN_B + 5, 124, chimZ1, mat.stoneDark);
+  g.box(PLAN_B + 5, 0, chimZ0 + 1, PLAN_B + 8, 44, chimZ1 - 1, mat.rubbleBase);
+  g.box(PLAN_B + 5, 44, chimZ0 + 1, PLAN_B + 8, 46, chimZ1 - 1, mat.trim);
+  g.box(PLAN_B - 7, 120, chimZ0 - 1, PLAN_B + 6, 124, chimZ1 + 1, mat.trim);
+  // Completely open hollow vertical flue & clean empty stove hearth firebox (zero fire/smoke).
+  g.clear(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 127, chimZ1 - 4);
+  g.clear(PLAN_B - 7, FLOOR_1 + 1, chimZ0 + 3, PLAN_B - 1, FLOOR_1 + 14, chimZ1 - 3);
+  g.box(PLAN_B - 7, FLOOR_1 + 15, chimZ0 + 1, PLAN_B - 5, FLOOR_1 + 18, chimZ1 - 1, mat.trim);
+  for (const px of [PLAN_B - 4, PLAN_B + 2]) {
+    for (const pz of [chimZ0 + 3, chimZ1 - 3]) {
+      g.box(px, 125, pz, px, 128, pz, mat.iron);
+    }
+  }
+  g.box(PLAN_B - 5, 128, chimZ0 + 2, PLAN_B + 3, 129, chimZ1 - 2, mat.iron);
+
+  // =========================================================================
+  // 6. WALKABLE INTERIOR: OPEN CENTRAL AISLE, BUNK BEDS, CHESTS & REGISTRATION TABLE
+  // =========================================================================
+  // Heavy timber roof-truss tie beams & interior aisle columns.
+  for (const px of [PLAN_A + 34, PLAN_A + 68, PLAN_B - 68, PLAN_B - 34]) {
+    g.box(px - 2, FLOOR_1 + 1, 64, px + 2, PLATE - 2, 68, mat.timberDark);
+    g.box(px - 2, FLOOR_1 + 1, 92, px + 2, PLATE - 2, 96, mat.timberDark);
+    g.box(px - 1, PLATE - 5, PLAN_C + 4, px + 1, PLATE - 2, PLAN_D - 4, mat.timber);
+  }
+
+  // Two-tier timber bunk beds along north & south bays (leaving central aisle z=68..92 & entry x=102..130 completely clear!).
+  addTwoTierBunk(g, PLAN_A + 10, PLAN_C + 8, FLOOR_1, mat, mat.blanketRed);
+  addTwoTierBunk(g, PLAN_A + 40, PLAN_C + 8, FLOOR_1, mat, mat.blanketBlue);
+  addTwoTierBunk(g, PLAN_B - 60, PLAN_C + 8, FLOOR_1, mat, mat.blanketRed);
+  addTwoTierBunk(g, PLAN_B - 30, PLAN_C + 8, FLOOR_1, mat, mat.blanketBlue);
+
+  addTwoTierBunk(g, PLAN_A + 10, PLAN_D - 22, FLOOR_1, mat, mat.blanketBlue);
+  addTwoTierBunk(g, PLAN_A + 40, PLAN_D - 22, FLOOR_1, mat, mat.blanketRed);
+  addTwoTierBunk(g, PLAN_B - 60, PLAN_D - 22, FLOOR_1, mat, mat.blanketBlue);
+  addTwoTierBunk(g, PLAN_B - 30, PLAN_D - 22, FLOOR_1, mat, mat.blanketRed);
+
+  // Bedding/luggage storage chests beside bunk rows.
+  for (const [cx, cz] of [
+    [PLAN_A + 30, PLAN_C + 10],
+    [PLAN_B - 38, PLAN_C + 10],
+    [PLAN_A + 30, PLAN_D - 18],
+    [PLAN_B - 38, PLAN_D - 18],
+  ]) {
+    g.box(cx, FLOOR_1 + 1, cz, cx + 8, FLOOR_1 + 7, cz + 7, mat.crateWood);
+    g.box(cx, FLOOR_1 + 3, cz, cx + 8, FLOOR_1 + 4, cz + 7, mat.iron);
+  }
+
+  // Interior registration & meal-ration long table in west-central bay.
+  g.box(PLAN_A + 12, FLOOR_1 + 1, 74, PLAN_A + 52, FLOOR_1 + 10, 86, mat.timberDark);
+  g.clear(PLAN_A + 15, FLOOR_1 + 1, 75, PLAN_A + 49, FLOOR_1 + 8, 85);
+  g.box(PLAN_A + 11, FLOOR_1 + 10, 73, PLAN_A + 53, FLOOR_1 + 11, 87, mat.timberLight);
+
+  // =========================================================================
+  // 7. DUAL-SLOPE WATERPROOF OILED-TARP & WOOD-SHINGLE ROOF
+  // =========================================================================
+  lockRoof(g, {
+    x0: PLAN_A,
+    x1: PLAN_B,
+    z0: PLAN_C,
+    z1: PLAN_D,
+    plate: PLATE,
+    rise: 34,
+    hip: true,
+    kick: 0,
+    sag: 0,
+    cover: (x, y, z) => (((Math.floor(x / 18) + Math.floor(z / 18)) & 1) === 0 ? mat.roofShingle : mat.tarpOlive),
+    wall: mat.timberBoard,
+    over: 5,
+  });
+  // Re-assert right-flank chimney & clean open flue through roof slope.
+  g.box(PLAN_B - 6, PLATE, chimZ0, PLAN_B + 5, 124, chimZ1, mat.stoneDark);
+  g.box(PLAN_B - 7, 120, chimZ0 - 1, PLAN_B + 6, 124, chimZ1 + 1, mat.trim);
+  g.clear(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 127, chimZ1 - 4);
+  g.box(PLAN_A + 32, PLATE + 34, 79, PLAN_B - 32, PLATE + 36, 81, mat.roofRidge);
+
+  // =========================================================================
+  // 8. COMPUTE OCCUPIED CENTER & CARVE 20 TRUE GLASS WINDOWS + 12 WINDBREAK CLOTHS/BANNERS
+  // =========================================================================
+  const occ = measureOccupiedCenter(g);
+  const local = (gx, gy, gz) => [
+    (gx - occ.cx) * VS,
+    (gy - GRADE) * VS,
+    (gz - occ.cz) * VS,
+  ];
+
+  const glassPanes = [];
+  const clothParts = [];
+
+  // Front glazed windbreak windows (4 panes).
+  for (const wx of [PLAN_A + 26, PLAN_A + 66, PLAN_B - 66, PLAN_B - 26]) {
+    carveShelterWindow(g, 'front', PLAN_D, wx, FLOOR_1 + 32, 7, 18, mat, glassPanes, local);
+  }
+
+  // Rear glazed windbreak windows (6 panes).
+  for (const wx of [PLAN_A + 28, PLAN_A + 68, PLAN_B - 68, PLAN_B - 28]) {
+    carveShelterWindow(g, 'rear', PLAN_C, wx, FLOOR_1 + 32, 7, 18, mat, glassPanes, local);
+  }
+  for (const wx of [PLAN_A + 28, PLAN_B - 28]) {
+    carveShelterWindow(g, 'rear', PLAN_C, wx, FLOOR_1 + 10, 6, 16, mat, glassPanes, local);
+  }
+
+  // Left flank glazed windbreak windows (4 panes).
+  for (const wz of [PLAN_C + 24, PLAN_D - 24]) {
+    carveShelterWindow(g, 'left', PLAN_A, wz, FLOOR_1 + 10, 6, 16, mat, glassPanes, local);
+    carveShelterWindow(g, 'left', PLAN_A, wz, FLOOR_1 + 32, 7, 18, mat, glassPanes, local);
+  }
+
+  // Right flank glazed windbreak windows flanking the stove chimney (2 panes).
+  for (const wz of [PLAN_C + 22, PLAN_D - 22]) {
+    carveShelterWindow(g, 'right', PLAN_B, wz, FLOOR_1 + 32, 6, 18, mat, glassPanes, local);
+  }
+
+  // 4 Pitched Roof Skylight Dormers (2 front + 2 rear -> total 20 glassPanes >= 16).
+  addShelterDormer(g, PLAN_A + 44, PLAN_D - 8, PLATE + 6, 1, mat, glassPanes, local);
+  addShelterDormer(g, PLAN_B - 44, PLAN_D - 8, PLATE + 6, 1, mat, glassPanes, local);
+  addShelterDormer(g, PLAN_A + 44, PLAN_C + 8, PLATE + 6, -1, mat, glassPanes, local);
+  addShelterDormer(g, PLAN_B - 44, PLAN_C + 8, PLATE + 6, -1, mat, glassPanes, local);
+
+  // 12 Multi-Colored Windbreak Canvas Drapes & Relief Emblem Banners (`clothParts >= 10`).
+  // 6 Front porch windbreak curtains & relief flags.
+  for (const [bx, tint, w, h] of [
+    [PLAN_A + 16, 0x9c8863, 1.05, 1.85],
+    [PLAN_A + 36, 0x4b6952, 1.05, 1.85],
+    [PLAN_MID - 24, 0x9e3424, 0.72, 1.95],
+    [PLAN_MID + 24, 0x9e3424, 0.72, 1.95],
+    [PLAN_B - 36, 0x3b5c6e, 1.05, 1.85],
+    [PLAN_B - 16, 0x9c8863, 1.05, 1.85],
+  ]) {
+    clothParts.push({
+      position: local(bx, 50, porchZ1 + 1),
+      size: [w, h],
+      tint,
+      pin: 'top',
+      amplitude: 0.08,
+    });
+  }
+  // 4 Rear windbreak tarps & relief banners.
+  for (const [bx, tint] of [
+    [PLAN_A + 28, 0x9c8863],
+    [PLAN_MID - 22, 0xc9962c],
+    [PLAN_MID + 22, 0xc9962c],
+    [PLAN_B - 28, 0x4b6952],
+  ]) {
+    clothParts.push({
+      position: local(bx, 62, PLAN_C - 4),
+      size: [0.85, 1.75],
+      tint,
+      rotationY: Math.PI,
+      pin: 'top',
+      amplitude: 0.07,
+    });
+  }
+  // 2 Side relief banners on left and right gable eaves.
+  clothParts.push({
+    position: local(PLAN_A - 4, 62, 80),
+    size: [0.8, 1.85],
+    tint: 0x9e3424,
+    rotationY: -Math.PI * 0.5,
+    pin: 'top',
+    amplitude: 0.07,
+  });
+  clothParts.push({
+    position: local(PLAN_B + 4, 62, PLAN_D - 22),
+    size: [0.8, 1.85],
+    tint: 0x3b5c6e,
+    rotationY: Math.PI * 0.5,
+    pin: 'top',
+    amplitude: 0.07,
+  });
+
+  // =========================================================================
+  // 9. FINALIZE V3 MASTERCRAFT HANDLE WITH GRADE SHIFT & METADATA
+  // =========================================================================
+  const foundationMeta = Object.freeze({
+    gradeVoxels: GRADE,
+    depthMeters: GRADE * VS,
+    minY: -(GRADE * VS),
+    slopeSkirt: true,
+    solidFootings: true,
+    porchPierFootings: true,
+  });
+
+  const shellSpec = Object.freeze({
+    id,
+    category: 'building',
+    stories: 1,
+    voxelSizeMeters: VS,
+    plan: facadePlan,
+    rooms: interiorMeta.rooms,
+    glassPaneCount: glassPanes.length,
+    clothPartCount: clothParts.length,
+  });
+
+  const handle = finish(id, g, ctx, {
+    craftTier: MASTER,
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: -(GRADE * VS),
+  });
+
+  shiftHandleByGrade(handle, GRADE * VS);
+  return handle;
+}

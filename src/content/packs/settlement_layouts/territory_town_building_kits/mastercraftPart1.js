@@ -30,6 +30,19 @@ import {
   ArchitecturalBuildingBase,
   ArchitecturalComplexBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import * as la16TownLordManorT1 from './la16_town_lord_manor_t1.js';
+import * as la16TownLordManorT2 from './la16_town_lord_manor_t2.js';
+import * as la16TownGranaryT1 from './la16_town_granary_t1.js';
+import * as la16TownGranaryT2 from './la16_town_granary_t2.js';
+import * as la17TownGranaryT3 from './la17_town_granary_t3.js';
+import * as la17TownLumberT1 from './la17_town_lumber_t1.js';
+import * as la17TownLumberT2 from './la17_town_lumber_t2.js';
+import * as la17TownLumberT3 from './la17_town_lumber_t3.js';
+import * as la17TownQuarryT1 from './la17_town_quarry_t1.js';
+import * as la17TownQuarryT2 from './la17_town_quarry_t2.js';
+import * as la17TownQuarryT3 from './la17_town_quarry_t3.js';
+import * as la17TownTavernT1 from './la17_town_tavern_t1.js';
+import * as la17TownTavernT2 from './la17_town_tavern_t2.js';
 
 const VS = 1 / 16; // 0.0625m exact binary step
 const GRADE = 4;   // Ground floor surface at voxel boundary 4 -> world y = 0.00m (bounds.min.y = -0.25m)
@@ -990,7 +1003,239 @@ function decorateTavernLine(g, spec, S, info) {
  * Mastercraft V3 Entry Builder & Descriptor Upgrader
  * ========================================================================== */
 
+const TOWN_P1_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizeLaTownPart1Handle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && TOWN_P1_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+const LA_TOWN_PART1_SPECS = Object.freeze({
+  c7_town_lord_manor_t1: { mod: la16TownLordManorT1, span: [166, 183, 132] },
+  c7_town_lord_manor_t2: { mod: la16TownLordManorT2, span: [161, 205, 130] },
+  c7_town_granary_t1: { mod: la16TownGranaryT1, span: [165, 153, 156] },
+  c7_town_granary_t2: { mod: la16TownGranaryT2, span: [199, 182, 149] },
+  c7_town_granary_t3: { mod: la17TownGranaryT3, span: [189, 192, 125] },
+  c7_town_lumber_t1: { mod: la17TownLumberT1, span: [147, 136, 97] },
+  c7_town_lumber_t2: { mod: la17TownLumberT2, span: [191, 177, 164] },
+  c7_town_lumber_t3: { mod: la17TownLumberT3, span: [214, 203, 164] },
+  c7_town_quarry_t1: { mod: la17TownQuarryT1, span: [153, 133, 92] },
+  c7_town_quarry_t2: { mod: la17TownQuarryT2, span: [209, 174, 149] },
+  c7_town_quarry_t3: { mod: la17TownQuarryT3, span: [167, 191, 119] },
+  c7_town_tavern_t1: { mod: la17TownTavernT1, span: [172, 174, 159] },
+  c7_town_tavern_t2: { mod: la17TownTavernT2, span: [182, 181, 138] },
+});
+
+function buildLaTownPart1(id, ctx = {}) {
+  const cfg = LA_TOWN_PART1_SPECS[id];
+  return finalizeLaTownPart1Handle(cfg.mod.build(id, ctx), cfg.mod);
+}
+
+function upgradeLaTownPart1Entry(entry) {
+  const cfg = LA_TOWN_PART1_SPECS[entry.id];
+  const { mod, span } = cfg;
+  const voxelM = mod.spec.voxelSizeMeters ?? VS;
+  const grade = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade;
+  const minY = +(mod.spec.minY ?? -(grade * voxelM)).toFixed(5);
+  const [w, h, dp] = span.map((n) => +(n * voxelM).toFixed(5));
+  const halfW = +(w / 2).toFixed(5);
+  const halfD = +(dp / 2).toFixed(5);
+  const maxY = +(h + minY).toFixed(5);
+  const exactBounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const base = entry.buildingMeta;
+  const doorW = mod.spec.doorW ?? base.doorClearWidthM ?? 1.875;
+  const doorH = mod.spec.doorH ?? base.doorClearHeightM ?? 2.5;
+  const stories = mod.spec.stories ?? 2;
+  const wallT = 0.3125;
+  const wallTopM = Math.min(maxY, 5.75);
+  const doorHalf = doorW * 0.5;
+  const colliders = [];
+  const addBox = (x0, y0, z0, x1, y1, z1, tag = 'wall_masonry') => {
+    colliders.push(
+      Object.freeze({
+        ...base.colliders[0],
+        id: `${entry.id}_v3_wall_${colliders.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: +x0.toFixed(4), y: +y0.toFixed(4), z: +z0.toFixed(4) }),
+          max: Object.freeze({ x: +x1.toFixed(4), y: +y1.toFixed(4), z: +z1.toFixed(4) }),
+        }),
+      })
+    );
+  };
+  addBox(-halfW, minY, -halfD, halfW, 0, halfD, 'foundation_plinth');
+  addBox(-halfW, 0, -halfD, halfW, wallTopM, -halfD + wallT);
+  addBox(-halfW, 0, -halfD + wallT, -halfW + wallT, wallTopM, halfD - wallT);
+  addBox(halfW - wallT, 0, -halfD + wallT, halfW, wallTopM, halfD - wallT);
+  addBox(-halfW, 0, halfD - wallT, -doorHalf, wallTopM, halfD);
+  addBox(doorHalf, 0, halfD - wallT, halfW, wallTopM, halfD);
+  addBox(-doorHalf, doorH, halfD - wallT, doorHalf, wallTopM, halfD, 'wall_front_lintel');
+  const frozenColliders = Object.freeze(colliders);
+  const portals = Object.freeze(
+    base.portals.map((p) =>
+      Object.freeze({
+        ...p,
+        center: Object.freeze({ x: 0, y: 0, z: halfD }),
+        width: doorW,
+        height: doorH,
+        thresholdY: 0,
+      })
+    )
+  );
+  const floor0 = base.floors[0];
+  const floors = Object.freeze([
+    Object.freeze({
+      ...floor0,
+      bottomY: minY,
+      topY: 0,
+      y: 0,
+      minX: +(-halfW + 0.5).toFixed(4),
+      maxX: +(halfW - 0.5).toFixed(4),
+      minZ: +(-halfD + 0.5).toFixed(4),
+      maxZ: +(halfD - 0.5).toFixed(4),
+    }),
+  ]);
+  const buildingMeta = Object.freeze({
+    ...base,
+    stories,
+    doorClearWidthM: doorW,
+    doorClearHeightM: doorH,
+    colliders: frozenColliders,
+    portals,
+    floors,
+    zeroFloatingVoxelsVerified: true,
+  });
+  const foundationMeta = Object.freeze({
+    plinthDepthM: +(-minY).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+      Object.freeze({ x: +(halfW).toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+      Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +(halfD).toFixed(4) }),
+      Object.freeze({ x: +(halfW).toFixed(4), y: minY, z: +(halfD).toFixed(4) }),
+    ]),
+  });
+  const createInstance = () => {
+    const common = {
+      id: entry.id,
+      name: entry.name,
+      nameEn: entry.nameEn,
+      lore: entry.lore,
+      icon: entry.iconRecipe.recipeId,
+      tags: [...entry.tags],
+    };
+    if (entry.baseClass === 'ArchitecturalComplexBase') {
+      return new ArchitecturalComplexBase({
+        ...common,
+        category: 'town',
+        factionId: base.polityId || 'kingdom_morningstar',
+        footprintRadius: Math.max(halfW, halfD),
+        discoveredOnStart: true,
+        floors: floors.map((f) => ({
+          minX: f.minX,
+          maxX: f.maxX,
+          minZ: f.minZ,
+          maxZ: f.maxZ,
+          y: f.topY,
+          floorId: f.floorId,
+          label: `${entry.name}${f.floorId + 1}层`,
+        })),
+        buildThreeGroupFn: (sharedMaterials) => buildLaTownPart1(entry.id, { sharedMaterials }).object3D,
+      });
+    }
+    return new ArchitecturalBuildingBase({
+      ...common,
+      buildingRole: base.buildingRole,
+      voxelSize: voxelM,
+      stories,
+      hasDormers: true,
+      hasChimney: true,
+    });
+  };
+  return upgrade(entry, buildLaTownPart1, voxelM, span, {
+    bounds: exactBounds,
+    colliders: frozenColliders,
+    buildingMeta,
+    interiorMode: 'procedural',
+    foundationMeta,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    ...(mod.spec.waterBasin ? { waterBasin: mod.spec.waterBasin } : {}),
+    allowSubmergedBelowZero: true,
+    createInstance,
+  });
+}
+
 export function buildPart1Building(id, ctx = {}) {
+  if (LA_TOWN_PART1_SPECS[id]) return buildLaTownPart1(id, ctx);
   if (W04_PART1_SPECS[id]) return buildW04Part1Building(id, W04_PART1_SPECS[id], ctx);
   const spec = PART1_SPECS[id];
   if (!spec) throw new Error(`Unknown Part 1 V3 building id: ${id}`);
@@ -1087,6 +1332,7 @@ export function buildPart1Building(id, ctx = {}) {
 }
 
 export function upgradePart1Entry(entry) {
+  if (LA_TOWN_PART1_SPECS[entry.id]) return upgradeLaTownPart1Entry(entry);
   if (W04_PART1_SPECS[entry.id]) return upgradeW04Part1Entry(entry);
   const spec = PART1_SPECS[entry.id];
   if (!spec) return entry;

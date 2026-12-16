@@ -1,0 +1,651 @@
+[
+  {
+    "id": "c1_prem_sunmeadow_walled_courtyard_cottage",
+    "vertices": 295296,
+    "calls": 3,
+    "lod1": 115844,
+    "submitted": {
+      "vertices": 296234,
+      "calls": 5,
+      "triangles": 149128
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 20
+    },
+    "survey": {
+      "areaM2": 152.25,
+      "faces": {
+        "front": {
+          "areaM2": 43.527,
+          "relief": 0.704,
+          "contrast": 0.172,
+          "blankM": 1.063,
+          "corner": [
+            67,
+            17
+          ]
+        },
+        "rear": {
+          "areaM2": 43.527,
+          "relief": 0.736,
+          "contrast": 0.18,
+          "blankM": 0.438,
+          "corner": [
+            98,
+            9
+          ]
+        },
+        "left": {
+          "areaM2": 32.598,
+          "relief": 0.582,
+          "contrast": 0.287,
+          "blankM": 1.063,
+          "corner": [
+            50,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 32.598,
+          "relief": 0.686,
+          "contrast": 0.258,
+          "blankM": 0.313,
+          "corner": [
+            20,
+            22
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "0f0409d04159a0b158d947b8bdf3a1f581c8632658e0272c8b4eac376de9b20a",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_bridgehead_stone_general_shop",
+    "vertices": 282428,
+    "calls": 3,
+    "lod1": 125540,
+    "submitted": {
+      "vertices": 284514,
+      "calls": 5,
+      "triangles": 144616
+    },
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 221.79,
+      "faces": {
+        "front": {
+          "areaM2": 67.727,
+          "relief": 0.673,
+          "contrast": 0.184,
+          "blankM": 0.813,
+          "corner": [
+            115,
+            62
+          ]
+        },
+        "rear": {
+          "areaM2": 67.727,
+          "relief": 0.601,
+          "contrast": 0.199,
+          "blankM": 0.938,
+          "corner": [
+            46,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 43.168,
+          "relief": 0.631,
+          "contrast": 0.182,
+          "blankM": 0.563,
+          "corner": [
+            54,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 43.168,
+          "relief": 0.691,
+          "contrast": 0.17,
+          "blankM": 0.375,
+          "corner": [
+            23,
+            14
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "4eb349860ce13ac4061a53030692f807fad3756f6bfe56daf5bd3275918a695b",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_canal_hearth_two_story_tavern",
+    "vertices": 366668,
+    "calls": 3,
+    "lod1": 141312,
+    "submitted": {
+      "vertices": 367888,
+      "calls": 5,
+      "triangles": 185292
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 19
+    },
+    "survey": {
+      "areaM2": 218.594,
+      "faces": {
+        "front": {
+          "areaM2": 69.102,
+          "relief": 0.657,
+          "contrast": 0.2,
+          "blankM": 0.938,
+          "corner": [
+            95,
+            28
+          ]
+        },
+        "rear": {
+          "areaM2": 69.102,
+          "relief": 0.67,
+          "contrast": 0.132,
+          "blankM": 1.313,
+          "corner": [
+            54,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 40.195,
+          "relief": 0.65,
+          "contrast": 0.242,
+          "blankM": 0.438,
+          "corner": [
+            25,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 40.195,
+          "relief": 0.65,
+          "contrast": 0.241,
+          "blankM": 0.438,
+          "corner": [
+            25,
+            17
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "af081f0160beb2811a738dfd46d6fc024848094f2a9a8985855cac4df6b03cce",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_copperanvil_blast_smithy_workshop",
+    "vertices": 335944,
+    "calls": 3,
+    "lod1": 123804,
+    "submitted": {
+      "vertices": 336608,
+      "calls": 5,
+      "triangles": 168978
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 23
+    },
+    "survey": {
+      "areaM2": 231.586,
+      "faces": {
+        "front": {
+          "areaM2": 69.27,
+          "relief": 0.774,
+          "contrast": 0.131,
+          "blankM": 0.875,
+          "corner": [
+            90,
+            32
+          ]
+        },
+        "rear": {
+          "areaM2": 69.27,
+          "relief": 0.665,
+          "contrast": 0.156,
+          "blankM": 1.188,
+          "corner": [
+            41,
+            53
+          ]
+        },
+        "left": {
+          "areaM2": 46.523,
+          "relief": 0.795,
+          "contrast": 0.137,
+          "blankM": 0.375,
+          "corner": [
+            130,
+            13
+          ]
+        },
+        "right": {
+          "areaM2": 46.523,
+          "relief": 0.803,
+          "contrast": 0.139,
+          "blankM": 0.25,
+          "corner": [
+            113,
+            66
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "ac1a97052ae2203c23a5de6bcdd03d3b45661a6702f0fd3653c5ae8dbbced8ec",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_mistfen_skylight_apothecary_lab",
+    "vertices": 375596,
+    "calls": 3,
+    "lod1": 135664,
+    "submitted": {
+      "vertices": 376550,
+      "calls": 5,
+      "triangles": 189286
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 24
+    },
+    "survey": {
+      "areaM2": 165.444,
+      "faces": {
+        "front": {
+          "areaM2": 45.941,
+          "relief": 0.724,
+          "contrast": 0.177,
+          "blankM": 0.688,
+          "corner": [
+            47,
+            64
+          ]
+        },
+        "rear": {
+          "areaM2": 45.941,
+          "relief": 0.633,
+          "contrast": 0.176,
+          "blankM": 1.188,
+          "corner": [
+            46,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 36.781,
+          "relief": 0.637,
+          "contrast": 0.238,
+          "blankM": 0.375,
+          "corner": [
+            49,
+            12
+          ]
+        },
+        "right": {
+          "areaM2": 36.781,
+          "relief": 0.67,
+          "contrast": 0.212,
+          "blankM": 0.625,
+          "corner": [
+            47,
+            26
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "4173d24eec200b3e95f2a5534866463c383ffc759a161435bf205069bff1e30e",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_greyharbor_teak_fish_warehouse",
+    "vertices": 305400,
+    "calls": 3,
+    "lod1": 124200,
+    "submitted": {
+      "vertices": 307478,
+      "calls": 5,
+      "triangles": 156098
+    },
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 19
+    },
+    "survey": {
+      "areaM2": 203.968,
+      "faces": {
+        "front": {
+          "areaM2": 61.281,
+          "relief": 0.689,
+          "contrast": 0.224,
+          "blankM": 0.875,
+          "corner": [
+            156,
+            61
+          ]
+        },
+        "rear": {
+          "areaM2": 61.281,
+          "relief": 0.624,
+          "contrast": 0.235,
+          "blankM": 0.688,
+          "corner": [
+            118,
+            18
+          ]
+        },
+        "left": {
+          "areaM2": 40.703,
+          "relief": 0.645,
+          "contrast": 0.239,
+          "blankM": 0.5,
+          "corner": [
+            21,
+            31
+          ]
+        },
+        "right": {
+          "areaM2": 40.703,
+          "relief": 0.652,
+          "contrast": 0.235,
+          "blankM": 0.5,
+          "corner": [
+            78,
+            31
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "78609cbec842fc3f0e55a6344bea15b52c04e55c6e74a1c71dbde1bcf0d2f3f3",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_royal_road_coaching_inn_yard",
+    "vertices": 332844,
+    "calls": 3,
+    "lod1": 151428,
+    "submitted": {
+      "vertices": 335212,
+      "calls": 5,
+      "triangles": 170302
+    },
+    "channels": {
+      "clothParts": 16,
+      "glassPanes": 20
+    },
+    "survey": {
+      "areaM2": 265.96,
+      "faces": {
+        "front": {
+          "areaM2": 82.414,
+          "relief": 0.726,
+          "contrast": 0.133,
+          "blankM": 1.438,
+          "corner": [
+            84,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 82.414,
+          "relief": 0.6,
+          "contrast": 0.191,
+          "blankM": 1.063,
+          "corner": [
+            56,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 50.566,
+          "relief": 0.648,
+          "contrast": 0.163,
+          "blankM": 0.813,
+          "corner": [
+            108,
+            10
+          ]
+        },
+        "right": {
+          "areaM2": 50.566,
+          "relief": 0.677,
+          "contrast": 0.161,
+          "blankM": 0.313,
+          "corner": [
+            26,
+            10
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "d0303f991a179da4b737258c507308b5fb1907a1ff9c437a0a36987251aae1da",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_karst_wharf_subterranean_post",
+    "vertices": 269184,
+    "calls": 3,
+    "lod1": 112312,
+    "submitted": {
+      "vertices": 269268,
+      "calls": 4,
+      "triangles": 134634
+    },
+    "channels": {
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 175.444,
+      "faces": {
+        "front": {
+          "areaM2": 53.32,
+          "relief": 0.701,
+          "contrast": 0.241,
+          "blankM": 0.813,
+          "corner": [
+            75,
+            56
+          ]
+        },
+        "rear": {
+          "areaM2": 53.32,
+          "relief": 0.629,
+          "contrast": 0.258,
+          "blankM": 0.938,
+          "corner": [
+            134,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 34.402,
+          "relief": 0.678,
+          "contrast": 0.277,
+          "blankM": 0.375,
+          "corner": [
+            72,
+            10
+          ]
+        },
+        "right": {
+          "areaM2": 34.402,
+          "relief": 0.645,
+          "contrast": 0.295,
+          "blankM": 0.5,
+          "corner": [
+            50,
+            36
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "e81b86a78a9c015f5e70fe1a408e8516cef49a83f58399a95784a18c1bfd31f4",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_emeraldbough_silk_florist_pavilion",
+    "vertices": 289948,
+    "calls": 3,
+    "lod1": 124684,
+    "submitted": {
+      "vertices": 292034,
+      "calls": 5,
+      "triangles": 148376
+    },
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 199.266,
+      "faces": {
+        "front": {
+          "areaM2": 58.113,
+          "relief": 0.677,
+          "contrast": 0.202,
+          "blankM": 0.813,
+          "corner": [
+            139,
+            60
+          ]
+        },
+        "rear": {
+          "areaM2": 58.113,
+          "relief": 0.619,
+          "contrast": 0.252,
+          "blankM": 0.938,
+          "corner": [
+            36,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 41.52,
+          "relief": 0.668,
+          "contrast": 0.225,
+          "blankM": 0.438,
+          "corner": [
+            49,
+            22
+          ]
+        },
+        "right": {
+          "areaM2": 41.52,
+          "relief": 0.684,
+          "contrast": 0.208,
+          "blankM": 0.313,
+          "corner": [
+            22,
+            10
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "ed753eabe3713f026d50933fdc4d9aac29192af4cc24ddde8f1b99b47b969fa5",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_prem_ironthorn_fur_armory_trading_hall",
+    "vertices": 331612,
+    "calls": 3,
+    "lod1": 137524,
+    "submitted": {
+      "vertices": 332840,
+      "calls": 5,
+      "triangles": 167768
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 224.79,
+      "faces": {
+        "front": {
+          "areaM2": 70.051,
+          "relief": 0.67,
+          "contrast": 0.198,
+          "blankM": 0.875,
+          "corner": [
+            157,
+            62
+          ]
+        },
+        "rear": {
+          "areaM2": 70.051,
+          "relief": 0.576,
+          "contrast": 0.214,
+          "blankM": 1.188,
+          "corner": [
+            44,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 42.344,
+          "relief": 0.614,
+          "contrast": 0.241,
+          "blankM": 0.563,
+          "corner": [
+            48,
+            13
+          ]
+        },
+        "right": {
+          "areaM2": 42.344,
+          "relief": 0.613,
+          "contrast": 0.248,
+          "blankM": 0.563,
+          "corner": [
+            48,
+            22
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "0a235f98c951ddf2ede72313dd780bab2c7e86bca3d800c360b1a46613a6cdcf",
+    "status": "PASS",
+    "errors": []
+  }
+]

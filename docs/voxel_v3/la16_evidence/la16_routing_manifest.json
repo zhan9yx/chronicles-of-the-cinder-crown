@@ -1,0 +1,780 @@
+{
+  "schemaVersion": "1.0.0",
+  "session": "Session 2 - LA16",
+  "baselineCommit": "be8a991",
+  "auditedUnder": "Neon Skill 15 + Turn 14 Zero-Conflict Review",
+  "zeroConflictPolicy": "Contains ONLY 10 brand-new la16_*.js modules + this manifest + verification evidence. Zero tracked files modified.",
+  "modules": [
+    {
+      "seat": "Carbon-01",
+      "id": "c9_blp_deepwell_outpost_stockade",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_deepwell_outpost_stockade.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 34688,
+      "sha256": "c569a10bf2b8dde1398c84ac19ad66adef9de02bab180a5368ac77bb4b174eb7",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 224.93,
+        "weak": [],
+        "vertices": 135604,
+        "draws": 3,
+        "lod1": 64196,
+        "lod1Draws": 3,
+        "bufMinY": -0.875,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -6.0938,
+            "y": -0.875,
+            "z": -5.625
+          },
+          "max": {
+            "x": 6.0938,
+            "y": 10.1875,
+            "z": 5.625
+          }
+        },
+        "channels": {
+          "glassPanes": 11,
+          "clothParts": 5
+        },
+        "faces": {
+          "front": {
+            "areaM2": 61.164,
+            "relief": 0.563,
+            "contrast": 0.141,
+            "blankM": 1.25,
+            "corner": [
+              18,
+              17
+            ]
+          },
+          "rear": {
+            "areaM2": 61.164,
+            "relief": 0.577,
+            "contrast": 0.189,
+            "blankM": 1.25,
+            "corner": [
+              164,
+              17
+            ]
+          },
+          "left": {
+            "areaM2": 51.301,
+            "relief": 0.478,
+            "contrast": 0.204,
+            "blankM": 1.25,
+            "corner": [
+              148,
+              17
+            ]
+          },
+          "right": {
+            "areaM2": 51.301,
+            "relief": 0.482,
+            "contrast": 0.202,
+            "blankM": 1.25,
+            "corner": [
+              18,
+              17
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-02",
+      "id": "c9_blp_riverbank_amphibious_depot",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_riverbank_amphibious_depot.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 29721,
+      "sha256": "f493d1b0a4bc3ddbc1c7bd22351c663a72deaed6863f28f17184ad3e104028a2",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 147,
+        "weak": [],
+        "vertices": 98092,
+        "draws": 2,
+        "lod1": 42156,
+        "lod1Draws": 2,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.4688,
+            "y": -1,
+            "z": -3.8438
+          },
+          "max": {
+            "x": 5.4688,
+            "y": 10,
+            "z": 3.8438
+          }
+        },
+        "channels": {
+          "glassPanes": 18,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 40.195,
+            "relief": 0.648,
+            "contrast": 0.203,
+            "blankM": 1.438,
+            "corner": [
+              88,
+              33
+            ]
+          },
+          "rear": {
+            "areaM2": 40.195,
+            "relief": 0.613,
+            "contrast": 0.284,
+            "blankM": 0.813,
+            "corner": [
+              69,
+              39
+            ]
+          },
+          "left": {
+            "areaM2": 33.305,
+            "relief": 0.574,
+            "contrast": 0.196,
+            "blankM": 1.063,
+            "corner": [
+              59,
+              33
+            ]
+          },
+          "right": {
+            "areaM2": 33.305,
+            "relief": 0.67,
+            "contrast": 0.177,
+            "blankM": 0.625,
+            "corner": [
+              28,
+              39
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-03",
+      "id": "c9_blp_peace_arbor_memorial_arch",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_peace_arbor_memorial_arch.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 28943,
+      "sha256": "059d40fe638edfe35d73a7df0b559d2ffb234a3b3f9302c002504b3b9d4d4927",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 114.938,
+        "weak": [],
+        "vertices": 165472,
+        "draws": 3,
+        "lod1": 54288,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.125,
+            "y": -1,
+            "z": -2.5313
+          },
+          "max": {
+            "x": 5.125,
+            "y": 9.5625,
+            "z": 2.5313
+          }
+        },
+        "channels": {
+          "glassPanes": 20,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 39.293,
+            "relief": 0.678,
+            "contrast": 0.15,
+            "blankM": 0.688,
+            "corner": [
+              35,
+              100
+            ]
+          },
+          "rear": {
+            "areaM2": 39.293,
+            "relief": 0.712,
+            "contrast": 0.115,
+            "blankM": 0.688,
+            "corner": [
+              35,
+              100
+            ]
+          },
+          "left": {
+            "areaM2": 18.176,
+            "relief": 0.652,
+            "contrast": 0.127,
+            "blankM": 0.688,
+            "corner": [
+              40,
+              100
+            ]
+          },
+          "right": {
+            "areaM2": 18.176,
+            "relief": 0.65,
+            "contrast": 0.134,
+            "blankM": 0.688,
+            "corner": [
+              40,
+              100
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-04",
+      "id": "c9_blp_garland_ribbon_belltower",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_garland_ribbon_belltower.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 31700,
+      "sha256": "63842b4ce794b269511a3c096274c45bda02dbfab288433d1c5a306e1434646d",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 204.218,
+        "weak": [],
+        "vertices": 82424,
+        "draws": 3,
+        "lod1": 45060,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.0313,
+            "y": -1,
+            "z": -4.0313
+          },
+          "max": {
+            "x": 4.0313,
+            "y": 14.1875,
+            "z": 4.0313
+          }
+        },
+        "channels": {
+          "glassPanes": 12,
+          "clothParts": 8,
+          "kineticParts": 1
+        },
+        "faces": {
+          "front": {
+            "areaM2": 51.207,
+            "relief": 0.582,
+            "contrast": 0.051,
+            "blankM": 1.125,
+            "corner": [
+              45,
+              21
+            ]
+          },
+          "rear": {
+            "areaM2": 51.207,
+            "relief": 0.582,
+            "contrast": 0.052,
+            "blankM": 1.125,
+            "corner": [
+              45,
+              21
+            ]
+          },
+          "left": {
+            "areaM2": 50.902,
+            "relief": 0.582,
+            "contrast": 0.05,
+            "blankM": 1.125,
+            "corner": [
+              45,
+              21
+            ]
+          },
+          "right": {
+            "areaM2": 50.902,
+            "relief": 0.582,
+            "contrast": 0.051,
+            "blankM": 1.125,
+            "corner": [
+              45,
+              21
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-05",
+      "id": "c9_blp_wheatsheaf_festive_hall",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_wheatsheaf_festive_hall.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 34911,
+      "sha256": "fed76a6a598c36653dbe2865edde77291d43c0c8a63a8e0602a94af98bd309b5",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 209.062,
+        "weak": [],
+        "vertices": 115588,
+        "draws": 3,
+        "lod1": 59460,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.6563,
+            "y": -1,
+            "z": -5.1875
+          },
+          "max": {
+            "x": 5.6563,
+            "y": 10.0625,
+            "z": 5.1875
+          }
+        },
+        "channels": {
+          "glassPanes": 24,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 59.047,
+            "relief": 0.666,
+            "contrast": 0.09,
+            "blankM": 0.875,
+            "corner": [
+              77,
+              96
+            ]
+          },
+          "rear": {
+            "areaM2": 59.047,
+            "relief": 0.576,
+            "contrast": 0.087,
+            "blankM": 0.938,
+            "corner": [
+              77,
+              74
+            ]
+          },
+          "left": {
+            "areaM2": 45.484,
+            "relief": 0.481,
+            "contrast": 0.071,
+            "blankM": 1.938,
+            "corner": [
+              75,
+              31
+            ]
+          },
+          "right": {
+            "areaM2": 45.484,
+            "relief": 0.641,
+            "contrast": 0.108,
+            "blankM": 0.5,
+            "corner": [
+              33,
+              19
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-06",
+      "id": "c9_blp_pinebough_lantern_waystation",
+      "modulePath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la16_pinebough_lantern_waystation.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart2.js",
+      "bytes": 31860,
+      "sha256": "e1e8a264bcaade3e1b80ff62c2aa290173cabb41d740caf72dd4b49c8e59cba6",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 144.586,
+        "weak": [],
+        "vertices": 163768,
+        "draws": 3,
+        "lod1": 71040,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.7813,
+            "y": -1,
+            "z": -3.0313
+          },
+          "max": {
+            "x": 4.7813,
+            "y": 9.625,
+            "z": 3.0313
+          }
+        },
+        "channels": {
+          "glassPanes": 30,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 46.73,
+            "relief": 0.783,
+            "contrast": 0.063,
+            "blankM": 0.938,
+            "corner": [
+              34,
+              36
+            ]
+          },
+          "rear": {
+            "areaM2": 46.73,
+            "relief": 0.553,
+            "contrast": 0.141,
+            "blankM": 1.25,
+            "corner": [
+              34,
+              23
+            ]
+          },
+          "left": {
+            "areaM2": 25.563,
+            "relief": 0.489,
+            "contrast": 0.149,
+            "blankM": 1.438,
+            "corner": [
+              54,
+              16
+            ]
+          },
+          "right": {
+            "areaM2": 25.563,
+            "relief": 0.726,
+            "contrast": 0.082,
+            "blankM": 0.688,
+            "corner": [
+              74,
+              35
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-07",
+      "id": "c7_town_lord_manor_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t1.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/territory_town_building_kits/mastercraftPart1.js",
+      "bytes": 28211,
+      "sha256": "7d3c69a7e7dd44c487cd63e47e6f43a77d7a5c5a87c83d820e143c6fa4d3883a",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 186.556,
+        "weak": [],
+        "vertices": 98744,
+        "draws": 3,
+        "lod1": 55548,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.1875,
+            "y": -1,
+            "z": -4.125
+          },
+          "max": {
+            "x": 5.1875,
+            "y": 10.4375,
+            "z": 4.125
+          }
+        },
+        "channels": {
+          "glassPanes": 19,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 54.059,
+            "relief": 0.59,
+            "contrast": 0.045,
+            "blankM": 0.938,
+            "corner": [
+              43,
+              19
+            ]
+          },
+          "rear": {
+            "areaM2": 54.059,
+            "relief": 0.503,
+            "contrast": 0.048,
+            "blankM": 1.188,
+            "corner": [
+              68,
+              19
+            ]
+          },
+          "left": {
+            "areaM2": 39.219,
+            "relief": 0.457,
+            "contrast": 0.069,
+            "blankM": 1.313,
+            "corner": [
+              70,
+              16
+            ]
+          },
+          "right": {
+            "areaM2": 39.219,
+            "relief": 0.513,
+            "contrast": 0.046,
+            "blankM": 1.313,
+            "corner": [
+              70,
+              19
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-08",
+      "id": "c7_town_lord_manor_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_lord_manor_t2.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/territory_town_building_kits/mastercraftPart1.js",
+      "bytes": 30649,
+      "sha256": "f5fb17b981211ef737fd19a25a4231752491dc73cfee3018d273e0d07e0f5d62",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 189.656,
+        "weak": [],
+        "vertices": 146816,
+        "draws": 3,
+        "lod1": 60264,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.0313,
+            "y": -1,
+            "z": -4.0625
+          },
+          "max": {
+            "x": 5.0313,
+            "y": 11.8125,
+            "z": 4.0625
+          }
+        },
+        "channels": {
+          "glassPanes": 24,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 54.586,
+            "relief": 0.62,
+            "contrast": 0.141,
+            "blankM": 1.438,
+            "corner": [
+              85,
+              36
+            ]
+          },
+          "rear": {
+            "areaM2": 54.586,
+            "relief": 0.682,
+            "contrast": 0.108,
+            "blankM": 0.75,
+            "corner": [
+              153,
+              22
+            ]
+          },
+          "left": {
+            "areaM2": 40.242,
+            "relief": 0.53,
+            "contrast": 0.129,
+            "blankM": 0.688,
+            "corner": [
+              59,
+              34
+            ]
+          },
+          "right": {
+            "areaM2": 40.242,
+            "relief": 0.491,
+            "contrast": 0.147,
+            "blankM": 1,
+            "corner": [
+              28,
+              22
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-09",
+      "id": "c7_town_granary_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t1.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/territory_town_building_kits/mastercraftPart1.js",
+      "bytes": 30712,
+      "sha256": "327a5a23f07b5895abc8953bfd60702a27f39d17af3378d43d48273a02e59a7c",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 184.852,
+        "weak": [],
+        "vertices": 96388,
+        "draws": 3,
+        "lod1": 47152,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.1563,
+            "y": -1,
+            "z": -4.875
+          },
+          "max": {
+            "x": 5.1563,
+            "y": 8.5625,
+            "z": 4.875
+          }
+        },
+        "channels": {
+          "glassPanes": 15,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 52.176,
+            "relief": 0.632,
+            "contrast": 0.066,
+            "blankM": 1.438,
+            "corner": [
+              87,
+              21
+            ]
+          },
+          "rear": {
+            "areaM2": 52.176,
+            "relief": 0.591,
+            "contrast": 0.027,
+            "blankM": 0.875,
+            "corner": [
+              73,
+              77
+            ]
+          },
+          "left": {
+            "areaM2": 40.25,
+            "relief": 0.696,
+            "contrast": 0.034,
+            "blankM": 0.438,
+            "corner": [
+              32,
+              21
+            ]
+          },
+          "right": {
+            "areaM2": 40.25,
+            "relief": 0.696,
+            "contrast": 0.034,
+            "blankM": 0.438,
+            "corner": [
+              32,
+              21
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-10",
+      "id": "c7_town_granary_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la16_town_granary_t2.js",
+      "targetCoordinator": "src/content/packs/settlement_layouts/territory_town_building_kits/mastercraftPart1.js",
+      "bytes": 33579,
+      "sha256": "232ad0425f8be2d2a7bf6ae1f12dfac3ec9170fc007eb7298d5d4bd108bb92b7",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 189.064,
+        "weak": [],
+        "vertices": 205064,
+        "draws": 3,
+        "lod1": 83124,
+        "lod1Draws": 3,
+        "bufMinY": -0.875,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -6.2188,
+            "y": -0.875,
+            "z": -4.6563
+          },
+          "max": {
+            "x": 6.2188,
+            "y": 10.5,
+            "z": 4.6563
+          }
+        },
+        "channels": {
+          "glassPanes": 21,
+          "clothParts": 5
+        },
+        "faces": {
+          "front": {
+            "areaM2": 50.391,
+            "relief": 0.604,
+            "contrast": 0.273,
+            "blankM": 1.625,
+            "corner": [
+              80,
+              28
+            ]
+          },
+          "rear": {
+            "areaM2": 50.391,
+            "relief": 0.494,
+            "contrast": 0.402,
+            "blankM": 1.063,
+            "corner": [
+              34,
+              81
+            ]
+          },
+          "left": {
+            "areaM2": 44.141,
+            "relief": 0.522,
+            "contrast": 0.347,
+            "blankM": 1.313,
+            "corner": [
+              80,
+              73
+            ]
+          },
+          "right": {
+            "areaM2": 44.141,
+            "relief": 0.573,
+            "contrast": 0.226,
+            "blankM": 1.188,
+            "corner": [
+              81,
+              28
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,795 @@
+{
+  "wave": "LA18",
+  "baselineCommit": "be8a991",
+  "checked": 10,
+  "passed": 10,
+  "failed": 0,
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "entries": [
+    {
+      "status": "PASS",
+      "entryId": "c7_town_guild_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_guild_t2.js",
+      "bytes": 31039,
+      "sha256": "6f3360c354931f39193ef74e6d19c27a1d98b73ad483260f47f9ff6fc6b7d2ca",
+      "lod0": {
+        "vertices": 110156,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 65024,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -1,
+          "z": -3.4063
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 10.75,
+          "z": 3.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 10,
+        "kineticParts": 1
+      },
+      "areaM2": 170.64,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 53.746,
+          "relief": 0.727,
+          "contrast": 0.119,
+          "blankM": 0.875,
+          "corner": [
+            88,
+            89
+          ]
+        },
+        "rear": {
+          "areaM2": 53.746,
+          "relief": 0.631,
+          "contrast": 0.064,
+          "blankM": 0.75,
+          "corner": [
+            42,
+            57
+          ]
+        },
+        "left": {
+          "areaM2": 31.574,
+          "relief": 0.599,
+          "contrast": 0.075,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            73
+          ]
+        },
+        "right": {
+          "areaM2": 31.574,
+          "relief": 0.599,
+          "contrast": 0.075,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            73
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_palisade_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_palisade_t1.js",
+      "bytes": 23825,
+      "sha256": "d3299c727e6f516f00eb450aa1fa3b42747c67127ac2c23f7dd6e35afda9cea5",
+      "lod0": {
+        "vertices": 78012,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 38864,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.4063,
+          "y": -1,
+          "z": -2.4063
+        },
+        "max": {
+          "x": 4.4063,
+          "y": 5.0625,
+          "z": 2.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6
+      },
+      "areaM2": 76.672,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 27.289,
+          "relief": 0.562,
+          "contrast": 0.302,
+          "blankM": 0.688,
+          "corner": [
+            20,
+            37
+          ]
+        },
+        "rear": {
+          "areaM2": 27.289,
+          "relief": 0.716,
+          "contrast": 0.145,
+          "blankM": 0.625,
+          "corner": [
+            20,
+            22
+          ]
+        },
+        "left": {
+          "areaM2": 11.047,
+          "relief": 0.499,
+          "contrast": 0.247,
+          "blankM": 0.875,
+          "corner": [
+            52,
+            37
+          ]
+        },
+        "right": {
+          "areaM2": 11.047,
+          "relief": 0.499,
+          "contrast": 0.247,
+          "blankM": 0.875,
+          "corner": [
+            52,
+            37
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_stonewall_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_stonewall_t2.js",
+      "bytes": 22486,
+      "sha256": "515f2edc755839219d1c596441f095ed3d844c1516c306e19cb4bc41de303aed",
+      "lod0": {
+        "vertices": 117532,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 52728,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -0.875,
+          "z": -3.3438
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 7.75,
+          "z": 3.3438
+        }
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6
+      },
+      "areaM2": 158.72,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55.352,
+          "relief": 0.544,
+          "contrast": 0.305,
+          "blankM": 0.688,
+          "corner": [
+            20,
+            77
+          ]
+        },
+        "rear": {
+          "areaM2": 55.352,
+          "relief": 0.46,
+          "contrast": 0.367,
+          "blankM": 1.688,
+          "corner": [
+            149,
+            21
+          ]
+        },
+        "left": {
+          "areaM2": 24.008,
+          "relief": 0.514,
+          "contrast": 0.34,
+          "blankM": 0.813,
+          "corner": [
+            64,
+            79
+          ]
+        },
+        "right": {
+          "areaM2": 24.008,
+          "relief": 0.514,
+          "contrast": 0.332,
+          "blankM": 0.813,
+          "corner": [
+            64,
+            79
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_woodgate_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_woodgate_t1.js",
+      "bytes": 28343,
+      "sha256": "fc8b0e8dd541cb5e257bde5b857b9f647a2c56144713974d951edbc6f5696f9c",
+      "lod0": {
+        "vertices": 95076,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 45784,
+        "draws": 2
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.7188,
+          "y": -1,
+          "z": -2.5313
+        },
+        "max": {
+          "x": 4.7188,
+          "y": 8.5,
+          "z": 2.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6
+      },
+      "areaM2": 115.336,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 38.391,
+          "relief": 0.49,
+          "contrast": 0.271,
+          "blankM": 1.188,
+          "corner": [
+            31,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 38.391,
+          "relief": 0.517,
+          "contrast": 0.21,
+          "blankM": 1.188,
+          "corner": [
+            123,
+            21
+          ]
+        },
+        "left": {
+          "areaM2": 19.277,
+          "relief": 0.555,
+          "contrast": 0.226,
+          "blankM": 1.063,
+          "corner": [
+            48,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 19.277,
+          "relief": 0.565,
+          "contrast": 0.22,
+          "blankM": 1.063,
+          "corner": [
+            48,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_watchtower_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_watchtower_t1.js",
+      "bytes": 30275,
+      "sha256": "0a8a6b0d43ee999823e2735992d74b9380426524a93f8c8604ec9b41476be18d",
+      "lod0": {
+        "vertices": 115456,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 48056,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -3.5313,
+          "y": -1,
+          "z": -3.5313
+        },
+        "max": {
+          "x": 3.5313,
+          "y": 8.9375,
+          "z": 3.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "areaM2": 98.938,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 25.332,
+          "relief": 0.61,
+          "contrast": 0.126,
+          "blankM": 1.188,
+          "corner": [
+            63,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 25.332,
+          "relief": 0.643,
+          "contrast": 0.14,
+          "blankM": 0.625,
+          "corner": [
+            32,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 24.137,
+          "relief": 0.619,
+          "contrast": 0.159,
+          "blankM": 0.625,
+          "corner": [
+            32,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 24.137,
+          "relief": 0.626,
+          "contrast": 0.137,
+          "blankM": 0.625,
+          "corner": [
+            32,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_beacontower_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_beacontower_t2.js",
+      "bytes": 33078,
+      "sha256": "4dc89d2fd455a13cab6294b95c22cf7f083b9bf21d3911b7177b383395c374de",
+      "lod0": {
+        "vertices": 124988,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 68032,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -3.2813,
+          "y": -1,
+          "z": -3.6563
+        },
+        "max": {
+          "x": 3.2813,
+          "y": 13.1875,
+          "z": 3.6563
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticParts": 1
+      },
+      "areaM2": 180.656,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 46.055,
+          "relief": 0.55,
+          "contrast": 0.171,
+          "blankM": 1.438,
+          "corner": [
+            62,
+            24
+          ]
+        },
+        "rear": {
+          "areaM2": 46.055,
+          "relief": 0.574,
+          "contrast": 0.174,
+          "blankM": 0.875,
+          "corner": [
+            107,
+            123
+          ]
+        },
+        "left": {
+          "areaM2": 44.273,
+          "relief": 0.579,
+          "contrast": 0.177,
+          "blankM": 0.875,
+          "corner": [
+            107,
+            123
+          ]
+        },
+        "right": {
+          "areaM2": 44.273,
+          "relief": 0.553,
+          "contrast": 0.176,
+          "blankM": 0.938,
+          "corner": [
+            67,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_market_stalls_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_stalls_t1.js",
+      "bytes": 31454,
+      "sha256": "f0d6e5e4129453987cf1be8e75f220635ed8da17f2218875f09cc9ad0bcebc07",
+      "lod0": {
+        "vertices": 61752,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 35776,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.2188,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 5.2188,
+          "y": 6.375,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 8
+      },
+      "areaM2": 89.586,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 31.23,
+          "relief": 0.801,
+          "contrast": 0.101,
+          "blankM": 0.75,
+          "corner": [
+            85,
+            38
+          ]
+        },
+        "rear": {
+          "areaM2": 31.23,
+          "relief": 0.855,
+          "contrast": 0.037,
+          "blankM": 0.688,
+          "corner": [
+            58,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 13.563,
+          "relief": 0.834,
+          "contrast": 0.06,
+          "blankM": 0.375,
+          "corner": [
+            111,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 13.563,
+          "relief": 0.837,
+          "contrast": 0.058,
+          "blankM": 0.375,
+          "corner": [
+            111,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_market_depot_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_depot_t2.js",
+      "bytes": 43296,
+      "sha256": "d6d71d6342162ba34ca75d3da89f5c82219a809cb6a1768baa9242b826f2fbc6",
+      "lod0": {
+        "vertices": 150232,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 73500,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -1,
+          "z": -4.6875
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 9.9375,
+          "z": 4.6875
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 6,
+        "kineticParts": 1
+      },
+      "areaM2": 187.288,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 52.652,
+          "relief": 0.684,
+          "contrast": 0.122,
+          "blankM": 0.625,
+          "corner": [
+            62,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 52.652,
+          "relief": 0.627,
+          "contrast": 0.138,
+          "blankM": 1,
+          "corner": [
+            47,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 40.992,
+          "relief": 0.586,
+          "contrast": 0.113,
+          "blankM": 1.313,
+          "corner": [
+            61,
+            39
+          ]
+        },
+        "right": {
+          "areaM2": 40.992,
+          "relief": 0.581,
+          "contrast": 0.131,
+          "blankM": 1.063,
+          "corner": [
+            105,
+            40
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_housing_cottage_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_housing_cottage_t1.js",
+      "bytes": 26728,
+      "sha256": "f7bb5159c275a451e3ae442427059122ec170fd016902f5853c34fb31ad19ac4",
+      "lod0": {
+        "vertices": 130760,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 56564,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -0.875,
+          "z": -4.4688
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 8.4375,
+          "z": 4.4688
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "areaM2": 127.968,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 35.648,
+          "relief": 0.566,
+          "contrast": 0.194,
+          "blankM": 1.188,
+          "corner": [
+            81,
+            32
+          ]
+        },
+        "rear": {
+          "areaM2": 35.648,
+          "relief": 0.567,
+          "contrast": 0.218,
+          "blankM": 1.125,
+          "corner": [
+            43,
+            64
+          ]
+        },
+        "left": {
+          "areaM2": 28.336,
+          "relief": 0.472,
+          "contrast": 0.319,
+          "blankM": 1.313,
+          "corner": [
+            68,
+            21
+          ]
+        },
+        "right": {
+          "areaM2": 28.336,
+          "relief": 0.567,
+          "contrast": 0.26,
+          "blankM": 1.5,
+          "corner": [
+            63,
+            64
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_civic_well_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_civic_well_pavilion.js",
+      "bytes": 26429,
+      "sha256": "a1b253ff902cbc0968a1be5005593c0b8a0b2f7391d3d675cc62027c884dae35",
+      "lod0": {
+        "vertices": 112268,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 58840,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "bounds": {
+        "min": {
+          "x": -4.0313,
+          "y": -1,
+          "z": -4.0313
+        },
+        "max": {
+          "x": 4.0313,
+          "y": 8.5625,
+          "z": 4.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "areaM2": 57.86,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 14.02,
+          "relief": 0.724,
+          "contrast": 0.262,
+          "blankM": 0.625,
+          "corner": [
+            44,
+            22
+          ]
+        },
+        "rear": {
+          "areaM2": 14.02,
+          "relief": 0.723,
+          "contrast": 0.264,
+          "blankM": 0.625,
+          "corner": [
+            44,
+            22
+          ]
+        },
+        "left": {
+          "areaM2": 14.91,
+          "relief": 0.761,
+          "contrast": 0.229,
+          "blankM": 0.625,
+          "corner": [
+            44,
+            22
+          ]
+        },
+        "right": {
+          "areaM2": 14.91,
+          "relief": 0.724,
+          "contrast": 0.266,
+          "blankM": 0.625,
+          "corner": [
+            44,
+            22
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

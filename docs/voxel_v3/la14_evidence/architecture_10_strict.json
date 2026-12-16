@@ -1,0 +1,689 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA14-warfront10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "lowReliefCount": 0,
+    "invalidShellCount": 0,
+    "hybridBudgetViolations": 0,
+    "invalidLod1Count": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c8_war_frontline_command_camp",
+      "shortName": "frontline_command_camp",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_frontline_command_camp.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.0313,
+          "y": -0.875,
+          "z": -4.4063
+        },
+        "max": {
+          "x": 6.0313,
+          "y": 10.25,
+          "z": 4.4063
+        }
+      },
+      "lod0Vertices": 141028,
+      "lod1Vertices": 75732,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 142816,
+        "calls": 5,
+        "triangles": 73430
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 132.304,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 39.504,
+            "relief": 0.665,
+            "contrast": 0.212,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 39.504,
+            "relief": 0.618,
+            "contrast": 0.241,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 26.648,
+            "relief": 0.651,
+            "contrast": 0.255,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 26.648,
+            "relief": 0.651,
+            "contrast": 0.257,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_beacon_signal_tower",
+      "shortName": "beacon_signal_tower",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_beacon_signal_tower.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -3.6563,
+          "y": -0.875,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 3.6563,
+          "y": 12.25,
+          "z": 4.2188
+        }
+      },
+      "lod0Vertices": 143060,
+      "lod1Vertices": 66448,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 144308,
+        "calls": 4,
+        "triangles": 73502
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 26
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 218.252,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 54.563,
+            "relief": 0.62,
+            "contrast": 0.222,
+            "blankM": 0.5
+          },
+          "rear": {
+            "areaM2": 54.563,
+            "relief": 0.641,
+            "contrast": 0.192,
+            "blankM": 0.438
+          },
+          "left": {
+            "areaM2": 54.563,
+            "relief": 0.641,
+            "contrast": 0.192,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 54.563,
+            "relief": 0.641,
+            "contrast": 0.202,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_field_triage_pavilion",
+      "shortName": "field_triage_pavilion",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_field_triage_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.4688,
+          "y": -0.875,
+          "z": -5.3438
+        },
+        "max": {
+          "x": 6.4688,
+          "y": 7.5,
+          "z": 5.3438
+        }
+      },
+      "lod0Vertices": 74540,
+      "lod1Vertices": 45288,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 76328,
+        "calls": 4,
+        "triangles": 40186
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 122.452,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.398,
+            "relief": 0.689,
+            "contrast": 0.069,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 37.398,
+            "relief": 0.657,
+            "contrast": 0.04,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 23.828,
+            "relief": 0.712,
+            "contrast": 0.066,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 23.828,
+            "relief": 0.668,
+            "contrast": 0.05,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_patrol_watch_post",
+      "shortName": "patrol_watch_post",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_patrol_watch_post.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -3.7813,
+          "y": -0.875,
+          "z": -4.4688
+        },
+        "max": {
+          "x": 3.7813,
+          "y": 11.125,
+          "z": 4.4688
+        }
+      },
+      "lod0Vertices": 65672,
+      "lod1Vertices": 39068,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 66900,
+        "calls": 5,
+        "triangles": 34798
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 21
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 153.492,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.176,
+            "relief": 0.626,
+            "contrast": 0.176,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 38.176,
+            "relief": 0.56,
+            "contrast": 0.19,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 38.57,
+            "relief": 0.566,
+            "contrast": 0.195,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 38.57,
+            "relief": 0.566,
+            "contrast": 0.195,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_calamity_observatory_pavilion",
+      "shortName": "calamity_observatory_pavilion",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_calamity_observatory_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -3.9063,
+          "y": -0.875,
+          "z": -3.9063
+        },
+        "max": {
+          "x": 3.9063,
+          "y": 10.6875,
+          "z": 3.9063
+        }
+      },
+      "lod0Vertices": 295796,
+      "lod1Vertices": 138424,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 297048,
+        "calls": 5,
+        "triangles": 149872
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 27
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 144.086,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 35.922,
+            "relief": 0.874,
+            "contrast": 0.085,
+            "blankM": 0.438
+          },
+          "rear": {
+            "areaM2": 35.922,
+            "relief": 0.87,
+            "contrast": 0.101,
+            "blankM": 0.313
+          },
+          "left": {
+            "areaM2": 36.121,
+            "relief": 0.861,
+            "contrast": 0.105,
+            "blankM": 0.313
+          },
+          "right": {
+            "areaM2": 36.121,
+            "relief": 0.859,
+            "contrast": 0.107,
+            "blankM": 0.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_alarm_bronze_belfry",
+      "shortName": "alarm_bronze_belfry",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_alarm_bronze_belfry.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.0938,
+          "y": -0.875,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 4.0938,
+          "y": 13,
+          "z": 4.1563
+        }
+      },
+      "lod0Vertices": 262380,
+      "lod1Vertices": 106324,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 263616,
+        "calls": 5,
+        "triangles": 133156
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 173.734,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 43.031,
+            "relief": 0.646,
+            "contrast": 0.27,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 43.031,
+            "relief": 0.646,
+            "contrast": 0.266,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 43.836,
+            "relief": 0.636,
+            "contrast": 0.27,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 43.836,
+            "relief": 0.634,
+            "contrast": 0.274,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_refugee_relief_shelter",
+      "shortName": "refugee_relief_shelter",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_refugee_relief_shelter.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -0.875,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 7.25,
+          "z": 4.2188
+        }
+      },
+      "lod0Vertices": 134308,
+      "lod1Vertices": 54092,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 136104,
+        "calls": 4,
+        "triangles": 70074
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 124.97,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 40.93,
+            "relief": 0.747,
+            "contrast": 0.168,
+            "blankM": 1.375
+          },
+          "rear": {
+            "areaM2": 40.93,
+            "relief": 0.621,
+            "contrast": 0.161,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 21.555,
+            "relief": 0.658,
+            "contrast": 0.147,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 21.555,
+            "relief": 0.554,
+            "contrast": 0.216,
+            "blankM": 1.063
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_postwar_repair_scaffolding",
+      "shortName": "postwar_repair_scaffolding",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_postwar_repair_scaffolding.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.6563,
+          "y": -0.875,
+          "z": -5
+        },
+        "max": {
+          "x": 5.6563,
+          "y": 8.625,
+          "z": 5
+        }
+      },
+      "lod0Vertices": 163560,
+      "lod1Vertices": 95532,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 165062,
+        "calls": 4,
+        "triangles": 84216
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 190.774,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 54.508,
+            "relief": 0.785,
+            "contrast": 0.011,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 54.508,
+            "relief": 0.774,
+            "contrast": 0.006,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 40.879,
+            "relief": 0.736,
+            "contrast": 0.008,
+            "blankM": 0.5
+          },
+          "right": {
+            "areaM2": 40.879,
+            "relief": 0.736,
+            "contrast": 0.008,
+            "blankM": 0.5
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_porridge_cauldron_shed",
+      "shortName": "porridge_cauldron_shed",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_porridge_cauldron_shed.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -0.875,
+          "z": -4.5625
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 8.1875,
+          "z": 4.5625
+        }
+      },
+      "lod0Vertices": 65884,
+      "lod1Vertices": 37404,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 67378,
+        "calls": 5,
+        "triangles": 35374
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 109.936,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 33.195,
+            "relief": 0.701,
+            "contrast": 0.052,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 33.195,
+            "relief": 0.512,
+            "contrast": 0.096,
+            "blankM": 1.563
+          },
+          "left": {
+            "areaM2": 21.773,
+            "relief": 0.615,
+            "contrast": 0.079,
+            "blankM": 0.375
+          },
+          "right": {
+            "areaM2": 21.773,
+            "relief": 0.615,
+            "contrast": 0.079,
+            "blankM": 0.375
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_war_donation_supply_depot",
+      "shortName": "donation_supply_depot",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/la14_donation_supply_depot.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -0.875,
+          "z": -4.3438
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 10.5625,
+          "z": 4.3438
+        }
+      },
+      "lod0Vertices": 140436,
+      "lod1Vertices": 77996,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 141998,
+        "calls": 5,
+        "triangles": 72684
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 33
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 180.054,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 55.461,
+            "relief": 0.671,
+            "contrast": 0.184,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 55.461,
+            "relief": 0.674,
+            "contrast": 0.221,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 34.566,
+            "relief": 0.697,
+            "contrast": 0.21,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 34.566,
+            "relief": 0.7,
+            "contrast": 0.211,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}
