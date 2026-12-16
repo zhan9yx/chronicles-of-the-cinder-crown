@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
  * @file scripts/engineering/inspect-world-cost.mjs
- * Read-only CLI for analyzing built entry static/dynamic reachability, probing
- * individual pack descriptor imports in isolated child processes (reusing
- * `intake-catalog.mjs#observe`), summarizing GPU budgets, and recording metric
- * availability across the three meshing paths, uploads, and instancing.
+ * Read-only CLI for analyzing built entry static/dynamic reachability, unbundled
+ * source HTML/module entry graphs (via `inspectSourceModules`, kept strictly
+ * separate from built artifacts), probing individual pack descriptor imports in
+ * isolated child processes (reusing `intake-catalog.mjs#observe`), validating
+ * paired world-render comparison samples, summarizing GPU budgets, and recording
+ * metric availability across the three meshing paths, uploads, and instancing.
  */
 
 import fs from 'node:fs';
@@ -16,31 +18,41 @@ import {
   PROBE_SENTINEL,
   WORLD_COST_SCHEMA_VERSION,
   collectGpuBudgetSnapshot,
+  comparePairedRenderSamples,
   compareWorldCostReports,
   describeMeshingPaths,
   formatWorldCostText,
   inspectDist,
   inspectPackInSubprocess,
+  inspectSourceModules,
   probePackDescriptor,
   summarizeTelemetryAvailability,
 } from './lib/world-cost.mjs';
 
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PAIRED_ENVELOPE_KEYS = new Set(['baseline', 'candidate']);
+
 const USAGE = [
   'Usage: node scripts/engineering/inspect-world-cost.mjs [options]',
-  '  --dist <dir>         Read-only analysis of built HTML entry graphs',
-  '  --source-root <dir>  Read-only analysis of unbundled source HTML entry graphs',
-  '  --entry <file>       Filter to specific HTML entry (repeatable)',
-  '  --pack <id>          Probe pack descriptor import in an isolated child process (repeatable)',
-  '  --manifest <file>    Optional custom pack manifest.json for --pack',
-  '  --baseline <file>    Compare current report against a prior JSON report',
-  '  --compare <file>     Compare --baseline against another JSON report directly',
-  '  --budgets            Emit GPU budget ceilings and telemetry availability without --dist/--pack',
-  '  --tier <tier>        Quality tier: low | standard | high (default: standard)',
-  '  --viewport <WxH>     CSS viewport for framebuffer estimate (default: 1440x900)',
-  '  --dpr <number>       Device pixel ratio for framebuffer estimate (default: 2)',
-  '  --no-gzip            Skip zlib gzip byte estimation',
-  '  --json               Emit JSON instead of text summary',
-  '  --help               Show this help text',
+  '  --dist <dir>               Read-only analysis of built HTML entry graphs (report.dist)',
+  '  --source-root <dir>        Unbundled source root (separate from --dist; report.sourceGraph)',
+  '  --source-module <spec>     Unbundled ES module entry via inspectSourceModules',
+  '                             Accepts <path> or <label>=<path> (repeatable; report.sourceModules)',
+  '  --entry <file>             Filter to specific HTML entry (repeatable)',
+  '  --pack <id>                Probe pack descriptor import in an isolated child process (repeatable)',
+  '  --manifest <file>          Optional custom pack manifest.json for --pack',
+  '  --paired-samples <file>    Paired { baseline, candidate } world render sample JSON',
+  '  --sample-baseline <file>   Baseline world render sample JSON (requires --sample-candidate)',
+  '  --sample-candidate <file>  Candidate world render sample JSON (requires --sample-baseline)',
+  '  --baseline <file>          Compare current report against a prior JSON report',
+  '  --compare <file>           Compare --baseline against another JSON report directly',
+  '  --budgets                  Emit GPU budget ceilings and telemetry availability without --dist/--pack',
+  '  --tier <tier>              Quality tier: low | standard | high (default: sample tier or standard)',
+  '  --viewport <WxH>           CSS viewport for framebuffer estimate (default: 1440x900)',
+  '  --dpr <number>             Device pixel ratio for framebuffer estimate (default: 2)',
+  '  --no-gzip                  Skip zlib gzip byte estimation',
+  '  --json                     Emit JSON instead of text summary',
+  '  --help                     Show this help text',
 ].join('\n');
 
 function emit(payload, asJson) {
@@ -49,6 +61,46 @@ function emit(payload, asJson) {
   } else {
     process.stdout.write(`${formatWorldCostText(payload)}\n`);
   }
+}
+
+function parseSourceModuleSpec(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed || trimmed.includes('\0')) {
+    return { ok: false, reason: 'invalid_source_module_spec', spec: raw };
+  }
+  const eqIdx = trimmed.indexOf('=');
+  if (eqIdx === 0 || eqIdx === trimmed.length - 1) {
+    return { ok: false, reason: 'invalid_source_module_spec', spec: raw };
+  }
+  if (eqIdx > 0) {
+    const label = trimmed.slice(0, eqIdx).trim();
+    const modulePath = trimmed.slice(eqIdx + 1).trim();
+    if (!label || !modulePath) {
+      return { ok: false, reason: 'invalid_source_module_spec', spec: raw };
+    }
+    return { ok: true, spec: { label, modulePath } };
+  }
+  return { ok: true, spec: trimmed };
+}
+
+function readPairedEnvelope(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { ok: false, reason: 'invalid_paired_samples_file' };
+  }
+  const proto = Object.getPrototypeOf(data);
+  if (proto !== Object.prototype && proto !== null) {
+    return { ok: false, reason: 'invalid_paired_samples_file' };
+  }
+  const keys = Object.getOwnPropertyNames(data);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (DANGEROUS_KEYS.has(k)) return { ok: false, reason: 'dangerous_key', key: k };
+    if (!PAIRED_ENVELOPE_KEYS.has(k)) return { ok: false, reason: 'invalid_paired_samples_file', field: k };
+  }
+  if (!Object.prototype.hasOwnProperty.call(data, 'baseline') || !Object.prototype.hasOwnProperty.call(data, 'candidate')) {
+    return { ok: false, reason: 'invalid_paired_samples_file' };
+  }
+  return { ok: true, baseline: data.baseline, candidate: data.candidate };
 }
 
 function readJsonFile(filePath, label) {
@@ -135,9 +187,13 @@ async function main() {
       options: {
         dist: { type: 'string' },
         'source-root': { type: 'string' },
+        'source-module': { type: 'string', multiple: true },
         entry: { type: 'string', multiple: true },
         pack: { type: 'string', multiple: true },
         manifest: { type: 'string' },
+        'paired-samples': { type: 'string' },
+        'sample-baseline': { type: 'string' },
+        'sample-candidate': { type: 'string' },
         baseline: { type: 'string' },
         compare: { type: 'string' },
         budgets: { type: 'boolean' },
@@ -171,12 +227,24 @@ async function main() {
   const asJson = Boolean(values.json);
   const hasDist = typeof values.dist === 'string';
   const hasSourceRoot = typeof values['source-root'] === 'string';
+  const sourceModuleArgs = Array.isArray(values['source-module']) ? values['source-module'] : [];
+  const hasEntries = Array.isArray(values.entry) && values.entry.length > 0;
   const packIds = Array.isArray(values.pack) ? values.pack : [];
   const hasCompare = typeof values.compare === 'string';
   const hasBudgets = Boolean(values.budgets);
+  const hasPairedFile = typeof values['paired-samples'] === 'string';
+  const hasSampleBase = typeof values['sample-baseline'] === 'string';
+  const hasSampleCand = typeof values['sample-candidate'] === 'string';
+  const hasSamples = hasPairedFile || hasSampleBase || hasSampleCand;
 
-  if (hasDist && hasSourceRoot) {
-    emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'mutually_exclusive_dist_and_source_root' }, asJson);
+  if (hasPairedFile && (hasSampleBase || hasSampleCand)) {
+    emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'mutually_exclusive_sample_inputs' }, asJson);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (hasSampleBase !== hasSampleCand) {
+    emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'paired_sample_incomplete' }, asJson);
     process.exitCode = 1;
     return;
   }
@@ -205,15 +273,72 @@ async function main() {
     return;
   }
 
-  if (!hasDist && !hasSourceRoot && packIds.length === 0 && !hasBudgets) {
+  if (!hasDist && !hasSourceRoot && sourceModuleArgs.length === 0 && packIds.length === 0 && !hasBudgets && !hasSamples) {
     process.stderr.write(`${USAGE}\n`);
     emit({ ok: false, schemaVersion: WORLD_COST_SCHEMA_VERSION, reason: 'missing_target' }, asJson);
     process.exitCode = 1;
     return;
   }
 
+  const parsedSourceModules = [];
+  for (let i = 0; i < sourceModuleArgs.length; i += 1) {
+    const parsed = parseSourceModuleSpec(sourceModuleArgs[i]);
+    if (!parsed.ok) {
+      emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...parsed }, asJson);
+      process.exitCode = 1;
+      return;
+    }
+    parsedSourceModules.push(parsed.spec);
+  }
+
+  let pairedResult = null;
+  if (hasSamples) {
+    let baseSample;
+    let candSample;
+    if (hasPairedFile) {
+      const loaded = readJsonFile(values['paired-samples'], 'paired_samples');
+      if (!loaded.ok) {
+        emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...loaded }, asJson);
+        process.exitCode = 1;
+        return;
+      }
+      const env = readPairedEnvelope(loaded.data);
+      if (!env.ok) {
+        emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...env }, asJson);
+        process.exitCode = 1;
+        return;
+      }
+      baseSample = env.baseline;
+      candSample = env.candidate;
+    } else {
+      const bLoaded = readJsonFile(values['sample-baseline'], 'sample_baseline');
+      if (!bLoaded.ok) {
+        emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...bLoaded }, asJson);
+        process.exitCode = 1;
+        return;
+      }
+      const cLoaded = readJsonFile(values['sample-candidate'], 'sample_candidate');
+      if (!cLoaded.ok) {
+        emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...cLoaded }, asJson);
+        process.exitCode = 1;
+        return;
+      }
+      baseSample = bLoaded.data;
+      candSample = cLoaded.data;
+    }
+    pairedResult = comparePairedRenderSamples(baseSample, candSample);
+    if (!pairedResult.ok) {
+      emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...pairedResult }, asJson);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  const effectiveTier = values.tier !== undefined
+    ? values.tier
+    : (pairedResult ? pairedResult.parity.qualityTier.tier : undefined);
   const budgets = await collectGpuBudgetSnapshot({
-    tier: values.tier,
+    tier: effectiveTier,
     viewport: values.viewport,
     dpr: values.dpr !== undefined ? Number(values.dpr) : undefined,
   });
@@ -222,16 +347,56 @@ async function main() {
     process.exitCode = 1;
     return;
   }
+  if (pairedResult && values.tier !== undefined && budgets.tier !== pairedResult.parity.qualityTier.tier) {
+    emit({
+      ok: false,
+      schemaVersion: WORLD_COST_SCHEMA_VERSION,
+      reason: 'tier_mismatch_with_cli',
+      cliTier: budgets.tier,
+      sampleTier: pairedResult.parity.qualityTier.tier,
+    }, asJson);
+    process.exitCode = 1;
+    return;
+  }
 
+  const includeGzip = !values['no-gzip'];
   let distResult = null;
-  if (hasDist || hasSourceRoot) {
-    distResult = inspectDist(hasDist ? values.dist : values['source-root'], {
-      scope: hasSourceRoot ? 'source_unbundled' : 'built',
+  if (hasDist) {
+    distResult = inspectDist(values.dist, {
+      scope: 'built',
       entries: values.entry,
-      includeGzip: !values['no-gzip'],
+      includeGzip,
     });
     if (!distResult.ok) {
       emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...distResult }, asJson);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  let sourceModulesResult = null;
+  if (parsedSourceModules.length > 0) {
+    sourceModulesResult = inspectSourceModules(
+      hasSourceRoot ? values['source-root'] : process.cwd(),
+      parsedSourceModules,
+      { includeGzip }
+    );
+    if (!sourceModulesResult.ok) {
+      emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...sourceModulesResult }, asJson);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  let sourceGraphResult = null;
+  if (hasSourceRoot && (parsedSourceModules.length === 0 || (hasEntries && !hasDist))) {
+    sourceGraphResult = inspectDist(values['source-root'], {
+      scope: 'source_unbundled',
+      entries: values.entry,
+      includeGzip,
+    });
+    if (!sourceGraphResult.ok) {
+      emit({ schemaVersion: WORLD_COST_SCHEMA_VERSION, ...sourceGraphResult }, asJson);
       process.exitCode = 1;
       return;
     }
@@ -251,6 +416,9 @@ async function main() {
     meshingPaths: describeMeshingPaths(),
     telemetry: summarizeTelemetryAvailability(),
   };
+  if (sourceGraphResult) report.sourceGraph = sourceGraphResult;
+  if (sourceModulesResult) report.sourceModules = sourceModulesResult;
+  if (pairedResult) report.pairedSamples = pairedResult;
 
   if (typeof values.baseline === 'string') {
     const base = readJsonFile(values.baseline, 'baseline');
