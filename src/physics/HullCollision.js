@@ -20,20 +20,12 @@
  *   and exports gangplank-linked multi-story SurfaceSpan[] (domainId = 3 VESSEL_DECK).
  */
 
-export const SPATIAL_DOMAIN_OVERWORLD = 0;
-export const SPATIAL_DOMAIN_VESSEL_DECK = 3;
+import { SpatialDomainId, SurfaceFlags } from './SurfaceTypes.js';
 
-export const SURFACE_FLAGS = Object.freeze({
-  NONE: 0,
-  WALKABLE: 1,
-  WATER: 2,
-  BRIDGE: 4,
-  STAIRS: 8,
-  INDOOR: 16,
-  MOVING: 32,
-  LAVA: 64,
-  DIFFICULT_TERRAIN: 128,
-});
+export const SPATIAL_DOMAIN_OVERWORLD = SpatialDomainId.OVERWORLD;
+export const SPATIAL_DOMAIN_VESSEL_DECK = SpatialDomainId.VESSEL_DECK;
+
+export const SURFACE_FLAGS = SurfaceFlags;
 
 export const MIN_UNDER_KEEL_CLEARANCE_M = 0.25;
 export const DEFAULT_SOLVER_DEPTH_GUARD_M = 0.006;

@@ -15,27 +15,10 @@
  * - Visual RoomVolume cutaway state MUST NEVER disable or weaken physical wall colliders.
  */
 
+import { SpatialDomainId, SurfaceFlags } from './SurfaceTypes.js';
+
 export const CONTRACT_VERSION = 1;
-
-export const SpatialDomainId = Object.freeze({
-  OVERWORLD: 0,
-  SUBTERRANEAN: 1,
-  FLOATING_ISLAND: 2,
-  VESSEL_DECK: 3,
-  INTERIOR_INSTANCE: 4,
-});
-
-export const SurfaceFlags = Object.freeze({
-  NONE: 0,
-  WALKABLE: 1,
-  WATER: 2,
-  BRIDGE: 4,
-  STAIRS: 8,
-  INDOOR: 16,
-  MOVING: 32,
-  LAVA: 64,
-  DIFFICULT_TERRAIN: 128,
-});
+export { SpatialDomainId, SurfaceFlags };
 
 export const BuildingCollisionLayer = Object.freeze({
   STATIC_WALL: 1 << 0,

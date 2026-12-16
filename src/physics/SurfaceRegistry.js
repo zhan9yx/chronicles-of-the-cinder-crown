@@ -13,6 +13,8 @@
  *   preventing under-bridge actors from snapping onto bridge decks or standing in low caves.
  */
 
+import { SpatialDomainId, SurfaceFlags } from './SurfaceTypes.js';
+
 export const CONTRACT_VERSION = 1;
 export const SURFACE_CELL_SIZE_M = 0.25;
 export const INV_SURFACE_CELL_SIZE_M = 4.0; // Exact IEEE-754 power-of-two reciprocal
@@ -25,16 +27,7 @@ export const UNBOUNDED_HEADROOM_M = 255.0;
 export const DEFAULT_MAX_SLOPE_RAD = (42.0 * Math.PI) / 180.0;
 export const DEFAULT_MIN_GROUND_NORMAL_Y = Math.cos(DEFAULT_MAX_SLOPE_RAD);
 
-/**
- * Canonical SpatialDomainId enum values matching src/contracts/Spatial.d.ts.
- */
-export const SpatialDomainId = Object.freeze({
-  OVERWORLD: 0,
-  SUBTERRANEAN: 1,
-  FLOATING_ISLAND: 2,
-  VESSEL_DECK: 3,
-  INTERIOR_INSTANCE: 4,
-});
+export { SpatialDomainId, SurfaceFlags };
 
 const DOMAIN_NAME_TO_ID = Object.freeze({
   overworld: SpatialDomainId.OVERWORLD,
@@ -51,20 +44,6 @@ const DOMAIN_NAME_TO_ID = Object.freeze({
   interior: SpatialDomainId.INTERIOR_INSTANCE,
 });
 
-/**
- * Canonical SurfaceFlags bitmask matching src/contracts/Spatial.d.ts.
- */
-export const SurfaceFlags = Object.freeze({
-  NONE: 0,
-  WALKABLE: 1,
-  WATER: 2,
-  BRIDGE: 4,
-  STAIRS: 8,
-  INDOOR: 16,
-  MOVING: 32,
-  LAVA: 64,
-  DIFFICULT_TERRAIN: 128,
-});
 
 /**
  * Semantic SurfaceKind classification tags for multi-layer world spans.
