@@ -2,8 +2,13 @@ import { Group, Vector3 } from 'three';
 import { ALL_ITEMS_CATALOG } from '../rules/UnifiedRulesAndNarrativeBridge.js';
 import { worldRegistry } from '../content/world_registry/index.js';
 import { sourcesFor } from '../domain/world/WorldSources.js';
+import { readFrame } from '../domain/world/WorldContext.js';
 import { computeDeterministicHash128 } from '../core/IdentityIds.js';
 import { CHUNK_SIZE_M } from '../world/MacroWorldGraph.js';
+import { terrain } from '../world/placement/PlacementCandidates.js';
+import { gatherFact, knownFoodFromSites, siteSubject } from '../world/placement/SiteSubjects.js';
+import { createSettlementTopology } from '../world/topology/SettlementTopology.js';
+import { planRegion } from '../world/topology/WildernessPlanner.js';
 import { closestPointsSegmentLocalBox, quatInverseRotateVec3 } from '../physics/SpatialWorld.js';
 import { runPortAction } from '../world/interaction/StationRecipes.js';
 import { hostSpec } from '../core/authoring/PortDeclarations.js';
@@ -33,6 +38,32 @@ const seedId=seed=>computeDeterministicHash128(String(seed));
 const fail=reason=>({ok:false,reason});
 const clock=g=>g.unifiedWorld?.simMs??g.pendingUnifiedWorld?.simMs??0;
 const ground=(x,y,z)=>({position:{x,y,z},yaw:Math.PI});
+const plainPoint=p=>p && Number.isFinite(p.x) && Number.isFinite(p.z)
+  ? {x:p.x,y:Number.isFinite(p.y)?p.y:0,z:p.z} : null;
+const FOOD_CATEGORIES=new Set(['food','pet_taming_food','meal','ration','fruit','berry','produce']);
+function catalogIsFood(itemId,cardId) {
+  const def=ALL_ITEMS_CATALOG[itemId];
+  if (def && typeof def==='object') {
+    if (def.edible===true || def.isFood===true) return true;
+    const cat=typeof def.category==='string'?def.category.toLowerCase():'';
+    const sub=typeof def.subCategory==='string'?def.subCategory.toLowerCase():'';
+    if (FOOD_CATEGORIES.has(cat) || FOOD_CATEGORIES.has(sub)) return true;
+    if (Array.isArray(def.tags) && def.tags.some(t=>t==='food' || t==='edible')) return true;
+  }
+  const card=cardId?worldRegistry.get(cardId):null;
+  const tags=Array.isArray(card?.tags)?card.tags:[];
+  return tags.some(t=>t==='food' || t==='edible' || t==='fruit' || t==='berry');
+}
+function extractMeta(p) {
+  if (!p || typeof p!=='object') return null;
+  const meta={};
+  let any=false;
+  for (const key of ['biomeId','ring','use','features','ruleIds','capabilities','edible','food',
+    'moisture01','slope','siteSubjectKey','generatorVersion']) {
+    if (p[key]!==undefined) { meta[key]=p[key]; any=true; }
+  }
+  return any?meta:null;
+}
 
 function harvestHost(plant) {
   const {id,site,fit,yaw}=plant;
@@ -98,6 +129,18 @@ export class PlantWorld {
     this.enabled=options?.enabled!==false;
     this.worldId=save?.worldId;
     this.seedKey=save?.seedKey;
+    this.hasOwnOnFact=options!=null && Object.hasOwn(options,'onFact');
+    this.onFact=typeof options?.onFact==='function'?options.onFact:null;
+    this.factContext=options?.factContext??null;
+    this.optionsWorldId=typeof options?.worldId==='string' && options.worldId.trim()?options.worldId.trim():null;
+    this.domainId=Number.isInteger(options?.domainId)?options.domainId:0;
+    this.floorId=Number.isInteger(options?.floorId)?options.floorId:0;
+    this.layerY=Number.isFinite(options?.layerY)?options.layerY:0;
+    this.layerMaxY=Number.isFinite(options?.layerMaxY)?options.layerMaxY:this.layerY;
+    this.siteGeneration=options?.siteGeneration??null;
+    this.isFoodItem=typeof options?.isFood==='function'?options.isFood:catalogIsFood;
+    this.lastFactError=null;
+    this.siteTopology=null;
     if (options?.placements) {
       this.placements=new Map();
       const ids=new Set();
@@ -154,7 +197,300 @@ export class PlantWorld {
         return hit.ok?{ok:true}:hit;
       });
     }
-    return this.world.resources.handle(cmd,ctx);
+    const revBefore=ctx.inventory?.getRevision?.();
+    const result=this.world.resources.handle(cmd,ctx);
+    if (result?.ok===true && result.replay!==true && result.idempotentReplay!==true) {
+      this.emitGatherFact(row,cmd,ctx,result,state,revBefore);
+    }
+    return result;
+  }
+
+  authority() {
+    const room=this.game.multiplayerRuntime?.session;
+    if (room?.roomId) return room.role==='host'?'host':'guest';
+    return 'solo';
+  }
+
+  subjectWorldId(frame) {
+    if (this.optionsWorldId) return this.optionsWorldId;
+    if (typeof frame?.worldId==='string' && frame.worldId.trim()) return frame.worldId.trim();
+    if (typeof this.siteGeneration?.worldId==='string' && this.siteGeneration.worldId.trim()) {
+      return this.siteGeneration.worldId.trim();
+    }
+    if (typeof this.game.activeWorldId==='string' && this.game.activeWorldId.trim()) {
+      return this.game.activeWorldId.trim();
+    }
+    return this.world.client?this.remote?.worldId??null:this.worldId??null;
+  }
+
+  rowSubject(row,context={}) {
+    const {plant,source,host,meta}=row;
+    const {site,id,species,kind,fit}=plant;
+    const worldId=context.worldId??this.subjectWorldId(context.frame);
+    const regionId=site?.regionId??row.regionId;
+    if (!worldId || !regionId) return fail('missing_world_id');
+    const bound=Boolean(host && (this.world.client || source));
+    const state=context.state!==undefined?context.state
+      :(source && site?source.inspect(id,site.portId):undefined);
+    const resolvedItem=site?this.world.bindings.itemsForCard(site.itemId)[0]??site.itemId:null;
+    const edible=meta && (meta.edible!==undefined || meta.food!==undefined)
+      ? Boolean(meta.edible??meta.food)
+      : Boolean(resolvedItem && this.isFoodItem(resolvedItem,site?.itemId));
+    const generatorVersion=context.generatorVersion??meta?.generatorVersion??
+      (this.siteGeneration?.enabled===true?(this.siteGeneration.generatorVersion??2):(site?.generatorVersion??plantVersion));
+    const at=fit?.at;
+    const descriptor={
+      siteId:id,
+      regionId,
+      domainId:this.domainId,
+      floorId:this.floorId,
+      generatorVersion,
+      use:meta?.use??(site?'forage':'flora'),
+      species,
+      perennial:Boolean(kind?.perennial),
+      bound,
+      edible,
+      ...(Array.isArray(at) && at.length===3?{center:{x:at[0],y:at[1],z:at[2]}}:{}),
+      ...(site?{hostId:site.hostId,portId:site.portId,itemId:site.itemId,cardId:site.itemId,
+        ...(Array.isArray(site.from)?{from:[...site.from]}:{}),
+        ...(Array.isArray(site.conditions)?{conditions:[...site.conditions]}:{}),
+        durability:site.durability,portions:site.portions,requiresCut:Boolean(site.requiresCut)}:{}),
+      ...(meta?.biomeId?{biomeId:meta.biomeId}:{}),
+      ...(meta?.ring?{ring:meta.ring}:{}),
+      ...(Array.isArray(meta?.features)?{features:[...meta.features]}:{}),
+      ...(Array.isArray(meta?.ruleIds)?{ruleIds:[...meta.ruleIds]}:{}),
+      ...(Array.isArray(meta?.capabilities)?{capabilities:[...meta.capabilities]}:{}),
+      ...(Number.isFinite(meta?.moisture01)?{moisture01:meta.moisture01}:{}),
+      ...(Number.isFinite(meta?.slope)?{slope:meta.slope}:{}),
+    };
+    const ctx={
+      worldId,
+      domainId:this.domainId,
+      floorId:this.floorId,
+      generatorVersion,
+      bound,
+      edible,
+      stage:context.stage??this.stage(row),
+      simMs:context.simMs??clock(this.game),
+      authority:context.frame?.authority??this.authority(),
+      ...(state?{state}:{}),
+      ...(context.frame?{frame:context.frame}:{}),
+      ...(context.environment?{environment:context.environment}:{}),
+      ...(context.environmentInput?{environmentInput:context.environmentInput}:{}),
+    };
+    return siteSubject(descriptor,ctx);
+  }
+
+  subjectFor(idOrKey,context={}) {
+    if (this.disposed || typeof idOrKey!=='string' || !idOrKey.trim()) return null;
+    const direct=this.rows.get(idOrKey);
+    if (direct) {
+      const subj=this.rowSubject(direct,context);
+      return subj.ok===false?null:subj;
+    }
+    for (const row of this.rows.values()) {
+      const subj=this.rowSubject(row,context);
+      if (subj.ok!==false && (subj.key===idOrKey || row.meta?.siteSubjectKey===idOrKey)) return subj;
+    }
+    return null;
+  }
+
+  siteSubjects(context={}) {
+    if (this.disposed) return [];
+    const out=[];
+    for (const row of this.rows.values()) {
+      const subj=this.rowSubject(row,context);
+      if (subj.ok!==false) out.push(subj);
+    }
+    return out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
+  }
+
+  foodCandidates(origin,options={}) {
+    const candidates=[];
+    const suppressedKeys=new Set();
+    const pt=!this.disposed?plainPoint(origin):null;
+    if (!pt) return {candidates,suppressedKeys};
+    const maxDistanceM=options.maxDistanceM??24;
+    if (!Number.isFinite(maxDistanceM) || maxDistanceM<0) return {candidates,suppressedKeys};
+    if (options.domainId!==undefined && options.domainId!==this.domainId) return {candidates,suppressedKeys};
+    if (options.floorId!==undefined && options.floorId!==this.floorId) return {candidates,suppressedKeys};
+    for (const row of this.rows.values()) {
+      const at=row.plant.fit?.at;
+      if (!Array.isArray(at) || at.length!==3) continue;
+      if (Math.hypot(at[0]-pt.x,at[2]-pt.z)>maxDistanceM) continue;
+      const subj=this.rowSubject(row,{frame:options.frame,simMs:options.simMs});
+      if (subj.ok===false) continue;
+      if (subj.values.food===1 && subj.values.available===1) {
+        candidates.push({subject:subj,position:{x:at[0],y:at[1],z:at[2]}});
+      } else {
+        suppressedKeys.add(subj.key);
+        if (typeof row.meta?.siteSubjectKey==='string') suppressedKeys.add(row.meta.siteSubjectKey);
+      }
+    }
+    return {candidates,suppressedKeys};
+  }
+
+  nearbyFood(origin,options={}) {
+    const pt=!this.disposed?plainPoint(origin):null;
+    if (!pt) return Object.freeze({entries:Object.freeze([]),known:Object.freeze([]),cues:Object.freeze([])});
+    const {candidates,suppressedKeys}=this.foodCandidates(pt,options);
+    const res=knownFoodFromSites(candidates,{
+      origin:pt,
+      maxDistanceM:options.maxDistanceM??24,
+      domainId:options.domainId??this.domainId,
+      floorId:options.floorId??this.floorId,
+      frame:options.frame,
+      simMs:options.simMs??clock(this.game),
+      observedAt:options.observedAt,
+      expiresAt:options.expiresAt,
+      ttlSec:options.ttlSec,
+      canSee:options.canSee,
+      suppressedKeys,
+    });
+    return res?.ok===false
+      ? Object.freeze({entries:Object.freeze([]),known:Object.freeze([]),cues:Object.freeze([])})
+      : res;
+  }
+
+  emitGatherFact(row,cmd,ctx,result,stateBefore,revBefore) {
+    const sink=this.hasOwnOnFact?this.onFact
+      :(typeof this.world?.options?.onFact==='function'?this.world.options.onFact:null);
+    if (typeof sink!=='function') return;
+    if (!Array.isArray(result.events) || !result.events.some(e=>e?.type==='world.yield_collected')) return;
+    const stateAfter=row.source?.inspect?.(cmd.hostId,cmd.portId);
+    if (!stateAfter || !(stateAfter.remaining<stateBefore.remaining || stateAfter.generation>stateBefore.generation)) {
+      return;
+    }
+    const revAfter=ctx.inventory?.getRevision?.();
+    const credited=Number.isSafeInteger(revBefore) && Number.isSafeInteger(revAfter) && revAfter>revBefore;
+    const envelope={
+      ok:true,
+      replay:false,
+      commandId:cmd.commandId,
+      sequence:cmd.sequence,
+      events:result.events,
+      ...(Number.isSafeInteger(revAfter)?{revision:revAfter}:{}),
+    };
+    try {
+      const extra=typeof this.factContext==='function'
+        ? this.factContext(envelope,{row,plant:row.plant,cmd,ctx,stateBefore,stateAfter,credited})
+        : this.factContext;
+      if (this.factContext!=null && extra==null) return;
+      let frame=extra?.frame;
+      if (frame===undefined) {
+        if (!this.game.worldClock) { this.lastFactError='missing_frame'; return; }
+        const worldId=this.subjectWorldId();
+        frame=readFrame({
+          worldId,
+          authority:this.authority(),
+          clock:this.game.worldClock,
+          tick:ctx.tick??0,
+          simMs:ctx.simMs??0,
+        });
+      }
+      if (!frame || frame.ok===false) { this.lastFactError=frame?.reason??'invalid_frame'; return; }
+      const siteSubj=extra?.site??this.rowSubject(row,{frame,state:stateAfter,stage:stateAfter.remaining?'ready':'spent'});
+      if (!siteSubj || siteSubj.ok===false) { this.lastFactError=siteSubj?.reason??'invalid_site'; return; }
+      const factCtx={
+        frame,
+        site:siteSubj,
+        actorId:cmd.actorId,
+        hostId:cmd.hostId,
+        portId:cmd.portId,
+        cardId:row.plant.site.itemId,
+        species:row.plant.species,
+        credited,
+        ...(extra && typeof extra==='object'?extra:{}),
+      };
+      if (extra?.frame===undefined) factCtx.frame=frame;
+      if (extra?.site===undefined) factCtx.site=siteSubj;
+      const fact=gatherFact(envelope,factCtx);
+      if (fact && fact.ok!==false) sink(fact);
+      else this.lastFactError=fact?.reason??'invalid_fact';
+    } catch (error) {
+      this.lastFactError=error?.message??'fact_subscriber_failed';
+    }
+  }
+
+  planChunkSites(seed,worldId,regionId,chunk,sample,director) {
+    const cfg=this.siteGeneration;
+    let topology=cfg.topology??this.siteTopology;
+    if (!topology && director?.macroGraph) {
+      const g=director.macroGraph;
+      const sites=g.getMacroSettlementPlacements?.()??[];
+      topology=createSettlementTopology({
+        fixed:g.getHubTopology?.()??g.fixedCoreHubs,
+        secondary:[...(sites.mediumTowns??[]),...(sites.neutralEnclaves??[])],
+        frontier:sites.smallVillages??[],
+        roads:(g.roads??[]).filter(r=>r.points?.length>1),
+      });
+      this.siteTopology=topology;
+    }
+    if (!topology) {
+      this.lastFinding=fail('missing_site_topology');
+      return [];
+    }
+    const sampleTerrain=typeof cfg.sampleTerrain==='function'
+      ? cfg.sampleTerrain
+      : director?.macroGraph?.sampleMacro
+        ? p=>{
+          const s=director.macroGraph.sampleMacro(p.x,p.z);
+          const pt=terrain({isWater:false,isLava:false,cliffiness:0,waterY:-1e4,...s});
+          if (!pt) return {walkable:false};
+          return {...pt,walkable:pt.walkable && !(pt.roadFactor>0.1 || pt.anchorId),
+            ...(Number.isFinite(s?.moisture01)?{moisture01:s.moisture01}:{})};
+        }
+        : p=>{
+          const s=sample(p.x,p.z);
+          if (!s || !Number.isFinite(s.groundY)) return {walkable:false};
+          const ny=Number.isFinite(s.normal?.[1])?s.normal[1]:1;
+          return {
+            biomeId:typeof s.material==='string' && s.material.trim()?s.material:'loam',
+            heightM:s.groundY,
+            slope:Math.max(0,1-ny),
+            waterLevelM:s.waterY===null?-1e4:s.waterY,
+            isWater:s.waterY!==null && s.groundY<=s.waterY,
+            isLava:false,
+            walkable:s.waterY===null || s.groundY>s.waterY,
+            features:Array.isArray(s.features)?s.features:[],
+            ...(Number.isFinite(s.moisture01)?{moisture01:s.moisture01}:{}),
+          };
+        };
+    const region={
+      regionId,
+      domainId:this.domainId,
+      floorId:this.floorId,
+      min:{x:chunk.cx*CHUNK_SIZE_M,y:this.layerY,z:chunk.cz*CHUNK_SIZE_M},
+      max:{x:(chunk.cx+1)*CHUNK_SIZE_M,y:this.layerMaxY,z:(chunk.cz+1)*CHUNK_SIZE_M},
+    };
+    const planned=planRegion({
+      region,
+      topology,
+      sampleTerrain,
+      ...(cfg.tide!==undefined?{tide:typeof cfg.tide==='function'?cfg.tide():cfg.tide}:{}),
+      generation:{...cfg,worldId:cfg.worldId??worldId,worldSeed:cfg.worldSeed??String(seed)},
+    });
+    return planned.filter(s=>typeof s.species==='string' && s.species.trim()).map(s=>({
+      regionId,
+      placementId:s.placementId,
+      species:s.species,
+      at:s.at,
+      yaw:s.yawRad??0,
+      age:s.age??1,
+      habitat:s.habitat??{},
+      biomeId:s.biomeId,
+      ring:s.ring,
+      use:s.use,
+      features:s.features,
+      ruleIds:s.ruleIds,
+      capabilities:s.capabilities,
+      edible:s.edible,
+      food:s.food,
+      moisture01:s.moisture01,
+      slope:s.slope,
+      siteSubjectKey:s.subject?.key,
+      generatorVersion:s.generatorVersion,
+    }));
   }
 
   stage(row) {
@@ -236,9 +572,9 @@ export class PlantWorld {
     return scale;
   }
 
-  mount(plant) {
+  mount(plant,regionId=null,meta=null) {
     const {site,id}=plant;
-    const row={plant,colliders:[]};
+    const row={plant,colliders:[],regionId:site?.regionId??regionId,meta};
     const sockets=this.world.controller.socketRegistry;
     try {
       const bound=site && this.world.bindings.itemsForCard(site.itemId).length===1 &&
@@ -341,12 +677,15 @@ export class PlantWorld {
       if (this.regions.has(regionId)) continue;
       const rows=[];
       try {
-        const placements=this.placements?this.placements.get(regionId)??[]:[planPlant(seed,chunk,sample)];
+        const placements=this.placements?this.placements.get(regionId)??[]
+          :this.siteGeneration?.enabled===true
+            ?this.planChunkSites(seed,this.subjectWorldId()??worldId,regionId,chunk,sample,director)
+            :[planPlant(seed,chunk,sample)];
         let excluded=false;
         for (const p of placements) {
           if (!p || forbidden(p)) { excluded=true; continue; }
           const plant=buildPlant(seed,worldId,p,sample);
-          if (plant.ok) rows.push(this.mount(plant));
+          if (plant.ok) rows.push(this.mount(plant,regionId,extractMeta(p)));
           else this.lastFinding=plant;
         }
         this.regions.set(regionId,{chunk,rows,excluded});
@@ -381,6 +720,10 @@ export class PlantWorld {
     if (this.disposed) return;
     this.resetRoom();
     this.changed.clear();
+    this.onFact=null;
+    this.factContext=null;
+    this.siteGeneration=null;
+    this.siteTopology=null;
     this.disposed=true;
   }
 }

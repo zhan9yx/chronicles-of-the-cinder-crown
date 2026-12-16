@@ -2,6 +2,7 @@ import { createSettlementTopology } from '../world/topology/SettlementTopology.j
 import { worldSight } from './WorldSight.js';
 import { families } from '../ai/ecology/FamilyCatalog.js';
 import { terrain } from '../world/placement/PlacementCandidates.js';
+import { knownFoodFromSites } from '../world/placement/SiteSubjects.js';
 import { motionTerrain } from '../core/creature_motion/MotionTerrain.js';
 import { FamilyRuntime } from './FamilyRuntime.js';
 import { worldRegistry } from '../content/world_registry/index.js';
@@ -13,6 +14,8 @@ import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
 import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
 
 const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const plainPoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.z)
+  ? { x: p.x, y: Number.isFinite(p.y) ? p.y : 0, z: p.z } : null;
 const names = {
   goblin_scavenger:'地精拾荒者',mossback_bear:'苔背熊',skeleton_warden:'守墓骷髅',
   lizardfolk_stalker:'蜥人猎手',mire_slime:'泥沼史莱姆',
@@ -63,15 +66,31 @@ export class WildernessStream {
     this.entities = new Map();
     this.awaitingVisual = new Set();
     this.goals = new Map();
+    this.sites = new Map();
+    this.siteRegions = new Map();
+    this.siteKey = null;
+    this.lastFrame = null;
+    this.foodEnabled = ports.observeFood !== false && (ports.siteGeneration?.enabled === true ||
+      ports.sharePlantFood === true || typeof ports.siteFoodSource === 'function');
     const species=ports.species ?? families.residents;
     this.species=species;
-    this.population=new FamilyRuntime(ports,this.roll);
+    const familyPorts = this.foodEnabled && typeof ports.wildActorPos === 'function'
+      ? { ...ports, observeWild: id => [...(ports.observeWild?.(id) ?? []), ...this.foodCuesFor(id, ports.wildActorPos(id), 24)] }
+      : ports;
+    this.population=new FamilyRuntime(familyPorts,this.roll);
     this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
     this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,
       duties:ports.species?undefined:this.population.duties.bind(this.population),
       ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
-      observe:id=>this.players.filter(p=>p.alive).map(p=>({kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,
-        crouch:p.stealth,occlusion:!worldSight(game,this.entities.get(id)?.unit.position,p.pos,ports.visible)})),
+      observe:id=>{
+        const cues=this.players.filter(p=>p.alive).map(p=>({kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,
+          crouch:p.stealth,occlusion:!worldSight(game,this.entities.get(id)?.unit.position,p.pos,ports.visible)}));
+        if (this.foodEnabled) {
+          const pos=this.entities.get(id)?.unit.position;
+          if (pos) cues.push(...this.foodCuesFor(id,pos,12));
+        }
+        return cues;
+      },
     });
   }
 
@@ -81,16 +100,20 @@ export class WildernessStream {
     const tide=this.ports.tide?.() ?? {isLowTide:gameLowTide(this.game)};
     this.highTide=tide.isLowTide===false || (tide.phase ?? tide)==='high';
     const key = [x,z,tide.isLowTide ?? tide.phase ?? tide].join(',');
-    if (this.key===key) return;
+    const wantSites = this.ports.siteGeneration?.enabled === true;
+    const campsStale = this.key!==key;
+    const sitesStale = wantSites && this.siteKey!==key;
+    if (!campsStale && !sitesStale) return;
     this.key = key;
     this.topology ??= this.ports.topology ?? topologyFor(this.graph);
-    const spawns = [];
     const samples=new Map();
     const sampleTerrain=p=>{
       const key=p.x+'/'+p.z;
       if (!samples.has(key)) samples.set(key,terrainAt(this.graph,p));
       return samples.get(key);
     };
+    if (campsStale) {
+    const spawns = [];
     for (let i=x-1;i<=x+1;i++) for (let j=z-1;j<=z+1;j++) {
       const region = {regionId:'outer/'+i+'/'+j,min:{x:i*250,y:0,z:j*250},max:{x:(i+1)*250,y:0,z:(j+1)*250}};
       spawns.push(...planRegion({region,topology:this.topology,roll:this.roll,
@@ -137,6 +160,115 @@ export class WildernessStream {
       this.dormant.delete(s.campId);
       this.mounted.add(s.campId);
     }
+    }
+    if (sitesStale) this.streamSites(x,z,tide,sampleTerrain,key);
+  }
+
+  siteWorldId() {
+    return this.ports.worldId ?? this.ports.siteGeneration?.worldId ?? this.game.activeWorldId ?? 'local';
+  }
+
+  streamSites(x,z,tide,sampleTerrain,key) {
+    this.siteKey = key;
+    const domainId = Number.isInteger(this.ports.domainId) ? this.ports.domainId : 0;
+    const floorId = Number.isInteger(this.ports.floorId) ? this.ports.floorId : 0;
+    const genCfg = this.ports.siteGeneration;
+    const generation = {
+      ...genCfg,
+      worldId: genCfg.worldId ?? this.siteWorldId(),
+      worldSeed: genCfg.worldSeed ?? String(this.game.seed ?? ''),
+    };
+    const nextSites = new Map();
+    const nextRegions = new Map();
+    const rawSample = p => {
+      const base = this.graph.sampleMacro(p.x, p.z);
+      const point = sampleTerrain(p);
+      return Number.isFinite(base?.moisture01) ? { ...point, moisture01: base.moisture01 } : point;
+    };
+    const sampler = typeof genCfg.sampleTerrain === 'function' ? genCfg.sampleTerrain : rawSample;
+    for (let i=x-1;i<=x+1;i++) for (let j=z-1;j<=z+1;j++) {
+      const region = {
+        regionId: 'outer/'+i+'/'+j, domainId, floorId,
+        min: { x: i*250, y: 0, z: j*250 }, max: { x: (i+1)*250, y: 0, z: (j+1)*250 },
+      };
+      const planned = planRegion({ region, topology: this.topology, sampleTerrain: sampler, tide, generation });
+      for (const site of planned) {
+        if (nextSites.has(site.siteId)) continue;
+        nextSites.set(site.siteId, site);
+        const rKey = site.regionKey.encoded;
+        if (!nextRegions.has(rKey)) nextRegions.set(rKey, new Set());
+        nextRegions.get(rKey).add(site.siteId);
+      }
+    }
+    for (const [id, prev] of this.sites) if (!nextSites.has(id)) this.ports.onSiteUnmount?.(prev);
+    for (const [id, site] of nextSites) if (!this.sites.has(id)) this.ports.onSiteMount?.(site);
+    this.sites = nextSites;
+    this.siteRegions = nextRegions;
+  }
+
+  clearSites() {
+    for (const site of this.sites.values()) this.ports.onSiteUnmount?.(site);
+    this.sites.clear();
+    this.siteRegions.clear();
+    this.siteKey = null;
+  }
+
+  subjectFor(idOrKey,context={}) {
+    if (this.disposed || typeof idOrKey !== 'string' || !idOrKey.trim()) return null;
+    const live = this.game.atomicWorld?.plants?.subjectFor?.(idOrKey, context);
+    if (live && live.ok !== false) return live;
+    const direct = this.sites.get(idOrKey);
+    if (direct?.subject) return direct.subject;
+    for (const site of this.sites.values()) if (site.subject?.key === idOrKey) return site.subject;
+    return null;
+  }
+
+  nearbyFood(origin,options={}) {
+    const pt = !this.disposed ? plainPoint(origin) : null;
+    if (!pt) return Object.freeze({ entries: Object.freeze([]), known: Object.freeze([]), cues: Object.freeze([]) });
+    const maxDistanceM = options.maxDistanceM ?? 24;
+    const domainId = options.domainId ?? (Number.isInteger(this.ports.domainId) ? this.ports.domainId : undefined);
+    const floorId = options.floorId ?? (Number.isInteger(this.ports.floorId) ? this.ports.floorId : undefined);
+    const candidates = [];
+    const suppressedKeys = new Set();
+    const plants = this.game.atomicWorld?.plants;
+    if (plants && typeof plants.foodCandidates === 'function') {
+      const live = plants.foodCandidates(pt, { ...options, maxDistanceM, domainId, floorId });
+      for (const entry of live.candidates) candidates.push(entry);
+      for (const key of live.suppressedKeys) suppressedKeys.add(key);
+    }
+    if (typeof this.ports.siteFoodSource === 'function') {
+      const extra = this.ports.siteFoodSource(pt, options);
+      if (extra) for (const entry of extra) candidates.push(entry);
+    }
+    for (const site of this.sites.values()) {
+      if (distance(pt, site.center) <= maxDistanceM) {
+        candidates.push({ subject: site.subject, position: site.center, owned: site.owned, ownerId: site.ownerId });
+      }
+    }
+    const res = knownFoodFromSites(candidates, {
+      origin: pt,
+      maxDistanceM,
+      domainId,
+      floorId,
+      frame: options.frame ?? this.lastFrame ?? undefined,
+      simMs: options.simMs ?? this.simMs,
+      observedAt: options.observedAt,
+      expiresAt: options.expiresAt,
+      ttlSec: options.ttlSec,
+      canSee: options.canSee,
+      suppressedKeys,
+    });
+    return res?.ok === false
+      ? Object.freeze({ entries: Object.freeze([]), known: Object.freeze([]), cues: Object.freeze([]) })
+      : res;
+  }
+
+  foodCuesFor(actorId,origin,maxDistanceM) {
+    const pt = !this.disposed ? plainPoint(origin) : null;
+    if (!pt) return [];
+    const canSee = p => worldSight(this.game, pt, p, this.ports.visible);
+    return [...this.nearbyFood(pt, { maxDistanceM, frame: this.lastFrame, simMs: this.simMs, canSee }).cues];
   }
 
   campsites(family,s) {
@@ -249,12 +381,14 @@ export class WildernessStream {
 
   hide() {
     this.offer=null;
+    this.clearSites();
     for (const id of this.entities.keys()) this.remove(id);
     this.refresh();
   }
 
   step(frame,players,underground) {
     this.simMs=frame.simMs;
+    this.lastFrame=frame;
     this.players=players;
     const g=this.game, pos=players[0].pos;
     if (underground) return this.hide();
@@ -346,6 +480,7 @@ export class WildernessStream {
 
   dispose() {
     this.disposed=true;
+    this.lastFrame=null;
     this.hide();
     this.population.dispose();
     this.camps.dispose();
