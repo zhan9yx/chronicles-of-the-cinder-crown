@@ -1187,3 +1187,299 @@ test('multiplayer room: unnegotiated room stays legacy; negotiated room keeps gr
   await gs2.leaveRoom();
   await hs2.leaveRoom();
 });
+
+const ALT_MAPLE_SPEC = {
+  ...MAPLE_SPEC,
+  stages: MAPLE_SPEC.stages.map((s, i) => (i === 0 ? { ...s, heightM: [1.7, 1.9] } : s)),
+};
+
+function attachRoomSession(t, harness, peerId, actorId, desc, routes) {
+  const session = new HostAuthoritativeSession({
+    transport: makeMemoryTransport(routes, peerId),
+    localPeerId: peerId,
+    localActorId: actorId,
+    worldDescriptor: desc,
+    inventoryService: harness.inv,
+    getAtomicWorld: () => harness.game.atomicWorld,
+    externalServicesOwnedByCaller: true,
+  });
+  harness.game.multiplayerRuntime = { session };
+  t.after(async () => session.dispose());
+  return session;
+}
+
+test('multiplayer development mirror: default-off, digest emission, negotiation, mismatch, and stale-stage cleanup', async (t) => {
+  const initialPosition = { x: 4, y: 0, z: 4.6 };
+  const makeDev = (extra = {}) => ({ version: 1, originSec: ORIGIN_SEC, profiles: { maple: MAPLE_SPEC }, ...extra });
+
+  // Omitted negotiated flag stays disabled in multiplayer; explicit false overrides room version.
+  for (const [label, devOpt, roomVer] of [
+    ['default_omitted', makeDev(), undefined],
+    ['explicit_false', makeDev({ negotiated: false }), 1],
+    ['room_ver_conflict', makeDev({ negotiated: true }), 2],
+    ['fn_false', makeDev({ negotiated: () => false }), 1],
+    ['fn_throw', makeDev({ negotiated: () => { throw new Error('neg_fail'); } }), undefined],
+  ]) {
+    const routes = new Map();
+    const h = makeHarness(t, { startSec: ORIGIN_SEC + 2 * SECONDS_PER_DAY, plants: { development: devOpt } });
+    h.update();
+    const hs = attachRoomSession(t, h, 'h_' + label, 'ada', { worldId: WORLD_ID }, routes);
+    if (roomVer !== undefined) hs.plantDevelopmentVersion = roomVer;
+    await hs.joinRoom('r_' + label, { role: 'host', initialPosition });
+    h.update();
+    const plants = h.game.atomicWorld.plants;
+    assert.equal(plants.isDevelopmentActive(), false, label);
+    assert.equal(plants.getDevelopmentStatus().reason, 'unnegotiated_room', label);
+    const pub = plants.publicScene();
+    assert.equal(Object.hasOwn(pub, 'development'), false, label);
+    assert.ok(pub.rows.every((pair) => Array.isArray(pair) && pair.length === 2), label);
+    await hs.leaveRoom();
+  }
+
+  // Room session plantDevelopmentVersion negotiates when negotiated is omitted; host emits deterministic digest.
+  const routes = new Map();
+  const host = makeHarness(t, {
+    startSec: ORIGIN_SEC + 2 * SECONDS_PER_DAY,
+    heroPos: [4, 0, 4.6],
+    plants: { development: makeDev() },
+  });
+  let allowGuest = true;
+  const guest = makeHarness(t, {
+    worldId: OTHER_WORLD_ID,
+    heroPos: [4, 0, 4.6],
+    plants: { development: makeDev({ negotiated: () => allowGuest }) },
+  });
+  host.update();
+  const hs = attachRoomSession(t, host, 'host_d', 'ada', { worldId: WORLD_ID }, routes);
+  hs.plantDevelopmentVersion = 1;
+  const gs = attachRoomSession(t, guest, 'guest_d', 'bea', { worldId: WORLD_ID }, routes);
+  await hs.joinRoom('grove_digest', { role: 'host', initialPosition });
+  await gs.joinRoom('grove_digest', { role: 'client', hostPeerId: 'host_d', initialPosition });
+  await flush();
+  await flush();
+  host.update();
+  await flush();
+  guest.update();
+
+  const hostPlants = host.game.atomicWorld.plants;
+  const guestPlants = guest.game.atomicWorld.plants;
+  const pubScene = hostPlants.publicScene();
+  const persistedDigest = hostPlants.serialize().development.digest;
+  assert.deepEqual(Object.keys(pubScene.development).sort(), ['digest', 'stages', 'version']);
+  assert.match(pubScene.development.digest, /^[a-f0-9]{32}$/);
+  assert.equal(pubScene.development.digest, persistedDigest);
+  assert.equal(pubScene.development.digest, hostPlants.getDevelopmentStatus().digest);
+  assert.ok(pubScene.rows.every((pair) => Array.isArray(pair) && pair.length === 2));
+  assert.equal(guestPlants.isRemoteDevelopmentActive(), true);
+  assert.deepEqual(
+    { ok: guestPlants.getDevelopmentStatus().ok, mirrored: guestPlants.getDevelopmentStatus().mirrored, reason: guestPlants.getDevelopmentStatus().reason },
+    { ok: true, mirrored: true, reason: 'remote_mirrored' }
+  );
+  assert.equal(guest.rowBySpecies('maple').devStageIndex, 2);
+
+  // Dynamic negotiation revocation evicts stale stage 2 and drops remote.development on update.
+  allowGuest = false;
+  assert.equal(guestPlants.isRemoteDevelopmentActive(), false);
+  assert.equal(guestPlants.getDevelopmentStatus().reason, 'unnegotiated_room');
+  guest.update();
+  assert.equal(guestPlants.remote.development, null);
+  assert.equal(guest.rowBySpecies('maple').plant.development, undefined);
+  assert.equal(guest.rowBySpecies('maple').devStageIndex, undefined);
+  assert.equal(guestPlants.project(guest.rowBySpecies('maple'), guest.hero.position, { remoteDevActive: true }), false);
+
+  // Re-mirror helper: restore negotiation and confirm stage 2 before injecting each rejection case.
+  allowGuest = true;
+  const remirror = () => {
+    guestPlants.receiveScene(structuredClone(pubScene));
+    guest.update();
+    assert.equal(guestPlants.isRemoteDevelopmentActive(), true);
+    assert.equal(guest.rowBySpecies('maple').devStageIndex, 2);
+  };
+
+  // Legacy host (no development field), missing digest, invalid digest, version/digest mismatch, malformed.
+  const otherDigest = persistedDigest.startsWith('a') ? 'b' + persistedDigest.slice(1) : 'a' + persistedDigest.slice(1);
+  const getterScene = structuredClone(pubScene);
+  let getterHits = 0;
+  Object.defineProperty(getterScene.development, 'digest', {
+    enumerable: true,
+    get() { getterHits += 1; return persistedDigest; },
+  });
+  const protoDev = JSON.parse(JSON.stringify({ version: 1, digest: persistedDigest, stages: pubScene.development.stages }));
+  Object.defineProperty(protoDev, '__proto__', { value: {}, enumerable: true, configurable: true, writable: true });
+
+  for (const [label, mutate, expectedReason, expectedOk] of [
+    ['legacy_host_absent', (s) => { delete s.development; }, 'guest_read_only', true],
+    ['missing_digest', (s) => { delete s.development.digest; }, 'missing_remote_development_digest', false],
+    ['null_digest', (s) => { s.development.digest = null; }, 'missing_remote_development_digest', false],
+    ['invalid_digest_upper', (s) => { s.development.digest = persistedDigest.toUpperCase(); }, 'invalid_remote_development_digest', false],
+    ['invalid_digest_short', (s) => { s.development.digest = 'deadbeef'; }, 'invalid_remote_development_digest', false],
+    ['invalid_digest_type', (s) => { s.development.digest = 42; }, 'invalid_remote_development_digest', false],
+    ['unknown_field', (s) => { s.development.extra = 1; }, 'invalid_remote_development', false],
+    ['proto_field', (s) => { s.development = protoDev; }, 'invalid_remote_development', false],
+    ['version_mismatch', (s) => { s.development.version = 2; s.development.digest = otherDigest; }, 'remote_development_version_mismatch', false],
+    ['digest_mismatch', (s) => { s.development.digest = otherDigest; }, 'remote_development_digest_mismatch', false],
+  ]) {
+    remirror();
+    const bad = structuredClone(pubScene);
+    mutate(bad);
+    guestPlants.receiveScene(bad);
+    assert.equal(guestPlants.rows.size, 0, label + ' clears immediately');
+    assert.equal(guestPlants.remote.development, null, label + ' drops stages');
+    assert.equal(guestPlants.isRemoteDevelopmentActive(), false, label);
+    const st = guestPlants.getDevelopmentStatus();
+    assert.equal(st.reason, expectedReason, label);
+    assert.equal(st.ok, expectedOk, label);
+    assert.equal(st.mirrored, false, label);
+    guest.update();
+    assert.equal(guest.rowBySpecies('maple').plant.development, undefined, label + ' legacy fallback');
+    assert.equal(guest.rowBySpecies('maple').devStageIndex, undefined, label + ' no stale stage');
+  }
+
+  remirror();
+  guestPlants.receiveScene(getterScene);
+  assert.equal(getterHits, 0);
+  assert.equal(guestPlants.getDevelopmentStatus().reason, 'invalid_remote_development');
+  assert.equal(guestPlants.remote.development, null);
+
+  remirror();
+  const outerGetterScene = structuredClone(pubScene);
+  delete outerGetterScene.development;
+  let outerGetterHits = 0;
+  Object.defineProperty(outerGetterScene, 'development', {
+    enumerable: true,
+    get() { outerGetterHits += 1; return pubScene.development; },
+  });
+  guestPlants.receiveScene(outerGetterScene);
+  assert.equal(outerGetterHits, 0);
+  assert.equal(guestPlants.getDevelopmentStatus().reason, 'invalid_remote_development');
+  assert.equal(guestPlants.remote.development, null);
+
+  // Live session with same version (1) but different compiled profile config rejects on digest mismatch.
+  const routesAlt = new Map();
+  const hostAlt = makeHarness(t, {
+    startSec: ORIGIN_SEC + 2 * SECONDS_PER_DAY,
+    heroPos: [4, 0, 4.6],
+    plants: { development: makeDev({ negotiated: true }) },
+  });
+  const guestAlt = makeHarness(t, {
+    worldId: OTHER_WORLD_ID,
+    heroPos: [4, 0, 4.6],
+    plants: { development: { version: 1, originSec: ORIGIN_SEC, profiles: { maple: ALT_MAPLE_SPEC }, negotiated: true } },
+  });
+  const guestUnneg = makeHarness(t, {
+    worldId: OTHER_WORLD_ID,
+    heroPos: [4, 0, 4.6],
+    plants: { development: makeDev() },
+  });
+  const guestLegacyClient = makeHarness(t, {
+    worldId: OTHER_WORLD_ID,
+    heroPos: [4, 0, 4.6],
+  });
+  hostAlt.update();
+  const hsAlt = attachRoomSession(t, hostAlt, 'host_alt', 'ada', { worldId: WORLD_ID }, routesAlt);
+  const gsAlt = attachRoomSession(t, guestAlt, 'guest_alt', 'bea', { worldId: WORLD_ID }, routesAlt);
+  const gsUnneg = attachRoomSession(t, guestUnneg, 'guest_unneg', 'cor', { worldId: WORLD_ID }, routesAlt);
+  const gsLegacy = attachRoomSession(t, guestLegacyClient, 'guest_leg', 'dan', { worldId: WORLD_ID }, routesAlt);
+  await hsAlt.joinRoom('grove_alt', { role: 'host', initialPosition });
+  await gsAlt.joinRoom('grove_alt', { role: 'client', hostPeerId: 'host_alt', initialPosition });
+  await gsUnneg.joinRoom('grove_alt', { role: 'client', hostPeerId: 'host_alt', initialPosition });
+  await gsLegacy.joinRoom('grove_alt', { role: 'client', hostPeerId: 'host_alt', initialPosition });
+  await flush();
+  await flush();
+  hostAlt.update();
+  await flush();
+  guestAlt.update();
+  guestUnneg.update();
+  guestLegacyClient.update();
+
+  assert.equal(guestAlt.game.atomicWorld.plants.isRemoteDevelopmentActive(), false);
+  assert.equal(guestAlt.game.atomicWorld.plants.getDevelopmentStatus().reason, 'remote_development_digest_mismatch');
+  assert.equal(guestAlt.game.atomicWorld.plants.remote.development, null);
+  assert.equal(guestAlt.rowBySpecies('maple').plant.development, undefined);
+
+  assert.equal(guestUnneg.game.atomicWorld.plants.isRemoteDevelopmentActive(), false);
+  assert.equal(guestUnneg.game.atomicWorld.plants.getDevelopmentStatus().reason, 'unnegotiated_room');
+  assert.equal(guestUnneg.game.atomicWorld.plants.remote.development, null);
+  assert.equal(guestUnneg.rowBySpecies('maple').plant.development, undefined);
+
+  assert.equal(guestLegacyClient.game.atomicWorld.plants.isRemoteDevelopmentActive(), false);
+  assert.equal(guestLegacyClient.game.atomicWorld.plants.getDevelopmentStatus().reason, 'disabled');
+  assert.equal(guestLegacyClient.game.atomicWorld.plants.remote.development, null);
+  assert.equal(guestLegacyClient.game.atomicWorld.plants.lastFinding, undefined);
+  assert.equal(guestLegacyClient.rowBySpecies('maple').plant.development, undefined);
+
+  // Disposed guest ignores subsequent receiveScene.
+  guestAlt.game.atomicWorld.plants.dispose();
+  guestAlt.game.atomicWorld.plants.receiveScene(structuredClone(pubScene));
+  assert.equal(guestAlt.game.atomicWorld.plants.remote, null);
+
+  await gsLegacy.leaveRoom();
+  await gsUnneg.leaveRoom();
+  await gsAlt.leaveRoom();
+  await hsAlt.leaveRoom();
+  await gs.leaveRoom();
+  await hs.leaveRoom();
+});
+
+test('multiplayer development mirror: locally-blocked guests fail closed to legacy path', async (t) => {
+  const initialPosition = { x: 4, y: 0, z: 4.6 };
+  const makeDev = (extra = {}) => ({ version: 1, originSec: ORIGIN_SEC, profiles: { maple: MAPLE_SPEC }, negotiated: true, ...extra });
+
+  // Capture a legacy save and a Turn 19 save with matching version/origin.
+  const legacySrc = makeHarness(t);
+  legacySrc.update();
+  const legacySave = captureServices(legacySrc.game);
+
+  const devSrc = makeHarness(t, { plants: { development: { version: 1, originSec: ORIGIN_SEC, profiles: { maple: MAPLE_SPEC } } } });
+  devSrc.update();
+  const devSave = captureServices(devSrc.game);
+
+  const diffVerSrc = makeHarness(t, { plants: { development: { version: 2, originSec: ORIGIN_SEC, profiles: { maple: MAPLE_SPEC } } } });
+  diffVerSrc.update();
+  const diffVerSave = captureServices(diffVerSrc.game);
+
+  const routes = new Map();
+  const host = makeHarness(t, {
+    startSec: ORIGIN_SEC + 2 * SECONDS_PER_DAY,
+    heroPos: [4, 0, 4.6],
+    plants: { development: makeDev() },
+  });
+  host.update();
+  const hs = attachRoomSession(t, host, 'host_blk', 'ada', { worldId: WORLD_ID }, routes);
+  await hs.joinRoom('grove_blk', { role: 'host', initialPosition });
+  host.update();
+  const pubScene = host.game.atomicWorld.plants.publicScene();
+  assert.equal(pubScene.development.stages[0][1], 2);
+
+  const cases = [
+    ['unsupported_storage', makeDev({ storageSupported: false }), null, 'unsupported_storage', false],
+    ['missing_origin', { version: 1, profiles: { maple: MAPLE_SPEC }, negotiated: true }, null, 'missing_development_origin', false],
+    ['legacy_save', makeDev(), legacySave, 'legacy_save', true],
+    ['origin_mismatch', makeDev({ originSec: ORIGIN_SEC + 10 }), devSave, 'development_origin_mismatch', false],
+    ['save_version_mismatch', makeDev(), diffVerSave, 'development_version_mismatch', false],
+  ];
+
+  for (const [label, devOpt, save, expectedReason, expectedOk] of cases) {
+    const guest = makeHarness(t, { heroPos: [4, 0, 4.6], plants: { development: devOpt } });
+    if (save) {
+      restoreServices(guest.game, structuredClone(save));
+      guest.connect();
+    }
+    const gs = attachRoomSession(t, guest, 'g_' + label, 'bea', { worldId: WORLD_ID }, routes);
+    await gs.joinRoom('grove_blk', { role: 'client', hostPeerId: 'host_blk', initialPosition });
+    await flush();
+    guest.game.atomicWorld.plants.receiveScene(structuredClone(pubScene));
+    guest.update();
+    const gp = guest.game.atomicWorld.plants;
+    assert.equal(gp.isRemoteDevelopmentActive(), false, label);
+    assert.equal(gp.remote.development, null, label);
+    const st = gp.getDevelopmentStatus();
+    assert.equal(st.reason, expectedReason, label);
+    assert.equal(st.ok, expectedOk, label);
+    assert.equal(Boolean(st.mirrored), false, label);
+    assert.equal(guest.rowBySpecies('maple').plant.development, undefined, label);
+    await gs.leaveRoom();
+  }
+
+  await hs.leaveRoom();
+});

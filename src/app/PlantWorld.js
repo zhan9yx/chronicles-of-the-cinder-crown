@@ -53,6 +53,7 @@ const DEV_OPTION_KEYS=new Set([
   'enabled','version','originSec','profiles','negotiated','stream','roll','checkBlocked','storageSupported',
 ]);
 const DEV_SAVE_KEYS=new Set(['version','originSec','digest']);
+const DEV_REMOTE_KEYS=new Set(['version','digest','stages']);
 const FORAGE_OPTION_KEYS=new Set([
   'enabled','stream','source','drain','report','actorFor','authorize','canSee','maxDistanceM','maxPerStep','brushes',
 ]);
@@ -201,7 +202,7 @@ function parseDevelopmentConfig(raw) {
       originSec,
       digest,
       profiles,
-      negotiated:own.negotiated??false,
+      negotiated:own.negotiated===undefined?null:own.negotiated,
       stream,
       roll:own.roll??null,
       checkBlocked:own.checkBlocked??null,
@@ -285,21 +286,28 @@ function parseForageConfig(raw) {
 }
 
 function parseRemoteDevelopment(raw,states) {
-  if (raw===undefined || raw===null) return null;
-  const checked=readPlainRecord(raw,new Set(['version','stages']),'invalid_remote_development');
-  if (!checked.ok) return null;
-  const {version,stages:rows}=checked.value;
-  if (typeof version!=='number' || !Number.isSafeInteger(version) || version<1 || !Array.isArray(rows)) return null;
+  if (raw===undefined || raw===null) return {value:null,reason:null};
+  const checked=readPlainRecord(raw,DEV_REMOTE_KEYS,'invalid_remote_development');
+  if (!checked.ok) return {value:null,reason:'invalid_remote_development'};
+  const {version,digest,stages:rows}=checked.value;
+  if (typeof version!=='number' || !Number.isSafeInteger(version) || version<1) {
+    return {value:null,reason:'invalid_remote_development'};
+  }
+  if (digest===undefined || digest===null) return {value:null,reason:'missing_remote_development_digest'};
+  if (typeof digest!=='string' || !HEX32_RE.test(digest)) {
+    return {value:null,reason:'invalid_remote_development_digest'};
+  }
+  if (!Array.isArray(rows)) return {value:null,reason:'invalid_remote_development'};
   const stages=new Map();
   for (const pair of rows) {
     if (!Array.isArray(pair) || pair.length!==2 || typeof pair[0]!=='string' ||
         !states.has(pair[0]) || stages.has(pair[0]) ||
         typeof pair[1]!=='number' || !Number.isSafeInteger(pair[1]) || pair[1]<0 || pair[1]>=MAX_DEV_STAGES) {
-      return null;
+      return {value:null,reason:'invalid_remote_development'};
     }
     stages.set(pair[0],pair[1]);
   }
-  return {version,stages};
+  return {value:{version,digest,stages},reason:null};
 }
 
 function parseForageRequest(raw) {
@@ -950,13 +958,13 @@ export class PlantWorld {
         if (Number.isSafeInteger(row.devStageIndex)) stages.push([row.plant.id,row.devStageIndex]);
       }
       stages.sort((a,b)=>compareCodePoint(a[0],b[0]));
-      out.development={version:this.devConfig.version,stages};
+      out.development={version:this.devConfig.version,digest:this.devConfig.digest,stages};
     }
     return out;
   }
 
   receiveScene(scene) {
-    if (!this.world.client) return;
+    if (!this.world.client || this.disposed) return;
     const previous=this.remote;
     this.remote=null;
     if (scene?.version===plantVersion && typeof scene.worldId==='string' && scene.worldId.length<=128 &&
@@ -968,12 +976,40 @@ export class PlantWorld {
         states.set(pair[0],pair[1]);
       }
       if (states.size===scene.rows.length) {
-        const development=parseRemoteDevelopment(scene.development,states);
-        this.remote={worldId:scene.worldId,seedKey:scene.seedKey,states,development};
+        let development=null;
+        let developmentReason=null;
+        if (this.devConfig) {
+          const devField=readOwnData(scene,'development');
+          if (!devField.valid) {
+            developmentReason='invalid_remote_development';
+            this.lastFinding=fail(developmentReason);
+          } else if (devField.present && devField.value!==undefined && devField.value!==null) {
+            const room=this.clientRoom();
+            const gate=this.remoteDevelopmentCheck(null,room);
+            if (!gate.allowed) {
+              developmentReason=gate.reason;
+            } else {
+              const parsed=parseRemoteDevelopment(devField.value,states);
+              if (!parsed.value) {
+                developmentReason=parsed.reason;
+                this.lastFinding=fail(parsed.reason);
+              } else {
+                const check=this.remoteDevelopmentCheck(parsed.value,room);
+                if (check.mirrored) development=parsed.value;
+                else {
+                  developmentReason=check.reason;
+                  if (!check.ok) this.lastFinding=fail(check.reason);
+                }
+              }
+            }
+          }
+        }
+        this.remote={worldId:scene.worldId,seedKey:scene.seedKey,states,development,developmentReason};
       }
     }
     if (previous?.worldId!==this.remote?.worldId || previous?.seedKey!==this.remote?.seedKey ||
-        previous?.development?.version!==this.remote?.development?.version) this.clear();
+        previous?.development?.version!==this.remote?.development?.version ||
+        previous?.development?.digest!==this.remote?.development?.digest) this.clear();
   }
 
   nearest(hero) {
@@ -1072,20 +1108,67 @@ export class PlantWorld {
     return Array.isArray(reasons) && reasons.some(k=>k!=='combat_freeze');
   }
 
+  clientRoom() {
+    const client=this.world.client;
+    if (!client) return null;
+    const room=client.roomId?client:this.game.multiplayerRuntime?.session;
+    return room?.roomId && room.role==='client'?room:null;
+  }
+
+  localDevelopmentBlockReason() {
+    if (this.developmentBlockedReason) return this.developmentBlockedReason;
+    if (this.legacySave) return 'legacy_save';
+    if (this.developmentStatus && this.developmentStatus.ok===false) {
+      return this.developmentStatus.reason??'invalid_development_config';
+    }
+    return null;
+  }
+
   isRoomDevelopmentNegotiated(room) {
     if (!this.devConfig || !room?.roomId) return false;
+    const sessionVer=room.plantDevelopmentVersion;
+    const descVer=room.worldDescriptor?.plantDevelopmentVersion;
+    if (sessionVer!=null && sessionVer!==this.devConfig.version) return false;
+    if (descVer!=null && descVer!==this.devConfig.version) return false;
     const neg=this.devConfig.negotiated;
     if (neg===true) return true;
+    if (neg===false) return false;
     if (typeof neg==='function') {
-      try { if (neg(room)===true) return true; }
+      try { return neg(room)===true; }
       catch { return false; }
     }
-    return room.plantDevelopmentVersion===this.devConfig.version ||
-      room.worldDescriptor?.plantDevelopmentVersion===this.devConfig.version;
+    return sessionVer===this.devConfig.version || descVer===this.devConfig.version;
+  }
+
+  remoteDevelopmentCheck(candidate,room=this.clientRoom()) {
+    if (!this.world.client || this.disposed) {
+      return {ok:true,mirrored:false,allowed:false,reason:this.disposed?'disposed':'guest_read_only'};
+    }
+    if (!this.devConfig) {
+      return {ok:Boolean(this.developmentStatus?.ok),mirrored:false,allowed:false,
+        reason:this.developmentStatus?.reason??'disabled'};
+    }
+    const blocked=this.localDevelopmentBlockReason();
+    if (blocked) return {ok:blocked==='legacy_save',mirrored:false,allowed:false,reason:blocked};
+    if (!room || !this.isRoomDevelopmentNegotiated(room)) {
+      return {ok:true,mirrored:false,allowed:false,reason:'unnegotiated_room'};
+    }
+    if (!candidate) {
+      const reject=this.remote?.developmentReason;
+      if (reject) return {ok:reject==='unnegotiated_room',mirrored:false,allowed:false,reason:reject};
+      return {ok:true,mirrored:false,allowed:true,reason:'guest_read_only'};
+    }
+    if (candidate.version!==this.devConfig.version) {
+      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_version_mismatch'};
+    }
+    if (candidate.digest!==this.devConfig.digest) {
+      return {ok:false,mirrored:false,allowed:false,reason:'remote_development_digest_mismatch'};
+    }
+    return {ok:true,mirrored:true,allowed:true,reason:'remote_mirrored'};
   }
 
   isDevelopmentActive() {
-    if (!this.devConfig || this.disposed || this.developmentBlockedReason) return false;
+    if (!this.devConfig || this.disposed || this.localDevelopmentBlockReason()) return false;
     if (this.world.client) return false;
     const room=this.game.multiplayerRuntime?.session;
     if (room?.roomId) return room.role==='host' && this.isRoomDevelopmentNegotiated(room);
@@ -1093,8 +1176,7 @@ export class PlantWorld {
   }
 
   isRemoteDevelopmentActive() {
-    return Boolean(this.world.client && !this.disposed && this.devConfig &&
-      this.remote?.development && this.remote.development.version===this.devConfig.version);
+    return this.remoteDevelopmentCheck(this.remote?.development).mirrored;
   }
 
   getDevelopmentStatus() {
@@ -1104,14 +1186,15 @@ export class PlantWorld {
       originSec:this.devConfig.originSec,
       digest:this.devConfig.digest,
     };
-    if (this.developmentBlockedReason) {
-      const ok=this.developmentBlockedReason==='legacy_save';
-      return Object.freeze({ok,enabled:true,active:false,reason:this.developmentBlockedReason,...base});
+    const blocked=this.localDevelopmentBlockReason();
+    if (blocked) {
+      return Object.freeze({ok:blocked==='legacy_save',enabled:true,active:false,
+        ...(this.world.client?{mirrored:false}:{}),reason:blocked,...base});
     }
     if (this.world.client) {
-      const mirrored=this.isRemoteDevelopmentActive();
-      return Object.freeze({ok:true,enabled:true,active:false,mirrored,
-        reason:mirrored?'remote_mirrored':'guest_read_only',...base});
+      const remote=this.remoteDevelopmentCheck(this.remote?.development);
+      return Object.freeze({ok:remote.ok,enabled:true,active:false,mirrored:remote.mirrored,
+        reason:remote.reason,...base});
     }
     const room=this.game.multiplayerRuntime?.session;
     if (room?.roomId && (room.role!=='host' || !this.isRoomDevelopmentNegotiated(room))) {
@@ -1238,7 +1321,7 @@ export class PlantWorld {
     const placement=clonePlacement(p);
     const siteKey=this.siteKeyForPlacement(p,id,worldId);
     if (ctx.remoteDevActive) {
-      const remoteStage=this.remote?.development?.stages.get(id);
+      const remoteStage=this.isRemoteDevelopmentActive()?this.remote?.development?.stages.get(id):undefined;
       if (remoteStage===undefined) {
         const plant=buildPlant(seed,worldId,p,sample);
         return plant.ok?{ok:true,plant,devMeta:null}:plant;
@@ -1332,6 +1415,7 @@ export class PlantWorld {
     const profile=row.devProfile;
     if (!profile) return false;
     if (ctx.remoteDevActive) {
+      if (!this.isRemoteDevelopmentActive()) return false;
       const remoteStage=this.remote?.development?.stages.get(row.plant.id);
       if (remoteStage===undefined || remoteStage===row.devStageIndex) return false;
       const dev=this.evaluateDevelopmentStage(profile,row.devSiteKey,row.placement,remoteStage,ctx.seed,ctx.worldId);
@@ -1949,9 +2033,13 @@ export class PlantWorld {
     this.developmentMissingClock=devWanted && gameSec===null;
     if (this.developmentMissingClock) this.lastFinding=fail('missing_world_clock');
     const devActive=devWanted && !this.developmentMissingClock;
-    const remoteDevActive=this.isRemoteDevelopmentActive();
-    const devModeKey=devActive?'auth:'+this.devConfig.version
-      :(remoteDevActive?'remote:'+this.devConfig.version:'legacy');
+    const remoteCheck=client?this.remoteDevelopmentCheck(this.remote?.development):null;
+    const remoteDevActive=Boolean(remoteCheck?.mirrored);
+    if (client && !remoteDevActive && this.remote?.development) {
+      this.remote={...this.remote,development:null,developmentReason:remoteCheck.reason};
+    }
+    const devModeKey=devActive?'auth:'+this.devConfig.version+':'+this.devConfig.digest
+      :(remoteDevActive?'remote:'+this.devConfig.version+':'+this.devConfig.digest:'legacy');
     if (this.devModeKey!==devModeKey) {
       if (this.regions.size) this.clear();
       this.devModeKey=devModeKey;
