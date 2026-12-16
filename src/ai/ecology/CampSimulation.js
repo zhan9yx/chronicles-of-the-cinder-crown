@@ -5,6 +5,19 @@ import { allocateSight, cadenceHz, sense } from './CampPerception.js';
 import { assignRoles, decideMonster } from './MonsterTactics.js';
 import { openParley, resolveParley } from './MonsterParley.js';
 import { MOVE_MATRIX } from './MoveRepertoire.js';
+import {
+  buildActorSubject,
+  chooseIntent,
+  deriveActorValues,
+  deriveFactMemoryUpdates,
+  normalizeKnownList,
+  pruneKnownFacts,
+  recordKnownFact,
+  resolveFrameGameSec,
+  toDecisionFrame,
+  toEntityKey,
+  validateActorValues,
+} from '../DecisionPolicy.js';
 
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byId = (a, b) => compare(a.actorId, b.actorId);
@@ -45,7 +58,10 @@ function validate(data,species) {
         !(c.passageUntil === null || count(c.passageUntil)) || typeof c.alarmed !== 'boolean' ||
         !Array.isArray(c.actors) || c.actors.length > s.capacity ||
         c.actors.length !== c.records.length || c.actors.length !== c.appearances.length ||
-        !(c.lastDay === null || count(c.lastDay))) throw RangeError('Invalid camp');
+        !(c.lastDay === null || count(c.lastDay)) ||
+        !(c.gameSec === undefined || (typeof c.gameSec === 'number' && Number.isFinite(c.gameSec) && c.gameSec >= 0))) {
+      throw RangeError('Invalid camp');
+    }
     for (const [i, a] of c.actors.entries()) {
       const r = c.records[i], look = c.appearances[i];
       if (!id(a.actorId) || assigned.has(a.actorId) || !validPoint(a.pos) || typeof a.alive !== 'boolean' ||
@@ -61,6 +77,8 @@ function validate(data,species) {
           (r.memory.state === 'COMBAT' && (!id(r.memory.targetId) || !validPoint(r.memory.lastKnown))) ||
           (r.memory.lastKnown && !validPoint(r.memory.lastKnown)) ||
           (r.anchorId !== null && !s.anchors.some(anchor => anchor.id === r.anchorId)) ||
+          (r.values !== undefined && validateActorValues(r.values).ok === false) ||
+          (r.known !== undefined && !Array.isArray(normalizeKnownList(r.known))) ||
           look.actorId !== a.actorId || !Object.hasOwn(species, look.speciesId) ||
           !count(look.tier) || look.tier > 4 || !campEligible(species[look.speciesId],look.tier) || !id(look.morphHash) || !id(look.appearanceHash) ||
           !ids(look.equippedIds) || !id(look.paletteId) || !id(look.biomeId)) throw RangeError('Invalid camp actor');
@@ -97,6 +115,13 @@ function readSave(save,species) {
     c.spawn.anchors.sort((a, b) => compare(a.id, b.id));
     c.events.sort();
     c.taken.sort();
+    for (const r of c.records) {
+      if (r.known !== undefined) {
+        const sorted = normalizeKnownList(r.known);
+        if (Array.isArray(sorted) && sorted.length) r.known = sorted;
+        else delete r.known;
+      }
+    }
   }
   return data;
 }
@@ -104,12 +129,20 @@ function readSave(save,species) {
 function createCamp(spawn, roster, roll) {
   const actors = structuredClone(roster.actors).sort(byId);
   const appearances = structuredClone(roster.appearances).sort(byId);
-  const records = actors.map(a => ({
-    actorId: a.actorId, survivalWins: 0, anchorId: null, itemId: null, reviewMs: 0, lastSightTick: -1,
-    offeredFor: [], pending: [], hungry: false, morale: 100,
-    memory: { state: 'ROUTINE', suspicion: 0, searchDurationMs: 8000 + Math.floor(roll(a.actorId + '/search') * 6001) },
-    ...roster.records?.find(r => r.actorId === a.actorId),
-  }));
+  const records = actors.map(a => {
+    const base = {
+      actorId: a.actorId, survivalWins: 0, anchorId: null, itemId: null, reviewMs: 0, lastSightTick: -1,
+      offeredFor: [], pending: [], hungry: false, morale: 100,
+      memory: { state: 'ROUTINE', suspicion: 0, searchDurationMs: 8000 + Math.floor(roll(a.actorId + '/search') * 6001) },
+      ...roster.records?.find(r => r.actorId === a.actorId),
+    };
+    if (base.known !== undefined) {
+      const normalized = normalizeKnownList(base.known);
+      if (Array.isArray(normalized) && normalized.length) base.known = normalized;
+      else if (Array.isArray(normalized)) delete base.known;
+    }
+    return base;
+  });
   const site = structuredClone(spawn);
   site.anchors.sort((a, b) => compare(a.id, b.id));
   site.allowedTiers.sort((a, b) => a - b);
@@ -204,11 +237,54 @@ function publicLook({ actorId, speciesId, biomeId, tier, morphHash, paletteId, e
   return { actorId, speciesId, biomeId, tier, morphHash, paletteId, equippedIds: [...equippedIds], appearanceHash };
 }
 
-function projectEvent(c, event) {
+const FACT_EVENT_TYPES = new Set([
+  'ration.contested', 'ration.claimed', 'ration.shared', 'item.taken', 'item.shared', 'meal.consumed', 'crime.theft',
+]);
+
+function applyKnownUpdates(c, updates, observedAt) {
+  let matched = false;
+  for (const u of updates) {
+    const rec = c.records.find(r => r.actorId === u.actorId);
+    if (!rec) continue;
+    rec.known = recordKnownFact(rec.known ?? [], u.record);
+    matched = true;
+  }
+  if (matched && c.records.some(r => r.known?.length)) {
+    c.gameSec = Math.max(c.gameSec ?? 0, observedAt);
+  }
+  return matched;
+}
+
+function projectEvent(c, event, worldId = 'local') {
   const { type, payload: p, actorId } = event;
+  if (c.events.includes(event.eventId)) return;
+  const eventGameSec = Number.isFinite(event.gameSec)
+    ? event.gameSec
+    : Number.isFinite(p.gameSec)
+      ? p.gameSec
+      : Number.isFinite(c.gameSec)
+        ? c.gameSec
+        : c.lastDay !== null && c.phase
+          ? resolveFrameGameSec({ date: { day: c.lastDay, phase: c.phase }, simMs: p.simMs ?? c.now })
+          : Math.floor((p.simMs ?? c.now) / 1000);
+  if (FACT_EVENT_TYPES.has(type)) {
+    if (p.campId && p.campId !== c.spawn.campId) return;
+    const updates = deriveFactMemoryUpdates(event, { worldId, gameSec: eventGameSec });
+    const matched = applyKnownUpdates(c, updates, eventGameSec);
+    if (!matched && p.campId !== c.spawn.campId) return;
+    if ((type === 'ration.contested' || type === 'ration.claimed' || type === 'item.taken') && id(p.itemId)) {
+      if (!c.taken.includes(p.itemId)) {
+        c.taken.push(p.itemId);
+        c.taken.sort();
+      }
+      for (const member of c.records) if (member.itemId === p.itemId) member.itemId = null;
+    }
+    c.events.push(event.eventId);
+    c.events.sort();
+    return;
+  }
   const index = c.actors.findIndex(a => a.actorId === (p.targetId ?? p.actorId ?? actorId));
   if (p.campId ? p.campId !== c.spawn.campId : index < 0) return;
-  if (c.events.includes(event.eventId)) return;
   if (type === 'camp.defended') {
     for (const [i, a] of c.actors.entries()) {
       if (a.alive && [1, 2].includes(c.appearances[i].tier) &&
@@ -275,7 +351,10 @@ function projectEvent(c, event) {
         if (type === 'item.disarmed') c.taken = c.taken.filter(key => key !== p.itemId);
         c.taken.sort();
         for (const member of c.records) if (member.itemId === p.itemId) member.itemId = null;
-        if (type === 'item.rejected') break;
+        if (type === 'item.rejected') {
+          applyKnownUpdates(c, deriveFactMemoryUpdates(event, { worldId, gameSec: eventGameSec }), eventGameSec);
+          break;
+        }
         const items = new Set(a.equippedIds);
         if (type === 'item.equipped') items.add(p.itemId);
         else items.delete(p.itemId);
@@ -303,7 +382,7 @@ function schedule(c, living, watch, frame, reachable) {
   for (const m of ordered) {
     const { actor, record, spec } = m;
     record.anchorId = null;
-    if (record.memory.state !== 'ROUTINE' || record.itemId || m.hazard || c.offer) continue;
+    if (record.memory.state !== 'ROUTINE' || record.itemId || m.foodIntent || m.hazard || c.offer) continue;
     const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
     m.schedule = scheduleAt(spec, frame, watch.has(actor.actorId) ? 'sentry' : actor.role, anchors);
     m.anchor = anchors.find(a => a.id === m.schedule.anchorId);
@@ -345,9 +424,45 @@ function socialize(c, living, frame, roll) {
   }
 }
 
-function reserveItems(tasks, camps, reachable) {
+function buildCampFoodCandidates(item, worldId, canRoar, allyCount) {
+  const isOwned = Boolean(item.owned || item.ownerId);
+  const itemKey = toEntityKey(worldId, 'item', item.id) ?? item.id;
+  const ownerKey = item.ownerId ? toEntityKey(worldId, 'actor', item.ownerId) : null;
+  const candidates = [
+    {
+      id: 'contest_food', verb: 'contest_food', targetKey: ownerKey ?? itemKey, score: 0,
+      features: { food: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.6 : 0.1, active: 1, allyCount },
+    },
+    {
+      id: 'yield_food', verb: 'yield_food', targetKey: ownerKey ?? itemKey, score: 0,
+      features: { food: 1, owned: isOwned ? 1 : 0, risk: 0, yield: 1, restful: 0.8 },
+    },
+  ];
+  if (allyCount > 0 || ownerKey) {
+    candidates.push({
+      id: 'share_food', verb: 'share_food', targetKey: ownerKey ?? itemKey, score: 0,
+      features: { food: 1, share: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.3 : 0.05, allyCount },
+    });
+  }
+  if (canRoar) {
+    candidates.push({
+      id: 'warn', verb: 'warn', targetKey: ownerKey ?? itemKey, score: 0,
+      features: { alert: 1, owned: isOwned ? 1 : 0, risk: 0.2, allyCount },
+    });
+  }
+  if (isOwned || ownerKey) {
+    candidates.push({
+      id: 'confront', verb: 'confront', targetKey: ownerKey ?? itemKey, score: 0,
+      features: { conflict: 1, food: 0.6, owned: 1, risk: 0.9, active: 1, allyCount },
+    });
+  }
+  return candidates;
+}
+
+function reserveItems(tasks, camps, reachable, frame, worldId, roll) {
   const reserved = new Set(camps.flatMap(c => [...c.taken, ...c.records.map(r => r.itemId).filter(Boolean)]));
   const requests = [];
+  const dFrame = toDecisionFrame(frame);
   for (const { c, living, watch, hz } of tasks) {
     if (hz < 5) continue;
     for (const m of living) {
@@ -355,25 +470,61 @@ function reserveItems(tasks, camps, reachable) {
       const previous = record.itemId;
       if (previous) reserved.delete(previous);
       record.itemId = null;
+      m.foodIntent = null;
       if (m.hazard || c.offer || watch.has(actor.actorId) || record.memory.state !== 'ROUTINE') continue;
       const needGear = !actor.equippedIds.length && actor.parts.includes('arm_r') && !actor.brokenParts.includes('arm_r');
       const hungry = record.hungry && spec.eats && actor.int < 12;
-      if (!needGear && !hungry) continue;
+      const hasTraitFood = Boolean(spec.eats && (record.hungry || (record.values && Number.isFinite(record.values.hunger)) || record.known?.length));
+      const canPolicyFood = Boolean(spec.eats && (hasTraitFood || m.drops.some(d => d.kind === 'food' && (d.owned || d.ownerId || d.contested))));
+      if (!needGear && !hungry && !canPolicyFood) continue;
+      const allyCount = (m.visibleActors ?? []).filter(v => v.kind === 'ally').length;
+      const canRoar = actor.availableActions.includes('roar') && !actor.brokenParts.includes('throat') && !actor.silenced;
       for (const item of anchorsFor(m, [...c.spawn.anchors, ...m.drops], reachable)) {
         const d = distance(actor.pos, item.pos);
+        const isOwnedFood = item.kind === 'food' && Boolean(item.owned || item.ownerId || item.contested);
+        const policyFood = item.kind === 'food' && d <= 12 && spec.eats &&
+          (isOwnedFood || ((record.values || record.known?.length) && (record.hungry || (record.values?.hunger >= 0.65))));
+        if (policyFood && !m.foodIntent) {
+          const self = buildActorSubject({
+            worldId, actorId: actor.actorId, kind: 'actor',
+            tags: spec.diurnalType ? [spec.diurnalType] : [],
+            values: deriveActorValues({
+              intelligence: actor.int,
+              morale: Math.max(0, Math.min(1, record.morale / 100)),
+              hunger: record.hungry ? 0.85 : 0.25,
+              boldness: actor.fearless ? 0.95 : 0.5,
+            }, record.values ?? null),
+          });
+          const candidates = buildCampFoodCandidates(item, worldId, canRoar, allyCount);
+          const dRoll = roll ? (purpose, ordinal) => roll(JSON.stringify([actor.actorId, purpose, ordinal])) : undefined;
+          const chosen = self.ok !== false
+            ? chooseIntent({ self, known: record.known ?? [], candidates, frame: dFrame, roll: dRoll })
+            : null;
+          if (chosen && chosen.ok !== false) {
+            const candidate = candidates.find(row => row.id === chosen.id);
+            if (candidate) {
+              m.foodIntent = { chosen, candidate, item, reserved: false };
+              if (candidate.verb === 'contest_food' || candidate.verb === 'share_food') {
+                requests.push({ m, item, d, renew: previous === item.id, bid: candidate.verb === 'contest_food' ? 1 : 0 });
+              }
+              continue;
+            }
+          }
+        }
         if ((hungry && item.kind === 'food' && d <= 12) ||
             (needGear && ['rack', 'weapon', 'item'].includes(item.kind) && d <= 10)) {
-          requests.push({ m, item, d, renew: previous === item.id });
+          requests.push({ m, item, d, renew: previous === item.id, bid: 0 });
         }
       }
     }
   }
-  requests.sort((a, b) => Number(b.renew) - Number(a.renew) || a.d - b.d ||
+  requests.sort((a, b) => Number(b.renew) - Number(a.renew) || (b.bid - a.bid) || a.d - b.d ||
     compare(a.item.id, b.item.id) || byId(a.m.actor, b.m.actor));
   for (const { m, item } of requests) {
     if (reserved.has(item.id) || m.item) continue;
     m.item = item;
     m.record.itemId = item.id;
+    if (m.foodIntent && m.foodIntent.item.id === item.id) m.foodIntent.reserved = true;
     reserved.add(item.id);
   }
 }
@@ -382,8 +533,20 @@ function observeMember(m, sight, observe, elapsed, safe, allowSight) {
   const { actor, record } = m;
   const queried = sight.has(actor.actorId);
   const observations = queried ? observe(actor.actorId) : [];
-  m.drops = observations.filter(s => ['food', 'weapon', 'item'].includes(s.kind)).map(s =>
-    ({ id: s.sourceId, kind: s.kind, pos: point(s.origin), slots: 1 }));
+  m.drops = observations
+    .filter(s => ['food', 'weapon', 'item'].includes(s.kind) && s.visible !== false && !s.occlusion)
+    .map(s => ({
+      id: s.sourceId, kind: s.kind, pos: point(s.origin), slots: 1,
+      ...(s.owned ? { owned: true } : {}),
+      ...(id(s.ownerId) ? { ownerId: s.ownerId } : {}),
+      ...(s.contested ? { contested: true } : {}),
+      ...(validPoint(s.ownerPos) ? { ownerPos: point(s.ownerPos) } : {}),
+    }));
+  m.visibleActors = observations
+    .filter(s => ['sight', 'ally'].includes(s.kind) && s.visible !== false && !s.occlusion &&
+      id(s.sourceId) && s.sourceId !== actor.actorId && validPoint(s.origin))
+    .map(s => ({ actorId: s.sourceId, kind: s.kind, pos: point(s.origin) }))
+    .sort((a, b) => compare(a.actorId, b.actorId));
   m.hazard = observations.find(s => ['hazard', 'conductive'].includes(s.kind) && distance(s.origin, actor.pos) <= 4);
   // A host acoustic projection for this listener takes precedence over free-field propagation.
   const pending = record.pending.filter(s => s.kind !== 'horn' || !observations.some(o =>
@@ -437,12 +600,12 @@ function away(pos, threat) {
   return { x: pos.x + (length ? dx / length : 1) * 6, y: pos.y, z: pos.z + (length ? dz / length : 0) * 6 };
 }
 
-function decide(task, frame, ready, reachable, output) {
+function decide(task, frame, ready, reachable, output, worldId, roll) {
   const { c, living, casualties, hz } = task;
   const home = c.spawn.center;
   const roles = assignRoles(living.map(m => m.actor), c.spawn.anchors);
   for (const m of living) {
-    const { actor, record, look } = m;
+    const { actor, record, look, spec } = m;
     const { actorId, pos } = actor;
     const { state, lastKnown, targetId } = record.memory;
     const onDuty = hz >= 5;
@@ -456,16 +619,47 @@ function decide(task, frame, ready, reachable, output) {
       }
     }
     const dialogue = c.offer?.dialogue.actorId === actorId ? c.offer.dialogue : null;
+    let socialTarget = null;
+    if (!target && !c.offer && !m.hazard && !m.item && !m.foodIntent && record.known?.length && m.visibleActors?.length) {
+      for (const vis of m.visibleActors) {
+        const key = toEntityKey(worldId, 'actor', vis.actorId);
+        if (key && record.known.some(row => row.key === key)) {
+          socialTarget = { actorId: vis.actorId, key, pos: vis.pos };
+          break;
+        }
+      }
+    }
+    const hasPolicy = Boolean(
+      m.foodIntent || socialTarget ||
+      (m.item && (m.item.owned || m.item.ownerId || m.item.contested || record.values || record.known?.length))
+    );
+    const policyCtx = hasPolicy ? {
+      worldId,
+      tags: spec.diurnalType ? [spec.diurnalType] : [],
+      values: deriveActorValues({
+        intelligence: actor.int,
+        morale: Math.max(0, Math.min(1, record.morale / 100)),
+        hunger: record.hungry ? 0.85 : 0.25,
+        boldness: actor.fearless ? 0.95 : 0.5,
+      }, record.values ?? null),
+      known: record.known ?? [],
+      allyCount: (m.visibleActors ?? []).filter(v => v.kind === 'ally').length,
+      ...(m.foodIntent ? { foodIntent: m.foodIntent } : {}),
+      ...(socialTarget ? { socialTarget } : {}),
+      ...(roll ? { roll: (purpose, ordinal) => roll(JSON.stringify([actorId, purpose, ordinal])) } : {}),
+    } : {};
     const decision = decideMonster(actor, {
       frame, target, ready, reachable, role: roles[actorId], positions, home,
       moves: look.tier === 0 ? basicMoves : MOVE_MATRIX,
       morale: threat ? record.morale : 100, casualtyRatio: threat ? casualties : 0,
-      escape: threat ? away(pos, threat) : null, nestDistanceM: distance(pos, home),
+      escape: threat ? away(pos, threat) : (socialTarget ? away(pos, socialTarget.pos) : null),
+      nestDistanceM: distance(pos, home),
       regroup: positions.reinforce ?? home, hazard: m.hazard, item: m.item,
       lastKnown: onDuty && ['INVESTIGATE', 'CURIOUS', 'SEARCH_LKP'].includes(state) ? lastKnown : null,
       curious: state === 'CURIOUS', returning: state === 'RETURN_CAMP',
       signalling: c.horn?.actorId === actorId, parleyManaged: true, hold: !!c.offer, dialogue,
       anchor: m.anchor, schedule: m.schedule,
+      ...policyCtx,
     });
     if (target && !c.offer) decision.engaged = true;
     output.decisions.push(decision);
@@ -487,8 +681,9 @@ export class CampSimulation {
   #loadouts;
   #species;
   #duties;
+  #worldId;
 
-  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [] }) {
+  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local' }) {
     this.#species = species;
     this.#duties = duties;
     this.#roll = roll;
@@ -496,6 +691,7 @@ export class CampSimulation {
     this.#reachable = reachable;
     this.#ready = ready;
     this.#loadouts = loadouts;
+    this.#worldId = id(worldId) ? worldId : 'local';
   }
 
   mount(spawn, roster) {
@@ -541,7 +737,7 @@ export class CampSimulation {
     c.offer = null;
     if (['truce','surrender'].includes(result.outcome)) {
       projectEvent(c,{eventId:'peace/'+actorId+'/'+context.simMs,type:'camp.'+result.outcome,
-        payload:{campId:c.spawn.campId,untilDay:context.day+1}});
+        payload:{campId:c.spawn.campId,untilDay:context.day+1}}, this.#worldId);
     }
     return result.dialogue;
   }
@@ -559,7 +755,7 @@ export class CampSimulation {
 
   consume(event) {
     if (!id(event?.eventId) || event.ok === false || event.payload?.ok === false || !event.payload) return;
-    for (const c of this.#data.camps) projectEvent(c, event);
+    for (const c of this.#data.camps) projectEvent(c, event, this.#worldId);
   }
 
   step(frame, players) {
@@ -567,6 +763,9 @@ export class CampSimulation {
     const output = empty();
     if (frame.dtMs <= 0 || (data.lastTick !== null && frame.tick <= data.lastTick)) return output;
     data.lastTick = frame.tick;
+    const worldId = id(frame.worldId) ? frame.worldId : this.#worldId;
+    const hasExplicitGameSec = Number.isFinite(frame.gameSec) || Number.isFinite(frame.gameSeconds);
+    const frameGameSec = resolveFrameGameSec(frame);
     const tasks = [];
     for (const [index, previous] of data.camps.entries()) {
       const { camp: c, changed } = advanceWorld(previous, frame, this.#loadouts, this.#species, (camp, date) => {
@@ -574,6 +773,17 @@ export class CampSimulation {
         schedule(camp, group, watchFor(group, date), { ...frame, date }, this.#reachable);
       });
       data.camps[index] = c;
+      if (hasExplicitGameSec || c.gameSec !== undefined || c.records.some(r => r.known?.length)) {
+        for (const r of c.records) {
+          if (r.known?.length) {
+            const kept = pruneKnownFacts(r.known, frameGameSec);
+            if (kept.length) r.known = kept;
+            else delete r.known;
+          }
+        }
+        if (hasExplicitGameSec || c.records.some(r => r.known?.length)) c.gameSec = frameGameSec;
+        else delete c.gameSec;
+      }
       advanceTimers(c, frame, output.sounds);
       const living = members(c,this.#species);
       if (!living.length) continue;
@@ -634,14 +844,14 @@ export class CampSimulation {
       }
       coordinate(task, frame, this.#roll);
     }
-    reserveItems(tasks, data.camps, this.#reachable);
+    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll);
     for (const task of tasks) {
       const { c, living, watch, hz } = task;
       schedule(c, living, watch, frame, this.#reachable);
       if (hz >= 5) socialize(c, living, frame, this.#roll);
       // Reuse confirmed perception and reservations. Never reroll an alert or replace a tactical decision.
       if (this.#duties && hz>=5 && !c.alarmed && !c.offer && !c.horn &&
-          living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.item)) {
+          living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.item && !m.foodIntent)) {
         const planned=this.#duties(c,frame,this.#reachable);
         for (const duty of planned) {
           const m=living.find(row=>row.actor.actorId===duty.actorId);
@@ -651,7 +861,7 @@ export class CampSimulation {
           m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
         }
       }
-      decide(task, frame, this.#ready, this.#reachable, output);
+      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll);
     }
     output.decisions.sort(byId);
     output.appearances.sort(byId);

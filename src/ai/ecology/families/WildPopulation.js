@@ -5,6 +5,19 @@ import { familyLook } from '../FamilyProfile.js';
 import { scheduleAt } from '../SpeciesEcology.js';
 import { appearance } from '../VariantSpawner.js';
 import { wildDefinitions } from './WildFamilies.js';
+import {
+  buildActorSubject,
+  chooseIntent,
+  deriveActorValues,
+  deriveFactMemoryUpdates,
+  normalizeKnownList,
+  pruneKnownFacts,
+  recordKnownFact,
+  resolveFrameGameSec,
+  toDecisionFrame,
+  toEntityKey,
+  validateActorValues,
+} from '../../DecisionPolicy.js';
 
 const definitions = new Map(wildDefinitions.map(row => [row.spec.speciesId, row]));
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
@@ -81,6 +94,16 @@ function readMember(site, actor, look, profiles, saved) {
       (trail === null || (row.key === 'wolf' && inside(site, trail.pos) && count(trail.untilMs))), 'memory');
     Object.assign(member, { returning, lastSight, lastMoltDay,
       trail: trail && { pos: point(trail.pos), untilMs: trail.untilMs } });
+  }
+  if (actor.values !== undefined) {
+    const vals = validateActorValues(actor.values);
+    check(vals.ok !== false, 'actor state');
+    member.values = vals;
+  }
+  if (actor.known !== undefined) {
+    const known = normalizeKnownList(actor.known);
+    check(Array.isArray(known), 'memory');
+    if (known.length) member.known = known;
   }
   return member;
 }
@@ -159,11 +182,17 @@ function split(group, m, eventId, index, roll) {
   const child = { ...m, actorId: childId, mass: Math.floor(m.mass / 2), lastSight: -1,
     look: appearance(childId, speciesId, biomeId, rank, hash, []) };
   delete child.initialMass;
+  delete child.known;
+  if (m.values) child.values = { ...m.values };
   m.mass -= child.mass;
   m.look = appearance(m.actorId, speciesId, biomeId, rank, morphHash, equippedIds);
   group.members.push(child);
   index.set(childId, { group, m: child });
 }
+
+const WILD_FACT_EVENTS = new Set([
+  'ration.contested', 'ration.claimed', 'ration.shared', 'item.rejected', 'item.taken', 'item.shared', 'meal.consumed', 'crime.theft',
+]);
 
 // Host events are ordered. An invalidated split or molt cannot be replayed later
 // when there is more space, the tide has receded or a different actor is nearby.
@@ -172,9 +201,23 @@ function project(event, frame, batch, ports, output) {
   if (!id(eventId) || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
       event.ok === false || payload.ok === false) return;
   const { index, groups, hits, receipts } = batch;
+  if (receipts.has(eventId) || groups.some(g => g.seen.has(eventId))) return;
+  if (WILD_FACT_EVENTS.has(type)) {
+    const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
+    const updates = deriveFactMemoryUpdates(event, { worldId, gameSec: resolveFrameGameSec(frame) });
+    let matchedGroup = null;
+    for (const u of updates) {
+      const entry = index.get(u.actorId);
+      if (!entry || !entry.m.alive || entry.group.lastTick >= frame.tick) continue;
+      if (payload.siteId !== undefined && payload.siteId !== entry.group.site.id) continue;
+      entry.m.known = recordKnownFact(entry.m.known ?? [], u.record);
+      matchedGroup ??= entry.group;
+    }
+    if (matchedGroup) receipts.set(eventId, matchedGroup);
+    return;
+  }
   const target = index.get(payload.targetId ?? actorId);
-  if (!target || !target.m.alive || target.group.lastTick >= frame.tick ||
-      receipts.has(eventId) || groups.some(g => g.seen.has(eventId))) return;
+  if (!target || !target.m.alive || target.group.lastTick >= frame.tick) return;
   const { group, m } = target, { site } = group;
   if (payload.siteId !== undefined && payload.siteId !== site.id) return;
   const key = definitions.get(m.look.speciesId).key;
@@ -294,7 +337,128 @@ function decide(m, peers, signs, site, frame, seats, ports) {
     return idle;
   }
 
+  const pickClip = (...clips) => clips.find(c =>
+    spec.availableActions.includes(c) && m.availableActions.includes(c) &&
+    !(flight.includes(c) && !intact('wing')) && !(c === 'attack_charge' && !intact('leg')) &&
+    !(c === 'roar' && m.brokenParts.includes('throat'))) ?? 'idle';
+  const worldId = id(frame.worldId) ? frame.worldId : (ports.worldId ?? 'local');
+  const allyCount = peers.filter(p => p !== m && distance(pos, p.pos) <= 12).length;
+  const policyRoll = (purpose, ordinal) => sample(ports.roll, actorId, purpose, ordinal);
+  const makeSelf = () => {
+    const socialBase = spec.family.social === 'pack' ? 0.6
+      : spec.family.social === 'herd' ? 0.55
+      : spec.family.social === 'solitary' ? 0.4 : 0.5;
+    return buildActorSubject({
+      worldId, actorId, kind: 'actor',
+      tags: [spec.diurnalType, spec.family.social].filter(Boolean),
+      values: deriveActorValues({ intelligence: spec.int, sociability: socialBase }, m.values ?? null),
+    });
+  };
+  const decideFood = (isOwned, attachIntent) => {
+    const foodKey = toEntityKey(worldId, 'item', food.sourceId) ?? food.sourceId;
+    const ownerKey = id(food.ownerId) ? toEntityKey(worldId, 'actor', food.ownerId) : null;
+    const candidates = [
+      {
+        id: 'guard_food', verb: 'warn', targetKey: ownerKey ?? foodKey,
+        score: attachIntent ? 0 : 3,
+        features: { alert: 1, owned: isOwned ? 1 : 0, risk: 0.2, allyCount },
+      },
+      {
+        id: 'contest_food', verb: 'contest_food', targetKey: ownerKey ?? foodKey, score: 0,
+        features: { food: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.6 : 0.1, active: 1, allyCount },
+      },
+      {
+        id: 'yield_food', verb: 'yield_food', targetKey: ownerKey ?? foodKey, score: 0,
+        features: { yield: 1, food: 1, owned: isOwned ? 1 : 0, risk: 0, restful: 0.8 },
+      },
+    ];
+    if (allyCount > 0 || ownerKey) {
+      candidates.push({
+        id: 'share_food', verb: 'share_food', targetKey: ownerKey ?? foodKey, score: 0,
+        features: { food: 1, share: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.3 : 0.05, allyCount },
+      });
+    }
+    if (isOwned || ownerKey) {
+      candidates.push({
+        id: 'confront', verb: 'confront', targetKey: ownerKey ?? foodKey, score: 0,
+        features: { conflict: 1, food: 0.6, owned: 1, risk: 0.9, active: 1, allyCount },
+      });
+    }
+    const self = makeSelf();
+    const chosen = self.ok !== false
+      ? chooseIntent({ self, known: m.known ?? [], candidates, frame: toDecisionFrame(frame), roll: policyRoll })
+      : null;
+    if (!chosen || chosen.ok === false) return null;
+    const orig = candidates.find(c => c.id === chosen.id);
+    if (!orig) return null;
+    let step;
+    if (orig.id === 'guard_food') step = act('guard_food', pickClip('roar', 'idle'));
+    else if (orig.id === 'contest_food') {
+      step = reachable(food.origin)
+        ? act('contest_food', pickClip('prowl', 'walk', 'run', 'graze', 'idle'), null, food.origin)
+        : act('contest_food', pickClip('graze', 'idle'));
+    } else if (orig.id === 'share_food') {
+      step = reachable(food.origin)
+        ? act('share_food', pickClip('graze', 'walk', 'idle'), null, food.origin)
+        : act('share_food', pickClip('graze', 'idle'));
+    } else if (orig.id === 'yield_food') {
+      const retreatAnchor = choose(...homes[key]);
+      step = retreatAnchor
+        ? act('yield_food', pickClip('walk', 'run', 'idle'), retreatAnchor)
+        : escape('yield_food', food, pickClip('run', 'walk', 'idle'));
+    } else {
+      step = act('confront', pickClip('roar', 'attack_charge', 'prowl', 'run', 'idle'));
+    }
+    if (attachIntent) step.intent = { id: chosen.id, verb: orig.verb, targetKey: orig.targetKey, reasons: [...chosen.reasons] };
+    return step;
+  };
+
   if (danger) m.returning = true;
+  const hasPolicy = Boolean(m.values || m.known?.length);
+  if (food && spec.eats !== false && key !== 'slime' && !hit && !fire &&
+      !(key === 'giant_bat' && light) && !(danger && cub)) {
+    const isOwned = Boolean(food.owned || id(food.ownerId) || food.contested);
+    if (isOwned || hasPolicy) {
+      const foodStep = decideFood(isOwned, true);
+      if (foodStep) {
+        if (key === 'wolf') m.trail = null;
+        return foodStep;
+      }
+    }
+  }
+  if (danger && !hit && !fire && !cub && hasPolicy && key !== 'slime') {
+    const threatKey = toEntityKey(worldId, 'actor', danger.sourceId) ?? danger.sourceId;
+    const flankAnchor = allyCount > 0 ? choose('flank') : null;
+    const candidates = [
+      { id: 'retreat', verb: 'retreat', targetKey: threatKey, score: 0, features: { yield: 1, restful: 0.5 } },
+      { id: 'warn', verb: 'warn', targetKey: threatKey, score: 0, features: { alert: 1, allyCount: Math.max(1, allyCount) } },
+      { id: 'confront', verb: 'confront', targetKey: threatKey, score: 0, features: { conflict: 1, risk: 0.85, active: 1 } },
+    ];
+    if (flankAnchor) {
+      candidates.push({
+        id: 'cooperate_flank', verb: 'flank', targetKey: threatKey, score: 0,
+        features: { conflict: 1, coordination: 1, allyCount: Math.max(1, allyCount) },
+      });
+    }
+    const self = makeSelf();
+    const chosen = self.ok !== false
+      ? chooseIntent({ self, known: m.known ?? [], candidates, frame: toDecisionFrame(frame), roll: policyRoll })
+      : null;
+    if (chosen && chosen.ok !== false) {
+      const orig = candidates.find(c => c.id === chosen.id);
+      if (orig) {
+        let step;
+        if (orig.id === 'retreat') {
+          const homeAnchor = choose(...homes[key]);
+          step = homeAnchor ? act('retreat', pickClip('run', 'walk', 'idle'), homeAnchor) : escape('retreat', danger, pickClip('run', 'walk', 'idle'));
+        } else if (orig.id === 'warn') step = act('warn', pickClip('roar', 'idle'));
+        else if (orig.id === 'cooperate_flank') step = act('flank', pickClip('run', 'prowl', 'walk', 'idle'), flankAnchor);
+        else step = act('confront', pickClip('attack_charge', 'roar', 'prowl', 'idle'));
+        step.intent = { id: chosen.id, verb: orig.verb, targetKey: orig.targetKey, reasons: [...chosen.reasons] };
+        return step;
+      }
+    }
+  }
   switch (key) {
     case 'deer':
       if (danger) return escape('scatter', danger);
@@ -332,7 +496,7 @@ function decide(m, peers, signs, site, frame, seats, ports) {
       }
       if (food && distance(pos, food.origin) <= 4) {
         m.trail = null;
-        return act('guard_food', 'roar');
+        return decideFood(false, false) ?? act('guard_food', 'roar');
       }
       const track = prey && act('track', 'prowl', null, prey.origin);
       if (track?.destination) {
@@ -400,10 +564,16 @@ function detail(site, players = []) {
 
 function plan(groups, frame, hits, ports, output) {
   const tasks = [], observers = [];
+  const gameSec = resolveFrameGameSec(frame);
   for (const { group: { site, members }, hz } of groups) {
     const families = new Map();
     for (const m of members) {
       if (!m.alive) continue;
+      if (m.known?.length) {
+        const kept = pruneKnownFacts(m.known, gameSec);
+        if (kept.length) m.known = kept;
+        else delete m.known;
+      }
       const { speciesId } = m.look;
       if (!families.has(speciesId)) families.set(speciesId, []);
       families.get(speciesId).push(m);
@@ -442,9 +612,9 @@ export class WildPopulation {
   #ports;
   #busy = false;
 
-  constructor({ profiles, roll, reachable, observe = () => [] }) {
+  constructor({ profiles, roll, reachable, observe = () => [], worldId = 'local' }) {
     check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
-    this.#ports = { profiles, roll, reachable, observe };
+    this.#ports = { profiles, roll, reachable, observe, worldId: id(worldId) ? worldId : 'local' };
   }
 
   mount(site, roster) {

@@ -1,6 +1,18 @@
 import { createNpc, promoteNpc } from './LivingNpcActor.js';
 import { decideNpc } from './NpcUtilityPlanner.js';
 import { composeDialogue, makeFlavorRequest } from './NpcKnowledge.js';
+import {
+  deriveFactMemoryUpdates,
+  normalizeKnownList,
+  pruneKnownFacts,
+  recordKnownFact,
+  resolveFrameGameSec,
+  toEntityKey,
+} from '../DecisionPolicy.js';
+
+const NPC_FACT_EVENTS = new Set([
+  'ration.contested', 'ration.claimed', 'ration.shared', 'item.rejected', 'item.taken', 'item.shared', 'meal.consumed',
+]);
 
 const id = value => typeof value === 'string' && !!value.trim();
 const natural = value => Number.isSafeInteger(value) && value >= 0;
@@ -101,9 +113,10 @@ export class LivingNpcEngine {
   #frame = null;
   #disposed = false;
 
-  constructor({ registry, schedules, affinity, dialogue, readInventory, planner, llm }) {
+  constructor({ registry, schedules, affinity, dialogue, readInventory, planner, llm, roll, worldId }) {
     if (Array.isArray(registry)) registry = new Map(registry.map(r => [r.actorId, r]));
-    this.#ports = { registry, schedules, affinity, dialogue, readInventory, planner, llm };
+    this.#ports = { registry, schedules, affinity, dialogue, readInventory, planner, llm, roll,
+      worldId: id(worldId) ? worldId : 'local' };
   }
 
   #resident(actorId) {
@@ -138,21 +151,47 @@ export class LivingNpcEngine {
         || (this.#frame && (frame.tick <= this.#frame.tick || frame.simMs < this.#frame.simMs))) return [];
     this.#frame = clockFrame(frame);
     if (!frame.dtMs) return [];
-    const { planner } = this.#ports;
+    const { planner, roll, worldId: portWorldId } = this.#ports;
+    const worldId = id(frame.worldId) ? frame.worldId : (portWorldId ?? 'local');
+    const gameSec = resolveFrameGameSec(frame);
     const decide = typeof planner === 'function' ? planner : planner?.decideNpc ?? decideNpc;
     const decisions = [];
     for (const actorId of this.#actorIds()) {
       const resident = this.#resident(actorId);
       const record = this.#records.get(actorId);
+      if (record?.known?.length) {
+        const kept = pruneKnownFacts(record.known, gameSec);
+        if (kept.length) record.known = kept;
+        else delete record.known;
+      }
       if (!resident || record?.joinedBy || (record && record.status !== 'active')
           || (resident.status && resident.status !== 'active')) continue;
       const npc = record?.npc ?? baseActor(resident);
       if (npc.controller !== 'npc_ai') continue;
       const context = planner?.contextFor?.(actorId, frame) ?? {};
       const schedule = this.#slot(resident);
+      const policyExtras = {};
+      if (decide === decideNpc) {
+        const temperamentTag = resident.preferences?.temperamentTag;
+        if (id(temperamentTag)) policyExtras.temperamentTag = temperamentTag;
+        const intel = resident.stats?.intelligence ?? resident.stats?.int;
+        if (Number.isFinite(intel)) policyExtras.intelligence = intel;
+        const recKnown = record?.known ?? [];
+        const ctxKnown = Array.isArray(context.known) ? context.known : [];
+        if (recKnown.length || ctxKnown.length) {
+          let merged = recKnown.slice();
+          for (const row of ctxKnown) merged = recordKnownFact(merged, row);
+          policyExtras.known = merged;
+        }
+        if (worldId !== 'local' || recKnown.length || ctxKnown.length) policyExtras.worldId = worldId;
+        if (typeof roll === 'function' && context.roll === undefined) {
+          policyExtras.roll = (purpose, ordinal) => roll(actorId, purpose, ordinal);
+        }
+      }
       const decision = decide({ ...npc }, {
         courage: resident.stats?.courage, safeAnchorId: resident.homeSlotId,
-        skillId: resident.stats?.skillId, threatId: record?.threatId, ...context, frame, schedule,
+        skillId: resident.stats?.skillId, threatId: record?.threatId, ...policyExtras, ...context,
+        ...(policyExtras.known ? { known: policyExtras.known } : {}), frame, schedule,
       });
       if (decision?.actorId === actorId) decisions.push(decision);
     }
@@ -246,6 +285,26 @@ export class LivingNpcEngine {
     if (this.#disposed || !id(event.eventId) || this.#events.has(event.eventId)
         || event.ok === false || p.success === false || p.ok === false) return;
     const kind = event.type.split('.').at(-1);
+    const worldId = id(p.worldId) ? p.worldId : (this.#ports.worldId ?? 'local');
+    const gameSec = Number.isFinite(event.gameSec)
+      ? event.gameSec
+      : Number.isFinite(p.gameSec)
+        ? p.gameSec
+        : (this.#frame ? resolveFrameGameSec(this.#frame) : 0);
+    if (NPC_FACT_EVENTS.has(event.type) || kind === 'theft') {
+      const updates = deriveFactMemoryUpdates(event, { worldId, gameSec });
+      let applied = false;
+      for (const u of updates) {
+        const res = this.#resident(u.actorId);
+        if (!res) continue;
+        const next = structuredClone(this.#records.get(u.actorId) ?? initial(res));
+        next.known = recordKnownFact(next.known ?? [], u.record);
+        this.#records.set(u.actorId, next);
+        applied = true;
+      }
+      if (applied) this.#events.add(event.eventId);
+      return;
+    }
     const key = p.npcId ?? p.victimId ?? p.targetId ?? p.actorId ?? event.actorId;
     const resident = this.#resident(key);
     if (!resident) return;
@@ -300,11 +359,24 @@ export class LivingNpcEngine {
         if (state.status !== 'down') return;
         state.status = 'active';
         break;
-      case 'reconciled':
+      case 'reconciled': {
+        const otherId = p.sourceId ?? event.actorId;
         state.npc.stance = 'NEUTRAL';
         state.threatId = null;
+        if (state.known?.length && id(otherId)) {
+          const otherKey = toEntityKey(worldId, 'actor', otherId);
+          if (otherKey) {
+            state.known = recordKnownFact(state.known, {
+              key: otherKey, observedAt: gameSec, expiresAt: gameSec + 3600,
+              kind: 'truce', eventId: event.eventId, sourceKey: otherKey,
+              targetKey: toEntityKey(worldId, 'actor', key),
+              outcome: 'reconciled', relation: 'neutral', weight: 1,
+            });
+          }
+        }
         deed = p.deedTag;
         break;
+      }
       default: return;
     }
     state.npc = promoteNpc(state.npc, { type: event.type, payload: { ...p, giftCount: state.gifts } });
@@ -332,7 +404,16 @@ export class LivingNpcEngine {
     const records = new Map();
     for (const [key, state] of residents) {
       const resident = this.#resident(key);
-      check(id(key) && resident && !records.has(key) && sameKeys(state, Object.keys(initial(resident))));
+      check(id(key) && resident && !records.has(key));
+      const baseKeys = Object.keys(initial(resident));
+      const hasKnown = Object.hasOwn(state, 'known');
+      check(sameKeys(state, hasKnown ? [...baseKeys, 'known'] : baseKeys));
+      if (hasKnown) {
+        const normalized = normalizeKnownList(state.known);
+        check(Array.isArray(normalized));
+        if (normalized.length) state.known = normalized;
+        else delete state.known;
+      }
       const base = baseActor(resident);
       const { npc, joinedBy, status, successorId, gifts, threatId } = state;
       check(sameKeys(npc, Object.keys(base)) && [1, 2].includes(npc.tier) && npc.tier >= base.tier
