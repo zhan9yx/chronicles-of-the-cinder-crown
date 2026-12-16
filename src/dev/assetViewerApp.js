@@ -1030,7 +1030,8 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
   try {
     features = featureSpec(builtHandle,entry);
     if (!isDataOnly && Object.keys(features).length) {
-      binding = driver.bind(group,features);
+      binding = driver.bind(group,features,{handle:builtHandle,lod:lodLevel,
+        tier:lodLevel===2?'LOW':lodLevel===1?'MEDIUM':'HIGH'});
       for (const m of binding.meshes) m.material.wireframe = wireframe;
     }
   } catch (error) {
@@ -2315,9 +2316,10 @@ export class AssetMuseumViewer {
           : '无额外室内空间';
 
       const {features,stats,binding} = this.activeConverted;
+      const water=binding?.fixture?.layout;
       const live = binding ? `<div class="stat-box">
         <div class="k">含实例 ${stats.submitted.calls} DC / ${stats.submitted.vertices} 顶点</div>
-        <div class="subv">窗 ${features.glassPanes?.length ?? 0}　水 ${features.waterFeatures?.length ?? 0}　布 ${features.clothParts?.length ?? 0}　机构 ${binding.nodes.size}</div>
+        <div class="subv">窗 ${features.glassPanes?.length ?? 0}　水 ${water?water.pools.length+water.flows.length:0}　布 ${features.clothParts?.length ?? 0}　机构 ${binding.nodes.size}</div>
       </div>` : '';
       const survey = this.activeConverted.facade;
       const walls = survey ? `<div class="stat-box">
@@ -2389,6 +2391,7 @@ export class AssetMuseumViewer {
     const bar = document.getElementById('preview-controls');
     bar.replaceChildren();
     this.elevation = null;
+    this.waterDepth = null;
     this.activeClip = 'idle';
     this.paused = false;
     this.clipTime = 0;
@@ -2416,6 +2419,7 @@ export class AssetMuseumViewer {
       this.renderer.localClippingEnabled = true;
       const lower = minY < -.3 ? [new THREE.Plane(new THREE.Vector3(0,1,0), .01)] : [];
       const clip = height => {
+        this.waterDepth = null;
         this.elevation = null;
         if (this.defaultView?.target && this.target.copy) {
           this.target.copy(this.defaultView.target);
@@ -2470,14 +2474,22 @@ export class AssetMuseumViewer {
         this.pitch = 0;
         this.yaw = 0;
       });
-      const basin = this.activeConverted.features?.waterFeatures?.find(p=>p.kind==='surface');
+      const basin = this.activeConverted.binding?.fixture?.layout?.pools[0];
       if (basin) add('水景近看', () => {
         steady();
-        this.target.fromArray(basin.position).add(this.activeConverted.group.position);
-        this.target.y += .65;
-        this.distance = Math.max(3.5,Math.max(...basin.size)*2.3);
-        this.pitch = .44;
-        this.yaw = .24;
+        const xs=basin.outlineXZ.map(p=>p[0]), zs=basin.outlineXZ.map(p=>p[1]);
+        const middle=a=>(Math.min(...a)+Math.max(...a))/2;
+        const streams=this.activeConverted.binding.fixture.layout.flows;
+        const top=Math.max(basin.rimY,...streams.map(f=>f.apexY??f.source[1]));
+        const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs),top-basin.levelY);
+        // Frame the water inside the pavilion, clear of beams and hanging banners.
+        const tall=top-basin.levelY>span*.8;
+        this.waterDepth = {width:span/2+.22,height:(top-basin.levelY)/2+.12};
+        this.target.set(middle(xs),(basin.levelY+top)/2,middle(zs)).add(this.activeConverted.group.position);
+        const width=Math.max(...xs)-Math.min(...xs);
+        this.distance = Math.max(2.2,span*1.9,width*1.55/Math.max(.45,this.camera?.aspect??1));
+        this.pitch = tall ? .23 : .44;
+        this.yaw = tall ? .18 : .24;
       });
     }
     if (typeof handle?.animate === 'function') {
@@ -2560,6 +2572,16 @@ export class AssetMuseumViewer {
       distance=zoomDistance;
     }
     const cosP = Math.cos(this.pitch);
+    if (camera===this.camera) {
+      // Keep the near plane outside the swept water envelope as the viewer
+      // orbits. Foreground columns and the roof can otherwise hide the stream.
+      const depth=this.waterDepth;
+      const near=depth ? Math.max(.04,distance-depth.width*Math.abs(cosP)-depth.height*Math.abs(Math.sin(this.pitch))) : .04;
+      if (camera.near!==near) {
+        camera.near=near;
+        camera.updateProjectionMatrix();
+      }
+    }
     camera.position.set(
       this.target.x + Math.sin(this.yaw) * cosP * distance,
       this.target.y + Math.sin(this.pitch) * distance,

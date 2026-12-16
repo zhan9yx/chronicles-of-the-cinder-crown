@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fixtureWaterMaterial } from '../../engine/shaders/FixtureWaterMaterial.js';
 
 // The instance origin determines cadence for the entire sheet, including both sides of a seam.
 const surfaceVertex = /* glsl */ `
@@ -44,27 +45,6 @@ const surfaceFragment = /* glsl */ `
       vec3 folded = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
       float light = 0.48 + 0.52 * abs(dot(folded, normalize(vec3(0.4, 0.8, 0.7))));
       gl_FragColor = vec4(vTint * light, 1.0);
-    #else
-      vec2 q = vUv - 0.5;
-      float r = length(q);
-      float foam;
-      float depth;
-      if (vKind < 0.5) {
-        vec2 flow = vWorld.xz * 4.5 + vec2(1.3, -0.8) * vTime;
-        vec2 slope = sin(flow + cos(flow.yx * 1.8)) * 0.095;
-        n = normalize(n + vec3(slope.x, 0.0, slope.y));
-        foam = smoothstep(0.83, 1.0, cos(r * 96.0 - vTime * 5.0)) * (1.0 - smoothstep(0.07, 0.4, r));
-        depth = 1.0 - smoothstep(0.1, 0.56, r);
-      } else {
-        float scroll = vUv.y + vTime * (vKind < 1.5 ? -1.6 : 0.85);
-        float streak = sin(65.0 * vUv.x + sin(scroll * 11.0)) * sin(scroll * 22.0);
-        foam = 0.22 + 0.23 * streak + 0.45 * (1.0 - smoothstep(0.0, 0.2, vUv.y));
-        depth = 0.3;
-      }
-      float fresnel = pow(1.0 - clamp(abs(dot(n, normalize(cameraPosition - vWorld))), 0.0, 1.0), 4.0);
-      vec3 sky = vec3(0.54, 0.76, 0.94);
-      vec3 water = mix(vTint * (1.1 - depth * 0.5), sky, 0.12 + fresnel * 0.8);
-      gl_FragColor = vec4(mix(water, vec3(0.94), foam * 0.68), 0.77 + 0.2 * fresnel);
     #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -95,20 +75,29 @@ export class MaterialChannels {
         m = new THREE.MeshStandardMaterial({color:0xc5def8, vertexColors:true, transparent:true, opacity:0.58,
           emissive:0xff963d, emissiveIntensity:this.glow, roughness:0.25, depthWrite:false, side:THREE.DoubleSide});
         break;
+      case 'water_surface':
+        return this.fixture('pool','MEDIUM');
       case 'cloth_wind':
-      case 'water_surface': {
-        const cloth = name === 'cloth_wind';
-        m = new THREE.ShaderMaterial({clipping:true, uniforms:this.uniforms, defines:cloth?{WIND_SHEET:1}:{},
-          vertexShader:surfaceVertex, fragmentShader:surfaceFragment, side:THREE.DoubleSide,
-          transparent:!cloth, depthWrite:cloth});
+        m = new THREE.ShaderMaterial({clipping:true, uniforms:this.uniforms, defines:{WIND_SHEET:1},
+          vertexShader:surfaceVertex, fragmentShader:surfaceFragment, side:THREE.DoubleSide});
         break;
-      }
       default: throw RangeError('Unknown material channel '+name);
     }
     m.name = name;
     m.forceSinglePass = true;
     this.materials.set(name,m);
     return m;
+  }
+
+  fixture(role,tier,tint=0x429aab) {
+    if (this.disposed) throw Error('Material channels disposed');
+    const key='water_surface/'+role+'/'+tier+'/'+tint;
+    if (!this.materials.has(key)) {
+      const m=fixtureWaterMaterial({role,tier,uniforms:{...this.uniforms,uWaterColor:{value:new THREE.Color(tint)}}});
+      if (role==='pool') m.name='water_surface';
+      this.materials.set(key,m);
+    }
+    return this.materials.get(key);
   }
 
   update(seconds, hour, focus) {

@@ -1,3 +1,4 @@
+import { canonicalStringify } from '../network/WireProtocol.js';
 import { SessionSnapshots } from '../save/slices/SessionSnapshots.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
@@ -33,6 +34,15 @@ for (const [key,service] of Object.entries(queues)) {
     return {apply(){ctx[key]=value;},rollback(){delete ctx[key];}};
   }));
 }
+// Terrain must be reconstructed before restoring actors, inventory and building hosts.
+plan.push(slice('wonders',({game})=>game.worldDirector?.serializeWonders?.()??game.priorServices?.wonders??null,
+  (value,{game})=>{
+    if (value && game.seed && value.worldSeed!==game.seed) throw Error('Different wonder seed');
+    if (value!=null && game.worldDirector?.serializeWonders &&
+        canonicalStringify(value)!==canonicalStringify(game.worldDirector.serializeWonders()))
+      throw Error('Different live terrain');
+    return {apply(){},rollback(){}};
+  }));
 plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pendingAtomic??null,(value,ctx)=>{
   const {game}=ctx;
   if (value && (!ctx.inventory || ctx.inventory.revision!==value.authority?.revision ||
@@ -67,7 +77,7 @@ export function restoreServices(game,data) {
   game.atomicWorld=ctx.atomic??null;
   game.pendingAtomic=ctx.atomic?null:ctx.pending??null;
   game.priorServices=bag;
-  queueSeedRestore(game,ctx.seedQuests);
+  queueSeedRestore(game,ctx.seedQuests,{restoring:true});
   queueWorldRestore(game,ctx.unifiedWorld);
 }
 
@@ -86,6 +96,7 @@ export function connectAtomicWorld(game,controller) {
   }
   const world=game.atomicWorld;
   world.syncRoom();
+  world.exterior.connect(game.worldDirector?.packWorldHydrator?.assetRuntime);
   if (controller.atomicWorld!==world) {
     controller.atomicWorld=world;
     if (world.client) world.receiveScene(world.client.portScene);

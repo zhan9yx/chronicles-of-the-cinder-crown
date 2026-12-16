@@ -1529,6 +1529,7 @@ export class FarHorizonTerrainSkirt3D {
     this.scene = options.scene || null;
     this.macroWorld = options.macroWorld || options.macroGraph || null;
     this.macroGraph = this.macroWorld;
+    this.wonderWorld = options.wonderWorld ?? null;
     this.seed = this.macroWorld?.seed || String(options.seed || 'CINDER-7042-GORGE');
     this.seedInt = this.macroWorld?.seedHashInt || 2166136261;
     this.horizonRng = new SeededRNG(`${this.seed}::dh_voxel_lod_v15`);
@@ -5163,6 +5164,15 @@ export class FarHorizonTerrainSkirt3D {
 
         this._evalHorizonPointInto(wx, wz, sample, !isInterior, stepXZ);
         let rawH = sample.rawHeight;
+        const wonder = this.wonderWorld?.column(wx, wz);
+        if (wonder) {
+          // Raised runs are supplied by the streamed 3D relief. A single
+          // heightfield here would fill in the aperture of the sea arch.
+          rawH = Math.min(wonder.baseY, wonder.groundY);
+          sample.isWater = wonder.waterY !== null;
+          sample.waterY = wonder.waterY ?? rawH;
+          sample.topHex = sample.cliffHex = wonder.color;
+        }
         let underDistantCity = null;
 
         if (localUnloadedCities.length > 0) {
@@ -5260,7 +5270,7 @@ export class FarHorizonTerrainSkirt3D {
               (rawH >= 30.0 && (sample.snowCover >= 0.62 || sample.cliffiness >= 0.38));
 
             if (
-              showDecor &&
+              showDecor && !wonder &&
               lodLevel <= qualityPreset.maxTreeLod &&
               !sample.isWater &&
               !sample.isOcean &&

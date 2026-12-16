@@ -5339,6 +5339,7 @@ export class InstancedMicroFoliage3D {
    * Layer-3 3-band Gerstner surface elevation (`< 0.02m` error across all wave phases; zero sinking or hovering!).
    */
   syncFloatingWaterLiliesWithLayer3Waves(timeSec = 0.0, waterOptions = {}) {
+    this.plantWaterOptions = waterOptions;
     const lilyPool = this.pools.floatingWaterLilies;
     if (!lilyPool || lilyPool.activeCount === 0 || !lilyPool.trackWaveBuoyancy) {
       return { syncedLilies: 0, maxSurfaceErrorM: 0.0 };
@@ -5408,6 +5409,18 @@ export class InstancedMicroFoliage3D {
         this.syncFloatingWaterLiliesWithLayer3Waves(elapsedSeconds, waterOptions || {});
       }
     }
+  }
+
+  // Interactive stems share these clocks and the prevailing direction in
+  // createMicroFoliageMaterial. The batch owns no independent wind timer.
+  plantFrame() {
+    const strength = 3 * (this.groundMaterial.userData.localUniforms.uSwayAmp.value ?? 1);
+    return {
+      seconds: GLOBAL_SEASON_SHADER_UNIFORMS.uTime.value,
+      wind: [0.8192 * strength, 0, 0.5736 * strength],
+      waterSeconds: GLOBAL_WATER_SHADER_UNIFORMS.uTime.value,
+      waterOptions: this.plantWaterOptions,
+    };
   }
 
   /**

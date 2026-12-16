@@ -51,9 +51,12 @@ test('courtyard binds real glass, sheet and jet batches to the studio clock and 
   const h=court.buildVisual({lodLevel:0}), view=convertHandleToThreeGroup(h,false,0,court);
   const {binding,stats}=view;
   const pane=binding.meshes.find(m=>m.name==='glass_window');
-  const water=binding.meshes.find(m=>m.name==='water_surface');
-  const jet=binding.meshes.find(m=>m.name==='water_surface_jet');
-  assert.ok(pane.count>=15 && water.count+jet.count>=7);
+  const water=binding.meshes.find(m=>m.name==='fixture_water_pool');
+  const jet=binding.meshes.find(m=>m.name==='fixture_water_jet');
+  assert.ok(pane.count>=15 && water.geometry.index.count>6 && jet.geometry.index.count>48);
+  assert.equal(binding.fixture.layout.pools.length,2);
+  assert.equal(binding.fixture.layout.flows.length,5);
+  assert.equal(binding.water.meshes.length,3);
   assert.equal(stats.submitted.calls,stats.drawCalls+binding.meshes.length);
   assert.ok(stats.submitted.vertices>=stats.totalVertices+102);
   view.updateSurfaces(0,12);

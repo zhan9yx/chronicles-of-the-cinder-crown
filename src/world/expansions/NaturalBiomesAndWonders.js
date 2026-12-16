@@ -4086,9 +4086,20 @@ function getArchetypeLocalFloorTemplate(archetype, seed = 0) {
   if (!archetypeFloorTemplateCache.has(key)) {
     const builder = ARCHETYPE_BUILDERS[archetype] || buildStoneWindArch;
     const built = builder(seed);
+    if (archetypeFloorTemplateCache.size >= 128) archetypeFloorTemplateCache.delete(archetypeFloorTemplateCache.keys().next().value);
     archetypeFloorTemplateCache.set(key, built.localFloors);
   }
   return archetypeFloorTemplateCache.get(key);
+}
+
+// World-owned copies leave calibration tables and the compatibility registry
+// untouched. Resolve the seed once, before constructing any floor or mesh.
+export function placeGeologicalWonder(row, center, seed, procedural = false) {
+  const [x, y, z] = center;
+  const worldPos = { x, y, z };
+  const localFloors = procedural ? [] : getArchetypeLocalFloorTemplate(row.archetype, seed).map(f => ({ ...f }));
+  return { ...row, seed, x, y, z, worldPos, tags: [...row.tags],
+    localFloors, floors: toWorldFloors(localFloors, worldPos) };
 }
 
 const _WONDER_CALIBRATION_CACHE = new WeakMap();
@@ -6396,8 +6407,9 @@ function formatHexCss(hexInt) {
 }
 
 function getOrComputeArchetypeVoxelEnvelope(archetype, seed = 0) {
-  if (archetypeVoxelEnvelopeCache.has(archetype)) {
-    return archetypeVoxelEnvelopeCache.get(archetype);
+  const key = archetype + '/' + seed;
+  if (archetypeVoxelEnvelopeCache.has(key)) {
+    return archetypeVoxelEnvelopeCache.get(key);
   }
 
   const built = buildGeologicalWonderVolume(archetype, seed);
@@ -6498,7 +6510,8 @@ function getOrComputeArchetypeVoxelEnvelope(archetype, seed = 0) {
     lodVoxelMasses: Object.freeze(lodVoxelMasses),
   });
 
-  archetypeVoxelEnvelopeCache.set(archetype, env);
+  if (archetypeVoxelEnvelopeCache.size >= 128) archetypeVoxelEnvelopeCache.delete(archetypeVoxelEnvelopeCache.keys().next().value);
+  archetypeVoxelEnvelopeCache.set(key, env);
   return env;
 }
 

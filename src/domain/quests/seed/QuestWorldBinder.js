@@ -19,9 +19,9 @@ function definition(q,instance,current,next,deadlineHour) {
 
 /** Save only domain values. Hosts own visual objects, resource scopes and player input. */
 export class QuestWorldBinder extends QuestAcquisition {
-  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,hasAsset=()=>false,notify=()=>{}}) {
+  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,hasAsset=()=>false,notify=()=>{}}) {
     super(quests);
-    Object.assign(this,{hasAsset,quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,notify});
+    Object.assign(this,{hasAsset,quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,notify});
     this.aftermath={prices:{},flags:[],hooks:[],standings:{},claimed:[],outcomes:{}};
     this.entities=[];
     this.journal=[];
@@ -63,7 +63,15 @@ export class QuestWorldBinder extends QuestAcquisition {
     return this.entities.filter(e=>e.request).map(e=>({...e.resolution}));
   }
 
-  syncCombat(s,scene,ctx) {
+  announceScene(ctx,text,combat=false,resolution) {
+    const reading=this.readScene?.(this.active,ctx,'enter');
+    const fresh=reading && reading.key!==this.lastReading;
+    this.lastReading=reading?.key;
+    if(text || fresh || resolution) this.notify({...this.snapshot(),sceneReady:true,combat,
+      text:[resolution,reading?.textZh,text].filter(Boolean).join('　')});
+  }
+
+  syncCombat(s,scene,ctx,resolution) {
     const a=this.active;
     if(this.encounter || a.battle?.outcome) {
       const outcome=a.battle?.outcome??this.encounter.poll();
@@ -83,28 +91,33 @@ export class QuestWorldBinder extends QuestAcquisition {
     const id='seed_enemy_'+a.instance+'_'+s.id;
     const close=ctx.position && Math.hypot(ctx.position.x-x,ctx.position.z-z)<9 && Math.abs(ctx.position.y-position.y)<4;
     if((close || a.battle?.tactical) && this.startCombat) {
-      this.clear();
-      this.encounter=this.startCombat({id,spec,position,combat:s.combat,saved:a.battle});
-      if(this.encounter) {scenery();return {ok:true,combat:true,stage:s.id};}
+      const encounter=this.startCombat({id,spec,position,combat:s.combat,saved:a.battle});
+      if(encounter) {
+        this.clear();
+        this.encounter=encounter;
+        scenery();
+        this.announceScene(ctx,null,true,resolution);
+        return {ok:true,combat:true,stage:s.id};
+      }
     }
     if(!this.entities.length) {
-      const resolution=resolveQuestAsset(spec,request,this.hasAsset);
-      const marker={id,spec:{...spec,...resolution},resolution,request,position,blocks:base.blocks};
+      const asset=resolveQuestAsset(spec,request,this.hasAsset);
+      const marker={id,spec:{...spec,...asset},resolution:asset,request,position,blocks:base.blocks};
       this.entities.push(marker);
       marker.remove=this.spawn(marker);
       scenery();
-      this.notify({...this.snapshot(),text:s.objectiveZh,sceneReady:true,combat:true});
-    }
+      this.announceScene(ctx,s.objectiveZh,true,resolution);
+    } else if(this.readScene) this.announceScene(ctx,null,true);
     return {ok:true,waiting:true,objectiveZh:s.objectiveZh,combat:true};
   }
 
-  sync(ctx) {
+  sync(ctx,resolution) {
     this.context=ctx;
     const a=this.active;
     if(!a) return null;
     if(hasExpired(a,ctx)) return this.advanceClock(ctx);
     const s=a.q.stages.find(s=>s.id===a.stage);
-    if(s.kind==='ending') return this.settle(s,ctx);
+    if(s.kind==='ending') return this.settle(s,ctx,resolution);
     const d=a.q.dialogues.find(d=>d.id===s.dialogue);
     const actor=a.q.cast.find(p=>p.id===d?.speaker);
     const scene=a.q.scenes.find(v=>v.id===s.scene);
@@ -115,8 +128,11 @@ export class QuestWorldBinder extends QuestAcquisition {
       this.clear();
       return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     }
-    if(s.combat) return this.syncCombat(s,scene,ctx);
-    if(this.entities.length) return {ok:true,stage:s.id};
+    if(s.combat) return this.syncCombat(s,scene,ctx,resolution);
+    if(this.entities.length) {
+      if(this.readScene) this.announceScene(ctx);
+      return {ok:true,stage:s.id};
+    }
     const origin=a.anchors[scene.id] ||= this.anchor(scene.anchor,ctx,a.instance);
     if(!origin) return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     const npcId='seed_'+a.instance+'_'+actor.id;
@@ -124,7 +140,7 @@ export class QuestWorldBinder extends QuestAcquisition {
     for(const spec of specs) this.spawnProp(spec,scene,origin,ctx,npcId);
     this.npcId=npcId;
     this.npcs?.registerNpc({npcId,transient:true,nameZh:actor.name,titleZh:actor.role,position:this.entities[0].position});
-    this.notify({...this.snapshot(),text:s.objectiveZh||actor.name,sceneReady:true});
+    this.announceScene(ctx,s.objectiveZh||actor.name,false,resolution);
     return {ok:true,stage:s.id};
   }
 
@@ -166,19 +182,26 @@ export class QuestWorldBinder extends QuestAcquisition {
       payload:{questId:a.instance,targetId:s.id,choiceId}});
     if(!result.ok || this.quests.getQuestState(a.instance)?.currentStageId!==next)
       throw Error('Quest state out of sync '+a.instance);
-    if(s.journalZh) this.recordPage({journalZh:s.journalZh,clueFlavorZh:s.clueFlavorZh});
+    const resolution=this.readScene?.(a,ctx,'resolve',true)?.textZh;
+    if(s.journalZh || resolution) this.recordPage({
+      journalZh:[s.journalZh,resolution].filter(Boolean).join('　'),clueFlavorZh:s.clueFlavorZh});
     if(s.dialogue) a.lastSpeaker=a.q.dialogues.find(t=>t.id===s.dialogue).speaker;
     delete a.battle;
     this.clear();
     a.turn++;
     a.stage=next;
-    return this.sync(ctx);
+    const transition=this.sync(ctx,resolution);
+    return resolution && transition?.waiting ? {...transition,resolution} : transition;
   }
 
-  settle(ending,ctx) {
+  resolveReward(id) {
+    const preferred=this.rewards.catalog.get(id);
+    return preferred.rarityTier<2?preferred:this.budget.resolveWorldAvailableRewardDefinition(id);
+  }
+
+  settle(ending,ctx,resolution) {
     const {q,instance}=this.active;
-    const preferred=this.rewards.catalog.get(ending.reward);
-    const reward=preferred.rarityTier<2?preferred:this.budget.resolveWorldAvailableRewardDefinition(ending.reward);
+    const reward=this.resolveReward(ending.reward);
     if(!reward) return {ok:false,code:'NO_NATIVE_REWARD'};
     const grant=this.rewards.grantFromWorldEvent({
       opportunityId:createEncounterId({deterministicSeed:instance}),stageId:ending.id,
@@ -200,10 +223,12 @@ export class QuestWorldBinder extends QuestAcquisition {
     const page={...questHeading(q,this.active.deadlineHour),journalZh:ending.text,rewardNameZh:reward.nameZh,flavorZh};
     this.recordPage(page);
     this.active=null;
-    this.notify({title:q.title,text:ending.text,...page,reactionZh:ending.reactionZh,speakerNameZh:speaker?.name});
+    this.notify({title:q.title,text:[resolution,ending.text].filter(Boolean).join('　'),...page,
+      reactionZh:ending.reactionZh,speakerNameZh:speaker?.name});
     return {ok:true,ending:ending.id,text:ending.text,grant,reactionZh:ending.reactionZh,...page};
   }
   clear(){
+    this.lastReading=undefined;
     this.encounter?.dispose();
     this.encounter=null;
     this.dialogue?.dispose();

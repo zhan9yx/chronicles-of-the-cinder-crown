@@ -48,7 +48,7 @@ export class QuestAcquisition {
     const q = this.pending.get(id);
     if (!q || !this.log.declineQuest(id,ctx.hour,q.discoverySpec?.reofferHours)) return false;
     const {instance,reofferAt} = this.log.archive[0];
-    this.declines.set(id,{instance,reofferAt});
+    this.declines.set(id,{instance,hour:ctx.hour,...(reofferAt===undefined?{}:{reofferAt})});
     this.pending.delete(id);
     return true;
   }
@@ -117,6 +117,10 @@ export class QuestAcquisition {
     }
     for (const row of [...groups.offered,...groups.leads,...groups.archive])
       row.regionLabelZh = regionLabel(row.regionId);
+    if (this.storylines && Number.isFinite(ctx?.hour)) {
+      const lines = this.storylines.journal(this,groups,ctx.hour);
+      if (lines.length) groups.storylines = lines;
+    }
     return groups;
   }
 

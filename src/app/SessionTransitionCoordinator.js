@@ -200,6 +200,7 @@ export class SessionTransitionCoordinator {
       typeof options.verifyIntegrity === 'function' ? options.verifyIntegrity : null;
     this._migrateEnvelope =
       typeof options.migrateEnvelope === 'function' ? options.migrateEnvelope : null;
+    this._validateTerrain = options.validateTerrain;
     this._validateSpawn =
       typeof options.validateSpawn === 'function' ? options.validateSpawn : null;
     this._buildCharacterRecord =
@@ -760,6 +761,12 @@ export class SessionTransitionCoordinator {
             'Saved character spawnWorldPos failed legality check',
             spawnCheck.errors
           );
+        }
+
+        try {
+          this._validateTerrain?.(candidate.world.seed,candidate.extensions?.tier0Services?.wonders);
+        } catch (error) {
+          return this._makeFailure(transitionId,'VALIDATION_FAILED',String(error));
         }
 
         // 7. Build isolated pending session snapshot

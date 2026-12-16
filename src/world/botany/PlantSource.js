@@ -182,7 +182,9 @@ export function createPlantSource({sites,authorize}) {
     });
   }
 
-  function readSource(hostId,portId,verb,ctx) {
+  // Only a host action can opt into cutting the final fibre as part of a
+  // gather. Never cut it before the inventory and the world card agree.
+  function readSource(hostId,portId,verb,ctx,finishCut=false) {
     return run(()=>{
       const actorId = actorOf(ctx), now = ctx?.simMs;
       if (verb!=='gather' || ![hostId,portId].every(validId) || !actorIdValid(actorId) ||
@@ -193,13 +195,14 @@ export function createPlantSource({sites,authorize}) {
       const {generation,durability,remaining,readyAtMs} = stateAt(site,now);
       const cmd = {hostId,portId,actorId,verb,generation};
       if (!allowed(cmd,ctx) || ctx.simMs!==now) return null;
-      const mature = remaining>0 && now>=readyAtMs && (!site.requiresCut || durability===0);
+      const cut = site.requiresCut && durability===1 && finishCut===true;
+      const mature = remaining>0 && now>=readyAtMs && (!site.requiresCut || durability===0 || cut);
       const eventId = 'plant/'+site.identity+'/'+generation+'/'+remaining;
       const cooldownMs = remaining===1 ? site.regrowMs : site.cooldownMs;
       if (mature) {
         // Optimistic reads are not locks. A full bag or unmatched world card
         // skips commit entirely. Drop those references at the synchronous boundary.
-        const read = {cmd,ctx,session:ctx.session,now,eventId,remaining,cooldownMs};
+        const read = {cmd,ctx,session:ctx.session,now,eventId,remaining,cooldownMs,cut};
         site.reads.set(actorId,read);
         queueMicrotask(()=>{
           if (site.reads.get(actorId)===read) site.reads.delete(actorId);
@@ -227,7 +230,7 @@ export function createPlantSource({sites,authorize}) {
       const state = stateAt(site,now);
       if (state.generation!==cmd.generation || state.remaining!==expectedRemaining) return false;
       tick(now);
-      install(site,{...state,remaining,readyAtMs});
+      install(site,{...state,durability:read.cut?0:state.durability,remaining,readyAtMs});
       return true;
     },false);
   }
@@ -297,5 +300,11 @@ export function createPlantSource({sites,authorize}) {
     return {ok:true};
   }
 
-  return {readSource,commitSource,damage,advance,serialize,restore,dispose};
+  function inspect(hostId,portId) {
+    const site = ports.get(address(hostId,portId));
+    if (!site || disposed || busy) return null;
+    return {...site.state,identity:site.identity};
+  }
+
+  return {readSource,commitSource,damage,advance,inspect,serialize,restore,dispose};
 }

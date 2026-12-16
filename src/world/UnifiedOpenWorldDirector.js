@@ -37,20 +37,21 @@ import {
   CHUNKS_PER_AXIS,
   WATER_LEVEL_Y,
   SEA_LEVEL_Y,
+  MACRO_GEOMORPHOLOGY_ZONES,
   LABYRINTH_SURFACE_ENTRANCES,
   queryNearestLabyrinthEntrance,
 } from './MacroWorldGraph.js';
 import {
   ChunkStreamer3D,
   NavGrid3D,
+  TERRAIN_VOXEL_SIZE,
 } from './MicroVoxelDioramaBuilder.js';
 import { HeroicMiniatureSculptor3D } from './HeroicMiniatureSculptor3D.js';
 import {
   NATURAL_BIOMES,
-  GEOLOGICAL_WONDER_PLACEMENTS,
   buildGeologicalWonderMesh,
-  queryGeologicalWonderFloorY,
 } from './expansions/NaturalBiomesAndWonders.js';
+import { createWonderWorld } from './wonders/WonderWorld.js';
 import {
   SETTLEMENTS_GROUP_A,
   updateSettlementGroupAnimations,
@@ -1958,6 +1959,15 @@ function buildCausalHostileDomainsFromMacroGraph(macroGraph) {
 
 const _SHARED_MACRO_WORLD_GRAPH_CACHE = new Map();
 
+// Reuse the real placement and terrain validation before tearing down a live world.
+// No scene, material, collider or streaming job is created by this dry load.
+export function validateWonderSave(worldSeed,state) {
+  if (state==null) return;
+  const world=createWonderWorld({worldSeed,state,seedInt:hashSeedInt(worldSeed),
+    macroWorld:resolveSharedMacroWorldGraph(worldSeed)});
+  world.dispose();
+}
+
 function resolveSharedMacroWorldGraph(seed) {
   const normSeed = String(seed || 'CINDER-7042-GORGE');
   if (typeof MacroWorldGraph.getShared === 'function') {
@@ -2061,7 +2071,7 @@ export class UnifiedOpenWorldDirector {
       typeof options.onHostileDomainEntered === 'function' ? options.onHostileDomainEntered : null;
 
     this.cameraController = options.cameraController || this.renderer3d?.cameraController || null;
-    this.seed = String(options.seed || 'CINDER-7042-GORGE');
+    this.seed = String(options.seed || options.macroGraph?.seed || options.macroWorld?.seed || 'CINDER-7042-GORGE');
     this.seedInt = hashSeedInt(this.seed);
 
     this.strictRenderRadius = Boolean(options.strictRenderRadius);
@@ -2144,9 +2154,15 @@ export class UnifiedOpenWorldDirector {
     };
     this.sharedMaterials.solidMaterial = this.sharedMaterials.pbrMaterial;
 
+    this.wonderWorld = createWonderWorld({
+      macroWorld: this.macroGraph, worldSeed: this.seed, seedInt: this.seedInt,
+      state: options.wonderState, materials: this.sharedMaterials,
+    });
+    this.wonderIdentity = this.wonderWorld.identity;
     this.chunkStreamer =
       options.chunkStreamer ||
       new ChunkStreamer3D(this.scene, this.macroGraph, {
+        wonderWorld: this.wonderWorld,
         renderRadius: this.renderRadius,
         unloadRadius: Math.max(this.renderRadius + 1, 4),
         maxChunksPerFrame: options.maxChunksPerFrame ?? 3,
@@ -2183,7 +2199,13 @@ export class UnifiedOpenWorldDirector {
 
     // 3. Catalog References (Biomes, Wonders, 12 Expansion Complexes, Creatures, 10 Factions, 4 Kingdoms, 5 Hostile Domains)
     this.biomes = NATURAL_BIOMES;
-    this.wonders = GEOLOGICAL_WONDER_PLACEMENTS;
+    this.wonders = this.wonderWorld.placements;
+    this.chunkStreamer.wonderWorld = this.wonderWorld;
+    for (const { plan, min, max } of this.wonderWorld.fields.values()) {
+      this.chunkStreamer.registerExclusionZone?.({
+        id: plan.id, minX: min[0], minZ: min[2], maxX: max[0], maxZ: max[2], pad: 0.25,
+      });
+    }
     this.settlementsA = SETTLEMENTS_GROUP_A;
     this.strongholdsB = STRONGHOLDS_GROUP_B;
     this.expansionComplexes = [...SETTLEMENTS_GROUP_A, ...STRONGHOLDS_GROUP_B];
@@ -2226,6 +2248,7 @@ export class UnifiedOpenWorldDirector {
 
     this.loadedComplexes = new Map();
     this.loadedWonders = new Map();
+    this._pendingWonders = new Map();
     this.loadedRegionalFacilities = new Map();
     this.loadedCausalRoadProps = new Map();
     this.loadedOutskirtsProps = new Map();
@@ -2685,6 +2708,7 @@ export class UnifiedOpenWorldDirector {
     this.horizonSkirt =
       options.horizonSkirt ||
       new FarHorizonTerrainSkirt3D({
+        wonderWorld: this.wonderWorld,
         scene: this.scene,
         macroGraph: this.macroGraph,
         materials: this.sharedMaterials,
@@ -4399,7 +4423,56 @@ export class UnifiedOpenWorldDirector {
    * + Live Caravan Traffic Proxy API
    * ======================================================================== */
 
+  serializeWonders() {
+    return this.wonderWorld.serialize();
+  }
+
+  sampleWorldTerrainAt(wx, wz) {
+    const column = this.wonderWorld?.column(wx, wz);
+    const sample = this.macroGraph.sampleMacro(wx, wz);
+    if (!column) return sample;
+    const { groundY, waterY, kind } = column;
+    const wet = waterY !== null;
+    const isOcean = wet && kind === 'arch', isRiver = wet && kind === 'gorge';
+    return { ...sample, height: groundY, walkableY: waterY ?? groundY,
+      waterY: waterY ?? groundY, isWater: wet, isOcean, isRiver, isLake: wet && sample.isLake,
+      waterType: isOcean ? 'ocean' : isRiver ? 'river' : wet ? sample.waterType : 'none' };
+  }
+
+  samplePlantTerrain(wx, wz) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return null;
+    const column = this.wonderWorld.column(wx, wz);
+    if (column) {
+      if (column.kind === 'arch' && column.waterY !== null) return null;
+      const { groundY, normal, material, waterY } = column;
+      return { groundY, normal: [...normal], material, waterY };
+    }
+    const cell = TERRAIN_VOXEL_SIZE;
+    const x = (Math.floor(wx / cell) + 0.5) * cell;
+    const z = (Math.floor(wz / cell) + 0.5) * cell;
+    const s = this.macroGraph.sampleMacro(x, z);
+    if (!s || s.anchorId || s.isOcean || s.isLava || s.macroZone === MACRO_GEOMORPHOLOGY_ZONES.ACTIVE_VOLCANO ||
+        s.isWaterfall || s.bridgeY != null || s.roadFactor > 0.1 ||
+        this.chunkStreamer.isInsideExclusionZone?.(wx, wz) ||
+        this.chunkStreamer._isInsideMacroUrbanOrArenaCore?.(wx, wz)) return null;
+    // Read the actual painted floor, never a tree canopy or a bridge deck.
+    // Root probes reaching an unloaded neighbouring tile use the painter's
+    // same centre sample and inclusive top-voxel convention.
+    const spans = this.chunkStreamer.surfaceRegistry?.getSpansAt(x, z) ?? [];
+    const floor = spans.find(span => span.kind === 'terrain' || span.kind === 'submerged_bed');
+    if (spans.length && !floor) return null;
+    const groundY = floor?.topY ?? (Math.floor(s.height / cell) + 1) * cell;
+    const waterY = spans.find(span => span.flags & SurfaceFlags.WATER)?.topY ?? (s.isWater ? s.waterY : null);
+    const height = (px, pz) => this.macroGraph.sampleMacro(px, pz).height;
+    const dx = height(x - cell, z) - height(x + cell, z);
+    const dz = height(x, z - cell) - height(x, z + cell);
+    const n = Math.hypot(dx, 2 * cell, dz);
+    return { groundY, normal: [dx / n, 2 * cell / n, dz / n], material: s.biome, waterY };
+  }
+
   _sampleRawTerrainElevation(wx, wz) {
+    const column = this.wonderWorld?.column(wx, wz);
+    if (column) return column.groundY;
     if (this.macroGraph && typeof this.macroGraph.getSurfaceElevation === 'function') {
       return this.macroGraph.getSurfaceElevation(wx, wz);
     }
@@ -10746,7 +10819,7 @@ export class UnifiedOpenWorldDirector {
     return (
       this.spatialWorld.revision !== this._initialSpatialWorldRevision ||
       this.spatialWorld._surfaceSpanGroups.size > 0 ||
-      this.spatialWorld._colliderProviders.size > 0 ||
+      this.spatialWorld._colliderProviders.size > (this.wonderWorld.fields.size ? 1 : 0) ||
       this.spatialWorld._surfaceProviders.size > (this._directorSurfaceProvider ? 1 : 0)
     );
   }
@@ -10770,6 +10843,29 @@ export class UnifiedOpenWorldDirector {
     let groundWalkable = true;
     let isWaterSurface = false;
     let macroBridgeY = null;
+    const rock = domainId === SpatialDomainId.OVERWORLD && this.wonderWorld.column(wx, wz);
+    if (rock) {
+      const { groundY, waterY, runs } = rock;
+      const deep = waterY !== null && waterY - groundY > 0.30;
+      const layers = runs.map((run, i) => {
+        const [normalX, normalY, normalZ] = run.normal;
+        const headroomM = i + 1 < runs.length ? runs[i + 1].bottomY - run.topY : null;
+        const walkable = !(i === 0 && deep) && normalY >= DEFAULT_MIN_GROUND_NORMAL_Y &&
+          (headroomM === null || headroomM >= 1.75);
+        return { id: 100000 + i, domainId, floorId: i, ownerId: 600, y: run.topY, topY: run.topY,
+          bottomY: run.bottomY, normalX, normalY, normalZ, headroomM,
+          flags: walkable ? SurfaceFlags.WALKABLE : SurfaceFlags.DIFFICULT_TERRAIN,
+          kind: 'wonder', sourceColliderId: null };
+      });
+      if (waterY !== null) {
+        layers.push({ id: 100000 + runs.length, domainId, floorId: 0, ownerId: 600,
+          y: waterY, topY: waterY, bottomY: groundY, normalX: 0, normalY: 1, normalZ: 0,
+          flags: SurfaceFlags.WATER, kind: 'water', sourceColliderId: null });
+      }
+      return { rawGroundY: deep ? waterY : groundY, groundSurfaceY: groundY,
+        groundWalkable: Boolean(layers[0].flags & SurfaceFlags.WALKABLE),
+        isWaterSurface: waterY !== null, macroBridgeY, layers, rock };
+    }
 
     if (this.macroGraph && typeof this.macroGraph.sampleMacro === 'function') {
       const s = this.macroGraph.sampleMacro(wx, wz);
@@ -11507,7 +11603,9 @@ export class UnifiedOpenWorldDirector {
 
   _buildDirectorSurfaceSpansAt(wx, wz, domainId = SpatialDomainId.OVERWORLD) {
     const rev = this.spatialWorld ? this.spatialWorld.revision : 1;
-    const { layers } = this._collectContinentElevationLayersAt(wx, wz, domainId);
+    const { layers, rock } = this._collectContinentElevationLayersAt(wx, wz, domainId);
+    const registry = this.chunkStreamer.surfaceRegistry;
+    if (rock && this.spatialWorld?._surfaceProviders.has(registry) && registry.hasChunkAt(wx, wz, domainId)) return [];
     const out = [];
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i];
@@ -11527,7 +11625,7 @@ export class UnifiedOpenWorldDirector {
         slopeOriginZ: null,
         minY: null,
         maxY: null,
-        headroomM: null,
+        headroomM: l.headroomM ?? null,
         _footprint: null,
       });
     }
@@ -11683,6 +11781,8 @@ export class UnifiedOpenWorldDirector {
     for (let i = 0; i < allLayers.length; i++) {
       const l = allLayers[i];
       if ((l.flags & SurfaceFlags.WALKABLE) === 0) continue;
+      // Never snap an actor beneath a rock ceiling onto the crown.
+      if (baseInfo.rock && l.floorId > 0 && (!ctx.hasRef || ctx.refY < l.bottomY)) continue;
       if (l.normalY < DEFAULT_MIN_GROUND_NORMAL_Y) continue;
       if (typeof l.headroomM === 'number' && l.headroomM < 1.749) continue;
 
@@ -11850,7 +11950,7 @@ export class UnifiedOpenWorldDirector {
       this.spatialHeightCache.getWalkableY(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
     }
 
-    if (this._hasCustomSpatialWorldData()) {
+    if (this._hasCustomSpatialWorldData() || this.wonderWorld.column(wx, wz)) {
       return this._resolveMultiLayerWalkableLayerAt(wx, wz, refY).y;
     }
 
@@ -11934,7 +12034,7 @@ export class UnifiedOpenWorldDirector {
       this.spatialHeightCache.isWalkable(wx, wz, ctx.hasRef ? ctx.refY : null, shcDom);
     }
 
-    if (this._hasCustomSpatialWorldData()) {
+    if (this._hasCustomSpatialWorldData() || this.wonderWorld.column(wx, wz)) {
       return this._computeUncachedIsWalkable(wx, wz, refY);
     }
 
@@ -12138,6 +12238,7 @@ export class UnifiedOpenWorldDirector {
         this._buildDirectorSurfaceSpansAt(x, z, domainId),
     };
     this.spatialWorld.attachSurfaceProvider(this._directorSurfaceProvider);
+    if (this.wonderWorld.fields.size) this.spatialWorld.attachColliderProvider(this.wonderWorld);
     this._initialSpatialWorldRevision = this.spatialWorld.revision;
 
     nav.getWalkableY = (wx, wz, refY = null) => this.getWalkableY(wx, wz, refY);
@@ -12230,7 +12331,32 @@ export class UnifiedOpenWorldDirector {
     if (!wonder || this.loadedWonders.has(wonder.id)) {
       return this.loadedWonders.get(wonder?.id) || null;
     }
-    const group = buildGeologicalWonderMesh(wonder, this.sharedMaterials, this.seedInt);
+    if (wonder.site) {
+      if (this._pendingWonders.has(wonder.id)) return this._pendingWonders.get(wonder.id).promise;
+      const pending = { wonder };
+      this._pendingWonders.set(wonder.id, pending);
+      pending.promise = this.wonderWorld.acquire(wonder.site).then(lease => {
+        if (this._pendingWonders.get(wonder.id) !== pending || !lease.group) {
+          lease.release?.();
+          return null;
+        }
+        try {
+          const rec = { id: wonder.id, wonder, group: lease.group, release: lease.release };
+          this.wonderGroup.add(rec.group);
+          lease.attach(this.chunkStreamer.loadedChunks);
+          this.loadedWonders.set(wonder.id, rec);
+          this._raycastCacheDirty = true;
+          return rec;
+        } catch (error) {
+          lease.release();
+          throw error;
+        }
+      }).finally(() => {
+        if (this._pendingWonders.get(wonder.id) === pending) this._pendingWonders.delete(wonder.id);
+      });
+      return pending.promise;
+    }
+    const group = buildGeologicalWonderMesh(wonder, this.sharedMaterials);
     if (!group) return null;
     group.userData.isExpansionTerrain = true;
     group.userData.wonderId = wonder.id;
@@ -12243,10 +12369,12 @@ export class UnifiedOpenWorldDirector {
   }
 
   _unloadWonderNow(wonderId) {
+    if (this._pendingWonders.delete(wonderId)) return true;
     const rec = this.loadedWonders.get(wonderId);
     if (!rec) return false;
     this.wonderGroup.remove(rec.group);
-    disposeGroupGeometries(rec.group);
+    if (rec.release) rec.release();
+    else disposeGroupGeometries(rec.group);
     this.loadedWonders.delete(wonderId);
     this._raycastCacheDirty = true;
     this.spatialHeightCache?.notifyStructureChanged();
@@ -12265,7 +12393,7 @@ export class UnifiedOpenWorldDirector {
       }
     }
 
-    for (const [id, rec] of this.loadedWonders.entries()) {
+    for (const [id, rec] of [...this.loadedWonders, ...this._pendingWonders]) {
       const wp = rec.wonder.worldPos || rec.wonder;
       const dx = wp.x - focusX;
       const dz = wp.z - focusZ;
@@ -12293,7 +12421,7 @@ export class UnifiedOpenWorldDirector {
 
     for (let i = 0; i < this.wonders.length; i++) {
       const w = this.wonders[i];
-      if (this.loadedWonders.has(w.id)) continue;
+      if (this.loadedWonders.has(w.id) || this._pendingWonders.has(w.id)) continue;
       const wx = w.worldPos?.x ?? w.x;
       const wz = w.worldPos?.z ?? w.z;
       const dx = wx - focusX;
@@ -14500,9 +14628,11 @@ export class UnifiedOpenWorldDirector {
     for (const id of Array.from(this.loadedComplexes.keys())) {
       this._unloadComplexNow(id);
     }
+    this._pendingWonders.clear();
     for (const id of Array.from(this.loadedWonders.keys())) {
       this._unloadWonderNow(id);
     }
+    this.wonderWorld.dispose();
     for (const rec of this.loadedRegionalFacilities.values()) {
       this.regionalFacilitiesGroup.remove(rec.mesh);
       disposeObject3DSubtreeComplete(rec.mesh, protectedSharedMats);

@@ -5,6 +5,7 @@ import { relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { crc32, inflateSync } from 'node:zlib';
+import { reviewIntake } from './lib/review-intake.mjs';
 import { evidenceIssues } from './lib/architecture-review.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -130,6 +131,13 @@ function buildingReview(item, current, receipt, read, report) {
     report('invalid_architecture', true);
     return;
   }
+  const world = row.world;
+  if (!world || world.status === 'unverified') report('missing_world_survey');
+  else if (world.status !== 'passed' || !Array.isArray(world.variants) || !world.variants.length ||
+      world.variants.some(v => v?.status !== 'passed' || !Array.isArray(v.lods) || v.lods.length !== 2 ||
+        ![0,1].every(i => v.lods.some(l => l?.lodLevel === i && l.status === 'passed' && digest(l.digest) &&
+          l.access?.status === 'passed' && Array.isArray(l.attachments) && l.attachments.length &&
+          l.attachments.every(a => a?.status === 'passed'))))) report('invalid_world_survey', true);
   const issues = evidenceIssues(row, 'captures', (file, encoding) => {
     const data = read(file, encoding);
     if (encoding) {
@@ -364,12 +372,30 @@ export function checkWorldReview({ queue, evidence = {}, strict = false }) {
 
 function main() {
   const str = { type: 'string' }, flag = { type: 'boolean' };
-  const { values } = parseArgs({ options: { queue: str, evidence: str, json: flag, strict: flag } });
-  if (!values.queue || !values.evidence) throw Error('Expected --queue FILE --evidence DIR [--json] [--strict]');
-  const queue = JSON.parse(readFileSync(values.queue, 'utf8'));
-  const result = checkWorldReview({ queue, evidence: values.evidence, strict: values.strict });
+  const { values } = parseArgs({ options: { batch: str, queue: str, evidence: str, json: flag, strict: flag } });
+  const { batch, evidence } = values;
+  if (batch && values.queue) throw Error('Use one of --batch or --queue');
+  if (!batch && (!values.queue || !evidence)) throw Error('Expected --queue FILE --evidence DIR [--json] [--strict]');
+  const read = path => readFileSync(path, 'utf8');
+  const queue = JSON.parse(read(batch ? batch + '_review.json' : values.queue));
+  const result = checkWorldReview({ queue, evidence: evidence ?? {}, strict: values.strict });
+  if (batch) {
+    const intake = reviewIntake({ batch: read(batch + '.json'), index: read(batch + '_indexed.md'), queue,
+      dispatches: JSON.parse(read(new URL('../../src/dev/showcase/dispatchedAnnotations.json', import.meta.url))) });
+    result.intake = Object.fromEntries(Object.entries(intake).map(([key, rows]) => [key, rows.length]));
+    if (intake.missing.length || intake.conflicts.length || intake.revised.length || intake.fresh.length) {
+      result.ok = false;
+      result.status = 'failed';
+      result.reason = 'batch_out_of_sync';
+      result.exitCode = 1;
+      result.intakeIssues = [...intake.conflicts, ...intake.missing, ...intake.revised, ...intake.fresh];
+    }
+  }
   if (values.json) console.log(JSON.stringify(result));
   else {
+    if (result.intake) console.log('intake', result.intake);
+    console.log('review', result.summary);
+    for (const issue of result.intakeIssues ?? []) console.log(issue.code ?? 'out_of_sync', issue.annotationId);
     for (const row of [...result.items, ...result.supplemental])
       console.log(row.status, idOf(row), row.targetId, row.reasons.join(' '));
     for (const issue of result.conflicts) console.log(issue.code, issue.subjectId);

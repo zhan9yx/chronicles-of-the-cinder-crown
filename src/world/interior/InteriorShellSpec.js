@@ -12,7 +12,8 @@ export function extractShell(building, legacy = {}) {
     meta?.interiorMode || (meta?.furnitureZones?.length ? 'hybrid' : 'procedural');
   if (!['baked','hybrid','procedural'].includes(mode)) throw Error('Unknown interior mode');
   const label = building.interiorRoomType || building.assetId || building.archetypeId || '';
-  let source = explicit?.rooms || meta?.shellRooms;
+  const layout = meta?.layout;
+  let source = layout?.rooms ?? explicit?.rooms ?? meta?.shellRooms;
   if (!source && meta?.plan) {
     const {a,b,c,d,mid} = meta.plan;
     const pitch = building.pitch || 1/16;
@@ -43,13 +44,14 @@ export function extractShell(building, legacy = {}) {
       return { x:side?x+Math.sign(p.center.x-x)*(hx-.78):p.center.x,
         z:side?p.center.z:z+Math.sign(p.center.z-z)*(hz-.78),hx:side ? .8 : w,hz:side?w:.8 };
     });
-    if (!doors.length && (!floorId || !r.stairs?.length)) doors.push({x,z:z+hz-.8,hx:.85,hz:.8});
-    const fixed = mode==='hybrid' ? (r.fixed || []) : [];
+    if (!layout && !doors.length && (!floorId || !r.stairs?.length)) doors.push({x,z:z+hz-.8,hx:.85,hz:.8});
+    const fixed = layout || mode==='hybrid' ? (r.fixed || []) : [];
     return { ...r,x,z,hx,hz,roomId:r.roomId??i+1,floorId,floorY:r.floorY??floorId*3.2,
       ceiling:r.ceiling??3,kind:r.kind || roomKind(r.roomType||label),doors,windows:r.windows||[],
       stairs:r.stairs||[],fixed, obstacles:[...fixed,...(r.obstacles||[])] };
   });
-  return { rooms,mode,culture:explicit?.culture||building.culture||'',wealthTier:explicit?.wealthTier??building.wealthTier??1 };
+  return { rooms,mode,culture:explicit?.culture||building.culture||'',wealthTier:explicit?.wealthTier??building.wealthTier??1,
+    ...(layout || meta?.architecture ? {layout,architecture:meta.architecture} : {}) };
 }
 
 /** Reduce the actual baked grid to merged horizontal obstacle runs, then discard the grid. */

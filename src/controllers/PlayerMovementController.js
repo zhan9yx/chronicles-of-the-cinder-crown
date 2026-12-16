@@ -1385,7 +1385,7 @@ export class PlayerMovementController {
    * Writes ONLY via `this.physicsMotor` and returns `{ position, velocity, yaw, mode }`
    * for one-way visual sync (NEVER mutates any Three.js Mesh!).
    */
-  update(dt) {
+  update(dt, terrainScale = 1) {
     this._tickCount += 1;
 
     if (this._disposed || !Number.isFinite(dt) || dt <= 0) {
@@ -1411,6 +1411,7 @@ export class PlayerMovementController {
 
     let desiredDirX = 0;
     let desiredDirZ = 0;
+    const mobility = Number.isFinite(terrainScale) ? Math.max(0, Math.min(1, terrainScale)) : 1;
     let desiredSpeed = 0;
     let desiredYDelta = 0;
     let hasDesiredMove = false;
@@ -1445,7 +1446,7 @@ export class PlayerMovementController {
         const inputScale = worldLen > 1 ? 1 : worldLen;
         desiredDirX = worldX / worldLen;
         desiredDirZ = worldZ / worldLen;
-        desiredSpeed = this._getManualMoveSpeed() * inputScale;
+        desiredSpeed = this._getManualMoveSpeed() * inputScale * mobility;
         hasDesiredMove = true;
       }
 
@@ -1480,7 +1481,7 @@ export class PlayerMovementController {
         } else {
           desiredDirX = dx / distXZ;
           desiredDirZ = dz / distXZ;
-          const navSpeed = this._getPathMoveSpeed(path);
+          const navSpeed = this._getPathMoveSpeed(path) * mobility;
           // Clamp final approach speed so we land cleanly at waypoint without overshooting
           const maxArrivalSpeed = isFinal ? distXZ / clampedDt : navSpeed;
           desiredSpeed = Math.min(navSpeed, maxArrivalSpeed);

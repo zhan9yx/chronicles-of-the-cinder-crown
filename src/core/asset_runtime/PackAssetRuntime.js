@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolveFixtureWater } from '../water/FixtureLayout.js';
 import { VoxelCraftGrid } from '../VoxelCraftKernel.js';
 import { DesktopRenderBudgetManager, desktopProfiles } from './DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from './SpecialMaterialChannels.js';
@@ -63,6 +64,8 @@ export class PackAssetRuntime {
     this.budget = new DesktopRenderBudgetManager(profile);
     this.shells = new WeakMap();
     this.poses = new Set();
+    this.facilities = new Map();
+    this.observers = new Set();
     this.clip = new THREE.Matrix4();
     this.frustum = new THREE.Frustum();
   }
@@ -81,7 +84,7 @@ export class PackAssetRuntime {
     return mesh;
   }
 
-  prepare(template,visual,grid,scope,convert) {
+  prepare(template,visual,grid,scope,convert,entry,lod=0) {
     if (!template) return;
     if (visual.bindMotion && visual.motionProfile) {
       template.userData.bindMotion = visual.bindMotion;
@@ -89,6 +92,12 @@ export class PackAssetRuntime {
     }
     for (const key of featureChannels) {
       if (visual[key]) template.userData[key] = visual[key];
+    }
+    if (visual.waterLayout) template.userData.waterLayout=visual.waterLayout;
+    const water=resolveFixtureWater(visual,featureSpec(visual,entry));
+    if (water) {
+      template.userData.fixture=water;
+      template.userData.fixtureLod=lod;
     }
     if (!visual.object3D?.buffers?.length || !template.children.length) return;
     if (!grid?.cells || !template.children[0].isMesh) return;
@@ -104,6 +113,26 @@ export class PackAssetRuntime {
       proxies.push(geometry);
     }
     this.shells.set(template.children[0].geometry,proxies);
+  }
+
+  observeFacilities(listener) {
+    this.observers.add(listener);
+    for (const host of this.facilities.values()) listener(host,true);
+    return ()=>this.observers.delete(listener);
+  }
+
+  releaseFacility(root) {
+    const host=this.facilities.get(root);
+    if (!host) return;
+    this.facilities.delete(root);
+    for (const notify of this.observers) notify(host,false);
+  }
+
+  bindFeatures(root,meta=root.userData) {
+    const spec=featureSpec(meta,meta.packEntry);
+    if (!Object.keys(spec).length) return null;
+    return this.driver.bind(root,spec,{fixture:meta.fixture,lod:meta.fixtureLod,
+      tier:this.world?.renderer3d?.getRenderQualityTier?.()});
   }
 
   mount(zone) {
@@ -125,10 +154,15 @@ export class PackAssetRuntime {
         near.add(...root.children.slice());
         root.add(near);
       }
-      const spec = featureSpec(meta,entry);
-      if (Object.keys(spec).length) {
-        const binding = this.driver.bind(near,spec);
-        zone.scope.trackDisposable(binding.dispose);
+      const binding=this.bindFeatures(near,meta);
+      if (binding) zone.scope.trackDisposable(binding.dispose);
+      const placement=meta.placementId??meta.obb?.id;
+      if (placement && entry.atomicSpec?.ports?.some(p=>p.kind==='light' || p.kind==='control')) {
+        const id='site/'+JSON.stringify([zone.zoneKey,placement,entry.assetId??entry.id]);
+        const host={id,entry,root,binding,facilities:meta.facilities??entry.facilities,exterior:true};
+        this.facilities.set(root,host);
+        zone.scope.trackDisposable(()=>this.releaseFacility(root));
+        for (const notify of this.observers) notify(host,true);
       }
       if (!proxies) continue;
       const levels = [near];
@@ -169,6 +203,8 @@ export class PackAssetRuntime {
   }
 
   dispose() {
+    for (const root of this.facilities.keys()) this.releaseFacility(root);
+    this.observers.clear();
     this.poses.clear();
     this.driver.dispose();
     this.budget.dispose();

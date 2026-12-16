@@ -45,12 +45,14 @@ function totals() {
 // A single point can verify its own seam, but says nothing about how the
 // rest of a base is seated. Repeating it in a second patch adds no evidence.
 function loneContact(patches) {
-  let first;
+  let first, face;
   for (const patch of patches) {
-    for (const {at, code} of patch.samples) {
+    for (const {at, code, contactCells} of patch.samples) {
       if (code !== 'contact') continue;
-      if (!first) first = at;
-      else if (at.some((v, i) => v !== first[i])) return null;
+      // Two positions inside one occupied face are still a single support.
+      const key=contactCells.map(cell=>cell.join(',')).sort().join('/');
+      if (!first) { first=at; face=key; }
+      else if (face!==key) return null;
     }
   }
   return first;

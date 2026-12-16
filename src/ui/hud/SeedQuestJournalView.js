@@ -46,7 +46,18 @@ export function renderSeedJournal(groups, escape) {
       '<div class="seed-journal-text">'+escape(summary)+'</div>'+
       '<div class="v13-quest-clean-meta">'+escape(detail)+'</div>'+actions.join('')+'</article>';
   }
-  return Object.entries(headings).map(([key,label])=>{
+  const stories=(groups.storylines??[]).map(story=>{
+    const arcs=story.arcs.map(arc=>{
+      const pages=arc.rows.map(row=>{
+        const note=row.journalZh || row.sourceSummaryZh || row.objectiveZh;
+        return '<p><strong>'+escape(row.title??'')+'</strong>'+(note?'　'+escape(note):'')+'</p>';
+      }).join('');
+      return '<section><h4>'+escape(arc.titleZh)+'</h4>'+pages+'</section>';
+    }).join('');
+    return '<details><summary>'+escape(story.titleZh)+(story.state==='finished'?'　已完结':'　进行中')+
+      '</summary>'+arcs+'</details>';
+  }).join('');
+  return (stories?'<section><h3 class="forge-title">剧情</h3>'+stories+'</section>':'')+Object.entries(headings).map(([key,label])=>{
     if (!groups[key].length) return '';
     const rows = groups[key].map(row=>item(row,key)).join('');
     if (key === 'archive') return '<details><summary>'+label+' ('+groups.archive.length+')</summary>'+rows+'</details>';

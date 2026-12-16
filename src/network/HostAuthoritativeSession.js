@@ -1,3 +1,4 @@
+import { roomQuests, applyRoomQuests, personalCommand } from './routes/RoomQuests.js';
 import { RoomPorts } from './routes/RoomPorts.js';
 /**
  * @file src/network/HostAuthoritativeSession.js
@@ -403,6 +404,15 @@ export class HostAuthoritativeSession {
   }
 
   get portScene() { return this._ports.projection; }
+
+  // Clock-only changes (fuel exhaustion, cooling, regrowth) do not produce a
+  // player command. Use the normal scoped channel, including visibility loss.
+  syncPortChanges() {
+    if (!this._roomId || this._role!=='host' || this._peersById.size<2) return;
+    if (!this._ports.changed()) return;
+    const {baseFrame,allPatches}=this._buildAuthoritativeSyncFrame([]);
+    this._broadcastSyncFrameFromHost(baseFrame,allPatches,[]);
+  }
 
   get roomId() {
     return this._roomId;
@@ -2971,7 +2981,7 @@ export class HostAuthoritativeSession {
             actorInventories: {
               [actorId]: this._exportSingleActorInventorySlice(actorId),
             },
-            questSnapshotSlice: typeof this.questService?.serialize === 'function' ? this.questService.serialize() : null,
+            questSnapshotSlice: typeof this.questService?.serialize === 'function' ? roomQuests(this.questService) : null,
           },
         ]
       );
@@ -3115,6 +3125,8 @@ export class HostAuthoritativeSession {
     }
 
     // 10. Authoritative Quest lifecycle (register, accept, event, turn_in)
+    if (type.startsWith('quest/') && personalCommand(this.questService,p))
+      return this._wrapFailure(commandId,'BLOCKED','Personal journal is paused');
     if (type === 'quest/register') {
       const questDef = p.quest;
       if (!isPlainObject(questDef) || !isNonEmptyString(questDef.id || questDef.questId)) {
@@ -3134,7 +3146,7 @@ export class HostAuthoritativeSession {
             kind: 'quest_delta',
             globalPartyScope: true,
             newQuestDefinition: clonedDef,
-            questSnapshotSlice: this.questService.serialize(),
+            questSnapshotSlice: roomQuests(this.questService),
           },
         ]
       );
@@ -3165,7 +3177,7 @@ export class HostAuthoritativeSession {
             kind: 'quest_delta',
             globalPartyScope: true,
             ...(addedDef ? { newQuestDefinition: addedDef } : {}),
-            questSnapshotSlice: this.questService.serialize(),
+            questSnapshotSlice: roomQuests(this.questService),
           },
         ]
       );
@@ -3190,7 +3202,7 @@ export class HostAuthoritativeSession {
           {
             kind: 'quest_delta',
             globalPartyScope: true,
-            questSnapshotSlice: this.questService.serialize(),
+            questSnapshotSlice: roomQuests(this.questService),
           },
         ]
       );
@@ -3239,7 +3251,7 @@ export class HostAuthoritativeSession {
           {
             kind: 'quest_delta',
             globalPartyScope: true,
-            questSnapshotSlice: this.questService.serialize(),
+            questSnapshotSlice: roomQuests(this.questService),
             balancesCp: {
               [recipientActorId]: this._exportSingleActorBalanceCp(recipientActorId),
             },
@@ -3478,7 +3490,7 @@ export class HostAuthoritativeSession {
       questEvents.push(...(result.events ?? []));
     }
     const questDelta = (observed || questEvents.length) && this.questService.serialize
-      ? {questSnapshotSlice:this.questService.serialize()} : {};
+      ? {questSnapshotSlice:roomQuests(this.questService)} : {};
     return {questEvents,questDelta};
   }
 
@@ -3574,7 +3586,7 @@ export class HostAuthoritativeSession {
     const questsSummary = {};
     let worldFlags = {};
     if (typeof this.questService?.serialize === 'function') {
-      const questSnap = this.questService.serialize();
+      const questSnap = roomQuests(this.questService);
       for (const qId of Object.keys(questSnap.quests || {}).sort()) {
         const q = questSnap.quests[qId];
         questsSummary[qId] = {
@@ -3675,6 +3687,7 @@ export class HostAuthoritativeSession {
       .map((s) => deepCloneJson(s));
 
     return {
+      frameSeq:this._frameSeq,
       portScene:this._ports.scene(targetPeerId),
       portInventoryRevision:this._ports.revision(),
       serverRevision: this._serverRevision,
@@ -3683,7 +3696,7 @@ export class HostAuthoritativeSession {
       balancesCpByActor,
       actorsInventory,
       questDefinitions: Array.from(this._questDefinitionsById.values()).map((q) => deepCloneJson(q)),
-      questSnapshot: typeof this.questService?.serialize === 'function' ? this.questService.serialize() : null,
+      questSnapshot: typeof this.questService?.serialize === 'function' ? roomQuests(this.questService) : null,
       worldLootDrops: subscribedDrops,
       combatSummary: deepCloneJson(this._combatSummary),
       peersIdentity,
@@ -3714,14 +3727,14 @@ export class HostAuthoritativeSession {
     }
     if (Array.isArray(bootstrap.questDefinitions)) {
       for (const qDef of bootstrap.questDefinitions) {
-        if (qDef && (qDef.id || qDef.questId)) {
+        if (qDef && (qDef.id || qDef.questId) && !personalCommand(this.questService,{quest:qDef})) {
           this._questDefinitionsById.set(String(qDef.id || qDef.questId), deepCloneJson(qDef));
           this.questService.registerQuest?.(qDef);
         }
       }
     }
     if (isPlainObject(bootstrap.questSnapshot) && typeof this.questService?.restore === 'function') {
-      this.questService.restore(bootstrap.questSnapshot);
+      applyRoomQuests(this.questService,bootstrap.questSnapshot);
     }
     if (Array.isArray(bootstrap.worldLootDrops)) {
       this._worldLootDrops.clear();
@@ -3848,7 +3861,7 @@ export class HostAuthoritativeSession {
           this._mergeActorInventoriesOnClient(m.actorInventories, false);
         }
         if (isPlainObject(m.questSnapshotSlice)) {
-          this.questService.restore?.(m.questSnapshotSlice);
+          applyRoomQuests(this.questService,m.questSnapshotSlice);
         }
         continue;
       }
@@ -3864,13 +3877,13 @@ export class HostAuthoritativeSession {
       }
 
       if (m.kind === 'quest_delta') {
-        if (isPlainObject(m.newQuestDefinition)) {
+        if (isPlainObject(m.newQuestDefinition) && !personalCommand(this.questService,{quest:m.newQuestDefinition})) {
           const qId = String(m.newQuestDefinition.id || m.newQuestDefinition.questId);
           this._questDefinitionsById.set(qId, deepCloneJson(m.newQuestDefinition));
           this.questService.registerQuest?.(m.newQuestDefinition);
         }
         if (isPlainObject(m.questSnapshotSlice)) {
-          this.questService.restore?.(m.questSnapshotSlice);
+          applyRoomQuests(this.questService,m.questSnapshotSlice);
         }
         if (isPlainObject(m.balancesCp)) {
           this._mergeAccountBalancesOnClient(m.balancesCp);
@@ -3888,7 +3901,7 @@ export class HostAuthoritativeSession {
           this.worldClock.restoreState?.(m.worldClockState);
         }
         if (isPlainObject(m.questSnapshotSlice)) {
-          this.questService.restore?.(m.questSnapshotSlice);
+          applyRoomQuests(this.questService,m.questSnapshotSlice);
         }
       }
     }

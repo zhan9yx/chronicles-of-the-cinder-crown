@@ -79,10 +79,11 @@ function fieldSampler(plan, base, sampleWonder, zs) {
     const ground = readField('base', base, at);
     if (at.some((v, i) => Math.abs(v - center[i]) > extent[i])) return ground;
     const rock = readField('wonder', sampleWonder, at, plan);
-    // Additive outcrops retain the original floor under the span. The valley
-    // field may also excavate the existing ground. Blend signed distances once,
+    // Tidal erosion exposes the submerged colonies. Dry spans and mesas
+    // remain additive. Blend signed distances once,
     // before taking derivatives, so the taper contributes to the normal.
-    if (!rock.blend || (plan.kind !== 'gorge' && ground.distanceM <= rock.distanceM)) return ground;
+    const carve = plan.kind === 'gorge' || (plan.kind === 'arch' && Number.isFinite(plan.features?.waterY));
+    if (!rock.blend || (!carve && ground.distanceM <= rock.distanceM)) return ground;
     const weight = rock.blend;
     const distanceM = ground.distanceM * (1 - weight) + rock.distanceM * weight;
     if (!Number.isFinite(distanceM)) throw new FusionFailure('invalid_distance', at, 'failed');
@@ -120,7 +121,7 @@ function fieldSampler(plan, base, sampleWonder, zs) {
       if (!planes.has(metres(next + STEP))) slices.delete(next);
     }
   }
-  return { sample, vertex, finishSlice };
+  return { sample, vertex, finishSlice, evaluate };
 }
 
 function floorY(distance, bottom, top, below, above) {
@@ -188,7 +189,7 @@ function supports({ sample, vertex }, x, z, { lo, hi }, surfaces) {
  * samples is a closed volume, Y fastest then X then Z. seams contains the fixed
  * face vertices for stitching. surfaces retains every floor, including tunnels.
  */
-export function fuseWonderChunk(plan, { bounds, cellM, sampleWonder, base, protectedAt }) {
+export function fuseWonderChunk(plan, { bounds, cellM, sampleWonder, base, protectedAt, sparse = false }) {
   if (typeof plan?.id !== 'string' || !plan.id.trim() || !['arch', 'mesa', 'gorge'].includes(plan.kind) ||
       !point(plan.center) || !point(plan.extent) || !plan.extent.every(v => v > 0) ||
       !point(bounds?.min) || !point(bounds.max) || !coordinate(cellM) || cellM < 1e-6 ||
@@ -196,12 +197,18 @@ export function fuseWonderChunk(plan, { bounds, cellM, sampleWonder, base, prote
     throw new TypeError('Invalid wonder, bounds, cellM or terrain samplers');
   }
   const axes = bounds.min.map((v, i) => axis(v, bounds.max[i], cellM));
-  const shape = axes.map(a => a.count);
-  if (axes.reduce((n, a) => n * Math.max(a.count, Math.ceil((a.hi - a.lo) / STEP) + 1), 1) > MAX_POINTS) {
-    throw new RangeError('Chunk exceeds sample budget');
-  }
   try {
     checkFootprint(plan, protectedAt);
+    // The terrain painter already extracts multi-floor supports. Reuse the
+    // protected field without allocating a second volume of underground cells.
+    if (sparse) {
+      const field = fieldSampler(plan, base, sampleWonder, []);
+      return { ok: true, status: 'passed', findings: [], sample: field.evaluate };
+    }
+    const shape = axes.map(a => a.count);
+    if (axes.reduce((n, a) => n * Math.max(a.count, Math.ceil((a.hi - a.lo) / STEP) + 1), 1) > MAX_POINTS) {
+      throw new RangeError('Chunk exceeds sample budget');
+    }
     const [xs, ys, zs] = axes.map(a => coordinates(a, cellM));
     const field = fieldSampler(plan, base, sampleWonder, zs);
     const samples = [], seams = [], surfaces = [];

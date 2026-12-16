@@ -39,7 +39,7 @@ export function createInteriorRuntime(controller,worldSeed) {
         const scale=b.scale??1, u=(dx*c-dz*s)/scale,v=(dx*s+dz*c)/scale;
         const y=(p.y-b.y)/scale;
         const [w,d]=b.interiorMeta?.footprintMeters || [b.obb?.hx*1.6,b.obb?.hz*1.6];
-        const rooms=b.shellSpec?.rooms || b.interiorMeta?.shellRooms ||
+        const rooms=b.interiorMeta?.layout?.rooms ?? b.shellSpec?.rooms ?? b.interiorMeta?.shellRooms ??
           [{hx:w/2,hz:d/2,ceiling:(b.interiorMeta?.floors?.at(-1)||0)+3}];
         for(const r of rooms) {
           const floor=r.floorY??0;

@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { paintWonderChunk, applyWonderNormals } from './wonders/WonderChunk.js';
 import {
   MicroVoxelVolume,
   createVoxelPBRMaterial,
@@ -2994,6 +2995,7 @@ export class ChunkStreamer3D {
   constructor(scene, macroGraph, options = {}) {
     this.scene = scene;
     this.macroGraph = macroGraph;
+    this.wonderWorld = options.wonderWorld ?? null;
     this.renderRadius = Math.max(3, options.renderRadius ?? 4); // >= 7x7..9x9 (112m..144m) seamless horizon
     this.unloadRadius = options.unloadRadius ?? (this.renderRadius + 1);
     this.maxChunksPerFrame = Math.min(6, Math.max(3, options.maxChunksPerFrame ?? 4));
@@ -4139,7 +4141,8 @@ export class ChunkStreamer3D {
       overlappingBotanicalTrees
     );
 
-    let topM = Math.max(WATER_LEVEL_Y, maxGroundM) + 9.5;
+    const wonder = this.wonderWorld?.atChunk(cx, cz);
+    let topM = Math.max(Math.max(WATER_LEVEL_Y, maxGroundM) + 9.5, (wonder?.max[1] ?? 0) + 1);
     for (let i = 0; i < overlappingBotanicalTrees.length; i++) {
       const bt = overlappingBotanicalTrees[i];
       const treeTopM = bt.baseY + bt.estHeightM + 3.0;
@@ -4195,6 +4198,7 @@ export class ChunkStreamer3D {
     // Pass 1: 9-Zone Tectonic Geomorphology, Ocean Beaches/Surf/Cliffs, Volcano Emissive Magma, Snow/Blue-Ice,
     //         5 Hostile Corrupted Grounds, & 4-Tier Organic Geodesic Road / Dual-Rut / Stepping-Stone Paving
     this._paintTerrainAndFlora(volume, painter, gridSamples, GRID, features);
+    gridSamples = paintWonderChunk(wonder, painter, gridSamples, SHARED_SUBSEA_VOXEL_VOLUME);
     const supportData = extractTerrainSupportGrids64(
       volume,
       painter.minWrittenY,
@@ -4236,6 +4240,7 @@ export class ChunkStreamer3D {
       pass2VoxelLimit,
       hadPass2Writes
     );
+    applyWonderNormals(gridSamples, surfaceSpansPack);
     if (this.surfaceRegistry) {
       this.surfaceRegistry.registerChunkSurfaces(key, surfaceSpansPack, {
         cx,
@@ -4319,6 +4324,7 @@ export class ChunkStreamer3D {
     const waterMesh = this._buildChunkWaterAndWaterfallMesh(cx, cz, gridSamples, GRID);
     if (waterMesh) {
       chunkGroup.add(waterMesh);
+      if (waterMesh.material !== this.waterMaterial) ownedDisposables.push(waterMesh.material);
     }
 
     // Pass 5: Attach Dynamic & High-Precision 0.045m Architectural 3D Props
@@ -4360,6 +4366,7 @@ export class ChunkStreamer3D {
       ownedDisposables,
     };
     this.loadedChunks.set(key, record);
+    this.wonderWorld?.setChunkLoaded(key, true);
     return record;
   }
 
@@ -4419,7 +4426,8 @@ export class ChunkStreamer3D {
           )
         : [];
 
-    let topM = Math.max(WATER_LEVEL_Y, maxGroundM) + 9.5;
+    const wonder = this.wonderWorld?.atChunk(cx, cz);
+    let topM = Math.max(Math.max(WATER_LEVEL_Y, maxGroundM) + 9.5, (wonder?.max[1] ?? 0) + 1);
     for (let i = 0; i < overlappingBotanicalTrees.length; i++) {
       const bt = overlappingBotanicalTrees[i];
       const treeTopM = bt.baseY + bt.estHeightM + 3.0;
@@ -4470,6 +4478,7 @@ export class ChunkStreamer3D {
     };
 
     this._paintTerrainAndFlora(volume, painter, gridSamples, GRID, features);
+    gridSamples = paintWonderChunk(wonder, painter, gridSamples, SHARED_SUBSEA_VOXEL_VOLUME);
     const supportGrids = extractTerrainSupportGrids64(
       volume,
       painter.minWrittenY,
@@ -4508,6 +4517,7 @@ export class ChunkStreamer3D {
       pass2VoxelLimit,
       hadPass2Writes
     );
+    applyWonderNormals(gridSamples, surfaceSpansPack);
 
     _sharedDirtyMaxY = painter.maxWrittenY >= 0 ? painter.maxWrittenY : (sy - 1);
 
@@ -4654,7 +4664,8 @@ export class ChunkStreamer3D {
    * Mounts pre-assembled BufferGeometries from FrameUploadQueue into the live Three.js scene.
    */
   mountChunkFromWorkerResult(chunkResult, preparedGeometries) {
-    if (!chunkResult || chunkResult.epoch !== this.streamingEpoch) {
+    if (!chunkResult || chunkResult.epoch !== this.streamingEpoch ||
+        this.wonderWorld?.atChunk(chunkResult.cx, chunkResult.cz)) {
       if (preparedGeometries) {
         preparedGeometries.solidGeometry?.dispose();
         preparedGeometries.emissiveGeometry?.dispose();
@@ -4750,6 +4761,7 @@ export class ChunkStreamer3D {
     }
 
     this.loadedChunks.set(key, record);
+    this.wonderWorld?.setChunkLoaded(key, true);
     this.pendingSet.delete(key);
     return record;
   }
@@ -4842,6 +4854,12 @@ export class ChunkStreamer3D {
       this.pendingSet.delete(next.key);
       if (this.loadedChunks.has(next.key) || this._asyncDispatchedKeys.has(next.key)) {
         continue;
+      }
+      // The frozen worker request has no session placement snapshot. Keep the
+      // handful of overlapping tiles on the real session builder, one per frame.
+      if (this.wonderWorld?.atChunk(next.cx, next.cz)) {
+        this.buildChunkNow(next.cx, next.cz);
+        break;
       }
       this._asyncDispatchedKeys.add(next.key);
       const prio = computeChunkPriority(next.cx, next.cz, this._observerPose);
@@ -11427,6 +11445,7 @@ export class ChunkStreamer3D {
     const uvs = [];
     const waterDepths = [];
     const indices = [];
+    let flowDir;
 
     const minWx = cx * CHUNK_SIZE_M;
     const maxWx = minWx + CHUNK_SIZE_M;
@@ -11512,6 +11531,7 @@ export class ChunkStreamer3D {
       const vertYGrid = new Float32Array(VERTS * VERTS);
       const vertDepthGrid = new Float32Array(VERTS * VERTS);
       const vertNeeded = new Uint8Array(VERTS * VERTS);
+      const stream = samples.wonder?.waterVertex ? new Array(VERTS * VERTS) : null;
 
       for (let czCell = 0; czCell < CELLS; czCell++) {
         for (let cxCell = 0; cxCell < CELLS; cxCell++) {
@@ -11564,7 +11584,12 @@ export class ChunkStreamer3D {
 
           const avgGround = sumGround * 0.25;
           const rawWaterY = wetCount > 0 ? (sumWetWaterY / wetCount) : fallbackWaterY;
-          const waterY = resolveLevelPoolWaterY(wx, wz, rawWaterY);
+          const route = samples.wonder?.waterVertex?.(wx, wz);
+          if (route) {
+            stream[vSlot] = route;
+            flowDir = samples.wonder.plan.features.axisXZ;
+          }
+          const waterY = route?.y ?? resolveLevelPoolWaterY(wx, wz, rawWaterY);
           // True physical water depth per vertex: max(0.05, waterY - groundHeight)
           const realDepth = Math.max(0.05, waterY - avgGround);
 
@@ -11579,7 +11604,9 @@ export class ChunkStreamer3D {
         const spanG = Math.max(2, maxG - minG);
         const localZ = gz * 0.5;
         const wz = minWz + localZ;
-        const flowV = wz * 0.125;
+        // V >= 9.5 is reserved for the dedicated parabolic waterfall shader.
+        // The gorge is a graded mesh. Its true normals identify each plunge.
+        const flowV = samples.wonder ? 0 : wz * 0.125;
 
         for (let gx = 0; gx < VERTS; gx++) {
           const vSlot = gz * VERTS + gx;
@@ -11592,15 +11619,16 @@ export class ChunkStreamer3D {
           const yN = (gz > 0 && vertNeeded[vSlot - VERTS]) ? vertYGrid[vSlot - VERTS] : yC;
           const yS = (gz < CELLS && vertNeeded[vSlot + VERTS]) ? vertYGrid[vSlot + VERTS] : yC;
 
-          const dYdx = (yR - yL) / ((gx > 0 && gx < CELLS) ? 1.0 : 0.5);
-          const dYdz = (yS - yN) / ((gz > 0 && gz < CELLS) ? 1.0 : 0.5);
+          const route = stream?.[vSlot];
+          const dYdx = route?.dYdx ?? (yR - yL) / ((gx > 0 && gx < CELLS) ? 1.0 : 0.5);
+          const dYdz = route?.dYdz ?? (yS - yN) / ((gz > 0 && gz < CELLS) ? 1.0 : 0.5);
           const nLen = Math.hypot(-dYdx, 1.0, -dYdz) || 1.0;
 
           const uCoord = clamp((gx - minG) / spanG, 0.01, 0.99);
           const newIdx = positions.length / 3;
           positions.push(localX, yC, localZ);
           normals.push(-dYdx / nLen, 1.0 / nLen, -dYdz / nLen);
-          uvs.push(uCoord, flowV);
+          uvs.push(route?.u ?? uCoord, route?.v ?? flowV);
           waterDepths.push(vertDepthGrid[vSlot]);
           vertIndexMap[vSlot] = newIdx;
         }
@@ -11723,6 +11751,7 @@ export class ChunkStreamer3D {
       uvs: uvF32,
       waterDepths: depthF32,
       indices: idxU32,
+      ...(flowDir && { flowDir }),
       bounds,
     };
   }
@@ -11743,7 +11772,13 @@ export class ChunkStreamer3D {
     }
     geom.computeBoundingSphere();
 
-    const waterMesh = new THREE.Mesh(geom, this.waterMaterial);
+    let material = this.waterMaterial;
+    if (layer.flowDir && material?.uniforms?.uFlowDir) {
+      material = material.clone();
+      // Time, weather, ripples and lighting stay live across the whole world.
+      material.uniforms = { ...this.waterMaterial.uniforms, uFlowDir: { value: new THREE.Vector2(...layer.flowDir) } };
+    }
+    const waterMesh = new THREE.Mesh(geom, material);
     waterMesh.name = 'chunk_water_and_waterfalls';
     waterMesh.renderOrder = 2;
     return waterMesh;
@@ -12135,6 +12170,7 @@ export class ChunkStreamer3D {
 
     this.animatedProps = this.animatedProps.filter((p) => p.chunkKey !== key);
     this.loadedChunks.delete(key);
+    this.wonderWorld?.setChunkLoaded(key, false);
   }
 
   rebuildAll() {

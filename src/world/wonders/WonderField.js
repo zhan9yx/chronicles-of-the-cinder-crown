@@ -73,7 +73,7 @@ function mesa(f, u, v, h, layer) {
   return { distanceM, material };
 }
 
-function gorge(f, u, v, y, layer) {
+function sectionAt(f, u, v) {
   const rows = f.sections;
   if (!positive(f.wallM) || !Array.isArray(rows) || rows.length < 7 || (rows.length - 1) % 3) return null;
   let i = 1;
@@ -84,8 +84,36 @@ function gorge(f, u, v, y, layer) {
   const level = a.y + t * (b.y - a.y);
   const width = a.halfWidthM + t * (b.halfWidthM - a.halfWidthM);
   const depth = a.depthM + t * (b.depthM - a.depthM);
-  const lateral = abs(u - (a.acrossM + t * (b.acrossM - a.acrossM)));
+  const offset = u - (a.acrossM + t * (b.acrossM - a.acrossM));
+  const lateral = abs(offset);
   if (!positive(width) || !positive(depth) || !finite(lateral)) return null;
+  return { level, depth, lateral, width, offset };
+}
+
+// Water and bed use the same signed downstream coordinate, including bends.
+export function gorgeWaterSection(plan, x, z, haloM = 0) {
+  const f = plan.features;
+  if (plan.kind !== 'gorge' || f.waterY === null) return null;
+  const [dx, dz] = f.axisXZ;
+  const u = (x - plan.center[0]) * dz - (z - plan.center[2]) * dx;
+  const v = (x - plan.center[0]) * dx + (z - plan.center[2]) * dz;
+  // Include a short spring and outlet pool. At a bend the perpendicular
+  // bank probe straddles the end station, even in a continuous stream.
+  if (Math.abs(v) > 0.8 * f.halfDepthM + haloM) return null;
+  const section = sectionAt(f, u, v);
+  if (!section || section.lateral >= section.width + haloM) return null;
+  return section;
+}
+
+export function gorgeWaterAt(plan, x, z) {
+  return gorgeWaterSection(plan, x, z)?.level ?? null;
+}
+
+function gorge(f, u, v, y, layer) {
+  const rows = f.sections;
+  const section = sectionAt(f, u, v);
+  if (!section) return null;
+  const { level, depth, lateral, width } = section;
   if (lateral <= width) {
     const bed = level - depth * (1 - smooth((lateral / width - 0.4) / 0.6));
     return { distanceM: y - bed, material: f.waterY === null ? 'scree' : 'river_gravel' };

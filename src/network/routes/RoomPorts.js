@@ -35,7 +35,22 @@ export class RoomPorts {
     return this.getWorld()?.publicScene?.(peer.actorId)??{slots:[],active:null};
   }
 
+  changed() {
+    const next=new Map();
+    const s=this.room;
+    for (const [id,p] of s._peersById) if (p.connected && id!==s._localPeerId)
+      next.set(id,JSON.stringify(this.scene(id)));
+    const changed=[...next].some(([id,hash])=>this.last?.get(id)!==hash);
+    this.last=next;
+    return changed;
+  }
+
   observe(packet) {
+    // Several clock-only snapshots can share one command revision.
+    if (packet.portScene && Number.isSafeInteger(packet.frameSeq)) {
+      if (packet.frameSeq <= this.lastFrame) return;
+      this.lastFrame=packet.frameSeq;
+    }
     if (packet.portScene && JSON.stringify(packet.portScene)!==JSON.stringify(this.projection)) {
       this.projection=packet.portScene;
       this.getWorld()?.receiveScene?.(this.projection);
@@ -96,6 +111,8 @@ export class RoomPorts {
     this.routes?.dispose();
     this.routes=null;
     this.projection=null;
+    this.last=null;
+    this.lastFrame=-1;
     this.ids.clear();
     this.sequences.clear();
     this.remoteRevision=0;

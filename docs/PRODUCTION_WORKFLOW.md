@@ -7,7 +7,7 @@
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
-| **Turn 13 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)每席 2 模块和 1 测试，全部为新路径。主控独占既有入口 | 派发前 `eng:fleet -- --wave 13 --preflight`，收件时按席查 `--complete`、独测、双严检 |
+| **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
 | **展馆批注转二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
 | **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) · [Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
 | **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
@@ -16,7 +16,7 @@
 | **阶段 A 纯短篇小说** | [短篇创作](SHORT_STORY_CRAFT_SKILL.md)和本篇需要的地方背景 | 写手只交 `docs/quest_stories/<主题>/<篇名>.md`，设定编辑另交 `.world.json` | `eng:world -- --stories` 核对词条和正文，初稿可暂不定级 |
 | **独立选稿** | [选稿页](SHORT_STORY_SELECTION.md) · [录用记录](world_bible/REGISTRY_AND_SESSION3.md) | 独立编辑盲读小说后，在入选稿的旁单填写 `selection` | 摘原句说明为什么值得推荐，核对正文版本。预估体量不代表录用 |
 | **阶段 B 任务改编与入包** | [任务改编 v4.1](SEED_QUEST_AUTHORING_SKILL.md) · [按行动定级](world_bible/REGISTRY_AND_SESSION3.md) | 入选稿旁单、`docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
-| **整线编排与试玩** | [剧情、幕、系列与任务](world_bible/REGISTRY_AND_SESSION3.md#storyline) | Session 3 整线编辑按获批稿另交编排旁单，Astra 维护主线接入 | 校验因果和视角，同世界玩到收束，再走早退和跨幕读档。整线工具接入前只收旁单草案 |
+| **整线编排与试玩** | [剧情、幕、系列与任务](world_bible/REGISTRY_AND_SESSION3.md#storyline) | Session 3 整线编辑按获批稿另交编排旁单，Astra 维护主线接入 | 校验因果和视角，同世界玩到收束，再走早退和跨幕读档。用 `eng:quests` 校验正式编排和现场旁单 |
 | **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) · [语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
 | **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范 · `src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
 
@@ -29,14 +29,37 @@
 
 **Turn 11 合流基线为 `2c8f03e`。** [A–J](ASTRA_TURN10_WORKPACKAGES.md) 与 [K–V](ASTRA_TURN10B_WORKPACKAGES.md) 共 22 席、66 个独占文件均已收件。合流使用 `npm run eng:fleet -- --wave all` 检查路径，原来的空路径预检只适合派工前。主控统一提交、发版。Session 2 继续 W04–W13，Session 3 的第二批压缩包须单独收件，未进入本次本地故事统计。
 
-## Turn 13 派发与审批边界
+## Turn 14 世界、展馆和剧情合流
 
-**基线 `a3864f9`。** 本轮四路只读复审另加一次修订稿试读。重模块在本轮同步后按 [13A–R](ASTRA_TURN13_WORKPACKAGES.md) 隔离实施，Turn 14 统一复审。已可使用[水景声明](../src/core/water/WaterLayout.js)和[剧情旁单](../src/domain/quests/storyline/StorylineSpec.js)做数据预检。新水体、火烟、参数化世界生成、建筑接缝与整线编排仍待运行时合流。
+验收基线 `17a8a47`。18 席的 54 个交付文件已收齐。合流以各系统的实际入口和跨席回归为准。三批合计 40 席、120 条独占路径，日常跑 `npm run eng:fleet -- --wave all`。下面的实测结果区分正式包、试验场景和离屏检查。
 
-1. [原始批次](review_annotations/batch_20261216_01.json)与索引随主控基线收件，保留原文、视角、时间及原代码行。16 条批注和 9 个批外水景样本分开复验。前端负责已提交标记与保留，收件工具 P 按版本去重。派发、待复验与世界用途批准分开记录。
-2. 先按批注 ID 关联原工单，复用 Session 2/4/5 的包锁和负载上限。P0 暂缓相应用途签收，P1 逐件查结构与用途。同模板命中先查旧件与在途各一件，证实共因后按 ID 合并到原席处理。可继续其他无冲突工作。不要因尚无新运行时接口就给旧包写虚假声明。
-3. 主控分开验展馆样件、参数化生成、交互和实景。合流时在原验收外增加 [协议回归](../tests/turn13-contracts.test.js)、跨席实件、旧档与移区、双端主机回执和同机位连续帧。新审批工具尚未交付前用[复审表](TURN13_WORLD_REVIEW.md)人工签收。合格证据必须对应本次生成器、资产和实机。
-4. 试读稿《晾盐人的工钱》已退修再送读，旧体量不沿用。创作、选稿、任务改编、跨稿编排与同世界整线试玩各自收件。未录用稿不占正式任务位置。旧系列沿用原分配和结算。
+| 工单 | 主线消费与修正 | 交接与复验 |
+|---|---|---|
+| 13A、B 水景 | [FixtureLayout](../src/core/water/FixtureLayout.js) 在模型实际档位读取池底、池沿和喷口，显式 v2 优先。[驱动](../src/core/asset_runtime/KineticAndWaterDriver.js) 将池、上喷、下浇、厚水帘分别合批。展馆、世界、室内、租用道具和照明样板复用同一路径。实例释放几何，材质由注册表持有 | [三件实物联调](../tests/turn14-integration.test.js)覆盖泉廊、C5 鹰泉、C9 中庭的两档。泉廊下浇按龙头口径收束。旧双层泉仍保留原始失败测量。另六件静态样本交原席辨明干盆、静水、喷口和烘焙水。远距建筑代理只作外壳 |
+| 13C、D、M 设施 | [WorldFacilities](../src/app/WorldFacilities.js) 通过室内宿主与 [ExteriorPorts](../src/app/ExteriorPorts.js) 接同一个 AtomicWorld。添柴入槽，点火重测烟道，确认扣料才起火。烟随风从出口排出。控制器核对实建节点，启动与复位均先验扫掠。解挂清掉批次、挂点和姿态 | [双炉与船坞测试](../tests/turn14-facilities.test.js)验堵塞、争用、燃尽、回滚、双端撤权。船坞使用真实构件加测试控制口。正式包目前没有 atomic host，旧件需开烟道、拆烘焙火烟、交实体口和扫掠边界。吊机尚无货物转移 |
+| 13E、F、G 植被 | [PlantWorld](../src/app/PlantWorld.js) 按区块和种子布置八种植株，落根和浮叶取实际地表、水位。共用风场，按种类穿行、降速或阻挡。六种有采收来源，分次耐久、再生和回执随端口切片保存 | [植被联调](../tests/turn14-plant-world.test.js)覆盖真实区块、满包、双方争采、离区重载和碰撞撤销。自然林及既有陈列件仍各有用途。复测水岸季节、树龄净空、密集区帧耗 |
+| 13R、H、I 地貌 | [WonderWorld](../src/world/wonders/WonderWorld.js) 在保护区与坡度约束下选址，按同一地形场生成区块、水路、碰撞、植被取样和远景。地貌切片存种子、版本、选址与剖面。无切片的旧档沿 v1，新档用 v2。两种读档入口在替换场景前预检 | [实地形测试](../tests/turn14-wonder-world.test.js)的默认种子有海拱一处、雅丹一处、叠瀑两处，另两处被拒，39 处仍用旧路线。跨区双向胶囊取样 412 点。生成受主线程预算约束，另验长途高速移动 |
+| 13J、K、L 建筑 | [BuildingVisual](../src/world/architecture/BuildingVisual.js) 让世界与工程探针共用同一构建。按位置种子选 `roomKit`，作者读取 `ctx.layout`，返回 `interiorMeta.variantKey`。核对实建步面、净空、楼梯、房间和贴合，家具也要保留通道。审批比较近远档和换件指纹 | [建筑联调](../tests/turn14-architecture.test.js)覆盖门洞堵塞、换件无变化、塔脚脱开。原十栋基线只查退化。六栋被批注的建筑仍需作者逐栋交变体与证据，正式包尚无 roomKit |
+| 13N、O、Q 整线 | [整线编排](../src/domain/quests/storyline/StorylineSchedule.js) 在原 SeedQuest 分配时保留整线名额，按真实终态和时间开放节点。手札只投影已知内容。[现场阅读](../src/app/StorylineReading.js) 校验区域、距离、视线及确认结果。房间同步普通任务，保留各自的个人发现记录、进度和领奖锁。联网暂停个人改编线 | [编排夹具](../tests/turn14-storyline-world.test.js)取正式包任务，在 `road118` 连走 12 件、跨幕冷读档、复读终局，另走早退、婉拒与超时。`road` 的唯一奖励映射冲突会拒绝整线。模拟走位和可控运势只验逻辑。正式整线和现场文字尚待 Session 3 交稿 |
+| 13P 复验 | [eng:review](../scripts/engineering/check-world-review.mjs) 对照[原话](review_annotations/batch_20261216_01.json)、[索引](review_annotations/batch_20261216_01_indexed.md)、展馆已派记录与[清单](review_annotations/batch_20261216_01_review.json)。同版保留回看，改文、漏项和冲突重新核查 | 16 条已派，另列 9 个水景样本。25 项都缺签收，普通命令只核对收件，严格模式按缺证拒绝。P0 暂缓相应用途，P1 逐件核对。复用原席写锁，同 ID 不重派 |
+
+### 跨系统复验顺序
+
+1. 两条存档路径统一经 [SessionServices](../src/app/SessionServices.js)。校验地貌与库存、采集回执成对，重进同区复查挂点和批次。主机持有模拟时钟和库存事务。客户端经 [RoomPorts](../src/network/routes/RoomPorts.js) 接收可见投影，地貌摘要冲突停用端口。同一命令版本下按帧序防止旧状态复燃。另测移区、撤权、掉线、房主切换与战术暂停。
+2. 持锁工厂先跑 `npm run eng:review -- --json` 对号，建筑交 `npm run eng:architecture -- --entry <id> --strict`。原批次保留原文、视角和时间。新证据按审核清单逐项交实建测量、同场连续帧和独立签收，主控跑 `npm run eng:review -- --evidence <目录> --strict`。离屏检查只用于定位。
+3. 展馆检查「水景近看」、剖切、转动、暂停、调档与切换模型。真机补 iPhone 底栏、批注留存、移动端遮挡、透明排序与显存曲线。当前离屏验证使用 ANGLE / SwiftShader，四种水形 × 三档 × 两种剖切配置均可链接，三件双档双机位连续帧可见变化。石材用简化光照，植物另用独立实例场景。
+4. Session 3 先走盲读、录用和改编，再交编排。试读稿《晾盐人的工钱》仍待独立选稿。旧档保留原系列进度，已入线存档遇不兼容版本保留待恢复数据，交编排者处理。
+
+### Turn 14 本地验真
+
+2026-12-16 在上述基线的合流工作树运行。下表区分工程回归、实物诊断和人工签收。
+
+| 检查 | 结果与适用范围 |
+|---|---|
+| 自动测试 | `node --test --test-concurrency=3 tests/*.test.js` 通过 1,176/1,176，含六套 Turn 14 联调 59 项。另跑 L10-04 与 WP-00-06 共 18/18，W8-B6-01 与 W8-B7-05 共 10/10，覆盖四类城镇、自由港九区、17 族出生点、家具及卸载。均无跳过 |
+| 工程门禁 | 冻结契约 26/26，101 包 2,663 件，世界卡 262 条。任务 12 包、49 篇手写、12 篇组合，样例脚本 3 节拍 3 结局。`eng:atoms`、`eng:routes`、`eng:fleet -- --wave all` 通过。`eng:health` 静态环及未解析引用均为 0，计入动态引用有 2 个环。改动代码双严检 0 错，Copy/IP 保留 11 条既有提示。两种构建通过，仍有混合导入及大分块提示 |
+| 实物复核 | `eng:architecture` 的十栋基线通过，通达与贴合均待验证。另测六栋批注件，炼金高塔声明四层，拍卖行、华服庄、酒楼和船坞声明三层，探针均识别两层。合院缺房间、入口、目标和贴合证据。[拍卖行独立塔脚探针](../tests/turn14-architecture.test.js)在两个点测得近档间隙 0.234375、0.390625 米，远档 0.15625、0.3125 米。原席修复后以相同位置复测，另验从街面步行进入塔体 |
+| 放行状态 | `eng:review` 收件通过，新增、改文、遗漏和冲突均为 0。`eng:review -- --strict` 因 25 项缺签收返回 1。离屏 24 张水景与 20 张植被对照图只覆盖渲染检查。手机批注、主游戏连续游玩、真实网络断线与长时帧耗、显存仍待实测 |
 
 ## Turn 11 接入与验收边界
 
@@ -164,7 +187,7 @@ W03、06、09、12、13 交累计 ZIP，LA01 另留独立检查点，依[原导�
 
 - 每席只跑其写集、独占测试和两项严格检查。主控复核首批样板、空满、远近、跨区、争用、存读和回放，再按 [A–J 原接口](ASTRA_TURN10_WORKPACKAGES.md) 和 [K–V 交叉验收](ASTRA_TURN10B_WORKPACKAGES.md) 接入。旧档未迁移前保留旧路径，不许双记账。
 - 单件跑 `eng:v3-admission -- --entry ID --strict-v3`、`eng:v3-scan -- --entry ID --json`。新交互或生物件另跑 `eng:atoms -- --entry ID --require host`，物品用 `item`，生物用 `family`。大建筑还需 `eng:architecture -- --strict` 与 `--review captures`。普通基线模式不能代替严检。
-- 合并点跑 `eng:health`、`eng:fleet -- --wave all`、`eng:routes`、`eng:contracts`、`eng:packs`、`eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:atoms`，更新任务资产请求报告，检查变更。全体改动和新增代码跑 Copy/IP、Astra `--strict`。运行 `node --test tests/*.test.js` 与经济、库存、联机和新增集成套件，`npm run build`、`npm run build:pages`、`git diff --check`。发版前另验实机帧时与完整同屏。禁止把本地测试当成已发布记录。
+- 合并点跑 `eng:health`、`eng:fleet -- --wave all`、`eng:routes`、`eng:contracts`、`eng:packs`、`eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:atoms`、`eng:review`，更新任务资产请求报告，检查变更。全体改动和新增代码跑 Copy/IP、Astra `--strict`。运行 `node --test tests/*.test.js` 与经济、库存、联机和新增集成套件，`npm run build`、`npm run build:pages`、`git diff --check`。发版前另验实机帧时与完整同屏。禁止把本地测试当成已发布记录。
 
 ### Turn 11 本地验真记录
 

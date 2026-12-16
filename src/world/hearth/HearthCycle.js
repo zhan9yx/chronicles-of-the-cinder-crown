@@ -80,6 +80,7 @@ function empty(id,settledAtMs) {
 }
 
 const stateKeys = Object.keys(empty(null,0));
+const burnoutId = (s,revision) => 'burnout/'+JSON.stringify([s.hostId,s.portId,revision]);
 function validState(s) {
   if (!record(s,stateKeys) || !id(s.id) || !time(s.settledAtMs)) return false;
   if (s.revision===0) {
@@ -87,7 +88,8 @@ function validState(s) {
     return stateKeys.every(k=>s[k]===initial[k]);
   }
   const cmd = commandOf(s.lastChangeId);
-  if (!count(s.revision) || !commandKey(s.hostId) || !port(s.portId) || !cmd ||
+  const automatic = s.active===false && s.lastChangeId===burnoutId(s,s.revision);
+  if (!count(s.revision) || !commandKey(s.hostId) || !port(s.portId) || (!cmd && !automatic) ||
       typeof s.active!=='boolean' || !time(s.untilMs) || !time(s.unitMs) || !s.unitMs ||
       !count(s.units) || !time(s.unitMs*s.units) ||
       s.remainingMs!==Math.max(0,s.untilMs-s.settledAtMs)) return false;
@@ -158,4 +160,20 @@ export function advanceHearth(previous,event,options) {
     result.intent = {hostId:state.hostId,portId:state.portId,revision:state.revision,verb:'extinguish'};
   }
   return result;
+}
+
+// Only the host clock can confirm this intent. There is no player, inventory
+// command or lease associated with running out of fuel, even in an empty zone.
+export function settleHearthClock(previous,simMs) {
+  const next = advanceHearth(previous,null,{simMs,burnMs:previous?.unitMs});
+  if (!next.ok || !next.intent) return next;
+  const {state} = next;
+  const revision = state.revision+1;
+  if (!count(revision)) return fail('invalid_revision');
+  const eventId = burnoutId(state,revision);
+  const {hostId,portId} = state;
+  const change = {eventId,type:'facility.changed',actorId:null,
+    payload:{hostId,portId,kind:'light',verb:'extinguish',active:false}};
+  Object.assign(state,{revision,lastChangeId:eventId,active:false});
+  return {ok:true,state,change};
 }

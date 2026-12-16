@@ -1,6 +1,7 @@
 import { DeterministicPrngStream } from '../generation/WorldRngStreams.js';
 import { roomGrammar } from './RoomArchetypeGrammar.js';
 import { circulation, fits, floodRoom, overlaps, reachable } from './InteriorCirculation.js';
+import { surveyFurnishedLayout } from '../architecture/BuildingSurvey.js';
 
 const halfTurn=Math.PI, quarter=halfTurn/2;
 function at(asset,x,z,yaw,room,y=room.floorY) {
@@ -45,6 +46,18 @@ function candidates(asset,room,rng) {
 function planRoom(shell,room,catalog,key) {
   const rng=new DeterministicPrngStream(key);
   const {exclusions}=circulation(room);
+  if (shell.architecture?.status==='passed') {
+    // Keep the measured street-to-target route and both landing centres
+    // clear. Rasterisation of a hull can extend into the next cell.
+    const {access,profile,cellM}=shell.architecture;
+    const radius=profile.radiusM+cellM;
+    const reserve=([x,y,z])=>{
+      if (y+profile.heightM>room.floorY && y<room.floorY+room.ceiling)
+        exclusions.push({x,z,hx:radius,hz:radius});
+    };
+    for (const route of access.routes) route.outbound.forEach(reserve);
+    for (const connector of shell.layout?.connectors ?? []) connector.points.forEach(reserve);
+  }
   const placed=[];
   if(!reachable(room,[])) return {room,items:[],walkable:false};
   function select(role) {
@@ -121,10 +134,20 @@ function planRoom(shell,room,catalog,key) {
  * Pure diagnostic hook and live planner share the same local-space result.
  * @param {import('./InteriorShellSpec.js').InteriorShellSpec} shell
  * @param {ReturnType<typeof import('./InteriorAssetCatalogIndex.js').indexInteriorAssets>} catalog
- * @param {{worldSeed:string|number,buildingId:string}} options
+ * @param {{worldSeed:string|number,buildingId:string,blocked?:Function}} options
  */
-export function furnishInterior(shell,catalog,{ worldSeed,buildingId }) {
+export function furnishInterior(shell,catalog,{ worldSeed,buildingId,blocked }) {
   const rooms=shell.rooms.map(room=>planRoom(shell,room,shell.mode==='baked'?new Map():catalog,
     JSON.stringify([worldSeed,buildingId,room.kind,shell.wealthTier,room.roomId])));
-  return {rooms,items:rooms.flatMap(r=>r.items),walkable:rooms.every(r=>r.walkable)};
+  const items=rooms.flatMap(r=>r.items), walkable=rooms.every(r=>r.walkable);
+  const source=shell.layout ?? shell.architecture;
+  if (!source) return {rooms,items,walkable};
+  const access=surveyFurnishedLayout(source,items,blocked);
+  if (walkable && access.status==='passed') return {rooms,items,walkable,access};
+  // No item or socket from an obstructed batch may be mounted. Verify the
+  // empty shell again since a closed door can also block the unfurnished route.
+  const empty=items.length ? surveyFurnishedLayout(source,[],blocked) : access;
+  const cleared=rooms.map(({room})=>({room,items:[],walkable:reachable(room,[])}));
+  return {rooms:cleared,items:[],walkable:empty.status==='passed' && cleared.every(r=>r.walkable),
+    access:empty,rejectedAccess:access};
 }

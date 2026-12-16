@@ -66,7 +66,7 @@ const result = transfer.execute({
 })
 ~~~
 
-`sequence` 是每个角色在物品转移流内的单调序号，重试不得换序号或请求体。只缓存每人末次成功，老序拒绝。`expectedRevision` 是库存全局修订号。失败重读，不得盲重发。仅主机读取 `inspect` 的 owner 和 items，向外只投影已获准的可见内容。`port/` 前缀归库存服务内部使用，玩家、NPC 不得冒用。手持物先经装备系统解除占用。不可由网络调用者提交任意源或目标账户。多端合流前，使用测试中的真实 InventoryService 做离线验收。
+`sequence` 是每个角色在物品转移流内的单调序号，重试不得换序号或请求体。只缓存每人末次成功，老序拒绝。`expectedRevision` 是库存全局修订号。失败重读，不得盲重发。仅主机读取 `inspect` 的 owner 和 items，向外只投影已获准的可见内容。`port/` 前缀归库存服务内部使用，玩家、NPC 不得冒用。手持物先经装备系统解除占用。不可由网络调用者提交任意源或目标账户。先用真实 InventoryService 做离线验收，再走房间双端争用和重连。
 
 ## 历史件拆解顺序
 
@@ -79,7 +79,11 @@ const result = transfer.execute({
 
 ## 持续状态与画面分工
 
-把宿主端口和持久实例写在同一张交接图。燃料槽 fuel 只管放取，light 负责点熄，control 负责机构行程，resource 用于采集。端口只填 AtomicSpec 已有字段，耗时、烟道、投影与再生参数由 Astra 接在宿主旁。以下为世界签收场景，合流前仅能申报预演。
+把宿主端口和持久实例写在同一张交接图。燃料槽 fuel 只管放取，light 负责点熄，control 负责机构行程，resource 用于采集。端口只填 AtomicSpec 已有字段，耗时、烟道、投影与再生参数由 Astra 接在宿主旁。[主线夹具](../../tests/turn14-facilities.test.js)覆盖室内外接线，正式签收还需操作该 ID 的实际模型。
+
+`entry.facilities` 或该档句柄上的 `facilities` 与 `atomicSpec` 并列。每条 `hearths` 填 `{portId,flue,burnMs,fuel:{portId,itemId,quantity}}`，两个 portId 分别指向点火与添柴口。点火口采用 `warm_hands_by_fire`，柴箱口可用 `carry_heavy_crate`，各自有可抵达的接触点。当前普通木材用 `raw_timber_logs` 和标签 `fuel`。单燃料口按 F 添一份，转向炉口再按 F 点燃。自定义物源由主机提供，拒绝时保留原库存。
+
+`flue` 交 `id, inlet, outlet, passageCells, minWidthM`，前三维坐标均按本档实建网格。用 `finish(id,grid,ctx,extra)` 传递唯一根网格，宿主从实物抽验通道、侧壁和出口上空。缺测、堵塞或侧漏保持冷态。活动遮挡由主机通过 `facilitiesFor(host)` 提供即时探针。机构在 `actuators` 登记 `portId` 和局部 `bounds`，主机补 `blocked(sample)` 查自体以外的占用，证据缺失则停止行程。
 
 - 壁炉先验烟道和点火资格，点燃时由现有主机库存扣一份有效燃料。空炉和加柴未点保持冷态，火光对应炉膛，烟只出真实排口。提前熄灭和燃尽同步设施开关，读档、切区、客端重放都沿用同一份账。
 - 吊机把控制台绑定到唯一活动节点，拦截行程中间的遮挡，复位后可重新操作。真正装卸按 cargo 独立转移，机构摆动只代表姿态。

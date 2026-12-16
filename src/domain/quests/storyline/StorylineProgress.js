@@ -1,4 +1,5 @@
 import { readStorylineSpec } from './StorylineSpec.js';
+import { chapterReady } from '../seed/QuestTopology.js';
 
 const id = value => typeof value === 'string' && /^[a-z][a-z0-9_]{0,95}$/.test(value);
 const time = value => Number.isFinite(value) && value >= 0;
@@ -100,6 +101,7 @@ function readReceipt(index, key, hour, instances) {
 function historyFor(node, {outcomes,declines,hour}, {discovered,seen,exits,instances}) {
   const {entryQuestId,seriesId} = node;
   const chapters = new Map();
+  const prior = {};
   let total, pending, refusal, exit;
   for (const key of node.questIds) {
     if (discovered.has(key)) seen.push(key);
@@ -109,6 +111,8 @@ function historyFor(node, {outcomes,declines,hour}, {discovered,seen,exits,insta
     const receipt = done || declined ? readReceipt(done ? outcomes : declines, key, hour, instances) : {};
     if (receipt.ok === false) return receipt;
     const {row} = receipt;
+    const chapter = node.chapters?.find(q => q.id === key);
+    if (chapter && !chapterReady(chapter,prior,row?.hour ?? hour)) return conflict(key);
     if (!done) {
       // A series has at most one current chapter. A timed refusal reopens
       // that same instance, even though the player has seen it already.
@@ -140,7 +144,17 @@ function historyFor(node, {outcomes,declines,hour}, {discovered,seen,exits,insta
       total = totalChapters;
     } else if (row.seriesId != null || chapterIndex != null || totalChapters != null) return conflict(key);
     chapters.set(chapterIndex ?? 1, {key,hour:row.hour});
-    if (exits.has(key + '/' + endingId)) {
+    let terminal = exits.has(key + '/' + endingId);
+    if (chapter) {
+      const option = chapter.options.find(o => o.endingId === endingId);
+      if (!option || (option.hook ?? null) !== (row.hook ?? null) ||
+        chapter.seriesSpec.chapterIndex !== chapterIndex || chapter.seriesSpec.totalChapters !== totalChapters)
+        return conflict(key);
+      prior[key] = row;
+      if (terminal && node.chapters.some(q => q.seriesSpec.chapterIndex === chapterIndex + 1 &&
+        chapterReady(q,prior,Infinity))) terminal = false;
+    }
+    if (terminal) {
       if (exit) return conflict(key);
       exit = {questId:key, endingId, hour:row.hour};
     } else if (!seriesId || chapterIndex === total) return conflict(key);

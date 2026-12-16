@@ -548,9 +548,20 @@ export class QuestService {
     return true;
   }
 
-  setWorldFlag(flagKey, value = true) {
+  isPersonalQuest(id) {
+    if (this._questStates.get(id)?.personal) return true;
+    for (const row of this.journal.rows.values()) if (row.instance===id) return true;
+    return this.journal.archive.some(row=>row.instance===id);
+  }
+
+  setWorldFlag(flagKey, value = true, personalQuestId) {
     if (isNonEmptyString(flagKey)) {
       this._worldFlags[flagKey.trim()] = Boolean(value);
+      const owner=this._questStates.get(personalQuestId);
+      if (owner?.personal) {
+        owner.personalFlags??=[];
+        if (!owner.personalFlags.includes(flagKey.trim())) owner.personalFlags.push(flagKey.trim());
+      }
     }
   }
 
@@ -814,6 +825,7 @@ export class QuestService {
       questId: def.id,
       title: def.title,
       ...publicQuestFields(def),
+      ...(def.stages.some(s=>s.objectives.some(o=>o.rawEventType?.startsWith('seed/'))) ? {personal:true} : {}),
       status: immediatelyReady ? 'READY_TO_TURN_IN' : 'ACTIVE',
       currentStageId: firstStage.id,
       visitedStageIds: [firstStage.id],

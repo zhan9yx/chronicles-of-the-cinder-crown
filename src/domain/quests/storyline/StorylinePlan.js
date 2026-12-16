@@ -8,17 +8,27 @@ const compare=(a,b)=>a<b?-1:a>b?1:0;
 const byId=(a,b)=>compare(a.id,b.id);
 const fact=({questId,endingId})=>questId+'/'+endingId;
 const chapter=q=>q.seriesSpec?.chapterIndex??1;
+function readonly(value) {
+  if (value && typeof value==='object') {
+    for (const part of Object.values(value)) readonly(part);
+    Object.freeze(value);
+  }
+  return value;
+}
 function check(ok,why) {
   if (!ok) throw new TypeError('Storyline plan: '+why);
 }
 
 // A preview can expose an offer even when inspecting the object starts it
 // immediately. A reoffer, however, keeps the original opportunity alive.
-function alternatives(q) {
+function alternatives(q,resolveReward=id=>seedRewardCatalog.get(id)) {
   const rewards=new Map();
   for (const stage of q.stages) if (stage.kind==='ending') {
     check(stage.id!=='declined','reserved ending '+q.id+'/declined');
-    if (seedRewardCatalog.get(stage.reward).uniqueScope!=='none') rewards.set(stage.id,stage.reward);
+    const reward=resolveReward(stage.reward);
+    if (!reward) throw Object.assign(new TypeError('Missing world reward '+stage.reward),
+      {code:'MISSING_WORLD_REWARD',rewardId:stage.reward,questId:q.id});
+    if (reward.uniqueScope!=='none') rewards.set(stage.id,reward.rewardId);
   }
   const options=outcomes(q);
   if (q.discoverySpec?.reofferHours===undefined &&
@@ -56,12 +66,12 @@ function merge(paths,key,row) {
 
 // Preserve the immediately preceding chapter for the hook and only the older
 // rows that a later chapter still reads. A refusal never enters chapterReady.
-function seriesExits(quests) {
+function seriesExits(quests,resolveReward) {
   const chapters=new Map(),lastRead=new Map(),terminals=new Map();
   for (const q of quests) {
     const index=chapter(q);
     if (!chapters.has(index)) chapters.set(index,[]);
-    chapters.get(index).push({q,options:alternatives(q)});
+    chapters.get(index).push({q,options:alternatives(q,resolveReward)});
     const {prereqQuestIds=[],prereqEndings=[]}=q.seriesSpec;
     for (const id of [...prereqQuestIds,...prereqEndings.map(t=>t.questId)]) lastRead.set(id,index);
   }
@@ -121,8 +131,14 @@ function resolveNodes(spec,blueprints) {
       check(!q.triggerSpec.repeatable,'repeatable quest '+q.id);
     }
     const routes=source.seriesId?seriesExits(quests):alternatives(quests[0]);
-    const node=Object.freeze({...source,arcId:arc.id,entryQuestId:quests[0].id,
-      questIds:Object.freeze(quests.map(q=>q.id)),exits:Object.freeze(routes.map(r=>r.exit))});
+    const node={...source,arcId:arc.id,entryQuestId:quests[0].id,
+      questIds:Object.freeze(quests.map(q=>q.id)),exits:Object.freeze(routes.map(r=>r.exit))};
+    // A series can visit the same ending on two routes but continue on only
+    // one. Keep the actual predicates on the host without serializing scripts.
+    if (source.seriesId) Object.defineProperty(node,'chapters',{value:readonly(quests.map(q=>({
+      id:q.id,seriesSpec:structuredClone(q.seriesSpec),options:outcomes(q),
+    })))});
+    Object.freeze(node);
     nodes.push(node);
     options.set(node,routes);
     for (const id of node.questIds) owners.set(id,node);
@@ -270,4 +286,16 @@ export function compileStoryline(spec,blueprints) {
   // Keep this index out of the serializable N -> O handoff. Recompile on load.
   Object.defineProperty(plan,'exclusiveGroups',{value:resolved.groups});
   return Object.freeze(plan);
+}
+
+// World loot availability may map a repeatable definition to a unique one.
+// Reuse the compiler's path analysis on the exact definitions settle() uses.
+export function verifyWorldRewards(plan,catalog,resolveReward) {
+  const owners=new Map(),options=new Map();
+  for (const node of plan.nodes) {
+    const quests=node.questIds.map(id=>catalog.get(id));
+    for (const id of node.questIds) owners.set(id,node);
+    options.set(node,node.seriesId?seriesExits(quests,resolveReward):alternatives(quests[0],resolveReward));
+  }
+  verifyPaths(plan.nodes,plan.spec.finishes,{owners,options});
 }

@@ -7,6 +7,7 @@ import { QuestWorldBinder } from '../domain/quests/seed/QuestWorldBinder.js';
 import { WorldSeedQuestDirector } from '../domain/quests/seed/WorldSeedQuestDirector.js';
 import { findSceneAnchor, portLandmark, spawnQuestEntity, startQuestCombat } from './SeedQuestScene.js';
 import { gameHour, readQuestContext, weatherAt } from './SeedQuestTelemetry.js';
+import { createSceneReader, sceneReadings, storylines } from './StorylineReading.js';
 
 const signals=compileQuestSignals([
   {id:'storm',eventType:'catch',hook:'fished_during_storm',where:{weather:'storm'},withinHours:24},
@@ -19,6 +20,11 @@ const nearby=(a,b,r)=>b && Math.hypot(a.x-b.x,a.z-b.z)<r;
 /** One director per session. Lazy startup leaves the opening and character selection untouched. */
 export function createSeedRuntime(game,passportId,options={}) {
   const world=game.worldDirector,budget=game.worldRarityBudgetManager,rewards=game.rewardGrantService;
+  const content=game.seedQuestContent;
+  const catalog=options.blueprints??content?.blueprints??seedQuests;
+  const readings=options.sceneReadings??content?.sceneReadings??sceneReadings;
+  const readScene=createSceneReader(game,catalog,readings);
+  const online=()=>!!game.multiplayerRuntime?.session?.roomId;
   const passport=game._getActivePassportRecord?.();
   const owner=passport?.passportId===passportId?passport:rewards.getPassport(passportId)||{passportId};
   rewards.registerPassport(owner);
@@ -71,10 +77,11 @@ export function createSeedRuntime(game,passportId,options={}) {
     anchor:(name,ctx,id)=>findSceneAnchor(world,budget.worldSeed,name,ctx,id),
     spawn:entity=>spawnQuestEntity(game,entity),
     startCombat:request=>startQuestCombat(game,request),
-    notify,
+    readScene,notify,
   });
   const director=new WorldSeedQuestDirector({worldSeed:budget.worldSeed,binder,
-    blueprints:seedQuests,rarityConfig:game.seedQuestRarityConfig,...options});
+    blueprints:catalog,rarityConfig:game.seedQuestRarityConfig,...options,
+    legacy:game.legacySeedWorld,storylines:options.storylines??content?.storylines??storylines});
   const journal=connectQuestJournal(game,director);
   const context=hero=>({...readQuestContext(game,hero,passportId,{}),
     recentBehaviors:window.recent(passportId,gameHour(game))});
@@ -90,7 +97,7 @@ export function createSeedRuntime(game,passportId,options={}) {
     return type!=='interact' && recordFact(type,{weather:weatherAt(game)},eventId);
   }
   function interact(hero,explicit=true) {
-    if(closed||closing||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
+    if(closed||online()||closing||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
     const ctx=context(hero);
     if(binder.inEncounter()) return false;
     const person=binder.entities[0]?.position;
@@ -110,16 +117,17 @@ export function createSeedRuntime(game,passportId,options={}) {
     if(!view) return false;
     const session=currentSession=binder.dialogue;
     const show=()=>game.hud.openCinematicDialogue({
-      aside:view.clueFlavorZh,
+      aside:[readScene?.(binder.active,context(hero),'enter')?.textZh,view.clueFlavorZh].filter(Boolean).join('　') || undefined,
       speakerName:view.speakerNameZh,speakerTitle:heading(view,view.speakerTitleZh),text:view.spokenLineZh,
       choices:[...view.choices.map(c=>({label:c.labelZh,onSelect:()=>{
-        if(closed||session!==binder.dialogue) return;
+        if(closed||online()||session!==binder.dialogue) return;
         currentSession=null;
         game._exitDialogue();
         const result=binder.choose(c.choiceId,context(hero));
         journal.refresh();
         if(!result.ok) game.hud.showRegionBanner('先等一等','眼下办不成，稍后再来。');
-        else if(result.waiting) game.hud.showRegionBanner('暂别',result.objectiveZh||'等约好的时候，到说好的地方碰面。');
+        else if(result.waiting && !result.combat) game.hud.showRegionBanner('暂别',
+          [result.resolution,result.objectiveZh||'等约好的时候，到说好的地方碰面。'].filter(Boolean).join('　'));
         else if(!result.ending && !result.expired && !result.combat) interact(hero,false);
       }})),...(view.journalZh?[{label:'翻看旅途笔记',onSelect:()=>notes(binder.journal.length)}]:[]),
       {label:'我过会儿再来。',onSelect:()=>{currentSession=null;session.cancel();game._exitDialogue();}}],
@@ -139,7 +147,7 @@ export function createSeedRuntime(game,passportId,options={}) {
   return {
     binder,record,interact,...journal.api,
     canInteract(hero) {
-      if (closed || closing || binder.inEncounter() || !hero?.position) return false;
+      if (closed || online() || closing || binder.inEncounter() || !hero?.position) return false;
       const person=binder.entities[0]?.position;
       if (nearby(hero.position,person,3.1) && Math.abs(hero.position.y-person.y)<=2.2) return true;
       const ctx=context(hero);
@@ -151,7 +159,7 @@ export function createSeedRuntime(game,passportId,options={}) {
     captureCombatResult:()=>binder.encounter?.poll(),
     snapshot:()=>binder.snapshot(),
     advanceClock() {
-      if(closed) return;
+      if(closed || online()) return;
       const result=director.advanceClock({hour:gameHour(game),weather:weatherAt(game)});
       journal.refresh();
       return result;
@@ -159,7 +167,7 @@ export function createSeedRuntime(game,passportId,options={}) {
     matches:id=>id===passportId && budget===game.worldRarityBudgetManager && world===game.worldDirector &&
       binder.quests===game.questService && rewards===game.rewardGrantService,
     update(hero) {
-      if(closed) return;
+      if(closed || online()) return;
       if(currentSession && game.hud.getHudMode && game.hud.getHudMode()!=='dialogue') {
         currentSession.cancel();
         currentSession=null;
@@ -187,26 +195,28 @@ export function createSeedRuntime(game,passportId,options={}) {
       if (!Array.isArray(data.entries) || data.entries.some(r=>r?.actorId!==passportId ||
           !hooks.includes(r.hook) || r.withinHours!==24) || !window.restore(data).ok)
         throw Error('Invalid quest signal history');
+      const ctx=context(hero);
+      const resume=director.prepareRestore(save.director,ctx,restoreOptions,save.rewards);
       Object.assign(owner,structuredClone(save.slices));
       rewards.restore(save.rewards);
-      const ctx=context(hero);
       regionId=ctx.regionId;
-      director.restore(save.director,ctx,restoreOptions);
+      resume();
       journal.refresh();
     },
     dispose(){closed=true;window.dispose();journal.dispose();binder.clear();},
   };
 }
 
-export function queueSeedRestore(game,save) {
+export function queueSeedRestore(game,save,{restoring=false}={}) {
   game.seedQuestRuntime?.dispose();
   game.seedQuestRuntime=null;
   game.pendingSeedQuests=save||null;
+  game.legacySeedWorld=restoring && !save?.director?.storylines;
   game.seedQuestElapsed=1;
 }
 
 export function tickSeedQuests(game,dt,hero,underground) {
-  if(!hero?.position||game.inTitleFlythrough) return;
+  if(!hero?.position||game.inTitleFlythrough||game.multiplayerRuntime?.session?.roomId) return;
   game.seedQuestElapsed=(game.seedQuestElapsed??1)+dt;
   if(game.seedQuestElapsed<.8) return;
   game.seedQuestElapsed=0;

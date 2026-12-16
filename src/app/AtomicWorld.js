@@ -12,7 +12,9 @@ import { DrawerAccess } from '../world/interaction/DrawerAccess.js';
 import { migrateLegacyStock } from '../world/interaction/LegacyStockMigration.js';
 import { StationRecipes } from '../world/interaction/StationRecipes.js';
 import { ResourceActions } from '../world/interaction/ResourceActions.js';
-import { FacilityActions } from '../world/interaction/FacilityActions.js';
+import { ExteriorPorts } from './ExteriorPorts.js';
+import { WorldFacilities } from './WorldFacilities.js';
+import { PlantWorld, plantGoods } from './PlantWorld.js';
 import { OccupantActions } from '../world/interaction/OccupantActions.js';
 import { worldSight } from './WorldSight.js';
 
@@ -25,7 +27,11 @@ function goods(options) {
   const routes=compileAssetRoutes(packs);
   const entries=new Map(packs.flatMap(p=>p.entries.map(e=>[e.assetId??e.id,e])));
   const bindings=compileItemBindings(items,{routes,registry,hasItem,entryFor:(_,id)=>entries.get(id)});
-  return {...bindings,coverage:()=>sourceCoverage({bindings,registry,
+  // Gathered timber can be deposited as anonymous stock without a display model.
+  const timber=bindings.itemsForCard('timber').includes('raw_timber_logs') &&
+    !bindings.visualFor('raw_timber_logs') ? Object.freeze({tags:Object.freeze(['fuel']),mounts:Object.freeze([])}) : null;
+  const lookupItem=id=>id==='raw_timber_logs' && timber ? timber : bindings.lookupItem(id);
+  return {...bindings,lookupItem,coverage:()=>sourceCoverage({bindings,registry,
     hasRecipe:options.hasRecipe??denied,hasVendor:options.hasVendor??denied})};
 }
 
@@ -41,7 +47,9 @@ export class AtomicWorld {
     this.visible=new Map();
     this.guest=null;
     this.migrations=new Map();
-    this.bindings=goods(options);
+    this.exterior=new ExteriorPorts(this);
+    this.bindings=goods(plantGoods(options));
+    this.plants=new PlantWorld(this,game.worldPorts?.plants,save?.plants,save?.resources?.claimed);
     const {lookupItem,visualFor}=this.bindings;
     const {articulated,socketRegistry:sockets}=controller;
     const transactions=game.transactionCoordinator;
@@ -69,9 +77,11 @@ export class AtomicWorld {
     const station=new StationRecipes({transactions,production:game.productionService,
       recipes:{lookupItem,get:options.recipe??missing}});
     this.resources=new ResourceActions({transactions,registry:options.registry??worldRegistry,
-      readSource:options.readSource??missing,commitSource:options.commitSource??denied,
+      readSource:(id,...args)=>this.plants.owns(id)?this.plants.readSource(id,...args):
+        options.readSource ? options.readSource(id,...args) : this.facility.source(id,...args),
+      commitSource:c=>this.plants.owns(c.hostId)?this.plants.commitSource(c):options.commitSource?.(c),
       itemsForCard:this.bindings.itemsForCard});
-    const facility=this.facility=new FacilityActions({...options,consume:this.resources.consume});
+    const facility=this.facility=new WorldFacilities({...options,game,consume:this.resources.consume});
     const occupant=this.occupant=new OccupantActions({clock:game.restResolver??game.worldClock,
       vehicle:options.vehicle,align:options.align??(({pose},ctx)=>{
         const a=ctx.actor;
@@ -81,7 +91,8 @@ export class AtomicWorld {
       }),exit:options.exit??(()=>true)});
     const door={handle:(cmd,ctx)=>Object.hasOwn(options.doors?.(cmd.hostId)??{},cmd.portId)
       ?drawer.handle(cmd,ctx):facility.handle(cmd,ctx)};
-    const handlers={storage:drawer,door,station,resource:this.resources,water:this.resources,
+    const handlers={storage:drawer,door,station,water:this.resources,
+      resource:(cmd,ctx)=>this.plants.owns(cmd.hostId)?this.plants.gather(cmd,ctx):this.resources.handle(cmd,ctx),
       seat:occupant,rest:occupant,passenger:occupant,helm:occupant,
       counter:facility,text:facility,clue:facility,control:facility,light:facility};
     this.authority=new InteractionAuthority({inventory:this.inventory,lookupItem,lease:this.lease,handlers,
@@ -89,7 +100,8 @@ export class AtomicWorld {
         const actor=this.networkActor??options.actorFor?.(cmd.actorId)??game.party?.find(u=>u.id===cmd.actorId);
         if (!actor || actor.hp<=0 || actor.alive===false || actor.inCombat || game.combat?.inCombat ||
             game.unifiedWorld?.room?.active || !this.inventory.hasActor(cmd.actorId)) return false;
-        Object.assign(ctx,{actor,simMs:game.unifiedWorld?.simMs??0,tick:game.unifiedWorld?.tickId??0});
+        const contact=(ctx.host.exterior || this.plants.owns(cmd.hostId)) && actor.position ? {...actor,position:{...actor.position}} : actor;
+        Object.assign(ctx,{actor:contact,simMs:game.unifiedWorld?.simMs??game.pendingUnifiedWorld?.simMs??0,tick:game.unifiedWorld?.tickId??0});
         return options.authorize?options.authorize(cmd,ctx)===true:!ctx.host.private;
       }});
     if (save) this.restore(save);
@@ -104,10 +116,15 @@ export class AtomicWorld {
   // Rebuild attachments from public item IDs and our own declarations only.
   syncRoom() {
     const client=this.client;
-    if (this.guest===client) return;
+    if (this.guest===client && this.roomId===client?.roomId) return;
+    this.roomId=client?.roomId;
+    this.terrainMismatch=false;
+    this.exterior.dispose();
     for (const id of this.hosts.keys()) this.unbind(id);
     this.guest=client;
     this.remote=null;
+    this.plants.resetRoom();
+    this.facility.resetRoom(!!client);
     this.controller.atomicWorld=null;
   }
 
@@ -120,12 +137,20 @@ export class AtomicWorld {
     const current=this.lease.current(actorId);
     const active=current?{hostId:current.hostId,portId:this.authority.rolePort(actorId)??current.portId,
       socketId:current.socketId}:null;
-    return {slots,active};
+    const terrain=this.game.worldDirector?.wonderIdentity;
+    return {slots,active,facilities:this.facility.scene(actorId),plants:this.plants.publicScene(),
+      ...(terrain?{terrain}:{})};
   }
 
   receiveScene(scene) {
     if (!this.client || !scene || !Array.isArray(scene.slots)) return;
+    const local=this.game.worldDirector?.wonderIdentity;
+    if (local && scene.terrain) this.terrainMismatch=local.digest!==scene.terrain.digest ||
+      local.generatorVersion!==scene.terrain.generatorVersion;
+    if (this.terrainMismatch) scene={slots:[],active:null};
     this.remote=scene;
+    this.facility.receive(scene.facilities??[]);
+    this.plants.receiveScene(scene.plants);
     for (const id of this.hosts.keys()) this.project(id);
   }
 
@@ -149,7 +174,10 @@ export class AtomicWorld {
     const {id,entry,containerId}=host;
     const spec=readAtomicSpec(entry);
     if (!spec?.ports) return null;
+    if (this.hosts.has(id)) throw Error('Duplicate atomic host '+id);
     if (this.client) {
+      try { this.facility.bind(host); }
+      catch (error) { this.facility.unbind(id); throw error; }
       this.hosts.set(id,{host,off:()=>{}});
       this.project(id);
       return ()=>{ if (this.hosts.get(id)?.host===host) this.unbind(id); };
@@ -158,6 +186,7 @@ export class AtomicWorld {
     let off;
     try {
       off=this.authority.bind(host);
+      this.facility.bind(host);
       const record=this.controller.articulated.containers.get(containerId);
       if (spec.ports.some(p=>p.kind==='storage')) {
         if (!record) throw Error('Missing port container');
@@ -177,6 +206,7 @@ export class AtomicWorld {
         record.atomic=true;
       }
     } catch (error) {
+      this.facility.unbind(id);
       off?.();
       this.inventory.rollbackToSavepoint(before);
       throw error;
@@ -203,10 +233,26 @@ export class AtomicWorld {
   unbind(id) {
     const bound=this.hosts.get(id);
     if (!bound) return;
+    this.facility.unbind(id);
     bound.off();
     this.hosts.delete(id);
     this.visible.delete(id);
     this.mounts.unmount(id);
+  }
+
+  updateFacilities(frame={}) {
+    const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
+    const events=this.facility.update({seconds:simMs/1000,...frame,simMs,guest:!!this.client});
+    if (events?.length) {
+      try { this.options.onCommit?.(null,events); }
+      catch (error) { this.lastProjectionError=error.message; }
+    }
+    const room=this.game.multiplayerRuntime?.session;
+    if (room?.role==='host' && (events?.length || !(simMs<this.nextSyncMs))) {
+      this.nextSyncMs=simMs+250;
+      room.syncPortChanges?.();
+    }
+    return events;
   }
 
   execute(cmd,actor) {
@@ -214,6 +260,7 @@ export class AtomicWorld {
     this.busy=true;
     this.networkActor=actor;
     try {
+      this.updateFacilities();
       const result=this.authority.execute(cmd);
       if (result.ok && !result.replay) {
         this.project(cmd.hostId);
@@ -226,6 +273,7 @@ export class AtomicWorld {
 
   request(actorId,intent) {
     const room=this.game.multiplayerRuntime?.session;
+    if (this.client && this.terrainMismatch) return fail('world_mismatch');
     if (room?.roomId) return room.submitCommand('interaction/port',intent);
     const sequence=this.authority.nextSequence(actorId);
     return this.execute({...intent,actorId,commandId:'local/'+sequence,sequence,expectedRevision:this.inventory.getRevision()});
@@ -240,7 +288,7 @@ export class AtomicWorld {
   serialize() {
     if (this.busy) throw Error('Port transaction in progress');
     return {version:1,authority:this.authority.serialize(),migrations:structuredClone([...this.migrations]),
-      facility:this.facility.serialize(),resources:this.resources.serialize()};
+      plants:this.plants.serialize(),facility:this.facility.serialize(),resources:this.resources.serialize()};
   }
 
   restore(save) {
@@ -259,6 +307,8 @@ export class AtomicWorld {
   dispose() {
     if (this.disposed) return;
     this.disposed=true;
+    this.exterior.dispose();
+    this.plants.dispose();
     for (const id of this.hosts.keys()) this.unbind(id);
     for (const service of [this.authority,this.lease,this.mounts,this.resources,this.facility,this.occupant])
       service.dispose();

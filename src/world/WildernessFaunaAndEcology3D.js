@@ -6970,7 +6970,7 @@ export class WildernessFaunaManager3D {
       }
     }
 
-    const wonders = GEOLOGICAL_WONDER_PLACEMENTS || [];
+    const wonders = this.worldDirector?.wonders ?? GEOLOGICAL_WONDER_PLACEMENTS;
     for (let i = 0; i < wonders.length; i++) {
       const w = wonders[i];
       if (w?.worldPos) {

@@ -1,3 +1,5 @@
+import { KineticAndWaterDriver, featureSpec } from '../core/asset_runtime/KineticAndWaterDriver.js';
+import { MaterialChannels } from '../core/asset_runtime/MaterialChannels.js';
 import { threeVisualGeometry } from '../core/geometry/ThreeVisualGeometry.js';
 /**
  * @file src/dev/lightingPreviewApp.js
@@ -463,10 +465,22 @@ export function buildPlazaMicroVoxelVolume() {
  * using VoxelCraftKernel so recessed niches, bowl undersides, and stepped risers display
  * undeniable baked AO + crevice darkening.
  */
+export function previewFountainLayout() {
+  const octagon=(a,b)=>[[a,b],[b,a],[-b,a],[-a,b],[-a,-b],[-b,-a],[b,-a],[a,-b]];
+  return {version:2,pools:[
+    {id:'basin',outlineXZ:octagon(1.04,.4),bottomY:.4,levelY:.86,rimY:1.04,waveM:.024},
+    {id:'cup',outlineXZ:octagon(.56,.24),bottomY:1.68,levelY:1.78,rimY:1.84,waveM:.012},
+  ],flows:[
+    {id:'jet',kind:'jet',source:[0,2.72,0],receiver:'cup',landingXZ:[0,.45],apexY:2.94,widthM:.066},
+    ...[-1,1].map((sign,i)=>({id:'lip_'+i,kind:'cascade',source:[0,1.84,.8*sign],
+      receiver:'basin',landingXZ:[0,.95*sign],widthM:.26,spanXZ:[1,0]})),
+  ]};
+}
+
 export function buildBakedAoFountainGrid() {
   const grid = new VoxelCraftGrid(48, 44, 48, {
     voxelSizeMeters: 0.08,
-    materialKeys: ['stone', 'metal', 'water'],
+    materialKeys: ['stone', 'metal'],
   });
   const cx = 23.5;
   const cz = 23.5;
@@ -474,8 +488,6 @@ export function buildBakedAoFountainGrid() {
   const stoneMid = 0xaea28d;
   const stoneDark = 0x847a6a;
   const bronze = 0xa98249;
-  const waterDeep = 0x226d7c;
-  const waterTop = 0x4ca6b0;
 
   // 1. Two-tier octagonal stepped plinth (y = 0..4)
   for (let y = 0; y <= 4; y += 1) {
@@ -510,10 +522,6 @@ export function buildBakedAoFountainGrid() {
           if (inRecessY && onCardinalFace && oct > rOut - 1.2) continue;
           const col = y === 12 ? stoneLight : y === 5 ? stoneDark : stoneMid;
           grid.set(x, y, z, col, 'stone');
-        } else if (oct < rIn && y <= 9) {
-          // Calm basin water fill
-          const dist = Math.hypot(x - cx, z - cz);
-          grid.set(x, y, z, y === 9 ? lerpColorHex(waterDeep, waterTop, dist / 13) : waterDeep, 'water');
         }
       }
     }
@@ -546,8 +554,6 @@ export function buildBakedAoFountainGrid() {
         const dist = Math.hypot(x - cx, z - cz);
         if (dist <= rOut && dist >= rIn) {
           grid.set(x, y, z, y === 22 ? stoneLight : y === 18 ? stoneDark : stoneMid, 'stone');
-        } else if (dist < rIn && y === 21) {
-          grid.set(x, y, z, waterTop, 'water');
         }
       }
     }
@@ -961,6 +967,7 @@ export class LightingPreviewApp {
     this._ownedMaterials = [];
     this._packHandles = [];
     this._waterMaterial = null;
+    this.fixtures=new KineticAndWaterDriver(new MaterialChannels());
     this._landmarksLoaded = false;
 
     this._applyChromeVisibility();
@@ -1137,6 +1144,7 @@ export class LightingPreviewApp {
     });
     const fountainBuilt = convertCraftBuffersToThreeGroup(fountainMeshed, sharedMaterials, 'fountain');
     fountainBuilt.group.position.set(0.2, 0.0, 1.4);
+    this.fixtures.bind(fountainBuilt.group,{waterLayout:previewFountainLayout()},{tier:'HIGH'});
     this.dioramaRoot.add(fountainBuilt.group);
     this._ownedGeometries.push(...fountainBuilt.geometries);
 
@@ -1232,6 +1240,7 @@ export class LightingPreviewApp {
         converted.group.position.set(spec.position[0], spec.position[1], spec.position[2]);
         converted.group.rotation.y = spec.rotationY;
         converted.group.scale.setScalar(spec.scale);
+        this.fixtures.bind(converted.group,featureSpec(builtHandle,entry),{handle:builtHandle});
         this.landmarksGroup.add(converted.group);
         this._ownedGeometries.push(...converted.geometries);
       }
@@ -1563,6 +1572,7 @@ export class LightingPreviewApp {
         sunColor: sr.sunLight.color,
         cloudCover: this.activePreset.cloudCover,
       });
+      this.fixtures.update(sr._elapsedSec,this.activePreset.hour??12,this.controls.target);
       sr._updateRouteCFluids(dt);
       sr.render();
 
@@ -1581,6 +1591,8 @@ export class LightingPreviewApp {
     }
     this.controls?.dispose?.();
     this.heightFogController?.dispose?.();
+    this.fixtures.dispose();
+    this.fixtures.materials.dispose();
     for (const handle of this._packHandles) {
       handle?.dispose?.();
     }

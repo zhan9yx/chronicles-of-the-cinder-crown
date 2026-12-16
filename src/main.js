@@ -296,6 +296,7 @@ import {
 } from './domain/inventory/index.js';
 import {
   UnifiedOpenWorldDirector,
+  validateWonderSave,
   V19_SHOWCASE_PRESETS_16,
   V19_SHOWCASE_PRESET_IDS,
   resolveCanonicalV19ShowcasePreset
@@ -7311,6 +7312,15 @@ class CinderCrownSteamApp {
 
   async _hydrateRuntimeFromWorldSession(session, pendingData = {}) {
     if (!session) return;
+    // A new campaign also has domainState. Only a loaded envelope can lack
+    // the old terrain slice. Never downgrade a new world to generator one.
+    const loading=Object.hasOwn(pendingData,'slotId');
+    const rebuild=Boolean(this.renderer3d?.scene && pendingData.domainState);
+    if (rebuild) {
+      const seed=pendingData.worldSeed || session.worldSeed || this.seed;
+      const terrain=loading ? pendingData.extensions?.tier0Services?.wonders ?? null : undefined;
+      this._rebuildWorldForSeed(seed,{characterRecord:pendingData.character},terrain,session);
+    }
     this._activeWorldSession = session;
     this._activeSessionId = session.id;
     this.seed = pendingData.worldSeed || session.worldSeed || this.seed;
@@ -7323,7 +7333,7 @@ class CinderCrownSteamApp {
 
     // Bind WorldClock & authoritative Tier 0 services to the active WorldSession
     this._ownsWorldClock = false;
-    this._initWorldClock(null, { existingClock: session.clock });
+    if (!rebuild) this._initWorldClock(null, { existingClock: session.clock });
 
     const charRec = pendingData.character || session.actors?.getPlayerRecord?.() || null;
     if (charRec) {
@@ -7352,7 +7362,7 @@ class CinderCrownSteamApp {
       if (this.tradeSystem) this.tradeSystem.gold = this.gold;
     }
 
-    this._initTier0SessionServices({
+    if (!rebuild) this._initTier0SessionServices({
       session,
       sessionId: session.id,
       heroRecord: charRec,
@@ -7370,7 +7380,7 @@ class CinderCrownSteamApp {
     }
     if (pendingData.extensions?.tier0Services) {
       restoreServices(this,pendingData.extensions.tier0Services);
-    }
+    } else if (loading) queueSeedRestore(this,null,{restoring:true});
     if (pendingData.extensions?.wave5Extensions?.featureSlices) {
       try {
         this.restoreWave5ExtensionSlices(pendingData.extensions.wave5Extensions.featureSlices);
@@ -7432,6 +7442,7 @@ class CinderCrownSteamApp {
     const saveManager = options.saveManager || this._createLifecycleSaveManagerAdapter();
 
     this.sessionCoordinator = new SessionTransitionCoordinator({
+      validateTerrain: validateWonderSave,
       parentResources: this.appResourceScope,
       sceneRoot: this.renderer3d?.scene || null,
       createSession: (sessionOpts) => this._createManagedWorldSession(sessionOpts),
@@ -8009,7 +8020,7 @@ class CinderCrownSteamApp {
     ].join('|');
   }
 
-  _rebuildWorldForSeed(seedStr, creatorForm = {}) {
+  _rebuildWorldForSeed(seedStr, creatorForm = {}, wonderState, session) {
     this.seed = String(seedStr || 'CINDER-7042-GORGE').trim() || 'CINDER-7042-GORGE';
     this._worldBuiltFormKey = this._makeFormBuildKey(this.seed, creatorForm);
     this._navRevision = (this._navRevision || 0) + 1;
@@ -8026,7 +8037,7 @@ class CinderCrownSteamApp {
       });
     }
     this._sessionCounter = (this._sessionCounter || 0) + 1;
-    this._activeSessionId = `session_${this._sessionCounter}`;
+    this._activeSessionId = session?.id ?? `session_${this._sessionCounter}`;
     this.playerMovementController?.setSessionId?.(this._activeSessionId);
 
     this._disposeV19WorldSubsystems?.();
@@ -8076,6 +8087,7 @@ class CinderCrownSteamApp {
             ? this.macroWorldGraph
             : new MacroWorldGraph(this.seed));
     this.worldDirector = new UnifiedOpenWorldDirector({
+      wonderState,
       scene: this.renderer3d.scene,
       renderer3d: this.renderer3d,
       cameraController: this.renderer3d.cameraController,
@@ -8374,7 +8386,7 @@ class CinderCrownSteamApp {
       difficulty: this.difficultyMode,
       getElevationAt: (x, z, fallbackY = 0) => this._getActiveWalkableY(x, z, fallbackY),
       isDifficultTerrainAt: (x, z) => {
-        const s = this.macroGraph.sampleMacro(x, z);
+        const s = this.worldDirector?.sampleWorldTerrainAt?.(x, z) ?? this.macroGraph.sampleMacro(x, z);
         return Boolean(s.isWater && !s.bridgeY);
       },
       onCombatLog: (entry) => this._onCombatEngineLog(entry),
@@ -8436,6 +8448,7 @@ class CinderCrownSteamApp {
     this._initTier0SessionServices({
       sessionId: this._activeSessionId,
       heroRecord: canonicalHeroRecord,
+      session,worldClock:session?.clock,
       initialClockState: creatorForm?.clock || null
     });
 
@@ -9082,7 +9095,7 @@ class CinderCrownSteamApp {
 
   _resolveDockOrCauldronY(wx, wz, fallbackY = 2.5, isFishingDock = false) {
     if (isFishingDock && this.macroGraph) {
-      const s = this.macroGraph.sampleMacro(wx, wz);
+      const s = this.worldDirector?.sampleWorldTerrainAt?.(wx, wz) ?? this.macroGraph.sampleMacro(wx, wz);
       const waterY = s.waterY ?? 2.0;
       const groundY = this.worldDirector.getWalkableY(wx, wz, fallbackY);
       return Math.max(waterY + 0.12, Math.min(groundY, waterY + 0.65));
@@ -9375,7 +9388,7 @@ class CinderCrownSteamApp {
       let sz = sp.z;
       let wy = this.worldDirector.getWalkableY(sx, sz, sp.y);
       if (sp.typeId === 'prop_wooden_rowboat') {
-        const ms = this.macroGraph.sampleMacro(sx, sz);
+        const ms = this.worldDirector?.sampleWorldTerrainAt?.(sx, sz) ?? this.macroGraph.sampleMacro(sx, sz);
         if (!ms.isWater) {
           if (mooredBoatPlaced) continue;
           sx = -2.2;
@@ -9916,7 +9929,7 @@ class CinderCrownSteamApp {
     if (avoidWater) {
       const isDryAndUnblocked = (tx, tz) => {
         if (this.macroGraph) {
-          const st = this.macroGraph.sampleMacro(tx, tz);
+          const st = this.worldDirector?.sampleWorldTerrainAt?.(tx, tz) ?? this.macroGraph.sampleMacro(tx, tz);
           if ((st.isWater && !st.bridgeY) || this.macroGraph.isBlockedByWall(tx, tz)) return false;
         }
         if (this.worldDirector && typeof this.worldDirector.isWalkable === 'function') {
@@ -11504,7 +11517,7 @@ class CinderCrownSteamApp {
     const actor = this._getSelectedUnit();
     const actorEnt = this.worldEntities.find((e) => e.id === actor?.id);
     const waterOffset = spot.waterTargetOffset || { dx: 2.4, dy: -0.45, dz: 0 };
-    const waterSample = this.macroGraph.sampleMacro(spot.x + waterOffset.dx, spot.z + waterOffset.dz);
+    const waterSample = this.worldDirector?.sampleWorldTerrainAt?.(spot.x + waterOffset.dx, spot.z + waterOffset.dz) ?? this.macroGraph.sampleMacro(spot.x + waterOffset.dx, spot.z + waterOffset.dz);
     const waterPos = {
       x: spot.x + waterOffset.dx,
       y: waterSample.waterY ?? 2.0,
@@ -13234,7 +13247,6 @@ class CinderCrownSteamApp {
       }
 
       if (atomicRes?.ok && atomicRes.envelope) {
-        if (atomicRes.campaignId) this.setActiveCampaignId(atomicRes.campaignId);
         loadResult = {
           ok: true,
           slotId: atomicRes.slotId || slotId,
@@ -13282,6 +13294,13 @@ class CinderCrownSteamApp {
       };
     }
 
+    try {
+      validateWonderSave(resolvedSeed,data.tier0Services?.wonders);
+    } catch (error) {
+      this.hud.showRegionBanner('卷宗读取受阻','地貌记录与存档不符，已保留当前场景。');
+      return {ok:false,errorCode:'INVALID_SAVE_PAYLOAD',errorMessage:error.message};
+    }
+    if (loadResult.campaignId) this.setActiveCampaignId(loadResult.campaignId);
     this.difficultyMode = String(data.difficultyMode || 'balanced');
     const restoredWave8Refs = data.wave8Refs && typeof data.wave8Refs === 'object' ? data.wave8Refs : null;
     if (restoredWave8Refs) {
@@ -13323,7 +13342,7 @@ class CinderCrownSteamApp {
       clock: loadResult.envelope?.clock || data.clock || null,
       worldMode: this.activeWorldMode || WORLD_MODES.FREE_RANDOM,
       presetId: this.activeWorldPresetId || null
-    });
+    }, data.tier0Services?.wonders ?? null);
     this._refreshWave8RosterSummaryCache().catch(() => null);
     this._syncWave8HudViewData();
 
@@ -13340,6 +13359,7 @@ class CinderCrownSteamApp {
     this.dayCount = Math.max(0, restoreBundle.dayCount);
     this.currentRegionIdx = restoreBundle.currentRegionIdx;
 
+    if (!data.tier0Services) queueSeedRestore(this,null,{restoring:true});
     if (data.tier0Services && typeof data.tier0Services === 'object') {
       restoreServices(this,data.tier0Services);
     } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
@@ -17950,7 +17970,7 @@ class CinderCrownSteamApp {
       !this._isV19SeafaringActive?.()
     ) {
       this.playerMovementController.setCombatMode(Boolean(this.combat?.inCombat || this.unifiedWorld?.room?.active));
-      this.playerMovementController.update(dt);
+      this.playerMovementController.update(dt,this.atomicWorld?.plants.speedScale(this._getSelectedUnit())??1);
       this.approachInteractController?.update?.(dt);
     }
 
@@ -27558,7 +27578,7 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
         sceneRoot: new THREE.Group(),
         getTerrainHeight: (wx, wz) => this._getSurfaceWalkableY(wx, wz),
         getWaterSurfaceHeight: (wx, wz) => {
-          const s = this.macroGraph?.sampleMacro?.(wx, wz);
+          const s = this.worldDirector?.sampleWorldTerrainAt?.(wx, wz) ?? this.macroGraph?.sampleMacro?.(wx, wz);
           return s?.isWater ? Number(s.waterY ?? 0) : null;
         }
       });
@@ -30394,7 +30414,11 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const atomic=connectAtomicWorld(this,this.interiorFurnitureController);
     if (this.combat?.inCombat || inLabyrinthNow || this.unifiedWorld?.room?.active)
       atomic?.interrupt(this.combat?.inCombat?'combat':'SESSION_TEARDOWN');
-    this.sessionFrame?.finish(activeFrameId,hero,inLabyrinthNow);
+    if (this.sessionFrame?.finish(activeFrameId,hero,inLabyrinthNow)) {
+      atomic?.plants.update(hero,inLabyrinthNow);
+      atomic?.updateFacilities({seconds:this.elapsed});
+      this.interiorFurnitureController?.featureDriver?.update(this.elapsed,this.worldDirector?._hourOfDay??12,hero?.position);
+    }
     this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
       .catch(error => console.error('Interior entry', error));
     // 1. 8-School 4-Stage Micro-Voxel Spell Point Lights & Ground Ember/Frost Decals

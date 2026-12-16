@@ -6,7 +6,7 @@
 
 ## 描述示例
 
-四个数组可放在条目上或 buildVisual 返回的句柄上。句柄同名字段优先。位置为父组局部米，角度用弧度，旋转欧拉顺序 XYZ，时间用秒，钟面周期用世界小时。
+机构、软布、玻璃数组与水景对象可放在条目上或 buildVisual 返回的句柄上。句柄同名字段优先。位置为父组局部米，角度用弧度，旋转欧拉顺序 XYZ，时间用秒，钟面周期用世界小时。
 
 ~~~js
 const movingHarbour = {
@@ -19,12 +19,7 @@ const movingHarbour = {
     {node:'bridge',mode:'actuator',axis:[1,0,0],amplitude:-1.1,speed:3}
   ],
   clothParts:[{position:[-1,4,0],size:[1.4,2],tint:0x903737,pin:'left',amplitude:0.14}],
-  glassPanes:[{position:[2,3,1],size:[1.1,1.8],tint:0x90c0cf}],
-  waterFeatures:[
-    {kind:'surface',position:[0,0.6,4],size:[3,3]},
-    {kind:'jet',position:[0,1.2,4],size:[0.12,1.2]},
-    {kind:'cascade',position:[0,1.1,4.2],size:[0.6,1]}
-  ]
+  glassPanes:[{position:[2,3,1],size:[1.1,1.8],tint:0x90c0cf}]
 }
 ~~~
 
@@ -33,13 +28,13 @@ const movingHarbour = {
 1. **机构**。node 对应唯一子组或命名网格。轴非零，缺省 pivot 为子件原点。先声明主动件，再声明从动件，外啮合 ratio 取负的主动齿数除以从动齿数。检查半周、整周、背面及相邻件间隙。钟针绑定姿态指十二点，每个可见钟面各有时分针。吊桥与吊机用 `binding.setOpen('bridge',true)`，speed 为阻尼速率，通行与占用交世界逻辑另判。
 2. **软布**。size 为宽和高，局部 XY 平面、+Z 起伏。顶边固定用 top，旗杆固定用 left。挂毯、床单取 0.005–0.025 m，帘幕 0.03–0.08 m，户外旗 0.08–0.25 m。按最大偏移 1.28 倍振幅留墙距。倾斜遮棚用 rotation。多边钉固、撕裂和碰撞需要另验，当前只支持单边。
 3. **窗**。先切透墙，再建独立窗台和体素窗棂。每格一张有色薄面，与窗框错开 ≥0.01 m。禁止背后留不透明墙、叠多层透明面或每窗加灯。正午、黄昏、午夜各看一次。玻璃关闭深度写入和投影，保留深度测试。旧建筑的 emissive_glass 独立缓冲会接入同一窗材质，勿再重复声明。
-4. **水**。surface 为水平矩形，jet 为直径与高度，cascade 为垂直水帘。锚点在中心，默认水面法线向上。运河按段覆盖，喷口、池缘、落点水位须对齐。保持面间不相交，禁止用不透明蓝块填池。水纹和天光近似反射由共享着色器计算，玩法中的水深、航线和浮力仍由世界系统负责。
+4. **水**。局部池按下方 v2 声明内缘、池底、水位和流路。按实物选择静水、下浇、上喷或跌水，远档重测喷口与池沿。大世界河床、水深、航线和浮力归世界系统。
 
-同次绑定每类板面一批，水柱单列一批。动态通道会增加实际绘制，禁止按每块布或每扇窗创建材质。近处连续取样，中距约 12 Hz，95 m 起停更或随档隐藏。卸载调用 binding.dispose，保留共享材质至世界退出。按 [架构验收](../ASSET_NEXTGEN_ARCHITECTURE_AND_PERF.md) 提交日夜、机构行程、远近切换与资源计数。
+同次绑定窗与布各一批，水按 pool、jet、pour、cascade 各合一批。动态通道会增加实际绘制，禁止按每块布或每扇窗创建材质。近处连续取样，中距约 12 Hz，95 m 起停更或随档隐藏。卸载调用 binding.dispose，保留共享材质至世界退出。按 [架构验收](../ASSET_NEXTGEN_ARCHITECTURE_AND_PERF.md) 提交日夜、机构行程、远近切换与资源计数。
 
 ## 局部水景二审与新交接
 
-上文三个旧 kind 用于复现现有包。新喷泉、洗手台与饮水池在旁附稿给出[水景 v2](../../src/core/water/WaterLayout.js)输入。Turn 13 可校验声明，A/B 实现和主控接线后才允许用新表现替换旧水。示例是一处偏心落水的池子，尺寸为该例的局部米。
+新喷泉、洗手台与饮水池在当档句柄的 `waterLayout` 填[水景 v2](../../src/core/water/WaterLayout.js)。参照[泉廊](../../src/dev/ArcadeStudy.js)和[双档测试](../../tests/turn14-integration.test.js)。原 `waterFeatures` 的 surface、jet、cascade 由 [FixtureLayout](../../src/core/water/FixtureLayout.js) 适配到同一套几何和着色器，保留旧测量结论。方向不明的出水口交明确的源头与收水池。旧件迁移时一起去掉烘焙水层。示例是一处偏心落水的池子，尺寸为该例的局部米。
 
 ~~~json
 {

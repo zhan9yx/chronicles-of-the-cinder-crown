@@ -89,11 +89,12 @@ export function buildWindmillFountain(driver) {
   root.add(base,sails);
   const binding=driver.bind(root,{
     kineticParts:[{node:'sails',axis:[0,0,1],mode:'rotate',speed:0.65}],
-    waterFeatures:[
-      {kind:'surface',position:[8,0.56,0],size:[3.65,3.65]},
-      {kind:'jet',position:[8,1.44,0],size:[0.13,1.2]},
-      {kind:'cascade',position:[8,1.3,0.21],size:[0.45,1.5]},
-    ],
+    waterLayout:{version:2,pools:[{id:'mill',bottomY:.24,levelY:.56,rimY:.7,waveM:.02,
+      outlineXZ:[[6.175,-1.825],[9.825,-1.825],[9.825,1.825],[6.175,1.825]]}],
+      flows:[{id:'spout',kind:'jet',source:[8,.87,0],receiver:'mill',widthM:.13,
+        landingXZ:[8.75,0],apexY:2.04},
+      {id:'spill',kind:'cascade',source:[8,.87,.26],receiver:'mill',widthM:.45,
+        landingXZ:[8,.5],spanXZ:[1,0]}]},
   });
   return {root,sails,dispose(){
     binding.dispose();

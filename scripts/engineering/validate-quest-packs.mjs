@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { auditWorld } from './lib/world-catalog.mjs';
-import { loadQuestCatalog } from './lib/quest-catalog.mjs';
+import { StorylineSchedule } from '../../src/domain/quests/storyline/StorylineSchedule.js';
+import { compileSceneReading } from '../../src/domain/quests/scenes/SceneReading.js';
+import { loadQuestCatalog, readStorySupplements } from './lib/quest-catalog.mjs';
 import { registerQuestPacks } from '../../src/content/quest_packs/index.js';
 import { scanSourceForCopyAndIp } from './check-copy-and-ip.mjs';
 import { composeLocalQuest, incidentCount, localSignals } from '../../src/domain/quests/seed/ProceduralQuestComposer.js';
@@ -18,6 +20,14 @@ const composed=localSignals.flatMap(key=>Array.from({length:incidentCount(key)},
   composeLocalQuest({worldSeed:'gate',sequence,context:{regionId:'wilderness',worldState:{[key]:10}}})));
 if(new Set(composed.map(q=>q.title)).size!==composed.length) throw Error('Missing or repeated incident');
 const quests=registerQuestPacks(packs,refs);
+const {storylines,sceneReadings}=readStorySupplements();
+new StorylineSchedule(storylines,quests);
+if (sceneReadings.length) compileSceneReading(sceneReadings,quests);
+for (const row of [...storylines,...sceneReadings]) {
+  const issues=scanSourceForCopyAndIp(JSON.stringify(row,null,2),row.id??row.questId);
+  if (issues.length) throw Error(JSON.stringify(issues));
+}
+console.log('Storylines',storylines.length,'scene readings',sceneReadings.length);
 console.log('World',auditWorld({quests,assets:refs}));
 for(const reward of seedRewardCatalog.listAll()) {
   validateRewardCopy(reward);

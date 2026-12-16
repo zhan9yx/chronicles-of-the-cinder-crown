@@ -106,4 +106,4 @@ npm run eng:v3-scan -- --all-v3 --json
 
 - 树、湿地与地貌用 [05](05_SKILL_FLORA_AND_LANDFORMS.md)，带水按 [09](09_KINETICS_CLOTH_GLASS_AND_WATER.md) 区分局部水景和地表水系。
 - 楼层和斜面用 [01](01_SKILL_BUILDINGS_AND_INTERIORS.md)、[08](08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md) 与 [15](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md)。烟火、采集、吊机加 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)。
-- 新工单中的生成器、控制器和探针由 Astra 负责。合流前先交可复验样件与旁附数据。保留原包 ID 和现有准入，禁止用“已派发”替代实景签收。
+- Astra 维护生成器、控制器和探针。保留原包 ID，按[合流表](../PRODUCTION_WORKFLOW.md#turn-14-世界展馆和剧情合流)提交实建样件与声明。先用 `npm run eng:review -- --json` 查派发和缺证项，交独立复验后跑 `npm run eng:review -- --evidence <目录> --strict`。收件和实景签收分别记录。

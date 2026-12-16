@@ -6,7 +6,7 @@ export function applyConsequences(binder,run,endingId,hour,effects) {
   const {unlockFlag,spawnFollowupHook,factionId,factionRepDelta,priceDelta=0}=effects;
   const ledger=binder.aftermath;
   if(unlockFlag) {
-    binder.quests.setWorldFlag(unlockFlag,true);
+    binder.quests.setWorldFlag(unlockFlag,true,instance);
     if(!ledger.flags.includes(unlockFlag)) ledger.flags.push(unlockFlag);
   }
   if(spawnFollowupHook && !ledger.hooks.includes(spawnFollowupHook)) ledger.hooks.push(spawnFollowupHook);
@@ -17,7 +17,7 @@ export function applyConsequences(binder,run,endingId,hour,effects) {
   }
   // Generated incidents already have bounded diary pages. Only authored history
   // can be referenced by ID in a later chapter.
-  if(q.seriesSpec || q.timeLimitSpec) {
+  if(q.seriesSpec || q.timeLimitSpec || binder.storylines?.owns(q.id)) {
     ledger.outcomes[q.id]={...questHeading(q,run.deadlineHour),instance,region,endingId,hour,
       status:endingId==='expired'?'expired':'completed',hook:spawnFollowupHook??null};
   }

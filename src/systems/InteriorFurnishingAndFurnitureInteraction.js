@@ -1,3 +1,6 @@
+import { builtFacilities } from '../world/hearth/BuiltFacilities.js';
+import { KineticAndWaterDriver, featureSpec } from '../core/asset_runtime/KineticAndWaterDriver.js';
+import { MaterialChannels } from '../core/asset_runtime/MaterialChannels.js';
 import { threeVisualGeometry, cloneVisualNode } from '../core/geometry/ThreeVisualGeometry.js';
 import { ArticulatedFurnitureController } from '../world/interior/ArticulatedFurnitureController.js';
 import { extractShell } from '../world/interior/InteriorShellSpec.js';
@@ -741,12 +744,20 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
 
   let rawVis = null;
   if (entry && typeof entry.buildVisual === 'function') {
-    rawVis = entry.buildVisual(options.visualParams || {});
+    const params=options.visualParams??{};
+    let grid,multiple=false;
+    rawVis = entry.buildVisual({...params,inspectGrid(g,key='root',...rest) {
+      params.inspectGrid?.(g,key,...rest);
+      if (key!=='root') return;
+      if (grid && grid!==g) multiple=true;
+      grid=g;
+    }});
     if (scope && rawVis && typeof rawVis.dispose === 'function') {
       scope.trackDisposable(() => {
         if (!rawVis.disposed) rawVis.dispose();
       });
     }
+    options.onFacilities?.(builtFacilities(entry,rawVis,multiple?null:grid));
   }
 
   const obj = rawVis?.object3D || null;
@@ -760,7 +771,7 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
       if (node.material?.isMaterial) node.material.side=THREE.DoubleSide;
     });
   } else if (obj?.buffers?.length || obj?.children?.length) {
-    const parts = obj.buffers?.length ? obj.buffers.map(geometry => ({geometry})) : obj.children;
+    const parts = obj.buffers?.length ? obj.buffers.map(geometry => ({geometry,name:geometry.name})) : obj.children;
     for (let i = 0; i < parts.length; i += 1) {
       const child = parts[i];
       const geom = buildBufferGeometryFromRaw(child.geometry || child.geometryData, scope);
@@ -826,6 +837,15 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
     mesh.position.set(0, sy * 0.5, 0);
     if (scope) scope.retain(mesh, { kind: 'mesh' });
     rootGroup.add(mesh);
+  }
+
+  if (meshAdded && options.featureDriver) {
+    const spec=featureSpec(rawVis,entry);
+    if (Object.keys(spec).length) {
+      const binding=options.featureDriver.bind(rootGroup,spec,{handle:rawVis,lod:options.visualParams?.lodLevel??0});
+      scope?.trackDisposable(binding.dispose);
+      options.onBinding?.(binding);
+    }
   }
 
   if (scope) {
@@ -1078,6 +1098,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     /** @type {Map<string, object>} actorId -> active furniture interaction context */
     this._activeActorSessions = new Map();
     /** @type {Map<string, object>} containerId -> persistent storage container ledger */
+    this.featureDriver = new KineticAndWaterDriver(new MaterialChannels());
     this.articulated = new ArticulatedFurnitureController({onSound:options.onFurnitureSound});
     this._persistentContainers = this.articulated.containers;
     /** @type {Map<string, object>} buildingId -> active loaded interior session */
@@ -1275,9 +1296,11 @@ export class InteriorFurnishingAndFurnitureInteraction {
 
     const worldMatrix = composeRigidMat4(position, quatFromYaw(yaw));
 
-    let object3D = null;
+    let object3D = null, binding, facilities;
     if (!spec.skipVisual) {
-      object3D = materializePackVisualToThreeGroup(rawEntry, targetScope, spec);
+      object3D = materializePackVisualToThreeGroup(rawEntry, targetScope, {...spec,
+        featureDriver:this.featureDriver,onBinding:value=>{binding=value;},
+        onFacilities:value=>{facilities=value;}});
       object3D.position.set(position.x, position.y, position.z);
       object3D.rotation.set(0, yaw, 0);
       object3D.scale.multiplyScalar(spec.scale || 1);
@@ -1440,10 +1463,11 @@ export class InteriorFurnishingAndFurnitureInteraction {
       object3D,
       socketIds,
       sockets: registeredSockets,
+      binding,
     };
 
     if (rawEntry.atomicSpec?.ports) {
-      record.atomicHost={id:instanceId,entry:rawEntry,root:object3D,buildingId,containerId:record.containerId};
+      record.atomicHost={id:instanceId,entry:rawEntry,root:object3D,buildingId,binding,facilities,containerId:record.containerId};
       this.bindAtomicFurniture(record);
     }
     this._placedFurniture.set(instanceId, record);
@@ -1497,6 +1521,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     rec.unbindAtomic?.();
+    rec.binding?.dispose();
     await this.socketRegistry.unregisterEntity(instanceId);
     for (const sid of rec.socketIds) {
       this._socketMetaById.delete(sid);
@@ -1557,7 +1582,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
         const dApproach = Math.hypot(worldApproachPos.x - pos.x, worldApproachPos.z - pos.z);
         const dContact = Math.hypot(worldContactPos.x - pos.x, worldContactPos.z - pos.z);
         const dCenter = Math.hypot(rec.position.x - pos.x, rec.position.z - pos.z);
-        const distanceM = Math.min(dApproach, dContact, dCenter);
+        // Separate fuel, light and control sockets must remain independently reachable.
+        const distanceM = rec.atomicHost ? Math.min(dApproach,dContact) : Math.min(dApproach,dContact,dCenter);
 
         if (distanceM > rangeLimit) continue;
 
@@ -2527,6 +2553,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
       await this.removeFurnitureInstance(instId);
     }
     this._disposed = true;
+    this.featureDriver.dispose();
+    this.featureDriver.materials.dispose();
     if (this._ownsSocketRegistry) {
       this.socketRegistry.dispose();
     }

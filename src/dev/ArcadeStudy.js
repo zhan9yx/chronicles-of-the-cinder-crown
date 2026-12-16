@@ -49,5 +49,12 @@ export function buildArcadeStudy(ctx={}) {
     {kind:'surface',position:local(43.5,11,78),size:[38/16,19/16]},
     {kind:'jet',position:local(44,17,75),size:[.09,.75]},
   ];
-  return finish('exemplar_arcade',g,ctx,{glassPanes,clothParts,waterFeatures,groundOffsetY:0});
+  // Preserve the old descriptors for the baseline survey. Only v2 is mounted.
+  const coarse=ctx.lodLevel>0;
+  const [l,r,b,f]=coarse?[-4.375,-2.125,1.125,2.25]:[-4.46875,-2.09375,1.03125,2.21875];
+  const source=coarse?[-3.25,1.375,1.35]:local(44,23,75);
+  const waterLayout={version:2,pools:[{id:'trough',outlineXZ:[[l,b],[r,b],[r,f],[l,f]],
+    levelY:11/16,bottomY:coarse?.5:7/16,rimY:coarse?.875:13/16,waveM:.014}],
+    flows:[{id:'tap',kind:'pour',receiver:'trough',source,landingXZ:[source[0],source[2]+.055],widthM:.09}]};
+  return finish('exemplar_arcade',g,ctx,{glassPanes,clothParts,waterFeatures,waterLayout,groundOffsetY:0});
 }

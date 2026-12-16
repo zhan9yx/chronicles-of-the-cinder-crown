@@ -54,11 +54,12 @@ export class ResourceActions {
     this.transactions = transactions;
   }
 
-  // Pass directly to FacilityActions, which owns the facility pose.
-  consume = (cmd,ctx) => facilities.includes(ctx?.port?.kind)
-    ? this.handle(cmd,ctx) : fail('unsupported');
+  // A hearth reduces the exact debit before the inventory savepoint closes.
+  // Failure rolls back both stock and the command receipt. No second debit.
+  consume = (cmd,ctx,confirm) => facilities.includes(ctx?.port?.kind)
+    ? this.handle(cmd,ctx,confirm) : fail('unsupported');
 
-  handle(cmd,ctx) {
+  handle(cmd,ctx,confirm) {
     if (this.#disposed) return fail('disposed');
     if (this.#busy) return fail('busy');
     this.#busy = true;
@@ -69,7 +70,7 @@ export class ResourceActions {
           return fail('unsupported');
         const source = this.readSource(hostId,portId,verb,ctx);
         if (!source || typeof source.then==='function') return fail('missing_source');
-        if (facilities.includes(port.kind)) return this.#fuel(cmd,ctx,source.fuel);
+        if (facilities.includes(port.kind)) return this.#fuel(cmd,ctx,source.fuel,confirm);
         return this.#collect(cmd,ctx.simMs,inv,source,port.kind==='water',args.instanceId);
       });
     } finally {
@@ -114,7 +115,7 @@ export class ResourceActions {
     });
   }
 
-  #fuel(cmd,ctx,fuel) {
+  #fuel(cmd,ctx,fuel,confirm) {
     if (!validId(fuel?.portId) || !validId(fuel.itemId) || !positive(fuel.quantity))
       return fail('invalid_fuel');
     const slot = stockPort(ctx,fuel.portId,'fuel');
@@ -126,8 +127,10 @@ export class ResourceActions {
         {commandId:key,suppressBusPublish:true});
       if (!receipt.ok) return fail(receipt.code);
       if (receipt.idempotentReplay) return fail('already_committed');
-      return {ok:true,events:[{eventId:key,type:'facility.fuel_consumed',actorId,
-        payload:{hostId,portId,items:receipt.itemsRemoved}}]};
+      const event = {eventId:key,type:'facility.fuel_consumed',actorId,
+        payload:{hostId,portId,items:receipt.itemsRemoved}};
+      if (confirm && confirm(event)!==true) return fail('fuel_rejected');
+      return {ok:true,events:[event]};
     });
   }
 

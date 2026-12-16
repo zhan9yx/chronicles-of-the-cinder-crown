@@ -8,7 +8,7 @@ export function connectQuestJournal(game, director) {
     if (!closed) game.hud.updateQuestTracker?.(questHudTelemetry(binder));
   }
   function act(operation) {
-    if (closed || !binder.context || game.combat?.inCombat) return false;
+    if (closed || !binder.context || game.combat?.inCombat || game.multiplayerRuntime?.session?.roomId) return false;
     const ctx = {...binder.context,hour:gameHour(game),weather:weatherAt(game)};
     director.advanceClock(ctx);
     const result = operation(ctx);

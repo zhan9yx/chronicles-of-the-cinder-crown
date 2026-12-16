@@ -1,4 +1,6 @@
 [
+  {"id":"sweet_forest_berry","nameZh":"林间甜浆果","kind":"material","summaryZh":"林缘的野黑莓熟透后很容易从果托上脱落。果汁能把浅色衣袖染成紫红，装进深袋里带回营地往往只剩一团果泥。","sources":[{"via":"gather","from":["grove"],"conditions":["fruit_ripe"],"howZh":"沿林地向阳的一侧找挂果的荆棘篱，拨开带刺的枝条，摘下发黑的熟果。"}]},
+  {"id":"bog_reed_pollen_dust","nameZh":"黑沼芦苇花粉","kind":"material","summaryZh":"湿地芦苇开花时，穗上会挂一层淡黄的细粉。赶上晨露，花粉便结成小块，粘在筛底。","sources":[{"via":"gather","from":["marsh"],"conditions":["pollen_ready"],"howZh":"等穗上的露水干透，站在沼泽岸边把芦穗轻轻抖进布袋。"}]},
   {"id":"salt_shell","checkKey":"salt_shell","nameZh":"灰白六方盐晶壳","aliases":["六方盐晶壳"],"kind":"material","tracked":true,"summaryZh":"沙蟹旧壳内壁的盐霜沿六边形甲片结成，淡水能洗掉晶层，只剩薄薄一片褐甲。","sources":[{"via":"drop","from":["sand_crab"],"where":"salt_pool","event":"molt","conditions":["low_tide","dry_spell"],"howZh":"连晴后趁退潮沿池壁捡取沙蟹刚蜕下的空壳，干布包好。"}]},
   {"id":"sea_salt","nameZh":"海盐","kind":"material","summaryZh":"晒干的盐粒可腌肉，带泥的粗盐还需澄清。","sources":[{"via":"gather","from":["salt_pool"],"howZh":"晴日从池底刮盐，滤去泥沙再晒干。"}]},
   {"id":"wolf_hide","nameZh":"狼皮","kind":"material","summaryZh":"保留耳缘和毛色可供猎户验看，湿皮久放会腐坏。","sources":[{"via":"drop","from":["wolf"],"where":"grove","howZh":"猎获后交给猎户剥取，摊开阴干。"}]},

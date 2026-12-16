@@ -24,6 +24,7 @@
     "eng:ownership": "node scripts/engineering/check-ownership.mjs --check-matrix",
     "eng:quest-scripts": "node scripts/engineering/validate-quest-script.mjs",
     "eng:quest-assets": "node scripts/engineering/export-quest-asset-requests.mjs",
+    "eng:review": "node scripts/engineering/check-world-review.mjs --batch docs/review_annotations/batch_20261216_01",
     "eng:fleet": "node scripts/engineering/check-astra-fleet.mjs",
     "eng:debt": "node scripts/engineering/check-production-debt.mjs",
     "eng:routes": "node scripts/engineering/check-asset-routes.mjs",

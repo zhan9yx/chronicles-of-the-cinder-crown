@@ -102,18 +102,23 @@ const fragmentShader = /* glsl */ `
     #include <clipping_planes_fragment>
     vec3 n = normalize(vNormal);
     float foam = 0.0;
+    float sheen = 0.0;
     #ifdef WATER_CAPILLARY_NORMALS
       float edge = smoothstep(0.0, EDGE_M, vFlow.y);
       #ifdef FIXTURE_POOL
         float d = min(vFlow.w, 1.2);
         float crest = sin(d * PATH_PHASE - vTime * PATH_RATE);
         float ripple = crest * (1.0 - smoothstep(0.04, 0.7, d));
+        // Narrow travelling rings separate the impact from the still rim.
+        sheen = pow(max(0.0, crest), 5.0) * (1.0 - smoothstep(0.04, 0.62, d)) * edge;
         float detail = 0.0015 * ripple + 0.0007 * sin(dot(vUv, vec2(31.0, -19.0)) - 4.0 * vTime);
         foam = (1.0 - smoothstep(0.015, 0.14, d)) * (0.72 + 0.28 * crest);
       #else
         float phase = vFlow.x * PATH_PHASE - vTime * PATH_RATE;
         float strand = sin(phase * 2.0 + 1.3 * sin(vUv.x * 31.41593));
-        float detail = strand * 0.0012;
+        float filament = sin(vUv.x * 62.83185 + 0.9 * strand + 0.4 * sin(phase));
+        sheen = pow(max(0.0, filament), 4.0) * (0.6 + 0.4 * strand) * edge;
+        float detail = strand * 0.0012 + filament * 0.00045;
         foam = smoothstep(0.81, 1.0, vFlow.x) * (0.58 + 0.24 * strand);
         #ifdef FIXTURE_SPRAY
           foam += droplets(vec2(clamp(vUv.x, 0.0, 1.0) * SPRAY_LANES, (1.0 - vFlow.x) * 5.0), vTime);
@@ -142,6 +147,7 @@ const fragmentShader = /* glsl */ `
       water *= 1.0 + 0.08 * vHeight;
     #endif
     water = mix(water, uSkyColor, 0.12 + 0.88 * fresnel) + uSunColor * (0.24 * glint);
+    water += uSkyColor * (0.19 * sheen * vFade);
     foam = min(foam, MAX_FOAM);
     water = mix(water, min(uFoamColor, vec3(FOAM_CEILING)), foam);
     diffuseColor.rgb = clamp(water, vec3(0.0), vec3(HDR_CEILING));

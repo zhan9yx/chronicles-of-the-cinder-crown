@@ -1,4 +1,6 @@
 [
+  {"id":"fruit_ripe","nameZh":"果实成熟","kind":"rule","summaryZh":"熟果的颜色和气味引来鸟兽。摘空一丛灌木之后，得等新一批果实长成，才能再来采摘。"},
+  {"id":"pollen_ready","nameZh":"花穗散粉","kind":"rule","summaryZh":"芦苇等草木开花时，轻晃花穗就会落下细粉。采过的穗子要等下一轮开花才有收获。"},
   {"id":"currency","nameZh":"钱币","kind":"rule","aliases":["金币","银币","铜币"],"summaryZh":"按当地市价结算，跨境先核成色和兑换单位。"},
   {"id":"commission","nameZh":"悬赏","kind":"rule","aliases":["委托验收"],"summaryZh":"委托人须事先说清报酬与验收凭据，按约交付才能领赏，中途为救人或另生变故误了原差事，酬劳与责任往往要重新扯清。"},
   {"id":"guild","nameZh":"冒险者公会","kind":"group","aliases":["公会"],"summaryZh":"负责见证委托、核验交付并代管赏金，但各地分会的职权仅以委托书载明的条款为限，不替人越界裁断私怨。"},

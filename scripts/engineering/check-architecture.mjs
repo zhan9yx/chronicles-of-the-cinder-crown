@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
 import { largeBuildingWave,evidenceIssues } from './lib/architecture-review.mjs';
+import { inspectLayouts } from './lib/architecture-survey.mjs';
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +15,13 @@ import manifest from '../../src/content/packs/manifest.json' with {type:'json'};
 const baseline = new URL('../../docs/voxel_v3/architecture_w01.json',import.meta.url);
 
 export function inspectArchitecture(entry) {
+  return inspectLayouts(entry,inspectShell);
+}
+
+function inspectShell(entry,{handle,grid},far) {
   const issues = [];
-  let grid, handle, preview, far;
+  let preview;
   try {
-    handle = entry.buildVisual({lodLevel:0,inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; }});
     const plan = handle.interiorMeta?.plan ?? handle.facadePlan;
     const survey = facadeSurvey(grid,plan);
     if (!survey || Object.values(survey.faces).some(f=>!f.areaM2)) issues.push('missing_wall_evidence');
@@ -29,21 +33,24 @@ export function inspectArchitecture(entry) {
     const {maxVertices,maxDrawCalls} = standard(entry);
     if (preview.isDataOnly || !vertices || vertices>maxVertices || calls>maxDrawCalls) issues.push('invalid_shell');
     if (submitted.vertices>maxVertices || submitted.calls>maxDrawCalls+4) issues.push('hybrid_budget');
-    far = entry.buildVisual({lodLevel:1});
     const lod1 = far.stats?.vertexCount;
     if (!(lod1>0 && lod1<vertices)) issues.push('invalid_lod1');
-    const channels = Object.fromEntries(Object.entries(preview.features).map(([key,list])=>[key,list.length]));
+    // Preserve the existing approval metric and capture requirement when
+    // a legacy feature array is promoted to explicit pools and flows.
+    const channels = Object.fromEntries(Object.entries(preview.features).map(([key,list])=>
+      key==='waterLayout' ? ['waterFeatures',list.pools.length+list.flows.length] : [key,list.length]));
     return {id:entry.id,vertices,calls,lod1,submitted,channels,survey,issues};
   } finally {
     preview?.dispose();
-    handle?.dispose();
-    far?.dispose();
   }
 }
 
 export function regressions(current,prior) {
   if (!prior) return current.issues;
-  const issues = current.issues.filter(x=>!x.startsWith('low_relief:'));
+  // The historical facade baseline predates access and joint measurements.
+  // Keep strict/review checks independent of this regression-only exemption.
+  const issues = current.issues.filter(x=>!x.startsWith('low_relief:') &&
+    (prior.world || x!=='world_unverified'));
   if (current.survey?.areaM2<prior.survey.areaM2*.80) issues.push('shrunk_envelope');
   for (const key of current.survey?.weak ?? []) {
     const f=current.survey.faces[key], old=prior.survey.faces[key];

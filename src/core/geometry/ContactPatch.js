@@ -135,6 +135,7 @@ function support(space, minus, plus, maxGapM, maxInsetM) {
     const connected = joined(space, minus.cell, plus.cell);
     if (connected === null) return {code: 'unknown'};
     if (!connected) return {...result, code: 'corner'};
+    result.contactCells = [minus.cell,plus.cell];
   }
   return {...result, code: gapM > 0 ? 'clearance' : 'contact'};
 }

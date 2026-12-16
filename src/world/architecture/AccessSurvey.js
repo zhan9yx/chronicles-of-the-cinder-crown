@@ -255,9 +255,28 @@ function auditLayout(s, spec, goals, {area,measured,landings}, search, report) {
   if (spec.connectors.length) auditConnectors(s,spec,goals,byRoom,area,search,report);
 }
 
-function auditConnectors(s, {connectors,rooms}, goals, byRoom, area, search, report) {
+// Endpoints on two storeys can both be reached by another flight. Require a
+// monotone ascent inside each selected run, including its actual turning pad.
+function followsFlight(s, start, end, a, b, widthM) {
+  const dx=b[0]-a[0], dz=b[2]-a[2], distance2=dx*dx+dz*dz;
+  if (!distance2 || s.level(start)>=s.level(end)) return false;
+  const seen=new Set([start]);
+  for (const i of seen) {
+    if (i===end) return true;
+    for (let dir=0;dir<4;dir++) {
+      const j=s.neighbor(i,dir);
+      if (j<0 || seen.has(j) || s.level(j)<s.level(i) || s.level(j)>s.level(end)) continue;
+      const [x,,z]=s.at(j);
+      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/distance2));
+      if (Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz)<=widthM/2+s.cellM/2) seen.add(j);
+    }
+  }
+  return false;
+}
+
+function auditConnectors(s, {connectors,rooms,slots}, goals, byRoom, area, search, report) {
   const component = interiorComponents(s,search);
-  for (const {id,from,to,points} of connectors) {
+  for (const {id,from,to,points,kind} of connectors) {
     for (const [roomId,at] of [[from,points[0]],[to,points.at(-1)]]) {
       if (rooms && !byRoom.has(roomId)) report('unknown_room',id,at,{roomId});
       else if (rooms && !contains(s,byRoom.get(roomId),at)) report('wrong_room',id,at,{roomId});
@@ -267,8 +286,9 @@ function auditConnectors(s, {connectors,rooms}, goals, byRoom, area, search, rep
           report('unlisted_room',id,at,{roomId});
       }
     }
-    let first = -1;
-    for (const at of points) {
+    const flight=kind==='stair' && slots?.find(slot=>slot.kind==='stair' && slot.id===id);
+    let first = -1, previous = -1;
+    for (const [index,at] of points.entries()) {
       const cell = s.toCell(at), i = s.locate(cell);
       if (i<0 || search.door[i]<0) {
         report('connector_blocked',id,at,s.obstruction(cell) ?? {cell});
@@ -279,6 +299,11 @@ function auditConnectors(s, {connectors,rooms}, goals, byRoom, area, search, rep
         report('connector_disconnected',id,at,{cell});
         break;
       }
+      if (flight && index && !followsFlight(s,previous,i,points[index-1],at,flight.widthM)) {
+        report('missing_flight',id,at,{cell,from:points[index-1]});
+        break;
+      }
+      previous=i;
     }
   }
 }

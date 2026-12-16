@@ -60,7 +60,7 @@ function inspect(questIds,available,groups,occupied) {
  * order. reserved covers every owned ID. A skipped line has one audit row.
  * No probabilities, tier caps or RNG streams are evaluated a second time.
  */
-export function allocateStorylines(plans,{selectedRoots,availableIds}) {
+export function allocateStorylines(plans,{selectedRoots,availableIds,unavailable}) {
   const {owners,roots,groups}=reserve(plans);
   const selected=ids(selectedRoots,'selectedRoots'),available=ids(availableIds,'availableIds');
   const occupied=new Map(),included=[],skipped=[];
@@ -75,7 +75,7 @@ export function allocateStorylines(plans,{selectedRoots,availableIds}) {
     const line=roots.get(rootQuestId);
     if (!line) continue;
     const {storylineId,questIds}=line;
-    const rejection=inspect(questIds,available,groups,occupied);
+    const rejection=unavailable?.get(rootQuestId) ?? inspect(questIds,available,groups,occupied);
     if (rejection) skipped.push({storylineId,rootQuestId,...rejection});
     else for (const id of questIds) included.push(id);
   }

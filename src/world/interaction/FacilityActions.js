@@ -1,5 +1,6 @@
 import { resolveCanonicalActionId } from '../../physics/InteractionSocket.js';
 import { approved, checkPortCommand } from './OccupantActions.js';
+import { advanceHearth, settleHearthClock } from '../hearth/HearthCycle.js';
 
 const kinds = ['counter','text','clue','door','control','light'];
 const poses = {
@@ -34,6 +35,8 @@ function restoreKeys(rows,valid) {
 export class FacilityActions {
   #counters = new Map();
   #enabled = new Set();
+  #controls = new Map();
+  #hearths = new Map();
   #discovered = new Set();
   #busy = false;
   #disposed = false;
@@ -114,12 +117,72 @@ export class FacilityActions {
       eventId:'facility/'+key(actorId,sequence,commandId), type:'facility.changed', actorId,
       payload:{hostId,portId,kind,verb,active},
     };
-    if ((verb === 'light' || check.requiresFuel === true) && !approved(this.consume?.(cmd,ctx)))
+    const target = key(hostId,portId);
+    const prior = this.#hearths.get(target);
+    const control = kind==='control' && (check.actuator===true || this.#controls.has(target));
+    const revision = (control ? this.control(hostId,portId).revision : prior?.revision??0)+1;
+    if (!Number.isSafeInteger(revision)) return fail('invalid_revision');
+    let cycle;
+    if (kind==='light' && (check.hearth || prior)) {
+      if (!check.hearth) return fail('missing_hearth');
+      const reduce = fuel => {
+        cycle = advanceHearth(prior,{revision,change:event,fuel},{...check.hearth,simMs:ctx.simMs});
+        return cycle.ok;
+      };
+      if (active) {
+        if (!approved(this.consume?.(cmd,ctx,reduce)) || !cycle?.ok)
+          return fail(cycle?.reason??'no_fuel');
+      } else if (!reduce(null)) return fail(cycle.reason);
+    } else if ((verb === 'light' || check.requiresFuel === true) && !approved(this.consume?.(cmd,ctx)))
       return fail('no_fuel');
     // Nothing fallible or asynchronous between the resource commit and the state change.
+    if (cycle) this.#hearths.set(target,cycle.state);
+    if (control) this.#controls.set(target,revision);
     if (active) this.#enabled.add(address);
     else this.#enabled.delete(address);
     return {ok:true,value,events:[event]};
+  }
+
+  control(hostId,portId) {
+    const active = this.#enabled.has(key(hostId,portId,'control'));
+    const revision = this.#controls.get(key(hostId,portId)) ?? Number(active);
+    return {hostId,portId,revision,active};
+  }
+
+  active(hostId,portId) {
+    return ['control','light','door'].some(kind=>this.#enabled.has(key(hostId,portId,kind)));
+  }
+
+  // A legacy lamp switch alone does not prove a paid, timed fire. Only the
+  // specific light now declared as a hearth may be reset during conversion.
+  bindHearth(hostId,portId) {
+    if (!this.#hearths.has(key(hostId,portId))) this.#enabled.delete(key(hostId,portId,'light'));
+  }
+
+  hearth(hostId,portId,{flue,burnMs}) {
+    const previous = this.#hearths.get(key(hostId,portId));
+    const result = advanceHearth(previous,null,{simMs:previous?.settledAtMs??0,flue,burnMs});
+    if (!result.ok) throw Error('Invalid hearth projection '+result.reason);
+    return result.projection;
+  }
+
+  // Unloading a visual does not stop the world clock. The switch and its
+  // revision advance together, without a fabricated player command.
+  settle(simMs) {
+    const events = [];
+    if (this.#busy || this.#disposed || !Number.isFinite(simMs)) return events;
+    for (const [target,previous] of this.#hearths) {
+      if (simMs<=previous.settledAtMs ||
+          (!previous.active && previous.settledAtMs>=previous.untilMs+previous.unitMs)) continue;
+      const next = settleHearthClock(previous,simMs);
+      if (!next.ok) throw Error('Invalid hearth clock '+next.reason);
+      this.#hearths.set(target,next.state);
+      if (next.change) {
+        this.#enabled.delete(key(previous.hostId,previous.portId,'light'));
+        events.push(next.change);
+      }
+    }
+    return events;
   }
 
   #close(actorId,reason) {
@@ -141,8 +204,11 @@ export class FacilityActions {
   // Only mechanical state and observed facts survive a reload. A rebuilds actor leases.
   serialize() {
     if (this.#busy) throw Error('Facility actions busy');
-    return {version:1,enabled:Array.from(this.#enabled,JSON.parse),
+    const save = {version:1,enabled:Array.from(this.#enabled,JSON.parse),
       discovered:Array.from(this.#discovered,JSON.parse)};
+    if (this.#controls.size) save.controls = Array.from(this.#controls.keys(),k=>this.control(...JSON.parse(k)));
+    if (this.#hearths.size) save.hearths = structuredClone([...this.#hearths.values()]);
+    return save;
   }
 
   restore(save) {
@@ -151,7 +217,28 @@ export class FacilityActions {
     const enabled = restoreKeys(save.enabled,row =>
       row.length === 3 && /^[a-z][a-z0-9_]{0,95}$/.test(row[1]) && ['door','control','light'].includes(row[2]));
     const discovered = restoreKeys(save.discovered,row => row.length === 2 && !row[0].startsWith('port/'));
+    const controls = new Map(), hearths = new Map();
+    const check = (row,kind) => {
+      const {hostId,portId,revision,active} = row;
+      const target = key(hostId,portId);
+      if (!id(hostId) || !id(portId) || !/^[a-z][a-z0-9_]{0,95}$/.test(portId) ||
+          !Number.isSafeInteger(revision) || revision<=0 || revision>=Number.MAX_SAFE_INTEGER ||
+          active!==enabled.has(key(hostId,portId,kind)) || controls.has(target) || hearths.has(target))
+        throw Error('Invalid facility revision');
+      return target;
+    };
+    if (('controls' in save && !Array.isArray(save.controls)) ||
+        ('hearths' in save && !Array.isArray(save.hearths))) throw Error('Invalid facility state');
+    for (const row of save.controls??[]) controls.set(check(row,'control'),row.revision);
+    for (const row of save.hearths??[]) {
+      const target = check(row,'light');
+      const result = advanceHearth(row,null,{simMs:row.settledAtMs,burnMs:row.unitMs});
+      if (row.id!==target || !result.ok || result.intent) throw Error('Invalid saved hearth');
+      hearths.set(target,result.state);
+    }
     this.#enabled = enabled;
+    this.#controls = controls;
+    this.#hearths = hearths;
     this.#discovered = discovered;
   }
 
@@ -160,6 +247,8 @@ export class FacilityActions {
     this.#disposed = true;
     for (const id of this.#counters.keys()) this.release(id,'SESSION_TEARDOWN');
     this.#enabled.clear();
+    this.#controls.clear();
+    this.#hearths.clear();
     this.#discovered.clear();
   }
 }

@@ -101,7 +101,9 @@ node --test tests/world-registry.test.js tests/seed-quest*.test.js
 
 ### 整线交接旁单
 
-下面是[基础读取器](../../src/domain/quests/storyline/StorylineSpec.js)可接受的最小分幕例。示意 ID 未入库，供编排演练。Turn 13 只验字段、唯一归属键、条件组与单根。正式目录、跨包语义、世界分配、存档与手札由[舰队 N/O/Q 和主控](../ASTRA_TURN13_WORKPACKAGES.md)接入后再启用。
+下面是[基础读取器](../../src/domain/quests/storyline/StorylineSpec.js)可接受的最小分幕例。示意 ID 未入库，供编排演练。正式编排放在 `src/content/quest_packs/storyline_<id>.json`，每文件一个对象。现场文字放在同目录 `scene_reading_<id>.json`，每文件一个记录数组。两者都由构建工具自动发现。跑 `npm run eng:quests` 校验跨包归属、终态和场景引用，再在目标种子验证唯一奖励分配。当前正式目录尚无这两种旁单。
+
+现场记录填写 `questId`、`stageId`、`when` 和 `textZh`。到场取 `enter`，动作确认后取 `resolve`。写玩家在这个位置看见的具体变化。跨区、遮挡或尚未确认时保留未知。参考[真实任务的三幕联调](../../tests/turn14-storyline-world.test.js)。旧档不强制接入新线。联网期间个人进度暂停，普通房间任务仍同步。回到单人后核对个人手札和奖励回执。
 
 ~~~json
 {

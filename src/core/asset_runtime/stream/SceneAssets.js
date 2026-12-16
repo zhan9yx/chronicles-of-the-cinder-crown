@@ -5,7 +5,7 @@ import { ZoneRequests } from './ZoneRequests.js';
 // Movable scene props have independent lifetimes, even in the same world zone.
 // The last placement releases its prototype. Materials stay with the renderer.
 export class SceneAssets {
-  constructor(scope,load,clone) {
+  constructor(scope,load,clone,bind) {
     this.next=0;
     this.queue=new LazyAssetQueue();
     this.leases=new PrototypeLease({scope,queue:this.queue,load:async(key,signal)=>{
@@ -21,7 +21,11 @@ export class SceneAssets {
       }
     },instantiate:({root})=>{
       const group=clone(root);
-      return {group,dispose:()=>group.removeFromParent()};
+      const binding=bind?.(group);
+      return {group,dispose:()=>{
+        try { binding?.dispose(); }
+        finally { group.removeFromParent(); }
+      }};
     }});
     this.zones=new ZoneRequests({leases:this.leases});
     scope.onDispose(()=>this.dispose());

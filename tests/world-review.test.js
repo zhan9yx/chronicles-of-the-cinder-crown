@@ -180,6 +180,9 @@ function evidenceFor(...jobs) {
     if (seats.includes('WP-13K')) {
       const dir = 'captures/' + targetId + '/';
       build.architecture = { id: targetId, vertices: 44000, lod1: 12000, channels: {}, issues: [] };
+      const lods = [0,1].map(lodLevel => ({lodLevel,digest:sha(targetId+lodLevel),status:'passed',
+        access:{status:'passed'},attachments:[{status:'passed'}]}));
+      build.architecture.world = {status:'passed',variants:[{status:'passed',lods}]};
       const review = { id: targetId, author: owner, reviewer, approved: true,
         digest: sha(JSON.stringify(build.architecture)), silhouette: '檐线与两翼轮廓清楚可辨',
         function: '入口通向柜台和上层楼梯', route: '从室外登塔后原路返回', cost: '复测整街帧时与批次开销' };
@@ -468,4 +471,26 @@ test('CLI import is silent, normal mode reports gaps, strict fails and bad usage
   const bad = run(script, '--json');
   assert.equal(bad.status, 2);
   assert.match(JSON.parse(bad.stdout).reason, /--queue/);
+});
+
+
+test('legacy image approval cannot substitute for actual tower access and attachment evidence',()=>{
+  const job=queue.items[15], evidence=evidenceFor(job);
+  const survey=evidence.current[0].architecture;
+  survey.world.variants[0].lods[1].attachments[0].status='failed';
+  assert.ok(review(evidence,job).reasons.includes('invalid_world_survey'));
+  delete survey.world;
+  assert.ok(review(evidence,job).reasons.includes('missing_world_survey'));
+});
+
+test('batch command reconciles the gallery dispatch and never signs pending water work',()=>{
+  const args=['scripts/engineering/check-world-review.mjs','--batch',root,'--json'];
+  for (const strict of [false,true]) {
+    const result=spawnSync(process.execPath,strict?[...args,'--strict']:args,{encoding:'utf8'});
+    assert.equal(result.status,strict?1:0,result.stderr);
+    const row=JSON.parse(result.stdout);
+    assert.equal(row.status,'unverified');
+    assert.deepEqual(row.intake,{fresh:0,submitted:16,revised:0,missing:0,conflicts:0});
+    assert.equal(row.supplemental.length,9);
+  }
 });

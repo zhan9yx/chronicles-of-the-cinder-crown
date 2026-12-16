@@ -163,6 +163,15 @@ export class UnifiedWorldRuntime {
       this.room=session ? new OnlineCombatView(g,session) : null;
     }
     const pause=this.paused();
+    // Room gameplay ticks own combat and the calendar. Port leases, fuel and
+    // regrowth still need a monotonic simulation clock, on the host alone.
+    if (session?.role==='host' && !pause && !this.room.active && dt>0) {
+      this.elapsed+=dt*1000;
+      const ms=Math.floor(this.elapsed);
+      this.elapsed-=ms;
+      this.simMs+=ms;
+      this.tickId++;
+    }
     if (underground && !this.online && !g.combat.inCombat && this.wild.entities.size) this.wild.hide();
     if (!pause && !this.online && (!projectionOnly || (underground && g.combat.inCombat))) {
       if (g.combat.inCombat) {

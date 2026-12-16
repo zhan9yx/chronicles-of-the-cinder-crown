@@ -173,7 +173,7 @@ function clump(habit, ctx) {
     if (form === 'floating') {
       // A petiole runs out to the pad on the still-water plane. Bed depth
       // and the actual waterline can only be resolved by the site sampler.
-      const end = offset(point, angle, spacing * (0.12 + 0.16 * shape()), 0);
+      const end = offset(point, angle, spacing * (0.12 + 0.16 * shape()), -point[1]);
       const petiole = limb(id, null, end, spacing * 0.023, point);
       if (cover > 0 && (i === 0 || foliage() < cover)) {
         const pad = spacing * (0.27 + 0.34 * foliage());
@@ -217,8 +217,9 @@ function deadwood(habit, ctx) {
   const log = form === 'log';
   const radius = log ? heightM / 2 : radiusM;
   let wood = log ? null : collar(habit, ctx, heightM * 0.2, radius);
-  const start = log ? [rootOffsets[0][0], radius, rootOffsets[0][2]] : wood.to;
-  const end = log ? [rootOffsets[1][0], radius, rootOffsets[1][2]] : [0, heightM, 0];
+  const axisPoint = ([x,y,z]) => [x, y + radius, z];
+  const start = log ? axisPoint(rootOffsets[0]) : wood.to;
+  const end = log ? axisPoint(rootOffsets[1]) : [0, heightM, 0];
   const axis = Math.atan2(end[2] - start[2], end[0] - start[0]);
   const phase = shape() * tau;
   for (let i = 0; i < branchCount; i++) {
@@ -245,8 +246,17 @@ function deadwood(habit, ctx) {
  * a clonal growth point or the first log support. LOD 0 adds leaf detail,
  * LOD 1 and 2 retain the same load-bearing skeleton and terminal sites.
  */
-export function buildBranchSkeleton(habit, { rng, lod = 0 } = {}) {
+export function buildBranchSkeleton(habit, { rng, lod = 0, contacts } = {}) {
   validate(habit);
+  if (contacts !== undefined) {
+    check(Array.isArray(contacts) && contacts.length === habit.rootOffsets.length, 'contacts');
+    const rootOffsets = habit.rootOffsets.map(([x, , z], i) => {
+      const point = contacts[i]?.local;
+      check(point?.[0] === x && point[2] === z && Number.isFinite(point[1]), 'contact position');
+      return [x, point[1], z];
+    });
+    habit = { ...habit, rootOffsets };
+  }
   check([0, 1, 2, 'near', 'far'].includes(lod), 'lod');
   check(typeof rng?.fork === 'function', 'rng.fork');
   const segments = [], clusters = [];

@@ -82,22 +82,24 @@ test('palace batches 22 bays and two spires with real LOD and a separate room li
   assert.throws(()=>assembleMonument({bays:[{module:'absent'}]},new Map(),api),/Missing module/);
 });
 
-test('wind, glazing and water use shared instanced channels, no pane shadows, warm nights',t=>{
+test('wind, glazing and indexed water share the world clock, no pane shadows, warm nights',t=>{
   const api=services(t);
   const gate=buildPalaceGate(api),mill=buildWindmillFountain(api.driver);
   const cloth=gate.root.getObjectByName('cloth_wind');
   const glass=gate.root.getObjectByName('glass_window');
-  const basin=mill.root.getObjectByName('water_surface');
-  const jet=mill.root.getObjectByName('water_surface_jet');
+  const basin=mill.root.getObjectByName('fixture_water_pool');
+  const jet=mill.root.getObjectByName('fixture_water_jet');
   assert.equal(glass.count,10);
   assert.ok(glass.material.transparent && !glass.castShadow && !glass.material.depthWrite);
   assert.equal(cloth.count,2);
   assert.ok(cloth.geometry.attributes.position.count>50);
   assert.match(cloth.material.vertexShader,/freeEdge \* freeEdge/);
-  assert.equal(basin.count,2);
-  assert.equal(jet.material,basin.material);
-  assert.equal(basin.geometry.attributes.aFlow.getX(1),2);
-  assert.equal(jet.geometry.attributes.aFlow.getX(0),1);
+  const fall=mill.root.getObjectByName('fixture_water_cascade');
+  assert.ok(basin.geometry.index.count>6 && fall.geometry.index.count>6);
+  assert.equal(basin.material.defines.FIXTURE_POOL,true);
+  assert.notEqual(jet.material,basin.material);
+  assert.equal(jet.geometry.attributes.aFlow.getX(0),0);
+  assert.ok(jet.geometry.attributes.aFlow.array.some((n,i)=>i%4===0 && n===1));
   assert.equal(cloth.material.uniforms.uTime,jet.material.uniforms.uTime);
   api.driver.update(0,12,point());
   close(glass.material.emissiveIntensity,0);
@@ -118,7 +120,7 @@ test('wind, glazing and water use shared instanced channels, no pane shadows, wa
   gate.dispose();
   assert.equal(released,0);
   assert.equal(api.materials.get('emissive_glow').name,'emissive_glow');
-  assert.equal(api.materials.materials.size,5);
+  assert.equal(api.materials.materials.size,7);
   api.materials.dispose();
   assert.equal(released,1);
   assert.throws(()=>api.materials.get('water_surface'),/disposed/);

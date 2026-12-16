@@ -1,9 +1,11 @@
+import { builtFacilities } from './hearth/BuiltFacilities.js';
 import { SceneAssets } from '../core/asset_runtime/stream/SceneAssets.js';
 import { threeVisualGeometry, cloneVisualNode } from '../core/geometry/ThreeVisualGeometry.js';
 import { indexPackEntries } from '../core/asset_runtime/AssetRoutes.js';
 import { PackAssetRuntime } from '../core/asset_runtime/PackAssetRuntime.js';
 import { ribbonPath } from './terrain/index.js';
 import { captureShellRooms } from './interior/InteriorShellSpec.js';
+import { buildBuildingVisual, builtInteriorMeta, hasArchitecture } from './architecture/BuildingVisual.js';
 import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
 /**
  * src/world/PackWorldHydrator.js
@@ -894,6 +896,7 @@ export class PackWorldHydrator {
     this.scene = options.scene || null;
     this.worldDirector = options.worldDirector || null;
     this.seed = String(options.seed || 'CINDER-2026-HORIZON');
+    this.generatorVersion = options.generatorVersion ?? this.worldDirector?.generatorVersion ?? 1;
     this.hydrationRadiusM = Math.max(24, Number(options.hydrationRadiusM ?? DEFAULT_HYDRATION_RADIUS_M));
     this.unloadRadiusM = Math.max(
       this.hydrationRadiusM + 16,
@@ -941,7 +944,7 @@ export class PackWorldHydrator {
       const entries=await this._ensurePackLoaded(packId);
       if (this._disposed || signal.aborted || !entries?.has(assetId)) return null;
       return this._instantiatePackAssetSync(packId,assetId,{lod},scope);
-    },root=>this._cloneTemplateGroup(root));
+    },root=>this._cloneTemplateGroup(root),group=>this.assetRuntime.bindFeatures(group));
     this._proceduralGeometryCache = new Map();
     this._hydratedZones = new Map();
     this._elapsedSec = 0;
@@ -1061,40 +1064,49 @@ export class PackWorldHydrator {
     const seed=101+variantSlot*37;
     const prosperityState=buildCtx.prosperityState||'flourishing';
     const lod=buildCtx.lod??0;
-    const protoKey=JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
-      monumentFlag,Boolean(buildCtx.streamShell)]);
-
-    let template = !streamScope && this._prototypeTemplateCache.get(protoKey);
-    if (!template) {
-      let visual = null, grid;
-      try {
-        visual = entry.buildVisual({
-          inspectGrid: g => { grid=g; },
-          motionProfile:entry.motionProfile, availableActions:entry.availableActions,
-          interiorMode, shellOnly: interiorMode === 'procedural',
-          seed,lod,lodLevel:lod,
-          polityId: polityKey,
-          prosperityState,
-        });
-      } catch (_err) {
-        return null;
-      }
-      try {
-        const scope=streamScope??this._prototypeScope;
-        template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(buildCtx.isMonumentCenterpiece),scope);
-        if (template) this.assetRuntime.prepare(template,visual,buildCtx.streamShell?grid:null,
-          scope,buildBufferGeometryFromRawArrays);
-        if (template && visual?.interiorMeta) template.userData.interiorMeta=captureShellRooms(visual.interiorMeta,grid);
-      } finally {
-        visual?.dispose?.();
-      }
+    const scale=buildCtx.scale ?? 1;
+    const cacheKey=variantKey=>JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
+      monumentFlag,Boolean(buildCtx.streamShell),variantKey,hasArchitecture(entry)?scale:null]);
+    let build;
+    try {
+      build=buildBuildingVisual(entry,{
+        motionProfile:entry.motionProfile, availableActions:entry.availableActions,
+        interiorMode, shellOnly: interiorMode === 'procedural',
+        seed,lod,lodLevel:lod,polityId:polityKey,prosperityState,
+      },{
+        worldSeed:this.seed,generatorVersion:this.generatorVersion,regionId:buildCtx.regionId ?? packId,
+        placementId:buildCtx.placementId ?? resolvedId,overrides:buildCtx.layoutOverrides,scale,
+        lookup:key=>!streamScope && this._prototypeTemplateCache.get(cacheKey(key)),
+      });
+    } catch (_err) {
+      return null;
+    }
+    const {handle:visual,grid,layout,report,cached}=build;
+    if (cached) return this._cloneTemplateGroup(cached);
+    let template;
+    try {
+      if (!build.ok) return null;
+      const scope=streamScope??this._prototypeScope;
+      template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(buildCtx.isMonumentCenterpiece),scope);
       if (!template) return null;
+      this.assetRuntime.prepare(template,visual,buildCtx.streamShell?grid:null,
+        scope,buildBufferGeometryFromRawArrays,entry,lod);
+      if (layout) template.userData.interiorMeta=builtInteriorMeta(visual,layout,report);
+      else if (report) template.userData.interiorMeta={...visual.interiorMeta,architecture:report};
+      else if (visual?.interiorMeta) template.userData.interiorMeta=captureShellRooms(visual.interiorMeta,grid);
+      if (visual?.buildingMeta) template.userData.buildingMeta=visual.buildingMeta;
+      const spec=visual?.shellSpec ?? visual?.interiorMeta?.shellSpec ??
+        (report && visual?.interiorMeta?.shellRooms ? {...entry.shellSpec,rooms:visual.interiorMeta.shellRooms} : entry.shellSpec);
+      template.userData.shellSpec=layout ? {...spec,rooms:layout.rooms} : spec;
+      const facilities=builtFacilities(entry,visual,grid);
+      if (facilities) template.userData.facilities=facilities;
       template.userData.packEntry = entry;
       template.userData.realLocalBounds = extractRealEntryLocalBounds(entry, template);
-      if (streamScope) return template;
-      this._prototypeTemplateCache.set(protoKey, template);
+    } finally {
+      visual?.dispose?.();
     }
-
+    if (streamScope) return template;
+    this._prototypeTemplateCache.set(cacheKey(layout?.variantKey), template);
     return this._cloneTemplateGroup(template);
   }
 
@@ -2653,16 +2665,19 @@ export class PackWorldHydrator {
       const packId = item.packId || 'pack_c9_grand_capital_core_plazas';
       const assetId = item.assetId || item.entryId || item.id;
       const coords = this._normalizePlanWorldCoords(item, hubOrigin);
+      const placementId = item.placementId || item.id || `${assetId}_${bIdx}`;
 
       const entry = this._lookupPackEntrySync(packId, assetId);
       const packObj = useLoadedPacks
         ? this._instantiatePackAssetSync(packId, assetId, {
             streamShell: true,
+            placementId,regionId:desc.zoneKey,scale:coords.scale,layoutOverrides:item.layoutOverrides,
             seed: baseSeed + bIdx * 17,
             polityId: profile.polityKey,
             isMonumentCenterpiece: isCenterpiece,
           })
         : null;
+      if (entry && hasArchitecture(entry) && !packObj) continue;
       const bldObj = packObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
       const localBounds = extractRealEntryLocalBounds(entry, bldObj);
 
@@ -2693,9 +2708,8 @@ export class PackWorldHydrator {
         bldObj.scale.multiplyScalar(coords.scale);
       }
 
-      const placementId = item.placementId || item.id || `${assetId}_${bIdx}`;
-      const buildingMeta = entry?.buildingMeta || item.buildingMeta || null;
-      const rooms = buildingMeta?.rooms || entry?.rooms || item.rooms || [];
+      const buildingMeta = bldObj.userData.buildingMeta || entry?.buildingMeta || item.buildingMeta || null;
+      const rooms = bldObj.userData.interiorMeta?.layout?.rooms ?? buildingMeta?.rooms ?? entry?.rooms ?? item.rooms ?? [];
       const portals = buildingMeta?.portals || entry?.portals || [];
       const interactionSockets = entry?.interactionSockets || item.interactionSockets || [];
       const furnishingMeta = entry?.furnishingMeta || item.furnishingMeta || null;
@@ -2734,7 +2748,7 @@ export class PackWorldHydrator {
       placements.buildings.push({
         id: placementId,
         interiorMeta:bldObj.userData.interiorMeta,
-        shellSpec:bldObj.userData.packEntry?.shellSpec,
+        shellSpec:bldObj.userData.shellSpec,
         placementId,
         role: item.role || null,
         interiorRoomType,
@@ -3574,10 +3588,12 @@ export class PackWorldHydrator {
         const protoObj = useLoadedPacks
           ? this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, {
               streamShell: true,
+              placementId:`${desc.zoneKey}_bld_${bIdx}`,regionId:desc.zoneKey,
               seed: baseSeed + bIdx * 19 + sTry,
               polityId: profile.polityKey,
             })
           : null;
+        if (entry && hasArchitecture(entry) && !protoObj) continue;
         const bldObj = protoObj || this._buildMicroVoxelCottageFallback(profile, bIdx);
         const localBounds = extractRealEntryLocalBounds(entry, bldObj);
         const resolvedAssetId = protoObj ? (entry?.assetId || entry?.id || bSpec.assetId) : `micro_voxel_house_${bIdx}`;
@@ -3669,8 +3685,8 @@ export class PackWorldHydrator {
               baseY: wy,
             });
 
-            const buildingMeta = entry?.buildingMeta || null;
-            const rooms = buildingMeta?.rooms || entry?.rooms || [];
+            const buildingMeta = bldObj.userData.buildingMeta || entry?.buildingMeta || null;
+            const rooms = bldObj.userData.interiorMeta?.layout?.rooms ?? buildingMeta?.rooms ?? entry?.rooms ?? [];
             const interactionSockets = entry?.interactionSockets || [];
 
             bldObj.position.set(wx, wy, wz);
@@ -3698,7 +3714,7 @@ export class PackWorldHydrator {
             placements.buildings.push({
               id: `${desc.zoneKey}_bld_${bIdx}`,
               interiorMeta:bldObj.userData.interiorMeta,
-              shellSpec:bldObj.userData.packEntry?.shellSpec,
+              shellSpec:bldObj.userData.shellSpec,
               x: Number(wx.toFixed(2)),
               y: Number(wy.toFixed(2)),
               z: Number(wz.toFixed(2)),
