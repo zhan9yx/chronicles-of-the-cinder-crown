@@ -21,7 +21,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -37,7 +37,7 @@ export const VOXEL_SIZE = 0.0068;
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.8,
+  strideHz: 1.64,
   breathHz: 0.78,
   breath: 0.010,
   sway: 0.044,
@@ -98,7 +98,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 14 * VOXEL_SIZE]),
+      at: Object.freeze([0, -1.5 * VOXEL_SIZE, 8 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -122,7 +122,7 @@ export const motionFit = Object.freeze({
 const BEE_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.26, 0.26], ry: [-0.30, 0.30], rz: [-0.22, 0.22] }),
   head: jointLimits('head', false, { rx: [-0.34, 0.44], ry: [-0.40, 0.40], rz: [-0.24, 0.24] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.28], ry: [0, 0], rz: [0, 0] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.32, 0.32], ry: [-0.30, 0.30], rz: [-0.38, 0.38] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.32, 0.32], ry: [-0.30, 0.30], rz: [-0.38, 0.38] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.34], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
@@ -186,18 +186,14 @@ const BODY_PROFILE = axialProfile([
   [13, 19.0, 3.8, 3.8],
 ]);
 
-// Rounded honeybee head sloping forward into articulated mandibles and nectar glossae
+// Compact natural rounded honeybee head (no oversized conical snout)
 const HEAD_PROFILE = axialProfile([
-  [5, 19.4, 3.8, 4.0],
-  [8, 19.8, 4.6, 4.8],
-  [11, 20.0, 5.4, 5.6],
-  [14, 19.6, 6.0, 6.4],
-  [18, 18.0, 5.6, 6.0],
-  [22, 16.0, 4.8, 5.4],
-  [26, 14.0, 4.2, 4.8],
-  [30, 12.2, 3.4, 3.8],
-  [33, 10.8, 2.6, 2.8],
-  [35, 10.0, 1.8, 2.0],
+  [5, 19.2, 3.6, 3.8],
+  [8, 19.2, 4.2, 4.4],
+  [11, 19.4, 5.4, 5.6],
+  [14, 19.0, 6.0, 6.2],
+  [17, 18.2, 5.0, 5.2],
+  [19, 17.6, 3.0, 3.2],
 ]);
 
 function shadeBody(x, y, z, v = 0) {
@@ -224,8 +220,8 @@ function shadeBody(x, y, z, v = 0) {
 
 function shadeHead(x, y, z, v = 0) {
   const n = hash3(x, y, z);
-  if (z >= 24) return PAL.chitinDark;
-  if (v > 0.45 && z <= 16) return n > 0.5 ? PAL.honeyGold : PAL.thoraxAmber;
+  if (v > 0.35 && z <= 16) return n > 0.45 ? PAL.honeyGold : PAL.thoraxAmber;
+  if (z >= 17 && v < 0.0) return PAL.thoraxDeep;
   return n > 0.7 ? PAL.chitinDark : PAL.beeBlack;
 }
 
@@ -278,11 +274,11 @@ export function buildVisual(ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const rigCtx = { ...ctx, lodLevel };
 
-  // Articulated mandibles and nectar-sipping glossae via oralSculpt
+  // Articulated mandibles via oralSculpt on compact rounded bee head
   const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 18, 14],
-    lip: (z) => Math.round(18.0 - Math.max(0, z - 14) * 0.42),
-    tip: 33,
+    hinge: [0, 17, 12],
+    lip: () => 16.6,
+    tip: 18,
     skin: shadeHead,
     gum: PAL.gum,
     palate: PAL.palate,
@@ -295,28 +291,28 @@ export function buildVisual(ctx = {}) {
 
   const kernel = rig(ASSET_ID, VOXEL_SIZE, 'avian', rigCtx, {
     oral: mouth.meta,
-    jointLimits: BEE_JOINT_LIMITS,
+    limits: BEE_JOINT_LIMITS,
     motionProfile,
     motionFit: ctx.motionFit ?? motionFit,
     availableActions,
     lodStep: 2,
     solve(n, t, clip) {
-      const fastFlap = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust' || clip === 'run';
-      const flapHz = fastFlap ? 18.0 : 5.5;
-      const flapAmp = fastFlap ? 0.64 : clip === 'fly_glide' ? 0.14 : 0.24;
+      const fastFlap = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust' || clip === 'walk' || clip === 'run';
+      const flapHz = fastFlap ? 15.0 : 5.5;
+      const flapAmp = fastFlap ? 0.68 : clip === 'fly_glide' ? 0.14 : 0.24;
       if (n.name.startsWith('wing_')) {
         const phase = n.name.endsWith('_tip') ? 0.48 : n.name.endsWith('_wrist') ? 0.30 : n.name.endsWith('_inner') ? 0.14 : 0;
         n.rotation.z += n.side * flapAmp * Math.sin(t * flapHz - phase);
       } else if (clip === 'graze' && (n.name === 'head' || n.name === 'jaw')) {
-        n.rotation.x += 0.30 + 0.08 * Math.sin(4.5 * t);
+        n.rotation.x += 0.24 + 0.06 * Math.sin(4.5 * t);
       }
     },
   });
 
   const part = sculptor(kernel);
 
-  // 1. TORSO: fuzzy golden-amber honeybee thorax
-  part('torso', 'root', [0, 19, 3], [-8, 12, -5], [8, 27, 13], (draw) => {
+  // 1. TORSO: fuzzy golden-amber honeybee thorax + subtle tucked fore/hind insect leg pairs
+  part('torso', 'root', [0, 19, 3], [-8, 10, -6], [8, 27, 13], (draw) => {
     draw.loft(BODY_PROFILE, -3, 12, shadeBody);
     // Fuzzy golden thoracic collar tuft
     draw.rod(
@@ -327,38 +323,58 @@ export function buildVisual(ctx = {}) {
       ],
       PAL.honeyBright,
     );
-  });
-
-  // 2. HEAD: cheek housing before loft (OralSculpt zero-leak rule), dark compound eyes
-  part('head', 'torso', [0, 19, 11], [-8, 6, 5], [8, 27, 36], (draw) => {
-    draw.rod([[-5.2, 18.0, 12.0, 4.2], [5.2, 18.0, 12.0, 4.2]], PAL.beeBlack);
-    plugHead.draw(draw.loft, PAL.beeBlack);
-    draw.loft(HEAD_PROFILE, 9, 35, mouth.upper);
-
-    // Large dark glossy compound eyes with golden sunlit glint
+    // Tucked dark chitin forelegs and hindlegs for authentic 6-legged honeybee silhouette
     for (const s of [-1, 1]) {
-      draw.rod([[s * 3.8, 19.2, 14.2, 2.0], [s * 4.2, 18.8, 16.0, 1.8]], PAL.eyeDark);
-      draw.point(Math.round(s * 5), 20, 16, PAL.eyeGlint);
+      draw.rod([[s * 3.6, 15.4, 7.2, 0.85], [s * 5.2, 12.2, 9.2, 0.65]], PAL.beeBlack);
+      draw.rod([[s * 3.8, 15.0, -1.6, 0.85], [s * 5.4, 11.8, -4.0, 0.65]], PAL.beeBlack);
     }
   });
 
-  // 3. JAW: articulated lower mandibles & nectar-sipping glossae (OralSculpt)
-  part('jaw', 'head', [0, 18, 14], [-7, 5, 10], [7, 20, 35], (draw) => {
-    draw.loft(HEAD_PROFILE, 13, 34, mouth.lower);
+  const isOral = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+
+  // 2. HEAD: compact rounded honeybee head with large glossy compound eyes
+  part('head', 'torso', [0, 19, 11], [-8, 12, 5], [8, 26, 21], (draw) => {
+    plugHead.draw(draw.loft, PAL.beeBlack);
+    draw.loft(HEAD_PROFILE, 9, 19, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.68 || z >= 17)) return shadeHead(x, y, z, v);
+      return c;
+    });
+
+    // Large dark glossy compound eyes with golden sunlit glint
+    for (const s of [-1, 1]) {
+      draw.rod([[s * 4.4, 19.2, 14.0, 2.2], [s * 4.6, 18.8, 15.8, 1.9]], PAL.eyeDark);
+      draw.point(Math.round(s * 6), 20, 15, PAL.eyeGlint);
+      draw.point(Math.round(s * 6), 20, 16, PAL.eyeGlint);
+    }
   });
 
-  // 4. ANTENNAE (`ear_L`, `ear_R`): classic elbow-bent honeybee antennae
+  // 3. JAW: compact rounded lower mandibles & short glossa tip
+  part('jaw', 'head', [0, 17, 12], [-6, 12, 11], [6, 19, 20], (draw) => {
+    draw.loft(HEAD_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
+      if (y < 16.6 && (Math.abs(u) >= 0.65 || z >= 17)) return PAL.chitinDark;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 17)) return PAL.chitinDark;
+      return c;
+    });
+    // Compact dark mandible core (ensures solid non-empty LOD1)
+    draw.rod([[-1.5, 14.8, 15.0, 1.4], [1.5, 14.8, 15.0, 1.4]], PAL.beeBlack);
+  });
+
+  // 4. ANTENNAE (`ear_L`, `ear_R`): classic elbow-bent honeybee antennae on rounded head
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const xLo = s < 0 ? -10 : 1;
-    const xHi = s < 0 ? -1 : 10;
-    part(`ear_${side}`, 'head', [s * 2, 21, 17], [xLo, 18, 15], [xHi, 29, 27], (draw) => {
+    const xLo = s < 0 ? -9 : 1;
+    const xHi = s < 0 ? -1 : 9;
+    part(`ear_${side}`, 'head', [s * 2, 22, 15], [xLo, 19, 13], [xHi, 29, 24], (draw) => {
       draw.rod(
         [
-          [s * 2.0, 21.2, 17.2, 0.85],
-          [s * 4.6, 25.0, 20.0, 0.80],
-          [s * 6.8, 25.4, 23.2, 0.75],
-          [s * 7.8, 23.6, 25.6, 0.75],
+          [s * 2.0, 21.8, 15.2, 0.85],
+          [s * 4.2, 25.0, 17.8, 0.80],
+          [s * 6.0, 25.2, 20.4, 0.75],
+          [s * 6.8, 23.6, 22.4, 0.70],
         ],
         PAL.beeBlack,
       );
@@ -398,51 +414,35 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 7. POLLEN-BASKET LEGS & GOLDEN HONEYCOMB PERCH BASE FLUSH AT y = 0
+  // 7. SLENDER DARK CHITIN BEE LEGS WITH COMPACT POLLEN BASKETS & TARSI FLUSH AT y = 0
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const lx = s * 4;
+    const lx = s * 3.6;
 
     part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 8, -3], [lx + 4, 16, 7], (draw) => {
-      draw.rod([[lx, 14.5, 2.0, 1.2], [lx + s * 1.5, 9.2, 2.5, 1.1]], PAL.beeBlack);
+      draw.rod([[lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.2, 2.5, 0.85]], PAL.beeBlack);
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1, 9, 3], [lx - 5, 2, -2], [lx + 6, 12, 8], (draw) => {
-      draw.rod([[lx + s * 1.4, 9.4, 2.6, 1.05], [lx + s * 2.0, 3.2, 3.0, 0.95]], PAL.chitinDark);
-      // Plump golden-orange pollen basket (corbicula) packed on lower hind-leg curve
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1, 9, 3], [lx - 4, 2, -2], [lx + 5, 12, 8], (draw) => {
+      draw.rod([[lx + s * 1.4, 9.4, 2.6, 0.85], [lx + s * 1.8, 3.2, 3.0, 0.8]], PAL.chitinDark);
+      // Compact golden-orange pollen pellet (corbicula) tucked neatly on lower leg
       draw.rod(
         [
-          [lx + s * 2.4, 7.6, 1.8, 2.0],
-          [lx + s * 2.6, 5.8, 2.2, 1.8],
+          [lx + s * 2.2, 7.2, 2.0, 1.25],
+          [lx + s * 2.3, 5.8, 2.2, 1.1],
         ],
         PAL.pollenOrange,
       );
-      draw.point(Math.round(lx + s * 3), 7, 2, PAL.pollenBright);
+      draw.point(Math.round(lx + s * 2.5), 7, 2, PAL.pollenBright);
     });
 
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2, 3, 3], [lx - 6, 0, -4], [lx + 6, 6, 10], (draw) => {
-      // Tarsal claws gripping a hexagonal golden honeycomb & nectar droplet perch flush at y = 0
-      draw.rod([[lx + s * 2.0, 3.2, 3.0, 0.9], [lx + s * 2.0, 1.4, 4.2, 0.9]], PAL.beeBlack);
-      draw.rod(
-        [
-          [lx + s * 1.0, 1.0, 1.8, 2.8],
-          [lx + s * 2.0, 1.0, 4.6, 2.8],
-        ],
-        PAL.combGold,
-      );
-      // Ground-flush honeycomb wax base at y = 0 with glowing nectar droplet accent
-      for (let dx = -2; dx <= 2; dx++) {
-        for (let dz = -2; dz <= 4; dz++) {
-          const isRim = Math.abs(dx) === 2 || dz === -2 || dz === 4;
-          draw.point(
-            Math.round(lx + s * 1.5) + dx,
-            0,
-            Math.round(2.5) + dz,
-            isRim ? PAL.combDeep : PAL.combGold,
-          );
-        }
-      }
-      draw.point(Math.round(lx + s * 2.5), 2, 5, PAL.nectarGlow);
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2, 3, 3], [lx - 4, 0, -2], [lx + 5, 5, 8], (draw) => {
+      // Slender dark chitin tarsus & forked insect claws flush at y = 0..1 (survives LOD1 step=2)
+      draw.rod([[lx + s * 1.8, 3.2, 3.0, 0.85], [lx + s * 1.8, 1.0, 3.8, 0.85]], PAL.beeBlack);
+      draw.rod([[lx + s * 1.8, 0.8, 3.4, 0.8], [lx + s * 1.2, 0.5, 5.2, 0.65]], PAL.chitinDark);
+      draw.rod([[lx + s * 1.8, 0.8, 3.4, 0.8], [lx + s * 2.6, 0.5, 5.0, 0.65]], PAL.chitinDark);
+      draw.point(Math.round(lx + s * 1.8), 0, 3, PAL.beeBlack);
+      draw.point(Math.round(lx + s * 1.8), 0, 4, PAL.beeBlack);
     });
   }
 
@@ -458,6 +458,60 @@ export function buildVisual(ctx = {}) {
       applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'translucent_crystal');
     }
   }
+
+  // Post-driver hover-buzz overlay so `walk`/`run` actively flap wings & bob body across 0/0.17/0.34s
+  const applyHoverBuzz = (joints, t, clip) => {
+    const a = String(clip || 'idle').toLowerCase();
+    if (a !== 'walk' && a !== 'run' && a !== 'backstep') return;
+    const jmap = Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+    const phase = t * (a === 'run' ? 18.0 : 14.5);
+    const wave = Math.sin(phase);
+    const touched = [];
+    const torso = jmap.torso;
+    if (torso) {
+      torso.position.y = torso.pivotLocal.y + 0.032 * (0.55 - 0.45 * Math.cos(phase));
+      torso.rotation.x = 0.14 * wave;
+      torso.rotation.z = 0.06 * Math.sin(phase * 0.5);
+      touched.push(torso);
+    }
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? 'L' : 'R';
+      const sh = jmap[`wing_${side}_shoulder`];
+      const inn = jmap[`wing_${side}_inner`];
+      const wr = jmap[`wing_${side}_wrist`];
+      const tp = jmap[`wing_${side}_tip`];
+      if (sh) { sh.rotation.y = s * 0.06; sh.rotation.z = s * (0.04 + 0.84 * wave); sh.rotation.x = 0.10 * Math.cos(phase); touched.push(sh); }
+      if (inn) { inn.rotation.y = 0; inn.rotation.z = s * 0.48 * Math.sin(phase - 0.35); touched.push(inn); }
+      if (wr) { wr.rotation.y = 0; wr.rotation.z = s * 0.36 * Math.sin(phase - 0.65); touched.push(wr); }
+      if (tp) { tp.rotation.y = 0; tp.rotation.z = s * 0.28 * Math.sin(phase - 0.90); touched.push(tp); }
+      const lu = jmap[`leg_${side}_upper`];
+      if (lu) { lu.rotation.x = 0.34 + 0.14 * wave; touched.push(lu); }
+    }
+    for (const k of ['tail_0', 'tail_1', 'ear_L', 'ear_R']) {
+      if (jmap[k]) { jmap[k].rotation.x += 0.12 * wave; touched.push(jmap[k]); }
+    }
+    for (const j of touched) commitJoint(j);
+  };
+
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateHoneybee(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyHoverBuzz(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindHoneybeeMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateHoneybee(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyHoverBuzz(driver.handle.joints, t, clip);
+      return res;
+    };
+    return driver;
+  };
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -480,7 +534,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.23, y: 0, z: -0.18 }),
-  max: Object.freeze({ x: 0.23, y: 0.23, z: 0.23 }),
+  max: Object.freeze({ x: 0.23, y: 0.23, z: 0.16 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

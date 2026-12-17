@@ -166,9 +166,10 @@ const PAL = Object.freeze({
   lacquerRed: 0xa62d26,
   woodCarved: 0x6b3b24,
   curdIvory: 0xf0e8d5,
-  emberDeep: 0xff440a,
-  emberMid: 0xff7018,
-  emberGold: 0xffb030,
+  emberDeep: 0xff5a14,
+  emberMid: 0xff7a20,
+  emberGold: 0xffa830,
+  emberHot: 0xffd260,
 });
 
 function octDist(dx, dz) {
@@ -299,45 +300,56 @@ function buildTulgaTripodBrazier(g) {
     boxSafe(g, gx, 6, CZ - 12, gx + 1, 7, CZ + 12, PAL.ironDark, 'metal');
   }
 
-  // Glowing incandescent argal-charcoal ember mound (`emissive_lamp`, >= 2x2x2 thick for LOD0 & LOD1)
+  // Glowing incandescent argal-charcoal ember mound (`emissive_lamp` outer skirt + `emissive_glow` blazing core, >= 2x2x2 thick for LOD0 & LOD1)
   for (let x = CX - 14; x <= CX + 14; x++) {
     for (let z = CZ - 14; z <= CZ + 14; z++) {
       const dist = Math.hypot(x - CX, z - CZ);
-      if (dist > 13.8) continue;
-      if (dist > 11.5) {
+      if (dist > 14.2) continue;
+      if (dist > 12.6) {
         // Charred argal & ash outer collar
-        boxSafe(g, x, 8, z, x, 10, z, dist > 12.6 ? PAL.ashBed : PAL.argalDark, 'matte');
-      } else if (dist > 8.5) {
-        // Deep incandescent crimson-orange embers
-        boxSafe(g, x, 8, z, x, 12, z, PAL.emberDeep, 'emissive_lamp');
-      } else if (dist > 5.2) {
-        // Hot glowing orange coals
-        boxSafe(g, x, 8, z, x, 14, z, PAL.emberMid, 'emissive_lamp');
+        boxSafe(g, x, 8, z, x, 10, z, dist > 13.4 ? PAL.ashBed : PAL.argalDark, 'matte');
+      } else if (dist > 9.4) {
+        // Deep incandescent crimson-orange embers (`emissive_lamp`)
+        boxSafe(g, x, 8, z, x, 13, z, dist > 11.2 ? PAL.emberDeep : PAL.emberMid, 'emissive_lamp');
+      } else if (dist > 5.4) {
+        // Hot glowing orange coals (`emissive_glow` -> emissive_rune channel for vivid night luminance)
+        boxSafe(g, x, 8, z, x, 15, z, dist > 7.4 ? PAL.emberMid : PAL.emberGold, 'emissive_glow');
       } else {
         // Bright golden-hot fire heart
-        boxSafe(g, x, 8, z, x, 16, z, PAL.emberGold, 'emissive_lamp');
+        boxSafe(g, x, 8, z, x, 17, z, PAL.emberHot, 'emissive_glow');
       }
     }
   }
 
-  // Central thick leaping flame core licking up to the cauldron underside (y = 16..23)
-  boxSafe(g, CX - 3, 16, CZ - 3, CX + 3, 22, CZ + 3, PAL.emberMid, 'emissive_lamp');
-  boxSafe(g, CX - 2, 16, CZ - 2, CX + 2, 23, CZ + 2, PAL.emberGold, 'emissive_lamp');
+  // Central thick leaping flame core licking up to the cauldron underside (y = 16..24)
+  boxSafe(g, CX - 4, 16, CZ - 4, CX + 4, 22, CZ + 4, PAL.emberMid, 'emissive_glow');
+  boxSafe(g, CX - 3, 16, CZ - 3, CX + 3, 24, CZ + 3, PAL.emberGold, 'emissive_glow');
+  boxSafe(g, CX - 2, 17, CZ - 2, CX + 2, 23, CZ + 2, PAL.emberHot, 'emissive_glow');
 
   // Four thick cardinal leaping flame tongues (N/S/E/W between the diagonal tulga legs)
-  // Visible from every angle through the chased-brass rings around the cauldron base
+  // Pushed slightly outward so vivid orange-gold flames shine clearly through the iron rings in night LOD0 & LOD1
   const flameOffsets = [
-    [9, 0],
-    [-9, 0],
-    [0, 9],
-    [0, -9],
+    [10, 0],
+    [-10, 0],
+    [0, 10],
+    [0, -10],
   ];
   for (const [ox, oz] of flameOffsets) {
     const fx = CX + ox;
     const fz = CZ + oz;
-    boxSafe(g, fx - 2, 12, fz - 2, fx + 2, 20, fz + 2, PAL.emberDeep, 'emissive_lamp');
-    boxSafe(g, fx - 1, 14, fz - 1, fx + 1, 22, fz + 1, PAL.emberMid, 'emissive_lamp');
-    boxSafe(g, fx - 1, 15, fz - 1, fx + 1, 19, fz + 1, PAL.emberGold, 'emissive_lamp');
+    boxSafe(g, fx - 3, 12, fz - 3, fx + 3, 18, fz + 3, PAL.emberDeep, 'emissive_lamp');
+    boxSafe(g, fx - 2, 13, fz - 2, fx + 2, 22, fz + 2, PAL.emberMid, 'emissive_glow');
+    boxSafe(g, fx - 2, 15, fz - 2, fx + 2, 24, fz + 2, PAL.emberGold, 'emissive_glow');
+    boxSafe(g, fx - 1, 16, fz - 1, fx + 1, 21, fz + 1, PAL.emberHot, 'emissive_glow');
+  }
+
+  // Outer perimeter ember pockets peeking beneath the lowest iron ring between legs
+  const sideEmbers = [
+    [13, 4], [-13, 4], [13, -4], [-13, -4],
+    [4, 13], [-4, 13], [4, -13], [-4, -13],
+  ];
+  for (const [ox, oz] of sideEmbers) {
+    boxSafe(g, CX + ox - 1, 9, CZ + oz - 1, CX + ox + 1, 15, CZ + oz + 1, PAL.emberMid, 'emissive_glow');
   }
 }
 

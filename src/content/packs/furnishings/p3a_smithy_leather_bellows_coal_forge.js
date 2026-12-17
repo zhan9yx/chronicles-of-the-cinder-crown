@@ -28,16 +28,16 @@ const DIM_Z = 88; // 1.76m depth
 
 const FLUE_X0 = 92;
 const FLUE_X1 = 102;
-const FLUE_Z0 = 58;
-const FLUE_Z1 = 68;
+const FLUE_Z0 = 19; // Mirrored across Z so open arched hearth faces +Z hero front
+const FLUE_Z1 = 29;
 const FLUE_Y0 = 66;
 const FLUE_Y1 = 124;
 
 export const facadePlan = Object.freeze({
   a: 8,
   b: 140,
-  c: 10,
-  d: 76,
+  c: 11,
+  d: 77,
   grade: 0,
   plate: 96,
 });
@@ -60,8 +60,8 @@ const FLUE_CHANNELS = Object.freeze([
     kind: 'forge_chimney_flue',
     axis: Object.freeze([0, 1, 0]),
     boundsVoxels: Object.freeze({ x0: FLUE_X0, y0: FLUE_Y0, z0: FLUE_Z0, x1: FLUE_X1, y1: FLUE_Y1, z1: FLUE_Z1 }),
-    base: localNominal(97, FLUE_Y0, 63),
-    outlet: localNominal(97, FLUE_Y1, 63),
+    base: localNominal(97, FLUE_Y0, 24),
+    outlet: localNominal(97, FLUE_Y1, 24),
     clearDiameterMeters: r3(11 * VOXEL_SIZE),
     unobstructed: true,
   }),
@@ -82,10 +82,10 @@ export const facilities = Object.freeze({
     Object.freeze({
       id: 'anthracite_coal_forge_hearth',
       type: 'blacksmith_coal_forge',
-      position: localNominal(95, 44, 43),
+      position: localNominal(95, 44, 44),
       flueChannelIds: Object.freeze(['smithy_forge_chimney_flue']),
-      flueTopPos: localNominal(97, FLUE_Y1, 63),
-      topOutlet: localNominal(97, FLUE_Y1, 63),
+      flueTopPos: localNominal(97, FLUE_Y1, 24),
+      topOutlet: localNominal(97, FLUE_Y1, 24),
     }),
   ]),
   mechanisms: Object.freeze([
@@ -93,7 +93,7 @@ export const facilities = Object.freeze({
       id: 'oxhide_bellows_pumping_lever',
       type: 'double_chamber_bellows',
       axis: Object.freeze([0, 0, 1]),
-      pivot: localNominal(36, 82, 44),
+      pivot: localNominal(36, 82, 43),
       gearRatio: 1.0,
     }),
   ]),
@@ -111,7 +111,7 @@ export const machineSpec = Object.freeze({
       id: 'oxhide_bellows_pumping_lever',
       kind: 'rocking_bellows_lever',
       axis: Object.freeze([0, 0, 1]),
-      pivot: localNominal(36, 82, 44),
+      pivot: localNominal(36, 82, 43),
       strokeArcDegrees: 24,
       chamberCount: 2,
     }),
@@ -120,9 +120,9 @@ export const machineSpec = Object.freeze({
 
 export const kineticMetadata = Object.freeze({
   bellowsLeverAxis: Object.freeze([0, 0, 1]),
-  bellowsLeverPivot: localNominal(36, 82, 44),
-  bellowsCenter: localNominal(34, 45, 43),
-  tuyereNozzle: localNominal(76, 43, 43),
+  bellowsLeverPivot: localNominal(36, 82, 43),
+  bellowsCenter: localNominal(34, 45, 44),
+  tuyereNozzle: localNominal(76, 43, 44),
   strokeArcDegrees: 24,
   handPumped: true,
 });
@@ -150,14 +150,23 @@ export const spec = Object.freeze({
   tags: Object.freeze(['smithy', 'forge', 'bellows', 'furnishing', 'craft_station', 'hearth']),
 });
 
+// Mirror Z authoring coordinates onto +Z front so the open arched forge hearth faces the hero view.
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
-  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
-  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  const fz0 = g.dimZ - 1 - Math.round(Math.max(z0, z1));
+  const fz1 = g.dimZ - 1 - Math.round(Math.min(z0, z1));
+  const az = Math.max(0, Math.min(g.dimZ - 1, fz0));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, fz1));
   g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
+function clearBoxZ(g, x0, y0, z0, x1, y1, z1) {
+  const fz0 = g.dimZ - 1 - Math.round(Math.max(z0, z1));
+  const fz1 = g.dimZ - 1 - Math.round(Math.min(z0, z1));
+  g.clearBox(x0, y0, fz0, x1, y1, fz1);
 }
 
 function coarsePaint(kind, base, step = 6) {
@@ -196,7 +205,7 @@ function addFlameTongue(g, fx, baseY, fz, height, baseR, P) {
     const swayX = Math.round(Math.sin(t * Math.PI * 1.4 + fx) * 1.2);
     const swayZ = Math.round(Math.cos(t * Math.PI * 1.2 + fz) * 0.8);
     const col = t < 0.35 ? P.fireHot : t < 0.68 ? P.fireGold : t < 0.86 ? P.emberBright : P.emberDeep;
-    clampBox(g, fx + swayX - rad, baseY + dy, fz + swayZ - rad, fx + swayX + rad, baseY + dy, fz + swayZ + rad, col, 'emissive_lamp');
+    clampBox(g, fx + swayX - rad, baseY + dy, fz + swayZ - rad, fx + swayX + rad, baseY + dy, fz + swayZ + rad, col, 'emissive_glow');
   }
 }
 
@@ -218,10 +227,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     sootStone: 0x2c2f33,
     coalBlack: 0x1c1e21,
     coalGloss: 0x33373d,
-    emberDeep: 0xff440a,
-    emberBright: 0xff7018,
-    fireGold: 0xffb030,
-    fireHot: 0xffdc78,
+    emberDeep: 0xff5a14,
+    emberBright: 0xff7a20,
+    fireGold: 0xffa830,
+    fireHot: 0xffd260,
     oakDeep: 0x422c1b,
     oakDark: coarsePaint('timber', 0x5c3e26, 6),
     oakDarkFlat: 0x5c3e26,
@@ -257,7 +266,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let x = 80; x <= 114; x += 1) {
     const dx = (x - 97) / 17;
     const archTop = 20 + Math.round(7 * Math.sqrt(Math.max(0, 1 - dx * dx)));
-    g.clearBox(x, 3, 12, x, archTop, 56);
+    clearBoxZ(g, x, 3, 12, x, archTop, 56);
     clampBox(g, x, archTop + 1, 13, x, archTop + 3, 15, P.basaltLight);
   }
   for (let bx = 83; bx <= 98; bx += 3) {
@@ -266,7 +275,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
   // Empty dry wrought-iron quench bucket
   clampBox(g, 102, 3, 24, 112, 15, 34, P.oakDarkFlat);
-  g.clearBox(104, 5, 26, 110, 16, 32);
+  clearBoxZ(g, 104, 5, 26, 110, 16, 32);
   clampBox(g, 101, 6, 23, 113, 7, 35, P.ironDark, 'forged_metal');
   clampBox(g, 101, 12, 23, 113, 13, 35, P.ironDark, 'forged_metal');
 
@@ -278,28 +287,28 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // Deeply recessed anthracite coal hearth bed (x = 76..118, z = 22..62, y = 36..44)
-  g.clearBox(76, 36, 22, 118, 46, 62);
-  clampBox(g, 76, 34, 22, 118, 36, 62, P.firebrickDark);
+  // Deeply recessed anthracite coal hearth bed (x = 76..118, z = 20..62, y = 36..44)
+  clearBoxZ(g, 76, 36, 20, 118, 46, 62);
+  clampBox(g, 76, 34, 20, 118, 36, 62, P.firebrickDark);
 
-  // Sculpted anthracite coal mound with blazing `emissive_lamp` ember core
-  for (let z = 24; z <= 60; z += 1) {
+  // Sculpted anthracite coal mound with blazing `emissive_lamp` skirt & `emissive_glow` incandescent core
+  for (let z = 22; z <= 60; z += 1) {
     for (let x = 78; x <= 116; x += 1) {
-      const dx = (x - 95) / 18;
-      const dz = (z - 43) / 17;
+      const dx = (x - 95) / 19;
+      const dz = (z - 41) / 19;
       const r2 = dx * dx + dz * dz;
       if (r2 > 1.05) continue;
-      const mound = Math.max(0, 1 - r2 * 0.85);
+      const mound = Math.max(0, 1 - r2 * 0.78);
       const lump = ((x * 5 + z * 7) % 3) - 1;
-      const topY = Math.max(37, Math.min(47, Math.round(38 + mound * 8 + lump)));
-      const blastDist = Math.hypot(x - 92, z - 43);
+      const topY = Math.max(39, Math.min(50, Math.round(40 + mound * 9 + lump)));
+      const blastDist = Math.hypot(x - 94, z - 41);
 
-      if (blastDist <= 5.5) {
-        clampBox(g, x, 37, z, x, topY, z, blastDist <= 3.0 ? P.fireHot : P.fireGold, 'emissive_lamp');
-      } else if (blastDist <= 9.5) {
-        clampBox(g, x, 37, z, x, topY, z, P.emberBright, 'emissive_lamp');
-      } else if (blastDist <= 13.0) {
-        const isEmber = (x * 3 + z * 5) % 4 !== 0;
+      if (blastDist <= 6.8) {
+        clampBox(g, x, 37, z, x, topY, z, blastDist <= 3.6 ? P.fireHot : P.fireGold, 'emissive_glow');
+      } else if (blastDist <= 11.8) {
+        clampBox(g, x, 37, z, x, topY, z, P.emberBright, 'emissive_glow');
+      } else if (blastDist <= 15.5) {
+        const isEmber = (x * 3 + z * 5) % 5 !== 0;
         clampBox(g, x, 37, z, x, topY, z, isEmber ? P.emberDeep : P.coalBlack, isEmber ? 'emissive_lamp' : 'matte_voxel');
       } else {
         clampBox(g, x, 37, z, x, topY, z, (x + z) % 4 === 0 ? P.coalGloss : P.coalBlack);
@@ -307,16 +316,17 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // White-hot iron billet heating across the roaring coal heart (`emissive_lamp`)
-  clampBox(g, 87, 45, 41, 99, 47, 44, P.fireGold, 'emissive_lamp');
-  clampBox(g, 99, 45, 42, 108, 46, 43, P.ironDark, 'forged_metal');
+  // White-hot iron billet heating across the roaring coal heart (`emissive_glow`)
+  clampBox(g, 87, 48, 39, 99, 50, 42, P.fireHot, 'emissive_glow');
+  clampBox(g, 99, 47, 40, 108, 49, 41, P.ironDark, 'forged_metal');
 
-  // Sculpted leaping forge flame tongues (`emissive_lamp`, thick >= 3x3 bases for LOD0 & LOD1 visibility)
-  addFlameTongue(g, 92, 46, 43, 12, 3, P);
-  addFlameTongue(g, 87, 45, 45, 9, 2, P);
-  addFlameTongue(g, 96, 45, 40, 10, 2, P);
+  // Sculpted leaping forge flame tongues (`emissive_glow`, thick >= 3x3 bases for LOD0 & LOD1 visibility)
+  addFlameTongue(g, 94, 48, 41, 14, 3, P);
+  addFlameTongue(g, 88, 47, 43, 11, 3, P);
+  addFlameTongue(g, 99, 47, 38, 12, 3, P);
+  addFlameTongue(g, 93, 47, 34, 10, 2, P);
   if (!isLod1) {
-    addFlameTongue(g, 94, 45, 47, 8, 2, P);
+    addFlameTongue(g, 96, 47, 46, 9, 2, P);
   }
 
   // =========================================================================
@@ -430,7 +440,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 5. SIDE TIMBER-AND-IRON COAL BIN & WROUGHT-IRON TONGS RACK
   // =========================================================================
   clampBox(g, 127, 3, 38, 142, 32, 72, P.oakDark);
-  g.clearBox(129, 5, 40, 140, 34, 70);
+  clearBoxZ(g, 129, 5, 40, 140, 34, 70);
   clampBox(g, 127, 10, 37, 143, 11, 73, P.ironDark, 'forged_metal');
   clampBox(g, 127, 26, 37, 143, 27, 73, P.ironDark, 'forged_metal');
   for (let z = 40; z <= 70; z += 1) {

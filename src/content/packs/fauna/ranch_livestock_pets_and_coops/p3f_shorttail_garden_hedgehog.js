@@ -36,7 +36,7 @@ export const VOXEL_SIZE = 0.0062;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.40,
+  strideHz: 1.50,
   breathHz: 0.56,
   breath: 0.008,
   sway: 0.064,
@@ -106,7 +106,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -7 * VOXEL_SIZE, 23 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 14 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -117,7 +117,7 @@ const HEDGEHOG_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 0.24 }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.38], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.26], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.28], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.32 }),
 });
 
@@ -137,9 +137,9 @@ const PALETTE = Object.freeze({
   eyeDark: 0x161210,
   eyeGlint: 0xf7f2ea,
   earInner: 0xdba59a,
-  gum: 0xb87076,
-  palate: 0x925258,
-  tongue: 0xcc7b82,
+  gum: 0x8f565a,
+  palate: 0x704044,
+  tongue: 0xa8666c,
 });
 
 function quillHash(x, y, z) {
@@ -169,17 +169,15 @@ const neckProfile = axialProfile([
   [22, 18.2, 5.8, 5.6],
 ]);
 
-// Pointed conical garden hedgehog face tapering cleanly to dark-brown nose tip [0, 10.6, 40].
+// Compact rounded garden hedgehog face tapering gently to dark-brown button nose [0, 13.8, 31].
 const headProfile = axialProfile([
-  [11, 18.0, 4.8, 4.8],
-  [15, 18.6, 6.2, 6.2],
-  [19, 18.2, 7.0, 6.8],
-  [23, 16.6, 6.2, 6.2],
-  [27, 14.8, 5.4, 5.4],
-  [31, 13.0, 4.4, 4.4],
-  [35, 11.2, 3.4, 3.4],
-  [38, 9.8, 2.6, 2.6],
-  [40, 9.0, 1.8, 2.0],
+  [11, 18.0, 5.2, 5.0],
+  [15, 18.6, 6.8, 6.4],
+  [19, 18.2, 7.2, 6.8],
+  [23, 16.8, 5.8, 5.4],
+  [26, 15.6, 4.4, 4.0],
+  [29, 14.4, 2.8, 2.6],
+  [31, 13.8, 1.8, 1.8],
 ]);
 
 // Tiny stubby short tail tucked beneath the rear quill skirt.
@@ -208,15 +206,15 @@ function shadeBody(x, y, z, v, u) {
 }
 
 function shadeHead(x, y, z, v, u) {
-  // Pointed dark-brown nose button at snout tip
-  if (z >= 38 && v > -0.25) return PALETTE.noseDark;
+  // Compact dark-brown nose button at snout tip
+  if (z >= 29 && v > -0.20) return PALETTE.noseDark;
   // Cream-tipped quill brow fringe across forehead
-  if (z <= 22 && v > 0.40) {
+  if (z <= 21 && v > 0.40) {
     const band = ((x + z + 100) % 3 + 3) % 3;
     return band === 0 ? PALETTE.quillTip : band === 1 ? PALETTE.quillDark : PALETTE.quillMid;
   }
   // Gentle oatmeal-tan eye mask shading along cheeks
-  if (z >= 21 && z <= 30 && v > -0.08 && v < 0.44 && Math.abs(u) > 0.52) {
+  if (z >= 20 && z <= 25 && v > -0.08 && v < 0.44 && Math.abs(u) > 0.52) {
     return PALETTE.faceShade;
   }
   const n = quillHash(x + 5, y + 9, z + 17);
@@ -278,18 +276,19 @@ function sculptStubbyPaw(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 17, 19],
-    lip: (z) => Math.round(17.0 - Math.max(0, z - 19) * 0.42),
-    tip: 38,
+    hinge: [0, 16, 20],
+    lip: (z) => Math.round(15.6 - Math.max(0, z - 20) * 0.20),
+    tip: 30,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: HEDGEHOG_JOINT_LIMITS,
+    limits: HEDGEHOG_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -334,29 +333,39 @@ export function buildVisual(ctx = {}) {
     neck0Plug.draw(draw.loft, PALETTE.faceOatmeal);
   });
 
-  // 5. Head: cheek housing before loft (OralSculpt zero-leak rule), forehead quills, bead eyes, pointed nose
+  // 5. Head: compact rounded garden hedgehog snout, forehead quills, bead eyes, dark nose
   const headPlug = loftSocketPlug(headProfile, 17, -1, 0.42, 2);
-  part('head', 'neck_0', [0, 17, 17], [-10, 5, 10], [10, 29, 42], (draw) => {
-    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-5.8, 17.0, 17.0, 4.2], [5.8, 17.0, 17.0, 4.2]], PALETTE.faceOatmeal);
+  part('head', 'neck_0', [0, 17, 17], [-10, 10, 10], [10, 29, 33], (draw) => {
     headPlug.draw(draw.loft, PALETTE.faceOatmeal);
-    draw.loft(headProfile, 13, 40, mouth.upper);
+    draw.loft(headProfile, 13, 31, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 28)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
 
     // Forehead crown bristle fringe curving neatly backward
     sculptQuillCluster(draw, [18, 21], () => 23.8, () => 5.2);
 
     // Glossy dark bead eyes with bright catchlight
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 18, 24, PALETTE.eyeDark);
-      draw.point(s * 6, 18, 25, PALETTE.eyeDark);
-      draw.point(s * 6, 19, 24, PALETTE.eyeGlint);
-      draw.point(s * 6, 19, 25, PALETTE.eyeDark);
+      draw.point(s * 5, 18, 23, PALETTE.eyeDark);
+      draw.point(s * 5, 18, 24, PALETTE.eyeDark);
+      draw.point(s * 5, 19, 23, PALETTE.eyeGlint);
+      draw.point(s * 5, 19, 24, PALETTE.eyeDark);
     }
   });
 
-  // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 17, 19], [-7, 4, 15], [7, 19, 40], (draw) => {
-    draw.loft(headProfile, 18, 39, mouth.lower);
+  // 6. Articulated Lower Jaw (`jaw`, compact with masked outer edge & solid chin for LOD1 safety)
+  part('jaw', 'head', [0, 16, 20], [-7, 10, 18], [7, 18, 32], (draw) => {
+    draw.loft(headProfile, 20, 30, (x, y, z, v, u, depth) => {
+      if (y < Math.round(15.6 - Math.max(0, z - 20) * 0.20) && (Math.abs(u) >= 0.65 || z >= 29)) return shadeHead(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 28)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
+    draw.rod([[-1.8, 12.6, 23.5, 1.3], [1.8, 12.6, 23.5, 1.3]], PALETTE.faceOatmeal);
   });
 
   // 7 & 8. Small Rounded Garden Hedgehog Ears (`ear_L`, `ear_R`)
@@ -454,6 +463,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -475,7 +485,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.11, y: 0, z: -0.18 }),
-  max: Object.freeze({ x: 0.11, y: 0.22, z: 0.26 }),
+  max: Object.freeze({ x: 0.11, y: 0.22, z: 0.20 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

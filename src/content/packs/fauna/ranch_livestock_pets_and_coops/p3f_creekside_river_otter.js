@@ -59,7 +59,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  strideHz: 1.85,
+  strideHz: 1.56,
   sway: 0.056,
   lateral: 0.036,
   counter: 0.052,
@@ -92,9 +92,9 @@ const PAL = Object.freeze({
   pebbleMid: 0x92a0ad,
   pebbleLight: 0xb0bec9,
   throat: 0x381c22,
-  palate: 0x7d3a48,
-  gum: 0xa35262,
-  tongue: 0xd16e80,
+  palate: 0x6b323d,
+  gum: 0x874450,
+  tongue: 0xb05a6a,
   fangIvory: 0xfaf5eb,
 });
 
@@ -120,7 +120,7 @@ export const JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.95], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
   head: jointLimits('head', false, { rx: [-0.4, 0.72], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.56], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.38], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.2, 0.28] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.28, 0.2] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.32, 0.32] }),
@@ -306,7 +306,9 @@ export function buildVisual(ctx = {}) {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) {
+          if (Math.abs(u) < 0.54 && z < 32) return oral;
+        }
       }
       // Broad dark wet diamond nose leather
       if (z >= 34 && Math.abs(x) <= 2 && v >= 0.0) return PAL.noseDark;
@@ -324,18 +326,24 @@ export function buildVisual(ctx = {}) {
         if (y === 20 && z === 31 && x === s * 4) return PAL.eyeGlint;
         return PAL.eyeDark;
       });
-      // Prominent white sensory whiskers sweeping outward from muzzle
-      point(s * 6, 16, 32, PAL.whisker);
-      point(s * 8, 16, 32, PAL.whisker);
-      point(s * 9, 15, 31, PAL.whisker);
-      point(s * 6, 15, 33, PAL.whisker);
-      point(s * 8, 14, 33, PAL.whisker);
+      // Solidly attached cream-white whisker tufts flush against muzzle cheeks (no floating specks)
+      point(s * 4, 16, 32, PAL.whisker);
+      point(s * 5, 16, 32, PAL.whisker);
+      point(s * 4, 16, 33, PAL.whisker);
     }
   });
 
-  // 5. JAW: Articulated lower otter jaw via oralSculpt
-  part('jaw', 'head', [0, 14, 27], [-5, 11, 26], [5, 16, 35], ({ point, rod, loft }) => {
-    loft(OTTER_PROFILE, 27, 34, mouth.lower);
+  // 5. JAW: Articulated lower otter jaw via oralSculpt (outer edge masked to cream fur)
+  part('jaw', 'head', [0, 14, 27], [-6, 11, 26], [6, 16, 35], ({ point, loft }) => {
+    const isOral = (c) => c === PAL.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat;
+    loft(OTTER_PROFILE, 27, 34, (x, y, z, v, u, depth) => {
+      if (y < 15.2 && (Math.abs(u) >= 0.68 || z >= 33)) return PAL.creamBelly;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.54 || z >= 32)) return PAL.creamBelly;
+      return c;
+    });
+    fillBox(point, -2, 13, 28, 2, 14, 33, PAL.creamBelly);
     mouth.dentition({ point }, false);
   });
 
@@ -446,6 +454,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

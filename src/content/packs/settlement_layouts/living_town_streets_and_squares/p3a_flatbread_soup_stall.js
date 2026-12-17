@@ -128,8 +128,8 @@ export const facilities = Object.freeze({
 // High-amplitude fluttering awning valances & twin corner shop pennants (preserved in LOD0 & LOD1)
 export const clothParts = Object.freeze([
   Object.freeze({
-    position: localPos(32, 79, 85),
-    size: Object.freeze([0.68, 0.34]),
+    position: localPos(32, 87, 85),
+    size: Object.freeze([0.64, 0.22]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xb8462c,
     pin: 'top',
@@ -137,8 +137,8 @@ export const clothParts = Object.freeze([
     phase: 0.0,
   }),
   Object.freeze({
-    position: localPos(92, 79, 85),
-    size: Object.freeze([0.68, 0.34]),
+    position: localPos(92, 87, 85),
+    size: Object.freeze([0.64, 0.22]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xede2ca,
     pin: 'top',
@@ -219,9 +219,10 @@ const PAL = Object.freeze({
   brickDeep: 0x753126,
   brickMid: 0x964232,
   ashDark: 0x26282a,
-  emberDeep: 0xff440a,
-  flameOrange: 0xff7018,
-  flameGold: 0xffb030,
+  emberDeep: 0xff5a14,
+  flameOrange: 0xff7a20,
+  flameGold: 0xffa830,
+  flameHot: 0xffd260,
   ironDark: 0x24282e,
   ironMid: 0x3b424b,
   ironLight: 0x57606c,
@@ -317,13 +318,14 @@ function buildStallFrameAndAwning(g) {
     boxSafe(g, x, 88 - drop, 84, x, 88, 84, stripe ? PAL.awningRed : PAL.awningCream, 'matte');
   }
 
-  // Twin warm hanging stall lanterns under the front eaves (`emissive_lamp`, 4x6x4 glowing core)
-  for (const lx of [18, 102]) {
-    boxSafe(g, lx + 1, 84, 73, lx + 2, 87, 74, PAL.ironDark, 'metal');
-    boxSafe(g, lx - 1, 82, 71, lx + 4, 83, 76, PAL.ironMid, 'metal');
-    boxSafe(g, lx, 76, 72, lx + 3, 81, 75, PAL.flameGold, 'emissive_lamp');
-    boxSafe(g, lx, 76, 72, lx + 3, 77, 75, PAL.flameOrange, 'emissive_lamp');
-    boxSafe(g, lx - 1, 74, 71, lx + 4, 75, 76, PAL.ironDark, 'metal');
+  // Twin warm hanging stall lanterns suspended cleanly below front eaves (`emissive_glow` 4x7x4 core + `emissive_lamp` rim)
+  for (const lx of [20, 100]) {
+    boxSafe(g, lx + 1, 79, 73, lx + 2, 87, 74, PAL.ironDark, 'metal');
+    boxSafe(g, lx + 1, 77, 73, lx + 2, 79, 80, PAL.ironDark, 'metal');
+    boxSafe(g, lx - 1, 75, 77, lx + 4, 76, 82, PAL.ironMid, 'metal');
+    boxSafe(g, lx, 68, 78, lx + 3, 74, 81, PAL.flameHot, 'emissive_glow');
+    boxSafe(g, lx, 68, 78, lx + 3, 70, 81, PAL.flameOrange, 'emissive_lamp');
+    boxSafe(g, lx - 1, 66, 77, lx + 4, 67, 82, PAL.ironDark, 'metal');
   }
 }
 
@@ -368,15 +370,15 @@ function buildClayOvenAndFluePipe(g) {
     }
   }
 
-  // GLOWING TANDOOR OVEN COALS & FLAME TONGUES (`emissive_lamp`, >= 2x2x2 even-aligned)
+  // GLOWING TANDOOR OVEN COALS & FLAME TONGUES (`emissive_lamp` bed + `emissive_glow` blazing core)
   // Stays south of vertical flue (z >= 38 for y >= 36) so flue remains 100% clear.
-  boxSafe(g, 26, 29, 34, 37, 30, 47, PAL.emberDeep, 'emissive_lamp');
-  boxSafe(g, 28, 31, 38, 35, 33, 47, PAL.flameOrange, 'emissive_lamp');
-  boxSafe(g, 30, 34, 40, 33, 39, 47, PAL.flameGold, 'emissive_lamp');
-  boxSafe(g, 28, 32, 40, 29, 37, 45, PAL.flameOrange, 'emissive_lamp');
-  boxSafe(g, 34, 32, 40, 35, 37, 45, PAL.flameOrange, 'emissive_lamp');
-  // Radiant spilled embers on the brick baking sill
-  boxSafe(g, 30, 29, 48, 33, 30, 51, PAL.emberDeep, 'emissive_lamp');
+  boxSafe(g, 26, 29, 34, 37, 30, 49, PAL.emberDeep, 'emissive_lamp');
+  boxSafe(g, 28, 31, 38, 35, 34, 49, PAL.flameOrange, 'emissive_glow');
+  boxSafe(g, 30, 34, 40, 33, 41, 49, PAL.flameHot, 'emissive_glow');
+  boxSafe(g, 28, 33, 40, 29, 39, 47, PAL.flameGold, 'emissive_glow');
+  boxSafe(g, 34, 33, 40, 35, 39, 47, PAL.flameGold, 'emissive_glow');
+  // Radiant spilled embers on the brick baking sill clearly visible over the serving counter
+  boxSafe(g, 28, 29, 48, 35, 32, 51, PAL.flameOrange, 'emissive_glow');
 
   boxSafe(g, OCX - 7, 27, OCZ + 14, OCX + 7, 28, OCZ + 19, PAL.brickDeep, 'matte');
   for (let s = 0; s <= 32; s++) {
@@ -417,11 +419,14 @@ function buildSoupKettleHearth(g) {
   boxSafe(g, 60, 4, 47, 61, 19, 49, PAL.ironDark, 'metal');
   boxSafe(g, 75, 4, 47, 76, 19, 49, PAL.ironDark, 'metal');
 
-  // GLOWING SOUP-KETTLE HEARTH COALS & FLAMES (`emissive_lamp`, >= 2x2x2 even-aligned)
+  // GLOWING SOUP-KETTLE HEARTH COALS & FLAMES (`emissive_lamp` bed + `emissive_glow` blazing core)
   boxSafe(g, 62, 6, 36, 73, 7, 49, PAL.emberDeep, 'emissive_lamp');
-  boxSafe(g, 64, 8, 38, 71, 11, 49, PAL.flameOrange, 'emissive_lamp');
-  boxSafe(g, 66, 12, 40, 69, 17, 49, PAL.flameGold, 'emissive_lamp');
-  boxSafe(g, 64, 10, 46, 71, 13, 49, PAL.flameGold, 'emissive_lamp');
+  boxSafe(g, 64, 8, 38, 71, 11, 49, PAL.flameOrange, 'emissive_glow');
+  boxSafe(g, 66, 12, 40, 69, 17, 49, PAL.flameHot, 'emissive_glow');
+  boxSafe(g, 64, 10, 46, 71, 14, 49, PAL.flameGold, 'emissive_glow');
+  // Warm glowing ember ring vents visible right under the copper stewpot rim above the brick hearth
+  boxSafe(g, 56, 31, 47, 61, 34, 49, PAL.flameOrange, 'emissive_glow');
+  boxSafe(g, 75, 31, 47, 80, 34, 49, PAL.flameOrange, 'emissive_glow');
 
   // Horizontal iron smoke duct linking soup hearth into clay oven flue
   boxSafe(g, 42, 34, 30, 56, 40, 38, PAL.ironDark, 'metal');

@@ -36,7 +36,7 @@ export const VOXEL_SIZE = 0.0105;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.05,
+  strideHz: 1.48,
   breathHz: 0.48,
   breath: 0.007,
   sway: 0.068,
@@ -109,7 +109,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -7 * VOXEL_SIZE, 21 * VOXEL_SIZE]),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 13 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -120,7 +120,7 @@ const BEAVER_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.22, 0.20], ry: [-0.24, 0.24], rz: [-0.16, 0.16], bend: 0.24 }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.66], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.34], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.34, 0.34], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
@@ -145,9 +145,9 @@ const PALETTE = Object.freeze({
   eye: 0x171210,
   eyeGlint: 0xe8dfd0,
   earInner: 0x735542,
-  gum: 0xb0666a,
-  palate: 0x8e4b50,
-  tongue: 0xc67076,
+  gum: 0x874d50,
+  palate: 0x6b3a3e,
+  tongue: 0xa65e64,
 });
 
 function furHash(x, y, z) {
@@ -176,18 +176,15 @@ const neckProfile = axialProfile([
   [24, 22.4, 6.0, 5.8],
 ]);
 
-// Chubby rounded beaver cranium sloping gently to blunt muzzle [0, 15, 41].
+// Compact chubby rounded beaver cranium with blunt muzzle [0, 18.8, 33].
 const headProfile = axialProfile([
-  [13, 21.8, 4.6, 4.6],
-  [16, 22.4, 5.2, 5.2],
-  [20, 23.0, 6.8, 6.4],
-  [24, 22.4, 7.4, 6.8],
-  [28, 21.0, 6.6, 6.2],
-  [32, 19.4, 5.6, 5.4],
-  [36, 17.8, 4.6, 4.6],
-  [39, 16.2, 3.6, 3.6],
-  [42, 15.0, 2.8, 2.8],
-  [44, 14.4, 2.0, 2.0],
+  [13, 21.8, 5.0, 4.8],
+  [17, 22.4, 6.4, 6.0],
+  [21, 22.8, 7.6, 6.8],
+  [25, 22.2, 7.2, 6.6],
+  [29, 20.8, 5.8, 5.4],
+  [31, 19.6, 4.4, 4.2],
+  [33, 18.8, 3.0, 3.0],
 ]);
 
 // Broad, flat cross-hatched scaly beaver paddle tail (-Z from pelvis to z = -56).
@@ -212,10 +209,10 @@ function shadeFur(x, y, z, v, u) {
 }
 
 function shadeHead(x, y, z, v, u) {
-  // Glossy black beaver nose pad at snout tip
-  if (z >= 40 && v > -0.15) return PALETTE.noseBlack;
+  // Glossy black beaver nose pad at blunt snout tip
+  if (z >= 31 && v > -0.10) return PALETTE.noseBlack;
   // Soft pale-tan chubby beaver whisker cheeks
-  if (z >= 32 && z <= 39 && v < 0.15 && Math.abs(u) > 0.45) return PALETTE.furLight;
+  if (z >= 25 && z <= 31 && v < 0.15 && Math.abs(u) > 0.42) return PALETTE.furLight;
   const n = furHash(x + 7, y + 13, z + 3);
   if (v > 0.48) return n > 0.55 ? PALETTE.furDark : PALETTE.furMain;
   return n < 0.35 ? PALETTE.furLight : PALETTE.furWarm;
@@ -277,18 +274,19 @@ function sculptWebbedHindFoot(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 22, 22],
-    lip: (z) => Math.round(21.2 - Math.max(0, z - 22) * 0.37),
-    tip: 42,
+    hinge: [0, 20, 22],
+    lip: (z) => Math.round(19.6 - Math.max(0, z - 22) * 0.18),
+    tip: 32,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: BEAVER_JOINT_LIMITS,
+    limits: BEAVER_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -353,34 +351,41 @@ export function buildVisual(ctx = {}) {
 
   // 7. Head (chubby beaver cranium, orange-enamel chisel incisors, glossy black nose, eyes, upper oral cavity)
   const headPlug = loftSocketPlug(headProfile, 20, -1, 0.44, 2);
-  part('head', 'neck_0', [0, 22, 20], [-10, 10, 14], [10, 31, 46], (draw) => {
-    // Full chubby beaver cheek housing behind jaw hinge (drawn BEFORE oralSculpt)
-    draw.rod([[-6.2, 21.6, 20.0, 4.4], [6.2, 21.6, 20.0, 4.4]], PALETTE.furMain);
+  part('head', 'neck_0', [0, 22, 20], [-10, 14, 14], [10, 31, 36], (draw) => {
     headPlug.draw(draw.loft, PALETTE.furMain);
-    draw.loft(headProfile, 17, 44, mouth.upper);
+    draw.loft(headProfile, 17, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 30)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
 
-    // Prominent paired orange-enamel beaver chisel incisors at front upper lip (z = 43)
+    // Prominent paired orange-enamel beaver chisel incisors tucked neatly at front upper lip (z = 32)
     for (const sx of [-1, 1]) {
-      draw.point(sx, 13, 43, PALETTE.incisorOrange);
-      draw.point(sx, 12, 43, PALETTE.incisorOrange);
-      draw.point(sx, 11, 43, PALETTE.incisorTip);
+      draw.point(sx, 17, 33, PALETTE.incisorOrange);
+      draw.point(sx, 16, 33, PALETTE.incisorTip);
     }
 
     for (const s of [-1, 1]) {
       // Bright bead beaver eyes with catchlight
-      draw.point(s * 6, 23, 27, PALETTE.eye);
-      draw.point(s * 6, 23, 28, PALETTE.eye);
-      draw.point(s * 6, 24, 28, PALETTE.eyeGlint);
+      draw.point(s * 6, 23, 25, PALETTE.eye);
+      draw.point(s * 6, 23, 26, PALETTE.eye);
+      draw.point(s * 6, 24, 26, PALETTE.eyeGlint);
     }
   });
 
-  // 8. Articulated Lower Jaw with oral cavity, gums, tongue, lower incisors, and condyle plug
-  part('jaw', 'head', [0, 22, 22], [-9, 10, 17], [9, 26, 44], (draw) => {
-    draw.loft(headProfile, 21, 43, mouth.lower);
-    // Lower chisel incisor tips meeting upper incisors
+  // 8. Articulated Lower Jaw with masked outer edge & solid chin for LOD1 safety
+  part('jaw', 'head', [0, 20, 22], [-8, 13, 20], [8, 22, 34], (draw) => {
+    draw.loft(headProfile, 22, 32, (x, y, z, v, u, depth) => {
+      if (y < Math.round(19.6 - Math.max(0, z - 22) * 0.18) && (Math.abs(u) >= 0.65 || z >= 31)) return shadeHead(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 30)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
+    draw.rod([[-2.0, 16.5, 25.0, 1.4], [2.0, 16.5, 25.0, 1.4]], PALETTE.furWarm);
     for (const sx of [-1, 1]) {
-      draw.point(sx, 12, 42, PALETTE.incisorOrange);
-      draw.point(sx, 13, 42, PALETTE.incisorTip);
+      draw.point(sx, 16, 32, PALETTE.incisorOrange);
     }
   });
 
@@ -473,6 +478,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -494,7 +500,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.16, y: 0, z: -0.60 }),
-  max: Object.freeze({ x: 0.16, y: 0.34, z: 0.46 }),
+  max: Object.freeze({ x: 0.16, y: 0.34, z: 0.36 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

@@ -271,13 +271,15 @@ function addPaperChestnutCone(g, cx, yBase, cz, P) {
 }
 
 function addMarketLantern(g, lx, lz, P) {
-  // Forged iron bracket arm & brass crown/base
-  clampBox(g, lx, 91, 64, lx, 95, lz, P.ironDark, 'forged_metal');
-  clampBox(g, lx - 2, 88, lz - 2, lx + 2, 90, lz + 2, P.brassMid, 'forged_metal');
-  // Thick glowing warm lantern core (5x7x5 at LOD0 -> >= 2x3x2 at LOD1, emissive_lamp)
-  clampBox(g, lx - 2, 81, lz - 2, lx + 2, 87, lz + 2, P.lanternGlow, 'emissive_lamp');
-  clampBox(g, lx - 1, 83, lz - 1, lx + 1, 85, lz + 1, P.flameGold, 'emissive_lamp');
-  clampBox(g, lx - 2, 79, lz - 2, lx + 2, 80, lz + 2, P.brassMid, 'forged_metal');
+  // Forged iron bracket arm & brass crown/base suspended clearly below the canopy valance
+  clampBox(g, lx, 81, 64, lx, 95, 65, P.ironDark, 'forged_metal');
+  clampBox(g, lx, 80, 64, lx, 81, lz, P.ironDark, 'forged_metal');
+  clampBox(g, lx - 2, 78, lz - 2, lx + 2, 79, lz + 2, P.brassMid, 'forged_metal');
+  // Thick glowing warm lantern core (5x7x5 at LOD0 -> >= 2x3x2 at LOD1, emissive_glow + emissive_lamp rim)
+  clampBox(g, lx - 2, 71, lz - 2, lx + 2, 77, lz + 2, P.lanternGlow, 'emissive_glow');
+  clampBox(g, lx - 2, 71, lz - 2, lx + 2, 72, lz + 2, P.flameOrange, 'emissive_lamp');
+  clampBox(g, lx - 1, 73, lz - 1, lx + 1, 76, lz + 1, P.flameGold, 'emissive_glow');
+  clampBox(g, lx - 2, 69, lz - 2, lx + 2, 70, lz + 2, P.brassMid, 'forged_metal');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -317,10 +319,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     canopyGold: 0xd49a3a,
     signSlate: 0x2f3439,
     signChalk: 0xebe5d5,
-    emberRed: 0xff440a,
-    flameOrange: 0xff7018,
-    flameGold: 0xffb030,
-    lanternGlow: 0xffe084,
+    emberRed: 0xff5a14,
+    flameOrange: 0xff7a20,
+    flameGold: 0xffa830,
+    lanternGlow: 0xffd260,
   };
 
   // =========================================================================
@@ -400,30 +402,37 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, 34, 51, 28, 64, 60, 29, P.firebrick);
   clampBox(g, 34, 51, 55, 64, 60, 56, P.firebrick);
 
-  // Open front stoking & air-draft mouth revealing glowing charcoal bed directly
-  g.clearBox(43, 52, 54, 55, 57, 59);
-  clampBox(g, 42, 51, 58, 56, 52, 59, P.ironDark, 'forged_metal');
-  clampBox(g, 42, 57, 58, 56, 58, 59, P.ironDark, 'forged_metal');
-  clampBox(g, 42, 52, 58, 43, 57, 59, P.ironDark, 'forged_metal');
-  clampBox(g, 55, 52, 58, 56, 57, 59, P.ironDark, 'forged_metal');
+  // Wide open front stoking & air-draft mouth revealing glowing charcoal bed directly
+  g.clearBox(39, 52, 54, 59, 59, 59);
+  clampBox(g, 38, 51, 58, 60, 52, 59, P.ironDark, 'forged_metal');
+  clampBox(g, 38, 59, 58, 60, 60, 59, P.ironDark, 'forged_metal');
+  clampBox(g, 38, 52, 58, 39, 59, 59, P.ironDark, 'forged_metal');
+  clampBox(g, 59, 52, 58, 60, 59, 59, P.ironDark, 'forged_metal');
+  // Side glowing draft vent slots on west and east firebox walls
+  g.clearBox(32, 53, 36, 35, 58, 50);
+  g.clearBox(63, 53, 36, 66, 58, 50);
 
-  // Sculpted incandescent hardwood charcoal bed, embers & flame tongues (emissive_lamp)
+  // Sculpted incandescent hardwood charcoal bed, embers & flame tongues (emissive_lamp + emissive_glow)
   // Rear flue throat (x = 46..50, y = 52..58, z = 28..40) is kept cleanly unobstructed
   clampBox(g, 36, 52, 31, 62, 53, 54, P.hearthSoot);
-  clampBox(g, 36, 52, 31, 38, 54, 53, P.charcoalMatte);
-  clampBox(g, 60, 52, 31, 62, 54, 53, P.charcoalMatte);
-  // Deep glowing red ember bed spanning full firebox width under tumbling drum
-  clampBox(g, 37, 52, 33, 61, 54, 55, P.emberRed, 'emissive_lamp');
-  // Hot bright orange charcoal crown
-  clampBox(g, 39, 54, 36, 59, 56, 54, P.flameOrange, 'emissive_lamp');
-  // Thick golden fire core licking underside of roasting barrel (z = 41..53, clear of flue throat)
-  clampBox(g, 42, 55, 41, 56, 58, 52, P.flameGold, 'emissive_lamp');
-  // Lateral flame tongues flanking the barrel
-  clampBox(g, 38, 55, 40, 41, 58, 49, P.flameOrange, 'emissive_lamp');
-  clampBox(g, 57, 55, 40, 60, 58, 49, P.flameOrange, 'emissive_lamp');
-  // Glowing embers visible right inside front stoking mouth (z = 54..58)
-  clampBox(g, 44, 52, 54, 54, 55, 58, P.emberRed, 'emissive_lamp');
-  clampBox(g, 46, 53, 55, 52, 56, 58, P.flameOrange, 'emissive_lamp');
+  // Deep glowing red ember bed spanning full firebox width under tumbling drum (`emissive_lamp`)
+  clampBox(g, 34, 52, 33, 64, 55, 56, P.emberRed, 'emissive_lamp');
+  // Hot bright orange charcoal crown (`emissive_glow`)
+  clampBox(g, 36, 54, 36, 62, 57, 56, P.flameOrange, 'emissive_glow');
+  // Thick golden fire core licking underside of roasting barrel (z = 41..55, clear of flue throat)
+  clampBox(g, 40, 55, 41, 58, 59, 55, P.flameGold, 'emissive_glow');
+  // Tall glowing lateral flame tongues flanking BOTH sides of the tumbling barrel (clearly visible above firebox rim)
+  clampBox(g, 34, 55, 36, 40, 63, 52, P.flameOrange, 'emissive_glow');
+  clampBox(g, 36, 57, 39, 39, 65, 49, P.lanternGlow, 'emissive_glow');
+  clampBox(g, 58, 55, 36, 64, 63, 52, P.flameOrange, 'emissive_glow');
+  clampBox(g, 59, 57, 39, 62, 65, 49, P.lanternGlow, 'emissive_glow');
+  // Glowing embers flush inside wide front stoking mouth (z = 54..59)
+  clampBox(g, 40, 52, 54, 58, 58, 59, P.emberRed, 'emissive_lamp');
+  clampBox(g, 41, 53, 55, 57, 58, 59, P.flameOrange, 'emissive_glow');
+  clampBox(g, 44, 54, 56, 54, 57, 59, P.lanternGlow, 'emissive_glow');
+  // Glowing coals peeking out of west & east draft slots
+  clampBox(g, 32, 53, 37, 34, 58, 49, P.flameOrange, 'emissive_glow');
+  clampBox(g, 64, 53, 37, 66, 58, 49, P.flameOrange, 'emissive_glow');
 
   // Brass rivets along sheet-iron roaster lip
   for (let rx = 34; rx <= 64; rx += 6) {
@@ -526,9 +535,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, 18, 114, CZ - 1, 19, 116, CZ + 1, P.brassBright, 'forged_metal');
   clampBox(g, 109, 114, CZ - 1, 110, 116, CZ + 1, P.brassBright, 'forged_metal');
 
-  // Twin hanging warm brass market lanterns at front-left & front-right eaves (emissive_lamp)
-  addMarketLantern(g, 32, 67, P);
-  addMarketLantern(g, 96, 67, P);
+  // Twin hanging warm brass market lanterns at front-left & front-right eaves (emissive_glow + emissive_lamp)
+  addMarketLantern(g, 32, 69, P);
+  addMarketLantern(g, 96, 69, P);
 
   // Slender riveted iron chimney stovepipe rising cleanly through canopy (x=44..52, z=22..30, y=52..142)
   clampBox(g, 44, 52, 22, 52, 140, 30, P.ironSheet, 'forged_metal');

@@ -38,7 +38,7 @@ export const VOXEL_SIZE = 0.011;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.05,
+  strideHz: 1.58,
   breathHz: 0.46,
   breath: 0.008,
   sway: 0.052,
@@ -109,7 +109,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -11 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 16 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -121,7 +121,7 @@ const COLLIE_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.50], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   neck_1: jointLimits('neck_1', false, { rx: [-0.34, 0.46], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.38 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.46 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.40], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.44 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.42], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.48 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.44], ry: [-0.56, 0.56], rz: [-0.28, 0.28], bend: 0.50 }),
@@ -144,9 +144,9 @@ const PALETTE = Object.freeze({
   collarDark: 0x621e16,
   bellBrass: 0xdba944,
   bellBright: 0xf2c866,
-  gum: 0xc27076,
-  palate: 0x995056,
-  tongue: 0xd87c82,
+  gum: 0x8f4e54,
+  palate: 0x6e3a40,
+  tongue: 0xad5e66,
 });
 
 function furHash(x, y, z) {
@@ -177,18 +177,15 @@ const neckProfile = axialProfile([
   [33, 50.8, 5.0, 5.4],
 ]);
 
-// Keen herding-dog skull with crisp white blaze tapering cleanly to glossy black nose.
+// Balanced border collie skull with clear forehead stop and fuller proportional muzzle [0, 47.2, 48].
 const headProfile = axialProfile([
-  [26, 51.6, 4.4, 4.6],
-  [30, 52.4, 5.6, 5.8],
-  [34, 52.0, 6.2, 6.4],
-  [38, 50.2, 5.8, 6.0],
-  [42, 48.0, 5.0, 5.4],
-  [46, 45.8, 4.4, 4.8],
-  [50, 43.6, 3.8, 4.2],
-  [53, 41.8, 3.2, 3.4],
-  [56, 40.4, 2.6, 2.6],
-  [58, 39.6, 1.8, 2.0],
+  [26, 51.6, 5.0, 5.2],
+  [30, 52.6, 6.2, 6.2],
+  [34, 52.2, 6.6, 6.6],
+  [38, 50.6, 5.8, 5.8],
+  [41, 49.0, 4.6, 4.6],
+  [45, 47.8, 3.8, 3.8],
+  [48, 47.2, 3.0, 3.0],
 ]);
 
 // Sweeping feathered border collie brush tail curving gently back and up at the white tip.
@@ -231,13 +228,13 @@ function shadeNeck(x, y, z, v, u) {
 
 function shadeHead(x, y, z, v, u) {
   // Glossy black wet canine nose pad at snout tip
-  if (z >= 55 && v > -0.25) return PALETTE.noseBlack;
+  if (z >= 46 && v > -0.20) return PALETTE.noseBlack;
   // Crisp snow-white central forehead blaze running down nose bridge to muzzle
   if (Math.abs(u) < 0.24 && v > 0.08) {
     return PALETTE.coatWhite;
   }
   // Snow-white lower muzzle & chin cheeks
-  if (z >= 45 && v < 0.15) {
+  if (z >= 39 && v < 0.15) {
     return furHash(x, y, z) > 0.55 ? PALETTE.coatWhite : PALETTE.coatCream;
   }
   // Jet-black border collie facial mask over eyes & crown
@@ -278,18 +275,19 @@ function sculptCaninePaw(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 48, 36],
-    lip: (z) => Math.round(48.0 - Math.max(0, z - 36) * 0.42),
-    tip: 56,
+    hinge: [0, 48, 35],
+    lip: (z) => Math.round(47.8 - Math.max(0, z - 35) * 0.14),
+    tip: 47,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: COLLIE_JOINT_LIMITS,
+    limits: COLLIE_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -378,26 +376,36 @@ export function buildVisual(ctx = {}) {
     neck1Plug.draw(draw.loft, PALETTE.coatWhite);
   });
 
-  // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), blaze, warm amber eyes
+  // 6. Head: balanced border collie cranium & fuller muzzle, white blaze, warm amber eyes
   const headPlug = loftSocketPlug(headProfile, 32, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 51, 32], [-9, 36, 25], [9, 60, 60], (draw) => {
-    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-5.4, 48.5, 34.0, 4.0], [5.4, 48.5, 34.0, 4.0]], PALETTE.coatBlack);
+  part('head', 'neck_1', [0, 51, 32], [-9, 43, 25], [9, 60, 50], (draw) => {
     headPlug.draw(draw.loft, PALETTE.coatBlack);
-    draw.loft(headProfile, 28, 58, mouth.upper);
+    draw.loft(headProfile, 28, 48, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
 
     // Expressive warm amber-brown border collie eyes with bright catchlight
     for (const s of [-1, 1]) {
-      draw.point(s * 6, 51, 38, PALETTE.eyeAmber);
-      draw.point(s * 6, 51, 39, PALETTE.eyeDark);
-      draw.point(s * 6, 52, 38, PALETTE.sclera);
-      draw.point(s * 6, 52, 39, PALETTE.eyeAmber);
+      draw.point(s * 6, 51, 37, PALETTE.eyeAmber);
+      draw.point(s * 6, 51, 38, PALETTE.eyeDark);
+      draw.point(s * 6, 52, 37, PALETTE.sclera);
+      draw.point(s * 6, 52, 38, PALETTE.eyeAmber);
     }
   });
 
-  // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 48, 36], [-7, 35, 32], [7, 51, 57], (draw) => {
-    draw.loft(headProfile, 35, 57, mouth.lower);
+  // 7. Articulated Lower Jaw (`jaw`, masked outer edge & solid white chin for LOD1 safety)
+  part('jaw', 'head', [0, 48, 35], [-7, 42, 33], [7, 50, 49], (draw) => {
+    draw.loft(headProfile, 35, 47, (x, y, z, v, u, depth) => {
+      if (y < Math.round(47.8 - Math.max(0, z - 35) * 0.14) && (Math.abs(u) >= 0.66 || z >= 46)) return shadeHead(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
+    draw.rod([[-1.8, 45.2, 39.0, 1.3], [1.8, 45.2, 39.0, 1.3]], PALETTE.coatWhite);
   });
 
   // 8 & 9. Semi-Pricked Folded-Tip Border Collie Ears (`ear_L`, `ear_R`)
@@ -510,6 +518,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -531,7 +540,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.209, y: 0, z: -0.57 }),
-  max: Object.freeze({ x: 0.209, y: 0.722, z: 0.66 }),
+  max: Object.freeze({ x: 0.209, y: 0.722, z: 0.55 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

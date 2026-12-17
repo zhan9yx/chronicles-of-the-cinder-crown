@@ -17,7 +17,7 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   CANONICAL_COORDINATES,
@@ -52,7 +52,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
   idle: 'perch',
-  strideHz: 2.6,
+  strideHz: 1.58,
   breathHz: 0.72,
   breath: 0.012,
   sway: 0.048,
@@ -285,8 +285,8 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
     solve(n, t, clip) {
-      const flapping = clip === 'fly_flap' || clip === 'takeoff' || clip === 'run' || clip === 'special';
-      const flapHz = flapping ? 11.5 : 3.2;
+      const flapping = clip === 'fly_flap' || clip === 'takeoff' || clip === 'walk' || clip === 'run' || clip === 'special';
+      const flapHz = flapping ? 14.0 : 3.2;
       const flapAmp = flapping ? 0.68 : clip === 'fly_glide' ? 0.12 : 0.24;
       if (n.name.startsWith('wing_')) {
         const phase = n.name.endsWith('_tip') ? 0.55 : n.name.endsWith('_wrist') ? 0.35 : n.name.endsWith('_inner') ? 0.18 : 0;
@@ -299,9 +299,14 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
 
   const part = sculptor(kernel);
 
-  // 1. TORSO (velvety obsidian thorax with golden pollen tufts, z = -4..8)
-  part('torso', 'root', [0, 18, 2], [-6, 12, -6], [6, 23, 10], (draw) => {
+  // 1. TORSO (velvety obsidian thorax with golden pollen tufts & tucked fore/hind insect legs, z = -4..8)
+  part('torso', 'root', [0, 18, 2], [-7, 10, -7], [7, 23, 10], (draw) => {
     draw.loft(BODY_PROFILE, -4, 8, bodyShade);
+    // Subtle tucked slender insect forelegs & hindlegs for authentic 6-legged butterfly silhouette
+    for (const s of [-1, 1]) {
+      draw.rod([[s * 2.4, 15.0, 5.5, 0.7], [s * 3.8, 12.0, 7.0, 0.55]], PAL.obsidian);
+      draw.rod([[s * 2.4, 14.8, -1.5, 0.7], [s * 4.0, 11.8, -3.5, 0.55]], PAL.obsidian);
+    }
   });
 
   // 2. HEAD (large iridescent compound eyes & oralSculpt upper mouth)
@@ -318,7 +323,10 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
 
   // 3. JAW (articulated curled nectar-sipping proboscis carved by oralSculpt)
   part('jaw', 'head', [0, 17, 11], [-3, 10, 10], [3, 19, 19], (draw) => {
-    draw.loft(BODY_PROFILE, 10, 14, mouth.lower);
+    draw.loft(BODY_PROFILE, 10, 14, (x, y, z, v, u, depth) => {
+      if (y < 17.2 - 0.1 * (z - 11) && Math.abs(u) >= 0.65) return PAL.obsidian;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     // Delicate spiral curled proboscis unfurling forward and downward
     draw.rod(
       [
@@ -379,29 +387,26 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
     });
   }
 
-  // 7. DELICATE LANDING LEGS & BLOSSOM PERCH PADS FLUSH AT y = 0
+  // 7. DELICATE DARK CHITIN INSECT LEGS & TARSI FLUSH AT y = 0
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const lx = s * 3.0;
+    const lx = s * 2.8;
 
-    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 7, -4], [lx + 4, 16, 7], (draw) => {
-      draw.rod([[lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.0, 2.8, 0.9]], PAL.obsidian);
+    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 7, -3], [lx + 4, 16, 7], (draw) => {
+      draw.rod([[lx, 14.5, 2.0, 0.9], [lx + s * 1.4, 9.0, 2.6, 0.8]], PAL.obsidian);
     });
 
     part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1.4, 9, 3], [lx - 4, 2, -2], [lx + 5, 11, 7], (draw) => {
-      draw.rod([[lx + s * 1.4, 9.2, 2.8, 0.9], [lx + s * 2.0, 3.0, 3.2, 0.85]], PAL.chitinDark);
+      draw.rod([[lx + s * 1.4, 9.2, 2.6, 0.8], [lx + s * 2.0, 3.0, 3.0, 0.75]], PAL.chitinDark);
     });
 
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2.0, 3, 3], [lx - 5, 0, -3], [lx + 6, 5, 9], (draw) => {
-      // Tarsal claws resting on a tiny wildflower blossom petal pad flush at y = 0
-      draw.rod([[lx + s * 2.0, 3.0, 3.2, 0.8], [lx + s * 2.0, 1.2, 4.4, 0.8]], PAL.obsidian);
-      draw.rod(
-        [
-          [lx + s * 1.2, 0.8, 2.5, 2.2],
-          [lx + s * 2.0, 0.8, 4.5, 2.2],
-        ],
-        (x, y, z) => (y === 0 ? PAL.stemGreen : Math.abs(z - 3.5) < 1.2 ? PAL.petalCenter : PAL.petalPink),
-      );
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2.0, 3, 3], [lx - 4, 0, -2], [lx + 5, 5, 8], (draw) => {
+      // Slender dark chitin tarsus & twin delicate insect claws flush at y = 0..1 (survives LOD1 step=2)
+      draw.rod([[lx + s * 2.0, 3.0, 3.0, 0.8], [lx + s * 2.0, 1.0, 3.8, 0.85]], PAL.obsidian);
+      draw.rod([[lx + s * 2.0, 0.8, 3.4, 0.8], [lx + s * 1.4, 0.5, 5.2, 0.65]], PAL.chitinDark);
+      draw.rod([[lx + s * 2.0, 0.8, 3.4, 0.8], [lx + s * 2.7, 0.5, 5.0, 0.65]], PAL.chitinDark);
+      draw.point(Math.round(lx + s * 2.0), 0, 3, PAL.obsidian);
+      draw.point(Math.round(lx + s * 2.0), 0, 4, PAL.obsidian);
     });
   }
 
@@ -417,6 +422,60 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
       applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'iridescent_scale');
     }
   }
+
+  // Post-driver hover-flutter overlay so `walk`/`run` actively flap wings & bob body (CreatureActions tucks wings when air=0)
+  const applyHoverFlutter = (joints, t, clip) => {
+    const a = String(clip || 'idle').toLowerCase();
+    if (a !== 'walk' && a !== 'run' && a !== 'backstep') return;
+    const jmap = Array.isArray(joints) ? Object.fromEntries(joints.map((j) => [j.name, j])) : joints;
+    const phase = t * (a === 'run' ? 17.5 : 14.0);
+    const wave = Math.sin(phase);
+    const touched = [];
+    const torso = jmap.torso;
+    if (torso) {
+      torso.position.y = torso.pivotLocal.y + 0.030 * (0.55 - 0.45 * Math.cos(phase));
+      torso.rotation.x = 0.14 * wave;
+      torso.rotation.z = 0.06 * Math.sin(phase * 0.5);
+      touched.push(torso);
+    }
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? 'L' : 'R';
+      const sh = jmap[`wing_${side}_shoulder`];
+      const inn = jmap[`wing_${side}_inner`];
+      const wr = jmap[`wing_${side}_wrist`];
+      const tp = jmap[`wing_${side}_tip`];
+      if (sh) { sh.rotation.y = s * 0.06; sh.rotation.z = s * (0.04 + 0.82 * wave); sh.rotation.x = 0.10 * Math.cos(phase); touched.push(sh); }
+      if (inn) { inn.rotation.y = 0; inn.rotation.z = s * 0.46 * Math.sin(phase - 0.35); touched.push(inn); }
+      if (wr) { wr.rotation.y = 0; wr.rotation.z = s * 0.34 * Math.sin(phase - 0.65); touched.push(wr); }
+      if (tp) { tp.rotation.y = 0; tp.rotation.z = s * 0.26 * Math.sin(phase - 0.90); touched.push(tp); }
+      const lu = jmap[`leg_${side}_upper`];
+      if (lu) { lu.rotation.x = 0.34 + 0.14 * wave; touched.push(lu); }
+    }
+    for (const k of ['tail_0', 'tail_1', 'ear_L', 'ear_R']) {
+      if (jmap[k]) { jmap[k].rotation.x += 0.12 * wave; touched.push(jmap[k]); }
+    }
+    for (const j of touched) commitJoint(j);
+  };
+
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animateButterfly(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyHoverFlutter(handle.joints, t, clip);
+    return res;
+  };
+  handle.bindMotion = function bindButterflyMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    driver.update = function updateButterfly(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyHoverFlutter(driver.handle.joints, t, clip);
+      return res;
+    };
+    return driver;
+  };
 
   return handle;
 }

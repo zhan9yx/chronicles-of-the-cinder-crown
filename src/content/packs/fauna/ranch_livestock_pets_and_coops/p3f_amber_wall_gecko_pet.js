@@ -36,7 +36,7 @@ export const VOXEL_SIZE = 0.0065;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.30,
+  strideHz: 1.60,
   breathHz: 0.52,
   breath: 0.006,
   sway: 0.072,
@@ -106,7 +106,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -6.4 * VOXEL_SIZE, 22 * VOXEL_SIZE]),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 15 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -117,7 +117,7 @@ const GECKO_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.22, 0.22], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.28 }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.36], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.66], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.32], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.28], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.42 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.28, 0.28], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.42 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.28, 0.28], ry: [-0.42, 0.42], rz: [-0.20, 0.20], bend: 0.42 }),
@@ -135,9 +135,9 @@ const PALETTE = Object.freeze({
   eyePupil: 0x16120e,
   eyeGlint: 0xfffaf0,
   nostril: 0x6b3a14,
-  gum: 0xd87c84,
-  palate: 0xb6626a,
-  tongue: 0xf08c96,
+  gum: 0x9e5b5c,
+  palate: 0x7c4446,
+  tongue: 0xb86c70,
 });
 
 function spotHash(x, y, z) {
@@ -176,17 +176,15 @@ const neckProfile = axialProfile([
   [21, 17.4, 5.0, 4.6],
 ]);
 
-// Broad triangular gecko skull sloping gently to rounded snout [0, 10.6, 38].
+// Compact broad triangular gecko skull with cute rounded snout [0, 15.2, 31].
 const headProfile = axialProfile([
-  [11, 17.6, 4.8, 4.6],
-  [15, 18.2, 6.6, 5.8],
-  [19, 18.0, 7.6, 6.2],
-  [23, 16.8, 6.8, 5.8],
-  [27, 15.2, 5.6, 5.0],
-  [31, 13.6, 4.6, 4.2],
-  [35, 11.6, 3.4, 3.4],
-  [38, 10.4, 2.6, 2.6],
-  [40, 9.8, 2.0, 2.0],
+  [11, 17.6, 5.0, 4.6],
+  [15, 18.2, 7.0, 5.8],
+  [19, 18.0, 8.0, 6.2],
+  [23, 17.2, 7.0, 5.4],
+  [26, 16.4, 5.4, 4.4],
+  [29, 15.6, 3.6, 3.2],
+  [31, 15.2, 2.4, 2.2],
 ]);
 
 // Plump, nutrient-storing fusiform gecko tail (thickest in middle tail_1, tapering cleanly to tip).
@@ -211,9 +209,9 @@ function shadeBody(x, y, z, v, u) {
 }
 
 function shadeHead(x, y, z, v, u) {
-  if (z >= 35 && v > 0.05 && Math.abs(u) > 0.35) return PALETTE.nostril;
+  if (z >= 27 && z <= 29 && v > 0.12 && Math.abs(u) > 0.38) return PALETTE.nostril;
   if (v < -0.36) return PALETTE.bellyCream;
-  if (v > 0.30 && z <= 32 && isGeckoSpot(x, z)) return PALETTE.spotDark;
+  if (v > 0.30 && z <= 25 && isGeckoSpot(x, z)) return PALETTE.spotDark;
   if (v > 0.55) return PALETTE.amberBright;
   return PALETTE.amberMain;
 }
@@ -253,18 +251,19 @@ function sculptGeckoToePadFoot(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 17, 18],
-    lip: (z) => Math.round(16.8 - Math.max(0, z - 18) * 0.37),
-    tip: 39,
+    hinge: [0, 16, 19],
+    lip: (z) => Math.round(15.8 - Math.max(0, z - 19) * 0.12),
+    tip: 30,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: GECKO_JOINT_LIMITS,
+    limits: GECKO_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -327,32 +326,42 @@ export function buildVisual(ctx = {}) {
     neck0Plug.draw(draw.loft, PALETTE.amberMain);
   });
 
-  // 7. Head (broad triangular gecko cranium, big glossy golden slit-pupil eyes, upper oral cavity)
+  // 7. Head (broad triangular gecko cranium, big glossy golden slit-pupil eyes, compact rounded snout)
   const headPlug = loftSocketPlug(headProfile, 16, -1, 0.44, 2);
-  part('head', 'neck_0', [0, 17, 16], [-10, 7, 10], [10, 26, 42], (draw) => {
-    // Full cheek housing behind jaw hinge (drawn BEFORE oralSculpt)
-    draw.rod([[-6.4, 17.6, 16.2, 4.4], [6.4, 17.6, 16.2, 4.4]], PALETTE.amberMain);
+  part('head', 'neck_0', [0, 17, 16], [-10, 11, 10], [10, 26, 33], (draw) => {
     headPlug.draw(draw.loft, PALETTE.amberMain);
-    draw.loft(headProfile, 13, 40, mouth.upper);
+    draw.loft(headProfile, 13, 31, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.48 || z >= 27)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
 
     // Big glossy golden bulging gecko eyes with crisp vertical dark slit pupil & catchlight
     for (const s of [-1, 1]) {
       draw.rod(
         [
-          [s * 5.8, 19.6, 23.0, 2.2],
-          [s * 6.4, 19.8, 23.8, 1.9],
+          [s * 5.8, 19.6, 21.0, 2.2],
+          [s * 6.4, 19.8, 22.0, 1.9],
         ],
         PALETTE.eyeGold,
       );
-      draw.point(s * 8, 19, 24, PALETTE.eyePupil);
-      draw.point(s * 8, 20, 24, PALETTE.eyePupil);
-      draw.point(s * 8, 21, 23, PALETTE.eyeGlint);
+      draw.point(s * 8, 19, 22, PALETTE.eyePupil);
+      draw.point(s * 8, 20, 22, PALETTE.eyePupil);
+      draw.point(s * 8, 21, 21, PALETTE.eyeGlint);
     }
   });
 
-  // 8. Articulated Lower Gecko Jaw with oral cavity, gums, pink tongue, and condyle plug
-  part('jaw', 'head', [0, 17, 18], [-9, 6, 13], [9, 22, 40], (draw) => {
-    draw.loft(headProfile, 17, 39, mouth.lower);
+  // 8. Articulated Lower Gecko Jaw with masked outer edge & solid chin for LOD1 safety
+  part('jaw', 'head', [0, 16, 19], [-8, 10, 17], [8, 18, 32], (draw) => {
+    draw.loft(headProfile, 19, 30, (x, y, z, v, u, depth) => {
+      if (y < Math.round(15.8 - Math.max(0, z - 19) * 0.12) && (Math.abs(u) >= 0.64 || z >= 28)) return shadeHead(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.48 || z >= 27)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
+    draw.rod([[-2.0, 13.0, 23.0, 1.3], [2.0, 13.0, 23.0, 1.3]], PALETTE.bellyCream);
   });
 
   // 9-14. Forelegs: Splayed Gecko Arm -> Lower Foreleg (y >= 3) -> Wide Adhesive Toe-Pad Foot (y = 0..5)
@@ -429,6 +438,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -450,7 +460,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.10, y: 0, z: -0.32 }),
-  max: Object.freeze({ x: 0.10, y: 0.17, z: 0.26 }),
+  max: Object.freeze({ x: 0.10, y: 0.17, z: 0.21 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

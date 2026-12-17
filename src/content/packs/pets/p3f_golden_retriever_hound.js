@@ -29,7 +29,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
-  strideHz: 1.85,
+  strideHz: 1.50,
   breathHz: 0.42,
   breath: 0.016,
   sway: 0.056,
@@ -55,9 +55,9 @@ function makePalette() {
     cobaltShadow: paint('silk', 0x1c3d7a),
     brassTag: paint('metal', 0xe6ba4c),
     pawPad: paint('ashlar', 0x362c28),
-    oralGumHex: 0xc96c78,
-    oralPalateHex: 0xa24c58,
-    oralTongueHex: 0xec8694,
+    oralGumHex: 0x9c525c,
+    oralPalateHex: 0x7a3c44,
+    oralTongueHex: 0xc26c78,
   };
 }
 
@@ -100,7 +100,7 @@ function makeLimits() {
     torso: jointLimits('torso', false, { rx: [-0.36, 0.40], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
     neck: jointLimits('neck', false, { rx: [-0.52, 0.96], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
     head: jointLimits('head', false, { rx: [-0.48, 0.72], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
-    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.54], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.38], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.35, 0.35], ry: [-0.25, 0.25], rz: [-0.42, 0.42] }),
     ear_R: jointLimits('ear_R', false, { rx: [-0.35, 0.35], ry: [-0.25, 0.25], rz: [-0.42, 0.42] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.58, 0.68], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
@@ -137,56 +137,31 @@ function makeMotionFit() {
 
 function applyRetrieverMotion(n, t, clip) {
   const a = String(clip || 'idle').toLowerCase();
+  const key = n.name;
 
-  // Happy feathered retriever tail wag
-  const tail = ['tail_0', 'tail_1', 'tail_2'];
-  for (let i = 0; i < tail.length; i++) {
-    const j = n[tail[i]];
-    if (!j) continue;
-    const ph = t * 4.4 - i * 0.55;
+  if (key.startsWith('tail_')) {
+    const i = Number(key.slice(5)) || 0;
+    const ph = t * 4.2 - i * 0.55;
     if (a === 'sleep') {
-      j.rotation.y += 0.28;
-      j.rotation.x -= 0.12;
+      n.rotation.y += 0.24;
+      n.rotation.x -= 0.10;
     } else if (a === 'run' || a === 'attack_pounce') {
-      j.rotation.y += 0.34 * Math.sin(ph * 1.3);
-      j.rotation.x += 0.14 * Math.cos(ph);
-    } else if (a === 'prowl') {
-      j.rotation.y += 0.10 * Math.sin(ph * 0.6);
-      j.rotation.x -= 0.12;
+      n.rotation.y += 0.30 * Math.sin(ph * 1.3);
+      n.rotation.x += 0.12 * Math.cos(ph);
     } else {
-      j.rotation.y += 0.38 * Math.sin(ph);
-      j.rotation.x += 0.08 * Math.cos(ph * 0.8);
+      n.rotation.y += 0.32 * Math.sin(ph);
+      n.rotation.x += 0.06 * Math.cos(ph * 0.8);
     }
-  }
-
-  // Soft drooping ears bounce gently with stride or curiosity
-  const earFlop = (a === 'run' || a === 'walk') ? 0.16 * Math.sin(t * 7.2) : 0.05 * Math.sin(t * 2.2);
-  if (n.ear_L) n.ear_L.rotation.z -= earFlop;
-  if (n.ear_R) n.ear_R.rotation.z += earFlop;
-
-  // Graze lowers snout close to ground to sniff truffles / dropped chests
-  if (a === 'graze') {
-    const sniff = Math.sin(t * 4.6);
-    if (n.torso) n.torso.rotation.x += 0.18;
-    if (n.neck) n.neck.rotation.x += 0.72 + 0.07 * sniff;
-    if (n.head) n.head.rotation.x += 0.36 - 0.05 * sniff;
-    if (n.jaw) n.jaw.rotation.x += 0.08 + 0.06 * Math.abs(sniff);
-  } else if (a === 'idle') {
-    // Friendly subtle panting jaw rhythm
-    if (n.jaw) n.jaw.rotation.x += 0.08 + 0.04 * Math.sin(t * 3.8);
-  } else if (a === 'attack_bite' || a === 'attack') {
-    const snap = Math.max(0, Math.sin(t * 7.0));
-    if (n.jaw) n.jaw.rotation.x += 0.44 * snap;
-  } else if (a === 'roar' || a === 'special') {
-    const bark = Math.max(0, Math.sin(t * 5.8));
-    if (n.neck) n.neck.rotation.x -= 0.16;
-    if (n.jaw) n.jaw.rotation.x += 0.36 * bark;
-  } else if (a === 'sleep') {
-    if (n.neck) {
-      n.neck.rotation.x += 0.46;
-      n.neck.rotation.y += 0.24;
-    }
-    if (n.head) n.head.rotation.x += 0.22;
+  } else if (key === 'ear_L' || key === 'ear_R') {
+    const earFlop = (a === 'run' || a === 'walk') ? 0.14 * Math.sin(t * 6.8) : 0.04 * Math.sin(t * 2.2);
+    n.rotation.z += (key === 'ear_L' ? -earFlop : earFlop);
+  } else if (key === 'jaw' && (a === 'attack_bite' || a === 'attack')) {
+    n.rotation.x += 0.30 * Math.max(0, Math.sin(t * 6.5));
+  } else if (key === 'neck' && a === 'sleep') {
+    n.rotation.x += 0.42;
+    n.rotation.y += 0.22;
+  } else if (key === 'head' && a === 'sleep') {
+    n.rotation.x += 0.18;
   }
 }
 
@@ -205,14 +180,15 @@ export function buildVisual(ctx = {}) {
   const jawHinge = [0, 43, 35];
   const mouth = oralSculpt(profile, {
     hinge: jawHinge,
-    lip: z => 44.8 - (z - 35) * 0.06,
-    tip: 48,
+    lip: z => 44.0 - (z - 35) * 0.08,
+    tip: 47,
     baleen: false,
     skin: retrieverSkin,
     gum: pal.oralGumHex,
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
+  const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
 
   const limits = makeLimits();
   const motionFit = makeMotionFit();
@@ -295,18 +271,25 @@ export function buildVisual(ctx = {}) {
     box(point, -1, 33, 26, 1, 35, 28, pal.brassTag);
   });
 
-  // 4. Head (broad friendly retriever cranium, warm dark eyes, dark nose)
+  // 4. Head (broad friendly retriever cranium, solid upper muzzle seamlessly joined to dark nose)
   const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
   part('head', 'neck', [0, 47, 32], [-11, 37, headPlug.from - 2], [11, 57, 51], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.honeyGold);
-    mouth.upper(loft);
+    loft(profile, 32, 48, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return retrieverSkin(x, y, z, v);
+      return c;
+    });
+    // Solid upper muzzle bridge reinforcing seamless attachment to nose leather across LOD0 & LOD1
+    box(point, -2, 44, 42, 2, 47, 48, pal.honeyGold);
     for (const s of [-1, 1]) {
-      // Warm dark expressive retriever eyes + gentle golden brow ridge
-      box(point, s * 4, 47, 41, s * 5, 48, 42, pal.darkEye);
-      rod([[s * 3.5, 50.2, 39.5, 1.8], [s * 5.2, 49.5, 40.5, 1.5]], pal.creamFeather);
+      // Warm dark expressive retriever eyes sitting cleanly on outer cheek surface + gentle cream brow
+      box(point, s * 5, 47, 40, s * 6, 48, 42, pal.darkEye);
+      rod([[s * 3.8, 50.2, 39.5, 1.8], [s * 5.6, 49.5, 40.5, 1.5]], pal.creamFeather);
     }
-    // Dark retriever leather nose
-    box(point, -2, 44, 48, 2, 46, 50, pal.noseBlack);
+    // Dark retriever leather nose seated firmly into upper muzzle tip (z = 47..50 overlaps loft)
+    box(point, -2, 44, 47, 2, 46, 50, pal.noseBlack);
   });
 
   // 5. Soft Drooping Velvety Ears (articulated ear_L & ear_R)
@@ -324,10 +307,16 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  // 6. Articulated Jaw (OralSculpt lower jaw + cream chin)
-  part('jaw', 'head', jawHinge, [-6, 38, 34], [6, 46, 49], ({ point, loft }) => {
-    mouth.lower(loft);
-    box(point, -2, 40, 36, 2, 41, 46, pal.creamFeather);
+  // 6. Articulated Jaw (OralSculpt lower jaw + cream chin flush beneath upper muzzle)
+  part('jaw', 'head', jawHinge, [-7, 38, 34], [7, 46, 49], ({ point, loft }) => {
+    loft(profile, jawHinge[2], 47, (x, y, z, v, u, depth) => {
+      if (y < 44.0 - (z - 35) * 0.08 && (Math.abs(u) >= 0.68 || z >= 46)) return pal.creamFeather(x, y, z);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return pal.creamFeather(x, y, z);
+      return c;
+    });
+    box(point, -2, 40, 36, 2, 42, 46, pal.creamFeather);
   });
 
   // 7. Feathered 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)
@@ -374,7 +363,9 @@ export function buildVisual(ctx = {}) {
     });
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.groundOffsetY = 0;
+  return handle;
 }
 
 export function createInstance(ctx = {}) {

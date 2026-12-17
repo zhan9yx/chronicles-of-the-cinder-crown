@@ -99,35 +99,36 @@ function buildPanpipesVoxels(lod) {
   const coarse = lod >= 1;
   const g = grid(W, H, D, VS);
 
-  const TOP_Y = 50;
   const PIPE_COUNT = 11;
 
-  // Compute centers & dimensions for 11 graduated silver-birch pipes in a gentle ergonomic arc
+  // Compute centers & dimensions for 11 graduated silver-birch pipes in a gentle ergonomic arc.
+  // Every pipe's wax-sealed bottom sits solidly flush at y = 0 so the entire instrument rests flat on the ground.
   const pipes = [];
   let cursorX = 8.5;
   for (let i = 0; i < PIPE_COUNT; i++) {
     const t = i / (PIPE_COUNT - 1); // 0 = longest bass pipe, 1 = shortest treble pipe
     const outerR = 2.5 - t * 0.45; // 2.5 vx -> 2.05 vx
     const boreR = 1.25 - t * 0.2;  // 1.25 vx -> 1.05 vx hollow bore
-    const botY = Math.round(Math.pow(t, 1.15) * 26); // 0 -> 26 (lengths 51 -> 25 vx)
+    const botY = 0;
+    const topY = Math.round(50 - Math.pow(t, 1.08) * 24); // 50 -> 26 (0.255m -> 0.135m handheld height)
     // Gentle concave arc curving toward the musician
-    const pz = CZ - Math.sin(t * Math.PI) * 2.8;
-    pipes.push({ i, t, cx: cursorX, cz: pz, outerR, boreR, botY });
+    const pz = CZ - Math.sin(t * Math.PI) * 2.4;
+    pipes.push({ i, t, cx: cursorX, cz: pz, outerR, boreR, botY, topY });
     cursorX += outerR * 1.92;
   }
 
   // 1. Sculpt 11 Graduated Silver-Birch Pipes with Real Hollow Top Bores (g.clear)
   for (const p of pipes) {
     const ri = Math.ceil(p.outerR);
-    for (let y = p.botY; y <= TOP_Y; y++) {
+    for (let y = p.botY; y <= p.topY; y++) {
       for (let dz = -ri; dz <= ri; dz++) {
         for (let dx = -ri; dx <= ri; dx++) {
           const d = Math.hypot(dx, dz);
           if (d <= p.outerR) {
-            if (y <= p.botY + 1) {
-              // Dark beeswax-sealed closed pipe bottom
+            if (y <= p.botY + 2) {
+              // Dark beeswax-sealed closed pipe bottom flush at y = 0..2 (survives LOD1 step=2)
               setSafe(g, p.cx + dx, y, p.cz + dz, PALETTE.waxPlug, 'wood');
-            } else if (y === TOP_Y) {
+            } else if (y === p.topY) {
               // Smoothly sanded pale birch mouthpiece lip
               setSafe(g, p.cx + dx, y, p.cz + dz, PALETTE.birchCream, 'wood');
             } else {
@@ -147,10 +148,10 @@ function buildPanpipesVoxels(lod) {
       }
     }
 
-    // Hollow out the top mouthpiece cavity cleanly via g.clear() (depth ~14 vx from TOP_Y)
-    const boreDepth = Math.min(15, TOP_Y - p.botY - 4);
+    // Hollow out the top mouthpiece cavity cleanly via g.clear() (depth ~14 vx from topY)
+    const boreDepth = Math.min(14, p.topY - p.botY - 5);
     const bi = Math.ceil(p.boreR);
-    for (let y = TOP_Y - boreDepth; y <= TOP_Y; y++) {
+    for (let y = p.topY - boreDepth; y <= p.topY; y++) {
       for (let dz = -bi; dz <= bi; dz++) {
         for (let dx = -bi; dx <= bi; dx++) {
           if (Math.hypot(dx, dz) <= p.boreR) {
@@ -162,7 +163,6 @@ function buildPanpipesVoxels(lod) {
   }
 
   // 2. Twin Woven Rattan & Engraved Brass Binding Bands with Botanical Leaf Relief
-  // 2a. Upper horizontal curved binding strap (Y: 38..44) wrapping all 11 pipes
   const firstP = pipes[0];
   const lastP = pipes[PIPE_COUNT - 1];
   const xStart = Math.floor(firstP.cx - firstP.outerR - 1);
@@ -170,22 +170,21 @@ function buildPanpipesVoxels(lod) {
 
   for (let x = xStart; x <= xEnd; x++) {
     const u = Math.max(0, Math.min(1, (x - firstP.cx) / Math.max(1, lastP.cx - firstP.cx)));
-    const arcZ = CZ - Math.sin(u * Math.PI) * 2.8;
-    const bandHalfZ = 3.2 - u * 0.35;
+    const arcZ = CZ - Math.sin(u * Math.PI) * 2.4;
+    const bandHalfZ = 3.1 - u * 0.35;
 
-    // Upper horizontal band (Y: 38..44)
-    for (let y = 38; y <= 44; y++) {
+    // 2a. Lower horizontal level binding strap (Y: 4..10) wrapping all 11 grounded pipes
+    for (let y = 4; y <= 10; y++) {
       for (let dz = -4; dz <= 4; dz++) {
         if (Math.abs(dz) > bandHalfZ) continue;
-        // Only paint outer strap shell so we never plug inner pipe hollows
         if (Math.abs(dz) < bandHalfZ - 1.2 && x > xStart + 1 && x < xEnd - 1) continue;
-        const isBrassTrim = y === 38 || y === 44;
-        const isCenterLeaf = y >= 39 && y <= 43 && dz > 0 && Math.abs(u - 0.5) < 0.22;
+        const isBrassTrim = y === 4 || y === 10;
+        const isCenterLeaf = y >= 5 && y <= 9 && dz > 0 && Math.abs(u - 0.5) < 0.22;
         if (isBrassTrim) {
-          setSafe(g, x, y, arcZ + dz, y === 44 ? PALETTE.brassBright : PALETTE.brassGold, 'metallic_forged');
+          setSafe(g, x, y, arcZ + dz, y === 10 ? PALETTE.brassBright : PALETTE.brassGold, 'metallic_forged');
         } else if (isCenterLeaf) {
-          // Carved brass botanical leaf-motif clasp centered on front of upper band
-          const leafWave = Math.abs((y - 41) - Math.sin((u - 0.5) * 26) * 1.4) <= 0.9;
+          // Carved brass botanical leaf-motif clasp centered on front of lower band
+          const leafWave = Math.abs((y - 7) - Math.sin((u - 0.5) * 26) * 1.4) <= 0.9;
           const col = leafWave ? PALETTE.brassBright : PALETTE.brassAged;
           setSafe(g, x, y, arcZ + dz, col, 'metallic_forged');
         } else {
@@ -197,10 +196,10 @@ function buildPanpipesVoxels(lod) {
       }
     }
 
-    // 2b. Lower slanted rattan & brass carved brace following the graduated pipe bottoms
-    const lowerCy = Math.round(16 + Math.pow(u, 1.12) * 16); // rises from y=16 (bass) to y=32 (treble)
+    // 2b. Upper slanted rattan & brass carved brace following the graduated pipe tops
+    const upperCy = Math.round(37 - Math.pow(u, 1.08) * 19); // slopes from y=37 (bass) to y=18 (treble)
     for (let dy = -2; dy <= 2; dy++) {
-      const y = lowerCy + dy;
+      const y = upperCy + dy;
       for (let dz = -4; dz <= 4; dz++) {
         if (Math.abs(dz) > bandHalfZ) continue;
         if (Math.abs(dz) < bandHalfZ - 1.2 && x > xStart + 1 && x < xEnd - 1) continue;
@@ -221,7 +220,7 @@ function buildPanpipesVoxels(lod) {
   if (!coarse) {
     for (let i = 0; i < 5; i++) {
       const p = pipes[i];
-      const ly = Math.round(25 + i * 2.5);
+      const ly = Math.round(24 - i * 2.0);
       setSafe(g, p.cx, ly, p.cz + p.outerR + 0.5, PALETTE.brassGold, 'metallic_forged');
       setSafe(g, p.cx, ly + 1, p.cz + p.outerR + 0.5, PALETTE.brassBright, 'metallic_forged');
     }

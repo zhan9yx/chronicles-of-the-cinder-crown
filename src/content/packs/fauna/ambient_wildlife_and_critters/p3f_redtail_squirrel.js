@@ -36,7 +36,7 @@ export const VOXEL_SIZE = 0.0065;
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
-  strideHz: 2.55,
+  strideHz: 1.62,
   breathHz: 0.58,
   breath: 0.007,
   sway: 0.064,
@@ -106,7 +106,7 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'muzzle',
       bone: 'head',
-      at: Object.freeze([0, -7 * VOXEL_SIZE, 22 * VOXEL_SIZE]),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 14 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -117,7 +117,7 @@ const SQUIRREL_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.24, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 0.26 }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.28], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
@@ -139,9 +139,9 @@ const PALETTE = Object.freeze({
   earInner: 0xe0966c,
   incisor: 0xf2d18c,
   incisorTip: 0xfff4d6,
-  gum: 0xb5686d,
-  palate: 0x924d52,
-  tongue: 0xcc747a,
+  gum: 0x8a4e52,
+  palate: 0x6d3b3f,
+  tongue: 0xa66066,
 });
 
 function furHash(x, y, z) {
@@ -170,17 +170,15 @@ const neckProfile = axialProfile([
   [21, 22.0, 5.0, 5.0],
 ]);
 
-// Rounded squirrel skull sloping down to a nimble pointed nose [0, 14.4, 38].
+// Compact rounded squirrel skull with cute short nose [0, 18.4, 30].
 const headProfile = axialProfile([
-  [10, 21.6, 4.4, 4.4],
-  [14, 22.2, 5.8, 5.6],
-  [18, 22.2, 6.6, 6.4],
-  [22, 20.8, 6.0, 5.8],
-  [26, 19.2, 5.0, 5.0],
-  [30, 17.6, 4.2, 4.2],
-  [34, 16.0, 3.4, 3.4],
-  [37, 14.8, 2.4, 2.4],
-  [39, 14.2, 1.8, 1.8],
+  [10, 21.6, 4.8, 4.6],
+  [14, 22.4, 6.4, 6.0],
+  [18, 22.4, 7.0, 6.6],
+  [22, 21.4, 6.0, 5.6],
+  [25, 20.2, 4.6, 4.2],
+  [28, 19.0, 3.0, 2.8],
+  [30, 18.4, 2.0, 2.0],
 ]);
 
 // Lower bushy tail base sweeping up-backward from the rump (-Z).
@@ -205,9 +203,9 @@ function shadeBody(x, y, z, v, u) {
 }
 
 function shadeHead(x, y, z, v, u) {
-  if (z >= 37 && v > -0.25) return PALETTE.noseDark;
-  if (v < -0.35 && Math.abs(u) < 0.65) return PALETTE.bellyCream;
-  if (z >= 31 && v < 0.15) return PALETTE.tailHighlight;
+  if (z >= 28 && v > -0.20) return PALETTE.noseDark;
+  if (v < -0.45 && Math.abs(u) < 0.52) return PALETTE.bellyCream;
+  if (z >= 25 && v < 0.15) return PALETTE.tailHighlight;
   const n = furHash(x + 7, y + 13, z + 3);
   if (v > 0.45) return n > 0.55 ? PALETTE.coatBright : PALETTE.coatMain;
   return n < 0.35 ? PALETTE.coatMid : PALETTE.coatMain;
@@ -245,18 +243,19 @@ function sculptSquirrelPaw(draw, cx, cz, isHind) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 21, 18],
-    lip: (z) => Math.round(20.4 - Math.max(0, z - 18) * 0.36),
-    tip: 37,
+    hinge: [0, 20, 19],
+    lip: (z) => Math.round(19.6 - Math.max(0, z - 19) * 0.16),
+    tip: 29,
     skin: shadeHead,
     gum: PALETTE.gum,
     palate: PALETTE.palate,
     tongue: PALETTE.tongue,
   });
+  const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     oral: mouth.meta,
-    jointLimits: SQUIRREL_JOINT_LIMITS,
+    limits: SQUIRREL_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
@@ -358,36 +357,42 @@ export function buildVisual(ctx = {}) {
     neck0Plug.draw(draw.loft, PALETTE.coatMain);
   });
 
-  // 7. Head (alert rounded squirrel cranium, cream eye rings, glossy bead eyes, incisors, upper oral cavity)
+  // 7. Head (compact rounded squirrel cranium, cream eye rings, glossy bead eyes, neat incisors)
   const headPlug = loftSocketPlug(headProfile, 16, -1, 0.44, 2);
-  part('head', 'neck_0', [0, 21, 16], [-9, 10, 10], [9, 30, 41], (draw) => {
-    // Full cheek housing behind jaw hinge (drawn BEFORE oralSculpt)
-    draw.rod([[-5.8, 20.6, 16.2, 4.2], [5.8, 20.6, 16.2, 4.2]], PALETTE.coatMain);
+  part('head', 'neck_0', [0, 21, 16], [-9, 14, 10], [9, 30, 32], (draw) => {
     headPlug.draw(draw.loft, PALETTE.coatMain);
-    draw.loft(headProfile, 13, 39, mouth.upper);
+    draw.loft(headProfile, 13, 30, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 27)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
 
-    // Paired slender rodent chisel incisors at front snout tip
-    for (const sx of [-1, 1]) {
-      draw.point(sx, 12, 38, PALETTE.incisor);
-      draw.point(sx, 11, 38, PALETTE.incisorTip);
-    }
+    // Neat tucked rodent incisors directly beneath nose button (no jagged spurs)
+    draw.point(0, 17, 29, PALETTE.incisorTip);
+    draw.point(-1, 17, 29, PALETTE.incisor);
+    draw.point(1, 17, 29, PALETTE.incisor);
 
     for (const s of [-1, 1]) {
-      // Bright bead squirrel eyes ringed with cream fur
-      draw.point(s * 5, 22, 24, PALETTE.eye);
-      draw.point(s * 5, 22, 25, PALETTE.eye);
-      draw.point(s * 5, 23, 25, PALETTE.eyeGlint);
-      draw.point(s * 5, 21, 24, PALETTE.bellyCream);
-      draw.point(s * 5, 21, 25, PALETTE.bellyCream);
+      // Bright bead squirrel eyes ringed with soft cream fur on rounded cheeks
+      draw.point(s * 5, 22, 21, PALETTE.eye);
+      draw.point(s * 5, 22, 22, PALETTE.eye);
+      draw.point(s * 5, 23, 22, PALETTE.eyeGlint);
+      draw.point(s * 5, 21, 21, PALETTE.bellyCream);
+      draw.point(s * 5, 21, 22, PALETTE.bellyCream);
     }
   });
 
-  // 8. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
-  part('jaw', 'head', [0, 21, 18], [-8, 10, 13], [8, 25, 39], (draw) => {
-    draw.loft(headProfile, 17, 38, mouth.lower);
-    for (const sx of [-1, 1]) {
-      draw.point(sx, 11, 37, PALETTE.incisorTip);
-    }
+  // 8. Articulated Lower Jaw with masked outer edge & compact solid chin for LOD1 safety
+  part('jaw', 'head', [0, 20, 19], [-7, 14, 17], [7, 22, 31], (draw) => {
+    draw.loft(headProfile, 19, 29, (x, y, z, v, u, depth) => {
+      if (y < Math.round(19.6 - Math.max(0, z - 19) * 0.16) && (Math.abs(u) >= 0.65 || z >= 28)) return shadeHead(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 27)) return shadeHead(x, y, z, v, u);
+      return c;
+    });
+    draw.rod([[-1.6, 17.0, 22.5, 1.3], [1.6, 17.0, 22.5, 1.3]], PALETTE.coatMid);
   });
 
   // 9 & 10. Prominent Pointed Tufted Squirrel Ears (`ear_L`, `ear_R`)
@@ -493,6 +498,7 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = model.complete();
+  handle.groundOffsetY = 0;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -514,7 +520,7 @@ export function build(ctx = {}) {
 
 const DEFAULT_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -0.09, y: 0, z: -0.26 }),
-  max: Object.freeze({ x: 0.09, y: 0.36, z: 0.27 }),
+  max: Object.freeze({ x: 0.09, y: 0.36, z: 0.21 }),
 });
 
 const DEFAULT_COLLIDER = Object.freeze({

@@ -2,7 +2,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
 export const ASSET_ID = 'c6_mnt_nightshade_panther';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
@@ -32,7 +32,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
-  strideHz: 1.92,
+  strideHz: 1.54,
   breathHz: 0.38,
   breath: 0.014,
   sway: 0.062,
@@ -59,9 +59,9 @@ function makePalette() {
     leatherDark: paint('silk', 0x261810),
     clawIvory: paint('ashlar', 0xe8e2d5),
     pawPad: paint('ashlar', 0x231e2a),
-    oralGumHex: 0x6b2836,
-    oralPalateHex: 0x4f1c28,
-    oralTongueHex: 0xa83e54,
+    oralGumHex: 0x5c2430,
+    oralPalateHex: 0x451822,
+    oralTongueHex: 0x8f3648,
   };
 }
 
@@ -103,7 +103,7 @@ function makeLimits() {
     torso: jointLimits('torso', false, { rx: [-0.30, 0.34], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
     neck: jointLimits('neck', false, { rx: [-0.50, 0.95], ry: [-0.55, 0.55], rz: [-0.28, 0.28] }),
     head: jointLimits('head', false, { rx: [-0.45, 0.70], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
-    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.62], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.54], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
     tail_0: jointLimits('tail_0', false, { rx: [-0.65, 0.75], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
     tail_1: jointLimits('tail_1', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
     tail_2: jointLimits('tail_2', false, { rx: [-0.65, 0.65], ry: [-0.70, 0.70], rz: [-0.35, 0.35] }),
@@ -141,47 +141,137 @@ function makeMotionFit() {
   };
 }
 
-function applyPantherMotion(n, t, clip) {
+function smooth01(v) {
+  const c = Math.max(0, Math.min(1, v));
+  return c * c * (3 - 2 * c);
+}
+
+function toJointMap(joints) {
+  if (!Array.isArray(joints)) return joints;
+  const map = Object.create(null);
+  for (const j of joints) map[j.name] = j;
+  return map;
+}
+
+function applyPantherPoseOverlay(jmap, t, clip, params) {
   const a = String(clip || 'idle').toLowerCase();
+  const isAttack = a === 'attack' || a === 'attack_bite' || a === 'attack_pounce' ||
+    a === 'attack_claw_l' || a === 'attack_claw_r' || a === 'attack_tail_sweep';
+  if (!isAttack && a !== 'roar' && a !== 'graze' && a !== 'prowl' && a !== 'sleep') return;
 
-  // Sinuous balancing feline tail
-  const tail = ['tail_0', 'tail_1', 'tail_2', 'tail_3'];
-  for (let i = 0; i < tail.length; i++) {
-    const j = n[tail[i]];
-    if (!j) continue;
-    const ph = t * 2.8 - i * 0.65;
-    if (a === 'attack_tail_sweep' || a === 'special') {
-      j.rotation.y += 0.42 * Math.sin(t * 6.0 - i * 0.45);
-      j.rotation.x += 0.14 * Math.cos(ph);
-    } else if (a === 'run' || a === 'attack_pounce') {
-      j.rotation.x += 0.18 + 0.08 * Math.sin(ph * 1.6);
-      j.rotation.y += 0.12 * Math.sin(ph);
-    } else if (a === 'sleep') {
-      j.rotation.y += 0.24;
-      j.rotation.x -= 0.08;
-    } else {
-      j.rotation.y += 0.22 * Math.sin(ph);
-      j.rotation.x += 0.08 * Math.cos(ph * 0.8);
+  const touched = new Set();
+  const touch = (k) => {
+    const j = jmap[k];
+    if (j) touched.add(j);
+    return j;
+  };
+
+  if (isAttack) {
+    const rawElapsed = Math.max(0, params?.attackElapsed ?? params?.actionElapsed ?? t);
+    const cycle = MOTION_PROFILE.windup + MOTION_PROFILE.strike + MOTION_PROFILE.recovery;
+    const e = rawElapsed % cycle;
+    // t = 0: coiled crouch; t = 0.4: full forward lunge + claw swipe + jaw snap; t = 0.75: follow-through recovery
+    const coil = smooth01(1 - e / 0.28);
+    const strike = smooth01((e - 0.16) / 0.18) * (1 - smooth01((e - 0.44) / 0.24));
+    const follow = smooth01((e - 0.42) / 0.20) * (1 - smooth01((e - 0.68) / 0.26));
+    const swipeSide = a === 'attack_claw_l' ? -1 : 1;
+
+    const pelvis = touch('pelvis');
+    if (pelvis) {
+      pelvis.position.y = pelvis.pivotLocal.y - 0.055 * coil + 0.075 * strike - 0.015 * follow;
+      pelvis.position.z = pelvis.pivotLocal.z - 0.05 * coil + 0.18 * strike + 0.05 * follow;
+      pelvis.rotation.x = 0.14 * coil - 0.24 * strike + 0.08 * follow;
+      pelvis.rotation.y = swipeSide * (0.14 * coil - 0.18 * strike + 0.10 * follow);
     }
+    const torso = touch('torso');
+    if (torso) {
+      torso.rotation.x = -0.10 * coil + 0.24 * strike - 0.06 * follow;
+      torso.rotation.y = swipeSide * (0.20 * coil - 0.30 * strike + 0.14 * follow);
+      torso.rotation.z = swipeSide * (0.10 * coil - 0.16 * strike);
+    }
+    const neck = touch('neck');
+    if (neck) {
+      neck.rotation.x = -0.22 * coil + 0.48 * strike - 0.08 * follow;
+      neck.rotation.y = -swipeSide * 0.16 * strike;
+    }
+    const head = touch('head');
+    if (head) {
+      head.rotation.x = -0.12 * coil - 0.22 * strike + 0.08 * follow;
+      head.rotation.y = -swipeSide * 0.12 * strike;
+    }
+    const jaw = touch('jaw');
+    if (jaw) {
+      jaw.rotation.x = 0.12 * coil + 0.52 * strike + 0.08 * follow;
+    }
+    const lead = swipeSide > 0 ? 'FR' : 'FL';
+    const brace = swipeSide > 0 ? 'FL' : 'FR';
+    const leadU = touch(`leg_${lead}_upper`);
+    const leadL = touch(`leg_${lead}_lower`);
+    const braceU = touch(`leg_${brace}_upper`);
+    const blU = touch('leg_BL_upper');
+    const brU = touch('leg_BR_upper');
+    if (leadU) {
+      leadU.rotation.x = -0.22 * coil - 0.88 * strike + 0.30 * follow;
+      leadU.rotation.z = -swipeSide * 0.18 * strike;
+    }
+    if (leadL) {
+      leadL.rotation.x = 0.55 * coil + 0.92 * strike + 0.20 * follow;
+    }
+    if (braceU) {
+      braceU.rotation.x = 0.24 * coil + 0.48 * strike - 0.12 * follow;
+    }
+    if (blU) blU.rotation.x = -0.18 * coil + 0.56 * strike + 0.10 * follow;
+    if (brU) brU.rotation.x = -0.18 * coil + 0.56 * strike + 0.10 * follow;
+
+    for (let i = 0; i < 4; i++) {
+      const tj = touch(`tail_${i}`);
+      if (!tj) continue;
+      tj.rotation.y += swipeSide * (-0.24 * coil + 0.42 * strike - 0.22 * follow) * (0.7 + i * 0.2);
+      tj.rotation.x += 0.22 * strike;
+    }
+  } else if (a === 'prowl') {
+    const neck = touch('neck');
+    const head = touch('head');
+    if (neck) neck.rotation.x += 0.22;
+    if (head) head.rotation.x -= 0.14;
+  } else if (a === 'roar') {
+    const snap = Math.max(0, Math.sin(t * 5.8));
+    const neck = touch('neck');
+    const jaw = touch('jaw');
+    if (neck) neck.rotation.x -= 0.18 * snap;
+    if (jaw) jaw.rotation.x = 0.48 * snap;
+  } else if (a === 'sleep') {
+    const neck = touch('neck');
+    const head = touch('head');
+    if (neck) neck.rotation.x += 0.40;
+    if (head) head.rotation.x += 0.20;
   }
 
-  // Graze lowers snout close to ground with subtle jaw motion
-  if (a === 'graze') {
-    const dip = 0.5 + 0.5 * Math.sin(t * 1.3);
-    if (n.neck) n.neck.rotation.x += 0.68 + 0.12 * dip;
-    if (n.head) n.head.rotation.x += 0.34 - 0.06 * dip;
-    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.08 * Math.abs(Math.sin(t * 4.2));
-  } else if (a === 'prowl') {
-    if (n.neck) n.neck.rotation.x += 0.24;
-    if (n.head) n.head.rotation.x -= 0.14;
-  } else if (a === 'roar' || a === 'attack_bite' || a === 'attack_pounce' || a === 'attack') {
-    const snap = Math.max(0, Math.sin(t * 5.8));
-    if (n.neck) n.neck.rotation.x -= 0.16 * snap;
-    if (n.jaw) n.jaw.rotation.x += 0.46 * snap;
-  } else if (a === 'sleep') {
-    if (n.neck) n.neck.rotation.x += 0.42;
-    if (n.head) n.head.rotation.x += 0.22;
-  }
+  for (const j of touched) commitJoint(j);
+}
+
+function wrapPantherMotion(handle) {
+  const baseAnimate = handle.animate.bind(handle);
+  const baseBindMotion = handle.bindMotion.bind(handle);
+  handle.animate = function animatePanther(t, clip = 'idle', params) {
+    const res = baseAnimate(t, clip, params);
+    if (res === false) return false;
+    applyPantherPoseOverlay(handle.joints, t, clip, params);
+    return res;
+  };
+  handle.bindMotion = function bindPantherMotion(group, dna, instanceId) {
+    const driver = baseBindMotion(group, dna, instanceId);
+    const baseUpdate = driver.update.bind(driver);
+    const jmap = toJointMap(driver.handle.joints);
+    driver.update = function updatePanther(t, clip = 'idle', params) {
+      const res = baseUpdate(t, clip, params);
+      if (res === false) return false;
+      applyPantherPoseOverlay(jmap, t, clip, params);
+      return res;
+    };
+    return driver;
+  };
+  return handle;
 }
 
 export function buildVisual(ctx = {}) {
@@ -228,7 +318,6 @@ export function buildVisual(ctx = {}) {
       motionFit,
       motionProfile: MOTION_PROFILE,
       availableActions: AVAILABLE_ACTIONS,
-      solve: applyPantherMotion,
     },
   );
 
@@ -286,7 +375,13 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 34, -1, 0.20, 2);
   part('head', 'neck', [0, 46, 34], [-9, 38, headPlug.from - 2], [9, 58, 50], ops => {
     const { point, rod, loft } = ops;
-    loft(profile, 34, 48, mouth.upper);
+    const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, 34, 48, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralHex(c) && (Math.abs(u) >= 0.72 || z >= 46)) return pantherSkin(x, y, z, v, u);
+      return c;
+    });
     headPlug.draw(loft, pal.peltObsidian);
     mouth.dentition(ops, true);
     // Silver scout brow circlet & forehead amethyst jewel
@@ -308,7 +403,14 @@ export function buildVisual(ctx = {}) {
   // 5. Jaw (OralSculpt lower jaw + lower feline fangs & solid chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-7, 36, 35], [7, 46, 49], ops => {
     const { point, rod, loft } = ops;
-    loft(profile, jawHinge[2], 48, mouth.lower);
+    const isOralHex = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, jawHinge[2], 48, (x, y, z, v, u, depth) => {
+      if (y < 43.2 - (z - 36) * 0.14 && (Math.abs(u) >= 0.68 || z >= 47)) return pantherSkin(x, y, z, v, u);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return pantherSkin(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition(ops, false);
     // Solid lower mandible chin & paired ivory lower canine fangs (guarantees non-empty LOD1)
     box(point, -3, 38, 38, 3, 40, 46, pal.peltObsidian);
@@ -394,7 +496,9 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return r.complete();
+  const handle = r.complete();
+  handle.groundOffsetY = 0;
+  return wrapPantherMotion(handle);
 }
 
 export function createInstance(ctx = {}) {
