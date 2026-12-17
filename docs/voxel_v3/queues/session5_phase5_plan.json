@@ -1,10 +1,5 @@
 {
-  "version": 1,
-  "queueId": "S5_PHASE5",
-  "description": "Session 5 Phase 5: 55 dish_tableware + 85 rigid non-water/non-cloth relic = 140 items (35 waves)",
-  "baselineSha": "PENDING",
-  "totalItems": 140,
-  "totalWaves": 35,
+  "session": "S5_PHASE5",
   "waves": [
     {
       "id": "P5F01",
