@@ -26,11 +26,27 @@ import {
   WORKWEAR_SHARED_MATERIAL_KEYS,
   buildWorkwearVisualHandle,
   buildZoneAtlasDataHandle,
-  measureWorkwearLod0,
   parseDyeHex,
 } from './workwearVoxelMesher.js';
 import { C7_DAILY_WORKWEAR_SPECS } from './dailyWorkwearSculptors.js';
 import { upgradeLegacyWardrobeEntry } from './mastercraftPart1.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+
+const PACK_ID = 'pack_c7_legacy_wardrobe_zone_meta';
+const EXPECTED_GARMENT_DECLARED_DRAW_CALLS = 2;
+const MIN_GARMENT_DECLARED_PRIMITIVES = 14;
+const MAX_GARMENT_DECLARED_PRIMITIVES = 72;
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_BOUNDS_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const DESCRIPTOR_METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const DESCRIPTOR_METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const DESCRIPTOR_METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const DESCRIPTOR_METRICS_AXIS_KEYS = new Set(DESCRIPTOR_METRICS_AXES);
+const DESCRIPTOR_METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+let _loadScopeSeq = 0;
 
 export {
   LEGACY_WARDROBE_ZONE_INDEX,
@@ -61,6 +77,330 @@ const ZERO_BOUNDS = Object.freeze({
   min: Object.freeze({ x: 0, y: 0, z: 0 }),
   max: Object.freeze({ x: 0, y: 0, z: 0 }),
 });
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertCleanMetricsKeys(obj, allowedKeys, label) {
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol key is forbidden in "${label}" of ${PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DESCRIPTOR_METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function freezeMeasuredVec3(raw, label) {
+  if (!isPlainMetricsObject(raw)) {
+    throw new TypeError(`Invalid vector "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(raw, DESCRIPTOR_METRICS_AXIS_KEYS, label);
+  const out = {};
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    const val = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = val === 0 ? 0 : val;
+  }
+  return Object.freeze(out);
+}
+
+function freezeMeasuredBounds(rawBounds, id, label) {
+  if (!isPlainMetricsObject(rawBounds)) {
+    throw new TypeError(`Invalid bounds "${label}" for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(rawBounds, DESCRIPTOR_METRICS_BOUNDS_KEYS, label);
+  const min = freezeMeasuredVec3(
+    readOwnMetricsData(rawBounds, 'min', `${label}.min`),
+    `${label}.min`
+  );
+  const max = freezeMeasuredVec3(
+    readOwnMetricsData(rawBounds, 'max', `${label}.max`),
+    `${label}.max`
+  );
+  for (let i = 0; i < DESCRIPTOR_METRICS_AXES.length; i += 1) {
+    const axis = DESCRIPTOR_METRICS_AXES[i];
+    if (min[axis] > max[axis]) {
+      throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+  }
+  return Object.freeze({ min, max });
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const val = readOwnMetricsData(obj, key, label);
+  if (typeof val !== 'number' || !Number.isSafeInteger(val) || val < 0) {
+    throw new TypeError(`Invalid integer "${label}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  return val === 0 ? 0 : val;
+}
+
+function readOptionalLod0Summary(metrics, id, rowPath) {
+  if (!Object.prototype.hasOwnProperty.call(metrics, 'lod0')) {
+    return null;
+  }
+  const lodPath = `${rowPath}.metrics.lod0`;
+  const rawLod = readOwnMetricsData(metrics, 'lod0', lodPath);
+  if (!isPlainMetricsObject(rawLod)) {
+    throw new TypeError(`Invalid lod0 payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+  }
+  assertCleanMetricsKeys(rawLod, null, lodPath);
+  const bounds = Object.prototype.hasOwnProperty.call(rawLod, 'bounds')
+    ? freezeMeasuredBounds(readOwnMetricsData(rawLod, 'bounds', `${lodPath}.bounds`), id, `${lodPath}.bounds`)
+    : null;
+  const vertexCount = Object.prototype.hasOwnProperty.call(rawLod, 'vertexCount')
+    ? readNonNegativeMetricsInt(rawLod, 'vertexCount', `${lodPath}.vertexCount`)
+    : null;
+  const drawCalls = Object.prototype.hasOwnProperty.call(rawLod, 'drawCalls')
+    ? readNonNegativeMetricsInt(rawLod, 'drawCalls', `${lodPath}.drawCalls`)
+    : null;
+  let voxelSizeMeters = null;
+  if (Object.prototype.hasOwnProperty.call(rawLod, 'voxelSizeMeters')) {
+    const rawVs = readOwnMetricsData(rawLod, 'voxelSizeMeters', `${lodPath}.voxelSizeMeters`);
+    if (typeof rawVs !== 'number' || !Number.isFinite(rawVs) || rawVs < 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" at ${lodPath} in ${PACK_ID} descriptorMetrics.json`);
+    }
+    voxelSizeMeters = rawVs === 0 ? 0 : rawVs;
+  }
+  return Object.freeze({ bounds, vertexCount, drawCalls, voxelSizeMeters });
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  if (!isPlainMetricsObject(doc)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json root must be a plain object`);
+  }
+  assertCleanMetricsKeys(doc, DESCRIPTOR_METRICS_TOP_KEYS, '$');
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const metricsById = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    if (!isPlainMetricsObject(row)) {
+      throw new TypeError(`${PACK_ID} descriptorMetrics.json ${rowPath} must be a plain object`);
+    }
+    assertCleanMetricsKeys(row, DESCRIPTOR_METRICS_ROW_KEYS, rowPath);
+    const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+    if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+      throw new TypeError(`Invalid entry id at ${rowPath}.id in ${PACK_ID} descriptorMetrics.json`);
+    }
+    if (metricsById.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+    if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+      throw new TypeError(`Invalid inputDigest for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const metrics = readOwnMetricsData(row, 'metrics', `${rowPath}.metrics`);
+    if (!isPlainMetricsObject(metrics)) {
+      throw new TypeError(`Invalid metrics payload for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    assertCleanMetricsKeys(metrics, null, `${rowPath}.metrics`);
+    const bounds = freezeMeasuredBounds(
+      readOwnMetricsData(metrics, 'bounds', `${rowPath}.metrics.bounds`),
+      id,
+      `${rowPath}.metrics.bounds`
+    );
+    const declaredVertices = readNonNegativeMetricsInt(
+      metrics,
+      'declaredVertices',
+      `${rowPath}.metrics.declaredVertices`
+    );
+    const declaredPrimitives = readNonNegativeMetricsInt(
+      metrics,
+      'declaredPrimitives',
+      `${rowPath}.metrics.declaredPrimitives`
+    );
+    const declaredDrawCalls = readNonNegativeMetricsInt(
+      metrics,
+      'declaredDrawCalls',
+      `${rowPath}.metrics.declaredDrawCalls`
+    );
+    const rawVoxelSize = readOwnMetricsData(
+      metrics,
+      'voxelSizeMeters',
+      `${rowPath}.metrics.voxelSizeMeters`
+    );
+    if (typeof rawVoxelSize !== 'number' || !Number.isFinite(rawVoxelSize) || rawVoxelSize < 0) {
+      throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${PACK_ID} descriptorMetrics.json`);
+    }
+    const voxelSizeMeters = rawVoxelSize === 0 ? 0 : rawVoxelSize;
+    const lod0 = readOptionalLod0Summary(metrics, id, rowPath);
+    metricsById.set(
+      id,
+      Object.freeze({
+        bounds,
+        declaredVertices,
+        declaredPrimitives,
+        declaredDrawCalls,
+        voxelSizeMeters,
+        lod0,
+      })
+    );
+  }
+  return metricsById;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function assertNarrativeAtlasMetrics(spec) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in ${PACK_ID}`);
+  }
+  for (const axis of DESCRIPTOR_METRICS_AXES) {
+    if (measured.bounds.min[axis] !== 0 || measured.bounds.max[axis] !== 0) {
+      throw new Error(
+        `descriptorMetrics.json bounds mismatch for narrative entry "${spec.id}" on axis "${axis}"`
+      );
+    }
+  }
+  if (measured.declaredVertices !== 0) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, expected=0`
+    );
+  }
+  if (measured.declaredPrimitives !== 0) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}, expected=0`
+    );
+  }
+  if (measured.declaredDrawCalls !== 0) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=0`
+    );
+  }
+  if (measured.voxelSizeMeters !== 0) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=0`
+    );
+  }
+  return measured;
+}
+
+function getMeasuredWorkwearMetrics(spec) {
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(spec.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${spec.id}" in ${PACK_ID}`);
+  }
+  const expectedVoxelSize = Number(spec.voxelSizeMeters);
+  if (
+    !Number.isFinite(expectedVoxelSize) ||
+    expectedVoxelSize <= 0 ||
+    measured.voxelSizeMeters <= 0 ||
+    Math.abs(measured.voxelSizeMeters - expectedVoxelSize) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+  ) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${expectedVoxelSize}`
+    );
+  }
+  if (measured.bounds.min.y !== 0) {
+    throw new Error(
+      `descriptorMetrics.json bounds mismatch for "${spec.id}": min.y=${measured.bounds.min.y}, expected=0`
+    );
+  }
+  for (const axis of DESCRIPTOR_METRICS_AXES) {
+    if (measured.bounds.max[axis] <= measured.bounds.min[axis]) {
+      throw new Error(
+        `descriptorMetrics.json degenerate bounds for "${spec.id}" on axis "${axis}"`
+      );
+    }
+  }
+  const cap = ASSET_BUDGETS.garment;
+  if (measured.declaredVertices < 1 || measured.declaredVertices > cap.maxVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}`
+    );
+  }
+  const maxPrims = Math.min(MAX_GARMENT_DECLARED_PRIMITIVES, cap.maxPrimitives);
+  if (measured.declaredPrimitives < MIN_GARMENT_DECLARED_PRIMITIVES || measured.declaredPrimitives > maxPrims) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== EXPECTED_GARMENT_DECLARED_DRAW_CALLS) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=${EXPECTED_GARMENT_DECLARED_DRAW_CALLS}`
+    );
+  }
+  if (measured.lod0 !== null) {
+    if (measured.lod0.vertexCount !== null && measured.lod0.vertexCount !== measured.declaredVertices) {
+      throw new Error(
+        `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, lod0=${measured.lod0.vertexCount}`
+      );
+    }
+    if (measured.lod0.drawCalls !== null && measured.lod0.drawCalls !== measured.declaredDrawCalls) {
+      throw new Error(
+        `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, lod0=${measured.lod0.drawCalls}`
+      );
+    }
+    if (
+      measured.lod0.voxelSizeMeters !== null &&
+      Math.abs(measured.lod0.voxelSizeMeters - measured.voxelSizeMeters) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+    ) {
+      throw new Error(
+        `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, lod0=${measured.lod0.voxelSizeMeters}`
+      );
+    }
+    if (measured.lod0.bounds !== null) {
+      for (const corner of ['min', 'max']) {
+        for (const axis of DESCRIPTOR_METRICS_AXES) {
+          if (
+            Math.abs(measured.bounds[corner][axis] - measured.lod0.bounds[corner][axis]) >
+            DESCRIPTOR_METRICS_BOUNDS_EPSILON
+          ) {
+            throw new Error(
+              `descriptorMetrics.json bounds mismatch for "${spec.id}" vs lod0 at ${corner}.${axis}`
+            );
+          }
+        }
+      }
+    }
+  }
+  return measured;
+}
 
 const NARRATIVE_BUDGET = Object.freeze({
   category: 'narrative',
@@ -113,6 +453,7 @@ const ZONE_ATLAS_NARRATIVE_SPECS = Object.freeze([
 ]);
 
 function createZoneAtlasNarrativeEntry(spec) {
+  assertNarrativeAtlasMetrics(spec);
   const records = buildSlotGroupAtlasRecords(spec.slotGroup);
   const softToggleCount = records.filter((r) => r.canToggleRouteC).length;
 
@@ -213,7 +554,7 @@ function createWorkwearGarmentEntry(spec) {
     throw new Error(`[pack_c7_legacy_wardrobe_zone_meta] Missing zone index entry for "${spec.id}"`);
   }
 
-  const metrics = measureWorkwearLod0(spec);
+  const metrics = getMeasuredWorkwearMetrics(spec);
   const clearanceByRegion = {};
   for (const region of spec.bodyMask) {
     clearanceByRegion[region] = spec.shellOffsetMeters;
@@ -298,11 +639,11 @@ function createWorkwearGarmentEntry(spec) {
     category: 'garment',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: metrics.prims,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: metrics.verts,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: metrics.drawCalls,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: WORKWEAR_SHARED_MATERIAL_KEYS,
     instanced: false,
     voxelSizeMeters: metrics.voxelSizeMeters,
@@ -396,9 +737,17 @@ export const LEGACY_WARDROBE_PACK_ENTRIES = Object.freeze([
   ...DAILY_WORKWEAR_GARMENT_ENTRIES,
 ]);
 
+if (DESCRIPTOR_METRICS_BY_ID.size !== LEGACY_WARDROBE_PACK_ENTRIES.length) {
+  const knownIds = new Set(LEGACY_WARDROBE_PACK_ENTRIES.map((entry) => entry.id));
+  const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${LEGACY_WARDROBE_PACK_ENTRIES.length}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
-  packId: 'pack_c7_legacy_wardrobe_zone_meta',
+  packId: PACK_ID,
   packVersion: '1.0.0',
   domain: 'wardrobe',
   polityIds: NINE_POLITY_IDS,
@@ -412,21 +761,62 @@ export const pack = Object.freeze({
     const instances = Object.freeze(
       LEGACY_WARDROBE_PACK_ENTRIES.map((entry) => entry.createInstance())
     );
+    const activeScope = scope && typeof scope === 'object' && !scope.disposed ? scope : null;
     let disposed = false;
+    let cancelScope = null;
     const disposeLoaded = () => {
       if (disposed) return;
       disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!activeScope || !activeScope.disposed)) {
+        stop();
+      }
     };
-    if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-      scope.onDispose(disposeLoaded);
+    if (activeScope && typeof activeScope.onDispose === 'function') {
+      try {
+        const cancel = activeScope.onDispose(() => {
+          cancelScope = null;
+          disposeLoaded();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          cancelScope = cancel;
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
+    } else if (activeScope && typeof activeScope.trackDisposable === 'function') {
+      try {
+        _loadScopeSeq += 1;
+        const tracked = activeScope.trackDisposable(
+          () => {
+            cancelScope = null;
+            disposeLoaded();
+          },
+          {
+            id: `pack_load_${PACK_ID}_${_loadScopeSeq}`,
+            category: 'disposable',
+          }
+        );
+        if (tracked && typeof tracked.release === 'function' && !disposed) {
+          cancelScope = () => tracked.release();
+        }
+      } catch (err) {
+        disposed = true;
+        throw err;
+      }
     }
     return Object.freeze({
-      packId: 'pack_c7_legacy_wardrobe_zone_meta',
+      packId: PACK_ID,
       entries: LEGACY_WARDROBE_PACK_ENTRIES,
       instances,
       legacyWardrobeZoneIndex: LEGACY_WARDROBE_ZONE_INDEX,
       resolveGarmentRigidSoftZones,
       dispose: disposeLoaded,
+      get disposed() {
+        return disposed;
+      },
     });
   },
 
