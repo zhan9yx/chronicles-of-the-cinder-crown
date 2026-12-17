@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烬冠之门 | 3D 水体原型对比实验室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23154e56'/%3E%3Cpath d='M16 6s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z' fill='%236fd4ca'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/dev/waterLab.css" />
+</head>
+<body>
+  <div class="wl-shell">
+    <main>
+      <div id="wl-canvas-host" class="wl-canvas-host" data-tool="orbit" role="img" aria-label="真三维水体方案对比与交互物理场景"></div>
+    </main>
+
+    <header class="wl-topbar">
+      <nav class="wl-brand-bar" aria-label="返回展馆">
+        <a class="wl-back-link" href="./material-lab.html">← 材质气象室</a>
+        <span class="wl-sep-v" role="separator" aria-orientation="vertical"></span>
+        <a class="wl-back-link" href="./preview-portal.html">展馆大厅</a>
+        <span class="wl-sep-v" role="separator" aria-orientation="vertical"></span>
+        <h1 class="wl-brand-title">3D 水体原型实验室</h1>
+      </nav>
+
+      <div id="wl-scheme-bar" class="wl-scheme-bar" role="toolbar" focusgroup="toolbar wrap" aria-label="水体实现方案切换" aria-controls="wl-canvas-host">
+        <button class="wl-scheme-btn" type="button" data-scheme="baseline" aria-pressed="false">当前对照</button>
+        <button class="wl-scheme-btn" type="button" data-scheme="a" aria-pressed="false">方案 A 光学连续</button>
+        <button class="wl-scheme-btn" type="button" data-scheme="b" aria-pressed="false">方案 B 体素流体</button>
+        <button class="wl-scheme-btn" type="button" data-scheme="c" aria-pressed="true">方案 C 混合世界<span class="wl-scheme-tag">推荐</span></button>
+      </div>
+
+      <aside class="wl-info-wrap" aria-label="性能指标与方案说明">
+        <div class="wl-telemetry">
+          <span class="wl-metric"><span class="wl-metric-k">FPS</span><span id="wl-fps" class="wl-metric-v">60</span></span>
+          <span class="wl-sep-v" aria-hidden="true"></span>
+          <span class="wl-metric"><span class="wl-metric-k">Draw</span><span id="wl-draws" class="wl-metric-v">0</span></span>
+          <span class="wl-sep-v wl-metric--tris" aria-hidden="true"></span>
+          <span class="wl-metric wl-metric--tris"><span class="wl-metric-k">Tris</span><span id="wl-tris" class="wl-metric-v">0</span></span>
+          <button id="wl-info-toggle" class="wl-info-toggle" type="button" aria-expanded="false" aria-controls="wl-info-card">说明</button>
+        </div>
+
+        <section id="wl-info-card" class="wl-info-card" aria-labelledby="wl-info-title" hidden>
+          <div class="wl-info-head">
+            <h2 id="wl-info-title" class="wl-info-title">方案 C：混合世界水体</h2>
+          </div>
+          <p id="wl-info-body" class="wl-info-body">
+            宏观潟湖采用真实深度吸收、折射、平面倒影、投影焦散与 2.5D 涟漪浮力；上中层泉池与水渠采用 3D 体素细胞自动机，溢出流量实时驱动瀑布与湖面波纹，并联动石面浸湿与温度相变。
+          </p>
+          <div id="wl-info-live" class="wl-info-live">
+            <span id="wl-live-flow">溢流：1.00x</span>
+            <span id="wl-live-fire">篝火：燃烧中</span>
+            <span id="wl-live-cam">相机：水面之上</span>
+          </div>
+          <p class="wl-info-note">
+            说明：方案 D（纯 GPU 粒子 FLIP/PBF 微流体）在 WebGL2 缺少 Compute Shader 环境下成本过高，详见调研报告 08，未在此强行模拟。当前对照直接复用仓库真实 WaterShaderFactory 与 FixtureWaterMaterial。
+          </p>
+        </section>
+      </aside>
+    </header>
+
+    <div id="wl-tools" class="wl-tools" role="toolbar" aria-orientation="vertical" focusgroup="toolbar wrap block" aria-label="交互工具" aria-controls="wl-canvas-host">
+      <button class="wl-tool-btn" type="button" data-tool="orbit" aria-pressed="true" title="自由旋转与缩放视角（按住 Shift 点击可直接拨水）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <ellipse cx="12" cy="12" rx="9" ry="3.6" />
+          <line x1="12" y1="3" x2="12" y2="21" />
+        </svg>
+        <span class="wl-tool-label">自由视角</span>
+      </button>
+      <button class="wl-tool-btn" type="button" data-tool="ripple" aria-pressed="false" title="点击或拖拽湖面激起实时扩散涟漪与泡沫">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="2.5" />
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="9.5" />
+        </svg>
+        <span class="wl-tool-label">拨动涟漪</span>
+      </button>
+      <button class="wl-tool-btn" type="button" data-tool="drop" aria-pressed="false" title="点击水面抛入新的木箱、浮桶、灯笼或沉石">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+          <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+        </svg>
+        <span class="wl-tool-label">抛入浮物</span>
+      </button>
+      <span class="wl-sep-h" role="separator" aria-orientation="horizontal"></span>
+      <button class="wl-tool-btn" type="button" data-tool="dam" aria-pressed="false" title="点击上中层水渠或地面放置/拆除石块筑坝">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="7" rx="1" />
+          <rect x="3" y="13" width="8" height="7" rx="1" />
+          <rect x="13" y="13" width="8" height="7" rx="1" />
+        </svg>
+        <span class="wl-tool-label">筑坝拆坝</span>
+      </button>
+      <button class="wl-tool-btn" type="button" data-tool="pour" aria-pressed="false" title="点击任意体素格点倒入大量水体（可淹没并熄灭篝火）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.5C12 2.5 6 9.5 6 14a6 6 0 0 0 12 0c0-4.5-6-11.5-6-11.5z" />
+        </svg>
+        <span class="wl-tool-label">倒一桶水</span>
+      </button>
+    </div>
+
+    <div id="wl-depth-badge" class="wl-depth-badge" hidden>水下深度 0.0 m | 抬头可见 Snell 折射窗口</div>
+    <p id="wl-tool-hint" class="wl-tool-hint">拖拽旋转视角，滚轮缩放，可自由潜入水面以下；按住 Shift 点击湖面直接拨水</p>
+    <p id="wl-toast" class="wl-toast" role="status" aria-live="polite" hidden></p>
+
+    <div class="wl-dock" role="region" aria-label="快捷视角与环境参数">
+      <section id="wl-drawer" class="wl-drawer" aria-label="水体与环境参数" hidden>
+        <div class="wl-ctrl-group">
+          <span class="wl-ctrl-label">时段光照</span>
+          <div class="wl-chip-row" role="group" aria-label="时段切换">
+            <button class="wl-chip" type="button" data-time="noon" aria-pressed="true">正午晴空</button>
+            <button class="wl-chip" type="button" data-time="dusk" aria-pressed="false">黄昏金光</button>
+            <button class="wl-chip" type="button" data-time="night" aria-pressed="false">月夜星辉</button>
+          </div>
+        </div>
+
+        <div class="wl-ctrl-group">
+          <span class="wl-ctrl-label"><span>温度相变</span><span id="wl-phase-note" class="wl-ctrl-val">方案 C</span></span>
+          <div class="wl-chip-row" role="group" aria-label="温度相变切换">
+            <button class="wl-chip" type="button" data-phase="liquid" aria-pressed="true">常温液态</button>
+            <button class="wl-chip" type="button" data-phase="ice" aria-pressed="false">寒冬结冰</button>
+            <button class="wl-chip wl-chip--warm" type="button" data-phase="boil" aria-pressed="false">地热沸腾</button>
+          </div>
+        </div>
+
+        <div class="wl-ctrl-group">
+          <span class="wl-ctrl-label">场景开关</span>
+          <div class="wl-chip-row" role="group" aria-label="场景开关">
+            <button id="wl-toggle-cutaway" class="wl-chip" type="button" aria-pressed="false">水族箱剖面</button>
+            <button id="wl-toggle-swimmer" class="wl-chip" type="button" aria-pressed="true">游泳小人</button>
+            <button id="wl-toggle-gate" class="wl-chip wl-chip--warm" type="button" aria-pressed="false">关闭闸门</button>
+          </div>
+        </div>
+
+        <div class="wl-ctrl-group">
+          <label class="wl-ctrl-label" for="wl-clarity">
+            <span>水清澈度</span>
+            <span id="wl-clarity-val" class="wl-ctrl-val">78%</span>
+          </label>
+          <input id="wl-clarity" class="wl-range" type="range" min="0.2" max="1" step="0.02" value="0.78" aria-valuetext="水清澈度 78%" />
+        </div>
+
+        <div class="wl-ctrl-group">
+          <label class="wl-ctrl-label" for="wl-wave">
+            <span>波浪强度</span>
+            <span id="wl-wave-val" class="wl-ctrl-val">0.95</span>
+          </label>
+          <input id="wl-wave" class="wl-range" type="range" min="0" max="1.8" step="0.05" value="0.95" aria-valuetext="波浪强度 0.95" />
+        </div>
+
+        <div class="wl-ctrl-group">
+          <span class="wl-ctrl-label">交互动作</span>
+          <div class="wl-chip-row">
+            <button id="wl-act-drop" class="wl-chip wl-chip--action" type="button">抛入浮物</button>
+            <button id="wl-act-drain" class="wl-chip wl-chip--action" type="button">抽干上池</button>
+            <button id="wl-act-relight" class="wl-chip wl-chip--action" type="button">重燃篝火</button>
+            <button id="wl-act-reset" class="wl-chip" type="button">重置水流</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="wl-dock-bar">
+        <div id="wl-cam-bar" class="wl-cam-scroll" role="toolbar" focusgroup="toolbar wrap" aria-label="快捷视角切换" tabindex="0">
+          <button class="wl-cam-btn" type="button" data-view="overview" aria-pressed="true">全景</button>
+          <button class="wl-cam-btn" type="button" data-view="reflection" aria-pressed="false">水面倒影</button>
+          <button class="wl-cam-btn" type="button" data-view="waterfall" aria-pressed="false">瀑布近景</button>
+          <button class="wl-cam-btn" type="button" data-view="underwater" aria-pressed="false">潜入水底</button>
+          <button class="wl-cam-btn" type="button" data-view="dam" aria-pressed="false">泉池筑坝</button>
+          <button class="wl-cam-btn" type="button" data-view="cutaway" aria-pressed="false">半水剖面</button>
+        </div>
+        <span class="wl-sep-v" aria-hidden="true"></span>
+        <button id="wl-quick-cutaway" class="wl-dock-btn" type="button" aria-pressed="false">剖面</button>
+        <button id="wl-drawer-toggle" class="wl-dock-btn" type="button" aria-expanded="false" aria-controls="wl-drawer">调参</button>
+      </div>
+    </div>
+
+    <div id="wl-fatal" class="wl-fatal" role="alert" hidden>
+      <div class="wl-fatal-card">
+        <h2>无法初始化 WebGL 视口</h2>
+        <p id="wl-fatal-msg">当前浏览器未能创建 WebGL2 渲染上下文，请尝试启用硬件加速后刷新页面。</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/dev/waterLabApp.js"></script>
+</body>
+</html>
