@@ -44,7 +44,7 @@
             <h2 id="wl-info-title" class="wl-info-title">方案 C：混合世界水体</h2>
           </div>
           <p id="wl-info-body" class="wl-info-body">
-            宏观潟湖采用真实深度吸收、折射、平面倒影、投影焦散与 2.5D 涟漪浮力；上中层泉池与水渠采用 3D 体素细胞自动机，溢出流量实时驱动瀑布与湖面波纹，并联动石面浸湿与温度相变。
+            宏观潟湖采用真实深度吸收、折射、平面倒影、投影焦散与 2.5D 涟漪浮力；上中层泉池与水渠采用 3D 体素细胞自动机并平滑光学着色，实时溢流边缘检测驱动重力抛物线瀑布、落水白沫与涟漪，支持筑坝断流、改道与结冰/沸腾相变。
           </p>
           <div id="wl-info-live" class="wl-info-live">
             <span id="wl-live-flow">溢流：1.00x</span>
@@ -137,7 +137,7 @@
             <span>水清澈度</span>
             <span id="wl-clarity-val" class="wl-ctrl-val">78%</span>
           </label>
-          <input id="wl-clarity" class="wl-range" type="range" min="0.2" max="1" step="0.02" value="0.78" aria-valuetext="水清澈度 78%" />
+          <input id="wl-clarity" class="wl-range" type="range" min="0" max="1" step="0.02" value="0.78" aria-valuetext="水清澈度 78%" />
         </div>
 
         <div class="wl-ctrl-group">
