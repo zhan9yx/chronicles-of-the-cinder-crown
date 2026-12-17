@@ -21,6 +21,170 @@ import {
   serializeWirePacket,
 } from './WireProtocol.js';
 
+const PRIVATE_STATE = new WeakMap();
+const SOCKET_EARLY_STATE = new WeakMap();
+
+const AUTH_FAILURE_CLOSE_CODES = new Set([1008, 4001, 4003, 4401, 4403]);
+const AUTH_FAILURE_REASON_RE =
+  /(?:^|[^a-z])(auth|unauth|unauthorized|forbidden|invalid_proof|invalid_token|invalid_secret|bad_secret|auth_failed|auth_rejected|token_expired|token_revoked|revoked)(?:$|[^a-z])/i;
+const SIGNAL_AUTH_REJECT_TYPES = new Set([
+  'SIGNAL_CHALLENGE_REJECT',
+  'SIGNAL_AUTH_REJECT',
+  'SIGNAL_AUTH_FAILED',
+]);
+const TERMINATION_REASONS = Object.freeze({
+  MANUAL_DISCONNECT: 'manual_disconnect',
+  TRANSPORT_LOSS: 'transport_loss',
+  AUTH_FAILED: 'auth_failed',
+  DISPOSED: 'disposed',
+  SUPERSEDED: 'superseded',
+  INVALID_ENDPOINT: 'invalid_endpoint',
+  CONNECT_FAILED: 'connect_failed',
+  RECONNECT_EXHAUSTED: 'reconnect_exhausted',
+});
+
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnDataProp(record, key) {
+  if (!record || typeof record !== 'object') return undefined;
+  if (!Object.prototype.hasOwnProperty.call(record, key)) return undefined;
+  const desc = Object.getOwnPropertyDescriptor(record, key);
+  if (!desc || !desc.enumerable || !('value' in desc)) {
+    throw new TypeError(`TransportLayer rejects non-data or non-enumerable property "${key}"`);
+  }
+  return desc.value;
+}
+
+function assertOwnDataProperties(record, label) {
+  for (const key of Object.keys(record)) {
+    const desc = Object.getOwnPropertyDescriptor(record, key);
+    if (!desc || !('value' in desc)) {
+      throw new TypeError(`${label} rejects accessor property "${key}"`);
+    }
+  }
+}
+
+function createTransportError(message, code, extra = null) {
+  const err = new Error(message);
+  err.code = code;
+  if (extra && typeof extra === 'object') {
+    for (const key of Object.keys(extra)) {
+      err[key] = extra[key];
+    }
+  }
+  return err;
+}
+
+function createCancelError(reason) {
+  if (reason === TERMINATION_REASONS.SUPERSEDED) {
+    return createTransportError('TransportLayer connect superseded by newer connection', 'CONNECT_SUPERSEDED', {
+      aborted: true,
+      terminationReason: reason,
+    });
+  }
+  if (reason === TERMINATION_REASONS.DISPOSED) {
+    return createTransportError('TransportLayer has been disposed', 'DISPOSED', {
+      aborted: true,
+      terminationReason: reason,
+    });
+  }
+  return createTransportError('TransportLayer connect aborted', 'DISCONNECTED', {
+    aborted: true,
+    terminationReason: reason || TERMINATION_REASONS.MANUAL_DISCONNECT,
+  });
+}
+
+function createCancelToken() {
+  const token = {
+    aborted: false,
+    reason: null,
+    onAbort: null,
+    abort(reason) {
+      if (token.aborted) return;
+      token.aborted = true;
+      token.reason = reason || TERMINATION_REASONS.MANUAL_DISCONNECT;
+      const handler = token.onAbort;
+      token.onAbort = null;
+      if (typeof handler === 'function') {
+        handler(token.reason);
+      }
+    },
+  };
+  return token;
+}
+
+function isAuthCloseEvent(evt) {
+  if (!evt || typeof evt !== 'object') return false;
+  const code = Number(evt.code);
+  if (Number.isInteger(code) && AUTH_FAILURE_CLOSE_CODES.has(code)) {
+    return true;
+  }
+  const reason = typeof evt.reason === 'string' ? evt.reason : '';
+  return reason.length > 0 && AUTH_FAILURE_REASON_RE.test(reason);
+}
+
+function isAuthError(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err.authRejected === true || err.code === 'AUTH_FAILED') return true;
+  const status = Number(err.statusCode);
+  return status === 401 || status === 403;
+}
+
+function parseWebSocketEndpoint(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || (!trimmed.startsWith('ws://') && !trimmed.startsWith('wss://'))) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') {
+      return null;
+    }
+    return trimmed;
+  } catch (_err) {
+    return null;
+  }
+}
+
+function closeSocketSafely(sock) {
+  if (!sock) return;
+  const early = SOCKET_EARLY_STATE.get(sock);
+  if (early) {
+    SOCKET_EARLY_STATE.delete(sock);
+    if (typeof early.detach === 'function') {
+      try {
+        early.detach();
+      } catch (_err) {
+        // Ignore early listener detach errors
+      }
+    }
+  }
+  try {
+    if (typeof sock.close === 'function') {
+      sock.close();
+    } else if (typeof sock.destroyRawSocket === 'function') {
+      sock.destroyRawSocket();
+    }
+  } catch (_err) {
+    // Ignore teardown socket close errors
+  }
+}
+
+function getPrivateState(instance) {
+  const priv = PRIVATE_STATE.get(instance);
+  if (!priv) {
+    throw new TypeError('Invalid TransportLayer receiver');
+  }
+  return priv;
+}
+
 function clampNum(v, lo, hi) {
   const n = Number(v);
   if (!Number.isFinite(n)) return lo;
@@ -43,13 +207,19 @@ function createSeededRng(seedStr = 'cinder_transport_rng') {
  * Dynamically imports Node built-ins only when running in Node without a custom WebSocketImpl,
  * keeping Vite/browser bundles 100% free of Node core imports.
  */
-async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
+async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000, cancelToken = null) {
+  if (cancelToken?.aborted) {
+    throw createCancelError(cancelToken.reason);
+  }
   const httpSpecifier = `node:${'http'}`;
   const cryptoSpecifier = `node:${'crypto'}`;
   const [httpMod, cryptoMod] = await Promise.all([
     import(httpSpecifier),
     import(cryptoSpecifier),
   ]);
+  if (cancelToken?.aborted) {
+    throw createCancelError(cancelToken.reason);
+  }
 
   const parsed = new URL(endpointUrl);
   const secKeyBytes = cryptoMod.randomBytes(16);
@@ -74,21 +244,47 @@ async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
       },
     });
 
+    const clearAbort = () => {
+      if (cancelToken) {
+        cancelToken.onAbort = null;
+      }
+    };
+
     const timeoutHandle = setTimeout(() => {
       if (!settled) {
         settled = true;
+        clearAbort();
         req.destroy(new Error(`WebSocket upgrade timed out after ${connectTimeoutMs}ms`));
-        reject(new Error('CONNECT_TIMEOUT'));
+        reject(createTransportError('CONNECT_TIMEOUT', 'CONNECT_TIMEOUT'));
       }
     }, connectTimeoutMs);
 
+    if (cancelToken) {
+      cancelToken.onAbort = (reason) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutHandle);
+        try {
+          req.destroy();
+        } catch (_err) {
+          // Ignore request teardown errors
+        }
+        reject(createCancelError(reason));
+      };
+    }
+
     req.on('upgrade', (res, socket, head) => {
       clearTimeout(timeoutHandle);
+      clearAbort();
+      if (settled || cancelToken?.aborted) {
+        socket.destroy();
+        return;
+      }
       const acceptHeader = String(res.headers['sec-websocket-accept'] || '').trim();
       if (acceptHeader !== expectedAccept) {
         settled = true;
         socket.destroy();
-        reject(new Error('INVALID_WEBSOCKET_ACCEPT_KEY'));
+        reject(createTransportError('INVALID_WEBSOCKET_ACCEPT_KEY', 'INVALID_WEBSOCKET_ACCEPT_KEY'));
         return;
       }
 
@@ -101,26 +297,48 @@ async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
       };
       const earlyMessages = [];
       let closed = false;
+      let lastCloseEvent = null;
 
       const emitClose = (code = 1000, reason = '') => {
         if (closed) return;
         closed = true;
-        for (const fn of listeners.close) {
-          fn({ code, reason });
+        lastCloseEvent = { code, reason };
+        const earlyState = SOCKET_EARLY_STATE.get(wrapper);
+        if (earlyState && !earlyState.closeEvent) {
+          earlyState.closeEvent = lastCloseEvent;
+        }
+        const closeFns = Array.from(listeners.close);
+        listeners.message.clear();
+        listeners.close.clear();
+        listeners.error.clear();
+        earlyMessages.length = 0;
+        for (const fn of closeFns) {
+          fn(lastCloseEvent);
         }
       };
 
       const handleDecodedFrames = (frames) => {
+        if (closed) return;
         for (let i = 0; i < frames.length; i += 1) {
+          if (closed) return;
           const frame = frames[i];
           if (frame.opcode === 0x8) {
+            let closeCode = 1000;
+            let closeReason = 'peer_close_frame';
+            if (frame.payload && frame.payload.byteLength >= 2) {
+              closeCode = (frame.payload[0] << 8) | frame.payload[1];
+              closeReason =
+                frame.payload.byteLength > 2
+                  ? new TextDecoder().decode(frame.payload.subarray(2))
+                  : '';
+            }
             try {
               socket.end(encodeRfc6455Frame(new Uint8Array(0), { opcode: 0x8, mask: true }));
             } catch (_e) {
               // Ignore write errors during close
             }
             socket.destroy();
-            emitClose(1000, 'peer_close_frame');
+            emitClose(closeCode, closeReason);
             return;
           }
           if (frame.opcode === 0x9) {
@@ -134,43 +352,14 @@ async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
             if (listeners.message.size === 0) {
               earlyMessages.push({ data });
             } else {
-              for (const fn of listeners.message) {
+              for (const fn of Array.from(listeners.message)) {
+                if (closed) return;
                 fn({ data });
               }
             }
           }
         }
       };
-
-      socket.on('data', (chunk) => {
-        try {
-          const decoded = decoder.pushChunk(chunk);
-          if (decoded.length > 0) {
-            handleDecodedFrames(decoded);
-          }
-        } catch (err) {
-          for (const fn of listeners.error) fn(err);
-          socket.destroy();
-          emitClose(1002, 'protocol_error');
-        }
-      });
-
-      socket.on('close', () => emitClose(1006, 'socket_closed'));
-      socket.on('end', () => emitClose(1000, 'socket_ended'));
-      socket.on('error', (err) => {
-        for (const fn of listeners.error) fn(err);
-      });
-
-      if (head && head.byteLength > 0) {
-        try {
-          const initialFrames = decoder.pushChunk(head);
-          if (initialFrames.length > 0) {
-            queueMicrotask(() => handleDecodedFrames(initialFrames));
-          }
-        } catch (_err) {
-          // Ignore malformed upgrade head
-        }
-      }
 
       const wrapper = {
         get readyState() {
@@ -200,13 +389,19 @@ async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
           emitClose(1006, 'raw_socket_destroyed');
         },
         addEventListener(eventName, fn) {
+          if (closed) return;
           if (listeners[eventName] && typeof fn === 'function') {
             listeners[eventName].add(fn);
             if (eventName === 'message' && earlyMessages.length > 0) {
               const queued = earlyMessages.splice(0, earlyMessages.length);
               queueMicrotask(() => {
+                if (closed) return;
                 for (const evt of queued) {
-                  for (const mFn of listeners.message) mFn(evt);
+                  if (closed) return;
+                  for (const mFn of Array.from(listeners.message)) {
+                    if (closed) return;
+                    mFn(evt);
+                  }
                 }
               });
             }
@@ -217,21 +412,68 @@ async function openNodeRfc6455Socket(endpointUrl, connectTimeoutMs = 5000) {
         },
       };
 
+      const wrapperEarly = { messages: [], closeEvent: null, detach: null };
+      SOCKET_EARLY_STATE.set(wrapper, wrapperEarly);
+
+      if (head && head.byteLength > 0) {
+        try {
+          const initialFrames = decoder.pushChunk(head);
+          if (initialFrames.length > 0) {
+            handleDecodedFrames(initialFrames);
+          }
+        } catch (_err) {
+          // Ignore malformed upgrade head
+        }
+      }
+
+      socket.on('data', (chunk) => {
+        if (closed) return;
+        try {
+          const decoded = decoder.pushChunk(chunk);
+          if (decoded.length > 0) {
+            handleDecodedFrames(decoded);
+          }
+        } catch (err) {
+          for (const fn of Array.from(listeners.error)) fn(err);
+          socket.destroy();
+          emitClose(1002, 'protocol_error');
+        }
+      });
+
+      socket.on('close', () => emitClose(1006, 'socket_closed'));
+      socket.on('end', () => emitClose(1000, 'socket_ended'));
+      socket.on('error', (err) => {
+        if (closed) return;
+        for (const fn of Array.from(listeners.error)) fn(err);
+      });
+
       settled = true;
       resolve(wrapper);
     });
 
     req.on('response', (res) => {
       clearTimeout(timeoutHandle);
+      clearAbort();
       if (!settled) {
         settled = true;
         res.resume();
-        reject(new Error(`Unexpected HTTP status ${res.statusCode} during WebSocket upgrade`));
+        const statusCode = Number(res.statusCode) || 0;
+        const authRejected = statusCode === 401 || statusCode === 403;
+        reject(
+          createTransportError(
+            authRejected
+              ? `WebSocket authentication rejected with HTTP status ${statusCode}`
+              : `Unexpected HTTP status ${statusCode} during WebSocket upgrade`,
+            authRejected ? 'AUTH_FAILED' : 'HTTP_UPGRADE_REJECTED',
+            { statusCode, authRejected }
+          )
+        );
       }
     });
 
     req.on('error', (err) => {
       clearTimeout(timeoutHandle);
+      clearAbort();
       if (!settled) {
         settled = true;
         reject(err);
@@ -247,27 +489,50 @@ export class TransportLayer {
    * @param {object} [options]
    */
   constructor(options = {}) {
-    this.localPeerId = String(options.localPeerId || `peer_${Math.random().toString(36).slice(2, 9)}`).trim();
-    this.endpointUrl = options.endpointUrl ? String(options.endpointUrl).trim() : '';
-    this.roomSecret = String(options.roomSecret || 'cinder_public_room');
-    this.WebSocketImpl = options.WebSocketImpl || null;
-    this.autoReconnect = options.autoReconnect !== false;
-    this.maxReconnectAttempts = Math.max(0, Math.floor(Number(options.maxReconnectAttempts ?? 12)));
-    this.reconnectBaseDelayMs = clampNum(options.reconnectBaseDelayMs ?? 90, 20, 5000);
-    this.reconnectMaxDelayMs = clampNum(options.reconnectMaxDelayMs ?? 2500, 100, 15000);
-    this.connectTimeoutMs = clampNum(options.connectTimeoutMs ?? 5000, 250, 30000);
-    this.heartbeatIntervalMs = clampNum(options.heartbeatIntervalMs ?? 1500, 200, 30000);
-    this.promoteToConnectedOnHandshake = Boolean(options.promoteToConnectedOnHandshake);
-    this.coalesceMovementSnapshots = options.coalesceMovementSnapshots !== false;
-    this.movementCoalesceWindowMs = Math.max(0, Math.floor(Number(options.movementCoalesceWindowMs ?? 0) || 0));
+    if (options !== undefined && !isPlainRecord(options)) {
+      throw new TypeError('TransportLayer options must be a plain object');
+    }
+    const opts = options || {};
+    const optLocalPeerId = readOwnDataProp(opts, 'localPeerId');
+    const optEndpointUrl = readOwnDataProp(opts, 'endpointUrl');
+    const optRoomSecret = readOwnDataProp(opts, 'roomSecret');
+    const optWebSocketImpl = readOwnDataProp(opts, 'WebSocketImpl');
+    const optAutoReconnect = readOwnDataProp(opts, 'autoReconnect');
+    const optMaxReconnectAttempts = readOwnDataProp(opts, 'maxReconnectAttempts');
+    const optReconnectBaseDelayMs = readOwnDataProp(opts, 'reconnectBaseDelayMs');
+    const optReconnectMaxDelayMs = readOwnDataProp(opts, 'reconnectMaxDelayMs');
+    const optConnectTimeoutMs = readOwnDataProp(opts, 'connectTimeoutMs');
+    const optHeartbeatIntervalMs = readOwnDataProp(opts, 'heartbeatIntervalMs');
+    const optPromote = readOwnDataProp(opts, 'promoteToConnectedOnHandshake');
+    const optCoalesce = readOwnDataProp(opts, 'coalesceMovementSnapshots');
+    const optCoalesceWindow = readOwnDataProp(opts, 'movementCoalesceWindowMs');
+    const optLatencyMs = readOwnDataProp(opts, 'latencyMs');
+    const optJitterMs = readOwnDataProp(opts, 'jitterMs');
+    const optPacketLossRate = readOwnDataProp(opts, 'packetLossRate');
+    const optLoss = readOwnDataProp(opts, 'loss');
+    const optSeed = readOwnDataProp(opts, 'seed');
+
+    const rawMaxAttempts = optMaxReconnectAttempts === undefined ? 12 : Number(optMaxReconnectAttempts);
+    this.localPeerId = String(optLocalPeerId || `peer_${Math.random().toString(36).slice(2, 9)}`).trim();
+    this.endpointUrl = optEndpointUrl ? String(optEndpointUrl).trim() : '';
+    this.WebSocketImpl = optWebSocketImpl || null;
+    this.autoReconnect = optAutoReconnect !== false;
+    this.maxReconnectAttempts = Number.isFinite(rawMaxAttempts) ? Math.max(0, Math.floor(rawMaxAttempts)) : 12;
+    this.reconnectBaseDelayMs = clampNum(optReconnectBaseDelayMs ?? 90, 20, 5000);
+    this.reconnectMaxDelayMs = clampNum(optReconnectMaxDelayMs ?? 2500, 100, 15000);
+    this.connectTimeoutMs = clampNum(optConnectTimeoutMs ?? 5000, 250, 30000);
+    this.heartbeatIntervalMs = clampNum(optHeartbeatIntervalMs ?? 1500, 200, 30000);
+    this.promoteToConnectedOnHandshake = Boolean(optPromote);
+    this.coalesceMovementSnapshots = optCoalesce !== false;
+    this.movementCoalesceWindowMs = Math.max(0, Math.floor(Number(optCoalesceWindow ?? 0) || 0));
 
     // Network impairment simulator (--latency-ms, --loss)
     this.impairment = {
-      latencyMs: Math.max(0, Number(options.latencyMs ?? 0) || 0),
-      jitterMs: Math.max(0, Number(options.jitterMs ?? 0) || 0),
-      packetLossRate: clampNum(options.packetLossRate ?? options.loss ?? 0, 0, 0.95),
+      latencyMs: Math.max(0, Number(optLatencyMs ?? 0) || 0),
+      jitterMs: Math.max(0, Number(optJitterMs ?? 0) || 0),
+      packetLossRate: clampNum(optPacketLossRate ?? optLoss ?? 0, 0, 0.95),
     };
-    this._rng = createSeededRng(`${options.seed || 'wp0508'}::${this.localPeerId}`);
+    this._rng = createSeededRng(`${optSeed || 'wp0508'}::${this.localPeerId}`);
 
     /** @type {import('../contracts/Multiplayer.js').ConnectionState} */
     this._state = 'DISCONNECTED';
@@ -275,13 +540,26 @@ export class TransportLayer {
     this.phaseHistory = ['disconnected'];
     this.stateHistory = ['DISCONNECTED'];
 
-    this._socket = null;
-    this._webrtcChannels = null;
-    this._socketAuthenticated = false;
-    this._sessionToken = null;
-    this._manualDisconnect = false;
-    this._disposed = false;
-    this._reconnectAttempts = 0;
+    // Private per-instance connection generation, socket, timer, and credential state
+    PRIVATE_STATE.set(this, {
+      generation: 0,
+      activeGeneration: 0,
+      reconnectSeq: 0,
+      reconnectTimer: null,
+      reconnectAttempts: 0,
+      coalesceGeneration: 0,
+      socket: null,
+      webrtcChannels: null,
+      detachActiveMedia: null,
+      inFlight: null,
+      authenticated: false,
+      sessionToken: null,
+      roomSecret: String(optRoomSecret || 'cinder_public_room'),
+      manualDisconnect: false,
+      disposed: false,
+      retransmitInterval: null,
+      heartbeatInterval: null,
+    });
 
     // Reliable-ordered sequence & ACK retransmission structures
     this._nextOutboundSeq = 1;
@@ -302,9 +580,6 @@ export class TransportLayer {
     this._messageListeners = new Set();
     this._reconnectListeners = new Set();
     this._activeTimers = new Set();
-    this._retransmitInterval = null;
-    this._heartbeatInterval = null;
-    this._reconnectTimer = null;
 
     this.telemetry = {
       packetsSent: 0,
@@ -333,26 +608,43 @@ export class TransportLayer {
   }
 
   get sessionToken() {
-    return this._sessionToken;
+    const priv = getPrivateState(this);
+    if (priv.disposed || priv.activeGeneration === 0 || !priv.authenticated) {
+      return null;
+    }
+    return priv.sessionToken;
   }
 
   setNetworkImpairment(profile = {}) {
-    if (profile.latencyMs !== undefined) {
-      this.impairment.latencyMs = Math.max(0, Number(profile.latencyMs) || 0);
+    if (profile !== undefined && !isPlainRecord(profile)) {
+      throw new TypeError('setNetworkImpairment profile must be a plain object');
     }
-    if (profile.jitterMs !== undefined) {
-      this.impairment.jitterMs = Math.max(0, Number(profile.jitterMs) || 0);
+    const p = profile || {};
+    const latencyMs = readOwnDataProp(p, 'latencyMs');
+    const jitterMs = readOwnDataProp(p, 'jitterMs');
+    const packetLossRate = readOwnDataProp(p, 'packetLossRate');
+    const loss = readOwnDataProp(p, 'loss');
+    if (latencyMs !== undefined) {
+      this.impairment.latencyMs = Math.max(0, Number(latencyMs) || 0);
     }
-    if (profile.packetLossRate !== undefined || profile.loss !== undefined) {
-      this.impairment.packetLossRate = clampNum(profile.packetLossRate ?? profile.loss ?? 0, 0, 0.95);
+    if (jitterMs !== undefined) {
+      this.impairment.jitterMs = Math.max(0, Number(jitterMs) || 0);
+    }
+    if (packetLossRate !== undefined || loss !== undefined) {
+      this.impairment.packetLossRate = clampNum(packetLossRate ?? loss ?? 0, 0, 0.95);
     }
     return { ...this.impairment };
   }
 
-  _transitionState(nextState, nextPhase) {
+  _isCurrentSocket(priv, gen, ws) {
+    return !priv.disposed && gen > 0 && priv.activeGeneration === gen && priv.socket === ws;
+  }
+
+  _transitionState(nextState, nextPhase, options = {}) {
     if (!CONNECTION_STATES.includes(nextState)) {
       throw new Error(`Invalid ConnectionState transition target: ${String(nextState)}`);
     }
+    const priv = getPrivateState(this);
     const prevState = this._state;
     const prevPhase = this._phase;
     this._state = nextState;
@@ -364,8 +656,15 @@ export class TransportLayer {
     }
     if (prevState !== nextState) {
       this.stateHistory.push(nextState);
-      for (const listener of this._stateListeners) {
-        listener(nextState, prevState, { phase: this._phase, prevPhase });
+      const reason = typeof options.reason === 'string' && options.reason ? options.reason : undefined;
+      const meta = Object.freeze({
+        phase: this._phase,
+        prevPhase,
+        generation: priv.generation,
+        ...(reason ? { reason } : {}),
+      });
+      for (const listener of Array.from(this._stateListeners)) {
+        listener(nextState, prevState, meta);
       }
     }
   }
@@ -375,12 +674,20 @@ export class TransportLayer {
    * so ConnectionState reflects real room handshake & initial sync progress.
    */
   notifySessionPhase(sessionState, sessionPhase) {
-    if (this._disposed) return;
-    this._transitionState(sessionState, sessionPhase);
+    const priv = getPrivateState(this);
+    if (priv.disposed) return;
+    if (
+      (sessionState === 'CONNECTED' || sessionState === 'SYNCING' || sessionState === 'HANDSHAKING') &&
+      (priv.activeGeneration === 0 || !priv.authenticated)
+    ) {
+      return;
+    }
+    this._transitionState(sessionState, sessionPhase, { reason: 'session_phase' });
   }
 
   onStateChange(listener) {
-    if (typeof listener !== 'function') return () => {};
+    const priv = getPrivateState(this);
+    if (priv.disposed || typeof listener !== 'function') return () => {};
     this._stateListeners.add(listener);
     return () => {
       this._stateListeners.delete(listener);
@@ -388,7 +695,8 @@ export class TransportLayer {
   }
 
   onMessage(listener) {
-    if (typeof listener !== 'function') return () => {};
+    const priv = getPrivateState(this);
+    if (priv.disposed || typeof listener !== 'function') return () => {};
     this._messageListeners.add(listener);
     return () => {
       this._messageListeners.delete(listener);
@@ -396,7 +704,8 @@ export class TransportLayer {
   }
 
   onTransportReconnected(listener) {
-    if (typeof listener !== 'function') return () => {};
+    const priv = getPrivateState(this);
+    if (priv.disposed || typeof listener !== 'function') return () => {};
     this._reconnectListeners.add(listener);
     return () => {
       this._reconnectListeners.delete(listener);
@@ -406,40 +715,101 @@ export class TransportLayer {
   /**
    * Optional WebRTC DataChannel adapter attachment for P2P browser sessions.
    */
-  attachWebRtcChannels({ reliableChannel, unreliableChannel = null } = {}) {
+  attachWebRtcChannels(channels = {}) {
+    const priv = getPrivateState(this);
+    if (priv.disposed) {
+      throw new Error('TransportLayer has been disposed');
+    }
+    if (!isPlainRecord(channels)) {
+      throw new TypeError('attachWebRtcChannels requires a valid RTCDataChannel reliableChannel');
+    }
+    const reliableChannel = readOwnDataProp(channels, 'reliableChannel');
+    const unreliableChannel = readOwnDataProp(channels, 'unreliableChannel') ?? null;
     if (!reliableChannel || typeof reliableChannel.send !== 'function') {
       throw new TypeError('attachWebRtcChannels requires a valid RTCDataChannel reliableChannel');
     }
-    this._webrtcChannels = { reliableChannel, unreliableChannel };
+
+    this._clearReconnectTimer(priv);
+    this._invalidateActiveConnection(priv, TERMINATION_REASONS.SUPERSEDED, { clearUnacked: true });
+    priv.manualDisconnect = false;
+    priv.reconnectAttempts = 0;
+
+    const gen = priv.generation + 1;
+    priv.generation = gen;
+    priv.activeGeneration = gen;
+    priv.webrtcChannels = { reliableChannel, unreliableChannel };
+
     const handleEvent = (evt) => {
+      if (priv.disposed || priv.activeGeneration !== gen || priv.webrtcChannels?.reliableChannel !== reliableChannel) {
+        return;
+      }
       const raw = evt?.data !== undefined ? evt.data : evt;
-      this._onRawSocketPayload(raw);
+      this._onRawSocketPayload(raw, gen);
     };
+
+    const handleClose = (evt) => {
+      if (priv.disposed || priv.activeGeneration !== gen || priv.webrtcChannels?.reliableChannel !== reliableChannel) {
+        return;
+      }
+      const authFailed = isAuthCloseEvent(evt);
+      const reason = authFailed ? TERMINATION_REASONS.AUTH_FAILED : TERMINATION_REASONS.TRANSPORT_LOSS;
+      this._invalidateActiveConnection(priv, reason, { clearUnacked: true });
+      if (!priv.manualDisconnect && !priv.disposed) {
+        this._transitionState('FAILED', 'error', { reason });
+      }
+    };
+
+    const detachFns = [];
     if (typeof reliableChannel.addEventListener === 'function') {
       reliableChannel.addEventListener('message', handleEvent);
+      reliableChannel.addEventListener('close', handleClose);
+      detachFns.push(() => {
+        reliableChannel.removeEventListener?.('message', handleEvent);
+        reliableChannel.removeEventListener?.('close', handleClose);
+      });
     } else {
       reliableChannel.onmessage = handleEvent;
+      detachFns.push(() => {
+        if (reliableChannel.onmessage === handleEvent) reliableChannel.onmessage = null;
+      });
     }
     if (unreliableChannel) {
       if (typeof unreliableChannel.addEventListener === 'function') {
         unreliableChannel.addEventListener('message', handleEvent);
+        detachFns.push(() => {
+          unreliableChannel.removeEventListener?.('message', handleEvent);
+        });
       } else {
         unreliableChannel.onmessage = handleEvent;
+        detachFns.push(() => {
+          if (unreliableChannel.onmessage === handleEvent) unreliableChannel.onmessage = null;
+        });
       }
     }
-    this._socketAuthenticated = true;
-    this._transitionState('HANDSHAKING', 'handshaking');
+    priv.detachActiveMedia = () => {
+      for (const fn of detachFns) {
+        try {
+          fn();
+        } catch (_err) {
+          // Ignore channel listener detachment errors
+        }
+      }
+    };
+
+    priv.authenticated = true;
+    priv.sessionToken = null;
+    this._transitionState('HANDSHAKING', 'handshaking', { reason: 'webrtc_attached' });
   }
 
-  _scheduleDelayed(fn, delayMs) {
-    if (this._disposed) return null;
+  _scheduleDelayed(priv, fn, delayMs, expectedGen) {
+    if (priv.disposed || !expectedGen || priv.activeGeneration !== expectedGen) return null;
     if (delayMs <= 0) {
       fn();
       return null;
     }
     const timer = setTimeout(() => {
       this._activeTimers.delete(timer);
-      if (!this._disposed) {
+      if (!priv.disposed && priv.activeGeneration === expectedGen) {
         fn();
       }
     }, delayMs);
@@ -447,7 +817,15 @@ export class TransportLayer {
     return timer;
   }
 
-  _clearAllTimers() {
+  _clearReconnectTimer(priv) {
+    priv.reconnectSeq += 1;
+    if (priv.reconnectTimer !== null) {
+      clearTimeout(priv.reconnectTimer);
+      priv.reconnectTimer = null;
+    }
+  }
+
+  _clearGenerationTimers(priv) {
     for (const t of this._activeTimers) {
       clearTimeout(t);
     }
@@ -458,21 +836,50 @@ export class TransportLayer {
     this._pendingDelayedCoalescedTimers.clear();
     this._pendingCoalescedEnvelopes.clear();
     this._coalesceFlushScheduled = false;
+    priv.coalesceGeneration = 0;
     if (this._coalesceFlushTimer) {
       clearTimeout(this._coalesceFlushTimer);
       this._coalesceFlushTimer = null;
     }
-    if (this._retransmitInterval) {
-      clearInterval(this._retransmitInterval);
-      this._retransmitInterval = null;
+    if (priv.retransmitInterval !== null) {
+      clearInterval(priv.retransmitInterval);
+      priv.retransmitInterval = null;
     }
-    if (this._heartbeatInterval) {
-      clearInterval(this._heartbeatInterval);
-      this._heartbeatInterval = null;
+    if (priv.heartbeatInterval !== null) {
+      clearInterval(priv.heartbeatInterval);
+      priv.heartbeatInterval = null;
     }
-    if (this._reconnectTimer) {
-      clearTimeout(this._reconnectTimer);
-      this._reconnectTimer = null;
+  }
+
+  _detachAndCloseActiveMedia(priv) {
+    const detach = priv.detachActiveMedia;
+    priv.detachActiveMedia = null;
+    const sock = priv.socket;
+    priv.socket = null;
+    priv.webrtcChannels = null;
+    if (typeof detach === 'function') {
+      try {
+        detach();
+      } catch (_err) {
+        // Ignore listener detach errors
+      }
+    }
+    closeSocketSafely(sock);
+  }
+
+  _invalidateActiveConnection(priv, reason, { clearUnacked = false } = {}) {
+    priv.activeGeneration = 0;
+    priv.authenticated = false;
+    priv.sessionToken = null;
+    const inFlight = priv.inFlight;
+    priv.inFlight = null;
+    this._clearGenerationTimers(priv);
+    if (clearUnacked) {
+      this._unackedOutbound.clear();
+    }
+    this._detachAndCloseActiveMedia(priv);
+    if (inFlight && typeof inFlight.abort === 'function') {
+      inFlight.abort(reason);
     }
   }
 
@@ -496,72 +903,185 @@ export class TransportLayer {
   }
 
   async connect(endpointUrl) {
-    if (this._disposed) {
-      throw new Error('TransportLayer has been disposed');
+    const priv = getPrivateState(this);
+    if (priv.disposed) {
+      throw createCancelError(TERMINATION_REASONS.DISPOSED);
     }
-    const targetUrl = String(endpointUrl || this.endpointUrl || '').trim();
-    if (!targetUrl || (!targetUrl.startsWith('ws://') && !targetUrl.startsWith('wss://'))) {
-      this._transitionState('FAILED', 'error');
-      throw new Error(`TransportLayer.connect requires a valid ws:// or wss:// endpointUrl (received "${targetUrl}")`);
+    const rawTarget = endpointUrl === undefined ? this.endpointUrl : endpointUrl;
+    const targetUrl = parseWebSocketEndpoint(rawTarget);
+    if (!targetUrl) {
+      this._clearReconnectTimer(priv);
+      this._invalidateActiveConnection(priv, TERMINATION_REASONS.INVALID_ENDPOINT, { clearUnacked: true });
+      priv.reconnectAttempts = 0;
+      this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.INVALID_ENDPOINT });
+      throw createTransportError(
+        'TransportLayer.connect requires a valid ws:// or wss:// endpointUrl',
+        'INVALID_ENDPOINT'
+      );
+    }
+    return this._connectInternal(targetUrl, { fromRetryTimer: false });
+  }
+
+  async _connectInternal(targetUrl, { fromRetryTimer = false } = {}) {
+    const priv = getPrivateState(this);
+    if (priv.disposed) {
+      throw createCancelError(TERMINATION_REASONS.DISPOSED);
+    }
+    if (fromRetryTimer && priv.manualDisconnect) {
+      throw createCancelError(TERMINATION_REASONS.MANUAL_DISCONNECT);
     }
 
+    const isReconnecting = fromRetryTimer || this._state === 'RECONNECTING';
     this.endpointUrl = targetUrl;
-    this._manualDisconnect = false;
-    const isReconnecting = this._state === 'RECONNECTING';
-
-    if (!isReconnecting) {
-      this._transitionState('CONNECTING', 'signaling');
+    if (!fromRetryTimer) {
+      priv.manualDisconnect = false;
+      priv.reconnectAttempts = 0;
+      this._clearReconnectTimer(priv);
+      this._invalidateActiveConnection(priv, TERMINATION_REASONS.SUPERSEDED, {
+        clearUnacked: !isReconnecting,
+      });
+    } else if (priv.inFlight || priv.activeGeneration !== 0) {
+      this._invalidateActiveConnection(priv, TERMINATION_REASONS.SUPERSEDED, { clearUnacked: false });
     }
 
-    await this._closeActiveSocketOnly();
+    const gen = priv.generation + 1;
+    priv.generation = gen;
+    priv.activeGeneration = gen;
+    const cancelToken = createCancelToken();
+    priv.inFlight = {
+      gen,
+      abort: (reason) => cancelToken.abort(reason),
+    };
+
+    const assertStillCurrent = () => {
+      if (priv.disposed) {
+        throw createCancelError(TERMINATION_REASONS.DISPOSED);
+      }
+      if (priv.activeGeneration !== gen || cancelToken.aborted) {
+        throw createCancelError(cancelToken.reason || TERMINATION_REASONS.SUPERSEDED);
+      }
+    };
+
     if (!isReconnecting) {
-      this._transitionState('CONNECTING', 'connecting');
+      this._transitionState('CONNECTING', 'signaling', { reason: 'connect' });
+      assertStillCurrent();
+      this._transitionState('CONNECTING', 'connecting', { reason: 'connect' });
+      assertStillCurrent();
     }
+
+    const handleConnectFailure = (err) => {
+      if (priv.activeGeneration !== gen || priv.disposed) {
+        if (cancelToken.aborted) {
+          throw createCancelError(cancelToken.reason);
+        }
+        throw err;
+      }
+
+      const authFailed = isAuthError(err);
+      const failureReason = authFailed
+        ? TERMINATION_REASONS.AUTH_FAILED
+        : isReconnecting
+          ? TERMINATION_REASONS.TRANSPORT_LOSS
+          : TERMINATION_REASONS.CONNECT_FAILED;
+
+      priv.inFlight = null;
+      this._invalidateActiveConnection(priv, failureReason, {
+        clearUnacked: authFailed || !isReconnecting || !this.autoReconnect,
+      });
+
+      if (authFailed) {
+        this._clearReconnectTimer(priv);
+        priv.reconnectAttempts = 0;
+        this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.AUTH_FAILED });
+        throw err;
+      }
+
+      if (
+        !priv.manualDisconnect &&
+        isReconnecting &&
+        this.autoReconnect &&
+        priv.reconnectAttempts < this.maxReconnectAttempts
+      ) {
+        this._scheduleAutoReconnect(priv);
+        throw err;
+      }
+
+      this._clearReconnectTimer(priv);
+      this._unackedOutbound.clear();
+      this._transitionState('FAILED', 'error', {
+        reason: isReconnecting && this.autoReconnect ? TERMINATION_REASONS.RECONNECT_EXHAUSTED : failureReason,
+      });
+      throw err;
+    };
 
     let ws;
     try {
-      ws = await this._openUnderlyingWebSocket(targetUrl);
+      ws = await this._openUnderlyingWebSocket(targetUrl, cancelToken);
     } catch (err) {
-      if (isReconnecting && this.autoReconnect && this._reconnectAttempts < this.maxReconnectAttempts) {
-        this._scheduleAutoReconnect();
-        throw err;
-      }
-      this._transitionState('FAILED', 'error');
-      throw err;
+      handleConnectFailure(err);
     }
 
-    this._socket = ws;
-    this._socketAuthenticated = false;
-    this._transitionState(isReconnecting ? 'RECONNECTING' : 'HANDSHAKING', 'handshaking');
+    if (priv.disposed || priv.activeGeneration !== gen || cancelToken.aborted) {
+      closeSocketSafely(ws);
+      throw createCancelError(
+        priv.disposed ? TERMINATION_REASONS.DISPOSED : cancelToken.reason || TERMINATION_REASONS.SUPERSEDED
+      );
+    }
+
+    priv.socket = ws;
+    priv.authenticated = false;
+    priv.sessionToken = null;
+    this._transitionState(isReconnecting ? 'RECONNECTING' : 'HANDSHAKING', 'handshaking', {
+      reason: 'handshake',
+    });
+    if (priv.disposed || priv.activeGeneration !== gen || cancelToken.aborted || priv.socket !== ws) {
+      closeSocketSafely(ws);
+      throw createCancelError(
+        priv.disposed ? TERMINATION_REASONS.DISPOSED : cancelToken.reason || TERMINATION_REASONS.SUPERSEDED
+      );
+    }
 
     try {
-      await this._awaitChallengeResponseHandshake(ws);
+      await this._awaitChallengeResponseHandshake(ws, gen, cancelToken);
     } catch (err) {
-      await this._closeActiveSocketOnly();
-      if (!this._manualDisconnect && isReconnecting && this.autoReconnect) {
-        this._scheduleAutoReconnect();
-      } else {
-        this._transitionState('FAILED', 'error');
-      }
-      throw err;
+      handleConnectFailure(err);
     }
 
-    this._reconnectAttempts = 0;
-    this._startReliabilityAndHeartbeatLoops();
+    if (!this._isCurrentSocket(priv, gen, ws) || cancelToken.aborted) {
+      closeSocketSafely(ws);
+      throw createCancelError(
+        priv.disposed ? TERMINATION_REASONS.DISPOSED : cancelToken.reason || TERMINATION_REASONS.SUPERSEDED
+      );
+    }
+
+    if (priv.inFlight?.gen === gen) {
+      priv.inFlight = null;
+    }
+    priv.reconnectAttempts = 0;
+    this._startReliabilityAndHeartbeatLoops(priv, gen);
 
     if (this.promoteToConnectedOnHandshake) {
-      this._transitionState('CONNECTED', 'connected');
+      this._transitionState('CONNECTED', 'connected', { reason: 'transport_ready' });
     }
 
-    if (isReconnecting) {
+    if (isReconnecting && this._isCurrentSocket(priv, gen, ws)) {
       this.telemetry.reconnectCount += 1;
-      for (const fn of this._reconnectListeners) {
-        fn({ peerId: this.localPeerId, sessionToken: this._sessionToken });
+      const readyEvent = Object.freeze({
+        peerId: this.localPeerId,
+        generation: gen,
+        transportReady: true,
+      });
+      for (const fn of Array.from(this._reconnectListeners)) {
+        if (!this._isCurrentSocket(priv, gen, ws)) break;
+        fn(readyEvent);
       }
     }
   }
 
-  async _openUnderlyingWebSocket(urlStr) {
+  async _openUnderlyingWebSocket(urlStr, cancelToken = null) {
+    if (cancelToken?.aborted) {
+      throw createCancelError(cancelToken.reason);
+    }
     const parsed = new URL(urlStr);
     parsed.searchParams.set('peerId', this.localPeerId);
     const fullUrl = parsed.toString();
@@ -573,118 +1093,315 @@ export class TransportLayer {
         : null);
 
     if (!WsCtor && typeof process !== 'undefined' && process.versions?.node) {
-      return openNodeRfc6455Socket(fullUrl, this.connectTimeoutMs);
+      return openNodeRfc6455Socket(fullUrl, this.connectTimeoutMs, cancelToken);
     }
 
     if (!WsCtor) {
-      throw new Error('No WebSocket runtime available');
+      throw createTransportError('No WebSocket runtime available', 'NO_WEBSOCKET_RUNTIME');
     }
 
     return new Promise((resolve, reject) => {
       let settled = false;
-      const ws = new WsCtor(fullUrl);
+      let ws;
+      try {
+        ws = new WsCtor(fullUrl);
+      } catch (_err) {
+        reject(createTransportError('WEBSOCKET_CONNECT_FAILED', 'WEBSOCKET_CONNECT_FAILED'));
+        return;
+      }
       if ('binaryType' in ws) {
         ws.binaryType = 'arraybuffer';
       }
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          try {
-            ws.close();
-          } catch (_e) {
-            // Ignore close error on timeout
-          }
-          reject(new Error('CONNECT_TIMEOUT'));
+
+      let timer = null;
+      const cleanup = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
         }
-      }, this.connectTimeoutMs);
+        if (cancelToken) {
+          cancelToken.onAbort = null;
+        }
+        if (typeof ws.removeEventListener === 'function') {
+          ws.removeEventListener('open', onOpen);
+          ws.removeEventListener('error', onError);
+          ws.removeEventListener('close', onClose);
+        } else {
+          if (ws.onopen === onOpen) ws.onopen = null;
+          if (ws.onerror === onError) ws.onerror = null;
+          if (ws.onclose === onClose) ws.onclose = null;
+        }
+      };
 
       const onOpen = () => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
+        cleanup();
+        let earlyActive = true;
+        const earlyState = { messages: [], closeEvent: null, detach: null };
+        const onEarlyMessage = (evt) => {
+          if (earlyActive) earlyState.messages.push(evt);
+        };
+        const onEarlyClose = (evt) => {
+          if (earlyActive && !earlyState.closeEvent) {
+            earlyState.closeEvent = evt || { code: 1006, reason: '' };
+          }
+        };
+        earlyState.detach = () => {
+          if (!earlyActive) return;
+          earlyActive = false;
+          if (typeof ws.removeEventListener === 'function') {
+            ws.removeEventListener('message', onEarlyMessage);
+            ws.removeEventListener('close', onEarlyClose);
+          } else {
+            if (ws.onmessage === onEarlyMessage) ws.onmessage = null;
+            if (ws.onclose === onEarlyClose) ws.onclose = null;
+          }
+        };
+        if (typeof ws.addEventListener === 'function') {
+          ws.addEventListener('message', onEarlyMessage);
+          ws.addEventListener('close', onEarlyClose);
+        } else {
+          ws.onmessage = onEarlyMessage;
+          ws.onclose = onEarlyClose;
+        }
+        SOCKET_EARLY_STATE.set(ws, earlyState);
         resolve(ws);
       };
+
       const onError = (err) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
-        reject(err instanceof Error ? err : new Error('WEBSOCKET_CONNECT_FAILED'));
+        cleanup();
+        if (isAuthError(err)) {
+          reject(createTransportError('WEBSOCKET_AUTH_FAILED', 'AUTH_FAILED', { authRejected: true }));
+          return;
+        }
+        reject(err instanceof Error ? err : createTransportError('WEBSOCKET_CONNECT_FAILED', 'WEBSOCKET_CONNECT_FAILED'));
       };
 
+      const onClose = (evt) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (isAuthCloseEvent(evt)) {
+          reject(createTransportError('WEBSOCKET_AUTH_REJECTED', 'AUTH_FAILED', { authRejected: true }));
+          return;
+        }
+        reject(createTransportError('WEBSOCKET_CLOSED_BEFORE_OPEN', 'WEBSOCKET_CONNECT_FAILED'));
+      };
+
+      timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        closeSocketSafely(ws);
+        reject(createTransportError('CONNECT_TIMEOUT', 'CONNECT_TIMEOUT'));
+      }, this.connectTimeoutMs);
+
+      if (cancelToken) {
+        cancelToken.onAbort = (reason) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          closeSocketSafely(ws);
+          reject(createCancelError(reason));
+        };
+      }
+
       if (typeof ws.addEventListener === 'function') {
-        ws.addEventListener('open', onOpen, { once: true });
-        ws.addEventListener('error', onError, { once: true });
+        ws.addEventListener('open', onOpen);
+        ws.addEventListener('error', onError);
+        ws.addEventListener('close', onClose);
       } else {
         ws.onopen = onOpen;
         ws.onerror = onError;
+        ws.onclose = onClose;
+      }
+
+      if (cancelToken?.aborted && !settled) {
+        settled = true;
+        cleanup();
+        closeSocketSafely(ws);
+        reject(createCancelError(cancelToken.reason));
       }
     });
   }
 
-  _awaitChallengeResponseHandshake(ws) {
-    return new Promise((resolve, reject) => {
-      let handshakeDone = false;
-      const timeout = setTimeout(() => {
-        if (!handshakeDone) {
-          handshakeDone = true;
-          reject(new Error('CHALLENGE_HANDSHAKE_TIMEOUT'));
+  _awaitChallengeResponseHandshake(ws, gen, cancelToken = null) {
+    const priv = getPrivateState(this);
+    const earlyState = SOCKET_EARLY_STATE.get(ws) || null;
+    if (earlyState) {
+      SOCKET_EARLY_STATE.delete(ws);
+      if (typeof earlyState.detach === 'function') {
+        try {
+          earlyState.detach();
+        } catch (_err) {
+          // Ignore early listener detach errors
         }
+      }
+    }
+    if (cancelToken?.aborted || !this._isCurrentSocket(priv, gen, ws)) {
+      return Promise.reject(createCancelError(cancelToken?.reason || TERMINATION_REASONS.SUPERSEDED));
+    }
+    if (earlyState?.closeEvent) {
+      if (isAuthCloseEvent(earlyState.closeEvent)) {
+        return Promise.reject(createTransportError('SIGNAL_AUTH_REJECTED', 'AUTH_FAILED', { authRejected: true }));
+      }
+      return Promise.reject(
+        createTransportError('SOCKET_CLOSED_DURING_HANDSHAKE', 'SOCKET_CLOSED_DURING_HANDSHAKE')
+      );
+    }
+    if (ws.readyState === 2 || ws.readyState === 3) {
+      return Promise.reject(
+        createTransportError('SOCKET_CLOSED_DURING_HANDSHAKE', 'SOCKET_CLOSED_DURING_HANDSHAKE')
+      );
+    }
+
+    return new Promise((resolve, reject) => {
+      let handshakeState = 'pending'; // 'pending' | 'succeeded' | 'failed'
+      let challengeResponseSent = false;
+      let detached = false;
+
+      const clearHandshakeTimer = () => {
+        clearTimeout(timeout);
+        this._activeTimers.delete(timeout);
+      };
+
+      const clearAbort = () => {
+        if (cancelToken) {
+          cancelToken.onAbort = null;
+        }
+      };
+
+      const detach = () => {
+        if (detached) return;
+        detached = true;
+        clearHandshakeTimer();
+        clearAbort();
+        if (typeof ws.removeEventListener === 'function') {
+          ws.removeEventListener('message', onMessage);
+          ws.removeEventListener('close', onClose);
+        } else {
+          if (ws.onmessage === onMessage) ws.onmessage = null;
+          if (ws.onclose === onClose) ws.onclose = null;
+        }
+      };
+
+      const failHandshake = (err) => {
+        if (handshakeState !== 'pending') return;
+        handshakeState = 'failed';
+        detach();
+        if (priv.detachActiveMedia === detach) {
+          priv.detachActiveMedia = null;
+        }
+        reject(err);
+      };
+
+      const timeout = setTimeout(() => {
+        failHandshake(createTransportError('CHALLENGE_HANDSHAKE_TIMEOUT', 'CHALLENGE_HANDSHAKE_TIMEOUT'));
       }, this.connectTimeoutMs);
       this._activeTimers.add(timeout);
 
+      if (cancelToken) {
+        cancelToken.onAbort = (reason) => {
+          failHandshake(createCancelError(reason));
+        };
+      }
+
       const onMessage = (evt) => {
+        if (!this._isCurrentSocket(priv, gen, ws)) return;
         const raw = evt?.data !== undefined ? evt.data : evt;
-        if (!handshakeDone) {
+        if (handshakeState === 'pending') {
           const parsed = deserializeWirePacket(raw);
-          if (!parsed.ok || !parsed.packet) return;
+          if (!parsed.ok || !isPlainRecord(parsed.packet)) return;
           const pkt = parsed.packet;
 
           if (pkt.wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE) {
+            if (challengeResponseSent || typeof pkt.nonce !== 'string' || !pkt.nonce.trim()) {
+              return;
+            }
             const proof = computeChallengeResponseProof(
               pkt.nonce,
               this.localPeerId,
               WIRE_PROTOCOL_VERSION,
-              this.roomSecret
+              priv.roomSecret
             );
-            this._writeToActiveSocket({
-              wireType: WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_RESPONSE,
-              protocolVersion: WIRE_PROTOCOL_VERSION,
-              fromPeerId: this.localPeerId,
-              nonce: pkt.nonce,
-              proof,
-              clientSentAtMs: Date.now(),
-            });
+            challengeResponseSent = true;
+            this._writeToActiveSocket(
+              priv,
+              {
+                wireType: WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_RESPONSE,
+                protocolVersion: WIRE_PROTOCOL_VERSION,
+                fromPeerId: this.localPeerId,
+                nonce: pkt.nonce,
+                proof,
+                clientSentAtMs: Date.now(),
+              },
+              gen
+            );
+            return;
+          }
+
+          if (SIGNAL_AUTH_REJECT_TYPES.has(pkt.wireType)) {
+            failHandshake(createTransportError('SIGNAL_AUTH_REJECTED', 'AUTH_FAILED', { authRejected: true }));
             return;
           }
 
           if (pkt.wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_OK) {
-            handshakeDone = true;
-            clearTimeout(timeout);
-            this._activeTimers.delete(timeout);
-            this._socketAuthenticated = true;
-            this._sessionToken = String(pkt.sessionToken || '');
-            if (typeof pkt.clientSentAtMs === 'number') {
+            if (
+              pkt.ok === false ||
+              (pkt.protocolVersion !== undefined && pkt.protocolVersion !== WIRE_PROTOCOL_VERSION) ||
+              (pkt.peerId !== undefined && String(pkt.peerId).trim() !== this.localPeerId)
+            ) {
+              failHandshake(createTransportError('SIGNAL_AUTH_REJECTED', 'AUTH_FAILED', { authRejected: true }));
+              return;
+            }
+            handshakeState = 'succeeded';
+            clearHandshakeTimer();
+            clearAbort();
+            priv.authenticated = true;
+            priv.sessionToken =
+              typeof pkt.sessionToken === 'string' && pkt.sessionToken.trim()
+                ? pkt.sessionToken.trim()
+                : null;
+            if (typeof pkt.clientSentAtMs === 'number' && Number.isFinite(pkt.clientSentAtMs)) {
               this.telemetry.rttMs = Math.max(1, Date.now() - pkt.clientSentAtMs + this.impairment.latencyMs);
             }
             resolve();
             return;
           }
-        }
-
-        this._onRawSocketPayload(raw);
-      };
-
-      const onClose = () => {
-        if (!handshakeDone) {
-          handshakeDone = true;
-          clearTimeout(timeout);
-          this._activeTimers.delete(timeout);
-          reject(new Error('SOCKET_CLOSED_DURING_HANDSHAKE'));
           return;
         }
-        this._handleUnexpectedSocketClose();
+
+        if (handshakeState === 'succeeded') {
+          this._onRawSocketPayload(raw, gen);
+        }
       };
 
+      const onClose = (evt) => {
+        if (!this._isCurrentSocket(priv, gen, ws)) {
+          if (handshakeState === 'pending') {
+            failHandshake(createCancelError(cancelToken?.reason || TERMINATION_REASONS.SUPERSEDED));
+          }
+          return;
+        }
+        if (handshakeState === 'pending') {
+          if (isAuthCloseEvent(evt)) {
+            failHandshake(createTransportError('SIGNAL_AUTH_REJECTED', 'AUTH_FAILED', { authRejected: true }));
+            return;
+          }
+          failHandshake(
+            createTransportError('SOCKET_CLOSED_DURING_HANDSHAKE', 'SOCKET_CLOSED_DURING_HANDSHAKE')
+          );
+          return;
+        }
+        if (handshakeState === 'succeeded') {
+          this._handleUnexpectedSocketClose(gen, ws, evt);
+        }
+      };
+
+      priv.detachActiveMedia = detach;
       if (typeof ws.addEventListener === 'function') {
         ws.addEventListener('message', onMessage);
         ws.addEventListener('close', onClose);
@@ -692,53 +1409,104 @@ export class TransportLayer {
         ws.onmessage = onMessage;
         ws.onclose = onClose;
       }
+
+      if (earlyState && earlyState.messages.length > 0) {
+        for (let i = 0; i < earlyState.messages.length; i += 1) {
+          if (handshakeState === 'failed' || !this._isCurrentSocket(priv, gen, ws)) break;
+          onMessage(earlyState.messages[i]);
+        }
+      }
     });
   }
 
-  _handleUnexpectedSocketClose() {
-    this._socketAuthenticated = false;
-    this._socket = null;
-    if (this._manualDisconnect || this._disposed) {
+  _handleUnexpectedSocketClose(gen, ws, evt = null) {
+    const priv = getPrivateState(this);
+    if (!this._isCurrentSocket(priv, gen, ws)) {
       return;
     }
-    this._transitionState('RECONNECTING', 'reconnecting');
+    const authFailed = isAuthCloseEvent(evt);
+    const reason = authFailed ? TERMINATION_REASONS.AUTH_FAILED : TERMINATION_REASONS.TRANSPORT_LOSS;
+    this._invalidateActiveConnection(priv, reason, {
+      clearUnacked: authFailed || priv.manualDisconnect || priv.disposed || !this.autoReconnect,
+    });
+    if (priv.manualDisconnect || priv.disposed) {
+      return;
+    }
+    if (authFailed) {
+      this._clearReconnectTimer(priv);
+      priv.reconnectAttempts = 0;
+      this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.AUTH_FAILED });
+      return;
+    }
+    this._transitionState('RECONNECTING', 'reconnecting', { reason: TERMINATION_REASONS.TRANSPORT_LOSS });
+    if (priv.manualDisconnect || priv.disposed || priv.activeGeneration !== 0 || priv.inFlight) {
+      return;
+    }
     if (this.autoReconnect) {
-      this._scheduleAutoReconnect();
+      this._scheduleAutoReconnect(priv);
     } else {
-      this._transitionState('FAILED', 'error');
+      this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.TRANSPORT_LOSS });
     }
   }
 
-  _scheduleAutoReconnect() {
-    if (this._manualDisconnect || this._disposed || this._reconnectTimer) return;
-    if (this._reconnectAttempts >= this.maxReconnectAttempts) {
-      this._transitionState('FAILED', 'error');
+  _scheduleAutoReconnect(priv = getPrivateState(this)) {
+    if (
+      priv.manualDisconnect ||
+      priv.disposed ||
+      priv.reconnectTimer !== null ||
+      priv.inFlight !== null ||
+      priv.activeGeneration !== 0 ||
+      !this.endpointUrl
+    ) {
       return;
     }
-    const exp = Math.min(6, this._reconnectAttempts);
+    if (priv.reconnectAttempts >= this.maxReconnectAttempts) {
+      this._unackedOutbound.clear();
+      this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.RECONNECT_EXHAUSTED });
+      return;
+    }
+    const exp = Math.min(6, priv.reconnectAttempts);
     const delayMs = Math.min(this.reconnectMaxDelayMs, this.reconnectBaseDelayMs * (2 ** exp));
-    this._reconnectAttempts += 1;
+    priv.reconnectAttempts += 1;
+    priv.reconnectSeq += 1;
+    const scheduledSeq = priv.reconnectSeq;
 
-    this._reconnectTimer = setTimeout(async () => {
-      this._reconnectTimer = null;
-      if (this._manualDisconnect || this._disposed) return;
+    priv.reconnectTimer = setTimeout(async () => {
+      if (priv.reconnectSeq !== scheduledSeq) return;
+      priv.reconnectTimer = null;
+      if (
+        priv.manualDisconnect ||
+        priv.disposed ||
+        priv.inFlight !== null ||
+        priv.activeGeneration !== 0 ||
+        this._state !== 'RECONNECTING'
+      ) {
+        return;
+      }
+      const targetUrl = parseWebSocketEndpoint(this.endpointUrl);
+      if (!targetUrl) {
+        this._unackedOutbound.clear();
+        this._transitionState('FAILED', 'error', { reason: TERMINATION_REASONS.INVALID_ENDPOINT });
+        return;
+      }
       try {
-        await this.connect(this.endpointUrl);
+        await this._connectInternal(targetUrl, { fromRetryTimer: true });
       } catch (_err) {
-        // Further retries scheduled inside connect() if attempts remain
+        // Further retries or FAILED transition handled inside _connectInternal()
       }
     }, delayMs);
   }
 
-  _startReliabilityAndHeartbeatLoops() {
-    if (this._retransmitInterval) clearInterval(this._retransmitInterval);
-    if (this._heartbeatInterval) clearInterval(this._heartbeatInterval);
+  _startReliabilityAndHeartbeatLoops(priv, gen) {
+    if (priv.retransmitInterval !== null) clearInterval(priv.retransmitInterval);
+    if (priv.heartbeatInterval !== null) clearInterval(priv.heartbeatInterval);
 
-    this._retransmitInterval = setInterval(() => {
-      if (this._disposed || !this._socketAuthenticated) return;
+    priv.retransmitInterval = setInterval(() => {
+      if (priv.disposed || priv.activeGeneration !== gen || !priv.authenticated) return;
       const now = Date.now();
       const rtoMs = Math.max(120, Math.round(this.impairment.latencyMs * 1.7 + 75));
       for (const [seq, entry] of this._unackedOutbound.entries()) {
+        if (priv.disposed || priv.activeGeneration !== gen || !priv.authenticated) return;
         if (now - entry.sentAtMs >= rtoMs) {
           if (entry.retries >= 28) {
             this._unackedOutbound.delete(seq);
@@ -747,42 +1515,64 @@ export class TransportLayer {
           entry.retries += 1;
           entry.sentAtMs = now;
           this.telemetry.packetsRetransmitted += 1;
-          this._dispatchEnvelopeWithImpairment(entry.wireEnvelope);
+          this._dispatchEnvelopeWithImpairment(priv, entry.wireEnvelope, null, gen);
         }
       }
     }, 45);
 
-    this._heartbeatInterval = setInterval(() => {
-      if (this._disposed || !this._socketAuthenticated) return;
-      this._dispatchEnvelopeWithImpairment({
-        wireType: WIRE_MESSAGE_TYPES.HEARTBEAT_PING,
-        channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
-        fromPeerId: this.localPeerId,
-        targetPeerId: '*',
-        sentAtMs: Date.now(),
-      });
+    priv.heartbeatInterval = setInterval(() => {
+      if (priv.disposed || priv.activeGeneration !== gen || !priv.authenticated) return;
+      this._dispatchEnvelopeWithImpairment(
+        priv,
+        {
+          wireType: WIRE_MESSAGE_TYPES.HEARTBEAT_PING,
+          channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
+          fromPeerId: this.localPeerId,
+          targetPeerId: '*',
+          sentAtMs: Date.now(),
+        },
+        null,
+        gen
+      );
     }, this.heartbeatIntervalMs);
   }
 
-  _writeToActiveSocket(wireObj) {
+  _writeToActiveSocket(priv, wireObj, expectedGen) {
+    if (priv.disposed || !expectedGen || priv.activeGeneration !== expectedGen) {
+      return false;
+    }
     const serialized = serializeWirePacket(wireObj);
-    if (this._webrtcChannels) {
+    if (priv.webrtcChannels) {
       const dc =
-        wireObj.channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST && this._webrtcChannels.unreliableChannel
-          ? this._webrtcChannels.unreliableChannel
-          : this._webrtcChannels.reliableChannel;
-      dc.send(serialized);
+        wireObj.channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST && priv.webrtcChannels.unreliableChannel
+          ? priv.webrtcChannels.unreliableChannel
+          : priv.webrtcChannels.reliableChannel;
+      if ('readyState' in dc && dc.readyState !== 'open' && dc.readyState !== 1) {
+        return false;
+      }
+      try {
+        dc.send(serialized);
+      } catch (_err) {
+        return false;
+      }
       this.telemetry.packetsSent += 1;
       return true;
     }
-    if (!this._socket || this._socket.readyState !== 1) return false;
-    this._socket.send(serialized);
+    const sock = priv.socket;
+    if (!sock || sock.readyState !== 1) return false;
+    try {
+      sock.send(serialized);
+    } catch (_err) {
+      return false;
+    }
     this.telemetry.packetsSent += 1;
     return true;
   }
 
-  _dispatchEnvelopeWithImpairment(wireEnvelope, coalesceKey = null) {
-    if (this._disposed || !this._socketAuthenticated) return;
+  _dispatchEnvelopeWithImpairment(priv, wireEnvelope, coalesceKey, expectedGen) {
+    if (priv.disposed || !expectedGen || priv.activeGeneration !== expectedGen || !priv.authenticated) {
+      return;
+    }
     if (this._shouldDropPacketSimulated(wireEnvelope.wireType)) {
       this.telemetry.packetsDroppedOutboundSimulated += 1;
       return;
@@ -798,9 +1588,11 @@ export class TransportLayer {
       }
       const timer = setTimeout(() => {
         this._activeTimers.delete(timer);
-        this._pendingDelayedCoalescedTimers.delete(coalesceKey);
-        if (!this._disposed && this._socketAuthenticated) {
-          this._writeToActiveSocket(wireEnvelope);
+        if (this._pendingDelayedCoalescedTimers.get(coalesceKey) === timer) {
+          this._pendingDelayedCoalescedTimers.delete(coalesceKey);
+        }
+        if (!priv.disposed && priv.activeGeneration === expectedGen && priv.authenticated) {
+          this._writeToActiveSocket(priv, wireEnvelope, expectedGen);
         }
       }, delayMs);
       this._activeTimers.add(timer);
@@ -808,38 +1600,62 @@ export class TransportLayer {
       return;
     }
 
-    this._scheduleDelayed(() => {
-      if (!this._disposed && this._socketAuthenticated) {
-        this._writeToActiveSocket(wireEnvelope);
-      }
-    }, delayMs);
+    this._scheduleDelayed(
+      priv,
+      () => {
+        if (!priv.disposed && priv.activeGeneration === expectedGen && priv.authenticated) {
+          this._writeToActiveSocket(priv, wireEnvelope, expectedGen);
+        }
+      },
+      delayMs,
+      expectedGen
+    );
   }
 
   _resolveMovementCoalesceKey(pktObj, options, wireType, channel, targetPeerId) {
-    if (!this.coalesceMovementSnapshots || options.coalesce === false) {
+    const optCoalesce = readOwnDataProp(options, 'coalesce');
+    if (!this.coalesceMovementSnapshots || optCoalesce === false) {
       return null;
     }
-    if (typeof options.coalesceKey === 'string' && options.coalesceKey.trim()) {
-      return options.coalesceKey.trim();
+    const optKey = readOwnDataProp(options, 'coalesceKey');
+    if (typeof optKey === 'string' && optKey.trim()) {
+      return optKey.trim();
     }
-    if (typeof pktObj.coalesceKey === 'string' && pktObj.coalesceKey.trim()) {
-      return pktObj.coalesceKey.trim();
+    const pktKey = readOwnDataProp(pktObj, 'coalesceKey');
+    if (typeof pktKey === 'string' && pktKey.trim()) {
+      return pktKey.trim();
     }
+    const isMovementFlag = readOwnDataProp(pktObj, 'isMovementSnapshot');
+    const position = readOwnDataProp(pktObj, 'position');
+    const actorId = readOwnDataProp(pktObj, 'actorId');
+    const peerId = readOwnDataProp(pktObj, 'peerId');
     const isMovementPacket =
       wireType === WIRE_MESSAGE_TYPES.MOVEMENT_SNAPSHOT ||
-      pktObj.isMovementSnapshot === true ||
+      isMovementFlag === true ||
       (channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST &&
-        pktObj.position &&
-        typeof pktObj.position === 'object' &&
-        (pktObj.actorId || pktObj.peerId));
+        position &&
+        typeof position === 'object' &&
+        (actorId || peerId));
     if (!isMovementPacket) {
       return null;
     }
-    const actorToken = String(pktObj.actorId || pktObj.peerId || this.localPeerId).trim();
+    const actorToken = String(actorId || peerId || this.localPeerId).trim();
     return `move::${targetPeerId}::${actorToken}`;
   }
 
-  _enqueueCoalescedOutbound(coalesceKey, fastEnvelope) {
+  _enqueueCoalescedOutbound(priv, coalesceKey, fastEnvelope, gen) {
+    if (priv.disposed || !gen || priv.activeGeneration !== gen || !priv.authenticated) {
+      return;
+    }
+    if (priv.coalesceGeneration !== gen) {
+      this._pendingCoalescedEnvelopes.clear();
+      this._coalesceFlushScheduled = false;
+      if (this._coalesceFlushTimer) {
+        clearTimeout(this._coalesceFlushTimer);
+        this._coalesceFlushTimer = null;
+      }
+      priv.coalesceGeneration = gen;
+    }
     if (this._pendingCoalescedEnvelopes.has(coalesceKey)) {
       this.telemetry.coalescedMovementSnapshots += 1;
     }
@@ -850,34 +1666,53 @@ export class TransportLayer {
 
     if (this.movementCoalesceWindowMs > 0) {
       this._coalesceFlushTimer = setTimeout(() => {
+        if (priv.coalesceGeneration !== gen || priv.activeGeneration !== gen) return;
         this._coalesceFlushTimer = null;
-        this.flushCoalescedSnapshots();
+        this._flushCoalescedSnapshotsForGeneration(priv, gen);
       }, this.movementCoalesceWindowMs);
     } else {
       queueMicrotask(() => {
-        this.flushCoalescedSnapshots();
+        this._flushCoalescedSnapshotsForGeneration(priv, gen);
       });
     }
+  }
+
+  _flushCoalescedSnapshotsForGeneration(priv, expectedGen) {
+    if (
+      expectedGen !== null &&
+      (priv.disposed || priv.activeGeneration !== expectedGen || !priv.authenticated || priv.coalesceGeneration !== expectedGen)
+    ) {
+      return 0;
+    }
+    this._coalesceFlushScheduled = false;
+    if (this._coalesceFlushTimer) {
+      clearTimeout(this._coalesceFlushTimer);
+      this._coalesceFlushTimer = null;
+    }
+    const gen = priv.activeGeneration;
+    if (priv.disposed || gen === 0 || !priv.authenticated || priv.coalesceGeneration !== gen) {
+      this._pendingCoalescedEnvelopes.clear();
+      priv.coalesceGeneration = 0;
+      return 0;
+    }
+    if (this._pendingCoalescedEnvelopes.size === 0) return 0;
+
+    const entries = Array.from(this._pendingCoalescedEnvelopes.entries());
+    this._pendingCoalescedEnvelopes.clear();
+    for (let i = 0; i < entries.length; i += 1) {
+      if (priv.disposed || priv.activeGeneration !== gen || !priv.authenticated) break;
+      const [key, env] = entries[i];
+      this._dispatchEnvelopeWithImpairment(priv, env, key, gen);
+    }
+    return entries.length;
   }
 
   /**
    * Flushes all queued coalesced movement snapshots to the underlying transport immediately.
    */
   flushCoalescedSnapshots() {
-    this._coalesceFlushScheduled = false;
-    if (this._coalesceFlushTimer) {
-      clearTimeout(this._coalesceFlushTimer);
-      this._coalesceFlushTimer = null;
-    }
-    if (this._disposed || this._pendingCoalescedEnvelopes.size === 0) return 0;
-
-    const entries = Array.from(this._pendingCoalescedEnvelopes.entries());
-    this._pendingCoalescedEnvelopes.clear();
-    for (let i = 0; i < entries.length; i += 1) {
-      const [key, env] = entries[i];
-      this._dispatchEnvelopeWithImpairment(env, key);
-    }
-    return entries.length;
+    const priv = getPrivateState(this);
+    return this._flushCoalescedSnapshotsForGeneration(priv, null);
   }
 
   /**
@@ -885,6 +1720,14 @@ export class TransportLayer {
    * stale movement snapshot for the same actor before WebSocket flush.
    */
   sendMovementSnapshot(snapshot = {}, options = {}) {
+    if (snapshot !== undefined && !isPlainRecord(snapshot)) {
+      throw new TypeError('sendMovementSnapshot snapshot must be a plain object');
+    }
+    if (options !== undefined && !isPlainRecord(options)) {
+      throw new TypeError('sendMovementSnapshot options must be a plain object');
+    }
+    if (snapshot) assertOwnDataProperties(snapshot, 'sendMovementSnapshot');
+    if (options) assertOwnDataProperties(options, 'sendMovementSnapshot');
     return this.send(
       {
         ...snapshot,
@@ -903,16 +1746,24 @@ export class TransportLayer {
    * Sends a packet across the transport (`NetworkTransport.send(packet)`).
    */
   send(packet, options = {}) {
-    if (this._disposed) return;
+    const priv = getPrivateState(this);
+    if (priv.disposed) return;
+    if (options !== undefined && !isPlainRecord(options)) {
+      throw new TypeError('TransportLayer.send options must be a plain object');
+    }
+    const gen = priv.activeGeneration;
+    if (gen === 0 || !priv.authenticated) {
+      return 0;
+    }
+    const opts = options || {};
     const pktObj = packet && typeof packet === 'object' ? packet : { payload: packet };
-    const channel =
-      options.channel ||
-      pktObj.channel ||
-      RELIABILITY_CHANNELS.RELIABLE_ORDERED;
-    const targetPeerId = options.targetPeerId || pktObj.targetPeerId || '*';
-    const wireType = pktObj.wireType || 'APP_PACKET';
+    const optChannel = readOwnDataProp(opts, 'channel');
+    const pktChannel = readOwnDataProp(pktObj, 'channel');
+    const channel = optChannel || pktChannel || RELIABILITY_CHANNELS.RELIABLE_ORDERED;
+    const targetPeerId = readOwnDataProp(opts, 'targetPeerId') || readOwnDataProp(pktObj, 'targetPeerId') || '*';
+    const wireType = readOwnDataProp(pktObj, 'wireType') || 'APP_PACKET';
 
-    const coalesceKey = this._resolveMovementCoalesceKey(pktObj, options, wireType, channel, targetPeerId);
+    const coalesceKey = this._resolveMovementCoalesceKey(pktObj, opts, wireType, channel, targetPeerId);
     if (coalesceKey && channel === RELIABILITY_CHANNELS.UNRELIABLE_FAST) {
       const coalescedEnvelope = {
         ...pktObj,
@@ -923,7 +1774,7 @@ export class TransportLayer {
         coalesceKey,
         sentAtMs: Date.now(),
       };
-      this._enqueueCoalescedOutbound(coalesceKey, coalescedEnvelope);
+      this._enqueueCoalescedOutbound(priv, coalesceKey, coalescedEnvelope, gen);
       return 0;
     }
 
@@ -947,7 +1798,7 @@ export class TransportLayer {
         firstSentAtMs: now,
         retries: 0,
       });
-      this._dispatchEnvelopeWithImpairment(wireEnvelope);
+      this._dispatchEnvelopeWithImpairment(priv, wireEnvelope, null, gen);
       return msgSeq;
     }
 
@@ -959,15 +1810,27 @@ export class TransportLayer {
       targetPeerId,
       sentAtMs: Date.now(),
     };
-    this._dispatchEnvelopeWithImpairment(fastEnvelope);
+    this._dispatchEnvelopeWithImpairment(priv, fastEnvelope, null, gen);
     return 0;
   }
 
-  _onRawSocketPayload(raw) {
-    if (this._disposed) return;
+  _onRawSocketPayload(raw, expectedGen) {
+    const priv = getPrivateState(this);
+    if (priv.disposed || !expectedGen || priv.activeGeneration !== expectedGen || !priv.authenticated) {
+      return;
+    }
     const parsed = deserializeWirePacket(raw);
-    if (!parsed.ok || !parsed.packet) return;
+    if (!parsed.ok || !isPlainRecord(parsed.packet)) return;
     const pkt = parsed.packet;
+
+    if (
+      pkt.wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE ||
+      pkt.wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_RESPONSE ||
+      pkt.wireType === WIRE_MESSAGE_TYPES.SIGNAL_CHALLENGE_OK ||
+      SIGNAL_AUTH_REJECT_TYPES.has(pkt.wireType)
+    ) {
+      return;
+    }
 
     if (pkt.fromPeerId === this.localPeerId) return;
     if (pkt.targetPeerId && pkt.targetPeerId !== '*' && pkt.targetPeerId !== this.localPeerId) {
@@ -975,13 +1838,21 @@ export class TransportLayer {
     }
 
     const inboundDelayMs = this._computeSimulatedOneWayDelayMs();
-    this._scheduleDelayed(() => {
-      this._deliverInboundPacket(pkt);
-    }, inboundDelayMs);
+    this._scheduleDelayed(
+      priv,
+      () => {
+        this._deliverInboundPacket(pkt, expectedGen);
+      },
+      inboundDelayMs,
+      expectedGen
+    );
   }
 
-  _deliverInboundPacket(pkt) {
-    if (this._disposed) return;
+  _deliverInboundPacket(pkt, expectedGen) {
+    const priv = getPrivateState(this);
+    if (priv.disposed || !expectedGen || priv.activeGeneration !== expectedGen || !priv.authenticated) {
+      return;
+    }
     this.telemetry.packetsReceived += 1;
 
     if (pkt.wireType === WIRE_MESSAGE_TYPES.PACKET_ACK) {
@@ -996,19 +1867,24 @@ export class TransportLayer {
     }
 
     if (pkt.wireType === WIRE_MESSAGE_TYPES.HEARTBEAT_PING) {
-      this._dispatchEnvelopeWithImpairment({
-        wireType: WIRE_MESSAGE_TYPES.HEARTBEAT_PONG,
-        channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
-        fromPeerId: this.localPeerId,
-        targetPeerId: pkt.fromPeerId,
-        pingSentAtMs: pkt.sentAtMs,
-        sentAtMs: Date.now(),
-      });
+      this._dispatchEnvelopeWithImpairment(
+        priv,
+        {
+          wireType: WIRE_MESSAGE_TYPES.HEARTBEAT_PONG,
+          channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
+          fromPeerId: this.localPeerId,
+          targetPeerId: pkt.fromPeerId,
+          pingSentAtMs: pkt.sentAtMs,
+          sentAtMs: Date.now(),
+        },
+        null,
+        expectedGen
+      );
       return;
     }
 
     if (pkt.wireType === WIRE_MESSAGE_TYPES.HEARTBEAT_PONG) {
-      if (typeof pkt.pingSentAtMs === 'number') {
+      if (typeof pkt.pingSentAtMs === 'number' && Number.isFinite(pkt.pingSentAtMs)) {
         this.telemetry.rttMs = Math.max(1, Date.now() - pkt.pingSentAtMs);
       }
       return;
@@ -1019,14 +1895,19 @@ export class TransportLayer {
       Number.isInteger(pkt.msgSeq) &&
       pkt.fromPeerId
     ) {
-      this._dispatchEnvelopeWithImpairment({
-        wireType: WIRE_MESSAGE_TYPES.PACKET_ACK,
-        channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
-        fromPeerId: this.localPeerId,
-        targetPeerId: pkt.fromPeerId,
-        ackSeq: pkt.msgSeq,
-        sentAtMs: Date.now(),
-      });
+      this._dispatchEnvelopeWithImpairment(
+        priv,
+        {
+          wireType: WIRE_MESSAGE_TYPES.PACKET_ACK,
+          channel: RELIABILITY_CHANNELS.UNRELIABLE_FAST,
+          fromPeerId: this.localPeerId,
+          targetPeerId: pkt.fromPeerId,
+          ackSeq: pkt.msgSeq,
+          sentAtMs: Date.now(),
+        },
+        null,
+        expectedGen
+      );
 
       let seenSet = this._seenInboundSeqBySender.get(pkt.fromPeerId);
       if (!seenSet) {
@@ -1044,7 +1925,8 @@ export class TransportLayer {
       }
     }
 
-    for (const listener of this._messageListeners) {
+    for (const listener of Array.from(this._messageListeners)) {
+      if (priv.disposed || priv.activeGeneration !== expectedGen || !priv.authenticated) break;
       listener(pkt);
     }
   }
@@ -1054,43 +1936,51 @@ export class TransportLayer {
    * without marking manualDisconnect, triggering the real RECONNECTING -> CONNECTED recovery flow.
    */
   simulateUnderlyingSocketDrop() {
-    if (this._socket) {
-      if (typeof this._socket.destroyRawSocket === 'function') {
-        this._socket.destroyRawSocket();
-      } else {
-        this._socket.close();
+    const priv = getPrivateState(this);
+    const sock = priv.socket;
+    if (sock && !priv.disposed && priv.activeGeneration > 0) {
+      if (typeof sock.destroyRawSocket === 'function') {
+        sock.destroyRawSocket();
+      } else if (typeof sock.close === 'function') {
+        sock.close();
       }
     }
   }
 
   async _closeActiveSocketOnly() {
-    const sock = this._socket;
-    this._socket = null;
-    this._socketAuthenticated = false;
-    if (sock) {
-      try {
-        sock.close();
-      } catch (_err) {
-        // Ignore teardown socket close errors
-      }
-    }
+    const priv = getPrivateState(this);
+    priv.authenticated = false;
+    priv.sessionToken = null;
+    this._detachAndCloseActiveMedia(priv);
   }
 
   async disconnect(_reason = 'client_disconnect') {
-    this._manualDisconnect = true;
-    this._clearAllTimers();
-    this._unackedOutbound.clear();
-    await this._closeActiveSocketOnly();
-    this._webrtcChannels = null;
+    const priv = getPrivateState(this);
+    priv.manualDisconnect = true;
+    priv.reconnectAttempts = 0;
+    this._clearReconnectTimer(priv);
+    const terminationReason = priv.disposed
+      ? TERMINATION_REASONS.DISPOSED
+      : TERMINATION_REASONS.MANUAL_DISCONNECT;
+    this._invalidateActiveConnection(priv, terminationReason, { clearUnacked: true });
     if (this._state !== 'DISCONNECTED') {
-      this._transitionState('DISCONNECTED', 'disconnected');
+      this._transitionState('DISCONNECTED', 'disconnected', { reason: terminationReason });
     }
   }
 
   async dispose() {
-    if (this._disposed) return;
-    await this.disconnect('dispose');
-    this._disposed = true;
+    const priv = getPrivateState(this);
+    if (priv.disposed) return;
+    priv.disposed = true;
+    priv.manualDisconnect = true;
+    priv.reconnectAttempts = 0;
+    this._clearReconnectTimer(priv);
+    this._invalidateActiveConnection(priv, TERMINATION_REASONS.DISPOSED, { clearUnacked: true });
+    priv.roomSecret = '';
+    priv.sessionToken = null;
+    if (this._state !== 'DISCONNECTED') {
+      this._transitionState('DISCONNECTED', 'disconnected', { reason: TERMINATION_REASONS.DISPOSED });
+    }
     this._stateListeners.clear();
     this._messageListeners.clear();
     this._reconnectListeners.clear();
