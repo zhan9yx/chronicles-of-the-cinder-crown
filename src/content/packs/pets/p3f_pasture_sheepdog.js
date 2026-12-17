@@ -342,7 +342,6 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower canine jaw carved by oralSculpt
   part('jaw', 'head', [0, 45, 32], [-5, 41, 30], [5, 47, 42], (draw) => {
     draw.loft(HEAD_PROFILE, 31, 41, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. ALERT SEMI-FOLDED EARS (`ear_L`, `ear_R`)

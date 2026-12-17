@@ -319,7 +319,6 @@ export function buildVisual(ctx = {}) {
   // 5. JAW: Articulated lower ovine jaw via oralSculpt
   part('jaw', 'head', [0, 35.6, 27], [-5, 32, 26], [5, 38, 35], ({ point, rod, loft }) => {
     loft(SHEEP_PROFILE, 27, 34, mouth.lower);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Drooping dark charcoal-brown sheep ears with dusty-rose inner lining

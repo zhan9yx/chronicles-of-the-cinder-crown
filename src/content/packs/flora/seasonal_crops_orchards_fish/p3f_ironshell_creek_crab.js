@@ -311,7 +311,6 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW: Articulated crab maxillipeds / lower mouthparts carved by oralSculpt
   part('jaw', 'head', [0, 9.6, 11], [-6, 7, 10], [6, 11, 16], (draw) => {
     draw.loft(HEAD_PROFILE, 11, 15, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 4. HEAVY VELVET-FURRED CHELIPEDS (claw_L/R_arm -> claw_L/R_pincer)

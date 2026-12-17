@@ -281,7 +281,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-5, 20, 25], [5, 28, 37], ops => {
     const { point, loft } = ops;
     loft(profile, jawHinge[2], 36, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid cream-furred lower chin (guarantees non-empty LOD1)
     box(point, -2, 22, 27, 2, 24, 34, pal.creamBelly);

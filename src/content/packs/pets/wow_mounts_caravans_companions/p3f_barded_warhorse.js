@@ -371,7 +371,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-7, 64, 39], [7, 76, 55], ops => {
     const { point, rod, loft } = ops;
     loft(headProfile, jawHinge[2], 54, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid lower chin & steel bridle curb-bit bar (guarantees non-empty LOD1)
     box(point, -3, 67, 42, 3, 70, 52, pal.bayDark);

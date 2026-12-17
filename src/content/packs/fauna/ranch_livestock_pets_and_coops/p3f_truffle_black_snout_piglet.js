@@ -349,7 +349,6 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower piglet jaw carved by oralSculpt
   part('jaw', 'head', [0, 18, 25], [-6, 13, 23], [6, 20, 33], (draw) => {
     draw.loft(HEAD_PROFILE, 24, 32, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. PERKY SLIGHTLY-DROOPED DARK EARS with rosy inner lining

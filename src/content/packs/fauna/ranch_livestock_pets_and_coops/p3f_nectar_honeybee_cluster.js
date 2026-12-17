@@ -345,7 +345,6 @@ export function buildVisual(ctx = {}) {
   // 3. JAW: articulated lower mandibles & nectar-sipping glossae (OralSculpt)
   part('jaw', 'head', [0, 18, 14], [-7, 5, 10], [7, 20, 35], (draw) => {
     draw.loft(HEAD_PROFILE, 13, 34, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 4. ANTENNAE (`ear_L`, `ear_R`): classic elbow-bent honeybee antennae

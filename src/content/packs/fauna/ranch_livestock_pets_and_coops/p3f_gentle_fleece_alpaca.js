@@ -483,7 +483,6 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
   part('jaw', 'head', [0, 72, 34], [-8, 60, 30], [8, 76, 55], (draw) => {
     draw.loft(headProfile, 33, 55, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8 & 9. Tall Spear-Shaped Upright Alpaca Ears (`ear_L`, `ear_R`)

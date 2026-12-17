@@ -396,7 +396,6 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   // 5. JAW: Articulated lower horny beak carved by oralSculpt
   part('jaw', 'head', [0, 13.4, 27], [-4, 10, 25], [4, 15, 35], (draw) => {
     draw.loft(HEAD_PROFILE, 26, 34, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 6. SHORT TAPERED TAIL (`tail_0`, `tail_1`)

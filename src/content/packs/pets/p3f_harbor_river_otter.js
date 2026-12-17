@@ -354,7 +354,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 14.5, 25], [-5, 11, 24], [5, 17, 33], ({ point, rod, loft }) => {
     loft(HARBOR_OTTER_PROFILE, 25, 32, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Small rounded water-sealing otter ears

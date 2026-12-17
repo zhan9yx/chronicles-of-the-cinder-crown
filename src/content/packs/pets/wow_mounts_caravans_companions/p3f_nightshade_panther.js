@@ -309,7 +309,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-7, 36, 35], [7, 46, 49], ops => {
     const { point, rod, loft } = ops;
     loft(profile, jawHinge[2], 48, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid lower mandible chin & paired ivory lower canine fangs (guarantees non-empty LOD1)
     box(point, -3, 38, 38, 3, 40, 46, pal.peltObsidian);

@@ -546,7 +546,6 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 57, 46], [-9, 44, 41], [9, 61, 67], (draw) => {
     draw.loft(headProfile, 45, 67, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8 & 9. Independent Ram Ears (`ear_L`, `ear_R`) tucked cleanly inside the horn curl

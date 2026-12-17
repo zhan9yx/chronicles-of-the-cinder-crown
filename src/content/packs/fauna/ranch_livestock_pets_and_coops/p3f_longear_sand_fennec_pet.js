@@ -340,7 +340,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 23.8, 22], [-4, 21, 21], [4, 26, 30], ({ point, rod, loft }) => {
     loft(FENNEC_PROFILE, 22, 29, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Iconic oversized flared cream-and-peach desert radar ears

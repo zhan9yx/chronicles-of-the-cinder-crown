@@ -319,7 +319,6 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated curled nectar-sipping proboscis carved by oralSculpt)
   part('jaw', 'head', [0, 17, 11], [-3, 10, 10], [3, 19, 19], (draw) => {
     draw.loft(BODY_PROFILE, 10, 14, mouth.lower);
-    mouth.condyle(draw);
     // Delicate spiral curled proboscis unfurling forward and downward
     draw.rod(
       [

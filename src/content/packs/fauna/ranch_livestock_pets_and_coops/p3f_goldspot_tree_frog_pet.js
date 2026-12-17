@@ -388,7 +388,6 @@ export function buildVisual(ctx = {}) {
   // 5. JAW: Articulated wide lower frog jaw + plump creamy vocal throat sac
   part('jaw', 'head', [0, 17, 17], [-9, 10, 14], [9, 19, 29], ({ point, rod, loft }) => {
     loft(FROG_PROFILE, 17, 28, mouth.lower);
-    mouth.condyle({ point, rod });
     // Inflated creamy vocal throat sac bulging beneath the chin
     fillBox(point, -6, 11, 15, 6, 15, 24, (x, y, z) => {
       const dx = x / 6.0;

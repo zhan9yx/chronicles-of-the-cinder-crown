@@ -423,7 +423,6 @@ function buildTwinHumpPackCamelRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 65, 46], [-6, 61, 44], [6, 68, 58], (draw) => {
     draw.loft(HEAD_PROFILE, 45, 57, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 7. SMALL ROUNDED CAMEL EARS (`ear_L`, `ear_R`)

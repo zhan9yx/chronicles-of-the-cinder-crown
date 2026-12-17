@@ -337,7 +337,6 @@ export function buildMistfenMossbackTerrapinRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 11, 30], [-4, 8, 28], [4, 13, 37], (draw) => {
     draw.loft(HEAD_PROFILE, 29, 36, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. POINTED TERRAPIN TAIL (2 bones: tail_0, tail_1)

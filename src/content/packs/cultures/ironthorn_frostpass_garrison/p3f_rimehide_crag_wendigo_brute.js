@@ -401,7 +401,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 61.5, 6], [-6, 56, 5], [6, 65, 18], ({ point, rod, loft }) => {
     loft(HEAD_PROFILE, 6, 16, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     // Prominent lower wendigo tusks
     for (const s of [-1, 1]) {
       point(s * 3, 62, 14, PAL.fangIvory);

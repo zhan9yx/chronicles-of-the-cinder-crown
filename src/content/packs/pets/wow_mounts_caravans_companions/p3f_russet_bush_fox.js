@@ -379,7 +379,6 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 31, 26], [-5, 27, 24], [5, 34, 36], (draw) => {
     draw.loft(BODY_PROFILE, 25, 35, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 7. POINTED BLACK-TIPPED FOX EARS (`ear_L`, `ear_R`)

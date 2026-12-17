@@ -343,7 +343,6 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated equine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 68.5, 36], [-4, 61, 34], [4, 70, 47], (draw) => {
     draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. ALERT POINTED BAY EARS WITH BLACK RIMS (`ear_L`, `ear_R`)

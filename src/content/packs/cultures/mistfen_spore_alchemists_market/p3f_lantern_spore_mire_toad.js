@@ -388,7 +388,6 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
   part('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw) => {
     draw.loft(HEAD_PROFILE, 23, 37, mouth.lower);
-    mouth.condyle(draw);
 
     // Inflated pendulous vocal throat sac beneath chin
     for (let z = 22; z <= 32; z++) {

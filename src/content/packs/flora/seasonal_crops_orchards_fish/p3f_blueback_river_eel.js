@@ -286,7 +286,6 @@ function buildEelRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated slender lower jaw with oralSculpt tongue trough and fine teeth)
   part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 10, 73], (draw) => {
     draw.loft(profile, hinge[2], 71, mouth.lower);
-    mouth.condyle(draw);
     for (const s of [-1, 1]) {
       draw.point(s * 3, 5, 61, PAL.toothIvory);
       draw.point(s * 2, 5, 65, PAL.toothIvory);

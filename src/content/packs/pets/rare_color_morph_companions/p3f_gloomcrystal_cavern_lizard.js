@@ -437,7 +437,6 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
   // 7. JAW (articulated reptilian lower jaw with sharp fangs & luminescent forked tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 10, 42], [9, 27, 67], (draw) => {
     draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
-    mouth.condyle(draw);
     // Sharp reptilian fangs along lateral lower jaw rim
     for (const s of [-1, 1]) {
       for (const zf of [54, 58, 62]) {

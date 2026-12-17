@@ -465,7 +465,6 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   // 8. JAW: Articulated equine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
     draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 9. ALERT POINTED EARS WITH SILVER EAR-GUARDS (`ear_L`, `ear_R`)

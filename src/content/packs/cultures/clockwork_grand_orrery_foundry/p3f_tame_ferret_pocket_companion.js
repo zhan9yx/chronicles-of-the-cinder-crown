@@ -376,7 +376,6 @@ function buildFerretRig(id = ASSET_ID, ctx = {}) {
   // 6. JAW (articulated ferret lower jaw with tiny sharp teeth & pink tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 8, 30], [9, 25, 55], (draw) => {
     draw.loft(HEAD_PROFILE, 33, 55, mouth.lower);
-    mouth.condyle(draw);
     for (const s of [-1, 1]) {
       for (const zf of [43, 47, 50]) {
         draw.point(s * 3, 15, zf, PAL.toothWhite);

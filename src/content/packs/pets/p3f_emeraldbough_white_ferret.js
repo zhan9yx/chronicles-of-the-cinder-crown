@@ -320,7 +320,6 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 17, 26], [-4, 14, 24], [4, 19, 34], (draw) => {
     draw.loft(HEAD_PROFILE, 25, 33, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. ROUNDED ROSY-LINED EARS (`ear_L`, `ear_R`)

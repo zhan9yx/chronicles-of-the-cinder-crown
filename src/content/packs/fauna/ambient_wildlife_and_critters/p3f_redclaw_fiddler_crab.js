@@ -316,7 +316,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 9, 12], [-8, 6, 11], [8, 12, 18], ({ point, rod, loft }) => {
     loft(FIDDLER_PROFILE, 12, 15, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     for (const s of [-1, 1]) {
       rod(
         [

@@ -345,7 +345,6 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 12, 20], [-5, 7, 18], [5, 14, 29], (draw) => {
     draw.loft(BODY_PROFILE, 19, 28, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
     // Anterior amber-orange throat-fold accent under chin
     draw.rod([[0, 9.2, 20.5, 2.0], [0, 9.6, 23.5, 1.4]], PAL.dewlapOrange);
   });

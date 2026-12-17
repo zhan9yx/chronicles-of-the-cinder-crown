@@ -412,7 +412,6 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   // 6. JAW: Articulated bovine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 38.5, 35], [-6, 32, 33], [6, 40, 44], (draw) => {
     draw.loft(HEAD_PROFILE, 34, 43, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 7. WIDE SWEEPING CRESCENT IVORY HORNS (`horn_L`, `horn_R`)

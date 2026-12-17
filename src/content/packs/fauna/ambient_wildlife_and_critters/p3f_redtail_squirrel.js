@@ -385,7 +385,6 @@ export function buildVisual(ctx = {}) {
   // 8. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 21, 18], [-8, 10, 13], [8, 25, 39], (draw) => {
     draw.loft(headProfile, 17, 38, mouth.lower);
-    mouth.condyle(draw);
     for (const sx of [-1, 1]) {
       draw.point(sx, 11, 37, PALETTE.incisorTip);
     }

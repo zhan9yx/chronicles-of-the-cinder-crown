@@ -351,7 +351,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 8.4, 27], [-6, 5, 26], [6, 11, 40], ({ point, rod, loft }) => {
     loft(SNAKEHEAD_PROFILE, 27, 38, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     // Signature slightly jutting snakehead lower chin lip at z = 39
     fillBox(point, -2, 7, 38, 2, 9, 39, (x, y, z) => {
       if (y === 9 && z === 39 && Math.abs(x) <= 1) return PAL.toothIvory;

@@ -321,7 +321,6 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
   part('jaw', 'head', [0, 14, 34], [-5, 10, 32], [5, 16, 42], (draw) => {
     draw.loft(HEAD_PROFILE, 33, 41, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. SHORT STUBBY TAIL (`tail_0`)

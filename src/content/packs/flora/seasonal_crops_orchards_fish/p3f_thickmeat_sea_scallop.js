@@ -316,7 +316,6 @@ export function buildVisual(ctx = {}) {
       if (rNorm < 0.76 || rNorm > 0.92) return null;
       return mouth.lower(x, y, z, v, u, depth) ? PAL.mantleCream : null;
     });
-    mouth.condyle({ point, rod });
   });
 
   // 4 & 5. MANTLE_L / MANTLE_R: Ruffled lateral mantle curtains studded with luminous sapphire eyespots

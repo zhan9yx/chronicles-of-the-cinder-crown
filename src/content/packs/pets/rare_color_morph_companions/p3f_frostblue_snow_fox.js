@@ -340,7 +340,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 24.4, 23], [-4, 22, 22], [4, 26, 31], ({ point, rod, loft }) => {
     loft(SNOW_FOX_PROFILE, 23, 30, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Pointed snow-white fox ears with frost-azure tips

@@ -281,7 +281,6 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated lower chitinous beak with oralSculpt cavity)
   part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 47], (draw) => {
     draw.loft(profile, hinge[2], 45, mouth.lower);
-    mouth.condyle(draw);
     draw.point(0, 4, 45, PAL.beakDark);
   });
 

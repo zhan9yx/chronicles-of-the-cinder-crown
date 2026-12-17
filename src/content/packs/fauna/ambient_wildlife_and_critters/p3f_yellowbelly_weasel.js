@@ -307,7 +307,6 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 15, 24], [-4, 11, 22], [4, 17, 31], (draw) => {
     draw.loft(BODY_PROFILE, 23, 30, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 6. SMALL ROUNDED MUSTELID EARS (`ear_L`, `ear_R`)

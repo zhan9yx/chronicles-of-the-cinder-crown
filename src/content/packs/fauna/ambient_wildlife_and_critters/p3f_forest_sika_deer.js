@@ -333,7 +333,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 58, 35], [-5, 55, 34], [5, 61, 47], ({ point, rod, loft }) => {
     loft(DEER_PROFILE, 35, 46, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Large alert leaf-shaped sika ears

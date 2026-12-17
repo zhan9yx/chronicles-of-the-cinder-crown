@@ -398,7 +398,6 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
   part('jaw', 'head', [0, 48, 36], [-7, 35, 32], [7, 51, 57], (draw) => {
     draw.loft(headProfile, 35, 57, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8 & 9. Semi-Pricked Folded-Tip Border Collie Ears (`ear_L`, `ear_R`)

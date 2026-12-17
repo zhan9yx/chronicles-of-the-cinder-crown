@@ -507,7 +507,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 41.0, 29], [-5, 35, 28], [5, 44, 38], ({ point, rod, loft }) => {
     loft(RAM_PROFILE, 29, 37, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     // Tufted flame-red mountain ram goatee beard under chin
     fillBox(point, -2, 36, 33, 2, 39, 36, (x, y, z) => {
       if (Math.abs(x) === 2 && y <= 37) return null;

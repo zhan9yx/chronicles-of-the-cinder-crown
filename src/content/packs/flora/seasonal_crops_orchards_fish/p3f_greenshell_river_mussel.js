@@ -314,7 +314,6 @@ export function buildVisual(ctx = {}) {
       if (rNorm < 0.72 || rNorm > 0.92) return null;
       return mouth.lower(x, y, z, v, u, depth) ? PAL.mantlePink : null;
     });
-    mouth.condyle({ point, rod });
   });
 
   // 4 & 5. MANTLE_L / MANTLE_R: Ruffled pink-white velvet mantle fringes peeking out of valve gape

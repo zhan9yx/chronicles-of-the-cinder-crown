@@ -353,7 +353,6 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 17, 19], [-8, 7, 14], [8, 21, 40], (draw) => {
     draw.loft(headProfile, 18, 39, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 7 & 8. Small Rounded Hedgehog Ears (`ear_L`, `ear_R`)

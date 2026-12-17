@@ -399,7 +399,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 10, 13], [-9, 7, 12], [9, 13, 19], ({ point, rod, loft }) => {
     loft(CRAB_PROFILE, 13, 17, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     // Paired lower maxilliped palps framing the mouth
     for (const s of [-1, 1]) {
       rod(

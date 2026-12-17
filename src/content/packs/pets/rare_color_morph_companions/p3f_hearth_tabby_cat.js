@@ -399,7 +399,6 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   // 5. JAW: Articulated feline lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 28.4, 27], [-4, 25, 25], [4, 30, 34], (draw) => {
     draw.loft(HEAD_PROFILE, 26, 33, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 6. POINTED TABBY EARS WITH SOFT PINK INNER EAR (`ear_L`, `ear_R`)

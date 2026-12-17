@@ -353,7 +353,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 31, 25], [-5, 28, 24], [5, 33, 34], ({ point, rod, loft }) => {
     loft(CAT_PROFILE, 25, 33, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Alert triangular feline ears with warm pink inner hollows

@@ -403,7 +403,6 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
   part('jaw', 'head', [0, 38, 26], [-7, 25, 22], [7, 42, 48], (draw) => {
     draw.loft(headProfile, 25, 47, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 7 & 8. Pointed Alert Feline Ears (`ear_L`, `ear_R`)

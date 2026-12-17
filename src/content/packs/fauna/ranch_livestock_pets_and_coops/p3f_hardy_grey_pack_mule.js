@@ -370,7 +370,6 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 57, 39], [-6, 53, 37], [6, 60, 50], (draw) => {
     draw.loft(BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 7. SIGNATURE LONG UPRIGHT MULE EARS (`ear_L`, `ear_R`)

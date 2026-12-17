@@ -358,7 +358,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-12, 12, 13], [12, 24, 30], ops => {
     const { point, rod, loft } = ops;
     loft(profile, jawHinge[2], 28, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid lower mandible armor plate & paired hooked chelicerae (guarantees non-empty LOD1)
     box(point, -4, 14, 16, 4, 17, 25, pal.darkChitin);

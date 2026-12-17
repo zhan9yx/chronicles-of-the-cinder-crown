@@ -404,7 +404,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 40.2, 31], [-5, 37, 30], [5, 43, 41], ({ point, rod, loft }) => {
     loft(DONKEY_PROFILE, 31, 40, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Iconic tall alert black-tipped donkey ears

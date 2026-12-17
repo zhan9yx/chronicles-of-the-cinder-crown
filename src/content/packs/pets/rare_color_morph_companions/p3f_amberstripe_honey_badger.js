@@ -321,7 +321,6 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Powerful articulated carnivore lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 17, 25], [-5, 13, 23], [5, 19, 34], (draw) => {
     draw.loft(HEAD_PROFILE, 24, 33, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. THICK ROUNDED LOW-SET BADGER EARS (`ear_L`, `ear_R`)

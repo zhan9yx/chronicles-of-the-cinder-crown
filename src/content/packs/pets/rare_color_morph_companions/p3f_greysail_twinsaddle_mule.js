@@ -461,7 +461,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 41.8, 33], [-5, 38, 32], [5, 45, 43], ({ point, rod, loft }) => {
     loft(MULE_PROFILE, 33, 42, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Long, keen, black-tipped mule ears

@@ -286,7 +286,6 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW: Articulated asymmetric lower jaw carved by oralSculpt
   part('jaw', 'head', [1, 3.2, 24], [-6, 0, 22], [7, 5, 31], (draw) => {
     draw.loft(BODY_PROFILE, 23, 30, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 4. FLEXIBLE 5-SEGMENT SPINE & TAIL CHAIN (`spine_01` -> `spine_02` -> `spine_03` -> `tail_01` -> `tail_02`)

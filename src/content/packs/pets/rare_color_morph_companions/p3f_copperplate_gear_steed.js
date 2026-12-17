@@ -461,7 +461,6 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   // 7. JAW: Articulated equine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
     draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8. ALERT POINTED ARMORED EQUINE EARS (`ear_L`, `ear_R`)

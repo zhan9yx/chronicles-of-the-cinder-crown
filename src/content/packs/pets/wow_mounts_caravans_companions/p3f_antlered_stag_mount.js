@@ -583,7 +583,6 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 75, 57], [-8, 62, 52], [8, 80, 78], (draw) => {
     draw.loft(headProfile, 56, 78, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8 & 9. Independent Alert Cervid Ears (`ear_L`, `ear_R`)

@@ -325,7 +325,6 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower lagomorph jaw carved by oralSculpt
   part('jaw', 'head', [0, 24, 22], [-5, 21, 20], [5, 26, 30], (draw) => {
     draw.loft(HEAD_PROFILE, 21, 29, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 5. SHORT ALERT UPRIGHT EARS with rosy inner lining (total height ~49 cells -> ~0.39m)

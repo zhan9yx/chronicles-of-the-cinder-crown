@@ -448,7 +448,6 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 36, 41], [-7, 31, 39], [7, 40, 52], (draw) => {
     draw.loft(BODY_PROFILE, 40, 51, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
   });
 
   // 7. EARS (`ear_L`, `ear_R`)

@@ -402,7 +402,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 32.0, 27], [-5, 28, 26], [5, 35, 36], ({ point, rod, loft }) => {
     loft(MASTIFF_PROFILE, 27, 35, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     point(-2, 32, 33, PAL.fangIvory);
     point(2, 32, 33, PAL.fangIvory);
   });

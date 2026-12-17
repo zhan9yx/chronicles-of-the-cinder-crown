@@ -351,7 +351,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 11.4, 23], [-5, 8, 22], [5, 13, 31], ({ point, rod, loft }) => {
     loft(BADGER_PROFILE, 23, 30, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Small rounded black badger ears with crisp white upper rims

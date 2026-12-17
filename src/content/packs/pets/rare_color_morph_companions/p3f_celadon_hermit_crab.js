@@ -365,7 +365,6 @@ export function buildVisual(ctx = {}) {
   // 4. JAW: Articulated crustacean maxilliped mouthparts via oralSculpt
   part('jaw', 'head', [0, 8.2, 10], [-5, 5, 9], [5, 10, 16], ({ point, rod, loft }) => {
     loft(CRAB_PROFILE, 10, 15, mouth.lower);
-    mouth.condyle({ point, rod });
   });
 
   // 5. ARM_L: Heavy asymmetric coral-orange left shield claw (hermit crab door-claw)

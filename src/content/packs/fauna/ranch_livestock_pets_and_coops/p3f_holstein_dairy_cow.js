@@ -497,7 +497,6 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
   part('jaw', 'head', [0, 56, 46], [-9, 43, 42], [9, 60, 67], (draw) => {
     draw.loft(headProfile, 45, 67, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 8 & 9. Wide Bovine Ears (`ear_L`, `ear_R`, brass ranch ear tag on right ear)

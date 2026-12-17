@@ -341,7 +341,6 @@ export function buildVisual(ctx = {}) {
   // 4. JAW: Articulated lower oral lobe via oralSculpt
   part('jaw', 'head', [0, 30.2, 0], [-5, 27, -2], [5, 33, 6], ({ point, rod, loft }) => {
     loft(ORAL_PROFILE, 0, 5, mouth.lower);
-    mouth.condyle({ point, rod });
   });
 
   // 5..8. FOUR-SEGMENT CONTINUOUS CENTRAL ORAL-ARM RIBBON CHAIN (tail_0 -> tail_1 -> tail_2 -> tail_3)

@@ -287,7 +287,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 21, 21], [-5, 18, 20], [5, 23, 29], ({ point, rod, loft }) => {
     loft(HARE_PROFILE, 21, 28, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
     point(-1, 20, 27, PAL.incisorWhite);
     point(1, 20, 27, PAL.incisorWhite);
   });

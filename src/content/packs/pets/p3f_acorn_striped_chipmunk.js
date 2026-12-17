@@ -298,7 +298,6 @@ export function buildVisual(ctx = {}) {
   // 5. JAW: Articulated lower rodent jaw via oralSculpt
   part('jaw', 'head', [0, 14.6, 19], [-4, 12, 18], [4, 16, 26], ({ point, rod, loft }) => {
     loft(CHIPMUNK_PROFILE, 19, 25, mouth.lower);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Perky small rounded woodland chipmunk ears

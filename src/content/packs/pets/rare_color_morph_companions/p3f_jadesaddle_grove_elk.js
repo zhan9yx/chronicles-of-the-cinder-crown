@@ -508,7 +508,6 @@ function buildElkRig(id = ASSET_ID, ctx = {}) {
   // 6. JAW (articulated lower elk jaw with herbivore molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-9, 51, 42], [9, 68, 67], (draw) => {
     draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
-    mouth.condyle(draw);
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {
         draw.point(s * 3, 57, zm, PAL.molarIvory);

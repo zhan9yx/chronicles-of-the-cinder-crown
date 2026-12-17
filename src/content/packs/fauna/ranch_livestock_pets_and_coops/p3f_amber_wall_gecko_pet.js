@@ -353,7 +353,6 @@ export function buildVisual(ctx = {}) {
   // 8. Articulated Lower Gecko Jaw with oral cavity, gums, pink tongue, and condyle plug
   part('jaw', 'head', [0, 17, 18], [-9, 6, 13], [9, 22, 40], (draw) => {
     draw.loft(headProfile, 17, 39, mouth.lower);
-    mouth.condyle(draw);
   });
 
   // 9-14. Forelegs: Splayed Gecko Arm -> Lower Foreleg (y >= 3) -> Wide Adhesive Toe-Pad Foot (y = 0..5)

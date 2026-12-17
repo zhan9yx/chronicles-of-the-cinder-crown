@@ -306,7 +306,6 @@ export function buildVisual(ctx = {}) {
   // 5. JAW: Articulated lower porcine jaw via oralSculpt
   part('jaw', 'head', [0, 21.2, 27], [-6, 17, 26], [6, 23, 36], ({ point, rod, loft }) => {
     loft(PIG_PROFILE, 27, 35, mouth.lower);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Broad forward-drooping ranch hog ears

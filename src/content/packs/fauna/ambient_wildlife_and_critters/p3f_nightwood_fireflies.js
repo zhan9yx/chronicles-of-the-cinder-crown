@@ -298,7 +298,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-6, 9, 12], [6, 18, 25], ops => {
     const { point, loft } = ops;
     loft(profile, jawHinge[2], 24, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid lower insect labium keel (guarantees non-empty LOD1)
     box(point, -3, 11, 14, 3, 13, 22, pal.elytraWarm);

@@ -479,7 +479,6 @@ function buildRhinoRig(id = ASSET_ID, ctx = {}) {
   // 6. JAW (heavy lower rhino mandible with broad molars & tongue via oralSculpt)
   part('jaw', 'head', hinge, [-8, 22, hinge[2] - 3], [8, 42, 68], (draw) => {
     draw.loft(HEAD_PROFILE, 45, 67, mouth.lower);
-    mouth.condyle(draw);
     // Broad herbivore cheek molars inside lower jaw rim
     for (const s of [-1, 1]) {
       for (const zm of [54, 57, 60]) {

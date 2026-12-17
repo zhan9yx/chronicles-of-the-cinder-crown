@@ -370,7 +370,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 41, 33], [-7, 36, 32], [7, 44, 47], ({ point, rod, loft }) => {
     loft(WOLF_PROFILE, 33, 46, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
   });
 
   // 6 & 7. EAR_L / EAR_R: Erect pointed wolf ears with slate backs and frost-white inner fur

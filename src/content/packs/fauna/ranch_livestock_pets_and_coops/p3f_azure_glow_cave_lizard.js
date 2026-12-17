@@ -311,7 +311,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', jawHinge, [-6, 8, 20], [6, 17, 35], ops => {
     const { point, loft } = ops;
     loft(profile, jawHinge[2], 34, mouth.lower);
-    mouth.condyle(ops);
     mouth.dentition(ops, false);
     // Solid lower slate chin (guarantees non-empty LOD1)
     box(point, -3, 10, 22, 3, 12, 32, pal.slateBelly);

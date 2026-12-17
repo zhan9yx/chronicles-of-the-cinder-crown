@@ -345,7 +345,6 @@ function buildCurvedHornGoatRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 51, 34], [-5, 39, 32], [5, 53, 44], (draw) => {
     draw.loft(BODY_PROFILE, 33, 43, mouth.lower);
     mouth.dentition(draw, false);
-    mouth.condyle(draw);
     // Shaggy hanging goatee beard under chin
     draw.rod(
       [

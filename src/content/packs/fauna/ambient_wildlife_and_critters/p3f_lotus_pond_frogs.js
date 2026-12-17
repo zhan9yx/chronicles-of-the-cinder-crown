@@ -285,7 +285,6 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW (wide frog lower jaw + coiled rosy-pink tongue + inflatable cream vocal sac)
   part('jaw', 'head', [0, 12, 8], [-10, 5, 6], [10, 15, 18], (draw) => {
     draw.loft(FROG_PROFILE, 7, 17, mouth.lower);
-    mouth.condyle(draw);
     // Coiled rosy-pink tongue nestled inside lower mouth floor
     draw.rod([[0, 12.2, 11.5, 2.2], [0, 12.6, 14.5, 1.8]], PAL.tonguePink);
     // Plump inflatable cream-ivory vocal sac bulging under throat

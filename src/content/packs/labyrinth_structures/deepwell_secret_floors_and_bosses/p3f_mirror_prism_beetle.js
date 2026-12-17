@@ -464,7 +464,6 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 12, 22], [-12, 8, 20], [12, 16, 40], ({ point, rod, loft }) => {
     loft(BEETLE_PROFILE, 21, 33, mouth.lower);
     mouth.dentition({ point }, false);
-    mouth.condyle({ point, rod });
 
     // Twin inward-curving crystal-edged beetle mandibles
     for (const s of [-1, 1]) {

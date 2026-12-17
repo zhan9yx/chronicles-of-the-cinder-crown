@@ -292,7 +292,6 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
   // 3. JAW (articulated ventral mouthparts & maxilliped palps)
   part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 48], (draw) => {
     draw.loft(profile, hinge[2], 45, mouth.lower);
-    mouth.condyle(draw);
     // Short sensory mouthpart palps flanking exterior rim
     for (const s of [-1, 1]) {
       draw.point(s * 2, 4, 46, PAL.legOrange);
