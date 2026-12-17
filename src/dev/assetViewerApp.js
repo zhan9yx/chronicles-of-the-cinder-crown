@@ -1257,6 +1257,11 @@ export class AssetMuseumViewer {
     this.surfaceTime = 0;
     this.clipTime = 0;
     this.lastTick = performance.now();
+    this.postureGauge = null;
+    this.postureGaugeMode = false;
+    this.activeMotionPlan = null;
+    this._motionPreviewHandle = null;
+    this._previewGaugeButton = null;
 
     this.allEntries = [];
     this.filteredEntries = [];
@@ -2201,6 +2206,8 @@ export class AssetMuseumViewer {
     ++this._selectionToken;
     this._contextLost = true;
     this._cancelScheduledFrame();
+    this._disposePostureGauge();
+    this.postureGaugeMode = false;
   }
 
   onWebGLContextRestored() {
@@ -2220,7 +2227,9 @@ export class AssetMuseumViewer {
   _hasContinuousAnimation() {
     if (this._isHidden || this._contextLost) return false;
     if (this.autoSpin && this.activeConverted) return true;
-    if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function') return true;
+    if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function' && !this.activeBuiltHandle.disposed) {
+      return true;
+    }
     if (!this.paused && this.activeConverted?.hasAnimatedSurfaces) return true;
     if (!this.paused && this.activeConverted?.stage?.active) return true;
     return false;
@@ -2855,16 +2864,25 @@ export class AssetMuseumViewer {
     return renderResult;
   }
 
-  _clearActiveVisual(forceDispose = false) {
-    this._stageStatus?.remove();
-    this._stageStatus = null;
-    this.postureGauge?.dispose();
+  _disposePostureGauge() {
+    const gauge = this.postureGauge;
     this.postureGauge = null;
+    gauge?.dispose?.();
+  }
+
+  _clearActiveVisual(forceDispose = false) {
+    this._stageStatus?.remove?.();
+    this._stageStatus = null;
+    this._disposePostureGauge();
+    this.postureGaugeMode = false;
+    this.activeMotionPlan = null;
+    this._motionPreviewHandle = null;
+    this._previewGaugeButton = null;
     if (this.showcaseExperience) {
       this.showcaseExperience.releaseActiveVisual(forceDispose);
       return;
     }
-    while (this.turntableGroup.children.length > 0) {
+    while (this.turntableGroup?.children?.length > 0) {
       this.turntableGroup.remove(this.turntableGroup.children[0]);
     }
     if (this.activeConverted) {
@@ -3458,12 +3476,36 @@ export class AssetMuseumViewer {
         <div class="subv">${escapeHtml(lines.join(' | '))}</div>
       </div>`);
     }
+    if (this.postureGauge || this.postureGaugeMode) {
+      blocks.push(`<div class="stat-box">
+        <div class="k">临时量具</div>
+        <div class="v">仅用于预览</div>
+        <div class="subv">不作为生产可用证据</div>
+      </div>`);
+    }
+    const motionDiags = Array.isArray(this.activeMotionPlan?.diagnostics) ? this.activeMotionPlan.diagnostics : [];
+    if (motionDiags.length > 0) {
+      const lines = motionDiags.slice(0, 4).map((d) => `${d.label || '不可用'}: ${d.key || '-'} [${d.reason}]`);
+      blocks.push(`<div class="stat-box">
+        <div class="k">动作诊断</div>
+        <div class="v stat-v--warn">${motionDiags.length} 项</div>
+        <div class="subv">${escapeHtml(lines.join(' | '))}</div>
+      </div>`);
+    }
     return blocks.join('');
+  }
+
+  _motionStatusText() {
+    if (this.postureGauge) return '临时量具仅用于预览，不作为生产可用证据。';
+    if (this.postureGaugeMode && this.activeMotionPlan?.gaugeOnly?.length) {
+      return '量具模式已开启，临时量具仅用于预览，不作为生产可用证据。';
+    }
+    return '';
   }
 
   _syncStageStatus() {
     if (this._stageStatus) {
-      const label = this.activeConverted?.stage?.status || this.activeConverted?.previewNote || '';
+      const label = this.activeConverted?.stage?.status || this.activeConverted?.previewNote || this._motionStatusText() || '';
       if (this._stageStatus.textContent !== label) this._stageStatus.textContent = label;
     }
     if (typeof document === 'undefined') return;
@@ -3485,6 +3527,16 @@ export class AssetMuseumViewer {
   _configurePreview(handle, building, size, minY) {
     const bar = document.getElementById('preview-controls');
     bar.replaceChildren();
+    this._stageStatus?.remove?.();
+    this._stageStatus = null;
+    this._disposePostureGauge();
+    if (this._motionPreviewHandle && this._motionPreviewHandle !== handle) {
+      this.postureGaugeMode = false;
+    }
+    this._motionPreviewHandle = handle ?? null;
+    this.activeMotionPlan = null;
+    this._previewGaugeButton = null;
+    this._lastStageBoxHtml = '';
     this.elevation = null;
     this.waterDepth = null;
     this.activeClip = 'idle';
@@ -3492,7 +3544,6 @@ export class AssetMuseumViewer {
     this.clipTime = 0;
     this.lastTick = performance.now();
     this._previewPauseButton = null;
-    this._stageStatus = null;
 
     const selectableButtons = [];
     const stageItems = [];
@@ -3516,7 +3567,7 @@ export class AssetMuseumViewer {
       this.requestRender?.();
     };
 
-    const addSelectable = (label, action, { selected = false, resumesPlayback = false } = {}) => {
+    const addSelectable = (label, action, { selected = false, resumesPlayback = false, clipKey, previewOnly = false } = {}) => {
       const idx = stageItems.length;
       const button = document.createElement('button');
       button.type = 'button';
@@ -3533,6 +3584,8 @@ export class AssetMuseumViewer {
         id: `stage_item_${idx}`,
         label,
         resumesPlayback,
+        ...(clipKey !== undefined ? { clipKey } : {}),
+        ...(previewOnly ? { previewOnly: true } : {}),
         _run: action,
         onSelect: () => activateSelectable(idx, { fromExternalBar: true }),
       });
@@ -3694,60 +3747,142 @@ export class AssetMuseumViewer {
     if (stage?.status || this.activeConverted?.wearableGap) {
       this._stageStatus = document.createElement('span');
       this._stageStatus.className = 'status-banner';
-      this._stageStatus.style.display = 'block';
+      if (this._stageStatus.style) this._stageStatus.style.display = 'block';
       const row = document.getElementById('status-banner')?.parentElement || bar;
       row.appendChild(this._stageStatus);
       this._syncStageStatus();
     }
 
     if (hasAnimate) {
-      const {primary,extra} = previewClips(handle);
-      const selectClip = (key) => () => {
-        this.postureGauge?.dispose();
-        this.postureGauge = postureGauge(handle,this.activeConverted?.group,key,()=>{
-          this.postureGauge=null;
-        });
-        this.activeClip = key;
-        this.clipTime = 0;
-        this._applyPreviewPausedState(false);
-        this.requestRender?.({ shadow: true });
-      };
-      primary.forEach(({key,label}, i) =>
-        addSelectable(label, selectClip(key), {
-          selected: i === 0 && stageItems.length === 0,
-          resumesPlayback: true,
-        })
-      );
-
-      this._previewPauseButton = addToggleButton('暂停', () => {
-        this._applyPreviewPausedState(!this.paused);
-      });
-
-      if (handle.avatar && handle.setMode) {
-        const pedestalBtn = addToggleButton('陈列底座', () => {
-          const exhibit = handle.group.userData.mode !== 'exhibit';
-          handle.setMode(exhibit ? 'exhibit' : 'wearable');
-          const nextLabel = exhibit ? '移除底座' : '陈列底座';
-          pedestalBtn.textContent = nextLabel;
-          pedestalBtn.setAttribute('aria-pressed', String(exhibit));
-          pedestalBtn.classList.toggle('active', exhibit);
-          this.stageActionBar?.syncExtraToggle('avatar_pedestal', { label: nextLabel, pressed: exhibit });
-          this.requestRender?.({ shadow: true });
-        });
-        extraToggles.push({
-          id: 'avatar_pedestal',
-          label: '陈列底座',
-          pressed: false,
-          onToggle: () => pedestalBtn.click(),
-        });
-      }
       if (handle.avatar) {
+        const plan = previewClips(handle);
+        this.activeMotionPlan = plan;
+        const selectAvatarClip = (key) => () => {
+          this._disposePostureGauge();
+          this.activeClip = key;
+          this.clipTime = 0;
+          this._applyPreviewPausedState(false);
+          this.requestRender?.({ shadow: true });
+        };
+        plan.primary.forEach(({ key, label }, i) =>
+          addSelectable(label, selectAvatarClip(key), {
+            selected: i === 0 && stageItems.length === 0,
+            resumesPlayback: true,
+            clipKey: key,
+          })
+        );
+
+        this._previewPauseButton = addToggleButton('暂停', () => {
+          this._applyPreviewPausedState(!this.paused);
+        });
+
+        if (handle.setMode) {
+          const pedestalBtn = addToggleButton('陈列底座', () => {
+            const exhibit = handle.group.userData.mode !== 'exhibit';
+            handle.setMode(exhibit ? 'exhibit' : 'wearable');
+            const nextLabel = exhibit ? '移除底座' : '陈列底座';
+            pedestalBtn.textContent = nextLabel;
+            pedestalBtn.setAttribute('aria-pressed', String(exhibit));
+            pedestalBtn.classList.toggle('active', exhibit);
+            this.stageActionBar?.syncExtraToggle('avatar_pedestal', { label: nextLabel, pressed: exhibit });
+            this.requestRender?.({ shadow: true });
+          });
+          extraToggles.push({
+            id: 'avatar_pedestal',
+            label: '陈列底座',
+            pressed: false,
+            onToggle: () => pedestalBtn.click(),
+          });
+        }
         for (const [key, label] of Object.entries(avatarLabels)) {
-          addSelectable(label, selectClip(key), { resumesPlayback: true });
+          addSelectable(label, selectAvatarClip(key), { resumesPlayback: true, clipKey: key });
         }
       } else {
-        for (const {key,label} of extra) {
-          addSelectable(label, selectClip(key), { resumesPlayback: true });
+        const gaugeMode = Boolean(this.postureGaugeMode);
+        const plan = previewClips(handle, {
+          gaugeMode,
+          allowPreviewGauge: gaugeMode,
+          surface: this.previewSurface ?? undefined,
+        });
+        this.activeMotionPlan = plan;
+        if (plan.primary.length > 0) this.activeClip = plan.primary[0].key;
+        const selectClip = (choice) => () => {
+          this._disposePostureGauge();
+          if (choice.requiresGauge && this.postureGaugeMode && !this.previewSurface) {
+            this.postureGauge = postureGauge(handle, this.activeConverted?.group, choice.key, () => {
+              this.postureGauge = null;
+              this._syncStageStatus();
+            }) ?? null;
+          }
+          this.activeClip = choice.key;
+          this.clipTime = 0;
+          this._applyPreviewPausedState(false);
+          this._syncStageStatus();
+          this.requestRender?.({ shadow: true });
+        };
+        const decorateChoiceButton = (btn, choice) => {
+          if (btn.dataset) {
+            btn.dataset.clipKey = choice.key;
+            if (choice.previewOnly) btn.dataset.previewOnly = 'true';
+            if (choice.requiresGauge) btn.dataset.requiresGauge = 'true';
+          }
+          if (choice.previewOnly) btn.title = '临时量具仅用于预览';
+        };
+        plan.primary.forEach((choice, i) => {
+          const btn = addSelectable(choice.label, selectClip(choice), {
+            selected: i === 0 && stageItems.length === 0,
+            resumesPlayback: true,
+            clipKey: choice.key,
+            previewOnly: choice.previewOnly,
+          });
+          decorateChoiceButton(btn, choice);
+        });
+
+        this._previewPauseButton = addToggleButton('暂停', () => {
+          this._applyPreviewPausedState(!this.paused);
+        });
+
+        for (const choice of plan.extra) {
+          const btn = addSelectable(choice.label, selectClip(choice), {
+            resumesPlayback: true,
+            clipKey: choice.key,
+            previewOnly: choice.previewOnly,
+          });
+          decorateChoiceButton(btn, choice);
+        }
+
+        if (plan.gaugeOnly.length > 0 && !this.previewSurface) {
+          const gaugeLabel = gaugeMode ? '退出量具' : '量具模式';
+          const gaugeBtn = addToggleButton(gaugeLabel, () => {
+            this.postureGaugeMode = !this.postureGaugeMode;
+            if (!this.postureGaugeMode) this._disposePostureGauge();
+            this._configurePreview(handle, building, size, minY);
+            this._syncStageStatus();
+            this.requestRender?.({ shadow: true });
+          });
+          gaugeBtn.setAttribute('aria-pressed', String(gaugeMode));
+          gaugeBtn.classList.toggle('active', gaugeMode);
+          gaugeBtn.title = '临时量具仅用于预览，不作为生产可用证据';
+          if (gaugeBtn.dataset) gaugeBtn.dataset.previewGaugeToggle = '1';
+          this._previewGaugeButton = gaugeBtn;
+          extraToggles.push({
+            id: 'posture_gauge_mode',
+            label: gaugeLabel,
+            pressed: gaugeMode,
+            onToggle: () => {
+              if (typeof gaugeBtn.click === 'function') gaugeBtn.click();
+              else gaugeBtn.onclick?.();
+            },
+          });
+        }
+
+        if (!this._stageStatus && this._motionStatusText()) {
+          this._stageStatus = document.createElement('span');
+          this._stageStatus.className = 'status-banner';
+          if (this._stageStatus.style) this._stageStatus.style.display = 'block';
+          const row = document.getElementById('status-banner')?.parentElement || bar;
+          row.appendChild(this._stageStatus);
+          this._syncStageStatus();
         }
       }
     }
@@ -3791,6 +3926,24 @@ export class AssetMuseumViewer {
     }
   }
 
+  dispose() {
+    this._selectionToken = (this._selectionToken ?? 0) + 1;
+    this._cancelScheduledFrame?.();
+    if (this._searchDebounceTimer) {
+      clearTimeout(this._searchDebounceTimer);
+      this._searchDebounceTimer = null;
+    }
+    if (this._onVisibilityChange && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+      this._onVisibilityChange = null;
+    }
+    this._clearActiveVisual(true);
+    this.stageActionBar?.dispose?.();
+    this.showcaseExperience?.dispose?.();
+    this.activeMotionPlan = null;
+    this._motionPreviewHandle = null;
+  }
+
   _animate() {
     this._tick();
   }
@@ -3821,7 +3974,7 @@ export class AssetMuseumViewer {
       moved = true;
       if (converted.hasAnimatedShadowCasters || converted.stage?.active && converted.binding) shadowDirty = true;
     }
-    if (!this.paused && typeof handle?.animate === 'function') {
+    if (!this.paused && typeof handle?.animate === 'function' && !handle.disposed) {
       this.clipTime = (this.clipTime ?? 0) + dt;
       if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
       else if (handle.nativePreview) {
@@ -3832,10 +3985,13 @@ export class AssetMuseumViewer {
           hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
         });
       } else {
+        const activeSurface = this.postureGauge?.surface ?? this.previewSurface;
         handle.animate(
           this.clipTime,
           this.activeClip,
-          previewTiming(handle, this.activeClip, this.clipTime, this.postureGauge?.surface)
+          previewTiming(handle, this.activeClip, this.clipTime, activeSurface, {
+            allowPreviewGauge: Boolean(this.postureGauge),
+          })
         );
       }
       if (!handle.rigSchema) converted?.syncPose?.();
