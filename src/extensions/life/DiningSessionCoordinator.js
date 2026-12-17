@@ -35,6 +35,49 @@ function readOwnDataProp(obj, key) {
   return { present: true, invalid: false, value: desc.value };
 }
 
+const DANGEROUS_DINING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const DEDUCTED_SLOT_KEYS = new Set([
+  'itemId',
+  'uninstancedOnly',
+  'quantity',
+  'slotIndex',
+  'inventoryRevision',
+  'inventoryCommandId',
+]);
+
+function validateSavedDeductedSlot(raw) {
+  if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const proto = Object.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) return null;
+  if (Object.getOwnPropertySymbols(raw).length > 0) return null;
+  const keys = Object.getOwnPropertyNames(raw);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (DANGEROUS_DINING_KEYS.has(key) || !DEDUCTED_SLOT_KEYS.has(key)) return null;
+    if (readOwnDataProp(raw, key).invalid) return null;
+  }
+  const itemId = readOwnDataProp(raw, 'itemId').value;
+  const uninstancedOnly = readOwnDataProp(raw, 'uninstancedOnly').value;
+  const quantity = readOwnDataProp(raw, 'quantity').value;
+  const slotIndex = readOwnDataProp(raw, 'slotIndex').value;
+  const inventoryRevision = readOwnDataProp(raw, 'inventoryRevision').value;
+  const inventoryCommandId = readOwnDataProp(raw, 'inventoryCommandId').value;
+  if (!isMealId(itemId) || uninstancedOnly !== true || quantity !== 1) return null;
+  if (slotIndex !== null && (!Number.isSafeInteger(slotIndex) || slotIndex < 0)) return null;
+  if (inventoryRevision !== null && (!Number.isSafeInteger(inventoryRevision) || inventoryRevision < 0)) {
+    return null;
+  }
+  if (inventoryCommandId !== null && !isMealId(inventoryCommandId)) return null;
+  return Object.freeze({
+    itemId,
+    uninstancedOnly: true,
+    quantity: 1,
+    slotIndex,
+    inventoryRevision,
+    inventoryCommandId,
+  });
+}
+
 function matchesDishItemId(entryItemId, dish, fallbackIds = []) {
   if (!isMealId(entryItemId)) return false;
   if (isMealId(dish?.itemId)) return entryItemId === dish.itemId;
@@ -144,7 +187,10 @@ export class DiningSessionCoordinator {
     this._singleServingReceipts = new Map();
     this._redeemedServingIds = new Set();
     this._redeemedDishUids = new Set();
+    this._revokedServingIds = new Set();
+    this._legacyServingRecords = new Map();
     this._cookingBridge = null;
+    this._cookingBridgeCooking = null;
     this._servingBusy = false;
 
     /** @type {Map<string, object>} tableId -> tableMeta */
@@ -185,12 +231,33 @@ export class DiningSessionCoordinator {
     return false;
   }
 
+  _getCurrentGameSeconds() {
+    const clockSec = this._worldClock?.getTotalGameSeconds?.();
+    if (typeof clockSec === 'number' && Number.isFinite(clockSec)) return clockSec;
+    const cookSec = this._cookingSystem?._getCurrentGameSeconds?.();
+    if (typeof cookSec === 'number' && Number.isFinite(cookSec)) return cookSec;
+    return 0;
+  }
+
+  _revokeLegacyServing(servingId, { keepTombstone = false } = {}) {
+    if (!isMealId(servingId)) return;
+    this._legacyServingRecords.delete(servingId);
+    this._cookingBridge?.revokeLegacyServing?.(servingId);
+    if (keepTombstone) {
+      this._revokedServingIds.add(servingId);
+    }
+  }
+
   _attachCookingBridge() {
     this._cookingBridge?.release();
+    if (this._cookingBridgeCooking !== this._cookingSystem) {
+      this._legacyServingRecords.clear();
+    }
     this._cookingBridge = createDiningServingBridge(this._cookingSystem, {
       isDishServed: (uid) => this._isDishCurrentlyServed(uid),
       requiresPortionCommand: (uid) => Boolean(isMealId(uid) && this._authority?.resolve?.(uid)),
     });
+    this._cookingBridgeCooking = this._cookingSystem;
     if (this._cookingBridge) {
       for (const servingId of this._redeemedServingIds) {
         this._cookingBridge.markRedeemed(`single:${servingId}`);
@@ -238,7 +305,17 @@ export class DiningSessionCoordinator {
       this._economyLedger = services.economyLedger || null;
     }
     if (services.inventoryService !== undefined) {
-      this._inventoryService = services.inventoryService || null;
+      const nextInventory = services.inventoryService || null;
+      if (nextInventory !== this._inventoryService) {
+        const prevInventory = this._inventoryService;
+        for (const [sid, rec] of Array.from(this._legacyServingRecords.entries())) {
+          if (rec.inventoryRef === prevInventory) {
+            this._legacyServingRecords.delete(sid);
+          }
+        }
+        this._cookingBridge?.invalidateLegacyServings?.((v) => v.inventoryRef === prevInventory);
+        this._inventoryService = nextInventory;
+      }
     }
     if (services.cookingSystem !== undefined) {
       this._cookingSystem = services.cookingSystem || null;
@@ -658,6 +735,9 @@ export class DiningSessionCoordinator {
       orderId: platedOrder.orderId,
       seatKey: platedOrder.seatKey,
     };
+    if (session.currentServing?.servingId && session.currentServing.servingId !== servingId) {
+      this._revokeLegacyServing(session.currentServing.servingId, { keepTombstone: true });
+    }
     session.currentServing = servingMeta;
     session.state = 'served';
 
@@ -703,6 +783,7 @@ export class DiningSessionCoordinator {
     const itemProp = readOwnDataProp(request, 'dishItemId');
     const recProp = readOwnDataProp(request, 'recipeId');
     const uninstProp = readOwnDataProp(request, 'uninstancedOnly');
+    const expProp = readOwnDataProp(request, 'expiresAtGameSec');
     if (
       cmdProp.invalid ||
       srvProp.invalid ||
@@ -712,7 +793,8 @@ export class DiningSessionCoordinator {
       instProp.invalid ||
       itemProp.invalid ||
       recProp.invalid ||
-      uninstProp.invalid
+      uninstProp.invalid ||
+      expProp.invalid
     ) {
       return { ok: false, code: 'INVALID_REQUEST', reason: 'invalid_request' };
     }
@@ -723,6 +805,7 @@ export class DiningSessionCoordinator {
     const hasExplicitItem = itemProp.present && itemProp.value !== undefined;
     const hasExplicitRec = recProp.present && recProp.value !== undefined;
     const hasExplicitUninst = uninstProp.present && uninstProp.value !== undefined;
+    const hasExplicitExp = expProp.present && expProp.value !== undefined && expProp.value !== null;
     if (
       (hasExplicitCmd && !isNonEmptyString(cmdProp.value)) ||
       (hasExplicitSrv && !isNonEmptyString(srvProp.value)) ||
@@ -730,10 +813,12 @@ export class DiningSessionCoordinator {
       (hasExplicitInst && !isMealId(instProp.value)) ||
       (hasExplicitItem && !isMealId(itemProp.value)) ||
       (hasExplicitRec && !isMealId(recProp.value)) ||
-      (hasExplicitUninst && typeof uninstProp.value !== 'boolean')
+      (hasExplicitUninst && typeof uninstProp.value !== 'boolean') ||
+      (hasExplicitExp && (typeof expProp.value !== 'number' || !Number.isFinite(expProp.value) || expProp.value < 0))
     ) {
       return { ok: false, code: 'INVALID_REQUEST', reason: 'invalid_request' };
     }
+    const reqExpiresAtGameSec = hasExplicitExp ? expProp.value : null;
     const commandId = hasExplicitCmd
       ? cmdProp.value.trim()
       : `cmd_serve_cooked_${this._servingSeq}`;
@@ -758,6 +843,8 @@ export class DiningSessionCoordinator {
         return false;
       }
       if (reqInstanceId && cached.dishInstance?.instanceId !== reqInstanceId) return false;
+      if (reqDishItemId && cached.deductedItemId && cached.deductedItemId !== reqDishItemId) return false;
+      if (reqRecipeId && cached.recipeId && cached.recipeId !== reqRecipeId) return false;
       return true;
     };
 
@@ -789,6 +876,9 @@ export class DiningSessionCoordinator {
     }
     if (explicitServingId && this._redeemedServingIds.has(explicitServingId)) {
       return { ok: false, code: 'SERVING_ALREADY_REDEEMED', reason: 'serving_already_redeemed' };
+    }
+    if (explicitServingId && this._revokedServingIds.has(explicitServingId)) {
+      return { ok: false, code: 'SERVING_EXPIRED', reason: 'serving_expired' };
     }
 
     const actorId = reqActorId || 'player';
@@ -995,8 +1085,13 @@ export class DiningSessionCoordinator {
     const prevOrderSeq = this._platingDirector?._orderSeq;
     const prevSessionServing = session.currentServing;
     const prevSessionState = session.state;
+    let registeredLegacyVoucher = false;
 
     const rollbackServe = () => {
+      if (registeredLegacyVoucher) {
+        this._revokeLegacyServing(servingId, { keepTombstone: false });
+        registeredLegacyVoucher = false;
+      }
       if (invSavepoint && this._inventoryService) {
         this._inventoryService.rollbackToSavepoint(invSavepoint);
       }
@@ -1027,9 +1122,20 @@ export class DiningSessionCoordinator {
     let deferredEvents = [];
     let receipt = null;
     try {
+      let deductedSlotIndex = null;
+      let remRes = null;
       if (removeSpec && this._inventoryService) {
-        const rem = this._inventoryService.removeItems(actorId, [removeSpec], { suppressBusPublish: true });
-        if (!verifyRemovedDishSpec(removeSpec, rem)) {
+        if (!cookedDish && removeSpec.uninstancedOnly === true) {
+          const slots = this._inventoryService.getInventory?.(actorId);
+          if (Array.isArray(slots)) {
+            const foundIdx = slots.findIndex(
+              (s) => s && s.id === removeSpec.itemId && s.instanceId === undefined && s.quantity > 0
+            );
+            if (foundIdx >= 0) deductedSlotIndex = foundIdx;
+          }
+        }
+        remRes = this._inventoryService.removeItems(actorId, [removeSpec], { suppressBusPublish: true });
+        if (!verifyRemovedDishSpec(removeSpec, remRes)) {
           rollbackServe();
           return {
             ok: false,
@@ -1037,7 +1143,7 @@ export class DiningSessionCoordinator {
             reason: `Cooked dish "${String(dishItemId || reqRecipeId || reqDishUid)}" is not present in actor "${actorId}" inventory`,
           };
         }
-        if (Array.isArray(rem.events)) deferredEvents = rem.events;
+        if (Array.isArray(remRes.events)) deferredEvents = remRes.events;
       }
 
       const platedOrder = this._platingDirector.serveOrderOntoDiningTable3D({
@@ -1064,10 +1170,51 @@ export class DiningSessionCoordinator {
         return { ok: false, code: 'PLATING_FAILED', reason: 'plating_failed' };
       }
 
+      let legacySlot = null;
+      const deductedItemId = removeSpec?.itemId ?? (!cookedDish ? (dishItemId || recipeId) : null);
+      if (!cookedDish && removeSpec?.instanceId === undefined) {
+        if (this._inventoryService) {
+          legacySlot = {
+            itemId: deductedItemId,
+            uninstancedOnly: true,
+            quantity: 1,
+            slotIndex: deductedSlotIndex,
+            inventoryRevision: Number.isSafeInteger(remRes?.committedRevision) ? remRes.committedRevision : null,
+            inventoryCommandId: isMealId(remRes?.commandId) ? remRes.commandId : null,
+          };
+        }
+        const legacyRecord = Object.freeze({
+          actorId,
+          servingId,
+          redemptionKey: `single:${servingId}`,
+          recipeId,
+          itemId: deductedItemId,
+          uninstancedOnly: true,
+          quantity: 1,
+          slotIndex: legacySlot ? legacySlot.slotIndex : null,
+          inventoryRevision: legacySlot ? legacySlot.inventoryRevision : null,
+          inventoryCommandId: legacySlot ? legacySlot.inventoryCommandId : null,
+          expiresAtGameSec: reqExpiresAtGameSec,
+          inventoryRef: this._inventoryService ?? null,
+        });
+        if (this._cookingBridge) {
+          const handle = this._cookingBridge.registerLegacyServing?.(legacyRecord);
+          if (!handle) {
+            rollbackServe();
+            return { ok: false, code: 'SERVING_CONFLICT', reason: 'unverified_deduction' };
+          }
+          registeredLegacyVoucher = true;
+        }
+        this._legacyServingRecords.set(servingId, legacyRecord);
+      }
+
       if (cookedIdx >= 0 && hasPouch) {
         pouch.splice(cookedIdx, 1);
       }
       this._servingSeq = nextServingSeq;
+      if (prevSessionServing?.servingId && prevSessionServing.servingId !== servingId) {
+        this._revokeLegacyServing(prevSessionServing.servingId, { keepTombstone: true });
+      }
 
       const servingMeta = {
         source: 'cooked_inventory',
@@ -1075,6 +1222,9 @@ export class DiningSessionCoordinator {
         commandId,
         transactionId: null,
         recipeId,
+        deductedItemId,
+        ...(legacySlot ? { deductedSlot: legacySlot } : {}),
+        ...(reqExpiresAtGameSec !== null ? { expiresAtGameSec: reqExpiresAtGameSec } : {}),
         drinkId: request.drinkId || null,
         dishInstance: cookedDish,
         totalBillGp: 0,
@@ -1093,6 +1243,7 @@ export class DiningSessionCoordinator {
         tableId,
         seatIndex: session.seatIndex,
         recipeId,
+        ...(deductedItemId ? { deductedItemId } : {}),
         drinkId: request.drinkId || null,
         dishInstance: cookedDish,
         ...(cookedDish?.uid ? { dishUid: cookedDish.uid } : {}),
@@ -1307,10 +1458,74 @@ export class DiningSessionCoordinator {
     ) {
       return { ok: false, code: 'SERVING_ALREADY_REDEEMED', reason: 'serving_already_redeemed' };
     }
+    if (this._revokedServingIds.has(serving.servingId)) {
+      return { ok: false, code: 'SERVING_EXPIRED', reason: 'serving_expired' };
+    }
     const recipeId = isMealId(serving.recipeId) ? serving.recipeId : dishUid;
     const foodItemId = isMealId(serving.dishInstance?.itemId)
       ? serving.dishInstance.itemId
-      : recipeId;
+      : isMealId(serving.deductedItemId)
+        ? serving.deductedItemId
+        : recipeId;
+    const redemptionKey = `single:${serving.servingId}`;
+    const cooking = this._cookingSystem;
+    const isLegacyUninstanced = serving.source === 'cooked_inventory' && !serving.dishInstance;
+    let legacyRecord = null;
+    if (isLegacyUninstanced) {
+      const rec = this._legacyServingRecords.get(serving.servingId);
+      if (
+        !rec ||
+        rec.actorId !== actorId ||
+        rec.servingId !== serving.servingId ||
+        rec.redemptionKey !== redemptionKey ||
+        rec.recipeId !== serving.recipeId ||
+        rec.itemId !== foodItemId ||
+        rec.uninstancedOnly !== true ||
+        rec.quantity !== 1 ||
+        rec.inventoryRef !== (this._inventoryService ?? null)
+      ) {
+        return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+      }
+      if (
+        this._inventoryService &&
+        typeof this._inventoryService.getRevision === 'function' &&
+        (rec.inventoryRevision === null || rec.inventoryRevision < 1)
+      ) {
+        return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+      }
+      if (serving.deductedSlot !== undefined && serving.deductedSlot !== null) {
+        const parsedSlot = validateSavedDeductedSlot(serving.deductedSlot);
+        if (
+          !parsedSlot ||
+          parsedSlot.itemId !== rec.itemId ||
+          parsedSlot.slotIndex !== rec.slotIndex ||
+          parsedSlot.inventoryRevision !== rec.inventoryRevision ||
+          parsedSlot.inventoryCommandId !== rec.inventoryCommandId
+        ) {
+          return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+        }
+      }
+      if (rec.expiresAtGameSec !== null && this._getCurrentGameSeconds() >= rec.expiresAtGameSec) {
+        return { ok: false, code: 'SERVING_EXPIRED', reason: 'serving_expired' };
+      }
+      if (cooking && typeof cooking.consumeMeal === 'function' && this._cookingBridge) {
+        const bridgeView = this._cookingBridge.getLegacyServing?.(serving.servingId);
+        if (
+          !bridgeView ||
+          bridgeView.actorId !== rec.actorId ||
+          bridgeView.servingId !== rec.servingId ||
+          bridgeView.redemptionKey !== rec.redemptionKey ||
+          bridgeView.recipeId !== rec.recipeId ||
+          bridgeView.itemId !== rec.itemId ||
+          bridgeView.slotIndex !== rec.slotIndex ||
+          bridgeView.inventoryRevision !== rec.inventoryRevision ||
+          bridgeView.inventoryCommandId !== rec.inventoryCommandId
+        ) {
+          return { ok: false, code: 'UNVERIFIED_DEDUCTION', reason: 'unverified_deduction' };
+        }
+      }
+      legacyRecord = rec;
+    }
     const commandId = explicitCommandId ?? `cmd_consume_${serving.servingId}`;
     const command = { actorId, commandId, dishUid, expectedRevision: 0 };
     const binding = Object.freeze({ version: 1, foodItemId, recipeId, portions: 1 });
@@ -1324,7 +1539,6 @@ export class DiningSessionCoordinator {
       revision: 0,
       commands: [],
     };
-    const cooking = this._cookingSystem;
     const beforeCooking = cooking && typeof cooking.consumeMeal === 'function'
       ? {
           cookedDishes: Array.isArray(cooking.cookedDishes) ? cooking.cookedDishes.slice() : undefined,
@@ -1351,7 +1565,6 @@ export class DiningSessionCoordinator {
       if (beforeCooking.domainCmdSeq !== undefined) cooking._domainCmdSeq = beforeCooking.domainCmdSeq;
     };
 
-    const redemptionKey = `single:${serving.servingId}`;
     let buffResult = null;
     const committed = commitServing({
       binding,
@@ -1384,6 +1597,16 @@ export class DiningSessionCoordinator {
               redemptionKey,
               source: serving.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory',
               isPortion: false,
+              ...(isLegacyUninstanced && legacyRecord
+                ? {
+                    legacyStack: true,
+                    slotIndex: legacyRecord.slotIndex,
+                    inventoryRevision: legacyRecord.inventoryRevision,
+                    inventoryCommandId: legacyRecord.inventoryCommandId,
+                    inventoryRef: legacyRecord.inventoryRef,
+                    expiresAtGameSec: legacyRecord.expiresAtGameSec,
+                  }
+                : {}),
             });
             buffResult = cooking.consumeMeal(dishPayload, mealCtx);
             if (buffResult?.ok === false && (serving.dishInstance || buffResult.reason !== 'dish_not_found')) {
@@ -1402,9 +1625,15 @@ export class DiningSessionCoordinator {
             if (isMealId(serving.dishInstance.uid)) this._redeemedDishUids.add(serving.dishInstance.uid);
           }
           this._cookingBridge?.markRedeemed(redemptionKey);
+          if (isLegacyUninstanced) {
+            this._legacyServingRecords.delete(serving.servingId);
+          }
           return { ok: true, receipt };
         } catch (error) {
           restoreCooking();
+          if (isLegacyUninstanced && legacyRecord) {
+            this._legacyServingRecords.set(serving.servingId, legacyRecord);
+          }
           if (!hadReceipt) this._portions.receipts.delete(rKey);
           if (!hadSingle) this._singleServingReceipts.delete(rKey);
           this._redeemedServingIds.delete(serving.servingId);
@@ -1471,6 +1700,7 @@ export class DiningSessionCoordinator {
     }
 
     if (session.currentServing) {
+      this._revokeLegacyServing(session.currentServing.servingId, { keepTombstone: true });
       this._platingDirector.clearFinishedTableware3D({
         servingId: session.currentServing.servingId,
         seatKey: session.seatKey,
@@ -1548,6 +1778,9 @@ export class DiningSessionCoordinator {
             ),
           }
         : {}),
+      ...(this._revokedServingIds.size > 0
+        ? { revokedServingIds: Array.from(this._revokedServingIds).sort() }
+        : {}),
       plating: this._platingDirector.serializeState(),
     };
     const hygiene = validateTextHygiene(snapshot, 'DiningSessionCoordinator.serialize');
@@ -1587,6 +1820,18 @@ export class DiningSessionCoordinator {
         });
       }
     }
+    const revokedIds = new Set();
+    if (snapshot.revokedServingIds !== undefined) {
+      if (!Array.isArray(snapshot.revokedServingIds)) {
+        throw TypeError('Invalid saved revoked serving IDs');
+      }
+      for (const sid of snapshot.revokedServingIds) {
+        if (!isMealId(sid)) {
+          throw TypeError('Invalid saved revoked serving ID');
+        }
+        revokedIds.add(sid);
+      }
+    }
     for (const actorId of Array.from(this._sessionsByActor.keys())) {
       this.leaveTable(actorId);
     }
@@ -1594,6 +1839,8 @@ export class DiningSessionCoordinator {
     this._singleServingReceipts = singleReceipts;
     this._redeemedServingIds = new Set();
     this._redeemedDishUids = new Set();
+    this._revokedServingIds = revokedIds;
+    this._legacyServingRecords = new Map();
     for (const [rKey, row] of singleReceipts) {
       this._portions.receipts.set(rKey, row);
       if (isMealId(row.receipt?.dishUid)) {
@@ -1635,8 +1882,64 @@ export class DiningSessionCoordinator {
           socketId: s.socketId,
         });
         if (seatRes.ok && s.currentServing) {
-          seatRes.session.currentServing = JSON.parse(JSON.stringify(s.currentServing));
+          const restoredServing = JSON.parse(JSON.stringify(s.currentServing));
+          seatRes.session.currentServing = restoredServing;
           seatRes.session.state = s.state || 'served';
+          if (
+            restoredServing.source === 'cooked_inventory' &&
+            !restoredServing.dishInstance &&
+            isMealId(restoredServing.servingId) &&
+            isMealId(restoredServing.recipeId) &&
+            isMealId(s.actorId) &&
+            !this._redeemedServingIds.has(restoredServing.servingId) &&
+            !this._revokedServingIds.has(restoredServing.servingId)
+          ) {
+            const parsedSlot =
+              restoredServing.deductedSlot != null
+                ? validateSavedDeductedSlot(restoredServing.deductedSlot)
+                : null;
+            const rawExp = restoredServing.expiresAtGameSec;
+            const validExp =
+              rawExp === undefined || rawExp === null
+                ? null
+                : typeof rawExp === 'number' && Number.isFinite(rawExp) && rawExp >= 0
+                  ? rawExp
+                  : undefined;
+            const invMatches = this._inventoryService
+              ? parsedSlot !== null &&
+                (typeof this._inventoryService.getRevision !== 'function' ||
+                  (parsedSlot.inventoryRevision !== null &&
+                    parsedSlot.inventoryRevision >= 1 &&
+                    parsedSlot.inventoryRevision <= this._inventoryService.getRevision()))
+              : parsedSlot === null;
+            if (invMatches && validExp !== undefined) {
+              const itemId = parsedSlot
+                ? parsedSlot.itemId
+                : isMealId(restoredServing.deductedItemId)
+                  ? restoredServing.deductedItemId
+                  : restoredServing.recipeId;
+              const rec = Object.freeze({
+                actorId: s.actorId,
+                servingId: restoredServing.servingId,
+                redemptionKey: `single:${restoredServing.servingId}`,
+                recipeId: restoredServing.recipeId,
+                itemId,
+                uninstancedOnly: true,
+                quantity: 1,
+                slotIndex: parsedSlot ? parsedSlot.slotIndex : null,
+                inventoryRevision: parsedSlot ? parsedSlot.inventoryRevision : null,
+                inventoryCommandId: parsedSlot ? parsedSlot.inventoryCommandId : null,
+                expiresAtGameSec: validExp,
+                inventoryRef: this._inventoryService ?? null,
+              });
+              const registered = this._cookingBridge
+                ? Boolean(this._cookingBridge.registerLegacyServing?.(rec))
+                : true;
+              if (registered) {
+                this._legacyServingRecords.set(restoredServing.servingId, rec);
+              }
+            }
+          }
         }
       }
     }
@@ -1653,8 +1956,11 @@ export class DiningSessionCoordinator {
     this._singleServingReceipts.clear();
     this._redeemedServingIds.clear();
     this._redeemedDishUids.clear();
+    this._revokedServingIds.clear();
+    this._legacyServingRecords.clear();
     this._cookingBridge?.release();
     this._cookingBridge = null;
+    this._cookingBridgeCooking = null;
     this._authority = null;
     this._onFact = null;
     this._factContext = null;

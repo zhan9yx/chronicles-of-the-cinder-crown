@@ -45,6 +45,7 @@ import {
   formatProvenanceSummary,
 } from '../core/RewardCatalog.js';
 import { createIdentityId } from '../core/IdentityIds.js';
+import { professionCatalog } from '../domain/professions/ProfessionCatalog.js';
 
 export const FARMING_VOXEL_SIZE = 0.045;
 export const HOMESTEAD_PLOT_COUNT = 12;
@@ -7560,6 +7561,463 @@ export function buildHomesteadFarm3DGroup(options = {}, sharedMats = {}) {
  * 12. Core Homestead Gameplay Coordinator: FarmingAndHusbandrySystem
  * ========================================================================== */
 
+const _FARM_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const _FARM_COMPLETION_GAP_CAP = 64;
+const _FARM_COMPLETION_PENDING_CAP = 128;
+const _FARM_COMPLETION_SUBMITTED_CAP = 512;
+const _FARM_COMPLETION_EVIDENCE_CAP = 256;
+
+function isExactFarmId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value.trim() === value &&
+    !_FARM_DANGEROUS_KEYS.has(value)
+  );
+}
+
+function readOptionalFarmCommandId(container, key = 'commandId') {
+  if (container == null || typeof container !== 'object') {
+    return { ok: true, commandId: null };
+  }
+  const desc = Object.getOwnPropertyDescriptor(container, key);
+  if (!desc) return { ok: true, commandId: null };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { ok: false, reason: 'invalid_command' };
+  }
+  if (desc.value === undefined) return { ok: true, commandId: null };
+  if (typeof desc.value !== 'string') return { ok: false, reason: 'invalid_command' };
+  const trimmed = desc.value.trim();
+  if (!isExactFarmId(trimmed)) return { ok: false, reason: 'invalid_command' };
+  return { ok: true, commandId: trimmed };
+}
+
+function normalizeFarmCompletionPort(rawPort) {
+  if (rawPort == null || typeof rawPort !== 'object' || typeof rawPort.recordCompletion !== 'function') {
+    return null;
+  }
+  return rawPort;
+}
+
+function freezeFarmProducedItemsList(entries) {
+  if (!Array.isArray(entries)) return Object.freeze([]);
+  const out = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const itemId = entry.itemId ?? entry.id;
+    const qty = Number(entry.quantity);
+    if (!isExactFarmId(itemId) || !Number.isSafeInteger(qty) || qty <= 0) continue;
+    out.push(
+      Object.freeze({
+        itemId,
+        quantity: qty,
+        ...(isExactFarmId(entry.instanceId) ? { instanceId: entry.instanceId } : {}),
+      })
+    );
+  }
+  return Object.freeze(out);
+}
+
+function createFarmCompletionTracker() {
+  return {
+    gaps: [],
+    pending: [],
+    submittedKeys: new Set(),
+    evidenceBySourceId: new Map(),
+  };
+}
+
+function resetFarmCompletionTracker(tracker) {
+  if (!tracker) return;
+  tracker.gaps.length = 0;
+  tracker.pending.length = 0;
+  tracker.submittedKeys.clear();
+  tracker.evidenceBySourceId.clear();
+}
+
+function recordFarmCompletionGap(tracker, port, gap) {
+  const frozen = Object.freeze({ ...gap });
+  if (tracker.gaps.length >= _FARM_COMPLETION_GAP_CAP) {
+    tracker.gaps.shift();
+  }
+  tracker.gaps.push(frozen);
+  if (port && typeof port.onGap === 'function') {
+    try {
+      port.onGap(frozen);
+    } catch {
+      // Gap observers must never abort committed gameplay.
+    }
+  }
+  return frozen;
+}
+
+function queueFarmPendingCompletion(tracker, entry) {
+  if (tracker.pending.some((item) => item.dedupKey === entry.dedupKey)) return;
+  if (tracker.pending.length >= _FARM_COMPLETION_PENDING_CAP) {
+    tracker.pending.shift();
+  }
+  tracker.pending.push(Object.freeze(entry));
+}
+
+function extractFarmCommitMeta(commitRes, sourceKind, fallback = {}) {
+  const ev0 =
+    Array.isArray(commitRes?.events) && commitRes.events[0] && typeof commitRes.events[0] === 'object'
+      ? commitRes.events[0]
+      : null;
+  if (sourceKind === 'production') {
+    const commandId = isExactFarmId(commitRes?.commandId)
+      ? commitRes.commandId
+      : isExactFarmId(ev0?.causedByCommandId)
+        ? ev0.causedByCommandId
+        : isExactFarmId(fallback.commandId)
+          ? fallback.commandId
+          : null;
+    const stationId = isExactFarmId(commitRes?.stationId)
+      ? commitRes.stationId
+      : isExactFarmId(fallback.stationId)
+        ? fallback.stationId
+        : null;
+    const eventStationId = isExactFarmId(ev0?.payload?.stationId) ? ev0.payload.stationId : null;
+    const stationRevision =
+      Number.isSafeInteger(commitRes?.stationRevision) && commitRes.stationRevision >= 0
+        ? commitRes.stationRevision
+        : null;
+    const eventStationRevision =
+      Number.isSafeInteger(ev0?.payload?.stationRevision) && ev0.payload.stationRevision >= 0
+        ? ev0.payload.stationRevision
+        : null;
+    const eventActorId = isExactFarmId(ev0?.actorId)
+      ? ev0.actorId
+      : isExactFarmId(ev0?.payload?.actorId)
+        ? ev0.payload.actorId
+        : null;
+    const domain = isExactFarmId(ev0?.payload?.domain)
+      ? ev0.payload.domain
+      : isExactFarmId(fallback.domain)
+        ? fallback.domain
+        : null;
+    const sourceId = isExactFarmId(ev0?.eventId)
+      ? ev0.eventId
+      : stationId !== null && stationRevision !== null && commandId !== null
+        ? `prod:${stationId}:${stationRevision}:${commandId}`
+        : null;
+    return {
+      sourceKind: 'production',
+      commandId,
+      stationId,
+      eventStationId,
+      stationRevision,
+      eventStationRevision,
+      eventActorId,
+      domain,
+      sourceId,
+    };
+  }
+  const commandId = isExactFarmId(commitRes?.commandId)
+    ? commitRes.commandId
+    : isExactFarmId(fallback.commandId)
+      ? fallback.commandId
+      : null;
+  const stationRevision =
+    Number.isSafeInteger(commitRes?.committedRevision) && commitRes.committedRevision >= 0
+      ? commitRes.committedRevision
+      : null;
+  const eventActorId = isExactFarmId(ev0?.actorId)
+    ? ev0.actorId
+    : isExactFarmId(commitRes?.actorId)
+      ? commitRes.actorId
+      : null;
+  const actorForKey = eventActorId || (isExactFarmId(fallback.actorId) ? fallback.actorId : null);
+  const sourceId = isExactFarmId(ev0?.eventId)
+    ? ev0.eventId
+    : actorForKey !== null && stationRevision !== null && commandId !== null
+      ? `inv:${actorForKey}:${stationRevision}:${commandId}`
+      : null;
+  return {
+    sourceKind: 'inventory',
+    commandId,
+    stationId: null,
+    eventStationId: null,
+    stationRevision,
+    eventStationRevision: null,
+    eventActorId,
+    domain: isExactFarmId(fallback.domain) ? fallback.domain : null,
+    sourceId,
+  };
+}
+
+function invokeFarmCompletionPort(tracker, port, dedupKey, receipt) {
+  let portResult;
+  try {
+    portResult = port.recordCompletion(receipt);
+  } catch {
+    queueFarmPendingCompletion(tracker, { dedupKey, receipt, reason: 'port_threw' });
+    return { status: 'pending', projectionFailed: true };
+  }
+  if (
+    portResult != null &&
+    (typeof portResult === 'object' || typeof portResult === 'function') &&
+    typeof portResult.then === 'function'
+  ) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'async_completion_port_rejected',
+      operation: receipt.operation,
+      commandId: receipt.commandId,
+      sourceId: receipt.sourceId,
+    });
+    queueFarmPendingCompletion(tracker, { dedupKey, receipt, reason: 'async_completion_port_rejected' });
+    return { status: 'pending', projectionFailed: true };
+  }
+  if (portResult?.ok === true) {
+    return { status: 'accepted', projectionFailed: false, portResult };
+  }
+  if (portResult && typeof portResult === 'object' && portResult.ok === false) {
+    if (
+      portResult.retryable === true ||
+      portResult.projectionFailed === true ||
+      portResult.reason === 'projection_failed'
+    ) {
+      const reason = typeof portResult.reason === 'string' && portResult.reason ? portResult.reason : 'projection_failed';
+      queueFarmPendingCompletion(tracker, { dedupKey, receipt, reason });
+      return { status: 'pending', projectionFailed: true, portResult };
+    }
+    recordFarmCompletionGap(tracker, port, {
+      reason: typeof portResult.reason === 'string' && portResult.reason ? portResult.reason : 'port_rejected',
+      operation: receipt.operation,
+      commandId: receipt.commandId,
+      sourceId: receipt.sourceId,
+    });
+    return { status: 'rejected', projectionFailed: false, portResult };
+  }
+  queueFarmPendingCompletion(tracker, { dedupKey, receipt, reason: 'invalid_port_result' });
+  return { status: 'pending', projectionFailed: true };
+}
+
+function emitFarmCompletionReceipt({ tracker, port, worldId, actorId, operation, commitInfo, evidence = {} }) {
+  if (!port) return { emitted: false, projectionFailed: false };
+  if (!commitInfo || commitInfo.ok !== true) return { emitted: false, projectionFailed: false };
+  if (commitInfo.idempotentReplay === true) {
+    return { emitted: false, projectionFailed: false, skipped: 'idempotent_replay' };
+  }
+  if (commitInfo.hasAuthoritativeReceipt !== true) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'missing_authoritative_receipt',
+      domain: commitInfo.domain ?? null,
+      operation,
+      actorId: isExactFarmId(actorId) ? actorId : null,
+      commandId: commitInfo.commandId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!isExactFarmId(worldId)) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'missing_world_id',
+      domain: commitInfo.domain ?? null,
+      operation,
+      commandId: commitInfo.commandId ?? null,
+      sourceId: commitInfo.sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!isExactFarmId(actorId)) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'missing_actor_id',
+      domain: commitInfo.domain ?? null,
+      operation,
+      commandId: commitInfo.commandId ?? null,
+      sourceId: commitInfo.sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventActorId && commitInfo.eventActorId !== actorId) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'actor_mismatch',
+      domain: commitInfo.domain ?? null,
+      operation,
+      actorId,
+      eventActorId: commitInfo.eventActorId,
+      commandId: commitInfo.commandId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  const commandId = commitInfo.commandId;
+  const sourceId = commitInfo.sourceId;
+  const stationId = commitInfo.sourceKind === 'production' ? commitInfo.stationId : null;
+  const stationRevision = commitInfo.stationRevision;
+  const domain = commitInfo.domain;
+  if (!isExactFarmId(commandId) || !isExactFarmId(sourceId) || !isExactFarmId(domain)) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'missing_authoritative_receipt',
+      domain: domain ?? null,
+      operation,
+      commandId: commandId ?? null,
+      sourceId: sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.sourceKind === 'production' && !isExactFarmId(stationId)) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'missing_station_id',
+      domain,
+      operation,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventStationId && commitInfo.eventStationId !== stationId) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'station_mismatch',
+      domain,
+      operation,
+      stationId,
+      eventStationId: commitInfo.eventStationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!Number.isSafeInteger(stationRevision) || stationRevision < 0) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'invalid_station_revision',
+      domain,
+      operation,
+      stationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventStationRevision !== null && commitInfo.eventStationRevision !== stationRevision) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: 'station_revision_mismatch',
+      domain,
+      operation,
+      stationId,
+      stationRevision,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  const catalogQuery =
+    stationId !== null
+      ? { source: 'production_domain', id: domain, operation, stationId }
+      : { source: 'production_domain', id: domain, operation };
+  const resolved = professionCatalog.resolve(catalogQuery);
+  if (!resolved.ok || !resolved.professionId || resolved.qualification?.acceptsProductionXp !== true) {
+    recordFarmCompletionGap(tracker, port, {
+      reason: resolved.reason || 'unsupported_profession_operation',
+      domain,
+      operation,
+      stationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+
+  const dedupKey = JSON.stringify([worldId, actorId, sourceId, commandId, operation, stationRevision]);
+  if (tracker.submittedKeys.has(dedupKey)) {
+    return { emitted: false, projectionFailed: false, skipped: 'already_submitted' };
+  }
+
+  const receipt = Object.freeze({
+    worldId,
+    actorId,
+    commandId,
+    operation,
+    stationId,
+    stationRevision,
+    sourceId,
+  });
+
+  if (tracker.evidenceBySourceId.size >= _FARM_COMPLETION_EVIDENCE_CAP) {
+    const oldestKey = tracker.evidenceBySourceId.keys().next().value;
+    if (oldestKey !== undefined) tracker.evidenceBySourceId.delete(oldestKey);
+  }
+  const produced = freezeFarmProducedItemsList(evidence.produced ?? commitInfo.produced);
+  let totalCount = 0;
+  for (let i = 0; i < produced.length; i += 1) totalCount += produced[i].quantity;
+  tracker.evidenceBySourceId.set(
+    sourceId,
+    Object.freeze({
+      sourceId,
+      worldId,
+      actorId,
+      commandId,
+      domain,
+      operation,
+      professionId: resolved.professionId,
+      stationId,
+      stationRevision,
+      outcome: 'committed',
+      produced,
+      count: Number.isSafeInteger(evidence.count) && evidence.count >= 0 ? evidence.count : totalCount,
+      xpDelta: Number.isFinite(evidence.xpDelta) && evidence.xpDelta >= 0 ? Math.floor(evidence.xpDelta) : 0,
+      legacyXpTotal: Number.isFinite(evidence.legacyXpTotal) ? evidence.legacyXpTotal : 0,
+      legacyLevel: Number.isFinite(evidence.legacyLevel) ? evidence.legacyLevel : 1,
+    })
+  );
+
+  if (tracker.submittedKeys.size >= _FARM_COMPLETION_SUBMITTED_CAP) {
+    const oldest = tracker.submittedKeys.values().next().value;
+    if (oldest !== undefined) tracker.submittedKeys.delete(oldest);
+  }
+  tracker.submittedKeys.add(dedupKey);
+
+  const outcome = invokeFarmCompletionPort(tracker, port, dedupKey, receipt);
+  return {
+    emitted: outcome.status === 'accepted',
+    projectionFailed: outcome.projectionFailed,
+    receipt,
+    portResult: outcome.portResult,
+  };
+}
+
+function flushFarmPendingCompletions(tracker, port, worldId) {
+  if (!port) {
+    return { ok: false, reason: 'missing_completion_port', flushed: 0, remaining: tracker.pending.length };
+  }
+  const snapshot = tracker.pending.slice();
+  tracker.pending.length = 0;
+  let flushed = 0;
+  for (let i = 0; i < snapshot.length; i += 1) {
+    const item = snapshot[i];
+    if (isExactFarmId(worldId) && item.receipt.worldId !== worldId) {
+      tracker.pending.push(item);
+      continue;
+    }
+    const outcome = invokeFarmCompletionPort(tracker, port, item.dedupKey, item.receipt);
+    if (outcome.status === 'accepted') {
+      flushed += 1;
+    }
+  }
+  return { ok: tracker.pending.length === 0, flushed, remaining: tracker.pending.length };
+}
+
+function mergeFarmProducedItems(lists) {
+  const byId = new Map();
+  for (let i = 0; i < lists.length; i += 1) {
+    const list = lists[i];
+    if (!Array.isArray(list)) continue;
+    for (let j = 0; j < list.length; j += 1) {
+      const entry = list[j];
+      if (!entry || !entry.itemId) continue;
+      const qty = Math.floor(Number(entry.quantity) || 0);
+      if (qty <= 0) continue;
+      byId.set(entry.itemId, (byId.get(entry.itemId) || 0) + qty);
+    }
+  }
+  const merged = [];
+  for (const [itemId, quantity] of byId.entries()) {
+    merged.push({ itemId, quantity });
+  }
+  return merged;
+}
+
 export class FarmingAndHusbandrySystem {
   constructor(options = {}) {
     this.rng = makeRng(options.seed ?? 'cinder-crown-v11-homestead-seed');
@@ -7576,7 +8034,12 @@ export class FarmingAndHusbandrySystem {
     this._inventoryService = null;
     this._productionService = null;
     this._transactionCoordinator = null;
-    this._actorId = typeof options.actorId === 'string' && options.actorId.trim() ? options.actorId.trim() : 'player';
+    const hasExplicitActorId = typeof options.actorId === 'string' && options.actorId.trim().length > 0;
+    this._actorId = hasExplicitActorId ? options.actorId.trim() : 'player';
+    this._hasExplicitActorId = hasExplicitActorId;
+    this._worldId = isExactFarmId(options.worldId) ? options.worldId : null;
+    this._completionPort = normalizeFarmCompletionPort(options.completionPort);
+    this._completionTracker = createFarmCompletionTracker();
     this._homesteadStationId =
       typeof options.stationId === 'string' && options.stationId.trim()
         ? options.stationId.trim()
@@ -7742,7 +8205,6 @@ export class FarmingAndHusbandrySystem {
         inventoryService: options.inventoryService,
         productionService: options.productionService,
         transactionCoordinator: options.transactionCoordinator,
-        actorId: this._actorId,
         stationId: this._homesteadStationId,
       });
     }
@@ -7981,9 +8443,16 @@ export class FarmingAndHusbandrySystem {
     if (!services || typeof services !== 'object') return this;
     if (services.actorId && typeof services.actorId === 'string' && services.actorId.trim()) {
       this._actorId = services.actorId.trim();
+      this._hasExplicitActorId = true;
     }
     if (services.stationId && typeof services.stationId === 'string' && services.stationId.trim()) {
       this._homesteadStationId = services.stationId.trim();
+    }
+    if (services.worldId !== undefined) {
+      this._worldId = isExactFarmId(services.worldId) ? services.worldId : null;
+    }
+    if (services.completionPort !== undefined) {
+      this._completionPort = normalizeFarmCompletionPort(services.completionPort);
     }
     if (services.economyLedger !== undefined) {
       this._economyLedger = services.economyLedger || null;
@@ -8010,6 +8479,33 @@ export class FarmingAndHusbandrySystem {
       this._transactionCoordinator = services.transactionCoordinator || null;
     }
     return this;
+  }
+
+  getCompletionEvidence(sourceId) {
+    if (!isExactFarmId(sourceId)) return null;
+    return this._completionTracker.evidenceBySourceId.get(sourceId) ?? null;
+  }
+
+  getPendingCompletions() {
+    return Object.freeze(this._completionTracker.pending.slice());
+  }
+
+  flushPendingCompletions() {
+    return flushFarmPendingCompletions(this._completionTracker, this._completionPort, this._worldId);
+  }
+
+  getCompletionGaps() {
+    return Object.freeze(this._completionTracker.gaps.slice());
+  }
+
+  getLegacyProfessionBaseline() {
+    if (!this._hasExplicitActorId || !isExactFarmId(this._actorId)) return null;
+    return Object.freeze({
+      actorId: this._actorId,
+      professionId: 'farming',
+      xp: this.farmingXp,
+      level: this.farmingLevel,
+    });
   }
 
   onProduceCredited(callback) {
@@ -8161,43 +8657,16 @@ export class FarmingAndHusbandrySystem {
     return this;
   }
 
-  _creditCulinaryAndTradeOutput({
-    primaryItemId,
-    qty = 1,
-    cookingIngredientId = null,
-    compatibleBaseCookingId = null,
-    tradeCommodityId = null,
-    tradeCrateYield = 0,
-    isGoldStar = false,
-    commandId = null,
-  }) {
-    const count = Math.max(1, Math.floor(qty));
-    if (primaryItemId) {
-      this.harvestedIngredients[primaryItemId] =
-        (this.harvestedIngredients[primaryItemId] || 0) + count;
-      if (isGoldStar) {
-        this.goldStarInventory[primaryItemId] =
-          (this.goldStarInventory[primaryItemId] || 0) + count;
-      }
-    }
-
-    const targetCookId = cookingIngredientId || primaryItemId;
-    const sharesAuthoritativeInventoryWithCooking = Boolean(
-      this._inventoryService &&
-        this.cookingSystem &&
-        this.cookingSystem._inventoryService === this._inventoryService
-    );
-
-    // Authoritative ProductionService -> InventoryService commit when bound
+  _resolveAuthoritativeProducedItems(primaryItemId, count, targetCookId) {
     let authoritativeItemId = primaryItemId || targetCookId;
     if (this.cookingSystem && typeof this.cookingSystem.normalizeIngredientId === 'function') {
       const normPrimary = primaryItemId ? this.cookingSystem.normalizeIngredientId(primaryItemId) : null;
       const normCook = targetCookId ? this.cookingSystem.normalizeIngredientId(targetCookId) : null;
       authoritativeItemId = normPrimary || normCook || primaryItemId || targetCookId;
     }
-
-    if (authoritativeItemId && (this._productionService || this._inventoryService)) {
-      const producedItems = [{ itemId: authoritativeItemId, quantity: count }];
+    const producedItems = [];
+    if (authoritativeItemId) {
+      producedItems.push({ itemId: authoritativeItemId, quantity: count });
       if (
         targetCookId &&
         this.cookingSystem &&
@@ -8208,9 +8677,28 @@ export class FarmingAndHusbandrySystem {
           producedItems.push({ itemId: normCook, quantity: count });
         }
       }
-      if (this._productionService && typeof this._productionService.commit === 'function') {
-        this._productionService.commit({
-          commandId: commandId || `cmd_farm_prod_${this._domainCmdSeq++}`,
+    }
+    return { authoritativeItemId, producedItems };
+  }
+
+  _commitProducedToDomainServices(producedItems, { commandId = null, commandPrefix = 'cmd_farm_prod' } = {}) {
+    if (!Array.isArray(producedItems) || producedItems.length === 0) {
+      return {
+        ok: true,
+        idempotentReplay: false,
+        hasAuthoritativeReceipt: false,
+        domain: 'farming',
+        commandId: isExactFarmId(commandId) ? commandId : null,
+        produced: [],
+      };
+    }
+    const hasExplicitCmd = isExactFarmId(commandId);
+    if (this._productionService && typeof this._productionService.commit === 'function') {
+      const cmdId = hasExplicitCmd ? commandId : `${commandPrefix}_${this._domainCmdSeq++}`;
+      let prodRes;
+      try {
+        prodRes = this._productionService.commit({
+          commandId: cmdId,
           actorId: this._actorId,
           stationId: this._homesteadStationId,
           domain: 'farming',
@@ -8219,10 +8707,158 @@ export class FarmingAndHusbandrySystem {
           produced: producedItems,
           elapsedGameSeconds: 0,
         });
-      } else if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-        this._inventoryService.addItems(this._actorId, producedItems);
+      } catch (err) {
+        return {
+          ok: false,
+          reason: 'production_commit_failed',
+          code: err?.code || 'CRAFT_FAILED',
+          receipt: null,
+        };
       }
-      for (const pItem of producedItems) {
+      if (!prodRes || prodRes.ok !== true) {
+        return {
+          ok: false,
+          reason: prodRes?.reason || prodRes?.error || 'production_commit_failed',
+          code: prodRes?.code || 'CRAFT_FAILED',
+          receipt: prodRes ?? null,
+        };
+      }
+      if (prodRes.idempotentReplay === true) {
+        return {
+          ok: true,
+          idempotentReplay: true,
+          hasAuthoritativeReceipt: true,
+          receipt: prodRes,
+        };
+      }
+      if (!Array.isArray(prodRes.produced) || prodRes.produced.length === 0) {
+        return {
+          ok: false,
+          reason: 'missing_produced_receipt',
+          code: 'CRAFT_FAILED',
+          receipt: prodRes,
+        };
+      }
+      return {
+        ok: true,
+        idempotentReplay: false,
+        hasAuthoritativeReceipt: true,
+        receipt: prodRes,
+        produced: producedItems,
+        ...extractFarmCommitMeta(prodRes, 'production', {
+          commandId: cmdId,
+          stationId: this._homesteadStationId,
+          domain: 'farming',
+          actorId: this._actorId,
+        }),
+      };
+    }
+    if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+      let addRes;
+      try {
+        addRes = this._inventoryService.addItems(
+          this._actorId,
+          producedItems,
+          hasExplicitCmd ? { commandId } : {}
+        );
+      } catch (err) {
+        return {
+          ok: false,
+          reason: 'inventory_commit_failed',
+          code: err?.code || 'INVENTORY_COMMIT_FAILED',
+          receipt: null,
+        };
+      }
+      if (!addRes || addRes.ok !== true) {
+        return {
+          ok: false,
+          reason: addRes?.reason || addRes?.error || 'inventory_commit_failed',
+          code: addRes?.code || 'INVENTORY_FULL',
+          receipt: addRes ?? null,
+        };
+      }
+      if (addRes.idempotentReplay === true) {
+        return {
+          ok: true,
+          idempotentReplay: true,
+          hasAuthoritativeReceipt: true,
+          receipt: addRes,
+        };
+      }
+      return {
+        ok: true,
+        idempotentReplay: false,
+        hasAuthoritativeReceipt: true,
+        receipt: addRes,
+        produced: producedItems,
+        ...extractFarmCommitMeta(addRes, 'inventory', {
+          commandId: hasExplicitCmd ? commandId : addRes.commandId,
+          domain: 'farming',
+          actorId: this._actorId,
+        }),
+      };
+    }
+    return {
+      ok: true,
+      idempotentReplay: false,
+      hasAuthoritativeReceipt: false,
+      domain: 'farming',
+      commandId: hasExplicitCmd ? commandId : null,
+      produced: producedItems,
+    };
+  }
+
+  _creditCulinaryAndTradeOutput({
+    primaryItemId,
+    qty = 1,
+    cookingIngredientId = null,
+    compatibleBaseCookingId = null,
+    tradeCommodityId = null,
+    tradeCrateYield = 0,
+    isGoldStar = false,
+    commandId = null,
+    extraProducedItems = [],
+    skipAuthoritativeCommit = false,
+  }) {
+    const count = Math.max(1, Math.floor(qty));
+    const targetCookId = cookingIngredientId || primaryItemId;
+    const sharesAuthoritativeInventoryWithCooking = Boolean(
+      this._inventoryService &&
+        this.cookingSystem &&
+        this.cookingSystem._inventoryService === this._inventoryService
+    );
+
+    const { authoritativeItemId, producedItems: primaryProducedItems } =
+      this._resolveAuthoritativeProducedItems(primaryItemId, count, targetCookId);
+    const allProducedItems = mergeFarmProducedItems([primaryProducedItems, extraProducedItems]);
+
+    let commitInfo = {
+      ok: true,
+      idempotentReplay: false,
+      hasAuthoritativeReceipt: false,
+      domain: 'farming',
+      commandId: isExactFarmId(commandId) ? commandId : null,
+      produced: allProducedItems,
+    };
+
+    if (!skipAuthoritativeCommit && allProducedItems.length > 0 && (this._productionService || this._inventoryService)) {
+      commitInfo = this._commitProducedToDomainServices(allProducedItems, { commandId });
+      if (!commitInfo.ok || commitInfo.idempotentReplay === true) {
+        return commitInfo;
+      }
+    }
+
+    if (primaryItemId) {
+      this.harvestedIngredients[primaryItemId] =
+        (this.harvestedIngredients[primaryItemId] || 0) + count;
+      if (isGoldStar) {
+        this.goldStarInventory[primaryItemId] =
+          (this.goldStarInventory[primaryItemId] || 0) + count;
+      }
+    }
+
+    if (authoritativeItemId && (this._productionService || this._inventoryService)) {
+      for (const pItem of primaryProducedItems) {
         for (const cb of this._onHarvestOrCollectCallbacks) {
           cb({ itemId: pItem.itemId, quantity: pItem.quantity, isGoldStar });
         }
@@ -8264,6 +8900,8 @@ export class FarmingAndHusbandrySystem {
       this.tradeCargoInventory[tradeCommodityId] =
         (this.tradeCargoInventory[tradeCommodityId] || 0) + tradeCrateYield;
     }
+
+    return commitInfo;
   }
 
   /* ==========================================================================
@@ -8904,6 +9542,8 @@ export class FarmingAndHusbandrySystem {
   }
 
   harvestPlot(plotIndex, options = {}) {
+    const cmdCheck = readOptionalFarmCommandId(options);
+    if (!cmdCheck.ok) return { ok: false, reason: cmdCheck.reason };
     const idx = Number(plotIndex);
     if (!Number.isInteger(idx) || idx < 0 || idx >= HOMESTEAD_PLOT_COUNT) {
       return { ok: false, reason: 'invalid_plot_index' };
@@ -8930,20 +9570,14 @@ export class FarmingAndHusbandrySystem {
     const inSeason = crop.preferredSeasons.includes(this.currentSeason);
     const wasHeirloom = Boolean(plot.isHeirloom);
 
-    // Track consecutive in-season harvests for Golden Heirloom Seed Breeding
-    let heirloomQualifiedNow = false;
-    if (inSeason) {
-      this.cropInSeasonHarvestStreak[crop.id] = (this.cropInSeasonHarvestStreak[crop.id] || 0) + 1;
-      this.cropInSeasonHarvestTotals[crop.id] = (this.cropInSeasonHarvestTotals[crop.id] || 0) + 1;
-      if (
-        this.cropInSeasonHarvestStreak[crop.id] >= HEIRLOOM_BREEDING_CONFIG.consecutiveInSeasonRequired &&
+    const prevStreak = this.cropInSeasonHarvestStreak[crop.id] || 0;
+    const nextStreak = inSeason ? prevStreak + 1 : wasHeirloom ? prevStreak : 0;
+    const nextTotals = (this.cropInSeasonHarvestTotals[crop.id] || 0) + (inSeason ? 1 : 0);
+    const heirloomQualifiedNow = Boolean(
+      inSeason &&
+        nextStreak >= HEIRLOOM_BREEDING_CONFIG.consecutiveInSeasonRequired &&
         !this.unlockedHeirloomCrops[crop.id]
-      ) {
-        heirloomQualifiedNow = true;
-      }
-    } else if (!wasHeirloom) {
-      this.cropInSeasonHarvestStreak[crop.id] = 0;
-    }
+    );
 
     // Gold-Star Supreme Crop probability:
     const weatherMods = getIsekaiWeatherFarmingModifiers(this.currentWeather);
@@ -8994,15 +9628,32 @@ export class FarmingAndHusbandrySystem {
 
     // Bonus seed drop (55% chance to recover 1~2 seeds; heirloom crops also recover 1 heirloom seed)
     const bonusSeeds = this.rng() < 0.55 ? (isGoldStar ? 2 : 1) : 0;
-    if (bonusSeeds > 0) {
-      if (wasHeirloom) {
-        this.heirloomSeedInventory[crop.id] = (this.heirloomSeedInventory[crop.id] || 0) + 1;
-      }
-      this.seedInventory[crop.id] = (this.seedInventory[crop.id] || 0) + bonusSeeds;
-    }
-
     const tradeCrateYield = Math.max(1, Math.floor(yieldQty / crop.tradeUnitsPerCrate));
-    this._creditCulinaryAndTradeOutput({
+
+    // Compute byproduct up front so primary crop + byproduct commit atomically in one authoritative receipt
+    let byproductItemId = crop.byproductItemId || null;
+    let byproductNameZh = crop.byproductNameZh || null;
+    let byproductCategory = crop.byproductCategory || null;
+    if (!byproductItemId) {
+      if (crop.id.includes('wheat') || crop.id.includes('oats') || crop.id.includes('rice')) {
+        byproductItemId = 'byproduct_golden_wheat_straw';
+        byproductNameZh = '【干燥金麦秆束】';
+        byproductCategory = 'fodder_thatch_straw';
+      } else if (crop.id.includes('grape')) {
+        byproductItemId = 'byproduct_grape_pomace_must';
+        byproductNameZh = '【酿酒葡萄鲜果串原浆】';
+        byproductCategory = 'brewing_must_hops';
+      } else if (crop.id.includes('hops')) {
+        byproductItemId = 'ing_copperanvil_hops_cone';
+        byproductNameZh = '【铜砧松脂酒花球】';
+        byproductCategory = 'brewing_must_hops';
+      }
+    }
+    const byproductQty = byproductItemId ? Math.max(1, Math.ceil(yieldQty * 0.75)) : 0;
+    const extraProducedItems =
+      byproductItemId && byproductQty > 0 ? [{ itemId: byproductItemId, quantity: byproductQty }] : [];
+
+    const primaryCredit = this._creditCulinaryAndTradeOutput({
       primaryItemId: crop.cookingIngredientId,
       qty: yieldQty,
       cookingIngredientId: crop.cookingIngredientId,
@@ -9010,13 +9661,40 @@ export class FarmingAndHusbandrySystem {
       tradeCommodityId: crop.tradeCommodityId,
       tradeCrateYield,
       isGoldStar,
+      commandId: cmdCheck.commandId,
+      extraProducedItems,
     });
+    if (!primaryCredit.ok) {
+      return {
+        ok: false,
+        reason: primaryCredit.reason || 'production_commit_failed',
+        code: primaryCredit.code || 'CRAFT_FAILED',
+        plotIndex: idx,
+        cropId: crop.id,
+      };
+    }
+    if (primaryCredit.idempotentReplay === true) {
+      return {
+        ok: true,
+        idempotentReplay: true,
+        plotIndex: idx,
+        cropId: crop.id,
+      };
+    }
+
+    this.cropInSeasonHarvestStreak[crop.id] = nextStreak;
+    this.cropInSeasonHarvestTotals[crop.id] = nextTotals;
+    if (bonusSeeds > 0) {
+      if (wasHeirloom) {
+        this.heirloomSeedInventory[crop.id] = (this.heirloomSeedInventory[crop.id] || 0) + 1;
+      }
+      this.seedInventory[crop.id] = (this.seedInventory[crop.id] || 0) + bonusSeeds;
+    }
 
     this.stats.totalCropsHarvested += yieldQty;
     if (isGoldStar) {
       this.stats.totalGoldStarHarvested += yieldQty;
     }
-    this._addFarmingXp(isGoldStar ? 24 : 15);
 
     const displayItemName = isGoldStar ? crop.goldStarName : `【${crop.name}】`;
     const unitValueGp = isGoldStar ? crop.goldStarPriceGp : crop.harvestPriceGp;
@@ -9037,26 +9715,6 @@ export class FarmingAndHusbandrySystem {
         (this.harvestedIngredients[crop.specialAlchemyItemId] || 0) + yieldQty;
     }
 
-    // V19 R4-07: Full Industry-Chain Byproduct Output (Straw for cattle/thatch, Petals for garment dyes, Grapes/Hops for oak-cask brewing, Flax/Cotton fibers)
-    let byproductItemId = crop.byproductItemId || null;
-    let byproductNameZh = crop.byproductNameZh || null;
-    let byproductCategory = crop.byproductCategory || null;
-    if (!byproductItemId) {
-      if (crop.id.includes('wheat') || crop.id.includes('oats') || crop.id.includes('rice')) {
-        byproductItemId = 'byproduct_golden_wheat_straw';
-        byproductNameZh = '【干燥金麦秆束】';
-        byproductCategory = 'fodder_thatch_straw';
-      } else if (crop.id.includes('grape')) {
-        byproductItemId = 'byproduct_grape_pomace_must';
-        byproductNameZh = '【酿酒葡萄鲜果串原浆】';
-        byproductCategory = 'brewing_must_hops';
-      } else if (crop.id.includes('hops')) {
-        byproductItemId = 'ing_copperanvil_hops_cone';
-        byproductNameZh = '【铜砧松脂酒花球】';
-        byproductCategory = 'brewing_must_hops';
-      }
-    }
-    const byproductQty = byproductItemId ? Math.max(1, Math.ceil(yieldQty * 0.75)) : 0;
     if (byproductItemId && byproductQty > 0) {
       this.byproductInventory[byproductItemId] = (this.byproductInventory[byproductItemId] || 0) + byproductQty;
       this.harvestedIngredients[byproductItemId] = (this.harvestedIngredients[byproductItemId] || 0) + byproductQty;
@@ -9065,20 +9723,6 @@ export class FarmingAndHusbandrySystem {
           this.cookingSystem &&
           this.cookingSystem._inventoryService === this._inventoryService
       );
-      if (this._productionService && typeof this._productionService.commit === 'function') {
-        this._productionService.commit({
-          commandId: `cmd_farm_byprod_${this._domainCmdSeq++}`,
-          actorId: this._actorId,
-          stationId: this._homesteadStationId,
-          domain: 'farming',
-          autoRegisterStation: true,
-          consumed: [],
-          produced: [{ itemId: byproductItemId, quantity: byproductQty }],
-          elapsedGameSeconds: 0,
-        });
-      } else if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-        this._inventoryService.addItems(this._actorId, [{ itemId: byproductItemId, quantity: byproductQty }]);
-      }
       if (!sharesInv) {
         if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
           this.cookingSystem.addIngredient(byproductItemId, byproductQty);
@@ -9120,7 +9764,24 @@ export class FarmingAndHusbandrySystem {
       plot.fertilizerType = null;
       plot.isHeirloom = false;
     }
+    const xpGain = isGoldStar ? 24 : 15;
+    this._addFarmingXp(xpGain);
     this._sync3DPlot(idx);
+
+    const completionEmit = emitFarmCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId,
+      operation: 'harvest_crop',
+      commitInfo: primaryCredit,
+      evidence: {
+        count: yieldQty,
+        xpDelta: xpGain,
+        legacyXpTotal: this.farmingXp,
+        legacyLevel: this.farmingLevel,
+      },
+    });
 
     const streakNow = this.cropInSeasonHarvestStreak[crop.id] || 0;
     return {
@@ -9155,6 +9816,7 @@ export class FarmingAndHusbandrySystem {
       tradeCommodityId: crop.tradeCommodityId,
       tradeCrateYield,
       estimatedValueGp: yieldQty * unitValueGp,
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       messageZh: `丰收采摘第 ${idx + 1} 号农田：获得 ${displayItemName} x${yieldQty}${bonusSeeds > 0 ? `（附带留种 +${bonusSeeds}）` : ''}${heirloomQualifiedNow ? `，连续当季丰收已达标，可培育【传世金星良种：${crop.name}】` : ''}，已同步入库烹饪食材袋与商贸货栈！`,
     };
   }
@@ -9167,7 +9829,7 @@ export class FarmingAndHusbandrySystem {
     for (let i = 0; i < HOMESTEAD_PLOT_COUNT; i++) {
       if (this.plots[i].cropId && this.plots[i].readyToHarvest) {
         const res = this.harvestPlot(i);
-        if (res.ok) {
+        if (res.ok && !res.idempotentReplay) {
           harvests.push(res);
           totalItems += res.quantity;
           if (res.isGoldStar) goldStarPlots += 1;
@@ -9484,7 +10146,9 @@ export class FarmingAndHusbandrySystem {
    * Old Farmhand Steward Barnes into the Homestead Storage Basket, crediting Cooking
    * Ingredients, Livestock Ledger, and 12-City Regional Trade Cargo!
    */
-  collectStewardBasket() {
+  collectStewardBasket(options = {}) {
+    const cmdCheck = readOptionalFarmCommandId(options);
+    if (!cmdCheck.ok) return { ok: false, reason: cmdCheck.reason };
     const entries = Object.values(this.stewardBasket.items).filter((e) => e.quantity > 0);
     if (entries.length === 0) {
       return {
@@ -9496,6 +10160,32 @@ export class FarmingAndHusbandrySystem {
         items: [],
         messageZh:
           '庄园储物篮当前暂无待取农产，老农夫管家会在每日巡视时将成熟溢出的鸡蛋与鲜牛奶自动收拢于此。',
+      };
+    }
+
+    const perEntryLists = entries.map((entry) => {
+      const count = Math.max(1, Math.floor(entry.quantity));
+      return this._resolveAuthoritativeProducedItems(
+        entry.itemId,
+        count,
+        entry.cookingIngredientId || entry.itemId
+      ).producedItems;
+    });
+    const allProducedItems = mergeFarmProducedItems(perEntryLists);
+    const commitInfo = this._commitProducedToDomainServices(allProducedItems, {
+      commandId: cmdCheck.commandId,
+    });
+    if (!commitInfo.ok) {
+      return {
+        ok: false,
+        reason: commitInfo.reason || 'production_commit_failed',
+        code: commitInfo.code || 'CRAFT_FAILED',
+      };
+    }
+    if (commitInfo.idempotentReplay === true) {
+      return {
+        ok: true,
+        idempotentReplay: true,
       };
     }
 
@@ -9516,6 +10206,7 @@ export class FarmingAndHusbandrySystem {
         tradeCommodityId: entry.tradeCommodityId,
         tradeCrateYield: Math.max(1, entry.harvestBatches),
         isGoldStar: Boolean(entry.isSupreme),
+        skipAuthoritativeCommit: true,
       });
 
       totalItemsCollected += entry.quantity;
@@ -9537,8 +10228,24 @@ export class FarmingAndHusbandrySystem {
     this.stats.totalLivestockProductsCollected += totalItemsCollected;
     this.stats.totalStewardBasketCollected += totalItemsCollected;
     this.stewardBasket.items = {};
-    this._addFarmingXp(Math.min(48, 10 + totalItemsCollected * 4));
+    const xpGain = Math.min(48, 10 + totalItemsCollected * 4);
+    this._addFarmingXp(xpGain);
     this._sync3DStewardBasket();
+
+    const completionEmit = emitFarmCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId,
+      operation: 'farm_produce',
+      commitInfo,
+      evidence: {
+        count: totalItemsCollected,
+        xpDelta: xpGain,
+        legacyXpTotal: this.farmingXp,
+        legacyLevel: this.farmingLevel,
+      },
+    });
 
     return {
       ok: true,
@@ -9547,6 +10254,7 @@ export class FarmingAndHusbandrySystem {
       supremeItemsCollected,
       estimatedTotalValueGp,
       items: collectedItems,
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       messageZh: `已从庄园储物篮取出管家归集的牧场鲜产：共 ${totalItemsCollected} 份鸡蛋与鲜奶（预估价值 ${estimatedTotalValueGp} GP），已悉数充入烹饪食材库与商队货栈！`,
     };
   }
@@ -9738,7 +10446,9 @@ export class FarmingAndHusbandrySystem {
     };
   }
 
-  collectLivestockProduct(animalUid) {
+  collectLivestockProduct(animalUid, options = {}) {
+    const cmdCheck = readOptionalFarmCommandId(options);
+    if (!cmdCheck.ok) return { ok: false, reason: cmdCheck.reason };
     const animal = this.livestock.find((a) => a.uid === animalUid);
     if (!animal) return { ok: false, reason: 'animal_not_found' };
     if (animal.growthStage !== 'adult') {
@@ -9763,14 +10473,8 @@ export class FarmingAndHusbandrySystem {
     const unitValueGp = isSupreme ? spec.supremeProductValueGp : spec.productBaseValueGp;
     const quantity = isSupreme ? 2 : 1;
 
-    this.livestockProductLedger[itemId] = (this.livestockProductLedger[itemId] || 0) + quantity;
-    if (spec.bonusSecondaryProductId) {
-      this.livestockProductLedger[spec.bonusSecondaryProductId] =
-        (this.livestockProductLedger[spec.bonusSecondaryProductId] || 0) + 1;
-    }
-
     // Credit seamlessly into Cooking Ingredients & 12-City Regional Trade Cargo
-    this._creditCulinaryAndTradeOutput({
+    const credit = this._creditCulinaryAndTradeOutput({
       primaryItemId: itemId,
       qty: quantity,
       cookingIngredientId: spec.cookingIngredientId,
@@ -9778,7 +10482,31 @@ export class FarmingAndHusbandrySystem {
       tradeCommodityId: spec.tradeCommodityId,
       tradeCrateYield: 1,
       isGoldStar: isSupreme,
+      commandId: cmdCheck.commandId,
     });
+    if (!credit.ok) {
+      return {
+        ok: false,
+        reason: credit.reason || 'production_commit_failed',
+        code: credit.code || 'CRAFT_FAILED',
+        animalUid: animal.uid,
+        speciesId: animal.speciesId,
+      };
+    }
+    if (credit.idempotentReplay === true) {
+      return {
+        ok: true,
+        idempotentReplay: true,
+        animalUid: animal.uid,
+        speciesId: animal.speciesId,
+      };
+    }
+
+    this.livestockProductLedger[itemId] = (this.livestockProductLedger[itemId] || 0) + quantity;
+    if (spec.bonusSecondaryProductId) {
+      this.livestockProductLedger[spec.bonusSecondaryProductId] =
+        (this.livestockProductLedger[spec.bonusSecondaryProductId] || 0) + 1;
+    }
 
     animal.productReady = false;
     animal.productionProgressHours = 0;
@@ -9797,7 +10525,23 @@ export class FarmingAndHusbandrySystem {
     if (isSupreme) {
       this.stats.totalSupremeLivestockProducts += quantity;
     }
-    this._addFarmingXp(isSupreme ? 26 : 16);
+    const xpGain = isSupreme ? 26 : 16;
+    this._addFarmingXp(xpGain);
+
+    const completionEmit = emitFarmCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId,
+      operation: 'livestock_harvest',
+      commitInfo: credit,
+      evidence: {
+        count: quantity,
+        xpDelta: xpGain,
+        legacyXpTotal: this.farmingXp,
+        legacyLevel: this.farmingLevel,
+      },
+    });
 
     return {
       ok: true,
@@ -9814,6 +10558,7 @@ export class FarmingAndHusbandrySystem {
       cookingIngredientId: spec.cookingIngredientId,
       tradeCommodityId: spec.tradeCommodityId,
       estimatedValueGp: unitValueGp * quantity,
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       messageZh: `对【${animal.nicknameZh}】完成了${spec.interactionVerbZh}：收获 ${itemName} x${quantity}${coatChangedToShorn ? '（已变为清爽短毛状态，悉心喂养数日后将重新长满蓬松绒毛）' : ''}！`,
     };
   }
@@ -9826,7 +10571,7 @@ export class FarmingAndHusbandrySystem {
     for (const animal of this.livestock) {
       if (animal.growthStage === 'adult' && animal.productReady) {
         const res = this.collectLivestockProduct(animal.uid);
-        if (res.ok) {
+        if (res.ok && !res.idempotentReplay) {
           collected.push(res);
           totalCount += res.quantity;
           if (res.isSupreme) supremeCount += res.quantity;
@@ -9851,13 +10596,15 @@ export class FarmingAndHusbandrySystem {
    * Artisan Processing & Pack Donkey Caravan Trade Synergy (+15% Profit!)
    * ======================================================================== */
 
-  processArtisanGoods(recipeId = 'artisan_ferment_aged_cheese', batches = 1) {
+  processArtisanGoods(recipeId = 'artisan_ferment_aged_cheese', batches = 1, options = {}) {
     if (recipeId === 'artisan_craft_mount_taming_fodder') {
       return this.craftMountTamingFodder(batches);
     }
     if (recipeId === 'artisan_craft_seabuckthorn_camel_fodder') {
       return this.craftSeabuckthornCamelFodder(batches);
     }
+    const cmdCheck = readOptionalFarmCommandId(options);
+    if (!cmdCheck.ok) return { ok: false, reason: cmdCheck.reason };
     const rec = HOMESTEAD_ARTISAN_RECIPES[recipeId];
     if (!rec) return { ok: false, reason: 'unknown_artisan_recipe' };
     const count = Math.max(1, Math.floor(Number(batches) || 1));
@@ -9878,6 +10625,32 @@ export class FarmingAndHusbandrySystem {
       return { ok: false, reason: 'insufficient_raw_ingredients', required: needed, item: sourceKey };
     }
 
+    const commitInfo = this._creditCulinaryAndTradeOutput({
+      primaryItemId: rec.outputCookingId,
+      qty: rec.outputCookingQty * count,
+      cookingIngredientId: rec.outputCookingId,
+      compatibleBaseCookingId: rec.bonusCookingId || null,
+      tradeCommodityId: rec.outputTradeCommodityId,
+      tradeCrateYield: rec.outputTradeQty * count,
+      isGoldStar: false,
+      commandId: cmdCheck.commandId,
+    });
+    if (!commitInfo.ok) {
+      return {
+        ok: false,
+        reason: commitInfo.reason || 'production_commit_failed',
+        code: commitInfo.code || 'CRAFT_FAILED',
+        recipeId,
+      };
+    }
+    if (commitInfo.idempotentReplay === true) {
+      return {
+        ok: true,
+        idempotentReplay: true,
+        recipeId,
+      };
+    }
+
     if (this.harvestedIngredients[sourceKey]) {
       this.harvestedIngredients[sourceKey] = Math.max(0, this.harvestedIngredients[sourceKey] - needed);
     }
@@ -9888,16 +10661,23 @@ export class FarmingAndHusbandrySystem {
       );
     }
 
-    this._creditCulinaryAndTradeOutput({
-      primaryItemId: rec.outputCookingId,
-      qty: rec.outputCookingQty * count,
-      cookingIngredientId: rec.outputCookingId,
-      compatibleBaseCookingId: rec.bonusCookingId || null,
-      tradeCommodityId: rec.outputTradeCommodityId,
-      tradeCrateYield: rec.outputTradeQty * count,
-      isGoldStar: false,
+    const xpGain = rec.xpReward * count;
+    this._addFarmingXp(xpGain);
+
+    const completionEmit = emitFarmCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId,
+      operation: 'farm_produce',
+      commitInfo,
+      evidence: {
+        count: rec.outputCookingQty * count,
+        xpDelta: xpGain,
+        legacyXpTotal: this.farmingXp,
+        legacyLevel: this.farmingLevel,
+      },
     });
-    this._addFarmingXp(rec.xpReward * count);
 
     return {
       ok: true,
@@ -9908,6 +10688,7 @@ export class FarmingAndHusbandrySystem {
       outputCookingQty: rec.outputCookingQty * count,
       outputTradeCommodityId: rec.outputTradeCommodityId,
       outputTradeQty: rec.outputTradeQty * count,
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       messageZh: `庄园工坊精制完成：《${rec.name}》x${count}，产出已同步汇入烹饪食材库与 12 城商队货舱！`,
     };
   }
@@ -10835,7 +11616,7 @@ export class FarmingAndHusbandrySystem {
       if (crossedNewDay) {
         if (slimeHelperActive) {
           const slimeSpec = HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_purewater_slime;
-          this._creditCulinaryAndTradeOutput({
+          const slimeRes = this._creditCulinaryAndTradeOutput({
             primaryItemId: slimeSpec.dailyYieldIngredientId,
             qty: slimeSpec.dailyYieldQty,
             cookingIngredientId: slimeSpec.dailyYieldIngredientId,
@@ -10843,14 +11624,16 @@ export class FarmingAndHusbandrySystem {
             tradeCrateYield: 1,
             isGoldStar: false,
           });
-          this.symbioticHelperYieldLedger.dried_slime_gel_strips =
-            (this.symbioticHelperYieldLedger.dried_slime_gel_strips || 0) + slimeSpec.dailyYieldQty;
-          this.stats.slimeGelStripsProduced += slimeSpec.dailyYieldQty;
+          if (slimeRes.ok && !slimeRes.idempotentReplay) {
+            this.symbioticHelperYieldLedger.dried_slime_gel_strips =
+              (this.symbioticHelperYieldLedger.dried_slime_gel_strips || 0) + slimeSpec.dailyYieldQty;
+            this.stats.slimeGelStripsProduced += slimeSpec.dailyYieldQty;
+          }
           this.stats.slimeCanalAutoWaterEvents += 1;
         }
         if (almirajHelperActive) {
           const almSpec = HOMESTEAD_ISEKAI_SYMBIOTIC_HELPERS.helper_horned_almiraj;
-          this._creditCulinaryAndTradeOutput({
+          const almRes = this._creditCulinaryAndTradeOutput({
             primaryItemId: almSpec.foragedTruffleIngredientId,
             qty: almSpec.dailyForageQty,
             cookingIngredientId: almSpec.foragedTruffleIngredientId,
@@ -10859,13 +11642,15 @@ export class FarmingAndHusbandrySystem {
             tradeCrateYield: 1,
             isGoldStar: false,
           });
-          this.harvestedIngredients[almSpec.foragedHerbIngredientId] =
-            (this.harvestedIngredients[almSpec.foragedHerbIngredientId] || 0) + 1;
-          this.symbioticHelperYieldLedger.ing_starfall_black_truffle =
-            (this.symbioticHelperYieldLedger.ing_starfall_black_truffle || 0) + almSpec.dailyForageQty;
-          this.symbioticHelperYieldLedger.ing_lemongrass_rosemary =
-            (this.symbioticHelperYieldLedger.ing_lemongrass_rosemary || 0) + 1;
-          this.stats.almirajForagedItemsCount += almSpec.dailyForageQty + 1;
+          if (almRes.ok && !almRes.idempotentReplay) {
+            this.harvestedIngredients[almSpec.foragedHerbIngredientId] =
+              (this.harvestedIngredients[almSpec.foragedHerbIngredientId] || 0) + 1;
+            this.symbioticHelperYieldLedger.ing_starfall_black_truffle =
+              (this.symbioticHelperYieldLedger.ing_starfall_black_truffle || 0) + almSpec.dailyForageQty;
+            this.symbioticHelperYieldLedger.ing_lemongrass_rosemary =
+              (this.symbioticHelperYieldLedger.ing_lemongrass_rosemary || 0) + 1;
+            this.stats.almirajForagedItemsCount += almSpec.dailyForageQty + 1;
+          }
           for (const animal of this.livestock) {
             animal.affection = clamp(animal.affection + almSpec.dailyLivestockAffectionBonus, 0, 100);
           }
@@ -10875,7 +11660,7 @@ export class FarmingAndHusbandrySystem {
           this.fertilizerInventory[btlSpec.dailyMaturedFertilizerId] =
             (this.fertilizerInventory[btlSpec.dailyMaturedFertilizerId] || 0) +
             btlSpec.dailyMaturedFertilizerQty;
-          this._creditCulinaryAndTradeOutput({
+          const btlRes = this._creditCulinaryAndTradeOutput({
             primaryItemId: btlSpec.dailyBonusIngredientId,
             qty: btlSpec.dailyBonusIngredientQty,
             cookingIngredientId: btlSpec.dailyBonusIngredientId,
@@ -10885,8 +11670,10 @@ export class FarmingAndHusbandrySystem {
           });
           this.symbioticHelperYieldLedger.fert_compost_mulch =
             (this.symbioticHelperYieldLedger.fert_compost_mulch || 0) + btlSpec.dailyMaturedFertilizerQty;
-          this.symbioticHelperYieldLedger.dungeon_beetle_honey_sac =
-            (this.symbioticHelperYieldLedger.dungeon_beetle_honey_sac || 0) + btlSpec.dailyBonusIngredientQty;
+          if (btlRes.ok && !btlRes.idempotentReplay) {
+            this.symbioticHelperYieldLedger.dungeon_beetle_honey_sac =
+              (this.symbioticHelperYieldLedger.dungeon_beetle_honey_sac || 0) + btlSpec.dailyBonusIngredientQty;
+          }
           this.stats.cleanerBeetleCompostBoostEvents += 1;
         }
         if (sheepdogCareActive) {
@@ -11939,6 +12726,9 @@ export class FarmingAndHusbandrySystem {
 
   dispose() {
     this.unbindWorldClock();
+    this._completionPort = null;
+    this._worldId = null;
+    resetFarmCompletionTracker(this._completionTracker);
     this._onHarvestOrCollectCallbacks.length = 0;
     if (this._mountedHomestead3D && this._mountedHomestead3D.parent) {
       this._mountedHomestead3D.parent.remove(this._mountedHomestead3D);
@@ -12347,6 +13137,8 @@ FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7Se
   plotIndex,
   options = {}
 ) {
+  const cmdCheck = readOptionalFarmCommandId(options);
+  if (!cmdCheck.ok) return { ok: false, reason: cmdCheck.reason };
   const w8 = _ensureWave8FarmingState(this);
   const idx = Number(plotIndex);
   const plot = this.plots[idx];
@@ -12375,6 +13167,63 @@ FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7Se
   const yieldQty = baseYield + strainBonus;
   const stageHistorySnapshot = Array.isArray(plot.c7StageHistory) ? [...plot.c7StageHistory] : ['seedling', 'flowering', 'fruiting'];
 
+  const producedItems = [{ itemId: entry.id, quantity: yieldQty }];
+  let commitInfo = {
+    ok: true,
+    idempotentReplay: false,
+    hasAuthoritativeReceipt: false,
+    domain: 'farming',
+    commandId: cmdCheck.commandId,
+    produced: producedItems,
+  };
+  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+    const hasExplicitCmd = isExactFarmId(cmdCheck.commandId);
+    let addRes;
+    try {
+      addRes = this._inventoryService.addItems(
+        this._actorId,
+        producedItems,
+        hasExplicitCmd ? { commandId: cmdCheck.commandId } : {}
+      );
+    } catch (err) {
+      return {
+        ok: false,
+        reason: 'inventory_commit_failed',
+        code: err?.code || 'INVENTORY_COMMIT_FAILED',
+        plotIndex: idx,
+        c7FloraId: entry.id,
+      };
+    }
+    if (!addRes || addRes.ok !== true) {
+      return {
+        ok: false,
+        reason: addRes?.reason || addRes?.error || 'inventory_commit_failed',
+        code: addRes?.code || 'INVENTORY_FULL',
+        plotIndex: idx,
+        c7FloraId: entry.id,
+      };
+    }
+    if (addRes.idempotentReplay === true) {
+      return {
+        ok: true,
+        idempotentReplay: true,
+        plotIndex: idx,
+        c7FloraId: entry.id,
+      };
+    }
+    commitInfo = {
+      ok: true,
+      idempotentReplay: false,
+      hasAuthoritativeReceipt: true,
+      produced: producedItems,
+      ...extractFarmCommitMeta(addRes, 'inventory', {
+        commandId: hasExplicitCmd ? cmdCheck.commandId : addRes.commandId,
+        domain: 'farming',
+        actorId: this._actorId,
+      }),
+    };
+  }
+
   this.harvestedIngredients[entry.id] = (this.harvestedIngredients[entry.id] || 0) + yieldQty;
   this.tradeCargoInventory[entry.id] = (this.tradeCargoInventory[entry.id] || 0) + yieldQty;
   if (this.sharedIngredientInventory && typeof this.sharedIngredientInventory === 'object') {
@@ -12382,9 +13231,6 @@ FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7Se
   }
   if (this.cookingSystem && typeof this.cookingSystem.addIngredient === 'function') {
     this.cookingSystem.addIngredient(entry.id, yieldQty);
-  }
-  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-    this._inventoryService.addItems(this._actorId, [{ itemId: entry.id, quantity: yieldQty }]);
   }
 
   // Replenish 1 natural seed (bounded; never unbounded exponential explosion)
@@ -12412,6 +13258,21 @@ FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7Se
 
   this._sync3DPlot(idx);
 
+  const completionEmit = emitFarmCompletionReceipt({
+    tracker: this._completionTracker,
+    port: this._completionPort,
+    worldId: this._worldId,
+    actorId: this._actorId,
+    operation: 'harvest_crop',
+    commitInfo,
+    evidence: {
+      count: yieldQty,
+      xpDelta: 20,
+      legacyXpTotal: this.farmingXp,
+      legacyLevel: this.farmingLevel,
+    },
+  });
+
   return {
     ok: true,
     plotIndex: idx,
@@ -12427,6 +13288,7 @@ FarmingAndHusbandrySystem.prototype.harvestC7SeasonalCrop = function harvestC7Se
     postHarvestStage,
     isOrchardRegrowth: Boolean(isOrchard || regrowDays > 0),
     strainLineageUsed: strainRecord ? strainRecord.provenance : null,
+    ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
   };
 };
 

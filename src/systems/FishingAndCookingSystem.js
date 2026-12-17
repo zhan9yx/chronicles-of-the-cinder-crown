@@ -22,6 +22,7 @@ import { activeMealTemperature, startMealTemperature } from '../domain/dining/Th
 import { isMealId } from '../domain/dining/MealBinding.js';
 import { servingFact, validServingReceipt } from '../domain/dining/MealEffects.js';
 import { commitServing, recordServing, servingKey, validServingCommand } from '../domain/dining/ServingTransfer.js';
+import { professionCatalog } from '../domain/professions/ProfessionCatalog.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -14760,6 +14761,450 @@ export function preprocessMonsterIngredient(ingredientId, prepContext = {}) {
  *     Interactive Fishing State Machine, Golden Fish Shoal & Perfect Combo x2
  * ========================================================================== */
 
+const _LIFE_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const _LIFE_COMPLETION_GAP_CAP = 64;
+const _LIFE_COMPLETION_PENDING_CAP = 128;
+const _LIFE_COMPLETION_SUBMITTED_CAP = 512;
+const _LIFE_COMPLETION_EVIDENCE_CAP = 256;
+
+function isExactLifeId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value.trim() === value &&
+    !_LIFE_DANGEROUS_KEYS.has(value)
+  );
+}
+
+function readOwnLifeDataProp(obj, key) {
+  if (obj == null || typeof obj !== 'object') {
+    return { present: false, invalid: false, value: undefined };
+  }
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false, invalid: false, value: undefined };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { present: true, invalid: true, value: undefined };
+  }
+  return { present: true, invalid: false, value: desc.value };
+}
+
+function readOptionalLifeCommandId(container, key = 'commandId') {
+  const prop = readOwnLifeDataProp(container, key);
+  if (prop.invalid) return { ok: false, reason: 'invalid_command' };
+  if (!prop.present || prop.value === undefined) return { ok: true, commandId: null };
+  if (typeof prop.value !== 'string') return { ok: false, reason: 'invalid_command' };
+  const trimmed = prop.value.trim();
+  if (!isExactLifeId(trimmed)) return { ok: false, reason: 'invalid_command' };
+  return { ok: true, commandId: trimmed };
+}
+
+function normalizeCompletionPort(rawPort) {
+  if (rawPort == null || typeof rawPort !== 'object' || typeof rawPort.recordCompletion !== 'function') {
+    return null;
+  }
+  return rawPort;
+}
+
+function freezeProducedItemsList(entries) {
+  if (!Array.isArray(entries)) return Object.freeze([]);
+  const out = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const itemId = entry.itemId ?? entry.id;
+    const qty = Number(entry.quantity);
+    if (!isExactLifeId(itemId) || !Number.isSafeInteger(qty) || qty <= 0) continue;
+    out.push(
+      Object.freeze({
+        itemId,
+        quantity: qty,
+        ...(isExactLifeId(entry.instanceId) ? { instanceId: entry.instanceId } : {}),
+      })
+    );
+  }
+  return Object.freeze(out);
+}
+
+function createLifeCompletionTracker() {
+  return {
+    gaps: [],
+    pending: [],
+    submittedKeys: new Set(),
+    evidenceBySourceId: new Map(),
+  };
+}
+
+function resetLifeCompletionTracker(tracker) {
+  if (!tracker) return;
+  tracker.gaps.length = 0;
+  tracker.pending.length = 0;
+  tracker.submittedKeys.clear();
+  tracker.evidenceBySourceId.clear();
+}
+
+function recordLifeCompletionGap(tracker, port, gap) {
+  const frozen = Object.freeze({ ...gap });
+  if (tracker.gaps.length >= _LIFE_COMPLETION_GAP_CAP) {
+    tracker.gaps.shift();
+  }
+  tracker.gaps.push(frozen);
+  if (port && typeof port.onGap === 'function') {
+    try {
+      port.onGap(frozen);
+    } catch {
+      // Gap observers must never abort committed gameplay.
+    }
+  }
+  return frozen;
+}
+
+function queueLifePendingCompletion(tracker, entry) {
+  const exists = tracker.pending.some((item) => item.dedupKey === entry.dedupKey);
+  if (exists) return;
+  if (tracker.pending.length >= _LIFE_COMPLETION_PENDING_CAP) {
+    tracker.pending.shift();
+  }
+  tracker.pending.push(Object.freeze(entry));
+}
+
+function extractCommitMeta(commitRes, sourceKind, fallback = {}) {
+  const ev0 =
+    Array.isArray(commitRes?.events) && commitRes.events[0] && typeof commitRes.events[0] === 'object'
+      ? commitRes.events[0]
+      : null;
+  if (sourceKind === 'production') {
+    const commandId = isExactLifeId(commitRes?.commandId)
+      ? commitRes.commandId
+      : isExactLifeId(ev0?.causedByCommandId)
+        ? ev0.causedByCommandId
+        : isExactLifeId(fallback.commandId)
+          ? fallback.commandId
+          : null;
+    const stationId = isExactLifeId(commitRes?.stationId)
+      ? commitRes.stationId
+      : isExactLifeId(fallback.stationId)
+        ? fallback.stationId
+        : null;
+    const eventStationId = isExactLifeId(ev0?.payload?.stationId) ? ev0.payload.stationId : null;
+    const stationRevision =
+      Number.isSafeInteger(commitRes?.stationRevision) && commitRes.stationRevision >= 0
+        ? commitRes.stationRevision
+        : null;
+    const eventStationRevision =
+      Number.isSafeInteger(ev0?.payload?.stationRevision) && ev0.payload.stationRevision >= 0
+        ? ev0.payload.stationRevision
+        : null;
+    const eventActorId = isExactLifeId(ev0?.actorId)
+      ? ev0.actorId
+      : isExactLifeId(ev0?.payload?.actorId)
+        ? ev0.payload.actorId
+        : null;
+    const domain = isExactLifeId(ev0?.payload?.domain)
+      ? ev0.payload.domain
+      : isExactLifeId(fallback.domain)
+        ? fallback.domain
+        : null;
+    const sourceId = isExactLifeId(ev0?.eventId)
+      ? ev0.eventId
+      : stationId !== null && stationRevision !== null && commandId !== null
+        ? `prod:${stationId}:${stationRevision}:${commandId}`
+        : null;
+    return {
+      sourceKind: 'production',
+      commandId,
+      stationId,
+      eventStationId,
+      stationRevision,
+      eventStationRevision,
+      eventActorId,
+      domain,
+      sourceId,
+    };
+  }
+  const commandId = isExactLifeId(commitRes?.commandId)
+    ? commitRes.commandId
+    : isExactLifeId(fallback.commandId)
+      ? fallback.commandId
+      : null;
+  const stationRevision =
+    Number.isSafeInteger(commitRes?.committedRevision) && commitRes.committedRevision >= 0
+      ? commitRes.committedRevision
+      : null;
+  const eventActorId = isExactLifeId(ev0?.actorId)
+    ? ev0.actorId
+    : isExactLifeId(commitRes?.actorId)
+      ? commitRes.actorId
+      : null;
+  const actorForKey = eventActorId || (isExactLifeId(fallback.actorId) ? fallback.actorId : null);
+  const sourceId = isExactLifeId(ev0?.eventId)
+    ? ev0.eventId
+    : actorForKey !== null && stationRevision !== null && commandId !== null
+      ? `inv:${actorForKey}:${stationRevision}:${commandId}`
+      : null;
+  return {
+    sourceKind: 'inventory',
+    commandId,
+    stationId: null,
+    eventStationId: null,
+    stationRevision,
+    eventStationRevision: null,
+    eventActorId,
+    domain: isExactLifeId(fallback.domain) ? fallback.domain : null,
+    sourceId,
+  };
+}
+
+function invokeLifeCompletionPort(tracker, port, dedupKey, receipt) {
+  let portResult;
+  try {
+    portResult = port.recordCompletion(receipt);
+  } catch {
+    queueLifePendingCompletion(tracker, { dedupKey, receipt, reason: 'port_threw' });
+    return { status: 'pending', projectionFailed: true };
+  }
+  if (
+    portResult != null &&
+    (typeof portResult === 'object' || typeof portResult === 'function') &&
+    typeof portResult.then === 'function'
+  ) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'async_completion_port_rejected',
+      operation: receipt.operation,
+      commandId: receipt.commandId,
+      sourceId: receipt.sourceId,
+    });
+    queueLifePendingCompletion(tracker, { dedupKey, receipt, reason: 'async_completion_port_rejected' });
+    return { status: 'pending', projectionFailed: true };
+  }
+  if (portResult?.ok === true) {
+    return { status: 'accepted', projectionFailed: false, portResult };
+  }
+  if (portResult && typeof portResult === 'object' && portResult.ok === false) {
+    if (
+      portResult.retryable === true ||
+      portResult.projectionFailed === true ||
+      portResult.reason === 'projection_failed'
+    ) {
+      const reason = typeof portResult.reason === 'string' && portResult.reason ? portResult.reason : 'projection_failed';
+      queueLifePendingCompletion(tracker, { dedupKey, receipt, reason });
+      return { status: 'pending', projectionFailed: true, portResult };
+    }
+    recordLifeCompletionGap(tracker, port, {
+      reason: typeof portResult.reason === 'string' && portResult.reason ? portResult.reason : 'port_rejected',
+      operation: receipt.operation,
+      commandId: receipt.commandId,
+      sourceId: receipt.sourceId,
+    });
+    return { status: 'rejected', projectionFailed: false, portResult };
+  }
+  queueLifePendingCompletion(tracker, { dedupKey, receipt, reason: 'invalid_port_result' });
+  return { status: 'pending', projectionFailed: true };
+}
+
+function emitLifeCompletionReceipt({ tracker, port, worldId, actorId, operation, commitInfo, evidence = {} }) {
+  if (!port) return { emitted: false, projectionFailed: false };
+  if (!commitInfo || commitInfo.ok !== true) return { emitted: false, projectionFailed: false };
+  if (commitInfo.idempotentReplay === true) {
+    return { emitted: false, projectionFailed: false, skipped: 'idempotent_replay' };
+  }
+  if (commitInfo.hasAuthoritativeReceipt !== true) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'missing_authoritative_receipt',
+      domain: commitInfo.domain ?? null,
+      operation,
+      actorId: isExactLifeId(actorId) ? actorId : null,
+      commandId: commitInfo.commandId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!isExactLifeId(worldId)) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'missing_world_id',
+      domain: commitInfo.domain ?? null,
+      operation,
+      commandId: commitInfo.commandId ?? null,
+      sourceId: commitInfo.sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!isExactLifeId(actorId)) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'missing_actor_id',
+      domain: commitInfo.domain ?? null,
+      operation,
+      commandId: commitInfo.commandId ?? null,
+      sourceId: commitInfo.sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventActorId && commitInfo.eventActorId !== actorId) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'actor_mismatch',
+      domain: commitInfo.domain ?? null,
+      operation,
+      actorId,
+      eventActorId: commitInfo.eventActorId,
+      commandId: commitInfo.commandId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  const commandId = commitInfo.commandId;
+  const sourceId = commitInfo.sourceId;
+  const stationId = commitInfo.sourceKind === 'production' ? commitInfo.stationId : null;
+  const stationRevision = commitInfo.stationRevision;
+  const domain = commitInfo.domain;
+  if (!isExactLifeId(commandId) || !isExactLifeId(sourceId) || !isExactLifeId(domain)) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'missing_authoritative_receipt',
+      domain: domain ?? null,
+      operation,
+      commandId: commandId ?? null,
+      sourceId: sourceId ?? null,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.sourceKind === 'production' && !isExactLifeId(stationId)) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'missing_station_id',
+      domain,
+      operation,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventStationId && commitInfo.eventStationId !== stationId) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'station_mismatch',
+      domain,
+      operation,
+      stationId,
+      eventStationId: commitInfo.eventStationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (!Number.isSafeInteger(stationRevision) || stationRevision < 0) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'invalid_station_revision',
+      domain,
+      operation,
+      stationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  if (commitInfo.eventStationRevision !== null && commitInfo.eventStationRevision !== stationRevision) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: 'station_revision_mismatch',
+      domain,
+      operation,
+      stationId,
+      stationRevision,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+  const catalogQuery =
+    stationId !== null
+      ? { source: 'production_domain', id: domain, operation, stationId }
+      : { source: 'production_domain', id: domain, operation };
+  const resolved = professionCatalog.resolve(catalogQuery);
+  if (!resolved.ok || !resolved.professionId || resolved.qualification?.acceptsProductionXp !== true) {
+    recordLifeCompletionGap(tracker, port, {
+      reason: resolved.reason || 'unsupported_profession_operation',
+      domain,
+      operation,
+      stationId,
+      commandId,
+      sourceId,
+    });
+    return { emitted: false, projectionFailed: false, gap: true };
+  }
+
+  const dedupKey = JSON.stringify([worldId, actorId, sourceId, commandId, operation, stationRevision]);
+  if (tracker.submittedKeys.has(dedupKey)) {
+    return { emitted: false, projectionFailed: false, skipped: 'already_submitted' };
+  }
+
+  const receipt = Object.freeze({
+    worldId,
+    actorId,
+    commandId,
+    operation,
+    stationId,
+    stationRevision,
+    sourceId,
+  });
+
+  if (tracker.evidenceBySourceId.size >= _LIFE_COMPLETION_EVIDENCE_CAP) {
+    const oldestKey = tracker.evidenceBySourceId.keys().next().value;
+    if (oldestKey !== undefined) tracker.evidenceBySourceId.delete(oldestKey);
+  }
+  const produced = freezeProducedItemsList(evidence.produced ?? commitInfo.produced);
+  let totalCount = 0;
+  for (let i = 0; i < produced.length; i += 1) totalCount += produced[i].quantity;
+  tracker.evidenceBySourceId.set(
+    sourceId,
+    Object.freeze({
+      sourceId,
+      worldId,
+      actorId,
+      commandId,
+      domain,
+      operation,
+      professionId: resolved.professionId,
+      stationId,
+      stationRevision,
+      outcome: 'committed',
+      produced,
+      count: Number.isSafeInteger(evidence.count) && evidence.count >= 0 ? evidence.count : totalCount,
+      xpDelta: Number.isFinite(evidence.xpDelta) && evidence.xpDelta >= 0 ? Math.floor(evidence.xpDelta) : 0,
+      legacyXpTotal: Number.isFinite(evidence.legacyXpTotal) ? evidence.legacyXpTotal : 0,
+      legacyLevel: Number.isFinite(evidence.legacyLevel) ? evidence.legacyLevel : 1,
+    })
+  );
+
+  if (tracker.submittedKeys.size >= _LIFE_COMPLETION_SUBMITTED_CAP) {
+    const oldest = tracker.submittedKeys.values().next().value;
+    if (oldest !== undefined) tracker.submittedKeys.delete(oldest);
+  }
+  tracker.submittedKeys.add(dedupKey);
+
+  const outcome = invokeLifeCompletionPort(tracker, port, dedupKey, receipt);
+  return {
+    emitted: outcome.status === 'accepted',
+    projectionFailed: outcome.projectionFailed,
+    receipt,
+    portResult: outcome.portResult,
+  };
+}
+
+function flushLifePendingCompletions(tracker, port, worldId) {
+  if (!port) {
+    return { ok: false, reason: 'missing_completion_port', flushed: 0, remaining: tracker.pending.length };
+  }
+  const snapshot = tracker.pending.slice();
+  tracker.pending.length = 0;
+  let flushed = 0;
+  for (let i = 0; i < snapshot.length; i += 1) {
+    const item = snapshot[i];
+    if (isExactLifeId(worldId) && item.receipt.worldId !== worldId) {
+      tracker.pending.push(item);
+      continue;
+    }
+    const outcome = invokeLifeCompletionPort(tracker, port, item.dedupKey, item.receipt);
+    if (outcome.status === 'accepted') {
+      flushed += 1;
+    }
+  }
+  return { ok: tracker.pending.length === 0, flushed, remaining: tracker.pending.length };
+}
+
 export class FishingSystemV10 {
   constructor(options = {}) {
     this._seedBase = _normalizeFishingMacroSeed(options.seed || 'cinder-crown-sword-coast');
@@ -14842,9 +15287,36 @@ export class FishingSystemV10 {
     this.session = null;
     this.lastResult = null;
     this._onCatchCallbacks = [];
+    this._actorId =
+      typeof options.actorId === 'string' && options.actorId.trim() ? options.actorId.trim() : 'player';
+    this._hasExplicitActorId = Boolean(typeof options.actorId === 'string' && options.actorId.trim());
+    this._fishingStationId =
+      typeof options.fishingStationId === 'string' && options.fishingStationId.trim()
+        ? options.fishingStationId.trim()
+        : typeof options.stationId === 'string' && options.stationId.trim()
+          ? options.stationId.trim()
+          : 'station_fishing_waterside';
+    this._domainCmdSeq = 1;
+    this._inventoryService = null;
+    this._productionService = null;
+    this._economyLedger = null;
+    this._worldId = isExactLifeId(options.worldId) ? options.worldId : null;
+    this._completionPort = normalizeCompletionPort(options.completionPort);
+    this._completionTracker = createLifeCompletionTracker();
 
     // Seed initial Golden Fish Shoal hotspots so world docks immediately shimmer with life
     this.refreshGoldenFishShoals(this.envContext, 0);
+
+    if (options.inventoryService || options.productionService || options.economyLedger) {
+      this.bindDomainServices({
+        inventoryService: options.inventoryService,
+        productionService: options.productionService,
+        economyLedger: options.economyLedger,
+      });
+    }
+    if (options.worldClock) {
+      this.bindWorldClock(options.worldClock);
+    }
   }
 
   calibrateWithMacroWorld(macroWorld) {
@@ -14860,6 +15332,7 @@ export class FishingSystemV10 {
     if (!services || typeof services !== 'object') return this;
     if (typeof services.actorId === 'string' && services.actorId.trim()) {
       this._actorId = services.actorId.trim();
+      this._hasExplicitActorId = true;
     } else if (!this._actorId) {
       this._actorId = 'player';
     }
@@ -14888,7 +15361,40 @@ export class FishingSystemV10 {
     if (services.economyLedger !== undefined) {
       this._economyLedger = services.economyLedger || null;
     }
+    if (services.worldId !== undefined) {
+      this._worldId = isExactLifeId(services.worldId) ? services.worldId : null;
+    }
+    if (services.completionPort !== undefined) {
+      this._completionPort = normalizeCompletionPort(services.completionPort);
+    }
     return this;
+  }
+
+  getCompletionEvidence(sourceId) {
+    if (!isExactLifeId(sourceId)) return null;
+    return this._completionTracker.evidenceBySourceId.get(sourceId) ?? null;
+  }
+
+  getPendingCompletions() {
+    return Object.freeze(this._completionTracker.pending.slice());
+  }
+
+  flushPendingCompletions() {
+    return flushLifePendingCompletions(this._completionTracker, this._completionPort, this._worldId);
+  }
+
+  getCompletionGaps() {
+    return Object.freeze(this._completionTracker.gaps.slice());
+  }
+
+  getLegacyProfessionBaseline() {
+    if (!this._hasExplicitActorId || !isExactLifeId(this._actorId)) return null;
+    return Object.freeze({
+      actorId: this._actorId,
+      professionId: 'fishing',
+      xp: this.anglerXp,
+      level: this.anglerLevel,
+    });
   }
 
   bindWorldClock(worldClock) {
@@ -14945,7 +15451,7 @@ export class FishingSystemV10 {
     return this.getSnapshot();
   }
 
-  _commitCaughtYieldToDomainServices(yieldedIngredients, bonusGoldGp = 0) {
+  _commitCaughtYieldToDomainServices(yieldedIngredients, bonusGoldGp = 0, options = {}) {
     const entries = Object.entries(yieldedIngredients || {})
       .map(([rawId, qty]) => ({
         itemId: normalizeCookingIngredientId(rawId) || rawId,
@@ -14953,42 +15459,196 @@ export class FishingSystemV10 {
       }))
       .filter((it) => it.itemId && it.quantity > 0);
 
-    if (entries.length > 0 && (this._productionService || this._inventoryService)) {
+    const hasExplicitCmd = isExactLifeId(options?.commandId);
+    const actorId = this._actorId || 'player';
+    const stationId = this._fishingStationId || 'station_fishing_waterside';
+    const hasLedger = Boolean(
+      bonusGoldGp > 0 && this._economyLedger && typeof this._economyLedger.transact === 'function'
+    );
+    const hasItemService = Boolean(entries.length > 0 && (this._productionService || this._inventoryService));
+
+    if (!hasItemService && !hasLedger) {
+      return {
+        ok: true,
+        idempotentReplay: false,
+        hasAuthoritativeReceipt: false,
+        commandId: hasExplicitCmd ? options.commandId : null,
+        domain: 'farming',
+        produced: freezeProducedItemsList(entries),
+      };
+    }
+
+    let ledgerSp = null;
+    let txRes = null;
+    let txCmdId = null;
+    const rollbackLedger = () => {
+      if (ledgerSp && this._economyLedger && typeof this._economyLedger.rollbackToSavepoint === 'function') {
+        this._economyLedger.rollbackToSavepoint(ledgerSp);
+      }
+      ledgerSp = null;
+    };
+    const commitLedger = () => {
+      if (ledgerSp && this._economyLedger && typeof this._economyLedger.commitSavepoint === 'function') {
+        this._economyLedger.commitSavepoint(ledgerSp);
+      }
+      ledgerSp = null;
+    };
+
+    if (hasLedger) {
       if (!this._domainCmdSeq) this._domainCmdSeq = 1;
-      const actorId = this._actorId || 'player';
-      const stationId = this._fishingStationId || 'station_fishing_waterside';
-      if (this._productionService && typeof this._productionService.commit === 'function') {
-        this._productionService.commit({
-          commandId: `cmd_fish_catch_${this._domainCmdSeq++}`,
+      txCmdId = hasExplicitCmd ? `${options.commandId}:gold` : `cmd_fish_treasure_gold_${this._domainCmdSeq++}`;
+      if (typeof this._economyLedger.createSavepoint === 'function') {
+        ledgerSp = this._economyLedger.createSavepoint({ deferPublish: true });
+      }
+      try {
+        txRes = this._economyLedger.transact({
+          commandId: txCmdId,
           actorId,
-          stationId,
-          domain: 'farming',
-          autoRegisterStation: true,
-          consumed: [],
-          produced: entries,
-          elapsedGameSeconds: 0,
+          kind: 'loot_pickup',
+          deltaCp: Math.round(bonusGoldGp * 100),
+          reason: 'Sunken fishing treasure gold',
+          gameSeconds: this.elapsedGameSeconds || 0,
         });
-      } else if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-        this._inventoryService.addItems(actorId, entries);
+      } catch {
+        rollbackLedger();
+        return { ok: false, code: 'LEDGER_FAILED', reason: 'ledger_failed' };
+      }
+      if (!txRes || txRes.ok !== true) {
+        rollbackLedger();
+        return {
+          ok: false,
+          code: txRes?.code || 'LEDGER_FAILED',
+          reason: txRes?.reason || 'ledger_failed',
+        };
       }
     }
 
-    if (bonusGoldGp > 0 && this._economyLedger && typeof this._economyLedger.transact === 'function') {
+    if (hasItemService) {
       if (!this._domainCmdSeq) this._domainCmdSeq = 1;
-      this._economyLedger.transact({
-        commandId: `cmd_fish_treasure_gold_${this._domainCmdSeq++}`,
-        actorId: this._actorId || 'player',
-        kind: 'loot_pickup',
-        deltaCp: Math.round(bonusGoldGp * 100),
-        reason: 'Sunken fishing treasure gold',
-        gameSeconds: this.elapsedGameSeconds || 0,
-      });
+      const cmdId = hasExplicitCmd ? options.commandId : `cmd_fish_catch_${this._domainCmdSeq++}`;
+      if (this._productionService && typeof this._productionService.commit === 'function') {
+        let prodRes;
+        try {
+          prodRes = this._productionService.commit({
+            commandId: cmdId,
+            actorId,
+            stationId,
+            domain: 'farming',
+            autoRegisterStation: true,
+            consumed: [],
+            produced: entries,
+            elapsedGameSeconds: 0,
+          });
+        } catch {
+          rollbackLedger();
+          return { ok: false, code: 'CRAFT_FAILED', reason: 'commit_failed' };
+        }
+        if (!prodRes || prodRes.ok !== true) {
+          rollbackLedger();
+          return {
+            ok: false,
+            code: prodRes?.code || 'CRAFT_FAILED',
+            reason: prodRes?.reason || 'commit_failed',
+            receipt: prodRes ?? null,
+          };
+        }
+        if (prodRes.idempotentReplay === true) {
+          if (!txRes?.idempotentReplay) rollbackLedger();
+          else commitLedger();
+          return {
+            ok: true,
+            idempotentReplay: true,
+            hasAuthoritativeReceipt: true,
+            receipt: prodRes,
+          };
+        }
+        if (!Array.isArray(prodRes.produced) || prodRes.produced.length === 0) {
+          rollbackLedger();
+          return {
+            ok: false,
+            code: 'CRAFT_FAILED',
+            reason: 'missing_produced_receipt',
+            receipt: prodRes,
+          };
+        }
+        commitLedger();
+        const stationDomain = this._productionService.getStation?.(stationId)?.domain || 'farming';
+        const meta = extractCommitMeta(prodRes, 'production', {
+          commandId: cmdId,
+          stationId,
+          actorId,
+          domain: stationDomain,
+        });
+        return {
+          ok: true,
+          idempotentReplay: false,
+          hasAuthoritativeReceipt: true,
+          ...meta,
+          produced: freezeProducedItemsList(prodRes.produced),
+          receipt: prodRes,
+        };
+      }
+      if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+        let addRes;
+        try {
+          addRes = this._inventoryService.addItems(actorId, entries, hasExplicitCmd ? { commandId: cmdId } : {});
+        } catch {
+          rollbackLedger();
+          return { ok: false, code: 'CRAFT_FAILED', reason: 'commit_failed' };
+        }
+        if (!addRes || addRes.ok !== true) {
+          rollbackLedger();
+          return {
+            ok: false,
+            code: addRes?.code || 'INVENTORY_FULL',
+            reason: addRes?.reason || 'inventory_full',
+            receipt: addRes ?? null,
+          };
+        }
+        if (addRes.idempotentReplay === true) {
+          if (!txRes?.idempotentReplay) rollbackLedger();
+          else commitLedger();
+          return {
+            ok: true,
+            idempotentReplay: true,
+            hasAuthoritativeReceipt: true,
+            receipt: addRes,
+          };
+        }
+        commitLedger();
+        const meta = extractCommitMeta(addRes, 'inventory', {
+          commandId: cmdId,
+          actorId,
+          domain: 'farming',
+        });
+        return {
+          ok: true,
+          idempotentReplay: false,
+          hasAuthoritativeReceipt: true,
+          ...meta,
+          produced: freezeProducedItemsList(addRes.addedEntries || entries),
+          receipt: addRes,
+        };
+      }
     }
+
+    commitLedger();
+    return {
+      ok: true,
+      idempotentReplay: Boolean(txRes?.idempotentReplay),
+      hasAuthoritativeReceipt: false,
+      commandId: txCmdId,
+      domain: 'farming',
+      produced: Object.freeze([]),
+    };
   }
 
   dispose() {
     this.unbindWorldClock();
     this._onCatchCallbacks.length = 0;
+    this._completionPort = null;
+    this._worldId = null;
+    resetLifeCompletionTracker(this._completionTracker);
     this.resetToIdle();
   }
 
@@ -15392,6 +16052,10 @@ export class FishingSystemV10 {
    * Starts a fishing cast at a designated spot (IDLE / CAUGHT / ESCAPED -> CASTING).
    */
   startCast(params = {}) {
+    const cmdCheck = readOptionalLifeCommandId(params);
+    if (!cmdCheck.ok) {
+      return { ok: false, reason: 'invalid_command', messageZh: '无效的垂钓命令编号。' };
+    }
     let spot = params.spotId ? this.spotsById?.[params.spotId] || FISHING_SPOTS_BY_ID[params.spotId] : null;
     if (!spot && params.playerPos) {
       const near = this.findNearestSpot(params.playerPos, params.maxDistanceM ?? 8.0);
@@ -15474,6 +16138,7 @@ export class FishingSystemV10 {
     this.state = FISHING_STATES.CASTING;
     this.lastResult = null;
     this.session = {
+      commandId: cmdCheck.commandId,
       spotId: spot.id,
       spotName: spot.name,
       baitId: chosenBaitId,
@@ -15585,6 +16250,10 @@ export class FishingSystemV10 {
    * Caring fast-paced option: "熟练钓手快速检定起竿" (Quick Skill-Check Reel-In Button).
    */
   attemptQuickReelCheck(anglerStats = {}) {
+    const cmdCheck = readOptionalLifeCommandId(anglerStats);
+    if (!cmdCheck.ok) {
+      return { ok: false, reason: 'invalid_command', messageZh: '无效的垂钓命令编号。' };
+    }
     if (!this.session) {
       return { ok: false, reason: 'no_active_session' };
     }
@@ -15618,7 +16287,11 @@ export class FishingSystemV10 {
     const dc = fish.quickCheckDC || 12;
 
     if (d20 === 20 || totalRoll >= dc) {
-      const catchRes = this._finishCaught({ viaQuickCheck: true, rollBreakdown: { d20, totalRoll, dc } });
+      const catchRes = this._finishCaught({
+        viaQuickCheck: true,
+        rollBreakdown: { d20, totalRoll, dc },
+        commandId: cmdCheck.commandId ?? this.session?.commandId ?? null,
+      });
       return {
         ok: true,
         checkPassed: true,
@@ -15913,20 +16586,87 @@ export class FishingSystemV10 {
             : this._rng();
         if (subRoll < 0.5 && fish.rarity !== 'treasure') {
           doubleCatch = true;
-          this.totalDoubleCatches += 1;
         } else {
           const pickedIdx = Math.floor(this._rng() * GOLDEN_SHOAL_BONUS_LOOT_POOL.length);
           shoalBonusTreasure = JSON.parse(
             JSON.stringify(GOLDEN_SHOAL_BONUS_LOOT_POOL[pickedIdx])
           );
-          this.totalShoalTreasures += 1;
         }
       }
     }
 
     const fishCaughtCount = doubleCatch ? 2 : 1;
 
-    // Update 44-Species Encyclopedia Record
+    const existingRec = this.encyclopediaRecords[fish.id] || null;
+    const isFirstDiscovery = !existingRec?.discovered;
+    const isNewMaxRecord = !existingRec || existingRec.maxLengthCm === null || lengthCm > existingRec.maxLengthCm;
+
+    // Prepare cooking ingredients & treasure rewards before committing
+    const yieldedIngredients = {};
+    if (fish.cookingIngredientId) {
+      const baseYield = isCrownSize || fish.rarity === 'legendary' ? 2 : 1;
+      yieldedIngredients[fish.cookingIngredientId] = baseYield * fishCaughtCount;
+    }
+    if (fish.treasureBonusLoot?.bonusIngredients) {
+      for (const ingId of fish.treasureBonusLoot.bonusIngredients) {
+        yieldedIngredients[ingId] = (yieldedIngredients[ingId] || 0) + 1;
+      }
+    }
+    if (shoalBonusTreasure && Array.isArray(shoalBonusTreasure.bonusIngredients)) {
+      for (const ingId of shoalBonusTreasure.bonusIngredients) {
+        yieldedIngredients[ingId] = (yieldedIngredients[ingId] || 0) + 1;
+      }
+    }
+
+    const sunkenGold =
+      (fish.treasureBonusLoot?.goldGp || 0) + (shoalBonusTreasure?.goldGp || 0);
+    const catchCommandId = isExactLifeId(extra.commandId)
+      ? extra.commandId
+      : isExactLifeId(s.commandId)
+        ? s.commandId
+        : null;
+    const commitRes = this._commitCaughtYieldToDomainServices(yieldedIngredients, sunkenGold, {
+      commandId: catchCommandId,
+    });
+    if (!commitRes || commitRes.ok !== true) {
+      this.state = FISHING_STATES.IDLE;
+      this.session = null;
+      this.perfectComboMultiplier = 1.0;
+      const failResult = {
+        ok: false,
+        outcome: 'COMMIT_FAILED',
+        state: this.state,
+        spotId: s.spotId,
+        fishId: fish.id,
+        reason: commitRes?.reason || 'commit_failed',
+        code: commitRes?.code || 'CRAFT_FAILED',
+        messageZh: '渔获入库失败，本次起竿未结算经验。',
+      };
+      this.lastResult = failResult;
+      return failResult;
+    }
+    if (commitRes.idempotentReplay === true) {
+      this.state = FISHING_STATES.CAUGHT;
+      this.session = null;
+      this.perfectComboMultiplier = 1.0;
+      const replayResult = {
+        ok: true,
+        idempotentReplay: true,
+        outcome: FISHING_STATES.CAUGHT,
+        state: this.state,
+        spotId: s.spotId,
+        fishId: fish.id,
+        ...(commitRes.receipt ? { receipt: commitRes.receipt } : {}),
+        messageZh: '已复用同命令垂钓回执，未重复结算经验。',
+      };
+      this.lastResult = replayResult;
+      return replayResult;
+    }
+
+    if (doubleCatch) this.totalDoubleCatches += 1;
+    if (shoalBonusTreasure) this.totalShoalTreasures += 1;
+
+    // Update 44-Species Encyclopedia Record after authoritative commit succeeds
     if (!this.encyclopediaRecords[fish.id]) {
       this.encyclopediaRecords[fish.id] = {
         fishId: fish.id,
@@ -15939,8 +16679,6 @@ export class FishingSystemV10 {
       };
     }
     const rec = this.encyclopediaRecords[fish.id];
-    const isFirstDiscovery = !rec.discovered;
-    const isNewMaxRecord = rec.maxLengthCm === null || lengthCm > rec.maxLengthCm;
     rec.discovered = true;
     rec.caughtCount += fishCaughtCount;
     rec.minLengthCm = rec.minLengthCm === null ? lengthCm : Math.min(rec.minLengthCm, lengthCm);
@@ -15950,47 +16688,23 @@ export class FishingSystemV10 {
     rec.caughtInSeason = s.envSnapshot?.seasonId || this.envContext.seasonId;
     rec.caughtInWeather = s.envSnapshot?.weatherId || this.envContext.weatherId;
 
-    // Deposit cooking ingredients & treasure rewards
-    const yieldedIngredients = {};
-    if (fish.cookingIngredientId) {
-      const baseYield = isCrownSize || fish.rarity === 'legendary' ? 2 : 1;
-      yieldedIngredients[fish.cookingIngredientId] = baseYield * fishCaughtCount;
-    }
-    if (fish.treasureBonusLoot?.bonusIngredients) {
-      for (const ingId of fish.treasureBonusLoot.bonusIngredients) {
-        yieldedIngredients[ingId] = (yieldedIngredients[ingId] || 0) + 1;
-      }
-    }
     if (fish.treasureBonusLoot?.bonusBaitId) {
       this.addBaitOrTackle(
         fish.treasureBonusLoot.bonusBaitId,
         fish.treasureBonusLoot.bonusBaitCount || 2
       );
     }
-
-    // Apply Golden Shoal sunken treasure rewards (Map Scroll / Rare Crop Seed Pouch / Rune Chest)
-    if (shoalBonusTreasure) {
-      if (Array.isArray(shoalBonusTreasure.bonusIngredients)) {
-        for (const ingId of shoalBonusTreasure.bonusIngredients) {
-          yieldedIngredients[ingId] = (yieldedIngredients[ingId] || 0) + 1;
-        }
-      }
-      if (shoalBonusTreasure.bonusBaitId) {
-        this.addBaitOrTackle(
-          shoalBonusTreasure.bonusBaitId,
-          shoalBonusTreasure.bonusBaitCount || 2
-        );
-      }
+    if (shoalBonusTreasure?.bonusBaitId) {
+      this.addBaitOrTackle(
+        shoalBonusTreasure.bonusBaitId,
+        shoalBonusTreasure.bonusBaitCount || 2
+      );
     }
-
     if (this.sharedInventory) {
       for (const [ingId, qty] of Object.entries(yieldedIngredients)) {
         this.sharedInventory[ingId] = (this.sharedInventory[ingId] || 0) + qty;
       }
     }
-    const sunkenGold =
-      (fish.treasureBonusLoot?.goldGp || 0) + (shoalBonusTreasure?.goldGp || 0);
-    this._commitCaughtYieldToDomainServices(yieldedIngredients, sunkenGold);
 
     // Perfect Control Combo x2 awards bonus Angler XP & Culinary XP!
     const perfectComboAchieved = Boolean(s.perfectComboAchieved);
@@ -16009,6 +16723,21 @@ export class FishingSystemV10 {
     this.totalCaught += fishCaughtCount;
 
     this.state = FISHING_STATES.CAUGHT;
+    const completionEmit = emitLifeCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId || 'player',
+      operation: 'fish_catch',
+      commitInfo: commitRes,
+      evidence: {
+        produced: commitRes.produced,
+        count: fishCaughtCount,
+        xpDelta: xpGained,
+        legacyXpTotal: this.anglerXp,
+        legacyLevel: this.anglerLevel,
+      },
+    });
     const crownTag = isCrownSize ? ' [CROWN SIZE 皇冠尺寸纪录!]' : '';
     const comboTag = perfectComboAchieved ? ' [完美控竿 COMBO x2!]' : '';
     const doubleTag = doubleCatch ? ' [黄金鱼潮·一竿双鱼 x2!]' : '';
@@ -16061,6 +16790,8 @@ export class FishingSystemV10 {
       rollBreakdown: extra.rollBreakdown || null,
       xpGained,
       anglerLevel: this.anglerLevel,
+      ...(commitRes.receipt ? { receipt: commitRes.receipt } : {}),
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       messageZh: `成功起竿！${comboTag}${doubleTag}钓获【${fish.rarityLabelZh}】${fish.name}（体长 ${lengthCm} cm${crownTag}）！${shoalLootTag}`,
     };
 
@@ -16402,6 +17133,7 @@ function isValidCookInstanceId(value, itemId = null, recipeId = null) {
 const DINING_DEDUCTION_GRANTS = new WeakMap();
 const DINING_BRIDGES_BY_COOKING = new WeakMap();
 const REDEEMED_SERVINGS_BY_COOKING = new WeakMap();
+const LEGACY_SERVINGS_BY_COOKING = new WeakMap();
 
 function readOwnMealProperty(obj, key) {
   if (obj == null || typeof obj !== 'object') {
@@ -16432,6 +17164,44 @@ function getRedeemedServingsSet(cookingSystem) {
     REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, set);
   }
   return set;
+}
+
+function getLegacyServingsMap(cookingSystem) {
+  let map = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
+  if (!map) {
+    map = new Map();
+    LEGACY_SERVINGS_BY_COOKING.set(cookingSystem, map);
+  }
+  return map;
+}
+
+function normalizeOptionalNonNegInt(value) {
+  if (value === undefined || value === null) return null;
+  return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function normalizeOptionalExpiryGameSec(value) {
+  if (value === undefined || value === null) return null;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function legacyVoucherMatchesSpec(voucher, spec) {
+  return Boolean(
+    voucher &&
+      spec &&
+      !voucher.revoked &&
+      voucher.uninstancedOnly === true &&
+      voucher.quantity === 1 &&
+      voucher.actorId === spec.actorId &&
+      voucher.servingId === spec.servingId &&
+      voucher.redemptionKey === spec.redemptionKey &&
+      voucher.recipeId === spec.recipeId &&
+      voucher.itemId === spec.itemId &&
+      voucher.slotIndex === spec.slotIndex &&
+      voucher.inventoryRevision === spec.inventoryRevision &&
+      voucher.inventoryCommandId === spec.inventoryCommandId &&
+      voucher.inventoryRef === spec.inventoryRef
+  );
 }
 
 function verifyRemovedDishBatch(specs, remRes) {
@@ -16501,12 +17271,26 @@ function matchesExpectedDishItemId(entryItemId, dish) {
   return true;
 }
 
-function grantMatchesDish(grant, dish, normalizedRecipeId = null) {
+function grantMatchesDish(grant, dish, normalizedRecipeId = null, isSynthesizedLegacy = false) {
   if (!grant || !dish) return false;
   if (grant.source === 'tavern_purchase') {
     const expected = grant.recipeId;
     if (!expected) return false;
     return dish.recipeId === expected || normalizedRecipeId === expected;
+  }
+  if (grant.legacyStack === true) {
+    if (!isSynthesizedLegacy) return false;
+    if (!isMealId(grant.servingId) || dish.uid !== grant.servingId || grant.dishUid !== grant.servingId) {
+      return false;
+    }
+    const actualInst = dish.instanceId !== undefined ? dish.instanceId : null;
+    if (grant.instanceId !== null || actualInst !== null) return false;
+    if (!isMealId(grant.recipeId) || !isMealId(dish.recipeId)) return false;
+    const expectedRecipe = grant.recipeId.startsWith('dish_') ? grant.recipeId.slice(5) : grant.recipeId;
+    if (dish.recipeId !== grant.recipeId && dish.recipeId !== expectedRecipe) return false;
+    if (!isMealId(grant.itemId) || dish.itemId !== grant.itemId) return false;
+    if (!matchesExpectedDishItemId(grant.itemId, dish)) return false;
+    return true;
   }
   if (grant.dishUid && dish.uid !== grant.dishUid && dish.instanceId !== grant.dishUid) {
     return false;
@@ -16634,6 +17418,7 @@ export class CookingSystemV10 {
       typeof options.actorId === 'string' && options.actorId.trim()
         ? options.actorId.trim()
         : 'player';
+    this._hasExplicitActorId = Boolean(typeof options.actorId === 'string' && options.actorId.trim());
     this._cookingStationId =
       typeof options.stationId === 'string' && options.stationId.trim()
         ? options.stationId.trim()
@@ -16645,6 +17430,9 @@ export class CookingSystemV10 {
     this._lastSyncedTotalGameSeconds = 0;
     this.elapsedGameSeconds = 0;
     this._gameSeconds = options.gameSeconds;
+    this._worldId = isExactLifeId(options.worldId) ? options.worldId : null;
+    this._completionPort = normalizeCompletionPort(options.completionPort);
+    this._completionTracker = createLifeCompletionTracker();
 
     this._onDishCookedCallbacks = [];
     this._onFact = typeof options.onFact === 'function' ? options.onFact : null;
@@ -16656,7 +17444,6 @@ export class CookingSystemV10 {
         inventoryService: options.inventoryService,
         productionService: options.productionService,
         economyLedger: options.economyLedger,
-        actorId: this._actorId,
         stationId: this._cookingStationId,
         seedStarterPantryIntoInventory: Boolean(options.seedStarterPantryIntoInventory),
       });
@@ -16670,6 +17457,7 @@ export class CookingSystemV10 {
     if (!services || typeof services !== 'object') return this;
     if (typeof services.actorId === 'string' && services.actorId.trim()) {
       this._actorId = services.actorId.trim();
+      this._hasExplicitActorId = true;
     }
     if (typeof services.stationId === 'string' && services.stationId.trim()) {
       this._cookingStationId = services.stationId.trim();
@@ -16711,7 +17499,40 @@ export class CookingSystemV10 {
     if (services.factContext !== undefined) {
       this._factContext = typeof services.factContext === 'function' ? services.factContext : null;
     }
+    if (services.worldId !== undefined) {
+      this._worldId = isExactLifeId(services.worldId) ? services.worldId : null;
+    }
+    if (services.completionPort !== undefined) {
+      this._completionPort = normalizeCompletionPort(services.completionPort);
+    }
     return this;
+  }
+
+  getCompletionEvidence(sourceId) {
+    if (!isExactLifeId(sourceId)) return null;
+    return this._completionTracker.evidenceBySourceId.get(sourceId) ?? null;
+  }
+
+  getPendingCompletions() {
+    return Object.freeze(this._completionTracker.pending.slice());
+  }
+
+  flushPendingCompletions() {
+    return flushLifePendingCompletions(this._completionTracker, this._completionPort, this._worldId);
+  }
+
+  getCompletionGaps() {
+    return Object.freeze(this._completionTracker.gaps.slice());
+  }
+
+  getLegacyProfessionBaseline() {
+    if (!this._hasExplicitActorId || !isExactLifeId(this._actorId)) return null;
+    return Object.freeze({
+      actorId: this._actorId,
+      professionId: 'cooking',
+      xp: this.culinaryXp,
+      level: this.culinaryLevel,
+    });
   }
 
   _getCurrentGameSeconds() {
@@ -17008,7 +17829,10 @@ export class CookingSystemV10 {
         produced: [producedItem],
         elapsedGameSeconds: 0,
       });
-      if (!prodRes.ok || prodRes.idempotentReplay === true) {
+      if (!prodRes || prodRes.ok !== true) {
+        return prodRes || { ok: false, code: 'CRAFT_FAILED', reason: 'craft_failed' };
+      }
+      if (prodRes.idempotentReplay === true) {
         return prodRes;
       }
       const receiptInstanceId = extractProducedInstanceId(
@@ -17030,24 +17854,58 @@ export class CookingSystemV10 {
         }
         dishInstance.instanceId = receiptInstanceId;
         dishInstance.uid = receiptInstanceId;
-      } else if (receiptInstanceId) {
-        dishInstance.instanceId = receiptInstanceId;
-        dishInstance.uid = receiptInstanceId;
+      } else {
+        if (!Array.isArray(prodRes.produced) || prodRes.produced.length === 0) {
+          return {
+            ok: false,
+            code: 'CRAFT_FAILED',
+            reason: 'missing_produced_receipt',
+            receipt: prodRes,
+          };
+        }
+        if (receiptInstanceId) {
+          dishInstance.instanceId = receiptInstanceId;
+          dishInstance.uid = receiptInstanceId;
+        }
       }
       return prodRes;
     }
     const savepoint = this._inventoryService.createSavepoint();
     if (consumedList.length > 0) {
       const rem = this._inventoryService.removeItems(this._actorId, consumedList);
-      if (!rem.ok) {
+      if (!rem || rem.ok !== true) {
         this._inventoryService.rollbackToSavepoint(savepoint);
-        return rem;
+        return rem || { ok: false, code: 'MISSING_MATERIALS', reason: 'missing_ingredient' };
       }
     }
-    const add = this._inventoryService.addItems(this._actorId, [producedItem]);
-    if (!add.ok) {
+    const hasExplicitCookCmd = typeof cookContext.commandId === 'string' && cookContext.commandId.trim().length > 0;
+    const add = this._inventoryService.addItems(
+      this._actorId,
+      [producedItem],
+      hasExplicitCookCmd ? { commandId: cmdId } : {}
+    );
+    if (!add || add.ok !== true) {
       this._inventoryService.rollbackToSavepoint(savepoint);
-      return add;
+      return add || { ok: false, code: 'INVENTORY_FULL', reason: 'inventory_full' };
+    }
+    const committedProduced = Array.isArray(add.addedEntries)
+      ? add.addedEntries.map((entry) => ({
+          itemId: entry.id ?? entry.itemId,
+          quantity: entry.quantity,
+          ...(entry.instanceId !== undefined ? { instanceId: entry.instanceId } : {}),
+        }))
+      : [producedItem];
+    if (add.idempotentReplay === true) {
+      this._inventoryService.rollbackToSavepoint(savepoint);
+      return {
+        ok: true,
+        idempotentReplay: true,
+        consumed: consumedList,
+        produced: committedProduced,
+        commandId: add.commandId || cmdId,
+        committedRevision: add.committedRevision,
+        events: Array.isArray(add.events) ? add.events : [],
+      };
     }
     const receiptInstanceId = extractProducedInstanceId(
       add.addedEntries,
@@ -17065,14 +17923,78 @@ export class CookingSystemV10 {
       dishInstance.instanceId = receiptInstanceId;
       dishInstance.uid = receiptInstanceId;
     }
-    const committedProduced = Array.isArray(add.addedEntries)
-      ? add.addedEntries.map((entry) => ({
-          itemId: entry.id ?? entry.itemId,
-          quantity: entry.quantity,
-          ...(entry.instanceId !== undefined ? { instanceId: entry.instanceId } : {}),
-        }))
-      : [producedItem];
-    return { ok: true, consumed: consumedList, produced: committedProduced };
+    return {
+      ok: true,
+      idempotentReplay: false,
+      consumed: consumedList,
+      produced: committedProduced,
+      commandId: add.commandId || cmdId,
+      committedRevision: add.committedRevision,
+      events: Array.isArray(add.events) ? add.events : [],
+    };
+  }
+
+  _emitCookCompletion(commitReceipt, cookContext, dishInstance, xpGained, isDubious = false) {
+    if (!this._completionPort) return { emitted: false, projectionFailed: false };
+    if (isDubious) {
+      recordLifeCompletionGap(this._completionTracker, this._completionPort, {
+        reason: 'dubious_cooking_excluded',
+        domain: 'cooking',
+        operation: 'cook_dish',
+        commandId: commitReceipt?.commandId ?? cookContext?.commandId ?? null,
+      });
+      return { emitted: false, projectionFailed: false, gap: true };
+    }
+    let commitInfo;
+    if (commitReceipt && commitReceipt.ok === true) {
+      if (this._productionService && typeof this._productionService.commit === 'function') {
+        const stationId = cookContext?.stationId || this._cookingStationId;
+        const stationDomain = this._productionService.getStation?.(stationId)?.domain || 'cooking';
+        commitInfo = {
+          ok: true,
+          idempotentReplay: commitReceipt.idempotentReplay === true,
+          hasAuthoritativeReceipt: true,
+          ...extractCommitMeta(commitReceipt, 'production', {
+            commandId: cookContext?.commandId,
+            stationId,
+            actorId: this._actorId,
+            domain: stationDomain,
+          }),
+          produced: freezeProducedItemsList(commitReceipt.produced),
+        };
+      } else if (this._inventoryService) {
+        commitInfo = {
+          ok: true,
+          idempotentReplay: commitReceipt.idempotentReplay === true,
+          hasAuthoritativeReceipt: true,
+          ...extractCommitMeta(commitReceipt, 'inventory', {
+            commandId: cookContext?.commandId,
+            actorId: this._actorId,
+            domain: 'cooking',
+          }),
+          produced: freezeProducedItemsList(commitReceipt.produced),
+        };
+      } else {
+        commitInfo = { ok: true, idempotentReplay: false, hasAuthoritativeReceipt: false, domain: 'cooking' };
+      }
+    } else {
+      commitInfo = { ok: true, idempotentReplay: false, hasAuthoritativeReceipt: false, domain: 'cooking' };
+    }
+    return emitLifeCompletionReceipt({
+      tracker: this._completionTracker,
+      port: this._completionPort,
+      worldId: this._worldId,
+      actorId: this._actorId,
+      operation: 'cook_dish',
+      commitInfo,
+      evidence: {
+        produced: commitInfo.produced ?? freezeProducedItemsList([{ itemId: dishInstance?.itemId, quantity: 1 }]),
+        count: 1,
+        xpDelta: xpGained,
+        legacyXpTotal: this.culinaryXp,
+        legacyLevel: this.culinaryLevel,
+      },
+    });
   }
 
   dispose() {
@@ -17081,8 +18003,12 @@ export class CookingSystemV10 {
     this._onFact = null;
     this._factContext = null;
     this._eventBus = null;
+    this._completionPort = null;
+    this._worldId = null;
+    resetLifeCompletionTracker(this._completionTracker);
     this._consumptionReceipts.clear();
     REDEEMED_SERVINGS_BY_COOKING.delete(this);
+    LEGACY_SERVINGS_BY_COOKING.delete(this);
     DINING_BRIDGES_BY_COOKING.delete(this);
   }
 
@@ -17748,8 +18674,6 @@ export class CookingSystemV10 {
   }
 
   _produceDubiousFallbackDish(utensilId, utensilDef, monsterPartIds, cookContext = {}) {
-    this.dubiousCookCount += 1;
-    const updatedMastery = this.addChefXp(5);
     const healHp = DUBIOUS_FALLBACK_DISH.buffEffects.instantHealHp || 4;
     const dubiousInstance = {
       uid: `dish_inst_${this._dishSeq++}`,
@@ -17780,16 +18704,25 @@ export class CookingSystemV10 {
     };
     let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
-      const commitRes = this._commitCookedDishToDomainServices(
-        cookContext._authoritativeConsumedList,
-        dubiousInstance,
-        cookContext
-      );
+      let commitRes;
+      try {
+        commitRes = this._commitCookedDishToDomainServices(
+          cookContext._authoritativeConsumedList,
+          dubiousInstance,
+          cookContext
+        );
+      } catch {
+        this._restoreCookRollbackState(cookContext._cookRollbackState);
+        return { ok: false, reason: 'craft_failed', code: 'CRAFT_FAILED', messageZh: '烹饪提交库存失败。' };
+      }
       const early = this._handleCookCommitResult(commitRes, cookContext, dubiousInstance.itemId, null);
       if (early) return early;
       commitReceipt = commitRes;
     }
+    this.dubiousCookCount += 1;
+    const updatedMastery = this.addChefXp(5);
     this.cookedDishes.push(dubiousInstance);
+    const completionEmit = this._emitCookCompletion(commitReceipt, cookContext, dubiousInstance, 5, true);
     let mealConsumption = null;
     if (cookContext.autoConsume) {
       mealConsumption = this.consumeMeal(dubiousInstance, cookContext);
@@ -17803,6 +18736,7 @@ export class CookingSystemV10 {
       utensilId,
       dish: dubiousInstance,
       ...(commitReceipt ? { receipt: commitReceipt } : {}),
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       mealConsumption,
       chefLevel: updatedMastery.chefLevel,
       culinaryLevel: updatedMastery.culinaryLevel,
@@ -18153,7 +19087,6 @@ export class CookingSystemV10 {
     const displayName = isGreatSuccess ? `【三星极品】${prepTag}${dishName}` : `${prepTag}${dishName}`;
 
     const xpGained = 10 + ingCount * 4 + tier * 5 + (isGreatSuccess ? 14 : 0);
-    const updatedMastery = this.addChefXp(xpGained);
 
     const dishInstance = {
       uid: `dish_inst_${this._dishSeq++}`,
@@ -18213,17 +19146,26 @@ export class CookingSystemV10 {
 
     let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
-      const commitRes = this._commitCookedDishToDomainServices(
-        cookContext._authoritativeConsumedList,
-        dishInstance,
-        cookContext
-      );
+      let commitRes;
+      try {
+        commitRes = this._commitCookedDishToDomainServices(
+          cookContext._authoritativeConsumedList,
+          dishInstance,
+          cookContext
+        );
+      } catch {
+        this._restoreCookRollbackState(cookContext._cookRollbackState);
+        return { ok: false, reason: 'craft_failed', code: 'CRAFT_FAILED', messageZh: '烹饪提交库存失败。' };
+      }
       const early = this._handleCookCommitResult(commitRes, cookContext, null, null);
       if (early) return early;
       commitReceipt = commitRes;
     }
 
+    const updatedMastery = this.addChefXp(xpGained);
+    dishInstance.chefLevelAtCook = this.chefLevel;
     this.cookedDishes.push(dishInstance);
+    const completionEmit = this._emitCookCompletion(commitReceipt, cookContext, dishInstance, xpGained, false);
 
     let mealConsumption = null;
     if (cookContext.autoConsume) {
@@ -18244,6 +19186,7 @@ export class CookingSystemV10 {
       recipe: null,
       dish: dishInstance,
       ...(commitReceipt ? { receipt: commitReceipt } : {}),
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       mealConsumption,
       xpGained,
       chefLevel: updatedMastery.chefLevel,
@@ -18359,15 +19302,9 @@ export class CookingSystemV10 {
       ? `【三星皇家极品】${prepPrefix}${recipe.name}`
       : `${prepPrefix}${recipe.name}`;
 
-    this.recipeCookCounts[recipe.id] = (this.recipeCookCounts[recipe.id] || 0) + 1;
-    if (isGreatSuccess) {
-      this.greatSuccessCounts[recipe.id] = (this.greatSuccessCounts[recipe.id] || 0) + 1;
-    }
-
     const isDiscovery = Boolean(newlyUnlockedRecipe || newlyComprehendedRecipe);
     const xpGained =
       recipe.tier * 16 + (isDiscovery ? 32 : 0) + (isGreatSuccess ? 22 : 0);
-    const updatedMastery = this.addChefXp(xpGained);
 
     const dishInstance = {
       uid: `dish_inst_${this._dishSeq++}`,
@@ -18439,17 +19376,30 @@ export class CookingSystemV10 {
 
     let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
-      const commitRes = this._commitCookedDishToDomainServices(
-        cookContext._authoritativeConsumedList,
-        dishInstance,
-        cookContext
-      );
+      let commitRes;
+      try {
+        commitRes = this._commitCookedDishToDomainServices(
+          cookContext._authoritativeConsumedList,
+          dishInstance,
+          cookContext
+        );
+      } catch {
+        this._restoreCookRollbackState(cookContext._cookRollbackState);
+        return { ok: false, reason: 'craft_failed', code: 'CRAFT_FAILED', messageZh: '烹饪提交库存失败。' };
+      }
       const early = this._handleCookCommitResult(commitRes, cookContext, dishInstance.itemId, recipe);
       if (early) return early;
       commitReceipt = commitRes;
     }
 
+    this.recipeCookCounts[recipe.id] = (this.recipeCookCounts[recipe.id] || 0) + 1;
+    if (isGreatSuccess) {
+      this.greatSuccessCounts[recipe.id] = (this.greatSuccessCounts[recipe.id] || 0) + 1;
+    }
+    const updatedMastery = this.addChefXp(xpGained);
+    dishInstance.chefLevelAtCook = this.chefLevel;
     this.cookedDishes.push(dishInstance);
+    const completionEmit = this._emitCookCompletion(commitReceipt, cookContext, dishInstance, xpGained, false);
 
     let mealConsumption = null;
     if (cookContext.autoConsume) {
@@ -18477,6 +19427,7 @@ export class CookingSystemV10 {
       recipe,
       dish: dishInstance,
       ...(commitReceipt ? { receipt: commitReceipt } : {}),
+      ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
       mealConsumption,
       xpGained,
       chefLevel: updatedMastery.chefLevel,
@@ -19304,8 +20255,33 @@ export class CookingSystemV10 {
       if (grant.consumed || getRedeemedServingsSet(this).has(grant.redemptionKey)) {
         return { ok: false, reason: 'serving_already_redeemed' };
       }
+      if (grant.bridge?.released) {
+        return { ok: false, reason: 'serving_expired' };
+      }
       if (grant.actorId !== actorId) {
         return { ok: false, reason: 'unverified_deduction' };
+      }
+      const nowSec = this._getCurrentGameSeconds();
+      if (grant.expiresAtGameSec !== null && nowSec >= grant.expiresAtGameSec) {
+        return { ok: false, reason: 'serving_expired' };
+      }
+      if (grant.legacyStack === true) {
+        const voucher = isMealId(grant.servingId) ? LEGACY_SERVINGS_BY_COOKING.get(this)?.get(grant.servingId) : null;
+        if (!voucher || voucher.bridge !== grant.bridge || voucher.cooking !== this) {
+          return { ok: false, reason: 'unverified_deduction' };
+        }
+        if (voucher.revoked) {
+          return { ok: false, reason: 'serving_expired' };
+        }
+        if (voucher.expiresAtGameSec !== null && nowSec >= voucher.expiresAtGameSec) {
+          return { ok: false, reason: 'serving_expired' };
+        }
+        if (
+          !legacyVoucherMatchesSpec(voucher, grant) ||
+          (this._inventoryService && voucher.inventoryRef !== this._inventoryService)
+        ) {
+          return { ok: false, reason: 'unverified_deduction' };
+        }
       }
       trustedAlreadyConsumed = true;
     }
@@ -19340,10 +20316,13 @@ export class CookingSystemV10 {
     let fromPouch = false;
     let nextDishSeq = this._dishSeq;
     let normalizedDishRecipe = null;
+    let isSynthesizedLegacy = false;
     if (typeof dishOrUid === 'string') {
       normalizedDishRecipe = dishOrUid.startsWith('dish_') ? dishOrUid.slice(5) : dishOrUid;
       // A purchased plate is a distinct item even if the pouch contains the same recipe.
-      const served = trustedAlreadyConsumed && meta.hasServedTemperature;
+      const served =
+        trustedAlreadyConsumed &&
+        (meta.hasServedTemperature || grant?.legacyStack === true || grant?.source === 'tavern_purchase');
       let idx = -1;
       if (!served) {
         const exactHits = [];
@@ -19377,11 +20356,20 @@ export class CookingSystemV10 {
       ) {
         dishOrUid = normalizedDishRecipe;
         const rec = RECIPES_BY_ID[dishOrUid];
-        nextDishSeq = this._dishSeq + 1;
+        const legacyBound = Boolean(trustedAlreadyConsumed && grant?.legacyStack === true && isMealId(grant.servingId));
+        if (!legacyBound) {
+          nextDishSeq = this._dishSeq + 1;
+        }
+        isSynthesizedLegacy = legacyBound;
         dish = {
-          uid: `direct_${this._dishSeq}`,
+          uid: legacyBound ? grant.servingId : `direct_${this._dishSeq}`,
           recipeId: rec.id,
-          thermalStatus: served ? meta.servedTemperature : startMealTemperature(rec, this._getCurrentGameSeconds()),
+          ...(legacyBound && isMealId(grant.itemId) ? { itemId: grant.itemId } : {}),
+          thermalStatus: served
+            ? meta.hasServedTemperature
+              ? meta.servedTemperature
+              : null
+            : startMealTemperature(rec, this._getCurrentGameSeconds()),
           name: rec.name,
           displayName: rec.name,
           category: rec.category,
@@ -19473,7 +20461,7 @@ export class CookingSystemV10 {
     }
 
     if (trustedAlreadyConsumed) {
-      if (!grantMatchesDish(grant, dish, normalizedDishRecipe)) {
+      if (!grantMatchesDish(grant, dish, normalizedDishRecipe, isSynthesizedLegacy)) {
         return { ok: false, reason: 'unverified_deduction' };
       }
     } else {
@@ -19501,6 +20489,9 @@ export class CookingSystemV10 {
       dishSeq: this._dishSeq,
       domainCmdSeq: this._domainCmdSeq,
       redeemed: trustedAlreadyConsumed ? new Set(getRedeemedServingsSet(this)) : null,
+      legacyServings: trustedAlreadyConsumed
+        ? new Map(Array.from(LEGACY_SERVINGS_BY_COOKING.get(this) || [], ([k, v]) => [k, { ...v }]))
+        : null,
       receiptKeys: new Set(this._consumptionReceipts.keys()),
     };
     const restoreMealState = () => {
@@ -19514,6 +20505,9 @@ export class CookingSystemV10 {
       this._domainCmdSeq = beforeState.domainCmdSeq;
       if (beforeState.redeemed !== null) {
         REDEEMED_SERVINGS_BY_COOKING.set(this, beforeState.redeemed);
+      }
+      if (beforeState.legacyServings !== null) {
+        LEGACY_SERVINGS_BY_COOKING.set(this, beforeState.legacyServings);
       }
       for (const k of Array.from(this._consumptionReceipts.keys())) {
         if (!beforeState.receiptKeys.has(k)) {
@@ -19546,6 +20540,9 @@ export class CookingSystemV10 {
         if (trustedAlreadyConsumed && grant) {
           grant.consumed = true;
           getRedeemedServingsSet(this).add(grant.redemptionKey);
+          if (grant.legacyStack && isMealId(grant.servingId)) {
+            LEGACY_SERVINGS_BY_COOKING.get(this)?.delete(grant.servingId);
+          }
         }
         payload = {
           ok: true,
@@ -19742,6 +20739,9 @@ export class CookingSystemV10 {
         if (trustedAlreadyConsumed && grant) {
           grant.consumed = true;
           getRedeemedServingsSet(this).add(grant.redemptionKey);
+          if (grant.legacyStack && isMealId(grant.servingId)) {
+            LEGACY_SERVINGS_BY_COOKING.get(this)?.delete(grant.servingId);
+          }
         }
 
         payload = {
@@ -20006,6 +21006,7 @@ export class CookingSystemV10 {
     }
     this._consumptionReceipts.clear();
     REDEEMED_SERVINGS_BY_COOKING.set(this, new Set());
+    LEGACY_SERVINGS_BY_COOKING.set(this, new Map());
     if (Array.isArray(data.consumptionReceipts)) {
       for (const entry of data.consumptionReceipts) {
         if (entry && typeof entry === 'object' && validServingCommand(entry.command) &&
@@ -20093,6 +21094,7 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
     isDishServed: typeof hooks?.isDishServed === 'function' ? hooks.isDishServed : null,
     requiresPortionCommand:
       typeof hooks?.requiresPortionCommand === 'function' ? hooks.requiresPortionCommand : null,
+    released: false,
   };
   let bridges = DINING_BRIDGES_BY_COOKING.get(cookingSystem);
   if (!bridges) {
@@ -20101,21 +21103,224 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
   }
   bridges.add(entry);
   let released = false;
+  const revokeOwnedLegacy = (servingId) => {
+    if (!isMealId(servingId)) return false;
+    const legacyMap = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
+    const existing = legacyMap?.get(servingId);
+    if (!existing || existing.bridge !== entry) return false;
+    existing.revoked = true;
+    legacyMap.delete(servingId);
+    return true;
+  };
+  const invalidateOwnedLegacy = (predicate) => {
+    const legacyMap = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
+    if (!legacyMap) return 0;
+    let count = 0;
+    for (const [sid, voucher] of Array.from(legacyMap.entries())) {
+      if (voucher.bridge !== entry) continue;
+      if (typeof predicate === 'function') {
+        const view = Object.freeze({
+          actorId: voucher.actorId,
+          servingId: voucher.servingId,
+          redemptionKey: voucher.redemptionKey,
+          recipeId: voucher.recipeId,
+          itemId: voucher.itemId,
+          slotIndex: voucher.slotIndex,
+          inventoryRevision: voucher.inventoryRevision,
+          inventoryCommandId: voucher.inventoryCommandId,
+          inventoryRef: voucher.inventoryRef,
+        });
+        if (!predicate(view)) continue;
+      }
+      voucher.revoked = true;
+      legacyMap.delete(sid);
+      count += 1;
+    }
+    return count;
+  };
   return Object.freeze({
+    registerLegacyServing(spec = {}) {
+      if (released || !spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
+      const actorProp = readOwnMealProperty(spec, 'actorId');
+      const srvProp = readOwnMealProperty(spec, 'servingId');
+      const keyProp = readOwnMealProperty(spec, 'redemptionKey');
+      const recProp = readOwnMealProperty(spec, 'recipeId');
+      const itemProp = readOwnMealProperty(spec, 'itemId');
+      const uninstProp = readOwnMealProperty(spec, 'uninstancedOnly');
+      const qtyProp = readOwnMealProperty(spec, 'quantity');
+      const slotProp = readOwnMealProperty(spec, 'slotIndex');
+      const revProp = readOwnMealProperty(spec, 'inventoryRevision');
+      const cmdProp = readOwnMealProperty(spec, 'inventoryCommandId');
+      const expProp = readOwnMealProperty(spec, 'expiresAtGameSec');
+      const invRefProp = readOwnMealProperty(spec, 'inventoryRef');
+      if (
+        actorProp.invalid ||
+        srvProp.invalid ||
+        keyProp.invalid ||
+        recProp.invalid ||
+        itemProp.invalid ||
+        uninstProp.invalid ||
+        qtyProp.invalid ||
+        slotProp.invalid ||
+        revProp.invalid ||
+        cmdProp.invalid ||
+        expProp.invalid ||
+        invRefProp.invalid
+      ) {
+        return null;
+      }
+      const actorId = actorProp.value;
+      const servingId = srvProp.value;
+      const redemptionKey = keyProp.value;
+      const recipeId = recProp.value;
+      const itemId = itemProp.value;
+      if (
+        !isMealId(actorId) ||
+        !isMealId(servingId) ||
+        !isMealId(redemptionKey) ||
+        redemptionKey !== `single:${servingId}` ||
+        !isMealId(recipeId) ||
+        !isMealId(itemId) ||
+        uninstProp.value !== true ||
+        qtyProp.value !== 1
+      ) {
+        return null;
+      }
+      const slotIndex = normalizeOptionalNonNegInt(slotProp.value);
+      const inventoryRevision = normalizeOptionalNonNegInt(revProp.value);
+      const expiresAtGameSec = normalizeOptionalExpiryGameSec(expProp.value);
+      if (slotIndex === undefined || inventoryRevision === undefined || expiresAtGameSec === undefined) {
+        return null;
+      }
+      const rawInvCmd = cmdProp.value;
+      const inventoryCommandId = rawInvCmd === undefined || rawInvCmd === null ? null : isMealId(rawInvCmd) ? rawInvCmd : undefined;
+      if (inventoryCommandId === undefined) return null;
+      if (getRedeemedServingsSet(cookingSystem).has(redemptionKey)) return null;
+      const legacyMap = getLegacyServingsMap(cookingSystem);
+      if (legacyMap.has(servingId)) return null;
+      const voucher = {
+        bridge: entry,
+        cooking: cookingSystem,
+        actorId,
+        servingId,
+        redemptionKey,
+        recipeId,
+        itemId,
+        uninstancedOnly: true,
+        quantity: 1,
+        slotIndex,
+        inventoryRevision,
+        inventoryCommandId,
+        expiresAtGameSec,
+        inventoryRef: invRefProp.value ?? null,
+        revoked: false,
+      };
+      legacyMap.set(servingId, voucher);
+      return Object.freeze({
+        servingId,
+        redemptionKey,
+        revoke() {
+          return revokeOwnedLegacy(servingId);
+        },
+      });
+    },
+    getLegacyServing(servingId) {
+      if (released || !isMealId(servingId)) return null;
+      const voucher = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem)?.get(servingId);
+      if (!voucher || voucher.bridge !== entry || voucher.revoked) return null;
+      if (getRedeemedServingsSet(cookingSystem).has(voucher.redemptionKey)) return null;
+      return Object.freeze({
+        actorId: voucher.actorId,
+        servingId: voucher.servingId,
+        redemptionKey: voucher.redemptionKey,
+        recipeId: voucher.recipeId,
+        itemId: voucher.itemId,
+        uninstancedOnly: true,
+        quantity: 1,
+        slotIndex: voucher.slotIndex,
+        inventoryRevision: voucher.inventoryRevision,
+        inventoryCommandId: voucher.inventoryCommandId,
+        expiresAtGameSec: voucher.expiresAtGameSec,
+      });
+    },
+    revokeLegacyServing(servingId) {
+      return revokeOwnedLegacy(servingId);
+    },
+    invalidateLegacyServings(predicate) {
+      return invalidateOwnedLegacy(predicate);
+    },
     issueDeductionGrant(partyContext, spec = {}) {
       if (released || !partyContext || typeof partyContext !== 'object') return null;
       if (!isMealId(spec.actorId) || !isMealId(spec.redemptionKey)) return null;
+      const expiresAtGameSec = normalizeOptionalExpiryGameSec(spec.expiresAtGameSec);
+      const slotIndex = normalizeOptionalNonNegInt(spec.slotIndex);
+      const inventoryRevision = normalizeOptionalNonNegInt(spec.inventoryRevision);
+      if (expiresAtGameSec === undefined || slotIndex === undefined || inventoryRevision === undefined) {
+        return null;
+      }
+      const rawInvCmd = spec.inventoryCommandId;
+      const inventoryCommandId =
+        rawInvCmd === undefined || rawInvCmd === null ? null : isMealId(rawInvCmd) ? rawInvCmd : undefined;
+      if (inventoryCommandId === undefined) return null;
+      const source = spec.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory';
+      const legacyStack = spec.legacyStack === true;
+      const instanceId = isMealId(spec.instanceId) ? spec.instanceId : null;
+      const servingId = isMealId(spec.servingId) ? spec.servingId : null;
+      const recipeId = isMealId(spec.recipeId) ? spec.recipeId : null;
+      const itemId = isMealId(spec.itemId) ? spec.itemId : null;
+      const inventoryRef = spec.inventoryRef ?? null;
+      let effectiveExpiry = expiresAtGameSec;
+      if (legacyStack) {
+        if (
+          source !== 'cooked_inventory' ||
+          instanceId !== null ||
+          !servingId ||
+          spec.redemptionKey !== `single:${servingId}`
+        ) {
+          return null;
+        }
+        const voucher = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem)?.get(servingId);
+        if (
+          !voucher ||
+          voucher.bridge !== entry ||
+          voucher.cooking !== cookingSystem ||
+          !legacyVoucherMatchesSpec(voucher, {
+            actorId: spec.actorId,
+            servingId,
+            redemptionKey: spec.redemptionKey,
+            recipeId,
+            itemId,
+            slotIndex,
+            inventoryRevision,
+            inventoryCommandId,
+            inventoryRef,
+          })
+        ) {
+          return null;
+        }
+        if (voucher.expiresAtGameSec !== null) {
+          effectiveExpiry =
+            effectiveExpiry === null ? voucher.expiresAtGameSec : Math.min(effectiveExpiry, voucher.expiresAtGameSec);
+        }
+      }
       const grant = {
+        bridge: entry,
         cooking: cookingSystem,
         actorId: spec.actorId,
-        dishUid: isMealId(spec.dishUid) ? spec.dishUid : null,
-        instanceId: isMealId(spec.instanceId) ? spec.instanceId : null,
-        itemId: isMealId(spec.itemId) ? spec.itemId : null,
-        recipeId: isMealId(spec.recipeId) ? spec.recipeId : null,
-        servingId: isMealId(spec.servingId) ? spec.servingId : null,
+        dishUid: legacyStack ? servingId : isMealId(spec.dishUid) ? spec.dishUid : null,
+        instanceId,
+        itemId,
+        recipeId,
+        servingId,
         redemptionKey: spec.redemptionKey,
-        source: spec.source === 'tavern_purchase' ? 'tavern_purchase' : 'cooked_inventory',
+        source,
         isPortion: spec.isPortion === true,
+        legacyStack,
+        slotIndex,
+        inventoryRevision,
+        inventoryCommandId,
+        inventoryRef,
+        expiresAtGameSec: effectiveExpiry,
         consumed: false,
       };
       DINING_DEDUCTION_GRANTS.set(partyContext, grant);
@@ -20131,20 +21336,60 @@ export function createDiningServingBridge(cookingSystem, hooks = {}) {
     markRedeemed(redemptionKey) {
       if (isMealId(redemptionKey)) {
         getRedeemedServingsSet(cookingSystem).add(redemptionKey);
+        const legacyMap = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
+        if (legacyMap) {
+          for (const [sid, voucher] of Array.from(legacyMap.entries())) {
+            if (voucher.bridge === entry && voucher.redemptionKey === redemptionKey) {
+              voucher.revoked = true;
+              legacyMap.delete(sid);
+            }
+          }
+        }
       }
     },
     clearRedeemed() {
       REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set());
     },
     captureSnapshot() {
-      return new Set(REDEEMED_SERVINGS_BY_COOKING.get(cookingSystem) || []);
+      const legacyMap = LEGACY_SERVINGS_BY_COOKING.get(cookingSystem);
+      const legacy = new Map();
+      if (legacyMap) {
+        for (const [sid, voucher] of legacyMap.entries()) {
+          if (voucher.bridge === entry) {
+            legacy.set(sid, { ...voucher });
+          }
+        }
+      }
+      return {
+        redeemed: new Set(REDEEMED_SERVINGS_BY_COOKING.get(cookingSystem) || []),
+        legacy,
+      };
     },
     restoreSnapshot(snapshot) {
-      REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set(snapshot || []));
+      if (snapshot instanceof Set) {
+        REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set(snapshot));
+        return;
+      }
+      REDEEMED_SERVINGS_BY_COOKING.set(cookingSystem, new Set(snapshot?.redeemed || []));
+      if (snapshot?.legacy instanceof Map) {
+        const legacyMap = getLegacyServingsMap(cookingSystem);
+        for (const [sid, voucher] of Array.from(legacyMap.entries())) {
+          if (voucher.bridge === entry && !snapshot.legacy.has(sid)) {
+            legacyMap.delete(sid);
+          }
+        }
+        for (const [sid, voucher] of snapshot.legacy.entries()) {
+          if (voucher.bridge === entry) {
+            legacyMap.set(sid, { ...voucher });
+          }
+        }
+      }
     },
     release() {
       if (released) return;
       released = true;
+      entry.released = true;
+      invalidateOwnedLegacy();
       bridges.delete(entry);
     },
   });
@@ -20168,6 +21413,8 @@ export class FishingAndCookingManager {
       gameSeconds: options.gameSeconds,
       onFact: options.onFact,
       factContext: options.factContext,
+      worldId: options.worldId,
+      completionPort: options.completionPort,
     });
 
     this.macroWorld = options.macroWorld || options.macroGraph || null;
@@ -20178,6 +21425,8 @@ export class FishingAndCookingManager {
       sharedInventory: sharedIngredients,
       initialBaits: options.initialBaits,
       macroWorld: this.macroWorld,
+      worldId: options.worldId,
+      completionPort: options.completionPort,
     });
     if (this.macroWorld) {
       this.calibrateWithMacroWorld(this.macroWorld);
@@ -20203,6 +21452,7 @@ export class FishingAndCookingManager {
     // 2) Perfect Control Combo x2 awards bonus Culinary / Chef Mastery XP!
     // 3) Caught fish & cooked dishes advance Guild Commissions automatically!
     this.fishing.onCatch((catchResult) => {
+      if (catchResult?.ok === false || catchResult?.idempotentReplay === true) return;
       if (catchResult.bonusCulinaryXp > 0) {
         this.cooking.addChefXp(catchResult.bonusCulinaryXp);
       }
@@ -20357,13 +21607,14 @@ export class FishingAndCookingManager {
       this._inventoryService = services.inventoryService || null;
     }
     if (!this._managerCmdSeq) this._managerCmdSeq = 1;
+    const forwardedActor = services.actorId !== undefined ? { actorId: this._actorId } : {};
     this.fishing.bindDomainServices({
       ...services,
-      actorId: this._actorId,
+      ...forwardedActor,
     });
     this.cooking.bindDomainServices({
       ...services,
-      actorId: this._actorId,
+      ...forwardedActor,
     });
     return this;
   }
@@ -21859,8 +23110,7 @@ export async function loadTablewareAndDiningPlatingBridge() {
   if (_tablewareBridgeLoadPromise) return _tablewareBridgeLoadPromise;
   _tablewareBridgeLoadPromise = (async () => {
     try {
-      const modPath = './TablewareAndDiningPlating3D.js';
-      const loaded = await import(modPath);
+      const loaded = await import('./TablewareAndDiningPlating3D.js');
       _EXTERNAL_TABLEWARE_MODULE = loaded;
       return loaded;
     } catch {
@@ -22021,6 +23271,10 @@ export function evaluateBoundedThreeTierQuality(freshnessScore = 0.85, heatAccur
 }
 
 FishingSystemV10.prototype.castInWaterStratum = function castInWaterStratum(params = {}) {
+  const cmdCheck = readOptionalLifeCommandId(params);
+  if (!cmdCheck.ok) {
+    return { ok: false, reason: 'invalid_command', messageZh: '无效的垂钓命令编号。' };
+  }
   const stratumKey = String(params.stratumId || params.waterLayer || 'coastal_reef_surfcasting');
   const stratum = WATER_STRATA_ANGLING_LAYERS[stratumKey] || WATER_STRATA_ANGLING_LAYERS.coastal_reef_surfcasting;
   const spotId = params.spotId || stratum.defaultSpotId;
@@ -22037,6 +23291,7 @@ FishingSystemV10.prototype.castInWaterStratum = function castInWaterStratum(para
   this.activeWaterStratumId = stratum.id;
   this._pendingStratumFish = pickedFish;
   this._biteSplashWindow = {
+    commandId: cmdCheck.commandId,
     stratumId: stratum.id,
     stratumNameZh: stratum.nameZh,
     splashStyle: stratum.biteSplashStyle,
@@ -22058,7 +23313,11 @@ FishingSystemV10.prototype.castInWaterStratum = function castInWaterStratum(para
   };
 };
 
-FishingSystemV10.prototype.strikeRodOnBiteSplash = function strikeRodOnBiteSplash(reactionSec = 0.42) {
+FishingSystemV10.prototype.strikeRodOnBiteSplash = function strikeRodOnBiteSplash(reactionSec = 0.42, options = {}) {
+  const cmdCheck = readOptionalLifeCommandId(options);
+  if (!cmdCheck.ok) {
+    return { ok: false, reason: 'invalid_command', messageZh: '无效的垂钓命令编号。' };
+  }
   if (!this._pendingStratumFish) {
     return { ok: false, reason: 'no_active_stratum_cast' };
   }
@@ -22086,15 +23345,35 @@ FishingSystemV10.prototype.strikeRodOnBiteSplash = function strikeRodOnBiteSplas
     timingGrade === 'perfect_splash_strike' ? 0.98 : timingGrade === 'good_splash_hookset' ? 0.90 : 0.78;
 
   const fish = this._pendingStratumFish;
-  this._pendingStratumFish = null;
-  this.state = FISHING_STATES.CAUGHT;
-
   const lengthCm = round1(fish.minLengthCm + (0.55 + this._rng() * 0.42) * (fish.maxLengthCm - fish.minLengthCm));
   const ingId = fish.cookingIngredientId || 'ing_greyhaven_sea_bass_fillet';
+  const catchCommandId = cmdCheck.commandId ?? win.commandId ?? null;
+  const commitRes = this._commitCaughtYieldToDomainServices({ [ingId]: 1 }, 0, { commandId: catchCommandId });
+  this._pendingStratumFish = null;
+  if (!commitRes || commitRes.ok !== true) {
+    this.state = FISHING_STATES.IDLE;
+    return {
+      ok: false,
+      state: this.state,
+      fishId: fish.id,
+      reason: commitRes?.reason || 'commit_failed',
+      code: commitRes?.code || 'CRAFT_FAILED',
+    };
+  }
+  if (commitRes.idempotentReplay === true) {
+    this.state = FISHING_STATES.CAUGHT;
+    return {
+      ok: true,
+      idempotentReplay: true,
+      state: this.state,
+      fishId: fish.id,
+      ...(commitRes.receipt ? { receipt: commitRes.receipt } : {}),
+    };
+  }
+  this.state = FISHING_STATES.CAUGHT;
   if (this.sharedInventory) {
     this.sharedInventory[ingId] = (this.sharedInventory[ingId] || 0) + 1;
   }
-  this._commitCaughtYieldToDomainServices({ [ingId]: 1 }, 0);
   if (!this._freshnessByIngredient) this._freshnessByIngredient = {};
   this._freshnessByIngredient[ingId] = freshnessScore;
 
@@ -22103,6 +23382,21 @@ FishingSystemV10.prototype.strikeRodOnBiteSplash = function strikeRodOnBiteSplas
     rec.caughtCount = (rec.caughtCount || 0) + 1;
     rec.maxLengthCm = Math.max(rec.maxLengthCm || 0, lengthCm);
   }
+  const completionEmit = emitLifeCompletionReceipt({
+    tracker: this._completionTracker,
+    port: this._completionPort,
+    worldId: this._worldId,
+    actorId: this._actorId || 'player',
+    operation: 'fish_catch',
+    commitInfo: commitRes,
+    evidence: {
+      produced: commitRes.produced,
+      count: 1,
+      xpDelta: 0,
+      legacyXpTotal: this.anglerXp,
+      legacyLevel: this.anglerLevel,
+    },
+  });
 
   const result = {
     ok: true,
@@ -22117,6 +23411,8 @@ FishingSystemV10.prototype.strikeRodOnBiteSplash = function strikeRodOnBiteSplas
     cookingIngredientId: ingId,
     fishCaughtCount: 1,
     bonusCulinaryXp: timingGrade === 'perfect_splash_strike' ? 8 : 4,
+    ...(commitRes.receipt ? { receipt: commitRes.receipt } : {}),
+    ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
     messageZh: `看准【${win.stratumNameZh}】水花炸裂瞬间果断提竿（${timingGrade}）！成功钓获鲜活《${fish.name}》（体长 ${lengthCm}cm，鲜度 ${Math.round(freshnessScore * 100)}%），已入库【${ingId}】。`,
   };
   for (const cb of this._onCatchCallbacks || []) {
@@ -22372,12 +23668,24 @@ export function brewBeverageInCask(systemOrParams = {}, maybeParams = null) {
   };
 
   if (cookingSys) {
-    cookingSys.cookedDishes.push(vintageInstance);
     if (cookingSys._inventoryService && typeof cookingSys._inventoryService.addItems === 'function') {
-      cookingSys._inventoryService.addItems(cookingSys._actorId, [
-        { itemId: vintageInstance.itemId, quantity: 1 },
-      ]);
+      let addRes;
+      try {
+        addRes = cookingSys._inventoryService.addItems(cookingSys._actorId, [
+          { itemId: vintageInstance.itemId, quantity: 1 },
+        ]);
+      } catch {
+        return { ok: false, reason: 'commit_failed', code: 'CRAFT_FAILED' };
+      }
+      if (!addRes || addRes.ok !== true) {
+        return {
+          ok: false,
+          reason: addRes?.reason || 'inventory_full',
+          code: addRes?.code || 'INVENTORY_FULL',
+        };
+      }
     }
+    cookingSys.cookedDishes.push(vintageInstance);
     cookingSys.addChefXp(18 + qualityEval.starRating * 6);
   }
 
@@ -22587,6 +23895,10 @@ function _resolveWordOfMouthTier(score) {
 }
 
 FishingSystemV10.prototype.catchC7SeasonalFish = function catchC7SeasonalFish(options = {}) {
+  const cmdCheck = readOptionalLifeCommandId(options);
+  if (!cmdCheck.ok) {
+    return { ok: false, reason: 'invalid_command', messageZh: '无效的垂钓命令编号。' };
+  }
   const season = String(options.seasonId || this.envContext?.seasonId || 'spring').toLowerCase();
   const habitat = options.waterHabitat || null;
   const qty = Math.max(1, Math.min(5, Math.floor(Number(options.quantity) || 1)));
@@ -22605,12 +23917,61 @@ FishingSystemV10.prototype.catchC7SeasonalFish = function catchC7SeasonalFish(op
     (options.fishId && C7_SEASONAL_AQUATIC_FISH_BY_ID[options.fishId]) ||
     pool[Math.floor((this.rng ? this.rng() : 0.25) * pool.length) % pool.length];
 
+  let commitInfo = { ok: true, idempotentReplay: false, hasAuthoritativeReceipt: false, domain: 'farming' };
+  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
+    const actorId = this._actorId || 'player';
+    let addRes;
+    try {
+      addRes = this._inventoryService.addItems(
+        actorId,
+        [{ itemId: chosen.id, quantity: qty }],
+        cmdCheck.commandId ? { commandId: cmdCheck.commandId } : {}
+      );
+    } catch {
+      return { ok: false, reason: 'commit_failed', code: 'CRAFT_FAILED', fishId: chosen.id };
+    }
+    if (!addRes || addRes.ok !== true) {
+      return {
+        ok: false,
+        reason: addRes?.reason || 'inventory_full',
+        code: addRes?.code || 'INVENTORY_FULL',
+        fishId: chosen.id,
+      };
+    }
+    if (addRes.idempotentReplay === true) {
+      return { ok: true, idempotentReplay: true, fishId: chosen.id, receipt: addRes };
+    }
+    commitInfo = {
+      ok: true,
+      idempotentReplay: false,
+      hasAuthoritativeReceipt: true,
+      ...extractCommitMeta(addRes, 'inventory', {
+        commandId: cmdCheck.commandId,
+        actorId,
+        domain: 'farming',
+      }),
+      produced: freezeProducedItemsList(addRes.addedEntries || [{ itemId: chosen.id, quantity: qty }]),
+      receipt: addRes,
+    };
+  }
   if (this.sharedInventory && typeof this.sharedInventory === 'object') {
     this.sharedInventory[chosen.id] = (this.sharedInventory[chosen.id] || 0) + qty;
   }
-  if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-    this._inventoryService.addItems(this._actorId || 'player', [{ itemId: chosen.id, quantity: qty }]);
-  }
+  const completionEmit = emitLifeCompletionReceipt({
+    tracker: this._completionTracker,
+    port: this._completionPort,
+    worldId: this._worldId,
+    actorId: this._actorId || 'player',
+    operation: 'fish_catch',
+    commitInfo,
+    evidence: {
+      produced: commitInfo.produced ?? freezeProducedItemsList([{ itemId: chosen.id, quantity: qty }]),
+      count: qty,
+      xpDelta: 0,
+      legacyXpTotal: this.anglerXp,
+      legacyLevel: this.anglerLevel,
+    },
+  });
 
   return {
     ok: true,
@@ -22620,6 +23981,7 @@ FishingSystemV10.prototype.catchC7SeasonalFish = function catchC7SeasonalFish(op
     waterHabitat: chosen.aquaticEcologyMeta?.waterHabitat || 'river',
     quantity: qty,
     preferredBaitTag: chosen.aquaticEcologyMeta?.preferredBaitTag || null,
+    ...(completionEmit.projectionFailed ? { projectionFailed: true } : {}),
   };
 };
 
@@ -22653,6 +24015,7 @@ CookingSystemV10.prototype.prepareC7TavernDishOrBrew = function prepareC7TavernD
     ? [...secretSpec.requiredIngredients]
     : (options.consumeIngredientIds || []);
 
+  const supplyDeltas = [];
   if (reqList.length > 0) {
     for (const ingId of reqList) {
       const have = Number(supply?.[ingId] ?? this.getIngredientCount(ingId) ?? 0);
@@ -22668,8 +24031,10 @@ CookingSystemV10.prototype.prepareC7TavernDishOrBrew = function prepareC7TavernD
     }
     for (const ingId of reqList) {
       if (supply && typeof supply[ingId] === 'number') {
+        supplyDeltas.push([supply, ingId, supply[ingId]]);
         supply[ingId] = Math.max(0, supply[ingId] - batches);
       } else if (typeof this.ingredients?.[ingId] === 'number') {
+        supplyDeltas.push([this.ingredients, ingId, this.ingredients[ingId]]);
         this.ingredients[ingId] = Math.max(0, this.ingredients[ingId] - batches);
       }
     }
@@ -22685,19 +24050,42 @@ CookingSystemV10.prototype.prepareC7TavernDishOrBrew = function prepareC7TavernD
         messageZh: '庖厨食材不足，酒馆名菜与精酿须消耗真实农渔原料方可烹制。',
       };
     }
+    supplyDeltas.push([supply, candidateIng, supply[candidateIng]]);
     supply[candidateIng] -= batches;
   }
+
+  const restoreSupply = () => {
+    for (let i = supplyDeltas.length - 1; i >= 0; i -= 1) {
+      const [targetObj, key, prevVal] = supplyDeltas[i];
+      targetObj[key] = prevVal;
+    }
+  };
 
   const resolvedId = secretSpec ? secretSpec.recipeId : c7Entry.id;
   const resolvedNameZh = secretSpec ? secretSpec.nameZh : c7Entry.name;
   const portionsProduced = batches * 2;
-  w8.preparedStockById[resolvedId] = (w8.preparedStockById[resolvedId] || 0) + portionsProduced;
 
   if (this._inventoryService && typeof this._inventoryService.addItems === 'function') {
-    this._inventoryService.addItems(this._actorId || 'player', [
-      { itemId: resolvedId, quantity: portionsProduced },
-    ]);
+    let addRes;
+    try {
+      addRes = this._inventoryService.addItems(this._actorId || 'player', [
+        { itemId: resolvedId, quantity: portionsProduced },
+      ]);
+    } catch {
+      restoreSupply();
+      return { ok: false, reason: 'commit_failed', code: 'CRAFT_FAILED', entryId: resolvedId };
+    }
+    if (!addRes || addRes.ok !== true) {
+      restoreSupply();
+      return {
+        ok: false,
+        reason: addRes?.reason || 'inventory_full',
+        code: addRes?.code || 'INVENTORY_FULL',
+        entryId: resolvedId,
+      };
+    }
   }
+  w8.preparedStockById[resolvedId] = (w8.preparedStockById[resolvedId] || 0) + portionsProduced;
   this.addChefXp(16 * batches);
 
   return {
