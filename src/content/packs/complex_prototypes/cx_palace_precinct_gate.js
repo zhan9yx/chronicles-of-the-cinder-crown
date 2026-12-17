@@ -82,12 +82,15 @@ function makeMeterHelpers(g, vs, dimX, dimY, dimZ) {
  */
 function buildFlagstoneCarriageway(m, pal, lod) {
   const { boxM } = m;
+  const vs = lod === 0 ? 0.1 : 0.2;
+  const yRoadTop = 0.2;
+  const yPaveBot = Math.max(0.0, yRoadTop - vs);
 
-  // Solid granite foundation slab (y = 0..0.2)
-  boxM(-4.0, 0.0, -4.0, 4.0, 0.2, 4.0, pal.graniteDark);
+  // Solid granite foundation slab (y = 0..0.2, flush with court and stair apron on LOD0/1)
+  boxM(-4.0, 0.0, -4.0, 4.0, yRoadTop, 4.0, pal.graniteDark);
 
-  // Dressed sandstone & slate flagstone roadway (y = 0.2..0.3)
-  boxM(-4.0, 0.2, -4.0, 4.0, 0.3, 4.0, (x, y, z) => {
+  // Dressed sandstone & slate flagstone roadway on the top road voxel layer
+  boxM(-4.0, yPaveBot, -4.0, 4.0, yRoadTop, 4.0, (x, y, z) => {
     const slabX = Math.floor(x / 5);
     const slabZ = Math.floor((z + (slabX & 1) * 2) / 4);
     const seam = x % 5 === 0 || (z + (slabX & 1) * 2) % 4 === 0;
@@ -96,12 +99,12 @@ function buildFlagstoneCarriageway(m, pal, lod) {
   });
 
   // Two parallel carriage wheel-rut stone tracks running North-South (x = -1.1..-0.75 and +0.75..+1.1)
-  boxM(-1.1, 0.2, -4.0, -0.75, 0.3, 4.0, pal.graniteWorn);
-  boxM(0.75, 0.2, -4.0, 1.1, 0.3, 4.0, pal.graniteWorn);
+  boxM(-1.1, yPaveBot, -4.0, -0.75, yRoadTop, 4.0, pal.graniteWorn);
+  boxM(0.75, yPaveBot, -4.0, 1.1, yRoadTop, 4.0, pal.graniteWorn);
 
   // Protective raised granite wheel-guard curbstones along the base of both gate piers
-  boxM(-2.15, 0.2, -4.0, -1.95, 0.45, 4.0, pal.graniteMid);
-  boxM(1.95, 0.2, -4.0, 2.15, 0.45, 4.0, pal.graniteMid);
+  boxM(-2.15, yRoadTop, -4.0, -1.95, 0.45, 4.0, pal.graniteMid);
+  boxM(1.95, yRoadTop, -4.0, 2.15, 0.45, 4.0, pal.graniteMid);
   if (lod === 0) {
     // Beveled stone bollards at the +Z street corners of the gate passage
     boxM(-2.1, 0.45, 3.6, -1.9, 0.75, 3.9, pal.graniteDark);
@@ -116,9 +119,9 @@ function buildFlagstoneCarriageway(m, pal, lod) {
 function buildVaultedGatehouseMassing(m, pal, lod) {
   const { boxM, clearM } = m;
 
-  // 1. Solid outer masonry block (x = -4..+4, y = 0.3..4.0, z = -4..+4)
-  // Lower rusticated dark granite plinth (y = 0.3..1.1)
-  boxM(-4.0, 0.3, -4.0, 4.0, 1.1, 4.0, pal.graniteMid);
+  // 1. Solid outer masonry block (x = -4..+4, y = 0.2..4.0, z = -4..+4)
+  // Lower rusticated dark granite plinth (y = 0.2..1.1)
+  boxM(-4.0, 0.2, -4.0, 4.0, 1.1, 4.0, pal.graniteMid);
   // Mid warm sandstone ashlar body (y = 1.1..3.6)
   boxM(-4.0, 1.1, -4.0, 4.0, 3.6, 4.0, pal.sandstoneAshlar);
   // Upper stone cornice & stackable deck (y = 3.6..4.0)
@@ -147,7 +150,7 @@ function buildVaultedGatehouseMassing(m, pal, lod) {
   const archRise = 1.45; // Crown at y = 3.45 (clear 3.15m above y=0.3 road)
 
   // Clear rectangular lower passage completely through +/-Z
-  clearM(-archHalfW, 0.3, -4.0, archHalfW, springY, 4.0);
+  clearM(-archHalfW, 0.2, -4.0, archHalfW, springY, 4.0);
 
   // Carve smooth vaulted arch ceiling through +/-Z
   const vaultSteps = lod === 0 ? 14 : lod === 1 ? 8 : 6;
@@ -194,19 +197,19 @@ function buildVaultedGatehouseMassing(m, pal, lod) {
 function buildPortcullisAndGrooves(m, pal, lod) {
   const { boxM, clearM } = m;
 
-  // Vertical recessed stone drop-grooves cut into both gate piers (z = 2.2..2.6)
-  clearM(-2.2, 0.3, 2.25, -1.95, 3.3, 2.55);
-  clearM(1.95, 0.3, 2.25, 2.2, 3.3, 2.55);
+  // Vertical recessed stone drop-grooves cut into both gate piers (z = 2.2..2.6, 0.30m reveal depth)
+  clearM(-2.3, 0.2, 2.25, -1.95, 3.3, 2.55);
+  clearM(1.95, 0.2, 2.25, 2.3, 3.3, 2.55);
   // Overhead timber-lined portcullis slot in the vault crown
   boxM(-2.0, 3.45, 2.15, 2.0, 3.65, 2.65, pal.walnutDark);
 
-  // Half-raised forged-iron portcullis (bottom spikes hang at y = 2.15..3.45)
+  // Half-raised forged-iron portcullis (bottom spikes hang at y >= 2.05m for >= 1.85m clearance)
   const barCount = lod === 2 ? 5 : 9;
   for (let i = 0; i < barCount; i += 1) {
     const bx = -1.75 + (i / (barCount - 1)) * 3.5;
     const normX = Math.abs(bx) / 2.0;
     const yTop = Math.min(3.45, 2.0 + 1.45 * Math.sqrt(Math.max(0.05, 1 - normX * normX)));
-    const yBot = 2.15;
+    const yBot = 2.2;
     if (yTop > yBot + 0.15) {
       boxM(bx - 0.06, yBot, 2.34, bx + 0.06, yTop, 2.46, pal.ironPortcullis, 'hammered_iron');
       if (lod === 0) {
@@ -245,21 +248,21 @@ function buildGuardAlcoves(m, pal, lod) {
     const xMin = Math.min(xInner, xOuter);
     const xMax = Math.max(xInner, xOuter);
 
-    // Interior guard chamber cavity (z = -1.6..+1.4, y = 0.3..2.6)
-    clearM(xMin, 0.3, -1.6, xMax, 2.6, 1.4);
-    // Arched entry opening connecting alcove to the gate carriageway (z = -0.9..+0.9, y = 0.3..2.3)
+    // Interior guard chamber cavity (z = -1.6..+1.4, y = 0.2..2.6)
+    clearM(xMin, 0.2, -1.6, xMax, 2.6, 1.4);
+    // Arched entry opening connecting alcove to the gate carriageway (z = -0.9..+0.9, y = 0.2..2.3)
     const xDoorMin = side < 0 ? -2.2 : 1.9;
     const xDoorMax = side < 0 ? -1.9 : 2.2;
-    clearM(xDoorMin, 0.3, -0.9, xDoorMax, 2.3, 0.9);
+    clearM(xDoorMin, 0.2, -0.9, xDoorMax, 2.3, 0.9);
     // Stone lintel over the guard alcove doorway
     boxM(xDoorMin, 2.25, -1.0, xDoorMax, 2.45, 1.0, pal.sandstoneLight);
 
     // Guard stone bench along the back wall of each alcove
     const bx0 = side < 0 ? -3.45 : 3.05;
     const bx1 = side < 0 ? -3.05 : 3.45;
-    boxM(bx0, 0.3, -1.3, bx1, 0.72, 0.2, pal.graniteMid);
+    boxM(bx0, 0.2, -1.3, bx1, 0.72, 0.2, pal.graniteMid);
     // Walnut weapon & shield rack on the South side of the alcove
-    boxM(bx0, 0.3, 0.4, bx1, 1.9, 1.2, pal.walnutDark);
+    boxM(bx0, 0.2, 0.4, bx1, 1.9, 1.2, pal.walnutDark);
     if (lod <= 1) {
       // Iron spear/halberd shafts resting in the rack
       boxM(bx0 + 0.1, 0.4, 0.55, bx1 - 0.1, 2.1, 0.7, pal.ironPortcullis, 'hammered_iron');
@@ -317,15 +320,14 @@ function buildHeraldicShieldsAndSconces(m, pal, lod) {
 
 function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.round(options?.lod ?? options?.lodLevel ?? 0)));
-  // VoxelCraftGrid clamps voxelSizeMeters at 0.25m (including inside downsample()),
-  // so LOD0=0.1m (80x40x80), LOD1=0.2m (40x20x40), LOD2=0.25m (32x16x32) with exact 8x4x8m span.
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  // Native 3-tier LODs within VoxelCraftGrid's 0.25m ceiling:
+  // LOD0=0.10m (80x40x80), LOD1=0.20m (40x20x40), LOD2=0.25m (32x16x32), exact 8x4x8m span.
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     graniteDark: paint('ashlar', 0x4e4c49),
@@ -347,16 +349,19 @@ function build(options = {}) {
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
 
   if (lod === 2) {
-    // Lean LOD2 vaulted gatehouse silhouette (exact 8x4x8m, bufMinY === 0, single material)
+    // Lean LOD2 vaulted gatehouse silhouette at 0.25m (32x16x32, exact 8x4x8m, single channel)
     const { boxM, clearM } = m;
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.4, 4.0, pal.roadSlate);
-    boxM(-4.0, 0.4, -4.0, 4.0, 4.0, 4.0, pal.sandstoneAshlar);
-    boxM(-4.0, 0.4, -4.0, 4.0, 1.2, 4.0, pal.graniteMid);
-    boxM(-4.0, 3.6, -4.0, 4.0, 4.0, 4.0, pal.sandstoneLight);
-    // Clear +/-Z carriageway tunnel (4.0m wide x 3.2m tall)
-    clearM(-2.0, 0.4, -4.0, 2.0, 3.2, 4.0);
-    // Simple portcullis header bar
-    boxM(-2.0, 2.8, 2.8, 2.0, 3.2, 3.2, pal.ironPortcullis);
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x73716e);
+    boxM(-4.0, 0.25, -4.0, 4.0, 4.0, 4.0, 0xc2aa88);
+    boxM(-4.0, 0.25, -4.0, 4.0, 1.0, 4.0, 0x6b6863);
+    boxM(-4.0, 3.5, -4.0, 4.0, 4.0, 4.0, 0xd9c7a9);
+    // Clear +/-Z carriageway tunnel (4.0m wide x 3.0m tall above y = 0.25m road)
+    clearM(-2.0, 0.25, -4.0, 2.0, 3.25, 4.0);
+    // Stepped portcullis header bar (y >= 2.75m, clear 2.50m)
+    boxM(-2.0, 2.75, 2.25, 2.0, 3.25, 2.75, 0x292d33);
+    // Heraldic shield silhouette accents on +Z piers
+    boxM(-3.5, 2.5, 3.75, -2.5, 3.25, 4.0, 0x852026);
+    boxM(2.5, 2.5, 3.75, 3.5, 3.25, 4.0, 0x852026);
   } else {
     // 1. Flagstone carriageway with parallel carriage wheel ruts & curbstones
     buildFlagstoneCarriageway(m, pal, lod);

@@ -7,7 +7,7 @@
  * and sandstone flanking plinths with lotus newel posts and relief balustrades,
  * midpoint ceremonial bronze tripods (unlit), and four 4.0m tall bronze standard
  * pillars with hanging brocade pennants and cold pierced lantern finials.
- * Builds 3 true resolution LODs (0.1m / 0.2m / 0.4m).
+ * Builds 3 true resolution LODs (0.10m / 0.20m / 0.25m).
  */
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -66,19 +66,19 @@ function buildCeremonialPaving(g, m, vs, lod) {
   const ochreTile = paint('glaze', 0xc8993b);
   const brassStud = paint('metal', 0xc49c48);
 
-  // Full 8m x 8m grounded foundation slab (gy = 0 => bufMinY === 0)
-  m.boxM(-4.0, 0.0, -4.0, 4.0, 0.18, 4.0, subBase, 1);
+  // Full 8m x 8m grounded foundation slab (LOD0: 0..0.20m, LOD1: 0..0.20m, LOD2: 0..0.25m)
+  const yTop = lod === 0 ? 1 : 0;
+  g.box(0, 0, 0, g.dimX - 1, yTop, g.dimZ - 1, subBase, 1);
 
-  const yTop = m.gy(0.2);
-  const xStart = m.gx(-3.0);
-  const xEnd = m.gx(3.0);
-  const zStart = m.gz(-4.0);
-  const zEnd = m.gz(4.0);
+  const xStart = Math.max(0, Math.round(1.0 / vs));
+  const xEnd = Math.min(g.dimX - 1, Math.round(7.0 / vs) - 1);
+  const zStart = 0;
+  const zEnd = g.dimZ - 1;
 
   for (let z = zStart; z <= zEnd; z += 1) {
-    const mz = z * vs - 4.0;
+    const mz = (z + 0.5) * vs - 4.0;
     for (let x = xStart; x <= xEnd; x += 1) {
-      const mx = x * vs - 4.0;
+      const mx = (x + 0.5) * vs - 4.0;
       const absX = Math.abs(mx);
 
       if (absX <= 1.25) {
@@ -127,11 +127,12 @@ function buildCeremonialPaving(g, m, vs, lod) {
     }
   }
 
-  // Subtle brass corner pins along imperial relief way curbs (LOD0 & LOD1)
+  // Subtle flush brass corner pins along imperial relief way curbs (LOD0 & LOD1)
   if (lod <= 1) {
+    const yPinM = yTop * vs;
     for (const zPin of [-3.0, -1.0, 1.0, 3.0]) {
       for (const s of [-1, 1]) {
-        m.boxM(s * 1.15 - 0.06, 0.2, zPin - 0.06, s * 1.15 + 0.06, 0.25, zPin + 0.06, brassStud, 'hammered_brass');
+        m.boxM(s * 1.15 - 0.06, yPinM, zPin - 0.06, s * 1.15 + 0.06, yPinM, zPin + 0.06, brassStud, 'hammered_brass');
       }
     }
   }
@@ -310,16 +311,47 @@ function buildCeremonialPillars(g, m, lod) {
   }
 }
 
+function buildCourtLod2(g) {
+  // Lean 0.25m (32x16x32) far-LOD silhouette: flat-shaded bands preserve silhouette,
+  // 4.0m bronze standard pillars, flanking balustrades, and full 6.0m clear avenue (y = 0.25m).
+  g.box(0, 0, 0, 31, 0, 31, 0x616d79, 1);
+  g.box(11, 0, 0, 20, 0, 31, 0xd6cab6, 1);
+  g.box(14, 0, 0, 17, 0, 31, 0xc8993b, 1);
+  for (const side of [-1, 1]) {
+    const xPlinth0 = side > 0 ? 28 : 0;
+    const xPlinth1 = side > 0 ? 31 : 3;
+    const xWall = side > 0 ? 31 : 0;
+    const xRail = side > 0 ? 29 : 2;
+    g.box(xPlinth0, 0, 0, xPlinth1, 1, 31, 0xd2c7b4, 1);
+    g.box(xWall, 2, 0, xWall, 3, 31, 0x8f2c22, 1);
+    g.box(xWall, 4, 0, xWall, 4, 31, 0xd19f38, 1);
+    g.box(xRail, 2, 1, xRail, 5, 30, 0xebe5da, 1);
+    // Midpoint ceremonial tripod urn at z = 0 (vz = 15..16)
+    g.box(xRail, 2, 15, xRail, 6, 16, 0x4f5c50, 1);
+    // Four 4.0m bronze standard pillars with crimson/gold pennants reaching y = 4.0m (vy = 15)
+    for (const pz of [5, 25]) {
+      const zSign = pz > 15 ? -1 : 1;
+      g.box(xRail, 2, pz, xRail + (side > 0 ? 1 : -1), 4, pz + 1, 0xe6dfd3, 1);
+      g.box(xRail, 5, pz, xRail, 13, pz + 1, 0x626f5e, 1);
+      g.box(xRail, 7, pz + zSign * 2, xRail, 12, pz + zSign * 3, 0xa22422, 1);
+      g.box(xRail, 14, pz, xRail, 15, pz + 1, 0xd1a74b, 1);
+    }
+  }
+  g.clearBox(4, 1, 0, 27, 15, 31);
+}
+
 function buildCourtGrid(lodLevel) {
   const lod = lodLevel === 2 ? 2 : lodLevel === 1 ? 1 : 0;
-  const vs = lod === 2 ? 0.4 : lod === 1 ? 0.2 : 0.1;
+  const vs = lod === 2 ? 0.25 : lod === 1 ? 0.2 : 0.1;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
   const g = grid(dimX, dimY, dimZ, vs);
-  // Ensure LOD2 voxelSize (0.4m) is preserved past VoxelCraftGrid's 0.25m clamp
-  g.voxelSizeMeters = vs;
+  if (lod === 2) {
+    buildCourtLod2(g);
+    return g;
+  }
 
   const m = createMapper(g, vs);
 
@@ -327,8 +359,11 @@ function buildCourtGrid(lodLevel) {
   buildFlankingBalustrades(g, m, lod);
   buildCeremonialPillars(g, m, lod);
 
-  // Guarantee clear 5.6m processional avenue above the paving slab
-  m.clearM(-2.8, 0.28, -4.0, 2.8, 4.0, 4.0);
+  // Guarantee clear 5.6m processional avenue above the paving slab without wiping top paving
+  const floorTopY = lod === 0 ? 1 : 0;
+  const clearX0 = Math.max(0, Math.round(1.2 / vs));
+  const clearX1 = Math.min(dimX - 1, Math.round(6.8 / vs) - 1);
+  g.clearBox(clearX0, floorTopY + 1, 0, clearX1, dimY - 1, dimZ - 1);
 
   return g;
 }
@@ -344,6 +379,7 @@ export default Object.freeze({
     const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = Number.isFinite(rawLod) ? (rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0) : 0;
     const g = buildCourtGrid(lod);
+    options?.inspectGrid?.(g, 'root');
     // Grid is already constructed at exact target LOD resolution
     const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;

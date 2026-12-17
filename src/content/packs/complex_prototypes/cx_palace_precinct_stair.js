@@ -92,33 +92,41 @@ function rampElevationAtZ(z) {
 function buildTerraceBaseAndFlanks(m, pal, lod) {
   const { boxM, clearM } = m;
 
-  // 1. Full 8m x 8m granite foundation slab (y = 0..0.2)
-  boxM(-4.0, 0.0, -4.0, 4.0, 0.2, 4.0, pal.graniteDark);
+  // Lower approach apron and upper terrace align to exact 0.10 / 0.20 / 0.25 m voxel grids.
+  const yApron = lod === 2 ? 0.25 : 0.2;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
 
-  // 2. +Z lower ceremonial approach apron (z = +3.1..+4.0, y = 0.2..0.28)
-  boxM(-4.0, 0.2, 3.1, 4.0, 0.3, 4.0, (x, y, z) => {
+  // 1. Full 8m x 8m granite foundation slab
+  boxM(-4.0, 0.0, -4.0, 4.0, yApron, 4.0, pal.graniteDark);
+
+  // 2. +Z lower ceremonial approach apron (z = +3.0..+4.0, flush at y = yApron)
+  boxM(-4.0, Math.max(0.0, yApron - vs), 3.0, 4.0, yApron, 4.0, (x, y, z) => {
     const seam = x % 4 === 0 || z % 4 === 0;
     return seam ? pal.graniteDark(x, y, z) : pal.bluestoneLight(x, y, z);
   });
 
-  // 3. -Z upper hall terrace platform (z = -4.0..-3.0, y = 0.2..4.0 aligning with 2F hall floor)
-  boxM(-4.0, 0.2, -4.0, 4.0, 0.9, -3.0, pal.graniteMid);
+  // 3. -Z upper hall terrace platform (z = -4.0..-3.0, y = yApron..4.0 aligning with 2F hall floor)
+  boxM(-4.0, yApron, -4.0, 4.0, 0.9, -3.0, pal.graniteMid);
   boxM(-4.0, 0.9, -4.0, 4.0, 3.8, -3.0, pal.sandstoneAshlar);
   // Dressed bluestone & white-jade terrace paving at y = 3.8..4.0
+  const halfX = Math.round(4.0 / vs);
+  const runnerHalf = Math.round(1.2 / vs);
   boxM(-4.0, 3.8, -4.0, 4.0, 4.0, -3.0, (x, y, z) => {
     const seam = x % 4 === 0 || z % 4 === 0;
     if (seam) return pal.graniteDark(x, y, z);
-    return Math.abs(x - 40) < 12 ? pal.jadeMarble(x, y, z) : pal.bluestoneLight(x, y, z);
+    return Math.abs(x - halfX) < runnerHalf ? pal.jadeMarble(x, y, z) : pal.bluestoneLight(x, y, z);
   });
 
-  // 4. Stepped structural stone sub-body beneath the stair climb (z = -3.0..+3.1)
-  const slices = lod === 2 ? 8 : 16;
-  for (let i = 0; i < slices; i += 1) {
-    const zFront = 3.1 - (i / slices) * 6.1;
-    const zBack = 3.1 - ((i + 1) / slices) * 6.1;
-    const yTop = rampElevationAtZ(zBack) - 0.1;
-    if (yTop > 0.25) {
-      boxM(-4.0, 0.2, zBack, 4.0, Math.min(0.9, yTop), zFront, pal.graniteMid);
+  // 4. Stepped structural stone sub-body beneath the stair climb (z = -3.0..+3.0)
+  // Keep each sub-body slice strictly under the quantized 19-step stair soffit so it never pokes through a tread.
+  const steps = 19;
+  for (let i = 0; i < steps; i += 1) {
+    const zFront = 3.0 - (i / steps) * 6.0;
+    const zBack = 3.0 - ((i + 1) / steps) * 6.0;
+    const yStepTop = 0.2 + (i + 1) * 0.2;
+    const yTop = Math.max(yApron, yStepTop - vs);
+    if (yTop > yApron) {
+      boxM(-4.0, yApron, zBack, 4.0, Math.min(0.9, yTop), zFront, pal.graniteMid);
       if (yTop > 0.9) {
         boxM(-4.0, 0.9, zBack, 4.0, yTop, zFront, pal.sandstoneAshlar);
       }
@@ -144,15 +152,20 @@ function buildTerraceBaseAndFlanks(m, pal, lod) {
  */
 function buildCeremonialStairFlights(m, pal, lod) {
   const { boxM } = m;
-
-  const steps = lod === 0 ? 14 : lod === 1 ? 10 : 7;
+  const vs = lod === 0 ? 0.1 : 0.2;
+  // 19 equal 0.20m risers from y = 0.20m apron to y = 4.00m terrace over z = +3.0..-3.0m
+  // (tread >= 0.30m on LOD0, >= 0.20m on LOD1; stays within KinematicCapsule maxStepUp = 0.30m).
+  const steps = 19;
+  const runVoxels = Math.round(6.0 / vs);
+  const startVZ = Math.round(7.0 / vs); // z = +3.0m
   for (let i = 0; i < steps; i += 1) {
-    const t0 = i / steps;
-    const t1 = (i + 1) / steps;
-    const zFront = 3.1 - t0 * 6.1;
-    const zBack = 3.1 - t1 * 6.1;
-    const yTop = 0.25 + t1 * 3.75;
-    const yBot = Math.max(0.2, yTop - 0.35);
+    const vzFront = startVZ - Math.round((i * runVoxels) / steps);
+    const vzBack = startVZ - Math.round(((i + 1) * runVoxels) / steps);
+    const zFront = vzFront * vs - 4.0;
+    const zBack = vzBack * vs - 4.0;
+    const yTop = 0.2 + (i + 1) * 0.2;
+    const yBot = Math.max(0.2, yTop - 0.2 - vs);
+    const yCapBot = Math.max(yBot, yTop - vs);
 
     // West stair flight (x = -3.2..-1.1) & East stair flight (x = +1.1..+3.2)
     for (const [x0, x1] of [
@@ -160,15 +173,17 @@ function buildCeremonialStairFlights(m, pal, lod) {
       [1.1, 3.2],
     ]) {
       // Bluestone step riser
-      boxM(x0, yBot, zBack, x1, yTop - 0.09, zFront, pal.bluestoneDark);
+      if (yCapBot > yBot) {
+        boxM(x0, yBot, zBack, x1, yCapBot, zFront, pal.bluestoneDark);
+      }
       // Pale white-marble / bluestone tread cap
-      boxM(x0, yTop - 0.09, zBack, x1, yTop, zFront, (x, y, z) => {
+      boxM(x0, yCapBot, zBack, x1, yTop, zFront, (x, y, z) => {
         const edge = i % 2 === 0;
         return edge ? pal.jadeMarble(x, y, z) : pal.bluestoneLight(x, y, z);
       });
       // Gilded bronze nosing inlay on ceremonial quarter-landing steps (LOD0/1)
       if (lod <= 1 && (i === 0 || i === Math.floor(steps / 2) || i === steps - 1)) {
-        boxM(x0 + 0.15, yTop - 0.08, zFront - 0.1, x1 - 0.15, yTop, zFront, pal.bronzeTrim, 'gilded_trim');
+        boxM(x0 + 0.2, yCapBot, zFront - vs, x1 - 0.2, yTop, zFront, pal.bronzeTrim, 'gilded_trim');
       }
     }
   }
@@ -186,8 +201,8 @@ function buildCentralDanbiRamp(m, pal, lod) {
   for (let i = 0; i < segments; i += 1) {
     const t0 = i / segments;
     const t1 = (i + 1) / segments;
-    const zFront = 3.1 - t0 * 6.1;
-    const zBack = 3.1 - t1 * 6.1;
+    const zFront = 3.0 - t0 * 6.0;
+    const zBack = 3.0 - t1 * 6.0;
     const ySurf = Math.min(3.85, 0.28 + t1 * 3.57);
 
     // Raised white-jade curbing rails framing both sides of the Danbi stone (x = +/-0.85..+/-1.1)
@@ -234,8 +249,8 @@ function buildJadeMarbleBalustrades(m, pal, lod) {
     // 1. Stepped marble balustrade coping rail & carved balustrade panels (栏板)
     const railSteps = lod === 2 ? 7 : 12;
     for (let i = 0; i < railSteps; i += 1) {
-      const zFront = 3.2 - (i / railSteps) * 6.5;
-      const zBack = 3.2 - ((i + 1) / railSteps) * 6.5;
+      const zFront = 3.0 - (i / railSteps) * 6.2;
+      const zBack = 3.0 - ((i + 1) / railSteps) * 6.2;
       const yBase = rampElevationAtZ((zFront + zBack) * 0.5);
 
       // Lower marble curb & upper coping handrail (clamped within 4.0m envelope)
@@ -286,15 +301,14 @@ function buildJadeMarbleBalustrades(m, pal, lod) {
 
 function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.round(options.lod ?? options.lodLevel ?? 0)));
-  // VoxelCraftGrid clamps voxelSizeMeters at 0.25m (including inside downsample()),
-  // so LOD0=0.1m (80x40x80), LOD1=0.2m (40x20x40), LOD2=0.25m (32x16x32) with exact 8x4x8m span.
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  // Native 3-tier LODs within VoxelCraftGrid's 0.25m ceiling:
+  // LOD0=0.10m (80x40x80), LOD1=0.20m (40x20x40), LOD2=0.25m (32x16x32), exact 8x4x8m span.
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
   const g = grid(dimX, dimY, dimZ, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     graniteDark: paint('ashlar', 0x4f4e4c),
@@ -315,21 +329,31 @@ function build(options = {}) {
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
 
   if (lod === 2) {
-    // Lean LOD2 silhouette (single material, exact 8x4x8m, bufMinY === 0)
+    // Lean LOD2 silhouette at 0.25m (32x16x32, single channel, exact 8x4x8m, bufMinY === 0).
+    // 15 equal 0.25m risers from y = 0.25m apron to y = 4.00m terrace over z = +3.0..-3.0m
+    // (24 Z voxels; every step rises 0.25m <= maxStepUp = 0.30m).
     const { boxM } = m;
-    boxM(-4.0, 0.0, -4.0, 4.0, 0.4, 4.0, pal.graniteDark);
-    const steps = 8;
+    boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x4f4e4c);
+    const steps = 15;
+    const runVoxels = 24;
+    const startVZ = 28; // z = +3.0m
     for (let i = 0; i < steps; i += 1) {
-      const zFront = 3.2 - (i / steps) * 6.4;
-      const zBack = 3.2 - ((i + 1) / steps) * 6.4;
-      const yTop = 0.4 + ((i + 1) / steps) * 3.6;
-      boxM(-4.0, 0.4, zBack, 4.0, yTop, zFront, i % 2 === 0 ? pal.sandstoneAshlar : pal.bluestoneLight);
-      boxM(-1.2, yTop - 0.4, zBack, 1.2, yTop, zFront, pal.jadeMarbleLight);
+      const vzFront = startVZ - Math.round((i * runVoxels) / steps);
+      const vzBack = startVZ - Math.round(((i + 1) * runVoxels) / steps);
+      const zFront = vzFront * 0.25 - 4.0;
+      const zBack = vzBack * 0.25 - 4.0;
+      const yTop = 0.25 + (i + 1) * 0.25;
+      boxM(-4.0, 0.25, zBack, 4.0, yTop, zFront, i % 2 === 0 ? 0xc2ab8c : 0x879199);
+      boxM(-1.0, Math.max(0.25, yTop - 0.25), zBack, 1.0, yTop, zFront, 0xebe8df);
+      if (yTop < 4.0) {
+        boxM(-4.0, yTop, zBack, -3.25, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9);
+        boxM(3.25, yTop, zBack, 4.0, Math.min(4.0, yTop + 0.5), zFront, 0xd9d5c9);
+      }
     }
-    boxM(-4.0, 0.4, -4.0, 4.0, 4.0, -3.2, pal.sandstoneAshlar);
-    boxM(-4.0, 3.6, -4.0, 4.0, 4.0, -3.2, pal.jadeMarble);
-    boxM(-4.0, 0.4, 3.2, -3.2, 1.2, 4.0, pal.jadeMarbleLight);
-    boxM(3.2, 0.4, 3.2, 4.0, 1.2, 4.0, pal.jadeMarbleLight);
+    boxM(-4.0, 0.25, -4.0, 4.0, 4.0, -3.0, 0xc2ab8c);
+    boxM(-4.0, 3.75, -4.0, 4.0, 4.0, -3.0, 0xd9d5c9);
+    boxM(-4.0, 0.25, 3.25, -3.25, 1.25, 4.0, 0xebe8df);
+    boxM(3.25, 0.25, 3.25, 4.0, 1.25, 4.0, 0xebe8df);
   } else {
     // 1. Full 8m x 8m granite base, +Z approach apron, -Z upper terrace & stepped flanks
     buildTerraceBaseAndFlanks(m, pal, lod);

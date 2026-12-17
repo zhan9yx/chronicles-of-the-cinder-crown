@@ -51,20 +51,35 @@ function clampInt(v, lo, hi) {
   return n < lo ? lo : n > hi ? hi : n;
 }
 
-/**
- * Builds the 8m x 4m x 8m stackable palace courtyard arcade bay at the requested LOD.
- * LOD0: 80x40x80 @ 0.1m, LOD1: 40x20x40 @ 0.2m, LOD2: 20x10x20 @ 0.4m.
- */
-function build(options = {}) {
-  const rawLod = options.lod ?? options.lodLevel ?? 0;
-  const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
-  const W = Math.round(8 / vs);
-  const H = Math.round(4 / vs);
-  const D = Math.round(8 / vs);
+function buildArcadeLod2(g) {
+  // Lean 0.25m (32x16x32) far-LOD arcade silhouette: preserves -X wall, +X wide open arch,
+  // flank balustrades, +-Z transverse vault ribs, and flat 4.0m stackable deck.
+  g.box(0, 0, 0, 31, 0, 31, 0xdcd3c1, 1);
+  g.box(6, 0, 0, 25, 0, 31, 0xe2dbd0, 1);
+  // -X solid outer ashlar wall with recessed blind niches
+  g.box(0, 1, 0, 2, 14, 31, 0xc2b7a3, 1);
+  g.box(0, 1, 0, 2, 3, 31, 0x7e766b, 1);
+  for (const cz of [6, 15, 25]) g.box(2, 4, cz - 2, 2, 10, cz + 2, 0x52575e, 1);
+  // +X courtyard-facing arcade spandrel, piers, and low flank balustrades
+  g.box(29, 10, 0, 31, 14, 31, 0xc2b7a3, 1);
+  g.clearBox(29, 1, 6, 31, 12, 25);
+  g.clearBox(29, 13, 9, 31, 13, 22);
+  g.box(29, 14, 15, 31, 14, 16, 0xd6ad4f, 1);
+  for (const [z0, z1] of [[3, 5], [26, 28]]) g.box(29, 1, z0, 30, 3, z1, 0xdcd3c1, 1);
+  for (const [z0, z1] of [[0, 2], [29, 31]]) {
+    g.box(29, 1, z0, 31, 2, z1, 0x7e766b, 1);
+    g.box(29, 3, z0, 31, 8, z1, 0xdcd3c1, 1);
+    g.box(29, 9, z0, 31, 9, z1, 0xb3a58e, 1);
+  }
+  // +-Z transverse stone vault ribs (clear height >= 3.0m)
+  for (const [z0, z1] of [[0, 1], [15, 16], [30, 31]]) g.box(3, 13, z0, 28, 14, z1, 0xc2b7a3, 1);
+  // Flat upper deck reaching y = 4.0m with +X cornice
+  g.box(0, 14, 0, 31, 14, 31, 0xe8dec8, 1);
+  g.box(0, 15, 0, 31, 15, 31, 0xc2b7a3, 1);
+  g.box(30, 15, 0, 31, 15, 31, 0xdcd3c1, 1);
+}
 
-  const g = grid(W, H, D, vs);
-  g.voxelSizeMeters = vs;
+function buildArcadeDetailed(g, W, H, D, vs, lod) {
 
   const pal = {
     // Palace limestone ashlar, pale marble paving & dark slate trim
@@ -127,7 +142,6 @@ function build(options = {}) {
       let mat = 1;
       if (onDiamond) {
         floorFn = pal.brassBright;
-        mat = 'metal';
       } else if (onRunnerEdge) {
         floorFn = pal.slateRecess;
       } else {
@@ -184,8 +198,10 @@ function build(options = {}) {
       // Proud pale limestone blind-arch archivolt ring
       const iyArch0 = clampInt(toY(topY), 0, H - 1);
       const iyArch1 = clampInt(toY(topY + 0.18), 0, H - 1);
-      if (iyArch1 >= iyArch0) {
-        g.box(toX(-3.32), iyArch0, iz, toX(-3.14) - 1, iyArch1, iz, pal.stoneLight, 1);
+      const ixRing0 = toX(-3.32);
+      const ixRing1 = toX(-3.14) - 1;
+      if (iyArch1 >= iyArch0 && ixRing1 >= ixRing0) {
+        g.box(ixRing0, iyArch0, iz, ixRing1, iyArch1, iz, pal.stoneLight, 1);
       }
     }
 
@@ -201,9 +217,9 @@ function build(options = {}) {
 
     // Unlit cast-bronze wall sconce bracket on the two inner pilasters
     if (lod <= 1 && Math.abs(pz) < 2.0) {
-      boxM(-3.12, 1.92, pz - 0.1, -2.98, 2.38, pz + 0.1, pal.bronzeDark, 'metal');
-      boxM(-3.04, 2.04, pz - 0.06, -2.68, 2.16, pz + 0.06, pal.bronzeMid, 'metal');
-      boxM(-2.82, 2.16, pz - 0.12, -2.62, 2.28, pz + 0.12, pal.brassBright, 'metal');
+      boxM(-3.12, 1.92, pz - 0.1, -2.98, 2.38, pz + 0.1, pal.bronzeDark, 1);
+      boxM(-3.04, 2.04, pz - 0.06, -2.68, 2.16, pz + 0.06, pal.bronzeMid, 1);
+      boxM(-2.82, 2.16, pz - 0.12, -2.62, 2.28, pz + 0.12, pal.brassBright, 1);
       // Unlit wax-pillar sconce cup (no emissive or flame voxels)
       boxM(-2.78, 2.28, pz - 0.06, -2.66, 2.48, pz + 0.06, pal.pavingPale, 1);
     }
@@ -238,7 +254,7 @@ function build(options = {}) {
         iyRing1,
         iz,
         isKey ? pal.brassBright : pal.stoneLight,
-        isKey && lod <= 1 ? 'metal' : 1,
+        1,
       );
     }
   }
@@ -262,7 +278,7 @@ function build(options = {}) {
     // Robust octagonal/square stone column shaft
     boxM(3.32, 0.82, pz - 0.26, 3.86, 2.02, pz + 0.26, pal.stoneLight, 1);
     // Bronze necking collar & flared limestone impost capital
-    boxM(3.26, 1.96, pz - 0.3, 3.92, 2.08, pz + 0.3, pal.bronzeMid, lod <= 1 ? 'metal' : 1);
+    boxM(3.26, 1.96, pz - 0.3, 3.92, 2.08, pz + 0.3, pal.bronzeMid, 1);
     boxM(3.18, 2.08, pz - 0.38, 4.0, 2.34, pz + 0.38, pal.stoneWarm, 1);
   }
 
@@ -284,7 +300,7 @@ function build(options = {}) {
       for (let iy = iyBot; iy <= iyTop; iy += 1) {
         const isEdge = iy === iyBot;
         const fn = isEdge && isCrown ? pal.brassBright : isEdge ? pal.stoneLight : pal.stoneBase;
-        const mat = isEdge && isCrown && lod <= 1 ? 'metal' : 1;
+        const mat = 1;
         for (let iz = iz0; iz <= iz1; iz += 1) {
           g.set(ix, iy, iz, fn(ix, iy, iz), mat);
         }
@@ -300,7 +316,7 @@ function build(options = {}) {
   }
   // Gilded bronze ceiling medallions centered in the two vaulted bays (z = -1.85, +1.85)
   for (const mz of [-1.85, 1.85]) {
-    if (lod <= 1) boxM(-0.32, 3.44, mz - 0.32, 0.32, 3.6, mz + 0.32, pal.brassBright, 'metal');
+    if (lod <= 1) boxM(-0.32, 3.44, mz - 0.32, 0.32, 3.6, mz + 0.32, pal.brassBright, 1);
   }
 
   // Flat stackable upper stone deck reaching y = 4.0m across the full 8m x 8m envelope
@@ -308,6 +324,23 @@ function build(options = {}) {
   // Stepped carved limestone courtyard cornice molding along +X eaves (x = 3.45..4.0m)
   boxM(3.45, 3.66, -4.0, 4.0, 3.84, 4.0, pal.stoneLight, 1);
   boxM(3.65, 3.84, -4.0, 4.0, 4.0, 4.0, pal.stoneWarm, 1);
+}
+
+/**
+ * Builds the 8m x 4m x 8m stackable palace courtyard arcade bay at the requested LOD.
+ * LOD0: 80x40x80 @ 0.10m, LOD1: 40x20x40 @ 0.20m, LOD2: 32x16x32 @ 0.25m.
+ */
+function build(options = {}) {
+  const rawLod = options.lod ?? options.lodLevel ?? 0;
+  const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
+  const W = Math.round(8 / vs);
+  const H = Math.round(4 / vs);
+  const D = Math.round(8 / vs);
+  const g = grid(W, H, D, vs);
+  if (lod === 2) buildArcadeLod2(g);
+  else buildArcadeDetailed(g, W, H, D, vs, lod);
+  options?.inspectGrid?.(g, 'root');
 
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;

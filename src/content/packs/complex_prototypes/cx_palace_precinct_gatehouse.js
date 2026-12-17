@@ -51,20 +51,42 @@ function clampInt(v, lo, hi) {
   return n < lo ? lo : n > hi ? hi : n;
 }
 
-/**
- * Builds the 8m x 4m x 8m palace gatehouse winch-chamber module at the requested LOD.
- * LOD0: 80x40x80 @ 0.1m, LOD1: 40x20x40 @ 0.2m, LOD2: 20x10x20 @ 0.4m.
- */
-function build(options = {}) {
-  const rawLod = options.lod ?? options.lodLevel ?? 0;
-  const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
-  const W = Math.round(8 / vs);
-  const H = Math.round(4 / vs);
-  const D = Math.round(8 / vs);
+function buildGatehouseLod2(g) {
+  // Lean 0.25m (32x16x32) far-LOD gatehouse silhouette: preserves +-X doorways,
+  // +Y hatch, +Z battlements and heraldic tablet, winch core, and 0.25m-stepped interior stair.
+  g.box(0, 0, 0, 31, 0, 31, 0x6c6861, 1);
+  // Side walls (-X, +X) with open 2.5m x 2.5m doorways (vz = 11..20, vy = 1..10)
+  g.box(0, 1, 0, 2, 14, 30, 0xa8a194, 1);
+  g.box(29, 1, 0, 31, 14, 30, 0xa8a194, 1);
+  g.box(0, 1, 0, 2, 2, 30, 0x6c6861, 1);
+  g.box(29, 1, 0, 31, 2, 30, 0x6c6861, 1);
+  g.clearBox(0, 1, 11, 2, 10, 20);
+  g.clearBox(29, 1, 11, 31, 10, 20);
+  g.box(0, 11, 10, 2, 11, 21, 0x422a19, 1);
+  g.box(29, 11, 10, 31, 11, 21, 0x422a19, 1);
+  // Rear courtyard wall (-Z) with twin windows
+  g.box(0, 1, 0, 31, 14, 2, 0xa8a194, 1);
+  g.clearBox(5, 5, 0, 8, 9, 2);
+  g.clearBox(23, 5, 0, 26, 9, 2);
+  // Front defensive facade (+Z) with three arrow slits, gilded tablet, and battlements to y = 4.0m
+  g.box(0, 1, 28, 31, 14, 30, 0xa8a194, 1);
+  g.box(0, 1, 28, 31, 2, 30, 0x6c6861, 1);
+  for (const ax of [6, 15, 25]) g.clearBox(ax, 4, 28, ax, 9, 30);
+  g.box(10, 10, 31, 21, 12, 31, 0xd4a437, 1);
+  g.box(15, 11, 31, 16, 11, 31, 0x8c231e, 1);
+  g.box(0, 14, 30, 31, 14, 31, 0xa8a194, 1);
+  for (const [x0, x1] of [[0, 4], [8, 12], [19, 23], [27, 31]]) g.box(x0, 15, 31, x1, 15, 31, 0xc9c1b2, 1);
+  // Portcullis windlass massing and 14-step inter-floor stair (0.25m rise <= maxStepUp)
+  g.box(10, 1, 22, 21, 7, 25, 0x694529, 1);
+  for (let s = 0; s < 14; s += 1) {
+    g.box(13, 1 + s, 4 + s, 18, 1 + s, 4 + s, 0x94663b, 1);
+  }
+  // Upper stone deck with central +Y hatch (vx/vz = 11..20 -> 2.5m x 2.5m)
+  g.box(0, 15, 0, 31, 15, 29, 0xa8a194, 1);
+  g.clearBox(11, 14, 11, 20, 15, 20);
+}
 
-  const g = grid(W, H, D, vs);
-  g.voxelSizeMeters = vs;
+function buildGatehouseDetailed(g, W, H, D, vs, lod) {
 
   const pal = {
     // Fortified palace ashlar limestone, flagging & dark granite plinths
@@ -129,7 +151,6 @@ function build(options = {}) {
       if (inChainGrate) {
         const bar = Math.floor((xm + 4) / 0.25) & 1;
         floorFn = bar === 0 ? pal.ironDark : pal.stoneSlate;
-        mat = bar === 0 ? 'metal' : 1;
       } else {
         const tu = Math.floor((xm + 4) / 0.8);
         const tv = Math.floor((zm + 4) / 0.8);
@@ -167,8 +188,8 @@ function build(options = {}) {
     boxM(x0, 0.2, -1.42, x1, 2.8, -1.2, pal.stoneLight, 1);
     boxM(x0, 0.2, 1.2, x1, 2.8, 1.42, pal.stoneLight, 1);
     boxM(x0, 2.8, -1.5, x1, 3.08, 1.5, pal.oakDark, 1);
-    boxM(x0, 2.8, -1.35, x1, 2.9, -1.2, pal.ironDark, 'metal');
-    boxM(x0, 2.8, 1.2, x1, 2.9, 1.35, pal.ironDark, 'metal');
+    boxM(x0, 2.8, -1.35, x1, 2.9, -1.2, pal.ironDark, 1);
+    boxM(x0, 2.8, 1.2, x1, 2.9, 1.35, pal.ironDark, 1);
   }
 
   // 3. Rear Courtyard Guard Wall (-Z: z = -4.0..-3.3m) with Twin Splayed Guard Windows
@@ -199,8 +220,8 @@ function build(options = {}) {
 
   // Gilded Imperial Heraldic Lintel Stone Tablet on +Z facade (x = -1.45..1.45, y = 2.55..3.15m)
   boxM(-1.5, 2.55, 3.62, 1.5, 3.16, 3.86, pal.stoneLight, 1);
-  boxM(-1.35, 2.65, 3.76, 1.35, 3.06, 3.92, pal.goldMain, 'metal');
-  boxM(-0.42, 2.62, 3.8, 0.42, 3.12, 3.96, pal.goldBright, 'metal');
+  boxM(-1.35, 2.65, 3.76, 1.35, 3.06, 3.92, pal.goldMain, 1);
+  boxM(-0.42, 2.62, 3.8, 0.42, 3.12, 3.96, pal.goldBright, 1);
   boxM(-0.22, 2.74, 3.88, 0.22, 2.98, 3.98, pal.shieldRed, 1);
 
   // Corbeled Stone Machicolation Brackets & Crenellated Battlement Merlons (z = 3.6..4.0m, y = 3.2..4.0m)
@@ -225,20 +246,20 @@ function build(options = {}) {
   for (const sx of [-1.55, 1.55]) {
     boxM(sx - 0.2, 0.2, 1.52, sx + 0.2, 0.5, 2.55, pal.oakDark, 1);
     boxM(sx - 0.16, 0.5, 1.65, sx + 0.16, 1.88, 2.42, pal.oakMid, 1);
-    boxM(sx - 0.2, 1.15, 1.62, sx + 0.2, 1.32, 2.45, pal.ironDark, 'metal');
-    boxM(sx - 0.2, 1.72, 1.68, sx + 0.2, 1.9, 2.38, pal.ironMid, 'metal');
+    boxM(sx - 0.2, 1.15, 1.62, sx + 0.2, 1.32, 2.45, pal.ironDark, 1);
+    boxM(sx - 0.2, 1.72, 1.68, sx + 0.2, 1.9, 2.38, pal.ironMid, 1);
   }
   // Heavy top oak cross-tie beam & horizontal oak-and-iron windlass drum
   boxM(-1.65, 1.75, 1.88, 1.65, 1.96, 2.2, pal.oakDark, 1);
   boxM(-1.38, 1.12, 1.8, 1.38, 1.64, 2.28, pal.oakWarm, 1);
   // Wrought-iron chain drum collars & twin vertical portcullis lifting chains descending to grate
   for (const cx of [-0.9, 0.9]) {
-    boxM(cx - 0.2, 1.06, 1.74, cx + 0.2, 1.7, 2.34, pal.ironDark, 'metal');
-    boxM(cx - 0.08, 0.2, 1.98, cx + 0.08, 1.12, 2.14, pal.ironMid, 'metal');
+    boxM(cx - 0.2, 1.06, 1.74, cx + 0.2, 1.7, 2.34, pal.ironDark, 1);
+    boxM(cx - 0.08, 0.2, 1.98, cx + 0.08, 1.12, 2.14, pal.ironMid, 1);
   }
   // Spoked iron ratchet wheel & oak capstan hand-levers on right side (+X) of winch
-  boxM(1.75, 0.96, 1.64, 1.92, 1.8, 2.44, pal.ironDark, 'metal');
-  boxM(1.9, 1.3, 1.96, 2.22, 1.46, 2.12, pal.ironMid, 'metal');
+  boxM(1.75, 0.96, 1.64, 1.92, 1.8, 2.44, pal.ironDark, 1);
+  boxM(1.9, 1.3, 1.96, 2.22, 1.46, 2.12, pal.ironMid, 1);
   boxM(2.02, 0.82, 1.98, 2.16, 1.94, 2.1, pal.oakWarm, 1);
   boxM(2.02, 1.32, 1.48, 2.16, 1.44, 2.6, pal.oakWarm, 1);
 
@@ -257,24 +278,27 @@ function build(options = {}) {
     for (let i = 0; i < count; i += 1) {
       const sx = rx0 + 0.26 + ((rx1 - rx0 - 0.52) * i) / Math.max(1, count - 1);
       boxM(sx - 0.05, 0.46, -3.04, sx + 0.05, 1.95, -2.94, pal.oakWarm, 1);
-      boxM(sx - 0.08, 1.95, -3.06, sx + 0.08, 2.38, -2.92, pal.steelBright, 'metal');
+      boxM(sx - 0.08, 1.95, -3.06, sx + 0.08, 2.38, -2.92, pal.steelBright, 1);
     }
     // Round crimson-and-gold guard shield resting on lower rack front
     const midX = (rx0 + rx1) * 0.5;
     boxM(midX - 0.32, 0.46, -2.8, midX + 0.32, 1.1, -2.66, pal.shieldRed, 1);
-    boxM(midX - 0.12, 0.66, -2.7, midX + 0.12, 0.9, -2.62, pal.goldMain, 'metal');
+    boxM(midX - 0.12, 0.66, -2.7, midX + 0.12, 0.9, -2.62, pal.goldMain, 1);
   }
 
   // 7. Inter-Floor Heavy Timber Staircase rising from -Z bay up into central +Y hatch
   // Leaves +-X rampart-link corridor unobstructed on the floor while meeting the [0, 4, 0] hatch
-  const stepCount = lod === 2 ? 6 : 12;
+  // with step risers quantized within KinematicCapsule maxStepUp = 0.30m on all 3 LODs.
+  const floorTopM = (floorTopY + 1) * vs;
+  const stepRiseM = lod === 2 ? 0.25 : 0.2;
+  const stepCount = lod === 2 ? 14 : 17;
+  const zRunStart = -3.0;
+  const zRunLen = lod === 2 ? 3.5 : 3.4;
   for (let s = 0; s < stepCount; s += 1) {
-    const t0 = s / stepCount;
-    const t1 = (s + 1) / stepCount;
-    const sy0 = 0.2 + t0 * 3.45;
-    const sy1 = 0.2 + t1 * 3.45;
-    const sz0 = -2.85 + t0 * 2.75;
-    const sz1 = sz0 + 0.38;
+    const sy0 = floorTopM + s * stepRiseM;
+    const sy1 = Math.min(3.75, floorTopM + (s + 1) * stepRiseM);
+    const sz0 = zRunStart + (s / stepCount) * zRunLen;
+    const sz1 = zRunStart + ((s + 1) / stepCount) * zRunLen + (lod === 0 ? 0.1 : 0);
     boxM(-0.78, sy0, sz0, 0.78, sy1, sz1, pal.oakWarm, 1);
     // Side dark-oak stair stringer rails
     boxM(-0.92, sy0, sz0, -0.78, Math.min(3.85, sy1 + 0.35), sz1, pal.oakDark, 1);
@@ -304,8 +328,25 @@ function build(options = {}) {
     [-1.28, 1.28],
     [1.28, 1.28],
   ]) {
-    boxM(hx - 0.1, 3.68, hz - 0.1, hx + 0.1, 3.98, hz + 0.1, pal.ironDark, 'metal');
+    boxM(hx - 0.1, 3.68, hz - 0.1, hx + 0.1, 3.98, hz + 0.1, pal.ironDark, 1);
   }
+}
+
+/**
+ * Builds the 8m x 4m x 8m palace gatehouse winch-chamber module at the requested LOD.
+ * LOD0: 80x40x80 @ 0.10m, LOD1: 40x20x40 @ 0.20m, LOD2: 32x16x32 @ 0.25m.
+ */
+function build(options = {}) {
+  const rawLod = options.lod ?? options.lodLevel ?? 0;
+  const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
+  const W = Math.round(8 / vs);
+  const H = Math.round(4 / vs);
+  const D = Math.round(8 / vs);
+  const g = grid(W, H, D, vs);
+  if (lod === 2) buildGatehouseLod2(g);
+  else buildGatehouseDetailed(g, W, H, D, vs, lod);
+  options?.inspectGrid?.(g, 'root');
 
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;
