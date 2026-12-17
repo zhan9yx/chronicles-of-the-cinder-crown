@@ -1407,8 +1407,8 @@ test('MonsterTactics, CampSimulation, WildPopulation, and CombatChoices preserve
     assert.equal(snap.rejectedRecords, 0);
     assert.equal(snap.observerErrors, 0);
     const decisions = snap.entries.filter((e) => e.kind === 'decision');
-    assert.equal(decisions.length, 1);
-    assert.equal(decisions[0].recordedChoice.id, offOut.chosenId);
+    assert.equal(decisions.length, 2); // target selection + action selection after WP-21R
+    assert.equal(decisions.at(-1).recordedChoice.id, offOut.chosenId);
     assert.equal(replayCausalTrace(snap).ok, true);
     trace.dispose();
   }

@@ -668,7 +668,7 @@ test('WP-21G: HostRaidEncounter validates active worldId reader, authority, expl
   assert.equal(pf.gameSec, 300);
   assert.equal(pf.tick, 5);
   fx.raid.advanceBots();
-  assert.equal(observerHits, 1);
+  assert.equal(observerHits, 2); // target selection + action selection after WP-21R
   assert.equal(fx.raid.lastBotOutcomes.at(-1)?.status, 'action');
 
   // 2. Constructor-time invalid worldId/authority/getFrame & getter traps.

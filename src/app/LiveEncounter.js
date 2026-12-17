@@ -8,9 +8,25 @@ import {
   revalidateCombatAction,
 } from '../ai/CombatChoices.js';
 import { SPECIES } from '../ai/ecology/SpeciesEcology.js';
+import { MOVE_MATRIX, listLegalMoves } from '../ai/ecology/MoveRepertoire.js';
 
 const warnings={stack:'向标记靠拢，分担冲击。',spread:'散开，保持距离。',tether:'注意连线。',ring:'离开环形危险区。'};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const RANGE_EPS=0.05;
+const MOVE_BY_SKILL=new Map(Object.values(MOVE_MATRIX).flat().map(m=>[m.skillId,m]));
+
+function readOwnEnumerableSyncFn(obj,key) {
+  if (!obj || typeof obj!=='object') return null;
+  const desc=Object.getOwnPropertyDescriptor(obj,key);
+  if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc,'value')) return null;
+  const fn=desc.value;
+  if (typeof fn!=='function') return null;
+  const tag=Object.prototype.toString.call(fn);
+  if (tag==='[object AsyncFunction]' || tag==='[object GeneratorFunction]' || tag==='[object AsyncGeneratorFunction]') {
+    return null;
+  }
+  return fn;
+}
 
 // The scene owns VFX callbacks. The pipeline owns contact, cancellation and clock.
 // The domain engine remains the sole owner of HP, action points, saves and rolls.
@@ -22,6 +38,7 @@ export class LiveEncounter extends HybridEncounter {
     super({combat:g.combatService,epoch,mode,catalog,
       control:id=>raid.slots.get(id),
       contact:intent=>{
+        const skill=catalog.get(intent.skillId);
         const reach=resolveSkillReach(catalog,intent.skillId);
         if (!reach) return false;
         const fromUnit=g.combatService.getCombatant(intent.actorId);
@@ -31,9 +48,33 @@ export class LiveEncounter extends HybridEncounter {
             return false;
           }
         }
-        if (!reach.requiresLOS) return true;
         const from=fromUnit?.position;
         const to=toUnit?.position ?? intent.targetPoint;
+        if (skill?.domain==='ecology') {
+          const move=MOVE_BY_SKILL.get(intent.skillId);
+          if (move && fromUnit) {
+            const fromActor=this.actor(intent.actorId);
+            if (!fromActor) return false;
+            const species=this._speciesFor(fromUnit);
+            const legal=listLegalMoves({
+              actor:{
+                ...fromActor,
+                ...(Array.isArray(species?.weaponClasses) ? {weaponClasses:species.weaponClasses} : {}),
+              },
+              target:null,
+              moves:[move],
+              ready:()=>true,
+              ignoreRange:true,
+            });
+            if (legal.length===0) return false;
+          }
+          if (from && to && reach.rangeM>0) {
+            const d=distance(from,to);
+            if (d>reach.rangeM+RANGE_EPS) return false;
+            if (reach.minM>0 && d<reach.minM-RANGE_EPS) return false;
+          }
+        }
+        if (!reach.requiresLOS) return true;
         if (!from || !to || distance(from,to)<0.01) return true;
         if (typeof g.worldPorts?.spatial?.check==='function') {
           try {
@@ -172,9 +213,77 @@ export class LiveEncounter extends HybridEncounter {
     };
   }
 
-  _pickTarget(actorUnit,candidateUnits,preferredTargetId,frame) {
+  _resolveChooseIntent(opts=null) {
+    if (opts && typeof opts==='object' && Object.prototype.hasOwnProperty.call(opts,'chooseIntent')) {
+      const desc=Object.getOwnPropertyDescriptor(opts,'chooseIntent');
+      if (desc && desc.enumerable && Object.prototype.hasOwnProperty.call(desc,'value')) {
+        if (desc.value===null) return null;
+        const fn=readOwnEnumerableSyncFn(opts,'chooseIntent');
+        if (fn) return fn;
+      }
+    }
+    return readOwnEnumerableSyncFn(this.world.game.worldPorts,'chooseIntent');
+  }
+
+  _selectionFor(actorId,opts=null) {
+    if (typeof actorId!=='string' || !actorId) return null;
+    if (opts && typeof opts==='object' && Object.prototype.hasOwnProperty.call(opts,'selection')) {
+      const desc=Object.getOwnPropertyDescriptor(opts,'selection');
+      if (desc && desc.enumerable && Object.prototype.hasOwnProperty.call(desc,'value')) {
+        return desc.value ?? null;
+      }
+      return null;
+    }
+    const ports=this.world.game.worldPorts;
+    if (typeof ports?.getRoleSelection==='function') {
+      try { return ports.getRoleSelection(actorId) ?? null; } catch { return null; }
+    }
+    const table=ports?.roleSelections;
+    if (table instanceof Map) return table.get(actorId) ?? null;
+    if (Array.isArray(table)) {
+      for (let i=0; i<table.length; i+=1) {
+        const row=table[i];
+        if (!row || typeof row!=='object') continue;
+        const desc=Object.getOwnPropertyDescriptor(row,'actorId');
+        if (desc && desc.enumerable && Object.prototype.hasOwnProperty.call(desc,'value') && desc.value===actorId) {
+          return row;
+        }
+      }
+      return null;
+    }
+    if (table && typeof table==='object' && actorId!=='__proto__' && actorId!=='constructor' && actorId!=='prototype') {
+      const desc=Object.getOwnPropertyDescriptor(table,actorId);
+      if (desc && desc.enumerable && Object.prototype.hasOwnProperty.call(desc,'value')) {
+        return desc.value ?? null;
+      }
+    }
+    if (typeof this.world.wild?.getRoleSelection==='function') {
+      try { return this.world.wild.getRoleSelection(actorId) ?? null; } catch { return null; }
+    }
+    if (typeof this.world.wild?.camps?.getRoleSelection==='function') {
+      try { return this.world.wild.camps.getRoleSelection(actorId) ?? null; } catch { return null; }
+    }
+    return null;
+  }
+
+  _hasCommandSeat(actorId,opts=null) {
+    if (typeof actorId!=='string' || !actorId) return false;
+    if (typeof opts?.commandSeat==='boolean') return opts.commandSeat;
+    if (opts?.commandSeatId!==undefined) return opts.commandSeatId===actorId;
+    const ports=this.world.game.worldPorts;
+    if (typeof ports?.hasCommandSeat==='function') {
+      try { return ports.hasCommandSeat(actorId)===true; } catch { return false; }
+    }
+    if (ports?.commandSeatId!==undefined) return ports.commandSeatId===actorId;
+    if (ports?.commandSeatIds instanceof Set) return ports.commandSeatIds.has(actorId);
+    if (Array.isArray(ports?.commandSeatIds)) return ports.commandSeatIds.includes(actorId);
+    return false;
+  }
+
+  _pickTarget(actorUnit,candidateUnits,preferredTargetId,frame,chooseIntentPort=undefined) {
     if (!actorUnit || !candidateUnits.length) return null;
     const ports=this.world.game.worldPorts;
+    const observer=chooseIntentPort===undefined ? this._resolveChooseIntent() : chooseIntentPort;
     const picked=selectCombatTarget({
       actor:actorUnit,
       targets:candidateUnits,
@@ -185,6 +294,7 @@ export class LiveEncounter extends HybridEncounter {
       smartCasterFocus:Boolean(this.combat.engine.difficultyConfig?.aiFocusSquishyCasters),
       roll:ports?.decisionRoll,
       canSee:(a,b,m)=>this._canSee(a,b,m),
+      ...(observer ? {chooseIntent:observer} : {}),
     });
     if (!picked || picked.ok===false || !picked.targetId) return null;
     return this.actor(picked.targetId);
@@ -242,6 +352,9 @@ export class LiveEncounter extends HybridEncounter {
     const tactics=opts.tactics ?? this.tacticsEnabled;
     const known=Array.isArray(opts.known) ? opts.known : (ports?.getKnown?.(id) ?? []);
     const effective=opts.effective!==undefined ? opts.effective : this._effectiveFor(id);
+    const selection=this._selectionFor(id,opts);
+    const commandSeat=this._hasCommandSeat(id,opts);
+    const chooseIntentPort=this._resolveChooseIntent(opts);
 
     const decision=chooseCombatAction({
       actor:actorSnap,
@@ -267,6 +380,8 @@ export class LiveEncounter extends HybridEncounter {
       isAllowedMove,
       species,
       role:opts.role ?? slot?.role ?? u.role,
+      selection,
+      commandSeat,
       safePoints:opts.safePoints ?? null,
       escape:opts.escape ?? null,
       home:opts.home ?? null,
@@ -286,7 +401,7 @@ export class LiveEncounter extends HybridEncounter {
       maxCandidates:opts.maxCandidates,
       maxLookahead:opts.maxLookahead,
       tacticalLoad:opts.tacticalLoad,
-      chooseIntent:typeof opts.chooseIntent==='function'?opts.chooseIntent:(typeof ports?.chooseIntent==='function'?ports.chooseIntent:null),
+      ...(chooseIntentPort ? {chooseIntent:chooseIntentPort} : {}),
     });
     this.lastDecision=decision;
 
@@ -335,6 +450,7 @@ export class LiveEncounter extends HybridEncounter {
         requireActiveTurn:turnBased,
         activeActorId:activeId,
         species,
+        selection,
       });
       if (!preCheck.ok) {
         return {ok:false,status:'rejected',kind:'idle',actorId:id,reason:preCheck.reason,decision};
@@ -371,6 +487,7 @@ export class LiveEncounter extends HybridEncounter {
           requireActiveTurn:turnBased,
           activeActorId:activeId,
           species,
+          selection,
         });
         if (!postCheck.ok) {
           if (postCheck.reason==='out_of_range' || postCheck.reason==='too_close') {
@@ -504,6 +621,7 @@ export class LiveEncounter extends HybridEncounter {
     let telegraphs=opts.telegraphs ?? [];
     let callouts=opts.callouts ?? [];
     const policyFrame=this._policyFrame(this.clock.simMs);
+    const chooseIntentPort=this._resolveChooseIntent(opts);
     if (active.faction==='party' && !proposal && raid.slots.has(id)) {
       const stepFrame={
         simMs:this.clock.simMs,dtMs:100,telegraphs,revision:this.epoch,tick:this.world.tickId ?? 0,
@@ -517,12 +635,12 @@ export class LiveEncounter extends HybridEncounter {
       telegraphs=stepped.telegraphs;
       callouts=stepped.callouts;
       const enemyUnits=stepped.enemies.map(e=>this.combat.getCombatant(e.actorId)).filter(u=>u && u.hp>0);
-      preferredTarget=this._pickTarget(active,enemyUnits,stepped.enemies[0]?.actorId ?? null,policyFrame);
+      preferredTarget=this._pickTarget(active,enemyUnits,stepped.enemies[0]?.actorId ?? null,policyFrame,chooseIntentPort);
     } else if (active.faction!=='party') {
       const allyUnits=[...raid.slots.keys()].map(key=>this.combat.getCombatant(key)).filter(u=>u && u.hp>0);
       const allies=allyUnits.map(u=>this.actor(u.id)).filter(a=>a?.alive);
       const preferred=raid.threat.get(id)?.choose({simMs:this.clock.simMs,dtMs:0},allies);
-      preferredTarget=this._pickTarget(active,allyUnits,preferred,policyFrame);
+      preferredTarget=this._pickTarget(active,allyUnits,preferred,policyFrame,chooseIntentPort);
     }
     const result=this.advanceNpc(this.actor(id),preferredTarget,proposal,{
       ...opts,

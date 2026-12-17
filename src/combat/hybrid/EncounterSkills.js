@@ -492,6 +492,7 @@ export function createEncounterCatalog(extra = []) {
     add(move.skillId, actionId, move.clip, {
       domain: 'ecology', cooldownMs: move.cooldownMs,
       ...(move.requiredPart ? { requiredPart: move.requiredPart } : {}),
+      ...(move.weaponClass === 'bow' ? { requires: { parts: ['arm_l', 'arm_r'] } } : {}),
     });
   }
   for (const [id, skill] of compileSkills([...definitions, ...extra])) {
@@ -582,6 +583,50 @@ export function combatActor(unit, slot) {
   if (Number.isFinite(unit.abilities?.INT)) actor.intelligence = unit.abilities.INT;
   else if (Number.isFinite(unit.intelligence)) actor.intelligence = unit.intelligence;
   else if (Number.isFinite(unit.int)) actor.intelligence = unit.int;
+
+  const occupiedDesc = Object.getOwnPropertyDescriptor(unit, 'occupiedHands');
+  if (occupiedDesc && occupiedDesc.enumerable && Object.hasOwn(occupiedDesc, 'value') && occupiedDesc.value) {
+    const raw = occupiedDesc.value;
+    if (Array.isArray(raw)) {
+      actor.occupiedHands = raw.filter(v => typeof v === 'string' && v.trim());
+    } else if (raw instanceof Set) {
+      actor.occupiedHands = [...raw].filter(v => typeof v === 'string' && v.trim());
+    } else if (typeof raw === 'object') {
+      const proto = Object.getPrototypeOf(raw);
+      if (proto === Object.prototype || proto === null) {
+        const copy = {};
+        for (const k of Object.keys(raw)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          const d = Object.getOwnPropertyDescriptor(raw, k);
+          if (!d || !d.enumerable || !Object.hasOwn(d, 'value') || !d.value) continue;
+          copy[k] = typeof d.value === 'string' ? d.value : true;
+        }
+        actor.occupiedHands = copy;
+      }
+    }
+  }
+  const occPartsDesc = Object.getOwnPropertyDescriptor(unit, 'occupiedParts');
+  if (occPartsDesc && occPartsDesc.enumerable && Object.hasOwn(occPartsDesc, 'value') && Array.isArray(occPartsDesc.value)) {
+    actor.occupiedParts = occPartsDesc.value.filter(v => typeof v === 'string' && v.trim());
+  }
+  if (unit.handsOccupied === true) actor.handsOccupied = true;
+  if (unit.bothHandsFree === false) actor.bothHandsFree = false;
+  const readOffHand = raw => {
+    if (typeof raw === 'string' && raw.trim()) return raw.trim();
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const d = Object.getOwnPropertyDescriptor(raw, 'id');
+      if (d && d.enumerable && Object.hasOwn(d, 'value') && typeof d.value === 'string' && d.value.trim()) {
+        return d.value.trim();
+      }
+    }
+    return null;
+  };
+  const offHandId = readOffHand(Object.getOwnPropertyDescriptor(unit, 'offHand')?.value)
+    ?? readOffHand(unit.equipped && typeof unit.equipped === 'object'
+      ? Object.getOwnPropertyDescriptor(unit.equipped, 'offHand')?.value : null)
+    ?? readOffHand(unit.equippedSlots && typeof unit.equippedSlots === 'object'
+      ? Object.getOwnPropertyDescriptor(unit.equippedSlots, 'offHand')?.value : null);
+  if (offHandId) actor.offHand = offHandId;
 
   return actor;
 }

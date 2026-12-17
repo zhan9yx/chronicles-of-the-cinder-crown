@@ -82,6 +82,14 @@ const INCAPACITATING_IDS = new Set([
   'dead',
 ]);
 
+const NATURAL_WEAPON_CLASSES = new Set(['unarmed', 'claw', 'bite', 'tail', 'breath']);
+const FAST_ASSASSIN_ARCHETYPES = new Set(['light_slash', 'thrust', 'leap']);
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_ROLE_ID_RE = /^[a-z][a-z0-9_]{0,63}$/;
+const KNOWN_ROLE_IDS = new Set(['none', 'warrior', 'tank', 'archer', 'assassin', 'mage', 'healer']);
+const BACKLINE_ROLE_IDS = new Set(['archer', 'mage', 'healer']);
+const BOW_MIN_RANGE_FALLBACK = 3;
+
 const MOVE_BY_SKILL = new Map(
   Object.values(MOVE_MATRIX)
     .flat()
@@ -135,6 +143,248 @@ function safeCall(fn, ...args) {
   } catch {
     return { ok: false, missing: false, value: undefined };
   }
+}
+
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnEnumerableSyncFn(obj, key) {
+  if (!obj || typeof obj !== 'object') return null;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return null;
+  const fn = desc.value;
+  if (typeof fn !== 'function') return null;
+  const tag = Object.prototype.toString.call(fn);
+  if (tag === '[object AsyncFunction]' || tag === '[object GeneratorFunction]' || tag === '[object AsyncGeneratorFunction]') {
+    return null;
+  }
+  return fn;
+}
+
+function swallowThenable(value) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return;
+  try {
+    let cursor = value;
+    while (cursor !== null) {
+      const desc = Object.getOwnPropertyDescriptor(cursor, 'then');
+      if (desc) {
+        if (hasOwn(desc, 'value') && typeof desc.value === 'function') {
+          desc.value.call(value, () => {}, () => {});
+        }
+        return;
+      }
+      cursor = Object.getPrototypeOf(cursor);
+    }
+  } catch {
+    // Isolate malformed thenables.
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) deepFreeze(value[i], seen);
+    return Object.freeze(value);
+  }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i += 1) deepFreeze(value[keys[i]], seen);
+  return Object.freeze(value);
+}
+
+function rollCacheKey(purpose, ordinal) {
+  if (typeof purpose !== 'string' || typeof ordinal !== 'number' || !Number.isFinite(ordinal)) return null;
+  return JSON.stringify([purpose, cleanZero(ordinal)]);
+}
+
+function freezeCachedRollValue(value) {
+  if (value === null || typeof value !== 'object') return value;
+  try {
+    return deepFreeze(structuredClone(value));
+  } catch {
+    return hasOwn(value, 'ok') && value.ok === false && typeof value.reason === 'string'
+      ? Object.freeze({ ok: false, reason: value.reason })
+      : undefined;
+  }
+}
+
+function invokeObservedChooseIntent(observer, intentInput) {
+  if (!observer || observer === chooseIntent) return chooseIntent(intentInput);
+  const rawRoll = intentInput.roll;
+  const hasRollFn = typeof rawRoll === 'function';
+  const cachedDraws = new Map();
+  const recordedInput = hasRollFn
+    ? {
+      ...intentInput,
+      roll: function recordedDecisionRoll(purpose, ordinal) {
+        const key = rollCacheKey(purpose, ordinal);
+        if (key !== null && cachedDraws.has(key)) {
+          const hit = cachedDraws.get(key);
+          if (hit.threw) throw new Error('roll_failed');
+          return hit.value;
+        }
+        try {
+          const value = rawRoll(purpose, ordinal);
+          if (key !== null) cachedDraws.set(key, { threw: false, value: freezeCachedRollValue(value) });
+          return value;
+        } catch (err) {
+          if (key !== null) cachedDraws.set(key, { threw: true, value: undefined });
+          throw err;
+        }
+      },
+    }
+    : intentInput;
+  const authoritative = chooseIntent(recordedInput);
+  const cloneSource = {
+    self: intentInput.self,
+    known: intentInput.known,
+    candidates: intentInput.candidates,
+    frame: intentInput.frame,
+    ...(hasRollFn ? {} : { roll: rawRoll }),
+  };
+  let cloned;
+  try {
+    cloned = deepFreeze(structuredClone(cloneSource));
+  } catch {
+    return authoritative;
+  }
+  let active = true;
+  const replayRoll = hasRollFn
+    ? function replayDecisionRoll(purpose, ordinal) {
+      if (!active) return fail('observer_inactive');
+      const key = rollCacheKey(purpose, ordinal);
+      if (key === null || !cachedDraws.has(key)) return fail('roll_unavailable');
+      const hit = cachedDraws.get(key);
+      if (hit.threw) throw new Error('roll_failed');
+      return hit.value;
+    }
+    : undefined;
+  const observedInput = hasRollFn ? Object.freeze({ ...cloned, roll: replayRoll }) : cloned;
+  try {
+    swallowThenable(observer(observedInput));
+  } catch {
+    // Isolate observer failures so authoritative combat decisions never change.
+  } finally {
+    active = false;
+  }
+  return authoritative;
+}
+
+function readRoleSelection(raw, actorId) {
+  if (raw === undefined || raw === null || !isPlainRecord(raw)) return null;
+  const keys = Reflect.ownKeys(raw);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return null;
+    const desc = Object.getOwnPropertyDescriptor(raw, k);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return null;
+  }
+  if (hasOwn(raw, 'ok') && raw.ok !== true) return null;
+  if (hasOwn(raw, 'actorId') && actorId !== null && raw.actorId !== actorId) return null;
+  const roleId = raw.roleId;
+  if (typeof roleId !== 'string' || !VALID_ROLE_ID_RE.test(roleId)) return null;
+  const tags = new Set();
+  if (hasOwn(raw, 'tags') && raw.tags !== undefined) {
+    if (!Array.isArray(raw.tags)) return null;
+    for (let i = 0; i < raw.tags.length; i += 1) {
+      const t = raw.tags[i];
+      if (typeof t !== 'string' || !VALID_ROLE_ID_RE.test(t)) return null;
+      tags.add(t);
+    }
+  }
+  return {
+    roleId,
+    knownRole: KNOWN_ROLE_IDS.has(roleId),
+    tags,
+    tagList: Object.freeze([...tags].sort(compareCodePoint)),
+  };
+}
+
+function hasEquippedClass(equippedIds, weaponClass) {
+  if (!Array.isArray(equippedIds) || equippedIds.length === 0) return false;
+  const moves = MOVE_MATRIX[weaponClass];
+  if (!moves || moves.length === 0) return false;
+  const clips = moves.map(m => m.clip);
+  for (let i = 0; i < equippedIds.length; i += 1) {
+    const id = equippedIds[i];
+    if (typeof id !== 'string' || !id) continue;
+    const hit = listLegalMoves({
+      actor: {
+        actorId: 'probe',
+        pos: { x: 0, y: 0, z: 0 },
+        alive: true,
+        hpRatio: 1,
+        controlled: true,
+        incapacitated: false,
+        interrupted: false,
+        parts: ['arm_l', 'arm_r'],
+        brokenParts: [],
+        equippedIds: [id],
+        availableActions: clips,
+      },
+      moves,
+      ready: () => true,
+      ignoreRange: true,
+    });
+    if (hit.length > 0) return true;
+  }
+  return false;
+}
+
+function withUnitHandState(actor, unit) {
+  if (!unit || typeof unit !== 'object') return actor;
+  const patch = {};
+  let changed = false;
+  const copyIfMissing = key => {
+    if (readOwn(actor, key) !== undefined) return;
+    const val = readOwn(unit, key);
+    if (val !== undefined) {
+      patch[key] = val;
+      changed = true;
+    }
+  };
+  copyIfMissing('occupiedHands');
+  copyIfMissing('occupiedParts');
+  copyIfMissing('handsOccupied');
+  copyIfMissing('bothHandsFree');
+  copyIfMissing('offHand');
+  if (readOwn(actor, 'offHand') === undefined && patch.offHand === undefined) {
+    const eq = readOwn(unit, 'equipped');
+    const eqSlots = readOwn(unit, 'equippedSlots');
+    const off = (isPlainRecord(eq) ? readOwn(eq, 'offHand') : undefined)
+      ?? (isPlainRecord(eqSlots) ? readOwn(eqSlots, 'offHand') : undefined);
+    if (off !== undefined) {
+      patch.offHand = off;
+      changed = true;
+    }
+  }
+  return changed ? { ...actor, ...patch } : actor;
+}
+
+function hasHandConflictForMove(actor, unit, move) {
+  if (!move || NATURAL_WEAPON_CLASSES.has(move.weaponClass)) return false;
+  const equippedIds = Array.isArray(actor?.equippedIds) ? actor.equippedIds : [];
+  if (!hasEquippedClass(equippedIds, move.weaponClass)) return false;
+  const probeActor = withUnitHandState({
+    ...actor,
+    actorId: isNonEmptyStr(actor?.actorId) ? actor.actorId : 'probe',
+    pos: isFinitePos(actor?.pos) ? actor.pos : { x: 0, y: 0, z: 0 },
+    alive: true,
+    hpRatio: 1,
+    controlled: true,
+    incapacitated: false,
+    interrupted: false,
+    parts: ['arm_l', 'arm_r'],
+    brokenParts: [],
+    weaponClasses: [move.weaponClass],
+    equippedIds,
+    availableActions: [move.clip],
+  }, unit);
+  const res = listLegalMoves({ actor: probeActor, moves: [move], ready: () => true, ignoreRange: true });
+  return res.length === 0;
 }
 
 function isPointWalkable(pos, actorId, isWalkable, isAllowedMove, fromPos) {
@@ -831,6 +1081,8 @@ function makeOutcome({
   reasons = [],
   chosenId = null,
   proposal = undefined,
+  roleId = undefined,
+  command = undefined,
 }) {
   const frozenDest = destination && isFinitePos(destination) ? clonePos(destination) : null;
   const frozenAction = action
@@ -862,11 +1114,20 @@ function makeOutcome({
     reasons: Object.freeze([...reasons]),
     chosenId,
     proposal: resolvedProposal,
+    ...(roleId !== undefined ? { roleId, command: command ?? null } : {}),
   });
 }
 
-function gatherLegalSkills(catalog, actor, unit, species, condIds, { budget, effectiveCost, ready, role, reactionOnly }) {
-  if (!(catalog instanceof Map)) return [];
+function gatherLegalSkills(catalog, actor, unit, species, condIds, {
+  budget,
+  effectiveCost,
+  ready,
+  role,
+  selection = null,
+  parsedSelection = null,
+  reactionOnly,
+}) {
+  if (!(catalog instanceof Map)) return { skills: [], bowDrawBlocked: false, hasBowEquipped: false, hasLegalWeaponMelee: false };
   const augmented = {
     ...actor,
     conditions: [...condIds],
@@ -878,17 +1139,21 @@ function gatherLegalSkills(catalog, actor, unit, species, condIds, { budget, eff
     ready,
     context: actor.skillContext ?? {},
   });
-  const hasRig = Boolean(species || (Array.isArray(actor.availableActions) && actor.availableActions.length > 0));
+  const availActions = Array.isArray(actor.availableActions) ? actor.availableActions : [];
+  const hasDeclaredRig = Boolean(species && availActions.length > 0);
+  const hasRig = Boolean(species || availActions.length > 0);
+  const ecoActor = withUnitHandState({
+    ...augmented,
+    ...(Array.isArray(species?.weaponClasses) ? { weaponClasses: species.weaponClasses } : {}),
+  }, unit);
   const ecologyAllowed = hasRig
     ? new Set(
       listLegalMoves({
-        actor: {
-          ...augmented,
-          ...(Array.isArray(species?.weaponClasses) ? { weaponClasses: species.weaponClasses } : {}),
-        },
+        actor: ecoActor,
         target: null,
         ready: ready ?? (() => true),
         role,
+        selection,
         ignoreRange: true,
       }).map(m => m.skillId)
     )
@@ -921,25 +1186,68 @@ function gatherLegalSkills(catalog, actor, unit, species, condIds, { budget, eff
     }
   }
 
-  const result = [...byKey.values()];
-  // For species actors with a declared rig, avoid fabricating raw melee fallbacks when natural limbs are broken
-  // unless unarmed or an equipped weapon is legal; keep rescue/interrupt skills intact.
-  if (species) {
-    if (ecologyAllowed.size > 0) {
-      const ecoActions = new Set(result.filter(e => e.isEco).map(e => e.meta.actionId));
-      return result
-        .filter(e => e.isEco || !ecoActions.has(e.meta.actionId) || isSkillRescue(e.meta) || isSkillInterrupt(e.meta))
-        .sort((a, b) => compareCodePoint(a.meta.skillId, b.meta.skillId));
-    }
-    const allowsUnarmed = Array.isArray(species.weaponClasses) && species.weaponClasses.includes('unarmed');
-    const hasEquipped = Array.isArray(actor.equippedIds) && actor.equippedIds.length > 0;
-    if (Array.isArray(actor.availableActions) && actor.availableActions.length > 0 && !allowsUnarmed && !hasEquipped) {
-      return result
-        .filter(e => e.meta.actionId !== 'basic_melee' && e.meta.actionId !== 'basic_ranged')
-        .sort((a, b) => compareCodePoint(a.meta.skillId, b.meta.skillId));
-    }
+  let result = [...byKey.values()];
+  const equippedIds = Array.isArray(actor.equippedIds) ? actor.equippedIds : [];
+  const hasBowEquipped = hasEquippedClass(equippedIds, 'bow');
+  const bowMove = MOVE_MATRIX.bow[0];
+  const parts = Array.isArray(actor.parts) ? actor.parts : [];
+  const brokenParts = Array.isArray(actor.brokenParts) ? actor.brokenParts : [];
+  const armBroken = (parts.includes('arm_r') && brokenParts.includes('arm_r')) ||
+    (parts.includes('arm_l') && brokenParts.includes('arm_l'));
+  const bowHandBlocked = hasBowEquipped && hasHandConflictForMove(actor, unit, bowMove);
+  const ecoEntries = result.filter(e => e.isEco);
+  const hasLegalBow = ecoEntries.some(e => MOVE_BY_SKILL.get(e.meta.skillId)?.weaponClass === 'bow');
+  const hasLegalProjectile = ecoEntries.some(e => MOVE_BY_SKILL.get(e.meta.skillId)?.archetype === 'projectile');
+  const hasLegalWeaponMelee = ecoEntries.some(e => {
+    const m = MOVE_BY_SKILL.get(e.meta.skillId);
+    return Boolean(m && !NATURAL_WEAPON_CLASSES.has(m.weaponClass) && m.weaponClass !== 'shield' && e.reach.isMelee);
+  });
+  const bowDrawBlocked = Boolean(hasBowEquipped && (
+    armBroken ||
+    bowHandBlocked ||
+    (hasDeclaredRig && !hasLegalBow)
+  ));
+
+  // For declared-rig species actors, generic basic_melee / basic_ranged and unbacked weapon_skills
+  // never bypass listLegalMoves (prevents beasts or broken-arm archers from falling back to 'attack').
+  if (hasDeclaredRig) {
+    const ecoActions = new Set(ecoEntries.map(e => e.meta.actionId));
+    result = result.filter(e => {
+      if (e.isEco || isSkillRescue(e.meta) || isSkillInterrupt(e.meta)) return true;
+      if (ecoActions.has(e.meta.actionId)) return false;
+      if (e.meta.actionId === 'basic_melee' || e.meta.actionId === 'basic_ranged') return false;
+      if (!e.meta.isSpell && getAction(e.meta.actionId)?.category === 'weapon_skill') {
+        if (!availActions.includes(e.meta.clip)) return false;
+        return e.reach.isMelee ? hasLegalWeaponMelee : hasLegalProjectile;
+      }
+      return true;
+    });
+  } else if (species && ecologyAllowed.size > 0) {
+    const ecoActions = new Set(ecoEntries.map(e => e.meta.actionId));
+    result = result.filter(
+      e => e.isEco || !ecoActions.has(e.meta.actionId) || isSkillRescue(e.meta) || isSkillInterrupt(e.meta)
+    );
+  } else if (bowDrawBlocked && !hasLegalProjectile) {
+    result = result.filter(e => {
+      if (e.isEco || e.meta.isSpell) return true;
+      if (e.meta.actionId === 'basic_ranged') return false;
+      if (!e.reach.isMelee && getAction(e.meta.actionId)?.category === 'weapon_skill') return false;
+      return true;
+    });
   }
-  return result.sort((a, b) => compareCodePoint(a.meta.skillId, b.meta.skillId));
+
+  // When an archer's bow draw is blocked and no melee weapon is equipped, do not substitute unarmed/basic strikes.
+  if (parsedSelection?.roleId === 'archer' && bowDrawBlocked && !hasLegalWeaponMelee) {
+    result = result.filter(e => {
+      const m = e.isEco ? MOVE_BY_SKILL.get(e.meta.skillId) : null;
+      if (m && m.weaponClass === 'unarmed' && e.meta.actionId === 'basic_melee') return false;
+      if (!e.isEco && (e.meta.actionId === 'basic_melee' || e.meta.actionId === 'basic_ranged')) return false;
+      return true;
+    });
+  }
+
+  result.sort((a, b) => compareCodePoint(a.meta.skillId, b.meta.skillId));
+  return { skills: result, bowDrawBlocked, hasBowEquipped, hasLegalWeaponMelee };
 }
 
 function buildActionPayload(actorId, skillEntry, targetIds, { partId = null, targetPoint = null, priority = 50, frame = null, boundary = null, requiresMove = false } = {}) {
@@ -989,6 +1297,7 @@ export function revalidateCombatAction(input) {
     requireActiveTurn = false,
     activeActorId = null,
     species = null,
+    selection = null,
   } = input;
 
   if (!actor || typeof actor !== 'object' || !isNonEmptyStr(actor.actorId) || !isFinitePos(actor.pos)) {
@@ -1035,7 +1344,9 @@ export function revalidateCombatAction(input) {
 
   const parts = Array.isArray(actor.parts) ? actor.parts : [];
   const brokenParts = Array.isArray(actor.brokenParts) ? actor.brokenParts : [];
+  const equippedIds = Array.isArray(actor.equippedIds) ? actor.equippedIds : [];
   const intact = part => parts.includes(part) && !brokenParts.includes(part);
+  const parsedSelection = readRoleSelection(selection, actor.actorId);
   if (skill.requiredPart && !intact(skill.requiredPart)) return fail('broken_part');
   if (Array.isArray(skill.requires?.parts) && !skill.requires.parts.every(intact)) {
     return fail('broken_part');
@@ -1043,20 +1354,39 @@ export function revalidateCombatAction(input) {
   const move = MOVE_BY_SKILL.get(action.skillId);
   if (skill.domain === 'ecology' && move) {
     if ((move.archetype === 'leap' && parts.includes('wing') && !intact('wing')) ||
-        (move.weaponClass === 'bow' && !intact('arm_l'))) {
+        (move.weaponClass === 'bow' && (!intact('arm_l') || !intact('arm_r')))) {
       return fail('broken_part');
     }
+    if (hasHandConflictForMove(actor, unit, move)) {
+      return fail('hand_occupied');
+    }
     const legalEco = listLegalMoves({
-      actor: {
+      actor: withUnitHandState({
         ...actor,
         ...(Array.isArray(species?.weaponClasses) ? { weaponClasses: species.weaponClasses } : {}),
-      },
+      }, unit),
       target: null,
       moves: [move],
-      ready: ready ?? (() => true),
+      ready: () => true,
       ignoreRange: true,
     });
     if (legalEco.length === 0) return fail('move_unavailable');
+  } else {
+    const isRangedWeaponAct = meta.actionId === 'basic_ranged' ||
+      (!meta.isSpell && !reach.isMelee && getAction(meta.actionId)?.category === 'weapon_skill');
+    if (isRangedWeaponAct && hasEquippedClass(equippedIds, 'bow')) {
+      if ((parts.includes('arm_r') && brokenParts.includes('arm_r')) ||
+          (parts.includes('arm_l') && brokenParts.includes('arm_l'))) {
+        return fail('broken_part');
+      }
+      if (hasHandConflictForMove(actor, unit, MOVE_MATRIX.bow[0])) {
+        return fail('hand_occupied');
+      }
+    }
+    const hasDeclaredRig = Boolean(species && Array.isArray(actor.availableActions) && actor.availableActions.length > 0);
+    if (hasDeclaredRig && (meta.actionId === 'basic_melee' || meta.actionId === 'basic_ranged')) {
+      return fail('move_unavailable');
+    }
   }
 
   const augmented = {
@@ -1105,6 +1435,16 @@ export function revalidateCombatAction(input) {
     if (isEnemy && tNorm.protectedFriendlyEntity) return fail('protected_target');
     if (!tNorm.alive && !meta.allowDowned && !meta.allowDead && !meta.roles.includes('resurrect')) {
       return fail('target_defeated');
+    }
+    if (parsedSelection?.roleId === 'healer' && tNorm.alive && !isEnemy && isSkillRescue(meta)) {
+      const isPureHeal = meta.roles.some(r => r === 'heal' || r === 'group_heal') &&
+        !meta.roles.includes('resurrect') && !meta.roles.includes('cleanse');
+      if (isPureHeal && tNorm.hp >= tNorm.maxHp && !tNorm.lethalDebuff) {
+        return fail('target_full_hp');
+      }
+      if (meta.roles.length === 1 && meta.roles[0] === 'cleanse' && !tNorm.lethalDebuff) {
+        return fail('no_debuff_to_cleanse');
+      }
     }
 
     const vis = checkTargetVisibility(actor, tNorm, { isEnemy, requiresLOS: meta.requiresLOS, canSee });
@@ -1162,6 +1502,8 @@ export function chooseCombatAction(input) {
     isAllowedMove = null,
     species = null,
     role: roleOverride = null,
+    selection = null,
+    commandSeat = false,
     safePoints = null,
     escape = null,
     home = null,
@@ -1182,8 +1524,8 @@ export function chooseCombatAction(input) {
     maxCandidates: rawMaxCand = DEFAULT_MAX_CANDIDATES,
     maxLookahead: rawMaxLook = DEFAULT_MAX_LOOKAHEAD,
     tacticalLoad = null,
-    chooseIntent: chooseIntentPort = null,
   } = input;
+  const chooseIntentPort = readOwnEnumerableSyncFn(input, 'chooseIntent');
 
   const actorId = isNonEmptyStr(rawActor?.actorId) ? rawActor.actorId : null;
   if (!rawActor || !actorId || !isFinitePos(rawActor.pos)) {
@@ -1291,14 +1633,23 @@ export function chooseCombatAction(input) {
   const getUnitById = id => unitMap.get(id) ?? null;
 
   const baseMeta = { actorId, intelligenceTier: depth, lookaheadBudget };
+  const parsedSelection = readRoleSelection(selection, actorId);
+  const roleId = parsedSelection?.roleId ?? null;
+  const isTactician = Boolean(parsedSelection?.tags.has('tactician'));
+  const isCommander = Boolean(parsedSelection?.tags.has('commander') && commandSeat === true);
+  if (parsedSelection) baseMeta.roleId = roleId;
 
-  const legalSkills = gatherLegalSkills(catalog, rawActor, unit, species, condIds, {
+  const gathered = gatherLegalSkills(catalog, rawActor, unit, species, condIds, {
     budget,
     effectiveCost,
     ready,
     role,
+    selection,
+    parsedSelection,
     reactionOnly,
   });
+  const legalSkills = gathered.skills;
+  const { bowDrawBlocked, hasLegalWeaponMelee } = gathered;
 
   // Optional single-seat coordination via WP-20H coordinateRaid when no proposal was supplied.
   let proposal = rawProposal && rawProposal.actorId === actorId ? rawProposal : null;
@@ -1432,6 +1783,7 @@ export function chooseCombatAction(input) {
       requireActiveTurn: turnBased,
       activeActorId: isActiveTurn ? actorId : null,
       species,
+      selection,
     });
     if (check.ok) {
       const pTargetId = Array.isArray(proposal.action.targetIds) && proposal.action.targetIds.length > 0
@@ -1516,6 +1868,7 @@ export function chooseCombatAction(input) {
       roll,
       canSee,
       self: selfSubj,
+      ...(chooseIntentPort ? { chooseIntent: chooseIntentPort } : {}),
     });
     if (picked && picked.ok !== false && isNonEmptyStr(picked.targetId)) {
       primaryEnemyId = picked.targetId;
@@ -1557,6 +1910,52 @@ export function chooseCombatAction(input) {
   const selfKey = toEntityKey(worldId, 'actor', actorId);
   const keyOf = id => toEntityKey(worldId, 'actor', id);
 
+  let commanderDirective = null;
+  if (isCommander && livingAllies.length > 0) {
+    const needsRecall = selfNorm.hpRatio < 0.35 ||
+      livingAllies.some(a => a.hpRatio < 0.3) ||
+      (selfSubj.values.morale ?? 0.5) < 0.3;
+    if (needsRecall) {
+      const recallPt = findRetreatDestination({
+        actor: rawActor,
+        visibleEnemies,
+        safePoints,
+        escape,
+        home,
+        hazards,
+        moveRemaining: Math.max(moveRemaining, 9),
+        allowComputed: false,
+        isWalkable,
+        isAllowedMove,
+      }) ?? (isFinitePos(regroup) && !isInHazard(regroup, hazards) ? regroup : null);
+      if (recallPt) {
+        commanderDirective = Object.freeze({
+          kind: 'recall',
+          destination: clonePos(recallPt),
+          issuerId: actorId,
+        });
+      }
+    }
+    if (!commanderDirective && primaryEnemyId) {
+      commanderDirective = Object.freeze({
+        kind: 'dispatch',
+        targetId: primaryEnemyId,
+        issuerId: actorId,
+      });
+    }
+  }
+  if (parsedSelection) baseMeta.command = commanderDirective;
+
+  const hasAdjacentAlly = enemy => livingAllies.some(
+    a => isFinitePos(a.pos) && isFinitePos(enemy.pos) && distXZ(a.pos, enemy.pos) <= MELEE_RANGE_CUTOFF + 0.2
+  );
+  const threatensNonTankAlly = enemy => {
+    const tid = readSafe(enemy.rawActor, 'targetActorId') ?? readSafe(enemy.rawUnit, 'targetActorId');
+    if (!isNonEmptyStr(tid) || tid === actorId) return false;
+    const ally = livingAllies.find(a => a.actorId === tid);
+    return Boolean(ally && ally.role !== 'TANK');
+  };
+
   // 5a. Hazard evasion (depth >= 1 for un-proposed actors).
   if (!reactionOnly && hazards.length > 0 && isInHazard(rawActor.pos, hazards)) {
     const exit = findSafeHazardExit(rawActor.pos, hazards, actorId, isWalkable, isAllowedMove);
@@ -1578,7 +1977,7 @@ export function chooseCombatAction(input) {
     .sort((a, b) => (Number(a.alive) - Number(b.alive)) || (a.hpRatio - b.hpRatio) || compareCodePoint(a.actorId, b.actorId))
     .slice(0, MAX_ALLIES_SCORED);
 
-  const considerRescue = visibleEnemies.length === 0 || role === 'HEALER' || depth >= 1 || selfNorm.hpRatio < 0.45;
+  const considerRescue = visibleEnemies.length === 0 || role === 'HEALER' || roleId === 'healer' || depth >= 1 || selfNorm.hpRatio < 0.45;
   if (considerRescue && rescueSkills.length > 0) {
     for (let ti = 0; ti < rescueTargets.length; ti += 1) {
       const ally = rescueTargets[ti];
@@ -1603,7 +2002,10 @@ export function chooseCombatAction(input) {
         const critical = !ally.alive || ally.hpRatio < 0.4;
         let lookahead = 0;
         if (depth >= 2 && critical && consumeLookahead()) lookahead = 2.0;
-        const score = 2.0 + deficitRatio * 3.2 + (!ally.alive ? 2.8 : 0) + (ally.role === 'TANK' && critical ? 1.0 : 0) + (ally.lethalDebuff ? 1.8 : 0);
+        const healerRoleBonus = roleId === 'healer'
+          ? 1.4 + ((!ally.alive || ally.hpRatio < 0.6 || ally.lethalDebuff) ? 0.8 : 0)
+          : 0;
+        const score = 2.0 + deficitRatio * 3.2 + (!ally.alive ? 2.8 : 0) + (ally.role === 'TANK' && critical ? 1.0 : 0) + (ally.lethalDebuff ? 1.8 : 0) + healerRoleBonus;
         const cid = `rescue:${s.meta.skillId}:${ally.actorId}`;
         const execMeta = movePlan.needsMove && !movePlan.willReach
           ? { status: 'move', kind: 'move', destination: movePlan.destination, action: null, clip: 'walk', reason: 'approach_rescue', targetId: ally.actorId }
@@ -1653,7 +2055,7 @@ export function chooseCombatAction(input) {
   }
 
   // Support candidates (mitigation / haste / restore_mana).
-  if (supportSkills.length > 0 && (role === 'SUPPORT' || role === 'CC' || depth >= 1)) {
+  if (supportSkills.length > 0 && (role === 'SUPPORT' || role === 'CC' || roleId === 'healer' || roleId === 'mage' || roleId === 'tank' || depth >= 1)) {
     for (let si = 0; si < supportSkills.length; si += 1) {
       const s = supportSkills[si];
       const targets = livingAllies.filter(a => (
@@ -1666,11 +2068,13 @@ export function chooseCombatAction(input) {
         if (!checkTargetVisibility(rawActor, ally, { isEnemy: false, requiresLOS: s.reach.requiresLOS, canSee }).ok) continue;
         const d = isFinitePos(ally.pos) ? distXZ(rawActor.pos, ally.pos) : 0;
         if (s.reach.rangeM > 0 && d > s.reach.rangeM + RANGE_EPS) continue;
+        const supportRoleBonus = roleId === 'healer' ? 0.9
+          : (roleId === 'tank' && s.meta.roles.includes('mitigation') ? 0.5 : 0);
         addCandidate(
           `support:${s.meta.skillId}:${ally.actorId}`,
           'assist',
           keyOf(ally.actorId),
-          2.6,
+          2.6 + supportRoleBonus,
           { share: 1, coordination: 1.2, allyCount: Math.min(3, livingAllies.length), complexity: 1 },
           {
             status: 'action',
@@ -1801,6 +2205,11 @@ export function chooseCombatAction(input) {
     const isHealer = e.classId === 'cleric' || HEALER_ROLES.has(e.role);
     const counterRisk = (e.role === 'TANK' ? 0.6 : 0) + Math.max(0, (effAC - 15) * 0.15);
 
+    const hasLegalRanged = offensiveSkills.some(o => !o.reach.isMelee);
+    const hasLegalSpell = offensiveSkills.some(o => o.meta.isSpell);
+    const flanked = hasAdjacentAlly(e);
+    const threatensAlly = threatensNonTankAlly(e);
+
     for (let si = 0; si < offensiveSkills.length; si += 1) {
       const s = offensiveSkills[si];
       if (stance === 'CONSERVE' && s.meta.level > 0 && offensiveSkills.some(o => o.meta.level === 0)) continue;
@@ -1819,7 +2228,49 @@ export function chooseCombatAction(input) {
         (validatedProposal.proposal.action.skillId === s.meta.skillId ||
           validatedProposal.reach.actionId === s.meta.actionId) &&
         validatedProposal.targetId === e.actorId;
-      const prefersRanged = RANGED_CLASSES.has(rawActor.primaryJob) || HEALER_ROLES.has(role);
+      const prefersRanged = RANGED_CLASSES.has(rawActor.primaryJob) || HEALER_ROLES.has(role) ||
+        BACKLINE_ROLE_IDS.has(roleId);
+      const ecoMove = s.isEco ? MOVE_BY_SKILL.get(s.meta.skillId) : null;
+      let roleBonus = 0;
+      let flankFeature = 0;
+      let coordFeature = 0;
+      if (roleId === 'warrior') {
+        if (s.reach.isMelee) roleBonus += 0.9;
+        if (ecoMove && (ecoMove.archetype === 'heavy_cleave' || ecoMove.archetype === 'charge' ||
+            ecoMove.archetype === 'thrust' || ecoMove.archetype === 'sweep')) roleBonus += 0.3;
+        if (movePlan.willReach) roleBonus += 0.2;
+      } else if (roleId === 'tank') {
+        if (s.meta.roles.includes('taunt')) roleBonus += 1.6;
+        if (ecoMove?.weaponClass === 'shield') roleBonus += 0.8;
+        if (s.reach.isMelee) roleBonus += 0.5;
+        if (threatensAlly) roleBonus += 1.2;
+      } else if (roleId === 'archer') {
+        if (ecoMove && (ecoMove.weaponClass === 'bow' || ecoMove.archetype === 'projectile')) roleBonus += 1.2;
+        else if (!s.reach.isMelee && !s.meta.isSpell) roleBonus += 0.7;
+        else if (s.reach.isMelee && hasLegalRanged) roleBonus -= 0.8;
+      } else if (roleId === 'assassin') {
+        if ((ecoMove && (FAST_ASSASSIN_ARCHETYPES.has(ecoMove.archetype) || ecoMove.weaponClass === 'dagger')) ||
+            s.meta.actionId === 'sneak_attack') roleBonus += 0.8;
+        if (e.hpRatio < 0.5) roleBonus += 0.7;
+        if (isCaster || isHealer) roleBonus += 0.6;
+        if (flanked) {
+          roleBonus += 0.5;
+          flankFeature += 1.0;
+        }
+      } else if (roleId === 'mage') {
+        if (s.meta.roles.includes('root') || s.meta.roles.includes('interrupt')) roleBonus += 1.1;
+        if (s.meta.isSpell) roleBonus += 0.9;
+        else if (ecoMove && (ecoMove.weaponClass === 'staff' || ecoMove.archetype === 'aoe_breath')) roleBonus += 0.6;
+        else if (s.reach.isMelee && (hasLegalSpell || hasLegalRanged)) roleBonus -= 0.7;
+      }
+      if (isTactician && flanked) {
+        roleBonus += 0.7;
+        flankFeature += 1.0;
+      }
+      if (isCommander && commanderDirective?.kind === 'dispatch' && commanderDirective.targetId === e.actorId) {
+        roleBonus += 0.4;
+        coordFeature += 0.8;
+      }
 
       let score = 2.0 +
         (isPrimary ? (tactics ? 0.8 : 2.2) : 0) +
@@ -1828,7 +2279,8 @@ export function chooseCombatAction(input) {
         (inRangeNow ? 0.5 : (movePlan.willReach ? -0.2 : -1.4)) +
         Math.min(1.6, dmg / 10) +
         (partId ? 0.7 : 0) +
-        (prefersRanged && !s.reach.isMelee && depth >= 1 ? 0.6 : 0);
+        (prefersRanged && !s.reach.isMelee && (depth >= 1 || BACKLINE_ROLE_IDS.has(roleId)) ? 0.6 : 0) +
+        roleBonus;
 
       let lookahead = 0;
       let efficiency = 0;
@@ -1872,17 +2324,27 @@ export function chooseCombatAction(input) {
         cost: slotCost,
         focus: isFocus ? 1 : 0,
         risk: movePlan.destination && isInHazard(movePlan.destination, hazards) ? 1.8 : 0,
+        ...(flankFeature > 0 ? { flank: flankFeature } : {}),
+        ...(coordFeature > 0 ? { coordination: coordFeature } : {}),
         ...(lookahead !== 0 ? { lookahead } : {}),
         ...(efficiency !== 0 ? { efficiency } : {}),
       }, execMeta);
     }
   }
 
-  // 5d. Retreat / regroup / backline kite (when tactics enabled).
+  // 5d. Retreat / regroup / backline kite / role stealth & reposition.
+  const closestEnemy = visibleEnemies.length > 0
+    ? visibleEnemies.reduce((best, cur) => (distXZ(rawActor.pos, cur.pos) < distXZ(rawActor.pos, best.pos) ? cur : best), visibleEnemies[0])
+    : null;
+  const closestEnemyDist = closestEnemy ? distXZ(rawActor.pos, closestEnemy.pos) : Infinity;
+
   if (tactics && !reactionOnly) {
     const morale01 = selfSubj.values.morale ?? 0.5;
     const fear01 = selfSubj.values.fear ?? 0;
-    const distressed = selfNorm.hpRatio < 0.42 || morale01 < 0.3 || fear01 > 0.45;
+    const outnumbered = visibleEnemies.length >= livingAllies.length + 2;
+    const hpRetreatAt = isTactician || roleId === 'assassin' ? 0.5 : 0.42;
+    const distressed = selfNorm.hpRatio < hpRetreatAt || morale01 < 0.3 || fear01 > 0.45 ||
+      (isTactician && outnumbered && selfNorm.hpRatio < 0.65);
     if (!fearless && distressed) {
       const retreatPt = findRetreatDestination({
         actor: rawActor,
@@ -1901,8 +2363,9 @@ export function chooseCombatAction(input) {
           'retreat_safe',
           'retreat',
           visibleEnemies[0] ? keyOf(visibleEnemies[0].actorId) : selfKey,
-          2.2 + (0.45 - Math.min(0.45, selfNorm.hpRatio)) * 5.0 + (morale01 < 0.3 ? 1.6 : 0),
-          { yield: 1, restful: 0.6, risk: 0 },
+          2.2 + (hpRetreatAt - Math.min(hpRetreatAt, selfNorm.hpRatio)) * 5.0 +
+            (morale01 < 0.3 ? 1.6 : 0) + (isTactician ? 0.9 : 0),
+          { yield: 1, restful: 0.6, risk: 0, ...(isTactician ? { cover: 0.8 } : {}) },
           {
             status: 'move',
             kind: 'move',
@@ -1915,24 +2378,74 @@ export function chooseCombatAction(input) {
         );
       }
     }
-    if (!fearless && depth >= 1 && morale01 < 0.35 && isFinitePos(regroup) &&
+    const wantRegroup = (!fearless && depth >= 1 && morale01 < 0.35) ||
+      (isCommander && commanderDirective?.kind === 'recall') ||
+      (!fearless && isTactician && outnumbered && livingAllies.length > 0 && selfNorm.hpRatio < 0.65);
+    if (wantRegroup && isFinitePos(regroup) &&
         !isInHazard(regroup, hazards) && distXZ(rawActor.pos, regroup) > 0.5 &&
         isPointWalkable(regroup, actorId, isWalkable, isAllowedMove, rawActor.pos)) {
       addCandidate(
         'regroup_allies',
         'retreat',
         selfKey,
-        2.0,
+        2.0 + (isTactician ? 0.8 : 0) + (isCommander && commanderDirective?.kind === 'recall' ? 0.8 : 0),
         { yield: 1, coordination: 1.2, allyCount: Math.min(3, livingAllies.length), complexity: 1 },
         { status: 'move', kind: 'move', destination: regroup, action: null, clip: 'run', reason: 'regroup', targetId: null }
       );
     }
-    const isBackline = HEALER_ROLES.has(role) || RANGED_CLASSES.has(rawActor.primaryJob);
+    if (roleId === 'assassin' && closestEnemy) {
+      const hideSkill = defensiveSkills.find(s => s.meta.actionId === 'act_hide');
+      if (hideSkill && rawActor.hidden !== true && rawActor.isStealth !== true && closestEnemyDist > MELEE_RANGE_CUTOFF) {
+        addCandidate(
+          `hide_approach:${hideSkill.meta.skillId}`,
+          'evade',
+          selfKey,
+          3.4,
+          { cover: 1.5, flank: 1.2, complexity: 1 },
+          {
+            status: 'action',
+            kind: 'combat',
+            destination: null,
+            action: buildActionPayload(actorId, hideSkill, [actorId], { priority: 60, frame, boundary }),
+            clip: hideSkill.reach.clip,
+            reason: 'stealth_approach',
+            targetId: actorId,
+          }
+        );
+      }
+      const disSkill = defensiveSkills.find(s => s.meta.actionId === 'act_disengage');
+      if (disSkill && selfNorm.hpRatio < 0.5 && closestEnemyDist <= MELEE_RANGE_CUTOFF) {
+        addCandidate(
+          `disengage:${disSkill.meta.skillId}`,
+          'evade',
+          selfKey,
+          3.8,
+          { yield: 0.9, cover: 1.0, urgency: 1.0, complexity: 1 },
+          {
+            status: 'action',
+            kind: 'combat',
+            destination: null,
+            action: buildActionPayload(actorId, disSkill, [actorId], { priority: 70, frame, boundary }),
+            clip: disSkill.reach.clip,
+            reason: 'assassin_disengage',
+            targetId: actorId,
+          }
+        );
+      }
+    }
+  }
+
+  if (!reactionOnly && closestEnemy) {
+    const isBackline = HEALER_ROLES.has(role) || RANGED_CLASSES.has(rawActor.primaryJob) || BACKLINE_ROLE_IDS.has(roleId);
     const hasRanged = offensiveSkills.some(s => !s.reach.isMelee) || rescueSkills.some(s => !s.reach.isMelee);
-    const closestEnemy = visibleEnemies.length > 0
-      ? visibleEnemies.reduce((best, cur) => (distXZ(rawActor.pos, cur.pos) < distXZ(rawActor.pos, best.pos) ? cur : best), visibleEnemies[0])
-      : null;
-    if (depth >= 1 && isBackline && hasRanged && closestEnemy && distXZ(rawActor.pos, closestEnemy.pos) <= KITE_TRIGGER_M) {
+    const bowMinM = roleId === 'archer'
+      ? Math.max(BOW_MIN_RANGE_FALLBACK, ...offensiveSkills.filter(s => !s.reach.isMelee).map(s => s.reach.minM ?? 0))
+      : 0;
+    const kiteTriggerM = roleId === 'archer' ? Math.max(KITE_TRIGGER_M, bowMinM + RANGE_EPS) : KITE_TRIGGER_M;
+    const archerDeadzone = roleId === 'archer' && hasRanged && closestEnemyDist <= kiteTriggerM;
+    const archerBlockedClose = roleId === 'archer' && bowDrawBlocked && !hasLegalWeaponMelee && closestEnemyDist <= kiteTriggerM;
+    const legacyKite = tactics && depth >= 1 && isBackline && hasRanged && closestEnemyDist <= KITE_TRIGGER_M;
+    if (legacyKite || archerDeadzone || archerBlockedClose) {
       const kitePt = findRetreatDestination({
         actor: rawActor,
         visibleEnemies: [closestEnemy],
@@ -1945,14 +2458,23 @@ export function chooseCombatAction(input) {
         isWalkable,
         isAllowedMove,
       });
-      if (kitePt && distXZ(kitePt, closestEnemy.pos) > distXZ(rawActor.pos, closestEnemy.pos) + 0.5) {
+      if (kitePt && distXZ(kitePt, closestEnemy.pos) > closestEnemyDist + 0.5) {
+        const insideBowMin = roleId === 'archer' && closestEnemyDist < bowMinM;
         addCandidate(
           'kite_back',
           'evade',
           keyOf(closestEnemy.actorId),
-          4.6,
-          { yield: 0.8, cover: 1.6, urgency: 0.9, risk: 0, complexity: 1 },
-          { status: 'move', kind: 'move', destination: kitePt, action: null, clip: 'backstep', reason: 'kite_range', targetId: closestEnemy.actorId }
+          4.6 + (insideBowMin ? 1.8 : 0) + (isTactician ? 0.5 : 0),
+          { yield: 0.8, cover: 1.6 + (isTactician ? 0.6 : 0), urgency: insideBowMin ? 1.4 : 0.9, risk: 0, complexity: roleId === 'archer' ? 0 : 1 },
+          {
+            status: 'move',
+            kind: 'move',
+            destination: kitePt,
+            action: null,
+            clip: 'backstep',
+            reason: archerBlockedClose ? 'reposition_bow_blocked' : 'kite_range',
+            targetId: closestEnemy.actorId,
+          }
         );
       }
     }
@@ -2020,13 +2542,13 @@ export function chooseCombatAction(input) {
         lookaheadUsed,
       });
     }
-    if (legalSkills.length === 0) {
+    if (legalSkills.length === 0 || (roleId === 'archer' && bowDrawBlocked && offensiveSkills.length === 0)) {
       return makeOutcome({
         ...baseMeta,
         ok: true,
         status: 'idle',
         kind: 'idle',
-        reason: 'no_authorized_skills',
+        reason: roleId === 'archer' && bowDrawBlocked ? 'bow_draw_blocked' : 'no_authorized_skills',
         lookaheadUsed,
       });
     }
@@ -2060,16 +2582,18 @@ export function chooseCombatAction(input) {
     });
   }
 
-  // 7. Score candidates deterministically with DecisionPolicy.chooseIntent.
+  // 7. Score candidates deterministically with DecisionPolicy.chooseIntent (observer-isolated).
   candidates.sort((a, b) => compareCodePoint(a.id, b.id));
-  const selectIntent = typeof chooseIntentPort === 'function' ? chooseIntentPort : chooseIntent;
-  const chosen = selectIntent({
+  const intentInput = {
     self: selfSubj,
     known,
     candidates,
     frame: decisionFrame,
     roll,
-  });
+  };
+  const chosen = chooseIntentPort
+    ? invokeObservedChooseIntent(chooseIntentPort, intentInput)
+    : chooseIntent(intentInput);
   if (!chosen) {
     return makeOutcome({
       ...baseMeta,
