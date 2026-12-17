@@ -604,6 +604,41 @@ export function build(id = entryId, ctx = {}) {
     g.box(108, yBot, zLo, 117, yTop - 1, zHi, PAL.teakDeck);
   }
 
+  // Warm emissive pier doorway, skybridge, jetty & turret lanterns (strictly inside bbox)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [WEST_CX - 12, 20, PIER_Z1 + 3, 0, 1],
+    [WEST_CX + 12, 22, PIER_Z1 + 3, 0, 1],
+    [EAST_CX - 12, 20, PIER_Z1 + 3, 0, 1],
+    [EAST_CX + 12, 20, PIER_Z1 + 3, 0, 1],
+    [WEST_CX - 10, 49, SKY_Z1 + 3, 0, 1],
+    [WEST_CX + 10, 49, SKY_Z1 + 3, 0, 1],
+    [EAST_CX - 10, 49, SKY_Z1 + 3, 0, 1],
+    [EAST_CX + 10, 49, SKY_Z1 + 3, 0, 1],
+    [WEST_X1 + 12, FLOOR2 + 12, SKY_Z1 + 3, 0, 1],
+    [EAST_X0 - 12, FLOOR2 + 12, SKY_Z1 + 3, 0, 1],
+    [JETTY_X0 + 1, FLOOR3 + 11, JETTY_Z1 - 2, 0, 0],
+    [JETTY_X1 - 1, FLOOR3 + 11, JETTY_Z1 - 2, 0, 0],
+    [WEST_CX - 9, 79, TUR_Z1 + 3, 0, 1],
+    [WEST_CX + 9, 79, TUR_Z1 + 3, 0, 1],
+    [EAST_CX - 9, 79, TUR_Z1 + 3, 0, 1],
+    [EAST_CX + 9, 79, TUR_Z1 + 3, 0, 1],
+    [WEST_X0 - 1, 49, 44, -1, 0],
+    [EAST_X1 + 1, 49, 44, 1, 0],
+    [WEST_CX - 10, 18, PIER_Z0 - 3, 0, -1],
+    [EAST_CX + 10, 18, PIER_Z0 - 3, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // =========================================================================
   // 7. COMPLIANT GLASS PANES, WIND PENNANTS & KINETIC PARTS
   // =========================================================================

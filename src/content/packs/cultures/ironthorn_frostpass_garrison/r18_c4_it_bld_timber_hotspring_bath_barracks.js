@@ -242,6 +242,26 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'hotspring_inlet_valve_wheel',
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toLocalX(43), toLocalY(14), toLocalZ(23)]),
+    amplitude: 3.1416,
+    speed: 0.5,
+  }),
+  Object.freeze({
+    node: 'bathhouse_steam_louver',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(102), toLocalZ(MID_Z)]),
+    amplitude: 0.35,
+    speed: 0.35,
+  }),
+]);
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -581,6 +601,39 @@ export function build(id = entryId, ctx = {}) {
   g.box(64, FLOOR2 - 2, 32, 73, FLOOR2 - 1, 41, pineTrim);
   g.clearBox(64, FLOOR2, 32, 73, PLATE - 2, 41);
 
+  // Warm emissive porch, balcony, wall & cupola-post lanterns (strictly inside bbox)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MID - 13, 20, D + 3, 0, 1],
+    [MID + 13, 20, D + 3, 0, 1],
+    [52, 24, D + 10, -1, 0],
+    [84, 24, D + 10, 1, 0],
+    [A + 5, FLOOR2 + 12, D + 10, 0, 0],
+    [A + 29, FLOOR2 + 12, D + 10, 0, 0],
+    [B - 29, FLOOR2 + 12, D + 10, 0, 0],
+    [B - 5, FLOOR2 + 12, D + 10, 0, 0],
+    [MID - 16, FLOOR2 + 18, D + 3, 0, 1],
+    [MID + 16, FLOOR2 + 18, D + 3, 0, 1],
+    [A - 2, FLOOR2 + 16, MID_Z - 12, -1, 0],
+    [A - 2, FLOOR2 + 16, MID_Z + 12, -1, 0],
+    [B + 2, FLOOR2 + 16, C + 14, 1, 0],
+    [B + 2, FLOOR2 + 16, D - 14, 1, 0],
+    [MID - 16, FLOOR2 + 16, C - 2, 0, -1],
+    [MID + 16, FLOOR2 + 16, C - 2, 0, -1],
+    [MID - 16, roofPeakY + 6, MID_Z + 10, 0, 1],
+    [MID + 17, roofPeakY + 6, MID_Z + 10, 0, 1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Ironthorn Frostpass Garrison Banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
@@ -600,25 +653,6 @@ export function build(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.12,
       phase: 1.6,
-    }),
-  ]);
-
-  const kineticParts = Object.freeze([
-    Object.freeze({
-      node: VALVE_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([0, 0, 1]),
-      pivot: Object.freeze([toLocalX(vCx), toLocalY(vCy), toLocalZ(vCz)]),
-      amplitude: 3.1416,
-      speed: 0.5,
-    }),
-    Object.freeze({
-      node: LOUVER_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(MID), toLocalY(roofPeakY + 6), toLocalZ(MID_Z)]),
-      amplitude: 0.55,
-      speed: 0.35,
     }),
   ]);
 

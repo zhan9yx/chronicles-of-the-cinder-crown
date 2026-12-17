@@ -937,6 +937,43 @@ export function build(id = entryId, ctx = {}) {
   buildHippedRoofAndDomedBellCupola(g, glassSpecs);
   buildKineticMechanisms(g);
 
+  // Warm emissive portico braziers, column sconces, facade & bell-cupola lanterns (strictly inside bbox)
+  const pZ1 = PLAN_D + 26;
+  const deckY = PLATE + 34;
+  for (const sx of [-1, 1]) {
+    const bx = CX + sx * 42;
+    box(g, bx - 2, GRADE + 13, pZ1 + 10, bx + 2, GRADE + 16, pZ1 + 13, 0xffc060, 'emissive_lamp');
+  }
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    box(g, bx0, cy + 3, bz0, bx1, cy + 3, bz1, C.ironDark);
+    box(g, cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, C.ironDark);
+    box(g, cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const colX of [CX - 42, CX - 18, CX + 18, CX + 42]) {
+    stampLamp(colX, GRADE + 26, pZ1 + 3, 0, 1);
+  }
+  for (const [lx, ly, lz, dx, dz] of [
+    [CX - MAIN_DOOR_HW - 8, GRADE + 24, PLAN_D + 3, 0, 1],
+    [CX + MAIN_DOOR_HW + 8, GRADE + 28, PLAN_D + 3, 0, 1],
+    [PLAN_A + 10, FLOOR2 + 22, PLAN_D + 3, 0, 1],
+    [PLAN_B - 10, FLOOR2 + 22, PLAN_D + 3, 0, 1],
+    [PLAN_B + 4, FLOOR2 + 22, PLAN_C + 36, 1, 0],
+    [PLAN_B + 4, FLOOR2 + 22, PLAN_D - 38, 1, 0],
+    [PLAN_A - 4, FLOOR2 + 22, PLAN_D - 38, -1, 0],
+    [PLAN_A + 32, FLOOR2 + 22, PLAN_C - 3, 0, -1],
+    [PLAN_B - 32, FLOOR2 + 22, PLAN_C - 3, 0, -1],
+    [CX - 14, deckY + 12, CZ + 18, 0, 1],
+    [CX + 14, deckY + 12, CZ + 18, 0, 1],
+    [CX - 14, deckY + 12, CZ - 18, 0, -1],
+    [CX + 14, deckY + 12, CZ - 18, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   const { offX, offY, offZ } = measureOffsets(g);
   const mX = (vx) => r4((vx + 0.5) * VS + offX);
   const mY = (vy) => r4(vy * VS + offY);

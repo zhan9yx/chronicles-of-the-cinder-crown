@@ -943,6 +943,45 @@ export function build(id = entryId, ctx = {}) {
   buildGildedRibbedSunCrownDome(g, glassSpecs);
   buildKineticMechanisms(g);
 
+  // Warm emissive portico braziers, column sconces, facade lanterns & dome lantern-pavilion beacon
+  const pZ1 = PLAN_D + 28;
+  const lY0 = PLATE + 54;
+  // Bright open rooftop lantern pavilion core (finial sits above at PLATE + 71)
+  box(g, CX - 4, lY0 + 3, CZ - 4, CX + 4, lY0 + 11, CZ + 4, 0xffc060, 'emissive_lamp');
+  // Glowing golden urn-braziers on flanking stair cheek pedestals
+  for (const sx of [-1, 1]) {
+    const bx = CX + sx * 54;
+    box(g, bx - 2, GRADE + 14, pZ1 + 10, bx + 2, GRADE + 17, pZ1 + 13, 0xffc060, 'emissive_lamp');
+  }
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    box(g, bx0, cy + 3, bz0, bx1, cy + 3, bz1, C.ironDark);
+    box(g, cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, C.ironDark);
+    box(g, cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const colX of [CX - 56, CX - 34, CX - 16, CX + 16, CX + 34, CX + 56]) {
+    stampLamp(colX, GRADE + 28, pZ1 + 3, 0, 1);
+  }
+  for (const [lx, ly, lz, dx, dz] of [
+    [CX - MAIN_DOOR_HW - 8, GRADE + 26, PLAN_D + 3, 0, 1],
+    [CX + MAIN_DOOR_HW + 8, GRADE + 26, PLAN_D + 3, 0, 1],
+    [PLAN_A + 10, FLOOR2 + 24, PLAN_D + 3, 0, 1],
+    [PLAN_B - 10, FLOOR2 + 24, PLAN_D + 3, 0, 1],
+    [PLAN_B + 5, FLOOR2 + 24, PLAN_C + 38, 1, 0],
+    [PLAN_B + 5, FLOOR2 + 24, PLAN_D - 40, 1, 0],
+    [PLAN_A - 5, FLOOR2 + 24, PLAN_C + 38, -1, 0],
+    [PLAN_A - 5, FLOOR2 + 24, PLAN_D - 40, -1, 0],
+    [PLAN_A + 38, FLOOR2 + 24, PLAN_C - 3, 0, -1],
+    [PLAN_B - 38, FLOOR2 + 24, PLAN_C - 3, 0, -1],
+    [CX - 18, PLATE + 10, CZ + 36, 0, 1],
+    [CX + 18, PLATE + 10, CZ + 36, 0, 1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   const { offX, offY, offZ } = measureOffsets(g);
   const mX = (vx) => r4((vx + 0.5) * VS + offX);
   const mY = (vy) => r4(vy * VS + offY);

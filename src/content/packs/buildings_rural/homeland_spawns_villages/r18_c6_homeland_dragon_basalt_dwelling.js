@@ -219,6 +219,26 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'basalt_dwelling_flue_damper',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(102), toLocalZ(MID_Z)]),
+    amplitude: 0.35,
+    speed: 0.35,
+  }),
+  Object.freeze({
+    node: 'basalt_dwelling_porch_chime',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toLocalX(MID - 14), toLocalY(28), toLocalZ(D + 5)]),
+    amplitude: 0.14,
+    speed: 0.7,
+  }),
+]);
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -495,6 +515,36 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 5, dY + 5, MID_Z - 5, MID + 6, dY + 7, MID_Z + 6, copperRed, DAMPER_KEY);
   g.box(MID - 1, dY + 7, MID_Z - 1, MID + 2, dY + 8, MID_Z + 2, bronzeGold, DAMPER_KEY);
 
+  // Warm emissive doorway, wall & chimney-turret lanterns (strictly inside bbox, clear of oscillating chime)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MID - 21, 21, D + 3, 0, 1],
+    [chimeX, 32, D + 3, 0, 1],
+    [MID + 14, 21, D + 3, 0, 1],
+    [A + 4, FLOOR2 + 15, D + 3, 0, 1],
+    [MID - 10, FLOOR2 + 15, D + 3, 0, 1],
+    [MID + 10, FLOOR2 + 15, D + 3, 0, 1],
+    [B - 4, FLOOR2 + 15, D + 3, 0, 1],
+    [B + 2, FLOOR2 + 15, MID_Z - 12, 1, 0],
+    [B + 2, FLOOR2 + 15, MID_Z + 12, 1, 0],
+    [A - 2, FLOOR2 + 15, MID_Z - 12, -1, 0],
+    [A - 2, FLOOR2 + 15, MID_Z + 12, -1, 0],
+    [MID - 10, FLOOR2 + 15, C - 2, 0, -1],
+    [MID + 10, FLOOR2 + 15, C - 2, 0, -1],
+    [MID, roofPeakY + 4, MID_Z + 10, 0, 1],
+    [MID + 10, roofPeakY + 4, MID_Z, 1, 0],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Dragonkin Clan Banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
@@ -514,25 +564,6 @@ export function build(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.1,
       phase: 1.9,
-    }),
-  ]);
-
-  const kineticParts = Object.freeze([
-    Object.freeze({
-      node: DAMPER_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(MID), toLocalY(dY + 2), toLocalZ(MID_Z)]),
-      amplitude: 0.5,
-      speed: 0.35,
-    }),
-    Object.freeze({
-      node: CHIME_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([0, 0, 1]),
-      pivot: Object.freeze([toLocalX(chimeX), toLocalY(28), toLocalZ(D + 5)]),
-      amplitude: 0.25,
-      speed: 0.7,
     }),
   ]);
 

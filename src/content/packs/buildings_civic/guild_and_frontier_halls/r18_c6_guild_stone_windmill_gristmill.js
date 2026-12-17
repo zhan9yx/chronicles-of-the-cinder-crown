@@ -766,6 +766,38 @@ export function build(id = entryId, ctx = {}) {
     opacity: 0.42,
   }));
 
+  // Warm emissive doorway, porch & exterior wall lanterns (strictly inside bbox, clear of rotor sweep y >= 59)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [TOWER_CX - doorHalf - 4, 16, D + 3, 0, 1],
+    [TOWER_CX + doorHalf + 4, 16, D + 3, 0, 1],
+    [FREIGHT_CX - doorHalf - 4, 16, ANNEX_Z1 + 3, 0, 1],
+    [FREIGHT_CX + doorHalf + 4, 16, ANNEX_Z1 + 3, 0, 1],
+    [FREIGHT_CX - 11, 17, PORCH_Z + 2, 0, 1],
+    [FREIGHT_CX + 11, 17, PORCH_Z + 2, 0, 1],
+    [ANNEX_X1 - 4, 17, PORCH_Z + 2, 0, 1],
+    [FREIGHT_CX, FLOOR2 + 13, ANNEX_Z1 + 3, 0, 1],
+    [ANNEX_X0 + 8, FLOOR2 + 13, ANNEX_Z1 + 3, 0, 1],
+    [ANNEX_X1 - 5, FLOOR2 + 13, ANNEX_Z1 + 3, 0, 1],
+    [ANNEX_X1 + 3, 15, 38, 1, 0],
+    [ANNEX_X1 + 3, 15, 62, 1, 0],
+    [ANNEX_X1 + 3, FLOOR2 + 13, 38, 1, 0],
+    [ANNEX_X1 + 3, FLOOR2 + 13, 62, 1, 0],
+    [FREIGHT_CX, FLOOR2 + 13, ANNEX_Z0 - 3, 0, -1],
+    [TOWER_CX - R_BASE - 2, 15, TOWER_CZ - 8, -1, 0],
+    [TOWER_CX - R_BASE - 2, 15, TOWER_CZ + 8, -1, 0],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Emerald-bough guild wind pennants hanging from gallery & annex porch (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({

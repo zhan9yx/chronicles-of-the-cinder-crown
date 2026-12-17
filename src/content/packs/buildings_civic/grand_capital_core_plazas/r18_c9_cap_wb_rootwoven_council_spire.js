@@ -646,6 +646,39 @@ export function build(id = entryId, ctx = {}) {
     g.box(xLo, yBot, 50, xHi, yTop - 1, 57, birchFloor);
   }
 
+  // Warm emissive portal, 2F/3F tier & exterior wall lanterns (strictly inside bbox)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [CX - southHalf - 3, 22, PORT_Z + 3, 0, 1],
+    [CX + southHalf + 3, 22, PORT_Z + 3, 0, 1],
+    [CX - 10, FLOOR2 + 16, CZ + R2 + 3, 0, 1],
+    [CX + 10, FLOOR2 + 16, CZ + R2 + 3, 0, 1],
+    [CX - 10, FLOOR2 + 16, CZ - R2 - 3, 0, -1],
+    [CX + 10, FLOOR2 + 16, CZ - R2 - 3, 0, -1],
+    [CX + R2 + 3, FLOOR2 + 16, CZ - 10, 1, 0],
+    [CX + R2 + 6, FLOOR2 + 16, CZ + 10, 1, 0],
+    [CX - R2 - 3, FLOOR2 + 16, CZ - 10, -1, 0],
+    [CX - R2 - 3, FLOOR2 + 16, CZ + 10, -1, 0],
+    [CX - 8, FLOOR3 + 14, CZ + R3 + 3, 0, 1],
+    [CX + 8, FLOOR3 + 14, CZ + R3 + 6, 0, 1],
+    [CX + R3 + 3, FLOOR3 + 14, CZ - 8, 1, 0],
+    [CX + R3 + 3, FLOOR3 + 14, CZ + 8, 1, 0],
+    [CX - R3 - 3, FLOOR3 + 14, CZ - 8, -1, 0],
+    [CX + 8, FLOOR3 + 14, CZ - R3 - 3, 0, -1],
+    [CX + R1 + 3, 18, CZ, 1, 0],
+    [CX - R1 - 3, 18, CZ, -1, 0],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Sylvan verdant & gold ceremonial council banners (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({

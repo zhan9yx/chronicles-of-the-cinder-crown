@@ -522,6 +522,37 @@ export function build(id = entryId, ctx = {}) {
   g.box(20, FLOOR2 - 2, stZ0, 31, FLOOR2 - 1, stZ1, walnutMid);
   g.clearBox(20, FLOOR2, stZ0, 31, PLATE - 2, stZ1);
 
+  // Warm emissive cupola beacon, sign-bracket lamp & exterior wall lanterns (strictly inside bbox)
+  g.box(MID - 2, roofPeakY + 3, MID_Z - 2, MID + 2, roofPeakY + 8, MID_Z + 2, 0xffc060, 'emissive_lamp');
+  g.box(signX - 1, 35, D + 5, signX + 1, 35, D + 7, 0x2c3038);
+  g.box(signX - 1, 36, D + 5, signX + 1, 39, D + 7, 0xffc060, 'emissive_lamp');
+  g.box(signX - 1, 40, D + 5, signX + 1, 40, D + 7, 0x2c3038);
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MID - 12, 20, D + 3, 0, 1],
+    [MID + 13, 20, D + 3, 0, 1],
+    [A + 4, FLOOR2 + 16, D + 3, 0, 1],
+    [MID - 10, FLOOR2 + 16, D + 3, 0, 1],
+    [MID + 10, FLOOR2 + 16, D + 3, 0, 1],
+    [B - 4, FLOOR2 + 16, D + 3, 0, 1],
+    [B + 2, FLOOR2 + 16, MID_Z - 12, 1, 0],
+    [B + 2, FLOOR2 + 16, MID_Z + 12, 1, 0],
+    [A - 2, FLOOR2 + 16, MID_Z - 12, -1, 0],
+    [A - 2, FLOOR2 + 16, MID_Z + 12, -1, 0],
+    [MID - 10, FLOOR2 + 16, C - 2, 0, -1],
+    [MID + 10, FLOOR2 + 16, C - 2, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Scriptorium Guild Pennants (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({

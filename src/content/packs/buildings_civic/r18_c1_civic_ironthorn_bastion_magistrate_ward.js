@@ -525,6 +525,37 @@ export function build(id = entryId, ctx = {}) {
   g.box(MID - 5, bY - 9, MID_Z - 5, MID + 6, bY - 7, MID_Z + 6, bronzeDeep, BELL_KEY);
   g.box(MID - 1, bY - 10, MID_Z - 1, MID + 2, bY - 8, MID_Z + 2, ironDark, BELL_KEY);
 
+  // Warm emissive exterior wall & belfry-post lanterns (clear of doorway, windows, and swinging bell)
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MID - 16, 22, D + 3, 0, 1],
+    [MID + 16, 22, D + 3, 0, 1],
+    [MID - 32, FLOOR2 + 18, D + 3, 0, 1],
+    [MID - 11, FLOOR2 + 18, D + 3, 0, 1],
+    [MID + 11, FLOOR2 + 18, D + 3, 0, 1],
+    [MID + 32, FLOOR2 + 18, D + 3, 0, 1],
+    [21, FLOOR2 + 30, 109, 0, 1],
+    [127, FLOOR2 + 30, 109, 0, 1],
+    [B + 3, FLOOR2 + 18, C + 44, 1, 0],
+    [A - 2, FLOOR2 + 18, C + 44, -1, 0],
+    [MID - 17, FLOOR2 + 18, C - 2, 0, -1],
+    [MID + 17, FLOOR2 + 18, C - 2, 0, -1],
+    [MID - 7, roofPeakY + 10, MID_Z + 11, 0, 1],
+    [MID + 8, roofPeakY + 10, MID_Z + 11, 0, 1],
+    [MID - 7, roofPeakY + 10, MID_Z - 10, 0, -1],
+    [MID + 8, roofPeakY + 10, MID_Z - 10, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Ironthorn Magistrate Heraldic Banners (compliant `clothParts`: `pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({

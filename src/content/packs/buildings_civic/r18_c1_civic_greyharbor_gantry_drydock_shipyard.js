@@ -651,14 +651,39 @@ export function build(id = entryId, ctx = {}) {
   for (const [cx0, cz0] of [[MID - 5, 48], [MID + 4, 48], [MID - 5, 57], [MID + 4, 57]]) {
     g.box(cx0, roofPeakY + 3, cz0, cx0 + 2, roofPeakY + 9, cz0 + 2, oakLight);
   }
-  // Bronze harbor bell suspended inside cupola
-  g.box(MID - 2, roofPeakY + 4, 51, MID + 3, roofPeakY + 8, 55, brassGold);
   // Pyramidal cupola cap & brass weathervane finial
   for (let cy = 0; cy <= 4; cy += 1) {
     const r = 6 - cy;
     g.box(MID - r, roofPeakY + 9 + cy, 53 - r, MID + r + 1, roofPeakY + 10 + cy, 53 + r + 1, slateTrim);
   }
   g.box(MID, roofPeakY + 13, 53, MID + 1, roofPeakY + 15, 54, brassGold);
+  // Warm emissive harbor bell-lantern core inside cupola & exterior wall lanterns (strictly inside bbox)
+  g.box(MID - 2, roofPeakY + 3, 51, MID + 2, roofPeakY + 8, 55, 0xffc060, 'emissive_lamp');
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MID - 12, 20, D + 3, 0, 1],
+    [MID + 13, 20, D + 3, 0, 1],
+    [A + 4, FLOOR2 + 13, D + 3, 0, 1],
+    [MID - 7, FLOOR2 + 13, D + 3, 0, 1],
+    [MID + 8, FLOOR2 + 13, D + 3, 0, 1],
+    [B - 4, FLOOR2 + 13, D + 3, 0, 1],
+    [MID - 7, FLOOR3 + 13, D + 3, 0, 1],
+    [MID + 8, FLOOR3 + 13, D + 3, 0, 1],
+    [B + 2, FLOOR2 + 13, C + 20, 1, 0],
+    [B + 2, FLOOR2 + 13, C + 42, 1, 0],
+    [B + 2, FLOOR2 + 13, C + 68, 1, 0],
+    [MID, FLOOR2 + 13, C - 2, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
 
   // Harbor heraldic banners (compliant `clothParts`: `pin: 'top'`, `rotation: [0,0,0]`, numeric `tint`)
   const clothParts = Object.freeze([

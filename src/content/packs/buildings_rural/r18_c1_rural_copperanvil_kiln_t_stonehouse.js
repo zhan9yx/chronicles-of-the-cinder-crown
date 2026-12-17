@@ -223,6 +223,26 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'copperanvil_kiln_damper',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(102), toLocalZ(102)]),
+    amplitude: 0.35,
+    speed: 0.35,
+  }),
+  Object.freeze({
+    node: 'copperanvil_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toLocalX(B - 6), toLocalY(31), toLocalZ(D_MAIN + 6)]),
+    amplitude: 0.14,
+    speed: 0.65,
+  }),
+]);
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -551,25 +571,6 @@ export function build(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.11,
       phase: 1.7,
-    }),
-  ]);
-
-  const kineticParts = Object.freeze([
-    Object.freeze({
-      node: DAMPER_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(MID), toLocalY(dY + 2), toLocalZ(chZ)]),
-      amplitude: 0.52,
-      speed: 0.35,
-    }),
-    Object.freeze({
-      node: SIGN_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(sX), toLocalY(31), toLocalZ(D_MAIN + 6)]),
-      amplitude: 0.28,
-      speed: 0.65,
     }),
   ]);
 

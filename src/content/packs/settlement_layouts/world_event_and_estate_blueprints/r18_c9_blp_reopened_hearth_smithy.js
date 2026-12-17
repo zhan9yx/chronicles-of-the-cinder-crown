@@ -267,6 +267,26 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: DAMPER_KEY,
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toLocalX(CHIMNEY_CX), toLocalY(CHIMNEY_TOP_Y + 4), toLocalZ(CHIMNEY_CZ)]),
+    amplitude: 0.35,
+    speed: 0.38,
+  }),
+  Object.freeze({
+    node: SIGN_KEY,
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toLocalX(SIGN_X), toLocalY(32), toLocalZ(SIGN_Z)]),
+    amplitude: 0.14,
+    speed: 0.68,
+  }),
+]);
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -627,6 +647,37 @@ export function build(id = entryId, ctx = {}) {
     g.box(xLo, yBot, 30, xHi, yTop - 1, 39, oakPlank);
   }
 
+  // Warm emissive porch, sign-bracket & exterior wall lanterns (strictly inside bbox)
+  g.box(SIGN_X - 1, 34, SIGN_Z - 1, SIGN_X + 1, 34, SIGN_Z + 1, 0x2c3038);
+  g.box(SIGN_X - 1, 35, SIGN_Z - 1, SIGN_X + 1, 38, SIGN_Z + 1, 0xffc060, 'emissive_lamp');
+  g.box(SIGN_X - 1, 39, SIGN_Z - 1, SIGN_X + 1, 39, SIGN_Z + 1, 0x2c3038);
+  const stampLamp = (cx, cy, cz, dx, dz) => {
+    const bx0 = Math.min(cx - 1, cx - dx * 4);
+    const bx1 = Math.max(cx + 1, cx - dx * 4);
+    const bz0 = Math.min(cz - 1, cz - dz * 4);
+    const bz1 = Math.max(cz + 1, cz - dz * 4);
+    g.box(bx0, cy + 3, bz0, bx1, cy + 3, bz1, 0x2c3038);
+    g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy - 2, cz + 1, 0x2c3038);
+    g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, 0xffc060, 'emissive_lamp');
+  };
+  for (const [lx, ly, lz, dx, dz] of [
+    [MAIN_DOOR_CX - 14, 20, D + 3, 0, 1],
+    [MAIN_DOOR_CX + 14, 20, D + 3, 0, 1],
+    [MAIN_DOOR_CX - 16, 22, PORCH_Z + 4, 0, 1],
+    [MAIN_DOOR_CX + 17, 22, PORCH_Z + 4, 0, 1],
+    [A + 4, FLOOR2 + 13, D + 3, 0, 1],
+    [MAIN_DOOR_CX - 14, FLOOR2 + 13, D + 3, 0, 1],
+    [MAIN_DOOR_CX + 14, FLOOR2 + 13, D + 3, 0, 1],
+    [A - 2, 18, 36, -1, 0],
+    [A - 2, FLOOR2 + 13, 36, -1, 0],
+    [A - 2, FLOOR2 + 13, 60, -1, 0],
+    [B + 2, FLOOR2 + 14, 34, 1, 0],
+    [B + 2, FLOOR2 + 14, 58, 1, 0],
+    [MAIN_DOOR_CX + 14, FLOOR2 + 13, C - 2, 0, -1],
+  ]) {
+    stampLamp(lx, ly, lz, dx, dz);
+  }
+
   // Crimson reopening banners flanking front porch & East forging shed (`pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
@@ -664,25 +715,6 @@ export function build(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.12,
       phase: 3.1,
-    }),
-  ]);
-
-  const kineticParts = Object.freeze([
-    Object.freeze({
-      node: DAMPER_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(CHIMNEY_CX), toLocalY(dY + 4), toLocalZ(CHIMNEY_CZ)]),
-      amplitude: 0.48,
-      speed: 0.38,
-    }),
-    Object.freeze({
-      node: SIGN_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(SIGN_X), toLocalY(32), toLocalZ(SIGN_Z)]),
-      amplitude: 0.26,
-      speed: 0.68,
     }),
   ]);
 

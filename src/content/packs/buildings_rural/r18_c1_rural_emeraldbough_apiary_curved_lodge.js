@@ -219,6 +219,26 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'apiary_lodge_ridge_vent',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(102), toLocalZ(MID_Z)]),
+    amplitude: 0.32,
+    speed: 0.35,
+  }),
+  Object.freeze({
+    node: 'apiary_lodge_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([toLocalX(A + 12), toLocalY(29), toLocalZ(D + 13)]),
+    amplitude: 0.14,
+    speed: 0.65,
+  }),
+]);
+
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
@@ -525,25 +545,6 @@ export function build(id = entryId, ctx = {}) {
       pin: 'top',
       amplitude: 0.11,
       phase: 1.8,
-    }),
-  ]);
-
-  const kineticParts = Object.freeze([
-    Object.freeze({
-      node: VENT_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(MID), toLocalY(roofPeakY + 6), toLocalZ(MID_Z)]),
-      amplitude: 0.5,
-      speed: 0.35,
-    }),
-    Object.freeze({
-      node: SIGN_KEY,
-      mode: 'rotate',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: Object.freeze([toLocalX(sX), toLocalY(29), toLocalZ(D + 13)]),
-      amplitude: 0.28,
-      speed: 0.65,
     }),
   ]);
 
