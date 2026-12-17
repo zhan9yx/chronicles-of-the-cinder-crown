@@ -9,6 +9,8 @@ import { WorldSeedQuestDirector } from '../domain/quests/seed/WorldSeedQuestDire
 import { findSceneAnchor, portLandmark, spawnQuestEntity, startQuestCombat } from './SeedQuestScene.js';
 import { gameHour, readQuestContext, weatherAt } from './SeedQuestTelemetry.js';
 import { createSceneReader, sceneReadings, storylines } from './StorylineReading.js';
+import { worldSight } from './WorldSight.js';
+import { SpatialDomainId } from '../physics/SurfaceTypes.js';
 
 const defaultSignalRules=[
   {id:'storm',eventType:'catch',hook:'fished_during_storm',where:{weather:'storm'},withinHours:24},
@@ -55,6 +57,38 @@ function buildSignalMatcher(options,content) {
   return {matcher,allowedHookSet,allowedWindows};
 }
 const nearby=(a,b,r)=>b && Math.hypot(a.x-b.x,a.z-b.z)<r;
+const readDomain=(obj,fallback=SpatialDomainId.OVERWORLD)=>
+  Number.isSafeInteger(obj?.domainId) ? obj.domainId : (Number.isSafeInteger(obj?.unit?.domainId) ? obj.unit.domainId : fallback);
+const readFloor=(obj,fallback=0)=>
+  Number.isSafeInteger(obj?.floorId) ? obj.floorId : (Number.isSafeInteger(obj?.unit?.floorId) ? obj.unit.floorId : fallback);
+function readSpatialRevision(game) {
+  const probe=game.worldPorts?.spatial;
+  if (probe && typeof probe==='object') {
+    if (Number.isSafeInteger(probe.revision)) return probe.revision;
+    if (typeof probe.getRevision==='function') {
+      try { const rev=probe.getRevision(); if (Number.isSafeInteger(rev)) return rev; }
+      catch { return 0; }
+    }
+  }
+  return Number.isSafeInteger(game.spatialWorld?.revision) ? game.spatialWorld.revision : 0;
+}
+function checkQuestSight(game,from,to,domainId,floorId,revision,enforceLegacyVisible=false) {
+  const probe=game.worldPorts?.spatial;
+  if (probe!==undefined && probe!==null) {
+    if (typeof probe.check!=='function') return false;
+    try {
+      const res=probe.check({from:{x:from.x,y:from.y??0,z:from.z},to:{x:to.x,y:to.y??0,z:to.z},domainId,floorId,revision});
+      if (res===true) return true;
+      if (!res || typeof res!=='object') return false;
+      if (res.revision!==undefined && res.revision!==revision) return false;
+      return res.ok===true && res.visible===true;
+    } catch { return false; }
+  }
+  if (enforceLegacyVisible && (typeof game.worldPorts?.visible==='function' || typeof game.spatialWorld?.hasLineOfSight==='function')) {
+    return worldSight(game,from,to,game.worldPorts?.visible)===true;
+  }
+  return true;
+}
 
 /** One director per session. Lazy startup leaves the opening and character selection untouched. */
 export function createSeedRuntime(game,passportId,options={}) {
@@ -117,6 +151,8 @@ export function createSeedRuntime(game,passportId,options={}) {
     anchor:(name,ctx,id)=>findSceneAnchor(world,budget.worldSeed,name,ctx,id),
     spawn:entity=>spawnQuestEntity(game,entity),
     startCombat:request=>startQuestCombat(game,request),
+    resolveActorBinding:options.resolveActorBinding,
+    onBindingChange:options.onBindingChange,
     readScene,notify,
   });
   const director=new WorldSeedQuestDirector({worldSeed:budget.worldSeed,binder,
@@ -185,13 +221,62 @@ export function createSeedRuntime(game,passportId,options={}) {
   function record(type,eventId) {
     return type!=='interact' && recordFact(type,{weather:weatherAt(game)},eventId);
   }
-  function interact(hero,explicit=true) {
+  function speakerLocation() {
+    const binding=binder.getPresentBinding();
+    const first=binder.entities[0];
+    let liveEntity=first?.reused ? first.entityRef : null;
+    if (!liveEntity && binding && (binding.reusedEntity || binding.successorId) && Array.isArray(game.worldEntities)) {
+      const targetId=binding.authorizedActorId ?? binding.entityId;
+      liveEntity=game.worldEntities.find(e=>e && !e.removed && e.id===targetId) ?? null;
+    }
+    const rawPos=liveEntity?.mesh?.position ?? liveEntity?.position ?? binder.getSpeakerPosition() ?? first?.position ?? null;
+    const position=rawPos && Number.isFinite(rawPos.x) && Number.isFinite(rawPos.y??0) && Number.isFinite(rawPos.z)
+      ? {x:rawPos.x,y:rawPos.y??0,z:rawPos.z} : null;
+    return {
+      binding,
+      entity:liveEntity,
+      position,
+      domainId:liveEntity ? readDomain(liveEntity,binding?.domainId??SpatialDomainId.OVERWORLD) : (binding?.domainId??SpatialDomainId.OVERWORLD),
+      floorId:liveEntity ? readFloor(liveEntity,binding?.floorId??0) : (binding?.floorId??0),
+    };
+  }
+  function isSpeakerAvailable(binding,actorId) {
+    if (!binding) return true;
+    const checkId=actorId ?? binding.authorizedActorId;
+    if (actorId) {
+      const allowed=binding.successorId
+        ? actorId===binding.authorizedActorId
+        : (actorId===binding.authorizedActorId || actorId===binding.npcId);
+      if (!allowed) return false;
+    }
+    const residents=game.unifiedWorld?.residents;
+    if (!residents || !checkId || !binding.explicitlyBound) return true;
+    if (residents.isUnavailableForDialogue?.(checkId)) return false;
+    return true;
+  }
+  function canReachSpeaker(hero,actorId=null,maxDistanceM=3.1) {
+    if (!hero?.position) return false;
+    const loc=speakerLocation();
+    if (!loc.position) return false;
+    if (!isSpeakerAvailable(loc.binding,actorId)) return false;
+    const dist=Math.hypot(hero.position.x-loc.position.x,hero.position.z-loc.position.z);
+    if (dist>=maxDistanceM && !(maxDistanceM===4 && dist<=4)) return false;
+    if (Math.abs((hero.position.y??0)-loc.position.y)>2.2) return false;
+    const heroDomain=readDomain(hero);
+    const heroFloor=readFloor(hero);
+    if (heroDomain!==loc.domainId || heroFloor!==loc.floorId) return false;
+    const revision=readSpatialRevision(game);
+    const enforceLegacyVisible=Boolean(actorId || loc.binding?.explicitlyBound);
+    return checkQuestSight(game,hero.position,loc.position,heroDomain,heroFloor,revision,enforceLegacyVisible);
+  }
+  function interact(hero,explicit=true,interactOptions={}) {
     if(closed||online()||closing||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
     const ctx=context(hero);
     if(binder.inEncounter()) return false;
-    const person=binder.entities[0]?.position;
-    if(!nearby(hero.position,person,3.1) || Math.abs(hero.position.y-person.y)>2.2) {
-      if (!explicit || binder.active?.q.tier === 'rare_chain' ||
+    const requestedActor=typeof interactOptions?.actorId==='string' ? interactOptions.actorId : null;
+    const maxDistanceM=Number.isFinite(interactOptions?.maxDistanceM) ? interactOptions.maxDistanceM : 3.1;
+    if(!canReachSpeaker(hero,requestedActor,maxDistanceM)) {
+      if (!explicit || requestedActor || binder.active?.q.tier === 'rare_chain' ||
           ctx.recentBehaviors.includes('read_auction_marks') ||
           !nearby(hero.position, portLandmark(ctx.hub, 'auction_hall'), 8)) return false;
       const landmark=portLandmark(ctx.hub,'auction_hall');
@@ -202,22 +287,53 @@ export function createSeedRuntime(game,passportId,options={}) {
       journal.refresh();
       return true;
     }
-    const view=binder.open(ctx);
+    const openBinding=binder.getPresentBinding();
+    const speakerActorId=requestedActor ?? openBinding?.authorizedActorId ?? null;
+    const openLoc=speakerLocation();
+    const hasSpatialProbe=game.worldPorts?.spatial!==undefined && game.worldPorts?.spatial!==null;
+    const snap={
+      instance:binder.active?.instance ?? null,
+      stage:binder.active?.stage ?? null,
+      actorId:speakerActorId,
+      explicitActor:Boolean(requestedActor),
+      domainId:openLoc.domainId,
+      floorId:openLoc.floorId,
+      spatialRevision:readSpatialRevision(game),
+      revision:game.unifiedWorld?.residents?.revision ?? null,
+      hasSpatialProbe,
+      maxDistanceM,
+    };
+    const view=binder.open(ctx,{actorId:speakerActorId});
     if(!view) return false;
     const session=currentSession=binder.dialogue;
     const show=()=>game.hud.openCinematicDialogue({
       aside:[readScene?.(binder.active,context(hero),'enter')?.textZh,view.clueFlavorZh].filter(Boolean).join('　') || undefined,
       speakerName:view.speakerNameZh,speakerTitle:heading(view,view.speakerTitleZh),text:view.spokenLineZh,
       choices:[...view.choices.map(c=>({label:c.labelZh,onSelect:()=>{
-        if(closed||online()||session!==binder.dialogue) return;
+        if(closed||online()||session!==binder.dialogue||game.combat?.inCombat) return;
+        const curLoc=speakerLocation();
+        const curRev=game.unifiedWorld?.residents?.revision ?? null;
+        const stale=binder.active?.instance!==snap.instance || binder.active?.stage!==snap.stage
+          || curLoc.domainId!==snap.domainId || curLoc.floorId!==snap.floorId
+          || (snap.hasSpatialProbe && readSpatialRevision(game)!==snap.spatialRevision)
+          || (snap.revision!==null && curRev!==null && curRev!==snap.revision && openBinding?.explicitlyBound)
+          || !canReachSpeaker(hero,snap.explicitActor ? snap.actorId : null,snap.maxDistanceM);
         currentSession=null;
         game._exitDialogue();
-        const result=binder.choose(c.choiceId,context(hero));
+        if (stale) {
+          session.cancel();
+          game.hud.showRegionBanner('情形有变','距离或情形已经改变，请重新确认。');
+          return;
+        }
+        const result=binder.choose(c.choiceId,context(hero),{actorId:snap.actorId});
         journal.refresh();
         if(!result.ok) game.hud.showRegionBanner('先等一等','眼下办不成，稍后再来。');
         else if(result.waiting && !result.combat) game.hud.showRegionBanner('暂别',
           [result.resolution,result.objectiveZh||'等约好的时候，到说好的地方碰面。'].filter(Boolean).join('　'));
-        else if(!result.ending && !result.expired && !result.combat) interact(hero,false);
+        else if(!result.ending && !result.expired && !result.combat) interact(hero,false,{
+          ...(requestedActor ? {actorId:requestedActor} : {}),
+          maxDistanceM:snap.maxDistanceM,
+        });
       }})),...(view.journalZh?[{label:'翻看旅途笔记',onSelect:()=>notes(binder.journal.length)}]:[]),
       {label:'我过会儿再来。',onSelect:()=>{currentSession=null;session.cancel();game._exitDialogue();}}],
     });
@@ -236,10 +352,13 @@ export function createSeedRuntime(game,passportId,options={}) {
   return {
     binder,passportId,get worldId(){return budget.worldId;},record,recordFact,recordWorldFact,
     recentSignals:(hour=gameHour(game))=>window.recent(passportId,hour),interact,...journal.api,
+    getPresentBinding:()=>binder.getPresentBinding(),
+    bindCastActor:(castId,binding)=>binder.bindCastActor(castId,binding),
+    authorizeDialogueSuccessor:request=>binder.authorizeDialogueSuccessor(request),
+    interactForActor:(hero,actorId)=>interact(hero,false,{actorId,maxDistanceM:4}),
     canInteract(hero) {
       if (closed || online() || closing || binder.inEncounter() || !hero?.position) return false;
-      const person=binder.entities[0]?.position;
-      if (nearby(hero.position,person,3.1) && Math.abs(hero.position.y-person.y)<=2.2) return true;
+      if (canReachSpeaker(hero,null,3.1)) return true;
       const ctx=context(hero);
       return binder.active?.q.tier!=='rare_chain' && !ctx.recentBehaviors.includes('read_auction_marks') &&
         Boolean(nearby(hero.position,portLandmark(ctx.hub,'auction_hall'),8));

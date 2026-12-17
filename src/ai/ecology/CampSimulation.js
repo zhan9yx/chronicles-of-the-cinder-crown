@@ -2,13 +2,11 @@ import { CANONICAL_DAY_PHASES, enumerateCrossedPhaseBoundaries, SECONDS_PER_DAY 
 import { SPECIES, scheduleAt } from './SpeciesEcology.js';
 import { rollCamp, promoteSurvivors, appearance, campEligible } from './VariantSpawner.js';
 import { allocateSight, cadenceHz, sense } from './CampPerception.js';
-import { assignRoles, decideMonster } from './MonsterTactics.js';
+import { assignRoles, buildFoodCandidates, decideMonster, resolveMonsterSelf } from './MonsterTactics.js';
 import { openParley, resolveParley } from './MonsterParley.js';
 import { MOVE_MATRIX } from './MoveRepertoire.js';
 import {
-  buildActorSubject,
   chooseIntent,
-  deriveActorValues,
   deriveFactMemoryUpdates,
   normalizeKnownList,
   pruneKnownFacts,
@@ -32,6 +30,21 @@ const ids = list => Array.isArray(list) && list.every(id) && new Set(list).size 
 const empty = () => ({ decisions: [], sounds: [], appearances: [] });
 const FORAGE_GRANT_TTL_SEC = 600;
 const FORAGE_REJECT_TTL_SEC = 300;
+const PARLEY_MEMORY_TTL_SEC = 1800;
+const MAX_KNOWN_RECORDS = 32;
+const DISPATCH_HEARING_RANGE_M = 24;
+const AMBUSH_ALERT_RANGE_M = 45;
+const RETREAT_ANCHOR_KINDS = ['escape', 'den', 'shelter', 'reinforce', 'route'];
+const WATCH_HOLD_KINDS = ['lookout', 'route', 'reinforce', 'stores'];
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_EVIDENCE_KINDS = new Set(['sight', 'disguise', 'damage', 'sound', 'horn', 'track', 'territory']);
+const VALID_HEARD_KINDS = new Set(['sound', 'horn']);
+const VALID_PARLEY_OUTCOMES = new Set([
+  'truce', 'surrender', 'leave', 'refused', 'combat', 'exposed', 'expired', 'interrupted', 'payment_refused',
+]);
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const clampMorale = v => (v < 0 ? 0 : v > 100 ? 100 : v);
 const FORAGE_MEMORY_REASONS = new Set([
   'denied', 'unauthorized', 'no_access', 'forbidden', 'unsupported', 'unbound', 'unbound_source',
   'depleted', 'already_claimed', 'already_committed', 'not_ready', 'missing_source',
@@ -63,7 +76,8 @@ function suppressSite(suppressed, actorId, siteKey, untilSec, reason) {
 }
 
 function validDropCue(s, gameSec, worldId, domainId, floorId) {
-  if (s.visible === false || s.occlusion || s.hidden === true || s.occluded === true || s.alive === false) {
+  if (s.visible === false || s.occlusion || s.hidden === true || s.occluded === true || s.alive === false ||
+      s.sightEvidence === false || s.sightStatus === 'unverified' || s.sightStatus === 'probe_failed') {
     return false;
   }
   if (s.kind !== 'food') return true;
@@ -90,13 +104,30 @@ function canonical(value) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)) return value;
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])]));
+    const keys = Reflect.ownKeys(value);
+    for (const k of keys) {
+      if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) throw TypeError('Invalid ecology key');
+      const desc = Object.getOwnPropertyDescriptor(value, k);
+      if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) throw TypeError('Non-JSON ecology state');
+    }
+    return Object.fromEntries(keys.sort(compare).map(k => [k, canonical(value[k])]));
   }
   throw TypeError('Non-JSON ecology state');
 }
 
+function validParleyOutcome(outcome) {
+  if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) return false;
+  if (!id(outcome.actorId) || !VALID_PARLEY_OUTCOMES.has(outcome.outcome) ||
+      !count(outcome.simMs) || !count(outcome.paidGp)) return false;
+  if (outcome.choice !== undefined && !id(outcome.choice)) return false;
+  if (outcome.consequence !== undefined && !id(outcome.consequence)) return false;
+  if (outcome.counterpartId !== undefined && !id(outcome.counterpartId)) return false;
+  return true;
+}
+
 function validate(data,species) {
-  if (!Array.isArray(data.camps) || !count(data.cursor) || !ids(data.lords?.map(l => l.family)) ||
+  if (!data || typeof data !== 'object' || !Array.isArray(data.camps) || !count(data.cursor) ||
+      !ids(data.lords?.map(l => l.family)) ||
       data.lords.some(l => !id(l.owner)) || !(data.lastTick === null || count(data.lastTick)) ||
       !ids(data.camps.map(c => c.spawn.campId))) throw RangeError('Invalid camp index');
   const assigned = new Set();
@@ -129,9 +160,13 @@ function validate(data,species) {
           !count(r.memory.searchDurationMs) || !count(r.memory.searchMs ?? 0) ||
           (r.memory.state === 'COMBAT' && (!id(r.memory.targetId) || !validPoint(r.memory.lastKnown))) ||
           (r.memory.lastKnown && !validPoint(r.memory.lastKnown)) ||
+          (r.memory.evidenceKind !== undefined && !VALID_EVIDENCE_KINDS.has(r.memory.evidenceKind)) ||
+          (r.memory.heardKind !== undefined && !VALID_HEARD_KINDS.has(r.memory.heardKind)) ||
+          (r.memory.trackOrigin !== undefined && !validPoint(r.memory.trackOrigin)) ||
+          (r.memory.lastTrackMs !== undefined && (!Number.isFinite(r.memory.lastTrackMs) || r.memory.lastTrackMs < 0)) ||
           (r.anchorId !== null && !s.anchors.some(anchor => anchor.id === r.anchorId)) ||
           (r.values !== undefined && validateActorValues(r.values).ok === false) ||
-          (r.known !== undefined && !Array.isArray(normalizeKnownList(r.known))) ||
+          (r.known !== undefined && (!Array.isArray(normalizeKnownList(r.known)) || r.known.length > MAX_KNOWN_RECORDS)) ||
           look.actorId !== a.actorId || !Object.hasOwn(species, look.speciesId) ||
           !count(look.tier) || look.tier > 4 || !campEligible(species[look.speciesId],look.tier) || !id(look.morphHash) || !id(look.appearanceHash) ||
           !ids(look.equippedIds) || !id(look.paletteId) || !id(look.biomeId)) throw RangeError('Invalid camp actor');
@@ -146,8 +181,15 @@ function validate(data,species) {
         !ids(c.offer.dialogue.optionIds) || !id(c.offer.dialogue.lineZh) ||
         !(c.offer.dialogue.tellZh === null || id(c.offer.dialogue.tellZh)) ||
         typeof c.offer.privateState.bluff !== 'boolean' || !count(c.offer.privateState.toll) ||
+        (c.offer.privateState.deceptionDC !== undefined && (!Number.isFinite(c.offer.privateState.deceptionDC) || c.offer.privateState.deceptionDC < 0)) ||
+        (c.offer.privateState.weakened !== undefined && typeof c.offer.privateState.weakened !== 'boolean') ||
+        (c.offer.privateState.insightMet !== undefined && typeof c.offer.privateState.insightMet !== 'boolean') ||
+        (c.offer.privateState.counterpartId !== undefined && !id(c.offer.privateState.counterpartId)) ||
         c.offer.privateState.actorId !== c.offer.dialogue.actorId ||
         !c.actors.some(a => a.actorId === c.offer.dialogue.actorId))) throw RangeError('Invalid offer');
+    if (c.lastParleyOutcome !== undefined && !validParleyOutcome(c.lastParleyOutcome)) {
+      throw RangeError('Invalid parley outcome');
+    }
     if (c.chat && (!count(c.chat.remainingMs) || !ids(c.chat.ids) || c.chat.ids.length < 2 ||
         c.chat.ids.length > 4 || c.chat.ids.some(key => !c.actors.some(a => a.actorId === key)))) {
       throw RangeError('Invalid social group');
@@ -212,6 +254,7 @@ function members(c,species) {
     const look = c.appearances[i], record = c.records[i], spec = species[look.speciesId];
     const int = record.int ?? actor.int ?? (spec.canParley && look.tier >= 3 ? Math.max(12, spec.int) : spec.int);
     const brain = { ...actor, int, fearless: spec.fearless, weaponClasses: spec.weaponClasses,
+      canParley: spec.canParley === true, tier: look.tier,
       cunning: record.cunning ?? actor.cunning ?? (look.tier >= 3 ? 0.65 : 0) };
     return [{ actor: brain, record, spec, look }];
   });
@@ -262,15 +305,193 @@ function cancelHorn(c, actorId, at) {
   }
 }
 
-function advanceTimers(c, frame, sounds) {
+function finalizeParleyOutcome(c, info, worldId, gameSec, species) {
+  const {
+    actorId, outcome, consequence, choice, simMs, paidGp = 0,
+    moraleDelta = 0, counterpartId, untilDay,
+  } = info;
+  const safeSimMs = Number.isFinite(simMs) && simMs >= 0 ? Math.floor(simMs) : c.now;
+  const safePaid = count(paidGp) ? paidGp : 0;
+  const safeGameSec = Number.isFinite(gameSec) && gameSec >= 0 ? gameSec : (c.gameSec ?? Math.floor(safeSimMs / 1000));
+  const leaderIdx = c.actors.findIndex(a => a.actorId === actorId);
+  const leaderActor = leaderIdx >= 0 ? c.actors[leaderIdx] : null;
+  const leaderRec = leaderIdx >= 0 ? c.records[leaderIdx] : null;
+  const leaderLook = leaderIdx >= 0 ? c.appearances[leaderIdx] : null;
+  const leaderSpec = leaderLook ? species[leaderLook.speciesId] : null;
+  const targetId = id(counterpartId) ? counterpartId : (id(leaderRec?.memory?.targetId) ? leaderRec.memory.targetId : null);
+
+  const summary = { actorId, outcome, simMs: safeSimMs, paidGp: safePaid };
+  if (id(choice)) summary.choice = choice;
+  if (id(consequence)) summary.consequence = consequence;
+  if (targetId) summary.counterpartId = targetId;
+  c.lastParleyOutcome = summary;
+
+  const closeAll = () => {
+    for (const r of c.records) r.offeredFor = ['contact', 'losses', 'wounds'];
+  };
+  const shiftMorale = (rec, spec, delta) => {
+    if (!rec || !Number.isFinite(delta) || delta === 0 || spec?.fearless) return;
+    rec.morale = clampMorale(rec.morale + delta);
+  };
+
+  if (outcome === 'interrupted') {
+    c.alarmed = true;
+    closeAll();
+  } else if (outcome === 'expired') {
+    c.alarmed = true;
+    if (leaderRec) leaderRec.reviewMs = Math.max(leaderRec.reviewMs, 8000);
+  } else if (outcome === 'payment_refused') {
+    c.alarmed = true;
+    closeAll();
+    if (leaderRec) leaderRec.reviewMs = Math.max(leaderRec.reviewMs, 8000);
+  } else if (outcome === 'leave') {
+    if (leaderRec) leaderRec.reviewMs = Math.max(leaderRec.reviewMs, 8000);
+    for (const r of c.records) {
+      if (r.memory.state === 'COMBAT') {
+        r.memory = {
+          state: 'INVESTIGATE',
+          suspicion: 50,
+          certainty: Math.min(0.6, r.memory.certainty ?? 0.6),
+          lastKnown: r.memory.lastKnown ? point(r.memory.lastKnown) : null,
+          targetId: null,
+          closeMs: 0,
+          searchMs: 0,
+          searchDurationMs: r.memory.searchDurationMs,
+        };
+      }
+    }
+  } else if (outcome === 'refused') {
+    c.alarmed = true;
+    if (leaderRec) {
+      leaderRec.reviewMs = Math.max(leaderRec.reviewMs, 6000);
+      if (!leaderRec.offeredFor.includes('contact')) {
+        leaderRec.offeredFor = [...leaderRec.offeredFor, 'contact'].sort();
+      }
+      shiftMorale(leaderRec, leaderSpec, moraleDelta);
+    }
+  } else if (outcome === 'combat' && consequence === 'ambush') {
+    c.alarmed = true;
+    closeAll();
+    // Leader's ambush shout alerts nearby allies only to the leader's position, never unseen enemy coords.
+    if (leaderActor && validPoint(leaderActor.pos)) {
+      for (let i = 0; i < c.actors.length; i += 1) {
+        const a = c.actors[i], r = c.records[i];
+        if (!a.alive || a.actorId === actorId || r.memory.state === 'COMBAT') continue;
+        if (distance(a.pos, leaderActor.pos) > AMBUSH_ALERT_RANGE_M) continue;
+        if (r.memory.targetId) continue;
+        r.memory.suspicion = Math.min(99, Math.max(r.memory.suspicion, 75));
+        r.memory.lastKnown = point(leaderActor.pos);
+        r.memory.targetId = null;
+        r.memory.evidenceKind = 'sound';
+        r.memory.state = 'INVESTIGATE';
+        r.memory.certainty = Math.max(r.memory.certainty ?? 0, 0.7);
+      }
+    }
+  } else if (outcome === 'exposed' || consequence === 'ruse_exposed') {
+    closeAll();
+    if (leaderRec) {
+      leaderRec.reviewMs = Math.max(leaderRec.reviewMs, 8000);
+      shiftMorale(leaderRec, leaderSpec, moraleDelta || -25);
+    }
+    if (outcome === 'exposed') {
+      for (let i = 0; i < c.actors.length; i += 1) {
+        const a = c.actors[i], r = c.records[i], look = c.appearances[i];
+        if (!a.alive || a.actorId === actorId) continue;
+        shiftMorale(r, species[look.speciesId], -12);
+      }
+    }
+  } else if ((outcome === 'truce' || outcome === 'surrender') && moraleDelta) {
+    shiftMorale(leaderRec, leaderSpec, moraleDelta);
+  }
+
+  const targetKey = targetId ? toEntityKey(worldId, 'actor', targetId) : null;
+  const leaderKey = toEntityKey(worldId, 'actor', actorId);
+  if (!targetKey || !leaderRec) return;
+
+  const eventId = 'parley/' + c.spawn.campId + '/' + outcome + '/' + safeSimMs;
+  const expiresAt = (outcome === 'truce' || outcome === 'surrender') && count(untilDay)
+    ? Math.max(safeGameSec + PARLEY_MEMORY_TTL_SEC, untilDay * SECONDS_PER_DAY)
+    : safeGameSec + PARLEY_MEMORY_TTL_SEC;
+  const updates = [];
+  if (outcome === 'truce' || outcome === 'surrender') {
+    updates.push({
+      actorId,
+      record: {
+        key: targetKey, observedAt: safeGameSec, expiresAt,
+        kind: 'truce', verb: 'parley', eventId, sourceKey: leaderKey, targetKey,
+        role: 'partner', outcome: 'reconciled', relation: 'neutral', weight: 0.9,
+      },
+    });
+  } else if (outcome === 'interrupted') {
+    for (let i = 0; i < c.actors.length; i += 1) {
+      if (!c.actors[i].alive) continue;
+      const memberId = c.actors[i].actorId;
+      updates.push({
+        actorId: memberId,
+        record: {
+          key: targetKey, observedAt: safeGameSec, expiresAt,
+          kind: 'attack', verb: 'parley', eventId, sourceKey: targetKey,
+          targetKey: toEntityKey(worldId, 'actor', memberId),
+          role: memberId === actorId ? 'victim' : 'witness',
+          outcome: 'interrupted', relation: 'hostile', weight: memberId === actorId ? 1.5 : 1.0,
+        },
+      });
+    }
+  } else if (outcome === 'exposed') {
+    updates.push({
+      actorId,
+      record: {
+        key: targetKey, observedAt: safeGameSec, expiresAt,
+        kind: 'parley', verb: 'parley', eventId, sourceKey: targetKey, targetKey: leaderKey,
+        role: 'loser', outcome: 'lost', relation: 'wary', weight: 1.1,
+      },
+    });
+    for (let i = 0; i < c.actors.length; i += 1) {
+      if (!c.actors[i].alive || c.actors[i].actorId === actorId) continue;
+      updates.push({
+        actorId: c.actors[i].actorId,
+        record: {
+          key: targetKey, observedAt: safeGameSec, expiresAt,
+          kind: 'parley', verb: 'parley', eventId, sourceKey: targetKey, targetKey: leaderKey,
+          role: 'witness', outcome: 'contested', relation: 'wary', weight: 0.8,
+        },
+      });
+    }
+  } else {
+    const relation = outcome === 'combat' ? 'hostile' : outcome === 'refused' ? 'rival' : 'wary';
+    const weight = outcome === 'combat' ? 1.0 : outcome === 'payment_refused' ? 0.9
+      : outcome === 'refused' ? 0.7 : outcome === 'expired' ? 0.6 : 0.5;
+    updates.push({
+      actorId,
+      record: {
+        key: targetKey, observedAt: safeGameSec, expiresAt,
+        kind: 'parley', verb: 'parley', eventId, sourceKey: targetKey, targetKey: leaderKey,
+        role: 'witness', outcome, relation, weight,
+      },
+    });
+  }
+  if (updates.length) applyKnownUpdates(c, updates, safeGameSec);
+}
+
+function advanceTimers(c, frame, sounds, worldId, frameGameSec, species) {
   const { dtMs, simMs } = frame;
   c.now = simMs;
   c.cooldown = Math.max(0, c.cooldown - dtMs);
   if (c.chat) c.chat.remainingMs = Math.max(0, c.chat.remainingMs - dtMs);
   if (c.offer) {
     c.offer.remainingMs -= dtMs;
-    if (c.offer.remainingMs <= 0) c.offer = null;
-    else {
+    if (c.offer.remainingMs <= 0) {
+      const expired = c.offer;
+      c.offer = null;
+      finalizeParleyOutcome(c, {
+        actorId: expired.dialogue.actorId,
+        outcome: 'expired',
+        consequence: 'timeout',
+        simMs,
+        paidGp: 0,
+        counterpartId: expired.privateState.counterpartId,
+      }, worldId, frameGameSec, species);
+    } else {
       c.offer.dialogue.expiresAtMs = simMs + c.offer.remainingMs;
       c.offer.privateState.expiresAtMs = c.offer.dialogue.expiresAtMs;
     }
@@ -308,9 +529,14 @@ function applyKnownUpdates(c, updates, observedAt) {
   return matched;
 }
 
-function projectEvent(c, event, worldId = 'local') {
+function projectEvent(c, event, worldId = 'local', species = SPECIES) {
   const { type, payload: p, actorId } = event;
   if (c.events.includes(event.eventId)) return;
+  if (id(event.worldId) && event.worldId !== worldId) return;
+  if (id(p.worldId) && p.worldId !== worldId) return;
+  if (event.authority === 'guest' || p.authority === 'guest' || p.success === false) return;
+  if (event.gameSec !== undefined && (!Number.isFinite(event.gameSec) || event.gameSec < 0)) return;
+  if (p.gameSec !== undefined && (!Number.isFinite(p.gameSec) || p.gameSec < 0)) return;
   const eventGameSec = Number.isFinite(event.gameSec)
     ? event.gameSec
     : Number.isFinite(p.gameSec)
@@ -368,7 +594,16 @@ function projectEvent(c, event, worldId = 'local') {
         // A broken negotiation stays closed for this encounter. An ambush only
         // consumes first contact; a later rout can still prompt surrender.
         if (c.offer) {
-          for (const member of c.records) member.offeredFor = ['contact', 'losses', 'wounds'];
+          const interrupted = c.offer;
+          c.offer = null;
+          finalizeParleyOutcome(c, {
+            actorId: interrupted.dialogue.actorId,
+            outcome: 'interrupted',
+            consequence: 'attacked',
+            simMs: at,
+            paidGp: 0,
+            counterpartId: p.sourceId ?? interrupted.privateState.counterpartId ?? r.memory.targetId,
+          }, worldId, eventGameSec, species);
         } else if (!r.offeredFor.includes('contact')) {
           r.offeredFor.push('contact');
           r.reviewMs = 4000;
@@ -395,7 +630,10 @@ function projectEvent(c, event, worldId = 'local') {
         break;
       case 'actor.needs':
         if (typeof p.hungry === 'boolean') r.hungry = p.hungry;
-        if (Number.isFinite(p.morale)) r.morale = p.morale;
+        if (Number.isFinite(p.hunger)) {
+          r.values = { ...(r.values ?? {}), hunger: clamp01(p.hunger) };
+        }
+        if (Number.isFinite(p.morale)) r.morale = clampMorale(p.morale);
         break;
       case 'item.rejected':
       case 'item.equipped':
@@ -435,7 +673,7 @@ function schedule(c, living, watch, frame, reachable) {
   for (const m of ordered) {
     const { actor, record, spec } = m;
     record.anchorId = null;
-    if (record.memory.state !== 'ROUTINE' || record.itemId || m.foodIntent || m.hazard || c.offer) continue;
+    if (record.memory.state !== 'ROUTINE' || record.itemId || m.foodIntent || m.hazard || m.directive || c.offer) continue;
     const anchors = anchorsFor(m, c.spawn.anchors, reachable).filter(a => (seats.get(a.id) ?? 0) < a.slots);
     m.schedule = scheduleAt(spec, frame, watch.has(actor.actorId) ? 'sentry' : actor.role, anchors);
     m.anchor = anchors.find(a => a.id === m.schedule.anchorId);
@@ -477,42 +715,203 @@ function socialize(c, living, frame, roll) {
   }
 }
 
-function buildCampFoodCandidates(item, worldId, canRoar, allyCount) {
-  const isOwned = Boolean(item.owned || item.ownerId);
-  const itemKey = toEntityKey(worldId, 'item', item.id) ?? item.id;
-  const ownerKey = item.ownerId ? toEntityKey(worldId, 'actor', item.ownerId) : null;
-  const candidates = [
-    {
-      id: 'contest_food', verb: 'contest_food', targetKey: ownerKey ?? itemKey, score: 0,
-      features: { food: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.6 : 0.1, active: 1, allyCount },
-    },
-    {
-      id: 'yield_food', verb: 'yield_food', targetKey: ownerKey ?? itemKey, score: 0,
-      features: { food: 1, owned: isOwned ? 1 : 0, risk: 0, yield: 1, restful: 0.8 },
-    },
-  ];
-  if (allyCount > 0 || ownerKey) {
-    candidates.push({
-      id: 'share_food', verb: 'share_food', targetKey: ownerKey ?? itemKey, score: 0,
-      features: { food: 1, share: 1, owned: isOwned ? 1 : 0, risk: isOwned ? 0.3 : 0.05, allyCount },
-    });
+function readEffectiveProjection(m, effectivePort, frame) {
+  if (typeof effectivePort !== 'function') return { ok: true, value: undefined };
+  if (hasOwn(m, 'effectiveRead')) return m.effectiveRead;
+  try {
+    m.effectiveRead = { ok: true, value: effectivePort(m.actor.actorId, frame) };
+  } catch {
+    m.effectiveRead = { ok: false, reason: 'invalid_effective' };
   }
-  if (canRoar) {
-    candidates.push({
-      id: 'warn', verb: 'warn', targetKey: ownerKey ?? itemKey, score: 0,
-      features: { alert: 1, owned: isOwned ? 1 : 0, risk: 0.2, allyCount },
-    });
-  }
-  if (isOwned || ownerKey) {
-    candidates.push({
-      id: 'confront', verb: 'confront', targetKey: ownerKey ?? itemKey, score: 0,
-      features: { conflict: 1, food: 0.6, owned: 1, risk: 0.9, active: 1, allyCount },
-    });
-  }
-  return candidates;
+  return m.effectiveRead;
 }
 
-function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed, frameGameSec) {
+function ensureMemberSelf(m, worldId, dFrame, effectivePort, frame, moraleOverride) {
+  const { actor, record, spec } = m;
+  const morale = moraleOverride !== undefined ? moraleOverride : record.morale;
+  const cacheKey = moraleOverride !== undefined ? 'threat' : 'base';
+  if (m.resolvedSelf && m.resolvedSelfKey === cacheKey) return m.resolvedSelf;
+  const eff = readEffectiveProjection(m, effectivePort, frame);
+  if (!eff.ok) {
+    m.resolvedSelfKey = cacheKey;
+    m.resolvedSelf = Object.freeze({ ok: false, reason: eff.reason });
+    return m.resolvedSelf;
+  }
+  const resolved = resolveMonsterSelf(actor, {
+    worldId,
+    tags: spec.diurnalType ? [spec.diurnalType] : [],
+    spec,
+    hunger: record.hungry ? 0.85 : 0.25,
+    values: record.values ?? null,
+    known: record.known ?? [],
+    ...(eff.value !== undefined && eff.value !== null ? { effective: eff.value } : {}),
+    frame,
+  }, worldId, morale, dFrame);
+  m.resolvedSelfKey = cacheKey;
+  m.resolvedSelf = resolved;
+  return resolved;
+}
+
+function memberBoldness(m, worldId, dFrame, effectivePort, frame) {
+  const resolved = ensureMemberSelf(m, worldId, dFrame, effectivePort, frame);
+  if (resolved && resolved.ok !== false && Number.isFinite(resolved.values?.boldness)) {
+    return resolved.values.boldness;
+  }
+  if (Number.isFinite(m.record.values?.boldness)) return clamp01(m.record.values.boldness);
+  return m.actor.fearless ? 0.95 : 0.5;
+}
+
+function pickRetreatAnchor(m, anchors, reachable, origin, used) {
+  const pool = anchorsFor(m, anchors, reachable);
+  for (const kind of RETREAT_ANCHOR_KINDS) {
+    const matches = pool
+      .filter(a => a.kind === kind && !used.has(a.id))
+      .sort((a, b) => distance(b.pos, origin) - distance(a.pos, origin) || compare(a.id, b.id));
+    if (matches.length) return matches[0];
+  }
+  for (const kind of RETREAT_ANCHOR_KINDS) {
+    const matches = pool
+      .filter(a => a.kind === kind)
+      .sort((a, b) => distance(b.pos, origin) - distance(a.pos, origin) || compare(a.id, b.id));
+    if (matches.length) return matches[0];
+  }
+  return null;
+}
+
+function pickWatchAnchor(m, anchors, reachable, center, used) {
+  const pool = anchorsFor(m, anchors, reachable);
+  for (const kind of WATCH_HOLD_KINDS) {
+    const matches = pool
+      .filter(a => a.kind === kind && !used.has(a.id))
+      .sort((a, b) => distance(a.pos, center) - distance(b.pos, center) || compare(a.id, b.id));
+    if (matches.length) return matches[0];
+  }
+  return null;
+}
+
+function coordinateDirectives(task, reachable, worldId, dFrame, effectivePort, frame) {
+  const { c, living, watch, hz } = task;
+  if (hz < 5 || c.offer || c.horn) return;
+  if (living.some(m => m.record.memory.state === 'COMBAT')) return;
+  const alerted = living.filter(m =>
+    !m.hazard && m.record.memory.state === 'INVESTIGATE' && m.record.memory.lastKnown && !m.record.memory.targetId,
+  );
+  if (!alerted.length) return;
+  const boldnessOf = m => {
+    if (m.boldness === undefined) m.boldness = memberBoldness(m, worldId, dFrame, effectivePort, frame);
+    return m.boldness;
+  };
+  const usedAnchors = new Set();
+  const leaders = alerted
+    .filter(m =>
+      m.spec.canSignal && m.spec.family?.social !== 'solitary' &&
+      !m.actor.silenced && !m.actor.brokenParts.includes('throat') &&
+      (m.look.tier >= 3 || m.actor.int >= 10),
+    )
+    .sort((a, b) => b.look.tier - a.look.tier || b.actor.int - a.actor.int || byId(a.actor, b.actor));
+
+  if (leaders.length && living.length >= 2) {
+    const leader = leaders[0];
+    const origin = leader.record.memory.lastKnown;
+    const isTrack = ['track', 'territory'].includes(leader.record.memory.evidenceKind);
+    const kind = isTrack ? 'investigate_track' : 'investigate_sound';
+    const scouts = living
+      .filter(m =>
+        m !== leader && !m.hazard && m.record.memory.state !== 'COMBAT' &&
+        !m.actor.brokenParts.includes('leg') &&
+        distance(m.actor.pos, leader.actor.pos) <= DISPATCH_HEARING_RANGE_M &&
+        reachable(m.actor.actorId, origin),
+      )
+      .sort((a, b) => {
+        const aBold = boldnessOf(a), bBold = boldnessOf(b);
+        const aSteady = Number(aBold >= 0.35), bSteady = Number(bBold >= 0.35);
+        if (bSteady !== aSteady) return bSteady - aSteady;
+        if (aSteady && bSteady) {
+          const watchDiff = Number(watch.has(b.actor.actorId)) - Number(watch.has(a.actor.actorId));
+          if (watchDiff !== 0) return watchDiff;
+        }
+        return (bBold - aBold) || (distance(a.actor.pos, origin) - distance(b.actor.pos, origin)) ||
+          byId(a.actor, b.actor);
+      });
+    const scout = scouts[0] ?? null;
+    if (scout) {
+      scout.directive = { kind, destination: point(origin), sourceActorId: leader.actor.actorId };
+      const leaderPost = anchorsFor(leader, c.spawn.anchors, reachable)
+        .find(a => ['command', 'lookout', 'reinforce', 'route'].includes(a.kind)) ?? null;
+      leader.directive = {
+        kind: 'dispatch',
+        anchorId: leaderPost?.id ?? null,
+        destination: null,
+        targetActorId: scout.actor.actorId,
+      };
+    } else {
+      leader.directive = {
+        kind,
+        destination: reachable(leader.actor.actorId, origin) ? point(origin) : null,
+      };
+    }
+
+    const timid = living
+      .filter(m =>
+        m !== leader && !m.directive && !m.hazard && m.record.memory.state !== 'COMBAT' &&
+        !m.actor.fearless && boldnessOf(m) < 0.4 &&
+        (distance(m.actor.pos, leader.actor.pos) <= DISPATCH_HEARING_RANGE_M || m.record.memory.state === 'INVESTIGATE'),
+      )
+      .sort((a, b) => (boldnessOf(a) - boldnessOf(b)) || byId(a.actor, b.actor));
+    for (const m of timid) {
+      const retreat = pickRetreatAnchor(m, c.spawn.anchors, reachable, origin, usedAnchors);
+      if (retreat) usedAnchors.add(retreat.id);
+      m.directive = {
+        kind: 'guard_retreat',
+        anchorId: retreat?.id ?? null,
+        destination: retreat ? point(retreat.pos) : null,
+        sourceActorId: leader.actor.actorId,
+      };
+    }
+
+    const holders = living
+      .filter(m =>
+        m !== leader && !m.directive && !m.hazard && m.record.memory.state !== 'COMBAT' &&
+        distance(m.actor.pos, leader.actor.pos) <= DISPATCH_HEARING_RANGE_M &&
+        (watch.has(m.actor.actorId) || (scout && watch.has(scout.actor.actorId))),
+      )
+      .sort((a, b) =>
+        (Number(watch.has(b.actor.actorId)) - Number(watch.has(a.actor.actorId))) || byId(a.actor, b.actor),
+      );
+    let reliefs = 0;
+    for (const holder of holders) {
+      const isWatch = watch.has(holder.actor.actorId);
+      if (!isWatch && reliefs >= 1) continue;
+      const post = pickWatchAnchor(holder, c.spawn.anchors, reachable, c.spawn.center, usedAnchors);
+      if (!post) continue;
+      usedAnchors.add(post.id);
+      holder.directive = { kind: 'hold_watch', anchorId: post.id, destination: point(post.pos) };
+      if (!isWatch) reliefs += 1;
+    }
+  }
+
+  for (const m of alerted) {
+    if (m.directive) continue;
+    const origin = m.record.memory.lastKnown;
+    const isTrack = ['track', 'territory'].includes(m.record.memory.evidenceKind);
+    const kind = isTrack ? 'investigate_track' : 'investigate_sound';
+    const hasExplicitBoldness = Number.isFinite(m.record.values?.boldness) || typeof effectivePort === 'function';
+    if (!m.actor.fearless && hasExplicitBoldness && boldnessOf(m) < 0.3) {
+      const retreat = pickRetreatAnchor(m, c.spawn.anchors, reachable, origin, usedAnchors);
+      if (retreat) {
+        usedAnchors.add(retreat.id);
+        m.directive = { kind: 'guard_retreat', anchorId: retreat.id, destination: point(retreat.pos) };
+        continue;
+      }
+    }
+    m.directive = {
+      kind,
+      destination: reachable(m.actor.actorId, origin) ? point(origin) : null,
+    };
+  }
+}
+
+function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed, frameGameSec, effectivePort) {
   const reserved = new Set(camps.flatMap(c => [...c.taken, ...c.records.map(r => r.itemId).filter(Boolean)]));
   const requests = [];
   const dFrame = toDecisionFrame(frame);
@@ -524,10 +923,10 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed,
       if (previous) reserved.delete(previous);
       record.itemId = null;
       m.foodIntent = null;
-      if (m.hazard || c.offer || watch.has(actor.actorId) || record.memory.state !== 'ROUTINE') continue;
+      if (m.hazard || m.directive || c.offer || watch.has(actor.actorId) || record.memory.state !== 'ROUTINE') continue;
       const needGear = !actor.equippedIds.length && actor.parts.includes('arm_r') && !actor.brokenParts.includes('arm_r');
       const hungry = record.hungry && spec.eats && actor.int < 12;
-      const hasTraitFood = Boolean(spec.eats && (record.hungry || (record.values && Number.isFinite(record.values.hunger)) || record.known?.length));
+      const hasTraitFood = Boolean(spec.eats && (record.hungry || (record.values && Number.isFinite(record.values.hunger)) || record.known?.length || typeof effectivePort === 'function'));
       const canPolicyFood = Boolean(spec.eats && (hasTraitFood || m.drops.some(d => d.kind === 'food' && (d.owned || d.ownerId || d.contested))));
       if (!needGear && !hungry && !canPolicyFood) continue;
       const allyCount = (m.visibleActors ?? []).filter(v => v.kind === 'ally').length;
@@ -537,32 +936,29 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed,
             isSiteSuppressed(suppressed, actor.actorId, item.id, frameGameSec))) continue;
         const d = distance(actor.pos, item.pos);
         const isOwnedFood = item.kind === 'food' && Boolean(item.owned || item.ownerId || item.contested);
-        const policyFood = item.kind === 'food' && d <= 12 && spec.eats &&
-          (isOwnedFood || ((record.values || record.known?.length) && (record.hungry || (record.values?.hunger >= 0.65))));
+        const hasPolicyHunger = Boolean(
+          (record.values || record.known?.length || typeof effectivePort === 'function') &&
+          (record.hungry || (record.values?.hunger >= 0.65) || typeof effectivePort === 'function'),
+        );
+        const policyFood = item.kind === 'food' && d <= 12 && spec.eats && (isOwnedFood || hasPolicyHunger);
         if (policyFood && !m.foodIntent) {
-          const self = buildActorSubject({
-            worldId, actorId: actor.actorId, kind: 'actor',
-            tags: spec.diurnalType ? [spec.diurnalType] : [],
-            values: deriveActorValues({
-              intelligence: actor.int,
-              morale: Math.max(0, Math.min(1, record.morale / 100)),
-              hunger: record.hungry ? 0.85 : 0.25,
-              boldness: actor.fearless ? 0.95 : 0.5,
-            }, record.values ?? null),
-          });
-          const candidates = buildCampFoodCandidates(item, worldId, canRoar, allyCount);
-          const dRoll = roll ? (purpose, ordinal) => roll(JSON.stringify([actor.actorId, purpose, ordinal])) : undefined;
-          const chosen = self.ok !== false
-            ? chooseIntent({ self, known: record.known ?? [], candidates, frame: dFrame, roll: dRoll })
-            : null;
-          if (chosen && chosen.ok !== false) {
-            const candidate = candidates.find(row => row.id === chosen.id);
-            if (candidate) {
-              m.foodIntent = { chosen, candidate, item, reserved: false };
-              if (candidate.verb === 'contest_food' || candidate.verb === 'share_food') {
-                requests.push({ m, item, d, renew: previous === item.id, bid: candidate.verb === 'contest_food' ? 1 : 0 });
+          const self = ensureMemberSelf(m, worldId, dFrame, effectivePort, frame);
+          if (self.ok === false) continue;
+          const effHunger = self.values?.hunger ?? 0.5;
+          const shouldEvaluate = isOwnedFood || record.hungry || effHunger >= 0.65;
+          if (shouldEvaluate) {
+            const candidates = buildFoodCandidates(item, worldId, canRoar, allyCount);
+            const dRoll = roll ? (purpose, ordinal) => roll(JSON.stringify([actor.actorId, purpose, ordinal])) : undefined;
+            const chosen = chooseIntent({ self, known: record.known ?? [], candidates, frame: dFrame, roll: dRoll });
+            if (chosen && chosen.ok !== false) {
+              const candidate = candidates.find(row => row.id === chosen.id);
+              if (candidate) {
+                m.foodIntent = { chosen, candidate, item, reserved: false };
+                if (candidate.verb === 'contest_food' || candidate.verb === 'share_food') {
+                  requests.push({ m, item, d, renew: previous === item.id, bid: candidate.verb === 'contest_food' ? 1 : 0 });
+                }
+                continue;
               }
-              continue;
             }
           }
         }
@@ -575,21 +971,35 @@ function reserveItems(tasks, camps, reachable, frame, worldId, roll, suppressed,
   }
   requests.sort((a, b) => Number(b.renew) - Number(a.renew) || (b.bid - a.bid) || a.d - b.d ||
     compare(a.item.id, b.item.id) || byId(a.m.actor, b.m.actor));
+  const holders = new Map();
   for (const { m, item } of requests) {
     if (reserved.has(item.id) || m.item) continue;
     m.item = item;
     m.record.itemId = item.id;
+    holders.set(item.id, m);
     if (m.foodIntent && m.foodIntent.item.id === item.id) m.foodIntent.reserved = true;
     reserved.add(item.id);
   }
+  for (const { living } of tasks) {
+    for (const m of living) {
+      if (!m.foodIntent || m.foodIntent.reserved) continue;
+      const holder = holders.get(m.foodIntent.item.id);
+      if (holder && holder !== m) {
+        m.foodIntent.holderId = holder.actor.actorId;
+        m.foodIntent.holderPos = point(holder.actor.pos);
+      }
+    }
+  }
 }
 
-function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSec, worldId, domainId, floorId) {
+function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSec, worldId, domainId, floorId, spatialRevision, sightProbe) {
   const { actor, record } = m;
   const queried = sight.has(actor.actorId);
   const observations = queried ? observe(actor.actorId) : [];
+  const actorDomain = Number.isSafeInteger(actor.domainId) ? actor.domainId : domainId;
+  const actorFloor = Number.isSafeInteger(actor.floorId) ? actor.floorId : floorId;
   m.drops = observations
-    .filter(s => ['food', 'weapon', 'item'].includes(s.kind) && validDropCue(s, frameGameSec, worldId, domainId, floorId))
+    .filter(s => ['food', 'weapon', 'item'].includes(s.kind) && validDropCue(s, frameGameSec, worldId, actorDomain, actorFloor))
     .map(s => ({
       id: s.sourceId, kind: s.kind, pos: point(s.origin), slots: 1,
       ...(s.owned ? { owned: true } : {}),
@@ -605,6 +1015,10 @@ function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSe
     }));
   m.visibleActors = observations
     .filter(s => ['sight', 'ally'].includes(s.kind) && s.visible !== false && !s.occlusion &&
+      s.occluded !== true && s.hidden !== true &&
+      s.sightEvidence !== false && s.sightStatus !== 'unverified' && s.sightStatus !== 'probe_failed' &&
+      !(Number.isSafeInteger(actorDomain) && Number.isSafeInteger(s.domainId) && s.domainId !== actorDomain) &&
+      !(Number.isSafeInteger(actorFloor) && Number.isSafeInteger(s.floorId) && s.floorId !== actorFloor) &&
       id(s.sourceId) && s.sourceId !== actor.actorId && validPoint(s.origin))
     .map(s => ({ actorId: s.sourceId, kind: s.kind, pos: point(s.origin) }))
     .sort((a, b) => compare(a.actorId, b.actorId));
@@ -615,13 +1029,41 @@ function observeMember(m, sight, observe, elapsed, safe, allowSight, frameGameSe
   const stimuli = safe ? [] : [...pending, ...observations];
   record.pending = [];
   const previous = record.memory;
-  record.memory = sense({ ...previous, pos: actor.pos, yaw: record.yaw ?? 0,
-    perceptionScale: m.look.tier > 0 ? 1.1 : 1, skippedSight: allowSight && !queried }, stimuli, elapsed).memory;
+  const senseCtx = {
+    ...(Number.isSafeInteger(actorDomain) ? { domainId: actorDomain } : {}),
+    ...(Number.isSafeInteger(actorFloor) ? { floorId: actorFloor } : {}),
+    ...(Number.isSafeInteger(spatialRevision) ? { spatialRevision } : {}),
+    gameSec: frameGameSec,
+    ...(typeof sightProbe === 'function' ? { sightProbe } : {}),
+  };
+  const sensed = sense({ ...previous, pos: actor.pos, yaw: record.yaw ?? 0,
+    perceptionScale: m.look.tier > 0 ? 1.1 : 1, skippedSight: allowSight && !queried }, stimuli, elapsed, senseCtx);
+  record.memory = sensed.memory;
+  m.sightReason = sensed.sightReason ?? null;
   if (record.memory.state === 'ROUTINE' && !record.memory.suspicion) {
     record.offeredFor = [];
     record.reviewMs = 0;
   }
   record.reviewMs = Math.max(0, record.reviewMs - elapsed);
+}
+
+function buildParleyEvidence(c, living, speaker) {
+  const evidence = [];
+  if (c.spawn.anchors.some(a => a.active !== false && ['route', 'flank', 'cover', 'escape'].includes(a.kind))) {
+    evidence.push({ kind: 'side_route' });
+  }
+  if (living.some(other => other.actor.actorId !== speaker.actorId &&
+      distance(other.actor.pos, speaker.pos) <= 20 && !other.hazard)) {
+    evidence.push({ kind: 'flanking_ally' });
+  }
+  if (speaker.equippedIds.length > 0) {
+    evidence.push({ kind: 'weapon_drawn' });
+  }
+  if (c.horn || living.some(other => other.actor.actorId !== speaker.actorId &&
+      other.spec.canSignal && !other.actor.silenced && !other.actor.brokenParts.includes('throat'))) {
+    evidence.push({ kind: 'horn_ready' });
+  }
+  return evidence;
 }
 
 function coordinate(task, frame, roll) {
@@ -632,16 +1074,28 @@ function coordinate(task, frame, roll) {
   if (living.every(m => m.record.memory.state === 'ROUTINE')) c.alarmed = false;
   if (c.horn && !confirmed.some(m => m.actor.actorId === c.horn.actorId)) c.horn = null;
   if (c.offer) return;
-  for (const { actor, record, spec } of confirmed) {
+  const speakers = [...confirmed].sort((a, b) =>
+    b.look.tier - a.look.tier || b.actor.int - a.actor.int || byId(a.actor, b.actor),
+  );
+  for (const { actor, record, spec } of speakers) {
     if (!spec.canParley) continue;
+    if (actor.silenced || actor.brokenParts.includes('throat')) continue;
     if (actor.int < 12 || record.reviewMs > 0) continue;
     record.reviewMs = 4000;
     const reasons = ['contact'];
     if (ratio > 0.5) reasons.push('losses');
     if (actor.hpRatio < 0.35) reasons.push('wounds');
     if (reasons.every(key => record.offeredFor.includes(key))) continue;
-    const offer = openParley(actor, { frame, roll, firstContact: !record.offeredFor.includes('contact'),
-      casualtyRatio: ratio, insight: record.insight, expectedLoot: record.expectedLoot });
+    const offer = openParley(actor, {
+      frame, roll,
+      canParley: true,
+      firstContact: !record.offeredFor.includes('contact'),
+      casualtyRatio: ratio,
+      insight: record.insight,
+      expectedLoot: record.expectedLoot,
+      counterpartId: record.memory.targetId ?? undefined,
+      sceneEvidence: buildParleyEvidence(c, living, actor),
+    });
     if (offer) {
       c.offer = { ...offer, remainingMs: 8000 };
       c.horn = null;
@@ -650,7 +1104,8 @@ function coordinate(task, frame, roll) {
     }
   }
   if (!c.alarmed && !c.horn) {
-    const guard = confirmed.find(m => watch.has(m.actor.actorId) && !m.actor.brokenParts.includes('throat'));
+    const guard = confirmed.find(m => watch.has(m.actor.actorId) &&
+      !m.actor.silenced && !m.actor.brokenParts.includes('throat'));
     if (guard) c.horn = { actorId: guard.actor.actorId, remainingMs: 1400 };
   }
 }
@@ -661,9 +1116,10 @@ function away(pos, threat) {
   return { x: pos.x + (length ? dx / length : 1) * 6, y: pos.y, z: pos.z + (length ? dz / length : 0) * 6 };
 }
 
-function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec) {
+function decide(task, frame, ready, reachable, output, worldId, roll, forage, queried, frameGameSec, effectivePort) {
   const { c, living, casualties, hz } = task;
   const home = c.spawn.center;
+  const dFrame = toDecisionFrame(frame);
   const roles = assignRoles(living.map(m => m.actor), c.spawn.anchors);
   for (const m of living) {
     const { actor, record, look, spec } = m;
@@ -681,7 +1137,7 @@ function decide(task, frame, ready, reachable, output, worldId, roll, forage, qu
     }
     const dialogue = c.offer?.dialogue.actorId === actorId ? c.offer.dialogue : null;
     let socialTarget = null;
-    if (!target && !c.offer && !m.hazard && !m.item && !m.foodIntent && record.known?.length && m.visibleActors?.length) {
+    if (!target && !c.offer && !m.hazard && !m.directive && !m.item && !m.foodIntent && record.known?.length && m.visibleActors?.length) {
       for (const vis of m.visibleActors) {
         const key = toEntityKey(worldId, 'actor', vis.actorId);
         if (key && record.known.some(row => row.key === key)) {
@@ -690,38 +1146,50 @@ function decide(task, frame, ready, reachable, output, worldId, roll, forage, qu
         }
       }
     }
+    const effRead = typeof effectivePort === 'function' ? readEffectiveProjection(m, effectivePort, frame) : { ok: true, value: undefined };
+    const hasEffective = !effRead.ok || (effRead.value !== undefined && effRead.value !== null);
     const hasPolicy = Boolean(
-      m.foodIntent || socialTarget ||
-      (m.item && (m.item.owned || m.item.ownerId || m.item.contested || record.values || record.known?.length))
+      hasEffective || m.foodIntent || socialTarget ||
+      (m.item && (m.item.owned || m.item.ownerId || m.item.contested || record.values || record.known?.length)),
     );
-    const policyCtx = hasPolicy ? {
-      worldId,
-      tags: spec.diurnalType ? [spec.diurnalType] : [],
-      values: deriveActorValues({
-        intelligence: actor.int,
-        morale: Math.max(0, Math.min(1, record.morale / 100)),
+    let decision;
+    if (hasPolicy && !effRead.ok && !dialogue) {
+      decision = {
+        actorId, kind: 'idle', anchorId: null, destination: null,
+        clip: actor.availableActions.includes('idle') ? 'idle' : null,
+        action: null, dialogue: null, intent: null, fallbackReason: effRead.reason,
+      };
+    } else {
+      const resolvedSelf = hasPolicy ? ensureMemberSelf(m, worldId, dFrame, effectivePort, frame) : null;
+      const policyCtx = hasPolicy ? {
+        worldId,
+        tags: spec.diurnalType ? [spec.diurnalType] : [],
+        spec,
         hunger: record.hungry ? 0.85 : 0.25,
-        boldness: actor.fearless ? 0.95 : 0.5,
-      }, record.values ?? null),
-      known: record.known ?? [],
-      allyCount: (m.visibleActors ?? []).filter(v => v.kind === 'ally').length,
-      ...(m.foodIntent ? { foodIntent: m.foodIntent } : {}),
-      ...(socialTarget ? { socialTarget } : {}),
-      ...(roll ? { roll: (purpose, ordinal) => roll(JSON.stringify([actorId, purpose, ordinal])) } : {}),
-    } : {};
-    const decision = decideMonster(actor, {
-      frame, target, ready, reachable, role: roles[actorId], positions, home,
-      moves: look.tier === 0 ? basicMoves : MOVE_MATRIX,
-      morale: threat ? record.morale : 100, casualtyRatio: threat ? casualties : 0,
-      escape: threat ? away(pos, threat) : (socialTarget ? away(pos, socialTarget.pos) : null),
-      nestDistanceM: distance(pos, home),
-      regroup: positions.reinforce ?? home, hazard: m.hazard, item: m.item,
-      lastKnown: onDuty && ['INVESTIGATE', 'CURIOUS', 'SEARCH_LKP'].includes(state) ? lastKnown : null,
-      curious: state === 'CURIOUS', returning: state === 'RETURN_CAMP',
-      signalling: c.horn?.actorId === actorId, parleyManaged: true, hold: !!c.offer, dialogue,
-      anchor: m.anchor, schedule: m.schedule,
-      ...policyCtx,
-    });
+        values: record.values ?? null,
+        known: record.known ?? [],
+        ...(effRead.value !== undefined && effRead.value !== null ? { effective: effRead.value } : {}),
+        ...(resolvedSelf && resolvedSelf.ok !== false ? { self: resolvedSelf } : {}),
+        allyCount: (m.visibleActors ?? []).filter(v => v.kind === 'ally').length,
+        ...(m.foodIntent ? { foodIntent: m.foodIntent } : {}),
+        ...(socialTarget ? { socialTarget } : {}),
+        ...(roll ? { roll: (purpose, ordinal) => roll(JSON.stringify([actorId, purpose, ordinal])) } : {}),
+      } : {};
+      decision = decideMonster(actor, {
+        frame, target, ready, reachable, role: roles[actorId], positions, home,
+        moves: look.tier === 0 ? basicMoves : MOVE_MATRIX,
+        morale: threat ? record.morale : 100, casualtyRatio: threat ? casualties : 0,
+        escape: threat ? away(pos, threat) : (socialTarget ? away(pos, socialTarget.pos) : null),
+        nestDistanceM: distance(pos, home),
+        regroup: positions.reinforce ?? home, hazard: m.hazard, item: m.item,
+        lastKnown: onDuty && ['INVESTIGATE', 'CURIOUS', 'SEARCH_LKP'].includes(state) ? lastKnown : null,
+        curious: state === 'CURIOUS', returning: state === 'RETURN_CAMP',
+        signalling: c.horn?.actorId === actorId, parleyManaged: true, hold: !!c.offer, dialogue,
+        directive: m.directive ?? null,
+        anchor: m.anchor, schedule: m.schedule,
+        ...policyCtx,
+      });
+    }
     if (target && !c.offer) decision.engaged = true;
     output.decisions.push(decision);
     output.appearances.push(publicLook(look));
@@ -777,10 +1245,12 @@ export class CampSimulation {
   #species;
   #duties;
   #worldId;
+  #effective;
+  #sightProbe;
   #forageBatch = { candidates: [], cleared: [] };
   #forageSuppressed = new Map();
 
-  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local' }) {
+  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [], worldId = 'local', effective = null, sightProbe = null }) {
     this.#species = species;
     this.#duties = duties;
     this.#roll = roll;
@@ -789,6 +1259,8 @@ export class CampSimulation {
     this.#ready = ready;
     this.#loadouts = loadouts;
     this.#worldId = id(worldId) ? worldId : 'local';
+    this.#effective = typeof effective === 'function' ? effective : null;
+    this.#sightProbe = typeof sightProbe === 'function' ? sightProbe : null;
   }
 
   mount(spawn, roster) {
@@ -825,18 +1297,118 @@ export class CampSimulation {
     return result;
   }
 
-  answer(actorId,choice,context,charge) {
-    const c = this.#data.camps.find(c=>c.offer?.dialogue.actorId===actorId);
-    if (!c || !c.offer.dialogue.optionIds.includes(choice)) return null;
-    const result = resolveParley(c.offer.privateState,choice,context);
-    const cost = result.proposal?.goldGp ?? 0;
-    if (cost && !charge(cost)) return null;
-    c.offer = null;
-    if (['truce','surrender'].includes(result.outcome)) {
-      projectEvent(c,{eventId:'peace/'+actorId+'/'+context.simMs,type:'camp.'+result.outcome,
-        payload:{campId:c.spawn.campId,untilDay:context.day+1}}, this.#worldId);
+  parleyOutcome(campId) {
+    if (!id(campId)) return null;
+    const c = this.#data.camps.find(row => row.spawn.campId === campId);
+    return c?.lastParleyOutcome ? structuredClone(c.lastParleyOutcome) : null;
+  }
+
+  campSummary(campId) {
+    if (!id(campId)) return null;
+    const c = this.#data.camps.find(row => row.spawn.campId === campId);
+    if (!c) return null;
+    let livingCount = 0, eaterCount = 0, hungryCount = 0;
+    for (let i = 0; i < c.actors.length; i += 1) {
+      const a = c.actors[i], r = c.records[i], look = c.appearances[i];
+      if (!a.alive) continue;
+      livingCount += 1;
+      const spec = this.#species[look.speciesId];
+      if (spec?.eats) {
+        eaterCount += 1;
+        if (r.hungry || (Number.isFinite(r.values?.hunger) && r.values.hunger >= 0.65)) hungryCount += 1;
+      }
     }
-    return result.dialogue;
+    return Object.freeze({
+      campId: c.spawn.campId,
+      regionId: c.spawn.regionId,
+      livingCount,
+      eaterCount,
+      hungryCount,
+      lastDay: c.lastDay,
+      passageUntil: c.passageUntil,
+      alarmed: c.alarmed,
+      hasOffer: Boolean(c.offer),
+    });
+  }
+
+  applyCampHunger(campId, hunger01) {
+    if (!id(campId)) return Object.freeze({ ok: false, reason: 'invalid_camp_id' });
+    if (typeof hunger01 !== 'number' || !Number.isFinite(hunger01) || hunger01 < 0 || hunger01 > 1) {
+      return Object.freeze({ ok: false, reason: 'invalid_hunger' });
+    }
+    const c = this.#data.camps.find(row => row.spawn.campId === campId);
+    if (!c) return Object.freeze({ ok: false, reason: 'unknown_camp' });
+    const value = hunger01 === 0 ? 0 : hunger01;
+    let updated = 0;
+    for (let i = 0; i < c.actors.length; i += 1) {
+      const a = c.actors[i], r = c.records[i], look = c.appearances[i];
+      if (!a.alive || !this.#species[look.speciesId]?.eats) continue;
+      r.values = { ...(r.values ?? {}), hunger: value };
+      r.hungry = value >= 0.65;
+      updated += 1;
+    }
+    return Object.freeze({ ok: true, updated });
+  }
+
+  answer(actorId, choice, context, charge) {
+    if (!id(actorId) || !id(choice) || !context || typeof context !== 'object') return null;
+    if (context.authority === 'guest' || context.frame?.authority === 'guest') return null;
+    const c = this.#data.camps.find(row => row.offer?.dialogue.actorId === actorId);
+    if (!c || !c.offer.dialogue.optionIds.includes(choice)) return null;
+    const offer = c.offer;
+    const simMs = Number.isFinite(context.frame?.simMs) ? context.frame.simMs
+      : (Number.isFinite(context.simMs) ? context.simMs : c.now);
+    const day = Number.isSafeInteger(context.day) && context.day >= 0 ? context.day
+      : (Number.isSafeInteger(context.frame?.date?.day) ? context.frame.date.day : (c.lastDay ?? 0));
+    const gameSec = Number.isFinite(context.gameSec) && context.gameSec >= 0 ? context.gameSec
+      : (context.frame ? resolveFrameGameSec(context.frame) : (c.gameSec ?? Math.floor(simMs / 1000)));
+    const counterpartId = id(context.sourceId) ? context.sourceId
+      : (id(context.counterpartId) ? context.counterpartId : offer.privateState.counterpartId);
+    const result = resolveParley(offer.privateState, choice, { ...context, simMs });
+    if (!result || result.outcome === 'invalid') return null;
+    const cost = result.proposal?.goldGp ?? 0;
+    if (cost > 0) {
+      let paid = false;
+      if (typeof charge === 'function') {
+        try { paid = charge(cost) === true; } catch { paid = false; }
+      }
+      if (!paid) {
+        c.offer = null;
+        finalizeParleyOutcome(c, {
+          actorId, outcome: 'payment_refused', consequence: 'payment_declined',
+          choice, simMs, paidGp: 0, counterpartId,
+        }, this.#worldId, gameSec, this.#species);
+        return {
+          actorId, lineZh: '拿不出这笔钱，今天别想过去。', optionIds: [], tellZh: null,
+          expiresAtMs: null, outcome: 'payment_refused', consequence: 'payment_declined',
+        };
+      }
+    }
+    c.offer = null;
+    const untilDay = day + (result.proposal?.passageDays ?? 1);
+    if (result.outcome === 'truce' || result.outcome === 'surrender') {
+      projectEvent(c, {
+        eventId: 'peace/' + actorId + '/' + simMs,
+        type: 'camp.' + result.outcome,
+        payload: { campId: c.spawn.campId, untilDay, simMs },
+      }, this.#worldId, this.#species);
+    }
+    finalizeParleyOutcome(c, {
+      actorId,
+      outcome: result.outcome,
+      consequence: result.consequence,
+      choice,
+      simMs,
+      paidGp: cost,
+      moraleDelta: result.moraleDelta,
+      counterpartId,
+      untilDay,
+    }, this.#worldId, gameSec, this.#species);
+    return {
+      ...result.dialogue,
+      outcome: result.outcome,
+      ...(result.consequence ? { consequence: result.consequence } : {}),
+    };
   }
 
   updatePose(actorId,pos,yaw) {
@@ -852,7 +1424,9 @@ export class CampSimulation {
 
   consume(event) {
     if (!id(event?.eventId) || event.ok === false || event.payload?.ok === false || !event.payload) return;
-    for (const c of this.#data.camps) projectEvent(c, event, this.#worldId);
+    if (event.authority === 'guest' || event.payload?.authority === 'guest') return;
+    if (id(event.worldId) && event.worldId !== this.#worldId) return;
+    for (const c of this.#data.camps) projectEvent(c, event, this.#worldId, this.#species);
   }
 
   hasActor(actorId) {
@@ -932,11 +1506,13 @@ export class CampSimulation {
   step(frame, players) {
     const data = this.#data;
     const output = empty();
-    if (frame.dtMs <= 0 || (data.lastTick !== null && frame.tick <= data.lastTick)) return output;
+    if (!frame || frame.dtMs <= 0 || frame.paused === true || frame.authority === 'guest' ||
+        (data.lastTick !== null && frame.tick <= data.lastTick)) return output;
     data.lastTick = frame.tick;
     const worldId = id(frame.worldId) ? frame.worldId : this.#worldId;
     const hasExplicitGameSec = Number.isFinite(frame.gameSec) || Number.isFinite(frame.gameSeconds);
     const frameGameSec = resolveFrameGameSec(frame);
+    const dFrame = toDecisionFrame(frame);
     const tasks = [];
     for (const [index, previous] of data.camps.entries()) {
       const { camp: c, changed } = advanceWorld(previous, frame, this.#loadouts, this.#species, (camp, date) => {
@@ -955,7 +1531,7 @@ export class CampSimulation {
         if (hasExplicitGameSec || c.records.some(r => r.known?.length)) c.gameSec = frameGameSec;
         else delete c.gameSec;
       }
-      advanceTimers(c, frame, output.sounds);
+      advanceTimers(c, frame, output.sounds, worldId, frameGameSec, this.#species);
       const living = members(c,this.#species);
       if (!living.length) continue;
       const nearest = players.reduce((min, p) => p.alive === false ? min :
@@ -1010,20 +1586,44 @@ export class CampSimulation {
       const { c, living, elapsed, hz } = task;
       for (const m of living) {
         if (hz >= 5 || m.record.pending.length || m.record.memory.state !== 'ROUTINE') {
-          observeMember(m, queried, this.#observe, elapsed, c.passageUntil > frame.date.day, hz >= 5, frameGameSec, worldId, frame.domainId, frame.floorId);
+          observeMember(
+            m, queried, this.#observe, elapsed, c.passageUntil > frame.date.day, hz >= 5,
+            frameGameSec, worldId, frame.domainId, frame.floorId, frame.spatialRevision, this.#sightProbe,
+          );
         }
       }
       coordinate(task, frame, this.#roll);
+      coordinateDirectives(task, this.#reachable, worldId, dFrame, this.#effective, frame);
     }
-    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec);
+    reserveItems(tasks, data.camps, this.#reachable, frame, worldId, this.#roll, this.#forageSuppressed, frameGameSec, this.#effective);
     const forage = { candidates: [], cleared: [] };
     for (const task of tasks) {
       const { c, living, watch, hz } = task;
       schedule(c, living, watch, frame, this.#reachable);
+      if (this.#effective && hz >= 5) {
+        for (const m of living) {
+          if (m.record.memory.state !== 'ROUTINE' || m.hazard || m.directive || m.item || m.foodIntent || c.offer) continue;
+          const effRead = readEffectiveProjection(m, this.#effective, frame);
+          if (!effRead.ok || !effRead.value) continue;
+          const self = ensureMemberSelf(m, worldId, dFrame, this.#effective, frame);
+          if (!self || self.ok === false) continue;
+          const exposure = Math.max(self.values.coldExposure ?? 0, self.values.heatExposure ?? 0);
+          if (exposure >= 0.7 && m.schedule?.activity !== 'shelter') {
+            const shelterAnchors = anchorsFor(m, c.spawn.anchors, this.#reachable);
+            const sheltered = scheduleAt(m.spec, { ...frame, weather: 'rain' }, m.actor.role, shelterAnchors);
+            const anchor = shelterAnchors.find(a => a.id === sheltered.anchorId);
+            if (anchor) {
+              m.schedule = sheltered;
+              m.anchor = anchor;
+              m.record.anchorId = anchor.id;
+            }
+          }
+        }
+      }
       if (hz >= 5) socialize(c, living, frame, this.#roll);
       // Reuse confirmed perception and reservations. Never reroll an alert or replace a tactical decision.
       if (this.#duties && hz>=5 && !c.alarmed && !c.offer && !c.horn &&
-          living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.item && !m.foodIntent)) {
+          living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.directive && !m.item && !m.foodIntent)) {
         const planned=this.#duties(c,frame,this.#reachable);
         for (const duty of planned) {
           const m=living.find(row=>row.actor.actorId===duty.actorId);
@@ -1033,7 +1633,7 @@ export class CampSimulation {
           m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
         }
       }
-      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec);
+      decide(task, frame, this.#ready, this.#reachable, output, worldId, this.#roll, forage, queried, frameGameSec, this.#effective);
     }
     this.#forageBatch = forage;
     output.decisions.sort(byId);

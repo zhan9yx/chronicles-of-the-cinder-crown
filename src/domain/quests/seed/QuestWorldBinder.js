@@ -8,6 +8,63 @@ import { resolveChoice,stageAvailable } from './UniqueScenarioEvaluator.js';
 import { QuestAcquisition } from './QuestAcquisition.js';
 import { resolveQuestAsset } from './QuestAssets.js';
 
+const DANGEROUS_KEYS=new Set(['__proto__','constructor','prototype']);
+const VALID_POLICIES=new Set(['MORTAL','KNOCKOUT_ONLY','SUCCESSOR']);
+const VALID_VERBS=new Set(['fight','trade','talk','recruit']);
+const readTrimmed=v=>typeof v==='string' && v.trim().length>0 ? v.trim() : null;
+const readSafeInt=v=>typeof v==='number' && Number.isSafeInteger(v) ? v : null;
+function readPlainRecord(value) {
+  if (value===null || typeof value!=='object' || Array.isArray(value)) return null;
+  const proto=Object.getPrototypeOf(value);
+  if (proto!==Object.prototype && proto!==null) return null;
+  const out={};
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key!=='string' || DANGEROUS_KEYS.has(key)) return null;
+    const desc=Object.getOwnPropertyDescriptor(value,key);
+    if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc,'value')) return null;
+    out[key]=desc.value;
+  }
+  return out;
+}
+function readPos(raw) {
+  if (!raw || typeof raw!=='object') return null;
+  const {x,y=0,z}=raw;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+  return {x:x===0?0:x,y:y===0?0:y,z:z===0?0:z};
+}
+function normalizeBinding(raw) {
+  const plain=readPlainRecord(raw);
+  if (!plain) return null;
+  const actorId=readTrimmed(plain.actorId);
+  const residentId=readTrimmed(plain.residentId);
+  const entityId=readTrimmed(plain.entityId);
+  const entity=plain.entity && typeof plain.entity==='object' ? plain.entity : null;
+  const entityOwnId=readTrimmed(entity?.id);
+  if (!actorId && !residentId && !entityId && !entityOwnId) return null;
+  let authored=null;
+  if (plain.authored!==undefined && plain.authored!==null) {
+    const cleanAuthored=readPlainRecord(plain.authored);
+    if (!cleanAuthored) return null;
+    authored=structuredClone(cleanAuthored);
+  }
+  const essentialPolicy=VALID_POLICIES.has(plain.essentialPolicy) ? plain.essentialPolicy : undefined;
+  const blockedRaw=Array.isArray(plain.blockedVerbs) ? plain.blockedVerbs : (Array.isArray(authored?.blockedVerbs) ? authored.blockedVerbs : []);
+  const blockedVerbs=[...new Set(blockedRaw.filter(v=>VALID_VERBS.has(v)))].sort();
+  return {
+    actorId:actorId ?? entityOwnId ?? entityId ?? null,
+    residentId,
+    entityId:entityId ?? entityOwnId ?? null,
+    entity,
+    reuseEntity:plain.reuseEntity===true,
+    authored,
+    essentialPolicy,
+    recruitable:typeof plain.recruitable==='boolean' ? plain.recruitable : undefined,
+    blockedVerbs,
+    domainId:readSafeInt(plain.domainId) ?? readSafeInt(entity?.domainId) ?? 0,
+    floorId:readSafeInt(plain.floorId) ?? readSafeInt(entity?.floorId) ?? 0,
+  };
+}
+
 /** Project just the selected edge onto QuestService's single-successor stage model. */
 function definition(q,instance,current,next,deadlineHour) {
   return {id:instance,title:q.title,...questHeading(q,deadlineHour),startStageId:q.start,stages:q.stages.map(s=>({
@@ -19,12 +76,83 @@ function definition(q,instance,current,next,deadlineHour) {
 
 /** Save only domain values. Hosts own visual objects, resource scopes and player input. */
 export class QuestWorldBinder extends QuestAcquisition {
-  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,hasAsset=()=>false,notify=()=>{}}) {
+  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,resolveActorBinding,onBindingChange,hasAsset=()=>false,notify=()=>{}}) {
     super(quests);
-    Object.assign(this,{hasAsset,quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,notify});
+    Object.assign(this,{hasAsset,quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,readScene,resolveActorBinding,onBindingChange,notify});
     this.aftermath={prices:{},flags:[],hooks:[],standings:{},claimed:[],outcomes:{}};
     this.entities=[];
     this.journal=[];
+    this.presentBinding=null;
+    this.castBindings=new Map();
+    this._successorEntity=null;
+  }
+  bindCastActor(castId,binding) {
+    const key=readTrimmed(castId);
+    if (!key) return Object.freeze({ok:false,reason:'invalid_cast_id'});
+    const norm=normalizeBinding(binding);
+    if (!norm) return Object.freeze({ok:false,reason:'invalid_binding'});
+    this.castBindings.set(key,norm);
+    return Object.freeze({ok:true,castId:key});
+  }
+  unbindCastActor(castId) {
+    return this.castBindings.delete(castId);
+  }
+  getPresentBinding() {
+    return this.presentBinding;
+  }
+  getSpeakerPosition() {
+    if (this._successorEntity) {
+      const sPos=readPos(this._successorEntity.mesh?.position ?? this._successorEntity.position);
+      if (sPos) return sPos;
+    }
+    const first=this.entities[0];
+    if (first?.reused && first.entityRef) {
+      return readPos(first.entityRef.mesh?.position ?? first.entityRef.position) ?? first.position ?? null;
+    }
+    return first?.position ? readPos(first.position) : null;
+  }
+  authorizeDialogueSuccessor({instance,fromActorId,successorId,successorNameZh,castId,entity}={}) {
+    const run=instance ? [this.active,...this.background.values()].find(r=>r?.instance===instance) : this.active;
+    if (!run) return Object.freeze({ok:false,code:'NO_ACTIVE_QUEST'});
+    const nextId=readTrimmed(successorId);
+    const prevId=readTrimmed(fromActorId);
+    if (!nextId || (prevId && nextId===prevId)) return Object.freeze({ok:false,code:'INVALID_SUCCESSOR'});
+    const activeBinding=this.presentBinding && this.presentBinding.instance===run.instance ? this.presentBinding : null;
+    const targetCastId=readTrimmed(castId) ?? activeBinding?.castId ?? null;
+    if (!targetCastId) return Object.freeze({ok:false,code:'MISSING_CAST_ID'});
+    if (activeBinding && activeBinding.castId===targetCastId) {
+      if (activeBinding.essentialPolicy==='MORTAL' || activeBinding.authored?.allowSuccession===false) {
+        return Object.freeze({ok:false,code:'SUCCESSION_FORBIDDEN'});
+      }
+      if (prevId && prevId!==activeBinding.actorId && prevId!==activeBinding.authorizedActorId && prevId!==activeBinding.npcId) {
+        return Object.freeze({ok:false,code:'SPEAKER_MISMATCH'});
+      }
+    }
+    // Only quest dialogue authorization transfers. Inventory, hostility, debt and party seat stay separate.
+    const cleanName=readTrimmed(successorNameZh);
+    run.dialogueSuccessors ||= {};
+    run.dialogueSuccessors[targetCastId]={
+      fromActorId:prevId ?? activeBinding?.actorId ?? null,
+      successorId:nextId,
+      ...(cleanName ? {successorNameZh:cleanName} : {}),
+    };
+    if (activeBinding && activeBinding.castId===targetCastId) {
+      const nextEntity=entity && typeof entity==='object' ? entity : null;
+      if (nextEntity) this._successorEntity=nextEntity;
+      this.presentBinding=Object.freeze({
+        ...activeBinding,
+        successorId:nextId,
+        authorizedActorId:nextId,
+        speakerNameZh:cleanName ?? activeBinding.speakerNameZh,
+        ...(nextEntity && readTrimmed(nextEntity.id) ? {entityId:readTrimmed(nextEntity.id)} : {}),
+        ...(nextEntity ? {
+          domainId:readSafeInt(nextEntity.domainId) ?? activeBinding.domainId,
+          floorId:readSafeInt(nextEntity.floorId) ?? activeBinding.floorId,
+        } : {}),
+      });
+      this.onBindingChange?.(this.presentBinding);
+    }
+    return Object.freeze({ok:true,instance:run.instance,castId:targetCastId,fromActorId:prevId ?? null,successorId:nextId});
   }
   // Retain visited text only, never undiscovered stages, checks or trigger conditions.
   recordPage(page,run=this.active) {
@@ -136,36 +264,105 @@ export class QuestWorldBinder extends QuestAcquisition {
     const origin=a.anchors[scene.id] ||= this.anchor(scene.anchor,ctx,a.instance);
     if(!origin) return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     const npcId='seed_'+a.instance+'_'+actor.id;
-    const specs=[{...actor,kind:'npc',x:0,z:0},...scene.props];
-    for(const spec of specs) this.spawnProp(spec,scene,origin,ctx,npcId);
+    const rawResolved=typeof this.resolveActorBinding==='function'
+      ? this.resolveActorBinding({questId:a.q.id,instance:a.instance,stageId:s.id,castActor:actor,ctx})
+      : null;
+    const explicitBinding=normalizeBinding(rawResolved) ?? this.castBindings.get(actor.id) ?? null;
+    const successor=a.dialogueSuccessors?.[actor.id] ?? null;
+    const canReuse=Boolean(explicitBinding?.reuseEntity && explicitBinding.entity
+      && readPos(explicitBinding.entity.mesh?.position ?? explicitBinding.entity.position));
+    if (canReuse) {
+      const hostEntity=explicitBinding.entity;
+      const hostPos=readPos(hostEntity.mesh?.position ?? hostEntity.position);
+      this.entities.push({
+        id:npcId,reused:true,entityRef:hostEntity,spec:{...actor,kind:'npc',x:0,z:0},
+        position:hostPos,blocks:[],remove:()=>{},
+      });
+      for (const spec of scene.props) this.spawnProp(spec,scene,origin,ctx,npcId);
+    } else {
+      const specs=[{...actor,kind:'npc',x:0,z:0},...scene.props];
+      for (const spec of specs) this.spawnProp(spec,scene,origin,ctx,npcId);
+      if (explicitBinding && this.entities[0]) {
+        this.entities[0].actorBinding={
+          actorId:explicitBinding.actorId,
+          residentId:explicitBinding.residentId,
+          entityId:explicitBinding.entityId,
+        };
+      }
+    }
     this.npcId=npcId;
-    this.npcs?.registerNpc({npcId,transient:true,nameZh:actor.name,titleZh:actor.role,position:this.entities[0].position});
+    const baseActorId=explicitBinding?.actorId ?? npcId;
+    const speakerNameZh=successor?.successorNameZh ?? actor.name;
+    const essentialPolicy=explicitBinding?.authored?.essentialPolicy ?? explicitBinding?.essentialPolicy ?? 'KNOCKOUT_ONLY';
+    const recruitable=explicitBinding?.authored?.recruitable ?? explicitBinding?.recruitable ?? false;
+    this.presentBinding=Object.freeze({
+      worldId:readTrimmed(this.budget?.worldId),
+      questId:a.q.id,
+      instance:a.instance,
+      stageId:s.id,
+      castId:actor.id,
+      npcId,
+      actorId:baseActorId,
+      residentId:explicitBinding?.residentId ?? null,
+      entityId:explicitBinding?.entityId ?? (canReuse ? readTrimmed(explicitBinding.entity?.id) : this.entities[0]?.id ?? null),
+      reusedEntity:canReuse,
+      explicitlyBound:Boolean(explicitBinding),
+      successorId:successor?.successorId ?? null,
+      authorizedActorId:successor?.successorId ?? baseActorId,
+      essentialPolicy,
+      recruitable,
+      blockedVerbs:Object.freeze([...(explicitBinding?.blockedVerbs ?? [])]),
+      authored:explicitBinding?.authored ? Object.freeze(structuredClone(explicitBinding.authored)) : null,
+      titleZh:a.q.title,
+      speakerNameZh,
+      speakerRoleZh:actor.role,
+      domainId:explicitBinding?.domainId ?? 0,
+      floorId:explicitBinding?.floorId ?? 0,
+    });
+    this.npcs?.registerNpc({npcId,transient:true,nameZh:speakerNameZh,titleZh:actor.role,position:this.getSpeakerPosition()});
+    this.onBindingChange?.(this.presentBinding);
     this.announceScene(ctx,s.objectiveZh||actor.name,false,resolution);
     return {ok:true,stage:s.id};
   }
 
-  open(ctx) {
+  open(ctx,options={}) {
     this.advanceClock(ctx);
     if(!this.entities.length || this.inEncounter()) return null;
+    const requestedActor=readTrimmed(options?.actorId);
+    if (requestedActor && this.presentBinding) {
+      const allowed=this.presentBinding.successorId
+        ? requestedActor===this.presentBinding.authorizedActorId
+        : (requestedActor===this.presentBinding.authorizedActorId || requestedActor===this.presentBinding.npcId);
+      if (!allowed) return null;
+    }
     const {q,stage,instance,turn}=this.active;
     const s=q.stages.find(t=>t.id===stage);
     if(!stageAvailable(s,ctx)) return null;
     const d=q.dialogues.find(t=>t.id===s.dialogue);
     const actor=q.cast.find(t=>t.id===d.speaker);
+    const speakerPos=this.getSpeakerPosition();
+    if (!speakerPos) return null;
     this.dialogue?.dispose();
     this.dialogue=new DialogueSession({dialogueSessionId:instance+'_'+turn,actorId:this.passportId,director:this.npcs});
-    const result=this.dialogue.start({npcId:this.npcId,speakerNameZh:actor.name,speakerTitleZh:actor.role,
-      playerPosition:ctx.position,npcPosition:this.entities[0].position,startNodeId:d.id,
+    const result=this.dialogue.start({npcId:this.npcId,speakerNameZh:this.presentBinding?.speakerNameZh ?? actor.name,
+      speakerTitleZh:actor.role,playerPosition:ctx.position,npcPosition:speakerPos,startNodeId:d.id,
       nodes:[{id:d.id,text:d.text,objectiveZh:s.objectiveZh,journalZh:s.journalZh,clueFlavorZh:s.clueFlavorZh,
         choices:d.choices.map(c=>({id:c.id,label:[checkTag(c.check),c.text].filter(Boolean).join(' '),
           endsDialogue:true,effects:{}}))}]});
     return result.uiView && Object.freeze({...result.uiView,...questHeading(q,this.active.deadlineHour)});
   }
 
-  choose(choiceId,ctx) {
+  choose(choiceId,ctx,options={}) {
     const a=this.active;
     if(a && hasExpired(a,ctx)) return this.advanceClock(ctx);
     if(!a || !this.dialogue?.isActive()) return {ok:false,code:'NOT_ACTIVE'};
+    const requestedActor=readTrimmed(options?.actorId);
+    if (requestedActor && this.presentBinding) {
+      const allowed=this.presentBinding.successorId
+        ? requestedActor===this.presentBinding.authorizedActorId
+        : (requestedActor===this.presentBinding.authorizedActorId || requestedActor===this.presentBinding.npcId);
+      if (!allowed) return {ok:false,code:'UNAUTHORIZED_SPEAKER'};
+    }
     const s=a.q.stages.find(t=>t.id===a.stage);
     if(!stageAvailable(s,ctx)) return {ok:false,code:'CONDITION_CHANGED'};
     const choice=a.q.dialogues.find(t=>t.id===s.dialogue).choices.find(c=>c.id===choiceId);
@@ -235,6 +432,11 @@ export class QuestWorldBinder extends QuestAcquisition {
     this.dialogue=null;
     if(this.npcId) this.npcs?.unregisterNpc?.(this.npcId);
     this.npcId=null;
+    this._successorEntity=null;
+    if(this.presentBinding!==null) {
+      this.presentBinding=null;
+      this.onBindingChange?.(null);
+    }
     for(const e of this.entities) e.remove?.();
     this.entities=[];
   }

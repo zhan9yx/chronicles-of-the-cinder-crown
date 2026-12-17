@@ -1,5 +1,7 @@
 import { roomQuests, applyRoomQuests, personalCommand } from './routes/RoomQuests.js';
 import { RoomPorts } from './routes/RoomPorts.js';
+import { runRegionAction } from './routes/RegionActions.js';
+import { createRoomAdmission } from './routes/RoomCapabilities.js';
 import {
   RoomEffects,
   WORLD_EFFECTS_CAPABILITY,
@@ -23,6 +25,7 @@ import {
  */
 
 import { CONTRACT_VERSION, validateCommandResult } from '../contracts/validators.js';
+import { isValidIdentityId } from '../core/IdentityIds.js';
 import {
   OUTER_WORLD_ACCESS_GRANTS,
   REALM_SCOPES,
@@ -52,6 +55,7 @@ import {
 import { yawToQuat } from './ClientReplicator3D.js';
 import {
   RegionSubscriptionManager,
+  formatRegionKey,
   normalizeRegionKey,
   resolveRegionKeyFromPosition,
 } from './RegionSubscriptionManager.js';
@@ -107,6 +111,61 @@ function readOwnDataField(obj, key) {
   return { present: true, valid: true, value: desc.value };
 }
 
+function copyOptionalOwnDescriptors(target, source, keys) {
+  if (!source || typeof source !== 'object') return;
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (!hasOwn(source, key)) continue;
+    const desc = Object.getOwnPropertyDescriptor(source, key);
+    if (!desc) continue;
+    if (!hasOwn(desc, 'value')) {
+      Object.defineProperty(target, key, desc);
+    } else if (!desc.enumerable) {
+      Object.defineProperty(target, key, desc);
+    } else if (desc.value !== undefined) {
+      target[key] = desc.value;
+    }
+  }
+}
+
+function cloneShallowPlainSpec(rawSpec) {
+  if (rawSpec === undefined) return { ok: true, value: {} };
+  if (!isStrictPlainRecord(rawSpec)) return { ok: false };
+  const keys = Reflect.ownKeys(rawSpec);
+  const out = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || RAID_QUERY_DANGEROUS_KEYS.has(k)) return { ok: false };
+    const field = readOwnDataField(rawSpec, k);
+    if (!field.valid) return { ok: false };
+    out[k] = field.value;
+  }
+  return { ok: true, value: out };
+}
+
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function mapAdmissionRejectionCode(reason, decisionCode = null) {
+  if (reason === 'private_world_invite_required') return PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE;
+  if (reason === 'invalid_reconnect_token') return 'INVALID_RECONNECT_TOKEN';
+  if (isNonEmptyString(decisionCode)) return decisionCode.trim();
+  return 'POLICY_VIOLATION';
+}
+
+function toOptionalRegionActorId(actorId) {
+  return isNonEmptyString(actorId) && isValidIdentityId(actorId.trim(), 'actor')
+    ? actorId.trim()
+    : null;
+}
+
 function parseRaidQueryScope(scope) {
   if (scope === undefined) return { ok: true, value: {} };
   if (!isStrictPlainRecord(scope)) return failRaidQuery('invalid_scope');
@@ -130,15 +189,13 @@ export class HostAuthoritativeSession {
    * @param {import('./TransportLayer.js').TransportLayer} options.transport
    */
   constructor(options = {}) {
-    this._ports = new RoomPorts(this,options.getAtomicWorld);
-    this._effects = new RoomEffects(this, options);
+    if (!options.transport) {
+      throw new TypeError('HostAuthoritativeSession requires a TransportLayer instance');
+    }
     this._raidCompanions = options.getRaidCompanions ?? (()=>[]);
     this._raidEpoch = 0;
     this._combatProjectionVersion = 0;
     this._combatActor = options.getCombatActor ?? (()=>null);
-    if (!options.transport) {
-      throw new TypeError('HostAuthoritativeSession requires a TransportLayer instance');
-    }
     this.transport = options.transport;
     this._configuredRole =
       options.role === 'host' || options.role === 'client' ? options.role : 'offline';
@@ -196,6 +253,48 @@ export class HostAuthoritativeSession {
     this._supportedGeneratorVersions = Array.isArray(options.supportedGeneratorVersions)
       ? [...options.supportedGeneratorVersions]
       : [this._worldDescriptor.generatorVersion];
+    this._defaultAdmissionLocked = hasOwn(options, 'locked') ? options.locked === true : false;
+    this._hostEpochSynced = false;
+
+    const customRegionCheckDesc = Object.getOwnPropertyDescriptor(options, 'checkRegionAccess');
+    const admissionProtoCaps =
+      explicitFeatureIds !== null
+        ? this._protocolCapabilities
+        : { wireVersion: this._protocolCapabilities.wireVersion };
+    const admissionOptions = {
+      releaseLease: (actorId, reason) => this._ports?.release(actorId, reason) ?? false,
+      explicitCapabilities: explicitFeatureIds !== null,
+      protocolCapabilities: admissionProtoCaps,
+      supportedGeneratorVersions: this._supportedGeneratorVersions,
+    };
+    if (customRegionCheckDesc && !hasOwn(customRegionCheckDesc, 'value')) {
+      Object.defineProperty(admissionOptions, 'checkRegionAccess', customRegionCheckDesc);
+    } else if (customRegionCheckDesc && customRegionCheckDesc.value !== undefined) {
+      const customCheck = customRegionCheckDesc.value;
+      if (!isSyncFunction(customCheck)) {
+        admissionOptions.checkRegionAccess = customCheck;
+      } else {
+        admissionOptions.checkRegionAccess = (peerId, regionKey, meta) => {
+          const baseAllowed = this._checkAdmissionRegionAccess(peerId, regionKey, meta);
+          if (baseAllowed !== true) return baseAllowed;
+          return customCheck(peerId, regionKey, meta);
+        };
+      }
+    } else {
+      admissionOptions.checkRegionAccess = (peerId, regionKey, meta) =>
+        this._checkAdmissionRegionAccess(peerId, regionKey, meta);
+    }
+    copyOptionalOwnDescriptors(admissionOptions, options, [
+      'plantDevelopment',
+      'supported',
+      'clientCapabilities',
+      'now',
+      'checkOuterWorldAccess',
+      'explicitCapabilities',
+    ]);
+    this._admission = createRoomAdmission(admissionOptions);
+    this._ports = new RoomPorts(this, options.getAtomicWorld, this._admission);
+    this._effects = new RoomEffects(this, options);
     this._knownVisualAssetIds =
       options.knownVisualAssetIds instanceof Set
         ? new Set(options.knownVisualAssetIds)
@@ -316,9 +415,7 @@ export class HostAuthoritativeSession {
       : new QuestService({
           sessionId: this._sessionTag,
           autoSubscribeEvents: false,
-          onDispatchRewardSettlement: (settlement) => {
-            this._settleQuestRewardsOnHost(settlement);
-          },
+          onDispatchRewardSettlement: (settlement) => this._settleQuestRewardsOnHost(settlement),
         });
 
     this.regionDeltaStore = extRegionDeltaStore;
@@ -419,6 +516,8 @@ export class HostAuthoritativeSession {
     this._ackedCommandSeqByPeer = {};
     /** @type {Map<string, object>} */
     this._commandReceiptsById = new Map();
+    /** @type {Map<string, { clientId: string, clientSeq: number, fingerprint: string }>} */
+    this._commandReceiptMetaById = new Map();
     /** @type {Map<string, object>} */
     this._commandReceiptsByPeerSeq = new Map();
     /** @type {Map<string, { peerId: string, actorId: string, passportId: string | null, profileId: string | null, displayName: string, reconnectToken: string }>} */
@@ -451,6 +550,21 @@ export class HostAuthoritativeSession {
     this._unsubTransportReconnect = this.transport.onTransportReconnected(() => {
       this._initiateAutomaticReconnectRecovery();
     });
+    this._unsubTransportState =
+      typeof this.transport.onStateChange === 'function'
+        ? this.transport.onStateChange((nextState) => {
+            if (
+              !this._disposed &&
+              this._role === 'client' &&
+              this._roomId &&
+              (nextState === 'RECONNECTING' || nextState === 'DISCONNECTED') &&
+              this._admission?.role === 'client' &&
+              this._admission.phase === 'connected'
+            ) {
+              this._admission.markClientDisconnected();
+            }
+          })
+        : null;
   }
 
   getCombatProjection(lastVersion) {
@@ -463,6 +577,111 @@ export class HostAuthoritativeSession {
   get worldEffectsView() { return this._effects.view; }
 
   get worldEffectsStatus() { return this._effects.status(); }
+
+  /**
+   * Returns the active room's deeply frozen, read-only plant development agreement
+   * (`{ worldId, roomId, epoch, version, digest }`) or `null` when offline, disposed,
+   * unlocked, legacy, or reconnecting (consumed by WP-20R / RoomPorts).
+   *
+   * @returns {Readonly<{ worldId: string, roomId: string, epoch: string, version: number, digest: string }> | null}
+   */
+  plantDevelopmentAgreement() {
+    return this._admission ? this._admission.plantDevelopmentAgreement() : null;
+  }
+
+  _getNormalizedPartyPassportIds() {
+    const out = [];
+    for (const id of this._partyMemberPassportIds) {
+      if (isNonEmptyString(id)) out.push(id.trim());
+    }
+    return out;
+  }
+
+  _checkAdmissionRegionAccess(peerId, regionKey, meta) {
+    if (peerId === this._localPeerId) return true;
+    if (!this._dualRealmEnforced || !this.regionSubscriptionManager) return true;
+    const res = this.regionSubscriptionManager.canPeerSubscribeToRegion(peerId, regionKey, {
+      passportId: meta?.passportId ?? this._peersById?.get(peerId)?.passportId ?? null,
+      nowMs: meta?.nowMs,
+      isTransitioningActive: meta?.mode === 'join' || meta?.mode === 'reconnect',
+    });
+    return res?.allowed === true ? true : { allowed: false, reason: res?.reason || 'region_access_denied' };
+  }
+
+  _effectiveHostCapabilities() {
+    const base = this._effects.effectiveHostCapabilities();
+    return this._admission ? this._admission.effectiveProtocolCapabilities(base) : base;
+  }
+
+  _effectiveClientProtocolCapabilities() {
+    const base = this._protocolCapabilities;
+    return this._admission ? this._admission.effectiveProtocolCapabilities(base) : base;
+  }
+
+  _effectiveClientCapabilitiesList() {
+    const base = Array.isArray(this._protocolCapabilities.supportedFeatureIds)
+      ? this._protocolCapabilities.supportedFeatureIds
+      : [];
+    const projected = this._admission ? this._admission.effectiveClientCapabilities(base) : base;
+    return Array.isArray(projected) ? [...projected] : [];
+  }
+
+  _shouldEmitAdmissionEpoch() {
+    if (!this._admission?.epoch) return false;
+    if (this._admission.plantDevelopmentAgreement() !== null) return true;
+    const st = this._admission.status();
+    return st.localPlantDevelopment !== null || this._effects.hostEnabled();
+  }
+
+  _extractPacketEpoch(pkt) {
+    if (!isPlainObject(pkt)) return undefined;
+    const direct = readOwnDataField(pkt, 'epoch');
+    if (direct.valid && direct.present && direct.value !== undefined) return direct.value;
+    const containers = ['frame', 'syncFrame', 'initialBootstrap', 'scopedPartyCheckpoint'];
+    for (let i = 0; i < containers.length; i += 1) {
+      const outer = readOwnDataField(pkt, containers[i]);
+      if (!outer.valid || !isPlainObject(outer.value)) continue;
+      const eff = readOwnDataField(outer.value, 'worldEffects');
+      if (!eff.valid || !isPlainObject(eff.value)) continue;
+      const ep = readOwnDataField(eff.value, 'epoch');
+      if (ep.valid && ep.present && ep.value !== undefined) return ep.value;
+    }
+    const directEff = readOwnDataField(pkt, 'worldEffects');
+    if (directEff.valid && isPlainObject(directEff.value)) {
+      const ep = readOwnDataField(directEff.value, 'epoch');
+      if (ep.valid && ep.present && ep.value !== undefined) return ep.value;
+    }
+    return undefined;
+  }
+
+  _runHostRegionAction({ stage, services = undefined }) {
+    return runRegionAction({
+      prepare: (regionKey, spec) => this.regionSubscriptionManager.prepareOperation(regionKey, spec),
+      stage,
+      ...(Array.isArray(services) && services.length > 0 ? { services } : {}),
+    });
+  }
+
+  _publishHostRegionOperation(regionKey, op) {
+    this._serverRevision += 1;
+    const ev = this._nextDomainEvent('world/region_delta', 'world', op.actorId || this._localActorId, null, {
+      regionId: regionKey.regionId,
+      domainId: regionKey.domainId,
+      floorId: regionKey.floorId,
+      opId: op.opId,
+      kind: op.kind,
+      entityId: op.entityId,
+    });
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev], {
+      regionScopedEventKey: regionKey,
+    });
+    this._appendRevisionDeltaLog(this._serverRevision, baseFrame.frameSeq, `regop_${op.opId}`, [ev], []);
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, []);
+    const hostScopedFrame = this._dualRealmEnforced
+      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
+      : baseFrame;
+    this._emitSyncFrame(hostScopedFrame);
+  }
 
   // Clock-only changes (fuel exhaustion, cooling, regrowth) do not produce a
   // player command. Use the normal scoped channel, including visibility loss.
@@ -631,7 +850,9 @@ export class HostAuthoritativeSession {
   }
 
   get protocolCapabilities() {
-    return this._protocolCapabilities;
+    return this._admission
+      ? this._admission.effectiveProtocolCapabilities(this._protocolCapabilities)
+      : this._protocolCapabilities;
   }
 
   get serverRevision() {
@@ -753,6 +974,17 @@ export class HostAuthoritativeSession {
       partyMemberPassportIds: this._partyMemberPassportIds,
       partyLeaderPassportId: this._partyLeaderPassportId,
     });
+    if (this._admission && this._admission.role === 'host') {
+      this._admission.updateAuthorization({
+        dualRealmEnforced: this._dualRealmEnforced,
+        ownerPassportId: isNonEmptyString(this._ownerPassportId) ? this._ownerPassportId.trim() : null,
+        accessGrants: this._accessGrants,
+        partyMemberPassportIds: this._getNormalizedPartyPassportIds(),
+        partyLeaderPassportId: isNonEmptyString(this._partyLeaderPassportId)
+          ? this._partyLeaderPassportId.trim()
+          : null,
+      });
+    }
   }
 
   _syncAuthorizationFromHubChannel(syncSpec = {}) {
@@ -1280,8 +1512,10 @@ export class HostAuthoritativeSession {
         );
 
       this._zonePolicyByPeerId.set(targetGuestPeerId, fallbackHubPolicy);
+      this._cachedWelcomePacketByPeer.delete(targetGuestPeerId);
       const guestSnap = this._actorSnapshotsByPeerId.get(targetGuestPeerId);
       if (guestSnap) {
+        this._ports.release(guestSnap.actorId, 'leave');
         guestSnap.position = { ...evictionPosition };
         guestSnap.domainId = 0;
         guestSnap.floorId = 0;
@@ -1511,65 +1745,113 @@ export class HostAuthoritativeSession {
       throw new TypeError('registerSecretEncounter requires a non-empty encounterId');
     }
     const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
-    this._secretEncountersById.set(cleanId, {
-      regionKey,
-      encounterId: cleanId,
-      revealed: false,
-      secretData: deepCloneJson(secretData),
-      publicData: null,
-    });
-    this.regionSubscriptionManager.recordOperation(regionKey, {
-      kind: 'encounter.hidden',
-      entityId: cleanId,
-      gameSeconds: this._getSafeWorldClockSeconds(),
-      payload: {
-        secretEncounter: true,
-        revealed: false,
-        ...secretData,
+    const clonedSecret = deepCloneJson(secretData);
+    const hadPrevious = this._secretEncountersById.has(cleanId);
+    const previousRecord = hadPrevious ? this._secretEncountersById.get(cleanId) : null;
+    const action = this._runHostRegionAction({
+      stage: (tx) => {
+        tx.onRollback(() => {
+          if (hadPrevious) {
+            this._secretEncountersById.set(cleanId, previousRecord);
+          } else {
+            this._secretEncountersById.delete(cleanId);
+          }
+        });
+        this._secretEncountersById.set(cleanId, {
+          regionKey,
+          encounterId: cleanId,
+          revealed: false,
+          secretData: clonedSecret,
+          publicData: null,
+        });
+        // Privacy policy: unrevealed secret encounters remain strictly host-local.
+        return {
+          ok: true,
+          result: cleanId,
+          skipRegion: true,
+        };
       },
     });
-    return cleanId;
+    if (!action.ok) {
+      throw new Error(`Failed to register secret encounter (${action.reason})`);
+    }
+    return action.result;
   }
 
   /**
    * Reveals a previously undiscovered secret encounter within its partitioned region,
    * emitting an `encounter.revealed` RegionDeltaPatch ONLY to peers subscribed to that region.
+   * Restores `revealed` and `publicData` (or removes a newly created entry) if the region
+   * operation is rejected.
    */
   revealSecretEncounter(regionKeyInput, encounterId, publicRevealPayload = {}) {
     if (this._role !== 'host') return null;
     const cleanId = String(encounterId || '').trim();
+    if (!cleanId) return null;
     const existing = this._secretEncountersById.get(cleanId);
     const regionKey = existing
-      ? existing.regionKey
+      ? { ...existing.regionKey }
       : normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
 
-    const safePublic = deepCloneJson(publicRevealPayload || {});
+    const safePublic = isPlainObject(publicRevealPayload)
+      ? deepCloneJson(publicRevealPayload)
+      : {};
     delete safePublic.hiddenFortune;
     delete safePublic.privateStash;
 
-    if (existing) {
-      existing.revealed = true;
-      existing.publicData = safePublic;
-    } else {
-      this._secretEncountersById.set(cleanId, {
-        regionKey,
-        encounterId: cleanId,
-        revealed: true,
-        secretData: {},
-        publicData: safePublic,
-      });
-    }
+    const prevRevealed = existing ? existing.revealed : false;
+    const prevPublicData =
+      existing && existing.publicData !== null && existing.publicData !== undefined
+        ? deepCloneJson(existing.publicData)
+        : existing
+          ? existing.publicData
+          : null;
 
-    return this.recordRegionOperation(regionKey, {
-      kind: 'encounter.revealed',
-      entityId: cleanId,
-      gameSeconds: this._getSafeWorldClockSeconds(),
-      payload: {
-        encounterId: cleanId,
-        revealed: true,
-        ...safePublic,
+    const action = this._runHostRegionAction({
+      stage: (tx) => {
+        tx.onRollback(() => {
+          if (existing) {
+            existing.revealed = prevRevealed;
+            existing.publicData = prevPublicData;
+            this._secretEncountersById.set(cleanId, existing);
+          } else {
+            this._secretEncountersById.delete(cleanId);
+          }
+        });
+        if (existing) {
+          existing.revealed = true;
+          existing.publicData = safePublic;
+        } else {
+          this._secretEncountersById.set(cleanId, {
+            regionKey: { ...regionKey },
+            encounterId: cleanId,
+            revealed: true,
+            secretData: {},
+            publicData: safePublic,
+          });
+        }
+        tx.onPublish(({ operation }) => {
+          if (operation) {
+            this._publishHostRegionOperation(regionKey, operation);
+          }
+        });
+        return {
+          ok: true,
+          regionKey: { ...regionKey },
+          spec: {
+            kind: 'encounter.revealed',
+            entityId: cleanId,
+            gameSeconds: this._getSafeWorldClockSeconds(),
+            payload: {
+              encounterId: cleanId,
+              ...safePublic,
+              revealed: true,
+            },
+          },
+        };
       },
     });
+    return action.ok ? action.operation : null;
   }
 
   /**
@@ -1578,34 +1860,31 @@ export class HostAuthoritativeSession {
    */
   recordRegionOperation(regionKeyInput, opSpec = {}) {
     if (this._role !== 'host') return null;
+    const clonedSpec = cloneShallowPlainSpec(opSpec);
+    if (!clonedSpec.ok) return null;
     const regionKey = normalizeRegionKey(regionKeyInput, this._worldDescriptor.worldId);
-    const op = this.regionSubscriptionManager.recordOperation(regionKey, {
-      ...opSpec,
-      gameSeconds: opSpec.gameSeconds ?? this._getSafeWorldClockSeconds(),
+    const spec = {
+      ...clonedSpec.value,
+      gameSeconds:
+        clonedSpec.value.gameSeconds !== undefined
+          ? clonedSpec.value.gameSeconds
+          : this._getSafeWorldClockSeconds(),
+    };
+    const action = this._runHostRegionAction({
+      stage: (tx) => {
+        tx.onPublish(({ operation }) => {
+          if (operation) {
+            this._publishHostRegionOperation(regionKey, operation);
+          }
+        });
+        return {
+          ok: true,
+          regionKey: { ...regionKey },
+          spec,
+        };
+      },
     });
-    if (!op) {
-      return null;
-    }
-
-    this._serverRevision += 1;
-    const ev = this._nextDomainEvent('world/region_delta', 'world', op.actorId || this._localActorId, null, {
-      regionId: regionKey.regionId,
-      domainId: regionKey.domainId,
-      floorId: regionKey.floorId,
-      opId: op.opId,
-      kind: op.kind,
-      entityId: op.entityId,
-    });
-    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([ev], {
-      regionScopedEventKey: regionKey,
-    });
-    this._appendRevisionDeltaLog(this._serverRevision, baseFrame.frameSeq, `regop_${op.opId}`, [ev], []);
-    this._broadcastSyncFrameFromHost(baseFrame, allPatches, []);
-    const hostScopedFrame = this._dualRealmEnforced
-      ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
-      : baseFrame;
-    this._emitSyncFrame(hostScopedFrame);
-    return op;
+    return action.ok ? action.operation : null;
   }
 
   /**
@@ -1709,7 +1988,16 @@ export class HostAuthoritativeSession {
       this.rewardGrantService.recordTravelReceipt(receipt);
     }
 
-    if (targetPeer && targetPeer.connected && targetPeer.peerId !== this._localPeerId) {
+    if (
+      targetPeer &&
+      targetPeer.connected &&
+      targetPeer.peerId !== this._localPeerId &&
+      (!this._admission ||
+        this._admission.isPeerAdmitted(targetPeer.peerId, {
+          roomId: this._roomId,
+          worldId: this._worldDescriptor.worldId,
+        }))
+    ) {
       this.transport.send(
         {
           wireType: WIRE_MESSAGE_TYPES.TRAVEL_RECEIPT_ISSUED,
@@ -1827,7 +2115,11 @@ export class HostAuthoritativeSession {
     this._lastStateHash = frame.stateHash;
     this._frameSeq = Math.max(this._frameSeq, frame.frameSeq);
     for (const listener of this._syncFrameListeners) {
-      listener(frozen);
+      try {
+        listener(frozen);
+      } catch (_err) {
+        // Isolate post-commit sync frame listener exceptions.
+      }
     }
   }
 
@@ -1848,7 +2140,7 @@ export class HostAuthoritativeSession {
   }
 
   _settleQuestRewardsOnHost(settlement) {
-    if (this._role !== 'host' || !settlement) return;
+    if (this._role !== 'host' || !settlement) return { ok: true };
     const recipient = settlement.actorId || this._localActorId;
     const rewards = settlement.rewards || {};
     const questId = settlement.questId || 'quest';
@@ -1858,7 +2150,7 @@ export class HostAuthoritativeSession {
       if (typeof this.economyLedger.hasAccount === 'function' && !this.economyLedger.hasAccount(recipient)) {
         this.economyLedger.initializeAccount(recipient, { goldGp: 0 });
       }
-      this.economyLedger.credit?.({
+      const creditRes = this.economyLedger.credit?.({
         commandId: `quest_gold_${questId}_${stageId}`,
         sessionId: this._sessionTag,
         actorId: recipient,
@@ -1866,15 +2158,30 @@ export class HostAuthoritativeSession {
         kind: 'quest_reward',
         reason: `Quest reward ${questId} (${stageId})`,
       });
+      if (creditRes && creditRes.ok === false) {
+        return {
+          ok: false,
+          code: creditRes.code || 'REWARD_SETTLEMENT_FAILED',
+          message: creditRes.reason || creditRes.message || 'Quest gold reward credit rejected',
+        };
+      }
     }
 
     if (Array.isArray(rewards.items) && rewards.items.length > 0) {
       this.inventoryService.ensureActor?.(recipient);
-      this.inventoryService.addItems?.(recipient, rewards.items, {
+      const addRes = this.inventoryService.addItems?.(recipient, rewards.items, {
         commandId: `quest_items_${questId}_${stageId}`,
         sessionId: this._sessionTag,
       });
+      if (addRes && addRes.ok === false) {
+        return {
+          ok: false,
+          code: addRes.code || 'REWARD_SETTLEMENT_FAILED',
+          message: addRes.reason || addRes.message || 'Quest item reward grant rejected',
+        };
+      }
     }
+    return { ok: true };
   }
 
   /**
@@ -1890,6 +2197,13 @@ export class HostAuthoritativeSession {
     const cleanRoomId = String(roomId || '').trim();
     if (!cleanRoomId) {
       throw new TypeError('joinRoom requires a non-empty roomId');
+    }
+    const admHealth = this._admission.status();
+    if (!admHealth.ok) {
+      const err = new Error(`Room admission configuration invalid (${admHealth.lastError || 'invalid_options'})`);
+      err.code = 'POLICY_VIOLATION';
+      err.reason = admHealth.lastError || 'invalid_options';
+      throw err;
     }
 
     const desiredRole =
@@ -2004,8 +2318,37 @@ export class HostAuthoritativeSession {
       await this.transport.connect(url);
     }
 
+    if (this._pendingReconnectTimer) {
+      clearInterval(this._pendingReconnectTimer);
+      this._pendingReconnectTimer = null;
+    }
+    if (this._pendingJoinPromise) {
+      this._pendingJoinPromise.reject(new Error('SESSION_SWITCHED_ROOM'));
+    }
+    for (const pending of this._pendingClientCommands.values()) {
+      clearInterval(pending.retryTimer);
+      clearTimeout(pending.timeoutTimer);
+      pending.reject(new Error('SESSION_SWITCHED_ROOM'));
+    }
+    this._pendingClientCommands.clear();
+    for (const waiter of this._pendingCommandResolvesAwaitingRevision) {
+      waiter.reject(new Error('SESSION_SWITCHED_ROOM'));
+    }
+    this._pendingCommandResolvesAwaitingRevision = [];
+    if (this._role === 'host') {
+      for (const existingPeerId of this._peersById.keys()) {
+        if (existingPeerId !== this._localPeerId) {
+          this.regionSubscriptionManager.removePeer(existingPeerId);
+        }
+      }
+    }
+    if (this._roomId && this._role !== 'offline') {
+      this._admission.leave();
+    }
+
     this._roomId = cleanRoomId;
     this._role = desiredRole;
+    this._hostEpochSynced = false;
     if (isNonEmptyString(options.displayName)) {
       this._displayName = options.displayName.trim();
     }
@@ -2020,7 +2363,17 @@ export class HostAuthoritativeSession {
       // The legacy rules bridge also exports networking. Bind after module initialization.
       this._RaidEncounter = (await import('./HostRaidEncounter.js')).HostRaidEncounter;
       this._hostPeerId = this._localPeerId;
-      this._bootstrapHostRoomState(options);
+      try {
+        this._bootstrapHostRoomState(options);
+      } catch (err) {
+        this._admission.leave();
+        this._ports.reset();
+        this._effects.reset('host_open_failed');
+        this._roomId = null;
+        this._role = 'offline';
+        this.transport.notifySessionPhase('FAILED', 'error');
+        throw err;
+      }
       const { baseFrame } = this._buildAuthoritativeSyncFrame([]);
       this._lastAckedServerRevision = this._serverRevision;
       this.transport.notifySessionPhase('CONNECTED', 'connected');
@@ -2037,9 +2390,47 @@ export class HostAuthoritativeSession {
     this._expectedPeerStreamSeq = 1;
     this._inboundStreamHoldback.clear();
     this._pendingCommandResolvesAwaitingRevision = [];
+    this._serverRevision = 0;
+    this._frameSeq = 0;
+    this._lastAckedServerRevision = 0;
+    this._worldLootDrops.clear();
+    this._peersById.clear();
+    this._actorSnapshotsByPeerId.clear();
+    this._zonePolicyByPeerId.clear();
+    this._sessionProjectionByPeerId.clear();
+    this._ackedCommandSeqByPeer = {};
+    this._reconnectToken = null;
+    this._lastJoinDecision = null;
+    this._lastReconnectCatchupEnvelope = null;
+    this._hostPeerId = isNonEmptyString(options.hostPeerId)
+      ? options.hostPeerId.trim()
+      : this._configuredHostPeerId;
 
-    if (isNonEmptyString(options.hostPeerId)) {
-      this._hostPeerId = options.hostPeerId.trim();
+    const beginInput = {
+      roomId: cleanRoomId,
+      peerId: this._localPeerId,
+      actorId: this._localActorId,
+      passportId: this._passportId || null,
+      hostPeerId: this._hostPeerId || null,
+      worldId: this._worldDescriptor.worldId,
+      requireMatchingWorldId: options.requireMatchingWorldId === true,
+    };
+    copyOptionalOwnDescriptors(beginInput, options, [
+      'plantDevelopment',
+      'protocolCapabilities',
+      'clientCapabilities',
+      'explicitCapabilities',
+    ]);
+    const beginRes = this._admission.beginClientJoin(beginInput);
+    if (!beginRes.ok) {
+      this._effects.reset('join_rejected');
+      this._roomId = null;
+      this._role = 'offline';
+      this.transport.notifySessionPhase('FAILED', 'error');
+      const err = new Error(`Client join admission rejected (${beginRes.reason})`);
+      err.code = 'POLICY_VIOLATION';
+      err.reason = beginRes.reason;
+      throw err;
     }
 
     const clientTargetZone = {
@@ -2089,7 +2480,7 @@ export class HostAuthoritativeSession {
         worldRevision: this._serverRevision,
         admissionPolicy: this._admissionPolicy,
         passportManifest: manifestSource,
-        clientCapabilities: [...(this._protocolCapabilities.supportedFeatureIds || [])],
+        clientCapabilities: this._effectiveClientCapabilitiesList(),
         visualManifestHash: String(
           options.visualManifestHash || clientWorldDesc.visualManifestHash || this._worldDescriptor.visualManifestHash
         ),
@@ -2148,7 +2539,7 @@ export class HostAuthoritativeSession {
       ...(isNonEmptyString(options.settlementId) ? { settlementId: options.settlementId.trim() } : {}),
       ...(isNonEmptyString(options.topologyLayer) ? { topologyLayer: options.topologyLayer.trim() } : {}),
       ...(handshakeEnvelope ? { worldJoinHandshake: handshakeEnvelope } : {}),
-      protocolCapabilities: this._protocolCapabilities,
+      protocolCapabilities: this._effectiveClientProtocolCapabilities(),
       targetPeerId: this._hostPeerId || '*',
     };
 
@@ -2166,6 +2557,11 @@ export class HostAuthoritativeSession {
       const timeoutTimer = setTimeout(() => {
         clearInterval(retryTimer);
         this._pendingJoinPromise = null;
+        this._admission.leave();
+        this._effects.reset('join_timeout');
+        this._ports.reset();
+        this._roomId = null;
+        this._role = 'offline';
         this.transport.notifySessionPhase('FAILED', 'error');
         reject(new Error(`Timed out waiting for ROOM_JOIN_WELCOME in room "${cleanRoomId}"`));
       }, timeoutMs);
@@ -2200,13 +2596,49 @@ export class HostAuthoritativeSession {
     }
     this._ports.reset();
     this._effects.beginHostRoom(options);
+    const openInput = {
+      worldId: this._worldDescriptor.worldId,
+      roomId: this._roomId,
+      hostPeerId: this._localPeerId,
+      hostActorId: this._localActorId,
+      hostPassportId: this._passportId || null,
+      epoch: this._effects.epoch,
+      worldDescriptor: this._worldDescriptor,
+      supportedGeneratorVersions: this._supportedGeneratorVersions,
+      dualRealmEnforced: this._dualRealmEnforced,
+      ownerPassportId: isNonEmptyString(this._ownerPassportId) ? this._ownerPassportId.trim() : null,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._getNormalizedPartyPassportIds(),
+      partyLeaderPassportId: isNonEmptyString(this._partyLeaderPassportId)
+        ? this._partyLeaderPassportId.trim()
+        : null,
+      locked: hasOwn(options, 'locked') ? options.locked : this._defaultAdmissionLocked,
+    };
+    copyOptionalOwnDescriptors(openInput, options, [
+      'plantDevelopment',
+      'protocolCapabilities',
+      'supported',
+      'clientCapabilities',
+      'explicitCapabilities',
+      'grantedRegions',
+    ]);
+    const openRes = this._admission.openHostRoom(openInput);
+    if (!openRes.ok) {
+      const err = new Error(`Failed to open host room admission (${openRes.reason})`);
+      err.code = 'POLICY_VIOLATION';
+      err.reason = openRes.reason;
+      throw err;
+    }
     this._reconnectVaultByPeerId.clear();
     this._commandReceiptsById.clear();
+    this._commandReceiptMetaById.clear();
     this._commandReceiptsByPeerSeq.clear();
     this._revisionDeltaLog.length=0;
+    this._worldLootDrops.clear();
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
     this._zonePolicyByPeerId.clear();
+    this._sessionProjectionByPeerId.clear();
     this._lastBroadcastAppearanceByPeer.clear();
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
@@ -2446,8 +2878,17 @@ export class HostAuthoritativeSession {
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
 
+    if (this._role === 'host') {
+      for (const existingPeerId of this._peersById.keys()) {
+        if (existingPeerId !== this._localPeerId) {
+          this.regionSubscriptionManager.removePeer(existingPeerId);
+        }
+      }
+    }
+    this._admission.leave();
     this._ports.reset();
     this._effects.reset();
+    this._hostEpochSynced = false;
     this._reconnectVaultByPeerId.clear();
     this._reconnectToken = null;
     this._expectedPeerStreamSeq = 1;
@@ -2457,6 +2898,7 @@ export class HostAuthoritativeSession {
     this._worldLootDrops.clear();
     this._hostPeerId = this._configuredHostPeerId;
     this._commandReceiptsById.clear();
+    this._commandReceiptMetaById.clear();
     this._commandReceiptsByPeerSeq.clear();
     this._revisionDeltaLog.length=0;
     this._peersById.clear();
@@ -2631,13 +3073,32 @@ export class HostAuthoritativeSession {
       };
     }
 
-    if (envelope.roomId !== this._roomId) {
+    if (this._disposed || this._role !== 'host' || !this._roomId || envelope.roomId !== this._roomId) {
       return {
         result: this._makeFailureResult(envelope.commandId, 'SESSION_MISMATCH', 'Room ID mismatch'),
         baseFrame: null,
         allPatches: [],
         mutations: [],
       };
+    }
+
+    if (this._admission) {
+      const admCheck = this._admission.canDeliverToPeer(envelope.clientId, {
+        roomId: this._roomId,
+        worldId: this._worldDescriptor.worldId,
+      });
+      if (!admCheck.ok) {
+        return {
+          result: this._makeFailureResult(
+            envelope.commandId,
+            'UNAUTHORIZED_ACTOR',
+            `Peer not admitted (${admCheck.reason})`
+          ),
+          baseFrame: null,
+          allPatches: [],
+          mutations: [],
+        };
+      }
     }
 
     const portError=this._ports.check(envelope);
@@ -2652,8 +3113,39 @@ export class HostAuthoritativeSession {
         baseFrame:null,allPatches:[],mutations:[]};
     }
 
+    const fingerprint = computeCanonicalStateHash({
+      type: envelope.type,
+      actorId: envelope.actorId,
+      payload: envelope.payload,
+    });
+
     if (this._commandReceiptsById.has(envelope.commandId)) {
       const cached = this._commandReceiptsById.get(envelope.commandId);
+      const meta = this._commandReceiptMetaById.get(envelope.commandId);
+      if (meta && meta.clientId !== envelope.clientId) {
+        return {
+          result: this._makeFailureResult(
+            envelope.commandId,
+            'UNAUTHORIZED_ACTOR',
+            'Command ID already owned by another peer'
+          ),
+          baseFrame: null,
+          allPatches: [],
+          mutations: [],
+        };
+      }
+      if (meta && meta.fingerprint !== fingerprint) {
+        return {
+          result: this._makeFailureResult(
+            envelope.commandId,
+            'INVALID_COMMAND',
+            'Command ID conflict with different payload'
+          ),
+          baseFrame: null,
+          allPatches: [],
+          mutations: [],
+        };
+      }
       const replayResult = cached.ok
         ? Object.freeze({ ...cached, idempotentReplay: true })
         : cached;
@@ -2663,6 +3155,18 @@ export class HostAuthoritativeSession {
     const peerSeqKey = `${envelope.clientId}::${envelope.clientSeq}`;
     if (this._commandReceiptsByPeerSeq.has(peerSeqKey)) {
       const cached = this._commandReceiptsByPeerSeq.get(peerSeqKey);
+      if (cached.commandId !== envelope.commandId) {
+        return {
+          result: this._makeFailureResult(
+            envelope.commandId,
+            'INVALID_COMMAND',
+            'Command sequence already used by another command'
+          ),
+          baseFrame: null,
+          allPatches: [],
+          mutations: [],
+        };
+      }
       const replayResult = cached.ok
         ? Object.freeze({ ...cached, idempotentReplay: true })
         : cached;
@@ -2682,6 +3186,11 @@ export class HostAuthoritativeSession {
     const mutations = execOut.mutations || [];
 
     this._commandReceiptsById.set(envelope.commandId, outcome);
+    this._commandReceiptMetaById.set(envelope.commandId, {
+      clientId: envelope.clientId,
+      clientSeq: envelope.clientSeq,
+      fingerprint,
+    });
     this._commandReceiptsByPeerSeq.set(peerSeqKey, outcome);
 
     if (!outcome.ok) {
@@ -3006,17 +3515,24 @@ export class HostAuthoritativeSession {
         return this._wrapFailure(commandId, 'INVALID_COMMAND', 'world/region_op requires a non-empty kind');
       }
 
-      const op = this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: p.kind.trim(),
-        entityId: p.entityId,
-        actorId,
-        passportId: this._peersById.get(clientId)?.passportId || null,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: isPlainObject(p.payload) ? p.payload : {},
+      const action = this._runHostRegionAction({
+        stage: () => ({
+          ok: true,
+          regionKey: { ...regionKey },
+          spec: {
+            kind: p.kind.trim(),
+            entityId: p.entityId,
+            actorId,
+            passportId: this._peersById.get(clientId)?.passportId || null,
+            gameSeconds: this._getSafeWorldClockSeconds(),
+            payload: isPlainObject(p.payload) ? p.payload : {},
+          },
+        }),
       });
-      if (!op) {
-        return this._wrapFailure(commandId, 'BLOCKED', 'Region operation rejected');
+      if (!action.ok || !action.operation) {
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
       }
+      const op = action.operation;
       const ev = this._nextDomainEvent('world/region_delta', 'world', actorId, commandId, {
         regionId: regionKey.regionId,
         opId: op.opId,
@@ -3094,14 +3610,29 @@ export class HostAuthoritativeSession {
         claimedByCommandId: null,
         claimedAtRevision: null,
       };
-      this._worldLootDrops.set(dropId, dropRecord);
-      this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: 'container.mutated',
-        entityId: dropId,
-        actorId,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: { action: 'loot_spawned', dropId, itemId, quantity, position: pos },
+      const action = this._runHostRegionAction({
+        stage: (tx) => {
+          this._worldLootDrops.set(dropId, dropRecord);
+          tx.onRollback(() => {
+            this._worldLootDrops.delete(dropId);
+          });
+          return {
+            ok: true,
+            result: dropRecord,
+            regionKey: { ...regionKey },
+            spec: {
+              kind: 'container.mutated',
+              entityId: dropId,
+              actorId: toOptionalRegionActorId(actorId),
+              gameSeconds: this._getSafeWorldClockSeconds(),
+              payload: { action: 'loot_spawned', dropId, itemId, quantity, position: pos },
+            },
+          };
+        },
       });
+      if (!action.ok) {
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
+      }
       const ev = this._nextDomainEvent('loot/spawned', 'world', actorId, commandId, { ...dropRecord });
       return this._makeSuccessResult(
         commandId,
@@ -3140,36 +3671,70 @@ export class HostAuthoritativeSession {
         );
       }
 
-      this.inventoryService.ensureActor(actorId);
-      const addRes = this.inventoryService.addItems(
-        actorId,
-        [{ id: drop.itemId, quantity: drop.quantity }],
-        { commandId: `inv_pickup_${commandId}`, sessionId: this._sessionTag }
-      );
-      if (!addRes.ok) {
-        return this._wrapFailure(commandId, addRes.code || 'BLOCKED', addRes.reason || 'Inventory full');
-      }
-
-      drop.claimedByActorId = actorId;
-      drop.claimedByPeerId = clientId;
-      drop.claimedByCommandId = commandId;
-      drop.claimedAtRevision = this._serverRevision + 1;
-
-      this.questService.applyEvent?.({
-        eventId: `quest_evt_pickup_${dropId}`,
-        type: 'pickup',
-        actorId,
-        payload: { itemId: drop.itemId, quantity: drop.quantity, dropId },
-      });
-
       const regionKey = drop.regionKey || this._getPeerRegionKey(clientId);
-      this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: 'container.mutated',
-        entityId: dropId,
-        actorId,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: { action: 'loot_claimed', dropId, claimedByActorId: actorId },
+      const prevClaim = {
+        claimedByActorId: drop.claimedByActorId,
+        claimedByPeerId: drop.claimedByPeerId,
+        claimedByCommandId: drop.claimedByCommandId,
+        claimedAtRevision: drop.claimedAtRevision,
+      };
+      const action = this._runHostRegionAction({
+        services: [this.inventoryService, this.questService],
+        stage: (tx) => {
+          this.inventoryService.ensureActor(actorId);
+          const addRes = this.inventoryService.addItems(
+            actorId,
+            [{ id: drop.itemId, quantity: drop.quantity }],
+            { commandId: `inv_pickup_${commandId}`, sessionId: this._sessionTag }
+          );
+          if (!addRes.ok) {
+            return {
+              ok: false,
+              code: addRes.code || 'BLOCKED',
+              reason: addRes.reason || 'Inventory full',
+              result: addRes,
+            };
+          }
+
+          drop.claimedByActorId = actorId;
+          drop.claimedByPeerId = clientId;
+          drop.claimedByCommandId = commandId;
+          drop.claimedAtRevision = this._serverRevision + 1;
+          tx.onRollback(() => {
+            drop.claimedByActorId = prevClaim.claimedByActorId;
+            drop.claimedByPeerId = prevClaim.claimedByPeerId;
+            drop.claimedByCommandId = prevClaim.claimedByCommandId;
+            drop.claimedAtRevision = prevClaim.claimedAtRevision;
+          });
+
+          this.questService.applyEvent?.({
+            eventId: `quest_evt_pickup_${dropId}`,
+            type: 'pickup',
+            actorId,
+            payload: { itemId: drop.itemId, quantity: drop.quantity, dropId },
+          });
+
+          return {
+            ok: true,
+            result: { addRes },
+            regionKey: { ...regionKey },
+            spec: {
+              kind: 'container.mutated',
+              entityId: dropId,
+              actorId: toOptionalRegionActorId(actorId),
+              gameSeconds: this._getSafeWorldClockSeconds(),
+              payload: { action: 'loot_claimed', dropId, claimedByActorId: actorId },
+            },
+          };
+        },
       });
+      if (!action.ok) {
+        if (action.phase === 'stage' && action.code) {
+          return this._wrapFailure(commandId, action.code, action.reason);
+        }
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
+      }
+      const { addRes } = action.result;
 
       const ev = this._nextDomainEvent('loot/picked_up', 'inventory', actorId, commandId, {
         dropId,
@@ -3208,16 +3773,28 @@ export class HostAuthoritativeSession {
         return this._wrapFailure(commandId, 'INVALID_COMMAND', 'merchantId is required');
       }
       const goldGp = Math.max(0, Number(p.initialGoldGp ?? 500));
-      this.economyLedger.initializeAccount(merchantId, { goldGp, overwrite: true });
-      this.inventoryService.ensureActor(merchantId, Array.isArray(p.items) ? p.items : []);
       const regionKey = this._getPeerRegionKey(clientId);
-      this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: 'merchant.stock.changed',
-        entityId: merchantId,
-        actorId,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: { merchantId, seeded: true },
+      const action = this._runHostRegionAction({
+        services: [this.economyLedger, this.inventoryService],
+        stage: () => {
+          this.economyLedger.initializeAccount(merchantId, { goldGp, overwrite: true });
+          this.inventoryService.ensureActor(merchantId, Array.isArray(p.items) ? p.items : []);
+          return {
+            ok: true,
+            regionKey: { ...regionKey },
+            spec: {
+              kind: 'merchant.stock.changed',
+              entityId: merchantId,
+              actorId: toOptionalRegionActorId(actorId),
+              gameSeconds: this._getSafeWorldClockSeconds(),
+              payload: { merchantId, seeded: true },
+            },
+          };
+        },
       });
+      if (!action.ok) {
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
+      }
       const ev = this._nextDomainEvent('economy/merchant_seeded', 'economy', actorId, commandId, {
         merchantId,
         goldGp,
@@ -3246,30 +3823,59 @@ export class HostAuthoritativeSession {
       const buyerId = String(p.buyerId || actorId).trim();
       const sellerId = isNonEmptyString(p.sellerId) ? p.sellerId.trim() : null;
       const items = Array.isArray(p.items) ? p.items : [];
-      const txRes = this.transactionCoordinator.executeTrade({
-        commandId: `tx_${commandId}`,
-        sessionId: this._sessionTag,
-        actorId: buyerId,
-        buyerId,
-        sellerId,
-        items,
-        totalCostGp: p.totalCostGp ?? p.totalPriceGp ?? p.priceGp,
-        totalCostCp: p.totalCostCp ?? p.totalPriceCp ?? p.priceCp,
-        requireSellerStock: p.requireSellerStock !== false,
-        creditSeller: true,
-        reason: String(p.reason || `Trade between ${buyerId} and ${sellerId || 'shop'}`),
-      });
-      if (!txRes.ok) {
-        return this._wrapFailure(commandId, txRes.code || 'INSUFFICIENT_FUNDS', txRes.reason);
-      }
       const regionKey = this._getPeerRegionKey(clientId);
-      this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: 'merchant.stock.changed',
-        entityId: sellerId || buyerId,
-        actorId: buyerId,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: { transactionId: txRes.transactionId, buyerId, sellerId },
+      const tradeServices = [this.transactionCoordinator];
+      if (this.economyLedger && this.transactionCoordinator?._ledger !== this.economyLedger) {
+        tradeServices.push(this.economyLedger);
+      }
+      if (this.inventoryService && this.transactionCoordinator?._inventory !== this.inventoryService) {
+        tradeServices.push(this.inventoryService);
+      }
+      const action = this._runHostRegionAction({
+        services: tradeServices,
+        stage: () => {
+          const txRes = this.transactionCoordinator.executeTrade({
+            commandId: `tx_${commandId}`,
+            sessionId: this._sessionTag,
+            actorId: buyerId,
+            buyerId,
+            sellerId,
+            items,
+            totalCostGp: p.totalCostGp ?? p.totalPriceGp ?? p.priceGp,
+            totalCostCp: p.totalCostCp ?? p.totalPriceCp ?? p.priceCp,
+            requireSellerStock: p.requireSellerStock !== false,
+            creditSeller: true,
+            reason: String(p.reason || `Trade between ${buyerId} and ${sellerId || 'shop'}`),
+          });
+          if (!txRes.ok) {
+            return {
+              ok: false,
+              code: txRes.code || 'INSUFFICIENT_FUNDS',
+              reason: txRes.reason || 'Trade rejected',
+              result: txRes,
+            };
+          }
+          return {
+            ok: true,
+            result: { txRes },
+            regionKey: { ...regionKey },
+            spec: {
+              kind: 'merchant.stock.changed',
+              entityId: sellerId || buyerId,
+              actorId: toOptionalRegionActorId(buyerId),
+              gameSeconds: this._getSafeWorldClockSeconds(),
+              payload: { transactionId: txRes.transactionId, buyerId, sellerId },
+            },
+          };
+        },
       });
+      if (!action.ok) {
+        if (action.phase === 'stage' && action.code) {
+          return this._wrapFailure(commandId, action.code, action.reason);
+        }
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
+      }
+      const { txRes } = action.result;
 
       const balancesCp = { [buyerId]: this._exportSingleActorBalanceCp(buyerId) };
       const actorInventories = { [buyerId]: this._exportSingleActorInventorySlice(buyerId) };
@@ -3425,37 +4031,76 @@ export class HostAuthoritativeSession {
     if (type === 'quest/turn_in') {
       const recipientActorId = String(p.recipientActorId || actorId).trim();
       const questId = String(p.questId || '').trim();
-      const qRes = this.questService.turnInAndClaimReward({
-        commandId: `q_turnin_${commandId}`,
-        actorId: recipientActorId,
-        questId,
-        rewardStageId: p.rewardStageId,
-      });
-      if (!qRes.ok) {
-        return this._wrapFailure(commandId, qRes.code || 'INVALID_COMMAND', qRes.message);
-      }
-
-      if (!qRes.idempotentReplay && qRes.data?.rewards) {
-        this._settleQuestRewardsOnHost({
-          questId,
-          rewardStageId: qRes.data.rewardStageId,
-          actorId: recipientActorId,
-          rewards: qRes.data.rewards,
-        });
-      }
-
       const regionKey = this._getPeerRegionKey(clientId);
-      this.regionSubscriptionManager.recordOperation(regionKey, {
-        kind: 'quest.branch.resolved',
-        entityId: questId,
-        actorId: recipientActorId,
-        gameSeconds: this._getSafeWorldClockSeconds(),
-        payload: {
-          questId,
-          rewardStageId: qRes.data?.rewardStageId || 'final',
-          status: qRes.data?.status || 'COMPLETED',
+      const turnInServices = [this.economyLedger, this.inventoryService, this.questService];
+      if (
+        this.rewardGrantService &&
+        this.questService?._rewardGrantService !== this.rewardGrantService
+      ) {
+        turnInServices.push(this.rewardGrantService);
+      }
+      const action = this._runHostRegionAction({
+        services: turnInServices,
+        stage: () => {
+          const qRes = this.questService.turnInAndClaimReward({
+            commandId: `q_turnin_${commandId}`,
+            actorId: recipientActorId,
+            questId,
+            rewardStageId: p.rewardStageId,
+            ...(isNonEmptyString(p.recipientPassportId)
+              ? { recipientPassportId: p.recipientPassportId.trim() }
+              : {}),
+          });
+          if (!qRes.ok) {
+            return {
+              ok: false,
+              code: qRes.code || 'INVALID_COMMAND',
+              reason: qRes.message || qRes.reason || 'Quest turn-in rejected',
+              result: qRes,
+            };
+          }
+
+          if (!qRes.idempotentReplay && qRes.data?.rewards) {
+            const settleRes = this._settleQuestRewardsOnHost({
+              questId,
+              rewardStageId: qRes.data.rewardStageId,
+              actorId: recipientActorId,
+              rewards: qRes.data.rewards,
+            });
+            if (settleRes && settleRes.ok === false) {
+              return {
+                ok: false,
+                code: settleRes.code || 'REWARD_SETTLEMENT_FAILED',
+                reason: settleRes.message || 'Quest reward settlement rejected',
+              };
+            }
+          }
+
+          return {
+            ok: true,
+            result: { qRes },
+            regionKey: { ...regionKey },
+            spec: {
+              kind: 'quest.branch.resolved',
+              entityId: questId,
+              actorId: toOptionalRegionActorId(recipientActorId),
+              gameSeconds: this._getSafeWorldClockSeconds(),
+              payload: {
+                questId,
+                rewardStageId: qRes.data?.rewardStageId || 'final',
+                status: qRes.data?.status || 'COMPLETED',
+              },
+            },
+          };
         },
       });
+      if (!action.ok) {
+        if (action.phase === 'stage' && action.code) {
+          return this._wrapFailure(commandId, action.code, action.reason);
+        }
+        return this._wrapFailure(commandId, 'BLOCKED', `Region operation rejected (${action.reason || 'rejected'})`);
+      }
+      const { qRes } = action.result;
 
       return this._makeSuccessResult(
         commandId,
@@ -4210,7 +4855,7 @@ export class HostAuthoritativeSession {
       ...(appearanceDiffs.length > 0 ? { appearanceDiffs } : {}),
       ...(options.regionScopedEventKey ? { _regionScopedEventKey: options.regionScopedEventKey } : {}),
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._effects.effectiveHostCapabilities(),
+      protocolCapabilities: this._effectiveHostCapabilities(),
     };
 
     return { baseFrame, allPatches };
@@ -4313,7 +4958,7 @@ export class HostAuthoritativeSession {
       ...(scopedAppearanceDiffs ? { appearanceDiffs: scopedAppearanceDiffs } : {}),
       ...(peerMutations.length > 0 ? { incrementalMutations: peerMutations } : {}),
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._effects.effectiveHostCapabilities(),
+      protocolCapabilities: this._effectiveHostCapabilities(),
     };
     return out;
   }
@@ -4340,8 +4985,18 @@ export class HostAuthoritativeSession {
 
   _broadcastSyncFrameFromHost(baseFrame, allPatches = [], mutations = [], excludePeerId = null) {
     if (this._role !== 'host') return;
+    const emitEpoch = this._shouldEmitAdmissionEpoch();
     for (const [peerId, peer] of this._peersById.entries()) {
       if (peerId === this._localPeerId || peerId === excludePeerId || !peer.connected) continue;
+      if (
+        this._admission &&
+        !this._admission.isPeerAdmitted(peerId, {
+          roomId: this._roomId,
+          worldId: this._worldDescriptor.worldId,
+        })
+      ) {
+        continue;
+      }
       const peerScopedFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, mutations, peerId);
       const peerStreamSeq = this._nextOutboundPeerStreamSeq(peerId);
       this.transport.send(
@@ -4349,6 +5004,7 @@ export class HostAuthoritativeSession {
           wireType: WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME,
           roomId: this._roomId,
           hostPeerId: this._localPeerId,
+          ...(emitEpoch ? { epoch: this._admission.epoch } : {}),
           peerStreamSeq,
           frame: peerScopedFrame,
         },
@@ -4388,6 +5044,10 @@ export class HostAuthoritativeSession {
     }
     if (isPlainObject(frame.ackedCommandSeqByPeer)) {
       this._ackedCommandSeqByPeer = { ...frame.ackedCommandSeqByPeer };
+      this._localClientSeq = Math.max(
+        this._localClientSeq,
+        this._ackedCommandSeqByPeer[this._localPeerId] ?? 0
+      );
     }
     if (typeof frame.worldClockSeconds === 'number' && typeof this.worldClock?.getTotalGameSeconds === 'function') {
       const curSec = this.worldClock.getTotalGameSeconds();
@@ -4449,7 +5109,15 @@ export class HostAuthoritativeSession {
         if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
         const peer = peerId ? this._peersById.get(peerId) : null;
-        if (peer?.connected && isPlainObject(pkt.regionKey)) {
+        if (
+          peer?.connected &&
+          (!this._admission ||
+            this._admission.isPeerAdmitted(peerId, {
+              roomId: this._roomId,
+              worldId: this._worldDescriptor.worldId,
+            })) &&
+          isPlainObject(pkt.regionKey)
+        ) {
           const passportId = peer.passportId || null;
           if (pkt.action === 'watch_party') {
             this.regionSubscriptionManager.watchPartyRegion(peerId, pkt.regionKey, { passportId });
@@ -4472,7 +5140,15 @@ export class HostAuthoritativeSession {
         if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
         const peer = peerId ? this._peersById.get(peerId) : null;
-        const snap = peer?.connected ? this._actorSnapshotsByPeerId.get(peerId) : null;
+        const snap =
+          peer?.connected &&
+          (!this._admission ||
+            this._admission.isPeerAdmitted(peerId, {
+              roomId: this._roomId,
+              worldId: this._worldDescriptor.worldId,
+            }))
+            ? this._actorSnapshotsByPeerId.get(peerId)
+            : null;
         if (snap && isPlainObject(pkt.position)) {
           snap.position = {
             x: roundDeterministic(pkt.position.x ?? snap.position.x, 4),
@@ -4533,11 +5209,40 @@ export class HostAuthoritativeSession {
       if (isPlainObject(pkt.decision)) {
         this._lastJoinDecision = pkt.decision;
       }
-      this.transport.notifySessionPhase('FAILED', 'error');
+      if (this._pendingReconnectTimer) {
+        clearInterval(this._pendingReconnectTimer);
+        this._pendingReconnectTimer = null;
+      }
       const rejectErr = new Error(pkt.message || pkt.reason || 'ROOM_JOIN_REJECTED');
       rejectErr.code = pkt.code || pkt.reason || 'ROOM_JOIN_REJECTED';
+      rejectErr.reason = pkt.reason || pkt.code || 'ROOM_JOIN_REJECTED';
       rejectErr.decision = pkt.decision || null;
-      this._pendingJoinPromise?.reject(rejectErr);
+      if (this._pendingJoinPromise) {
+        this._admission.leave();
+        this._effects.reset('join_rejected');
+        this._ports.reset();
+        this._hostEpochSynced = false;
+        this._roomId = null;
+        this._role = 'offline';
+        this.transport.notifySessionPhase('FAILED', 'error');
+        this._pendingJoinPromise.reject(rejectErr);
+      } else {
+        if (this._admission?.role === 'client') {
+          this._admission.markClientDisconnected();
+        }
+        this.transport.notifySessionPhase('FAILED', 'error');
+      }
+      return;
+    }
+
+    const inboundEpoch = this._extractPacketEpoch(pkt);
+    if (
+      pkt.wireType !== WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME &&
+      inboundEpoch !== undefined &&
+      this._admission?.epoch !== null &&
+      this._admission?.epoch !== undefined &&
+      !this._admission.isCurrentEpoch(inboundEpoch)
+    ) {
       return;
     }
 
@@ -4586,15 +5291,14 @@ export class HostAuthoritativeSession {
 
   _purgeStaleHoldback() {
     const activeEpoch = this._effects.epoch;
+    const activeAdmissionEpoch = this._admission?.epoch ?? null;
     for (const [heldSeq, heldPkt] of Array.from(this._inboundStreamHoldback.entries())) {
-      const heldEpoch =
-        heldPkt.frame?.worldEffects?.epoch ??
-        heldPkt.syncFrame?.worldEffects?.epoch ??
-        heldPkt.scopedPartyCheckpoint?.worldEffects?.epoch;
+      const heldEpoch = this._extractPacketEpoch(heldPkt);
       if (
         heldPkt.roomId !== this._roomId ||
         (this._hostPeerId && heldPkt.hostPeerId && heldPkt.hostPeerId !== this._hostPeerId) ||
-        (activeEpoch && heldEpoch && heldEpoch !== activeEpoch)
+        (activeEpoch && heldEpoch !== undefined && heldEpoch !== activeEpoch) ||
+        (activeAdmissionEpoch && heldEpoch !== undefined && heldEpoch !== activeAdmissionEpoch)
       ) {
         this._inboundStreamHoldback.delete(heldSeq);
       }
@@ -4603,7 +5307,45 @@ export class HostAuthoritativeSession {
 
   _executeSingleClientStreamPacket(pkt) {
     if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME) {
-      if (pkt.fromPeerId && pkt.hostPeerId && pkt.fromPeerId !== pkt.hostPeerId) return;
+      if (pkt.fromPeerId && pkt.hostPeerId && pkt.fromPeerId !== pkt.hostPeerId) return false;
+      if (this._admission && this._admission.role === 'client') {
+        if (this._admission.phase !== 'joining') return false;
+        const welcomeEpoch = this._extractPacketEpoch(pkt);
+        const wdField = readOwnDataField(pkt, 'worldDescriptor');
+        const widField = readOwnDataField(pkt, 'worldId');
+        const incomingWorldId =
+          wdField.valid && isPlainObject(wdField.value)
+            ? readOwnDataField(wdField.value, 'worldId').value
+            : widField.valid && widField.value !== undefined
+              ? widField.value
+              : this._worldDescriptor.worldId;
+        const welcomeInput = {
+          roomId: pkt.roomId,
+          hostPeerId: pkt.hostPeerId,
+          worldId: incomingWorldId,
+          ...(wdField.valid && isPlainObject(wdField.value) ? { worldDescriptor: wdField.value } : {}),
+          ...(welcomeEpoch !== undefined ? { epoch: welcomeEpoch } : {}),
+        };
+        copyOptionalOwnDescriptors(welcomeInput, pkt, ['protocolCapabilities']);
+        const welcomePrep = this._admission.prepareWelcome(welcomeInput);
+        const welcomeCommit = welcomePrep.ok ? welcomePrep.commit() : null;
+        if (!welcomePrep.ok || !welcomeCommit?.ok) {
+          const reason = !welcomePrep.ok ? welcomePrep.reason : welcomeCommit.reason;
+          this._admission.leave();
+          this._effects.reset('join_rejected');
+          this._ports.reset();
+          this._hostEpochSynced = false;
+          this._roomId = null;
+          this._role = 'offline';
+          this.transport.notifySessionPhase('FAILED', 'error');
+          const err = new Error(`Welcome rejected by admission (${reason})`);
+          err.code = 'POLICY_VIOLATION';
+          err.reason = reason;
+          this._pendingJoinPromise?.reject(err);
+          return false;
+        }
+        this._hostEpochSynced = welcomeEpoch !== undefined;
+      }
       this._hostPeerId = pkt.hostPeerId;
       this._reconnectToken = pkt.reconnectToken;
       if (isPlainObject(pkt.worldDescriptor)) {
@@ -4634,10 +5376,36 @@ export class HostAuthoritativeSession {
       this._purgeStaleHoldback();
       this.transport.notifySessionPhase('CONNECTED', 'connected');
       this._pendingJoinPromise?.resolve();
-      return;
+      return true;
     }
 
     if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE) {
+      if (this._admission && this._admission.role === 'client') {
+        const bundleEpoch = this._extractPacketEpoch(pkt);
+        const sfField = readOwnDataField(pkt, 'syncFrame');
+        const sfWorldDesc =
+          sfField.valid && isPlainObject(sfField.value) && isPlainObject(sfField.value.worldDescriptor)
+            ? sfField.value.worldDescriptor
+            : undefined;
+        const widField = readOwnDataField(pkt, 'worldId');
+        const incomingWorldId =
+          widField.valid && widField.value !== undefined
+            ? widField.value
+            : sfWorldDesc?.worldId;
+        const bundleInput = {
+          roomId: pkt.roomId,
+          hostPeerId: pkt.hostPeerId,
+          ...(incomingWorldId !== undefined ? { worldId: incomingWorldId } : {}),
+          ...(sfWorldDesc !== undefined ? { worldDescriptor: sfWorldDesc } : {}),
+          ...(bundleEpoch !== undefined ? { epoch: bundleEpoch } : {}),
+        };
+        copyOptionalOwnDescriptors(bundleInput, pkt, ['protocolCapabilities']);
+        const bundlePrep = this._admission.prepareReconnectBundle(bundleInput);
+        const bundleCommit = bundlePrep.ok ? bundlePrep.commit() : null;
+        if (!bundlePrep.ok || !bundleCommit?.ok) {
+          return false;
+        }
+      }
       if (this._pendingReconnectTimer) {
         clearInterval(this._pendingReconnectTimer);
         this._pendingReconnectTimer = null;
@@ -4668,12 +5436,40 @@ export class HostAuthoritativeSession {
       }
       this._purgeStaleHoldback();
       this.transport.notifySessionPhase('CONNECTED', 'connected');
-      return;
+      return true;
     }
 
     if (pkt.wireType === WIRE_MESSAGE_TYPES.PEER_SYNC_FRAME && pkt.frame) {
+      if (this._admission && this._admission.role === 'client') {
+        if (this._admission.phase !== 'connected') return false;
+        const frameEpoch = this._extractPacketEpoch(pkt);
+        const frameWorldId = isPlainObject(pkt.frame.worldDescriptor)
+          ? pkt.frame.worldDescriptor.worldId
+          : undefined;
+        if (
+          frameWorldId !== undefined &&
+          this._admission.worldId !== null &&
+          frameWorldId !== this._admission.worldId
+        ) {
+          return false;
+        }
+        const capsField = readOwnDataField(pkt.frame, 'protocolCapabilities');
+        if (!capsField.valid) return false;
+        if (capsField.present && capsField.value !== undefined) {
+          const obs = this._admission.observeHostCapabilities({
+            roomId: pkt.roomId,
+            hostPeerId: pkt.hostPeerId,
+            ...(frameWorldId !== undefined ? { worldId: frameWorldId } : {}),
+            ...(frameEpoch !== undefined ? { epoch: frameEpoch } : {}),
+            protocolCapabilities: capsField.value,
+          });
+          if (!obs.ok) return false;
+        }
+      }
       this._applyIncomingSyncFrameOnClient(pkt.frame);
+      return true;
     }
+    return false;
   }
 
   _processOrderedClientStreamPacket(pkt) {
@@ -4690,12 +5486,15 @@ export class HostAuthoritativeSession {
       if (seq < this._expectedPeerStreamSeq) {
         return;
       }
+      const applied = this._executeSingleClientStreamPacket(pkt);
+      if (applied === false) {
+        return;
+      }
       for (const heldSeq of Array.from(this._inboundStreamHoldback.keys())) {
         if (heldSeq <= seq) {
           this._inboundStreamHoldback.delete(heldSeq);
         }
       }
-      this._executeSingleClientStreamPacket(pkt);
       this._expectedPeerStreamSeq = seq + 1;
       while (this._inboundStreamHoldback.has(this._expectedPeerStreamSeq)) {
         const nextPkt = this._inboundStreamHoldback.get(this._expectedPeerStreamSeq);
@@ -4714,7 +5513,10 @@ export class HostAuthoritativeSession {
       return;
     }
 
-    this._executeSingleClientStreamPacket(pkt);
+    const applied = this._executeSingleClientStreamPacket(pkt);
+    if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME && applied === false) {
+      return;
+    }
     this._expectedPeerStreamSeq += 1;
     while (this._inboundStreamHoldback.has(this._expectedPeerStreamSeq)) {
       const nextPkt = this._inboundStreamHoldback.get(this._expectedPeerStreamSeq);
@@ -4741,11 +5543,46 @@ export class HostAuthoritativeSession {
     const connectedCount = Array.from(this._peersById.values()).length;
     const isExistingPeer = this._peersById.has(peerId);
 
-    if (isExistingPeer && this._peersById.get(peerId)?.connected && this._cachedWelcomePacketByPeer.has(peerId)) {
-      this.transport.send(this._cachedWelcomePacketByPeer.get(peerId), {
+    if (
+      isExistingPeer &&
+      this._peersById.get(peerId)?.connected &&
+      this._cachedWelcomePacketByPeer.has(peerId) &&
+      (!this._admission ||
+        this._admission.isPeerAdmitted(peerId, {
+          roomId: this._roomId,
+          worldId: this._worldDescriptor.worldId,
+        }))
+    ) {
+      const cachedWelcome = this._cachedWelcomePacketByPeer.get(peerId);
+      const effectiveCaps = this._effectiveHostCapabilities();
+      const packetToSend =
+        cachedWelcome.protocolCapabilities === effectiveCaps
+          ? cachedWelcome
+          : { ...cachedWelcome, protocolCapabilities: effectiveCaps };
+      this.transport.send(packetToSend, {
         channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
         targetPeerId: peerId,
       });
+      return;
+    }
+
+    const hsField = readOwnDataField(pkt, 'worldJoinHandshake');
+    const protoField = readOwnDataField(pkt, 'protocolCapabilities');
+    const cliCapsField = readOwnDataField(pkt, 'clientCapabilities');
+    if (!hsField.valid || !protoField.valid || !cliCapsField.valid) {
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+          roomId: this._roomId,
+          reason: 'accessor_property',
+          code: 'POLICY_VIOLATION',
+          message: 'Join request rejected (invalid descriptor)',
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
       return;
     }
 
@@ -4785,12 +5622,38 @@ export class HostAuthoritativeSession {
 
     let joinDecision = null;
     let departureReceipt = null;
+    let sanitizedManifest = null;
     let sessionProjection = null;
     let verifiedPassportId = null;
     let verifiedProfileId = null;
     let visualFallbackAssetIds = [];
 
-    if (isPlainObject(pkt.worldJoinHandshake)) {
+    const admStatus = this._admission.status();
+    const isPlantDevLocked = admStatus.locked && admStatus.agreement !== null;
+    const requiredPlantDev = isPlantDevLocked
+      ? admStatus.agreement
+      : admStatus.locked
+        ? null
+        : admStatus.localPlantDevelopment;
+
+    if (hsField.present && isPlainObject(hsField.value)) {
+      const hsShallow = cloneShallowPlainSpec(hsField.value);
+      if (!hsShallow.ok) {
+        this.transport.send(
+          {
+            wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+            roomId: this._roomId,
+            reason: 'invalid_handshake',
+            code: 'POLICY_VIOLATION',
+            message: 'Join handshake rejected (invalid fields)',
+          },
+          {
+            channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+            targetPeerId: peerId,
+          }
+        );
+        return;
+      }
       const activePassportIds = this.travelReceiptLedger.getActivePassportIds();
       if (isExistingPeer && existingVault?.passportId) {
         activePassportIds.delete(existingVault.passportId);
@@ -4798,7 +5661,7 @@ export class HostAuthoritativeSession {
 
       const evaluation = evaluateWorldJoinHandshake({
         handshake: {
-          ...pkt.worldJoinHandshake,
+          ...hsShallow.value,
           roomId: this._roomId,
           peerId,
           actorId,
@@ -4817,6 +5680,16 @@ export class HostAuthoritativeSession {
         maxPeers: MAX_PARTY_PEERS,
         supportedGeneratorVersions: this._supportedGeneratorVersions,
         knownVisualAssetIds: this._knownVisualAssetIds,
+        clientProtocolCapabilities: protoField.present ? protoField.value : undefined,
+        hostProtocolCapabilities: this._protocolCapabilities,
+        plantDevelopment: requiredPlantDev
+          ? {
+              version: requiredPlantDev.version,
+              digest: requiredPlantDev.digest,
+              locked: isPlantDevLocked,
+            }
+          : null,
+        plantDevelopmentLocked: isPlantDevLocked,
       });
 
       joinDecision = evaluation.decision;
@@ -4838,23 +5711,13 @@ export class HostAuthoritativeSession {
         return;
       }
 
+      sanitizedManifest = evaluation.sanitizedManifest;
       sessionProjection = evaluation.sessionProjection;
       verifiedPassportId = evaluation.sanitizedManifest.passportId;
       verifiedProfileId = evaluation.sanitizedManifest.profileId;
       visualFallbackAssetIds = Array.isArray(joinDecision.visualFallbackAssetIds)
         ? [...joinDecision.visualFallbackAssetIds]
         : [];
-      departureReceipt = this.travelReceiptLedger.createDepartureReceipt({
-        travelId: joinDecision.travelId,
-        passportId: verifiedPassportId,
-        profileId: verifiedProfileId,
-        originWorldId: null,
-        targetWorldId: this._worldDescriptor.worldId,
-        roomId: this._roomId,
-        manifest: evaluation.sanitizedManifest,
-        admissionPolicy: this._admissionPolicy,
-      });
-      this._sessionProjectionByPeerId.set(peerId, sessionProjection);
     } else if (
       this._dualRealmEnforced &&
       targetZonePolicy.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD
@@ -4905,6 +5768,108 @@ export class HostAuthoritativeSession {
       existingVault?.reconnectToken ||
       sha256HexIsomorphic(`${this._roomId}::${peerId}::${createChallengeNonce('peer_tok')}`);
 
+    const slotIndex = this._actorSnapshotsByPeerId.size;
+    const initPos = isPlainObject(pkt.initialPosition)
+      ? {
+          x: roundDeterministic(pkt.initialPosition.x ?? slotIndex * 2.0, 4),
+          y: roundDeterministic(pkt.initialPosition.y ?? 0, 4),
+          z: roundDeterministic(pkt.initialPosition.z ?? 0, 4),
+        }
+      : { x: roundDeterministic(slotIndex * 2.0, 4), y: 0, z: 0 };
+    const initDomainId = Number.isInteger(pkt.domainId) ? pkt.domainId : 0;
+    const initFloorId = Number.isInteger(pkt.floorId) ? pkt.floorId : 0;
+
+    const effectiveJoinRegionId = isNonEmptyString(pkt.regionId)
+      ? pkt.regionId.trim()
+      : requestedHasZone && targetZonePolicy.canonicalHubId
+        ? targetZonePolicy.canonicalHubId
+        : !requestedHasZone && this._dualRealmEnforced
+          ? this.regionSubscriptionManager.getPeerActiveRegion(this._localPeerId)?.regionId
+          : undefined;
+
+    const peerRegionKey = resolveRegionKeyFromPosition({
+      worldId: this._worldDescriptor.worldId,
+      domainId: initDomainId,
+      floorId: initFloorId,
+      regionId: effectiveJoinRegionId,
+      position: initPos,
+      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
+    });
+
+    const hsWorldField =
+      hsField.present && isPlainObject(hsField.value)
+        ? readOwnDataField(hsField.value, 'worldDescriptor')
+        : { present: false, valid: true, value: undefined };
+    const hsProtoVerField =
+      hsField.present && isPlainObject(hsField.value)
+        ? readOwnDataField(hsField.value, 'protocolVersion')
+        : { present: false, valid: true, value: undefined };
+    const joinPrepInput = {
+      peerId,
+      actorId,
+      roomId: this._roomId,
+      worldId: this._worldDescriptor.worldId,
+      passportId: verifiedPassportId,
+      profileId: verifiedProfileId,
+      reconnectToken,
+      ...(hsField.present && hsField.value !== undefined ? { handshake: hsField.value } : {}),
+      ...(hsWorldField.valid && hsWorldField.present && hsWorldField.value !== undefined
+        ? { worldDescriptor: hsWorldField.value }
+        : {}),
+      ...(hsProtoVerField.valid && hsProtoVerField.present && hsProtoVerField.value !== undefined
+        ? { protocolVersion: hsProtoVerField.value }
+        : {}),
+      ...(this._dualRealmEnforced ? { targetZonePolicy } : {}),
+      dualRealmEnforced: this._dualRealmEnforced,
+      ownerPassportId: isNonEmptyString(this._ownerPassportId) ? this._ownerPassportId.trim() : null,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._getNormalizedPartyPassportIds(),
+      partyLeaderPassportId: isNonEmptyString(this._partyLeaderPassportId)
+        ? this._partyLeaderPassportId.trim()
+        : null,
+      activeRegion: peerRegionKey,
+      supportedGeneratorVersions: this._supportedGeneratorVersions,
+    };
+    copyOptionalOwnDescriptors(joinPrepInput, pkt, [
+      'protocolCapabilities',
+      'clientCapabilities',
+      'epoch',
+    ]);
+    const joinPrep = this._admission.prepareJoin(joinPrepInput);
+    const joinCommit = joinPrep.ok ? joinPrep.commit({ reconnectToken }) : null;
+    if (!joinPrep.ok || !joinCommit?.ok) {
+      const reason = !joinPrep.ok ? joinPrep.reason : joinCommit.reason;
+      const code = mapAdmissionRejectionCode(reason, !joinPrep.ok ? joinPrep.decisionCode : null);
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+          roomId: this._roomId,
+          reason,
+          code,
+          message: `Join rejected by room admission (${reason})`,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
+      return;
+    }
+
+    if (sanitizedManifest && joinDecision) {
+      departureReceipt = this.travelReceiptLedger.createDepartureReceipt({
+        travelId: joinDecision.travelId,
+        passportId: verifiedPassportId,
+        profileId: verifiedProfileId,
+        originWorldId: null,
+        targetWorldId: this._worldDescriptor.worldId,
+        roomId: this._roomId,
+        manifest: sanitizedManifest,
+        admissionPolicy: this._admissionPolicy,
+      });
+      this._sessionProjectionByPeerId.set(peerId, sessionProjection);
+    }
+
     const isNewPeer = !isExistingPeer;
     const peerIdentity = {
       peerId,
@@ -4919,17 +5884,6 @@ export class HostAuthoritativeSession {
     };
     this._peersById.set(peerId, peerIdentity);
     this._zonePolicyByPeerId.set(peerId, targetZonePolicy);
-
-    const slotIndex = this._actorSnapshotsByPeerId.size;
-    const initPos = isPlainObject(pkt.initialPosition)
-      ? {
-          x: roundDeterministic(pkt.initialPosition.x ?? slotIndex * 2.0, 4),
-          y: roundDeterministic(pkt.initialPosition.y ?? 0, 4),
-          z: roundDeterministic(pkt.initialPosition.z ?? 0, 4),
-        }
-      : { x: roundDeterministic(slotIndex * 2.0, 4), y: 0, z: 0 };
-    const initDomainId = Number.isInteger(pkt.domainId) ? pkt.domainId : 0;
-    const initFloorId = Number.isInteger(pkt.floorId) ? pkt.floorId : 0;
 
     if (!this._actorSnapshotsByPeerId.has(peerId)) {
       const effectiveMaxHp = sessionProjection ? sessionProjection.effectiveMaxHp : 36;
@@ -4957,22 +5911,6 @@ export class HostAuthoritativeSession {
       });
     }
 
-    const effectiveJoinRegionId = isNonEmptyString(pkt.regionId)
-      ? pkt.regionId.trim()
-      : requestedHasZone && targetZonePolicy.canonicalHubId
-        ? targetZonePolicy.canonicalHubId
-        : !requestedHasZone && this._dualRealmEnforced
-          ? this.regionSubscriptionManager.getPeerActiveRegion(this._localPeerId)?.regionId
-          : undefined;
-
-    const peerRegionKey = resolveRegionKeyFromPosition({
-      worldId: this._worldDescriptor.worldId,
-      domainId: initDomainId,
-      floorId: initFloorId,
-      regionId: effectiveJoinRegionId,
-      position: initPos,
-      regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
-    });
     this.regionSubscriptionManager.setRegionRealmMetadata(peerRegionKey, {
       hubId: pkt.hubId ?? targetZonePolicy.canonicalHubId ?? null,
       settlementId: pkt.settlementId ?? null,
@@ -5049,11 +5987,12 @@ export class HostAuthoritativeSession {
       wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME,
       roomId: this._roomId,
       hostPeerId: this._localPeerId,
+      ...(this._shouldEmitAdmissionEpoch() ? { epoch: this._admission.epoch } : {}),
       peerStreamSeq: 1,
       reconnectToken,
       serverRevision: this._serverRevision,
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._effects.effectiveHostCapabilities(),
+      protocolCapabilities: this._effectiveHostCapabilities(),
       joinDecision,
       assignedZonePolicy: targetZonePolicy,
       departureReceipt,
@@ -5080,12 +6019,19 @@ export class HostAuthoritativeSession {
     const peer = this._peersById.get(peerId);
     if (!peer) return;
 
-    this._ports.release(peer.actorId);
     const vault = this._reconnectVaultByPeerId.get(peerId);
     if (preserveSession) {
+      const admRes = this._admission.markDisconnected(peerId, { preserveSession: true });
+      if (!admRes.ok && peer.connected) {
+        this._ports.release(peer.actorId, 'disconnect');
+      }
       peer.connected = false;
       this._effects.markPeerDisconnected(peerId);
     } else {
+      const admRes = this._admission.removePeer(peerId, { reason: 'leave' });
+      if (!admRes.ok && peer.connected) {
+        this._ports.release(peer.actorId, 'leave');
+      }
       this._effects.removePeer(peerId);
       if (vault?.passportId && this.travelReceiptLedger.isPassportActive(vault.passportId)) {
         this.travelReceiptLedger.releasePassportAndCreateReturnReceipt({
@@ -5141,6 +6087,9 @@ export class HostAuthoritativeSession {
     if (this._disposed || this._role !== 'client' || !this._roomId || !this._reconnectToken) {
       return;
     }
+    if (this._admission && this._admission.role === 'client') {
+      this._admission.markClientDisconnected();
+    }
     this.transport.notifySessionPhase('SYNCING', 'syncing');
 
     const buildReq = () => ({
@@ -5150,10 +6099,11 @@ export class HostAuthoritativeSession {
       actorId: this._localActorId,
       passportId: this._passportId,
       reconnectToken: this._reconnectToken,
+      ...(this._hostEpochSynced && this._admission?.epoch ? { epoch: this._admission.epoch } : {}),
       lastAckedServerRevision: this._lastAckedServerRevision,
       lastAckedRegionRevisions: this.regionSubscriptionManager.getClientKnownRevisionsMap(),
       lastAckedTravelReceiptSeq: this._lastAckedTravelReceiptSeq,
-      protocolCapabilities: this._protocolCapabilities,
+      protocolCapabilities: this._effectiveClientProtocolCapabilities(),
     });
 
     if (this._pendingReconnectTimer) {
@@ -5203,41 +6153,78 @@ export class HostAuthoritativeSession {
     }
 
     const peerZone = this._zonePolicyByPeerId.get(peerId);
-    if (
-      this._dualRealmEnforced &&
-      peerZone?.realmScope === REALM_SCOPES.PRIVATE_OUTER_WORLD
-    ) {
-      const check = canPeerEnterOuterWorld({
-        worldId: this._worldDescriptor.worldId,
-        ownerPassportId: this._ownerPassportId,
-        candidatePassportId: vault.passportId,
-        accessGrants: this._accessGrants,
-        partyMemberPassportIds: this._partyMemberPassportIds,
-        partyLeaderPassportId: this._partyLeaderPassportId,
-      });
-      if (!check.allowed) {
-        this.transport.send(
-          {
-            wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
-            roomId: this._roomId,
-            reason: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
-            code: PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE,
-            message: 'Outer-world access was revoked while disconnected',
-          },
-          {
-            channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
-            targetPeerId: peerId,
-          }
-        );
-        return;
+    const activeRegion = this.regionSubscriptionManager.getPeerActiveRegion(peerId);
+    const kindField = readOwnDataField(pkt, 'kind');
+    const catchupOnlyField = readOwnDataField(pkt, 'catchupOnly');
+    if (!kindField.valid || !catchupOnlyField.valid) {
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+          roomId: this._roomId,
+          reason: 'accessor_property',
+          code: 'POLICY_VIOLATION',
+          message: 'Reconnect request rejected (invalid descriptor)',
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
+      return;
+    }
+    const isStrictCatchup =
+      kindField.value === 'catchup' || (kindField.value === undefined && catchupOnlyField.value === true);
+    const reconnInput = {
+      packet: pkt,
+      peerId,
+      dualRealmEnforced: this._dualRealmEnforced,
+      ownerPassportId: isNonEmptyString(this._ownerPassportId) ? this._ownerPassportId.trim() : null,
+      accessGrants: this._accessGrants,
+      partyMemberPassportIds: this._getNormalizedPartyPassportIds(),
+      partyLeaderPassportId: isNonEmptyString(this._partyLeaderPassportId)
+        ? this._partyLeaderPassportId.trim()
+        : null,
+      ...(this._dualRealmEnforced && peerZone ? { targetZonePolicy: peerZone } : {}),
+      ...(activeRegion ? { activeRegion } : {}),
+      ...(kindField.present && kindField.value !== undefined ? { kind: kindField.value } : {}),
+    };
+    copyOptionalOwnDescriptors(reconnInput, pkt, ['requestedRegions']);
+    const reconnPrep = isStrictCatchup
+      ? this._admission.prepareCatchup(reconnInput)
+      : this._admission.prepareReconnect(reconnInput);
+    const reconnCommit = reconnPrep.ok ? reconnPrep.commit() : null;
+    if (!reconnPrep.ok || !reconnCommit?.ok) {
+      const reason = !reconnPrep.ok ? reconnPrep.reason : reconnCommit.reason;
+      const code = mapAdmissionRejectionCode(reason, !reconnPrep.ok ? reconnPrep.decisionCode : null);
+      if (reason === 'access_revoked' && peer.connected) {
+        peer.connected = false;
       }
+      this.transport.send(
+        {
+          wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
+          roomId: this._roomId,
+          reason: code === PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE ? code : reason,
+          code,
+          message:
+            code === PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE
+              ? 'Outer-world access was revoked while disconnected'
+              : `Reconnect rejected by room admission (${reason})`,
+        },
+        {
+          channel: RELIABILITY_CHANNELS.RELIABLE_ORDERED,
+          targetPeerId: peerId,
+        }
+      );
+      return;
     }
 
-    peer.connected = true;
+    if (reconnCommit.kind === 'rejoin') {
+      peer.connected = true;
+    }
     this._effects.onPeerReconnect(peerId, pkt);
 
     const fromRev = Number.isInteger(pkt.lastAckedServerRevision) ? pkt.lastAckedServerRevision : 0;
-    const catchupEnvelope = this.regionSubscriptionManager.buildReconnectCatchupEnvelope({
+    const rawCatchupEnvelope = this.regionSubscriptionManager.buildReconnectCatchupEnvelope({
       peerId,
       passportId: vault.passportId || pkt.passportId || 'pass_legacy0000000000',
       requestedFromRevisions: isPlainObject(pkt.lastAckedRegionRevisions)
@@ -5245,6 +6232,36 @@ export class HostAuthoritativeSession {
         : {},
       currentWorldRevision: this._serverRevision,
     });
+    let catchupEnvelope = rawCatchupEnvelope;
+    if (Array.isArray(reconnCommit.grantedRegions)) {
+      const allowedTokens = new Set(reconnCommit.grantedRegions);
+      const checkpoints = Array.isArray(rawCatchupEnvelope.checkpoints)
+        ? rawCatchupEnvelope.checkpoints.filter((cp) =>
+            allowedTokens.has(formatRegionKey(cp.regionKey, this._worldDescriptor.worldId))
+          )
+        : [];
+      const trailingPatches = Array.isArray(rawCatchupEnvelope.trailingPatches)
+        ? rawCatchupEnvelope.trailingPatches.filter((patch) =>
+            allowedTokens.has(
+              formatRegionKey(
+                {
+                  worldId: patch.worldId,
+                  domainId: patch.domainId,
+                  floorId: patch.floorId,
+                  regionId: patch.regionId,
+                },
+                this._worldDescriptor.worldId
+              )
+            )
+          )
+        : [];
+      catchupEnvelope = Object.freeze({
+        ...rawCatchupEnvelope,
+        mode: checkpoints.length > 0 ? 'checkpoint_plus_deltas' : 'delta_log_replay',
+        checkpoints,
+        trailingPatches,
+      });
+    }
 
     const oldestRetainedRev =
       this._revisionDeltaLog.length > 0 ? this._revisionDeltaLog[0].revision : this._serverRevision + 1;
@@ -5302,10 +6319,11 @@ export class HostAuthoritativeSession {
         wireType: WIRE_MESSAGE_TYPES.ROOM_RECONNECT_BUNDLE,
         roomId: this._roomId,
         hostPeerId: this._localPeerId,
+        ...(this._shouldEmitAdmissionEpoch() ? { epoch: this._admission.epoch } : {}),
         isReconnectBarrier: true,
         peerStreamSeq: reconnectStreamSeq,
         omitsFullDomainBundle: true,
-        protocolCapabilities: this._effects.effectiveHostCapabilities(),
+        protocolCapabilities: this._effectiveHostCapabilities(),
         catchupEnvelope,
         missedMutations,
         ...(scopedPartyCheckpoint ? { scopedPartyCheckpoint } : {}),
@@ -5333,8 +6351,10 @@ export class HostAuthoritativeSession {
     if (this._disposed) return;
     await this.leaveRoom('dispose');
     this._disposed = true;
+    this._admission.dispose();
     this._unsubTransportMsg?.();
     this._unsubTransportReconnect?.();
+    this._unsubTransportState?.();
     this._syncFrameListeners.clear();
     this._travelReceiptListeners.clear();
     this._evictionListeners.clear();

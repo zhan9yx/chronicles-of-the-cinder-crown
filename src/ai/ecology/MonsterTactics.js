@@ -1,9 +1,9 @@
+import { actionNames } from '../../core/creature_motion/CreatureActions.js';
 import { selectMove } from './MoveRepertoire.js';
 import { openParley } from './MonsterParley.js';
+import { decisionSelf } from '../ActorDisposition.js';
 import {
-  buildActorSubject,
   chooseIntent,
-  deriveActorValues,
   toDecisionFrame,
   toEntityKey,
 } from '../DecisionPolicy.js';
@@ -12,20 +12,88 @@ const roles = ['pin', 'flank', 'cover', 'sapper', 'reinforce'];
 const point = ({ x, y, z }) => ({ x, y, z });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const wrapIntent = (id, verb, targetKey, reasons) => ({ id, verb, targetKey, reasons: [...reasons] });
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
-function resolveSelf(actor, context, worldId, morale) {
-  if (context.self) return context.self;
-  const tags = [...(Array.isArray(context.tags) ? context.tags : [])];
-  if (actor.fearless && !tags.includes('fearless')) tags.push('fearless');
-  const values = deriveActorValues({
-    intelligence: actor.int ?? 1,
-    morale: Math.max(0, Math.min(1, morale / 100)),
-    boldness: actor.fearless ? 0.95 : 0.5,
-  }, context.values ?? null);
-  return buildActorSubject({ worldId, actorId: actor.actorId, kind: 'actor', tags, values });
+function readOwnData(obj, key) {
+  if (!obj || typeof obj !== 'object') return { ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, value: undefined };
+  if (!desc.enumerable || !hasOwn(desc, 'value')) return { ok: false, value: undefined };
+  return { ok: true, value: desc.value };
 }
 
-function buildFoodCandidates(item, worldId, canRoar, allyCount) {
+function extractFamily(spec, actor) {
+  const out = {};
+  const social = spec?.family?.social ?? spec?.social;
+  if (typeof social === 'string' && social) out.social = social;
+  if (typeof spec?.diurnalType === 'string' && spec.diurnalType) out.diurnalType = spec.diurnalType;
+  if (typeof spec?.fearless === 'boolean') out.fearless = spec.fearless;
+  else if (typeof actor?.fearless === 'boolean') out.fearless = actor.fearless;
+  if (typeof spec?.eats === 'boolean') out.eats = spec.eats;
+  if (typeof spec?.canSignal === 'boolean') out.canSignal = spec.canSignal;
+  if (typeof spec?.canParley === 'boolean') out.canParley = spec.canParley;
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Synthesizes a single frozen 4-key actor subject via `ActorDisposition.decisionSelf`,
+ * overlaying an already-synthesized `effective` projection without double-applying status effects.
+ * Returns frozen `{ ok: false, reason }` on malformed or mismatched input.
+ */
+export function resolveMonsterSelf(actor, context, worldId, morale, dFrame = null) {
+  const ctx = context && typeof context === 'object' ? context : {};
+  const known = Array.isArray(ctx.known) ? ctx.known : [];
+  const safeWorld = typeof worldId === 'string' && worldId.trim() ? worldId.trim() : 'local';
+  const hasEffective = ctx.effective !== undefined && ctx.effective !== null;
+  const hasSelf = ctx.self !== undefined && ctx.self !== null;
+  if (hasEffective && hasSelf) {
+    const ek = readOwnData(ctx.effective, 'key');
+    const sk = readOwnData(ctx.self, 'key');
+    if (!ek.ok || !sk.ok || (ek.value !== undefined && sk.value !== undefined && ek.value !== sk.value)) {
+      return Object.freeze({ ok: false, reason: 'subject_mismatch' });
+    }
+  }
+  const tags = [...(Array.isArray(ctx.tags) ? ctx.tags : [])];
+  if (actor.fearless && !tags.includes('fearless')) tags.push('fearless');
+  const baseValues = {
+    intelligence: Number.isFinite(actor.int) ? actor.int : 1,
+    morale: Math.max(0, Math.min(1, (Number.isFinite(morale) ? morale : 100) / 100)),
+    boldness: actor.fearless ? 0.95 : 0.5,
+  };
+  if (Number.isFinite(ctx.hunger)) baseValues.hunger = ctx.hunger;
+  const family = extractFamily(ctx.family ?? ctx.spec, actor);
+  let base = {
+    worldId: safeWorld,
+    kind: 'actor',
+    id: actor.actorId,
+    tags,
+    values: baseValues,
+    ...(family ? { family } : {}),
+    ...(ctx.values !== undefined && ctx.values !== null ? { overrides: ctx.values } : {}),
+  };
+  let effective = hasEffective ? ctx.effective : undefined;
+  if (!hasEffective && hasSelf) {
+    const sk = readOwnData(ctx.self, 'key');
+    if (!sk.ok) return Object.freeze({ ok: false, reason: 'invalid_self' });
+    const explicitWorld = typeof ctx.worldId === 'string' && ctx.worldId.trim();
+    if (!explicitWorld && typeof sk.value === 'string' && sk.value.startsWith('[')) {
+      base = { key: sk.value, tags, values: baseValues, ...(family ? { family } : {}) };
+    }
+    effective = ctx.self;
+  }
+  const dsInput = { base };
+  if (effective !== undefined) dsInput.effective = effective;
+  if (known.length > 0) dsInput.known = known;
+  if (dFrame) dsInput.frame = dFrame;
+  else if (known.length > 0) dsInput.frame = toDecisionFrame(ctx.frame);
+  return decisionSelf(dsInput);
+}
+
+/**
+ * Builds canonical 5-key `DecisionPolicy` food-interaction candidates shared by
+ * `MonsterTactics` and `CampSimulation`.
+ */
+export function buildFoodCandidates(item, worldId, canRoar, allyCount) {
   const isFood = item.kind === 'food';
   const isOwned = Boolean(item.owned || item.ownerId);
   const itemKey = toEntityKey(worldId, 'item', item.id) ?? item.id;
@@ -107,19 +175,118 @@ function buildFoodCandidates(item, worldId, canRoar, allyCount) {
   return candidates;
 }
 
-function mapFoodDecision(verb, item, reserved, decision, moveTo, context, canRoar) {
+function mapFoodDecision(verb, item, reserved, decision, moveTo, context, canRoar, boldness, foodIntent, actorPos) {
   if (verb === 'contest_food' || verb === 'grab') {
-    return reserved ? decision('interact', 'idle', item.pos, item.id) : decision('idle', 'idle');
+    if (reserved) return decision('interact', ['graze', 'idle'], item.pos, item.id, { activity: 'contest_food' });
+    // Unreserved contender produces an observable posture/position change without dealing unauthorized damage.
+    const holderPos = foodIntent?.holderPos ?? item.ownerPos ?? null;
+    if (boldness >= 0.55) {
+      if (holderPos && (!actorPos || dist(actorPos, holderPos) > 0.25)) {
+        const step = moveTo(holderPos, ['walk'], { activity: 'dispute' }, true);
+        if (step.kind === 'move') return step;
+      }
+      if (canRoar) return decision('signal', ['roar'], null, null, { activity: 'dispute' });
+      return decision('idle', ['idle'], null, null, { activity: 'dispute', fallbackReason: 'unreachable' });
+    }
+    const retreat = context.escape ?? context.home ?? null;
+    if (retreat) {
+      const step = moveTo(retreat, ['backstep', 'walk'], { activity: 'yield' }, true);
+      if (step.kind === 'move') return step;
+    }
+    return decision('idle', ['idle'], null, null, { activity: 'yield', fallbackReason: 'reservation_lost' });
   }
   if (verb === 'share_food') {
-    return reserved ? decision('interact', 'idle', item.pos, item.id) : decision('idle', 'idle');
+    // Sharing never fabricates a transfer receipt; it only signals willingness to yield or share food.
+    if (reserved) return decision('interact', ['idle'], item.pos, item.id, { activity: 'offer_share' });
+    const retreat = context.escape ?? context.home ?? null;
+    if (retreat) {
+      const step = moveTo(retreat, ['backstep', 'walk'], { activity: 'yield_food' }, true);
+      if (step.kind === 'move') return step;
+    }
+    return decision('idle', ['idle'], null, null, { activity: 'yield_food', fallbackReason: 'no_transfer_receipt' });
   }
-  if (verb === 'warn') return decision('signal', canRoar ? 'roar' : 'idle');
-  if (verb === 'yield_food' || verb === 'yield') return moveTo(context.escape ?? context.home, 'walk');
+  if (verb === 'warn') {
+    return canRoar
+      ? decision('signal', ['roar'], null, null, { activity: 'warn' })
+      : decision('idle', ['idle'], null, null, { activity: 'warn', fallbackReason: 'cannot_signal' });
+  }
+  if (verb === 'yield_food' || verb === 'yield') {
+    const retreat = context.escape ?? context.home ?? null;
+    return moveTo(retreat, ['backstep', 'walk'], { activity: 'yield' }, true);
+  }
   if (verb === 'confront') {
-    return item.ownerPos ? moveTo(item.ownerPos, 'walk') : decision('signal', canRoar ? 'roar' : 'idle');
+    const focus = item.ownerPos ?? foodIntent?.holderPos ?? null;
+    if (focus) {
+      const step = moveTo(focus, ['walk'], { activity: 'dispute' }, true);
+      if (step.kind === 'move') return step;
+    }
+    return canRoar
+      ? decision('signal', ['roar'], null, null, { activity: 'dispute' })
+      : decision('idle', ['idle'], null, null, { activity: 'dispute', fallbackReason: 'cannot_signal' });
   }
-  return decision('idle', 'idle');
+  return decision('idle', ['idle']);
+}
+
+function mapDirective(directive, decision, moveTo, canRoar) {
+  const { kind, destination = null, anchorId = null } = directive;
+  if (kind === 'dispatch') {
+    if (canRoar) {
+      return decision('signal', ['roar'], null, anchorId, { duty: 'dispatch', activity: 'dispatch' });
+    }
+    return decision('idle', ['idle'], null, anchorId, {
+      duty: 'dispatch',
+      activity: 'dispatch',
+      fallbackReason: 'cannot_signal',
+    });
+  }
+  if (kind === 'guard_retreat') {
+    if (!destination) {
+      return decision('idle', ['idle'], null, anchorId, {
+        duty: 'guard_retreat',
+        activity: 'guard_retreat',
+        fallbackReason: 'no_retreat_anchor',
+      });
+    }
+    return moveTo(destination, ['run', 'walk', 'backstep'], {
+      duty: 'guard_retreat',
+      activity: 'guard_retreat',
+      anchorId,
+    }, true);
+  }
+  if (kind === 'investigate_sound' || kind === 'investigate_track') {
+    if (!destination) {
+      return decision('idle', ['idle'], null, anchorId, {
+        duty: kind,
+        activity: 'investigate',
+        fallbackReason: 'unreachable',
+      });
+    }
+    return moveTo(destination, ['prowl', 'walk'], {
+      duty: kind,
+      activity: 'investigate',
+    }, true);
+  }
+  if (kind === 'hold_watch') {
+    return decision('interact', ['idle'], destination, anchorId, {
+      duty: 'hold_watch',
+      activity: 'guard',
+    });
+  }
+  if (kind === 'regroup') {
+    if (!destination) {
+      return decision('idle', ['idle'], null, anchorId, {
+        duty: 'regroup',
+        activity: 'regroup',
+        fallbackReason: 'no_destination',
+      });
+    }
+    return moveTo(destination, ['run', 'walk'], {
+      duty: 'regroup',
+      activity: 'regroup',
+      anchorId,
+    }, true);
+  }
+  return decision('idle', ['idle'], null, null, { fallbackReason: 'unknown_directive' });
 }
 
 export function assignRoles(members, observations = []) {
@@ -139,14 +306,50 @@ export function assignRoles(members, observations = []) {
 export function decideMonster(actor, context) {
   const { frame, ready, moves, target, role, morale = 100, casualtyRatio = 0 } = context;
   const { actorId, int = 1 } = actor;
-  const decision = (kind, clip, destination = null, anchorId = null) => ({
-    actorId, kind, anchorId, destination: destination && point(destination),
-    clip: actor.availableActions.includes(clip) ? clip : 'idle', action: null, dialogue: null,
-  });
-  const moveTo = (pos, clip = 'walk') => pos && (!context.reachable || context.reachable(actorId, pos))
-    ? decision('move', clip, pos) : decision('idle', 'idle');
+  const available = Array.isArray(actor.availableActions) ? actor.availableActions : [];
+  const validClip = name => typeof name === 'string' && hasOwn(actionNames, name) && available.includes(name);
+  const pickClip = spec => {
+    const list = Array.isArray(spec) ? spec : [spec];
+    for (const name of list) {
+      if (validClip(name)) return name;
+    }
+    return validClip('idle') ? 'idle' : null;
+  };
+  const decision = (kind, clip, destination = null, anchorId = null, extra = null) => {
+    const resolvedClip = pickClip(clip);
+    const out = {
+      actorId,
+      kind,
+      anchorId: extra && hasOwn(extra, 'anchorId') ? extra.anchorId : anchorId,
+      destination: destination && point(destination),
+      clip: resolvedClip,
+      action: null,
+      dialogue: null,
+    };
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) {
+        if (k === 'anchorId') continue;
+        out[k] = v;
+      }
+    }
+    if (resolvedClip === null && (extra || context.includeFallback || context.directive) && !out.fallbackReason) {
+      out.fallbackReason = 'no_registered_clip';
+    }
+    return out;
+  };
+  const moveTo = (pos, clip = 'walk', extra = null, reportFallback = false) => {
+    if (!pos) {
+      const fb = reportFallback || context.includeFallback ? { ...(extra ?? {}), fallbackReason: 'no_destination' } : extra;
+      return decision('idle', 'idle', null, null, fb);
+    }
+    if (context.reachable && !context.reachable(actorId, pos)) {
+      const fb = reportFallback || context.includeFallback ? { ...(extra ?? {}), fallbackReason: 'unreachable' } : extra;
+      return decision('idle', 'idle', null, null, fb);
+    }
+    return decision('move', clip, pos, extra?.anchorId ?? null, extra);
+  };
   if (!actor.alive) return decision('idle', 'death');
-  if (context.hazard) return moveTo(context.escape, 'run');
+  if (context.hazard) return moveTo(context.escape, ['run', 'walk']);
   if (context.signalling) return decision('signal', 'roar');
   const offer = context.dialogue ?? (int >= 12 && !context.parleyManaged
     ? openParley(actor, context)?.dialogue : null);
@@ -158,16 +361,16 @@ export function decideMonster(actor, context) {
   let stance = role;
   if (!actor.fearless && int <= 5 && morale < 25) {
     if ((context.nestDistanceM ?? Infinity) >= 12 && context.escape) {
-      const flee = moveTo(context.escape, actor.hpRatio < 0.25 ? 'walk' : 'run');
+      const flee = moveTo(context.escape, actor.hpRatio < 0.25 ? ['walk'] : ['run', 'walk']);
       if (flee.kind === 'move') return flee;
     }
     stance = 'cornered';
     if (!target) return decision('idle', 'roar');
   }
   if (int >= 6 && int <= 11 && ((!actor.fearless && morale < 30) || casualtyRatio >= 0.4)) {
-    return moveTo(context.regroup ?? context.home, 'run');
+    return moveTo(context.regroup ?? context.home, ['run', 'walk']);
   }
-  const canRoar = actor.availableActions.includes('roar') &&
+  const canRoar = validClip('roar') &&
     (!actor.brokenParts || !actor.brokenParts.includes('throat')) && !actor.silenced;
   const usePolicy = Boolean(
     Array.isArray(context.candidates) ||
@@ -175,6 +378,7 @@ export function decideMonster(actor, context) {
     context.socialTarget ||
     context.foodIntent ||
     context.self ||
+    context.effective ||
     context.values ||
     (Array.isArray(context.known) && context.known.length > 0) ||
     (context.item && (context.item.owned || context.item.ownerId || context.item.contested))
@@ -182,16 +386,28 @@ export function decideMonster(actor, context) {
   const worldId = context.worldId ?? frame?.worldId ?? 'local';
   const dFrame = usePolicy ? toDecisionFrame(frame) : null;
   const known = usePolicy && Array.isArray(context.known) ? context.known : [];
-  const self = usePolicy ? resolveSelf(actor, context, worldId, morale) : null;
+  const self = usePolicy ? resolveMonsterSelf(actor, context, worldId, morale, dFrame) : null;
+  if (usePolicy && (!self || self.ok === false)) {
+    return {
+      ...decision('idle', 'idle'),
+      intent: null,
+      fallbackReason: self?.reason ?? 'invalid_self',
+    };
+  }
   const allyCount = Number.isFinite(context.allyCount) ? Math.max(0, context.allyCount) : 0;
+  const boldness = self?.values?.boldness ?? (actor.fearless ? 0.95 : 0.5);
 
   if (usePolicy && Array.isArray(context.candidates)) {
-    const chosen = self && self.ok !== false
-      ? chooseIntent({ self, known, candidates: context.candidates, frame: dFrame, roll: context.roll })
-      : null;
-    if (!chosen || chosen.ok === false) return { ...decision('idle', 'idle'), intent: null };
+    const chosen = chooseIntent({ self, known, candidates: context.candidates, frame: dFrame, roll: context.roll });
+    if (!chosen || chosen.ok === false) {
+      return {
+        ...decision('idle', 'idle'),
+        intent: null,
+        fallbackReason: chosen?.reason ?? 'no_viable_candidate',
+      };
+    }
     const orig = context.candidates.find(c => c.id === chosen.id);
-    if (!orig) return { ...decision('idle', 'idle'), intent: null };
+    if (!orig) return { ...decision('idle', 'idle'), intent: null, fallbackReason: 'no_viable_candidate' };
     const base = ['warn', 'alert', 'signal'].includes(orig.verb) && canRoar
       ? decision('signal', 'roar')
       : decision('idle', 'idle');
@@ -199,27 +415,30 @@ export function decideMonster(actor, context) {
   }
   if (context.foodIntent && context.foodIntent.chosen && context.foodIntent.candidate && context.foodIntent.item) {
     const { chosen, candidate, item, reserved } = context.foodIntent;
-    const base = mapFoodDecision(candidate.verb, item, reserved !== false, decision, moveTo, context, canRoar);
+    const base = mapFoodDecision(
+      candidate.verb, item, reserved !== false, decision, moveTo, context, canRoar, boldness, context.foodIntent, actor.pos,
+    );
     return { ...base, intent: wrapIntent(chosen.id, candidate.verb, candidate.targetKey, chosen.reasons) };
   }
   if (context.item) {
-    if (usePolicy && self && self.ok !== false && (context.item.kind === 'food' || context.item.owned || context.item.ownerId || context.item.contested)) {
+    if (usePolicy && (context.item.kind === 'food' || context.item.owned || context.item.ownerId || context.item.contested)) {
       const candidates = buildFoodCandidates(context.item, worldId, canRoar, allyCount);
       const chosen = chooseIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
       if (chosen && chosen.ok !== false) {
         const orig = candidates.find(c => c.id === chosen.id);
         if (orig) {
-          const base = mapFoodDecision(orig.verb, context.item, true, decision, moveTo, context, canRoar);
+          const base = mapFoodDecision(orig.verb, context.item, true, decision, moveTo, context, canRoar, boldness, null, actor.pos);
           return { ...base, intent: wrapIntent(chosen.id, orig.verb, orig.targetKey, chosen.reasons) };
         }
       }
     }
     return decision('interact', 'idle', context.item.pos, context.item.id);
   }
-  if (usePolicy && self && self.ok !== false && (Array.isArray(context.targets) || (target && context.includeTactics))) {
+  if (usePolicy && (Array.isArray(context.targets) || (target && context.includeTactics))) {
     const rawTargets = Array.isArray(context.targets) ? context.targets : [target];
     const visible = rawTargets.filter(t => t && typeof t.actorId === 'string' && t.actorId.trim() &&
-      t.alive !== false && t.visible !== false && !t.occlusion && !t.hidden && t.pos);
+      t.alive !== false && t.visible !== false && !t.occlusion && !t.occluded && !t.hidden &&
+      t.sightEvidence !== false && t.sightStatus !== 'unverified' && t.sightStatus !== 'probe_failed' && t.pos);
     const candidates = [];
     const byId = new Map();
     for (let i = 0; i < visible.length; i += 1) {
@@ -271,10 +490,16 @@ export function decideMonster(actor, context) {
       }
     }
     const chosen = chooseIntent({ self, known, candidates, frame: dFrame, roll: context.roll });
-    if (!chosen || chosen.ok === false) return { ...decision('idle', 'idle'), intent: null };
+    if (!chosen || chosen.ok === false) {
+      return {
+        ...decision('idle', 'idle'),
+        intent: null,
+        fallbackReason: chosen?.reason ?? 'no_viable_candidate',
+      };
+    }
     const orig = candidates.find(c => c.id === chosen.id);
     const meta = byId.get(chosen.id);
-    if (!orig || !meta) return { ...decision('idle', 'idle'), intent: null };
+    if (!orig || !meta) return { ...decision('idle', 'idle'), intent: null, fallbackReason: 'no_viable_candidate' };
     const intent = wrapIntent(chosen.id, orig.verb, orig.targetKey, chosen.reasons);
     if (meta.kind === 'attack') {
       const { simMs, revision } = frame;
@@ -289,8 +514,8 @@ export function decideMonster(actor, context) {
       };
     }
     if (meta.kind === 'approach') return { ...moveTo(meta.target.pos), intent };
-    if (meta.kind === 'retreat') return { ...moveTo(context.escape, actor.hpRatio < 0.25 ? 'walk' : 'run'), intent };
-    if (meta.kind === 'regroup') return { ...moveTo(context.regroup, 'run'), intent };
+    if (meta.kind === 'retreat') return { ...moveTo(context.escape, actor.hpRatio < 0.25 ? ['walk'] : ['run', 'walk']), intent };
+    if (meta.kind === 'regroup') return { ...moveTo(context.regroup, ['run', 'walk']), intent };
     if (meta.kind === 'warn') return { ...decision('signal', 'roar'), intent };
   }
   if (target) {
@@ -307,7 +532,10 @@ export function decideMonster(actor, context) {
     const position = int >= 6 ? context.positions?.[role] : null;
     return moveTo(position ?? target.pos);
   }
-  if (usePolicy && self && self.ok !== false && context.socialTarget && context.socialTarget.key) {
+  if (context.directive && typeof context.directive === 'object') {
+    return mapDirective(context.directive, decision, moveTo, canRoar);
+  }
+  if (usePolicy && context.socialTarget && context.socialTarget.key) {
     const sKey = context.socialTarget.key;
     const candidates = [
       { id: 'cooperate', verb: 'cooperate', targetKey: sKey, score: 0, features: { share: 1, allyCount: Math.max(1, allyCount) } },
@@ -323,22 +551,31 @@ export function decideMonster(actor, context) {
       if (orig) {
         const intent = wrapIntent(chosen.id, orig.verb, orig.targetKey, chosen.reasons);
         if (orig.verb === 'cooperate') {
-          return { ...decision('interact', 'idle', context.socialTarget.pos ?? null, context.socialTarget.actorId ?? null), intent };
+          return {
+            ...decision('interact', 'idle', context.socialTarget.pos ?? null, context.socialTarget.actorId ?? null, { activity: 'cooperate' }),
+            intent,
+          };
         }
         if (orig.verb === 'yield') {
-          const base = context.escape ? moveTo(context.escape, 'walk') : context.home ? moveTo(context.home, 'walk') : decision('idle', 'idle');
+          const base = moveTo(context.escape ?? context.home ?? null, ['backstep', 'walk'], { activity: 'yield' }, true);
           return { ...base, intent };
         }
-        if (orig.verb === 'warn') return { ...decision('signal', canRoar ? 'roar' : 'idle'), intent };
+        if (orig.verb === 'warn') {
+          return { ...decision('signal', canRoar ? 'roar' : 'idle', null, null, { activity: 'warn' }), intent };
+        }
         if (orig.verb === 'confront') {
-          const base = context.socialTarget.pos ? moveTo(context.socialTarget.pos, 'walk') : decision('signal', canRoar ? 'roar' : 'idle');
+          const base = context.socialTarget.pos
+            ? moveTo(context.socialTarget.pos, ['walk'], { activity: 'dispute' }, true)
+            : decision('signal', canRoar ? 'roar' : 'idle', null, null, { activity: 'dispute' });
           return { ...base, intent };
         }
       }
     }
   }
-  if (context.lastKnown) return moveTo(context.lastKnown, context.curious ? 'prowl' : 'walk');
-  if (context.returning) return moveTo(context.home);
+  if (context.lastKnown) {
+    return moveTo(context.lastKnown, context.curious ? ['prowl', 'walk'] : ['walk'], null, Boolean(usePolicy));
+  }
+  if (context.returning) return moveTo(context.home, ['walk']);
   const { schedule, anchor } = context;
   if (!anchor || !schedule) return decision('idle', 'idle');
   const moving = ['walk', 'swim', 'prowl', 'run'].includes(schedule.clip);
