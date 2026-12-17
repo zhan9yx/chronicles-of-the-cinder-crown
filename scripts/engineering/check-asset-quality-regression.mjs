@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * @file scripts/engineering/check-asset-quality-regression.mjs
  * Read-only deterministic anti-degradation gate & static quality scanner for
