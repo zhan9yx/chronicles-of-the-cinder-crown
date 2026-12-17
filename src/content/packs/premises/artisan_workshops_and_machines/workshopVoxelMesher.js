@@ -954,6 +954,8 @@ export function buildSingleBatchGreedyWorkshopGeometry(collector, options = {}) 
   };
 }
 
+let _workshopVisualScopeSeq = 0;
+
 /**
  * Lazily constructs a V2 `VoxelCraftKernel` BuiltAssetHandle (`craftTier: 'v2_sculpted'`,
  * `hasBakedAO: true`, 2-3 DrawCalls) with deterministic ResourceScope lifecycle cleanup.
@@ -1070,18 +1072,78 @@ export function buildWorkshopVisualHandle(entryId, recipeFn, ctx = {}) {
       ch.geometry.index.array.byteLength;
   }
 
-  const scope = safeCtx.scope;
+  const rawScope =
+    safeCtx.scope && typeof safeCtx.scope === 'object' ? safeCtx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const visualSeq = (_workshopVisualScopeSeq += 1);
   let retainedHandle = null;
-  if (scope && typeof scope.retain === 'function' && !scope.disposed) {
-    retainedHandle = scope.retain(rootObject3D, {
-      id: `${entryId}:geom_batch`,
-      kind: 'geometry',
-      estimatedGpuBytes: estimatedBytes,
-      disposeFn: (grp) => grp.dispose(),
-    });
+  let cancelScope = null;
+  let handleDisposed = false;
+
+  function disposeVisual() {
+    if (handleDisposed) return;
+    handleDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      try {
+        if (
+          retainedHandle &&
+          !retainedHandle.disposed &&
+          typeof retainedHandle.release === 'function' &&
+          (!scope || !scope.disposed)
+        ) {
+          retainedHandle.release();
+        }
+      } finally {
+        retainedHandle = null;
+        rootObject3D.dispose();
+      }
+    }
   }
 
-  let handleDisposed = false;
+  try {
+    if (scope && typeof scope.retain === 'function') {
+      retainedHandle = scope.retain(rootObject3D, {
+        id: `${entryId}:geom_batch:${visualSeq}`,
+        kind: 'geometry',
+        estimatedGpuBytes: estimatedBytes,
+        disposeFn: (grp) => grp.dispose(),
+      });
+    }
+
+    if (scope && typeof scope.onDispose === 'function') {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !handleDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (scope && typeof scope.trackDisposable === 'function') {
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `visual_${entryId}_${visualSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+        cancelScope = () => tracked.release();
+      }
+    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
+  }
+
   const handle = {
     assetId: entryId,
     craftTier: 'v2_sculpted',
@@ -1097,26 +1159,8 @@ export function buildWorkshopVisualHandle(entryId, recipeFn, ctx = {}) {
     isDisposed() {
       return handleDisposed || rootObject3D.disposed;
     },
-    dispose() {
-      if (handleDisposed) return;
-      handleDisposed = true;
-      if (
-        retainedHandle &&
-        !retainedHandle.disposed &&
-        typeof retainedHandle.release === 'function'
-      ) {
-        retainedHandle.release();
-      }
-      rootObject3D.dispose();
-    },
+    dispose: disposeVisual,
   };
-
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    scope.onDispose(() => {
-      handleDisposed = true;
-      rootObject3D.dispose();
-    });
-  }
 
   return handle;
 }

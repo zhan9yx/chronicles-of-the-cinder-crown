@@ -643,6 +643,8 @@ function createOwnedDeepwellMaterial(layer, emissiveHex) {
   };
 }
 
+let _deepwellVisualScopeSeq = 0;
+
 export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
   const head = Array.isArray(layers) && layers[0] ? layers[0] : { kind: 'wonder' };
   const isCamp = head.kind === 'camp';
@@ -674,17 +676,69 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
+  const rawScope =
+    ctx && typeof ctx === 'object' && ctx.scope && typeof ctx.scope === 'object' ? ctx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const hasTrackGeometry = Boolean(scope && typeof scope.trackGeometry === 'function');
+  const hasTrackMaterial = Boolean(scope && typeof scope.trackMaterial === 'function');
+  const hasRetain = Boolean(scope && typeof scope.retain === 'function');
+  const hasOnDispose = Boolean(scope && typeof scope.onDispose === 'function');
+  const hasTrackDisposable = Boolean(scope && typeof scope.trackDisposable === 'function');
+  const visualSeq = (_deepwellVisualScopeSeq += 1);
   const scopeHandles = [];
   const ownedGeometries = [];
   const ownedMaterials = [];
   const meshChildren = [];
   const combinedColors = new Set();
+  let rootObject3D = null;
+  let cancelScope = null;
+  let handleDisposed = false;
 
-  let totalVertices = 0;
-  let totalQuads = 0;
+  function disposeVisual() {
+    if (handleDisposed) return;
+    handleDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
+        const h = scopeHandles[i];
+        if (h && !h.disposed && typeof h.release === 'function' && (!scope || !scope.disposed)) {
+          try {
+            h.release();
+          } catch (_err) {
+            // Continue releasing remaining resources during teardown.
+          }
+        }
+      }
+      scopeHandles.length = 0;
+      for (let i = 0; i < ownedGeometries.length; i += 1) {
+        if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
+      }
+      for (let i = 0; i < ownedMaterials.length; i += 1) {
+        if (!ownedMaterials[i].disposed) ownedMaterials[i].dispose();
+      }
+      ownedGeometries.length = 0;
+      ownedMaterials.length = 0;
+      if (craftHandle && typeof craftHandle.dispose === 'function' && !craftHandle.disposed) {
+        craftHandle.dispose();
+      }
+      if (rootObject3D) {
+        rootObject3D.buffers = [];
+        rootObject3D.children = [];
+      }
+    }
+  }
 
-  for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
+  let combinedStats;
+  try {
+    let totalVertices = 0;
+    let totalQuads = 0;
+
+    for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
     const buf = craftHandle.object3D.buffers[i];
     if (buf.vertexCount === 0) continue;
 
@@ -763,9 +817,9 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     ownedGeometries.push(geometry);
 
     if (scope && !scope.disposed) {
-      if (typeof scope.trackGeometry === 'function') {
-        scopeHandles.push(scope.trackGeometry(geometry, { id: `${entry.id}_geo_${i}` }));
-      } else if (typeof scope.retain === 'function') {
+      if (hasTrackGeometry) {
+        scopeHandles.push(scope.trackGeometry(geometry, { id: `${entry.id}_geo_${i}_${visualSeq}` }));
+      } else if (hasRetain) {
         scopeHandles.push(scope.retain(geometry, { kind: 'geometry' }));
       }
     }
@@ -779,9 +833,9 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
       material = createOwnedDeepwellMaterial(layer, palette12[9]);
       ownedMaterials.push(material);
       if (scope && !scope.disposed) {
-        if (typeof scope.trackMaterial === 'function') {
-          scopeHandles.push(scope.trackMaterial(material, { id: `${entry.id}_mat_${i}` }));
-        } else if (typeof scope.retain === 'function') {
+        if (hasTrackMaterial) {
+          scopeHandles.push(scope.trackMaterial(material, { id: `${entry.id}_mat_${i}_${visualSeq}` }));
+        } else if (hasRetain) {
           scopeHandles.push(scope.retain(material, { kind: 'material' }));
         }
       }
@@ -804,7 +858,7 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     totalQuads += buf.quadCount;
   }
 
-  const combinedStats = Object.freeze({
+  combinedStats = Object.freeze({
     voxelSizeMeters,
     primitiveCount: entry.budget.declaredPrimitives,
     greedyQuadCount: totalQuads,
@@ -814,7 +868,7 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     hasBakedAO: true,
   });
 
-  const rootObject3D = {
+  rootObject3D = {
     isObject3D: true,
     type: 'Group',
     name: entry.id,
@@ -846,26 +900,32 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     },
   };
 
-  let handleDisposed = false;
-  function disposeVisual() {
-    if (handleDisposed) return;
-    handleDisposed = true;
-    for (let i = scopeHandles.length - 1; i >= 0; i -= 1) {
-      const h = scopeHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') h.release();
+    if (hasOnDispose) {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !handleDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (hasTrackDisposable) {
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `visual_${entry.id}_${visualSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+        cancelScope = () => tracked.release();
+      }
     }
-    scopeHandles.length = 0;
-    for (let i = 0; i < ownedGeometries.length; i += 1) {
-      if (!ownedGeometries[i].disposed) ownedGeometries[i].dispose();
-    }
-    for (let i = 0; i < ownedMaterials.length; i += 1) {
-      if (!ownedMaterials[i].disposed) ownedMaterials[i].dispose();
-    }
-    ownedGeometries.length = 0;
-    ownedMaterials.length = 0;
-    craftHandle.dispose();
-    rootObject3D.buffers = [];
-    rootObject3D.children = [];
+  } catch (err) {
+    disposeVisual();
+    throw err;
   }
 
   return Object.freeze({

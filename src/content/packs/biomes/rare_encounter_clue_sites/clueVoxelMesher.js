@@ -619,6 +619,8 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
   };
 }
 
+let _clueVisualScopeSeq = 0;
+
 /**
  * Lazily constructs a V2 sculpted single-draw-call BuiltAssetHandle with Baked AO
  * and deterministic ResourceScope lifecycle cleanup.
@@ -704,23 +706,90 @@ export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
     },
   };
 
-  const scope = safeCtx.scope;
+  const rawScope =
+    safeCtx.scope && typeof safeCtx.scope === 'object' ? safeCtx.scope : null;
+  const scope = rawScope && !rawScope.disposed ? rawScope : null;
+  const visualSeq = (_clueVisualScopeSeq += 1);
   let retainedHandle = null;
-  if (scope && typeof scope.retain === 'function' && !scope.disposed) {
-    const estimatedBytes =
-      meshData.geometry.attributes.position.array.byteLength +
-      meshData.geometry.attributes.normal.array.byteLength +
-      meshData.geometry.attributes.color.array.byteLength +
-      meshData.geometry.index.array.byteLength;
-    retainedHandle = scope.retain(meshData.geometry, {
-      id: `${entryId}:geom:0`,
-      kind: 'geometry',
-      estimatedGpuBytes: estimatedBytes,
-      disposeFn: (geom) => geom.dispose(),
-    });
+  let cancelScope = null;
+  let handleDisposed = false;
+
+  function disposeVisual() {
+    if (handleDisposed) return;
+    handleDisposed = true;
+    const stop = cancelScope;
+    cancelScope = null;
+    try {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
+    } finally {
+      try {
+        if (
+          retainedHandle &&
+          !retainedHandle.disposed &&
+          typeof retainedHandle.release === 'function' &&
+          (!scope || !scope.disposed)
+        ) {
+          retainedHandle.release();
+        }
+      } finally {
+        retainedHandle = null;
+        rootObject3D.dispose();
+        if (
+          meshData.craftHandle &&
+          typeof meshData.craftHandle.dispose === 'function' &&
+          !meshData.craftHandle.disposed
+        ) {
+          meshData.craftHandle.dispose();
+        }
+      }
+    }
   }
 
-  let handleDisposed = false;
+  try {
+    if (scope && typeof scope.retain === 'function') {
+      const estimatedBytes =
+        meshData.geometry.attributes.position.array.byteLength +
+        meshData.geometry.attributes.normal.array.byteLength +
+        meshData.geometry.attributes.color.array.byteLength +
+        meshData.geometry.index.array.byteLength;
+      retainedHandle = scope.retain(meshData.geometry, {
+        id: `${entryId}:geom:0:${visualSeq}`,
+        kind: 'geometry',
+        estimatedGpuBytes: estimatedBytes,
+        disposeFn: (geom) => geom.dispose(),
+      });
+    }
+
+    if (scope && typeof scope.onDispose === 'function') {
+      const unsub = scope.onDispose(() => {
+        cancelScope = null;
+        disposeVisual();
+      });
+      if (typeof unsub === 'function' && !handleDisposed) {
+        cancelScope = unsub;
+      }
+    } else if (scope && typeof scope.trackDisposable === 'function') {
+      const tracked = scope.trackDisposable(
+        () => {
+          cancelScope = null;
+          disposeVisual();
+        },
+        {
+          id: `visual_${entryId}_${visualSeq}`,
+          category: 'mesh',
+        }
+      );
+      if (tracked && typeof tracked.release === 'function' && !handleDisposed) {
+        cancelScope = () => tracked.release();
+      }
+    }
+  } catch (err) {
+    disposeVisual();
+    throw err;
+  }
+
   const handle = {
     assetId: entryId,
     craftTier: 'v2_sculpted',
@@ -733,26 +802,8 @@ export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
     get disposed() {
       return handleDisposed || rootObject3D.disposed;
     },
-    dispose() {
-      if (handleDisposed) return;
-      handleDisposed = true;
-      if (
-        retainedHandle &&
-        !retainedHandle.disposed &&
-        typeof retainedHandle.release === 'function'
-      ) {
-        retainedHandle.release();
-      }
-      rootObject3D.dispose();
-    },
+    dispose: disposeVisual,
   };
-
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    scope.onDispose(() => {
-      handleDisposed = true;
-      rootObject3D.dispose();
-    });
-  }
 
   return handle;
 }

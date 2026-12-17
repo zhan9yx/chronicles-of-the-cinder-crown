@@ -2133,19 +2133,15 @@ export const PART1_CLUE_SCULPT_SPECS = Object.freeze({
   }),
 });
 
-const _p1SpanCache = new Map();
+const PREMEASURED_P1_SPANS = Object.freeze({
+  c9_clu_triple_locked_iron_chest: Object.freeze([100, 56, 81]),
+});
+
 function resolveP1Span(id, sculpt) {
-  if (id !== 'c9_clu_triple_locked_iron_chest') return sculpt.span;
-  if (_p1SpanCache.has(id)) return _p1SpanCache.get(id);
-  const sample = sculpt.build(id, { lodLevel: 0 });
-  const span = Object.freeze([
-    Math.round((sample.bounds.max.x - sample.bounds.min.x) / sculpt.vs),
-    Math.round((sample.bounds.max.y - sample.bounds.min.y) / sculpt.vs),
-    Math.round((sample.bounds.max.z - sample.bounds.min.z) / sculpt.vs),
-  ]);
-  sample.dispose();
-  _p1SpanCache.set(id, span);
-  return span;
+  if (Object.hasOwn(PREMEASURED_P1_SPANS, id)) {
+    return PREMEASURED_P1_SPANS[id];
+  }
+  return sculpt.span;
 }
 
 

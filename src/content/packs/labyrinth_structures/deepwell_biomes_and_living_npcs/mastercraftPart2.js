@@ -1642,18 +1642,13 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   c7_dw_deepwell_hundredth_threshold: { vs: 0.038, span: [86, 90, 73], build: buildDwHundredthThreshold },
 });
 
-let _cragValeBoundsCache = null;
+const PREMEASURED_CRAG_VALE_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -1.494, y: -0.396, z: -1.314 }),
+  max: Object.freeze({ x: 1.494, y: 3.024, z: 1.314 }),
+});
 
-function resolveCragValeBounds(spec) {
-  if (_cragValeBoundsCache) return _cragValeBoundsCache;
-  const sample = spec.build('c7_dw_maglev_shattered_crag_vale', { lodLevel: 0 });
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...sample.bounds.min }),
-    max: Object.freeze({ ...sample.bounds.max }),
-  });
-  sample.dispose();
-  _cragValeBoundsCache = bounds;
-  return bounds;
+function resolveCragValeBounds() {
+  return PREMEASURED_CRAG_VALE_BOUNDS;
 }
 
 

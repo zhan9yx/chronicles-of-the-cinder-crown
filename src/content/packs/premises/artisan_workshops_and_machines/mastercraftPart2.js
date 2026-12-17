@@ -2044,7 +2044,24 @@ const W08_PART2_FURN_WORKTOP_SPECS = Object.freeze({
   },
 });
 
-const W08_PART2_META_CACHE = new Map();
+const PREMEASURED_PART2_META = Object.freeze({
+  c11_mch_tailor_steam_press_board: Object.freeze({
+    vs: 0.0165,
+    span: Object.freeze([113, 93, 58]),
+    surfaceTopY: 0.792,
+    supportRects: Object.freeze([
+      Object.freeze({ x: -0.099, z: 0.3465, hx: 0.27225, hz: 0.0825 }),
+    ]),
+  }),
+  c11_mch_hand_crank_butter_churn: Object.freeze({
+    vs: 0.014,
+    span: Object.freeze([94, 104, 63]),
+    surfaceTopY: 0.728,
+    supportRects: Object.freeze([
+      Object.freeze({ x: 0.399, z: 0.315, hx: 0.203, hz: 0.084 }),
+    ]),
+  }),
+});
 
 function makePart2SocketTransform(socketId, position, yawRad = 0) {
   const halfYaw = yawRad * 0.5;
@@ -2117,59 +2134,13 @@ function buildErgonomicFrontSocketsPart2(entry, w, d) {
   ]);
 }
 
-function getMeasuredPart2Meta(id, spec) {
-  if (W08_PART2_META_CACHE.has(id)) return W08_PART2_META_CACHE.get(id);
-  let capturedGrid = null;
-  const h = spec.build(id, {
-    lodLevel: 0,
-    inspectGrid: (g, name = 'root') => {
-      if (name === 'root') capturedGrid = g;
-    },
-  });
-  const g = capturedGrid;
-  const vs = g.voxelSizeMeters;
-  let ax = g.dimX;
-  let bx = -1;
-  let az = g.dimZ;
-  let bz = -1;
-  let ay = g.dimY;
-  let by = -1;
-  const S = g.dimX * g.dimZ;
-  for (let i = 0; i < g.cells.length; i += 1) {
-    if (!g.cells[i]) continue;
-    const x = i % g.dimX;
-    const z = Math.floor(i / g.dimX) % g.dimZ;
-    const y = Math.floor(i / S);
-    if (x < ax) ax = x;
-    if (x > bx) bx = x;
-    if (z < az) az = z;
-    if (z > bz) bz = z;
-    if (y < ay) ay = y;
-    if (y > by) by = y;
+function getMeasuredPart2Meta(id) {
+  if (Object.hasOwn(PREMEASURED_PART2_META, id)) {
+    return PREMEASURED_PART2_META[id];
   }
-  h.dispose?.();
-  const span = [bx - ax + 1, by - ay + 1, bz - az + 1];
-  const cx = (ax + bx + 1) * 0.5;
-  const cz = (az + bz + 1) * 0.5;
-  const wt = W08_PART2_FURN_WORKTOP_SPECS[id];
-  let surfaceTopY = null;
-  let supportRects = null;
-  if (wt) {
-    surfaceTopY = +((wt.ySolid + 1 - ay) * vs).toFixed(5);
-    supportRects = Object.freeze(
-      wt.rectsGrid.map(([rx0, rx1, rz0, rz1]) =>
-        Object.freeze({
-          x: +(((rx0 + rx1 + 1) * 0.5 - cx) * vs).toFixed(6),
-          z: +(((rz0 + rz1 + 1) * 0.5 - cz) * vs).toFixed(6),
-          hx: +(((rx1 - rx0 + 1) * 0.5) * vs).toFixed(6),
-          hz: +(((rz1 - rz0 + 1) * 0.5) * vs).toFixed(6),
-        })
-      )
-    );
-  }
-  const meta = { vs, span, surfaceTopY, supportRects };
-  W08_PART2_META_CACHE.set(id, meta);
-  return meta;
+  throw new Error(
+    `[pack_c11_artisan_workshops_and_machines] Missing premeasured Part2 metadata for "${id}"`
+  );
 }
 
 

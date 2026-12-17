@@ -2468,7 +2468,20 @@ const W08_PART1_FURN_WORKTOP_SPECS = Object.freeze({
   },
 });
 
-const W08_PART1_META_CACHE = new Map();
+const PREMEASURED_PART1_META = Object.freeze({
+  c11_mch_alchemy_copper_still_tower: Object.freeze({
+    vs: 0.008,
+    span: Object.freeze([50, 66, 26]),
+    surfaceTopY: null,
+    supportRects: null,
+  }),
+  c11_mch_mint_screw_coining_press: Object.freeze({
+    vs: 0.008,
+    span: Object.freeze([67, 66, 31]),
+    surfaceTopY: null,
+    supportRects: null,
+  }),
+});
 
 function makePart1SocketTransform(socketId, position, yawRad = 0) {
   const halfYaw = yawRad * 0.5;
@@ -2541,59 +2554,13 @@ function buildErgonomicFrontSocketsPart1(entry, w, d) {
   ]);
 }
 
-function getMeasuredPart1Meta(id, oSpec) {
-  if (W08_PART1_META_CACHE.has(id)) return W08_PART1_META_CACHE.get(id);
-  let capturedGrid = null;
-  const h = oSpec.build(id, {
-    lodLevel: 0,
-    inspectGrid: (g, name = 'root') => {
-      if (name === 'root') capturedGrid = g;
-    },
-  });
-  const g = capturedGrid;
-  const vs = g.voxelSizeMeters;
-  let ax = g.dimX;
-  let bx = -1;
-  let az = g.dimZ;
-  let bz = -1;
-  let ay = g.dimY;
-  let by = -1;
-  const S = g.dimX * g.dimZ;
-  for (let i = 0; i < g.cells.length; i += 1) {
-    if (!g.cells[i]) continue;
-    const x = i % g.dimX;
-    const z = Math.floor(i / g.dimX) % g.dimZ;
-    const y = Math.floor(i / S);
-    if (x < ax) ax = x;
-    if (x > bx) bx = x;
-    if (z < az) az = z;
-    if (z > bz) bz = z;
-    if (y < ay) ay = y;
-    if (y > by) by = y;
+function getMeasuredPart1Meta(id) {
+  if (Object.hasOwn(PREMEASURED_PART1_META, id)) {
+    return PREMEASURED_PART1_META[id];
   }
-  h.dispose?.();
-  const span = [bx - ax + 1, by - ay + 1, bz - az + 1];
-  const cx = (ax + bx + 1) * 0.5;
-  const cz = (az + bz + 1) * 0.5;
-  const wt = W08_PART1_FURN_WORKTOP_SPECS[id];
-  let surfaceTopY = null;
-  let supportRects = null;
-  if (wt) {
-    surfaceTopY = +((wt.ySolid + 1 - ay) * vs).toFixed(5);
-    supportRects = Object.freeze(
-      wt.rectsGrid.map(([rx0, rx1, rz0, rz1]) =>
-        Object.freeze({
-          x: +(((rx0 + rx1 + 1) * 0.5 - cx) * vs).toFixed(6),
-          z: +(((rz0 + rz1 + 1) * 0.5 - cz) * vs).toFixed(6),
-          hx: +(((rx1 - rx0 + 1) * 0.5) * vs).toFixed(6),
-          hz: +(((rz1 - rz0 + 1) * 0.5) * vs).toFixed(6),
-        })
-      )
-    );
-  }
-  const meta = { vs, span, surfaceTopY, supportRects };
-  W08_PART1_META_CACHE.set(id, meta);
-  return meta;
+  throw new Error(
+    `[pack_c11_artisan_workshops_and_machines] Missing premeasured Part1 metadata for "${id}"`
+  );
 }
 
 

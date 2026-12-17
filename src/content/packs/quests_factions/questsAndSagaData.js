@@ -15,7 +15,7 @@ import {
   PROP_VOXEL_SIZE_METERS,
   PROP_SCULPT_BLUEPRINTS,
   buildPropVisual,
-  getBlueprintDeclaredBudget,
+  getMeasuredPropMetrics,
 } from './voxelPropSculptors.js';
 
 const PROP_BUDGET_CAP = ASSET_BUDGETS.prop;
@@ -32,9 +32,12 @@ function createGroundedPropDescriptor({
   createInstance,
 }) {
   const blueprint = PROP_SCULPT_BLUEPRINTS[blueprintKey];
+  if (!blueprint) {
+    throw new Error(`[pack_c2_quests_factions_contracts] Unknown prop blueprint "${blueprintKey}" for "${id}"`);
+  }
   const bounds = blueprint.bounds;
   const { declaredPrimitives, declaredVertices, declaredDrawCalls } =
-    getBlueprintDeclaredBudget(blueprintKey);
+    getMeasuredPropMetrics(id, blueprint);
 
   const colliders = Object.freeze([
     Object.freeze({

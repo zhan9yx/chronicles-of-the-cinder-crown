@@ -1,0 +1,2166 @@
+{
+  "version": 1,
+  "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+  "rows": [
+    {
+      "id": "c7_dw_amber_resin_petrified_grove",
+      "inputDigest": "e439c6d9c00c258164385e0d740e61077e1d22727c1077ff2ef1f5a6da851a5f",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.184,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "9c7e151cd1a77da64cd936773fba4601f1f01389199f29a993b7f50e1c3eabfe",
+          "vertexCount": 1660,
+          "triangleCount": 830,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "ccd8492597766e4a54061b5cdde7889ae62618b1b836a0af5aa28374ed8086fe",
+          "vertexCount": 1420,
+          "triangleCount": 710,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_basalt_hex_column_terrace",
+      "inputDigest": "cfa39ce326259a897e8346734b6265ac8e4d947882d0261d145964145c17df35",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.184,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "3a88103e62d5055207f5e11b56388e48a6868575c6fa3e1e4fd941981ab95e38",
+          "vertexCount": 1660,
+          "triangleCount": 830,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "df50797a0a383490dea26806d632eaaa3a4983a24f2001eb9b0b546ca39b364a",
+          "vertexCount": 1420,
+          "triangleCount": 710,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_boiling_spring_steam_bridge",
+      "inputDigest": "ede0715f5773ea521fdee6749cd39996c9a8776ef11b6931549ad79beaadc47e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 0.896,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "2ae8f5db4fea915417323022561a687addb0911cf48df2d27d5073bf6a396ed9",
+          "vertexCount": 1716,
+          "triangleCount": 858,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "2fc87c6851eba31a1de5ea651e94e88d9d93ddfe11db8be3c3b2de29f24ef150",
+          "vertexCount": 1248,
+          "triangleCount": 624,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_bronze_bell_echo_gallery",
+      "inputDigest": "a5db8f1bfce9f8245793e74da97714b149370054bb6e8dbdd3902828d33ae9e6",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.248,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 32,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "08c1d36dea6176d61da1910d0c93473fde63cfc2841d6c7c7c0ca360216ccc98",
+          "vertexCount": 2700,
+          "triangleCount": 1350,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "f85d544447453ed730badeee14d761a20cefdffed2835725179591c9cfcc7cce",
+          "vertexCount": 2072,
+          "triangleCount": 1036,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_adit_supply_hearth",
+      "inputDigest": "e0931ef14e58b4cbe90ee3d45787c34093c7b03038980ab87972f3d6a824ae54",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "14e8832069f3db0d8128510943003fdb888a34c615791d0b7586dea54e94a932",
+          "vertexCount": 11700,
+          "triangleCount": 5850,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "cd971e7b871129b42503cfbb5dddec7966102b9b31b277e7a6f15f4e8f9119a1",
+          "vertexCount": 6004,
+          "triangleCount": 3002,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_cliff_lee_shelter",
+      "inputDigest": "a2e78092eef0cc4618604c7deda952424a2af41336dcde095270245f7873133e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "15a788ceeb69ac60c7f3393052a22fa9130b1425dad2502cbfdc38cdba699337",
+          "vertexCount": 10580,
+          "triangleCount": 5290,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "a5ac820f5d0f8d36263f594f3ca7a520de404bd367dc48f4fbf091ee48dc98b6",
+          "vertexCount": 5392,
+          "triangleCount": 2696,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "inputDigest": "e941327ed529f52f7905320490cfb136a74a86fc81defae9bdc0d210e526a8ef",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "4a11567c9c25d35bdce1a51d25bd6dea48e332285253ed7bfaa5985cb1b50b11",
+          "vertexCount": 10588,
+          "triangleCount": 5294,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "1c98554d2809c1b9dd3d3b5cac0980dbae56a862117f90c33f07011521630014",
+          "vertexCount": 5384,
+          "triangleCount": 2692,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_glowmoss_apothecary",
+      "inputDigest": "9cd41dca062c74ff61b076b2699daec739b2be66120b4a43ef03455bfe9ff22f",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "dc77efb914881856d56b48a27f7f437cafd4ac380d2259799335b9b14603fe7b",
+          "vertexCount": 10584,
+          "triangleCount": 5292,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "dfec3c95e5947943d3a5c9cd1200c79498b612021fff5a0ee98d2fc6154dc7be",
+          "vertexCount": 5432,
+          "triangleCount": 2716,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_outpost_pavilion",
+      "inputDigest": "9163f70840e957b75acec64e7640a8c1a30fde251f5d633700aeac4faafcc643",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "7d5681ccfe4852740bd0de58d6eb8d09bfd28f3c1e2913692ff9736cb5733da8",
+          "vertexCount": 10580,
+          "triangleCount": 5290,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "44e83411d7d4e908649e1f4ff5278257a1ad7a00712bee828a12f3b79268dc08",
+          "vertexCount": 5392,
+          "triangleCount": 2696,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "inputDigest": "8576ff14d872048d493cc31e060ebca884b62e8f43ffe1c75764f26d4c5e5a62",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -2.8,
+            "y": -2.4,
+            "z": -2.4
+          },
+          "max": {
+            "x": 2.8,
+            "y": 4.2,
+            "z": 2.4
+          }
+        },
+        "declaredVertices": 12800,
+        "declaredPrimitives": 46,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.1,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "579be74d51039d231a36ca114e362b75c2769f0e82febd9c5592b5d797d58a40",
+          "vertexCount": 11708,
+          "triangleCount": 5854,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -2.8,
+              "y": -2.4,
+              "z": -2.4
+            },
+            "max": {
+              "x": 2.8,
+              "y": 4.2,
+              "z": 2.4
+            }
+          },
+          "buildHash": "52fcd4ffa4a231321fa3cde8b60d69586896d9ad76504d4924e3e4629261d1c4",
+          "vertexCount": 6076,
+          "triangleCount": 3038,
+          "primitiveCount": 46,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "id": "c7_dw_clockwork_sluice_floodgate",
+      "inputDigest": "bd54f030f07d5e419afd90bc091e9c5a900deaf58453870e73f50af98e4808ed",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.216,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "57a6fc8a8c2887c059b2dbed3b8b65b5509414db2f097203babb57d5892746f5",
+          "vertexCount": 1780,
+          "triangleCount": 890,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "55ff2f31e897d6e326a6d54fa409f95913ca37a5ef43671f2814141b962dcca5",
+          "vertexCount": 1336,
+          "triangleCount": 668,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_dark_river_ferry_crossing",
+      "inputDigest": "beaeff14e6da1e1a3a432e8667b44140a00a374ddfc4c3cd1a3ee2ad779bb2d7",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 0.896,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "bbb4dd6c6acc99bd5308753d9a0f6457829b68df5b38bf954a8da47d0568a5f7",
+          "vertexCount": 1740,
+          "triangleCount": 870,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "2a56ff7bfab8cec20ade142eed0e8eec20bb18a1daacdf50a19b5f6c74cbeaf9",
+          "vertexCount": 1204,
+          "triangleCount": 602,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_deepwell_hundredth_threshold",
+      "inputDigest": "c0af11c922209a9d23e1bd1da05d32742586ef5d3ae640849ee4acdca36a4f56",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.248,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 32,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "36a23c476dd70bff933207c726b50616cd81c60b152b2eadca22554829e10788",
+          "vertexCount": 2700,
+          "triangleCount": 1350,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "d4439b40ac7c4caa6b4f8d4b309365fa2368482f1ae9b6bceac8f5491d8ee75b",
+          "vertexCount": 2092,
+          "triangleCount": 1046,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_fluorite_star_vault_cavern",
+      "inputDigest": "cd4b690f1cd23a39c26b6d63da2317a3b6c9288788abfa5491d3868ddb632b62",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.184,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "ddb63fce98f40fb09d2245a92b99834a3c09a06d8ec64df9031f7c3b9de8f51f",
+          "vertexCount": 1660,
+          "triangleCount": 830,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.184,
+              "z": 0.544
+            }
+          },
+          "buildHash": "4d72bc62395a3aaf744dd56883c920f8a7bbd3e14be33ec969750ae7b43e7aa7",
+          "vertexCount": 1432,
+          "triangleCount": 716,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_giant_root_trestle_span",
+      "inputDigest": "66f959cb9b5f8793b1d119004afb78bb7327208cd63dfc5d143ba481bf84e3d7",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "54ebe1ad5a3d491037fe8bf2a1b90486d8690e87a402deec25a231819c4817a4",
+          "vertexCount": 2308,
+          "triangleCount": 1154,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "b64839bf7d33ac227c6bcc4c39ee33033e59fd34fcd90251dcfb684c3987581b",
+          "vertexCount": 1804,
+          "triangleCount": 902,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_maglev_shattered_crag_vale",
+      "inputDigest": "beff290e85284511da5e314a275f54623de218b0ec8ca2e0ed53d217117f0e98",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "fd7de2ddb4d10aab06317b9a0771170d37e5ba57628b873275730642677adb30",
+          "vertexCount": 2316,
+          "triangleCount": 1158,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "ca2794806899152ef45c40f68acd400ef48b1a47b6f82d2bda3d9b95cc541557",
+          "vertexCount": 1808,
+          "triangleCount": 904,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_molten_gold_shaft_platform",
+      "inputDigest": "7537bcc7ad4f6a3efa1d3fbe06d7a04cc93448659a5fbb22ac441bfd436de34e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.216,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "29932417e6ec429b253b94333e0766990a2f7fc3e79f72ebfede2400f7e17f41",
+          "vertexCount": 1780,
+          "triangleCount": 890,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "1557d3d6908e00073c3817a281cb7ef166b219ec6cb52d88eeb8790e1ea52eae",
+          "vertexCount": 1336,
+          "triangleCount": 668,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_mycelium_hammock_canopy",
+      "inputDigest": "dab82098b0a96e8167d860b8ce9cc855ae2a9dbe185483396f89117902dcdcac",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 26,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "cc18213d55b8737487a73a3dfcb8056de615b030e3f9770472ee61b232b4d1b5",
+          "vertexCount": 2308,
+          "triangleCount": 1154,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "b61074a2dc889f316b89f70ad119a8a7625b1ad59dfc95600d4ec435aa8d6186",
+          "vertexCount": 1804,
+          "triangleCount": 902,
+          "primitiveCount": 26,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_apothecary_herb_shortage",
+      "inputDigest": "04b201727fea14ae7f709fbcac53b35d1a06334a869df548f9cbe3348ad10ad4",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "49c2ae6d93c1e0bc1274e5f02f546cec37e6db7e6fa89100bdc04e0a89fcb37a"
+        },
+        "lod1": {
+          "buildHash": "b060ae9d63187b39f036c88de0969577526980b0d0761192ed2886afa93a861d"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_apprentice_lost_hammer",
+      "inputDigest": "dd2fe7bb96bc3dcd59ddb601fbd05934df936246dedde02da797c71dd0c096b5",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "b5b9242fd7213db44e71419e3c8229936116938d1649b3884d4cb679180a37eb"
+        },
+        "lod1": {
+          "buildHash": "c8d872d702425b6ff1e3e1032103679f124ed606e681ae0f37523c25bbfb9477"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_bakery_fresh_flour",
+      "inputDigest": "de6daaa147da4a9b1c27356cee42838e717c8c4e2e768ea53be3dc0ae808c5e6",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "6ab635f87773dcf73ef3e4e1ba76a29b0fbe01640e5705373a025e8941bafb57"
+        },
+        "lod1": {
+          "buildHash": "e4567e88a5a7740cc9f8e740aefd3e604e93dfc9d1d4035cc5879e892844b430"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_beekeeper_hive_move",
+      "inputDigest": "b4fc951d504a3547761e142e57c71a3521645655502f6298e2499bd12cf55778",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "8dd7f85bb370b9b1b612558e89661def7b4f931c54eb61581b3dde03f5eb3914"
+        },
+        "lod1": {
+          "buildHash": "a4a5b248bf3113b7f6e3fe06b2fd508ce47b8bf68b4c8777672a663380645333"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_blighted_seed_grain",
+      "inputDigest": "40bccf7dc7b6ca6a8fe9c36e851dc17536c869d3a61ada5b9a99bd5877f986bb",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "79123f21d6498366b681cb2c25f9a8de60c170d45f7615a3c79ad56cb66b5894"
+        },
+        "lod1": {
+          "buildHash": "0486b7555477906150ded6e444feb0eadf213286f32e6693b2c07c81f73fe423"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_boatwright_hull_plank",
+      "inputDigest": "18a4d884410ef79e537ca53e8dbec7ee8e75c518988b0d0de95ad2b65358f4aa",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "236a9e7cbe83817e1808e8084320dc91e16b5e42f43d8eee0db865905936c2d2"
+        },
+        "lod1": {
+          "buildHash": "05de410dbc548feebebf2c35d8a6d313047d63b98ffabcae134aa7746a91ed36"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_carpenter_seasoned_oak",
+      "inputDigest": "68c7260807b41941ab7887a1f7d8e7268511185b4f3f7ddca57013ab61ae636b",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "ae3848342ddacebf4497df2191aa97d21e61bfd56c7d642ed483fbf2995bb7da"
+        },
+        "lod1": {
+          "buildHash": "e6d0471513394c2e12d080882d940789f34a0aa0504b68e44522e18d64c64e7c"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_dyehouse_stained_silk",
+      "inputDigest": "820204b1529f3ca0f7fb1185090f0651bab8137d0544bbd606fe189d4d2a1452",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "683b0571fb24dff3ec08f37f21713861b30a2e6e5ac49d4aa96faa8c60402d06"
+        },
+        "lod1": {
+          "buildHash": "151b1fd04361dc1f895abf305168e44c1e5e29b4b0b114769206c6a9051560ad"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_fisher_mudflat_stakes",
+      "inputDigest": "6fc6474e7c5c5e80cc6950d8bbff76f2e7dd5e8d8605f30d8795b7c8df8d3a96",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "547446db625b247c8658c91e34ab29637e0c35c03b1adf06f6b04fd3baa68e12"
+        },
+        "lod1": {
+          "buildHash": "060f34cd84731bfa5f0094bb3cba954d8e3c28ae33d135243a4054659d51a782"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_hunter_takes_pupil",
+      "inputDigest": "9740eb8b991e5f932c1576681b5b579a6e06154428204cd36fb5d13502f5934b",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "231dc5d2daf733b03ba814f22a523f9435cdac41fa88ac3f3d418497ab04381e"
+        },
+        "lod1": {
+          "buildHash": "2d9b11839e5aeb2f6a632ccf3dff4032ac443e8e60f933de137c223d67710410"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_kiln_crew_night_fire",
+      "inputDigest": "28d0619afabe044af30d08c37d0e5aaf9de217e10bb5def296a5fabdc747b625",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "a6a7e00e936a8e4cbdaba78fb7368bb6e94213fb01b176bef298202f0dba2955"
+        },
+        "lod1": {
+          "buildHash": "9f52b2cb95a2eb3a07efb84e89287cc88e65ce0aa05a7e0e2744543159e49475"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_lost_salt_packtrain",
+      "inputDigest": "3e3d325b83a4000d01c98c181d2cfe372b582f6063ff704e872934061a180d7b",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "cb8bab0f862fef3623989289598252c9b25de5158d32e35536bc055de5e9afc4"
+        },
+        "lod1": {
+          "buildHash": "27bb462faaa1581e669522673491ddfba59177867560c12d09a44cfa47895087"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_mason_sprained_wrist",
+      "inputDigest": "ef3db16529a36b5217c2b6a5c6c834f5c5d9d960368384b9697d61ce83f3613d",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "5f866727cdb549180fdb1468a4c40ba236f82eb6fdedd653b56899eca934a415"
+        },
+        "lod1": {
+          "buildHash": "022bebce5669dfa74ee2869fb56e649c45d80f9d40bb457462c1e91964f13671"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_mill_water_dispute",
+      "inputDigest": "66b3a6fa04999b6ce10b78392e2ad9c2a1dd04e40d10e10bdc5979126a00a4a4",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "fc7f56de00cdad508e053c2fc6277cd103aa696345b0af5141bf748bde0c50c8"
+        },
+        "lod1": {
+          "buildHash": "5ff6128162ac7a8c509acc186f84be8063fae06b3ba8785136fbbe5ea6229690"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_orchard_frost_night",
+      "inputDigest": "b0d8068747e07cb5e34b7b90b35649e0c63306b935e32ff1e33b1daf34860460",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "7393d0b355fa1bece0c4251615aec4961683f75d59335e2e006319e7b632e17e"
+        },
+        "lod1": {
+          "buildHash": "0dce17c0aad364b9faa2a54b1f2a6c345a9cebca3f83fe439e48a8601ad116e6"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_orphan_ore_crystal",
+      "inputDigest": "496650937d148301e64c700ce6fdbb90c4ba3ff4478b367a141bdf1998780819",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "929a12fcb7acd1a2c02dff1f2957ae5fde1f68252b9fffde1ad72fc748cc8777"
+        },
+        "lod1": {
+          "buildHash": "83bb162895b2562b2853b58c164bf916b1a0f9edbbc18c1d4574a6702d84fd26"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_posthouse_sick_steed",
+      "inputDigest": "c9593578ca15c203743f7b9eade4a981274da64a0237a5117edc3b6f7c47c328",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "e97c4089e720475a1fee7003266b4908cecd8fa185a8d1222176de8a726aac43"
+        },
+        "lod1": {
+          "buildHash": "fbb5f80dea9dc82117406dd78ef2a463da939731e463617f5627fd584b53cb8e"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_shepherd_dog_pups",
+      "inputDigest": "a541915cb471d52bb4e20b51677272ae1b2efd995badc0cf0189c753815ea7e9",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "26df61046c7b3efd991c1df7c579394fb23cf6a6083f1d2a61ce3f8dccba0aa8"
+        },
+        "lod1": {
+          "buildHash": "4fe609c586dfd6c59ff017b175a1e4bf0a8d01f6642a2f1c8f35977d028da284"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_smith_dowry_blade",
+      "inputDigest": "910a929660be81dc60b319b3ce3d4449c73dd7fdd0484f34d62b3ad056d064f3",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "9447eaf024d541c25bf2721b733b575cc957908704d01225a2b419c24ae35741"
+        },
+        "lod1": {
+          "buildHash": "e057bb5beea291fff8dd46966c7fa7b4de26ffc480dbd939f41142a96e24c2c7"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_tavern_tab_slate",
+      "inputDigest": "8d2b99cd972018443989be191b003bd4f8d38c6da8f2a0906c3e79f99e27be69",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "af0aaa1664e209ee3edc06520a78cdc0a873d68f844e0483c3a478ec86c8a133"
+        },
+        "lod1": {
+          "buildHash": "77f0f5903575b9059ae90e4f431ee5ccbeb509ebb540e087369e9bc5ae8f9c91"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_tea_caravan_rain_halt",
+      "inputDigest": "d6811616d67bc959b6439c6aaab3a960f743731decf254b6eadbc844166d9d46",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "10acc8b556de95f1fcc4d6f5faf1ab89d0dd87d1ff2770b9546a2757a66ecdb0"
+        },
+        "lod1": {
+          "buildHash": "6bcc9b2639982936b4d0b27ec7a15758fb8cd4b867f8d5dbbf436d8fe3176724"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_veteran_stony_field",
+      "inputDigest": "c3871aefb99f0080636e807c90b2fbddb40d2672fb7188e53ed17e9e0f05d330",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "3f7adff52dfc3fda4e61fe0340c3c93c5e215f66fd94fe629d59e025484f772e"
+        },
+        "lod1": {
+          "buildHash": "18c6c4031a5f6f29f5afb84e43831cfb65d3d94d765a266e0dfa5092412ba338"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_watchman_lamp_oil",
+      "inputDigest": "503d59f7f51652a7b5f5a26a23facbf6ed0cd634938037d9d1eb477c67331e69",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "9dc5e191c5985403569625dbf56e70ecb51772dbc051ac87651db76ca08c59d5"
+        },
+        "lod1": {
+          "buildHash": "41e9a9ff5c0aad0565687e5f297e553fb99afb93565aa04023098786d281962f"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_npc_widow_leaky_thatch",
+      "inputDigest": "e18be42e8f09944fc14546ad5c9f7ab51f4944b3519238ac6dc8fbd724638e6c",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "max": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        },
+        "declaredVertices": 0,
+        "declaredPrimitives": 0,
+        "declaredDrawCalls": 0,
+        "voxelSizeMeters": 0,
+        "lod0": {
+          "buildHash": "1a6bcb80c0ed1a65d363f3321a158b23225fc1ef1c5f630b99962a418961d3b6"
+        },
+        "lod1": {
+          "buildHash": "348f9bb432506aac26eb80a4fb37a418539d4ad424bdde90c09209ea8bdfc95f"
+        }
+      }
+    },
+    {
+      "id": "c7_dw_rime_ice_crystal_corridor",
+      "inputDigest": "5760b90f90b94dd3b00ba5bae086104935df0d6e71d6dfadf1a997400a8c5788",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "dd1b24bf3a6196c4e797d486ff175b8f9ea67e78923b4b53d5ca848f3ff6850b",
+          "vertexCount": 1892,
+          "triangleCount": 946,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "77adaaf2d4c18132d0b3f978a254114b8b2b20dd2983c42cc3dc92e82dca317c",
+          "vertexCount": 1404,
+          "triangleCount": 702,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_rusted_armor_war_causeway",
+      "inputDigest": "0314d01d6ac815c19c12f84f30b317e5ef2365611257274743c1915d8c4c92e8",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.216,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "097b75a4fad58303400db02f5f5fb336f6d49c775976c853a39ea1906e002935",
+          "vertexCount": 1780,
+          "triangleCount": 890,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.216,
+              "z": 0.544
+            }
+          },
+          "buildHash": "e34929d61012b88800d95b3c6643fafd1c450e3158ad7f23708839791a202e8d",
+          "vertexCount": 1336,
+          "triangleCount": 668,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_stalactite_dripstone_hall",
+      "inputDigest": "549670065416d138ae3cde6b3b6d6489bbcc02f135e91112e4e47d23457a8bb2",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "ce2b9f29a645760c8e57c2f0d9a72afb05309388b1abddc1cc4978c55d1becfc",
+          "vertexCount": 1892,
+          "triangleCount": 946,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "2d7ec84acfe249789d0431a51b98f9146c033221d1ebacda5d547166efcb8f90",
+          "vertexCount": 1404,
+          "triangleCount": 702,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_sunken_hull_blackwater_cove",
+      "inputDigest": "85ee39bd5065c81e600e5f3240d4c24db5b307d49196b1fae8b7020649fa163e",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 0.896,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "be73e64b2a12fe6c071060037b100e19503d43fd55e5cb83d539c152ebf53c60",
+          "vertexCount": 1716,
+          "triangleCount": 858,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 0.896,
+              "z": 0.544
+            }
+          },
+          "buildHash": "b72fb6606401bb5a2b95290db0781c015d01555b495d7b8f3b97133f9bb3e433",
+          "vertexCount": 1248,
+          "triangleCount": 624,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_weathered_wellhead_steps",
+      "inputDigest": "132cf1962daec21820f304d5307cf62a8983871b458f613a754cf1bb20f37adf",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.248,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 32,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "f65571631ee198d58029a69e0ba8cf30efb0b1c419a646bdbfa6d795bd686a8f",
+          "vertexCount": 2700,
+          "triangleCount": 1350,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.248,
+              "z": 0.544
+            }
+          },
+          "buildHash": "18e52b2e05d8b74193588475d971635768a402abdffa2a7c15810b7856da335d",
+          "vertexCount": 2092,
+          "triangleCount": 1046,
+          "primitiveCount": 32,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    },
+    {
+      "id": "c7_dw_white_salt_crystal_slope",
+      "inputDigest": "f7fb99a4e3b4e3e0d208e68dd3b1b60ebcd68a5aabb000aaaccb967c4429be97",
+      "metrics": {
+        "bounds": {
+          "min": {
+            "x": -0.608,
+            "y": 0,
+            "z": -0.544
+          },
+          "max": {
+            "x": 0.608,
+            "y": 1.056,
+            "z": 0.544
+          }
+        },
+        "declaredVertices": 3200,
+        "declaredPrimitives": 28,
+        "declaredDrawCalls": 3,
+        "voxelSizeMeters": 0.032,
+        "lod0": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "78b30c18d30ccdc32e8f02f7d6218ecbab53eb5b8a41cb81224baa62ddb3ddbd",
+          "vertexCount": 1892,
+          "triangleCount": 946,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        },
+        "lod1": {
+          "bounds": {
+            "min": {
+              "x": -0.608,
+              "y": 0,
+              "z": -0.544
+            },
+            "max": {
+              "x": 0.608,
+              "y": 1.056,
+              "z": 0.544
+            }
+          },
+          "buildHash": "b517dba39b8cdf434d8fde3aedfac38baa2d9a5cad90cd0364d7d192d64174ad",
+          "vertexCount": 1404,
+          "triangleCount": 702,
+          "primitiveCount": 28,
+          "drawCalls": 3,
+          "voxelSizeMeters": 0.032
+        }
+      }
+    }
+  ]
+}

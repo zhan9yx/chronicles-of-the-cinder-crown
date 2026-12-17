@@ -1530,19 +1530,20 @@ const W11_PART2_SUBMERGED_SINK_CELLS = Object.freeze({
   c9_clu_century_fragrant_orchard: 10,
 });
 
-const _p2W11SpanCache = new Map();
+const PREMEASURED_P2_W11_SPANS = Object.freeze({
+  c9_clu_claw_charred_great_trunk: Object.freeze([74, 97, 76]),
+  c9_clu_cliff_recessed_lift_cage: Object.freeze([80, 118, 56]),
+  c9_clu_century_fragrant_orchard: Object.freeze([87, 105, 85]),
+});
+
 function resolveP2W11Span(id, sculpt) {
   if (!(id in W11_PART2_SUBMERGED_SINK_CELLS)) return sculpt.span;
-  if (_p2W11SpanCache.has(id)) return _p2W11SpanCache.get(id);
-  const sample = sculpt.build(id, { lodLevel: 0 });
-  const span = Object.freeze([
-    Math.round((sample.bounds.max.x - sample.bounds.min.x) / sculpt.vs),
-    Math.round((sample.bounds.max.y - sample.bounds.min.y) / sculpt.vs),
-    Math.round((sample.bounds.max.z - sample.bounds.min.z) / sculpt.vs),
-  ]);
-  sample.dispose();
-  _p2W11SpanCache.set(id, span);
-  return span;
+  if (!Object.hasOwn(PREMEASURED_P2_W11_SPANS, id)) {
+    throw new Error(
+      `[pack_c9_rare_encounter_clue_sites] Missing premeasured W11 Part2 span for "${id}"`
+    );
+  }
+  return PREMEASURED_P2_W11_SPANS[id];
 }
 
 

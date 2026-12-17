@@ -24,20 +24,70 @@ import {
   FACTION_TERRITORY_ENTRIES,
   HIRED_STAFF_CONTRACT_ENTRIES,
 } from './factionsAndStaffData.js';
+import {
+  PROP_VOXEL_SIZE_METERS,
+  buildPropDescriptorMetricsIndex,
+} from './voxelPropSculptors.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { applyPhase2Pack } from '../phase2Wire.js';
 import * as _p3Mod0 from './p3a_staff_hearth_monster_cook_bram.js';
 
 export const PACK_ID = 'pack_c2_quests_factions_contracts';
 export { SAGA_ARC_ID_CINDER_GOLDEN_ECHOES, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT };
 
+const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
+const DESCRIPTOR_METRICS_BY_ID = buildPropDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+const RAW_QUESTS_FACTIONS_ENTRIES = Object.freeze([
+  ...QUEST_CHAIN_ENTRIES,
+  ...SAGA_NODE_ENTRIES,
+  ...FACTION_TERRITORY_ENTRIES,
+  ...HIRED_STAFF_CONTRACT_ENTRIES,
+]);
+
+for (let i = 0; i < RAW_QUESTS_FACTIONS_ENTRIES.length; i += 1) {
+  const baseEntry = RAW_QUESTS_FACTIONS_ENTRIES[i];
+  const measured = DESCRIPTOR_METRICS_BY_ID.get(baseEntry.id);
+  if (!measured) {
+    throw new Error(`Missing descriptorMetrics.json row for "${baseEntry.id}" in ${PACK_ID}`);
+  }
+  if (
+    Math.abs(measured.voxelSizeMeters - PROP_VOXEL_SIZE_METERS) > DESCRIPTOR_METRICS_VOXEL_EPSILON
+  ) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${baseEntry.id}": stored=${measured.voxelSizeMeters}, expected=${PROP_VOXEL_SIZE_METERS}`
+    );
+  }
+  if (measured.declaredVertices !== baseEntry.budget.declaredVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${baseEntry.id}": stored=${measured.declaredVertices}, expected=${baseEntry.budget.declaredVertices}`
+    );
+  }
+  if (measured.declaredPrimitives !== baseEntry.budget.declaredPrimitives) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${baseEntry.id}": stored=${measured.declaredPrimitives}, expected=${baseEntry.budget.declaredPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== baseEntry.budget.declaredDrawCalls) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${baseEntry.id}": stored=${measured.declaredDrawCalls}, expected=${baseEntry.budget.declaredDrawCalls}`
+    );
+  }
+}
+
+if (DESCRIPTOR_METRICS_BY_ID.size !== RAW_QUESTS_FACTIONS_ENTRIES.length) {
+  const knownIds = new Set(RAW_QUESTS_FACTIONS_ENTRIES.map((entry) => entry.id));
+  const extraIds = Array.from(DESCRIPTOR_METRICS_BY_ID.keys()).filter((id) => !knownIds.has(id));
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${RAW_QUESTS_FACTIONS_ENTRIES.length}, got ${DESCRIPTOR_METRICS_BY_ID.size}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+
 export const QUESTS_FACTIONS_ENTRIES = Object.freeze(
-  [
-    ...QUEST_CHAIN_ENTRIES,
-    ...SAGA_NODE_ENTRIES,
-    ...FACTION_TERRITORY_ENTRIES,
-    ...HIRED_STAFF_CONTRACT_ENTRIES,
-  ].map(upgradeQuestsFactionsEntry)
+  RAW_QUESTS_FACTIONS_ENTRIES.map(upgradeQuestsFactionsEntry)
 );
+
+let _loadScopeSeq = 0;
 
 const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   QuestChainGraphBase: 'registerQuestChain',
@@ -62,30 +112,66 @@ const _phase2BasePack = Object.freeze({
   entries: QUESTS_FACTIONS_ENTRIES,
 
   async load(scope = null) {
+    const rawScope = scope && typeof scope === 'object' ? scope : null;
+    const activeScope = rawScope && !rawScope.disposed ? rawScope : null;
     const instances = Object.freeze(
       QUESTS_FACTIONS_ENTRIES.map((entry) => entry.createInstance())
     );
     let disposed = false;
+    let cancelScope = null;
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (typeof stop === 'function' && (!activeScope || !activeScope.disposed)) {
+        stop();
+      }
+    };
 
-    const loadedHandle = Object.freeze({
+    if (activeScope) {
+      if (typeof activeScope.onDispose === 'function') {
+        try {
+          const cancel = activeScope.onDispose(() => {
+            cancelScope = null;
+            dispose();
+          });
+          if (typeof cancel === 'function' && !disposed) {
+            cancelScope = cancel;
+          }
+        } catch (err) {
+          disposed = true;
+          throw err;
+        }
+      } else if (typeof activeScope.trackDisposable === 'function') {
+        _loadScopeSeq += 1;
+        try {
+          const tracked = activeScope.trackDisposable(
+            () => {
+              cancelScope = null;
+              dispose();
+            },
+            { id: `pack_load_${PACK_ID}_${_loadScopeSeq}`, category: 'disposable' }
+          );
+          if (tracked && typeof tracked.release === 'function' && !disposed) {
+            cancelScope = () => tracked.release();
+          }
+        } catch (err) {
+          disposed = true;
+          throw err;
+        }
+      }
+    }
+
+    return Object.freeze({
       packId: PACK_ID,
       entries: QUESTS_FACTIONS_ENTRIES,
       instances,
+      dispose,
       get disposed() {
         return disposed;
       },
-      dispose() {
-        disposed = true;
-      },
     });
-
-    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(() => {
-        loadedHandle.dispose();
-      });
-    }
-
-    return loadedHandle;
   },
 
   registerInto(registry) {
