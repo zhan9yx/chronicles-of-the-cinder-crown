@@ -19,6 +19,8 @@ import { LIVING_NPC_ENCOUNTER_ENTRIES as RAW_LIVING_NPC_ENTRIES } from './living
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 import { upgradeDeepwellPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_clockwork_sluice_floodgate.js';
 
 export const PACK_ID = 'pack_c7_deepwell_biomes_and_living_npcs';
 
@@ -75,7 +77,7 @@ export function resolveDeepwellStrataForFloor(floorNumber) {
   return Object.freeze({ floor: f, biomes, safeCamps });
 }
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -140,5 +142,10 @@ export const pack = Object.freeze({
     // Stateless pack descriptor; runtime visual meshes dispose via BuiltAssetHandle.dispose().
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c7_dw_clockwork_sluice_floodgate: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([132, 116, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.56, y: 0.0, z: -1.92 }), max: Object.freeze({ x: 2.56, y: 4.52, z: 1.92 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

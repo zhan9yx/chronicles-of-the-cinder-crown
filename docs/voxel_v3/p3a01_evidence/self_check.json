@@ -1,0 +1,74 @@
+{
+  "wave": "P3A01",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c10_alp_frozen_cascade_brook_rock",
+      "file": "src/content/packs/flora/alpine_snow_and_highland_flora/p3a_frozen_cascade_brook_rock.js",
+      "status": "PASS",
+      "lod0V": 73348,
+      "lod1V": 30404,
+      "draws": 2,
+      "colors": 70,
+      "minY": 0,
+      "size": [
+        0.81,
+        0.517,
+        0.72
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_field_diversion_sluice",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_field_diversion_sluice.js",
+      "status": "PASS",
+      "lod0V": 14532,
+      "lod1V": 9312,
+      "draws": 2,
+      "colors": 31,
+      "minY": 0,
+      "size": [
+        0.896,
+        0.752,
+        0.768
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c11_mch_quench_fume_hood_trough",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_quench_fume_hood_trough.js",
+      "status": "PASS",
+      "lod0V": 38068,
+      "lod1V": 18928,
+      "draws": 2,
+      "colors": 38,
+      "minY": 0,
+      "size": [
+        1.648,
+        1.984,
+        0.96
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c6_enc_old_well_rumble",
+      "file": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p3a_old_well_rumble.js",
+      "status": "PASS",
+      "lod0V": 63256,
+      "lod1V": 21044,
+      "draws": 2,
+      "colors": 59,
+      "minY": 0,
+      "size": [
+        0.824,
+        0.944,
+        0.816
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

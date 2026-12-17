@@ -1,0 +1,519 @@
+/**
+ * @file src/content/packs/pets/rare_color_morph_companions/p3f_amberstripe_honey_badger.js
+ * Session 5 Phase 3 (Wave P3F20 / Seat neon03) standalone Creature V3.2 module:
+ * `c9_pet_amberstripe_honey_badger` (pack_c9_rare_color_morph_companions).
+ *
+ * Sculpted Amber-Stripe Honey Badger (`琥珀纹蜜獾`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` compact muscular
+ *   mustelid body with a bold warm golden-amber dorsal mantle bordered in pale
+ *   cream running from brow to tail root, over deep charcoal-black and dark
+ *   espresso lower flanks and limbs.
+ * - Broad flat-crowned fearless head with thick rounded low-set ears, keen dark
+ *   eyes, glossy black nose, and `oralSculpt` carnivore oral cavity with fangs
+ *   and tongue (`oral: mouth.meta`).
+ * - Muscular plantigrade forelimbs armed with long curved ivory digging claws
+ *   and sturdy hind paws grounded flush at y = 0, plus a fluffy upturned short
+ *   2-segment tail.
+ * - Wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT` (`preset: 'plantigrade'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c9_pet_amberstripe_honey_badger';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.0105;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'roar',
+  'graze',
+  'sleep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'hound',
+  strideHz: 2.10,
+  breathHz: 0.76,
+  breath: 0.020,
+  sway: 0.044,
+  lateral: 0.028,
+  counter: 0.026,
+  tailLag: 0.36,
+  crestLag: 0.22,
+  curiosity: 0.44,
+  windup: 0.24,
+  strike: 0.15,
+  recovery: 0.28,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, -0.5 * VOXEL_SIZE, 13.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_tip',
+      bone: 'tail_1',
+      at: Object.freeze([0, 2.5 * VOXEL_SIZE, -5.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const BADGER_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.24, 0.30], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.46, 0.88], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  head: jointLimits('head', true, { rx: [-0.42, 0.72], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.46], ry: [-0.04, 0.04], rz: [-0.03, 0.03] }),
+  ear_L: jointLimits('ear', true, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
+  ear_R: jointLimits('ear', true, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.20, 0.20] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.42, 0.48], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.42, 0.48], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.78, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.78, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0.82], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0.82], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.72, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.65, 0.78], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.65, 0.78], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.40, 0.40], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+});
+
+const PAL = Object.freeze({
+  amberMantle: 0xf59e0b,
+  amberGold: 0xfbbf24,
+  honeyDeep: 0xd97706,
+  creamBorder: 0xfef08a,
+  charcoalBlack: 0x1e1d20,
+  espressoDark: 0x2d231e,
+  espressoMid: 0x3f3028,
+  noseBlack: 0x151416,
+  noseShine: 0x353438,
+  eyeDark: 0x161210,
+  eyeAmber: 0x9a5b18,
+  eyeGlint: 0xffffff,
+  ivoryClaw: 0xf4f0e4,
+  clawShade: 0xd4cab4,
+  pawPad: 0x282422,
+  gum: 0xcf7878,
+  palate: 0xb66062,
+  tongue: 0xe38c8e,
+});
+
+function furHash(x, y, z) {
+  return ((Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0) % 21;
+}
+
+// Compact stocky low-slung honey badger torso profile (z = -20..16)
+const TORSO_PROFILE = axialProfile([
+  [-20, 14.5, 5.2, 5.0],
+  [-15, 16.4, 9.6, 8.8],
+  [-8, 17.2, 10.8, 9.4],
+  [0, 17.4, 11.0, 9.6],
+  [8, 17.6, 10.8, 9.4],
+  [14, 17.4, 9.2, 8.4],
+  [16, 17.2, 7.2, 7.0],
+]);
+
+// Thick muscular neck & broad flat-crowned honey badger head profile (z = 12..34)
+const HEAD_PROFILE = axialProfile([
+  [12, 17.6, 8.0, 7.4],
+  [17, 19.0, 7.6, 7.0],
+  [21, 20.4, 7.8, 6.6],
+  [25, 20.2, 7.4, 6.2],
+  [29, 19.2, 5.2, 4.6],
+  [32, 18.6, 3.8, 3.5],
+  [34, 18.4, 2.6, 2.5],
+]);
+
+function badgerTorsoShade(x, y, z, v = 0) {
+  const h = furHash(x, y, z);
+  // Signature wide warm golden-amber dorsal mantle with cream border
+  if (v > 0.24) {
+    if (v < 0.36) return PAL.creamBorder;
+    if (h < 5) return PAL.honeyDeep;
+    if (h < 13) return PAL.amberMantle;
+    return PAL.amberGold;
+  }
+  // Deep charcoal-black & dark espresso lower flanks and belly
+  if (v < -0.45) return h < 8 ? PAL.charcoalBlack : PAL.espressoDark;
+  return h < 9 ? PAL.charcoalBlack : h < 16 ? PAL.espressoDark : PAL.espressoMid;
+}
+
+function badgerHeadShade(x, y, z, v = 0) {
+  const h = furHash(x, y, z);
+  // Flat-top golden-amber brow crown extending cleanly from forehead back to neck
+  if (v > 0.34 && z <= 28) {
+    if (v < 0.46 || z >= 27) return PAL.creamBorder;
+    return h < 6 ? PAL.honeyDeep : h < 14 ? PAL.amberMantle : PAL.amberGold;
+  }
+  return h < 10 ? PAL.charcoalBlack : PAL.espressoDark;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Full fearless carnivore oral cavity with fangs & tongue via OralSculpt
+  const mouth = oralSculpt(HEAD_PROFILE, {
+    hinge: [0, 17.0, 25],
+    lip: (z) => 17.4 - 0.08 * (z - 25),
+    tip: 33,
+    skin: (x, y, z, ny) => badgerHeadShade(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plug between neck_0 and head
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 20, 1, 0.36, 2);
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: BADGER_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'torso') n.rotation.x += 0.16;
+        else if (n.name === 'neck_0') n.rotation.x += 0.56;
+        else if (n.name === 'head') {
+          n.rotation.x += 0.40 + 0.06 * Math.sin(4.4 * t);
+          n.rotation.y += 0.12 * Math.sin(3.0 * t);
+        } else if (n.name === 'leg_FL_upper') {
+          n.rotation.x -= 0.18 * Math.max(0, Math.sin(5.2 * t));
+        } else if (n.name === 'leg_FR_upper') {
+          n.rotation.x -= 0.18 * Math.max(0, Math.sin(5.2 * t + Math.PI));
+        }
+      } else if (clip === 'attack_claw_l' && (n.name === 'leg_FL_upper' || n.name === 'leg_FL_lower')) {
+        n.rotation.x -= 0.46 * Math.abs(Math.sin(5.8 * t));
+      } else if (clip === 'attack_claw_r' && (n.name === 'leg_FR_upper' || n.name === 'leg_FR_lower')) {
+        n.rotation.x -= 0.46 * Math.abs(Math.sin(5.8 * t));
+      } else if (clip === 'roar') {
+        if (n.name === 'head') n.rotation.x -= 0.20;
+        else if (n.name === 'tail_0' || n.name === 'tail_1') n.rotation.x -= 0.25;
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Stocky muscular body with wide golden-amber dorsal mantle
+  part('torso', 'root', [0, 16, 0], [-14, 6, -22], [14, 29, 18], (draw) => {
+    draw.loft(TORSO_PROFILE, -20, 16, badgerTorsoShade);
+  });
+
+  // 2. NECK_0: Thick muscular flat-topped neck continuing the golden-amber dorsal stripe
+  part('neck_0', 'torso', [0, 18, 14], [-10, 9, 11], [10, 28, 22], (draw) => {
+    draw.loft(HEAD_PROFILE, 12, 20, badgerTorsoShade);
+  });
+
+  // 3. HEAD: Broad fearless honey badger head with flat amber brow, keen dark eyes & oralSculpt
+  part('head', 'neck_0', [0, 20, 20], [-9, 13, 18], [9, 28, 36], (draw) => {
+    plugHead.draw(draw.loft, PAL.charcoalBlack);
+    draw.loft(HEAD_PROFILE, 20, 34, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Glossy black blunt nose pad at snout tip
+    fillBox(draw, -2, 18, 33, 2, 20, 35, (x, y, z) => (
+      y === 20 && z === 35 && Math.abs(x) <= 1 ? PAL.noseShine : PAL.noseBlack
+    ));
+
+    // Keen fearless dark eyes under bold brow ridge
+    for (const s of [-1, 1]) {
+      const ex = s * 5;
+      fillBox(draw, ex, 21, 25, ex + s, 22, 27, (x, y, z) => {
+        if (z === 27 && y === 22) return PAL.eyeGlint;
+        return y === 21 ? PAL.eyeAmber : PAL.eyeDark;
+      });
+    }
+  });
+
+  // 4. JAW: Powerful articulated carnivore lower jaw carved by oralSculpt
+  part('jaw', 'head', [0, 17, 25], [-5, 13, 23], [5, 19, 34], (draw) => {
+    draw.loft(HEAD_PROFILE, 24, 33, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 5. THICK ROUNDED LOW-SET BADGER EARS (`ear_L`, `ear_R`)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'L' : 'R';
+    part(`ear_${tag}`, 'head', [s * 6.5, 22.5, 21.5], [s < 0 ? -10 : 5, 20, 19], [s < 0 ? -5 : 10, 26, 24], (draw) => {
+      // Compact thick rounded ear nub flush with the flat-top silhouette
+      draw.rod(
+        [
+          [s * 6.5, 22.5, 21.5, 2.0],
+          [s * 7.8, 23.2, 21.4, 1.8],
+        ],
+        (x, y) => (y >= 24 ? PAL.creamBorder : PAL.charcoalBlack),
+      );
+    });
+  }
+
+  // 6. FLUFFY UPTURNED SHORT TAIL (2 bones: tail_0, tail_1)
+  part('tail_0', 'torso', [0, 16, -19], [-5, 13, -26], [5, 24, -18], (draw) => {
+    draw.rod(
+      [
+        [0, 16.0, -19.2, 3.2],
+        [0, 19.2, -23.0, 3.0],
+      ],
+      (x, y) => (y >= 18 ? PAL.amberMantle : PAL.charcoalBlack),
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 19.2, -23.0], [-4, 17, -29], [4, 28, -21], (draw) => {
+    draw.rod(
+      [
+        [0, 19.2, -23.0, 2.9],
+        [0, 22.8, -25.4, 2.5],
+        [0, 25.4, -26.2, 1.8],
+      ],
+      (x, y) => (y >= 23 ? PAL.charcoalBlack : PAL.honeyDeep),
+    );
+  });
+
+  // 7. FOUR MUSCULAR PLANTIGRADE LEGS WITH LONG CURVED IVORY DIGGING FORECLAWS FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (const front of [true, false]) {
+      const tag = (front ? 'F' : 'B') + side;
+      const lx = s * 7.2;
+      const lz = front ? 10.5 : -12.5;
+      const kneeZ = front ? lz - 0.8 : lz - 1.6;
+
+      part(`leg_${tag}_upper`, 'torso', [lx, 12.5, lz], [lx - 5, 5, lz - 5], [lx + 5, 17, lz + 5], (draw) => {
+        draw.rod(
+          [
+            [lx, 13.8, lz, front ? 4.0 : 4.2],
+            [lx, 10.0, kneeZ, front ? 3.4 : 3.5],
+            [lx, 7.2, kneeZ, 2.9],
+          ],
+          (x, y) => (y > 12 ? PAL.espressoDark : PAL.charcoalBlack),
+        );
+      });
+
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7.0, kneeZ], [lx - 4, 2, lz - 4], [lx + 4, 10, lz + 4], (draw) => {
+        draw.rod(
+          [
+            [lx, 7.2, kneeZ, 2.8],
+            [lx, 4.5, lz, 2.5],
+            [lx, 2.5, lz + 0.6, 2.4],
+          ],
+          PAL.charcoalBlack,
+        );
+      });
+
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 0.6], [lx - 5, 0, lz - 3], [lx + 5, 4, lz + 8], (draw) => {
+        // Broad muscular plantigrade paw resting flat at y = 0
+        fillBox(draw, lx - 2, 1, lz - 1, lx + 2, 2, lz + 3, PAL.charcoalBlack);
+        fillBox(draw, lx - 2, 0, lz - 1, lx + 2, 0, lz + 3, PAL.pawPad);
+
+        if (front) {
+          // Signature long curved ivory digging foreclaws (4 stout claws per forepaw)
+          for (const toe of [-2, -0.7, 0.7, 2]) {
+            const tx = Math.round(lx + toe);
+            draw.point(tx, 1, Math.round(lz + 4), PAL.ivoryClaw);
+            draw.point(tx, 1, Math.round(lz + 5), PAL.ivoryClaw);
+            draw.point(tx, 0, Math.round(lz + 5), PAL.clawShade);
+            draw.point(tx, 0, Math.round(lz + 6), PAL.ivoryClaw);
+          }
+        } else {
+          // Shorter sturdy hind claws flush at y = 0
+          for (const toe of [-2, 0, 2]) {
+            const tx = Math.round(lx + toe);
+            draw.point(tx, 0, Math.round(lz + 4), PAL.clawShade);
+            draw.point(tx, 1, Math.round(lz + 4), PAL.ivoryClaw);
+          }
+        }
+      });
+    }
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildAmberstripeHoneyBadgerRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const BADGER_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
+  id: ASSET_ID,
+  name: '琥珀纹蜜獾',
+  nameEn: 'Amber-Stripe Honey Badger',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildAmberstripeHoneyBadgerRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '琥珀纹蜜獾',
+  nameEn: 'Amber-Stripe Honey Badger',
+  lore: '砾石灌丛极为少见的金琥珀背披异色蜜獾，自额顶至尾根覆着亮暖金琥珀色宽背带毛，前足生有弯曲挖掘长爪，胆大护主寸步不退。',
+  category: 'pet',
+  domain: 'fauna',
+  baseClass: 'TameablePetArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'commonwealth_copperanvil',
+  tags: Object.freeze(['pet', 'companion', 'rare_morph', 'honey_badger', 'amber_stripe', 'digging']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 62,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'amber_fur', 'ivory_claw']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.64,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'amberstripe_honey_badger',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: BADGER_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

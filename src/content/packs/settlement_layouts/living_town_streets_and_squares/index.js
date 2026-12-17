@@ -23,6 +23,8 @@ import * as _p2Mod3 from './at4_p2_c8_str_firewood_stack_corner.js';
 import * as _p2Mod4 from './at4_p2_c8_str_pottery_wicker_stall.js';
 import * as _p2Mod5 from './at4_p2_c8_str_sloped_cellar_hatch.js';
 import * as _p2Mod6 from './at4_p2_c8_str_used_book_curio_stall.js';
+import * as _p3Mod0 from './p3a_flatbread_soup_stall.js';
+import * as _p3Mod1 from './p3a_stepped_stone_well.js';
 
 export const PACK_ID = 'pack_c8_living_town_streets_and_squares';
 export const PACK_VERSION = '1.0.0';
@@ -96,6 +98,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_str_pottery_wicker_stall: Object.freeze({ mod: _p2Mod4, vs: 0.018, span: Object.freeze([112, 112, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.909, y: 0.0, z: -0.486 }), max: Object.freeze({ x: 0.909, y: 1.98, z: 0.486 }) }) }),
   c8_str_sloped_cellar_hatch: Object.freeze({ mod: _p2Mod5, vs: 0.017, span: Object.freeze([112, 54, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8585, y: 0.0, z: -0.7225 }), max: Object.freeze({ x: 0.8585, y: 0.799, z: 0.7225 }) }) }),
   c8_str_used_book_curio_stall: Object.freeze({ mod: _p2Mod6, vs: 0.019, span: Object.freeze([104, 114, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9405, y: 0.0, z: -0.399 }), max: Object.freeze({ x: 0.9405, y: 2.128, z: 0.399 }) }) }),
+  c8_str_flatbread_soup_stall: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([124, 132, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.19, y: 0.0, z: -0.84 }), max: Object.freeze({ x: 1.19, y: 2.56, z: 0.84 }) }), kineticParts: [] }),
+  c8_str_stepped_stone_well: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([120, 112, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -0.46, y: 0.0, z: -0.46 }), max: Object.freeze({ x: 0.46, y: 0.864, z: 0.46 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

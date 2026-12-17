@@ -1,0 +1,74 @@
+{
+  "wave": "P3A12",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c2_wep_inst_clockwork_polyphonic_hurdy_gurdy",
+      "file": "src/content/packs/weapons_tools/p3w_inst_clockwork_polyphonic_hurdy_gurdy.js",
+      "status": "PASS",
+      "lod0V": 28884,
+      "lod1V": 8968,
+      "draws": 2,
+      "colors": 57,
+      "minY": 0,
+      "size": [
+        0.678,
+        0.18,
+        0.246
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_inst_copperanvil_brass_dulcimer",
+      "file": "src/content/packs/weapons_tools/p3w_inst_copperanvil_brass_dulcimer.js",
+      "status": "PASS",
+      "lod0V": 16756,
+      "lod1V": 6512,
+      "draws": 2,
+      "colors": 49,
+      "minY": 0,
+      "size": [
+        0.696,
+        0.144,
+        0.328
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_inst_emeraldbough_willow_harp",
+      "file": "src/content/packs/weapons_tools/p3w_inst_emeraldbough_willow_harp.js",
+      "status": "PASS",
+      "lod0V": 24908,
+      "lod1V": 8096,
+      "draws": 3,
+      "colors": 19,
+      "minY": 0,
+      "size": [
+        0.4,
+        0.96,
+        0.12
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_inst_greyharbor_pearl_concertina",
+      "file": "src/content/packs/weapons_tools/p3w_inst_greyharbor_pearl_concertina.js",
+      "status": "PASS",
+      "lod0V": 45384,
+      "lod1V": 8040,
+      "draws": 4,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.288,
+        0.198,
+        0.222
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

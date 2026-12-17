@@ -1,0 +1,625 @@
+/**
+ * @file src/content/packs/pets/p3f_orange_tabby_hearth_cat.js
+ * Session 5 Phase 3 (Wave P3F15 / Seat neon04) standalone Creature V3.2 module:
+ * `c2_pet_orange_tabby_hearth_cat` (pack_c2_pets_companions).
+ *
+ * Orange Tabby Hearth Cat (`橘纹虎斑猫`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` supple feline
+ *   anatomy: warm marmalade-orange mackerel-striped pelvis & torso with soft
+ *   cream chest bib and belly, cozy feline neck wearing a hearth-red ribbon
+ *   collar with gleaming brass bell, rounded feline head with darker ginger
+ *   forehead M-mark, bright golden-amber eyes, coral-pink nose, pointed ears
+ *   (`ear_L`, `ear_R`), articulated `oralSculpt` lower jaw (`oral: mouth.meta`),
+ *   and an expressive 4-segment S-curved ringed tail (`tail_0` -> `tail_1` ->
+ *   `tail_2` -> `tail_3`).
+ * - Nimble 3-segment feline legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `foot_{FL,FR,BL,BR}`) with snow-white mittens grounded flush at y = 0,
+ *   wired with `JointConstraints` and `motionFit` (`preset: 'plantigrade'`,
+ *   4 paw contacts + `muzzle` anchor) so `graze` brings the snout low toward
+ *   the ground.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c2_pet_orange_tabby_hearth_cat';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0075;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 2.15,
+  breathHz: 0.50,
+  breath: 0.008,
+  sway: 0.056,
+  counter: 0.068,
+  curiosity: 0.28,
+  tailLag: 0.52,
+  crestLag: 0.22,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Paw pivot sits at y = 4 voxels (0.030m); white mittens rest flush at y = 0.
+// Head pivot sits at [0, 41, 22]; pink nose tip sits at [0, 31, 44] -> local [0, -10, 22] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -10 * VOXEL_SIZE, 22 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const TABBY_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.26], ry: [-0.28, 0.28], rz: [-0.18, 0.18], bend: 0.28 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.48], ry: [-0.40, 0.40], rz: [-0.22, 0.22], bend: 0.40 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.48 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.44 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.42], ry: [-0.50, 0.50], rz: [-0.26, 0.26], bend: 0.48 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.44], ry: [-0.54, 0.54], rz: [-0.28, 0.28], bend: 0.50 }),
+  tail_3: jointLimits('tail_3', false, { rx: [-0.42, 0.46], ry: [-0.56, 0.56], rz: [-0.30, 0.30], bend: 0.52 }),
+});
+
+const PALETTE = Object.freeze({
+  tabbyOrange: 0xe68832,
+  tabbyGold: 0xf2a64e,
+  tabbyStripe: 0xb85418,
+  tabbyDeep: 0x8f3c10,
+  creamBib: 0xf7eee0,
+  creamSoft: 0xe8d7be,
+  whiteMitten: 0xfaf7f0,
+  nosePink: 0xe28f8c,
+  earInner: 0xe6a6a0,
+  eyeAmber: 0xeba828,
+  eyeGold: 0xffd252,
+  eyeDark: 0x1a1410,
+  pawPad: 0xd9928c,
+  claw: 0xe8dfd2,
+  ribbonRed: 0xb82824,
+  ribbonDeep: 0x8a1c19,
+  bellBrass: 0xe0ae3c,
+  bellBright: 0xf7d36b,
+  gum: 0xc6787e,
+  palate: 0x9c555c,
+  tongue: 0xde848a,
+});
+
+function furHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Cozy, supple hearth-cat trunk: rounded haunches, flexible back, plush cream-bibbed chest.
+const trunkProfile = axialProfile([
+  [-24, 28.0, 3.6, 3.6],
+  [-20, 29.6, 7.6, 7.6],
+  [-14, 30.4, 9.2, 8.8],
+  [-6, 29.8, 9.0, 8.8],
+  [2, 29.6, 9.2, 9.0],
+  [10, 30.2, 9.4, 9.6],
+  [16, 31.2, 8.2, 8.6],
+  [20, 32.0, 5.4, 5.8],
+]);
+
+// Cozy feline neck transitioning smoothly from chest up to rounded skull.
+const neckProfile = axialProfile([
+  [8, 30.2, 6.4, 6.8],
+  [11, 31.4, 6.2, 6.6],
+  [15, 34.4, 5.8, 6.2],
+  [19, 37.8, 5.4, 5.8],
+  [23, 40.6, 5.2, 5.4],
+]);
+
+// Rounded hearth-cat skull tapering cleanly to pink nose tip [0, 31.4, 44].
+const headProfile = axialProfile([
+  [16, 41.6, 4.4, 4.6],
+  [20, 42.4, 5.6, 5.8],
+  [24, 42.0, 6.2, 6.4],
+  [28, 40.2, 5.8, 6.0],
+  [32, 38.0, 5.0, 5.4],
+  [36, 35.8, 4.4, 4.8],
+  [40, 33.6, 3.8, 4.2],
+  [43, 31.8, 3.2, 3.4],
+  [46, 30.4, 2.6, 2.6],
+  [48, 29.6, 1.8, 2.0],
+]);
+
+// Expressive 4-segment S-curved ringed feline tail rising gracefully behind the rump.
+const tailProfile = axialProfile([
+  [-48, 48.2, 2.0, 2.0],
+  [-44, 49.4, 2.4, 2.4],
+  [-39, 46.8, 2.6, 2.6],
+  [-34, 41.8, 2.6, 2.6],
+  [-29, 35.6, 2.7, 2.7],
+  [-25, 30.6, 2.8, 2.8],
+  [-21, 29.2, 2.8, 2.8],
+]);
+
+function shadeTabbyBody(x, y, z, v, u) {
+  const n = furHash(x, y, z);
+  // Soft cream chest bib & warm hearth belly
+  if (v < -0.35 || (z >= 13 && v < 0.25 && Math.abs(u) < 0.65)) {
+    return n > 0.5 ? PALETTE.creamBib : PALETTE.creamSoft;
+  }
+  // Darker dorsal spine stripe & curved ginger mackerel flank stripes
+  if (v > 0.72 && Math.abs(u) < 0.24) return PALETTE.tabbyDeep;
+  const stripeWave = Math.sin(z * 0.62 + Math.abs(u) * 2.2);
+  if (stripeWave > 0.42) return n > 0.65 ? PALETTE.tabbyDeep : PALETTE.tabbyStripe;
+  return n > 0.58 ? PALETTE.tabbyGold : PALETTE.tabbyOrange;
+}
+
+function shadeNeck(x, y, z, v, u) {
+  // Hearth-red silk ribbon collar wrapped snugly around neck
+  if (y >= 34 && y <= 37) {
+    if (v < -0.68 && Math.abs(u) < 0.24) return PALETTE.bellBrass;
+    return y === 34 || y === 37 ? PALETTE.ribbonDeep : PALETTE.ribbonRed;
+  }
+  if (v < 0.15) return PALETTE.creamBib;
+  return shadeTabbyBody(x, y, z, v, u);
+}
+
+function shadeHead(x, y, z, v, u) {
+  // Cute coral-pink nose pad at snout tip
+  if (z >= 45 && v > -0.22 && Math.abs(u) < 0.55) return PALETTE.nosePink;
+  // Soft cream whisker pads and lower muzzle
+  if (z >= 35 && v < 0.22) {
+    return furHash(x, y, z) > 0.5 ? PALETTE.creamBib : PALETTE.creamSoft;
+  }
+  // Classic tabby forehead "M" mark above the brow (z = 24..31, v > 0.42)
+  if (z >= 24 && z <= 31 && v > 0.42) {
+    const au = Math.abs(u);
+    if (au < 0.14 || (au > 0.34 && au < 0.52)) return PALETTE.tabbyDeep;
+  }
+  // Cheek tabby whisker stripes
+  if (z >= 26 && z <= 34 && Math.abs(u) > 0.58 && (Math.round(y) % 2 === 0)) {
+    return PALETTE.tabbyStripe;
+  }
+  return furHash(x, y, z) > 0.55 ? PALETTE.tabbyGold : PALETTE.tabbyOrange;
+}
+
+function shadeTail(x, y, z) {
+  // Soft cream tail tip
+  if (z <= -45) return PALETTE.creamBib;
+  // Crisp alternating ginger mackerel rings along S-curved tail
+  const ring = Math.floor((z + 60) / 3.2) % 2;
+  return ring === 0 ? PALETTE.tabbyStripe : PALETTE.tabbyOrange;
+}
+
+function sculptFelineMitten(draw, cx, cz) {
+  // Crisp white mitten paw resting flush at y = 0
+  draw.rod(
+    [
+      [cx, 4.8, cz, 1.9],
+      [cx, 2.6, cz + 0.5, 2.0],
+      [cx, 1.4, cz + 2.0, 2.0],
+    ],
+    PALETTE.whiteMitten,
+  );
+  // Ground-flush paw pad & toes at y = 0
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      const isPad = dz <= 1 && Math.abs(dx) <= 1;
+      const isClaw = dz === 3 && (dx === -1 || dx === 0 || dx === 1);
+      draw.point(
+        Math.round(cx) + dx,
+        0,
+        Math.round(cz) + dz,
+        isPad ? PALETTE.pawPad : (isClaw ? PALETTE.claw : PALETTE.whiteMitten),
+      );
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const mouth = oralSculpt(headProfile, {
+    hinge: [0, 38, 26],
+    lip: (z) => Math.round(38.0 - Math.max(0, z - 26) * 0.42),
+    tip: 46,
+    skin: shadeHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    jointLimits: TABBY_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Pelvis / Supple Striped Feline Hindquarters
+  part('pelvis', 'root', [0, 29, -13], [-11, 19, -26], [11, 41, 2], (draw) => {
+    draw.loft(trunkProfile, -24, 0, shadeTabbyBody);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.6, 29.0, -16.0, 3.8],
+          [s * 6.0, 27.0, -16.0, 3.2],
+        ],
+        PALETTE.tabbyOrange,
+      );
+    }
+  });
+
+  // 2. Torso / Mackerel-Striped Barrel & Plush Cream Chest Bib
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
+  part('torso', 'pelvis', [0, 29, -2], [-11, 18, -10], [11, 42, 22], (draw) => {
+    draw.loft(trunkProfile, -2, 20, shadeTabbyBody);
+    torsoPlug.draw(draw.loft, PALETTE.tabbyOrange);
+    // Soft cream hearth-cat chest ruff
+    draw.rod(
+      [
+        [0, 26.5, 13.0, 4.0],
+        [0, 28.8, 17.5, 4.0],
+        [0, 31.2, 19.6, 3.2],
+      ],
+      PALETTE.creamBib,
+    );
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.6, 29.2, 14.0, 3.8],
+          [s * 6.0, 27.2, 14.0, 3.2],
+        ],
+        PALETTE.tabbyOrange,
+      );
+    }
+  });
+
+  // 3. Expressive 4-Segment S-Curved Ringed Tail (`tail_0` -> `tail_1` -> `tail_2` -> `tail_3`)
+  const tail0Plug = loftSocketPlug(trunkProfile, -23, 1, 0.36, 2);
+  part('tail_0', 'pelvis', [0, 30, -23], [-4, 26, -31], [4, 40, -19], (draw) => {
+    draw.loft(tailProfile, -29, -22, shadeTail);
+    tail0Plug.draw(draw.loft, PALETTE.tabbyOrange);
+  });
+
+  const tail1Plug = loftSocketPlug(tailProfile, -29, 1, 0.36, 2);
+  part('tail_1', 'tail_0', [0, 36, -29], [-4, 32, -37], [4, 46, -26], (draw) => {
+    draw.loft(tailProfile, -35, -28, shadeTail);
+    tail1Plug.draw(draw.loft, PALETTE.tabbyStripe);
+  });
+
+  const tail2Plug = loftSocketPlug(tailProfile, -35, 1, 0.36, 2);
+  part('tail_2', 'tail_1', [0, 43, -35], [-4, 39, -44], [4, 52, -32], (draw) => {
+    draw.loft(tailProfile, -42, -34, shadeTail);
+    tail2Plug.draw(draw.loft, PALETTE.tabbyOrange);
+  });
+
+  const tail3Plug = loftSocketPlug(tailProfile, -42, 1, 0.36, 2);
+  part('tail_3', 'tail_2', [0, 49, -42], [-4, 45, -50], [4, 54, -39], (draw) => {
+    draw.loft(tailProfile, -48, -41, shadeTail);
+    tail3Plug.draw(draw.loft, PALETTE.tabbyStripe);
+  });
+
+  // 4. Cozy Feline Neck (`neck_0`) + Hearth-Red Ribbon Collar & Brass Bell
+  const neck0Plug = loftSocketPlug(neckProfile, 15, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 34, 15], [-8, 26, 8], [8, 46, 26], (draw) => {
+    draw.loft(neckProfile, 14, 23, shadeNeck);
+    neck0Plug.draw(draw.loft, PALETTE.creamBib);
+    // Gleaming round brass bell hanging from front of hearth-red ribbon collar
+    draw.rod(
+      [
+        [0, 33.8, 20.8, 1.3],
+        [0, 31.8, 21.6, 1.9],
+        [0, 30.4, 21.6, 1.5],
+      ],
+      PALETTE.bellBrass,
+    );
+    draw.point(0, 32, 23, PALETTE.bellBright);
+  });
+
+  // 5. Head: cheek housing before loft (OralSculpt zero-leak rule), M-mark, golden-amber eyes
+  const headPlug = loftSocketPlug(headProfile, 22, -1, 0.42, 2);
+  part('head', 'neck_0', [0, 41, 22], [-9, 26, 15], [9, 50, 50], (draw) => {
+    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
+    draw.rod([[-5.4, 38.5, 24.0, 4.0], [5.4, 38.5, 24.0, 4.0]], PALETTE.tabbyOrange);
+    headPlug.draw(draw.loft, PALETTE.tabbyOrange);
+    draw.loft(headProfile, 18, 48, mouth.upper);
+
+    // Bright golden-amber feline eyes with crisp vertical slit pupil
+    for (const s of [-1, 1]) {
+      draw.point(s * 6, 40, 28, PALETTE.eyeAmber);
+      draw.point(s * 6, 40, 29, PALETTE.eyeDark);
+      draw.point(s * 6, 41, 28, PALETTE.eyeGold);
+      draw.point(s * 6, 41, 29, PALETTE.eyeDark);
+      draw.point(s * 6, 40, 30, PALETTE.eyeAmber);
+      draw.point(s * 6, 41, 30, PALETTE.eyeGold);
+    }
+  });
+
+  // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
+  part('jaw', 'head', [0, 38, 26], [-7, 25, 22], [7, 42, 48], (draw) => {
+    draw.loft(headProfile, 25, 47, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 7 & 8. Pointed Alert Feline Ears (`ear_L`, `ear_R`)
+  for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
+    const xLo = s < 0 ? -10 : 2;
+    const xHi = s < 0 ? -2 : 10;
+    part(earName, 'head', [s * 4, 46, 22], [xLo, 43, 19], [xHi, 56, 26], (draw) => {
+      draw.rod(
+        [
+          [s * 4.0, 45.4, 22.0, 2.2],
+          [s * 5.2, 49.0, 22.0, 1.9],
+          [s * 6.0, 52.2, 22.2, 1.4],
+          [s * 6.4, 54.4, 22.4, 0.85],
+        ],
+        PALETTE.tabbyOrange,
+      );
+      draw.rod(
+        [
+          [s * 4.6, 47.4, 23.2, 1.1],
+          [s * 5.4, 50.4, 23.2, 0.9],
+        ],
+        PALETTE.earInner,
+      );
+      draw.point(s * 6, 55, 22, PALETTE.tabbyStripe);
+    });
+  }
+
+  // 9-14. Forelegs: Tabby-Striped Upper Arm -> White Mitten Lower & Paw at y = 0
+  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
+    const cx = s * 6;
+    const cz = 14;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'torso', [cx, 25, cz], [cx - 4, 12, cz - 4], [cx + 4, 31, cz + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.0, 28.4, cz, 3.2],
+          [cx, 23.2, cz + 0.3, 2.7],
+          [cx, 17.6, cz, 2.2],
+          [cx, 13.8, cz, 2.0],
+        ],
+        PALETTE.tabbyOrange,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 14, cz], [cx - 3, 4, cz - 3], [cx + 3, 16, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 15.2, cz, 2.1],
+          [cx, 10.2, cz, 1.9],
+          [cx, 5.4, cz, 1.9],
+        ],
+        PALETTE.tabbyGold,
+      );
+      // White mitten cuff above paw
+      draw.rod(
+        [
+          [cx, 7.2, cz, 1.95],
+          [cx, 4.8, cz, 1.95],
+        ],
+        PALETTE.whiteMitten,
+      );
+    });
+
+    part(footName, lowerName, [cx, 4, cz], [cx - 4, 0, cz - 3], [cx + 4, 6, cz + 5], (draw) => {
+      sculptFelineMitten(draw, cx, cz);
+    });
+  }
+
+  // 15-20. Hindlegs: Supple Tabby Haunch -> Angled Hock & White Mitten Paw at y = 0
+  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
+    const cx = s * 6;
+    const hipZ = -16;
+    const hockZ = -19;
+    const footZ = -17;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'pelvis', [cx, 25, hipZ], [cx - 4, 12, hockZ - 4], [cx + 4, 31, hipZ + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.0, 28.4, hipZ, 3.4],
+          [cx, 23.2, hipZ - 0.6, 2.9],
+          [cx, 17.6, hipZ - 2.0, 2.3],
+          [cx, 13.8, hockZ, 2.1],
+        ],
+        PALETTE.tabbyOrange,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 14, hockZ], [cx - 3, 4, hockZ - 3], [cx + 3, 16, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 15.2, hockZ, 2.2],
+          [cx, 10.2, hockZ + 1.0, 1.9],
+          [cx, 5.4, footZ, 1.9],
+        ],
+        PALETTE.tabbyGold,
+      );
+      draw.rod(
+        [
+          [cx, 7.2, footZ, 1.95],
+          [cx, 4.8, footZ, 1.95],
+        ],
+        PALETTE.whiteMitten,
+      );
+    });
+
+    part(footName, lowerName, [cx, 4, footZ], [cx - 4, 0, footZ - 3], [cx + 4, 6, footZ + 5], (draw) => {
+      sculptFelineMitten(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.11, y: 0, z: -0.38 }),
+  max: Object.freeze({ x: 0.11, y: 0.42, z: 0.36 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.14,
+  height: 0.42,
+  center: Object.freeze({ x: 0, y: 0.21, z: -0.01 }),
+});
+
+export function createArchetypeMeta() {
+  return new TameablePetArchetypeBase({
+    id: ASSET_ID,
+    name: '橘纹虎斑猫',
+    nameEn: 'Orange Tabby Cat',
+    lore: '喜爱守在面包坊与旅舍壁炉边的圆润橘纹虎斑猫，背脊至长尾布满深浅相间的琥珀虎斑条纹，性情亲人慵懒，亦是护粮捕鼠的好手。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'pet', 'companion', 'cat', 'tabby', 'hearth_cat'],
+    rigCategory: 'quadruped',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.54,
+    voxelSize: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'predator',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  i18nKey: `pack.pets.${ASSET_ID}.name`,
+  i18nLoreKey: `pack.pets.${ASSET_ID}.lore`,
+  name: '橘纹虎斑猫',
+  nameEn: 'Orange Tabby Cat',
+  lore: '喜爱守在面包坊与旅舍壁炉边的圆润橘纹虎斑猫，背脊至长尾布满深浅相间的琥珀虎斑条纹，性情亲人慵懒，亦是护粮捕鼠的好手。',
+  category: 'pet',
+  domain: 'pets',
+  baseClass: 'TameablePetArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'pet',
+    'companion',
+    'cat',
+    'tabby',
+    'hearth_cat',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.54,
+    withersHeightM: 0.31,
+    crownHeightM: 0.42,
+    voxelSizeMeters: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'predator',
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  createArchetypeMeta,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

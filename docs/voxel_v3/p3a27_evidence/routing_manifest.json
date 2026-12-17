@@ -1,0 +1,29 @@
+{
+  "wave": "P3A27",
+  "routes": [
+    {
+      "id": "c3_as_wep_meteoric_silver_quarterstaff",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "module": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c3_cw_inst_brass_reed_portative_organ",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "module": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_inst_brass_reed_portative_organ.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c3_cw_wep_ratchet_repeating_heavy_crossbow",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "module": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_wep_ratchet_repeating_heavy_crossbow.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c3_ca_inst_forged_bronze_carillon_horn",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "module": "src/content/packs/cultures/commonwealth_copperanvil/p3w_inst_forged_bronze_carillon_horn.js",
+      "owner": "neon04"
+    }
+  ]
+}

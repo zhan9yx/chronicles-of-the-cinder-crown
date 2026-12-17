@@ -1,0 +1,541 @@
+/**
+ * @file src/content/packs/cultures/neutral_steppe_nomad_khanate/p3f_steppe_wild_mustang.js
+ * Session 5 Phase 3 (Wave P3F26 / Seat neon03) standalone Creature V3.2 module:
+ * `c3_sk_fauna_steppe_wild_mustang` (pack_c3_culture_steppe_nomad_khanate).
+ *
+ * Sculpted Steppe Wild Mustang (`草原野骏马`):
+ * - Pure natural wildlife equine (zero armor, zero tack, zero glow): continuous
+ *   `axialProfile` + `loft` + `loftSocketPlug` athletic bay-chestnut steppe
+ *   mustang with a dark-brown dorsal eel stripe, classic black lower-leg points,
+ *   and hard black hooves grounded flush at y = 0.
+ * - Lean noble equine head featuring a snowy-white forehead star and narrow
+ *   nasal blaze, soulful dark eyes, velvety muzzle, alert black-rimmed ears,
+ *   and `oralSculpt` articulated equine mouth/jaw (`oral: mouth.meta`).
+ * - Thick windswept jet-black mane and flowing 3-segment long mustang tail,
+ *   wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT`
+ *   (`preset: 'ungulate'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c3_sk_fauna_steppe_wild_mustang';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c3_culture_steppe_nomad_khanate';
+export const VOXEL_SIZE = 0.018;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'deer',
+  strideHz: 1.92,
+  breathHz: 0.56,
+  breath: 0.016,
+  sway: 0.030,
+  lateral: 0.020,
+  counter: 0.024,
+  tailLag: 0.46,
+  crestLag: 0.22,
+  curiosity: 0.42,
+  windup: 0.22,
+  strike: 0.15,
+  recovery: 0.28,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -7.0 * VOXEL_SIZE, 0.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, -7.5 * VOXEL_SIZE, 13.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'withers',
+      bone: 'torso',
+      at: Object.freeze([0, 11.5 * VOXEL_SIZE, 10.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_tip',
+      bone: 'tail_2',
+      at: Object.freeze([0, -10.5 * VOXEL_SIZE, -2.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const MUSTANG_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.22, 0.24], ry: [-0.20, 0.20], rz: [-0.16, 0.16] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.48, 0.80], ry: [-0.46, 0.46], rz: [-0.26, 0.26] }),
+  head: jointLimits('head', true, { rx: [-0.38, 0.56], ry: [-0.44, 0.44], rz: [-0.24, 0.24] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.44], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  ear_L: jointLimits('ear', true, { rx: [-0.28, 0.24], ry: [-0.24, 0.24], rz: [-0.26, 0.16] }),
+  ear_R: jointLimits('ear', true, { rx: [-0.28, 0.24], ry: [-0.24, 0.24], rz: [-0.16, 0.26] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.50, 0.58], ry: [-0.46, 0.46], rz: [-0.32, 0.32] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.40, 0.48], ry: [-0.44, 0.44], rz: [-0.28, 0.28] }),
+  tail_2: jointLimits('tail', true, { rx: [-0.40, 0.48], ry: [-0.44, 0.44], rz: [-0.28, 0.28] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.78, 0.84], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.78, 0.84], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.82, 0.76], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.82, 0.76], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.20, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.20, 0.96], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.92, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.92, 0.28], ry: [-0.06, 0.06], rz: [-0.06, 0.06] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.08, 0.08], rz: [-0.08, 0.08] }),
+});
+
+const PAL = Object.freeze({
+  bayMain: 0x8f4821,
+  bayWarm: 0xa6592d,
+  bayDeep: 0x733717,
+  bayBelly: 0xab6c42,
+  dorsalStripe: 0x261812,
+  maneBlack: 0x1b1615,
+  maneShade: 0x2b221f,
+  pointDark: 0x231a15,
+  pointMid: 0x3b261b,
+  blazeWhite: 0xf4f0e8,
+  blazeSoft: 0xe4ddd0,
+  muzzleDark: 0x2b2320,
+  hoofBlack: 0x171616,
+  hoofSole: 0x2b2827,
+  eyeDark: 0x151110,
+  eyeGlint: 0xffffff,
+  gum: 0xc97b7e,
+  palate: 0xab6064,
+  tongue: 0xde8e93,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = ((h ^ (h >> 13)) * 1274126177) | 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+function bayTorsoShade(x, y, z, ny = 0) {
+  const n = hash3(x, y, z);
+  // Crisp dark-brown dorsal eel stripe along spine from withers to croup
+  if (Math.abs(x) <= 1.2 && ny > 0.72) {
+    return PAL.dorsalStripe;
+  }
+  // Lighter warm buff belly undertone
+  if (ny < -0.45) {
+    return n < 0.35 ? PAL.bayDeep : PAL.bayBelly;
+  }
+  return n > 0.68 ? PAL.bayWarm : n < 0.25 ? PAL.bayDeep : PAL.bayMain;
+}
+
+function bayHeadShade(x, y, z, ny) {
+  const ax = Math.abs(x);
+  // Snowy-white forehead star (z = 32..36) tapering into a narrow nasal blaze (z = 37..44)
+  if (ny > 0.45) {
+    if (z >= 32 && z <= 36 && ax <= 2.0) {
+      return ax <= 1.2 ? PAL.blazeWhite : PAL.blazeSoft;
+    }
+    if (z >= 37 && z <= 44 && ax <= 0.9) {
+      return PAL.blazeWhite;
+    }
+  }
+  // Soft dark velvety equine muzzle
+  if (z >= 45) {
+    return PAL.muzzleDark;
+  }
+  return bayTorsoShade(x, y, z, ny);
+}
+
+// Sculpted continuous anatomical profiles (VOXEL_SIZE = 0.018m; lean athletic steppe mustang)
+const BODY_PROFILE = axialProfile([
+  [-31, 52, 3.0, 3.2],
+  [-27, 54, 8.6, 8.2],
+  [-18, 55, 9.8, 9.4],
+  [-4, 53, 8.8, 9.0],
+  [10, 54, 9.6, 10.4],
+  [21, 55, 8.8, 9.6],
+  [28, 55, 4.6, 5.0],
+]);
+
+const NECK_PROFILE = axialProfile([
+  [19, 56, 5.4, 6.2],
+  [24, 62, 4.8, 5.8],
+  [29, 68, 4.2, 5.0],
+  [34, 74, 3.8, 4.4],
+]);
+
+const HEAD_PROFILE = axialProfile([
+  [29, 76, 3.8, 4.0],
+  [33, 75, 4.6, 5.2],
+  [38, 71, 3.8, 4.4],
+  [43, 67, 3.0, 3.5],
+  [47, 65, 2.4, 2.7],
+]);
+
+const HEAD_PLUG = loftSocketPlug(HEAD_PROFILE, 31, 1, 0.36, 2);
+
+const mouth = oralSculpt(HEAD_PROFILE, {
+  hinge: [0, 68.5, 36],
+  lip: (z) => 69.2 - (z - 36) * 0.42,
+  tip: 46.8,
+  skin: bayHeadShade,
+  gum: PAL.gum,
+  palate: PAL.palate,
+  tongue: PAL.tongue,
+});
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, col) {
+  const ix0 = Math.round(x0);
+  const iy0 = Math.round(y0);
+  const iz0 = Math.round(z0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const iz1 = Math.round(z1);
+  for (let x = ix0; x <= ix1; x++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let z = iz0; z <= iz1; z++) {
+        draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: MUSTANG_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'neck_0') n.rotation.x += 0.62 + Math.sin(t * 2.1) * 0.04;
+        else if (n.name === 'head') n.rotation.x += 0.30 + Math.cos(t * 3.2) * 0.04;
+      } else if (clip === 'roar' || clip === 'special') {
+        if (n.name === 'torso') n.rotation.x -= 0.16;
+        else if (n.name === 'neck_0') n.rotation.x -= 0.24;
+        else if (n.name === 'head') n.rotation.x -= 0.14;
+      } else if (clip === 'attack_charge') {
+        if (n.name === 'neck_0') n.rotation.x += 0.22;
+        else if (n.name === 'head') n.rotation.x += 0.12;
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Lean muscular bay-chestnut steppe mustang body with dark dorsal stripe
+  part('torso', 'root', [0, 53, 0], [-12, 41, -33], [12, 66, 30], (draw) => {
+    draw.loft(BODY_PROFILE, -31, 28, bayTorsoShade);
+  });
+
+  // 2. NECK_0: Arched bay neck with thick windswept jet-black mane
+  part('neck_0', 'torso', [0, 57, 21], [-8, 51, 15], [8, 83, 36], (draw) => {
+    draw.loft(NECK_PROFILE, 19, 34, bayTorsoShade);
+
+    // Thick windswept black mustang mane cascading along dorsal crest & flanks
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
+      const mz = Math.round(17 + t * 15);
+      const my = Math.round(63 + t * 17);
+      draw.point(0, my, mz, PAL.maneBlack);
+      draw.point(0, my + 1, mz - 1, PAL.maneBlack);
+      draw.point(-1, my, mz - 1, PAL.maneShade);
+      draw.point(1, my, mz - 1, PAL.maneShade);
+      for (let d = 1; d <= 3; d++) {
+        draw.point(2, my - d, mz - 1, d === 3 ? PAL.maneShade : PAL.maneBlack);
+        draw.point(-2, my - d, mz - 1, d === 3 ? PAL.maneShade : PAL.maneBlack);
+      }
+    }
+  });
+
+  // 3. HEAD: Lean bay equine head with snowy-white forehead star, nasal blaze, eyes & upper jaw
+  part('head', 'neck_0', [0, 74, 33], [-6, 61, 28], [6, 83, 49], (draw) => {
+    HEAD_PLUG.draw(draw.loft, PAL.bayDeep);
+    draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
+    mouth.dentition(draw, true);
+
+    for (const s of [-1, 1]) {
+      draw.point(s * 4, 75, 35, PAL.eyeDark);
+      draw.point(s * 4, 75, 36, PAL.eyeGlint);
+      draw.point(s * 2, 66, 47, PAL.maneBlack);
+    }
+
+    // Windswept black forelock falling lightly above white forehead star
+    draw.point(0, 80, 32, PAL.maneBlack);
+    draw.point(-1, 80, 32, PAL.maneShade);
+    draw.point(1, 80, 32, PAL.maneShade);
+    draw.point(0, 79, 33, PAL.maneBlack);
+  });
+
+  // 4. JAW: Articulated equine lower jaw carved by oralSculpt
+  part('jaw', 'head', [0, 68.5, 36], [-4, 61, 34], [4, 70, 47], (draw) => {
+    draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 5. ALERT POINTED BAY EARS WITH BLACK RIMS (`ear_L`, `ear_R`)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'L' : 'R';
+    part(`ear_${tag}`, 'head', [s * 2.8, 80, 31.5], [s < 0 ? -6 : 1, 79, 29], [s < 0 ? -1 : 6, 89, 34], (draw) => {
+      draw.rod(
+        [
+          [s * 2.8, 80.0, 31.5, 1.4],
+          [s * 3.2, 84.0, 31.8, 1.1],
+          [s * 3.4, 87.2, 32.2, 0.7],
+        ],
+        (x, y) => (y >= 85 ? PAL.maneBlack : PAL.bayMain),
+      );
+    });
+  }
+
+  // 6. LONG FLOWING JET-BLACK MUSTANG TAIL (3 segments: tail_0, tail_1, tail_2)
+  part('tail_0', 'torso', [0, 56, -29], [-4, 43, -38], [4, 59, -28], (draw) => {
+    draw.rod(
+      [
+        [0, 56.0, -29.2, 2.6],
+        [0, 51.0, -34.2, 2.7],
+        [0, 45.2, -36.4, 2.6],
+      ],
+      (x, y) => ((Math.round(y) % 2 === 0) ? PAL.maneBlack : PAL.maneShade),
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 45.2, -36.4], [-4, 33, -41], [4, 47, -33], (draw) => {
+    draw.rod(
+      [
+        [0, 45.2, -36.4, 2.6],
+        [0, 39.5, -38.0, 2.5],
+        [0, 34.2, -38.8, 2.3],
+      ],
+      (x, y) => ((Math.round(y) % 2 === 0) ? PAL.maneShade : PAL.maneBlack),
+    );
+  });
+
+  part('tail_2', 'tail_1', [0, 34.2, -38.8], [-4, 20, -42], [4, 36, -34], (draw) => {
+    draw.rod(
+      [
+        [0, 34.2, -38.8, 2.3],
+        [0, 28.0, -39.6, 2.1],
+        [0, 22.0, -40.0, 1.4],
+      ],
+      PAL.maneBlack,
+    );
+  });
+
+  // 7. FOUR ATHLETIC LEGS WITH CLASSIC BAY BLACK POINTS & HARD BLACK HOOVES FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (const front of [true, false]) {
+      const tag = (front ? 'F' : 'B') + side;
+      const lx = s * (front ? 7.2 : 7.6);
+      const lz = front ? 18.5 : -21.5;
+      const kneeZ = front ? lz - 0.5 : lz - 4.4;
+      const fetlockZ = front ? lz + 0.5 : lz - 1.5;
+
+      part(`leg_${tag}_upper`, 'torso', [lx, 47, lz], [lx - 5, 23, kneeZ - 4], [lx + 5, 52, lz + 5], (draw) => {
+        draw.rod(
+          [
+            [lx, 48.5, lz, front ? 3.5 : 4.2],
+            [lx, 36.5, (lz + kneeZ) * 0.5, front ? 2.8 : 3.2],
+            [lx, 25.0, kneeZ, 2.2],
+          ],
+          (x, y) => (y <= 28 ? PAL.pointMid : bayTorsoShade(x, y, lz, 0)),
+        );
+      });
+
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25.0, kneeZ], [lx - 4, 6, kneeZ - 3], [lx + 4, 27, fetlockZ + 4], (draw) => {
+        draw.rod(
+          [
+            [lx, 25.0, kneeZ, 2.1],
+            [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 1.7],
+            [lx, 7.2, fetlockZ, 1.8],
+          ],
+          (x, y) => (y <= 17 ? PAL.pointDark : PAL.pointMid),
+        );
+      });
+
+      // Hard matte black mustang hoof resting flat at y = 0
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.2, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 9, fetlockZ + 5], (draw) => {
+        const hx = Math.round(lx);
+        const hz = Math.round(fetlockZ);
+        // Dark fetlock & pastern (y = 4..7)
+        fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 7, hz + 2, PAL.pointDark);
+        // Hard black hoof wall & sole flush at y = 0 (y = 0..3)
+        fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofBlack);
+        fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.hoofSole);
+      });
+    }
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildSteppeWildMustangRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const MUSTANG_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '草原野骏马',
+  nameEn: 'Steppe Wild Mustang',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildSteppeWildMustangRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '草原野骏马',
+  nameEn: 'Steppe Wild Mustang',
+  lore: '驰骋于辽阔草原的枣骝栗色野骏马，背生深褐色背脊线，额带雪白额星与鼻梁纹，浓密黑鬃与长马尾迎风飞扬，四肢修长强健、黑硬马蹄疾驰如风。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'neutral_steppe_nomad_khanate',
+  tags: Object.freeze(['cultures', 'steppe_nomad', 'fauna', 'large_beast', 'mustang', 'equine']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 64,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'large_beast',
+    bodySizeM: 2.16,
+    habitatMedium: 'terrestrial',
+    dietType: 'herbivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'steppe_wild_mustang',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: MUSTANG_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

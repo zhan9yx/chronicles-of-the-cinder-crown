@@ -1,0 +1,74 @@
+{
+  "wave": "P3A10",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_clu_warm_unattended_hearth",
+      "file": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_warm_unattended_hearth.js",
+      "status": "PASS",
+      "lod0V": 22764,
+      "lod1V": 10700,
+      "draws": 4,
+      "colors": 31,
+      "minY": 0,
+      "size": [
+        0.888,
+        0.6,
+        0.776
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c9_exh_charcoal_chestnut_cart",
+      "file": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_charcoal_chestnut_cart.js",
+      "status": "PASS",
+      "lod0V": 50276,
+      "lod1V": 24244,
+      "draws": 3,
+      "colors": 55,
+      "minY": 0,
+      "size": [
+        2.32,
+        2.86,
+        1.3
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c6_home_net_drying_rack",
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_net_drying_rack.js",
+      "status": "PASS",
+      "lod0V": 33620,
+      "lod1V": 12452,
+      "draws": 2,
+      "colors": 52,
+      "minY": 0,
+      "size": [
+        2.193,
+        1.938,
+        0.799
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c8_shop_furn_bullion_assay_table",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_bullion_assay_table.js",
+      "status": "PASS",
+      "lod0V": 7068,
+      "lod1V": 4864,
+      "draws": 4,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        1.648,
+        1.296,
+        0.72
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

@@ -30,6 +30,18 @@ import { upgradeCollectiblePart1Entry } from './mastercraftPart1.js';
 import { MASTER, upgradeCollectiblePart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_gilt_tiered_pastry_stand.js';
+import * as _p3Mod0 from './p3w_birch_carved_panpipes.js';
+import * as _p3Mod1 from './p3w_bronze_chime_bellrack.js';
+import * as _p3Mod2 from './p3w_clockwork_hurdy_gurdy.js';
+import * as _p3Mod3 from './p3w_crown_reed_portative.js';
+import * as _p3Mod4 from './p3w_darkcrystal_string_harp.js';
+import * as _p3Mod5 from './p3w_dwarf_brass_basshorn.js';
+import * as _p3Mod6 from './p3w_halfling_merry_piccolo.js';
+import * as _p3Mod7 from './p3w_ironthorn_oxhorn_bugle.js';
+import * as _p3Mod8 from './p3w_island_cocoshell_lute.js';
+import * as _p3Mod9 from './p3w_pearwood_bentneck_pipa.js';
+import * as _p3Mod10 from './p3w_silverbell_hand_tambour.js';
+import * as _p3Mod11 from './p3w_steppe_horsehead_fiddle.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -370,6 +382,18 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c11_col_gilt_tiered_pastry_stand: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([54, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.147 }), max: Object.freeze({ x: 0.147, y: 0.402, z: 0.147 }) }) }),
+  c11_col_birch_carved_panpipes: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([62, 54, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1375, y: 0.0, z: -0.025 }), max: Object.freeze({ x: 0.1375, y: 0.255, z: 0.025 }) }) }),
+  c11_col_bronze_chime_bellrack: Object.freeze({ mod: _p3Mod1, vs: 0.006, span: Object.freeze([104, 76, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.279, y: 0.0, z: -0.084 }), max: Object.freeze({ x: 0.279, y: 0.432, z: 0.084 }) }) }),
+  c11_col_clockwork_hurdy_gurdy: Object.freeze({ mod: _p3Mod2, vs: 0.006, span: Object.freeze([122, 38, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.348, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.348, y: 0.186, z: 0.117 }) }) }),
+  c11_col_crown_reed_portative: Object.freeze({ mod: _p3Mod3, vs: 0.007, span: Object.freeze([64, 82, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.189, y: 0.0, z: -0.126 }), max: Object.freeze({ x: 0.189, y: 0.532, z: 0.126 }) }) }),
+  c11_col_darkcrystal_string_harp: Object.freeze({ mod: _p3Mod4, vs: 0.008, span: Object.freeze([58, 86, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.208, y: 0.0, z: -0.052 }), max: Object.freeze({ x: 0.208, y: 0.664, z: 0.052 }) }) }),
+  c11_col_dwarf_brass_basshorn: Object.freeze({ mod: _p3Mod5, vs: 0.008, span: Object.freeze([64, 100, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.208, y: 0.0, z: -0.148 }), max: Object.freeze({ x: 0.208, y: 0.768, z: 0.148 }) }) }),
+  c11_col_halfling_merry_piccolo: Object.freeze({ mod: _p3Mod6, vs: 0.005, span: Object.freeze([84, 14, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2, y: 0.0, z: -0.03 }), max: Object.freeze({ x: 0.2, y: 0.04, z: 0.03 }) }) }),
+  c11_col_ironthorn_oxhorn_bugle: Object.freeze({ mod: _p3Mod7, vs: 0.006, span: Object.freeze([76, 44, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.192, y: 0.0, z: -0.06 }), max: Object.freeze({ x: 0.192, y: 0.18, z: 0.06 }) }) }),
+  c11_col_island_cocoshell_lute: Object.freeze({ mod: _p3Mod8, vs: 0.007, span: Object.freeze([40, 94, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1225, y: 0.0, z: -0.0455 }), max: Object.freeze({ x: 0.1225, y: 0.63, z: 0.0455 }) }) }),
+  c11_col_pearwood_bentneck_pipa: Object.freeze({ mod: _p3Mod9, vs: 0.006, span: Object.freeze([160, 34, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.441, y: 0.0, z: -0.147 }), max: Object.freeze({ x: 0.441, y: 0.144, z: 0.147 }) }) }),
+  c11_col_silverbell_hand_tambour: Object.freeze({ mod: _p3Mod10, vs: 0.005, span: Object.freeze([76, 18, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1875, y: 0.0, z: -0.1375 }), max: Object.freeze({ x: 0.1875, y: 0.065, z: 0.1375 }) }) }),
+  c11_col_steppe_horsehead_fiddle: Object.freeze({ mod: _p3Mod11, vs: 0.007, span: Object.freeze([56, 152, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.063 }), max: Object.freeze({ x: 0.147, y: 1.022, z: 0.063 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

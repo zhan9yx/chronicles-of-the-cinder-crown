@@ -1,0 +1,29 @@
+{
+  "wave": "P3A19",
+  "routes": [
+    {
+      "id": "c11_mhg_coralspine_turtle_towershield",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_coralspine_turtle_towershield.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_mhg_crestlizard_venom_katana",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_crestlizard_venom_katana.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mhg_flamethroat_salamander_lance",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_flamethroat_salamander_lance.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_mhg_frostshell_armadillo_shieldmaul",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_frostshell_armadillo_shieldmaul.js",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -30,6 +30,9 @@ import {
 } from './interiorShopsVoxelBuilder.js';
 import { upgradePart1Entry } from './mastercraftPart1.js';
 import { upgradePart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_furn_brick_bread_oven.js';
+import * as _p3Mod1 from './p3a_furn_bullion_assay_table.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -721,7 +724,7 @@ export const INTERIOR_SHOPS_AND_GUILD_ROOMS_ENTRIES = Object.freeze([
   ...INTERIOR_SHOP_FURNISHING_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c8_interior_shops_and_guild_rooms',
   packVersion: '1.0.0',
@@ -781,5 +784,11 @@ export {
   SHARED_SHOP_FURNISHING_MATERIAL_KEYS,
   inspectMeshReliefAndColorMetrics,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_shop_furn_brick_bread_oven: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([124, 136, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.16, y: 0.0, z: -0.84 }), max: Object.freeze({ x: 1.16, y: 2.64, z: 0.84 }) }) }),
+  c8_shop_furn_bullion_assay_table: Object.freeze({ mod: _p3Mod1, vs: 0.016, span: Object.freeze([112, 84, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.824, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.824, y: 1.296, z: 0.36 }) }), kineticParts: [], furnishingMeta: {"surfaceTopY": 0.8, "storageProfile": {"slots": 12, "kind": "assay_vault_table"}, "articulations": [{"node": "assay_balance_beam", "kind": "balance_tilt", "axis": [0, 0, 1], "pivot": [0, 1.152, -0.096], "minRad": -0.18, "maxRad": 0.18}, {"node": "weight_drawer_left", "kind": "slide_drawer", "axis": [0, 0, 1], "pivot": [-0.352, 0.624, 0.272], "minM": 0, "maxM": 0.34}, {"node": "vault_cabinet_door", "kind": "hinge_door", "axis": [0, 1, 0], "pivot": [-0.64, 0.304, 0.272], "minRad": 0, "maxRad": 1.75}], "interactionSockets": [{"id": "sock_assay_front", "actionId": "assay_bullion_purity", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.92}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.6}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.06}}, "yawRad": 3.141592653589793}, {"id": "sock_balance_pan", "actionId": "weigh_bullion_on_balance", "part": "assay_balance_beam", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.88}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.56}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.02}}, "yawRad": 3.141592653589793}, {"id": "sock_weight_drawer", "actionId": "open_assay_weight_drawer", "part": "weight_drawer_left", "approachLocal": {"position": {"x": -0.34, "y": 0, "z": 0.94}}, "contactLocal": {"position": {"x": -0.34, "y": 0, "z": 0.64}}, "exitLocal": {"position": {"x": -0.34, "y": 0, "z": 1.08}}, "yawRad": 3.141592653589793}, {"id": "sock_vault_cabinet", "actionId": "unlock_bullion_vault_cabinet", "part": "vault_cabinet_door", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.96}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.66}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.1}}, "yawRad": 3.141592653589793}]} }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,560 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_shorttail_garden_hedgehog.js
+ * Session 5 Phase 3 (Wave P3F12 / Seat neon04) standalone Creature V3.2 module:
+ * `c8_rnch_shorttail_garden_hedgehog` (pack_c8_ranch_livestock_pets_and_coops).
+ *
+ * Short-Tailed Garden Hedgehog (`短尾小刺猬`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` plump garden
+ *   insectivore anatomy: rounded dome-backed trunk draped in a dense layered
+ *   mantle of cream-tipped brown quills curving smoothly over the arched back,
+ *   soft oatmeal-cream face and belly, pointed dark-brown nose, glossy dark
+ *   bead eyes, small rounded ears (`ear_L`, `ear_R`), tiny tucked short tail
+ *   (`tail_0`), and articulated `oralSculpt` lower jaw (`oral: mouth.meta`).
+ * - Short stubby 3-segment legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `foot_{FL,FR,BL,BR}`) with dark paws grounded flush at y = 0,
+ *   `JointConstraints`, and `motionFit` (`preset: 'plantigrade'`, 4 paw
+ *   contacts + `muzzle` anchor) so `graze` brings the pointed snout low to
+ *   sniff along the ground.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c8_rnch_shorttail_garden_hedgehog';
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE = 0.0062;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 2.40,
+  breathHz: 0.56,
+  breath: 0.008,
+  sway: 0.064,
+  counter: 0.066,
+  curiosity: 0.24,
+  tailLag: 0.36,
+  crestLag: 0.22,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'attack_bite',
+  'special',
+  'backstep',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Foot pivot sits at y = 3 voxels (0.0186m); stubby dark paw soles rest flush at y = 0.
+// Head pivot sits at [0, 17, 17]; pointed dark-brown nose sits at [0, 10, 40] -> local [0, -7, 23] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -7 * VOXEL_SIZE, 23 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const HEDGEHOG_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 0.24 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.38], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.42], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.26, 0.28], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.32 }),
+});
+
+const PALETTE = Object.freeze({
+  quillDark: 0x524034,
+  quillMid: 0x6b5342,
+  quillWarm: 0x856852,
+  quillCream: 0xdccbb2,
+  quillTip: 0xf4ead8,
+  faceCream: 0xe8dac4,
+  faceOatmeal: 0xd9c5aa,
+  faceShade: 0xb59c7e,
+  pawDark: 0x4b3c32,
+  pawPad: 0xc99288,
+  claw: 0x2e241e,
+  noseDark: 0x241c18,
+  eyeDark: 0x161210,
+  eyeGlint: 0xf7f2ea,
+  earInner: 0xdba59a,
+  gum: 0xb87076,
+  palate: 0x925258,
+  tongue: 0xcc7b82,
+});
+
+function quillHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Plump garden hedgehog trunk with high rounded dome back and soft oatmeal belly.
+const trunkProfile = axialProfile([
+  [-22, 13.8, 4.8, 4.6],
+  [-18, 16.4, 10.4, 9.4],
+  [-12, 18.4, 13.6, 12.2],
+  [-5, 19.2, 14.4, 13.0],
+  [2, 18.8, 13.6, 12.4],
+  [9, 17.8, 11.6, 10.6],
+  [14, 17.0, 8.8, 8.2],
+  [18, 16.6, 6.2, 6.0],
+]);
+
+// Short sturdy neck tucked cleanly beneath the front brow of the quill mantle.
+const neckProfile = axialProfile([
+  [6, 16.4, 7.8, 7.4],
+  [9, 16.6, 7.6, 7.2],
+  [14, 17.2, 7.0, 6.6],
+  [18, 17.8, 6.4, 6.2],
+  [22, 18.2, 5.8, 5.6],
+]);
+
+// Pointed conical garden hedgehog face tapering cleanly to dark-brown nose tip [0, 10.6, 40].
+const headProfile = axialProfile([
+  [11, 18.0, 4.8, 4.8],
+  [15, 18.6, 6.2, 6.2],
+  [19, 18.2, 7.0, 6.8],
+  [23, 16.6, 6.2, 6.2],
+  [27, 14.8, 5.4, 5.4],
+  [31, 13.0, 4.4, 4.4],
+  [35, 11.2, 3.4, 3.4],
+  [38, 9.8, 2.6, 2.6],
+  [40, 9.0, 1.8, 2.0],
+]);
+
+// Tiny stubby short tail tucked beneath the rear quill skirt.
+const tailProfile = axialProfile([
+  [-26, 10.4, 1.4, 1.4],
+  [-23, 11.8, 2.2, 2.2],
+  [-20, 13.0, 2.8, 2.8],
+  [-17, 13.8, 3.2, 3.2],
+  [-14, 14.2, 3.4, 3.4],
+]);
+
+function shadeBody(x, y, z, v, u) {
+  // Soft oatmeal-cream belly and lower flanks beneath the quill skirt
+  if (v < -0.16) {
+    const n = quillHash(x + 3, y + 7, z + 11);
+    return v < -0.52 ? PALETTE.faceCream : n > 0.52 ? PALETTE.faceOatmeal : PALETTE.faceCream;
+  }
+  // Dense layered cream-tipped warm-brown quill mantle across arched back
+  const band = ((x * 2 + z * 3 + y * 2 + 200) % 5 + 5) % 5;
+  const n = quillHash(x + 17, y + 23, z + 31);
+  if (band === 0 || (v > 0.62 && n > 0.66)) return PALETTE.quillCream;
+  if (band === 1) return PALETTE.quillDark;
+  if (band === 2) return PALETTE.quillMid;
+  if (band === 3 && Math.abs(u) < 0.86) return PALETTE.quillWarm;
+  return n > 0.58 ? PALETTE.quillTip : PALETTE.quillDark;
+}
+
+function shadeHead(x, y, z, v, u) {
+  // Pointed dark-brown nose button at snout tip
+  if (z >= 38 && v > -0.25) return PALETTE.noseDark;
+  // Cream-tipped quill brow fringe across forehead
+  if (z <= 22 && v > 0.40) {
+    const band = ((x + z + 100) % 3 + 3) % 3;
+    return band === 0 ? PALETTE.quillTip : band === 1 ? PALETTE.quillDark : PALETTE.quillMid;
+  }
+  // Gentle oatmeal-tan eye mask shading along cheeks
+  if (z >= 21 && z <= 30 && v > -0.08 && v < 0.44 && Math.abs(u) > 0.52) {
+    return PALETTE.faceShade;
+  }
+  const n = quillHash(x + 5, y + 9, z + 17);
+  return v < -0.45 ? PALETTE.faceOatmeal : n > 0.55 ? PALETTE.faceCream : PALETTE.faceOatmeal;
+}
+
+function sculptQuillCluster(draw, zRows, yBaseFn, halfSpanFn) {
+  for (let r = 0; r < zRows.length; r++) {
+    const z0 = zRows[r];
+    const half = halfSpanFn(z0);
+    const y0 = yBaseFn(z0);
+    for (let xi = -half; xi <= half; xi += 2.6) {
+      const sideRatio = Math.abs(xi) / Math.max(1, half);
+      const yStart = y0 - sideRatio * sideRatio * 4.6;
+      const xTip = xi * 1.14;
+      const yTip = yStart + 3.2 - sideRatio * 1.1;
+      const zTip = z0 - 4.4;
+      draw.rod(
+        [
+          [xi, yStart, z0, 1.35],
+          [(xi + xTip) * 0.5, (yStart + yTip) * 0.5, (z0 + zTip) * 0.5, 1.05],
+        ],
+        PALETTE.quillDark,
+      );
+      draw.rod(
+        [
+          [(xi + xTip) * 0.5, (yStart + yTip) * 0.5, (z0 + zTip) * 0.5, 0.95],
+          [xTip, yTip, zTip, 0.65],
+        ],
+        ((Math.round(xi) + r) & 1) === 0 ? PALETTE.quillTip : PALETTE.quillCream,
+      );
+    }
+  }
+}
+
+function sculptStubbyPaw(draw, cx, cz) {
+  // Short dark ankle & stubby paw grounded flush at y = 0
+  draw.rod(
+    [
+      [cx, 4.2, cz, 1.9],
+      [cx, 2.0, cz + 0.6, 2.1],
+      [cx, 1.2, cz + 2.2, 1.9],
+    ],
+    PALETTE.pawDark,
+  );
+  // Ground-flush sole pad at y = 0 with tiny dark claws at front
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      const isClaw = dz === 3 && (dx === -1 || dx === 0 || dx === 1);
+      draw.point(
+        Math.round(cx) + dx,
+        0,
+        Math.round(cz) + dz,
+        isClaw ? PALETTE.claw : (dz <= 1 && Math.abs(dx) <= 1 ? PALETTE.pawPad : PALETTE.pawDark),
+      );
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const mouth = oralSculpt(headProfile, {
+    hinge: [0, 17, 19],
+    lip: (z) => Math.round(17.0 - Math.max(0, z - 19) * 0.42),
+    tip: 38,
+    skin: shadeHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    jointLimits: HEDGEHOG_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Pelvis / Rounded Rear Quill Dome
+  part('pelvis', 'root', [0, 16, -11], [-17, 5, -26], [17, 35, 3], (draw) => {
+    draw.loft(trunkProfile, -22, 1, shadeBody);
+    sculptQuillCluster(
+      draw,
+      [-17, -12, -7, -2],
+      (z) => 28.4 - Math.abs(z + 7) * 0.25,
+      (z) => (z < -14 ? 7.8 : 11.8),
+    );
+  });
+
+  // 2. Torso / High-Arched Quill Mantle & Soft Oatmeal Belly
+  const torsoPlug = loftSocketPlug(trunkProfile, -1, -1, 0.24, 2);
+  part('torso', 'pelvis', [0, 16, -1], [-17, 5, -10], [17, 36, 20], (draw) => {
+    draw.loft(trunkProfile, -1, 18, shadeBody);
+    torsoPlug.draw(draw.loft, PALETTE.quillDark);
+    sculptQuillCluster(
+      draw,
+      [2, 7, 12],
+      (z) => 28.8 - Math.max(0, z - 2) * 0.28,
+      (z) => (z > 10 ? 8.2 : 11.6),
+    );
+  });
+
+  // 3. Tiny Tucked Short Tail (`tail_0`)
+  const tailPlug = loftSocketPlug(tailProfile, -20, 1, 0.38, 2);
+  part('tail_0', 'pelvis', [0, 13, -20], [-4, 8, -28], [4, 16, -16], (draw) => {
+    draw.loft(tailProfile, -26, -19, () => PALETTE.faceShade);
+    tailPlug.draw(draw.loft, PALETTE.quillDark);
+  });
+
+  // 4. Short Sturdy Neck (`neck_0`)
+  const neck0Plug = loftSocketPlug(neckProfile, 13, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 17, 13], [-9, 9, 6], [9, 27, 23], (draw) => {
+    draw.loft(neckProfile, 12, 22, shadeBody);
+    neck0Plug.draw(draw.loft, PALETTE.faceOatmeal);
+  });
+
+  // 5. Head: cheek housing before loft (OralSculpt zero-leak rule), forehead quills, bead eyes, pointed nose
+  const headPlug = loftSocketPlug(headProfile, 17, -1, 0.42, 2);
+  part('head', 'neck_0', [0, 17, 17], [-10, 5, 10], [10, 29, 42], (draw) => {
+    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
+    draw.rod([[-5.8, 17.0, 17.0, 4.2], [5.8, 17.0, 17.0, 4.2]], PALETTE.faceOatmeal);
+    headPlug.draw(draw.loft, PALETTE.faceOatmeal);
+    draw.loft(headProfile, 13, 40, mouth.upper);
+
+    // Forehead crown bristle fringe curving neatly backward
+    sculptQuillCluster(draw, [18, 21], () => 23.8, () => 5.2);
+
+    // Glossy dark bead eyes with bright catchlight
+    for (const s of [-1, 1]) {
+      draw.point(s * 6, 18, 24, PALETTE.eyeDark);
+      draw.point(s * 6, 18, 25, PALETTE.eyeDark);
+      draw.point(s * 6, 19, 24, PALETTE.eyeGlint);
+      draw.point(s * 6, 19, 25, PALETTE.eyeDark);
+    }
+  });
+
+  // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
+  part('jaw', 'head', [0, 17, 19], [-7, 4, 15], [7, 19, 40], (draw) => {
+    draw.loft(headProfile, 18, 39, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 7 & 8. Small Rounded Garden Hedgehog Ears (`ear_L`, `ear_R`)
+  for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
+    const xLo = s < 0 ? -11 : 4;
+    const xHi = s < 0 ? -4 : 11;
+    part(earName, 'head', [s * 6, 21, 19], [xLo, 18, 16], [xHi, 26, 23], (draw) => {
+      draw.rod(
+        [
+          [s * 5.6, 20.6, 19.0, 2.0],
+          [s * 7.8, 22.8, 18.8, 1.9],
+          [s * 8.4, 24.0, 19.2, 1.4],
+        ],
+        PALETTE.faceShade,
+      );
+      draw.rod(
+        [
+          [s * 7.0, 21.8, 19.8, 1.1],
+          [s * 7.8, 23.0, 19.8, 0.9],
+        ],
+        PALETTE.earInner,
+      );
+    });
+  }
+
+  // 9-14. Forelegs: Stubby Upper Arm -> Short Lower Leg -> Dark Paw Flush at y = 0
+  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
+    const cx = s * 8;
+    const cz = 10;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'torso', [cx, 11, cz], [cx - 4, 5, cz - 4], [cx + 4, 15, cz + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.0, 13.4, cz, 3.0],
+          [cx, 9.6, cz + 0.3, 2.5],
+          [cx, 6.8, cz, 2.2],
+        ],
+        PALETTE.faceOatmeal,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 7, cz], [cx - 3, 3, cz - 3], [cx + 3, 9, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.2, cz, 2.2],
+          [cx, 5.4, cz, 2.0],
+          [cx, 3.6, cz, 1.9],
+        ],
+        PALETTE.pawDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, cz], [cx - 4, 0, cz - 3], [cx + 4, 5, cz + 5], (draw) => {
+      sculptStubbyPaw(draw, cx, cz);
+    });
+  }
+
+  // 15-20. Hindlegs: Stubby Haunch -> Short Lower Leg -> Dark Paw Flush at y = 0
+  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
+    const cx = s * 8;
+    const hipZ = -12;
+    const footZ = -13;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'pelvis', [cx, 11, hipZ], [cx - 4, 5, footZ - 4], [cx + 4, 15, hipZ + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.0, 13.4, hipZ, 3.2],
+          [cx, 9.6, hipZ - 0.5, 2.6],
+          [cx, 6.8, footZ, 2.2],
+        ],
+        PALETTE.faceOatmeal,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 7, footZ], [cx - 3, 3, footZ - 3], [cx + 3, 9, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 8.2, footZ, 2.2],
+          [cx, 5.4, footZ, 2.0],
+          [cx, 3.6, footZ, 1.9],
+        ],
+        PALETTE.pawDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 4, 0, footZ - 3], [cx + 4, 5, footZ + 5], (draw) => {
+      sculptStubbyPaw(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.11, y: 0, z: -0.18 }),
+  max: Object.freeze({ x: 0.11, y: 0.22, z: 0.26 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.11,
+  height: 0.22,
+  center: Object.freeze({ x: 0, y: 0.11, z: 0.03 }),
+});
+
+export function createArchetypeMeta() {
+  return new TameablePetArchetypeBase({
+    id: ASSET_ID,
+    name: '短尾小刺猬',
+    nameEn: 'Short-Tailed Garden Hedgehog',
+    lore: '背披褐白相间细短硬刺，傍晚出窝巡查菜畦啃食鼻涕虫与甲虫，受惊蜷成小刺球，喂熟苹果丁即舒展。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'pet', 'companion', 'ranch', 'hedgehog', 'garden_helper', 'slow_life'],
+    rigCategory: 'quadruped',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.26,
+    voxelSize: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  i18nKey: `pack.fauna.ranch_livestock_pets_and_coops.${ASSET_ID}.name`,
+  i18nLoreKey: `pack.fauna.ranch_livestock_pets_and_coops.${ASSET_ID}.lore`,
+  name: '短尾小刺猬',
+  nameEn: 'Short-Tailed Garden Hedgehog',
+  lore: '背披褐白相间细短硬刺，傍晚出窝巡查菜畦啃食鼻涕虫与甲虫，受惊蜷成小刺球，喂熟苹果丁即舒展。',
+  category: 'pet',
+  domain: 'fauna',
+  baseClass: 'TameablePetArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'pet',
+    'companion',
+    'ranch',
+    'hedgehog',
+    'garden_helper',
+    'slow_life',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.26,
+    withersHeightM: 0.20,
+    crownHeightM: 0.21,
+    voxelSizeMeters: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  createArchetypeMeta,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

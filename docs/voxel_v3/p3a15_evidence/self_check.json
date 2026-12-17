@@ -1,0 +1,74 @@
+{
+  "wave": "P3A15",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c2_wep_tool_mistfen_jade_pestle_alembic",
+      "file": "src/content/packs/weapons_tools/p3w_tool_mistfen_jade_pestle_alembic.js",
+      "status": "PASS",
+      "lod0V": 39412,
+      "lod1V": 11744,
+      "draws": 4,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.315,
+        0.275,
+        0.145
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_tool_mithril_tip_mining_pickaxe",
+      "file": "src/content/packs/weapons_tools/p3w_tool_mithril_tip_mining_pickaxe.js",
+      "status": "PASS",
+      "lod0V": 5496,
+      "lod1V": 3080,
+      "draws": 3,
+      "colors": 47,
+      "minY": 0,
+      "size": [
+        0.608,
+        0.928,
+        0.104
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_tool_pelagic_bamboo_angler_rod",
+      "file": "src/content/packs/weapons_tools/p3w_tool_pelagic_bamboo_angler_rod.js",
+      "status": "PASS",
+      "lod0V": 12988,
+      "lod1V": 4392,
+      "draws": 2,
+      "colors": 24,
+      "minY": 0,
+      "size": [
+        0.288,
+        1.552,
+        0.104
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+      "file": "src/content/packs/weapons_tools/p3w_shd_greyharbor_compass_brass_buckler.js",
+      "status": "PASS",
+      "lod0V": 16568,
+      "lod1V": 5160,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.408,
+        0.408,
+        0.104
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

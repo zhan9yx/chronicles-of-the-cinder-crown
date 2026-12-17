@@ -1,0 +1,74 @@
+{
+  "wave": "P3A11",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c9_exh_parasol_cafe_table_set",
+      "file": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_parasol_cafe_table_set.js",
+      "status": "PASS",
+      "lod0V": 86912,
+      "lod1V": 29656,
+      "draws": 2,
+      "colors": 74,
+      "minY": 0,
+      "size": [
+        1.746,
+        2.286,
+        1.458
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_copperanvil_runic_warhammer",
+      "file": "src/content/packs/weapons_tools/p3w_copperanvil_runic_warhammer.js",
+      "status": "PASS",
+      "lod0V": 17236,
+      "lod1V": 6776,
+      "draws": 3,
+      "colors": 46,
+      "minY": 0,
+      "size": [
+        0.424,
+        1.248,
+        0.184
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_emeraldbough_heartwood_longbow",
+      "file": "src/content/packs/weapons_tools/p3w_emeraldbough_heartwood_longbow.js",
+      "status": "PASS",
+      "lod0V": 10112,
+      "lod1V": 3752,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.2,
+        1.52,
+        0.064
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_greyharbor_brass_guard_cutlass",
+      "file": "src/content/packs/weapons_tools/p3w_greyharbor_brass_guard_cutlass.js",
+      "status": "PASS",
+      "lod0V": 8740,
+      "lod1V": 3324,
+      "draws": 3,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.184,
+        0.896,
+        0.128
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

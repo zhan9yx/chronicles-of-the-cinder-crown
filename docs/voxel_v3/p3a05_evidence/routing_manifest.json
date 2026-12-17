@@ -1,0 +1,29 @@
+{
+  "wave": "P3A05",
+  "routes": [
+    {
+      "id": "c11_mch_redbrick_glass_kiln",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_redbrick_glass_kiln.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_mch_twin_gear_bellows_forge",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_twin_gear_bellows_forge.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mch_water_drop_forge_hammer",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_water_drop_forge_hammer.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_trp_portable_whetstone_forge",
+      "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p3a_portable_whetstone_forge.js",
+      "owner": "neon04"
+    }
+  ]
+}

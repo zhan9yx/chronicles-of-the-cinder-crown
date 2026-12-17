@@ -19,6 +19,8 @@ import { upgradePart2RoadwayEntry } from './mastercraftPart2.js';
 import { pruneAndCountFloatingRoadVoxels } from './roadWaystationVoxelEngine.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_peddler_awning_pack_stall.js';
+import * as _p3Mod0 from './p3a_field_diversion_sluice.js';
+import * as _p3Mod1 from './p3a_mountain_windbreak_hearth.js';
 
 export const PACK_ID = 'pack_c10_roads_bridges_and_waystations';
 export const PACK_VERSION = '1.0.0';
@@ -117,6 +119,8 @@ export {
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c10_rdw_peddler_awning_pack_stall: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([84, 110, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.648, y: 0.0, z: -0.328 }), max: Object.freeze({ x: 0.648, y: 1.68, z: 0.328 }) }) }),
+  c10_rdw_field_diversion_sluice: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([116, 96, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.448, y: 0.0, z: -0.384 }), max: Object.freeze({ x: 0.448, y: 0.752, z: 0.384 }) }), kineticParts: [] }),
+  c10_rdw_mountain_windbreak_hearth: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([128, 96, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0.0, z: -0.384 }), max: Object.freeze({ x: 0.48, y: 0.736, z: 0.384 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

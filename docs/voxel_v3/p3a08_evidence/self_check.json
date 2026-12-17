@@ -1,0 +1,74 @@
+{
+  "wave": "P3A08",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c5_furn_smithy_leather_bellows_coal_forge",
+      "file": "src/content/packs/furnishings/p3a_smithy_leather_bellows_coal_forge.js",
+      "status": "PASS",
+      "lod0V": 80304,
+      "lod1V": 26848,
+      "draws": 3,
+      "colors": 67,
+      "minY": 0,
+      "size": [
+        2.8,
+        2.5,
+        1.6
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c6_home_brick_wood_pottery_kiln",
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_brick_wood_pottery_kiln.js",
+      "status": "PASS",
+      "lod0V": 49752,
+      "lod1V": 20348,
+      "draws": 4,
+      "colors": 33,
+      "minY": 0,
+      "size": [
+        2.44,
+        2.64,
+        1.92
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c6_home_hearthside_bookcase",
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_hearthside_bookcase.js",
+      "status": "PASS",
+      "lod0V": 41516,
+      "lod1V": 25120,
+      "draws": 3,
+      "colors": 78,
+      "minY": 0,
+      "size": [
+        3.06,
+        2.48,
+        0.96
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c6_home_sugar_iron_cauldron_stove",
+      "file": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_sugar_iron_cauldron_stove.js",
+      "status": "PASS",
+      "lod0V": 74820,
+      "lod1V": 22428,
+      "draws": 3,
+      "colors": 31,
+      "minY": 0,
+      "size": [
+        2.16,
+        2.56,
+        1.68
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

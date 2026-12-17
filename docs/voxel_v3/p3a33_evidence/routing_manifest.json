@@ -1,0 +1,29 @@
+{
+  "wave": "P3A33",
+  "routes": [
+    {
+      "id": "c4_ca_wep_runic_forge_maul_hammer",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "module": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c4_eb_inst_moonwillow_curved_lyre_harp",
+      "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+      "module": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_inst_moonwillow_curved_lyre_harp.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c4_eb_wep_yew_heart_recurve_longbow",
+      "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+      "module": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_wep_yew_heart_recurve_longbow.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c4_gh_inst_hexagonal_sea_shanty_concertina",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "module": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_inst_hexagonal_sea_shanty_concertina.js",
+      "owner": "neon04"
+    }
+  ]
+}

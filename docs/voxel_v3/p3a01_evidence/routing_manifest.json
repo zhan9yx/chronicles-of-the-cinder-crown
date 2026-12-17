@@ -1,0 +1,29 @@
+{
+  "wave": "P3A01",
+  "routes": [
+    {
+      "id": "c10_alp_frozen_cascade_brook_rock",
+      "packId": "pack_c10_alpine_snow_and_highland_flora",
+      "module": "src/content/packs/flora/alpine_snow_and_highland_flora/p3a_frozen_cascade_brook_rock.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c10_rdw_field_diversion_sluice",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "module": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_field_diversion_sluice.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mch_quench_fume_hood_trough",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_quench_fume_hood_trough.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c6_enc_old_well_rumble",
+      "packId": "pack_c6_random_encounters_and_copy_audit",
+      "module": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p3a_old_well_rumble.js",
+      "owner": "neon04"
+    }
+  ]
+}

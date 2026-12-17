@@ -1,0 +1,74 @@
+{
+  "wave": "P3A24",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_col_bronze_chime_bellrack",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_bronze_chime_bellrack.js",
+      "status": "PASS",
+      "lod0V": 37620,
+      "lod1V": 11440,
+      "draws": 2,
+      "colors": 29,
+      "minY": 0,
+      "size": [
+        0.558,
+        0.432,
+        0.168
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_clockwork_hurdy_gurdy",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_clockwork_hurdy_gurdy.js",
+      "status": "PASS",
+      "lod0V": 17436,
+      "lod1V": 6108,
+      "draws": 2,
+      "colors": 51,
+      "minY": 0,
+      "size": [
+        0.696,
+        0.186,
+        0.234
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_crown_reed_portative",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_crown_reed_portative.js",
+      "status": "PASS",
+      "lod0V": 22452,
+      "lod1V": 6392,
+      "draws": 2,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.378,
+        0.532,
+        0.252
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_darkcrystal_string_harp",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_darkcrystal_string_harp.js",
+      "status": "PASS",
+      "lod0V": 19240,
+      "lod1V": 6436,
+      "draws": 4,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.416,
+        0.664,
+        0.104
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

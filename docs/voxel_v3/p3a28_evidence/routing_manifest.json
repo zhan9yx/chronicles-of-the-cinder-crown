@@ -1,0 +1,29 @@
+{
+  "wave": "P3A28",
+  "routes": [
+    {
+      "id": "c3_ca_wep_mithril_inlaid_greataxe",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "module": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c3_eb_inst_elderwood_pan_flute",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "module": "src/content/packs/cultures/concord_emerald_bough/p3w_inst_elderwood_pan_flute.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c3_eb_wep_moonbeam_twin_leafblade",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "module": "src/content/packs/cultures/concord_emerald_bough/p3w_wep_moonbeam_twin_leafblade.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c3_gh_inst_bosun_brass_bell_fife",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "module": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_inst_bosun_brass_bell_fife.js",
+      "owner": "neon04"
+    }
+  ]
+}

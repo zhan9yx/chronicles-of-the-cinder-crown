@@ -24,6 +24,10 @@ import {
 } from './deepforgeMesher.js';
 import { DEEPFORGE_ASSET_SPECS } from './deepforgeCatalog.js';
 import { upgradeDeepforgeEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_resonant_basalt_lithophone.js';
+import * as _p3Mod1 from './p3f_steam_slag_furnace_golem.js';
+import * as _p3Mod2 from './p3w_wep_runic_forge_maul_hammer.js';
 
 export const DEEPFORGE_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -527,7 +531,7 @@ const REGISTRY_DISPATCH_BY_BASE_CLASS = Object.freeze({
   HiredNpcStaffContractBase: 'registerHiredNpcStaffContract',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c4_culture_copperanvil_deepforge_railworks',
   packVersion: '1.0.0',
@@ -567,5 +571,12 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_ca_inst_resonant_basalt_lithophone: Object.freeze({ mod: _p3Mod0, vs: 0.007, span: Object.freeze([76, 22, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.238, y: 0.0, z: -0.147 }), max: Object.freeze({ x: 0.238, y: 0.119, z: 0.147 }) }) }),
+  c4_ca_mon_steam_slag_furnace_golem: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.768, y: 0.0, z: -0.432 }), max: Object.freeze({ x: 0.768, y: 2.304, z: 0.432 }) }) }),
+  c4_ca_wep_runic_forge_maul_hammer: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([62, 186, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.108 }), max: Object.freeze({ x: 0.212, y: 1.44, z: 0.108 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

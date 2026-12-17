@@ -56,7 +56,6 @@ import * as la40StarRefractionPlinth from './la40_star_refraction_plinth.js';
 import * as at208DwsStrBronzeHydroHatch from './at2_08_dws_str_bronze_hydro_hatch.js';
 import * as at209DwsStrMinecartSwitchTurnout from './at2_09_dws_str_minecart_switch_turnout.js';
 import { upgrade as _wtHmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
-import * as _wtHmMod0 from './wt_03_broken_chain_zipline_well.js';
 import * as _wtHmMod1 from './hm_04_counterweight_secret_lift.js';
 import * as _wtHmMod2 from './wt_03_darkriver_siphon_sluice.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
@@ -71,6 +70,8 @@ import * as _p2Mod7 from './b6_p2_starhusk_refraction_mantis.js';
 import * as _p2Mod8 from './b6_p2_thunder_magstorm_ray.js';
 import * as _p2Mod9 from './b6_p2_umbral_scythe_spider.js';
 import * as _p2Mod10 from './b6_p2_verdigris_ironeater_golem.js';
+import * as _p3Mod0 from './p3f_mirror_prism_beetle.js';
+import * as _p3Mod1 from './p3a_str_broken_chain_zipline_well.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -1221,7 +1222,6 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c9_dws_str_broken_chain_zipline_well: Object.freeze({ mod: _wtHmMod0, vs: 0.035, span: Object.freeze([112, 108, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -1.96, y: 0, z: -2.24 }), max: Object.freeze({ x: 1.96, y: 3.78, z: 2.24 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "deepwell_bypass_shaft_sump", outlineXZ: Object.freeze([Object.freeze([-0.28167, -1.1]), Object.freeze([0.28167, -1.1]), Object.freeze([0.68, -0.70167]), Object.freeze([0.68, -0.13833]), Object.freeze([0.28167, 0.26]), Object.freeze([-0.28167, 0.26]), Object.freeze([-0.68, -0.13833]), Object.freeze([-0.68, -0.70167])]), bottomY: 0.21, levelY: 0.525, rimY: 1.26, waveM: 0.004 })]), flows: Object.freeze([]) }) }),
   c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _wtHmMod1, vs: 0.04, span: Object.freeze([104, 137, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.08, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.08, y: 5.48, z: 1.76 }) }) }),
   c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.035, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "darkriver_siphon_canal_pool", outlineXZ: Object.freeze([Object.freeze([-0.84, -2.1]), Object.freeze([0.84, -2.1]), Object.freeze([0.84, 2.1]), Object.freeze([-0.84, 2.1])]), bottomY: 0.28, levelY: 0.77, rimY: 1.05, waveM: 0.016 })]), flows: Object.freeze([Object.freeze({ id: "west_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([-0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([-0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) }), Object.freeze({ id: "east_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) })]) }) }),
 });
@@ -1313,6 +1313,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_mon_thunder_magstorm_ray: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -1.353, y: 0.0, z: -1.419 }), max: Object.freeze({ x: 1.353, y: 0.968, z: 1.419 }) }) }),
   c9_dws_mon_umbral_scythe_spider: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.062, y: 0.0, z: -1.512 }), max: Object.freeze({ x: 1.062, y: 0.828, z: 1.512 }) }) }),
   c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -0.672 }), max: Object.freeze({ x: 0.91, y: 1.932, z: 0.672 }) }) }),
+  c9_dws_mon_mirror_prism_beetle: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.018, bounds: Object.freeze({ min: Object.freeze({ x: -0.603, y: 0.0, z: -0.684 }), max: Object.freeze({ x: 0.603, y: 0.666, z: 0.684 }) }) }),
+  c9_dws_str_broken_chain_zipline_well: Object.freeze({ mod: _p3Mod1, vs: 0.035, span: Object.freeze([116, 112, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -1.96, y: 0.0, z: -2.24 }), max: Object.freeze({ x: 1.96, y: 3.78, z: 2.24 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

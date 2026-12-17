@@ -1,0 +1,29 @@
+{
+  "wave": "P3A02",
+  "routes": [
+    {
+      "id": "c7_dw_clockwork_sluice_floodgate",
+      "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+      "module": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p3a_clockwork_sluice_floodgate.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c8_dwb_mech_miasma_exhaust_sluice",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "module": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_miasma_exhaust_sluice.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c8_str_stepped_stone_well",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "module": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_stepped_stone_well.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c9_dws_str_broken_chain_zipline_well",
+      "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p3a_str_broken_chain_zipline_well.js",
+      "owner": "neon04"
+    }
+  ]
+}

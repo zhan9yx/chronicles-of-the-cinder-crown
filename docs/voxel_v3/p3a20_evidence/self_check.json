@@ -1,0 +1,74 @@
+{
+  "wave": "P3A20",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mhg_goldscale_python_spinesword",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_goldscale_python_spinesword.js",
+      "status": "PASS",
+      "lod0V": 16464,
+      "lod1V": 5088,
+      "draws": 4,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.301,
+        1.183,
+        0.077
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_hooktalon_vulture_longbow",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_hooktalon_vulture_longbow.js",
+      "status": "PASS",
+      "lod0V": 8660,
+      "lod1V": 4280,
+      "draws": 2,
+      "colors": 34,
+      "minY": 0,
+      "size": [
+        0.256,
+        1.48,
+        0.064
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_icefang_wolfspine_sword",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_icefang_wolfspine_sword.js",
+      "status": "PASS",
+      "lod0V": 20012,
+      "lod1V": 5992,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.369,
+        1.602,
+        0.099
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_mimic_mantis_scythe_blades",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mimic_mantis_scythe_blades.js",
+      "status": "PASS",
+      "lod0V": 14652,
+      "lod1V": 4808,
+      "draws": 4,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.44,
+        0.736,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

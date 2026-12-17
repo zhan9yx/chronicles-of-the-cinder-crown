@@ -1,0 +1,500 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/p3f_deeppool_snakehead.js
+ * Session 5 Phase 3 - Wave P3F18 - Seat neon02
+ *
+ * Asset: `c7_life_deeppool_snakehead`
+ * Pack: `pack_c7_seasonal_crops_orchards_fish`
+ * Name: 深潭黑乌鳢 / Python-Patterned Deep-Pool Snakehead
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted cylindrical benthic predator (`axialProfile`, `sculptor`, `loftSocketPlug`)
+ *   with flattened snake-like head, slightly protruding lower jaw, glossy wet dark-umber scales
+ *   (`iridescent_scale`), bold python-like irregular jet-black dorsal/lateral blotches, pale
+ *   ash-white belly, continuous long dorsal & anal fins, broad rounded fan caudal fin, and wide
+ *   fan-shaped pectoral fins (`pectoral_L/R`).
+ * - Flexible 5-segment articulating spine & tail chain (`spine_01 -> spine_02 -> spine_03 ->
+ *   tail_01 -> tail_02`) driving sinuous swimming and tail-sweep strikes.
+ * - Full predatory oral cavity, tongue & sharp fine teeth via `oralSculpt` (`oral: mouth.meta`).
+ * - Wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'gel'`), with ventral
+ *   fin/belly baseline strictly flush at `y = 0` on both LOD0 and LOD1.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'c7_life_deeppool_snakehead';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0085;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  strideHz: 1.15,
+  sway: 0.16,
+  lateral: 0.09,
+  counter: 0.06,
+  tailLag: 0.86,
+  crestLag: 0.24,
+  breathHz: 0.52,
+  breath: 0.012,
+  curiosity: 0.28,
+  idle: 'prowl',
+  windup: 0.24,
+  strike: 0.12,
+  recovery: 0.34,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Python-patterned deep-pool snakehead palette (never 0)
+const PAL = Object.freeze({
+  umberDeep: 0x262119,
+  umberMid: 0x383024,
+  umberOlive: 0x4b412e,
+  oliveRim: 0x62553a,
+  pythonBlack: 0x171615,
+  pythonEdge: 0x22201d,
+  bellyAsh: 0xc9c8bf,
+  bellyShade: 0xa6a59a,
+  finMembrane: 0x3d362a,
+  finRay: 0x241f18,
+  finTip: 0x5c523e,
+  pectoralBase: 0x4a4233,
+  pectoralEdge: 0x6e644f,
+  gillSlit: 0x1c1715,
+  eyeAmber: 0xe89422,
+  eyePupil: 0x161210,
+  eyeGlint: 0xfaf7ef,
+  toothIvory: 0xf7f2e6,
+  throat: 0x3b1b22,
+  palate: 0x823b48,
+  gum: 0xa85565,
+  tongue: 0xd16e80,
+});
+
+// Irregular python-like dark blotch centers along dorsal & lateral flanks [z, vCenter, rZ, rV]
+const PYTHON_BLOTCHES = Object.freeze([
+  [26, 0.38, 3.4, 0.36],
+  [18, 0.42, 4.2, 0.38],
+  [13, -0.05, 3.6, 0.32],
+  [5, 0.44, 4.6, 0.4],
+  [-1, -0.08, 4.0, 0.34],
+  [-9, 0.4, 4.5, 0.38],
+  [-15, -0.06, 3.8, 0.32],
+  [-22, 0.38, 4.2, 0.36],
+  [-29, -0.04, 3.5, 0.32],
+  [-34, 0.36, 3.2, 0.34],
+]);
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeSnakehead(x, y, z, v = 0) {
+  const n = hash3(x, y, z);
+  // Ash-white benthic belly with subtle dark speckles
+  if (v < -0.42) {
+    if (n > 0.92) return PAL.umberMid;
+    return v < -0.65 ? PAL.bellyAsh : PAL.bellyShade;
+  }
+
+  // Python-patterned irregular jet-black dorsal & lateral blotches
+  const wobble = Math.sin(z * 0.42 + x * 0.35) * 0.14;
+  for (let i = 0; i < PYTHON_BLOTCHES.length; i++) {
+    const [bz, bv, rz, rv] = PYTHON_BLOTCHES[i];
+    const dz = (z - bz) / rz;
+    const dv = (v - bv) / rv;
+    const d = Math.sqrt(dz * dz + dv * dv) + wobble;
+    if (d <= 0.85) return d > 0.62 ? PAL.pythonEdge : PAL.pythonBlack;
+    if (d <= 1.05 && v > -0.25) return PAL.oliveRim;
+  }
+
+  if (v > 0.55) return n > 0.45 ? PAL.umberDeep : PAL.umberMid;
+  return n > 0.65 ? PAL.umberOlive : n > 0.25 ? PAL.umberMid : PAL.umberDeep;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.28, 0.28], rz: [-0.25, 0.25] }),
+  head: jointLimits('head', false, { rx: [-0.24, 0.26], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.65], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  pectoral_L: jointLimits('pectoral_L', false, { rx: [-0.45, 0.45], ry: [-0.6, 0.5], rz: [-0.45, 0.45] }),
+  pectoral_R: jointLimits('pectoral_R', false, { rx: [-0.45, 0.45], ry: [-0.5, 0.6], rz: [-0.45, 0.45] }),
+  spine_01: jointLimits('spine_01', false, { rx: [-0.22, 0.22], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
+  spine_02: jointLimits('spine_02', false, { rx: [-0.24, 0.24], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  spine_03: jointLimits('spine_03', false, { rx: [-0.26, 0.26], ry: [-0.54, 0.54], rz: [-0.28, 0.28] }),
+  tail_01: jointLimits('tail_01', false, { rx: [-0.28, 0.28], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
+  tail_02: jointLimits('tail_02', false, { rx: [-0.3, 0.3], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
+});
+
+// Aquatic gel-base motionFit contact anchored to ventral torso baseline at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['torso']),
+      at: Object.freeze([0, -10 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Cylindrical predatory snakehead axial profile [z, centreY, rx, ry] (-39 to +38)
+const SNAKEHEAD_PROFILE = axialProfile([
+  [-39, 10.2, 2.0, 3.6],
+  [-30, 10.4, 3.4, 5.2],
+  [-20, 10.6, 5.2, 6.6],
+  [-8, 10.8, 6.6, 7.6],
+  [6, 11.0, 7.4, 8.0],
+  [18, 10.8, 7.6, 7.4],
+  [26, 10.4, 7.2, 5.8],
+  [33, 9.8, 5.8, 4.0],
+  [38, 9.4, 3.6, 2.4],
+]);
+
+// Material-aware bone sculptor for glossy wet fish scales (`iridescent_scale`)
+function createMaterialPart(rigHandle) {
+  return (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (color) g.set(x - a, y - b, z - c, color, mat);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, material: mat, stepsPerSeg: 44 }
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else point(x, y, z, res, 1);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
+}
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const res = fn(x, y, z);
+        if (res == null) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+        else point(x, y, z, res, mat);
+      }
+    }
+  }
+}
+
+/**
+ * Draw continuous snakehead dorsal fin ridge on top of any spine segment.
+ */
+function drawDorsalFinRibbon(point, zStart, zEnd, height = 5) {
+  for (let z = zStart; z <= zEnd; z++) {
+    const [cy, , ry] = SNAKEHEAD_PROFILE(z);
+    const yBase = Math.floor(cy + ry) - 1;
+    const isRay = (Math.abs(z) % 3 === 0);
+    for (let h = 0; h <= height; h++) {
+      const y = yBase + h;
+      const col = h === height ? PAL.finTip : (isRay ? PAL.finRay : PAL.finMembrane);
+      point(0, y, z, col);
+      if (h <= 1) {
+        point(-1, y, z, PAL.finRay);
+        point(1, y, z, PAL.finRay);
+      }
+    }
+  }
+}
+
+/**
+ * Draw continuous snakehead anal fin ribbon underneath posterior spine segments,
+ * reaching strictly flush to y = 0..1 on the deepest section so min.y === 0.
+ */
+function drawAnalFinRibbon(point, zStart, zEnd, yFloor = 0) {
+  for (let z = zStart; z <= zEnd; z++) {
+    const [cy, , ry] = SNAKEHEAD_PROFILE(z);
+    const yTop = Math.ceil(cy - ry) + 1;
+    const isRay = (Math.abs(z) % 3 === 0);
+    for (let y = yFloor; y <= yTop; y++) {
+      const col = y === yFloor ? PAL.finTip : (isRay ? PAL.finRay : PAL.finMembrane);
+      point(0, y, z, col);
+      if (y <= yFloor + 1) {
+        point(-1, y, z, PAL.finRay);
+        point(1, y, z, PAL.finRay);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(SNAKEHEAD_PROFILE, {
+    hinge: [0, 8.4, 27],
+    lip: () => 9.2,
+    tip: 38,
+    baleen: false,
+    skin: (x, y, z) => (y <= 7 ? PAL.bellyShade : shadeSnakehead(x, y, z, 0)),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'aquatic', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+  const partMat = createMaterialPart(rigHandle);
+
+  const plugHead = loftSocketPlug(SNAKEHEAD_PROFILE, 22, -1, 0.34, 2);
+  const plugS1 = loftSocketPlug(SNAKEHEAD_PROFILE, 8, 1, 0.3, 2);
+  const plugS2 = loftSocketPlug(SNAKEHEAD_PROFILE, -4, 1, 0.3, 2);
+  const plugS3 = loftSocketPlug(SNAKEHEAD_PROFILE, -16, 1, 0.3, 2);
+  const plugT1 = loftSocketPlug(SNAKEHEAD_PROFILE, -28, 1, 0.3, 2);
+
+  // 1. TORSO: Broad muscular anterior trunk with gill covers, dorsal fin origin & ventral fins
+  partMat('torso', 'root', [0, 10, 14], [-9, 0, 6], [9, 25, 24], ({ point, loft }) => {
+    loft(SNAKEHEAD_PROFILE, 8, 22, (x, y, z, v) => {
+      // Curved operculum gill slit line near z = 20..21
+      if (z === 21 && Math.abs(x) >= 6 && v > -0.35 && v < 0.35) return PAL.gillSlit;
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+    drawDorsalFinRibbon(point, 8, 16, 4);
+    // Paired small pelvic ventral fins touching y = 0..2 so anterior resting plane is flush
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 3 - 1, 0, 10, s * 3 + 1, 3, 15, (x, y, z) => {
+        if (y === 0 && (z === 10 || z === 15)) return null;
+        return y <= 1 ? PAL.finTip : PAL.finMembrane;
+      });
+    }
+  });
+
+  // 2. HEAD: Flattened snake-like predatory skull, amber eyes & sharp upper teeth
+  partMat('head', 'torso', [0, 10, 22], [-9, 6, 19], [9, 19, 40], ({ point, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
+    loft(SNAKEHEAD_PROFILE, 22, 38, (x, y, z, v, u, depth) => {
+      if (z >= 27) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+
+    mouth.dentition({ point }, true);
+
+    // Predatory amber-orange snakehead eyes perched high on flattened brow + tubular nostrils
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5 - 1, 11, 29, s * 5 + 1, 13, 31, (x, y, z) => {
+        if (y === 13 && z === 31 && x === s * 5) return PAL.eyeGlint;
+        if (y === 12 && z === 30) return PAL.eyePupil;
+        return [PAL.eyeAmber, 'iridescent_scale'];
+      });
+      // Tubular anterior sensory nostrils near snout tip
+      point(s * 2, 12, 36, PAL.umberDeep);
+    }
+  });
+
+  // 3. JAW: Slightly protruding lower snakehead jaw with sharp fine teeth via oralSculpt
+  part('jaw', 'head', [0, 8.4, 27], [-6, 5, 26], [6, 11, 40], ({ point, rod, loft }) => {
+    loft(SNAKEHEAD_PROFILE, 27, 38, mouth.lower);
+    mouth.dentition({ point }, false);
+    mouth.condyle({ point, rod });
+    // Signature slightly jutting snakehead lower chin lip at z = 39
+    fillBox(point, -2, 7, 38, 2, 9, 39, (x, y, z) => {
+      if (y === 9 && z === 39 && Math.abs(x) <= 1) return PAL.toothIvory;
+      return y === 7 ? PAL.bellyShade : PAL.umberDeep;
+    });
+  });
+
+  // 4 & 5. PECTORAL_L / PECTORAL_R: Broad muscular fan-shaped pectoral fins
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -18 : 6;
+    const hiX = s < 0 ? -6 : 18;
+    part(`pectoral_${side}`, 'torso', [s * 7, 7, 19], [loX, 3, 11], [hiX, 11, 21], ({ point }) => {
+      for (let d = 0; d <= 9; d++) {
+        const t = d / 9;
+        const fx = Math.round(s * (7.2 + t * 9.5));
+        const fzCenter = 19 - t * 6.0;
+        const fyCenter = 7.2 - t * 1.4;
+        const halfH = Math.max(1, Math.round(1.5 + Math.sin(t * Math.PI) * 2.2));
+        const halfZ = Math.max(1, Math.round(1.5 + t * 1.5));
+        for (let z = Math.round(fzCenter - halfZ); z <= Math.round(fzCenter + halfZ); z++) {
+          for (let y = Math.round(fyCenter - halfH); y <= Math.round(fyCenter + halfH); y++) {
+            const isEdge = d >= 8 || Math.abs(y - fyCenter) >= halfH;
+            const isRay = (Math.abs(y) % 2 === 0);
+            point(fx, y, z, isEdge ? PAL.pectoralEdge : (isRay ? PAL.finRay : PAL.pectoralBase));
+          }
+        }
+      }
+    });
+  }
+
+  // 6. SPINE_01: Anterior-mid flexible trunk segment with long dorsal fin ribbon
+  partMat('spine_01', 'torso', [0, 11, 8], [-9, 2, -6], [9, 25, 11], ({ point, loft }) => {
+    plugS1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
+    loft(SNAKEHEAD_PROFILE, -4, 8, (x, y, z, v) => {
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+    drawDorsalFinRibbon(point, -4, 8, 5);
+  });
+
+  // 7. SPINE_02: Mid-posterior flexible trunk segment with long dorsal + anal fin flush at y = 0
+  partMat('spine_02', 'spine_01', [0, 11, -4], [-8, 0, -18], [8, 25, -1], ({ point, loft }) => {
+    plugS2.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
+    loft(SNAKEHEAD_PROFILE, -16, -4, (x, y, z, v) => {
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+    drawDorsalFinRibbon(point, -16, -4, 5);
+    drawAnalFinRibbon(point, -16, -5, 0);
+  });
+
+  // 8. SPINE_03: Posterior flexible trunk segment with continuous dorsal + anal fins
+  partMat('spine_03', 'spine_02', [0, 10.5, -16], [-7, 0, -30], [7, 23, -13], ({ point, loft }) => {
+    plugS3.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
+    loft(SNAKEHEAD_PROFILE, -28, -16, (x, y, z, v) => {
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+    drawDorsalFinRibbon(point, -28, -16, 4);
+    drawAnalFinRibbon(point, -28, -16, 1);
+  });
+
+  // 9. TAIL_01: Muscular narrowing caudal peduncle with dorsal & anal fin tapers
+  partMat('tail_01', 'spine_03', [0, 10.2, -28], [-5, 2, -41], [5, 21, -25], ({ point, loft }) => {
+    plugT1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
+    loft(SNAKEHEAD_PROFILE, -39, -28, (x, y, z, v) => {
+      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      return shadeSnakehead(x, y, z, v);
+    });
+    drawDorsalFinRibbon(point, -36, -28, 3);
+    drawAnalFinRibbon(point, -36, -28, 3);
+  });
+
+  // 10. TAIL_02: Signature broad rounded fan-shaped snakehead caudal fin with dark bands
+  part('tail_02', 'tail_01', [0, 10.2, -39], [-3, 1, -53], [3, 20, -37], ({ point }) => {
+    for (let d = 0; d <= 13; d++) {
+      const t = d / 13;
+      const z = -39 - d;
+      // Classic rounded snakehead fan profile (not forked!)
+      const halfH = Math.round(3.6 + Math.sin(Math.min(1, t * 1.08) * Math.PI * 0.72) * 5.6);
+      const yMin = Math.max(1, Math.round(10.2 - halfH));
+      const yMax = Math.min(19, Math.round(10.2 + halfH));
+      for (let y = yMin; y <= yMax; y++) {
+        // Round off rear corners cleanly
+        const dy = (y - 10.2) / (halfH + 0.5);
+        if (t > 0.75 && dy * dy + ((t - 0.75) / 0.28) ** 2 > 1.05) continue;
+        const isBand = (d === 4 || d === 9);
+        const isRay = (Math.abs(y - 10) % 2 === 0);
+        const col = d >= 12 ? PAL.finTip : (isBand ? PAL.pythonBlack : (isRay ? PAL.finRay : PAL.finMembrane));
+        point(0, y, z, col);
+        if (d <= 3) {
+          point(-1, y, z, PAL.finRay);
+          point(1, y, z, PAL.finRay);
+        }
+      }
+    }
+  });
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '深潭黑乌鳢',
+  nameEn: 'Python-Patterned Deep-Pool Snakehead',
+  lore: '老潭水底枯木间静伏的圆筒黑斑猛鱼，头扁似蛇且生命力强悍，喜吞水面青蛙拟饵，片出雪白鱼片煮酸汤极嫩。',
+  category: 'fauna',
+  domain: 'flora',
+  rigCategory: 'aquatic',
+  sizeTier: 'small_fauna',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['flora', 'aquatic', 'fish', 'black_snakehead', 'deep_pool']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

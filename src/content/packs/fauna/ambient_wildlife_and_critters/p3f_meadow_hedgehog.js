@@ -1,0 +1,548 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_meadow_hedgehog.js
+ * Session 5 Phase 3 (Wave P3F06 / Seat neon04) standalone Creature V3.2 module:
+ * `c10_amb_meadow_hedgehog` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Meadow Bristle Hedgehog:
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` plump insectivore
+ *   anatomy (dome-backed body with dense banded brown-and-cream dorsal spine
+ *   mantle, soft warm beige belly and face, tiny tucked tail, pointed snout
+ *   with glossy black nose and bead eyes, articulated `oralSculpt` jaw, and
+ *   small rounded ears).
+ * - Sculpted rows of swept-back banded quills across the pelvis, torso, and
+ *   forehead crown.
+ * - Short nimble 3-segment legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `foot_{FL,FR,BL,BR}`) with tiny paws grounded flush at y = 0,
+ *   `JointConstraints`, and `motionFit` (`preset: 'plantigrade'`, 4 paw
+ *   contacts + `muzzle` anchor) so `graze` brings the pointed snout low to
+ *   forage along the ground.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c10_amb_meadow_hedgehog';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.006;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 2.35,
+  breathHz: 0.54,
+  breath: 0.008,
+  sway: 0.062,
+  counter: 0.068,
+  curiosity: 0.20,
+  tailLag: 0.38,
+  crestLag: 0.20,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'backstep',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Foot pivot sits at y = 3 voxels (0.018m); nimble paw soles rest flush at global y = 0.
+// Head pivot sits at [0, 17, 17]; pointed nose tip sits at [0, 10, 40] -> local [0, -7, 23] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -7 * VOXEL_SIZE, 23 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const HEDGEHOG_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 0.24 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.36], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.36 }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.44 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.30], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.34 }),
+});
+
+const PALETTE = Object.freeze({
+  spineDark: 0x45372d,
+  spineMid: 0x59483b,
+  spineLight: 0x75604f,
+  spineCream: 0xdecab6,
+  spineTip: 0xf0e4d4,
+  furBeige: 0xcfc2b2,
+  furWarm: 0xb89e86,
+  furShade: 0x8a725d,
+  pawDark: 0x635042,
+  claw: 0x3b2f26,
+  noseBlack: 0x1a1412,
+  eye: 0x1a1412,
+  eyeGlint: 0xf4eee6,
+  earInner: 0xd9b39c,
+  gum: 0xb46c72,
+  palate: 0x905056,
+  tongue: 0xca7880,
+});
+
+function quillHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Plump, rounded dome-backed hedgehog trunk (broadest at mid-back, tapering cleanly to rump and shoulders).
+const trunkProfile = axialProfile([
+  [-22, 13.4, 4.4, 4.2],
+  [-18, 15.8, 9.8, 8.8],
+  [-12, 17.6, 12.8, 11.4],
+  [-5, 18.4, 13.6, 12.2],
+  [2, 18.2, 13.0, 11.8],
+  [9, 17.4, 11.2, 10.2],
+  [14, 16.8, 8.6, 8.0],
+  [18, 16.6, 6.2, 6.0],
+]);
+
+// Short sturdy neck tucked beneath the front edge of the spine mantle.
+const neckProfile = axialProfile([
+  [9, 16.6, 7.6, 7.2],
+  [14, 17.2, 7.0, 6.6],
+  [18, 17.8, 6.4, 6.2],
+  [22, 18.2, 5.8, 5.6],
+]);
+
+// Pointed conical hedgehog head sloping cleanly from brow [0, 18, 17] to black nose tip [0, 10.6, 40].
+const headProfile = axialProfile([
+  [11, 17.8, 4.8, 4.8],
+  [15, 18.2, 6.2, 6.0],
+  [19, 18.2, 7.0, 6.6],
+  [23, 17.0, 6.2, 6.0],
+  [27, 15.6, 5.2, 5.2],
+  [31, 14.0, 4.2, 4.2],
+  [35, 12.4, 3.2, 3.2],
+  [38, 11.2, 2.4, 2.4],
+  [40, 10.6, 1.8, 1.8],
+]);
+
+// Tiny stubby hedgehog tail tucked beneath the rear spine skirt.
+const tailProfile = axialProfile([
+  [-27, 10.2, 1.4, 1.4],
+  [-24, 11.6, 2.2, 2.2],
+  [-21, 12.8, 2.8, 2.8],
+  [-17, 13.6, 3.2, 3.2],
+]);
+
+function shadeBody(x, y, z, v, u) {
+  // Soft warm beige fur along belly and lower flanks below spine skirt
+  if (v < -0.18) {
+    const n = quillHash(x + 3, y + 7, z + 11);
+    return v < -0.55 ? PALETTE.furBeige : n > 0.55 ? PALETTE.furWarm : PALETTE.furBeige;
+  }
+  // Dense banded brown-and-cream bristle mantle across upper back and sides
+  const band = ((x * 2 + z * 3 + y * 2 + 200) % 5 + 5) % 5;
+  const n = quillHash(x + 13, y + 19, z + 29);
+  if (band === 0 || (v > 0.65 && n > 0.72)) return PALETTE.spineCream;
+  if (band === 1) return PALETTE.spineDark;
+  if (band === 2) return PALETTE.spineMid;
+  if (band === 3 && Math.abs(u) < 0.85) return PALETTE.spineLight;
+  return n > 0.62 ? PALETTE.spineCream : PALETTE.spineDark;
+}
+
+function shadeHead(x, y, z, v, u) {
+  // Glossy wet black nose button at pointed tip
+  if (z >= 38 && v > -0.25) return PALETTE.noseBlack;
+  // Forehead bristle brow cap
+  if (z <= 22 && v > 0.42) {
+    const band = ((x + z + 100) % 3 + 3) % 3;
+    return band === 0 ? PALETTE.spineCream : band === 1 ? PALETTE.spineDark : PALETTE.spineMid;
+  }
+  // Soft dark-tan eye mask shading along mid-face
+  if (z >= 21 && z <= 30 && v > -0.10 && v < 0.45 && Math.abs(u) > 0.50) {
+    return PALETTE.furShade;
+  }
+  const n = quillHash(x + 5, y + 9, z + 17);
+  if (v > 0.35 && z <= 32) return n > 0.50 ? PALETTE.furWarm : PALETTE.furShade;
+  return n < 0.45 ? PALETTE.furBeige : PALETTE.furWarm;
+}
+
+function sculptDorsalSpines(draw, zStart, zEnd) {
+  // Staggered rows of swept-back banded hedgehog quills over the lofted dome
+  for (let z = zStart; z <= zEnd; z += 3) {
+    const [cy, rx, ry] = trunkProfile(z);
+    for (let deg = -65; deg <= 65; deg += 22) {
+      const rad = (deg * Math.PI) / 180;
+      const jitter = ((z + deg) & 1) ? 0.5 : -0.5;
+      const bx = Math.sin(rad) * (rx * 0.92);
+      const by = cy + Math.cos(rad) * (ry * 0.92);
+      const tx = bx + Math.sin(rad) * 2.2;
+      const ty = by + Math.cos(rad) * 2.2;
+      const tz = z - 2.4 + jitter;
+      draw.rod([[bx, by, z, 1.0], [(bx + tx) * 0.5, (by + ty) * 0.5, (z + tz) * 0.5, 0.85]], PALETTE.spineDark);
+      draw.point(Math.round(tx), Math.round(ty), Math.round(tz), PALETTE.spineTip);
+    }
+  }
+}
+
+function sculptHedgehogPaw(draw, cx, cz) {
+  // Short nimble hedgehog ankle and tiny paw grounded flush at y = 0
+  draw.rod(
+    [
+      [cx, 4.4, cz, 2.0],
+      [cx, 2.4, cz + 0.4, 1.8],
+    ],
+    PALETTE.pawDark,
+  );
+  for (let y = 0; y <= 1; y++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -1; dz <= 2; dz++) {
+        if (Math.abs(dx) === 2 && (dz === -1 || dz === 2)) continue;
+        draw.point(cx + dx, y, cz + dz, PALETTE.pawDark);
+      }
+    }
+  }
+  for (const dx of [-1, 0, 1]) {
+    draw.point(cx + dx, 0, cz + 3, PALETTE.claw);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const mouth = oralSculpt(headProfile, {
+    hinge: [0, 17, 19],
+    lip: (z) => Math.round(16.4 - Math.max(0, z - 19) * 0.34),
+    tip: 39,
+    skin: shadeHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    jointLimits: HEDGEHOG_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Pelvis / Rear Spine Dome (main translating root child)
+  part('pelvis', 'root', [0, 16, -11], [-17, 6, -26], [17, 34, 4], (draw) => {
+    draw.loft(trunkProfile, -22, 2, shadeBody);
+    sculptDorsalSpines(draw, -18, -2);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 6.0, 13.0, -11.0, 4.2],
+          [s * 7.2, 11.4, -11.0, 3.4],
+        ],
+        PALETTE.furWarm,
+      );
+    }
+  });
+
+  // 2. Torso / Front Spine Mantle & Soft Beige Belly
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
+  part('torso', 'pelvis', [0, 16, -2], [-17, 6, -11], [17, 34, 20], (draw) => {
+    draw.loft(trunkProfile, -2, 18, shadeBody);
+    torsoPlug.draw(draw.loft, PALETTE.spineDark);
+    sculptDorsalSpines(draw, 1, 13);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 5.8, 13.0, 9.0, 4.0],
+          [s * 7.0, 11.4, 9.0, 3.2],
+        ],
+        PALETTE.furWarm,
+      );
+    }
+  });
+
+  // 3. Tiny Stubby Tail (`tail_0`)
+  const tailPlug = loftSocketPlug(tailProfile, -22, 1, 0.34, 2);
+  part('tail_0', 'pelvis', [0, 12, -22], [-4, 8, -29], [4, 17, -17], (draw) => {
+    draw.loft(tailProfile, -27, -21, () => PALETTE.pawDark);
+    tailPlug.draw(draw.loft, PALETTE.furShade);
+  });
+
+  // 4. Short Neck (`neck_0`)
+  const neck0Plug = loftSocketPlug(neckProfile, 14, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 17, 14], [-9, 9, 9], [9, 26, 23], (draw) => {
+    draw.loft(neckProfile, 13, 22, shadeHead);
+    neck0Plug.draw(draw.loft, PALETTE.furWarm);
+  });
+
+  // 5. Head (pointed snout, glossy black nose, bead eyes, forehead spines, upper oral cavity)
+  const headPlug = loftSocketPlug(headProfile, 17, -1, 0.44, 2);
+  part('head', 'neck_0', [0, 17, 17], [-10, 7, 11], [10, 28, 42], (draw) => {
+    // Full cheek housing behind jaw hinge (drawn BEFORE oralSculpt)
+    draw.rod([[-6.0, 16.8, 17.2, 4.2], [6.0, 16.8, 17.2, 4.2]], PALETTE.furBeige);
+    headPlug.draw(draw.loft, PALETTE.furWarm);
+    draw.loft(headProfile, 14, 40, mouth.upper);
+
+    // Small forehead crown bristle fringe sweeping back
+    for (let sx = -4; sx <= 4; sx += 2) {
+      draw.rod([[sx, 23.6, 19.5, 0.9], [sx, 25.0, 17.2, 0.75]], PALETTE.spineDark);
+      draw.point(sx, 25, 17, PALETTE.spineTip);
+    }
+
+    for (const s of [-1, 1]) {
+      // Glossy dark bead eyes with crisp specular catchlight
+      draw.point(s * 5, 18, 26, PALETTE.eye);
+      draw.point(s * 5, 18, 27, PALETTE.eye);
+      draw.point(s * 5, 19, 27, PALETTE.eyeGlint);
+    }
+  });
+
+  // 6. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
+  part('jaw', 'head', [0, 17, 19], [-8, 7, 14], [8, 21, 40], (draw) => {
+    draw.loft(headProfile, 18, 39, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 7 & 8. Small Rounded Hedgehog Ears (`ear_L`, `ear_R`)
+  for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {
+    const xLo = s < 0 ? -11 : 2;
+    const xHi = s < 0 ? -2 : 11;
+    part(name, 'head', [s * 5, 22, 18], [xLo, 19, 15], [xHi, 27, 21], (draw) => {
+      draw.rod(
+        [
+          [s * 4.4, 21.8, 18.0, 1.9],
+          [s * 6.8, 23.4, 18.0, 1.8],
+          [s * 8.0, 24.4, 18.2, 1.2],
+        ],
+        PALETTE.furShade,
+      );
+      draw.point(s * 7, 23, 19, PALETTE.earInner);
+    });
+  }
+
+  // 9-14. Forelegs: Short Nimble Upper Arm -> Lower Foreleg (y >= 3) -> Tiny Paw (y = 0..5)
+  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
+    const cx = s * 7;
+    const cz = 9;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'torso', [cx, 11, cz], [cx - 4, 6, cz - 4], [cx + 4, 16, cz + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.4, 13.2, cz, 3.4],
+          [cx, 10.2, cz, 2.6],
+          [cx, 7.6, cz, 2.2],
+        ],
+        PALETTE.furWarm,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 8, cz], [cx - 3, 3, cz - 3], [cx + 3, 11, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 9.2, cz, 2.2],
+          [cx, 6.2, cz, 2.0],
+          [cx, 4.0, cz, 1.9],
+        ],
+        PALETTE.pawDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, cz], [cx - 3, 0, cz - 2], [cx + 3, 5, cz + 4], (draw) => {
+      sculptHedgehogPaw(draw, cx, cz);
+    });
+  }
+
+  // 15-20. Hindlegs: Short Nimble Thigh -> Lower Shin (y >= 3) -> Tiny Paw (y = 0..5)
+  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
+    const cx = s * 7;
+    const cz = -11;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'pelvis', [cx, 11, cz], [cx - 4, 6, cz - 4], [cx + 4, 16, cz + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.6, 13.4, cz, 3.6],
+          [cx, 10.2, cz, 2.8],
+          [cx, 7.6, cz, 2.3],
+        ],
+        PALETTE.furWarm,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 8, cz], [cx - 3, 3, cz - 3], [cx + 3, 11, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 9.2, cz, 2.3],
+          [cx, 6.2, cz, 2.0],
+          [cx, 4.0, cz, 1.9],
+        ],
+        PALETTE.pawDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, cz], [cx - 3, 0, cz - 2], [cx + 3, 5, cz + 4], (draw) => {
+      sculptHedgehogPaw(draw, cx, cz);
+    });
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.10, y: 0, z: -0.18 }),
+  max: Object.freeze({ x: 0.10, y: 0.21, z: 0.25 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.11,
+  height: 0.22,
+  center: Object.freeze({ x: 0, y: 0.11, z: 0.02 }),
+});
+
+export function createArchetypeMeta() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ASSET_ID,
+    name: '草甸小刺猬',
+    nameEn: 'Meadow Bristle Hedgehog',
+    lore: '夜行于田园篱笆与落叶草甸的短腿小兽，背披密实褐白硬棘，入夜沿着腐木嗅寻甲虫、蜗牛与落果。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'c10_ambient_wildlife', 'forest_meadow', 'hedgehog'],
+    rigCategory: 'small_mammal',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.24,
+    voxelSize: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'insectivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  i18nKey: `pack.fauna.ambient_wildlife_and_critters.${ASSET_ID}.name`,
+  i18nLoreKey: `pack.fauna.ambient_wildlife_and_critters.${ASSET_ID}.lore`,
+  name: '草甸小刺猬',
+  nameEn: 'Meadow Bristle Hedgehog',
+  lore: '夜行于田园篱笆与落叶草甸的短腿小兽，背披密实褐白硬棘，入夜沿着腐木嗅寻甲虫、蜗牛与落果。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  defaultPolityId: 'kingdom_morningstar',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'c10_ambient_wildlife',
+    'forest_meadow',
+    'hedgehog',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'small_mammal',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.24,
+    withersHeightM: 0.20,
+    crownHeightM: 0.21,
+    voxelSizeMeters: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'insectivore',
+    familyId: 'fam_c10_meadow_insectivore',
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  createArchetypeMeta,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

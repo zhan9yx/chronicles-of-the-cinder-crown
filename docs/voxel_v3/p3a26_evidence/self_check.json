@@ -1,0 +1,74 @@
+{
+  "wave": "P3A26",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_col_pearwood_bentneck_pipa",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_pearwood_bentneck_pipa.js",
+      "status": "PASS",
+      "lod0V": 49176,
+      "lod1V": 14272,
+      "draws": 3,
+      "colors": 44,
+      "minY": 0,
+      "size": [
+        0.882,
+        0.144,
+        0.294
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_silverbell_hand_tambour",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_silverbell_hand_tambour.js",
+      "status": "PASS",
+      "lod0V": 17944,
+      "lod1V": 5420,
+      "draws": 2,
+      "colors": 23,
+      "minY": 0,
+      "size": [
+        0.375,
+        0.065,
+        0.275
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_steppe_horsehead_fiddle",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_steppe_horsehead_fiddle.js",
+      "status": "PASS",
+      "lod0V": 25356,
+      "lod1V": 8644,
+      "draws": 2,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.294,
+        1.022,
+        0.126
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_as_inst_crystal_chime_celesta_box",
+      "file": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_inst_crystal_chime_celesta_box.js",
+      "status": "PASS",
+      "lod0V": 11380,
+      "lod1V": 2916,
+      "draws": 4,
+      "colors": 19,
+      "minY": 0,
+      "size": [
+        0.336,
+        0.246,
+        0.228
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

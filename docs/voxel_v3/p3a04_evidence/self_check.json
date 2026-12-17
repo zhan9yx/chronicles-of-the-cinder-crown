@@ -1,0 +1,74 @@
+{
+  "wave": "P3A04",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c10_cst_brine_lift_windwheel",
+      "file": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_brine_lift_windwheel.js",
+      "status": "PASS",
+      "lod0V": 68312,
+      "lod1V": 28112,
+      "draws": 3,
+      "colors": 52,
+      "minY": 0,
+      "size": [
+        4.32,
+        4.88,
+        3.36
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c10_cst_ironpan_salt_hearth",
+      "file": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_ironpan_salt_hearth.js",
+      "status": "PASS",
+      "lod0V": 62556,
+      "lod1V": 22276,
+      "draws": 3,
+      "colors": 79,
+      "minY": 0,
+      "size": [
+        1.096,
+        0.96,
+        0.832
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c10_rdw_mountain_windbreak_hearth",
+      "file": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_mountain_windbreak_hearth.js",
+      "status": "PASS",
+      "lod0V": 49484,
+      "lod1V": 19328,
+      "draws": 3,
+      "colors": 47,
+      "minY": 0,
+      "size": [
+        0.96,
+        0.736,
+        0.768
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c11_mch_malt_roast_stir_kiln",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_malt_roast_stir_kiln.js",
+      "status": "PASS",
+      "lod0V": 86648,
+      "lod1V": 31000,
+      "draws": 3,
+      "colors": 30,
+      "minY": 0,
+      "size": [
+        2.16,
+        2.64,
+        1.76
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

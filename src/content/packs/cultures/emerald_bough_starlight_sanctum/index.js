@@ -27,6 +27,8 @@ import { buildStarlightSanctumVisual } from './starlightSanctumMesher.js';
 import { upgradeStarlightSanctumEntry } from './mastercraftPart1.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './b6_p2_emerald_glade_fawn.js';
+import * as _p3Mod0 from './p3w_inst_moonwillow_curved_lyre_harp.js';
+import * as _p3Mod1 from './p3w_wep_yew_heart_recurve_longbow.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -188,6 +190,8 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_eb_pet_emerald_glade_fawn: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.16675, y: 0.0, z: -0.4427 }), max: Object.freeze({ x: 0.16675, y: 0.69, z: 0.4427 }) }) }),
+  c4_eb_inst_moonwillow_curved_lyre_harp: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([76, 98, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1825, y: 0.0, z: -0.0325 }), max: Object.freeze({ x: 0.1825, y: 0.475, z: 0.0325 }) }) }),
+  c4_eb_wep_yew_heart_recurve_longbow: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([64, 204, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.088, y: 0.0, z: -0.028 }), max: Object.freeze({ x: 0.088, y: 1.568, z: 0.028 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

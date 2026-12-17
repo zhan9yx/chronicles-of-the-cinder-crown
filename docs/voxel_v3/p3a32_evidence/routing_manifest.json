@@ -1,0 +1,29 @@
+{
+  "wave": "P3A32",
+  "routes": [
+    {
+      "id": "c4_as_wep_astrolabe_censer_flail_mace",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "module": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c4_cw_inst_handcrank_hurdy_gurdy_lute",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "module": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3w_inst_handcrank_hurdy_gurdy_lute.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c4_cw_wep_telescopic_surveyor_halberd_rod",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "module": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3w_wep_telescopic_surveyor_halberd_rod.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c4_ca_inst_resonant_basalt_lithophone",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "module": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_inst_resonant_basalt_lithophone.js",
+      "owner": "neon04"
+    }
+  ]
+}

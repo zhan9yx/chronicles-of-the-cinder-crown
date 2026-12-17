@@ -1,0 +1,74 @@
+{
+  "wave": "P3A02",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c7_dw_clockwork_sluice_floodgate",
+      "file": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p3a_clockwork_sluice_floodgate.js",
+      "status": "PASS",
+      "lod0V": 45380,
+      "lod1V": 20216,
+      "draws": 3,
+      "colors": 39,
+      "minY": 0,
+      "size": [
+        5.12,
+        4.52,
+        3.84
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c8_dwb_mech_miasma_exhaust_sluice",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_miasma_exhaust_sluice.js",
+      "status": "PASS",
+      "lod0V": 13528,
+      "lod1V": 6484,
+      "draws": 4,
+      "colors": 26,
+      "minY": 0,
+      "size": [
+        0.816,
+        0.768,
+        0.544
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c8_str_stepped_stone_well",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_stepped_stone_well.js",
+      "status": "PASS",
+      "lod0V": 58524,
+      "lod1V": 23644,
+      "draws": 2,
+      "colors": 22,
+      "minY": 0,
+      "size": [
+        0.92,
+        0.864,
+        0.92
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c9_dws_str_broken_chain_zipline_well",
+      "file": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p3a_str_broken_chain_zipline_well.js",
+      "status": "PASS",
+      "lod0V": 51224,
+      "lod1V": 24148,
+      "draws": 3,
+      "colors": 26,
+      "minY": 0,
+      "size": [
+        3.92,
+        3.78,
+        4.48
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,400 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c8_rnch_homestead_sheepdog';
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE = 0.014;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 2.02,
+  breathHz: 0.44,
+  breath: 0.015,
+  sway: 0.056,
+  lateral: 0.025,
+  counter: 0.048,
+  tailLag: 0.64,
+  curiosity: 0.22,
+  windup: 0.28,
+  strike: 0.16,
+  recovery: 0.44,
+});
+
+function makePalette() {
+  return {
+    coatBlack: paint('fur', 0x22201e),
+    coatCharcoal: paint('fur', 0x33302d),
+    coatSable: paint('fur', 0x8f5b34),
+    coatWhite: paint('fur', 0xf2eee6),
+    coatCream: paint('fur', 0xe2dcd0),
+    collarRed: paint('silk', 0xb32424),
+    tagBrass: paint('metal', 0xe2b23c),
+    eyeWarm: paint('glaze', 0x4a2c16),
+    noseWet: paint('glaze', 0x181616),
+    pawPad: paint('ashlar', 0x262120),
+    oralGumHex: 0xa84a5a,
+    oralPalateHex: 0x7d3240,
+    oralTongueHex: 0xd9687c,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  return axialProfile([
+    [-24, 30.0, 6.2, 6.4],
+    [-15, 32.0, 8.8, 8.6],
+    [-3, 30.8, 8.0, 8.2],
+    [9, 32.0, 9.6, 9.6],
+    [18, 34.5, 8.4, 8.6],
+    [24, 40.5, 6.4, 6.6],
+    [30, 44.5, 6.6, 6.2],
+    [35, 43.2, 5.4, 5.2],
+    [40, 41.2, 3.8, 4.0],
+    [44, 40.5, 3.0, 3.0],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', 'x', { x: [-0.28, 0.30], y: [-0.28, 0.28], z: [-0.20, 0.20] }),
+    torso: jointLimits('torso', 'x', { x: [-0.28, 0.30], y: [-0.30, 0.30], z: [-0.20, 0.20] }),
+    neck: jointLimits('neck', 'x', { x: [-0.45, 0.95], y: [-0.55, 0.55], z: [-0.28, 0.28] }),
+    head: jointLimits('head', 'x', { x: [-0.45, 0.72], y: [-0.55, 0.55], z: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', 'x', { x: [-0.06, 0.56], y: [-0.10, 0.10], z: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', 'y', { x: [-0.55, 0.70], y: [-0.75, 0.75], z: [-0.35, 0.35] }),
+    tail_1: jointLimits('tail_1', 'y', { x: [-0.55, 0.65], y: [-0.75, 0.75], z: [-0.35, 0.35] }),
+    tail_2: jointLimits('tail_2', 'y', { x: [-0.55, 0.65], y: [-0.75, 0.75], z: [-0.35, 0.35] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.22, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FL_paw: jointLimits('leg_FL_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.22, 1.15], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_FR_paw: jointLimits('leg_FR_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-1.00, 0.40], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BL_paw: jointLimits('leg_BL_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.90, 0.90], y: [-0.22, 0.22], z: [-0.22, 0.22] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-1.00, 0.40], y: [-0.16, 0.16], z: [-0.16, 0.16] }),
+    leg_BR_paw: jointLimits('leg_BR_paw', 'x', { x: [-0.55, 0.55], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'canid',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'collar_tag', bone: 'neck', at: [0, -5 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'muzzle', bone: 'head', at: [0, -4 * vs, 14 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applySheepdogMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Loyal bushy wagging sheepdog tail
+  const tail = ['tail_0', 'tail_1', 'tail_2'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 4.8 - i * 0.55;
+    if (a === 'sleep') {
+      j.rotation.y += 0.24;
+      j.rotation.x -= 0.14;
+    } else if (a === 'prowl') {
+      j.rotation.x -= 0.10;
+      j.rotation.y += 0.14 * Math.sin(ph * 0.6);
+    } else {
+      j.rotation.y += 0.36 * Math.sin(ph);
+      j.rotation.x += 0.10 * Math.cos(ph * 0.7);
+    }
+  }
+
+  // Graze brings muzzle low toward ground to sniff or eat from oat-broth bowl
+  if (a === 'graze') {
+    const lap = Math.sin(t * 4.2);
+    if (n.neck) n.neck.rotation.x += 0.66 + 0.08 * Math.sin(t * 1.2);
+    if (n.head) n.head.rotation.x += 0.32 - 0.05 * Math.sin(t * 1.2);
+    if (n.jaw) n.jaw.rotation.x += 0.12 + 0.10 * Math.abs(lap);
+  } else if (a === 'prowl') {
+    // Classic border-collie herding crouch
+    if (n.neck) n.neck.rotation.x += 0.28;
+    if (n.head) n.head.rotation.x -= 0.16;
+  } else if (a === 'roar' || a === 'special' || a === 'attack_bite' || a === 'attack') {
+    // Alert herding bark / bite snap
+    const bark = Math.max(0, Math.sin(t * 6.4));
+    if (n.neck) n.neck.rotation.x -= 0.14 * bark;
+    if (n.jaw) n.jaw.rotation.x += 0.44 * bark;
+  } else if (a === 'sleep') {
+    if (n.neck) n.neck.rotation.x += 0.42;
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const dogBodySkin = (x, y, z, v, u) => {
+    // Thick white chest ruff & belly
+    if (v < -0.25 || (z >= 13 && v < 0.25)) return pal.coatWhite(x, y, z);
+    // Warm sable-tan flank transition trim
+    if (v >= -0.25 && v < 0.05 && Math.abs(u) > 0.45) return pal.coatSable(x, y, z);
+    return ((x + y + z) & 3) === 0 ? pal.coatCharcoal(x, y, z) : pal.coatBlack(x, y, z);
+  };
+
+  const dogHeadSkin = (x, y, z, v, u) => {
+    // Iconic white sheepdog forehead blaze & white muzzle collar
+    if (Math.abs(x) <= 1 && z >= 32) return pal.coatWhite(x, y, z);
+    if (z >= 38 && v < 0.35) return pal.coatWhite(x, y, z);
+    // Warm sable cheeks & eyebrow spots
+    if (z >= 33 && z <= 39 && Math.abs(u) > 0.45 && v < 0.15) return pal.coatSable(x, y, z);
+    return pal.coatBlack(x, y, z);
+  };
+
+  const jawHinge = [0, 40, 32];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 41.4 - (z - 32) * 0.14,
+    tip: 44,
+    baleen: false,
+    skin: dogHeadSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applySheepdogMotion,
+    },
+  );
+
+  // sculptor() automatically registers virtual root at [0, 0, 0]
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (shaggy black-and-sable hindquarters with feathered breeches)
+  const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 31, -14], [-11, 20, -26], [11, 43, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -24, -1, dogBodySkin);
+    pelvisPlug.draw(loft, pal.coatCharcoal);
+  });
+
+  // 2. Torso (shaggy black saddle, sable trim & thick fluffy white chest ruff)
+  const torsoBackPlug = loftSocketPlug(profile, -2, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 18, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 31, 2], [-12, 20, torsoBackPlug.from - 2], [12, 45, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -2, 18, dogBodySkin);
+    torsoBackPlug.draw(loft, pal.coatCharcoal);
+    torsoFrontPlug.draw(loft, pal.coatCharcoal);
+    // Thick ruffled fluffy white sheepdog chest mane
+    rod([[0, 32, 15, 7.2], [0, 30, 20, 6.4], [0, 27, 17, 5.2]], pal.coatWhite);
+  });
+
+  // 3. Neck (shaggy white-and-black ruff + red woven ranch collar with brass tag)
+  const neckBackPlug = loftSocketPlug(profile, 18, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 30, 1, 0.20, 2);
+  part('neck', 'torso', [0, 35, 18], [-9, 25, neckBackPlug.from - 2], [9, 51, neckFrontPlug.to + 2], ({ point, loft }) => {
+    loft(profile, 18, 30, dogBodySkin);
+    neckBackPlug.draw(loft, pal.coatCharcoal);
+    neckFrontPlug.draw(loft, pal.coatCharcoal);
+    // Red woven ranch collar encircling neck
+    box(point, -7, 34, 22, 7, 46, 25, pal.collarRed);
+    // Gleaming round brass ranch ID tag hanging below throat
+    box(point, -2, 31, 24, 2, 34, 27, pal.tagBrass);
+  });
+
+  // 4. Head (OralSculpt upper mouth, floppy dark ears, white blaze, warm eyes & glossy black nose)
+  const headPlug = loftSocketPlug(profile, 30, -1, 0.20, 2);
+  part('head', 'neck', [0, 44, 30], [-10, 35, headPlug.from - 2], [10, 54, 46], ops => {
+    const { point, rod, loft } = ops;
+    loft(profile, 30, 44, mouth.upper);
+    headPlug.draw(loft, pal.coatCharcoal);
+    mouth.dentition(ops, true);
+    for (const side of [-1, 1]) {
+      // Floppy folded dark sheepdog ears rising then drooping softly at tips
+      rod([
+        [side * 4.5, 48.5, 31.0, 1.9],
+        [side * 7.2, 51.0, 32.0, 1.8],
+        [side * 8.4, 46.5, 33.5, 1.6],
+        [side * 8.2, 43.0, 34.5, 1.2],
+      ], pal.coatBlack);
+      // Warm chestnut-brown loyal eyes + sable eyebrow spots
+      box(point, side * 4, 44, 35, side * 5, 46, 37, pal.eyeWarm);
+      box(point, side * 3, 46, 35, side * 4, 47, 36, pal.coatSable);
+    }
+    // Glossy black wet dog nose
+    box(point, -1, 40, 44, 1, 42, 45, pal.noseWet);
+  });
+
+  // 5. Jaw (OralSculpt lower jaw + solid white lower chin for LOD1 robustness)
+  part('jaw', 'head', jawHinge, [-6, 34, 31], [6, 43, 45], ops => {
+    const { point, loft } = ops;
+    loft(profile, jawHinge[2], 44, mouth.lower);
+    mouth.condyle(ops);
+    mouth.dentition(ops, false);
+    // Solid white-furred lower chin (guarantees non-empty LOD1)
+    box(point, -3, 36, 33, 3, 39, 42, pal.coatWhite);
+  });
+
+  // 6. Bushy Wagging 3-Segment Sheepdog Tail (tail_0 -> tail_1 -> tail_2)
+  part('tail_0', 'pelvis', [0, 32, -23], [-5, 25, -34], [5, 36, -21], ({ rod }) => {
+    rod([[0, 32, -23, 2.8], [0, 30, -32, 3.0]], pal.coatBlack);
+  });
+
+  part('tail_1', 'tail_0', [0, 30, -32], [-5, 24, -43], [5, 36, -30], ({ rod }) => {
+    rod([[0, 30, -32, 3.0], [0, 31, -41, 3.1]], pal.coatSable);
+  });
+
+  part('tail_2', 'tail_1', [0, 31, -41], [-5, 27, -52], [5, 40, -39], ({ rod }) => {
+    // Classic bright white-tipped shepherd brush tail
+    rod([[0, 31, -41, 3.0], [0, 36, -49, 2.2]], pal.coatWhite);
+  });
+
+  // 7. Four Sturdy 3-Segment Canid Legs (white socks & padded paws flush at y = 0 on LOD0 & LOD1)
+  // Using even paw pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
+  const legs = [
+    { key: 'FL', parent: 'torso', hip: [-7, 27, 13], knee: [-7, 15, 13], ankle: [-7, 6, 14], footZ: 15 },
+    { key: 'FR', parent: 'torso', hip: [7, 27, 13], knee: [7, 15, 13], ankle: [7, 6, 14], footZ: 15 },
+    { key: 'BL', parent: 'pelvis', hip: [-7, 28, -16], knee: [-7, 15, -20], ankle: [-7, 6, -18], footZ: -17 },
+    { key: 'BR', parent: 'pelvis', hip: [7, 28, -16], knee: [7, 15, -20], ankle: [7, 6, -18], footZ: -17 },
+  ];
+
+  for (const leg of legs) {
+    const [hx, hy, hz] = leg.hip;
+    const [kx, ky, kz] = leg.knee;
+    const [ax, ay, az] = leg.ankle;
+
+    part(
+      `leg_${leg.key}_upper`,
+      leg.parent,
+      leg.hip,
+      [hx - 5, ky - 4, Math.min(hz, kz) - 5],
+      [hx + 5, hy + 5, Math.max(hz, kz) + 5],
+      ({ rod }) => {
+        rod([[hx, hy, hz, 3.6], [kx, ky, kz, 2.6]], pal.coatBlack);
+        // Warm sable leg feathering
+        rod([[hx, hy - 3, hz - 1.5, 2.4], [kx, ky, kz - 1.2, 2.0]], pal.coatSable);
+      },
+    );
+
+    part(
+      `leg_${leg.key}_lower`,
+      `leg_${leg.key}_upper`,
+      leg.knee,
+      [kx - 4, ay - 3, Math.min(kz, az) - 4],
+      [kx + 4, ky + 3, Math.max(kz, az) + 4],
+      ({ rod }) => {
+        rod([[kx, ky, kz, 2.5], [ax, ay, az, 2.1]], pal.coatWhite);
+      },
+    );
+
+    part(
+      `leg_${leg.key}_paw`,
+      `leg_${leg.key}_lower`,
+      leg.ankle,
+      [ax - 4, 0, Math.min(az, leg.footZ) - 4],
+      [ax + 4, ay + 3, Math.max(az, leg.footZ) + 4],
+      ({ point, rod }) => {
+        rod([[ax, ay, az, 2.1], [ax, 3, leg.footZ, 2.4]], pal.coatWhite);
+        // Sturdy padded sheepdog paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
+        box(point, ax - 3, 0, leg.footZ - 2, ax + 3, 2, leg.footZ + 3, pal.coatWhite);
+        box(point, ax - 2, 0, leg.footZ - 1, ax + 2, 1, leg.footZ + 2, pal.pawPad);
+      },
+    );
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '看家牧羊犬',
+  nameEn: 'Homestead Herding Sheepdog',
+  category: 'fauna',
+  rigCategory: 'quadruped',
+  sizeTier: 'medium_herd_predator',
+  sculptArchetype: 'herding_sheepdog',
+  habitatMedium: 'terrestrial',
+  dietType: 'carnivore',
+  voxelSizeMeters: VOXEL_SIZE,
+  lore: '每日喂一碗骨汤燕麦粥便精神抖擞，傍晚能将散落草坡的绵羊聚拢归栏，夜间巡守禽舍驱赶野鼬。',
+  tags: Object.freeze(['fauna', 'pet', 'c8_ranch', 'sheepdog', 'canid']),
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

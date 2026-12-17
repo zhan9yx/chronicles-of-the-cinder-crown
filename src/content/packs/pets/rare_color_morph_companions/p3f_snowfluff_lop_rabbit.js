@@ -1,0 +1,370 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c9_pet_snowfluff_lop_rabbit';
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.009;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'special',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 2.25,
+  breathHz: 0.56,
+  breath: 0.018,
+  sway: 0.056,
+  lateral: 0.028,
+  counter: 0.044,
+  tailLag: 0.52,
+  curiosity: 0.28,
+  windup: 0.22,
+  strike: 0.14,
+  recovery: 0.40,
+});
+
+function makePalette() {
+  return {
+    snowFluff: paint('fur', 0xf9f8f5),
+    warmFluff: paint('fur', 0xedeae2),
+    brightSnow: paint('fur', 0xfdfcf9),
+    earPink: paint('ashlar', 0xf0b2be),
+    nosePink: paint('glaze', 0xee96a4),
+    rubyEye: paint('glaze', 0x9c1c30),
+    eyeGlint: paint('glaze', 0xfafcff),
+    toothIvory: paint('ashlar', 0xf7f2e4),
+    ribbonIceBlue: paint('silk', 0x7ab4e2),
+    ribbonShadow: paint('silk', 0x5288b8),
+    silverBell: paint('metal', 0xdce4ee),
+    pawPink: paint('ashlar', 0xeab6c0),
+    oralGumHex: 0xd87c8a,
+    oralPalateHex: 0xb45c6a,
+    oralTongueHex: 0xf092a0,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Plump, round snow-ball lop rabbit silhouette with arched back, fluffy dewlap & cute rounded head
+  return axialProfile([
+    [-19, 13.5, 6.2, 6.0],
+    [-11, 17.5, 9.6, 9.2],
+    [-1, 17.8, 9.2, 9.0],
+    [8, 17.4, 8.2, 8.2],
+    [14, 19.2, 6.8, 6.8],
+    [19, 22.8, 6.4, 6.2],
+    [24, 24.4, 6.6, 6.2],
+    [28, 23.6, 5.6, 5.4],
+    [32, 22.2, 3.8, 3.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.36, 0.38], ry: [-0.30, 0.30], rz: [-0.20, 0.20] }),
+    torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
+    neck: jointLimits('neck', false, { rx: [-0.48, 0.92], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
+    head: jointLimits('head', false, { rx: [-0.46, 0.70], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.42], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.42, 0.42], ry: [-0.28, 0.28], rz: [-0.52, 0.52] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.42, 0.42], ry: [-0.28, 0.28], rz: [-0.52, 0.52] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.40, 0.45], ry: [-0.42, 0.42], rz: [-0.28, 0.28] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.34, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.34, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.88, 0.85], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.88, 0.85], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'plantigrade',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -6 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -6 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'pet_head_pat', bone: 'head', at: [0, 6 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, -2 * vs, 10 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyLopRabbitMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Long soft lop ears bounce gently during hopping and sway while nibbling
+  const hopEar = (a === 'run' || a === 'walk') ? 0.24 * Math.sin(t * 7.8) : 0.06 * Math.sin(t * 2.8);
+  if (n.ear_L) {
+    n.ear_L.rotation.z -= hopEar;
+    n.ear_L.rotation.x += a === 'graze' ? 0.18 : 0.04 * Math.cos(t * 2.4);
+  }
+  if (n.ear_R) {
+    n.ear_R.rotation.z += hopEar;
+    n.ear_R.rotation.x += a === 'graze' ? 0.18 : 0.04 * Math.cos(t * 2.4);
+  }
+
+  // Cottonball tail wiggle
+  if (n.tail_0) {
+    n.tail_0.rotation.y += (a === 'sleep' ? 0.04 : 0.18) * Math.sin(t * 5.2);
+    n.tail_0.rotation.x += 0.08 * Math.cos(t * 4.2);
+  }
+
+  // Graze lowers pink twitching nose close to ground for rapid clover nibbling
+  if (a === 'graze') {
+    const nibble = Math.sin(t * 7.6);
+    if (n.torso) n.torso.rotation.x += 0.16;
+    if (n.neck) n.neck.rotation.x += 0.64 + 0.05 * nibble;
+    if (n.head) n.head.rotation.x += 0.34 - 0.04 * nibble;
+    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.09 * Math.abs(nibble);
+  } else if (a === 'special') {
+    // Playful rabbit binky / upright curiosity nose-twitch
+    if (n.torso) n.torso.rotation.x -= 0.20;
+    if (n.neck) n.neck.rotation.x -= 0.18;
+    if (n.head) n.head.rotation.y += 0.22 * Math.sin(t * 3.4);
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const nip = Math.max(0, Math.sin(t * 7.4));
+    if (n.jaw) n.jaw.rotation.x += 0.34 * nip;
+  } else if (a === 'sleep') {
+    if (n.neck) n.neck.rotation.x += 0.38;
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Pure snowy-white fluffy coat with soft warm-ivory underside shading
+  const rabbitSkin = (x, y, z, v) => {
+    if (v < -0.35) return pal.warmFluff(x, y, z);
+    if (v > 0.55) return pal.brightSnow(x, y, z);
+    return pal.snowFluff(x, y, z);
+  };
+
+  const jawHinge = [0, 21, 24];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 22.8 - (z - 24) * 0.06,
+    tip: 32,
+    baleen: false,
+    skin: rabbitSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyLopRabbitMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (round plush snowball hindquarters)
+  const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 16, -11], [-12, 8, -22], [12, 29, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -19, -2, rabbitSkin);
+    pelvisPlug.draw(loft, pal.snowFluff);
+  });
+
+  // 2. Torso (round plump snowfluff barrel + plush chest dewlap)
+  const torsoBackPlug = loftSocketPlug(profile, -3, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 14, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 17, 4], [-11, 8, torsoBackPlug.from - 2], [11, 29, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -3, 14, rabbitSkin);
+    torsoBackPlug.draw(loft, pal.snowFluff);
+    torsoFrontPlug.draw(loft, pal.brightSnow);
+    // Soft snowy rabbit dewlap ruff under chest
+    rod([[0, 13.5, 13.0, 4.4], [0, 14.8, 15.5, 3.8]], pal.brightSnow);
+  });
+
+  // 3. Neck (short plush neck + ice-blue silk ribbon bow & tiny silver bell)
+  const neckBackPlug = loftSocketPlug(profile, 14, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 22, 1, 0.22, 2);
+  part('neck', 'torso', [0, 19, 15], [-9, 12, neckBackPlug.from - 2], [9, 31, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, 14, 22, rabbitSkin);
+    neckBackPlug.draw(loft, pal.snowFluff);
+    neckFrontPlug.draw(loft, pal.snowFluff);
+    // Ice-blue silk collar ribbon & front bow + silver bell
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 16; y <= 26; y++) {
+        const dx = x / 6.4;
+        const dy = (y - 21.0) / 5.4;
+        const d = dx * dx + dy * dy;
+        if (d >= 0.74 && d <= 1.24) {
+          const zBand = Math.round(17.5 + (y - 21.0) * 0.30);
+          point(x, y, zBand, pal.ribbonIceBlue(x, y, zBand));
+          point(x, y, zBand + 1, pal.ribbonShadow(x, y, zBand + 1));
+        }
+      }
+    }
+    rod([[-3.2, 16.5, 19.5, 1.2], [0, 16.2, 20.2, 1.2], [3.2, 16.5, 19.5, 1.2]], pal.ribbonIceBlue);
+    box(point, -1, 14, 20, 1, 16, 22, pal.silverBell);
+  });
+
+  // 4. Head (round snowy lop cranium, chubby cheeks, ruby eyes, cute pink Y-shaped nose)
+  const headPlug = loftSocketPlug(profile, 22, -1, 0.22, 2);
+  part('head', 'neck', [0, 24, 22], [-10, 16, headPlug.from - 2], [10, 33, 35], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.snowFluff);
+    mouth.upper(loft);
+    for (const s of [-1, 1]) {
+      // Fluffy chubby rabbit cheeks
+      rod([[s * 4.4, 22.0, 26.2, 2.6], [s * 5.2, 21.6, 27.6, 2.1]], pal.brightSnow);
+      // Warm ruby-red albino rabbit eyes with sparkling white glint
+      box(point, s * 4, 25, 28, s * 5, 26, 29, pal.rubyEye);
+      point(s * 5, 26, 29, pal.eyeGlint(s * 5, 26, 29));
+    }
+    // Delicate pink cleft nose & tiny ivory incisors
+    box(point, -1, 22, 32, 1, 24, 33, pal.nosePink);
+    point(-1, 21, 31, pal.toothIvory(-1, 21, 31));
+    point(1, 21, 31, pal.toothIvory(1, 21, 31));
+  });
+
+  // 5. Long Plush Drooping Lop Ears (ear_L, ear_R hugging cheeks with pale pink inner lining)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    part(`ear_${side}`, 'head', [s * 6, 27, 24], [s * 6 - 4, 8, 19], [s * 6 + 5, 30, 30], ({ point, rod }) => {
+      rod(
+        [
+          [s * 6.0, 27.2, 24.0, 2.5],
+          [s * 7.8, 22.0, 24.4, 2.6],
+          [s * 8.4, 16.2, 25.0, 2.5],
+          [s * 8.2, 11.4, 25.6, 2.1],
+        ],
+        pal.snowFluff,
+      );
+      // Soft pink inner ear blush along cheek-facing inner side
+      box(point, s * 7, 13, 25, s * 7, 23, 26, pal.earPink);
+    });
+  }
+
+  // 6. Articulated Jaw (OralSculpt lower jaw + snowy chin fluff)
+  part('jaw', 'head', jawHinge, [-5, 16, 23], [5, 24, 33], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 18, 25, 2, 19, 30, pal.brightSnow);
+  });
+
+  // 7. Plump Snowball Cotton Tail (tail_0)
+  part('tail_0', 'pelvis', [0, 14, -19], [-6, 9, -28], [6, 22, -17], ({ rod }) => {
+    rod([[0, 14.5, -19.0, 4.0], [0, 15.8, -22.5, 4.6], [0, 16.5, -24.5, 3.6]], pal.brightSnow);
+  });
+
+  // 8. Nimble Forepaws & Strong Springing Hind Legs (even-Y lower pivots at y = 6, lo[1] = 0, paws flush at y = 0..1)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front leg (delicate compact foreleg)
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 13, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 18, 15], ({ rod }) => {
+      rod([[s * 5.0, 15.5, 10.0, 2.7], [s * 5.0, 10.5, 10.5, 2.3], [s * 5.0, 6.2, 11.0, 2.0]], pal.snowFluff);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, rod }) => {
+      rod([[s * 5.0, 6.4, 11.0, 2.0], [s * 5.0, 2.4, 11.8, 1.9]], pal.brightSnow);
+      // Grounded dainty snow-white forepaw flush at y = 0..1
+      box(point, s * 5 - 2, 0, 10, s * 5 + 2, 1, 15, pal.brightSnow);
+      box(point, s * 5 - 1, 0, 11, s * 5 + 1, 0, 14, pal.pawPink);
+    });
+
+    // Hind leg (strong muscular rabbit haunch & long springing hind foot)
+    part(`leg_B${side}_upper`, 'pelvis', [s * 6, 13, -10], [s * 6 - 5, 5, -18], [s * 6 + 5, 21, -4], ({ rod }) => {
+      rod([[s * 6.0, 17.0, -10.0, 4.2], [s * 6.2, 11.0, -13.5, 3.4], [s * 6.0, 6.2, -12.0, 2.5]], pal.snowFluff);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 6, 6, -12], [s * 6 - 4, 0, -16], [s * 6 + 4, 8, -1], ({ point, rod }) => {
+      rod([[s * 6.0, 6.4, -12.0, 2.4], [s * 6.0, 2.6, -9.0, 2.2]], pal.snowFluff);
+      // Long elongated rabbit hind foot flush at y = 0..1
+      box(point, s * 6 - 2, 0, -14, s * 6 + 2, 1, -3, pal.brightSnow);
+      box(point, s * 6 - 1, 0, -12, s * 6 + 1, 0, -5, pal.pawPink);
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '雪绒垂耳兔',
+  nameEn: 'Snowfluff Lop Rabbit',
+  lore: '浑身蓬松如雪球的稀有纯白垂耳兔，双耳修长柔软贴颊垂落、内透淡樱粉，三瓣粉鼻轻颤觅食，蹦跳间雪白棉尾球分外灵动。',
+  category: 'pet',
+  baseClass: 'TameablePetArchetypeBase',
+  sculptArchetype: 'lop_rabbit',
+  rigCategory: 'quadruped',
+  sizeTier: 'tiny_critter',
+  habitatMedium: 'terrestrial',
+  dietType: 'herbivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

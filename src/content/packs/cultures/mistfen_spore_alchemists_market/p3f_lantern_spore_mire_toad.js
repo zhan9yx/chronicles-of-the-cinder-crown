@@ -1,0 +1,640 @@
+/**
+ * @file src/content/packs/cultures/mistfen_spore_alchemists_market/p3f_lantern_spore_mire_toad.js
+ * Session 5 Phase 3 (Wave P3F27 / Seat neon03) standalone Creature V3.2 module:
+ * `c4_mf_mon_lantern_spore_mire_toad` (pack_c4_culture_mistfen_spore_alchemists_market).
+ *
+ * Sculpted Lantern-Spore Mire Toad (`雾沼荧光孢子巨蟾`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` broad squat-bellied
+ *   amphibious mire toad with rough moss-green warty hide and pale greyish-cream
+ *   soft underbelly (`matte_voxel`).
+ * - Symbiotic cyan-teal and golden-amber bioluminescent lantern spore sacs on
+ *   the dorsal back (`spore_lanterns`) plus a 3-segment luminescent spore-gill
+ *   tail crest (`tail_0..tail_2`), all wired to Skill 13 `emissive_rune`.
+ * - Massive wide toad head with bulging golden-amber horizontal-pupil eye
+ *   turrets, parotoid poison-gland horn crests, inflated vocal throat sac, and
+ *   `oralSculpt` broad mouth with sticky mucus tongue (`oral: mouth.meta`).
+ * - Stout short forepaws and muscular folded webbed hindlegs grounded flush at
+ *   y = 0, wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT`
+ *   (`preset: 'plantigrade'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c4_mf_mon_lantern_spore_mire_toad';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c4_culture_mistfen_spore_alchemists_market';
+export const VOXEL_SIZE = 0.02;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_pounce',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'deer',
+  strideHz: 1.40,
+  breathHz: 0.65,
+  breath: 0.026,
+  sway: 0.040,
+  lateral: 0.028,
+  counter: 0.022,
+  tailLag: 0.44,
+  crestLag: 0.24,
+  curiosity: 0.30,
+  windup: 0.28,
+  strike: 0.16,
+  recovery: 0.32,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 3.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, -2.0 * VOXEL_SIZE, 15.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'spore_crest',
+      bone: 'torso',
+      at: Object.freeze([0, 18.0 * VOXEL_SIZE, -2.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_tip',
+      bone: 'tail_2',
+      at: Object.freeze([0, 2.0 * VOXEL_SIZE, -7.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const TOAD_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.22, 0.24], ry: [-0.20, 0.20], rz: [-0.16, 0.16] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.30, 0.45], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
+  head: jointLimits('head', true, { rx: [-0.30, 0.44], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.56], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.38, 0.42], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  tail_2: jointLimits('tail', true, { rx: [-0.36, 0.40], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.60, 0.62], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.60, 0.62], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.52, 0.68], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.52, 0.68], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.38, 0.38], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.75, 0.72], ry: [-0.28, 0.28], rz: [-0.26, 0.26] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.75, 0.72], ry: [-0.28, 0.28], rz: [-0.26, 0.26] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.78, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.78, 0.60], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+});
+
+const PAL = Object.freeze({
+  mossMain: 0x455a38,
+  mossLight: 0x5c7349,
+  mossDark: 0x314228,
+  wartDark: 0x253220,
+  wartOchre: 0x6b6c3e,
+  bellyPale: 0xd2d6c6,
+  bellyShade: 0xb2b8a6,
+  sacWarm: 0xdccfa6,
+  sacVein: 0x5d8a7b,
+  webTeal: 0x3f5e4e,
+  cyanGlow: 0x22e3d0,
+  cyanBright: 0x7efcf0,
+  goldGlow: 0xffb82e,
+  goldBright: 0xffe484,
+  fungusStem: 0x2e4a44,
+  eyeAmber: 0xf59e0b,
+  eyeBright: 0xfcd34d,
+  pupilDark: 0x151310,
+  eyeGlint: 0xffffff,
+  gum: 0xb55a74,
+  palate: 0x8e3f58,
+  tongueMucus: 0xe0678e,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = ((h ^ (h >> 13)) * 1274126177) | 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+function toadSkinShade(x, y, z, ny = 0) {
+  const n = hash3(x, y, z);
+  // Soft pale greyish-cream belly
+  if (ny < -0.32 || y <= 10) {
+    return n < 0.30 ? PAL.bellyShade : PAL.bellyPale;
+  }
+  // Rough warty tubercles scattered over moss-green dorsal hide
+  const wart = hash3(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2));
+  if (wart > 0.84 && ny > 0.05) {
+    return n > 0.5 ? PAL.wartOchre : PAL.wartDark;
+  }
+  return n > 0.68 ? PAL.mossLight : n < 0.26 ? PAL.mossDark : PAL.mossMain;
+}
+
+function toadHeadShade(x, y, z, ny) {
+  // Swollen mottled vocal throat sac under lower chin/jaw
+  if (ny < -0.25 && z >= 21 && z <= 33) {
+    return ((x + z) & 3) === 0 ? PAL.sacVein : PAL.sacWarm;
+  }
+  return toadSkinShade(x, y, z, ny);
+}
+
+// Sculpted continuous anatomical profiles (VOXEL_SIZE = 0.020m; broad squat mire toad)
+const BODY_PROFILE = axialProfile([
+  [-24, 15.0, 5.5, 4.5],
+  [-18, 17.5, 16.5, 10.5],
+  [-6, 19.0, 20.5, 12.2],
+  [6, 18.8, 19.5, 11.8],
+  [15, 18.0, 15.5, 10.2],
+  [21, 17.2, 10.5, 7.8],
+]);
+
+const NECK_PROFILE = axialProfile([
+  [14, 17.5, 13.5, 8.8],
+  [18, 17.8, 13.8, 8.6],
+  [22, 18.0, 13.4, 8.2],
+]);
+
+const HEAD_PROFILE = axialProfile([
+  [18, 18.2, 13.2, 8.2],
+  [24, 18.4, 16.0, 8.6],
+  [30, 17.4, 13.2, 7.2],
+  [35, 16.2, 8.8, 5.2],
+  [38, 15.5, 4.6, 3.4],
+]);
+
+const HEAD_PLUG = loftSocketPlug(HEAD_PROFILE, 20, 1, 0.36, 2);
+
+const mouth = oralSculpt(HEAD_PROFILE, {
+  hinge: [0, 15.6, 24],
+  lip: (z) => 16.0 - (z - 24) * 0.06,
+  tip: 37.8,
+  skin: toadHeadShade,
+  gum: PAL.gum,
+  palate: PAL.palate,
+  tongue: PAL.tongueMucus,
+});
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, col) {
+  const ix0 = Math.round(x0);
+  const iy0 = Math.round(y0);
+  const iz0 = Math.round(z0);
+  const ix1 = Math.round(x1);
+  const iy1 = Math.round(y1);
+  const iz1 = Math.round(z1);
+  for (let x = ix0; x <= ix1; x++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let z = iz0; z <= iz1; z++) {
+        draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+function drawSporeLantern(draw, cx, baseY, cz, radius, isGold) {
+  const mainCol = isGold ? PAL.goldGlow : PAL.cyanGlow;
+  const brightCol = isGold ? PAL.goldBright : PAL.cyanBright;
+  const r = Math.round(radius);
+  // Short fungal stalk
+  fillBox(draw, cx - 1, baseY, cz - 1, cx + 1, baseY + 2, cz + 1, PAL.fungusStem);
+  // Bulbous glowing lantern spore sac
+  const cy = baseY + 2 + r;
+  for (let dx = -r; dx <= r; dx++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dz = -r; dz <= r; dz++) {
+        const d2 = (dx * dx + dy * dy * 1.1 + dz * dz) / (r * r);
+        if (d2 > 1.0) continue;
+        const col = dy > 0 || d2 < 0.45 ? brightCol : mainCol;
+        draw.point(Math.round(cx + dx), Math.round(cy + dy), Math.round(cz + dz), col);
+      }
+    }
+  }
+}
+
+function applyMaterialChannel(node, channelKey) {
+  if (!node || !Array.isArray(node.buffers)) return;
+  for (const buf of node.buffers) {
+    buf.materialKey = channelKey;
+  }
+}
+
+export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: TOAD_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'torso') n.rotation.x += 0.14;
+        else if (n.name === 'neck_0') n.rotation.x += 0.30;
+        else if (n.name === 'head') {
+          n.rotation.x += 0.26 + 0.05 * Math.sin(3.4 * t);
+          n.rotation.y += 0.08 * Math.sin(2.2 * t);
+        } else if (n.name === 'jaw') {
+          n.rotation.x += 0.16 * Math.max(0, Math.sin(4.0 * t));
+        }
+      } else if (clip === 'roar' || clip === 'special') {
+        if (n.name === 'head') n.rotation.x -= 0.18;
+        else if (n.name === 'jaw') n.rotation.x += 0.38 + 0.10 * Math.sin(6.0 * t);
+      } else if (clip === 'swim') {
+        if (n.name === 'leg_BL_upper' || n.name === 'leg_BR_upper') {
+          n.rotation.x += 0.45 * Math.sin(t * 4.5);
+        } else if (n.name === 'tail_0' || n.name === 'tail_1' || n.name === 'tail_2') {
+          n.rotation.y += 0.28 * Math.sin(t * 4.5);
+        }
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Broad squat-bellied warty moss-green toad body
+  part('torso', 'root', [0, 17, 0], [-22, 6, -26], [22, 33, 23], (draw) => {
+    draw.loft(BODY_PROFILE, -24, 21, toadSkinShade);
+  });
+
+  // 2. SPORE_LANTERNS: Symbiotic cyan-gold bioluminescent dorsal lantern spore sacs (`emissive_rune`)
+  part('spore_lanterns', 'torso', [0, 28, -4], [-18, 20, -22], [18, 46, 15], (draw) => {
+    const sacs = [
+      { x: 0, z: -4, r: 4.5, gold: false },
+      { x: -8, z: -10, r: 3.6, gold: true },
+      { x: 8, z: -9, r: 3.6, gold: true },
+      { x: -10, z: 3, r: 3.2, gold: false },
+      { x: 10, z: 4, r: 3.2, gold: false },
+      { x: 0, z: -15, r: 3.4, gold: true },
+      { x: 0, z: 7, r: 3.0, gold: true },
+    ];
+    for (const s of sacs) {
+      const [cy, rx, ry] = BODY_PROFILE(s.z);
+      const baseY = Math.round(cy + ry * Math.sqrt(Math.max(0, 1 - Math.min(0.95, (s.x / rx) ** 2)))) - 1;
+      drawSporeLantern(draw, s.x, baseY, s.z, s.r, s.gold);
+    }
+  });
+
+  // 3. NECK_0: Thick amphibious shoulder-to-head bridge
+  part('neck_0', 'torso', [0, 17.5, 16], [-15, 9, 13], [15, 28, 24], (draw) => {
+    draw.loft(NECK_PROFILE, 14, 22, toadSkinShade);
+  });
+
+  // 4. HEAD: Massive wide toad head, bulging amber horizontal-pupil eye turrets & parotoid horn crests
+  part('head', 'neck_0', [0, 18.2, 21], [-18, 12, 17], [18, 35, 40], (draw) => {
+    HEAD_PLUG.draw(draw.loft, PAL.mossDark);
+    draw.loft(HEAD_PROFILE, 18, 38, mouth.upper);
+    mouth.dentition(draw, true);
+
+    for (const s of [-1, 1]) {
+      // Prominent dorsal bulging eye turrets (x = +-8, y = 25..32, z = 25..29)
+      const ex = s * 8;
+      fillBox(draw, ex - 2, 25, 25, ex + 2, 31, 29, PAL.mossLight);
+      fillBox(draw, ex - 2, 31, 26, ex + 2, 32, 28, PAL.wartDark);
+      // Luminous golden-amber iris with horizontal dark toad pupil & white glint
+      fillBox(draw, ex + s * 2, 27, 26, ex + s * 2, 30, 29, PAL.eyeAmber);
+      fillBox(draw, ex + s * 2, 28, 26, ex + s * 2, 28, 29, PAL.pupilDark);
+      draw.point(ex + s * 2, 30, 28, PAL.eyeGlint);
+      draw.point(ex + s * 2, 29, 27, PAL.eyeBright);
+
+      // Parotoid poison-gland horn crests behind eyes
+      draw.rod(
+        [
+          [s * 12.0, 23.0, 21.0, 3.2],
+          [s * 14.5, 25.5, 19.5, 2.4],
+          [s * 16.0, 27.5, 18.5, 1.4],
+        ],
+        (x, y) => (y >= 26 ? PAL.cyanGlow : PAL.wartDark),
+      );
+
+      // Broad flat nostrils on upper snout
+      draw.point(s * 3, 20, 36, PAL.wartDark);
+    }
+  });
+
+  // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
+  part('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw) => {
+    draw.loft(HEAD_PROFILE, 23, 37, mouth.lower);
+    mouth.condyle(draw);
+
+    // Inflated pendulous vocal throat sac beneath chin
+    for (let z = 22; z <= 32; z++) {
+      const rz = 1 - Math.abs(z - 27) / 6;
+      const rx = Math.round(9 * rz);
+      const depth = Math.round(4 * rz);
+      for (let x = -rx; x <= rx; x++) {
+        for (let y = 11 - depth; y <= 13; y++) {
+          const isVein = ((x + z) & 3) === 0;
+          draw.point(x, y, z, isVein ? PAL.sacVein : PAL.sacWarm);
+        }
+      }
+    }
+    // Sticky mucus tongue tip resting near front of mouth
+    fillBox(draw, -3, 15, 32, 3, 16, 36, PAL.tongueMucus);
+  });
+
+  // 6. SYMBIOTIC 3-SEGMENT BIOLUMINESCENT SPORE-GILL TAIL CREST (`tail_0..tail_2`, `emissive_rune`)
+  part('tail_0', 'torso', [0, 15.5, -23], [-6, 11, -31], [6, 25, -22], (draw) => {
+    draw.rod(
+      [
+        [0, 15.5, -23.0, 3.6],
+        [0, 16.5, -29.0, 3.0],
+      ],
+      (x, y) => (y >= 18 ? PAL.cyanGlow : PAL.fungusStem),
+    );
+    // Glowing dorsal spore-gill lamellae fin
+    for (let z = -29; z <= -23; z += 2) {
+      fillBox(draw, -1, 18, z, 1, 22, z, PAL.cyanBright);
+      draw.point(0, 23, z, PAL.goldBright);
+    }
+  });
+
+  part('tail_1', 'tail_0', [0, 16.5, -29.0], [-5, 12, -38], [5, 25, -27], (draw) => {
+    draw.rod(
+      [
+        [0, 16.5, -29.0, 3.0],
+        [0, 17.2, -36.0, 2.4],
+      ],
+      (x, y) => (y >= 18 ? PAL.goldGlow : PAL.fungusStem),
+    );
+    for (let z = -36; z <= -29; z += 2) {
+      fillBox(draw, -1, 18, z, 1, 22, z, PAL.goldBright);
+      draw.point(0, 23, z, PAL.cyanBright);
+    }
+  });
+
+  part('tail_2', 'tail_1', [0, 17.2, -36.0], [-5, 13, -45], [5, 25, -34], (draw) => {
+    draw.rod(
+      [
+        [0, 17.2, -36.0, 2.4],
+        [0, 18.0, -42.5, 1.5],
+      ],
+      (x, y) => (y >= 18 ? PAL.cyanBright : PAL.cyanGlow),
+    );
+    fillBox(draw, -1, 18, -43, 1, 22, -37, PAL.cyanGlow);
+    draw.point(0, 23, -40, PAL.goldBright);
+    draw.point(0, 21, -43, PAL.goldBright);
+  });
+
+  // 7. STOUT SHORT FORELEGS & POWERFUL FOLDED WEBBED HINDLEGS FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+
+    // Foreleg (`leg_FL_*`, `leg_FR_*`)
+    const flx = s * 15.5;
+    const flz = 13.5;
+    const fElbowX = s * 17.5;
+    part(`leg_F${side}_upper`, 'torso', [flx, 14.5, flz], [Math.min(flx, fElbowX) - 5, 6, flz - 5], [Math.max(flx, fElbowX) + 5, 19, flz + 5], (draw) => {
+      draw.rod(
+        [
+          [flx, 15.0, flz, 4.4],
+          [fElbowX, 9.0, flz + 0.5, 3.8],
+        ],
+        (x, y, z) => toadSkinShade(x, y, z, 0),
+      );
+    });
+
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [fElbowX, 9.0, flz + 0.5], [fElbowX - 5, 2, flz - 4], [fElbowX + 5, 12, flz + 6], (draw) => {
+      draw.rod(
+        [
+          [fElbowX, 9.2, flz + 0.5, 3.6],
+          [s * 16.0, 3.2, flz + 1.5, 3.2],
+        ],
+        (x, y, z) => toadSkinShade(x, y, z, 0),
+      );
+    });
+
+    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [s * 16.0, 3.2, flz + 1.5], [s * 16 - 6, 0, flz - 3], [s * 16 + 6, 5, flz + 9], (draw) => {
+      const fx = Math.round(s * 16.0);
+      const fz = Math.round(flz + 1.5);
+      fillBox(draw, fx - 3, 1, fz - 2, fx + 3, 2, fz + 2, PAL.mossMain);
+      fillBox(draw, fx - 3, 0, fz - 2, fx + 3, 0, fz + 2, PAL.bellyShade);
+      // Four splayed stout toad foretoes flush at y = 0
+      for (const dx of [-3, -1, 1, 3]) {
+        fillBox(draw, fx + dx, 0, fz + 3, fx + dx, 1, fz + 5, PAL.mossDark);
+      }
+      fillBox(draw, fx - 2, 0, fz + 3, fx + 2, 0, fz + 4, PAL.webTeal);
+    });
+
+    // Muscular folded webbed hindleg (`leg_BL_*`, `leg_BR_*`)
+    const blx = s * 16.5;
+    const blz = -12.5;
+    const kneeX = s * 21.0;
+    const kneeZ = -18.0;
+    const ankleX = s * 18.5;
+    const ankleZ = -11.0;
+
+    part(`leg_B${side}_upper`, 'torso', [blx, 14.5, blz], [Math.min(blx, kneeX) - 6, 6, kneeZ - 6], [Math.max(blx, kneeX) + 6, 22, blz + 6], (draw) => {
+      draw.rod(
+        [
+          [blx, 15.5, blz, 5.6],
+          [kneeX, 12.5, kneeZ, 4.8],
+        ],
+        (x, y, z) => toadSkinShade(x, y, z, 0),
+      );
+    });
+
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [kneeX, 12.5, kneeZ], [Math.min(kneeX, ankleX) - 5, 2, kneeZ - 5], [Math.max(kneeX, ankleX) + 5, 16, ankleZ + 5], (draw) => {
+      draw.rod(
+        [
+          [kneeX, 12.5, kneeZ, 4.4],
+          [ankleX, 3.5, ankleZ, 3.4],
+        ],
+        (x, y, z) => toadSkinShade(x, y, z, 0),
+      );
+    });
+
+    // Wide splayed webbed amphibious hind foot flush at y = 0
+    part(`leg_B${side}_foot`, `leg_B${side}_lower`, [ankleX, 3.5, ankleZ], [ankleX - 7, 0, ankleZ - 4], [ankleX + 7, 5, ankleZ + 10], (draw) => {
+      const fx = Math.round(ankleX);
+      const fz = Math.round(ankleZ);
+      fillBox(draw, fx - 3, 1, fz - 2, fx + 3, 2, fz + 3, PAL.mossMain);
+      fillBox(draw, fx - 3, 0, fz - 2, fx + 3, 0, fz + 3, PAL.bellyShade);
+      // Four long splayed webbed hind toes flush at y = 0
+      for (const dx of [-4, -1, 1, 4]) {
+        fillBox(draw, fx + dx, 0, fz + 3, fx + dx, 1, fz + 7, PAL.mossDark);
+      }
+      // Broad amphibious webbing connecting all hind toes at y = 0
+      fillBox(draw, fx - 3, 0, fz + 3, fx + 3, 0, fz + 6, PAL.webTeal);
+    });
+  }
+
+  const handle = kernel.complete();
+
+  // Skill 13 special material channel: bioluminescent cyan-gold spore sacs & 3-seg spore-gill tail crest
+  applyMaterialChannel(handle.joints.spore_lanterns, 'emissive_rune');
+  applyMaterialChannel(handle.joints.tail_0, 'emissive_rune');
+  applyMaterialChannel(handle.joints.tail_1, 'emissive_rune');
+  applyMaterialChannel(handle.joints.tail_2, 'emissive_rune');
+
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildLanternSporeMireToadRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const TOAD_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({
+  id: ASSET_ID,
+  name: '雾沼荧光孢子巨蟾',
+  nameEn: 'Lantern-Spore Mire Toad',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildLanternSporeMireToadRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '雾沼荧光孢子巨蟾',
+  nameEn: 'Lantern-Spore Mire Toad',
+  lore: '栖息于雾沼腐木浅滩的大型两栖共生巨蟾，粗糙苍苔绿疣粒背脊共生多枚青金双色发光灯笼孢子菌囊，尾椎延伸三节发光菌褶尾冠，阔口鸣囊配粘液长舌，强健蹼足擅于泥泽伏击。',
+  category: 'creature',
+  domain: 'monster',
+  baseClass: 'IsekaiMonsterEcologyArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'mistfen_spore_alchemists_market',
+  tags: Object.freeze(['cultures', 'mistfen', 'monster', 'amphibian', 'mire_toad', 'bioluminescent', 'spore']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 82,
+    maxPrimitives: 180,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_rune']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'large',
+    bodySizeM: 1.64,
+    habitatMedium: 'amphibious',
+    dietType: 'carnivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'lantern_spore_mire_toad',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: TOAD_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

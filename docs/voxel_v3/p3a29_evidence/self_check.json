@@ -1,0 +1,74 @@
+{
+  "wave": "P3A29",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c3_gh_wep_whalebone_boarding_harpoon",
+      "file": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+      "status": "PASS",
+      "lod0V": 19552,
+      "lod1V": 5964,
+      "draws": 2,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.248,
+        1.848,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_ms_inst_abbey_chime_psaltery",
+      "file": "src/content/packs/cultures/kingdom_morningstar/p3w_inst_abbey_chime_psaltery.js",
+      "status": "PASS",
+      "lod0V": 17120,
+      "lod1V": 5248,
+      "draws": 2,
+      "colors": 19,
+      "minY": 0,
+      "size": [
+        0.445,
+        0.125,
+        0.24
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_ms_wep_sunblade_ceremonial_claymore",
+      "file": "src/content/packs/cultures/kingdom_morningstar/p3w_wep_sunblade_ceremonial_claymore.js",
+      "status": "PASS",
+      "lod0V": 9912,
+      "lod1V": 3424,
+      "draws": 4,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.392,
+        1.544,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_it_inst_antler_bowed_tagelharpa",
+      "file": "src/content/packs/cultures/marches_ironthorn/p3w_inst_antler_bowed_tagelharpa.js",
+      "status": "PASS",
+      "lod0V": 25640,
+      "lod1V": 6616,
+      "draws": 2,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.448,
+        0.707,
+        0.105
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

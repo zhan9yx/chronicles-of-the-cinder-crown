@@ -16,6 +16,7 @@ import { PROP_ENCOUNTER_ENTRIES } from './propEncounterEntries.js';
 import { NARRATIVE_ENCOUNTER_ENTRIES } from './narrativeEncounterEntries.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_stolen_tax_chest.js';
+import * as _p3Mod0 from './p3a_old_well_rumble.js';
 
 export const PACK_ID = 'pack_c6_random_encounters_and_copy_audit';
 
@@ -131,6 +132,7 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c6_enc_stolen_tax_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([70, 46, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.408, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.408, y: 0.516, z: 0.24 }) }) }),
+  c6_enc_old_well_rumble: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([108, 122, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -0.412, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.412, y: 0.944, z: 0.408 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

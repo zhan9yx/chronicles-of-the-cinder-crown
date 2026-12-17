@@ -1,0 +1,29 @@
+{
+  "wave": "P3A34",
+  "routes": [
+    {
+      "id": "c4_gh_wep_brass_basket_naval_cutlass",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "module": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c4_it_inst_rawskin_march_wardrum",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_inst_rawskin_march_wardrum.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c4_it_wep_spiked_ironwood_pavise_shield",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_wep_spiked_ironwood_pavise_shield.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c4_mf_inst_mist_bamboo_tube_zither",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_inst_mist_bamboo_tube_zither.js",
+      "owner": "neon04"
+    }
+  ]
+}

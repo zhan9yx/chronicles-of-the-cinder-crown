@@ -1,0 +1,74 @@
+{
+  "wave": "P3A30",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c3_it_wep_blackiron_bearded_halberd",
+      "file": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+      "status": "PASS",
+      "lod0V": 16876,
+      "lod1V": 5548,
+      "draws": 2,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.392,
+        2.04,
+        0.104
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_mf_inst_gourd_bamboo_hulusi_flute",
+      "file": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_inst_gourd_bamboo_hulusi_flute.js",
+      "status": "PASS",
+      "lod0V": 14368,
+      "lod1V": 3620,
+      "draws": 3,
+      "colors": 32,
+      "minY": 0,
+      "size": [
+        0.46,
+        0.095,
+        0.095
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
+      "file": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_wep_bitter_bamboo_herb_sickle_staff.js",
+      "status": "PASS",
+      "lod0V": 14500,
+      "lod1V": 3988,
+      "draws": 4,
+      "colors": 20,
+      "minY": 0,
+      "size": [
+        0.336,
+        1.688,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_pi_inst_koa_wood_four_string_ukulele",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p3w_inst_koa_wood_four_string_ukulele.js",
+      "status": "PASS",
+      "lod0V": 22516,
+      "lod1V": 6796,
+      "draws": 3,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.198,
+        0.618,
+        0.078
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

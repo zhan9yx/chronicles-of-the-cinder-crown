@@ -1,0 +1,74 @@
+{
+  "wave": "P3A17",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c5_wt_tool_joiner_tension_frame_saw",
+      "file": "src/content/packs/weapons_tools/p3w_tool_joiner_tension_frame_saw.js",
+      "status": "PASS",
+      "lod0V": 10752,
+      "lod1V": 3580,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.648,
+        0.348,
+        0.042
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_tool_prospector_compass_geode_pick",
+      "file": "src/content/packs/weapons_tools/p3w_tool_prospector_compass_geode_pick.js",
+      "status": "PASS",
+      "lod0V": 2960,
+      "lod1V": 1764,
+      "draws": 3,
+      "colors": 44,
+      "minY": 0,
+      "size": [
+        0.222,
+        0.414,
+        0.054
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_wep_astral_starchart_scribe_rapier",
+      "file": "src/content/packs/weapons_tools/p3w_wep_astral_starchart_scribe_rapier.js",
+      "status": "PASS",
+      "lod0V": 8692,
+      "lod1V": 3340,
+      "draws": 3,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.272,
+        1.2,
+        0.152
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_wep_emerald_twin_crescent_glaive",
+      "file": "src/content/packs/weapons_tools/p3w_wep_emerald_twin_crescent_glaive.js",
+      "status": "PASS",
+      "lod0V": 11528,
+      "lod1V": 3204,
+      "draws": 3,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.32,
+        1.91,
+        0.06
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

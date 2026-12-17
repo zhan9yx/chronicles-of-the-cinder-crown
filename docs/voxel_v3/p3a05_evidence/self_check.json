@@ -1,0 +1,74 @@
+{
+  "wave": "P3A05",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mch_redbrick_glass_kiln",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_redbrick_glass_kiln.js",
+      "status": "PASS",
+      "lod0V": 71024,
+      "lod1V": 27056,
+      "draws": 4,
+      "colors": 27,
+      "minY": 0,
+      "size": [
+        2.16,
+        2.64,
+        1.76
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c11_mch_twin_gear_bellows_forge",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_twin_gear_bellows_forge.js",
+      "status": "PASS",
+      "lod0V": 27556,
+      "lod1V": 13840,
+      "draws": 4,
+      "colors": 30,
+      "minY": 0,
+      "size": [
+        2.36,
+        2.64,
+        1.48
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c11_mch_water_drop_forge_hammer",
+      "file": "src/content/packs/premises/artisan_workshops_and_machines/p3a_water_drop_forge_hammer.js",
+      "status": "PASS",
+      "lod0V": 50272,
+      "lod1V": 20288,
+      "draws": 3,
+      "colors": 25,
+      "minY": 0,
+      "size": [
+        2.4,
+        2.48,
+        1.76
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c11_trp_portable_whetstone_forge",
+      "file": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p3a_portable_whetstone_forge.js",
+      "status": "PASS",
+      "lod0V": 23252,
+      "lod1V": 12568,
+      "draws": 3,
+      "colors": 28,
+      "minY": 0,
+      "size": [
+        0.904,
+        0.776,
+        0.488
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

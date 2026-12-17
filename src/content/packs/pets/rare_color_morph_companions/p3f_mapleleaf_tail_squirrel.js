@@ -1,0 +1,391 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c9_pet_mapleleaf_tail_squirrel';
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.007;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 2.55,
+  breathHz: 0.56,
+  breath: 0.015,
+  sway: 0.068,
+  lateral: 0.032,
+  counter: 0.056,
+  tailLag: 0.72,
+  curiosity: 0.30,
+  windup: 0.22,
+  strike: 0.13,
+  recovery: 0.38,
+});
+
+function makePalette() {
+  return {
+    autumnCrimson: paint('fur', 0xb63a22),
+    mapleDeep: paint('fur', 0x8f2816),
+    mapleScarlet: paint('fur', 0xcf4122),
+    mapleFlame: paint('fur', 0xe66c24),
+    mapleGoldTip: paint('fur', 0xf2aa34),
+    creamBelly: paint('fur', 0xf5ebd8),
+    earPink: paint('ashlar', 0xe49da2),
+    noseRose: paint('glaze', 0x8c423a),
+    eyeDark: paint('glaze', 0x161214),
+    eyeGlint: paint('glaze', 0xfafcff),
+    toothIvory: paint('ashlar', 0xf7f2e4),
+    ribbonMoss: paint('silk', 0x4a783c),
+    charmGold: paint('metal', 0xe8a832),
+    pawPink: paint('ashlar', 0xdca4a8),
+    oralGumHex: 0xc86c78,
+    oralPalateHex: 0xa24c58,
+    oralTongueHex: 0xe68492,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Agile arched squirrel torso, plush rounded cheeks, compact tapered rodent muzzle
+  return axialProfile([
+    [-17, 13.5, 4.8, 4.8],
+    [-10, 17.5, 7.2, 7.2],
+    [-2, 17.0, 6.4, 6.4],
+    [7, 16.8, 6.2, 6.2],
+    [14, 18.6, 5.4, 5.4],
+    [19, 22.8, 5.0, 5.0],
+    [24, 25.4, 5.8, 5.4],
+    [28, 24.8, 5.4, 5.0],
+    [32, 23.4, 3.8, 3.6],
+    [35, 22.6, 2.6, 2.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.38, 0.40], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    torso: jointLimits('torso', false, { rx: [-0.42, 0.44], ry: [-0.38, 0.38], rz: [-0.24, 0.24] }),
+    neck: jointLimits('neck', false, { rx: [-0.56, 0.96], ry: [-0.62, 0.62], rz: [-0.30, 0.30] }),
+    head: jointLimits('head', false, { rx: [-0.52, 0.74], ry: [-0.62, 0.62], rz: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.48], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.65, 0.72], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.65, 0.68], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.65, 0.68], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+    tail_3: jointLimits('tail_3', false, { rx: [-0.65, 0.68], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'plantigrade',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'pet_head_pat', bone: 'head', at: [0, 6 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, -2 * vs, 11 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'maple_plume_tip', bone: 'tail_3', at: [0, 8 * vs, 6 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyMapleSquirrelMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Signature mapleleaf plume tail bounce & autumn flutter
+  const tail = ['tail_0', 'tail_1', 'tail_2', 'tail_3'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 4.4 - i * 0.58;
+    if (a === 'sleep') {
+      j.rotation.x += 0.22;
+      j.rotation.y += 0.16;
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.x += 0.18 * Math.sin(ph * 1.4);
+      j.rotation.y += 0.14 * Math.cos(ph);
+    } else if (a === 'special' || a === 'roar') {
+      // Excited maple-tail puff & shake
+      j.rotation.x += 0.24 * Math.sin(ph * 1.8);
+      j.rotation.y += 0.22 * Math.cos(ph * 1.5);
+    } else {
+      j.rotation.x += 0.10 * Math.sin(ph);
+      j.rotation.y += 0.12 * Math.cos(ph * 0.85);
+    }
+  }
+
+  // Graze lowers head close to ground for rapid acorn / maple-seed nibbling
+  if (a === 'graze') {
+    const nibble = Math.sin(t * 7.2);
+    if (n.torso) n.torso.rotation.x += 0.18;
+    if (n.neck) n.neck.rotation.x += 0.68 + 0.06 * nibble;
+    if (n.head) n.head.rotation.x += 0.36 - 0.04 * nibble;
+    if (n.jaw) n.jaw.rotation.x += 0.12 + 0.10 * Math.abs(nibble);
+  } else if (a === 'special' || a === 'roar') {
+    if (n.torso) n.torso.rotation.x -= 0.22;
+    if (n.neck) n.neck.rotation.x -= 0.20;
+    if (n.jaw) n.jaw.rotation.x += 0.24 * Math.abs(Math.sin(t * 6.0));
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const nip = Math.max(0, Math.sin(t * 7.8));
+    if (n.jaw) n.jaw.rotation.x += 0.38 * nip;
+  } else if (a === 'sleep') {
+    if (n.neck) {
+      n.neck.rotation.x += 0.44;
+      n.neck.rotation.y += 0.24;
+    }
+    if (n.head) n.head.rotation.x += 0.24;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Autumn maple-russet fur with deep chestnut dorsal tone and soft cream chest/belly
+  const squirrelSkin = (x, y, z, v) => {
+    if (v < -0.18 || (z >= 10 && z <= 22 && v < 0.18)) {
+      return pal.creamBelly(x, y, z);
+    }
+    if (v > 0.62) return pal.mapleDeep(x, y, z);
+    if (v > 0.20) return pal.autumnCrimson(x, y, z);
+    return pal.mapleScarlet(x, y, z);
+  };
+
+  const jawHinge = [0, 22, 26];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 23.4 - (z - 26) * 0.06,
+    tip: 35,
+    baleen: false,
+    skin: squirrelSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyMapleSquirrelMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (rounded agile hindquarters)
+  const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 16, -10], [-9, 9, -19], [9, 26, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -17, -3, squirrelSkin);
+    pelvisPlug.draw(loft, pal.autumnCrimson);
+  });
+
+  // 2. Torso (arched lithe autumn squirrel spine + cream chest)
+  const torsoBackPlug = loftSocketPlug(profile, -4, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 14, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 17, 3], [-9, 9, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
+    loft(profile, -4, 14, squirrelSkin);
+    torsoBackPlug.draw(loft, pal.autumnCrimson);
+    torsoFrontPlug.draw(loft, pal.creamBelly);
+  });
+
+  // 3. Neck (compact agile neck + forest-moss ribbon & tiny maple-gold charm)
+  const neckBackPlug = loftSocketPlug(profile, 14, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 24, 1, 0.22, 2);
+  part('neck', 'torso', [0, 20, 15], [-8, 14, neckBackPlug.from - 2], [8, 31, neckFrontPlug.to + 2], ({ point, loft }) => {
+    loft(profile, 14, 24, squirrelSkin);
+    neckBackPlug.draw(loft, pal.creamBelly);
+    neckFrontPlug.draw(loft, pal.autumnCrimson);
+    // Slender forest-moss ribbon collar + tiny golden maple charm
+    for (let x = -5; x <= 5; x++) {
+      for (let y = 17; y <= 26; y++) {
+        const dx = x / 5.4;
+        const dy = (y - 21.5) / 4.8;
+        const d = dx * dx + dy * dy;
+        if (d >= 0.74 && d <= 1.24) {
+          const zBand = Math.round(18.5 + (y - 21.5) * 0.35);
+          point(x, y, zBand, pal.ribbonMoss(x, y, zBand));
+        }
+      }
+    }
+    box(point, -1, 16, 19, 1, 18, 21, pal.charmGold);
+  });
+
+  // 4. Head (plush rounded cheek pouches, tufted perked ears, bright dark eyes, tiny incisors)
+  const headPlug = loftSocketPlug(profile, 24, -1, 0.22, 2);
+  part('head', 'neck', [0, 25, 24], [-9, 17, headPlug.from - 2], [9, 39, 38], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.autumnCrimson);
+    mouth.upper(loft);
+    for (const s of [-1, 1]) {
+      // Plush rounded squirrel cheek pouches
+      rod([[s * 3.8, 23.0, 28.5, 2.5], [s * 4.6, 22.8, 29.8, 2.0]], pal.creamBelly);
+      // Perked pointed ears with golden-red autumn ear tufts & pink inner lining
+      rod([[s * 3.6, 28.8, 25.0, 2.0], [s * 4.8, 33.2, 24.4, 1.5], [s * 5.2, 36.2, 24.0, 1.0]], pal.autumnCrimson);
+      rod([[s * 5.2, 36.2, 24.0, 1.0], [s * 5.5, 37.8, 23.6, 0.8]], pal.mapleGoldTip);
+      box(point, s * 4, 30, 26, s * 5, 33, 26, pal.earPink);
+      // Bright glossy dark squirrel eyes with crisp white glint
+      box(point, s * 3, 25, 30, s * 4, 27, 31, pal.eyeDark);
+      point(s * 4, 27, 31, pal.eyeGlint(s * 4, 27, 31));
+    }
+    // Rosy-brown nose tip & tiny ivory front incisors
+    box(point, -1, 23, 35, 1, 24, 36, pal.noseRose);
+    point(-1, 22, 34, pal.toothIvory(-1, 22, 34));
+    point(1, 22, 34, pal.toothIvory(1, 22, 34));
+  });
+
+  // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
+  part('jaw', 'head', jawHinge, [-5, 17, 25], [5, 25, 36], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 19, 27, 2, 20, 33, pal.creamBelly);
+  });
+
+  // 6. Signature Wide Upcurled Mapleleaf-Shaped Red-Gold Gradient Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
+  part('tail_0', 'pelvis', [0, 16, -16], [-6, 12, -26], [6, 28, -14], ({ rod }) => {
+    rod([[0, 16.5, -15.5, 3.6], [0, 20.8, -20.5, 4.2], [0, 25.6, -23.0, 4.6]], pal.mapleDeep);
+  });
+  part('tail_1', 'tail_0', [0, 26, -23], [-8, 22, -29], [8, 40, -17], ({ rod }) => {
+    rod([[0, 25.6, -22.5, 4.6], [0, 31.8, -23.5, 5.4], [0, 37.8, -22.2, 5.8]], pal.mapleScarlet);
+    // Lateral maple-leaf lower lobes flaring out from mid-tail
+    for (const s of [-1, 1]) {
+      rod([[s * 3.2, 32.0, -23.0, 3.0], [s * 6.0, 34.5, -22.0, 2.2]], pal.mapleFlame);
+    }
+  });
+  part('tail_2', 'tail_1', [0, 38, -22], [-9, 34, -27], [9, 50, -10], ({ rod }) => {
+    rod([[0, 37.8, -21.8, 5.8], [0, 43.2, -18.5, 5.6], [0, 46.8, -13.5, 5.0]], pal.mapleFlame);
+    // Broad autumn maple-leaf side lobes fanning outward
+    for (const s of [-1, 1]) {
+      rod([[s * 3.6, 42.5, -18.5, 3.2], [s * 7.2, 44.5, -16.5, 2.4]], pal.mapleFlame);
+      rod([[s * 6.8, 44.5, -16.5, 2.0], [s * 8.2, 46.2, -15.2, 1.4]], pal.mapleGoldTip);
+    }
+  });
+  part('tail_3', 'tail_2', [0, 47, -13], [-7, 41, -16], [7, 54, -1], ({ rod }) => {
+    // Broad upcurled red-gold mapleleaf crown curling forward over back
+    rod([[0, 46.8, -13.0, 5.0], [0, 48.2, -8.2, 4.4], [0, 46.8, -4.0, 3.2]], pal.mapleGoldTip);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.5, 47.6, -9.0, 2.6], [s * 5.2, 48.8, -7.2, 1.8]], pal.mapleGoldTip);
+    }
+  });
+
+  // 7. Nimble Grasping Squirrel Limbs (even-Y lower pivots at y = 6, lo[1] = 0, solid paws at y = 0..1)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front leg
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 14, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 19, 15], ({ rod }) => {
+      rod([[s * 5.0, 16.5, 10.0, 2.6], [s * 5.0, 11.2, 10.5, 2.2], [s * 5.0, 6.2, 11.0, 1.9]], pal.autumnCrimson);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, rod }) => {
+      rod([[s * 5.0, 6.4, 11.0, 1.9], [s * 5.0, 2.4, 11.8, 1.8]], pal.mapleScarlet);
+      // Grounded nimble front paw flush at y = 0..1
+      box(point, s * 5 - 2, 0, 10, s * 5 + 2, 1, 15, pal.creamBelly);
+      box(point, s * 5 - 1, 0, 11, s * 5 + 1, 0, 14, pal.pawPink);
+    });
+
+    // Hind leg (strong springing squirrel haunch + elongated hind foot)
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 14, -9], [s * 5 - 4, 5, -15], [s * 5 + 4, 20, -4], ({ rod }) => {
+      rod([[s * 5.0, 17.0, -9.0, 3.2], [s * 5.0, 11.0, -11.5, 2.6], [s * 5.0, 6.2, -10.0, 2.1]], pal.autumnCrimson);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 6, -10], [s * 5 - 4, 0, -14], [s * 5 + 4, 8, -3], ({ point, rod }) => {
+      rod([[s * 5.0, 6.4, -10.0, 2.0], [s * 5.0, 2.4, -8.5, 1.9]], pal.mapleScarlet);
+      // Grounded elongated hind paw flush at y = 0..1
+      box(point, s * 5 - 2, 0, -11, s * 5 + 2, 1, -5, pal.creamBelly);
+      box(point, s * 5 - 1, 0, -10, s * 5 + 1, 0, -6, pal.pawPink);
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '红叶尾松鼠',
+  nameEn: 'Mapleleaf-Tail Squirrel',
+  lore: '披着秋枫红棕蓬松绒毛的稀有林间伴侣松鼠，宽大上卷的枫叶状红金渐变长尾宛如燃霞，双颊圆润常替旅人寻回林下松果与橡实。',
+  category: 'pet',
+  baseClass: 'TameablePetArchetypeBase',
+  sculptArchetype: 'red_squirrel',
+  rigCategory: 'quadruped',
+  sizeTier: 'tiny_critter',
+  habitatMedium: 'terrestrial',
+  dietType: 'herbivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

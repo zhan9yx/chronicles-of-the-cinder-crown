@@ -26,6 +26,10 @@ import {
   PASTRY_AND_TEA_ENTRIES,
   COMPANION_AND_QUEST_ENTRIES,
 } from './attireToolsDishesAndQuest.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_handcrank_hurdy_gurdy_lute.js';
+import * as _p3Mod1 from './p3f_tame_ferret_pocket_companion.js';
+import * as _p3Mod2 from './p3w_wep_telescopic_surveyor_halberd_rod.js';
 
 export {
   ROTUNDA_AND_PREMISES_ENTRIES,
@@ -46,7 +50,7 @@ const ALL_ENTRIES = Object.freeze([
   ...COMPANION_AND_QUEST_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c4_culture_clockwork_grand_orrery_foundry',
   packVersion: '1.0.0',
@@ -111,5 +115,12 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_cw_inst_handcrank_hurdy_gurdy_lute: Object.freeze({ mod: _p3Mod0, vs: 0.006, span: Object.freeze([124, 40, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.351, y: 0.0, z: -0.123 }), max: Object.freeze({ x: 0.351, y: 0.21, z: 0.123 }) }) }),
+  c4_cw_pet_tame_ferret_pocket_companion: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.105, y: 0.0, z: -0.585 }), max: Object.freeze({ x: 0.105, y: 0.34, z: 0.585 }) }) }),
+  c4_cw_wep_telescopic_surveyor_halberd_rod: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([64, 236, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.196, y: 0.0, z: -0.036 }), max: Object.freeze({ x: 0.196, y: 1.824, z: 0.036 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

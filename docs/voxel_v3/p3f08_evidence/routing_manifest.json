@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F08",
+  "entries": [
+    {
+      "id": "c10_amb_striped_leopard_cat",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_striped_leopard_cat.js"
+    },
+    {
+      "id": "c10_amb_thicket_grey_hare",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_thicket_grey_hare.js"
+    },
+    {
+      "id": "c10_amb_yellowbelly_weasel",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_yellowbelly_weasel.js"
+    },
+    {
+      "id": "c8_rnch_amber_wall_gecko_pet",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_amber_wall_gecko_pet.js"
+    }
+  ]
+}

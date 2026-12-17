@@ -35,6 +35,8 @@ import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { upgradeMorningstarEntry } from './mastercraftPart1.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './at4_p2_c3_ms_furn_royal_seal_oak_high_desk.js';
+import * as _p3Mod0 from './p3w_inst_abbey_chime_psaltery.js';
+import * as _p3Mod1 from './p3w_wep_sunblade_ceremonial_claymore.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1617,6 +1619,8 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c3_ms_furn_royal_seal_oak_high_desk: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([116, 88, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0.0, z: -0.384 }), max: Object.freeze({ x: 0.84, y: 1.392, z: 0.384 }) }) }),
+  c3_ms_inst_abbey_chime_psaltery: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([96, 26, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2225, y: 0.0, z: -0.12 }), max: Object.freeze({ x: 0.2225, y: 0.125, z: 0.12 }) }) }),
+  c3_ms_wep_sunblade_ceremonial_claymore: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([56, 200, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.196, y: 0.0, z: -0.036 }), max: Object.freeze({ x: 0.196, y: 1.544, z: 0.036 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

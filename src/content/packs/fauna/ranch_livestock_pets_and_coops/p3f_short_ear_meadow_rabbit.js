@@ -1,0 +1,569 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_short_ear_meadow_rabbit.js
+ * Session 5 Phase 3 (Wave P3F12 / Seat neon03) standalone Creature V3.2 module:
+ * `c8_rnch_short_ear_meadow_rabbit` (pack_c8_ranch_livestock_pets_and_coops).
+ *
+ * Sculpted Short-Ear Meadow Rabbit (`短耳草饲兔`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` compact rounded body
+ *   with warm cinnamon-fawn dorsal coat, subtle darker ticking, fluffy cream
+ *   belly, chest ruff, and chubby cheeks.
+ * - Short alert upright spoon-cupped ears with rosy inner lining, bright dark
+ *   eyes with catchlight, pink nose, and `oralSculpt` lagomorph muzzle + jaw
+ *   (`oral: mouth.meta`).
+ * - Folded springy hind haunches with elongated flat hind feet and neat front
+ *   paws grounded flush at y = 0, plus a snowy white cotton-puff tail.
+ * - Wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT` (`preset: 'canid'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c8_rnch_short_ear_meadow_rabbit';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE = 0.008;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'hare',
+  strideHz: 2.35,
+  breathHz: 1.05,
+  breath: 0.022,
+  sway: 0.036,
+  lateral: 0.020,
+  counter: 0.026,
+  tailLag: 0.34,
+  crestLag: 0.42,
+  curiosity: 0.48,
+  windup: 0.24,
+  strike: 0.16,
+  recovery: 0.30,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 4.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -2.5 * VOXEL_SIZE, 4.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, 0.5 * VOXEL_SIZE, 13.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_puff',
+      bone: 'tail_1',
+      at: Object.freeze([0, 2.0 * VOXEL_SIZE, -4.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const RABBIT_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.26, 0.34], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.55, 0.98], ry: [-0.50, 0.50], rz: [-0.30, 0.30] }),
+  head: jointLimits('head', true, { rx: [-0.45, 0.78], ry: [-0.55, 0.55], rz: [-0.32, 0.32] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.32], ry: [-0.04, 0.04], rz: [-0.03, 0.03] }),
+  ear_L: jointLimits('ear', true, { rx: [-0.52, 0.36], ry: [-0.45, 0.45], rz: [-0.42, 0.36] }),
+  ear_R: jointLimits('ear', true, { rx: [-0.52, 0.36], ry: [-0.45, 0.45], rz: [-0.36, 0.42] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.35, 0.40], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.35, 0.40], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.85, 0.85], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.85, 0.85], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.85, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.85, 0.90], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.55, 0.55], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+});
+
+const PAL = Object.freeze({
+  fawnCoat: 0xc99c72,
+  fawnLight: 0xd9b58e,
+  fawnShade: 0x996f4b,
+  fawnDark: 0x7c573a,
+  creamBelly: 0xf4eee2,
+  creamShade: 0xe3d8c4,
+  cottonWhite: 0xfbf8f2,
+  earRose: 0xe39a94,
+  earRoseDeep: 0xcc7b76,
+  nosePink: 0xe68884,
+  eyeDark: 0x1e1614,
+  eyeGlint: 0xf8f6f2,
+  pawCream: 0xece4d4,
+  clawTan: 0x927c66,
+  gum: 0xd47d7a,
+  palate: 0xbc6766,
+  tongue: 0xe28d8c,
+});
+
+function furHash(x, y, z) {
+  return ((Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0) % 19;
+}
+
+// Continuous compact meadow rabbit torso profile (z = -17..15)
+const TORSO_PROFILE = axialProfile([
+  [-17, 13.5, 4.5, 4.5],
+  [-13, 16.0, 9.2, 8.8],
+  [-7, 17.6, 10.6, 10.0],
+  [0, 17.8, 9.8, 9.4],
+  [7, 16.8, 8.6, 8.4],
+  [12, 16.2, 7.4, 7.4],
+  [15, 15.8, 4.6, 4.8],
+]);
+
+// Continuous plush neck & rounded rabbit head profile (z = 11..30)
+const HEAD_PROFILE = axialProfile([
+  [11, 20.5, 5.4, 5.2],
+  [15, 25.4, 5.8, 5.6],
+  [18, 27.6, 7.2, 6.8],
+  [22, 27.4, 7.4, 6.4],
+  [26, 26.6, 5.4, 4.8],
+  [29, 26.1, 3.2, 3.0],
+  [30, 26.0, 2.0, 2.0],
+]);
+
+function dorsalCoatPaint(x, y, z, v = 0) {
+  if (v < -0.45 || y < 11.5) return y < 9.5 ? PAL.creamShade : PAL.creamBelly;
+  if (z > 9.5 && y < 16.5 && Math.abs(x) < 6.5) return PAL.creamBelly;
+  const h = furHash(x, y, z);
+  if (Math.abs(x) <= 2 && y > 21 && h < 5) return PAL.fawnShade;
+  if (h === 0 || h === 1) return PAL.fawnShade;
+  if (h === 2 || h === 3 || h === 4) return PAL.fawnLight;
+  return PAL.fawnCoat;
+}
+
+function headCoatPaint(x, y, z, v = 0) {
+  if (v < -0.48 || (y < 24.8 && z > 17)) return PAL.creamBelly;
+  if (Math.abs(x) > 4.2 && y < 27.4 && z > 19.5 && z < 27.5) return PAL.creamBelly;
+  const h = furHash(x, y, z);
+  if (y > 30.5 && Math.abs(x) <= 2 && h < 4) return PAL.fawnShade;
+  if (h < 3) return PAL.fawnLight;
+  if (h === 4) return PAL.fawnShade;
+  return PAL.fawnCoat;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Lagomorph muzzle & articulated nibbling jaw via OralSculpt
+  const mouth = oralSculpt(HEAD_PROFILE, {
+    hinge: [0, 24.4, 22],
+    lip: (z) => 24.8 - 0.08 * (z - 22),
+    tip: 29,
+    skin: (x, y, z, ny) => headCoatPaint(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plug between neck_0 and head
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 16, 1, 0.36, 2);
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: RABBIT_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'torso') n.rotation.x += 0.16;
+        else if (n.name === 'neck_0') n.rotation.x += 0.56;
+        else if (n.name === 'head') n.rotation.x += 0.42 + 0.07 * Math.sin(4.4 * t);
+        else if (n.name === 'jaw') n.rotation.x += 0.14 * Math.abs(Math.sin(6.5 * t));
+      } else if (clip === 'idle') {
+        if (n.name === 'ear_L') n.rotation.z -= 0.06 * Math.sin(2.4 * t);
+        else if (n.name === 'ear_R') n.rotation.z += 0.06 * Math.sin(2.4 * t + 0.7);
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Compact soft-rounded meadow rabbit body with fluffy cream belly & chest ruff
+  part('torso', 'root', [0, 14, 0], [-13, 6, -19], [13, 29, 18], (draw) => {
+    draw.loft(TORSO_PROFILE, -17, 15, dorsalCoatPaint);
+
+    // Plush cream chest ruff / dewlap at front of chest
+    draw.rod(
+      [
+        [0, 12.2, 10.5, 5.2],
+        [0, 13.0, 13.8, 5.0],
+        [0, 14.4, 15.6, 3.8],
+      ],
+      (x, y) => (y < 10.5 ? PAL.creamShade : PAL.creamBelly),
+    );
+  });
+
+  // 2. NECK_0: Short plush neck supporting low grazing pitch
+  part('neck_0', 'torso', [0, 19, 12], [-7, 15, 10], [7, 29, 18], (draw) => {
+    draw.loft(HEAD_PROFILE, 11, 16, (x, y, z, v) => (
+      v < -0.35 || (y < 21.5 && z > 13.5) ? PAL.creamBelly : PAL.fawnCoat
+    ));
+  });
+
+  // 3. HEAD: Rounded dome cranium, chubby cream cheeks, bright eyes, pink nose & oralSculpt upper muzzle
+  part('head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 35, 32], (draw) => {
+    plugHead.draw(draw.loft, PAL.fawnCoat);
+    draw.loft(HEAD_PROFILE, 16, 30, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Chubby fluffy cream cheeks on both sides
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.8, 25.0, 21.0, 2.9],
+          [s * 5.2, 24.8, 24.2, 2.7],
+        ],
+        PAL.creamBelly,
+      );
+    }
+
+    // Bright dark eyes with subtle cream lower rim & white catchlight
+    for (const s of [-1, 1]) {
+      const ex = s * 6;
+      fillBox(draw, ex, 27, 21, ex + s, 29, 23, (x, y, z) => (
+        z === 23 && y === 29 ? PAL.eyeGlint : PAL.eyeDark
+      ));
+      draw.point(ex, 26, 22, PAL.creamBelly);
+    }
+
+    // Soft pink Y-shaped rabbit nose at snout tip & cream whisker pads
+    fillBox(draw, -1, 26, 29, 1, 27, 30, PAL.nosePink);
+    draw.point(0, 25, 30, PAL.earRoseDeep);
+    for (const s of [-1, 1]) {
+      fillBox(draw, s * 2, 25, 28, s * 3, 26, 29, PAL.creamBelly);
+    }
+  });
+
+  // 4. JAW: Articulated lower lagomorph jaw carved by oralSculpt
+  part('jaw', 'head', [0, 24, 22], [-5, 21, 20], [5, 26, 30], (draw) => {
+    draw.loft(HEAD_PROFILE, 21, 29, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 5. SHORT ALERT UPRIGHT EARS with rosy inner lining (total height ~49 cells -> ~0.39m)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'L' : 'R';
+    part(`ear_${tag}`, 'head', [s * 3.5, 32.5, 18.5], [s < 0 ? -10 : 0, 31, 14], [s < 0 ? 0 : 10, 51, 23], (draw) => {
+      // Outer spoon-shaped cinnamon-fawn ear shell
+      draw.rod(
+        [
+          [s * 3.5, 32.5, 18.5, 2.8],
+          [s * 4.5, 37.5, 18.0, 3.0],
+          [s * 5.2, 43.0, 17.4, 2.7],
+          [s * 5.4, 47.2, 17.0, 2.0],
+          [s * 5.3, 49.0, 16.9, 1.3],
+        ],
+        (x, y, z) => {
+          if (y > 46.5) return PAL.fawnDark;
+          return z < 16.5 ? PAL.fawnShade : PAL.fawnCoat;
+        },
+      );
+      // Rosy inner ear lining facing forward-outward
+      draw.rod(
+        [
+          [s * 3.8, 35.0, 19.8, 1.3],
+          [s * 4.7, 40.5, 19.3, 1.4],
+          [s * 5.2, 45.2, 18.7, 1.1],
+        ],
+        (x, y) => (y < 38 ? PAL.earRoseDeep : PAL.earRose),
+      );
+    });
+  }
+
+  // 6. SNOWY WHITE COTTON-PUFF TAIL (2 bones for playful bobbing)
+  part('tail_0', 'torso', [0, 14, -17], [-6, 10, -23], [6, 20, -15], (draw) => {
+    draw.rod(
+      [
+        [0, 14.0, -16.8, 3.6],
+        [0, 15.6, -19.8, 4.2],
+      ],
+      (x, y) => (y < 13 ? PAL.creamShade : PAL.cottonWhite),
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 16, -20], [-6, 13, -26], [6, 23, -18], (draw) => {
+    draw.rod(
+      [
+        [0, 16.2, -20.2, 4.0],
+        [0, 18.2, -22.8, 3.8],
+        [0, 19.4, -24.2, 2.6],
+      ],
+      PAL.cottonWhite,
+    );
+  });
+
+  // 7. FORELEG CHAINS (compact neat cream paws flush at y = 0)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'FL' : 'FR';
+    const lx = s * 6.2;
+    const lz = 10.0;
+
+    part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [lx - 4, 6, lz - 5], [lx + 4, 16, lz + 5], (draw) => {
+      draw.rod(
+        [
+          [lx, 13.0, lz, 3.1],
+          [lx, 10.0, lz - 0.6, 2.7],
+          [lx, 7.2, lz - 0.4, 2.3],
+        ],
+        (x, y) => (y < 9 ? PAL.creamBelly : PAL.fawnCoat),
+      );
+    });
+
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz - 0.4], [lx - 4, 2, lz - 4], [lx + 4, 9, lz + 5], (draw) => {
+      draw.rod(
+        [
+          [lx, 7.2, lz - 0.4, 2.2],
+          [lx, 4.5, lz + 0.5, 2.0],
+          [lx, 2.5, lz + 1.2, 1.9],
+        ],
+        PAL.pawCream,
+      );
+    });
+
+    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 1.2], [lx - 4, 0, lz - 2], [lx + 4, 4, lz + 6], (draw) => {
+      fillBox(draw, lx - 2, 0, lz, lx + 2, 2, lz + 3, PAL.pawCream);
+      for (const toe of [-1, 0, 1]) {
+        draw.point(lx + toe, 0, lz + 4, PAL.clawTan);
+        draw.point(lx + toe, 1, lz + 4, PAL.pawCream);
+      }
+    });
+  }
+
+  // 8. FOLDED SPRINGY HIND HAUNCHES & ELONGATED SNOWSHOE HIND FEET FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'BL' : 'BR';
+    const lx = s * 8.0;
+    const hipZ = -9.0;
+
+    part(`leg_${tag}_upper`, 'torso', [lx, 14, hipZ], [lx - 5, 6, hipZ - 8], [lx + 5, 21, hipZ + 8], (draw) => {
+      // Broad muscular rounded rabbit haunch curving forward to the knee
+      draw.rod(
+        [
+          [lx, 15.5, hipZ - 1.5, 4.8],
+          [lx + s * 0.4, 13.0, hipZ + 1.5, 4.6],
+          [lx + s * 0.4, 9.8, hipZ + 4.8, 3.4],
+        ],
+        (x, y, z) => {
+          if (y < 9.5) return PAL.creamBelly;
+          return furHash(x, y, z) < 3 ? PAL.fawnShade : PAL.fawnCoat;
+        },
+      );
+    });
+
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 0.4, 9.5, hipZ + 4.8], [lx - 4, 2, hipZ - 7], [lx + 5, 12, hipZ + 7], (draw) => {
+      // Lower tibia angled backward from knee to hock heel
+      draw.rod(
+        [
+          [lx + s * 0.4, 9.6, hipZ + 4.8, 2.8],
+          [lx + s * 0.2, 6.2, hipZ + 0.5, 2.4],
+          [lx, 3.0, hipZ - 4.2, 2.2],
+        ],
+        (x, y) => (y < 5 ? PAL.pawCream : PAL.fawnLight),
+      );
+    });
+
+    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, hipZ - 4.2], [lx - 4, 0, hipZ - 7], [lx + 4, 4, hipZ + 6], (draw) => {
+      // Elongated hind foot resting flat along y = 0..2 from hock forward to toes
+      fillBox(draw, lx - 2, 0, hipZ - 5, lx + 2, 2, hipZ + 4, PAL.pawCream);
+      for (const toe of [-1, 0, 1]) {
+        draw.point(lx + toe, 0, hipZ + 5, PAL.clawTan);
+        draw.point(lx + toe, 1, hipZ + 5, PAL.pawCream);
+      }
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildShortEarMeadowRabbitRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const RABBIT_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '短耳草饲兔',
+  nameEn: 'Short-Ear Meadow Rabbit',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_fauna',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildShortEarMeadowRabbitRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '短耳草饲兔',
+  nameEn: 'Short-Ear Meadow Rabbit',
+  lore: '最爱鲜嫩蒲公英叶与胡萝卜缨，每三日可梳下细软兔绒，住进离地木格兔舍即可免受潮气。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'concord_emerald_bough',
+  tags: Object.freeze(['fauna', 'ranch', 'livestock', 'rabbit', 'fur_tuft', 'slow_life']),
+  livestockYieldMeta: Object.freeze({
+    produceItemTag: 'soft_angora_tuft',
+    yieldIntervalDays: 3,
+    feedTag: 'fresh_dandelion_greens',
+    shelterPreference: 'elevated_slat_hutch',
+    tameDifficultyDc: 6,
+  }),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 46,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.42,
+    habitatMedium: 'terrestrial',
+    dietType: 'herbivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'short_ear_meadow_rabbit',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: RABBIT_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

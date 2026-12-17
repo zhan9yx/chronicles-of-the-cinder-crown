@@ -1,0 +1,373 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c6_mnt_snowfield_white_ermine';
+export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+export const VOXEL_SIZE = 0.0075;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'alert',
+  strideHz: 2.35,
+  breathHz: 0.52,
+  breath: 0.016,
+  sway: 0.070,
+  lateral: 0.032,
+  counter: 0.055,
+  tailLag: 0.64,
+  curiosity: 0.24,
+  windup: 0.24,
+  strike: 0.14,
+  recovery: 0.42,
+});
+
+function makePalette() {
+  return {
+    snowWhite: paint('fur', 0xf6f8fc),
+    creamBelly: paint('fur', 0xe6ebf3),
+    tailBlack: paint('fur', 0x16181f),
+    eyeBead: paint('glaze', 0x141218),
+    nosePink: paint('glaze', 0xe58b99),
+    harnessLeather: paint('silk', 0x6b4024),
+    acornCap: paint('ashlar', 0x4a2c16),
+    brassClasp: paint('metal', 0xdba948),
+    pawPink: paint('ashlar', 0xdca5ae),
+    oralGumHex: 0xc26576,
+    oralPalateHex: 0x9c485a,
+    oralTongueHex: 0xe27d8f,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  return axialProfile([
+    [-30, 14.5, 4.6, 4.6],
+    [-20, 16.5, 6.8, 6.6],
+    [-6, 15.5, 6.0, 5.8],
+    [8, 16.0, 6.6, 6.4],
+    [19, 17.5, 5.8, 5.8],
+    [26, 22.0, 5.0, 5.0],
+    [32, 25.5, 5.2, 5.0],
+    [37, 25.0, 5.4, 4.8],
+    [41, 23.6, 3.8, 3.8],
+    [44, 22.8, 2.8, 2.8],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.36, 0.38], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.38, 0.38], rz: [-0.24, 0.24] }),
+    neck: jointLimits('neck', false, { rx: [-0.55, 0.95], ry: [-0.60, 0.60], rz: [-0.30, 0.30] }),
+    head: jointLimits('head', false, { rx: [-0.50, 0.72], ry: [-0.60, 0.60], rz: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.50], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.65, 0.75], ry: [-0.65, 0.65], rz: [-0.35, 0.35] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.65, 0.65], ry: [-0.65, 0.65], rz: [-0.35, 0.35] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.65, 0.65], ry: [-0.65, 0.65], rz: [-0.35, 0.35] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.35, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.35, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'plantigrade',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -6 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'companion_head_pat', bone: 'head', at: [0, 6 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'nose_tip', bone: 'head', at: [0, -2 * vs, 12 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyErmineMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Nimble black-tipped tail flick
+  const tail = ['tail_0', 'tail_1', 'tail_2'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 3.4 - i * 0.6;
+    if (a === 'sleep') {
+      j.rotation.y += 0.32;
+      j.rotation.x -= 0.10;
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.x += 0.22 * Math.sin(ph * 1.4);
+      j.rotation.y += 0.14 * Math.cos(ph);
+    } else {
+      j.rotation.x += 0.10 * Math.sin(ph);
+      j.rotation.y += 0.20 * Math.cos(ph * 0.9);
+    }
+  }
+
+  // Graze lowers pink snout close to ground with sniffing bob & gentle nibble
+  if (a === 'graze') {
+    const sniff = Math.sin(t * 4.8);
+    if (n.neck) n.neck.rotation.x += 0.64 + 0.08 * sniff;
+    if (n.head) n.head.rotation.x += 0.34 - 0.05 * sniff;
+    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.08 * Math.abs(sniff);
+  } else if (a === 'special' || a === 'roar') {
+    // Curious upright periscope-peek posture
+    if (n.torso) n.torso.rotation.x -= 0.18;
+    if (n.neck) {
+      n.neck.rotation.x -= 0.26;
+      n.neck.rotation.y += 0.28 * Math.sin(t * 2.8);
+    }
+    if (n.head) n.head.rotation.y += 0.24 * Math.sin(t * 2.8);
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const nip = Math.max(0, Math.sin(t * 7.2));
+    if (n.jaw) n.jaw.rotation.x += 0.36 * nip;
+  } else if (a === 'sleep') {
+    if (n.neck) {
+      n.neck.rotation.x += 0.44;
+      n.neck.rotation.y += 0.24;
+    }
+    if (n.head) n.head.rotation.x += 0.24;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const ermineSkin = (x, y, z, v) => (v < -0.35 ? pal.creamBelly(x, y, z) : pal.snowWhite(x, y, z));
+
+  const jawHinge = [0, 22, 33];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 23.0 - (z - 33) * 0.08,
+    tip: 44,
+    baleen: false,
+    skin: ermineSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: { ...MOTION_PROFILE, idle: 'guard' },
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyErmineMotion,
+    },
+  );
+
+  // sculptor() automatically registers virtual root at [0, 0, 0]
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (rounded snow-white mustelid hindquarters)
+  const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 15, -18], [-9, 8, -32], [9, 26, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -30, -4, ermineSkin);
+    pelvisPlug.draw(loft, pal.creamBelly);
+  });
+
+  // 2. Torso (elongated lithe snow-white spine + fine leather harness & acorn pouch)
+  const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 19, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 16, 4], [-10, 8, torsoBackPlug.from - 2], [11, 26, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, -5, 19, ermineSkin);
+    torsoBackPlug.draw(loft, pal.creamBelly);
+    torsoFrontPlug.draw(loft, pal.creamBelly);
+    // Fine leather companion harness girth & brass clasp
+    for (let y = 10; y <= 23; y++) {
+      box(point, -7, y, 5, -6, y, 7, pal.harnessLeather);
+      box(point, 6, y, 5, 7, y, 7, pal.harnessLeather);
+    }
+    box(point, -6, 22, 5, 6, 23, 7, pal.harnessLeather);
+    box(point, -2, 22, 5, 2, 24, 7, pal.brassClasp);
+    // Tiny woven acorn pouch slung on right flank (lore detail)
+    rod([[7.5, 18, 2, 2.2], [8.0, 14, 1, 2.5]], pal.harnessLeather);
+    box(point, 6, 17, 0, 10, 19, 4, pal.acornCap);
+    box(point, 8, 16, 1, 10, 17, 3, pal.brassClasp);
+  });
+
+  // 3. Neck (long agile raised mustelid neck + leather collar)
+  const neckBackPlug = loftSocketPlug(profile, 19, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 32, 1, 0.22, 2);
+  part('neck', 'torso', [0, 19, 19], [-8, 11, neckBackPlug.from - 2], [8, 32, neckFrontPlug.to + 2], ({ point, loft }) => {
+    loft(profile, 19, 32, ermineSkin);
+    neckBackPlug.draw(loft, pal.creamBelly);
+    neckFrontPlug.draw(loft, pal.creamBelly);
+    // Fine leather collar with brass bell clasp
+    box(point, -6, 17, 22, 6, 25, 24, pal.harnessLeather);
+    box(point, -1, 16, 24, 1, 18, 26, pal.brassClasp);
+  });
+
+  // 4. Head (OralSculpt upper mouth, rounded ears, glossy dark bead eyes, pink nose)
+  const headPlug = loftSocketPlug(profile, 32, -1, 0.20, 2);
+  part('head', 'neck', [0, 25, 32], [-8, 18, headPlug.from - 2], [8, 35, 46], ops => {
+    const { point, rod, loft } = ops;
+    loft(profile, 32, 44, mouth.upper);
+    headPlug.draw(loft, pal.creamBelly);
+    mouth.dentition(ops, true);
+    // Rounded winter-white ears with rosy pink inner hollows + dark bead eyes
+    for (const side of [-1, 1]) {
+      rod([[side * 3.8, 29.5, 34, 1.8], [side * 4.6, 32.5, 34, 1.4]], pal.snowWhite);
+      box(point, side * 4, 30, 35, side * 5, 32, 35, pal.nosePink);
+      // Glossy dark bead eyes
+      box(point, side * 4, 25, 38, side * 5, 27, 40, pal.eyeBead);
+    }
+    // Cute rosy pink nose tip
+    box(point, -1, 23, 44, 1, 24, 45, pal.nosePink);
+  });
+
+  // 5. Jaw (OralSculpt lower jaw + solid snow-white chin for LOD1 robustness)
+  part('jaw', 'head', jawHinge, [-6, 17, 32], [6, 25, 45], ops => {
+    const { point, loft } = ops;
+    loft(profile, jawHinge[2], 44, mouth.lower);
+    mouth.condyle(ops);
+    mouth.dentition(ops, false);
+    // Solid snow-white lower chin (guarantees non-empty LOD1)
+    box(point, -3, 19, 34, 3, 21, 42, pal.snowWhite);
+  });
+
+  // 6. Fluffy 3-Segment Black-Tipped Ermine Tail (tail_0 -> tail_1 -> tail_2)
+  part('tail_0', 'pelvis', [0, 15, -29], [-5, 11, -42], [5, 20, -27], ({ rod }) => {
+    rod([[0, 15, -29, 2.8], [0, 16, -40, 2.7]], pal.snowWhite);
+  });
+
+  part('tail_1', 'tail_0', [0, 16, -40], [-5, 12, -52], [5, 23, -38], ({ rod }) => {
+    rod([[0, 16, -40, 2.7], [0, 19, -50, 2.8]], pal.snowWhite);
+  });
+
+  part('tail_2', 'tail_1', [0, 19, -50], [-5, 15, -64], [5, 27, -48], ({ rod }) => {
+    // Iconic jet-black winter ermine tail tip
+    rod([[0, 19, -50, 2.8], [0, 22, -58, 3.0], [0, 23, -62, 2.0]], pal.tailBlack);
+  });
+
+  // 7. Four Short Agile 2-Segment Mustelid Legs (paws strictly flush at y = 0 on LOD0 & LOD1)
+  // Using even lower pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
+  const legs = [
+    { key: 'FL', parent: 'torso', hip: [-5, 13, 14], knee: [-5, 6, 15], footZ: 17 },
+    { key: 'FR', parent: 'torso', hip: [5, 13, 14], knee: [5, 6, 15], footZ: 17 },
+    { key: 'BL', parent: 'pelvis', hip: [-5, 14, -20], knee: [-5, 6, -22], footZ: -20 },
+    { key: 'BR', parent: 'pelvis', hip: [5, 14, -20], knee: [5, 6, -22], footZ: -20 },
+  ];
+
+  for (const leg of legs) {
+    const [hx, hy, hz] = leg.hip;
+    const [kx, ky, kz] = leg.knee;
+
+    part(
+      `leg_${leg.key}_upper`,
+      leg.parent,
+      leg.hip,
+      [hx - 4, ky - 3, Math.min(hz, kz) - 4],
+      [hx + 4, hy + 4, Math.max(hz, kz) + 4],
+      ({ rod }) => {
+        rod([[hx, hy, hz, 2.6], [kx, ky, kz, 2.1]], pal.snowWhite);
+      },
+    );
+
+    part(
+      `leg_${leg.key}_lower`,
+      `leg_${leg.key}_upper`,
+      leg.knee,
+      [kx - 4, 0, Math.min(kz, leg.footZ) - 4],
+      [kx + 4, ky + 3, Math.max(kz, leg.footZ) + 4],
+      ({ point, rod }) => {
+        rod([[kx, ky, kz, 2.0], [kx, 2.5, leg.footZ, 2.1]], pal.snowWhite);
+        // Fluffy little white paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
+        box(point, kx - 2, 0, leg.footZ - 2, kx + 2, 2, leg.footZ + 2, pal.snowWhite);
+        box(point, kx - 1, 0, leg.footZ - 1, kx + 1, 1, leg.footZ + 1, pal.pawPink);
+      },
+    );
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '雪原白貂',
+  nameEn: 'Snowfield White-Coat Ermine',
+  category: 'pet',
+  rigCategory: 'quadruped',
+  sizeTier: 'tiny_critter',
+  sculptArchetype: 'pet_white_ermine',
+  defaultPolityId: 'marches_ironthorn',
+  voxelSizeMeters: VOXEL_SIZE,
+  lore: '尾尖乌黑的灵巧雪原白貂，身系细皮背带与橡果小袋，喜欢钻进斗篷领口取暖，能替旅人拾回缝隙掉落物。',
+  tags: Object.freeze(['pets', 'companion', 'pet', 'white_ermine', 'ferret_kin', 'agile_helper']),
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: Object.freeze({ ...MOTION_PROFILE, idle: 'guard' }),
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

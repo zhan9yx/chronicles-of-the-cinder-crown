@@ -1,0 +1,29 @@
+{
+  "wave": "P3A21",
+  "routes": [
+    {
+      "id": "c11_mhg_moltenshell_heavy_arbalest",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_moltenshell_heavy_arbalest.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_mhg_mossbear_paw_greatmaul",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mossbear_paw_greatmaul.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mhg_obsidian_houndfang_stilettos",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_obsidian_houndfang_stilettos.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_mhg_ramhorn_redrock_breakermaul",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_ramhorn_redrock_breakermaul.js",
+      "owner": "neon04"
+    }
+  ]
+}

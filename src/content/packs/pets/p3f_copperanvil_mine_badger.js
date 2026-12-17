@@ -1,0 +1,500 @@
+/**
+ * @file src/content/packs/pets/p3f_copperanvil_mine_badger.js
+ * Session 5 Phase 3 - Wave P3F14 - Seat neon02
+ *
+ * Asset: `c2_pet_copperanvil_mine_badger`
+ * Pack: `pack_c2_pets_companions`
+ * Name: 铜砧矿獾 / Copperanvil Mine Badger
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted low-slung stocky mine-companion badger (`axialProfile`, `sculptor`,
+ *   `loftSocketPlug`) with grizzled iron-grey and silver-tipped dorsal coat, dark charcoal belly,
+ *   bold high-contrast black-and-white facial stripes, white-rimmed rounded ears (`ear_L/R`),
+ *   copper-riveted leather miner's collar with forged brass tag, and short stubby tail
+ *   (`tail_0 -> tail_1`).
+ * - Articulated mustelid oral cavity, tongue & dentition via `oralSculpt` (`oral: mouth.meta`).
+ * - Four sturdy short 3-segment digging legs with curved ivory-horn claws
+ *   (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) grounded strictly flush at `y = 0` on both LOD0 and
+ *   LOD1, wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'plantigrade'`),
+ *   with generous neck/head pitch so `graze` brings the snout low toward the ground.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+
+export const ASSET_ID = 'c2_pet_copperanvil_mine_badger';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.01;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_charge',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.9,
+  sway: 0.062,
+  lateral: 0.04,
+  counter: 0.052,
+  tailLag: 0.55,
+  crestLag: 0.22,
+  breathHz: 0.48,
+  breath: 0.012,
+  curiosity: 0.42,
+  idle: 'forage',
+  windup: 0.28,
+  strike: 0.14,
+  recovery: 0.36,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Grizzled iron-grey & black-and-white mine badger palette (never 0)
+const PAL = Object.freeze({
+  bellyBlack: 0x1e1d20,
+  furCharcoal: 0x2c2c30,
+  ironDark: 0x45484f,
+  ironMid: 0x626770,
+  ironSilver: 0x9aa0a9,
+  silverTip: 0xc2c7ce,
+  stripeWhite: 0xf4f2ec,
+  stripeBlack: 0x1a191c,
+  noseDark: 0x181515,
+  eyeDark: 0x171312,
+  eyeGlint: 0xfaf7f0,
+  clawLight: 0xded6c2,
+  clawBase: 0xb5aa92,
+  pawPad: 0x262120,
+  leather: 0x6e4124,
+  leatherDark: 0x522f19,
+  copperRivet: 0xd17436,
+  brassTag: 0xe3b53e,
+  throat: 0x421d24,
+  palate: 0x8f4150,
+  gum: 0xb25c6d,
+  tongue: 0xde788b,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeBadgerCoat(x, y, z, v = 0) {
+  const n = hash3(x, y, z);
+  // Dark charcoal-black belly and lower flanks
+  if (v < -0.18) return n > 0.35 ? PAL.bellyBlack : PAL.furCharcoal;
+  // Grizzled salt-and-pepper iron-grey & silver-tipped dorsal guard hairs
+  if (v > 0.38) {
+    if (n > 0.78) return PAL.silverTip;
+    if (n > 0.45) return PAL.ironSilver;
+    if (n > 0.2) return PAL.ironMid;
+    return PAL.ironDark;
+  }
+  if (n > 0.72) return PAL.ironSilver;
+  if (n > 0.35) return PAL.ironMid;
+  return PAL.ironDark;
+}
+
+function shadeBadgerFace(x, y, z, v = 0) {
+  const ax = Math.abs(x);
+  // Bold snow-white central forehead-to-nose blaze
+  if (ax <= 2 && v >= -0.05) return PAL.stripeWhite;
+  // Crisp pitch-black facial eye-mask stripes flanking the central blaze
+  if (ax > 2 && ax <= 5 && v >= -0.22) return PAL.stripeBlack;
+  // White lower cheek bands bordering the black mask
+  if (ax > 5 && v >= -0.35) return PAL.stripeWhite;
+  return PAL.stripeBlack;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.26, 0.28], ry: [-0.28, 0.28], rz: [-0.2, 0.2] }),
+  torso: jointLimits('torso', false, { rx: [-0.26, 0.3], ry: [-0.3, 0.3], rz: [-0.2, 0.2] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.4, 0.95], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.72], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.54], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.2, 0.26] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.26, 0.2] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.38, 0.38], ry: [-0.48, 0.48], rz: [-0.28, 0.28] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.52, 0.52], rz: [-0.3, 0.3] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+});
+
+// Plantigrade motionFit: 4 grounded digging-claw 3-bone chains resting flush at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Low-slung wedge-shaped mine badger axial profile [z, centreY, rx, ry] (-22 to +31)
+const BADGER_PROFILE = axialProfile([
+  [-22, 14.0, 5.2, 4.6],
+  [-16, 15.0, 10.2, 8.2],
+  [-6, 15.2, 11.0, 8.6],
+  [5, 14.8, 10.4, 8.2],
+  [12, 14.4, 8.2, 7.0],
+  [18, 14.4, 7.0, 6.0],
+  [23, 14.0, 5.6, 4.8],
+  [28, 13.4, 3.6, 3.2],
+  [31, 13.2, 2.0, 2.0],
+]);
+
+// Material-aware bone sculptor for forged copper rivets & brass miner's tag
+function createMaterialPart(rigHandle) {
+  return (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (color) g.set(x - a, y - b, z - c, color, mat);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, material: mat, stepsPerSeg: 44 }
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else point(x, y, z, res, 1);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
+}
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const res = fn(x, y, z);
+        if (res == null) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+        else point(x, y, z, res, mat);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(BADGER_PROFILE, {
+    hinge: [0, 11.4, 23],
+    lip: () => 12.0,
+    tip: 30,
+    baleen: false,
+    skin: () => PAL.stripeBlack,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+  const partMat = createMaterialPart(rigHandle);
+
+  const plugTorso = loftSocketPlug(BADGER_PROFILE, -6, -1, 0.28, 2);
+  const plugNeck = loftSocketPlug(BADGER_PROFILE, 11, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(BADGER_PROFILE, 18, -1, 0.36, 2);
+
+  // 1. PELVIS: Broad low-slung grizzled badger hindquarters
+  part('pelvis', 'root', [0, 15, -14], [-13, 6, -24], [13, 25, -4], ({ loft }) => {
+    loft(BADGER_PROFILE, -22, -6, (x, y, z, v) => shadeBadgerCoat(x, y, z, v));
+  });
+
+  // 2. TORSO: Stocky iron-grey silver-tipped dorsal coat & dark belly
+  part('torso', 'pelvis', [0, 15, -6], [-13, 6, -9], [13, 25, 13], ({ loft }) => {
+    plugTorso.draw(loft, (x, y, z) => shadeBadgerCoat(x, y, z, 0));
+    loft(BADGER_PROFILE, -6, 11, (x, y, z, v) => shadeBadgerCoat(x, y, z, v));
+  });
+
+  // 3. NECK_0: Thick muscular neck with copper-riveted leather miner's collar & brass tag
+  partMat('neck_0', 'torso', [0, 14, 11], [-10, 5, 8], [10, 23, 20], ({ point, loft }) => {
+    plugNeck.draw(loft, (x, y, z) => shadeBadgerCoat(x, y, z, 0));
+    loft(BADGER_PROFILE, 11, 18, (x, y, z, v) => {
+      if (z >= 16) return shadeBadgerFace(x, y, z, v);
+      return shadeBadgerCoat(x, y, z, v);
+    });
+
+    // Copper-riveted leather miner's collar wrapping neck at z = 13..15
+    for (let a = 0; a < 40; a++) {
+      const ang = (a / 40) * Math.PI * 2;
+      const cx = Math.round(Math.cos(ang) * 8.0);
+      const cy = Math.round(14.4 + Math.sin(ang) * 6.9);
+      const isRivet = a % 4 === 0;
+      point(cx, cy, 13, PAL.leatherDark);
+      point(cx, cy, 14, isRivet ? PAL.copperRivet : PAL.leather, isRivet ? 'metallic_forged' : 1);
+      point(cx, cy, 15, PAL.leatherDark);
+    }
+    // Hammered forged brass miner's ID tag hanging below the collar
+    fillBox(point, -2, 6, 14, 2, 8, 16, (x, y, z) => {
+      if (Math.abs(x) === 2 && y === 6) return null;
+      return [PAL.brassTag, 'metallic_forged'];
+    });
+  });
+
+  // 4. HEAD: Wedge-shaped badger skull with bold black-and-white facial stripes & dark snout
+  part('head', 'neck_0', [0, 14, 18], [-8, 9, 15], [8, 22, 33], ({ point, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeBadgerFace(x, y, z, 0));
+    loft(BADGER_PROFILE, 18, 31, (x, y, z, v, u, depth) => {
+      if (z >= 23) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      // Broad dark wet rooting nose pad at tip
+      if (z >= 30 && Math.abs(x) <= 2) return PAL.noseDark;
+      return shadeBadgerFace(x, y, z, v);
+    });
+
+    mouth.dentition({ point }, true);
+
+    // Glossy dark badger eyes set inside the black eye masks
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 4 - 1, 15, 24, s * 4 + 1, 17, 26, (x, y, z) => {
+        if (y === 17 && z === 26 && x === s * 4) return PAL.eyeGlint;
+        return PAL.eyeDark;
+      });
+    }
+  });
+
+  // 5. JAW: Articulated lower badger jaw via oralSculpt
+  part('jaw', 'head', [0, 11.4, 23], [-5, 8, 22], [5, 13, 31], ({ point, rod, loft }) => {
+    loft(BADGER_PROFILE, 23, 30, mouth.lower);
+    mouth.dentition({ point }, false);
+    mouth.condyle({ point, rod });
+  });
+
+  // 6 & 7. EAR_L / EAR_R: Small rounded black badger ears with crisp white upper rims
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -9 : 3;
+    const hiX = s < 0 ? -3 : 9;
+    part(`ear_${side}`, 'head', [s * 5.5, 19, 20], [loX, 18, 18], [hiX, 23, 22], ({ point }) => {
+      fillBox(point, s * 6 - 1, 19, 19, s * 6 + 1, 22, 21, (x, y, z) => {
+        if (y === 22 && (z === 19 || z === 21)) return null;
+        return y === 22 ? PAL.stripeWhite : PAL.stripeBlack;
+      });
+    });
+  }
+
+  // 8 & 9. TAIL_0 -> TAIL_1: Short stubby grizzled & cream-tipped badger tail
+  part('tail_0', 'pelvis', [0, 14, -22], [-4, 10, -27], [4, 18, -20], ({ rod }) => {
+    rod(
+      [
+        [0, 14, -22, 3.0],
+        [0, 13, -25.5, 2.7],
+      ],
+      (x, y, z) => shadeBadgerCoat(x, y, z, 0.2)
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 13, -25.5], [-4, 8, -31], [4, 16, -24], ({ rod }) => {
+    rod(
+      [
+        [0, 13, -25.5, 2.5],
+        [0, 11.5, -29.0, 1.8],
+      ],
+      (x, y, z) => (z <= -28 ? PAL.stripeWhite : PAL.ironSilver)
+    );
+  });
+
+  // 10..21. FOUR STURDY SHORT 3-SEGMENT DIGGING LEGS WITH CURVED CLAWS FLUSH AT Y = 0
+  const legSpecs = [
+    { id: 'FL', sx: -7, hipZ: 8, kneeZ: 7, ankleZ: 8, isRear: false },
+    { id: 'FR', sx: 7, hipZ: 8, kneeZ: 7, ankleZ: 8, isRear: false },
+    { id: 'BL', sx: -7, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+    { id: 'BR', sx: 7, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+  ];
+
+  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
+    const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
+    const uHi = [sx + 4, 15, Math.max(hipZ, kneeZ) + 4];
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 12, hipZ], uLo, uHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 12, hipZ, isRear ? 3.5 : 3.3],
+          [sx, 9.5, Math.round((hipZ + kneeZ) * 0.5), 2.8],
+          [sx, 7, kneeZ, 2.4],
+        ],
+        PAL.furCharcoal
+      );
+    });
+
+    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
+    const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 7, kneeZ, 2.3],
+          [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 2.1],
+          [sx, 3, ankleZ, 2.0],
+        ],
+        PAL.bellyBlack
+      );
+    });
+
+    const pLo = [sx - 4, 0, ankleZ - 3];
+    const pHi = [sx + 4, 5, ankleZ + 7];
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
+      rod(
+        [
+          [sx, 3, ankleZ, 2.0],
+          [sx, 1.8, ankleZ + 1.5, 2.1],
+        ],
+        PAL.bellyBlack
+      );
+      // Broad stocky digging paw resting strictly flush at y = 0..2 (survives LOD1 step=2)
+      fillBox(point, sx - 3, 0, ankleZ - 1, sx + 3, 2, ankleZ + 3, (x, y, z) => {
+        if (Math.abs(x - sx) === 3 && (z === ankleZ - 1 || z === ankleZ + 3)) return null;
+        return y === 0 ? PAL.pawPad : PAL.bellyBlack;
+      });
+      // Three prominent curved ivory-horn digging claws extending forward flush at y = 0..1
+      const clawLen = isRear ? 2 : 3;
+      for (const ox of [-2, 0, 2]) {
+        for (let dz = 1; dz <= clawLen; dz++) {
+          const cz = ankleZ + 3 + dz;
+          const isTip = dz === clawLen;
+          point(sx + ox, 0, cz, isTip ? PAL.clawLight : PAL.clawBase);
+          if (!isTip) point(sx + ox, 1, cz, PAL.clawLight);
+        }
+      }
+    });
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '铜砧矿獾',
+  nameEn: 'Copperanvil Mine Badger',
+  lore: '铜砧矿道常见的机警短腿山獾伙伴，铁灰银尖毛皮耐砂耐磨，能嗅出暗缝矿脉并刨开碎石探路。',
+  category: 'pet',
+  domain: 'pets',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_fauna',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['pet', 'companion', 'mine_badger', 'mustelid', 'copperanvil']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

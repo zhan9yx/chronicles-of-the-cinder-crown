@@ -1,0 +1,74 @@
+{
+  "wave": "P3A28",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c3_ca_wep_mithril_inlaid_greataxe",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+      "status": "PASS",
+      "lod0V": 24960,
+      "lod1V": 8056,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.536,
+        1.536,
+        0.088
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_eb_inst_elderwood_pan_flute",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3w_inst_elderwood_pan_flute.js",
+      "status": "PASS",
+      "lod0V": 15652,
+      "lod1V": 5112,
+      "draws": 3,
+      "colors": 32,
+      "minY": 0,
+      "size": [
+        0.25,
+        0.295,
+        0.045
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_eb_wep_moonbeam_twin_leafblade",
+      "file": "src/content/packs/cultures/concord_emerald_bough/p3w_wep_moonbeam_twin_leafblade.js",
+      "status": "PASS",
+      "lod0V": 12140,
+      "lod1V": 3756,
+      "draws": 4,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.504,
+        0.056,
+        0.217
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_gh_inst_bosun_brass_bell_fife",
+      "file": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_inst_bosun_brass_bell_fife.js",
+      "status": "PASS",
+      "lod0V": 18896,
+      "lod1V": 5384,
+      "draws": 2,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.585,
+        0.065,
+        0.16
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

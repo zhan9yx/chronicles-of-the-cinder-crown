@@ -1,0 +1,29 @@
+{
+  "wave": "P3A24",
+  "routes": [
+    {
+      "id": "c11_col_bronze_chime_bellrack",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_bronze_chime_bellrack.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_col_clockwork_hurdy_gurdy",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_clockwork_hurdy_gurdy.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_col_crown_reed_portative",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_crown_reed_portative.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_col_darkcrystal_string_harp",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_darkcrystal_string_harp.js",
+      "owner": "neon04"
+    }
+  ]
+}

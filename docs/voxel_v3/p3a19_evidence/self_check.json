@@ -1,0 +1,74 @@
+{
+  "wave": "P3A19",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mhg_coralspine_turtle_towershield",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_coralspine_turtle_towershield.js",
+      "status": "PASS",
+      "lod0V": 64172,
+      "lod1V": 18488,
+      "draws": 4,
+      "colors": 34,
+      "minY": 0,
+      "size": [
+        0.664,
+        1.152,
+        0.168
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_crestlizard_venom_katana",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_crestlizard_venom_katana.js",
+      "status": "PASS",
+      "lod0V": 7352,
+      "lod1V": 3392,
+      "draws": 3,
+      "colors": 42,
+      "minY": 0,
+      "size": [
+        0.2,
+        1.384,
+        0.12
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_flamethroat_salamander_lance",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_flamethroat_salamander_lance.js",
+      "status": "PASS",
+      "lod0V": 33504,
+      "lod1V": 9800,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.27,
+        1.98,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_frostshell_armadillo_shieldmaul",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_frostshell_armadillo_shieldmaul.js",
+      "status": "PASS",
+      "lod0V": 26268,
+      "lod1V": 8196,
+      "draws": 4,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.54,
+        1.5,
+        0.22
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+/**
+ * @file src/content/packs/pets/p3f_acorn_striped_chipmunk.js
+ * Session 5 Phase 3 - Wave P3F16 - Seat neon02
+ *
+ * Asset: `c5_pet_acorn_striped_chipmunk`
+ * Pack: `pack_c2_pets_companions`
+ * Name: 橡果花栗鼠 / Acorn Striped Chipmunk
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted nimble woodland chipmunk (`axialProfile`, `sculptor`, `loftSocketPlug`)
+ *   with warm cinnamon-amber coat, five bold dark-brown and cream longitudinal dorsal stripes,
+ *   rounded chubby cheek pouches, perky small ears (`ear_L/R`), bright dark eyes with facial
+ *   eye-stripes, and a jaunty 3-segment striped bushy S-plume tail (`tail_0 -> tail_1 -> tail_2`).
+ * - Articulated rodent oral cavity, tongue & incisors via `oralSculpt` (`oral: mouth.meta`).
+ * - Four tiny nimble 3-segment legs ending in delicate paws (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`)
+ *   grounded strictly flush at `y = 0` on both LOD0 and LOD1, wired to `JointConstraints`
+ *   (`jointLimits`) and `motionFit` (`preset: 'plantigrade'`), with generous neck/head pitch so
+ *   `graze` brings the snout low toward acorns on the ground.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+
+export const ASSET_ID = 'c5_pet_acorn_striped_chipmunk';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0065;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 2.6,
+  sway: 0.044,
+  lateral: 0.03,
+  counter: 0.048,
+  tailLag: 0.72,
+  crestLag: 0.25,
+  breathHz: 0.65,
+  breath: 0.012,
+  curiosity: 0.58,
+  idle: 'forage',
+  windup: 0.22,
+  strike: 0.11,
+  recovery: 0.3,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Warm cinnamon-amber & 5-stripe woodland chipmunk palette (never 0)
+const PAL = Object.freeze({
+  cinnamonDeep: 0x994f22,
+  cinnamonMid: 0xb86630,
+  cinnamonWarm: 0xcf7c40,
+  amberLight: 0xde9254,
+  stripeDark: 0x2b1910,
+  stripeUmber: 0x3f2618,
+  stripeCream: 0xf5ecd8,
+  bellyCream: 0xf2e7d2,
+  cheekPouch: 0xe6b07c,
+  earInner: 0xe2a290,
+  noseRose: 0x5c342c,
+  eyeDark: 0x171210,
+  eyeGlint: 0xfaf7f0,
+  pawTan: 0xc48b62,
+  pawPad: 0x6b4735,
+  incisor: 0xfaf4e6,
+  throat: 0x451e25,
+  palate: 0x914252,
+  gum: 0xb55d6e,
+  tongue: 0xe0788b,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeChipmunkCoat(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Soft cream belly & chest underside
+  if (v < -0.25) return PAL.bellyCream;
+
+  // Five bold dark-brown and cream longitudinal dorsal stripes across back & rump
+  if (v > 0.05 && z >= -16 && z <= 12) {
+    const ax = Math.abs(x);
+    if (ax <= 1) return PAL.stripeDark;          // Center dark spine stripe
+    if (ax <= 3) return PAL.stripeCream;         // Inner cream stripes
+    if (ax <= 5) return PAL.stripeDark;          // Mid dark stripes
+    if (ax === 6) return PAL.stripeCream;        // Outer cream stripes
+    if (ax === 7 && v > 0.15) return PAL.stripeUmber; // Outer dark flank borders
+  }
+
+  if (n > 0.68) return PAL.amberLight;
+  if (n > 0.3) return PAL.cinnamonWarm;
+  return PAL.cinnamonMid;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.28, 0.3], ry: [-0.3, 0.3], rz: [-0.2, 0.2] }),
+  torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.32, 0.32], rz: [-0.2, 0.2] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.95], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  head: jointLimits('head', false, { rx: [-0.4, 0.72], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.5], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.22, 0.3] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.28], ry: [-0.28, 0.28], rz: [-0.3, 0.22] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.5, 0.5], ry: [-0.55, 0.55], rz: [-0.35, 0.35] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.55, 0.55], ry: [-0.62, 0.62], rz: [-0.38, 0.38] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.58, 0.58], ry: [-0.68, 0.68], rz: [-0.42, 0.42] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.7], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.88, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.7], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.88, 0.42], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.52, 0.52], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.75, 0.78], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.45, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.75, 0.78], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.45, 0.92], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+});
+
+// Plantigrade motionFit: 4 grounded tiny-paw 3-bone chains resting flush at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 2.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Nimble arched chipmunk axial profile [z, centreY, rx, ry] (-18 to +26)
+const CHIPMUNK_PROFILE = axialProfile([
+  [-18, 13.5, 4.4, 4.2],
+  [-12, 14.8, 7.6, 6.6],
+  [-3, 15.2, 8.2, 7.0],
+  [6, 15.4, 7.4, 6.4],
+  [11, 16.4, 6.0, 5.4],
+  [15, 17.8, 6.4, 5.8],
+  [20, 17.6, 6.2, 5.2],
+  [24, 16.6, 3.6, 3.2],
+  [26, 16.2, 2.0, 1.8],
+]);
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = fn(x, y, z);
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(CHIPMUNK_PROFILE, {
+    hinge: [0, 14.6, 19],
+    lip: () => 15.2,
+    tip: 25,
+    baleen: false,
+    skin: () => PAL.bellyCream,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+
+  const plugTorso = loftSocketPlug(CHIPMUNK_PROFILE, -5, -1, 0.28, 2);
+  const plugNeck = loftSocketPlug(CHIPMUNK_PROFILE, 9, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(CHIPMUNK_PROFILE, 14, -1, 0.36, 2);
+
+  // 1. PELVIS: Rounded hindquarters with 5-stripe dorsal pattern
+  part('pelvis', 'root', [0, 14, -12], [-10, 7, -20], [10, 23, -3], ({ loft }) => {
+    loft(CHIPMUNK_PROFILE, -18, -5, (x, y, z, v) => shadeChipmunkCoat(x, y, z, v));
+  });
+
+  // 2. TORSO: Nimble cinnamon-amber body with 5 bold longitudinal dorsal stripes
+  part('torso', 'pelvis', [0, 15, -5], [-10, 7, -8], [10, 24, 12], ({ loft }) => {
+    plugTorso.draw(loft, (x, y, z) => shadeChipmunkCoat(x, y, z, 0));
+    loft(CHIPMUNK_PROFILE, -5, 9, (x, y, z, v) => shadeChipmunkCoat(x, y, z, v));
+  });
+
+  // 3. NECK_0: Nimble striped neck
+  part('neck_0', 'torso', [0, 16, 9], [-8, 9, 6], [8, 24, 17], ({ loft }) => {
+    plugNeck.draw(loft, (x, y, z) => shadeChipmunkCoat(x, y, z, 0));
+    loft(CHIPMUNK_PROFILE, 9, 14, (x, y, z, v) => shadeChipmunkCoat(x, y, z, v));
+  });
+
+  // 4. HEAD: Expressive chipmunk skull, chubby cheek pouches, facial eye-stripes & bright eyes
+  part('head', 'neck_0', [0, 17, 14], [-9, 11, 11], [9, 25, 28], ({ point, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeChipmunkCoat(x, y, z, 0));
+    loft(CHIPMUNK_PROFILE, 14, 26, (x, y, z, v, u, depth) => {
+      if (z >= 19) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      // Rosy-brown button nose tip
+      if (z >= 25 && Math.abs(x) <= 1 && v >= -0.1) return PAL.noseRose;
+      // Characteristic chipmunk cream & dark-brown facial eye-stripes
+      if (Math.abs(x) >= 3 && z >= 16 && z <= 23) {
+        if (y === 20) return PAL.stripeCream;
+        if (y === 19) return PAL.stripeDark;
+        if (y === 18) return PAL.stripeCream;
+      }
+      return shadeChipmunkCoat(x, y, z, v);
+    });
+
+    // Upper rodent incisors
+    point(-1, 15, 24, PAL.incisor);
+    point(1, 15, 24, PAL.incisor);
+
+    // Adorable rounded chubby cheek pouches stuffed with acorns + bright dark glossy eyes
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5 - 2, 14, 18, s * 5 + 2, 18, 23, (x, y, z) => {
+        const dx = (x - s * 5.2) / 2.6;
+        const dy = (y - 16.0) / 2.3;
+        const dz = (z - 20.5) / 2.6;
+        if (dx * dx + dy * dy + dz * dz > 1.0) return null;
+        return y <= 15 ? PAL.bellyCream : PAL.cheekPouch;
+      });
+      fillBox(point, s * 4 - 1, 18, 20, s * 4 + 1, 20, 22, (x, y, z) => {
+        if (y === 20 && z === 22 && x === s * 4) return PAL.eyeGlint;
+        return PAL.eyeDark;
+      });
+    }
+  });
+
+  // 5. JAW: Articulated lower rodent jaw via oralSculpt
+  part('jaw', 'head', [0, 14.6, 19], [-4, 12, 18], [4, 16, 26], ({ point, rod, loft }) => {
+    loft(CHIPMUNK_PROFILE, 19, 25, mouth.lower);
+    mouth.condyle({ point, rod });
+  });
+
+  // 6 & 7. EAR_L / EAR_R: Perky small rounded woodland chipmunk ears
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -8 : 2;
+    const hiX = s < 0 ? -2 : 8;
+    part(`ear_${side}`, 'head', [s * 4.5, 22, 16], [loX, 21, 14], [hiX, 28, 19], ({ point }) => {
+      fillBox(point, s * 5 - 1, 22, 15, s * 5 + 1, 26, 18, (x, y, z) => {
+        if (y === 26 && (z === 15 || z === 18)) return null;
+        if (z === 18 && x === s * 5 && y >= 23 && y <= 25) return PAL.earInner;
+        return y >= 25 ? PAL.stripeUmber : PAL.cinnamonMid;
+      });
+    });
+  }
+
+  // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Jaunty striped 3-segment bushy S-plume tail
+  part('tail_0', 'pelvis', [0, 15, -17], [-5, 12, -26], [5, 26, -15], ({ rod }) => {
+    rod(
+      [
+        [0, 15, -17, 2.8],
+        [0, 18.5, -21, 3.2],
+        [0, 23, -23.5, 3.4],
+      ],
+      (x, y, z) => {
+        if (Math.abs(x) >= 2) return PAL.stripeCream;
+        return z <= -21 ? PAL.stripeDark : PAL.cinnamonMid;
+      }
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 23, -23.5], [-5, 21, -28], [5, 36, -19], ({ rod }) => {
+    rod(
+      [
+        [0, 23, -23.5, 3.4],
+        [0, 29, -24.5, 3.5],
+        [0, 34, -22.5, 3.2],
+      ],
+      (x, y) => {
+        if (Math.abs(x) >= 2) return PAL.stripeCream;
+        return y % 3 === 0 ? PAL.stripeDark : PAL.cinnamonWarm;
+      }
+    );
+  });
+
+  part('tail_2', 'tail_1', [0, 34, -22.5], [-5, 32, -26], [5, 44, -15], ({ rod }) => {
+    rod(
+      [
+        [0, 34, -22.5, 3.0],
+        [0, 39, -20.0, 2.5],
+        [0, 42, -17.5, 1.6],
+      ],
+      (x, y) => {
+        if (Math.abs(x) >= 2) return PAL.stripeCream;
+        return y >= 40 ? PAL.stripeDark : PAL.cinnamonDeep;
+      }
+    );
+  });
+
+  // 11..22. FOUR TINY NIMBLE 3-SEGMENT LEGS WITH DELICATE PAWS STRICTLY FLUSH AT Y = 0
+  const legSpecs = [
+    { id: 'FL', sx: -5, hipZ: 6, kneeZ: 5, ankleZ: 7, isRear: false },
+    { id: 'FR', sx: 5, hipZ: 6, kneeZ: 5, ankleZ: 7, isRear: false },
+    { id: 'BL', sx: -6, hipZ: -11, kneeZ: -14, ankleZ: -12, isRear: true },
+    { id: 'BR', sx: 6, hipZ: -11, kneeZ: -14, ankleZ: -12, isRear: true },
+  ];
+
+  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
+    const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
+    const uHi = [sx + 4, 16, Math.max(hipZ, kneeZ) + 4];
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 12, hipZ], uLo, uHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 12, hipZ, isRear ? 3.2 : 2.3],
+          [sx, 9.5, Math.round((hipZ + kneeZ) * 0.5), isRear ? 2.6 : 1.9],
+          [sx, 7, kneeZ, 1.8],
+        ],
+        PAL.cinnamonWarm
+      );
+    });
+
+    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
+    const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 7, kneeZ, 1.7],
+          [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 1.5],
+          [sx, 3, ankleZ, 1.5],
+        ],
+        PAL.amberLight
+      );
+    });
+
+    const pLo = [sx - 3, 0, ankleZ - 2];
+    const pHi = [sx + 3, 5, ankleZ + 6];
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
+      rod(
+        [
+          [sx, 3, ankleZ, 1.5],
+          [sx, 1.6, ankleZ + 1.5, 1.5],
+        ],
+        PAL.pawTan
+      );
+      // Tiny nimble chipmunk paw resting strictly flush at y = 0..2 (survives LOD1 step=2)
+      const pawEnd = isRear ? ankleZ + 4 : ankleZ + 3;
+      fillBox(point, sx - 2, 0, ankleZ - 1, sx + 2, 2, pawEnd, (x, y, z) => {
+        if (Math.abs(x - sx) === 2 && (z === ankleZ - 1 || z === pawEnd)) return null;
+        return y === 0 ? PAL.pawPad : PAL.pawTan;
+      });
+    });
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '橡果花栗鼠',
+  nameEn: 'Acorn Striped Chipmunk',
+  lore: '林间灵活敏捷的五纹花栗鼠伙伴，鼓鼓囊囊的颊囊里总塞满橡果与松籽，蓬松条纹尾在奔跑时欢快高翘。',
+  category: 'pet',
+  domain: 'pets',
+  rigCategory: 'quadruped',
+  sizeTier: 'tiny_critter',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['pet', 'companion', 'chipmunk', 'rodent', 'woodland']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

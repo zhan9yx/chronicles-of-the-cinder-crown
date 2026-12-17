@@ -35,6 +35,8 @@ import {
 import { DEEPWELL_SAFEHOUSE_AND_CAMP_SPECS } from './safeHousesAndCampSpecs.js';
 import { upgradeC11DeepwellPart1Entry } from './mastercraftPart1.js';
 import { upgradeC11DeepwellPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_portable_whetstone_forge.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -416,7 +418,7 @@ export const DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES = Object.freeze([
 
 export const entries = DEEPWELL_TRAPS_PUZZLES_AND_CAMPS_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -450,5 +452,10 @@ export const pack = Object.freeze({
 });
 
 export { verifyGroundedSixConnected };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_trp_portable_whetstone_forge: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([128, 100, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.452, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.452, y: 0.776, z: 0.244 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

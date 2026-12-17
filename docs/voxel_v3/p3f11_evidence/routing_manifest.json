@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F11",
+  "entries": [
+    {
+      "id": "c8_rnch_homestead_sheepdog",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_homestead_sheepdog.js"
+    },
+    {
+      "id": "c8_rnch_longear_sand_fennec_pet",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_longear_sand_fennec_pet.js"
+    },
+    {
+      "id": "c8_rnch_mossback_stone_tortoise",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_mossback_stone_tortoise.js"
+    },
+    {
+      "id": "c8_rnch_nectar_honeybee_cluster",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_nectar_honeybee_cluster.js"
+    }
+  ]
+}

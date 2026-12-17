@@ -43,6 +43,10 @@ import {
 } from './ironthornSpecs.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { upgradeIronthornEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_antler_bowed_tagelharpa.js';
+import * as _p3Mod1 from './p3f_frostspine_watch_mastiff.js';
+import * as _p3Mod2 from './p3w_wep_blackiron_bearded_halberd.js';
 
 const PACK_ID = 'pack_c3_culture_marches_ironthorn';
 const PACK_DOMAIN = 'cultures';
@@ -2250,7 +2254,7 @@ function buildAllIronthornEntries() {
 
 const IRONTHORN_ENTRIES = buildAllIronthornEntries();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -2296,5 +2300,12 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_it_inst_antler_bowed_tagelharpa: Object.freeze({ mod: _p3Mod0, vs: 0.007, span: Object.freeze([72, 104, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.224, y: 0.0, z: -0.0525 }), max: Object.freeze({ x: 0.224, y: 0.707, z: 0.0525 }) }) }),
+  c3_it_pet_frostspine_watch_mastiff: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -0.68 }), max: Object.freeze({ x: 0.27, y: 0.98, z: 0.68 }) }) }),
+  c3_it_wep_blackiron_bearded_halberd: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([64, 256, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.196, y: 0.0, z: -0.052 }), max: Object.freeze({ x: 0.196, y: 2.04, z: 0.052 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

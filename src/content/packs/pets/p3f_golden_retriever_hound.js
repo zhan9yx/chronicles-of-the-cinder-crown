@@ -1,0 +1,411 @@
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c2_pet_golden_retriever_hound';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.012;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.85,
+  breathHz: 0.42,
+  breath: 0.016,
+  sway: 0.056,
+  lateral: 0.028,
+  counter: 0.048,
+  tailLag: 0.65,
+  curiosity: 0.25,
+  windup: 0.24,
+  strike: 0.14,
+  recovery: 0.44,
+});
+
+function makePalette() {
+  return {
+    honeyGold: paint('fur', 0xd89c46),
+    amberGold: paint('fur', 0xc2802e),
+    creamFeather: paint('fur', 0xf2dfb8),
+    velvetEar: paint('fur', 0xb87428),
+    darkEye: paint('glaze', 0x241812),
+    noseBlack: paint('glaze', 0x1e1816),
+    leatherCollar: paint('silk', 0x442a1a),
+    cobaltScarf: paint('silk', 0x2856a8),
+    cobaltShadow: paint('silk', 0x1c3d7a),
+    brassTag: paint('metal', 0xe6ba4c),
+    pawPad: paint('ashlar', 0x362c28),
+    oralGumHex: 0xc96c78,
+    oralPalateHex: 0xa24c58,
+    oralTongueHex: 0xec8694,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Athletic medium-large retriever torso, deep chest, strong neck, friendly broad skull & muzzle
+  return axialProfile([
+    [-28, 30.0, 6.2, 6.2],
+    [-19, 34.0, 9.0, 8.8],
+    [-6, 33.4, 8.2, 8.2],
+    [10, 34.4, 9.4, 9.4],
+    [20, 36.8, 8.2, 8.4],
+    [26, 43.2, 7.0, 7.0],
+    [32, 48.0, 7.4, 7.2],
+    [38, 47.6, 7.4, 6.8],
+    [43, 45.2, 5.2, 5.0],
+    [48, 44.2, 3.8, 3.8],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', false, { rx: [-0.34, 0.36], ry: [-0.32, 0.32], rz: [-0.20, 0.20] }),
+    torso: jointLimits('torso', false, { rx: [-0.36, 0.40], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    neck: jointLimits('neck', false, { rx: [-0.52, 0.96], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
+    head: jointLimits('head', false, { rx: [-0.48, 0.72], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.54], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.35, 0.35], ry: [-0.25, 0.25], rz: [-0.42, 0.42] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.35, 0.35], ry: [-0.25, 0.25], rz: [-0.42, 0.42] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.58, 0.68], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.58, 0.62], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.58, 0.62], ry: [-0.72, 0.72], rz: [-0.35, 0.35] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.35, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.35, 0.92], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'canid',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -14 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -14 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -14 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -14 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'pet_head_pat', bone: 'head', at: [0, 8 * vs, 5 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, -3 * vs, 15 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyRetrieverMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Happy feathered retriever tail wag
+  const tail = ['tail_0', 'tail_1', 'tail_2'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 4.4 - i * 0.55;
+    if (a === 'sleep') {
+      j.rotation.y += 0.28;
+      j.rotation.x -= 0.12;
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.y += 0.34 * Math.sin(ph * 1.3);
+      j.rotation.x += 0.14 * Math.cos(ph);
+    } else if (a === 'prowl') {
+      j.rotation.y += 0.10 * Math.sin(ph * 0.6);
+      j.rotation.x -= 0.12;
+    } else {
+      j.rotation.y += 0.38 * Math.sin(ph);
+      j.rotation.x += 0.08 * Math.cos(ph * 0.8);
+    }
+  }
+
+  // Soft drooping ears bounce gently with stride or curiosity
+  const earFlop = (a === 'run' || a === 'walk') ? 0.16 * Math.sin(t * 7.2) : 0.05 * Math.sin(t * 2.2);
+  if (n.ear_L) n.ear_L.rotation.z -= earFlop;
+  if (n.ear_R) n.ear_R.rotation.z += earFlop;
+
+  // Graze lowers snout close to ground to sniff truffles / dropped chests
+  if (a === 'graze') {
+    const sniff = Math.sin(t * 4.6);
+    if (n.torso) n.torso.rotation.x += 0.18;
+    if (n.neck) n.neck.rotation.x += 0.72 + 0.07 * sniff;
+    if (n.head) n.head.rotation.x += 0.36 - 0.05 * sniff;
+    if (n.jaw) n.jaw.rotation.x += 0.08 + 0.06 * Math.abs(sniff);
+  } else if (a === 'idle') {
+    // Friendly subtle panting jaw rhythm
+    if (n.jaw) n.jaw.rotation.x += 0.08 + 0.04 * Math.sin(t * 3.8);
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const snap = Math.max(0, Math.sin(t * 7.0));
+    if (n.jaw) n.jaw.rotation.x += 0.44 * snap;
+  } else if (a === 'roar' || a === 'special') {
+    const bark = Math.max(0, Math.sin(t * 5.8));
+    if (n.neck) n.neck.rotation.x -= 0.16;
+    if (n.jaw) n.jaw.rotation.x += 0.36 * bark;
+  } else if (a === 'sleep') {
+    if (n.neck) {
+      n.neck.rotation.x += 0.46;
+      n.neck.rotation.y += 0.24;
+    }
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Honey-gold coat with warm amber dorsal gradient and lighter cream chest/ruff/belly
+  const retrieverSkin = (x, y, z, v) => {
+    if (v < -0.22 || (z >= 10 && z <= 25 && v < 0.15)) return pal.creamFeather(x, y, z);
+    if (v > 0.55) return pal.amberGold(x, y, z);
+    return pal.honeyGold(x, y, z);
+  };
+
+  const jawHinge = [0, 43, 35];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 44.8 - (z - 35) * 0.06,
+    tip: 48,
+    baleen: false,
+    skin: retrieverSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyRetrieverMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (muscular retriever hindquarters + cream breeching feathering)
+  const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 32, -17], [-12, 20, -31], [12, 46, pelvisPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -28, -4, retrieverSkin);
+    pelvisPlug.draw(loft, pal.honeyGold);
+    // Feathered cream-gold breeching along rear haunches
+    for (const s of [-1, 1]) {
+      rod([[s * 6.5, 31, -24, 2.2], [s * 6.2, 25, -26, 1.8]], pal.creamFeather);
+    }
+  });
+
+  // 2. Torso (athletic ribcage + lush lighter cream chest ruff)
+  const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 33, 4], [-13, 20, torsoBackPlug.from - 2], [13, 47, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -5, 20, retrieverSkin);
+    torsoBackPlug.draw(loft, pal.honeyGold);
+    torsoFrontPlug.draw(loft, pal.creamFeather);
+    // Feathered chest ruff under brisket
+    rod([[0, 27, 16, 4.6], [0, 25, 19, 3.8], [0, 24, 21, 2.6]], pal.creamFeather);
+  });
+
+  // 3. Neck (strong friendly neck + dark-leather collar + cobalt-blue neckerchief + brass tag)
+  const neckBackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 32, 1, 0.22, 2);
+  part('neck', 'torso', [0, 37, 21], [-11, 25, neckBackPlug.from - 2], [11, 55, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, 20, 32, retrieverSkin);
+    neckBackPlug.draw(loft, pal.creamFeather);
+    neckFrontPlug.draw(loft, pal.honeyGold);
+    // Dark-leather collar around neck
+    for (let x = -8; x <= 8; x++) {
+      for (let y = 34; y <= 49; y++) {
+        const dx = x / 7.6;
+        const dy = (y - 41.8) / 7.2;
+        const d = dx * dx + dy * dy;
+        if (d >= 0.76 && d <= 1.24) {
+          const zBand = Math.round(25.0 + (y - 41.8) * 0.38);
+          point(x, y, zBand, pal.leatherCollar(x, y, zBand));
+          point(x, y, zBand + 1, pal.leatherCollar(x, y, zBand + 1));
+        }
+      }
+    }
+    // Cobalt-blue triangular neckerchief draped across front chest ruff
+    for (let dy = 0; dy <= 10; dy++) {
+      const halfW = Math.max(1, Math.round(6.5 - dy * 0.58));
+      const y = 37 - dy;
+      const z = Math.round(24.5 + (10 - dy) * 0.12);
+      for (let x = -halfW; x <= halfW; x++) {
+        const col = Math.abs(x) === halfW ? pal.cobaltShadow : pal.cobaltScarf;
+        point(x, y, z, col(x, y, z));
+        point(x, y, z + 1, col(x, y, z + 1));
+      }
+    }
+    // Neckerchief knot at nape
+    rod([[0, 48, 25, 1.8], [-3, 47, 23, 1.3]], pal.cobaltShadow);
+    rod([[0, 48, 25, 1.8], [3, 47, 23, 1.3]], pal.cobaltShadow);
+    // Brass ID tag hanging from leather collar
+    box(point, -1, 33, 26, 1, 35, 28, pal.brassTag);
+  });
+
+  // 4. Head (broad friendly retriever cranium, warm dark eyes, dark nose)
+  const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
+  part('head', 'neck', [0, 47, 32], [-11, 37, headPlug.from - 2], [11, 57, 51], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.honeyGold);
+    mouth.upper(loft);
+    for (const s of [-1, 1]) {
+      // Warm dark expressive retriever eyes + gentle golden brow ridge
+      box(point, s * 4, 47, 41, s * 5, 48, 42, pal.darkEye);
+      rod([[s * 3.5, 50.2, 39.5, 1.8], [s * 5.2, 49.5, 40.5, 1.5]], pal.creamFeather);
+    }
+    // Dark retriever leather nose
+    box(point, -2, 44, 48, 2, 46, 50, pal.noseBlack);
+  });
+
+  // 5. Soft Drooping Velvety Ears (articulated ear_L & ear_R)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    part(`ear_${side}`, 'head', [s * 7, 50, 35], [s * 7 - 4, 37, 30], [s * 7 + 4, 53, 40], ({ rod }) => {
+      rod(
+        [
+          [s * 7.0, 50.0, 35.0, 2.5],
+          [s * 8.4, 45.2, 35.4, 2.4],
+          [s * 8.2, 40.5, 36.2, 2.0],
+        ],
+        pal.velvetEar,
+      );
+    });
+  }
+
+  // 6. Articulated Jaw (OralSculpt lower jaw + cream chin)
+  part('jaw', 'head', jawHinge, [-6, 38, 34], [6, 46, 49], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 40, 36, 2, 41, 46, pal.creamFeather);
+  });
+
+  // 7. Feathered 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)
+  part('tail_0', 'pelvis', [0, 33, -27], [-6, 25, -39], [6, 40, -24], ({ rod }) => {
+    rod([[0, 33.0, -26.5, 3.6], [0, 32.8, -32.0, 3.2], [0, 33.4, -37.5, 2.9]], pal.honeyGold);
+    // Lush cream tail feathering underneath
+    rod([[0, 30.0, -29.0, 2.2], [0, 29.4, -36.5, 2.2]], pal.creamFeather);
+  });
+  part('tail_1', 'tail_0', [0, 33, -38], [-6, 26, -50], [6, 42, -35], ({ rod }) => {
+    rod([[0, 33.4, -37.0, 2.9], [0, 35.0, -43.0, 2.6], [0, 37.2, -48.5, 2.3]], pal.honeyGold);
+    rod([[0, 30.6, -39.0, 2.2], [0, 32.8, -47.5, 2.0]], pal.creamFeather);
+  });
+  part('tail_2', 'tail_1', [0, 37, -49], [-5, 31, -60], [5, 46, -46], ({ rod }) => {
+    rod([[0, 37.2, -48.0, 2.3], [0, 39.8, -53.5, 1.9], [0, 42.2, -57.5, 1.5]], pal.creamFeather);
+  });
+
+  // 8. Athletic Feathered Legs (even-Y lower pivots at y = 14, lo[1] = 0, solid paws at y = 0..2)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front leg
+    part(`leg_F${side}_upper`, 'torso', [s * 7, 29, 15], [s * 7 - 5, 13, 9], [s * 7 + 5, 36, 21], ({ rod }) => {
+      rod([[s * 7.0, 32.0, 15.0, 3.6], [s * 7.0, 23.0, 15.4, 3.0], [s * 7.0, 14.4, 15.8, 2.6]], pal.honeyGold);
+      // Cream foreleg feathering behind elbow
+      rod([[s * 7.0, 25.0, 12.6, 1.8], [s * 7.0, 16.5, 13.4, 1.5]], pal.creamFeather);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 7, 14, 16], [s * 7 - 5, 0, 11], [s * 7 + 5, 17, 23], ({ point, rod }) => {
+      rod([[s * 7.0, 14.6, 15.8, 2.6], [s * 7.0, 7.5, 16.2, 2.3], [s * 7.0, 2.6, 16.8, 2.3]], pal.honeyGold);
+      // Grounded retriever paw flush at y = 0..2
+      box(point, s * 7 - 3, 0, 14, s * 7 + 3, 2, 21, pal.creamFeather);
+      box(point, s * 7 - 2, 0, 15, s * 7 + 2, 0, 20, pal.pawPad);
+    });
+
+    // Hind leg
+    part(`leg_B${side}_upper`, 'pelvis', [s * 7, 29, -17], [s * 7 - 5, 13, -24], [s * 7 + 5, 36, -11], ({ rod }) => {
+      rod([[s * 7.0, 32.0, -17.0, 4.0], [s * 7.0, 22.5, -19.5, 3.2], [s * 7.0, 14.4, -18.0, 2.7]], pal.honeyGold);
+      rod([[s * 7.0, 24.0, -21.8, 1.9], [s * 7.0, 16.0, -20.5, 1.5]], pal.creamFeather);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 7, 14, -18], [s * 7 - 5, 0, -23], [s * 7 + 5, 17, -11], ({ point, rod }) => {
+      rod([[s * 7.0, 14.6, -18.0, 2.6], [s * 7.0, 7.5, -17.2, 2.3], [s * 7.0, 2.6, -16.4, 2.3]], pal.honeyGold);
+      // Grounded hind paw flush at y = 0..2
+      box(point, s * 7 - 3, 0, -19, s * 7 + 3, 2, -12, pal.creamFeather);
+      box(point, s * 7 - 2, 0, -18, s * 7 + 2, 0, -13, pal.pawPad);
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '金毛寻回猎犬',
+  nameEn: 'Golden Retriever Hunting Hound',
+  lore: '河谷猎户与旅商信赖的温顺寻回犬，丰厚金毛在阳光下泛着暖琥珀渐变光泽，嗅觉灵敏，擅长在落叶与碎石下嗅出松露与遗落木匣。',
+  category: 'pet',
+  baseClass: 'TameablePetArchetypeBase',
+  sculptArchetype: 'canine_hound',
+  rigCategory: 'quadruped',
+  sizeTier: 'medium_herd_predator',
+  habitatMedium: 'terrestrial',
+  dietType: 'omnivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

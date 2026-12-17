@@ -24,6 +24,8 @@ import {
   FACTION_TERRITORY_ENTRIES,
   HIRED_STAFF_CONTRACT_ENTRIES,
 } from './factionsAndStaffData.js';
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _p3Mod0 from './p3a_staff_hearth_monster_cook_bram.js';
 
 export const PACK_ID = 'pack_c2_quests_factions_contracts';
 export { SAGA_ARC_ID_CINDER_GOLDEN_ECHOES, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT };
@@ -44,7 +46,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   HiredNpcStaffContractBase: 'registerHiredNpcStaffContract',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -109,5 +111,10 @@ export const pack = Object.freeze({
     // Stateless pack descriptor; all runtime visual meshes dispose via BuiltAssetHandle.dispose().
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c2_qf_staff_hearth_monster_cook_bram: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([104, 72, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.384, y: 0.0, z: -0.272 }), max: Object.freeze({ x: 0.384, y: 0.544, z: 0.272 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

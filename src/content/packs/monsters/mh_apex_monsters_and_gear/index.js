@@ -52,6 +52,7 @@ import * as _p2Mod11 from './b6_p2_magmacrown_tyrant.js';
 import * as _p2Mod12 from './b6_p2_redsand_frilldrake.js';
 import * as _p2Mod13 from './b6_p2_riptide_seawyrm.js';
 import * as _p2Mod14 from './b6_p2_sandstorm_hornwhale.js';
+import * as _p3Mod0 from './p3f_goldplate_scorpking.js';
 
 export { APEX_MONSTER_SPECS, APEX_PART_SPECS, APEX_GEAR_SPECS };
 
@@ -591,6 +592,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_apex_redsand_frilldrake: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.848, y: 0.0, z: -1.92 }), max: Object.freeze({ x: 0.848, y: 1.44, z: 1.92 }) }) }),
   c7_apex_riptide_seawyrm: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.742, y: 0.0, z: -2.436 }), max: Object.freeze({ x: 0.742, y: 1.344, z: 2.436 }) }) }),
   c7_apex_sandstorm_hornwhale: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.575, y: 0.0, z: -3.129 }), max: Object.freeze({ x: 1.575, y: 1.386, z: 3.129 }) }) }),
+  c7_apex_goldplate_scorpking: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -0.975, y: 0.0, z: -1.32 }), max: Object.freeze({ x: 0.975, y: 1.98, z: 1.32 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

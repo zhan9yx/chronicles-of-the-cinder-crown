@@ -1,0 +1,29 @@
+{
+  "wave": "P3A11",
+  "routes": [
+    {
+      "id": "c9_exh_parasol_cafe_table_set",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "module": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_parasol_cafe_table_set.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c2_wep_copperanvil_runic_warhammer",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_copperanvil_runic_warhammer.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c2_wep_emeraldbough_heartwood_longbow",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_emeraldbough_heartwood_longbow.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c2_wep_greyharbor_brass_guard_cutlass",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_greyharbor_brass_guard_cutlass.js",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -36,6 +36,8 @@ import {
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_osmanthus_crystal_mooncake_tray.js';
 import * as _p2Mod1 from './at4_p2_c4_as_furn_meteor_sand_clepsydra_stand.js';
+import * as _p3Mod0 from './p3w_inst_hanging_meteoric_tubular_chimes.js';
+import * as _p3Mod1 from './p3w_wep_astrolabe_censer_flail_mace.js';
 
 export const PACK_ID = 'pack_c4_culture_astral_order_scriptorium_sanctuary';
 export const PACK_DOMAIN = 'cultures';
@@ -1593,6 +1595,8 @@ const _phase2BasePack = Object.freeze({
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_as_dish_osmanthus_crystal_mooncake_tray: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([58, 16, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.165, y: 0.078, z: 0.135 }) }) }),
   c4_as_furn_meteor_sand_clepsydra_stand: Object.freeze({ mod: _p2Mod1, vs: 0.015, span: Object.freeze([64, 108, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3375, y: 0.0, z: -0.3375 }), max: Object.freeze({ x: 0.3375, y: 1.605, z: 0.3375 }) }) }),
+  c4_as_inst_hanging_meteoric_tubular_chimes: Object.freeze({ mod: _p3Mod0, vs: 0.007, span: Object.freeze([68, 84, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.196, y: 0.0, z: -0.0665 }), max: Object.freeze({ x: 0.196, y: 0.553, z: 0.0665 }) }) }),
+  c4_as_wep_astrolabe_censer_flail_mace: Object.freeze({ mod: _p3Mod1, vs: 0.006, span: Object.freeze([76, 126, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.186, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.186, y: 0.702, z: 0.117 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

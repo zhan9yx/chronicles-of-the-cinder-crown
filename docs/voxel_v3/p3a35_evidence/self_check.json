@@ -1,0 +1,74 @@
+{
+  "wave": "P3A35",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_mf_wep_jade_pestle_censer_wand",
+      "file": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+      "status": "PASS",
+      "lod0V": 22296,
+      "lod1V": 6584,
+      "draws": 4,
+      "colors": 20,
+      "minY": 0,
+      "size": [
+        0.125,
+        0.58,
+        0.125
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_ms_inst_royal_herald_banner_trumpet",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_inst_royal_herald_banner_trumpet.js",
+      "status": "PASS",
+      "lod0V": 32112,
+      "lod1V": 9544,
+      "draws": 2,
+      "colors": 25,
+      "minY": 0,
+      "size": [
+        0.876,
+        0.372,
+        0.186
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_ms_wep_blunted_coronet_tourney_lance",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_wep_blunted_coronet_tourney_lance.js",
+      "status": "PASS",
+      "lod0V": 28892,
+      "lod1V": 8212,
+      "draws": 2,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.243,
+        2.043,
+        0.243
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_pi_inst_sharkskin_pahu_festival_drum",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_inst_sharkskin_pahu_festival_drum.js",
+      "status": "PASS",
+      "lod0V": 67016,
+      "lod1V": 17924,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.312,
+        0.576,
+        0.312
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

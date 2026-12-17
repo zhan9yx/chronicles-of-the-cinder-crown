@@ -28,6 +28,9 @@ import {
   buildAstralVisualHandle,
   buildGreedyAstralGeometryData,
 } from './astralVoxelMesher.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_crystal_chime_celesta_box.js';
+import * as _p3Mod1 from './p3w_wep_meteoric_silver_quarterstaff.js';
 
 export const PACK_ID = 'pack_c3_culture_astral_monastic_order';
 export const PACK_DOMAIN = 'cultures';
@@ -1486,7 +1489,7 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze(
   ].map(upgradeAstralCultureEntry)
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -1521,5 +1524,11 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_as_inst_crystal_chime_celesta_box: Object.freeze({ mod: _p3Mod0, vs: 0.006, span: Object.freeze([60, 44, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.168, y: 0.0, z: -0.114 }), max: Object.freeze({ x: 0.168, y: 0.246, z: 0.114 }) }) }),
+  c3_as_wep_meteoric_silver_quarterstaff: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([44, 240, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.14, y: 0.0, z: -0.116 }), max: Object.freeze({ x: 0.14, y: 1.888, z: 0.116 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -22,6 +22,8 @@ import { CONIFER_AND_SHRUB_ENTRIES as RAW_CONIFER_AND_SHRUB_ENTRIES } from './co
 import { HIGHLAND_ROCK_AND_SPRING_ENTRIES as RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES } from './highlandRocksAndSprings.js';
 import { upgradeC10AlpineFloraPart1Entry } from './mastercraftPart1.js';
 import { upgradeC10AlpineFloraPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_frozen_cascade_brook_rock.js';
 
 function upgradeAlpineEntry(entry) {
   return upgradeC10AlpineFloraPart2Entry(upgradeC10AlpineFloraPart1Entry(entry));
@@ -52,7 +54,7 @@ export const ALPINE_HIGHLAND_FLORA_ENTRIES = Object.freeze([
 
 export const entries = ALPINE_HIGHLAND_FLORA_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -91,5 +93,10 @@ export {
   HIGHLAND_ROCK_AND_SPRING_ENTRIES,
   countUnsupportedFloatingVoxels,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_alp_frozen_cascade_brook_rock: Object.freeze({ mod: _p3Mod0, vs: 0.0075, span: Object.freeze([114, 72, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.405, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.405, y: 0.5175, z: 0.36 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

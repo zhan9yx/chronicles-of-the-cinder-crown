@@ -1,0 +1,74 @@
+{
+  "wave": "P3A23",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mhg_voltfin_sharktooth_lance",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_voltfin_sharktooth_lance.js",
+      "status": "PASS",
+      "lod0V": 38888,
+      "lod1V": 10496,
+      "draws": 4,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.387,
+        1.953,
+        0.297
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_windblade_wyvern_greatbow",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_windblade_wyvern_greatbow.js",
+      "status": "PASS",
+      "lod0V": 17756,
+      "lod1V": 8212,
+      "draws": 4,
+      "colors": 52,
+      "minY": 0,
+      "size": [
+        0.369,
+        1.665,
+        0.081
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_woodsplitter_tusk_greatsword",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_woodsplitter_tusk_greatsword.js",
+      "status": "PASS",
+      "lod0V": 11332,
+      "lod1V": 3940,
+      "draws": 2,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.351,
+        1.656,
+        0.081
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_birch_carved_panpipes",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_birch_carved_panpipes.js",
+      "status": "PASS",
+      "lod0V": 22868,
+      "lod1V": 4376,
+      "draws": 3,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.275,
+        0.255,
+        0.05
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

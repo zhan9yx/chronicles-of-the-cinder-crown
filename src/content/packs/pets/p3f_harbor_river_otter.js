@@ -1,0 +1,510 @@
+/**
+ * @file src/content/packs/pets/p3f_harbor_river_otter.js
+ * Session 5 Phase 3 - Wave P3F15 - Seat neon02
+ *
+ * Asset: `c2_pet_harbor_river_otter`
+ * Pack: `pack_c2_pets_companions`
+ * Name: 海港水獭 / Harbor River Otter
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted playful harbor-companion otter (`axialProfile`, `sculptor`,
+ *   `loftSocketPlug`) with sleek glossy chestnut-brown dorsal coat (`iridescent_scale` sheen),
+ *   pale cream throat and belly, whiskered snout, small rounded ears (`ear_L/R`), braided
+ *   sailor-blue neck cord with tiny forged brass anchor charm (`metallic_forged`), and muscular
+ *   tapered 3-segment rudder tail (`tail_0 -> tail_1 -> tail_2`).
+ * - Articulated piscivorous oral cavity, tongue & dentition via `oralSculpt` (`oral: mouth.meta`).
+ * - Four sturdy short 3-segment limbs ending in broad webbed paddle paws
+ *   (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) grounded strictly flush at `y = 0` on both LOD0 and
+ *   LOD1, wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'plantigrade'`),
+ *   with generous neck/head pitch so `graze` brings the snout low toward ground or water.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+
+export const ASSET_ID = 'c2_pet_harbor_river_otter';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0095;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'swim',
+  'dive',
+  'surface',
+  'prowl',
+  'backstep',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.92,
+  sway: 0.056,
+  lateral: 0.036,
+  counter: 0.052,
+  tailLag: 0.78,
+  crestLag: 0.2,
+  breathHz: 0.5,
+  breath: 0.011,
+  curiosity: 0.46,
+  idle: 'forage',
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.35,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Glossy chestnut harbor otter palette with sailor-blue cord & brass anchor charm (never 0)
+const PAL = Object.freeze({
+  furAbyss: 0x3e2618,
+  furDeep: 0x54331f,
+  furMid: 0x674028,
+  furChestnut: 0x784c31,
+  furWarm: 0x8e5d3e,
+  creamBelly: 0xe8dcc6,
+  creamWarm: 0xd5c5a8,
+  cordNavy: 0x224c82,
+  cordBright: 0x3c74b8,
+  brassAnchor: 0xe6ba3e,
+  brassShade: 0xb88f28,
+  noseDark: 0x1c1512,
+  eyeDark: 0x1a1411,
+  eyeGlint: 0xf7f4ed,
+  whisker: 0xf2ebe0,
+  webDark: 0x38251a,
+  throat: 0x3d1c23,
+  palate: 0x853b4a,
+  gum: 0xa85566,
+  tongue: 0xd67184,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeHarborOtter(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Pale cream throat, bib, and belly
+  if (v < -0.24) return n > 0.35 ? PAL.creamBelly : PAL.creamWarm;
+  // Glossy chestnut dorsal ridge
+  if (v > 0.52) return n > 0.45 ? PAL.furDeep : PAL.furAbyss;
+  if (n > 0.7) return PAL.furWarm;
+  if (n > 0.32) return PAL.furChestnut;
+  return PAL.furMid;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.26, 0.28], ry: [-0.32, 0.32], rz: [-0.2, 0.2] }),
+  torso: jointLimits('torso', false, { rx: [-0.28, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.95], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  head: jointLimits('head', false, { rx: [-0.4, 0.72], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.56], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.2, 0.28] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.28, 0.2] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.32, 0.32] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.48], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.52], ry: [-0.68, 0.68], rz: [-0.4, 0.4] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.85, 0.4], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.4, 0.88], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
+  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
+});
+
+// Plantigrade motionFit: 4 grounded webbed-paw 3-bone chains resting flush at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Sleek streamlined harbor otter axial profile [z, centreY, rx, ry] (-22 to +33)
+const HARBOR_OTTER_PROFILE = axialProfile([
+  [-22, 13.8, 5.2, 4.6],
+  [-14, 15.0, 8.0, 6.6],
+  [-4, 14.8, 7.8, 6.4],
+  [8, 15.4, 8.0, 6.6],
+  [15, 16.8, 6.8, 6.0],
+  [22, 18.8, 6.4, 5.4],
+  [27, 18.4, 5.8, 4.8],
+  [31, 17.2, 4.0, 3.4],
+  [33, 16.8, 2.4, 2.2],
+]);
+
+// Material-aware bone sculptor for glossy dorsal coat & forged brass anchor charm
+function createMaterialPart(rigHandle) {
+  return (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (color) g.set(x - a, y - b, z - c, color, mat);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, material: mat, stepsPerSeg: 44 }
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else point(x, y, z, res, 1);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
+}
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const res = fn(x, y, z);
+        if (res == null) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+        else point(x, y, z, res, mat);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(HARBOR_OTTER_PROFILE, {
+    hinge: [0, 14.5, 25],
+    lip: () => 15.6,
+    tip: 32,
+    baleen: false,
+    skin: (x, y, z) => (z >= 28 ? PAL.creamBelly : shadeHarborOtter(x, y, z, 0)),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+  const partMat = createMaterialPart(rigHandle);
+
+  const plugTorso = loftSocketPlug(HARBOR_OTTER_PROFILE, -4, -1, 0.28, 2);
+  const plugNeck = loftSocketPlug(HARBOR_OTTER_PROFILE, 14, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(HARBOR_OTTER_PROFILE, 22, -1, 0.36, 2);
+
+  // 1. PELVIS: Sleek streamlined harbor otter hindquarters
+  partMat('pelvis', 'root', [0, 14, -13], [-10, 7, -24], [10, 23, -2], ({ loft }) => {
+    loft(HARBOR_OTTER_PROFILE, -22, -4, (x, y, z, v) => {
+      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
+      return shadeHarborOtter(x, y, z, v);
+    });
+  });
+
+  // 2. TORSO: Glossy chestnut-brown torso with pale cream belly
+  partMat('torso', 'pelvis', [0, 14, -4], [-10, 7, -8], [10, 24, 17], ({ loft }) => {
+    plugTorso.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
+    loft(HARBOR_OTTER_PROFILE, -4, 14, (x, y, z, v) => {
+      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
+      return shadeHarborOtter(x, y, z, v);
+    });
+  });
+
+  // 3. NECK_0: Swimmer's neck with braided sailor-blue cord & tiny forged brass anchor charm
+  partMat('neck_0', 'torso', [0, 16, 14], [-9, 7, 10], [9, 26, 24], ({ point, loft }) => {
+    plugNeck.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
+    loft(HARBOR_OTTER_PROFILE, 14, 22, (x, y, z, v) => {
+      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
+      return shadeHarborOtter(x, y, z, v);
+    });
+
+    // Braided sailor-blue neck cord wrapping neck at z = 16..18
+    for (let a = 0; a < 36; a++) {
+      const ang = (a / 36) * Math.PI * 2;
+      const cx = Math.round(Math.cos(ang) * 7.0);
+      const cy = Math.round(17.2 + Math.sin(ang) * 6.2);
+      const cz = 17 + Math.round(Math.sin(ang) * 0.8);
+      const braid = a % 2 === 0 ? PAL.cordBright : PAL.cordNavy;
+      const alt = a % 2 === 0 ? PAL.cordNavy : PAL.cordBright;
+      point(cx, cy, cz, braid);
+      point(cx, cy, cz + 1, alt);
+    }
+
+    // Tiny forged brass anchor charm hanging at the throat (shank, stock, and curved flukes)
+    point(0, 11, 18, PAL.brassAnchor, 'metallic_forged');
+    point(0, 10, 18, PAL.brassAnchor, 'metallic_forged');
+    point(0, 9, 18, PAL.brassAnchor, 'metallic_forged');
+    point(-1, 10, 18, PAL.brassShade, 'metallic_forged');
+    point(1, 10, 18, PAL.brassShade, 'metallic_forged');
+    point(-2, 9, 18, PAL.brassAnchor, 'metallic_forged');
+    point(2, 9, 18, PAL.brassAnchor, 'metallic_forged');
+    point(-1, 8, 18, PAL.brassAnchor, 'metallic_forged');
+    point(0, 8, 18, PAL.brassShade, 'metallic_forged');
+    point(1, 8, 18, PAL.brassAnchor, 'metallic_forged');
+  });
+
+  // 4. HEAD: Playful rounded otter head, dark nose, cream cheeks, glossy eyes & crisp whiskers
+  partMat('head', 'neck_0', [0, 18, 22], [-10, 12, 18], [10, 26, 36], ({ point, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
+    loft(HARBOR_OTTER_PROFILE, 22, 33, (x, y, z, v, u, depth) => {
+      if (z >= 25) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      if (z >= 32 && Math.abs(x) <= 2 && v >= 0.0) return PAL.noseDark;
+      if (z >= 27 && v < 0.16) return PAL.creamBelly;
+      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
+      return shadeHarborOtter(x, y, z, v);
+    });
+
+    mouth.dentition({ point }, true);
+
+    // Bright expressive otter eyes & long white sensory whiskers
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 4 - 1, 19, 27, s * 4 + 1, 21, 29, (x, y, z) => {
+        if (y === 21 && z === 29 && x === s * 4) return PAL.eyeGlint;
+        return PAL.eyeDark;
+      });
+      point(s * 6, 17, 30, PAL.whisker);
+      point(s * 8, 17, 30, PAL.whisker);
+      point(s * 9, 16, 29, PAL.whisker);
+      point(s * 6, 16, 31, PAL.whisker);
+      point(s * 8, 15, 31, PAL.whisker);
+    }
+  });
+
+  // 5. JAW: Articulated lower otter jaw via oralSculpt
+  part('jaw', 'head', [0, 14.5, 25], [-5, 11, 24], [5, 17, 33], ({ point, rod, loft }) => {
+    loft(HARBOR_OTTER_PROFILE, 25, 32, mouth.lower);
+    mouth.dentition({ point }, false);
+    mouth.condyle({ point, rod });
+  });
+
+  // 6 & 7. EAR_L / EAR_R: Small rounded water-sealing otter ears
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -8 : 3;
+    const hiX = s < 0 ? -3 : 8;
+    part(`ear_${side}`, 'head', [s * 5.5, 22.5, 24], [loX, 20, 22], [hiX, 25, 26], ({ point }) => {
+      fillBox(point, s * 6 - 1, 21, 23, s * 6 + 1, 23, 25, (x, y, z) => {
+        if (z === 25 && y === 22 && x === s * 6) return PAL.creamWarm;
+        return PAL.furDeep;
+      });
+    });
+  }
+
+  // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Muscular tapered 3-segment rudder tail
+  partMat('tail_0', 'pelvis', [0, 14, -21], [-7, 7, -36], [7, 21, -19], ({ rod }) => {
+    rod(
+      [
+        [0, 14, -21, 5.0],
+        [0, 13, -28, 4.4],
+        [0, 12, -34, 3.8],
+      ],
+      (x, y) => (y <= 10 ? PAL.creamWarm : PAL.furChestnut),
+      'iridescent_scale'
+    );
+  });
+
+  partMat('tail_1', 'tail_0', [0, 12, -34], [-6, 6, -49], [6, 17, -32], ({ rod }) => {
+    rod(
+      [
+        [0, 12, -34, 3.7],
+        [0, 11, -41, 3.0],
+        [0, 10, -47, 2.4],
+      ],
+      (x, y) => (y <= 9 ? PAL.furMid : PAL.furDeep),
+      'iridescent_scale'
+    );
+  });
+
+  partMat('tail_2', 'tail_1', [0, 10, -47], [-4, 6, -59], [4, 14, -45], ({ rod }) => {
+    rod(
+      [
+        [0, 10, -47, 2.3],
+        [0, 9.5, -53, 1.7],
+        [0, 9.2, -57, 1.0],
+      ],
+      PAL.furAbyss,
+      'iridescent_scale'
+    );
+  });
+
+  // 11..22. FOUR STURDY SHORT 3-SEGMENT LEGS WITH BROAD WEBBED PAWS STRICTLY FLUSH AT Y = 0
+  const legSpecs = [
+    { id: 'FL', sx: -6, hipZ: 11, kneeZ: 10, ankleZ: 11, isRear: false },
+    { id: 'FR', sx: 6, hipZ: 11, kneeZ: 10, ankleZ: 11, isRear: false },
+    { id: 'BL', sx: -6, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+    { id: 'BR', sx: 6, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+  ];
+
+  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
+    const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
+    const uHi = [sx + 4, 17, Math.max(hipZ, kneeZ) + 4];
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 13, hipZ], uLo, uHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 13, hipZ, isRear ? 3.2 : 2.8],
+          [sx, 10, Math.round((hipZ + kneeZ) * 0.5), 2.5],
+          [sx, 7, kneeZ, 2.2],
+        ],
+        PAL.furChestnut
+      );
+    });
+
+    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
+    const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 7, kneeZ, 2.1],
+          [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 1.9],
+          [sx, 3, ankleZ, 1.8],
+        ],
+        PAL.furDeep
+      );
+    });
+
+    const pLo = [sx - 4, 0, ankleZ - 3];
+    const pHi = [sx + 4, 5, ankleZ + 6];
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
+      rod(
+        [
+          [sx, 3, ankleZ, 1.8],
+          [sx, 1.8, ankleZ + 2, 2.0],
+        ],
+        PAL.furDeep
+      );
+      fillBox(point, sx - 3, 0, ankleZ - 1, sx + 3, 2, ankleZ + 4, (x, y, z) => {
+        if (Math.abs(x - sx) === 3 && (z === ankleZ - 1 || z === ankleZ + 4)) return null;
+        if (y === 0) return PAL.webDark;
+        if (z >= ankleZ + 2 && Math.abs(x - sx) % 2 === 1) return PAL.webDark;
+        return PAL.furAbyss;
+      });
+    });
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '海港水獭',
+  nameEn: 'Harbor River Otter',
+  lore: '活跃在码头栈桥间的顽皮短毛水獭伙伴，颈间系着海员蓝编绳与黄铜小锚牌，极擅潜泳与拾回落水小物。',
+  category: 'pet',
+  domain: 'pets',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_fauna',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['pet', 'companion', 'harbor_otter', 'amphibious', 'mustelid']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

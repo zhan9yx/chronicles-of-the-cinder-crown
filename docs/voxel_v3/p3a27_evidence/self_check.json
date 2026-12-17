@@ -1,0 +1,74 @@
+{
+  "wave": "P3A27",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c3_as_wep_meteoric_silver_quarterstaff",
+      "file": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+      "status": "PASS",
+      "lod0V": 23852,
+      "lod1V": 7628,
+      "draws": 4,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.28,
+        1.888,
+        0.232
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_cw_inst_brass_reed_portative_organ",
+      "file": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_inst_brass_reed_portative_organ.js",
+      "status": "PASS",
+      "lod0V": 23312,
+      "lod1V": 10712,
+      "draws": 2,
+      "colors": 63,
+      "minY": 0,
+      "size": [
+        0.432,
+        0.57,
+        0.27
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_cw_wep_ratchet_repeating_heavy_crossbow",
+      "file": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_wep_ratchet_repeating_heavy_crossbow.js",
+      "status": "PASS",
+      "lod0V": 21380,
+      "lod1V": 7748,
+      "draws": 3,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.664,
+        0.272,
+        0.72
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_ca_inst_forged_bronze_carillon_horn",
+      "file": "src/content/packs/cultures/commonwealth_copperanvil/p3w_inst_forged_bronze_carillon_horn.js",
+      "status": "PASS",
+      "lod0V": 23496,
+      "lod1V": 6176,
+      "draws": 2,
+      "colors": 14,
+      "minY": 0,
+      "size": [
+        0.42,
+        0.315,
+        0.161
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

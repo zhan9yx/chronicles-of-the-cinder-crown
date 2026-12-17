@@ -1,0 +1,29 @@
+{
+  "wave": "P3A06",
+  "routes": [
+    {
+      "id": "c11_veh_steam_paddlewheel_riverboat",
+      "packId": "pack_c11_carriages_ships_and_airships",
+      "module": "src/content/packs/maritime/carriages_ships_and_airships/p3a_steam_paddlewheel_riverboat.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c1_furn_masonry_copperpot_cooking_hearth",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "module": "src/content/packs/furnishings/p3a_masonry_copperpot_cooking_hearth.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c1_furn_roasting_spit_tavern_hearth",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "module": "src/content/packs/furnishings/p3a_roasting_spit_tavern_hearth.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c2_qf_staff_hearth_monster_cook_bram",
+      "packId": "pack_c2_quests_factions_contracts",
+      "module": "src/content/packs/quests_factions/p3a_staff_hearth_monster_cook_bram.js",
+      "owner": "neon04"
+    }
+  ]
+}

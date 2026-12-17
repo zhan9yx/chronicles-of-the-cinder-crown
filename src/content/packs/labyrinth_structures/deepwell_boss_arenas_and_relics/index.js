@@ -25,6 +25,9 @@ import {
 } from './commissionNarrativeSpecs.js';
 import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 import { upgradeDeepwellPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_mech_magma_spillway_trough.js';
+import * as _p3Mod1 from './p3a_mech_miasma_exhaust_sluice.js';
 
 export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
 export const PACK_VERSION = '1.0.0';
@@ -465,7 +468,7 @@ export const entries = Object.freeze([
   ...HIGH_TIER_COMMISSION_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -496,5 +499,11 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c8_dwb_mech_magma_spillway_trough: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([144, 76, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.72, y: 0.0, z: -1.76 }), max: Object.freeze({ x: 2.72, y: 2.88, z: 1.76 }) }), kineticParts: [] }),
+  c8_dwb_mech_miasma_exhaust_sluice: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([114, 98, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -0.408, y: 0.0, z: -0.272 }), max: Object.freeze({ x: 0.408, y: 0.768, z: 0.272 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

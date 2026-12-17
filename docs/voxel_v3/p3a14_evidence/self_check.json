@@ -1,0 +1,74 @@
+{
+  "wave": "P3A14",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c2_wep_steppe_horn_cavalry_recurve_bow",
+      "file": "src/content/packs/weapons_tools/p3w_steppe_horn_cavalry_recurve_bow.js",
+      "status": "PASS",
+      "lod0V": 8428,
+      "lod1V": 3884,
+      "draws": 2,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.203,
+        1.155,
+        0.049
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_tool_blast_furnace_smith_hammer",
+      "file": "src/content/packs/weapons_tools/p3w_tool_blast_furnace_smith_hammer.js",
+      "status": "PASS",
+      "lod0V": 5032,
+      "lod1V": 2376,
+      "draws": 3,
+      "colors": 43,
+      "minY": 0,
+      "size": [
+        0.21,
+        0.426,
+        0.09
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_tool_brocade_loom_shuttle_shears",
+      "file": "src/content/packs/weapons_tools/p3w_tool_brocade_loom_shuttle_shears.js",
+      "status": "PASS",
+      "lod0V": 15352,
+      "lod1V": 5260,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.4,
+        0.065,
+        0.215
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_tool_dungeon_chef_butcher_cleaver",
+      "file": "src/content/packs/weapons_tools/p3w_tool_dungeon_chef_butcher_cleaver.js",
+      "status": "PASS",
+      "lod0V": 5784,
+      "lod1V": 1280,
+      "draws": 2,
+      "colors": 14,
+      "minY": 0,
+      "size": [
+        0.126,
+        0.42,
+        0.036
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

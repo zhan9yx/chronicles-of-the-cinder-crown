@@ -1,0 +1,1281 @@
+{
+  "session": "S4N_PHASE3",
+  "baseline": "d76ca06",
+  "waves": [
+    {
+      "id": "P3A01",
+      "ids": [
+        "c10_alp_frozen_cascade_brook_rock",
+        "c10_rdw_field_diversion_sluice",
+        "c11_mch_quench_fume_hood_trough",
+        "c6_enc_old_well_rumble"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a01_evidence",
+      "items": [
+        {
+          "id": "c10_alp_frozen_cascade_brook_rock",
+          "packId": "pack_c10_alpine_snow_and_highland_flora",
+          "module": "src/content/packs/flora/alpine_snow_and_highland_flora/p3a_frozen_cascade_brook_rock.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c10_rdw_field_diversion_sluice",
+          "packId": "pack_c10_roads_bridges_and_waystations",
+          "module": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_field_diversion_sluice.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mch_quench_fume_hood_trough",
+          "packId": "pack_c11_artisan_workshops_and_machines",
+          "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_quench_fume_hood_trough.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c6_enc_old_well_rumble",
+          "packId": "pack_c6_random_encounters_and_copy_audit",
+          "module": "src/content/packs/quests_factions/random_encounters_and_copy_audit/p3a_old_well_rumble.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A02",
+      "ids": [
+        "c7_dw_clockwork_sluice_floodgate",
+        "c8_dwb_mech_miasma_exhaust_sluice",
+        "c8_str_stepped_stone_well",
+        "c9_dws_str_broken_chain_zipline_well"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a02_evidence",
+      "items": [
+        {
+          "id": "c7_dw_clockwork_sluice_floodgate",
+          "packId": "pack_c7_deepwell_biomes_and_living_npcs",
+          "module": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p3a_clockwork_sluice_floodgate.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c8_dwb_mech_miasma_exhaust_sluice",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+          "module": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_miasma_exhaust_sluice.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c8_str_stepped_stone_well",
+          "packId": "pack_c8_living_town_streets_and_squares",
+          "module": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_stepped_stone_well.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c9_dws_str_broken_chain_zipline_well",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses",
+          "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p3a_str_broken_chain_zipline_well.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A03",
+      "ids": [
+        "c10_frm_clay_rainwater_cistern",
+        "c8_dwb_mech_magma_spillway_trough",
+        "c9_clu_red_cord_sealed_well",
+        "c9_clu_submerged_bronze_sluice"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a03_evidence",
+      "items": [
+        {
+          "id": "c10_frm_clay_rainwater_cistern",
+          "packId": "pack_c10_farmlands_pastures_and_fences",
+          "module": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3a_clay_rainwater_cistern.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c8_dwb_mech_magma_spillway_trough",
+          "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+          "module": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_magma_spillway_trough.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c9_clu_red_cord_sealed_well",
+          "packId": "pack_c9_rare_encounter_clue_sites",
+          "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_red_cord_sealed_well.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c9_clu_submerged_bronze_sluice",
+          "packId": "pack_c9_rare_encounter_clue_sites",
+          "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_submerged_bronze_sluice.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A04",
+      "ids": [
+        "c10_cst_brine_lift_windwheel",
+        "c10_cst_ironpan_salt_hearth",
+        "c10_rdw_mountain_windbreak_hearth",
+        "c11_mch_malt_roast_stir_kiln"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a04_evidence",
+      "items": [
+        {
+          "id": "c10_cst_brine_lift_windwheel",
+          "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+          "module": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_brine_lift_windwheel.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c10_cst_ironpan_salt_hearth",
+          "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+          "module": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_ironpan_salt_hearth.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c10_rdw_mountain_windbreak_hearth",
+          "packId": "pack_c10_roads_bridges_and_waystations",
+          "module": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_mountain_windbreak_hearth.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mch_malt_roast_stir_kiln",
+          "packId": "pack_c11_artisan_workshops_and_machines",
+          "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_malt_roast_stir_kiln.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A05",
+      "ids": [
+        "c11_mch_redbrick_glass_kiln",
+        "c11_mch_twin_gear_bellows_forge",
+        "c11_mch_water_drop_forge_hammer",
+        "c11_trp_portable_whetstone_forge"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a05_evidence",
+      "items": [
+        {
+          "id": "c11_mch_redbrick_glass_kiln",
+          "packId": "pack_c11_artisan_workshops_and_machines",
+          "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_redbrick_glass_kiln.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mch_twin_gear_bellows_forge",
+          "packId": "pack_c11_artisan_workshops_and_machines",
+          "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_twin_gear_bellows_forge.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mch_water_drop_forge_hammer",
+          "packId": "pack_c11_artisan_workshops_and_machines",
+          "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_water_drop_forge_hammer.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_trp_portable_whetstone_forge",
+          "packId": "pack_c11_deepwell_traps_puzzles_and_camps",
+          "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p3a_portable_whetstone_forge.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A06",
+      "ids": [
+        "c11_veh_steam_paddlewheel_riverboat",
+        "c1_furn_masonry_copperpot_cooking_hearth",
+        "c1_furn_roasting_spit_tavern_hearth",
+        "c2_qf_staff_hearth_monster_cook_bram"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a06_evidence",
+      "items": [
+        {
+          "id": "c11_veh_steam_paddlewheel_riverboat",
+          "packId": "pack_c11_carriages_ships_and_airships",
+          "module": "src/content/packs/maritime/carriages_ships_and_airships/p3a_steam_paddlewheel_riverboat.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c1_furn_masonry_copperpot_cooking_hearth",
+          "packId": "pack_c1_furnishings_interior_fixtures",
+          "module": "src/content/packs/furnishings/p3a_masonry_copperpot_cooking_hearth.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c1_furn_roasting_spit_tavern_hearth",
+          "packId": "pack_c1_furnishings_interior_fixtures",
+          "module": "src/content/packs/furnishings/p3a_roasting_spit_tavern_hearth.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c2_qf_staff_hearth_monster_cook_bram",
+          "packId": "pack_c2_quests_factions_contracts",
+          "module": "src/content/packs/quests_factions/p3a_staff_hearth_monster_cook_bram.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A07",
+      "ids": [
+        "c4_it_furn_castiron_potbelly_coal_stove",
+        "c4_ms_furn_brick_dome_bread_oven",
+        "c4_sk_furn_argal_iron_tea_hearth_brazier",
+        "c5_furn_masonry_fireplace_irons_log_basket"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a07_evidence",
+      "items": [
+        {
+          "id": "c4_it_furn_castiron_potbelly_coal_stove",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+          "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3a_furn_castiron_potbelly_coal_stove.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c4_ms_furn_brick_dome_bread_oven",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney",
+          "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3a_furn_brick_dome_bread_oven.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c4_sk_furn_argal_iron_tea_hearth_brazier",
+          "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+          "module": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3a_furn_argal_iron_tea_hearth_brazier.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c5_furn_masonry_fireplace_irons_log_basket",
+          "packId": "pack_c1_furnishings_interior_fixtures",
+          "module": "src/content/packs/furnishings/p3a_masonry_fireplace_irons_log_basket.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A08",
+      "ids": [
+        "c5_furn_smithy_leather_bellows_coal_forge",
+        "c6_home_brick_wood_pottery_kiln",
+        "c6_home_hearthside_bookcase",
+        "c6_home_sugar_iron_cauldron_stove"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a08_evidence",
+      "items": [
+        {
+          "id": "c5_furn_smithy_leather_bellows_coal_forge",
+          "packId": "pack_c1_furnishings_interior_fixtures",
+          "module": "src/content/packs/furnishings/p3a_smithy_leather_bellows_coal_forge.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c6_home_brick_wood_pottery_kiln",
+          "packId": "pack_c6_isekai_slow_life_homestead",
+          "module": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_brick_wood_pottery_kiln.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c6_home_hearthside_bookcase",
+          "packId": "pack_c6_isekai_slow_life_homestead",
+          "module": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_hearthside_bookcase.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c6_home_sugar_iron_cauldron_stove",
+          "packId": "pack_c6_isekai_slow_life_homestead",
+          "module": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_sugar_iron_cauldron_stove.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A09",
+      "ids": [
+        "c8_fest_summer_bonfire_dance_arena",
+        "c8_fest_winter_hot_porridge_shed",
+        "c8_shop_furn_brick_bread_oven",
+        "c8_str_flatbread_soup_stall"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a09_evidence",
+      "items": [
+        {
+          "id": "c8_fest_summer_bonfire_dance_arena",
+          "packId": "pack_c8_seasonal_festivals_and_fairs",
+          "module": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_summer_bonfire_dance_arena.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c8_fest_winter_hot_porridge_shed",
+          "packId": "pack_c8_seasonal_festivals_and_fairs",
+          "module": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_winter_hot_porridge_shed.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c8_shop_furn_brick_bread_oven",
+          "packId": "pack_c8_interior_shops_and_guild_rooms",
+          "module": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_brick_bread_oven.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c8_str_flatbread_soup_stall",
+          "packId": "pack_c8_living_town_streets_and_squares",
+          "module": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_flatbread_soup_stall.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A10",
+      "ids": [
+        "c9_clu_warm_unattended_hearth",
+        "c9_exh_charcoal_chestnut_cart",
+        "c6_home_net_drying_rack",
+        "c8_shop_furn_bullion_assay_table"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a10_evidence",
+      "items": [
+        {
+          "id": "c9_clu_warm_unattended_hearth",
+          "packId": "pack_c9_rare_encounter_clue_sites",
+          "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_warm_unattended_hearth.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c9_exh_charcoal_chestnut_cart",
+          "packId": "pack_c9_hub_social_exhibits_and_life",
+          "module": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_charcoal_chestnut_cart.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c6_home_net_drying_rack",
+          "packId": "pack_c6_isekai_slow_life_homestead",
+          "module": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_net_drying_rack.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c8_shop_furn_bullion_assay_table",
+          "packId": "pack_c8_interior_shops_and_guild_rooms",
+          "module": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_bullion_assay_table.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A11",
+      "ids": [
+        "c9_exh_parasol_cafe_table_set",
+        "c2_wep_copperanvil_runic_warhammer",
+        "c2_wep_emeraldbough_heartwood_longbow",
+        "c2_wep_greyharbor_brass_guard_cutlass"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a11_evidence",
+      "items": [
+        {
+          "id": "c9_exh_parasol_cafe_table_set",
+          "packId": "pack_c9_hub_social_exhibits_and_life",
+          "module": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_parasol_cafe_table_set.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c2_wep_copperanvil_runic_warhammer",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_copperanvil_runic_warhammer.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c2_wep_emeraldbough_heartwood_longbow",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_emeraldbough_heartwood_longbow.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c2_wep_greyharbor_brass_guard_cutlass",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_greyharbor_brass_guard_cutlass.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A12",
+      "ids": [
+        "c2_wep_inst_clockwork_polyphonic_hurdy_gurdy",
+        "c2_wep_inst_copperanvil_brass_dulcimer",
+        "c2_wep_inst_emeraldbough_willow_harp",
+        "c2_wep_inst_greyharbor_pearl_concertina"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a12_evidence",
+      "items": [
+        {
+          "id": "c2_wep_inst_clockwork_polyphonic_hurdy_gurdy",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_clockwork_polyphonic_hurdy_gurdy.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c2_wep_inst_copperanvil_brass_dulcimer",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_copperanvil_brass_dulcimer.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c2_wep_inst_emeraldbough_willow_harp",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_emeraldbough_willow_harp.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c2_wep_inst_greyharbor_pearl_concertina",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_greyharbor_pearl_concertina.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A13",
+      "ids": [
+        "c2_wep_inst_pearwood_twelve_string_lute",
+        "c2_wep_inst_steppe_carved_morin_khuur",
+        "c2_wep_ironthorn_bastion_tower_pavise",
+        "c2_wep_morningstar_fluted_longsword"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a13_evidence",
+      "items": [
+        {
+          "id": "c2_wep_inst_pearwood_twelve_string_lute",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_pearwood_twelve_string_lute.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c2_wep_inst_steppe_carved_morin_khuur",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_inst_steppe_carved_morin_khuur.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c2_wep_ironthorn_bastion_tower_pavise",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_ironthorn_bastion_tower_pavise.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c2_wep_morningstar_fluted_longsword",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_morningstar_fluted_longsword.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A14",
+      "ids": [
+        "c2_wep_steppe_horn_cavalry_recurve_bow",
+        "c2_wep_tool_blast_furnace_smith_hammer",
+        "c2_wep_tool_brocade_loom_shuttle_shears",
+        "c2_wep_tool_dungeon_chef_butcher_cleaver"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a14_evidence",
+      "items": [
+        {
+          "id": "c2_wep_steppe_horn_cavalry_recurve_bow",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_steppe_horn_cavalry_recurve_bow.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c2_wep_tool_blast_furnace_smith_hammer",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_blast_furnace_smith_hammer.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c2_wep_tool_brocade_loom_shuttle_shears",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_brocade_loom_shuttle_shears.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c2_wep_tool_dungeon_chef_butcher_cleaver",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_dungeon_chef_butcher_cleaver.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A15",
+      "ids": [
+        "c2_wep_tool_mistfen_jade_pestle_alembic",
+        "c2_wep_tool_mithril_tip_mining_pickaxe",
+        "c2_wep_tool_pelagic_bamboo_angler_rod",
+        "c5_wt_shd_greyharbor_compass_brass_buckler"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a15_evidence",
+      "items": [
+        {
+          "id": "c2_wep_tool_mistfen_jade_pestle_alembic",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_mistfen_jade_pestle_alembic.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c2_wep_tool_mithril_tip_mining_pickaxe",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_mithril_tip_mining_pickaxe.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c2_wep_tool_pelagic_bamboo_angler_rod",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_pelagic_bamboo_angler_rod.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_shd_greyharbor_compass_brass_buckler.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A16",
+      "ids": [
+        "c5_wt_tool_apothecary_brass_herb_shears",
+        "c5_wt_tool_baker_carved_oak_oven_peel",
+        "c5_wt_tool_clockmaker_archimedes_hand_drill",
+        "c5_wt_tool_forgesmith_tongs_crosspeen_set"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a16_evidence",
+      "items": [
+        {
+          "id": "c5_wt_tool_apothecary_brass_herb_shears",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_apothecary_brass_herb_shears.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c5_wt_tool_baker_carved_oak_oven_peel",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_baker_carved_oak_oven_peel.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c5_wt_tool_clockmaker_archimedes_hand_drill",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_clockmaker_archimedes_hand_drill.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c5_wt_tool_forgesmith_tongs_crosspeen_set",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_forgesmith_tongs_crosspeen_set.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A17",
+      "ids": [
+        "c5_wt_tool_joiner_tension_frame_saw",
+        "c5_wt_tool_prospector_compass_geode_pick",
+        "c5_wt_wep_astral_starchart_scribe_rapier",
+        "c5_wt_wep_emerald_twin_crescent_glaive"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a17_evidence",
+      "items": [
+        {
+          "id": "c5_wt_tool_joiner_tension_frame_saw",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_joiner_tension_frame_saw.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c5_wt_tool_prospector_compass_geode_pick",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_tool_prospector_compass_geode_pick.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c5_wt_wep_astral_starchart_scribe_rapier",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_wep_astral_starchart_scribe_rapier.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c5_wt_wep_emerald_twin_crescent_glaive",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_wep_emerald_twin_crescent_glaive.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A18",
+      "ids": [
+        "c5_wt_wep_ironthorn_bearded_breach_axe",
+        "c5_wt_wep_morningstar_flanged_sun_mace",
+        "c5_wt_wep_steppe_wolfhead_recurved_chakram_whip",
+        "c11_mhg_burrower_amethyst_staff"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a18_evidence",
+      "items": [
+        {
+          "id": "c5_wt_wep_ironthorn_bearded_breach_axe",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_wep_ironthorn_bearded_breach_axe.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c5_wt_wep_morningstar_flanged_sun_mace",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_wep_morningstar_flanged_sun_mace.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c5_wt_wep_steppe_wolfhead_recurved_chakram_whip",
+          "packId": "pack_c2_weapons_tools_instruments",
+          "module": "src/content/packs/weapons_tools/p3w_wep_steppe_wolfhead_recurved_chakram_whip.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mhg_burrower_amethyst_staff",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_burrower_amethyst_staff.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A19",
+      "ids": [
+        "c11_mhg_coralspine_turtle_towershield",
+        "c11_mhg_crestlizard_venom_katana",
+        "c11_mhg_flamethroat_salamander_lance",
+        "c11_mhg_frostshell_armadillo_shieldmaul"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a19_evidence",
+      "items": [
+        {
+          "id": "c11_mhg_coralspine_turtle_towershield",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_coralspine_turtle_towershield.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mhg_crestlizard_venom_katana",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_crestlizard_venom_katana.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mhg_flamethroat_salamander_lance",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_flamethroat_salamander_lance.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mhg_frostshell_armadillo_shieldmaul",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_frostshell_armadillo_shieldmaul.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A20",
+      "ids": [
+        "c11_mhg_goldscale_python_spinesword",
+        "c11_mhg_hooktalon_vulture_longbow",
+        "c11_mhg_icefang_wolfspine_sword",
+        "c11_mhg_mimic_mantis_scythe_blades"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a20_evidence",
+      "items": [
+        {
+          "id": "c11_mhg_goldscale_python_spinesword",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_goldscale_python_spinesword.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mhg_hooktalon_vulture_longbow",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_hooktalon_vulture_longbow.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mhg_icefang_wolfspine_sword",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_icefang_wolfspine_sword.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mhg_mimic_mantis_scythe_blades",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mimic_mantis_scythe_blades.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A21",
+      "ids": [
+        "c11_mhg_moltenshell_heavy_arbalest",
+        "c11_mhg_mossbear_paw_greatmaul",
+        "c11_mhg_obsidian_houndfang_stilettos",
+        "c11_mhg_ramhorn_redrock_breakermaul"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a21_evidence",
+      "items": [
+        {
+          "id": "c11_mhg_moltenshell_heavy_arbalest",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_moltenshell_heavy_arbalest.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mhg_mossbear_paw_greatmaul",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mossbear_paw_greatmaul.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mhg_obsidian_houndfang_stilettos",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_obsidian_houndfang_stilettos.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mhg_ramhorn_redrock_breakermaul",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_ramhorn_redrock_breakermaul.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A22",
+      "ids": [
+        "c11_mhg_sawclaw_reefcrab_switchaxe",
+        "c11_mhg_sickletail_scorpion_saber",
+        "c11_mhg_sicklewind_twintail_blades",
+        "c11_mhg_thunderhoof_capacitor_halberd"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a22_evidence",
+      "items": [
+        {
+          "id": "c11_mhg_sawclaw_reefcrab_switchaxe",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sawclaw_reefcrab_switchaxe.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mhg_sickletail_scorpion_saber",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sickletail_scorpion_saber.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mhg_sicklewind_twintail_blades",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sicklewind_twintail_blades.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_mhg_thunderhoof_capacitor_halberd",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_thunderhoof_capacitor_halberd.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A23",
+      "ids": [
+        "c11_mhg_voltfin_sharktooth_lance",
+        "c11_mhg_windblade_wyvern_greatbow",
+        "c11_mhg_woodsplitter_tusk_greatsword",
+        "c11_col_birch_carved_panpipes"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a23_evidence",
+      "items": [
+        {
+          "id": "c11_mhg_voltfin_sharktooth_lance",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_voltfin_sharktooth_lance.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_mhg_windblade_wyvern_greatbow",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_windblade_wyvern_greatbow.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_mhg_woodsplitter_tusk_greatsword",
+          "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+          "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_woodsplitter_tusk_greatsword.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_col_birch_carved_panpipes",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_birch_carved_panpipes.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A24",
+      "ids": [
+        "c11_col_bronze_chime_bellrack",
+        "c11_col_clockwork_hurdy_gurdy",
+        "c11_col_crown_reed_portative",
+        "c11_col_darkcrystal_string_harp"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a24_evidence",
+      "items": [
+        {
+          "id": "c11_col_bronze_chime_bellrack",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_bronze_chime_bellrack.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_col_clockwork_hurdy_gurdy",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_clockwork_hurdy_gurdy.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_col_crown_reed_portative",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_crown_reed_portative.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_col_darkcrystal_string_harp",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_darkcrystal_string_harp.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A25",
+      "ids": [
+        "c11_col_dwarf_brass_basshorn",
+        "c11_col_halfling_merry_piccolo",
+        "c11_col_ironthorn_oxhorn_bugle",
+        "c11_col_island_cocoshell_lute"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a25_evidence",
+      "items": [
+        {
+          "id": "c11_col_dwarf_brass_basshorn",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_dwarf_brass_basshorn.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_col_halfling_merry_piccolo",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_halfling_merry_piccolo.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_col_ironthorn_oxhorn_bugle",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_ironthorn_oxhorn_bugle.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c11_col_island_cocoshell_lute",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_island_cocoshell_lute.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A26",
+      "ids": [
+        "c11_col_pearwood_bentneck_pipa",
+        "c11_col_silverbell_hand_tambour",
+        "c11_col_steppe_horsehead_fiddle",
+        "c3_as_inst_crystal_chime_celesta_box"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a26_evidence",
+      "items": [
+        {
+          "id": "c11_col_pearwood_bentneck_pipa",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_pearwood_bentneck_pipa.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c11_col_silverbell_hand_tambour",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_silverbell_hand_tambour.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c11_col_steppe_horsehead_fiddle",
+          "packId": "pack_c11_music_arts_and_collectibles",
+          "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_steppe_horsehead_fiddle.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c3_as_inst_crystal_chime_celesta_box",
+          "packId": "pack_c3_culture_astral_monastic_order",
+          "module": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_inst_crystal_chime_celesta_box.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A27",
+      "ids": [
+        "c3_as_wep_meteoric_silver_quarterstaff",
+        "c3_cw_inst_brass_reed_portative_organ",
+        "c3_cw_wep_ratchet_repeating_heavy_crossbow",
+        "c3_ca_inst_forged_bronze_carillon_horn"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a27_evidence",
+      "items": [
+        {
+          "id": "c3_as_wep_meteoric_silver_quarterstaff",
+          "packId": "pack_c3_culture_astral_monastic_order",
+          "module": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c3_cw_inst_brass_reed_portative_organ",
+          "packId": "pack_c3_culture_clockwork_relic_expedition",
+          "module": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_inst_brass_reed_portative_organ.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c3_cw_wep_ratchet_repeating_heavy_crossbow",
+          "packId": "pack_c3_culture_clockwork_relic_expedition",
+          "module": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3w_wep_ratchet_repeating_heavy_crossbow.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c3_ca_inst_forged_bronze_carillon_horn",
+          "packId": "pack_c3_culture_commonwealth_copperanvil",
+          "module": "src/content/packs/cultures/commonwealth_copperanvil/p3w_inst_forged_bronze_carillon_horn.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A28",
+      "ids": [
+        "c3_ca_wep_mithril_inlaid_greataxe",
+        "c3_eb_inst_elderwood_pan_flute",
+        "c3_eb_wep_moonbeam_twin_leafblade",
+        "c3_gh_inst_bosun_brass_bell_fife"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a28_evidence",
+      "items": [
+        {
+          "id": "c3_ca_wep_mithril_inlaid_greataxe",
+          "packId": "pack_c3_culture_commonwealth_copperanvil",
+          "module": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c3_eb_inst_elderwood_pan_flute",
+          "packId": "pack_c3_culture_concord_emerald_bough",
+          "module": "src/content/packs/cultures/concord_emerald_bough/p3w_inst_elderwood_pan_flute.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c3_eb_wep_moonbeam_twin_leafblade",
+          "packId": "pack_c3_culture_concord_emerald_bough",
+          "module": "src/content/packs/cultures/concord_emerald_bough/p3w_wep_moonbeam_twin_leafblade.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c3_gh_inst_bosun_brass_bell_fife",
+          "packId": "pack_c3_culture_greyharbor_south",
+          "module": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_inst_bosun_brass_bell_fife.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A29",
+      "ids": [
+        "c3_gh_wep_whalebone_boarding_harpoon",
+        "c3_ms_inst_abbey_chime_psaltery",
+        "c3_ms_wep_sunblade_ceremonial_claymore",
+        "c3_it_inst_antler_bowed_tagelharpa"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a29_evidence",
+      "items": [
+        {
+          "id": "c3_gh_wep_whalebone_boarding_harpoon",
+          "packId": "pack_c3_culture_greyharbor_south",
+          "module": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c3_ms_inst_abbey_chime_psaltery",
+          "packId": "pack_c3_culture_kingdom_morningstar",
+          "module": "src/content/packs/cultures/kingdom_morningstar/p3w_inst_abbey_chime_psaltery.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c3_ms_wep_sunblade_ceremonial_claymore",
+          "packId": "pack_c3_culture_kingdom_morningstar",
+          "module": "src/content/packs/cultures/kingdom_morningstar/p3w_wep_sunblade_ceremonial_claymore.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c3_it_inst_antler_bowed_tagelharpa",
+          "packId": "pack_c3_culture_marches_ironthorn",
+          "module": "src/content/packs/cultures/marches_ironthorn/p3w_inst_antler_bowed_tagelharpa.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A30",
+      "ids": [
+        "c3_it_wep_blackiron_bearded_halberd",
+        "c3_mf_inst_gourd_bamboo_hulusi_flute",
+        "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
+        "c3_pi_inst_koa_wood_four_string_ukulele"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a30_evidence",
+      "items": [
+        {
+          "id": "c3_it_wep_blackiron_bearded_halberd",
+          "packId": "pack_c3_culture_marches_ironthorn",
+          "module": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c3_mf_inst_gourd_bamboo_hulusi_flute",
+          "packId": "pack_c3_culture_mistfen_apothecary_coven",
+          "module": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_inst_gourd_bamboo_hulusi_flute.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
+          "packId": "pack_c3_culture_mistfen_apothecary_coven",
+          "module": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_wep_bitter_bamboo_herb_sickle_staff.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c3_pi_inst_koa_wood_four_string_ukulele",
+          "packId": "pack_c3_culture_pelagic_eight_isles",
+          "module": "src/content/packs/cultures/pelagic_eight_isles/p3w_inst_koa_wood_four_string_ukulele.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A31",
+      "ids": [
+        "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+        "c3_sk_inst_steppe_two_string_tobshuur",
+        "c3_sk_wep_turkic_inlaid_cavalry_sabre",
+        "c4_as_inst_hanging_meteoric_tubular_chimes"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a31_evidence",
+      "items": [
+        {
+          "id": "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+          "packId": "pack_c3_culture_pelagic_eight_isles",
+          "module": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c3_sk_inst_steppe_two_string_tobshuur",
+          "packId": "pack_c3_culture_steppe_nomad_khanate",
+          "module": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3w_inst_steppe_two_string_tobshuur.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c3_sk_wep_turkic_inlaid_cavalry_sabre",
+          "packId": "pack_c3_culture_steppe_nomad_khanate",
+          "module": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3w_wep_turkic_inlaid_cavalry_sabre.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c4_as_inst_hanging_meteoric_tubular_chimes",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+          "module": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_inst_hanging_meteoric_tubular_chimes.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A32",
+      "ids": [
+        "c4_as_wep_astrolabe_censer_flail_mace",
+        "c4_cw_inst_handcrank_hurdy_gurdy_lute",
+        "c4_cw_wep_telescopic_surveyor_halberd_rod",
+        "c4_ca_inst_resonant_basalt_lithophone"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a32_evidence",
+      "items": [
+        {
+          "id": "c4_as_wep_astrolabe_censer_flail_mace",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+          "module": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c4_cw_inst_handcrank_hurdy_gurdy_lute",
+          "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+          "module": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3w_inst_handcrank_hurdy_gurdy_lute.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c4_cw_wep_telescopic_surveyor_halberd_rod",
+          "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+          "module": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3w_wep_telescopic_surveyor_halberd_rod.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c4_ca_inst_resonant_basalt_lithophone",
+          "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+          "module": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_inst_resonant_basalt_lithophone.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A33",
+      "ids": [
+        "c4_ca_wep_runic_forge_maul_hammer",
+        "c4_eb_inst_moonwillow_curved_lyre_harp",
+        "c4_eb_wep_yew_heart_recurve_longbow",
+        "c4_gh_inst_hexagonal_sea_shanty_concertina"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a33_evidence",
+      "items": [
+        {
+          "id": "c4_ca_wep_runic_forge_maul_hammer",
+          "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+          "module": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c4_eb_inst_moonwillow_curved_lyre_harp",
+          "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+          "module": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_inst_moonwillow_curved_lyre_harp.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c4_eb_wep_yew_heart_recurve_longbow",
+          "packId": "pack_c4_culture_emerald_bough_starlight_sanctum",
+          "module": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_wep_yew_heart_recurve_longbow.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c4_gh_inst_hexagonal_sea_shanty_concertina",
+          "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+          "module": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_inst_hexagonal_sea_shanty_concertina.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A34",
+      "ids": [
+        "c4_gh_wep_brass_basket_naval_cutlass",
+        "c4_it_inst_rawskin_march_wardrum",
+        "c4_it_wep_spiked_ironwood_pavise_shield",
+        "c4_mf_inst_mist_bamboo_tube_zither"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a34_evidence",
+      "items": [
+        {
+          "id": "c4_gh_wep_brass_basket_naval_cutlass",
+          "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+          "module": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c4_it_inst_rawskin_march_wardrum",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+          "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_inst_rawskin_march_wardrum.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c4_it_wep_spiked_ironwood_pavise_shield",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+          "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_wep_spiked_ironwood_pavise_shield.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c4_mf_inst_mist_bamboo_tube_zither",
+          "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+          "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_inst_mist_bamboo_tube_zither.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A35",
+      "ids": [
+        "c4_mf_wep_jade_pestle_censer_wand",
+        "c4_ms_inst_royal_herald_banner_trumpet",
+        "c4_ms_wep_blunted_coronet_tourney_lance",
+        "c4_pi_inst_sharkskin_pahu_festival_drum"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a35_evidence",
+      "items": [
+        {
+          "id": "c4_mf_wep_jade_pestle_censer_wand",
+          "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+          "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+          "owner": "neon01"
+        },
+        {
+          "id": "c4_ms_inst_royal_herald_banner_trumpet",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney",
+          "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_inst_royal_herald_banner_trumpet.js",
+          "owner": "neon02"
+        },
+        {
+          "id": "c4_ms_wep_blunted_coronet_tourney_lance",
+          "packId": "pack_c4_culture_morningstar_harvest_tourney",
+          "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_wep_blunted_coronet_tourney_lance.js",
+          "owner": "neon03"
+        },
+        {
+          "id": "c4_pi_inst_sharkskin_pahu_festival_drum",
+          "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+          "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_inst_sharkskin_pahu_festival_drum.js",
+          "owner": "neon04"
+        }
+      ]
+    },
+    {
+      "id": "P3A36",
+      "ids": [
+        "c4_pi_wep_coral_pronged_reef_trident"
+      ],
+      "evidenceDir": "docs/voxel_v3/p3a36_evidence",
+      "items": [
+        {
+          "id": "c4_pi_wep_coral_pronged_reef_trident",
+          "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+          "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+          "owner": "neon01"
+        }
+      ]
+    }
+  ]
+}

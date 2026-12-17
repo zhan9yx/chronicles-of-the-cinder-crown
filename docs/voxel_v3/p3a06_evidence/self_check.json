@@ -1,0 +1,74 @@
+{
+  "wave": "P3A06",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_veh_steam_paddlewheel_riverboat",
+      "file": "src/content/packs/maritime/carriages_ships_and_airships/p3a_steam_paddlewheel_riverboat.js",
+      "status": "PASS",
+      "lod0V": 89784,
+      "lod1V": 40036,
+      "draws": 3,
+      "colors": 60,
+      "minY": 0,
+      "size": [
+        3.56,
+        4.6,
+        7.32
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c1_furn_masonry_copperpot_cooking_hearth",
+      "file": "src/content/packs/furnishings/p3a_masonry_copperpot_cooking_hearth.js",
+      "status": "PASS",
+      "lod0V": 21732,
+      "lod1V": 11544,
+      "draws": 4,
+      "colors": 34,
+      "minY": 0,
+      "size": [
+        1.88,
+        2.64,
+        1.28
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c1_furn_roasting_spit_tavern_hearth",
+      "file": "src/content/packs/furnishings/p3a_roasting_spit_tavern_hearth.js",
+      "status": "PASS",
+      "lod0V": 34756,
+      "lod1V": 21392,
+      "draws": 3,
+      "colors": 137,
+      "minY": 0,
+      "size": [
+        2.4,
+        2.96,
+        1.36
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c2_qf_staff_hearth_monster_cook_bram",
+      "file": "src/content/packs/quests_factions/p3a_staff_hearth_monster_cook_bram.js",
+      "status": "PASS",
+      "lod0V": 17408,
+      "lod1V": 9480,
+      "draws": 3,
+      "colors": 29,
+      "minY": 0,
+      "size": [
+        0.768,
+        0.544,
+        0.544
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

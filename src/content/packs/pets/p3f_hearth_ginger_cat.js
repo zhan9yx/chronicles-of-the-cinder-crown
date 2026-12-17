@@ -1,0 +1,398 @@
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c5_pet_hearth_ginger_cat';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0082;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.95,
+  breathHz: 0.40,
+  breath: 0.016,
+  sway: 0.058,
+  lateral: 0.028,
+  counter: 0.050,
+  tailLag: 0.70,
+  curiosity: 0.26,
+  windup: 0.24,
+  strike: 0.14,
+  recovery: 0.44,
+});
+
+function makePalette() {
+  return {
+    gingerMain: paint('fur', 0xdc7a30),
+    gingerStripe: paint('fur', 0xb2511a),
+    honeyHighlight: paint('fur', 0xeb9b4e),
+    creamWhite: paint('fur', 0xf7f0e2),
+    pinkNose: paint('glaze', 0xec969c),
+    pinkEar: paint('ashlar', 0xe69fa5),
+    amberEye: paint('glaze', 0xe6a628),
+    eyeSlit: paint('glaze', 0x16120e),
+    velvetBow: paint('silk', 0x276a4a),
+    velvetShadow: paint('silk', 0x1b4d35),
+    brassBell: paint('metal', 0xe8bc4e),
+    pawPink: paint('ashlar', 0xdfa2a8),
+    oralGumHex: 0xc96b78,
+    oralPalateHex: 0xa14b5b,
+    oralTongueHex: 0xe98593,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Cozy, slightly rounded hearthside ginger tabby with plush chest and broad feline head
+  return axialProfile([
+    [-21, 18.2, 5.2, 5.2],
+    [-13, 21.2, 7.6, 7.4],
+    [-2, 20.8, 7.0, 7.0],
+    [9, 21.4, 7.4, 7.4],
+    [17, 23.2, 6.2, 6.2],
+    [22, 27.8, 5.2, 5.2],
+    [27, 31.0, 6.2, 5.8],
+    [32, 30.6, 6.4, 5.8],
+    [36, 29.0, 4.6, 4.5],
+    [39, 28.2, 3.2, 3.2],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', false, { rx: [-0.36, 0.38], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.38, 0.38], rz: [-0.24, 0.24] }),
+    neck: jointLimits('neck', false, { rx: [-0.55, 0.96], ry: [-0.62, 0.62], rz: [-0.30, 0.30] }),
+    head: jointLimits('head', false, { rx: [-0.50, 0.72], ry: [-0.62, 0.62], rz: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.52], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.72, 0.78], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.70, 0.70], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.70, 0.70], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
+    tail_3: jointLimits('tail_3', false, { rx: [-0.70, 0.70], ry: [-0.68, 0.68], rz: [-0.38, 0.38] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.90, 0.85], ry: [-0.26, 0.26], rz: [-0.26, 0.26] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.38, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.90, 0.85], ry: [-0.26, 0.26], rz: [-0.26, 0.26] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.38, 0.95], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'canid',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -8 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -8 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -8 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -8 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'pet_head_pat', bone: 'head', at: [0, 7 * vs, 4 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, -2 * vs, 11 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyGingerCatMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Fluffy curled 4-segment hearth cat tail sway
+  const tail = ['tail_0', 'tail_1', 'tail_2', 'tail_3'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 2.6 - i * 0.70;
+    if (a === 'sleep') {
+      j.rotation.y += 0.38;
+      j.rotation.x -= 0.14;
+    } else if (a === 'prowl') {
+      j.rotation.x -= 0.14;
+      j.rotation.y += (i >= 2 ? 0.22 : 0.08) * Math.sin(ph * 1.5);
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.x += 0.18 * Math.sin(ph * 1.4);
+      j.rotation.y += 0.16 * Math.cos(ph);
+    } else {
+      j.rotation.x += 0.08 * Math.sin(ph);
+      j.rotation.y += 0.22 * Math.cos(ph * 0.85);
+    }
+  }
+
+  // Graze lowers head & snout close to ground for lapping or sniffing treats
+  if (a === 'graze') {
+    const lap = Math.sin(t * 4.5);
+    if (n.torso) n.torso.rotation.x += 0.16;
+    if (n.neck) n.neck.rotation.x += 0.68 + 0.07 * lap;
+    if (n.head) n.head.rotation.x += 0.36 - 0.05 * lap;
+    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.08 * Math.abs(lap);
+  } else if (a === 'prowl') {
+    if (n.torso) n.torso.rotation.x += 0.10;
+    if (n.neck) n.neck.rotation.x += 0.24;
+    if (n.head) n.head.rotation.x -= 0.18;
+  } else if (a === 'attack_claw_l') {
+    const sw = Math.max(0, Math.sin(t * 6.8));
+    if (n.leg_FL_upper) n.leg_FL_upper.rotation.x -= 0.72 * sw;
+    if (n.leg_FL_lower) n.leg_FL_lower.rotation.x += 0.38 * sw;
+  } else if (a === 'attack_claw_r') {
+    const sw = Math.max(0, Math.sin(t * 6.8));
+    if (n.leg_FR_upper) n.leg_FR_upper.rotation.x -= 0.72 * sw;
+    if (n.leg_FR_lower) n.leg_FR_lower.rotation.x += 0.38 * sw;
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const snap = Math.max(0, Math.sin(t * 7.2));
+    if (n.jaw) n.jaw.rotation.x += 0.42 * snap;
+  } else if (a === 'special' || a === 'roar') {
+    if (n.neck) n.neck.rotation.x -= 0.16;
+    if (n.jaw) n.jaw.rotation.x += 0.26 * Math.abs(Math.sin(t * 3.8));
+  } else if (a === 'sleep') {
+    if (n.neck) {
+      n.neck.rotation.x += 0.44;
+      n.neck.rotation.y += 0.28;
+    }
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Ginger tabby dorsal stripes with plush cream-white chest bib, belly & muzzle cheeks
+  const gingerTabbySkin = (x, y, z, v) => {
+    // Cream-white tuxedo bib, belly, and lower muzzle
+    if (v < -0.18 || (z >= 14 && z <= 25 && v < 0.22) || (z >= 35 && y < 29.2)) {
+      return pal.creamWhite(x, y, z);
+    }
+    // Classic dorsal mackerel tabby spine line and flank rib bands
+    const spineBand = v > 0.72 && Math.abs(x) <= 1.8 && z >= -20 && z <= 28;
+    const ribPhase = Math.sin((z + 18) * 0.62);
+    const flankStripe = v > 0.08 && z >= -18 && z <= 16 && ribPhase > 0.56;
+    // Forehead tabby "M" markings
+    const browMark = z >= 31 && z <= 35 && y >= 32.5 && (Math.abs(x) <= 1 || Math.abs(Math.abs(x) - 3) <= 0.8);
+    if (spineBand || flankStripe || browMark) return pal.gingerStripe(x, y, z);
+    return v > 0.45 ? pal.honeyHighlight(x, y, z) : pal.gingerMain(x, y, z);
+  };
+
+  const jawHinge = [0, 27, 29];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 28.8 - (z - 29) * 0.06,
+    tip: 39,
+    baleen: false,
+    skin: gingerTabbySkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyGingerCatMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (plush ginger tabby hindquarters)
+  const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 19, -12], [-10, 12, -23], [10, 31, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -21, -3, gingerTabbySkin);
+    pelvisPlug.draw(loft, pal.gingerMain);
+  });
+
+  // 2. Torso (cozy rounded tabby barrel + cream-white chest bib)
+  const torsoBackPlug = loftSocketPlug(profile, -4, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 17, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 20, 4], [-10, 12, torsoBackPlug.from - 2], [10, 31, torsoFrontPlug.to + 2], ({ loft }) => {
+    loft(profile, -4, 17, gingerTabbySkin);
+    torsoBackPlug.draw(loft, pal.gingerMain);
+    torsoFrontPlug.draw(loft, pal.creamWhite);
+  });
+
+  // 3. Neck (warm velvet bow collar + bright brass bell)
+  const neckBackPlug = loftSocketPlug(profile, 17, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 27, 1, 0.22, 2);
+  part('neck', 'torso', [0, 23, 18], [-9, 17, neckBackPlug.from - 2], [9, 36, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, 17, 27, gingerTabbySkin);
+    neckBackPlug.draw(loft, pal.creamWhite);
+    neckFrontPlug.draw(loft, pal.gingerMain);
+    // Warm forest-green velvet collar around neck
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 21; y <= 31; y++) {
+        const dx = x / 5.8;
+        const dy = (y - 26.2) / 5.2;
+        const d = dx * dx + dy * dy;
+        if (d >= 0.72 && d <= 1.24) {
+          const zBand = Math.round(21.5 + (y - 26.2) * 0.35);
+          point(x, y, zBand, pal.velvetBow(x, y, zBand));
+          point(x, y, zBand + 1, pal.velvetShadow(x, y, zBand + 1));
+        }
+      }
+    }
+    // Velvet bow wings at front throat + shiny brass bell
+    rod([[-3.4, 21.5, 22.8, 1.3], [0, 21.2, 23.4, 1.2], [3.4, 21.5, 22.8, 1.3]], pal.velvetBow);
+    box(point, -1, 19, 23, 1, 21, 25, pal.brassBell);
+  });
+
+  // 4. Head (broad ginger tabby cranium, tufted perked ears, amber eyes, rosy pink nose)
+  const headPlug = loftSocketPlug(profile, 27, -1, 0.22, 2);
+  part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 45, 42], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.gingerMain);
+    mouth.upper(loft);
+    for (const s of [-1, 1]) {
+      // Slightly perked pointed ginger ears with cream ear tufts & pink inner lining
+      rod([[s * 3.8, 34.4, 29.0, 2.4], [s * 5.4, 38.6, 28.8, 1.9], [s * 5.8, 41.6, 28.6, 1.2]], pal.gingerMain);
+      // Cream ear tufts peeking from tips & inner base
+      point(s * 6, 42, 29, pal.creamWhite(s * 6, 42, 29));
+      box(point, s * 4, 35, 30, s * 5, 38, 30, pal.pinkEar);
+      // Warm amber eyes with vertical dark slit pupil
+      box(point, s * 3, 30, 34, s * 4, 31, 35, pal.amberEye);
+      point(s * 3, 30, 35, pal.eyeSlit(s * 3, 30, 35));
+      point(s * 3, 31, 35, pal.eyeSlit(s * 3, 31, 35));
+      // Plush cream whisker pads
+      rod([[s * 2.2, 28.0, 36.8, 1.5], [s * 3.6, 27.8, 36.2, 1.3]], pal.creamWhite);
+    }
+    // Rosy pink nose button
+    box(point, -1, 28, 39, 1, 29, 40, pal.pinkNose);
+  });
+
+  // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
+  part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 24, 30, 2, 25, 37, pal.creamWhite);
+  });
+
+  // 6. Fluffy Curled 4-Segment Ringed Ginger Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
+  part('tail_0', 'pelvis', [0, 20, -20], [-5, 16, -29], [5, 30, -17], ({ rod }) => {
+    rod([[0, 20.6, -19.5, 3.0], [0, 24.4, -23.5, 2.8], [0, 28.0, -26.8, 2.7]], pal.gingerMain);
+  });
+  part('tail_1', 'tail_0', [0, 28, -27], [-5, 25, -34], [5, 38, -24], ({ rod }) => {
+    rod([[0, 28.0, -26.5, 2.7], [0, 32.0, -29.2, 2.6], [0, 35.8, -30.5, 2.5]], pal.gingerStripe);
+  });
+  part('tail_2', 'tail_1', [0, 36, -30], [-5, 33, -35], [5, 45, -24], ({ rod }) => {
+    rod([[0, 35.8, -30.2, 2.5], [0, 39.6, -29.6, 2.4], [0, 42.6, -27.2, 2.2]], pal.gingerMain);
+  });
+  part('tail_3', 'tail_2', [0, 43, -27], [-4, 40, -30], [4, 49, -20], ({ rod }) => {
+    rod([[0, 42.6, -27.0, 2.2], [0, 44.4, -24.4, 2.0], [0, 44.2, -21.8, 1.7]], pal.creamWhite);
+  });
+
+  // 7. Cozy Feline Legs with Cream-White Mittens (even-Y lower pivots at y = 8, lo[1] = 0, solid paws at y = 0..1)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front leg
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 18, 12], [s * 5 - 4, 7, 8], [s * 5 + 4, 23, 17], ({ rod }) => {
+      rod([[s * 5.0, 20.5, 12.0, 2.8], [s * 5.0, 14.5, 12.4, 2.4], [s * 5.0, 8.2, 12.8, 2.1]], pal.gingerMain);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 8, 13], [s * 5 - 4, 0, 9], [s * 5 + 4, 10, 19], ({ point, rod }) => {
+      rod([[s * 5.0, 8.4, 12.8, 2.0], [s * 5.0, 4.8, 13.2, 1.9]], pal.honeyHighlight);
+      rod([[s * 5.0, 4.6, 13.2, 1.9], [s * 5.0, 2.2, 13.6, 1.9]], pal.creamWhite);
+      // Grounded cream-white mitten paw flush at y = 0..1
+      box(point, s * 5 - 2, 0, 12, s * 5 + 2, 1, 17, pal.creamWhite);
+      box(point, s * 5 - 1, 0, 13, s * 5 + 1, 0, 16, pal.pawPink);
+    });
+
+    // Hind leg
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 18, -12], [s * 5 - 4, 7, -17], [s * 5 + 4, 23, -7], ({ rod }) => {
+      rod([[s * 5.0, 20.5, -12.0, 3.1], [s * 5.0, 14.0, -13.6, 2.5], [s * 5.0, 8.2, -12.4, 2.1]], pal.gingerMain);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 8, -12], [s * 5 - 4, 0, -16], [s * 5 + 4, 10, -6], ({ point, rod }) => {
+      rod([[s * 5.0, 8.4, -12.4, 2.0], [s * 5.0, 4.8, -11.8, 1.9]], pal.honeyHighlight);
+      rod([[s * 5.0, 4.6, -11.8, 1.9], [s * 5.0, 2.2, -11.4, 1.9]], pal.creamWhite);
+      // Grounded cream-white hind mitten paw flush at y = 0..1
+      box(point, s * 5 - 2, 0, -13, s * 5 + 2, 1, -8, pal.creamWhite);
+      box(point, s * 5 - 1, 0, -12, s * 5 + 1, 0, -9, pal.pawPink);
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '暖炉姜橘猫',
+  nameEn: 'Hearth Ginger Cat',
+  lore: '常蜷卧在炉火绒毯旁的圆润姜橘虎斑猫，胸腹与四爪雪白如霜，颈系绒布领结与铜铃，步态轻盈又贪恋暖阳。',
+  category: 'pet',
+  baseClass: 'TameablePetArchetypeBase',
+  sculptArchetype: 'pet_hearth_ginger_cat',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_fauna',
+  habitatMedium: 'terrestrial',
+  dietType: 'carnivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,477 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/p3f_deepsea_flat_flounder.js
+ * Session 5 Phase 3 (Wave P3F18 / Seat neon03) standalone Creature V3.2 module:
+ * `c7_life_deepsea_flat_flounder` (pack_c7_seasonal_crops_orchards_fish).
+ *
+ * Sculpted Deepsea Flat Flounder (`深海比目鱼`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` broad leaf-shaped
+ *   demersal flatfish body with sand-brown and olive-mottled camouflaged dorsal
+ *   surface and smooth snow-white blind underside flush at y = 0.
+ * - Both protruding amber-gold eyes clustered on the dorsal side near the front,
+ *   paired with an asymmetric `oralSculpt` mouth and articulated jaw (`oral: mouth.meta`).
+ * - 5-segment flexible undulating spine and tail chain (`spine_01`, `spine_02`,
+ *   `spine_03`, `tail_01`, `tail_02`) plus 4 articulated rippling skirt-fin
+ *   joints (`fin_skirt_L_front`, `fin_skirt_R_front`, `fin_skirt_L_rear`,
+ *   `fin_skirt_R_rear`) and a broad fan caudal fin.
+ * - Wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT` (`preset: 'gel'`).
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_life_deepsea_flat_flounder';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0072;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'attack',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'prowl',
+  strideHz: 1.55,
+  breathHz: 0.58,
+  breath: 0.016,
+  sway: 0.045,
+  lateral: 0.032,
+  counter: 0.022,
+  tailLag: 0.62,
+  crestLag: 0.44,
+  curiosity: 0.24,
+  windup: 0.28,
+  strike: 0.18,
+  recovery: 0.34,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['torso']),
+      at: Object.freeze([0, -4.5 * VOXEL_SIZE, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, 0, 12.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_fan',
+      bone: 'tail_02',
+      at: Object.freeze([0, 0, -10.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const FLOUNDER_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.26, 0.26], ry: [-0.24, 0.24], rz: [-0.32, 0.32] }),
+  head: jointLimits('head', true, { rx: [-0.24, 0.24], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.34], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
+  spine_01: jointLimits('spine', true, { rx: [-0.32, 0.32], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+  spine_02: jointLimits('spine', true, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
+  spine_03: jointLimits('spine', true, { rx: [-0.40, 0.40], ry: [-0.38, 0.38], rz: [-0.22, 0.22] }),
+  tail_01: jointLimits('tail', true, { rx: [-0.44, 0.44], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  tail_02: jointLimits('tail', true, { rx: [-0.48, 0.48], ry: [-0.56, 0.56], rz: [-0.26, 0.26] }),
+  fin_skirt_L_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.46, 0.46] }),
+  fin_skirt_R_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.46, 0.46] }),
+  fin_skirt_L_rear: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.48, 0.48] }),
+  fin_skirt_R_rear: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.16, 0.16], rz: [-0.48, 0.48] }),
+});
+
+const PAL = Object.freeze({
+  sandBase: 0x6f5946,
+  sandLight: 0x998066,
+  oliveSpot: 0x4b563b,
+  oliveDeep: 0x37412b,
+  umberRing: 0x3b2f26,
+  pebbleTan: 0xb6a184,
+  bellySnow: 0xf4f3ef,
+  bellyPearl: 0xe2e1dc,
+  finMembrane: 0x8d7a62,
+  finEdge: 0xd9cbb4,
+  finRay: 0x4c3f32,
+  eyeGold: 0xe6be4c,
+  eyePupil: 0x161412,
+  eyeGlint: 0xffffff,
+  gum: 0xc88480,
+  palate: 0xb06e6c,
+  tongue: 0xda9894,
+});
+
+function hash3(x, y, z) {
+  const n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// Broad leaf-shaped demersal flatfish body profile (z = -28..31, flat bottom touching y = 0)
+const BODY_PROFILE = axialProfile([
+  [-28, 3.6, 3.6, 2.2],
+  [-21, 4.0, 8.2, 3.0],
+  [-13, 4.4, 13.8, 3.8],
+  [-4, 4.6, 17.6, 4.4],
+  [5, 4.8, 19.2, 4.8],
+  [13, 4.6, 16.8, 4.5],
+  [20, 4.4, 12.2, 4.0],
+  [26, 4.0, 7.6, 3.4],
+  [31, 3.6, 3.4, 2.5],
+]);
+
+function flounderBodyShade(x, y, z, v = 0) {
+  // Smooth snow-white blind underside
+  if (v < -0.22 || y <= 1.2) {
+    return Math.abs(x) > 12 ? PAL.bellyPearl : PAL.bellySnow;
+  }
+  const n = hash3(x + 3, y + 11, z + 23);
+  // Subtle lateral line arching over dorsal midline
+  if (Math.abs(x) <= 1 && v > 0.65 && z > -18 && z < 16) {
+    return PAL.umberRing;
+  }
+  // Sand-brown & olive mottled seabed camouflage rosettes
+  const spot1 = Math.sin(x * 0.34 + 0.4) * Math.cos(z * 0.28 - 0.6);
+  const spot2 = Math.cos(x * 0.52 - 1.1) * Math.sin(z * 0.44 + 0.9);
+  if (spot1 > 0.46) return n > 0.5 ? PAL.oliveSpot : PAL.oliveDeep;
+  if (spot1 < -0.52 && spot2 > 0.15) return PAL.umberRing;
+  if (spot2 > 0.58) return PAL.pebbleTan;
+  return n > 0.58 ? PAL.sandLight : PAL.sandBase;
+}
+
+function skirtFinShade(x, y, z, outerEdge) {
+  if (y <= 1) return PAL.bellyPearl;
+  if (outerEdge) return PAL.finEdge;
+  if (Math.abs(z) % 3 === 0) return PAL.finRay;
+  return hash3(x, y, z) > 0.55 ? PAL.sandLight : PAL.finMembrane;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Slightly asymmetric flatfish mouth & fine dentition via OralSculpt
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [1, 3.2, 24],
+    lip: (z) => 3.5 - 0.05 * (z - 24),
+    tip: 30,
+    skin: (x, y, z, ny) => flounderBodyShade(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plugs across head & multi-segment undulating spine/tail chain
+  const plugHead = loftSocketPlug(BODY_PROFILE, 19, 1, 0.34, 2);
+  const plugS1 = loftSocketPlug(BODY_PROFILE, 5, -1, 0.34, 2);
+  const plugS2 = loftSocketPlug(BODY_PROFILE, -4, -1, 0.34, 2);
+  const plugS3 = loftSocketPlug(BODY_PROFILE, -13, -1, 0.34, 2);
+  const plugT1 = loftSocketPlug(BODY_PROFILE, -21, -1, 0.34, 2);
+
+  const kernel = rig(id, vs, 'aquatic', rigCtx, {
+    oral: mouth.meta,
+    limits: FLOUNDER_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      const isActive = clip === 'swim' || clip === 'dive' || clip === 'surface' || clip === 'bank';
+      const isSweep = clip === 'attack_tail_sweep' || clip === 'attack';
+      const amp = isSweep ? 1.55 : isActive ? 1.25 : 0.45;
+      const freq = isSweep ? 7.2 : isActive ? 4.8 : 2.2;
+
+      if (n.name === 'spine_01') {
+        n.rotation.x += 0.08 * amp * Math.sin(freq * t - 0.5);
+        n.rotation.y += 0.06 * amp * Math.cos(freq * t - 0.5);
+      } else if (n.name === 'spine_02') {
+        n.rotation.x += 0.12 * amp * Math.sin(freq * t - 1.1);
+        n.rotation.y += 0.10 * amp * Math.cos(freq * t - 1.1);
+      } else if (n.name === 'spine_03') {
+        n.rotation.x += 0.16 * amp * Math.sin(freq * t - 1.7);
+        n.rotation.y += 0.14 * amp * Math.cos(freq * t - 1.7);
+      } else if (n.name === 'tail_01') {
+        n.rotation.x += 0.20 * amp * Math.sin(freq * t - 2.3);
+        n.rotation.y += 0.22 * amp * Math.cos(freq * t - 2.3);
+      } else if (n.name === 'tail_02') {
+        n.rotation.x += 0.24 * amp * Math.sin(freq * t - 2.9);
+        n.rotation.y += 0.30 * amp * Math.cos(freq * t - 2.9);
+      } else if (n.name === 'fin_skirt_L_front') {
+        n.rotation.z += 0.24 * amp * Math.sin(freq * t);
+      } else if (n.name === 'fin_skirt_R_front') {
+        n.rotation.z -= 0.24 * amp * Math.sin(freq * t + 0.35);
+      } else if (n.name === 'fin_skirt_L_rear') {
+        n.rotation.z += 0.28 * amp * Math.sin(freq * t - 1.1);
+      } else if (n.name === 'fin_skirt_R_rear') {
+        n.rotation.z -= 0.28 * amp * Math.sin(freq * t - 0.75);
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Broadest leaf-shaped anterior disc (z = 5..19), flat white underside flush at y = 0
+  part('torso', 'root', [0, 4.5, 11], [-21, 0, 3], [21, 11, 21], (draw) => {
+    draw.loft(BODY_PROFILE, 5, 19, flounderBodyShade);
+  });
+
+  // 2. HEAD: Asymmetric dorsal-eyed flatfish head with paired protruding eyes on the upper side & oralSculpt
+  part('head', 'torso', [0, 4.4, 19], [-15, 0, 17], [15, 12, 33], (draw) => {
+    plugHead.draw(draw.loft, PAL.sandBase);
+    draw.loft(BODY_PROFILE, 19, 31, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Signature flatfish eyes: BOTH eyes clustered on the dorsal upper surface near the left-front ridge
+    for (const [ex, ez] of [[-4, 24], [-1, 21]]) {
+      // Raised sandy eye turret
+      draw.rod([[ex, 7.6, ez, 2.0], [ex, 9.2, ez, 1.6]], PAL.sandLight);
+      // Golden iris & dark pupil looking upward/forward
+      fillBox(draw, ex - 1, 9, ez - 1, ex + 1, 10, ez + 1, (x, y, z) => {
+        if (x === ex && y === 10 && z === ez + 1) return PAL.eyeGlint;
+        if (x === ex && y === 10 && z === ez) return PAL.eyePupil;
+        return PAL.eyeGold;
+      });
+    }
+  });
+
+  // 3. JAW: Articulated asymmetric lower jaw carved by oralSculpt
+  part('jaw', 'head', [1, 3.2, 24], [-6, 0, 22], [7, 5, 31], (draw) => {
+    draw.loft(BODY_PROFILE, 23, 30, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 4. FLEXIBLE 5-SEGMENT SPINE & TAIL CHAIN (`spine_01` -> `spine_02` -> `spine_03` -> `tail_01` -> `tail_02`)
+  part('spine_01', 'torso', [0, 4.6, 5], [-20, 0, -6], [20, 11, 7], (draw) => {
+    plugS1.draw(draw.loft, PAL.sandBase);
+    draw.loft(BODY_PROFILE, -4, 5, flounderBodyShade);
+  });
+
+  part('spine_02', 'spine_01', [0, 4.4, -4], [-18, 0, -15], [18, 10, -2], (draw) => {
+    plugS2.draw(draw.loft, PAL.sandBase);
+    draw.loft(BODY_PROFILE, -13, -4, flounderBodyShade);
+  });
+
+  part('spine_03', 'spine_02', [0, 4.2, -13], [-15, 0, -23], [15, 9, -11], (draw) => {
+    plugS3.draw(draw.loft, PAL.sandBase);
+    draw.loft(BODY_PROFILE, -21, -13, flounderBodyShade);
+  });
+
+  part('tail_01', 'spine_03', [0, 3.8, -21], [-10, 0, -30], [10, 8, -19], (draw) => {
+    plugT1.draw(draw.loft, PAL.sandBase);
+    draw.loft(BODY_PROFILE, -28, -21, flounderBodyShade);
+  });
+
+  // Broad rounded fan caudal fin (`tail_02`)
+  part('tail_02', 'tail_01', [0, 3.6, -28], [-12, 1, -41], [12, 7, -26], (draw) => {
+    for (let z = -39; z <= -27; z++) {
+      const u = (-27 - z) / 12; // 0 at base, 1 at trailing edge
+      const halfW = Math.round(3.2 + 7.4 * Math.sin(Math.min(1, u * 0.92) * Math.PI * 0.58));
+      for (let x = -halfW; x <= halfW; x++) {
+        const edge = Math.abs(x) >= halfW - 1 || z <= -38;
+        const isRay = Math.abs(x * 3) % 4 === 0;
+        const topCol = edge ? PAL.finEdge : isRay ? PAL.finRay : PAL.finMembrane;
+        draw.point(x, 3, z, topCol);
+        draw.point(x, 4, z, topCol);
+        if (Math.abs(x) < halfW - 1 && z > -35) {
+          draw.point(x, 2, z, PAL.bellyPearl);
+        }
+      }
+    }
+  });
+
+  // 5. FOUR ARTICULATED RIPPLING SKIRT-FIN JOINTS encircling both lateral margins
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+
+    // Anterior rippling skirt fin (parent: torso, z = 4..24)
+    part(`fin_skirt_${side}_front`, 'torso', [s * 16.5, 3.6, 12], [s < 0 ? -27 : 10, 1, 2], [s < 0 ? -10 : 27, 7, 26], (draw) => {
+      for (let z = 4; z <= 24; z++) {
+        const [, rx] = BODY_PROFILE(z);
+        const finW = Math.max(2, Math.round(5.4 * Math.sin(((z - 2) / 24) * Math.PI * 0.85)));
+        const waveY = Math.round(Math.sin(z * 0.55) * 0.9);
+        for (let d = 0; d <= finW; d++) {
+          const x = Math.round(s * (rx - 1 + d));
+          const outer = d >= finW - 1;
+          const yBase = 3 + waveY;
+          draw.point(x, yBase, z, skirtFinShade(x, yBase, z, outer));
+          if (d <= finW - 1) {
+            draw.point(x, yBase - 1, z, d < 2 ? PAL.bellyPearl : skirtFinShade(x, yBase - 1, z, outer));
+          }
+          if (d <= 2) {
+            draw.point(x, yBase + 1, z, skirtFinShade(x, yBase + 1, z, false));
+          }
+        }
+      }
+    });
+
+    // Posterior rippling skirt fin (parent: spine_01, z = -22..4)
+    part(`fin_skirt_${side}_rear`, 'spine_01', [s * 14.0, 3.6, -8], [s < 0 ? -26 : 5, 1, -24], [s < 0 ? -5 : 26, 7, 6], (draw) => {
+      for (let z = -22; z <= 4; z++) {
+        const [, rx] = BODY_PROFILE(z);
+        const finW = Math.max(2, Math.round(5.2 * Math.sin(((z + 24) / 28) * Math.PI * 0.85)));
+        const waveY = Math.round(Math.sin(z * 0.55 + 1.0) * 0.9);
+        for (let d = 0; d <= finW; d++) {
+          const x = Math.round(s * (rx - 1 + d));
+          const outer = d >= finW - 1;
+          const yBase = 3 + waveY;
+          draw.point(x, yBase, z, skirtFinShade(x, yBase, z, outer));
+          if (d <= finW - 1) {
+            draw.point(x, yBase - 1, z, d < 2 ? PAL.bellyPearl : skirtFinShade(x, yBase - 1, z, outer));
+          }
+          if (d <= 2) {
+            draw.point(x, yBase + 1, z, skirtFinShade(x, yBase + 1, z, false));
+          }
+        }
+      }
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildDeepseaFlatFlounderRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const FLOUNDER_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '深海比目鱼',
+  nameEn: 'Sand-Camouflaged Deepwater Flat Flounder',
+  rigCategory: 'aquatic',
+  sizeTier: 'small_fauna',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildDeepseaFlatFlounderRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '深海比目鱼',
+  nameEn: 'Sand-Camouflaged Deepwater Flat Flounder',
+  lore: '贴伏在深冷海沟细沙底侧卧潜行的扁平海鱼，双眼并生于褐斑背侧而底侧雪白，体缘环绕厚实波浪裙边鳍与扇形尾鳍，沉底坠钓可得厚实裙边与雪白鱼柳。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'kingdom_greyharbor_south',
+  tags: Object.freeze(['flora', 'aquatic', 'fish', 'flat_flounder', 'deep_seabed', 'slow_life']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 52,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_scale', 'translucent_fin']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'aquatic',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.48,
+    habitatMedium: 'marine_pelagic',
+    dietType: 'predator',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'deepsea_flat_flounder',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: FLOUNDER_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

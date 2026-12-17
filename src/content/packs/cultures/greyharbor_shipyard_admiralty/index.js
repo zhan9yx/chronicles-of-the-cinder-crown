@@ -13,6 +13,8 @@ import * as _la28_la33GhBldMaritimePrizeAuctionRotunda from './la33_gh_bld_marit
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_sea_salt_lemon_oyster_ice_platter.js';
 import * as _p2Mod1 from './b6_p2_harbor_scarlet_macaw.js';
+import * as _p3Mod0 from './p3w_inst_hexagonal_sea_shanty_concertina.js';
+import * as _p3Mod1 from './p3w_wep_brass_basket_naval_cutlass.js';
 
 export const PACK_ID = 'pack_c4_culture_greyharbor_shipyard_admiralty';
 export const PACK_VERSION = '1.0.0';
@@ -434,6 +436,8 @@ const _phase2BasePack = Object.freeze({
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_gh_dish_sea_salt_lemon_oyster_ice_platter: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([64, 20, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.183, y: 0.0, z: -0.183 }), max: Object.freeze({ x: 0.183, y: 0.09, z: 0.183 }) }) }),
   c4_gh_pet_harbor_scarlet_macaw: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.6215, y: 0.0, z: -0.473 }), max: Object.freeze({ x: 0.6215, y: 0.627, z: 0.473 }) }) }),
+  c4_gh_inst_hexagonal_sea_shanty_concertina: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([60, 42, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1375, y: 0.0, z: -0.0975 }), max: Object.freeze({ x: 0.1375, y: 0.175, z: 0.0975 }) }) }),
+  c4_gh_wep_brass_basket_naval_cutlass: Object.freeze({ mod: _p3Mod1, vs: 0.006, span: Object.freeze([48, 152, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.087, y: 0.0, z: -0.069 }), max: Object.freeze({ x: 0.087, y: 0.876, z: 0.069 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

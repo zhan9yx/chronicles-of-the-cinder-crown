@@ -1,0 +1,29 @@
+{
+  "wave": "P3A26",
+  "routes": [
+    {
+      "id": "c11_col_pearwood_bentneck_pipa",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_pearwood_bentneck_pipa.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_col_silverbell_hand_tambour",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_silverbell_hand_tambour.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_col_steppe_horsehead_fiddle",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_steppe_horsehead_fiddle.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c3_as_inst_crystal_chime_celesta_box",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "module": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_inst_crystal_chime_celesta_box.js",
+      "owner": "neon04"
+    }
+  ]
+}

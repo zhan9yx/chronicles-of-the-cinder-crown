@@ -50,6 +50,21 @@ import * as _p2Mod13 from './b6_p2_snowfield_ptarmigan.js';
 import * as _p2Mod14 from './b6_p2_stream_red_koi.js';
 import * as _p2Mod15 from './b6_p2_tundra_snowy_owl.js';
 import * as _p2Mod16 from './b6_p2_woodland_pheasant.js';
+import * as _p3Mod0 from './p3f_alpine_bighorn_sheep.js';
+import * as _p3Mod1 from './p3f_beach_sand_crabs.js';
+import * as _p3Mod2 from './p3f_blossom_butterflies.js';
+import * as _p3Mod3 from './p3f_brook_little_beaver.js';
+import * as _p3Mod4 from './p3f_dune_fennec_fox.js';
+import * as _p3Mod5 from './p3f_forest_sika_deer.js';
+import * as _p3Mod6 from './p3f_lotus_pond_frogs.js';
+import * as _p3Mod7 from './p3f_meadow_hedgehog.js';
+import * as _p3Mod8 from './p3f_nightwood_fireflies.js';
+import * as _p3Mod9 from './p3f_redclaw_fiddler_crab.js';
+import * as _p3Mod10 from './p3f_redrock_sun_lizard.js';
+import * as _p3Mod11 from './p3f_redtail_squirrel.js';
+import * as _p3Mod12 from './p3f_striped_leopard_cat.js';
+import * as _p3Mod13 from './p3f_thicket_grey_hare.js';
+import * as _p3Mod14 from './p3f_yellowbelly_weasel.js';
 
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
 export const PACK_VERSION = '1.0.0';
@@ -360,6 +375,21 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_amb_stream_red_koi: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.081, y: 0.0, z: -0.237 }), max: Object.freeze({ x: 0.081, y: 0.162, z: 0.237 }) }) }),
   c10_amb_tundra_snowy_owl: Object.freeze({ mod: _p2Mod15, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.5335, y: 0.0, z: -0.2695 }), max: Object.freeze({ x: 0.5335, y: 0.583, z: 0.2695 }) }) }),
   c10_amb_woodland_pheasant: Object.freeze({ mod: _p2Mod16, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3308, y: 0.0, z: -0.4463 }), max: Object.freeze({ x: 0.3308, y: 0.4515, z: 0.4463 }) }) }),
+  c10_amb_alpine_bighorn_sheep: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.016, bounds: Object.freeze({ min: Object.freeze({ x: -0.264, y: 0.0, z: -0.592 }), max: Object.freeze({ x: 0.264, y: 1.056, z: 0.592 }) }) }),
+  c10_amb_beach_sand_crabs: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.006, bounds: Object.freeze({ min: Object.freeze({ x: -0.189, y: 0.0, z: -0.129 }), max: Object.freeze({ x: 0.189, y: 0.15, z: 0.129 }) }) }),
+  c10_amb_blossom_butterflies: Object.freeze({ mod: _p3Mod2, creature: true, vs: 0.0058, bounds: Object.freeze({ min: Object.freeze({ x: -0.1943, y: 0.0, z: -0.1363 }), max: Object.freeze({ x: 0.1943, y: 0.1798, z: 0.1363 }) }) }),
+  c10_amb_brook_little_beaver: Object.freeze({ mod: _p3Mod3, creature: true, vs: 0.0105, bounds: Object.freeze({ min: Object.freeze({ x: -0.14175, y: 0.0, z: -0.5303 }), max: Object.freeze({ x: 0.14175, y: 0.3255, z: 0.5303 }) }) }),
+  c10_amb_dune_fennec_fox: Object.freeze({ mod: _p3Mod4, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.11475, y: 0.0, z: -0.38255 }), max: Object.freeze({ x: 0.11475, y: 0.3995, z: 0.38255 }) }) }),
+  c10_amb_forest_sika_deer: Object.freeze({ mod: _p3Mod5, creature: true, vs: 0.018, bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0.0, z: -0.747 }), max: Object.freeze({ x: 0.225, y: 1.53, z: 0.747 }) }) }),
+  c10_amb_lotus_pond_frogs: Object.freeze({ mod: _p3Mod6, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.1445, y: 0.0, z: -0.15305 }), max: Object.freeze({ x: 0.1445, y: 0.204, z: 0.15305 }) }) }),
+  c10_amb_meadow_hedgehog: Object.freeze({ mod: _p3Mod7, creature: true, vs: 0.006, bounds: Object.freeze({ min: Object.freeze({ x: -0.081, y: 0.0, z: -0.204 }), max: Object.freeze({ x: 0.081, y: 0.198, z: 0.204 }) }) }),
+  c10_amb_nightwood_fireflies: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.0055, bounds: Object.freeze({ min: Object.freeze({ x: -0.21725, y: 0.0, z: -0.16775 }), max: Object.freeze({ x: 0.21725, y: 0.154, z: 0.16775 }) }) }),
+  c10_amb_redclaw_fiddler_crab: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.0065, bounds: Object.freeze({ min: Object.freeze({ x: -0.2047, y: 0.0, z: -0.1657 }), max: Object.freeze({ x: 0.2047, y: 0.1755, z: 0.1657 }) }) }),
+  c10_amb_redrock_sun_lizard: Object.freeze({ mod: _p3Mod10, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.12562, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 0.12562, y: 0.135, z: 0.3 }) }) }),
+  c10_amb_redtail_squirrel: Object.freeze({ mod: _p3Mod11, creature: true, vs: 0.0065, bounds: Object.freeze({ min: Object.freeze({ x: -0.06825, y: 0.0, z: -0.25345 }), max: Object.freeze({ x: 0.06825, y: 0.3445, z: 0.25345 }) }) }),
+  c10_amb_striped_leopard_cat: Object.freeze({ mod: _p3Mod12, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.1045, y: 0.0, z: -0.5555 }), max: Object.freeze({ x: 0.1045, y: 0.473, z: 0.5555 }) }) }),
+  c10_amb_thicket_grey_hare: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.08075, y: 0.0, z: -0.23805 }), max: Object.freeze({ x: 0.08075, y: 0.3825, z: 0.23805 }) }) }),
+  c10_amb_yellowbelly_weasel: Object.freeze({ mod: _p3Mod14, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.06, y: 0.0, z: -0.308 }), max: Object.freeze({ x: 0.06, y: 0.184, z: 0.308 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

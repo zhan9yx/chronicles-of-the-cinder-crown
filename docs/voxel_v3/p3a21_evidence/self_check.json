@@ -1,0 +1,74 @@
+{
+  "wave": "P3A21",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mhg_moltenshell_heavy_arbalest",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_moltenshell_heavy_arbalest.js",
+      "status": "PASS",
+      "lod0V": 18904,
+      "lod1V": 7880,
+      "draws": 4,
+      "colors": 24,
+      "minY": 0,
+      "size": [
+        0.92,
+        0.248,
+        0.776
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_mossbear_paw_greatmaul",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mossbear_paw_greatmaul.js",
+      "status": "PASS",
+      "lod0V": 31340,
+      "lod1V": 11412,
+      "draws": 3,
+      "colors": 68,
+      "minY": 0,
+      "size": [
+        0.432,
+        1.4,
+        0.248
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_obsidian_houndfang_stilettos",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_obsidian_houndfang_stilettos.js",
+      "status": "PASS",
+      "lod0V": 9716,
+      "lod1V": 2880,
+      "draws": 3,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.402,
+        0.054,
+        0.15
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_ramhorn_redrock_breakermaul",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_ramhorn_redrock_breakermaul.js",
+      "status": "PASS",
+      "lod0V": 25052,
+      "lod1V": 7496,
+      "draws": 4,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.55,
+        1.49,
+        0.25
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

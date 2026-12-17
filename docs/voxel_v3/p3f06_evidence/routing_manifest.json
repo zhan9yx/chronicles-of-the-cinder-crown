@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F06",
+  "entries": [
+    {
+      "id": "c10_amb_dune_fennec_fox",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_dune_fennec_fox.js"
+    },
+    {
+      "id": "c10_amb_forest_sika_deer",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_forest_sika_deer.js"
+    },
+    {
+      "id": "c10_amb_lotus_pond_frogs",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_lotus_pond_frogs.js"
+    },
+    {
+      "id": "c10_amb_meadow_hedgehog",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_meadow_hedgehog.js"
+    }
+  ]
+}

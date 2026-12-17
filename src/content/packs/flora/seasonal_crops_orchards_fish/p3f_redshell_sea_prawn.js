@@ -1,0 +1,506 @@
+/**
+ * @file src/content/packs/flora/seasonal_crops_orchards_fish/p3f_redshell_sea_prawn.js
+ * Creature V3.2 marine crustacean module: Crimson-Shell Deepwater Sea Prawn
+ * (红壳海虾, c7_life_redshell_sea_prawn).
+ * Coastal benthic tiger-banded sea prawn with glossy orange-red carapace, deep-crimson and
+ * warm-ivory ringed abdominal somite bands, serrated dorsal rostrum, stalked jet-black compound
+ * eyes, pair of long streamlined sweeping antennae, slender pereiopod walking legs and ventral
+ * pleopods, articulated mouthparts via oralSculpt, and a 6-segment arched abdomen/tail-fan spine
+ * chain (spine_0..spine_3 + tail_0..tail_1) grounded flush at y = 0.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c7_life_redshell_sea_prawn';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0042;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'backstep',
+  'attack_charge',
+  'attack_bite',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'coil',
+  tailLag: 0.94,
+  strideHz: 2.4,
+  sway: 0.16,
+  bob: 0.016,
+  jawOpen: 0.36,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+const PRAWN_JOINT_LIMITS = Object.freeze({
+  head: jointLimits('head', false, { rx: [-0.18, 0.18], ry: [-0.26, 0.26], rz: [-0.12, 0.12], bend: 0.26 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  spine_1: jointLimits('spine_1', false, { rx: [-0.16, 0.16], ry: [-0.26, 0.26], rz: [-0.1, 0.1], bend: 0.28 }),
+  spine_2: jointLimits('spine_2', false, { rx: [-0.16, 0.16], ry: [-0.3, 0.3], rz: [-0.1, 0.1], bend: 0.32 }),
+  spine_3: jointLimits('spine_3', false, { rx: [-0.18, 0.18], ry: [-0.34, 0.34], rz: [-0.1, 0.1], bend: 0.36 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.18, 0.18], ry: [-0.38, 0.38], rz: [-0.1, 0.1], bend: 0.4 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.2, 0.2], ry: [-0.42, 0.42], rz: [-0.12, 0.12], bend: 0.44 }),
+  fin_L: jointLimits('fin_L', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.38, 0.38] }),
+  fin_R: jointLimits('fin_R', false, { rx: [-0.36, 0.36], ry: [-0.42, 0.42], rz: [-0.38, 0.38] }),
+  pelvic_fin_L: jointLimits('pelvic_fin_L', false, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+  pelvic_fin_R: jointLimits('pelvic_fin_R', false, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.34, 0.34] }),
+});
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'gel',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'base',
+      chain: Object.freeze(['spine_0']),
+      at: Object.freeze([0, -8 * VOXEL_SIZE, 0]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout_tip',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 30 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Glossy orange-red prawn carapace with deep-crimson and warm-ivory rings
+  shellDeep: 0x991b1b,
+  shellCrimson: 0xb91c1c,
+  shellVermilion: 0xef4444,
+  shellOrange: 0xf97316,
+  shellHighlight: 0xfb923c,
+  bandIvory: 0xfef3c7,
+  bellyCream: 0xfed7aa,
+  // Serrated rostrum & long sweeping antennae
+  rostrumRed: 0xdc2626,
+  rostrumTip: 0xfef3c7,
+  antennaMain: 0xea580c,
+  antennaTip: 0xfdba74,
+  // Vibrant crimson fan tail (telson + uropods)
+  fanDeep: 0x991b1b,
+  fanRed: 0xdc2626,
+  fanBright: 0xf97316,
+  fanTrim: 0xfef3c7,
+  // Walking legs (pereiopods) & swimming legs (pleopods)
+  legOrange: 0xea580c,
+  legJoint: 0xfef3c7,
+  pleopodPale: 0xfdba74,
+  // Stalked glossy black compound eyes
+  eyeStalk: 0xdc2626,
+  eyeBlack: 0x111827,
+  eyeGlint: 0xffffff,
+  // Oral cavity & mouthparts
+  palate: 0x7c2d3a,
+  gum: 0xb84c56,
+  tongue: 0xe58a82,
+});
+
+function hash3(x, y, z) {
+  const n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647);
+  const m = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+}
+
+function prawnShade(x, y, z, ny = 0, nx = 0) {
+  const h = hash3(x, y, z);
+  // Soft warm-cream ventral sternites
+  if (ny < -0.42) {
+    return h > 0.45 ? PAL.bellyCream : PAL.bandIvory;
+  }
+  // Bold tiger-prawn transverse ring bands along abdominal somites (z < 6)
+  if (z < 6) {
+    const phase = ((z % 9) + 9) % 9;
+    if (phase === 0 || phase === 1) return PAL.shellDeep;
+    if (phase === 2) return ny > 0.15 ? PAL.bandIvory : PAL.bellyCream;
+    if (phase === 3) return PAL.shellCrimson;
+  }
+  // Cephalothorax subtle carapace mottling & glossy dorsal sheen
+  if (ny > 0.72 && Math.abs(nx) < 0.35) {
+    return h > 0.45 ? PAL.shellHighlight : PAL.shellOrange;
+  }
+  if (ny > 0.25) {
+    return h > 0.55 ? PAL.shellVermilion : PAL.shellCrimson;
+  }
+  return h > 0.5 ? PAL.shellOrange : PAL.shellVermilion;
+}
+
+function buildBodyProfile() {
+  // Arched sea prawn silhouette: tapered caudal somite (-Z) -> proud arched abdomen -> plump cephalothorax (+Z)
+  return axialProfile([
+    [-54, 6.2, 2.0, 2.4],
+    [-46, 6.8, 3.0, 3.4],
+    [-36, 8.2, 4.2, 4.6],
+    [-24, 9.8, 5.4, 5.8],
+    [-10, 10.2, 6.2, 6.6],
+    [4, 8.8, 6.8, 7.6],
+    [16, 8.0, 7.2, 8.0],
+    [26, 8.0, 7.4, 7.6],
+    [36, 7.4, 6.6, 6.8],
+    [44, 6.8, 5.0, 5.0],
+    [48, 6.2, 2.8, 2.8],
+  ]);
+}
+
+function drawVentralPleopods(draw, profile, zPositions) {
+  for (const zBase of zPositions) {
+    const [yc, rx, ry] = profile(zBase);
+    const yRoot = Math.max(1, Math.round(yc - ry) + 1);
+    const xRoot = Math.max(2, Math.round(rx * 0.55));
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * xRoot, yRoot, zBase, 0.9],
+          [s * (xRoot + 1.2), Math.max(1, yRoot - 2.6), zBase - 2.2, 0.75],
+          [s * (xRoot + 1.6), Math.max(1, yRoot - 4.2), zBase - 4.0, 0.6],
+        ],
+        (x, y) => (y <= yRoot - 3 ? PAL.bandIvory : PAL.pleopodPale),
+      );
+    }
+  }
+}
+
+function buildPrawnRig(id = ASSET_ID, ctx = {}) {
+  const profile = buildBodyProfile();
+  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
+
+  // Articulated crustacean mouthparts/maxillipeds via oralSculpt (proven 20-voxel span)
+  const hinge = [0, 7, 26];
+  const mouth = oralSculpt(profile, {
+    hinge,
+    lip: (z) => 7.6 - Math.max(0, z - 26) * 0.06,
+    tip: 46,
+    baleen: false,
+    skin: prawnShade,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const plugHead = loftSocketPlug(profile, 16, -1, 0.42, 3);
+  const plugS1 = loftSocketPlug(profile, 4, 1, 0.44, 3);
+  const plugS2 = loftSocketPlug(profile, -10, 1, 0.48, 3);
+  const plugS3 = loftSocketPlug(profile, -24, 1, 0.52, 3);
+  const plugT0 = loftSocketPlug(profile, -38, 1, 0.56, 3);
+  const plugT1 = loftSocketPlug(profile, -50, 1, 0.62, 3);
+
+  const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
+    oral: mouth.meta,
+    limits: PRAWN_JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. SPINE_0 (cephalothorax carapace grounded flush at y = 0, z = 4..18)
+  part('spine_0', 'root', [0, 8, 11], [-9, 0, 2], [9, 18, 20], (draw) => {
+    draw.loft(profile, 4, 18, prawnShade);
+    // Subtle dorsal carapace keel crest
+    for (let z = 5; z <= 17; z++) {
+      const [yc, , ry] = profile(z);
+      draw.point(0, Math.round(yc + ry), z, z % 3 === 0 ? PAL.bandIvory : PAL.shellDeep);
+    }
+  });
+
+  // 2. HEAD (anterior carapace, serrated dorsal rostrum, stalked jet-black compound eyes, oralSculpt upper mouth)
+  part('head', 'spine_0', [0, 8, 16], [-9, 0, plugHead.from - 1], [9, 20, 62], (draw) => {
+    // Cheek carapace housing around jaw hinge to seal oral cavity cleanly
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.4, 6.4, 22, 3.6],
+          [s * 4.2, 6.6, 29, 3.2],
+        ],
+        () => PAL.shellCrimson,
+      );
+    }
+    plugHead.draw(draw.loft, () => PAL.shellCrimson);
+    draw.loft(profile, 16, 46, mouth.upper);
+
+    // Prominent serrated dorsal rostrum (锯齿额角) sweeping forward-upward from carapace crown
+    draw.rod(
+      [
+        [0, 14.2, 30, 1.4],
+        [0, 14.0, 42, 1.1],
+        [0, 14.6, 52, 0.85],
+        [0, 15.6, 60, 0.65],
+      ],
+      (x, y, z) => (z >= 57 ? PAL.rostrumTip : PAL.rostrumRed),
+    );
+    // Crisp dorsal serration teeth along rostrum crest
+    for (const zTooth of [34, 38, 42, 46, 50, 54]) {
+      const yBase = zTooth >= 50 ? 15 : 14;
+      draw.point(0, yBase + 2, zTooth, PAL.rostrumTip);
+      draw.point(0, yBase + 1, zTooth, PAL.shellDeep);
+    }
+
+    // Stalked glossy jet-black compound eyes flanking the rostrum base
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.0, 11.2, 38, 0.9],
+          [s * 6.4, 12.2, 41, 1.1],
+        ],
+        () => PAL.eyeStalk,
+      );
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) <= 2) {
+              const ex = Math.round(s * 6.8) + dx;
+              const ey = 12 + dy;
+              const ez = 42 + dz;
+              const isGlint = dy === 1 && dz === 1 && dx === 0;
+              draw.point(ex, ey, ez, isGlint ? PAL.eyeGlint : PAL.eyeBlack);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // 3. JAW (articulated ventral mouthparts & maxilliped palps)
+  part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 48], (draw) => {
+    draw.loft(profile, hinge[2], 45, mouth.lower);
+    mouth.condyle(draw);
+    // Short sensory mouthpart palps flanking exterior rim
+    for (const s of [-1, 1]) {
+      draw.point(s * 2, 4, 46, PAL.legOrange);
+      draw.point(s * 2, 3, 47, PAL.legJoint);
+    }
+  });
+
+  // 4-5. PAIR OF LONG STREAMLINED SWEEPING ANTENNAE (`fin_L`, `fin_R`)
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const x0 = s < 0 ? -18 : 2;
+    const x1 = s < 0 ? -2 : 18;
+    part(`fin_${tag}`, 'head', [s * 4, 10, 42], [x0, 6, 4], [x1, 17, 64], (draw) => {
+      // Main long whip-like orange-red antenna sweeping forward, outward, then gracefully trailing back
+      draw.rod(
+        [
+          [s * 4.0, 10.0, 42, 1.3],
+          [s * 7.8, 10.6, 52, 1.0],
+          [s * 12.2, 11.4, 58, 0.85],
+          [s * 15.6, 12.6, 44, 0.75],
+          [s * 16.0, 13.8, 24, 0.7],
+          [s * 14.4, 14.8, 6, 0.6],
+        ],
+        (x, y, z) => (z < 16 ? PAL.antennaTip : Math.abs(z) % 6 === 0 ? PAL.bandIvory : PAL.antennaMain),
+      );
+      // Shorter forward antennule feeler
+      draw.rod(
+        [
+          [s * 3.6, 11.0, 43, 0.9],
+          [s * 6.0, 12.2, 54, 0.7],
+          [s * 7.4, 13.4, 62, 0.6],
+        ],
+        (x, y, z) => (z >= 58 ? PAL.antennaTip : PAL.shellVermilion),
+      );
+    });
+  }
+
+  // 6-7. SLENDER WALKING LEGS / PEREIOPODS (`pelvic_fin_L`, `pelvic_fin_R`)
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const x0 = s < 0 ? -13 : 3;
+    const x1 = s < 0 ? -3 : 13;
+    part(`pelvic_fin_${tag}`, 'spine_0', [s * 5, 4, 14], [x0, 0, 2], [x1, 7, 26], (draw) => {
+      // Three pairs of slender jointed crustacean walking legs extending downward-forward
+      for (const [zOff, reach, zFwd] of [[18, 5.2, 7], [13, 5.8, 4], [8, 5.4, 1]]) {
+        draw.rod(
+          [
+            [s * 5.0, 4.2, zOff, 0.95],
+            [s * (5.0 + reach * 0.65), 2.4, zOff + zFwd * 0.5, 0.8],
+            [s * (5.0 + reach), 0.6, zOff + zFwd, 0.65],
+          ],
+          (x, y) => (y <= 1.2 ? PAL.legJoint : PAL.legOrange),
+        );
+      }
+    });
+  }
+
+  // 8. SPINE_1 (1st-2nd arched banded abdominal somites + pleopods, z = -10..4)
+  part('spine_1', 'spine_0', [0, 9, 4], [-8, 0, -12], [8, 19, plugS1.to + 2], (draw) => {
+    plugS1.draw(draw.loft, () => PAL.shellCrimson);
+    draw.loft(profile, -10, 4, prawnShade);
+    drawVentralPleopods(draw, profile, [-2, -8]);
+  });
+
+  // 9. SPINE_2 (3rd-4th high-arched banded abdominal somites + pleopods, z = -24..-10)
+  part('spine_2', 'spine_1', [0, 10, -10], [-8, 1, -26], [8, 19, plugS2.to + 2], (draw) => {
+    plugS2.draw(draw.loft, () => PAL.shellCrimson);
+    draw.loft(profile, -24, -10, prawnShade);
+    drawVentralPleopods(draw, profile, [-14, -21]);
+  });
+
+  // 10. SPINE_3 (5th tapering arched abdominal somite + posterior pleopods, z = -38..-24)
+  part('spine_3', 'spine_2', [0, 9, -24], [-7, 1, -40], [7, 17, plugS3.to + 2], (draw) => {
+    plugS3.draw(draw.loft, () => PAL.shellCrimson);
+    draw.loft(profile, -38, -24, prawnShade);
+    drawVentralPleopods(draw, profile, [-30]);
+  });
+
+  // 11. TAIL_0 (6th elongated muscular caudal somite, z = -50..-38)
+  part('tail_0', 'spine_3', [0, 7, -38], [-6, 2, -52], [6, 14, plugT0.to + 2], (draw) => {
+    plugT0.draw(draw.loft, () => PAL.shellDeep);
+    draw.loft(profile, -50, -38, prawnShade);
+  });
+
+  // 12. TAIL_1 (vibrant crimson 5-lobed fan tail: central pointed telson + paired uropod blades, z = -66..-48)
+  part('tail_1', 'tail_0', [0, 6, -50], [-14, 2, -67], [14, 12, plugT1.to + 2], (draw) => {
+    plugT1.draw(draw.loft, () => PAL.shellDeep);
+    draw.loft(profile, -54, -50, prawnShade);
+
+    // Central pointed telson spine
+    for (let z = -64; z <= -50; z++) {
+      const t = (-50 - z) / 14;
+      const hw = Math.max(0, Math.round((1 - t) * 2.2));
+      for (let x = -hw; x <= hw; x++) {
+        const col = z <= -62 || Math.abs(x) === hw ? PAL.fanTrim : PAL.fanDeep;
+        draw.point(x, 6, z, col);
+        if (t < 0.5) draw.point(x, 7, z, PAL.fanRed);
+      }
+    }
+
+    // Paired inner & outer uropod fan blades fanning out into a crisp crimson-and-gold prawn tail fan
+    for (const s of [-1, 1]) {
+      for (let z = -66; z <= -49; z++) {
+        const t = (-49 - z) / 17;
+        const innerX = Math.max(1, Math.round(1.5 + t * 2.5));
+        const outerX = Math.round(2.5 + Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.72) * 10.5);
+        const yFan = Math.round(6.2 - t * 1.6);
+        for (let x = innerX; x <= outerX; x++) {
+          const isRim = x === outerX || z <= -65;
+          const isNotch = x === Math.round((innerX + outerX) * 0.52) && t > 0.65;
+          if (isNotch) continue;
+          const isEyeSpot = t > 0.55 && t < 0.8 && x >= outerX - 3 && x <= outerX - 1;
+          const col = isRim ? PAL.fanTrim : isEyeSpot ? PAL.fanDeep : t > 0.4 ? PAL.fanBright : PAL.fanRed;
+          draw.point(s * x, yFan, z, col);
+          if (t < 0.55) draw.point(s * x, yFan + 1, z, PAL.fanRed);
+        }
+      }
+    }
+  });
+
+  const handle = kernel.complete();
+  handle.lodLevel = ctx.lodLevel ?? 0;
+  handle.lodStep = lodStep;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildPrawnRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const PRAWN_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+  id: ASSET_ID,
+  name: '红壳海虾',
+  nameEn: 'Crimson-Shell Deepwater Sea Prawn',
+  rigCategory: 'serpentine_aquatic',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildPrawnRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '红壳海虾',
+  nameEn: 'Crimson-Shell Deepwater Sea Prawn',
+  lore: '近海沙泥海床群居的橘红斑节大海虾，光泽橘红甲壳配深红与象牙白环状斑节，锯齿额角配一对修长流线橘红长须，饱满弓形多节虾腹与艳红扇形尾节轻盈游曳。',
+  category: 'fauna',
+  subCategory: 'marine_crustacean',
+  domain: 'flora',
+  baseClass: 'ArticulatedCreatureSculptBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.14, h: 0.09, d: 0.54 }),
+  tags: Object.freeze(['flora', 'aquatic', 'crustacean', 'sea_prawn', 'coastal_sand', 'slow_life']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 116,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'crimson_carapace', 'ivory_band', 'tail_fan']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'serpentine_aquatic',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'redshell_sea_prawn',
+  }),
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT,
+  polymorphicInstance: PRAWN_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

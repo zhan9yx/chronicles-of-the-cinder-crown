@@ -40,6 +40,11 @@ import {
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './at4_p2_c11_mch_hand_crank_butter_churn.js';
 import * as _p2Mod1 from './at4_p2_c11_mch_tailor_steam_press_board.js';
+import * as _p3Mod0 from './p3a_malt_roast_stir_kiln.js';
+import * as _p3Mod1 from './p3a_quench_fume_hood_trough.js';
+import * as _p3Mod2 from './p3a_redbrick_glass_kiln.js';
+import * as _p3Mod3 from './p3a_twin_gear_bellows_forge.js';
+import * as _p3Mod4 from './p3a_water_drop_forge_hammer.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -859,6 +864,11 @@ export {
 const _PHASE2_OVERRIDES = Object.freeze({
   c11_mch_hand_crank_butter_churn: Object.freeze({ mod: _p2Mod0, vs: 0.015, span: Object.freeze([90, 90, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5475, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 0.5475, y: 1.35, z: 0.345 }) }) }),
   c11_mch_tailor_steam_press_board: Object.freeze({ mod: _p2Mod1, vs: 0.0165, span: Object.freeze([112, 78, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8085, y: 0.0, z: -0.3053 }), max: Object.freeze({ x: 0.8085, y: 1.254, z: 0.3053 }) }) }),
+  c11_mch_malt_roast_stir_kiln: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([116, 136, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.88 }), max: Object.freeze({ x: 1.08, y: 2.64, z: 0.88 }) }), kineticParts: [], furnishingMeta: {"id": "c11_mch_malt_roast_stir_kiln", "category": "furnishing", "placement": "floor", "footprintM": [2.16, 1.76], "heightM": 2.64, "interactionSockets": [{"id": "stoking_firebox_front", "role": "stoke_firebox", "position": [-0.2, 0, 0.68], "facing": [0, 0, -1]}, {"id": "malt_cooling_tray_side", "role": "rake_malt", "position": [0.66, 0, 0.8], "facing": [0, 0, -1]}, {"id": "flywheel_crank_east", "role": "turn_stirrer", "position": [0.48, 0, 0], "facing": [-1, 0, 0]}]} }),
+  c11_mch_quench_fume_hood_trough: Object.freeze({ mod: _p3Mod1, vs: 0.016, span: Object.freeze([112, 128, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.824, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.824, y: 1.984, z: 0.48 }) }) }),
+  c11_mch_redbrick_glass_kiln: Object.freeze({ mod: _p3Mod2, vs: 0.02, span: Object.freeze([116, 136, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.88 }), max: Object.freeze({ x: 1.08, y: 2.64, z: 0.88 }) }), kineticParts: [] }),
+  c11_mch_twin_gear_bellows_forge: Object.freeze({ mod: _p3Mod3, vs: 0.02, span: Object.freeze([126, 136, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.18, y: 0.0, z: -0.74 }), max: Object.freeze({ x: 1.18, y: 2.64, z: 0.74 }) }), kineticParts: [] }),
+  c11_mch_water_drop_forge_hammer: Object.freeze({ mod: _p3Mod4, vs: 0.02, span: Object.freeze([128, 128, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0.0, z: -0.88 }), max: Object.freeze({ x: 1.2, y: 2.48, z: 0.88 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

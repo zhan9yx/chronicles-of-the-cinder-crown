@@ -1,0 +1,74 @@
+{
+  "wave": "P3A09",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c8_fest_summer_bonfire_dance_arena",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_summer_bonfire_dance_arena.js",
+      "status": "PASS",
+      "lod0V": 77716,
+      "lod1V": 26912,
+      "draws": 4,
+      "colors": 34,
+      "minY": 0,
+      "size": [
+        2.86,
+        2.14,
+        2.86
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c8_fest_winter_hot_porridge_shed",
+      "file": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_winter_hot_porridge_shed.js",
+      "status": "PASS",
+      "lod0V": 84868,
+      "lod1V": 41652,
+      "draws": 3,
+      "colors": 58,
+      "minY": 0,
+      "size": [
+        2.72,
+        2.94,
+        1.72
+      ],
+      "atomic": "host",
+      "errors": []
+    },
+    {
+      "id": "c8_shop_furn_brick_bread_oven",
+      "file": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_brick_bread_oven.js",
+      "status": "PASS",
+      "lod0V": 35312,
+      "lod1V": 19620,
+      "draws": 3,
+      "colors": 69,
+      "minY": 0,
+      "size": [
+        2.32,
+        2.64,
+        1.68
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c8_str_flatbread_soup_stall",
+      "file": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_flatbread_soup_stall.js",
+      "status": "PASS",
+      "lod0V": 78068,
+      "lod1V": 26532,
+      "draws": 3,
+      "colors": 33,
+      "minY": 0,
+      "size": [
+        2.38,
+        2.56,
+        1.68
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

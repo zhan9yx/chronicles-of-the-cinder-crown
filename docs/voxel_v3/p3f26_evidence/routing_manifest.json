@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F26",
+  "entries": [
+    {
+      "id": "c3_cw_mon_ruin_clockwork_survey_automaton",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3f_ruin_clockwork_survey_automaton.js"
+    },
+    {
+      "id": "c3_it_pet_frostspine_watch_mastiff",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p3f_frostspine_watch_mastiff.js"
+    },
+    {
+      "id": "c3_sk_fauna_steppe_wild_mustang",
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3f_steppe_wild_mustang.js"
+    },
+    {
+      "id": "c4_cw_pet_tame_ferret_pocket_companion",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3f_tame_ferret_pocket_companion.js"
+    }
+  ]
+}

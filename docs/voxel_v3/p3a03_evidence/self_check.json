@@ -1,0 +1,74 @@
+{
+  "wave": "P3A03",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c10_frm_clay_rainwater_cistern",
+      "file": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3a_clay_rainwater_cistern.js",
+      "status": "PASS",
+      "lod0V": 76900,
+      "lod1V": 27368,
+      "draws": 2,
+      "colors": 37,
+      "minY": 0,
+      "size": [
+        0.632,
+        0.872,
+        0.592
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c8_dwb_mech_magma_spillway_trough",
+      "file": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_magma_spillway_trough.js",
+      "status": "PASS",
+      "lod0V": 52916,
+      "lod1V": 21644,
+      "draws": 3,
+      "colors": 101,
+      "minY": 0,
+      "size": [
+        5.44,
+        2.88,
+        3.52
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c9_clu_red_cord_sealed_well",
+      "file": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_red_cord_sealed_well.js",
+      "status": "PASS",
+      "lod0V": 53264,
+      "lod1V": 25468,
+      "draws": 2,
+      "colors": 23,
+      "minY": 0,
+      "size": [
+        0.864,
+        0.912,
+        0.864
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c9_clu_submerged_bronze_sluice",
+      "file": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_submerged_bronze_sluice.js",
+      "status": "PASS",
+      "lod0V": 85560,
+      "lod1V": 29960,
+      "draws": 3,
+      "colors": 27,
+      "minY": 0,
+      "size": [
+        4.48,
+        2.73,
+        3.92
+      ],
+      "atomic": "none",
+      "errors": []
+    }
+  ]
+}

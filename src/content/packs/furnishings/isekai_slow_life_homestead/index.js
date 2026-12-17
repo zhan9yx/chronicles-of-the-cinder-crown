@@ -38,6 +38,11 @@ import { HOMESTEAD_FARM_LIVESTOCK_RECIPES } from './homesteadRecipesFarmLivestoc
 import { HOMESTEAD_WORKSHOP_LIVING_RECIPES } from './homesteadRecipesWorkshopLiving.js';
 import { upgradeHomesteadPart1Entry } from './mastercraftPart1.js';
 import { upgradeHomesteadPart2Entry } from './mastercraftPart2.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_brick_wood_pottery_kiln.js';
+import * as _p3Mod1 from './p3a_hearthside_bookcase.js';
+import * as _p3Mod2 from './p3a_net_drying_rack.js';
+import * as _p3Mod3 from './p3a_sugar_iron_cauldron_stove.js';
 
 export const HOMESTEAD_RECIPE_MAP = Object.freeze({
   ...HOMESTEAD_FARM_LIVESTOCK_RECIPES,
@@ -1622,7 +1627,7 @@ export const HOMESTEAD_ENTRIES = Object.freeze(
   HOMESTEAD_SPECS.map((spec) => upgradeHomesteadPart2Entry(upgradeHomesteadPart1Entry(createHomesteadEntry(spec))))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c6_isekai_slow_life_homestead',
   packVersion: '1.0.0',
@@ -1655,5 +1660,13 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c6_home_brick_wood_pottery_kiln: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([126, 136, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -1.22, y: 0.0, z: -0.96 }), max: Object.freeze({ x: 1.22, y: 2.64, z: 0.96 }) }), kineticParts: [] }),
+  c6_home_hearthside_bookcase: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([160, 128, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.53, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 1.53, y: 2.48, z: 0.48 }) }), furnishingMeta: {"id": "c6_home_hearthside_bookcase", "itemId": "c6_home_hearthside_bookcase", "kind": "fireplace_bookcase_wall", "nameZh": "壁炉书架", "nameEn": "Cozy Brick Fireplace and Flanking Oak Bookcase Wall", "category": "furnishing", "archetype": "PlaceableInteriorFurnishingBase", "baseClass": "PlaceableInteriorFurnishingBase", "voxelSizeMeters": 0.02, "grade": 0, "gridDims": [160, 128, 56], "flueCount": 1, "hearthCount": 1, "emissiveHearthGlow": true, "materials": ["warm_hearth_brick", "honey_oak_cabinetry", "slate_hearth_apron", "wrought_iron_and_brass", "emissive_hearth_embers_and_candles"]} }),
+  c6_home_net_drying_rack: Object.freeze({ mod: _p3Mod2, vs: 0.017, span: Object.freeze([136, 122, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0965, y: 0.0, z: -0.3995 }), max: Object.freeze({ x: 1.0965, y: 1.938, z: 0.3995 }) }), kineticParts: [], furnishingMeta: {"entryId": "c6_home_net_drying_rack", "surfaceTopY": 0.459, "storageProfile": {"slots": 6, "capacityKg": 30}, "interactionSockets": [{"id": "sock_net_rack_front", "actionId": "mend_fishing_net", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.88}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.58}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.02}}, "yawRad": 3.141592653589793}, {"id": "sock_mending_bench_seat", "actionId": "sit_mending_bench", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.78}}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.44}}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 0.92}}, "yawRad": 0}, {"id": "sock_lower_slat_rack", "actionId": "access_lower_net_rack", "actorAnchor": "feet", "approachLocal": {"position": {"x": -0.52, "y": 0, "z": 0.86}}, "contactLocal": {"position": {"x": -0.52, "y": 0, "z": 0.56}}, "exitLocal": {"position": {"x": -0.52, "y": 0, "z": 1}}, "yawRad": 3.141592653589793}]} }),
+  c6_home_sugar_iron_cauldron_stove: Object.freeze({ mod: _p3Mod3, vs: 0.02, span: Object.freeze([116, 132, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.84 }), max: Object.freeze({ x: 1.08, y: 2.56, z: 0.84 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,406 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c10_amb_striped_leopard_cat';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.011;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_claw_l',
+  'attack_claw_r',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 2.05,
+  breathHz: 0.44,
+  breath: 0.014,
+  sway: 0.064,
+  lateral: 0.028,
+  counter: 0.052,
+  tailLag: 0.68,
+  curiosity: 0.20,
+  windup: 0.28,
+  strike: 0.15,
+  recovery: 0.45,
+});
+
+function makePalette() {
+  return {
+    coatTawny: paint('fur', 0xc9934c),
+    coatGold: paint('fur', 0xdba861),
+    stripeDark: paint('fur', 0x261a12),
+    creamBelly: paint('fur', 0xf0e4cc),
+    earBackWhite: paint('fur', 0xede5d4),
+    eyeAmberGreen: paint('glaze', 0x9bd63c),
+    noseBrick: paint('glaze', 0xb8665e),
+    pawPad: paint('ashlar', 0x2b201c),
+    clawIvory: paint('ashlar', 0xeae4d8),
+    oralGumHex: 0xa84c5c,
+    oralPalateHex: 0x7d3240,
+    oralTongueHex: 0xd46a7d,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  return axialProfile([
+    [-24, 24.0, 5.2, 5.4],
+    [-15, 26.0, 7.8, 7.4],
+    [-3, 25.0, 7.0, 7.0],
+    [9, 25.5, 8.2, 8.0],
+    [18, 26.5, 7.2, 7.0],
+    [24, 30.0, 5.4, 5.4],
+    [30, 32.5, 5.8, 5.4],
+    [35, 31.8, 5.2, 4.8],
+    [38, 30.5, 3.6, 3.6],
+    [40, 29.8, 2.8, 2.8],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', 'x', { x: [-0.32, 0.36], y: [-0.32, 0.32], z: [-0.20, 0.20] }),
+    torso: jointLimits('torso', 'x', { x: [-0.32, 0.36], y: [-0.36, 0.36], z: [-0.22, 0.22] }),
+    neck: jointLimits('neck', 'x', { x: [-0.50, 0.95], y: [-0.58, 0.58], z: [-0.28, 0.28] }),
+    head: jointLimits('head', 'x', { x: [-0.45, 0.72], y: [-0.58, 0.58], z: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', 'x', { x: [-0.06, 0.55], y: [-0.10, 0.10], z: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', 'x', { x: [-0.65, 0.75], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
+    tail_1: jointLimits('tail_1', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
+    tail_2: jointLimits('tail_2', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
+    tail_3: jointLimits('tail_3', 'x', { x: [-0.65, 0.65], y: [-0.70, 0.70], z: [-0.35, 0.35] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', 'x', { x: [-0.25, 1.20], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_FL_paw: jointLimits('leg_FL_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', 'x', { x: [-0.25, 1.20], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_FR_paw: jointLimits('leg_FR_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', 'x', { x: [-1.05, 0.40], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_BL_paw: jointLimits('leg_BL_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', 'x', { x: [-0.95, 0.95], y: [-0.24, 0.24], z: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', 'x', { x: [-1.05, 0.40], y: [-0.18, 0.18], z: [-0.18, 0.18] }),
+    leg_BR_paw: jointLimits('leg_BR_paw', 'x', { x: [-0.60, 0.60], y: [-0.14, 0.14], z: [-0.14, 0.14] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'canid',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw'], at: [0, -6 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'muzzle', bone: 'head', at: [0, -2.5 * vs, 10 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'tail_tip', bone: 'tail_3', at: [0, 3 * vs, -8 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyWildcatMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Ringed balancing wildcat tail sway
+  const tail = ['tail_0', 'tail_1', 'tail_2', 'tail_3'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 3.0 - i * 0.65;
+    if (a === 'sleep') {
+      j.rotation.y += 0.28;
+      j.rotation.x -= 0.10;
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.x += 0.16 + 0.08 * Math.sin(ph * 1.5);
+      j.rotation.y += 0.14 * Math.sin(ph);
+    } else {
+      j.rotation.y += 0.24 * Math.sin(ph);
+      j.rotation.x += 0.08 * Math.cos(ph * 0.8);
+    }
+  }
+
+  // Graze lowers snout close to ground with subtle jaw motion
+  if (a === 'graze') {
+    const dip = 0.5 + 0.5 * Math.sin(t * 1.4);
+    if (n.neck) n.neck.rotation.x += 0.66 + 0.10 * dip;
+    if (n.head) n.head.rotation.x += 0.32 - 0.05 * dip;
+    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.08 * Math.abs(Math.sin(t * 4.5));
+  } else if (a === 'prowl') {
+    if (n.neck) n.neck.rotation.x += 0.26;
+    if (n.head) n.head.rotation.x -= 0.14;
+  } else if (a === 'attack_bite' || a === 'attack_pounce' || a === 'attack' || a === 'roar') {
+    const snap = Math.max(0, Math.sin(t * 6.2));
+    if (n.jaw) n.jaw.rotation.x += 0.42 * snap;
+  } else if (a === 'sleep') {
+    if (n.neck) n.neck.rotation.x += 0.42;
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const catBodySkin = (x, y, z, v, u) => {
+    // Pale cream belly with occasional dark spots
+    if (v < -0.32) {
+      const spot = ((Math.abs(x * 3 + z * 2) % 9) === 0 && (Math.abs(z) % 4 === 0));
+      return spot ? pal.stripeDark(x, y, z) : pal.creamBelly(x, y, z);
+    }
+    // Bold dark-brown dorsal longitudinal stripes along spine
+    if (v > 0.55 && (Math.abs(x) <= 1 || Math.abs(x) === 4)) return pal.stripeDark(x, y, z);
+    // Bold dark-brown leopard-cat rosettes along tawny flanks
+    if (Math.abs(u) > 0.35 && v > -0.25) {
+      const rz = ((z + 32) % 6);
+      const ry = ((y + 16) % 5);
+      if ((rz === 0 || rz === 1) && (ry === 0 || ry === 1)) return pal.stripeDark(x, y, z);
+    }
+    return ((x + y + z) & 3) === 0 ? pal.coatGold(x, y, z) : pal.coatTawny(x, y, z);
+  };
+
+  const catHeadSkin = (x, y, z, v, u) => {
+    // Iconic pale facial stripes running from inner eyes up the forehead & cream chin/cheeks
+    if (z >= 32 && v > 0.05 && Math.abs(x) === 2) return pal.creamBelly(x, y, z);
+    if (z >= 30 && v > 0.35 && (Math.abs(x) === 0 || Math.abs(x) === 3)) return pal.stripeDark(x, y, z);
+    if (v < -0.15 || (z >= 35 && Math.abs(u) > 0.45)) return pal.creamBelly(x, y, z);
+    return pal.coatTawny(x, y, z);
+  };
+
+  const jawHinge = [0, 29, 30];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 30.4 - (z - 30) * 0.12,
+    tip: 40,
+    baleen: false,
+    skin: catHeadSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyWildcatMotion,
+    },
+  );
+
+  // sculptor() automatically registers virtual root at [0, 0, 0]
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (agile tawny-ochre hindquarters with dark rosettes & dorsal stripes)
+  const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 25, -13], [-10, 16, -26], [10, 36, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -24, -1, catBodySkin);
+    pelvisPlug.draw(loft, pal.coatTawny);
+  });
+
+  // 2. Torso (lithe striped wildcat barrel & cream chest)
+  const torsoBackPlug = loftSocketPlug(profile, -2, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 18, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 25, 2], [-10, 16, torsoBackPlug.from - 2], [10, 36, torsoFrontPlug.to + 2], ({ loft }) => {
+    loft(profile, -2, 18, catBodySkin);
+    torsoBackPlug.draw(loft, pal.coatTawny);
+    torsoFrontPlug.draw(loft, pal.coatTawny);
+  });
+
+  // 3. Neck (supple striped wildcat neck)
+  const neckBackPlug = loftSocketPlug(profile, 18, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 30, 1, 0.20, 2);
+  part('neck', 'torso', [0, 27, 18], [-8, 19, neckBackPlug.from - 2], [8, 39, neckFrontPlug.to + 2], ({ loft }) => {
+    loft(profile, 18, 30, catBodySkin);
+    neckBackPlug.draw(loft, pal.coatTawny);
+    neckFrontPlug.draw(loft, pal.coatTawny);
+  });
+
+  // 4. Head (OralSculpt upper mouth, pale facial stripes, rounded ears with white back spots, yellow-green eyes)
+  const headPlug = loftSocketPlug(profile, 30, -1, 0.20, 2);
+  part('head', 'neck', [0, 32, 30], [-8, 25, headPlug.from - 2], [8, 43, 42], ops => {
+    const { point, rod, loft } = ops;
+    loft(profile, 30, 40, mouth.upper);
+    headPlug.draw(loft, pal.coatTawny);
+    mouth.dentition(ops, true);
+    for (const side of [-1, 1]) {
+      // Rounded wildcat ears with dark outer back & signature white ocelli spot
+      rod([[side * 3.8, 36.5, 31, 1.8], [side * 4.6, 41.0, 31, 1.1]], pal.stripeDark);
+      box(point, side * 4, 38, 30, side * 5, 39, 30, pal.earBackWhite);
+      box(point, side * 4, 37, 32, side * 4, 39, 32, pal.creamBelly);
+      // Sharp nocturnal yellow-green cat eyes
+      box(point, side * 3, 32, 35, side * 5, 34, 37, pal.eyeAmberGreen);
+      // Fine ivory upper fangs
+      rod([[side * 2.0, 29.5, 38.5, 0.7], [side * 2.0, 27.5, 38.8, 0.5]], pal.clawIvory);
+    }
+    // Brick-pink wildcat nose tip
+    box(point, -1, 30, 40, 1, 31, 41, pal.noseBrick);
+  });
+
+  // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)
+  part('jaw', 'head', jawHinge, [-6, 24, 29], [6, 33, 41], ops => {
+    const { point, loft } = ops;
+    loft(profile, jawHinge[2], 40, mouth.lower);
+    mouth.condyle(ops);
+    mouth.dentition(ops, false);
+    // Solid cream lower chin (guarantees non-empty LOD1)
+    box(point, -3, 26, 31, 3, 28, 38, pal.creamBelly);
+  });
+
+  // 6. Ringed 4-Segment Balancing Wildcat Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
+  const ringedTail = (x, y, z) => (((Math.abs(Math.round(z)) % 4) < 2) ? pal.stripeDark(x, y, z) : pal.coatTawny(x, y, z));
+
+  part('tail_0', 'pelvis', [0, 25, -23], [-5, 19, -34], [5, 29, -21], ({ rod }) => {
+    rod([[0, 25, -23, 2.3], [0, 23, -32, 2.2]], ringedTail);
+  });
+
+  part('tail_1', 'tail_0', [0, 23, -32], [-5, 15, -43], [5, 26, -30], ({ rod }) => {
+    rod([[0, 23, -32, 2.2], [0, 18, -41, 2.1]], ringedTail);
+  });
+
+  part('tail_2', 'tail_1', [0, 18, -41], [-5, 14, -52], [5, 22, -39], ({ rod }) => {
+    rod([[0, 18, -41, 2.1], [0, 17, -50, 2.0]], ringedTail);
+  });
+
+  part('tail_3', 'tail_2', [0, 17, -50], [-5, 15, -60], [5, 24, -48], ({ rod }) => {
+    rod([[0, 17, -50, 2.0], [0, 20, -58, 1.7]], pal.stripeDark);
+  });
+
+  // 7. Four Agile 3-Segment Digitigrade Wildcat Legs (paws strictly flush at y = 0 on LOD0 & LOD1)
+  // Using even paw pivot Y = 6 and lo[1] = 0 ensures anchor[1] = 6 (even), so y = 0..1 maps to exact world y = 0 on both LOD0 & LOD1.
+  const legRing = (x, y, z) => (((Math.round(y) % 4) === 0) ? pal.stripeDark(x, y, z) : pal.coatTawny(x, y, z));
+  const legs = [
+    { key: 'FL', parent: 'torso', hip: [-6, 23, 12], knee: [-6, 13, 11], ankle: [-6, 6, 13], footZ: 14 },
+    { key: 'FR', parent: 'torso', hip: [6, 23, 12], knee: [6, 13, 11], ankle: [6, 6, 13], footZ: 14 },
+    { key: 'BL', parent: 'pelvis', hip: [-6, 24, -15], knee: [-6, 13, -19], ankle: [-6, 6, -17], footZ: -16 },
+    { key: 'BR', parent: 'pelvis', hip: [6, 24, -15], knee: [6, 13, -19], ankle: [6, 6, -17], footZ: -16 },
+  ];
+
+  for (const leg of legs) {
+    const [hx, hy, hz] = leg.hip;
+    const [kx, ky, kz] = leg.knee;
+    const [ax, ay, az] = leg.ankle;
+
+    part(
+      `leg_${leg.key}_upper`,
+      leg.parent,
+      leg.hip,
+      [hx - 5, ky - 3, Math.min(hz, kz) - 5],
+      [hx + 5, hy + 4, Math.max(hz, kz) + 5],
+      ({ rod }) => {
+        rod([[hx, hy, hz, 3.0], [kx, ky, kz, 2.2]], legRing);
+      },
+    );
+
+    part(
+      `leg_${leg.key}_lower`,
+      `leg_${leg.key}_upper`,
+      leg.knee,
+      [kx - 4, ay - 2, Math.min(kz, az) - 4],
+      [kx + 4, ky + 3, Math.max(kz, az) + 4],
+      ({ rod }) => {
+        rod([[kx, ky, kz, 2.1], [ax, ay, az, 1.8]], legRing);
+      },
+    );
+
+    part(
+      `leg_${leg.key}_paw`,
+      `leg_${leg.key}_lower`,
+      leg.ankle,
+      [ax - 4, 0, Math.min(az, leg.footZ) - 4],
+      [ax + 4, ay + 3, Math.max(az, leg.footZ) + 4],
+      ({ point, rod }) => {
+        rod([[ax, ay, az, 1.8], [ax, 2.5, leg.footZ, 2.1]], pal.coatGold);
+        // Silent wildcat paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
+        box(point, ax - 2, 0, leg.footZ - 2, ax + 2, 2, leg.footZ + 2, pal.coatTawny);
+        box(point, ax - 1, 0, leg.footZ - 1, ax + 1, 1, leg.footZ + 1, pal.pawPad);
+        for (const cx of [-2, 0, 2]) {
+          box(point, ax + cx, 0, leg.footZ + 2, ax + cx, 1, leg.footZ + 3, pal.clawIvory);
+        }
+      },
+    );
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '黑纹花狸猫',
+  nameEn: 'Black-Striped Forest Wildcat',
+  category: 'fauna',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_game',
+  ecologicalGroup: 'forest_creek_predator',
+  habitatMedium: 'terrestrial',
+  dietType: 'predator',
+  voxelSizeMeters: VOXEL_SIZE,
+  lore: '独居于山林溪涧与岩缝灌木间的矫健野猫，黄褐皮毛布满黑褐纵纹，擅长借夜色悄无声息伏击田鼠。',
+  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'leopard_cat', 'wildcat', 'feline']),
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

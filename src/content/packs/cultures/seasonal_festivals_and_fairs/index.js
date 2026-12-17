@@ -44,6 +44,8 @@ import * as _p2Mod5 from './at4_p2_c8_fest_spring_tea_tasting_stall.js';
 import * as _p2Mod6 from './cul_p2_summer_firework_mortar_rack.js';
 import * as _p2Mod7 from './at4_p2_c8_fest_summer_iced_fruit_stall.js';
 import * as _p2Mod8 from './at4_p2_c8_fest_summer_mask_bazaar_stall.js';
+import * as _p3Mod0 from './p3a_summer_bonfire_dance_arena.js';
+import * as _p3Mod1 from './p3a_winter_hot_porridge_shed.js';
 
 export const C8_FESTIVAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -457,6 +459,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_fest_summer_firework_mortar_rack: Object.freeze({ mod: _p2Mod6, vs: 0.012, span: Object.freeze([88, 74, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0.0, z: -0.228 }), max: Object.freeze({ x: 0.48, y: 0.768, z: 0.228 }) }) }),
   c8_fest_summer_iced_fruit_stall: Object.freeze({ mod: _p2Mod7, vs: 0.017, span: Object.freeze([128, 122, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9605, y: 0.0, z: -0.4845 }), max: Object.freeze({ x: 0.9605, y: 2.023, z: 0.4845 }) }) }),
   c8_fest_summer_mask_bazaar_stall: Object.freeze({ mod: _p2Mod8, vs: 0.019, span: Object.freeze([104, 114, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9405, y: 0.0, z: -0.3895 }), max: Object.freeze({ x: 0.9405, y: 2.128, z: 0.3895 }) }) }),
+  c8_fest_summer_bonfire_dance_arena: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([152, 112, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -1.43, y: 0.0, z: -1.43 }), max: Object.freeze({ x: 1.43, y: 2.14, z: 1.43 }) }), kineticParts: [] }),
+  c8_fest_winter_hot_porridge_shed: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([148, 152, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -1.36, y: 0.0, z: -0.86 }), max: Object.freeze({ x: 1.36, y: 2.94, z: 0.86 }) }), kineticParts: [], furnishingMeta: {"interactionSockets": [{"id": "front_porridge_counter", "actionId": "craft", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0.36, "y": 0, "z": 1.24}, "yaw": 3.141592653589793}, "contactLocal": {"position": {"x": 0.36, "y": 0, "z": 0.92}, "yaw": 3.141592653589793}, "exitLocal": {"position": {"x": 0.36, "y": 0, "z": 1.32}, "yaw": 3.141592653589793}}]} }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

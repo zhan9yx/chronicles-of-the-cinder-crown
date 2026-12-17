@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F19",
+  "entries": [
+    {
+      "id": "c7_life_greenback_softshell_turtle",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_greenback_softshell_turtle.js"
+    },
+    {
+      "id": "c7_life_greenshell_river_mussel",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_greenshell_river_mussel.js"
+    },
+    {
+      "id": "c7_life_ironshell_creek_crab",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_ironshell_creek_crab.js"
+    },
+    {
+      "id": "c7_life_redshell_sea_prawn",
+      "packId": "pack_c7_seasonal_crops_orchards_fish",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/flora/seasonal_crops_orchards_fish/p3f_redshell_sea_prawn.js"
+    }
+  ]
+}

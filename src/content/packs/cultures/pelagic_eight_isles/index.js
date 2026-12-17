@@ -26,6 +26,9 @@ import {
   PELAGIC_MARITIME_ENTRIES,
 } from './pelagicAttireArmsAndFeast.js';
 import { upgradePelagicEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_koa_wood_four_string_ukulele.js';
+import * as _p3Mod1 from './p3w_wep_obsidian_tooth_shark_paddle_club.js';
 
 export const PACK_ID = 'pack_c3_culture_pelagic_eight_isles';
 
@@ -58,7 +61,7 @@ const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   OffshoreIslandAndSeaEncounterBase: 'registerOffshoreIslandOrSeaEncounter',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
@@ -119,5 +122,11 @@ export const pack = Object.freeze({
     // Stateless descriptor; all runtime 3D meshes release via BuiltAssetHandle.dispose().
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_pi_inst_koa_wood_four_string_ukulele: Object.freeze({ mod: _p3Mod0, vs: 0.006, span: Object.freeze([44, 108, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.099, y: 0.0, z: -0.039 }), max: Object.freeze({ x: 0.099, y: 0.618, z: 0.039 }) }) }),
+  c3_pi_wep_obsidian_tooth_shark_paddle_club: Object.freeze({ mod: _p3Mod1, vs: 0.007, span: Object.freeze([48, 166, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1365, y: 0.0, z: -0.0315 }), max: Object.freeze({ x: 0.1365, y: 1.127, z: 0.0315 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

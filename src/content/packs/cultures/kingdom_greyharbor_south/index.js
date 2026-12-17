@@ -16,6 +16,9 @@ import {
 import { upgrade as _laUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as _la28_la31GhBldCoralArcadeCustomsHouse from './la31_gh_bld_coral_arcade_customs_house.js';
 import * as _la28_la31GhBldShipribCantileverSailorInn from './la31_gh_bld_shiprib_cantilever_sailor_inn.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_bosun_brass_bell_fife.js';
+import * as _p3Mod1 from './p3w_wep_whalebone_boarding_harpoon.js';
 
 export const PACK_ID = 'pack_c3_culture_greyharbor_south';
 export const PACK_VERSION = '1.0.0';
@@ -402,7 +405,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze(
 
 export const entries = GREYHARBOR_CULTURE_ENTRIES;
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
@@ -431,5 +434,11 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_gh_inst_bosun_brass_bell_fife: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([128, 24, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2925, y: 0.0, z: -0.08 }), max: Object.freeze({ x: 0.2925, y: 0.065, z: 0.08 }) }) }),
+  c3_gh_wep_whalebone_boarding_harpoon: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([44, 236, 28]), bounds: Object.freeze({ min: Object.freeze({ x: -0.124, y: 0.0, z: -0.036 }), max: Object.freeze({ x: 0.124, y: 1.848, z: 0.036 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

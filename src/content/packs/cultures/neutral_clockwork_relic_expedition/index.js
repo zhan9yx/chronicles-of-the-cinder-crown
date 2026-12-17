@@ -28,6 +28,9 @@ import {
 } from './gearAutomatonAndRelics.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './at4_p2_c3_cw_furn_relic_specimen_glass_vitrine.js';
+import * as _p3Mod0 from './p3w_inst_brass_reed_portative_organ.js';
+import * as _p3Mod1 from './p3f_ruin_clockwork_survey_automaton.js';
+import * as _p3Mod2 from './p3w_wep_ratchet_repeating_heavy_crossbow.js';
 
 export {
   ARCHITECTURE_ENTRIES,
@@ -111,6 +114,9 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c3_cw_furn_relic_specimen_glass_vitrine: Object.freeze({ mod: _p2Mod0, vs: 0.016, span: Object.freeze([90, 128, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.664, y: 0.0, z: -0.28 }), max: Object.freeze({ x: 0.664, y: 2.0, z: 0.28 }) }) }),
+  c3_cw_inst_brass_reed_portative_organ: Object.freeze({ mod: _p3Mod0, vs: 0.006, span: Object.freeze([88, 98, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.216, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.216, y: 0.57, z: 0.135 }) }) }),
+  c3_cw_mon_ruin_clockwork_survey_automaton: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.024, bounds: Object.freeze({ min: Object.freeze({ x: -0.516, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.516, y: 1.944, z: 0.408 }) }) }),
+  c3_cw_wep_ratchet_repeating_heavy_crossbow: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([88, 44, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.332, y: 0.0, z: -0.36 }), max: Object.freeze({ x: 0.332, y: 0.272, z: 0.36 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

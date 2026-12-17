@@ -1,0 +1,29 @@
+{
+  "wave": "P3A16",
+  "routes": [
+    {
+      "id": "c5_wt_tool_apothecary_brass_herb_shears",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_apothecary_brass_herb_shears.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c5_wt_tool_baker_carved_oak_oven_peel",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_baker_carved_oak_oven_peel.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c5_wt_tool_clockmaker_archimedes_hand_drill",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_clockmaker_archimedes_hand_drill.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c5_wt_tool_forgesmith_tongs_crosspeen_set",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_forgesmith_tongs_crosspeen_set.js",
+      "owner": "neon04"
+    }
+  ]
+}

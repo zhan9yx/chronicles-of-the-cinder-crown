@@ -1,0 +1,74 @@
+{
+  "wave": "P3A31",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c3_pi_wep_obsidian_tooth_shark_paddle_club",
+      "file": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
+      "status": "PASS",
+      "lod0V": 22096,
+      "lod1V": 7216,
+      "draws": 3,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.273,
+        1.127,
+        0.063
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_sk_inst_steppe_two_string_tobshuur",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3w_inst_steppe_two_string_tobshuur.js",
+      "status": "PASS",
+      "lod0V": 12532,
+      "lod1V": 5184,
+      "draws": 2,
+      "colors": 43,
+      "minY": 0,
+      "size": [
+        0.234,
+        0.834,
+        0.078
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c3_sk_wep_turkic_inlaid_cavalry_sabre",
+      "file": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3w_wep_turkic_inlaid_cavalry_sabre.js",
+      "status": "PASS",
+      "lod0V": 7516,
+      "lod1V": 2924,
+      "draws": 3,
+      "colors": 15,
+      "minY": 0,
+      "size": [
+        0.217,
+        1.008,
+        0.049
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_as_inst_hanging_meteoric_tubular_chimes",
+      "file": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_inst_hanging_meteoric_tubular_chimes.js",
+      "status": "PASS",
+      "lod0V": 29284,
+      "lod1V": 8152,
+      "draws": 3,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.392,
+        0.553,
+        0.133
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

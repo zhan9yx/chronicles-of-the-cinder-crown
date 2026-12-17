@@ -1,0 +1,418 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c7_life_reedbed_grass_shrimp';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0058;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'backstep',
+  'hit_flinch',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'prowl',
+  strideHz: 1.55,
+  breathHz: 0.50,
+  breath: 0.014,
+  sway: 0.17,
+  lateral: 0.036,
+  counter: 0.048,
+  tailLag: 0.84,
+  curiosity: 0.22,
+  windup: 0.20,
+  strike: 0.13,
+  recovery: 0.36,
+});
+
+const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
+  carapaceShell: Object.freeze({
+    channel: 'translucent_crystal',
+    colorHex: 0x9ad4b0,
+    roughness: 0.18,
+    opacity: 0.76,
+  }),
+  innerTint: Object.freeze({
+    channel: 'translucent_gel',
+    colorHex: 0xc6e288,
+    roughness: 0.24,
+    opacity: 0.82,
+  }),
+  tailFan: Object.freeze({
+    channel: 'translucent_crystal',
+    colorHex: 0x8cc9a4,
+    roughness: 0.16,
+    opacity: 0.72,
+  }),
+});
+
+function makePalette() {
+  return {
+    jadeShell: paint('glaze', 0x9ad4b0),
+    jadePale: paint('glaze', 0xc2ead0),
+    reedStripe: paint('glaze', 0x5c9a74),
+    mossSpine: paint('glaze', 0x467c5c),
+    innerAmber: paint('glaze', 0xc6e288),
+    legJade: paint('glaze', 0xb6e0c4),
+    tailEdge: paint('glaze', 0xd6e8a6),
+    eyeBlack: paint('glaze', 0x101414),
+    eyeGlint: paint('glaze', 0xecfff2),
+    oralGumHex: 0x7cb896,
+    oralPalateHex: 0x5e9878,
+    oralTongueHex: 0x9ed4b4,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Lithe freshwater grass shrimp with slightly sharper humped pleon and slender rostrum
+  return axialProfile([
+    [-35, 10.2, 2.2, 2.0],
+    [-27, 13.8, 3.6, 3.6],
+    [-17, 18.2, 4.9, 4.9],
+    [-7, 20.2, 5.6, 5.5],
+    [3, 19.0, 6.2, 5.8],
+    [13, 17.8, 6.4, 6.0],
+    [21, 16.8, 5.2, 5.0],
+    [27, 16.4, 3.8, 3.8],
+    [32, 16.2, 2.6, 2.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    cephalothorax: jointLimits('cephalothorax', false, { rx: [-0.36, 0.36], ry: [-0.36, 0.36], rz: [-0.28, 0.28] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.08, 0.42], ry: [-0.14, 0.14], rz: [-0.08, 0.08] }),
+    antenna_L: jointLimits('antenna_L', false, { rx: [-0.48, 0.48], ry: [-0.58, 0.58], rz: [-0.36, 0.36] }),
+    antenna_R: jointLimits('antenna_R', false, { rx: [-0.48, 0.48], ry: [-0.58, 0.58], rz: [-0.36, 0.36] }),
+    spine_01: jointLimits('spine_01', false, { rx: [-0.55, 0.65], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
+    spine_02: jointLimits('spine_02', false, { rx: [-0.60, 0.72], ry: [-0.44, 0.44], rz: [-0.24, 0.24] }),
+    spine_03: jointLimits('spine_03', false, { rx: [-0.62, 0.75], ry: [-0.46, 0.46], rz: [-0.26, 0.26] }),
+    tail_01: jointLimits('tail_01', false, { rx: [-0.68, 0.80], ry: [-0.50, 0.50], rz: [-0.28, 0.28] }),
+    tail_02: jointLimits('tail_02', false, { rx: [-0.72, 0.85], ry: [-0.54, 0.54], rz: [-0.30, 0.30] }),
+    leg_FL: jointLimits('leg_FL', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+    leg_FR: jointLimits('leg_FR', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+    leg_ML: jointLimits('leg_ML', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+    leg_MR: jointLimits('leg_MR', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+    leg_BL: jointLimits('leg_BL', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+    leg_BR: jointLimits('leg_BR', false, { rx: [-0.55, 0.55], ry: [-0.28, 0.28], rz: [-0.28, 0.28] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'gel',
+    contacts: [
+      { id: 'base', chain: ['cephalothorax'], at: [0, -16 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'rostrum_tip', bone: 'cephalothorax', at: [0, 3 * vs, 25 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'tail_fan_tip', bone: 'tail_02', at: [0, -2 * vs, -12 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyGrassShrimpMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Continuous 5-segment shrimp pleon & fan-tail undulation
+  const chain = ['spine_01', 'spine_02', 'spine_03', 'tail_01', 'tail_02'];
+  for (let i = 0; i < chain.length; i++) {
+    const j = n[chain[i]];
+    if (!j) continue;
+    const ph = t * 4.5 - i * 0.64;
+    if (a === 'backstep' || a === 'hit_flinch') {
+      const flick = Math.max(0, Math.sin(t * 8.0));
+      j.rotation.x += (0.30 + i * 0.06) * flick;
+    } else if (a === 'swim') {
+      j.rotation.x += 0.15 * Math.sin(ph * 1.25);
+      j.rotation.y += 0.12 * Math.cos(ph);
+    } else if (a === 'dive') {
+      j.rotation.x -= 0.09 + 0.10 * Math.sin(ph);
+    } else if (a === 'surface') {
+      j.rotation.x += 0.10 + 0.10 * Math.sin(ph);
+    } else if (a === 'bank') {
+      j.rotation.y += 0.22 + 0.10 * Math.sin(ph);
+      j.rotation.z += 0.12;
+    } else if (a === 'death') {
+      j.rotation.x += 0.24;
+      j.rotation.z += 0.18;
+    } else {
+      j.rotation.x += 0.08 * Math.sin(ph * 0.85);
+      j.rotation.y += 0.08 * Math.cos(ph * 0.72);
+    }
+  }
+
+  // Graceful trailing reed-shrimp antennae sweep
+  const antWave = Math.sin(t * 2.6);
+  if (n.antenna_L) {
+    n.antenna_L.rotation.y += 0.20 * antWave;
+    n.antenna_L.rotation.x += 0.11 * Math.cos(t * 2.0);
+  }
+  if (n.antenna_R) {
+    n.antenna_R.rotation.y -= 0.20 * antWave;
+    n.antenna_R.rotation.x += 0.11 * Math.cos(t * 2.0 + 0.5);
+  }
+
+  // Fine walking legs paddling rhythmically along reed roots
+  const legs = ['leg_FL', 'leg_FR', 'leg_ML', 'leg_MR', 'leg_BL', 'leg_BR'];
+  const paddleFreq = a === 'swim' ? 7.8 : 3.6;
+  for (let i = 0; i < legs.length; i++) {
+    const leg = n[legs[i]];
+    if (!leg) continue;
+    leg.rotation.x += 0.20 * Math.sin(t * paddleFreq + i * 0.85);
+  }
+
+  // Subtle foraging maxilliped movement
+  if (n.jaw) {
+    n.jaw.rotation.x += 0.09 + 0.08 * Math.abs(Math.sin(t * 5.6));
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Translucent reed-green freshwater shrimp shell with delicate moss dorsal line & pale jade somite bands
+  const reedShell = (x, y, z, v) => {
+    if (Math.abs(x) <= 1.2 && v > 0.42 && z >= -32 && z <= 13) {
+      return pal.mossSpine(x, y, z);
+    }
+    // Soft translucent chartreuse-amber inner organ tint inside cephalothorax
+    if (Math.abs(x) <= 2.4 && z >= 5 && z <= 14 && y >= 15.5 && y <= 20.5) {
+      return pal.innerAmber(x, y, z);
+    }
+    // Delicate translucent jade somite stripes
+    if (z <= 3 && Math.abs((z + 36) % 9) <= 1) {
+      return pal.reedStripe(x, y, z);
+    }
+    return v > 0.55 ? pal.jadePale(x, y, z) : pal.jadeShell(x, y, z);
+  };
+
+  const jawHinge = [0, 15, 20];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 16.6 - (z - 20) * 0.04,
+    tip: 32,
+    baleen: false,
+    skin: reedShell,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'serpentine_aquatic',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyGrassShrimpMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Cephalothorax (thin translucent reed-green carapace, finely serrated rostrum, glossy black stalked eyes)
+  const cephaloBackPlug = loftSocketPlug(profile, 2, -1, 0.22, 2);
+  part('cephalothorax', 'root', [0, 17, 12], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 42], ({ point, rod, loft }) => {
+    loft(profile, 2, 21, reedShell);
+    cephaloBackPlug.draw(loft, pal.jadeShell);
+    mouth.upper(loft);
+    // Finely serrated upturned grass-shrimp rostrum
+    rod([[0, 20.2, 23, 1.4], [0, 21.8, 31, 1.1], [0, 23.4, 39, 0.8]], pal.jadePale);
+    for (let z = 24; z <= 37; z += 2) {
+      point(0, Math.round(21.4 + (z - 24) * 0.22), z, pal.reedStripe(0, 22, z));
+    }
+    // Glossy black stalked compound eyes with pale highlight
+    for (const s of [-1, 1]) {
+      rod([[s * 3.0, 19.2, 23.5, 1.1], [s * 5.6, 20.6, 26.5, 1.1]], pal.reedStripe);
+      box(point, s * 5, 19, 26, s * 7, 21, 28, pal.eyeBlack);
+      point(s * 6, 21, 28, pal.eyeGlint(s * 6, 21, 28));
+    }
+  });
+
+  // 2. Articulated Mouthparts & Maxillipeds (OralSculpt lower jaw)
+  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 18], [5, 19, 33], ({ point, rod, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 13, 21, 2, 14, 29, pal.legJade);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.0, 13.5, 25, 0.9], [s * 2.6, 11.4, 30, 0.8]], pal.jadePale);
+    }
+  });
+
+  // 3. Long Flowing Grass-Shrimp Antennae (antenna_L, antenna_R)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    part(`antenna_${side}`, 'cephalothorax', [s * 3, 18, 27], [s * 2 - 15, 14, -20], [s * 2 + 15, 33, 37], ({ rod }) => {
+      rod(
+        [
+          [s * 3.0, 18.2, 27.0, 1.1],
+          [s * 7.0, 21.8, 34.0, 0.95],
+          [s * 11.2, 25.4, 22.0, 0.9],
+          [s * 12.8, 27.4, 2.0, 0.85],
+          [s * 11.5, 26.4, -16.0, 0.8],
+        ],
+        pal.jadePale,
+      );
+    });
+  }
+
+  // 4. Continuous 5-Segment Arched Abdomen & Tail Fan Chain (spine_01 -> spine_02 -> spine_03 -> tail_01 -> tail_02)
+  const s1FrontPlug = loftSocketPlug(profile, 2, 1, 0.22, 2);
+  const s1BackPlug = loftSocketPlug(profile, -7, -1, 0.22, 2);
+  part('spine_01', 'cephalothorax', [0, 19, 1], [-8, 10, s1BackPlug.from - 2], [8, 28, s1FrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -7, 2, reedShell);
+    s1FrontPlug.draw(loft, pal.jadeShell);
+    s1BackPlug.draw(loft, pal.jadeShell);
+    // Fine ventral swimmerets (pleopods)
+    for (const s of [-1, 1]) {
+      rod([[s * 2.6, 14.2, -3, 0.9], [s * 3.0, 10.8, -5, 0.8]], pal.legJade);
+    }
+  });
+
+  const s2FrontPlug = loftSocketPlug(profile, -7, 1, 0.22, 2);
+  const s2BackPlug = loftSocketPlug(profile, -17, -1, 0.22, 2);
+  part('spine_02', 'spine_01', [0, 19, -8], [-7, 10, s2BackPlug.from - 2], [7, 28, s2FrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -17, -7, reedShell);
+    s2FrontPlug.draw(loft, pal.jadeShell);
+    s2BackPlug.draw(loft, pal.jadeShell);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.4, 13.6, -12, 0.9], [s * 2.8, 10.2, -14, 0.8]], pal.legJade);
+    }
+  });
+
+  const s3FrontPlug = loftSocketPlug(profile, -17, 1, 0.22, 2);
+  const s3BackPlug = loftSocketPlug(profile, -26, -1, 0.22, 2);
+  part('spine_03', 'spine_02', [0, 17, -18], [-6, 8, s3BackPlug.from - 2], [6, 25, s3FrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -26, -17, reedShell);
+    s3FrontPlug.draw(loft, pal.jadeShell);
+    s3BackPlug.draw(loft, pal.jadeShell);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.0, 11.4, -21, 0.85], [s * 2.4, 8.6, -23, 0.8]], pal.legJade);
+    }
+  });
+
+  const t1FrontPlug = loftSocketPlug(profile, -26, 1, 0.22, 2);
+  part('tail_01', 'spine_03', [0, 14, -27], [-5, 6, -37], [5, 20, t1FrontPlug.to + 2], ({ loft }) => {
+    loft(profile, -35, -26, reedShell);
+    t1FrontPlug.draw(loft, pal.jadeShell);
+  });
+
+  // Fan-shaped translucent reed-jade uropods & central telson with subtle golden-green rim
+  part('tail_02', 'tail_01', [0, 10, -35], [-11, 5, -48], [11, 15, -33], ({ rod }) => {
+    rod([[0, 10.4, -34.5, 1.8], [0, 9.2, -40.5, 1.4], [0, 8.4, -45.5, 1.0]], pal.reedStripe);
+    for (const s of [-1, 1]) {
+      rod([[s * 1.4, 10.2, -35.0, 1.7], [s * 4.8, 9.0, -40.5, 1.5], [s * 8.2, 8.2, -45.2, 1.2]], pal.jadeShell);
+      rod([[s * 1.0, 10.2, -35.5, 1.6], [s * 2.8, 9.0, -41.5, 1.4], [s * 4.5, 8.2, -46.2, 1.1]], pal.tailEdge);
+    }
+  });
+
+  // 5. Six Fine Articulated Walking Legs / Pereiopods (even-Y pivots, lo[1] = 0, foot tips flush at y = 0..1)
+  const legPairs = [
+    { key: 'F', zHip: 19, zFoot: 22, xSpread: 6 },
+    { key: 'M', zHip: 12, zFoot: 13, xSpread: 7 },
+    { key: 'B', zHip: 5, zFoot: 4, xSpread: 6 },
+  ];
+  for (const lp of legPairs) {
+    for (const side of ['L', 'R']) {
+      const s = side === 'L' ? -1 : 1;
+      const fx = s * lp.xSpread;
+      part(
+        `leg_${lp.key}${side}`,
+        'cephalothorax',
+        [s * 4, 12, lp.zHip],
+        [Math.min(s * 4, fx) - 3, 0, Math.min(lp.zHip, lp.zFoot) - 3],
+        [Math.max(s * 4, fx) + 3, 15, Math.max(lp.zHip, lp.zFoot) + 3],
+        ({ point, rod }) => {
+          rod(
+            [
+              [s * 4.2, 12.6, lp.zHip, 1.2],
+              [fx, 7.0, lp.zFoot, 1.1],
+              [fx, 2.0, lp.zFoot, 1.05],
+            ],
+            pal.legJade,
+          );
+          // Delicate translucent foot pad flush at y = 0..1 (survives LOD1 step = 2)
+          box(point, fx - 1, 0, lp.zFoot - 1, fx + 1, 1, lp.zFoot + 1, pal.jadePale);
+        },
+      );
+    }
+  }
+
+  const out = r.complete();
+  out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
+  return out;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '芦苇草虾',
+  nameEn: 'Reed-Bed Translucent Grass Shrimp',
+  lore: '抱附湖岸水草根须觅食的青壳淡水河虾，壳薄半透泛水草青碧光泽且额角细锯，岸边抄网轻兜即可捕获，盐水白灼鲜甜弹牙。',
+  category: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  sculptArchetype: 'aquatic_shrimp',
+  rigCategory: 'serpentine_aquatic',
+  sizeTier: 'tiny_critter',
+  habitatMedium: 'aquatic',
+  dietType: 'omnivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

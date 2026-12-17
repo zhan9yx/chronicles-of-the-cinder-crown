@@ -40,6 +40,20 @@ import * as _p2Mod2 from './b6_p2_magma_saddle_drake.js';
 import * as _p2Mod3 from './b6_p2_short_leg_hound.js';
 import * as _p2Mod4 from './b6_p2_stormfeather_hippogriff.js';
 import * as _p2Mod5 from './b6_p2_strider_featherbeast.js';
+import * as _p3Mod0 from './p3f_amber_ooze_companion.js';
+import * as _p3Mod1 from './p3f_antlered_stag_mount.js';
+import * as _p3Mod2 from './p3f_barded_warhorse.js';
+import * as _p3Mod3 from './p3f_crystal_shell_crab.js';
+import * as _p3Mod4 from './p3f_highland_pack_yak.js';
+import * as _p3Mod5 from './p3f_ironhorn_battle_ram.js';
+import * as _p3Mod6 from './p3f_nightshade_panther.js';
+import * as _p3Mod7 from './p3f_northland_frost_wolf.js';
+import * as _p3Mod8 from './p3f_russet_bush_fox.js';
+import * as _p3Mod9 from './p3f_sand_runner_lizard.js';
+import * as _p3Mod10 from './p3f_snowfield_white_ermine.js';
+import * as _p3Mod11 from './p3f_tabby_hearth_cat.js';
+import * as _p3Mod12 from './p3f_twin_hump_pack_camel.js';
+import * as _p3Mod13 from './p3f_verdant_gel_familiar.js';
 
 export { NINE_POLITY_IDS };
 
@@ -422,6 +436,20 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mnt_short_leg_hound: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.375 }), max: Object.freeze({ x: 0.165, y: 0.38, z: 0.375 }) }) }),
   c6_mnt_stormfeather_hippogriff: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.595, y: 0.0, z: -1.056 }), max: Object.freeze({ x: 1.595, y: 1.782, z: 1.056 }) }) }),
   c6_mnt_strider_featherbeast: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.31, y: 0.0, z: -0.91 }), max: Object.freeze({ x: 0.31, y: 1.92, z: 0.91 }) }) }),
+  c6_mnt_amber_ooze_companion: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.0115, bounds: Object.freeze({ min: Object.freeze({ x: -0.25875, y: 0.0, z: -0.2357 }), max: Object.freeze({ x: 0.25875, y: 0.5405, z: 0.2357 }) }), interactionSockets: [{"socketId": "familiar_core_touch", "socketType": "pet_interact", "localPosition": {"x": 0, "y": 0.38, "z": 0.2}}] }),
+  c6_mnt_antlered_stag_mount: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.49, y: 0.0, z: -1.2 }), max: Object.freeze({ x: 0.49, y: 2.46, z: 1.2 }) }) }),
+  c6_mnt_barded_warhorse: Object.freeze({ mod: _p3Mod2, creature: true, vs: 0.021, bounds: Object.freeze({ min: Object.freeze({ x: -0.3045, y: 0.0, z: -0.9765 }), max: Object.freeze({ x: 0.3045, y: 1.911, z: 0.9765 }) }) }),
+  c6_mnt_crystal_shell_crab: Object.freeze({ mod: _p3Mod3, creature: true, vs: 0.012, bounds: Object.freeze({ min: Object.freeze({ x: -0.378, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 0.378, y: 0.42, z: 0.3 }) }) }),
+  c6_mnt_highland_pack_yak: Object.freeze({ mod: _p3Mod4, creature: true, vs: 0.021, bounds: Object.freeze({ min: Object.freeze({ x: -0.5775, y: 0.0, z: -1.029 }), max: Object.freeze({ x: 0.5775, y: 1.596, z: 1.029 }) }), interactionSockets: [{"socketId": "saddle_rider_primary", "socketType": "mount_saddle", "localPosition": {"x": 0, "y": 0.7207, "z": -0.096}}, {"socketId": "flank_pack_pannier", "socketType": "cargo_pannier", "localPosition": {"x": 0.38, "y": 1.02, "z": -0.1}}] }),
+  c6_mnt_ironhorn_battle_ram: Object.freeze({ mod: _p3Mod5, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0.0, z: -1.05 }), max: Object.freeze({ x: 0.43, y: 1.48, z: 1.05 }) }) }),
+  c6_mnt_nightshade_panther: Object.freeze({ mod: _p3Mod6, creature: true, vs: 0.019, bounds: Object.freeze({ min: Object.freeze({ x: -0.2185, y: 0.0, z: -1.102 }), max: Object.freeze({ x: 0.2185, y: 1.102, z: 1.102 }) }) }),
+  c6_mnt_northland_frost_wolf: Object.freeze({ mod: _p3Mod7, creature: true, vs: 0.014, bounds: Object.freeze({ min: Object.freeze({ x: -0.161, y: 0.0, z: -0.735 }), max: Object.freeze({ x: 0.161, y: 0.868, z: 0.735 }) }) }),
+  c6_mnt_russet_bush_fox: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.1045, y: 0.0, z: -0.451 }), max: Object.freeze({ x: 0.1045, y: 0.528, z: 0.451 }) }), interactionSockets: [{"socketId": "companion_head_pat", "socketType": "pet_interact", "localPosition": {"x": 0, "y": 0.48, "z": 0.28}}] }),
+  c6_mnt_sand_runner_lizard: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0.0, z: -1.43 }), max: Object.freeze({ x: 0.29, y: 1.04, z: 1.43 }) }) }),
+  c6_mnt_snowfield_white_ermine: Object.freeze({ mod: _p3Mod10, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.0675, y: 0.0, z: -0.4125 }), max: Object.freeze({ x: 0.0675, y: 0.255, z: 0.4125 }) }) }),
+  c6_mnt_tabby_hearth_cat: Object.freeze({ mod: _p3Mod11, creature: true, vs: 0.009, bounds: Object.freeze({ min: Object.freeze({ x: -0.0855, y: 0.0, z: -0.3105 }), max: Object.freeze({ x: 0.0855, y: 0.45, z: 0.3105 }) }) }),
+  c6_mnt_twin_hump_pack_camel: Object.freeze({ mod: _p3Mod12, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0.0, z: -1.078 }), max: Object.freeze({ x: 0.495, y: 1.848, z: 1.078 }) }), interactionSockets: [{"socketId": "saddle_rider_primary", "socketType": "mount_saddle", "localPosition": {"x": 0, "y": 0.858, "z": 0}}, {"socketId": "flank_pack_pannier", "socketType": "cargo_pannier", "localPosition": {"x": 0.36, "y": 1.05, "z": 0}}] }),
+  c6_mnt_verdant_gel_familiar: Object.freeze({ mod: _p3Mod13, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.242, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.242, y: 0.528, z: 0.22 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

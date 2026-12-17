@@ -1,0 +1,74 @@
+{
+  "wave": "P3A18",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c5_wt_wep_ironthorn_bearded_breach_axe",
+      "file": "src/content/packs/weapons_tools/p3w_wep_ironthorn_bearded_breach_axe.js",
+      "status": "PASS",
+      "lod0V": 10980,
+      "lod1V": 3428,
+      "draws": 2,
+      "colors": 14,
+      "minY": 0,
+      "size": [
+        0.392,
+        1.384,
+        0.088
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_wep_morningstar_flanged_sun_mace",
+      "file": "src/content/packs/weapons_tools/p3w_wep_morningstar_flanged_sun_mace.js",
+      "status": "PASS",
+      "lod0V": 16704,
+      "lod1V": 5684,
+      "draws": 3,
+      "colors": 37,
+      "minY": 0,
+      "size": [
+        0.186,
+        0.738,
+        0.162
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_wep_steppe_wolfhead_recurved_chakram_whip",
+      "file": "src/content/packs/weapons_tools/p3w_wep_steppe_wolfhead_recurved_chakram_whip.js",
+      "status": "PASS",
+      "lod0V": 12016,
+      "lod1V": 3564,
+      "draws": 2,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.455,
+        0.077,
+        0.245
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_burrower_amethyst_staff",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_burrower_amethyst_staff.js",
+      "status": "PASS",
+      "lod0V": 15180,
+      "lod1V": 5420,
+      "draws": 4,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.19,
+        1.79,
+        0.19
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

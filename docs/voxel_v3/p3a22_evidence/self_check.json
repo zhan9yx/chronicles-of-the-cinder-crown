@@ -1,0 +1,74 @@
+{
+  "wave": "P3A22",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_mhg_sawclaw_reefcrab_switchaxe",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sawclaw_reefcrab_switchaxe.js",
+      "status": "PASS",
+      "lod0V": 22876,
+      "lod1V": 7796,
+      "draws": 4,
+      "colors": 26,
+      "minY": 0,
+      "size": [
+        0.52,
+        1.56,
+        0.12
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_sickletail_scorpion_saber",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sickletail_scorpion_saber.js",
+      "status": "PASS",
+      "lod0V": 10200,
+      "lod1V": 5068,
+      "draws": 4,
+      "colors": 53,
+      "minY": 0,
+      "size": [
+        0.296,
+        1.136,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_sicklewind_twintail_blades",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_sicklewind_twintail_blades.js",
+      "status": "PASS",
+      "lod0V": 11140,
+      "lod1V": 3312,
+      "draws": 3,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.42,
+        0.063,
+        0.259
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_mhg_thunderhoof_capacitor_halberd",
+      "file": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_thunderhoof_capacitor_halberd.js",
+      "status": "PASS",
+      "lod0V": 15032,
+      "lod1V": 4848,
+      "draws": 4,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.4,
+        1.96,
+        0.09
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,566 @@
+/**
+ * @file src/content/packs/cultures/marches_ironthorn/p3f_frostspine_watch_mastiff.js
+ * Session 5 Phase 3 - Wave P3F26 - Seat neon02
+ *
+ * Asset: `c3_it_pet_frostspine_watch_mastiff`
+ * Pack: `pack_c3_culture_marches_ironthorn`
+ * Name: 北境巡防獒犬 / Frostspine Frontier Watch Mastiff
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted heavy-boned northern frontier guard mastiff (`axialProfile`, `sculptor`,
+ *   `loftSocketPlug`) with thick iron-grey and charcoal-black winter coat, shaggy frosty-silver
+ *   ruff and chest mane, dark mask, golden-amber watch eyes, folded triangular mastiff drop ears
+ *   (`ear_L/R`), and lush 3-segment plumed tail (`tail_0 -> tail_1 -> tail_2`).
+ * - Wide riveted leather anti-wolf spiked guard collar (`neck_0`) studded with forged steel
+ *   conical spikes, iron rivets, and a garrison leash D-ring (`metallic_forged`), paired with a
+ *   reinforced patrol chest harness across the broad brisket.
+ * - Full carnivore oral cavity, tongue & prominent canine fangs via `oralSculpt`
+ *   (`oral: mouth.meta`) with articulated `jaw`.
+ * - Four heavy 3-segment snow-mastiff legs ending in wide clawed paws
+ *   (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) grounded strictly flush at `y = 0` on both LOD0 and
+ *   LOD1, wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'canid'`),
+ *   with generous neck/head pitch so `graze` lowers the muzzle toward the ground.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'c3_it_pet_frostspine_watch_mastiff';
+export const PACK_ID = 'pack_c3_culture_marches_ironthorn';
+export const VOXEL_SIZE = 0.02;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'attack_bite',
+  'attack_pounce',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.54,
+  sway: 0.048,
+  lateral: 0.03,
+  counter: 0.044,
+  tailLag: 0.66,
+  crestLag: 0.24,
+  breathHz: 0.42,
+  breath: 0.015,
+  curiosity: 0.28,
+  idle: 'guard',
+  windup: 0.28,
+  strike: 0.14,
+  recovery: 0.36,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Iron-grey & charcoal frontier winter mastiff + spiked leather collar palette (never 0)
+const PAL = Object.freeze({
+  coatCharcoal: 0x1e242b,
+  coatDark: 0x2d3540,
+  coatIron: 0x45505e,
+  coatSlate: 0x647080,
+  ruffSilver: 0x9aa6b5,
+  ruffFrost: 0xc8d2de,
+  bellyAsh: 0xb0bac7,
+  maskInk: 0x161a20,
+  noseWet: 0x14171c,
+  eyeAmber: 0xf59e0b,
+  eyePupil: 0x1a1510,
+  eyeGlint: 0xfff8dc,
+  clawDark: 0x1d1f24,
+  padDark: 0x2b2d33,
+  collarLeather: 0x523522,
+  collarDeep: 0x382215,
+  harnessDark: 0x422a1b,
+  spikeSteel: 0xb6c4d4,
+  spikeEdge: 0xdbe5f0,
+  ironRivet: 0x8f9eb0,
+  fangIvory: 0xf8f4e8,
+  throat: 0x4a1c24,
+  palate: 0x993e50,
+  gum: 0xbd596b,
+  tongue: 0xe3768a,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function shadeMastiffCoat(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Frosty silver-ash chest & underbelly fur
+  if (v < -0.34) return n > 0.45 ? PAL.ruffSilver : PAL.bellyAsh;
+  // Thick charcoal-black dorsal saddle mantle along spine
+  if (v > 0.36) return n > 0.55 ? PAL.coatCharcoal : PAL.coatDark;
+  // Shaggy iron-grey & frost-tipped flanks
+  return n > 0.72 ? PAL.coatSlate : n > 0.3 ? PAL.coatIron : PAL.coatDark;
+}
+
+function shadeRuffFur(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  if (v > 0.42) return n > 0.5 ? PAL.coatCharcoal : PAL.coatDark;
+  if (v < -0.15) return n > 0.45 ? PAL.ruffFrost : PAL.ruffSilver;
+  return n > 0.58 ? PAL.ruffSilver : n > 0.25 ? PAL.coatSlate : PAL.coatIron;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.26], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.26], ry: [-0.28, 0.28], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 1.08], ry: [-0.46, 0.46], rz: [-0.26, 0.26] }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.72], ry: [-0.5, 0.5], rz: [-0.28, 0.28] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.58], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.34], ry: [-0.3, 0.3], rz: [-0.24, 0.34] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.34], ry: [-0.3, 0.3], rz: [-0.34, 0.24] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.44], ry: [-0.52, 0.52], rz: [-0.34, 0.34] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.44, 0.48], ry: [-0.56, 0.56], rz: [-0.38, 0.38] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.48, 0.52], ry: [-0.6, 0.6], rz: [-0.4, 0.4] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.74, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.9, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.74, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.9, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.72, 0.76], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.72, 0.76], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
+});
+
+// Canid motionFit: 4 wide snow-mastiff paw 3-bone chains resting flush at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.0 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Broad-chested frontier watch mastiff axial profile [z, centreY, rx, ry] (-23 to +36)
+const MASTIFF_PROFILE = axialProfile([
+  [-23, 27.5, 5.2, 5.0],
+  [-17, 29.0, 9.8, 9.2],
+  [-6, 29.2, 10.6, 9.8],
+  [5, 30.2, 12.2, 11.4],
+  [13, 32.2, 11.2, 10.8],
+  [19, 35.6, 9.4, 9.2],
+  [24, 37.8, 7.6, 7.4],
+  [29, 36.8, 6.2, 5.8],
+  [33, 35.0, 4.8, 4.4],
+  [36, 34.0, 3.8, 3.5],
+]);
+
+// Material-aware bone sculptor for forged iron anti-wolf collar spikes, rivets & harness rings
+function createMaterialPart(rigHandle) {
+  return (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = 1) => {
+        if (color) g.set(x - a, y - b, z - c, color, mat);
+      };
+      const rod = (nodes, color, mat = 1) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, material: mat, stepsPerSeg: 44 }
+        );
+      };
+      const loft = (profile, start, end, shade) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else point(x, y, z, res, 1);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
+}
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const res = fn(x, y, z);
+        if (res == null) continue;
+        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+        else point(x, y, z, res, mat);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(MASTIFF_PROFILE, {
+    hinge: [0, 32.0, 27],
+    lip: () => 33.0,
+    tip: 35,
+    baleen: false,
+    skin: (x, y, z) => (z >= 30 ? PAL.maskInk : shadeMastiffCoat(x, y, z, 0)),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+  const partMat = createMaterialPart(rigHandle);
+
+  const plugTorso = loftSocketPlug(MASTIFF_PROFILE, -6, -1, 0.28, 2);
+  const plugNeck = loftSocketPlug(MASTIFF_PROFILE, 13, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(MASTIFF_PROFILE, 23, -1, 0.36, 2);
+
+  // 1. PELVIS: Sturdy heavy-furred hindquarters
+  part('pelvis', 'root', [0, 28.5, -14], [-12, 18, -25], [12, 41, -4], ({ loft }) => {
+    loft(MASTIFF_PROFILE, -23, -6, (x, y, z, v) => shadeMastiffCoat(x, y, z, v));
+  });
+
+  // 2. TORSO: Deep barrel chest, thick shaggy frost-grey winter ruff & Ironthorn patrol chest harness
+  partMat('torso', 'pelvis', [0, 29.5, -6], [-15, 17, -11], [15, 44, 17], ({ point, loft }) => {
+    plugTorso.draw(loft, (x, y, z) => shadeMastiffCoat(x, y, z, 0));
+    loft(MASTIFF_PROFILE, -6, 13, (x, y, z, v) => {
+      if (z >= 7) return shadeRuffFur(x, y, z, v);
+      return shadeMastiffCoat(x, y, z, v);
+    });
+
+    // Shaggy frost-tipped shoulder mane tufts over broad chest & withers (z = 6..13)
+    for (let z = 6; z <= 13; z++) {
+      const [cy, rx, ry] = MASTIFF_PROFILE(z);
+      for (let a = -80; a <= 80; a += 10) {
+        const rad = (a * Math.PI) / 180;
+        const fx = Math.round(Math.sin(rad) * (rx + 1.0));
+        const fy = Math.round(cy + Math.cos(rad) * (ry + 1.0));
+        point(fx, fy, z, shadeRuffFur(fx, fy, z, Math.cos(rad)));
+      }
+    }
+
+    // Ironthorn frontier patrol leather chest harness strap & forged iron brisket medallion (z = 1..3 & chest)
+    for (let a = 0; a < 44; a++) {
+      const ang = (a / 44) * Math.PI * 2;
+      const hx = Math.round(Math.cos(ang) * 12.6);
+      const hy = Math.round(30.2 + Math.sin(ang) * 11.8);
+      point(hx, hy, 2, PAL.harnessDark);
+      point(hx, hy, 3, PAL.harnessDark);
+    }
+    // Forged iron patrol harness plate on the dorsal back (z = 1..4)
+    fillBox(point, -2, 42, 1, 2, 43, 4, (x, y, z) => {
+      if (Math.abs(x) === 2 && (z === 1 || z === 4)) return null;
+      return [PAL.ironRivet, 'metallic_forged'];
+    });
+  });
+
+  // 3. NECK_0: Massive lion-like mastiff ruff + wide riveted leather anti-wolf spiked guard collar
+  partMat('neck_0', 'torso', [0, 32, 13], [-15, 20, 10], [15, 50, 25], ({ point, loft }) => {
+    plugNeck.draw(loft, (x, y, z) => shadeRuffFur(x, y, z, 0));
+    loft(MASTIFF_PROFILE, 13, 23, (x, y, z, v) => shadeRuffFur(x, y, z, v));
+
+    // Wide riveted leather anti-wolf guard collar wrapped around neck (z = 17..21)
+    for (let z = 17; z <= 21; z++) {
+      const [cy, rx, ry] = MASTIFF_PROFILE(z);
+      const isEdge = z === 17 || z === 21;
+      for (let deg = 0; deg < 360; deg += 6) {
+        const rad = (deg * Math.PI) / 180;
+        const cx = Math.round(Math.cos(rad) * (rx + 1.3));
+        const cyCol = Math.round(cy + Math.sin(rad) * (ry + 1.3));
+        point(cx, cyCol, z, isEdge ? PAL.collarDeep : PAL.collarLeather);
+      }
+    }
+
+    // Eight forged steel anti-wolf conical spikes bristling around the collar ring (z = 19)
+    const [colCy, colRx, colRy] = MASTIFF_PROFILE(19);
+    for (let k = 0; k < 8; k++) {
+      const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      for (let step = 1; step <= 3; step++) {
+        const sx = Math.round(dx * (colRx + 1.2 + step));
+        const sy = Math.round(colCy + dy * (colRy + 1.2 + step));
+        point(sx, sy, 19, step === 3 ? PAL.spikeEdge : PAL.spikeSteel, 'metallic_forged');
+        if (step === 1) {
+          point(sx, sy, 18, PAL.ironRivet, 'metallic_forged');
+          point(sx, sy, 20, PAL.ironRivet, 'metallic_forged');
+        }
+      }
+    }
+
+    // Garrison iron leash D-ring hanging at the underside of the collar (z = 21..22)
+    fillBox(point, -1, Math.round(colCy - colRy - 3), 21, 1, Math.round(colCy - colRy - 1), 22, (x, y) => {
+      if (x === 0 && y === Math.round(colCy - colRy - 2)) return null;
+      return [PAL.spikeSteel, 'metallic_forged'];
+    });
+  });
+
+  // 4. HEAD: Broad square-muzzled mastiff skull, dark mask, frosty brow pips, golden watch eyes & fangs
+  part('head', 'neck_0', [0, 37.5, 23], [-9, 29, 20], [9, 47, 38], ({ point, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeRuffFur(x, y, z, 0));
+    loft(MASTIFF_PROFILE, 23, 36, (x, y, z, v, u, depth) => {
+      if (z >= 27) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      // Broad charcoal-black mastiff facial mask & square wet nose
+      if (z >= 35 && Math.abs(x) <= 2 && y >= 34 && y <= 36) return PAL.noseWet;
+      if (z >= 31) return PAL.maskInk;
+      // Characteristic frosty-silver eyebrow pips above amber eyes
+      if (z >= 28 && z <= 30 && Math.abs(x) >= 2 && Math.abs(x) <= 4 && y >= 41 && y <= 42) {
+        return PAL.ruffFrost;
+      }
+      return shadeMastiffCoat(x, y, z, v);
+    });
+
+    // Upper carnivore fangs & carnassials via oralSculpt
+    mouth.dentition({ point }, true);
+    point(-2, 32, 34, PAL.fangIvory);
+    point(-2, 31, 34, PAL.fangIvory);
+    point(2, 32, 34, PAL.fangIvory);
+    point(2, 31, 34, PAL.fangIvory);
+
+    // Watchful golden-amber mastiff eyes with crisp glints
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5 - 1, 38, 29, s * 5 + 1, 40, 31, (x, y, z) => {
+        if (y === 40 && z === 31 && x === s * 5) return PAL.eyeGlint;
+        if (y === 39 && z === 31 && Math.abs(x) === 5) return PAL.eyePupil;
+        return PAL.eyeAmber;
+      });
+    }
+  });
+
+  // 5. JAW: Powerful articulated mastiff lower jaw with lower canine fangs via oralSculpt
+  part('jaw', 'head', [0, 32.0, 27], [-5, 28, 26], [5, 35, 36], ({ point, rod, loft }) => {
+    loft(MASTIFF_PROFILE, 27, 35, mouth.lower);
+    mouth.dentition({ point }, false);
+    mouth.condyle({ point, rod });
+    point(-2, 32, 33, PAL.fangIvory);
+    point(2, 32, 33, PAL.fangIvory);
+  });
+
+  // 6 & 7. EAR_L / EAR_R: Thick charcoal-dark folded triangular mastiff drop ears
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -11 : 5;
+    const hiX = s < 0 ? -5 : 11;
+    part(`ear_${side}`, 'head', [s * 6, 42, 25], [loX, 34, 22], [hiX, 44, 29], ({ point }) => {
+      for (let dy = 0; dy <= 7; dy++) {
+        const t = dy / 7;
+        const cy = 42 - dy;
+        const cx = s * (6.2 + Math.sin(t * Math.PI) * 2.2);
+        const halfZ = Math.max(1.0, (1 - t * 0.55) * 2.5);
+        for (let z = Math.round(25.5 - halfZ); z <= Math.round(25.5 + halfZ); z++) {
+          point(Math.round(cx), cy, z, dy >= 4 ? PAL.maskInk : PAL.coatCharcoal);
+          point(Math.round(cx - s), cy, z, PAL.coatDark);
+        }
+      }
+    });
+  }
+
+  // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Thick plumed winter mastiff hanging/sweeping tail
+  part('tail_0', 'pelvis', [0, 29, -23], [-5, 22, -29], [5, 34, -21], ({ rod }) => {
+    rod(
+      [
+        [0, 29, -23, 3.0],
+        [0, 26, -26, 2.8],
+        [0, 23, -27.5, 2.6],
+      ],
+      PAL.coatCharcoal
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 23, -27.5], [-4, 15, -31], [4, 25, -25], ({ rod }) => {
+    rod(
+      [
+        [0, 23, -27.5, 2.6],
+        [0, 19.5, -28.8, 2.7],
+        [0, 16, -29.2, 2.5],
+      ],
+      PAL.coatIron
+    );
+  });
+
+  part('tail_2', 'tail_1', [0, 16, -29.2], [-4, 10, -32], [4, 18, -26], ({ rod }) => {
+    rod(
+      [
+        [0, 16, -29.2, 2.4],
+        [0, 13.5, -29.5, 2.2],
+        [0, 11.5, -28.5, 1.5],
+      ],
+      PAL.ruffSilver
+    );
+  });
+
+  // 11..22. FOUR HEAVY 3-SEGMENT SNOW-MASTIFF LEGS WITH WIDE CLAWED PAWS FLUSH AT Y = 0
+  const legSpecs = [
+    { id: 'FL', sx: -7, hipZ: 9, kneeZ: 8, ankleZ: 9, isRear: false },
+    { id: 'FR', sx: 7, hipZ: 9, kneeZ: 8, ankleZ: 9, isRear: false },
+    { id: 'BL', sx: -7, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+    { id: 'BR', sx: 7, hipZ: -14, kneeZ: -17, ankleZ: -15, isRear: true },
+  ];
+
+  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
+    const uLo = [sx - 5, 11, Math.min(hipZ, kneeZ) - 5];
+    const uHi = [sx + 5, 29, Math.max(hipZ, kneeZ) + 5];
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 25, hipZ], uLo, uHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 25, hipZ, isRear ? 4.4 : 4.0],
+          [sx, 19, Math.round((hipZ + kneeZ) * 0.5), 3.3],
+          [sx, 13, kneeZ, 2.7],
+        ],
+        (x, y) => (y <= 16 ? PAL.coatIron : PAL.coatDark)
+      );
+    });
+
+    const lLo = [sx - 4, 3, Math.min(kneeZ, ankleZ) - 4];
+    const lHi = [sx + 4, 15, Math.max(kneeZ, ankleZ) + 4];
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 13, kneeZ], lLo, lHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 13, kneeZ, 2.6],
+          [sx, 8, Math.round((kneeZ + ankleZ) * 0.5), 2.4],
+          [sx, 4, ankleZ, 2.3],
+        ],
+        (x, y) => (y <= 7 ? PAL.ruffSilver : PAL.coatSlate)
+      );
+    });
+
+    const pLo = [sx - 4, 0, ankleZ - 3];
+    const pHi = [sx + 4, 6, ankleZ + 5];
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point, rod }) => {
+      rod(
+        [
+          [sx, 4, ankleZ, 2.3],
+          [sx, 2.5, ankleZ + 0.6, 2.4],
+        ],
+        PAL.ruffSilver
+      );
+      // Wide snow-ready mastiff paws & dark claws resting strictly flush at y = 0..2 (survives LOD1 step=2)
+      fillBox(point, sx - 3, 0, ankleZ - 1, sx + 3, 2, ankleZ + 4, (x, y, z) => {
+        if (Math.abs(x - sx) === 3 && (z === ankleZ - 1 || z === ankleZ + 4)) return null;
+        if (z === ankleZ + 4 && y === 0) {
+          return Math.abs(x - sx) === 1 || x === sx ? PAL.clawDark : null;
+        }
+        if (y === 0) return PAL.padDark;
+        return PAL.ruffFrost;
+      });
+    });
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '北境巡防獒犬',
+  nameEn: 'Frostspine Frontier Watch Mastiff',
+  lore: '铁荆边塞军营繁育的魁梧抗寒长毛巡防巨獒，披挂铁灰与炭黑相间的浓密冬毛，颈戴防狼刺铆钉宽皮护领，胸廓雄壮、雪掌宽厚，风雪夜守营巡防沉稳忠诚。',
+  category: 'pet',
+  domain: 'cultures',
+  rigCategory: 'quadruped',
+  sizeTier: 'medium_herd_predator',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['pet', 'companion', 'marches_ironthorn', 'watch_mastiff', 'spiked_collar']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

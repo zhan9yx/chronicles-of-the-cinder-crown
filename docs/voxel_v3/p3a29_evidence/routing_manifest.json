@@ -1,0 +1,29 @@
+{
+  "wave": "P3A29",
+  "routes": [
+    {
+      "id": "c3_gh_wep_whalebone_boarding_harpoon",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "module": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c3_ms_inst_abbey_chime_psaltery",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "module": "src/content/packs/cultures/kingdom_morningstar/p3w_inst_abbey_chime_psaltery.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c3_ms_wep_sunblade_ceremonial_claymore",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "module": "src/content/packs/cultures/kingdom_morningstar/p3w_wep_sunblade_ceremonial_claymore.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c3_it_inst_antler_bowed_tagelharpa",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "module": "src/content/packs/cultures/marches_ironthorn/p3w_inst_antler_bowed_tagelharpa.js",
+      "owner": "neon04"
+    }
+  ]
+}

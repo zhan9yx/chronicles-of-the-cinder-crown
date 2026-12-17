@@ -1,0 +1,516 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_blossom_butterflies.js
+ * Session 5 Phase 3 (Wave P3F05 / Seat neon03) standalone Creature V3.2 module:
+ * `c10_amb_blossom_butterflies` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Sculpted Wildflower Meadow Butterfly Cluster (`花丛彩蝶群`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` slender obsidian-and-gold
+ *   thorax, segmented abdomen (`tail_0` -> `tail_1`), and compound-eyed head.
+ * - `oralSculpt` articulated curled nectar-sipping proboscis (`oral: mouth.meta`).
+ * - Full 4-segment articulated swallowtail wings (`wing_L_shoulder`, `wing_L_inner`,
+ *   `wing_L_wrist`, `wing_L_tip` and `wing_R_*`) patterned in warm orange-gold,
+ *   iridescent sky-blue scale eyespots, cream margin pearls, and obsidian veins.
+ * - Clubbed sweeping antennae (`ear_L`, `ear_R`) and delicate landing legs grounded
+ *   flush at y = 0, wired with `JointConstraints` and `MOTION_FIT`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c10_amb_blossom_butterflies';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.0058;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'graze',
+  'sleep',
+  'attack',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  idle: 'perch',
+  strideHz: 2.6,
+  breathHz: 0.72,
+  breath: 0.012,
+  sway: 0.048,
+  lateral: 0.026,
+  counter: 0.052,
+  tailLag: 0.36,
+  crestLag: 0.22,
+  curiosity: 0.24,
+  windup: 0.28,
+  strike: 0.16,
+  recovery: 0.34,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'humanoid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'L',
+      chain: Object.freeze(['leg_L_upper', 'leg_L_lower', 'leg_L_foot']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'R',
+      chain: Object.freeze(['leg_R_upper', 'leg_R_lower', 'leg_R_foot']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'proboscis',
+      bone: 'head',
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 6 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'wing_tip_l',
+      bone: 'wing_L_tip',
+      at: Object.freeze([-10 * VOXEL_SIZE, 0, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'wing_tip_r',
+      bone: 'wing_R_tip',
+      at: Object.freeze([10 * VOXEL_SIZE, 0, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const BUTTERFLY_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.28, 0.28], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.45], ry: [-0.42, 0.42], rz: [-0.25, 0.25] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.55], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.3, 0.3], ry: [-0.3, 0.3], rz: [-0.4, 0.4] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.3, 0.3], ry: [-0.3, 0.3], rz: [-0.4, 0.4] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.35], ry: [-0.35, 0.35], rz: [-0.25, 0.25] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.32, 0.38], ry: [-0.4, 0.4], rz: [-0.28, 0.28] }),
+  wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.35, 0.35], ry: [-0.32, 0.32], rz: [-1.15, 0.95] }),
+  wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.28, 0.28], ry: [-0.25, 0.25], rz: [-0.85, 0.75] }),
+  wing_L_wrist: jointLimits('wing_L_wrist', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.65, 0.65] }),
+  wing_L_tip: jointLimits('wing_L_tip', false, { rx: [-0.22, 0.22], ry: [-0.2, 0.2], rz: [-0.55, 0.55] }),
+  wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.35, 0.35], ry: [-0.32, 0.32], rz: [-0.95, 1.15] }),
+  wing_R_inner: jointLimits('wing_R_inner', false, { rx: [-0.28, 0.28], ry: [-0.25, 0.25], rz: [-0.75, 0.85] }),
+  wing_R_wrist: jointLimits('wing_R_wrist', false, { rx: [-0.25, 0.25], ry: [-0.22, 0.22], rz: [-0.65, 0.65] }),
+  wing_R_tip: jointLimits('wing_R_tip', false, { rx: [-0.22, 0.22], ry: [-0.2, 0.2], rz: [-0.55, 0.55] }),
+  leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.2, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_L_foot: jointLimits('leg_L_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
+  leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.2, 0.85], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+  leg_R_foot: jointLimits('leg_R_foot', false, { rx: [-0.45, 0.45], ry: [-0.12, 0.12], rz: [-0.15, 0.15] }),
+});
+
+const PAL = Object.freeze({
+  obsidian: 0x181a24,
+  chitinDark: 0x262a38,
+  thoraxGold: 0x997028,
+  abdomenStripe: 0xc98a2e,
+  orangeDeep: 0xd96b14,
+  orangeMain: 0xf49624,
+  goldBright: 0xffbe3d,
+  sunCream: 0xfee68a,
+  skyDeep: 0x1c69a8,
+  skyMain: 0x3ba8e6,
+  skyBright: 0x7ed4ff,
+  pearlSpot: 0xfbf6e8,
+  eyeAmber: 0x6b3a16,
+  eyeGlint: 0xffe49c,
+  proboscis: 0x36241a,
+  petalPink: 0xf08ab4,
+  petalCenter: 0xf7d046,
+  stemGreen: 0x3f7a38,
+  gum: 0x523222,
+  palate: 0x362016,
+  tongue: 0x855032,
+});
+
+function hash3(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Continuous axial profile from slender abdomen tip (z = -24) through velvety thorax to head (z = 14)
+const BODY_PROFILE = axialProfile([
+  [-24, 14.4, 1.2, 1.2],
+  [-18, 15.2, 2.2, 2.2],
+  [-10, 16.0, 2.6, 2.5],
+  [-4, 16.8, 3.0, 3.0],
+  [2, 17.6, 4.0, 4.0],
+  [7, 18.0, 3.6, 3.6],
+  [11, 18.2, 3.2, 3.2],
+  [14, 17.8, 2.0, 2.0],
+]);
+
+function bodyShade(x, y, z, v = 0) {
+  const n = hash3(x + 3, y + 11, z + 23);
+  if (z < -4 && Math.abs(z) % 4 === 0 && v < 0.35) {
+    return PAL.abdomenStripe;
+  }
+  if (z >= -2 && z <= 8 && v > 0.45 && n > 0.42) {
+    return PAL.thoraxGold;
+  }
+  return n > 0.65 ? PAL.chitinDark : PAL.obsidian;
+}
+
+function shadeButterflyWing(x, y, z, ax, zMin, zMax) {
+  const spanT = Math.min(1, Math.max(0, (ax - 3) / 30));
+  const chordT = Math.min(1, Math.max(0, (z - zMin) / Math.max(1, zMax - zMin)));
+  const isEdge = z <= zMin + 1.4 || z >= zMax - 1.4 || ax >= 31;
+  // Crisp obsidian-black margin rim studded with cream pearl dots
+  if (isEdge) {
+    if ((Math.abs(Math.round(z)) + Math.abs(Math.round(ax))) % 4 === 0 && ax >= 12) {
+      return PAL.pearlSpot;
+    }
+    return PAL.obsidian;
+  }
+  // Radiating dark obsidian wing veins from thoracic root
+  const angle = Math.atan2(z - 1, Math.max(1, ax - 2));
+  const veinWave = Math.abs(Math.sin(angle * 7.5));
+  if (veinWave < 0.095) return PAL.obsidian;
+
+  // Iridescent sky-blue swallowtail ocelli / eyespot bands on outer-mid wing & hindwing lobe
+  const foreSpot = Math.hypot(ax - 21, z - 8);
+  const hindSpot = Math.hypot(ax - 15, z + 11);
+  if (foreSpot < 4.2 || hindSpot < 4.6) {
+    const d = Math.min(foreSpot, hindSpot);
+    if (d < 1.6) return PAL.skyBright;
+    if (d < 3.0) return PAL.skyMain;
+    return PAL.skyDeep;
+  }
+  // Sky-blue iridescent dorsal shimmer crescent near inner hindwing
+  if (chordT < 0.34 && spanT > 0.25 && spanT < 0.72) {
+    return hash3(x, y, z) > 0.55 ? PAL.skyBright : PAL.skyMain;
+  }
+  // Warm sunlit orange-gold gradient across primary forewing membrane
+  if (spanT < 0.26) return PAL.orangeDeep;
+  if (spanT > 0.72) return PAL.goldBright;
+  return hash3(x, y, z) > 0.62 ? PAL.sunCream : PAL.orangeMain;
+}
+
+function sculptWingSegment(draw, side, xStart, xEnd, yBase, yLift) {
+  const steps = Math.abs(xEnd - xStart);
+  for (let i = 0; i <= steps; i++) {
+    const t = steps === 0 ? 0 : i / steps;
+    const x = Math.round(xStart + (xEnd - xStart) * t);
+    const ax = Math.abs(x);
+    const spanT = Math.min(1, Math.max(0, (ax - 3) / 30));
+    // Sweeping swallowtail forewing leading edge & scalloped hindwing trailing edge
+    const zMax = Math.round(6 + Math.sin(spanT * Math.PI * 0.85) * 14 + spanT * 4);
+    const scallop = Math.sin(spanT * Math.PI * 3.0) * 2.2;
+    const zMin = Math.round(-6 - Math.sin(spanT * Math.PI * 0.92) * 13 + scallop);
+    const yCenter = Math.round(yBase + (yLift - yBase) * t);
+
+    for (let z = zMin; z <= zMax; z++) {
+      // Sculpted swallowtail notch cutout between forewing and hindwing near outer margin
+      if (ax > 23 && z < -2 && z > -6) continue;
+      const thick = ax < 9 && Math.abs(z) < 4 ? 1 : 0;
+      for (let dy = -thick; dy <= 0; dy++) {
+        const y = yCenter + dy;
+        draw.point(x, y, z, shadeButterflyWing(x, y, z, ax, zMin, zMax));
+      }
+    }
+  }
+}
+
+function applyMaterialChannel(node, channelKey) {
+  if (!node || !Array.isArray(node.buffers)) return;
+  for (const buf of node.buffers) {
+    buf.materialKey = channelKey;
+  }
+}
+
+function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Delicate nectar-sipping mouth & curled proboscis via oralSculpt
+  const mouth = oralSculpt(BODY_PROFILE, {
+    hinge: [0, 17.2, 11],
+    lip: (z) => 17.2 - 0.1 * (z - 11),
+    tip: 14,
+    skin: (x, y, z, ny) => bodyShade(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plugs along thorax, head, and segmented abdomen
+  const plugHead = loftSocketPlug(BODY_PROFILE, 8, 1, 0.36, 2);
+  const plugTail0 = loftSocketPlug(BODY_PROFILE, -4, -1, 0.36, 2);
+  const plugTail1 = loftSocketPlug(BODY_PROFILE, -14, -1, 0.36, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'avian', rigCtx, {
+    oral: mouth.meta,
+    limits: BUTTERFLY_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      const flapping = clip === 'fly_flap' || clip === 'takeoff' || clip === 'run' || clip === 'special';
+      const flapHz = flapping ? 11.5 : 3.2;
+      const flapAmp = flapping ? 0.68 : clip === 'fly_glide' ? 0.12 : 0.24;
+      if (n.name.startsWith('wing_')) {
+        const phase = n.name.endsWith('_tip') ? 0.55 : n.name.endsWith('_wrist') ? 0.35 : n.name.endsWith('_inner') ? 0.18 : 0;
+        n.rotation.z += n.side * flapAmp * Math.sin(t * flapHz - phase);
+      } else if (clip === 'graze' && (n.name === 'head' || n.name === 'jaw')) {
+        n.rotation.x += 0.28 + 0.08 * Math.sin(4.0 * t);
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO (velvety obsidian thorax with golden pollen tufts, z = -4..8)
+  part('torso', 'root', [0, 18, 2], [-6, 12, -6], [6, 23, 10], (draw) => {
+    draw.loft(BODY_PROFILE, -4, 8, bodyShade);
+  });
+
+  // 2. HEAD (large iridescent compound eyes & oralSculpt upper mouth)
+  part('head', 'torso', [0, 18, 8], [-6, 13, 6], [6, 23, 16], (draw) => {
+    plugHead.draw(draw.loft, PAL.obsidian);
+    draw.loft(BODY_PROFILE, 8, 14, mouth.upper);
+    mouth.dentition(draw, true);
+    // Large rounded compound eyes with sunlit glint
+    for (const s of [-1, 1]) {
+      draw.rod([[s * 2.6, 18.4, 11.2, 1.8], [s * 3.0, 18.6, 12.2, 1.5]], PAL.eyeAmber);
+      draw.point(Math.round(s * 3.2), 19, 13, PAL.eyeGlint);
+    }
+  });
+
+  // 3. JAW (articulated curled nectar-sipping proboscis carved by oralSculpt)
+  part('jaw', 'head', [0, 17, 11], [-3, 10, 10], [3, 19, 19], (draw) => {
+    draw.loft(BODY_PROFILE, 10, 14, mouth.lower);
+    mouth.condyle(draw);
+    // Delicate spiral curled proboscis unfurling forward and downward
+    draw.rod(
+      [
+        [0, 16.5, 13.5, 0.8],
+        [0, 14.5, 16.2, 0.7],
+        [0, 12.6, 16.8, 0.7],
+        [0, 12.0, 14.8, 0.7],
+        [0, 13.4, 14.2, 0.6],
+      ],
+      PAL.proboscis,
+    );
+  });
+
+  // 4. ANTENNAE (`ear_L`, `ear_R`): Delicate sweeping club-tipped butterfly antennae
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(`ear_${side}`, 'head', [s * 2, 20, 12], [s * 2 - 9, 19, 11], [s * 2 + 9, 31, 23], (draw) => {
+      draw.rod(
+        [
+          [s * 1.8, 20.4, 12.2, 0.75],
+          [s * 4.5, 24.0, 15.8, 0.7],
+          [s * 7.2, 27.5, 19.2, 0.7],
+          [s * 8.4, 29.0, 21.0, 1.15], // Clubbed antenna tip
+        ],
+        (x, y) => (y >= 28 ? PAL.goldBright : PAL.obsidian),
+      );
+    });
+  }
+
+  // 5. SEGMENTED ABDOMEN (`tail_0` -> `tail_1`)
+  part('tail_0', 'torso', [0, 17, -4], [-4, 12, -16], [4, 21, -2], (draw) => {
+    plugTail0.draw(draw.loft, PAL.obsidian);
+    draw.loft(BODY_PROFILE, -14, -4, bodyShade);
+  });
+  part('tail_1', 'tail_0', [0, 16, -14], [-4, 12, -25], [4, 19, -12], (draw) => {
+    plugTail1.draw(draw.loft, PAL.obsidian);
+    draw.loft(BODY_PROFILE, -24, -14, bodyShade);
+  });
+
+  // 6. FULL 4-SEGMENT ARTICULATED WINGS (`wing_L_shoulder/inner/wrist/tip` & `wing_R_*`)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+
+    part(`wing_${side}_shoulder`, 'torso', [s * 3, 19, 2], [s < 0 ? -12 : 2, 16, -18], [s < 0 ? -2 : 12, 24, 18], (draw) => {
+      sculptWingSegment(draw, s, s * 3, s * 10, 19, 21);
+    });
+
+    part(`wing_${side}_inner`, `wing_${side}_shoulder`, [s * 10, 21, 2], [s < 0 ? -20 : 9, 18, -22], [s < 0 ? -9 : 20, 26, 22], (draw) => {
+      sculptWingSegment(draw, s, s * 10, s * 18, 21, 23);
+    });
+
+    part(`wing_${side}_wrist`, `wing_${side}_inner`, [s * 18, 23, 2], [s < 0 ? -27 : 17, 20, -22], [s < 0 ? -17 : 27, 28, 24], (draw) => {
+      sculptWingSegment(draw, s, s * 18, s * 25, 23, 25);
+    });
+
+    part(`wing_${side}_tip`, `wing_${side}_wrist`, [s * 25, 25, 2], [s < 0 ? -35 : 24, 22, -16], [s < 0 ? -24 : 35, 30, 24], (draw) => {
+      sculptWingSegment(draw, s, s * 25, s * 33, 25, 27);
+    });
+  }
+
+  // 7. DELICATE LANDING LEGS & BLOSSOM PERCH PADS FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const lx = s * 3.0;
+
+    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 7, -4], [lx + 4, 16, 7], (draw) => {
+      draw.rod([[lx, 14.5, 2.0, 1.0], [lx + s * 1.4, 9.0, 2.8, 0.9]], PAL.obsidian);
+    });
+
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1.4, 9, 3], [lx - 4, 2, -2], [lx + 5, 11, 7], (draw) => {
+      draw.rod([[lx + s * 1.4, 9.2, 2.8, 0.9], [lx + s * 2.0, 3.0, 3.2, 0.85]], PAL.chitinDark);
+    });
+
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2.0, 3, 3], [lx - 5, 0, -3], [lx + 6, 5, 9], (draw) => {
+      // Tarsal claws resting on a tiny wildflower blossom petal pad flush at y = 0
+      draw.rod([[lx + s * 2.0, 3.0, 3.2, 0.8], [lx + s * 2.0, 1.2, 4.4, 0.8]], PAL.obsidian);
+      draw.rod(
+        [
+          [lx + s * 1.2, 0.8, 2.5, 2.2],
+          [lx + s * 2.0, 0.8, 4.5, 2.2],
+        ],
+        (x, y, z) => (y === 0 ? PAL.stemGreen : Math.abs(z - 3.5) < 1.2 ? PAL.petalCenter : PAL.petalPink),
+      );
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+
+  // Tag Skill 13 iridescent_scale channel onto all 8 butterfly wing segments
+  for (const side of ['L', 'R']) {
+    for (const seg of ['shoulder', 'inner', 'wrist', 'tip']) {
+      applyMaterialChannel(handle.joints[`wing_${side}_${seg}`], 'iridescent_scale');
+    }
+  }
+
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildBlossomButterfliesRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const BUTTERFLY_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '花丛彩蝶群',
+  nameEn: 'Wildflower Meadow Butterfly Cluster',
+  rigCategory: 'avian',
+  sizeTier: 'tiny_critter',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildBlossomButterfliesRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '花丛彩蝶群',
+  nameEn: 'Wildflower Meadow Butterfly Cluster',
+  lore: '晴朗白昼翩跹于山坡野花灌丛间的斑斓粉蝶与凤蝶群，翅膀兼具橙金与天蓝花纹，轮流停驻花蕊吸食花蜜。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'concord_emerald_bough',
+  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'alpine_arid_nocturnal', 'butterflies', 'iridescent_scale']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 64,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['iridescent_scale', 'opaque_voxel']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'avian',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.3,
+    habitatMedium: 'terrestrial',
+    dietType: 'herbivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'blossom_butterflies',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: BUTTERFLY_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

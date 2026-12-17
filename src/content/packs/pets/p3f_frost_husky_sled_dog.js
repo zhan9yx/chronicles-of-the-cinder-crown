@@ -1,0 +1,634 @@
+/**
+ * @file src/content/packs/pets/p3f_frost_husky_sled_dog.js
+ * Session 5 Phase 3 (Wave P3F14 / Seat neon04) standalone Creature V3.2 module:
+ * `c2_pet_frost_husky_sled_dog` (pack_c2_pets_companions).
+ *
+ * Slate-and-White Husky Sled Dog (`灰白雪橇犬`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` athletic northern
+ *   sled-dog anatomy: plush double-coated deep-chested trunk with cool
+ *   wolf-grey dorsal coat and crisp snow-white chest/belly/legs, padded
+ *   leather-and-crimson sled harness across chest and shoulders with brass
+ *   pull-ring, sturdy two-stage neck (`neck_0` -> `neck_1`), classic husky
+ *   masked skull with vivid ice-blue eyes, pricked triangular ears (`ear_L`,
+ *   `ear_R`), articulated `oralSculpt` jaw (`oral: mouth.meta`), and thick
+ *   sickle-curled brush tail (`tail_0` -> `tail_1` -> `tail_2`).
+ * - Sturdy 3-segment canine legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `foot_{FL,FR,BL,BR}`) with broad snow-white padded paws grounded flush at
+ *   y = 0, wired with `JointConstraints` and `motionFit` (`preset:
+ *   'plantigrade'`, 4 paw contacts + `muzzle` anchor) so `graze` brings the
+ *   snout low toward the ground.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c2_pet_frost_husky_sled_dog';
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0125;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 1.98,
+  breathHz: 0.44,
+  breath: 0.008,
+  sway: 0.050,
+  counter: 0.070,
+  curiosity: 0.24,
+  tailLag: 0.46,
+  crestLag: 0.22,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Paw pivot sits at y = 4 voxels (0.050m); broad snow-paws rest flush at y = 0.
+// Head pivot sits at [0, 51, 32]; dark nose tip sits at [0, 40, 56] -> local [0, -11, 24] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -11 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const HUSKY_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18], bend: 0.26 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.50], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
+  neck_1: jointLimits('neck_1', false, { rx: [-0.34, 0.46], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.38 }),
+  head: jointLimits('head', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.46 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.38], ry: [-0.44, 0.44], rz: [-0.24, 0.24], bend: 0.42 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.40], ry: [-0.48, 0.48], rz: [-0.26, 0.26], bend: 0.44 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.36, 0.42], ry: [-0.50, 0.50], rz: [-0.28, 0.28], bend: 0.46 }),
+});
+
+const PALETTE = Object.freeze({
+  wolfGrey: 0x6c7480,
+  wolfDark: 0x474e58,
+  wolfSilver: 0x9aa3b0,
+  snowWhite: 0xf4f6f8,
+  snowCream: 0xe2e6ec,
+  snowShade: 0xc2c9d2,
+  noseBlack: 0x1b1c20,
+  iceBlue: 0x4dc3f7,
+  iceBright: 0xa6e8ff,
+  eyeDark: 0x182028,
+  eyeRim: 0x3b414a,
+  earInner: 0xd9b3ad,
+  pawPad: 0x3a3d42,
+  claw: 0x26282c,
+  harnessCrimson: 0xa82e2b,
+  harnessLeather: 0x5c3624,
+  harnessDark: 0x3f2316,
+  brassBuckle: 0xdba944,
+  gum: 0xc27076,
+  palate: 0x995056,
+  tongue: 0xd87c82,
+});
+
+function furHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Sturdy double-coated sled husky trunk: strong haunches, athletic waist, deep snow-furred chest.
+const trunkProfile = axialProfile([
+  [-28, 35.0, 4.0, 4.0],
+  [-24, 36.6, 8.2, 8.0],
+  [-18, 37.4, 10.2, 9.8],
+  [-10, 36.6, 9.4, 9.2],
+  [-2, 36.2, 9.8, 9.8],
+  [6, 36.8, 10.6, 10.8],
+  [14, 37.8, 10.8, 11.4],
+  [20, 38.6, 9.2, 10.0],
+  [24, 38.8, 5.8, 6.6],
+]);
+
+// Thick northern furred neck rising proudly from deep chest to wolf-like head.
+const neckProfile = axialProfile([
+  [13, 37.8, 7.2, 8.0],
+  [18, 40.4, 6.8, 7.6],
+  [23, 43.8, 6.2, 7.0],
+  [28, 47.4, 5.6, 6.2],
+  [33, 50.8, 5.2, 5.6],
+]);
+
+// Wolf-like sled husky skull tapering cleanly from broad forehead to dark nose.
+const headProfile = axialProfile([
+  [26, 51.6, 4.6, 4.8],
+  [30, 52.4, 5.8, 6.0],
+  [34, 52.0, 6.4, 6.6],
+  [38, 50.2, 5.8, 6.0],
+  [42, 48.0, 5.0, 5.4],
+  [46, 45.8, 4.4, 4.8],
+  [50, 43.6, 3.8, 4.2],
+  [53, 41.8, 3.2, 3.4],
+  [56, 40.4, 2.6, 2.6],
+  [58, 39.6, 1.8, 2.0],
+]);
+
+// Thick sickle-curled husky brush tail rising high above the croup.
+const tailProfile = axialProfile([
+  [-46, 51.0, 2.2, 2.4],
+  [-43, 48.6, 3.2, 3.4],
+  [-39, 45.0, 3.8, 4.0],
+  [-35, 41.2, 3.6, 3.8],
+  [-30, 37.8, 3.2, 3.4],
+  [-25, 36.2, 3.0, 3.2],
+]);
+
+function shadeBody(x, y, z, v, u) {
+  // Padded leather-and-crimson sled harness straps wrapping shoulders, chest, and mid-back
+  if (z >= 9 && z <= 13 && v > -0.35) {
+    if (z === 9 || z === 13) return PALETTE.harnessLeather;
+    return PALETTE.harnessCrimson;
+  }
+  if (z >= -4 && z <= 0 && v > -0.20) {
+    if (v > 0.78 && Math.abs(u) < 0.25) return PALETTE.brassBuckle;
+    if (z === -4 || z === 0) return PALETTE.harnessLeather;
+    return PALETTE.harnessCrimson;
+  }
+  // Diagonal side pull-straps connecting shoulder collar to mid-back harness band
+  if (z >= 0 && z <= 9 && Math.abs(u) > 0.65 && Math.abs(v - 0.15) < 0.22) {
+    return PALETTE.harnessLeather;
+  }
+
+  const n = furHash(x, y, z);
+  // Crisp snow-white chest, belly, and lower flanks
+  if (v < -0.18 || (z >= 16 && v < 0.30)) {
+    return v < -0.60 ? PALETTE.snowShade : (n > 0.55 ? PALETTE.snowWhite : PALETTE.snowCream);
+  }
+  // Cool wolf-grey dorsal coat with darker spine & silvery flank feathering
+  if (v > 0.58) return n > 0.55 ? PALETTE.wolfDark : PALETTE.wolfGrey;
+  if (v < 0.08) return PALETTE.wolfSilver;
+  return n > 0.62 ? PALETTE.wolfSilver : PALETTE.wolfGrey;
+}
+
+function shadeNeck(x, y, z, v, u) {
+  // Padded crimson-and-leather sled collar band at base of neck
+  if (z >= 18 && z <= 22) {
+    if (v < -0.65 && Math.abs(u) < 0.25) return PALETTE.brassBuckle;
+    return z === 18 || z === 22 ? PALETTE.harnessLeather : PALETTE.harnessCrimson;
+  }
+  const n = furHash(x, y, z);
+  if (v < 0.22) return n > 0.55 ? PALETTE.snowWhite : PALETTE.snowCream;
+  return v > 0.60 ? PALETTE.wolfDark : PALETTE.wolfGrey;
+}
+
+function shadeHead(x, y, z, v, u) {
+  // Glossy black nose pad
+  if (z >= 55 && v > -0.25) return PALETTE.noseBlack;
+  // Classic snow-white husky muzzle, lower cheeks, and eyebrow blaze pips
+  if (z >= 43) {
+    if (z <= 49 && Math.abs(u) < 0.26 && v > 0.45) return PALETTE.wolfGrey;
+    return furHash(x, y, z) > 0.55 ? PALETTE.snowWhite : PALETTE.snowCream;
+  }
+  // Crisp white facial mask below eye line + central forehead blaze
+  if (v < 0.18 || (Math.abs(u) < 0.20 && v > 0.05 && z >= 35)) {
+    return furHash(x, y, z) > 0.55 ? PALETTE.snowWhite : PALETTE.snowCream;
+  }
+  // Wolf-grey crown cap with darker mask trim
+  return furHash(x, y, z) > 0.65 ? PALETTE.wolfDark : PALETTE.wolfGrey;
+}
+
+function shadeTail(x, y, z, v) {
+  const n = furHash(x, y, z);
+  // Plush wolf-grey upper plume with snow-white inner curl & tip
+  if (v < -0.15 || z <= -43) {
+    return n > 0.5 ? PALETTE.snowWhite : PALETTE.snowCream;
+  }
+  return v > 0.55 ? PALETTE.wolfDark : PALETTE.wolfGrey;
+}
+
+function sculptSnowPaw(draw, cx, cz) {
+  // Plush snow-white lower ankle down into broad northern snow-paw flush at y = 0
+  draw.rod(
+    [
+      [cx, 5.4, cz, 2.2],
+      [cx, 3.0, cz + 0.5, 2.3],
+      [cx, 1.5, cz + 2.2, 2.3],
+    ],
+    PALETTE.snowWhite,
+  );
+  // Ground-flush paw pad & toes at y = 0 with dark claws
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -1; dz <= 3; dz++) {
+      const isClaw = dz === 3 && (dx === -1 || dx === 0 || dx === 1);
+      const isPad = dz <= 1 && Math.abs(dx) <= 1;
+      draw.point(
+        Math.round(cx) + dx,
+        0,
+        Math.round(cz) + dz,
+        isClaw ? PALETTE.claw : (isPad ? PALETTE.pawPad : PALETTE.snowCream),
+      );
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const mouth = oralSculpt(headProfile, {
+    hinge: [0, 48, 36],
+    lip: (z) => Math.round(48.0 - Math.max(0, z - 36) * 0.42),
+    tip: 56,
+    skin: shadeHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    jointLimits: HUSKY_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Pelvis / Muscular Double-Coated Hindquarters
+  part('pelvis', 'root', [0, 36, -15], [-12, 25, -30], [12, 48, 2], (draw) => {
+    draw.loft(trunkProfile, -28, 0, shadeBody);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 5.6, 36.2, -18.0, 4.4],
+          [s * 7.2, 34.0, -18.0, 3.8],
+        ],
+        PALETTE.wolfSilver,
+      );
+    }
+  });
+
+  // 2. Torso / Deep Furred Chest & Padded Leather-and-Crimson Sled Harness
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
+  part('torso', 'pelvis', [0, 36, -2], [-12, 24, -10], [12, 51, 26], (draw) => {
+    draw.loft(trunkProfile, -2, 24, shadeBody);
+    torsoPlug.draw(draw.loft, PALETTE.wolfGrey);
+    // Fluffy snow-white double-coat brisket ruff
+    draw.rod(
+      [
+        [0, 32.5, 16.0, 4.8],
+        [0, 35.2, 21.5, 4.8],
+        [0, 37.8, 24.0, 4.0],
+      ],
+      PALETTE.snowWhite,
+    );
+    // Brass sled-trace pull-ring mounted on top of the crimson back harness band
+    draw.rod(
+      [
+        [-1.8, 47.4, -2.0, 1.0],
+        [0, 48.6, -2.0, 1.1],
+        [1.8, 47.4, -2.0, 1.0],
+      ],
+      PALETTE.brassBuckle,
+    );
+    // Chest X-strap harness buckle in front of brisket
+    draw.rod(
+      [
+        [-5.2, 39.2, 20.8, 1.1],
+        [0, 34.8, 24.2, 1.2],
+        [5.2, 39.2, 20.8, 1.1],
+      ],
+      PALETTE.harnessCrimson,
+    );
+    draw.point(0, 35, 25, PALETTE.brassBuckle);
+
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 5.6, 36.4, 16.0, 4.4],
+          [s * 7.2, 34.2, 16.0, 3.8],
+        ],
+        PALETTE.wolfSilver,
+      );
+    }
+  });
+
+  // 3. Thick Sickle-Curled Northern Brush Tail (`tail_0` -> `tail_1` -> `tail_2`)
+  const tail0Plug = loftSocketPlug(trunkProfile, -27, 1, 0.36, 2);
+  part('tail_0', 'pelvis', [0, 36, -27], [-5, 32, -37], [5, 46, -23], (draw) => {
+    draw.loft(tailProfile, -35, -26, shadeTail);
+    tail0Plug.draw(draw.loft, PALETTE.wolfGrey);
+  });
+
+  const tail1Plug = loftSocketPlug(tailProfile, -35, 1, 0.36, 2);
+  part('tail_1', 'tail_0', [0, 41, -35], [-5, 37, -44], [5, 52, -31], (draw) => {
+    draw.loft(tailProfile, -42, -34, shadeTail);
+    tail1Plug.draw(draw.loft, PALETTE.wolfGrey);
+  });
+
+  const tail2Plug = loftSocketPlug(tailProfile, -42, 1, 0.36, 2);
+  part('tail_2', 'tail_1', [0, 48, -42], [-5, 44, -48], [5, 56, -38], (draw) => {
+    draw.loft(tailProfile, -46, -41, shadeTail);
+    tail2Plug.draw(draw.loft, PALETTE.snowWhite);
+  });
+
+  // 4. Lower Neck (`neck_0`) + Sled Harness Collar & Snow-White Ruff
+  const neck0Plug = loftSocketPlug(neckProfile, 18, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 40, 18], [-9, 31, 13], [9, 52, 29], (draw) => {
+    draw.loft(neckProfile, 17, 26, shadeNeck);
+    neck0Plug.draw(draw.loft, PALETTE.snowWhite);
+  });
+
+  // 5. Upper Neck (`neck_1`)
+  const neck1Plug = loftSocketPlug(neckProfile, 26, -1, 0.36, 2);
+  part('neck_1', 'neck_0', [0, 46, 26], [-8, 38, 21], [8, 57, 35], (draw) => {
+    draw.loft(neckProfile, 25, 33, shadeNeck);
+    neck1Plug.draw(draw.loft, PALETTE.snowWhite);
+  });
+
+  // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), husky mask, vivid ice-blue eyes
+  const headPlug = loftSocketPlug(headProfile, 32, -1, 0.42, 2);
+  part('head', 'neck_1', [0, 51, 32], [-9, 36, 25], [9, 60, 60], (draw) => {
+    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
+    draw.rod([[-5.6, 48.5, 34.0, 4.2], [5.6, 48.5, 34.0, 4.2]], PALETTE.snowWhite);
+    headPlug.draw(draw.loft, PALETTE.wolfGrey);
+    draw.loft(headProfile, 28, 58, mouth.upper);
+
+    // Vivid ice-blue husky eyes with crisp dark rim and bright icy highlight
+    for (const s of [-1, 1]) {
+      draw.point(s * 6, 51, 38, PALETTE.iceBlue);
+      draw.point(s * 6, 51, 39, PALETTE.eyeDark);
+      draw.point(s * 6, 52, 38, PALETTE.iceBright);
+      draw.point(s * 6, 52, 39, PALETTE.iceBlue);
+      draw.point(s * 6, 53, 38, PALETTE.eyeRim);
+      draw.point(s * 6, 53, 39, PALETTE.eyeRim);
+    }
+  });
+
+  // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
+  part('jaw', 'head', [0, 48, 36], [-7, 35, 32], [7, 51, 57], (draw) => {
+    draw.loft(headProfile, 35, 57, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 8 & 9. Pricked Triangular Husky Ears (`ear_L`, `ear_R`)
+  for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
+    const xLo = s < 0 ? -10 : 2;
+    const xHi = s < 0 ? -2 : 10;
+    part(earName, 'head', [s * 4, 56, 32], [xLo, 53, 29], [xHi, 66, 36], (draw) => {
+      // Crisp upright triangular spitz ear
+      draw.rod(
+        [
+          [s * 4.0, 55.4, 32.0, 2.2],
+          [s * 5.2, 59.2, 32.0, 1.9],
+          [s * 6.0, 62.6, 32.2, 1.4],
+          [s * 6.4, 64.6, 32.4, 0.85],
+        ],
+        PALETTE.wolfDark,
+      );
+      draw.rod(
+        [
+          [s * 4.6, 57.6, 33.2, 1.1],
+          [s * 5.4, 60.8, 33.2, 0.9],
+        ],
+        PALETTE.earInner,
+      );
+    });
+  }
+
+  // 10-15. Forelegs: Silver-Grey Upper Shoulder -> Snow-White Lower -> Broad Snow-Paw at y = 0
+  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
+    const cx = s * 7;
+    const cz = 16;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'torso', [cx, 32, cz], [cx - 4, 15, cz - 5], [cx + 4, 38, cz + 5], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.1, 35.6, cz, 3.8],
+          [cx, 29.8, cz + 0.3, 3.2],
+          [cx, 22.8, cz, 2.6],
+          [cx, 17.6, cz, 2.3],
+        ],
+        PALETTE.snowCream,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 18, cz], [cx - 3, 4, cz - 3], [cx + 3, 20, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 19.2, cz, 2.4],
+          [cx, 13.5, cz, 2.1],
+          [cx, 8.2, cz - 0.2, 2.0],
+          [cx, 5.2, cz, 2.2],
+        ],
+        PALETTE.snowWhite,
+      );
+    });
+
+    part(footName, lowerName, [cx, 4, cz], [cx - 4, 0, cz - 3], [cx + 4, 7, cz + 5], (draw) => {
+      sculptSnowPaw(draw, cx, cz);
+    });
+  }
+
+  // 16-21. Hindlegs: Muscular Haunch -> Angled Hock & Snow-White Lower -> Broad Snow-Paw at y = 0
+  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
+    const cx = s * 7;
+    const hipZ = -18;
+    const hockZ = -22;
+    const footZ = -19;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'pelvis', [cx, 32, hipZ], [cx - 4, 15, hockZ - 4], [cx + 4, 38, hipZ + 5], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.1, 35.6, hipZ, 4.0],
+          [cx, 29.8, hipZ - 0.8, 3.4],
+          [cx, 22.8, hipZ - 2.4, 2.8],
+          [cx, 17.6, hockZ, 2.4],
+        ],
+        PALETTE.wolfSilver,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 18, hockZ], [cx - 3, 4, hockZ - 3], [cx + 3, 20, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 19.2, hockZ, 2.5],
+          [cx, 13.5, hockZ + 1.2, 2.1],
+          [cx, 8.2, footZ + 0.4, 2.0],
+          [cx, 5.2, footZ, 2.2],
+        ],
+        PALETTE.snowWhite,
+      );
+    });
+
+    part(footName, lowerName, [cx, 4, footZ], [cx - 4, 0, footZ - 3], [cx + 4, 7, footZ + 5], (draw) => {
+      sculptSnowPaw(draw, cx, footZ);
+    });
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.231, y: 0, z: -0.60 }),
+  max: Object.freeze({ x: 0.231, y: 0.82, z: 0.74 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.26,
+  height: 0.80,
+  center: Object.freeze({ x: 0, y: 0.40, z: 0.05 }),
+});
+
+export function createArchetypeMeta() {
+  return new TameablePetArchetypeBase({
+    id: ASSET_ID,
+    name: '灰白雪橇犬',
+    nameEn: 'Slate-and-White Husky Sled Dog',
+    lore: '北境雪原驿队饲养的双层厚毛灰白雪橇犬，立耳挺拔且耳廓分明，尾卷如镰，遭遇敌袭时会凭借矫健冲刺绕侧佯攻以牵制敌方视线。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'pet', 'companion', 'dog', 'husky', 'sled_dog'],
+    rigCategory: 'quadruped',
+    sizeTier: 'medium_herd_predator',
+    bodySizeM: 1.24,
+    voxelSize: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'predator',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  i18nKey: `pack.pets.${ASSET_ID}.name`,
+  i18nLoreKey: `pack.pets.${ASSET_ID}.lore`,
+  name: '灰白雪橇犬',
+  nameEn: 'Slate-and-White Husky Sled Dog',
+  lore: '北境雪原驿队饲养的双层厚毛灰白雪橇犬，立耳挺拔且耳廓分明，尾卷如镰，遭遇敌袭时会凭借矫健冲刺绕侧佯攻以牵制敌方视线。',
+  category: 'pet',
+  domain: 'pets',
+  baseClass: 'TameablePetArchetypeBase',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'pet',
+    'companion',
+    'dog',
+    'husky',
+    'sled_dog',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'medium_herd_predator',
+    bodySizeM: 1.24,
+    withersHeightM: 0.62,
+    crownHeightM: 0.81,
+    voxelSizeMeters: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'predator',
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  createArchetypeMeta,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

@@ -1,0 +1,74 @@
+{
+  "wave": "P3A13",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c2_wep_inst_pearwood_twelve_string_lute",
+      "file": "src/content/packs/weapons_tools/p3w_inst_pearwood_twelve_string_lute.js",
+      "status": "PASS",
+      "lod0V": 44900,
+      "lod1V": 13844,
+      "draws": 2,
+      "colors": 56,
+      "minY": 0,
+      "size": [
+        0.714,
+        0.156,
+        0.294
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_inst_steppe_carved_morin_khuur",
+      "file": "src/content/packs/weapons_tools/p3w_inst_steppe_carved_morin_khuur.js",
+      "status": "PASS",
+      "lod0V": 7288,
+      "lod1V": 3912,
+      "draws": 2,
+      "colors": 45,
+      "minY": 0,
+      "size": [
+        0.304,
+        1.056,
+        0.144
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_ironthorn_bastion_tower_pavise",
+      "file": "src/content/packs/weapons_tools/p3w_ironthorn_bastion_tower_pavise.js",
+      "status": "PASS",
+      "lod0V": 25340,
+      "lod1V": 7656,
+      "draws": 3,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.531,
+        1.197,
+        0.162
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c2_wep_morningstar_fluted_longsword",
+      "file": "src/content/packs/weapons_tools/p3w_morningstar_fluted_longsword.js",
+      "status": "PASS",
+      "lod0V": 4472,
+      "lod1V": 1832,
+      "draws": 3,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.296,
+        1.136,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

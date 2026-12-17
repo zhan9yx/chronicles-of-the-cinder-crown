@@ -37,6 +37,9 @@ import { upgradeCluePart1Entry } from './mastercraftPart1.js';
 import { upgradeCluePart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_triple_locked_iron_chest.js';
+import * as _p3Mod0 from './p3a_red_cord_sealed_well.js';
+import * as _p3Mod1 from './p3a_submerged_bronze_sluice.js';
+import * as _p3Mod2 from './p3a_warm_unattended_hearth.js';
 
 export const C9_CLUE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -381,6 +384,9 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c9_clu_triple_locked_iron_chest: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([72, 48, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.378, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.378, y: 0.528, z: 0.24 }) }) }),
+  c9_clu_red_cord_sealed_well: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([112, 120, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.432, y: 0.0, z: -0.432 }), max: Object.freeze({ x: 0.432, y: 0.912, z: 0.432 }) }) }),
+  c9_clu_submerged_bronze_sluice: Object.freeze({ mod: _p3Mod1, vs: 0.035, span: Object.freeze([132, 82, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -2.24, y: 0.0, z: -1.96 }), max: Object.freeze({ x: 2.24, y: 2.73, z: 1.96 }) }) }),
+  c9_clu_warm_unattended_hearth: Object.freeze({ mod: _p3Mod2, vs: 0.008, span: Object.freeze([120, 80, 106]), bounds: Object.freeze({ min: Object.freeze({ x: -0.444, y: 0.0, z: -0.388 }), max: Object.freeze({ x: 0.444, y: 0.6, z: 0.388 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

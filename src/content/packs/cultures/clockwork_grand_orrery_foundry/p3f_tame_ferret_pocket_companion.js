@@ -1,0 +1,589 @@
+/**
+ * @file src/content/packs/cultures/clockwork_grand_orrery_foundry/p3f_tame_ferret_pocket_companion.js
+ * Session 5 Phase 3 (Wave P3F26 / Seat neon04) standalone Creature V3.2 module:
+ * `c4_cw_pet_tame_ferret_pocket_companion` (pack_c4_culture_clockwork_grand_orrery_foundry).
+ *
+ * Tame Ferret Pocket Companion (白鼬):
+ * - Lithe, slender artificer's pocket-companion stoat/ferret sculpted with
+ *   continuous `axialProfile` + `loft` + `loftSocketPlug`: silky creamy-white
+ *   fur with soft pale butter-yellow dorsal shading, a slim leather collar
+ *   fitted with a tiny gleaming brass bell around the agile 2-segment neck
+ *   (`neck_0` -> `neck_1`), petite rounded head with small pink-lined ears
+ *   (`ear_L`, `ear_R`), soft pink nose tip, delicate whiskers, articulated
+ *   `oralSculpt` jaw with tiny mustelid teeth and tongue (`oral: mouth.meta`),
+ *   and a long flexible 3-segment tail (`tail_0` -> `tail_1` -> `tail_2`)
+ *   ending in a crisp ink-black ermine tip.
+ * - Nimble short 3-segment limbs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `hoof_{FL,FR,BL,BR}`) terminating in 4-toed clawed paws grounded strictly
+ *   flush at y = 0, wired with `JointConstraints` and `motionFit`
+ *   (`preset: 'plantigrade'`, `muzzle` anchor) for `graze`, `prowl`,
+ *   `attack_bite`, and `attack_pounce`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c4_cw_pet_tame_ferret_pocket_companion';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c4_culture_clockwork_grand_orrery_foundry';
+export const VOXEL_SIZE = 0.01;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'prowl',
+  strideHz: 2.05,
+  breathHz: 0.46,
+  breath: 0.01,
+  sway: 0.088,
+  counter: 0.072,
+  curiosity: 0.26,
+  tailLag: 0.72,
+  crestLag: 0.24,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'attack_bite',
+  'attack_pounce',
+  'hit_flinch',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Nimble clawed paw pivot sits at y = 4 voxels (0.04m); pads & claws rest strictly flush at y = 0.
+// Head pivot sits at [0, 23, 30]; pink nose tip sits at [0, 13, 54] -> local [0, -10, 24] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  // Silky creamy-white winter ferret fur with soft butter-yellow dorsal warmth
+  furPure: 0xfffdf8,
+  furCream: 0xfaf3e3,
+  furIvory: 0xf3e8ce,
+  furButter: 0xead8b0,
+  furWarmCream: 0xe2cc9e,
+  // Crisp ink-black stoat/ferret tail tip
+  tailCharcoal: 0x26262b,
+  tailInk: 0x15151a,
+  // Slim artificer leather collar & tiny gleaming brass bell
+  collarLeather: 0x6b3f23,
+  collarDark: 0x472815,
+  brassGold: 0xd99b26,
+  brassBright: 0xfacc15,
+  // Pink nose, inner ears, soft paw pads & whiskers
+  nosePink: 0xf4a3b0,
+  noseTip: 0xe68496,
+  earInnerPink: 0xf6c1cb,
+  pawPadPink: 0xe9a3af,
+  clawIvory: 0xd6d3d1,
+  whiskerIvory: 0xf8f5ee,
+  // Bright dark bead eyes
+  eyeDark: 0x111118,
+  eyeRuby: 0x3b1822,
+  eyeGlint: 0xffffff,
+  // Oral cavity, sharp mustelid teeth & pink tongue
+  palate: 0x9c4654,
+  gum: 0xd17382,
+  tongue: 0xeb92a0,
+  toothWhite: 0xffffff,
+});
+
+function hash3(x, y, z) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Silky creamy-white ferret fur with warm pale butter-yellow shading along the dorsal ridge
+function shadeFerretCoat(x, y, z, ny = 0, nx = 0) {
+  const n = hash3(x, y, z);
+  if (ny < -0.35) {
+    return n > 0.45 ? PAL.furPure : PAL.furCream;
+  }
+  // Soft pale butter-yellow warmth along the upper back
+  if (ny > 0.58 && Math.abs(nx) < 0.55) {
+    return n > 0.52 ? PAL.furWarmCream : PAL.furButter;
+  }
+  if (ny > 0.25) {
+    return n > 0.55 ? PAL.furButter : PAL.furIvory;
+  }
+  return n > 0.5 ? PAL.furCream : PAL.furIvory;
+}
+
+function shadeFerretHead(x, y, z, ny = 0) {
+  const n = hash3(x, y, z);
+  // Soft pink button nose at snout tip (z >= 52)
+  if (z >= 52 && Math.abs(x) <= 2 && ny > -0.25) {
+    return z >= 54 ? PAL.noseTip : PAL.nosePink;
+  }
+  if (ny < -0.3) return PAL.furPure;
+  if (ny > 0.55 && z <= 42) return n > 0.5 ? PAL.furButter : PAL.furIvory;
+  return n > 0.5 ? PAL.furCream : PAL.furPure;
+}
+
+function shadeFerretLeg(x, y, z) {
+  const n = hash3(x, y, z);
+  if (y <= 4) return PAL.furPure;
+  return n > 0.5 ? PAL.furCream : PAL.furIvory;
+}
+
+function shadeFerretTail(x, y, z, ny = 0) {
+  const n = hash3(x, y, z);
+  // Crisp ink-black stoat tail tip for z <= -46
+  if (z <= -48) {
+    return n > 0.55 ? PAL.tailCharcoal : PAL.tailInk;
+  }
+  if (z <= -45) {
+    return (x + y + z) % 2 === 0 ? PAL.tailCharcoal : PAL.furIvory;
+  }
+  if (ny > 0.5) return n > 0.5 ? PAL.furButter : PAL.furIvory;
+  return n > 0.5 ? PAL.furCream : PAL.furPure;
+}
+
+// Slender, flexible elongated ferret trunk with subtle mustelid spinal arch (z = -24..+22)
+const TRUNK_PROFILE = axialProfile([
+  [-24, 14.8, 4.4, 4.2],
+  [-18, 15.8, 6.8, 6.2],
+  [-10, 16.6, 7.8, 6.8],
+  [-2, 16.8, 8.0, 7.0],
+  [8, 16.6, 7.6, 6.8],
+  [16, 17.2, 6.8, 6.4],
+  [20, 18.0, 5.8, 5.6],
+  [22, 18.5, 5.2, 5.0],
+]);
+
+// Lithe slender ferret neck arching smoothly forward and upward (z = 12..34)
+const NECK_PROFILE = axialProfile([
+  [12, 17.4, 6.6, 6.2],
+  [18, 18.6, 6.0, 5.8],
+  [24, 20.2, 5.6, 5.6],
+  [30, 21.8, 5.4, 5.4],
+  [34, 22.8, 5.2, 5.2],
+]);
+
+// Petite ferret skull with proven zero-defect oral cavity proportions (z = 20..56)
+const HEAD_PROFILE = axialProfile([
+  [20, 25.2, 5.4, 5.4],
+  [24, 25.2, 5.4, 5.4],
+  [28, 25.8, 6.8, 7.0],
+  [32, 24.8, 7.6, 7.8],
+  [36, 22.8, 7.2, 7.4],
+  [40, 20.4, 6.4, 6.6],
+  [44, 18.0, 5.8, 5.8],
+  [48, 15.8, 5.2, 5.0],
+  [51, 14.0, 4.6, 4.2],
+  [54, 12.6, 3.8, 3.2],
+  [56, 11.8, 2.6, 2.2],
+]);
+
+// Long silky 3-segment ferret tail tapering into an ink-black tip (z = -60..-16)
+const TAIL_PROFILE = axialProfile([
+  [-60, 7.4, 1.4, 1.4],
+  [-52, 8.8, 2.2, 2.2],
+  [-42, 10.6, 3.0, 2.8],
+  [-32, 12.6, 3.8, 3.6],
+  [-24, 14.2, 4.6, 4.4],
+  [-16, 15.2, 5.4, 5.0],
+]);
+
+function buildJointLimits() {
+  return {
+    torso: jointLimits('torso', false, { rx: [-0.2, 0.2], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.28 }),
+    neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.54], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.42 }),
+    neck_1: jointLimits('neck_1', false, { rx: [-0.32, 0.52], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.4 }),
+    head: jointLimits('head', false, { rx: [-0.3, 0.48], ry: [-0.42, 0.42], rz: [-0.22, 0.22], bend: 0.4 }),
+    jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.28], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.44 }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.3], ry: [-0.48, 0.48], rz: [-0.18, 0.18], bend: 0.48 }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.2, 0.2], bend: 0.52 }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.56, 0.62], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.26, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.56, 0.62], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.26, 0.72], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.56, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.68, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.6], ry: [-0.22, 0.22], rz: [-0.2, 0.2], bend: 0.48 }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0.3], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.5 }),
+    hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.42, 0.42], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.38 }),
+  };
+}
+
+function buildFerretRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Articulated ferret oral cavity with tiny sharp carnivore teeth & pink tongue via oralSculpt
+  const hinge = [0, 21, 34];
+  const mouth = oralSculpt(HEAD_PROFILE, {
+    hinge,
+    lip: (z) => Math.round(21.0 - Math.max(0, z - 34) * 0.42),
+    tip: 54,
+    skin: shadeFerretHead,
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.28, 3);
+  const neck0Plug = loftSocketPlug(NECK_PROFILE, 16, -1, 0.36, 3);
+  const neck1Plug = loftSocketPlug(NECK_PROFILE, 24, -1, 0.36, 3);
+  const headPlug = loftSocketPlug(HEAD_PROFILE, 30, -1, 0.4, 3);
+  const tail0Plug = loftSocketPlug(TAIL_PROFILE, -24, 1, 0.44, 3);
+  const tail1Plug = loftSocketPlug(TAIL_PROFILE, -36, 1, 0.48, 3);
+  const tail2Plug = loftSocketPlug(TAIL_PROFILE, -48, 1, 0.52, 3);
+
+  const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: buildJointLimits(),
+    motionFit,
+    motionProfile,
+    availableActions,
+    lodStep: 2,
+  });
+
+  const part = sculptor(model);
+
+  // 1. PELVIS (silky creamy-white hindquarters with warm butter-cream dorsal tint, z = -24..0)
+  part('pelvis', 'root', [0, 16, -12], [-10, 7, -26], [10, 25, 2], (draw) => {
+    draw.loft(TRUNK_PROFILE, -24, 0, shadeFerretCoat);
+  });
+
+  // 2. TORSO (lithe elongated ferret ribcage, z = -2..21)
+  part('torso', 'pelvis', [0, 16, -2], [-10, 7, torsoPlug.from - 1], [10, 26, 23], (draw) => {
+    torsoPlug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(TRUNK_PROFILE, -2, 21, shadeFerretCoat);
+  });
+
+  // 3. NECK_0 (slender lower neck fitted with slim leather artificer collar & gleaming brass bell, z = 16..25)
+  part('neck_0', 'torso', [0, 18, 16], [-9, 9, neck0Plug.from - 1], [9, 28, 27], (draw) => {
+    neck0Plug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(NECK_PROFILE, 16, 25, shadeFerretCoat);
+
+    // Slim leather neck collar at z = 20..21 with brass buckle & tiny brass bell underneath
+    const [yc, rx, ry] = NECK_PROFILE(20);
+    for (let a = 0; a < 36; a++) {
+      const ang = (a / 36) * Math.PI * 2;
+      const cx = Math.round(Math.cos(ang) * (rx + 0.5));
+      const cy = Math.round(yc + Math.sin(ang) * (ry + 0.5));
+      const isBuckle = Math.abs(cx) <= 1 && cy > yc;
+      draw.point(cx, cy, 20, isBuckle ? PAL.brassGold : PAL.collarLeather);
+      draw.point(cx, cy, 21, isBuckle ? PAL.brassBright : PAL.collarDark);
+    }
+    // Tiny gleaming brass bell hanging cleanly beneath the collar at z = 20..22, y = 11..13
+    for (let x = -1; x <= 1; x++) {
+      for (let y = 11; y <= 13; y++) {
+        for (let z = 20; z <= 22; z++) {
+          if (Math.abs(x) + Math.abs(z - 21) <= 1) {
+            draw.point(x, y, z, y === 12 ? PAL.brassBright : PAL.brassGold);
+          }
+        }
+      }
+    }
+  });
+
+  // 4. NECK_1 (agile upper ferret neck meeting the skull, z = 24..32)
+  part('neck_1', 'neck_0', [0, 20, 24], [-8, 13, neck1Plug.from - 1], [8, 30, 34], (draw) => {
+    neck1Plug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(NECK_PROFILE, 24, 32, shadeFerretCoat);
+  });
+
+  // 5. HEAD (petite rounded ferret skull, bright dark eyes, pink nose, delicate whiskers, oralSculpt upper jaw)
+  part('head', 'neck_1', [0, 23, 30], [-12, 9, headPlug.from - 1], [12, 35, 58], (draw) => {
+    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
+    draw.rod([[-6.6, 21.5, 32.0, 4.4], [6.6, 21.5, 32.0, 4.4]], () => PAL.furCream);
+    headPlug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(HEAD_PROFILE, 26, 56, mouth.upper);
+
+    // Bright glossy bead eyes & fine ivory cheek whiskers clear of the oral ray corridor (|x| >= 5)
+    for (const s of [-1, 1]) {
+      draw.point(s * 7, 24, 37, PAL.eyeRuby);
+      draw.point(s * 7, 24, 38, PAL.eyeDark);
+      draw.point(s * 7, 25, 37, PAL.eyeDark);
+      draw.point(s * 7, 25, 38, PAL.eyeGlint);
+
+      for (let i = 0; i < 3; i++) {
+        draw.point(s * (5 + i), 16, 47 - Math.floor(i / 2), PAL.whiskerIvory);
+        draw.point(s * (5 + i), 15, 49 - Math.floor(i / 2), PAL.whiskerIvory);
+      }
+    }
+  });
+
+  // 6. JAW (articulated ferret lower jaw with tiny sharp teeth & pink tongue via oralSculpt)
+  part('jaw', 'head', hinge, [-9, 8, 30], [9, 25, 55], (draw) => {
+    draw.loft(HEAD_PROFILE, 33, 55, mouth.lower);
+    mouth.condyle(draw);
+    for (const s of [-1, 1]) {
+      for (const zf of [43, 47, 50]) {
+        draw.point(s * 3, 15, zf, PAL.toothWhite);
+      }
+    }
+  });
+
+  // 7-8. SMALL ROUNDED PINK-LINED FERRET EARS (`ear_L`, `ear_R`)
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    const x0 = s < 0 ? -11 : 4;
+    const x1 = s < 0 ? -4 : 11;
+    part(`ear_${tag}`, 'head', [s * 6, 28, 31], [x0, 26, 27], [x1, 35, 35], (draw) => {
+      draw.rod(
+        [
+          [s * 6.0, 28.5, 31.0, 2.1],
+          [s * 7.6, 30.8, 30.4, 1.9],
+          [s * 8.2, 32.0, 30.0, 1.3],
+        ],
+        (x, y, z) => (z >= 31 && Math.abs(x) >= 6.4 ? PAL.earInnerPink : PAL.furPure),
+      );
+    });
+  }
+
+  // 9-11. LONG SILKY 3-SEGMENT FERRET TAIL WITH INK-BLACK ERMINE TIP (`tail_0` -> `tail_1` -> `tail_2`)
+  part('tail_0', 'pelvis', [0, 15, -24], [-6, 8, -38], [6, 20, tail0Plug.to + 2], (draw) => {
+    tail0Plug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(TAIL_PROFILE, -36, -24, shadeFerretTail);
+  });
+
+  part('tail_1', 'tail_0', [0, 12, -36], [-5, 6, -50], [5, 17, tail1Plug.to + 2], (draw) => {
+    tail1Plug.draw(draw.loft, () => PAL.furCream);
+    draw.loft(TAIL_PROFILE, -48, -36, shadeFerretTail);
+  });
+
+  part('tail_2', 'tail_1', [0, 10, -48], [-4, 4, -62], [4, 14, tail2Plug.to + 2], (draw) => {
+    tail2Plug.draw(draw.loft, () => PAL.tailCharcoal);
+    draw.loft(TAIL_PROFILE, -60, -48, shadeFerretTail);
+  });
+
+  // 12-23. FOUR NIMBLE SHORT FERRET LIMBS WITH 4-TOED PAWS FLUSH AT y = 0
+  const legs = [
+    ['FL', 'torso', -1, 10, 11],
+    ['FR', 'torso', 1, 10, 11],
+    ['BL', 'pelvis', -1, -13, -14],
+    ['BR', 'pelvis', 1, -13, -14],
+  ];
+
+  for (const [idTag, parentBone, s, zHip, zFoot] of legs) {
+    const xHip = s * 7;
+    const xKnee = s * 8;
+    const xFoot = s * 8;
+    const xMin = Math.min(xHip, xFoot) - 4;
+    const xMax = Math.max(xHip, xFoot) + 4;
+    const zMin = Math.min(zHip, zFoot) - 5;
+    const zMax = Math.max(zHip, zFoot) + 6;
+
+    // Nimble upper ferret leg (y = 8..16)
+    part(`leg_${idTag}_upper`, parentBone, [xHip, 14, zHip], [xMin, 6, zMin], [xMax, 18, zMax], (draw) => {
+      draw.rod(
+        [
+          [xHip - s * 1, 15.0, zHip, 2.8],
+          [xKnee, 10.5, zFoot, 2.4],
+          [xKnee, 8.8, zFoot, 2.2],
+        ],
+        shadeFerretLeg,
+      );
+    });
+
+    // Lower ferret forearm/shin descending to paw wrist/ankle (y = 3..10)
+    part(`leg_${idTag}_lower`, `leg_${idTag}_upper`, [xKnee, 9, zFoot], [xMin, 2, zMin], [xMax, 12, zMax], (draw) => {
+      draw.rod(
+        [
+          [xKnee, 10.0, zFoot, 2.2],
+          [xFoot, 6.5, zFoot, 2.0],
+          [xFoot, 4.0, zFoot, 1.9],
+        ],
+        shadeFerretLeg,
+      );
+    });
+
+    // Cute nimble 4-toed ferret paw resting strictly flush at y = 0 (y = 0..5)
+    part(`hoof_${idTag}`, `leg_${idTag}_lower`, [xFoot, 4, zFoot], [xMin, 0, zMin], [xMax, 6, zMax + 2], (draw) => {
+      for (let y = 0; y <= 4; y++) {
+        const r = y <= 1 ? 2.2 : 1.8;
+        for (let dx = -2; dx <= 2; dx++) {
+          for (let dz = -2; dz <= 2; dz++) {
+            if (dx * dx + dz * dz <= r * r) {
+              draw.point(xFoot + dx, y, zFoot + dz, y === 0 ? PAL.pawPadPink : PAL.furPure);
+            }
+          }
+        }
+      }
+      // Four nimble toes with tiny ivory claws touching y = 0
+      const toeOffsets = [
+        [-1.8, 2.6],
+        [-0.6, 3.2],
+        [0.6, 3.2],
+        [1.8, 2.6],
+      ];
+      for (const [tdx, tdz] of toeOffsets) {
+        draw.rod(
+          [
+            [xFoot + tdx * 0.4, 1.6, zFoot + tdz * 0.4, 0.8],
+            [xFoot + tdx * 0.9, 0.8, zFoot + tdz * 0.9, 0.7],
+          ],
+          () => PAL.furPure,
+        );
+        draw.point(Math.round(xFoot + tdx), 0, Math.round(zFoot + tdz), PAL.clawIvory);
+      }
+    });
+  }
+
+  const handle = model.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = availableActions;
+
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildFerretRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const FERRET_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '白鼬',
+  nameEn: 'Tame Ferret Pocket Companion',
+  sizeTier: 'small_companion',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildFerretRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ITEM_ID,
+  packId: PACK_ID,
+  name: '白鼬',
+  nameEn: 'Tame Ferret Pocket Companion',
+  lore: '大天体铸造厂工匠随身驯养的袖珍白鼬伴侣，通体乳白丝滑绒毛配淡奶黄背影与墨黑尾尖，小巧粉耳、粉嫩鼻尖与颈间黄铜小铃铛皮革项圈，能灵巧钻入机巧缝隙寻回失落零件。',
+  category: 'fauna',
+  subCategory: 'pocket_companion_pet',
+  domain: 'pets',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  worldSize: Object.freeze({ w: 0.24, h: 0.35, d: 1.18 }),
+  tags: Object.freeze(['pet', 'companion', 'ferret', 'pocket_companion', 'clockwork_foundry']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 118,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'silky_fur', 'brass_bell']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small_companion',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'tame_ferret_pocket_companion',
+  }),
+  motionProfile,
+  availableActions,
+  motionFit,
+  polymorphicInstance: FERRET_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

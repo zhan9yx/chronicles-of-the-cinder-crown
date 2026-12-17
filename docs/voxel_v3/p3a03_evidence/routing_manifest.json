@@ -1,0 +1,29 @@
+{
+  "wave": "P3A03",
+  "routes": [
+    {
+      "id": "c10_frm_clay_rainwater_cistern",
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "module": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3a_clay_rainwater_cistern.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c8_dwb_mech_magma_spillway_trough",
+      "packId": "pack_c8_deepwell_boss_arenas_and_relics",
+      "module": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p3a_mech_magma_spillway_trough.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c9_clu_red_cord_sealed_well",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_red_cord_sealed_well.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c9_clu_submerged_bronze_sluice",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_submerged_bronze_sluice.js",
+      "owner": "neon04"
+    }
+  ]
+}

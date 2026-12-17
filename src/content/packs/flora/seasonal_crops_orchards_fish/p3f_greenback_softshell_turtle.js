@@ -1,0 +1,378 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c7_life_greenback_softshell_turtle';
+export const PACK_ID = 'pack_c7_seasonal_crops_orchards_fish';
+export const VOXEL_SIZE = 0.0075;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'swim',
+  'dive',
+  'surface',
+  'attack_bite',
+  'graze',
+  'hit_flinch',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  idle: 'prowl',
+  strideHz: 1.25,
+  breathHz: 0.34,
+  breath: 0.012,
+  sway: 0.11,
+  lateral: 0.032,
+  counter: 0.042,
+  tailLag: 0.72,
+  curiosity: 0.22,
+  windup: 0.26,
+  strike: 0.12,
+  recovery: 0.44,
+});
+
+function makePalette() {
+  return {
+    oliveCarapace: paint('scale', 0x4b633c),
+    oliveDeep: paint('scale', 0x35492b),
+    oliveSpot: paint('scale', 0x627c4c),
+    skirtRim: paint('scale', 0x6f8252),
+    plastronCream: paint('ashlar', 0xe4d9b2),
+    skinOlive: paint('scale', 0x5d7248),
+    skinUnder: paint('scale', 0x9aa678),
+    snoutTip: paint('scale', 0x6e8454),
+    webbingOlive: paint('scale', 0x4e613e),
+    clawHorn: paint('ashlar', 0xd6caa2),
+    eyeGold: paint('glaze', 0xd2c45a),
+    eyePupil: paint('glaze', 0x121610),
+    oralGumHex: 0xc97b7e,
+    oralPalateHex: 0xa35a5e,
+    oralTongueHex: 0xde8b8e,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Broad low-domed leathery softshell carapace tapering smoothly into extensible neck & pointed snout
+  return axialProfile([
+    [-22, 7.6, 5.2, 2.8],
+    [-16, 9.2, 13.5, 5.2],
+    [-6, 10.4, 16.5, 6.2],
+    [4, 10.4, 16.2, 6.0],
+    [13, 9.2, 12.6, 4.8],
+    [19, 8.6, 4.6, 3.6],
+    [25, 9.4, 3.8, 3.4],
+    [31, 10.4, 3.6, 3.4],
+    [36, 10.6, 4.2, 3.6],
+    [41, 10.0, 3.0, 2.8],
+    [45, 9.6, 2.0, 2.0],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.20, 0.22], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+    neck_0: jointLimits('neck_0', false, { rx: [-0.52, 0.68], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
+    neck_1: jointLimits('neck_1', false, { rx: [-0.48, 0.64], ry: [-0.55, 0.55], rz: [-0.26, 0.26] }),
+    head: jointLimits('head', false, { rx: [-0.46, 0.62], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.54], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.45, 0.45], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.78, 0.78], rz: [-0.42, 0.42] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.32, 0.32] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.78, 0.78], rz: [-0.42, 0.42] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.32, 0.32] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.78, 0.78], rz: [-0.42, 0.42] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.32, 0.32] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.78, 0.78], rz: [-0.42, 0.42] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.45, 0.55], ry: [-0.65, 0.65], rz: [-0.32, 0.32] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'plantigrade',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [-4 * vs, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [4 * vs, -4 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [-4 * vs, -4 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [4 * vs, -4 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'carapace_crown', bone: 'torso', at: [0, 6 * vs, 0], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, 0, 16 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applySoftshellMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Small tail rudder wag
+  const tail = ['tail_0', 'tail_1'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 3.0 - i * 0.6;
+    j.rotation.y += (a === 'swim' ? 0.32 : 0.14) * Math.sin(ph);
+  }
+
+  // Aquatic paddling sweeps for webbed limbs in water
+  if (a === 'swim' || a === 'dive' || a === 'surface') {
+    const stroke = Math.sin(t * 4.4);
+    const sweep = Math.cos(t * 4.4);
+    if (n.leg_FL_upper) {
+      n.leg_FL_upper.rotation.y += 0.48 * stroke;
+      n.leg_FL_upper.rotation.z += 0.18 * sweep;
+    }
+    if (n.leg_FR_upper) {
+      n.leg_FR_upper.rotation.y -= 0.48 * stroke;
+      n.leg_FR_upper.rotation.z -= 0.18 * sweep;
+    }
+    if (n.leg_BL_upper) n.leg_BL_upper.rotation.y -= 0.42 * stroke;
+    if (n.leg_BR_upper) n.leg_BR_upper.rotation.y += 0.42 * stroke;
+    if (n.neck_0) n.neck_0.rotation.x += a === 'dive' ? 0.24 : (a === 'surface' ? -0.26 : -0.06);
+    if (n.neck_1) n.neck_1.rotation.x += a === 'dive' ? 0.18 : (a === 'surface' ? -0.20 : 0.04);
+  } else if (a === 'graze') {
+    // Lowers elongated neck & tubular snout to forage pond-bed silt
+    const nibble = Math.sin(t * 4.2);
+    if (n.neck_0) n.neck_0.rotation.x += 0.34 + 0.05 * nibble;
+    if (n.neck_1) n.neck_1.rotation.x += 0.28 - 0.04 * nibble;
+    if (n.head) n.head.rotation.x += 0.18;
+    if (n.jaw) n.jaw.rotation.x += 0.12 + 0.08 * Math.abs(nibble);
+  } else if (a === 'attack_bite') {
+    // Rapid softshell snapping strike
+    const snap = Math.max(0, Math.sin(t * 7.2));
+    if (n.neck_0) n.neck_0.rotation.x -= 0.20 * snap;
+    if (n.neck_1) n.neck_1.rotation.x += 0.16 * snap;
+    if (n.jaw) n.jaw.rotation.x += 0.46 * snap;
+  } else if (a === 'hit_flinch') {
+    // Defensive neck retraction tuck
+    if (n.neck_0) n.neck_0.rotation.x -= 0.34;
+    if (n.neck_1) n.neck_1.rotation.x += 0.44;
+    if (n.head) n.head.rotation.x -= 0.18;
+  } else if (a === 'death') {
+    if (n.neck_0) n.neck_0.rotation.x += 0.28;
+    if (n.head) n.head.rotation.z += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Smooth leathery olive carapace with thick fleshy skirt rim & pale-yellow soft plastron
+  const shellSkin = (x, y, z, v) => {
+    if (v < -0.22) return pal.plastronCream(x, y, z);
+    // Wide fleshy softshell skirt rim around outer perimeter of shell
+    if (z >= -21 && z <= 15 && v <= 0.18) {
+      return pal.skirtRim(x, y, z);
+    }
+    // Subtle dark olive keel & speckled pond camouflage dots
+    const dot = ((Math.abs(Math.round(x * 1.3)) + Math.abs(Math.round(z * 1.1))) % 7) === 0;
+    if (Math.abs(x) <= 1.5 && v > 0.72) return pal.oliveDeep(x, y, z);
+    if (dot && v > 0.35) return pal.oliveSpot(x, y, z);
+    return pal.oliveCarapace(x, y, z);
+  };
+
+  const neckHeadSkin = (x, y, z, v) => {
+    if (v < -0.20) return pal.skinUnder(x, y, z);
+    return pal.skinOlive(x, y, z);
+  };
+
+  const jawHinge = [0, 9, 34];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 10.2 - (z - 34) * 0.05,
+    tip: 45,
+    baleen: false,
+    skin: neckHeadSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applySoftshellMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (rear half of leathery olive carapace, wide fleshy skirt rim, cream plastron)
+  const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.20, 2);
+  part('pelvis', 'root', [0, 9, -11], [-20, 3, -24], [20, 18, pelvisPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -22, -2, shellSkin);
+    pelvisPlug.draw(loft, pal.oliveCarapace);
+    // Broad fleshy posterior softshell skirt flange
+    rod([[-14, 7.6, -13, 2.2], [-9, 7.0, -19, 2.0], [0, 6.8, -22, 2.0], [9, 7.0, -19, 2.0], [14, 7.6, -13, 2.2]], pal.skirtRim);
+  });
+
+  // 2. Torso (anterior leathery olive carapace & wide fleshy lateral skirt)
+  const torsoBackPlug = loftSocketPlug(profile, -3, -1, 0.20, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 16, 1, 0.20, 2);
+  part('torso', 'pelvis', [0, 10, 4], [-20, 3, torsoBackPlug.from - 2], [20, 19, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+    loft(profile, -3, 16, shellSkin);
+    torsoBackPlug.draw(loft, pal.oliveCarapace);
+    torsoFrontPlug.draw(loft, pal.skinOlive);
+    // Wide fleshy lateral & anterior skirt rim
+    for (const s of [-1, 1]) {
+      rod([[s * 16.5, 8.0, -4, 2.2], [s * 16.2, 8.0, 5, 2.2], [s * 13.0, 7.8, 12, 2.0]], pal.skirtRim);
+    }
+  });
+
+  // 3. Extensible 2-Segment Long Softshell Neck (neck_0 -> neck_1)
+  const n0BackPlug = loftSocketPlug(profile, 16, -1, 0.22, 2);
+  const n0FrontPlug = loftSocketPlug(profile, 24, 1, 0.22, 2);
+  part('neck_0', 'torso', [0, 9, 17], [-7, 4, n0BackPlug.from - 2], [7, 16, n0FrontPlug.to + 2], ({ loft }) => {
+    loft(profile, 16, 24, neckHeadSkin);
+    n0BackPlug.draw(loft, pal.skinOlive);
+    n0FrontPlug.draw(loft, pal.skinOlive);
+  });
+
+  const n1BackPlug = loftSocketPlug(profile, 24, -1, 0.22, 2);
+  const n1FrontPlug = loftSocketPlug(profile, 32, 1, 0.22, 2);
+  part('neck_1', 'neck_0', [0, 10, 25], [-7, 5, n1BackPlug.from - 2], [7, 17, n1FrontPlug.to + 2], ({ loft }) => {
+    loft(profile, 24, 32, neckHeadSkin);
+    n1BackPlug.draw(loft, pal.skinOlive);
+    n1FrontPlug.draw(loft, pal.skinOlive);
+  });
+
+  // 4. Head (streamlined softshell skull, gold-ringed eyes, signature pointed tubular snorkel snout)
+  const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
+  part('head', 'neck_1', [0, 10, 32], [-7, 5, headPlug.from - 2], [7, 16, 51], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.skinOlive);
+    mouth.upper(loft);
+    // Signature softshell pointed tubular snorkel snout extending past upper beak
+    rod([[0, 10.2, 43.5, 1.8], [0, 10.4, 46.8, 1.3], [0, 10.6, 49.4, 0.9]], pal.snoutTip);
+    // Gold-ringed aquatic eyes set high on head
+    for (const s of [-1, 1]) {
+      box(point, s * 3, 12, 37, s * 4, 13, 39, pal.eyeGold);
+      point(s * 4, 13, 38, pal.eyePupil(s * 4, 13, 38));
+    }
+  });
+
+  // 5. Articulated Jaw (OralSculpt horny beak + fleshy tongue)
+  part('jaw', 'head', jawHinge, [-5, 5, 33], [5, 12, 46], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 7, 36, 2, 8, 43, pal.skinUnder);
+  });
+
+  // 6. Small Tapered Softshell Tail (tail_0 -> tail_1)
+  part('tail_0', 'pelvis', [0, 7, -21], [-4, 4, -29], [4, 11, -19], ({ rod }) => {
+    rod([[0, 7.4, -20.5, 2.2], [0, 6.6, -24.5, 1.7], [0, 6.0, -27.5, 1.3]], pal.skinOlive);
+  });
+  part('tail_1', 'tail_0', [0, 6, -27], [-3, 3, -34], [3, 9, -25], ({ rod }) => {
+    rod([[0, 6.0, -27.0, 1.3], [0, 5.4, -30.5, 1.0], [0, 5.0, -32.8, 0.8]], pal.skinOlive);
+  });
+
+  // 7. Webbed 3-Claw Paddling Limbs (even-Y lower pivots at y = 4, lo[1] = 0, webbed feet flush at y = 0..1)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front webbed flipper-limb
+    part(`leg_F${side}_upper`, 'torso', [s * 12, 6, 10], [s * 12 - 7, 2, 5], [s * 12 + 7, 10, 16], ({ rod }) => {
+      rod([[s * 11.5, 6.8, 10.0, 2.6], [s * 15.5, 5.4, 11.8, 2.2], [s * 18.0, 4.2, 13.0, 2.0]], pal.skinOlive);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 18, 4, 13], [s * 18 - 5, 0, 9], [s * 18 + 6, 7, 20], ({ point, rod }) => {
+      rod([[s * 18.0, 4.0, 13.0, 2.0], [s * 20.0, 2.0, 15.5, 2.1]], pal.webbingOlive);
+      // Broad webbed foot flush at y = 0..1 (4x4+ footprint so LOD1 stays at y = 0)
+      box(point, s * 18 - 2, 0, 13, s * 18 + 4 * s, 1, 18, pal.webbingOlive);
+      // Three distinct pale horn swimming claws
+      for (const dz of [-1, 0, 1]) {
+        const cx = s > 0 ? 22 : -22;
+        point(cx, 0, 16 + dz * 2, pal.clawHorn(cx, 0, 16 + dz * 2));
+        point(cx + s, 0, 16 + dz * 2, pal.clawHorn(cx + s, 0, 16 + dz * 2));
+      }
+    });
+
+    // Hind webbed flipper-limb
+    part(`leg_B${side}_upper`, 'pelvis', [s * 12, 6, -12], [s * 12 - 7, 2, -18], [s * 12 + 7, 10, -7], ({ rod }) => {
+      rod([[s * 11.5, 6.8, -12.0, 2.7], [s * 15.5, 5.4, -14.2, 2.3], [s * 18.0, 4.2, -15.5, 2.0]], pal.skinOlive);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 18, 4, -15], [s * 18 - 5, 0, -22], [s * 18 + 6, 7, -11], ({ point, rod }) => {
+      rod([[s * 18.0, 4.0, -15.5, 2.0], [s * 20.0, 2.0, -18.0, 2.1]], pal.webbingOlive);
+      // Broad webbed hind paddle foot flush at y = 0..1
+      box(point, s * 18 - 2, 0, -20, s * 18 + 4 * s, 1, -15, pal.webbingOlive);
+      for (const dz of [-1, 0, 1]) {
+        const cx = s > 0 ? 22 : -22;
+        point(cx, 0, -18 + dz * 2, pal.clawHorn(cx, 0, -18 + dz * 2));
+        point(cx + s, 0, -18 + dz * 2, pal.clawHorn(cx + s, 0, -18 + dz * 2));
+      }
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '绿背水鳖',
+  nameEn: 'Olive-Back Pond Softshell Turtle',
+  lore: '栖于静水荷塘泥底的革质软壳水鳖，裙边宽厚肥润且吻端尖长，常在午后爬上浮木晒背，文火慢炖裙边胶香浓郁。',
+  category: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  sculptArchetype: 'aquatic_softshell_turtle',
+  rigCategory: 'quadruped',
+  sizeTier: 'small_fauna',
+  habitatMedium: 'aquatic',
+  dietType: 'omnivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

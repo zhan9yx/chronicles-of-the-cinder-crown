@@ -1,0 +1,23 @@
+{
+  "wave": "P3A36",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_pi_wep_coral_pronged_reef_trident",
+      "file": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+      "status": "PASS",
+      "lod0V": 21612,
+      "lod1V": 6840,
+      "draws": 4,
+      "colors": 24,
+      "minY": 0,
+      "size": [
+        0.392,
+        2.008,
+        0.072
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

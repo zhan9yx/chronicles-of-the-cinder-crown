@@ -21,6 +21,8 @@ import {
 import { NAADAM_BAZAAR_ENTRIES } from './naadamAssets.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_dried_curd_boortsog_wooden_platter.js';
+import * as _p3Mod0 from './p3f_bactrian_wool_camel.js';
+import * as _p3Mod1 from './p3a_furn_argal_iron_tea_hearth_brazier.js';
 
 export {
   NAADAM_PALETTE,
@@ -78,6 +80,8 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_sk_dish_dried_curd_boortsog_wooden_platter: Object.freeze({ mod: _p2Mod0, vs: 0.006, span: Object.freeze([64, 20, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.183, y: 0.0, z: -0.135 }), max: Object.freeze({ x: 0.183, y: 0.09, z: 0.135 }) }) }),
+  c4_sk_fauna_bactrian_wool_camel: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.319, y: 0.0, z: -1.276 }), max: Object.freeze({ x: 0.319, y: 1.782, z: 1.276 }) }) }),
+  c4_sk_furn_argal_iron_tea_hearth_brazier: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([100, 120, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.87, y: 0.0, z: -0.87 }), max: Object.freeze({ x: 0.87, y: 2.32, z: 0.87 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

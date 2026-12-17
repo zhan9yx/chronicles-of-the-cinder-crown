@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F14",
+  "entries": [
+    {
+      "id": "c2_pet_calico_mouser_cat",
+      "packId": "pack_c2_pets_companions",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/pets/p3f_calico_mouser_cat.js"
+    },
+    {
+      "id": "c2_pet_copperanvil_mine_badger",
+      "packId": "pack_c2_pets_companions",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/pets/p3f_copperanvil_mine_badger.js"
+    },
+    {
+      "id": "c2_pet_emeraldbough_white_ferret",
+      "packId": "pack_c2_pets_companions",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/pets/p3f_emeraldbough_white_ferret.js"
+    },
+    {
+      "id": "c2_pet_frost_husky_sled_dog",
+      "packId": "pack_c2_pets_companions",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/pets/p3f_frost_husky_sled_dog.js"
+    }
+  ]
+}

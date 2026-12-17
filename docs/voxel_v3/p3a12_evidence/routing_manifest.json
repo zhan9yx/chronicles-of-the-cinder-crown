@@ -1,0 +1,29 @@
+{
+  "wave": "P3A12",
+  "routes": [
+    {
+      "id": "c2_wep_inst_clockwork_polyphonic_hurdy_gurdy",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_clockwork_polyphonic_hurdy_gurdy.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c2_wep_inst_copperanvil_brass_dulcimer",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_copperanvil_brass_dulcimer.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c2_wep_inst_emeraldbough_willow_harp",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_emeraldbough_willow_harp.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c2_wep_inst_greyharbor_pearl_concertina",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_greyharbor_pearl_concertina.js",
+      "owner": "neon04"
+    }
+  ]
+}

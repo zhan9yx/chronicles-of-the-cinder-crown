@@ -1,0 +1,29 @@
+{
+  "wave": "P3A15",
+  "routes": [
+    {
+      "id": "c2_wep_tool_mistfen_jade_pestle_alembic",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_mistfen_jade_pestle_alembic.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c2_wep_tool_mithril_tip_mining_pickaxe",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_mithril_tip_mining_pickaxe.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c2_wep_tool_pelagic_bamboo_angler_rod",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_pelagic_bamboo_angler_rod.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c5_wt_shd_greyharbor_compass_brass_buckler",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_shd_greyharbor_compass_brass_buckler.js",
+      "owner": "neon04"
+    }
+  ]
+}

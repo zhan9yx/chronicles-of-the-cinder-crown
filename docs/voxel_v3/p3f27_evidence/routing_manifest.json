@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F27",
+  "entries": [
+    {
+      "id": "c4_ca_mon_steam_slag_furnace_golem",
+      "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3f_steam_slag_furnace_golem.js"
+    },
+    {
+      "id": "c4_it_mon_rimehide_crag_wendigo_brute",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3f_rimehide_crag_wendigo_brute.js"
+    },
+    {
+      "id": "c4_mf_mon_lantern_spore_mire_toad",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3f_lantern_spore_mire_toad.js"
+    },
+    {
+      "id": "c4_sk_fauna_bactrian_wool_camel",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3f_bactrian_wool_camel.js"
+    }
+  ]
+}

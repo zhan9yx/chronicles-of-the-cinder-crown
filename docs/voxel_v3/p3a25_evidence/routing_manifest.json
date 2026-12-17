@@ -1,0 +1,29 @@
+{
+  "wave": "P3A25",
+  "routes": [
+    {
+      "id": "c11_col_dwarf_brass_basshorn",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_dwarf_brass_basshorn.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_col_halfling_merry_piccolo",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_halfling_merry_piccolo.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_col_ironthorn_oxhorn_bugle",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_ironthorn_oxhorn_bugle.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_col_island_cocoshell_lute",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_island_cocoshell_lute.js",
+      "owner": "neon04"
+    }
+  ]
+}

@@ -22,6 +22,9 @@ import {
   computeMistfenAssetBounds,
 } from './mistfenVoxelMesher.js';
 import { MASTER, upgradeMistfenCultureEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_gourd_bamboo_hulusi_flute.js';
+import * as _p3Mod1 from './p3w_wep_bitter_bamboo_herb_sickle_staff.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -649,7 +652,7 @@ const REGISTRY_METHOD_BY_BASE = Object.freeze({
   BiomeAndLandformBase: 'registerBiome',
 });
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_mistfen_apothecary_coven',
   packVersion: '1.0.0',
@@ -703,5 +706,11 @@ export {
   MISTFEN_POLITY_ID,
   MISTFEN_SHARED_MATERIALS,
 };
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_mf_inst_gourd_bamboo_hulusi_flute: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([96, 22, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.23, y: 0.0, z: -0.0475 }), max: Object.freeze({ x: 0.23, y: 0.095, z: 0.0475 }) }) }),
+  c3_mf_wep_bitter_bamboo_herb_sickle_staff: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([56, 216, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.168, y: 0.0, z: -0.036 }), max: Object.freeze({ x: 0.168, y: 1.688, z: 0.036 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

@@ -1,0 +1,74 @@
+{
+  "wave": "P3A16",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c5_wt_tool_apothecary_brass_herb_shears",
+      "file": "src/content/packs/weapons_tools/p3w_tool_apothecary_brass_herb_shears.js",
+      "status": "PASS",
+      "lod0V": 5392,
+      "lod1V": 1980,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.29,
+        0.04,
+        0.145
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_tool_baker_carved_oak_oven_peel",
+      "file": "src/content/packs/weapons_tools/p3w_tool_baker_carved_oak_oven_peel.js",
+      "status": "PASS",
+      "lod0V": 4336,
+      "lod1V": 2104,
+      "draws": 2,
+      "colors": 31,
+      "minY": 0,
+      "size": [
+        0.36,
+        1.2,
+        0.048
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_tool_clockmaker_archimedes_hand_drill",
+      "file": "src/content/packs/weapons_tools/p3w_tool_clockmaker_archimedes_hand_drill.js",
+      "status": "PASS",
+      "lod0V": 9636,
+      "lod1V": 2844,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.075,
+        0.435,
+        0.075
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c5_wt_tool_forgesmith_tongs_crosspeen_set",
+      "file": "src/content/packs/weapons_tools/p3w_tool_forgesmith_tongs_crosspeen_set.js",
+      "status": "PASS",
+      "lod0V": 7828,
+      "lod1V": 2668,
+      "draws": 2,
+      "colors": 18,
+      "minY": 0,
+      "size": [
+        0.368,
+        0.072,
+        0.28
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

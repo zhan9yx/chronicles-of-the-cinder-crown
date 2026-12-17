@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F05",
+  "entries": [
+    {
+      "id": "c10_amb_alpine_bighorn_sheep",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_alpine_bighorn_sheep.js"
+    },
+    {
+      "id": "c10_amb_beach_sand_crabs",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_beach_sand_crabs.js"
+    },
+    {
+      "id": "c10_amb_blossom_butterflies",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_blossom_butterflies.js"
+    },
+    {
+      "id": "c10_amb_brook_little_beaver",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_brook_little_beaver.js"
+    }
+  ]
+}

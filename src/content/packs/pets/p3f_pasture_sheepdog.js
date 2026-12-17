@@ -1,0 +1,546 @@
+/**
+ * @file src/content/packs/pets/p3f_pasture_sheepdog.js
+ * Session 5 Phase 3 (Wave P3F17 / Seat neon03) standalone Creature V3.2 module:
+ * `c5_pet_pasture_sheepdog` (pack_c2_pets_companions).
+ *
+ * Sculpted Pasture Sheepdog (`牧场牧羊犬`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` athletic herding dog
+ *   torso with fluffy blue-grey and snow-white double coat and thick snowy mane
+ *   ruff across the chest and neck.
+ * - Leather herding collar with hanging brass name tag, alert semi-folded ears
+ *   with rosy inner lining, damp black nose, warm dark eyes, and `oralSculpt`
+ *   canine muzzle with teeth and tongue (`oral: mouth.meta`).
+ * - Plumed 3-segment feathered tail (`tail_0`..`tail_2`) and four sturdy paws
+ *   grounded flush at y = 0.
+ * - Wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT` (`preset: 'canid'`).
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c5_pet_pasture_sheepdog';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c2_pets_companions';
+export const VOXEL_SIZE = 0.0115;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'roar',
+  'graze',
+  'sleep',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  hearing: 'hound',
+  strideHz: 2.05,
+  breathHz: 0.72,
+  breath: 0.022,
+  sway: 0.036,
+  lateral: 0.022,
+  counter: 0.026,
+  tailLag: 0.48,
+  crestLag: 0.28,
+  curiosity: 0.50,
+  windup: 0.26,
+  strike: 0.16,
+  recovery: 0.30,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -3.0 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, -1.0 * VOXEL_SIZE, 16.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'tail_plume',
+      bone: 'tail_2',
+      at: Object.freeze([0, -2.0 * VOXEL_SIZE, -8.0 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const SHEEPDOG_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.26, 0.34], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck', true, { rx: [-0.52, 0.96], ry: [-0.55, 0.55], rz: [-0.30, 0.30] }),
+  head: jointLimits('head', true, { rx: [-0.45, 0.76], ry: [-0.58, 0.58], rz: [-0.32, 0.32] }),
+  jaw: jointLimits('jaw', true, { rx: [-0.04, 0.48], ry: [-0.04, 0.04], rz: [-0.03, 0.03] }),
+  ear_L: jointLimits('ear', true, { rx: [-0.36, 0.38], ry: [-0.32, 0.32], rz: [-0.34, 0.34] }),
+  ear_R: jointLimits('ear', true, { rx: [-0.36, 0.38], ry: [-0.32, 0.32], rz: [-0.34, 0.34] }),
+  tail_0: jointLimits('tail', true, { rx: [-0.45, 0.50], ry: [-0.58, 0.58], rz: [-0.30, 0.30] }),
+  tail_1: jointLimits('tail', true, { rx: [-0.45, 0.50], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
+  tail_2: jointLimits('tail', true, { rx: [-0.45, 0.50], ry: [-0.65, 0.65], rz: [-0.34, 0.34] }),
+  leg_FL_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_upper: jointLimits('shoulder', true, { rx: [-0.75, 0.75], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_lower: jointLimits('elbow', true, { rx: [-0.65, 0.85], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_FR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_upper: jointLimits('hip', true, { rx: [-0.80, 0.80], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_upper: jointLimits('hip', true, { rx: [-0.80, 0.80], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('knee', true, { rx: [-0.75, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_lower: jointLimits('knee', true, { rx: [-0.75, 0.88], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BL_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+  leg_BR_foot: jointLimits('ankle', true, { rx: [-0.45, 0.45], ry: [-0.10, 0.10], rz: [-0.10, 0.10] }),
+});
+
+const PAL = Object.freeze({
+  coatBlueGrey: 0x5c6d7e,
+  coatSilver: 0x8697a8,
+  coatSlate: 0x3b4754,
+  coatDark: 0x262f38,
+  ruffWhite: 0xf6f7f9,
+  ruffCream: 0xe6e4de,
+  noseBlack: 0x1a191b,
+  noseShine: 0x3a3b40,
+  eyeAmber: 0x5a3b22,
+  eyeDark: 0x181412,
+  eyeGlint: 0xffffff,
+  earPink: 0xd99c94,
+  collarLeather: 0x7c4524,
+  collarStitch: 0x562e16,
+  brassTag: 0xe0b23c,
+  brassHi: 0xf4d678,
+  pawPad: 0x2a2726,
+  clawDark: 0x353230,
+  gum: 0xd27a7a,
+  palate: 0xb66062,
+  tongue: 0xe48c8e,
+});
+
+function furHash(x, y, z) {
+  return ((Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0) % 23;
+}
+
+// Continuous fluffy herding dog torso profile (z = -24..18)
+const TORSO_PROFILE = axialProfile([
+  [-24, 30.0, 5.4, 5.2],
+  [-18, 32.0, 9.2, 8.8],
+  [-10, 32.6, 9.6, 9.0],
+  [-2, 32.4, 9.2, 8.8],
+  [6, 33.2, 10.6, 10.2],
+  [13, 33.8, 10.4, 10.2],
+  [18, 34.0, 6.8, 7.2],
+]);
+
+// Continuous neck & sculpted collie/sheepdog head profile (z = 14..42)
+const HEAD_PROFILE = axialProfile([
+  [14, 36.2, 8.4, 8.4],
+  [19, 43.0, 7.2, 7.0],
+  [24, 48.2, 7.4, 7.0],
+  [28, 48.8, 7.6, 6.8],
+  [33, 47.2, 5.2, 4.6],
+  [38, 46.2, 3.6, 3.3],
+  [42, 45.8, 2.4, 2.3],
+]);
+
+function sheepdogCoatShade(x, y, z, v = 0) {
+  const h = furHash(x, y, z);
+  // Thick snowy white chest mane & underbelly
+  if (z > 8 && v < 0.25) return h < 5 ? PAL.ruffCream : PAL.ruffWhite;
+  if (v < -0.46) return h < 6 ? PAL.ruffCream : PAL.ruffWhite;
+  // Deep slate dorsal saddle along spine
+  if (v > 0.56 && Math.abs(x) <= 5) return h < 10 ? PAL.coatDark : PAL.coatSlate;
+  if (h < 6) return PAL.coatSlate;
+  if (h < 15) return PAL.coatBlueGrey;
+  return PAL.coatSilver;
+}
+
+function headCoatShade(x, y, z, v = 0) {
+  const h = furHash(x, y, z);
+  // Classic white collie/sheepdog forehead blaze & white muzzle cheeks
+  if (Math.abs(x) <= 1.8 && z >= 25 && z <= 37 && v > -0.1) return PAL.ruffWhite;
+  if (z >= 33 && v < 0.35) return h < 4 ? PAL.ruffCream : PAL.ruffWhite;
+  if (v < -0.45) return PAL.ruffWhite;
+  if (v > 0.52) return h < 9 ? PAL.coatDark : PAL.coatSlate;
+  return h < 8 ? PAL.coatSlate : h < 16 ? PAL.coatBlueGrey : PAL.coatSilver;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const vs = Number.isFinite(ctx.voxelSizeMeters)
+    ? ctx.voxelSizeMeters
+    : (Number.isFinite(ctx.voxelSize) ? ctx.voxelSize : VOXEL_SIZE);
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Full canine oral cavity with teeth & tongue via OralSculpt
+  const mouth = oralSculpt(HEAD_PROFILE, {
+    hinge: [0, 44.8, 32],
+    lip: (z) => 45.2 - 0.08 * (z - 32),
+    tip: 41,
+    skin: (x, y, z, ny) => headCoatShade(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plug between neck_0 and head
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 24, 1, 0.36, 2);
+
+  const kernel = rig(id, vs, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: SHEEPDOG_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'torso') n.rotation.x += 0.16;
+        else if (n.name === 'neck_0') n.rotation.x += 0.62;
+        else if (n.name === 'head') {
+          n.rotation.x += 0.42 + 0.06 * Math.sin(3.6 * t);
+          n.rotation.y += 0.14 * Math.sin(2.4 * t);
+        } else if (n.name === 'tail_0' || n.name === 'tail_1') {
+          n.rotation.y += 0.18 * Math.sin(4.2 * t);
+        }
+      } else if (clip === 'idle' || clip === 'walk' || clip === 'run') {
+        if (n.name === 'tail_0') n.rotation.y += 0.18 * Math.sin(4.4 * t);
+        else if (n.name === 'tail_1') n.rotation.y += 0.22 * Math.sin(4.4 * t - 0.5);
+        else if (n.name === 'tail_2') n.rotation.y += 0.26 * Math.sin(4.4 * t - 1.0);
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Athletic double-coated sheepdog body with thick fluffy snow-white chest mane
+  part('torso', 'root', [0, 32, 0], [-14, 19, -26], [14, 46, 21], (draw) => {
+    draw.loft(TORSO_PROFILE, -24, 18, sheepdogCoatShade);
+
+    // Thick fluffy snowy chest mane ruff cascading over front sternum
+    draw.rod(
+      [
+        [0, 31.0, 12.5, 8.2],
+        [0, 29.0, 16.5, 7.4],
+        [0, 26.2, 18.0, 5.2],
+      ],
+      (x, y, z) => (furHash(x, y, z) < 5 ? PAL.ruffCream : PAL.ruffWhite),
+    );
+  });
+
+  // 2. NECK_0: Thick fluffy mane collar with leather herding collar & brass name tag
+  part('neck_0', 'torso', [0, 36, 15], [-10, 28, 12], [10, 52, 26], (draw) => {
+    draw.loft(HEAD_PROFILE, 14, 24, (x, y, z, v) => (
+      v < 0.28 ? PAL.ruffWhite : sheepdogCoatShade(x, y, z, v)
+    ));
+
+    // Leather herding collar encircling upper neck
+    for (let a = 0; a < 32; a++) {
+      const ang = (a / 32) * Math.PI * 2;
+      const cx = Math.round(Math.cos(ang) * 7.6);
+      const cy = Math.round(42.2 + Math.sin(ang) * 7.2);
+      const cz = Math.round(19.5 - Math.sin(ang) * 1.4);
+      const col = a % 4 === 0 ? PAL.collarStitch : PAL.collarLeather;
+      draw.point(cx, cy, cz, col);
+      draw.point(cx, cy, cz + 1, col);
+    }
+
+    // Hanging brass name tag medallion at front throat
+    fillBox(draw, -1, 33, 21, 1, 35, 22, (x, y) => (y === 35 ? PAL.brassHi : PAL.brassTag));
+    draw.point(0, 36, 21, PAL.brassHi);
+  });
+
+  // 3. HEAD: Sculpted sheepdog cranium & muzzle with damp black nose, warm eyes & oralSculpt
+  part('head', 'neck_0', [0, 48, 24], [-9, 41, 22], [9, 57, 45], (draw) => {
+    plugHead.draw(draw.loft, PAL.coatBlueGrey);
+    draw.loft(HEAD_PROFILE, 24, 42, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Damp glossy black canine nose pad at snout tip
+    fillBox(draw, -2, 46, 41, 2, 48, 43, (x, y, z) => (
+      y === 48 && z === 43 && Math.abs(x) <= 1 ? PAL.noseShine : PAL.noseBlack
+    ));
+
+    // Warm dark amber eyes with crisp white catchlight
+    for (const s of [-1, 1]) {
+      const ex = s * 5;
+      fillBox(draw, ex, 49, 30, ex + s, 51, 32, (x, y, z) => {
+        if (z === 32 && y === 51) return PAL.eyeGlint;
+        return y === 49 ? PAL.eyeAmber : PAL.eyeDark;
+      });
+    }
+  });
+
+  // 4. JAW: Articulated lower canine jaw carved by oralSculpt
+  part('jaw', 'head', [0, 45, 32], [-5, 41, 30], [5, 47, 42], (draw) => {
+    draw.loft(HEAD_PROFILE, 31, 41, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 5. ALERT SEMI-FOLDED EARS (`ear_L`, `ear_R`)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'L' : 'R';
+    part(`ear_${tag}`, 'head', [s * 5.0, 53.5, 26.5], [s < 0 ? -12 : 2, 49, 23], [s < 0 ? -2 : 12, 63, 33], (draw) => {
+      // Erect triangular base rising upward, then alert tip folding forward-outward
+      draw.rod(
+        [
+          [s * 5.0, 53.5, 26.5, 2.5],
+          [s * 6.4, 58.2, 26.8, 2.4],
+          [s * 7.6, 60.4, 28.4, 2.0],
+          [s * 8.4, 58.6, 30.8, 1.4],
+        ],
+        (x, y, z) => (z > 28 ? PAL.coatDark : PAL.coatSlate),
+      );
+      // Soft rosy inner ear lining
+      draw.rod(
+        [
+          [s * 5.4, 55.2, 28.0, 1.1],
+          [s * 6.6, 58.0, 28.6, 1.0],
+        ],
+        PAL.earPink,
+      );
+    });
+  }
+
+  // 6. PLUMED FEATHERED LONG TAIL (3 joints: tail_0..tail_2)
+  part('tail_0', 'torso', [0, 31, -23], [-6, 22, -33], [6, 36, -21], (draw) => {
+    draw.rod(
+      [
+        [0, 31.0, -23.0, 3.8],
+        [0, 27.6, -29.5, 3.6],
+      ],
+      (x, y) => (y < 27 ? PAL.coatSilver : PAL.coatSlate),
+    );
+  });
+
+  part('tail_1', 'tail_0', [0, 27.6, -29.5], [-6, 18, -41], [6, 32, -28], (draw) => {
+    draw.rod(
+      [
+        [0, 27.6, -29.5, 3.6],
+        [0, 24.4, -37.5, 3.8],
+      ],
+      (x, y) => (y < 24 ? PAL.ruffWhite : PAL.coatBlueGrey),
+    );
+  });
+
+  part('tail_2', 'tail_1', [0, 24.4, -37.5], [-5, 19, -49], [5, 32, -36], (draw) => {
+    draw.rod(
+      [
+        [0, 24.4, -37.5, 3.5],
+        [0, 25.0, -43.0, 3.0],
+        [0, 27.4, -46.8, 2.0],
+      ],
+      (x, y, z) => (z < -40 ? PAL.ruffWhite : PAL.coatSilver),
+    );
+  });
+
+  // 7. FOUR STURDY CANINE LEGS WITH SNOW-WHITE SOCKS & PAWS FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (const front of [true, false]) {
+      const tag = (front ? 'F' : 'B') + side;
+      const lx = s * 7.6;
+      const lz = front ? 12.0 : -16.5;
+      const kneeZ = front ? lz - 1.2 : lz - 3.2;
+
+      part(`leg_${tag}_upper`, 'torso', [lx, 26, lz], [lx - 5, 13, lz - 7], [lx + 5, 34, lz + 6], (draw) => {
+        draw.rod(
+          [
+            [lx, 28.0, lz, front ? 4.0 : 4.8],
+            [lx, 21.5, kneeZ, front ? 3.2 : 3.8],
+            [lx, 15.2, kneeZ, 2.8],
+          ],
+          (x, y) => (y < 18 ? PAL.coatSilver : PAL.coatBlueGrey),
+        );
+      });
+
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 15.0, kneeZ], [lx - 4, 3, lz - 6], [lx + 4, 18, lz + 5], (draw) => {
+        draw.rod(
+          [
+            [lx, 15.2, kneeZ, 2.6],
+            [lx, 9.2, (kneeZ + lz) * 0.5, 2.3],
+            [lx, 3.8, lz + 0.6, 2.2],
+          ],
+          (x, y) => (y < 11 ? PAL.ruffWhite : PAL.coatSilver),
+        );
+      });
+
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3.5, lz + 0.6], [lx - 4, 0, lz - 3], [lx + 4, 5, lz + 6], (draw) => {
+        // Sturdy snowy canine paw with dark paw pad underneath flush at y = 0
+        fillBox(draw, lx - 2, 1, lz - 1, lx + 2, 3, lz + 3, PAL.ruffWhite);
+        fillBox(draw, lx - 2, 0, lz - 1, lx + 2, 0, lz + 3, PAL.pawPad);
+        for (const toe of [-1, 0, 1]) {
+          draw.point(Math.round(lx + toe), 0, Math.round(lz + 4), PAL.clawDark);
+          draw.point(Math.round(lx + toe), 1, Math.round(lz + 4), PAL.ruffWhite);
+        }
+      });
+    }
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildPastureSheepdogRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const SHEEPDOG_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
+  id: ASSET_ID,
+  name: '牧场牧羊犬',
+  nameEn: 'Pasture Sheepdog',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildPastureSheepdogRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '牧场牧羊犬',
+  nameEn: 'Pasture Sheepdog',
+  lore: '草场羊群旁最忠诚的青灰雪白长毛牧羊犬，胸前披着厚实雪白鬃领，半折双耳机警灵动，颈间皮革项圈悬着黄铜名牌，擅长昼夜巡护营帐与牧栏。',
+  category: 'pet',
+  domain: 'fauna',
+  baseClass: 'TameablePetArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'kingdom_morningstar',
+  tags: Object.freeze(['pet', 'companion', 'canine', 'sheepdog', 'pasture', 'herding']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 68,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'fluffy_coat', 'leather_collar']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'medium_herd_predator',
+    bodySizeM: 0.87,
+    habitatMedium: 'terrestrial',
+    dietType: 'omnivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'pasture_sheepdog',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: SHEEPDOG_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

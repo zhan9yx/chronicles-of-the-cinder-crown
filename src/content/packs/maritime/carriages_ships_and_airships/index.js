@@ -42,6 +42,8 @@ import {
   buildVehicleInteractionSockets,
   buildVehicleVisualHandle,
 } from './vehicleVoxelEngine.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_steam_paddlewheel_riverboat.js';
 
 export { LAND_CARRIAGES_SPECS, SEAFARING_VESSELS_SPECS, SKY_AIRSHIPS_SPECS };
 
@@ -294,7 +296,7 @@ export const ALL_TRANSPORT_ENTRIES = Object.freeze([
   ...SKY_AIRSHIP_ENTRIES,
 ]);
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c11_carriages_ships_and_airships',
   packVersion: '1.0.0',
@@ -334,6 +336,11 @@ export const pack = Object.freeze({
 export function verifyTransportPackContract() {
   return validateAssetPackDescriptor(pack);
 }
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c11_veh_steam_paddlewheel_riverboat: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([96, 120, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -1.78, y: 0.0, z: -3.66 }), max: Object.freeze({ x: 1.78, y: 4.6, z: 3.66 }) }), kineticParts: [] }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
 

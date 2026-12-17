@@ -1,0 +1,29 @@
+{
+  "wave": "P3A20",
+  "routes": [
+    {
+      "id": "c11_mhg_goldscale_python_spinesword",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_goldscale_python_spinesword.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_mhg_hooktalon_vulture_longbow",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_hooktalon_vulture_longbow.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mhg_icefang_wolfspine_sword",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_icefang_wolfspine_sword.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_mhg_mimic_mantis_scythe_blades",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_mimic_mantis_scythe_blades.js",
+      "owner": "neon04"
+    }
+  ]
+}

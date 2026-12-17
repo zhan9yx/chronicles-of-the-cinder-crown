@@ -1,0 +1,29 @@
+{
+  "wave": "P3A07",
+  "routes": [
+    {
+      "id": "c4_it_furn_castiron_potbelly_coal_stove",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3a_furn_castiron_potbelly_coal_stove.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c4_ms_furn_brick_dome_bread_oven",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3a_furn_brick_dome_bread_oven.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c4_sk_furn_argal_iron_tea_hearth_brazier",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "module": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3a_furn_argal_iron_tea_hearth_brazier.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c5_furn_masonry_fireplace_irons_log_basket",
+      "packId": "pack_c1_furnishings_interior_fixtures",
+      "module": "src/content/packs/furnishings/p3a_masonry_fireplace_irons_log_basket.js",
+      "owner": "neon04"
+    }
+  ]
+}

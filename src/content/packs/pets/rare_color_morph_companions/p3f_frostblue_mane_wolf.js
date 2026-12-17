@@ -1,0 +1,430 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c9_pet_frostblue_mane_wolf';
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.019;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'prowl',
+  'backstep',
+  'attack',
+  'attack_bite',
+  'attack_pounce',
+  'special',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'guard',
+  strideHz: 1.72,
+  breathHz: 0.36,
+  breath: 0.016,
+  sway: 0.056,
+  lateral: 0.028,
+  counter: 0.052,
+  tailLag: 0.68,
+  curiosity: 0.22,
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.44,
+});
+
+function makePalette() {
+  return {
+    silverWhite: paint('fur', 0xe8f1fa),
+    iceSilver: paint('fur', 0xc2d6ec),
+    frostBlue: paint('fur', 0x3474b8),
+    glacierDeep: paint('fur', 0x1d4276),
+    cyanHighlight: paint('fur', 0x5ea8e4),
+    iceCrystalEye: paint('glaze', 0x5ae2ff),
+    eyePupil: paint('glaze', 0x0e1824),
+    noseBlack: paint('glaze', 0x161a22),
+    saddleLeather: paint('silk', 0x2b3446),
+    saddleFurTrim: paint('fur', 0xeaf2fa),
+    silverBuckle: paint('metal', 0xd8e4f0),
+    clawSteel: paint('ashlar', 0x3b4454),
+    pawPad: paint('ashlar', 0x242a34),
+    oralGumHex: 0xc26576,
+    oralPalateHex: 0x9c485a,
+    oralTongueHex: 0xe27d8e,
+  };
+}
+
+function makeBodyProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Sleek, powerful boreal direwolf mount: tucked loin, deep chest, heavy frost-mane ruff, long wolf muzzle
+  return axialProfile([
+    [-32, 37.0, 6.2, 6.2],
+    [-22, 41.5, 9.2, 9.0],
+    [-8, 41.0, 8.0, 8.2],
+    [8, 42.2, 10.2, 10.6],
+    [20, 45.2, 10.8, 11.2],
+    [28, 51.8, 8.6, 8.8],
+    [35, 56.2, 7.6, 7.2],
+    [41, 55.6, 7.2, 6.6],
+    [47, 53.2, 4.8, 4.6],
+    [53, 52.0, 3.6, 3.6],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.36, 0.38], ry: [-0.34, 0.34], rz: [-0.22, 0.22] }),
+    torso: jointLimits('torso', false, { rx: [-0.38, 0.42], ry: [-0.36, 0.36], rz: [-0.22, 0.22] }),
+    neck: jointLimits('neck', false, { rx: [-0.62, 0.98], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
+    head: jointLimits('head', false, { rx: [-0.54, 0.74], ry: [-0.58, 0.58], rz: [-0.26, 0.26] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.58], ry: [-0.10, 0.10], rz: [-0.06, 0.06] }),
+    ear_L: jointLimits('ear_L', false, { rx: [-0.45, 0.35], ry: [-0.30, 0.30], rz: [-0.35, 0.35] }),
+    ear_R: jointLimits('ear_R', false, { rx: [-0.45, 0.35], ry: [-0.30, 0.30], rz: [-0.35, 0.35] }),
+    tail_0: jointLimits('tail_0', false, { rx: [-0.58, 0.68], ry: [-0.66, 0.66], rz: [-0.34, 0.34] }),
+    tail_1: jointLimits('tail_1', false, { rx: [-0.58, 0.62], ry: [-0.66, 0.66], rz: [-0.34, 0.34] }),
+    tail_2: jointLimits('tail_2', false, { rx: [-0.58, 0.62], ry: [-0.66, 0.66], rz: [-0.34, 0.34] }),
+    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.36, 0.94], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.85, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.88, 0.85], ry: [-0.24, 0.24], rz: [-0.24, 0.24] }),
+    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.85, 0.46], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'canid',
+    contacts: [
+      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -18 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -18 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -18 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -18 * vs, 2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'mount_seat', bone: 'torso', at: [0, 11 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'snout_tip', bone: 'head', at: [0, -4 * vs, 18 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+  };
+}
+
+function applyFrostWolfMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Heavy sweeping frostblue brush tail
+  const tail = ['tail_0', 'tail_1', 'tail_2'];
+  for (let i = 0; i < tail.length; i++) {
+    const j = n[tail[i]];
+    if (!j) continue;
+    const ph = t * 3.0 - i * 0.62;
+    if (a === 'sleep') {
+      j.rotation.y += 0.34;
+      j.rotation.x -= 0.12;
+    } else if (a === 'run' || a === 'attack_pounce') {
+      j.rotation.x += 0.16 * Math.sin(ph * 1.4);
+      j.rotation.y += 0.14 * Math.cos(ph);
+    } else if (a === 'prowl') {
+      j.rotation.x -= 0.18;
+      j.rotation.y += 0.10 * Math.sin(ph * 0.7);
+    } else {
+      j.rotation.y += 0.22 * Math.sin(ph);
+      j.rotation.x += 0.06 * Math.cos(ph * 0.8);
+    }
+  }
+
+  // Ears pin back during attack/prowl and perk up in idle
+  if (a === 'prowl' || a === 'attack_bite' || a === 'attack_pounce') {
+    if (n.ear_L) n.ear_L.rotation.x -= 0.30;
+    if (n.ear_R) n.ear_R.rotation.x -= 0.30;
+  }
+
+  // Graze lowers wolf muzzle down toward ground/stream to sniff or drink
+  if (a === 'graze') {
+    const sip = Math.sin(t * 4.0);
+    if (n.torso) n.torso.rotation.x += 0.20;
+    if (n.neck) n.neck.rotation.x += 0.78 + 0.06 * sip;
+    if (n.head) n.head.rotation.x += 0.36 - 0.04 * sip;
+    if (n.jaw) n.jaw.rotation.x += 0.10 + 0.06 * Math.abs(sip);
+  } else if (a === 'prowl') {
+    if (n.torso) n.torso.rotation.x += 0.12;
+    if (n.neck) n.neck.rotation.x += 0.28;
+    if (n.head) n.head.rotation.x -= 0.20;
+  } else if (a === 'roar' || a === 'special') {
+    // Boreal wolf howl lifting snout skyward
+    const howl = 0.5 + 0.5 * Math.sin(t * 3.4);
+    if (n.neck) n.neck.rotation.x -= 0.42 * howl;
+    if (n.head) n.head.rotation.x -= 0.28 * howl;
+    if (n.jaw) n.jaw.rotation.x += 0.40 * howl;
+  } else if (a === 'attack_bite' || a === 'attack') {
+    const snap = Math.max(0, Math.sin(t * 7.2));
+    if (n.jaw) n.jaw.rotation.x += 0.50 * snap;
+  } else if (a === 'sleep') {
+    if (n.neck) {
+      n.neck.rotation.x += 0.48;
+      n.neck.rotation.y += 0.24;
+    }
+    if (n.head) n.head.rotation.x += 0.22;
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const profile = makeBodyProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  // Frostblue & silver-white gradient coat with deep glacier dorsal ridge
+  const wolfCoat = (x, y, z, v) => {
+    if (v < -0.24) return pal.silverWhite(x, y, z);
+    // Thick frostblue-to-glacier mane gradient across shoulders & neck
+    if (z >= 10 && z <= 32) {
+      if (v > 0.48) return pal.glacierDeep(x, y, z);
+      if (v > -0.05) return pal.frostBlue(x, y, z);
+      return pal.cyanHighlight(x, y, z);
+    }
+    if (v > 0.62) return pal.frostBlue(x, y, z);
+    if (v > 0.22) return pal.iceSilver(x, y, z);
+    return pal.silverWhite(x, y, z);
+  };
+
+  const jawHinge = [0, 51, 39];
+  const mouth = oralSculpt(profile, {
+    hinge: jawHinge,
+    lip: z => 52.8 - (z - 39) * 0.06,
+    tip: 53,
+    baleen: false,
+    skin: wolfCoat,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'quadruped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      availableActions: AVAILABLE_ACTIONS,
+      solve: applyFrostWolfMotion,
+    },
+  );
+
+  const part = sculptor({ bone: r.bone });
+
+  // 1. Pelvis (lean muscular wolf hindquarters)
+  const pelvisPlug = loftSocketPlug(profile, -6, 1, 0.22, 2);
+  part('pelvis', 'root', [0, 39, -19], [-12, 26, -34], [12, 54, pelvisPlug.to + 2], ({ loft }) => {
+    loft(profile, -32, -6, wolfCoat);
+    pelvisPlug.draw(loft, pal.iceSilver);
+  });
+
+  // 2. Torso (sleek ribcage + boreal fur-trimmed riding saddle with silver buckles + heavy shoulder mane ruff)
+  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 2);
+  const torsoFrontPlug = loftSocketPlug(profile, 21, 1, 0.22, 2);
+  part('torso', 'pelvis', [0, 40, 4], [-15, 26, torsoBackPlug.from - 2], [15, 58, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, -7, 21, wolfCoat);
+    torsoBackPlug.draw(loft, pal.iceSilver);
+    torsoFrontPlug.draw(loft, pal.frostBlue);
+
+    // Boreal fur-trimmed riding saddle with silver buckles (z = -11..8)
+    for (let z = -11; z <= 8; z++) {
+      const isTrim = z === -11 || z === 8;
+      for (let x = -10; x <= 10; x++) {
+        const yTop = Math.round(52.0 - (x * x) * 0.05);
+        const col = isTrim ? pal.saddleFurTrim : pal.saddleLeather;
+        point(x, yTop, z, col(x, yTop, z));
+        point(x, yTop + 1, z, col(x, yTop + 1, z));
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 39; y <= 46; y++) {
+          const col = (y === 39 || isTrim) ? pal.saddleFurTrim : pal.saddleLeather;
+          point(s * 10, y, z, col(s * 10, y, z));
+        }
+      }
+    }
+    // Raised leather cantle & pommel with silver trim
+    box(point, -7, 52, -10, 7, 54, -8, pal.saddleLeather);
+    box(point, -6, 52, 6, 6, 54, 8, pal.saddleLeather);
+    box(point, -2, 53, 7, 2, 55, 8, pal.silverBuckle);
+    // Saddle girth strap + side silver buckles
+    for (let x = -11; x <= 11; x++) {
+      point(x, 31, 0, pal.saddleLeather(x, 31, 0));
+      point(x, 31, 1, pal.saddleLeather(x, 31, 1));
+    }
+    for (const s of [-1, 1]) {
+      box(point, s * 11, 41, -1, s * 11, 44, 2, pal.silverBuckle);
+    }
+
+    // Thick bristling frostblue-to-silver shoulder mane ruff
+    for (const s of [-1, 1]) {
+      rod([[s * 9.5, 49, 17, 3.2], [s * 12.2, 46, 12, 2.6], [s * 11.8, 43, 8, 2.0]], pal.frostBlue);
+      rod([[s * 8.0, 52, 19, 3.0], [s * 10.6, 50, 14, 2.4]], pal.cyanHighlight);
+      rod([[s * 6.0, 38, 20, 2.8], [s * 8.5, 35, 16, 2.2]], pal.silverWhite);
+    }
+    rod([[0, 54, 19, 3.4], [0, 56, 13, 2.8], [0, 54, 8, 2.2]], pal.glacierDeep);
+  });
+
+  // 3. Neck (thick frostblue & silver-white mane collar + silver-clasped chest strap)
+  const neckBackPlug = loftSocketPlug(profile, 21, -1, 0.22, 2);
+  const neckFrontPlug = loftSocketPlug(profile, 35, 1, 0.22, 2);
+  part('neck', 'torso', [0, 45, 22], [-14, 34, neckBackPlug.from - 2], [14, 66, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loft(profile, 21, 35, wolfCoat);
+    neckBackPlug.draw(loft, pal.frostBlue);
+    neckFrontPlug.draw(loft, pal.iceSilver);
+    // Layered frostblue & silver mane tufts flaring around neck
+    for (const s of [-1, 1]) {
+      rod([[s * 7.5, 53, 27, 3.2], [s * 11.2, 50, 22, 2.6]], pal.frostBlue);
+      rod([[s * 6.5, 47, 29, 2.8], [s * 9.8, 44, 24, 2.4]], pal.silverWhite);
+    }
+    rod([[0, 58, 30, 3.0], [0, 61, 24, 2.8], [0, 59, 19, 2.4]], pal.glacierDeep);
+    // Leather breastplate collar & silver clasp
+    box(point, -3, 41, 28, 3, 45, 30, pal.silverBuckle);
+  });
+
+  // 4. Head (noble boreal wolf skull, icy crystal-blue eyes, frost-white cheek ruffs, black wolf nose)
+  const headPlug = loftSocketPlug(profile, 35, -1, 0.22, 2);
+  part('head', 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, rod, loft }) => {
+    headPlug.draw(loft, pal.iceSilver);
+    mouth.upper(loft);
+    for (const s of [-1, 1]) {
+      // Sharp ice-crystal blue wolf eyes
+      box(point, s * 4, 56, 44, s * 5, 57, 46, pal.iceCrystalEye);
+      point(s * 5, 56, 45, pal.eyePupil(s * 5, 56, 45));
+      // Swept silver-white cheek fur ruffs
+      rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
+    }
+    // Glossy black wolf nose
+    box(point, -2, 52, 53, 2, 54, 55, pal.noseBlack);
+  });
+
+  // 5. Pointed Alert Boreal Wolf Ears (ear_L, ear_R)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    part(`ear_${side}`, 'head', [s * 5, 61, 38], [s * 5 - 4, 59, 34], [s * 5 + 4, 71, 42], ({ point, rod }) => {
+      rod([[s * 4.8, 61.0, 38.0, 2.4], [s * 5.8, 65.5, 37.8, 1.9], [s * 6.2, 69.0, 37.6, 1.2]], pal.frostBlue);
+      box(point, s * 5, 62, 39, s * 6, 66, 39, pal.silverWhite);
+    });
+  }
+
+  // 6. Articulated Wolf Jaw (OralSculpt sharp fangs + tongue + silver chin)
+  part('jaw', 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ point, loft }) => {
+    mouth.lower(loft);
+    box(point, -2, 48, 40, 2, 49, 51, pal.silverWhite);
+  });
+
+  // 7. Big Fluffy 3-Segment Frostblue-Tipped Brush Tail (tail_0 -> tail_1 -> tail_2)
+  part('tail_0', 'pelvis', [0, 39, -31], [-7, 29, -45], [7, 46, -28], ({ rod }) => {
+    rod([[0, 39.0, -30.5, 4.4], [0, 36.4, -37.0, 4.8], [0, 34.4, -43.0, 4.6]], pal.silverWhite);
+  });
+  part('tail_1', 'tail_0', [0, 34, -43], [-7, 25, -57], [7, 42, -40], ({ rod }) => {
+    rod([[0, 34.4, -42.5, 4.6], [0, 33.4, -49.0, 4.4], [0, 33.8, -55.0, 3.8]], pal.cyanHighlight);
+  });
+  part('tail_2', 'tail_1', [0, 34, -55], [-6, 27, -67], [6, 42, -52], ({ rod }) => {
+    rod([[0, 33.8, -54.5, 3.8], [0, 35.4, -60.5, 3.0], [0, 37.4, -64.8, 1.9]], pal.frostBlue);
+  });
+
+  // 8. Powerful Wolf Legs & Claws (even-Y lower pivots at y = 18, lo[1] = 0, solid paws at y = 0..2)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+
+    // Front leg
+    part(`leg_F${side}_upper`, 'torso', [s * 8, 36, 16], [s * 8 - 5, 17, 10], [s * 8 + 5, 44, 22], ({ rod }) => {
+      rod([[s * 8.0, 40.0, 16.0, 4.2], [s * 8.0, 29.0, 16.4, 3.4], [s * 8.0, 18.4, 16.8, 2.8]], pal.iceSilver);
+    });
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 8, 18, 17], [s * 8 - 5, 0, 12], [s * 8 + 5, 21, 25], ({ point, rod }) => {
+      rod([[s * 8.0, 18.6, 16.8, 2.8], [s * 8.0, 10.0, 17.2, 2.5], [s * 8.0, 3.0, 17.8, 2.5]], pal.silverWhite);
+      // Solid wolf paw flush at y = 0..2 with steel-grey claws
+      box(point, s * 8 - 3, 0, 15, s * 8 + 3, 2, 22, pal.silverWhite);
+      box(point, s * 8 - 2, 0, 16, s * 8 + 2, 0, 21, pal.pawPad);
+      for (const dx of [-2, 0, 2]) {
+        box(point, s * 8 + dx, 0, 23, s * 8 + dx, 1, 24, pal.clawSteel);
+      }
+    });
+
+    // Hind leg
+    part(`leg_B${side}_upper`, 'pelvis', [s * 8, 36, -19], [s * 8 - 5, 17, -27], [s * 8 + 5, 44, -12], ({ rod }) => {
+      rod([[s * 8.0, 40.0, -19.0, 4.6], [s * 8.0, 28.5, -22.2, 3.6], [s * 8.0, 18.4, -20.5, 2.9]], pal.iceSilver);
+    });
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 8, 18, -20], [s * 8 - 5, 0, -25], [s * 8 + 5, 21, -12], ({ point, rod }) => {
+      rod([[s * 8.0, 18.6, -20.5, 2.8], [s * 8.0, 10.0, -19.5, 2.5], [s * 8.0, 3.0, -18.5, 2.5]], pal.silverWhite);
+      // Solid hind wolf paw flush at y = 0..2 with steel-grey claws
+      box(point, s * 8 - 3, 0, -21, s * 8 + 3, 2, -14, pal.silverWhite);
+      box(point, s * 8 - 2, 0, -20, s * 8 + 2, 0, -15, pal.pawPad);
+      for (const dx of [-2, 0, 2]) {
+        box(point, s * 8 + dx, 0, -13, s * 8 + dx, 1, -12, pal.clawSteel);
+      }
+    });
+  }
+
+  return r.complete();
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '霜蓝披毛狼',
+  nameEn: 'Frostblue Mane Wolf',
+  lore: '罕见出没于北境冰川林线的稀有异色巨狼坐骑，颈肩披覆冰霜蔚蓝与银白渐变的厚重鬃毛，双目如冰晶澄澈，披挂毛皮镶银扣骑鞍踏雪无声。',
+  category: 'mount',
+  baseClass: 'TameableMountArchetypeBase',
+  sculptArchetype: 'direwolf_mount',
+  rigCategory: 'quadruped',
+  sizeTier: 'large_mount',
+  habitatMedium: 'terrestrial',
+  dietType: 'carnivore',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

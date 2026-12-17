@@ -45,6 +45,17 @@ import * as _p2Mod9 from './b6_p2_redspot_brook_trout.js';
 import * as _p2Mod10 from './b6_p2_silverbelly_sea_bass.js';
 import * as _p2Mod11 from './b6_p2_silverscale_minnow.js';
 import * as _p2Mod12 from './b6_p2_yellowbelly_pond_loach.js';
+import * as _p3Mod0 from './p3f_blueback_river_eel.js';
+import * as _p3Mod1 from './p3f_cavern_glass_shrimp.js';
+import * as _p3Mod2 from './p3f_deeppool_snakehead.js';
+import * as _p3Mod3 from './p3f_deepsea_flat_flounder.js';
+import * as _p3Mod4 from './p3f_glow_coldwater_squid.js';
+import * as _p3Mod5 from './p3f_greenback_softshell_turtle.js';
+import * as _p3Mod6 from './p3f_greenshell_river_mussel.js';
+import * as _p3Mod7 from './p3f_ironshell_creek_crab.js';
+import * as _p3Mod8 from './p3f_redshell_sea_prawn.js';
+import * as _p3Mod9 from './p3f_reedbed_grass_shrimp.js';
+import * as _p3Mod10 from './p3f_thickmeat_sea_scallop.js';
 
 export { VALID_GROWTH_STAGES };
 
@@ -400,6 +411,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_life_silverbelly_sea_bass: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1102, y: 0.0, z: -0.304 }), max: Object.freeze({ x: 0.1102, y: 0.2128, z: 0.304 }) }) }),
   c7_life_silverscale_minnow: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0756, y: 0.0, z: -0.2352 }), max: Object.freeze({ x: 0.0756, y: 0.1624, z: 0.2352 }) }) }),
   c7_life_yellowbelly_pond_loach: Object.freeze({ mod: _p2Mod12, creature: true, vs: 0.0055, bounds: Object.freeze({ min: Object.freeze({ x: -0.0605, y: 0.0, z: -0.24475 }), max: Object.freeze({ x: 0.0605, y: 0.11, z: 0.24475 }) }) }),
+  c7_life_blueback_river_eel: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.0046, bounds: Object.freeze({ min: Object.freeze({ x: -0.0639, y: 0.0, z: -0.3917 }), max: Object.freeze({ x: 0.0639, y: 0.09, z: 0.3917 }) }) }),
+  c7_life_cavern_glass_shrimp: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.0058, bounds: Object.freeze({ min: Object.freeze({ x: -0.0783, y: 0.0, z: -0.2465 }), max: Object.freeze({ x: 0.0783, y: 0.1624, z: 0.2465 }) }) }),
+  c7_life_deeppool_snakehead: Object.freeze({ mod: _p3Mod2, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.14875, y: 0.0, z: -0.391 }), max: Object.freeze({ x: 0.14875, y: 0.204, z: 0.391 }) }) }),
+  c7_life_deepsea_flat_flounder: Object.freeze({ mod: _p3Mod3, creature: true, vs: 0.0072, bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.2556 }), max: Object.freeze({ x: 0.162, y: 0.0792, z: 0.2556 }) }) }),
+  c7_life_glow_coldwater_squid: Object.freeze({ mod: _p3Mod4, creature: true, vs: 0.0045, bounds: Object.freeze({ min: Object.freeze({ x: -0.0825, y: 0.0, z: -0.31375 }), max: Object.freeze({ x: 0.0825, y: 0.085, z: 0.31375 }) }) }),
+  c7_life_greenback_softshell_turtle: Object.freeze({ mod: _p3Mod5, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.17625, y: 0.0, z: -0.315 }), max: Object.freeze({ x: 0.17625, y: 0.1275, z: 0.315 }) }) }),
+  c7_life_greenshell_river_mussel: Object.freeze({ mod: _p3Mod6, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.124, y: 0.0, z: -0.18 }), max: Object.freeze({ x: 0.124, y: 0.184, z: 0.18 }) }) }),
+  c7_life_ironshell_creek_crab: Object.freeze({ mod: _p3Mod7, creature: true, vs: 0.0068, bounds: Object.freeze({ min: Object.freeze({ x: -0.2091, y: 0.0, z: -0.1479 }), max: Object.freeze({ x: 0.2091, y: 0.1292, z: 0.1479 }) }) }),
+  c7_life_redshell_sea_prawn: Object.freeze({ mod: _p3Mod8, creature: true, vs: 0.0042, bounds: Object.freeze({ min: Object.freeze({ x: -0.0749, y: 0.0, z: -0.2937 }), max: Object.freeze({ x: 0.0749, y: 0.09, z: 0.2937 }) }) }),
+  c7_life_reedbed_grass_shrimp: Object.freeze({ mod: _p3Mod9, creature: true, vs: 0.0058, bounds: Object.freeze({ min: Object.freeze({ x: -0.0783, y: 0.0, z: -0.2523 }), max: Object.freeze({ x: 0.0783, y: 0.1682, z: 0.2523 }) }) }),
+  c7_life_thickmeat_sea_scallop: Object.freeze({ mod: _p3Mod10, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.14025, y: 0.0, z: -0.136 }), max: Object.freeze({ x: 0.14025, y: 0.187, z: 0.136 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

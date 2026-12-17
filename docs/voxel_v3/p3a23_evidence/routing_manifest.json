@@ -1,0 +1,29 @@
+{
+  "wave": "P3A23",
+  "routes": [
+    {
+      "id": "c11_mhg_voltfin_sharktooth_lance",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_voltfin_sharktooth_lance.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c11_mhg_windblade_wyvern_greatbow",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_windblade_wyvern_greatbow.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c11_mhg_woodsplitter_tusk_greatsword",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_woodsplitter_tusk_greatsword.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_col_birch_carved_panpipes",
+      "packId": "pack_c11_music_arts_and_collectibles",
+      "module": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_birch_carved_panpipes.js",
+      "owner": "neon04"
+    }
+  ]
+}

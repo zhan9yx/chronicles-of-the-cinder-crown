@@ -24,6 +24,8 @@ import { upgradeCoastalPart1Entry } from './mastercraftPart1.js';
 import { upgradeCoastalPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_wooden_saltrake_rack.js';
+import * as _p3Mod0 from './p3a_brine_lift_windwheel.js';
+import * as _p3Mod1 from './p3a_ironpan_salt_hearth.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -346,6 +348,8 @@ export {
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c10_cst_wooden_saltrake_rack: Object.freeze({ mod: _p2Mod0, vs: 0.012, span: Object.freeze([92, 96, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.528, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.528, y: 1.152, z: 0.24 }) }) }),
+  c10_cst_brine_lift_windwheel: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([116, 128, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.16, y: 0.0, z: -1.68 }), max: Object.freeze({ x: 2.16, y: 4.88, z: 1.68 }) }), kineticParts: [], furnishingMeta: {"itemId": "c10_cst_brine_lift_windwheel", "category": "biome_wonder", "interactionSockets": [{"id": "catwalk_maintenance_stand", "role": "operate", "position": [-0.52, 1.84, 0.6], "facing": [0, 0, -1]}, {"id": "salt_harvest_tub_access", "role": "gather", "position": [0.92, 0.12, -1.12], "facing": [0, 0, 1]}]} }),
+  c10_cst_ironpan_salt_hearth: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([148, 128, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -0.548, y: 0.0, z: -0.416 }), max: Object.freeze({ x: 0.548, y: 0.96, z: 0.416 }) }), kineticParts: [], furnishingMeta: {"interactionSockets": [{"id": "front_stoking_hearth", "actionId": "craft", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 0.92}, "yaw": 3.141592653589793}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.62}, "yaw": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 0.98}, "yaw": 3.141592653589793}}]} }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

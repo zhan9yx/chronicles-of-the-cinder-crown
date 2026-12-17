@@ -1,0 +1,471 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_forest_sika_deer.js
+ * Session 5 Phase 3 - Wave P3F06 - Seat neon02
+ *
+ * Asset: `c10_amb_forest_sika_deer`
+ * Pack: `pack_c10_ambient_wildlife_and_critters`
+ * Name: 林间梅花鹿 / Woodland Spotted Sika Deer
+ *
+ * Creature V3.2 Craft Highlights:
+ * - Continuously lofted graceful cervid ungulate silhouette (`axialProfile`, `sculptor`,
+ *   `loftSocketPlug`) spanning hindquarters (`pelvis`) with iconic white heart-shaped rump patch,
+ *   summer-spotted warm chestnut torso (`torso`), elongated arched neck (`neck_0`), refined
+ *   tapered head (`head`) crowned with slender branching antlers, alert leaf ears (`ear_L/R`),
+ *   and white-underside flag tail (`tail_0`).
+ * - Articulated herbivore oral cavity & jaw via `oralSculpt` (`oral: mouth.meta`).
+ * - Four slender 3-segment ungulate legs (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) ending in
+ *   cloven dark hooves grounded strictly flush at `y = 0` on both LOD0 and LOD1, wired to
+ *   `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'ungulate'`), with generous
+ *   neck/head pitch so `graze` smoothly lowers the snout to meadow grass.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  axialProfile,
+  sculptor,
+  loftSocketPlug,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+
+export const ASSET_ID = 'c10_amb_forest_sika_deer';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.018;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'prowl',
+  'backstep',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.48,
+  sway: 0.036,
+  lateral: 0.022,
+  counter: 0.044,
+  tailLag: 0.45,
+  crestLag: 0.2,
+  breathHz: 0.38,
+  breath: 0.011,
+  curiosity: 0.36,
+  idle: 'forage',
+  windup: 0.34,
+  strike: 0.16,
+  recovery: 0.42,
+  availableActions: AVAILABLE_ACTIONS,
+});
+
+// Grounded in PAL_SIKA_DEER (never 0)
+const PAL = Object.freeze({
+  hoofDark: 0x2b211b,
+  coatDeep: 0x5c3e2b,
+  coatUmber: 0x6b4228,
+  coatDark: 0x7d5338,
+  coatChestnut: 0xa86b3e,
+  coatWarm: 0xba7d4c,
+  coatTan: 0xd49c6a,
+  cream: 0xf0e2cf,
+  spotWhite: 0xfff5e6,
+  antlerBone: 0xd9c7a8,
+  eyeDark: 0x171210,
+  eyeGlint: 0xf5efe6,
+  throat: 0x361c22,
+  palate: 0x7a3b48,
+  gum: 0xa35463,
+  tongue: 0xc96e7d,
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Deterministic crisp summer white dorsal spots on flanks & back
+const SIKA_SPOTS = [
+  [-21, 50, 6], [-15, 51, 7], [-9, 51, 7], [-3, 51, 7], [3, 51, 7], [9, 50, 7],
+  [-18, 47, 8], [-12, 47, 8], [-6, 47, 8], [0, 47, 8], [6, 47, 8], [12, 47, 8],
+  [-14, 44, 8], [-8, 44, 8], [-2, 44, 8], [4, 44, 8], [10, 44, 8],
+];
+
+function isSikaSpot(x, y, z) {
+  const ax = Math.abs(x);
+  if (ax < 3) return false;
+  for (let i = 0; i < SIKA_SPOTS.length; i++) {
+    const [sz, sy, sx] = SIKA_SPOTS[i];
+    const dz = z - sz;
+    const dy = y - sy;
+    const dx = ax - sx;
+    if (dz * dz + dy * dy + dx * dx * 0.5 <= 2.3) return true;
+  }
+  return false;
+}
+
+function shadeDeerCoat(x, y, z, v = 0) {
+  const n = hash3(x >> 1, y >> 1, z >> 1);
+  // Iconic white heart-shaped rump patch framed by dark brown border on rear pelvis
+  if (z <= -27 && Math.abs(x) <= 6 && v > -0.35 && v < 0.65) {
+    const rim = Math.abs(x) >= 5 || v > 0.52;
+    return rim ? PAL.coatDeep : PAL.spotWhite;
+  }
+  // Soft cream underbelly & throat bib
+  if (v < -0.38) return n > 0.35 ? PAL.cream : PAL.coatTan;
+  // Dark chestnut dorsal spine stripe
+  if (v > 0.68 && Math.abs(x) <= 2) return PAL.coatDeep;
+  // Crisp white summer sika spots along upper flanks
+  if (z >= -24 && z <= 14 && v > -0.08 && isSikaSpot(x, y, z)) {
+    return PAL.spotWhite;
+  }
+  if (n > 0.68) return PAL.coatWarm;
+  if (n > 0.28) return PAL.coatChestnut;
+  return PAL.coatDark;
+}
+
+export const JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', false, { rx: [-0.22, 0.24], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 1.05], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  head: jointLimits('head', false, { rx: [-0.4, 0.72], ry: [-0.58, 0.58], rz: [-0.3, 0.3] }),
+  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.48], ry: [-0.05, 0.05], rz: [-0.04, 0.04] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.36, 0.3], ry: [-0.32, 0.42], rz: [-0.24, 0.46] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.36, 0.3], ry: [-0.42, 0.32], rz: [-0.46, 0.24] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.52, 0.58], ry: [-0.42, 0.42], rz: [-0.3, 0.3] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.95, 0.32], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.68], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.95, 0.32], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.68, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.35, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.68, 0.72], ry: [-0.18, 0.18], rz: [-0.18, 0.18] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.35, 0.92], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.55, 0.55], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+});
+
+// Ungulate motionFit: 4 grounded 3-bone cloven-hoof chains resting flush at y = 0
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      up: Object.freeze([0, 1, 0]),
+      forward: Object.freeze([0, 0, 1]),
+    }),
+  ]),
+});
+
+// Continuous sika deer axial profile [z, centreY, rx, ry] from rump (-31) to muzzle tip (+47)
+const DEER_PROFILE = axialProfile([
+  [-31, 46.0, 4.4, 4.8],
+  [-24, 46.8, 9.2, 8.8],
+  [-13, 45.8, 8.8, 8.4],
+  [0, 45.6, 8.6, 8.6],
+  [12, 46.4, 9.2, 9.2],
+  [18, 49.4, 7.2, 7.6],
+  [24, 56.2, 5.4, 5.8],
+  [30, 62.2, 5.8, 5.8],
+  [35, 62.4, 6.0, 5.6],
+  [41, 60.0, 3.8, 3.8],
+  [47, 59.2, 2.2, 2.4],
+]);
+
+function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
+  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = fn(x, y, z);
+        if (c != null) point(x, y, z, c);
+      }
+    }
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const normalizedCtx = { ...ctx, lodLevel };
+
+  const mouth = oralSculpt(DEER_PROFILE, {
+    hinge: [0, 58, 35],
+    lip: (z) => 58.6 - Math.max(0, (z - 36) * 0.08),
+    tip: 46,
+    baleen: false,
+    skin: (x, y, z) => (z >= 41 ? PAL.cream : shadeDeerCoat(x, y, z, 0)),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+    limits: JOINT_LIMITS,
+    motionFit: MOTION_FIT,
+    oral: mouth.meta,
+    lodStep: 2,
+  });
+
+  const part = sculptor(rigHandle);
+
+  const plugTorso = loftSocketPlug(DEER_PROFILE, -6, -1, 0.26, 2);
+  const plugNeck = loftSocketPlug(DEER_PROFILE, 17, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(DEER_PROFILE, 29, -1, 0.36, 2);
+
+  // 1. PELVIS: Spotted chestnut hindquarters + iconic white heart-shaped rump patch
+  part('pelvis', 'root', [0, 44, -18], [-12, 34, -33], [12, 57, -4], ({ loft }) => {
+    loft(DEER_PROFILE, -31, -6, (x, y, z, v) => shadeDeerCoat(x, y, z, v));
+  });
+
+  // 2. TORSO: Slender summer-spotted chestnut barrel + cream underbelly
+  part('torso', 'pelvis', [0, 45, -6], [-12, 34, -11], [12, 58, 20], ({ loft }) => {
+    plugTorso.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
+    loft(DEER_PROFILE, -6, 17, (x, y, z, v) => shadeDeerCoat(x, y, z, v));
+  });
+
+  // 3. NECK_0: Graceful upright cervid neck with pale cream throat bib
+  part('neck_0', 'torso', [0, 49, 17], [-9, 40, 12], [9, 68, 32], ({ loft }) => {
+    plugNeck.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
+    loft(DEER_PROFILE, 17, 29, (x, y, z, v) => {
+      if (v < -0.18) return PAL.cream;
+      if (v > 0.62 && Math.abs(x) <= 2) return PAL.coatDeep;
+      return shadeDeerCoat(x, y, z, v);
+    });
+  });
+
+  // 4. HEAD: Tapered deer head, dark nose leather, gentle eyes & slender 4-point branching antlers
+  part('head', 'neck_0', [0, 62, 29], [-16, 54, 23], [16, 86, 49], ({ point, rod, loft }) => {
+    plugHead.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
+    loft(DEER_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
+      if (z >= 35) {
+        const oral = mouth.upper(x, y, z, v, u, depth);
+        if (oral === null) return null;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+      }
+      if (z >= 45 && v >= -0.05 && Math.abs(x) <= 2) return PAL.hoofDark;
+      if (z >= 42 && v < 0.2) return PAL.cream;
+      return shadeDeerCoat(x, y, z, v);
+    });
+
+    mouth.dentition({ point }, true);
+
+    // Gentle glossy dark deer eyes framed by soft cream eye-rings
+    for (const s of [-1, 1]) {
+      fillBox(point, s * 5 - 1, 61, 35, s * 5 + 1, 64, 38, (x, y, z) => {
+        if (y === 63 && z === 37 && x === s * 5 + s) return PAL.eyeGlint;
+        if (y >= 62 && y <= 63 && z >= 36 && z <= 37) return PAL.eyeDark;
+        return PAL.cream;
+      });
+
+      // Slender branching 4-point sika antlers rising gracefully above the crown
+      rod(
+        [
+          [s * 2.5, 67, 32, 1.2],
+          [s * 5.5, 73, 30, 1.0],
+          [s * 9.5, 79, 29, 0.9],
+          [s * 12, 84, 31, 0.7],
+        ],
+        (x, y, z) => (y >= 80 ? PAL.spotWhite : PAL.antlerBone)
+      );
+      // Forward brow tine
+      rod(
+        [
+          [s * 4.5, 71, 31, 0.9],
+          [s * 5.5, 74, 36, 0.7],
+        ],
+        PAL.spotWhite
+      );
+      // Upper trez tine
+      rod(
+        [
+          [s * 8.5, 77, 29.5, 0.8],
+          [s * 7.5, 82, 34, 0.6],
+        ],
+        PAL.spotWhite
+      );
+    }
+  });
+
+  // 5. JAW: Articulated slender lower cervid jaw via oralSculpt
+  part('jaw', 'head', [0, 58, 35], [-5, 55, 34], [5, 61, 47], ({ point, rod, loft }) => {
+    loft(DEER_PROFILE, 35, 46, mouth.lower);
+    mouth.dentition({ point }, false);
+    mouth.condyle({ point, rod });
+  });
+
+  // 6 & 7. EAR_L / EAR_R: Large alert leaf-shaped sika ears
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const loX = s < 0 ? -12 : 2;
+    const hiX = s < 0 ? -2 : 12;
+    part(`ear_${side}`, 'head', [s * 5, 67, 30], [loX, 64, 27], [hiX, 77, 33], ({ point }) => {
+      for (let dy = 0; dy <= 9; dy++) {
+        const w = Math.max(1, Math.round(2.4 * Math.sin(((dy + 1) / 10) * Math.PI)));
+        const cx = Math.round(s * (5 + dy * 0.45));
+        const cz = Math.round(30 - dy * 0.15);
+        for (let ox = -w; ox <= w; ox++) {
+          point(cx + ox, 67 + dy, cz - 1, dy > 6 ? PAL.coatDeep : PAL.coatChestnut);
+          point(cx + ox, 67 + dy, cz, Math.abs(ox) < w ? PAL.cream : PAL.coatWarm);
+        }
+      }
+    });
+  }
+
+  // 8. TAIL_0: Short sika flag tail (dark chestnut dorsal, bright white underside)
+  part('tail_0', 'pelvis', [0, 46, -30], [-4, 38, -36], [4, 50, -28], ({ rod }) => {
+    rod(
+      [
+        [0, 46, -30, 2.2],
+        [0, 43, -33, 2.0],
+        [0, 40, -34, 1.4],
+      ],
+      (x, y, z) => (z <= -33 || y >= 45 ? PAL.coatDeep : PAL.spotWhite)
+    );
+  });
+
+  // 9..20. FOUR SLENDER 3-SEGMENT UNGULATE LEGS (FL, FR, BL, BR: upper -> lower -> paw/hoof)
+  // Every cloven hoof rests strictly flush at y = 0..2 so LOD0 & LOD1 lock min.y === 0.
+  const legSpecs = [
+    { id: 'FL', sx: -7, hipZ: 13, kneeZ: 12, ankleZ: 13, isRear: false },
+    { id: 'FR', sx: 7, hipZ: 13, kneeZ: 12, ankleZ: 13, isRear: false },
+    { id: 'BL', sx: -7, hipZ: -21, kneeZ: -25, ankleZ: -22, isRear: true },
+    { id: 'BR', sx: 7, hipZ: -21, kneeZ: -25, ankleZ: -22, isRear: true },
+  ];
+
+  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
+    const uLo = [sx - 5, 20, Math.min(hipZ, kneeZ) - 5];
+    const uHi = [sx + 5, 47, Math.max(hipZ, kneeZ) + 5];
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 42, hipZ], uLo, uHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 43, hipZ, isRear ? 3.8 : 3.4],
+          [sx, 33, Math.round((hipZ + kneeZ) * 0.5), isRear ? 2.8 : 2.5],
+          [sx, 23, kneeZ, 2.0],
+        ],
+        (x, y, z) => (y >= 34 ? PAL.coatChestnut : PAL.coatTan)
+      );
+    });
+
+    const lLo = [sx - 3, 4, Math.min(kneeZ, ankleZ) - 3];
+    const lHi = [sx + 3, 25, Math.max(kneeZ, ankleZ) + 3];
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 23, kneeZ], lLo, lHi, ({ rod }) => {
+      rod(
+        [
+          [sx, 23, kneeZ, 1.9],
+          [sx, 14, Math.round((kneeZ + ankleZ) * 0.5), 1.5],
+          [sx, 6, ankleZ, 1.4],
+        ],
+        (x, y, z) => (y <= 12 ? PAL.cream : PAL.coatTan)
+      );
+    });
+
+    const pLo = [sx - 3, 0, ankleZ - 3];
+    const pHi = [sx + 3, 8, ankleZ + 4];
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 6, ankleZ], pLo, pHi, ({ point, rod }) => {
+      rod(
+        [
+          [sx, 6, ankleZ, 1.4],
+          [sx, 3.5, ankleZ + 0.5, 1.5],
+          [sx, 2, ankleZ + 0.8, 1.6],
+        ],
+        PAL.coatDark
+      );
+      // Grounded cloven dark hoof sitting flush at y = 0..2 (survives LOD1 step=2)
+      fillBox(point, sx - 2, 0, ankleZ - 1, sx + 2, 2, ankleZ + 3, (x, y, z) => {
+        if (Math.abs(x - sx) === 2 && (z === ankleZ - 1 || z === ankleZ + 3)) return null;
+        if (x === sx && z === ankleZ + 3 && y <= 1) return null; // Cloven hoof cleft
+        return PAL.hoofDark;
+      });
+    });
+  }
+
+  const handle = rigHandle.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '林间梅花鹿',
+  nameEn: 'Woodland Spotted Sika Deer',
+  lore: '栖息在落叶林缘与溪谷草地的温驯偶蹄兽，夏季棕背缀满白斑，晨昏结小群低头啃食嫩芽与苔草。',
+  category: 'fauna',
+  domain: 'fauna',
+  rigCategory: 'quadruped',
+  sizeTier: 'medium_herd_predator',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  voxelSizeMeters: VOXEL_SIZE,
+  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'forest_meadow', 'sika_deer']),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

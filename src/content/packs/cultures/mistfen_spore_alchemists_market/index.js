@@ -27,6 +27,9 @@ import {
 import { MASTER, upgradeMistfenMarketEntry } from './mastercraftPart1.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './at4_p2_c4_mf_furn_hundred_herb_drawer_cabinet.js';
+import * as _p3Mod0 from './p3w_inst_mist_bamboo_tube_zither.js';
+import * as _p3Mod1 from './p3f_lantern_spore_mire_toad.js';
+import * as _p3Mod2 from './p3w_wep_jade_pestle_censer_wand.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -861,6 +864,9 @@ export {
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_mf_furn_hundred_herb_drawer_cabinet: Object.freeze({ mod: _p2Mod0, vs: 0.018, span: Object.freeze([104, 106, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.891, y: 0.0, z: -0.324 }), max: Object.freeze({ x: 0.891, y: 1.908, z: 0.324 }) }) }),
+  c4_mf_inst_mist_bamboo_tube_zither: Object.freeze({ mod: _p3Mod0, vs: 0.006, span: Object.freeze([104, 26, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.276, y: 0.0, z: -0.063 }), max: Object.freeze({ x: 0.276, y: 0.126, z: 0.063 }) }) }),
+  c4_mf_mon_lantern_spore_mire_toad: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.515, y: 0.0, z: -0.83 }), max: Object.freeze({ x: 0.515, y: 0.84, z: 0.83 }) }) }),
+  c4_mf_wep_jade_pestle_censer_wand: Object.freeze({ mod: _p3Mod2, vs: 0.005, span: Object.freeze([36, 122, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0625, y: 0.0, z: -0.0625 }), max: Object.freeze({ x: 0.0625, y: 0.58, z: 0.0625 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

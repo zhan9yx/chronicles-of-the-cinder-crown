@@ -1,0 +1,74 @@
+{
+  "wave": "P3A07",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_it_furn_castiron_potbelly_coal_stove",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3a_furn_castiron_potbelly_coal_stove.js",
+      "status": "PASS",
+      "lod0V": 66332,
+      "lod1V": 20632,
+      "draws": 4,
+      "colors": 26,
+      "minY": 0,
+      "size": [
+        1.52,
+        2.54,
+        1.32
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c4_ms_furn_brick_dome_bread_oven",
+      "file": "src/content/packs/cultures/morningstar_harvest_tourney/p3a_furn_brick_dome_bread_oven.js",
+      "status": "PASS",
+      "lod0V": 64804,
+      "lod1V": 23524,
+      "draws": 3,
+      "colors": 69,
+      "minY": 0,
+      "size": [
+        2.16,
+        2.56,
+        1.76
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c4_sk_furn_argal_iron_tea_hearth_brazier",
+      "file": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3a_furn_argal_iron_tea_hearth_brazier.js",
+      "status": "PASS",
+      "lod0V": 88088,
+      "lod1V": 28472,
+      "draws": 3,
+      "colors": 29,
+      "minY": 0,
+      "size": [
+        1.74,
+        2.32,
+        1.74
+      ],
+      "atomic": "none",
+      "errors": []
+    },
+    {
+      "id": "c5_furn_masonry_fireplace_irons_log_basket",
+      "file": "src/content/packs/furnishings/p3a_masonry_fireplace_irons_log_basket.js",
+      "status": "PASS",
+      "lod0V": 21468,
+      "lod1V": 11464,
+      "draws": 3,
+      "colors": 40,
+      "minY": 0,
+      "size": [
+        2.08,
+        2.66,
+        0.96
+      ],
+      "atomic": "host",
+      "errors": []
+    }
+  ]
+}

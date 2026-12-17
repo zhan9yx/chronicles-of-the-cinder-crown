@@ -1,0 +1,74 @@
+{
+  "wave": "P3A25",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c11_col_dwarf_brass_basshorn",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_dwarf_brass_basshorn.js",
+      "status": "PASS",
+      "lod0V": 51808,
+      "lod1V": 14588,
+      "draws": 2,
+      "colors": 13,
+      "minY": 0,
+      "size": [
+        0.416,
+        0.768,
+        0.296
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_halfling_merry_piccolo",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_halfling_merry_piccolo.js",
+      "status": "PASS",
+      "lod0V": 5164,
+      "lod1V": 1164,
+      "draws": 2,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.4,
+        0.04,
+        0.06
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_ironthorn_oxhorn_bugle",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_ironthorn_oxhorn_bugle.js",
+      "status": "PASS",
+      "lod0V": 18348,
+      "lod1V": 4988,
+      "draws": 2,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.384,
+        0.18,
+        0.12
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c11_col_island_cocoshell_lute",
+      "file": "src/content/packs/relics_artifacts/music_arts_and_collectibles/p3w_island_cocoshell_lute.js",
+      "status": "PASS",
+      "lod0V": 19236,
+      "lod1V": 5096,
+      "draws": 3,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.245,
+        0.63,
+        0.091
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

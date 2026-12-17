@@ -1,0 +1,466 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_lotus_pond_frogs.js
+ * Session 5 Phase 3 (Wave P3F06 / Seat neon03) standalone Creature V3.2 module:
+ * `c10_amb_lotus_pond_frogs` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Sculpted Lotus-Pond Green Frog (`荷塘青蛙群`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` crouched amphibian
+ *   pelvis, emerald speckled torso with golden dorsolateral ridges, and broad
+ *   frog skull with bulging golden-rimmed eyes and bronze tympanum discs.
+ * - `oralSculpt` wide amphibian jaw (`oral: mouth.meta`) with coiled rosy-pink
+ *   tongue and pulsing inflatable cream vocal sac underneath.
+ * - Muscular Z-folded hind hopping legs and bracing forelegs with splayed
+ *   webbed feet grounded flush at y = 0, wired with `JointConstraints` and
+ *   `canid` `MOTION_FIT`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c10_amb_lotus_pond_frogs';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.0085;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'swim',
+  'attack',
+  'attack_pounce',
+  'special',
+  'prowl',
+  'backstep',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'perch',
+  strideHz: 2.1,
+  breathHz: 0.85,
+  breath: 0.018,
+  sway: 0.032,
+  lateral: 0.020,
+  counter: 0.028,
+  tailLag: 0.25,
+  crestLag: 0.18,
+  curiosity: 0.22,
+  windup: 0.26,
+  strike: 0.14,
+  recovery: 0.34,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, 0, 10 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'vocal_sac',
+      bone: 'jaw',
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 3 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const FROG_JOINT_LIMITS = Object.freeze({
+  pelvis: jointLimits('pelvis', true, { rx: [-0.32, 0.32], ry: [-0.3, 0.3], rz: [-0.22, 0.22] }),
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.26, 0.26], rz: [-0.2, 0.2] }),
+  head: jointLimits('head', false, { rx: [-0.28, 0.38], ry: [-0.35, 0.35], rz: [-0.2, 0.2] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.65], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.3, 0.3] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.25, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.3, 0.3] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.25, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.85, 0.85], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.25, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.55, 0.55], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.85, 0.85], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.25, 1.15], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+  leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.55, 0.55], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
+});
+
+const PAL = Object.freeze({
+  emeraldMain: 0x2f8c46,
+  emeraldBright: 0x4db35c,
+  emeraldDeep: 0x1d5e2f,
+  speckleDark: 0x154022,
+  ridgeGold: 0xa6c443,
+  bellyCream: 0xf2eed8,
+  bellyShade: 0xd9d4bc,
+  sacIvory: 0xfaf5df,
+  sacGlow: 0xfffce8,
+  eyeGold: 0xf2c230,
+  eyePupil: 0x14171a,
+  eyeGlint: 0xfffef2,
+  tympanum: 0x736932,
+  webOlive: 0x4c7a3c,
+  webMembrane: 0x6f9952,
+  gum: 0xd96c7a,
+  palate: 0xa64655,
+  tonguePink: 0xf2798f,
+});
+
+function hash3(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Continuous crouched pond-frog axial profile sloping up from rump (z = -17) to snout (z = 17)
+const FROG_PROFILE = axialProfile([
+  [-17, 7.2, 4.0, 3.6],
+  [-13, 8.8, 8.6, 6.2],
+  [-7, 10.6, 10.8, 7.6],
+  [0, 12.6, 11.4, 7.8],
+  [6, 14.0, 10.6, 7.2],
+  [11, 14.4, 9.2, 5.8],
+  [15, 13.8, 6.8, 4.2],
+  [18, 13.2, 4.2, 2.8],
+]);
+
+function frogSkinShade(x, y, z, v = 0, u = 0) {
+  const n = hash3(x + 7, y + 17, z + 29);
+  // Soft creamy-white amphibian underbelly
+  if (v < -0.35) {
+    return n > 0.6 ? PAL.bellyShade : PAL.bellyCream;
+  }
+  // Golden-chartreuse dorsolateral ridges framing the frog back
+  if (v > 0.25 && v < 0.58 && Math.abs(u) > 0.58 && Math.abs(u) < 0.78 && z > -14 && z < 11) {
+    return PAL.ridgeGold;
+  }
+  // Emerald-green speckled dorsal skin
+  if (v > 0.45 && n > 0.84) return PAL.speckleDark;
+  if (v > 0.65) return n > 0.52 ? PAL.emeraldBright : PAL.emeraldMain;
+  return n > 0.66 ? PAL.emeraldBright : n < 0.25 ? PAL.emeraldDeep : PAL.emeraldMain;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Wide amphibian mouth & coiled rosy-pink tongue via oralSculpt
+  const mouth = oralSculpt(FROG_PROFILE, {
+    hinge: [0, 12.6, 8],
+    lip: (z) => 12.8 - 0.04 * (z - 8),
+    tip: 17,
+    skin: (x, y, z, ny, nx) => frogSkinShade(x, y, z, ny, nx),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tonguePink,
+  });
+
+  // Seamless socket plugs across pelvis -> torso -> head
+  const plugTorso = loftSocketPlug(FROG_PROFILE, -5, 1, 0.36, 3);
+  const plugHead = loftSocketPlug(FROG_PROFILE, 6, 1, 0.36, 3);
+
+  const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: FROG_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (n.name === 'jaw' && (clip === 'idle' || clip === 'special')) {
+        // Gentle croaking vocal-sac pulse
+        n.rotation.x += 0.08 * Math.max(0, Math.sin(t * 3.8));
+      } else if (clip === 'attack_pounce' || clip === 'attack') {
+        if (n.name === 'jaw') n.rotation.x += 0.36 * Math.max(0, Math.sin(t * 6.0));
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. PELVIS (rounded crouched frog hindquarters, z = -17..-5)
+  part('pelvis', 'root', [0, 10, -10], [-12, 2, -19], [12, 19, -2], (draw) => {
+    draw.loft(FROG_PROFILE, -17, -5, frogSkinShade);
+  });
+
+  // 2. TORSO (emerald speckled amphibian back with golden ridges, z = -5..6)
+  part('torso', 'pelvis', [0, 12, -5], [-13, 3, -8], [13, 22, 9], (draw) => {
+    plugTorso.draw(draw.loft, PAL.emeraldMain);
+    draw.loft(FROG_PROFILE, -5, 6, frogSkinShade);
+  });
+
+  // 3. HEAD (broad frog skull, golden-rimmed bulging eyes, bronze tympanum discs, oralSculpt upper lip)
+  part('head', 'torso', [0, 14, 6], [-12, 9, 3], [12, 25, 20], (draw) => {
+    plugHead.draw(draw.loft, PAL.emeraldMain);
+    draw.loft(FROG_PROFILE, 6, 18, mouth.upper);
+    mouth.dentition(draw, true);
+
+    // Prominent bulging golden-rimmed frog eyes perched atop the skull
+    for (const s of [-1, 1]) {
+      draw.rod([[s * 5.8, 18.8, 10.0, 3.0], [s * 6.0, 21.2, 10.6, 2.8]], (x, y, z) => {
+        if (y >= 20 && z >= 11 && Math.abs(x) >= 6) {
+          if (y === 21 && z === 12) return PAL.eyeGlint;
+          if (y === 20 || Math.abs(y - 20.5) < 0.7) return PAL.eyePupil;
+          return PAL.eyeGold;
+        }
+        return y >= 19.5 ? PAL.eyeGold : PAL.emeraldBright;
+      });
+      // Bronze circular tympanum (eardrum) disc just behind eye
+      fillBox(draw, s * 9, 14, 6, s * 10, 16, 8, PAL.tympanum);
+      // Tiny dark nostrils on snout tip
+      draw.point(s * 2, 15, 17, PAL.speckleDark);
+    }
+  });
+
+  // 4. JAW (wide frog lower jaw + coiled rosy-pink tongue + inflatable cream vocal sac)
+  part('jaw', 'head', [0, 12, 8], [-10, 5, 6], [10, 15, 18], (draw) => {
+    draw.loft(FROG_PROFILE, 7, 17, mouth.lower);
+    mouth.condyle(draw);
+    // Coiled rosy-pink tongue nestled inside lower mouth floor
+    draw.rod([[0, 12.2, 11.5, 2.2], [0, 12.6, 14.5, 1.8]], PAL.tonguePink);
+    // Plump inflatable cream-ivory vocal sac bulging under throat
+    draw.rod(
+      [
+        [-3.2, 8.8, 11.2, 3.2],
+        [0.0, 8.2, 12.0, 4.0],
+        [3.2, 8.8, 11.2, 3.2],
+      ],
+      (x, y, z) => (y <= 7 || z >= 14 ? PAL.sacGlow : PAL.sacIvory),
+    );
+  });
+
+  // 5. BRACING FORELEGS (`leg_FL_*`, `leg_FR_*`) WITH SPLAYED TOES FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const lx = s * 9.5;
+
+    part(`leg_F${side}_upper`, 'torso', [lx, 11, 5], [lx - 5, 5, 1], [lx + 5, 14, 10], (draw) => {
+      draw.rod([[lx, 11.2, 5.0, 2.5], [lx + s * 1.5, 6.8, 7.2, 2.1]], PAL.emeraldMain);
+    });
+
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [lx + s * 1.5, 7, 7], [lx - 4, 2, 4], [lx + 5, 9, 12], (draw) => {
+      draw.rod([[lx + s * 1.5, 7.0, 7.2, 2.0], [lx + s * 0.5, 2.4, 9.5, 1.8]], PAL.emeraldBright);
+    });
+
+    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [lx + s * 0.5, 2, 9], [lx - 5, 0, 7], [lx + 6, 4, 16], (draw) => {
+      // Splayed 4-toed amphibian forefoot flush at y = 0
+      const fx = lx + s * 0.5;
+      fillBox(draw, fx - 2, 0, 9, fx + 2, 2, 12, PAL.webOlive);
+      for (const [dx, dz] of [[-2.5, 4.0], [-0.8, 5.0], [1.0, 4.8], [2.6, 3.6]]) {
+        draw.rod([[fx, 1.0, 10.5, 0.9], [fx + dx, 0.8, 10.5 + dz, 0.8]], PAL.webMembrane);
+      }
+    });
+  }
+
+  // 6. MUSCULAR Z-FOLDED HIND HOPPING LEGS (`leg_BL_*`, `leg_BR_*`) & WEBBED FEET FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const hipX = s * 9.0;
+
+    // Powerful folded frog thigh sweeping forward-outward from pelvis
+    part(`leg_B${side}_upper`, 'pelvis', [hipX, 9, -11], [hipX - 7, 3, -16], [hipX + 7, 15, -1], (draw) => {
+      draw.rod(
+        [
+          [hipX, 9.2, -11.0, 3.8],
+          [hipX + s * 3.0, 10.5, -7.2, 4.0],
+          [hipX + s * 4.2, 9.6, -3.5, 3.4],
+        ],
+        (x, y, z) => (hash3(x, y, z) > 0.78 ? PAL.speckleDark : PAL.emeraldMain),
+      );
+    });
+
+    // Folded lower shin tucking back toward ankle
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [hipX + s * 4.2, 9, -4], [hipX - 4, 2, -16], [hipX + 8, 12, -1], (draw) => {
+      draw.rod(
+        [
+          [hipX + s * 4.2, 9.4, -3.8, 3.0],
+          [hipX + s * 4.6, 5.8, -8.8, 2.5],
+          [hipX + s * 4.0, 2.6, -13.0, 2.2],
+        ],
+        PAL.emeraldDeep,
+      );
+    });
+
+    // Wide webbed hind hopping foot extending forward flush at y = 0
+    part(`leg_B${side}_foot`, `leg_B${side}_lower`, [hipX + s * 4.0, 2, -13], [hipX - 3, 0, -15], [hipX + 10, 5, -1], (draw) => {
+      const fx = hipX + s * 4.0;
+      fillBox(draw, fx - 2, 0, -14, fx + 3, 2, -7, PAL.webOlive);
+      // Wide webbed toes radiating forward
+      for (const [dx, dz] of [[-2.0, 8.5], [0.0, 10.0], [2.2, 9.2], [4.0, 7.0]]) {
+        draw.rod([[fx, 1.0, -11.5, 1.0], [fx + dx * s, 0.8, -11.5 + dz, 0.85]], PAL.webMembrane);
+      }
+      // Translucent olive webbing connecting toes at y = 0..1
+      fillBox(draw, fx - 2, 0, -9, fx + 3, 0, -4, PAL.webMembrane);
+    });
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildLotusPondFrogsRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const FROG_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
+  id: ASSET_ID,
+  name: '荷塘青蛙群',
+  nameEn: 'Lotus-Pond Green Frog Cluster',
+  rigCategory: 'quadruped',
+  sizeTier: 'tiny_critter',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildLotusPondFrogsRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '荷塘青蛙群',
+  nameEn: 'Lotus-Pond Green Frog Cluster',
+  lore: '蹲伏在池畔鹅卵石与碧绿荷叶边的翠背泽蛙群，夏夜雨后鼓起乳白鸣囊此起彼伏齐鸣，伺机弹舌捕蚊。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'neutral_mistfen_apothecary_coven',
+  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'plaza_coast_wetland', 'pond_frogs']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 58,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_skin']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.25,
+    habitatMedium: 'amphibious',
+    dietType: 'insectivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'lotus_pond_frogs',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: FROG_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

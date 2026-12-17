@@ -36,6 +36,10 @@ import {
   sculptSunwheatBakeryTeahouse,
   sculptTourneyChampionCuirass,
 } from './voxelTourneyEngine.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3a_furn_brick_dome_bread_oven.js';
+import * as _p3Mod1 from './p3w_inst_royal_herald_banner_trumpet.js';
+import * as _p3Mod2 from './p3w_wep_blunted_coronet_tourney_lance.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1479,7 +1483,7 @@ const BASE_CLASSES_USED = Object.freeze([
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c4_culture_morningstar_harvest_tourney',
   packVersion: '1.0.0',
@@ -1557,5 +1561,12 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c4_ms_furn_brick_dome_bread_oven: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([116, 132, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0.0, z: -0.88 }), max: Object.freeze({ x: 1.08, y: 2.56, z: 0.88 }) }), kineticParts: [] }),
+  c4_ms_inst_royal_herald_banner_trumpet: Object.freeze({ mod: _p3Mod1, vs: 0.006, span: Object.freeze([152, 66, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.438, y: 0.0, z: -0.093 }), max: Object.freeze({ x: 0.438, y: 0.372, z: 0.093 }) }) }),
+  c4_ms_wep_blunted_coronet_tourney_lance: Object.freeze({ mod: _p3Mod2, vs: 0.009, span: Object.freeze([36, 236, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1215, y: 0.0, z: -0.1215 }), max: Object.freeze({ x: 0.1215, y: 2.043, z: 0.1215 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

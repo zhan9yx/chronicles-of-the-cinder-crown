@@ -1,0 +1,11 @@
+{
+  "wave": "P3A36",
+  "routes": [
+    {
+      "id": "c4_pi_wep_coral_pronged_reef_trident",
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+      "owner": "neon01"
+    }
+  ]
+}

@@ -1,0 +1,471 @@
+/**
+ * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_mossback_stone_tortoise.js
+ * Session 5 Phase 3 (Wave P3F11 / Seat neon03) standalone Creature V3.2 module:
+ * `c8_rnch_mossback_stone_tortoise` (pack_c8_ranch_livestock_pets_and_coops).
+ *
+ * Sculpted Mossback Stone Tortoise (`青苔背石龟`):
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` domed weathered stone
+ *   carapace with faceted hexagonal scute grooves, lush emerald moss cushions,
+ *   tiny river-pebble accents, and a flat cream plastron.
+ * - Wrinkled sage-olive neck and tortoise head with `oralSculpt` hooked beak
+ *   and articulated jaw (`oral: mouth.meta`).
+ * - Four stubby columnar clawed legs grounded flush at y = 0 and short tail,
+ *   wired with `JointConstraints` (`jointLimits`) and `MOTION_FIT`.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c8_rnch_mossback_stone_tortoise';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE = 0.0085;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'attack_bite',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 0.95,
+  breathHz: 0.36,
+  breath: 0.010,
+  sway: 0.024,
+  lateral: 0.014,
+  counter: 0.018,
+  tailLag: 0.28,
+  crestLag: 0.16,
+  curiosity: 0.18,
+  windup: 0.40,
+  strike: 0.22,
+  recovery: 0.46,
+});
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'canid',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
+      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'snout',
+      bone: 'head',
+      at: Object.freeze([0, -1 * VOXEL_SIZE, 11 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'shell_crown',
+      bone: 'torso',
+      at: Object.freeze([0, 18 * VOXEL_SIZE, 0]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const TORTOISE_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', true, { rx: [-0.14, 0.14], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.56], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.34, 0.58], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.46], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.38, 0.38], rz: [-0.26, 0.26] }),
+  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.52, 0.52], ry: [-0.22, 0.22], rz: [-0.2, 0.2] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.18, 0.72], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
+  leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.35, 0.35], ry: [-0.12, 0.12], rz: [-0.14, 0.14] }),
+});
+
+const PAL = Object.freeze({
+  shellStone: 0x5a5850,
+  shellDark: 0x3e3d37,
+  shellRim: 0x7d7668,
+  shellGroove: 0x2c2b26,
+  plastronCream: 0xe3d8be,
+  plastronShade: 0xc2b599,
+  mossGreen: 0x4d7d38,
+  mossBright: 0x78a84c,
+  mossDeep: 0x315423,
+  pebbleLight: 0x9c988c,
+  pebbleDark: 0x6b675f,
+  skinOlive: 0x6b6e52,
+  skinLight: 0x878a6a,
+  skinWrinkle: 0x4b4f3a,
+  beakHorn: 0x9c9178,
+  clawHorn: 0xb8ab91,
+  eyeDark: 0x171814,
+  eyeGlint: 0xf7f5e8,
+  gum: 0xb36c6e,
+  palate: 0x82474a,
+  tongue: 0xd68588,
+});
+
+function hash3(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Continuous high-domed tortoise shell profile (z = -24..24)
+const SHELL_PROFILE = axialProfile([
+  [-24, 12.0, 5.2, 4.5],
+  [-20, 14.5, 13.0, 8.2],
+  [-13, 17.5, 17.6, 11.4],
+  [-5, 19.2, 19.2, 13.0],
+  [5, 19.2, 19.2, 13.0],
+  [13, 17.5, 17.4, 11.2],
+  [20, 14.5, 12.6, 8.0],
+  [24, 12.0, 5.0, 4.5],
+]);
+
+// Continuous wrinkled neck & hooked-beak head profile (z = 19..42)
+const HEAD_PROFILE = axialProfile([
+  [19, 12.8, 4.4, 4.0],
+  [25, 13.8, 4.2, 4.0],
+  [30, 15.2, 4.8, 4.6],
+  [35, 15.6, 5.2, 4.8],
+  [39, 14.8, 4.0, 3.8],
+  [42, 14.0, 2.4, 2.5],
+]);
+
+function shellShade(x, y, z, v = 0) {
+  const n = hash3(x + 7, y + 17, z + 31);
+  // Flat cream-ivory ventral plastron
+  if (v < -0.52) {
+    const seam = Math.abs(x) <= 1 || Math.abs(z) % 8 === 0;
+    return seam ? PAL.plastronShade : PAL.plastronCream;
+  }
+  // Flared lighter stone marginal rim skirting the lower shell edge
+  if (v < -0.18) {
+    return n > 0.55 ? PAL.shellRim : PAL.shellStone;
+  }
+  // Faceted hexagonal scute grooves on weathered stone dome
+  const hx = x * 0.14;
+  const hz = z * 0.14;
+  const hexWave = Math.abs(Math.sin(hx * Math.PI) * Math.sin(hz * Math.PI + (Math.floor(hx) % 2) * 1.57));
+  if (hexWave < 0.12 && v > -0.1) {
+    return PAL.shellGroove;
+  }
+  // Lush emerald moss patches clinging to the upper shell crown
+  const mossNoise = Math.sin(x * 0.24 + 0.8) * Math.cos(z * 0.22 - 0.5) + (n - 0.5) * 0.35;
+  if (v > 0.42 && mossNoise > 0.22) {
+    return mossNoise > 0.62 ? PAL.mossBright : n > 0.45 ? PAL.mossGreen : PAL.mossDeep;
+  }
+  return n > 0.72 ? PAL.shellRim : n < 0.25 ? PAL.shellDark : PAL.shellStone;
+}
+
+function skinShade(x, y, z, v = 0) {
+  const n = hash3(x + 3, y + 11, z + 23);
+  // Wrinkled annular neck folds
+  if (z >= 20 && z <= 30 && Math.abs(z) % 3 === 0) {
+    return PAL.skinWrinkle;
+  }
+  if (z >= 39) return PAL.beakHorn;
+  if (v > 0.55) return n > 0.55 ? PAL.skinLight : PAL.skinOlive;
+  return n < 0.28 ? PAL.skinWrinkle : PAL.skinOlive;
+}
+
+function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
+  const ix0 = Math.floor(Math.min(x0, x1));
+  const ix1 = Math.ceil(Math.max(x0, x1));
+  const iy0 = Math.floor(Math.min(y0, y1));
+  const iy1 = Math.ceil(Math.max(y0, y1));
+  const iz0 = Math.floor(Math.min(z0, z1));
+  const iz1 = Math.ceil(Math.max(z0, z1));
+  for (let z = iz0; z <= iz1; z++) {
+    for (let y = iy0; y <= iy1; y++) {
+      for (let x = ix0; x <= ix1; x++) {
+        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
+        if (col) draw.point(x, y, z, col);
+      }
+    }
+  }
+}
+
+function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const rigCtx = { ...ctx, lodLevel };
+
+  // Hooked herbivore tortoise beak & articulated jaw via oralSculpt
+  const mouth = oralSculpt(HEAD_PROFILE, {
+    hinge: [0, 13.8, 34],
+    lip: (z) => 14.0 - 0.12 * (z - 34),
+    tip: 41,
+    skin: (x, y, z, ny) => skinShade(x, y, z, ny),
+    gum: PAL.gum,
+    palate: PAL.palate,
+    tongue: PAL.tongue,
+  });
+
+  // Seamless socket plug between neck_0 and head
+  const plugHead = loftSocketPlug(HEAD_PROFILE, 30, 1, 0.36, 2);
+
+  const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
+    oral: mouth.meta,
+    limits: TORTOISE_JOINT_LIMITS,
+    motionProfile: MOTION_PROFILE,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    availableActions: AVAILABLE_ACTIONS,
+    lodStep: 2,
+    solve(n, t, clip) {
+      if (clip === 'graze') {
+        if (n.name === 'neck_0') n.rotation.x += 0.36;
+        else if (n.name === 'head') n.rotation.x += 0.28 + 0.06 * Math.sin(2.8 * t);
+      }
+    },
+  });
+
+  const part = sculptor(kernel);
+
+  // 1. TORSO: Domed weathered stone carapace, emerald moss cushions, pebble accents & cream plastron
+  part('torso', 'root', [0, 15, 0], [-21, 5, -26], [21, 37, 26], (draw) => {
+    draw.loft(SHELL_PROFILE, -24, 24, shellShade);
+
+    // Raised velvety moss cushions growing along the upper stone carapace crown
+    for (const [mx, mz, r] of [[-6, 4, 4.2], [7, -5, 4.6], [-2, -10, 3.6], [4, 9, 3.4]]) {
+      const [cy, , ry] = SHELL_PROFILE(mz);
+      const topY = Math.round(cy + ry * Math.sqrt(Math.max(0.1, 1 - (mx / 19) ** 2)));
+      draw.rod([[mx - 1.5, topY, mz, r * 0.65], [mx + 1.5, topY + 1.2, mz + 1.0, r * 0.55]], (x, y, z) => (
+        hash3(x, y, z) > 0.52 ? PAL.mossBright : PAL.mossGreen
+      ));
+    }
+
+    // Tiny smooth river pebbles nestled on the mossy stone shell crown
+    for (const [px, py, pz] of [[-5, 31, 5], [6, 30, -4], [0, 32, -2]]) {
+      draw.rod([[px, py, pz, 1.5], [px + 1, py + 0.6, pz, 1.2]], (x, y) => (
+        y > py ? PAL.pebbleLight : PAL.pebbleDark
+      ));
+    }
+  });
+
+  // 2. NECK_0 (wrinkled sage-olive tortoise neck extending from shell opening)
+  part('neck_0', 'torso', [0, 13, 21], [-6, 8, 18], [6, 20, 32], (draw) => {
+    draw.loft(HEAD_PROFILE, 19, 30, skinShade);
+  });
+
+  // 3. HEAD (wrinkled olive tortoise head, hooked horn beak, calm dark eyes, oralSculpt upper jaw)
+  part('head', 'neck_0', [0, 15, 30], [-7, 10, 28], [7, 22, 44], (draw) => {
+    plugHead.draw(draw.loft, PAL.skinOlive);
+    draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
+    mouth.dentition(draw, true);
+    // Subtle downward-hooked keratin tortoise beak tip
+    draw.rod([[0, 14.2, 41.2, 1.4], [0, 12.8, 42.2, 1.1]], PAL.beakHorn);
+    // Calm dark bead eyes with subtle dew catchlight
+    for (const s of [-1, 1]) {
+      fillBox(draw, s * 4, 16, 35, s * 5, 17, 37, (x, y, z) => (
+        z === 37 && y === 17 ? PAL.eyeGlint : PAL.eyeDark
+      ));
+    }
+  });
+
+  // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
+  part('jaw', 'head', [0, 14, 34], [-5, 10, 32], [5, 16, 42], (draw) => {
+    draw.loft(HEAD_PROFILE, 33, 41, mouth.lower);
+    mouth.condyle(draw);
+  });
+
+  // 5. SHORT STUBBY TAIL (`tail_0`)
+  part('tail_0', 'torso', [0, 11, -23], [-4, 7, -32], [4, 15, -21], (draw) => {
+    draw.rod([[0, 11.2, -23.0, 2.8], [0, 9.6, -27.5, 2.0], [0, 8.6, -30.8, 1.1]], PAL.skinOlive);
+  });
+
+  // 6. FOUR STUBBY COLUMNAR CLAWED LEGS GROUNDED FLUSH AT y = 0
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    for (const front of [true, false]) {
+      const tag = (front ? 'F' : 'B') + side;
+      const lx = s * 13.5;
+      const lz = front ? 13 : -13;
+
+      part(`leg_${tag}_upper`, 'torso', [lx, 10, lz], [lx - 6, 4, lz - 6], [lx + 6, 14, lz + 6], (draw) => {
+        draw.rod(
+          [
+            [lx - s * 1.5, 11.2, lz, 4.0],
+            [lx + s * 1.0, 6.2, lz + (front ? 1.0 : -0.5), 3.6],
+          ],
+          (x, y, z) => (hash3(x, y, z) > 0.65 ? PAL.skinWrinkle : PAL.skinOlive),
+        );
+      });
+
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 1.0, 6, lz], [lx - 5, 2, lz - 5], [lx + 6, 9, lz + 6], (draw) => {
+        draw.rod(
+          [
+            [lx + s * 1.0, 6.4, lz + (front ? 1.0 : -0.5), 3.4],
+            [lx + s * 1.2, 2.4, lz + (front ? 1.5 : 0.0), 3.3],
+          ],
+          PAL.skinOlive,
+        );
+      });
+
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx + s * 1.2, 2, lz + (front ? 1 : 0)], [lx - 4, 0, lz - 4], [lx + 7, 4, lz + 7], (draw) => {
+        const fx = lx + s * 1.2;
+        const fz = lz + (front ? 1.5 : 0.0);
+        // Columnar elephantine tortoise foot pad flush at y = 0
+        fillBox(draw, fx - 3, 0, fz - 2, fx + 3, 2, fz + 2, PAL.skinWrinkle);
+        // 3 broad blunt horn claws along front edge at y = 0..1
+        for (const toe of [-2, 0, 2]) {
+          fillBox(draw, fx + toe, 0, fz + 3, fx + toe, 1, fz + 4, PAL.clawHorn);
+        }
+      });
+    }
+  }
+
+  const handle = kernel.complete();
+  handle.groundOffsetY = 0;
+  handle.lodLevel = lodLevel;
+  handle.lodStep = lodLevel >= 1 ? 2 : 1;
+  handle.availableActions = AVAILABLE_ACTIONS;
+  return handle;
+}
+
+export function buildVisual(ctx = {}) {
+  const handle = buildMossbackStoneTortoiseRig(ASSET_ID, ctx);
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const TORTOISE_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
+  id: ASSET_ID,
+  name: '青苔背石龟',
+  nameEn: 'Mossback Pond Tortoise',
+  rigCategory: 'quadruped',
+  voxelSizeMeters: VOXEL_SIZE,
+  packId: PACK_ID,
+  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
+    return buildMossbackStoneTortoiseRig(ASSET_ID, {
+      lodLevel: 0,
+      voxelSizeMeters: voxelSize,
+      materials,
+    });
+  },
+  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
+    if (rigHandle && typeof rigHandle.animate === 'function') {
+      rigHandle.animate(elapsed, animState);
+    }
+  },
+});
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '青苔背石龟',
+  nameEn: 'Mossback Pond Tortoise',
+  lore: '背甲覆着细密绒苔，最爱嚼食熟南瓜片与水芹，性情沉稳长寿，常趴在菜畦石板边晒背。',
+  category: 'pet',
+  domain: 'fauna',
+  baseClass: 'TameablePetArchetypeBase',
+  contractVersion: CONTRACT_VERSION,
+  canonicalCoordinates: CANONICAL_COORDINATES,
+  canonicalUnits: CANONICAL_UNITS,
+  craftTier: MASTER,
+  defaultPolityId: 'neutral_mistfen_apothecary_coven',
+  tags: Object.freeze(['pet', 'companion', 'ranch', 'tortoise', 'moss', 'slow_life']),
+  geometrySpec: Object.freeze({
+    geometryId: `geom_${ASSET_ID}`,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    declaredPrimitives: 48,
+    maxPrimitives: 160,
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'rough_stone', 'soft_moss']),
+    instanced: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
+  }),
+  creatureMeta: Object.freeze({
+    rigCategory: 'quadruped',
+    sizeTier: 'small_fauna',
+    bodySizeM: 0.48,
+    habitatMedium: 'amphibious',
+    dietType: 'herbivore',
+    voxelSizeMeters: VOXEL_SIZE,
+    plainNamingVerified: true,
+    speciesId: 'mossback_stone_tortoise',
+    animateStates: AVAILABLE_ACTIONS,
+  }),
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  availableActions: AVAILABLE_ACTIONS,
+  polymorphicInstance: TORTOISE_ARCHETYPE_INSTANCE,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+export default ASSET_ENTRY;

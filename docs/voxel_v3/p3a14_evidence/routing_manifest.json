@@ -1,0 +1,29 @@
+{
+  "wave": "P3A14",
+  "routes": [
+    {
+      "id": "c2_wep_steppe_horn_cavalry_recurve_bow",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_steppe_horn_cavalry_recurve_bow.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c2_wep_tool_blast_furnace_smith_hammer",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_blast_furnace_smith_hammer.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c2_wep_tool_brocade_loom_shuttle_shears",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_brocade_loom_shuttle_shears.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c2_wep_tool_dungeon_chef_butcher_cleaver",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_dungeon_chef_butcher_cleaver.js",
+      "owner": "neon04"
+    }
+  ]
+}

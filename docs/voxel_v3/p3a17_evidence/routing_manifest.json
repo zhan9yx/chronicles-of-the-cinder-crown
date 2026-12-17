@@ -1,0 +1,29 @@
+{
+  "wave": "P3A17",
+  "routes": [
+    {
+      "id": "c5_wt_tool_joiner_tension_frame_saw",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_joiner_tension_frame_saw.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c5_wt_tool_prospector_compass_geode_pick",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_tool_prospector_compass_geode_pick.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c5_wt_wep_astral_starchart_scribe_rapier",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_wep_astral_starchart_scribe_rapier.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c5_wt_wep_emerald_twin_crescent_glaive",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_wep_emerald_twin_crescent_glaive.js",
+      "owner": "neon04"
+    }
+  ]
+}

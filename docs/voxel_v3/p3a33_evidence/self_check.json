@@ -1,0 +1,74 @@
+{
+  "wave": "P3A33",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_ca_wep_runic_forge_maul_hammer",
+      "file": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+      "status": "PASS",
+      "lod0V": 31004,
+      "lod1V": 8776,
+      "draws": 3,
+      "colors": 20,
+      "minY": 0,
+      "size": [
+        0.424,
+        1.44,
+        0.216
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_eb_inst_moonwillow_curved_lyre_harp",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_inst_moonwillow_curved_lyre_harp.js",
+      "status": "PASS",
+      "lod0V": 21064,
+      "lod1V": 8652,
+      "draws": 3,
+      "colors": 42,
+      "minY": 0,
+      "size": [
+        0.365,
+        0.475,
+        0.065
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_eb_wep_yew_heart_recurve_longbow",
+      "file": "src/content/packs/cultures/emerald_bough_starlight_sanctum/p3w_wep_yew_heart_recurve_longbow.js",
+      "status": "PASS",
+      "lod0V": 8760,
+      "lod1V": 3352,
+      "draws": 4,
+      "colors": 17,
+      "minY": 0,
+      "size": [
+        0.176,
+        1.568,
+        0.056
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_gh_inst_hexagonal_sea_shanty_concertina",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_inst_hexagonal_sea_shanty_concertina.js",
+      "status": "PASS",
+      "lod0V": 63096,
+      "lod1V": 14288,
+      "draws": 2,
+      "colors": 21,
+      "minY": 0,
+      "size": [
+        0.275,
+        0.175,
+        0.195
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "wave": "P3A09",
+  "routes": [
+    {
+      "id": "c8_fest_summer_bonfire_dance_arena",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "module": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_summer_bonfire_dance_arena.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c8_fest_winter_hot_porridge_shed",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "module": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3a_winter_hot_porridge_shed.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c8_shop_furn_brick_bread_oven",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "module": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_brick_bread_oven.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c8_str_flatbread_soup_stall",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "module": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3a_flatbread_soup_stall.js",
+      "owner": "neon04"
+    }
+  ]
+}

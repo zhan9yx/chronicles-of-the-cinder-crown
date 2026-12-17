@@ -1,0 +1,598 @@
+/**
+ * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_redtail_squirrel.js
+ * Session 5 Phase 3 (Wave P3F07 / Seat neon04) standalone Creature V3.2 module:
+ * `c10_amb_redtail_squirrel` (pack_c10_ambient_wildlife_and_critters).
+ *
+ * Red-Tailed Canopy Squirrel:
+ * - Continuous `axialProfile` + `loft` + `loftSocketPlug` agile arboreal rodent
+ *   anatomy (rich russet-red dorsal coat, bright cream chest and belly, slender
+ *   arched back, alert rounded head with cream eye-rings, prominent tufted
+ *   ears `ear_L`/`ear_R`, and articulated `oralSculpt` jaw with rodent incisors).
+ * - Dramatic 3-segment S-curved bushy autumn-red plume tail (`tail_0` ->
+ *   `tail_1` -> `tail_2`) sweeping high over the rump.
+ * - Agile 3-segment legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
+ *   `foot_{FL,FR,BL,BR}`) with dextrous gripping forepaws and springy hind paws
+ *   grounded flush at y = 0, `JointConstraints`, and `motionFit`
+ *   (`preset: 'plantigrade'`, 4 paw contacts + `muzzle` anchor) so `graze`
+ *   brings the snout low toward ground.
+ */
+
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  CANONICAL_COORDINATES,
+  CANONICAL_UNITS,
+  CONTRACT_VERSION,
+} from '../../../../contracts/validators.js';
+import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+export const ASSET_ID = 'c10_amb_redtail_squirrel';
+export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
+export const VOXEL_SIZE = 0.0065;
+
+export const motionProfile = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'graze',
+  strideHz: 2.55,
+  breathHz: 0.58,
+  breath: 0.007,
+  sway: 0.064,
+  counter: 0.072,
+  curiosity: 0.24,
+  tailLag: 0.58,
+  crestLag: 0.26,
+});
+
+// Strictly whitelisted from CreatureActions.actionNames
+export const availableActions = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'backstep',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'roar',
+  'graze',
+  'sleep',
+  'death',
+]);
+
+const UP_VEC = Object.freeze([0, 1, 0]);
+const FWD_VEC = Object.freeze([0, 0, 1]);
+
+// Foot pivot sits at y = 3 voxels (0.0195m); dextrous paws rest flush at global y = 0.
+// Head pivot sits at [0, 21, 16]; snout tip sits at [0, 14, 38] -> local [0, -7, 22] vox.
+export const motionFit = Object.freeze({
+  version: 1,
+  preset: 'plantigrade',
+  contacts: Object.freeze([
+    Object.freeze({
+      id: 'FL',
+      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'FR',
+      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BL',
+      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+    Object.freeze({
+      id: 'BR',
+      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
+      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({
+      id: 'muzzle',
+      bone: 'head',
+      at: Object.freeze([0, -7 * VOXEL_SIZE, 22 * VOXEL_SIZE]),
+      up: UP_VEC,
+      forward: FWD_VEC,
+    }),
+  ]),
+});
+
+const SQUIRREL_JOINT_LIMITS = Object.freeze({
+  torso: jointLimits('torso', false, { rx: [-0.24, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 0.26 }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.64], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
+});
+
+const PALETTE = Object.freeze({
+  coatMain: 0xb85d2e,
+  coatBright: 0xcf5623,
+  coatMid: 0xad552b,
+  coatDark: 0x7d3a1c,
+  coatDeep: 0x6b4129,
+  bellyCream: 0xf2e3cf,
+  tailHighlight: 0xe0966c,
+  pawDark: 0x5c341d,
+  claw: 0x241711,
+  noseDark: 0x241711,
+  eye: 0x1c1410,
+  eyeGlint: 0xf7f1e6,
+  earInner: 0xe0966c,
+  incisor: 0xf2d18c,
+  incisorTip: 0xfff4d6,
+  gum: 0xb5686d,
+  palate: 0x924d52,
+  tongue: 0xcc747a,
+});
+
+function furHash(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Lithe, arched arboreal squirrel trunk (springy hindquarters, narrow waist, warm cream underside).
+const trunkProfile = axialProfile([
+  [-20, 15.8, 3.6, 3.6],
+  [-16, 17.4, 7.2, 6.8],
+  [-11, 18.4, 8.8, 8.2],
+  [-5, 18.2, 8.6, 8.0],
+  [2, 17.8, 8.0, 7.6],
+  [8, 18.2, 7.6, 7.4],
+  [13, 18.8, 6.4, 6.4],
+  [17, 19.6, 4.8, 5.0],
+]);
+
+// Agile squirrel neck curving gently upward into the alert head.
+const neckProfile = axialProfile([
+  [8, 18.4, 5.8, 5.8],
+  [13, 19.8, 5.4, 5.4],
+  [17, 21.2, 5.2, 5.2],
+  [21, 22.0, 5.0, 5.0],
+]);
+
+// Rounded squirrel skull sloping down to a nimble pointed nose [0, 14.4, 38].
+const headProfile = axialProfile([
+  [10, 21.6, 4.4, 4.4],
+  [14, 22.2, 5.8, 5.6],
+  [18, 22.2, 6.6, 6.4],
+  [22, 20.8, 6.0, 5.8],
+  [26, 19.2, 5.0, 5.0],
+  [30, 17.6, 4.2, 4.2],
+  [34, 16.0, 3.4, 3.4],
+  [37, 14.8, 2.4, 2.4],
+  [39, 14.2, 1.8, 1.8],
+]);
+
+// Lower bushy tail base sweeping up-backward from the rump (-Z).
+const tailBaseProfile = axialProfile([
+  [-28, 23.0, 4.6, 4.6],
+  [-25, 20.0, 4.4, 4.4],
+  [-21, 17.6, 3.8, 3.8],
+  [-17, 16.4, 3.4, 3.4],
+  [-13, 16.6, 3.4, 3.4],
+]);
+
+function shadeBody(x, y, z, v, u) {
+  // Bright cream chest and belly
+  if (v < -0.26 && Math.abs(u) < 0.72) return PALETTE.bellyCream;
+  // Rich dark mahogany dorsal stripe along spine
+  if (v > 0.76 && Math.abs(u) < 0.24) return PALETTE.coatDark;
+  const n = furHash(x + 5, y + 11, z + 19);
+  if (v > 0.35 && n > 0.64) return PALETTE.coatBright;
+  if (n < 0.28) return PALETTE.coatMid;
+  if (n > 0.78) return PALETTE.coatDark;
+  return PALETTE.coatMain;
+}
+
+function shadeHead(x, y, z, v, u) {
+  if (z >= 37 && v > -0.25) return PALETTE.noseDark;
+  if (v < -0.35 && Math.abs(u) < 0.65) return PALETTE.bellyCream;
+  if (z >= 31 && v < 0.15) return PALETTE.tailHighlight;
+  const n = furHash(x + 7, y + 13, z + 3);
+  if (v > 0.45) return n > 0.55 ? PALETTE.coatBright : PALETTE.coatMain;
+  return n < 0.35 ? PALETTE.coatMid : PALETTE.coatMain;
+}
+
+function shadeTailBase(x, y, z, v) {
+  const n = furHash(x + 17, y + 23, z + 31);
+  if (v > 0.50 && n > 0.45) return PALETTE.tailHighlight;
+  if (v < -0.30) return PALETTE.coatDark;
+  return n > 0.45 ? PALETTE.coatBright : PALETTE.coatMain;
+}
+
+function sculptSquirrelPaw(draw, cx, cz, isHind) {
+  // Nimble gripping paw resting flush at y = 0
+  draw.rod(
+    [
+      [cx, 4.4, cz, 1.9],
+      [cx, 2.4, cz + 0.4, 1.7],
+    ],
+    PALETTE.coatDark,
+  );
+  const maxDz = isHind ? 3 : 2;
+  for (let y = 0; y <= 1; y++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -1; dz <= maxDz; dz++) {
+        if (Math.abs(dx) === 2 && (dz === -1 || dz === maxDz)) continue;
+        draw.point(cx + dx, y, cz + dz, PALETTE.pawDark);
+      }
+    }
+  }
+  for (const dx of [-1, 0, 1]) {
+    draw.point(cx + dx, 0, cz + maxDz + 1, PALETTE.claw);
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const mouth = oralSculpt(headProfile, {
+    hinge: [0, 21, 18],
+    lip: (z) => Math.round(20.4 - Math.max(0, z - 18) * 0.36),
+    tip: 37,
+    skin: shadeHead,
+    gum: PALETTE.gum,
+    palate: PALETTE.palate,
+    tongue: PALETTE.tongue,
+  });
+
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    oral: mouth.meta,
+    jointLimits: SQUIRREL_JOINT_LIMITS,
+    motionProfile,
+    motionFit,
+    availableActions,
+  });
+  const part = sculptor(model);
+
+  // 1. Pelvis / Springy Hindquarters (main translating root child)
+  part('pelvis', 'root', [0, 16, -10], [-12, 7, -23], [12, 28, 4], (draw) => {
+    draw.loft(trunkProfile, -20, 2, shadeBody);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 5.2, 15.2, -11.0, 4.2],
+          [s * 6.8, 13.4, -11.0, 3.4],
+        ],
+        PALETTE.coatMain,
+      );
+    }
+  });
+
+  // 2. Torso / Lithe Ribcage & Cream Chest
+  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
+  part('torso', 'pelvis', [0, 16, -2], [-12, 7, -10], [12, 28, 19], (draw) => {
+    draw.loft(trunkProfile, -2, 17, shadeBody);
+    torsoPlug.draw(draw.loft, PALETTE.coatDark);
+    for (const s of [-1, 1]) {
+      draw.rod(
+        [
+          [s * 4.8, 15.2, 9.0, 3.6],
+          [s * 6.0, 13.4, 9.0, 3.0],
+        ],
+        PALETTE.coatMain,
+      );
+    }
+  });
+
+  // 3-5. Dramatic S-Curved Bushy Autumn-Red Plume Tail (`tail_0` -> `tail_1` -> `tail_2`)
+  const tail0Plug = loftSocketPlug(tailBaseProfile, -19, 1, 0.38, 2);
+  part('tail_0', 'pelvis', [0, 17, -19], [-7, 12, -31], [7, 29, -13], (draw) => {
+    draw.loft(tailBaseProfile, -28, -18, shadeTailBase);
+    tail0Plug.draw(draw.loft, PALETTE.coatDark);
+  });
+
+  // Middle S-curve plume rising high behind the back
+  part('tail_1', 'tail_0', [0, 24, -27], [-8, 21, -34], [8, 43, -20], (draw) => {
+    draw.rod(
+      [
+        [0, 23.0, -27.0, 4.8],
+        [0, 28.5, -28.0, 5.8],
+        [0, 34.5, -26.8, 6.2],
+        [0, 39.8, -25.2, 5.6],
+      ],
+      PALETTE.coatBright,
+    );
+    // Warm fluffy highlight ridge along inner front edge of plume
+    draw.rod(
+      [
+        [0, 27.5, -24.0, 2.8],
+        [0, 33.5, -22.8, 3.2],
+        [0, 38.5, -21.8, 2.8],
+      ],
+      PALETTE.tailHighlight,
+    );
+    // Deep mahogany underside accent
+    draw.rod(
+      [
+        [0, 26.0, -30.5, 2.6],
+        [0, 32.0, -30.6, 2.8],
+      ],
+      PALETTE.coatDark,
+    );
+  });
+
+  // Upper S-curve plume arching gracefully backward-upward to fluffy tip
+  part('tail_2', 'tail_1', [0, 39, -25], [-8, 36, -39], [8, 54, -21], (draw) => {
+    draw.rod(
+      [
+        [0, 38.4, -25.2, 5.4],
+        [0, 43.8, -26.8, 5.6],
+        [0, 47.6, -30.8, 4.8],
+        [0, 49.4, -35.2, 3.2],
+      ],
+      PALETTE.coatBright,
+    );
+    draw.rod(
+      [
+        [0, 44.5, -24.2, 2.8],
+        [0, 48.6, -28.4, 2.8],
+        [0, 50.6, -33.4, 2.2],
+      ],
+      PALETTE.tailHighlight,
+    );
+  });
+
+  // 6. Agile Neck (`neck_0`)
+  const neck0Plug = loftSocketPlug(neckProfile, 13, -1, 0.36, 2);
+  part('neck_0', 'torso', [0, 19, 13], [-8, 12, 8], [8, 28, 22], (draw) => {
+    draw.loft(neckProfile, 12, 21, shadeBody);
+    neck0Plug.draw(draw.loft, PALETTE.coatMain);
+  });
+
+  // 7. Head (alert rounded squirrel cranium, cream eye rings, glossy bead eyes, incisors, upper oral cavity)
+  const headPlug = loftSocketPlug(headProfile, 16, -1, 0.44, 2);
+  part('head', 'neck_0', [0, 21, 16], [-9, 10, 10], [9, 30, 41], (draw) => {
+    // Full cheek housing behind jaw hinge (drawn BEFORE oralSculpt)
+    draw.rod([[-5.8, 20.6, 16.2, 4.2], [5.8, 20.6, 16.2, 4.2]], PALETTE.coatMain);
+    headPlug.draw(draw.loft, PALETTE.coatMain);
+    draw.loft(headProfile, 13, 39, mouth.upper);
+
+    // Paired slender rodent chisel incisors at front snout tip
+    for (const sx of [-1, 1]) {
+      draw.point(sx, 12, 38, PALETTE.incisor);
+      draw.point(sx, 11, 38, PALETTE.incisorTip);
+    }
+
+    for (const s of [-1, 1]) {
+      // Bright bead squirrel eyes ringed with cream fur
+      draw.point(s * 5, 22, 24, PALETTE.eye);
+      draw.point(s * 5, 22, 25, PALETTE.eye);
+      draw.point(s * 5, 23, 25, PALETTE.eyeGlint);
+      draw.point(s * 5, 21, 24, PALETTE.bellyCream);
+      draw.point(s * 5, 21, 25, PALETTE.bellyCream);
+    }
+  });
+
+  // 8. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
+  part('jaw', 'head', [0, 21, 18], [-8, 10, 13], [8, 25, 39], (draw) => {
+    draw.loft(headProfile, 17, 38, mouth.lower);
+    mouth.condyle(draw);
+    for (const sx of [-1, 1]) {
+      draw.point(sx, 11, 37, PALETTE.incisorTip);
+    }
+  });
+
+  // 9 & 10. Prominent Pointed Tufted Squirrel Ears (`ear_L`, `ear_R`)
+  for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {
+    const xLo = s < 0 ? -9 : 2;
+    const xHi = s < 0 ? -2 : 9;
+    part(name, 'head', [s * 4, 27, 16], [xLo, 24, 13], [xHi, 37, 20], (draw) => {
+      draw.rod(
+        [
+          [s * 3.6, 26.2, 16.0, 1.9],
+          [s * 4.8, 29.4, 16.0, 1.7],
+          [s * 5.6, 32.2, 16.2, 1.2],
+        ],
+        PALETTE.coatMain,
+      );
+      draw.rod(
+        [
+          [s * 4.8, 29.0, 16.8, 1.0],
+          [s * 5.4, 31.2, 16.8, 0.8],
+        ],
+        PALETTE.earInner,
+      );
+      // Signature dark mahogany red-squirrel ear tufts!
+      draw.rod(
+        [
+          [s * 5.6, 32.4, 16.2, 1.0],
+          [s * 6.0, 35.0, 15.8, 0.75],
+        ],
+        PALETTE.coatDark,
+      );
+    });
+  }
+
+  // 11-16. Forelegs: Agile Upper Arm -> Slender Lower Foreleg (y >= 3) -> Gripping Forepaw (y = 0..5)
+  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
+    const cx = s * 6;
+    const cz = 9;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'torso', [cx, 13, cz], [cx - 4, 7, cz - 4], [cx + 4, 18, cz + 4], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.4, 15.2, cz, 3.2],
+          [cx, 11.6, cz, 2.4],
+          [cx, 8.6, cz, 2.0],
+        ],
+        PALETTE.coatMain,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 9, cz], [cx - 3, 3, cz - 3], [cx + 3, 12, cz + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 10.2, cz, 2.0],
+          [cx, 6.6, cz, 1.8],
+          [cx, 4.0, cz, 1.7],
+        ],
+        PALETTE.coatDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, cz], [cx - 3, 0, cz - 2], [cx + 3, 5, cz + 5], (draw) => {
+      sculptSquirrelPaw(draw, cx, cz, false);
+    });
+  }
+
+  // 17-22. Hindlegs: Powerful Springy Thigh -> Angled Shin (y >= 3) -> Elongated Hind Paw (y = 0..5)
+  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
+    const cx = s * 7;
+    const hipZ = -11;
+    const footZ = -10;
+    const upperName = `leg_${sideTag}_upper`;
+    const lowerName = `leg_${sideTag}_lower`;
+    const footName = `foot_${sideTag}`;
+
+    part(upperName, 'pelvis', [cx, 13, hipZ], [cx - 4, 7, hipZ - 5], [cx + 4, 18, hipZ + 5], (draw) => {
+      draw.rod(
+        [
+          [cx - s * 1.6, 15.6, hipZ, 3.8],
+          [cx, 11.8, hipZ + 0.5, 3.0],
+          [cx, 8.6, footZ, 2.2],
+        ],
+        PALETTE.coatMain,
+      );
+    });
+
+    part(lowerName, upperName, [cx, 9, footZ], [cx - 3, 3, footZ - 3], [cx + 3, 12, footZ + 3], (draw) => {
+      draw.rod(
+        [
+          [cx, 10.4, footZ, 2.2],
+          [cx, 6.6, footZ, 1.9],
+          [cx, 4.0, footZ, 1.8],
+        ],
+        PALETTE.coatDark,
+      );
+    });
+
+    part(footName, lowerName, [cx, 3, footZ], [cx - 3, 0, footZ - 2], [cx + 3, 5, footZ + 6], (draw) => {
+      sculptSquirrelPaw(draw, cx, footZ, true);
+    });
+  }
+
+  const handle = model.complete();
+  if (ctx.scope?.onDispose) {
+    const dispose = handle.dispose.bind(handle);
+    const cancel = ctx.scope.onDispose(dispose);
+    handle.dispose = () => {
+      cancel?.();
+      dispose();
+    };
+  }
+  return handle;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+const DEFAULT_BOUNDS = Object.freeze({
+  min: Object.freeze({ x: -0.09, y: 0, z: -0.26 }),
+  max: Object.freeze({ x: 0.09, y: 0.36, z: 0.27 }),
+});
+
+const DEFAULT_COLLIDER = Object.freeze({
+  type: 'capsule',
+  radius: 0.10,
+  height: 0.28,
+  center: Object.freeze({ x: 0, y: 0.14, z: 0 }),
+});
+
+export function createArchetypeMeta() {
+  return new NaturalFaunaSizeTierArchetypeBase({
+    id: ASSET_ID,
+    name: '红尾大松鼠',
+    nameEn: 'Red-Tailed Canopy Squirrel',
+    lore: '穿梭于松栎树冠间的蓬尾小兽，秋季忙碌收集橡果埋入树根腐殖土，受惊时竖起红棕大尾跃上高枝。',
+    icon: `icon_${ASSET_ID}`,
+    tags: ['fauna', 'c10_ambient_wildlife', 'forest_meadow', 'red_squirrel'],
+    rigCategory: 'small_mammal',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.28,
+    voxelSize: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'herbivore',
+    enforcePlainNaming: true,
+  });
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  contractVersion: CONTRACT_VERSION,
+  packId: PACK_ID,
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  i18nKey: `pack.fauna.ambient_wildlife_and_critters.${ASSET_ID}.name`,
+  i18nLoreKey: `pack.fauna.ambient_wildlife_and_critters.${ASSET_ID}.lore`,
+  name: '红尾大松鼠',
+  nameEn: 'Red-Tailed Canopy Squirrel',
+  lore: '穿梭于松栎树冠间的蓬尾小兽，秋季忙碌收集橡果埋入树根腐殖土，受惊时竖起红棕大尾跃上高枝。',
+  category: 'fauna',
+  domain: 'fauna',
+  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
+  defaultPolityId: 'concord_emerald_bough',
+  craftTier: MASTER,
+  tags: Object.freeze([
+    'fauna',
+    'c10_ambient_wildlife',
+    'forest_meadow',
+    'red_squirrel',
+  ]),
+  units: CANONICAL_UNITS.length,
+  upAxis: CANONICAL_COORDINATES.up,
+  forwardAxis: CANONICAL_COORDINATES.characterForward,
+  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
+  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+  bounds: DEFAULT_BOUNDS,
+  colliders: Object.freeze([DEFAULT_COLLIDER]),
+  motionProfile,
+  motionFit,
+  availableActions,
+  creatureMeta: Object.freeze({
+    rigCategory: 'small_mammal',
+    sizeTier: 'tiny_critter',
+    bodySizeM: 0.28,
+    withersHeightM: 0.18,
+    crownHeightM: 0.35,
+    voxelSizeMeters: VOXEL_SIZE,
+    habitatMedium: 'terrestrial',
+    dietType: 'herbivore',
+    familyId: 'fam_c10_woodland_rodent',
+    plainNamingVerified: true,
+    animateStates: availableActions,
+  }),
+  createInstance,
+  createArchetypeMeta,
+  buildVisual,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

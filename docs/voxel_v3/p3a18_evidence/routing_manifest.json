@@ -1,0 +1,29 @@
+{
+  "wave": "P3A18",
+  "routes": [
+    {
+      "id": "c5_wt_wep_ironthorn_bearded_breach_axe",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_wep_ironthorn_bearded_breach_axe.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c5_wt_wep_morningstar_flanged_sun_mace",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_wep_morningstar_flanged_sun_mace.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c5_wt_wep_steppe_wolfhead_recurved_chakram_whip",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_wep_steppe_wolfhead_recurved_chakram_whip.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_mhg_burrower_amethyst_staff",
+      "packId": "pack_c11_mh_mid_tier_forged_arsenal",
+      "module": "src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/p3w_burrower_amethyst_staff.js",
+      "owner": "neon04"
+    }
+  ]
+}

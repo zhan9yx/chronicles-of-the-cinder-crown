@@ -1,0 +1,29 @@
+{
+  "wave": "P3A30",
+  "routes": [
+    {
+      "id": "c3_it_wep_blackiron_bearded_halberd",
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "module": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c3_mf_inst_gourd_bamboo_hulusi_flute",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "module": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_inst_gourd_bamboo_hulusi_flute.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "module": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3w_wep_bitter_bamboo_herb_sickle_staff.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c3_pi_inst_koa_wood_four_string_ukulele",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "module": "src/content/packs/cultures/pelagic_eight_isles/p3w_inst_koa_wood_four_string_ukulele.js",
+      "owner": "neon04"
+    }
+  ]
+}

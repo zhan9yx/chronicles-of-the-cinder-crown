@@ -46,6 +46,7 @@ import { upgradePart1RuralEntry } from './mastercraftPart1.js';
 import { upgradePart2RuralEntry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
 import * as _p2Mod0 from './cul_p2_thatched_beehive_rack.js';
+import * as _p3Mod0 from './p3a_clay_rainwater_cistern.js';
 
 export { FARMLAND_PLOTS_AND_FENCES_SPECS, RURAL_LABOR_AND_BUILDINGS_SPECS };
 
@@ -507,6 +508,7 @@ export function verifyFarmlandsPackContract() {
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c10_frm_thatched_beehive_rack: Object.freeze({ mod: _p2Mod0, vs: 0.014, span: Object.freeze([82, 86, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.504, y: 0.0, z: -0.273 }), max: Object.freeze({ x: 0.504, y: 1.19, z: 0.273 }) }) }),
+  c10_frm_clay_rainwater_cistern: Object.freeze({ mod: _p3Mod0, vs: 0.008, span: Object.freeze([96, 112, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.316, y: 0.0, z: -0.296 }), max: Object.freeze({ x: 0.316, y: 0.872, z: 0.296 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

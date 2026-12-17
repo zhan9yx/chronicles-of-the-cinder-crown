@@ -20,6 +20,9 @@ import {
 } from './copperanvilMesher.js';
 import { COPPERANVIL_ASSET_SPECS } from './copperanvilCatalog.js';
 import { upgradeCopperanvilEntry } from './mastercraftPart1.js';
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _p3Mod0 from './p3w_inst_forged_bronze_carillon_horn.js';
+import * as _p3Mod1 from './p3w_wep_mithril_inlaid_greataxe.js';
 
 export const COPPERANVIL_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -429,7 +432,7 @@ const COPPERANVIL_ENTRIES = Object.freeze(
   COPPERANVIL_ASSET_SPECS.map(createCopperanvilEntryDescriptor).map(upgradeCopperanvilEntry)
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_commonwealth_copperanvil',
   packVersion: '1.0.0',
@@ -480,5 +483,11 @@ export const pack = Object.freeze({
   },
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c3_ca_inst_forged_bronze_carillon_horn: Object.freeze({ mod: _p3Mod0, vs: 0.007, span: Object.freeze([64, 50, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.21, y: 0.0, z: -0.0805 }), max: Object.freeze({ x: 0.21, y: 0.315, z: 0.0805 }) }) }),
+  c3_ca_wep_mithril_inlaid_greataxe: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([76, 196, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.268, y: 0.0, z: -0.044 }), max: Object.freeze({ x: 0.268, y: 1.536, z: 0.044 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

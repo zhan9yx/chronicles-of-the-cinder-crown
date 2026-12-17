@@ -1,0 +1,29 @@
+{
+  "wave": "P3A13",
+  "routes": [
+    {
+      "id": "c2_wep_inst_pearwood_twelve_string_lute",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_pearwood_twelve_string_lute.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c2_wep_inst_steppe_carved_morin_khuur",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_inst_steppe_carved_morin_khuur.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c2_wep_ironthorn_bastion_tower_pavise",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_ironthorn_bastion_tower_pavise.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c2_wep_morningstar_fluted_longsword",
+      "packId": "pack_c2_weapons_tools_instruments",
+      "module": "src/content/packs/weapons_tools/p3w_morningstar_fluted_longsword.js",
+      "owner": "neon04"
+    }
+  ]
+}

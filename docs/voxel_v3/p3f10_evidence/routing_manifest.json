@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F10",
+  "entries": [
+    {
+      "id": "c8_rnch_gentle_plow_draft_ox",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_gentle_plow_draft_ox.js"
+    },
+    {
+      "id": "c8_rnch_goldspot_tree_frog_pet",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_goldspot_tree_frog_pet.js"
+    },
+    {
+      "id": "c8_rnch_hardy_grey_pack_mule",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_hardy_grey_pack_mule.js"
+    },
+    {
+      "id": "c8_rnch_holstein_dairy_cow",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_holstein_dairy_cow.js"
+    }
+  ]
+}

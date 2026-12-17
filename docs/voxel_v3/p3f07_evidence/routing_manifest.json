@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F07",
+  "entries": [
+    {
+      "id": "c10_amb_nightwood_fireflies",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_nightwood_fireflies.js"
+    },
+    {
+      "id": "c10_amb_redclaw_fiddler_crab",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_redclaw_fiddler_crab.js"
+    },
+    {
+      "id": "c10_amb_redrock_sun_lizard",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_redrock_sun_lizard.js"
+    },
+    {
+      "id": "c10_amb_redtail_squirrel",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/fauna/ambient_wildlife_and_critters/p3f_redtail_squirrel.js"
+    }
+  ]
+}

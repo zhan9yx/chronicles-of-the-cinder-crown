@@ -1,0 +1,29 @@
+{
+  "wave": "P3A35",
+  "routes": [
+    {
+      "id": "c4_mf_wep_jade_pestle_censer_wand",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c4_ms_inst_royal_herald_banner_trumpet",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_inst_royal_herald_banner_trumpet.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c4_ms_wep_blunted_coronet_tourney_lance",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "module": "src/content/packs/cultures/morningstar_harvest_tourney/p3w_wep_blunted_coronet_tourney_lance.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c4_pi_inst_sharkskin_pahu_festival_drum",
+      "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta",
+      "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_inst_sharkskin_pahu_festival_drum.js",
+      "owner": "neon04"
+    }
+  ]
+}

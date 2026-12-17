@@ -41,6 +41,10 @@ import * as _p2Mod13 from './at4_p2_c5_furn_larder_waxed_cheese_cured_ham_rack.j
 import * as _p2Mod14 from './at4_p2_c5_furn_navigator_octagonal_globe_chart_chest.js';
 import * as _p2Mod15 from './at4_p2_c5_furn_scholar_bookcase_scattered_scrolls.js';
 import * as _p2Mod16 from './at4_p2_c5_furn_tavern_double_cask_tankard_rack.js';
+import * as _p3Mod0 from './p3a_masonry_copperpot_cooking_hearth.js';
+import * as _p3Mod1 from './p3a_roasting_spit_tavern_hearth.js';
+import * as _p3Mod2 from './p3a_masonry_fireplace_irons_log_basket.js';
+import * as _p3Mod3 from './p3a_smithy_leather_bellows_coal_forge.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -2264,6 +2268,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c5_furn_navigator_octagonal_globe_chart_chest: Object.freeze({ mod: _p2Mod14, vs: 0.016, span: Object.freeze([76, 84, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.536, y: 0.0, z: -0.536 }), max: Object.freeze({ x: 0.536, y: 1.328, z: 0.536 }) }) }),
   c5_furn_scholar_bookcase_scattered_scrolls: Object.freeze({ mod: _p2Mod15, vs: 0.016, span: Object.freeze([132, 136, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.0, y: 0.0, z: -0.312 }), max: Object.freeze({ x: 1.0, y: 2.176, z: 0.312 }) }) }),
   c5_furn_tavern_double_cask_tankard_rack: Object.freeze({ mod: _p2Mod16, vs: 0.016, span: Object.freeze([96, 122, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.712, y: 0.0, z: -0.32 }), max: Object.freeze({ x: 0.712, y: 1.936, z: 0.32 }) }) }),
+  c1_furn_masonry_copperpot_cooking_hearth: Object.freeze({ mod: _p3Mod0, vs: 0.02, span: Object.freeze([98, 134, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -0.94, y: 0.0, z: -0.64 }), max: Object.freeze({ x: 0.94, y: 2.64, z: 0.64 }) }), kineticParts: [] }),
+  c1_furn_roasting_spit_tavern_hearth: Object.freeze({ mod: _p3Mod1, vs: 0.02, span: Object.freeze([128, 152, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0.0, z: -0.68 }), max: Object.freeze({ x: 1.2, y: 2.96, z: 0.68 }) }) }),
+  c5_furn_masonry_fireplace_irons_log_basket: Object.freeze({ mod: _p3Mod2, vs: 0.02, span: Object.freeze([112, 136, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 1.04, y: 2.66, z: 0.48 }) }), kineticParts: [], furnishingMeta: {"interactionSockets": [{"id": "front_parlor_hearth", "actionId": "light", "actorAnchor": "feet", "approachLocal": {"position": {"x": 0, "y": 0, "z": 1.04}, "yaw": 3.141592653589793}, "contactLocal": {"position": {"x": 0, "y": 0, "z": 0.72}, "yaw": 3.141592653589793}, "exitLocal": {"position": {"x": 0, "y": 0, "z": 1.1}, "yaw": 3.141592653589793}}]} }),
+  c5_furn_smithy_leather_bellows_coal_forge: Object.freeze({ mod: _p3Mod3, vs: 0.02, span: Object.freeze([148, 128, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -1.4, y: 0.0, z: -0.8 }), max: Object.freeze({ x: 1.4, y: 2.5, z: 0.8 }) }), kineticParts: [] }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -1,0 +1,74 @@
+{
+  "wave": "P3A34",
+  "status": "PASS",
+  "items": [
+    {
+      "id": "c4_gh_wep_brass_basket_naval_cutlass",
+      "file": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+      "status": "PASS",
+      "lod0V": 17440,
+      "lod1V": 5436,
+      "draws": 2,
+      "colors": 12,
+      "minY": 0,
+      "size": [
+        0.174,
+        0.876,
+        0.138
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_it_inst_rawskin_march_wardrum",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_inst_rawskin_march_wardrum.js",
+      "status": "PASS",
+      "lod0V": 51316,
+      "lod1V": 19020,
+      "draws": 2,
+      "colors": 23,
+      "minY": 0,
+      "size": [
+        0.483,
+        0.371,
+        0.413
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_it_wep_spiked_ironwood_pavise_shield",
+      "file": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3w_wep_spiked_ironwood_pavise_shield.js",
+      "status": "PASS",
+      "lod0V": 30236,
+      "lod1V": 8328,
+      "draws": 2,
+      "colors": 16,
+      "minY": 0,
+      "size": [
+        0.513,
+        1.26,
+        0.18
+      ],
+      "atomic": "item",
+      "errors": []
+    },
+    {
+      "id": "c4_mf_inst_mist_bamboo_tube_zither",
+      "file": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_inst_mist_bamboo_tube_zither.js",
+      "status": "PASS",
+      "lod0V": 24988,
+      "lod1V": 5988,
+      "draws": 3,
+      "colors": 19,
+      "minY": 0,
+      "size": [
+        0.552,
+        0.126,
+        0.126
+      ],
+      "atomic": "item",
+      "errors": []
+    }
+  ]
+}

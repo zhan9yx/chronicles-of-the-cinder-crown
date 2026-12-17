@@ -1,0 +1,553 @@
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+export const ASSET_ID = 'c3_cw_mon_ruin_clockwork_survey_automaton';
+export const PACK_ID = 'pack_c3_culture_clockwork_relic_expedition';
+export const VOXEL_SIZE = 0.024;
+
+const AVAILABLE_ACTIONS = Object.freeze([
+  'idle',
+  'walk',
+  'run',
+  'attack',
+  'special',
+  'attack_charge',
+  'attack_stomp',
+  'hit_flinch',
+  'stagger',
+  'death',
+]);
+
+const MOTION_PROFILE = Object.freeze({
+  archetype: 'biped',
+  idle: 'guard',
+  strideHz: 1.35,
+  breathHz: 0.42,
+  breath: 0.012,
+  sway: 0.036,
+  lateral: 0.024,
+  counter: 0.052,
+  tailLag: 0.18,
+  curiosity: 0.24,
+  windup: 0.30,
+  strike: 0.18,
+  recovery: 0.48,
+});
+
+const SPECIAL_MATERIAL_CHANNELS = Object.freeze([
+  {
+    channel: 'metallic_forged',
+    parts: ['pelvis', 'torso', 'windup_key', 'neck', 'head', 'jaw', 'arm_L_upper', 'arm_L_lower', 'arm_R_upper', 'arm_R_lower', 'leg_L_upper', 'leg_L_lower', 'leg_R_upper', 'leg_R_lower'],
+    note: 'Aged ruin bronze plates, precision-cast brass gears, copper conduits, and riveted dark-iron boots',
+  },
+  {
+    channel: 'emissive_rune',
+    parts: ['head', 'torso', 'jaw', 'arm_R_lower'],
+    note: 'Glowing amber rangefinder survey lens core, chest clockwork furnace hearth, vocal grille embers, and caliper mineral sensor',
+  },
+  {
+    channel: 'glass_window',
+    parts: ['head', 'torso'],
+    note: 'Convex optical rangefinder glass lens, side calibration lens, and chest gearworks glass viewport',
+  },
+]);
+
+function makePalette() {
+  return {
+    agedBronze: paint('metal', 0x6f5a38),
+    darkBronze: paint('metal', 0x4c3d28),
+    castBrass: paint('metal', 0xb89042),
+    brightBrass: paint('metal', 0xd6b05c),
+    redCopper: paint('metal', 0xa85838),
+    darkIron: paint('metal', 0x383c42),
+    steelPin: paint('metal', 0x6c747e),
+    verdigris: paint('ashlar', 0x4e7c72),
+    aetherAmber: paint('glaze', 0xf6b032),
+    amberBright: paint('glaze', 0xffe28a),
+    skylightGlass: paint('glaze', 0x7bc2d4),
+    oralGumHex: 0x8e4c28,
+    oralPalateHex: 0x3a2e24,
+    oralTongueHex: 0xf4a62a,
+  };
+}
+
+function makeHeadProfile() {
+  // Strictly ascending Z tuples: [z, centreY, rx, ry]
+  // Domed brass surveying helmet with recessed lower vocal furnace grille
+  return axialProfile([
+    [-6, 67.5, 4.2, 4.4],
+    [-3, 68.0, 6.2, 6.2],
+    [1, 68.2, 6.8, 6.6],
+    [5, 67.8, 6.2, 6.0],
+    [8, 67.2, 4.8, 4.8],
+    [10, 66.8, 3.2, 3.4],
+  ]);
+}
+
+function box(point, x0, y0, z0, x1, y1, z1, colorFn, mat) {
+  const sx = Math.floor(Math.min(x0, x1));
+  const ex = Math.ceil(Math.max(x0, x1));
+  const sy = Math.floor(Math.min(y0, y1));
+  const ey = Math.ceil(Math.max(y0, y1));
+  const sz = Math.floor(Math.min(z0, z1));
+  const ez = Math.ceil(Math.max(z0, z1));
+  for (let x = sx; x <= ex; x++) {
+    for (let y = sy; y <= ey; y++) {
+      for (let z = sz; z <= ez; z++) {
+        const res = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+        if (mat !== undefined) point(x, y, z, res, mat);
+        else point(x, y, z, res);
+      }
+    }
+  }
+}
+
+function createMaterialPart(rigHandle, defaultMat = 'metallic_forged') {
+  sculptor({ bone: rigHandle.bone });
+  return (name, parent, pivot, lo, hi, draw) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color, mat = defaultMat) => {
+        if (color == null) return;
+        if (Array.isArray(color)) {
+          if (color[0]) g.set(x - a, y - b, z - c, color[0], color[1] ?? defaultMat);
+        } else if (color) {
+          g.set(x - a, y - b, z - c, color, mat);
+        }
+      };
+      const rod = (nodes, color, mat = defaultMat) => {
+        g.sculptTaperedSpine(
+          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+          { color, material: mat, stepsPerSeg: 44 },
+        );
+      };
+      const loft = (profile, start, end, shade, mat = defaultMat) => {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (res == null) continue;
+              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
+              else point(x, y, z, res, mat);
+            }
+          }
+        }
+      };
+      draw({ point, rod, loft });
+    });
+  };
+}
+
+function gearDiscZ(point, cx, cy, z0, z1, radius, teeth, colorFn, axleFn) {
+  const r2 = radius * radius;
+  const innerR2 = (radius - 1.3) * (radius - 1.3);
+  for (let x = Math.floor(cx - radius - 1); x <= Math.ceil(cx + radius + 1); x++) {
+    for (let y = Math.floor(cy - radius - 1); y <= Math.ceil(cy + radius + 1); y++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= 1.2) {
+        for (let z = z0; z <= z1; z++) point(x, y, z, axleFn(x, y, z));
+        continue;
+      }
+      const ang = Math.atan2(dy, dx);
+      const tooth = Math.cos(ang * teeth) > 0.15 ? 0.95 : 0;
+      const effR = radius + tooth;
+      if (d2 <= effR * effR && (d2 >= innerR2 * 0.45 || Math.abs(dx) <= 1.0 || Math.abs(dy) <= 1.0)) {
+        for (let z = z0; z <= z1; z++) point(x, y, z, colorFn(x, y, z));
+      }
+    }
+  }
+}
+
+function makeLimits() {
+  return {
+    pelvis: jointLimits('pelvis', true, { rx: [-0.24, 0.28], ry: [-0.30, 0.30], rz: [-0.18, 0.18] }),
+    torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.46, 0.46], rz: [-0.22, 0.22] }),
+    windup_key: jointLimits('windup_key', false, { rx: [-0.10, 0.10], ry: [-0.10, 0.10], rz: [-6.28, 6.28] }),
+    neck: jointLimits('neck', false, { rx: [-0.28, 0.32], ry: [-0.62, 0.62], rz: [-0.20, 0.20] }),
+    head: jointLimits('head', false, { rx: [-0.30, 0.36], ry: [-0.72, 0.72], rz: [-0.22, 0.22] }),
+    jaw: jointLimits('jaw', false, { rx: [-0.04, 0.36], ry: [-0.06, 0.06], rz: [-0.04, 0.04] }),
+    arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-1.45, 0.95], ry: [-0.42, 0.42], rz: [-0.52, 0.32] }),
+    arm_L_lower: jointLimits('arm_L_lower', false, { rx: [-1.35, 0.22], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+    arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-1.45, 0.95], ry: [-0.42, 0.42], rz: [-0.32, 0.52] }),
+    arm_R_lower: jointLimits('arm_R_lower', false, { rx: [-1.35, 0.22], ry: [-0.28, 0.28], rz: [-0.20, 0.20] }),
+    leg_L_upper: jointLimits('leg_L_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
+    leg_L_lower: jointLimits('leg_L_lower', false, { rx: [-0.16, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+    leg_R_upper: jointLimits('leg_R_upper', false, { rx: [-0.82, 0.72], ry: [-0.22, 0.22], rz: [-0.20, 0.20] }),
+    leg_R_lower: jointLimits('leg_R_lower', false, { rx: [-0.16, 0.96], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  };
+}
+
+function makeMotionFit() {
+  const vs = VOXEL_SIZE;
+  return {
+    version: 1,
+    preset: 'humanoid',
+    contacts: [
+      { id: 'L', chain: ['leg_L_upper', 'leg_L_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'R', chain: ['leg_R_upper', 'leg_R_lower'], at: [0, -18 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+    ],
+    anchors: [
+      { id: 'survey_lens', bone: 'head', at: [0, 6 * vs, 9 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'hammer_head', bone: 'arm_L_lower', at: [0, -14 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'pincer_tip', bone: 'arm_R_lower', at: [0, -14 * vs, 3 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
+      { id: 'windup_hub', bone: 'windup_key', at: [0, 0, -6 * vs], up: [0, 1, 0], forward: [0, 0, -1] },
+    ],
+  };
+}
+
+function applyAutomatonMotion(n, t, clip) {
+  const a = String(clip || 'idle').toLowerCase();
+
+  // Dorsal wind-up clockwork key ticks & rotates steadily while operational
+  if (n.windup_key) {
+    const rate = a === 'death' ? 0 : (a === 'run' || a === 'attack_charge') ? 2.6 : 1.1;
+    const tick = Math.sin(t * 6.0 * rate) * 0.06;
+    n.windup_key.rotation.z = (a === 'death') ? 0.35 : (t * rate + tick);
+  }
+
+  // Mechanical survey head scanning + vocal grille venting
+  if (a === 'idle') {
+    if (n.head) n.head.rotation.y += 0.28 * Math.sin(t * 1.1);
+    if (n.jaw) n.jaw.rotation.x += 0.06 * Math.max(0, Math.sin(t * 2.4));
+  } else if (a === 'special') {
+    // Active geological rangefinder scan: steady sweep + caliper raise + furnace vent pulse
+    if (n.head) {
+      n.head.rotation.y += 0.48 * Math.sin(t * 2.2);
+      n.head.rotation.x += 0.14 * Math.cos(t * 1.6);
+    }
+    if (n.arm_R_upper) n.arm_R_upper.rotation.x -= 0.72;
+    if (n.arm_R_lower) n.arm_R_lower.rotation.x -= 0.38;
+    if (n.jaw) n.jaw.rotation.x += 0.14 + 0.08 * Math.sin(t * 5.2);
+  } else if (a === 'attack' || a === 'attack_stomp' || a === 'attack_charge') {
+    const swing = Math.sin(t * 6.2);
+    if (n.arm_L_upper) n.arm_L_upper.rotation.x -= 0.92 * Math.max(0, swing);
+    if (n.arm_L_lower) n.arm_L_lower.rotation.x -= 0.45 * Math.max(0, swing);
+    if (n.jaw) n.jaw.rotation.x += 0.22 * Math.max(0, swing);
+  } else if (a === 'hit_flinch' || a === 'stagger') {
+    if (n.torso) n.torso.rotation.x -= 0.18 * Math.sin(t * 5.4);
+    if (n.jaw) n.jaw.rotation.x += 0.18 * Math.abs(Math.sin(t * 6.0));
+  }
+}
+
+export function buildVisual(ctx = {}) {
+  const pal = makePalette();
+  const headProfile = makeHeadProfile();
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
+
+  const helmetSkin = (x, y, z, v) => {
+    if (v > 0.65) return pal.brightBrass(x, y, z);
+    if (v < -0.42) return pal.darkBronze(x, y, z);
+    if (((x + y + z) & 7) === 0 && y < 67) return [pal.verdigris(x, y, z), 1];
+    return pal.castBrass(x, y, z);
+  };
+
+  const jawHinge = [0, 63, 4];
+  const mouth = oralSculpt(headProfile, {
+    hinge: jawHinge,
+    lip: z => 64.2 - (z - 4) * 0.08,
+    tip: 10,
+    baleen: false,
+    skin: helmetSkin,
+    gum: pal.oralGumHex,
+    palate: pal.oralPalateHex,
+    tongue: pal.oralTongueHex,
+  });
+
+  const limits = makeLimits();
+  const motionFit = makeMotionFit();
+
+  const r = rig(
+    ASSET_ID,
+    VOXEL_SIZE,
+    'biped',
+    { ...ctx, lodLevel },
+    {
+      lodStep: 2,
+      oral: mouth.meta,
+      limits,
+      motionFit,
+      motionProfile: MOTION_PROFILE,
+      onUpdate: applyAutomatonMotion,
+    },
+  );
+
+  const part = createMaterialPart(r, 'metallic_forged');
+
+  // 1. Pelvis / Armored Waist Chassis & Hip Gear Drums (root)
+  part('pelvis', 'root', [0, 32, 0], [-14, 26, -10], [14, 38, 10], ({ point, rod }) => {
+    // Octagonal bronze pelvic chassis with cast brass waist ring
+    box(point, -9, 30, -6, 9, 36, 6, (x, y, z) => {
+      if (y === 36 || y === 30) return pal.castBrass(x, y, z);
+      if (Math.abs(x) === 9 && Math.abs(z) === 6) return pal.darkBronze(x, y, z);
+      return pal.agedBronze(x, y, z);
+    });
+    // Riveted central groin armor apron & rear counterweight block
+    box(point, -4, 27, 4, 4, 31, 7, pal.darkIron);
+    box(point, -3, 28, 7, 3, 30, 8, pal.castBrass);
+    box(point, -5, 29, -8, 5, 34, -6, pal.darkBronze);
+    // Lateral hip gear axle drums connecting legs
+    rod([[-12, 32, 0, 2.8], [12, 32, 0, 2.8]], pal.darkIron);
+    box(point, -12, 31, -1, -11, 33, 1, pal.brightBrass);
+    box(point, 11, 31, -1, 12, 33, 1, pal.brightBrass);
+  });
+
+  // 2. Barrel-Chested Boiler Torso with Interlocking Brass Gears & Glowing Core
+  part('torso', 'pelvis', [0, 36, 0], [-16, 35, -12], [16, 60, 12], ({ point, rod }) => {
+    // Main armored bronze hull with bevelled corners and subtle ruin verdigris
+    box(point, -11, 37, -8, 11, 57, 8, (x, y, z) => {
+      // Carve open chest gearworks viewport recess on front
+      if (z >= 4 && Math.abs(x) <= 6 && y >= 41 && y <= 53) return null;
+      // Bevel outer vertical corners
+      if (Math.abs(x) >= 10 && Math.abs(z) >= 7) return null;
+      if (y === 57 || y === 37) return pal.castBrass(x, y, z);
+      if (Math.abs(x) === 11 && (y === 44 || y === 51)) return pal.brightBrass(x, y, z);
+      if (((x * 3 + y * 5 + z * 7) & 15) === 0 && y < 44) return [pal.verdigris(x, y, z), 1];
+      return pal.agedBronze(x, y, z);
+    });
+
+    // Recessed glowing amber furnace chamber behind the chest gears (Skill 13 emissive_rune)
+    box(point, -5, 42, 1, 5, 52, 4, (x, y, z) => {
+      const dist = Math.hypot(x, y - 47);
+      if (dist <= 2.4) return [pal.amberBright(x, y, z), 'emissive_rune'];
+      if (dist <= 4.4) return [pal.aetherAmber(x, y, z), 'emissive_rune'];
+      return pal.darkIron(x, y, z);
+    });
+
+    // Interlocking visible brass gearworks in the open chest cavity
+    gearDiscZ(point, -2.0, 48.0, 5, 6, 3.6, 8, pal.brightBrass, pal.steelPin);
+    gearDiscZ(point, 3.2, 44.5, 5, 6, 2.6, 6, pal.castBrass, pal.steelPin);
+
+    // Protective glass viewport rim & diagonal brass inspection bars (Skill 13 glass_window)
+    box(point, -6, 41, 7, 6, 41, 8, pal.castBrass);
+    box(point, -6, 53, 7, 6, 53, 8, pal.castBrass);
+    box(point, -6, 41, 7, -6, 53, 8, pal.castBrass);
+    box(point, 6, 41, 7, 6, 53, 8, pal.castBrass);
+    box(point, -4, 42, 7, -4, 52, 7, pal.skylightGlass, 'translucent_crystal');
+    box(point, 4, 42, 7, 4, 52, 7, pal.skylightGlass, 'translucent_crystal');
+
+    // Copper boiler pressure conduits wrapping ribs and dorsal casing
+    rod([[-11.5, 42, 2, 1.3], [-12.0, 48, -3, 1.3], [-9.5, 54, -7, 1.3]], pal.redCopper);
+    rod([[11.5, 42, 2, 1.3], [12.0, 48, -3, 1.3], [9.5, 54, -7, 1.3]], pal.redCopper);
+
+    // Dorsal clockwork gearbox housing & shoulder socket flanges
+    box(point, -8, 41, -10, 8, 55, -7, pal.darkBronze);
+    box(point, -6, 43, -11, 6, 53, -10, pal.castBrass);
+    rod([[-13, 54, 0, 3.2], [13, 54, 0, 3.2]], pal.darkIron);
+  });
+
+  // 3. Dorsal Wind-Up Clockwork Key (windup_key)
+  part('windup_key', 'torso', [0, 49, -10], [-8, 40, -23], [8, 58, -9], ({ point, rod }) => {
+    // Central brass shaft projecting from dorsal gearbox
+    rod([[0, 49, -10, 1.8], [0, 49, -16, 1.8]], pal.castBrass);
+    box(point, -2, 47, -12, 2, 51, -11, pal.steelPin);
+    // Twin ornate hollow brass bow rings
+    for (const dy of [-4.2, 4.2]) {
+      const cy = 49 + dy;
+      for (let y = Math.floor(cy - 4); y <= Math.ceil(cy + 4); y++) {
+        for (let z = -22; z <= -15; z++) {
+          const d = Math.hypot(y - cy, z + 18.5);
+          if (d >= 2.0 && d <= 3.9) {
+            box(point, -1, y, z, 1, y, z, d > 3.2 ? pal.brightBrass : pal.castBrass);
+          }
+        }
+      }
+    }
+  });
+
+  // 4. Ribbed Brass Bellows Neck Collar (neck)
+  part('neck', 'torso', [0, 58, 0], [-8, 55, -7], [8, 64, 7], ({ point, rod, loft }) => {
+    loftSocketPlug(headProfile, 0, -1, 0.08, 2).draw(loft, pal.darkBronze);
+    rod([[0, 56, 0, 4.4], [0, 62, 0.5, 3.9]], (x, y, z) => (y % 2 === 0 ? pal.darkIron : pal.castBrass)(x, y, z));
+    // Twin copper hydraulic neck pistons
+    rod([[-4.5, 57, -2, 1.1], [-4.2, 62, -1, 1.1]], pal.redCopper);
+    rod([[4.5, 57, -2, 1.1], [4.2, 62, -1, 1.1]], pal.redCopper);
+    // Subtle collar rim
+    box(point, -5, 57, -5, 5, 58, 5, pal.castBrass);
+  });
+
+  // 5. Domed Brass Helmet & Glowing Amber Rangefinder Survey Lenses (head)
+  part('head', 'neck', [0, 62, 1], [-12, 60, -8], [12, 81, 13], ({ point, rod, loft }) => {
+    loft(headProfile, -6, 10, helmetSkin);
+    mouth.upper(loft);
+
+    // Prominent front circular brass rangefinder survey monocle lens (emissive_rune + glass_window)
+    for (let x = -4; x <= 4; x++) {
+      for (let y = 65; y <= 73; y++) {
+        const d = Math.hypot(x, y - 69);
+        if (d <= 4.1) {
+          if (d >= 3.0) {
+            box(point, x, y, 7, x, y, 10, pal.brightBrass);
+          } else if (d >= 2.1) {
+            box(point, x, y, 8, x, y, 11, pal.skylightGlass, 'translucent_crystal');
+          } else if (d >= 1.1) {
+            box(point, x, y, 8, x, y, 11, pal.aetherAmber, 'emissive_rune');
+          } else {
+            box(point, x, y, 9, x, y, 11, pal.amberBright, 'emissive_rune');
+          }
+        }
+      }
+    }
+
+    // Riveted brass brow visor over the rangefinder lens
+    box(point, -5, 72, 6, 5, 73, 10, pal.darkBronze);
+    box(point, -4, 73, 7, 4, 73, 11, pal.castBrass);
+
+    // Side calibration telescope sight-tube on right temple
+    rod([[-6.5, 69, 2, 2.0], [-10.0, 69, 3, 1.7]], pal.castBrass);
+    box(point, -11, 68, 2, -10, 70, 4, pal.skylightGlass, 'translucent_crystal');
+
+    // Left temple brass pressure gauge dial
+    rod([[6.5, 69, 1, 2.1], [8.0, 69, 1, 2.1]], pal.darkBronze);
+    box(point, 8, 68, 0, 9, 70, 2, pal.amberBright, 'emissive_rune');
+
+    // Top surveyor brass finial, spirit-level sight vane & copper antenna spire
+    rod([[0, 73, 1, 2.4], [0, 76, 1, 1.4], [0, 80, 1, 0.8]], pal.redCopper);
+    box(point, -2, 74, 0, 2, 75, 2, pal.brightBrass);
+    box(point, -1, 79, 0, 1, 80, 2, pal.aetherAmber, 'emissive_rune');
+  });
+
+  // 6. Articulated Lower Brass Vocal Grille / Survey Furnace Vent (jaw)
+  part('jaw', 'head', jawHinge, [-6, 59, 2], [6, 66, 11], ({ point, loft }) => {
+    mouth.lower(loft);
+    // Solid brass vocal grille chassis ensuring LOD1 stays robust
+    box(point, -4, 61, 5, 4, 64, 9, (x, y, z) => {
+      if (z === 9 && Math.abs(x) <= 3 && y === 62 && (x % 2 === 0)) return [pal.aetherAmber(x, y, z), 'emissive_rune'];
+      if (z === 9 && Math.abs(x) <= 3 && y === 63 && (x % 2 === 0)) return [pal.amberBright(x, y, z), 'emissive_rune'];
+      if (y === 61) return pal.darkBronze(x, y, z);
+      return pal.castBrass(x, y, z);
+    });
+  });
+
+  // 7. Left Arm: Heavy Bronze Pauldron + Geological Survey Hammer / Plumb-Weight
+  part('arm_L_upper', 'torso', [14, 54, 0], [10, 38, -7], [22, 60, 7], ({ point, rod }) => {
+    // Domed bronze shoulder pauldron with bright brass trim
+    box(point, 12, 51, -5, 20, 58, 5, (x, y, z) => {
+      if (y === 58 || x === 20) return pal.brightBrass(x, y, z);
+      return pal.agedBronze(x, y, z);
+    });
+    // Piston upper arm shaft & elbow clevis
+    rod([[15.5, 52, 0, 2.8], [16.0, 40, 1, 2.5]], pal.darkIron);
+    rod([[18.2, 51, -1, 1.1], [18.2, 42, 0, 1.1]], pal.redCopper);
+    box(point, 14, 39, -1, 18, 42, 3, pal.castBrass);
+  });
+
+  part('arm_L_lower', 'arm_L_upper', [16, 40, 1], [11, 20, -6], [23, 42, 12], ({ point, rod }) => {
+    // Reinforced forearm casing
+    rod([[16.0, 40, 1, 2.6], [16.5, 31, 3, 3.0]], pal.agedBronze);
+    box(point, 14, 31, 1, 19, 36, 5, pal.castBrass);
+    // Heavy survey hammer / sounding weight mounted on wrist
+    box(point, 13, 24, -4, 20, 31, 10, (x, y, z) => {
+      if (z === -4 || z === 10) return pal.brightBrass(x, y, z);
+      if (y === 24 || y === 31) return pal.castBrass(x, y, z);
+      return pal.darkIron(x, y, z);
+    });
+    // Tapered brass survey plumb-bob spike below hammer head
+    rod([[16.5, 24, 3, 2.0], [16.5, 20.5, 3, 0.9]], pal.castBrass);
+  });
+
+  // 8. Right Arm: Heavy Bronze Pauldron + Twin-Prong Brass Survey Pincer / Caliper Claw
+  part('arm_R_upper', 'torso', [-14, 54, 0], [-22, 38, -7], [-10, 60, 7], ({ point, rod }) => {
+    box(point, -20, 51, -5, -12, 58, 5, (x, y, z) => {
+      if (y === 58 || x === -20) return pal.brightBrass(x, y, z);
+      return pal.agedBronze(x, y, z);
+    });
+    rod([[-15.5, 52, 0, 2.8], [-16.0, 40, 1, 2.5]], pal.darkIron);
+    rod([[-18.2, 51, -1, 1.1], [-18.2, 42, 0, 1.1]], pal.redCopper);
+    box(point, -18, 39, -1, -14, 42, 3, pal.castBrass);
+  });
+
+  part('arm_R_lower', 'arm_R_upper', [-16, 40, 1], [-23, 20, -6], [-10, 42, 11], ({ point, rod }) => {
+    // Forearm brass caliper sleeve
+    rod([[-16.0, 40, 1, 2.6], [-16.5, 31, 3, 2.9]], pal.agedBronze);
+    box(point, -19, 31, 1, -14, 35, 5, pal.castBrass);
+    // Glowing amber mineral-sensor crystal node nestled in wrist hub (emissive_rune)
+    box(point, -17, 28, 2, -15, 30, 4, pal.aetherAmber);
+    box(point, -16, 28, 3, -16, 29, 4, pal.amberBright);
+    // Twin articulated brass survey pincer prongs
+    rod([[-14.2, 30, 3, 1.5], [-12.4, 25, 4, 1.4], [-14.0, 21, 5, 1.1]], pal.brightBrass);
+    rod([[-18.8, 30, 3, 1.5], [-20.6, 25, 4, 1.4], [-19.0, 21, 5, 1.1]], pal.brightBrass);
+    // Copper hydraulic caliper tubing
+    rod([[-19.2, 36, 1, 0.9], [-19.4, 31, 2, 0.9]], pal.redCopper);
+  });
+
+  // 9. Sturdy Bipedal Mechanical Legs & Riveted Iron Boots (even-Y lower pivots at y = 18, flush at y = 0)
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+
+    // Upper leg (armored bronze thigh + brass knee gear drum)
+    part(`leg_${side}_upper`, 'pelvis', [s * 9, 32, 0], [s * 9 - 6, 16, -6], [s * 9 + 6, 35, 7], ({ point, rod }) => {
+      rod([[s * 9, 33, 0, 3.8], [s * 9, 25, 0.5, 3.4], [s * 9, 18.5, 0.5, 3.0]], pal.agedBronze);
+      // Rear dark-iron piston strut
+      rod([[s * 9, 31, -3.5, 1.3], [s * 9, 19, -3.0, 1.2]], pal.darkIron);
+      // Knee brass gear drum & front knee-guard plate
+      box(point, s * 9 - 4, 17, -2, s * 9 + 4, 21, 3, pal.castBrass);
+      box(point, s * 9 - 3, 18, 3, s * 9 + 3, 22, 5, pal.brightBrass);
+    });
+
+    // Lower leg (mechanical bronze/iron shin + heavy riveted iron boot flush at y = 0..4)
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 9, 18, 0], [s * 9 - 6, 0, -7], [s * 9 + 6, 20, 10], ({ point, rod }) => {
+      // Mechanical shin shaft & front armored greave
+      rod([[s * 9, 18.5, 0, 2.8], [s * 9, 5.5, 0.5, 2.6]], pal.darkIron);
+      box(point, s * 9 - 3, 6, 2, s * 9 + 3, 16, 4, (x, y, z) => (y % 4 === 0 ? pal.castBrass : pal.agedBronze)(x, y, z));
+      // Rear copper hydraulic ankle piston
+      rod([[s * 9, 16, -3.2, 1.2], [s * 9, 4.5, -3.2, 1.2]], pal.redCopper);
+      // Ankle brass clevis collar
+      box(point, s * 9 - 3, 4, -3, s * 9 + 3, 6, 4, pal.castBrass);
+      // Heavy riveted dark-iron boot sole flush at y = 0..4 (wide footprint guarantees min.y === 0 on LOD0 & LOD1)
+      box(point, s * 9 - 4, 0, -5, s * 9 + 4, 3, 8, (x, y, z) => {
+        if (y === 0) return pal.darkIron(x, y, z);
+        if (y === 3 && (z === 8 || z === -5)) return pal.castBrass(x, y, z);
+        if (Math.abs(x - s * 9) === 4 && (z === -2 || z === 4) && y === 2) return pal.brightBrass(x, y, z);
+        return pal.darkIron(x, y, z);
+      });
+      // Bevelled brass toe-cap
+      box(point, s * 9 - 3, 1, 7, s * 9 + 3, 4, 9, pal.castBrass);
+    });
+  }
+
+  const out = r.complete();
+  out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
+  return out;
+}
+
+export function createInstance(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export function build(ctx = {}) {
+  return buildVisual(ctx);
+}
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  name: '遗迹发条勘测构装体',
+  nameEn: 'Ruin Clockwork Survey Automaton',
+  lore: '古代遗迹勘测团留存的青铜黄铜发条构装体，圆拱头罩嵌有琥珀光测距透镜，胸腔齿轮咬合运转、背部发条巨匙律动不息，一手地质勘测重锤一手精密矿物钳。',
+  category: 'monster',
+  baseClass: 'ClockworkConstructArchetypeBase',
+  sculptArchetype: 'clockwork_survey_automaton',
+  rigCategory: 'biped',
+  sizeTier: 'medium_humanoid',
+  habitatMedium: 'terrestrial',
+  dietType: 'construct',
+  voxelSize: VOXEL_SIZE,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  specialMaterialChannels: SPECIAL_MATERIAL_CHANNELS,
+  buildVisual,
+  createInstance,
+  build,
+});
+
+export const ENTRIES = Object.freeze([ASSET_ENTRY]);
+
+export default ASSET_ENTRY;

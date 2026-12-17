@@ -1,0 +1,29 @@
+{
+  "wave": "P3A10",
+  "routes": [
+    {
+      "id": "c9_clu_warm_unattended_hearth",
+      "packId": "pack_c9_rare_encounter_clue_sites",
+      "module": "src/content/packs/biomes/rare_encounter_clue_sites/p3a_warm_unattended_hearth.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c9_exh_charcoal_chestnut_cart",
+      "packId": "pack_c9_hub_social_exhibits_and_life",
+      "module": "src/content/packs/furnishings/hub_social_exhibits_and_life/p3a_charcoal_chestnut_cart.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c6_home_net_drying_rack",
+      "packId": "pack_c6_isekai_slow_life_homestead",
+      "module": "src/content/packs/furnishings/isekai_slow_life_homestead/p3a_net_drying_rack.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c8_shop_furn_bullion_assay_table",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "module": "src/content/packs/premises/interior_shops_and_guild_rooms/p3a_furn_bullion_assay_table.js",
+      "owner": "neon04"
+    }
+  ]
+}

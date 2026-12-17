@@ -1,0 +1,30 @@
+{
+  "session": "S5_PHASE3",
+  "wave": "P3F13",
+  "entries": [
+    {
+      "id": "c8_rnch_snow_white_longtail_ferret",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_snow_white_longtail_ferret.js"
+    },
+    {
+      "id": "c8_rnch_thick_fleece_sheep",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_thick_fleece_sheep.js"
+    },
+    {
+      "id": "c8_rnch_truffle_black_snout_piglet",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_truffle_black_snout_piglet.js"
+    },
+    {
+      "id": "c2_pet_border_shepherd_dog",
+      "packId": "pack_c2_pets_companions",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/pets/p3f_border_shepherd_dog.js"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "wave": "P3A04",
+  "routes": [
+    {
+      "id": "c10_cst_brine_lift_windwheel",
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "module": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_brine_lift_windwheel.js",
+      "owner": "neon01"
+    },
+    {
+      "id": "c10_cst_ironpan_salt_hearth",
+      "packId": "pack_c10_coastal_saltmarsh_and_reefs",
+      "module": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p3a_ironpan_salt_hearth.js",
+      "owner": "neon02"
+    },
+    {
+      "id": "c10_rdw_mountain_windbreak_hearth",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "module": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3a_mountain_windbreak_hearth.js",
+      "owner": "neon03"
+    },
+    {
+      "id": "c11_mch_malt_roast_stir_kiln",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "module": "src/content/packs/premises/artisan_workshops_and_machines/p3a_malt_roast_stir_kiln.js",
+      "owner": "neon04"
+    }
+  ]
+}
