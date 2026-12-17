@@ -729,8 +729,13 @@ test('legacy no-inventory serveCookedDishFromInventory rejects empty pouch and c
   assert.equal(emptySrv.ok, false);
   assert.equal(emptySrv.code, 'DISH_NOT_FOUND');
   assert.equal(emptySrv.reason, 'dish_not_found');
+  assert.equal(dining.getActiveSession('ada').currentServing, null);
+  assert.equal(dining.platingDirector.getMemoryTelemetry().activeSeatOrdersCount, 0);
   assert.equal(cooking.consumeMeal(SOUP_RECIPE_ID).reason, 'dish_not_found');
   assert.equal(cooking.activeMealBuff, null);
+  assert.equal(cooking.chefXp, 0);
+  assert.equal(cooking.culinaryXp, 0);
+  assert.equal(dining.getMealProjection({ actorId: 'ada' }).source, 'none');
 
   // A real uninstanced pouch dish can be served, deducted, and consumed, and cannot be served a second time.
   const { instanceId: _omit, ...legacySoup } = makeInstancedDish(SOUP_RECIPE, 'legacy_noinv_soup_1');
@@ -743,10 +748,21 @@ test('legacy no-inventory serveCookedDishFromInventory rejects empty pouch and c
     commandId: 'cmd_noinv_1',
   });
   assert.equal(srv.ok, true, srv.reason);
+  assert.equal(srv.dishUid, 'legacy_noinv_soup_1');
   assert.equal(cooking.cookedDishes.length, 0);
+  assert.equal(dining.platingDirector.getMemoryTelemetry().activeSeatOrdersCount, 1);
   const eat = dining.consumeServedMeal({ actorId: 'ada', tableId: 'oak', commandId: 'cmd_noinv_eat' });
   assert.equal(eat.ok, true, eat.reason);
+  assert.equal(eat.receipt.dishUid, 'legacy_noinv_soup_1');
+  assert.equal(eat.receipt.recipeId, SOUP_RECIPE_ID);
   assert.equal(cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
+  assert.equal(cooking.chefXp, 0);
+  assert.equal(cooking.culinaryXp, 0);
+  assert.equal(dining.platingDirector.getMemoryTelemetry().activeSeatOrdersCount, 0);
+  const proj = dining.getMealProjection({ actorId: 'ada' });
+  assert.equal(proj.source, 'committed');
+  assert.equal(proj.hud.dishUid, 'legacy_noinv_soup_1');
+  assert.equal(proj.hud.recipeId, SOUP_RECIPE_ID);
 
   const replayEmpty = dining.serveCookedDishFromInventory({
     actorId: 'ada',
@@ -757,6 +773,8 @@ test('legacy no-inventory serveCookedDishFromInventory rejects empty pouch and c
   });
   assert.equal(replayEmpty.ok, false);
   assert.equal(replayEmpty.code, 'DISH_NOT_FOUND');
+  assert.equal(replayEmpty.reason, 'dish_not_found');
+  assert.equal(dining.getActiveSession('ada').currentServing, null);
 });
 
 /* ============================================================================

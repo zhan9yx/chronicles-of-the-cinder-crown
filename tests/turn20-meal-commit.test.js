@@ -716,6 +716,7 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
 
   // Direct recipeId serving, banquet, and consumeMeal reject on an empty pouch without inventoryService.
   const emptyStateBefore = captureCookingState(cooking);
+  const seqBeforeEmpty = dining._servingSeq;
   const directServeEmpty = dining.serveCookedDishFromInventory({
     actorId: 'ada',
     tableId: 'camp_table',
@@ -725,6 +726,9 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
   assert.equal(directServeEmpty.ok, false);
   assert.equal(directServeEmpty.code, 'DISH_NOT_FOUND');
   assert.equal(directServeEmpty.reason, 'dish_not_found');
+  assert.equal(dining.getActiveSession('ada').currentServing, null);
+  assert.equal(dining.platingDirector.getMemoryTelemetry().activeSeatOrdersCount, 0);
+  assert.equal(dining._servingSeq, seqBeforeEmpty);
 
   const banqEmpty = cooking.assembleThreeCourseBanquet({
     appetizerUid: SOUP_RECIPE_ID,
@@ -734,6 +738,8 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
   assert.equal(banqEmpty.ok, false);
   assert.equal(banqEmpty.reason, 'dish_not_found');
   assert.equal(cooking.banquetsAssembledCount, 0);
+  assert.equal(cooking.chefXp, 0);
+  assert.equal(cooking.culinaryXp, 0);
 
   const directMealEmpty = cooking.consumeMeal(MAIN_RECIPE_ID);
   assert.equal(directMealEmpty.ok, false);
@@ -749,9 +755,17 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
     commandId: 'cmd_noinv_direct',
   });
   assert.equal(directServe.ok, true, directServe.reason);
+  assert.equal(directServe.dishUid, 'legacy_noinv_main');
   assert.equal(cooking.cookedDishes.length, 0);
+  assert.equal(dining.platingDirector.getMemoryTelemetry().activeSeatOrdersCount, 1);
   const ateMain = dining.consumeServedMeal({ actorId: 'ada', commandId: 'cmd_noinv_eat_main' });
   assert.equal(ateMain.ok, true, ateMain.reason);
+  assert.equal(ateMain.receipt.dishUid, 'legacy_noinv_main');
+  assert.equal(ateMain.receipt.recipeId, MAIN_RECIPE_ID);
+  assert.equal(cooking.chefXp, 0);
+  assert.equal(cooking.culinaryXp, 0);
+  assert.equal(dining.getMealProjection({ actorId: 'ada' }).source, 'committed');
+  assert.equal(dining.getMealProjection({ actorId: 'ada' }).hud.dishUid, 'legacy_noinv_main');
 
   cooking.cookedDishes.push(
     makeLegacyDish(SOUP_RECIPE, 'legacy_noinv_banq_soup'),
@@ -764,15 +778,29 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
     dessertUid: DESSERT_RECIPE_ID,
   });
   assert.equal(banq.ok, true, banq.reason);
+  assert.equal(banq.receipts.length, 3);
+  assert.deepEqual(
+    banq.courses.map((c) => c.uid),
+    ['legacy_noinv_banq_soup', 'legacy_noinv_banq_main', 'legacy_noinv_banq_dessert']
+  );
+  assert.ok(banq.xpGained > 0);
+  assert.equal(cooking.chefXp, banq.xpGained);
   assert.equal(cooking.banquetsAssembledCount, 1);
   assert.equal(cooking.cookedDishes.length, 0);
+  assert.equal(cooking.getMealProjection({ actorId: 'ada' }).hud.isThreeCourseBanquet, true);
 
   cooking.cookedDishes.push(makeLegacyDish(SOUP_RECIPE, 'legacy_noinv_soup_2'));
+  const chefXpBeforeDirect = cooking.chefXp;
   const directMeal = cooking.consumeMeal(SOUP_RECIPE_ID);
   assert.equal(directMeal.ok, true, directMeal.reason);
   assert.ok(directMeal.receipt);
+  assert.equal(directMeal.receipt.dishUid, 'legacy_noinv_soup_2');
+  assert.equal(directMeal.receipt.recipeId, SOUP_RECIPE_ID);
   assert.equal(cooking.cookedDishes.length, 0);
+  assert.equal(cooking.chefXp, chefXpBeforeDirect);
   assert.equal(cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
+  assert.equal(cooking.getMealProjection({ actorId: 'ada' }).hud.dishUid, 'legacy_noinv_soup_2');
+  assert.equal(cooking.consumeMeal(SOUP_RECIPE_ID).reason, 'dish_not_found');
 
   // Even without inventoryService, forged alreadyConsumedFromInventory is rejected.
   assert.equal(
