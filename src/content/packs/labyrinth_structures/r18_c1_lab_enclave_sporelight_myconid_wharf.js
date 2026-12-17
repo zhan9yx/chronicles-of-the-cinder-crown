@@ -114,16 +114,22 @@ export const interiorMeta = Object.freeze({
 
 const WATER_LAYOUT_V2 = Object.freeze({
   version: 2,
-  basins: Object.freeze([
+  pools: Object.freeze([
     Object.freeze({
       id: 'myconid_subterranean_boat_slip',
-      kind: 'subterranean_river_slip',
-      minLocal: Object.freeze([toLocalX(18), toLocalY(2), toLocalZ(106)]),
-      maxLocal: Object.freeze([toLocalX(56), toLocalY(7), toLocalZ(134)]),
-      surfaceY: toLocalY(6),
-      drainable: false,
+      outlineXZ: Object.freeze([
+        Object.freeze([-4.52, 2.76]),
+        Object.freeze([-1.48, 2.76]),
+        Object.freeze([-1.48, 5.0]),
+        Object.freeze([-4.52, 5.0]),
+      ]),
+      bottomY: 0.16,
+      levelY: 0.48,
+      rimY: 0.72,
+      waveM: 0.015,
     }),
   ]),
+  flows: Object.freeze([]),
 });
 
 export const spec = Object.freeze({
@@ -496,7 +502,7 @@ export function build(id = entryId, ctx = {}) {
   // Mycelium-woven Wharf Signal Banners & Awnings (compliant `clothParts`: `pin: 'top'`, numeric `tint`)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(MID - 18), toLocalY(PLATE - 4), toLocalZ(D + 6)]),
+      position: Object.freeze([toLocalX(MID - 18), +(toLocalY(PLATE) - 1.1).toFixed(4), toLocalZ(D + 6)]),
       size: Object.freeze([0.9, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x3b5e68,
@@ -505,7 +511,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(MID + 18), toLocalY(PLATE - 4), toLocalZ(D + 6)]),
+      position: Object.freeze([toLocalX(MID + 18), +(toLocalY(PLATE) - 1.1).toFixed(4), toLocalZ(D + 6)]),
       size: Object.freeze([0.9, 2.2]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x3b5e68,
@@ -514,7 +520,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A - 4), toLocalY(PLATE - 4), toLocalZ(MID_Z)]),
+      position: Object.freeze([toLocalX(A - 4), +(toLocalY(PLATE) - 0.75).toFixed(4), toLocalZ(MID_Z)]),
       size: Object.freeze([1.6, 1.5]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x5a4678,
@@ -523,7 +529,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B + 4), toLocalY(PLATE - 4), toLocalZ(MID_Z)]),
+      position: Object.freeze([toLocalX(B + 4), +(toLocalY(PLATE) - 0.75).toFixed(4), toLocalZ(MID_Z)]),
       size: Object.freeze([1.6, 1.5]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x5a4678,
@@ -566,17 +572,35 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
   });
 
-  // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
+  // Extract named movable submeshes into positioned child group nodes so viewer/runtime getObjectByName finds them without double-rendering
   if (Array.isArray(handle.object3D?.buffers)) {
-    for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
-      const buf = handle.object3D.buffers[i];
-      if (buf && (buf.materialKey === CRANE_KEY || buf.materialKey === WINCH_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
-        }
+    const movableKeys = new Set([CRANE_KEY, WINCH_KEY]);
+    const staticBuffers = [];
+    const extractedPositions = new Set();
+    const movableChildren = [];
+    for (const buf of handle.object3D.buffers) {
+      if (buf && movableKeys.has(buf.materialKey)) {
+        const partName = buf.materialKey;
+        extractedPositions.add(buf.positions);
+        buf.name = `${partName}_mesh`;
+        movableChildren.push({
+          name: partName,
+          position: Object.freeze([0, 0, 0]),
+          buffers: [buf],
+          children: [],
+          getObjectByName(query) {
+            return query === partName ? this : undefined;
+          },
+        });
+      } else {
+        staticBuffers.push(buf);
       }
     }
+    handle.object3D.buffers = staticBuffers;
+    const baseChildren = Array.isArray(handle.object3D.children)
+      ? handle.object3D.children.filter((ch) => !extractedPositions.has(ch?.geometry?.attributes?.position?.array))
+      : [];
+    handle.object3D.children = [...baseChildren, ...movableChildren];
   }
 
   if (handle.object3D && typeof handle.object3D.getObjectByName !== 'function') {

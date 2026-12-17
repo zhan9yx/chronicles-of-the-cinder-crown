@@ -503,59 +503,75 @@ function buildMovableBellChild(bellName, pivotWorld, mat, ctx, lodLevel) {
   childObj.name = bellName;
 
   const [px, py, pz] = pivotWorld;
-  const bellTopLocalY = 12 * VS;
-  const shiftY = py - bellTopLocalY;
   const bufs = childObj.buffers || [];
+  let maxLocalY = -Infinity;
   for (const buf of bufs) {
     const pos = buf?.positions;
     if (!pos) continue;
-    for (let k = 0; k < pos.length; k += 3) {
-      pos[k] += px;
-      pos[k + 1] += shiftY;
-      pos[k + 2] += pz;
-    }
-    if (buf.bounds?.min && buf.bounds?.max) {
-      buf.bounds.min.x = +(buf.bounds.min.x + px).toFixed(4);
-      buf.bounds.max.x = +(buf.bounds.max.x + px).toFixed(4);
-      buf.bounds.min.y = +(buf.bounds.min.y + shiftY).toFixed(4);
-      buf.bounds.max.y = +(buf.bounds.max.y + shiftY).toFixed(4);
-      buf.bounds.min.z = +(buf.bounds.min.z + pz).toFixed(4);
-      buf.bounds.max.z = +(buf.bounds.max.z + pz).toFixed(4);
+    for (let k = 1; k < pos.length; k += 3) {
+      if (pos[k] > maxLocalY) maxLocalY = pos[k];
     }
   }
+  const shiftY = Number.isFinite(maxLocalY) ? -maxLocalY : -12 * VS;
+  for (const buf of bufs) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let k = 1; k < pos.length; k += 3) {
+      pos[k] += shiftY;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds.min.y = +(buf.bounds.min.y + shiftY).toFixed(4);
+      buf.bounds.max.y = +(buf.bounds.max.y + shiftY).toFixed(4);
+    }
+  }
+  childObj.position = Object.freeze([+px.toFixed(4), +py.toFixed(4), +pz.toFixed(4)]);
   return childObj;
 }
 
 function alignFloorToZero(handle) {
   if (!handle || !handle.object3D) return;
   let minY = Infinity;
-  const scan = (obj) => {
+  const nodeOffsetY = (obj) => {
+    if (!obj?.position) return 0;
+    return Array.isArray(obj.position) ? Number(obj.position[1]) || 0 : Number(obj.position.y) || 0;
+  };
+  const scan = (obj, parentOffY) => {
     if (!obj) return;
+    const offY = parentOffY + nodeOffsetY(obj);
     if (Array.isArray(obj.buffers)) {
       for (const b of obj.buffers) {
         const pos = b?.positions;
         if (!pos) continue;
-        for (let k = 0; k < pos.length; k += 3) {
-          if (pos[k + 1] < minY) minY = pos[k + 1];
+        for (let k = 1; k < pos.length; k += 3) {
+          const wy = pos[k] + offY;
+          if (wy < minY) minY = wy;
         }
       }
     }
     if (Array.isArray(obj.children)) {
-      for (const c of obj.children) scan(c);
+      for (const c of obj.children) scan(c, offY);
     }
   };
-  scan(handle.object3D);
+  scan(handle.object3D, 0);
 
   if (Number.isFinite(minY) && Math.abs(minY) > 1e-6) {
     const shift = -minY;
     const shiftObj = (obj) => {
       if (!obj) return;
+      if (obj.position) {
+        if (Array.isArray(obj.position)) {
+          obj.position = Object.freeze([obj.position[0] || 0, +( (obj.position[1] || 0) + shift ).toFixed(4), obj.position[2] || 0]);
+        } else {
+          obj.position = { ...obj.position, y: +((Number(obj.position.y) || 0) + shift).toFixed(4) };
+        }
+        return;
+      }
       if (Array.isArray(obj.buffers)) {
         for (const b of obj.buffers) {
           const pos = b?.positions;
           if (!pos) continue;
-          for (let k = 0; k < pos.length; k += 3) {
-            pos[k + 1] += shift;
+          for (let k = 1; k < pos.length; k += 3) {
+            pos[k] += shift;
           }
           if (b.bounds?.min && b.bounds?.max) {
             b.bounds.min.y = +(b.bounds.min.y + shift).toFixed(4);
@@ -839,26 +855,27 @@ export function build(id = entryId, ctx = {}) {
   });
 
   // 10. REAL MOVABLE BELFRY BELLS + KINETIC PARTS + FINAL HANDLE
-  const westBellPivot = local(TOWER_WEST_X, BELL_YOKE_Y, TOWER_Z);
-  const eastBellPivot = local(TOWER_EAST_X, BELL_YOKE_Y, TOWER_Z);
+  const westBellPivot = Object.freeze(local(TOWER_WEST_X + 0.5, BELL_YOKE_Y, TOWER_Z + 0.5));
+  const eastBellPivot = Object.freeze(local(TOWER_EAST_X + 0.5, BELL_YOKE_Y, TOWER_Z + 0.5));
 
   const kineticParts = [
     {
       node: 'belfry_bell_west',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: [0, 0, 1],
       pivot: westBellPivot,
-      amplitudeRad: 0.42,
-      frequencyHz: 0.55,
+      amplitude: 0.42,
+      speed: 3.4558,
+      phase: 0,
     },
     {
       node: 'belfry_bell_east',
-      mode: 'pendulum',
+      mode: 'oscillate',
       axis: [0, 0, 1],
       pivot: eastBellPivot,
-      amplitudeRad: 0.42,
-      frequencyHz: 0.55,
-      phaseRad: Math.PI,
+      amplitude: 0.42,
+      speed: 3.4558,
+      phase: +Math.PI.toFixed(4),
     },
   ];
 

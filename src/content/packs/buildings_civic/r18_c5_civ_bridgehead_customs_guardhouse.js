@@ -220,20 +220,22 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'customs_barrier_arm',
     label: '桥头关卡升降红白木栏杆',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([wx(170), wy(18), wz(68)]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI * 0.42),
+    pivot: Object.freeze([wx(170), wy(21), wz(68)]),
+    amplitude: round4(Math.PI * 0.42),
+    speed: 1.4,
   }),
   Object.freeze({
     node: 'customs_portcullis_grate',
     label: '哨楼南门上置铁闸栅',
-    mode: 'slide',
+    mode: 'actuator',
+    travel: 'slide',
     axis: Object.freeze([0, -1, 0]),
-    pivot: Object.freeze([wx(MID), wy(46), wz(D_WALL + 4)]),
-    minOffsetM: 0,
-    maxOffsetM: 2.35,
+    pivot: Object.freeze([wx(MID), wy(43), wz(D_WALL + 4)]),
+    amplitude: 2.35,
+    speed: 1.2,
   }),
 ]);
 
@@ -352,6 +354,32 @@ function cutFramedWindow(
   }
 }
 
+function measureOccupiedCenter(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    cx: maxX >= minX ? (minX + maxX + 1) * 0.5 : CX,
+    cz: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : CZ,
+  };
+}
+
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
   let minY = Infinity;
@@ -376,7 +404,7 @@ function alignBuffersToY(buffers, targetMinY = 0) {
   return dy;
 }
 
-function buildBarrierArmChildMesh(effectiveCtx) {
+function buildBarrierArmChildMesh(effectiveCtx, pivotLocal, dxShift, dzShift) {
   const name = 'customs_barrier_arm';
   // Striped red-and-cream oak toll barrier arm with forged-iron counterweight
   const bg = grid(8, 8, 42, VS);
@@ -397,23 +425,24 @@ function buildBarrierArmChildMesh(effectiveCtx) {
 
   const subHandle = finish(name, bg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
-  // Position cleanly at the east bridgehead checkpoint bollard pivot (elevated at y=18..24)
-  const tx = wx(170);
-  const ty = wy(18);
-  const tz = wz(84);
+  // Align arm span squarely between north pivot bollard (z=68.5) and south catch bollard (z=110.5)
+  const ox = wx(170.5) + dxShift - pivotLocal[0];
+  const oy = wy(18) - pivotLocal[1];
+  const oz = wz(88) + dzShift - pivotLocal[2];
   for (const buf of buffers) {
-    buf.name = name;
+    buf.name = `${name}_mesh`;
     const pos = buf?.positions;
     if (!pos) continue;
     for (let i = 0; i < pos.length; i += 3) {
-      pos[i] += tx;
-      pos[i + 1] += ty;
-      pos[i + 2] += tz;
+      pos[i] += ox;
+      pos[i + 1] += oy;
+      pos[i + 2] += oz;
     }
   }
 
   return {
     name,
+    position: Object.freeze([...pivotLocal]),
     buffers,
     children: [],
     getObjectByName(query) {
@@ -422,39 +451,39 @@ function buildBarrierArmChildMesh(effectiveCtx) {
   };
 }
 
-function buildPortcullisChildMesh(effectiveCtx) {
+function buildPortcullisChildMesh(effectiveCtx, pivotLocal, dxShift, dzShift) {
   const name = 'customs_portcullis_grate';
-  // Forged-iron portcullis grate stowed cleanly in the upper lintel pocket above the south portal
-  const pg = grid(30, 12, 6, VS);
+  // Forged-iron portcullis grate stowed cleanly inside the south portal lintel slot below y=45
+  const pg = grid(30, 4, 4, VS);
   const iron = 0x2a2f36;
   const spike = 0x4b535e;
 
-  pg.box(1, 10, 2, 29, 12, 4, iron, 'forged_metal');
-  pg.box(1, 4, 2, 29, 6, 4, iron, 'forged_metal');
+  pg.box(1, 2, 1, 29, 3, 2, iron, 'forged_metal');
   for (let gx = 2; gx <= 28; gx += 4) {
-    pg.box(gx, 1, 2, gx + 2, 11, 4, iron, 'forged_metal');
-    pg.box(gx, 0, 2, gx + 1, 2, 4, spike, 'forged_metal');
+    pg.box(gx, 1, 1, gx + 1, 3, 2, iron, 'forged_metal');
+    pg.box(gx, 0, 1, gx + 1, 0, 2, spike, 'forged_metal');
   }
 
   const subHandle = finish(name, pg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
-  // Stowed at y=44..56 so y=2..42 portal remains 100% open & unobstructed
-  const tx = wx(MID);
-  const ty = wy(45);
-  const tz = wz(D_WALL + 4);
+  // Stowed at y=41.5..45.5 so spikes peek just under lintel while top stays below the stone lintel cap (y=46)
+  const ox = wx(MID + 0.5) + dxShift - pivotLocal[0];
+  const oy = wy(41.5) - pivotLocal[1];
+  const oz = wz(D_WALL + 4.5) + dzShift - pivotLocal[2];
   for (const buf of buffers) {
-    buf.name = name;
+    buf.name = `${name}_mesh`;
     const pos = buf?.positions;
     if (!pos) continue;
     for (let i = 0; i < pos.length; i += 3) {
-      pos[i] += tx;
-      pos[i + 1] += ty;
-      pos[i + 2] += tz;
+      pos[i] += ox;
+      pos[i + 1] += oy;
+      pos[i + 2] += oz;
     }
   }
 
   return {
     name,
+    position: Object.freeze([...pivotLocal]),
     buffers,
     children: [],
     getObjectByName(query) {
@@ -663,11 +692,20 @@ export function build(idOrThree = entryId, ctx = {}) {
   // 4. Grand South Entrance Gatehouse Portico & 100% Unobstructed Main Portal
   g.box(MID - 22, 0, D_WALL, MID + 22, FLOOR1_TOP, D_WALL + 12, plinthStone);
   g.box(MID - 18, 0, D_WALL + 12, MID + 18, 1, D_WALL + 15, plinthStone);
-  // Flanking ashlar gate piers outside the portal clearance
-  g.box(MID - 20, 0, D_WALL, MID - 15, 48, D_WALL + 10, plinthStone);
-  g.box(MID + 15, 0, D_WALL, MID + 20, 48, D_WALL + 10, plinthStone);
-  // Portico stone arch lintel & portcullis housing box above y=43
-  g.box(MID - 20, 43, D_WALL, MID + 20, 49, D_WALL + 10, plinthStone);
+  // Flanking ashlar gate piers outside the portal clearance (kept below jetty corbels at y=48 for a 2-cell gap)
+  g.box(MID - 20, 0, D_WALL, MID - 15, 45, D_WALL + 10, plinthStone);
+  g.box(MID + 15, 0, D_WALL, MID + 20, 45, D_WALL + 10, plinthStone);
+  // Portico stone arch lintel & portcullis housing box (y=43..45, leaving y=46..47 clear beneath y=48..54 corbels)
+  g.box(MID - 20, 43, D_WALL, MID + 20, 45, D_WALL + 10, plinthStone);
+  // Recessed underside slot for stowed portcullis grate so the lintel top remains solid stone
+  g.clearBox(MID - 14, 43, D_WALL + 3, MID + 14, 44, D_WALL + 5);
+  // Warm wrought-iron wall lanterns mounted on both front portico piers for night entry lighting
+  for (const lx of [MID - 18, MID + 17]) {
+    g.box(lx, 36, D_WALL + 10, lx + 1, 37, D_WALL + 12, forgedIron, 'forged_metal');
+    g.box(lx - 1, 35, D_WALL + 11, lx + 2, 35, D_WALL + 14, forgedIron, 'forged_metal');
+    g.box(lx, 32, D_WALL + 12, lx + 1, 34, D_WALL + 13, 0xffd278, 'emissive_lamp');
+    g.box(lx - 1, 31, D_WALL + 11, lx + 2, 31, D_WALL + 14, forgedIron, 'forged_metal');
+  }
   // Customs tariff signboard mounted on west front wall beside the portico
   g.box(MID - 29, 18, D_WALL + 1, MID - 20, 30, D_WALL + 3, oakDark);
   g.box(MID - 28, 19, D_WALL + 2, MID - 21, 29, D_WALL + 4, brassTrim, 'forged_metal');
@@ -730,10 +768,15 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   ctx.inspectGrid?.(g, 'root');
 
+  // Reconcile surface descriptors and movable children with the tight occupied voxel center used by meshWithBakedAO
+  const occ = measureOccupiedCenter(g);
+  const dxShift = round4((CX - occ.cx) * VS);
+  const dzShift = round4((CZ - occ.cz) * VS);
+
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
-        position: Object.freeze(s.position),
+        position: Object.freeze([round4(s.position[0] + dxShift), s.position[1], round4(s.position[2] + dzShift)]),
         size: Object.freeze(s.size),
         rotation: Object.freeze(s.rotation),
         tint: s.tint,
@@ -745,7 +788,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     bannerAnchors.map((b, idx) =>
       Object.freeze({
         id: `customs_pennant_${idx + 1}`,
-        position: Object.freeze([wx(b.x), wy(b.y) - b.h * 0.5, wz(b.z + 1)]),
+        position: Object.freeze([round4(wx(b.x + 0.5) + dxShift), round4(wy(b.y) - b.h * 0.5), round4(wz(b.z + 1) + dzShift)]),
         rotation: Object.freeze([0, 0, 0]),
         size: Object.freeze([b.w, b.h]),
         tint: b.tint,
@@ -753,6 +796,13 @@ export function build(idOrThree = entryId, ctx = {}) {
       })
     )
   );
+
+  const barrierPivot = Object.freeze([round4(wx(170.5) + dxShift), wy(21), round4(wz(68.5) + dzShift)]);
+  const portcullisPivot = Object.freeze([round4(wx(MID + 0.5) + dxShift), wy(43), round4(wz(D_WALL + 4.5) + dzShift)]);
+  const kineticParts = Object.freeze([
+    Object.freeze({ ...KINETIC_PARTS[0], pivot: barrierPivot }),
+    Object.freeze({ ...KINETIC_PARTS[1], pivot: portcullisPivot }),
+  ]);
 
   const handle = finish(buildId, g, effectiveCtx, {
     interiorMode: 'procedural',
@@ -763,7 +813,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    kineticParts: KINETIC_PARTS,
+    kineticParts,
   });
 
   // Ground root mesh buffers strictly to Y = 0
@@ -778,8 +828,8 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // Attach real named movable child meshes for barrier arm and portcullis grate
-  const barrierArmChild = buildBarrierArmChildMesh(effectiveCtx);
-  const portcullisChild = buildPortcullisChildMesh(effectiveCtx);
+  const barrierArmChild = buildBarrierArmChildMesh(effectiveCtx, barrierPivot, dxShift, dzShift);
+  const portcullisChild = buildPortcullisChildMesh(effectiveCtx, portcullisPivot, dxShift, dzShift);
 
   handle.object3D.children = [barrierArmChild, portcullisChild];
   handle.object3D.getObjectByName = (name) =>
@@ -793,7 +843,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.glassPanes = glassPanes;
   handle.clothParts = clothParts;
-  handle.kineticParts = KINETIC_PARTS;
+  handle.kineticParts = kineticParts;
 
   return handle;
 }

@@ -263,25 +263,49 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'cider_homestead_yard_gate',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(GATE_HINGE_X), wy(GATE_HINGE_Y), wz(GATE_HINGE_Z)]),
-    minAngleRad: -1.45,
-    maxAngleRad: 0.1,
-    defaultAngleRad: -1.25,
-    speedRadPerSec: 1.4,
+    amplitude: 1.45,
+    speed: 1.4,
   }),
   Object.freeze({
     node: 'cider_homestead_weathervane',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(VANE_X), wy(VANE_Y), wz(VANE_Z)]),
-    minAngleRad: -Math.PI,
-    maxAngleRad: Math.PI,
-    defaultAngleRad: 0.3,
-    speedRadPerSec: 0.65,
+    amplitude: round4(Math.PI),
+    speed: 0.65,
   }),
 ]);
+
+function measureOccupiedCenter(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    cx: maxX >= minX ? (minX + maxX + 1) * 0.5 : CX,
+    cz: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : CZ,
+  };
+}
 
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
@@ -731,20 +755,33 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 7. HARVEST SHADE AWNINGS & COURTYARD BANNERS (`clothParts`)
   // =========================================================================
+  const ciderAwningTilt = 1.15;
+  const ciderAwningH = 0.85;
+  const ciderAwningHalfH = ciderAwningH * 0.5;
   const clothSpecs = [
     {
       id: 'homestead_main_door_awning',
-      position: [wx(MID), wy(FLOOR1_TOP + 42), wz(NORTH_D + 6)],
+      position: [wx(MID + 0.5), wy(FLOOR1_TOP + 42), wz(NORTH_D + 6)],
       rotation: [-0.42, 0, 0],
       size: [2.2, 1.1],
       tint: 0xa64430,
       pin: 'top',
     },
     {
+      // Sloped awning above east cider-wing doorway: Rx(-PI/2) * Ry(t - PI/2) * Rz(-PI/2)
+      // keeps width along +Z and tilts the pinned top edge toward (+sin t, +cos t, 0) against the wing wall.
       id: 'homestead_cider_wing_awning',
-      position: [wx(EAST_A - 6), wy(FLOOR1_TOP + 40), wz(118)],
-      rotation: [0, -Math.PI * 0.5, -0.42],
-      size: [2.0, 1.05],
+      position: [
+        wx(EAST_A - 1 - (ciderAwningHalfH * Math.sin(ciderAwningTilt)) / VS),
+        round4(44.5 * VS - ciderAwningHalfH * Math.cos(ciderAwningTilt)),
+        wz(118.5),
+      ],
+      rotation: [
+        round4(-Math.PI * 0.5),
+        round4(ciderAwningTilt - Math.PI * 0.5),
+        round4(-Math.PI * 0.5),
+      ],
+      size: [1.85, ciderAwningH],
       tint: 0xc9963b,
       pin: 'top',
     },
@@ -768,10 +805,14 @@ export function build(id = entryId, ctx = {}) {
 
   ctx.inspectGrid?.(g, 'root');
 
+  const occ = measureOccupiedCenter(g);
+  const dxShift = round4((CX - occ.cx) * VS);
+  const dzShift = round4((CZ - occ.cz) * VS);
+
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
-        position: Object.freeze(s.position),
+        position: Object.freeze([round4(s.position[0] + dxShift), s.position[1], round4(s.position[2] + dzShift)]),
         size: Object.freeze(s.size),
         rotation: Object.freeze(s.rotation),
         tint: s.tint,
@@ -783,11 +824,20 @@ export function build(id = entryId, ctx = {}) {
     clothSpecs.map((c) =>
       Object.freeze({
         id: c.id,
-        position: Object.freeze(c.position),
+        position: Object.freeze([round4(c.position[0] + dxShift), c.position[1], round4(c.position[2] + dzShift)]),
         rotation: Object.freeze(c.rotation),
         size: Object.freeze(c.size),
         tint: c.tint,
         pin: c.pin,
+      })
+    )
+  );
+
+  const kineticParts = Object.freeze(
+    KINETIC_PARTS.map((kp) =>
+      Object.freeze({
+        ...kp,
+        pivot: Object.freeze([round4(kp.pivot[0] + dxShift), kp.pivot[1], round4(kp.pivot[2] + dzShift)]),
       })
     )
   );
@@ -801,7 +851,7 @@ export function build(id = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    kineticParts: KINETIC_PARTS,
+    kineticParts,
   });
 
   // Ground root mesh buffers strictly to Y = 0
@@ -817,7 +867,11 @@ export function build(id = entryId, ctx = {}) {
 
   // Attach real named movable child meshes for yard gate leaf and roof apple-bough weathervane
   const yardGateChild = buildYardGateChildMesh(effectiveCtx);
+  yardGateChild.position.x = round4(yardGateChild.position.x + dxShift);
+  yardGateChild.position.z = round4(yardGateChild.position.z + dzShift);
   const weathervaneChild = buildWeathervaneChildMesh(effectiveCtx);
+  weathervaneChild.position.x = round4(weathervaneChild.position.x + dxShift);
+  weathervaneChild.position.z = round4(weathervaneChild.position.z + dzShift);
 
   handle.object3D.children = [yardGateChild, weathervaneChild];
   handle.object3D.getObjectByName = (name) =>
@@ -831,7 +885,7 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.glassPanes = glassPanes;
   handle.clothParts = clothParts;
-  handle.kineticParts = KINETIC_PARTS;
+  handle.kineticParts = kineticParts;
 
   return handle;
 }

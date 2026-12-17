@@ -257,20 +257,19 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'deepwell_collar_hoist_drum',
-    mode: 'spin',
-    axis: 'z',
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(DRUM_X), wy(DRUM_Y), wz(DRUM_Z)]),
-    speedRadPerSec: 0.7,
+    speed: 0.7,
   }),
   Object.freeze({
     node: 'deepwell_collar_signal_bell',
-    mode: 'hinge',
-    axis: 'x',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(BELL_X), wy(BELL_Y), wz(BELL_Z)]),
-    minAngleRad: -0.45,
-    maxAngleRad: 0.45,
-    defaultAngleRad: 0,
-    speedRadPerSec: 1.5,
+    amplitude: 0.45,
+    speed: 1.5,
   }),
 ]);
 
@@ -652,26 +651,37 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 5. TOWERING FORGED-IRON & TIMBER DEEPWELL HEADFRAME WINCH GANTRY ARCH
   // =========================================================================
-  // Four battered forged-iron & heavy-oak headframe truss legs rising from West & East collar flanks
+  // Four battered forged-iron & heavy-oak headframe truss legs anchored solidly onto the West & East
+  // inner colonnade piers (x=31..39 and 169..177, dz=+-16 between arches) and reaching into the crown truss
   const legZOffsets = [-16, 16];
+  const legSteps = 35;
   for (const dz of legZOffsets) {
-    for (let step = 0; step < 36; step += 1) {
-      const y = PLATE + 2 + step * 2;
-      const xShift = Math.floor(step * 0.72);
-      g.box(A + wallThick + 2 + xShift, y, MID_Z + dz - 2, A + wallThick + 6 + xShift, y + 2, MID_Z + dz + 2, mat.iron, 'forged_metal');
-      g.box(B - wallThick - 6 - xShift, y, MID_Z + dz - 2, B - wallThick - 2 - xShift, y + 2, MID_Z + dz + 2, mat.iron, 'forged_metal');
+    const zBase = MID_Z + dz;
+    // Heavy bolted forged-iron anchor shoes seated directly on the granite roof deck and inner parapet
+    g.box(A + wallThick - 9, PLATE - 1, zBase - 4, A + wallThick - 1, PLATE + 8, zBase + 4, mat.iron, 'forged_metal');
+    g.box(B - wallThick + 1, PLATE - 1, zBase - 4, B - wallThick + 9, PLATE + 8, zBase + 4, mat.iron, 'forged_metal');
+    for (let step = 0; step <= legSteps; step += 1) {
+      const y = PLATE + 4 + step * 2;
+      const t = step / legSteps;
+      const cxW = Math.round(36 + t * 46); // 36 (anchored in shoe 31..39) -> 82 (seated in crown truss 78..130)
+      const cxE = Math.round(172 - t * 46); // 172 (anchored in shoe 169..177) -> 126 (seated in crown truss 78..130)
+      g.box(cxW - 2, y, zBase - 2, cxW + 2, y + 2, zBase + 2, mat.iron, 'forged_metal');
+      g.box(cxE - 2, y, zBase - 2, cxE + 2, y + 2, zBase + 2, mat.iron, 'forged_metal');
     }
   }
-  // Horizontal overhead gantry bridge truss carrying the movable `deepwell_collar_hoist_drum`
-  g.box(MID_X - 38, 134, MID_Z - 18, MID_X + 38, 142, MID_Z - 13, mat.iron, 'forged_metal');
-  g.box(MID_X - 38, 134, MID_Z + 13, MID_X + 38, 142, MID_Z + 18, mat.iron, 'forged_metal');
-  // Upper crown pulley truss & forged-iron rain canopy at y=170..180
-  g.box(MID_X - 24, 170, MID_Z - 18, MID_X + 24, 174, MID_Z + 18, mat.iron, 'forged_metal');
-  g.box(MID_X - 26, 174, MID_Z - 20, MID_X + 26, 177, MID_Z + 20, mat.slateRoof);
+  // Horizontal overhead gantry bridge truss embedded cleanly through the West & East sloping legs
+  g.box(MID_X - 46, 134, MID_Z - 18, MID_X + 46, 142, MID_Z - 13, mat.iron, 'forged_metal');
+  g.box(MID_X - 46, 134, MID_Z + 13, MID_X + 46, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  // Transverse side tie beams locking front and rear legs together at bridge girder height
+  g.box(56, 134, MID_Z - 18, 62, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  g.box(146, 134, MID_Z - 18, 152, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  // Upper crown pulley truss & forged-iron rain canopy at y=170..180 wrapping both leg tops
+  g.box(MID_X - 26, 170, MID_Z - 18, MID_X + 26, 174, MID_Z + 18, mat.iron, 'forged_metal');
+  g.box(MID_X - 28, 174, MID_Z - 20, MID_X + 28, 177, MID_Z + 20, mat.slateRoof);
   g.box(MID_X - 18, 178, MID_Z - 12, MID_X + 18, 180, MID_Z + 12, mat.bronze, 'forged_metal');
-  // Vertical tension guide cables flanking the central open shaft
+  // Vertical tension guide cables grounded on the recessed basalt pit floor (y=0) up to the crown truss
   for (const dx of [-12, 12]) {
-    g.box(MID_X + dx, 14, MID_Z, MID_X + dx, 170, MID_Z, mat.iron, 'forged_metal');
+    g.box(MID_X + dx, 1, MID_Z, MID_X + dx, 170, MID_Z, mat.iron, 'forged_metal');
   }
 
   // =========================================================================

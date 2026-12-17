@@ -209,20 +209,22 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'florist_roof_vent_leaf',
     label: '温室屋脊锻铁可启闭通风天窗扇',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(MID), wy(148), wz(78)]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI / 5),
+    amplitude: round4(Math.PI / 5),
+    speed: 1.2,
   }),
   Object.freeze({
     node: 'florist_swing_sign',
     label: '门廊西侧锻铁悬挂花艺招牌',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(MID - 20), wy(46), wz(D_WALL + 11)]),
-    minAngleRad: round4(-Math.PI / 10),
-    maxAngleRad: round4(Math.PI / 10),
+    amplitude: round4(Math.PI / 10),
+    speed: 1.5,
   }),
 ]);
 
@@ -329,6 +331,32 @@ function cutConservatoryWindow(
   }
 }
 
+function measureOccupiedCenter(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    cx: maxX >= minX ? (minX + maxX + 1) * 0.5 : CX,
+    cz: maxZ >= minZ ? (minZ + maxZ + 1) * 0.5 : CZ,
+  };
+}
+
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
   let minY = Infinity;
@@ -353,7 +381,7 @@ function alignBuffersToY(buffers, targetMinY = 0) {
   return dy;
 }
 
-function buildRoofVentChildMesh(effectiveCtx) {
+function buildRoofVentChildMesh(effectiveCtx, pivotLocal, dxShift, dzShift) {
   const name = 'florist_roof_vent_leaf';
   const vg = grid(30, 10, 14, VS);
   const iron = 0x2c4240;
@@ -370,22 +398,23 @@ function buildRoofVentChildMesh(effectiveCtx) {
 
   const subHandle = finish(name, vg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
-  const tx = wx(MID);
-  const ty = wy(144);
-  const tz = wz(78);
+  const ox = wx(MID + 0.5) + dxShift - pivotLocal[0];
+  const oy = wy(144) - pivotLocal[1];
+  const oz = wz(78.5) + dzShift - pivotLocal[2];
   for (const buf of buffers) {
-    buf.name = name;
+    buf.name = `${name}_mesh`;
     const pos = buf?.positions;
     if (!pos) continue;
     for (let i = 0; i < pos.length; i += 3) {
-      pos[i] += tx;
-      pos[i + 1] += ty;
-      pos[i + 2] += tz;
+      pos[i] += ox;
+      pos[i + 1] += oy;
+      pos[i + 2] += oz;
     }
   }
 
   return {
     name,
+    position: Object.freeze([...pivotLocal]),
     buffers,
     children: [],
     getObjectByName(query) {
@@ -394,7 +423,7 @@ function buildRoofVentChildMesh(effectiveCtx) {
   };
 }
 
-function buildSwingSignChildMesh(effectiveCtx) {
+function buildSwingSignChildMesh(effectiveCtx, pivotLocal, dxShift, dzShift) {
   const name = 'florist_swing_sign';
   const sg = grid(14, 16, 4, VS);
   const iron = 0x2c4240;
@@ -413,22 +442,23 @@ function buildSwingSignChildMesh(effectiveCtx) {
 
   const subHandle = finish(name, sg, effectiveCtx, {});
   const buffers = subHandle.object3D?.buffers ?? [];
-  const tx = wx(MID - 20);
-  const ty = wy(30);
-  const tz = wz(D_WALL + 11);
+  const ox = wx(MID - 20) + dxShift - pivotLocal[0];
+  const oy = wy(30) - pivotLocal[1];
+  const oz = wz(D_WALL + 11.5) + dzShift - pivotLocal[2];
   for (const buf of buffers) {
-    buf.name = name;
+    buf.name = `${name}_mesh`;
     const pos = buf?.positions;
     if (!pos) continue;
     for (let i = 0; i < pos.length; i += 3) {
-      pos[i] += tx;
-      pos[i + 1] += ty;
-      pos[i + 2] += tz;
+      pos[i] += ox;
+      pos[i + 1] += oy;
+      pos[i + 2] += oz;
     }
   }
 
   return {
     name,
+    position: Object.freeze([...pivotLocal]),
     buffers,
     children: [],
     getObjectByName(query) {
@@ -655,28 +685,51 @@ export function build(idOrThree = entryId, ctx = {}) {
   for (const fz of [C + 8, MID - 10, D_WALL - 8]) {
     g.box(MID - 1, PLATE + 7 + vaultH, fz - 1, MID + 1, PLATE + 12 + vaultH, fz + 1, brassAccent, 'forged_metal');
   }
-  // Overhead vaulted roof skylight glass panes (high above floor, zero passage contact)
-  glassSpecs.push(
-    {
-      position: [wx(MID - 28), wy(PLATE + 32), wz(78)],
-      size: [round4(96 * VS), round4(36 * VS)],
-      rotation: [0, round4(Math.PI * 0.5), round4(-Math.PI * 0.25)],
-      tint: 0xc2e6dc,
-    },
-    {
-      position: [wx(MID + 28), wy(PLATE + 32), wz(78)],
-      size: [round4(96 * VS), round4(36 * VS)],
-      rotation: [0, round4(Math.PI * 0.5), round4(Math.PI * 0.25)],
-      tint: 0xc2e6dc,
-    }
-  );
+  // Faceted barrel-vault roof skylight panes seated strictly inside the elliptical iron ribs and end gables.
+  // With intrinsic XYZ Euler angles, Rx(-PI/2) * Ry(b) aligns local +X to (cos b, -sin b, 0) and local +Y to (0, 0, -1).
+  const vaultProfile = [
+    [61, PLATE + 4],
+    [57, PLATE + 20],
+    [42, PLATE + 36],
+    [28, PLATE + 42.5],
+    [4, PLATE + 47.5],
+  ];
+  const vaultSpanZ = round4(99 * VS);
+  const vaultMidZ = wz((C + D_WALL + 1) * 0.5);
+  const pitchX = round4(-Math.PI * 0.5);
+  for (let i = 0; i < vaultProfile.length - 1; i += 1) {
+    const [x0, y0] = vaultProfile[i];
+    const [x1, y1] = vaultProfile[i + 1];
+    const slopeLen = round4(Math.hypot(x0 - x1, y0 - y1) * VS);
+    const midX = (x0 + x1) * 0.5;
+    const midY = wy((y0 + y1) * 0.5);
+    const tiltEast = round4(Math.atan2(-(y0 - y1), x0 - x1));
+    glassSpecs.push(
+      {
+        position: [wx(MID + 0.5 - midX), midY, vaultMidZ],
+        size: [slopeLen, vaultSpanZ],
+        rotation: [pitchX, -tiltEast, 0],
+        tint: 0xc2e6dc,
+      },
+      {
+        position: [wx(MID + 0.5 + midX), midY, vaultMidZ],
+        size: [slopeLen, vaultSpanZ],
+        rotation: [pitchX, tiltEast, 0],
+        tint: 0xc2e6dc,
+      }
+    );
+  }
 
   ctx.inspectGrid?.(g, 'root');
+
+  const occ = measureOccupiedCenter(g);
+  const dxShift = round4((CX - occ.cx) * VS);
+  const dzShift = round4((CZ - occ.cz) * VS);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
       Object.freeze({
-        position: Object.freeze(s.position),
+        position: Object.freeze([round4(s.position[0] + dxShift), s.position[1], round4(s.position[2] + dzShift)]),
         size: Object.freeze(s.size),
         rotation: Object.freeze(s.rotation),
         tint: s.tint,
@@ -687,7 +740,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   const clothParts = Object.freeze([
     Object.freeze({
       id: 'florist_west_bay_awning_cloth',
-      position: Object.freeze([wx(A + 28), wy(46), wz(D_WALL + 13)]),
+      position: Object.freeze([round4(wx(A + 28) + dxShift), wy(46), round4(wz(D_WALL + 13) + dzShift)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([round4(36 * VS), 0.45]),
       tint: 0x5a948c,
@@ -695,12 +748,19 @@ export function build(idOrThree = entryId, ctx = {}) {
     }),
     Object.freeze({
       id: 'florist_east_bay_awning_cloth',
-      position: Object.freeze([wx(B - 28), wy(46), wz(D_WALL + 13)]),
+      position: Object.freeze([round4(wx(B - 28) + dxShift), wy(46), round4(wz(D_WALL + 13) + dzShift)]),
       rotation: Object.freeze([0, 0, 0]),
       size: Object.freeze([round4(36 * VS), 0.45]),
       tint: 0x5a948c,
       pin: 'top',
     }),
+  ]);
+
+  const roofVentPivot = Object.freeze([round4(wx(MID + 0.5) + dxShift), wy(148), round4(wz(78.5) + dzShift)]);
+  const swingSignPivot = Object.freeze([round4(wx(MID - 20) + dxShift), wy(46), round4(wz(D_WALL + 11.5) + dzShift)]);
+  const kineticParts = Object.freeze([
+    Object.freeze({ ...KINETIC_PARTS[0], pivot: roofVentPivot }),
+    Object.freeze({ ...KINETIC_PARTS[1], pivot: swingSignPivot }),
   ]);
 
   const handle = finish(buildId, g, effectiveCtx, {
@@ -712,7 +772,7 @@ export function build(idOrThree = entryId, ctx = {}) {
     atomicSpec,
     glassPanes,
     clothParts,
-    kineticParts: KINETIC_PARTS,
+    kineticParts,
   });
 
   // Ground root mesh buffers strictly to Y = 0
@@ -727,8 +787,8 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // Attach real named movable child meshes for roof vent leaf and hanging shop sign
-  const roofVentChild = buildRoofVentChildMesh(effectiveCtx);
-  const swingSignChild = buildSwingSignChildMesh(effectiveCtx);
+  const roofVentChild = buildRoofVentChildMesh(effectiveCtx, roofVentPivot, dxShift, dzShift);
+  const swingSignChild = buildSwingSignChildMesh(effectiveCtx, swingSignPivot, dxShift, dzShift);
 
   handle.object3D.children = [roofVentChild, swingSignChild];
   handle.object3D.getObjectByName = (name) =>
@@ -742,7 +802,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.glassPanes = glassPanes;
   handle.clothParts = clothParts;
-  handle.kineticParts = KINETIC_PARTS;
+  handle.kineticParts = kineticParts;
 
   return handle;
 }
