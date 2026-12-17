@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B01",
+  "generatedAt": "2026-12-17T15:54:19.632Z",
+  "assignedIds": [
+    "c10_run_castle_turret_ruin",
+    "c10_run_rusted_winch_gatehouse",
+    "c10_run_vine_broken_belfry",
+    "c10_rdw_bluestone_single_arch_bridge",
+    "c10_rdw_caravan_campfire_laager"
+  ],
+  "manifestIds": [
+    "c10_run_castle_turret_ruin",
+    "c10_run_rusted_winch_gatehouse",
+    "c10_run_vine_broken_belfry",
+    "c10_rdw_bluestone_single_arch_bridge",
+    "c10_rdw_caravan_campfire_laager"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c10_run_castle_turret_ruin",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_run_rusted_winch_gatehouse",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_rusted_winch_gatehouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_run_vine_broken_belfry",
+      "relPath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_vine_broken_belfry.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_rdw_bluestone_single_arch_bridge",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_bluestone_single_arch_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_rdw_caravan_campfire_laager",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    }
+  ]
+}

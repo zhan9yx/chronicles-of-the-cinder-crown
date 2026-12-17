@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://mw3k1enfykxq"
+path="res://.godot/imported/fluid_depth_splat.glsl-230d75141fb12770a5acba5d6512dddb.res"
+
+[deps]
+
+source_file="res://shaders/fluid_depth_splat.glsl"
+dest_files=["res://.godot/imported/fluid_depth_splat.glsl-230d75141fb12770a5acba5d6512dddb.res"]
+
+[params]
+

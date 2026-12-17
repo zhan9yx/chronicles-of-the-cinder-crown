@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c3_ca_bld_geothermal_malt_brewhouse",
-      "inputDigest": "7d2dba56a9811ce3207558b5a9ff14e7151ea41ea8fac41ea8f8805a2d3aec94",
+      "inputDigest": "aa728f886e86c850f1f1f016175ef6aebe89636f49bc7c979bbf6631519bb4ef",
       "metrics": {
         "bounds": {
           "min": {
@@ -69,7 +69,7 @@
     },
     {
       "id": "c3_ca_bld_stepped_gable_assay_guildhall",
-      "inputDigest": "6c475e2abeb10f24763724c2f482dd10f94fe267d03b40f8b762ea0f62f07910",
+      "inputDigest": "03e922c22224fe2630fc77730ca6c7358bde80fc887f85172405a1ad8b4fea5e",
       "metrics": {
         "bounds": {
           "min": {
@@ -134,7 +134,7 @@
     },
     {
       "id": "c3_ca_dish_charcoal_rockboar_rib_skillet",
-      "inputDigest": "2c4e9816f0347765adc5bcb0e09a23aaa5eb357b5e2cb8d3d923c62b0f97b8ab",
+      "inputDigest": "1a69bd1b8527aefa6575d68e56775e4e0fb65566697f02f4197703104664665c",
       "metrics": {
         "bounds": {
           "min": {
@@ -199,7 +199,7 @@
     },
     {
       "id": "c3_ca_dish_oak_barrel_single_malt_stein",
-      "inputDigest": "d489d7cceffd1d89fdf65131224d3f5fd3911a417e49813be7c9fae4bd67035f",
+      "inputDigest": "0e87585bc3de43a8f8a4acc86dd764b1a902277e57f2f01a5dc7a55d2d1e2c57",
       "metrics": {
         "bounds": {
           "min": {
@@ -264,7 +264,7 @@
     },
     {
       "id": "c3_ca_furn_geothermal_slag_brazier_lamp",
-      "inputDigest": "fd872c0e64c419abe1f05e221de4935ffb5f37ee04889281abaced810f471fbc",
+      "inputDigest": "db0d3afbaaae4cb7f07651569ce41b0a281979b6b7e96a8decc64c7f1b784e4d",
       "metrics": {
         "bounds": {
           "min": {
@@ -329,7 +329,7 @@
     },
     {
       "id": "c3_ca_furn_riveted_strongbox_vault_counter",
-      "inputDigest": "747db405c9e424b2f5924dc8de49dcb06cdf302f8d10fa9c2a17c8ffea64f334",
+      "inputDigest": "b6b709361c3b3516fbcbfc76f18d7055121c6d5c0d0a3c53d7f8bbd9e33ef835",
       "metrics": {
         "bounds": {
           "min": {
@@ -394,7 +394,7 @@
     },
     {
       "id": "c3_ca_garment_miner_lantern_brass_helm",
-      "inputDigest": "2bf78d071c3588be0a2e95d0120469d080883d690ed7a94f823a8f2cf7a6dfa9",
+      "inputDigest": "37adbfed709155282dd735fafd0609155ed3f816e5adb1518b7c36fd6910d755",
       "metrics": {
         "bounds": {
           "min": {
@@ -459,7 +459,7 @@
     },
     {
       "id": "c3_ca_garment_runesmith_leather_apron_coat",
-      "inputDigest": "bce094bae9992048d531fab6a0fbb8b72a5d761f8aef7ba48aee58ff26848f4a",
+      "inputDigest": "ee931cdfb9938438ef0b200d07bb5a12a841f3292465cfdf0b98439438733a54",
       "metrics": {
         "bounds": {
           "min": {
@@ -524,7 +524,7 @@
     },
     {
       "id": "c3_ca_inst_forged_bronze_carillon_horn",
-      "inputDigest": "cb8b4bfd8c7c0ef14fb0782d590bd0c15bfcfac848f8ebb084c303c87e54fdb7",
+      "inputDigest": "8001d97b97fd588f5bd4cc14cc495ef5576ac3b95ca3f7bd9f0c5ab5fae8af55",
       "metrics": {
         "bounds": {
           "min": {
@@ -589,7 +589,7 @@
     },
     {
       "id": "c3_ca_quest_deepvein_pressure_valve_crisis",
-      "inputDigest": "0d1919d3c72c06cf669042c0e96efd6dbbf75f7079ead56b5928a145e90306f3",
+      "inputDigest": "38270c2ac4ffd879d0984ac42c82714383bf0a50df7420e85e753d63e4100788",
       "metrics": {
         "bounds": {
           "min": {
@@ -654,7 +654,7 @@
     },
     {
       "id": "c3_ca_relic_ancestral_anvil_charter_tablet",
-      "inputDigest": "7756757fae2c9b6dcfbb3463172b99e53e2abd21ac0e778c3d72911108d61345",
+      "inputDigest": "7fe188e56e8e7aef290a4ca1a5804fc1e00a23f83f389b57ae68fb85f720daee",
       "metrics": {
         "bounds": {
           "min": {
@@ -719,7 +719,7 @@
     },
     {
       "id": "c3_ca_wep_mithril_inlaid_greataxe",
-      "inputDigest": "d0a49205c75175ca11036e583168d496ae139cf758dfa7f6fc6db336d7656958",
+      "inputDigest": "ff65a67fa4c7c13c1d46ea9b318beeaede0a76de9e7c9d858029019da8d7aa62",
       "metrics": {
         "bounds": {
           "min": {

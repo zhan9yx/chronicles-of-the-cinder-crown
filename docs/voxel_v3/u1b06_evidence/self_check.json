@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B06",
+  "generatedAt": "2026-12-17T16:06:49.334Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "wave": "U1B06",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 164480,
+      "newVerts": 252776,
+      "targetMinVerts": 230272,
+      "oldColors": 4977,
+      "newColors": 6326,
+      "targetMinColors": 5972,
+      "oldSizeM": [
+        13.44,
+        15.04,
+        9.28
+      ],
+      "newSizeM": [
+        13.4375,
+        15,
+        9.3125
+      ],
+      "bboxDevPct": [
+        0.02,
+        0.27,
+        0.35
+      ],
+      "kineticCount": 0,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_settle_landmark_three_arch_stone_bridge",
+      "wave": "U1B06",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_three_arch_stone_bridge.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 77980,
+      "newVerts": 157348,
+      "targetMinVerts": 109172,
+      "oldColors": 4710,
+      "newColors": 6234,
+      "targetMinColors": 5652,
+      "oldSizeM": [
+        8.4,
+        8,
+        15.6
+      ],
+      "newSizeM": [
+        8.375,
+        7.875,
+        15.625
+      ],
+      "bboxDevPct": [
+        0.3,
+        1.56,
+        0.16
+      ],
+      "kineticCount": 3,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_settle_planner_concentric_royal_capital",
+      "wave": "U1B06",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 214036,
+      "newVerts": 328432,
+      "targetMinVerts": 299650,
+      "oldColors": 5411,
+      "newColors": 6651,
+      "targetMinColors": 6493,
+      "oldSizeM": [
+        14.5,
+        14.5,
+        12.9
+      ],
+      "newSizeM": [
+        14.4375,
+        14.4375,
+        12.875
+      ],
+      "bboxDevPct": [
+        0.43,
+        0.43,
+        0.19
+      ],
+      "kineticCount": 0,
+      "socketCount": 9,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_settle_planner_pastoral_hamlet",
+      "wave": "U1B06",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 59216,
+      "newVerts": 159020,
+      "targetMinVerts": 95000,
+      "oldColors": 3503,
+      "newColors": 5072,
+      "targetMinColors": 4204,
+      "oldSizeM": [
+        15.2,
+        11.2,
+        13.6
+      ],
+      "newSizeM": [
+        15.1875,
+        11.1875,
+        13.5625
+      ],
+      "bboxDevPct": [
+        0.08,
+        0.11,
+        0.28
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "wave": "U1B06",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 82820,
+      "newVerts": 189620,
+      "targetMinVerts": 115948,
+      "oldColors": 4300,
+      "newColors": 5457,
+      "targetMinColors": 5160,
+      "oldSizeM": [
+        9.7,
+        15.5,
+        6.5
+      ],
+      "newSizeM": [
+        9.625,
+        15.4375,
+        6.5625
+      ],
+      "bboxDevPct": [
+        0.77,
+        0.4,
+        0.96
+      ],
+      "kineticCount": 0,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

@@ -20,13 +20,19 @@
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_gnome_clockdrive_test_shed';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const GRID_W = 152; // 12.16m
 const GRID_H = 124; // 9.92m
 const GRID_D = 128; // 10.24m
+const FINE_W = Math.round(GRID_W * SCALE); // 195
+const FINE_H = Math.round(GRID_H * SCALE); // 159
+const FINE_D = Math.round(GRID_D * SCALE); // 164
 
 const EXT_X0 = 6;
 const EXT_X1 = 146;
@@ -52,9 +58,9 @@ const PORTAL_H = 38;
 const TIGHT_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 76.5
 const TIGHT_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 64.5
 
-const staticToX = (gx) => +((gx - TIGHT_CX) * VS).toFixed(4);
-const staticToY = (gy) => +(gy * VS).toFixed(4);
-const staticToZ = (gz) => +((gz - TIGHT_CZ) * VS).toFixed(4);
+const staticToX = (gx) => +((gx - TIGHT_CX) * OLD_VS).toFixed(4);
+const staticToY = (gy) => +(gy * OLD_VS).toFixed(4);
+const staticToZ = (gz) => +((gz - TIGHT_CZ) * OLD_VS).toFixed(4);
 
 const MAT_SOLID = 'default';
 const MAT_METAL = 'forged_metal';
@@ -213,10 +219,10 @@ export const spec = Object.freeze({
   baseClass: 'ArchitecturalBuildingBase',
   polityId: 'neutral_clockwork_relic_expedition',
   stories: 1,
-  footprintW: r3((EXT_X1 - EXT_X0 + 1) * VS),
-  footprintD: r3((EXT_Z1 - EXT_Z0 + 1) * VS),
-  wallHeightM: r3(PLATE_Y * VS),
-  totalHeightM: r3(114 * VS),
+  footprintW: r3((EXT_X1 - EXT_X0 + 1) * OLD_VS),
+  footprintD: r3((EXT_Z1 - EXT_Z0 + 1) * OLD_VS),
+  wallHeightM: r3(PLATE_Y * OLD_VS),
+  totalHeightM: r3(114 * OLD_VS),
   roofStyle: 'verdigris_copper_gable_with_clerestory_monitor',
   massingTopology: 'clockwork_mechanical_test_shed_with_boiler_chimney',
   signatureFeature: 'meshing_brass_gear_dynamometer_rune_gauge_and_hollow_copper_chimney',
@@ -229,13 +235,13 @@ export const spec = Object.freeze({
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([r3((PLATE_Y - PLINTH_TOP) * VS)]),
+  storyHeightsMeters: Object.freeze([r3((PLATE_Y - PLINTH_TOP) * OLD_VS)]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'clockdrive_test_bay',
       name: '发条测功主试验厅',
       floor: 1,
-      floorYMeters: r3((PLINTH_TOP + 1) * VS),
+      floorYMeters: r3((PLINTH_TOP + 1) * OLD_VS),
       bounds: Object.freeze({
         min: Object.freeze([staticToX(BODY_X0 + 4), staticToY(PLINTH_TOP + 1), staticToZ(BODY_Z0 + 4)]),
         max: Object.freeze([staticToX(BODY_X1 - 4), staticToY(PLATE_Y - 2), staticToZ(BODY_Z1 - 4)]),
@@ -246,8 +252,8 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'south_test_gantry_portal',
       facing: '+Z',
-      widthMeters: r3((PORTAL_X1 - PORTAL_X0) * VS),
-      heightMeters: r3(PORTAL_H * VS),
+      widthMeters: r3((PORTAL_X1 - PORTAL_X0) * OLD_VS),
+      heightMeters: r3(PORTAL_H * OLD_VS),
       center: Object.freeze([staticToX(MID_X), staticToY(PLINTH_TOP + 19), staticToZ(BODY_Z1)]),
     }),
   ]),
@@ -304,45 +310,55 @@ function getPainter(surface, hex) {
   return fn;
 }
 
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+  };
+}
+
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = MAT_SOLID) {
-  const xa = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
-  const xb = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
-  const ya = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
-  const yb = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
-  const za = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
-  const zb = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  const fn = getPainter(surface, hex);
-  for (let y = ya; y <= yb; y += 1) {
-    for (let z = za; z <= zb; z += 1) {
-      for (let x = xa; x <= xb; x += 1) {
-        const c = (mat === MAT_GLOW || mat === MAT_RUNE) ? hex : fn(x & ~1, y & ~1, z & ~1);
-        g.set(x, y, z, c, mat);
-      }
-    }
-  }
+  const color = (mat === MAT_GLOW || mat === MAT_RUNE) ? hex : getPainter(surface, hex);
+  g.box(Math.round(x0), Math.round(y0), Math.round(z0), Math.round(x1), Math.round(y1), Math.round(z1), color, mat);
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
-  const xa = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
-  const xb = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
-  const ya = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
-  const yb = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
-  const za = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
-  const zb = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.clearBox(xa, ya, za, xb, yb, zb);
+  g.clearBox(Math.round(x0), Math.round(y0), Math.round(z0), Math.round(x1), Math.round(y1), Math.round(z1));
 }
 
-function computeTightMapper(g) {
-  let minX = g.dimX;
+function computeTightMapper(fg) {
+  let minX = fg.dimX;
   let maxX = -1;
-  let minY = g.dimY;
+  let minY = fg.dimY;
   let maxY = -1;
-  let minZ = g.dimZ;
+  let minZ = fg.dimZ;
   let maxZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (g.get(x, y, z) !== 0) {
+  for (let y = 0; y < fg.dimY; y += 1) {
+    for (let z = 0; z < fg.dimZ; z += 1) {
+      for (let x = 0; x < fg.dimX; x += 1) {
+        if (fg.get(x, y, z) !== 0) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -356,9 +372,9 @@ function computeTightMapper(g) {
   const cx = (minX + maxX + 1) * 0.5;
   const cz = (minZ + maxZ + 1) * 0.5;
   return {
-    toX: (gx) => +((gx - cx) * VS).toFixed(4),
-    toY: (gy) => +((gy - minY) * VS).toFixed(4),
-    toZ: (gz) => +((gz - cz) * VS).toFixed(4),
+    toX: (gx) => +((gx * SCALE - cx) * VS).toFixed(4),
+    toY: (gy) => +((gy * SCALE - minY) * VS).toFixed(4),
+    toZ: (gz) => +((gz * SCALE - cz) * VS).toFixed(4),
   };
 }
 
@@ -368,9 +384,9 @@ function buildKineticChild(name, gChild, offCellsX, offCellsY, offCellsZ, worldP
     groundOffsetY: 0,
   });
   const rawBuffers = childRes?.object3D?.buffers ?? [];
-  const offX = offCellsX * VS;
-  const offY = offCellsY * VS;
-  const offZ = offCellsZ * VS;
+  const offX = offCellsX * OLD_VS;
+  const offY = offCellsY * OLD_VS;
+  const offZ = offCellsZ * OLD_VS;
 
   const buffers = rawBuffers.map((b) => {
     const pos = new Float32Array(b.positions.length);
@@ -765,7 +781,8 @@ function buildInteriorDynamometerAndBenches(g, isFar) {
 
 function buildMainGearGrid() {
   // Symmetric 25x25x5 brass 12-tooth spur gear centered at (13, 13, 3)
-  const g = new VoxelCraftGrid(27, 27, 7, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(Math.round(27 * SCALE), Math.round(27 * SCALE), Math.round(7 * SCALE), { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const cx = 13;
   const cy = 13;
   for (let y = 1; y <= 25; y += 1) {
@@ -787,12 +804,13 @@ function buildMainGearGrid() {
       }
     }
   }
-  return g;
+  return fg;
 }
 
 function buildFlywheelRotorGrid() {
   // Symmetric 19x19x5 balance flywheel centered at (10, 10, 3)
-  const g = new VoxelCraftGrid(21, 21, 7, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(Math.round(21 * SCALE), Math.round(21 * SCALE), Math.round(7 * SCALE), { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const cx = 10;
   const cy = 10;
   for (let y = 1; y <= 19; y += 1) {
@@ -811,12 +829,13 @@ function buildFlywheelRotorGrid() {
       }
     }
   }
-  return g;
+  return fg;
 }
 
 function buildRoofCowlGrid() {
   // Hooded verdigris copper exhaust wind-cowl with tail vane; spindle centered at (9, 0..11, 9)
-  const g = new VoxelCraftGrid(19, 15, 19, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(Math.round(19 * SCALE), Math.round(15 * SCALE), Math.round(19 * SCALE), { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   fillBox(g, 7, 0, 7, 11, 2, 11, 'metal', PAL.brassMid, MAT_METAL);
   fillBox(g, 8, 3, 8, 10, 10, 10, 'metal', PAL.ironDark, MAT_METAL);
   fillBox(g, 5, 5, 4, 13, 10, 14, 'metal', PAL.verdigrisMid, MAT_METAL);
@@ -824,7 +843,7 @@ function buildRoofCowlGrid() {
   fillBox(g, 6, 11, 5, 12, 12, 13, 'metal', PAL.brassBright, MAT_METAL);
   fillBox(g, 9, 6, 14, 9, 12, 17, 'metal', PAL.copperRed, MAT_METAL);
   fillBox(g, 9, 9, 1, 9, 10, 4, 'metal', PAL.brassBright, MAT_METAL);
-  return g;
+  return fg;
 }
 
 // =========================================================================
@@ -834,7 +853,8 @@ function buildRoofCowlGrid() {
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const isFar = lodLevel >= 1;
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
 
   buildPlinthAndTestRamp(g, isFar);
   buildFourFacades(g, isFar);
@@ -843,7 +863,49 @@ export function build(id = entryId, ctx = {}) {
   buildVerdigrisRoofAndClerestory(g, isFar);
   buildInteriorDynamometerAndBenches(g, isFar);
 
-  const map = computeTightMapper(g);
+  // Native 6.25cm ArchitecturalRelief & Clockwork Brass/Stone Detailing
+  const fBx0 = Math.round(BODY_X0 * SCALE); // 31
+  const fBx1 = Math.round((BODY_X1 + 1) * SCALE) - 1; // 162
+  const fBz0 = Math.round(BODY_Z0 * SCALE); // 28
+  const fBz1 = Math.round((BODY_Z1 + 1) * SCALE) - 1; // 113
+  const fMidX = Math.round(MID_X * SCALE); // 96
+  const fMidZ = Math.round(MID_Z * SCALE); // 70
+  const fPlinth = Math.round(PLINTH_TOP * SCALE); // 8
+  const fPlate = Math.round(PLATE_Y * SCALE); // 72
+  const pAshlarTrim = getPainter('ashlar', 0x7c746a);
+  const pDarkAshlar = getPainter('ashlar', 0x4c4844);
+  const pBrassTrim = getPainter('metal', 0xc99642);
+  const pVerdigrisTrim = getPainter('metal', 0x3b7c74);
+
+  const southFrame = wallFrame(fg, 'front', fBz1);
+  steppedPier(southFrame, { center: fBx0 + 4, base: fPlinth, spring: fPlate - 4, half: 3, stone: pAshlarTrim, trim: pBrassTrim });
+  steppedPier(southFrame, { center: fBx1 - 4, base: fPlinth, spring: fPlate - 4, half: 3, stone: pAshlarTrim, trim: pBrassTrim });
+  archRing(southFrame, { center: fMidX, spring: 54, radius: 15, thickness: 3, depth: 3, stone: pAshlarTrim, joint: pDarkAshlar });
+
+  const northFrame = wallFrame(fg, 'rear', fBz0);
+  steppedPier(northFrame, { center: fBx0 + 4, base: fPlinth, spring: fPlate - 4, half: 3, stone: pAshlarTrim, trim: pBrassTrim });
+  steppedPier(northFrame, { center: fBx1 - 4, base: fPlinth, spring: fPlate - 4, half: 3, stone: pAshlarTrim, trim: pBrassTrim });
+  archRing(northFrame, { center: fMidX, spring: 44, radius: 11, thickness: 2, depth: 2, stone: pAshlarTrim, joint: pDarkAshlar });
+
+  const westFrame = wallFrame(fg, 'left', fBx0);
+  steppedPier(westFrame, { center: fBz0 + 8, base: fPlinth, spring: fPlate - 4, half: 2, stone: pAshlarTrim, trim: pVerdigrisTrim });
+  steppedPier(westFrame, { center: fBz1 - 8, base: fPlinth, spring: fPlate - 4, half: 2, stone: pAshlarTrim, trim: pVerdigrisTrim });
+  archRing(westFrame, { center: fMidZ, spring: 42, radius: 8, thickness: 2, depth: 2, stone: pAshlarTrim, joint: pDarkAshlar });
+
+  const eastFrame = wallFrame(fg, 'right', fBx1);
+  steppedPier(eastFrame, { center: fBz0 + 8, base: fPlinth, spring: fPlate - 4, half: 2, stone: pAshlarTrim, trim: pVerdigrisTrim });
+  steppedPier(eastFrame, { center: fBz1 - 8, base: fPlinth, spring: fPlate - 4, half: 2, stone: pAshlarTrim, trim: pVerdigrisTrim });
+  archRing(eastFrame, { center: fMidZ, spring: 42, radius: 8, thickness: 2, depth: 2, stone: pAshlarTrim, joint: pDarkAshlar });
+
+  // Fine 6.25cm riveted brass eave dentil blocks along North & South cornices
+  for (let fx = fBx0 + 4; fx <= fBx1 - 4; fx += 7) {
+    fg.box(fx, fPlate - 2, fBz1 + 1, fx + 2, fPlate, fBz1 + 2, pBrassTrim, MAT_METAL);
+    fg.box(fx, fPlate - 2, fBz0 - 2, fx + 2, fPlate, fBz0 - 1, pBrassTrim, MAT_METAL);
+  }
+  // Re-clear main South dynamometer portal opening
+  clearBox(g, PORTAL_X0, PLINTH_TOP + 1, BODY_Z1 - 4, PORTAL_X1, PLINTH_TOP + PORTAL_H, BODY_Z1 + 4);
+
+  const map = computeTightMapper(fg);
 
   // 8 Glazed Panes aligned directly to carved window & gauge openings
   const glassPanes = [
@@ -851,7 +913,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'south_porthole_west',
       position: [map.toX(38), map.toY(29), map.toZ(BODY_Z1 - 1)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(10 * VS)],
+      size: [r3(10 * OLD_VS), r3(10 * OLD_VS)],
       tint: 0xd8f0f2,
       opacity: 0.42,
     },
@@ -859,7 +921,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'south_porthole_east',
       position: [map.toX(112), map.toY(29), map.toZ(BODY_Z1 - 1)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(10 * VS)],
+      size: [r3(10 * OLD_VS), r3(10 * OLD_VS)],
       tint: 0xd8f0f2,
       opacity: 0.42,
     },
@@ -867,7 +929,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'north_window_west',
       position: [map.toX(41), map.toY(33), map.toZ(BODY_Z0 + 1.5)],
       rotation: [0, Math.PI, 0],
-      size: [r3(14 * VS), r3(18 * VS)],
+      size: [r3(14 * OLD_VS), r3(18 * OLD_VS)],
       tint: 0xd4ecee,
       opacity: 0.4,
     },
@@ -875,7 +937,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'north_window_east',
       position: [map.toX(109), map.toY(33), map.toZ(BODY_Z0 + 1.5)],
       rotation: [0, Math.PI, 0],
-      size: [r3(14 * VS), r3(18 * VS)],
+      size: [r3(14 * OLD_VS), r3(18 * OLD_VS)],
       tint: 0xd4ecee,
       opacity: 0.4,
     },
@@ -883,7 +945,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'west_rune_gauge_crystal',
       position: [map.toX(15.6), map.toY(32), map.toZ(57)],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [r3(8 * VS), r3(8 * VS)],
+      size: [r3(8 * OLD_VS), r3(8 * OLD_VS)],
       tint: 0xaef6f0,
       opacity: 0.36,
     },
@@ -891,7 +953,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'west_observation_window',
       position: [map.toX(BODY_X0 + 1.5), map.toY(33), map.toZ(34)],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [r3(12 * VS), r3(16 * VS)],
+      size: [r3(12 * OLD_VS), r3(16 * OLD_VS)],
       tint: 0xd4ecee,
       opacity: 0.4,
     },
@@ -899,7 +961,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'east_boiler_view_window',
       position: [map.toX(BODY_X1 - 1.5), map.toY(33), map.toZ(77)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(10 * VS), r3(16 * VS)],
+      size: [r3(10 * OLD_VS), r3(16 * OLD_VS)],
       tint: 0xffe6c4,
       opacity: 0.42,
     },
@@ -907,7 +969,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'clerestory_south_skylight',
       position: [map.toX(MID_X), map.toY(81), map.toZ(65)],
       rotation: [0, 0, 0],
-      size: [r3(44 * VS), r3(6 * VS)],
+      size: [r3(44 * OLD_VS), r3(6 * OLD_VS)],
       tint: 0xe6f4f0,
       opacity: 0.38,
     },
@@ -919,7 +981,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'south_awning_west',
       position: [map.toX(41), map.toY(41), map.toZ(BODY_Z1 + 5)],
       rotation: [0.35, 0, 0],
-      size: [r3(18 * VS), r3(10 * VS)],
+      size: [r3(18 * OLD_VS), r3(10 * OLD_VS)],
       tint: 0x9e582b,
       pin: 'top',
     },
@@ -927,7 +989,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'south_awning_east',
       position: [map.toX(109), map.toY(41), map.toZ(BODY_Z1 + 5)],
       rotation: [0.35, 0, 0],
-      size: [r3(18 * VS), r3(10 * VS)],
+      size: [r3(18 * OLD_VS), r3(10 * OLD_VS)],
       tint: 0x9e582b,
       pin: 'top',
     },
@@ -935,7 +997,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'gnome_gear_pennant_west',
       position: [map.toX(BODY_X0 - 1), map.toY(PLATE_Y + 13), map.toZ(BODY_Z1 + 5.5)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(8 * VS), r3(5 * VS)],
+      size: [r3(8 * OLD_VS), r3(5 * OLD_VS)],
       tint: 0xe8dec7,
       pin: 'left',
     },
@@ -943,7 +1005,7 @@ export function build(id = entryId, ctx = {}) {
       id: 'gnome_warning_pennant_east',
       position: [map.toX(BODY_X1 + 1), map.toY(PLATE_Y + 13), map.toZ(BODY_Z1 + 5.5)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(8 * VS), r3(5 * VS)],
+      size: [r3(8 * OLD_VS), r3(5 * OLD_VS)],
       tint: 0x42615c,
       pin: 'left',
     },
@@ -960,14 +1022,14 @@ export function build(id = entryId, ctx = {}) {
   ];
 
   // Mandatory inspectGrid hook prior to finish / meshWithBakedAO
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(fg, 'root');
 
   const effectiveCtx = {
     ...ctx,
     lodLevel,
   };
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,

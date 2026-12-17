@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B15",
+  "generatedAt": "2026-12-17T16:20:38.528Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c7_town_market_stalls_t1",
+      "wave": "U1B15",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_market_stalls_t1.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 61020,
+      "newVerts": 105340,
+      "targetMinVerts": 95000,
+      "oldColors": 4352,
+      "newColors": 5700,
+      "targetMinColors": 5222,
+      "oldSizeM": [
+        10.8,
+        5.3,
+        9.1
+      ],
+      "newSizeM": [
+        10.75,
+        5.25,
+        9.0625
+      ],
+      "bboxDevPct": [
+        0.46,
+        0.94,
+        0.41
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_town_tavern_t2",
+      "wave": "U1B15",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t2.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 36580,
+      "newVerts": 143836,
+      "targetMinVerts": 51212,
+      "oldColors": 1311,
+      "newColors": 5726,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        12.9,
+        10.9,
+        9.5
+      ],
+      "newSizeM": [
+        12.875,
+        10.875,
+        9.5
+      ],
+      "bboxDevPct": [
+        0.19,
+        0.23,
+        0
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_dwb_mech_cable_drawbridge_pier",
+      "wave": "U1B15",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 44508,
+      "newVerts": 102984,
+      "targetMinVerts": 62311,
+      "oldColors": 2067,
+      "newColors": 2837,
+      "targetMinColors": 2480,
+      "oldSizeM": [
+        11.6,
+        9.4,
+        10
+      ],
+      "newSizeM": [
+        11.625,
+        9.375,
+        10
+      ],
+      "bboxDevPct": [
+        0.22,
+        0.27,
+        0
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_shop_chord_lute_atelier",
+      "wave": "U1B15",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_chord_lute_atelier.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 65600,
+      "newVerts": 99404,
+      "targetMinVerts": 95000,
+      "oldColors": 2393,
+      "newColors": 3333,
+      "targetMinColors": 2872,
+      "oldSizeM": [
+        9.12,
+        10,
+        6.96
+      ],
+      "newSizeM": [
+        9.125,
+        10,
+        7
+      ],
+      "bboxDevPct": [
+        0.05,
+        0,
+        0.57
+      ],
+      "kineticCount": 4,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_shop_hunter_taxidermy_lodge",
+      "wave": "U1B15",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hunter_taxidermy_lodge.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 35208,
+      "newVerts": 145836,
+      "targetMinVerts": 49291,
+      "oldColors": 1241,
+      "newColors": 4533,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        12.1,
+        10.7,
+        9.3
+      ],
+      "newSizeM": [
+        12.125,
+        10.6875,
+        9.3125
+      ],
+      "bboxDevPct": [
+        0.21,
+        0.12,
+        0.13
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

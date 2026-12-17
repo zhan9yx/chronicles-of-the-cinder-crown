@@ -1,0 +1,239 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wavesRange": "U1B01-U1B19",
+  "totalWaves": 19,
+  "totalBuildings": 95,
+  "totalPass": 95,
+  "generatedAt": "2026-12-17T16:30:08.468Z",
+  "waves": [
+    {
+      "wave": "U1B01",
+      "passCount": 5,
+      "ids": [
+        "c10_run_castle_turret_ruin",
+        "c10_run_rusted_winch_gatehouse",
+        "c10_run_vine_broken_belfry",
+        "c10_rdw_bluestone_single_arch_bridge",
+        "c10_rdw_caravan_campfire_laager"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b01_evidence"
+    },
+    {
+      "wave": "U1B02",
+      "passCount": 5,
+      "ids": [
+        "c10_rdw_gorge_rope_plank_bridge",
+        "c10_rdw_redbrick_twin_arch_bridge",
+        "c10_rdw_roadwatch_timber_lookout",
+        "c11_mch_twin_granite_stone_mill",
+        "c11_trp_biolume_spore_safe_lodge"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b02_evidence"
+    },
+    {
+      "wave": "U1B03",
+      "passCount": 5,
+      "ids": [
+        "c11_trp_magma_shield_basalt_shelter",
+        "c1_civic_copperanvil_blast_mint_armory",
+        "c1_civic_three_story_banquet_grand_tavern",
+        "c5_civ_vaulted_colonnade_arcade_market",
+        "c1_rural_ruined_watchpost_charred_cottage"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b03_evidence"
+    },
+    {
+      "wave": "U1B04",
+      "passCount": 5,
+      "ids": [
+        "c5_rur_forester_antler_trophy_cabin",
+        "c5_rur_orchard_cider_press_barn",
+        "c1_lab_dwarven_runic_ward_stone_lodge",
+        "c1_lab_enclave_sunken_crown_cistern_ward",
+        "c1_lab_golden_country_hearth_farmhouse"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b04_evidence"
+    },
+    {
+      "wave": "U1B05",
+      "passCount": 5,
+      "ids": [
+        "c1_lab_obsidian_geothermal_forge_hut",
+        "c1_prem_copperanvil_blast_smithy_workshop",
+        "c1_prem_ironthorn_fur_armory_trading_hall",
+        "c1_prem_sunmeadow_walled_courtyard_cottage",
+        "c5_prem_golden_crust_brick_oven_bakery"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b05_evidence"
+    },
+    {
+      "wave": "U1B06",
+      "passCount": 5,
+      "ids": [
+        "c1_settle_landmark_octagonal_coastal_lighthouse",
+        "c1_settle_landmark_three_arch_stone_bridge",
+        "c1_settle_planner_concentric_royal_capital",
+        "c1_settle_planner_pastoral_hamlet",
+        "c3_cw_bld_pendulum_chronometer_bellhouse"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b06_evidence"
+    },
+    {
+      "wave": "U1B07",
+      "passCount": 5,
+      "ids": [
+        "c3_ca_bld_stepped_gable_assay_guildhall",
+        "c3_gh_bld_coral_arcade_customs_house",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c3_mf_bld_stilted_bamboo_apothecary_hall",
+        "c3_sk_bld_golden_horn_council_pavilion"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b07_evidence"
+    },
+    {
+      "wave": "U1B08",
+      "passCount": 5,
+      "ids": [
+        "c4_cw_bld_grand_brass_orrery_rotunda",
+        "c4_ca_lab_minecart_turntable_switchhouse",
+        "c4_it_bld_frostpass_portcullis_tollgate",
+        "c4_ms_prem_sunwheat_bakery_teahouse",
+        "c6_guild_appraisal_counter_hall"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b08_evidence"
+    },
+    {
+      "wave": "U1B09",
+      "passCount": 5,
+      "ids": [
+        "c6_guild_blacksmith_forge_yard",
+        "c6_guild_caravan_customs_hall",
+        "c6_guild_hotspring_bathhouse_inn",
+        "c6_guild_mercenary_drill_hall",
+        "c6_guild_stabled_waystation_inn"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b09_evidence"
+    },
+    {
+      "wave": "U1B10",
+      "passCount": 5,
+      "ids": [
+        "c6_homeland_demon_slate_cottage",
+        "c6_homeland_dragon_magma_forge_shed",
+        "c6_homeland_dwarf_greystone_house",
+        "c6_homeland_elf_vine_herb_stall",
+        "c6_homeland_human_postroad_stable"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b10_evidence"
+    },
+    {
+      "wave": "U1B11",
+      "passCount": 5,
+      "ids": [
+        "c6_homeland_orc_pelt_bazaar_stall",
+        "c6_lab_campfire_supply_niche",
+        "c6_lab_safehouse_ward_stele",
+        "c7_dw_camp_dark_river_boatyard",
+        "c7_dw_camp_winch_cage_station"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b11_evidence"
+    },
+    {
+      "wave": "U1B12",
+      "passCount": 5,
+      "ids": [
+        "c7_homeb_catfolk_canopy_walkway_house",
+        "c7_homeb_drow_silk_weaving_shed",
+        "c7_homeb_duergar_quench_hammer_forge",
+        "c7_homeb_gnome_brass_pipe_organ_house",
+        "c7_homeb_gnome_clockdrive_test_shed"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b12_evidence"
+    },
+    {
+      "wave": "U1B13",
+      "passCount": 5,
+      "ids": [
+        "c7_homeb_lizardfolk_fen_dugout_landing",
+        "c7_homeb_lizardfolk_stilted_reed_lodge",
+        "c7_town_defense_barbican_t2",
+        "c7_town_defense_stonewall_t2",
+        "c7_town_defense_watchtower_t1"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b13_evidence"
+    },
+    {
+      "wave": "U1B14",
+      "passCount": 5,
+      "ids": [
+        "c7_town_granary_t3",
+        "c7_town_housing_cottage_t1",
+        "c7_town_housing_rowhouse_t2",
+        "c7_town_lumber_t2",
+        "c7_town_market_depot_t2"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b14_evidence"
+    },
+    {
+      "wave": "U1B15",
+      "passCount": 5,
+      "ids": [
+        "c7_town_market_stalls_t1",
+        "c7_town_tavern_t2",
+        "c8_dwb_mech_cable_drawbridge_pier",
+        "c8_shop_chord_lute_atelier",
+        "c8_shop_hunter_taxidermy_lodge"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b15_evidence"
+    },
+    {
+      "wave": "U1B16",
+      "passCount": 5,
+      "ids": [
+        "c8_shop_redbrick_hearth_bakery",
+        "c8_str_bell_drum_platform",
+        "c8_str_fountain_plaza",
+        "c8_str_nightwatch_booth",
+        "c8_str_stone_arch_skybridge"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b16_evidence"
+    },
+    {
+      "wave": "U1B17",
+      "passCount": 5,
+      "ids": [
+        "c8_fest_summer_lantern_pier",
+        "c9_dws_enc_alchemist_hermetic_cellar",
+        "c9_dws_enc_expedition_memorial_camp",
+        "c9_dws_enc_myconid_grove_bazaar",
+        "c9_dws_enc_thermal_steam_dryingshed"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b17_evidence"
+    },
+    {
+      "wave": "U1B18",
+      "passCount": 5,
+      "ids": [
+        "c9_dws_str_bronze_hydro_hatch",
+        "c9_dws_str_deep_vent_ladder_shaft",
+        "c9_dws_str_inverted_spire_span",
+        "c9_dws_str_runic_pivot_stonewall",
+        "c9_cap_dc_sundial_obelisk_fountain"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b18_evidence"
+    },
+    {
+      "wave": "U1B19",
+      "passCount": 5,
+      "ids": [
+        "c9_cap_iv_stone_vault_alehall",
+        "c9_cap_wb_silvermirror_moon_pavilion",
+        "c9_fpt_estate_portal_pavilion",
+        "c9_fpt_realms_compass_fountain",
+        "c9_blp_twin_wagon_caravan_camp"
+      ],
+      "evidenceDir": "docs/voxel_v3/u1b19_evidence"
+    }
+  ]
+}

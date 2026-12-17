@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_lizardfolk_fen_dugout_landing.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Unified Variant B Micro-Voxel Upgrade, VS = 0.0625m):
  * `c7_homeb_lizardfolk_fen_dugout_landing` - 泥泽独木埠 (Lizardfolk Fen Dugout Boathouse).
  *
  * Architectural craft:
@@ -10,7 +10,8 @@
  *  2. West moss-stone quay plinth & stilt timber pierhead jetty (`detached_cells = 0`),
  *     with marsh reed clumps, bone-tipped fish spears, oar racks, and a carved cypress
  *     dugout canoe moored inside the slip (`moored_dugout_canoe` kinetic child).
- *  3. Front `+Z` lashed-bamboo & mud-plaster boathouse cabin with 4 complete facades,
+ *  3. Front `+Z` lashed-bamboo & mud-plaster boathouse cabin with 4 complete facades
+ *     dressed with ArchitecturalRelief stepped piers and carved arch rings,
  *     teal-tinted marsh windows (`glassPanes`), overhanging reed-thatch hipped roof with
  *     carved serpent-head ridge finials, reed-cloth curtains (`clothParts`), pierhead
  *     totem brazier & anti-fog oil lanterns (`emissive_glow` + `emissive_rune`), and
@@ -19,24 +20,26 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_lizardfolk_fen_dugout_landing';
 
-const VS = 0.1;
-const DIM_X = 128;
-const DIM_Y = 74;
-const DIM_Z = 104;
+const VS = 0.0625;
+const S = 1.6;
+const s = (v) => Math.round(v * S);
 
-// Exact occupied bounds: x = 4..123 (12.0m), z = 4..99 (9.6m)
-const OCC_X0 = 4;
-const OCC_X1 = 123;
-const OCC_Z0 = 4;
-const OCC_Z1 = 99;
+const DIM_X = 208;
+const DIM_Y = 124;
+const DIM_Z = 168;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 64.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 52.0
-const CX = 64;
-const CZ = 52;
+// Exact occupied bounds: x = 6..197 (12.00m), z = 6..158 (9.5625m)
+const OCC_X0 = s(4);   // 6
+const OCC_X1 = s(123); // 197
+const OCC_Z0 = s(4);   // 6
+const OCC_Z1 = s(99);  // 158
+
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 102.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 82.5
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -53,14 +56,18 @@ const P_FEN_MUD = paint('ashlar', 0x333e3b);
 const P_QUAY_DK = paint('ashlar', 0x3d4a47);
 const P_QUAY_MOSS = paint('ashlar', 0x456954);
 const P_QUAY_LT = paint('ashlar', 0x5c6e65);
+const P_QUAY_TRIM = paint('ashlar', 0x6f8278);
 const P_CYPRESS_DK = paint('timber', 0x473a2b);
 const P_CYPRESS_MID = paint('timber', 0x6b573e);
 const P_DECK_PLANK = paint('timber', 0x826f52);
+const P_BAMBOO_LT = paint('timber', 0x9c8861);
 const P_CANOE_WOOD = paint('timber', 0x7d5334);
 const P_MUD_PLASTER = paint('plaster', 0x948466);
 const P_MUD_SHADE = paint('plaster', 0x7a6c52);
-const P_THATCH_MAIN = paint('tile', 0x6b6043);
-const P_THATCH_DK = paint('tile', 0x544b34);
+const P_MUD_TRIM = paint('plaster', 0xa89878);
+const P_THATCH_MAIN = paint('thatch', 0x6b6043);
+const P_THATCH_DK = paint('thatch', 0x544b34);
+const P_THATCH_MOSS = paint('thatch', 0x516645);
 const P_REED_GREEN = paint('silk', 0x428059);
 const P_REED_DK = paint('silk', 0x2b573c);
 const P_TEAL_TRIM = paint('silk', 0x3c7369);
@@ -87,13 +94,13 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 14,
-  b: 68,
-  c: 14,
-  d: 64,
-  mid: 41,
-  grade: 14,
-  plate: 42,
+  a: s(14),
+  b: s(68),
+  c: s(14),
+  d: s(64),
+  mid: s(41),
+  grade: s(14),
+  plate: s(42),
 });
 
 export const interiorMeta = Object.freeze({
@@ -103,9 +110,9 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   door: Object.freeze({
     face: 'front',
-    x: toLocalX(41),
-    y: 1.4,
-    z: toLocalZ(64),
+    x: toLocalX(s(41)),
+    y: toLocalY(s(14)),
+    z: toLocalZ(s(64)),
     widthMeters: 1.8,
     heightMeters: 2.2,
   }),
@@ -114,8 +121,8 @@ export const interiorMeta = Object.freeze({
       id: 'fen_boathouse_keeper_cabin',
       name: '泥泽船埠值守木屋',
       story: 1,
-      floorY: 1.4,
-      ceilingY: 4.2,
+      floorY: toLocalY(s(14)),
+      ceilingY: toLocalY(s(42)),
       bounds: Object.freeze({ minX: -4.7, maxX: 0.2, minZ: -3.5, maxZ: 1.0 }),
     }),
   ]),
@@ -128,14 +135,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'fen_dugout_mooring_slip',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(76), toLocalZ(22)]),
-        Object.freeze([toLocalX(113), toLocalZ(22)]),
-        Object.freeze([toLocalX(113), toLocalZ(98)]),
-        Object.freeze([toLocalX(76), toLocalZ(98)]),
+        Object.freeze([toLocalX(s(76)), toLocalZ(s(22))]),
+        Object.freeze([toLocalX(s(113)), toLocalZ(s(22))]),
+        Object.freeze([toLocalX(s(113)), toLocalZ(s(98))]),
+        Object.freeze([toLocalX(s(76)), toLocalZ(s(98))]),
       ]),
-      bottomY: toLocalY(2),
-      levelY: toLocalY(10),
-      rimY: toLocalY(14),
+      bottomY: toLocalY(s(2)),
+      levelY: toLocalY(s(10)),
+      rimY: toLocalY(s(14)),
       waveM: 0.03,
     }),
   ]),
@@ -144,18 +151,18 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (4 teal-tinted marsh boathouse windows, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(23), toLocalY(27), toLocalZ(64.5)]), size: Object.freeze([1.1, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x88d4c4, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(58), toLocalY(27), toLocalZ(64.5)]), size: Object.freeze([1.1, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x88d4c4, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(14.5), toLocalY(27), toLocalZ(39)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x88d4c4, opacity: 0.48 }),
-  Object.freeze({ position: Object.freeze([toLocalX(67.5), toLocalY(27), toLocalZ(39)]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x88d4c4, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(23)), toLocalY(s(27)), toLocalZ(s(64.5))]), size: Object.freeze([1.1, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x88d4c4, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(58)), toLocalY(s(27)), toLocalZ(s(64.5))]), size: Object.freeze([1.1, 1.0]), rotation: Object.freeze([0, 0, 0]), tint: 0x88d4c4, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(14.5)), toLocalY(s(27)), toLocalZ(s(39))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x88d4c4, opacity: 0.48 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(67.5)), toLocalY(s(27)), toLocalZ(s(39))]), size: Object.freeze([1.4, 1.0]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x88d4c4, opacity: 0.48 }),
 ]);
 
 // ---- Cloth Parts (4 reed-cloth rain curtains & marsh-teal pennants) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(26), toLocalY(39), toLocalZ(72.5)]), size: Object.freeze([0.75, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b695e, pin: 'top', amplitude: 0.09, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(56), toLocalY(39), toLocalZ(72.5)]), size: Object.freeze([0.75, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xd1c9ad, pin: 'top', amplitude: 0.09, phase: 1.5 }),
-  Object.freeze({ position: Object.freeze([toLocalX(74), toLocalY(39), toLocalZ(75.5)]), size: Object.freeze([0.7, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b695e, pin: 'top', amplitude: 0.09, phase: 3.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(114), toLocalY(39), toLocalZ(75.5)]), size: Object.freeze([0.7, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: 0xd1c9ad, pin: 'top', amplitude: 0.09, phase: 4.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(26)), toLocalY(s(39)), toLocalZ(s(72.5))]), size: Object.freeze([0.75, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b695e, pin: 'top', amplitude: 0.09, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(56)), toLocalY(s(39)), toLocalZ(s(72.5))]), size: Object.freeze([0.75, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xd1c9ad, pin: 'top', amplitude: 0.09, phase: 1.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(74)), toLocalY(s(39)), toLocalZ(s(75.5))]), size: Object.freeze([0.7, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b695e, pin: 'top', amplitude: 0.09, phase: 3.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(s(114)), toLocalY(s(39)), toLocalZ(s(75.5))]), size: Object.freeze([0.7, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: 0xd1c9ad, pin: 'top', amplitude: 0.09, phase: 4.5 }),
 ]);
 
 // ---- Kinetic Parts (4 local-space child bones, ZERO double-offset) ----
@@ -165,8 +172,8 @@ export const kineticParts = Object.freeze([
     node: 'moored_dugout_canoe',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(94), toLocalY(10), toLocalZ(58)]),
-    position: Object.freeze([toLocalX(94), toLocalY(10), toLocalZ(58)]),
+    pivot: Object.freeze([toLocalX(s(94)), toLocalY(s(10)), toLocalZ(s(58))]),
+    position: Object.freeze([toLocalX(s(94)), toLocalY(s(10)), toLocalZ(s(58))]),
     rangeRad: 0.07,
     speed: 1.1,
   }),
@@ -175,8 +182,8 @@ export const kineticParts = Object.freeze([
     node: 'jetty_fog_lantern',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(94), toLocalY(41), toLocalZ(74)]),
-    position: Object.freeze([toLocalX(94), toLocalY(41), toLocalZ(74)]),
+    pivot: Object.freeze([toLocalX(s(94)), toLocalY(s(41)), toLocalZ(s(74))]),
+    position: Object.freeze([toLocalX(s(94)), toLocalY(s(41)), toLocalZ(s(74))]),
     rangeRad: 0.16,
     speed: 1.45,
   }),
@@ -186,8 +193,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(32), toLocalY(15), toLocalZ(63)]),
-    position: Object.freeze([toLocalX(32), toLocalY(15), toLocalZ(63)]),
+    pivot: Object.freeze([toLocalX(s(32)), toLocalY(s(15)), toLocalZ(s(63))]),
+    position: Object.freeze([toLocalX(s(32)), toLocalY(s(15)), toLocalZ(s(63))]),
     rangeRad: 1.45,
     speed: 1.25,
   }),
@@ -196,8 +203,8 @@ export const kineticParts = Object.freeze([
     node: 'marsh_bone_chime',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(56), toLocalY(41), toLocalZ(73)]),
-    position: Object.freeze([toLocalX(56), toLocalY(41), toLocalZ(73)]),
+    pivot: Object.freeze([toLocalX(s(56)), toLocalY(s(41)), toLocalZ(s(73))]),
+    position: Object.freeze([toLocalX(s(56)), toLocalY(s(41)), toLocalZ(s(73))]),
     rangeRad: 0.65,
     speed: 0.85,
   }),
@@ -217,11 +224,11 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_boathouse_door', toLocalX(41), toLocalY(14), toLocalZ(71), toLocalX(41), toLocalY(14), toLocalZ(64), toLocalX(41), toLocalY(14), toLocalZ(56), 'boathouse_door_leaf'),
-    makeSocket('sock_dugout_mooring', toLocalX(72), toLocalY(14), toLocalZ(58), toLocalX(75), toLocalY(14), toLocalZ(58), toLocalX(69), toLocalY(14), toLocalZ(64), 'moored_dugout_canoe'),
-    makeSocket('sock_jetty_bench', toLocalX(58), toLocalY(14), toLocalZ(76), toLocalX(58), toLocalY(14), toLocalZ(73), toLocalX(58), toLocalY(14), toLocalZ(80)),
-    makeSocket('sock_fen_channel', toLocalX(72), toLocalY(14), toLocalZ(82), toLocalX(75), toLocalY(14), toLocalZ(82), toLocalX(68), toLocalY(14), toLocalZ(86)),
-    makeSocket('sock_pierhead_brazier', toLocalX(70), toLocalY(14), toLocalZ(86), toLocalX(73), toLocalY(14), toLocalZ(89), toLocalX(66), toLocalY(14), toLocalZ(84)),
+    makeSocket('sock_boathouse_door', toLocalX(s(41)), toLocalY(s(14)), toLocalZ(s(71)), toLocalX(s(41)), toLocalY(s(14)), toLocalZ(s(64)), toLocalX(s(41)), toLocalY(s(14)), toLocalZ(s(56)), 'boathouse_door_leaf'),
+    makeSocket('sock_dugout_mooring', toLocalX(s(72)), toLocalY(s(14)), toLocalZ(s(58)), toLocalX(s(75)), toLocalY(s(14)), toLocalZ(s(58)), toLocalX(s(69)), toLocalY(s(14)), toLocalZ(s(64)), 'moored_dugout_canoe'),
+    makeSocket('sock_jetty_bench', toLocalX(s(58)), toLocalY(s(14)), toLocalZ(s(76)), toLocalX(s(58)), toLocalY(s(14)), toLocalZ(s(73)), toLocalX(s(58)), toLocalY(s(14)), toLocalZ(s(80))),
+    makeSocket('sock_fen_channel', toLocalX(s(72)), toLocalY(s(14)), toLocalZ(s(82)), toLocalX(s(75)), toLocalY(s(14)), toLocalZ(s(82)), toLocalX(s(68)), toLocalY(s(14)), toLocalZ(s(86))),
+    makeSocket('sock_pierhead_brazier', toLocalX(s(70)), toLocalY(s(14)), toLocalZ(s(86)), toLocalX(s(73)), toLocalY(s(14)), toLocalZ(s(89)), toLocalX(s(66)), toLocalY(s(14)), toLocalZ(s(84))),
   ]),
 });
 
@@ -234,32 +241,32 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_boathouse_door',
       node: 'boathouse_door_leaf',
-      at: Object.freeze([toLocalX(41), toLocalY(24), toLocalZ(63)]),
+      at: Object.freeze([toLocalX(s(41)), toLocalY(s(24)), toLocalZ(s(63))]),
     }),
     Object.freeze({
       id: 'port_dugout_canoe_moor',
       kind: 'control',
       socket: 'sock_dugout_mooring',
       node: 'moored_dugout_canoe',
-      at: Object.freeze([toLocalX(94), toLocalY(12), toLocalZ(58)]),
+      at: Object.freeze([toLocalX(s(94)), toLocalY(s(12)), toLocalZ(s(58))]),
     }),
     Object.freeze({
       id: 'port_jetty_angler_seat',
       kind: 'seat',
       socket: 'sock_jetty_bench',
-      at: Object.freeze([toLocalX(58), toLocalY(18), toLocalZ(72)]),
+      at: Object.freeze([toLocalX(s(58)), toLocalY(s(18)), toLocalZ(s(72))]),
     }),
     Object.freeze({
       id: 'port_fen_mooring_water',
       kind: 'water',
       socket: 'sock_fen_channel',
-      at: Object.freeze([toLocalX(94), toLocalY(10), toLocalZ(82)]),
+      at: Object.freeze([toLocalX(s(94)), toLocalY(s(10)), toLocalZ(s(82))]),
     }),
     Object.freeze({
       id: 'port_pierhead_beacon',
       kind: 'light',
       socket: 'sock_pierhead_brazier',
-      at: Object.freeze([toLocalX(73), toLocalY(24), toLocalZ(90)]),
+      at: Object.freeze([toLocalX(s(73)), toLocalY(s(24)), toLocalZ(s(90))]),
     }),
   ]),
 });
@@ -318,62 +325,57 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildDugoutCanoeBuffers(lodStep) {
-  // Carved pointed-prow marsh-cypress dugout canoe (1.4m wide x 4.4m long)
-  const sg = new VoxelCraftGrid(14, 7, 44, { voxelSizeMeters: VS });
-  for (let z = 0; z < 44; z += 1) {
-    const t = Math.abs(z - 21.5) / 22.0;
-    const halfW = Math.max(1, Math.round(6 * Math.pow(1 - t * t, 0.7)));
-    const x0 = 7 - halfW;
-    const x1 = 6 + halfW;
-    // Keel & curved outer hull
-    sg.box(x0, 0, z, x1, 3, z, P_CANOE_WOOD, 'wood_planks');
-    if (z > 5 && z < 38 && halfW >= 3) {
-      // Hollow interior cockpit
-      sg.clearBox(x0 + 2, 2, z, x1 - 2, 3, z);
+  // Carved pointed-prow marsh-cypress dugout canoe (1.375m wide x 4.375m long at VS = 0.0625)
+  const sg = new VoxelCraftGrid(22, 12, 70, { voxelSizeMeters: VS });
+  for (let z = 0; z < 70; z += 1) {
+    const t = Math.abs(z - 34.5) / 35.0;
+    const halfW = Math.max(1, Math.round(9.5 * Math.pow(1 - t * t, 0.7)));
+    const x0 = 11 - halfW;
+    const x1 = 10 + halfW;
+    sg.box(x0, 0, z, x1, 5, z, P_CANOE_WOOD, 'wood_planks');
+    if (z > 8 && z < 61 && halfW >= 4) {
+      sg.clearBox(x0 + 3, 3, z, x1 - 3, 5, z);
     }
-    // Upturned pointed bow & stern prows
-    if (z <= 4 || z >= 39) {
-      sg.box(6, 4, z, 7, 5, z, P_CYPRESS_DK, 'wood_planks');
+    if (z <= 7 || z >= 62) {
+      sg.box(9, 6, z, 12, 8, z, P_CYPRESS_DK, 'wood_planks');
     }
   }
   // Cross-thwart seats & resting wooden paddle
-  sg.box(3, 3, 14, 10, 3, 16, P_DECK_PLANK, 'wood_planks');
-  sg.box(3, 3, 27, 10, 3, 29, P_DECK_PLANK, 'wood_planks');
-  sg.box(8, 4, 15, 9, 4, 31, P_BONE_LIGHT, 'wood_planks');
-  // Center hull waterline around y = 0 (localY = -0.2..+0.4)
+  sg.box(5, 5, 22, 16, 5, 25, P_DECK_PLANK, 'wood_planks');
+  sg.box(5, 5, 43, 16, 5, 46, P_DECK_PLANK, 'wood_planks');
+  sg.box(13, 6, 24, 14, 6, 49, P_BONE_LIGHT, 'wood_planks');
   return meshLocalGrid(sg, lodStep, 0, -0.2, 0);
 }
 
 function buildFogLanternBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_OIL_GLOW, 'emissive_glow');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(3, 10, 3, 6, 13, 6, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_BRONZE, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_OIL_GLOW, 'emissive_glow');
+  sg.box(2, 1, 2, 7, 2, 7, P_BRONZE, 'forged_metal');
+  sg.box(3, 0, 3, 6, 0, 6, P_IRON_DK, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
 }
 
 function buildBoathouseDoorBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(11, 21, 2, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 10, 20, 1, P_CYPRESS_DK, 'wood_planks');
-  sg.box(1, 2, 0, 9, 18, 1, P_CYPRESS_MID, 'wood_planks');
-  // Horizontal lashed bamboo & teal trim bands
-  sg.box(0, 5, 0, 10, 6, 1, P_TEAL_TRIM, 'wood_planks');
-  sg.box(0, 14, 0, 10, 15, 1, P_TEAL_TRIM, 'wood_planks');
-  sg.box(8, 9, 1, 9, 11, 1, P_BONE_LIGHT, 'stone_masonry');
+  const sg = new VoxelCraftGrid(18, 34, 3, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 17, 33, 2, P_CYPRESS_DK, 'wood_planks');
+  sg.box(2, 3, 0, 15, 30, 2, P_CYPRESS_MID, 'wood_planks');
+  sg.box(0, 8, 0, 17, 10, 2, P_TEAL_TRIM, 'wood_planks');
+  sg.box(0, 22, 0, 17, 24, 2, P_TEAL_TRIM, 'wood_planks');
+  sg.box(13, 14, 2, 15, 18, 2, P_BONE_LIGHT, 'stone_masonry');
   return meshLocalGrid(sg, lodStep, 0.55, 0, 0);
 }
 
 function buildBoneChimeBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(6, 10, 6, { voxelSizeMeters: VS });
-  sg.box(2, 8, 2, 3, 9, 3, P_CYPRESS_DK, 'wood_planks');
-  sg.box(1, 7, 1, 4, 7, 4, P_TEAL_TRIM, 'wood_planks');
-  sg.box(1, 2, 1, 1, 6, 1, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(4, 3, 1, 4, 6, 1, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(1, 3, 4, 1, 6, 4, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(4, 2, 4, 4, 6, 4, P_BONE_LIGHT, 'stone_masonry');
-  sg.box(2, 0, 2, 3, 2, 3, P_SPIRIT_RUNE, 'emissive_rune');
+  const sg = new VoxelCraftGrid(10, 16, 10, { voxelSizeMeters: VS });
+  sg.box(4, 13, 4, 5, 15, 5, P_CYPRESS_DK, 'wood_planks');
+  sg.box(2, 11, 2, 7, 12, 7, P_TEAL_TRIM, 'wood_planks');
+  sg.box(2, 3, 2, 2, 10, 2, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(7, 4, 2, 7, 10, 2, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(2, 4, 7, 2, 10, 7, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(7, 3, 7, 7, 10, 7, P_BONE_LIGHT, 'stone_masonry');
+  sg.box(3, 0, 3, 6, 3, 6, P_SPIRIT_RUNE, 'emissive_rune');
   return meshLocalGrid(sg, lodStep, 0, -0.9, 0);
 }
 
@@ -382,10 +384,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pCanoe = [toLocalX(94), toLocalY(10), toLocalZ(58)];
-  const pLantern = [toLocalX(94), toLocalY(41), toLocalZ(74)];
-  const pDoor = [toLocalX(32), toLocalY(15), toLocalZ(63)];
-  const pChime = [toLocalX(56), toLocalY(41), toLocalZ(73)];
+  const pCanoe = [toLocalX(s(94)), toLocalY(s(10)), toLocalZ(s(58))];
+  const pLantern = [toLocalX(s(94)), toLocalY(s(41)), toLocalZ(s(74))];
+  const pDoor = [toLocalX(s(32)), toLocalY(s(15)), toLocalZ(s(63))];
+  const pChime = [toLocalX(s(56)), toLocalY(s(41)), toLocalZ(s(73))];
 
   handle.object3D.children.push(
     {
@@ -455,163 +457,204 @@ function drawLine6Connected(g, x0, y0, z0, x1, y1, z1, colorFn, mat, thickness =
 }
 
 function sculptLizardfolkFenDugoutLanding(g) {
-  const DECK_Y = 14;
-  const PLATE_Y = 42;
+  const DECK_Y = s(14);   // 22
+  const PLATE_Y = s(42);  // 67
+  const CAB_X0 = s(14);   // 22
+  const CAB_X1 = s(68);   // 109
+  const CAB_Z0 = s(14);   // 22
+  const CAB_Z1 = s(64);   // 102
 
-  // 1. Ground-flush Dark Fen Riverbed (y = 0..1, ZERO baked water_surface voxels!)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_FEN_MUD, 'stone_masonry');
+  // 1. Ground-flush Dark Fen Riverbed (y = 0..2, ZERO baked water_surface voxels!)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_FEN_MUD, 'stone_masonry');
 
-  // 2. West Moss-Stone Quay Embankment & North/East Slip Retaining Walls (y = 2..14)
-  // West main quay supporting keeper cabin & front deck (x = 4..74, z = 4..76)
-  g.box(4, 2, 4, 74, 12, 76, P_QUAY_DK, 'stone_masonry');
-  g.box(4, 10, 4, 74, 13, 76, P_QUAY_MOSS, 'stone_masonry');
-  // North bank retaining wall behind East mooring slip (x = 75..123, z = 4..21)
-  g.box(75, 2, 4, 123, 13, 21, P_QUAY_DK, 'stone_masonry');
-  g.box(75, 11, 4, 123, 13, 21, P_QUAY_MOSS, 'stone_masonry');
-  // East narrow bank edge beside mooring slip (x = 116..123, z = 22..99)
-  g.box(116, 2, 22, 123, 13, 99, P_QUAY_DK, 'stone_masonry');
-  g.box(116, 11, 22, 123, 13, 99, P_QUAY_MOSS, 'stone_masonry');
+  // 2. West Moss-Stone Quay Embankment & North/East Slip Retaining Walls (y = 3..DECK_Y-1)
+  g.box(OCC_X0, 3, OCC_Z0, s(74), s(12), s(76), P_QUAY_DK, 'stone_masonry');
+  g.box(OCC_X0, s(10), OCC_Z0, s(74), DECK_Y - 1, s(76), P_QUAY_MOSS, 'stone_masonry');
+  // North bank retaining wall behind East mooring slip
+  g.box(s(75), 3, OCC_Z0, OCC_X1, DECK_Y - 1, s(21), P_QUAY_DK, 'stone_masonry');
+  g.box(s(75), s(11), OCC_Z0, OCC_X1, DECK_Y - 1, s(21), P_QUAY_MOSS, 'stone_masonry');
+  // East narrow bank edge beside mooring slip
+  g.box(s(116), 3, s(22), OCC_X1, DECK_Y - 1, OCC_Z1, P_QUAY_DK, 'stone_masonry');
+  g.box(s(116), s(11), s(22), OCC_X1, DECK_Y - 1, OCC_Z1, P_QUAY_MOSS, 'stone_masonry');
 
-  // West-front stepped stone landing stairs descending to shore (x = 18..48, z = 77..92)
-  for (let s = 0; s < 6; s += 1) {
-    const sy = DECK_Y - 2 * s;
-    const sz0 = 77 + s * 2;
-    g.box(18, 2, sz0, 48, Math.max(2, sy), sz0 + 2, (s % 2 === 0) ? P_QUAY_LT : P_QUAY_DK, 'stone_masonry');
+  // West-front stepped stone landing stairs descending to shore
+  for (let st = 0; st < 8; st += 1) {
+    const sy = Math.max(3, DECK_Y - Math.round(st * 2.4));
+    const sz0 = s(77) + st * 3;
+    g.box(s(18), 3, sz0, s(48), sy, sz0 + 2, (st % 2 === 0) ? P_QUAY_LT : P_QUAY_DK, 'stone_masonry');
   }
 
-  // 3. Stilt Timber Jetty Decking & Deep Cypress Pilings around East Mooring Slip (y = 14)
-  // Main cabin & jetty plank floor (x = 8..76, z = 8..76)
-  for (let z = 8; z <= 76; z += 1) {
-    g.box(8, DECK_Y, z, 76, DECK_Y, z, (z % 3 === 0) ? P_CYPRESS_MID : P_DECK_PLANK, 'wood_planks');
+  // 3. Stilt Timber Jetty Decking & Deep Cypress Pilings around East Mooring Slip (y = DECK_Y-1..DECK_Y)
+  for (let z = s(8); z <= s(76); z += 1) {
+    g.box(s(8), DECK_Y - 1, z, s(76), DECK_Y, z, (z % 4 === 0) ? P_CYPRESS_MID : P_DECK_PLANK, 'wood_planks');
   }
-  // West-side mooring pier extending along +Z (x = 66..76, z = 77..94) supported by deep pilings
-  for (let z = 77; z <= 94; z += 1) {
-    g.box(66, DECK_Y, z, 76, DECK_Y, z, (z % 3 === 0) ? P_CYPRESS_MID : P_DECK_PLANK, 'wood_planks');
+  // West-side mooring pier extending along +Z
+  for (let z = s(77); z <= s(94); z += 1) {
+    g.box(s(66), DECK_Y - 1, z, s(76), DECK_Y, z, (z % 4 === 0) ? P_CYPRESS_MID : P_DECK_PLANK, 'wood_planks');
   }
-  // East finger-pier & North slip walkway (x = 75..119, z = 14..22 and x = 112..119, z = 22..94)
-  g.box(75, DECK_Y, 14, 119, DECK_Y, 22, P_DECK_PLANK, 'wood_planks');
-  g.box(112, DECK_Y, 22, 119, DECK_Y, 94, P_DECK_PLANK, 'wood_planks');
+  // East finger-pier & North slip walkway
+  g.box(s(75), DECK_Y - 1, s(14), s(119), DECK_Y, s(22), P_DECK_PLANK, 'wood_planks');
+  g.box(s(112), DECK_Y - 1, s(22), s(119), DECK_Y, s(94), P_DECK_PLANK, 'wood_planks');
+  // Trim curb along mooring slip edge
+  g.box(s(75), DECK_Y, s(22), s(76), DECK_Y + 1, s(94), P_BAMBOO_LT, 'wood_planks');
+  g.box(s(112), DECK_Y, s(22), s(113), DECK_Y + 1, s(94), P_BAMBOO_LT, 'wood_planks');
 
   // Heavy Cypress Stilt Pilings grounded to y = 0 along both sides of the mooring slip
-  for (const pz of [22, 40, 58, 76, 92]) {
-    g.box(73, 0, pz - 1, 75, 19, pz + 1, P_CYPRESS_DK, 'wood_planks');
-    g.box(113, 0, pz - 1, 115, 19, pz + 1, P_CYPRESS_DK, 'wood_planks');
+  for (const oldPz of [22, 40, 58, 76, 92]) {
+    const pz = s(oldPz);
+    g.box(s(73), 0, pz - 2, s(75) + 1, s(19), pz + 2, P_CYPRESS_DK, 'wood_planks');
+    g.box(s(113), 0, pz - 2, s(115) + 1, s(19), pz + 2, P_CYPRESS_DK, 'wood_planks');
   }
   // Extra support pilings under West pierhead
-  g.box(66, 0, 82, 68, 14, 84, P_CYPRESS_DK, 'wood_planks');
-  g.box(66, 0, 91, 68, 14, 93, P_CYPRESS_DK, 'wood_planks');
+  g.box(s(66), 0, s(82), s(68) + 1, DECK_Y, s(84) + 1, P_CYPRESS_DK, 'wood_planks');
+  g.box(s(66), 0, s(91), s(68) + 1, DECK_Y, s(93) + 1, P_CYPRESS_DK, 'wood_planks');
 
-  // Pierhead Totem Brazier Pillar at West jetty tip (x = 70..75, z = 88..93, y = 15..26)
-  g.box(70, 15, 88, 75, 22, 93, P_QUAY_LT, 'stone_masonry');
-  g.box(72, 17, 92, 73, 18, 93, P_SPIRIT_RUNE, 'emissive_rune');
-  g.box(70, 23, 88, 75, 24, 93, P_IRON_DK, 'forged_metal');
-  g.box(72, 24, 90, 73, 26, 91, P_OIL_GLOW, 'emissive_glow');
+  // Pierhead Totem Brazier Pillar at West jetty tip
+  g.box(s(70), DECK_Y + 1, s(88), s(75), s(22), s(93), P_QUAY_LT, 'stone_masonry');
+  g.box(s(72), s(17), s(92), s(73) + 1, s(18) + 1, s(93) + 1, P_SPIRIT_RUNE, 'emissive_rune');
+  g.box(s(70), s(23), s(88), s(75), s(24) + 1, s(93), P_IRON_DK, 'forged_metal');
+  g.box(s(72), s(24), s(90), s(73) + 1, s(26) + 1, s(91) + 1, P_OIL_GLOW, 'emissive_glow');
 
-  // East Pierhead Navigation Oil-Lamp Post (x = 114..116, z = 90..92, y = 15..34)
-  g.box(114, 15, 90, 116, 33, 92, P_CYPRESS_DK, 'wood_planks');
-  g.box(113, 30, 89, 117, 30, 93, P_BRONZE, 'forged_metal');
-  g.box(114, 28, 90, 115, 29, 91, P_OIL_GLOW, 'emissive_glow');
-  g.box(113, 27, 89, 117, 27, 93, P_BRONZE, 'forged_metal');
+  // East Pierhead Navigation Oil-Lamp Post
+  g.box(s(114), DECK_Y + 1, s(90), s(116), s(33), s(92), P_CYPRESS_DK, 'wood_planks');
+  g.box(s(113), s(30), s(89), s(117), s(30) + 1, s(93), P_BRONZE, 'forged_metal');
+  g.box(s(114), s(28), s(90), s(115) + 1, s(29) + 1, s(91) + 1, P_OIL_GLOW, 'emissive_glow');
+  g.box(s(113), s(27), s(89), s(117), s(27) + 1, s(93), P_BRONZE, 'forged_metal');
 
   // Marsh Reed & Cattail Clumps growing along wet quay edges
   for (const [rx, rz, rh] of [[8, 80, 12], [11, 88, 10], [54, 86, 11], [119, 32, 13], [120, 52, 11], [119, 72, 14], [120, 88, 10]]) {
-    g.box(rx, 2, rz, rx + 1, 2 + rh, rz + 1, P_REED_GREEN, 'wood_planks');
-    g.box(rx + 1, 2, rz + 1, rx + 2, 2 + rh - 3, rz + 2, P_REED_DK, 'wood_planks');
+    g.box(s(rx), 3, s(rz), s(rx) + 2, 3 + s(rh), s(rz) + 2, P_REED_GREEN, 'wood_planks');
+    g.box(s(rx) + 2, 3, s(rz) + 2, s(rx) + 3, 3 + s(rh - 3), s(rz) + 3, P_REED_DK, 'wood_planks');
   }
 
-  // 4. Keeper Gear Cabin (x = 14..68, z = 14..64, y = 15..42)
-  g.box(14, 15, 14, 68, PLATE_Y, 64, P_MUD_PLASTER, 'plaster_wall');
-  g.clearBox(17, 15, 17, 65, PLATE_Y - 1, 61);
+  // 4. Keeper Gear Cabin (x = 22..109, z = 22..102, y = 23..67)
+  g.box(CAB_X0, DECK_Y + 1, CAB_Z0, CAB_X1, PLATE_Y, CAB_Z1, P_MUD_PLASTER, 'plaster_wall');
+  g.clearBox(CAB_X0 + 4, DECK_Y + 1, CAB_Z0 + 4, CAB_X1 - 4, PLATE_Y - 2, CAB_Z1 - 4);
   // Lower weathered cypress plank dado & bamboo vertical corner/rib posts
-  g.box(14, 15, 14, 68, 21, 16, P_CYPRESS_MID, 'wood_planks');
-  g.box(14, 15, 62, 68, 21, 64, P_CYPRESS_MID, 'wood_planks');
-  g.box(14, 15, 14, 16, 21, 64, P_CYPRESS_MID, 'wood_planks');
-  g.box(66, 15, 14, 68, 21, 64, P_CYPRESS_MID, 'wood_planks');
-  for (const tx of [14, 30, 50, 66]) {
-    g.box(tx, 15, 62, tx + 2, PLATE_Y, 64, P_CYPRESS_DK, 'wood_planks');
-    g.box(tx, 15, 14, tx + 2, PLATE_Y, 16, P_CYPRESS_DK, 'wood_planks');
+  const dadoTop = s(21);
+  g.box(CAB_X0, DECK_Y + 1, CAB_Z0, CAB_X1, dadoTop, CAB_Z0 + 3, P_CYPRESS_MID, 'wood_planks');
+  g.box(CAB_X0, DECK_Y + 1, CAB_Z1 - 3, CAB_X1, dadoTop, CAB_Z1, P_CYPRESS_MID, 'wood_planks');
+  g.box(CAB_X0, DECK_Y + 1, CAB_Z0, CAB_X0 + 3, dadoTop, CAB_Z1, P_CYPRESS_MID, 'wood_planks');
+  g.box(CAB_X1 - 3, DECK_Y + 1, CAB_Z0, CAB_X1, dadoTop, CAB_Z1, P_CYPRESS_MID, 'wood_planks');
+  for (const oldTx of [14, 30, 50, 66]) {
+    const tx = s(oldTx);
+    g.box(tx, DECK_Y + 1, CAB_Z1 - 3, tx + 3, PLATE_Y, CAB_Z1, P_CYPRESS_DK, 'wood_planks');
+    g.box(tx, DECK_Y + 1, CAB_Z0, tx + 3, PLATE_Y, CAB_Z0 + 3, P_CYPRESS_DK, 'wood_planks');
   }
-  for (const tz of [14, 38, 62]) {
-    g.box(14, 15, tz, 16, PLATE_Y, tz + 2, P_CYPRESS_DK, 'wood_planks');
-    g.box(66, 15, tz, 68, PLATE_Y, tz + 2, P_CYPRESS_DK, 'wood_planks');
+  for (const oldTz of [14, 38, 62]) {
+    const tz = s(oldTz);
+    g.box(CAB_X0, DECK_Y + 1, tz, CAB_X0 + 3, PLATE_Y, tz + 3, P_CYPRESS_DK, 'wood_planks');
+    g.box(CAB_X1 - 3, DECK_Y + 1, tz, CAB_X1, PLATE_Y, tz + 3, P_CYPRESS_DK, 'wood_planks');
   }
 
-  // Front +Z Cabin Doorway (clear opening x = 32..49, y = 15..36, z = 62..64)
-  g.clearBox(32, 15, 62, 49, 36, 64);
-  g.box(31, 37, 62, 50, 39, 65, P_CYPRESS_DK, 'wood_planks');
-  // Carved turquoise marsh-spirit rune plaque over front door (emissive_rune 2x2x2)
-  g.box(39, 38, 64, 42, 41, 65, P_TEAL_TRIM, 'wood_planks');
-  g.box(40, 39, 64, 41, 40, 65, P_SPIRIT_RUNE, 'emissive_rune');
+  // ArchitecturalRelief: stepped piers & carved arch rings across all 4 cabin facades
+  const frontFrame = wallFrame(g, 'front', CAB_Z1);
+  for (const pu of [CAB_X0 + 3, s(30) + 1, s(50) + 1, CAB_X1 - 3]) {
+    steppedPier(frontFrame, { center: pu, base: DECK_Y + 1, spring: PLATE_Y - 2, half: 2, stone: P_CYPRESS_DK, trim: P_BAMBOO_LT });
+  }
+  archRing(frontFrame, { center: s(41), spring: s(33), radius: 13, thickness: 3, depth: 2, stone: P_MUD_TRIM, joint: P_CYPRESS_DK, key: P_BONE_LIGHT });
+
+  const rearFrame = wallFrame(g, 'rear', CAB_Z0);
+  for (const pu of [CAB_X0 + 3, s(30) + 1, s(50) + 1, CAB_X1 - 3]) {
+    steppedPier(rearFrame, { center: pu, base: DECK_Y + 1, spring: PLATE_Y - 2, half: 2, stone: P_CYPRESS_DK, trim: P_BAMBOO_LT });
+  }
+  archRing(rearFrame, { center: s(41), spring: s(28), radius: 12, thickness: 2, depth: 2, stone: P_MUD_TRIM, joint: P_CYPRESS_DK, key: P_BONE_LIGHT });
+
+  const leftFrame = wallFrame(g, 'left', CAB_X0);
+  for (const pu of [CAB_Z0 + 3, s(30), s(48), CAB_Z1 - 3]) {
+    steppedPier(leftFrame, { center: pu, base: DECK_Y + 1, spring: PLATE_Y - 2, half: 2, stone: P_CYPRESS_DK, trim: P_BAMBOO_LT });
+  }
+  archRing(leftFrame, { center: s(39), spring: s(28), radius: 10, thickness: 2, depth: 2, stone: P_MUD_TRIM, joint: P_CYPRESS_DK, key: P_BONE_LIGHT });
+
+  const rightFrame = wallFrame(g, 'right', CAB_X1);
+  for (const pu of [CAB_Z0 + 3, s(30), s(48), CAB_Z1 - 3]) {
+    steppedPier(rightFrame, { center: pu, base: DECK_Y + 1, spring: PLATE_Y - 2, half: 2, stone: P_CYPRESS_DK, trim: P_BAMBOO_LT });
+  }
+  archRing(rightFrame, { center: s(39), spring: s(28), radius: 10, thickness: 2, depth: 2, stone: P_MUD_TRIM, joint: P_CYPRESS_DK, key: P_BONE_LIGHT });
+
+  // Front +Z Cabin Doorway (clear opening x = 51..78, y = 23..58, z = 99..104)
+  g.clearBox(s(32), DECK_Y + 1, CAB_Z1 - 3, s(49), s(36), CAB_Z1 + 3);
+  g.box(s(31), s(37), CAB_Z1 - 3, s(50), s(39), CAB_Z1 + 2, P_CYPRESS_DK, 'wood_planks');
+  // Carved turquoise marsh-spirit rune plaque over front door (emissive_rune)
+  g.box(s(39), s(38), CAB_Z1, s(42) + 1, s(41), CAB_Z1 + 2, P_TEAL_TRIM, 'wood_planks');
+  g.box(s(40), s(39), CAB_Z1, s(41) + 1, s(40) + 1, CAB_Z1 + 2, P_SPIRIT_RUNE, 'emissive_rune');
 
   // Four Facade Slit/Latticed Marsh Windows
   for (const [wx0, wx1] of [[19, 27], [54, 62]]) {
-    g.clearBox(wx0, 23, 62, wx1, 31, 64);
-    g.box(Math.floor((wx0 + wx1) / 2), 23, 63, Math.floor((wx0 + wx1) / 2), 31, 63, P_CYPRESS_DK, 'wood_planks');
+    g.clearBox(s(wx0), s(23), CAB_Z1 - 3, s(wx1), s(31), CAB_Z1 + 2);
+    const wmx = Math.floor((s(wx0) + s(wx1)) / 2);
+    g.box(wmx, s(23), CAB_Z1 - 1, wmx + 1, s(31), CAB_Z1 - 1, P_CYPRESS_DK, 'wood_planks');
+    g.box(s(wx0) - 1, s(22), CAB_Z1 - 1, s(wx1) + 1, s(22), CAB_Z1 + 2, P_BAMBOO_LT, 'wood_planks');
   }
-  g.clearBox(14, 23, 33, 16, 31, 45);
-  g.box(15, 23, 39, 15, 31, 39, P_CYPRESS_DK, 'wood_planks');
-  g.clearBox(66, 23, 33, 68, 31, 45);
-  g.box(67, 23, 39, 67, 31, 39, P_CYPRESS_DK, 'wood_planks');
-  g.clearBox(33, 23, 14, 49, 31, 16);
-  g.box(41, 23, 15, 41, 31, 15, P_CYPRESS_DK, 'wood_planks');
+  g.clearBox(CAB_X0 - 2, s(23), s(33), CAB_X0 + 3, s(31), s(45));
+  g.box(CAB_X0 + 1, s(23), s(39), CAB_X0 + 1, s(31), s(39) + 1, P_CYPRESS_DK, 'wood_planks');
+  g.clearBox(CAB_X1 - 3, s(23), s(33), CAB_X1 + 2, s(31), s(45));
+  g.box(CAB_X1 - 1, s(23), s(39), CAB_X1 - 1, s(31), s(39) + 1, P_CYPRESS_DK, 'wood_planks');
+  g.clearBox(s(33), s(23), CAB_Z0 - 2, s(49), s(31), CAB_Z0 + 3);
+  g.box(s(41), s(23), CAB_Z0 + 1, s(41) + 1, s(31), CAB_Z0 + 1, P_CYPRESS_DK, 'wood_planks');
 
   // Interior Stone Warming Hearth, Flue & Rattan Gear Baskets
-  g.box(19, 15, 19, 28, 25, 27, P_QUAY_DK, 'stone_masonry');
-  g.clearBox(22, 17, 24, 25, 22, 27);
-  g.box(23, 17, 24, 24, 18, 25, P_OIL_GLOW, 'emissive_glow');
-  g.box(21, 25, 20, 26, 65, 25, P_MUD_SHADE, 'stone_masonry');
+  g.box(s(19), DECK_Y + 1, s(19), s(28), s(25), s(27), P_QUAY_DK, 'stone_masonry');
+  g.clearBox(s(22), s(17), s(24), s(25), s(22), s(27));
+  g.box(s(23), s(17), s(24), s(24) + 1, s(18) + 1, s(25) + 1, P_OIL_GLOW, 'emissive_glow');
+  g.box(s(21), s(25), s(20), s(26), s(65), s(25), P_MUD_SHADE, 'stone_masonry');
+  g.box(s(20), s(64), s(19), s(27), s(65), s(26), P_QUAY_TRIM, 'stone_masonry');
   // Interior wooden oar rack & baskets on East wall
-  g.box(58, 15, 20, 63, 22, 25, P_THATCH_MAIN, 'wood_planks');
-  g.box(58, 15, 48, 63, 21, 53, P_THATCH_DK, 'wood_planks');
+  g.box(s(58), DECK_Y + 1, s(20), s(63), s(22), s(25), P_THATCH_MAIN, 'wood_planks');
+  g.box(s(58), DECK_Y + 1, s(48), s(63), s(21), s(53), P_THATCH_DK, 'wood_planks');
 
   // Front Deck Angler Bench & Lean-To Bone Fish Spears
-  g.box(52, 17, 71, 64, 18, 74, P_DECK_PLANK, 'wood_planks');
-  g.box(53, 15, 72, 54, 16, 73, P_CYPRESS_DK, 'wood_planks');
-  g.box(62, 15, 72, 63, 16, 73, P_CYPRESS_DK, 'wood_planks');
-  drawLine6Connected(g, 69, 15, 67, 73, 32, 64, P_CYPRESS_MID, 'wood_planks', 1);
-  g.box(73, 32, 64, 74, 34, 64, P_BONE_LIGHT, 'stone_masonry');
+  g.box(s(52), s(17), s(71), s(64), s(18), s(74), P_DECK_PLANK, 'wood_planks');
+  g.box(s(53), DECK_Y + 1, s(72), s(54) + 1, s(16), s(73) + 1, P_CYPRESS_DK, 'wood_planks');
+  g.box(s(62), DECK_Y + 1, s(72), s(63) + 1, s(16), s(73) + 1, P_CYPRESS_DK, 'wood_planks');
+  drawLine6Connected(g, s(69), DECK_Y + 1, s(67), s(73), s(32), s(64), P_CYPRESS_MID, 'wood_planks', 2);
+  g.box(s(73), s(32), s(64), s(74) + 1, s(34), s(64) + 1, P_BONE_LIGHT, 'stone_masonry');
 
-  // 5. East Open Boathouse Canopy Posts & Beams over Mooring Slip (x = 72..116, z = 18..76, y = 15..42)
-  for (const pz of [20, 46, 73]) {
-    g.box(73, 15, pz - 1, 75, PLATE_Y, pz + 1, P_CYPRESS_DK, 'wood_planks');
-    g.box(113, 15, pz - 1, 115, PLATE_Y, pz + 1, P_CYPRESS_DK, 'wood_planks');
+  // 5. East Open Boathouse Canopy Posts & Beams over Mooring Slip
+  for (const oldPz of [20, 46, 73]) {
+    const pz = s(oldPz);
+    g.box(s(73), DECK_Y + 1, pz - 2, s(75) + 1, PLATE_Y, pz + 2, P_CYPRESS_DK, 'wood_planks');
+    g.box(s(113), DECK_Y + 1, pz - 2, s(115) + 1, PLATE_Y, pz + 2, P_CYPRESS_DK, 'wood_planks');
     // Overhead tie beam spanning across the mooring slip
-    g.box(73, 40, pz - 1, 115, PLATE_Y, pz + 1, P_CYPRESS_DK, 'wood_planks');
+    g.box(s(73), PLATE_Y - 3, pz - 2, s(115) + 1, PLATE_Y, pz + 2, P_CYPRESS_DK, 'wood_planks');
     // Diagonal knee braces
-    drawLine6Connected(g, 75, 33, pz, 82, 40, pz, P_CYPRESS_MID, 'wood_planks', 1);
-    drawLine6Connected(g, 113, 33, pz, 106, 40, pz, P_CYPRESS_MID, 'wood_planks', 1);
+    drawLine6Connected(g, s(75), s(33), pz, s(82), PLATE_Y - 3, pz, P_CYPRESS_MID, 'wood_planks', 2);
+    drawLine6Connected(g, s(113), s(33), pz, s(106), PLATE_Y - 3, pz, P_CYPRESS_MID, 'wood_planks', 2);
   }
-  // Front cabin porch posts at z = 73
-  for (const px of [16, 32, 50]) {
-    g.box(px - 1, 15, 72, px + 1, PLATE_Y, 74, P_CYPRESS_DK, 'wood_planks');
+  // Front cabin porch posts at z = s(73)
+  for (const oldPx of [16, 32, 50]) {
+    const px = s(oldPx);
+    g.box(px - 2, DECK_Y + 1, s(72), px + 2, PLATE_Y, s(74), P_CYPRESS_DK, 'wood_planks');
   }
-  g.box(14, 40, 72, 117, PLATE_Y, 74, P_CYPRESS_DK, 'wood_planks');
+  g.box(s(14), PLATE_Y - 3, s(72), s(117), PLATE_Y, s(74), P_CYPRESS_DK, 'wood_planks');
 
-  // 6. Heavy Layered Reed-Thatch Hipped Roof (x = 10..121, z = 10..78, y = 42..65)
-  const layers = 22;
+  // 6. Heavy Layered Reed-Thatch Hipped Roof (y = PLATE_Y..PLATE_Y+36)
+  const layers = s(22); // 35
   for (let i = 0; i <= layers; i += 1) {
     const ry = PLATE_Y + i;
-    const x0 = 10 + i;
-    const x1 = 121 - i;
-    const z0 = 10 + Math.round(i * 1.45);
-    const z1 = 78 - Math.round(i * 1.45);
+    const x0 = s(10) + i;
+    const x1 = s(121) - i;
+    const z0 = s(10) + Math.round(i * 1.45);
+    const z1 = s(78) - Math.round(i * 1.45);
     if (x0 <= x1 && z0 <= z1) {
-      const col = (i % 2 === 0) ? P_THATCH_MAIN : P_THATCH_DK;
+      const col = (i % 5 === 0) ? P_THATCH_MOSS : ((i % 2 === 0) ? P_THATCH_MAIN : P_THATCH_DK);
       g.box(x0, ry, z0, x1, ry, z1, col, 'roof_tile');
-      // Hollow out under-roof soffit slightly so it's crisp and light on vertices
-      if (i >= 2 && i <= layers - 3 && x0 + 3 < x1 - 3 && z0 + 3 < z1 - 3) {
-        g.clearBox(x0 + 3, ry, z0 + 3, x1 - 3, ry, z1 - 3);
+      if (i >= 3 && i <= layers - 4 && x0 + 5 < x1 - 5 && z0 + 5 < z1 - 5) {
+        g.clearBox(x0 + 5, ry, z0 + 5, x1 - 5, ry, z1 - 5);
       }
     }
   }
   // Keep chimney intact through roof
-  g.box(21, 40, 20, 26, 65, 25, P_MUD_SHADE, 'stone_masonry');
+  g.box(s(21), s(40), s(20), s(26), s(65), s(25), P_MUD_SHADE, 'stone_masonry');
+  g.box(s(20), s(64), s(19), s(27), s(65), s(26), P_QUAY_TRIM, 'stone_masonry');
 
-  // Heavy Timber Ridge Pole & Carved Serpent-Head Ridge Finials (y = 64..70)
-  g.box(30, 64, 43, 101, 66, 45, P_CYPRESS_DK, 'wood_planks');
-  for (const [fx, dir] of [[30, -1], [101, 1]]) {
-    drawLine6Connected(g, fx, 65, 44, fx + dir * 7, 71, 44, P_TEAL_TRIM, 'wood_planks', 2);
-    g.box(fx + dir * 7, 70, 43, fx + dir * 8, 71, 45, P_BONE_LIGHT, 'stone_masonry');
+  // Heavy Timber Ridge Pole & Carved Serpent-Head Ridge Finials
+  const ridgeY = PLATE_Y + layers;
+  g.box(s(30), ridgeY, s(43), s(101), ridgeY + 3, s(45), P_CYPRESS_DK, 'wood_planks');
+  for (const [oldFx, dir] of [[30, -1], [101, 1]]) {
+    const fx = s(oldFx);
+    drawLine6Connected(g, fx, ridgeY + 1, s(44), fx + dir * s(7), ridgeY + s(7), s(44), P_TEAL_TRIM, 'wood_planks', 3);
+    g.box(fx + dir * s(7), ridgeY + s(6), s(43), fx + dir * s(8), ridgeY + s(7) + 1, s(45), P_BONE_LIGHT, 'stone_masonry');
   }
 }
 

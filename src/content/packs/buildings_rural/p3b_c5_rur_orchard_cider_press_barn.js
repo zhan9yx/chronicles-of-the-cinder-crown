@@ -39,13 +39,23 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_orchard_cider_press_barn';
 
-const VS = 0.10; // 100mm barn-red timber, fieldstone, cedar shingle & oak cask grain
+const OLD_VS = 0.10;
+const VS = 0.0625; // 62.5mm unified Variant B barn-red timber, fieldstone, cedar shingle & oak cask grain
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const GRID_W = 120; // 12.00m width (main barn + East covered cider-press yard)
 const GRID_H = 104; // 10.40m height
 const GRID_D = 100; // 10.00m depth
+const FINE_W = Math.round(GRID_W * SCALE); // 192
+const FINE_H = Math.round(GRID_H * SCALE); // 166
+const FINE_D = Math.round(GRID_D * SCALE); // 160
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
 const FLOOR2 = 34; // 2F Hay & Apple-Crate Storage Loft deck = 3.40m
@@ -90,13 +100,39 @@ const HOIST_VY = 76; // Center at 7.60m (7.10m..8.10m), hung under gable hoist b
 const HOIST_VZ = D + 5; // 85
 
 function toLocalX(gx) {
-  return +((gx - GRID_W * 0.5) * VS).toFixed(4);
+  return +((gx - GRID_W * 0.5) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - GRID_D * 0.5) * VS).toFixed(4);
+  return +((gz - GRID_D * 0.5) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 const HOIST_CENTER_WORLD = Object.freeze([
@@ -455,8 +491,9 @@ const PAL = Object.freeze({
 });
 
 function buildHoistPulleyGrid() {
-  // Real separable movable child submesh: iron-strapped oak hayloft hoist pulley block
-  const hg = new VoxelCraftGrid(6, 10, 6, { voxelSizeMeters: VS });
+  // Real separable movable child submesh: iron-strapped oak hayloft hoist pulley block (6.25cm)
+  const fhg = new VoxelCraftGrid(Math.round(6 * SCALE), Math.round(10 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const hg = createScaledGrid(fhg, SCALE);
   const ironMat = paint('metal', PAL.forgedIron);
   const oakMat = paint('timber', PAL.oakDark);
   const ropeMat = paint('thatch', PAL.hayGold);
@@ -469,7 +506,7 @@ function buildHoistPulleyGrid() {
   // Hanging hemp hoist rope & forged-iron bale hook (y = 0..2)
   hg.box(2, 1, 2, 3, 2, 3, ropeMat);
   hg.box(2, 0, 2, 4, 0, 3, ironMat);
-  return hg;
+  return fhg;
 }
 
 function buildUprightCask(g, cx, y0, cz, oakMat, oakLightMat, ironMat) {
@@ -498,7 +535,8 @@ function buildWallLantern(g, cx, yBase, cz, wallDx, wallDz, ironMat) {
 }
 
 function buildVoxelGrid() {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
 
   const stoneDarkMat = paint('ashlar', PAL.fieldstoneDark);
   const stoneMidMat = paint('ashlar', PAL.fieldstoneMid);
@@ -752,6 +790,51 @@ function buildVoxelGrid() {
   }
 
   // =========================================================================
+  // 7B. NATIVE 6.25CM ARCHITECTURAL RELIEF & FINE BARN DETAILING
+  // =========================================================================
+  const fA = Math.round(A * SCALE); // 22
+  const fB = Math.round((B + 1) * SCALE) - 1; // 141
+  const fC = Math.round(C * SCALE); // 22
+  const fD = Math.round((D + 1) * SCALE) - 1; // 129
+  const fMidX = Math.round(MID_X * SCALE); // 82
+  const fPlate = Math.round(PLATE * SCALE); // 99
+  const fHearthZ = Math.round(HEARTH_CZ * SCALE); // 77
+  const fFlueTop = Math.round((FLUE_TOP + 1) * SCALE) - 1; // 151
+
+  // South facade: corner fieldstone/cream pilasters + double barn-door timber arch
+  const southFrame = wallFrame(fg, 'front', fD);
+  steppedPier(southFrame, { center: fA + 3, base: 2, spring: fPlate - 4, half: 3, stone: stoneMidMat, trim: creamMat });
+  steppedPier(southFrame, { center: fB - 3, base: 2, spring: fPlate - 4, half: 3, stone: stoneMidMat, trim: creamMat });
+  archRing(southFrame, { center: fMidX, spring: 46, radius: 14, thickness: 3, depth: 3, stone: creamMat, joint: barnDarkMat, key: 'timber' });
+
+  // North facade: corner pilasters + North cask-loading stone arch
+  const northFrame = wallFrame(fg, 'rear', fC);
+  steppedPier(northFrame, { center: fA + 3, base: 2, spring: fPlate - 4, half: 3, stone: stoneMidMat, trim: creamMat });
+  steppedPier(northFrame, { center: fB - 3, base: 2, spring: fPlate - 4, half: 3, stone: stoneMidMat, trim: creamMat });
+  archRing(northFrame, { center: Math.round(77 * SCALE), spring: 43, radius: 10, thickness: 2, depth: 2, stone: limeMat, joint: stoneDarkMat });
+
+  // West facade: brick & limestone mulled-cider hearth stepped buttress + relief arch
+  const westFrame = wallFrame(fg, 'left', fA);
+  steppedPier(westFrame, { center: fHearthZ, base: 2, spring: 64, half: 5, stone: brickMat, trim: limeMat });
+  archRing(westFrame, { center: fHearthZ, spring: 104, radius: 6, thickness: 2, depth: 2, stone: limeMat, joint: stoneDarkMat });
+
+  // East facade: covered press-yard doorway arch
+  const eastFrame = wallFrame(fg, 'right', fB);
+  archRing(eastFrame, { center: Math.round(53 * SCALE), spring: 44, radius: 11, thickness: 2, depth: 2, stone: creamMat, joint: oakDarkMat, key: 'timber' });
+
+  // Stepped limestone wainscot water-table ledge & cream eave dentil cornice + oak rafter tails
+  fg.box(fA - 1, 15, fC - 1, fB + 1, 16, fC, limeMat);
+  fg.box(fA - 1, 15, fD, fB + 1, 16, fD + 1, limeMat);
+  fg.box(fA - 1, 15, fC - 1, fA, 16, fD + 1, limeMat);
+  for (let fz = fC; fz <= fD; fz += 8) {
+    fg.box(fA - 4, fPlate - 3, fz, fA - 1, fPlate - 1, fz + 1, oakDarkMat);
+    fg.box(fB + 1, fPlate - 3, fz, fB + 4, fPlate - 1, fz + 1, oakDarkMat);
+  }
+  // Corbelled brick & limestone chimney crown around fFlueTop (preserving open flue)
+  fg.box(Math.round((HEARTH_CX - 4) * SCALE), fFlueTop - 4, fHearthZ - 7, Math.round((HEARTH_CX + 4) * SCALE), fFlueTop - 2, fHearthZ + 7, limeMat);
+  fg.clearBox(Math.round((HEARTH_CX - 1) * SCALE), 16, fHearthZ - 2, Math.round((HEARTH_CX + 2) * SCALE) - 1, Math.min(FINE_H - 1, fFlueTop + 2), fHearthZ + 2);
+
+  // =========================================================================
   // 8. FINAL PORTAL CLEARANCE PASS (GUARANTEED UNOBSTRUCTED, ZERO GLASS)
   // =========================================================================
   // Main South Double Barn-Door Portal (`2.20m` wide x `2.60m` tall)
@@ -761,7 +844,7 @@ function buildVoxelGrid() {
   // North Cask-Loading Doorway (`1.40m` wide x `2.40m` tall, under 2F East landing)
   g.clearBox(70, GRADE + 2, C - 3, 84, GRADE + 25, C + 3);
 
-  return g;
+  return fg;
 }
 
 const glassPanes = Object.freeze([

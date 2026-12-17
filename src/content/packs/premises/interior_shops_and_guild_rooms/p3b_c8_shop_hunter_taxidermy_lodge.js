@@ -26,14 +26,20 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_hunter_taxidermy_lodge';
 
-const VS = 0.10;
+const OLD_VS = 0.10;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const W = 144;
 const H = 112;
 const D = 114;
+const FINE_W = Math.round(W * SCALE); // 230
+const FINE_H = Math.round(H * SCALE); // 179
+const FINE_D = Math.round(D * SCALE); // 182
 
 const MID_X = 72;
 const MID_Z = 54;
@@ -60,16 +66,16 @@ const NOMINAL_CX = 72.0;
 const NOMINAL_CZ = 57.0;
 
 function toM(cells) {
-  return +(cells * VS).toFixed(4);
+  return +(cells * OLD_VS).toFixed(4);
 }
 function lx(gx) {
-  return +((gx - NOMINAL_CX) * VS).toFixed(4);
+  return +((gx - NOMINAL_CX) * OLD_VS).toFixed(4);
 }
 function ly(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function lz(gz) {
-  return +((gz - NOMINAL_CZ) * VS).toFixed(4);
+  return +((gz - NOMINAL_CZ) * OLD_VS).toFixed(4);
 }
 
 const SIGN_NODE = 'lodge_bow_arrow_signboard';
@@ -106,6 +112,63 @@ const PAL = Object.freeze({
   hearthFlame: 0xff6e20,
   emberCore: 0xffc052,
 });
+
+const PAINT_MAP = new Map([
+  [PAL.foundDark, paint('ashlar', PAL.foundDark)],
+  [PAL.foundMid, paint('ashlar', PAL.foundMid)],
+  [PAL.stoneQuoin, paint('ashlar', PAL.stoneQuoin)],
+  [PAL.stoneLight, paint('ashlar', PAL.stoneLight)],
+  [PAL.mossStone, paint('ashlar', PAL.mossStone)],
+  [PAL.logLight, paint('timber', PAL.logLight)],
+  [PAL.logMid, paint('timber', PAL.logMid)],
+  [PAL.timberDark, paint('timber', PAL.timberDark)],
+  [PAL.floorOakA, paint('timber', PAL.floorOakA)],
+  [PAL.floorOakB, paint('timber', PAL.floorOakB)],
+  [PAL.shutterGreen, paint('timber', PAL.shutterGreen)],
+  [PAL.antlerBone, paint('plaster', PAL.antlerBone)],
+  [PAL.peltTan, paint('fur', PAL.peltTan)],
+  [PAL.peltCream, paint('fur', PAL.peltCream)],
+  [PAL.roofDark, paint('thatch', PAL.roofDark)],
+  [PAL.roofMid, paint('thatch', PAL.roofMid)],
+  [PAL.roofRidge, paint('timber', PAL.roofRidge)],
+  [PAL.ironDark, paint('metal', PAL.ironDark)],
+  [PAL.ironSteel, paint('metal', PAL.ironSteel)],
+  [PAL.brassGold, paint('metal', PAL.brassGold)],
+]);
+
+function resolvePaint(color) {
+  if (typeof color === 'number' && PAINT_MAP.has(color)) return PAINT_MAP.get(color);
+  return color;
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, resolvePaint(color), key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+  };
+}
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -778,7 +841,8 @@ export function build(id = entryId, ctx = {}) {
   const rawCtx = id && typeof id === 'object' ? id : (ctx || {});
   const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
 
-  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
 
   buildFoundationAndYard(g);
   buildLogWallsPorchAndOutbuildings(g);
@@ -787,9 +851,48 @@ export function build(id = entryId, ctx = {}) {
   buildInteriorFurnishingsAndLighting(g);
   buildMovableSubmeshes(g);
 
-  effectiveCtx?.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief & Timber/Fieldstone Lodge Detailing
+  const fA = Math.round(PLAN_A * SCALE); // 32
+  const fB = Math.round((PLAN_B + 1) * SCALE) - 1; // 196
+  const fC = Math.round(PLAN_C * SCALE); // 32
+  const fD = Math.round((PLAN_D + 1) * SCALE) - 1; // 141
+  const fMidX = Math.round(MID_X * SCALE); // 115
+  const fMidZ = Math.round(MID_Z * SCALE); // 86
+  const fEaves = Math.round(EAVES * SCALE); // 102
+  const pQuoin = PAINT_MAP.get(PAL.stoneQuoin);
+  const pStoneLt = PAINT_MAP.get(PAL.stoneLight);
+  const pTimberDk = PAINT_MAP.get(PAL.timberDark);
 
-  const handle = finish(effectiveId, g, effectiveCtx, {
+  const southFrame = wallFrame(fg, 'front', fD);
+  steppedPier(southFrame, { center: fA + 4, base: 1, spring: fEaves - 4, half: 3, stone: pQuoin, trim: pStoneLt });
+  steppedPier(southFrame, { center: fB - 4, base: 1, spring: fEaves - 4, half: 3, stone: pQuoin, trim: pStoneLt });
+  archRing(southFrame, { center: fMidX, spring: 44, radius: 14, thickness: 3, depth: 3, stone: pStoneLt, joint: pTimberDk });
+
+  const northFrame = wallFrame(fg, 'rear', fC);
+  steppedPier(northFrame, { center: fA + 4, base: 1, spring: fEaves - 4, half: 3, stone: pQuoin, trim: pStoneLt });
+  steppedPier(northFrame, { center: fB - 4, base: 1, spring: fEaves - 4, half: 3, stone: pQuoin, trim: pStoneLt });
+  archRing(northFrame, { center: fMidX, spring: 46, radius: 10, thickness: 2, depth: 2, stone: pStoneLt, joint: pTimberDk });
+
+  const westFrame = wallFrame(fg, 'left', fA);
+  steppedPier(westFrame, { center: fC + 10, base: 1, spring: fEaves - 4, half: 2, stone: pQuoin, trim: pStoneLt });
+  steppedPier(westFrame, { center: fD - 10, base: 1, spring: fEaves - 4, half: 2, stone: pQuoin, trim: pStoneLt });
+  archRing(westFrame, { center: fMidZ, spring: 56, radius: 8, thickness: 2, depth: 2, stone: pStoneLt, joint: pTimberDk });
+
+  const eastFrame = wallFrame(fg, 'right', fB);
+  steppedPier(eastFrame, { center: fMidZ, base: 1, spring: 76, half: 4, stone: pQuoin, trim: pStoneLt });
+  archRing(eastFrame, { center: fMidZ, spring: 112, radius: 6, thickness: 2, depth: 2, stone: pStoneLt, joint: pTimberDk });
+
+  // Fine 6.25cm dark timber rafter tails along South & North eaves
+  for (let fx = fA + 4; fx <= fB - 4; fx += 7) {
+    fg.box(fx, fEaves - 3, fD + 1, fx + 1, fEaves - 1, fD + 4, pTimberDk);
+    fg.box(fx, fEaves - 3, fC - 4, fx + 1, fEaves - 1, fC - 1, pTimberDk);
+  }
+  // Re-clear South lodge portal
+  g.clearBox(DOOR_X0, 1, PLAN_D - 4, DOOR_X1, 26, PLAN_D + 4);
+
+  effectiveCtx?.inspectGrid?.(fg, 'root');
+
+  const handle = finish(effectiveId, fg, effectiveCtx, {
     interiorMeta,
     interiorMode: 'procedural',
     groundOffsetY: 0,

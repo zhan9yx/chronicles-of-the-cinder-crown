@@ -1,34 +1,32 @@
 /**
  * @file src/content/packs/premises/p3b_c1_prem_sunmeadow_walled_courtyard_cottage.js
- * Phase 3 Wave P3B20 Seat 3 Dedicated Architecture Module:
+ * Session 2 Unified Variant B In-Place Upgrade (0.0625m / 1/16m):
  * `c1_prem_sunmeadow_walled_courtyard_cottage` (Sunmeadow Walled Courtyard Cottage / 晴草围墙庭院农舍)
  *
- * Sunmeadow Walled Courtyard Cottage Architecture:
- *  1. Preserves the warm cream-white plaster & dark-oak half-timber two-story cottage over
- *     a blue-grey stone dado plinth, low cobbled courtyard perimeter wall with dressed-stone
- *     piers and vine-draped flower-trellis gate, sunlit meadow courtyard with raised vegetable
- *     and flower beds, terracotta clay tile pitched gable roof with front dormer, and hollow-flue
- *     west stone hearth chimney.
- *  2. Fixes `levels_disconnected`: carves unobstructed courtyard front gate, south porch main
- *     portal, and north rear garden door via `g.clearBox` (zero glass in passage), and builds a
- *     continuous 1:2 walkable two-flight L-shaped solid oak staircase with flush stairwell top
- *     edge linking 1F Hearth Parlor (`+0.16m`) to 2F Sunlit Loft Bedroom (`+3.28m`) with
- *     >= 2.0m headroom throughout.
- *  3. Nocturnal warm courtyard gate pier lanterns, porch sconces, hearth glow (`emissive_lamp`),
- *     12 shuttered warm-lit `glassPanes`, 4 courtyard & porch `clothParts` (strict `pin: 'top'`),
- *     3 named submesh `kineticParts`, `storageProfile` (`kind` + exact `slots` sum = 16), and
- *     full top-level static exports passing `readAtomicSpec(entry)` without invoking `build()`.
+ * Upgraded Sunmeadow Walled Courtyard Cottage Architecture:
+ *  1. 62.5mm micro-voxel resolution (`VS = 0.0625`, 1.28x scaled from 0.08m) preserving the
+ *     warm cream-white plaster & dark-oak half-timber two-story cottage, low cobbled courtyard
+ *     perimeter wall, vine-draped flower-trellis gate, vegetable & flower beds, terracotta gable
+ *     roof with front dormer, hollow-flue west chimney, and 1:2 two-flight L-shaped oak staircase.
+ *  2. Full `VoxelV3SurfaceCraft.paint()` procedural surface craft across all plaster, ashlar
+ *     cobbles, oak timbers, terracotta tiles, garden foliage, and meadow lawn.
+ *  3. `ArchitecturalRelief` (`wallFrame`, `steppedPier`, `archRing`) sculpting the courtyard
+ *     dressed-stone gate piers, trellis gate arch, south cottage portal arch, and north rear door arch.
+ *  4. Preserves all static exports (`entryId`, `facadePlan`, `spec`, `interiorMeta`, `kineticParts`,
+ *     `furnishingMeta`, `atomicSpec`, `build`, `default`), 12 `glassPanes`, 4 `clothParts`, and
+ *     3 named kinetic submeshes (`cottage_oak_front_door`, `cottage_courtyard_gate`, `cottage_rooster_vane`).
  */
 
-import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_prem_sunmeadow_walled_courtyard_cottage';
 
-const VS = 0.08;
-const W = 152;
-const H = 124;
-const D = 156;
+const VS = 0.0625; // 1/16m (62.5mm) per voxel (1.28x upgrade from 0.08m)
+const W = 195;
+const H = 159;
+const D = 200;
 
 const HALF_X = W * 0.5;
 const HALF_Z = D * 0.5;
@@ -36,25 +34,25 @@ const toLocalX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
 const toLocalY = (gy) => +(gy * VS).toFixed(4);
 const toLocalZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
 
-// Main Cottage Footprint (x = 20..132, z = 16..92) + Front Walled Courtyard (x = 14..138, z = 92..144)
-const A = 20;
-const B = 132;
-const C = 16;
-const HOUSE_D = 92;
-const COURT_A = 14;
-const COURT_B = 138;
-const COURT_D = 144;
-const MID_X = 76;
-const MID_Z = 54;
+// Main Cottage Footprint (x = 26..169, z = 20..118) + Front Walled Courtyard (x = 18..177, z = 118..184)
+const A = 26;
+const B = 169;
+const C = 20;
+const HOUSE_D = 118;
+const COURT_A = 18;
+const COURT_B = 177;
+const COURT_D = 184;
+const MID_X = 97;
+const MID_Z = 69;
 
-const FLOOR1 = 2; // +0.16m ground hearth parlor & courtyard path
-const FLOOR2 = 41; // +3.28m 2F sunlit loft bedroom
-const PLATE = 80; // +6.40m terracotta roof eaves plate
-const RIDGE_Y = 108; // +8.64m pitched gable roof ridge
-const CHIMNEY_TOP = 120; // +9.60m west stone chimney crown
+const FLOOR1 = 3; // +0.1875m ground hearth parlor & courtyard path
+const FLOOR2 = 52; // +3.25m 2F sunlit loft bedroom
+const PLATE = 102; // +6.375m terracotta roof eaves plate
+const RIDGE_Y = 138; // +8.625m pitched gable roof ridge
+const CHIMNEY_TOP = 154; // +9.625m west stone chimney crown
 
 // West hearth hollow vertical smoke flue
-const FLUE = Object.freeze({ x0: 16, x1: 19, z0: 50, z1: 54, topY: CHIMNEY_TOP + 2 });
+const FLUE = Object.freeze({ x0: 20, x1: 24, z0: 64, z1: 69, topY: CHIMNEY_TOP + 2 });
 
 const FLOOR1_M = toLocalY(FLOOR1);
 const FLOOR2_M = toLocalY(FLOOR2);
@@ -83,8 +81,8 @@ export const facadePlan = Object.freeze({
 const HEARTH_FACILITY = Object.freeze({
   id: 'west_cottage_hearth',
   roomId: 'ground_hearth_parlor_1f',
-  positionMeters: Object.freeze([toLocalX(20), toLocalY(6), toLocalZ(52)]),
-  flueExitMeters: Object.freeze([toLocalX(17.5), toLocalY(FLUE.topY), toLocalZ(52)]),
+  positionMeters: Object.freeze([toLocalX(26), toLocalY(8), toLocalZ(67)]),
+  flueExitMeters: Object.freeze([toLocalX(22), toLocalY(FLUE.topY), toLocalZ(67)]),
   throughFlue: true,
 });
 
@@ -112,8 +110,8 @@ export const spec = Object.freeze({
   primaryWidthM: +((COURT_B - COURT_A) * VS).toFixed(4),
   primaryDepthM: +((COURT_D - C) * VS).toFixed(4),
   primaryWallHeightM: +(PLATE * VS).toFixed(4),
-  doorClearWidthM: +(23 * VS).toFixed(4),
-  doorClearHeightM: +(31 * VS).toFixed(4),
+  doorClearWidthM: +(29 * VS).toFixed(4),
+  doorClearHeightM: +(40 * VS).toFixed(4),
   facilities: FACILITIES,
   tags: Object.freeze([
     'premises',
@@ -135,16 +133,16 @@ export const interiorMeta = Object.freeze({
     +((PLATE - FLOOR2) * VS).toFixed(4),
   ]),
   doorClearanceMeters: Object.freeze({
-    width: +(23 * VS).toFixed(4),
-    height: +(31 * VS).toFixed(4),
+    width: +(29 * VS).toFixed(4),
+    height: +(40 * VS).toFixed(4),
   }),
   doorBaseY: FLOOR1_M,
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1,
     cellZ: HOUSE_D,
-    widthCells: 23,
-    heightCells: 31,
+    widthCells: 29,
+    heightCells: 40,
   }),
   entrances: Object.freeze([
     Object.freeze({
@@ -153,10 +151,10 @@ export const interiorMeta = Object.freeze({
       cellX: MID_X,
       cellY: FLOOR1,
       cellZ: COURT_D,
-      widthCells: 23,
-      heightCells: 27,
-      clearWidthM: +(23 * VS).toFixed(4),
-      clearHeightM: +(27 * VS).toFixed(4),
+      widthCells: 29,
+      heightCells: 35,
+      clearWidthM: +(29 * VS).toFixed(4),
+      clearHeightM: +(35 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'main_cottage_porch_door',
@@ -164,33 +162,33 @@ export const interiorMeta = Object.freeze({
       cellX: MID_X,
       cellY: FLOOR1,
       cellZ: HOUSE_D,
-      widthCells: 23,
-      heightCells: 31,
-      clearWidthM: +(23 * VS).toFixed(4),
-      clearHeightM: +(31 * VS).toFixed(4),
+      widthCells: 29,
+      heightCells: 40,
+      clearWidthM: +(29 * VS).toFixed(4),
+      clearHeightM: +(40 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'rear_garden_door',
       wall: 'north',
-      cellX: 49,
+      cellX: 63,
       cellY: FLOOR1,
       cellZ: C,
-      widthCells: 19,
-      heightCells: 29,
-      clearWidthM: +(19 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      widthCells: 24,
+      heightCells: 37,
+      clearWidthM: +(24 * VS).toFixed(4),
+      clearHeightM: +(37 * VS).toFixed(4),
     }),
   ]),
   footprintMeters: Object.freeze([
-    +((B - A - 8) * VS).toFixed(4),
-    +((HOUSE_D - C - 8) * VS).toFixed(4),
+    +((B - A - 10) * VS).toFixed(4),
+    +((HOUSE_D - C - 10) * VS).toFixed(4),
   ]),
   stairwells: Object.freeze([
     Object.freeze({
       id: 'east_l_oak_cottage_stair_1f_to_2f',
       fromRoom: 'ground_hearth_parlor_1f',
       toRoom: 'second_sunlit_loft_2f',
-      clearWidthM: +(14 * VS).toFixed(4),
+      clearWidthM: +(18 * VS).toFixed(4),
       riserM: VS,
       treadM: +(2 * VS).toFixed(4),
     }),
@@ -199,8 +197,8 @@ export const interiorMeta = Object.freeze({
   smokeFlue: Object.freeze({
     id: 'west_cottage_hearth_flue',
     unobstructed: true,
-    inlet: Object.freeze({ x: toLocalX(17.5), y: toLocalY(6), z: toLocalZ(52) }),
-    outlet: Object.freeze({ x: toLocalX(17.5), y: toLocalY(FLUE.topY), z: toLocalZ(52) }),
+    inlet: Object.freeze({ x: toLocalX(22), y: toLocalY(8), z: toLocalZ(67) }),
+    outlet: Object.freeze({ x: toLocalX(22), y: toLocalY(FLUE.topY), z: toLocalZ(67) }),
   }),
   facilities: FACILITIES,
   rooms: Object.freeze([
@@ -210,8 +208,8 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       floorY: FLOOR1_M,
       boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(COURT_A + 4), y: FLOOR1_M, z: toLocalZ(HOUSE_D + 2) }),
-        max: Object.freeze({ x: toLocalX(COURT_B - 4), y: FLOOR2_M, z: toLocalZ(COURT_D - 4) }),
+        min: Object.freeze({ x: toLocalX(COURT_A + 5), y: FLOOR1_M, z: toLocalZ(HOUSE_D + 3) }),
+        max: Object.freeze({ x: toLocalX(COURT_B - 5), y: FLOOR2_M, z: toLocalZ(COURT_D - 5) }),
       }),
     }),
     Object.freeze({
@@ -220,8 +218,8 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       floorY: FLOOR1_M,
       boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(A + 4), y: FLOOR1_M, z: toLocalZ(C + 4) }),
-        max: Object.freeze({ x: toLocalX(B - 4), y: FLOOR2_M, z: toLocalZ(HOUSE_D - 4) }),
+        min: Object.freeze({ x: toLocalX(A + 5), y: FLOOR1_M, z: toLocalZ(C + 5) }),
+        max: Object.freeze({ x: toLocalX(B - 5), y: FLOOR2_M, z: toLocalZ(HOUSE_D - 5) }),
       }),
     }),
     Object.freeze({
@@ -230,8 +228,8 @@ export const interiorMeta = Object.freeze({
       floor: 2,
       floorY: FLOOR2_M,
       boundsMeters: Object.freeze({
-        min: Object.freeze({ x: toLocalX(A + 4), y: FLOOR2_M, z: toLocalZ(C + 4) }),
-        max: Object.freeze({ x: toLocalX(B - 4), y: toLocalY(PLATE), z: toLocalZ(HOUSE_D - 4) }),
+        min: Object.freeze({ x: toLocalX(A + 5), y: FLOOR2_M, z: toLocalZ(C + 5) }),
+        max: Object.freeze({ x: toLocalX(B - 5), y: toLocalY(PLATE), z: toLocalZ(HOUSE_D - 5) }),
       }),
     }),
   ]),
@@ -243,7 +241,7 @@ export const kineticParts = Object.freeze([
     node: FRONT_DOOR_NODE,
     kind: 'hinged_door',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(65), toLocalY(3), toLocalZ(HOUSE_D - 2)]),
+    pivot: Object.freeze([toLocalX(83), toLocalY(4), toLocalZ(HOUSE_D - 3)]),
     minAngleRad: 0,
     maxAngleRad: 1.55,
     speedRadPerSec: 1.8,
@@ -253,7 +251,7 @@ export const kineticParts = Object.freeze([
     node: GARDEN_GATE_NODE,
     kind: 'hinged_door',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(65), toLocalY(3), toLocalZ(COURT_D - 2)]),
+    pivot: Object.freeze([toLocalX(83), toLocalY(4), toLocalZ(COURT_D - 3)]),
     minAngleRad: 0,
     maxAngleRad: 1.5,
     speedRadPerSec: 1.6,
@@ -263,7 +261,7 @@ export const kineticParts = Object.freeze([
     node: ROOF_VANE_NODE,
     kind: 'spin',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(MID_X), toLocalY(RIDGE_Y + 3), toLocalZ(MID_Z)]),
+    pivot: Object.freeze([toLocalX(MID_X), toLocalY(RIDGE_Y + 4), toLocalZ(MID_Z)]),
     speedRadPerSec: 0.42,
   }),
 ]);
@@ -281,45 +279,45 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_main_cottage_portal',
       kind: 'portal',
       position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D + 13) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D - 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(HOUSE_D - 10) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'sock_courtyard_gate',
       kind: 'portal',
       position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D + 10) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D - 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID_X), y: FLOOR1_M, z: toLocalZ(COURT_D - 10) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'sock_hearth_table',
       kind: 'station',
-      position: Object.freeze({ x: toLocalX(62), y: FLOOR1_M, z: toLocalZ(56) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(72), y: FLOOR1_M, z: toLocalZ(60) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(62), y: FLOOR1_M, z: toLocalZ(56) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(74), y: FLOOR1_M, z: toLocalZ(64) }) }),
+      position: Object.freeze({ x: toLocalX(79), y: FLOOR1_M, z: toLocalZ(72) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(92), y: FLOOR1_M, z: toLocalZ(77) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(79), y: FLOOR1_M, z: toLocalZ(72) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(95), y: FLOOR1_M, z: toLocalZ(82) }) }),
       facingDeg: 270,
     }),
     Object.freeze({
       id: 'sock_pantry_storage',
       kind: 'storage',
-      position: Object.freeze({ x: toLocalX(32), y: FLOOR1_M, z: toLocalZ(30) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(40), y: FLOOR1_M, z: toLocalZ(34) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(32), y: FLOOR1_M, z: toLocalZ(30) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(42), y: FLOOR1_M, z: toLocalZ(38) }) }),
+      position: Object.freeze({ x: toLocalX(41), y: FLOOR1_M, z: toLocalZ(38) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(51), y: FLOOR1_M, z: toLocalZ(44) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(41), y: FLOOR1_M, z: toLocalZ(38) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(54), y: FLOOR1_M, z: toLocalZ(49) }) }),
       facingDeg: 270,
     }),
     Object.freeze({
       id: 'sock_loft_chest',
       kind: 'storage',
-      position: Object.freeze({ x: toLocalX(44), y: FLOOR2_M, z: toLocalZ(54) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(54), y: FLOOR2_M, z: toLocalZ(54) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(44), y: FLOOR2_M, z: toLocalZ(54) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(56), y: FLOOR2_M, z: toLocalZ(58) }) }),
+      position: Object.freeze({ x: toLocalX(56), y: FLOOR2_M, z: toLocalZ(69) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(69), y: FLOOR2_M, z: toLocalZ(69) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(56), y: FLOOR2_M, z: toLocalZ(69) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(72), y: FLOOR2_M, z: toLocalZ(74) }) }),
       facingDeg: 270,
     }),
   ]),
@@ -333,7 +331,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: FRONT_DOOR_NODE,
       socket: 'sock_main_cottage_portal',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 15), toLocalZ(HOUSE_D)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 19), toLocalZ(HOUSE_D)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -341,7 +339,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       node: GARDEN_GATE_NODE,
       socket: 'sock_courtyard_gate',
-      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 12), toLocalZ(COURT_D)]),
+      at: Object.freeze([toLocalX(MID_X), toLocalY(FLOOR1 + 15), toLocalZ(COURT_D)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -349,7 +347,7 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'homestead_cooking',
       socket: 'sock_hearth_table',
-      at: Object.freeze([toLocalX(60), toLocalY(FLOOR1 + 10), toLocalZ(56)]),
+      at: Object.freeze([toLocalX(77), toLocalY(FLOOR1 + 13), toLocalZ(72)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -358,7 +356,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_pantry_storage',
       accepts: Object.freeze(['herb_bundle', 'honey_jar', 'dried_fruit', 'bread_loaf']),
       slots: 8,
-      at: Object.freeze([toLocalX(28), toLocalY(FLOOR1 + 10), toLocalZ(28)]),
+      at: Object.freeze([toLocalX(36), toLocalY(FLOOR1 + 13), toLocalZ(36)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -367,14 +365,13 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_loft_chest',
       accepts: Object.freeze(['wool_blanket', 'linen_tunic', 'garden_seed', 'book_volume']),
       slots: 8,
-      at: Object.freeze([toLocalX(38), toLocalY(FLOOR2 + 6), toLocalZ(54)]),
+      at: Object.freeze([toLocalX(49), toLocalY(FLOOR2 + 8), toLocalZ(69)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
-// Sunmeadow Warm Plaster, Half-Timber, Low Cobble Wall, Garden Meadow & Terracotta Tile Palette
-const PAL = Object.freeze({
+const PAL_HEX = Object.freeze({
   plinthStone: 0x5d646b,
   cobbleA: 0x7a8086,
   cobbleB: 0x676d73,
@@ -407,87 +404,123 @@ const PAL = Object.freeze({
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
 
-function cobbleMasonry(x, y, z) {
-  const h = ((x >> 3) + (y >> 2) + (z >> 3)) % 3;
-  if (h === 0) return PAL.cobbleA;
-  if (h === 1) return PAL.cobbleB;
-  return PAL.quoinCream;
+function tintHex(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
 }
 
-function meadowLawn(x, _y, z) {
-  return (((x >> 3) + (z >> 3)) & 1) === 0 ? PAL.meadowGrassA : PAL.meadowGrassB;
-}
+function makePaintedPalette() {
+  const cobbleABase = paint('ashlar', PAL_HEX.cobbleA);
+  const cobbleBBase = paint('ashlar', PAL_HEX.cobbleB);
+  const quoinBase = paint('ashlar', PAL_HEX.quoinCream);
+  const plasterBase = paint('plaster', PAL_HEX.plasterWarm);
+  const plasterShadeBase = paint('plaster', PAL_HEX.plasterShade);
+  const terraMainBase = paint('tile', PAL_HEX.terraMain);
+  const terraAltBase = paint('tile', PAL_HEX.terraAlt);
+  const lawnABase = paint('thatch', PAL_HEX.meadowGrassA);
+  const lawnBBase = paint('thatch', PAL_HEX.meadowGrassB);
+  const plankBase = paint('timber', PAL_HEX.plankOak);
 
-function terracottaTile(x, _y, z) {
-  return (((x >> 3) + (z >> 2)) & 1) === 0 ? PAL.terraMain : PAL.terraAlt;
-}
-
-function oakPlank(_x, _y, z) {
-  return ((z >> 2) & 1) === 0 ? PAL.plankOak : shadeColorHex(PAL.plankOak, 0.92);
+  return {
+    plinthStone: paint('ashlar', PAL_HEX.plinthStone),
+    quoinCream: quoinBase,
+    plasterWarm: (x, y, z) => tintHex(plasterBase(x, y, z), y < 24 ? Math.round((y - 24) * 0.5) : 0),
+    plasterShade: plasterShadeBase,
+    timberDark: paint('timber', PAL_HEX.timberDark),
+    timberMid: paint('timber', PAL_HEX.timberMid),
+    plankOak: plankBase,
+    terraRidge: paint('tile', PAL_HEX.terraRidge),
+    shutterSage: paint('timber', PAL_HEX.shutterSage),
+    gardenSoil: paint('ashlar', PAL_HEX.gardenSoil),
+    foliageDark: paint('thatch', PAL_HEX.foliageDark),
+    foliageLeaf: paint('thatch', PAL_HEX.foliageLeaf),
+    bloomGold: paint('silk', PAL_HEX.bloomGold),
+    bloomRose: paint('silk', PAL_HEX.bloomRose),
+    linenCloth: paint('silk', PAL_HEX.linenCloth),
+    ironDark: paint('metal', PAL_HEX.ironDark),
+    bronzeWarm: paint('metal', PAL_HEX.bronzeWarm),
+    cobbleMasonry: (x, y, z) => {
+      const h = ((x >> 3) + (y >> 2) + (z >> 3)) % 3;
+      const base = h === 0 ? cobbleABase(x, y, z) : (h === 1 ? cobbleBBase(x, y, z) : quoinBase(x, y, z));
+      return tintHex(base, y < 8 ? -8 + y : 0);
+    },
+    meadowLawn: (x, y, z) => ((((x >> 3) + (z >> 3)) & 1) === 0 ? lawnABase(x, y, z) : lawnBBase(x, y, z)),
+    terracottaTile: (x, y, z) => ((((x >> 3) + (z >> 2)) & 1) === 0 ? terraMainBase(x, y, z) : terraAltBase(x, y, z)),
+    oakPlank: (x, y, z) => tintHex(plankBase(x, y, z), ((z >> 2) & 1) === 0 ? 0 : -10),
+  };
 }
 
 /**
  * 1. Continuous Grounded Meadow Courtyard, Cobble Path, Low Perimeter Wall, Trellis Gate & Garden Beds.
  */
-function buildCourtyardAndFoundation(g) {
-  // Ground base slab covering full cottage + front walled courtyard (`gy = 0..2`, `bufMinY = 0`)
-  g.box(COURT_A - 2, 0, C - 2, COURT_B + 2, 1, COURT_D + 4, PAL.plinthStone);
-  g.box(COURT_A - 2, 2, C - 2, COURT_B + 2, 2, COURT_D + 4, meadowLawn);
+function buildCourtyardAndFoundation(g, P) {
+  // Ground base slab covering full cottage + front walled courtyard (`gy = 0..3`, `bufMinY = 0`)
+  g.box(COURT_A - 3, 0, C - 3, COURT_B + 3, 2, COURT_D + 5, P.plinthStone);
+  g.box(COURT_A - 3, 3, C - 3, COURT_B + 3, 3, COURT_D + 5, P.meadowLawn);
   // Cottage interior oak & flagstone floor base
-  g.box(A - 1, 2, C - 1, B + 1, 2, HOUSE_D + 1, oakPlank);
-  // Central cobble garden path from courtyard gate directly to cottage south porch (`x = 62..90`)
-  g.box(62, 2, HOUSE_D + 1, 90, 2, COURT_D + 4, cobbleMasonry);
+  g.box(A - 1, 3, C - 1, B + 1, 3, HOUSE_D + 1, P.oakPlank);
+  // Central cobble garden path from courtyard gate directly to cottage south porch (`x = 79..115`)
+  g.box(79, 3, HOUSE_D + 1, 115, 3, COURT_D + 5, P.cobbleMasonry);
 
-  // Low Cobble Perimeter Courtyard Wall (`y = 3..16`, coping at `y = 17`)
-  // South courtyard wall (`z = COURT_D - 2..COURT_D`)
-  g.box(COURT_A, 3, COURT_D - 2, COURT_B, 16, COURT_D, cobbleMasonry);
-  g.box(COURT_A - 1, 17, COURT_D - 3, COURT_B + 1, 17, COURT_D + 1, PAL.quoinCream);
-  // West courtyard wall (`x = COURT_A..COURT_A + 2`, `z = HOUSE_D - 2..COURT_D`)
-  g.box(COURT_A, 3, HOUSE_D - 2, COURT_A + 2, 16, COURT_D, cobbleMasonry);
-  g.box(COURT_A - 1, 17, HOUSE_D - 2, COURT_A + 3, 17, COURT_D + 1, PAL.quoinCream);
-  // East courtyard wall (`x = COURT_B - 2..COURT_B`, `z = HOUSE_D - 2..COURT_D`)
-  g.box(COURT_B - 2, 3, HOUSE_D - 2, COURT_B, 16, COURT_D, cobbleMasonry);
-  g.box(COURT_B - 3, 17, HOUSE_D - 2, COURT_B + 1, 17, COURT_D + 1, PAL.quoinCream);
-  // Connect low courtyard side walls cleanly back into cottage front corners
-  g.box(COURT_A, 3, HOUSE_D - 3, A, 16, HOUSE_D, cobbleMasonry);
-  g.box(B, 3, HOUSE_D - 3, COURT_B, 16, HOUSE_D, cobbleMasonry);
+  // Low Cobble Perimeter Courtyard Wall (`y = 4..20`, coping at `y = 21..22`)
+  g.box(COURT_A, 4, COURT_D - 3, COURT_B, 20, COURT_D, P.cobbleMasonry);
+  g.box(COURT_A - 1, 21, COURT_D - 4, COURT_B + 1, 22, COURT_D + 1, P.quoinCream);
+  g.box(COURT_A, 4, HOUSE_D - 3, COURT_A + 3, 20, COURT_D, P.cobbleMasonry);
+  g.box(COURT_A - 1, 21, HOUSE_D - 3, COURT_A + 4, 22, COURT_D + 1, P.quoinCream);
+  g.box(COURT_B - 3, 4, HOUSE_D - 3, COURT_B, 20, COURT_D, P.cobbleMasonry);
+  g.box(COURT_B - 4, 21, HOUSE_D - 3, COURT_B + 1, 22, COURT_D + 1, P.quoinCream);
+  g.box(COURT_A, 4, HOUSE_D - 4, A, 20, HOUSE_D, P.cobbleMasonry);
+  g.box(B, 4, HOUSE_D - 4, COURT_B, 20, HOUSE_D, P.cobbleMasonry);
 
-  // Carve unobstructed South Courtyard Gate (`x = 65..87`, `y = 3..29`, zero glass)
-  g.clearBox(65, 3, COURT_D - 4, 87, 29, COURT_D + 4);
-  // Dressed-stone gate piers (`x = 59..64` and `x = 88..93`, `y = 3..22`) + Timber Vine-Trellis Arch (`y = 23..32`)
-  g.box(59, 3, COURT_D - 3, 64, 21, COURT_D + 1, cobbleMasonry);
-  g.box(58, 22, COURT_D - 4, 65, 23, COURT_D + 2, PAL.quoinCream);
-  g.box(88, 3, COURT_D - 3, 93, 21, COURT_D + 1, cobbleMasonry);
-  g.box(87, 22, COURT_D - 4, 94, 23, COURT_D + 2, PAL.quoinCream);
+  // Carve unobstructed South Courtyard Gate (`x = 83..111`, `y = 4..37`, zero glass)
+  g.clearBox(83, 4, COURT_D - 5, 111, 37, COURT_D + 5);
+
+  // ArchitecturalRelief dressed-stone gate piers & timber trellis arch
+  const gateStamp = wallFrame(g, 'front', COURT_D);
+  steppedPier(gateStamp, {
+    center: 78, base: 4, spring: 28, half: 4,
+    stone: P.cobbleMasonry, trim: P.quoinCream,
+  });
+  steppedPier(gateStamp, {
+    center: 116, base: 4, spring: 28, half: 4,
+    stone: P.cobbleMasonry, trim: P.quoinCream,
+  });
+  archRing(gateStamp, {
+    center: MID_X, spring: 27, radius: 15, thickness: 3, depth: 3,
+    stone: P.timberMid, joint: P.timberDark, key: P.quoinCream,
+  });
+
   // Timber trellis posts & overhead flowering vine pergola spanning gate piers
-  g.box(60, 24, COURT_D - 2, 62, 31, COURT_D, PAL.timberDark);
-  g.box(90, 24, COURT_D - 2, 92, 31, COURT_D, PAL.timberDark);
-  g.box(58, 30, COURT_D - 3, 94, 32, COURT_D + 1, PAL.timberMid);
-  g.box(61, 33, COURT_D - 2, 91, 34, COURT_D, PAL.foliageLeaf);
-  for (let fx = 64; fx <= 88; fx += 6) {
-    g.box(fx, 34, COURT_D - 1, fx + 1, 35, COURT_D, fx % 12 === 0 ? PAL.bloomGold : PAL.bloomRose);
+  g.box(77, 29, COURT_D - 3, 79, 40, COURT_D, P.timberDark);
+  g.box(115, 29, COURT_D - 3, 117, 40, COURT_D, P.timberDark);
+  g.box(74, 38, COURT_D - 4, 120, 41, COURT_D + 1, P.timberMid);
+  g.box(78, 42, COURT_D - 3, 116, 44, COURT_D, P.foliageLeaf);
+  for (let fx = 82; fx <= 112; fx += 7) {
+    g.box(fx, 44, COURT_D - 2, fx + 2, 45, COURT_D, fx % 14 === 0 ? P.bloomGold : P.bloomRose);
   }
 
-  // Nocturnal Courtyard Gate Pier Lanterns (mounted directly on stone pier caps `y = 24..28`)
-  for (const lx of [63, 89]) {
-    g.box(lx, 24, COURT_D + 1, lx + 1, 25, COURT_D + 2, PAL.ironDark, MAT_METAL);
-    g.box(lx, 26, COURT_D + 1, lx + 1, 27, COURT_D + 2, PAL.lanternWarm, MAT_LAMP);
-    g.box(lx, 28, COURT_D + 1, lx + 1, 28, COURT_D + 2, PAL.bronzeWarm, MAT_METAL);
+  // Nocturnal Courtyard Gate Pier Lanterns
+  for (const lx of [79, 114]) {
+    g.box(lx, 30, COURT_D + 1, lx + 2, 32, COURT_D + 3, P.ironDark, MAT_METAL);
+    g.box(lx, 33, COURT_D + 1, lx + 2, 35, COURT_D + 3, PAL_HEX.lanternWarm, MAT_LAMP);
+    g.box(lx, 36, COURT_D + 1, lx + 2, 37, COURT_D + 3, P.bronzeWarm, MAT_METAL);
   }
 
-  // Sunny Courtyard Raised Vegetable Patch (West) & Flowerbed (East), grounded on `y = 2`
-  g.box(22, 3, 108, 52, 6, 134, PAL.timberMid);
-  g.box(24, 3, 110, 50, 6, 132, PAL.gardenSoil);
-  for (let vz = 113; vz <= 129; vz += 6) {
-    g.box(26, 7, vz, 48, 8, vz + 2, PAL.foliageDark);
-    g.box(28, 9, vz + 1, 46, 9, vz + 1, PAL.foliageLeaf);
+  // Sunny Courtyard Raised Vegetable Patch (West) & Flowerbed (East)
+  g.box(28, 4, 138, 67, 8, 172, P.timberMid);
+  g.box(31, 4, 141, 64, 8, 169, P.gardenSoil);
+  for (let vz = 145; vz <= 165; vz += 8) {
+    g.box(33, 9, vz, 61, 10, vz + 3, P.foliageDark);
+    g.box(36, 11, vz + 1, 59, 12, vz + 2, P.foliageLeaf);
   }
-  g.box(100, 3, 108, 130, 6, 134, PAL.quoinCream);
-  g.box(102, 3, 110, 128, 6, 132, PAL.gardenSoil);
-  g.box(104, 7, 112, 126, 9, 130, PAL.foliageLeaf);
-  for (let fx = 106; fx <= 124; fx += 6) {
-    for (let fz = 114; fz <= 128; fz += 6) {
-      g.box(fx, 10, fz, fx + 1, 10, fz + 1, ((fx + fz) & 4) === 0 ? PAL.bloomRose : PAL.bloomGold);
+  g.box(128, 4, 138, 166, 8, 172, P.quoinCream);
+  g.box(131, 4, 141, 164, 8, 169, P.gardenSoil);
+  g.box(133, 9, 143, 161, 11, 166, P.foliageLeaf);
+  for (let fx = 136; fx <= 159; fx += 8) {
+    for (let fz = 146; fz <= 164; fz += 8) {
+      g.box(fx, 12, fz, fx + 2, 13, fz + 2, ((fx + fz) & 8) === 0 ? P.bloomRose : P.bloomGold);
     }
   }
 }
@@ -495,255 +528,257 @@ function buildCourtyardAndFoundation(g) {
 /**
  * 2. Warm Cream-White Plaster & Half-Timber Two-Story Cottage Shell, West Chimney & Terracotta Dormer Roof.
  */
-function buildCottageShellAndRoof(g) {
-  // Lower stone dado plinth (`y = 3..14`, 4 voxels thick)
-  g.box(A, 3, C, B, 14, C + 3, cobbleMasonry);
-  g.box(A, 3, HOUSE_D - 3, B, 14, HOUSE_D, cobbleMasonry);
-  g.box(A, 3, C, A + 3, 14, HOUSE_D, cobbleMasonry);
-  g.box(B - 3, 3, C, B, 14, HOUSE_D, cobbleMasonry);
+function buildCottageShellAndRoof(g, P) {
+  // Lower stone dado plinth (`y = 4..18`, 5 voxels thick)
+  g.box(A, 4, C, B, 18, C + 4, P.cobbleMasonry);
+  g.box(A, 4, HOUSE_D - 4, B, 18, HOUSE_D, P.cobbleMasonry);
+  g.box(A, 4, C, A + 4, 18, HOUSE_D, P.cobbleMasonry);
+  g.box(B - 4, 4, C, B, 18, HOUSE_D, P.cobbleMasonry);
 
-  // Warm cream-white plaster upper walls (`y = 15..PLATE`)
-  g.box(A, 15, C, B, PLATE, C + 3, PAL.plasterWarm);
-  g.box(A, 15, HOUSE_D - 3, B, PLATE, HOUSE_D, PAL.plasterWarm);
-  g.box(A, 15, C, A + 3, PLATE, HOUSE_D, PAL.plasterWarm);
-  g.box(B - 3, 15, C, B, PLATE, HOUSE_D, PAL.plasterWarm);
+  // Warm cream-white plaster upper walls (`y = 19..PLATE`)
+  g.box(A, 19, C, B, PLATE, C + 4, P.plasterWarm);
+  g.box(A, 19, HOUSE_D - 4, B, PLATE, HOUSE_D, P.plasterWarm);
+  g.box(A, 19, C, A + 4, PLATE, HOUSE_D, P.plasterWarm);
+  g.box(B - 4, 19, C, B, PLATE, HOUSE_D, P.plasterWarm);
 
   // Dark-oak half-timber belt courses & corner/bay posts
-  for (const by of [14, FLOOR2 - 1, PLATE - 2]) {
-    g.box(A - 1, by, C - 1, B + 1, by + 2, C + 1, PAL.timberDark);
-    g.box(A - 1, by, HOUSE_D - 1, B + 1, by + 2, HOUSE_D + 1, PAL.timberDark);
-    g.box(A - 1, by, C - 1, A + 1, by + 2, HOUSE_D + 1, PAL.timberDark);
-    g.box(B - 1, by, C - 1, B + 1, by + 2, HOUSE_D + 1, PAL.timberDark);
+  for (const by of [18, FLOOR2 - 1, PLATE - 3]) {
+    g.box(A - 1, by, C - 1, B + 1, by + 2, C + 1, P.timberDark);
+    g.box(A - 1, by, HOUSE_D - 1, B + 1, by + 2, HOUSE_D + 1, P.timberDark);
+    g.box(A - 1, by, C - 1, A + 1, by + 2, HOUSE_D + 1, P.timberDark);
+    g.box(B - 1, by, C - 1, B + 1, by + 2, HOUSE_D + 1, P.timberDark);
   }
-  for (let tx = A; tx <= B; tx += 16) {
-    const x1 = Math.min(B, tx + 2);
-    g.box(tx, 15, C - 1, x1, PLATE, C + 1, PAL.timberDark);
-    g.box(tx, 15, HOUSE_D - 1, x1, PLATE, HOUSE_D + 1, PAL.timberDark);
+  for (let tx = A; tx <= B; tx += 20) {
+    const x1 = Math.min(B, tx + 3);
+    g.box(tx, 19, C - 1, x1, PLATE, C + 1, P.timberDark);
+    g.box(tx, 19, HOUSE_D - 1, x1, PLATE, HOUSE_D + 1, P.timberDark);
   }
-  for (let tz = C; tz <= HOUSE_D; tz += 18) {
-    const z1 = Math.min(HOUSE_D, tz + 2);
-    g.box(A - 1, 15, tz, A + 1, PLATE, z1, PAL.timberDark);
-    g.box(B - 1, 15, tz, B + 1, PLATE, z1, PAL.timberDark);
+  for (let tz = C; tz <= HOUSE_D; tz += 23) {
+    const z1 = Math.min(HOUSE_D, tz + 3);
+    g.box(A - 1, 19, tz, A + 1, PLATE, z1, P.timberDark);
+    g.box(B - 1, 19, tz, B + 1, PLATE, z1, P.timberDark);
   }
 
-  // Vine-Draped South Oak Entrance Porch (`x = 58..94`, `z = HOUSE_D + 1..HOUSE_D + 12`)
-  g.box(58, 3, HOUSE_D + 9, 61, 34, HOUSE_D + 12, PAL.timberDark);
-  g.box(91, 3, HOUSE_D + 9, 94, 34, HOUSE_D + 12, PAL.timberDark);
-  g.box(57, 34, HOUSE_D, 95, 36, HOUSE_D + 13, PAL.timberMid);
-  for (let dz = 0; dz <= 12; dz++) {
-    const py = 40 - Math.floor(dz * 0.45);
-    g.box(56, py, HOUSE_D + dz, 96, py + 1, HOUSE_D + dz, terracottaTile);
+  // Vine-Draped South Oak Entrance Porch (`x = 74..120`, `z = HOUSE_D + 1..HOUSE_D + 15`)
+  g.box(74, 4, HOUSE_D + 11, 78, 44, HOUSE_D + 15, P.timberDark);
+  g.box(116, 4, HOUSE_D + 11, 120, 44, HOUSE_D + 15, P.timberDark);
+  g.box(73, 44, HOUSE_D, 121, 46, HOUSE_D + 16, P.timberMid);
+  for (let dz = 0; dz <= 15; dz++) {
+    const py = 51 - Math.floor(dz * 0.45);
+    g.box(72, py, HOUSE_D + dz, 122, py + 2, HOUSE_D + dz, P.terracottaTile);
   }
-  g.box(58, 34, HOUSE_D + 11, 94, 35, HOUSE_D + 13, PAL.foliageLeaf);
+  g.box(74, 44, HOUSE_D + 14, 120, 45, HOUSE_D + 16, P.foliageLeaf);
 
-  // West Projecting Stone Hearth & Hollow-Flue Chimney (`x = 14..24`, `z = 44..60`)
-  g.box(14, 0, 44, 24, 44, 60, cobbleMasonry);
-  g.box(15, 45, 46, 23, CHIMNEY_TOP, 58, cobbleMasonry);
-  g.box(14, CHIMNEY_TOP - 2, 45, 24, CHIMNEY_TOP, 59, PAL.quoinCream);
-  g.clearBox(17, 3, 47, 25, 19, 57);
-  g.clearBox(FLUE.x0, 12, FLUE.z0, FLUE.x1, FLUE.topY, FLUE.z1);
-  g.box(21, 20, 45, 26, 23, 59, PAL.timberDark);
-  // Hearth logs grounded on `y = 2` (`y = 3..6`) + glowing embers (`y = 6..8`)
-  g.box(18, 3, 49, 22, 6, 55, PAL.timberDark);
-  g.box(19, 6, 50, 21, 8, 54, PAL.hearthEmber, MAT_LAMP);
+  // West Projecting Stone Hearth & Hollow-Flue Chimney (`x = 18..31`, `z = 56..77`)
+  g.box(18, 0, 56, 31, 56, 77, P.cobbleMasonry);
+  g.box(19, 57, 59, 29, CHIMNEY_TOP, 74, P.cobbleMasonry);
+  g.box(18, CHIMNEY_TOP - 3, 58, 31, CHIMNEY_TOP, 75, P.quoinCream);
+  g.clearBox(22, 4, 60, 32, 24, 73);
+  g.clearBox(FLUE.x0, 15, FLUE.z0, FLUE.x1, FLUE.topY, FLUE.z1);
+  g.box(27, 25, 58, 33, 29, 75, P.timberDark);
+  g.box(23, 4, 63, 28, 8, 70, P.timberDark);
+  g.box(24, 8, 64, 27, 10, 69, PAL_HEX.hearthEmber, MAT_LAMP);
 
-  // Steep Terracotta Clay Tile Pitched Gable Roof (ridge along X at z = MID_Z = 54)
+  // Steep Terracotta Clay Tile Pitched Gable Roof (ridge along X at z = MID_Z = 69)
   for (let y = PLATE + 1; y <= RIDGE_Y; y++) {
     const t = (y - PLATE) / (RIDGE_Y - PLATE);
     const halfSpan = Math.max(0, Math.round((MID_Z - C) * (1 - t)));
     const z0 = MID_Z - halfSpan;
     const z1 = MID_Z + halfSpan;
     if (z0 <= z1) {
-      g.box(A, y, z0, A + 3, y, z1, PAL.plasterShade);
-      g.box(B - 3, y, z0, B, y, z1, PAL.plasterShade);
+      g.box(A, y, z0, A + 4, y, z1, P.plasterShade);
+      g.box(B - 4, y, z0, B, y, z1, P.plasterShade);
     }
   }
-  const ov = 3;
+  const ov = 4;
   const maxHalfZ = MID_Z - C + ov;
   for (let dz = 0; dz <= maxHalfZ; dz++) {
     const frac = dz / (MID_Z - C);
     const yRoof = Math.round(RIDGE_Y - frac * (RIDGE_Y - PLATE));
-    const yBot = Math.max(PLATE - 3, yRoof);
+    const yBot = Math.max(PLATE - 4, yRoof);
     const zN = MID_Z - dz;
     const zS = MID_Z + dz;
-    if (zN >= C - ov) g.box(A - ov, yBot, zN, B + ov, yBot + 2, zN, terracottaTile);
-    if (zS <= HOUSE_D + ov) g.box(A - ov, yBot, zS, B + ov, yBot + 2, zS, terracottaTile);
+    if (zN >= C - ov) g.box(A - ov, yBot, zN, B + ov, yBot + 3, zN, P.terracottaTile);
+    if (zS <= HOUSE_D + ov) g.box(A - ov, yBot, zS, B + ov, yBot + 3, zS, P.terracottaTile);
   }
-  g.box(A - ov, RIDGE_Y + 1, MID_Z - 1, B + ov, RIDGE_Y + 3, MID_Z + 1, PAL.terraRidge);
+  g.box(A - ov, RIDGE_Y + 1, MID_Z - 1, B + ov, RIDGE_Y + 4, MID_Z + 1, P.terraRidge);
 
-  // South Sunlit Gable Dormer (`x = 64..88`, `z = 74..92`, `y = PLATE..PLATE + 20`)
-  g.box(64, PLATE - 2, 74, 88, PLATE + 14, 90, PAL.plasterWarm);
-  for (let dy = 0; dy <= 10; dy++) {
-    const hw = Math.max(0, 12 - dy);
-    g.box(MID_X - hw - 1, PLATE + 14 + dy, 72, MID_X + hw + 1, PLATE + 15 + dy, 92, terracottaTile);
+  // South Sunlit Gable Dormer (`x = 82..112`, `z = 95..118`)
+  g.box(82, PLATE - 3, 95, 112, PLATE + 18, 115, P.plasterWarm);
+  for (let dy = 0; dy <= 13; dy++) {
+    const hw = Math.max(0, 15 - dy);
+    g.box(MID_X - hw - 1, PLATE + 18 + dy, 92, MID_X + hw + 1, PLATE + 20 + dy, 118, P.terracottaTile);
   }
-  g.box(MID_X - 1, PLATE + 24, 72, MID_X + 1, PLATE + 25, 92, PAL.terraRidge);
+  g.box(MID_X - 1, PLATE + 31, 92, MID_X + 1, PLATE + 33, 118, P.terraRidge);
 
-  // Re-clear West chimney flue cleanly through roof eaves
-  g.clearBox(FLUE.x0, 12, FLUE.z0, FLUE.x1, FLUE.topY, FLUE.z1);
+  g.clearBox(FLUE.x0, 15, FLUE.z0, FLUE.x1, FLUE.topY, FLUE.z1);
 }
 
 /**
- * 3. True Portals (`g.clearBox`), 2F Loft Floor & Continuous 1:2 Two-Flight Oak Staircase.
+ * 3. True Portals (`g.clearBox`), ArchitecturalRelief Portal Arches, 2F Loft Floor & Continuous 1:2 Oak Staircase.
  */
-function buildFloorsPortalsAndStair(g) {
-  // Carve South Main Cottage Entrance Portal (`x = 65..87`, `y = 3..33`, 1.84m x 2.48m, zero glass)
-  g.clearBox(65, 3, HOUSE_D - 4, 87, 33, HOUSE_D + 4);
-  g.box(63, 34, HOUSE_D - 3, 89, 36, HOUSE_D + 2, PAL.timberDark);
-  g.box(63, 3, HOUSE_D - 3, 64, 33, HOUSE_D + 2, PAL.quoinCream);
-  g.box(88, 3, HOUSE_D - 3, 89, 33, HOUSE_D + 2, PAL.quoinCream);
+function buildFloorsPortalsAndStair(g, P) {
+  const houseFrontStamp = wallFrame(g, 'front', HOUSE_D);
+  const houseRearStamp = wallFrame(g, 'rear', C);
 
-  // Carve North Rear Garden Door (`x = 40..58`, `y = 3..31`, 1.52m x 2.32m, zero glass)
-  g.clearBox(40, 3, C - 4, 58, 31, C + 4);
-  g.box(38, 32, C - 1, 60, 34, C + 3, PAL.timberDark);
-  g.box(38, 3, C - 1, 39, 31, C + 3, PAL.quoinCream);
-  g.box(59, 3, C - 1, 60, 31, C + 3, PAL.quoinCream);
+  // Carve South Main Cottage Entrance Portal (`x = 83..111`, `y = 4..43`, zero glass)
+  g.clearBox(83, 4, HOUSE_D - 5, 111, 43, HOUSE_D + 5);
+  archRing(houseFrontStamp, {
+    center: MID_X, spring: 32, radius: 15, thickness: 3, depth: 3,
+    stone: P.quoinCream, joint: P.cobbleMasonry, key: P.timberDark,
+  });
+  g.box(80, 44, HOUSE_D - 4, 114, 46, HOUSE_D + 3, P.timberDark);
+  g.box(80, 4, HOUSE_D - 4, 82, 43, HOUSE_D + 3, P.quoinCream);
+  g.box(112, 4, HOUSE_D - 4, 114, 43, HOUSE_D + 3, P.quoinCream);
 
-  // 2F Sunlit Loft Floor Slab (`gy = 40..41`, `floor2Top = 41`)
-  g.box(A + 4, FLOOR2 - 1, C + 4, B - 4, FLOOR2, HOUSE_D - 4, oakPlank);
+  // Carve North Rear Garden Door (`x = 51..74`, `y = 4..40`, zero glass)
+  g.clearBox(51, 4, C - 5, 74, 40, C + 5);
+  archRing(houseRearStamp, {
+    center: 63, spring: 30, radius: 12, thickness: 3, depth: 3,
+    stone: P.quoinCream, joint: P.cobbleMasonry, key: P.timberDark,
+  });
+  g.box(49, 41, C - 1, 77, 44, C + 4, P.timberDark);
+  g.box(49, 4, C - 1, 50, 40, C + 4, P.quoinCream);
+  g.box(75, 4, C - 1, 77, 40, C + 4, P.quoinCream);
 
-  // --- Continuous 1:2 Walkable L-Shaped Oak Staircase (`1F y = 2 -> 2F y = 41`) ---
-  // Carve 2F stairwell opening flush with East/North walls (`x = 128`, `z = 20`) & top step (`x = 75..76`)
-  g.clearBox(114, FLOOR2 - 3, 20, 128, FLOOR2 + 34, 73);
-  g.clearBox(77, FLOOR2 - 3, 20, 115, FLOOR2 + 34, 34);
+  // 2F Sunlit Loft Floor Slab (`gy = 51..52`, `floor2Top = 52`)
+  g.box(A + 5, FLOOR2 - 1, C + 5, B - 5, FLOOR2, HOUSE_D - 5, P.oakPlank);
 
-  // Flight 1A: climbing North along East interior wall (`x = 115..128`, 14 voxels = 1.12m wide)
-  // 19 steps (2-voxel tread, 1-voxel rise): topY = 3..21, z = 72 down to z = 35
-  for (let i = 0; i < 19; i++) {
-    const topY = 3 + i;
-    const z1 = 72 - i * 2;
+  // --- Continuous 1:2 Walkable L-Shaped Oak Staircase (`1F y = 3 -> 2F y = 52`) ---
+  g.clearBox(146, FLOOR2 - 4, 25, 164, FLOOR2 + 44, 93);
+  g.clearBox(98, FLOOR2 - 4, 25, 147, FLOOR2 + 44, 44);
+
+  // Flight 1A: climbing North along East interior wall (`x = 147..164`)
+  for (let i = 0; i < 24; i++) {
+    const topY = 4 + i;
+    const z1 = 92 - i * 2;
     const z0 = z1 - 1;
-    g.box(115, Math.max(3, topY - 2), z0, 128, topY, z1, PAL.plankOak);
+    g.box(147, Math.max(4, topY - 3), z0, 164, topY, z1, P.plankOak);
   }
-  g.box(115, 3, 35, 116, 20, 72, PAL.timberDark);
-  g.box(127, 3, 35, 128, 20, 72, PAL.timberDark);
+  g.box(147, 4, 45, 149, 26, 92, P.timberDark);
+  g.box(162, 4, 45, 164, 26, 92, P.timberDark);
 
-  // Mid-landing at NE corner (`x = 115..128`, `z = 20..34`, `topY = 21`)
-  g.box(115, 19, 20, 128, 21, 34, oakPlank);
-  g.box(115, 3, 20, 117, 20, 22, PAL.timberDark);
-  g.box(115, 3, 32, 117, 20, 34, PAL.timberDark);
-  g.box(126, 3, 20, 128, 20, 22, PAL.timberDark);
+  // Mid-landing at NE corner (`x = 147..164`, `z = 25..44`, `topY = 27`)
+  g.box(147, 25, 25, 164, 27, 44, P.oakPlank);
+  g.box(147, 4, 25, 149, 26, 28, P.timberDark);
+  g.box(147, 4, 41, 149, 26, 44, P.timberDark);
+  g.box(162, 4, 25, 164, 26, 28, P.timberDark);
 
-  // Flight 1B: turning West along North interior wall (`z = 20..34`, 15 voxels = 1.20m wide)
-  // 20 steps (2-voxel tread, 1-voxel rise): topY = 22..41, x = 114 down to x = 75 (flush with 2F slab `x = 24..76`)
-  for (let j = 0; j < 20; j++) {
-    const topY = 22 + j;
-    const x1 = 114 - j * 2;
+  // Flight 1B: turning West along North interior wall (`z = 25..44`)
+  for (let j = 0; j < 25; j++) {
+    const topY = 28 + j;
+    const x1 = 146 - j * 2;
     const x0 = x1 - 1;
-    g.box(x0, Math.max(3, topY - 2), 20, x1, topY, 34, PAL.plankOak);
+    g.box(x0, Math.max(4, topY - 3), 25, x1, topY, 44, P.plankOak);
   }
-  g.box(94, 3, 20, 96, 30, 22, PAL.timberDark);
-  g.box(94, 3, 32, 96, 30, 34, PAL.timberDark);
-  g.box(75, 3, 20, 77, 40, 22, PAL.timberDark);
-  g.box(75, 3, 32, 77, 40, 34, PAL.timberDark);
+  g.box(120, 4, 25, 123, 38, 28, P.timberDark);
+  g.box(120, 4, 41, 123, 38, 44, P.timberDark);
+  g.box(96, 4, 25, 99, 51, 28, P.timberDark);
+  g.box(96, 4, 41, 99, 51, 44, P.timberDark);
 
-  // 2F stairwell oak guardrail (leaving top exit `x = 24..76, z = 20..34` unobstructed)
-  g.box(113, FLOOR2 + 1, 35, 114, FLOOR2 + 10, 73, PAL.timberMid);
-  g.box(77, FLOOR2 + 1, 35, 113, FLOOR2 + 10, 36, PAL.timberMid);
+  // 2F stairwell oak guardrail
+  g.box(144, FLOOR2 + 1, 45, 146, FLOOR2 + 13, 93, P.timberMid);
+  g.box(98, FLOOR2 + 1, 45, 144, FLOOR2 + 13, 47, P.timberMid);
 }
 
 /**
  * 4. Homestead Furnishings, Shuttered Flowerbox Windows, Nocturnal Lanterns & Kinetic Submeshes.
  */
-function buildFurnishingsWindowsAndKinetics(g, panesRaw, clothRaw) {
-  // 1F Homestead Hearth Cooking Table (`x = 52..68`, `z = 48..62`) & Benches
-  g.box(52, 3, 50, 68, 12, 62, PAL.timberMid);
-  g.box(51, 12, 49, 69, 13, 63, PAL.plankOak);
-  // 1F Pantry Cupboard (`x = 24..32`, `z = 22..36`)
-  g.box(24, 3, 22, 32, 22, 36, PAL.timberDark);
-  g.box(25, 10, 24, 33, 11, 34, PAL.plankOak);
+function buildFurnishingsWindowsAndKinetics(g, P, panesRaw, clothRaw) {
+  // 1F Homestead Hearth Cooking Table & Pantry Cupboard
+  g.box(67, 4, 64, 87, 15, 79, P.timberMid);
+  g.box(65, 15, 63, 88, 17, 81, P.plankOak);
+  g.box(31, 4, 28, 41, 28, 46, P.timberDark);
+  g.box(32, 13, 31, 42, 14, 44, P.plankOak);
 
-  // 2F Sunlit Loft Timber Bed (`x = 28..50`, `z = 64..82`) & Linen Chest (`x = 32..44`, `z = 48..58`)
-  g.box(28, FLOOR2 + 1, 64, 50, FLOOR2 + 8, 82, PAL.timberMid);
-  g.box(30, FLOOR2 + 8, 66, 48, FLOOR2 + 10, 80, PAL.linenCloth);
-  g.box(32, FLOOR2 + 1, 48, 44, FLOOR2 + 8, 58, PAL.plankOak);
+  // 2F Sunlit Loft Timber Bed & Linen Chest
+  g.box(36, FLOOR2 + 1, 82, 64, FLOOR2 + 10, 105, P.timberMid);
+  g.box(38, FLOOR2 + 10, 84, 61, FLOOR2 + 13, 102, P.linenCloth);
+  g.box(41, FLOOR2 + 1, 61, 56, FLOOR2 + 10, 74, P.plankOak);
 
-  // Nocturnal Porch & 2F Interior Wall Lanterns (anchored directly against solid walls)
+  // Nocturnal Porch & 2F Interior Wall Lanterns
   for (const [lx, ly, lz] of [
-    [60, 22, HOUSE_D + 1],
-    [92, 22, HOUSE_D + 1],
-    [52, FLOOR2 + 18, HOUSE_D - 4],
+    [77, 28, HOUSE_D + 1],
+    [118, 28, HOUSE_D + 1],
+    [67, FLOOR2 + 23, HOUSE_D - 5],
   ]) {
-    g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 2, lz + 1, PAL.ironDark, MAT_METAL);
-    g.box(lx, ly, lz, lx, ly + 1, lz, PAL.lanternWarm, MAT_LAMP);
+    g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 3, lz + 1, P.ironDark, MAT_METAL);
+    g.box(lx, ly, lz, lx + 1, ly + 2, lz, PAL_HEX.lanternWarm, MAT_LAMP);
   }
 
   // Named Kinetic Submeshes baked cleanly as dedicated material buffers
-  // 1. Open South Oak Front Door leaf parked inside west jamb
-  g.box(63, 3, HOUSE_D - 14, 65, 32, HOUSE_D - 3, PAL.plankOak, FRONT_DOOR_NODE);
-  // 2. Open Courtyard Timber Gate leaf parked inside west gate pier
-  g.box(63, 3, COURT_D - 14, 65, 22, COURT_D - 3, PAL.timberMid, GARDEN_GATE_NODE);
-  // 3. Bronze Rooster Weathervane atop terracotta roof ridge
-  g.box(MID_X, RIDGE_Y + 3, MID_Z, MID_X + 1, RIDGE_Y + 11, MID_Z + 1, PAL.bronzeWarm, ROOF_VANE_NODE);
-  g.box(MID_X - 4, RIDGE_Y + 8, MID_Z, MID_X + 5, RIDGE_Y + 9, MID_Z + 1, PAL.bronzeWarm, ROOF_VANE_NODE);
+  g.box(80, 4, HOUSE_D - 18, 83, 41, HOUSE_D - 4, P.plankOak, FRONT_DOOR_NODE);
+  g.box(80, 4, COURT_D - 18, 83, 28, COURT_D - 4, P.timberMid, GARDEN_GATE_NODE);
+  g.box(MID_X, RIDGE_Y + 4, MID_Z, MID_X + 1, RIDGE_Y + 14, MID_Z + 1, P.bronzeWarm, ROOF_VANE_NODE);
+  g.box(MID_X - 5, RIDGE_Y + 10, MID_Z, MID_X + 6, RIDGE_Y + 12, MID_Z + 1, P.bronzeWarm, ROOF_VANE_NODE);
 
-  const addNSWin = (cx, y0, y1, zWall, sign, flowerTint = 0) => {
-    g.clearBox(cx - 5, y0, zWall - 3, cx + 5, y1, zWall + 3);
-    g.box(cx - 6, y0 - 1, zWall - 2, cx + 6, y0 - 1, zWall + 2, PAL.quoinCream);
-    g.box(cx - 6, y1 + 1, zWall - 2, cx + 6, y1 + 2, zWall + 2, PAL.timberDark);
+  const addNSWin = (cx, y0, y1, zWall, sign, flowerFn = null) => {
+    g.clearBox(cx - 6, y0, zWall - 4, cx + 6, y1, zWall + 4);
+    g.box(cx - 8, y0 - 2, zWall - 3, cx + 8, y0 - 1, zWall + 3, P.quoinCream);
+    g.box(cx - 8, y1 + 1, zWall - 3, cx + 8, y1 + 3, zWall + 3, P.timberDark);
     const sz = sign > 0 ? zWall + 1 : zWall - 1;
-    g.box(cx - 8, y0, sz, cx - 6, y1, sz, PAL.shutterSage);
-    g.box(cx + 6, y0, sz, cx + 8, y1, sz, PAL.shutterSage);
-    if (flowerTint) {
-      const fz0 = sign > 0 ? zWall : zWall - 3;
-      const fz1 = sign > 0 ? zWall + 3 : zWall;
-      g.box(cx - 5, y0 - 4, fz0, cx + 5, y0 - 2, fz1, PAL.timberMid);
-      g.box(cx - 4, y0 - 1, fz0, cx + 4, y0, fz1, PAL.foliageLeaf);
-      g.box(cx - 2, y0, sz, cx + 2, y0, sz, flowerTint);
+    g.box(cx - 10, y0, sz, cx - 8, y1, sz, P.shutterSage);
+    g.box(cx + 8, y0, sz, cx + 10, y1, sz, P.shutterSage);
+    if (flowerFn) {
+      const fz0 = sign > 0 ? zWall : zWall - 4;
+      const fz1 = sign > 0 ? zWall + 4 : zWall;
+      g.box(cx - 6, y0 - 5, fz0, cx + 6, y0 - 3, fz1, P.timberMid);
+      g.box(cx - 5, y0 - 2, fz0, cx + 5, y0, fz1, P.foliageLeaf);
+      g.box(cx - 3, y0, sz, cx + 3, y0 + 1, sz, flowerFn);
     }
     panesRaw.push(
       Object.freeze({
         position: Object.freeze([toLocalX(cx), toLocalY((y0 + y1) * 0.5), toLocalZ(zWall)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +((y1 - y0 + 1) * VS).toFixed(4)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +((y1 - y0 + 1) * VS).toFixed(4)]),
         rotation: Object.freeze([0, sign > 0 ? 0 : Math.PI, 0]),
-        tint: PAL.windowWarm,
+        tint: PAL_HEX.windowWarm,
         emissive: 0.52,
       })
     );
   };
 
   const addEWWin = (xWall, y0, y1, cz, sign) => {
-    g.clearBox(xWall - 3, y0, cz - 5, xWall + 3, y1, cz + 5);
-    g.box(xWall - 2, y0 - 1, cz - 6, xWall + 2, y0 - 1, cz + 6, PAL.quoinCream);
-    g.box(xWall - 2, y1 + 1, cz - 6, xWall + 2, y1 + 2, cz + 6, PAL.timberDark);
+    g.clearBox(xWall - 4, y0, cz - 6, xWall + 4, y1, cz + 6);
+    g.box(xWall - 3, y0 - 2, cz - 8, xWall + 3, y0 - 1, cz + 8, P.quoinCream);
+    g.box(xWall - 3, y1 + 1, cz - 8, xWall + 3, y1 + 3, cz + 8, P.timberDark);
     const sx = sign > 0 ? xWall + 1 : xWall - 1;
-    g.box(sx, y0, cz - 8, sx, y1, cz - 6, PAL.shutterSage);
-    g.box(sx, y0, cz + 6, sx, y1, cz + 8, PAL.shutterSage);
+    g.box(sx, y0, cz - 10, sx, y1, cz - 8, P.shutterSage);
+    g.box(sx, y0, cz + 8, sx, y1, cz + 10, P.shutterSage);
     panesRaw.push(
       Object.freeze({
         position: Object.freeze([toLocalX(xWall), toLocalY((y0 + y1) * 0.5), toLocalZ(cz)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +((y1 - y0 + 1) * VS).toFixed(4)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +((y1 - y0 + 1) * VS).toFixed(4)]),
         rotation: Object.freeze([0, sign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0]),
-        tint: PAL.windowWarm,
+        tint: PAL_HEX.windowWarm,
         emissive: 0.46,
       })
     );
   };
 
   // South 1F & 2F Shuttered Flowerbox Windows
-  addNSWin(42, 16, 28, HOUSE_D - 1, 1, PAL.bloomRose);
-  addNSWin(110, 16, 28, HOUSE_D - 1, 1, PAL.bloomGold);
-  addNSWin(42, 54, 66, HOUSE_D - 1, 1, PAL.bloomGold);
-  addNSWin(110, 54, 66, HOUSE_D - 1, 1, PAL.bloomRose);
+  addNSWin(54, 20, 36, HOUSE_D - 1, 1, P.bloomRose);
+  addNSWin(141, 20, 36, HOUSE_D - 1, 1, P.bloomGold);
+  addNSWin(54, 69, 84, HOUSE_D - 1, 1, P.bloomGold);
+  addNSWin(141, 69, 84, HOUSE_D - 1, 1, P.bloomRose);
   // South Dormer Window
-  addNSWin(MID_X, PLATE + 2, PLATE + 12, HOUSE_D - 2, 1, 0);
+  addNSWin(MID_X, PLATE + 3, PLATE + 15, HOUSE_D - 3, 1, null);
 
-  // North 1F & 2F Windows (clear of rear door x = 40..58)
-  addNSWin(96, 16, 28, C + 1, -1, 0);
-  addNSWin(49, 54, 66, C + 1, -1, 0);
-  addNSWin(96, 54, 66, C + 1, -1, 0);
+  // North 1F & 2F Windows (clear of rear door x = 51..74)
+  addNSWin(123, 20, 36, C + 1, -1, null);
+  addNSWin(63, 69, 84, C + 1, -1, null);
+  addNSWin(123, 69, 84, C + 1, -1, null);
 
-  // East & West Windows (clear of West chimney z = 44..60)
-  addEWWin(B - 1, 16, 28, 54, 1);
-  addEWWin(B - 1, 54, 66, 54, 1);
-  addEWWin(A + 1, 54, 66, 30, -1);
-  addEWWin(A + 1, 54, 66, 76, -1);
+  // East & West Windows (clear of West chimney z = 56..77)
+  addEWWin(B - 1, 20, 36, 69, 1);
+  addEWWin(B - 1, 69, 84, 69, 1);
+  addEWWin(A + 1, 69, 84, 38, -1);
+  addEWWin(A + 1, 69, 84, 97, -1);
 
-  // 4 Cloth Parts: Two Porch Sunshade Valances + Two Courtyard Gate Garden Pennants (strict `pin: 'top'`)
-  for (const [cx, tint, phase] of [[68, PAL.canopySage, 0.5], [84, PAL.linenCloth, 1.3]]) {
+  // 4 Cloth Parts: Two Porch Sunshade Valances + Two Courtyard Gate Garden Pennants
+  for (const [cx, tint, phase] of [[87, PAL_HEX.canopySage, 0.5], [108, PAL_HEX.linenCloth, 1.3]]) {
     clothRaw.push(
       Object.freeze({
-        position: Object.freeze([toLocalX(cx), toLocalY(34.5), toLocalZ(HOUSE_D + 12.2)]),
+        position: Object.freeze([toLocalX(cx), toLocalY(44), toLocalZ(HOUSE_D + 15.6)]),
         size: Object.freeze([1.12, 0.46]),
         rotation: Object.freeze([-0.24, 0, 0]),
         pin: 'top',
@@ -754,10 +789,10 @@ function buildFurnishingsWindowsAndKinetics(g, panesRaw, clothRaw) {
       })
     );
   }
-  for (const [gx, tint, phase] of [[61, PAL.linenCloth, 2.1], [91, PAL.canopySage, 2.9]]) {
+  for (const [gx, tint, phase] of [[78, PAL_HEX.linenCloth, 2.1], [116, PAL_HEX.canopySage, 2.9]]) {
     clothRaw.push(
       Object.freeze({
-        position: Object.freeze([toLocalX(gx), toLocalY(30), toLocalZ(COURT_D + 1.4)]),
+        position: Object.freeze([toLocalX(gx), toLocalY(38), toLocalZ(COURT_D + 1.8)]),
         size: Object.freeze([0.38, 0.96]),
         rotation: Object.freeze([0, 0, 0]),
         pin: 'top',
@@ -829,13 +864,14 @@ function bindNamedKineticNodes(handle) {
 
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const P = makePaintedPalette();
   const panesRaw = [];
   const clothRaw = [];
 
-  buildCourtyardAndFoundation(g);
-  buildCottageShellAndRoof(g);
-  buildFloorsPortalsAndStair(g);
-  buildFurnishingsWindowsAndKinetics(g, panesRaw, clothRaw);
+  buildCourtyardAndFoundation(g, P);
+  buildCottageShellAndRoof(g, P);
+  buildFloorsPortalsAndStair(g, P);
+  buildFurnishingsWindowsAndKinetics(g, P, panesRaw, clothRaw);
 
   ctx.inspectGrid?.(g, 'root');
 

@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B09",
+  "generatedAt": "2026-12-17T16:12:03.161Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c6_guild_blacksmith_forge_yard",
+      "wave": "U1B09",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 118140,
+      "newVerts": 216168,
+      "targetMinVerts": 165396,
+      "oldColors": 4452,
+      "newColors": 6004,
+      "targetMinColors": 5342,
+      "oldSizeM": [
+        11.2,
+        10.64,
+        10.56
+      ],
+      "newSizeM": [
+        11.1875,
+        10.625,
+        10.5625
+      ],
+      "bboxDevPct": [
+        0.11,
+        0.14,
+        0.02
+      ],
+      "kineticCount": 0,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_caravan_customs_hall",
+      "wave": "U1B09",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_caravan_customs_hall.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 43524,
+      "newVerts": 186780,
+      "targetMinVerts": 60934,
+      "oldColors": 1562,
+      "newColors": 5373,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        13.7,
+        10.7,
+        9.5
+      ],
+      "newSizeM": [
+        13.5625,
+        10.6875,
+        9.4375
+      ],
+      "bboxDevPct": [
+        1,
+        0.12,
+        0.66
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_hotspring_bathhouse_inn",
+      "wave": "U1B09",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_hotspring_bathhouse_inn.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 59672,
+      "newVerts": 147472,
+      "targetMinVerts": 95000,
+      "oldColors": 1571,
+      "newColors": 4627,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        11.92,
+        9.92,
+        8.64
+      ],
+      "newSizeM": [
+        11.9375,
+        9.9375,
+        8.6875
+      ],
+      "bboxDevPct": [
+        0.15,
+        0.18,
+        0.55
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_mercenary_drill_hall",
+      "wave": "U1B09",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mercenary_drill_hall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 57528,
+      "newVerts": 140064,
+      "targetMinVerts": 95000,
+      "oldColors": 1479,
+      "newColors": 4182,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10.32,
+        9.68,
+        8.64
+      ],
+      "newSizeM": [
+        10.3125,
+        9.6875,
+        8.6875
+      ],
+      "bboxDevPct": [
+        0.07,
+        0.08,
+        0.55
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_stabled_waystation_inn",
+      "wave": "U1B09",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stabled_waystation_inn.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 105396,
+      "newVerts": 166472,
+      "targetMinVerts": 147554,
+      "oldColors": 4070,
+      "newColors": 4919,
+      "targetMinColors": 4884,
+      "oldSizeM": [
+        14.2,
+        10.5,
+        9.7
+      ],
+      "newSizeM": [
+        14.0625,
+        10.4375,
+        9.6875
+      ],
+      "bboxDevPct": [
+        0.97,
+        0.6,
+        0.13
+      ],
+      "kineticCount": 0,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

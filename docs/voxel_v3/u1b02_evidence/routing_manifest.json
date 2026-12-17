@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B02",
+  "generatedAt": "2026-12-17T16:02:59.371Z",
+  "assignedIds": [
+    "c10_rdw_gorge_rope_plank_bridge",
+    "c10_rdw_redbrick_twin_arch_bridge",
+    "c10_rdw_roadwatch_timber_lookout",
+    "c11_mch_twin_granite_stone_mill",
+    "c11_trp_biolume_spore_safe_lodge"
+  ],
+  "manifestIds": [
+    "c10_rdw_gorge_rope_plank_bridge",
+    "c10_rdw_redbrick_twin_arch_bridge",
+    "c10_rdw_roadwatch_timber_lookout",
+    "c11_mch_twin_granite_stone_mill",
+    "c11_trp_biolume_spore_safe_lodge"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c10_rdw_gorge_rope_plank_bridge",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_gorge_rope_plank_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_rdw_redbrick_twin_arch_bridge",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c10_rdw_roadwatch_timber_lookout",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_roadwatch_timber_lookout.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c11_mch_twin_granite_stone_mill",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_twin_granite_stone_mill.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c11_trp_biolume_spore_safe_lodge",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

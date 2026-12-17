@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B04",
+  "generatedAt": "2026-12-17T16:01:43.823Z",
+  "assignedIds": [
+    "c5_rur_forester_antler_trophy_cabin",
+    "c5_rur_orchard_cider_press_barn",
+    "c1_lab_dwarven_runic_ward_stone_lodge",
+    "c1_lab_enclave_sunken_crown_cistern_ward",
+    "c1_lab_golden_country_hearth_farmhouse"
+  ],
+  "manifestIds": [
+    "c5_rur_forester_antler_trophy_cabin",
+    "c5_rur_orchard_cider_press_barn",
+    "c1_lab_dwarven_runic_ward_stone_lodge",
+    "c1_lab_enclave_sunken_crown_cistern_ward",
+    "c1_lab_golden_country_hearth_farmhouse"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c5_rur_forester_antler_trophy_cabin",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_forester_antler_trophy_cabin.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c5_rur_orchard_cider_press_barn",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_lab_golden_country_hearth_farmhouse",
+      "relPath": "src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    }
+  ]
+}

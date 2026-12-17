@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B08",
+  "generatedAt": "2026-12-17T16:12:39.515Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c4_cw_bld_grand_brass_orrery_rotunda",
+      "wave": "U1B08",
+      "relPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_bld_grand_brass_orrery_rotunda.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 71828,
+      "newVerts": 285792,
+      "targetMinVerts": 100559,
+      "oldColors": 1330,
+      "newColors": 5768,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        9.44,
+        13.04,
+        10.24
+      ],
+      "newSizeM": [
+        9.375,
+        13,
+        10.1875
+      ],
+      "bboxDevPct": [
+        0.69,
+        0.31,
+        0.51
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_ca_lab_minecart_turntable_switchhouse",
+      "wave": "U1B08",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5b_minecart_turntable_switchhouse.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 116320,
+      "newVerts": 174264,
+      "targetMinVerts": 162848,
+      "oldColors": 4093,
+      "newColors": 4992,
+      "targetMinColors": 4912,
+      "oldSizeM": [
+        9.36,
+        9.6,
+        9.12
+      ],
+      "newSizeM": [
+        9.3125,
+        9.625,
+        9.125
+      ],
+      "bboxDevPct": [
+        0.51,
+        0.26,
+        0.05
+      ],
+      "kineticCount": 3,
+      "socketCount": 9,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_it_bld_frostpass_portcullis_tollgate",
+      "wave": "U1B08",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 47880,
+      "newVerts": 238672,
+      "targetMinVerts": 95000,
+      "oldColors": 1440,
+      "newColors": 2940,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        14.48,
+        11.92,
+        10.88
+      ],
+      "newSizeM": [
+        14.4375,
+        11.9375,
+        10.875
+      ],
+      "bboxDevPct": [
+        0.29,
+        0.15,
+        0.05
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "wave": "U1B08",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 61868,
+      "newVerts": 142096,
+      "targetMinVerts": 95000,
+      "oldColors": 1820,
+      "newColors": 6442,
+      "targetMinColors": 2184,
+      "oldSizeM": [
+        10.8,
+        10.96,
+        9.04
+      ],
+      "newSizeM": [
+        10.75,
+        10.9375,
+        9
+      ],
+      "bboxDevPct": [
+        0.46,
+        0.21,
+        0.44
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_guild_appraisal_counter_hall",
+      "wave": "U1B08",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_appraisal_counter_hall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 58856,
+      "newVerts": 166684,
+      "targetMinVerts": 95000,
+      "oldColors": 1545,
+      "newColors": 5170,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10.08,
+        10.24,
+        8.24
+      ],
+      "newSizeM": [
+        10.0625,
+        10.25,
+        8.25
+      ],
+      "bboxDevPct": [
+        0.17,
+        0.1,
+        0.12
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

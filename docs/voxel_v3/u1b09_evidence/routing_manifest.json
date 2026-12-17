@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B09",
+  "generatedAt": "2026-12-17T16:12:03.161Z",
+  "assignedIds": [
+    "c6_guild_blacksmith_forge_yard",
+    "c6_guild_caravan_customs_hall",
+    "c6_guild_hotspring_bathhouse_inn",
+    "c6_guild_mercenary_drill_hall",
+    "c6_guild_stabled_waystation_inn"
+  ],
+  "manifestIds": [
+    "c6_guild_blacksmith_forge_yard",
+    "c6_guild_caravan_customs_hall",
+    "c6_guild_hotspring_bathhouse_inn",
+    "c6_guild_mercenary_drill_hall",
+    "c6_guild_stabled_waystation_inn"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c6_guild_blacksmith_forge_yard",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_caravan_customs_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_caravan_customs_hall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c6_guild_hotspring_bathhouse_inn",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_hotspring_bathhouse_inn.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_mercenary_drill_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_mercenary_drill_hall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_stabled_waystation_inn",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stabled_waystation_inn.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

@@ -21,20 +21,26 @@
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_demon_slate_cottage';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const W = 152;
 const H = 128;
 const D = 128;
+const FINE_W = Math.round(W * SCALE); // 195
+const FINE_H = Math.round(H * SCALE); // 164
+const FINE_D = Math.round(D * SCALE); // 164
 
 const HALF_X = W * 0.5;
 const HALF_Z = D * 0.5;
-const toLocalX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
-const toLocalY = (gy) => +(gy * VS).toFixed(4);
-const toLocalZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
+const toLocalX = (gx) => +((gx - HALF_X) * OLD_VS).toFixed(4);
+const toLocalY = (gy) => +(gy * OLD_VS).toFixed(4);
+const toLocalZ = (gz) => +((gz - HALF_Z) * OLD_VS).toFixed(4);
 
 // Main Cottage Footprint (x = 20..134, z = 18..104)
 const A = 20;
@@ -371,23 +377,89 @@ const PAL = Object.freeze({
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
 
+const pObsidian = paint('ashlar', PAL.obsidianDark);
+const pSlateA = paint('ashlar', PAL.slateStoneA);
+const pSlateB = paint('ashlar', PAL.slateStoneB);
+const pBasaltTrim = paint('ashlar', PAL.basaltTrim);
+const pFlagA = paint('ashlar', PAL.flagstoneA);
+const pFlagB = paint('ashlar', PAL.flagstoneB);
+const pCrimson = paint('timber', PAL.crimsonLacquer);
+const pEbony = paint('timber', PAL.ebonyTimber);
+const pPlank = paint('timber', PAL.plankCharcoal);
+const pPlankDark = paint('timber', shadeColorHex(PAL.plankCharcoal, 0.9));
+const pRoofA = paint('tile', PAL.roofSlateA);
+const pRoofB = paint('tile', PAL.roofSlateB);
+const pRoofRidge = paint('tile', PAL.roofRidge);
+const pVelvet = paint('silk', PAL.velvetPlum);
+const pSilver = paint('metal', PAL.silverTrim);
+const pIron = paint('metal', PAL.ironDark);
+
+const PAINT_MAP = new Map([
+  [PAL.obsidianDark, pObsidian],
+  [PAL.slateStoneA, pSlateA],
+  [PAL.slateStoneB, pSlateB],
+  [PAL.basaltTrim, pBasaltTrim],
+  [PAL.flagstoneA, pFlagA],
+  [PAL.flagstoneB, pFlagB],
+  [PAL.crimsonLacquer, pCrimson],
+  [PAL.ebonyTimber, pEbony],
+  [PAL.plankCharcoal, pPlank],
+  [PAL.roofSlateA, pRoofA],
+  [PAL.roofSlateB, pRoofB],
+  [PAL.roofRidge, pRoofRidge],
+  [PAL.velvetPlum, pVelvet],
+  [PAL.silverTrim, pSilver],
+  [PAL.ironDark, pIron],
+]);
+
+function resolvePaint(color) {
+  if (typeof color === 'number' && PAINT_MAP.has(color)) return PAINT_MAP.get(color);
+  return color;
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, resolvePaint(color), key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
+}
+
 function darkSlateAshlar(x, y, z) {
   const h = ((x >> 3) + (y >> 2) + (z >> 3)) % 3;
-  if (h === 0) return PAL.slateStoneA;
-  if (h === 1) return PAL.slateStoneB;
-  return PAL.basaltTrim;
+  if (h === 0) return pSlateA(x, y, z);
+  if (h === 1) return pSlateB(x, y, z);
+  return pBasaltTrim(x, y, z);
 }
 
-function basaltFloor(x, _y, z) {
-  return (((x >> 3) + (z >> 3)) & 1) === 0 ? PAL.flagstoneA : PAL.flagstoneB;
+function basaltFloor(x, y, z) {
+  return (((x >> 3) + (z >> 3)) & 1) === 0 ? pFlagA(x, y, z) : pFlagB(x, y, z);
 }
 
-function blackSlateRoof(x, _y, z) {
-  return (((x >> 3) + (z >> 2)) & 1) === 0 ? PAL.roofSlateA : PAL.roofSlateB;
+function blackSlateRoof(x, y, z) {
+  return (((x >> 3) + (z >> 2)) & 1) === 0 ? pRoofA(x, y, z) : pRoofB(x, y, z);
 }
 
-function darkPlank(_x, _y, z) {
-  return ((z >> 2) & 1) === 0 ? PAL.plankCharcoal : shadeColorHex(PAL.plankCharcoal, 0.9);
+function darkPlank(x, y, z) {
+  return ((z >> 2) & 1) === 0 ? pPlank(x, y, z) : pPlankDark(x, y, z);
 }
 
 /**
@@ -695,7 +767,8 @@ function bindNamedKineticNodes(handle) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const panesRaw = [];
   const clothRaw = [];
 
@@ -703,10 +776,47 @@ export function build(id = entryId, ctx = {}) {
   buildPortalsFloorAndStair(g);
   buildCottagePropsLightingAndKinetics(g, panesRaw, clothRaw);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief & gothic basalt detailing
+  const fA = Math.round(A * SCALE); // 26
+  const fB = Math.round((B + 1) * SCALE) - 1; // 172
+  const fC = Math.round(C * SCALE); // 23
+  const fDWall = Math.round((D_WALL + 1) * SCALE) - 1; // 133
+  const fMidX = Math.round(MID_X * SCALE); // 99
+  const fMidZ = Math.round(MID_Z * SCALE); // 78
+  const fPlate = Math.round(PLATE * SCALE); // 102
+
+  const southFrame = wallFrame(fg, 'front', fDWall);
+  steppedPier(southFrame, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pObsidian, trim: pBasaltTrim });
+  steppedPier(southFrame, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pObsidian, trim: pBasaltTrim });
+  archRing(southFrame, { center: fMidX, spring: 44, radius: 13, thickness: 3, depth: 3, stone: pBasaltTrim, joint: pObsidian, key: pCrimson });
+
+  const northFrame = wallFrame(fg, 'rear', fC);
+  steppedPier(northFrame, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pObsidian, trim: pBasaltTrim });
+  steppedPier(northFrame, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pObsidian, trim: pBasaltTrim });
+  archRing(northFrame, { center: fMidX, spring: 46, radius: 10, thickness: 2, depth: 2, stone: pBasaltTrim, joint: pObsidian });
+
+  const westFrame = wallFrame(fg, 'left', fA);
+  steppedPier(westFrame, { center: Math.round(51 * SCALE), base: 3, spring: 76, half: 4, stone: pObsidian, trim: pBasaltTrim });
+  archRing(westFrame, { center: Math.round(51 * SCALE), spring: 112, radius: 6, thickness: 2, depth: 2, stone: pBasaltTrim, joint: pObsidian });
+
+  const eastFrame = wallFrame(fg, 'right', fB);
+  steppedPier(eastFrame, { center: fC + 8, base: 3, spring: fPlate - 4, half: 2, stone: pObsidian, trim: pBasaltTrim });
+  steppedPier(eastFrame, { center: fDWall - 8, base: 3, spring: fPlate - 4, half: 2, stone: pObsidian, trim: pBasaltTrim });
+  archRing(eastFrame, { center: fMidZ, spring: 58, radius: 8, thickness: 2, depth: 2, stone: pBasaltTrim, joint: pObsidian });
+
+  // Fine 6.25cm crimson lacquer & basalt eave corbel dentils
+  for (let fx = fA + 4; fx <= fB - 4; fx += 7) {
+    fg.box(fx, fPlate - 2, fDWall + 1, fx + 2, fPlate, fDWall + 2, pCrimson);
+    fg.box(fx, fPlate - 2, fC - 2, fx + 2, fPlate, fC - 1, pCrimson);
+  }
+  // Re-clear West chimney flue & South doorway passage
+  g.clearBox(FLUE.x0, 10, FLUE.z0, FLUE.x1, FLUE.topY, FLUE.z1);
+  g.clearBox(MID_X - 10, FLOOR1 + 1, D_WALL - 5, MID_X + 10, FLOOR1 + 31, D_WALL + 4);
+
+  ctx.inspectGrid?.(fg, 'root');
 
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,

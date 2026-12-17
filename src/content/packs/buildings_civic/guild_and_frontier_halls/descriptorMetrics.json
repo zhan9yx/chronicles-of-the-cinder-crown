@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c6_guild_adventurer_mess_hall",
-      "inputDigest": "31796b3c6d95048778f8edcac5bc79ebd808f120a2b1dde3a516baf7e6f5d225",
+      "inputDigest": "35383680b4604bc368083130f058f24335410ca8e256af4c0fddbd652d402594",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c6_guild_alchemist_retort_workshop",
-      "inputDigest": "8da5c8a6744dfc913300d443578be0e1a7a814b9c4792fead764ca6665aa708a",
+      "inputDigest": "b08d81e5a81ce68c2ff56303789876e4cd50cd929f38b6b14315b2e9608b130d",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c6_guild_appraisal_counter_hall",
-      "inputDigest": "9680387f62b6ddd6b38fa9c18095f8092519cac40d6c7f63bf4649d8c8121c40",
+      "inputDigest": "dc9442d64e42cc3880de65af4fa610b61bcaebad1000367efaf42458efcecfdb",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c6_guild_beast_tamer_paddock",
-      "inputDigest": "d1ccbb7d4dd532d1acfeffbb62817cc57342a41b7ae100113783929d09c91092",
+      "inputDigest": "845be612a8461b18e706695f7fcc825193363b2f67ecb178e73fe661163cead0",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c6_guild_belltower_sentry_post",
-      "inputDigest": "d570a7f64d5c183e01576a1ac0841da2d1632a61a3dbdf874af946dc27a73ff4",
+      "inputDigest": "9172aa23c9b4196ae9acdf1a89fa5967e584089bfd51f9e0634fe87e46f989d3",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c6_guild_blacksmith_forge_yard",
-      "inputDigest": "c1443ab94bb5c45bfc2ce60469ba1b468619238f9f751e9599a36ec61f6553bc",
+      "inputDigest": "2f06c0ff543e77ec2f715afa0dbb504d0d6f4394e39dbf493bc85bfcc92c0dcf",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c6_guild_bounty_board_hall",
-      "inputDigest": "be366f6e45ebe686f66b2d966d0eed291476d910359653300d90138ed71ff231",
+      "inputDigest": "f2d456bd8a9cf2ccd0d98016c9b685a40283f64cdcd38295273630ffb29ef95e",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c6_guild_caravan_customs_hall",
-      "inputDigest": "d35ddd26fa6992f9302aea845dcd1278011bcfe27a2c4477daaa347a4226b9a7",
+      "inputDigest": "e05059e74999920d98d8e423bf0f019c29e5f4571cbd0807c4af21af28c0d675",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c6_guild_carpenter_sawmill_yard",
-      "inputDigest": "bf74468f01cf5984b847e90cda1c12ade87f601d395bfbfe3cad666844131745",
+      "inputDigest": "b1adb77ed64fa413c274f65e36f6edae0aa9f0e8e6737215d6b4f5a770e7d12c",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c6_guild_cellar_brewhouse_hall",
-      "inputDigest": "861bbb40756fda4bd3a77c0ebd960d8a8d9a938ed8fbfd637b309e93a2d845eb",
+      "inputDigest": "1aa66649f0301bdb6a770c9c5205df1953a0380e04786f5d9ca7bd4692771049",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c6_guild_frontier_camp_cabin",
-      "inputDigest": "b378b9e9f4da12e81d3b2c24f95be7dd6ef20c799f1bea95f91b0e1f840542ab",
+      "inputDigest": "6823398e102e786ddcccc1f4d6c4f4ef44ff29c47ab0007414253ff73f1a30ec",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c6_guild_herb_kiln_drying_house",
-      "inputDigest": "ec2ca4cd902bbb8666e8d2d52553058d1f9f73d86a3543409024628da09b51b0",
+      "inputDigest": "c21d440abba28e9cb52935db007d866b8b22a1c2bfc794f2af77b2a2bbb2b4e6",
       "metrics": {
         "bounds": {
           "min": {
@@ -796,7 +796,7 @@
     },
     {
       "id": "c6_guild_homestead_timber_granary",
-      "inputDigest": "5fe4d43f6c86594ff0ee830272c9fae0332fe9028f05725ea1a126f7825347e4",
+      "inputDigest": "f9139926b75d5d2543d974ce894422247e48518ef773381e9d23c4fb03eab599",
       "metrics": {
         "bounds": {
           "min": {
@@ -862,7 +862,7 @@
     },
     {
       "id": "c6_guild_hotspring_bathhouse_inn",
-      "inputDigest": "62f516de66daeb54bf55c380102dfd0e3d321d971a4f947ff9c93b073106c55d",
+      "inputDigest": "ce8fb1cc9f34dd61cb60f1c546bc7cfae3da6bbcb3375fa15fe7072e2e56efc2",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c6_guild_loom_indigo_dyeworks",
-      "inputDigest": "700d8b3d91128b918bb5395d3436d767179303ddd804c78b12c909085e29c491",
+      "inputDigest": "af074d02a23878a755903949cc8ae38cb4198c4c253f86ba5f035af40c32a084",
       "metrics": {
         "bounds": {
           "min": {
@@ -994,7 +994,7 @@
     },
     {
       "id": "c6_guild_lord_council_chamber",
-      "inputDigest": "4e1114fcd2d91740a7583ac10b69de3510434ed22f9ad7b1dc8916f056ba2ffc",
+      "inputDigest": "faf07d3e8c9526bc42738fcff36e53869d871315114b45b0a7104df0551c8de9",
       "metrics": {
         "bounds": {
           "min": {
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c6_guild_mana_crystal_watchtower",
-      "inputDigest": "41ecac68375328c83a7288a13801a9e97e34af091fc6dd9c70b6ba5dc0d136f9",
+      "inputDigest": "e6d3cd057d08738b411db7563952f0e8891dc299291bc68b207009f089637c27",
       "metrics": {
         "bounds": {
           "min": {
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c6_guild_mercenary_drill_hall",
-      "inputDigest": "d23c89e01dcb5ffdc95ff24120f789138c5c83400a232c235f5411fa0e63fe33",
+      "inputDigest": "c3fbe17189c662288894441ad6c7133d947a83a553847d525449b89794b704ec",
       "metrics": {
         "bounds": {
           "min": {
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c6_guild_ranger_timber_watchpost",
-      "inputDigest": "561dbce14b7d2317cd36376f3bc1def09b573210787e56827b746125560802e1",
+      "inputDigest": "9ac15374e2635d16482e2101036ffad09b7d48ce2a1ce07bee42892e504c59d1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c6_guild_river_wharf_depot",
-      "inputDigest": "3c8ebbb3cddc33e1d3a19efdd4e4a6830bf01b9a26803bb9e889ce4b5b27b156",
+      "inputDigest": "cb1811519d85b5f8356fb8a871799708c4e1cc3d3dbbf951e6fc4f98597916dc",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c6_guild_stabled_waystation_inn",
-      "inputDigest": "2978aacff25c99cb212d4f2bd3a9ce420fb7276f64ca431d7fbfe2552ace8c3b",
+      "inputDigest": "5f5cb0fe93af621818af513d6b022468f53eaad52e817e054d86f30d559a2ed8",
       "metrics": {
         "bounds": {
           "min": {
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c6_guild_stone_windmill_gristmill",
-      "inputDigest": "6ac5fddf41768d8d117ff56b370fe9e31a70a70e6be7f82e58b4c8390ec5b210",
+      "inputDigest": "f739c14e45ecf52b80d8348db040ef297aebe764a668514d2597ba4ea7dfd6fb",
       "metrics": {
         "bounds": {
           "min": {
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c6_guild_stonemason_ashlar_yard",
-      "inputDigest": "0ace97e782ce3b4d24bdab0e321070c9fe1e5223aa553a7c5f91c2079d20b9b7",
+      "inputDigest": "05321f40763fe6157ca760ed8f5abc31ed9e49142e50e1446df7e0cb0afdf207",
       "metrics": {
         "bounds": {
           "min": {
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c6_guild_tannery_drying_shed",
-      "inputDigest": "600b67a0435a38519c567c99fa69dd0bc5f6dfb74736ac74ec913f02eeddd080",
+      "inputDigest": "9fdb5d916db0b82dd4bcf77bf56cef76c2fb57497b4a81438a295ea37335c8ab",
       "metrics": {
         "bounds": {
           "min": {

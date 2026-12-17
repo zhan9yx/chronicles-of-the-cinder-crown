@@ -1,21 +1,21 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_bluestone_single_arch_bridge.js
- * Phase 4 Wave P4B15 (Cross-Seat neon01) Building Asset Upgrade:
+ * Session 2 Unified Variant B In-Place Upgrade (0.0625m / 1/16m):
  * `c10_rdw_bluestone_single_arch_bridge` - 青石单拱桥 (Bluestone Single-Arch Bridge).
  *
  * Civic Roadway & Bridge Architecture Upgrades:
- *  - Grounded river-cobble bed and battered rusticated bluestone abutments (`14.4m x 7.6m x 6.8m`,
- *    VS = 0.1m, crossing axis -X/+X, front elevation +Z) with pointed cutwater starling
- *    buttresses and flared embankment wing-walls.
+ *  - Grounded river-cobble bed and battered rusticated bluestone abutments (`~13.7m x 5.2m x 6.8m`,
+ *    VS = 0.0625m, crossing axis -X/+X, front elevation +Z) with pointed cutwater starling
+ *    buttresses (`steppedPier`) and flared embankment wing-walls.
  *  - Semicircular coffered single-arch vault (`4.4m` clear span) framed by double-order
  *    projecting voussoir arch rings (`archRing`) and carved bronze-accented water-warding
  *    beast-head keystones on both front (+Z) and rear (-Z) elevations.
  *  - Smoothly cambered, through-passable bluestone carriageway (`3.4m` clear roadway) with
- *    anti-slip transverse deck ribs, rainwater drainage scuppers, and pierced stone parapets.
+ *    anti-slip transverse deck ribs, curb stones, rainwater drainage scuppers, and pierced stone parapets.
  *  - Strict v2 `waterLayout` (zero static water voxels): 1 dry-carved `under_arch_stream_channel`
  *    pool flowing beneath the vault + 2 bronze deck-scupper `pour` flows discharging into the stream.
  *  - Four monumental bridgehead stone lantern pylons with warm night lantern cores
- *    (`emissive_glow` 3x3x3), 8 recessed lantern glazing panes (`glassPanes`), 4 heraldic
+ *    (`emissive_glow`), 8 recessed lantern glazing panes (`glassPanes`), 4 heraldic
  *    roadway pennants (`clothParts`), carved milestone tablet, lamp-oil & toll strongbox
  *    (`storageProfile: 16 slots`), and 3 separable kinetic sub-meshes: `bridge_toll_barrier_arm`
  *    (`actuator`+`rotate`), `bridge_river_level_bob` (`oscillate`), and `bridge_pylon_wind_vane` (`wind`).
@@ -33,34 +33,35 @@ import {
 import {
   wallFrame,
   archRing,
+  steppedPier,
 } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_bluestone_single_arch_bridge';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 144;
-const H = 74;
-const D = 76;
+const VS = 0.0625; // 1/16m (62.5mm) per voxel (1.6x resolution upgrade from 0.10m)
+const W = 230;
+const H = 120;
+const D = 122;
 
-const CX = 72;
-const CZ = 38;
+const CX = 115;
+const CZ = 61;
 
-// Bridge structural dimensions
-const BRIDGE_Z0 = 16;
-const BRIDGE_Z1 = 60;
-const DECK_Z0 = 21;
-const DECK_Z1 = 55;
-const ARCH_SPRING_Y = 11;
-const ARCH_R = 22; // Clear span x = 50..94 (4.4m), crown intrados y = 33
+// Bridge structural dimensions (1.6x scaled from 0.10m baseline)
+const BRIDGE_Z0 = 26;
+const BRIDGE_Z1 = 96;
+const DECK_Z0 = 34;
+const DECK_Z1 = 88;
+const ARCH_SPRING_Y = 18;
+const ARCH_R = 35; // Clear span ~4.4m, crown intrados y = 53
 
 // Dry-carved under-arch stream channel (strict v2 waterLayout, zero static water voxels)
-const STREAM_X0 = 51;
-const STREAM_X1 = 93;
-const STREAM_Z0 = 6;
-const STREAM_Z1 = 70;
-const STREAM_FLOOR_Y = 2;
-const STREAM_LEVEL_Y = 9;
-const STREAM_RIM_Y = 12;
+const STREAM_X0 = 82;
+const STREAM_X1 = 148;
+const STREAM_Z0 = 10;
+const STREAM_Z1 = 112;
+const STREAM_FLOOR_Y = 3;
+const STREAM_LEVEL_Y = 14;
+const STREAM_RIM_Y = 19;
 
 const BARRIER_NODE = 'bridge_toll_barrier_arm';
 const BOB_NODE = 'bridge_river_level_bob';
@@ -291,19 +292,26 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 
 function deckHeightAt(x) {
   const dist = Math.abs(x - CX);
-  if (dist <= 10) return 37;
-  if (dist >= 64) return 12;
-  const t = (dist - 10) / 54;
-  return Math.round(37 - 25 * (t * t * (3 - 2 * t)));
+  if (dist <= 16) return 59;
+  if (dist >= 102) return 19;
+  const t = (dist - 16) / 86;
+  return Math.round(59 - 40 * (t * t * (3 - 2 * t)));
+}
+
+function tintHex(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // VoxelV3SurfaceCraft procedural material palette (16 distinct surfaces)
-  const riverBed = paint('ashlar', 0x3b4248);
-  const bluestoneDeep = paint('ashlar', 0x4b5864);
-  const bluestoneMid = paint('ashlar', 0x677785);
+  // VoxelV3SurfaceCraft procedural material palette with base moisture & weathering gradients
+  const riverBedBase = paint('ashlar', 0x3b4248);
+  const bluestoneDeepBase = paint('ashlar', 0x4b5864);
+  const bluestoneMidBase = paint('ashlar', 0x677785);
   const bluestoneLight = paint('ashlar', 0x8999a6);
   const copingStone = paint('ashlar', 0xb6bec2);
   const deckSlab = paint('ashlar', 0x7c8a96);
@@ -316,143 +324,189 @@ export function build(id = entryId, ctx = {}) {
   const ironDark = paint('metal', 0x282d34);
   const bronzeGold = paint('metal', 0xb88c3c);
   const crimsonCloth = paint('silk', 0x9c322c);
-  const cobaltCloth = paint('silk', 0x2c527a);
+
+  const riverBed = (x, y, z) => {
+    const base = riverBedBase(x, y, z);
+    const ripple = ((x * 5 + z * 7) % 11 === 0) ? -10 : (((x * 3 + z * 13) % 9 === 0) ? 8 : 0);
+    return tintHex(base, ripple);
+  };
+  const bluestoneDeep = (x, y, z) => {
+    const base = bluestoneDeepBase(x, y, z);
+    const damp = y < 14 ? -14 + y : 0;
+    return tintHex(base, damp);
+  };
+  const bluestoneMid = (x, y, z) => {
+    const base = bluestoneMidBase(x, y, z);
+    const damp = y < 18 ? Math.round((y - 18) * 0.8) : 0;
+    const course = (y % 6 === 0) ? -9 : 0;
+    return tintHex(base, damp + course);
+  };
 
   // 1. Grounded River-Cobble Bed & Flanked Embankment Footings (`y = 0..2`, solid to y=0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, riverBed);
-  // Riverbank retaining sills flanking the dry-carved stream channel (`x = 4..49` & `x = 95..140`)
-  g.box(4, 0, 4, 49, 6, D - 5, tideMoss);
-  g.box(95, 0, 4, W - 5, 6, D - 5, tideMoss);
-  g.box(4, 6, 4, 49, 12, D - 5, bluestoneDeep);
-  g.box(95, 6, 4, W - 5, 12, D - 5, bluestoneDeep);
+  // Exact occupied footprint x = 6..224 (13.6875m), z = 6..114 (6.8125m)
+  g.box(6, 0, 6, 224, 2, 114, riverBed);
+  // Riverbank retaining sills flanking the dry-carved stream channel (`x = 6..78` & `x = 152..224`)
+  g.box(6, 0, 6, 78, 9, 114, tideMoss);
+  g.box(152, 0, 6, 224, 9, 114, tideMoss);
+  g.box(6, 10, 6, 78, 19, 114, bluestoneDeep);
+  g.box(152, 10, 6, 224, 19, 114, bluestoneDeep);
   // North & south stream bed sill rims containing the v2 waterLayout pool
-  g.box(49, 0, 4, 95, 4, 5, riverBed);
-  g.box(49, 0, D - 6, 95, 4, D - 5, riverBed);
+  g.box(78, 0, 6, 152, 6, 8, riverBed);
+  g.box(78, 0, 112, 152, 6, 114, riverBed);
 
-  // 2. Main Cambered Bluestone Bridge Body & Through-Passable Carriageway (`x = 6..138, z = 16..60`)
-  for (let x = 6; x <= 138; x += 1) {
+  // 2. Main Cambered Bluestone Bridge Body & Through-Passable Carriageway (`x = 10..220, z = 26..96`)
+  for (let x = 10; x <= 220; x += 1) {
     const dy = deckHeightAt(x);
-    // Solid masonry spandrel & abutment mass down to riverbed y=2
-    g.box(x, 2, BRIDGE_Z0, x, dy - 1, BRIDGE_Z1, (x % 6 === 0) ? bluestoneDeep : bluestoneMid);
-    // Anti-slip transverse grooved bluestone carriageway deck (`z = 21..55`)
-    g.box(x, dy, DECK_Z0, x, dy, DECK_Z1, (x % 4 === 0) ? deckGroove : deckSlab);
-    // Corbelled stringcourse cornice band along both outer elevations
-    g.box(x, dy - 2, BRIDGE_Z0 - 1, x, dy, BRIDGE_Z0, copingStone);
-    g.box(x, dy - 2, BRIDGE_Z1, x, dy, BRIDGE_Z1 + 1, copingStone);
+    // Solid masonry spandrel & abutment mass down to riverbed y=3
+    g.box(x, 3, BRIDGE_Z0, x, dy - 1, BRIDGE_Z1, (x % 9 === 0) ? bluestoneDeep : bluestoneMid);
+    // Anti-slip transverse grooved bluestone carriageway deck (`z = 34..88`)
+    const isGroove = (x % 6 === 0);
+    g.box(x, dy, DECK_Z0, x, dy, DECK_Z1, isGroove ? deckGroove : deckSlab);
+    // Subtle raised side wheel-guard curbs along carriageway edges
+    g.box(x, dy + 1, DECK_Z0, x, dy + 1, DECK_Z0 + 1, bluestoneLight);
+    g.box(x, dy + 1, DECK_Z1 - 1, x, dy + 1, DECK_Z1, bluestoneLight);
+    // Corbelled stringcourse cornice band & drip molding along both outer elevations
+    g.box(x, dy - 3, BRIDGE_Z0 - 1, x, dy - 2, BRIDGE_Z0, bluestoneLight);
+    g.box(x, dy - 1, BRIDGE_Z0 - 2, x, dy, BRIDGE_Z0, copingStone);
+    g.box(x, dy - 3, BRIDGE_Z1, x, dy - 2, BRIDGE_Z1 + 1, bluestoneLight);
+    g.box(x, dy - 1, BRIDGE_Z1, x, dy, BRIDGE_Z1 + 2, copingStone);
   }
 
-  // Stepped west & east carriageway approach ramps down to y=0 at ends (`x = 4..10` & `x = 134..140`)
-  for (let s = 0; s < 4; s += 1) {
-    const sy = 12 - s * 3;
-    g.box(4 + s, 0, DECK_Z0 - 2, 7 + s, sy, DECK_Z1 + 2, s % 2 === 0 ? copingStone : bluestoneLight);
-    g.box(137 - s, 0, DECK_Z0 - 2, 140 - s, sy, DECK_Z1 + 2, s % 2 === 0 ? copingStone : bluestoneLight);
+  // Stepped west & east carriageway approach ramps down to y=0 at ends (`x = 6..16` & `x = 214..224`)
+  for (let s = 0; s < 6; s += 1) {
+    const sy = 19 - s * 3;
+    g.box(6 + s, 0, DECK_Z0 - 3, 11 + s, sy, DECK_Z1 + 3, s % 2 === 0 ? copingStone : bluestoneLight);
+    g.box(219 - s, 0, DECK_Z0 - 3, 224 - s, sy, DECK_Z1 + 3, s % 2 === 0 ? copingStone : bluestoneLight);
   }
 
-  // 3. Carve Semicircular Single-Arch Vault (`CX = 72, ARCH_SPRING_Y = 11, ARCH_R = 22`)
+  // 3. Carve Semicircular Single-Arch Vault (`CX = 115, ARCH_SPRING_Y = 18, ARCH_R = 35`)
   for (let dx = -ARCH_R; dx <= ARCH_R; dx += 1) {
     const x = CX + dx;
     const archTop = ARCH_SPRING_Y + Math.floor(Math.sqrt(Math.max(0, ARCH_R * ARCH_R - dx * dx)));
-    g.clearBox(x, STREAM_FLOOR_Y, BRIDGE_Z0 - 2, x, archTop, BRIDGE_Z1 + 2);
+    g.clearBox(x, STREAM_FLOOR_Y, BRIDGE_Z0 - 3, x, archTop, BRIDGE_Z1 + 3);
   }
-  // Double-order projecting voussoir arch rings on both Front (+Z) and Rear (-Z) elevations
+
+  // Double-order projecting voussoir arch rings & stepped cutwater piers via ArchitecturalRelief
   const frontStamp = wallFrame(g, 'front', BRIDGE_Z1);
   const rearStamp = wallFrame(g, 'rear', BRIDGE_Z0);
   archRing(frontStamp, {
-    center: CX, spring: ARCH_SPRING_Y, radius: ARCH_R, thickness: 3, depth: 3,
+    center: CX, spring: ARCH_SPRING_Y, radius: ARCH_R, thickness: 5, depth: 5,
     stone: bluestoneLight, joint: bluestoneDeep, key: bronzeGold,
   });
   archRing(rearStamp, {
-    center: CX, spring: ARCH_SPRING_Y, radius: ARCH_R, thickness: 3, depth: 3,
+    center: CX, spring: ARCH_SPRING_Y, radius: ARCH_R, thickness: 5, depth: 5,
     stone: bluestoneLight, joint: bluestoneDeep, key: bronzeGold,
   });
-  // Carved bronze-accented water-warding beast-head keystones at arch crowns
-  for (const kz of [BRIDGE_Z0 - 2, BRIDGE_Z1 + 2]) {
-    g.box(CX - 2, ARCH_SPRING_Y + ARCH_R + 1, kz - 1, CX + 2, ARCH_SPRING_Y + ARCH_R + 5, kz + 1, bronzeGold);
-    g.box(CX - 1, ARCH_SPRING_Y + ARCH_R + 2, kz, CX + 1, ARCH_SPRING_Y + ARCH_R + 4, kz, bluestoneDeep);
+  for (const bx of [74, 156]) {
+    steppedPier(frontStamp, {
+      center: bx, base: 3, spring: 40, half: 4,
+      stone: bluestoneMid, trim: copingStone,
+    });
+    steppedPier(rearStamp, {
+      center: bx, base: 3, spring: 40, half: 4,
+      stone: bluestoneMid, trim: copingStone,
+    });
   }
 
-  // 4. Pointed Cutwater Starling Buttresses & Flared Wing Walls
-  for (const bx of [46, 98]) {
-    for (let step = 0; step <= 6; step += 1) {
-      const halfX = Math.max(1, 5 - Math.floor(step * 0.7));
-      const hTop = 24 - step * 2;
-      g.box(bx - halfX, 2, BRIDGE_Z0 - 1 - step, bx + halfX, hTop, BRIDGE_Z0 - 1, step < 2 ? bluestoneMid : bluestoneLight);
-      g.box(bx - halfX, 2, BRIDGE_Z1 + 1, bx + halfX, hTop, BRIDGE_Z1 + 1 + step, step < 2 ? bluestoneMid : bluestoneLight);
+  // Carved bronze-accented water-warding beast-head keystones at arch crowns
+  for (const kz of [BRIDGE_Z0 - 3, BRIDGE_Z1 + 3]) {
+    g.box(CX - 3, ARCH_SPRING_Y + ARCH_R + 2, kz - 2, CX + 3, ARCH_SPRING_Y + ARCH_R + 8, kz + 2, bronzeGold);
+    g.box(CX - 2, ARCH_SPRING_Y + ARCH_R + 4, kz - 1, CX + 2, ARCH_SPRING_Y + ARCH_R + 6, kz + 1, bluestoneDeep);
+    g.box(CX - 1, ARCH_SPRING_Y + ARCH_R + 7, kz - 1, CX + 1, ARCH_SPRING_Y + ARCH_R + 9, kz + 1, copingStone);
+  }
+
+  // 4. Pointed Cutwater Starling Nose Extensions & Flared Wing Walls
+  for (const bx of [74, 156]) {
+    for (let step = 0; step <= 9; step += 1) {
+      const halfX = Math.max(1, 7 - Math.floor(step * 0.68));
+      const hTop = 36 - step * 3;
+      g.box(bx - halfX, 3, BRIDGE_Z0 - 2 - step, bx + halfX, hTop, BRIDGE_Z0 - 2, step < 3 ? bluestoneMid : bluestoneLight);
+      g.box(bx - halfX, 3, BRIDGE_Z1 + 2, bx + halfX, hTop, BRIDGE_Z1 + 2 + step, step < 3 ? bluestoneMid : bluestoneLight);
     }
-    g.box(bx - 3, 25, BRIDGE_Z0 - 4, bx + 3, 26, BRIDGE_Z0 - 1, copingStone);
-    g.box(bx - 3, 25, BRIDGE_Z1 + 1, bx + 3, 26, BRIDGE_Z1 + 4, copingStone);
+    g.box(bx - 5, 37, BRIDGE_Z0 - 6, bx + 5, 39, BRIDGE_Z0 - 1, copingStone);
+    g.box(bx - 5, 37, BRIDGE_Z1 + 1, bx + 5, 39, BRIDGE_Z1 + 6, copingStone);
   }
   // Flared stone abutment wing-walls at all 4 bridge corners
-  for (const wx of [10, 128]) {
-    g.box(wx, 2, 10, wx + 6, 18, 16, bluestoneMid);
-    g.box(wx, 18, 10, wx + 6, 19, 16, copingStone);
-    g.box(wx, 2, 60, wx + 6, 18, 66, bluestoneMid);
-    g.box(wx, 18, 60, wx + 6, 19, 66, copingStone);
+  for (const wx of [16, 204]) {
+    g.box(wx, 3, 16, wx + 10, 28, 26, bluestoneMid);
+    g.box(wx - 1, 29, 15, wx + 11, 31, 26, copingStone);
+    g.box(wx, 3, 96, wx + 10, 28, 106, bluestoneMid);
+    g.box(wx - 1, 29, 96, wx + 11, 31, 107, copingStone);
   }
 
-  // Bronze rainwater drainage scuppers discharging from deck into under-arch stream (`x = 60, 84`)
-  g.box(59, 31, BRIDGE_Z0 - 3, 61, 33, BRIDGE_Z0 + 1, bronzeGold);
-  g.box(83, 31, BRIDGE_Z1 - 1, 85, 33, BRIDGE_Z1 + 3, bronzeGold);
+  // Bronze rainwater drainage scuppers discharging from deck into under-arch stream (`x = 96, 134`)
+  g.box(94, 49, BRIDGE_Z0 - 5, 98, 53, BRIDGE_Z0 + 1, bronzeGold);
+  g.box(95, 50, BRIDGE_Z0 - 6, 97, 52, BRIDGE_Z0 - 5, ironDark);
+  g.box(132, 49, BRIDGE_Z1 - 1, 136, 53, BRIDGE_Z1 + 5, bronzeGold);
+  g.box(133, 50, BRIDGE_Z1 + 5, 135, 52, BRIDGE_Z1 + 6, ironDark);
 
-  // 5. Pierced Bluestone Balustrade Parapets & Carved Newel Posts (`x = 12..132`)
-  for (let x = 12; x <= 132; x += 1) {
+  // 5. Pierced Bluestone Balustrade Parapets & Carved Newel Posts (`x = 19..211`)
+  for (let x = 19; x <= 211; x += 1) {
     const dy = deckHeightAt(x);
-    const isNewel = (x % 12 === 0);
-    for (const pz of [BRIDGE_Z0 + 1, BRIDGE_Z1 - 1]) {
-      // Base plinth & top coping rail
-      g.box(x, dy + 1, pz - 1, x, dy + 2, pz + 1, bluestoneLight);
-      g.box(x, dy + 9, pz - 1, x, dy + 10, pz + 1, copingStone);
+    const isNewel = ((x - 19) % 19 === 0);
+    for (const pz of [BRIDGE_Z0 + 2, BRIDGE_Z1 - 2]) {
+      // Molded base plinth & profiled top coping rail
+      g.box(x, dy + 1, pz - 2, x, dy + 3, pz + 2, bluestoneLight);
+      g.box(x, dy + 14, pz - 2, x, dy + 16, pz + 2, copingStone);
       if (isNewel) {
-        g.box(x - 1, dy + 1, pz - 1, x + 1, dy + 12, pz + 1, bluestoneLight);
-        g.box(x - 1, dy + 13, pz - 1, x + 1, dy + 14, pz + 1, copingStone);
-      } else if (x % 4 === 0) {
-        // Pierced stone baluster mullions
-        g.box(x, dy + 3, pz, x, dy + 8, pz, bluestoneMid);
+        g.box(x - 2, dy + 1, pz - 2, x + 2, dy + 19, pz + 2, bluestoneLight);
+        g.box(x - 2, dy + 20, pz - 2, x + 2, dy + 21, pz + 2, copingStone);
+        g.box(x - 1, dy + 22, pz - 1, x + 1, dy + 23, pz + 1, bronzeGold);
+      } else if ((x - 19) % 6 === 0) {
+        // Carved vase-profile pierced stone baluster mullions
+        g.box(x - 1, dy + 4, pz - 1, x, dy + 6, pz + 1, bluestoneMid);
+        g.box(x, dy + 7, pz, x, dy + 11, pz, bluestoneLight);
+        g.box(x - 1, dy + 12, pz - 1, x, dy + 13, pz + 1, bluestoneMid);
       }
     }
   }
 
-  // 6. Four Monumental Bridgehead Stone Lantern Pylons (`x = 26, 118`, `z = 18, 58`)
+  // 6. Four Monumental Bridgehead Stone Lantern Pylons (`x = 42, 188`, `z = 29, 93`)
   const glassRecords = [];
-  for (const px of [26, 118]) {
+  for (const px of [42, 188]) {
     const baseD = deckHeightAt(px);
-    for (const pz of [BRIDGE_Z0 + 2, BRIDGE_Z1 - 2]) {
-      // Rusticated pylon shaft (`y = baseD..baseD+22`)
-      g.box(px - 3, baseD, pz - 3, px + 3, baseD + 16, pz + 3, bluestoneMid);
-      g.box(px - 4, baseD + 16, pz - 4, px + 4, baseD + 18, pz + 4, copingStone);
-      // Carved lantern chamber corner posts (`y = baseD+19..baseD+28`)
-      for (const dx of [-3, 3]) {
-        for (const dz of [-3, 3]) {
-          g.box(px + dx, baseD + 19, pz + dz, px + dx, baseD + 27, pz + dz, bronzeGold);
+    for (const pz of [BRIDGE_Z0 + 3, BRIDGE_Z1 - 3]) {
+      // Stepped rusticated pylon plinth & shaft (`y = baseD..baseD+28`)
+      g.box(px - 5, baseD, pz - 5, px + 5, baseD + 5, pz + 5, bluestoneDeep);
+      g.box(px - 4, baseD + 6, pz - 4, px + 4, baseD + 25, pz + 4, bluestoneMid);
+      g.box(px - 5, baseD + 25, pz - 5, px + 5, baseD + 26, pz + 5, bluestoneLight);
+      g.box(px - 6, baseD + 27, pz - 6, px + 6, baseD + 29, pz + 6, copingStone);
+      // Carved lantern chamber corner posts (`y = baseD+30..baseD+43`)
+      for (const dx of [-5, 5]) {
+        for (const dz of [-5, 5]) {
+          g.box(px + dx, baseD + 30, pz + dz, px + dx, baseD + 43, pz + dz, bronzeGold);
         }
       }
-      // Grounded bronze lantern pedestal, warm night lantern core (emissive_glow 3x5x3), and iron top stem
-      g.box(px - 1, baseD + 19, pz - 1, px + 1, baseD + 20, pz + 1, bronzeGold);
-      g.box(px - 1, baseD + 21, pz - 1, px + 1, baseD + 25, pz + 1, 0xffcc66, 'emissive_glow');
-      g.box(px, baseD + 26, pz, px, baseD + 27, pz, ironDark);
+      // Grounded bronze lantern pedestal, warm night lantern core (emissive_glow), and iron top stem
+      g.box(px - 2, baseD + 30, pz - 2, px + 2, baseD + 32, pz + 2, bronzeGold);
+      g.box(px - 2, baseD + 33, pz - 2, px + 2, baseD + 40, pz + 2, 0xffcc66, 'emissive_glow');
+      g.box(px - 1, baseD + 41, pz - 1, px + 1, baseD + 43, pz + 1, ironDark);
       // 2 recessed lantern glazing panes per pylon (front/rear facing = 8 `glassPanes` total)
-      glassRecords.push({ axis: 'z', x: px + 0.5, y: baseD + 23.5, z: pz + 3.4, w: 0.5, h: 0.7 });
-      glassRecords.push({ axis: 'z', x: px + 0.5, y: baseD + 23.5, z: pz - 2.4, w: 0.5, h: 0.7 });
+      glassRecords.push({ axis: 'z', x: px + 0.5, y: baseD + 37.0, z: pz + 5.2, w: 0.5, h: 0.7 });
+      glassRecords.push({ axis: 'z', x: px + 0.5, y: baseD + 37.0, z: pz - 4.2, w: 0.5, h: 0.7 });
       // Tiered hipped slate & copper lantern roof cap
-      g.box(px - 4, baseD + 28, pz - 4, px + 4, baseD + 29, pz + 4, slateCap);
-      g.box(px - 3, baseD + 30, pz - 3, px + 3, baseD + 31, pz + 3, copperCap);
-      g.box(px - 1, baseD + 32, pz - 1, px + 1, baseD + 33, pz + 1, bronzeGold);
+      g.box(px - 6, baseD + 44, pz - 6, px + 6, baseD + 46, pz + 6, slateCap);
+      g.box(px - 5, baseD + 47, pz - 5, px + 5, baseD + 49, pz + 5, copperCap);
+      g.box(px - 3, baseD + 50, pz - 3, px + 3, baseD + 51, pz + 3, copperCap);
+      g.box(px - 1, baseD + 52, pz - 1, px + 1, baseD + 54, pz + 1, bronzeGold);
       // Forged-iron pennant arm facing outward along X
       const outDir = px < CX ? -1 : 1;
-      g.box(px + outDir * 3, baseD + 14, pz, px + outDir * 7, baseD + 15, pz, ironDark);
+      g.box(px + outDir * 4, baseD + 22, pz - 1, px + outDir * 11, baseD + 24, pz + 1, ironDark);
+      g.box(px + outDir * 11, baseD + 22, pz - 1, px + outDir * 12, baseD + 24, pz + 1, bronzeGold);
     }
   }
 
-  // 7. West Bridgehead Milestone Tablet & Toll Strongbox (`x = 18..24`)
-  const westDeckY = deckHeightAt(20);
+  // 7. West Bridgehead Milestone Tablet & Toll Strongbox (`x = 26..40`)
+  const westDeckY = deckHeightAt(32);
   // Carved milestone tablet on NW abutment apron
-  g.box(16, westDeckY + 1, 20, 20, westDeckY + 10, 22, copingStone);
-  g.box(17, westDeckY + 4, 22, 19, westDeckY + 8, 22, bronzeGold);
+  g.box(25, westDeckY + 1, 31, 33, westDeckY + 3, 36, bluestoneDeep);
+  g.box(26, westDeckY + 4, 32, 32, westDeckY + 16, 35, copingStone);
+  g.box(27, westDeckY + 6, 35, 31, westDeckY + 13, 36, bronzeGold);
   // Iron-bound toll & lamp-oil strongbox on SW abutment apron
-  g.box(18, westDeckY + 1, 50, 25, westDeckY + 6, 55, oakDark);
-  g.box(18, westDeckY + 1, 50, 25, westDeckY + 2, 55, ironDark);
-  g.box(18, westDeckY + 5, 50, 25, westDeckY + 6, 55, ironDark);
-  g.box(21, westDeckY + 3, 49, 22, westDeckY + 5, 50, bronzeGold);
+  g.box(29, westDeckY + 1, 80, 40, westDeckY + 10, 88, oakDark);
+  g.box(29, westDeckY + 1, 80, 40, westDeckY + 3, 88, ironDark);
+  g.box(29, westDeckY + 8, 80, 40, westDeckY + 10, 88, ironDark);
+  g.box(34, westDeckY + 5, 79, 36, westDeckY + 8, 80, bronzeGold);
 
   // Align all overlays & kinetic pivots to exact occupied voxel bounds midpoint
   const { cx, cz, minY } = measureOccupied(g);
@@ -474,12 +528,12 @@ export function build(id = entryId, ctx = {}) {
   );
 
   // 4 Bridgehead Heraldic Roadway Pennants (`clothParts`, pin: 'top')
-  const pyBase = deckHeightAt(26);
+  const pyBase = deckHeightAt(42);
   const clothSpecs = [
-    { id: 'nw_pylon_pennant', x: 20, y: pyBase + 14, z: BRIDGE_Z0 + 2, w: 0.55, h: 1.45, tint: 0x9c322c, phase: 0.0 },
-    { id: 'sw_pylon_pennant', x: 20, y: pyBase + 14, z: BRIDGE_Z1 - 2, w: 0.55, h: 1.45, tint: 0x2c527a, phase: 0.8 },
-    { id: 'ne_pylon_pennant', x: 124, y: pyBase + 14, z: BRIDGE_Z0 + 2, w: 0.55, h: 1.45, tint: 0x2c527a, phase: 1.6 },
-    { id: 'se_pylon_pennant', x: 124, y: pyBase + 14, z: BRIDGE_Z1 - 2, w: 0.55, h: 1.45, tint: 0x9c322c, phase: 2.4 },
+    { id: 'nw_pylon_pennant', x: 32, y: pyBase + 22, z: BRIDGE_Z0 + 3, w: 0.55, h: 1.45, tint: 0x9c322c, phase: 0.0 },
+    { id: 'sw_pylon_pennant', x: 32, y: pyBase + 22, z: BRIDGE_Z1 - 3, w: 0.55, h: 1.45, tint: 0x2c527a, phase: 0.8 },
+    { id: 'ne_pylon_pennant', x: 198, y: pyBase + 22, z: BRIDGE_Z0 + 3, w: 0.55, h: 1.45, tint: 0x2c527a, phase: 1.6 },
+    { id: 'se_pylon_pennant', x: 198, y: pyBase + 22, z: BRIDGE_Z1 - 3, w: 0.55, h: 1.45, tint: 0x9c322c, phase: 2.4 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -522,17 +576,17 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'north_scupper_pour',
         kind: 'pour',
-        source: Object.freeze([toX(60), toY(32), toZ(BRIDGE_Z0 - 3)]),
+        source: Object.freeze([toX(96), toY(51), toZ(BRIDGE_Z0 - 5)]),
         receiver: 'under_arch_stream_channel',
-        landingXZ: Object.freeze([toX(60), toZ(BRIDGE_Z0 - 5)]),
+        landingXZ: Object.freeze([toX(96), toZ(BRIDGE_Z0 - 8)]),
         widthM: 0.16,
       }),
       Object.freeze({
         id: 'south_scupper_pour',
         kind: 'pour',
-        source: Object.freeze([toX(84), toY(32), toZ(BRIDGE_Z1 + 3)]),
+        source: Object.freeze([toX(134), toY(51), toZ(BRIDGE_Z1 + 5)]),
         receiver: 'under_arch_stream_channel',
-        landingXZ: Object.freeze([toX(84), toZ(BRIDGE_Z1 + 5)]),
+        landingXZ: Object.freeze([toX(134), toZ(BRIDGE_Z1 + 8)]),
         widthM: 0.16,
       }),
     ]),
@@ -541,29 +595,29 @@ export function build(id = entryId, ctx = {}) {
   // 8. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Counterweighted Oak-and-Iron Bridge Toll Barrier Arm (4x4x32)
-  const barrierGrid = new VoxelCraftGrid(4, 4, 32, { voxelSizeMeters: VS });
-  barrierGrid.box(0, 0, 0, 3, 3, 5, ironDark);
-  barrierGrid.box(1, 1, 6, 2, 2, 31, oakBeam);
-  for (let bz = 8; bz <= 28; bz += 6) {
-    barrierGrid.box(1, 1, bz, 2, 2, bz + 2, crimsonCloth);
+  // Sub-mesh A: Counterweighted Oak-and-Iron Bridge Toll Barrier Arm (6x6x51 at 0.0625m)
+  const barrierGrid = new VoxelCraftGrid(6, 6, 51, { voxelSizeMeters: VS });
+  barrierGrid.box(0, 0, 0, 5, 5, 8, ironDark);
+  barrierGrid.box(1, 1, 9, 4, 4, 50, oakBeam);
+  for (let bz = 13; bz <= 45; bz += 10) {
+    barrierGrid.box(1, 1, bz, 4, 4, bz + 3, crimsonCloth);
   }
-  const barrierPivot = Object.freeze([toX(26), toY(pyBase + 9), toZ(BRIDGE_Z0 + 5)]);
+  const barrierPivot = Object.freeze([toX(42), toY(pyBase + 14), toZ(BRIDGE_Z0 + 8)]);
 
-  // Sub-mesh B: Chained Bronze River-Level Gauge Bob under South Keystone (4x12x4)
-  const bobGrid = new VoxelCraftGrid(4, 12, 4, { voxelSizeMeters: VS });
-  bobGrid.box(1, 4, 1, 2, 11, 2, ironDark);
-  bobGrid.box(0, 1, 0, 3, 4, 3, bronzeGold);
-  bobGrid.box(1, 0, 1, 2, 0, 2, copperCap);
-  const bobPivot = Object.freeze([toX(CX), toY(22), toZ(BRIDGE_Z1 + 2)]);
+  // Sub-mesh B: Chained Bronze River-Level Gauge Bob under South Keystone (6x19x6 at 0.0625m)
+  const bobGrid = new VoxelCraftGrid(6, 19, 6, { voxelSizeMeters: VS });
+  bobGrid.box(2, 7, 2, 3, 18, 3, ironDark);
+  bobGrid.box(1, 2, 1, 4, 7, 4, bronzeGold);
+  bobGrid.box(2, 0, 2, 3, 1, 3, copperCap);
+  const bobPivot = Object.freeze([toX(CX), toY(35), toZ(BRIDGE_Z1 + 3)]);
 
-  // Sub-mesh C: Wind-Reactive Heraldic Wind Vane atop NW Bridgehead Pylon (12x9x4)
-  const vaneGrid = new VoxelCraftGrid(12, 9, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, ironDark);
-  vaneGrid.box(0, 5, 1, 11, 6, 2, bronzeGold);
-  vaneGrid.box(0, 4, 1, 3, 7, 2, copperCap);
-  vaneGrid.box(9, 4, 1, 11, 7, 2, bronzeGold);
-  const vanePivot = Object.freeze([toX(26), toY(pyBase + 34), toZ(BRIDGE_Z0 + 2)]);
+  // Sub-mesh C: Wind-Reactive Heraldic Wind Vane atop NW Bridgehead Pylon (19x14x6 at 0.0625m)
+  const vaneGrid = new VoxelCraftGrid(19, 14, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(8, 0, 2, 10, 13, 3, ironDark);
+  vaneGrid.box(0, 8, 2, 18, 10, 3, bronzeGold);
+  vaneGrid.box(0, 6, 2, 5, 11, 3, copperCap);
+  vaneGrid.box(14, 6, 2, 18, 11, 3, bronzeGold);
+  const vanePivot = Object.freeze([toX(42), toY(pyBase + 54), toZ(BRIDGE_Z0 + 3)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: barrierPivot }),

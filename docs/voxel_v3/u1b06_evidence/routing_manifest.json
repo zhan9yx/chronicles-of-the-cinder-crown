@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B06",
+  "generatedAt": "2026-12-17T16:06:49.333Z",
+  "assignedIds": [
+    "c1_settle_landmark_octagonal_coastal_lighthouse",
+    "c1_settle_landmark_three_arch_stone_bridge",
+    "c1_settle_planner_concentric_royal_capital",
+    "c1_settle_planner_pastoral_hamlet",
+    "c3_cw_bld_pendulum_chronometer_bellhouse"
+  ],
+  "manifestIds": [
+    "c1_settle_landmark_octagonal_coastal_lighthouse",
+    "c1_settle_landmark_three_arch_stone_bridge",
+    "c1_settle_planner_concentric_royal_capital",
+    "c1_settle_planner_pastoral_hamlet",
+    "c3_cw_bld_pendulum_chronometer_bellhouse"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_settle_landmark_three_arch_stone_bridge",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_three_arch_stone_bridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_settle_planner_concentric_royal_capital",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_concentric_royal_capital.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_settle_planner_pastoral_hamlet",
+      "relPath": "src/content/packs/settlement_layouts/p4s2_pastoral_hamlet.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "relPath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

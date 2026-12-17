@@ -1,65 +1,59 @@
 /**
  * @file src/content/packs/buildings_civic/p3b_c5_civ_vaulted_colonnade_arcade_market.js
- * Phase 3 Wave P3B02 Seat 4 (`neon04`) Reworked Civic Landmark Module:
+ * Phase 3 Wave P3B02 Seat 4 (`neon04`) Reworked Civic Landmark Module (Unified Variant B 0.0625m Upgrade):
  * `c5_civ_vaulted_colonnade_arcade_market` - 石拱连廊条纹彩棚有顶市集坊
  * (Vaulted Colonnade Striped-Awning Arcade Market).
  *
- * P3B Architecture & Engineering Guarantees:
- *  1. Batch 3 Review Fixes (`upper_route`, `slab_support`, `sign_swap`):
- *     - Explicitly 2 walkable stories (`stories: 2`, `floors: 2`: 1F Vaulted Market Hall
- *       at `y = 0.16m` + 2F Wrap-Around Merchant Gallery at `y = 3.52m`), topped by a
- *       non-walkable architectural clerestory daylight lantern crown.
- *     - Bidirectional walkable upper route (`levels_disconnected = 0`): twin symmetrical
- *       wide stone staircases (East and West interior flanks, 1.28m clear width, 42 steps,
- *       0.08m rise / 0.16m tread) with full stairwell cutouts (`>= 2.5m` headroom) and
- *       balustrades seated solidly on the 2F gallery slab (`detached_cells = 0`).
- *     - Full bilateral slab & canopy support: every 2F gallery edge rests on grounded
- *       limestone colonnade piers and masonry spandrels; every striped market awning rests
- *       on real iron-and-oak struts bonded into the facade piers.
- *     - Independent swappable/movable hanging merchant guild signboard (`arcade_market_guild_sign`,
- *       `mode: 'pendulum'`) on a forged-iron bracket, plus market trade bell (`arcade_market_trade_bell`)
- *       and clerestory weathervane finial (`arcade_market_crown_vane`).
- *  2. Compliant Glass & Cloth Channels:
- *     - All 2F gallery and clerestory `glassPanes` use explicit `rotation: [rx, ry, rz]`
- *       and numeric `tint`, zero legacy `axis`/`rotationY`, zero glass obstructing passages.
- *     - All 4 heraldic merchant banners (`clothParts`, `pin: 'top'`, explicit `rotation`)
- *       hang directly beneath real voxel iron crossbars bonded to the limestone piers.
- *  3. Top-Level Static Exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *     `furnishingMeta`, `kineticParts`, `build`) passing `readAtomicSpec(entry)` without
- *     calling `build()`, `bufMinY === 0`, `groundOffsetY = 0`, `0 < LOD1 < LOD0 <= 300,000`.
+ * Architecture & Engineering Guarantees:
+ *  1. Unified 0.0625m (1/16m) masonry lattice with `paint()` surface craft and `ArchitecturalRelief`
+ *     (`wallFrame`, `steppedPier`, `archRing`) across all 4 limestone colonnade facades, dentil cornices,
+ *     ribbed terracotta roof slopes, rafter tails, recessed mullioned windows, and belfry pediment arch.
+ *  2. Explicitly 2 walkable stories (`stories: 2`, `floors: 2`: 1F Vaulted Market Hall + 2F Wrap-Around
+ *     Merchant Gallery) topped by a non-walkable clerestory daylight lantern crown, linked by twin
+ *     symmetrical walkable stone staircases (`levels_disconnected = 0`, `detached_cells = 0`).
+ *  3. Preserves all 3 kinetic submeshes (`arcade_market_guild_sign`, `arcade_market_trade_bell`,
+ *     `arcade_market_crown_vane`), 5 interaction sockets / atomic ports, 24 `glassPanes`, and 4 `clothParts`.
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 import {
+  paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_vaulted_colonnade_arcade_market';
 
-const VS = 0.08; // 80mm Greyharbor South limestone arcade masonry lattice
-const GRID_W = 200; // 16.00m width (5-bay front/rear vaulted colonnade)
-const GRID_H = 160; // 12.80m height (2 walkable stories + raised clerestory lantern crown)
-const GRID_D = 148; // 11.84m depth (3-bay side vaulted colonnade)
+const VS = 0.0625; // 62.5mm (1/16m) Unified Variant B limestone arcade masonry lattice
+const S = 1.28; // Scale factor from legacy 0.08m -> 0.0625m
+const sc = (v) => Math.round(v * S);
+
+const GRID_W = 256; // 16.00m width (5-bay front/rear vaulted colonnade)
+const GRID_H = 206; // 12.875m height (2 walkable stories + raised clerestory lantern crown)
+const GRID_D = 190; // 11.875m depth (3-bay side vaulted colonnade)
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR1_TOP = 2; // 0.16m 1F vaulted market floor surface
-const FLOOR2_TOP = 44; // 3.52m 2F merchant mezzanine gallery floor surface (Story 1 = 3.36m)
-const PLATE = 86; // 6.88m main eave plate (Story 2 = 3.36m)
+const FLOOR1_TOP = 3; // 0.1875m 1F vaulted market floor surface
+const FLOOR2_TOP = sc(44); // 56 -> 3.50m 2F merchant mezzanine gallery floor surface
+const PLATE = sc(86); // 110 -> 6.875m main eave plate
 
 // Main 2-story arcade market wall envelope
-const A = 18;
-const B = 182;
-const C = 20;
-const D = 128;
-const MID = Math.floor((A + B) / 2); // 100
-const MID_Z = Math.floor((C + D) / 2); // 74
+const A = sc(18); // 23
+const B = sc(182); // 233
+const C = sc(20); // 26
+const D = sc(128); // 164
+const MID = Math.floor((A + B) / 2); // 128
+const MID_Z = Math.floor((C + D) / 2); // 95
 
-// Main South & North grand central vaulted portals (unobstructed 2.40m x 2.88m)
-const DOOR_W_CELLS = 30;
-const DOOR_H_CELLS = 36;
+// Main South & North grand central vaulted portals (unobstructed ~2.375m x 2.875m)
+const DOOR_W_CELLS = sc(30); // 38
+const DOOR_H_CELLS = sc(36); // 46
 
 // Kinetic submesh material & node keys
 const SIGN_NODE = 'arcade_market_guild_sign';
@@ -76,10 +70,10 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4); // 3.36m
-const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.36m
-const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4); // 8.00m
-const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4); // 5.92m
+const STORY1_M = +((FLOOR2_TOP - FLOOR1_TOP) * VS).toFixed(4);
+const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4);
+const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4);
+const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -96,7 +90,7 @@ export const spec = Object.freeze({
   halfW: HALF_W,
   halfD: HALF_D,
   wallHeightM: +(PLATE * VS).toFixed(4),
-  maxTopY: +(152 * VS).toFixed(4),
+  maxTopY: +(sc(152) * VS).toFixed(4),
   doorClearWidthM: +(DOOR_W_CELLS * VS).toFixed(4),
   doorClearHeightM: +(DOOR_H_CELLS * VS).toFixed(4),
   dimensionsMeters: Object.freeze({
@@ -162,8 +156,8 @@ export const interiorMeta = Object.freeze({
     }),
   ]),
   footprintMeters: Object.freeze([
-    +((B - A - 8) * VS).toFixed(4),
-    +((D - C - 8) * VS).toFixed(4),
+    +((B - A - 10) * VS).toFixed(4),
+    +((D - C - 10) * VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -185,9 +179,15 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const SIGN_PIVOT = Object.freeze([toLocalX(MID + 20), toLocalY(FLOOR1_TOP + 34), toLocalZ(D + 8)]);
-const BELL_PIVOT = Object.freeze([toLocalX(MID), toLocalY(PLATE + 14), toLocalZ(D + 2)]);
-const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(144), toLocalZ(MID_Z)]);
+const SIGN_CX = MID + sc(20);
+const SIGN_CY = FLOOR1_TOP + sc(34);
+const SIGN_Z_EXT = D + sc(8);
+const BELL_CY = PLATE + sc(14);
+const VANE_CY = sc(144);
+
+const SIGN_PIVOT = Object.freeze([toLocalX(SIGN_CX), toLocalY(SIGN_CY), toLocalZ(SIGN_Z_EXT)]);
+const BELL_PIVOT = Object.freeze([toLocalX(MID), toLocalY(BELL_CY), toLocalZ(D + 3)]);
+const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(VANE_CY), toLocalZ(MID_Z)]);
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -239,11 +239,11 @@ export const furnishingMeta = Object.freeze({
   stories: 2,
   floors: 2,
   interactionSockets: Object.freeze([
-    mkSocket('sock_guild_sign', 'control', '市集商团悬牌拆装架', MID + 20, FLOOR1_TOP + 26, D + 8, 0, 0.9),
-    mkSocket('sock_trade_bell', 'control', '开市青铜钟索', MID, PLATE + 10, D + 2, 0, 0.9),
-    mkSocket('sock_crown_vane', 'control', '高侧窗顶冠风标', MID, 144, MID_Z, 0, 0.8),
-    mkSocket('sock_south_arcade_portal', 'door', '南向中轴石拱大门', MID, FLOOR1_TOP + 14, D + 2, 0, 1.0),
-    mkSocket('sock_market_charter', 'text', '灰港市集度量衡告示牌', MID - 22, FLOOR1_TOP + 18, D + 3, 0, 0.8),
+    mkSocket('sock_guild_sign', 'control', '市集商团悬牌拆装架', SIGN_CX, FLOOR1_TOP + sc(26), SIGN_Z_EXT, 0, 0.9),
+    mkSocket('sock_trade_bell', 'control', '开市青铜钟索', MID, PLATE + sc(10), D + 3, 0, 0.9),
+    mkSocket('sock_crown_vane', 'control', '高侧窗顶冠风标', MID, VANE_CY, MID_Z, 0, 0.8),
+    mkSocket('sock_south_arcade_portal', 'door', '南向中轴石拱大门', MID, FLOOR1_TOP + sc(14), D + 3, 0, 1.0),
+    mkSocket('sock_market_charter', 'text', '灰港市集度量衡告示牌', MID - sc(22), FLOOR1_TOP + sc(18), D + 4, 0, 0.8),
   ]),
 });
 
@@ -255,7 +255,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: SIGN_NODE,
       socket: 'sock_guild_sign',
-      at: Object.freeze([toLocalX(MID + 20), toLocalY(FLOOR1_TOP + 26), toLocalZ(D + 8)]),
+      at: Object.freeze([toLocalX(SIGN_CX), toLocalY(FLOOR1_TOP + sc(26)), toLocalZ(SIGN_Z_EXT)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -263,7 +263,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: BELL_NODE,
       socket: 'sock_trade_bell',
-      at: Object.freeze([toLocalX(MID), toLocalY(PLATE + 10), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(PLATE + sc(10)), toLocalZ(D + 3)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -271,273 +271,394 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: VANE_NODE,
       socket: 'sock_crown_vane',
-      at: Object.freeze([toLocalX(MID), toLocalY(144), toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(VANE_CY), toLocalZ(MID_Z)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'arcade_south_main_portal',
       kind: 'door',
       socket: 'sock_south_arcade_portal',
-      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1_TOP + 14), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(FLOOR1_TOP + sc(14)), toLocalZ(D + 3)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'arcade_market_charter_plaque',
       kind: 'text',
       socket: 'sock_market_charter',
-      at: Object.freeze([toLocalX(MID - 22), toLocalY(FLOOR1_TOP + 18), toLocalZ(D + 3)]),
+      at: Object.freeze([toLocalX(MID - sc(22)), toLocalY(FLOOR1_TOP + sc(18)), toLocalZ(D + 4)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
-function makeStone(baseHex, lightHex) {
-  return (x, y, z) => {
-    const course = Math.floor(y / 4);
-    const block = Math.floor((x + z + (course % 2) * 3) / 6);
-    const h = ((course * 29 + block * 13) & 7) / 7;
-    if (y % 4 === 0) return shadeColorHex(baseHex, 0.88);
-    return h > 0.5 ? shadeColorHex(lightHex, 0.94 + h * 0.08) : shadeColorHex(baseHex, 0.94 + h * 0.1);
-  };
-}
-
-function makeTimber(baseHex) {
-  return (x, y, z) => {
-    const grain = ((x * 5 + y * 11 + z * 7) & 7) / 7;
-    return shadeColorHex(baseHex, 0.9 + grain * 0.16);
-  };
-}
-
-function makeTile(baseHex) {
-  return (x, y, z) => {
-    const tile = ((Math.floor(x / 3) * 7 + y * 17 + Math.floor(z / 3) * 11) & 7) / 7;
-    return shadeColorHex(baseHex, 0.88 + tile * 0.2);
-  };
-}
-
-function makeMetal(baseHex) {
-  return (x, y, z) => {
-    const sheen = ((x * 3 + y * 7 + z * 5) & 3) / 3;
-    return shadeColorHex(baseHex, 0.92 + sheen * 0.14);
-  };
-}
-
 function buildArcadeMarket(g, pal, glassPanes) {
-  const IX0 = A + 4; // 22
-  const IX1 = B - 4; // 178
-  const IZ0 = C + 4; // 24
-  const IZ1 = D - 4; // 124
+  const WALL_T = 5;
+  const IX0 = A + WALL_T;
+  const IX1 = B - WALL_T;
+  const IZ0 = C + WALL_T;
+  const IZ1 = D - WALL_T;
 
-  // 1. Grounded stepped limestone plinth & 1F market flagstone floor (y = 0..1)
-  g.box(A - 4, 0, C - 4, B + 4, 1, D + 4, pal.plinth(A, 0, C));
-  // Exterior approach flagstones on all 4 arcade sides
-  g.box(A - 6, 0, D + 1, B + 6, 1, D + 9, pal.plinth(MID, 0, D + 5));
-  g.box(A - 6, 0, C - 9, B + 6, 1, C - 1, pal.plinth(MID, 0, C - 5));
+  // 1. Grounded stepped limestone plinth & 1F market flagstone floor (y = 0..2)
+  g.box(A - 5, 0, C - 5, B + 5, 2, D + 5, pal.plinth);
+  g.box(A - 4, 2, C - 4, B + 4, 3, D + 4, pal.quoin);
+  // Exterior approach flagstones on South & North arcade sides
+  g.box(A - 8, 0, D + 1, B + 8, 1, D + 11, pal.plinth);
+  g.box(A - 8, 0, C - 11, B + 8, 1, C - 1, pal.plinth);
+  // Interior 1F dressed stone floor
+  g.box(IX0, 0, IZ0, IX1, FLOOR1_TOP - 1, IZ1, pal.plinth);
 
-  // 2. Main 2-story perimeter limestone shell (4 cells thick)
-  g.box(A, 2, C, B, PLATE, D, pal.limestone(MID, 24, MID_Z));
-  // Hollow Story 1 interior (y = 2..41)
-  g.clearBox(IX0, FLOOR1_TOP, IZ0, IX1, FLOOR2_TOP - 3, IZ1);
+  // 2. Main 2-story perimeter limestone shell (5 cells thick)
+  g.box(A, FLOOR1_TOP, C, B, PLATE, D, pal.limestone);
+  // Hollow Story 1 interior
+  g.clearBox(IX0, FLOOR1_TOP, IZ0, IX1, FLOOR2_TOP - 4, IZ1);
 
-  // Story 2 wrap-around mezzanine gallery slab (y = 42..43) with central vaulted atrium open above
-  // Full 2F floor slab first, then open central atrium (leaving wide 2.4m+ walkways on all 4 sides)
-  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.plank(MID, FLOOR2_TOP - 1, MID_Z));
-  // Hollow Story 2 clear volume (y = 44..85)
+  // Story 2 wrap-around mezzanine gallery slab (y = FLOOR2_TOP-3..FLOOR2_TOP-1)
+  g.box(IX0, FLOOR2_TOP - 3, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.plank);
+  // Hollow Story 2 clear volume
   g.clearBox(IX0, FLOOR2_TOP, IZ0, IX1, PLATE - 1, IZ1);
 
-  // Open central double-height market atrium (x = 58..142, z = 54..94) framed by grounded stone colonnade piers!
-  const AX0 = 58;
-  const AX1 = 142;
-  const AZ0 = 54;
-  const AZ1 = 94;
-  g.clearBox(AX0, FLOOR2_TOP - 2, AZ0, AX1, FLOOR2_TOP - 1, AZ1);
+  // Open central double-height market atrium framed by grounded stone colonnade piers
+  const AX0 = sc(58); // 74
+  const AX1 = sc(142); // 182
+  const AZ0 = sc(54); // 69
+  const AZ1 = sc(94); // 120
+  g.clearBox(AX0, FLOOR2_TOP - 3, AZ0, AX1, FLOOR2_TOP - 1, AZ1);
 
   // Grounded bilateral limestone arcade columns supporting BOTH sides of the 2F mezzanine slab around the atrium
-  const colXs = [AX0 - 2, AX0 + 20, MID, AX1 - 20, AX1 + 2];
+  const colXs = [AX0 - 3, AX0 + sc(20), MID, AX1 - sc(20), AX1 + 3];
   for (const cx of colXs) {
-    for (const cz of [AZ0 - 2, AZ1 + 2]) {
-      // Plinth base + fluted shaft + corbel capital bonded directly into 2F slab & upper arcade beam
-      g.box(cx - 2, 0, cz - 2, cx + 2, 5, cz + 2, pal.quoin(cx, 2, cz));
-      g.box(cx - 1, 6, cz - 1, cx + 1, FLOOR2_TOP - 2, cz + 1, pal.limestone(cx, 22, cz));
-      g.box(cx - 2, FLOOR2_TOP - 5, cz - 2, cx + 2, FLOOR2_TOP - 2, cz + 2, pal.quoin(cx, FLOOR2_TOP - 3, cz));
+    for (const cz of [AZ0 - 3, AZ1 + 3]) {
+      g.box(cx - 3, 0, cz - 3, cx + 3, 7, cz + 3, pal.plinth);
+      g.box(cx - 2, 8, cz - 2, cx + 2, FLOOR2_TOP - 7, cz + 2, pal.limestone);
+      g.box(cx - 3, FLOOR2_TOP - 6, cz - 3, cx + 3, FLOOR2_TOP - 3, cz + 3, pal.quoin);
     }
   }
   // Longitudinal stone architrave beams under 2F atrium edges connecting all columns
-  g.box(AX0 - 3, FLOOR2_TOP - 4, AZ0 - 3, AX1 + 3, FLOOR2_TOP - 1, AZ0 - 1, pal.quoin(MID, FLOOR2_TOP - 2, AZ0));
-  g.box(AX0 - 3, FLOOR2_TOP - 4, AZ1 + 1, AX1 + 3, FLOOR2_TOP - 1, AZ1 + 3, pal.quoin(MID, FLOOR2_TOP - 2, AZ1));
-  g.box(AX0 - 3, FLOOR2_TOP - 4, AZ0 - 3, AX0 - 1, FLOOR2_TOP - 1, AZ1 + 3, pal.quoin(AX0, FLOOR2_TOP - 2, MID_Z));
-  g.box(AX1 + 1, FLOOR2_TOP - 4, AZ0 - 3, AX1 + 3, FLOOR2_TOP - 1, AZ1 + 3, pal.quoin(AX1, FLOOR2_TOP - 2, MID_Z));
+  g.box(AX0 - 4, FLOOR2_TOP - 5, AZ0 - 4, AX1 + 4, FLOOR2_TOP - 1, AZ0 - 1, pal.quoin);
+  g.box(AX0 - 4, FLOOR2_TOP - 5, AZ1 + 1, AX1 + 4, FLOOR2_TOP - 1, AZ1 + 4, pal.quoin);
+  g.box(AX0 - 4, FLOOR2_TOP - 5, AZ0 - 4, AX0 - 1, FLOOR2_TOP - 1, AZ1 + 4, pal.quoin);
+  g.box(AX1 + 1, FLOOR2_TOP - 5, AZ0 - 4, AX1 + 4, FLOOR2_TOP - 1, AZ1 + 4, pal.quoin);
 
-  // Carved oak & bronze safety balustrade around 2F atrium opening (seated solidly on the 2F slab!)
-  g.box(AX0 - 2, FLOOR2_TOP, AZ0 - 2, AX1 + 2, FLOOR2_TOP + 9, AZ0 - 1, pal.oak(MID, FLOOR2_TOP + 4, AZ0));
-  g.box(AX0 - 2, FLOOR2_TOP, AZ1 + 1, AX1 + 2, FLOOR2_TOP + 9, AZ1 + 2, pal.oak(MID, FLOOR2_TOP + 4, AZ1));
-  g.box(AX0 - 2, FLOOR2_TOP, AZ0 - 2, AX0 - 1, FLOOR2_TOP + 9, AZ1 + 2, pal.oak(AX0, FLOOR2_TOP + 4, MID_Z));
-  g.box(AX1 + 1, FLOOR2_TOP, AZ0 - 2, AX1 + 2, FLOOR2_TOP + 9, AZ1 + 2, pal.oak(AX1, FLOOR2_TOP + 4, MID_Z));
-  g.box(AX0 - 2, FLOOR2_TOP + 10, AZ0 - 2, AX1 + 2, FLOOR2_TOP + 10, AZ0 - 1, pal.bronze(MID, FLOOR2_TOP + 10, AZ0));
-  g.box(AX0 - 2, FLOOR2_TOP + 10, AZ1 + 1, AX1 + 2, FLOOR2_TOP + 10, AZ1 + 2, pal.bronze(MID, FLOOR2_TOP + 10, AZ1));
-  g.box(AX0 - 2, FLOOR2_TOP + 10, AZ0 - 2, AX0 - 1, FLOOR2_TOP + 10, AZ1 + 2, pal.bronze(AX0, FLOOR2_TOP + 10, MID_Z));
-  g.box(AX1 + 1, FLOOR2_TOP + 10, AZ0 - 2, AX1 + 2, FLOOR2_TOP + 10, AZ1 + 2, pal.bronze(AX1, FLOOR2_TOP + 10, MID_Z));
+  // Carved oak & bronze safety balustrade around 2F atrium opening (seated solidly on 2F slab)
+  g.box(AX0 - 3, FLOOR2_TOP, AZ0 - 3, AX1 + 3, FLOOR2_TOP + 11, AZ0 - 1, pal.oak);
+  g.box(AX0 - 3, FLOOR2_TOP, AZ1 + 1, AX1 + 3, FLOOR2_TOP + 11, AZ1 + 3, pal.oak);
+  g.box(AX0 - 3, FLOOR2_TOP, AZ0 - 3, AX0 - 1, FLOOR2_TOP + 11, AZ1 + 3, pal.oak);
+  g.box(AX1 + 1, FLOOR2_TOP, AZ0 - 3, AX1 + 3, FLOOR2_TOP + 11, AZ1 + 3, pal.oak);
+  g.box(AX0 - 3, FLOOR2_TOP + 12, AZ0 - 3, AX1 + 3, FLOOR2_TOP + 13, AZ0 - 1, pal.bronze);
+  g.box(AX0 - 3, FLOOR2_TOP + 12, AZ1 + 1, AX1 + 3, FLOOR2_TOP + 13, AZ1 + 3, pal.bronze);
+  g.box(AX0 - 3, FLOOR2_TOP + 12, AZ0 - 3, AX0 - 1, FLOOR2_TOP + 13, AZ1 + 3, pal.bronze);
+  g.box(AX1 + 1, FLOOR2_TOP + 12, AZ0 - 3, AX1 + 3, FLOOR2_TOP + 13, AZ1 + 3, pal.bronze);
 
-  // 3. Twin Symmetrical Bidirectional Walkable Stone Staircases (1F y = 2 -> 2F y = 44)
-  // West flank (x = IX0..IX0+15) and East flank (x = IX1-15..IX1), each 1.28m wide, 42 steps (rise 0.08m, tread 0.16m)
-  const STEPS = 42;
-  const STAIR_START_Z = 114; // Bottom step facing South (leaving generous lower landing at z = 115..124)
+  // 3. Twin Symmetrical Bidirectional Walkable Stone Staircases (1F y = 3 -> 2F y = 56)
+  // 53 steps: rise = 1 cell (0.0625m), tread = 2 cells (0.125m), clear width = 20 cells (1.25m)
+  const STEPS = FLOOR2_TOP - FLOOR1_TOP; // 53
+  const STAIR_START_Z = D - 18; // 146 -> top step at z = 146 - 52*2 = 42 (generous north & south landings)
+  const STAIR_W = 20;
   const stairFlanks = [
-    { sx0: IX0, sx1: IX0 + 15, railX0: IX0 + 16, railX1: IX0 + 17 },
-    { sx0: IX1 - 15, sx1: IX1, railX0: IX1 - 17, railX1: IX1 - 16 },
+    { sx0: IX0, sx1: IX0 + STAIR_W - 1, railX0: IX0 + STAIR_W, railX1: IX0 + STAIR_W + 2 },
+    { sx0: IX1 - STAIR_W + 1, sx1: IX1, railX0: IX1 - STAIR_W - 2, railX1: IX1 - STAIR_W },
   ];
   for (const sf of stairFlanks) {
-    // Carve stairwell opening strictly over [sx0..sx1] up to Step 41 (z = 32..33) so upper landing meets flush!
-    g.clearBox(sf.sx0, FLOOR2_TOP - 4, STAIR_START_Z - (STEPS - 1) * 2, sf.sx1, FLOOR2_TOP + 36, STAIR_START_Z + 4);
+    const stairEndZ = STAIR_START_Z - (STEPS - 1) * 2;
+    g.clearBox(sf.sx0, FLOOR2_TOP - 5, stairEndZ, sf.sx1, FLOOR2_TOP + 46, STAIR_START_Z + 4);
     for (let s = 0; s < STEPS; s += 1) {
-      const topY = FLOOR1_TOP + s; // Step 0 top = 2 (surf y=3), Step 41 top = 43 (surf y=44 = FLOOR2_TOP)
+      const topY = FLOOR1_TOP + s;
       const z1 = STAIR_START_Z - s * 2;
       const z0 = z1 - 1;
-      g.box(sf.sx0, 0, z0, sf.sx1, topY, z1, pal.limestone(sf.sx0, topY, z0));
-      g.box(sf.sx0, topY, z0, sf.sx1, topY, z1, pal.quoin(sf.sx0, topY, z0));
+      g.box(sf.sx0, 0, z0, sf.sx1, topY - 1, z1, 0xc4b8a4);
+      g.box(sf.sx0, topY, z0, sf.sx1, topY, z1, pal.quoin);
     }
-    // 2F stairwell balustrade seated solidly on the 2F floor slab outside the cutout (`railX0..railX1`)
-    g.box(sf.railX0, FLOOR2_TOP, STAIR_START_Z - (STEPS - 1) * 2, sf.railX1, FLOOR2_TOP + 9, STAIR_START_Z + 2, pal.oak(sf.railX0, FLOOR2_TOP + 4, 74));
-    g.box(sf.railX0, FLOOR2_TOP + 10, STAIR_START_Z - (STEPS - 1) * 2, sf.railX1, FLOOR2_TOP + 10, STAIR_START_Z + 2, pal.bronze(sf.railX0, FLOOR2_TOP + 10, 74));
+    // 2F stairwell balustrade seated solidly on 2F floor slab outside cutout
+    g.box(sf.railX0, FLOOR2_TOP, stairEndZ, sf.railX1, FLOOR2_TOP + 11, STAIR_START_Z + 2, pal.oak);
+    g.box(sf.railX0, FLOOR2_TOP + 12, stairEndZ, sf.railX1, FLOOR2_TOP + 13, STAIR_START_Z + 2, pal.bronze);
   }
 
-  // 4. Exterior Limestone Colonnade Piers, Cornices & 5-Bay Front/Rear + 3-Bay Side Vaulted Arcades
-  // Corner quoined piers
-  for (const [cx, cz] of [[A - 2, C - 2], [B - 2, C - 2], [A - 2, D - 2], [B - 2, D - 2]]) {
-    g.box(cx, 0, cz, cx + 4, PLATE + 2, cz + 4, pal.quoin(cx, 24, cz));
+  // 4. Architectural Relief: WallFrames, Stepped Piers, Rusticated Quoins & Profiled Cornices
+  const southFrame = wallFrame(g, 'front', D);
+  const northFrame = wallFrame(g, 'rear', C);
+  const westFrame = wallFrame(g, 'left', A);
+  const eastFrame = wallFrame(g, 'right', B);
+
+  // Corner rusticated quoined piers (alternating proud stone blocks)
+  for (const [cx, cz] of [[A - 3, C - 3], [B - 2, C - 3], [A - 3, D - 2], [B - 2, D - 2]]) {
+    g.box(cx, 0, cz, cx + 5, PLATE + 2, cz + 5, pal.quoin);
+    for (let qy = 4; qy < PLATE - 4; qy += 8) {
+      g.box(cx - 1, qy, cz - 1, cx + 6, qy + 3, cz + 6, pal.trimStone);
+    }
   }
-  // 5-bay South & North facade pilasters at bay dividers
-  const bayDivX = [A + 32, A + 64, B - 64, B - 32];
+
+  // 5-bay South & North stepped limestone piers at bay dividers (1F & 2F tiers)
+  const bayDivX = [A + sc(32), A + sc(64), B - sc(64), B - sc(32)];
   for (const bx of bayDivX) {
-    g.box(bx - 2, 0, D + 1, bx + 2, PLATE + 1, D + 4, pal.quoin(bx, 24, D + 2));
-    g.box(bx - 2, 0, C - 4, bx + 2, PLATE + 1, C - 1, pal.quoin(bx, 24, C - 2));
+    steppedPier(southFrame, { center: bx, base: 0, spring: FLOOR2_TOP - 4, half: 3, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(southFrame, { center: bx, base: FLOOR2_TOP, spring: PLATE - 3, half: 2, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(northFrame, { center: bx, base: 0, spring: FLOOR2_TOP - 4, half: 3, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(northFrame, { center: bx, base: FLOOR2_TOP, spring: PLATE - 3, half: 2, stone: pal.quoin, trim: pal.trimStone });
   }
-  // 3-bay East & West facade pilasters
-  const bayDivZ = [C + 36, D - 36];
+
+  // 3-bay East & West stepped limestone piers
+  const bayDivZ = [C + sc(36), D - sc(36)];
   for (const bz of bayDivZ) {
-    g.box(B + 1, 0, bz - 2, B + 4, PLATE + 1, bz + 2, pal.quoin(B + 2, 24, bz));
-    g.box(A - 4, 0, bz - 2, A - 1, PLATE + 1, bz + 2, pal.quoin(A - 2, 24, bz));
+    steppedPier(eastFrame, { center: bz, base: 0, spring: FLOOR2_TOP - 4, half: 3, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(eastFrame, { center: bz, base: FLOOR2_TOP, spring: PLATE - 3, half: 2, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(westFrame, { center: bz, base: 0, spring: FLOOR2_TOP - 4, half: 3, stone: pal.quoin, trim: pal.trimStone });
+    steppedPier(westFrame, { center: bz, base: FLOOR2_TOP, spring: PLATE - 3, half: 2, stone: pal.quoin, trim: pal.trimStone });
   }
-  // Projecting belt cornice (strictly below FLOOR2_TOP so it never intrudes on 2F floor) & eave cornice
-  g.box(A - 2, FLOOR2_TOP - 3, C - 2, B + 2, FLOOR2_TOP - 1, D + 2, pal.quoin(MID, FLOOR2_TOP - 2, D));
-  g.clearBox(IX0, FLOOR2_TOP - 3, IZ0, IX1, FLOOR2_TOP - 3, IZ1);
-  g.box(IX0, FLOOR2_TOP - 2, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.plank(MID, FLOOR2_TOP - 1, MID_Z));
+
+  // Profiled belt-course cornice below 2F & stepped dentil eave cornice at PLATE
+  g.box(A - 3, FLOOR2_TOP - 4, C - 3, B + 3, FLOOR2_TOP - 1, D + 3, pal.trimStone);
+  g.clearBox(IX0, FLOOR2_TOP - 4, IZ0, IX1, FLOOR2_TOP - 4, IZ1);
+  g.box(IX0, FLOOR2_TOP - 3, IZ0, IX1, FLOOR2_TOP - 1, IZ1, pal.plank);
   // Re-clear central atrium & twin stairwells after belt cornice
-  g.clearBox(AX0, FLOOR2_TOP - 2, AZ0, AX1, FLOOR2_TOP - 1, AZ1);
+  g.clearBox(AX0, FLOOR2_TOP - 3, AZ0, AX1, FLOOR2_TOP - 1, AZ1);
   for (const sf of stairFlanks) {
-    g.clearBox(sf.sx0, FLOOR2_TOP - 3, STAIR_START_Z - (STEPS - 1) * 2, sf.sx1, FLOOR2_TOP - 1, STAIR_START_Z + 4);
+    g.clearBox(sf.sx0, FLOOR2_TOP - 4, STAIR_START_Z - (STEPS - 1) * 2, sf.sx1, FLOOR2_TOP - 1, STAIR_START_Z + 4);
   }
-  g.box(A - 3, PLATE - 2, C - 3, B + 3, PLATE, D + 3, pal.quoin(MID, PLATE - 1, D));
-  g.clearBox(IX0, PLATE - 2, IZ0, IX1, PLATE - 1, IZ1);
+  g.box(A - 4, PLATE - 3, C - 4, B + 4, PLATE, D + 4, pal.trimStone);
+  g.clearBox(IX0, PLATE - 3, IZ0, IX1, PLATE - 1, IZ1);
+  // Dentil corbel rhythm under main eave cornice (all 4 facades)
+  for (let dx = A + 2; dx <= B - 2; dx += 6) {
+    southFrame(dx - 1, PLATE - 5, 1, dx + 1, PLATE - 4, 3, pal.quoin);
+    northFrame(dx - 1, PLATE - 5, 1, dx + 1, PLATE - 4, 3, pal.quoin);
+  }
+  for (let dz = C + 2; dz <= D - 2; dz += 6) {
+    eastFrame(dz - 1, PLATE - 5, 1, dz + 1, PLATE - 4, 3, pal.quoin);
+    westFrame(dz - 1, PLATE - 5, 1, dz + 1, PLATE - 4, 3, pal.quoin);
+  }
 
-  // 5. Grand Central South & North Vaulted Arcade Portals (unobstructed 2.40m x 2.88m) + Flanking Open Arcade Bays
-  const dx0 = MID - Math.floor(DOOR_W_CELLS / 2); // 85
-  const dx1 = MID + Math.floor(DOOR_W_CELLS / 2) - 1; // 114
-  const dy1 = FLOOR1_TOP + DOOR_H_CELLS - 1; // 37
-  // South & North central grand arch surrounds
-  for (const [zWall, outDir] of [[D, 1], [C, -1]]) {
-    const z0 = outDir > 0 ? zWall + 1 : zWall - 4;
-    const z1 = outDir > 0 ? zWall + 4 : zWall - 1;
-    g.box(dx0 - 4, 0, z0, dx0 - 1, dy1 + 4, z1, pal.quoin(dx0, 18, zWall));
-    g.box(dx1 + 1, 0, z0, dx1 + 4, dy1 + 4, z1, pal.quoin(dx1, 18, zWall));
-    g.box(dx0 - 5, dy1 + 1, z0, dx1 + 5, dy1 + 4, z1, pal.quoin(MID, dy1 + 2, zWall));
-    // Carve clean through-wall central portal
-    g.clearBox(dx0, FLOOR1_TOP, zWall - 6, dx1, dy1, zWall + 6);
+  // 5. Grand Central South & North Vaulted Arcade Portals + Flanking Open Arcade Bays with `archRing`
+  const dx0 = MID - Math.floor(DOOR_W_CELLS / 2);
+  const dx1 = MID + Math.floor(DOOR_W_CELLS / 2) - 1;
+  const dy1 = FLOOR1_TOP + DOOR_H_CELLS - 1;
+  const portalSpring = FLOOR1_TOP + 26;
+  const portalRadius = Math.floor(DOOR_W_CELLS / 2); // 19
+
+  for (const [frame, zWall, outDir] of [[southFrame, D, 1], [northFrame, C, -1]]) {
+    const z0 = outDir > 0 ? zWall + 1 : zWall - 5;
+    const z1 = outDir > 0 ? zWall + 5 : zWall - 1;
+    // Deep jamb pilasters framing the grand portal
+    g.box(dx0 - 5, 0, z0, dx0 - 1, portalSpring + 2, z1, pal.quoin);
+    g.box(dx1 + 1, 0, z0, dx1 + 5, portalSpring + 2, z1, pal.quoin);
+    // Molded voussoir arch ring with proud keystone
+    archRing(frame, {
+      center: MID,
+      spring: portalSpring,
+      radius: portalRadius,
+      thickness: 4,
+      depth: 5,
+      stone: pal.quoin,
+      joint: pal.plinth,
+      key: pal.trimStone,
+    });
+    // Carve clean through-wall central rectangular passage + semicircular arch intrados
+    g.clearBox(dx0, FLOOR1_TOP, zWall - 7, dx1, portalSpring, zWall + 7);
+    for (let u = -portalRadius + 1; u <= portalRadius - 1; u += 1) {
+      const archH = Math.floor(Math.sqrt(portalRadius * portalRadius - u * u));
+      if (archH > 0) {
+        g.clearBox(MID + u, portalSpring, zWall - 7, MID + u, Math.min(dy1, portalSpring + archH), zWall + 7);
+      }
+    }
   }
+
   // Flanking 1F arched market colonnade openings on South & North facades (bays 1, 2, 4, 5)
-  const sideBayCentersX = [A + 16, A + 48, B - 48, B - 16];
+  const sideBayCentersX = [A + sc(16), A + sc(48), B - sc(48), B - sc(16)];
+  const bayRadius = 13;
+  const baySpring = FLOOR1_TOP + 25;
   for (const cx of sideBayCentersX) {
-    // Open vaulted colonnade bays on South & North (leaving 4-cell high stone stall parapet on outer bays 1 & 5, open arches on 2 & 4)
-    const isOuter = cx === A + 16 || cx === B - 16;
-    const sillY = isOuter ? FLOOR1_TOP + 10 : FLOOR1_TOP;
-    g.clearBox(cx - 10, sillY, D - 5, cx + 10, FLOOR1_TOP + 30, D + 5);
-    g.clearBox(cx - 10, sillY, C - 5, cx + 10, FLOOR1_TOP + 30, C + 5);
-    // Arch voussoir lintel
-    g.box(cx - 11, FLOOR1_TOP + 31, D + 1, cx + 11, FLOOR1_TOP + 33, D + 2, pal.quoin(cx, FLOOR1_TOP + 32, D));
-    g.box(cx - 11, FLOOR1_TOP + 31, C - 2, cx + 11, FLOOR1_TOP + 33, C - 1, pal.quoin(cx, FLOOR1_TOP + 32, C));
+    const isOuter = cx === A + sc(16) || cx === B - sc(16);
+    const sillY = isOuter ? FLOOR1_TOP + 13 : FLOOR1_TOP;
+    archRing(southFrame, {
+      center: cx,
+      spring: baySpring,
+      radius: bayRadius,
+      thickness: 3,
+      depth: 4,
+      stone: pal.quoin,
+      joint: pal.plinth,
+      key: pal.trimStone,
+    });
+    archRing(northFrame, {
+      center: cx,
+      spring: baySpring,
+      radius: bayRadius,
+      thickness: 3,
+      depth: 4,
+      stone: pal.quoin,
+      joint: pal.plinth,
+      key: pal.trimStone,
+    });
+    // Clear arched opening cleanly
+    g.clearBox(cx - bayRadius + 1, sillY, D - 6, cx + bayRadius - 1, baySpring, D + 6);
+    g.clearBox(cx - bayRadius + 1, sillY, C - 6, cx + bayRadius - 1, baySpring, C + 6);
+    for (let u = -bayRadius + 1; u <= bayRadius - 1; u += 1) {
+      const ah = Math.floor(Math.sqrt(bayRadius * bayRadius - u * u));
+      if (ah > 0) {
+        g.clearBox(cx + u, baySpring, D - 6, cx + u, baySpring + ah, D + 6);
+        g.clearBox(cx + u, baySpring, C - 6, cx + u, baySpring + ah, C + 6);
+      }
+    }
+    if (isOuter) {
+      // Moulded stone merchant counter ledge on outer parapet bays
+      g.box(cx - bayRadius, sillY - 2, D - 2, cx + bayRadius, sillY - 1, D + 3, pal.trimStone);
+      g.box(cx - bayRadius, sillY - 2, C - 3, cx + bayRadius, sillY - 1, C + 2, pal.trimStone);
+    }
   }
 
-  // 6. Striped Market Awnings (Crimson-Cream on South/East, Indigo-Gold on North/West) with Solid Diagonal Struts
-  const buildAwningNS = (x0, x1, zWall, outDir, colA, colB) => {
-    const baseY = FLOOR1_TOP + 34;
-    // Project 10 cells outward sloping downward by 6 cells (bonded flush to wall at step 0)
-    for (let s = 0; s < 10; s += 1) {
+  // 6. Striped Market Awnings (Crimson-Cream South, Indigo-Gold North) with Solid Diagonal Iron Struts
+  const buildAwningNS = (x0, x1, zWall, outDir, matA, matB) => {
+    const baseY = FLOOR1_TOP + sc(34);
+    const depthSteps = 13;
+    for (let s = 0; s < depthSteps; s += 1) {
       const az = zWall + outDir * (s + 1);
       const ay = baseY - Math.floor(s * 0.6);
       for (let ax = x0; ax <= x1; ax += 1) {
-        const stripe = Math.floor((ax - x0) / 3) % 2 === 0 ? colA : colB;
+        const stripe = Math.floor((ax - x0) / 4) % 2 === 0 ? matA : matB;
         g.box(ax, ay, az, ax, ay + 1, az, stripe);
       }
     }
-    // Bilateral iron-and-oak diagonal support struts connecting outer awning edge back into facade wall
+    // Scalloped front valance edge
+    const frontZ = zWall + outDir * depthSteps;
+    const frontY = baseY - Math.floor((depthSteps - 1) * 0.6);
+    for (let ax = x0; ax <= x1; ax += 2) {
+      const stripe = Math.floor((ax - x0) / 4) % 2 === 0 ? matA : matB;
+      g.box(ax, frontY - 2, frontZ, ax, frontY - 1, frontZ, stripe);
+    }
+    // Bilateral forged-iron diagonal support struts bonded into facade piers
     for (const sx of [x0 + 1, x1 - 1]) {
-      for (let s = 1; s <= 9; s += 1) {
+      for (let s = 1; s <= depthSteps - 1; s += 1) {
         const az = zWall + outDir * s;
-        const ay = baseY - 10 + Math.floor(s * 0.5);
-        g.box(sx, ay, az, sx, ay + 1, az, pal.iron(sx, ay, az));
+        const ay = baseY - 13 + Math.floor(s * 0.5);
+        g.box(sx, ay, az, sx, ay + 1, az, pal.iron);
       }
-      // Vertical tie at outer edge connecting strut to awning rim
-      g.box(sx, baseY - 6, zWall + outDir * 9, sx, baseY - 4, zWall + outDir * 9, pal.iron(sx, baseY - 5, zWall));
+      g.box(sx, frontY - 1, zWall + outDir * (depthSteps - 1), sx, frontY + 1, zWall + outDir * (depthSteps - 1), pal.iron);
     }
   };
 
   for (const cx of sideBayCentersX) {
-    buildAwningNS(cx - 12, cx + 12, D, 1, 0xa82e2b, 0xede2cb);
-    buildAwningNS(cx - 12, cx + 12, C, -1, 0x26416b, 0xd4a441);
+    buildAwningNS(cx - 15, cx + 15, D, 1, pal.awningRed, pal.awningCream);
+    buildAwningNS(cx - 15, cx + 15, C, -1, pal.awningIndigo, pal.awningGold);
   }
 
-  // 7. Pitched Terracotta Roof + Non-Walkable Raised Clerestory Daylight Lantern Crown
-  // Main roof rises from y = PLATE (86) to y = 114 (slope inward from North/South & East/West)
-  for (let step = 0; step <= 28; step += 1) {
+  // 7. Pitched Terracotta Roof with Tile Ribs, Rafter Tails + Raised Clerestory Daylight Lantern Crown
+  // Projecting oak rafter tails under all 4 main eaves
+  for (let rx = A; rx <= B; rx += 6) {
+    g.box(rx, PLATE - 1, D + 1, rx + 1, PLATE, D + 5, pal.oak);
+    g.box(rx, PLATE - 1, C - 5, rx + 1, PLATE, C - 1, pal.oak);
+  }
+  for (let rz = C; rz <= D; rz += 6) {
+    g.box(A - 5, PLATE - 1, rz, A - 1, PLATE, rz + 1, pal.oak);
+    g.box(B + 1, PLATE - 1, rz, B + 5, PLATE, rz + 1, pal.oak);
+  }
+
+  // Solid flat attic soffit ring outside the central atrium (seals unwalkable roof cavity to cut hidden inner-roof faces)
+  g.box(A, PLATE, C, B, PLATE, D, 0x6b4c32);
+  g.clearBox(AX0, PLATE, AZ0, AX1, PLATE, AZ1);
+
+  const ROOF_STEPS = 36;
+  for (let step = 0; step <= ROOF_STEPS; step += 1) {
     const ry = PLATE + step;
-    const inZ = Math.floor((step / 28) * 32); // C-2..D+2 -> C+30..D-30
-    const inX = Math.floor((step / 28) * 34); // A-2..B+2 -> A+32..B-32
-    const rx0 = A - 2 + inX;
-    const rx1 = B + 2 - inX;
-    const rz0 = C - 2 + inZ;
-    const rz1 = D + 2 - inZ;
-    // Hollow hipped roof shell (3 cells thick perimeter ring)
-    g.box(rx0, ry, rz0, rx1, ry, rz0 + 3, pal.terracotta(MID, ry, rz0));
-    g.box(rx0, ry, rz1 - 3, rx1, ry, rz1, pal.terracotta(MID, ry, rz1));
-    g.box(rx0, ry, rz0, rx0 + 3, ry, rz1, pal.terracotta(rx0, ry, MID_Z));
-    g.box(rx1 - 3, ry, rz0, rx1, ry, rz1, pal.terracotta(rx1, ry, MID_Z));
+    const inZ = Math.floor((step / ROOF_STEPS) * 41);
+    const inX = Math.floor((step / ROOF_STEPS) * 44);
+    const rx0 = A - 3 + inX;
+    const rx1 = B + 3 - inX;
+    const rz0 = C - 3 + inZ;
+    const rz1 = D + 3 - inZ;
+    // Solidify unwalkable roof volume (keeps central atrium shaft clear up to clerestory lantern)
+    g.box(rx0, ry, rz0, rx1, ry, rz1, pal.terracotta);
+    g.clearBox(Math.max(rx0 + 4, AX0), ry, Math.max(rz0 + 4, AZ0), Math.min(rx1 - 4, AX1), ry, Math.min(rz1 - 4, AZ1));
+    // Raised vertical barrel-tile ribs along South/North & East/West roof slopes
+    if (step % 3 === 0 && step < ROOF_STEPS - 1) {
+      for (let tx = rx0 + 4; tx <= rx1 - 4; tx += 10) {
+        g.box(tx, ry + 1, rz1 - 1, tx, ry + 1, rz1, pal.terracottaRib);
+        g.box(tx, ry + 1, rz0, tx, ry + 1, rz0 + 1, pal.terracottaRib);
+      }
+      for (let tz = rz0 + 4; tz <= rz1 - 4; tz += 10) {
+        g.box(rx0, ry + 1, tz, rx0 + 1, ry + 1, tz, pal.terracottaRib);
+        g.box(rx1 - 1, ry + 1, tz, rx1, ry + 1, tz, pal.terracottaRib);
+      }
+    }
   }
 
-  // Raised Clerestory Daylight Lantern Crown (non-walkable architectural roof lantern: x = 50..150, z = 50..98, y = 114..136)
-  const LX0 = 50;
-  const LX1 = 150;
-  const LZ0 = 50;
-  const LZ1 = 98;
-  g.box(LX0, 114, LZ0, LX1, 130, LZ1, pal.limestone(MID, 122, MID_Z));
-  g.clearBox(LX0 + 3, 114, LZ0 + 3, LX1 - 3, 129, LZ1 - 3);
-  // Clerestory lantern hipped copper-trimmed roof (y = 131..144)
-  for (let step = 0; step <= 13; step += 1) {
-    const ry = 131 + step;
-    const inZ = Math.floor((step / 13) * 22);
-    const inX = Math.floor((step / 13) * 26);
-    g.box(LX0 - 2 + inX, ry, LZ0 - 2 + inZ, LX1 + 2 - inX, ry, LZ1 + 2 - inZ, pal.terracotta(MID, ry, MID_Z));
+  // Raised Clerestory Daylight Lantern Crown (non-walkable architectural roof lantern)
+  const LX0 = sc(50); // 64
+  const LX1 = sc(150); // 192
+  const LZ0 = sc(50); // 64
+  const LZ1 = sc(98); // 125
+  const L_BASE = PLATE + ROOF_STEPS; // 146
+  const L_TOP = L_BASE + 21; // 167
+  g.box(LX0, L_BASE, LZ0, LX1, L_TOP, LZ1, pal.limestone);
+  g.clearBox(LX0 + 4, L_BASE, LZ0 + 4, LX1 - 4, L_TOP - 1, LZ1 - 4);
+  // Clerestory cornice & corner pilasters
+  g.box(LX0 - 2, L_TOP - 2, LZ0 - 2, LX1 + 2, L_TOP, LZ1 + 2, pal.trimStone);
+  g.clearBox(LX0 + 4, L_TOP - 2, LZ0 + 4, LX1 - 4, L_TOP - 1, LZ1 - 4);
+  for (const [cx, cz] of [[LX0 - 1, LZ0 - 1], [LX1 - 1, LZ0 - 1], [LX0 - 1, LZ1 - 1], [LX1 - 1, LZ1 - 1]]) {
+    g.box(cx, L_BASE, cz, cx + 2, L_TOP, cz + 2, pal.quoin);
   }
+  // Clerestory lantern hipped roof (17 steps: y = 168..184)
+  const L_ROOF_STEPS = 17;
+  for (let step = 0; step <= L_ROOF_STEPS; step += 1) {
+    const ry = L_TOP + 1 + step;
+    const inZ = Math.floor((step / L_ROOF_STEPS) * 28);
+    const inX = Math.floor((step / L_ROOF_STEPS) * 33);
+    g.box(LX0 - 2 + inX, ry, LZ0 - 2 + inZ, LX1 + 2 - inX, ry, LZ1 + 2 - inZ, pal.terracotta);
+  }
+  const L_RIDGE_Y = L_TOP + 1 + L_ROOF_STEPS; // 185
   // Copper ridge cap on lantern crown
-  g.box(LX0 + 24, 144, MID_Z - 2, LX1 - 24, 145, MID_Z + 2, pal.bronze(MID, 144, MID_Z));
+  g.box(LX0 + 31, L_RIDGE_Y, MID_Z - 2, LX1 - 31, L_RIDGE_Y + 2, MID_Z + 2, pal.bronze);
 
-  // South Central Belfry Pediment Arch over South Main Portal (y = PLATE..PLATE+22, z = D-1..D+3)
-  g.box(MID - 12, PLATE, D - 1, MID - 8, PLATE + 18, D + 3, pal.quoin(MID - 10, PLATE + 8, D));
-  g.box(MID + 8, PLATE, D - 1, MID + 12, PLATE + 18, D + 3, pal.quoin(MID + 10, PLATE + 8, D));
-  g.box(MID - 13, PLATE + 18, D - 1, MID + 13, PLATE + 21, D + 3, pal.quoin(MID, PLATE + 19, D));
-  g.box(MID - 7, PLATE + 22, D, MID + 7, PLATE + 24, D + 2, pal.bronze(MID, PLATE + 23, D));
+  // South Central Belfry Pediment Arch over South Main Portal with `archRing`
+  g.box(MID - 15, PLATE, D - 2, MID - 10, PLATE + 23, D + 4, pal.quoin);
+  g.box(MID + 10, PLATE, D - 2, MID + 15, PLATE + 23, D + 4, pal.quoin);
+  g.box(MID - 17, PLATE + 23, D - 2, MID + 17, PLATE + 27, D + 4, pal.trimStone);
+  g.box(MID - 9, PLATE + 28, D - 1, MID + 9, PLATE + 31, D + 3, pal.bronze);
+  archRing(southFrame, {
+    center: MID,
+    spring: PLATE + 11,
+    radius: 9,
+    thickness: 3,
+    depth: 4,
+    stone: pal.quoin,
+    joint: pal.plinth,
+    key: pal.bronze,
+  });
   // Open belfry arch recess for the market trade bell
-  g.clearBox(MID - 7, PLATE + 1, D - 1, MID + 7, PLATE + 17, D + 3);
+  g.clearBox(MID - 9, PLATE + 1, D - 2, MID + 9, PLATE + 20, D + 4);
 
-  // 8. Through-Wall Recessed Windows & Clerestory Glazing (`rotation: [rx, ry, rz]`, zero `axis`)
-  const carveWindowNS = (cx, wy0, wCells, hCells, zWall, isSouth) => {
+  // 8. Deeply Recessed Through-Wall Windows with Sills, Mullions, Arch Rings & Glazing
+  const carveWindowNS = (cx, wy0, wCells, hCells, zWall, isSouth, addArch) => {
     const hw = Math.floor(wCells / 2);
     const x0 = cx - hw;
     const x1 = cx + hw - 1;
     const y1 = wy0 + hCells - 1;
-    g.box(x0 - 1, wy0 - 2, isSouth ? zWall : zWall - 2, x1 + 1, wy0 - 1, isSouth ? zWall + 2 : zWall, pal.quoin(cx, wy0, zWall));
-    g.box(x0 - 1, y1 + 1, isSouth ? zWall : zWall - 2, x1 + 1, y1 + 2, isSouth ? zWall + 2 : zWall, pal.quoin(cx, y1 + 1, zWall));
-    g.clearBox(x0, wy0, zWall - 3, x1, y1, zWall + 3);
-    const glassZ = isSouth ? zWall - 0.5 : zWall + 1.5;
+    const frame = isSouth ? southFrame : northFrame;
+    // Projecting stone sill + twin sill corbels
+    frame(x0 - 2, wy0 - 3, 0, x1 + 2, wy0 - 1, 3, pal.trimStone);
+    frame(x0 - 1, wy0 - 5, 1, x0 + 1, wy0 - 4, 2, pal.quoin);
+    frame(x1 - 1, wy0 - 5, 1, x1 + 1, wy0 - 4, 2, pal.quoin);
+    // Side stone jambs
+    frame(x0 - 2, wy0, 0, x0 - 1, y1, 2, pal.quoin);
+    frame(x1 + 1, wy0, 0, x1 + 2, y1, 2, pal.quoin);
+    if (addArch) {
+      archRing(frame, {
+        center: cx,
+        spring: y1 - hw + 2,
+        radius: hw,
+        thickness: 3,
+        depth: 3,
+        stone: pal.quoin,
+        joint: pal.plinth,
+        key: pal.trimStone,
+      });
+    } else {
+      frame(x0 - 2, y1 + 1, 0, x1 + 2, y1 + 3, 2, pal.trimStone);
+    }
+    g.clearBox(x0, wy0, zWall - 4, x1, y1, zWall + 4);
+    // Recessed oak cross-mullion
+    const mz = isSouth ? zWall - 1 : zWall + 1;
+    g.box(cx, wy0, mz, cx, y1, mz, pal.oak);
+    g.box(x0, wy0 + Math.floor(hCells * 0.5), mz, x1, wy0 + Math.floor(hCells * 0.5), mz, pal.oak);
+
+    const glassZ = isSouth ? zWall - 1.5 : zWall + 1.5;
     glassPanes.push(
       Object.freeze({
         position: Object.freeze([toLocalX(cx), toLocalY(wy0 + hCells * 0.5), toLocalZ(glassZ)]),
@@ -554,10 +675,28 @@ function buildArcadeMarket(g, pal, glassPanes) {
     const z0 = cz - hw;
     const z1 = cz + hw - 1;
     const y1 = wy0 + hCells - 1;
-    g.box(isEast ? xWall : xWall - 2, wy0 - 2, z0 - 1, isEast ? xWall + 2 : xWall, wy0 - 1, z1 + 1, pal.quoin(xWall, wy0, cz));
-    g.box(isEast ? xWall : xWall - 2, y1 + 1, z0 - 1, isEast ? xWall + 2 : xWall, y1 + 2, z1 + 1, pal.quoin(xWall, y1 + 1, cz));
-    g.clearBox(xWall - 3, wy0, z0, xWall + 3, y1, z1);
-    const glassX = isEast ? xWall - 0.5 : xWall + 1.5;
+    const frame = isEast ? eastFrame : westFrame;
+    frame(z0 - 2, wy0 - 3, 0, z1 + 2, wy0 - 1, 3, pal.trimStone);
+    frame(z0 - 1, wy0 - 5, 1, z0 + 1, wy0 - 4, 2, pal.quoin);
+    frame(z1 - 1, wy0 - 5, 1, z1 + 1, wy0 - 4, 2, pal.quoin);
+    frame(z0 - 2, wy0, 0, z0 - 1, y1, 2, pal.quoin);
+    frame(z1 + 1, wy0, 0, z1 + 2, y1, 2, pal.quoin);
+    archRing(frame, {
+      center: cz,
+      spring: y1 - hw + 2,
+      radius: hw,
+      thickness: 3,
+      depth: 3,
+      stone: pal.quoin,
+      joint: pal.plinth,
+      key: pal.trimStone,
+    });
+    g.clearBox(xWall - 4, wy0, z0, xWall + 4, y1, z1);
+    const mx = isEast ? xWall - 1 : xWall + 1;
+    g.box(mx, wy0, cz, mx, y1, cz, pal.oak);
+    g.box(mx, wy0 + Math.floor(hCells * 0.5), z0, mx, wy0 + Math.floor(hCells * 0.5), z1, pal.oak);
+
+    const glassX = isEast ? xWall - 1.5 : xWall + 1.5;
     glassPanes.push(
       Object.freeze({
         position: Object.freeze([toLocalX(glassX), toLocalY(wy0 + hCells * 0.5), toLocalZ(cz)]),
@@ -569,64 +708,91 @@ function buildArcadeMarket(g, pal, glassPanes) {
     );
   };
 
-  // 2F South & North arched merchant gallery windows (5 bays each)
-  for (const wx of [A + 16, A + 48, MID, B - 48, B - 16]) {
-    carveWindowNS(wx, FLOOR2_TOP + 12, 12, 18, D, true);
-    carveWindowNS(wx, FLOOR2_TOP + 12, 12, 18, C, false);
+  // 2F South & North arched merchant gallery windows (5 bays each = 10 panes)
+  for (const wx of [A + sc(16), A + sc(48), MID, B - sc(48), B - sc(16)]) {
+    carveWindowNS(wx, FLOOR2_TOP + 15, 16, 23, D, true, true);
+    carveWindowNS(wx, FLOOR2_TOP + 15, 16, 23, C, false, true);
   }
-  // 2F East & West arched gallery windows (3 bays each)
-  for (const wz of [C + 18, MID_Z, D - 18]) {
-    carveWindowEW(wz, FLOOR2_TOP + 12, 12, 18, B, true);
-    carveWindowEW(wz, FLOOR2_TOP + 12, 12, 18, A, false);
+  // 2F East & West arched gallery windows (3 bays each = 6 panes)
+  for (const wz of [C + sc(18), MID_Z, D - sc(18)]) {
+    carveWindowEW(wz, FLOOR2_TOP + 15, 16, 23, B, true);
+    carveWindowEW(wz, FLOOR2_TOP + 15, 16, 23, A, false);
   }
-  // Raised Clerestory Daylight Lantern windows (South & North 4 bays each)
-  for (const wx of [LX0 + 16, LX0 + 38, LX1 - 38, LX1 - 16]) {
-    carveWindowNS(wx, 117, 12, 10, LZ1, true);
-    carveWindowNS(wx, 117, 12, 10, LZ0, false);
+  // Raised Clerestory Daylight Lantern windows (South & North 4 bays each = 8 panes -> 24 total)
+  for (const wx of [LX0 + 20, LX0 + 49, LX1 - 49, LX1 - 20]) {
+    const wy0 = L_BASE + 4;
+    const wCells = 15;
+    const hCells = 13;
+    const hw = 7;
+    g.box(wx - hw - 1, wy0 - 2, LZ1 - 1, wx + hw + 1, wy0 - 1, LZ1 + 2, pal.trimStone);
+    g.box(wx - hw - 1, wy0 + hCells, LZ1 - 1, wx + hw + 1, wy0 + hCells + 1, LZ1 + 2, pal.trimStone);
+    g.clearBox(wx - hw, wy0, LZ1 - 4, wx + hw, wy0 + hCells - 1, LZ1 + 4);
+    g.box(wx, wy0, LZ1 - 1, wx, wy0 + hCells - 1, LZ1 - 1, pal.oak);
+    glassPanes.push(
+      Object.freeze({
+        position: Object.freeze([toLocalX(wx), toLocalY(wy0 + hCells * 0.5), toLocalZ(LZ1 - 1.5)]),
+        size: Object.freeze([+(wCells * VS).toFixed(4), +(hCells * VS).toFixed(4)]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xbce0f0,
+        opacity: 0.34,
+      })
+    );
+
+    g.box(wx - hw - 1, wy0 - 2, LZ0 - 2, wx + hw + 1, wy0 - 1, LZ0 + 1, pal.trimStone);
+    g.box(wx - hw - 1, wy0 + hCells, LZ0 - 2, wx + hw + 1, wy0 + hCells + 1, LZ0 + 1, pal.trimStone);
+    g.clearBox(wx - hw, wy0, LZ0 - 4, wx + hw, wy0 + hCells - 1, LZ0 + 4);
+    g.box(wx, wy0, LZ0 + 1, wx, wy0 + hCells - 1, LZ0 + 1, pal.oak);
+    glassPanes.push(
+      Object.freeze({
+        position: Object.freeze([toLocalX(wx), toLocalY(wy0 + hCells * 0.5), toLocalZ(LZ0 + 1.5)]),
+        size: Object.freeze([+(wCells * VS).toFixed(4), +(hCells * VS).toFixed(4)]),
+        rotation: Object.freeze([0, 0, 0]),
+        tint: 0xbce0f0,
+        opacity: 0.34,
+      })
+    );
   }
 
   // 9. Charter Brass Plaque on South Wall (west of central portal, bonded into masonry)
-  g.box(MID - 25, FLOOR1_TOP + 14, D + 1, MID - 19, FLOOR1_TOP + 22, D + 2, pal.bronze(MID - 22, 18, D + 2));
+  const plaqueX = MID - sc(22);
+  g.box(plaqueX - 4, FLOOR1_TOP + 17, D + 1, plaqueX + 4, FLOOR1_TOP + 29, D + 2, pal.iron);
+  g.box(plaqueX - 3, FLOOR1_TOP + 18, D + 2, plaqueX + 3, FLOOR1_TOP + 28, D + 3, pal.bronze);
 
   // 10. Real Voxel Iron Banner Crossbars & Wall Brackets Supporting All 4 `clothParts`
-  for (const bx of [A + 32, B - 32]) {
-    g.box(bx - 6, FLOOR2_TOP + 36, D + 4, bx + 6, FLOOR2_TOP + 37, D + 5, pal.iron(bx, FLOOR2_TOP + 36, D + 4));
-    g.box(bx - 5, FLOOR2_TOP + 36, D, bx - 5, FLOOR2_TOP + 37, D + 4, pal.iron(bx - 5, FLOOR2_TOP + 36, D + 2));
-    g.box(bx + 5, FLOOR2_TOP + 36, D, bx + 5, FLOOR2_TOP + 37, D + 4, pal.iron(bx + 5, FLOOR2_TOP + 36, D + 2));
+  const bannerTopY = FLOOR2_TOP + sc(36);
+  for (const bx of [A + sc(32), B - sc(32)]) {
+    g.box(bx - 8, bannerTopY, D + 5, bx + 8, bannerTopY + 1, D + 6, pal.iron);
+    g.box(bx - 6, bannerTopY, D, bx - 6, bannerTopY + 1, D + 5, pal.iron);
+    g.box(bx + 6, bannerTopY, D, bx + 6, bannerTopY + 1, D + 5, pal.iron);
 
-    g.box(bx - 6, FLOOR2_TOP + 36, C - 5, bx + 6, FLOOR2_TOP + 37, C - 4, pal.iron(bx, FLOOR2_TOP + 36, C - 4));
-    g.box(bx - 5, FLOOR2_TOP + 36, C - 4, bx - 5, FLOOR2_TOP + 37, C, pal.iron(bx - 5, FLOOR2_TOP + 36, C - 2));
-    g.box(bx + 5, FLOOR2_TOP + 36, C - 4, bx + 5, FLOOR2_TOP + 37, C, pal.iron(bx + 5, FLOOR2_TOP + 36, C - 2));
+    g.box(bx - 8, bannerTopY, C - 6, bx + 8, bannerTopY + 1, C - 5, pal.iron);
+    g.box(bx - 6, bannerTopY, C - 5, bx - 6, bannerTopY + 1, C, pal.iron);
+    g.box(bx + 6, bannerTopY, C - 5, bx + 6, bannerTopY + 1, C, pal.iron);
   }
 
   // 11. Three Real Named Kinetic Submeshes (100% bonded to static masonry/brackets -> zero detached cells)
-  // Kinetic 1: Independent detachable/movable hanging Guild Signboard (`arcade_market_guild_sign`)
-  const sgx = MID + 20;
-  const sgy = FLOOR1_TOP + 34;
-  // Static iron bracket arm protruding from South pier to z = D + 11
-  g.box(sgx - 1, sgy, D + 1, sgx + 1, sgy + 1, D + 11, pal.iron(sgx, sgy, D + 6));
-  g.box(sgx - 1, sgy - 4, D + 1, sgx + 1, sgy, D + 3, pal.iron(sgx, sgy - 2, D + 2));
-  // Movable iron hanging rings & carved oak-and-bronze guild signboard (touches bracket at sgy -> zero detached cells)
-  g.box(sgx, sgy - 2, D + 5, sgx, sgy, D + 5, pal.iron(sgx, sgy - 1, D + 5), SIGN_NODE);
-  g.box(sgx, sgy - 2, D + 10, sgx, sgy, D + 10, pal.iron(sgx, sgy - 1, D + 10), SIGN_NODE);
-  g.box(sgx - 1, sgy - 10, D + 4, sgx + 1, sgy - 3, D + 11, pal.oak(sgx, sgy - 6, D + 8), SIGN_NODE);
-  g.box(sgx - 1, sgy - 8, D + 5, sgx + 1, sgy - 5, D + 10, pal.bronze(sgx, sgy - 6, D + 8), SIGN_NODE);
+  // Kinetic 1: Hanging Guild Signboard (`arcade_market_guild_sign`)
+  const sgx = SIGN_CX;
+  const sgy = SIGN_CY;
+  g.box(sgx - 1, sgy, D + 1, sgx + 1, sgy + 2, D + 14, pal.iron);
+  g.box(sgx - 1, sgy - 6, D + 1, sgx + 1, sgy, D + 4, pal.iron);
+  g.box(sgx, sgy - 3, D + 6, sgx, sgy, D + 7, pal.iron, SIGN_NODE);
+  g.box(sgx, sgy - 3, D + 12, sgx, sgy, D + 13, pal.iron, SIGN_NODE);
+  g.box(sgx - 1, sgy - 13, D + 5, sgx + 1, sgy - 4, D + 14, pal.oak, SIGN_NODE);
+  g.box(sgx - 1, sgy - 11, D + 6, sgx + 1, sgy - 6, D + 13, pal.bronze, SIGN_NODE);
 
   // Kinetic 2: Market Opening Trade Bell (`arcade_market_trade_bell`) suspended inside South belfry arch
-  // Static iron crossbar spanning belfry arch at y = PLATE + 15
-  g.box(MID - 8, PLATE + 15, D + 1, MID + 8, PLATE + 16, D + 2, pal.iron(MID, PLATE + 15, D + 1));
-  // Movable cast-bronze trade bell hanging directly from crossbar (touches y = PLATE + 15 -> zero detached cells)
-  g.box(MID - 1, PLATE + 12, D + 1, MID + 1, PLATE + 15, D + 2, pal.iron(MID, PLATE + 14, D + 1), BELL_NODE);
-  g.box(MID - 3, PLATE + 8, D, MID + 3, PLATE + 11, D + 3, pal.bronze(MID, PLATE + 10, D + 1), BELL_NODE);
-  g.box(MID - 4, PLATE + 6, D - 1, MID + 4, PLATE + 7, D + 4, pal.bronze(MID, PLATE + 6, D + 1), BELL_NODE);
+  const bellBarY = PLATE + 19;
+  g.box(MID - 10, bellBarY, D + 1, MID + 10, bellBarY + 1, D + 2, pal.iron);
+  g.box(MID - 1, bellBarY - 4, D + 1, MID + 1, bellBarY, D + 2, pal.iron, BELL_NODE);
+  g.box(MID - 4, bellBarY - 9, D, MID + 4, bellBarY - 5, D + 3, pal.bronze, BELL_NODE);
+  g.box(MID - 5, bellBarY - 12, D - 1, MID + 5, bellBarY - 10, D + 4, pal.bronze, BELL_NODE);
 
   // Kinetic 3: Clerestory Crown Weathervane Finial (`arcade_market_crown_vane`) atop lantern ridge
-  // Static iron spire mast rising from copper ridge at y = 145..148
-  g.box(MID, 144, MID_Z, MID, 148, MID_Z, pal.iron(MID, 146, MID_Z));
-  // Movable gilded compass arrow & crescent vane seated on mast at y = 148..153 (touches mast -> zero detached cells)
-  g.box(MID, 148, MID_Z, MID, 153, MID_Z, pal.bronze(MID, 150, MID_Z), VANE_NODE);
-  g.box(MID - 6, 150, MID_Z, MID + 6, 151, MID_Z, pal.bronze(MID, 150, MID_Z), VANE_NODE);
-  g.box(MID + 5, 149, MID_Z, MID + 7, 152, MID_Z, pal.bronze(MID + 6, 150, MID_Z), VANE_NODE);
+  g.box(MID, L_RIDGE_Y, MID_Z, MID, L_RIDGE_Y + 6, MID_Z, pal.iron);
+  g.box(MID, L_RIDGE_Y + 6, MID_Z, MID, L_RIDGE_Y + 13, MID_Z, pal.bronze, VANE_NODE);
+  g.box(MID - 8, L_RIDGE_Y + 9, MID_Z, MID + 8, L_RIDGE_Y + 10, MID_Z, pal.bronze, VANE_NODE);
+  g.box(MID + 6, L_RIDGE_Y + 7, MID_Z, MID + 9, L_RIDGE_Y + 12, MID_Z, pal.bronze, VANE_NODE);
 }
 
 function alignBuffersGroundZero(handle) {
@@ -691,23 +857,30 @@ function bindNamedKineticNodes(handle) {
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const pal = {
-    limestone: makeStone(0xc9beaa, 0xddd4c3),
-    plinth: makeStone(0x6e6a63, 0x847f77),
-    quoin: makeStone(0xb2a58e, 0xc7bba4),
-    oak: makeTimber(0x69462d),
-    plank: makeTimber(0x8a6544),
-    terracotta: makeTile(0xa94d36),
-    iron: makeMetal(0x3b4047),
-    bronze: makeMetal(0xc48b3b),
+    limestone: paint('ashlar', 0xc9beaa),
+    plinth: paint('ashlar', 0x6e6a63),
+    quoin: paint('ashlar', 0xb2a58e),
+    trimStone: paint('ashlar', 0xd6ccb8),
+    oak: paint('timber', 0x69462d),
+    plank: paint('timber', 0x8a6544),
+    terracotta: paint('tile', 0xa94d36),
+    terracottaRib: paint('tile', 0x8e3c28),
+    iron: paint('metal', 0x3b4047),
+    bronze: paint('metal', 0xc48b3b),
+    awningRed: 0xa82e2b,
+    awningCream: 0xede2cb,
+    awningIndigo: 0x26416b,
+    awningGold: 0xd4a441,
   };
 
   const glassPanes = [];
   buildArcadeMarket(g, pal, glassPanes);
 
   // 4 Merchant Guild Heraldic Banners hung directly beneath real voxel iron crossbars
+  const bannerMidY = FLOOR2_TOP + sc(23);
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 32), toLocalY(FLOOR2_TOP + 23), toLocalZ(D + 4.5)]),
+      position: Object.freeze([toLocalX(A + sc(32)), toLocalY(bannerMidY), toLocalZ(D + 5.5)]),
       size: Object.freeze([0.88, 2.08]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x9e2b2b,
@@ -716,7 +889,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 32), toLocalY(FLOOR2_TOP + 23), toLocalZ(D + 4.5)]),
+      position: Object.freeze([toLocalX(B - sc(32)), toLocalY(bannerMidY), toLocalZ(D + 5.5)]),
       size: Object.freeze([0.88, 2.08]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x9e2b2b,
@@ -725,7 +898,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.5,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 32), toLocalY(FLOOR2_TOP + 23), toLocalZ(C - 4.5)]),
+      position: Object.freeze([toLocalX(A + sc(32)), toLocalY(bannerMidY), toLocalZ(C - 5.5)]),
       size: Object.freeze([0.88, 2.08]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0x26416b,
@@ -734,7 +907,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 32), toLocalY(FLOOR2_TOP + 23), toLocalZ(C - 4.5)]),
+      position: Object.freeze([toLocalX(B - sc(32)), toLocalY(bannerMidY), toLocalZ(C - 5.5)]),
       size: Object.freeze([0.88, 2.08]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0x26416b,

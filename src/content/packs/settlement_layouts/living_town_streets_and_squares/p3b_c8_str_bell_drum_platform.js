@@ -1,17 +1,17 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_bell_drum_platform.js
- * Phase 3 (Wave P3B34 Seat 4) Standalone Civic Landmark Module:
+ * Phase 3 (Wave P3B34 Seat 4) Standalone Civic Landmark Module
+ * Unified Variant B Micro-Voxel Upgrade (VS = 0.0625m):
  * `c8_str_bell_drum_platform` - 街市钟鼓报时台
  * (Morning-Bell and Dusk-Drum Terrace).
  *
- * Phase 3 P3B34 Engineering & Civic Bell-Drum Terrace Guarantees:
+ * Engineering & Civic Bell-Drum Terrace Guarantees:
  *  1. Resolves `levels_disconnected`: connects Ground Civic Plaza & Arched Timekeeper Vault
- *     (`0.10m`) to the Elevated Upper Bell-and-Drum Pavilion Terrace (`3.30m`) via twin
- *     symmetrical 16-step solid ashlar ceremonial stone stairways integrated within the South
- *     podium wings (`1.70m` wide each, rise `0.20m`, tread `0.30m`, open-sky headroom
- *     `>= 3.00m`, `detached_cells = 0`), while carving the central North-South arched vault
- *     walkthrough portals (`2.70m x 2.50m` South arch & `2.50m x 2.50m` North arch) cleanly
- *     via `g.clearBox` (zero glass in passages).
+ *     (`0.125m`) to the Elevated Upper Bell-and-Drum Pavilion Terrace (`3.3125m`) via twin
+ *     symmetrical solid ashlar ceremonial stone stairways integrated within the South
+ *     podium wings, while carving the central North-South arched vault walkthrough portals
+ *     cleanly via `g.clearBox` (zero glass in passages) and dressing all 4 podium facades
+ *     with ArchitecturalRelief stepped piers & carved vault arch rings.
  *  2. Heritage Civic Bell-and-Drum Terrace Silhouette: flush-grounded dressed ashlar stone
  *     podium (`bufMinY === 0`, `groundOffsetY === 0`) with corner quoins, carved stone terrace
  *     balustrade, crimson-lacquered open-colonnade timber pavilion, double-tiered upturned
@@ -29,30 +29,34 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_bell_drum_platform';
 
-const VS = 0.10; // 100mm dressed ashlar, crimson lacquer & bronze grain
-const GRID_W = 136; // 13.60m width
-const GRID_H = 114; // 11.40m height (to double-tier clay-tile roof bronze finial)
-const GRID_D = 120; // 12.00m depth (North vault apron to South ceremonial stair base)
+const VS = 0.0625;
+const S = 1.6;
+const s = (v) => Math.round(v * S);
 
-const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR1 = 1; // Flush Ground Civic Plaza & Arched Timekeeper Vault floor = 0.10m
-const FLOOR2 = 33; // Elevated Upper Bell & Drum Terrace slab top = 3.30m (1F vault clear = 3.00m)
-const PLATE = 65; // Lower pavilion eave plate = 6.50m (2F pavilion clear = 3.10m)
+const GRID_W = 218; // 13.625m width
+const GRID_H = 184; // 11.50m height
+const GRID_D = 192; // 12.00m depth
 
-// Stone podium footprint (incorporating twin South ceremonial stair wings z = 55..102)
-const A = 18; // West podium face
-const B = 118; // East podium face
-const C = 16; // North podium face
-const D = 104; // South podium face (central vault arch & flanking stair approaches)
-const MID_X = Math.floor((A + B) / 2); // 68
+const GRADE = 0;
+const FLOOR1 = 2;      // 0.125m
+const FLOOR2 = s(33);  // 53 (3.3125m)
+const PLATE = s(65);   // 104 (6.50m)
 
-// Central South Vault Archway Portal (2.70m wide x 2.50m tall clear opening)
-const DOOR_HALF_W = 13;
-const DOOR_W = DOOR_HALF_W * 2 + 1; // 27 cells = 2.70m
-const DOOR_H = 25; // 25 cells = 2.50m
+// Stone podium footprint
+const A = s(18);   // 29
+const B = s(118);  // 189
+const C = s(16);   // 26
+const D = s(104);  // 166
+const MID_X = Math.floor((A + B) / 2); // 109
+
+// Central South Vault Archway Portal
+const DOOR_HALF_W = s(13); // 21
+const DOOR_W = DOOR_HALF_W * 2 + 1; // 43 cells = 2.6875m
+const DOOR_H = s(25); // 40 cells = 2.50m
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -107,7 +111,7 @@ export const spec = Object.freeze({
   buildingRole: 'civic_timekeeping_terrace',
   massingTopology: 'two_tier_stone_podium_open_belfry',
   roofStyle: 'double_tier_upturned_clay_tile',
-  lore: '街市中轴高筑的灰岩拱券钟鼓高台：底层贯通南北司时石拱厅，南翼双侧十六级宽阔石阶登临雕栏高台；台心立朱漆深橡木重檐敞亭，西悬青铜晨钟配撞木，东置朱漆牛皮暮鼓，夜燃四角石灯柱与青铜火盆报时。',
+  lore: '街市中轴高筑的灰岩拱券钟鼓高台：底层贯通南北司时石拱厅，南翼双侧宽阔石阶登临雕栏高台；台心立朱漆深橡木重檐敞亭，西悬青铜晨钟配撞木，东置朱漆牛皮暮鼓，夜燃四角石灯柱与青铜火盆报时。',
   stories: 2,
   voxelSize: VS,
   voxelSizeMeters: VS,
@@ -163,21 +167,21 @@ export const interiorMeta = Object.freeze({
       id: 'west_ceremonial_stone_stair',
       fromFloor: 1,
       toFloor: 2,
-      stepCount: 16,
-      riseMeters: 0.20,
-      treadMeters: 0.30,
-      start: Object.freeze({ x: toLocalX(30), y: toLocalY(FLOOR1), z: toLocalZ(102) }),
-      end: Object.freeze({ x: toLocalX(30), y: toLocalY(FLOOR2), z: toLocalZ(54) }),
+      stepCount: 25,
+      riseMeters: 0.125,
+      treadMeters: 0.1875,
+      start: Object.freeze({ x: toLocalX(s(30)), y: toLocalY(FLOOR1), z: toLocalZ(s(102)) }),
+      end: Object.freeze({ x: toLocalX(s(30)), y: toLocalY(FLOOR2), z: toLocalZ(s(54)) }),
     }),
     Object.freeze({
       id: 'east_ceremonial_stone_stair',
       fromFloor: 1,
       toFloor: 2,
-      stepCount: 16,
-      riseMeters: 0.20,
-      treadMeters: 0.30,
-      start: Object.freeze({ x: toLocalX(106), y: toLocalY(FLOOR1), z: toLocalZ(102) }),
-      end: Object.freeze({ x: toLocalX(106), y: toLocalY(FLOOR2), z: toLocalZ(54) }),
+      stepCount: 25,
+      riseMeters: 0.125,
+      treadMeters: 0.1875,
+      start: Object.freeze({ x: toLocalX(s(106)), y: toLocalY(FLOOR1), z: toLocalZ(s(102)) }),
+      end: Object.freeze({ x: toLocalX(s(106)), y: toLocalY(FLOOR2), z: toLocalZ(s(54)) }),
     }),
   ]),
   rooms: Object.freeze([
@@ -186,14 +190,14 @@ export const interiorMeta = Object.freeze({
       name: '一层南北贯通司时石拱厅',
       floor: 1,
       floorY: toLocalY(FLOOR1),
-      ceilingY: toLocalY(FLOOR2 - 2),
+      ceilingY: toLocalY(FLOOR2 - 3),
     }),
     Object.freeze({
       id: 'upper_bell_drum_terrace',
       name: '二层晨钟暮鼓重檐报时台',
       floor: 2,
       floorY: toLocalY(FLOOR2),
-      ceilingY: toLocalY(PLATE - 1),
+      ceilingY: toLocalY(PLATE - 2),
     }),
   ]),
 });
@@ -203,49 +207,49 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'door_south_vault_arch',
     kind: 'door',
     label: '钟鼓台底层石拱通道',
-    approachLocal: makePose(MID_X, FLOOR1 + 1, D + 6, Math.PI),
+    approachLocal: makePose(MID_X, FLOOR1 + 1, D + 10, Math.PI),
     contactLocal: makePose(MID_X, FLOOR1 + 1, D, Math.PI),
-    exitLocal: makePose(MID_X, FLOOR1 + 1, D - 8, 0),
+    exitLocal: makePose(MID_X, FLOOR1 + 1, D - 13, 0),
   }),
   Object.freeze({
     id: 'storage_timekeeper_supplies',
     kind: 'storage',
     label: '司时灯油与鼓槌备品箱',
-    approachLocal: makePose(82, FLOOR1 + 1, 74, Math.PI * 0.5),
-    contactLocal: makePose(88, FLOOR1 + 6, 74, Math.PI * 0.5),
-    exitLocal: makePose(78, FLOOR1 + 1, 74, -Math.PI * 0.5),
+    approachLocal: makePose(s(82), FLOOR1 + 1, s(74), Math.PI * 0.5),
+    contactLocal: makePose(s(88), FLOOR1 + 10, s(74), Math.PI * 0.5),
+    exitLocal: makePose(s(78), FLOOR1 + 1, s(74), -Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'station_morning_bell_ram',
     kind: 'station',
     label: '西轩青铜晨钟撞木',
-    approachLocal: makePose(44, FLOOR2 + 1, 48, Math.PI),
-    contactLocal: makePose(44, FLOOR2 + 12, 36, Math.PI),
-    exitLocal: makePose(44, FLOOR2 + 1, 52, 0),
+    approachLocal: makePose(s(44), FLOOR2 + 1, s(48), Math.PI),
+    contactLocal: makePose(s(44), FLOOR2 + 19, s(36), Math.PI),
+    exitLocal: makePose(s(44), FLOOR2 + 1, s(52), 0),
   }),
   Object.freeze({
     id: 'station_dusk_drum_cradle',
     kind: 'station',
     label: '东轩朱漆报时巨鼓',
-    approachLocal: makePose(92, FLOOR2 + 1, 48, Math.PI),
-    contactLocal: makePose(92, FLOOR2 + 12, 36, Math.PI),
-    exitLocal: makePose(92, FLOOR2 + 1, 52, 0),
+    approachLocal: makePose(s(92), FLOOR2 + 1, s(48), Math.PI),
+    contactLocal: makePose(s(92), FLOOR2 + 19, s(36), Math.PI),
+    exitLocal: makePose(s(92), FLOOR2 + 1, s(52), 0),
   }),
   Object.freeze({
     id: 'text_civic_timekeeping_stele',
     kind: 'text',
     label: '街市晨钟暮鼓刻漏铭碑',
-    approachLocal: makePose(54, FLOOR1 + 1, 74, -Math.PI * 0.5),
-    contactLocal: makePose(48, FLOOR1 + 10, 74, -Math.PI * 0.5),
-    exitLocal: makePose(58, FLOOR1 + 1, 74, Math.PI * 0.5),
+    approachLocal: makePose(s(54), FLOOR1 + 1, s(74), -Math.PI * 0.5),
+    contactLocal: makePose(s(48), FLOOR1 + 16, s(74), -Math.PI * 0.5),
+    exitLocal: makePose(s(58), FLOOR1 + 1, s(74), Math.PI * 0.5),
   }),
   Object.freeze({
     id: 'light_terrace_brazier_lanterns',
     kind: 'light',
     label: '报时高台火盆与宫灯',
-    approachLocal: makePose(MID_X, FLOOR2 + 1, 88, 0),
-    contactLocal: makePose(MID_X - 14, FLOOR2 + 10, D - 4, 0),
-    exitLocal: makePose(MID_X, FLOOR2 + 1, 82, Math.PI),
+    approachLocal: makePose(MID_X, FLOOR2 + 1, s(88), 0),
+    contactLocal: makePose(MID_X - s(14), FLOOR2 + 16, D - 6, 0),
+    exitLocal: makePose(MID_X, FLOOR2 + 1, s(82), Math.PI),
   }),
 ]);
 
@@ -285,33 +289,33 @@ export const atomicSpec = Object.freeze({
       socket: 'storage_timekeeper_supplies',
       slots: 16,
       accepts: Object.freeze(['oil', 'lantern', 'mallet', 'scroll']),
-      at: Object.freeze([toLocalX(88), toLocalY(FLOOR1 + 6), toLocalZ(74)]),
+      at: Object.freeze([toLocalX(s(88)), toLocalY(FLOOR1 + 10), toLocalZ(s(74))]),
     }),
     Object.freeze({
       id: 'station_morning_bell_ram',
       kind: 'station',
       domain: 'civic',
       socket: 'station_morning_bell_ram',
-      at: Object.freeze([toLocalX(44), toLocalY(FLOOR2 + 12), toLocalZ(36)]),
+      at: Object.freeze([toLocalX(s(44)), toLocalY(FLOOR2 + 19), toLocalZ(s(36))]),
     }),
     Object.freeze({
       id: 'station_dusk_drum_cradle',
       kind: 'station',
       domain: 'civic',
       socket: 'station_dusk_drum_cradle',
-      at: Object.freeze([toLocalX(92), toLocalY(FLOOR2 + 12), toLocalZ(36)]),
+      at: Object.freeze([toLocalX(s(92)), toLocalY(FLOOR2 + 19), toLocalZ(s(36))]),
     }),
     Object.freeze({
       id: 'text_civic_timekeeping_stele',
       kind: 'text',
       socket: 'text_civic_timekeeping_stele',
-      at: Object.freeze([toLocalX(48), toLocalY(FLOOR1 + 10), toLocalZ(74)]),
+      at: Object.freeze([toLocalX(s(48)), toLocalY(FLOOR1 + 16), toLocalZ(s(74))]),
     }),
     Object.freeze({
       id: 'light_terrace_brazier_lanterns',
       kind: 'light',
       socket: 'light_terrace_brazier_lanterns',
-      at: Object.freeze([toLocalX(MID_X - 14), toLocalY(FLOOR2 + 10), toLocalZ(D - 4)]),
+      at: Object.freeze([toLocalX(MID_X - s(14)), toLocalY(FLOOR2 + 16), toLocalZ(D - 6)]),
     }),
   ]),
 });
@@ -370,230 +374,254 @@ export function build(id = entryId, ctx = {}) {
   const paneRecords = [];
   const clothRecords = [];
 
-  // 1. Flush Civic Plaza Ground Pad (y = 0..1, bufMinY === 0)
-  g.box(A - 10, 0, C - 10, B + 10, 1, D + 12, plazaMid);
-  g.box(A - 10, 0, C - 10, B + 10, 0, D + 12, plazaDark);
+  // 1. Flush Civic Plaza Ground Pad (y = 0..2, bufMinY === 0)
+  g.box(A - s(10), 0, C - s(10), B + s(10), FLOOR1, D + s(12), plazaMid);
+  g.box(A - s(10), 0, C - s(10), B + s(10), 0, D + s(12), plazaDark);
 
   // 2. Battered Ashlar Stone High-Platform Podium
-  // North Main Pavilion Terrace Base (x = A..B, z = C..54, y = 2..FLOOR2)
-  g.box(A, 2, C, B, FLOOR2 - 1, 54, stoneA);
-  g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2, 55, stoneTrim);
-  g.box(A + 2, FLOOR2, C + 2, B - 2, FLOOR2, 53, stoneB);
+  const midDeckZ = s(54); // 86
+  // North Main Pavilion Terrace Base (x = A..B, z = C..86, y = FLOOR1+1..FLOOR2)
+  g.box(A, FLOOR1 + 1, C, B, FLOOR2 - 1, midDeckZ, stoneA);
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2, midDeckZ + 2, stoneTrim);
+  g.box(A + 3, FLOOR2, C + 3, B - 3, FLOOR2, midDeckZ - 2, stoneB);
 
-  // Central South Overlook Deck & Arched Timekeeper Vault Body (x = 40..96, z = 54..D, y = 2..FLOOR2)
-  g.box(40, 2, 54, 96, FLOOR2 - 1, D, stoneA);
-  g.box(39, FLOOR2 - 1, 54, 97, FLOOR2, D + 1, stoneTrim);
-  g.box(42, FLOOR2, 54, 94, FLOOR2, D - 2, stoneB);
+  // Central South Overlook Deck & Arched Timekeeper Vault Body
+  const ovX0 = s(40); // 64
+  const ovX1 = s(96); // 154
+  g.box(ovX0, FLOOR1 + 1, midDeckZ, ovX1, FLOOR2 - 1, D, stoneA);
+  g.box(ovX0 - 2, FLOOR2 - 2, midDeckZ, ovX1 + 2, FLOOR2, D + 2, stoneTrim);
+  g.box(ovX0 + 3, FLOOR2, midDeckZ, ovX1 - 3, FLOOR2, D - 3, stoneB);
 
-  // Carve North-South Arched Ground Timekeeper Vault Chamber (inside x = 45..91, z = C+5..D-5)
-  g.clearBox(45, FLOOR1 + 1, C + 5, 91, FLOOR2 - 3, D - 5);
+  // Carve North-South Arched Ground Timekeeper Vault Chamber
+  g.clearBox(s(45), FLOOR1 + 1, C + 8, s(91), FLOOR2 - 4, D - 8);
 
-  // Corner rusticated stone quoins & stepped buttresses (grounded to y = 1)
-  for (const [bx, bz] of [[A - 2, C - 2], [B - 1, C - 2], [38, D - 1], [95, D - 1]]) {
-    g.box(bx, 1, bz, bx + 3, 12, bz + 3, plazaDark);
-    g.box(bx, 13, bz, bx + 3, FLOOR2 - 1, bz + 3, quoinLight);
+  // Corner rusticated stone quoins & stepped buttresses (grounded to y = FLOOR1)
+  for (const [bx, bz] of [[A - 3, C - 3], [B - 2, C - 3], [ovX0 - 3, D - 2], [ovX1 - 2, D - 2]]) {
+    g.box(bx, FLOOR1, bz, bx + 5, s(12), bz + 5, plazaDark);
+    g.box(bx, s(12) + 1, bz, bx + 5, FLOOR2 - 1, bz + 5, quoinLight);
   }
 
-  // 3. Twin Symmetrical 16-Step Ceremonial South Stone Stairways INSIDE [A..B, C..D] (fixes `levels_disconnected`)
-  // West Stair (x = 22..38) & East Stair (x = 98..114), ascending South -> North (z = 102 -> 55)
-  // Step i = 0..15: rise = 2 cells (0.20m), tread = 3 cells (0.30m), width = 17 cells (1.70m)
-  // Step 15 top at z = 55..57, y = 33 = FLOOR2 -> meets uncut North Pavilion Terrace at z = 54!
-  for (const [sx0, sx1] of [[22, 38], [98, 114]]) {
-    for (let i = 0; i < 16; i += 1) {
-      const sz1 = 102 - i * 3;
+  // ArchitecturalRelief: stepped piers & carved vault arch rings on podium facades
+  const frontFrame = wallFrame(g, 'front', D);
+  for (const pu of [ovX0 + 4, s(53), s(83), ovX1 - 4]) {
+    steppedPier(frontFrame, { center: pu, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 3, stone: quoinLight, trim: stoneTrim });
+  }
+  archRing(frontFrame, { center: MID_X, spring: FLOOR1 + 24, radius: 21, thickness: 4, depth: 3, stone: quoinLight, joint: stoneB, key: stoneTrim });
+
+  const rearFrame = wallFrame(g, 'rear', C);
+  for (const pu of [A + 5, s(54), s(82), B - 5]) {
+    steppedPier(rearFrame, { center: pu, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 3, stone: quoinLight, trim: stoneTrim });
+  }
+  archRing(rearFrame, { center: MID_X, spring: FLOOR1 + 24, radius: 19, thickness: 4, depth: 3, stone: quoinLight, joint: stoneB, key: stoneTrim });
+
+  const leftFrame = wallFrame(g, 'left', A);
+  for (const pu of [C + 5, s(35), midDeckZ - 5]) {
+    steppedPier(leftFrame, { center: pu, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 3, stone: quoinLight, trim: stoneTrim });
+  }
+
+  const rightFrame = wallFrame(g, 'right', B);
+  for (const pu of [C + 5, s(35), midDeckZ - 5]) {
+    steppedPier(rightFrame, { center: pu, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 3, stone: quoinLight, trim: stoneTrim });
+  }
+
+  // 3. Twin Symmetrical 25-Step Ceremonial South Stone Stairways INSIDE [A..B, C..D]
+  for (const [sx0, sx1] of [[s(22), s(38)], [s(98), s(114)]]) {
+    for (let i = 0; i < 25; i += 1) {
+      const sz1 = s(102) - i * 3;
       const sz0 = sz1 - 2;
-      const sy = FLOOR1 + (i + 1) * 2; // 3, 5, ..., 33 = FLOOR2
+      const sy = Math.min(FLOOR2, FLOOR1 + (i + 1) * 2 + (i === 24 ? 1 : 0));
       g.box(sx0, FLOOR1 + 1, sz0, sx1, sy - 1, sz1, stoneB);
       g.box(sx0, sy, sz0, sx1, sy, sz1, stoneTrim);
       // Outer stone cheek wall rising with each step
-      const outerX = sx0 < MID_X ? sx0 - 2 : sx1 + 1;
-      g.box(outerX, FLOOR1 + 1, sz0, outerX + 1, sy + 6, sz1, stoneA);
-      g.box(outerX, sy + 7, sz0, outerX + 1, sy + 7, sz1, stoneTrim);
+      const outerX = sx0 < MID_X ? sx0 - 3 : sx1 + 1;
+      g.box(outerX, FLOOR1 + 1, sz0, outerX + 2, sy + 9, sz1, stoneA);
+      g.box(outerX, sy + 10, sz0, outerX + 2, sy + 11, sz1, stoneTrim);
     }
     // Terminal entry lantern newel posts at bottom of each stairway
-    const outerX = sx0 < MID_X ? sx0 - 2 : sx1 + 1;
-    g.box(outerX, FLOOR1 + 1, 101, outerX + 1, FLOOR1 + 10, 102, stoneTrim);
-    g.box(outerX, FLOOR1 + 11, 101, outerX + 1, FLOOR1 + 13, 102, PAL.lanternWarm, 'emissive_lamp');
-    g.box(outerX, FLOOR1 + 14, 101, outerX + 1, FLOOR1 + 14, 102, bronzeMid);
+    const outerX = sx0 < MID_X ? sx0 - 3 : sx1 + 1;
+    g.box(outerX, FLOOR1 + 1, s(101), outerX + 2, FLOOR1 + 16, s(102) + 1, stoneTrim);
+    g.box(outerX, FLOOR1 + 17, s(101), outerX + 2, FLOOR1 + 21, s(102) + 1, PAL.lanternWarm, 'emissive_lamp');
+    g.box(outerX, FLOOR1 + 22, s(101), outerX + 2, FLOOR1 + 23, s(102) + 1, bronzeMid);
   }
 
   // 4. Upper Terrace Carved Stone Balustrade, 4 Corner Stone Lantern Pillars & Twin Braziers
   const addRailX = (x0, x1, z) => {
-    g.box(x0, FLOOR2 + 1, z, x1, FLOOR2 + 2, z + 1, stoneB);
-    g.box(x0, FLOOR2 + 8, z, x1, FLOOR2 + 9, z + 1, stoneTrim);
-    for (let x = x0; x <= x1; x += 4) {
-      g.box(x, FLOOR2 + 2, z, x + 1, FLOOR2 + 8, z + 1, stoneA);
+    g.box(x0, FLOOR2 + 1, z, x1, FLOOR2 + 3, z + 2, stoneB);
+    g.box(x0, FLOOR2 + 12, z, x1, FLOOR2 + 14, z + 2, stoneTrim);
+    for (let x = x0; x <= x1; x += 6) {
+      g.box(x, FLOOR2 + 3, z, x + 2, FLOOR2 + 12, z + 2, stoneA);
     }
   };
   const addRailZ = (x, z0, z1) => {
-    g.box(x, FLOOR2 + 1, z0, x + 1, FLOOR2 + 2, z1, stoneB);
-    g.box(x, FLOOR2 + 8, z0, x + 1, FLOOR2 + 9, z1, stoneTrim);
-    for (let z = z0; z <= z1; z += 4) {
-      g.box(x, FLOOR2 + 2, z, x + 1, FLOOR2 + 8, z + 1, stoneA);
+    g.box(x, FLOOR2 + 1, z0, x + 2, FLOOR2 + 3, z1, stoneB);
+    g.box(x, FLOOR2 + 12, z0, x + 2, FLOOR2 + 14, z1, stoneTrim);
+    for (let z = z0; z <= z1; z += 6) {
+      g.box(x, FLOOR2 + 3, z, x + 2, FLOOR2 + 12, z + 2, stoneA);
     }
   };
 
-  // North, West & East Pavilion Terrace rails (leaving West 22..38 & East 98..114 stair tops open!)
-  addRailX(A + 3, B - 3, C);
-  addRailZ(A, C + 3, 52);
-  addRailZ(B - 1, C + 3, 52);
-  // Central South Overlook Deck rails (x = 40..96, z = 55..D)
-  addRailX(43, 93, D - 1);
-  addRailZ(40, 56, D - 3);
-  addRailZ(95, 56, D - 3);
+  addRailX(A + 5, B - 5, C);
+  addRailZ(A, C + 5, s(52));
+  addRailZ(B - 2, C + 5, s(52));
+  addRailX(ovX0 + 5, ovX1 - 5, D - 2);
+  addRailZ(ovX0, s(56), D - 5);
+  addRailZ(ovX1 - 2, s(56), D - 5);
 
   // 4 Corner Carved Stone Lantern Pillars on the Upper Terrace
-  for (const [lx, lz] of [[A, C], [B - 2, C], [40, D - 2], [94, D - 2]]) {
-    g.box(lx, FLOOR2 + 1, lz, lx + 2, FLOOR2 + 15, lz + 2, stoneTrim);
-    g.box(lx, FLOOR2 + 16, lz, lx + 2, FLOOR2 + 19, lz + 2, PAL.lanternWarm, 'emissive_lamp');
-    g.box(lx - 1, FLOOR2 + 20, lz - 1, lx + 3, FLOOR2 + 21, lz + 3, tileDark);
-    g.set(lx + 1, FLOOR2 + 22, lz + 1, goldTrim);
+  for (const [lx, lz] of [[A, C], [B - 4, C], [ovX0, D - 4], [ovX1 - 4, D - 4]]) {
+    g.box(lx, FLOOR2 + 1, lz, lx + 4, FLOOR2 + 24, lz + 4, stoneTrim);
+    g.box(lx, FLOOR2 + 25, lz, lx + 4, FLOOR2 + 30, lz + 4, PAL.lanternWarm, 'emissive_lamp');
+    g.box(lx - 2, FLOOR2 + 31, lz - 2, lx + 6, FLOOR2 + 33, lz + 6, tileDark);
+    g.box(lx + 1, FLOOR2 + 34, lz + 1, lx + 3, FLOOR2 + 35, lz + 3, goldTrim);
   }
 
   // Twin South Ceremonial Bronze Timekeeping Braziers on Overlook Deck
-  for (const bx of [MID_X - 14, MID_X + 14]) {
-    g.box(bx - 2, FLOOR2 + 1, D - 7, bx + 2, FLOOR2 + 5, D - 3, stoneTrim);
-    g.box(bx - 2, FLOOR2 + 6, D - 7, bx + 2, FLOOR2 + 9, D - 3, ironDark);
-    g.box(bx - 1, FLOOR2 + 10, D - 6, bx + 1, FLOOR2 + 12, D - 4, PAL.brazierEmber, 'emissive_lamp');
+  for (const bx of [MID_X - s(14), MID_X + s(14)]) {
+    g.box(bx - 3, FLOOR2 + 1, D - 11, bx + 3, FLOOR2 + 8, D - 5, stoneTrim);
+    g.box(bx - 3, FLOOR2 + 9, D - 11, bx + 3, FLOOR2 + 14, D - 5, ironDark);
+    g.box(bx - 2, FLOOR2 + 15, D - 10, bx + 2, FLOOR2 + 19, D - 6, PAL.brazierEmber, 'emissive_lamp');
   }
 
-  // 5. Open-Colonnade Crimson-Lacquer & Dark-Oak Pavilion (seated on North Terrace z = 20..50)
-  const colXs = [32, 56, 80, 104];
-  const colZs = [22, 50];
+  // 5. Open-Colonnade Crimson-Lacquer & Dark-Oak Pavilion (seated on North Terrace)
+  const colXs = [32, 56, 80, 104].map(s);
+  const colZs = [22, 50].map(s);
   for (const cx of colXs) {
     for (const cz of colZs) {
-      g.box(cx - 2, FLOOR2 + 1, cz - 2, cx + 2, FLOOR2 + 4, cz + 2, stoneTrim);
-      g.box(cx - 1, FLOOR2 + 5, cz - 1, cx + 1, PLATE - 1, cz + 1, lacquerRed);
-      g.box(cx - 2, PLATE - 3, cz - 2, cx + 2, PLATE - 1, cz + 2, goldTrim);
+      g.box(cx - 3, FLOOR2 + 1, cz - 3, cx + 3, FLOOR2 + 6, cz + 3, stoneTrim);
+      g.box(cx - 2, FLOOR2 + 7, cz - 2, cx + 2, PLATE - 1, cz + 2, lacquerRed);
+      g.box(cx - 3, PLATE - 5, cz - 3, cx + 3, PLATE - 1, cz + 3, goldTrim);
     }
   }
   // Upper Pavilion Perimeter Ring Beams & Cross Tie-Beams
-  g.box(30, PLATE - 3, 20, 106, PLATE, 24, lacquerDark);
-  g.box(30, PLATE - 3, 48, 106, PLATE, 52, lacquerDark);
-  g.box(30, PLATE - 3, 20, 34, PLATE, 52, lacquerDark);
-  g.box(102, PLATE - 3, 20, 106, PLATE, 52, lacquerDark);
+  g.box(s(30), PLATE - 5, s(20), s(106), PLATE, s(24), lacquerDark);
+  g.box(s(30), PLATE - 5, s(48), s(106), PLATE, s(52), lacquerDark);
+  g.box(s(30), PLATE - 5, s(20), s(34), PLATE, s(52), lacquerDark);
+  g.box(s(102), PLATE - 5, s(20), s(106), PLATE, s(52), lacquerDark);
   for (const cx of colXs) {
-    g.box(cx - 1, PLATE - 4, 22, cx + 1, PLATE - 1, 50, oakDark);
+    g.box(cx - 2, PLATE - 6, colZs[0], cx + 2, PLATE - 1, colZs[1], oakDark);
   }
 
-  // Hanging Crimson Palace Lanterns at all 4 Pavilion Eave Corners (bonded solidly to corner beams)
-  for (const [lx, lz] of [[30, 20], [105, 20], [30, 51], [105, 51]]) {
-    g.box(lx, PLATE - 5, lz, lx + 1, PLATE - 3, lz + 1, ironDark);
-    g.box(lx, PLATE - 9, lz, lx + 1, PLATE - 6, lz + 1, PAL.lanternWarm, 'emissive_lamp');
-    g.box(lx, PLATE - 10, lz, lx + 1, PLATE - 10, lz + 1, goldTrim);
+  // Hanging Crimson Palace Lanterns at all 4 Pavilion Eave Corners
+  for (const [lx, lz] of [[s(30), s(20)], [s(105), s(20)], [s(30), s(51)], [s(105), s(51)]]) {
+    g.box(lx, PLATE - 8, lz, lx + 2, PLATE - 4, lz + 2, ironDark);
+    g.box(lx, PLATE - 14, lz, lx + 2, PLATE - 9, lz + 2, PAL.lanternWarm, 'emissive_lamp');
+    g.box(lx, PLATE - 16, lz, lx + 2, PLATE - 15, lz + 2, goldTrim);
   }
 
-  // 6. West Bay: Suspended Cast-Bronze Morning Bell & Striking Ram (x = 44, z = 36)
-  g.box(32, PLATE - 6, 35, 56, PLATE - 4, 37, oakDark);
-  g.box(43, PLATE - 11, 35, 45, PLATE - 7, 37, goldTrim);
-  g.box(41, PLATE - 15, 33, 47, PLATE - 12, 39, bronzePatina);
-  g.box(40, PLATE - 20, 32, 48, PLATE - 16, 40, bronzePatina);
-  g.box(39, PLATE - 23, 31, 49, PLATE - 21, 41, bronzeMid);
-  g.box(39, PLATE - 24, 31, 49, PLATE - 24, 41, goldTrim);
+  // 6. West Bay: Suspended Cast-Bronze Morning Bell & Striking Ram
+  const bellX = s(44);
+  const bellZ = s(36);
+  g.box(s(32), PLATE - 10, bellZ - 2, s(56), PLATE - 6, bellZ + 2, oakDark);
+  g.box(bellX - 2, PLATE - 18, bellZ - 2, bellX + 2, PLATE - 11, bellZ + 2, goldTrim);
+  g.box(bellX - 5, PLATE - 24, bellZ - 5, bellX + 5, PLATE - 19, bellZ + 5, bronzePatina);
+  g.box(bellX - 6, PLATE - 32, bellZ - 6, bellX + 6, PLATE - 25, bellZ + 6, bronzePatina);
+  g.box(bellX - 8, PLATE - 37, bellZ - 8, bellX + 8, PLATE - 33, bellZ + 8, bronzeMid);
+  g.box(bellX - 8, PLATE - 39, bellZ - 8, bellX + 8, PLATE - 38, bellZ + 8, goldTrim);
   // Horizontal oak striking ram suspended cleanly from overhead tie-beam
-  g.box(43, PLATE - 5, 36, 45, PLATE - 4, 50, oakDark);
-  g.box(43, PLATE - 18, 43, 45, PLATE - 16, 49, oakMid);
-  g.box(43, PLATE - 18, 42, 45, PLATE - 16, 42, goldTrim);
-  g.box(44, PLATE - 15, 44, 44, PLATE - 5, 44, ironDark);
-  g.box(44, PLATE - 15, 48, 44, PLATE - 5, 48, ironDark);
+  g.box(bellX - 2, PLATE - 8, bellZ, bellX + 2, PLATE - 6, s(50), oakDark);
+  g.box(bellX - 2, PLATE - 29, s(43), bellX + 2, PLATE - 25, s(49), oakMid);
+  g.box(bellX - 2, PLATE - 29, s(42), bellX + 2, PLATE - 25, s(42) + 1, goldTrim);
+  g.box(bellX, PLATE - 24, s(44), bellX + 1, PLATE - 8, s(44) + 1, ironDark);
+  g.box(bellX, PLATE - 24, s(48), bellX + 1, PLATE - 8, s(48) + 1, ironDark);
 
-  // 7. East Bay: Monumental Crimson-Lacquered Oxhide Dusk Drum on Carved Cradle (x = 92, z = 36)
-  g.box(87, FLOOR2 + 1, 32, 97, FLOOR2 + 3, 40, oakDark);
-  g.box(87, FLOOR2 + 4, 33, 89, FLOOR2 + 9, 39, oakDark);
-  g.box(95, FLOOR2 + 4, 33, 97, FLOOR2 + 9, 39, oakDark);
-  g.box(86, FLOOR2 + 8, 31, 98, FLOOR2 + 19, 41, lacquerRed);
-  g.box(88, FLOOR2 + 7, 32, 96, FLOOR2 + 20, 40, lacquerRed);
-  g.box(87, FLOOR2 + 9, 30, 97, FLOOR2 + 18, 30, drumOxhide);
-  g.box(87, FLOOR2 + 9, 42, 97, FLOOR2 + 18, 42, drumOxhide);
-  g.box(86, FLOOR2 + 8, 31, 98, FLOOR2 + 8, 31, goldTrim);
-  g.box(86, FLOOR2 + 19, 41, 98, FLOOR2 + 19, 41, goldTrim);
+  // 7. East Bay: Monumental Crimson-Lacquered Oxhide Dusk Drum on Carved Cradle
+  const drumX = s(92);
+  g.box(drumX - 8, FLOOR2 + 1, bellZ - 6, drumX + 8, FLOOR2 + 5, bellZ + 6, oakDark);
+  g.box(drumX - 8, FLOOR2 + 6, bellZ - 5, drumX - 5, FLOOR2 + 14, bellZ + 5, oakDark);
+  g.box(drumX + 5, FLOOR2 + 6, bellZ - 5, drumX + 8, FLOOR2 + 14, bellZ + 5, oakDark);
+  g.box(drumX - 10, FLOOR2 + 13, bellZ - 8, drumX + 10, FLOOR2 + 30, bellZ + 8, lacquerRed);
+  g.box(drumX - 6, FLOOR2 + 11, bellZ - 6, drumX + 6, FLOOR2 + 32, bellZ + 6, lacquerRed);
+  g.box(drumX - 8, FLOOR2 + 14, bellZ - 10, drumX + 8, FLOOR2 + 29, bellZ - 9, drumOxhide);
+  g.box(drumX - 8, FLOOR2 + 14, bellZ + 9, drumX + 8, FLOOR2 + 29, bellZ + 10, drumOxhide);
+  g.box(drumX - 10, FLOOR2 + 13, bellZ - 8, drumX + 10, FLOOR2 + 14, bellZ - 7, goldTrim);
+  g.box(drumX - 10, FLOOR2 + 30, bellZ + 7, drumX + 10, FLOOR2 + 31, bellZ + 8, goldTrim);
 
   // 8. Double-Tiered Upturned Blue-Grey Clay-Tile Roof & Lit Clerestory Lattice Gallery
-  // Solid lower roof soffit at y = PLATE..PLATE + 1 bonds 100% solidly to all 8 columns & beams!
-  for (let s = 0; s <= 10; s += 1) {
-    const insetX = Math.floor(s * 1.1);
-    const insetZ = Math.floor(s * 0.8);
-    const rx0 = 24 + insetX;
-    const rx1 = 112 - insetX;
-    const rz0 = 14 + insetZ;
-    const rz1 = 58 - insetZ;
-    const mat = (s & 1) === 0 ? tileBlueGrey : tileDark;
-    g.box(rx0, PLATE + s, rz0, rx1, PLATE + s + 1, rz1, mat);
+  const lowerRoofSteps = s(10); // 16
+  for (let st = 0; st <= lowerRoofSteps; st += 1) {
+    const insetX = Math.floor(st * 1.1);
+    const insetZ = Math.floor(st * 0.8);
+    const rx0 = s(24) + insetX;
+    const rx1 = s(112) - insetX;
+    const rz0 = s(14) + insetZ;
+    const rz1 = s(58) - insetZ;
+    const mat = (st & 1) === 0 ? tileBlueGrey : tileDark;
+    g.box(rx0, PLATE + st, rz0, rx1, PLATE + st + 1, rz1, mat);
   }
 
-  // Clerestory Lattice Gallery (y = PLATE + 11 .. PLATE + 20, x = 36..100, z = 22..50)
-  const clY0 = PLATE + 11; // 76
-  const clY1 = PLATE + 20; // 85
-  g.box(36, clY0, 22, 100, clY1, 50, lacquerDark);
-  g.clearBox(39, clY0 + 1, 25, 97, clY1 - 1, 47);
+  // Clerestory Lattice Gallery
+  const clY0 = PLATE + lowerRoofSteps + 2;
+  const clY1 = PLATE + s(20);
+  g.box(s(36), clY0, s(22), s(100), clY1, s(50), lacquerDark);
+  g.clearBox(s(39), clY0 + 2, s(25), s(97), clY1 - 2, s(47));
   // Carve warm lit clerestory lattice bays (`glassPanes = 12`)
-  for (const wx of [46, 60, 76, 90]) {
-    g.clearBox(wx - 3, clY0 + 2, 48, wx + 3, clY1 - 2, 51);
-    g.clearBox(wx - 3, clY0 + 2, 21, wx + 3, clY1 - 2, 24);
+  for (const oldWx of [46, 60, 76, 90]) {
+    const wx = s(oldWx);
+    g.clearBox(wx - 5, clY0 + 3, s(48), wx + 5, clY1 - 3, s(51));
+    g.clearBox(wx - 5, clY0 + 3, s(21), wx + 5, clY1 - 3, s(24));
     paneRecords.push(
-      { x: wx, y: clY0 + 4.5, z: 50.2, w: 0.6, h: 0.5, rotation: [0, 0, 0], tint: PAL.lanternWarm },
-      { x: wx, y: clY0 + 4.5, z: 21.8, w: 0.6, h: 0.5, rotation: [0, Math.PI, 0], tint: PAL.lanternWarm },
+      { x: wx, y: (clY0 + clY1) * 0.5, z: s(50) + 0.3, w: 0.6, h: 0.5, rotation: [0, 0, 0], tint: PAL.lanternWarm },
+      { x: wx, y: (clY0 + clY1) * 0.5, z: s(22) - 0.3, w: 0.6, h: 0.5, rotation: [0, Math.PI, 0], tint: PAL.lanternWarm },
     );
   }
-  for (const wz of [30, 42]) {
-    g.clearBox(35, clY0 + 2, wz - 3, 38, clY1 - 2, wz + 3);
-    g.clearBox(98, clY0 + 2, wz - 3, 101, clY1 - 2, wz + 3);
+  for (const oldWz of [30, 42]) {
+    const wz = s(oldWz);
+    g.clearBox(s(35), clY0 + 3, wz - 5, s(38), clY1 - 3, wz + 5);
+    g.clearBox(s(98), clY0 + 3, wz - 5, s(101), clY1 - 3, wz + 5);
     paneRecords.push(
-      { x: 35.8, y: clY0 + 4.5, z: wz, w: 0.6, h: 0.5, rotation: [0, -Math.PI * 0.5, 0], tint: PAL.lanternWarm },
-      { x: 100.2, y: clY0 + 4.5, z: wz, w: 0.6, h: 0.5, rotation: [0, Math.PI * 0.5, 0], tint: PAL.lanternWarm },
+      { x: s(36) - 0.3, y: (clY0 + clY1) * 0.5, z: wz, w: 0.6, h: 0.5, rotation: [0, -Math.PI * 0.5, 0], tint: PAL.lanternWarm },
+      { x: s(100) + 0.3, y: (clY0 + clY1) * 0.5, z: wz, w: 0.6, h: 0.5, rotation: [0, Math.PI * 0.5, 0], tint: PAL.lanternWarm },
     );
   }
-  // Interior clerestory warm glow lanterns anchored to gallery floor
   if (!isLod1) {
-    for (const gx of [48, 68, 88]) {
-      g.box(gx - 1, clY0, 35, gx + 1, clY0 + 5, 37, PAL.lanternWarm, 'emissive_lamp');
+    for (const gx of [48, 68, 88].map(s)) {
+      g.box(gx - 2, clY0, bellZ - 2, gx + 2, clY0 + 8, bellZ + 2, PAL.lanternWarm, 'emissive_lamp');
     }
   }
 
-  // Upper Hip-and-Gable Blue-Grey Clay-Tile Roof (y = clY1 .. 104)
-  for (let s = 0; s <= 18; s += 1) {
-    const insetZ = Math.floor(s * 0.9);
-    const insetX = Math.floor(s * 1.2);
-    const rx0 = 31 + insetX;
-    const rx1 = 105 - insetX;
-    const rz0 = 18 + insetZ;
-    const rz1 = 54 - insetZ;
+  // Upper Hip-and-Gable Blue-Grey Clay-Tile Roof
+  const upperSteps = s(18); // 29
+  for (let st = 0; st <= upperSteps; st += 1) {
+    const insetZ = Math.floor(st * 0.9);
+    const insetX = Math.floor(st * 1.2);
+    const rx0 = s(31) + insetX;
+    const rx1 = s(105) - insetX;
+    const rz0 = s(18) + insetZ;
+    const rz1 = s(54) - insetZ;
     if (rx0 > rx1 || rz0 > rz1) break;
-    const mat = (s & 1) === 0 ? tileBlueGrey : tileDark;
-    g.box(rx0, clY1 + s, rz0, rx1, clY1 + s + 1, rz1, mat);
+    const mat = (st & 1) === 0 ? tileBlueGrey : tileDark;
+    g.box(rx0, clY1 + st, rz0, rx1, clY1 + st + 1, rz1, mat);
   }
-  // Gilded Bronze Roof Ridge Beam & Central Lotus Finial
-  g.box(54, 104, 35, 82, 105, 37, goldTrim);
-  g.box(MID_X - 1, 105, 35, MID_X + 1, 111, 37, goldTrim);
+  // Gilded Bronze Roof Ridge Beam & Central Lotus Finial (peaks at y = s(111) = 178 -> 11.1875m)
+  const ridgeY = s(104); // 166
+  g.box(s(54), ridgeY, bellZ - 2, s(82), ridgeY + 2, bellZ + 2, goldTrim);
+  g.box(MID_X - 2, ridgeY + 2, bellZ - 2, MID_X + 2, s(111), bellZ + 2, goldTrim);
 
   // 9. Civic Timekeeper Pennants (`clothParts = 6`, pin: 'top')
   clothRecords.push(
-    { x: 32, y: PLATE - 6, z: 53, w: 0.75, h: 1.8, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
-    { x: 104, y: PLATE - 6, z: 53, w: 0.75, h: 1.8, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
-    { x: 56, y: PLATE - 6, z: 53, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGold },
-    { x: 80, y: PLATE - 6, z: 53, w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGold },
-    { x: 32, y: PLATE - 6, z: 19, w: 0.75, h: 1.8, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
-    { x: 104, y: PLATE - 6, z: 19, w: 0.75, h: 1.8, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
+    { x: s(32), y: PLATE - 10, z: s(53), w: 0.75, h: 1.8, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
+    { x: s(104), y: PLATE - 10, z: s(53), w: 0.75, h: 1.8, rotation: [0, 0, 0], tint: PAL.bannerCrimson },
+    { x: s(56), y: PLATE - 10, z: s(53), w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGold },
+    { x: s(80), y: PLATE - 10, z: s(53), w: 0.65, h: 1.5, rotation: [0, 0, 0], tint: PAL.bannerGold },
+    { x: s(32), y: PLATE - 10, z: s(19), w: 0.75, h: 1.8, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
+    { x: s(104), y: PLATE - 10, z: s(19), w: 0.75, h: 1.8, rotation: [0, Math.PI, 0], tint: PAL.bannerCrimson },
   );
 
   // 10. Ground Timekeeper Vault Furnishings (clear of central North-South walkthrough)
   if (!isLod1) {
-    // West bay: Civic Timekeeping Stele (x = 46..51, z = 68..80)
-    g.box(46, FLOOR1 + 1, 68, 51, FLOOR1 + 14, 78, stoneTrim);
-    g.box(51, FLOOR1 + 5, 70, 51, FLOOR1 + 12, 76, goldTrim);
-    // East bay: Timekeeper Supply Chest (x = 84..91, z = 68..78)
-    g.box(84, FLOOR1 + 1, 68, 91, FLOOR1 + 6, 78, oakDark);
-    g.box(84, FLOOR1 + 7, 68, 91, FLOOR1 + 7, 78, bronzeMid);
-    // Vault ceiling warm iron lanterns (bonded to vault ceiling)
-    for (const lz of [40, 74]) {
-      g.box(MID_X, FLOOR2 - 6, lz, MID_X, FLOOR2 - 3, lz, ironDark);
-      g.box(MID_X - 1, FLOOR2 - 9, lz - 1, MID_X + 1, FLOOR2 - 7, lz + 1, PAL.lanternWarm, 'emissive_lamp');
+    g.box(s(46), FLOOR1 + 1, s(68), s(51), FLOOR1 + 22, s(78), stoneTrim);
+    g.box(s(51), FLOOR1 + 8, s(70), s(51) + 1, FLOOR1 + 19, s(76), goldTrim);
+    g.box(s(84), FLOOR1 + 1, s(68), s(91), FLOOR1 + 10, s(78), oakDark);
+    g.box(s(84), FLOOR1 + 11, s(68), s(91), FLOOR1 + 12, s(78), bronzeMid);
+    for (const lz of [s(40), s(74)]) {
+      g.box(MID_X, FLOOR2 - 10, lz, MID_X + 1, FLOOR2 - 4, lz + 1, ironDark);
+      g.box(MID_X - 2, FLOOR2 - 15, lz - 2, MID_X + 2, FLOOR2 - 11, lz + 2, PAL.lanternWarm, 'emissive_lamp');
     }
   }
 
   // 11. Carve Central North-South Vault Archway Portals Cleanly (zero glass in passages)
-  g.clearBox(MID_X - DOOR_HALF_W, FLOOR1 + 1, D - 6, MID_X + DOOR_HALF_W, FLOOR1 + DOOR_H, D + 3);
-  g.clearBox(MID_X - 12, FLOOR1 + 1, C - 3, MID_X + 12, FLOOR1 + DOOR_H, C + 6);
+  g.clearBox(MID_X - DOOR_HALF_W, FLOOR1 + 1, D - 10, MID_X + DOOR_HALF_W, FLOOR1 + DOOR_H, D + 5);
+  g.clearBox(MID_X - s(12), FLOOR1 + 1, C - 5, MID_X + s(12), FLOOR1 + DOOR_H, C + 10);
 
   ctx.inspectGrid?.(g, 'root');
 

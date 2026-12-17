@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B10",
+  "generatedAt": "2026-12-17T16:11:28.866Z",
+  "assignedIds": [
+    "c6_homeland_demon_slate_cottage",
+    "c6_homeland_dragon_magma_forge_shed",
+    "c6_homeland_dwarf_greystone_house",
+    "c6_homeland_elf_vine_herb_stall",
+    "c6_homeland_human_postroad_stable"
+  ],
+  "manifestIds": [
+    "c6_homeland_demon_slate_cottage",
+    "c6_homeland_dragon_magma_forge_shed",
+    "c6_homeland_dwarf_greystone_house",
+    "c6_homeland_elf_vine_herb_stall",
+    "c6_homeland_human_postroad_stable"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c6_homeland_demon_slate_cottage",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_demon_slate_cottage.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_dragon_magma_forge_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_dwarf_greystone_house",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_greystone_house.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_elf_vine_herb_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_homeland_human_postroad_stable",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_postroad_stable.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

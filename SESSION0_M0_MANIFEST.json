@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "session": "Session 0",
+  "phase": "Godot 4.7 + Rust (gdext) Phase 0",
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "trackedModifiedCount": 0,
+  "fileCount": 62,
+  "totalUncompressedBytes": 9297354,
+  "files": [
+    {
+      "path": "docs/architecture_research/godot_m0_migration_report.md",
+      "bytes": 10858,
+      "sha256": "aaf6be043aacddfd23cc10c1543aa7d6b1f592d962bcddda8d0d79aa7a4278c1"
+    },
+    {
+      "path": "docs/architecture_research/pack_three_allowlist.json",
+      "bytes": 32868,
+      "sha256": "ce9697ac6cc9e534ff0f55693b24fd970cda1992368ce0dc2f062f01cb858660"
+    },
+    {
+      "path": "docs/architecture_research/semantic_material_table.json",
+      "bytes": 12282,
+      "sha256": "2957ee9078d44f04b7a402fbc3e47583aa281b1e5ff25a270547d60367aa2060"
+    },
+    {
+      "path": "godot/README.md",
+      "bytes": 3172,
+      "sha256": "978426d7dd47d32f7994259d993136d26b28d79c7d168c009dcbd0d8a177c5f1"
+    },
+    {
+      "path": "godot/assets/spike/c4_ca_furn_basalt_quenching_oil_trough.cvox",
+      "bytes": 152730,
+      "sha256": "3cf91538ad5dbdedeaac432dffcfb3d1c79d353af656f4783638a5df757ec716"
+    },
+    {
+      "path": "godot/assets/spike/c4_ca_furn_basalt_quenching_oil_trough.glb",
+      "bytes": 779020,
+      "sha256": "7ee4a71a26b43e02e88fee518ae3fbedafcb43fc236a4168ee3520c1c965b43d"
+    },
+    {
+      "path": "godot/assets/spike/c4_ca_furn_basalt_quenching_oil_trough.meta.json",
+      "bytes": 2306,
+      "sha256": "e2c1d5078865e089d2732c73ee2204e45ed5d88d0e43aa1e2fa2a354ad86d2f5"
+    },
+    {
+      "path": "godot/assets/spike/c9_blp_fountain_atrium_courtyard.cvox",
+      "bytes": 1537458,
+      "sha256": "544b5a20d5fb8df560a3316885e2eb1f59d7d255293bbfa8e180fbccfdd15b53"
+    },
+    {
+      "path": "godot/assets/spike/c9_blp_fountain_atrium_courtyard.glb",
+      "bytes": 3677040,
+      "sha256": "dbe4112c4e7478945322722745f52bfeae5cfbeb829ecfbd571a91ec61fc3ec4"
+    },
+    {
+      "path": "godot/assets/spike/c9_blp_fountain_atrium_courtyard.meta.json",
+      "bytes": 6009,
+      "sha256": "3831fb043dfc5523e059c2715d759bc05ceb006f2530455ddd0ae0fb4a2082c4"
+    },
+    {
+      "path": "godot/assets/spike/cfam_wolf_grey_pack.cvox",
+      "bytes": 100404,
+      "sha256": "098689892a6f25eec5b549b9030395adca8bfc234aef1e5ffa44dde235914f20"
+    },
+    {
+      "path": "godot/assets/spike/cfam_wolf_grey_pack.glb",
+      "bytes": 2498120,
+      "sha256": "311a75950c890a8b479855e19c9713ca88dcc541631cb5ae81abda266398ac33"
+    },
+    {
+      "path": "godot/assets/spike/cfam_wolf_grey_pack.meta.json",
+      "bytes": 9510,
+      "sha256": "db34e9754a8e47f2905953ad5d1421f574fe0c1d7d7e1adabf5b610e5e56ae2d"
+    },
+    {
+      "path": "godot/project.godot",
+      "bytes": 945,
+      "sha256": "1202f99565d85216732197fbe57a15c7e357f8999cf7ba08f42edab691f5b4d8"
+    },
+    {
+      "path": "godot/scenes/spike_main.tscn",
+      "bytes": 8786,
+      "sha256": "e67685079d9b4d387720269b5b5f7b8a20b8a3a28425a9c8d10664e01fcbe6f4"
+    },
+    {
+      "path": "godot/scripts/bucket_controller.gd",
+      "bytes": 6552,
+      "sha256": "7eb0171379a20c9d65d3e2a762c94e57c367507f6f2d2b45bfa8cd4981c1faac"
+    },
+    {
+      "path": "godot/scripts/fluid_compositor_effect.gd",
+      "bytes": 14854,
+      "sha256": "503eed764cee67e19401570d952800bc7cb0c49585f967981dc5fa6e032ef2f8"
+    },
+    {
+      "path": "godot/scripts/fluid_mpm_controller.gd",
+      "bytes": 26092,
+      "sha256": "dca0261cb73ada23dcb3b69f9dd5be4be4c33ac7011db25ab05b4448035842f6"
+    },
+    {
+      "path": "godot/scripts/spike_camera.gd",
+      "bytes": 3451,
+      "sha256": "c20e96c01e63ffe6291b2bd29275f39782e49c2b0e301fd04658be39ced7bb6f"
+    },
+    {
+      "path": "godot/scripts/spike_main.gd",
+      "bytes": 9530,
+      "sha256": "931a630bce5ffef2a5f9e37c37bb4954b76e3b53fcef6d3b4d1cca46c162f024"
+    },
+    {
+      "path": "godot/scripts/waterwheel_rig.gd",
+      "bytes": 7724,
+      "sha256": "fe2b248d3d1e8ef3673ba812d0eeb9147f43fbe5de2f86b83f17ad2841ca9121"
+    },
+    {
+      "path": "godot/seed_gdext.gdextension",
+      "bytes": 518,
+      "sha256": "43d0edb70964116e7167008d4943cd59574a3c81e12c0990937e369a7c1f334b"
+    },
+    {
+      "path": "godot/shaders/fluid_bilateral_blur.glsl",
+      "bytes": 2300,
+      "sha256": "ea5e693108d2ce79bfeecaad69809fab30ae17877cb0c647c47025518b715bc8"
+    },
+    {
+      "path": "godot/shaders/fluid_composite.glsl",
+      "bytes": 6867,
+      "sha256": "0b6bf84cbdd70bbebf9bdea53085265278df77884a2af9aa7a61019c98097dfa"
+    },
+    {
+      "path": "godot/shaders/fluid_depth_splat.glsl",
+      "bytes": 5368,
+      "sha256": "6246c480954f625899d2a8a48b197e852fd6467ea5fec063ec618c87cbfa9af2"
+    },
+    {
+      "path": "godot/shaders/mpm_clear_grid.glsl",
+      "bytes": 1983,
+      "sha256": "84c5500b6dd01b84079b70a8e43a4e21e136444571b5e7c791b6390bacdc8b0e"
+    },
+    {
+      "path": "godot/shaders/mpm_g2p.glsl",
+      "bytes": 9091,
+      "sha256": "b7586f6c78c1e331611943154e0b04eeb15e950dd9c91ce5a131b8b328824733"
+    },
+    {
+      "path": "godot/shaders/mpm_grid_update.glsl",
+      "bytes": 11474,
+      "sha256": "20ee842dde7379c716920943c37fe5454a55e66fa160dd90f1a38e5c7243417b"
+    },
+    {
+      "path": "godot/shaders/mpm_p2g.glsl",
+      "bytes": 4868,
+      "sha256": "9d8ff8b00717e32840dc2d10b245759dd39e6f076aac8ee28ff31504b73e2eac"
+    },
+    {
+      "path": "godot/tests/headless_spike_check.gd",
+      "bytes": 4560,
+      "sha256": "d8e2cacad70d90aa5cd65bf7e3d43dd18001715fa0678b1c7515055b29f4c56e"
+    },
+    {
+      "path": "rust/Cargo.toml",
+      "bytes": 148,
+      "sha256": "9326b69734b6f22da684d458133e3f8b6d64e6e82cd5bedf40ad453adc0e58a7"
+    },
+    {
+      "path": "rust/seed_core/Cargo.toml",
+      "bytes": 226,
+      "sha256": "9170380429ba09548381850f9313f5bdaf01d6af138be4c1a38d333fd807b508"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/detail_regression.json",
+      "bytes": 17247,
+      "sha256": "c9eb0de4eafe908bd082cbe41a4018790ae484c861a349a0f899759f623f6af0"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/fluid_container_ref.json",
+      "bytes": 5207,
+      "sha256": "24d3d2050680542f4a8c277eae0380d6f7aa80f4dba0c4455c53e323da04debd"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/launch_policy.json",
+      "bytes": 257,
+      "sha256": "7c42761967c910e93fc78e11b4a9b21d7f2ec8f33875feab6ca6a24f32476629"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/resident_protocol.json",
+      "bytes": 13395,
+      "sha256": "18896b083c17c9589dd105c0bdb7ca05f9dcfab935709dfa8d95f732b7db5c81"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/resident_stream.json",
+      "bytes": 10035,
+      "sha256": "6a682ee923f55fcfacb67418feffd4507e0ae699d2782a282d146281d5233076"
+    },
+    {
+      "path": "rust/seed_core/fixtures/golden/warfront_boundary.json",
+      "bytes": 4399,
+      "sha256": "fbba9d9eb80463f445324559df5a5bc4ec83347803ac51b2c0adf06ace816581"
+    },
+    {
+      "path": "rust/seed_core/src/chemistry.rs",
+      "bytes": 12325,
+      "sha256": "179fbf20bc2b830f2363f35b697b059554312bbf91c516de03251a78816a1e97"
+    },
+    {
+      "path": "rust/seed_core/src/cvox.rs",
+      "bytes": 14848,
+      "sha256": "916845c0a56c27678758a708541f2befdd17bdd77f813fa6bd2e6fe6494655ae"
+    },
+    {
+      "path": "rust/seed_core/src/fluid_container.rs",
+      "bytes": 18913,
+      "sha256": "5f968c141dd07979cc7ee8a6f92f4a5d211c6c0cb829ea8246a7320b84aa9231"
+    },
+    {
+      "path": "rust/seed_core/src/golden_replay.rs",
+      "bytes": 14886,
+      "sha256": "6ae065b86123cd446d33102769f3e7f91bb71085587ec47051548704cfdba83c"
+    },
+    {
+      "path": "rust/seed_core/src/hydro.rs",
+      "bytes": 7796,
+      "sha256": "3c94551aee64b2f178af03206b5f8ed90f2938111551fc5c80c17af1384e83b2"
+    },
+    {
+      "path": "rust/seed_core/src/lib.rs",
+      "bytes": 1216,
+      "sha256": "27155751f927d7377f161e4ee2bf7c96cdfb0b8aee12ffaf7e3ec28674ce5f9b"
+    },
+    {
+      "path": "rust/seed_core/src/material.rs",
+      "bytes": 7469,
+      "sha256": "1ff1e03b1d8e636b5c620c4e0dcc8671156a244fc6c5967fb40c7cc4e4d6aff8"
+    },
+    {
+      "path": "rust/seed_core/src/voxel_field.rs",
+      "bytes": 17743,
+      "sha256": "9c0b697e4454535e1f66d607bf0da9ad38b57dd81305ff3c09efd58adf356257"
+    },
+    {
+      "path": "rust/seed_core/tests/core_physics_test.rs",
+      "bytes": 16883,
+      "sha256": "8595655ff8e02474d7cf971bffb00b2e0479bbaee636972ef33f951e46585ad0"
+    },
+    {
+      "path": "rust/seed_gdext/Cargo.toml",
+      "bytes": 401,
+      "sha256": "6572ec6e84b89933ee9833f8f205dd25d70b46efc5a5c8fd8fe58b37b4798556"
+    },
+    {
+      "path": "rust/seed_gdext/src/fluid_ledger_node.rs",
+      "bytes": 8913,
+      "sha256": "0a4fae6935cb2402803573a793f7e1696b191e7d1e7f2574d46068a006c47bda"
+    },
+    {
+      "path": "rust/seed_gdext/src/lib.rs",
+      "bytes": 522,
+      "sha256": "d1cc3b46db435b77e803ea9ad5c4f8f5c2e8178c8f095c259f1f2ac438fa23aa"
+    },
+    {
+      "path": "rust/seed_gdext/src/world_node.rs",
+      "bytes": 3502,
+      "sha256": "299ff43e7b14373de02613c2d3757fe3695d6d70800c37a5df26fa88a2ab7ab0"
+    },
+    {
+      "path": "scripts/engineering/check-no-new-pack-three.mjs",
+      "bytes": 18018,
+      "sha256": "8d50ec4d2db406b83a51ea17186dad056a1dab68d3b15493da977477543c12e9"
+    },
+    {
+      "path": "scripts/export/export-assets.mjs",
+      "bytes": 34050,
+      "sha256": "c78ed33a3d11aa3bcd9543cd2fa3ef2476c9cb94ed8bc886db34c1d61069074e"
+    },
+    {
+      "path": "scripts/export/lib/glb-writer.mjs",
+      "bytes": 16648,
+      "sha256": "8c6bd93fe9fba7a577fdd4c7fa3b5402d2f94fa3b5825c986a02a606374ae50d"
+    },
+    {
+      "path": "scripts/export/lib/math-shim.mjs",
+      "bytes": 26349,
+      "sha256": "34810e562847fd5bf0fe2d2b86cbd167edf48efa5e542b49d435e436106fbdad"
+    },
+    {
+      "path": "scripts/export/lib/semantic-materials.mjs",
+      "bytes": 5869,
+      "sha256": "079093aaab2546ff947d04ccb407cd157a3d4aea2ee177009e69eb8c38b075fc"
+    },
+    {
+      "path": "scripts/export/lib/three-shim-loader.mjs",
+      "bytes": 4369,
+      "sha256": "308cc9f2ad3e5029a96fc3a44e6e19119f7594aeb285b1ace218f17c6ccbd53c"
+    },
+    {
+      "path": "scripts/export/lib/voxel-pack-format.mjs",
+      "bytes": 10177,
+      "sha256": "f0616848b2d376cf6247a407df446f268f68ee928bf4f80774493b8a0b426957"
+    },
+    {
+      "path": "scripts/export/record-golden-traces.mjs",
+      "bytes": 36102,
+      "sha256": "e806e5b277992b661cc3878f48a534401a8a966f5d78e985f809f18ce1f2104b"
+    },
+    {
+      "path": "tests/export-neutral-assets.test.js",
+      "bytes": 10809,
+      "sha256": "45dcf7555d383450fd2fe85319e50d07da81321bcf6e9a140d4be0dc93dbf85b"
+    },
+    {
+      "path": "tests/export-no-new-three.test.js",
+      "bytes": 4769,
+      "sha256": "816bd191eb5c4e5e3166a2b03ffd215992d52d8ea54299d76af34c0422675d29"
+    },
+    {
+      "path": "tests/golden-trace-recorder.test.js",
+      "bytes": 7123,
+      "sha256": "677861754826ab8cb77ea680b1e470c52c3aa01fec67b2f0263b68dd7b7c4cf0"
+    }
+  ]
+}

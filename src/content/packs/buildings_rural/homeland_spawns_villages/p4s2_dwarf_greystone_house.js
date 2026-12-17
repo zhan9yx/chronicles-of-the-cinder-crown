@@ -31,13 +31,52 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_dwarf_greystone_house';
 
-const VS = 0.1; // 0.10m per voxel
+const OLD_VS = 0.1;
+const VS = 0.0625; // 62.5mm unified Variant B greystone quarryman dwelling
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const W = 120;
 const H = 104;
 const D = 96;
+const FINE_W = Math.round(W * SCALE); // 192
+const FINE_H = Math.round(H * SCALE); // 166
+const FINE_D = Math.round(D * SCALE); // 154
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+  };
+}
 
 // Main two-story greystone house bounds
 const HX0 = 18;
@@ -333,7 +372,8 @@ function measureOccupied(g) {
 // ---------------------------------------------------------------------------
 
 function buildHouseGrid(p) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(FINE_W, FINE_H, FINE_D, VS);
+  const g = createScaledGrid(fg, SCALE);
 
   // 1. Continuous dressed granite plinth grounded at y = 0..4
   g.box(12, 0, 12, 107, 1, 83, p.granitePlinth);
@@ -563,7 +603,43 @@ function buildHouseGrid(p) {
     g.box(bx - 2, by, HZ1, bx + 2, by + 1, HZ1 + 3, p.ironDark);
   }
 
-  return g;
+  // 12. Native 6.25cm ArchitecturalRelief & Quarryman Masonry Detailing
+  const fHx0 = Math.round(HX0 * SCALE); // 29
+  const fHx1 = Math.round((HX1 + 1) * SCALE) - 1; // 162
+  const fHz0 = Math.round(HZ0 * SCALE); // 26
+  const fHz1 = Math.round((HZ1 + 1) * SCALE) - 1; // 109
+  const fMidX = Math.round(MID_X * SCALE); // 96
+  const fFloor1 = Math.round(FLOOR1_Y * SCALE); // 6
+  const fPlate = Math.round(PLATE_Y * SCALE); // 99
+
+  const frontFrame = wallFrame(fg, 'front', fHz1);
+  steppedPier(frontFrame, { center: fHx0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: p.graniteDark, trim: p.bronze });
+  steppedPier(frontFrame, { center: fHx1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: p.graniteDark, trim: p.bronze });
+  archRing(frontFrame, { center: fMidX, spring: 46, radius: 13, thickness: 3, depth: 3, stone: p.graniteLight, joint: p.graniteDark });
+
+  const rearFrame = wallFrame(fg, 'rear', fHz0);
+  steppedPier(rearFrame, { center: fHx0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: p.graniteDark, trim: p.bronze });
+  steppedPier(rearFrame, { center: fHx1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: p.graniteDark, trim: p.bronze });
+  archRing(rearFrame, { center: fMidX, spring: 46, radius: 10, thickness: 2, depth: 2, stone: p.graniteLight, joint: p.graniteDark });
+
+  const westFrame = wallFrame(fg, 'left', fHx0);
+  steppedPier(westFrame, { center: Math.round(42 * SCALE), base: fFloor1, spring: fPlate - 4, half: 4, stone: p.graniteDark, trim: p.copperPatina });
+  archRing(westFrame, { center: Math.round(42 * SCALE), spring: 108, radius: 6, thickness: 2, depth: 2, stone: p.graniteLight, joint: p.graniteDark });
+
+  const eastFrame = wallFrame(fg, 'right', fHx1);
+  steppedPier(eastFrame, { center: fHz0 + 8, base: fFloor1, spring: fPlate - 4, half: 2, stone: p.graniteDark, trim: p.bronze });
+  steppedPier(eastFrame, { center: fHz1 - 8, base: fFloor1, spring: fPlate - 4, half: 2, stone: p.graniteDark, trim: p.bronze });
+  archRing(eastFrame, { center: Math.round(42 * SCALE), spring: 58, radius: 8, thickness: 2, depth: 2, stone: p.graniteLight, joint: p.graniteDark });
+
+  // Fine 6.25cm bronze-accented granite eave dentils along Front & Rear cornices
+  for (let fx = fHx0 + 4; fx <= fHx1 - 4; fx += 7) {
+    fg.box(fx, fPlate - 2, fHz1 + 1, fx + 2, fPlate, fHz1 + 2, p.graniteLight);
+    fg.box(fx, fPlate - 2, fHz0 - 2, fx + 2, fPlate, fHz0 - 1, p.graniteLight);
+  }
+  // Re-clear front rune portal passage
+  g.clearBox(MID_X - 8, FLOOR1_Y + 1, HZ1 - 4, MID_X + 7, FLOOR1_Y + 23, HZ1 + 4);
+
+  return fg;
 }
 
 // ---------------------------------------------------------------------------
@@ -571,7 +647,8 @@ function buildHouseGrid(p) {
 // ---------------------------------------------------------------------------
 
 function buildFrontDoorGrid(p) {
-  const sg = new VoxelCraftGrid(16, 22, 3, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(16 * SCALE), Math.round(22 * SCALE), Math.round(3 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(0, 0, 0, 15, 21, 2, p.oakDark);
   sg.box(1, 1, 1, 14, 20, 1, p.oakWarm);
   // Horizontal iron hinge straps & bronze studs
@@ -582,20 +659,22 @@ function buildFrontDoorGrid(p) {
   }
   // Forged bronze ring handle
   sg.box(12, 9, 2, 14, 12, 2, p.bronze);
-  return sg;
+  return fsg;
 }
 
 function buildPorchLanternGrid(p) {
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(6 * SCALE), Math.round(9 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(1, 0, 1, 4, 1, 4, p.ironDark);
   sg.box(2, 2, 2, 3, 4, 3, p.lanternGlow, 'emissive_glow');
   sg.box(1, 5, 1, 4, 5, 4, p.copperPatina);
   sg.box(2, 6, 2, 3, 8, 3, p.ironDark);
-  return sg;
+  return fsg;
 }
 
 function buildWeathervaneGrid(p) {
-  const sg = new VoxelCraftGrid(11, 10, 3, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(11 * SCALE), Math.round(10 * SCALE), Math.round(3 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   // Vertical spindle grounded at y = 0..9
   sg.box(5, 0, 1, 5, 9, 1, p.ironDark);
   sg.box(4, 0, 0, 6, 1, 2, p.bronze);
@@ -603,7 +682,7 @@ function buildWeathervaneGrid(p) {
   sg.box(0, 7, 1, 10, 7, 1, p.copperPatina);
   sg.box(0, 6, 1, 2, 8, 1, p.bronze);
   sg.box(8, 6, 1, 9, 8, 1, p.bronze);
-  return sg;
+  return fsg;
 }
 
 function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
@@ -653,9 +732,9 @@ export function build(id = entryId, ctx = {}) {
   const g = buildHouseGrid(p);
 
   const occ = measureOccupied(g);
-  const toX = (vx) => +((vx - occ.cx) * VS).toFixed(4);
-  const toY = (vy) => +((vy - occ.minY) * VS).toFixed(4);
-  const toZ = (vz) => +((vz - occ.cz) * VS).toFixed(4);
+  const toX = (vx) => +((vx * SCALE - occ.cx) * VS).toFixed(4);
+  const toY = (vy) => +((vy * SCALE - occ.minY) * VS).toFixed(4);
+  const toZ = (vz) => +((vz * SCALE - occ.cz) * VS).toFixed(4);
 
   // 10 Transparent Glass Panes across front, rear, east, and attic dormers
   const glassPanes = Object.freeze([

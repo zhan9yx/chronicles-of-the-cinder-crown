@@ -1,62 +1,60 @@
 /**
  * @file src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js
- * Phase 3 Wave P3B06 Seat 4 (`neon04`) Reworked Seasonal Festival Landmark:
+ * Phase 3 Wave P3B06 Seat 4 (`neon04`, Unified Variant B, VS = 0.0625m) Reworked Seasonal Festival Landmark:
  * `c8_fest_summer_lantern_pier` - 河灯许愿埠 (River Lantern Wishing Pier).
  *
- * P3B Architecture & Engineering Guarantees:
- *  1. Phase 1 Hydrogen Rejection Fixes:
- *     - Wide unobstructed South ceremonial entrance archway (`3.52m` wide x `3.52m` tall)
- *       and four-way open teakwood waterside wishing pavilion (`>= 3.20m` clear passages
- *       on all four sides, zero blocking walls or glass).
- *     - Every bluestone piling, pier deck stringer, lantern post, pavilion column, roof
- *       truss, and banner crossbar is continuously grounded to `Y = 0` or physically bonded
- *       to masonry/timber (`detached_cells = 0`).
- *     - All 6 festival banners (`clothParts`, `pin: 'top'`, explicit `rotation: [rx,ry,rz]`,
- *       numeric `tint`) hang cleanly beneath real voxel crossbars with zero clipping.
- *     - High clerestory pavilion lantern `glassPanes` use explicit `rotation: [rx,ry,rz]`
- *       and numeric `tint`, completely clear of all walking passages.
- *  2. Top-Level Static Exports & Real Named Kinetic Submeshes:
- *     - Exports `entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *       `furnishingMeta`, `kineticParts`, and `build(id, ctx)` so `readAtomicSpec(entry)`
- *       passes statically without invoking `build()`.
- *     - Three named movable child submeshes bound in `handle.object3D` with
- *       `getObjectByName(node)` and real geometry buffers:
- *       `lantern_pier_grand_lantern` (pendulum), `lantern_pier_arch_chime` (pendulum),
- *       and `lantern_pier_lotus_vane` (spin).
- *  3. Grounded Flush (`bufMinY === 0`, `groundOffsetY = 0`), `0 < LOD1 < LOD0 <= 300,000`,
- *     zero detached cells, and zero forbidden legacy fields.
+ * Architecture & Engineering Guarantees:
+ *  1. Wide unobstructed South ceremonial entrance archway (`3.50m` wide x `3.50m` tall)
+ *     and four-way open teakwood waterside wishing pavilion (`>= 3.20m` clear passages
+ *     on all four sides, zero blocking walls or glass).
+ *  2. Upgraded to VS = 0.0625m with `paint()` surface craft across all bluestone, teak,
+ *     vermilion lacquer, slate roof, gilded bronze, and rice-paper lantern surfaces, plus
+ *     `ArchitecturalRelief` (`wallFrame`, `steppedPier`, `archRing`) on the ceremonial
+ *     archway piers, pavilion bases, and clerestory lantern drum.
+ *  3. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
+ *     `furnishingMeta`, `kineticParts`) and 3 named movable submeshes (`lantern_pier_grand_lantern`,
+ *     `lantern_pier_arch_chime`, `lantern_pier_lotus_vane`).
+ *  4. Grounded flush (`bufMinY === 0`, `groundOffsetY = 0`), zero detached cells.
  */
 
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_summer_lantern_pier';
 
-const VS = 0.08; // 80mm waterside timber & bluestone festival pier lattice
-const GRID_W = 144; // 11.52m total width
-const GRID_H = 128; // 10.24m total height (two-tier pavilion roof + lotus spire finial)
-const GRID_D = 176; // 14.08m total depth (South archway + pier boardwalk + pavilion + North river steps)
+const VS = 0.0625;
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-const GRADE = 0; // Flush ground seating at Y = 0
-const DECK_TOP = 8; // 0.64m pier boardwalk & pavilion floor surface (approached by gentle 4-step bluestone ramp)
-const PLATE = 56; // 4.48m pavilion lower eave plate
+const GRID_W = 184; // 11.50m
+const GRID_H = 164; // 10.25m
+const GRID_D = 226; // 14.125m
+
+const GRADE = 0;
+const DECK_TOP = sc(8); // 10 (0.625m)
+const PLATE = sc(56); // 72 (4.50m)
 
 // Main pavilion & pier envelope
-const A = 32;
-const B = 112;
-const C = 28;
-const D = 140;
-const MID = 72; // Central pier axis
-const PAV_CZ = 58; // Central pavilion Z (spans z = 28..88)
+const A = sc(32); // 41
+const B = sc(112); // 143
+const C = sc(28); // 36
+const D = sc(140); // 179
+const MID = 92;
+const PAV_CZ = sc(58); // 74
 
-// South ceremonial archway clear opening (3.52m wide x 3.52m tall above deck)
-const ARCH_W_CELLS = 44;
-const ARCH_H_CELLS = 44;
+// South ceremonial archway clear opening
+const ARCH_W_CELLS = sc(44); // 56 (3.50m)
+const ARCH_H_CELLS = sc(44); // 56 (3.50m)
 
 // Kinetic submesh material & node keys
 const LANTERN_NODE = 'lantern_pier_grand_lantern';
@@ -73,9 +71,9 @@ function toLocalZ(gz) {
   return +((gz - GRID_D * 0.5) * VS).toFixed(4);
 }
 
-const STORY1_M = +((PLATE - DECK_TOP) * VS).toFixed(4); // 3.84m
-const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4); // 5.76m
-const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4); // 7.04m
+const STORY1_M = +((PLATE - DECK_TOP) * VS).toFixed(4);
+const HALF_W = +(GRID_W * 0.5 * VS).toFixed(4);
+const HALF_D = +(GRID_D * 0.5 * VS).toFixed(4);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -93,7 +91,7 @@ export const spec = Object.freeze({
   halfW: HALF_W,
   halfD: HALF_D,
   wallHeightM: +(PLATE * VS).toFixed(4),
-  maxTopY: +(118 * VS).toFixed(4),
+  maxTopY: +(sc(118) * VS).toFixed(4),
   doorClearWidthM: +(ARCH_W_CELLS * VS).toFixed(4),
   doorClearHeightM: +(ARCH_H_CELLS * VS).toFixed(4),
   dimensionsMeters: Object.freeze({
@@ -129,7 +127,7 @@ export const interiorMeta = Object.freeze({
   door: Object.freeze({
     cellX: MID,
     cellY: DECK_TOP,
-    cellZ: 136,
+    cellZ: sc(136),
     widthCells: ARCH_W_CELLS,
     heightCells: ARCH_H_CELLS,
   }),
@@ -139,7 +137,7 @@ export const interiorMeta = Object.freeze({
       wall: 'south',
       cellX: MID,
       cellY: DECK_TOP,
-      cellZ: 136,
+      cellZ: sc(136),
       widthCells: ARCH_W_CELLS,
       heightCells: ARCH_H_CELLS,
       clearWidthM: +(ARCH_W_CELLS * VS).toFixed(4),
@@ -162,9 +160,9 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
-const LANTERN_PIVOT = Object.freeze([toLocalX(MID), toLocalY(54), toLocalZ(PAV_CZ)]);
-const CHIME_PIVOT = Object.freeze([toLocalX(MID), toLocalY(54), toLocalZ(136)]);
-const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(112), toLocalZ(PAV_CZ)]);
+const LANTERN_PIVOT = Object.freeze([toLocalX(MID), toLocalY(sc(54)), toLocalZ(PAV_CZ)]);
+const CHIME_PIVOT = Object.freeze([toLocalX(MID), toLocalY(sc(54)), toLocalZ(sc(136))]);
+const VANE_PIVOT = Object.freeze([toLocalX(MID), toLocalY(sc(112)), toLocalZ(PAV_CZ)]);
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -216,11 +214,11 @@ export const furnishingMeta = Object.freeze({
   stories: 1,
   floors: 1,
   interactionSockets: Object.freeze([
-    mkSocket('sock_grand_lantern', 'control', '敞轩中央荷花大宫灯', MID, 40, PAV_CZ, 0, 1.0),
-    mkSocket('sock_arch_chime', 'control', '牌楼许愿铜风铃', MID, 46, 136, 0, 1.0),
-    mkSocket('sock_lotus_vane', 'control', '亭顶鎏金莲瓣风标', MID, 112, PAV_CZ, 0, 0.8),
-    mkSocket('sock_pier_archway', 'door', '河灯许愿埠入口牌楼', MID, DECK_TOP + 12, 138, 0, 1.2),
-    mkSocket('sock_wishing_stele', 'text', '仲夏河灯许愿碑铭', 42, DECK_TOP + 14, 136, -0.8, 0.8),
+    mkSocket('sock_grand_lantern', 'control', '敞轩中央荷花大宫灯', MID, sc(40), PAV_CZ, 0, 1.0),
+    mkSocket('sock_arch_chime', 'control', '牌楼许愿铜风铃', MID, sc(46), sc(136), 0, 1.0),
+    mkSocket('sock_lotus_vane', 'control', '亭顶鎏金莲瓣风标', MID, sc(112), PAV_CZ, 0, 0.8),
+    mkSocket('sock_pier_archway', 'door', '河灯许愿埠入口牌楼', MID, DECK_TOP + sc(12), sc(138), 0, 1.2),
+    mkSocket('sock_wishing_stele', 'text', '仲夏河灯许愿碑铭', sc(42), DECK_TOP + sc(14), sc(136), -0.8, 0.8),
   ]),
 });
 
@@ -232,7 +230,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: LANTERN_NODE,
       socket: 'sock_grand_lantern',
-      at: Object.freeze([toLocalX(MID), toLocalY(40), toLocalZ(PAV_CZ)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(40)), toLocalZ(PAV_CZ)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -240,7 +238,7 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: CHIME_NODE,
       socket: 'sock_arch_chime',
-      at: Object.freeze([toLocalX(MID), toLocalY(46), toLocalZ(136)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(46)), toLocalZ(sc(136))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -248,273 +246,301 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: VANE_NODE,
       socket: 'sock_lotus_vane',
-      at: Object.freeze([toLocalX(MID), toLocalY(112), toLocalZ(PAV_CZ)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(112)), toLocalZ(PAV_CZ)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'pier_south_archway_portal',
       kind: 'door',
       socket: 'sock_pier_archway',
-      at: Object.freeze([toLocalX(MID), toLocalY(DECK_TOP + 12), toLocalZ(138)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(DECK_TOP + sc(12)), toLocalZ(sc(138))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
       id: 'pier_wishing_stele_text',
       kind: 'text',
       socket: 'sock_wishing_stele',
-      at: Object.freeze([toLocalX(42), toLocalY(DECK_TOP + 14), toLocalZ(136)]),
+      at: Object.freeze([toLocalX(sc(42)), toLocalY(DECK_TOP + sc(14)), toLocalZ(sc(136))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
 });
 
-function makeStone(baseHex, lightHex) {
-  return (x, y, z) => {
-    const course = Math.floor(y / 3);
-    const block = Math.floor((x + z + (course % 2) * 2) / 5);
-    const h = ((course * 31 + block * 17) & 7) / 7;
-    return h > 0.5 ? shadeColorHex(lightHex, 0.94 + h * 0.08) : shadeColorHex(baseHex, 0.94 + h * 0.1);
-  };
-}
+// ---- Procedural surface shaders (`paint`) ----
+const P_BLUESTONE = paint('ashlar', 0x5c6670);
+const P_BLUESTONE_LT = paint('ashlar', 0x737f8c);
+const P_TEAK = paint('timber', 0x8a5b36);
+const P_DARK_TEAK = paint('timber', 0x58371e);
+const P_ENDGRAIN = paint('endgrain', 0x4b2f19);
+const P_VERMILION = paint('timber', 0xa83228);
+const P_VERMILION_DK = paint('timber', 0x7d231c);
+const P_SLATE = paint('tile', 0x2f3844);
+const P_SLATE_LT = paint('tile', 0x404c5c);
+const P_GOLD = paint('metal', 0xd9a843);
+const P_LAMP = paint('glaze', 0xffd584);
 
-function makeWood(baseHex) {
-  return (x, y, z) => {
-    const grain = ((x * 5 + y * 11 + z * 7) & 7) / 7;
-    return shadeColorHex(baseHex, 0.9 + grain * 0.16);
-  };
-}
+function buildLanternPier(g, glassPanes) {
+  const zPavSouth = sc(88); // 113
+  const AZ = sc(136); // 174
 
-function makeMetal(baseHex) {
-  return (x, y, z) => {
-    const sheen = ((x * 7 + y * 3 + z * 5) & 3) / 3;
-    return shadeColorHex(baseHex, 0.92 + sheen * 0.14);
-  };
-}
-
-function buildLanternPier(g, pal, glassPanes) {
-  // 1. Grounded Bluestone Pilings & Continuous Teakwood Pier Boardwalk + Pavilion Deck (y = 0..7)
-  // South shore approach bluestone stairs climbing smoothly from y = 0 (z = 156) up to deck y = 8 (z = 140)
-  for (let s = 0; s < 4; s += 1) {
-    const topY = (s + 1) * 2 - 1; // 1, 3, 5, 7
-    const z1 = 156 - s * 4;
+  // 1. Grounded Bluestone Pilings & Continuous Teakwood Pier Boardwalk + Pavilion Deck
+  // South shore approach bluestone stairs climbing smoothly from y = 0 up to deck
+  for (let s = 0; s < 5; s += 1) {
+    const topY = (s + 1) * 2 - 1; // 1, 3, 5, 7, 9
+    const z1 = sc(156) - s * 4;
     const z0 = z1 - 3;
-    g.box(46, 0, z0, 98, topY, z1, pal.bluestone(MID, topY, z0));
+    g.box(sc(46), 0, z0, sc(98), topY, z1, s % 2 === 0 ? P_BLUESTONE : P_BLUESTONE_LT);
   }
 
-  // Boardwalk pier section (x = 44..100, z = 88..140) supported by grounded bluestone pilings
-  for (const pz of [94, 114, 136]) {
-    for (const px of [47, 72, 97]) {
-      g.box(px - 2, 0, pz - 2, px + 2, 5, pz + 2, pal.bluestone(px, 2, pz));
+  // Boardwalk pier section supported by grounded bluestone pilings
+  for (const pzRaw of [94, 114, 136]) {
+    const pz = sc(pzRaw);
+    for (const pxRaw of [47, 72, 97]) {
+      const px = sc(pxRaw);
+      g.box(px - 3, 0, pz - 3, px + 3, DECK_TOP - 3, pz + 3, P_BLUESTONE);
     }
-    // Cross-beams
-    g.box(45, 5, pz - 1, 99, 5, pz + 1, pal.darkTeak(MID, 5, pz));
+    g.box(sc(45), DECK_TOP - 4, pz - 2, sc(99), DECK_TOP - 3, pz + 2, P_DARK_TEAK);
   }
-  // Longitudinal stringers & teakwood boardwalk deck planks (y = 6..7)
-  g.box(44, 6, 88, 100, 7, 140, pal.teak(MID, 7, 114));
+  // Teakwood boardwalk deck planks
+  g.box(sc(44), DECK_TOP - 2, zPavSouth, sc(100), DECK_TOP - 1, D, P_TEAK);
 
-  // Main Open Waterside Wishing Pavilion Deck (x = A..B = 32..112, z = C..88 = 28..88)
-  for (const pz of [31, 58, 85]) {
-    for (const px of [35, 56, 88, 109]) {
-      g.box(px - 2, 0, pz - 2, px + 2, 5, pz + 2, pal.bluestone(px, 2, pz));
+  // Main Open Waterside Wishing Pavilion Deck
+  for (const pzRaw of [31, 58, 85]) {
+    const pz = sc(pzRaw);
+    for (const pxRaw of [35, 56, 88, 109]) {
+      const px = sc(pxRaw);
+      g.box(px - 3, 0, pz - 3, px + 3, DECK_TOP - 3, pz + 3, P_BLUESTONE);
     }
-    g.box(A + 1, 5, pz - 1, B - 1, 5, pz + 1, pal.darkTeak(MID, 5, pz));
+    g.box(A + 1, DECK_TOP - 4, pz - 2, B - 1, DECK_TOP - 3, pz + 2, P_DARK_TEAK);
   }
-  g.box(A, 6, C, B, 7, 88, pal.teak(MID, 7, PAV_CZ));
+  g.box(A, DECK_TOP - 2, C, B, DECK_TOP - 1, zPavSouth, P_TEAK);
 
-  // North Waterside Lantern-Launching Stepped Bluestone Landing (x = 46..98, z = 10..27)
-  // Descends gently from deck y = 8 down to y = 2 waterside launching ledge (all grounded to y = 0)
-  g.box(46, 0, 22, 98, 5, 27, pal.bluestone(MID, 4, 24));
-  g.box(46, 0, 16, 98, 3, 21, pal.bluestone(MID, 2, 18));
-  g.box(46, 0, 8, 98, 1, 15, pal.bluestone(MID, 1, 12));
+  // North Waterside Lantern-Launching Stepped Bluestone Landing
+  g.box(sc(46), 0, sc(22), sc(98), sc(5), C - 1, P_BLUESTONE);
+  g.box(sc(46), 0, sc(16), sc(98), sc(3), sc(22) - 1, P_BLUESTONE_LT);
+  g.box(sc(46), 0, sc(8), sc(98), 1, sc(16) - 1, P_BLUESTONE);
   // Grounded stone lotus-lamp bollards flanking the waterside launching steps
-  for (const bx of [44, 100]) {
-    g.box(bx - 2, 0, 10, bx + 2, 14, 14, pal.bluestone(bx, 6, 12));
-    g.box(bx - 1, 15, 11, bx + 1, 18, 13, pal.lamp(bx, 16, 12), 'emissive_lamp');
-    g.box(bx - 2, 19, 10, bx + 2, 20, 14, pal.slate(bx, 19, 12));
+  for (const bxRaw of [44, 100]) {
+    const bx = sc(bxRaw);
+    g.box(bx - 3, 0, sc(10), bx + 3, sc(14), sc(14), P_BLUESTONE);
+    g.box(bx - 2, sc(15), sc(11), bx + 2, sc(18), sc(13), P_LAMP, 'emissive_lamp');
+    g.box(bx - 3, sc(19), sc(10), bx + 3, sc(20), sc(14), P_SLATE);
   }
 
-  // 2. Carved Boardwalk Teakwood Railings & Grounded Lantern Posts (z = 88..136)
-  for (const rx of [45, 99]) {
-    g.box(rx - 1, 8, 88, rx + 1, 17, 134, pal.darkTeak(rx, 12, 112));
-    // Open railing slots carved cleanly
-    for (let sz = 92; sz <= 128; sz += 8) {
-      g.clearBox(rx - 1, 10, sz, rx + 1, 15, sz + 5);
+  // 2. Carved Boardwalk Teakwood Railings & Grounded Lantern Posts
+  for (const rxRaw of [45, 99]) {
+    const rx = sc(rxRaw);
+    g.box(rx - 1, DECK_TOP, zPavSouth, rx + 1, sc(17), sc(134), P_DARK_TEAK);
+    for (let sz = sc(92); sz <= sc(128); sz += 10) {
+      g.clearBox(rx - 1, DECK_TOP + 2, sz, rx + 1, sc(15), sz + 6);
     }
-    // Glowing festival post lanterns seated directly atop railing newel posts (zero detached cells)
-    for (const lz of [96, 114, 130]) {
-      g.box(rx - 1, 18, lz - 1, rx + 1, 22, lz + 1, pal.vermilion(rx, 20, lz));
-      g.box(rx - 1, 23, lz - 1, rx + 1, 26, lz + 1, pal.lamp(rx, 24, lz), 'emissive_lamp');
-      g.box(rx - 2, 27, lz - 2, rx + 2, 28, lz + 2, pal.slate(rx, 27, lz));
+    for (const lzRaw of [96, 114, 130]) {
+      const lz = sc(lzRaw);
+      g.box(rx - 2, sc(18), lz - 2, rx + 2, sc(22), lz + 2, P_VERMILION);
+      g.box(rx - 2, sc(23), lz - 2, rx + 2, sc(26), lz + 2, P_LAMP, 'emissive_lamp');
+      g.box(rx - 3, sc(27), lz - 3, rx + 3, sc(28) + 1, lz + 3, P_SLATE_LT);
     }
   }
 
-  // 3. South Ceremonial Festival Entrance Archway (`牌楼`) at z = 136 (clear opening 3.52m x 3.52m)
-  const AZ = 136;
-  // Twin grounded vermilion archway columns at x = 46..49 and x = 95..98 (clear gap x = 50..94 = 45 cells)
-  for (const ax of [47, 96]) {
-    g.box(ax - 2, 0, AZ - 2, ax + 2, 12, AZ + 2, pal.bluestone(ax, 6, AZ));
-    g.box(ax - 1, 13, AZ - 1, ax + 1, 56, AZ + 1, pal.vermilion(ax, 34, AZ));
+  // 3. South Ceremonial Festival Entrance Archway (`牌楼`) at z = AZ
+  const archWall = wallFrame(g, 'front', AZ);
+  for (const axRaw of [47, 96]) {
+    const ax = sc(axRaw);
+    g.box(ax - 3, 0, AZ - 3, ax + 3, sc(12), AZ + 3, P_BLUESTONE);
+    steppedPier(archWall, {
+      center: ax,
+      base: 0,
+      spring: sc(18),
+      half: 3,
+      stone: P_BLUESTONE,
+      trim: P_BLUESTONE_LT,
+    });
+    g.box(ax - 2, sc(13), AZ - 2, ax + 2, PLATE, AZ + 2, P_VERMILION);
   }
-  // Double-tier ceremonial archway lintels (y = 53..57 and y = 60..62) + curved dark-slate archway roof
-  g.box(40, 53, AZ - 2, 104, 57, AZ + 2, pal.vermilion(MID, 55, AZ));
-  g.box(44, 58, AZ - 1, 100, 61, AZ + 1, pal.gold(MID, 59, AZ));
+  // Double-tier ceremonial archway lintels + curved dark-slate archway roof
+  g.box(sc(40), sc(53), AZ - 3, sc(104), sc(57), AZ + 3, P_VERMILION);
+  g.box(sc(44), sc(58), AZ - 2, sc(100), sc(61), AZ + 2, P_GOLD);
   // Inscribed center festival plaque between lintels
-  g.box(MID - 10, 54, AZ - 2, MID + 10, 61, AZ + 2, pal.vermilion(MID, 57, AZ));
-  g.box(MID - 8, 55, AZ + 2, MID + 8, 60, AZ + 2, pal.gold(MID, 57, AZ));
-  // Upturned dark-slate archway roof canopy (y = 62..68)
-  for (let s = 0; s < 6; s += 1) {
-    const ry = 62 + s;
-    g.box(38 + s * 2, ry, AZ - 6 + s, 106 - s * 2, ry, AZ + 6 - s, pal.slate(MID, ry, AZ));
+  g.box(MID - sc(10), sc(54), AZ - 3, MID + sc(10), sc(61), AZ + 3, P_VERMILION_DK);
+  g.box(MID - sc(8), sc(55), AZ + 3, MID + sc(8), sc(60), AZ + 3, P_GOLD);
+  // Upturned dark-slate archway roof canopy
+  for (let s = 0; s < 8; s += 1) {
+    const ry = sc(62) + s;
+    const zSpan = Math.max(2, sc(6) - s);
+    g.box(sc(38) + s * 2, ry, AZ - zSpan, sc(106) - s * 2, ry, AZ + zSpan, s % 2 === 0 ? P_SLATE : P_SLATE_LT);
   }
-  g.box(48, 68, AZ - 1, 96, 69, AZ + 1, pal.gold(MID, 68, AZ));
+  g.box(sc(48), sc(68) + 2, AZ - 1, sc(96), sc(69) + 2, AZ + 1, P_GOLD);
 
-  // Wishing stone stele beside west archway pier (grounded at y = 0..24)
-  g.box(39, 0, AZ - 2, 43, 22, AZ + 2, pal.bluestone(41, 12, AZ));
-  g.box(38, 23, AZ - 3, 44, 24, AZ + 3, pal.slate(41, 23, AZ));
+  // Wishing stone stele beside west archway pier
+  g.box(sc(39), 0, AZ - 3, sc(43), sc(22), AZ + 3, P_BLUESTONE_LT);
+  g.box(sc(38), sc(23), AZ - 4, sc(44), sc(24) + 1, AZ + 4, P_SLATE);
 
-  // 4. Open Four-Way Teakwood Waterside Wishing Pavilion (x = A..B, z = C..88, y = 8..PLATE)
-  // 8 grounded bluestone-base vermilion columns leaving wide unobstructed openings on ALL 4 sides
+  // 4. Open Four-Way Teakwood Waterside Wishing Pavilion
   const pavCols = [
-    [A + 3, C + 3], [A + 3, 85], [B - 3, C + 3], [B - 3, 85],
-    [A + 22, C + 3], [B - 22, C + 3], [A + 22, 85], [B - 22, 85],
+    [A + 4, C + 4], [A + 4, sc(85)], [B - 4, C + 4], [B - 4, sc(85)],
+    [A + sc(22), C + 4], [B - sc(22), C + 4], [A + sc(22), sc(85)], [B - sc(22), sc(85)],
   ];
   for (const [cx, cz] of pavCols) {
-    g.box(cx - 2, 0, cz - 2, cx + 2, 12, cz + 2, pal.bluestone(cx, 6, cz));
-    g.box(cx - 1, 13, cz - 1, cx + 1, PLATE, cz + 1, pal.vermilion(cx, 34, cz));
+    g.box(cx - 3, 0, cz - 3, cx + 3, sc(12), cz + 3, P_BLUESTONE);
+    g.box(cx - 2, sc(13), cz - 2, cx + 2, PLATE, cz + 2, P_VERMILION);
   }
-  // Low corner teakwood benches/railings ONLY on outer pavilion corners (keeping all 4 central passages >= 3.2m clear!)
-  g.box(A + 2, 8, C + 2, A + 20, 17, C + 4, pal.darkTeak(A + 10, 12, C + 3));
-  g.box(B - 20, 8, C + 2, B - 2, 17, C + 4, pal.darkTeak(B - 10, 12, C + 3));
-  g.box(A + 2, 8, 84, A + 20, 17, 86, pal.darkTeak(A + 10, 12, 85));
-  g.box(B - 20, 8, 84, B - 2, 17, 86, pal.darkTeak(B - 10, 12, 85));
+  // Stepped corner pier shoes on South & North pavilion corners via ArchitecturalRelief
+  const pavSouthWall = wallFrame(g, 'front', zPavSouth - 2);
+  const pavNorthWall = wallFrame(g, 'rear', C + 2);
+  for (const px of [A + 4, B - 4]) {
+    steppedPier(pavSouthWall, { center: px, base: 0, spring: sc(16), half: 3, stone: P_BLUESTONE, trim: P_BLUESTONE_LT });
+    steppedPier(pavNorthWall, { center: px, base: 0, spring: sc(16), half: 3, stone: P_BLUESTONE, trim: P_BLUESTONE_LT });
+  }
 
-  // Pavilion perimeter eave tie-beams & central cross-beam supporting the hanging grand lantern
-  g.box(A, PLATE - 3, C, B, PLATE, C + 4, pal.vermilion(MID, PLATE - 1, C + 2));
-  g.box(A, PLATE - 3, 84, B, PLATE, 88, pal.vermilion(MID, PLATE - 1, 86));
-  g.box(A, PLATE - 3, C, A + 4, PLATE, 88, pal.vermilion(A + 2, PLATE - 1, PAV_CZ));
-  g.box(B - 4, PLATE - 3, C, B, PLATE, 88, pal.vermilion(B - 2, PLATE - 1, PAV_CZ));
-  // Central structural tie-beam spanning East-West across pavilion at z = PAV_CZ
-  g.box(A + 2, PLATE - 2, PAV_CZ - 1, B - 2, PLATE, PAV_CZ + 1, pal.darkTeak(MID, PLATE - 1, PAV_CZ));
+  // Low corner teakwood benches/railings ONLY on outer pavilion corners
+  g.box(A + 3, DECK_TOP, C + 3, A + sc(20), sc(17), C + 5, P_DARK_TEAK);
+  g.box(B - sc(20), DECK_TOP, C + 3, B - 3, sc(17), C + 5, P_DARK_TEAK);
+  g.box(A + 3, DECK_TOP, sc(84), A + sc(20), sc(17), sc(86), P_DARK_TEAK);
+  g.box(B - sc(20), DECK_TOP, sc(84), B - 3, sc(17), sc(86), P_DARK_TEAK);
+
+  // Pavilion perimeter eave tie-beams & central cross-beam
+  g.box(A, PLATE - 4, C, B, PLATE, C + 5, P_VERMILION);
+  g.box(A, PLATE - 4, zPavSouth - 5, B, PLATE, zPavSouth, P_VERMILION);
+  g.box(A, PLATE - 4, C, A + 5, PLATE, zPavSouth, P_VERMILION);
+  g.box(B - 5, PLATE - 4, C, B, PLATE, zPavSouth, P_VERMILION);
+  g.box(A + 3, PLATE - 3, PAV_CZ - 2, B - 3, PLATE, PAV_CZ + 2, P_DARK_TEAK);
+
+  // Exposed endgrain rafter tails below pavilion eaves
+  for (let rx = A - 4; rx <= B + 4; rx += 9) {
+    g.box(rx, PLATE - 2, C - 6, rx + 1, PLATE - 1, C, P_ENDGRAIN);
+    g.box(rx, PLATE - 2, zPavSouth, rx + 1, PLATE - 1, zPavSouth + 6, P_ENDGRAIN);
+  }
 
   // 5. Two-Tier Upturned-Eave Dark-Slate Pavilion Roof + Clerestory Rice-Paper Lantern Drum
-  // Lower roof tier (y = PLATE .. PLATE + 16 = 56..72)
-  // Continuous eave soffit ring bonding lower roof overhang to pavilion perimeter tie-beams
-  g.box(A - 6, PLATE, C - 6, B + 6, PLATE, C + 4, pal.slate(MID, PLATE, C));
-  g.box(A - 6, PLATE, 84, B + 6, PLATE, 94, pal.slate(MID, PLATE, 88));
-  g.box(A - 6, PLATE, C - 6, A + 4, PLATE, 94, pal.slate(A, PLATE, PAV_CZ));
-  g.box(B - 4, PLATE, C - 6, B + 6, PLATE, 94, pal.slate(B, PLATE, PAV_CZ));
-  for (let s = 0; s <= 16; s += 1) {
+  const eavePad = sc(6); // 8
+  g.box(A - eavePad, PLATE, C - eavePad, B + eavePad, PLATE + 1, C + 5, P_SLATE);
+  g.box(A - eavePad, PLATE, zPavSouth - 5, B + eavePad, PLATE + 1, zPavSouth + eavePad, P_SLATE);
+  g.box(A - eavePad, PLATE, C - eavePad, A + 5, PLATE + 1, zPavSouth + eavePad, P_SLATE);
+  g.box(B - 5, PLATE, C - eavePad, B + eavePad, PLATE + 1, zPavSouth + eavePad, P_SLATE);
+
+  const lowerTierH = sc(16); // 20
+  for (let s = 0; s <= lowerTierH; s += 1) {
     const ry = PLATE + s;
-    const inX = Math.floor((s / 16) * 18);
-    const inZ = Math.floor((s / 16) * 14);
-    const rx0 = A - 6 + inX;
-    const rx1 = B + 6 - inX;
-    const rz0 = C - 6 + inZ;
-    const rz1 = 88 + 6 - inZ;
-    g.box(rx0, ry, rz0, rx1, ry, rz0 + 3, pal.slate(MID, ry, rz0));
-    g.box(rx0, ry, rz1 - 3, rx1, ry, rz1, pal.slate(MID, ry, rz1));
-    g.box(rx0, ry, rz0, rx0 + 3, ry, rz1, pal.slate(rx0, ry, PAV_CZ));
-    g.box(rx1 - 3, ry, rz0, rx1, ry, rz1, pal.slate(rx1, ry, PAV_CZ));
+    const inX = Math.floor((s / lowerTierH) * sc(18));
+    const inZ = Math.floor((s / lowerTierH) * sc(14));
+    const rx0 = A - eavePad + inX;
+    const rx1 = B + eavePad - inX;
+    const rz0 = C - eavePad + inZ;
+    const rz1 = zPavSouth + eavePad - inZ;
+    const slateFn = s % 3 === 0 ? P_SLATE_LT : P_SLATE;
+    g.box(rx0, ry, rz0, rx1, ry, rz0 + 4, slateFn);
+    g.box(rx0, ry, rz1 - 4, rx1, ry, rz1, slateFn);
+    g.box(rx0, ry, rz0, rx0 + 4, ry, rz1, slateFn);
+    g.box(rx1 - 4, ry, rz0, rx1, ry, rz1, slateFn);
   }
-  // Upper clerestory lantern drum (x = 46..98, z = 38..78, y = 72..86) with translucent rice-paper glazing
-  const DX0 = 46;
-  const DX1 = 98;
-  const DZ0 = 38;
-  const DZ1 = 78;
-  g.box(DX0, 72, DZ0, DX1, 86, DZ1, pal.vermilion(MID, 79, PAV_CZ));
-  g.clearBox(DX0 + 3, 72, DZ0 + 3, DX1 - 3, 85, DZ1 - 3);
-  // Carve clerestory lantern windows on all 4 drum faces and seat warm glowing rice-paper `glassPanes`
-  for (const wx of [DX0 + 14, MID, DX1 - 14]) {
-    g.clearBox(wx - 5, 75, DZ1 - 2, wx + 4, 83, DZ1 + 2);
-    g.clearBox(wx - 5, 75, DZ0 - 2, wx + 4, 83, DZ0 + 2);
+
+  // Upper clerestory lantern drum with `archRing` relief & translucent rice-paper glazing
+  const DX0 = sc(46); // 59
+  const DX1 = sc(98); // 125
+  const DZ0 = sc(38); // 49
+  const DZ1 = sc(78); // 100
+  const yDrum0 = sc(72); // 92
+  const yDrum1 = sc(86); // 110
+  g.box(DX0, yDrum0, DZ0, DX1, yDrum1, DZ1, P_VERMILION);
+  g.clearBox(DX0 + 4, yDrum0, DZ0 + 4, DX1 - 4, yDrum1 - 1, DZ1 - 4);
+
+  const drumSouth = wallFrame(g, 'front', DZ1);
+  const drumNorth = wallFrame(g, 'rear', DZ0);
+  archRing(drumSouth, { center: MID, spring: sc(77), radius: 6, thickness: 2, depth: 2, stone: P_GOLD, joint: P_VERMILION_DK, key: P_GOLD });
+  archRing(drumNorth, { center: MID, spring: sc(77), radius: 6, thickness: 2, depth: 2, stone: P_GOLD, joint: P_VERMILION_DK, key: P_GOLD });
+
+  for (const wx of [DX0 + sc(14), MID, DX1 - sc(14)]) {
+    g.clearBox(wx - 6, sc(75), DZ1 - 3, wx + 6, sc(83), DZ1 + 3);
+    g.clearBox(wx - 6, sc(75), DZ0 - 3, wx + 6, sc(83), DZ0 + 3);
     glassPanes.push(
       Object.freeze({
-        position: Object.freeze([toLocalX(wx), toLocalY(79.5), toLocalZ(DZ1 - 0.5)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +(9 * VS).toFixed(4)]),
+        position: Object.freeze([toLocalX(wx), toLocalY(sc(79.5)), toLocalZ(DZ1 - 1)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(10 * VS).toFixed(4)]),
         rotation: Object.freeze([0, 0, 0]),
         tint: 0xffd6a5,
         opacity: 0.45,
       }),
       Object.freeze({
-        position: Object.freeze([toLocalX(wx), toLocalY(79.5), toLocalZ(DZ0 + 0.5)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +(9 * VS).toFixed(4)]),
+        position: Object.freeze([toLocalX(wx), toLocalY(sc(79.5)), toLocalZ(DZ0 + 1)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(10 * VS).toFixed(4)]),
         rotation: Object.freeze([0, 0, 0]),
         tint: 0xffd6a5,
         opacity: 0.45,
       })
     );
   }
-  for (const wz of [DZ0 + 12, DZ1 - 12]) {
-    g.clearBox(DX0 - 2, 75, wz - 5, DX0 + 2, 83, wz + 4);
-    g.clearBox(DX1 - 2, 75, wz - 5, DX1 + 2, 83, wz + 4);
+  for (const wz of [DZ0 + sc(12), DZ1 - sc(12)]) {
+    g.clearBox(DX0 - 3, sc(75), wz - 6, DX0 + 3, sc(83), wz + 6);
+    g.clearBox(DX1 - 3, sc(75), wz - 6, DX1 + 3, sc(83), wz + 6);
     glassPanes.push(
       Object.freeze({
-        position: Object.freeze([toLocalX(DX0 + 0.5), toLocalY(79.5), toLocalZ(wz)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +(9 * VS).toFixed(4)]),
+        position: Object.freeze([toLocalX(DX0 + 1), toLocalY(sc(79.5)), toLocalZ(wz)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(10 * VS).toFixed(4)]),
         rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
         tint: 0xffd6a5,
         opacity: 0.45,
       }),
       Object.freeze({
-        position: Object.freeze([toLocalX(DX1 - 0.5), toLocalY(79.5), toLocalZ(wz)]),
-        size: Object.freeze([+(10 * VS).toFixed(4), +(9 * VS).toFixed(4)]),
+        position: Object.freeze([toLocalX(DX1 - 1), toLocalY(sc(79.5)), toLocalZ(wz)]),
+        size: Object.freeze([+(12 * VS).toFixed(4), +(10 * VS).toFixed(4)]),
         rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
         tint: 0xffd6a5,
         opacity: 0.45,
       })
     );
   }
-  // Upper pavilion pyramidal slate roof (y = 87..106)
-  for (let s = 0; s <= 19; s += 1) {
-    const ry = 87 + s;
-    const inX = Math.floor((s / 19) * 28);
-    const inZ = Math.floor((s / 19) * 22);
-    g.box(DX0 - 4 + inX, ry, DZ0 - 4 + inZ, DX1 + 4 - inX, ry, DZ1 + 4 - inZ, pal.slate(MID, ry, PAV_CZ));
-  }
-  // Gilded ridge cap at y = 107..108
-  g.box(MID - 6, 107, PAV_CZ - 4, MID + 6, 108, PAV_CZ + 4, pal.gold(MID, 107, PAV_CZ));
 
-  // 6. Real Voxel Iron/Teak Banner Crossbars Supporting All 6 `clothParts` (Bonded to Columns & Eaves)
-  // 2 archway banners on South face (x = 47, 96; z = AZ + 3)
-  for (const bx of [47, 96]) {
-    g.box(bx - 5, 51, AZ + 3, bx + 5, 52, AZ + 4, pal.darkTeak(bx, 51, AZ + 3));
-    g.box(bx - 4, 51, AZ, bx - 4, 52, AZ + 3, pal.darkTeak(bx - 4, 51, AZ + 1));
-    g.box(bx + 4, 51, AZ, bx + 4, 52, AZ + 3, pal.darkTeak(bx + 4, 51, AZ + 1));
+  // Upper pavilion pyramidal slate roof (solid core for watertight finish)
+  const upperRoof0 = sc(87); // 111
+  const upperRoofH = sc(19); // 24
+  for (let s = 0; s <= upperRoofH; s += 1) {
+    const ry = upperRoof0 + s;
+    const inX = Math.floor((s / upperRoofH) * sc(28));
+    const inZ = Math.floor((s / upperRoofH) * sc(22));
+    const slateFn = s % 3 === 0 ? P_SLATE_LT : P_SLATE;
+    g.box(DX0 - 5 + inX, ry, DZ0 - 5 + inZ, DX1 + 5 - inX, ry, DZ1 + 5 - inZ, slateFn);
   }
-  // 4 pavilion corner eave banners (South-West, South-East, North-West, North-East)
-  for (const bx of [A + 10, B - 10]) {
-    g.box(bx - 5, PLATE - 3, 90, bx + 5, PLATE - 2, 91, pal.darkTeak(bx, PLATE - 3, 90));
-    g.box(bx - 4, PLATE - 3, 87, bx - 4, PLATE - 2, 90, pal.darkTeak(bx - 4, PLATE - 3, 88));
-    g.box(bx + 4, PLATE - 3, 87, bx + 4, PLATE - 2, 90, pal.darkTeak(bx + 4, PLATE - 3, 88));
+  // Gilded ridge cap
+  const yCap = upperRoof0 + upperRoofH + 1;
+  g.box(MID - 8, yCap, PAV_CZ - 5, MID + 8, yCap + 2, PAV_CZ + 5, P_GOLD);
 
-    g.box(bx - 5, PLATE - 3, C - 3, bx + 5, PLATE - 2, C - 2, pal.darkTeak(bx, PLATE - 3, C - 2));
-    g.box(bx - 4, PLATE - 3, C - 2, bx - 4, PLATE - 2, C + 1, pal.darkTeak(bx - 4, PLATE - 3, C));
-    g.box(bx + 4, PLATE - 3, C - 2, bx + 4, PLATE - 2, C + 1, pal.darkTeak(bx + 4, PLATE - 3, C));
+  // 6. Real Voxel Teak Banner Crossbars Supporting All 6 `clothParts`
+  for (const bxRaw of [47, 96]) {
+    const bx = sc(bxRaw);
+    g.box(bx - 6, sc(51), AZ + 4, bx + 6, sc(52) + 1, AZ + 5, P_DARK_TEAK);
+    g.box(bx - 5, sc(51), AZ, bx - 5, sc(52) + 1, AZ + 4, P_DARK_TEAK);
+    g.box(bx + 5, sc(51), AZ, bx + 5, sc(52) + 1, AZ + 4, P_DARK_TEAK);
+  }
+  for (const bx of [A + sc(10), B - sc(10)]) {
+    g.box(bx - 6, PLATE - 4, zPavSouth + 3, bx + 6, PLATE - 2, zPavSouth + 4, P_DARK_TEAK);
+    g.box(bx - 5, PLATE - 4, zPavSouth - 1, bx - 5, PLATE - 2, zPavSouth + 3, P_DARK_TEAK);
+    g.box(bx + 5, PLATE - 4, zPavSouth - 1, bx + 5, PLATE - 2, zPavSouth + 3, P_DARK_TEAK);
+
+    g.box(bx - 6, PLATE - 4, C - 4, bx + 6, PLATE - 2, C - 3, P_DARK_TEAK);
+    g.box(bx - 5, PLATE - 4, C - 3, bx - 5, PLATE - 2, C + 1, P_DARK_TEAK);
+    g.box(bx + 5, PLATE - 4, C - 3, bx + 5, PLATE - 2, C + 1, P_DARK_TEAK);
   }
 
-  // 7. Three Real Named Kinetic Submeshes (100% bonded to static beams/spires -> zero detached cells)
+  // 7. Three Real Named Kinetic Submeshes (100% bonded -> zero detached cells)
   // Kinetic 1: Central Hanging Lotus Grand Lantern (`lantern_pier_grand_lantern`)
-  // Hangs directly from central pavilion cross-beam (y = PLATE - 2 = 54 down to y = 37, well above 2.3m headroom!)
-  g.box(MID, 46, PAV_CZ, MID, PLATE - 2, PAV_CZ, pal.gold(MID, 50, PAV_CZ), LANTERN_NODE);
-  g.box(MID - 4, 44, PAV_CZ - 4, MID + 4, 45, PAV_CZ + 4, pal.vermilion(MID, 45, PAV_CZ), LANTERN_NODE);
-  g.box(MID - 5, 39, PAV_CZ - 5, MID + 5, 43, PAV_CZ + 5, pal.lamp(MID, 41, PAV_CZ), LANTERN_NODE);
-  g.box(MID - 4, 37, PAV_CZ - 4, MID + 4, 38, PAV_CZ + 4, pal.gold(MID, 38, PAV_CZ), LANTERN_NODE);
+  g.box(MID, sc(46), PAV_CZ, MID + 1, PLATE - 3, PAV_CZ + 1, P_GOLD, LANTERN_NODE);
+  g.box(MID - 5, sc(44), PAV_CZ - 5, MID + 5, sc(45) + 1, PAV_CZ + 5, P_VERMILION, LANTERN_NODE);
+  g.box(MID - 6, sc(39), PAV_CZ - 6, MID + 6, sc(43) + 1, PAV_CZ + 6, P_LAMP, LANTERN_NODE);
+  g.box(MID - 5, sc(37), PAV_CZ - 5, MID + 5, sc(38) + 1, PAV_CZ + 5, P_GOLD, LANTERN_NODE);
 
   // Kinetic 2: Archway Bronze Wishing Wind-Chime (`lantern_pier_arch_chime`)
-  // Hangs directly beneath South archway central plaque (y = 53 down to y = 43, clear headroom 2.8m above deck!)
-  g.box(MID, 49, AZ, MID, 53, AZ, pal.gold(MID, 51, AZ), CHIME_NODE);
-  g.box(MID - 5, 48, AZ - 1, MID + 5, 49, AZ + 1, pal.gold(MID, 48, AZ), CHIME_NODE);
-  for (const cx of [MID - 4, MID, MID + 4]) {
-    g.box(cx, 43, AZ, cx, 47, AZ, pal.gold(cx, 45, AZ), CHIME_NODE);
+  g.box(MID, sc(49), AZ, MID + 1, sc(53), AZ + 1, P_GOLD, CHIME_NODE);
+  g.box(MID - 6, sc(48), AZ - 1, MID + 6, sc(49), AZ + 2, P_GOLD, CHIME_NODE);
+  for (const cx of [MID - 5, MID, MID + 5]) {
+    g.box(cx, sc(43), AZ, cx + 1, sc(47), AZ + 1, P_GOLD, CHIME_NODE);
   }
 
   // Kinetic 3: Gilded Lotus-Petal Roof Finial Spinner (`lantern_pier_lotus_vane`)
-  // Static bronze spire mast rising from gilded roof cap (y = 108..112)
-  g.box(MID, 108, PAV_CZ, MID, 112, PAV_CZ, pal.gold(MID, 110, PAV_CZ));
-  // Movable lotus-petal finial wind-spinner seated on mast (touches y = 112 -> zero detached cells)
-  g.box(MID, 112, PAV_CZ, MID, 117, PAV_CZ, pal.gold(MID, 115, PAV_CZ), VANE_NODE);
-  g.box(MID - 4, 113, PAV_CZ, MID + 4, 115, PAV_CZ, pal.gold(MID, 114, PAV_CZ), VANE_NODE);
-  g.box(MID, 113, PAV_CZ - 4, MID, 115, PAV_CZ + 4, pal.gold(MID, 114, PAV_CZ), VANE_NODE);
+  const yMastTop = sc(112); // 143
+  g.box(MID, yCap + 2, PAV_CZ, MID + 1, yMastTop, PAV_CZ + 1, P_GOLD);
+  g.box(MID, yMastTop, PAV_CZ, MID + 1, yMastTop + 7, PAV_CZ + 1, P_GOLD, VANE_NODE);
+  g.box(MID - 5, yMastTop + 2, PAV_CZ, MID + 5, yMastTop + 4, PAV_CZ + 1, P_GOLD, VANE_NODE);
+  g.box(MID, yMastTop + 2, PAV_CZ - 5, MID + 1, yMastTop + 4, PAV_CZ + 5, P_GOLD, VANE_NODE);
 }
 
 function alignBuffersGroundZero(handle) {
@@ -578,23 +604,13 @@ function bindNamedKineticNodes(handle) {
 
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
-  const pal = {
-    bluestone: makeStone(0x5c6670, 0x737f8c),
-    teak: makeWood(0x8a5b36),
-    darkTeak: makeWood(0x58371e),
-    vermilion: makeWood(0xa83228),
-    slate: makeStone(0x2f3844, 0x404c5c),
-    gold: makeMetal(0xd9a843),
-    lamp: () => 0xffd584,
-  };
-
   const glassPanes = [];
-  buildLanternPier(g, pal, glassPanes);
+  buildLanternPier(g, glassPanes);
 
   // 6 Summer Festival Lotus Banners hung directly beneath real voxel crossbars
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(47), toLocalY(40), toLocalZ(139.5)]),
+      position: Object.freeze([toLocalX(sc(47)), toLocalY(sc(40)), toLocalZ(sc(139.5))]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd94b5a,
@@ -603,7 +619,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(96), toLocalY(40), toLocalZ(139.5)]),
+      position: Object.freeze([toLocalX(sc(96)), toLocalY(sc(40)), toLocalZ(sc(139.5))]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd94b5a,
@@ -612,7 +628,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 10), toLocalY(42), toLocalZ(90.5)]),
+      position: Object.freeze([toLocalX(A + sc(10)), toLocalY(sc(42)), toLocalZ(sc(90.5))]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xe69f3e,
@@ -621,7 +637,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.6,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 10), toLocalY(42), toLocalZ(90.5)]),
+      position: Object.freeze([toLocalX(B - sc(10)), toLocalY(sc(42)), toLocalZ(sc(90.5))]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xe69f3e,
@@ -630,7 +646,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A + 10), toLocalY(42), toLocalZ(C - 2.5)]),
+      position: Object.freeze([toLocalX(A + sc(10)), toLocalY(sc(42)), toLocalZ(C - 3.5)]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0xd94b5a,
@@ -639,7 +655,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.1,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B - 10), toLocalY(42), toLocalZ(C - 2.5)]),
+      position: Object.freeze([toLocalX(B - sc(10)), toLocalY(sc(42)), toLocalZ(C - 3.5)]),
       size: Object.freeze([0.76, 1.76]),
       rotation: Object.freeze([0, +(Math.PI).toFixed(6), 0]),
       tint: 0xd94b5a,

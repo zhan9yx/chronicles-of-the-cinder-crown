@@ -25,13 +25,49 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_shop_chord_lute_atelier';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const GRID_W = 140;
 const GRID_H = 130;
 const GRID_D = 112;
+const FINE_W = Math.round(GRID_W * SCALE); // 179
+const FINE_H = Math.round(GRID_H * SCALE); // 166
+const FINE_D = Math.round(GRID_D * SCALE); // 143
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
+}
 
 const GRADE = 0;
 const FLOOR1 = 2; // +0.16m
@@ -56,17 +92,17 @@ const SIGNBOARD_NODE = 'lute_shop_signboard';
 const DRYING_RACK_NODE = 'lute_drying_rack_frame';
 const STRINGS_CHEST_NODE = 'lute_strings_chest';
 
-const HALF_W_M = (GRID_W * VS) * 0.5;
-const HALF_D_M = (GRID_D * VS) * 0.5;
+const HALF_W_M = (GRID_W * OLD_VS) * 0.5;
+const HALF_D_M = (GRID_D * OLD_VS) * 0.5;
 
-const toX = (cx) => +(cx * VS - HALF_W_M).toFixed(4);
-const toY = (cy) => +((cy - GRADE) * VS).toFixed(4);
-const toZ = (cz) => +(cz * VS - HALF_D_M).toFixed(4);
+const toX = (cx) => +(cx * OLD_VS - HALF_W_M).toFixed(4);
+const toY = (cy) => +((cy - GRADE) * OLD_VS).toFixed(4);
+const toZ = (cz) => +(cz * OLD_VS - HALF_D_M).toFixed(4);
 
 const FLOOR1_M = toY(FLOOR1);
 const FLOOR2_M = toY(FLOOR2);
-const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4); // 3.12m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 2.96m
+const STORY1_M = +((FLOOR2 - FLOOR1) * OLD_VS).toFixed(4); // 3.12m
+const STORY2_M = +((PLATE - FLOOR2) * OLD_VS).toFixed(4); // 2.96m
 
 const PAL = Object.freeze({
   plinthDark: 0x48413c,
@@ -118,8 +154,8 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(21 * VS).toFixed(4),
-    height: +(31 * VS).toFixed(4),
+    width: +(21 * OLD_VS).toFixed(4),
+    height: +(31 * OLD_VS).toFixed(4),
   }),
   doorBaseY: FLOOR1_M,
   door: Object.freeze({
@@ -130,8 +166,8 @@ export const interiorMeta = Object.freeze({
     heightCells: 31,
   }),
   footprintMeters: Object.freeze([
-    +((B - A - WT * 2) * VS).toFixed(4),
-    +((D_WALL - C - WT * 2) * VS).toFixed(4),
+    +((B - A - WT * 2) * OLD_VS).toFixed(4),
+    +((D_WALL - C - WT * 2) * OLD_VS).toFixed(4),
   ]),
   rooms: Object.freeze([
     Object.freeze({
@@ -357,7 +393,7 @@ function addAtelierWindow(g, glassPanes, opts) {
     g.box(u0, Math.floor((y0 + y1) / 2), zPane, u1, Math.floor((y0 + y1) / 2), zPane, PAL.brassGold, MAT_METAL);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toX(centerU + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(zPane + 0.5)]),
-      size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
+      size: Object.freeze([+((halfU * 2 + 1) * OLD_VS).toFixed(4), +((height + 1) * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.amberGlow,
       emissive,
@@ -376,7 +412,7 @@ function addAtelierWindow(g, glassPanes, opts) {
     g.box(xPane, Math.floor((y0 + y1) / 2), u0, xPane, Math.floor((y0 + y1) / 2), u1, PAL.brassGold, MAT_METAL);
     glassPanes.push(Object.freeze({
       position: Object.freeze([toX(xPane + 0.5), toY((y0 + y1 + 1) * 0.5), toZ(centerU + 0.5)]),
-      size: Object.freeze([+((halfU * 2 + 1) * VS).toFixed(4), +((height + 1) * VS).toFixed(4)]),
+      size: Object.freeze([+((halfU * 2 + 1) * OLD_VS).toFixed(4), +((height + 1) * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: PAL.amberGlow,
       emissive,
@@ -726,12 +762,60 @@ function bindNamedKineticNodes(handle) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const glassPanes = [];
 
   buildLuteAtelier(g, glassPanes);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief & Luthiery Workshop Masonry/Walnut Detailing
+  const fA = Math.round(A * SCALE); // 33
+  const fB = Math.round((B + 1) * SCALE) - 1; // 156
+  const fC = Math.round(C * SCALE); // 23
+  const fDWall = Math.round((D_WALL + 1) * SCALE) - 1; // 110
+  const fMidX = Math.round(MID_X * SCALE); // 95
+  const fMidZ = Math.round(MID_Z * SCALE); // 67
+  const fPlate = Math.round(PLATE * SCALE); // 100
+  const pStoneTrim = paint('ashlar', PAL.stoneTrim);
+  const pStoneMain = paint('ashlar', PAL.stoneMain);
+  const pWalnut = paint('timber', PAL.walnutDark);
+  const pBrass = paint('metal', PAL.brassGold);
+
+  const southFrame = wallFrame(fg, 'front', fDWall);
+  steppedPier(southFrame, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pStoneMain, trim: pStoneTrim });
+  steppedPier(southFrame, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pStoneMain, trim: pStoneTrim });
+  archRing(southFrame, { center: fMidX, spring: 46, radius: 13, thickness: 3, depth: 3, stone: pStoneTrim, joint: pWalnut });
+
+  const northFrame = wallFrame(fg, 'rear', fC);
+  steppedPier(northFrame, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pStoneMain, trim: pStoneTrim });
+  steppedPier(northFrame, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pStoneMain, trim: pStoneTrim });
+  archRing(northFrame, { center: fMidX, spring: 46, radius: 10, thickness: 2, depth: 2, stone: pStoneTrim, joint: pWalnut });
+
+  const westFrame = wallFrame(fg, 'left', fA);
+  steppedPier(westFrame, { center: fC + 8, base: 3, spring: fPlate - 4, half: 2, stone: pStoneMain, trim: pStoneTrim });
+  steppedPier(westFrame, { center: fDWall - 8, base: 3, spring: fPlate - 4, half: 2, stone: pStoneMain, trim: pStoneTrim });
+  archRing(westFrame, { center: fMidZ, spring: 56, radius: 8, thickness: 2, depth: 2, stone: pStoneTrim, joint: pWalnut });
+
+  const eastFrame = wallFrame(fg, 'right', fB);
+  steppedPier(eastFrame, { center: fC + 8, base: 3, spring: fPlate - 4, half: 2, stone: pStoneMain, trim: pStoneTrim });
+  steppedPier(eastFrame, { center: fDWall - 8, base: 3, spring: fPlate - 4, half: 2, stone: pStoneMain, trim: pStoneTrim });
+  archRing(eastFrame, { center: fMidZ, spring: 56, radius: 8, thickness: 2, depth: 2, stone: pStoneTrim, joint: pWalnut });
+
+  // Fine 6.25cm brass-and-walnut eave corbel dentils, rafter tails & stepped stone plinth ledge
+  for (let fx = fA + 4; fx <= fB - 4; fx += 6) {
+    fg.box(fx, fPlate - 2, fDWall + 1, fx + 2, fPlate, fDWall + 3, pBrass, MAT_METAL);
+    fg.box(fx, fPlate - 2, fC - 3, fx + 2, fPlate, fC - 1, pBrass, MAT_METAL);
+    fg.box(fx, 14, fDWall + 1, fx + 3, 15, fDWall + 2, pStoneTrim);
+    fg.box(fx, 14, fC - 2, fx + 3, 15, fC - 1, pStoneTrim);
+  }
+  for (let fz = fC + 4; fz <= fDWall - 4; fz += 6) {
+    fg.box(fA - 3, fPlate - 2, fz, fA - 1, fPlate, fz + 1, pWalnut);
+    fg.box(fB + 1, fPlate - 2, fz, fB + 3, fPlate, fz + 1, pWalnut);
+  }
+  // Re-clear South atelier portal
+  g.clearBox(MID_X - 11, FLOOR1 + 1, D_WALL - 5, MID_X + 11, FLOOR1 + 32, D_WALL + 4);
+
+  ctx.inspectGrid?.(fg, 'root');
 
   const clothParts = Object.freeze([
     Object.freeze({
@@ -773,7 +857,7 @@ export function build(id = entryId, ctx = {}) {
   ]);
 
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     spec,
     facadePlan,
     interiorMeta,

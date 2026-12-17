@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_catfolk_canopy_walkway_house.js
- * Phase 3 (P3B27 Seat 1) - Catfolk Canopy Walkway House (`c7_homeb_catfolk_canopy_walkway_house`).
+ * Phase 3 (P3B27 Seat 1) - Catfolk Canopy Walkway House (`c7_homeb_catfolk_canopy_walkway_house`, Upgraded to Unified Variant B 0.0625m).
  *
  * Preserves the woodland Catfolk canopy walkway house aesthetic:
  * - Moss-streaked forest boulder footings, gnarled root-buttress corner trunk columns,
@@ -12,8 +12,8 @@
  *   6-connected canopy bough foliage clusters, hanging woven banners and wind-chimes,
  *   and nocturnal vine-basket warm lanterns (`emissive_lamp`).
  * - Fixes `levels_disconnected` with a continuous 1:2 walkable two-flight L-shaped
- *   timber staircase linking 1F (+0.16m) to 2F canopy loft and walkway gallery (+3.28m)
- *   with >= 2.0m headroom and zero floating voxels.
+ *   timber staircase linking 1F to 2F canopy loft and walkway gallery with >= 2.0m
+ *   headroom and zero floating voxels.
  */
 
 import {
@@ -24,26 +24,34 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_catfolk_canopy_walkway_house';
 
-const VS = 0.08;
-const GRID_W = 128;
-const GRID_H = 126;
-const GRID_D = 112;
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
+
+const VS = 0.0625;
+const GRID_W = 164;
+const GRID_H = 162;
+const GRID_D = 144;
 
 const GRADE = 0;
-const FLOOR1 = 2; // +0.16m
-const FLOOR2 = 41; // +3.28m (39 voxels = 3.12m rise)
-const PLATE = 78; // +6.24m (37 voxels = 2.96m 2F height)
-const RIDGE = 112; // +8.96m
+const FLOOR1 = sc(2); // +0.1875m
+const FLOOR2 = sc(41); // +3.25m
+const PLATE = sc(78); // +6.25m
+const RIDGE = sc(112); // +8.9375m
 
-const A = 20;
-const B = 108;
-const C = 18;
-const D_WALL = 86;
-const MID_X = 64;
-const WT = 4;
+const A = sc(20);
+const B = sc(108);
+const C = sc(18);
+const D_WALL = sc(86);
+const MID_X = sc(64);
+const WT = 5;
 
 const FRONT_DOOR_NODE = 'catfolk_entry_door_leaf';
 const WINDCHIME_NODE = 'catfolk_windchime_frame';
@@ -59,8 +67,8 @@ const toZ = (cz) => +(cz * VS - HALF_D_M).toFixed(4);
 
 const FLOOR1_M = toY(FLOOR1);
 const FLOOR2_M = toY(FLOOR2);
-const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4); // 3.12m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 2.96m
+const STORY1_M = +((FLOOR2 - FLOOR1) * VS).toFixed(4);
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4);
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -88,16 +96,16 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(21 * VS).toFixed(4),
-    height: +(31 * VS).toFixed(4),
+    width: +(sc(21) * VS).toFixed(4),
+    height: +(sc(31) * VS).toFixed(4),
   }),
   doorBaseY: FLOOR1_M,
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1,
     cellZ: D_WALL,
-    widthCells: 21,
-    heightCells: 31,
+    widthCells: sc(21),
+    heightCells: sc(31),
   }),
   footprintMeters: Object.freeze([
     +((B - A - WT * 2) * VS).toFixed(4),
@@ -129,7 +137,7 @@ export const kineticParts = Object.freeze([
     node: FRONT_DOOR_NODE,
     kind: 'hinged_door',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toX(54), FLOOR1_M, toZ(D_WALL - 4)]),
+    pivot: Object.freeze([toX(sc(54)), FLOOR1_M, toZ(D_WALL - WT)]),
     minAngleRad: 0,
     maxAngleRad: 1.45,
     speedRadPerSec: 1.6,
@@ -139,7 +147,7 @@ export const kineticParts = Object.freeze([
     node: WINDCHIME_NODE,
     kind: 'pendulum',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toX(MID_X), toY(PLATE - 4), toZ(96)]),
+    pivot: Object.freeze([toX(MID_X), toY(PLATE - sc(4)), toZ(sc(96))]),
     amplitudeRad: 0.14,
     speedRadPerSec: 1.4,
   }),
@@ -148,7 +156,7 @@ export const kineticParts = Object.freeze([
     node: HAMMOCK_NODE,
     kind: 'pendulum',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(36), toY(FLOOR2 + 9), toZ(35)]),
+    pivot: Object.freeze([toX(sc(36)), toY(FLOOR2 + sc(9)), toZ(sc(35))]),
     amplitudeRad: 0.11,
     speedRadPerSec: 1.1,
   }),
@@ -157,7 +165,7 @@ export const kineticParts = Object.freeze([
     node: CHEST_NODE,
     kind: 'hinged_lid',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toX(30), toY(FLOOR1 + 9), toZ(24)]),
+    pivot: Object.freeze([toX(sc(30)), toY(FLOOR1 + sc(9)), toZ(sc(24))]),
     minAngleRad: 0,
     maxAngleRad: 1.25,
     speedRadPerSec: 1.5,
@@ -177,45 +185,45 @@ export const furnishingMeta = Object.freeze({
       id: 'entry_front',
       kind: 'portal',
       position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL + sc(10)) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL - 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: FLOOR1_M, z: toZ(D_WALL - sc(8)) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'reception_counter',
       kind: 'counter',
-      position: Object.freeze({ x: toX(37), y: FLOOR1_M, z: toZ(65) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(37), y: FLOOR1_M, z: toZ(74) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(37), y: FLOOR1_M, z: toZ(68) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(37), y: FLOOR1_M, z: toZ(76) }) }),
+      position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(65)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(74)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(68)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(76)) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'tea_hearth',
       kind: 'station',
-      position: Object.freeze({ x: toX(37), y: FLOOR1_M, z: toZ(54) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(46), y: FLOOR1_M, z: toZ(54) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(41), y: FLOOR1_M, z: toZ(54) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(48), y: FLOOR1_M, z: toZ(54) }) }),
+      position: Object.freeze({ x: toX(sc(37)), y: FLOOR1_M, z: toZ(sc(54)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(46)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(41)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(48)), y: FLOOR1_M, z: toZ(sc(54)) }) }),
       facingDeg: 270,
     }),
     Object.freeze({
       id: 'rattan_storage',
       kind: 'storage',
-      position: Object.freeze({ x: toX(30), y: FLOOR1_M, z: toZ(29) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(30), y: FLOOR1_M, z: toZ(38) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(30), y: FLOOR1_M, z: toZ(34) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(30), y: FLOOR1_M, z: toZ(40) }) }),
+      position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(29)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(38)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(34)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(30)), y: FLOOR1_M, z: toZ(sc(40)) }) }),
       facingDeg: 180,
     }),
     Object.freeze({
       id: 'hammock_loft',
       kind: 'rest',
-      position: Object.freeze({ x: toX(36), y: FLOOR2_M, z: toZ(35) }),
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: FLOOR2_M, z: toZ(44) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: FLOOR2_M, z: toZ(38) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(36), y: FLOOR2_M, z: toZ(46) }) }),
+      position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(35)) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(44)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(38)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toX(sc(36)), y: FLOOR2_M, z: toZ(sc(46)) }) }),
       facingDeg: 180,
     }),
   ]),
@@ -229,7 +237,7 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'entry_front',
       node: FRONT_DOOR_NODE,
-      at: Object.freeze([toX(MID_X), toY(FLOOR1 + 15), toZ(D_WALL)]),
+      at: Object.freeze([toX(MID_X), toY(FLOOR1 + sc(15)), toZ(D_WALL)]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -237,7 +245,7 @@ export const atomicSpec = Object.freeze({
       kind: 'counter',
       socket: 'reception_counter',
       node: WINDCHIME_NODE,
-      at: Object.freeze([toX(37), toY(FLOOR1 + 11), toZ(65)]),
+      at: Object.freeze([toX(sc(37)), toY(FLOOR1 + sc(11)), toZ(sc(65))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
     Object.freeze({
@@ -245,7 +253,7 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       socket: 'tea_hearth',
       node: WINDCHIME_NODE,
-      at: Object.freeze([toX(37), toY(FLOOR1 + 6), toZ(54)]),
+      at: Object.freeze([toX(sc(37)), toY(FLOOR1 + sc(6)), toZ(sc(54))]),
       rotation: Object.freeze([0, 0.7071, 0, 0.7071]),
       domain: 'woodland_tea',
     }),
@@ -254,7 +262,7 @@ export const atomicSpec = Object.freeze({
       kind: 'storage',
       socket: 'rattan_storage',
       node: CHEST_NODE,
-      at: Object.freeze([toX(30), toY(FLOOR1 + 8), toZ(29)]),
+      at: Object.freeze([toX(sc(30)), toY(FLOOR1 + sc(8)), toZ(sc(29))]),
       rotation: Object.freeze([0, 0, 0, 1]),
       accepts: Object.freeze(['herb', 'fish', 'woven_cloth', 'provision']),
       slots: 12,
@@ -264,7 +272,7 @@ export const atomicSpec = Object.freeze({
       kind: 'rest',
       socket: 'hammock_loft',
       node: HAMMOCK_NODE,
-      at: Object.freeze([toX(36), toY(FLOOR2 + 8), toZ(35)]),
+      at: Object.freeze([toX(sc(36)), toY(FLOOR2 + sc(8)), toZ(sc(35))]),
       rotation: Object.freeze([0, 0, 0, 1]),
     }),
   ]),
@@ -272,11 +280,11 @@ export const atomicSpec = Object.freeze({
 
 function makeMossStone(loHex, hiHex) {
   const base = paint('ashlar', hiHex);
-  const dark = shadeColorHex(loHex, 0.88);
+  const dark = paint('ashlar', shadeColorHex(loHex, 0.88));
   return (x, y, z) => {
-    const course = Math.floor(y / 5);
+    const course = Math.floor(y / 6);
     const seam = (((x + z + course * 5) % 11) + 11) % 11;
-    if (y % 5 === 0 || seam === 0) return dark;
+    if (y % 6 === 0 || seam === 0) return dark(x, y, z);
     return base(x, y, z);
   };
 }
@@ -301,14 +309,15 @@ function makeMetal(hex) {
   return (x, y, z) => base(x, y, z);
 }
 
-function makeFoliage(hexA, hexB) {
-  const dark = shadeColorHex(hexA, 0.9);
-  const light = shadeColorHex(hexB, 1.05);
+function makeFoliage(hexA, hexB, hexC) {
+  const pA = paint('tile', hexA);
+  const pB = paint('tile', hexB);
+  const pC = paint('tile', hexC);
   return (x, y, z) => {
-    const h = (((x * 13 + y * 7 + z * 17) % 5) + 5) % 5;
-    if (h === 0) return dark;
-    if (h === 4) return light;
-    return hexA;
+    const h = (((x * 13 + y * 7 + z * 17) % 7) + 7) % 7;
+    if (h === 0 || h === 1) return pC(x, y, z);
+    if (h === 5 || h === 6) return pB(x, y, z);
+    return pA(x, y, z);
   };
 }
 
@@ -395,11 +404,13 @@ function buildMainStructure(g, pal, glassPanes) {
     boulderFoot,
     barkLog,
     honeyCedar,
+    cedarShade,
     rattan,
     barkPlaster,
     floorTimber,
     mossShingle,
     woodShingle,
+    lichenShingle,
     foliage,
     brass,
     hammockCloth,
@@ -408,28 +419,28 @@ function buildMainStructure(g, pal, glassPanes) {
   } = pal;
 
   // 1. Grounded Moss-Boulder & Stilt Platform Plinth (y = 0..FLOOR1)
-  g.box(A - 3, 0, C - 3, B + 3, 1, D_WALL + 3, boulderFoot);
-  g.box(A - 2, 1, C - 2, B + 2, FLOOR1, D_WALL + 2, mossStone);
+  g.box(A - sc(3), 0, C - sc(3), B + sc(3), 1, D_WALL + sc(3), boulderFoot);
+  g.box(A - sc(2), 1, C - sc(2), B + sc(2), FLOOR1, D_WALL + sc(2), mossStone);
   g.box(A + WT, FLOOR1, C + WT, B - WT, FLOOR1, D_WALL - WT, floorTimber);
 
-  // Front grounded timber stilt porch deck (z = D_WALL+2..100) + entry steps (z = 101..104)
-  g.box(A - 6, 0, D_WALL + 2, B + 6, 1, 100, boulderFoot);
-  g.box(A - 6, FLOOR1, D_WALL + 2, B + 6, FLOOR1, 100, floorTimber);
-  g.box(MID_X - 14, 0, 101, MID_X + 14, 1, 102, mossStone);
-  g.box(MID_X - 14, 0, 103, MID_X + 14, 0, 104, mossStone);
+  // Front grounded timber stilt porch deck + entry steps
+  g.box(A - sc(6), 0, D_WALL + 2, B + sc(6), 1, sc(100), boulderFoot);
+  g.box(A - sc(6), FLOOR1, D_WALL + 2, B + sc(6), FLOOR1, sc(100), floorTimber);
+  g.box(MID_X - sc(14), 0, sc(101), MID_X + sc(14), 1, sc(102), mossStone);
+  g.box(MID_X - sc(14), 0, sc(103), MID_X + sc(14), 0, sc(104), mossStone);
 
   // 2. Four Gnarled Root-Buttress Trunk Columns grounded solidly down to y = 0
   const corners = [
-    [A - 2, C - 2, -1, -1],
-    [B + 2, C - 2, 1, -1],
-    [A - 2, D_WALL + 2, -1, 1],
-    [B + 2, D_WALL + 2, 1, 1],
+    [A - sc(2), C - sc(2), -1, -1],
+    [B + sc(2), C - sc(2), 1, -1],
+    [A - sc(2), D_WALL + sc(2), -1, 1],
+    [B + sc(2), D_WALL + sc(2), 1, 1],
   ];
   for (const [cx, cz, sx, sz] of corners) {
-    g.box(cx - 4, 0, cz - 4, cx + 4, 7, cz + 4, boulderFoot);
-    g.box(cx - 3, 4, cz - 3, cx + 3, PLATE + 4, cz + 3, barkLog);
-    g.box(cx + sx * 3, 0, cz - 2, cx + sx * 6, 10, cz + 2, barkLog);
-    g.box(cx - 2, 0, cz + sz * 3, cx + 2, 10, cz + sz * 6, barkLog);
+    g.box(cx - sc(4), 0, cz - sc(4), cx + sc(4), sc(7), cz + sc(4), boulderFoot);
+    g.box(cx - sc(3), sc(4), cz - sc(3), cx + sc(3), PLATE + sc(4), cz + sc(3), barkLog);
+    g.box(cx + sx * sc(3), 0, cz - sc(2), cx + sx * sc(6), sc(10), cz + sc(2), barkLog);
+    g.box(cx - sc(2), 0, cz + sz * sc(3), cx + sc(2), sc(10), cz + sz * sc(6), barkLog);
   }
 
   // 3. Main 2-Story Hollow Walkable Shell
@@ -438,11 +449,11 @@ function buildMainStructure(g, pal, glassPanes) {
   g.box(A, FLOOR1, C, A + WT, FLOOR2, D_WALL, honeyCedar);
   g.box(B - WT, FLOOR1, C, B, FLOOR2, D_WALL, honeyCedar);
 
-  // 2F Floor Slab + Wrap-Around Cantilevered Canopy Walkway Gallery (y = 39..41)
-  g.box(12, FLOOR2 - 2, C - 2, B + 8, FLOOR2, 98, floorTimber);
+  // 2F Floor Slab + Wrap-Around Cantilevered Canopy Walkway Gallery
+  g.box(sc(12), FLOOR2 - 2, C - sc(2), B + sc(8), FLOOR2, sc(98), floorTimber);
   g.clearBox(A + WT + 1, FLOOR2 + 1, C + WT + 1, B - WT - 1, PLATE - 2, D_WALL - WT - 1);
 
-  // 2F cream-bark plaster walls (y = FLOOR2+1..PLATE)
+  // 2F cream-bark plaster walls
   g.box(A, FLOOR2 + 1, C, B, PLATE, C + WT, barkPlaster);
   g.box(A, FLOOR2 + 1, D_WALL - WT, B, PLATE, D_WALL, barkPlaster);
   g.box(A, FLOOR2 + 1, C, A + WT, PLATE, D_WALL, barkPlaster);
@@ -456,187 +467,263 @@ function buildMainStructure(g, pal, glassPanes) {
   g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D_WALL + 2, barkLog);
   g.clearBox(A + WT + 1, PLATE - 2, C + WT + 1, B - WT - 1, PLATE + 1, D_WALL - WT - 1);
 
-  for (let tx = A + 14; tx <= B - 14; tx += 15) {
+  for (let tx = A + sc(14); tx <= B - sc(14); tx += sc(15)) {
     g.box(tx - 1, FLOOR1 + 1, D_WALL - 1, tx + 1, PLATE, D_WALL + 1, barkLog);
     g.box(tx - 1, FLOOR1 + 1, C - 1, tx + 1, PLATE, C + 1, barkLog);
   }
-  for (let tz = C + 14; tz <= D_WALL - 14; tz += 16) {
+  for (let tz = C + sc(14); tz <= D_WALL - sc(14); tz += sc(16)) {
     g.box(A - 1, FLOOR1 + 1, tz - 1, A + 1, PLATE, tz + 1, barkLog);
     g.box(B - 1, FLOOR1 + 1, tz - 1, B + 1, PLATE, tz + 1, barkLog);
   }
 
-  // 4. Grounded Woodland Stilt Pilings & Corbels Supporting Canopy Walkway Gallery
-  const frontPostsX = [14, 34, 50, 78, 94, 114];
-  for (const px of frontPostsX) {
-    g.box(px - 2, 0, 95, px + 2, 4, 99, boulderFoot);
-    g.box(px - 1, 2, 96, px + 1, PLATE - 2, 98, barkLog);
+  // 3b. 6.25cm ArchitecturalRelief: molded sill/plinth courses, stepped woodland piers & portal arches
+  const front = wallFrame(g, 'front', D_WALL);
+  const rear = wallFrame(g, 'rear', C);
+  const left = wallFrame(g, 'left', A);
+  const right = wallFrame(g, 'right', B);
+
+  for (const [st, u0, u1] of [
+    [front, A, B],
+    [rear, A, B],
+    [left, C, D_WALL],
+    [right, C, D_WALL],
+  ]) {
+    st(u0, FLOOR1 + 1, 1, u1, FLOOR1 + 4, 1, mossStone);
+    st(u0, FLOOR1 + 5, 1, u1, FLOOR1 + 5, 1, cedarShade);
+    st(u0, PLATE - 4, 1, u1, PLATE - 3, 1, rattan);
   }
-  for (const pz of [22, 44, 66, 84]) {
-    g.box(12, 0, pz - 2, 16, 4, pz + 2, boulderFoot);
-    g.box(13, 2, pz - 1, 15, FLOOR2 + 12, pz + 1, barkLog);
-    g.box(112, 0, pz - 2, 116, 4, pz + 2, boulderFoot);
-    g.box(113, 2, pz - 1, 115, FLOOR2 + 12, pz + 1, barkLog);
+  steppedPier(front, { center: A + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(front, { center: B - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(rear, { center: A + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(rear, { center: B - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(left, { center: C + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(left, { center: D_WALL - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(right, { center: C + 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+  steppedPier(right, { center: D_WALL - 6, base: FLOOR1 + 1, spring: FLOOR2 - 2, half: 2, stone: mossStone, trim: boulderFoot });
+
+  // 6.25cm timber eave dentils, wainscot battens & 2F half-timbered cornice ribs
+  for (const [st, u0, u1] of [
+    [front, A + 4, B - 4],
+    [rear, A + 4, B - 4],
+    [left, C + 4, D_WALL - 4],
+    [right, C + 4, D_WALL - 4],
+  ]) {
+    for (let u = u0; u <= u1 - 1; u += 4) {
+      st(u, FLOOR2 - 4, 1, u + 1, FLOOR2 - 3, 2, cedarShade);
+      st(u, PLATE - 5, 1, u + 1, PLATE - 4, 2, barkLog);
+      st(u, FLOOR1 + 6, 1, u, FLOOR1 + 11, 1, cedarShade);
+    }
+    st(u0, FLOOR1 + 12, 1, u1, FLOOR1 + 12, 1, rattan);
+    st(u0, FLOOR2 + 2, 1, u1, FLOOR2 + 3, 1, cedarShade);
   }
 
-  for (const px of [24, 42, 86, 104]) {
-    for (let k = 0; k < 10; k += 1) {
-      g.box(px - 1, FLOOR2 - 12 + k, D_WALL + 1 + k, px + 1, FLOOR2 - 10 + k, D_WALL + 3 + k, barkLog);
+  // 4. Grounded Woodland Stilt Pilings & Corbels Supporting Canopy Walkway Gallery
+  const frontPostsX = [sc(14), sc(34), sc(50), sc(78), sc(94), sc(114)];
+  for (const px of frontPostsX) {
+    g.box(px - 2, 0, sc(95), px + 2, sc(4), sc(99), boulderFoot);
+    g.box(px - 1, 2, sc(96), px + 1, PLATE - 2, sc(98), barkLog);
+  }
+  for (const pz of [sc(22), sc(44), sc(66), sc(84)]) {
+    g.box(sc(12), 0, pz - 2, sc(16), sc(4), pz + 2, boulderFoot);
+    g.box(sc(13), 2, pz - 1, sc(15), FLOOR2 + sc(12), pz + 1, barkLog);
+    g.box(sc(112), 0, pz - 2, sc(116), sc(4), pz + 2, boulderFoot);
+    g.box(sc(113), 2, pz - 1, sc(115), FLOOR2 + sc(12), pz + 1, barkLog);
+  }
+
+  for (const px of [sc(24), sc(42), sc(86), sc(104)]) {
+    for (let k = 0; k < sc(10); k += 1) {
+      g.box(px - 1, FLOOR2 - sc(12) + k, D_WALL + 1 + k, px + 1, FLOOR2 - sc(10) + k, D_WALL + 3 + k, barkLog);
     }
   }
-  g.box(12, PLATE - 4, 95, 116, PLATE - 2, 99, barkLog);
+  g.box(sc(12), PLATE - sc(4), sc(95), sc(116), PLATE - 2, sc(99), barkLog);
   for (const px of frontPostsX) {
-    g.box(px - 1, PLATE - 4, D_WALL, px + 1, PLATE - 2, 98, barkLog);
+    g.box(px - 1, PLATE - sc(4), D_WALL, px + 1, PLATE - 2, sc(98), barkLog);
   }
 
   // Woven-rattan & bamboo walkway railings around the 2F canopy gallery
-  g.box(13, FLOOR2 + 10, 97, 115, FLOOR2 + 11, 98, rattan);
-  g.box(13, FLOOR2 + 5, 97, 115, FLOOR2 + 6, 98, rattan);
-  g.box(13, FLOOR2 + 1, 97, 115, FLOOR2 + 2, 98, barkLog);
-  for (let rx = 16; rx <= 112; rx += 6) {
-    g.box(rx, FLOOR2 + 1, 97, rx + 1, FLOOR2 + 10, 98, rattan);
+  g.box(sc(13), FLOOR2 + sc(10), sc(97), sc(115), FLOOR2 + sc(11), sc(98), rattan);
+  g.box(sc(13), FLOOR2 + sc(5), sc(97), sc(115), FLOOR2 + sc(6), sc(98), rattan);
+  g.box(sc(13), FLOOR2 + 1, sc(97), sc(115), FLOOR2 + 2, sc(98), barkLog);
+  for (let rx = sc(15); rx <= sc(113); rx += 4) {
+    g.box(rx, FLOOR2 + 1, sc(97), rx + 1, FLOOR2 + sc(10), sc(98), (rx % 8 === 0) ? barkLog : rattan);
+    if (rx + 2 <= sc(113)) {
+      g.box(rx + 2, FLOOR2 + 3, sc(97), rx + 2, FLOOR2 + 4, sc(97), cedarShade);
+      g.box(rx + 2, FLOOR2 + 8, sc(97), rx + 2, FLOOR2 + 9, sc(97), cedarShade);
+    }
   }
-  g.box(13, FLOOR2 + 10, 18, 14, FLOOR2 + 11, 97, rattan);
-  g.box(13, FLOOR2 + 5, 18, 14, FLOOR2 + 6, 97, rattan);
-  g.box(13, FLOOR2 + 1, 18, 14, FLOOR2 + 2, 97, barkLog);
-  for (let rz = 20; rz <= 94; rz += 6) {
-    g.box(13, FLOOR2 + 1, rz, 14, FLOOR2 + 10, rz + 1, rattan);
+  g.box(sc(13), FLOOR2 + sc(10), sc(18), sc(14), FLOOR2 + sc(11), sc(97), rattan);
+  g.box(sc(13), FLOOR2 + sc(5), sc(18), sc(14), FLOOR2 + sc(6), sc(97), rattan);
+  g.box(sc(13), FLOOR2 + 1, sc(18), sc(14), FLOOR2 + 2, sc(97), barkLog);
+  for (let rz = sc(19); rz <= sc(95); rz += 4) {
+    g.box(sc(13), FLOOR2 + 1, rz, sc(14), FLOOR2 + sc(10), rz + 1, (rz % 8 === 0) ? barkLog : rattan);
   }
-  g.box(114, FLOOR2 + 10, 18, 115, FLOOR2 + 11, 97, rattan);
-  g.box(114, FLOOR2 + 5, 18, 115, FLOOR2 + 6, 97, rattan);
-  g.box(114, FLOOR2 + 1, 18, 115, FLOOR2 + 2, 97, barkLog);
-  for (let rz = 20; rz <= 94; rz += 6) {
-    g.box(114, FLOOR2 + 1, rz, 115, FLOOR2 + 10, rz + 1, rattan);
+  g.box(sc(114), FLOOR2 + sc(10), sc(18), sc(115), FLOOR2 + sc(11), sc(97), rattan);
+  g.box(sc(114), FLOOR2 + sc(5), sc(18), sc(115), FLOOR2 + sc(6), sc(97), rattan);
+  g.box(sc(114), FLOOR2 + 1, sc(18), sc(115), FLOOR2 + 2, sc(97), barkLog);
+  for (let rz = sc(19); rz <= sc(95); rz += 4) {
+    g.box(sc(114), FLOOR2 + 1, rz, sc(115), FLOOR2 + sc(10), rz + 1, (rz % 8 === 0) ? barkLog : rattan);
   }
 
-  // 5. Walkable 1:2 L-Shaped Interior Timber Staircase (FLOOR1 = 2 -> FLOOR2 = 41)
-  g.clearBox(58, FLOOR2 - 2, 22, 104, FLOOR2 + 2, 75);
+  // 5. Walkable 1:2 L-Shaped Interior Timber Staircase (FLOOR1 -> FLOOR2)
+  const stZ0 = C + WT + 1;
+  const stZ1 = sc(35);
+  const stXEnd = B - WT - 1;
+  const f1Steps = 25;
+  const midY = FLOOR1 + f1Steps; // 28
+  const f2Steps = FLOOR2 - midY; // 24
+  const f1XStart = sc(42);
+  const midX0 = f1XStart + f1Steps * 2; // 104
+  const f2ZStart = stZ1 + 3;
+  const f2ZEnd = f2ZStart + f2Steps * 2 - 1;
 
-  for (let s = 0; s < 20; s += 1) {
+  g.clearBox(sc(58), FLOOR2 - 2, stZ0, stXEnd, FLOOR2 + 2, f2ZEnd);
+
+  for (let s = 0; s < f1Steps; s += 1) {
     const sy = FLOOR1 + 1 + s;
-    const sx0 = 42 + s * 2;
-    g.box(sx0, FLOOR1, 22, sx0 + 1, sy, 35, floorTimber);
-    g.box(sx0, sy, 22, sx0 + 1, sy, 22, barkLog);
-    g.box(sx0, sy, 35, sx0 + 1, sy, 35, barkLog);
+    const sx0 = f1XStart + s * 2;
+    g.box(sx0, FLOOR1, stZ0, sx0 + 1, sy, stZ1, floorTimber);
+    g.box(sx0, sy, stZ0, sx0 + 1, sy, stZ0, barkLog);
+    g.box(sx0, sy, stZ1, sx0 + 1, sy, stZ1, barkLog);
   }
-  g.box(82, FLOOR1, 22, 103, 22, 37, floorTimber);
-  for (let s = 0; s < 19; s += 1) {
-    const sy = 23 + s;
-    const sz0 = 38 + s * 2;
-    g.box(89, FLOOR1, sz0, 103, sy, sz0 + 1, floorTimber);
-    g.box(89, sy, sz0, 89, sy, sz0 + 1, barkLog);
-    g.box(103, sy, sz0, 103, sy, sz0 + 1, barkLog);
+  g.box(midX0, FLOOR1, stZ0, stXEnd, midY, f2ZStart - 1, floorTimber);
+  for (let s = 0; s < f2Steps; s += 1) {
+    const sy = midY + 1 + s;
+    const sz0 = f2ZStart + s * 2;
+    g.box(sc(89), FLOOR1, sz0, stXEnd, sy, sz0 + 1, floorTimber);
+    g.box(sc(89), sy, sz0, sc(89), sy, sz0 + 1, barkLog);
+    g.box(stXEnd, sy, sz0, stXEnd, sy, sz0 + 1, barkLog);
   }
-  g.box(86, FLOOR2 - 2, 76, 104, FLOOR2, 82, floorTimber);
+  g.box(sc(86), FLOOR2 - 2, f2ZEnd + 1, stXEnd, FLOOR2, D_WALL - WT - 1, floorTimber);
 
-  g.box(57, FLOOR2 + 1, 22, 58, FLOOR2 + 11, 23, barkLog);
-  g.box(57, FLOOR2 + 1, 74, 58, FLOOR2 + 11, 76, barkLog);
-  g.box(86, FLOOR2 + 1, 75, 87, FLOOR2 + 11, 76, barkLog);
-  g.box(57, FLOOR2 + 10, 22, 58, FLOOR2 + 11, 76, rattan);
-  g.box(57, FLOOR2 + 5, 22, 58, FLOOR2 + 6, 76, rattan);
-  g.box(57, FLOOR2 + 10, 75, 87, FLOOR2 + 11, 76, rattan);
-  g.box(57, FLOOR2 + 5, 75, 87, FLOOR2 + 6, 76, rattan);
-  for (let rz = 28; rz <= 70; rz += 7) {
-    g.box(57, FLOOR2 + 1, rz, 58, FLOOR2 + 10, rz + 1, rattan);
+  g.box(sc(57), FLOOR2 + 1, stZ0, sc(58), FLOOR2 + sc(11), stZ0 + 1, barkLog);
+  g.box(sc(57), FLOOR2 + 1, f2ZEnd, sc(58), FLOOR2 + sc(11), f2ZEnd + 1, barkLog);
+  g.box(sc(86), FLOOR2 + 1, f2ZEnd, sc(87), FLOOR2 + sc(11), f2ZEnd + 1, barkLog);
+  g.box(sc(57), FLOOR2 + sc(10), stZ0, sc(58), FLOOR2 + sc(11), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(5), stZ0, sc(58), FLOOR2 + sc(6), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(10), f2ZEnd, sc(87), FLOOR2 + sc(11), f2ZEnd + 1, rattan);
+  g.box(sc(57), FLOOR2 + sc(5), f2ZEnd, sc(87), FLOOR2 + sc(6), f2ZEnd + 1, rattan);
+  for (let rz = stZ0 + 6; rz <= f2ZEnd - 4; rz += sc(7)) {
+    g.box(sc(57), FLOOR2 + 1, rz, sc(58), FLOOR2 + sc(10), rz + 1, rattan);
   }
-  for (let rx = 64; rx <= 82; rx += 6) {
-    g.box(rx, FLOOR2 + 1, 75, rx + 1, FLOOR2 + 10, 76, rattan);
+  for (let rx = sc(64); rx <= sc(82); rx += sc(6)) {
+    g.box(rx, FLOOR2 + 1, f2ZEnd, rx + 1, FLOOR2 + sc(10), f2ZEnd + 1, rattan);
   }
 
-  // 6. Carve True Walkable Doorways (Zero glass in passage)
-  g.box(52, FLOOR1, D_WALL - 1, 53, 35, D_WALL + 2, barkLog);
-  g.box(75, FLOOR1, D_WALL - 1, 76, 35, D_WALL + 2, barkLog);
-  g.box(51, 34, D_WALL - 1, 77, 37, D_WALL + 3, barkLog);
-  g.box(55, 36, D_WALL + 2, 73, 37, D_WALL + 3, brass);
-  g.clearBox(54, FLOOR1 + 1, D_WALL - WT - 1, 74, 33, D_WALL + 3);
+  // 6. Carve True Walkable Doorways + ArchitecturalRelief Arch Rings (Zero glass in passage)
+  archRing(front, {
+    center: MID_X,
+    spring: FLOOR1 + sc(18),
+    radius: sc(11),
+    thickness: 3,
+    depth: 3,
+    stone: barkLog,
+    joint: boulderFoot,
+    key: brass,
+  });
+  g.box(sc(52), FLOOR1, D_WALL - 1, sc(53), sc(35), D_WALL + 2, barkLog);
+  g.box(sc(75), FLOOR1, D_WALL - 1, sc(76), sc(35), D_WALL + 2, barkLog);
+  g.clearBox(sc(54), FLOOR1 + 1, D_WALL - WT - 1, sc(74), FLOOR1 + sc(31), D_WALL + 4);
 
-  g.box(54, FLOOR2 + 1, D_WALL - 1, 55, FLOOR2 + 29, D_WALL + 2, barkLog);
-  g.box(73, FLOOR2 + 1, D_WALL - 1, 74, FLOOR2 + 29, D_WALL + 2, barkLog);
-  g.box(53, FLOOR2 + 28, D_WALL - 1, 75, FLOOR2 + 30, D_WALL + 2, barkLog);
-  g.clearBox(56, FLOOR2 + 1, D_WALL - WT - 1, 72, FLOOR2 + 27, D_WALL + 3);
+  archRing(front, {
+    center: MID_X,
+    spring: FLOOR2 + sc(17),
+    radius: sc(9),
+    thickness: 2,
+    depth: 2,
+    stone: barkLog,
+    joint: boulderFoot,
+    key: brass,
+  });
+  g.box(sc(54), FLOOR2 + 1, D_WALL - 1, sc(55), FLOOR2 + sc(29), D_WALL + 2, barkLog);
+  g.box(sc(73), FLOOR2 + 1, D_WALL - 1, sc(74), FLOOR2 + sc(29), D_WALL + 2, barkLog);
+  g.clearBox(sc(56), FLOOR2 + 1, D_WALL - WT - 1, sc(72), FLOOR2 + sc(27), D_WALL + 4);
 
   // 7. Timber-Lattice Windows with Warm Nocturnal Glass Panes (12 panes)
+  const hw6 = sc(6);
+  const hw7 = sc(7);
+  const wh15 = sc(15);
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 36, y0: 14, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(36), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 92, y0: 14, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(92), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'x', wallOuter: A, inwardSign: 1, centerU: 52, y0: 14, halfU: 7, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'x', wallOuter: A, inwardSign: 1, centerU: sc(52), y0: sc(14), halfU: hw7, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'x', wallOuter: B, inwardSign: -1, centerU: 60, y0: 14, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'x', wallOuter: B, inwardSign: -1, centerU: sc(60), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 36, y0: 14, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(36), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 88, y0: 14, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(88), y0: sc(14), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 36, y0: FLOOR2 + 11, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(36), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: 92, y0: FLOOR2 + 11, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: D_WALL, inwardSign: -1, centerU: sc(92), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'x', wallOuter: A, inwardSign: 1, centerU: 52, y0: FLOOR2 + 11, halfU: 7, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'x', wallOuter: A, inwardSign: 1, centerU: sc(52), y0: FLOOR2 + sc(11), halfU: hw7, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'x', wallOuter: B, inwardSign: -1, centerU: 52, y0: FLOOR2 + 11, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'x', wallOuter: B, inwardSign: -1, centerU: sc(52), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 40, y0: FLOOR2 + 11, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(40), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
   addWindowCutout(g, glassPanes, {
-    axis: 'z', wallOuter: C, inwardSign: 1, centerU: 84, y0: FLOOR2 + 11, halfU: 6, height: 15, frameFn: barkLog, mullionFn: rattan,
+    axis: 'z', wallOuter: C, inwardSign: 1, centerU: sc(84), y0: FLOOR2 + sc(11), halfU: hw6, height: wh15, frameFn: barkLog, mullionFn: rattan,
   });
 
   // 8. Interior Furnishings (All grounded solidly on FLOOR1 or FLOOR2)
-  g.box(46, FLOOR1, 56, 80, FLOOR1, 76, ochreCloth);
-  g.box(50, FLOOR1, 60, 76, FLOOR1, 72, hammockCloth);
+  g.box(sc(46), FLOOR1, sc(56), sc(80), FLOOR1, sc(76), ochreCloth);
+  g.box(sc(50), FLOOR1, sc(60), sc(76), FLOOR1, sc(72), hammockCloth);
 
-  g.box(29, FLOOR1 + 1, 43, 31, FLOOR2 - 3, 45, barkLog);
-  g.box(25, 11, 41, 33, 12, 47, rattan);
-  g.box(28, 21, 40, 36, 22, 47, rattan);
-  g.box(25, 30, 42, 33, 31, 48, rattan);
+  g.box(sc(29), FLOOR1 + 1, sc(43), sc(31), FLOOR2 - 3, sc(45), barkLog);
+  g.box(sc(25), sc(11), sc(41), sc(33), sc(12), sc(47), rattan);
+  g.box(sc(28), sc(21), sc(40), sc(36), sc(22), sc(47), rattan);
+  g.box(sc(25), sc(30), sc(42), sc(33), sc(31), sc(48), rattan);
 
-  g.box(26, FLOOR1 + 1, 63, 46, FLOOR1 + 10, 68, honeyCedar);
-  g.box(25, FLOOR1 + 11, 62, 47, FLOOR1 + 12, 69, rattan);
+  g.box(sc(26), FLOOR1 + 1, sc(63), sc(46), FLOOR1 + sc(10), sc(68), honeyCedar);
+  g.box(sc(25), FLOOR1 + sc(11), sc(62), sc(47), FLOOR1 + sc(12), sc(69), rattan);
 
-  g.box(34, FLOOR1 + 1, 51, 40, FLOOR1 + 5, 57, mossStone);
-  g.box(35, FLOOR1 + 6, 52, 39, FLOOR1 + 6, 56, barkLog);
-  g.box(36, FLOOR1 + 7, 53, 38, FLOOR1 + 7, 55, lamp, 'emissive_lamp');
+  g.box(sc(34), FLOOR1 + 1, sc(51), sc(40), FLOOR1 + sc(5), sc(57), mossStone);
+  g.box(sc(35), FLOOR1 + sc(6), sc(52), sc(39), FLOOR1 + sc(6), sc(56), barkLog);
+  g.box(sc(36), FLOOR1 + sc(7), sc(53), sc(38), FLOOR1 + sc(7), sc(55), lamp, 'emissive_lamp');
 
-  g.box(26, FLOOR2 + 1, 33, 28, FLOOR2 + 14, 37, barkLog);
-  g.box(44, FLOOR2 + 1, 33, 46, FLOOR2 + 14, 37, barkLog);
-  g.box(26, FLOOR2 + 1, 34, 46, FLOOR2 + 3, 36, barkLog);
+  g.box(sc(26), FLOOR2 + 1, sc(33), sc(28), FLOOR2 + sc(14), sc(37), barkLog);
+  g.box(sc(44), FLOOR2 + 1, sc(33), sc(46), FLOOR2 + sc(14), sc(37), barkLog);
+  g.box(sc(26), FLOOR2 + 1, sc(34), sc(46), FLOOR2 + sc(3), sc(36), barkLog);
 
-  g.box(28, FLOOR2, 56, 44, FLOOR2, 68, ochreCloth);
-  g.box(32, FLOOR2 + 1, 59, 40, FLOOR2 + 5, 65, honeyCedar);
-  g.box(31, FLOOR2 + 6, 58, 41, FLOOR2 + 6, 66, rattan);
+  g.box(sc(28), FLOOR2, sc(56), sc(44), FLOOR2, sc(68), ochreCloth);
+  g.box(sc(32), FLOOR2 + 1, sc(59), sc(40), FLOOR2 + sc(5), sc(65), honeyCedar);
+  g.box(sc(31), FLOOR2 + sc(6), sc(58), sc(41), FLOOR2 + sc(6), sc(66), rattan);
 
   // 9. Named Kinetic & Interactive Submeshes (100% 6-connected to main structure)
-  g.box(53, FLOOR1 + 1, D_WALL - 14, 55, 32, D_WALL - 4, honeyCedar, FRONT_DOOR_NODE);
-  g.box(53, 15, D_WALL - 13, 55, 17, D_WALL - 5, brass, FRONT_DOOR_NODE);
+  g.box(sc(53), FLOOR1 + 1, D_WALL - sc(14), sc(55), FLOOR1 + sc(30), D_WALL - WT, honeyCedar, FRONT_DOOR_NODE);
+  g.box(sc(53), sc(15), D_WALL - sc(13), sc(55), sc(17), D_WALL - WT - 1, brass, FRONT_DOOR_NODE);
 
-  g.box(MID_X - 4, PLATE - 6, 96, MID_X + 4, PLATE - 4, 97, barkLog, WINDCHIME_NODE);
-  g.box(MID_X - 3, PLATE - 12, 96, MID_X - 2, PLATE - 7, 97, brass, WINDCHIME_NODE);
-  g.box(MID_X, PLATE - 14, 96, MID_X + 1, PLATE - 7, 97, brass, WINDCHIME_NODE);
-  g.box(MID_X + 3, PLATE - 11, 96, MID_X + 4, PLATE - 7, 97, brass, WINDCHIME_NODE);
+  g.box(MID_X - sc(4), PLATE - sc(6), sc(96), MID_X + sc(4), PLATE - sc(4), sc(97), barkLog, WINDCHIME_NODE);
+  g.box(MID_X - sc(3), PLATE - sc(12), sc(96), MID_X - sc(2), PLATE - sc(7), sc(97), brass, WINDCHIME_NODE);
+  g.box(MID_X, PLATE - sc(14), sc(96), MID_X + 1, PLATE - sc(7), sc(97), brass, WINDCHIME_NODE);
+  g.box(MID_X + sc(3), PLATE - sc(11), sc(96), MID_X + sc(4), PLATE - sc(7), sc(97), brass, WINDCHIME_NODE);
 
-  g.box(28, FLOOR2 + 7, 34, 44, FLOOR2 + 9, 36, hammockCloth, HAMMOCK_NODE);
-  g.box(31, FLOOR2 + 6, 33, 41, FLOOR2 + 7, 37, hammockCloth, HAMMOCK_NODE);
+  g.box(sc(28), FLOOR2 + sc(7), sc(34), sc(44), FLOOR2 + sc(9), sc(36), hammockCloth, HAMMOCK_NODE);
+  g.box(sc(31), FLOOR2 + sc(6), sc(33), sc(41), FLOOR2 + sc(7), sc(37), hammockCloth, HAMMOCK_NODE);
 
-  g.box(25, FLOOR1 + 1, 24, 35, FLOOR1 + 8, 33, rattan, CHEST_NODE);
-  g.box(25, FLOOR1 + 9, 24, 35, FLOOR1 + 10, 33, barkLog, CHEST_NODE);
-  g.box(29, FLOOR1 + 7, 33, 31, FLOOR1 + 9, 34, brass, CHEST_NODE);
+  g.box(sc(25), FLOOR1 + 1, sc(24), sc(35), FLOOR1 + sc(8), sc(33), rattan, CHEST_NODE);
+  g.box(sc(25), FLOOR1 + sc(9), sc(24), sc(35), FLOOR1 + sc(10), sc(33), barkLog, CHEST_NODE);
+  g.box(sc(29), FLOOR1 + sc(7), sc(33), sc(31), FLOOR1 + sc(9), sc(34), brass, CHEST_NODE);
 
   // 10. Swept-Eave Wood-Shingle & Moss-Shingle Pitched Roof (y = PLATE..RIDGE)
-  const ridgeZ = 56;
-  const roofMinZ = 10;
-  const roofMaxZ = 102;
-  const halfSpanZ = 46;
+  const ridgeZ = sc(56);
+  const roofMinZ = sc(10);
+  const roofMaxZ = sc(102);
+  const halfSpanZ = sc(46);
   const roofHeight = RIDGE - PLATE;
 
   for (let dy = 0; dy <= roofHeight; dy += 1) {
@@ -645,51 +732,57 @@ function buildMainStructure(g, pal, glassPanes) {
     const z0 = roofMinZ + inset;
     const z1 = roofMaxZ - inset;
     const ry = PLATE + dy;
-    const xPad = Math.max(0, Math.floor((1 - t) * 4));
-    const x0 = 12 - xPad;
-    const x1 = 116 + xPad;
+    const xPad = Math.max(0, Math.floor((1 - t) * sc(4)));
+    const x0 = sc(12) - xPad;
+    const x1 = sc(116) + xPad;
 
-    const slopeFn = (dy % 5 === 0 || dy < 4) ? mossShingle : woodShingle;
-    g.box(x0, ry, z0, x1, ry, Math.min(ridgeZ, z0 + 4), slopeFn);
-    g.box(x0, ry, Math.max(ridgeZ, z1 - 4), x1, ry, z1, slopeFn);
+    const slopeFn = (dy % 7 === 0) ? lichenShingle : ((dy % 5 === 0 || dy < 5) ? mossShingle : woodShingle);
+    g.box(x0, ry, z0, x1, ry, Math.min(ridgeZ, z0 + 5), slopeFn);
+    g.box(x0, ry, Math.max(ridgeZ, z1 - 5), x1, ry, z1, slopeFn);
 
-    if (z0 + 4 < z1 - 4 && ry < RIDGE - 2) {
-      g.box(A, ry, Math.max(C, z0 + 4), A + WT, ry, Math.min(D_WALL, z1 - 4), rattan);
-      g.box(B - WT, ry, Math.max(C, z0 + 4), B, ry, Math.min(D_WALL, z1 - 4), rattan);
+    if (dy >= 2 && dy <= roofHeight - 3) {
+      const ribFn = (dy % 6 === 0) ? lichenShingle : barkLog;
+      for (let rx = x0 + 4; rx <= x1 - 4; rx += 7) {
+        g.box(rx, ry + 1, z0 + 1, rx + 1, ry + 1, Math.min(ridgeZ - 1, z0 + 3), ribFn);
+        g.box(rx, ry + 1, Math.max(ridgeZ + 1, z1 - 3), rx + 1, ry + 1, z1 - 1, ribFn);
+      }
+    }
+
+    if (z0 + 5 < z1 - 5 && ry < RIDGE - 2) {
+      g.box(A, ry, Math.max(C, z0 + 5), A + WT, ry, Math.min(D_WALL, z1 - 5), rattan);
+      g.box(B - WT, ry, Math.max(C, z0 + 5), B, ry, Math.min(D_WALL, z1 - 5), rattan);
     }
   }
 
-  g.box(10, RIDGE - 2, ridgeZ - 2, 118, RIDGE + 1, ridgeZ + 2, barkLog);
-  g.box(10, RIDGE + 1, ridgeZ - 1, 118, RIDGE + 2, ridgeZ + 1, brass);
-  for (const fx of [11, 115]) {
-    g.box(fx, RIDGE + 1, ridgeZ - 2, fx + 2, RIDGE + 7, ridgeZ + 2, barkLog);
-    g.box(fx, RIDGE + 7, ridgeZ - 1, fx + 2, RIDGE + 9, ridgeZ + 1, brass);
+  g.box(sc(10), RIDGE - 2, ridgeZ - 2, sc(118), RIDGE + 1, ridgeZ + 2, barkLog);
+  g.box(sc(10), RIDGE + 1, ridgeZ - 1, sc(118), RIDGE + 2, ridgeZ + 1, brass);
+  for (const fx of [sc(11), sc(115)]) {
+    g.box(fx, RIDGE + 1, ridgeZ - 2, fx + 2, RIDGE + sc(7), ridgeZ + 2, barkLog);
+    g.box(fx, RIDGE + sc(7), ridgeZ - 1, fx + 2, RIDGE + sc(9), ridgeZ + 1, brass);
   }
 
   // 11. 6-Connected Woodland Canopy Foliage Clusters (hugging solid corner trunks & roof eaves)
   const canopyAnchors = [
-    [A - 2, PLATE - 2, C - 2],
-    [B + 2, PLATE - 2, C - 2],
-    [A - 2, PLATE - 2, D_WALL + 2],
-    [B + 2, PLATE - 2, D_WALL + 2],
+    [A - sc(2), PLATE - 2, C - sc(2)],
+    [B + sc(2), PLATE - 2, C - sc(2)],
+    [A - sc(2), PLATE - 2, D_WALL + sc(2)],
+    [B + sc(2), PLATE - 2, D_WALL + sc(2)],
   ];
   for (const [cx, cy, cz] of canopyAnchors) {
-    g.box(cx - 7, cy - 3, cz - 7, cx + 7, cy + 4, cz + 7, foliage);
-    g.box(cx - 5, cy + 4, cz - 5, cx + 5, cy + 7, cz + 5, foliage);
+    g.box(cx - sc(7), cy - sc(3), cz - sc(7), cx + sc(7), cy + sc(4), cz + sc(7), foliage);
+    g.box(cx - sc(5), cy + sc(4), cz - sc(5), cx + sc(5), cy + sc(7), cz + sc(5), foliage);
   }
 
   // 12. Nocturnal Vine-Basket Warm Lanterns (`emissive_lamp`, 100% 6-connected)
-  addWallBasketLantern(g, 50, 26, 94, 0, 3, rattan, lamp);
-  addWallBasketLantern(g, 78, 26, 94, 0, 3, rattan, lamp);
-  addWallBasketLantern(g, 34, FLOOR2 + 22, 94, 0, 3, rattan, lamp);
-  addWallBasketLantern(g, 94, FLOOR2 + 22, 94, 0, 3, rattan, lamp);
-  addWallBasketLantern(g, 17, FLOOR2 + 20, 66, -3, 0, rattan, lamp);
-  addWallBasketLantern(g, 111, FLOOR2 + 20, 66, 3, 0, rattan, lamp);
-  // 1F ceiling lanterns anchored directly beneath solid 2F slab (outside stairwell x = 58..104)
-  addCeilingBasketLantern(g, 48, 30, FLOOR2 - 2, 72, rattan, lamp);
-  addCeilingBasketLantern(g, 42, 30, FLOOR2 - 2, 46, rattan, lamp);
-  // 2F ceiling lantern anchored directly beneath solid ridge beam at z = 56
-  addCeilingBasketLantern(g, 40, FLOOR2 + 25, RIDGE - 2, 56, rattan, lamp);
+  addWallBasketLantern(g, sc(50), sc(26), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(78), sc(26), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(34), FLOOR2 + sc(22), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(94), FLOOR2 + sc(22), sc(94), 0, 3, rattan, lamp);
+  addWallBasketLantern(g, sc(17), FLOOR2 + sc(20), sc(66), -3, 0, rattan, lamp);
+  addWallBasketLantern(g, sc(111), FLOOR2 + sc(20), sc(66), 3, 0, rattan, lamp);
+  addCeilingBasketLantern(g, sc(48), sc(30), FLOOR2 - 2, sc(72), rattan, lamp);
+  addCeilingBasketLantern(g, sc(42), sc(30), FLOOR2 - 2, sc(46), rattan, lamp);
+  addCeilingBasketLantern(g, sc(40), FLOOR2 + sc(25), RIDGE - 2, ridgeZ, rattan, lamp);
 }
 
 function alignBuffersGroundZero(handle) {
@@ -756,15 +849,17 @@ export function build(id = entryId, ctx = {}) {
     boulderFoot: makeMossStone(0x464c42, 0x626a5c),
     barkLog: makeTimber(0x543420),
     honeyCedar: makeTimber(0x9a6d3c),
+    cedarShade: makeTimber(0x7c542c),
     rattan: makeTimber(0xc49c5e),
     barkPlaster: makePlaster(0xe2d4b7),
     floorTimber: makeTimber(0x785230),
     mossShingle: makeShingle(0x3e6244),
     woodShingle: makeShingle(0x6e4a2e),
-    foliage: makeFoliage(0x3a643d, 0x52824c),
+    lichenShingle: makeShingle(0x5a7852),
+    foliage: makeFoliage(0x3a643d, 0x52824c, 0x2a4e2e),
     brass: makeMetal(0xd4a442),
-    hammockCloth: () => 0xb84034,
-    ochreCloth: () => 0xd9962c,
+    hammockCloth: paint('silk', 0xb84034),
+    ochreCloth: paint('silk', 0xd9962c),
     lamp: () => 0xffd984,
   };
 
@@ -775,7 +870,7 @@ export function build(id = entryId, ctx = {}) {
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toX(MID_X - 15), toY(PLATE - 14), toZ(99)]),
+      position: Object.freeze([toX(MID_X - sc(15)), toY(PLATE - sc(14)), toZ(sc(99))]),
       size: Object.freeze([0.72, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd9962c,
@@ -784,7 +879,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.1,
     }),
     Object.freeze({
-      position: Object.freeze([toX(MID_X + 15), toY(PLATE - 14), toZ(99)]),
+      position: Object.freeze([toX(MID_X + sc(15)), toY(PLATE - sc(14)), toZ(sc(99))]),
       size: Object.freeze([0.72, 1.76]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xb84034,
@@ -793,7 +888,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.85,
     }),
     Object.freeze({
-      position: Object.freeze([toX(24), toY(FLOOR2 - 12), toZ(99)]),
+      position: Object.freeze([toX(sc(24)), toY(FLOOR2 - sc(12)), toZ(sc(99))]),
       size: Object.freeze([0.8, 1.44]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x2c6e49,
@@ -802,7 +897,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([toX(104), toY(FLOOR2 - 12), toZ(99)]),
+      position: Object.freeze([toX(sc(104)), toY(FLOOR2 - sc(12)), toZ(sc(99))]),
       size: Object.freeze([0.8, 1.44]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x2d7e82,
@@ -811,7 +906,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.2,
     }),
     Object.freeze({
-      position: Object.freeze([toX(12), toY(FLOOR2 - 10), toZ(54)]),
+      position: Object.freeze([toX(sc(12)), toY(FLOOR2 - sc(10)), toZ(sc(54))]),
       size: Object.freeze([0.76, 1.44]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: 0xd9962c,
@@ -820,7 +915,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.65,
     }),
     Object.freeze({
-      position: Object.freeze([toX(116), toY(FLOOR2 - 10), toZ(54)]),
+      position: Object.freeze([toX(sc(116)), toY(FLOOR2 - sc(10)), toZ(sc(54))]),
       size: Object.freeze([0.76, 1.44]),
       rotation: Object.freeze([0, Math.PI * 0.5, 0]),
       tint: 0xb84034,

@@ -1,20 +1,22 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js
- * Phase 4 Wave P4B16 (Seat neon03) Building Asset Upgrade:
+ * Phase 4 Wave P4B16 -> Unified Variant B Precision Upgrade (0.0625m / 1/16m):
  * `c10_rdw_redbrick_twin_arch_bridge` - 红砖双拱桥 (Red-Brick Twin-Arch Carriage Bridge).
  *
  * Imperial Highway Masonry & Interactive Upgrades:
  *  - Grounded dry-stone riverbed apron (`y = 0`) carrying twin semicircular kiln-fired
- *    red-brick arch vaults (4.0m clear span each), projecting pale limestone voussoirs,
- *    proud keystones, recessed intrados brick ribs, and massive triangular limestone
- *    cutwater starlings on the central pier.
+ *    red-brick arch vaults (4.0m clear span each), projecting pale limestone voussoirs
+ *    via `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`), proud keystones,
+ *    recessed intrados brick ribs, iron tie-rod star plates, and massive triangular
+ *    limestone cutwater starlings on the central pier.
  *  - Open dry-masonry twin arch river channels wired via `waterLayout` v2 (2 arch channel
  *    pools + 2 bridge-spandrel drainage scupper `pour` flows; zero static water voxels).
  *  - Wide cobblestone carriage roadway (`3.6m` deck elevation) with dual cool-granite
- *    wheel-rut tracks, raised drainage curbs, recessed brick parapets, twin central
- *    cutwater pedestrian refuges with stone benches, and a northwest red-brick toll
- *    and watch kiosk with arched window (`glassPanes`), hipped slate roof, and hearth stack.
- *  - Six wrought-iron bridge lamp standards (`emissive_glow` 3x3x3 cores + 10 `glassPanes`),
+ *    wheel-rut tracks, raised drainage curbs, recessed brick parapets, dentil cornice
+ *    courses, twin central cutwater pedestrian refuges with stone benches, and a northwest
+ *    red-brick toll and watch kiosk with arched window (`glassPanes`), hipped slate roof
+ *    with ridge ribs, and stepped hearth chimney stack.
+ *  - Six wrought-iron bridge lamp standards (`emissive_glow` cores + 10 `glassPanes`),
  *    4 crimson-gold highway bridge pennants (`clothParts`, `pin: 'top'`), 8 atomic v1
  *    interaction ports (`toll_kiosk_coffer` 12 slots), and 3 separable kinetic sub-meshes:
  *    operable `bridge_west_toll_gate` (`actuator`+`rotate`) and twin oscillating river
@@ -30,31 +32,36 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c10_rdw_redbrick_twin_arch_bridge';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 160;
-const H = 88;
-const D = 82;
+const VS = 0.0625; // 1/16m (62.5mm) Unified Variant B micro-voxel craft
+const W = 256; // 16.00m
+const H = 144; // 9.00m
+const D = 132; // 8.25m
 
-const X0 = 4;
-const X1 = 155;
-const Z0 = 12;
-const Z1 = 69;
+const X0 = 6;
+const X1 = 248; // 243 voxels = 15.19m
+const Z0 = 20;
+const Z1 = 110; // main deck 91 voxels = 5.69m; cutwater starlings z=10..120 = 6.94m
 
-const WEST_CX = 50; // clear arch span x = 30..70 (4.0m)
-const EAST_CX = 110; // clear arch span x = 90..130 (4.0m)
-const PIER_CX = 80; // central cutwater pier x = 71..89
-const SPRING_Y = 12;
-const ARCH_R = 20;
-const DECK_Y = 36; // 3.6m carriage roadway elevation
-const PARAPET_TOP_Y = 49; // 4.9m limestone coping crest
+const WEST_CX = 80; // clear arch span x = 48..112 (4.0m)
+const EAST_CX = 176; // clear arch span x = 144..208 (4.0m)
+const PIER_CX = 128; // central cutwater pier x = 113..143
+const SPRING_Y = 19;
+const ARCH_R = 32;
+const DECK_Y = 58; // 3.625m carriage roadway elevation
+const PARAPET_TOP_Y = 78; // 4.875m limestone coping crest
 
 // Twin dry-masonry arch river channels (zero static water voxels)
-const WATER_FLOOR_Y = 3;
-const WATER_LEVEL_Y = 9;
-const WATER_RIM_Y = 13;
+const WATER_FLOOR_Y = 5;
+const WATER_LEVEL_Y = 14;
+const WATER_RIM_Y = 21;
 
 const GATE_NODE = 'bridge_west_toll_gate';
 const WEST_RIVER_LANTERN = 'bridge_west_river_lantern';
@@ -259,28 +266,34 @@ export const atomicSpec = Object.freeze({
 
 function makePalette() {
   return {
-    // Kiln-fired red brick & mortar
+    // Kiln-fired red brick, damp waterline brick, eave-shadow brick & mortar
     brickWarm: paint('ashlar', 0x9b4433),
     brickDeep: paint('ashlar', 0x7e3426),
     brickBurnt: paint('ashlar', 0x67291e),
+    brickDamp: paint('ashlar', 0x5c2b22),
+    brickShadow: paint('ashlar', 0x702f23),
     mortarCream: paint('plaster', 0xcbbda5),
 
-    // Dressed pale limestone & granite river masonry
+    // Dressed pale limestone, waterline damp limestone & granite river masonry
     limestone: paint('ashlar', 0xc9c2b2),
     limestoneTrim: paint('ashlar', 0xd8d1c2),
     limestoneDark: paint('ashlar', 0x9b9485),
+    limestoneDamp: paint('ashlar', 0x7a786c),
     riverbedStone: paint('ashlar', 0x6a6e6a),
     mossStone: paint('ashlar', 0x5d6e52),
 
     // Carriage cobblestone pavers & wheel-rut tracks
     cobbleWarm: paint('ashlar', 0x8d8578),
     cobbleCool: paint('ashlar', 0x6f757c),
+    cobbleEdge: paint('ashlar', 0x7c766b),
 
     // Kiosk timber, slate roof & copper trim
     oakDark: paint('timber', 0x5c3e26),
     oakWarm: paint('timber', 0x7d5736),
+    oakEnd: paint('endgrain', 0x69472b),
     slateBlue: paint('tile', 0x455364),
     slateDark: paint('tile', 0x34404f),
+    slateRib: paint('tile', 0x526275),
     copperPatina: paint('metal', 0x568c7d),
 
     // Wrought iron, brass & emissive lantern core
@@ -335,38 +348,43 @@ function archIntradosY(x, cx) {
 }
 
 function buildLampStandard(g, cx, cz, baseY, p, bannerDirX = 0) {
-  // Grounded limestone pedestal welded into the parapet
-  g.box(cx - 2, baseY, cz - 2, cx + 2, baseY + 12, cz + 2, p.limestone);
-  g.box(cx - 2, baseY + 12, cz - 2, cx + 2, baseY + 13, cz + 2, p.limestoneTrim);
+  // Grounded stepped limestone pedestal welded into the parapet
+  g.box(cx - 3, baseY, cz - 3, cx + 3, baseY + 4, cz + 3, p.limestoneDark);
+  g.box(cx - 3, baseY + 5, cz - 3, cx + 3, baseY + 19, cz + 3, p.limestone);
+  g.box(cx - 4, baseY + 19, cz - 4, cx + 4, baseY + 21, cz + 4, p.limestoneTrim);
 
-  // Wrought-iron shaft
-  g.box(cx - 1, baseY + 14, cz - 1, cx, baseY + 26, cz, p.ironDark);
-  g.box(cx - 1, baseY + 14, cz - 1, cx + 1, baseY + 15, cz + 1, p.ironDark);
+  // Wrought-iron flanged shaft
+  g.box(cx - 2, baseY + 22, cz - 2, cx + 2, baseY + 24, cz + 2, p.ironDark);
+  g.box(cx - 1, baseY + 25, cz - 1, cx + 1, baseY + 42, cz + 1, p.ironDark);
+  g.box(cx - 2, baseY + 32, cz - 2, cx + 2, baseY + 33, cz + 2, p.brassWarm);
 
-  // Optional banner arm extending inward along X
+  // Optional banner arm extending inward along X with scroll brace
   if (bannerDirX !== 0) {
-    const xStart = bannerDirX > 0 ? cx : cx - 6;
-    const xEnd = bannerDirX > 0 ? cx + 6 : cx;
-    g.box(xStart, baseY + 22, cz, xEnd, baseY + 23, cz, p.ironDark);
-    const tipX = bannerDirX > 0 ? cx + 6 : cx - 6;
-    g.box(tipX, baseY + 22, cz, tipX, baseY + 23, cz, p.brassWarm);
+    const xStart = bannerDirX > 0 ? cx : cx - 10;
+    const xEnd = bannerDirX > 0 ? cx + 10 : cx;
+    g.box(xStart, baseY + 35, cz, xEnd, baseY + 37, cz, p.ironDark);
+    const braceX = bannerDirX > 0 ? cx + 3 : cx - 3;
+    g.box(Math.min(cx, braceX), baseY + 32, cz, Math.max(cx, braceX), baseY + 34, cz, p.ironDark);
+    const tipX = bannerDirX > 0 ? cx + 10 : cx - 10;
+    g.box(tipX, baseY + 35, cz, tipX, baseY + 37, cz, p.brassWarm);
   }
 
-  // Lantern iron tray (5x5), 4 corner mullions, 3x3x3 emissive_glow core, and pyramidal cap
-  const trayY = baseY + 27;
-  g.box(cx - 2, trayY, cz - 2, cx + 2, trayY, cz + 2, p.ironDark);
-  for (const dx of [-2, 2]) {
-    for (const dz of [-2, 2]) {
-      g.box(cx + dx, trayY + 1, cz + dz, cx + dx, trayY + 5, cz + dz, p.ironDark);
+  // Lantern iron tray (7x7), 4 corner mullions, 3x5x3 emissive_glow core, and pyramidal cap
+  const trayY = baseY + 43;
+  g.box(cx - 3, trayY, cz - 3, cx + 3, trayY + 1, cz + 3, p.ironDark);
+  for (const dx of [-3, 3]) {
+    for (const dz of [-3, 3]) {
+      g.box(cx + dx, trayY + 2, cz + dz, cx + dx, trayY + 9, cz + dz, p.ironDark);
     }
   }
-  // 3x3x3 emissive_glow core seated directly on trayY (6-connected)
-  g.box(cx - 1, trayY + 1, cz - 1, cx + 1, trayY + 3, cz + 1, p.lanternGlow, 'emissive_glow');
+  // Emissive_glow core seated directly on trayY (6-connected)
+  g.box(cx - 1, trayY + 2, cz - 1, cx + 1, trayY + 6, cz + 1, p.lanternGlow, 'emissive_glow');
 
   // Pyramidal lantern cap + brass finial
-  g.box(cx - 2, trayY + 6, cz - 2, cx + 2, trayY + 6, cz + 2, p.ironDark);
-  g.box(cx - 1, trayY + 7, cz - 1, cx + 1, trayY + 7, cz + 1, p.ironDark);
-  g.set(cx, trayY + 8, cz, p.brassWarm);
+  g.box(cx - 3, trayY + 10, cz - 3, cx + 3, trayY + 10, cz + 3, p.ironDark);
+  g.box(cx - 2, trayY + 11, cz - 2, cx + 2, trayY + 11, cz + 2, p.ironDark);
+  g.box(cx - 1, trayY + 12, cz - 1, cx + 1, trayY + 12, cz + 1, p.brassWarm);
+  g.box(cx, trayY + 13, cz, cx, trayY + 14, cz, p.brassWarm);
 }
 
 // ---------------------------------------------------------------------------
@@ -376,52 +394,64 @@ function buildLampStandard(g, cx, cz, baseY, p, bannerDirX = 0) {
 function buildMainBridgeGrid(p) {
   const g = grid(W, H, D, VS);
 
-  // 1. Continuous dry-stone riverbed apron grounded at y = 0..2
-  g.box(X0, 0, Z0 - 2, X1, 2, Z1 + 2, p.riverbedStone);
-  for (let x = X0; x <= X1; x += 6) {
-    g.box(x, 2, Z0 - 2, Math.min(X1, x + 2), 2, Z0 - 1, p.mossStone);
-    g.box(x, 2, Z1 + 1, Math.min(X1, x + 2), 2, Z1 + 2, p.mossStone);
+  // 1. Continuous dry-stone riverbed apron grounded at y = 0..3
+  g.box(X0, 0, Z0 - 3, X1, 3, Z1 + 3, p.riverbedStone);
+  for (let x = X0; x <= X1; x += 9) {
+    g.box(x, 3, Z0 - 3, Math.min(X1, x + 3), 3, Z0 - 1, p.mossStone);
+    g.box(x, 3, Z1 + 1, Math.min(X1, x + 3), 3, Z1 + 3, p.mossStone);
   }
 
-  // 2. West & East stone/brick abutments with flared approach wing walls
-  g.box(X0, 0, Z0, 29, DECK_Y, Z1, p.brickWarm);
-  g.box(X0, 0, Z0, 29, 13, Z1, p.limestone);
-  g.box(X0, 0, Z0, 29, 5, Z1, p.limestoneDark);
-  g.box(X0, 0, Z0 - 2, 12, 46, Z0, p.limestone);
-  g.box(X0, 0, Z1, 12, 46, Z1 + 2, p.limestone);
+  // 2. West & East stone/brick abutments with flared approach wing walls & waterline moisture
+  g.box(X0, 0, Z0, 47, DECK_Y, Z1, p.brickWarm);
+  g.box(X0, 0, Z0, 47, 21, Z1, p.limestone);
+  g.box(X0, 0, Z0, 47, 10, Z1, p.limestoneDamp);
+  g.box(X0, 0, Z0 - 3, 19, 74, Z0, p.limestone);
+  g.box(X0, 0, Z1, 19, 74, Z1 + 3, p.limestone);
+  g.box(X0, 0, Z0 - 3, 19, 10, Z0, p.limestoneDamp);
+  g.box(X0, 0, Z1, 19, 10, Z1 + 3, p.limestoneDamp);
 
-  g.box(131, 0, Z0, X1, DECK_Y, Z1, p.brickWarm);
-  g.box(131, 0, Z0, X1, 13, Z1, p.limestone);
-  g.box(131, 0, Z0, X1, 5, Z1, p.limestoneDark);
-  g.box(147, 0, Z0 - 2, X1, 46, Z0, p.limestone);
-  g.box(147, 0, Z1, X1, 46, Z1 + 2, p.limestone);
+  g.box(209, 0, Z0, X1, DECK_Y, Z1, p.brickWarm);
+  g.box(209, 0, Z0, X1, 21, Z1, p.limestone);
+  g.box(209, 0, Z0, X1, 10, Z1, p.limestoneDamp);
+  g.box(235, 0, Z0 - 3, X1, 74, Z0, p.limestone);
+  g.box(235, 0, Z1, X1, 74, Z1 + 3, p.limestone);
+  g.box(235, 0, Z0 - 3, X1, 10, Z0, p.limestoneDamp);
+  g.box(235, 0, Z1, X1, 10, Z1 + 3, p.limestoneDamp);
 
-  // 3. Central cutwater pier (x = 71..89) with upstream (-Z) and downstream (+Z) triangular starlings
-  g.box(71, 0, Z0, 89, DECK_Y, Z1, p.brickWarm);
-  g.box(71, 0, Z0, 89, 14, Z1, p.limestone);
-  g.box(71, 0, Z0, 89, 5, Z1, p.limestoneDark);
-  for (let y = 16; y <= 34; y += 4) {
-    g.box(71, y, Z0, 72, y + 1, Z1, p.limestoneTrim);
-    g.box(88, y, Z0, 89, y + 1, Z1, p.limestoneTrim);
+  // Quoins on abutment corners
+  for (let y = 24; y <= DECK_Y - 4; y += 6) {
+    g.box(X0, y, Z0, X0 + 3, y + 2, Z0 + 2, p.limestoneTrim);
+    g.box(X0, y, Z1 - 2, X0 + 3, y + 2, Z1, p.limestoneTrim);
+    g.box(X1 - 3, y, Z0, X1, y + 2, Z0 + 2, p.limestoneTrim);
+    g.box(X1 - 3, y, Z1 - 2, X1, y + 2, Z1, p.limestoneTrim);
   }
 
-  // Triangular cutwater starlings projecting north (z = 6..11) and south (z = 70..75)
-  for (let dz = 1; dz <= 6; dz += 1) {
-    const hw = Math.max(1, 9 - Math.floor(dz * 1.35));
-    const capY = 34 - Math.floor(dz * 0.8);
+  // 3. Central cutwater pier (x = 113..143) with upstream (-Z) and downstream (+Z) triangular starlings
+  g.box(113, 0, Z0, 143, DECK_Y, Z1, p.brickWarm);
+  g.box(113, 0, Z0, 143, 22, Z1, p.limestone);
+  g.box(113, 0, Z0, 143, 10, Z1, p.limestoneDamp);
+  for (let y = 25; y <= 54; y += 6) {
+    g.box(113, y, Z0, 115, y + 2, Z1, p.limestoneTrim);
+    g.box(141, y, Z0, 143, y + 2, Z1, p.limestoneTrim);
+  }
+
+  // Triangular cutwater starlings projecting north (z = 10..19) and south (z = 111..120)
+  for (let dz = 1; dz <= 10; dz += 1) {
+    const hw = Math.max(1, 14 - Math.floor(dz * 1.3));
+    const capY = 54 - Math.floor(dz * 0.8);
     g.box(PIER_CX - hw, 0, Z0 - dz, PIER_CX + hw, capY, Z0 - dz, p.limestone);
     g.box(PIER_CX - hw, 0, Z1 + dz, PIER_CX + hw, capY, Z1 + dz, p.limestone);
-    g.box(PIER_CX - hw, 0, Z0 - dz, PIER_CX + hw, 5, Z0 - dz, p.limestoneDark);
-    g.box(PIER_CX - hw, 0, Z1 + dz, PIER_CX + hw, 5, Z1 + dz, p.limestoneDark);
-    g.box(PIER_CX - hw, capY, Z0 - dz, PIER_CX + hw, capY + 1, Z0 - dz, p.limestoneTrim);
-    g.box(PIER_CX - hw, capY, Z1 + dz, PIER_CX + hw, capY + 1, Z1 + dz, p.limestoneTrim);
+    g.box(PIER_CX - hw, 0, Z0 - dz, PIER_CX + hw, 10, Z0 - dz, p.limestoneDamp);
+    g.box(PIER_CX - hw, 0, Z1 + dz, PIER_CX + hw, 10, Z1 + dz, p.limestoneDamp);
+    g.box(PIER_CX - hw, capY, Z0 - dz, PIER_CX + hw, capY + 2, Z0 - dz, p.limestoneTrim);
+    g.box(PIER_CX - hw, capY, Z1 + dz, PIER_CX + hw, capY + 2, Z1 + dz, p.limestoneTrim);
   }
   // Flood-level carved gauge stripes on south cutwater nose
-  for (let y = 8; y <= 20; y += 3) {
-    g.box(PIER_CX - 1, y, Z1 + 5, PIER_CX + 1, y, Z1 + 5, p.ironDark);
+  for (let y = 13; y <= 34; y += 5) {
+    g.box(PIER_CX - 2, y, Z1 + 8, PIER_CX + 2, y, Z1 + 8, p.ironDark);
   }
 
-  // 4. Twin semicircular red-brick arch spandrels, intrados ribs, limestone voussoirs & keystones
+  // 4. Twin semicircular red-brick arch spandrels, intrados ribs & mortar courses
   for (const cx of [WEST_CX, EAST_CX]) {
     for (let x = cx - ARCH_R; x <= cx + ARCH_R; x += 1) {
       const aY = archIntradosY(x, cx);
@@ -430,8 +460,14 @@ function buildMainBridgeGrid(p) {
       // Main brick barrel spandrel
       g.box(x, spandrelBase, Z0, x, DECK_Y, Z1, p.brickWarm);
 
+      // Under-cornice shadow course
+      if (DECK_Y - 3 >= spandrelBase) {
+        g.box(x, DECK_Y - 3, Z0, x, DECK_Y - 2, Z0, p.brickShadow);
+        g.box(x, DECK_Y - 3, Z1, x, DECK_Y - 2, Z1, p.brickShadow);
+      }
+
       // Mortar accent courses on outer faces
-      for (const cy of [22, 28, 34]) {
+      for (const cy of [35, 45, 53]) {
         if (cy >= spandrelBase) {
           g.set(x, cy, Z0, p.mortarCream);
           g.set(x, cy, Z1, p.mortarCream);
@@ -439,144 +475,219 @@ function buildMainBridgeGrid(p) {
       }
 
       // Recessed brick intrados stiffening ribs along the arch underside
-      for (const rz of [17, 29, 41, 53, 64]) {
+      for (const rz of [27, 46, 65, 84, 102]) {
         if (aY > SPRING_Y) {
-          g.box(x, aY, rz, x, aY, rz + 1, p.brickDeep);
+          g.box(x, aY, rz, x, aY, rz + 2, p.brickDeep);
         }
       }
-
-      // Projecting pale limestone voussoir ring on both north (Z0-1) and south (Z1+1) facades
-      const vTop = Math.min(DECK_Y, spandrelBase + 2);
-      const isAlt = Math.abs(x - cx) % 4 < 2;
-      const vColor = isAlt ? p.limestoneTrim : p.limestone;
-      g.box(x, spandrelBase, Z0 - 1, x, vTop, Z0 - 1, vColor);
-      g.box(x, spandrelBase, Z1 + 1, x, vTop, Z1 + 1, vColor);
     }
-
-    // Proud limestone keystones at arch crowns
-    g.box(cx - 2, 32, Z0 - 2, cx + 2, 36, Z0 - 1, p.limestoneTrim);
-    g.box(cx - 2, 32, Z1 + 1, cx + 2, 36, Z1 + 2, p.limestoneTrim);
 
     // Carved limestone drainage scupper spouts at arch crowns (feeds waterLayout pour flows)
-    g.box(cx - 1, 35, Z1 + 1, cx + 1, 36, Z1 + 3, p.limestoneDark);
-    g.box(cx, 36, Z1 + 2, cx, 36, Z1 + 3, p.ironDark);
+    g.box(cx - 2, 55, Z1 + 1, cx + 2, 58, Z1 + 5, p.limestoneDark);
+    g.box(cx - 1, 57, Z1 + 3, cx + 1, 58, Z1 + 5, p.ironDark);
   }
 
-  // Horizontal limestone cornice stringcourse running full bridge length at deck level
-  g.box(X0, 35, Z0 - 1, X1, 36, Z0 - 1, p.limestoneTrim);
-  g.box(X0, 35, Z1 + 1, X1, 36, Z1 + 1, p.limestoneTrim);
-
-  // 5. Carriage Roadway Deck (y = 36), dual wheel-rut tracks & raised drainage curbs
-  g.box(X0, DECK_Y, Z0 + 5, X1, DECK_Y, Z1 - 5, p.cobbleWarm);
-  g.box(X0, DECK_Y, 27, X1, DECK_Y, 30, p.cobbleCool);
-  g.box(X0, DECK_Y, 51, X1, DECK_Y, 54, p.cobbleCool);
-  g.box(X0, DECK_Y + 1, Z0 + 5, X1, DECK_Y + 1, Z0 + 6, p.limestone);
-  g.box(X0, DECK_Y + 1, Z1 - 6, X1, DECK_Y + 1, Z1 - 5, p.limestone);
-
-  // 6. Red-brick parapets along north (z = 13..16) and south (z = 65..68) with recessed panels
-  g.box(X0, DECK_Y + 1, Z0 + 1, X1, PARAPET_TOP_Y - 2, Z0 + 4, p.brickWarm);
-  g.box(X0, DECK_Y + 1, Z1 - 4, X1, PARAPET_TOP_Y - 2, Z1 - 1, p.brickWarm);
-  for (let px = 32; px <= 126; px += 16) {
-    if (px >= 70 && px <= 88) continue;
-    g.clearBox(px, DECK_Y + 4, Z0 + 1, px + 8, PARAPET_TOP_Y - 4, Z0 + 1);
-    g.clearBox(px, DECK_Y + 4, Z1 - 1, px + 8, PARAPET_TOP_Y - 4, Z1 - 1);
-    g.box(px, DECK_Y + 4, Z0 + 2, px + 8, PARAPET_TOP_Y - 4, Z0 + 2, p.brickDeep);
-    g.box(px, DECK_Y + 4, Z1 - 2, px + 8, PARAPET_TOP_Y - 4, Z1 - 2, p.brickDeep);
+  // ArchitecturalRelief: twin projecting limestone arch rings + stepped abutment & pier pilasters
+  const frontBridge = wallFrame(g, 'front', Z1);
+  const rearBridge = wallFrame(g, 'rear', Z0);
+  for (const frame of [frontBridge, rearBridge]) {
+    for (const cx of [WEST_CX, EAST_CX]) {
+      archRing(frame, {
+        center: cx,
+        spring: SPRING_Y,
+        radius: ARCH_R,
+        thickness: 4,
+        depth: 3,
+        stone: p.limestoneTrim,
+        joint: p.limestoneDark,
+      });
+    }
+    steppedPier(frame, {
+      center: 30,
+      base: 4,
+      spring: DECK_Y - 2,
+      half: 4,
+      stone: p.limestone,
+      trim: p.limestoneTrim,
+    });
+    steppedPier(frame, {
+      center: 224,
+      base: 4,
+      spring: DECK_Y - 2,
+      half: 4,
+      stone: p.limestone,
+      trim: p.limestoneTrim,
+    });
+    steppedPier(frame, {
+      center: 116,
+      base: 4,
+      spring: 54,
+      half: 3,
+      stone: p.limestone,
+      trim: p.limestoneTrim,
+    });
+    steppedPier(frame, {
+      center: 140,
+      base: 4,
+      spring: 54,
+      half: 3,
+      stone: p.limestone,
+      trim: p.limestoneTrim,
+    });
   }
-  g.box(X0, PARAPET_TOP_Y - 1, Z0, X1, PARAPET_TOP_Y, Z0 + 4, p.limestoneTrim);
-  g.box(X0, PARAPET_TOP_Y - 1, Z1 - 4, X1, PARAPET_TOP_Y, Z1, p.limestoneTrim);
+
+  // Wrought-iron spandrel tie-rod star anchor plates
+  for (const tx of [48, 112, 144, 208]) {
+    g.box(tx - 1, 48, Z0 - 1, tx + 1, 50, Z0 - 1, p.ironDark);
+    g.box(tx - 1, 48, Z1 + 1, tx + 1, 50, Z1 + 1, p.ironDark);
+  }
+
+  // Horizontal limestone cornice stringcourse + dentil blocks running full bridge length at deck level
+  g.box(X0, 56, Z0 - 2, X1, 58, Z0 - 1, p.limestoneTrim);
+  g.box(X0, 56, Z1 + 1, X1, 58, Z1 + 2, p.limestoneTrim);
+  for (let dx = X0 + 2; dx <= X1 - 2; dx += 6) {
+    g.box(dx, 54, Z0 - 1, dx + 2, 55, Z0 - 1, p.limestone);
+    g.box(dx, 54, Z1 + 1, dx + 2, 55, Z1 + 1, p.limestone);
+  }
+
+  // 5. Carriage Roadway Deck (y = 58), dual wheel-rut tracks & raised drainage curbs
+  g.box(X0, DECK_Y, Z0 + 8, X1, DECK_Y, Z1 - 8, p.cobbleWarm);
+  g.box(X0, DECK_Y, 43, X1, DECK_Y, 48, p.cobbleCool);
+  g.box(X0, DECK_Y, 82, X1, DECK_Y, 87, p.cobbleCool);
+  g.box(X0, DECK_Y, Z0 + 8, X1, DECK_Y, Z0 + 11, p.cobbleEdge);
+  g.box(X0, DECK_Y, Z1 - 11, X1, DECK_Y, Z1 - 8, p.cobbleEdge);
+  g.box(X0, DECK_Y + 1, Z0 + 8, X1, DECK_Y + 2, Z0 + 10, p.limestone);
+  g.box(X0, DECK_Y + 1, Z1 - 10, X1, DECK_Y + 2, Z1 - 8, p.limestone);
+
+  // 6. Red-brick parapets along north (z = 21..27) and south (z = 103..109) with recessed panels
+  g.box(X0, DECK_Y + 1, Z0 + 1, X1, PARAPET_TOP_Y - 3, Z0 + 7, p.brickWarm);
+  g.box(X0, DECK_Y + 1, Z1 - 7, X1, PARAPET_TOP_Y - 3, Z1 - 1, p.brickWarm);
+  for (let px = 50; px <= 202; px += 24) {
+    if (px >= 110 && px <= 144) continue;
+    g.clearBox(px, DECK_Y + 5, Z0 + 1, px + 14, PARAPET_TOP_Y - 6, Z0 + 2);
+    g.clearBox(px, DECK_Y + 5, Z1 - 2, px + 14, PARAPET_TOP_Y - 6, Z1 - 1);
+    g.box(px, DECK_Y + 5, Z0 + 3, px + 14, PARAPET_TOP_Y - 6, Z0 + 3, p.brickDeep);
+    g.box(px, DECK_Y + 5, Z1 - 3, px + 14, PARAPET_TOP_Y - 6, Z1 - 3, p.brickDeep);
+  }
+  g.box(X0, PARAPET_TOP_Y - 2, Z0, X1, PARAPET_TOP_Y, Z0 + 7, p.limestoneTrim);
+  g.box(X0, PARAPET_TOP_Y - 2, Z1 - 7, X1, PARAPET_TOP_Y, Z1, p.limestoneTrim);
 
   // 7. Central Cutwater Pedestrian Refuges (north & south) with carved stone benches
-  g.clearBox(75, DECK_Y + 1, Z0, 85, PARAPET_TOP_Y, Z0 + 4);
-  g.clearBox(75, DECK_Y + 1, Z1 - 4, 85, PARAPET_TOP_Y, Z1);
+  g.clearBox(120, DECK_Y + 1, Z0, 136, PARAPET_TOP_Y, Z0 + 7);
+  g.clearBox(120, DECK_Y + 1, Z1 - 7, 136, PARAPET_TOP_Y, Z1);
 
   // North refuge deck & surrounding parapet
-  g.box(74, 33, 8, 86, DECK_Y, Z0 + 1, p.limestone);
-  g.box(74, DECK_Y + 1, 8, 86, PARAPET_TOP_Y - 2, 9, p.brickWarm);
-  g.box(74, DECK_Y + 1, 8, 75, PARAPET_TOP_Y - 2, Z0 + 2, p.brickWarm);
-  g.box(85, DECK_Y + 1, 8, 86, PARAPET_TOP_Y - 2, Z0 + 2, p.brickWarm);
-  g.box(74, PARAPET_TOP_Y - 1, 8, 86, PARAPET_TOP_Y, 10, p.limestoneTrim);
-  g.box(74, PARAPET_TOP_Y - 1, 8, 75, PARAPET_TOP_Y, Z0 + 3, p.limestoneTrim);
-  g.box(85, PARAPET_TOP_Y - 1, 8, 86, PARAPET_TOP_Y, Z0 + 3, p.limestoneTrim);
-  g.box(76, DECK_Y + 1, 10, 84, DECK_Y + 4, 12, p.limestoneTrim);
+  g.box(118, 53, 13, 138, DECK_Y, Z0 + 2, p.limestone);
+  g.box(118, DECK_Y + 1, 13, 138, PARAPET_TOP_Y - 3, 15, p.brickWarm);
+  g.box(118, DECK_Y + 1, 13, 120, PARAPET_TOP_Y - 3, Z0 + 3, p.brickWarm);
+  g.box(136, DECK_Y + 1, 13, 138, PARAPET_TOP_Y - 3, Z0 + 3, p.brickWarm);
+  g.box(118, PARAPET_TOP_Y - 2, 12, 138, PARAPET_TOP_Y, 16, p.limestoneTrim);
+  g.box(118, PARAPET_TOP_Y - 2, 12, 120, PARAPET_TOP_Y, Z0 + 4, p.limestoneTrim);
+  g.box(136, PARAPET_TOP_Y - 2, 12, 138, PARAPET_TOP_Y, Z0 + 4, p.limestoneTrim);
+  g.box(122, DECK_Y + 1, 16, 134, DECK_Y + 6, 19, p.limestoneTrim);
+  g.box(122, DECK_Y + 1, 16, 124, DECK_Y + 5, 19, p.limestoneDark);
+  g.box(132, DECK_Y + 1, 16, 134, DECK_Y + 5, 19, p.limestoneDark);
 
   // South refuge deck & surrounding parapet
-  g.box(74, 33, Z1 - 1, 86, DECK_Y, 73, p.limestone);
-  g.box(74, DECK_Y + 1, 72, 86, PARAPET_TOP_Y - 2, 73, p.brickWarm);
-  g.box(74, DECK_Y + 1, Z1 - 2, 75, PARAPET_TOP_Y - 2, 73, p.brickWarm);
-  g.box(85, DECK_Y + 1, Z1 - 2, 86, PARAPET_TOP_Y - 2, 73, p.brickWarm);
-  g.box(74, PARAPET_TOP_Y - 1, 71, 86, PARAPET_TOP_Y, 73, p.limestoneTrim);
-  g.box(74, PARAPET_TOP_Y - 1, Z1 - 3, 75, PARAPET_TOP_Y, 73, p.limestoneTrim);
-  g.box(85, PARAPET_TOP_Y - 1, Z1 - 3, 86, PARAPET_TOP_Y, 73, p.limestoneTrim);
-  g.box(76, DECK_Y + 1, 69, 84, DECK_Y + 4, 71, p.limestoneTrim);
+  g.box(118, 53, Z1 - 2, 138, DECK_Y, 117, p.limestone);
+  g.box(118, DECK_Y + 1, 115, 138, PARAPET_TOP_Y - 3, 117, p.brickWarm);
+  g.box(118, DECK_Y + 1, Z1 - 3, 120, PARAPET_TOP_Y - 3, 117, p.brickWarm);
+  g.box(136, DECK_Y + 1, Z1 - 3, 138, PARAPET_TOP_Y - 3, 117, p.brickWarm);
+  g.box(118, PARAPET_TOP_Y - 2, 114, 138, PARAPET_TOP_Y, 118, p.limestoneTrim);
+  g.box(118, PARAPET_TOP_Y - 2, Z1 - 4, 120, PARAPET_TOP_Y, 118, p.limestoneTrim);
+  g.box(136, PARAPET_TOP_Y - 2, Z1 - 4, 138, PARAPET_TOP_Y, 118, p.limestoneTrim);
+  g.box(122, DECK_Y + 1, 111, 134, DECK_Y + 6, 114, p.limestoneTrim);
+  g.box(122, DECK_Y + 1, 111, 124, DECK_Y + 5, 114, p.limestoneDark);
+  g.box(132, DECK_Y + 1, 111, 134, DECK_Y + 5, 114, p.limestoneDark);
 
-  // 8. Northwest Bridgehead Red-Brick Toll & Watch Kiosk (x = 10..27, z = 12..25, y = 37..60)
-  const KX0 = 10;
-  const KX1 = 27;
-  const KZ0 = 12;
-  const KZ1 = 25;
-  const K_EAVE_Y = 60;
+  // 8. Northwest Bridgehead Red-Brick Toll & Watch Kiosk (x = 16..43, z = 20..40, y = 59..96)
+  const KX0 = 16;
+  const KX1 = 43;
+  const KZ0 = 20;
+  const KZ1 = 40;
+  const K_EAVE_Y = 96;
   g.box(KX0, DECK_Y + 1, KZ0, KX1, K_EAVE_Y, KZ1, p.brickWarm);
-  g.clearBox(KX0 + 2, DECK_Y + 1, KZ0 + 2, KX1 - 2, K_EAVE_Y - 2, KZ1 - 2);
-  g.box(KX0, DECK_Y + 1, KZ0, KX1, DECK_Y + 4, KZ1, p.limestone);
-  g.clearBox(KX0 + 2, DECK_Y + 1, KZ0 + 2, KX1 - 2, DECK_Y + 4, KZ1 - 2);
-  for (let y = DECK_Y + 6; y <= K_EAVE_Y - 2; y += 4) {
-    g.box(KX0, y, KZ0, KX0 + 1, y + 1, KZ0 + 1, p.limestoneTrim);
-    g.box(KX1 - 1, y, KZ0, KX1, y + 1, KZ0 + 1, p.limestoneTrim);
-    g.box(KX0, y, KZ1 - 1, KX0 + 1, y + 1, KZ1, p.limestoneTrim);
-    g.box(KX1 - 1, y, KZ1 - 1, KX1, y + 1, KZ1, p.limestoneTrim);
+  g.clearBox(KX0 + 3, DECK_Y + 1, KZ0 + 3, KX1 - 3, K_EAVE_Y - 3, KZ1 - 3);
+  g.box(KX0, DECK_Y + 1, KZ0, KX1, DECK_Y + 6, KZ1, p.limestone);
+  g.clearBox(KX0 + 3, DECK_Y + 1, KZ0 + 3, KX1 - 3, DECK_Y + 6, KZ1 - 3);
+  // Under-eave shadow band
+  g.box(KX0, K_EAVE_Y - 3, KZ0, KX1, K_EAVE_Y - 1, KZ1, p.brickShadow);
+  g.clearBox(KX0 + 3, K_EAVE_Y - 3, KZ0 + 3, KX1 - 3, K_EAVE_Y - 1, KZ1 - 3);
+  // Corner limestone quoins on kiosk
+  for (let y = DECK_Y + 9; y <= K_EAVE_Y - 4; y += 6) {
+    g.box(KX0, y, KZ0, KX0 + 2, y + 2, KZ0 + 2, p.limestoneTrim);
+    g.box(KX1 - 2, y, KZ0, KX1, y + 2, KZ0 + 2, p.limestoneTrim);
+    g.box(KX0, y, KZ1 - 2, KX0 + 2, y + 2, KZ1, p.limestoneTrim);
+    g.box(KX1 - 2, y, KZ1 - 2, KX1, y + 2, KZ1, p.limestoneTrim);
   }
   // Walkable kiosk entrance doorway on +X side
-  g.clearBox(KX1 - 1, DECK_Y + 1, 16, KX1, DECK_Y + 18, 21);
-  g.box(KX1 - 1, DECK_Y + 19, 15, KX1, DECK_Y + 20, 22, p.limestoneTrim);
+  g.clearBox(KX1 - 3, DECK_Y + 1, 26, KX1 + 1, DECK_Y + 29, 34);
+  g.box(KX1 - 2, DECK_Y + 30, 24, KX1 + 1, DECK_Y + 32, 36, p.limestoneTrim);
 
-  // Arched toll counter window on +Z side
-  g.clearBox(15, DECK_Y + 7, KZ1 - 1, 21, DECK_Y + 15, KZ1);
-  g.box(14, DECK_Y + 6, KZ1 - 1, 22, DECK_Y + 6, KZ1 + 1, p.limestoneTrim);
-  g.box(14, DECK_Y + 16, KZ1 - 1, 22, DECK_Y + 17, KZ1, p.limestoneTrim);
-  g.box(18, DECK_Y + 7, KZ1, 18, DECK_Y + 15, KZ1, p.oakDark);
+  // Arched toll counter window on +Z side with ArchitecturalRelief archRing
+  g.clearBox(24, DECK_Y + 11, KZ1 - 3, 34, DECK_Y + 24, KZ1 + 1);
+  g.box(22, DECK_Y + 9, KZ1 - 2, 36, DECK_Y + 10, KZ1 + 2, p.limestoneTrim);
+  const kioskFront = wallFrame(g, 'front', KZ1);
+  archRing(kioskFront, {
+    center: 29,
+    spring: DECK_Y + 21,
+    radius: 5,
+    thickness: 2,
+    depth: 2,
+    stone: p.limestoneTrim,
+    joint: p.limestoneDark,
+  });
+  g.box(29, DECK_Y + 11, KZ1, 29, DECK_Y + 24, KZ1, p.oakDark);
 
   // Kiosk interior counter desk & iron-bound toll coffer
-  g.box(13, DECK_Y + 1, 21, 23, DECK_Y + 6, 23, p.oakWarm);
-  g.box(13, DECK_Y + 1, 15, 16, DECK_Y + 5, 18, p.oakDark);
-  g.box(13, DECK_Y + 3, 15, 16, DECK_Y + 3, 18, p.ironDark);
-  g.box(14, DECK_Y + 4, 18, 15, DECK_Y + 4, 18, p.brassWarm);
+  g.box(21, DECK_Y + 1, 34, 37, DECK_Y + 9, 37, p.oakWarm);
+  g.box(20, DECK_Y + 10, 33, 38, DECK_Y + 10, 38, p.oakEnd);
+  g.box(21, DECK_Y + 1, 24, 26, DECK_Y + 8, 29, p.oakDark);
+  g.box(21, DECK_Y + 4, 24, 26, DECK_Y + 5, 29, p.ironDark);
+  g.box(23, DECK_Y + 6, 29, 24, DECK_Y + 7, 29, p.brassWarm);
 
   // Exterior tariff notice board mounted on kiosk +Z wall
-  g.box(23, DECK_Y + 6, KZ1 + 1, 26, DECK_Y + 13, KZ1 + 1, p.oakDark);
-  g.box(24, DECK_Y + 7, KZ1 + 1, 25, DECK_Y + 12, KZ1 + 1, p.mortarCream);
+  g.box(37, DECK_Y + 10, KZ1 + 1, 42, DECK_Y + 21, KZ1 + 2, p.oakDark);
+  g.box(38, DECK_Y + 11, KZ1 + 2, 41, DECK_Y + 20, KZ1 + 2, p.mortarCream);
 
-  // Hipped blue-slate kiosk roof (y = 60..71) + copper ridge finial
-  for (let step = 0; step <= 8; step += 1) {
+  // Hipped blue-slate kiosk roof (y = 96..113) with raised hip ribs + copper ridge finial
+  for (let step = 0; step <= 13; step += 1) {
     const ry = K_EAVE_Y + step;
-    const rx0 = KX0 - 1 + step;
-    const rx1 = KX1 + 1 - step;
-    const rz0 = KZ0 - 1 + Math.min(6, step);
-    const rz1 = KZ1 + 1 - Math.min(6, step);
+    const rx0 = KX0 - 2 + step;
+    const rx1 = KX1 + 2 - step;
+    const rz0 = KZ0 - 2 + Math.min(10, step);
+    const rz1 = KZ1 + 2 - Math.min(10, step);
     if (rx0 <= rx1 && rz0 <= rz1) {
       g.box(rx0, ry, rz0, rx1, ry, rz1, step % 2 === 0 ? p.slateBlue : p.slateDark);
+      // Raised corner hip ribs
+      g.set(rx0, ry + 1, rz0, p.slateRib);
+      g.set(rx1, ry + 1, rz0, p.slateRib);
+      g.set(rx0, ry + 1, rz1, p.slateRib);
+      g.set(rx1, ry + 1, rz1, p.slateRib);
     }
   }
-  g.box(16, K_EAVE_Y + 9, 18, 21, K_EAVE_Y + 10, 19, p.copperPatina);
-  g.box(18, K_EAVE_Y + 11, 18, 19, K_EAVE_Y + 13, 19, p.brassWarm);
+  g.box(26, K_EAVE_Y + 14, 29, 33, K_EAVE_Y + 16, 31, p.copperPatina);
+  g.box(29, K_EAVE_Y + 17, 29, 30, K_EAVE_Y + 21, 31, p.brassWarm);
 
-  // Brick hearth chimney stack rising from kiosk roof
-  g.box(12, DECK_Y + 1, 13, 15, K_EAVE_Y + 16, 16, p.brickBurnt);
-  g.box(11, K_EAVE_Y + 16, 12, 16, K_EAVE_Y + 17, 17, p.limestoneTrim);
+  // Brick hearth chimney stack rising from kiosk roof with stepped cap
+  g.box(19, DECK_Y + 1, 21, 24, K_EAVE_Y + 25, 26, p.brickBurnt);
+  g.box(18, K_EAVE_Y + 23, 20, 25, K_EAVE_Y + 24, 27, p.brickDeep);
+  g.box(17, K_EAVE_Y + 25, 19, 26, K_EAVE_Y + 27, 28, p.limestoneTrim);
+  g.box(19, K_EAVE_Y + 28, 21, 24, K_EAVE_Y + 28, 26, p.limestoneDark);
 
   // 9. Six Wrought-Iron Bridge Lamp Standards (4 corners with banner arms + 2 central refuges)
-  buildLampStandard(g, 8, 14, DECK_Y + 1, p, +1);
-  buildLampStandard(g, 8, 67, DECK_Y + 1, p, +1);
-  buildLampStandard(g, 151, 14, DECK_Y + 1, p, -1);
-  buildLampStandard(g, 151, 67, DECK_Y + 1, p, -1);
-  buildLampStandard(g, PIER_CX, 9, DECK_Y + 1, p, 0);
-  buildLampStandard(g, PIER_CX, 72, DECK_Y + 1, p, 0);
+  buildLampStandard(g, 13, 23, DECK_Y + 1, p, +1);
+  buildLampStandard(g, 13, 107, DECK_Y + 1, p, +1);
+  buildLampStandard(g, 242, 23, DECK_Y + 1, p, -1);
+  buildLampStandard(g, 242, 107, DECK_Y + 1, p, -1);
+  buildLampStandard(g, PIER_CX, 14, DECK_Y + 1, p, 0);
+  buildLampStandard(g, PIER_CX, 116, DECK_Y + 1, p, 0);
 
   // 10. Stone approach bollards at far west & east bridgeheads
-  for (const bx of [5, 154]) {
-    for (const bz of [18, 63]) {
-      g.box(bx, DECK_Y + 1, bz, bx + 1, DECK_Y + 8, bz + 1, p.limestone);
-      g.box(bx, DECK_Y + 9, bz, bx + 1, DECK_Y + 9, bz + 1, p.limestoneTrim);
+  for (const bx of [8, 245]) {
+    for (const bz of [29, 100]) {
+      g.box(bx, DECK_Y + 1, bz, bx + 2, DECK_Y + 13, bz + 2, p.limestone);
+      g.box(bx, DECK_Y + 14, bz, bx + 2, DECK_Y + 15, bz + 2, p.limestoneTrim);
     }
   }
 
@@ -588,30 +699,30 @@ function buildMainBridgeGrid(p) {
 // ---------------------------------------------------------------------------
 
 function buildTollGateGrid(p) {
-  const sg = new VoxelCraftGrid(6, 16, 30, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 4, 13, 4, p.ironDark);
-  sg.box(2, 9, 2, 3, 11, 3, p.brassWarm);
-  sg.box(1, 8, 0, 4, 11, 2, p.oakDark);
-  for (let z = 3; z <= 27; z += 1) {
-    const col = Math.floor(z / 4) % 2 === 0 ? p.tollRed : p.limestoneTrim;
-    sg.box(2, 9, z, 3, 10, z, col);
+  const sg = new VoxelCraftGrid(10, 26, 48, { voxelSizeMeters: VS });
+  sg.box(2, 0, 2, 7, 21, 7, p.ironDark);
+  sg.box(3, 14, 3, 6, 18, 6, p.brassWarm);
+  sg.box(2, 13, 0, 7, 18, 4, p.oakDark);
+  for (let z = 5; z <= 44; z += 1) {
+    const col = Math.floor(z / 6) % 2 === 0 ? p.tollRed : p.limestoneTrim;
+    sg.box(3, 14, z, 5, 16, z, col);
   }
-  sg.box(2, 9, 28, 3, 10, 29, p.brassWarm);
+  sg.box(3, 14, 45, 5, 16, 47, p.brassWarm);
   return sg;
 }
 
 function buildRiverLanternGrid(p) {
-  const sg = new VoxelCraftGrid(7, 10, 7, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 5, 0, 5, p.ironDark);
-  for (const x of [1, 5]) {
-    for (const z of [1, 5]) {
-      sg.box(x, 1, z, x, 5, z, p.ironDark);
+  const sg = new VoxelCraftGrid(11, 16, 11, { voxelSizeMeters: VS });
+  sg.box(2, 0, 2, 8, 1, 8, p.ironDark);
+  for (const x of [2, 8]) {
+    for (const z of [2, 8]) {
+      sg.box(x, 2, z, x, 8, z, p.ironDark);
     }
   }
-  sg.box(2, 1, 2, 4, 3, 4, p.lanternGlow, 'emissive_glow');
-  sg.box(1, 5, 1, 5, 5, 5, p.ironDark);
-  sg.box(2, 6, 2, 4, 6, 4, p.brassWarm);
-  sg.box(3, 7, 3, 3, 9, 3, p.ironDark);
+  sg.box(4, 2, 4, 6, 6, 6, p.lanternGlow, 'emissive_glow');
+  sg.box(2, 9, 2, 8, 9, 8, p.ironDark);
+  sg.box(3, 10, 3, 7, 11, 7, p.brassWarm);
+  sg.box(5, 12, 5, 5, 15, 5, p.ironDark);
   return sg;
 }
 
@@ -669,34 +780,34 @@ export function build(id = entryId, ctx = {}) {
   // Glass panes: 2 on toll kiosk window + 8 on the 4 corner carriage lamps
   const glassPanes = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toX(16.5), toY(DECK_Y + 11), toZ(25.1)]),
+      position: Object.freeze([toX(26.5), toY(DECK_Y + 17.5), toZ(40.2)]),
       size: Object.freeze([0.3, 0.85]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd8ecfa,
       opacity: 0.42,
     }),
     Object.freeze({
-      position: Object.freeze([toX(20.0), toY(DECK_Y + 11), toZ(25.1)]),
+      position: Object.freeze([toX(31.5), toY(DECK_Y + 17.5), toZ(40.2)]),
       size: Object.freeze([0.3, 0.85]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xd8ecfa,
       opacity: 0.42,
     }),
     ...[
-      [8, 14],
-      [8, 67],
-      [151, 14],
-      [151, 67],
+      [13, 23],
+      [13, 107],
+      [242, 23],
+      [242, 107],
     ].flatMap(([lx, lz]) => [
       Object.freeze({
-        position: Object.freeze([toX(lx), toY(DECK_Y + 31), toZ(lz + 2.05)]),
+        position: Object.freeze([toX(lx), toY(DECK_Y + 49), toZ(lz + 3.1)]),
         size: Object.freeze([0.32, 0.44]),
         rotation: Object.freeze([0, 0, 0]),
         tint: 0xffe8b6,
         opacity: 0.38,
       }),
       Object.freeze({
-        position: Object.freeze([toX(lx + 2.05), toY(DECK_Y + 31), toZ(lz)]),
+        position: Object.freeze([toX(lx + 3.1), toY(DECK_Y + 49), toZ(lz)]),
         size: Object.freeze([0.32, 0.44]),
         rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
         tint: 0xffe8b6,
@@ -708,7 +819,7 @@ export function build(id = entryId, ctx = {}) {
   // Cloth parts: 4 crimson-gold imperial highway bridge pennants hanging from corner lamp arms
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toX(12.5), +(toY(DECK_Y + 22) - 0.48).toFixed(4), toZ(14.5)]),
+      position: Object.freeze([toX(20), +(toY(DECK_Y + 35) - 0.48).toFixed(4), toZ(23.5)]),
       size: Object.freeze([0.46, 0.96]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8f2420,
@@ -717,7 +828,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toX(12.5), +(toY(DECK_Y + 22) - 0.48).toFixed(4), toZ(67.5)]),
+      position: Object.freeze([toX(20), +(toY(DECK_Y + 35) - 0.48).toFixed(4), toZ(107.5)]),
       size: Object.freeze([0.46, 0.96]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xc28f34,
@@ -726,7 +837,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([toX(147.5), +(toY(DECK_Y + 22) - 0.48).toFixed(4), toZ(14.5)]),
+      position: Object.freeze([toX(235), +(toY(DECK_Y + 35) - 0.48).toFixed(4), toZ(23.5)]),
       size: Object.freeze([0.46, 0.96]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0xc28f34,
@@ -735,7 +846,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toX(147.5), +(toY(DECK_Y + 22) - 0.48).toFixed(4), toZ(67.5)]),
+      position: Object.freeze([toX(235), +(toY(DECK_Y + 35) - 0.48).toFixed(4), toZ(107.5)]),
       size: Object.freeze([0.46, 0.96]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8f2420,
@@ -752,10 +863,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'west_arch_river_channel',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(31), toZ(Z0 - 1)]),
-          Object.freeze([toX(69), toZ(Z0 - 1)]),
-          Object.freeze([toX(69), toZ(Z1 + 2)]),
-          Object.freeze([toX(31), toZ(Z1 + 2)]),
+          Object.freeze([toX(49), toZ(Z0 - 2)]),
+          Object.freeze([toX(111), toZ(Z0 - 2)]),
+          Object.freeze([toX(111), toZ(Z1 + 3)]),
+          Object.freeze([toX(49), toZ(Z1 + 3)]),
         ]),
         bottomY: toY(WATER_FLOOR_Y),
         levelY: toY(WATER_LEVEL_Y),
@@ -765,10 +876,10 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'east_arch_river_channel',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(91), toZ(Z0 - 1)]),
-          Object.freeze([toX(129), toZ(Z0 - 1)]),
-          Object.freeze([toX(129), toZ(Z1 + 2)]),
-          Object.freeze([toX(91), toZ(Z1 + 2)]),
+          Object.freeze([toX(145), toZ(Z0 - 2)]),
+          Object.freeze([toX(207), toZ(Z0 - 2)]),
+          Object.freeze([toX(207), toZ(Z1 + 3)]),
+          Object.freeze([toX(145), toZ(Z1 + 3)]),
         ]),
         bottomY: toY(WATER_FLOOR_Y),
         levelY: toY(WATER_LEVEL_Y),
@@ -780,17 +891,17 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'west_arch_scupper_pour',
         kind: 'pour',
-        source: Object.freeze([toX(WEST_CX), toY(35.5), toZ(Z1 + 3.2)]),
+        source: Object.freeze([toX(WEST_CX), toY(57), toZ(Z1 + 5.2)]),
         receiver: 'west_arch_river_channel',
-        landingXZ: Object.freeze([toX(WEST_CX), toZ(Z1 + 0.8)]),
+        landingXZ: Object.freeze([toX(WEST_CX), toZ(Z1 + 1.5)]),
         widthM: 0.16,
       }),
       Object.freeze({
         id: 'east_arch_scupper_pour',
         kind: 'pour',
-        source: Object.freeze([toX(EAST_CX), toY(35.5), toZ(Z1 + 3.2)]),
+        source: Object.freeze([toX(EAST_CX), toY(57), toZ(Z1 + 5.2)]),
         receiver: 'east_arch_river_channel',
-        landingXZ: Object.freeze([toX(EAST_CX), toZ(Z1 + 0.8)]),
+        landingXZ: Object.freeze([toX(EAST_CX), toZ(Z1 + 1.5)]),
         widthM: 0.16,
       }),
     ]),
@@ -798,9 +909,9 @@ export function build(id = entryId, ctx = {}) {
 
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  const gatePivot = Object.freeze([toX(27), toY(DECK_Y + 1), toZ(38)]);
-  const westLanternPivot = Object.freeze([toX(WEST_CX), toY(23), toZ(Z1 - 1)]);
-  const eastLanternPivot = Object.freeze([toX(EAST_CX), toY(23), toZ(Z1 - 1)]);
+  const gatePivot = Object.freeze([toX(43), toY(DECK_Y + 1), toZ(61)]);
+  const westLanternPivot = Object.freeze([toX(WEST_CX), toY(37), toZ(Z1 - 2)]);
+  const eastLanternPivot = Object.freeze([toX(EAST_CX), toY(37), toZ(Z1 - 2)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: gatePivot }),

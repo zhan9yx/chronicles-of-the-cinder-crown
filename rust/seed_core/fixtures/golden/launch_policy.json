@@ -1,0 +1,176 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "launch_new_default",
+      "expected": {
+        "blocked": [],
+        "local": {
+          "avatarExpressions": {
+            "available": false,
+            "enabled": false,
+            "reason": "capability_unavailable"
+          },
+          "dialogue": {
+            "available": false,
+            "consented": false,
+            "enabled": false,
+            "modelConfigured": false,
+            "provider": null,
+            "reason": "capability_unavailable",
+            "revoked": false
+          },
+          "growth": {
+            "evolution": {
+              "available": false,
+              "crossSpeciesReady": false,
+              "enabled": false,
+              "reason": "capability_unavailable",
+              "requires": [
+                "seed.ecology"
+              ]
+            },
+            "expansion": {
+              "available": false,
+              "enabled": false,
+              "reason": "expansion_pack_unapproved",
+              "requires": [
+                "seed.ecology",
+                "expansionPackApproved",
+                "expansionPackEnabled"
+              ]
+            },
+            "motion": {
+              "available": false,
+              "enabled": false,
+              "reason": "capability_unavailable",
+              "requires": []
+            },
+            "professions": {
+              "available": false,
+              "enabled": false,
+              "reason": "capability_unavailable",
+              "requires": []
+            },
+            "roles": {
+              "available": false,
+              "enabled": false,
+              "reason": "capability_unavailable",
+              "requires": [
+                "seed.ecology"
+              ]
+            }
+          },
+          "migration": null,
+          "multiplayer": {
+            "available": false,
+            "enabled": false,
+            "experimentalDefault": false,
+            "reason": "multiplayer_disabled"
+          },
+          "plants": {
+            "development": {
+              "available": false,
+              "enabled": false,
+              "negotiated": false,
+              "reason": "capability_unavailable"
+            },
+            "forage": {
+              "available": false,
+              "enabled": false,
+              "reason": "capability_unavailable"
+            },
+            "hybrid": {
+              "available": false,
+              "enabled": false,
+              "reason": "capability_unavailable"
+            }
+          },
+          "revoked": [],
+          "room": null,
+          "roomResidents": {
+            "available": false,
+            "enabled": false,
+            "negotiated": false,
+            "reason": "requires_room_mode",
+            "verbs": {
+              "fight": false,
+              "leave": false,
+              "recruit": false,
+              "talk": false,
+              "trade": false
+            }
+          },
+          "surfaceFrame": {
+            "available": false,
+            "enabled": false,
+            "options": {
+              "atmosphereThermal": false,
+              "cloudWind": false,
+              "curtainTier": false,
+              "secondaryRainbow": false
+            },
+            "reason": "capability_unavailable",
+            "tier": "DEFAULT"
+          },
+          "trace": {
+            "available": false,
+            "enabled": false,
+            "reason": "capability_unavailable"
+          },
+          "worker": {
+            "available": false,
+            "enabled": false,
+            "reason": "capability_unavailable"
+          }
+        },
+        "mode": "new",
+        "ok": true
+      },
+      "input": {
+        "capabilities": {},
+        "mode": "new",
+        "requested": {
+          "worldId": "world_ebf680394deb1adb275d"
+        }
+      }
+    },
+    {
+      "caseId": "launch_restore_missing_saved",
+      "expected": {
+        "ok": false,
+        "path": "saved",
+        "reason": "missing_saved"
+      },
+      "input": {
+        "capabilities": {},
+        "mode": "restore",
+        "requested": {},
+        "saved": null
+      }
+    },
+    {
+      "caseId": "launch_room_unadmitted_reject",
+      "expected": {
+        "ok": false,
+        "path": "requested.room.epoch",
+        "reason": "invalid_room_epoch"
+      },
+      "input": {
+        "capabilities": {},
+        "mode": "room",
+        "requested": {
+          "room": {
+            "action": "join",
+            "epoch": "epoch_lp_1",
+            "role": "guest",
+            "roomId": "room_589d110685225ac2425b",
+            "worldId": "world_ebf680394deb1adb275d"
+          }
+        }
+      }
+    }
+  ],
+  "module": "launch_policy",
+  "status": "recorded"
+}

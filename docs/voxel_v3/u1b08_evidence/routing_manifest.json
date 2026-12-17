@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B08",
+  "generatedAt": "2026-12-17T16:12:39.515Z",
+  "assignedIds": [
+    "c4_cw_bld_grand_brass_orrery_rotunda",
+    "c4_ca_lab_minecart_turntable_switchhouse",
+    "c4_it_bld_frostpass_portcullis_tollgate",
+    "c4_ms_prem_sunwheat_bakery_teahouse",
+    "c6_guild_appraisal_counter_hall"
+  ],
+  "manifestIds": [
+    "c4_cw_bld_grand_brass_orrery_rotunda",
+    "c4_ca_lab_minecart_turntable_switchhouse",
+    "c4_it_bld_frostpass_portcullis_tollgate",
+    "c4_ms_prem_sunwheat_bakery_teahouse",
+    "c6_guild_appraisal_counter_hall"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c4_cw_bld_grand_brass_orrery_rotunda",
+      "relPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_bld_grand_brass_orrery_rotunda.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c4_ca_lab_minecart_turntable_switchhouse",
+      "relPath": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5b_minecart_turntable_switchhouse.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c4_it_bld_frostpass_portcullis_tollgate",
+      "relPath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "relPath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_guild_appraisal_counter_hall",
+      "relPath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_appraisal_counter_hall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

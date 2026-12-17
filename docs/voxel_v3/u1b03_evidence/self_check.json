@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B03",
+  "generatedAt": "2026-12-17T16:03:49.593Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c11_trp_magma_shield_basalt_shelter",
+      "wave": "U1B03",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 57968,
+      "newVerts": 166128,
+      "targetMinVerts": 95000,
+      "oldColors": 2919,
+      "newColors": 4028,
+      "targetMinColors": 3503,
+      "oldSizeM": [
+        11.6,
+        7.5,
+        9.6
+      ],
+      "newSizeM": [
+        11.625,
+        7.5,
+        9.625
+      ],
+      "bboxDevPct": [
+        0.22,
+        0,
+        0.26
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_civic_copperanvil_blast_mint_armory",
+      "wave": "U1B03",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 55684,
+      "newVerts": 325340,
+      "targetMinVerts": 95000,
+      "oldColors": 2329,
+      "newColors": 4331,
+      "targetMinColors": 2795,
+      "oldSizeM": [
+        13.28,
+        12.4,
+        11.44
+      ],
+      "newSizeM": [
+        13.25,
+        12.375,
+        11.375
+      ],
+      "bboxDevPct": [
+        0.23,
+        0.2,
+        0.57
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_civic_three_story_banquet_grand_tavern",
+      "wave": "U1B03",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.125,
+      "newVS": 0.0625,
+      "oldVerts": 129968,
+      "newVerts": 263216,
+      "targetMinVerts": 181955,
+      "oldColors": 4394,
+      "newColors": 5760,
+      "targetMinColors": 5273,
+      "oldSizeM": [
+        15.625,
+        14.875,
+        12.25
+      ],
+      "newSizeM": [
+        14.8125,
+        14.8125,
+        12.1875
+      ],
+      "bboxDevPct": [
+        5.2,
+        0.42,
+        0.51
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_civ_vaulted_colonnade_arcade_market",
+      "wave": "U1B03",
+      "relPath": "src/content/packs/buildings_civic/p3b_c5_civ_vaulted_colonnade_arcade_market.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 52808,
+      "newVerts": 326964,
+      "targetMinVerts": 95000,
+      "oldColors": 2130,
+      "newColors": 6667,
+      "targetMinColors": 2556,
+      "oldSizeM": [
+        14.16,
+        12.32,
+        10.4
+      ],
+      "newSizeM": [
+        14.1875,
+        12.4375,
+        10.375
+      ],
+      "bboxDevPct": [
+        0.19,
+        0.95,
+        0.24
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_rural_ruined_watchpost_charred_cottage",
+      "wave": "U1B03",
+      "relPath": "src/content/packs/buildings_rural/p3b_c1_rural_ruined_watchpost_charred_cottage.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 49512,
+      "newVerts": 120528,
+      "targetMinVerts": 95000,
+      "oldColors": 2482,
+      "newColors": 3540,
+      "targetMinColors": 2978,
+      "oldSizeM": [
+        10.9,
+        8.9,
+        8.5
+      ],
+      "newSizeM": [
+        10.875,
+        8.875,
+        8.5
+      ],
+      "bboxDevPct": [
+        0.23,
+        0.28,
+        0
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

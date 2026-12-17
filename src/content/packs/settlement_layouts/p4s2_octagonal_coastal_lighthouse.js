@@ -1,14 +1,15 @@
 /**
  * @file src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js
- * Phase 4 (Wave P4B09 Seat neon02) Building Upgrade:
+ * Phase 4 (Wave P4B09) -> Unified Variant B Precision Upgrade (0.0625m / 1/16m):
  * `c1_settle_landmark_octagonal_coastal_lighthouse` (八角石砌晶镜引航灯塔 / Octagonal Stepped Masonry Coastal Lighthouse).
  *
- * Greyharbor South Coastal Navigation Landmark (`VS = 0.08m`, grounded at `minY = 0`):
- * - Grounded coastal basalt wave-breaker plinth (`minY = 0`) supporting a three-tier stepped
- *   octagonal granite & crimson-white maritime daymark tower + attached East-wing pitched-roof
- *   keeper's stone cottage with true hollow fireplace flue & chimney.
- * - Walkable 3-story tower interior (`1F 0.48m -> 2F 3.36m -> 3F 6.24m`) connected by two
- *   continuous 18-step L-shaped interior stone staircases (`levels_disconnected = false`).
+ * Greyharbor South Coastal Navigation Landmark (`VS = 0.0625m`, grounded at `minY = 0`):
+ * - Grounded coastal basalt wave-breaker plinth (`minY = 0`) with sea-spray damp skirt
+ *   supporting a three-tier stepped octagonal granite & crimson-white maritime daymark tower
+ *   + attached East-wing pitched-roof keeper's stone cottage with true hollow fireplace flue,
+ *   stepped chimney cap, and `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`).
+ * - Walkable 3-story tower interior (`1F 0.50m -> 2F 3.06m -> 3F 5.625m`) connected by two
+ *   continuous L-shaped interior stone staircases (`levels_disconnected = false`).
  * - Cantilevered corbelled stone & wrought-iron summit observation gallery, brass-framed crystal
  *   lantern room enclosing a blazing amber-gold beacon core (`emissive_glow`), ribbed verdigris
  *   copper cupola dome, and SE dry-carved coastal granite rainwater cistern (`waterLayout` v2).
@@ -22,69 +23,74 @@
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_settle_landmark_octagonal_coastal_lighthouse';
 
-const VS = 0.08;
-const GRID_W = 176;
-const GRID_H = 216;
-const GRID_D = 124;
+const VS = 0.0625; // 1/16m (62.5mm) Unified Variant B micro-voxel craft
+const GRID_W = 226; // 14.125m
+const GRID_H = 276; // 17.25m
+const GRID_D = 160; // 10.00m
 
-// Grounded occupied footprint envelope: X = 4..171 (13.44m), Z = 4..119 (9.28m)
-const ENV_X0 = 4;
-const ENV_X1 = 171;
-const ENV_Z0 = 4;
-const ENV_Z1 = 119;
+// Grounded occupied footprint envelope: X = 5..219 (13.4375m), Z = 5..153 (9.3125m)
+const ENV_X0 = 5;
+const ENV_X1 = 219;
+const ENV_Z0 = 5;
+const ENV_Z1 = 153;
 
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 88.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 62.0
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 112.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 79.5
 
 const GRADE = 0;
-const FLOOR1 = 6;        // 0.48m 1F Vestibule & Keeper's Cottage
-const FLOOR2 = 38;       // 3.04m 2F Oil & Signal Store
-const FLOOR3 = 70;       // 5.60m 3F Watch Chamber
-const GALLERY_Y = 122;   // 9.76m Cantilevered Observation Gallery
-const LANTERN_TOP = 158; // 12.64m Crystal Lantern Room Cornice
-const DOME_TOP = 186;    // 14.88m Verdigris Copper Cupola Crown
+const FLOOR1 = 8;        // 0.50m 1F Vestibule & Keeper's Cottage
+const FLOOR2 = 49;       // 3.0625m 2F Oil & Signal Store
+const FLOOR3 = 90;       // 5.625m 3F Watch Chamber
+const GALLERY_Y = 156;   // 9.75m Cantilevered Observation Gallery
+const LANTERN_TOP = 202; // 12.625m Crystal Lantern Room Cornice
+const DOME_TOP = 238;    // 14.875m Verdigris Copper Cupola Crown
 
 // Octagonal Tower Center & Outer Radius
-const TOWER_CX = 54;
-const TOWER_CZ = 62;
-const TOWER_R = 42; // X = 12..96, Z = 20..104
+const TOWER_CX = 69;
+const TOWER_CZ = 79;
+const TOWER_R = 54; // X = 15..123, Z = 25..133
 
 // Attached East-Wing Keeper's Stone Cottage
-const COT_X0 = 94;
-const COT_X1 = 162;
-const COT_Z0 = 36;
-const COT_Z1 = 88;
-const COT_EAVES = 52;
-const COT_RIDGE = 80;
+const COT_X0 = 120;
+const COT_X1 = 207;
+const COT_Z0 = 46;
+const COT_Z1 = 113;
+const COT_EAVES = 67;
+const COT_RIDGE = 102;
 
 // SE Coastal Rainwater Cistern (`waterLayout` v2)
 const CISTERN = Object.freeze({
-  x0: 138,
-  x1: 158,
-  z0: 93,
-  z1: 109,
-  bottomVox: 8,
-  rimVox: 14,
+  x0: 177,
+  x1: 202,
+  z0: 119,
+  z1: 140,
+  bottomVox: 10,
+  rimVox: 18,
 });
 
 // Kinetic submesh anchor coordinates (voxel space)
 const LENS_NODE = 'fresnel_beacon_lens';
 const LENS_GX = TOWER_CX;
-const LENS_GY = GALLERY_Y + 12; // 134 (height 18v -> 134..152 inside lantern room)
+const LENS_GY = GALLERY_Y + 15; // 171
 const LENS_GZ = TOWER_CZ;
 
 const VANE_NODE = 'maritime_weathervane';
 const VANE_GX = TOWER_CX;
-const VANE_GY = DOME_TOP + 1; // 187 (height 18v -> 187..205 atop dome spire)
+const VANE_GY = DOME_TOP + 1; // 239
 const VANE_GZ = TOWER_CZ;
 
 const GATE_NODE = 'lighthouse_keeper_door_leaf';
-const GATE_GX = 64;
-const GATE_GY = FLOOR1 + 1; // 7 -> 0.56m
-const GATE_GZ = TOWER_CZ + TOWER_R + 1; // 105
+const GATE_GX = 82;
+const GATE_GY = FLOOR1 + 1; // 9 -> 0.5625m
+const GATE_GZ = TOWER_CZ + TOWER_R + 1; // 134
 
 const round4 = (n) => +n.toFixed(4);
 const toLocalX = (gx) => round4((gx - OCC_MID_X) * VS);
@@ -137,8 +143,8 @@ export const spec = Object.freeze({
   plate: GALLERY_Y,
   plan: Object.freeze([TOWER_CX - TOWER_R, COT_X1, TOWER_CZ - TOWER_R, TOWER_CZ + TOWER_R]),
   minY: 0,
-  doorW: 2.08,
-  doorH: 2.56,
+  doorW: 2.0625,
+  doorH: 2.5625,
 });
 
 export const facadePlan = Object.freeze({
@@ -162,22 +168,22 @@ export const interiorMeta = Object.freeze({
     x: toLocalX(TOWER_CX),
     y: toLocalY(FLOOR1),
     z: toLocalZ(TOWER_CZ + TOWER_R),
-    widthMeters: 2.08,
-    heightMeters: 2.56,
-    depthM: 0.48,
+    widthMeters: 2.0625,
+    heightMeters: 2.5625,
+    depthM: 0.5,
   }),
   doors: Object.freeze([
     Object.freeze({
       id: 'south_lighthouse_portal',
       face: 'front',
       axis: 'z',
-      clearWidthMeters: 2.08,
+      clearWidthMeters: 2.0625,
       boundsVoxels: Object.freeze({
-        x0: TOWER_CX - 12,
-        x1: TOWER_CX + 13,
+        x0: TOWER_CX - 16,
+        x1: TOWER_CX + 16,
         y0: FLOOR1 + 1,
-        y1: FLOOR1 + 32,
-        z0: TOWER_CZ + TOWER_R - 4,
+        y1: FLOOR1 + 41,
+        z0: TOWER_CZ + TOWER_R - 5,
         z1: TOWER_CZ + TOWER_R,
       }),
     }),
@@ -185,13 +191,13 @@ export const interiorMeta = Object.freeze({
       id: 'south_keeper_cottage_door',
       face: 'front',
       axis: 'z',
-      clearWidthMeters: 1.60,
+      clearWidthMeters: 1.625,
       boundsVoxels: Object.freeze({
-        x0: 118,
-        x1: 137,
+        x0: 151,
+        x1: 176,
         y0: FLOOR1 + 1,
-        y1: FLOOR1 + 28,
-        z0: COT_Z1 - 3,
+        y1: FLOOR1 + 36,
+        z0: COT_Z1 - 4,
         z1: COT_Z1,
       }),
     }),
@@ -203,10 +209,10 @@ export const interiorMeta = Object.freeze({
       story: 1,
       floorY: toLocalY(FLOOR1),
       bounds: Object.freeze({
-        minX: toLocalX(TOWER_CX - 34),
-        maxX: toLocalX(COT_X1 - 4),
-        minZ: toLocalZ(TOWER_CZ - 34),
-        maxZ: toLocalZ(TOWER_CZ + 34),
+        minX: toLocalX(TOWER_CX - 43),
+        maxX: toLocalX(COT_X1 - 5),
+        minZ: toLocalZ(TOWER_CZ - 43),
+        maxZ: toLocalZ(TOWER_CZ + 43),
       }),
     }),
     Object.freeze({
@@ -215,10 +221,10 @@ export const interiorMeta = Object.freeze({
       story: 2,
       floorY: toLocalY(FLOOR2),
       bounds: Object.freeze({
-        minX: toLocalX(TOWER_CX - 32),
-        maxX: toLocalX(TOWER_CX + 32),
-        minZ: toLocalZ(TOWER_CZ - 32),
-        maxZ: toLocalZ(TOWER_CZ + 32),
+        minX: toLocalX(TOWER_CX - 41),
+        maxX: toLocalX(TOWER_CX + 41),
+        minZ: toLocalZ(TOWER_CZ - 41),
+        maxZ: toLocalZ(TOWER_CZ + 41),
       }),
     }),
     Object.freeze({
@@ -227,10 +233,10 @@ export const interiorMeta = Object.freeze({
       story: 3,
       floorY: toLocalY(FLOOR3),
       bounds: Object.freeze({
-        minX: toLocalX(TOWER_CX - 30),
-        maxX: toLocalX(TOWER_CX + 30),
-        minZ: toLocalZ(TOWER_CZ - 30),
-        maxZ: toLocalZ(TOWER_CZ + 30),
+        minX: toLocalX(TOWER_CX - 38),
+        maxX: toLocalX(TOWER_CX + 38),
+        minZ: toLocalZ(TOWER_CZ - 38),
+        maxZ: toLocalZ(TOWER_CZ + 38),
       }),
     }),
   ]),
@@ -243,7 +249,7 @@ export const kineticParts = Object.freeze([
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     speed: 0.45,
-    pivot: Object.freeze([toLocalX(LENS_GX), toLocalY(LENS_GY + 9), toLocalZ(LENS_GZ)]),
+    pivot: Object.freeze([toLocalX(LENS_GX), toLocalY(LENS_GY + 11), toLocalZ(LENS_GZ)]),
   }),
   Object.freeze({
     node: VANE_NODE,
@@ -251,7 +257,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 1, 0]),
     amplitude: 0.45,
     speed: 0.65,
-    pivot: Object.freeze([toLocalX(VANE_GX), toLocalY(VANE_GY + 6), toLocalZ(VANE_GZ)]),
+    pivot: Object.freeze([toLocalX(VANE_GX), toLocalY(VANE_GY + 8), toLocalZ(VANE_GZ)]),
   }),
   Object.freeze({
     node: GATE_NODE,
@@ -270,53 +276,53 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'sock_south_lighthouse_portal',
       label: '八角灯塔南向石拱门',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR1), z: toLocalZ(TOWER_CZ + TOWER_R + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR1), z: toLocalZ(TOWER_CZ + TOWER_R + 13) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR1), z: toLocalZ(TOWER_CZ + TOWER_R) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR1), z: toLocalZ(TOWER_CZ + TOWER_R - 10) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR1), z: toLocalZ(TOWER_CZ + TOWER_R - 13) }) }),
     }),
     Object.freeze({
       id: 'sock_keeper_hearth_station',
       label: '守塔人石屋壁炉与航图桌',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(132), y: toLocalY(FLOOR1), z: toLocalZ(64) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(148), y: toLocalY(FLOOR1 + 9), z: toLocalZ(62) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(130), y: toLocalY(FLOOR1), z: toLocalZ(66) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(169), y: toLocalY(FLOOR1), z: toLocalZ(82) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(189), y: toLocalY(FLOOR1 + 12), z: toLocalZ(79) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(166), y: toLocalY(FLOOR1), z: toLocalZ(84) }) }),
     }),
     Object.freeze({
       id: 'sock_beacon_optics_console',
       label: '三层引航晶镜发条控制台',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ + 14) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3 + 10), z: toLocalZ(TOWER_CZ + 6) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ + 16) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ + 18) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3 + 13), z: toLocalZ(TOWER_CZ + 8) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ + 20) }) }),
     }),
     Object.freeze({
       id: 'sock_rainwater_cistern',
       label: '岬角石屋雨水蓄水池',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(132), y: toLocalY(FLOOR1), z: toLocalZ(101) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: toLocalY(CISTERN.rimVox), z: toLocalZ(101) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(130), y: toLocalY(FLOOR1), z: toLocalZ(101) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(169), y: toLocalY(FLOOR1), z: toLocalZ(129) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(177), y: toLocalY(CISTERN.rimVox), z: toLocalZ(129) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(166), y: toLocalY(FLOOR1), z: toLocalZ(129) }) }),
     }),
     Object.freeze({
       id: 'sock_harbor_tide_ledger',
       label: '灰港潮汐与暗礁航道铭牌',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(108), y: toLocalY(FLOOR1), z: toLocalZ(COT_Z1 + 10) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(108), y: toLocalY(FLOOR1 + 14), z: toLocalZ(COT_Z1 + 2) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(108), y: toLocalY(FLOOR1), z: toLocalZ(COT_Z1 + 12) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: toLocalY(FLOOR1), z: toLocalZ(COT_Z1 + 13) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: toLocalY(FLOOR1 + 18), z: toLocalZ(COT_Z1 + 3) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: toLocalY(FLOOR1), z: toLocalZ(COT_Z1 + 15) }) }),
     }),
     Object.freeze({
       id: 'sock_keeper_door_control',
       label: '灯塔防浪橡木门栓柄',
       part: GATE_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 4), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 6) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 12), z: toLocalZ(GATE_GZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 6), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 5), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 8) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX), y: toLocalY(FLOOR1 + 15), z: toLocalZ(GATE_GZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(GATE_GX + 8), y: toLocalY(FLOOR1), z: toLocalZ(GATE_GZ + 10) }) }),
     }),
     Object.freeze({
       id: 'sock_fresnel_lens_clutch',
       label: '旋转菲涅耳晶镜离合柄',
       part: LENS_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 12), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 6), y: toLocalY(FLOOR3 + 12), z: toLocalZ(TOWER_CZ) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 14), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 15), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 8), y: toLocalY(FLOOR3 + 15), z: toLocalZ(TOWER_CZ) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(TOWER_CX + 18), y: toLocalY(FLOOR3), z: toLocalZ(TOWER_CZ) }) }),
     }),
   ]),
 });
@@ -328,47 +334,47 @@ export const atomicSpec = Object.freeze({
       id: 'door_south_lighthouse_portal',
       kind: 'door',
       socket: 'sock_south_lighthouse_portal',
-      at: Object.freeze([toLocalX(TOWER_CX), toLocalY(FLOOR1 + 16), toLocalZ(TOWER_CZ + TOWER_R)]),
+      at: Object.freeze([toLocalX(TOWER_CX), toLocalY(FLOOR1 + 20), toLocalZ(TOWER_CZ + TOWER_R)]),
     }),
     Object.freeze({
       id: 'station_keeper_hearth',
       kind: 'station',
       domain: 'navigation',
       socket: 'sock_keeper_hearth_station',
-      at: Object.freeze([toLocalX(148), toLocalY(FLOOR1 + 9), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(189), toLocalY(FLOOR1 + 12), toLocalZ(79)]),
     }),
     Object.freeze({
       id: 'station_beacon_optics',
       kind: 'station',
       domain: 'engineering',
       socket: 'sock_beacon_optics_console',
-      at: Object.freeze([toLocalX(TOWER_CX), toLocalY(FLOOR3 + 10), toLocalZ(TOWER_CZ)]),
+      at: Object.freeze([toLocalX(TOWER_CX), toLocalY(FLOOR3 + 13), toLocalZ(TOWER_CZ)]),
     }),
     Object.freeze({
       id: 'water_coastal_rainwater_cistern',
       kind: 'water',
       socket: 'sock_rainwater_cistern',
-      at: Object.freeze([toLocalX(148), toLocalY(CISTERN.rimVox - 1), toLocalZ(101)]),
+      at: Object.freeze([toLocalX(189), toLocalY(CISTERN.rimVox - 1), toLocalZ(129)]),
     }),
     Object.freeze({
       id: 'text_harbor_tide_ledger',
       kind: 'text',
       socket: 'sock_harbor_tide_ledger',
-      at: Object.freeze([toLocalX(108), toLocalY(FLOOR1 + 14), toLocalZ(COT_Z1 + 2)]),
+      at: Object.freeze([toLocalX(138), toLocalY(FLOOR1 + 18), toLocalZ(COT_Z1 + 3)]),
     }),
     Object.freeze({
       id: 'control_keeper_door',
       kind: 'control',
       socket: 'sock_keeper_door_control',
       node: GATE_NODE,
-      at: Object.freeze([toLocalX(GATE_GX), toLocalY(FLOOR1 + 12), toLocalZ(GATE_GZ)]),
+      at: Object.freeze([toLocalX(GATE_GX), toLocalY(FLOOR1 + 15), toLocalZ(GATE_GZ)]),
     }),
     Object.freeze({
       id: 'control_fresnel_lens',
       kind: 'control',
       socket: 'sock_fresnel_lens_clutch',
       node: LENS_NODE,
-      at: Object.freeze([toLocalX(LENS_GX), toLocalY(LENS_GY + 9), toLocalZ(LENS_GZ)]),
+      at: Object.freeze([toLocalX(LENS_GX), toLocalY(LENS_GY + 11), toLocalZ(LENS_GZ)]),
     }),
   ]),
 });
@@ -396,14 +402,14 @@ export const waterLayout = Object.freeze({
       id: 'cottage_downspout_pour',
       kind: 'pour',
       source: Object.freeze([
-        toLocalX(CISTERN.x1 - 2),
-        toLocalY(CISTERN.rimVox + 8),
+        toLocalX(CISTERN.x1 - 3),
+        toLocalY(CISTERN.rimVox + 10),
         toLocalZ(CISTERN.z0 + 1),
       ]),
       receiver: 'coastal_rainwater_cistern',
       landingXZ: Object.freeze([
-        toLocalX(CISTERN.x1 - 2),
-        toLocalZ(CISTERN.z0 + 5),
+        toLocalX(CISTERN.x1 - 3),
+        toLocalZ(CISTERN.z0 + 6),
       ]),
       widthM: 0.14,
     }),
@@ -437,11 +443,11 @@ function drawOctagonDisc(g, cx, cz, y0, y1, r, mat, kind) {
 }
 
 function carveCottageWindowZ(g, cx, y0, y1, wallZ, zSign, stoneMat, oakMat, paneRecords) {
-  const halfW = 4;
-  g.clearBox(cx - halfW, y0, wallZ - 3, cx + halfW, y1, wallZ + 3);
+  const halfW = 5;
+  g.clearBox(cx - halfW, y0, wallZ - 4, cx + halfW, y1, wallZ + 4);
   const faceZ = zSign > 0 ? wallZ + 1 : wallZ - 1;
-  g.box(cx - halfW - 1, y0 - 2, faceZ - 1, cx + halfW + 1, y0 - 1, faceZ + zSign, stoneMat, 'ashlar');
-  g.box(cx - halfW - 1, y1 + 1, faceZ - 1, cx + halfW + 1, y1 + 2, faceZ + zSign, stoneMat, 'ashlar');
+  g.box(cx - halfW - 2, y0 - 2, faceZ - 1, cx + halfW + 2, y0 - 1, faceZ + zSign * 2, stoneMat, 'ashlar');
+  g.box(cx - halfW - 2, y1 + 1, faceZ - 1, cx + halfW + 2, y1 + 3, faceZ + zSign, stoneMat, 'ashlar');
   g.box(cx, y0, wallZ, cx, y1, wallZ, oakMat, 'timber');
   paneRecords.push({
     position: [toLocalX(cx + 0.5), toLocalY((y0 + y1 + 1) * 0.5), toLocalZ(wallZ + 0.5)],
@@ -452,11 +458,11 @@ function carveCottageWindowZ(g, cx, y0, y1, wallZ, zSign, stoneMat, oakMat, pane
 }
 
 function carveCottageWindowX(g, wallX, y0, y1, cz, xSign, stoneMat, oakMat, paneRecords) {
-  const halfW = 4;
-  g.clearBox(wallX - 3, y0, cz - halfW, wallX + 3, y1, cz + halfW);
+  const halfW = 5;
+  g.clearBox(wallX - 4, y0, cz - halfW, wallX + 4, y1, cz + halfW);
   const faceX = xSign > 0 ? wallX + 1 : wallX - 1;
-  g.box(faceX - 1, y0 - 2, cz - halfW - 1, faceX + xSign, y0 - 1, cz + halfW + 1, stoneMat, 'ashlar');
-  g.box(faceX - 1, y1 + 1, cz - halfW - 1, faceX + xSign, y1 + 2, cz + halfW + 1, stoneMat, 'ashlar');
+  g.box(faceX - 1, y0 - 2, cz - halfW - 2, faceX + xSign * 2, y0 - 1, cz + halfW + 2, stoneMat, 'ashlar');
+  g.box(faceX - 1, y1 + 1, cz - halfW - 2, faceX + xSign, y1 + 3, cz + halfW + 2, stoneMat, 'ashlar');
   g.box(wallX, y0, cz, wallX, y1, cz, oakMat, 'timber');
   paneRecords.push({
     position: [toLocalX(wallX + 0.5), toLocalY((y0 + y1 + 1) * 0.5), toLocalZ(cz + 0.5)],
@@ -474,8 +480,10 @@ function buildLighthouseGrid(paneRecords) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
   const basaltSea = paint('ashlar', PAL.basaltSea);
+  const basaltDamp = paint('ashlar', 0x2d3238);
   const graniteDark = paint('ashlar', PAL.graniteDark);
   const graniteMid = paint('ashlar', PAL.graniteMid);
+  const graniteShadow = paint('ashlar', 0x616770);
   const granitePale = paint('ashlar', PAL.granitePale);
   const daymarkWhite = paint('ashlar', PAL.daymarkWhite);
   const daymarkCrimson = paint('ashlar', PAL.daymarkCrimson);
@@ -483,212 +491,290 @@ function buildLighthouseGrid(paneRecords) {
   const floorStoneB = paint('ashlar', PAL.floorStoneB);
   const oakDark = paint('timber', PAL.oakDark);
   const oakMid = paint('timber', PAL.oakMid);
+  const oakEnd = paint('endgrain', 0x5c3e26);
   const ironDark = paint('metal', PAL.ironDark);
   const brassBright = paint('metal', PAL.brassBright);
   const brassDark = paint('metal', PAL.brassDark);
   const copperPipe = paint('metal', PAL.copperPipe);
   const verdigrisMain = paint('metal', PAL.verdigrisMain);
   const verdigrisDark = paint('metal', PAL.verdigrisDark);
+  const verdigrisBright = paint('metal', 0x529a8c);
+  const daymarkWhiteShadow = paint('ashlar', 0xd0cec4);
+  const daymarkCrimsonDeep = paint('ashlar', 0x7e2920);
+  const mossCoast = paint('ashlar', 0x475c46);
+  const terracottaTrim = paint('tile', 0x9c533b);
   const roofSlate = paint('tile', PAL.roofSlate);
   const roofSlateAlt = paint('tile', PAL.roofSlateAlt);
+  const beaconCoreMat = paint('plaster', PAL.beaconCore);
+  const beaconGlowMat = paint('plaster', PAL.beaconGlow);
+  const hearthEmberMat = paint('plaster', PAL.hearthEmber);
 
   // =========================================================================
   // 1. GROUNDED COASTAL BASALT WAVE-BREAKER PLINTH (minY = 0)
   // =========================================================================
   g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, FLOOR1, ENV_Z1, basaltSea, 'ashlar');
-  g.box(ENV_X0 + 2, FLOOR1, ENV_Z0 + 2, ENV_X1 - 2, FLOOR1, ENV_Z1 - 2, floorStoneA, 'ashlar');
-  g.box(40, FLOOR1, TOWER_CZ + TOWER_R, 68, FLOOR1, ENV_Z1, floorStoneB, 'ashlar');
-  // Four corner headland sea-wall bollards with glowing harbor marker lamps (`emissive_glow` 2x2x2)
-  for (const [bx, bz] of [[8, 112], [100, 112], [8, 8], [164, 8]]) {
-    g.box(bx, FLOOR1 + 1, bz, bx + 4, FLOOR1 + 9, bz + 4, graniteDark, 'ashlar');
-    g.box(bx + 1, FLOOR1 + 10, bz + 1, bx + 2, FLOOR1 + 11, bz + 2, PAL.beaconCore, 'emissive_glow');
-    g.box(bx, FLOOR1 + 12, bz, bx + 4, FLOOR1 + 12, bz + 4, ironDark, 'metal');
+  g.box(ENV_X0, GRADE, ENV_Z0, ENV_X1, 3, ENV_Z1, basaltDamp, 'ashlar');
+  for (let mx = ENV_X0 + 4; mx <= ENV_X1 - 8; mx += 16) {
+    g.box(mx, 2, ENV_Z0, mx + 6, 4, ENV_Z0 + 1, mossCoast, 'ashlar');
+    g.box(mx, 2, ENV_Z1 - 1, mx + 6, 4, ENV_Z1, mossCoast, 'ashlar');
+  }
+  g.box(ENV_X0 + 3, FLOOR1, ENV_Z0 + 3, ENV_X1 - 3, FLOOR1, ENV_Z1 - 3, floorStoneA, 'ashlar');
+  g.box(51, FLOOR1, TOWER_CZ + TOWER_R, 87, FLOOR1, ENV_Z1, floorStoneB, 'ashlar');
+  // Four corner headland sea-wall bollards with glowing harbor marker lamps (`emissive_glow`)
+  for (const [bx, bz] of [[10, 143], [128, 143], [10, 10], [210, 10]]) {
+    g.box(bx, FLOOR1 + 1, bz, bx + 5, FLOOR1 + 12, bz + 5, graniteDark, 'ashlar');
+    g.box(bx + 1, FLOOR1 + 13, bz + 1, bx + 3, FLOOR1 + 15, bz + 3, beaconCoreMat, 'emissive_glow');
+    g.box(bx, FLOOR1 + 16, bz, bx + 5, FLOOR1 + 16, bz + 5, ironDark, 'metal');
   }
 
   // =========================================================================
   // 2. THREE-TIER STEPPED OCTAGONAL MASONRY TOWER (1F..3F..GALLERY)
   // =========================================================================
-  // 1F Heavy Coastal Granite Base Tier (y = FLOOR1 + 1..FLOOR2 - 1, R = 42)
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR1 + 1, FLOOR2 - 1, 42, graniteDark, 'ashlar');
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR1 + 1, FLOOR1 + 10, 44, 42, basaltSea, 'ashlar'); // wave-breaker skirt
-  // 2F White-and-Crimson Daymark Tier (y = FLOOR2..FLOOR3 - 1, R = 41)
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR2, FLOOR2 + 15, 41, daymarkWhite, 'ashlar');
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR2 + 16, FLOOR3 - 1, 41, daymarkCrimson, 'ashlar');
-  // 3F Upper Daymark Watch Tier (y = FLOOR3..GALLERY_Y - 1, R = 40)
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3, FLOOR3 + 25, 40, daymarkWhite, 'ashlar');
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3 + 26, GALLERY_Y - 1, 40, daymarkCrimson, 'ashlar');
+  // 1F Heavy Coastal Granite Base Tier (y = FLOOR1 + 1..FLOOR2 - 1, R = 54)
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR1 + 1, FLOOR2 - 1, 54, graniteDark, 'ashlar');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR1 + 1, FLOOR1 + 13, 56, 54, basaltDamp, 'ashlar'); // sea-spray wave-breaker skirt
+  // 2F White-and-Crimson Daymark Tier (y = FLOOR2..FLOOR3 - 1, R = 52)
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR2, FLOOR2 + 16, 52, daymarkWhite, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR2 + 17, FLOOR2 + 20, 52, daymarkWhiteShadow, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR2 + 21, FLOOR3 - 4, 52, daymarkCrimson, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3 - 3, FLOOR3 - 1, 52, daymarkCrimsonDeep, 'ashlar');
+  // 3F Upper Daymark Watch Tier (y = FLOOR3..GALLERY_Y - 1, R = 51)
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3, FLOOR3 + 28, 51, daymarkWhite, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3 + 29, FLOOR3 + 32, 51, daymarkWhiteShadow, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, FLOOR3 + 33, GALLERY_Y - 6, 51, daymarkCrimson, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 5, GALLERY_Y - 1, 51, daymarkCrimsonDeep, 'ashlar');
 
-  // Clean axis-aligned rectangular hollow tower core (X = 27..81, Z = 35..89 -> huge vertex savings + clean stairwalls)
-  g.clearBox(27, FLOOR1 + 1, 35, 81, GALLERY_Y - 5, 89);
+  // Clean axis-aligned rectangular hollow tower core (X = 35..103, Z = 45..113)
+  g.clearBox(35, FLOOR1 + 1, 45, 103, GALLERY_Y - 6, 113);
 
   // Brass & Iron Compression Rings at Story Transitions
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR2 - 1, FLOOR2 + 1, 43, 40, brassDark, 'metal');
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR3 - 1, FLOOR3 + 1, 42, 39, brassBright, 'metal');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR2 - 1, FLOOR2 + 1, 55, 51, brassDark, 'metal');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, FLOOR3 - 1, FLOOR3 + 1, 54, 50, brassBright, 'metal');
 
   // 2F & 3F Interior Floor Decks
-  g.box(27, FLOOR2 - 1, 35, 81, FLOOR2, 89, floorStoneA, 'ashlar');
-  g.box(27, FLOOR3 - 1, 35, 81, FLOOR3, 89, floorStoneB, 'ashlar');
-  // Corbelled Cantilevered Observation Gallery Deck (y = GALLERY_Y - 4..GALLERY_Y + 2, R = 44)
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 4, GALLERY_Y - 2, 41, graniteMid, 'ashlar');
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 1, GALLERY_Y + 1, 44, granitePale, 'ashlar');
+  g.box(35, FLOOR2 - 2, 45, 103, FLOOR2, 113, floorStoneA, 'ashlar');
+  g.box(35, FLOOR3 - 2, 45, 103, FLOOR3, 113, floorStoneB, 'ashlar');
+  // Corbelled Cantilevered Observation Gallery Deck (y = GALLERY_Y - 5..GALLERY_Y + 2, R = 56)
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 5, GALLERY_Y - 2, 52, graniteMid, 'ashlar');
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 1, GALLERY_Y + 1, 56, granitePale, 'ashlar');
   // Wrought-iron perimeter balustrade railing around observation gallery
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 2, GALLERY_Y + 10, 44, 42, ironDark, 'metal');
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 11, GALLERY_Y + 11, 44, 42, brassBright, 'metal');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 2, GALLERY_Y + 13, 56, 54, ironDark, 'metal');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 14, GALLERY_Y + 14, 56, 54, brassBright, 'metal');
 
-  // South Main Lighthouse Arched Portal (+Z, X = 42..67, y = 7..38 -> 2.08m x 2.56m, ZERO glass)
-  g.clearBox(TOWER_CX - 12, FLOOR1 + 1, 88, TOWER_CX + 13, FLOOR1 + 30, TOWER_CZ + TOWER_R + 4);
-  for (let dx = -13; dx <= 13; dx += 1) {
-    const gx = TOWER_CX + dx;
-    const archY = Math.round(FLOOR1 + 23 + Math.sqrt(Math.max(0, 13 * 13 - dx * dx)) * 0.65);
-    if (archY < FLOOR1 + 33) {
-      g.box(gx, archY + 1, TOWER_CZ + TOWER_R - 4, gx, FLOOR1 + 33, TOWER_CZ + TOWER_R, graniteDark, 'ashlar');
-    }
-    g.box(gx, archY, TOWER_CZ + TOWER_R, gx, archY + 2, TOWER_CZ + TOWER_R + 2, (dx & 3) === 0 ? brassBright : granitePale, (dx & 3) === 0 ? 'metal' : 'ashlar');
-  }
-  // Portal flank piers & glowing storm sconces (`emissive_glow` 2x2x2)
-  for (const px of [TOWER_CX - 16, TOWER_CX + 14]) {
-    g.box(px, FLOOR1 + 1, TOWER_CZ + TOWER_R, px + 2, FLOOR1 + 33, TOWER_CZ + TOWER_R + 2, granitePale, 'ashlar');
-    g.box(px, FLOOR1 + 22, TOWER_CZ + TOWER_R + 2, px + 1, FLOOR1 + 24, TOWER_CZ + TOWER_R + 3, PAL.beaconCore, 'emissive_glow');
+  // ArchitecturalRelief: South Main Lighthouse Portal archRing & flanking steppedPiers
+  const towerFront = wallFrame(g, 'front', TOWER_CZ + TOWER_R);
+  steppedPier(towerFront, {
+    center: TOWER_CX - 22,
+    base: FLOOR1 + 1,
+    spring: FLOOR2 - 2,
+    half: 3,
+    stone: graniteMid,
+    trim: granitePale,
+  });
+  steppedPier(towerFront, {
+    center: TOWER_CX + 22,
+    base: FLOOR1 + 1,
+    spring: FLOOR2 - 2,
+    half: 3,
+    stone: graniteMid,
+    trim: granitePale,
+  });
+  archRing(towerFront, {
+    center: TOWER_CX,
+    spring: FLOOR1 + 26,
+    radius: 17,
+    thickness: 3,
+    depth: 3,
+    stone: granitePale,
+    joint: graniteDark,
+    key: brassBright,
+  });
+
+  // South Main Lighthouse Arched Portal (+Z, X = 53..85, y = 9..49 -> 2.0625m x 2.5625m, ZERO glass)
+  g.clearBox(TOWER_CX - 16, FLOOR1 + 1, 112, TOWER_CX + 16, FLOOR1 + 39, TOWER_CZ + TOWER_R + 5);
+  // Portal flank storm sconces (`emissive_glow`)
+  for (const px of [TOWER_CX - 21, TOWER_CX + 19]) {
+    g.box(px, FLOOR1 + 28, TOWER_CZ + TOWER_R + 2, px + 2, FLOOR1 + 31, TOWER_CZ + TOWER_R + 4, beaconCoreMat, 'emissive_glow');
   }
 
   // =========================================================================
-  // 3. TWO CONTINUOUS 16-STEP L-SHAPED INTERIOR STONE STAIRCASES (1F->2F->3F)
+  // 3. TWO CONTINUOUS L-SHAPED INTERIOR STONE STAIRCASES (1F->2F->3F)
   // =========================================================================
-  // STAIR 1 (1F y=6 -> 2F y=38): East Flight 1A (X=69..80, Z=78->47) + NE Landing + North Flight 1B (Z=36..46, X=68->37)
-  g.clearBox(69, FLOOR2 - 1, 36, 80, FLOOR3 - 2, 79);
-  g.clearBox(37, FLOOR2 - 1, 36, 69, FLOOR3 - 2, 46);
-  for (let i = 0; i < 8; i += 1) {
-    const sz1 = 78 - i * 4;
+  // STAIR 1 (1F y=8 -> 2F y=49): East Flight 1A (X=88..102, Z=100->60) + NE Landing + North Flight 1B (Z=46..59, X=87->47)
+  g.clearBox(88, FLOOR2 - 2, 46, 102, FLOOR3 - 3, 101);
+  g.clearBox(47, FLOOR2 - 2, 46, 88, FLOOR3 - 3, 59);
+  for (let i = 0; i < 10; i += 1) {
+    const sz1 = 100 - i * 4;
     const sz0 = sz1 - 3;
-    const sy = FLOOR1 + 2 * (i + 1); // 8..22
-    g.box(69, FLOOR1 + 1, sz0, 80, sy - 1, sz1, graniteDark, 'ashlar');
-    g.box(69, sy, sz0, 80, sy, sz1, floorStoneA, 'ashlar');
+    const sy = FLOOR1 + 2 * (i + 1); // 10..28
+    g.box(88, FLOOR1 + 1, sz0, 102, sy - 1, sz1, graniteDark, 'ashlar');
+    g.box(88, sy, sz0, 102, sy, sz1, floorStoneA, 'ashlar');
   }
-  g.box(69, FLOOR1 + 1, 36, 80, 21, 46, graniteDark, 'ashlar');
-  g.box(69, 22, 36, 80, 22, 46, floorStoneA, 'ashlar');
-  for (let j = 0; j < 8; j += 1) {
-    const sx1 = 68 - j * 4;
+  g.box(88, FLOOR1 + 1, 46, 102, 27, 59, graniteDark, 'ashlar');
+  g.box(88, 28, 46, 102, 28, 59, floorStoneA, 'ashlar');
+  for (let j = 0; j < 10; j += 1) {
+    const sx1 = 87 - j * 4;
     const sx0 = sx1 - 3;
-    const sy = 22 + 2 * (j + 1); // 24..38
-    g.box(sx0, FLOOR1 + 1, 36, sx1, sy - 1, 46, graniteDark, 'ashlar');
-    g.box(sx0, sy, 36, sx1, sy, 46, floorStoneA, 'ashlar');
+    const sy = Math.min(FLOOR2, 29 + 2 * (j + 1)); // 31..49
+    g.box(sx0, FLOOR1 + 1, 46, sx1, sy - 1, 59, graniteDark, 'ashlar');
+    g.box(sx0, sy, 46, sx1, sy, 59, floorStoneA, 'ashlar');
   }
 
-  // STAIR 2 (2F y=38 -> 3F y=70): West Flight 2A (X=28..39, Z=48->79) + SW Landing + South Flight 2B (Z=80..89, X=40->71)
-  g.clearBox(28, FLOOR3 - 1, 48, 39, GALLERY_Y - 5, 89);
-  g.clearBox(39, FLOOR3 - 1, 80, 71, GALLERY_Y - 5, 89);
-  for (let i = 0; i < 8; i += 1) {
-    const sz0 = 48 + i * 4;
+  // STAIR 2 (2F y=49 -> 3F y=90): West Flight 2A (X=36..50, Z=61->100) + SW Landing + South Flight 2B (Z=101..113, X=51->90)
+  g.clearBox(36, FLOOR3 - 2, 61, 50, GALLERY_Y - 6, 113);
+  g.clearBox(50, FLOOR3 - 2, 101, 91, GALLERY_Y - 6, 113);
+  for (let i = 0; i < 10; i += 1) {
+    const sz0 = 61 + i * 4;
     const sz1 = sz0 + 3;
-    const sy = FLOOR2 + 2 * (i + 1); // 40..54
-    g.box(28, FLOOR2 + 1, sz0, 39, sy - 1, sz1, graniteMid, 'ashlar');
-    g.box(28, sy, sz0, 39, sy, sz1, floorStoneB, 'ashlar');
+    const sy = FLOOR2 + 2 * (i + 1); // 51..69
+    g.box(36, FLOOR2 + 1, sz0, 50, sy - 1, sz1, graniteMid, 'ashlar');
+    g.box(36, sy, sz0, 50, sy, sz1, floorStoneB, 'ashlar');
   }
-  g.box(28, FLOOR2 + 1, 80, 39, 53, 89, graniteMid, 'ashlar');
-  g.box(28, 54, 80, 39, 54, 89, floorStoneB, 'ashlar');
-  for (let j = 0; j < 8; j += 1) {
-    const sx0 = 40 + j * 4;
+  g.box(36, FLOOR2 + 1, 101, 50, 68, 113, graniteMid, 'ashlar');
+  g.box(36, 69, 101, 50, 69, 113, floorStoneB, 'ashlar');
+  for (let j = 0; j < 10; j += 1) {
+    const sx0 = 51 + j * 4;
     const sx1 = sx0 + 3;
-    const sy = 54 + 2 * (j + 1); // 56..70
-    g.box(sx0, FLOOR2 + 1, 80, sx1, sy - 1, 89, graniteMid, 'ashlar');
-    g.box(sx0, sy, 80, sx1, sy, 89, floorStoneB, 'ashlar');
+    const sy = Math.min(FLOOR3, 70 + 2 * (j + 1)); // 72..90
+    g.box(sx0, FLOOR2 + 1, 101, sx1, sy - 1, 113, graniteMid, 'ashlar');
+    g.box(sx0, sy, 101, sx1, sy, 113, floorStoneB, 'ashlar');
   }
 
   // =========================================================================
   // 4. ATTACHED EAST-WING KEEPER'S STONE COTTAGE, CHIMNEY & RAINWATER CISTERN
   // =========================================================================
-  g.box(COT_X0, FLOOR1 + 1, COT_Z0, COT_X1, COT_EAVES, COT_Z0 + 3, graniteMid, 'ashlar');
-  g.box(COT_X0, FLOOR1 + 1, COT_Z1 - 3, COT_X1, COT_EAVES, COT_Z1, graniteMid, 'ashlar');
-  g.box(COT_X1 - 3, FLOOR1 + 1, COT_Z0, COT_X1, COT_EAVES, COT_Z1, graniteMid, 'ashlar');
-  // Interior connecting archway between Tower 1F and Keeper's Cottage (X = 90..98, Z = 54..70)
-  g.clearBox(80, FLOOR1 + 1, 54, 98, FLOOR1 + 28, 70);
-  // Cottage South Front Door (X = 118..137, y = 7..34)
-  g.clearBox(118, FLOOR1 + 1, COT_Z1 - 4, 137, FLOOR1 + 28, COT_Z1 + 2);
-  g.box(116, FLOOR1 + 1, COT_Z1 - 1, 117, FLOOR1 + 29, COT_Z1 + 1, granitePale, 'ashlar');
-  g.box(138, FLOOR1 + 1, COT_Z1 - 1, 139, FLOOR1 + 29, COT_Z1 + 1, granitePale, 'ashlar');
-  g.box(116, FLOOR1 + 29, COT_Z1 - 1, 139, FLOOR1 + 31, COT_Z1 + 1, oakDark, 'timber');
-  // Keeper's Cottage Pitched Slate Roof (y = COT_EAVES..COT_RIDGE)
+  g.box(COT_X0, FLOOR1 + 1, COT_Z0, COT_X1, COT_EAVES, COT_Z0 + 4, graniteMid, 'ashlar');
+  g.box(COT_X0, FLOOR1 + 1, COT_Z1 - 4, COT_X1, COT_EAVES, COT_Z1, graniteMid, 'ashlar');
+  g.box(COT_X1 - 4, FLOOR1 + 1, COT_Z0, COT_X1, COT_EAVES, COT_Z1, graniteMid, 'ashlar');
+  // Under-eave shadow band on cottage walls
+  g.box(COT_X0, COT_EAVES - 4, COT_Z0, COT_X1, COT_EAVES - 1, COT_Z0 + 1, graniteShadow, 'ashlar');
+  g.box(COT_X0, COT_EAVES - 4, COT_Z1 - 1, COT_X1, COT_EAVES - 1, COT_Z1, graniteShadow, 'ashlar');
+  g.box(COT_X1 - 1, COT_EAVES - 4, COT_Z0, COT_X1, COT_EAVES - 1, COT_Z1, graniteShadow, 'ashlar');
+
+  // ArchitecturalRelief on Keeper's Cottage South facade
+  const cotFront = wallFrame(g, 'front', COT_Z1);
+  steppedPier(cotFront, {
+    center: 126,
+    base: FLOOR1 + 1,
+    spring: COT_EAVES - 2,
+    half: 3,
+    stone: graniteDark,
+    trim: granitePale,
+  });
+  steppedPier(cotFront, {
+    center: 202,
+    base: FLOOR1 + 1,
+    spring: COT_EAVES - 2,
+    half: 3,
+    stone: graniteDark,
+    trim: granitePale,
+  });
+  archRing(cotFront, {
+    center: 163,
+    spring: FLOOR1 + 25,
+    radius: 13,
+    thickness: 3,
+    depth: 2,
+    stone: granitePale,
+    joint: graniteDark,
+  });
+
+  // Interior connecting archway between Tower 1F and Keeper's Cottage (X = 102..125, Z = 69..90)
+  g.clearBox(102, FLOOR1 + 1, 69, 125, FLOOR1 + 36, 90);
+  // Cottage South Front Door (X = 151..176, y = 9..44)
+  g.clearBox(151, FLOOR1 + 1, COT_Z1 - 5, 176, FLOOR1 + 36, COT_Z1 + 3);
+  g.box(149, FLOOR1 + 1, COT_Z1 - 1, 150, FLOOR1 + 37, COT_Z1 + 1, granitePale, 'ashlar');
+  g.box(177, FLOOR1 + 1, COT_Z1 - 1, 178, FLOOR1 + 37, COT_Z1 + 1, granitePale, 'ashlar');
+  g.box(149, FLOOR1 + 37, COT_Z1 - 1, 178, FLOOR1 + 39, COT_Z1 + 1, oakDark, 'timber');
+  // Keeper's Cottage Pitched Slate Roof (y = COT_EAVES..COT_RIDGE) with eave rafter tails
   for (let ry = 0; ry <= COT_RIDGE - COT_EAVES; ry += 1) {
     const gy = COT_EAVES + ry;
-    const rz0 = COT_Z0 - 2 + ry;
-    const rz1 = COT_Z1 + 2 - ry;
+    const rz0 = COT_Z0 - 3 + ry;
+    const rz1 = COT_Z1 + 3 - ry;
     if (rz0 > rz1) break;
-    g.box(COT_X0 - 4, gy, rz0, COT_X1 + 2, gy, rz1, ry % 2 === 0 ? roofSlate : roofSlateAlt, 'tile');
+    g.box(COT_X0 - 5, gy, rz0, COT_X1 + 3, gy, rz1, ry % 2 === 0 ? roofSlate : roofSlateAlt, 'tile');
   }
-  // East Cottage True Hollow Stone Fireplace & Chimney Stack (X = 156..166, Z = 56..68, y = 7..94)
-  g.box(156, FLOOR1 + 1, 56, 166, 94, 68, graniteDark, 'ashlar');
-  g.box(155, 92, 55, 167, 94, 69, ironDark, 'metal');
-  g.clearBox(159, FLOOR1 + 2, 59, 163, 96, 65);
-  g.clearBox(154, FLOOR1 + 1, 59, 160, FLOOR1 + 14, 65);
-  g.box(159, FLOOR1 + 1, 60, 162, FLOOR1 + 5, 64, PAL.hearthEmber, 'emissive_glow');
+  for (let rx = COT_X0; rx <= COT_X1; rx += 12) {
+    g.box(rx, COT_EAVES - 2, COT_Z0 - 3, rx + 1, COT_EAVES - 1, COT_Z0 - 1, oakEnd, 'timber');
+    g.box(rx, COT_EAVES - 2, COT_Z1 + 1, rx + 1, COT_EAVES - 1, COT_Z1 + 3, oakEnd, 'timber');
+  }
+
+  // East Cottage True Hollow Stone Fireplace & Stepped Chimney Stack (X = 200..212, Z = 72..87, y = 9..120)
+  g.box(200, FLOOR1 + 1, 72, 212, 120, 87, graniteDark, 'ashlar');
+  g.box(199, 115, 71, 213, 117, 88, granitePale, 'ashlar');
+  g.box(198, 118, 70, 214, 120, 89, ironDark, 'metal');
+  g.box(200, 121, 72, 212, 122, 87, terracottaTrim, 'tile');
+  g.clearBox(203, FLOOR1 + 3, 75, 209, 122, 84);
+  g.clearBox(197, FLOOR1 + 1, 75, 205, FLOOR1 + 18, 84);
+  g.box(203, FLOOR1 + 1, 77, 207, FLOOR1 + 6, 82, hearthEmberMat, 'emissive_glow');
 
   // SE Dry-Carved Coastal Rainwater Cistern (`waterLayout` v2) & Copper Downspout
-  g.box(CISTERN.x0 - 2, FLOOR1 + 1, CISTERN.z0 - 2, CISTERN.x1 + 2, CISTERN.rimVox, CISTERN.z1 + 2, graniteMid, 'ashlar');
-  g.box(CISTERN.x0 - 2, CISTERN.rimVox, CISTERN.z0 - 2, CISTERN.x1 + 2, CISTERN.rimVox, CISTERN.z1 + 2, granitePale, 'ashlar');
-  g.clearBox(CISTERN.x0, CISTERN.bottomVox, CISTERN.z0, CISTERN.x1, CISTERN.rimVox + 2, CISTERN.z1);
+  g.box(CISTERN.x0 - 3, FLOOR1 + 1, CISTERN.z0 - 3, CISTERN.x1 + 3, CISTERN.rimVox, CISTERN.z1 + 3, graniteMid, 'ashlar');
+  g.box(CISTERN.x0 - 3, CISTERN.rimVox, CISTERN.z0 - 3, CISTERN.x1 + 3, CISTERN.rimVox, CISTERN.z1 + 3, granitePale, 'ashlar');
+  g.clearBox(CISTERN.x0, CISTERN.bottomVox, CISTERN.z0, CISTERN.x1, CISTERN.rimVox + 3, CISTERN.z1);
   // Copper downspout descending from cottage SE eave (`y = COT_EAVES`) into cistern spout
-  g.box(CISTERN.x1 - 3, CISTERN.rimVox + 7, COT_Z1, CISTERN.x1 - 1, COT_EAVES, COT_Z1 + 2, copperPipe, 'metal');
-  g.box(CISTERN.x1 - 3, CISTERN.rimVox + 7, COT_Z1 + 2, CISTERN.x1 - 1, CISTERN.rimVox + 9, CISTERN.z0 + 2, copperPipe, 'metal');
+  g.box(CISTERN.x1 - 4, CISTERN.rimVox + 9, COT_Z1, CISTERN.x1 - 1, COT_EAVES, COT_Z1 + 3, copperPipe, 'metal');
+  g.box(CISTERN.x1 - 4, CISTERN.rimVox + 9, COT_Z1 + 3, CISTERN.x1 - 1, CISTERN.rimVox + 12, CISTERN.z0 + 3, copperPipe, 'metal');
 
   // =========================================================================
   // 5. OCTAGONAL CRYSTAL LANTERN ROOM (`emissive_glow`) & VERDIGRIS CUPOLA DOME
   // =========================================================================
-  // Low stone & brass lantern base drum (y = GALLERY_Y + 2..GALLERY_Y + 11, R = 24)
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 2, GALLERY_Y + 11, 24, 20, granitePale, 'ashlar');
-  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 11, GALLERY_Y + 12, 25, 20, brassBright, 'metal');
-  // Eight brass vertical lantern corner mullions (y = GALLERY_Y + 12..LANTERN_TOP)
+  // Low stone & brass lantern base drum (y = GALLERY_Y + 2..GALLERY_Y + 14, R = 31)
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 2, GALLERY_Y + 14, 31, 26, granitePale, 'ashlar');
+  drawOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y + 14, GALLERY_Y + 15, 32, 26, brassBright, 'metal');
+  // Eight brass vertical lantern corner mullions (y = GALLERY_Y + 15..LANTERN_TOP)
   for (const [mx, mz] of [
-    [-22, -9], [-22, 9], [22, -9], [22, 9],
-    [-9, -22], [9, -22], [-9, 22], [9, 22],
+    [-28, -12], [-28, 12], [28, -12], [28, 12],
+    [-12, -28], [12, -28], [-12, 28], [12, 28],
   ]) {
-    g.box(TOWER_CX + mx - 1, GALLERY_Y + 12, TOWER_CZ + mz - 1, TOWER_CX + mx + 1, LANTERN_TOP, TOWER_CZ + mz + 1, brassDark, 'metal');
+    g.box(TOWER_CX + mx - 1, GALLERY_Y + 15, TOWER_CZ + mz - 1, TOWER_CX + mx + 1, LANTERN_TOP, TOWER_CZ + mz + 1, brassDark, 'metal');
   }
-  // Central Blazing Crystal Beacon Pedestal & Luminous Core (`emissive_glow` 6x14x6)
-  g.box(TOWER_CX - 4, GALLERY_Y + 2, TOWER_CZ - 4, TOWER_CX + 4, GALLERY_Y + 14, TOWER_CZ + 4, brassDark, 'metal');
-  g.box(TOWER_CX - 3, GALLERY_Y + 15, TOWER_CZ - 3, TOWER_CX + 3, GALLERY_Y + 29, TOWER_CZ + 3, PAL.beaconCore, 'emissive_glow');
-  g.box(TOWER_CX - 2, GALLERY_Y + 17, TOWER_CZ - 2, TOWER_CX + 2, GALLERY_Y + 27, TOWER_CZ + 2, PAL.beaconGlow, 'emissive_glow');
+  // Central Blazing Crystal Beacon Pedestal & Luminous Core (`emissive_glow`)
+  g.box(TOWER_CX - 5, GALLERY_Y + 2, TOWER_CZ - 5, TOWER_CX + 5, GALLERY_Y + 18, TOWER_CZ + 5, brassDark, 'metal');
+  g.box(TOWER_CX - 4, GALLERY_Y + 19, TOWER_CZ - 4, TOWER_CX + 4, GALLERY_Y + 37, TOWER_CZ + 4, beaconCoreMat, 'emissive_glow');
+  g.box(TOWER_CX - 3, GALLERY_Y + 22, TOWER_CZ - 3, TOWER_CX + 3, GALLERY_Y + 35, TOWER_CZ + 3, beaconGlowMat, 'emissive_glow');
   // Four cardinal crystal lantern glass panes (`glassPanes`)
   paneRecords.push(
-    { position: [toLocalX(TOWER_CX + 0.5), toLocalY(GALLERY_Y + 24), toLocalZ(TOWER_CZ + 22.5)], size: [round4(20 * VS), round4(22 * VS)], rotation: [0, 0, 0], tint: PAL.lanternGlass },
-    { position: [toLocalX(TOWER_CX + 0.5), toLocalY(GALLERY_Y + 24), toLocalZ(TOWER_CZ - 22.5)], size: [round4(20 * VS), round4(22 * VS)], rotation: [0, 0, 0], tint: PAL.lanternGlass },
-    { position: [toLocalX(TOWER_CX - 22.5), toLocalY(GALLERY_Y + 24), toLocalZ(TOWER_CZ + 0.5)], size: [round4(20 * VS), round4(22 * VS)], rotation: [0, round4(Math.PI * 0.5), 0], tint: PAL.lanternGlass },
-    { position: [toLocalX(TOWER_CX + 22.5), toLocalY(GALLERY_Y + 24), toLocalZ(TOWER_CZ + 0.5)], size: [round4(20 * VS), round4(22 * VS)], rotation: [0, round4(Math.PI * 0.5), 0], tint: PAL.lanternGlass },
+    { position: [toLocalX(TOWER_CX + 0.5), toLocalY(GALLERY_Y + 31), toLocalZ(TOWER_CZ + 28.5)], size: [round4(26 * VS), round4(28 * VS)], rotation: [0, 0, 0], tint: PAL.lanternGlass },
+    { position: [toLocalX(TOWER_CX + 0.5), toLocalY(GALLERY_Y + 31), toLocalZ(TOWER_CZ - 28.5)], size: [round4(26 * VS), round4(28 * VS)], rotation: [0, 0, 0], tint: PAL.lanternGlass },
+    { position: [toLocalX(TOWER_CX - 28.5), toLocalY(GALLERY_Y + 31), toLocalZ(TOWER_CZ + 0.5)], size: [round4(26 * VS), round4(28 * VS)], rotation: [0, round4(Math.PI * 0.5), 0], tint: PAL.lanternGlass },
+    { position: [toLocalX(TOWER_CX + 28.5), toLocalY(GALLERY_Y + 31), toLocalZ(TOWER_CZ + 0.5)], size: [round4(26 * VS), round4(28 * VS)], rotation: [0, round4(Math.PI * 0.5), 0], tint: PAL.lanternGlass },
   );
 
   // Lantern Cornice & Ribbed Verdigris Copper Cupola Dome (y = LANTERN_TOP..DOME_TOP)
-  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, LANTERN_TOP, LANTERN_TOP + 2, 26, brassBright, 'metal');
-  const domeH = DOME_TOP - (LANTERN_TOP + 2);
+  drawOctagonDisc(g, TOWER_CX, TOWER_CZ, LANTERN_TOP, LANTERN_TOP + 3, 33, brassBright, 'metal');
+  const domeH = DOME_TOP - (LANTERN_TOP + 3);
   for (let dy = 0; dy <= domeH; dy += 1) {
-    const gy = LANTERN_TOP + 2 + dy;
+    const gy = LANTERN_TOP + 3 + dy;
     const t = dy / domeH;
-    const r = Math.max(4, Math.round(24 * Math.cos(t * Math.PI * 0.48)));
-    drawOctagonDisc(g, TOWER_CX, TOWER_CZ, gy, gy, r, dy % 4 === 0 ? verdigrisDark : verdigrisMain, 'metal');
+    const r = Math.max(5, Math.round(31 * Math.cos(t * Math.PI * 0.48)));
+    drawOctagonDisc(g, TOWER_CX, TOWER_CZ, gy, gy, r, dy % 5 === 0 ? verdigrisDark : (dy % 5 === 2 ? verdigrisBright : verdigrisMain), 'metal');
   }
-  g.box(TOWER_CX - 2, DOME_TOP - 1, TOWER_CZ - 2, TOWER_CX + 2, DOME_TOP + 1, TOWER_CZ + 2, brassBright, 'metal');
+  g.box(TOWER_CX - 3, DOME_TOP - 1, TOWER_CZ - 3, TOWER_CX + 3, DOME_TOP + 1, TOWER_CZ + 3, brassBright, 'metal');
 
   // =========================================================================
   // 6. TOWER SLIT WINDOWS & KEEPER'S COTTAGE WINDOWS (12 MORE -> TOTAL 16 PANES)
   // =========================================================================
   // Tower 2F & 3F recessed maritime windows (6 panes)
-  carveCottageWindowZ(g, TOWER_CX, FLOOR2 + 12, FLOOR2 + 26, TOWER_CZ + 39, 1, granitePale, brassDark, paneRecords);
-  carveCottageWindowZ(g, TOWER_CX, FLOOR3 + 12, FLOOR3 + 26, TOWER_CZ + 37, 1, granitePale, brassDark, paneRecords);
-  carveCottageWindowZ(g, TOWER_CX, FLOOR2 + 12, FLOOR2 + 26, TOWER_CZ - 39, -1, granitePale, brassDark, paneRecords);
-  carveCottageWindowZ(g, TOWER_CX, FLOOR3 + 12, FLOOR3 + 26, TOWER_CZ - 37, -1, granitePale, brassDark, paneRecords);
-  carveCottageWindowX(g, TOWER_CX - 39, FLOOR2 + 12, FLOOR2 + 26, TOWER_CZ, -1, granitePale, brassDark, paneRecords);
-  carveCottageWindowX(g, TOWER_CX + 37, FLOOR3 + 12, FLOOR3 + 26, TOWER_CZ, 1, granitePale, brassDark, paneRecords);
+  carveCottageWindowZ(g, TOWER_CX, FLOOR2 + 15, FLOOR2 + 33, TOWER_CZ + 50, 1, granitePale, brassDark, paneRecords);
+  carveCottageWindowZ(g, TOWER_CX, FLOOR3 + 15, FLOOR3 + 33, TOWER_CZ + 48, 1, granitePale, brassDark, paneRecords);
+  carveCottageWindowZ(g, TOWER_CX, FLOOR2 + 15, FLOOR2 + 33, TOWER_CZ - 50, -1, granitePale, brassDark, paneRecords);
+  carveCottageWindowZ(g, TOWER_CX, FLOOR3 + 15, FLOOR3 + 33, TOWER_CZ - 48, -1, granitePale, brassDark, paneRecords);
+  carveCottageWindowX(g, TOWER_CX - 50, FLOOR2 + 15, FLOOR2 + 33, TOWER_CZ, -1, granitePale, brassDark, paneRecords);
+  carveCottageWindowX(g, TOWER_CX + 48, FLOOR3 + 15, FLOOR3 + 33, TOWER_CZ, 1, granitePale, brassDark, paneRecords);
   // Keeper's Cottage mullioned windows (6 panes -> total 16 glassPanes)
-  carveCottageWindowZ(g, 108, FLOOR1 + 12, FLOOR1 + 26, COT_Z1 - 1, 1, granitePale, oakDark, paneRecords);
-  carveCottageWindowZ(g, 148, FLOOR1 + 12, FLOOR1 + 26, COT_Z1 - 1, 1, granitePale, oakDark, paneRecords);
-  carveCottageWindowZ(g, 114, FLOOR1 + 12, FLOOR1 + 26, COT_Z0 + 1, -1, granitePale, oakDark, paneRecords);
-  carveCottageWindowZ(g, 142, FLOOR1 + 12, FLOOR1 + 26, COT_Z0 + 1, -1, granitePale, oakDark, paneRecords);
-  carveCottageWindowX(g, COT_X1 - 1, FLOOR1 + 12, FLOOR1 + 26, 46, 1, granitePale, oakDark, paneRecords);
-  carveCottageWindowX(g, COT_X1 - 1, FLOOR1 + 12, FLOOR1 + 26, 78, 1, granitePale, oakDark, paneRecords);
+  carveCottageWindowZ(g, 138, FLOOR1 + 15, FLOOR1 + 33, COT_Z1 - 1, 1, granitePale, oakDark, paneRecords);
+  carveCottageWindowZ(g, 189, FLOOR1 + 15, FLOOR1 + 33, COT_Z1 - 1, 1, granitePale, oakDark, paneRecords);
+  carveCottageWindowZ(g, 146, FLOOR1 + 15, FLOOR1 + 33, COT_Z0 + 1, -1, granitePale, oakDark, paneRecords);
+  carveCottageWindowZ(g, 182, FLOOR1 + 15, FLOOR1 + 33, COT_Z0 + 1, -1, granitePale, oakDark, paneRecords);
+  carveCottageWindowX(g, COT_X1 - 1, FLOOR1 + 15, FLOOR1 + 33, 59, 1, granitePale, oakDark, paneRecords);
+  carveCottageWindowX(g, COT_X1 - 1, FLOOR1 + 15, FLOOR1 + 33, 100, 1, granitePale, oakDark, paneRecords);
 
   // Wrought-iron maritime signal banner crossbars (for 4 clothParts)
-  g.box(TOWER_CX - 3, GALLERY_Y - 10, TOWER_CZ + 39, TOWER_CX + 3, GALLERY_Y - 10, TOWER_CZ + 42, ironDark, 'metal');
-  g.box(TOWER_CX - 3, GALLERY_Y - 10, TOWER_CZ - 42, TOWER_CX + 3, GALLERY_Y - 10, TOWER_CZ - 39, ironDark, 'metal');
-  g.box(TOWER_CX - 42, GALLERY_Y - 10, TOWER_CZ - 3, TOWER_CX - 39, GALLERY_Y - 10, TOWER_CZ + 3, ironDark, 'metal');
-  g.box(COT_X1 + 1, COT_EAVES - 6, 60, COT_X1 + 4, COT_EAVES - 6, 65, ironDark, 'metal');
+  g.box(TOWER_CX - 4, GALLERY_Y - 13, TOWER_CZ + 50, TOWER_CX + 4, GALLERY_Y - 12, TOWER_CZ + 54, ironDark, 'metal');
+  g.box(TOWER_CX - 4, GALLERY_Y - 13, TOWER_CZ - 54, TOWER_CX + 4, GALLERY_Y - 12, TOWER_CZ - 50, ironDark, 'metal');
+  g.box(TOWER_CX - 54, GALLERY_Y - 13, TOWER_CZ - 4, TOWER_CX - 50, GALLERY_Y - 12, TOWER_CZ + 4, ironDark, 'metal');
+  g.box(COT_X1 + 1, COT_EAVES - 8, 77, COT_X1 + 5, COT_EAVES - 7, 83, ironDark, 'metal');
 
   return g;
 }
@@ -698,18 +784,18 @@ function buildLighthouseGrid(paneRecords) {
 // =============================================================================
 
 function buildFresnelLensSubGrid() {
-  // Multi-ring rotating bronze & crystal Fresnel lens cage (22 x 18 x 22)
-  const lg = new VoxelCraftGrid(22, 18, 22, { voxelSizeMeters: VS });
+  // Multi-ring rotating bronze & crystal Fresnel lens cage (28 x 23 x 28)
+  const lg = new VoxelCraftGrid(28, 23, 28, { voxelSizeMeters: VS });
   const brassBright = paint('metal', PAL.brassBright);
   const brassDark = paint('metal', PAL.brassDark);
-  const c = 11;
+  const c = 14;
 
-  for (let y = 0; y < 18; y += 1) {
-    const isRing = y === 0 || y === 1 || y === 8 || y === 9 || y === 16 || y === 17;
-    for (let z = 0; z < 22; z += 1) {
-      for (let x = 0; x < 22; x += 1) {
+  for (let y = 0; y < 23; y += 1) {
+    const isRing = y <= 1 || y === 10 || y === 11 || y >= 21;
+    for (let z = 0; z < 28; z += 1) {
+      for (let x = 0; x < 28; x += 1) {
         const dist = Math.hypot(x - c, z - c);
-        if (dist >= 8.2 && dist <= 10.2) {
+        if (dist >= 10.5 && dist <= 13.0) {
           if (isRing) {
             lg.box(x, y, z, x, y, z, brassBright, 'metal');
           } else if (Math.abs(x - c) <= 1 || Math.abs(z - c) <= 1) {
@@ -723,35 +809,33 @@ function buildFresnelLensSubGrid() {
 }
 
 function buildWeathervaneSubGrid() {
-  // Rotating gilded brass maritime arrow & compass-rose weathervane (18 x 18 x 6)
-  const vg = new VoxelCraftGrid(18, 18, 6, { voxelSizeMeters: VS });
+  // Rotating gilded brass maritime arrow & compass-rose weathervane (23 x 23 x 8)
+  const vg = new VoxelCraftGrid(23, 23, 8, { voxelSizeMeters: VS });
   const brassBright = paint('metal', PAL.brassBright);
   const brassDark = paint('metal', PAL.brassDark);
 
-  // Central vertical mast spindle seated at y = 0..17
-  vg.box(8, 0, 2, 9, 17, 3, brassDark, 'metal');
-  vg.box(7, 4, 1, 10, 6, 4, brassBright, 'metal'); // cardinal compass collar
-  // Horizontal arrow vane pointing along X (y = 11..13)
-  vg.box(1, 12, 2, 16, 12, 3, brassBright, 'metal');
-  vg.box(13, 10, 2, 16, 14, 3, brassBright, 'metal'); // arrow tail fin
-  vg.box(1, 11, 2, 3, 13, 3, brassBright, 'metal'); // arrowhead
+  vg.box(10, 0, 3, 12, 22, 4, brassDark, 'metal');
+  vg.box(9, 5, 2, 13, 8, 5, brassBright, 'metal');
+  vg.box(1, 15, 3, 21, 16, 4, brassBright, 'metal');
+  vg.box(17, 13, 3, 21, 18, 4, brassBright, 'metal');
+  vg.box(1, 14, 3, 4, 17, 4, brassBright, 'metal');
   return vg;
 }
 
 function buildKeeperDoorSubGrid() {
-  // Heavy iron-strapped oak coastal storm door leaf (10 x 28 x 3)
-  const dg = new VoxelCraftGrid(10, 28, 3, { voxelSizeMeters: VS });
+  // Heavy iron-strapped oak coastal storm door leaf (13 x 36 x 4)
+  const dg = new VoxelCraftGrid(13, 36, 4, { voxelSizeMeters: VS });
   const oakDark = paint('timber', PAL.oakDark);
   const oakMid = paint('timber', PAL.oakMid);
   const ironDark = paint('metal', PAL.ironDark);
 
-  dg.box(0, 0, 0, 9, 27, 2, oakDark, 'timber');
-  dg.box(1, 1, 0, 8, 26, 2, oakMid, 'timber');
-  dg.box(0, 0, 0, 1, 27, 2, ironDark, 'metal');
-  dg.box(8, 0, 0, 9, 27, 2, ironDark, 'metal');
-  dg.box(0, 5, 0, 9, 6, 2, ironDark, 'metal');
-  dg.box(0, 15, 0, 9, 16, 2, ironDark, 'metal');
-  dg.box(0, 24, 0, 9, 27, 2, ironDark, 'metal');
+  dg.box(0, 0, 0, 12, 35, 3, oakDark, 'timber');
+  dg.box(2, 2, 0, 10, 33, 3, oakMid, 'timber');
+  dg.box(0, 0, 0, 1, 35, 3, ironDark, 'metal');
+  dg.box(11, 0, 0, 12, 35, 3, ironDark, 'metal');
+  dg.box(0, 6, 0, 12, 8, 3, ironDark, 'metal');
+  dg.box(0, 19, 0, 12, 21, 3, ironDark, 'metal');
+  dg.box(0, 31, 0, 12, 35, 3, ironDark, 'metal');
   return dg;
 }
 
@@ -809,7 +893,7 @@ export function build(id = entryId, ctx = {}) {
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(TOWER_CX), toLocalY(GALLERY_Y - 19), toLocalZ(TOWER_CZ + 41.5)]),
+      position: Object.freeze([toLocalX(TOWER_CX), toLocalY(GALLERY_Y - 24), toLocalZ(TOWER_CZ + 53.5)]),
       size: Object.freeze([0.56, 1.52]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -818,7 +902,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(TOWER_CX), toLocalY(GALLERY_Y - 19), toLocalZ(TOWER_CZ - 41.5)]),
+      position: Object.freeze([toLocalX(TOWER_CX), toLocalY(GALLERY_Y - 24), toLocalZ(TOWER_CZ - 53.5)]),
       size: Object.freeze([0.56, 1.52]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -827,7 +911,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(TOWER_CX - 41.5), toLocalY(GALLERY_Y - 19), toLocalZ(TOWER_CZ)]),
+      position: Object.freeze([toLocalX(TOWER_CX - 53.5), toLocalY(GALLERY_Y - 24), toLocalZ(TOWER_CZ)]),
       size: Object.freeze([0.56, 1.52]),
       rotation: Object.freeze([0, -round4(Math.PI * 0.5), 0]),
       pin: 'top',
@@ -836,7 +920,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.6,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(COT_X1 + 3.5), toLocalY(COT_EAVES - 15), toLocalZ(62.5)]),
+      position: Object.freeze([toLocalX(COT_X1 + 4.5), toLocalY(COT_EAVES - 19), toLocalZ(80)]),
       size: Object.freeze([0.52, 1.36]),
       rotation: Object.freeze([0, round4(Math.PI * 0.5), 0]),
       pin: 'top',
@@ -866,7 +950,7 @@ export function build(id = entryId, ctx = {}) {
     LENS_NODE,
     lensGrid,
     [toLocalX(LENS_GX), toLocalY(LENS_GY), toLocalZ(LENS_GZ)],
-    [toLocalX(LENS_GX), toLocalY(LENS_GY + 9), toLocalZ(LENS_GZ)],
+    [toLocalX(LENS_GX), toLocalY(LENS_GY + 11), toLocalZ(LENS_GZ)],
     lodLevel
   );
   attachKineticChild(
@@ -874,7 +958,7 @@ export function build(id = entryId, ctx = {}) {
     VANE_NODE,
     vaneGrid,
     [toLocalX(VANE_GX), toLocalY(VANE_GY), toLocalZ(VANE_GZ)],
-    [toLocalX(VANE_GX), toLocalY(VANE_GY + 6), toLocalZ(VANE_GZ)],
+    [toLocalX(VANE_GX), toLocalY(VANE_GY + 8), toLocalZ(VANE_GZ)],
     lodLevel
   );
   attachKineticChild(

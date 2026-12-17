@@ -1,28 +1,36 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_estate_portal_pavilion.js
- * Phase 4 (Wave P4B07 Seat neon04) Building Upgrade Module:
+ * Session 2 Unified Variant B (VS = 0.0625m) Building Upgrade Module:
  * `c9_fpt_estate_portal_pavilion` (Friend Estate Charter Portal Pavilion / 好友领地渡坊)
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_estate_portal_pavilion';
 
-const VS = 0.1; // 0.10m per voxel -> 12.0m x 11.9m x 12.0m Freeport portal pavilion
-const DIM_X = 128;
-const DIM_Y = 122;
-const DIM_Z = 128;
+const VS = 0.0625; // 1/16m per voxel (S = 1.6 from 0.10m -> ~12.0m x 11.5m x 12.0m)
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-// Exact symmetric occupied outer bounds: x = 4..123, y = 0..114, z = 4..123
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 123;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 123;
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 64.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 64.0
-const CX = 64;
-const CZ = 64;
+const DIM_X = 206;
+const DIM_Y = 196;
+const DIM_Z = 206;
+
+// Exact symmetric occupied outer bounds: x = 6..197, y = 0..183, z = 6..197 (192 cells = 12.0m)
+const OCC_MIN_X = 6;
+const OCC_MAX_X = 197;
+const OCC_MIN_Z = 6;
+const OCC_MAX_Z = 197;
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 102.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 102.0
+const CX = 102;
+const CZ = 102;
 
 const toLX = (gx) => +((gx - CENTER_X) * VS).toFixed(4);
 const toLY = (gy) => +(gy * VS).toFixed(4);
@@ -33,21 +41,27 @@ const PAL = Object.freeze({
   limestone: 0xe4dfd4,
   limestoneLight: 0xf1ece2,
   limestoneShade: 0xcbc4b4,
+  limestoneWarm: 0xd9d1c2,
   basalt: 0x4b515c,
+  basaltMid: 0x5c6370,
   basaltDark: 0x363b44,
   copperTeal: 0x2e7b82,
   copperLight: 0x44989e,
   copperDark: 0x215c63,
+  copperPatina: 0x55a8ad,
   bronze: 0xc29238,
   bronzeBright: 0xdfa946,
   bronzeDark: 0x825e1e,
+  bronzeAged: 0x9e7428,
   iron: 0x353b44,
   oak: 0x8a613c,
+  oakDark: 0x6b492b,
   crestRed: 0xa6322c,
   crestBlue: 0x2c629c,
   crestGreen: 0x387d4a,
   crestGold: 0xd8a234,
   waterDeep: 0x24748c,
+  waterMid: 0x328ca6,
   waterBright: 0x42a4be,
   waterFoam: 0x90dce8,
   lanternWarm: 0xffd670,
@@ -56,24 +70,35 @@ const PAL = Object.freeze({
   bannerGold: 0xdba638,
 });
 
-const P_LIME = paint('ashlar', PAL.limestone);
-const P_LIME_LT = paint('ashlar', PAL.limestoneLight);
-const P_LIME_SH = paint('ashlar', PAL.limestoneShade);
-const P_BASALT = paint('ashlar', PAL.basalt);
-const P_BASALT_DK = paint('ashlar', PAL.basaltDark);
-const P_COPPER = paint('tile', PAL.copperTeal);
-const P_COPPER_LT = paint('tile', PAL.copperLight);
-const P_COPPER_DK = paint('tile', PAL.copperDark);
+function qPaint(kind, hex) {
+  const fn = paint(kind, hex);
+  return (x, y, z) => fn(x & ~1, y & ~1, z & ~1);
+}
+
+const P_LIME = qPaint('ashlar', PAL.limestone);
+const P_LIME_LT = qPaint('ashlar', PAL.limestoneLight);
+const P_LIME_SH = qPaint('ashlar', PAL.limestoneShade);
+const P_LIME_WM = qPaint('ashlar', PAL.limestoneWarm);
+const P_BASALT = qPaint('ashlar', PAL.basalt);
+const P_BASALT_MD = qPaint('ashlar', PAL.basaltMid);
+const P_BASALT_DK = qPaint('ashlar', PAL.basaltDark);
+const P_COPPER = qPaint('tile', PAL.copperTeal);
+const P_COPPER_LT = qPaint('tile', PAL.copperLight);
+const P_COPPER_DK = qPaint('tile', PAL.copperDark);
+const P_COPPER_PT = paint('tile', PAL.copperPatina);
 const P_BRONZE = paint('metal', PAL.bronze);
 const P_BRONZE_BR = paint('metal', PAL.bronzeBright);
 const P_BRONZE_DK = paint('metal', PAL.bronzeDark);
+const P_BRONZE_AG = paint('metal', PAL.bronzeAged);
 const P_IRON = paint('metal', PAL.iron);
-const P_OAK = paint('timber', PAL.oak);
+const P_OAK = qPaint('timber', PAL.oak);
+const P_OAK_DK = paint('timber', PAL.oakDark);
 const P_CREST_R = paint('timber', PAL.crestRed);
 const P_CREST_B = paint('timber', PAL.crestBlue);
 const P_CREST_G = paint('timber', PAL.crestGreen);
 const P_CREST_Y = paint('timber', PAL.crestGold);
-const P_WATER_DP = paint('silk', PAL.waterDeep);
+const P_WATER_DP = qPaint('silk', PAL.waterDeep);
+const P_WATER_MD = paint('silk', PAL.waterMid);
 const P_WATER_BR = paint('silk', PAL.waterBright);
 const P_WATER_FM = paint('silk', PAL.waterFoam);
 const P_GLOW_WARM = paint('metal', PAL.lanternWarm);
@@ -81,13 +106,13 @@ const P_RUNE_CYAN = paint('metal', PAL.portalRune);
 
 // ---- Static top-level facadePlan, spec & interiorMeta ----
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 110,
-  c: 18,
-  d: 110,
+  a: sc(18),
+  b: sc(110),
+  c: sc(18),
+  d: sc(110),
   mid: CX,
-  grade: 7,
-  plate: 48,
+  grade: sc(7),
+  plate: sc(48),
 });
 
 export const spec = Object.freeze({
@@ -96,9 +121,9 @@ export const spec = Object.freeze({
   category: 'building',
   stories: 1,
   voxelSizeMeters: VS,
-  grade: 7,
-  plate: 48,
-  plan: Object.freeze([18, 110, 18, 110]),
+  grade: sc(7),
+  plate: sc(48),
+  plan: Object.freeze([sc(18), sc(110), sc(18), sc(110)]),
   minY: 0,
   groundOffsetY: 0,
 });
@@ -110,7 +135,7 @@ export const interiorMeta = Object.freeze({
     face: 'front',
     x: 0,
     y: 0.8,
-    z: toLZ(108),
+    z: toLZ(sc(108)),
     widthMeters: 3.4,
     heightMeters: 3.6,
   }),
@@ -144,16 +169,16 @@ function rectXZ(x0, z0, x1, z1) {
 export const waterLayout = Object.freeze({
   version: 2,
   pools: Object.freeze([
-    Object.freeze({ id: 'nw_tide_basin', outlineXZ: rectXZ(8, 8, 30, 30), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'ne_tide_basin', outlineXZ: rectXZ(97, 8, 119, 30), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'sw_tide_basin', outlineXZ: rectXZ(8, 97, 30, 119), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
-    Object.freeze({ id: 'se_tide_basin', outlineXZ: rectXZ(97, 97, 119, 119), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
+    Object.freeze({ id: 'nw_tide_basin', outlineXZ: rectXZ(sc(8), sc(8), sc(30), sc(30)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
+    Object.freeze({ id: 'ne_tide_basin', outlineXZ: rectXZ(sc(97), sc(8), sc(119), sc(30)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
+    Object.freeze({ id: 'sw_tide_basin', outlineXZ: rectXZ(sc(8), sc(97), sc(30), sc(119)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
+    Object.freeze({ id: 'se_tide_basin', outlineXZ: rectXZ(sc(97), sc(97), sc(119), sc(119)), bottomY: 0.2, levelY: 0.45, rimY: 0.6, waveM: 0.02 }),
   ]),
   flows: Object.freeze([
-    Object.freeze({ id: 'nw_spout_pour', kind: 'pour', source: Object.freeze([toLX(30), 0.82, toLZ(30)]), receiver: 'nw_tide_basin', landingXZ: Object.freeze([toLX(24), toLZ(24)]), widthM: 0.22 }),
-    Object.freeze({ id: 'ne_spout_pour', kind: 'pour', source: Object.freeze([toLX(97), 0.82, toLZ(30)]), receiver: 'ne_tide_basin', landingXZ: Object.freeze([toLX(103), toLZ(24)]), widthM: 0.22 }),
-    Object.freeze({ id: 'sw_spout_pour', kind: 'pour', source: Object.freeze([toLX(30), 0.82, toLZ(97)]), receiver: 'sw_tide_basin', landingXZ: Object.freeze([toLX(24), toLZ(103)]), widthM: 0.22 }),
-    Object.freeze({ id: 'se_spout_pour', kind: 'pour', source: Object.freeze([toLX(97), 0.82, toLZ(97)]), receiver: 'se_tide_basin', landingXZ: Object.freeze([toLX(103), toLZ(103)]), widthM: 0.22 }),
+    Object.freeze({ id: 'nw_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(30)), 0.82, toLZ(sc(30))]), receiver: 'nw_tide_basin', landingXZ: Object.freeze([toLX(sc(24)), toLZ(sc(24))]), widthM: 0.22 }),
+    Object.freeze({ id: 'ne_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(97)), 0.82, toLZ(sc(30))]), receiver: 'ne_tide_basin', landingXZ: Object.freeze([toLX(sc(103)), toLZ(sc(24))]), widthM: 0.22 }),
+    Object.freeze({ id: 'sw_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(30)), 0.82, toLZ(sc(97))]), receiver: 'sw_tide_basin', landingXZ: Object.freeze([toLX(sc(24)), toLZ(sc(103))]), widthM: 0.22 }),
+    Object.freeze({ id: 'se_spout_pour', kind: 'pour', source: Object.freeze([toLX(sc(97)), 0.82, toLZ(sc(97))]), receiver: 'se_tide_basin', landingXZ: Object.freeze([toLX(sc(103)), toLZ(sc(103))]), widthM: 0.22 }),
   ]),
 });
 
@@ -165,8 +190,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(47), toLY(8), toLZ(108)]),
-    position: Object.freeze([toLX(47), toLY(8), toLZ(108)]),
+    pivot: Object.freeze([toLX(sc(47)), toLY(sc(8)), toLZ(sc(108))]),
+    position: Object.freeze([toLX(sc(47)), toLY(sc(8)), toLZ(sc(108))]),
     rangeRad: 1.45,
     speed: 0.95,
   }),
@@ -176,8 +201,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(81), toLY(8), toLZ(108)]),
-    position: Object.freeze([toLX(81), toLY(8), toLZ(108)]),
+    pivot: Object.freeze([toLX(sc(81)), toLY(sc(8)), toLZ(sc(108))]),
+    position: Object.freeze([toLX(sc(81)), toLY(sc(8)), toLZ(sc(108))]),
     rangeRad: -1.45,
     speed: 0.95,
   }),
@@ -256,14 +281,14 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_portal_gate_left',
       node: 'portal_gate_left',
-      at: Object.freeze([toLX(47), toLY(8), toLZ(108)]),
+      at: Object.freeze([toLX(sc(47)), toLY(sc(8)), toLZ(sc(108))]),
     }),
     Object.freeze({
       id: 'port_portal_gate_right',
       kind: 'control',
       socket: 'sock_portal_gate_right',
       node: 'portal_gate_right',
-      at: Object.freeze([toLX(81), toLY(8), toLZ(108)]),
+      at: Object.freeze([toLX(sc(81)), toLY(sc(8)), toLZ(sc(108))]),
     }),
     Object.freeze({
       id: 'port_estate_portal_star',
@@ -351,55 +376,54 @@ function meshLocalGrid(subGrid, lodStep, originX, originY, originZ) {
   return bufs;
 }
 
-// ---- Build local-space kinetic child meshes (ZERO double-offset) ----
+// ---- Build local-space kinetic child meshes (scaled S = 1.6, ZERO double-offset) ----
 function buildCharterGateLeafBuffers(lodStep, side) {
-  const sg = new VoxelCraftGrid(18, 28, 4, { voxelSizeMeters: VS });
-  const xStart = side < 0 ? 0 : 2;
-  const xEnd = side < 0 ? 15 : 17;
-  const hingeX = side < 0 ? 0 : 17;
-  sg.box(xStart, 0, 1, xEnd, 1, 2, P_IRON, 'forged_metal');
-  sg.box(xStart, 24, 1, xEnd, 25, 2, P_IRON, 'forged_metal');
-  sg.box(xStart, 0, 1, xStart + 1, 25, 2, P_IRON, 'forged_metal');
-  sg.box(xEnd - 1, 0, 1, xEnd, 25, 2, P_IRON, 'forged_metal');
-  sg.box(xStart, 12, 1, xEnd, 13, 2, P_BRONZE_DK, 'forged_metal');
-  for (let x = xStart + 3; x <= xEnd - 3; x += 3) {
-    sg.box(x, 2, 1, x, 24, 2, P_IRON, 'forged_metal');
-    sg.box(x, 25, 1, x, 27, 2, P_BRONZE_BR, 'forged_metal');
+  const sg = new VoxelCraftGrid(sc(18), sc(28), sc(4), { voxelSizeMeters: VS });
+  const xStart = side < 0 ? 0 : sc(2);
+  const xEnd = side < 0 ? sc(15) : sc(17);
+  const hingeX = side < 0 ? 0 : sc(17);
+  sg.box(xStart, 0, 2, xEnd, 2, 4, P_IRON, 'forged_metal');
+  sg.box(xStart, sc(24), 2, xEnd, sc(25), 4, P_IRON, 'forged_metal');
+  sg.box(xStart, 0, 2, xStart + 2, sc(25), 4, P_IRON, 'forged_metal');
+  sg.box(xEnd - 2, 0, 2, xEnd, sc(25), 4, P_IRON, 'forged_metal');
+  sg.box(xStart, sc(12), 2, xEnd, sc(13), 4, P_BRONZE_DK, 'forged_metal');
+  for (let x = xStart + 5; x <= xEnd - 5; x += 5) {
+    sg.box(x, 3, 2, x + 1, sc(24), 4, P_IRON, 'forged_metal');
+    sg.box(x, sc(25), 2, x + 1, sc(27), 4, P_BRONZE_BR, 'forged_metal');
   }
   const midX = Math.round((xStart + xEnd) / 2);
-  sg.box(midX - 2, 10, 1, midX + 2, 15, 2, P_BRONZE_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, -hingeX * VS, 0, -1.5 * VS);
+  sg.box(midX - 3, sc(10), 2, midX + 3, sc(15), 4, P_BRONZE_BR, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, -hingeX * VS, 0, -2.5 * VS);
 }
 
 function buildAstrolabeRingBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(24, 8, 24, { voxelSizeMeters: VS });
-  const cx = 12;
-  const cz = 12;
-  for (let x = 2; x <= 22; x++) {
-    for (let z = 2; z <= 22; z++) {
+  const sg = new VoxelCraftGrid(sc(24), sc(8), sc(24), { voxelSizeMeters: VS });
+  const cx = sc(12);
+  const cz = sc(12);
+  for (let x = 3; x <= sc(22); x++) {
+    for (let z = 3; z <= sc(22); z++) {
       const d = Math.hypot(x - cx, z - cz);
-      if (d >= 8.4 && d <= 9.8) {
-        sg.set(x, 3, z, P_BRONZE_BR(x, 3, z), 'forged_metal');
-        sg.set(x, 4, z, P_BRONZE(x, 4, z), 'forged_metal');
+      if (d >= 8.4 * S && d <= 9.8 * S) {
+        sg.set(x, sc(3), z, P_BRONZE_BR(x, sc(3), z), 'forged_metal');
+        sg.set(x, sc(4), z, P_BRONZE(x, sc(4), z), 'forged_metal');
       }
     }
   }
-  // 4 cardinal compass pointers on the astrolabe ring
-  sg.box(cx - 1, 2, 1, cx + 1, 5, 3, P_BRONZE_BR, 'forged_metal');
-  sg.box(cx - 1, 2, 21, cx + 1, 5, 23, P_BRONZE_BR, 'forged_metal');
-  sg.box(1, 2, cz - 1, 3, 5, cz + 1, P_BRONZE_BR, 'forged_metal');
-  sg.box(21, 2, cz - 1, 23, 5, cz + 1, P_BRONZE_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, -cx * VS, -3.5 * VS, -cz * VS);
+  sg.box(cx - 2, sc(2), 2, cx + 2, sc(5), 5, P_BRONZE_BR, 'forged_metal');
+  sg.box(cx - 2, sc(2), sc(21), cx + 2, sc(5), sc(23), P_BRONZE_BR, 'forged_metal');
+  sg.box(2, sc(2), cz - 2, 5, sc(5), cz + 2, P_BRONZE_BR, 'forged_metal');
+  sg.box(sc(21), sc(2), cz - 2, sc(23), sc(5), cz + 2, P_BRONZE_BR, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, -cx * VS, -sc(3.5) * VS, -cz * VS);
 }
 
 function buildCompassVaneBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(16, 8, 6, { voxelSizeMeters: VS });
-  const cx = 8;
-  const cz = 3;
-  sg.box(cx, 0, cz, cx, 5, cz, P_BRONZE, 'forged_metal');
-  sg.box(2, 3, cz, 14, 3, cz, P_BRONZE_BR, 'forged_metal');
-  sg.box(12, 2, cz, 15, 4, cz, P_BRONZE_BR, 'forged_metal');
-  sg.box(1, 2, cz, 3, 5, cz, P_COPPER_LT, 'forged_metal');
+  const sg = new VoxelCraftGrid(sc(16), sc(8), sc(6), { voxelSizeMeters: VS });
+  const cx = sc(8);
+  const cz = sc(3);
+  sg.box(cx, 0, cz, cx + 1, sc(5), cz + 1, P_BRONZE, 'forged_metal');
+  sg.box(3, sc(3), cz, sc(14), sc(3) + 1, cz + 1, P_BRONZE_BR, 'forged_metal');
+  sg.box(sc(12), sc(2), cz, sc(15), sc(4), cz + 1, P_BRONZE_BR, 'forged_metal');
+  sg.box(2, sc(2), cz, 5, sc(5), cz + 1, P_COPPER_PT, 'forged_metal');
   return meshLocalGrid(sg, lodStep, -cx * VS, 0, -cz * VS);
 }
 
@@ -411,16 +435,16 @@ function attachKineticChildren(handle, isLod1) {
     {
       name: 'portal_gate_left',
       isBone: true,
-      position: [toLX(47), toLY(8), toLZ(108)],
-      pivot: [toLX(47), toLY(8), toLZ(108)],
+      position: [toLX(sc(47)), toLY(sc(8)), toLZ(sc(108))],
+      pivot: [toLX(sc(47)), toLY(sc(8)), toLZ(sc(108))],
       rotation: [0, 0, 0],
       buffers: buildCharterGateLeafBuffers(lodStep, -1),
     },
     {
       name: 'portal_gate_right',
       isBone: true,
-      position: [toLX(81), toLY(8), toLZ(108)],
-      pivot: [toLX(81), toLY(8), toLZ(108)],
+      position: [toLX(sc(81)), toLY(sc(8)), toLZ(sc(108))],
+      pivot: [toLX(sc(81)), toLY(sc(8)), toLZ(sc(108))],
       rotation: [0, 0, 0],
       buffers: buildCharterGateLeafBuffers(lodStep, 1),
     },
@@ -445,226 +469,267 @@ function attachKineticChildren(handle, isLod1) {
 
 // ---- Main voxel sculpting ----
 function sculptEstatePortalPavilion(g) {
-  // 1. Waterfront Harbor Basalt Apron (y = 0..1 flush at y = 0, exact x/z = 4..123)
-  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 1, OCC_MAX_Z, P_BASALT, 'stone_masonry');
+  // 1. Waterfront Harbor Basalt Apron (y = 0..2 flush at y = 0, exact x/z = 6..197)
+  g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, P_BASALT, 'stone_masonry');
   // Outer white limestone quay border curb
-  g.box(OCC_MIN_X, 1, OCC_MIN_Z, OCC_MAX_X, 1, OCC_MIN_Z + 2, P_LIME_SH, 'stone_masonry');
-  g.box(OCC_MIN_X, 1, OCC_MAX_Z - 2, OCC_MAX_X, 1, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
-  g.box(OCC_MIN_X, 1, OCC_MIN_Z, OCC_MIN_X + 2, 1, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
-  g.box(OCC_MAX_X - 2, 1, OCC_MIN_Z, OCC_MAX_X, 1, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
+  g.box(OCC_MIN_X, 2, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MIN_Z + 3, P_LIME_SH, 'stone_masonry');
+  g.box(OCC_MIN_X, 2, OCC_MAX_Z - 3, OCC_MAX_X, 2, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
+  g.box(OCC_MIN_X, 2, OCC_MIN_Z, OCC_MIN_X + 3, 2, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
+  g.box(OCC_MAX_X - 3, 2, OCC_MIN_Z, OCC_MAX_X, 2, OCC_MAX_Z, P_LIME_SH, 'stone_masonry');
 
   // 2. Four Corner Harbor Tide Reflection Basins (NW, NE, SW, SE) with Bronze Water Spouts
   const cornerBasins = [
-    [6, 6, 32, 32, 30, 30],
-    [95, 6, 121, 32, 97, 30],
-    [6, 95, 32, 121, 30, 97],
-    [95, 95, 121, 121, 97, 97],
+    [sc(6), sc(6), sc(32), sc(32), sc(30), sc(30)],
+    [sc(95), sc(6), sc(121), sc(32), sc(97), sc(30)],
+    [sc(6), sc(95), sc(32), sc(121), sc(30), sc(97)],
+    [sc(95), sc(95), sc(121), sc(121), sc(97), sc(97)],
   ];
   for (const [x0, z0, x1, z1, sx, sz] of cornerBasins) {
-    g.box(x0, 2, z0, x1, 5, z1, P_LIME_SH, 'stone_masonry');
-    g.clearBox(x0 + 2, 2, z0 + 2, x1 - 2, 6, z1 - 2);
-    g.box(x0 + 2, 2, z0 + 2, x1 - 2, 2, z1 - 2, P_BASALT_DK, 'stone_masonry');
-    for (let x = x0 + 2; x <= x1 - 2; x++) {
-      for (let z = z0 + 2; z <= z1 - 2; z++) {
-        const edge = Math.min(x - x0 - 2, x1 - 2 - x, z - z0 - 2, z1 - 2 - z);
-        const fn = edge <= 1 ? P_WATER_FM : (edge <= 4 ? P_WATER_BR : P_WATER_DP);
-        g.set(x, 4, z, fn(x, 4, z), 'water_surface');
+    g.box(x0, 3, z0, x1, 8, z1, P_LIME_SH, 'stone_masonry');
+    g.clearBox(x0 + 3, 3, z0 + 3, x1 - 3, 9, z1 - 3);
+    g.box(x0 + 3, 3, z0 + 3, x1 - 3, 3, z1 - 3, P_BASALT_DK, 'stone_masonry');
+    for (let x = x0 + 3; x <= x1 - 3; x++) {
+      for (let z = z0 + 3; z <= z1 - 3; z++) {
+        const edge = Math.min(x - x0 - 3, x1 - 3 - x, z - z0 - 3, z1 - 3 - z);
+        const fn = edge <= 2 ? P_WATER_FM : (edge <= 6 ? P_WATER_BR : (edge <= 10 ? P_WATER_MD : P_WATER_DP));
+        g.set(x, 6, z, fn(x, 6, z), 'water_surface');
       }
     }
     // Bronze lion-spout projecting from octagonal plinth corner toward basin
-    g.box(sx - 1, 6, sz - 1, sx + 1, 8, sz + 1, P_BRONZE_BR, 'forged_metal');
+    g.box(sx - 2, 9, sz - 2, sx + 2, 13, sz + 2, P_BRONZE_BR, 'forged_metal');
   }
 
-  // 3. Raised Octagonal Limestone Pavilion Platform (radius 48, y = 2..7) with Inlaid Compass Star & Portal Runes
-  for (let dx = -48; dx <= 48; dx++) {
-    for (let dz = -48; dz <= 48; dz++) {
-      if (!inOctagon(dx, dz, 48)) continue;
+  // 3. Raised Octagonal Limestone Pavilion Platform (radius 77, y = 3..11) with Inlaid Compass Star & Portal Runes
+  const platR = sc(48); // 77
+  const platY = sc(7); // 11
+  for (let dx = -platR; dx <= platR; dx++) {
+    for (let dz = -platR; dz <= platR; dz++) {
+      if (!inOctagon(dx, dz, platR)) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      for (let y = 2; y <= 6; y++) {
-        const isTrim = y === 6;
+      for (let y = 3; y <= platY - 1; y++) {
+        const isTrim = y >= platY - 2;
         g.set(x, y, z, (isTrim ? P_LIME_LT : P_LIME_SH)(x, y, z), 'stone_masonry');
       }
-      // Top floor deck (y = 7) with bronze 8-pointed compass star & glowing portal rune ring
+      // Top floor deck (y = 11) with bronze 8-pointed compass star & glowing portal rune ring
       const d = Math.hypot(dx, dz);
-      const onAxis = (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && d <= 26;
-      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1 && d <= 22;
-      const onRing = (d >= 13 && d <= 15) || (d >= 26 && d <= 27.5);
-      const onRune = d >= 10 && d <= 12 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1);
+      const onAxis = (Math.abs(dx) <= 2 || Math.abs(dz) <= 2) && d <= 26 * S;
+      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dz)) <= 2 && d <= 22 * S;
+      const onRing = (d >= 13 * S && d <= 15 * S) || (d >= 26 * S && d <= 27.5 * S);
+      const onRune = d >= 10 * S && d <= 12 * S && (Math.abs(dx) <= 2 || Math.abs(dz) <= 2 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 2);
       if (onRune) {
-        g.set(x, 7, z, P_RUNE_CYAN(x, 7, z), 'emissive_rune');
+        g.set(x, platY, z, P_RUNE_CYAN(x, platY, z), 'emissive_rune');
       } else if (onRing || onAxis || onDiag) {
-        g.set(x, 7, z, P_BRONZE_BR(x, 7, z), 'forged_metal');
+        g.set(x, platY, z, P_BRONZE_BR(x, platY, z), 'forged_metal');
       } else {
-        const checker = ((Math.floor(x / 4) + Math.floor(z / 4)) & 1) === 0;
-        g.set(x, 7, z, (checker ? P_LIME_LT : P_LIME)(x, 7, z), 'stone_masonry');
+        const checker = ((Math.floor(x / 8) + Math.floor(z / 8)) & 1) === 0;
+        g.set(x, platY, z, (checker ? P_LIME_LT : P_LIME_WM)(x, platY, z), 'stone_masonry');
       }
     }
   }
 
-  // 4-Way Cardinal Stepped Stone Approach Stairs (South +Z, North -Z, West -X, East +X, 6 steps y = 2..7)
-  for (let s = 0; s < 6; s++) {
-    const yTop = 7 - s;
-    const off = 49 + s;
-    // South (+Z) & North (-Z)
-    g.box(CX - 18, 2, CZ + off, CX + 18, yTop, CZ + off, P_LIME_LT, 'stone_masonry');
-    g.box(CX - 18, 2, CZ - off, CX + 18, yTop, CZ - off, P_LIME_LT, 'stone_masonry');
-    // West (-X) & East (+X)
-    g.box(CX - off, 2, CZ - 18, CX - off, yTop, CZ + 18, P_LIME_LT, 'stone_masonry');
-    g.box(CX + off, 2, CZ - 18, CX + off, yTop, CZ + 18, P_LIME_LT, 'stone_masonry');
+  // 4-Way Cardinal Stepped Stone Approach Stairs (9 steps y = 3..11)
+  const stairW = sc(18); // 29
+  for (let s = 0; s < 9; s++) {
+    const yTop = platY - s;
+    const off = platR + 1 + s;
+    g.box(CX - stairW, 3, CZ + off, CX + stairW, yTop, CZ + off, P_LIME_LT, 'stone_masonry');
+    g.box(CX - stairW, 3, CZ - off, CX + stairW, yTop, CZ - off, P_LIME_LT, 'stone_masonry');
+    g.box(CX - off, 3, CZ - stairW, CX - off, yTop, CZ + stairW, P_LIME_LT, 'stone_masonry');
+    g.box(CX + off, 3, CZ - stairW, CX + off, yTop, CZ + stairW, P_LIME_LT, 'stone_masonry');
   }
 
-  // 4. Eight Massive Stepped Harbor Stone Piers & 4-Way Arched Porticoes (y = 8..48)
+  // 4. Eight Massive Stepped Harbor Stone Piers & 4-Way Arched Porticoes (y = 12..77)
+  const pOffA = sc(20); // 32
+  const pOffB = sc(44); // 70
+  const yBase = platY + 1; // 12
+  const yTopPier = sc(46); // 74
   const pierCoords = [
-    [-20, 44], [20, 44],
-    [-20, -44], [20, -44],
-    [-44, -20], [-44, 20],
-    [44, -20], [44, 20],
+    [-pOffA, pOffB], [pOffA, pOffB],
+    [-pOffA, -pOffB], [pOffA, -pOffB],
+    [-pOffB, -pOffA], [-pOffB, pOffA],
+    [pOffB, -pOffA], [pOffB, pOffA],
   ];
   for (const [ox, oz] of pierCoords) {
     const px = CX + ox;
     const pz = CZ + oz;
-    g.box(px - 4, 8, pz - 4, px + 4, 46, pz + 4, P_LIME, 'stone_masonry');
-    g.box(px - 5, 8, pz - 5, px + 5, 11, pz + 5, P_LIME_LT, 'stone_masonry');
-    g.box(px - 5, 44, pz - 5, px + 5, 47, pz + 5, P_LIME_LT, 'stone_masonry');
-    g.box(px - 4, 42, pz - 4, px + 4, 43, pz + 4, P_BRONZE, 'forged_metal');
-    // Nautical bronze bracket lantern mounted cleanly on outer face of each pier (y = 26..30)
+    g.box(px - 6, yBase, pz - 6, px + 6, yTopPier, pz + 6, P_LIME, 'stone_masonry');
+    g.box(px - 8, yBase, pz - 8, px + 8, yBase + 6, pz + 8, P_LIME_LT, 'stone_masonry');
+    g.box(px - 8, yTopPier - 3, pz - 8, px + 8, yTopPier + 2, pz + 8, P_LIME_LT, 'stone_masonry');
+    g.box(px - 6, yTopPier - 6, pz - 6, px + 6, yTopPier - 4, pz + 6, P_BRONZE_AG, 'forged_metal');
+    // Nautical bronze bracket lantern mounted cleanly on outer face of each pier
     const sx = Math.abs(ox) > Math.abs(oz) ? Math.sign(ox) : 0;
     const sz = Math.abs(oz) >= Math.abs(ox) ? Math.sign(oz) : 0;
-    const lx = px + sx * 5;
-    const lz = pz + sz * 5;
-    g.box(lx - 1, 25, lz - 1, lx + 1, 25, lz + 1, P_BRONZE_DK, 'forged_metal');
-    g.box(lx - 1, 26, lz - 1, lx, 28, lz, P_GLOW_WARM, 'emissive_glow');
-    g.box(lx - 1, 29, lz - 1, lx + 1, 29, lz + 1, P_BRONZE_BR, 'forged_metal');
+    const lx = px + sx * 8;
+    const lz = pz + sz * 8;
+    g.box(lx - 2, sc(25), lz - 2, lx + 2, sc(25) + 1, lz + 2, P_BRONZE_DK, 'forged_metal');
+    g.box(lx - 1, sc(26), lz - 1, lx + 1, sc(28), lz + 1, P_GLOW_WARM, 'emissive_glow');
+    g.box(lx - 2, sc(29), lz - 2, lx + 2, sc(29) + 1, lz + 2, P_BRONZE_BR, 'forged_metal');
   }
 
-  // Octagonal Upper Ring Entablature & Semicircular Arches on all 4 Cardinal Faces (y = 36..49)
-  for (let dx = -47; dx <= 47; dx++) {
-    for (let dz = -47; dz <= 47; dz++) {
-      if (!inOctagon(dx, dz, 47) || inOctagon(dx, dz, 39)) continue;
+  // Octagonal Upper Ring Entablature on all 4 Cardinal Faces (y = 61..76)
+  const entOuterR = sc(47); // 75
+  const entInnerR = sc(39); // 62
+  const entY0 = sc(38); // 61
+  const entY1 = sc(47); // 75
+  for (let dx = -entOuterR; dx <= entOuterR; dx++) {
+    for (let dz = -entOuterR; dz <= entOuterR; dz++) {
+      if (!inOctagon(dx, dz, entOuterR) || inOctagon(dx, dz, entInnerR)) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      for (let y = 38; y <= 47; y++) {
-        const fn = (y === 46 || y === 47) ? P_LIME_LT : (y === 43 ? P_BRONZE : P_LIME);
-        g.set(x, y, z, fn(x, y, z), y === 43 ? 'forged_metal' : 'stone_masonry');
+      for (let y = entY0; y <= entY1; y++) {
+        const fn = (y >= entY1 - 2) ? P_LIME_LT : (y === sc(43) || y === sc(43) + 1 ? P_BRONZE : P_LIME);
+        g.set(x, y, z, fn(x, y, z), (y === sc(43) || y === sc(43) + 1) ? 'forged_metal' : 'stone_masonry');
       }
-      // Low carved stone balustrades on the 4 diagonal bays (NW, NE, SW, SE) at y = 8..17
-      const isDiagBay = Math.abs(dx) > 19 && Math.abs(dz) > 19;
+      // Low carved stone balustrades on the 4 diagonal bays
+      const isDiagBay = Math.abs(dx) > sc(19) && Math.abs(dz) > sc(19);
       if (isDiagBay) {
-        for (let y = 8; y <= 16; y++) {
-          const fn = y === 16 ? P_LIME_LT : P_LIME_SH;
+        for (let y = yBase; y <= sc(16); y++) {
+          const fn = y >= sc(16) - 1 ? P_LIME_LT : P_LIME_SH;
           g.set(x, y, z, fn(x, y, z), 'stone_masonry');
         }
       }
     }
   }
 
-  // Painted Wooden Estate Charter Crest Plaques suspended along the 4 diagonal bays (y = 26..37)
+  // Painted Wooden Estate Charter Crest Plaques suspended along the 4 diagonal bays
+  const crestOff = sc(31); // 50
   const crestConfigs = [
-    [-31, -31, P_CREST_R],
-    [31, -31, P_CREST_B],
-    [-31, 31, P_CREST_G],
-    [31, 31, P_CREST_Y],
+    [-crestOff, -crestOff, P_CREST_R],
+    [crestOff, -crestOff, P_CREST_B],
+    [-crestOff, crestOff, P_CREST_G],
+    [crestOff, crestOff, P_CREST_Y],
   ];
   for (const [cxOff, czOff, crestFn] of crestConfigs) {
     const px = CX + cxOff;
     const pz = CZ + czOff;
-    // Anchor plaque cleanly up to y = 38 entablature ring via bronze hangers
-    g.box(px - 3, 27, pz - 3, px + 3, 35, pz + 3, crestFn, 'timber_oak');
-    g.box(px - 2, 36, pz - 2, px + 2, 38, pz + 2, P_BRONZE, 'forged_metal');
-    g.box(px - 1, 30, pz - 1, px + 1, 32, pz + 1, P_BRONZE_BR, 'forged_metal');
+    g.box(px - 5, sc(27), pz - 5, px + 5, sc(35), pz + 5, crestFn, 'timber_oak');
+    g.box(px - 3, sc(36), pz - 3, px + 3, entY0, pz + 3, P_BRONZE, 'forged_metal');
+    g.box(px - 2, sc(30), pz - 2, px + 2, sc(32), pz + 2, P_BRONZE_BR, 'forged_metal');
   }
 
-  // Carve clean 4-way cardinal arched openings (width 3.4m x height 3.6m, ensuring unobstructed +Z front entry)
-  g.clearBox(CX - 17, 8, CZ + 36, CX + 17, 41, CZ + 50);
-  g.clearBox(CX - 17, 8, CZ - 50, CX + 17, 41, CZ - 36);
-  g.clearBox(CX - 50, 8, CZ - 17, CX - 36, 41, CZ + 17);
-  g.clearBox(CX + 36, 8, CZ - 17, CX + 50, 41, CZ + 17);
-  // Gilded bronze archway keystones on all 4 cardinal faces
-  g.box(CX - 3, 42, CZ + 46, CX + 3, 46, CZ + 48, P_BRONZE_BR, 'forged_metal');
-  g.box(CX - 3, 42, CZ - 48, CX + 3, 46, CZ - 46, P_BRONZE_BR, 'forged_metal');
-  g.box(CX - 48, 42, CZ - 3, CX - 46, 46, CZ + 3, P_BRONZE_BR, 'forged_metal');
-  g.box(CX + 46, 42, CZ - 3, CX + 48, 46, CZ + 3, P_BRONZE_BR, 'forged_metal');
+  // Carve clean 4-way cardinal arched openings
+  const openHalf = sc(17); // 27
+  const openTop = sc(41); // 66
+  g.clearBox(CX - openHalf, yBase, CZ + sc(36), CX + openHalf, openTop, CZ + sc(50));
+  g.clearBox(CX - openHalf, yBase, CZ - sc(50), CX + openHalf, openTop, CZ - sc(36));
+  g.clearBox(CX - sc(50), yBase, CZ - openHalf, CX - sc(36), openTop, CZ + openHalf);
+  g.clearBox(CX + sc(36), yBase, CZ - openHalf, CX + sc(50), openTop, CZ + openHalf);
 
-  // 5. Lower Flared Blue-Copper Octagonal Skirt Roof (y = 48..57, thick solid watertight shell)
-  for (let dy = 0; dy <= 9; dy++) {
-    const outerR = Math.round(52 - dy * 2.1);
-    const innerR = Math.max(26, outerR - 6);
-    const tileFn = dy % 2 === 0 ? P_COPPER : P_COPPER_LT;
+  // ArchitecturalRelief: 4-way cardinal archRings & steppedPiers flanking each grand portal
+  const frontStamp = wallFrame(g, 'front', CZ + entOuterR);
+  const rearStamp = wallFrame(g, 'rear', CZ - entOuterR);
+  const leftStamp = wallFrame(g, 'left', CX - entOuterR);
+  const rightStamp = wallFrame(g, 'right', CX + entOuterR);
+
+  for (const stamp of [frontStamp, rearStamp, leftStamp, rightStamp]) {
+    steppedPier(stamp, {
+      center: CX - pOffA, base: yBase, spring: entY0, half: 4,
+      stone: P_LIME_WM, trim: P_LIME_LT,
+    });
+    steppedPier(stamp, {
+      center: CX + pOffA, base: yBase, spring: entY0, half: 4,
+      stone: P_LIME_WM, trim: P_LIME_LT,
+    });
+    archRing(stamp, {
+      center: CX, spring: openTop - 22, radius: 24, thickness: 4, depth: 3,
+      stone: P_LIME_LT, joint: P_BASALT_MD, key: P_BRONZE_BR,
+    });
+  }
+
+  // Gilded bronze archway keystones on all 4 cardinal faces
+  g.box(CX - 5, sc(42), CZ + entOuterR - 1, CX + 5, sc(46), CZ + entOuterR + 3, P_BRONZE_BR, 'forged_metal');
+  g.box(CX - 5, sc(42), CZ - entOuterR - 3, CX + 5, sc(46), CZ - entOuterR + 1, P_BRONZE_BR, 'forged_metal');
+  g.box(CX - entOuterR - 3, sc(42), CZ - 5, CX - entOuterR + 1, sc(46), CZ + 5, P_BRONZE_BR, 'forged_metal');
+  g.box(CX + entOuterR - 1, sc(42), CZ - 5, CX + entOuterR + 3, sc(46), CZ + 5, P_BRONZE_BR, 'forged_metal');
+
+  // 5. Lower Flared Blue-Copper Octagonal Skirt Roof (y = 77..92, thick solid watertight shell)
+  const skirtY0 = sc(48); // 77
+  const skirtSteps = sc(9); // 14
+  for (let dy = 0; dy <= skirtSteps; dy++) {
+    const outerR = Math.round(sc(52) - dy * 2.1);
+    const innerR = Math.max(sc(26), outerR - 8);
+    const tileFn = (Math.floor(dy / 2) & 1) === 0 ? P_COPPER : P_COPPER_LT;
     for (let dx = -outerR; dx <= outerR; dx++) {
       for (let dz = -outerR; dz <= outerR; dz++) {
         if (!inOctagon(dx, dz, outerR) || inOctagon(dx, dz, innerR)) continue;
-        const onRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1;
-        g.set(CX + dx, 48 + dy, CZ + dz, (onRib ? P_BRONZE : tileFn)(CX + dx, 48 + dy, CZ + dz), onRib ? 'forged_metal' : 'stone_masonry');
+        const onRib = Math.abs(dx) <= 2 || Math.abs(dz) <= 2 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 2;
+        g.set(CX + dx, skirtY0 + dy, CZ + dz, (onRib ? P_BRONZE : tileFn)(CX + dx, skirtY0 + dy, CZ + dz), onRib ? 'forged_metal' : 'stone_masonry');
       }
     }
   }
-  // Solid octagonal rotunda ceiling ring at y = 56..57 tying skirt roof to clerestory drum
-  for (let dx = -34; dx <= 34; dx++) {
-    for (let dz = -34; dz <= 34; dz++) {
-      if (!inOctagon(dx, dz, 34) || inOctagon(dx, dz, 24)) continue;
-      g.set(CX + dx, 56, CZ + dz, P_OAK(CX + dx, 56, CZ + dz), 'timber_oak');
-      g.set(CX + dx, 57, CZ + dz, P_LIME(CX + dx, 57, CZ + dz), 'stone_masonry');
+  // Solid octagonal rotunda ceiling ring tying skirt roof to clerestory drum
+  const ceilY = skirtY0 + skirtSteps - 1; // 90
+  for (let dx = -sc(34); dx <= sc(34); dx++) {
+    for (let dz = -sc(34); dz <= sc(34); dz++) {
+      if (!inOctagon(dx, dz, sc(34)) || inOctagon(dx, dz, sc(24))) continue;
+      g.set(CX + dx, ceilY, CZ + dz, P_OAK(CX + dx, ceilY, CZ + dz), 'timber_oak');
+      g.set(CX + dx, ceilY + 1, CZ + dz, P_LIME(CX + dx, ceilY + 1, CZ + dz), 'stone_masonry');
     }
   }
 
-  // 6. Octagonal Limestone Clerestory Drum (radius 30, y = 58..74) with 8 Glazed Windows
-  for (let dx = -30; dx <= 30; dx++) {
-    for (let dz = -30; dz <= 30; dz++) {
-      if (!inOctagon(dx, dz, 30) || inOctagon(dx, dz, 25)) continue;
+  // 6. Octagonal Limestone Clerestory Drum (radius 48, y = 92..118) with 8 Glazed Windows
+  const drumY0 = ceilY + 2; // 92
+  const drumY1 = sc(74); // 118
+  const drumR = sc(30); // 48
+  const drumInR = sc(25); // 40
+  for (let dx = -drumR; dx <= drumR; dx++) {
+    for (let dz = -drumR; dz <= drumR; dz++) {
+      if (!inOctagon(dx, dz, drumR) || inOctagon(dx, dz, drumInR)) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      for (let y = 58; y <= 74; y++) {
-        const fn = (y === 58 || y === 73 || y === 74) ? P_LIME_LT : P_LIME;
+      for (let y = drumY0; y <= drumY1; y++) {
+        const fn = (y <= drumY0 + 1 || y >= drumY1 - 2) ? P_LIME_LT : P_LIME;
         g.set(x, y, z, fn(x, y, z), 'stone_masonry');
       }
     }
   }
-  // Carve 4 cardinal & 4 diagonal clerestory window openings aligned with glassPanes (y = 60..72)
-  g.clearBox(CX - 8, 60, CZ + 23, CX + 8, 72, CZ + 32);
-  g.clearBox(CX - 8, 60, CZ - 32, CX + 8, 72, CZ - 23);
-  g.clearBox(CX - 32, 60, CZ - 8, CX - 23, 72, CZ + 8);
-  g.clearBox(CX + 23, 60, CZ - 8, CX + 32, 72, CZ + 8);
+  // Carve 4 cardinal & 4 diagonal clerestory window openings aligned with glassPanes
+  const winY0 = sc(60); // 96
+  const winY1 = sc(72); // 115
+  g.clearBox(CX - sc(8), winY0, CZ + sc(23), CX + sc(8), winY1, CZ + sc(32));
+  g.clearBox(CX - sc(8), winY0, CZ - sc(32), CX + sc(8), winY1, CZ - sc(23));
+  g.clearBox(CX - sc(32), winY0, CZ - sc(8), CX - sc(23), winY1, CZ + sc(8));
+  g.clearBox(CX + sc(23), winY0, CZ - sc(8), CX + sc(32), winY1, CZ + sc(8));
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    g.clearBox(CX + sx * 20 - 4, 60, CZ + sz * 20 - 4, CX + sx * 20 + 4, 72, CZ + sz * 20 + 4);
+    g.clearBox(CX + sx * sc(20) - 6, winY0, CZ + sz * sc(20) - 6, CX + sx * sc(20) + 6, winY1, CZ + sz * sc(20) + 6);
   }
 
-  // 7. Upper Ribbed Blue-Copper Pointed Cupola Dome (y = 75..102, 100% solid watertight dome)
-  for (let dy = 0; dy <= 27; dy++) {
-    const t = dy / 27;
-    // Graceful pointed cupola profile
-    const outerR = Math.max(8, Math.round(32 * Math.pow(1 - t * 0.78, 0.78)));
-    const innerR = Math.max(0, outerR - 5);
-    const tileFn = dy % 2 === 0 ? P_COPPER : (dy % 4 === 1 ? P_COPPER_LT : P_COPPER_DK);
+  // 7. Upper Ribbed Blue-Copper Pointed Cupola Dome (y = 119..163, 100% solid watertight dome)
+  const domeY0 = drumY1 + 1; // 119
+  const domeSteps = sc(27); // 43
+  for (let dy = 0; dy <= domeSteps; dy++) {
+    const t = dy / domeSteps;
+    const outerR = Math.max(sc(8), Math.round(sc(32) * Math.pow(1 - t * 0.78, 0.78)));
+    const band = Math.floor(dy / 3);
+    const tileFn = band % 3 === 0 ? P_COPPER : (band % 3 === 1 ? P_COPPER_LT : P_COPPER_DK);
     for (let dx = -outerR; dx <= outerR; dx++) {
       for (let dz = -outerR; dz <= outerR; dz++) {
         if (!inOctagon(dx, dz, outerR)) continue;
-        if (innerR > 0 && inOctagon(dx, dz, innerR) && dy < 24) continue;
-        const onRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1;
-        g.set(CX + dx, 75 + dy, CZ + dz, (onRib ? P_BRONZE_BR : tileFn)(CX + dx, 75 + dy, CZ + dz), onRib ? 'forged_metal' : 'stone_masonry');
+        const onRib = Math.abs(dx) <= 2 || Math.abs(dz) <= 2 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 2;
+        g.set(CX + dx, domeY0 + dy, CZ + dz, (onRib ? P_BRONZE_BR : tileFn)(CX + dx, domeY0 + dy, CZ + dz), onRib ? 'forged_metal' : 'stone_masonry');
       }
     }
   }
 
-  // Central suspended portal crystal keystone hanging down from cupola apex to y = 41 (inside astrolabe ring)
-  g.box(CX, 44, CZ, CX, 100, CZ, P_BRONZE_DK, 'forged_metal');
-  g.box(CX - 2, 43, CZ - 2, CX + 2, 44, CZ + 2, P_BRONZE_BR, 'forged_metal');
-  g.box(CX - 1, 39, CZ - 1, CX + 1, 42, CZ + 1, P_RUNE_CYAN, 'emissive_rune');
-  g.box(CX - 1, 38, CZ - 1, CX + 1, 38, CZ + 1, P_BRONZE, 'forged_metal');
+  // Central suspended portal crystal keystone hanging down from cupola apex to y = 66 (inside astrolabe ring)
+  g.box(CX - 1, sc(44), CZ - 1, CX + 1, domeY0 + 10, CZ + 1, P_BRONZE_DK, 'forged_metal');
+  g.box(CX - 3, sc(43), CZ - 3, CX + 3, sc(44) + 1, CZ + 3, P_BRONZE_BR, 'forged_metal');
+  g.box(CX - 2, sc(39), CZ - 2, CX + 2, sc(42), CZ + 2, P_RUNE_CYAN, 'emissive_rune');
+  g.box(CX - 2, sc(38), CZ - 2, CX + 2, sc(38) + 1, CZ + 2, P_OAK_DK, 'timber_oak');
 
-  // 8. Rooftop Starlight Beacon Lantern & Finial Crown (y = 103..114)
-  g.box(CX - 6, 103, CZ - 6, CX + 6, 104, CZ + 6, P_BRONZE, 'forged_metal');
-  // 4 corner bronze lantern mullions
-  for (const mx of [-4, 4]) {
-    for (const mz of [-4, 4]) {
-      g.box(CX + mx, 105, CZ + mz, CX + mx, 110, CZ + mz, P_BRONZE_BR, 'forged_metal');
+  // 8. Rooftop Starlight Beacon Lantern & Finial Crown (y = 164..183)
+  const bY0 = domeY0 + domeSteps + 1; // 163
+  g.box(CX - sc(6), bY0, CZ - sc(6), CX + sc(6), bY0 + 2, CZ + sc(6), P_BRONZE, 'forged_metal');
+  for (const mx of [-sc(4), sc(4)]) {
+    for (const mz of [-sc(4), sc(4)]) {
+      g.box(CX + mx - 1, bY0 + 3, CZ + mz - 1, CX + mx + 1, bY0 + 12, CZ + mz + 1, P_BRONZE_BR, 'forged_metal');
     }
   }
-  // 3x3x3 glowing starlight beacon core anchored cleanly to base & cap
-  g.box(CX - 2, 105, CZ - 2, CX + 2, 109, CZ + 2, P_GLOW_WARM, 'emissive_glow');
-  g.box(CX - 5, 110, CZ - 5, CX + 5, 111, CZ + 5, P_COPPER_LT, 'stone_masonry');
-  g.box(CX - 3, 112, CZ - 3, CX + 3, 112, CZ + 3, P_BRONZE_BR, 'forged_metal');
-  g.box(CX - 1, 113, CZ - 1, CX + 1, 114, CZ + 1, P_BRONZE_BR, 'forged_metal');
+  g.box(CX - 3, bY0 + 3, CZ - 3, CX + 3, bY0 + 11, CZ + 3, P_GLOW_WARM, 'emissive_glow');
+  g.box(CX - sc(5), bY0 + 12, CZ - sc(5), CX + sc(5), bY0 + 14, CZ + sc(5), P_COPPER_PT, 'stone_masonry');
+  g.box(CX - sc(3), bY0 + 15, CZ - sc(3), CX + sc(3), bY0 + 16, CZ + sc(3), P_BRONZE_BR, 'forged_metal');
+  g.box(CX - 2, bY0 + 17, CZ - 2, CX + 2, bY0 + 20, CZ + 2, P_BRONZE_BR, 'forged_metal');
 }
 
 // ---- Main build / buildVisual entrypoints ----

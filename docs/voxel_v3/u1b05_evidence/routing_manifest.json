@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B05",
+  "generatedAt": "2026-12-17T16:03:57.876Z",
+  "assignedIds": [
+    "c1_lab_obsidian_geothermal_forge_hut",
+    "c1_prem_copperanvil_blast_smithy_workshop",
+    "c1_prem_ironthorn_fur_armory_trading_hall",
+    "c1_prem_sunmeadow_walled_courtyard_cottage",
+    "c5_prem_golden_crust_brick_oven_bakery"
+  ],
+  "manifestIds": [
+    "c1_lab_obsidian_geothermal_forge_hut",
+    "c1_prem_copperanvil_blast_smithy_workshop",
+    "c1_prem_ironthorn_fur_armory_trading_hall",
+    "c1_prem_sunmeadow_walled_courtyard_cottage",
+    "c5_prem_golden_crust_brick_oven_bakery"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c1_lab_obsidian_geothermal_forge_hut",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_obsidian_geothermal_forge_hut.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_prem_copperanvil_blast_smithy_workshop",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_copperanvil_blast_smithy_workshop.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_ironthorn_fur_armory_trading_hall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "relPath": "src/content/packs/premises/p3b_c1_prem_sunmeadow_walled_courtyard_cottage.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c5_prem_golden_crust_brick_oven_bakery",
+      "relPath": "src/content/packs/premises/p3b_c5_prem_golden_crust_brick_oven_bakery.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

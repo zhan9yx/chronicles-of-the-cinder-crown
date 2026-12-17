@@ -19,12 +19,59 @@
  *     `hydraulic_counterweight_arm`, and `hatch_warning_lantern`).
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_bronze_hydro_hatch';
 
-const VS = 0.1;
+const OLD_VS = 0.1;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS;
+
+function createScaledGrid(fg, s, dimX, dimY, dimZ) {
+  const s0 = (v) => Math.round(v * s);
+  const s1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  return {
+    dimX,
+    dimY,
+    dimZ,
+    w: dimX,
+    h: dimY,
+    d: dimZ,
+    width: dimX,
+    height: dimY,
+    depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, colorOrPaint, materialKey) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, colorOrPaint, materialKey) {
+      const fx0 = s0(x), fy0 = s0(y), fz0 = s0(z);
+      const fx1 = s1(x, fx0), fy1 = s1(y, fy0), fz1 = s1(z, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    get(x, y, z) {
+      return fg.get(s0(x), s0(y), s0(z));
+    },
+  };
+}
+
 const DIM_X = 112;
 const DIM_Y = 78;
 const DIM_Z = 102;
@@ -41,13 +88,13 @@ const CX = 56;
 const CZ = 51;
 
 function toLocalX(vx) {
-  return Number(((vx - CENTER_X) * VS).toFixed(3));
+  return Number(((vx - CENTER_X) * OLD_VS).toFixed(3));
 }
 function toLocalY(vy) {
-  return Number((vy * VS).toFixed(3));
+  return Number((vy * OLD_VS).toFixed(3));
 }
 function toLocalZ(vz) {
-  return Number(((vz - CENTER_Z) * VS).toFixed(3));
+  return Number(((vz - CENTER_Z) * OLD_VS).toFixed(3));
 }
 
 // ---- Evaluated integer paint functions ----
@@ -334,7 +381,8 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 function buildWatertightHatchBuffers(lodStep) {
   // Heavy riveted bronze watertight hatch door (20x24x4 -> 2.0m x 2.4m x 0.4m)
   // Left hinge sits strictly at local x = 0, centered vertically around y = 0.
-  const sg = new VoxelCraftGrid(20, 24, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(20 * SCALE), Math.round(24 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE, 20, 24, 4);
   sg.box(0, 0, 0, 19, 23, 3, P_BRONZE_DK, 'forged_metal');
   sg.box(2, 2, 0, 17, 21, 3, P_VERDIGRIS, 'roof_tile');
   // Raised brass pressure boss ring & cross-bolts
@@ -342,12 +390,13 @@ function buildWatertightHatchBuffers(lodStep) {
   sg.box(8, 2, 0, 11, 21, 3, P_BRONZE, 'forged_metal');
   sg.box(7, 9, 0, 12, 14, 3, P_BRASS_BR, 'forged_metal');
   sg.box(9, 11, 0, 10, 12, 3, P_HYDRO_RUNE, 'emissive_rune');
-  return meshLocalGrid(sg, lodStep, 1.0, -1.2, 0);
+  return meshLocalGrid(fsg, lodStep, 1.0, -1.2, 0);
 }
 
 function buildPressureHandwheelBuffers(lodStep) {
   // Spoked brass pressure-relief handwheel centered strictly at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(12, 12, 3, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(12 * SCALE), Math.round(12 * SCALE), Math.round(3 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE, 12, 12, 3);
   for (let x = 0; x < 12; x += 1) {
     for (let y = 0; y < 12; y += 1) {
       const dx = x - 5.5;
@@ -361,29 +410,31 @@ function buildPressureHandwheelBuffers(lodStep) {
   sg.box(2, 5, 1, 9, 6, 1, P_BRONZE_DK, 'forged_metal');
   sg.box(5, 2, 1, 6, 9, 1, P_BRONZE_DK, 'forged_metal');
   sg.box(4, 4, 0, 7, 7, 2, P_COPPER, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.6, 0);
+  return meshLocalGrid(fsg, lodStep, 0, -0.6, 0);
 }
 
 function buildCounterweightArmBuffers(lodStep) {
   // Heavy iron & bronze hydraulic counterweight rocker beam centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(8, 8, 26, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(8 * SCALE), Math.round(8 * SCALE), Math.round(26 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE, 8, 8, 26);
   sg.box(2, 2, 0, 5, 5, 25, P_IRON_MID, 'forged_metal');
   sg.box(1, 1, 10, 6, 6, 15, P_BRONZE, 'forged_metal');
   // Heavy bronze counterweight drum at rear (-Z) & piston head at front (+Z)
   sg.box(0, 0, 0, 7, 7, 5, P_BRONZE_DK, 'forged_metal');
   sg.box(1, 1, 21, 6, 6, 25, P_BRASS_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.4, 0);
+  return meshLocalGrid(fsg, lodStep, 0, -0.4, 0);
 }
 
 function buildWarningLanternBuffers(lodStep) {
   // Hanging amber bronze hatch warning lantern centered on X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(6 * SCALE), Math.round(9 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE, 6, 9, 6);
   sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
   sg.box(1, 5, 1, 4, 5, 4, P_BRONZE, 'forged_metal');
   sg.box(2, 2, 2, 3, 4, 3, P_WARN_AMBER, 'emissive_glow');
   sg.box(1, 1, 1, 4, 1, 4, P_BRASS_BR, 'forged_metal');
   sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
+  return meshLocalGrid(fsg, lodStep, 0, -0.85, 0);
 }
 
 function attachKineticChildren(handle, isLod1) {
@@ -559,13 +610,50 @@ export function build(id = entryId, ctx = {}) {
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
   const isLod1 = lodLevel >= 1;
 
-  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(Math.round(DIM_X * SCALE), Math.round(DIM_Y * SCALE), Math.round(DIM_Z * SCALE), { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE, DIM_X, DIM_Y, DIM_Z);
   sculptBronzeHydroHatch(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
-  effectiveCtx?.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief micro-carving pass directly on fg
+  const sf = (v) => Math.round(v * SCALE);
+  const P_BRONZE_TRIM = paint('metal', 0x9e713f);
+  const P_SLATE_TRIM = paint('ashlar', 0x5c6674);
+  const P_VERDIGRIS_TRIM = paint('tile', 0x4b7d70);
+  const fFront = wallFrame(fg, 'front', sf(76));
+  const fRear = wallFrame(fg, 'rear', sf(20));
+  const fLeft = wallFrame(fg, 'left', sf(18));
+  const fRight = wallFrame(fg, 'right', sf(75));
+  for (const fx of [sf(34), sf(59)]) {
+    steppedPier(fFront, { center: fx, base: sf(7), spring: sf(50), half: 3, stone: P_BRONZE_DK, cap: P_BRASS_BR });
+  }
+  for (const fx of [sf(32), sf(62)]) {
+    steppedPier(fRear, { center: fx, base: sf(7), spring: sf(50), half: 3, stone: P_SLATE_DEEP, cap: P_SLATE_TRIM });
+  }
+  for (const fz of [sf(34), sf(62)]) {
+    steppedPier(fLeft, { center: fz, base: sf(7), spring: sf(50), half: 3, stone: P_SLATE_DEEP, cap: P_SLATE_TRIM });
+    steppedPier(fRight, { center: fz, base: sf(7), spring: sf(50), half: 3, stone: P_SLATE_DEEP, cap: P_BRONZE_TRIM });
+  }
+  archRing(fFront, { center: sf(47), spring: sf(31), radius: 16, thickness: 3, depth: 3, stone: P_BRONZE_TRIM, joint: P_IRON_DK, key: P_BRASS_BR });
+  archRing(fRear, { center: sf(47), spring: sf(32), radius: 11, thickness: 3, depth: 3, stone: P_SLATE_TRIM, joint: P_IRON_DK, key: P_BRONZE });
+  archRing(fLeft, { center: sf(48), spring: sf(32), radius: 11, thickness: 3, depth: 3, stone: P_SLATE_TRIM, joint: P_IRON_DK, key: P_BRONZE });
+  // Fine 6.25cm eave dentils, rivets & verdigris roof coping ribs
+  for (let fx = sf(18); fx <= sf(75); fx += 4) {
+    fg.box(fx, sf(51), sf(77), fx + 1, sf(53), sf(78), P_BRONZE_TRIM, 'forged_metal');
+    fg.box(fx, sf(51), sf(18), fx + 1, sf(53), sf(19), P_BRONZE_TRIM, 'forged_metal');
+  }
+  for (let fz = sf(20); fz <= sf(76); fz += 4) {
+    fg.box(sf(16), sf(51), fz, sf(17), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'roof_tile');
+    fg.box(sf(76), sf(51), fz, sf(77), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'roof_tile');
+  }
+  // Re-clear watertight hatch doorway & sight-glass windows cleanly
+  g.clearBox(37, 7, 70, 56, 30, 76);
+  g.clearBox(40, 23, 20, 54, 32, 25);
+  g.clearBox(18, 23, 41, 23, 32, 55);
 
-  const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {
+  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
+  effectiveCtx?.inspectGrid?.(fg, 'root');
+
+  const handle = finish(effectiveId, fg, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {
     entryId: effectiveId,
     spec,
     facadePlan,

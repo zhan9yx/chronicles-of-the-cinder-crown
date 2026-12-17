@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B17",
+  "generatedAt": "2026-12-17T16:26:32.830Z",
+  "assignedIds": [
+    "c8_fest_summer_lantern_pier",
+    "c9_dws_enc_alchemist_hermetic_cellar",
+    "c9_dws_enc_expedition_memorial_camp",
+    "c9_dws_enc_myconid_grove_bazaar",
+    "c9_dws_enc_thermal_steam_dryingshed"
+  ],
+  "manifestIds": [
+    "c8_fest_summer_lantern_pier",
+    "c9_dws_enc_alchemist_hermetic_cellar",
+    "c9_dws_enc_expedition_memorial_camp",
+    "c9_dws_enc_myconid_grove_bazaar",
+    "c9_dws_enc_thermal_steam_dryingshed"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c8_fest_summer_lantern_pier",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c9_dws_enc_alchemist_hermetic_cellar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_enc_expedition_memorial_camp",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_expedition_memorial_camp.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_enc_myconid_grove_bazaar",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_enc_thermal_steam_dryingshed",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_thermal_steam_dryingshed.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

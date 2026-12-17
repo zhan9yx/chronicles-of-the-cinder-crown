@@ -1,61 +1,64 @@
 /**
  * @file src/content/packs/premises/p3b_c5_prem_golden_crust_brick_oven_bakery.js
- * Phase 3 (Wave P3B22 Seat 4) Standalone Leasable Premises Module:
+ * Phase 3 (Wave P3B22) -> Unified Variant B Precision Upgrade (0.0625m / 1/16m):
  * `c5_prem_golden_crust_brick_oven_bakery` - 金壳砖炉面包房
  * (Golden Crust Brick-Oven Bakery).
  *
- * Phase 3 P3B22 Engineering & Brick-Oven Bakery Guarantees:
- *  1. Resolves `levels_disconnected`: connects 1F Brick-Oven Bakery & Sales Hall (`0.0m`)
- *     to 2F Flour Storage & Baker's Quarters Loft (`3.40m`) via a continuous 17-step
- *     solid oak interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`) with
- *     unobstructed stairwell headroom (`>= 2.60m`) and slab-seated 2F balustrades
- *     (`detached_cells = 0`), plus wide clear portals carved via `g.clearBox` (South
- *     Streetfront Portal `1.90m x 2.50m`, East Flour-Delivery Side Door `1.50m x 2.30m`,
- *     zero glass in passages).
- *  2. Heritage Golden Crust Bakery Silhouette: flush-grounded cut-stone & red-brick
- *     foundation (`bufMinY === 0`, `groundOffsetY === 0`), projecting West domed
- *     red-brick wood-fired bread oven with towering continuous hollow chimney flue
- *     and stacked firewood lean-to, warm cream half-timbered plaster walls, red-and-cream
- *     striped street awnings with hanging cloth valances, wheat-sheaf carved wooden
- *     signboard, 2F shuttered flower-box windows, and terracotta gable roof with dormers.
- *  3. Nocturnal Brick-Oven Hearth & Showcase Glow: warm red-orange brick-oven firebox
- *     embers (`0xff6e24`), warm amber showcase/portico/interior bakery lanterns
- *     (`0xffc864`, all `emissive_lamp`), 12 warm-lit bakery `glassPanes`, 4 striped
- *     awning cloth drapes (`clothParts`, `pin: 'top'`), and static top-level exports
- *     (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`, `kineticParts`,
- *     `atomicSpec`, `build`) passing `readAtomicSpec()` without calling `build()`.
+ * Unified Variant B Precision Craft & Brick-Oven Bakery Guarantees:
+ *  1. Preserves `levels_disconnected` fix at 0.0625m: connects 1F Brick-Oven Bakery & Sales
+ *     Hall (`0.0m`) to 2F Flour Storage & Baker's Quarters Loft (`3.375m`) via a continuous
+ *     27-step solid oak interior staircase with unobstructed stairwell headroom and slab-seated
+ *     2F balustrades (`detached_cells = 0`), plus wide clear portals carved via `g.clearBox`
+ *     (South Streetfront Portal `1.94m x 2.50m`, East Flour-Delivery Side Door `1.50m x 2.31m`).
+ *  2. Heritage Golden Crust Bakery Silhouette with `ArchitecturalRelief` (`wallFrame`,
+ *     `archRing`, `steppedPier`): flush-grounded cut-stone & red-brick foundation (`bufMinY === 0`),
+ *     projecting West domed red-brick wood-fired bread oven with towering continuous hollow
+ *     chimney flue and stepped cap, stacked firewood lean-to, warm cream half-timbered plaster
+ *     walls with base moisture & under-eave shadow courses, red-and-cream striped street awnings,
+ *     wheat-sheaf carved wooden signboard, 2F shuttered flower-box windows, and terracotta gable
+ *     roof with rafter tails and twin dormers.
+ *  3. Nocturnal Brick-Oven Hearth & Showcase Glow: warm red-orange brick-oven firebox embers,
+ *     warm amber showcase/portico/interior bakery lanterns (`emissive_lamp`), 12 warm-lit bakery
+ *     `glassPanes`, 4 striped awning cloth drapes (`clothParts`, `pin: 'top'`), and static
+ *     top-level exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`,
+ *     `kineticParts`, `atomicSpec`, `build`).
  */
 
 import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_prem_golden_crust_brick_oven_bakery';
 
-const VS = 0.10; // 100mm warm red-brick, cream plaster, oak beam & terracotta roof grain
-const GRID_W = 124; // 12.40m width (includes projecting West domed brick oven & chimney)
-const GRID_H = 106; // 10.60m height (includes towering brick oven flue & terracotta roof)
-const GRID_D = 96; // 9.60m depth
+const VS = 0.0625; // 1/16m (62.5mm) Unified Variant B micro-voxel craft
+const GRID_W = 198; // 12.375m width (includes projecting West domed brick oven & chimney)
+const GRID_H = 170; // 10.625m height (includes towering brick oven flue & terracotta roof)
+const GRID_D = 154; // 9.625m depth
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F Flour Storage & Baker Loft slab top = 3.40m (1F clear height = 3.20m)
-const PLATE = 62; // Terracotta gable roof eave plate = 6.20m (2F clear height = 2.70m)
+const FLOOR2 = 54; // 2F Flour Storage & Baker Loft slab top = 3.375m
+const PLATE = 99; // Terracotta gable roof eave plate = 6.1875m
 
 // Main 2-story bakery footprint
-const A = 24; // West wall (projecting domed brick bread oven extends x = 10..26)
-const B = 110; // East wall (with side flour-delivery door & interior staircase)
-const C = 14; // North rear wall
-const D = 80; // South streetfront shopfront wall
-const MID_X = Math.floor((A + B) / 2); // 67
+const A = 38; // West wall (projecting domed brick bread oven extends x = 16..42)
+const B = 176; // East wall (with side flour-delivery door & interior staircase)
+const C = 22; // North rear wall
+const D = 128; // South streetfront shopfront wall
+const MID_X = Math.floor((A + B) / 2); // 107
 
-// Main South Streetfront Bakery Portal (`1.90m` wide x `2.50m` tall)
-const DOOR_HALF_W = 9;
-const DOOR_W = DOOR_HALF_W * 2 + 1; // 19 cells = 1.90m
-const DOOR_H = 25; // 25 cells = 2.50m
+// Main South Streetfront Bakery Portal (`1.9375m` wide x `2.50m` tall)
+const DOOR_HALF_W = 15;
+const DOOR_W = DOOR_HALF_W * 2 + 1; // 31 cells = 1.9375m
+const DOOR_H = 40; // 40 cells = 2.50m
 
 // Projecting West domed red-brick wood-fired bread oven & towering hollow chimney
-const OVEN_CX = 19;
-const OVEN_CZ = 44;
-const CHIM_TOP = 98;
+const OVEN_CX = 30;
+const OVEN_CZ = 70;
+const CHIM_TOP = 157;
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -111,7 +114,7 @@ export const spec = Object.freeze({
   buildingRole: 'brick_oven_bakery',
   massingTopology: 'half_timber_bakery_with_domed_brick_oven',
   roofStyle: 'terracotta_gable_with_dormers',
-  lore: '临街暖白灰泥半木结构的双层砖炉面包房：西侧外凸红砖拱顶柴火大烤炉配高耸贯通空心排烟囱与劈柴棚，南向临街设红白条纹遮阳篷、麦穗木雕悬招与摆满金壳面包的暖光橱窗，东侧十七级橡木楼梯直通二层面粉仓与烘焙师居室。',
+  lore: '临街暖白灰泥半木结构的双层砖炉面包房：西侧外凸红砖拱顶柴火大烤炉配高耸贯通空心排烟囱与劈柴棚，南向临街设红白条纹遮阳篷、麦穗木雕悬招与摆满金壳面包的暖光橱窗，东侧橡木楼梯直通二层面粉仓与烘焙师居室。',
   stories: 2,
   voxelSize: VS,
   voxelSizeMeters: VS,
@@ -139,7 +142,7 @@ export const interiorMeta = Object.freeze({
   stories: 2,
   floors: 2,
   storyHeightsMeters: Object.freeze([
-    +((FLOOR2 - 2 - GRADE) * VS).toFixed(4),
+    +((FLOOR2 - 3 - GRADE) * VS).toFixed(4),
     +((PLATE - FLOOR2) * VS).toFixed(4),
   ]),
   doorBaseY: 0,
@@ -160,17 +163,17 @@ export const interiorMeta = Object.freeze({
       name: '一层砖炉烘焙操作间与面包售卖大厅',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '西侧红砖拱顶柴火大烤炉与贯通空心排烟囱',
         '临街面包展示橱窗、揉面橡木长案与售卖柜台',
-        '东侧十七级橡木阶梯直上二层面粉仓与烘焙师阁楼',
+        '东侧橡木阶梯直上二层面粉仓与烘焙师阁楼',
       ]),
     }),
     Object.freeze({
@@ -178,12 +181,12 @@ export const interiorMeta = Object.freeze({
       name: '二层面粉储藏与烘焙师阁楼',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '堆叠亚麻面粉袋仓储区与烘焙配方木案',
@@ -204,49 +207,49 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_bakery_south_portal',
       kind: 'door_entry',
       label: '面包房临街正门',
-      approachLocal: makePose(MID_X, GRADE, D + 9, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D - 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 8, 0),
+      approachLocal: makePose(MID_X, GRADE, D + 14, Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D - 2, Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - 13, 0),
     }),
     Object.freeze({
       id: 'sock_brick_bread_oven',
       kind: 'workstation',
       label: '西侧红砖拱顶柴火面包烤炉',
-      approachLocal: makePose(36, GRADE, OVEN_CZ, -Math.PI * 0.5),
-      contactLocal: makePose(29, GRADE + 10, OVEN_CZ, -Math.PI * 0.5),
-      exitLocal: makePose(38, GRADE, OVEN_CZ, Math.PI * 0.5),
+      approachLocal: makePose(58, GRADE, OVEN_CZ, -Math.PI * 0.5),
+      contactLocal: makePose(46, GRADE + 16, OVEN_CZ, -Math.PI * 0.5),
+      exitLocal: makePose(61, GRADE, OVEN_CZ, Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_bakery_portico_lanterns',
       kind: 'hearth_light',
       label: '烤炉暖火与临街门廊提灯',
-      approachLocal: makePose(MID_X + 12, GRADE, D + 7, Math.PI),
-      contactLocal: makePose(MID_X + 12, GRADE + 14, D + 3, Math.PI),
-      exitLocal: makePose(MID_X + 12, GRADE, D + 9, 0),
+      approachLocal: makePose(MID_X + 19, GRADE, D + 11, Math.PI),
+      contactLocal: makePose(MID_X + 19, GRADE + 22, D + 5, Math.PI),
+      exitLocal: makePose(MID_X + 19, GRADE, D + 14, 0),
     }),
     Object.freeze({
       id: 'sock_baker_loft_bed',
       kind: 'bed_rest',
       label: '二层烘焙师居室木床',
-      approachLocal: makePose(46, FLOOR2, 62, -Math.PI * 0.5),
-      contactLocal: makePose(36, FLOOR2 + 5, 62, -Math.PI * 0.5),
-      exitLocal: makePose(48, FLOOR2, 62, Math.PI * 0.5),
+      approachLocal: makePose(74, FLOOR2, 99, -Math.PI * 0.5),
+      contactLocal: makePose(58, FLOOR2 + 8, 99, -Math.PI * 0.5),
+      exitLocal: makePose(77, FLOOR2, 99, Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_wheat_signboard',
       kind: 'text_lectern',
       label: '麦穗木雕悬招与每日烤炉价目',
-      approachLocal: makePose(MID_X - 15, GRADE, D + 8, Math.PI),
-      contactLocal: makePose(MID_X - 15, GRADE + 18, D + 4, Math.PI),
-      exitLocal: makePose(MID_X - 15, GRADE, D + 10, 0),
+      approachLocal: makePose(MID_X - 24, GRADE, D + 13, Math.PI),
+      contactLocal: makePose(MID_X - 24, GRADE + 29, D + 6, Math.PI),
+      exitLocal: makePose(MID_X - 24, GRADE, D + 16, 0),
     }),
     Object.freeze({
       id: 'sock_baker_recipe_desk',
       kind: 'clue_desk',
       label: '二层酸种发酵配方与供货账本',
-      approachLocal: makePose(66, FLOOR2, 32, Math.PI),
-      contactLocal: makePose(66, FLOOR2 + 8, 25, Math.PI),
-      exitLocal: makePose(66, FLOOR2, 34, 0),
+      approachLocal: makePose(106, FLOOR2, 51, Math.PI),
+      contactLocal: makePose(106, FLOOR2 + 13, 40, Math.PI),
+      exitLocal: makePose(106, FLOOR2, 54, 0),
     }),
   ]),
 });
@@ -265,31 +268,31 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'cooking',
       socket: 'sock_brick_bread_oven',
-      at: Object.freeze([toLocalX(29), toLocalY(10), toLocalZ(OVEN_CZ)]),
+      at: Object.freeze([toLocalX(46), toLocalY(16), toLocalZ(OVEN_CZ)]),
     }),
     Object.freeze({
       id: 'bakery_portico_lanterns',
       kind: 'light',
       socket: 'sock_bakery_portico_lanterns',
-      at: Object.freeze([toLocalX(MID_X + 12), toLocalY(20), toLocalZ(D + 3)]),
+      at: Object.freeze([toLocalX(MID_X + 19), toLocalY(32), toLocalZ(D + 5)]),
     }),
     Object.freeze({
       id: 'baker_loft_bed',
       kind: 'rest',
       socket: 'sock_baker_loft_bed',
-      at: Object.freeze([toLocalX(36), toLocalY(FLOOR2 + 5), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(58), toLocalY(FLOOR2 + 8), toLocalZ(99)]),
     }),
     Object.freeze({
       id: 'wheat_signboard',
       kind: 'text',
       socket: 'sock_wheat_signboard',
-      at: Object.freeze([toLocalX(MID_X - 15), toLocalY(22), toLocalZ(D + 4)]),
+      at: Object.freeze([toLocalX(MID_X - 24), toLocalY(35), toLocalZ(D + 6)]),
     }),
     Object.freeze({
       id: 'baker_recipe_desk',
       kind: 'clue',
       socket: 'sock_baker_recipe_desk',
-      at: Object.freeze([toLocalX(66), toLocalY(FLOOR2 + 8), toLocalZ(25)]),
+      at: Object.freeze([toLocalX(106), toLocalY(FLOOR2 + 13), toLocalZ(40)]),
     }),
   ]),
 });
@@ -297,51 +300,51 @@ export const atomicSpec = Object.freeze({
 // 12 warm bakery shopfront & loft windows (strictly clear of portals, oven & stairs)
 const WINDOW_BAYS = Object.freeze([
   // 1F South streetfront bread display showcase windows (flanking main portal)
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 41, y0: 9, halfU: 8, h: 13, flower: false, shutter: false }),
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 93, y0: 9, halfU: 8, h: 13, flower: false, shutter: false }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 66, y0: 14, halfU: 13, h: 21, flower: false, shutter: false }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 149, y0: 14, halfU: 13, h: 21, flower: false, shutter: false }),
   // 2F South shuttered flower-box windows
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 41, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: true, shutter: true }),
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: MID_X, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: true, shutter: true }),
-  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 93, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: true, shutter: true }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 66, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: true, shutter: true }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: MID_X, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: true, shutter: true }),
+  Object.freeze({ axis: 'z', wallOuter: D, inward: -1, u: 149, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: true, shutter: true }),
   // 1F & 2F North rear facade
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 48, y0: 10, halfU: 5, h: 12, flower: false, shutter: false }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 82, y0: 10, halfU: 5, h: 12, flower: false, shutter: false }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 48, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: false, shutter: true }),
-  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 82, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: false, shutter: true }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 77, y0: 16, halfU: 8, h: 19, flower: false, shutter: false }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 131, y0: 16, halfU: 8, h: 19, flower: false, shutter: false }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 77, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: false, shutter: true }),
+  Object.freeze({ axis: 'z', wallOuter: C, inward: 1, u: 131, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: false, shutter: true }),
   // 2F West side window (South of brick oven chimney)
-  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 66, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: true, shutter: false }),
+  Object.freeze({ axis: 'x', wallOuter: A, inward: 1, u: 106, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: true, shutter: false }),
   // 1F & 2F East side windows (North of side door, clear of staircase cutout)
-  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 28, y0: 10, halfU: 4, h: 12, flower: false, shutter: false }),
-  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 66, y0: FLOOR2 + 8, halfU: 5, h: 12, flower: true, shutter: false }),
+  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 45, y0: 16, halfU: 6, h: 19, flower: false, shutter: false }),
+  Object.freeze({ axis: 'x', wallOuter: B, inward: -1, u: 106, y0: FLOOR2 + 13, halfU: 8, h: 19, flower: true, shutter: false }),
 ]);
 
 const AWNING_DRAPES = Object.freeze([
-  Object.freeze({ x: 37, y: 24, z: D + 6, tint: 0xb8382c, w: 0.78, h: 0.55, phase: 0.2 }),
-  Object.freeze({ x: 45, y: 24, z: D + 6, tint: 0xf2e6d2, w: 0.78, h: 0.55, phase: 0.9 }),
-  Object.freeze({ x: 89, y: 24, z: D + 6, tint: 0xb8382c, w: 0.78, h: 0.55, phase: 1.7 }),
-  Object.freeze({ x: 97, y: 24, z: D + 6, tint: 0xf2e6d2, w: 0.78, h: 0.55, phase: 2.5 }),
+  Object.freeze({ x: 59, y: 38, z: D + 10, tint: 0xb8382c, w: 0.78, h: 0.55, phase: 0.2 }),
+  Object.freeze({ x: 72, y: 38, z: D + 10, tint: 0xf2e6d2, w: 0.78, h: 0.55, phase: 0.9 }),
+  Object.freeze({ x: 142, y: 38, z: D + 10, tint: 0xb8382c, w: 0.78, h: 0.55, phase: 1.7 }),
+  Object.freeze({ x: 155, y: 38, z: D + 10, tint: 0xf2e6d2, w: 0.78, h: 0.55, phase: 2.5 }),
 ]);
 
-function stampBracketLantern(g, cx, cy, cz, attachDirX, attachDirZ, ironMat, copperMat) {
+function stampBracketLantern(g, cx, cy, cz, attachDirX, attachDirZ, ironMat, copperMat, glowMat) {
   if (attachDirX !== 0) {
-    const bx0 = Math.min(cx, cx + attachDirX * 4);
-    const bx1 = Math.max(cx, cx + attachDirX * 4);
-    g.box(bx0, cy + 2, cz, bx1, cy + 3, cz, ironMat);
+    const bx0 = Math.min(cx, cx + attachDirX * 6);
+    const bx1 = Math.max(cx, cx + attachDirX * 6);
+    g.box(bx0, cy + 3, cz, bx1, cy + 5, cz, ironMat);
   } else if (attachDirZ !== 0) {
-    const bz0 = Math.min(cz, cz + attachDirZ * 4);
-    const bz1 = Math.max(cz, cz + attachDirZ * 4);
-    g.box(cx, cy + 2, bz0, cx, cy + 3, bz1, ironMat);
+    const bz0 = Math.min(cz, cz + attachDirZ * 6);
+    const bz1 = Math.max(cz, cz + attachDirZ * 6);
+    g.box(cx, cy + 3, bz0, cx, cy + 5, bz1, ironMat);
   }
-  g.box(cx - 1, cy + 1, cz - 1, cx + 1, cy + 2, cz + 1, copperMat);
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy, cz + 1, 0xffc864, 'emissive_lamp');
-  g.box(cx, cy - 2, cz, cx, cy - 2, cz, ironMat);
+  g.box(cx - 2, cy + 2, cz - 2, cx + 2, cy + 3, cz + 2, copperMat);
+  g.box(cx - 1, cy - 2, cz - 1, cx + 1, cy + 1, cz + 1, glowMat, 'emissive_lamp');
+  g.box(cx - 1, cy - 3, cz - 1, cx + 1, cy - 3, cz + 1, ironMat);
 }
 
-function stampHangingLantern(g, cx, ceilY, cz, ironMat, copperMat) {
-  g.box(cx, ceilY - 5, cz, cx, ceilY + 1, cz, ironMat);
-  g.box(cx - 1, ceilY - 6, cz - 1, cx + 1, ceilY - 5, cz + 1, copperMat);
-  g.box(cx - 1, ceilY - 8, cz - 1, cx + 1, ceilY - 7, cz + 1, 0xffcc6a, 'emissive_lamp');
-  g.box(cx, ceilY - 9, cz, cx, ceilY - 9, cz, ironMat);
+function stampHangingLantern(g, cx, ceilY, cz, ironMat, copperMat, glowMat) {
+  g.box(cx, ceilY - 8, cz, cx, ceilY + 2, cz, ironMat);
+  g.box(cx - 2, ceilY - 10, cz - 2, cx + 2, ceilY - 8, cz + 2, copperMat);
+  g.box(cx - 1, ceilY - 13, cz - 1, cx + 1, ceilY - 11, cz + 1, glowMat, 'emissive_lamp');
+  g.box(cx, ceilY - 14, cz, cx, ceilY - 14, cz, ironMat);
 }
 
 function cutBakeryWindow(g, w, pal) {
@@ -349,45 +352,45 @@ function cutBakeryWindow(g, w, pal) {
   const u0 = u - halfU;
   const u1 = u + halfU;
   const y1 = y0 + h - 1;
-  const d0 = Math.min(wallOuter - inward, wallOuter + inward * 4);
-  const d1 = Math.max(wallOuter - inward, wallOuter + inward * 4);
-  const mullionPlane = wallOuter + inward;
+  const d0 = Math.min(wallOuter - inward * 2, wallOuter + inward * 6);
+  const d1 = Math.max(wallOuter - inward * 2, wallOuter + inward * 6);
+  const mullionPlane = wallOuter + inward * 2;
   const trimOut = wallOuter - inward;
 
   if (axis === 'z') {
     g.clearBox(u0, y0, d0, u1, y1, d1);
-    g.box(u0 - 1, y0 - 1, Math.min(trimOut, wallOuter), u1 + 1, y0 - 1, Math.max(trimOut, wallOuter), pal.cutStone);
-    g.box(u0 - 1, y1 + 1, Math.min(trimOut, wallOuter), u1 + 1, y1 + 2, Math.max(trimOut, wallOuter), pal.darkTimber);
-    g.box(u0 - 1, y0, Math.min(trimOut, wallOuter), u0 - 1, y1, Math.max(trimOut, wallOuter), pal.darkTimber);
-    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 1, y1, Math.max(trimOut, wallOuter), pal.darkTimber);
+    g.box(u0 - 2, y0 - 2, Math.min(trimOut - inward, wallOuter), u1 + 2, y0 - 1, Math.max(trimOut - inward, wallOuter), pal.cutStone);
+    g.box(u0 - 2, y1 + 1, Math.min(trimOut, wallOuter), u1 + 2, y1 + 3, Math.max(trimOut, wallOuter), pal.darkTimber);
+    g.box(u0 - 2, y0, Math.min(trimOut, wallOuter), u0 - 1, y1, Math.max(trimOut, wallOuter), pal.darkTimber);
+    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 2, y1, Math.max(trimOut, wallOuter), pal.darkTimber);
     g.box(u, y0, mullionPlane, u, y1, mullionPlane, pal.warmOak);
     g.box(u0, y0 + Math.floor(h * 0.5), mullionPlane, u1, y0 + Math.floor(h * 0.5), mullionPlane, pal.warmOak);
     if (shutter) {
-      g.box(u0 - 4, y0, trimOut, u0 - 2, y1, trimOut, pal.shutterRed);
-      g.box(u1 + 2, y0, trimOut, u1 + 4, y1, trimOut, pal.shutterRed);
+      g.box(u0 - 6, y0, trimOut, u0 - 3, y1, trimOut, pal.shutterRed);
+      g.box(u1 + 3, y0, trimOut, u1 + 6, y1, trimOut, pal.shutterRed);
     }
     if (flower) {
-      const boxZ0 = Math.min(trimOut, trimOut - inward * 2);
-      const boxZ1 = Math.max(trimOut, trimOut - inward * 2);
-      g.box(u0, y0 - 3, boxZ0, u1, y0 - 1, boxZ1, pal.terracotta);
-      g.box(u0 + 1, y0, boxZ0, u1 - 1, y0, boxZ1, pal.leafGreen);
-      for (let fx = u0 + 1; fx <= u1 - 1; fx += 3) {
-        g.box(fx, y0 + 1, trimOut - inward, fx, y0 + 1, trimOut - inward, fx % 2 === 0 ? pal.goldenCrust : pal.shutterRed);
+      const boxZ0 = Math.min(trimOut, trimOut - inward * 3);
+      const boxZ1 = Math.max(trimOut, trimOut - inward * 3);
+      g.box(u0, y0 - 5, boxZ0, u1, y0 - 2, boxZ1, pal.terracotta);
+      g.box(u0 + 1, y0 - 1, boxZ0, u1 - 1, y0, boxZ1, pal.leafGreen);
+      for (let fx = u0 + 2; fx <= u1 - 2; fx += 4) {
+        g.box(fx, y0 + 1, trimOut - inward, fx + 1, y0 + 2, trimOut - inward, fx % 2 === 0 ? pal.goldenCrust : pal.shutterRed);
       }
     }
   } else {
     g.clearBox(d0, y0, u0, d1, y1, u1);
-    g.box(Math.min(trimOut, wallOuter), y0 - 1, u0 - 1, Math.max(trimOut, wallOuter), y0 - 1, u1 + 1, pal.cutStone);
-    g.box(Math.min(trimOut, wallOuter), y1 + 1, u0 - 1, Math.max(trimOut, wallOuter), y1 + 2, u1 + 1, pal.darkTimber);
-    g.box(Math.min(trimOut, wallOuter), y0, u0 - 1, Math.max(trimOut, wallOuter), y1, u0 - 1, pal.darkTimber);
-    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), y1, u1 + 1, pal.darkTimber);
+    g.box(Math.min(trimOut - inward, wallOuter), y0 - 2, u0 - 2, Math.max(trimOut - inward, wallOuter), y0 - 1, u1 + 2, pal.cutStone);
+    g.box(Math.min(trimOut, wallOuter), y1 + 1, u0 - 2, Math.max(trimOut, wallOuter), y1 + 3, u1 + 2, pal.darkTimber);
+    g.box(Math.min(trimOut, wallOuter), y0, u0 - 2, Math.max(trimOut, wallOuter), y1, u0 - 1, pal.darkTimber);
+    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), y1, u1 + 2, pal.darkTimber);
     g.box(mullionPlane, y0, u, mullionPlane, y1, u, pal.warmOak);
     g.box(mullionPlane, y0 + Math.floor(h * 0.5), u0, mullionPlane, y0 + Math.floor(h * 0.5), u1, pal.warmOak);
     if (flower) {
-      const boxX0 = Math.min(trimOut, trimOut - inward * 2);
-      const boxX1 = Math.max(trimOut, trimOut - inward * 2);
-      g.box(boxX0, y0 - 3, u0, boxX1, y0 - 1, u1, pal.terracotta);
-      g.box(boxX0, y0, u0 + 1, boxX1, y0, u1 - 1, pal.leafGreen);
+      const boxX0 = Math.min(trimOut, trimOut - inward * 3);
+      const boxX1 = Math.max(trimOut, trimOut - inward * 3);
+      g.box(boxX0, y0 - 5, u0, boxX1, y0 - 2, u1, pal.terracotta);
+      g.box(boxX0, y0 - 1, u0 + 1, boxX1, y0, u1 - 1, pal.leafGreen);
     }
   }
 }
@@ -400,17 +403,21 @@ export function build(id = entryId, ctx = {}) {
 
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-  // Warm Golden Crust Bakery palette (valid VoxelV3SurfaceCraft paint kinds)
+  // Warm Golden Crust Bakery surface-crafted paint() palette
   const pal = {
     plinthStone: paint('ashlar', 0x766e64),
+    plinthDamp: paint('ashlar', 0x5c574f),
     cutStone: paint('ashlar', 0xa69884),
     redBrick: paint('ashlar', 0x9c4836),
     sootBrick: paint('ashlar', 0x623127),
     creamPlaster: paint('plaster', 0xefe3ce),
+    plasterShadow: paint('plaster', 0xd6c8b0),
     darkTimber: paint('timber', 0x523726),
     warmOak: paint('timber', 0x7d583a),
+    oakEnd: paint('endgrain', 0x61412b),
     floorPlank: paint('timber', 0x6c4c34),
     terracotta: paint('tile', 0xa64a32),
+    terracottaRib: paint('tile', 0x8a3a26),
     ridgeTile: paint('tile', 0xc46945),
     shutterRed: paint('timber', 0xa6342a),
     awningRed: paint('silk', 0xb8382c),
@@ -420,91 +427,147 @@ export function build(id = entryId, ctx = {}) {
     leafGreen: paint('thatch', 0x4c7840),
     forgedIron: paint('metal', 0x32353b),
     warmCopper: paint('metal', 0xc47b3b),
+    ovenEmber: paint('plaster', 0xff6e24),
+    lanternWarm: paint('plaster', 0xffc864),
   };
 
   // 1. Flush Grounded Cut-Stone & Brick Foundation Apron (y = 0, bufMinY === 0, groundOffsetY === 0)
-  g.box(A - 4, 0, C - 4, B + 5, 0, D + 7, pal.plinthStone);
-  g.box(10, 0, 16, A, 0, 60, pal.plinthStone); // Ground pad under West brick oven & firewood lean-to
-  g.box(A + 3, 0, C + 3, B - 3, 0, D - 3, pal.floorPlank);
+  g.box(A - 6, 0, C - 6, B + 8, 0, D + 11, pal.plinthStone);
+  g.box(16, 0, 26, A, 0, 96, pal.plinthStone); // Ground pad under West brick oven & firewood lean-to
+  g.box(A + 5, 0, C + 5, B - 5, 0, D - 5, pal.floorPlank);
 
-  // 2. Two-Story Load-Bearing Half-Timbered Bakery Shell
-  g.box(A, 1, C, B, 9, D, pal.cutStone); // Cut-stone lower base
-  g.box(A, 10, C, B, PLATE, D, pal.creamPlaster); // Warm cream plaster upper walls
-  g.clearBox(A + 3, 1, C + 3, B - 3, PLATE - 1, D - 3);
+  // 2. Two-Story Load-Bearing Half-Timbered Bakery Shell (5 voxels wall thickness)
+  g.box(A, 1, C, B, 14, D, pal.cutStone); // Cut-stone lower base
+  g.box(A, 1, C, B, 6, D, pal.plinthDamp); // Base-wall moisture darkening
+  g.box(A, 15, C, B, PLATE, D, pal.creamPlaster); // Warm cream plaster upper walls
+  g.box(A, PLATE - 5, C, B, PLATE - 2, D, pal.plasterShadow); // Under-eave shadow course
+  g.clearBox(A + 5, 1, C + 5, B - 5, PLATE - 1, D - 5);
 
-  // 3. Solid 2F Floor Slab & Interior Tie-Beams (Built BEFORE Staircase!)
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3, pal.floorPlank);
-  for (const bx of [A + 22, MID_X, B - 22]) {
-    g.box(bx - 1, FLOOR2 - 2, C + 3, bx + 1, FLOOR2 - 2, D - 3, pal.darkTimber);
-    g.box(bx - 1, PLATE - 2, C + 3, bx + 1, PLATE - 1, D - 3, pal.darkTimber);
+  // 3. Solid 2F Floor Slab & Interior Tie-Beams (Built BEFORE Staircase)
+  g.box(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, pal.floorPlank);
+  for (const bx of [A + 35, MID_X, B - 35]) {
+    g.box(bx - 2, FLOOR2 - 4, C + 5, bx + 2, FLOOR2 - 3, D - 5, pal.darkTimber);
+    g.box(bx - 2, PLATE - 3, C + 5, bx + 2, PLATE - 1, D - 5, pal.darkTimber);
   }
 
-  // 4. Continuous Walkable 1F -> 2F Oak Staircase (East Interior Wall: x = 95..106, width 1.20m)
-  // 17 solid oak steps (rise 0.20m, tread 0.30m), top step i=16 reaches y = FLOOR2 (34) flush!
-  g.clearBox(94, FLOOR2 - 2, 24, B - 3, FLOOR2 + 1, 60);
-  for (let i = 0; i < 17; i += 1) {
-    const sy = 2 + i * 2; // 2, 4, ..., 34 (FLOOR2)
-    const sz = 58 - i * 2; // 58, 56, ..., 26 -> north edge sz-2 = 24 meets 2F landing z=17..23!
-    g.box(95, 1, sz - 2, B - 4, sy, sz, pal.floorPlank);
-    // Generous headroom >= 2.60m above every step
-    g.clearBox(95, sy + 1, sz - 2, B - 4, PLATE - 2, sz);
+  // 4. Continuous Walkable 1F -> 2F Oak Staircase (East Interior Wall: x = 152..170, width 1.19m)
+  // 27 solid oak steps (rise 2, tread 2 -> top step i=26 reaches y = FLOOR2 = 54 flush)
+  g.clearBox(150, FLOOR2 - 4, 36, B - 5, FLOOR2 + 2, 96);
+  for (let i = 0; i < 27; i += 1) {
+    const sy = 2 + i * 2; // 2, 4, ..., 54 (FLOOR2)
+    const sz = 93 - i * 2; // 93 .. 41 -> north edge sz-2 = 39 meets 2F landing z=27..38
+    g.box(152, 1, sz - 2, B - 6, sy, sz, pal.floorPlank);
+    g.clearBox(152, sy + 1, sz - 2, B - 6, PLATE - 3, sz);
   }
-  // 2F stairwell safety balustrade seated 1 cell OUTSIDE cutout on solid 2F slab (detached_cells = 0!)
-  g.box(93, FLOOR2 + 1, 24, 93, FLOOR2 + 8, 61, pal.darkTimber);
-  g.box(93, FLOOR2 + 1, 61, B - 4, FLOOR2 + 8, 61, pal.darkTimber);
+  // 2F stairwell safety balustrade seated OUTSIDE cutout on solid 2F slab (detached_cells = 0)
+  g.box(148, FLOOR2 + 1, 36, 149, FLOOR2 + 13, 98, pal.darkTimber);
+  g.box(148, FLOOR2 + 1, 97, B - 6, FLOOR2 + 13, 98, pal.darkTimber);
 
-  // 5. Exterior Half-Timber Framing, Striped Street Awnings & Wheat-Sheaf Signboard
-  // Horizontal belt beam & vertical half-timber posts
-  g.box(A - 1, FLOOR2 - 1, C - 1, B + 1, FLOOR2, D + 1, pal.darkTimber);
-  g.clearBox(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3);
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3, pal.floorPlank);
-  g.clearBox(94, FLOOR2 - 2, 24, B - 3, FLOOR2 + 1, 60);
-  for (let i = 15; i < 17; i += 1) {
+  // 5. Exterior Half-Timber Framing, ArchitecturalRelief, Striped Street Awnings & Wheat-Sheaf Signboard
+  // Horizontal belt beam & exposed timber joist pegs
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2, D + 2, pal.darkTimber);
+  g.clearBox(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5);
+  g.box(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, pal.floorPlank);
+  g.clearBox(150, FLOOR2 - 4, 36, B - 5, FLOOR2 + 2, 96);
+  for (let i = 24; i < 27; i += 1) {
     const sy = 2 + i * 2;
-    const sz = 58 - i * 2;
-    g.box(95, 1, sz - 2, B - 4, sy, sz, pal.floorPlank);
+    const sz = 93 - i * 2;
+    g.box(152, 1, sz - 2, B - 6, sy, sz, pal.floorPlank);
   }
-  for (const px of [A, A + 26, MID_X - 12, MID_X + 12, B - 26, B]) {
-    g.box(px, 1, D, px + 1, PLATE, D + 1, pal.darkTimber);
-    g.box(px, 1, C - 1, px + 1, PLATE, C, pal.darkTimber);
+  for (let jx = A + 8; jx <= B - 8; jx += 14) {
+    g.box(jx, FLOOR2 - 4, D + 1, jx + 2, FLOOR2 - 3, D + 2, pal.oakEnd);
+    g.box(jx, FLOOR2 - 4, C - 2, jx + 2, FLOOR2 - 3, C - 1, pal.oakEnd);
   }
-  for (const pz of [C, 38, 60, D]) {
-    g.box(A - 1, 1, pz, A, PLATE, pz + 1, pal.darkTimber);
-    g.box(B, 1, pz, B + 1, PLATE, pz + 1, pal.darkTimber);
+  for (const px of [A, A + 42, MID_X - 19, MID_X + 19, B - 42, B]) {
+    g.box(px, 1, D, px + 2, PLATE, D + 2, pal.darkTimber);
+    g.box(px, 1, C - 2, px + 2, PLATE, C, pal.darkTimber);
+  }
+  for (const pz of [C, 61, 96, D]) {
+    g.box(A - 2, 1, pz, A, PLATE, pz + 2, pal.darkTimber);
+    g.box(B, 1, pz, B + 2, PLATE, pz + 2, pal.darkTimber);
   }
 
-  // Red-and-cream striped shopfront awnings over both South showcase windows (100% bonded to wall!)
-  for (const [ax0, ax1] of [[32, 50], [84, 102]]) {
-    for (let step = 0; step < 6; step += 1) {
-      const ay = 27 - Math.floor(step * 0.5);
+  // ArchitecturalRelief: stepped cut-stone corner pilasters & arched portal rings
+  const southWall = wallFrame(g, 'front', D);
+  const northWall = wallFrame(g, 'rear', C);
+  const eastWall = wallFrame(g, 'right', B);
+  for (const cx of [A + 6, B - 6]) {
+    steppedPier(southWall, {
+      center: cx,
+      base: 1,
+      spring: FLOOR2 - 3,
+      half: 3,
+      stone: pal.cutStone,
+      trim: pal.plinthStone,
+    });
+    steppedPier(northWall, {
+      center: cx,
+      base: 1,
+      spring: FLOOR2 - 3,
+      half: 3,
+      stone: pal.cutStone,
+      trim: pal.plinthStone,
+    });
+  }
+  steppedPier(northWall, {
+    center: MID_X,
+    base: 1,
+    spring: FLOOR2 - 3,
+    half: 3,
+    stone: pal.cutStone,
+    trim: pal.plinthStone,
+  });
+
+  // Red-and-cream striped shopfront awnings over both South showcase windows (100% bonded to wall)
+  for (const [ax0, ax1] of [[51, 80], [134, 163]]) {
+    for (let step = 0; step < 10; step += 1) {
+      const ay = 43 - Math.floor(step * 0.5);
       for (let x = ax0; x <= ax1; x += 1) {
-        const stripe = Math.floor((x - ax0) / 3) % 2 === 0 ? pal.awningRed : pal.awningCream;
+        const stripe = Math.floor((x - ax0) / 5) % 2 === 0 ? pal.awningRed : pal.awningCream;
         g.box(x, ay - 1, D + 1 + step, x, ay, D + 1 + step, stripe);
       }
     }
     // Side iron awning support struts into South wall
-    g.box(ax0, 24, D, ax0, 26, D + 6, pal.forgedIron);
-    g.box(ax1, 24, D, ax1, 26, D + 6, pal.forgedIron);
+    g.box(ax0, 38, D, ax0 + 1, 42, D + 10, pal.forgedIron);
+    g.box(ax1 - 1, 38, D, ax1, 42, D + 10, pal.forgedIron);
   }
 
   // Wheat-sheaf carved wood hanging signboard on South-West portico iron bracket
-  g.box(MID_X - 15, 25, D, MID_X - 15, 26, D + 5, pal.forgedIron);
-  g.box(MID_X - 15, 23, D + 4, MID_X - 15, 25, D + 4, pal.forgedIron);
-  g.box(MID_X - 18, 18, D + 3, MID_X - 12, 23, D + 5, pal.warmOak);
-  g.box(MID_X - 16, 19, D + 5, MID_X - 14, 22, D + 5, pal.goldenCrust);
+  g.box(MID_X - 24, 40, D, MID_X - 23, 42, D + 8, pal.forgedIron);
+  g.box(MID_X - 24, 37, D + 6, MID_X - 23, 40, D + 7, pal.forgedIron);
+  g.box(MID_X - 29, 29, D + 5, MID_X - 19, 37, D + 8, pal.warmOak);
+  g.box(MID_X - 26, 30, D + 8, MID_X - 22, 35, D + 8, pal.goldenCrust);
 
   // 6. Unobstructed Portals Carved via `g.clearBox` (Zero Glass in Passages)
-  // 6a. Main South Streetfront Bakery Portal (`1.90m` wide x `2.50m` tall)
-  g.clearBox(MID_X - DOOR_HALF_W, 1, D - 4, MID_X + DOOR_HALF_W, DOOR_H, D + 4);
-  g.box(MID_X - DOOR_HALF_W - 2, 1, D, MID_X - DOOR_HALF_W - 1, DOOR_H + 1, D + 2, pal.cutStone);
-  g.box(MID_X + DOOR_HALF_W + 1, 1, D, MID_X + DOOR_HALF_W + 2, DOOR_H + 1, D + 2, pal.cutStone);
-  g.box(MID_X - DOOR_HALF_W - 3, DOOR_H + 1, D, MID_X + DOOR_HALF_W + 3, DOOR_H + 3, D + 3, pal.darkTimber);
+  // 6a. Main South Streetfront Bakery Portal (`1.9375m` wide x `2.50m` tall)
+  archRing(southWall, {
+    center: MID_X,
+    spring: 26,
+    radius: 16,
+    thickness: 3,
+    depth: 2,
+    stone: pal.cutStone,
+    joint: pal.plinthStone,
+  });
+  g.clearBox(MID_X - DOOR_HALF_W, 1, D - 6, MID_X + DOOR_HALF_W, DOOR_H, D + 6);
+  g.box(MID_X - DOOR_HALF_W - 3, 1, D, MID_X - DOOR_HALF_W - 1, DOOR_H + 2, D + 3, pal.cutStone);
+  g.box(MID_X + DOOR_HALF_W + 1, 1, D, MID_X + DOOR_HALF_W + 3, DOOR_H + 2, D + 3, pal.cutStone);
+  g.box(MID_X - DOOR_HALF_W - 4, DOOR_H + 1, D, MID_X + DOOR_HALF_W + 4, DOOR_H + 4, D + 4, pal.darkTimber);
 
-  // 6b. East Side Flour-Delivery Door (`1.50m` wide x `2.30m` tall, South of staircase)
-  g.clearBox(B - 4, 1, 62, B + 4, 23, 76);
-  g.box(B, 1, 60, B + 1, 24, 61, pal.darkTimber);
-  g.box(B, 1, 77, B + 1, 24, 78, pal.darkTimber);
-  g.box(B, 24, 59, B + 2, 26, 79, pal.darkTimber);
+  // 6b. East Side Flour-Delivery Door (`1.50m` wide x `2.31m` tall, South of staircase)
+  archRing(eastWall, {
+    center: 110,
+    spring: 26,
+    radius: 12,
+    thickness: 3,
+    depth: 2,
+    stone: pal.cutStone,
+    joint: pal.plinthStone,
+  });
+  g.clearBox(B - 6, 1, 99, B + 6, 37, 122);
+  g.box(B, 1, 96, B + 2, 38, 98, pal.darkTimber);
+  g.box(B, 1, 123, B + 2, 38, 125, pal.darkTimber);
+  g.box(B, 38, 95, B + 3, 41, 126, pal.darkTimber);
 
   // 7. Twelve Warm Bakery Shopfront & Loft Windows
   for (const w of WINDOW_BAYS) {
@@ -512,105 +575,113 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 8. Projecting West Domed Red-Brick Wood-Fired Bread Oven, Towering Hollow Flue & Firewood Lean-To
-  // 8a. Grounded cut-stone & red-brick hearth base (x = 11..28, z = 34..54, y = 1..10)
-  g.box(11, 1, 34, 28, 9, 54, pal.redBrick);
-  g.box(10, 1, 33, 25, 4, 55, pal.cutStone);
-  // Stepped hemispherical red-brick bread oven dome (y = 10..23, 100% 6-connected)
-  for (let dy = 0; dy <= 12; dy += 1) {
+  // 8a. Grounded cut-stone & red-brick hearth base (x = 18..45, z = 54..86, y = 1..15)
+  g.box(18, 1, 54, 45, 15, 86, pal.redBrick);
+  g.box(16, 1, 53, 40, 7, 88, pal.cutStone);
+  g.box(16, 1, 53, 40, 4, 88, pal.plinthDamp);
+  // Stepped hemispherical red-brick bread oven dome (y = 16..37, 100% 6-connected)
+  for (let dy = 0; dy <= 19; dy += 1) {
     const inset = Math.floor(dy * 0.55);
-    g.box(11 + inset, 10 + dy, 34 + inset, 27 - Math.floor(inset * 0.3), 10 + dy, 54 - inset, pal.redBrick);
+    g.box(18 + inset, 16 + dy, 54 + inset, 43 - Math.floor(inset * 0.3), 16 + dy, 86 - inset, pal.redBrick);
   }
-  // Towering red-brick chimney stack rising straight from oven crown to CHIM_TOP = 98
-  g.box(14, 18, OVEN_CZ - 5, 24, CHIM_TOP - 2, OVEN_CZ + 5, pal.redBrick);
-  g.box(13, CHIM_TOP - 2, OVEN_CZ - 6, 25, CHIM_TOP, OVEN_CZ + 6, pal.cutStone);
-  // Open arched bread-oven mouth facing into 1F bakery kitchen (x = 24..29, z = 40..48, y = 10..16)
-  g.clearBox(18, 10, OVEN_CZ - 4, 29, 16, OVEN_CZ + 4);
-  g.box(27, 10, OVEN_CZ - 5, 29, 17, OVEN_CZ - 4, pal.sootBrick);
-  g.box(27, 10, OVEN_CZ + 4, 29, 17, OVEN_CZ + 5, pal.sootBrick);
-  g.box(27, 17, OVEN_CZ - 5, 29, 18, OVEN_CZ + 5, pal.sootBrick);
-  // Warm red-orange glowing wood-fired oven embers inside oven chamber (grounded on y = 9)
-  g.box(19, 10, OVEN_CZ - 3, 23, 11, OVEN_CZ + 3, 0xff6e24, 'emissive_lamp');
+  // Towering red-brick chimney stack rising straight from oven crown to CHIM_TOP = 157 with stepped cap
+  g.box(22, 29, OVEN_CZ - 8, 38, CHIM_TOP - 4, OVEN_CZ + 8, pal.redBrick);
+  g.box(21, CHIM_TOP - 6, OVEN_CZ - 9, 39, CHIM_TOP - 4, OVEN_CZ + 9, pal.sootBrick);
+  g.box(20, CHIM_TOP - 3, OVEN_CZ - 10, 40, CHIM_TOP, OVEN_CZ + 10, pal.cutStone);
+  // Open arched bread-oven mouth facing into 1F bakery kitchen (x = 38..46, z = 64..76, y = 16..26)
+  g.clearBox(29, 16, OVEN_CZ - 6, 46, 26, OVEN_CZ + 6);
+  g.box(43, 16, OVEN_CZ - 8, 46, 27, OVEN_CZ - 6, pal.sootBrick);
+  g.box(43, 16, OVEN_CZ + 6, 46, 27, OVEN_CZ + 8, pal.sootBrick);
+  g.box(43, 27, OVEN_CZ - 8, 46, 29, OVEN_CZ + 8, pal.sootBrick);
+  // Warm red-orange glowing wood-fired oven embers inside oven chamber (grounded on y = 15)
+  g.box(30, 16, OVEN_CZ - 5, 37, 18, OVEN_CZ + 5, pal.ovenEmber, 'emissive_lamp');
   // Continuous unobstructed hollow vertical chimney flue all the way to sky
-  g.clearBox(17, 14, OVEN_CZ - 2, 21, CHIM_TOP + 2, OVEN_CZ + 2);
+  g.clearBox(27, 22, OVEN_CZ - 3, 33, CHIM_TOP + 3, OVEN_CZ + 3);
 
-  // 8b. Grounded Firewood Lean-To Rack against North-West exterior wall (x = 12..23, z = 18..31)
-  g.box(13, 0, 18, 14, 13, 19, pal.darkTimber);
-  g.box(13, 0, 30, 14, 13, 31, pal.darkTimber);
-  g.box(12, 13, 17, 24, 15, 32, pal.terracotta);
-  g.box(15, 1, 20, 23, 9, 29, pal.warmOak); // Stacked firewood logs
+  // 8b. Grounded Firewood Lean-To Rack against North-West exterior wall (x = 19..37, z = 29..50)
+  g.box(21, 0, 29, 23, 21, 31, pal.darkTimber);
+  g.box(21, 0, 48, 23, 21, 50, pal.darkTimber);
+  g.box(19, 21, 27, 38, 24, 51, pal.terracotta);
+  g.box(24, 1, 32, 37, 14, 46, pal.warmOak); // Stacked firewood logs
 
-  // 9. Terracotta-Tile Gable Roof + Twin South Roof Dormers (100% 6-Connected!)
-  const roofX0 = A - 5; // 19
-  const roofX1 = B + 5; // 115
-  const roofZ0 = C - 5; // 9
-  const roofZ1 = D + 5; // 85
-  const midZ = Math.floor((roofZ0 + roofZ1) * 0.5); // 47
-  const roofRise = 26;
+  // 9. Terracotta-Tile Gable Roof + Twin South Roof Dormers (100% 6-Connected)
+  const roofX0 = A - 8; // 30
+  const roofX1 = B + 8; // 184
+  const roofZ0 = C - 8; // 14
+  const roofZ1 = D + 8; // 136
+  const midZ = Math.floor((roofZ0 + roofZ1) * 0.5); // 75
+  const roofRise = 42;
   // Solid attic tie deck at y = PLATE
   g.box(roofX0, PLATE, roofZ0, roofX1, PLATE, roofZ1, pal.darkTimber);
   for (let dy = 1; dy <= roofRise; dy += 1) {
     const y = PLATE + dy;
-    const insetZ = Math.round(dy * 1.46);
+    const insetZ = Math.round(dy * 1.45);
     const rz0 = roofZ0 + insetZ;
     const rz1 = roofZ1 - insetZ;
     if (rz0 > rz1) break;
     // West & East cream-plaster gable walls
-    g.box(A, y, rz0, A + 2, y, rz1, pal.creamPlaster);
-    g.box(B - 2, y, rz0, B, y, rz1, pal.creamPlaster);
-    // North & South terracotta roof pitches (4 cells thick for guaranteed face overlap)
-    g.box(roofX0, y, rz0, roofX1, y, Math.min(rz0 + 3, rz1), pal.terracotta);
-    g.box(roofX0, y, Math.max(rz1 - 3, rz0), roofX1, y, rz1, pal.terracotta);
+    g.box(A, y, rz0, A + 3, y, rz1, pal.creamPlaster);
+    g.box(B - 3, y, rz0, B, y, rz1, pal.creamPlaster);
+    // North & South terracotta roof pitches (5 cells thick for guaranteed face overlap)
+    const tileCol = dy % 4 === 0 ? pal.terracottaRib : pal.terracotta;
+    g.box(roofX0, y, rz0, roofX1, y, Math.min(rz0 + 4, rz1), tileCol);
+    g.box(roofX0, y, Math.max(rz1 - 4, rz0), roofX1, y, rz1, tileCol);
+  }
+  // Exposed eave rafter tails along North and South overhangs
+  for (let rx = roofX0 + 4; rx <= roofX1 - 4; rx += 12) {
+    g.box(rx, PLATE - 2, roofZ0, rx + 1, PLATE - 1, C - 1, pal.oakEnd);
+    g.box(rx, PLATE - 2, D + 1, rx + 1, PLATE - 1, roofZ1, pal.oakEnd);
   }
   const ridgeY = PLATE + roofRise;
-  g.box(roofX0, ridgeY, midZ - 1, roofX1, ridgeY + 2, midZ + 1, pal.ridgeTile);
+  g.box(roofX0, ridgeY, midZ - 2, roofX1, ridgeY + 3, midZ + 2, pal.ridgeTile);
 
   // Twin South Roof Dormers (bonded directly into roof slope)
-  for (const dx of [46, 88]) {
-    g.box(dx - 5, PLATE + 1, D - 10, dx + 5, PLATE + 12, D - 1, pal.creamPlaster);
-    g.clearBox(dx - 3, PLATE + 4, D - 6, dx + 3, PLATE + 9, D);
-    g.box(dx, PLATE + 4, D - 2, dx, PLATE + 9, D - 2, pal.darkTimber);
-    g.box(dx - 7, PLATE + 12, D - 12, dx + 7, PLATE + 14, D + 1, pal.terracotta);
+  for (const dx of [74, 141]) {
+    g.box(dx - 8, PLATE + 1, D - 16, dx + 8, PLATE + 19, D - 2, pal.creamPlaster);
+    g.clearBox(dx - 5, PLATE + 6, D - 10, dx + 5, PLATE + 14, D);
+    g.box(dx, PLATE + 6, D - 3, dx, PLATE + 14, D - 3, pal.darkTimber);
+    g.box(dx - 11, PLATE + 19, D - 19, dx + 11, PLATE + 22, D + 2, pal.terracotta);
   }
   // Re-ensure West chimney hollow flue stays 100% open to sky through roof overhang
-  g.clearBox(17, 14, OVEN_CZ - 2, 21, CHIM_TOP + 2, OVEN_CZ + 2);
+  g.clearBox(27, 22, OVEN_CZ - 3, 33, CHIM_TOP + 3, OVEN_CZ + 3);
 
   // 10. Rich 1F & 2F Bakery Interior Furnishing (Grounded, Wide Walkways)
   // 10a. 1F Kneading Workbench (Center-West, facing brick oven)
-  g.box(44, 1, 38, 60, 7, 48, pal.darkTimber);
-  g.box(43, 8, 37, 61, 8, 49, pal.burlapSack); // Flour-dusted kneading top
-  g.box(47, 9, 41, 51, 10, 45, pal.goldenCrust); // Fresh dough & golden loaves
+  g.box(70, 1, 61, 96, 11, 77, pal.darkTimber);
+  g.box(69, 12, 59, 98, 13, 78, pal.burlapSack); // Flour-dusted kneading top
+  g.box(75, 14, 66, 82, 16, 72, pal.goldenCrust); // Fresh dough & golden loaves
 
   // 10b. 1F Streetfront Bread Showcase Counters (behind both South display windows)
-  for (const [cx0, cx1] of [[33, 49], [85, 93]]) {
-    g.box(cx0, 1, D - 8, cx1, 7, D - 4, pal.warmOak);
-    g.box(cx0, 8, D - 8, cx1, 8, D - 4, pal.floorPlank);
-    for (let lx = cx0 + 1; lx <= cx1 - 2; lx += 4) {
-      g.box(lx, 9, D - 7, lx + 2, 10, D - 5, pal.goldenCrust);
+  for (const [cx0, cx1] of [[53, 78], [136, 149]]) {
+    g.box(cx0, 1, D - 13, cx1, 11, D - 6, pal.warmOak);
+    g.box(cx0, 12, D - 13, cx1, 13, D - 6, pal.floorPlank);
+    for (let lx = cx0 + 2; lx <= cx1 - 3; lx += 6) {
+      g.box(lx, 14, D - 11, lx + 3, 16, D - 8, pal.goldenCrust);
     }
   }
   // 1F Bread cooling rack along North wall
-  g.box(50, 1, 18, 72, 16, 21, pal.darkTimber);
-  for (const ry of [6, 11]) {
-    g.box(52, ry, 18, 70, ry + 1, 21, pal.goldenCrust);
+  g.box(80, 1, 29, 115, 26, 34, pal.darkTimber);
+  for (const ry of [10, 18]) {
+    g.box(83, ry, 29, 112, ry + 2, 34, pal.goldenCrust);
   }
 
   // 10c. 2F Stacked Flour Sacks, Recipe Desk & Baker's Bed
-  g.box(30, FLOOR2 + 1, 20, 44, FLOOR2 + 7, 30, pal.burlapSack);
-  g.box(32, FLOOR2 + 8, 22, 42, FLOOR2 + 12, 28, pal.burlapSack);
+  g.box(48, FLOOR2 + 1, 32, 70, FLOOR2 + 11, 48, pal.burlapSack);
+  g.box(51, FLOOR2 + 12, 35, 67, FLOOR2 + 19, 45, pal.burlapSack);
   // Recipe & supply order desk (North-Center loft)
-  g.box(60, FLOOR2 + 1, 20, 72, FLOOR2 + 7, 26, pal.darkTimber);
-  g.box(59, FLOOR2 + 8, 19, 73, FLOOR2 + 8, 27, pal.warmOak);
+  g.box(96, FLOOR2 + 1, 32, 115, FLOOR2 + 11, 42, pal.darkTimber);
+  g.box(94, FLOOR2 + 12, 30, 117, FLOOR2 + 13, 43, pal.warmOak);
   // Baker's cozy oak bed (South-West loft alcove)
-  g.box(30, FLOOR2 + 1, 56, 42, FLOOR2 + 4, 68, pal.darkTimber);
-  g.box(31, FLOOR2 + 5, 57, 41, FLOOR2 + 6, 67, pal.awningCream);
-  g.box(34, FLOOR2 + 6, 57, 41, FLOOR2 + 6, 67, pal.awningRed);
+  g.box(48, FLOOR2 + 1, 90, 67, FLOOR2 + 6, 109, pal.darkTimber);
+  g.box(50, FLOOR2 + 7, 91, 66, FLOOR2 + 9, 107, pal.awningCream);
+  g.box(54, FLOOR2 + 9, 91, 66, FLOOR2 + 10, 107, pal.awningRed);
 
   // 11. Nocturnal Warm Bakery Lanterns (100% Bonded)
-  stampBracketLantern(g, MID_X - 11, 20, D + 4, 0, -1, pal.forgedIron, pal.warmCopper);
-  stampBracketLantern(g, MID_X + 11, 20, D + 4, 0, -1, pal.forgedIron, pal.warmCopper);
-  stampBracketLantern(g, B + 3, 20, 60, -1, 0, pal.forgedIron, pal.warmCopper);
-  stampHangingLantern(g, MID_X, FLOOR2 - 2, 50, pal.forgedIron, pal.warmCopper);
-  stampHangingLantern(g, MID_X, PLATE - 2, 48, pal.forgedIron, pal.warmCopper);
+  stampBracketLantern(g, MID_X - 18, 32, D + 6, 0, -1, pal.forgedIron, pal.warmCopper, pal.lanternWarm);
+  stampBracketLantern(g, MID_X + 18, 32, D + 6, 0, -1, pal.forgedIron, pal.warmCopper, pal.lanternWarm);
+  stampBracketLantern(g, B + 5, 32, 96, -1, 0, pal.forgedIron, pal.warmCopper, pal.lanternWarm);
+  stampHangingLantern(g, MID_X, FLOOR2 - 3, 80, pal.forgedIron, pal.warmCopper, pal.lanternWarm);
+  stampHangingLantern(g, MID_X, PLATE - 3, 77, pal.forgedIron, pal.warmCopper, pal.lanternWarm);
 
   // Mandatory P3B inspection hook
   ctx.inspectGrid?.(g, 'root');
@@ -618,9 +689,9 @@ export function build(id = entryId, ctx = {}) {
   // 12. Build Warm Showcase Glass Panes & Striped Awning Cloth Drapes
   const glassPanes = Object.freeze(
     WINDOW_BAYS.map((w) => {
-      const gx = w.axis === 'z' ? w.u + 0.5 : w.wallOuter + w.inward * 1.5 + 0.5;
+      const gx = w.axis === 'z' ? w.u + 0.5 : w.wallOuter + w.inward * 2 + 0.5;
       const gy = w.y0 + w.h * 0.5;
-      const gz = w.axis === 'z' ? w.wallOuter + w.inward * 1.5 + 0.5 : w.u + 0.5;
+      const gz = w.axis === 'z' ? w.wallOuter + w.inward * 2 + 0.5 : w.u + 0.5;
       return Object.freeze({
         position: Object.freeze([toLocalX(gx), toLocalY(gy), toLocalZ(gz)]),
         size: Object.freeze([+((w.halfU * 2 + 1) * VS).toFixed(4), +(w.h * VS).toFixed(4)]),
@@ -638,7 +709,7 @@ export function build(id = entryId, ctx = {}) {
         position: Object.freeze([
           toLocalX(b.x),
           +(toLocalY(b.y) - b.h * 0.5).toFixed(4),
-          toLocalZ(b.z + 0.25),
+          toLocalZ(b.z + 0.4),
         ]),
         size: Object.freeze([b.w, b.h]),
         rotation: Object.freeze([0, 0, 0]),

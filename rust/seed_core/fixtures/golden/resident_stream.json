@@ -1,0 +1,381 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "publish_and_initial_snapshot_page",
+      "expected": {
+        "apply": {
+          "flags": [
+            "rebuild"
+          ],
+          "ok": true,
+          "revision": 1
+        },
+        "guestState": {
+          "count": 2,
+          "digest": "2fe6a25b89dd003cbc2dcae0c75b070c4202e8035a6599ff3a4c3ea7245778c1",
+          "ready": true,
+          "revision": 1
+        },
+        "page": {
+          "base": 1,
+          "digest": "2fe6a25b89dd003cbc2dcae0c75b070c4202e8035a6599ff3a4c3ea7245778c1",
+          "flags": [
+            "rebuild",
+            "initial"
+          ],
+          "hasMore": false,
+          "kind": "snapshot",
+          "ok": true,
+          "removed": [],
+          "revision": 1,
+          "rowIds": [
+            "npc_baker",
+            "npc_smith"
+          ]
+        },
+        "publish": {
+          "changed": true,
+          "digest": "2fe6a25b89dd003cbc2dcae0c75b070c4202e8035a6599ff3a4c3ea7245778c1",
+          "ok": true,
+          "revision": 1,
+          "tick": 10
+        }
+      },
+      "input": {
+        "cursor": null,
+        "peerId": "peer_417c5eb3d960f59815c9",
+        "publish": {
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 1,
+              "status": "active"
+            },
+            {
+              "actions": [
+                "fight",
+                "talk"
+              ],
+              "npcId": "npc_smith",
+              "position": {
+                "x": 4,
+                "y": 0,
+                "z": 2
+              },
+              "revision": 1,
+              "status": "active"
+            }
+          ],
+          "tick": 10
+        },
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        }
+      }
+    },
+    {
+      "caseId": "delta_pagination_and_apply",
+      "expected": {
+        "apply": {
+          "flags": [],
+          "ok": true,
+          "revision": 2
+        },
+        "guestState": {
+          "count": 2,
+          "digest": "7657b18b051fb77dbc88cdad498189521c218e3ecc98c6cefeea623b0af0979b",
+          "ready": true,
+          "revision": 2
+        },
+        "page": {
+          "base": 1,
+          "digest": "7657b18b051fb77dbc88cdad498189521c218e3ecc98c6cefeea623b0af0979b",
+          "flags": [],
+          "hasMore": false,
+          "kind": "delta",
+          "ok": true,
+          "removed": [],
+          "revision": 2,
+          "rowIds": [
+            "npc_baker",
+            "npc_herbalist"
+          ]
+        },
+        "publish": {
+          "changed": true,
+          "digest": "7657b18b051fb77dbc88cdad498189521c218e3ecc98c6cefeea623b0af0979b",
+          "ok": true,
+          "revision": 2,
+          "tick": 11
+        }
+      },
+      "input": {
+        "cursor": {
+          "digest": "de62f656a294f3a20f7d4215351fabfd9d44af5b1f0c5731ae9e2a2541a65dd0",
+          "revision": 1,
+          "scope": {
+            "epoch": "epoch_golden_rs_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_29a3378afc48c6d98921"
+            },
+            "roomId": "room_ff584eb4d82dd3559d01",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "subscriptionVersion": 1
+        },
+        "peerId": "peer_417c5eb3d960f59815c9",
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        },
+        "step1Rows": [
+          {
+            "actions": [
+              "talk",
+              "trade"
+            ],
+            "npcId": "npc_baker",
+            "position": {
+              "x": 1.5,
+              "y": 0,
+              "z": -2.25
+            },
+            "revision": 1,
+            "status": "active"
+          }
+        ],
+        "step2Rows": [
+          {
+            "actions": [
+              "talk",
+              "trade"
+            ],
+            "npcId": "npc_baker",
+            "position": {
+              "x": 2.5,
+              "y": 0,
+              "z": -2.25
+            },
+            "revision": 2,
+            "status": "active"
+          },
+          {
+            "actions": [
+              "talk"
+            ],
+            "npcId": "npc_herbalist",
+            "position": {
+              "x": -3,
+              "y": 0,
+              "z": 5
+            },
+            "revision": 1,
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "lost_page_gap_detection",
+      "expected": {
+        "apply": {
+          "flags": [
+            "gap",
+            "missing_page",
+            "rebuild"
+          ],
+          "ok": false,
+          "reason": "sequence_gap"
+        },
+        "guestStateUnchanged": {
+          "count": 1,
+          "needsSnapshot": true,
+          "revision": 1
+        }
+      },
+      "input": {
+        "guestCommittedRevision": 1,
+        "peerId": "peer_417c5eb3d960f59815c9",
+        "receivedPageBase": 2,
+        "receivedPageRevision": 3,
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        }
+      }
+    },
+    {
+      "caseId": "reconnect_snapshot_after_pruned_history",
+      "expected": {
+        "apply": {
+          "flags": [
+            "rebuild"
+          ],
+          "ok": true,
+          "revision": 5
+        },
+        "guestState": {
+          "count": 1,
+          "digest": "a89972c904b6e829ea29b9459768e65d3ec58b741a9d428938adc41bd2a6689b",
+          "ready": true,
+          "revision": 5
+        },
+        "page": {
+          "base": 5,
+          "digest": "a89972c904b6e829ea29b9459768e65d3ec58b741a9d428938adc41bd2a6689b",
+          "flags": [
+            "rebuild",
+            "pruned"
+          ],
+          "kind": "snapshot",
+          "ok": true,
+          "revision": 5
+        }
+      },
+      "input": {
+        "hostLatestRevision": 5,
+        "limits": {
+          "maxHistory": 2
+        },
+        "peerId": "peer_417c5eb3d960f59815c9",
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        },
+        "staleCursor": {
+          "digest": "de62f656a294f3a20f7d4215351fabfd9d44af5b1f0c5731ae9e2a2541a65dd0",
+          "revision": 1,
+          "scope": {
+            "epoch": "epoch_golden_rs_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_29a3378afc48c6d98921"
+            },
+            "roomId": "room_ff584eb4d82dd3559d01",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "subscriptionVersion": 1
+        }
+      }
+    },
+    {
+      "caseId": "tombstone_removal_and_resurrection_guard",
+      "expected": {
+        "applyTombstone": {
+          "flags": [
+            "tombstone"
+          ],
+          "ok": true,
+          "remainingCount": 1,
+          "revision": 3
+        },
+        "resurrectionRejected": {
+          "ok": false,
+          "reason": "tombstone_resurrection"
+        },
+        "tombstonePage": {
+          "flags": [
+            "tombstone"
+          ],
+          "kind": "delta",
+          "ok": true,
+          "removed": [
+            "npc_guard"
+          ]
+        }
+      },
+      "input": {
+        "attemptedResurrectionStatus": "active",
+        "peerId": "peer_417c5eb3d960f59815c9",
+        "removedNpcId": "npc_guard",
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        }
+      }
+    },
+    {
+      "caseId": "tampered_page_digest_rejection",
+      "expected": {
+        "apply": {
+          "ok": false,
+          "reason": "digest_mismatch"
+        },
+        "statePreserved": {
+          "digestPreserved": true,
+          "revisionAfter": 1,
+          "revisionBefore": 1
+        }
+      },
+      "input": {
+        "claimedDigest": "c24f7ca4fb66e49d16217f1a6839133392a148d105749d155811a1d161ec8202",
+        "originalPositionX": 2.5,
+        "scope": {
+          "epoch": "epoch_golden_rs_0001",
+          "regionKey": {
+            "domainId": 0,
+            "floorId": 0,
+            "regionId": "market_square",
+            "worldId": "world_29a3378afc48c6d98921"
+          },
+          "roomId": "room_ff584eb4d82dd3559d01",
+          "worldId": "world_29a3378afc48c6d98921"
+        },
+        "tamperedPositionX": 999
+      }
+    }
+  ],
+  "module": "resident_stream",
+  "status": "recorded"
+}

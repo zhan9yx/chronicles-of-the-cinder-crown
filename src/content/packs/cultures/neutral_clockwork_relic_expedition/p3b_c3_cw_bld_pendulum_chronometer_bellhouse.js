@@ -1,30 +1,8 @@
 /**
  * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js
- * Phase 3 (Wave P3B08 Seat 2) Standalone Clockwork Expedition Landmark Module:
+ * Session 2 Unified Variant B Micro-Voxel Upgrade (VS = 0.0625m):
  * `c3_cw_bld_pendulum_chronometer_bellhouse` - 摆钟精密计时钟楼
  * (Pendulum Chronometer Bellhouse).
- *
- * Phase 3 P3B08 Engineering & Mechanism Guarantees:
- *  1. Two real separable named movable child submeshes built in dedicated `VoxelCraftGrid`
- *     instances with real voxel `buffers` and mounted on `handle.object3D`:
- *      - `chronometer_pendulum`: monumental bell-gold lenticular pendulum & iron suspension rod
- *        visible behind the 2F South leaded sight-window;
- *      - `chronometer_strike_bell`: flared cast bell-gold chronometer bell & iron headstock yoke
- *        suspended inside the 4F open-arched belfry under the verdigris-copper dome.
- *     Both nodes are bound to top-level `kineticParts` and `atomicSpec` `control` ports and
- *     100% resolvable via `handle.object3D.getObjectByName(node)`.
- *  2. Wide unobstructed South clocktower portal (`1.80m x 2.60m`) carved via `g.clearBox`
- *     with zero glass in passages, plus two continuous walkable 17-step interior staircases
- *     connecting 1F (`0.0m`) -> 2F (`3.40m`) -> 3F (`6.80m`) with >= 2.40m clear headroom
- *     at every step and landing (`levels_disconnected = 0`, `detached_cells = 0`).
- *  3. Asymmetric T-tower clockwork architecture: West red-brick watchmaker annex with dry-carved
- *     escapement oil-cooling trough (zero baked water voxels), East riveted copper thermal boiler
- *     with continuous hollow vertical iron smokestack flue, exterior brass escapement cogwheels,
- *     four-faced luminous chronometer dials (`glassPanes`), and 2 bracket-supported expedition
- *     pennants (`clothParts`, `pin: 'top'`).
- *  4. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `build`) passing `readAtomicSpec()`
- *     statically without calling `build()`.
  */
 
 import { Vector3, Quaternion } from 'three';
@@ -36,57 +14,64 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_cw_bld_pendulum_chronometer_bellhouse';
 
-const VS = 0.10; // 100mm clockwork limestone ashlar, red brick & riveted brass craft
-const GRID_W = 112; // 11.20m width
-const GRID_H = 156; // 15.60m height
-const GRID_D = 96; // 9.60m depth
+const VS = 0.0625; // 1/16m micro-voxel standard (S = 1.6 from 0.10m)
+const s = (v) => Math.round(v * 1.6);
 
-const GRADE = 0; // Ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F Pendulum & escapement gallery = 3.40m
-const FLOOR3 = 68; // 3F Four-faced chronometer dial chamber = 6.80m
-const PLATE = 102; // Belfry base cornice = 10.20m
-const BELFRY_TOP = 124; // Belfry arch crown = 12.40m
+const GRID_W = s(112); // 179
+const GRID_H = s(156); // 250
+const GRID_D = s(96);  // 154
+
+const GRADE = 0;            // Ground seating at Y = 0
+const FLOOR2 = s(34);       // 54 (3.375m)
+const FLOOR3 = s(68);       // 109 (6.8125m)
+const PLATE = s(102);       // 163 (10.1875m)
+const BELFRY_TOP = s(124);  // 198 (12.375m)
 
 // Central Clocktower bounds
-const A = 32; // West tower wall
-const B = 84; // East tower wall
-const C = 20; // North tower wall
-const D = 76; // South tower wall
-const TCX = Math.floor((A + B) / 2); // 58
-const TCZ = Math.floor((C + D) / 2); // 48
+const A = s(32); // 51 West tower wall
+const B = s(84); // 134 East tower wall
+const C = s(20); // 32 North tower wall
+const D = s(76); // 122 South tower wall
+const TCX = Math.floor((A + B) / 2); // 92
+const TCZ = Math.floor((C + D) / 2); // 77
 
-// Main South arched clocktower entrance (`1.80m` wide x `2.60m` tall)
-const DOOR_W = 18;
-const DOOR_H = 26;
+// Main South arched clocktower entrance (`1.81m` wide x `2.625m` tall)
+const DOOR_W = s(18); // 29
+const DOOR_H = s(26); // 42
 
 // West Watchmaker Annex dry-carved escapement oil-cooling trough (zero baked water voxels)
 const TROUGH = Object.freeze({
-  x0: 12,
-  x1: 22,
-  z0: 34,
-  z1: 46,
-  floorY: 3,
-  rimY: 8,
+  x0: s(12),
+  x1: s(22),
+  z0: s(34),
+  z1: s(46),
+  floorY: s(3),
+  rimY: s(8),
 });
 
 // East Riveted Copper Boiler & Continuous Hollow Vertical Smokestack
-const BOILER_CX = 92;
-const BOILER_CZ = 48;
-const STACK_TOP = 112;
+const BOILER_CX = s(92); // 147
+const BOILER_CZ = s(48); // 77
+const STACK_TOP = s(112);// 179
 
 // Real separable named movable child submeshes
 const PENDULUM_NODE = 'chronometer_pendulum';
-const PENDULUM_VX = TCX; // 58
-const PENDULUM_VY = 50; // Center at 5.00m (spanned 3.50m..6.50m behind 2F sight-window)
-const PENDULUM_VZ = D - 2; // 74 (inside sight-window alcove)
+const PENDULUM_VX = TCX;
+const PENDULUM_VY = s(50); // 80
+const PENDULUM_VZ = D - 3;
 
 const BELL_NODE = 'chronometer_strike_bell';
-const BELL_VX = TCX; // 58
-const BELL_VY = 113; // Center at 11.30m inside open 4F arched belfry (10.40m..12.20m)
-const BELL_VZ = TCZ; // 48
+const BELL_VX = TCX;
+const BELL_VY = s(113); // 181
+const BELL_VZ = TCZ;
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -100,7 +85,7 @@ function toLocalZ(gz) {
 
 const PENDULUM_PIVOT_WORLD = Object.freeze([
   toLocalX(PENDULUM_VX),
-  toLocalY(PENDULUM_VY + 14),
+  toLocalY(PENDULUM_VY + s(14)),
   toLocalZ(PENDULUM_VZ),
 ]);
 
@@ -112,7 +97,7 @@ const PENDULUM_CENTER_WORLD = Object.freeze([
 
 const BELL_PIVOT_WORLD = Object.freeze([
   toLocalX(BELL_VX),
-  toLocalY(BELL_VY + 7),
+  toLocalY(BELL_VY + s(7)),
   toLocalZ(BELL_VZ),
 ]);
 
@@ -129,14 +114,14 @@ const WATER_BASIN_DESC = Object.freeze({
   bakedWaterVoxels: 0,
   floorY: toLocalY(TROUGH.floorY),
   rimY: toLocalY(TROUGH.rimY),
-  waterLevelY: toLocalY(TROUGH.rimY - 1),
+  waterLevelY: toLocalY(TROUGH.rimY - 2),
   boundsMeters: Object.freeze({
-    minX: toLocalX(TROUGH.x0 + 2),
-    maxX: toLocalX(TROUGH.x1 - 2),
+    minX: toLocalX(TROUGH.x0 + 3),
+    maxX: toLocalX(TROUGH.x1 - 3),
     minY: toLocalY(TROUGH.floorY),
     maxY: toLocalY(TROUGH.rimY),
-    minZ: toLocalZ(TROUGH.z0 + 2),
-    maxZ: toLocalZ(TROUGH.z1 - 2),
+    minZ: toLocalZ(TROUGH.z0 + 3),
+    maxZ: toLocalZ(TROUGH.z1 - 3),
   }),
 });
 
@@ -145,7 +130,7 @@ const FACILITIES = Object.freeze({
     Object.freeze({
       id: 'chronometer_boiler_hearth',
       roomId: 'clocktower_ground_hall',
-      positionMeters: Object.freeze([toLocalX(BOILER_CX), toLocalY(5), toLocalZ(BOILER_CZ)]),
+      positionMeters: Object.freeze([toLocalX(BOILER_CX), toLocalY(s(5)), toLocalZ(BOILER_CZ)]),
       flueExitMeters: Object.freeze([toLocalX(BOILER_CX), toLocalY(STACK_TOP), toLocalZ(BOILER_CZ)]),
       throughFlue: true,
     }),
@@ -193,17 +178,17 @@ export const interiorMeta = Object.freeze({
       name: '一层钟楼大厅与西翼修表坊',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(10),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(s(10)),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '西翼红砖修表工作台与干雕擒纵淬油冷却槽',
         '东侧铆铜热力锅炉与贯通竖向铁烟囱',
-        '17级实木铁艺楼梯通往二层摆锤走廊',
+        '实木铁艺楼梯通往二层摆锤走廊',
       ]),
     }),
     Object.freeze({
@@ -211,17 +196,17 @@ export const interiorMeta = Object.freeze({
       name: '二层摆锤检视厅与外挑维护回廊',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(FLOOR3),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '独立可动黄铜巨型计时摆锤与南向铅条观察窗',
         '绕塔悬挑铜栏杆维护回廊',
-        '17级西侧楼梯直通三层钟盘上弦室',
+        '西侧楼梯直通三层钟盘上弦室',
       ]),
     }),
     Object.freeze({
@@ -229,12 +214,12 @@ export const interiorMeta = Object.freeze({
       name: '三层四面钟盘校准室与顶阁钟架',
       floor: 3,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR3),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '四向发光精密黄铜钟盘与铁质时分指针',
@@ -319,59 +304,59 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_bellhouse_front_door',
       kind: 'door_entry',
       label: '计时钟楼南向拱门',
-      approachLocal: makePose(TCX, GRADE, D + 8, Math.PI),
-      contactLocal: makePose(TCX, GRADE, D + 1, Math.PI),
-      exitLocal: makePose(TCX, GRADE, D - 8, Math.PI),
+      approachLocal: makePose(TCX, GRADE, D + s(8), Math.PI),
+      contactLocal: makePose(TCX, GRADE, D + 2, Math.PI),
+      exitLocal: makePose(TCX, GRADE, D - s(8), Math.PI),
     }),
     Object.freeze({
       id: 'sock_watchmaker_bench',
       kind: 'workstation',
       label: '西翼精密修表校准台',
-      approachLocal: makePose(24, GRADE, 56, -Math.PI * 0.5),
-      contactLocal: makePose(16, GRADE + 8, 56, -Math.PI * 0.5),
-      exitLocal: makePose(26, GRADE, 56, Math.PI * 0.5),
+      approachLocal: makePose(s(24), GRADE, s(56), -Math.PI * 0.5),
+      contactLocal: makePose(s(16), GRADE + s(8), s(56), -Math.PI * 0.5),
+      exitLocal: makePose(s(26), GRADE, s(56), Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_oil_cooling_trough',
       kind: 'water_trough',
       label: '擒纵机件淬油冷却石槽',
-      approachLocal: makePose(25, GRADE, 40, -Math.PI * 0.5),
-      contactLocal: makePose(17, GRADE + 6, 40, -Math.PI * 0.5),
-      exitLocal: makePose(26, GRADE, 40, Math.PI * 0.5),
+      approachLocal: makePose(s(25), GRADE, s(40), -Math.PI * 0.5),
+      contactLocal: makePose(s(17), GRADE + s(6), s(40), -Math.PI * 0.5),
+      exitLocal: makePose(s(26), GRADE, s(40), Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_chronometer_schedule',
       kind: 'notice_board',
       label: '远征营地报时校准表',
-      approachLocal: makePose(42, GRADE, D + 6, Math.PI),
-      contactLocal: makePose(42, GRADE + 14, D + 1, Math.PI),
-      exitLocal: makePose(42, GRADE, D + 8, 0),
+      approachLocal: makePose(s(42), GRADE, D + s(6), Math.PI),
+      contactLocal: makePose(s(42), GRADE + s(14), D + 2, Math.PI),
+      exitLocal: makePose(s(42), GRADE, D + s(8), 0),
     }),
     Object.freeze({
       id: 'sock_boiler_hearth',
       kind: 'hearth_light',
       label: '东翼铆铜热力锅炉膛',
-      approachLocal: makePose(92, GRADE, 64, Math.PI),
-      contactLocal: makePose(92, GRADE + 6, 56, Math.PI),
-      exitLocal: makePose(92, GRADE, 66, 0),
+      approachLocal: makePose(BOILER_CX, GRADE, s(64), Math.PI),
+      contactLocal: makePose(BOILER_CX, GRADE + s(6), s(56), Math.PI),
+      exitLocal: makePose(BOILER_CX, GRADE, s(66), 0),
     }),
     Object.freeze({
       id: 'sock_pendulum_control',
       kind: 'mechanism_control',
       label: '巨型摆锤校时擒纵杆',
       part: PENDULUM_NODE,
-      approachLocal: makePose(TCX, FLOOR2, D - 10, 0),
+      approachLocal: makePose(TCX, FLOOR2, D - s(10), 0),
       contactLocal: makePose(PENDULUM_VX, PENDULUM_VY, PENDULUM_VZ, 0),
-      exitLocal: makePose(TCX, FLOOR2, D - 14, Math.PI),
+      exitLocal: makePose(TCX, FLOOR2, D - s(14), Math.PI),
     }),
     Object.freeze({
       id: 'sock_bell_strike_control',
       kind: 'mechanism_control',
       label: '顶阁报时大铜钟拉索',
       part: BELL_NODE,
-      approachLocal: makePose(TCX, FLOOR3, TCZ + 8, Math.PI),
-      contactLocal: makePose(BELL_VX, FLOOR3 + 16, BELL_VZ, Math.PI),
-      exitLocal: makePose(TCX, FLOOR3, TCZ + 12, 0),
+      approachLocal: makePose(TCX, FLOOR3, TCZ + s(8), Math.PI),
+      contactLocal: makePose(BELL_VX, FLOOR3 + s(16), BELL_VZ, Math.PI),
+      exitLocal: makePose(TCX, FLOOR3, TCZ + s(12), 0),
     }),
   ]),
 });
@@ -390,25 +375,25 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'horology',
       socket: 'sock_watchmaker_bench',
-      at: Object.freeze([toLocalX(16), 0.9, toLocalZ(56)]),
+      at: Object.freeze([toLocalX(s(16)), 0.9, toLocalZ(s(56))]),
     }),
     Object.freeze({
       id: 'escapement_oil_trough',
       kind: 'water',
       socket: 'sock_oil_cooling_trough',
-      at: Object.freeze([toLocalX(17), toLocalY(TROUGH.rimY), toLocalZ(40)]),
+      at: Object.freeze([toLocalX(s(17)), toLocalY(TROUGH.rimY), toLocalZ(s(40))]),
     }),
     Object.freeze({
       id: 'chronometer_schedule_board',
       kind: 'text',
       socket: 'sock_chronometer_schedule',
-      at: Object.freeze([toLocalX(42), 1.4, toLocalZ(D + 1)]),
+      at: Object.freeze([toLocalX(s(42)), 1.4, toLocalZ(D + 2)]),
     }),
     Object.freeze({
       id: 'boiler_hearth_light',
       kind: 'light',
       socket: 'sock_boiler_hearth',
-      at: Object.freeze([toLocalX(BOILER_CX), 0.7, toLocalZ(54)]),
+      at: Object.freeze([toLocalX(BOILER_CX), 0.7, toLocalZ(s(54))]),
     }),
     Object.freeze({
       id: 'chronometer_pendulum_control',
@@ -447,82 +432,80 @@ const PAL = Object.freeze({
 });
 
 function buildPendulumGrid() {
-  // Real separable movable child submesh: monumental bell-gold pendulum & iron suspension rod
-  const pg = new VoxelCraftGrid(12, 30, 6, { voxelSizeMeters: VS });
+  // Real separable movable child submesh scaled 1.6x for VS = 0.0625
+  const pg = new VoxelCraftGrid(20, 48, 10, { voxelSizeMeters: VS });
   const ironMat = paint('metal', PAL.darkIron);
   const brassMat = paint('metal', PAL.agedBrass);
   const goldMat = paint('metal', PAL.bellGold);
 
-  // Top escapement suspension collar (y = 26..29)
-  pg.box(4, 27, 2, 7, 29, 3, brassMat);
-  // Twin vertical iron pendulum rods (y = 10..27)
-  pg.box(5, 10, 2, 6, 27, 3, ironMat);
-  // Sculpted lenticular bell-gold pendulum bob (y = 1..11, width 10 vx)
-  pg.box(3, 1, 2, 8, 11, 3, goldMat);
-  pg.box(2, 3, 2, 9, 9, 3, goldMat);
-  pg.box(1, 5, 2, 10, 7, 3, brassMat);
-  pg.box(4, 4, 1, 7, 8, 4, goldMat);
+  // Top escapement suspension collar
+  pg.box(6, 43, 3, 13, 47, 6, brassMat);
+  // Twin vertical iron pendulum rods
+  pg.box(8, 16, 4, 11, 43, 5, ironMat);
+  // Sculpted lenticular bell-gold pendulum bob
+  pg.box(5, 2, 3, 14, 18, 6, goldMat);
+  pg.box(3, 5, 3, 16, 15, 6, goldMat);
+  pg.box(1, 8, 3, 18, 12, 6, brassMat);
+  pg.box(6, 6, 2, 13, 14, 7, goldMat);
   return pg;
 }
 
 function buildStrikeBellGrid() {
-  // Real separable movable child submesh: cast bell-gold chronometer bell & iron headstock yoke
-  const bg = new VoxelCraftGrid(16, 16, 16, { voxelSizeMeters: VS });
+  // Real separable movable child submesh scaled 1.6x for VS = 0.0625
+  const bg = new VoxelCraftGrid(26, 26, 26, { voxelSizeMeters: VS });
   const ironMat = paint('metal', PAL.darkIron);
   const goldMat = paint('metal', PAL.bellGold);
   const brassMat = paint('metal', PAL.agedBrass);
 
-  // Heavy dark-iron headstock yoke & crown canons (y = 13..15)
-  bg.box(2, 14, 6, 13, 15, 9, ironMat);
-  bg.box(6, 12, 6, 9, 14, 9, brassMat);
-  // Bell shoulder & waist (y = 6..12)
-  bg.box(5, 9, 5, 10, 12, 10, goldMat);
-  bg.box(4, 5, 4, 11, 9, 11, goldMat);
-  // Flared bell sound bow & lip (y = 2..5)
-  bg.box(2, 2, 2, 13, 5, 13, goldMat);
-  bg.box(3, 2, 3, 12, 3, 12, brassMat);
+  // Heavy dark-iron headstock yoke & crown canons
+  bg.box(3, 22, 10, 22, 25, 15, ironMat);
+  bg.box(10, 19, 10, 15, 22, 15, brassMat);
+  // Bell shoulder & waist
+  bg.box(8, 14, 8, 17, 19, 17, goldMat);
+  bg.box(6, 8, 6, 19, 14, 19, goldMat);
+  // Flared bell sound bow & lip
+  bg.box(3, 3, 3, 22, 8, 22, goldMat);
+  bg.box(5, 3, 5, 20, 5, 20, brassMat);
   // Hollow bell interior & hanging iron clapper ball
-  bg.clearBox(4, 2, 4, 11, 8, 11);
-  bg.box(7, 1, 7, 8, 11, 8, ironMat);
-  bg.box(6, 1, 6, 9, 2, 9, ironMat);
+  bg.clearBox(6, 3, 6, 19, 13, 19);
+  bg.box(11, 2, 11, 14, 18, 14, ironMat);
+  bg.box(10, 1, 10, 15, 4, 15, ironMat);
   return bg;
 }
 
 function drawWallLanternZ(g, cx, cy, wallZ, outDir, ironMat) {
-  g.box(cx, cy + 3, Math.min(wallZ, wallZ + outDir * 3), cx, cy + 3, Math.max(wallZ, wallZ + outDir * 3), ironMat);
-  const lz = wallZ + outDir * 3;
-  g.box(cx, cy + 2, lz, cx, cy + 3, lz, ironMat);
-  g.box(cx, cy + 1, lz, cx, cy + 1, lz, PAL.dialGlow, 'emissive_lamp');
-  g.box(cx, cy, lz, cx, cy, lz, ironMat);
+  g.box(cx, cy + 5, Math.min(wallZ, wallZ + outDir * 5), cx + 1, cy + 5, Math.max(wallZ, wallZ + outDir * 5), ironMat);
+  const lz = wallZ + outDir * 5;
+  g.box(cx - 1, cy + 4, lz - 1, cx + 1, cy + 5, lz + 1, ironMat);
+  g.box(cx - 1, cy + 1, lz - 1, cx + 1, cy + 3, lz + 1, PAL.dialGlow, 'emissive_lamp');
+  g.box(cx - 1, cy, lz - 1, cx + 1, cy, lz + 1, ironMat);
 }
 
 function drawChronometerDialNS(g, cx, cy, wallZ, outDir, mats) {
-  // Sculpted brass dial bezel (radius 9 vx) + recessed luminous face + iron clock hands
-  const r = 9;
-  g.clearBox(cx - r + 2, cy - r + 2, wallZ - 1, cx + r - 2, cy + r - 2, wallZ + 1);
-  g.box(cx - r, cy - r, wallZ, cx + r, cy - r + 1, wallZ + outDir, mats.brass);
-  g.box(cx - r, cy + r - 1, wallZ, cx + r, cy + r, wallZ + outDir, mats.brass);
-  g.box(cx - r, cy - r, wallZ, cx - r + 1, cy + r, wallZ + outDir, mats.brass);
-  g.box(cx + r - 1, cy - r, wallZ, cx + r, cy + r, wallZ + outDir, mats.brass);
-  // Luminous dial backing just inside wall
-  g.box(cx - r + 2, cy - r + 2, wallZ - outDir, cx + r - 2, cy + r - 2, wallZ - outDir, PAL.dialGlow, 'emissive_lamp');
-  // Iron clock hands (hour hand pointing 10 o'clock, minute hand pointing 12 o'clock)
-  g.box(cx, cy, wallZ, cx, cy + 6, wallZ + outDir, mats.iron);
-  g.box(cx - 5, cy, wallZ, cx, cy + 1, wallZ + outDir, mats.iron);
-  g.box(cx - 1, cy - 1, wallZ, cx + 1, cy + 1, wallZ + outDir * 2, mats.brass);
+  const r = s(9); // 14
+  g.clearBox(cx - r + 3, cy - r + 3, wallZ - 2, cx + r - 3, cy + r - 3, wallZ + 2);
+  g.box(cx - r, cy - r, wallZ, cx + r, cy - r + 2, wallZ + outDir * 2, mats.brass);
+  g.box(cx - r, cy + r - 2, wallZ, cx + r, cy + r, wallZ + outDir * 2, mats.brass);
+  g.box(cx - r, cy - r, wallZ, cx - r + 2, cy + r, wallZ + outDir * 2, mats.brass);
+  g.box(cx + r - 2, cy - r, wallZ, cx + r, cy + r, wallZ + outDir * 2, mats.brass);
+  g.box(cx - r + 3, cy - r + 3, wallZ - outDir * 2, cx + r - 3, cy + r - 3, wallZ - outDir * 2, PAL.dialGlow, 'emissive_lamp');
+  // Iron clock hands
+  g.box(cx - 1, cy, wallZ, cx + 1, cy + 10, wallZ + outDir * 2, mats.iron);
+  g.box(cx - 8, cy - 1, wallZ, cx, cy + 1, wallZ + outDir * 2, mats.iron);
+  g.box(cx - 2, cy - 2, wallZ, cx + 2, cy + 2, wallZ + outDir * 3, mats.brass);
 }
 
 function drawChronometerDialEW(g, wallX, cy, cz, outDir, mats) {
-  const r = 9;
-  g.clearBox(wallX - 1, cy - r + 2, cz - r + 2, wallX + 1, cy + r - 2, cz + r - 2);
-  g.box(wallX, cy - r, cz - r, wallX + outDir, cy - r + 1, cz + r, mats.brass);
-  g.box(wallX, cy + r - 1, cz - r, wallX + outDir, cy + r, cz + r, mats.brass);
-  g.box(wallX, cy - r, cz - r, wallX + outDir, cy + r, cz - r + 1, mats.brass);
-  g.box(wallX, cy - r, cz + r - 1, wallX + outDir, cy + r, cz + r, mats.brass);
-  g.box(wallX - outDir, cy - r + 2, cz - r + 2, wallX - outDir, cy + r - 2, cz + r - 2, PAL.dialGlow, 'emissive_lamp');
-  g.box(wallX, cy, cz, wallX + outDir, cy + 6, cz, mats.iron);
-  g.box(wallX, cy, cz - 5, wallX + outDir, cy + 1, cz, mats.iron);
-  g.box(wallX, cy - 1, cz - 1, wallX + outDir * 2, cy + 1, cz + 1, mats.brass);
+  const r = s(9); // 14
+  g.clearBox(wallX - 2, cy - r + 3, cz - r + 3, wallX + 2, cy + r - 3, cz + r - 3);
+  g.box(wallX, cy - r, cz - r, wallX + outDir * 2, cy - r + 2, cz + r, mats.brass);
+  g.box(wallX, cy + r - 2, cz - r, wallX + outDir * 2, cy + r, cz + r, mats.brass);
+  g.box(wallX, cy - r, cz - r, wallX + outDir * 2, cy + r, cz - r + 2, mats.brass);
+  g.box(wallX, cy - r, cz + r - 2, wallX + outDir * 2, cy + r, cz + r, mats.brass);
+  g.box(wallX - outDir * 2, cy - r + 3, cz - r + 3, wallX - outDir * 2, cy + r - 3, cz + r - 3, PAL.dialGlow, 'emissive_lamp');
+  g.box(wallX, cy, cz - 1, wallX + outDir * 2, cy + 10, cz + 1, mats.iron);
+  g.box(wallX, cy - 1, cz - 8, wallX + outDir * 2, cy + 1, cz, mats.iron);
+  g.box(wallX, cy - 2, cz - 2, wallX + outDir * 3, cy + 2, cz + 2, mats.brass);
 }
 
 function buildBellhouseVoxels() {
@@ -547,236 +530,242 @@ function buildBellhouseVoxels() {
   // =========================================================================
   // 1. GROUNDED LIMESTONE ASHLAR PLINTH & 3-STORY CLOCKTOWER SHELL
   // =========================================================================
-  // Continuous ground slabs at gy = 0..1 (bufMinY === 0)
-  g.box(A - 2, GRADE, C - 2, B + 2, 1, D + 4, mats.quoin);
-  g.box(8, GRADE, 26, A, 1, 70, mats.quoin);
-  g.box(B, GRADE, 36, 102, 1, 60, mats.quoin);
+  g.box(A - 3, GRADE, C - 3, B + 3, 2, D + 6, mats.quoin);
+  g.box(s(8), GRADE, s(26), A, 2, s(70), mats.quoin);
+  g.box(B, GRADE, s(36), s(102), 2, s(60), mats.quoin);
 
-  // Main Clocktower 3-story hollow shaft (A..B, C..D, gy = 1..PLATE)
-  g.box(A, 1, C, B, FLOOR2 - 1, D, mats.ashlar);
+  // Main Clocktower 3-story hollow shaft
+  g.box(A, 2, C, B, FLOOR2 - 1, D, mats.ashlar);
   g.box(A, FLOOR2, C, B, FLOOR3 - 1, D, mats.brick);
   g.box(A, FLOOR3, C, B, PLATE, D, mats.ashlarLight);
-  g.clearBox(A + 3, 2, C + 3, B - 3, PLATE - 1, D - 3);
+  g.clearBox(A + 5, 3, C + 5, B - 5, PLATE - 2, D - 5);
 
-  // Interior floor decks at FLOOR2 (3.40m) and FLOOR3 (6.80m) + 3F ceiling frame
-  g.box(A + 2, FLOOR2 - 1, C + 2, B - 2, FLOOR2, D - 2, mats.walnut);
-  g.box(A + 2, FLOOR3 - 1, C + 2, B - 2, FLOOR3, D - 2, mats.walnut);
+  // Interior floor decks at FLOOR2 and FLOOR3
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, mats.walnut);
+  g.box(A + 3, FLOOR3 - 2, C + 3, B - 3, FLOOR3, D - 3, mats.walnut);
 
-  // Riveted dark-iron corner pilasters & stepped stone quoins up all 4 corners of tower
-  for (const cx of [A, B]) {
-    for (const cz of [C, D]) {
-      g.box(cx - 2, 1, cz - 2, cx + 2, FLOOR2, cz + 2, mats.quoin);
-      g.box(cx - 1, FLOOR2 + 1, cz - 1, cx + 1, PLATE + 2, cz + 1, mats.iron);
+  // ArchitecturalRelief: Four-facade stepped stone quoins, riveted iron pilasters & stringcourses
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  for (const stamp of [frontStamp, rearStamp]) {
+    for (const bandY of [FLOOR2, FLOOR3, PLATE - 2]) {
+      stamp(A - 2, bandY, 0, B + 2, bandY + 2, 3, mats.iron);
+    }
+    for (const u of [A + 3, B - 3]) {
+      steppedPier(stamp, { center: u, base: 2, spring: FLOOR2 - 1, half: 3, stone: mats.quoin, trim: mats.iron });
+      steppedPier(stamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: mats.iron, trim: mats.brass });
     }
   }
-  // Horizontal iron & brass architectural stringcourses at FLOOR2, FLOOR3, PLATE
-  for (const bandY of [FLOOR2, FLOOR3, PLATE - 1]) {
-    g.box(A - 2, bandY, C - 2, B + 2, bandY + 1, C + 1, mats.iron);
-    g.box(A - 2, bandY, D - 1, B + 2, bandY + 1, D + 2, mats.iron);
-    g.box(A - 2, bandY, C - 2, A + 1, bandY + 1, D + 2, mats.iron);
-    g.box(B - 1, bandY, C - 2, B + 2, bandY + 1, D + 2, mats.iron);
+  for (const stamp of [leftStamp, rightStamp]) {
+    for (const bandY of [FLOOR2, FLOOR3, PLATE - 2]) {
+      stamp(C - 2, bandY, 0, D + 2, bandY + 2, 3, mats.iron);
+    }
+    for (const u of [C + 3, D - 3]) {
+      steppedPier(stamp, { center: u, base: 2, spring: FLOOR2 - 1, half: 3, stone: mats.quoin, trim: mats.iron });
+      steppedPier(stamp, { center: u, base: FLOOR2 + 1, spring: PLATE - 3, half: 2, stone: mats.iron, trim: mats.brass });
+    }
   }
 
-  // 2F Cantilevered Copper-Railed Maintenance Gallery encircling the tower (preserving 2F walnut interior deck)
-  g.box(A - 4, FLOOR2 - 1, C - 4, B + 4, FLOOR2, D + 4, mats.iron);
-  g.box(A + 2, FLOOR2 - 1, C + 2, B - 2, FLOOR2, D - 2, mats.walnut);
-  // Gallery perimeter copper safety railings
-  g.box(A - 4, FLOOR2 + 7, C - 4, B + 4, FLOOR2 + 8, C - 4, mats.copper);
-  g.box(A - 4, FLOOR2 + 7, D + 4, B + 4, FLOOR2 + 8, D + 4, mats.copper);
-  g.box(A - 4, FLOOR2 + 7, C - 4, A - 4, FLOOR2 + 8, D + 4, mats.copper);
-  g.box(B + 4, FLOOR2 + 7, C - 4, B + 4, FLOOR2 + 8, D + 4, mats.copper);
-  for (let gx = A - 4; gx <= B + 4; gx += 8) {
-    g.box(gx, FLOOR2 + 1, C - 4, gx, FLOOR2 + 7, C - 4, mats.iron);
-    g.box(gx, FLOOR2 + 1, D + 4, gx, FLOOR2 + 7, D + 4, mats.iron);
+  // 2F Cantilevered Copper-Railed Maintenance Gallery encircling the tower
+  g.box(A - 6, FLOOR2 - 2, C - 6, B + 6, FLOOR2, D + 6, mats.iron);
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, mats.walnut);
+  g.box(A - 6, FLOOR2 + 11, C - 6, B + 6, FLOOR2 + 13, C - 5, mats.copper);
+  g.box(A - 6, FLOOR2 + 11, D + 5, B + 6, FLOOR2 + 13, D + 6, mats.copper);
+  g.box(A - 6, FLOOR2 + 11, C - 6, A - 5, FLOOR2 + 13, D + 6, mats.copper);
+  g.box(B + 5, FLOOR2 + 11, C - 6, B + 6, FLOOR2 + 13, D + 6, mats.copper);
+  for (let gx = A - 6; gx <= B + 6; gx += 12) {
+    g.box(gx, FLOOR2 + 1, C - 6, gx + 1, FLOOR2 + 11, C - 5, mats.iron);
+    g.box(gx, FLOOR2 + 1, D + 5, gx + 1, FLOOR2 + 11, D + 6, mats.iron);
   }
-  for (let gz = C - 4; gz <= D + 4; gz += 8) {
-    g.box(A - 4, FLOOR2 + 1, gz, A - 4, FLOOR2 + 7, gz, mats.iron);
-    g.box(B + 4, FLOOR2 + 1, gz, B + 4, FLOOR2 + 7, gz, mats.iron);
+  for (let gz = C - 6; gz <= D + 6; gz += 12) {
+    g.box(A - 6, FLOOR2 + 1, gz, A - 5, FLOOR2 + 11, gz + 1, mats.iron);
+    g.box(B + 5, FLOOR2 + 1, gz, B + 6, FLOOR2 + 11, gz + 1, mats.iron);
   }
 
   // =========================================================================
   // 2. CONTINUOUS WALKABLE 2-FLIGHT INTERIOR STAIRCASES (1F -> 2F -> 3F)
   // =========================================================================
-  // Flight 1: 1F (gy=1) -> 2F (gy=34) along East interior wall (x = 71..80, 1.00m wide, 17 steps)
-  const S1_X0 = B - 13; // 71
-  const S1_X1 = B - 4; // 80
-  g.clearBox(S1_X0 - 1, FLOOR2 - 1, C + 4, S1_X1 + 1, FLOOR2 + 26, D - 4);
-  for (let i = 0; i < 17; i += 1) {
-    const sy = (i + 1) * 2; // 2, 4, ..., 34
-    const sz1 = 66 - i * 2; // 66, 64, ..., 34
-    const sz0 = sz1 - 1; // 65, 63, ..., 33
-    g.box(S1_X0, 2, sz0, S1_X1, sy, sz1, mats.walnut);
+  const S1_X0 = B - s(13);
+  const S1_X1 = B - 6;
+  g.clearBox(S1_X0 - 2, FLOOR2 - 2, C + 6, S1_X1 + 1, FLOOR2 + s(26), D - 6);
+  const f1Steps = 26;
+  for (let i = 0; i < f1Steps; i += 1) {
+    const sy = Math.min(FLOOR2, 3 + Math.round(((i + 1) * (FLOOR2 - 2)) / f1Steps));
+    const sz1 = s(66) - i * 2;
+    const sz0 = sz1 - 1;
+    g.box(S1_X0, 3, sz0, S1_X1, sy, sz1, mats.walnut);
   }
-  // Safety rail along West edge of Flight 1 stairwell on 2F
-  g.box(S1_X0 - 2, FLOOR2 + 1, 36, S1_X0 - 1, FLOOR2 + 8, 68, mats.iron);
+  g.box(S1_X0 - 3, FLOOR2 + 1, s(36), S1_X0 - 2, FLOOR2 + s(8), s(68), mats.iron);
 
-  // Flight 2: 2F (gy=34) -> 3F (gy=68) along West interior wall (x = 36..45, 1.00m wide, 17 steps)
-  const S2_X0 = A + 4; // 36
-  const S2_X1 = A + 13; // 45
-  g.clearBox(S2_X0 - 1, FLOOR3 - 1, C + 4, S2_X1 + 1, FLOOR3 + 26, D - 4);
-  for (let i = 0; i < 17; i += 1) {
-    const sy = FLOOR2 + (i + 1) * 2; // 36, 38, ..., 68
-    const sz0 = 33 + i * 2; // 33, 35, ..., 65
-    const sz1 = sz0 + 1; // 34, 36, ..., 66
+  const S2_X0 = A + 6;
+  const S2_X1 = A + s(13);
+  g.clearBox(S2_X0 - 1, FLOOR3 - 2, C + 6, S2_X1 + 2, FLOOR3 + s(26), D - 6);
+  const f2Steps = 27;
+  for (let i = 0; i < f2Steps; i += 1) {
+    const sy = Math.min(FLOOR3, FLOOR2 + Math.round(((i + 1) * (FLOOR3 - FLOOR2)) / f2Steps));
+    const sz0 = s(33) + i * 2;
+    const sz1 = sz0 + 1;
     g.box(S2_X0, FLOOR2 + 1, sz0, S2_X1, sy, sz1, mats.walnut);
   }
-  // Safety rail along East edge of Flight 2 stairwell on 3F
-  g.box(S2_X1 + 1, FLOOR3 + 1, 32, S2_X1 + 2, FLOOR3 + 8, 64, mats.iron);
+  g.box(S2_X1 + 2, FLOOR3 + 1, s(32), S2_X1 + 3, FLOOR3 + s(8), s(64), mats.iron);
 
   // =========================================================================
-  // 3. UNOBSTRUCTED SOUTH PORTAL, COPPER CANOPY & BRACKET-SUPPORTED PENNANTS
+  // 3. UNOBSTRUCTED SOUTH PORTAL, ARCHED RELIEF & BRACKET-SUPPORTED PENNANTS
   // =========================================================================
-  const doorX0 = TCX - Math.floor(DOOR_W / 2); // 49
-  const doorX1 = doorX0 + DOOR_W - 1; // 66
-  g.clearBox(doorX0, 2, D - 4, doorX1, 1 + DOOR_H, D + 4);
-  g.box(doorX0 - 2, 1, D - 1, doorX0 - 1, 2 + DOOR_H, D + 2, mats.quoin);
-  g.box(doorX1 + 1, 1, D - 1, doorX1 + 2, 2 + DOOR_H, D + 2, mats.quoin);
-  g.box(doorX0 - 3, 2 + DOOR_H, D - 1, doorX1 + 3, 4 + DOOR_H, D + 3, mats.copper);
-  g.box(TCX - 2, 2 + DOOR_H, D + 2, TCX + 2, 4 + DOOR_H, D + 4, mats.brass);
-  // Flanking brass entrance lanterns (solidly bracketed to South wall)
-  drawWallLanternZ(g, doorX0 - 4, 18, D + 1, 1, mats.iron);
-  drawWallLanternZ(g, doorX1 + 4, 18, D + 1, 1, mats.iron);
-  // Expedition chronometer schedule board beside South entrance (matched to text port)
-  g.box(38, 10, D + 1, 45, 18, D + 1, mats.iron);
-  g.box(39, 11, D + 2, 44, 17, D + 2, mats.ashlarLight);
+  const doorX0 = TCX - Math.floor(DOOR_W / 2);
+  const doorX1 = doorX0 + DOOR_W - 1;
+  g.clearBox(doorX0, 3, D - 6, doorX1, 2 + DOOR_H, D + 6);
+  archRing(frontStamp, {
+    center: TCX, spring: 2 + DOOR_H - 12, radius: Math.floor(DOOR_W / 2) + 1, thickness: 4, depth: 4,
+    stone: mats.quoin, joint: mats.iron, key: mats.brass,
+  });
+  g.box(doorX0 - 3, 2, D - 2, doorX0 - 1, 3 + DOOR_H, D + 3, mats.quoin);
+  g.box(doorX1 + 1, 2, D - 2, doorX1 + 3, 3 + DOOR_H, D + 3, mats.quoin);
+  g.box(doorX0 - 5, 3 + DOOR_H, D - 2, doorX1 + 5, 6 + DOOR_H, D + 5, mats.copper);
+  g.box(TCX - 3, 3 + DOOR_H, D + 3, TCX + 3, 6 + DOOR_H, D + 6, mats.brass);
+  // Flanking brass entrance lanterns
+  drawWallLanternZ(g, doorX0 - 6, s(18), D + 2, 1, mats.iron);
+  drawWallLanternZ(g, doorX1 + 6, s(18), D + 2, 1, mats.iron);
+  // Expedition chronometer schedule board beside South entrance
+  g.box(s(38), s(10), D + 1, s(45), s(18), D + 2, mats.iron);
+  g.box(s(39), s(11), D + 3, s(44), s(17), D + 3, mats.ashlarLight);
 
-  // Solid projecting iron banner arms flanking South portal at gy = 30 (for 2 cloth pennants)
-  for (const bx of [39, 77]) {
-    g.box(bx - 3, 30, D, bx + 3, 30, D + 3, mats.iron);
+  // Solid projecting iron banner arms flanking South portal
+  for (const bx of [s(39), s(77)]) {
+    g.box(bx - 5, s(30), D, bx + 5, s(30) + 1, D + 5, mats.iron);
   }
 
   // =========================================================================
   // 4. WEST RED-BRICK WATCHMAKER ANNEX & DRY ESCAPEMENT OIL-COOLING TROUGH
   // =========================================================================
-  g.box(8, 1, 28, A, 31, 68, mats.brick);
-  g.clearBox(11, 2, 31, A, 30, 65);
-  // Wide interior archway connecting 1F Clocktower Hall and West Watchmaker Annex
-  g.clearBox(A - 2, 2, 42, A + 4, 25, 56);
-  // Pitched slate roof over West annex (gy = 31..46)
-  for (let dz = 0; dz <= 22; dz += 1) {
-    const ry = 31 + Math.floor((22 - dz) * 0.68);
-    const zN = 48 - dz;
-    const zS = 48 + dz;
-    g.box(6, ry, zN, A, ry + 1, zN, dz % 3 === 0 ? mats.slateLight : mats.slateDark);
-    g.box(6, ry, zS, A, ry + 1, zS, dz % 3 === 0 ? mats.slateLight : mats.slateDark);
-    if (dz <= 20) {
-      g.box(8, 31, zN, 10, ry, zN, mats.brickLight);
-      g.box(8, 31, zS, 10, ry, zS, mats.brickLight);
+  g.box(s(8), 2, s(28), A, s(31), s(68), mats.brick);
+  g.clearBox(s(11), 3, s(31), A, s(30), s(65));
+  g.clearBox(A - 4, 3, s(42), A + 6, s(25), s(56));
+  // Pitched slate roof over West annex
+  const annexHalfZ = s(22);
+  for (let dz = 0; dz <= annexHalfZ; dz += 1) {
+    const ry = s(31) + Math.floor((annexHalfZ - dz) * 0.68);
+    const zN = TCZ - dz;
+    const zS = TCZ + dz;
+    g.box(s(6), ry, zN, A, ry + 2, zN, dz % 4 === 0 ? mats.slateLight : mats.slateDark);
+    g.box(s(6), ry, zS, A, ry + 2, zS, dz % 4 === 0 ? mats.slateLight : mats.slateDark);
+    if (dz <= annexHalfZ - 3) {
+      g.box(s(8), s(31), zN, s(10), ry, zN, mats.brickLight);
+      g.box(s(8), s(31), zS, s(10), ry, zS, mats.brickLight);
     }
   }
-  g.box(6, 46, 47, A, 48, 49, mats.copper);
+  g.box(s(6), s(46), TCZ - 2, A, s(48), TCZ + 2, mats.copper);
 
-  // Two arched showcase windows on West annex wall (x = 8, z = 40 & 56)
-  for (const wz of [40, 56]) {
-    g.clearBox(7, 11, wz - 4, 11, 23, wz + 4);
-    g.box(7, 10, wz - 5, 9, 10, wz + 5, mats.quoin);
-    g.box(7, 24, wz - 5, 9, 24, wz + 5, mats.quoin);
+  // Two arched showcase windows on West annex wall
+  for (const wz of [s(40), s(56)]) {
+    g.clearBox(s(7), s(11), wz - 6, s(11), s(23), wz + 6);
+    g.box(s(7), s(10), wz - 8, s(9), s(10) + 1, wz + 8, mats.quoin);
+    g.box(s(7), s(24), wz - 8, s(9), s(24) + 1, wz + 8, mats.quoin);
   }
-  // Watchmaker's precision calibration bench inside West annex (z = 51..62)
-  g.box(12, 2, 51, 20, 8, 62, mats.walnut);
-  g.box(13, 9, 53, 18, 9, 60, mats.brass);
-  // Dry-carved stone & brass escapement oil-cooling trough (ZERO baked water voxels)
-  g.box(TROUGH.x0, 2, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.quoin);
+  // Watchmaker's precision calibration bench inside West annex
+  g.box(s(12), 3, s(51), s(20), s(8), s(62), mats.walnut);
+  g.box(s(13), s(9), s(53), s(18), s(9) + 1, s(60), mats.brass);
+  // Dry-carved stone & brass escapement oil-cooling trough
+  g.box(TROUGH.x0, 3, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.quoin);
   g.box(TROUGH.x0, TROUGH.rimY, TROUGH.z0, TROUGH.x1, TROUGH.rimY, TROUGH.z1, mats.brass);
-  g.clearBox(TROUGH.x0 + 2, TROUGH.floorY + 1, TROUGH.z0 + 2, TROUGH.x1 - 2, TROUGH.rimY + 2, TROUGH.z1 - 2);
-  g.box(TROUGH.x0 + 2, TROUGH.floorY, TROUGH.z0 + 2, TROUGH.x1 - 2, TROUGH.floorY, TROUGH.z1 - 2, mats.iron);
+  g.clearBox(TROUGH.x0 + 3, TROUGH.floorY + 1, TROUGH.z0 + 3, TROUGH.x1 - 3, TROUGH.rimY + 3, TROUGH.z1 - 3);
+  g.box(TROUGH.x0 + 3, TROUGH.floorY, TROUGH.z0 + 3, TROUGH.x1 - 3, TROUGH.floorY, TROUGH.z1 - 3, mats.iron);
 
   // =========================================================================
   // 5. EAST RIVETED COPPER THERMAL BOILER, HOLLOW SMOKESTACK & COGWHEELS
   // =========================================================================
-  // Riveted copper & brick boiler alcove (x = B..100, z = 40..56)
-  g.box(B, 1, 40, 100, 18, 56, mats.brick);
-  g.box(B + 2, 19, 42, 98, 28, 54, mats.copper);
-  // Open boiler firebox mouth facing South (+Z) with glowing embers
-  g.clearBox(BOILER_CX - 3, 3, 47, BOILER_CX + 3, 12, 57);
-  g.box(BOILER_CX - 2, 3, 47, BOILER_CX + 2, 5, 51, PAL.emberGlow, 'emissive_lamp');
-  // Tall iron smokestack rising to STACK_TOP = 112 with true hollow vertical flue
-  g.box(BOILER_CX - 4, 28, BOILER_CZ - 4, BOILER_CX + 4, STACK_TOP, BOILER_CZ + 4, mats.iron);
-  g.box(BOILER_CX - 5, STACK_TOP - 2, BOILER_CZ - 5, BOILER_CX + 5, STACK_TOP, BOILER_CZ + 5, mats.copper);
-  g.clearBox(BOILER_CX - 1, 6, BOILER_CZ - 1, BOILER_CX + 1, STACK_TOP + 3, BOILER_CZ + 1);
-  // Structural iron tie-braces anchoring smokestack to East tower wall
-  for (const by of [54, 82, 100]) {
-    g.box(B, by, BOILER_CZ - 2, BOILER_CX - 4, by + 2, BOILER_CZ + 2, mats.iron);
+  g.box(B, 2, s(40), s(100), s(18), s(56), mats.brick);
+  g.box(B + 3, s(19), s(42), s(98), s(28), s(54), mats.copper);
+  g.clearBox(BOILER_CX - 5, s(3), s(47), BOILER_CX + 5, s(12), s(57));
+  g.box(BOILER_CX - 3, s(3), s(47), BOILER_CX + 3, s(5), s(51), PAL.emberGlow, 'emissive_lamp');
+  // Tall iron smokestack with true hollow vertical flue
+  g.box(BOILER_CX - 6, s(28), BOILER_CZ - 6, BOILER_CX + 6, STACK_TOP, BOILER_CZ + 6, mats.iron);
+  g.box(BOILER_CX - 8, STACK_TOP - 3, BOILER_CZ - 8, BOILER_CX + 8, STACK_TOP, BOILER_CZ + 8, mats.copper);
+  g.clearBox(BOILER_CX - 2, s(6), BOILER_CZ - 2, BOILER_CX + 2, STACK_TOP + 4, BOILER_CZ + 2);
+  for (const by of [s(54), s(82), s(100)]) {
+    g.box(B, by, BOILER_CZ - 3, BOILER_CX - 6, by + 3, BOILER_CZ + 3, mats.iron);
   }
   // Exterior interlocking brass escapement cogwheels on 2F East tower wall
-  g.box(B + 1, 46, 30, B + 2, 58, 42, mats.brass);
-  g.clearBox(B + 1, 49, 33, B + 2, 55, 39);
-  g.box(B + 1, 51, 35, B + 3, 53, 37, mats.iron);
+  g.box(B + 2, s(46), s(30), B + 4, s(58), s(42), mats.brass);
+  g.clearBox(B + 2, s(49), s(33), B + 4, s(55), s(39));
+  g.box(B + 2, s(51), s(35), B + 5, s(53), s(37), mats.iron);
 
   // =========================================================================
   // 6. 2F PENDULUM SIGHT-WINDOW, 3F FOUR-FACED CHRONOMETER DIALS & 4F BELFRY
   // =========================================================================
-  // 2F South tall leaded pendulum sight-window (cx = TCX, y = 39..62, z = D)
-  g.clearBox(TCX - 5, 39, D - 2, TCX + 5, 62, D + 2);
-  g.box(TCX - 6, 38, D - 1, TCX + 6, 38, D + 2, mats.brass);
-  g.box(TCX - 6, 63, D - 1, TCX + 6, 63, D + 2, mats.brass);
-  // 2F North tall workshop window (cx = TCX, y = 42..58, z = C)
-  g.clearBox(TCX - 5, 42, C - 2, TCX + 5, 58, C + 2);
-  g.box(TCX - 6, 41, C - 2, TCX + 6, 41, C + 1, mats.quoin);
-  g.box(TCX - 6, 59, C - 2, TCX + 6, 59, C + 1, mats.quoin);
+  g.clearBox(TCX - 8, s(39), D - 4, TCX + 8, s(62), D + 4);
+  g.box(TCX - 10, s(38), D - 2, TCX + 10, s(38) + 1, D + 3, mats.brass);
+  g.box(TCX - 10, s(63), D - 2, TCX + 10, s(63) + 1, D + 3, mats.brass);
+  archRing(frontStamp, {
+    center: TCX, spring: s(55), radius: 9, thickness: 3, depth: 3,
+    stone: mats.brass, joint: mats.iron, key: mats.gold,
+  });
+  // 2F North tall workshop window
+  g.clearBox(TCX - 8, s(42), C - 4, TCX + 8, s(58), C + 4);
+  g.box(TCX - 10, s(41), C - 3, TCX + 10, s(41) + 1, C + 2, mats.quoin);
+  g.box(TCX - 10, s(59), C - 3, TCX + 10, s(59) + 1, C + 2, mats.quoin);
 
-  // 3F Four-Faced Luminous Chronometer Clock Dials (cy = 85)
-  drawChronometerDialNS(g, TCX, 85, D, 1, mats);
-  drawChronometerDialNS(g, TCX, 85, C, -1, mats);
-  drawChronometerDialEW(g, A, 85, TCZ, -1, mats);
-  drawChronometerDialEW(g, B, 85, TCZ, 1, mats);
+  // 3F Four-Faced Luminous Chronometer Clock Dials
+  drawChronometerDialNS(g, TCX, s(85), D, 1, mats);
+  drawChronometerDialNS(g, TCX, s(85), C, -1, mats);
+  drawChronometerDialEW(g, A, s(85), TCZ, -1, mats);
+  drawChronometerDialEW(g, B, s(85), TCZ, 1, mats);
 
-  // 4F Open-Arched Belfry Frame (no flat walkable deck — open crossed iron bell-frame over 3F)
-  const BX0 = A + 6; // 38
-  const BX1 = B - 6; // 78
-  const BZ0 = C + 6; // 26
-  const BZ1 = D - 6; // 70
-  // Perimeter belfry cornice ring bridging tower walls solidly to belfry piers (open central chime well)
-  g.box(A, PLATE - 1, C, B, PLATE + 2, D, mats.quoin);
-  g.clearBox(BX0 + 3, PLATE - 1, BZ0 + 3, BX1 - 3, PLATE + 2, BZ1 - 3);
+  // 4F Open-Arched Belfry Frame
+  const BX0 = A + s(6);
+  const BX1 = B - s(6);
+  const BZ0 = C + s(6);
+  const BZ1 = D - s(6);
+  g.box(A, PLATE - 2, C, B, PLATE + 3, D, mats.quoin);
+  g.clearBox(BX0 + 5, PLATE - 2, BZ0 + 5, BX1 - 5, PLATE + 3, BZ1 - 5);
   for (const px of [BX0, BX1]) {
     for (const pz of [BZ0, BZ1]) {
-      g.box(px - 2, PLATE + 2, pz - 2, px + 2, BELFRY_TOP, pz + 2, mats.ashlarLight);
-      g.box(px - 1, PLATE + 2, pz - 1, px + 1, BELFRY_TOP + 2, pz + 1, mats.iron);
+      g.box(px - 3, PLATE + 3, pz - 3, px + 3, BELFRY_TOP, pz + 3, mats.ashlarLight);
+      g.box(px - 2, PLATE + 3, pz - 2, px + 2, BELFRY_TOP + 3, pz + 2, mats.iron);
     }
   }
-  // Belfry arch lintel ring & overhead iron bell-suspension crossbeam at gy = 121..123
-  g.box(BX0 - 2, BELFRY_TOP - 2, BZ0 - 2, BX1 + 2, BELFRY_TOP, BZ0 + 2, mats.iron);
-  g.box(BX0 - 2, BELFRY_TOP - 2, BZ1 - 2, BX1 + 2, BELFRY_TOP, BZ1 + 2, mats.iron);
-  g.box(BX0 - 2, BELFRY_TOP - 2, BZ0 - 2, BX0 + 2, BELFRY_TOP, BZ1 + 2, mats.iron);
-  g.box(BX1 - 2, BELFRY_TOP - 2, BZ0 - 2, BX1 + 2, BELFRY_TOP, BZ1 + 2, mats.iron);
-  g.box(BX0, BELFRY_TOP - 3, TCZ - 2, BX1, BELFRY_TOP - 1, TCZ + 2, mats.iron);
+  // Belfry arch lintel ring & overhead iron bell-suspension crossbeam
+  g.box(BX0 - 3, BELFRY_TOP - 3, BZ0 - 3, BX1 + 3, BELFRY_TOP, BZ0 + 3, mats.iron);
+  g.box(BX0 - 3, BELFRY_TOP - 3, BZ1 - 3, BX1 + 3, BELFRY_TOP, BZ1 + 3, mats.iron);
+  g.box(BX0 - 3, BELFRY_TOP - 3, BZ0 - 3, BX0 + 3, BELFRY_TOP, BZ1 + 3, mats.iron);
+  g.box(BX1 - 3, BELFRY_TOP - 3, BZ0 - 3, BX1 + 3, BELFRY_TOP, BZ1 + 3, mats.iron);
+  g.box(BX0, BELFRY_TOP - 5, TCZ - 3, BX1, BELFRY_TOP - 2, TCZ + 3, mats.iron);
 
-  // Ribbed Verdigris-Copper Dome (gy = 125..144) & Astronomical Brass Spire (gy = 145..154)
-  for (let dy = 0; dy <= 18; dy += 1) {
-    const t = dy / 18;
-    const rad = Math.max(2, Math.round(20 * Math.cos(t * Math.PI * 0.46)));
-    g.box(TCX - rad, BELFRY_TOP + 1 + dy, TCZ - rad, TCX + rad, BELFRY_TOP + 1 + dy, TCZ + rad, dy % 4 === 0 ? mats.brass : mats.verdigris);
-    if (rad > 8) {
-      g.clearBox(TCX - rad + 4, BELFRY_TOP + 1 + dy, TCZ - rad + 4, TCX + rad - 4, BELFRY_TOP + 1 + dy, TCZ + rad - 4);
+  // Ribbed Verdigris-Copper Dome & Astronomical Brass Spire
+  const domeSteps = s(18); // 29
+  for (let dy = 0; dy <= domeSteps; dy += 1) {
+    const t = dy / domeSteps;
+    const rad = Math.max(3, Math.round(s(20) * Math.cos(t * Math.PI * 0.46)));
+    g.box(TCX - rad, BELFRY_TOP + 1 + dy, TCZ - rad, TCX + rad, BELFRY_TOP + 1 + dy, TCZ + rad, dy % 6 === 0 ? mats.brass : mats.verdigris);
+    if (rad > 12) {
+      g.clearBox(TCX - rad + 6, BELFRY_TOP + 1 + dy, TCZ - rad + 6, TCX + rad - 6, BELFRY_TOP + 1 + dy, TCZ + rad - 6);
     }
   }
   // Astronomical brass finial & cross-arm weathervane at dome apex
-  g.box(TCX - 1, 144, TCZ - 1, TCX + 1, 154, TCZ + 1, mats.brass);
-  g.box(TCX - 5, 149, TCZ, TCX + 5, 150, TCZ, mats.gold);
-  g.box(TCX, 149, TCZ - 5, TCX, 150, TCZ + 5, mats.gold);
+  g.box(TCX - 2, s(144), TCZ - 2, TCX + 2, s(154), TCZ + 2, mats.brass);
+  g.box(TCX - 8, s(149), TCZ - 1, TCX + 8, s(150), TCZ + 1, mats.gold);
+  g.box(TCX - 1, s(149), TCZ - 8, TCX + 1, s(150), TCZ + 8, mats.gold);
 
   // =========================================================================
   // 7. COMPLIANT GLASS PANES & BRACKET-SUPPORTED EXPEDITION PENNANTS
   // =========================================================================
   const glassPanes = Object.freeze([
-    // West watchmaker annex showcase windows (2 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(8), toLocalY(17), toLocalZ(40)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.36 }),
-    Object.freeze({ position: Object.freeze([toLocalX(8), toLocalY(17), toLocalZ(56)]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.36 }),
-    // 2F South pendulum sight-window & North workshop window (2 panes)
-    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(50.5), toLocalZ(D)]), size: Object.freeze([1.0, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0xdce6ee, opacity: 0.28 }),
-    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(50), toLocalZ(C)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdce6ee, opacity: 0.32 }),
-    // 3F Four-faced luminous chronometer clock dials (4 protective glass covers)
-    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(85), toLocalZ(D + 0.5)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.dialGlow, opacity: 0.24 }),
-    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(85), toLocalZ(C - 0.5)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.dialGlow, opacity: 0.24 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A - 0.5), toLocalY(85), toLocalZ(TCZ)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.24 }),
-    Object.freeze({ position: Object.freeze([toLocalX(B + 0.5), toLocalY(85), toLocalZ(TCZ)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.24 }),
+    Object.freeze({ position: Object.freeze([toLocalX(s(8)), toLocalY(s(17)), toLocalZ(s(40))]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(s(8)), toLocalY(s(17)), toLocalZ(s(56))]), size: Object.freeze([0.8, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.36 }),
+    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(s(50.5)), toLocalZ(D)]), size: Object.freeze([1.0, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0xdce6ee, opacity: 0.28 }),
+    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(s(50)), toLocalZ(C)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0xdce6ee, opacity: 0.32 }),
+    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(s(85)), toLocalZ(D + 1)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.dialGlow, opacity: 0.24 }),
+    Object.freeze({ position: Object.freeze([toLocalX(TCX), toLocalY(s(85)), toLocalZ(C - 1)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.dialGlow, opacity: 0.24 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A - 1), toLocalY(s(85)), toLocalZ(TCZ)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.24 }),
+    Object.freeze({ position: Object.freeze([toLocalX(B + 1), toLocalY(s(85)), toLocalZ(TCZ)]), size: Object.freeze([1.5, 1.5]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: PAL.dialGlow, opacity: 0.24 }),
   ]);
 
-  // 2 Expedition Heraldic Pennants pinned strictly below solid iron arms at gy = 30 (top = 2.95m < 3.00m)
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(39), 2.40, toLocalZ(D + 2.5)]),
+      position: Object.freeze([toLocalX(s(39)), 2.40, toLocalZ(D + 4)]),
       size: Object.freeze([0.55, 1.1]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',
@@ -785,7 +774,7 @@ function buildBellhouseVoxels() {
       phase: 0.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(77), 2.40, toLocalZ(D + 2.5)]),
+      position: Object.freeze([toLocalX(s(77)), 2.40, toLocalZ(D + 4)]),
       size: Object.freeze([0.55, 1.1]),
       rotation: Object.freeze([0, 0, 0]),
       pin: 'top',

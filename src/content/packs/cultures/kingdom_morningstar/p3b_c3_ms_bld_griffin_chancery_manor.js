@@ -24,14 +24,19 @@
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c3_ms_bld_griffin_chancery_manor';
 
-const VS = 0.08; // 80mm Morningstar white-stone & half-timber manor lattice (14.08m x 11.84m x 11.84m)
+const OLD_VS = 0.08;
+const VS = 0.0625; // 62.5mm unified Variant B Morningstar white-stone & half-timber manor lattice
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const W = 176;
 const H = 148;
 const D = 148;
+const FINE_W = Math.round(W * SCALE); // 225
+const FINE_H = Math.round(H * SCALE); // 189
+const FINE_D = Math.round(D * SCALE); // 189
 
 const A = 26; // Main manor West outer wall
 const B = 132; // Main manor East outer wall
@@ -58,14 +63,14 @@ const DOOR_HALF = 12; // 25 voxels = 2.00m clear width (>= 1.8m)
 const DOOR_H = 34; // 34 voxels = 2.72m clear height (>= 2.5m)
 
 const r4 = (n) => +n.toFixed(4);
-const toM = (cells) => r4(cells * VS);
+const toM = (cells) => r4(cells * OLD_VS);
 
 // Symmetric courtyard cobble base: minX = 12, maxX = 164 => center = 88.5; minZ = 12, maxZ = 136 => 74.5
 const NOMINAL_CX = 88.5;
 const NOMINAL_CZ = 74.5;
-const lx = (gx) => r4((gx - NOMINAL_CX) * VS);
-const ly = (gy) => r4(gy * VS);
-const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
+const lx = (gx) => r4((gx - NOMINAL_CX) * OLD_VS);
+const ly = (gy) => r4(gy * OLD_VS);
+const lz = (gz) => r4((gz - NOMINAL_CZ) * OLD_VS);
 
 const VANE_NODE = 'chancery_griffin_weathervane';
 const LANTERN_NODE = 'chancery_portico_lantern';
@@ -366,15 +371,71 @@ const COL = Object.freeze({
   hearthGlow: 0xff7e28,
 });
 
-function measureOccupiedBounds(g) {
-  let minX = W;
+const PAINT_MAP = new Map([
+  [COL.plinthStone, paint('ashlar', COL.plinthStone)],
+  [COL.quoin, paint('ashlar', COL.quoin)],
+  [COL.ashlar, paint('ashlar', COL.ashlar)],
+  [COL.ashlarAlt, paint('ashlar', COL.ashlarAlt)],
+  [COL.plaster, paint('plaster', COL.plaster)],
+  [COL.cobble, paint('ashlar', COL.cobble)],
+  [COL.darkOak, paint('timber', COL.darkOak)],
+  [COL.floorOak, paint('timber', COL.floorOak)],
+  [COL.royalBlueRoof, paint('tile', COL.royalBlueRoof)],
+  [COL.royalBlueDark, paint('tile', COL.royalBlueDark)],
+  [COL.crimsonTrim, paint('plaster', COL.crimsonTrim)],
+  [COL.azureShutter, paint('timber', COL.azureShutter)],
+  [COL.gildedGold, paint('metal', COL.gildedGold)],
+  [COL.iron, paint('metal', COL.iron)],
+  [COL.brick, paint('ashlar', COL.brick)],
+  [COL.foliage, paint('thatch', COL.foliage)],
+]);
+
+function resolvePaint(color) {
+  if (typeof color === 'number' && PAINT_MAP.has(color)) return PAINT_MAP.get(color);
+  return color;
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    dimX: W,
+    dimY: H,
+    dimZ: D,
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, resolvePaint(color), key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
+}
+
+function measureOccupiedBounds(fg) {
+  const fw = fg.dimX;
+  const fh = fg.dimY;
+  const fd = fg.dimZ;
+  let minX = fw;
   let maxX = -1;
-  let minZ = D;
+  let minZ = fd;
   let maxZ = -1;
-  for (let y = 0; y < H; y += 1) {
-    for (let z = 0; z < D; z += 1) {
-      for (let x = 0; x < W; x += 1) {
-        if (g.get(x, y, z)) {
+  for (let y = 0; y < fh; y += 1) {
+    for (let z = 0; z < fd; z += 1) {
+      for (let x = 0; x < fw; x += 1) {
+        if (fg.get(x, y, z)) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (z < minZ) minZ = z;
@@ -449,7 +510,8 @@ function addManorWindowX(g, z0, z1, y0, y1, wallX, outDir, rawPanes) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const rawPanes = [];
   const rawCloths = [];
 
@@ -751,13 +813,49 @@ export function build(id = entryId, ctx = {}) {
   g.clearBox(MID_X - DOOR_HALF, FLOOR1_TOP, C - 4, MID_X + DOOR_HALF, FLOOR1_TOP + DOOR_H - 1, C + 5);
 
   // Exact occupied center alignment so glassPanes & clothParts align 1:1 with mesh buffers
-  const occ = measureOccupiedBounds(g);
+  // Native 6.25cm ArchitecturalRelief & fine cornice detailing directly on fg
+  const fA = Math.round(A * SCALE); // 33
+  const fB = Math.round((B + 1) * SCALE) - 1; // 169
+  const fC = Math.round(C * SCALE); // 36
+  const fDWall = Math.round((D_WALL + 1) * SCALE) - 1; // 133
+  const fMidX = Math.round(MID_X * SCALE); // 101
+  const fMidZ = Math.round(MID_Z * SCALE); // 84
+  const fPlate = Math.round(PLATE * SCALE); // 97
+  const pQuoin = PAINT_MAP.get(COL.quoin);
+  const pAshlar = PAINT_MAP.get(COL.ashlar);
+  const pPlinth = PAINT_MAP.get(COL.plinthStone);
+  const pGold = PAINT_MAP.get(COL.gildedGold);
+  const pOak = PAINT_MAP.get(COL.darkOak);
+
+  const fSouth = wallFrame(fg, 'front', fDWall);
+  const fNorth = wallFrame(fg, 'rear', fC);
+  const fWest = wallFrame(fg, 'left', fA);
+  const fEast = wallFrame(fg, 'right', fB);
+  steppedPier(fSouth, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pQuoin, trim: pAshlar });
+  steppedPier(fSouth, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pQuoin, trim: pAshlar });
+  steppedPier(fNorth, { center: fA + 4, base: 3, spring: fPlate - 4, half: 3, stone: pQuoin, trim: pAshlar });
+  steppedPier(fNorth, { center: fB - 4, base: 3, spring: fPlate - 4, half: 3, stone: pQuoin, trim: pAshlar });
+  archRing(fSouth, { center: fMidX, spring: 32, radius: 15, thickness: 3, depth: 3, stone: pQuoin, joint: pPlinth, key: pGold });
+  archRing(fNorth, { center: fMidX, spring: 32, radius: 15, thickness: 3, depth: 3, stone: pQuoin, joint: pPlinth, key: pGold });
+  archRing(fWest, { center: fMidZ, spring: 56, radius: 8, thickness: 2, depth: 2, stone: pQuoin, joint: pPlinth, key: pGold });
+  archRing(fEast, { center: fMidZ, spring: 56, radius: 8, thickness: 2, depth: 2, stone: pQuoin, joint: pPlinth, key: pGold });
+
+  // Fine 6.25cm dark-oak eave corbel dentils along North & South cornices
+  for (let fx = fA + 4; fx <= fB - 4; fx += 7) {
+    fg.box(fx, fPlate - 3, fDWall + 1, fx + 2, fPlate - 1, fDWall + 3, pOak);
+    fg.box(fx, fPlate - 3, fC - 3, fx + 2, fPlate - 1, fC - 1, pOak);
+  }
+  // Re-clear South & North portals so passage remains 100% open
+  g.clearBox(MID_X - DOOR_HALF, FLOOR1_TOP, D_WALL - 5, MID_X + DOOR_HALF, FLOOR1_TOP + DOOR_H - 1, D_WALL + 4);
+  g.clearBox(MID_X - DOOR_HALF, FLOOR1_TOP, C - 4, MID_X + DOOR_HALF, FLOOR1_TOP + DOOR_H - 1, C + 5);
+
+  const occ = measureOccupiedBounds(fg);
   const centerX = (occ.minX + occ.maxX + 1) * 0.5;
   const centerZ = (occ.minZ + occ.maxZ + 1) * 0.5;
   const toLocal = (gx, gy, gz) => Object.freeze([
-    r4((gx - centerX) * VS),
-    r4(gy * VS),
-    r4((gz - centerZ) * VS),
+    r4((gx * SCALE - centerX) * VS),
+    r4(gy * OLD_VS),
+    r4((gz * SCALE - centerZ) * VS),
   ]);
 
   const glassPanes = Object.freeze(
@@ -790,9 +888,9 @@ export function build(id = entryId, ctx = {}) {
     waterLayout: WATER_LAYOUT_V2,
   });
 
-  ctx.inspectGrid?.(g, 'root');
+  ctx.inspectGrid?.(fg, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     interiorMode: 'procedural',
     interiorMeta,
     facadePlan,

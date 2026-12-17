@@ -1,19 +1,20 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Unified Variant B 0.0625m Relief Craft):
  * `c11_trp_magma_shield_basalt_shelter` - 熔岩隔热石帐 (Magma Stratum Insulated Basalt Shelter).
  *
- * Architectural craft:
+ * Architectural craft (`VS = 0.0625m`, grounded at `y = 0`):
  *  1. Ground-flush stepped volcanic basalt blast plinth (`y = 0`, `groundOffsetY = 0`)
  *     with sloped thermal embankments, front `+Z` broad basalt approach stairs, iron-grated
  *     magma-fissure heat vents (`emissive_glow` >= 2x2x2), and a rear dry-cavity carved
  *     basalt cooling basin fed by a bronze condenser return spout (ZERO baked water_surface
  *     voxels; pool & spout pour declared via static top-level `waterLayout` v2).
  *  2. Double-walled basalt ashlar and pale mica-insulated thermal bunker (`+Z` main blast
- *     portal) with four complete facades, angled corner heat-shield buttresses, 8 iron-framed
- *     armored mica-glass viewport panes (`glassPanes`), recessed cyan cooling rune shields
- *     (`emissive_rune` >= 2x2x2), bronze-ribbed vaulted basalt roof, and a central thermal
- *     exhaust cupola housing a glowing heat-dissipation beacon core (`detached_cells = 0`).
+ *     portal) sculpted with `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`),
+ *     alternating corner heat-shield buttress quoins, 8 iron-framed armored mica-glass
+ *     viewport panes (`glassPanes`) with arch brow rings and recessed sills, recessed cyan
+ *     cooling rune shields (`emissive_rune`), bronze-ribbed vaulted basalt roof with eave
+ *     corbels, and a central louvered thermal exhaust cupola housing a glowing beacon core.
  *  3. Interior expedition refuge with double-tier bunks, heat-resistant gear workbench, and
  *     central mica-and-bronze cooling console; 6 water-soaked canvas curtains and thermal
  *     warning banners (`clothParts`); and 4 pivot-centered local-space `kineticParts`
@@ -22,24 +23,25 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c11_trp_magma_shield_basalt_shelter';
 
-const VS = 0.1;
-const DIM_X = 124;
-const DIM_Y = 78;
-const DIM_Z = 104;
+const VS = 0.0625;
+const DIM_X = 200;
+const DIM_Y = 128;
+const DIM_Z = 168;
 
-// Exact occupied bounds: x = 4..119 (11.6m), z = 4..99 (9.6m)
-const OCC_X0 = 4;
-const OCC_X1 = 119;
-const OCC_Z0 = 4;
-const OCC_Z1 = 99;
+// Exact occupied bounds: x = 6..191 (11.625m), z = 6..159 (9.625m)
+const OCC_X0 = 6;
+const OCC_X1 = 191;
+const OCC_Z0 = 6;
+const OCC_Z1 = 159;
 
-const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 62.0
-const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 52.0
-const CX = 62;
-const CZ = 52;
+const CENTER_X = (OCC_X0 + OCC_X1 + 1) / 2; // 99.0
+const CENTER_Z = (OCC_Z0 + OCC_Z1 + 1) / 2; // 83.0
+const CX = 99;
+const CZ = 83;
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -67,9 +69,8 @@ const P_ROOF_BASALT = paint('tile', 0x30363f);
 const P_ROOF_BRONZE = paint('tile', 0x8a6434);
 const P_TIMBER_BUNK = paint('timber', 0x6b4c35);
 const P_BEDDING_COOL = paint('silk', 0x4e7a82);
-const P_CANVAS_WET = paint('silk', 0x456b73);
 const P_MAGMA_GLOW = paint('metal', 0xff7b29);
-const P_COLD_RUNE = paint('metal', 0x52e5ff);
+const P_COLD_RUNE = paint('glaze', 0x52e5ff);
 
 export const spec = Object.freeze({
   id: entryId,
@@ -89,25 +90,25 @@ export const spec = Object.freeze({
 });
 
 export const facadePlan = Object.freeze({
-  a: 18,
-  b: 105,
-  c: 24,
-  d: 81,
+  a: 29,
+  b: 168,
+  c: 38,
+  d: 130,
   mid: CX,
-  grade: 5,
-  plate: 44,
+  grade: 8,
+  plate: 70,
 });
 
 export const interiorMeta = Object.freeze({
   interiorMode: 'procedural',
   floors: 1,
-  storyHeightsMeters: Object.freeze([3.9]),
+  storyHeightsMeters: Object.freeze([3.875]),
   plan: facadePlan,
   door: Object.freeze({
     face: 'front',
     x: 0,
     y: 0.5,
-    z: toLocalZ(81),
+    z: toLocalZ(130),
     widthMeters: 2.0,
     heightMeters: 2.6,
   }),
@@ -117,7 +118,7 @@ export const interiorMeta = Object.freeze({
       name: '熔岩隔热庇护主厅',
       story: 1,
       floorY: 0.5,
-      ceilingY: 4.4,
+      ceilingY: 4.375,
       bounds: Object.freeze({ minX: -3.9, maxX: 3.9, minZ: -2.4, maxZ: 2.4 }),
     }),
   ]),
@@ -130,14 +131,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'thermal_cooling_basin',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(48), toLocalZ(11)]),
-        Object.freeze([toLocalX(75), toLocalZ(11)]),
-        Object.freeze([toLocalX(75), toLocalZ(19)]),
-        Object.freeze([toLocalX(48), toLocalZ(19)]),
+        Object.freeze([toLocalX(77), toLocalZ(18)]),
+        Object.freeze([toLocalX(120), toLocalZ(18)]),
+        Object.freeze([toLocalX(120), toLocalZ(30)]),
+        Object.freeze([toLocalX(77), toLocalZ(30)]),
       ]),
-      bottomY: toLocalY(3),
-      levelY: toLocalY(8),
-      rimY: toLocalY(11),
+      bottomY: toLocalY(5),
+      levelY: toLocalY(13),
+      rimY: toLocalY(18),
       waveM: 0.018,
     }),
   ]),
@@ -145,9 +146,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'condenser_return_spout',
       kind: 'pour',
-      source: Object.freeze([toLocalX(61.5), toLocalY(13), toLocalZ(19)]),
+      source: Object.freeze([toLocalX(98.5), toLocalY(21), toLocalZ(30)]),
       receiver: 'thermal_cooling_basin',
-      landingXZ: Object.freeze([toLocalX(61.5), toLocalZ(16)]),
+      landingXZ: Object.freeze([toLocalX(98.5), toLocalZ(25)]),
       widthM: 0.22,
     }),
   ]),
@@ -155,24 +156,24 @@ export const waterLayout = Object.freeze({
 
 // ---- Glass Panes (8 iron-framed armored mica-glass viewports across all 4 facades, 2-element positive size) ----
 export const glassPanes = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(35), toLocalY(23), toLocalZ(78.5)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(88), toLocalY(23), toLocalZ(78.5)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(35), toLocalY(23), toLocalZ(26.5)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(88), toLocalY(23), toLocalZ(26.5)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(20.5), toLocalY(23), toLocalZ(42)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(20.5), toLocalY(23), toLocalZ(63)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(102.5), toLocalY(23), toLocalZ(42)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
-  Object.freeze({ position: Object.freeze([toLocalX(102.5), toLocalY(23), toLocalZ(63)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(56), toLocalY(37), toLocalZ(126)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(141), toLocalY(37), toLocalZ(126)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 0, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(56), toLocalY(37), toLocalZ(42)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(141), toLocalY(37), toLocalZ(42)]), size: Object.freeze([1.4, 0.9]), rotation: Object.freeze([0, 3.1416, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(37), toLocalZ(67)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(33), toLocalY(37), toLocalZ(101)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(164), toLocalY(37), toLocalZ(67)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
+  Object.freeze({ position: Object.freeze([toLocalX(164), toLocalY(37), toLocalZ(101)]), size: Object.freeze([1.3, 0.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x7ce3f5, opacity: 0.46 }),
 ]);
 
 // ---- Cloth Parts (6 water-soaked fireproof canvas curtains & thermal warning pennants) ----
 export const clothParts = Object.freeze([
-  Object.freeze({ position: Object.freeze([toLocalX(55.5), toLocalY(31), toLocalZ(82.2)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.06, phase: 0.0 }),
-  Object.freeze({ position: Object.freeze([toLocalX(67.5), toLocalY(31), toLocalZ(82.2)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.06, phase: 1.4 }),
-  Object.freeze({ position: Object.freeze([toLocalX(44), toLocalY(34), toLocalZ(91.6)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb05c2e, pin: 'top', amplitude: 0.09, phase: 2.2 }),
-  Object.freeze({ position: Object.freeze([toLocalX(79), toLocalY(34), toLocalZ(91.6)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb05c2e, pin: 'top', amplitude: 0.09, phase: 3.5 }),
-  Object.freeze({ position: Object.freeze([toLocalX(17), toLocalY(35), toLocalZ(52)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.08, phase: 4.1 }),
-  Object.freeze({ position: Object.freeze([toLocalX(106), toLocalY(35), toLocalZ(52)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.08, phase: 5.2 }),
+  Object.freeze({ position: Object.freeze([toLocalX(89), toLocalY(50), toLocalZ(131.5)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.06, phase: 0.0 }),
+  Object.freeze({ position: Object.freeze([toLocalX(108), toLocalY(50), toLocalZ(131.5)]), size: Object.freeze([0.85, 2.3]), rotation: Object.freeze([0, 0, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.06, phase: 1.4 }),
+  Object.freeze({ position: Object.freeze([toLocalX(70), toLocalY(54), toLocalZ(146.5)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb05c2e, pin: 'top', amplitude: 0.09, phase: 2.2 }),
+  Object.freeze({ position: Object.freeze([toLocalX(126), toLocalY(54), toLocalZ(146.5)]), size: Object.freeze([0.65, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0xb05c2e, pin: 'top', amplitude: 0.09, phase: 3.5 }),
+  Object.freeze({ position: Object.freeze([toLocalX(27), toLocalY(56), toLocalZ(83)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, -1.5708, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.08, phase: 4.1 }),
+  Object.freeze({ position: Object.freeze([toLocalX(170), toLocalY(56), toLocalZ(83)]), size: Object.freeze([0.7, 1.9]), rotation: Object.freeze([0, 1.5708, 0]), tint: 0x456b73, pin: 'top', amplitude: 0.08, phase: 5.2 }),
 ]);
 
 // ---- Kinetic Parts (4 pivot-centered local-space child bones, ZERO double-offset) ----
@@ -183,8 +184,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(52), toLocalY(18), toLocalZ(78.5)]),
-    position: Object.freeze([toLocalX(52), toLocalY(18), toLocalZ(78.5)]),
+    pivot: Object.freeze([toLocalX(83), toLocalY(29), toLocalZ(126)]),
+    position: Object.freeze([toLocalX(83), toLocalY(29), toLocalZ(126)]),
     rangeRad: 1.55,
     speed: 1.4,
   }),
@@ -193,8 +194,8 @@ export const kineticParts = Object.freeze([
     node: 'roof_heat_exhaust_fan',
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(62), toLocalY(68), toLocalZ(52)]),
-    position: Object.freeze([toLocalX(62), toLocalY(68), toLocalZ(52)]),
+    pivot: Object.freeze([toLocalX(CX), toLocalY(109), toLocalZ(CZ)]),
+    position: Object.freeze([toLocalX(CX), toLocalY(109), toLocalZ(CZ)]),
     rangeRad: 6.28,
     speed: 1.85,
   }),
@@ -203,8 +204,8 @@ export const kineticParts = Object.freeze([
     node: 'front_beacon_lantern_left',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(46.5), toLocalY(34), toLocalZ(88)]),
-    position: Object.freeze([toLocalX(46.5), toLocalY(34), toLocalZ(88)]),
+    pivot: Object.freeze([toLocalX(74), toLocalY(54), toLocalZ(141)]),
+    position: Object.freeze([toLocalX(74), toLocalY(54), toLocalZ(141)]),
     rangeRad: 0.14,
     speed: 1.35,
   }),
@@ -213,8 +214,8 @@ export const kineticParts = Object.freeze([
     node: 'front_beacon_lantern_right',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(76.5), toLocalY(34), toLocalZ(88)]),
-    position: Object.freeze([toLocalX(76.5), toLocalY(34), toLocalZ(88)]),
+    pivot: Object.freeze([toLocalX(122), toLocalY(54), toLocalZ(141)]),
+    position: Object.freeze([toLocalX(122), toLocalY(54), toLocalZ(141)]),
     rangeRad: 0.14,
     speed: 1.48,
   }),
@@ -234,12 +235,12 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_blast_door', toLocalX(62), toLocalY(5), toLocalZ(90), toLocalX(62), toLocalY(5), toLocalZ(82), toLocalX(62), toLocalY(5), toLocalZ(70), 'blast_shield_door'),
-    makeSocket('sock_thermal_console', toLocalX(62), toLocalY(5), toLocalZ(56), toLocalX(62), toLocalY(5), toLocalZ(48), toLocalX(62), toLocalY(5), toLocalZ(58), 'roof_heat_exhaust_fan'),
-    makeSocket('sock_refuge_bunk', toLocalX(40), toLocalY(5), toLocalZ(52), toLocalX(33), toLocalY(5), toLocalZ(52), toLocalX(42), toLocalY(5), toLocalZ(52)),
-    makeSocket('sock_gear_workbench', toLocalX(84), toLocalY(5), toLocalZ(52), toLocalX(90), toLocalY(5), toLocalZ(52), toLocalX(82), toLocalY(5), toLocalZ(52)),
-    makeSocket('sock_cooling_basin', toLocalX(42), toLocalY(5), toLocalZ(15), toLocalX(47), toLocalY(5), toLocalZ(15), toLocalX(38), toLocalY(5), toLocalZ(15)),
-    makeSocket('sock_porch_beacon', toLocalX(50), toLocalY(5), toLocalZ(90), toLocalX(48), toLocalY(5), toLocalZ(87), toLocalX(52), toLocalY(5), toLocalZ(93)),
+    makeSocket('sock_blast_door', toLocalX(CX), toLocalY(8), toLocalZ(144), toLocalX(CX), toLocalY(8), toLocalZ(131), toLocalX(CX), toLocalY(8), toLocalZ(112), 'blast_shield_door'),
+    makeSocket('sock_thermal_console', toLocalX(CX), toLocalY(8), toLocalZ(90), toLocalX(CX), toLocalY(8), toLocalZ(77), toLocalX(CX), toLocalY(8), toLocalZ(93), 'roof_heat_exhaust_fan'),
+    makeSocket('sock_refuge_bunk', toLocalX(64), toLocalY(8), toLocalZ(CZ), toLocalX(53), toLocalY(8), toLocalZ(CZ), toLocalX(67), toLocalY(8), toLocalZ(CZ)),
+    makeSocket('sock_gear_workbench', toLocalX(134), toLocalY(8), toLocalZ(CZ), toLocalX(144), toLocalY(8), toLocalZ(CZ), toLocalX(131), toLocalY(8), toLocalZ(CZ)),
+    makeSocket('sock_cooling_basin', toLocalX(67), toLocalY(8), toLocalZ(24), toLocalX(75), toLocalY(8), toLocalZ(24), toLocalX(61), toLocalY(8), toLocalZ(24)),
+    makeSocket('sock_porch_beacon', toLocalX(80), toLocalY(8), toLocalZ(144), toLocalX(77), toLocalY(8), toLocalZ(139), toLocalX(83), toLocalY(8), toLocalZ(149)),
   ]),
 });
 
@@ -252,38 +253,38 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_blast_door',
       node: 'blast_shield_door',
-      at: Object.freeze([toLocalX(62), toLocalY(18), toLocalZ(78.5)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(29), toLocalZ(126)]),
     }),
     Object.freeze({
       id: 'port_thermal_core_control',
       kind: 'control',
       socket: 'sock_thermal_console',
       node: 'roof_heat_exhaust_fan',
-      at: Object.freeze([toLocalX(62), toLocalY(16), toLocalZ(43)]),
+      at: Object.freeze([toLocalX(CX), toLocalY(26), toLocalZ(69)]),
     }),
     Object.freeze({
       id: 'port_refuge_bunk',
       kind: 'seat',
       socket: 'sock_refuge_bunk',
-      at: Object.freeze([toLocalX(30), toLocalY(10), toLocalZ(52)]),
+      at: Object.freeze([toLocalX(48), toLocalY(16), toLocalZ(CZ)]),
     }),
     Object.freeze({
       id: 'port_gear_workbench',
       kind: 'counter',
       socket: 'sock_gear_workbench',
-      at: Object.freeze([toLocalX(94), toLocalY(13), toLocalZ(52)]),
+      at: Object.freeze([toLocalX(150), toLocalY(21), toLocalZ(CZ)]),
     }),
     Object.freeze({
       id: 'port_cooling_basin',
       kind: 'water',
       socket: 'sock_cooling_basin',
-      at: Object.freeze([toLocalX(61.5), toLocalY(8), toLocalZ(15)]),
+      at: Object.freeze([toLocalX(98.5), toLocalY(13), toLocalZ(24)]),
     }),
     Object.freeze({
       id: 'port_porch_beacon_light',
       kind: 'light',
       socket: 'sock_porch_beacon',
-      at: Object.freeze([toLocalX(46.5), toLocalY(31), toLocalZ(88)]),
+      at: Object.freeze([toLocalX(74), toLocalY(50), toLocalZ(141)]),
     }),
   ]),
 });
@@ -342,40 +343,39 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 }
 
 function buildBlastShieldDoorBuffers(lodStep) {
-  // Heavy bronze-banded basalt-and-mica thermal blast door (19x24x3 -> 1.9m x 2.4m x 0.3m)
-  // Left hinge sits strictly at local x = 0, centered vertically around y = 0.
-  const sg = new VoxelCraftGrid(19, 24, 3, { voxelSizeMeters: VS });
-  sg.box(0, 0, 0, 18, 23, 2, P_IRON_DK, 'forged_metal');
-  sg.box(2, 2, 0, 16, 21, 2, P_BASALT_MID, 'stone_masonry');
-  sg.box(0, 0, 0, 18, 1, 2, P_BRONZE_DK, 'forged_metal');
-  sg.box(0, 11, 0, 18, 12, 2, P_BRONZE, 'forged_metal');
-  sg.box(0, 22, 0, 18, 23, 2, P_BRONZE_DK, 'forged_metal');
-  // Central cyan thermal-seal rune core on door face (emissive_rune 3x4x3)
-  sg.box(8, 14, 0, 10, 17, 2, P_COLD_RUNE, 'emissive_rune');
+  // Heavy bronze-banded basalt-and-mica thermal blast door (30x38x5 -> 1.875m x 2.375m x 0.3125m)
+  const sg = new VoxelCraftGrid(30, 38, 5, { voxelSizeMeters: VS });
+  sg.box(0, 0, 0, 29, 37, 4, P_IRON_DK, 'forged_metal');
+  sg.box(3, 3, 0, 26, 34, 4, P_BASALT_MID, 'stone_masonry');
+  sg.box(0, 0, 0, 29, 2, 4, P_BRONZE_DK, 'forged_metal');
+  sg.box(0, 18, 0, 29, 20, 4, P_BRONZE, 'forged_metal');
+  sg.box(0, 35, 0, 29, 37, 4, P_BRONZE_DK, 'forged_metal');
+  // Central cyan thermal-seal rune core on door face
+  sg.box(13, 22, 0, 16, 27, 4, P_COLD_RUNE, 'emissive_rune');
   // Bronze latch bar on right edge
-  sg.box(15, 9, 0, 17, 13, 2, P_BRONZE_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0.95, -1.2, 0);
+  sg.box(24, 15, 0, 27, 21, 4, P_BRONZE_BR, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0.9375, -1.1875, 0);
 }
 
 function buildRoofExhaustFanBuffers(lodStep) {
-  // Symmetric 20x4x20 4-blade bronze heat-exhaust rotor centered at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(20, 4, 20, { voxelSizeMeters: VS });
-  sg.box(8, 0, 8, 11, 3, 11, P_BRONZE_BR, 'forged_metal');
-  sg.box(9, 1, 9, 10, 2, 10, P_COLD_RUNE, 'emissive_rune');
-  sg.box(1, 1, 8, 18, 2, 11, P_BRONZE, 'forged_metal');
-  sg.box(8, 1, 1, 11, 2, 18, P_BRONZE, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.2, 0);
+  // Symmetric 32x6x32 4-blade bronze heat-exhaust rotor centered at local (0, 0, 0)
+  const sg = new VoxelCraftGrid(32, 6, 32, { voxelSizeMeters: VS });
+  sg.box(13, 0, 13, 18, 5, 18, P_BRONZE_BR, 'forged_metal');
+  sg.box(14, 1, 14, 17, 4, 17, P_COLD_RUNE, 'emissive_rune');
+  sg.box(2, 2, 13, 29, 3, 18, P_BRONZE, 'forged_metal');
+  sg.box(13, 2, 2, 18, 3, 29, P_BRONZE, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0, -0.1875, 0);
 }
 
 function buildColdBeaconLanternBuffers(lodStep) {
   // Hanging bronze-caged cold-light sanctuary lantern centered at local X/Z = 0, hanging below pivot
-  const sg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-  sg.box(2, 6, 2, 3, 8, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 5, 1, 4, 5, 4, P_BRONZE, 'forged_metal');
-  sg.box(2, 2, 2, 3, 4, 3, P_COLD_RUNE, 'emissive_rune');
-  sg.box(1, 1, 1, 4, 1, 4, P_BRONZE_BR, 'forged_metal');
-  sg.box(2, 0, 2, 3, 0, 3, P_IRON_DK, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.85, 0);
+  const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  sg.box(4, 10, 4, 5, 13, 5, P_IRON_DK, 'forged_metal');
+  sg.box(2, 8, 2, 7, 9, 7, P_BRONZE, 'forged_metal');
+  sg.box(3, 3, 3, 6, 7, 6, P_COLD_RUNE, 'emissive_rune');
+  sg.box(2, 1, 2, 7, 2, 7, P_BRONZE_BR, 'forged_metal');
+  sg.box(4, 0, 4, 5, 0, 5, P_IRON_DK, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0, -0.875, 0);
 }
 
 function attachKineticChildren(handle, isLod1) {
@@ -383,10 +383,10 @@ function attachKineticChildren(handle, isLod1) {
   const lodStep = isLod1 ? 2 : 1;
   if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
 
-  const pDoor = [toLocalX(52), toLocalY(18), toLocalZ(78.5)];
-  const pFan = [toLocalX(62), toLocalY(68), toLocalZ(52)];
-  const pLampL = [toLocalX(46.5), toLocalY(34), toLocalZ(88)];
-  const pLampR = [toLocalX(76.5), toLocalY(34), toLocalZ(88)];
+  const pDoor = [toLocalX(83), toLocalY(29), toLocalZ(126)];
+  const pFan = [toLocalX(CX), toLocalY(109), toLocalZ(CZ)];
+  const pLampL = [toLocalX(74), toLocalY(54), toLocalZ(141)];
+  const pLampR = [toLocalX(122), toLocalY(54), toLocalZ(141)];
 
   handle.object3D.children.push(
     {
@@ -429,186 +429,269 @@ function attachKineticChildren(handle, isLod1) {
 }
 
 function sculptMagmaShieldBasaltShelter(g) {
-  const FLOOR_Y = 5;
-  const PLATE_Y = 44;
+  const FLOOR_Y = 8;
+  const PLATE_Y = 70;
+  const WA = facadePlan.a; // 29
+  const WB = facadePlan.b; // 168
+  const WC = facadePlan.c; // 38
+  const WD = facadePlan.d; // 130
 
-  // 1. Ground-flush Stepped Volcanic Basalt Blast Plinth & Thermal Embankments (y = 0..5)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_BASALT_DEEP, 'stone_masonry');
-  g.box(10, 2, 18, 113, 3, 94, P_BASALT_DK, 'stone_masonry');
-  g.box(15, 4, 22, 108, FLOOR_Y, 90, P_BASALT_MID, 'stone_masonry');
+  const frontStamp = wallFrame(g, 'front', WD);
+  const rearStamp = wallFrame(g, 'rear', WC);
+  const leftStamp = wallFrame(g, 'left', WA);
+  const rightStamp = wallFrame(g, 'right', WB);
 
-  // Front (+Z) broad stepped basalt approach stairs (x = 49..74, z = 90..98)
-  for (let s = 0; s < 4; s += 1) {
-    const sy = FLOOR_Y - s;
-    g.box(49, 2, 91 + s * 2, 74, Math.max(2, sy), 92 + s * 2, (s % 2 === 0) ? P_BASALT_LT : P_BASALT_MID, 'stone_masonry');
+  // 1. Ground-flush Stepped Volcanic Basalt Blast Plinth & Thermal Embankments (y = 0..8)
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 2, OCC_Z1, P_BASALT_DEEP, 'stone_masonry');
+  g.box(16, 3, 29, 181, 5, 150, P_BASALT_DK, 'stone_masonry');
+  g.box(24, 6, 35, 173, FLOOR_Y, 144, P_BASALT_MID, 'stone_masonry');
+
+  // Front (+Z) broad stepped basalt approach stairs (x = 78..118, z = 145..158)
+  for (let s = 0; s < 5; s += 1) {
+    const sy = FLOOR_Y - Math.round(s * 1.2);
+    g.box(78, 3, 145 + s * 3, 118, Math.max(3, sy), Math.min(OCC_Z1, 147 + s * 3), (s % 2 === 0) ? P_BASALT_LT : P_BASALT_MID, 'stone_masonry');
   }
 
-  // Front-left & Front-right Magma-Stratum Grated Fissure Heat Vents (emissive_glow >= 2x2x2)
-  for (const fx of [18, 93]) {
-    g.box(fx, 2, 84, fx + 11, 5, 92, P_BASALT_DEEP, 'stone_masonry');
-    g.clearBox(fx + 2, 4, 86, fx + 9, 5, 90);
-    g.box(fx + 2, 3, 86, fx + 9, 4, 90, P_MAGMA_GLOW, 'emissive_glow');
-    // Heavy forged-iron grate bars spanning over the glowing magma fissure
-    for (let gx = fx + 2; gx <= fx + 9; gx += 3) {
-      g.box(gx, 5, 85, gx, 5, 91, P_IRON_DK, 'forged_metal');
+  // Front-left & Front-right Magma-Stratum Grated Fissure Heat Vents
+  for (const fx of [29, 149]) {
+    g.box(fx, 3, 134, fx + 18, 8, 147, P_BASALT_DEEP, 'stone_masonry');
+    g.clearBox(fx + 3, 6, 137, fx + 15, 8, 144);
+    g.box(fx + 3, 5, 137, fx + 15, 6, 144, P_MAGMA_GLOW, 'emissive_glow');
+    for (let gx = fx + 3; gx <= fx + 15; gx += 4) {
+      g.box(gx, 8, 136, gx + 1, 8, 145, P_IRON_DK, 'forged_metal');
     }
-    g.box(fx + 1, 5, 85, fx + 10, 5, 85, P_IRON_DK, 'forged_metal');
-    g.box(fx + 1, 5, 91, fx + 10, 5, 91, P_IRON_DK, 'forged_metal');
+    g.box(fx + 2, 8, 136, fx + 16, 8, 136, P_IRON_DK, 'forged_metal');
+    g.box(fx + 2, 8, 145, fx + 16, 8, 145, P_IRON_DK, 'forged_metal');
   }
 
-  // 2. Rear Dry-Cavity Carved Basalt Thermal Cooling Basin (x = 44..79, z = 7..23, y = 2..11, ZERO baked water!)
-  g.box(44, 2, 7, 79, 11, 23, P_BASALT_DK, 'stone_masonry');
-  g.box(45, 11, 8, 78, 11, 22, P_BASALT_LT, 'stone_masonry');
-  g.clearBox(48, 3, 11, 75, 11, 19);
-  // Bronze heat-exchanger condenser return pipe emerging solidly from rear wall (z = 24) to basin spout (z = 19)
-  g.box(59, 12, 19, 64, 15, 25, P_COPPER_PIPE, 'forged_metal');
-  g.box(60, 12, 18, 63, 14, 19, P_BRONZE_BR, 'forged_metal');
-  // Twin exterior vertical copper heat-exchange pipes flanking rear wall
-  for (const px of [48, 73]) {
-    g.box(px, 6, 21, px + 2, 34, 24, P_COPPER_PIPE, 'forged_metal');
-    g.box(px - 1, 16, 21, px + 3, 17, 24, P_BRONZE, 'forged_metal');
-    g.box(px - 1, 28, 21, px + 3, 29, 24, P_BRONZE, 'forged_metal');
-  }
-
-  // 3. Double-Walled Basalt & Mica Insulated Shelter Bunker (x = 18..105, z = 24..81, y = 6..44)
-  g.box(18, 6, 24, 105, PLATE_Y, 81, P_BASALT_MID, 'stone_masonry');
-  // Hollow interior sanctuary chamber
-  g.clearBox(23, 6, 29, 100, PLATE_Y - 1, 76);
-
-  // Pale horizontal mica-insulation heat-barrier courses wrapping all 4 facades
-  for (const my of [13, 26, 39]) {
-    g.box(18, my, 24, 105, my + 1, 25, P_MICA_INSUL, 'plaster_wall');
-    g.box(18, my, 80, 105, my + 1, 81, P_MICA_INSUL, 'plaster_wall');
-    g.box(18, my, 24, 19, my + 1, 81, P_MICA_INSUL, 'plaster_wall');
-    g.box(104, my, 24, 105, my + 1, 81, P_MICA_INSUL, 'plaster_wall');
-  }
-
-  // Four Heavy Stepped Corner Heat-Shield Buttresses (with bronze armor caps & cyan cooling runes)
-  for (const bx of [14, 101]) {
-    for (const bz of [20, 77]) {
-      g.box(bx, 4, bz, bx + 8, 24, bz + 8, P_BASALT_DK, 'stone_masonry');
-      g.box(bx + 1, 25, bz + 1, bx + 7, 44, bz + 7, P_BASALT_MID, 'stone_masonry');
-      g.box(bx, 42, bz, bx + 8, 44, bz + 8, P_BRONZE_DK, 'forged_metal');
-      const rx = bx < CX ? bx : bx + 7;
-      const rz = bz < CZ ? bz : bz + 7;
-      g.box(rx, 16, rz, rx + 1, 22, rz + 1, P_COLD_RUNE, 'emissive_rune');
+  // 2. Rear Dry-Cavity Carved Basalt Thermal Cooling Basin (ZERO baked water!)
+  g.box(70, 3, 11, 126, 18, 37, P_BASALT_DK, 'stone_masonry');
+  g.box(72, 17, 13, 124, 18, 35, P_BASALT_LT, 'stone_masonry');
+  g.clearBox(77, 5, 18, 120, 18, 30);
+  // Bronze heat-exchanger condenser return pipe emerging solidly from rear wall to basin spout
+  g.box(94, 19, 30, 102, 24, 40, P_COPPER_PIPE, 'forged_metal');
+  g.box(96, 19, 29, 100, 22, 30, P_BRONZE_BR, 'forged_metal');
+  // Twin exterior vertical copper heat-exchange pipes flanking rear wall with bronze collars
+  for (const px of [77, 117]) {
+    g.box(px, 9, 33, px + 3, 54, 38, P_COPPER_PIPE, 'forged_metal');
+    for (const cy of [20, 34, 48]) {
+      g.box(px - 1, cy, 33, px + 4, cy + 2, 38, P_BRONZE, 'forged_metal');
     }
   }
 
-  // Front (+Z) Main Thermal Blast Portal (x = 52..71, y = 6..31, z = 76..81)
-  g.clearBox(52, 6, 76, 71, 31, 81);
-  // Heavy bronze-armored portal surround & lintel
-  g.box(49, 6, 80, 51, 33, 82, P_BRONZE_DK, 'forged_metal');
-  g.box(72, 6, 80, 74, 33, 82, P_BRONZE_DK, 'forged_metal');
-  g.box(48, 32, 80, 75, 34, 83, P_BRONZE, 'forged_metal');
-  // Recessed glowing cyan heat-dissipation rune shields flanking front portal (emissive_rune >= 2x2x2)
-  g.box(44, 16, 81, 47, 23, 82, P_COLD_RUNE, 'emissive_rune');
-  g.box(76, 16, 81, 79, 23, 82, P_COLD_RUNE, 'emissive_rune');
+  // 3. Double-Walled Basalt & Mica Insulated Shelter Bunker (x = WA..WB, z = WC..WD, y = 9..70)
+  g.box(WA, 9, WC, WB, PLATE_Y, WD, P_BASALT_MID, 'stone_masonry');
+  // Hollow interior sanctuary chamber (6-cell thick insulated wall)
+  g.clearBox(WA + 7, 9, WC + 7, WB - 7, PLATE_Y - 2, WD - 7);
 
-  // Front (+Z) Bronze-Plated Thermal Entry Canopy & Twin Porch Piers (x = 42..81, z = 81..91)
-  for (const px of [44, 74]) {
-    g.box(px, 6, 86, px + 5, 34, 90, P_BASALT_DK, 'stone_masonry');
-    g.box(px - 1, 6, 85, px + 6, 9, 91, P_BASALT_DEEP, 'stone_masonry');
-    g.box(px - 1, 32, 85, px + 6, 34, 91, P_BRONZE_DK, 'forged_metal');
+  // Pale horizontal mica-insulation heat-barrier courses & bronze trim bands wrapping all 4 facades
+  for (const my of [21, 42, 62]) {
+    g.box(WA - 1, my, WC - 1, WB + 1, my + 2, WC + 1, P_MICA_INSUL, 'plaster_wall');
+    g.box(WA - 1, my, WD - 1, WB + 1, my + 2, WD + 1, P_MICA_INSUL, 'plaster_wall');
+    g.box(WA - 1, my, WC - 1, WA + 1, my + 2, WD + 1, P_MICA_INSUL, 'plaster_wall');
+    g.box(WB - 1, my, WC - 1, WB + 1, my + 2, WD + 1, P_MICA_INSUL, 'plaster_wall');
   }
-  g.box(42, 35, 81, 81, 37, 91, P_ROOF_BRONZE, 'roof_tile');
-  g.box(44, 38, 81, 79, 39, 89, P_BRONZE, 'forged_metal');
-  // Canopy front crest cooling beacon (emissive_rune 4x3x2)
-  g.box(60, 36, 90, 63, 38, 91, P_COLD_RUNE, 'emissive_rune');
 
-  // Eight Through-Wall Iron-Framed Armored Mica-Glass Viewports across all 4 facades
-  for (const wx of [29, 82]) {
+  // ArchitecturalRelief stepped pilasters flanking bays on all 4 facades
+  steppedPier(frontStamp, { center: 76, base: FLOOR_Y, spring: PLATE_Y - 4, half: 3, stone: P_BASALT_DK, trim: P_BRONZE });
+  steppedPier(frontStamp, { center: 122, base: FLOOR_Y, spring: PLATE_Y - 4, half: 3, stone: P_BASALT_DK, trim: P_BRONZE });
+  steppedPier(rearStamp, { center: 74, base: FLOOR_Y, spring: PLATE_Y - 4, half: 2, stone: P_BASALT_DK, trim: P_BRONZE });
+  steppedPier(rearStamp, { center: 124, base: FLOOR_Y, spring: PLATE_Y - 4, half: 2, stone: P_BASALT_DK, trim: P_BRONZE });
+  steppedPier(leftStamp, { center: CZ, base: FLOOR_Y, spring: PLATE_Y - 4, half: 3, stone: P_BASALT_DK, trim: P_BRONZE });
+  steppedPier(rightStamp, { center: CZ, base: FLOOR_Y, spring: PLATE_Y - 4, half: 3, stone: P_BASALT_DK, trim: P_BRONZE });
+
+  // Four Heavy Stepped Corner Heat-Shield Buttresses with Quoins & Bronze Armor Caps
+  for (const bx of [22, 162]) {
+    for (const bz of [32, 123]) {
+      g.box(bx, 6, bz, bx + 13, 38, bz + 13, P_BASALT_DK, 'stone_masonry');
+      g.box(bx + 2, 39, bz + 2, bx + 11, PLATE_Y, bz + 11, P_BASALT_MID, 'stone_masonry');
+      // Alternating quoins along outer buttress corners
+      for (let qy = 10; qy < 64; qy += 8) {
+        const qCol = ((qy >> 3) % 2 === 0) ? P_BASALT_LT : P_BASALT_DEEP;
+        g.box(bx - 1, qy, bz - 1, bx + 14, qy + 3, bz + 14, qCol, 'stone_masonry');
+      }
+      g.box(bx, PLATE_Y - 3, bz, bx + 13, PLATE_Y, bz + 13, P_BRONZE_DK, 'forged_metal');
+      const rx = bx < CX ? bx : bx + 11;
+      const rz = bz < CZ ? bz : bz + 11;
+      g.box(rx, 26, rz, rx + 2, 35, rz + 2, P_COLD_RUNE, 'emissive_rune');
+    }
+  }
+
+  // Front (+Z) Main Thermal Blast Portal (x = 83..114, y = 9..50, z = 122..130)
+  g.clearBox(83, 9, 122, 114, 50, 134);
+  // Heavy bronze-armored portal jambs & ArchitecturalRelief arch ring
+  g.box(79, 9, 128, 82, 52, 132, P_BRONZE_DK, 'forged_metal');
+  g.box(115, 9, 128, 118, 52, 132, P_BRONZE_DK, 'forged_metal');
+  g.box(77, 51, 128, 120, 54, 133, P_BRONZE, 'forged_metal');
+  archRing(frontStamp, {
+    center: CX,
+    spring: 44,
+    radius: 16,
+    thickness: 3,
+    depth: 3,
+    stone: P_BRONZE,
+    joint: P_BASALT_DEEP,
+    key: P_BRONZE_BR,
+  });
+  // Recessed glowing cyan heat-dissipation rune shields flanking front portal
+  g.box(70, 26, 130, 75, 37, 132, P_COLD_RUNE, 'emissive_rune');
+  g.box(122, 26, 130, 127, 37, 132, P_COLD_RUNE, 'emissive_rune');
+
+  // Front (+Z) Bronze-Plated Thermal Entry Canopy & Twin Porch Piers
+  for (const px of [70, 118]) {
+    g.box(px, 9, 138, px + 8, 54, 144, P_BASALT_DK, 'stone_masonry');
+    g.box(px - 2, 9, 136, px + 10, 14, 146, P_BASALT_DEEP, 'stone_masonry');
+    g.box(px - 2, 51, 136, px + 10, 54, 146, P_BRONZE_DK, 'forged_metal');
+  }
+  g.box(67, 55, 130, 130, 59, 146, P_ROOF_BRONZE, 'roof_tile');
+  g.box(70, 60, 130, 126, 62, 142, P_BRONZE, 'forged_metal');
+  // Canopy front crest cooling beacon
+  g.box(96, 57, 144, 102, 61, 146, P_COLD_RUNE, 'emissive_rune');
+
+  // Eight Through-Wall Iron-Framed Armored Mica-Glass Viewports across all 4 facades with archRing brows
+  for (const wx of [46, 131]) {
+    const wCenter = wx + 10;
     // Front (+Z) viewports
-    g.clearBox(wx, 19, 76, wx + 12, 27, 81);
-    g.box(wx - 1, 18, 79, wx + 13, 18, 82, P_IRON_DK, 'forged_metal');
-    g.box(wx - 1, 28, 79, wx + 13, 28, 82, P_IRON_DK, 'forged_metal');
-    g.box(wx + 6, 19, 80, wx + 6, 27, 81, P_IRON_DK, 'forged_metal');
+    g.clearBox(wx, 30, 122, wx + 20, 44, 132);
+    g.box(wx - 2, 28, 127, wx + 22, 29, 133, P_IRON_DK, 'forged_metal');
+    g.box(wx - 2, 45, 127, wx + 22, 46, 133, P_IRON_DK, 'forged_metal');
+    g.box(wCenter, 30, 128, wCenter + 1, 44, 130, P_IRON_DK, 'forged_metal');
+    archRing(frontStamp, {
+      center: wCenter,
+      spring: 44,
+      radius: 10,
+      thickness: 2,
+      depth: 2,
+      stone: P_BASALT_LT,
+      joint: P_IRON_DK,
+      key: P_BRONZE,
+    });
     // Rear (-Z) viewports
-    g.clearBox(wx, 19, 24, wx + 12, 27, 29);
-    g.box(wx - 1, 18, 23, wx + 13, 18, 26, P_IRON_DK, 'forged_metal');
-    g.box(wx - 1, 28, 23, wx + 13, 28, 26, P_IRON_DK, 'forged_metal');
-    g.box(wx + 6, 19, 24, wx + 6, 27, 25, P_IRON_DK, 'forged_metal');
+    g.clearBox(wx, 30, 36, wx + 20, 44, 46);
+    g.box(wx - 2, 28, 36, wx + 22, 29, 42, P_IRON_DK, 'forged_metal');
+    g.box(wx - 2, 45, 36, wx + 22, 46, 42, P_IRON_DK, 'forged_metal');
+    g.box(wCenter, 30, 38, wCenter + 1, 44, 40, P_IRON_DK, 'forged_metal');
+    archRing(rearStamp, {
+      center: wCenter,
+      spring: 44,
+      radius: 10,
+      thickness: 2,
+      depth: 2,
+      stone: P_BASALT_LT,
+      joint: P_IRON_DK,
+      key: P_BRONZE,
+    });
   }
-  for (const wz of [36, 57]) {
+  for (const wz of [58, 91]) {
+    const zCenter = wz + 9;
     // West (-X) viewports
-    g.clearBox(18, 19, wz, 23, 27, wz + 11);
-    g.box(17, 18, wz - 1, 20, 18, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(17, 28, wz - 1, 20, 28, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(18, 19, wz + 5, 19, 27, wz + 6, P_IRON_DK, 'forged_metal');
+    g.clearBox(27, 30, wz, 37, 44, wz + 18);
+    g.box(27, 28, wz - 2, 32, 29, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(27, 45, wz - 2, 32, 46, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(29, 30, zCenter, 30, 44, zCenter + 1, P_IRON_DK, 'forged_metal');
+    archRing(leftStamp, {
+      center: zCenter,
+      spring: 44,
+      radius: 9,
+      thickness: 2,
+      depth: 2,
+      stone: P_BASALT_LT,
+      joint: P_IRON_DK,
+      key: P_BRONZE,
+    });
     // East (+X) viewports
-    g.clearBox(100, 19, wz, 105, 27, wz + 11);
-    g.box(103, 18, wz - 1, 106, 18, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(103, 28, wz - 1, 106, 28, wz + 12, P_IRON_DK, 'forged_metal');
-    g.box(104, 19, wz + 5, 105, 27, wz + 6, P_IRON_DK, 'forged_metal');
+    g.clearBox(160, 30, wz, 170, 44, wz + 18);
+    g.box(165, 28, wz - 2, 170, 29, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(165, 45, wz - 2, 170, 46, wz + 20, P_IRON_DK, 'forged_metal');
+    g.box(166, 30, zCenter, 168, 44, zCenter + 1, P_IRON_DK, 'forged_metal');
+    archRing(rightStamp, {
+      center: zCenter,
+      spring: 44,
+      radius: 9,
+      thickness: 2,
+      depth: 2,
+      stone: P_BASALT_LT,
+      joint: P_IRON_DK,
+      key: P_BRONZE,
+    });
   }
 
-  // 4. Interior Refuge Furnishings (y = 6..26)
+  // 4. Interior Refuge Furnishings (y = 9..41)
   // Inlaid copper floor grounding strips
-  g.box(26, FLOOR_Y, 51, 97, FLOOR_Y, 53, P_COPPER_PIPE, 'forged_metal');
-  g.box(61, FLOOR_Y, 31, 63, FLOOR_Y, 74, P_COPPER_PIPE, 'forged_metal');
+  g.box(42, FLOOR_Y, 82, 155, FLOOR_Y, 85, P_COPPER_PIPE, 'forged_metal');
+  g.box(98, FLOOR_Y, 50, 101, FLOOR_Y, 118, P_COPPER_PIPE, 'forged_metal');
 
-  // West wall: double-tier expedition refuge bunks (x = 24..34, z = 40..64)
-  g.box(24, 6, 40, 26, 23, 42, P_TIMBER_BUNK, 'wood_planks');
-  g.box(24, 6, 62, 26, 23, 64, P_TIMBER_BUNK, 'wood_planks');
-  g.box(32, 6, 40, 34, 23, 42, P_TIMBER_BUNK, 'wood_planks');
-  g.box(32, 6, 62, 34, 23, 64, P_TIMBER_BUNK, 'wood_planks');
-  g.box(24, 10, 40, 34, 11, 64, P_TIMBER_BUNK, 'wood_planks');
-  g.box(25, 12, 42, 33, 13, 62, P_BEDDING_COOL, 'fabric');
-  g.box(24, 20, 40, 34, 21, 64, P_TIMBER_BUNK, 'wood_planks');
-  g.box(25, 22, 42, 33, 23, 62, P_BEDDING_COOL, 'fabric');
+  // West wall: double-tier expedition refuge bunks
+  g.box(38, 9, 64, 41, 37, 67, P_TIMBER_BUNK, 'wood_planks');
+  g.box(38, 9, 99, 41, 37, 102, P_TIMBER_BUNK, 'wood_planks');
+  g.box(51, 9, 64, 54, 37, 67, P_TIMBER_BUNK, 'wood_planks');
+  g.box(51, 9, 99, 54, 37, 102, P_TIMBER_BUNK, 'wood_planks');
+  g.box(38, 16, 64, 54, 18, 102, P_TIMBER_BUNK, 'wood_planks');
+  g.box(40, 19, 67, 52, 21, 99, P_BEDDING_COOL, 'fabric');
+  g.box(38, 32, 64, 54, 34, 102, P_TIMBER_BUNK, 'wood_planks');
+  g.box(40, 35, 67, 52, 37, 99, P_BEDDING_COOL, 'fabric');
 
-  // East wall: armored heat-resistant gear workbench & supply chest (x = 90..99, z = 38..66)
-  g.box(90, 6, 38, 99, 13, 66, P_BASALT_DK, 'stone_masonry');
-  g.box(89, 14, 37, 99, 15, 67, P_BRONZE_DK, 'forged_metal');
-  g.box(92, 16, 41, 97, 20, 47, P_TIMBER_BUNK, 'wood_planks');
+  // East wall: armored heat-resistant gear workbench & supply chest
+  g.box(144, 9, 61, 158, 21, 106, P_BASALT_DK, 'stone_masonry');
+  g.box(142, 22, 59, 158, 24, 107, P_BRONZE_DK, 'forged_metal');
+  g.box(147, 25, 66, 155, 32, 75, P_TIMBER_BUNK, 'wood_planks');
 
-  // Center-back: Octagonal Mica & Bronze Thermal Cooling Core Console (x = 55..68, z = 36..49, y = 6..26)
-  g.box(55, 6, 36, 68, 12, 49, P_BASALT_DK, 'stone_masonry');
-  g.box(57, 13, 38, 66, 20, 47, P_MICA_TRIM, 'plaster_wall');
-  g.box(59, 15, 40, 64, 22, 45, P_COLD_RUNE, 'emissive_rune');
-  g.box(58, 23, 39, 65, 25, 46, P_BRONZE, 'forged_metal');
+  // Center-back: Octagonal Mica & Bronze Thermal Cooling Core Console
+  g.box(88, 9, 58, 109, 19, 78, P_BASALT_DK, 'stone_masonry');
+  g.box(91, 20, 61, 106, 32, 75, P_MICA_TRIM, 'plaster_wall');
+  g.box(94, 24, 64, 103, 35, 72, P_COLD_RUNE, 'emissive_rune');
+  g.box(93, 36, 63, 104, 40, 73, P_BRONZE, 'forged_metal');
 
-  // 5. Vaulted Basalt Roof with Reflective Bronze Heat-Dissipation Ribs (y = 44..64)
+  // 5. Vaulted Basalt Roof with Reflective Bronze Heat-Dissipation Ribs & Eave Corbels (y = 70..102)
+  // Under-eave stone corbel brackets
+  for (let ex = WA + 10; ex <= WB - 10; ex += 14) {
+    g.box(ex - 1, PLATE_Y - 4, WD + 1, ex + 1, PLATE_Y - 1, WD + 3, P_BASALT_DK, 'stone_masonry');
+    g.box(ex - 1, PLATE_Y - 4, WC - 3, ex + 1, PLATE_Y - 1, WC - 1, P_BASALT_DK, 'stone_masonry');
+  }
+  for (let ez = WC + 12; ez <= WD - 12; ez += 14) {
+    g.box(WA - 3, PLATE_Y - 4, ez - 1, WA - 1, PLATE_Y - 1, ez + 1, P_BASALT_DK, 'stone_masonry');
+    g.box(WB + 1, PLATE_Y - 4, ez - 1, WB + 3, PLATE_Y - 1, ez + 1, P_BASALT_DK, 'stone_masonry');
+  }
   // Overhanging bronze-edged thermal eaves cornice
-  g.box(14, 44, 20, 109, 46, 85, P_ROOF_BASALT, 'roof_tile');
-  g.box(14, 44, 20, 109, 44, 21, P_BRONZE, 'forged_metal');
-  g.box(14, 44, 84, 109, 44, 85, P_BRONZE, 'forged_metal');
-  g.clearBox(23, 44, 29, 100, 46, 76);
+  g.box(22, PLATE_Y, 32, 174, PLATE_Y + 3, 136, P_ROOF_BASALT, 'roof_tile');
+  g.box(22, PLATE_Y, 32, 174, PLATE_Y + 1, 34, P_BRONZE, 'forged_metal');
+  g.box(22, PLATE_Y, 134, 174, PLATE_Y + 1, 136, P_BRONZE, 'forged_metal');
+  g.clearBox(36, PLATE_Y, 45, 161, PLATE_Y + 3, 123);
 
-  // Six-tiered vaulted basalt & bronze-ribbed roof rising to y = 64
-  for (let tier = 0; tier < 6; tier += 1) {
-    const ry0 = 47 + tier * 3;
+  // Eight-tiered vaulted basalt & bronze-ribbed roof rising to y = 102
+  for (let tier = 0; tier < 8; tier += 1) {
+    const ry0 = PLATE_Y + 4 + tier * 3;
     const ry1 = ry0 + 2;
-    const zPad = tier * 4;
-    const xPad = tier * 2;
-    const x0 = 16 + xPad;
-    const x1 = 107 - xPad;
-    const z0 = 22 + zPad;
-    const z1 = 83 - zPad;
+    const zPad = Math.round(tier * 4.8);
+    const xPad = Math.round(tier * 2.4);
+    const x0 = 26 + xPad;
+    const x1 = 171 - xPad;
+    const z0 = 35 + zPad;
+    const z1 = 133 - zPad;
     g.box(x0, ry0, z0, x1, ry1, z1, (tier % 2 === 0) ? P_ROOF_BASALT : P_BASALT_MID, 'roof_tile');
     // Five bold transverse reflective bronze cooling ribs spanning front-to-back across the vault
-    for (const ribX of [24, 43, 61, 80, 99]) {
-      if (ribX >= x0 && ribX + 2 <= x1) {
-        g.box(ribX, ry0, z0 - 1, ribX + 2, ry1 + 1, z1 + 1, P_BRONZE, 'forged_metal');
+    for (const ribX of [38, 69, 98, 128, 158]) {
+      if (ribX >= x0 && ribX + 3 <= x1) {
+        g.box(ribX, ry0, z0 - 1, ribX + 3, ry1 + 1, z1 + 1, P_BRONZE, 'forged_metal');
       }
     }
-    if (tier < 4 && x0 + 5 < x1 - 5 && z0 + 5 < z1 - 5) {
-      g.clearBox(x0 + 5, ry0, z0 + 5, x1 - 5, ry1, z1 - 5);
+    if (tier < 5 && x0 + 8 < x1 - 8 && z0 + 8 < z1 - 8) {
+      g.clearBox(x0 + 8, ry0, z0 + 8, x1 - 8, ry1, z1 - 8);
     }
   }
 
-  // 6. Central Raised Thermal Exhaust Louver Cupola & Heat-Dissipation Beacon Core (y = 62..74, 100% 6-connected)
-  g.box(48, 62, 40, 75, 70, 64, P_BASALT_DK, 'stone_masonry');
-  g.clearBox(52, 64, 44, 71, 69, 60);
+  // 6. Central Raised Thermal Exhaust Louver Cupola & Heat-Dissipation Beacon Core (y = 99..119)
+  g.box(77, 99, 64, 120, 112, 102, P_BASALT_DK, 'stone_masonry');
+  g.clearBox(83, 102, 70, 114, 110, 96);
   // Four cardinal exhaust louver openings
-  g.clearBox(55, 65, 60, 68, 69, 64);
-  g.clearBox(55, 65, 40, 68, 69, 44);
-  g.clearBox(48, 65, 47, 52, 69, 57);
-  g.clearBox(71, 65, 47, 75, 69, 57);
-  // Cupola bronze cap & glowing dual-tone beacon crown (y = 70..74)
-  g.box(46, 70, 38, 77, 71, 66, P_BRONZE_DK, 'forged_metal');
-  g.box(52, 72, 44, 71, 72, 60, P_BRONZE, 'forged_metal');
-  g.box(59, 73, 49, 64, 74, 54, P_COLD_RUNE, 'emissive_rune');
+  g.clearBox(88, 104, 96, 109, 110, 102);
+  g.clearBox(88, 104, 64, 109, 110, 70);
+  g.clearBox(77, 104, 75, 83, 110, 91);
+  g.clearBox(114, 104, 75, 120, 110, 91);
+  // Cupola bronze corbeled cap & glowing beacon crown (y = 112..119 -> 7.50m!)
+  g.box(74, 112, 61, 123, 114, 105, P_BRONZE_DK, 'forged_metal');
+  g.box(83, 115, 70, 114, 116, 96, P_BRONZE, 'forged_metal');
+  g.box(94, 117, 78, 103, 119, 87, P_COLD_RUNE, 'emissive_rune');
 }
 
 // ---- Main build / buildVisual entrypoints ----

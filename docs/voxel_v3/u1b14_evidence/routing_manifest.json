@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B14",
+  "generatedAt": "2026-12-17T16:20:30.639Z",
+  "assignedIds": [
+    "c7_town_granary_t3",
+    "c7_town_housing_cottage_t1",
+    "c7_town_housing_rowhouse_t2",
+    "c7_town_lumber_t2",
+    "c7_town_market_depot_t2"
+  ],
+  "manifestIds": [
+    "c7_town_granary_t3",
+    "c7_town_housing_cottage_t1",
+    "c7_town_housing_rowhouse_t2",
+    "c7_town_lumber_t2",
+    "c7_town_market_depot_t2"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c7_town_granary_t3",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t3.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_housing_cottage_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_housing_cottage_t1.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_housing_rowhouse_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_housing_rowhouse_t2.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_lumber_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t2.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_market_depot_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_market_depot_t2.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    }
+  ]
+}

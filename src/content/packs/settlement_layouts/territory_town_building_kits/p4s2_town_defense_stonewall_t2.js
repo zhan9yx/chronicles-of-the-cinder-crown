@@ -1,42 +1,46 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_defense_stonewall_t2.js
- * Phase 4 P4S2 Standalone Architectural Module:
+ * Phase 4 P4S2 Standalone Architectural Module (Unified Variant B, VS = 0.0625m):
  * `c7_town_defense_stonewall_t2` - 青石护城墙 (Bluestone Crenellated Rampart T2).
  *
  * Upgraded Tier-2 territory fortification rampart segment featuring:
- *  1. Ground-flush granite glacis apron (`y = 0..2`, `groundOffsetY = 0`) with
- *     battered outer (+Z) fortification plinth, four stepped stone buttresses,
+ *  1. Ground-flush granite glacis apron (`groundOffsetY = 0`) with battered outer
+ *     (+Z) fortification plinth, four stepped stone buttresses (`steppedPier`),
  *     and a rainwater drainage trough fed by twin carved stone gargoyle spouts.
  *  2. Outer (+Z) bluestone ashlar curtain wall with central arched sally-port
- *     postern entrance, deeply recessed cruciform arrow slits, projecting stone
- *     machicolation corbels, and overhanging crenellated battlements.
- *  3. Inner (-Z) vaulted stone armory alcoves stocked with weapon racks and
- *     munition crates, paired with a continuous solid stone rampart staircase
+ *     postern entrance (`archRing`), deeply recessed cruciform arrow slits,
+ *     projecting stone machicolation corbels, and overhanging crenellated battlements.
+ *  3. Inner (-Z) vaulted stone armory alcoves (`archRing`) stocked with weapon racks
+ *     and munition crates, paired with a continuous solid stone rampart staircase
  *     connecting the courtyard (`0.2m`) to the upper patrol wall-walk (`4.0m`).
  *  4. Central timber-and-stone sentry watch pavilion with pitched slate roof,
- *     glazed lookout windows (`glassPanes`), twin wall-walk iron braziers and
- *     beacon cupola (`emissive_glow`), protective bastion runes (`emissive_rune`),
- *     hanging war banners (`clothParts`), and four local-space kinetic parts.
+ *     exposed endgrain rafters, glazed lookout windows (`glassPanes`), twin wall-walk
+ *     iron braziers and beacon cupola (`emissive_glow`), protective bastion runes
+ *     (`emissive_rune`), hanging war banners (`clothParts`), and four local-space kinetic parts.
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_defense_stonewall_t2';
 
-const VS = 0.1;
-const DIM_X = 128;
-const DIM_Y = 96;
-const DIM_Z = 84;
+const VS = 0.0625;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 123;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 79;
+const DIM_X = 206;
+const DIM_Y = 154;
+const DIM_Z = 136;
 
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) / 2; // 64.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) / 2; // 42.0
-const CX = 64;
+const OCC_MIN_X = sc(4); // 6
+const OCC_MAX_X = sc(123); // 197
+const OCC_MIN_Z = sc(4); // 6
+const OCC_MAX_Z = sc(79); // 126
+
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) / 2; // 102.0
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) / 2; // 66.5
+const CX = Math.round(CENTER_X); // 102
 
 function toLocalX(vx) {
   return Number(((vx - CENTER_X) * VS).toFixed(3));
@@ -52,18 +56,27 @@ function toLocalZ(vz) {
 const P_BLUESTONE = paint('ashlar', 0x6c7785);
 const P_BLUESTONE_DK = paint('ashlar', 0x4c5663);
 const P_BLUESTONE_LT = paint('ashlar', 0x8893a1);
+const P_GRANITE_BASE = paint('ashlar', 0x57616e);
+const P_MOSS_STONE = paint('ashlar', 0x5c6d5c);
 const P_LIMESTONE = paint('ashlar', 0xbcb5a6);
 const P_LIMESTONE_DK = paint('ashlar', 0x9b9485);
+const P_LIMESTONE_WARM = paint('ashlar', 0xc9c0ae);
 const P_COBBLE = paint('ashlar', 0x7c7a74);
 const P_SLATE_ROOF = paint('tile', 0x3a4654);
 const P_SLATE_LT = paint('tile', 0x4f5e70);
+const P_SLATE_DK = paint('tile', 0x2d3845);
+const P_GLAZE_CREST = paint('glaze', 0x3b5870);
 const P_TIMBER_DK = paint('timber', 0x4f3825);
 const P_TIMBER = paint('timber', 0x6e4f34);
 const P_TIMBER_LT = paint('timber', 0x8a6645);
+const P_ENDGRAIN = paint('endgrain', 0x62452b);
 const P_IRON_DK = paint('metal', 0x2e333a);
 const P_IRON = paint('metal', 0x4b535e);
 const P_BRONZE = paint('metal', 0xa67c3b);
 const P_BRONZE_BR = paint('metal', 0xd4a44d);
+const P_COPPER_PATINA = paint('metal', 0x4b7e72);
+const P_HERALD_RED = paint('silk', 0x8f2424);
+const P_HERALD_BLUE = paint('silk', 0x264875);
 const P_WATER = paint('silk', 0x2e7b9e);
 const P_WATER_FM = paint('silk', 0x84c9df);
 const P_BRAZIER_GLOW = paint('metal', 0xffa73b);
@@ -107,8 +120,8 @@ export const facadePlan = Object.freeze({
   c: OCC_MIN_Z,
   d: OCC_MAX_Z,
   mid: CX,
-  grade: 2,
-  plate: 40,
+  grade: sc(2),
+  plate: sc(40),
 });
 
 export const interiorMeta = Object.freeze({
@@ -120,7 +133,7 @@ export const interiorMeta = Object.freeze({
     face: 'front',
     x: 0,
     y: 0.2,
-    z: toLocalZ(63),
+    z: toLocalZ(sc(63)),
     widthMeters: 1.8,
     heightMeters: 2.2,
   }),
@@ -151,14 +164,14 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'outer_drainage_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLocalX(16), toLocalZ(72)]),
-        Object.freeze([toLocalX(112), toLocalZ(72)]),
-        Object.freeze([toLocalX(112), toLocalZ(78)]),
-        Object.freeze([toLocalX(16), toLocalZ(78)]),
+        Object.freeze([toLocalX(sc(16)), toLocalZ(sc(72))]),
+        Object.freeze([toLocalX(sc(112)), toLocalZ(sc(72))]),
+        Object.freeze([toLocalX(sc(112)), toLocalZ(sc(78))]),
+        Object.freeze([toLocalX(sc(16)), toLocalZ(sc(78))]),
       ]),
-      bottomY: toLocalY(1),
-      levelY: toLocalY(2.4),
-      rimY: toLocalY(3.2),
+      bottomY: toLocalY(sc(1)),
+      levelY: toLocalY(sc(2.4)),
+      rimY: toLocalY(sc(3.2)),
       waveM: 0.015,
     }),
   ]),
@@ -166,17 +179,17 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'west_gargoyle_spout',
       kind: 'pour',
-      source: Object.freeze([toLocalX(44), toLocalY(39.5), toLocalZ(68)]),
+      source: Object.freeze([toLocalX(sc(44)), toLocalY(sc(39.5)), toLocalZ(sc(68))]),
       receiver: 'outer_drainage_trough',
-      landingXZ: Object.freeze([toLocalX(44), toLocalZ(74)]),
+      landingXZ: Object.freeze([toLocalX(sc(44)), toLocalZ(sc(74))]),
       widthM: 0.25,
     }),
     Object.freeze({
       id: 'east_gargoyle_spout',
       kind: 'pour',
-      source: Object.freeze([toLocalX(84), toLocalY(39.5), toLocalZ(68)]),
+      source: Object.freeze([toLocalX(sc(84)), toLocalY(sc(39.5)), toLocalZ(sc(68))]),
       receiver: 'outer_drainage_trough',
-      landingXZ: Object.freeze([toLocalX(84), toLocalZ(74)]),
+      landingXZ: Object.freeze([toLocalX(sc(84)), toLocalZ(sc(74))]),
       widthM: 0.25,
     }),
   ]),
@@ -185,28 +198,28 @@ export const waterLayout = Object.freeze({
 // ---- Glass Panes (4 recessed sentry pavilion lookout windows) ----
 export const glassPanes = Object.freeze([
   Object.freeze({
-    position: Object.freeze([toLocalX(54), toLocalY(50.5), toLocalZ(58.5)]),
+    position: Object.freeze([toLocalX(sc(54)), toLocalY(sc(50.5)), toLocalZ(sc(58.5))]),
     size: Object.freeze([0.8, 0.9]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xaad4ec,
     opacity: 0.42,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(74), toLocalY(50.5), toLocalZ(58.5)]),
+    position: Object.freeze([toLocalX(sc(74)), toLocalY(sc(50.5)), toLocalZ(sc(58.5))]),
     size: Object.freeze([0.8, 0.9]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xaad4ec,
     opacity: 0.42,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(54), toLocalY(50.5), toLocalZ(36.5)]),
+    position: Object.freeze([toLocalX(sc(54)), toLocalY(sc(50.5)), toLocalZ(sc(36.5))]),
     size: Object.freeze([0.8, 0.9]),
     rotation: Object.freeze([0, 3.1416, 0]),
     tint: 0xaad4ec,
     opacity: 0.42,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(74), toLocalY(50.5), toLocalZ(36.5)]),
+    position: Object.freeze([toLocalX(sc(74)), toLocalY(sc(50.5)), toLocalZ(sc(36.5))]),
     size: Object.freeze([0.8, 0.9]),
     rotation: Object.freeze([0, 3.1416, 0]),
     tint: 0xaad4ec,
@@ -217,7 +230,7 @@ export const glassPanes = Object.freeze([
 // ---- Cloth Parts (4 territory defense war banners) ----
 export const clothParts = Object.freeze([
   Object.freeze({
-    position: Object.freeze([toLocalX(52), toLocalY(28), toLocalZ(65.5)]),
+    position: Object.freeze([toLocalX(sc(52)), toLocalY(sc(28)), toLocalZ(sc(65.5))]),
     size: Object.freeze([0.7, 1.8]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0x8f2424,
@@ -226,7 +239,7 @@ export const clothParts = Object.freeze([
     phase: 0.0,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(76), toLocalY(28), toLocalZ(65.5)]),
+    position: Object.freeze([toLocalX(sc(76)), toLocalY(sc(28)), toLocalZ(sc(65.5))]),
     size: Object.freeze([0.7, 1.8]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0x8f2424,
@@ -235,7 +248,7 @@ export const clothParts = Object.freeze([
     phase: 1.2,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(36), toLocalY(58), toLocalZ(63.5)]),
+    position: Object.freeze([toLocalX(sc(36)), toLocalY(sc(58)), toLocalZ(sc(63.5))]),
     size: Object.freeze([0.55, 1.4]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0x264875,
@@ -244,7 +257,7 @@ export const clothParts = Object.freeze([
     phase: 2.4,
   }),
   Object.freeze({
-    position: Object.freeze([toLocalX(92), toLocalY(58), toLocalZ(63.5)]),
+    position: Object.freeze([toLocalX(sc(92)), toLocalY(sc(58)), toLocalZ(sc(63.5))]),
     size: Object.freeze([0.55, 1.4]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0x264875,
@@ -262,8 +275,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(58), toLocalY(2), toLocalZ(58)]),
-    position: Object.freeze([toLocalX(58), toLocalY(2), toLocalZ(58)]),
+    pivot: Object.freeze([toLocalX(sc(58)), toLocalY(sc(2)), toLocalZ(sc(58))]),
+    position: Object.freeze([toLocalX(sc(58)), toLocalY(sc(2)), toLocalZ(sc(58))]),
     rangeRad: 1.35,
     speed: 1.2,
   }),
@@ -273,8 +286,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLocalX(64), toLocalY(49), toLocalZ(43)]),
-    position: Object.freeze([toLocalX(64), toLocalY(49), toLocalZ(43)]),
+    pivot: Object.freeze([toLocalX(sc(64)), toLocalY(sc(49)), toLocalZ(sc(43))]),
+    position: Object.freeze([toLocalX(sc(64)), toLocalY(sc(49)), toLocalZ(sc(43))]),
     rangeRad: 3.14,
     speed: 1.1,
   }),
@@ -283,8 +296,8 @@ export const kineticParts = Object.freeze([
     node: 'watch_bell_clapper',
     mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(64), toLocalY(59), toLocalZ(59)]),
-    position: Object.freeze([toLocalX(64), toLocalY(59), toLocalZ(59)]),
+    pivot: Object.freeze([toLocalX(sc(64)), toLocalY(sc(59)), toLocalZ(sc(59))]),
+    position: Object.freeze([toLocalX(sc(64)), toLocalY(sc(59)), toLocalZ(sc(59))]),
     rangeRad: 0.35,
     speed: 2.1,
   }),
@@ -293,8 +306,8 @@ export const kineticParts = Object.freeze([
     node: 'sentry_weathervane',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(64), toLocalY(82), toLocalZ(47)]),
-    position: Object.freeze([toLocalX(64), toLocalY(82), toLocalZ(47)]),
+    pivot: Object.freeze([toLocalX(sc(64)), toLocalY(sc(82)), toLocalZ(sc(47))]),
+    position: Object.freeze([toLocalX(sc(64)), toLocalY(sc(82)), toLocalZ(sc(47))]),
     rangeRad: 0.75,
     speed: 0.8,
   }),
@@ -314,12 +327,12 @@ function makeSocket(id, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
 
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
-    makeSocket('sock_sally_port_door', toLocalX(64), toLocalY(2), toLocalZ(70), toLocalX(64), toLocalY(2), toLocalZ(63), toLocalX(64), toLocalY(2), toLocalZ(72), 'sally_port_gate_leaf'),
-    makeSocket('sock_winch_control', toLocalX(64), toLocalY(40), toLocalZ(47), toLocalX(64), toLocalY(40), toLocalZ(44), toLocalX(64), toLocalY(40), toLocalZ(49), 'portcullis_winch_wheel'),
-    makeSocket('sock_drainage_trough', toLocalX(44), toLocalY(2), toLocalZ(79), toLocalX(44), toLocalY(2), toLocalZ(76), toLocalX(44), toLocalY(2), toLocalZ(79)),
-    makeSocket('sock_armory_rack', toLocalX(28), toLocalY(2), toLocalZ(26), toLocalX(28), toLocalY(2), toLocalZ(32), toLocalX(28), toLocalY(2), toLocalZ(24)),
-    makeSocket('sock_sentry_bench', toLocalX(52), toLocalY(40), toLocalZ(45), toLocalX(52), toLocalY(40), toLocalZ(42), toLocalX(52), toLocalY(40), toLocalZ(46)),
-    makeSocket('sock_watch_brazier', toLocalX(24), toLocalY(40), toLocalZ(52), toLocalX(22), toLocalY(40), toLocalZ(56), toLocalX(25), toLocalY(40), toLocalZ(50)),
+    makeSocket('sock_sally_port_door', toLocalX(sc(64)), toLocalY(sc(2)), toLocalZ(sc(70)), toLocalX(sc(64)), toLocalY(sc(2)), toLocalZ(sc(63)), toLocalX(sc(64)), toLocalY(sc(2)), toLocalZ(sc(72)), 'sally_port_gate_leaf'),
+    makeSocket('sock_winch_control', toLocalX(sc(64)), toLocalY(sc(40)), toLocalZ(sc(47)), toLocalX(sc(64)), toLocalY(sc(40)), toLocalZ(sc(44)), toLocalX(sc(64)), toLocalY(sc(40)), toLocalZ(sc(49)), 'portcullis_winch_wheel'),
+    makeSocket('sock_drainage_trough', toLocalX(sc(44)), toLocalY(sc(2)), toLocalZ(sc(79)), toLocalX(sc(44)), toLocalY(sc(2)), toLocalZ(sc(76)), toLocalX(sc(44)), toLocalY(sc(2)), toLocalZ(sc(79))),
+    makeSocket('sock_armory_rack', toLocalX(sc(28)), toLocalY(sc(2)), toLocalZ(sc(26)), toLocalX(sc(28)), toLocalY(sc(2)), toLocalZ(sc(32)), toLocalX(sc(28)), toLocalY(sc(2)), toLocalZ(sc(24))),
+    makeSocket('sock_sentry_bench', toLocalX(sc(52)), toLocalY(sc(40)), toLocalZ(sc(45)), toLocalX(sc(52)), toLocalY(sc(40)), toLocalZ(sc(42)), toLocalX(sc(52)), toLocalY(sc(40)), toLocalZ(sc(46))),
+    makeSocket('sock_watch_brazier', toLocalX(sc(24)), toLocalY(sc(40)), toLocalZ(sc(52)), toLocalX(sc(22)), toLocalY(sc(40)), toLocalZ(sc(56)), toLocalX(sc(25)), toLocalY(sc(40)), toLocalZ(sc(50))),
   ]),
 });
 
@@ -332,38 +345,38 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_sally_port_door',
       node: 'sally_port_gate_leaf',
-      at: Object.freeze([toLocalX(64), toLocalY(12), toLocalZ(63)]),
+      at: Object.freeze([toLocalX(sc(64)), toLocalY(sc(12)), toLocalZ(sc(63))]),
     }),
     Object.freeze({
       id: 'port_winch_control',
       kind: 'control',
       socket: 'sock_winch_control',
       node: 'portcullis_winch_wheel',
-      at: Object.freeze([toLocalX(64), toLocalY(49), toLocalZ(43)]),
+      at: Object.freeze([toLocalX(sc(64)), toLocalY(sc(49)), toLocalZ(sc(43))]),
     }),
     Object.freeze({
       id: 'port_drainage_water',
       kind: 'water',
       socket: 'sock_drainage_trough',
-      at: Object.freeze([toLocalX(44), toLocalY(2.4), toLocalZ(75)]),
+      at: Object.freeze([toLocalX(sc(44)), toLocalY(sc(2.4)), toLocalZ(sc(75))]),
     }),
     Object.freeze({
       id: 'port_armory_workstation',
       kind: 'counter',
       socket: 'sock_armory_rack',
-      at: Object.freeze([toLocalX(28), toLocalY(10), toLocalZ(34)]),
+      at: Object.freeze([toLocalX(sc(28)), toLocalY(sc(10)), toLocalZ(sc(34))]),
     }),
     Object.freeze({
       id: 'port_sentry_seat',
       kind: 'seat',
       socket: 'sock_sentry_bench',
-      at: Object.freeze([toLocalX(52), toLocalY(44), toLocalZ(41)]),
+      at: Object.freeze([toLocalX(sc(52)), toLocalY(sc(44)), toLocalZ(sc(41))]),
     }),
     Object.freeze({
       id: 'port_brazier_light',
       kind: 'light',
       socket: 'sock_watch_brazier',
-      at: Object.freeze([toLocalX(20), toLocalY(50), toLocalZ(58)]),
+      at: Object.freeze([toLocalX(sc(20)), toLocalY(sc(50)), toLocalZ(sc(58))]),
     }),
   ]),
 });
@@ -424,49 +437,51 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 // ---- Build local-space kinetic child meshes (ZERO double-offset!) ----
 function buildSallyPortGateLeafBuffers(lodStep) {
   // Hinged at local x = 0; extends +1.2m in +X, height 2.0m in +Y
-  const sg = new VoxelCraftGrid(14, 22, 4, { voxelSizeMeters: VS });
-  sg.box(1, 0, 1, 12, 19, 2, P_TIMBER_DK, 'wood_planks');
-  sg.box(1, 4, 0, 12, 5, 3, P_IRON_DK, 'forged_metal');
-  sg.box(1, 14, 0, 12, 15, 3, P_IRON_DK, 'forged_metal');
-  sg.box(10, 9, 0, 11, 10, 3, P_BRONZE_BR, 'forged_metal');
-  // Width is 12 voxels (1.2m), centered at 0 by meshWithBakedAO -> shift +0.6m so hinge sits at x=0
-  return meshLocalGrid(sg, lodStep, 0.6, 0, 0);
+  const sg = new VoxelCraftGrid(22, 34, 6, { voxelSizeMeters: VS });
+  sg.box(1, 0, 1, 20, 31, 4, P_TIMBER_DK, 'wood_planks');
+  sg.box(1, 6, 0, 20, 8, 5, P_IRON_DK, 'forged_metal');
+  sg.box(1, 22, 0, 20, 24, 5, P_IRON_DK, 'forged_metal');
+  for (let rx = 3; rx <= 18; rx += 5) {
+    sg.box(rx, 7, 0, rx, 7, 5, P_BRONZE, 'forged_metal');
+    sg.box(rx, 23, 0, rx, 23, 5, P_BRONZE, 'forged_metal');
+  }
+  sg.box(16, 14, 0, 18, 16, 5, P_BRONZE_BR, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0.62, 0, 0);
 }
 
 function buildPortcullisWinchWheelBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(11, 11, 4, { voxelSizeMeters: VS });
-  const cx = 5;
-  const cy = 5;
-  for (let x = 1; x <= 9; x++) {
-    for (let y = 1; y <= 9; y++) {
+  const sg = new VoxelCraftGrid(17, 17, 6, { voxelSizeMeters: VS });
+  const cx = 8;
+  const cy = 8;
+  for (let x = 1; x <= 15; x++) {
+    for (let y = 1; y <= 15; y++) {
       const d = Math.hypot(x - cx, y - cy);
-      if ((d >= 3.2 && d <= 4.3) || Math.abs(x - cx) <= 0.5 || Math.abs(y - cy) <= 0.5) {
-        if (d <= 4.3) sg.set(x, y, 2, P_IRON(x, y, 2), 'forged_metal');
+      if ((d >= 5.2 && d <= 6.9) || Math.abs(x - cx) <= 0.8 || Math.abs(y - cy) <= 0.8) {
+        if (d <= 6.9) sg.box(x, y, 2, x, y, 3, P_IRON, 'forged_metal');
       }
     }
   }
-  sg.box(cx - 1, cy - 1, 0, cx + 1, cy + 1, 2, P_BRONZE, 'forged_metal');
+  sg.box(cx - 2, cy - 2, 0, cx + 2, cy + 2, 4, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, -0.45, 0);
 }
 
 function buildWatchBellClapperBuffers(lodStep) {
-  // Hanging bronze alarm bell: pivot at top y = 0, body hangs down to y = -0.7m
-  const sg = new VoxelCraftGrid(8, 8, 8, { voxelSizeMeters: VS });
-  sg.box(3, 6, 3, 4, 7, 4, P_IRON_DK, 'forged_metal');
-  sg.box(2, 3, 2, 5, 5, 5, P_BRONZE, 'forged_metal');
-  sg.box(1, 1, 1, 6, 2, 6, P_BRONZE_BR, 'forged_metal');
-  sg.box(3, 0, 3, 4, 1, 4, P_IRON_DK, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.7, 0);
+  const sg = new VoxelCraftGrid(12, 13, 12, { voxelSizeMeters: VS });
+  sg.box(5, 10, 5, 6, 12, 6, P_IRON_DK, 'forged_metal');
+  sg.box(3, 5, 3, 8, 9, 8, P_BRONZE, 'forged_metal');
+  sg.box(2, 2, 2, 9, 4, 9, P_BRONZE_BR, 'forged_metal');
+  sg.box(5, 0, 5, 6, 2, 6, P_IRON_DK, 'forged_metal');
+  return meshLocalGrid(sg, lodStep, 0, -0.75, 0);
 }
 
 function buildSentryWeathervaneBuffers(lodStep) {
-  const sg = new VoxelCraftGrid(15, 8, 4, { voxelSizeMeters: VS });
-  const cx = 7;
+  const sg = new VoxelCraftGrid(23, 13, 5, { voxelSizeMeters: VS });
+  const cx = 11;
   const cz = 2;
-  sg.box(cx, 0, cz, cx, 6, cz, P_IRON_DK, 'forged_metal');
-  sg.box(2, 4, cz, 12, 4, cz, P_BRONZE_BR, 'forged_metal');
-  sg.box(10, 3, cz, 13, 5, cz, P_BRONZE_BR, 'forged_metal');
-  sg.box(1, 3, cz, 3, 6, cz, P_BRONZE, 'forged_metal');
+  sg.box(cx, 0, cz, cx + 1, 10, cz, P_IRON_DK, 'forged_metal');
+  sg.box(3, 6, cz, 19, 7, cz, P_BRONZE_BR, 'forged_metal');
+  sg.box(16, 5, cz, 20, 8, cz, P_BRONZE_BR, 'forged_metal');
+  sg.box(2, 5, cz, 5, 10, cz, P_BRONZE, 'forged_metal');
   return meshLocalGrid(sg, lodStep, 0, 0, 0);
 }
 
@@ -478,32 +493,32 @@ function attachKineticChildren(handle, isLod1) {
     {
       name: 'sally_port_gate_leaf',
       isBone: true,
-      position: [toLocalX(58), toLocalY(2), toLocalZ(58)],
-      pivot: [toLocalX(58), toLocalY(2), toLocalZ(58)],
+      position: [toLocalX(sc(58)), toLocalY(sc(2)), toLocalZ(sc(58))],
+      pivot: [toLocalX(sc(58)), toLocalY(sc(2)), toLocalZ(sc(58))],
       rotation: [0, 0, 0],
       buffers: buildSallyPortGateLeafBuffers(lodStep),
     },
     {
       name: 'portcullis_winch_wheel',
       isBone: true,
-      position: [toLocalX(64), toLocalY(49), toLocalZ(43)],
-      pivot: [toLocalX(64), toLocalY(49), toLocalZ(43)],
+      position: [toLocalX(sc(64)), toLocalY(sc(49)), toLocalZ(sc(43))],
+      pivot: [toLocalX(sc(64)), toLocalY(sc(49)), toLocalZ(sc(43))],
       rotation: [0, 0, 0],
       buffers: buildPortcullisWinchWheelBuffers(lodStep),
     },
     {
       name: 'watch_bell_clapper',
       isBone: true,
-      position: [toLocalX(64), toLocalY(59), toLocalZ(59)],
-      pivot: [toLocalX(64), toLocalY(59), toLocalZ(59)],
+      position: [toLocalX(sc(64)), toLocalY(sc(59)), toLocalZ(sc(59))],
+      pivot: [toLocalX(sc(64)), toLocalY(sc(59)), toLocalZ(sc(59))],
       rotation: [0, 0, 0],
       buffers: buildWatchBellClapperBuffers(lodStep),
     },
     {
       name: 'sentry_weathervane',
       isBone: true,
-      position: [toLocalX(64), toLocalY(82), toLocalZ(47)],
-      pivot: [toLocalX(64), toLocalY(82), toLocalZ(47)],
+      position: [toLocalX(sc(64)), toLocalY(sc(82)), toLocalZ(sc(47))],
+      pivot: [toLocalX(sc(64)), toLocalY(sc(82)), toLocalZ(sc(47))],
       rotation: [0, 0, 0],
       buffers: buildSentryWeathervaneBuffers(lodStep),
     },
@@ -512,284 +527,372 @@ function attachKineticChildren(handle, isLod1) {
 
 // ---- Main voxel sculpting ----
 function sculptBluestoneRampartT2(g) {
-  // 1. Ground-flush Cobblestone Courtyard & Outer Glacis Base (y = 0..1, exact x=4..123, z=4..79)
+  const yGrade = sc(2); // 3
+  const yWalk = sc(40); // 64
+  const zFront = sc(63); // 101
+  const zRearMain = sc(44); // 70
+  const zAlcoveRear = sc(30); // 48
+  const xWallMin = sc(6); // 10
+  const xWallMax = sc(121); // 194
+
+  // 1. Ground-flush Cobblestone Courtyard & Outer Glacis Base (y = 0..yGrade-1)
+  const trX0 = sc(16);
+  const trX1 = sc(112);
+  const trZ0 = sc(72);
+  const trZ1 = sc(78);
   for (let x = OCC_MIN_X; x <= OCC_MAX_X; x++) {
     for (let z = OCC_MIN_Z; z <= OCC_MAX_Z; z++) {
-      const isBorder = x <= OCC_MIN_X + 2 || x >= OCC_MAX_X - 2 || z <= OCC_MIN_Z + 2 || z >= OCC_MAX_Z - 2;
-      const inTrough = x >= 16 && x <= 112 && z >= 72 && z <= 78;
+      const isBorder = x <= OCC_MIN_X + 3 || x >= OCC_MAX_X - 3 || z <= OCC_MIN_Z + 3 || z >= OCC_MAX_Z - 3;
+      const inTrough = x >= trX0 && x <= trX1 && z >= trZ0 && z <= trZ1;
       let fn = P_COBBLE;
-      if (isBorder) fn = P_BLUESTONE_DK;
-      else if (inTrough) fn = P_BLUESTONE_DK;
-      else if (((Math.floor(x / 4) + Math.floor(z / 4)) & 1) === 0) fn = P_BLUESTONE_LT;
+      if (isBorder) fn = P_GRANITE_BASE;
+      else if (inTrough) fn = P_MOSS_STONE;
+      else if (((Math.floor(x / 6) + Math.floor(z / 6)) & 1) === 0) fn = P_BLUESTONE_LT;
       g.set(x, 0, z, fn(x, 0, z), 'stone_masonry');
-      if (!inTrough || z === 72 || z === 78 || x === 16 || x === 112) {
-        g.set(x, 1, z, fn(x, 1, z), 'stone_masonry');
+      g.set(x, 1, z, fn(x, 1, z), 'stone_masonry');
+      if (!inTrough || z === trZ0 || z === trZ1 || x === trX0 || x === trX1) {
+        g.set(x, 2, z, fn(x, 2, z), 'stone_masonry');
       }
     }
   }
-  // Outer drainage trough low curb (y = 2..3) & water surface (y = 2)
-  g.box(15, 2, 71, 113, 3, 72, P_BLUESTONE, 'stone_masonry');
-  g.box(15, 2, 78, 113, 3, 79, P_BLUESTONE, 'stone_masonry');
-  g.box(15, 2, 72, 16, 3, 78, P_BLUESTONE, 'stone_masonry');
-  g.box(112, 2, 72, 113, 3, 78, P_BLUESTONE, 'stone_masonry');
-  // Causeway bridge slab over the drainage trough in front of the +Z sally-port (x = 57..71)
-  g.box(57, 1, 65, 71, 3, 79, P_LIMESTONE, 'stone_masonry');
-  g.box(57, 2, 72, 58, 4, 79, P_BLUESTONE_DK, 'stone_masonry');
-  g.box(70, 2, 72, 71, 4, 79, P_BLUESTONE_DK, 'stone_masonry');
+  // Outer drainage trough low curb (y = 3..5) & water surface (y = 3)
+  g.box(trX0 - 1, 3, trZ0 - 1, trX1 + 1, 5, trZ0, P_BLUESTONE, 'stone_masonry');
+  g.box(trX0 - 1, 3, trZ1, trX1 + 1, 5, trZ1 + 1, P_BLUESTONE, 'stone_masonry');
+  g.box(trX0 - 1, 3, trZ0, trX0, 5, trZ1, P_BLUESTONE, 'stone_masonry');
+  g.box(trX1, 3, trZ0, trX1 + 1, 5, trZ1, P_BLUESTONE, 'stone_masonry');
+  // Causeway bridge slab over drainage trough in front of +Z sally-port
+  const cwX0 = sc(57);
+  const cwX1 = sc(71);
+  g.box(cwX0, 2, sc(65), cwX1, 5, OCC_MAX_Z, P_LIMESTONE, 'stone_masonry');
+  g.box(cwX0, 3, trZ0, cwX0 + 2, 7, OCC_MAX_Z, P_BLUESTONE_DK, 'stone_masonry');
+  g.box(cwX1 - 2, 3, trZ0, cwX1, 7, OCC_MAX_Z, P_BLUESTONE_DK, 'stone_masonry');
+  g.box(cwX0, 8, trZ0, cwX0 + 2, 8, OCC_MAX_Z, P_LIMESTONE_WARM, 'stone_masonry');
+  g.box(cwX1 - 2, 8, trZ0, cwX1, 8, OCC_MAX_Z, P_LIMESTONE_WARM, 'stone_masonry');
   // Water surface inside trough on west and east sides of causeway
-  for (let x = 17; x <= 111; x++) {
-    if (x >= 57 && x <= 71) continue;
-    for (let z = 73; z <= 77; z++) {
-      const foam = (Math.abs(x - 44) <= 2 || Math.abs(x - 84) <= 2) && z <= 75;
-      g.set(x, 2, z, (foam ? P_WATER_FM : P_WATER)(x, 2, z), 'water_surface');
+  const spoutW = sc(44);
+  const spoutE = sc(84);
+  for (let x = trX0 + 1; x <= trX1 - 1; x++) {
+    if (x >= cwX0 && x <= cwX1) continue;
+    for (let z = trZ0 + 1; z <= trZ1 - 1; z++) {
+      const foam = (Math.abs(x - spoutW) <= 3 || Math.abs(x - spoutE) <= 3) && z <= sc(75);
+      g.set(x, 3, z, (foam ? P_WATER_FM : P_WATER)(x, 3, z), 'water_surface');
     }
   }
 
-  // 2. Battered Granite Glacis Apron along outer +Z base (y = 2..12)
-  for (let y = 2; y <= 12; y++) {
-    const zMax = 69 - Math.floor((y - 2) * 0.45);
-    g.box(6, y, 63, 121, y, zMax, y <= 5 ? P_BLUESTONE_DK : P_BLUESTONE, 'stone_masonry');
+  // 2. Battered Granite Glacis Apron along outer +Z base (y = 3..19)
+  const yGlacisTop = sc(12);
+  for (let y = yGrade; y <= yGlacisTop; y++) {
+    const zMax = sc(69) - Math.floor((y - yGrade) * 0.45);
+    g.box(xWallMin, y, zFront, xWallMax, y, zMax, y <= sc(5) ? P_GRANITE_BASE : P_BLUESTONE_DK, 'stone_masonry');
   }
 
-  // 3. Main Bluestone Ashlar Curtain Wall (x = 6..121, z = 44..63, y = 2..39)
-  for (let x = 6; x <= 121; x++) {
-    for (let z = 44; z <= 63; z++) {
-      for (let y = 2; y <= 39; y++) {
-        const isCourse = y === 14 || y === 28 || y === 38;
-        const isCorner = x <= 9 || x >= 118;
-        const fn = isCourse ? P_LIMESTONE : (isCorner ? P_BLUESTONE_LT : (y < 14 ? P_BLUESTONE_DK : P_BLUESTONE));
+  // 3. Main Bluestone Ashlar Curtain Wall (x = xWallMin..xWallMax, z = zRearMain..zFront, y = 3..yWalk-1)
+  const yCourse1 = sc(14);
+  const yCourse2 = sc(28);
+  const yCourse3 = sc(38);
+  for (let x = xWallMin; x <= xWallMax; x++) {
+    for (let z = zRearMain; z <= zFront; z++) {
+      for (let y = yGrade; y <= yWalk - 1; y++) {
+        const isCourse = y === yCourse1 || y === yCourse1 + 1 || y === yCourse2 || y === yCourse2 + 1 || y === yCourse3;
+        const isCorner = x <= xWallMin + 5 || x >= xWallMax - 5;
+        const fn = isCourse
+          ? P_LIMESTONE
+          : (isCorner ? P_BLUESTONE_LT : (y < yCourse1 ? P_BLUESTONE_DK : P_BLUESTONE));
         g.set(x, y, z, fn(x, y, z), 'stone_masonry');
       }
     }
   }
+  // Relief stringcourse moldings along +Z face
+  g.box(xWallMin, yCourse1, zFront + 1, xWallMax, yCourse1 + 1, zFront + 1, P_LIMESTONE_WARM, 'stone_masonry');
+  g.box(xWallMin, yCourse2, zFront + 1, xWallMax, yCourse2 + 1, zFront + 1, P_LIMESTONE_WARM, 'stone_masonry');
 
-  // Carve central +Z Sally-Port Archway Passage (x = 58..70, z = 44..69, y = 2..24)
-  for (let x = 58; x <= 70; x++) {
-    for (let y = 2; y <= 24; y++) {
+  // 4. Architectural Relief: Four Stepped Defensive Buttresses (`steppedPier`) & Sally-Port `archRing`
+  const frontWall = wallFrame(g, 'front', zFront);
+  const rearMainWall = wallFrame(g, 'rear', zRearMain);
+
+  for (const bxRaw of [15, 44, 84, 113]) {
+    const bx = sc(bxRaw);
+    steppedPier(frontWall, {
+      center: bx,
+      base: yGrade,
+      spring: sc(36),
+      half: 5,
+      stone: P_BLUESTONE_LT,
+      trim: P_LIMESTONE_WARM,
+    });
+    // Heavy lower batter shoe at buttress base
+    g.box(bx - 5, yGrade, zFront, bx + 5, sc(14), sc(71), P_GRANITE_BASE, 'stone_masonry');
+    g.box(bx - 4, sc(15), zFront, bx + 4, sc(26), sc(69), P_BLUESTONE, 'stone_masonry');
+    g.box(bx - 4, sc(37), zFront, bx + 4, sc(38), sc(67), P_LIMESTONE, 'stone_masonry');
+    // Carved heraldic crest plaque on each buttress chest
+    g.box(bx - 2, sc(20), sc(70), bx + 2, sc(24), sc(70), bxRaw === 15 || bxRaw === 113 ? P_HERALD_BLUE : P_HERALD_RED, 'stone_masonry');
+  }
+
+  // Sally-port outer & inner voussoir arch rings via ArchitecturalRelief
+  const archSpring = sc(18); // 29
+  const archRad = sc(6); // 10
+  archRing(frontWall, {
+    center: CX,
+    spring: archSpring,
+    radius: archRad,
+    thickness: 4,
+    depth: 4,
+    stone: P_LIMESTONE,
+    joint: P_BLUESTONE_DK,
+    key: P_LIMESTONE_WARM,
+  });
+  archRing(rearMainWall, {
+    center: CX,
+    spring: archSpring,
+    radius: archRad,
+    thickness: 3,
+    depth: 3,
+    stone: P_LIMESTONE_DK,
+    joint: P_BLUESTONE_DK,
+    key: P_LIMESTONE,
+  });
+
+  // Carve central +Z Sally-Port Archway Passage (clean unobstructed walkthrough)
+  for (let x = CX - archRad + 1; x <= CX + archRad - 1; x++) {
+    for (let y = yGrade; y <= archSpring + archRad; y++) {
       const dx = x - CX;
-      const inArch = y <= 18 || (dx * dx + (y - 18) * (y - 18) <= 36);
+      const inArch = y <= archSpring || (dx * dx + (y - archSpring) * (y - archSpring) < archRad * archRad);
       if (!inArch) continue;
-      for (let z = 44; z <= 69; z++) {
+      for (let z = zRearMain - 2; z <= sc(70); z++) {
         g.clear(x, y, z);
       }
     }
   }
-  // Limestone voussoir arch ring & iron portcullis teeth on +Z sally-port face
-  for (let x = 55; x <= 73; x++) {
-    for (let y = 2; y <= 27; y++) {
-      const dx = x - CX;
-      const d = Math.hypot(dx, Math.max(0, y - 18));
-      if (d >= 6.0 && d <= 8.2 && (y >= 18 || Math.abs(dx) >= 6)) {
-        g.box(x, y, 62, x, y, 65, P_LIMESTONE, 'stone_masonry');
-        g.box(x, y, 43, x, y, 45, P_LIMESTONE_DK, 'stone_masonry');
-      }
-    }
+  // Raised iron portcullis grille teeth at top of sally-port arch
+  const zGrille = sc(61);
+  for (let px = CX - archRad + 2; px <= CX + archRad - 2; px += 3) {
+    g.box(px, sc(20), zGrille, px, sc(23), zGrille + 1, P_IRON_DK, 'forged_metal');
   }
-  // Raised iron portcullis grille teeth at top of sally-port arch (y = 20..23, z = 61)
-  for (let px = 59; px <= 69; px += 2) {
-    g.box(px, 20, 61, px, 23, 61, P_IRON_DK, 'forged_metal');
-  }
-  g.box(58, 22, 61, 70, 22, 61, P_IRON_DK, 'forged_metal');
-  // Twin glowing storm lanterns flanking the +Z sally-port (x = 53, 75, y = 18..22, z = 65..67)
-  for (const lx of [53, 75]) {
-    g.box(lx, 17, 64, lx + 1, 18, 66, P_IRON_DK, 'forged_metal');
-    g.box(lx, 19, 65, lx + 1, 21, 66, P_LANTERN_GLOW, 'emissive_glow');
-    g.box(lx, 22, 65, lx + 1, 22, 66, P_IRON, 'forged_metal');
+  g.box(CX - archRad + 1, sc(22), zGrille, CX + archRad - 1, sc(22) + 1, zGrille + 1, P_IRON_DK, 'forged_metal');
+
+  // Twin glowing storm lanterns flanking the +Z sally-port
+  for (const lxRaw of [53, 75]) {
+    const lx = sc(lxRaw);
+    g.box(lx, sc(17), zFront + 1, lx + 2, sc(18), zFront + 5, P_IRON_DK, 'forged_metal');
+    g.box(lx, sc(19), zFront + 2, lx + 2, sc(21), zFront + 4, P_LANTERN_GLOW, 'emissive_glow');
+    g.box(lx - 1, sc(22), zFront + 2, lx + 3, sc(22) + 1, zFront + 5, P_IRON, 'forged_metal');
   }
 
-  // 4. Four Heavy Stepped Defensive Buttresses on +Z face (x = 15, 44, 84, 113)
-  for (const bx of [15, 44, 84, 113]) {
-    g.box(bx - 3, 2, 63, bx + 3, 14, 71, P_BLUESTONE_DK, 'stone_masonry');
-    g.box(bx - 3, 15, 63, bx + 3, 26, 69, P_BLUESTONE, 'stone_masonry');
-    g.box(bx - 2, 27, 63, bx + 2, 36, 67, P_BLUESTONE_LT, 'stone_masonry');
-    g.box(bx - 2, 37, 63, bx + 2, 38, 67, P_LIMESTONE, 'stone_masonry');
+  // Cruciform Arrow Slits on outer +Z bays (x = sc(30), sc(98))
+  for (const axRaw of [30, 98]) {
+    const ax = sc(axRaw);
+    g.box(ax - 3, sc(18), zFront - 4, ax + 3, sc(31), zFront + 1, P_BLUESTONE_DK, 'stone_masonry');
+    for (let y = sc(19); y <= sc(30); y++) {
+      g.clearBox(ax, y, zFront - 3, ax + 1, y, zFront + 1);
+    }
+    for (let dx = -3; dx <= 4; dx++) {
+      g.clearBox(ax + dx, sc(25), zFront - 2, ax + dx, sc(25) + 1, zFront + 1);
+    }
+    // Glowing protective bastion rune inset above each arrow slit
+    g.box(ax - 1, sc(33), zFront, ax + 1, sc(34) + 1, zFront + 2, P_RUNE_GLOW, 'emissive_rune');
   }
 
-  // Cruciform Arrow Slits on outer +Z bays (x = 30, 98, y = 18..31)
-  for (const ax of [30, 98]) {
-    g.box(ax - 1, 18, 60, ax + 1, 31, 64, P_BLUESTONE_DK, 'stone_masonry');
-    g.clear(ax, 19, 61);
-    for (let y = 19; y <= 30; y++) {
-      g.clear(ax, y, 62);
-      g.clear(ax, y, 63);
-    }
-    for (let dx = -2; dx <= 2; dx++) {
-      g.clear(ax + dx, 25, 62);
-      g.clear(ax + dx, 25, 63);
-    }
-    // Glowing protective bastion rune inset above each arrow slit (2x2x2)
-    g.box(ax - 1, 33, 63, ax, 34, 64, P_RUNE_GLOW, 'emissive_rune');
-  }
-
-  // Twin Carved Stone Gargoyle Drainage Spouts & Continuous Rainwater Streams (x = 44, 84)
-  for (const sx of [44, 84]) {
-    g.box(sx - 1, 38, 63, sx + 1, 40, 68, P_LIMESTONE, 'stone_masonry');
-    g.clear(sx, 39, 68);
-    for (let t = 0; t <= 24; t++) {
-      const frac = t / 24;
-      const z = Math.round(68 + frac * 6);
-      const y = Math.round(39 - frac * frac * 37);
-      g.box(sx, Math.max(2, y - 5), z, sx, y, z, P_WATER_FM, 'water_surface');
+  // Twin Carved Stone Gargoyle Drainage Spouts & Continuous Rainwater Streams
+  for (const sx of [spoutW, spoutE]) {
+    g.box(sx - 2, sc(38), zFront, sx + 2, sc(40), sc(68), P_LIMESTONE, 'stone_masonry');
+    g.box(sx - 2, sc(40) + 1, sc(66), sx + 2, sc(40) + 1, sc(68), P_COPPER_PATINA, 'forged_metal');
+    g.clearBox(sx, sc(39), sc(67), sx, sc(39) + 1, sc(68));
+    for (let t = 0; t <= 36; t++) {
+      const frac = t / 36;
+      const z = Math.round(sc(68) + frac * sc(6));
+      const y = Math.round(sc(39) - frac * frac * sc(36));
+      g.box(sx, Math.max(3, y - 6), z, sx + 1, y, z, P_WATER_FM, 'water_surface');
     }
   }
 
-  // 5. Inner (-Z) Vaulted Stone Armory Alcoves (x = 10..56, z = 30..44, y = 2..39)
-  g.box(10, 2, 30, 56, 39, 44, P_BLUESTONE, 'stone_masonry');
-  for (const alcX of [22, 44]) {
-    for (let dx = -7; dx <= 7; dx++) {
-      for (let y = 2; y <= 24; y++) {
-        const inVault = y <= 17 || (dx * dx + (y - 17) * (y - 17) <= 49);
+  // 5. Inner (-Z) Vaulted Stone Armory Alcoves with `archRing`
+  g.box(sc(10), yGrade, zAlcoveRear, sc(56), yWalk - 1, zRearMain, P_BLUESTONE, 'stone_masonry');
+  const rearAlcoveWall = wallFrame(g, 'rear', zAlcoveRear);
+  for (const alcRaw of [22, 44]) {
+    const alcX = sc(alcRaw);
+    const alcRad = sc(7); // 11
+    const alcSpring = sc(17); // 27
+    archRing(rearAlcoveWall, {
+      center: alcX,
+      spring: alcSpring,
+      radius: alcRad,
+      thickness: 3,
+      depth: 3,
+      stone: P_LIMESTONE,
+      joint: P_BLUESTONE_DK,
+      key: P_LIMESTONE_WARM,
+    });
+    for (let dx = -(alcRad - 1); dx <= alcRad - 1; dx++) {
+      for (let y = yGrade; y <= alcSpring + alcRad; y++) {
+        const inVault = y <= alcSpring || (dx * dx + (y - alcSpring) * (y - alcSpring) < alcRad * alcRad);
         if (!inVault) continue;
-        for (let z = 30; z <= 41; z++) {
+        for (let z = zAlcoveRear - 2; z <= sc(41); z++) {
           g.clear(alcX + dx, y, z);
         }
       }
     }
-    for (let dx = -8; dx <= 8; dx++) {
-      for (let y = 17; y <= 26; y++) {
-        const d = Math.hypot(dx, y - 17);
-        if (d >= 7.0 && d <= 8.5) {
-          g.set(alcX + dx, y, 30, P_LIMESTONE(alcX + dx, y, 30), 'stone_masonry');
-        }
-      }
-    }
     // Munition crates & spear rack inside each alcove
-    g.box(alcX - 5, 2, 35, alcX - 1, 6, 39, P_TIMBER, 'wood_planks');
-    g.box(alcX - 5, 4, 35, alcX - 1, 4, 39, P_IRON_DK, 'forged_metal');
-    g.box(alcX + 2, 2, 36, alcX + 5, 3, 39, P_TIMBER_DK, 'wood_planks');
+    g.box(alcX - sc(5), yGrade, sc(35), alcX - sc(1), sc(6), sc(39), P_TIMBER, 'wood_planks');
+    g.box(alcX - sc(5), sc(4), sc(35), alcX - sc(1), sc(4) + 1, sc(39), P_IRON_DK, 'forged_metal');
+    g.box(alcX + sc(2), yGrade, sc(36), alcX + sc(5), sc(3) + 1, sc(39), P_TIMBER_DK, 'wood_planks');
     for (let sp = 2; sp <= 5; sp += 2) {
-      g.box(alcX + sp, 4, 38, alcX + sp, 14, 38, P_TIMBER_LT, 'wood_planks');
-      g.box(alcX + sp, 15, 38, alcX + sp, 17, 38, P_IRON, 'forged_metal');
+      const spx = alcX + sc(sp);
+      g.box(spx, sc(4), sc(38), spx, sc(14), sc(38), P_TIMBER_LT, 'wood_planks');
+      g.box(spx, sc(15), sc(38), spx, sc(17), sc(38), P_IRON, 'forged_metal');
     }
   }
 
-  // 6. Inner (-Z) Continuous Solid Stone Rampart Staircase (x = 74..116, z = 26..43, y = 2..40)
-  for (let x = 74; x <= 116; x++) {
-    const stepY = Math.min(40, Math.max(2, 2 + (114 - x)));
-    g.box(x, 2, 26, x, stepY, 43, P_BLUESTONE, 'stone_masonry');
-    g.box(x, stepY, 27, x, stepY, 42, P_LIMESTONE, 'stone_masonry');
-    g.box(x, stepY + 1, 26, x, Math.min(46, stepY + 6), 27, P_BLUESTONE_LT, 'stone_masonry');
-    g.set(x, Math.min(47, stepY + 7), 26, P_LIMESTONE(x, stepY + 7, 26), 'stone_masonry');
+  // 6. Inner (-Z) Continuous Solid Stone Rampart Staircase (x = sc(74)..sc(116), z = sc(26)..sc(43), y = yGrade..yWalk)
+  const stX0 = sc(74); // 118
+  const stX1 = sc(116); // 186
+  const stRiseStart = sc(114); // 182
+  const stRiseEnd = sc(76); // 122
+  const stZ0 = sc(26); // 42
+  const stZ1 = sc(43); // 69
+  for (let x = stX0; x <= stX1; x++) {
+    const frac = Math.min(1, Math.max(0, (stRiseStart - x) / (stRiseStart - stRiseEnd)));
+    const stepY = Math.round(yGrade + frac * (yWalk - yGrade));
+    g.box(x, yGrade, stZ0, x, stepY, stZ1, P_BLUESTONE, 'stone_masonry');
+    g.box(x, stepY, stZ0 + 2, x, stepY, stZ1 - 1, P_LIMESTONE, 'stone_masonry');
+    g.box(x, stepY + 1, stZ0, x, Math.min(yWalk + 10, stepY + 9), stZ0 + 2, P_BLUESTONE_LT, 'stone_masonry');
+    g.box(x, Math.min(yWalk + 11, stepY + 10), stZ0, x, Math.min(yWalk + 11, stepY + 10), stZ0 + 2, P_LIMESTONE_WARM, 'stone_masonry');
   }
-  // Decorative vaulted under-stair storage arch (x = 80..94, y = 2..15, z = 26..35)
-  for (let dx = -6; dx <= 6; dx++) {
-    for (let y = 2; y <= 15; y++) {
-      if (y > 9 && dx * dx + (y - 9) * (y - 9) > 36) continue;
-      for (let z = 26; z <= 35; z++) {
-        g.clear(86 + dx, y, z);
+  // Decorative vaulted under-stair storage arch
+  const usCx = sc(86);
+  const usRad = sc(6);
+  const usSpring = sc(9);
+  for (let dx = -usRad; dx <= usRad; dx++) {
+    for (let y = yGrade; y <= usSpring + usRad; y++) {
+      if (y > usSpring && dx * dx + (y - usSpring) * (y - usSpring) > usRad * usRad) continue;
+      for (let z = stZ0; z <= sc(35); z++) {
+        g.clear(usCx + dx, y, z);
       }
     }
   }
-  g.box(116, 2, 26, 118, 9, 28, P_BLUESTONE_LT, 'stone_masonry');
-  g.box(116, 10, 26, 118, 11, 28, P_LIMESTONE, 'stone_masonry');
+  // Staircase newel pillar at foot
+  g.box(stX1, yGrade, stZ0, stX1 + 4, sc(9), stZ0 + 4, P_BLUESTONE_LT, 'stone_masonry');
+  g.box(stX1 - 1, sc(10), stZ0 - 1, stX1 + 5, sc(11), stZ0 + 5, P_LIMESTONE_WARM, 'stone_masonry');
 
-  // 7. Upper Patrol Wall-Walk Deck (y = 39..40), Machicolations & Crenellated Battlements
-  for (let cx = 8; cx <= 118; cx += 6) {
-    g.box(cx, 38, 64, cx + 2, 40, 66, P_BLUESTONE_DK, 'stone_masonry');
-    g.box(cx, 39, 66, cx + 2, 40, 67, P_LIMESTONE_DK, 'stone_masonry');
+  // 7. Upper Patrol Wall-Walk Deck (y = yWalk-1..yWalk), Machicolations & Crenellated Battlements
+  for (let cxRaw = 8; cxRaw <= 118; cxRaw += 6) {
+    const mx = sc(cxRaw);
+    g.box(mx, sc(37), zFront + 1, mx + 3, yWalk, sc(66), P_BLUESTONE_DK, 'stone_masonry');
+    g.box(mx, sc(39), sc(66), mx + 3, yWalk, sc(67), P_LIMESTONE_DK, 'stone_masonry');
   }
-  for (let x = 6; x <= 121; x++) {
-    for (let z = 30; z <= 66; z++) {
-      if (x >= 77 && z <= 43) continue;
-      const isBand = z === 30 || z === 66 || (x % 8 === 0);
-      const fn = isBand ? P_LIMESTONE : (((Math.floor(x / 4) + Math.floor(z / 4)) & 1) === 0 ? P_COBBLE : P_BLUESTONE_LT);
-      g.set(x, 39, z, P_BLUESTONE_DK(x, 39, z), 'stone_masonry');
-      g.set(x, 40, z, fn(x, 40, z), 'stone_masonry');
+  for (let x = xWallMin; x <= xWallMax; x++) {
+    for (let z = zAlcoveRear; z <= sc(66); z++) {
+      if (x >= sc(77) && z <= stZ1) continue;
+      const isBand = z === zAlcoveRear || z === sc(66) || (x % 12 === 0);
+      const fn = isBand ? P_LIMESTONE : (((Math.floor(x / 6) + Math.floor(z / 6)) & 1) === 0 ? P_COBBLE : P_BLUESTONE_LT);
+      g.set(x, yWalk - 1, z, P_BLUESTONE_DK(x, yWalk - 1, z), 'stone_masonry');
+      g.set(x, yWalk, z, fn(x, yWalk, z), 'stone_masonry');
     }
   }
 
-  // Overhanging +Z Crenellated Battlement Parapet (z = 63..67, y = 41..55)
-  g.box(6, 41, 63, 121, 46, 67, P_BLUESTONE, 'stone_masonry');
-  g.box(6, 47, 63, 121, 47, 67, P_LIMESTONE_DK, 'stone_masonry');
+  // Overhanging +Z Crenellated Battlement Parapet
+  const zPara0 = sc(63);
+  const zPara1 = sc(67);
+  g.box(xWallMin, yWalk + 1, zPara0, xWallMax, sc(46), zPara1, P_BLUESTONE, 'stone_masonry');
+  g.box(xWallMin, sc(47), zPara0, xWallMax, sc(47) + 1, zPara1, P_LIMESTONE_DK, 'stone_masonry');
   for (let m = 0; m < 7; m++) {
-    const mx0 = 7 + m * 17;
-    const mx1 = Math.min(120, mx0 + 10);
-    g.box(mx0, 48, 63, mx1, 53, 67, P_BLUESTONE_LT, 'stone_masonry');
-    g.box(mx0 - 1, 54, 62, mx1 + 1, 55, 68, P_LIMESTONE, 'stone_masonry');
+    const mx0 = sc(7 + m * 17);
+    const mx1 = Math.min(sc(120), mx0 + sc(10));
+    g.box(mx0, sc(48), zPara0, mx1, sc(53), zPara1, P_BLUESTONE_LT, 'stone_masonry');
+    g.box(mx0 - 1, sc(54), zPara0 - 1, mx1 + 1, sc(55), zPara1 + 1, P_LIMESTONE_WARM, 'stone_masonry');
     const midM = Math.floor((mx0 + mx1) / 2);
-    g.box(midM, 49, 63, midM, 52, 67, P_BLUESTONE_DK, 'stone_masonry');
-    g.clear(midM, 50, 64);
-    g.clear(midM, 50, 65);
-    g.clear(midM, 50, 66);
-    g.clear(midM, 51, 64);
-    g.clear(midM, 51, 65);
-    g.clear(midM, 51, 66);
+    g.box(midM - 1, sc(49), zPara0, midM + 1, sc(52), zPara1, P_BLUESTONE_DK, 'stone_masonry');
+    g.clearBox(midM, sc(50), zPara0 + 1, midM, sc(51) + 1, zPara1 - 1);
   }
-  // Inner (-Z) low safety parapet along west half (x = 6..74, z = 30..32, y = 41..47)
-  g.box(6, 41, 30, 74, 46, 32, P_BLUESTONE, 'stone_masonry');
-  g.box(6, 47, 30, 74, 47, 32, P_LIMESTONE, 'stone_masonry');
+  // Inner (-Z) low safety parapet along west half
+  g.box(xWallMin, yWalk + 1, zAlcoveRear, stX0, sc(46), zAlcoveRear + 3, P_BLUESTONE, 'stone_masonry');
+  g.box(xWallMin, sc(47), zAlcoveRear, stX0, sc(47) + 1, zAlcoveRear + 3, P_LIMESTONE_WARM, 'stone_masonry');
 
-  // Side Wall-Walk Connection Archways at West (x = 6..9) and East (x = 118..121) ends
-  for (const ex of [6, 118]) {
-    g.box(ex, 41, 44, ex + 3, 55, 48, P_BLUESTONE_LT, 'stone_masonry');
-    g.box(ex, 41, 60, ex + 3, 55, 63, P_BLUESTONE_LT, 'stone_masonry');
-    g.box(ex, 55, 44, ex + 3, 58, 63, P_LIMESTONE, 'stone_masonry');
+  // Side Wall-Walk Connection Archways at West and East ends
+  for (const exRaw of [6, 118]) {
+    const ex = sc(exRaw);
+    g.box(ex, yWalk + 1, zRearMain, ex + 5, sc(55), sc(48), P_BLUESTONE_LT, 'stone_masonry');
+    g.box(ex, yWalk + 1, sc(60), ex + 5, sc(55), zFront, P_BLUESTONE_LT, 'stone_masonry');
+    g.box(ex, sc(55), zRearMain, ex + 5, sc(58), zFront, P_LIMESTONE_WARM, 'stone_masonry');
   }
 
-  // Twin Wall-Walk Wrought-Iron Watch Braziers (x = 20, 108, z = 58, y = 41..51)
-  for (const bx of [20, 108]) {
-    g.box(bx - 2, 41, 56, bx + 2, 44, 60, P_BLUESTONE_DK, 'stone_masonry');
-    g.box(bx - 1, 45, 57, bx + 1, 47, 59, P_IRON_DK, 'forged_metal');
-    g.box(bx - 2, 48, 56, bx + 2, 49, 60, P_IRON, 'forged_metal');
-    g.box(bx - 1, 49, 57, bx + 1, 51, 59, P_BRAZIER_GLOW, 'emissive_glow');
+  // Twin Wall-Walk Wrought-Iron Watch Braziers
+  for (const bxRaw of [20, 108]) {
+    const bx = sc(bxRaw);
+    const bz = sc(58);
+    g.box(bx - 3, yWalk + 1, bz - 3, bx + 3, sc(44), bz + 3, P_GRANITE_BASE, 'stone_masonry');
+    g.box(bx - 2, sc(45), bz - 2, bx + 2, sc(47), bz + 2, P_IRON_DK, 'forged_metal');
+    g.box(bx - 3, sc(48), bz - 3, bx + 3, sc(49), bz + 3, P_IRON, 'forged_metal');
+    g.box(bx - 2, sc(49), bz - 2, bx + 2, sc(51), bz + 2, P_BRAZIER_GLOW, 'emissive_glow');
   }
 
-  // Tall War Banner Poles flanking the sentry shelter (x = 36, 92, z = 62)
-  for (const px of [36, 92]) {
-    g.box(px, 41, 62, px, 68, 62, P_IRON_DK, 'forged_metal');
-    g.box(px, 69, 62, px, 70, 62, P_BRONZE_BR, 'forged_metal');
-    g.box(px - 2, 66, 62, px + 2, 66, 63, P_IRON, 'forged_metal');
+  // Tall War Banner Poles flanking the sentry shelter
+  for (const pxRaw of [36, 92]) {
+    const px = sc(pxRaw);
+    const pz = sc(62);
+    g.box(px, yWalk + 1, pz, px + 1, sc(68), pz + 1, P_IRON_DK, 'forged_metal');
+    g.box(px, sc(69), pz, px + 1, sc(70), pz + 1, P_BRONZE_BR, 'forged_metal');
+    g.box(px - 3, sc(66), pz, px + 4, sc(66) + 1, pz + 2, P_IRON, 'forged_metal');
   }
 
-  // 8. Central Timber-and-Stone Watch Shelter / Sentry Pavilion (x = 48..80, z = 36..58, y = 41..82)
-  for (const sx of [48, 80]) {
-    for (const sz of [36, 58]) {
-      g.box(sx - 1, 41, sz - 1, sx + 1, 47, sz + 1, P_BLUESTONE_LT, 'stone_masonry');
-      g.box(sx - 1, 48, sz - 1, sx + 1, 60, sz + 1, P_TIMBER_DK, 'wood_planks');
+  // 8. Central Timber-and-Stone Watch Shelter / Sentry Pavilion
+  const pavX0 = sc(48); // 77
+  const pavX1 = sc(80); // 128
+  const pavZ0 = sc(36); // 58
+  const pavZ1 = sc(58); // 93
+  const yPavEave = sc(60); // 96
+  for (const sx of [pavX0, pavX1]) {
+    for (const sz of [pavZ0, pavZ1]) {
+      g.box(sx - 2, yWalk + 1, sz - 2, sx + 2, sc(47), sz + 2, P_BLUESTONE_LT, 'stone_masonry');
+      g.box(sx - 2, sc(48), sz - 2, sx + 2, yPavEave, sz + 2, P_TIMBER_DK, 'wood_planks');
     }
   }
-  for (const sz of [36, 58]) {
-    g.box(49, 41, sz, 79, 46, sz, P_BLUESTONE, 'stone_masonry');
-    g.box(49, 47, sz, 79, 60, sz, P_TIMBER, 'wood_planks');
-    for (const wx of [54, 74]) {
-      for (let x = wx - 3; x <= wx + 3; x++) {
-        for (let y = 47; y <= 54; y++) {
-          g.clear(x, y, sz);
-        }
-      }
-      g.box(wx - 4, 46, sz - 1, wx + 4, 46, sz + 1, P_LIMESTONE, 'stone_masonry');
-      g.box(wx - 4, 55, sz - 1, wx + 4, 55, sz + 1, P_TIMBER_DK, 'wood_planks');
+  for (const sz of [pavZ0, pavZ1]) {
+    g.box(pavX0 + 1, yWalk + 1, sz, pavX1 - 1, sc(46), sz + 1, P_BLUESTONE, 'stone_masonry');
+    g.box(pavX0 + 1, sc(47), sz, pavX1 - 1, yPavEave, sz + 1, P_TIMBER, 'wood_planks');
+    for (const wxRaw of [54, 74]) {
+      const wx = sc(wxRaw);
+      g.clearBox(wx - 5, sc(47), sz - 1, wx + 5, sc(54), sz + 2);
+      g.box(wx - 6, sc(46), sz - 1, wx + 6, sc(46) + 1, sz + 2, P_LIMESTONE_WARM, 'stone_masonry');
+      g.box(wx - 6, sc(55), sz - 1, wx + 6, sc(55) + 1, sz + 2, P_TIMBER_DK, 'wood_planks');
+      // Timber mullion cross inside recessed sentry lookout window
+      g.box(wx, sc(47), sz, wx, sc(54), sz + 1, P_TIMBER_DK, 'wood_planks');
     }
   }
-  for (let x = 61; x <= 67; x++) {
-    for (let y = 48; y <= 57; y++) {
-      g.clear(x, y, 58);
-    }
+  // Open front doorway of sentry pavilion
+  g.clearBox(sc(61), sc(48), pavZ1 - 1, sc(67), sc(57), pavZ1 + 2);
+  // Exposed endgrain rafter tails under pavilion eaves
+  for (let rx = pavX0 - 2; rx <= pavX1 + 2; rx += 6) {
+    g.box(rx, yPavEave - 2, pavZ0 - 3, rx + 1, yPavEave - 1, pavZ0, P_ENDGRAIN, 'wood_planks');
+    g.box(rx, yPavEave - 2, pavZ1 + 1, rx + 1, yPavEave - 1, pavZ1 + 4, P_ENDGRAIN, 'wood_planks');
   }
-  g.box(49, 41, 39, 56, 44, 42, P_TIMBER_LT, 'wood_planks');
-  g.box(61, 41, 40, 67, 48, 42, P_TIMBER_DK, 'wood_planks');
-  g.box(62, 48, 41, 66, 50, 42, P_IRON_DK, 'forged_metal');
+  // Interior sentry bench & portcullis winch stand
+  g.box(sc(49), yWalk + 1, sc(39), sc(56), sc(44), sc(42), P_TIMBER_LT, 'wood_planks');
+  g.box(sc(61), yWalk + 1, sc(40), sc(67), sc(48), sc(42), P_TIMBER_DK, 'wood_planks');
+  g.box(sc(62), sc(48), sc(41), sc(66), sc(50), sc(42), P_IRON_DK, 'forged_metal');
 
-  // Pitched Slate-Shingle Hip Roof (y = 60..75)
-  for (let dy = 0; dy <= 14; dy++) {
-    const x0 = 45 + Math.round(dy * 1.15);
-    const x1 = 83 - Math.round(dy * 1.15);
-    const z0 = 33 + Math.round(dy * 0.85);
-    const z1 = 61 - Math.round(dy * 0.85);
+  // Pitched Slate-Shingle Hip Roof (solid core to keep vertex budget lean)
+  const roofH = sc(14); // 22
+  for (let dy = 0; dy <= roofH; dy++) {
+    const x0 = sc(45) + Math.round(dy * 1.15);
+    const x1 = sc(83) - Math.round(dy * 1.15);
+    const z0 = sc(33) + Math.round(dy * 0.85);
+    const z1 = sc(61) - Math.round(dy * 0.85);
     if (x0 > x1 || z0 > z1) break;
-    const fn = (dy & 1) === 0 ? P_SLATE_ROOF : P_SLATE_LT;
-    g.box(x0, 60 + dy, z0, x1, 60 + dy, z1, fn, 'stone_masonry');
+    const fn = (dy % 3 === 0) ? P_SLATE_DK : ((dy & 1) === 0 ? P_SLATE_ROOF : P_SLATE_LT);
+    g.box(x0, yPavEave + dy, z0, x1, yPavEave + dy, z1, fn, 'stone_masonry');
   }
-  // Bronze ridge beam & Lookout Beacon Cupola (x = 61..67, z = 44..50, y = 74..82)
-  g.box(58, 74, 46, 70, 75, 48, P_BRONZE, 'forged_metal');
-  for (const cx of [62, 66]) {
-    for (const cz of [45, 49]) {
-      g.box(cx, 75, cz, cx, 80, cz, P_IRON_DK, 'forged_metal');
+  // Bronze & glazed ridge beam + Lookout Beacon Cupola
+  const yRidge = sc(74); // 118
+  g.box(sc(58), yRidge, sc(46), sc(70), yRidge + 2, sc(48), P_GLAZE_CREST, 'stone_masonry');
+  g.box(sc(59), yRidge + 2, sc(46) + 1, sc(69), yRidge + 3, sc(48) - 1, P_BRONZE, 'forged_metal');
+  for (const cxRaw of [62, 66]) {
+    for (const czRaw of [45, 49]) {
+      g.box(sc(cxRaw), yRidge + 2, sc(czRaw), sc(cxRaw) + 1, sc(80), sc(czRaw) + 1, P_IRON_DK, 'forged_metal');
     }
   }
-  g.box(63, 76, 46, 65, 79, 48, P_LANTERN_GLOW, 'emissive_glow');
-  g.box(61, 80, 44, 67, 81, 50, P_BRONZE_BR, 'forged_metal');
-  g.box(63, 82, 46, 65, 82, 48, P_BRONZE, 'forged_metal');
+  g.box(sc(63), sc(76), sc(46), sc(65), sc(79), sc(48), P_LANTERN_GLOW, 'emissive_glow');
+  g.box(sc(61), sc(80), sc(44), sc(67), sc(81), sc(50), P_BRONZE_BR, 'forged_metal');
+  g.box(sc(62), sc(82), sc(45), sc(66), sc(82) + 1, sc(49), P_COPPER_PATINA, 'forged_metal');
 }
 
 // ---- Main build / buildVisual entrypoints ----

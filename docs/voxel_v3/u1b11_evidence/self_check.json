@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B11",
+  "generatedAt": "2026-12-17T16:20:13.652Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c6_homeland_orc_pelt_bazaar_stall",
+      "wave": "U1B11",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_pelt_bazaar_stall.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 31940,
+      "newVerts": 79152,
+      "targetMinVerts": 44716,
+      "oldColors": 2090,
+      "newColors": 2926,
+      "targetMinColors": 2508,
+      "oldSizeM": [
+        9.4,
+        6.2,
+        7.6
+      ],
+      "newSizeM": [
+        9.375,
+        6.1875,
+        7.5625
+      ],
+      "bboxDevPct": [
+        0.27,
+        0.2,
+        0.49
+      ],
+      "kineticCount": 3,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_lab_campfire_supply_niche",
+      "wave": "U1B11",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 62644,
+      "newVerts": 150948,
+      "targetMinVerts": 95000,
+      "oldColors": 3227,
+      "newColors": 4505,
+      "targetMinColors": 3872,
+      "oldSizeM": [
+        10.32,
+        8.88,
+        10.32
+      ],
+      "newSizeM": [
+        10.3125,
+        8.875,
+        10.3125
+      ],
+      "bboxDevPct": [
+        0.07,
+        0.06,
+        0.07
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_lab_safehouse_ward_stele",
+      "wave": "U1B11",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_safehouse_ward_stele.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 51364,
+      "newVerts": 123208,
+      "targetMinVerts": 95000,
+      "oldColors": 3239,
+      "newColors": 4922,
+      "targetMinColors": 3887,
+      "oldSizeM": [
+        10,
+        9.5,
+        10
+      ],
+      "newSizeM": [
+        10,
+        9.5,
+        10
+      ],
+      "bboxDevPct": [
+        0,
+        0,
+        0
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "wave": "U1B11",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 81716,
+      "newVerts": 125400,
+      "targetMinVerts": 114402,
+      "oldColors": 3345,
+      "newColors": 4229,
+      "targetMinColors": 4014,
+      "oldSizeM": [
+        10,
+        7.04,
+        8.96
+      ],
+      "newSizeM": [
+        10,
+        7.0625,
+        8.9375
+      ],
+      "bboxDevPct": [
+        0,
+        0.32,
+        0.25
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "wave": "U1B11",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_winch_cage_station.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 92820,
+      "newVerts": 137672,
+      "targetMinVerts": 129948,
+      "oldColors": 3272,
+      "newColors": 4134,
+      "targetMinColors": 3926,
+      "oldSizeM": [
+        10,
+        8.96,
+        8.08
+      ],
+      "newSizeM": [
+        9.9375,
+        8.9375,
+        7.9375
+      ],
+      "bboxDevPct": [
+        0.63,
+        0.25,
+        1.76
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

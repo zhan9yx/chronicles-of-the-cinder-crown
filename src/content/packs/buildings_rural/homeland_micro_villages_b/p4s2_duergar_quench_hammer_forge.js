@@ -32,13 +32,52 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_duergar_quench_hammer_forge';
 
-const VS = 0.1; // 0.10m per voxel
+const OLD_VS = 0.1;
+const VS = 0.0625; // 62.5mm unified Variant B duergar basalt forge
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const W = 126;
 const H = 98;
 const D = 104;
+const FINE_W = Math.round(W * SCALE); // 202
+const FINE_H = Math.round(H * SCALE); // 157
+const FINE_D = Math.round(D * SCALE); // 166
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+  };
+}
 
 const HX0 = 18;
 const HX1 = 107;
@@ -333,7 +372,8 @@ function measureOccupied(g) {
 // ---------------------------------------------------------------------------
 
 function buildForgeGrid(p) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(FINE_W, FINE_H, FINE_D, VS);
+  const g = createScaledGrid(fg, SCALE);
 
   // 1. Solid dark-basalt foundation plinth grounded at y = 0..4
   g.box(10, 0, 10, 115, 2, 93, p.basaltDark);
@@ -512,7 +552,45 @@ function buildForgeGrid(p) {
     g.box(bx - 2, 37, HZ1, bx + 2, 38, HZ1 + 3, p.ironDark);
   }
 
-  return g;
+  // 10. Native 6.25cm ArchitecturalRelief & Duergar Basalt/Copper Masonry Detailing
+  const fHx0 = Math.round(HX0 * SCALE); // 29
+  const fHx1 = Math.round((HX1 + 1) * SCALE) - 1; // 172
+  const fHz0 = Math.round(HZ0 * SCALE); // 26
+  const fHz1 = Math.round((HZ1 + 1) * SCALE) - 1; // 119
+  const fMidX = Math.round(MID_X * SCALE); // 101
+  const fFloor = Math.round(FLOOR_Y * SCALE); // 6
+  const fPlate = Math.round(PLATE_Y * SCALE); // 74
+  const tuffTrim = paint('ashlar', 0x6b605c);
+  const forgedCopper = paint('metal', 0xb36d3e);
+
+  const frontFrame = wallFrame(fg, 'front', fHz1);
+  steppedPier(frontFrame, { center: fHx0 + 4, base: fFloor, spring: fPlate - 4, half: 3, stone: tuffTrim, trim: forgedCopper });
+  steppedPier(frontFrame, { center: fHx1 - 4, base: fFloor, spring: fPlate - 4, half: 3, stone: tuffTrim, trim: forgedCopper });
+  archRing(frontFrame, { center: fMidX, spring: 48, radius: 15, thickness: 3, depth: 3, stone: tuffTrim, joint: p.ironDark });
+
+  const rearFrame = wallFrame(fg, 'rear', fHz0);
+  steppedPier(rearFrame, { center: fHx0 + 4, base: fFloor, spring: fPlate - 4, half: 3, stone: tuffTrim, trim: forgedCopper });
+  steppedPier(rearFrame, { center: fHx1 - 4, base: fFloor, spring: fPlate - 4, half: 3, stone: tuffTrim, trim: forgedCopper });
+  archRing(rearFrame, { center: fMidX, spring: 42, radius: 11, thickness: 2, depth: 2, stone: tuffTrim, joint: p.ironDark });
+
+  const westFrame = wallFrame(fg, 'left', fHx0);
+  steppedPier(westFrame, { center: Math.round(45 * SCALE), base: fFloor, spring: fPlate - 4, half: 4, stone: tuffTrim, trim: forgedCopper });
+  archRing(westFrame, { center: Math.round(45 * SCALE), spring: 84, radius: 6, thickness: 2, depth: 2, stone: tuffTrim, joint: p.ironDark });
+
+  const eastFrame = wallFrame(fg, 'right', fHx1);
+  steppedPier(eastFrame, { center: fHz0 + 8, base: fFloor, spring: fPlate - 4, half: 2, stone: tuffTrim, trim: forgedCopper });
+  steppedPier(eastFrame, { center: fHz1 - 8, base: fFloor, spring: fPlate - 4, half: 2, stone: tuffTrim, trim: forgedCopper });
+  archRing(eastFrame, { center: Math.round(45 * SCALE), spring: 44, radius: 9, thickness: 2, depth: 2, stone: tuffTrim, joint: p.ironDark });
+
+  // Fine 6.25cm forged-copper eave corbel dentils along Front & Rear cornices
+  for (let fx = fHx0 + 4; fx <= fHx1 - 4; fx += 7) {
+    fg.box(fx, fPlate - 2, fHz1 + 1, fx + 2, fPlate, fHz1 + 2, forgedCopper);
+    fg.box(fx, fPlate - 2, fHz0 - 2, fx + 2, fPlate, fHz0 - 1, forgedCopper);
+  }
+  // Re-clear front forge portal passage
+  g.clearBox(MID_X - 13, FLOOR_Y + 1, HZ1 - 4, MID_X + 12, FLOOR_Y + 26, HZ1 + 4);
+
+  return fg;
 }
 
 // ---------------------------------------------------------------------------
@@ -521,7 +599,8 @@ function buildForgeGrid(p) {
 
 function buildTripHammerGrid(p) {
   // Heavy timber-and-iron mechanical trip-hammer lever arm + massive forged iron head (24 x 10 x 6)
-  const sg = new VoxelCraftGrid(24, 10, 6, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(24 * SCALE), Math.round(10 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   // Main horizontal oak lever beam (y = 3..5)
   sg.box(0, 3, 2, 20, 5, 3, p.oakBeam);
   // Fulcrum iron pivot collar near x = 4..7 (grounded to local y = 0..6)
@@ -531,23 +610,25 @@ function buildTripHammerGrid(p) {
   sg.box(17, 0, 0, 23, 9, 5, p.ironDark);
   sg.box(18, 0, 1, 22, 1, 4, p.steelBright);
   sg.box(18, 4, 0, 22, 5, 5, p.bronzeRivet);
-  return sg;
+  return fsg;
 }
 
 function buildForgeBellowsGrid(p) {
   // Heavy leather-and-iron blast furnace bellows leaf (14 x 8 x 10)
-  const sg = new VoxelCraftGrid(14, 8, 10, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(14 * SCALE), Math.round(8 * SCALE), Math.round(10 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(0, 0, 1, 13, 1, 8, p.oakChar);
   sg.box(1, 2, 2, 11, 5, 7, p.forgeRust);
   sg.box(0, 6, 1, 13, 7, 8, p.oakBeam);
   sg.box(0, 2, 4, 1, 4, 5, p.ironDark); // nozzle
   sg.box(12, 5, 4, 13, 7, 5, p.bronzeRivet); // handle
-  return sg;
+  return fsg;
 }
 
 function buildForgeGateGrid(p) {
   // Riveted-iron heavy workshop gate leaf (16 x 24 x 3)
-  const sg = new VoxelCraftGrid(16, 24, 3, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(16 * SCALE), Math.round(24 * SCALE), Math.round(3 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(0, 0, 0, 15, 23, 2, p.ironDark);
   sg.box(1, 1, 1, 14, 22, 1, p.basaltBase);
   for (const sy of [3, 11, 19]) {
@@ -556,7 +637,7 @@ function buildForgeGateGrid(p) {
     sg.box(12, sy, 2, 13, sy + 1, 2, p.bronzeRivet);
   }
   sg.box(12, 10, 2, 14, 13, 2, p.bronzeRivet);
-  return sg;
+  return fsg;
 }
 
 function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
@@ -606,9 +687,9 @@ export function build(id = entryId, ctx = {}) {
   const g = buildForgeGrid(p);
 
   const occ = measureOccupied(g);
-  const toX = (vx) => +((vx - occ.cx) * VS).toFixed(4);
-  const toY = (vy) => +((vy - occ.minY) * VS).toFixed(4);
-  const toZ = (vz) => +((vz - occ.cz) * VS).toFixed(4);
+  const toX = (vx) => +((vx * SCALE - occ.cx) * VS).toFixed(4);
+  const toY = (vy) => +((vy * SCALE - occ.minY) * VS).toFixed(4);
+  const toZ = (vz) => +((vz * SCALE - occ.cz) * VS).toFixed(4);
 
   // 10 Warm-Lit Forge & Clerestory Monitor Glass Panes
   const glassPanes = Object.freeze([

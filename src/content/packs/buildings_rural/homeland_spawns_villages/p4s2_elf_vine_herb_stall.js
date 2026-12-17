@@ -1,41 +1,27 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c6_homeland_spawns_villages`:
+ * Session 2 Unified Variant B Micro-Voxel Upgrade (VS = 0.0625m):
  * `c6_homeland_elf_vine_herb_stall` (花藤药摊 / Vine-Woven Herbalist Stall Pavilion).
- *
- * Sylvan Elven herbalist pavilion architecture:
- * - Solid grounded mossy pale-limestone plinth and flagstone apron from y = 0 (`groundOffsetY = 0`)
- *   with stepped limestone approach stairs facing +Z.
- * - Forecourt dry-carved limestone herb-rinsing and dew-catching basin fed by a leaf-shaped
- *   bronze spout driven by strict v2 `waterLayout` (1 pool + 1 pour flow, zero static water voxels).
- * - Pale birch-wood timber pergola wrapped in climbing emerald ivy and white-blossom vines,
- *   housing a walkable front herb display arcade (`elf_herb_stall_arcade`) and rear apothecary
- *   storage room (`elf_apothecary_storage_room`) linked by an interior archway.
- * - Stepped birch display counters stocked with honey terracotta jars, dried mint bundles,
- *   styptic moss powder bowls, and two bioluminescent elixir bottle displays (`emissive_rune` 3x3x3).
- * - Swept emerald-tile and moss-shingled canopy roof with four physically anchored blossom-stamen
- *   night lanterns (`emissive_glow` 3x4x3), 6 leaded botanical glass windows (`glassPanes`),
- *   4 emerald-and-ivory linen banners (`clothParts`), and 3 separable kinetic sub-meshes
- *   (`localMinY === 0`, zero double-offset): hanging leaf signboard, suspended herb drying hoop,
- *   and silver-bronze eave wind-chime.
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_elf_vine_herb_stall';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 128; // 10.24m
-const H = 96;  // 7.68m
-const D = 104; // 8.32m
+const VS = 0.0625; // 1/16m micro-voxel standard (S = 1.28 from 0.08m)
+const s = (v) => Math.round(v * 1.28);
 
-const CX = 64;
-const CZ = 52;
-const FLOOR_Y = 6;
-const PLATE_Y = 48;
-const SPLIT_Z = 44;
+const W = s(128); // 164
+const H = s(96);  // 123
+const D = s(104); // 133
+
+const CX = s(64); // 82
+const CZ = s(52); // 67
+const FLOOR_Y = s(6);   // 8
+const PLATE_Y = s(48);  // 61
+const SPLIT_Z = s(44);  // 56
 
 const SIGN_NODE = 'herb_mortar_sign';
 const RACK_NODE = 'herb_drying_bundle_rack';
@@ -59,10 +45,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 14,
-  b: 114,
-  c: 16,
-  d: 76,
+  a: s(14),
+  b: s(114),
+  c: s(16),
+  d: s(76),
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -76,7 +62,7 @@ export const interiorMeta = Object.freeze({
       name: '花藤药摊敞开柜台前廊',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: 110, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: SPLIT_Z + 3, z1: 72 }),
+      boundsVoxels: Object.freeze({ x0: s(18), x1: s(110), y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: SPLIT_Z + 4, z1: s(72) }),
       walkable: true,
     }),
     Object.freeze({
@@ -84,7 +70,7 @@ export const interiorMeta = Object.freeze({
       name: '后侧配药贮藏小屋',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: 110, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: SPLIT_Z - 1 }),
+      boundsVoxels: Object.freeze({ x0: s(18), x1: s(110), y0: FLOOR_Y + 1, y1: PLATE_Y - 3, z0: s(20), z1: SPLIT_Z - 1 }),
       walkable: true,
     }),
   ]),
@@ -93,7 +79,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_limestone_entry_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 46, x1: 82, y0: 0, y1: FLOOR_Y, z0: 76, z1: 88 }),
+      boundsVoxels: Object.freeze({ x0: s(46), x1: s(82), y0: 0, y1: FLOOR_Y, z0: s(76), z1: s(88) }),
       direction: 'north',
     }),
   ]),
@@ -102,27 +88,27 @@ export const interiorMeta = Object.freeze({
       id: 'south_herb_arcade_portal',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(28 * VS),
-      clearHeightMeters: r3(30 * VS),
-      boundsVoxels: Object.freeze({ x0: 50, x1: 78, y0: FLOOR_Y + 1, y1: 37, z0: 72, z1: 78 }),
+      clearWidthMeters: r3(s(28) * VS),
+      clearHeightMeters: r3(s(30) * VS),
+      boundsVoxels: Object.freeze({ x0: s(50), x1: s(78), y0: FLOOR_Y + 1, y1: s(37), z0: s(72), z1: s(78) }),
     }),
     Object.freeze({
       id: 'rear_apothecary_archway',
       face: 'interior',
       floor: 1,
-      clearWidthMeters: r3(20 * VS),
-      clearHeightMeters: r3(28 * VS),
-      boundsVoxels: Object.freeze({ x0: 54, x1: 74, y0: FLOOR_Y + 1, y1: 35, z0: SPLIT_Z - 1, z1: SPLIT_Z + 3 }),
+      clearWidthMeters: r3(s(20) * VS),
+      clearHeightMeters: r3(s(28) * VS),
+      boundsVoxels: Object.freeze({ x0: s(54), x1: s(74), y0: FLOOR_Y + 1, y1: s(35), z0: SPLIT_Z - 1, z1: SPLIT_Z + 4 }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'forecourt_herb_dew_basin',
       kind: 'herb_rinse_basin',
-      bedYMeters: r4(7 * VS),
-      rimYMeters: r4(13 * VS),
-      surfaceYMeters: r4(11.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 95, y0: 7, z0: 85, x1: 113, y1: 13, z1: 91 }),
+      bedYMeters: r4(s(7) * VS),
+      rimYMeters: r4(s(13) * VS),
+      surfaceYMeters: r4(11.8 * 1.28 * VS),
+      boundsVoxels: Object.freeze({ x0: s(95), y0: s(7), z0: s(85), x1: s(113), y1: s(13), z1: s(91) }),
     }),
   ]),
 });
@@ -132,57 +118,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_herb_sign_control',
     role: 'control',
     label: '轻触白桦药叶店招',
-    approachLocal: Object.freeze({ position: staticPos(10, 2, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(10, 28, 77) }),
-    exitLocal: Object.freeze({ position: staticPos(10, 2, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(s(10), s(2), s(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(10), s(28), s(77)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(10), s(2), s(88)) }),
   }),
   Object.freeze({
     id: 'sock_herb_drying_cabinet',
     role: 'storage',
     label: '开启通风药草格柜',
-    approachLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(34, FLOOR_Y + 12, 24) }),
-    exitLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 38) }),
+    approachLocal: Object.freeze({ position: staticPos(s(34), FLOOR_Y, s(34)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(34), FLOOR_Y + s(12), s(24)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(34), FLOOR_Y, s(38)) }),
   }),
   Object.freeze({
     id: 'sock_botanical_recipe_board',
     role: 'text',
     label: '查阅林间草药配伍木牌',
-    approachLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(42, FLOOR_Y + 14, 77) }),
-    exitLocal: Object.freeze({ position: staticPos(42, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(s(42), FLOOR_Y, s(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(42), FLOOR_Y + s(14), s(77)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(42), FLOOR_Y, s(88)) }),
   }),
   Object.freeze({
     id: 'sock_dew_rinse_basin',
     role: 'water',
     label: '在润药滴露石盆漂洗鲜草',
-    approachLocal: Object.freeze({ position: staticPos(104, 2, 97) }),
-    contactLocal: Object.freeze({ position: staticPos(104, 11, 91) }),
-    exitLocal: Object.freeze({ position: staticPos(104, 2, 99) }),
+    approachLocal: Object.freeze({ position: staticPos(s(104), s(2), s(97)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(104), s(11), s(91)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(104), s(2), s(99)) }),
   }),
   Object.freeze({
     id: 'sock_blossom_lantern_switch',
     role: 'light',
     label: '点亮檐角花蕊荧光挂灯',
-    approachLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 82) }),
-    contactLocal: Object.freeze({ position: staticPos(14, FLOOR_Y + 16, 78) }),
-    exitLocal: Object.freeze({ position: staticPos(18, FLOOR_Y, 86) }),
+    approachLocal: Object.freeze({ position: staticPos(s(18), FLOOR_Y, s(82)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(14), FLOOR_Y + s(16), s(78)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(18), FLOOR_Y, s(86)) }),
   }),
   Object.freeze({
     id: 'sock_glowing_elixir_clue',
     role: 'clue',
     label: '查验微光草药精华瓶',
-    approachLocal: Object.freeze({ position: staticPos(34, FLOOR_Y, 60) }),
-    contactLocal: Object.freeze({ position: staticPos(26, FLOOR_Y + 14, 66) }),
-    exitLocal: Object.freeze({ position: staticPos(38, FLOOR_Y, 58) }),
+    approachLocal: Object.freeze({ position: staticPos(s(34), FLOOR_Y, s(60)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(26), FLOOR_Y + s(14), s(66)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(38), FLOOR_Y, s(58)) }),
   }),
   Object.freeze({
     id: 'sock_wind_chime_control',
     role: 'control',
     label: '拨响檐下银叶风铃',
-    approachLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 84) }),
-    contactLocal: Object.freeze({ position: staticPos(108, 34, 79) }),
-    exitLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 88) }),
+    approachLocal: Object.freeze({ position: staticPos(s(108), FLOOR_Y, s(84)) }),
+    contactLocal: Object.freeze({ position: staticPos(s(108), s(34), s(79)) }),
+    exitLocal: Object.freeze({ position: staticPos(s(108), FLOOR_Y, s(88)) }),
   }),
 ]);
 
@@ -202,7 +188,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.16,
     speed: 1.4,
     phase: 0.0,
-    pivot: staticVec3(9.5, 27, 77),
+    pivot: staticVec3(9.5 * 1.28, s(27), s(77)),
   }),
   Object.freeze({
     id: RACK_NODE,
@@ -213,7 +199,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.28,
     speed: 1.05,
     phase: 0.6,
-    pivot: staticVec3(32, 27, 66),
+    pivot: staticVec3(s(32), s(27), s(66)),
   }),
   Object.freeze({
     id: CHIME_NODE,
@@ -224,7 +210,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.22,
     speed: 1.9,
     phase: 1.1,
-    pivot: staticVec3(108, 33, 79),
+    pivot: staticVec3(s(108), s(33), s(79)),
   }),
 ]);
 
@@ -236,13 +222,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_herb_sign_control',
       node: SIGN_NODE,
-      at: staticVec3(9.5, 27, 77),
+      at: staticVec3(9.5 * 1.28, s(27), s(77)),
     }),
     Object.freeze({
       id: 'port_herb_drying_cabinet',
       kind: 'storage',
       socket: 'sock_herb_drying_cabinet',
-      at: staticVec3(34, FLOOR_Y + 12, 24),
+      at: staticVec3(s(34), FLOOR_Y + s(12), s(24)),
       slots: 24,
       accepts: Object.freeze(['dried_herbs', 'honey_jars', 'moss_powder', 'elixirs']),
     }),
@@ -250,32 +236,32 @@ export const atomicSpec = Object.freeze({
       id: 'port_botanical_recipe_board',
       kind: 'text',
       socket: 'sock_botanical_recipe_board',
-      at: staticVec3(42, FLOOR_Y + 14, 77),
+      at: staticVec3(s(42), FLOOR_Y + s(14), s(77)),
     }),
     Object.freeze({
       id: 'port_dew_rinse_basin',
       kind: 'water',
       socket: 'sock_dew_rinse_basin',
-      at: staticVec3(104, 11, 88),
+      at: staticVec3(s(104), s(11), s(88)),
     }),
     Object.freeze({
       id: 'port_blossom_lantern_switch',
       kind: 'light',
       socket: 'sock_blossom_lantern_switch',
-      at: staticVec3(14, FLOOR_Y + 16, 78),
+      at: staticVec3(s(14), FLOOR_Y + s(16), s(78)),
     }),
     Object.freeze({
       id: 'port_glowing_elixir_clue',
       kind: 'clue',
       socket: 'sock_glowing_elixir_clue',
-      at: staticVec3(26, FLOOR_Y + 14, 66),
+      at: staticVec3(s(26), FLOOR_Y + s(14), s(66)),
     }),
     Object.freeze({
       id: 'port_wind_chime_control',
       kind: 'control',
       socket: 'sock_wind_chime_control',
       node: CHIME_NODE,
-      at: staticVec3(108, 33, 79),
+      at: staticVec3(s(108), s(33), s(79)),
     }),
   ]),
 });
@@ -290,7 +276,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_elf_vine_herb_stall',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(28 * VS),
+  doorClearWidthM: r3(s(28) * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -371,10 +357,11 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // VoxelV3SurfaceCraft procedural Sylvan Elven palette (16 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural Sylvan Elven palette (20 distinct surfaces)
   const flagstoneBase = paint('ashlar', 0x7b8378);
   const limestoneLight = paint('ashlar', 0xc9c6b6);
   const limestoneTrim = paint('ashlar', 0xe2dfd2);
+  const limestoneWarm = paint('ashlar', 0xd6d0bd);
   const mossStone = paint('plaster', 0x52784c);
   const creamPlaster = paint('plaster', 0xe8e2d0);
   const sagePlaster = paint('plaster', 0xbcc8b2);
@@ -383,218 +370,281 @@ export function build(id = entryId, ctx = {}) {
   const heartwood = paint('timber', 0x785b3c);
   const ivyDeep = paint('thatch', 0x2f683a);
   const ivyBright = paint('thatch', 0x4c8c4a);
+  const fernMoss = paint('thatch', 0x67a354);
   const whiteBlossom = paint('silk', 0xf4f0e4);
+  const petalRose = paint('silk', 0xe8c6c2);
   const emeraldTile = paint('tile', 0x2a6652);
   const leafTile = paint('tile', 0x3f8468);
+  const jadeRidge = paint('tile', 0x225244);
   const honeyGlaze = paint('glaze', 0xd19438);
   const paleBronze = paint('metal', 0xc7a85c);
 
-  // 1. Grounded Mossy Limestone Plinth & Flagstone Apron (`y = 0..6`, solid to y = 0)
-  g.box(4, 0, 4, W - 5, 1, D - 5, flagstoneBase);
-  g.box(10, 2, 12, W - 11, 3, 80, mossStone);
-  g.box(12, 4, 14, W - 13, FLOOR_Y, 78, limestoneLight);
-  g.box(12, FLOOR_Y, 14, W - 13, FLOOR_Y, 15, limestoneTrim);
-  g.box(12, FLOOR_Y, 77, W - 13, FLOOR_Y, 78, limestoneTrim);
-  g.box(12, FLOOR_Y, 14, 13, FLOOR_Y, 78, limestoneTrim);
-  g.box(W - 14, FLOOR_Y, 14, W - 13, FLOOR_Y, 78, limestoneTrim);
+  // 1. Grounded Mossy Limestone Plinth & Flagstone Apron (y = 0..FLOOR_Y)
+  g.box(s(4), 0, s(4), W - s(5), 2, D - s(5), flagstoneBase);
+  g.box(s(10), 3, s(12), W - s(11), 4, s(80), mossStone);
+  g.box(s(12), 5, s(14), W - s(13), FLOOR_Y, s(78), limestoneLight);
+  g.box(s(12), FLOOR_Y, s(14), W - s(13), FLOOR_Y, s(15), limestoneTrim);
+  g.box(s(12), FLOOR_Y, s(77), W - s(13), FLOOR_Y, s(78), limestoneTrim);
+  g.box(s(12), FLOOR_Y, s(14), s(13), FLOOR_Y, s(78), limestoneTrim);
+  g.box(W - s(14), FLOOR_Y, s(14), W - s(13), FLOOR_Y, s(78), limestoneTrim);
 
-  // Stepped Limestone Front Approach Stairs (`x = 46..82, z = 78..88`)
-  for (let s = 0; s < 3; s += 1) {
-    const sy = FLOOR_Y - s * 2;
-    g.box(46 - s * 2, 2, 79 + s * 3, 82 + s * 2, sy, 81 + s * 3, s === 0 ? limestoneTrim : limestoneLight);
+  // Stepped Limestone Front Approach Stairs (4 fine steps)
+  for (let st = 0; st < 4; st += 1) {
+    const sy = Math.max(2, FLOOR_Y - st * 2);
+    g.box(s(46) - st * 2, 2, s(79) + st * 3, s(82) + st * 2, sy, s(79) + st * 3 + 2, st === 0 ? limestoneTrim : limestoneWarm);
   }
   // Flanking mossy white-blossom planter plinths beside steps
-  for (const bx of [41, 84]) {
-    g.box(bx, 2, 82, bx + 4, 8, 86, limestoneLight);
-    g.box(bx + 1, 9, 83, bx + 3, 11, 85, ivyDeep);
-    g.box(bx + 2, 11, 84, bx + 2, 12, 84, whiteBlossom);
+  for (const bx of [s(41), s(84)]) {
+    g.box(bx, 2, s(82), bx + 5, s(8), s(86), limestoneLight);
+    g.box(bx + 1, s(8) + 1, s(83), bx + 4, s(11), s(85), ivyDeep);
+    g.box(bx + 2, s(11), s(84), bx + 3, s(12), s(84), whiteBlossom);
+    g.set(bx + 2, s(12), s(83), petalRose);
   }
 
-  // 2. Forecourt Dry-Carved Limestone Herb-Rinsing & Dew Basin (`x = 92..116, z = 82..94, y = 2..13`)
-  g.box(92, 2, 82, 116, 13, 94, limestoneLight);
-  g.box(91, 12, 81, 117, 13, 95, limestoneTrim);
-  // Genuine hollow dry-stone cavity (zero static water voxels; waterLayout v2 fills this)
-  g.clearBox(95, 7, 85, 113, 13, 91);
-  // Carved moss-draped dew-spout column & bronze leaf spout on back rim
-  g.box(101, 2, 79, 107, 19, 82, limestoneLight);
-  g.box(100, 19, 78, 108, 20, 83, mossStone);
-  g.box(103, 14, 82, 105, 16, 86, paleBronze);
+  // 2. Forecourt Dry-Carved Limestone Herb-Rinsing & Dew Basin
+  g.box(s(92), 2, s(82), s(116), s(13), s(94), limestoneLight);
+  g.box(s(91), s(12), s(81), s(117), s(13), s(95), limestoneTrim);
+  g.clearBox(s(95), s(7), s(85), s(113), s(13), s(91));
+  g.box(s(101), 2, s(79), s(107), s(19), s(82), limestoneWarm);
+  g.box(s(100), s(19), s(78), s(108), s(20), s(83), mossStone);
+  g.box(s(103), s(14), s(82), s(105), s(16), s(86), paleBronze);
 
-  // 3. Birch-Wood & Vine-Woven Pavilion Shell (`x = 14..114, z = 16..76, y = 7..48`)
-  // Rear North Wall (`z = 16..19`)
-  g.box(14, FLOOR_Y + 1, 16, 114, 17, 19, limestoneLight);
-  g.box(14, 18, 16, 114, PLATE_Y - 2, 19, creamPlaster);
-  // West Wall (`x = 14..17`)
-  g.box(14, FLOOR_Y + 1, 16, 17, 17, 76, limestoneLight);
-  g.box(14, 18, 16, 17, PLATE_Y - 2, 76, creamPlaster);
-  // East Wall (`x = 111..114`)
-  g.box(111, FLOOR_Y + 1, 16, 114, 17, 76, limestoneLight);
-  g.box(111, 18, 16, 114, PLATE_Y - 2, 76, creamPlaster);
-  // Interior Partition Wall separating Front Herb Arcade & Rear Apothecary Room (`z = 44..46`)
-  g.box(14, FLOOR_Y + 1, SPLIT_Z, 114, 17, SPLIT_Z + 2, limestoneLight);
-  g.box(14, 18, SPLIT_Z, 114, PLATE_Y - 2, SPLIT_Z + 2, sagePlaster);
-  // South Front Arcade Wall (`z = 73..76`)
-  g.box(14, FLOOR_Y + 1, 73, 114, 17, 76, limestoneLight);
-  g.box(14, 18, 73, 114, PLATE_Y - 2, 76, creamPlaster);
+  // 3. Birch-Wood & Vine-Woven Pavilion Shell
+  const A = facadePlan.a;
+  const B = facadePlan.b;
+  const C = facadePlan.c;
+  const D_W = facadePlan.d;
+  // Rear North Wall
+  g.box(A, FLOOR_Y + 1, C, B, s(17), s(19), limestoneLight);
+  g.box(A, s(17) + 1, C, B, PLATE_Y - 2, s(19), creamPlaster);
+  // West Wall
+  g.box(A, FLOOR_Y + 1, C, s(17), s(17), D_W, limestoneLight);
+  g.box(A, s(17) + 1, C, s(17), PLATE_Y - 2, D_W, creamPlaster);
+  // East Wall
+  g.box(s(111), FLOOR_Y + 1, C, B, s(17), D_W, limestoneLight);
+  g.box(s(111), s(17) + 1, C, B, PLATE_Y - 2, D_W, creamPlaster);
+  // Interior Partition Wall
+  g.box(A, FLOOR_Y + 1, SPLIT_Z, B, s(17), SPLIT_Z + 3, limestoneLight);
+  g.box(A, s(17) + 1, SPLIT_Z, B, PLATE_Y - 2, SPLIT_Z + 3, sagePlaster);
+  // South Front Arcade Wall
+  g.box(A, FLOOR_Y + 1, s(73), B, s(17), D_W, limestoneLight);
+  g.box(A, s(17) + 1, s(73), B, PLATE_Y - 2, D_W, creamPlaster);
 
-  // Carved Pale Birch-Wood Columns & Climbing Flowering Ivy Vines (100% 6-connected)
-  for (const px of [14, 46, 79, 110]) {
-    g.box(px, FLOOR_Y + 1, 73, px + 4, PLATE_Y, 77, birchBark);
-    g.box(px, FLOOR_Y + 1, 15, px + 4, PLATE_Y, 19, birchBark);
-    // Climbing ivy strips hugging front columns from plinth to eaves
-    g.box(px, FLOOR_Y + 4, 77, px + 1, PLATE_Y - 2, 77, ivyDeep);
-    g.box(px + 1, 22, 77, px + 2, 34, 77, ivyBright);
-    g.box(px + 1, 28, 77, px + 2, 30, 77, whiteBlossom);
+  // ArchitecturalRelief: Four-facade stepped piers, stone dado cornice & timber frieze
+  const frontStamp = wallFrame(g, 'front', D_W);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  for (const stamp of [frontStamp, rearStamp]) {
+    stamp(A, s(17) - 1, 0, B, s(17) + 1, 2, limestoneTrim);
+    stamp(A, PLATE_Y - 4, 0, B, PLATE_Y - 2, 2, heartwood);
+    for (const u of [A + 3, s(48), s(81), B - 3]) {
+      steppedPier(stamp, {
+        center: u, base: FLOOR_Y + 1, spring: PLATE_Y - 5, half: 2,
+        stone: birchBark, trim: limestoneTrim,
+      });
+    }
   }
-  for (const pz of [16, 44, 73]) {
-    g.box(13, FLOOR_Y + 1, pz, 17, PLATE_Y, pz + 4, birchLight);
-    g.box(111, FLOOR_Y + 1, pz, 115, PLATE_Y, pz + 4, birchLight);
-  }
-  // Top birch pergola plate & vine frieze
-  g.box(14, PLATE_Y - 2, 16, 114, PLATE_Y, 19, heartwood);
-  g.box(14, PLATE_Y - 2, 73, 114, PLATE_Y, 76, heartwood);
-  g.box(14, PLATE_Y - 2, 16, 17, PLATE_Y, 76, heartwood);
-  g.box(111, PLATE_Y - 2, 16, 114, PLATE_Y, 76, heartwood);
-  // Continuous flowering vine garland along the front frieze (`y = 43..46, z = 76..77`)
-  g.box(16, 43, 76, 112, 46, 77, ivyDeep);
-  for (let vx = 20; vx <= 108; vx += 8) {
-    g.box(vx, 44, 77, vx + 2, 45, 77, whiteBlossom);
+  for (const stamp of [leftStamp, rightStamp]) {
+    stamp(C, s(17) - 1, 0, D_W, s(17) + 1, 2, limestoneTrim);
+    stamp(C, PLATE_Y - 4, 0, D_W, PLATE_Y - 2, 2, heartwood);
+    for (const u of [C + 3, SPLIT_Z, D_W - 3]) {
+      steppedPier(stamp, {
+        center: u, base: FLOOR_Y + 1, spring: PLATE_Y - 5, half: 2,
+        stone: birchLight, trim: limestoneTrim,
+      });
+    }
   }
 
-  // Carve Central Front Arched Portal (`x = 51..78, y = 7..36`) + limestone/bronze archRing
-  g.clearBox(51, FLOOR_Y + 1, 72, 78, 36, 78);
-  const frontStamp = wallFrame(g, 'front', 76);
+  // Climbing Flowering Ivy Vines on front columns
+  for (const px of [A, s(46), s(79), s(110)]) {
+    g.box(px, FLOOR_Y + 5, D_W + 1, px + 2, PLATE_Y - 3, D_W + 2, ivyDeep);
+    g.box(px + 1, s(22), D_W + 2, px + 3, s(34), D_W + 2, ivyBright);
+    g.box(px + 1, s(28), D_W + 2, px + 3, s(30), D_W + 2, whiteBlossom);
+    g.box(px + 1, s(36), D_W + 2, px + 2, s(38), D_W + 2, petalRose);
+  }
+  // Top birch pergola plate & flowering vine garland frieze
+  g.box(A, PLATE_Y - 3, C, B, PLATE_Y, s(19), heartwood);
+  g.box(A, PLATE_Y - 3, s(73), B, PLATE_Y, D_W, heartwood);
+  g.box(A, PLATE_Y - 3, C, s(17), PLATE_Y, D_W, heartwood);
+  g.box(s(111), PLATE_Y - 3, C, B, PLATE_Y, D_W, heartwood);
+  g.box(s(16), s(43), D_W, s(112), s(46), D_W + 2, ivyDeep);
+  for (let vx = s(20); vx <= s(108); vx += s(8)) {
+    g.box(vx, s(44), D_W + 2, vx + 3, s(45), D_W + 2, whiteBlossom);
+    g.box(vx + 4, s(43), D_W + 2, vx + 6, s(44), D_W + 2, fernMoss);
+  }
+
+  // Carve Central Front Arched Portal + limestone/bronze archRing
+  g.clearBox(s(51), FLOOR_Y + 1, s(72), s(78), s(36), D_W + 3);
   archRing(frontStamp, {
-    center: 64,
-    spring: 25,
-    radius: 13,
-    thickness: 2,
-    depth: 2,
+    center: CX,
+    spring: s(25),
+    radius: s(13),
+    thickness: 3,
+    depth: 3,
     stone: limestoneTrim,
     joint: sagePlaster,
     key: paleBronze,
   });
-  // Carve Wide Open Front Display Bays (`x = 20..44` & `x = 85..108`, `y = 18..38`)
-  g.clearBox(20, 18, 72, 44, 38, 78);
-  g.clearBox(85, 18, 72, 108, 38, 78);
-  g.box(19, 17, 72, 45, 18, 78, birchLight);
-  g.box(84, 17, 72, 109, 18, 78, birchLight);
+  // Carve Wide Open Front Display Bays with arched timber valance relief
+  g.clearBox(s(20), s(18), s(72), s(44), s(38), D_W + 3);
+  g.clearBox(s(85), s(18), s(72), s(108), s(38), D_W + 3);
+  g.box(s(19), s(17), s(72), s(45), s(18), D_W + 2, birchLight);
+  g.box(s(84), s(17), s(72), s(109), s(18), D_W + 2, birchLight);
+  archRing(frontStamp, {
+    center: s(32),
+    spring: s(30),
+    radius: s(12),
+    thickness: 2,
+    depth: 2,
+    stone: birchLight,
+    joint: ivyBright,
+    key: paleBronze,
+  });
+  archRing(frontStamp, {
+    center: s(96),
+    spring: s(30),
+    radius: s(12),
+    thickness: 2,
+    depth: 2,
+    stone: birchLight,
+    joint: ivyBright,
+    key: paleBronze,
+  });
 
   // Carve Interior Archway between Front Herb Arcade & Rear Apothecary Storage Room
-  g.clearBox(54, FLOOR_Y + 1, SPLIT_Z - 1, 74, 35, SPLIT_Z + 3);
-  g.box(53, 36, SPLIT_Z - 1, 75, 38, SPLIT_Z + 3, heartwood);
+  g.clearBox(s(54), FLOOR_Y + 1, SPLIT_Z - 1, s(74), s(35), SPLIT_Z + 4);
+  g.box(s(53), s(36), SPLIT_Z - 1, s(75), s(38), SPLIT_Z + 4, heartwood);
 
   // 4. Six Leaded Botanical Conservatory Windows (`glassPanes`) on West, East, and North Walls
   const glassRecords = [];
-  for (const [wz0, wz1] of [[24, 36], [54, 66]]) {
-    g.clearBox(13, 21, wz0, 18, 35, wz1);
-    g.box(13, 19, wz0 - 1, 17, 20, wz1 + 1, limestoneTrim);
-    g.box(13, 36, wz0 - 1, 17, 37, wz1 + 1, birchBark);
-    g.box(15, 21, Math.floor((wz0 + wz1) / 2), 16, 35, Math.floor((wz0 + wz1) / 2), paleBronze);
-    glassRecords.push({ axis: 'x', x: 15.5, y: 28.5, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 15 * VS });
+  for (const [wz0, wz1] of [[s(24), s(36)], [s(54), s(66)]]) {
+    g.clearBox(A - 2, s(21), wz0, s(18), s(35), wz1);
+    g.box(A - 1, s(19), wz0 - 2, s(17), s(20), wz1 + 2, limestoneTrim);
+    g.box(A - 1, s(36), wz0 - 2, s(17), s(37), wz1 + 2, birchBark);
+    g.box(A + 1, s(21), Math.floor((wz0 + wz1) / 2), A + 2, s(35), Math.floor((wz0 + wz1) / 2), paleBronze);
+    glassRecords.push({ axis: 'x', x: A + 1.5, y: s(28.5), z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: s(15) * VS });
   }
-  for (const [wz0, wz1] of [[24, 36], [54, 66]]) {
-    g.clearBox(110, 21, wz0, 115, 35, wz1);
-    g.box(111, 19, wz0 - 1, 115, 20, wz1 + 1, limestoneTrim);
-    g.box(111, 36, wz0 - 1, 115, 37, wz1 + 1, birchBark);
-    g.box(112, 21, Math.floor((wz0 + wz1) / 2), 113, 35, Math.floor((wz0 + wz1) / 2), paleBronze);
-    glassRecords.push({ axis: 'x', x: 112.5, y: 28.5, z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: 15 * VS });
+  for (const [wz0, wz1] of [[s(24), s(36)], [s(54), s(66)]]) {
+    g.clearBox(s(110), s(21), wz0, B + 2, s(35), wz1);
+    g.box(s(111), s(19), wz0 - 2, B + 1, s(20), wz1 + 2, limestoneTrim);
+    g.box(s(111), s(36), wz0 - 2, B + 1, s(37), wz1 + 2, birchBark);
+    g.box(B - 2, s(21), Math.floor((wz0 + wz1) / 2), B - 1, s(35), Math.floor((wz0 + wz1) / 2), paleBronze);
+    glassRecords.push({ axis: 'x', x: B - 1.5, y: s(28.5), z: (wz0 + wz1 + 1) * 0.5, w: (wz1 - wz0 + 1) * VS, h: s(15) * VS });
   }
-  for (const [wx0, wx1] of [[26, 38], [90, 102]]) {
-    g.clearBox(wx0, 21, 15, wx1, 35, 20);
-    g.box(wx0 - 1, 19, 15, wx1 + 1, 20, 19, limestoneTrim);
-    g.box(wx0 - 1, 36, 15, wx1 + 1, 37, 19, birchBark);
-    g.box(Math.floor((wx0 + wx1) / 2), 21, 17, Math.floor((wx0 + wx1) / 2), 35, 18, paleBronze);
-    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: 28.5, z: 17.5, w: (wx1 - wx0 + 1) * VS, h: 15 * VS });
+  for (const [wx0, wx1] of [[s(26), s(38)], [s(90), s(102)]]) {
+    g.clearBox(wx0, s(21), C - 2, wx1, s(35), s(20));
+    g.box(wx0 - 2, s(19), C - 1, wx1 + 2, s(20), s(19), limestoneTrim);
+    g.box(wx0 - 2, s(36), C - 1, wx1 + 2, s(37), s(19), birchBark);
+    g.box(Math.floor((wx0 + wx1) / 2), s(21), C + 1, Math.floor((wx0 + wx1) / 2), s(35), C + 2, paleBronze);
+    glassRecords.push({ axis: 'z', x: (wx0 + wx1 + 1) * 0.5, y: s(28.5), z: C + 1.5, w: (wx1 - wx0 + 1) * VS, h: s(15) * VS });
   }
 
-  // 5. Birch Display Counters, Honey Jars, Dried Herbs & Bioluminescent Elixir Vials (`emissive_rune`)
-  // West Display Counter (`x = 20..44, z = 62..72`)
-  g.box(20, FLOOR_Y + 1, 62, 44, FLOOR_Y + 10, 72, birchBark);
-  g.box(19, FLOOR_Y + 11, 61, 45, FLOOR_Y + 12, 72, birchLight);
-  // Bioluminescent herbal elixir bottle cluster (`emissive_rune` 3x3x3 on bronze saucer)
-  g.box(24, FLOOR_Y + 13, 64, 28, FLOOR_Y + 14, 68, paleBronze);
-  g.box(25, FLOOR_Y + 15, 65, 27, FLOOR_Y + 17, 67, 0x62f2b4, 'emissive_rune');
-  // Glazed honey terracotta jars & styptic moss powder bowls
-  g.box(31, FLOOR_Y + 13, 65, 35, FLOOR_Y + 17, 69, honeyGlaze);
-  g.box(38, FLOOR_Y + 13, 65, 42, FLOOR_Y + 15, 69, ivyBright);
-  // Overhead birch hanger rod for kinetic herb drying hoop above West counter (`x = 31..33, y = 38..48`)
-  g.box(31, 38, 65, 33, PLATE_Y, 67, heartwood);
+  // 5. Birch Display Counters, Honey Jars, Dried Herbs & Bioluminescent Elixir Vials
+  g.box(s(20), FLOOR_Y + 1, s(62), s(44), FLOOR_Y + s(10), s(72), birchBark);
+  g.box(s(19), FLOOR_Y + s(11), s(61), s(45), FLOOR_Y + s(12), s(72), birchLight);
+  g.box(s(24), FLOOR_Y + s(13), s(64), s(28), FLOOR_Y + s(14), s(68), paleBronze);
+  g.box(s(25), FLOOR_Y + s(15), s(65), s(27), FLOOR_Y + s(17), s(67), 0x62f2b4, 'emissive_rune');
+  g.box(s(31), FLOOR_Y + s(13), s(65), s(35), FLOOR_Y + s(17), s(69), honeyGlaze);
+  g.box(s(38), FLOOR_Y + s(13), s(65), s(42), FLOOR_Y + s(15), s(69), ivyBright);
+  g.box(s(31), s(38), s(65), s(33), PLATE_Y, s(67), heartwood);
 
-  // East Display Counter (`x = 84..108, z = 62..72`)
-  g.box(84, FLOOR_Y + 1, 62, 108, FLOOR_Y + 10, 72, birchBark);
-  g.box(83, FLOOR_Y + 11, 61, 109, FLOOR_Y + 12, 72, birchLight);
-  // Second bioluminescent spore-elixir vial (`emissive_rune` 3x3x3) & stone mortar
-  g.box(99, FLOOR_Y + 13, 64, 103, FLOOR_Y + 14, 68, paleBronze);
-  g.box(100, FLOOR_Y + 15, 65, 102, FLOOR_Y + 17, 67, 0x62f2b4, 'emissive_rune');
-  g.box(87, FLOOR_Y + 13, 65, 92, FLOOR_Y + 16, 70, limestoneTrim);
-  g.box(89, FLOOR_Y + 16, 67, 90, FLOOR_Y + 18, 68, heartwood);
+  g.box(s(84), FLOOR_Y + 1, s(62), s(108), FLOOR_Y + s(10), s(72), birchBark);
+  g.box(s(83), FLOOR_Y + s(11), s(61), s(109), FLOOR_Y + s(12), s(72), birchLight);
+  g.box(s(99), FLOOR_Y + s(13), s(64), s(103), FLOOR_Y + s(14), s(68), paleBronze);
+  g.box(s(100), FLOOR_Y + s(15), s(65), s(102), FLOOR_Y + s(17), s(67), 0x62f2b4, 'emissive_rune');
+  g.box(s(87), FLOOR_Y + s(13), s(65), s(92), FLOOR_Y + s(16), s(70), limestoneTrim);
+  g.box(s(89), FLOOR_Y + s(16), s(67), s(90), FLOOR_Y + s(18), s(68), heartwood);
 
-  // Rear Apothecary Storage Room: Ventilated Herb-Drying Cubbies (`x = 22..46, z = 20..26`) & Ledger Desk
-  g.box(22, FLOOR_Y + 1, 20, 46, FLOOR_Y + 24, 26, heartwood);
-  for (let hx = 24; hx <= 40; hx += 6) {
-    for (let hy = FLOOR_Y + 4; hy <= FLOOR_Y + 18; hy += 7) {
-      g.clearBox(hx, hy, 22, hx + 4, hy + 4, 26);
-      g.box(hx + 1, hy, 23, hx + 3, hy + 2, 25, (hx + hy) % 2 === 0 ? honeyGlaze : ivyBright);
+  // Rear Apothecary Storage Room
+  g.box(s(22), FLOOR_Y + 1, s(20), s(46), FLOOR_Y + s(24), s(26), heartwood);
+  for (let hx = s(24); hx <= s(40); hx += s(6)) {
+    for (let hy = FLOOR_Y + s(4); hy <= FLOOR_Y + s(18); hy += s(7)) {
+      g.clearBox(hx, hy, s(22), hx + 5, hy + 5, s(26));
+      g.box(hx + 1, hy, s(23), hx + 4, hy + 3, s(25), (hx + hy) % 2 === 0 ? honeyGlaze : ivyBright);
     }
   }
-  g.box(82, FLOOR_Y + 1, 20, 106, FLOOR_Y + 11, 28, birchBark);
-  g.box(81, FLOOR_Y + 11, 20, 107, FLOOR_Y + 12, 28, birchLight);
-  // Exterior Botanical Recipe Board beside front portal (`x = 40..45, y = 10..20, z = 76..78`)
-  g.box(40, FLOOR_Y + 4, 76, 45, FLOOR_Y + 14, 78, heartwood);
-  g.box(41, FLOOR_Y + 5, 78, 44, FLOOR_Y + 13, 78, birchLight);
+  g.box(s(82), FLOOR_Y + 1, s(20), s(106), FLOOR_Y + s(11), s(28), birchBark);
+  g.box(s(81), FLOOR_Y + s(11), s(20), s(107), FLOOR_Y + s(12), s(28), birchLight);
+  // Exterior Botanical Recipe Board
+  g.box(s(40), FLOOR_Y + s(4), D_W, s(45), FLOOR_Y + s(14), D_W + 2, heartwood);
+  g.box(s(41), FLOOR_Y + s(5), D_W + 2, s(44), FLOOR_Y + s(13), D_W + 2, birchLight);
 
-  // 6. Swept Emerald-Tile & Moss-Shingled Canopy Roof (`y = 48..80`)
-  g.box(14, PLATE_Y, 16, 114, PLATE_Y + 1, 76, birchBark);
-  for (let bx = 16; bx <= 112; bx += 12) {
-    g.box(bx, PLATE_Y - 2, 10, bx + 2, PLATE_Y + 1, 82, heartwood);
+  // 6. Swept Emerald-Tile & Moss-Shingled Canopy Roof (1-voxel fine steps for rich micro-voxel relief)
+  g.box(A, PLATE_Y, C, B, PLATE_Y + 2, D_W, birchBark);
+  for (let bx = s(16); bx <= s(112); bx += s(10)) {
+    g.box(bx, PLATE_Y - 3, s(10), bx + 2, PLATE_Y + 1, s(82), heartwood);
   }
-  for (let t = 0; t < 13; t += 1) {
-    const ry = PLATE_Y + 2 + t * 2;
-    const insetZ = Math.min(26, t * 2);
-    const insetX = Math.min(14, Math.floor(t * 1.1));
-    const x0 = 8 + insetX;
-    const x1 = 120 - insetX;
-    const z0 = 10 + insetZ;
-    const z1 = 82 - insetZ;
+  const roofSteps = s(26); // 33 fine 1-voxel tiers
+  for (let t = 0; t < roofSteps; t += 1) {
+    const ry = PLATE_Y + 2 + t;
+    const insetZ = Math.min(s(26), Math.round((t * s(26)) / roofSteps));
+    const insetX = Math.min(s(14), Math.round((t * s(14)) / roofSteps));
+    const x0 = s(8) + insetX;
+    const x1 = s(120) - insetX;
+    const z0 = s(10) + insetZ;
+    const z1 = s(82) - insetZ;
     if (x0 <= x1 && z0 <= z1) {
-      g.box(x0, ry, z0, x1, ry + 1, z1, t % 2 === 0 ? emeraldTile : leafTile);
+      const tileFn = t % 3 === 0 ? emeraldTile : (t % 3 === 1 ? leafTile : jadeRidge);
+      g.box(x0, ry, z0, x1, ry, z1, tileFn);
     }
   }
-  // Curved ridge beam & pale-bronze leaf finials (`y = 76..81`)
-  g.box(22, 76, 44, 106, 78, 48, leafTile);
-  g.box(20, 77, 44, 24, 81, 48, paleBronze);
-  g.box(104, 77, 44, 108, 81, 48, paleBronze);
-  // Living ivy garlands draped across roof slopes
-  g.box(36, 56, 72, 46, 58, 76, ivyBright);
-  g.box(82, 56, 72, 92, 58, 76, ivyBright);
+  // Curved ridge beam & pale-bronze leaf finials
+  g.box(s(22), s(76), s(44), s(106), s(78), s(48), jadeRidge);
+  g.box(s(20), s(77), s(44), s(24), s(81), s(48), paleBronze);
+  g.box(s(104), s(77), s(44), s(108), s(81), s(48), paleBronze);
+  // Living ivy & fern garlands draped across roof slopes & sculpted eave dentils
+  g.box(s(36), s(56), s(72), s(46), s(58), s(76), ivyBright);
+  g.box(s(82), s(56), s(72), s(92), s(58), s(76), fernMoss);
+  // Carved birch eave dentil brackets & hanging botanical vine festoons around all 4 eaves
+  for (let ex = s(12); ex <= s(116); ex += 4) {
+    g.box(ex, PLATE_Y - 1, s(10), ex + 1, PLATE_Y + 1, s(12), birchLight);
+    g.box(ex, PLATE_Y - 1, s(80), ex + 1, PLATE_Y + 1, s(82), birchLight);
+    if (ex % 8 === 0) {
+      g.box(ex, PLATE_Y - 5, s(81), ex + 1, PLATE_Y - 2, s(82), ivyBright);
+      g.set(ex, PLATE_Y - 6, s(82), whiteBlossom);
+      g.box(ex, PLATE_Y - 4, s(10), ex + 1, PLATE_Y - 2, s(11), ivyDeep);
+    }
+  }
+  for (let ez = s(14); ez <= s(78); ez += 4) {
+    g.box(s(8), PLATE_Y - 1, ez, s(10), PLATE_Y + 1, ez + 1, birchLight);
+    g.box(s(118), PLATE_Y - 1, ez, s(120), PLATE_Y + 1, ez + 1, birchLight);
+    if (ez % 8 === 0) {
+      g.box(s(9), PLATE_Y - 4, ez, s(10), PLATE_Y - 2, ez + 1, fernMoss);
+      g.box(s(118), PLATE_Y - 4, ez, s(119), PLATE_Y - 2, ez + 1, fernMoss);
+    }
+  }
+  // Carved rear-wall & side-wall climbing rose-blossom trellises
+  for (let tx = s(22); tx <= s(106); tx += 8) {
+    g.box(tx, s(18), C - 1, tx + 1, PLATE_Y - 4, C - 1, birchBark);
+    if (tx % 16 === 6) {
+      g.box(tx - 1, s(24), C - 2, tx + 2, s(30), C - 1, ivyDeep);
+      g.box(tx, s(26), C - 2, tx + 1, s(28), C - 2, petalRose);
+    }
+  }
 
-  // 7. Four Physically Anchored Blossom-Stamen Night Lanterns (`emissive_glow` 3x4x3, zero detached cells)
+  // 7. Four Physically Anchored Blossom-Stamen Night Lanterns
   const lanternCoords = [
-    [12, 80],
-    [116, 80],
-    [12, 12],
-    [116, 12],
+    [s(12), s(80)],
+    [s(116), s(80)],
+    [s(12), s(12)],
+    [s(116), s(12)],
   ];
   for (const [lx, lz] of lanternCoords) {
-    // Pale-bronze stem anchored into overhanging roof eave (`y = 47..50`)
-    g.box(lx, 47, lz, lx + 1, 50, lz + 1, paleBronze);
-    // White-blossom petal upper hood (`y = 45..46`)
-    g.box(lx - 1, 45, lz - 1, lx + 2, 46, lz + 2, whiteBlossom);
-    // Warm golden-emerald stamen lantern core (`emissive_glow` 3x4x3, `y = 41..44`)
-    g.box(lx - 1, 41, lz - 1, lx + 1, 44, lz + 1, 0xffe484, 'emissive_glow');
-    // Pale-bronze sepal base cup (`y = 39..40`)
-    g.box(lx - 1, 39, lz - 1, lx + 2, 40, lz + 2, paleBronze);
+    g.box(lx, s(47), lz, lx + 2, s(50), lz + 2, paleBronze);
+    g.box(lx - 1, s(45), lz - 1, lx + 3, s(46), lz + 3, whiteBlossom);
+    g.box(lx - 1, s(41), lz - 1, lx + 2, s(44), lz + 2, 0xffe484, 'emissive_glow');
+    g.box(lx - 1, s(39), lz - 1, lx + 3, s(40), lz + 3, paleBronze);
   }
 
-  // 8. Fixed Support Brackets for Kinetic Nodes & Linen Banners (`clothParts`)
-  g.box(7, 39, 76, 14, 41, 78, heartwood);
-  g.box(107, 44, 76, 109, 50, 80, paleBronze);
-  for (const bx of [22, 42, 86, 102]) {
-    g.box(bx, 45, 76, bx + 1, 48, 82, birchBark);
+  // 8. Fixed Support Brackets for Kinetic Nodes & Linen Banners
+  g.box(s(7), s(39), D_W, A, s(41), D_W + 2, heartwood);
+  g.box(s(107), s(44), D_W, s(109), s(50), s(80), paleBronze);
+  for (const bx of [s(22), s(42), s(86), s(102)]) {
+    g.box(bx, s(45), D_W, bx + 2, s(48), s(82), birchBark);
   }
 
-  // Align all overlays, waterLayout v2, and kinetic pivots to exact occupied bounds midpoint
   const { cx, cz, minY } = measureOccupied(g);
   const toX = (vx) => r4((vx - cx) * VS);
   const toY = (vy) => r4((vy - minY) * VS);
@@ -615,10 +665,10 @@ export function build(id = entryId, ctx = {}) {
 
   // 4 Emerald & Ivory Botanical Linen Banners (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'herb_banner_west_outer', x: 22.5, y: 45, z: 82.2, w: 0.48, h: 1.02, tint: 0x2f683a, phase: 0.0 },
-    { id: 'herb_banner_west_inner', x: 42.5, y: 45, z: 82.2, w: 0.48, h: 1.02, tint: 0xe8e2d0, phase: 0.7 },
-    { id: 'herb_banner_east_inner', x: 86.5, y: 45, z: 82.2, w: 0.48, h: 1.02, tint: 0xe8e2d0, phase: 1.4 },
-    { id: 'herb_banner_east_outer', x: 102.5, y: 45, z: 82.2, w: 0.48, h: 1.02, tint: 0x2f683a, phase: 2.1 },
+    { id: 'herb_banner_west_outer', x: 22.5 * 1.28, y: s(45), z: 82.2 * 1.28, w: 0.48, h: 1.02, tint: 0x2f683a, phase: 0.0 },
+    { id: 'herb_banner_west_inner', x: 42.5 * 1.28, y: s(45), z: 82.2 * 1.28, w: 0.48, h: 1.02, tint: 0xe8e2d0, phase: 0.7 },
+    { id: 'herb_banner_east_inner', x: 86.5 * 1.28, y: s(45), z: 82.2 * 1.28, w: 0.48, h: 1.02, tint: 0xe8e2d0, phase: 1.4 },
+    { id: 'herb_banner_east_outer', x: 102.5 * 1.28, y: s(45), z: 82.2 * 1.28, w: 0.48, h: 1.02, tint: 0x2f683a, phase: 2.1 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -642,14 +692,14 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'forecourt_herb_dew_pool',
         outlineXZ: Object.freeze([
-          Object.freeze([toX(95.5), toZ(85.5)]),
-          Object.freeze([toX(113.5), toZ(85.5)]),
-          Object.freeze([toX(113.5), toZ(91.5)]),
-          Object.freeze([toX(95.5), toZ(91.5)]),
+          Object.freeze([toX(s(95) + 0.5), toZ(s(85) + 0.5)]),
+          Object.freeze([toX(s(113) + 0.5), toZ(s(85) + 0.5)]),
+          Object.freeze([toX(s(113) + 0.5), toZ(s(91) + 0.5)]),
+          Object.freeze([toX(s(95) + 0.5), toZ(s(91) + 0.5)]),
         ]),
-        bottomY: toY(7),
-        levelY: toY(11.8),
-        rimY: toY(13),
+        bottomY: toY(s(7)),
+        levelY: toY(11.8 * 1.28),
+        rimY: toY(s(13)),
         waveM: 0.02,
       }),
     ]),
@@ -657,43 +707,40 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'dew_leaf_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(104.5), toY(15), toZ(86)]),
+        source: Object.freeze([toX(s(104) + 0.5), toY(s(15)), toZ(s(86))]),
         receiver: 'forecourt_herb_dew_pool',
-        landingXZ: Object.freeze([toX(104.5), toZ(87.5)]),
+        landingXZ: Object.freeze([toX(s(104) + 0.5), toZ(s(87) + 0.5)]),
         widthM: 0.12,
       }),
     ]),
   });
 
-  // 9. Build 3 Real Separable Kinetic Sub-Meshes (`localMinY === 0`, zero double-offset)
-  // Sub-mesh A: Hanging Carved Birch & Leaf Herbalist Signboard
-  const signGrid = new VoxelCraftGrid(10, 12, 4, { voxelSizeMeters: VS });
-  signGrid.box(4, 10, 1, 5, 11, 2, paleBronze);
-  signGrid.box(1, 2, 1, 8, 9, 2, birchLight);
-  signGrid.box(2, 3, 0, 7, 8, 3, ivyBright);
-  signGrid.box(4, 5, 0, 5, 6, 3, whiteBlossom);
-  signGrid.box(3, 0, 1, 6, 1, 2, paleBronze);
-  const signPivot = Object.freeze([toX(9.5), toY(27), toZ(77)]);
+  // 9. Build 3 Real Separable Kinetic Sub-Meshes (scaled 1.28x for VS = 0.0625)
+  const signGrid = new VoxelCraftGrid(13, 15, 5, { voxelSizeMeters: VS });
+  signGrid.box(5, 13, 1, 7, 14, 3, paleBronze);
+  signGrid.box(1, 3, 1, 11, 12, 3, birchLight);
+  signGrid.box(3, 4, 0, 9, 11, 4, ivyBright);
+  signGrid.box(5, 6, 0, 7, 8, 4, whiteBlossom);
+  signGrid.box(4, 0, 1, 8, 2, 3, paleBronze);
+  const signPivot = Object.freeze([toX(9.5 * 1.28), toY(s(27)), toZ(s(77))]);
 
-  // Sub-mesh B: Suspended Fragrant Mint & Blossom Drying Hoop above West Counter
-  const rackGrid = new VoxelCraftGrid(12, 11, 12, { voxelSizeMeters: VS });
-  rackGrid.box(5, 7, 5, 6, 10, 6, heartwood);
-  rackGrid.box(1, 6, 1, 10, 7, 10, birchBark);
-  rackGrid.clearBox(3, 6, 3, 8, 7, 8);
-  for (const [hx, hz] of [[2, 2], [8, 2], [2, 8], [8, 8]]) {
-    rackGrid.box(hx, 1, hz, hx + 1, 5, hz + 1, ivyBright);
-    rackGrid.box(hx, 0, hz, hx + 1, 1, hz + 1, whiteBlossom);
+  const rackGrid = new VoxelCraftGrid(15, 14, 15, { voxelSizeMeters: VS });
+  rackGrid.box(6, 9, 6, 8, 13, 8, heartwood);
+  rackGrid.box(1, 8, 1, 13, 9, 13, birchBark);
+  rackGrid.clearBox(4, 8, 4, 10, 9, 10);
+  for (const [hx, hz] of [[2, 2], [10, 2], [2, 10], [10, 10]]) {
+    rackGrid.box(hx, 2, hz, hx + 2, 7, hz + 2, ivyBright);
+    rackGrid.box(hx, 0, hz, hx + 2, 1, hz + 2, whiteBlossom);
   }
-  const rackPivot = Object.freeze([toX(32), toY(27), toZ(66)]);
+  const rackPivot = Object.freeze([toX(s(32)), toY(s(27)), toZ(s(66))]);
 
-  // Sub-mesh C: Silver-Bronze Leaf Wind-Chime beneath East Front Eave
-  const chimeGrid = new VoxelCraftGrid(8, 11, 8, { voxelSizeMeters: VS });
-  chimeGrid.box(3, 9, 3, 4, 10, 4, paleBronze);
-  chimeGrid.box(1, 7, 1, 6, 8, 6, birchLight);
-  for (const [cx0, cz0, cy0] of [[1, 1, 0], [5, 1, 1], [1, 5, 2], [5, 5, 0]]) {
-    chimeGrid.box(cx0, cy0, cz0, cx0 + 1, 6, cz0 + 1, paleBronze);
+  const chimeGrid = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+  chimeGrid.box(4, 11, 4, 5, 13, 5, paleBronze);
+  chimeGrid.box(1, 9, 1, 8, 10, 8, birchLight);
+  for (const [cx0, cz0, cy0] of [[1, 1, 0], [7, 1, 1], [1, 7, 2], [7, 7, 0]]) {
+    chimeGrid.box(cx0, cy0, cz0, cx0 + 1, 8, cz0 + 1, paleBronze);
   }
-  const chimePivot = Object.freeze([toX(108), toY(33), toZ(79)]);
+  const chimePivot = Object.freeze([toX(s(108)), toY(s(33)), toZ(s(79))]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: signPivot }),

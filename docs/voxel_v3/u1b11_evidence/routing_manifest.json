@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B11",
+  "generatedAt": "2026-12-17T16:20:13.651Z",
+  "assignedIds": [
+    "c6_homeland_orc_pelt_bazaar_stall",
+    "c6_lab_campfire_supply_niche",
+    "c6_lab_safehouse_ward_stele",
+    "c7_dw_camp_dark_river_boatyard",
+    "c7_dw_camp_winch_cage_station"
+  ],
+  "manifestIds": [
+    "c6_homeland_orc_pelt_bazaar_stall",
+    "c6_lab_campfire_supply_niche",
+    "c6_lab_safehouse_ward_stele",
+    "c7_dw_camp_dark_river_boatyard",
+    "c7_dw_camp_winch_cage_station"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c6_homeland_orc_pelt_bazaar_stall",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_pelt_bazaar_stall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c6_lab_campfire_supply_niche",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c6_lab_safehouse_ward_stele",
+      "relPath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_safehouse_ward_stele.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_dw_camp_dark_river_boatyard",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_dw_camp_winch_cage_station",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_winch_cage_station.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

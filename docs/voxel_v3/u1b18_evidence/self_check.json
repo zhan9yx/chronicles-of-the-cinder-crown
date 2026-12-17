@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B18",
+  "generatedAt": "2026-12-17T16:29:07.067Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c9_dws_str_bronze_hydro_hatch",
+      "wave": "U1B18",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_bronze_hydro_hatch.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 43292,
+      "newVerts": 102488,
+      "targetMinVerts": 60609,
+      "oldColors": 2693,
+      "newColors": 4041,
+      "targetMinColors": 3232,
+      "oldSizeM": [
+        10.4,
+        7.2,
+        9.4
+      ],
+      "newSizeM": [
+        10.4375,
+        7.1875,
+        9.4375
+      ],
+      "bboxDevPct": [
+        0.36,
+        0.17,
+        0.4
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_str_deep_vent_ladder_shaft",
+      "wave": "U1B18",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_deep_vent_ladder_shaft.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 66356,
+      "newVerts": 111216,
+      "targetMinVerts": 95000,
+      "oldColors": 3366,
+      "newColors": 4127,
+      "targetMinColors": 4039,
+      "oldSizeM": [
+        9.04,
+        9.2,
+        9.04
+      ],
+      "newSizeM": [
+        9.0625,
+        9.1875,
+        9.0625
+      ],
+      "bboxDevPct": [
+        0.25,
+        0.14,
+        0.25
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_str_inverted_spire_span",
+      "wave": "U1B18",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 103300,
+      "newVerts": 277872,
+      "targetMinVerts": 144620,
+      "oldColors": 3912,
+      "newColors": 5766,
+      "targetMinColors": 4694,
+      "oldSizeM": [
+        11.8,
+        9.6,
+        7.6
+      ],
+      "newSizeM": [
+        11.75,
+        9.5625,
+        7.5625
+      ],
+      "bboxDevPct": [
+        0.42,
+        0.39,
+        0.49
+      ],
+      "kineticCount": 0,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_str_runic_pivot_stonewall",
+      "wave": "U1B18",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 67836,
+      "newVerts": 110952,
+      "targetMinVerts": 95000,
+      "oldColors": 2931,
+      "newColors": 4637,
+      "targetMinColors": 3517,
+      "oldSizeM": [
+        9.92,
+        6.64,
+        8.32
+      ],
+      "newSizeM": [
+        9.875,
+        6.625,
+        8.3125
+      ],
+      "bboxDevPct": [
+        0.45,
+        0.23,
+        0.09
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_dc_sundial_obelisk_fountain",
+      "wave": "U1B18",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_sundial_obelisk_fountain.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 124912,
+      "newVerts": 230476,
+      "targetMinVerts": 174877,
+      "oldColors": 5251,
+      "newColors": 7308,
+      "targetMinColors": 6301,
+      "oldSizeM": [
+        13.2,
+        13,
+        13.2
+      ],
+      "newSizeM": [
+        13.1875,
+        12.9375,
+        13.1875
+      ],
+      "bboxDevPct": [
+        0.09,
+        0.48,
+        0.09
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

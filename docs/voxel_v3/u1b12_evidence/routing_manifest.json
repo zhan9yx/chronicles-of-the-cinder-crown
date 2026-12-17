@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B12",
+  "generatedAt": "2026-12-17T16:20:22.304Z",
+  "assignedIds": [
+    "c7_homeb_catfolk_canopy_walkway_house",
+    "c7_homeb_drow_silk_weaving_shed",
+    "c7_homeb_duergar_quench_hammer_forge",
+    "c7_homeb_gnome_brass_pipe_organ_house",
+    "c7_homeb_gnome_clockdrive_test_shed"
+  ],
+  "manifestIds": [
+    "c7_homeb_catfolk_canopy_walkway_house",
+    "c7_homeb_drow_silk_weaving_shed",
+    "c7_homeb_duergar_quench_hammer_forge",
+    "c7_homeb_gnome_brass_pipe_organ_house",
+    "c7_homeb_gnome_clockdrive_test_shed"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c7_homeb_catfolk_canopy_walkway_house",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_catfolk_canopy_walkway_house.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_homeb_drow_silk_weaving_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_drow_silk_weaving_shed.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c7_homeb_duergar_quench_hammer_forge",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_duergar_quench_hammer_forge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_homeb_gnome_brass_pipe_organ_house",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_brass_pipe_organ_house.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c7_homeb_gnome_clockdrive_test_shed",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_gnome_clockdrive_test_shed.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

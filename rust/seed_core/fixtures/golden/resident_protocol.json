@@ -1,0 +1,524 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "intent_talk_basic_accept",
+      "expected": {
+        "digest": "51ec56deae365a2489ba9d8ef397169c69f2883e3f1fbb6ad8f7e370f42bc6dd",
+        "intent": {
+          "expectedRevision": 0,
+          "npcId": "npc_baker",
+          "v": 1,
+          "verb": "talk"
+        },
+        "ok": true
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "expectedRevision": 0,
+          "npcId": "npc_baker",
+          "v": 1,
+          "verb": "talk"
+        }
+      }
+    },
+    {
+      "caseId": "intent_talk_option_accept",
+      "expected": {
+        "digest": "278f0f9e18d08ea5c3fd4a5a8594755c3eabbe1fd46b4e2c9df2f94f9fb3e424",
+        "intent": {
+          "expectedRevision": 12,
+          "npcId": "actor_13f92e628cdf869aa7ca",
+          "optionId": "prof_hint:smithing",
+          "v": 1,
+          "verb": "talk"
+        },
+        "ok": true
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "expectedRevision": 12,
+          "npcId": "actor_13f92e628cdf869aa7ca",
+          "optionId": "prof_hint:smithing",
+          "v": 1,
+          "verb": "talk"
+        }
+      }
+    },
+    {
+      "caseId": "intent_trade_quote_accept",
+      "expected": {
+        "digest": "4a80ff939c0c152d3524a855f371eb95395a1063bbd4d2dca52bfc10c1f15331",
+        "intent": {
+          "action": "quote",
+          "expectedRevision": 3,
+          "itemId": "camp_tent_small",
+          "npcId": "npc_baker",
+          "quantity": 5,
+          "side": "buy",
+          "v": 1,
+          "verb": "trade"
+        },
+        "ok": true
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "action": "quote",
+          "expectedRevision": 3,
+          "itemId": "camp_tent_small",
+          "npcId": "npc_baker",
+          "quantity": 5,
+          "side": "buy",
+          "v": 1,
+          "verb": "trade"
+        }
+      }
+    },
+    {
+      "caseId": "intent_trade_accept_accept",
+      "expected": {
+        "digest": "b2eb8e9c6eec997bca357943078fd1c56048caaede20e7503f1f3b0fbc5e4404",
+        "intent": {
+          "action": "accept",
+          "expectedRevision": 3,
+          "npcId": "npc_baker",
+          "quoteId": "quote/world_a8d947004a4577528689/npc_baker/7",
+          "v": 1,
+          "verb": "trade"
+        },
+        "ok": true
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "action": "accept",
+          "expectedRevision": 3,
+          "npcId": "npc_baker",
+          "quoteId": "quote/world_a8d947004a4577528689/npc_baker/7",
+          "v": 1,
+          "verb": "trade"
+        }
+      }
+    },
+    {
+      "caseId": "intent_reject_forbidden_identity",
+      "expected": {
+        "ok": false,
+        "reason": "forbidden_identity_field"
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "expectedRevision": 1,
+          "npcId": "npc_baker",
+          "passportId": "pass_forged_01",
+          "v": 1,
+          "verb": "talk"
+        }
+      }
+    },
+    {
+      "caseId": "intent_reject_forbidden_settlement",
+      "expected": {
+        "ok": false,
+        "reason": "forbidden_settlement_field"
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "action": "quote",
+          "expectedRevision": 1,
+          "itemId": "iron_sword",
+          "npcId": "npc_baker",
+          "priceCp": 25,
+          "quantity": 1,
+          "side": "buy",
+          "v": 1,
+          "verb": "trade"
+        }
+      }
+    },
+    {
+      "caseId": "intent_reject_unsupported_version",
+      "expected": {
+        "ok": false,
+        "reason": "unsupported_version"
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "expectedRevision": 0,
+          "npcId": "npc_baker",
+          "v": 2,
+          "verb": "talk"
+        }
+      }
+    },
+    {
+      "caseId": "intent_reject_instance_quantity_gt_1",
+      "expected": {
+        "ok": false,
+        "reason": "invalid_quantity"
+      },
+      "input": {
+        "feature": "resident_actions_v1",
+        "fn": "readResidentIntent",
+        "payload": {
+          "action": "quote",
+          "expectedRevision": 2,
+          "instanceId": "inst_9de0da8872fabae22e69",
+          "itemId": "iron_sword",
+          "npcId": "npc_baker",
+          "quantity": 2,
+          "side": "sell",
+          "v": 1,
+          "verb": "trade"
+        }
+      }
+    },
+    {
+      "caseId": "page_snapshot_accept",
+      "expected": {
+        "bytes": 546,
+        "digest": "e425586d7f14ba9a02d0e796e8e372689313fa39de3265955b0f447c3b3f0a47",
+        "ok": true,
+        "page": {
+          "base": 5,
+          "kind": "snapshot",
+          "removed": [],
+          "revision": 5,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            },
+            {
+              "actions": [
+                "fight",
+                "recruit",
+                "talk"
+              ],
+              "npcId": "npc_smith",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 120,
+          "v": 1
+        }
+      },
+      "input": {
+        "fn": "readResidentPage",
+        "payload": {
+          "base": 5,
+          "kind": "snapshot",
+          "removed": [],
+          "revision": 5,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            },
+            {
+              "actions": [
+                "fight",
+                "recruit",
+                "talk"
+              ],
+              "npcId": "npc_smith",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 120,
+          "v": 1
+        }
+      }
+    },
+    {
+      "caseId": "page_delta_accept",
+      "expected": {
+        "bytes": 427,
+        "digest": "ece98ad9eefc4bde4fc0dbaa5a574087957ecbc91d7fc1271860568bdb4590b9",
+        "ok": true,
+        "page": {
+          "base": 5,
+          "kind": "delta",
+          "removed": [
+            "npc_guard"
+          ],
+          "revision": 6,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 4,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 121,
+          "v": 1
+        }
+      },
+      "input": {
+        "fn": "readResidentPage",
+        "payload": {
+          "base": 5,
+          "kind": "delta",
+          "removed": [
+            "npc_guard"
+          ],
+          "revision": 6,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 4,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 121,
+          "v": 1
+        }
+      }
+    },
+    {
+      "caseId": "page_reject_private_row_field",
+      "expected": {
+        "ok": false,
+        "reason": "forbidden_private_field"
+      },
+      "input": {
+        "fn": "readResidentPage",
+        "payload": {
+          "base": 1,
+          "kind": "snapshot",
+          "removed": [],
+          "revision": 1,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "affinity": 80,
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 10,
+          "v": 1
+        }
+      }
+    },
+    {
+      "caseId": "page_reject_cross_world_region",
+      "expected": {
+        "ok": false,
+        "reason": "cross_world_region"
+      },
+      "input": {
+        "fn": "readResidentPage",
+        "payload": {
+          "base": 1,
+          "kind": "snapshot",
+          "removed": [],
+          "revision": 1,
+          "rows": [
+            {
+              "actions": [
+                "talk",
+                "trade"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_2dbcdc4db320ea493ad0"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 10,
+          "v": 1
+        }
+      }
+    },
+    {
+      "caseId": "page_reject_unsorted_actions",
+      "expected": {
+        "ok": false,
+        "reason": "unsorted_actions"
+      },
+      "input": {
+        "fn": "readResidentPage",
+        "payload": {
+          "base": 1,
+          "kind": "snapshot",
+          "removed": [],
+          "revision": 1,
+          "rows": [
+            {
+              "actions": [
+                "trade",
+                "talk"
+              ],
+              "npcId": "npc_baker",
+              "position": {
+                "x": 1.5,
+                "y": 0,
+                "z": -2.25
+              },
+              "revision": 3,
+              "status": "active"
+            }
+          ],
+          "scope": {
+            "epoch": "epoch_golden_rp_0001",
+            "regionKey": {
+              "domainId": 0,
+              "floorId": 0,
+              "regionId": "market_square",
+              "worldId": "world_a8d947004a4577528689"
+            },
+            "roomId": "room_e6522772d6005706ad3b",
+            "worldId": "world_a8d947004a4577528689"
+          },
+          "tick": 10,
+          "v": 1
+        }
+      }
+    }
+  ],
+  "module": "resident_protocol",
+  "status": "recorded"
+}

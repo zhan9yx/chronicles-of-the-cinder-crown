@@ -1,17 +1,18 @@
 /**
  * @file src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_twin_wagon_caravan_camp.js
- * Phase 4 (Wave P4B03 Seat neon04) Complex Precinct Upgrade Module:
+ * Session 2 Unified Variant B (VS = 0.0625m) In-Place Micro-Voxel Upgrade:
  * `c9_blp_twin_wagon_caravan_camp` (Twin-Wagon Caravan Camp / 双篷车行商营)
  *
  * Complex Precinct Architecture & Craft Systems:
- *  1. Grounded Compacted-Earth & Cobble Caravan Camp Apron (y = 0..4, flush bufMinY === 0):
+ *  1. Grounded Compacted-Earth & Cobble Caravan Camp Apron (y = 0..DECK_Y, flush bufMinY === 0):
  *     Full-perimeter camp base with timber hitching rails, cargo crates, and an unobstructed
- *     South (+Z) timber caravan entrance archway flanked by hanging camp lanterns.
- *  2. North Double-Tiered Timber Trading Pavilion (x = 34..126, z = 14..56):
- *     Stone foundation plinth, dark-oak corner columns, recessed mullion wind-screen windows
- *     (`glassPanes`), carved merchant ledger counter, spice sacks, watertight terracotta-and-copper
- *     double-tiered hipped roof with illuminated clerestory cupola (`emissive_glow`) and rotating
- *     brass caravan wind-vane (`caravan_camp_vane`).
+ *     South (+Z) timber caravan entrance archway flanked by hanging camp lanterns and
+ *     ArchitecturalRelief (`wallFrame`, `steppedPier`, `archRing`).
+ *  2. North Double-Tiered Timber Trading Pavilion:
+ *     Stone foundation plinth, dark-oak corner columns with `steppedPier` and `archRing` relief,
+ *     recessed mullion wind-screen windows (`glassPanes`), carved merchant ledger counter,
+ *     spice sacks, watertight terracotta-and-copper double-tiered hipped roof with illuminated
+ *     clerestory cupola (`emissive_glow`) and rotating brass caravan wind-vane (`caravan_camp_vane`).
  *  3. Twin Heavy Covered Merchant Wagons Flanking West & East Courtyard:
  *     Grounded spoked oak wheels with forged-iron rims, forward draft shafts, arched watertight
  *     canvas canopies (cream sailcloth & crimson trade stripes), side glazed windows (`glassPanes`),
@@ -29,35 +30,44 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_twin_wagon_caravan_camp';
 
-const VS = 0.1; // 0.10m per voxel -> 15.2m x 9.6m x 14.0m caravan camp precinct
-const DIM_X = 160;
-const DIM_Y = 104;
-const DIM_Z = 148;
+// Unified Variant B micro-voxel lattice (VS = 0.0625m, S = 0.10 / 0.0625 = 1.6)
+const VS = 0.0625;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-// Exact occupied outer bounds: x = 4..155, y = 0..95, z = 4..143
-const OCC_MIN_X = 4;
-const OCC_MAX_X = 155;
-const OCC_MIN_Z = 4;
-const OCC_MAX_Z = 143;
-const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 80.0
-const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 74.0
+const DIM_X = 256;
+const DIM_Y = 168;
+const DIM_Z = 238;
+
+// Exact occupied outer bounds: x = 6..248 (15.1875m), z = 6..229 (14.0m)
+const OCC_MIN_X = sc(4); // 6
+const OCC_MAX_X = sc(155); // 248
+const OCC_MIN_Z = sc(4); // 6
+const OCC_MAX_Z = sc(143); // 229
+const CENTER_X = (OCC_MIN_X + OCC_MAX_X + 1) * 0.5; // 127.5
+const CENTER_Z = (OCC_MIN_Z + OCC_MAX_Z + 1) * 0.5; // 118.0
 
 // Key structural elevations (voxels)
-const DECK_Y = 4; // 0.40m compacted earth & cobble camp yard
-const EAVES_Y = 42; // 4.20m trading pavilion eaves plate
-const CUPOLA_Y = 66; // 6.60m clerestory cupola sill
-const ROOF_TOP = 88; // 8.80m cupola peak
-const VANE_Y = 92; // 9.20m wind-vane pivot
+const DECK_Y = sc(4); // 6 (0.375m compacted earth & cobble camp yard)
+const EAVES_Y = sc(42); // 67 (4.1875m trading pavilion eaves plate)
+const CUPOLA_Y = sc(66); // 106 (6.625m clerestory cupola sill)
+const ROOF_TOP = sc(88); // 141 (8.8125m cupola peak)
+const VANE_Y = sc(92); // 147 (9.1875m wind-vane pivot)
 
 // Main camp compound envelope
-const PLAN_A = 12;
-const PLAN_B = 148;
-const PLAN_C = 14;
-const PLAN_D = 138;
-const MID_X = 80;
+const PLAN_A = sc(12); // 19
+const PLAN_B = sc(148); // 237
+const PLAN_C = sc(14); // 22
+const PLAN_D = sc(138); // 221
+const MID_X = sc(80); // 128
 
 const MAT_STONE = 'stone_masonry';
 const MAT_WOOD = 'timber_oak';
@@ -141,9 +151,9 @@ export const interiorMeta = Object.freeze({
   storyHeightsMeters: Object.freeze([3.8]),
   door: Object.freeze({
     face: 'front',
-    x: toLX(80),
+    x: toLX(MID_X),
     y: toLY(DECK_Y + 1),
-    z: toLZ(136),
+    z: toLZ(sc(136)),
     widthMeters: 3.8,
     heightMeters: 3.2,
   }),
@@ -155,26 +165,26 @@ export const interiorMeta = Object.freeze({
       floorY: toLY(DECK_Y + 1),
       ceilingY: toLY(EAVES_Y - 1),
       bounds: Object.freeze({
-        minX: toLX(36),
-        maxX: toLX(124),
-        minZ: toLZ(18),
-        maxZ: toLZ(132),
+        minX: toLX(sc(36)),
+        maxX: toLX(sc(124)),
+        minZ: toLZ(sc(18)),
+        maxZ: toLZ(sc(132)),
       }),
     }),
   ]),
 });
 
-// WaterLayout v2: timber horse-watering trough (x = 98..116, z = 100..112) + raised water-cask spout
+// WaterLayout v2: timber horse-watering trough + raised water-cask spout
 export const waterLayout = Object.freeze({
   version: 2,
   pools: Object.freeze([
     Object.freeze({
       id: 'caravan_watering_trough',
       outlineXZ: Object.freeze([
-        Object.freeze([toLX(98), toLZ(100)]),
-        Object.freeze([toLX(116), toLZ(100)]),
-        Object.freeze([toLX(116), toLZ(112)]),
-        Object.freeze([toLX(98), toLZ(112)]),
+        Object.freeze([toLX(sc(98)), toLZ(sc(100))]),
+        Object.freeze([toLX(sc(116)), toLZ(sc(100))]),
+        Object.freeze([toLX(sc(116)), toLZ(sc(112))]),
+        Object.freeze([toLX(sc(98)), toLZ(sc(112))]),
       ]),
       bottomY: 0.5,
       levelY: 0.92,
@@ -186,9 +196,9 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'water_cask_spout',
       kind: 'pour',
-      source: Object.freeze([toLX(116), 1.45, toLZ(106)]),
+      source: Object.freeze([toLX(sc(116)), 1.45, toLZ(sc(106))]),
       receiver: 'caravan_watering_trough',
-      landingXZ: Object.freeze([toLX(111), toLZ(106)]),
+      landingXZ: Object.freeze([toLX(sc(111)), toLZ(sc(106))]),
       widthM: 0.22,
     }),
   ]),
@@ -202,8 +212,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLX(24), toLY(DECK_Y + 8), toLZ(64)]),
-    position: Object.freeze([toLX(24), toLY(DECK_Y + 8), toLZ(64)]),
+    pivot: Object.freeze([toLX(sc(24)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
+    position: Object.freeze([toLX(sc(24)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
     rangeRad: 1.25,
     speed: 0.9,
   }),
@@ -213,8 +223,8 @@ export const kineticParts = Object.freeze([
     mode: 'actuator',
     travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLX(136), toLY(DECK_Y + 8), toLZ(64)]),
-    position: Object.freeze([toLX(136), toLY(DECK_Y + 8), toLZ(64)]),
+    pivot: Object.freeze([toLX(sc(136)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
+    position: Object.freeze([toLX(sc(136)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
     rangeRad: 1.25,
     speed: 0.9,
   }),
@@ -223,8 +233,8 @@ export const kineticParts = Object.freeze([
     node: 'camp_hearth_cauldron',
     mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([toLX(80), toLY(DECK_Y + 21), toLZ(86)]),
-    position: Object.freeze([toLX(80), toLY(DECK_Y + 21), toLZ(86)]),
+    pivot: Object.freeze([toLX(MID_X), toLY(DECK_Y + sc(21)), toLZ(sc(86))]),
+    position: Object.freeze([toLX(MID_X), toLY(DECK_Y + sc(21)), toLZ(sc(86))]),
     amplitudeRad: 0.08,
     speed: 0.7,
   }),
@@ -233,8 +243,8 @@ export const kineticParts = Object.freeze([
     node: 'caravan_camp_vane',
     mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLX(80), toLY(VANE_Y), toLZ(35)]),
-    position: Object.freeze([toLX(80), toLY(VANE_Y), toLZ(35)]),
+    pivot: Object.freeze([toLX(MID_X), toLY(VANE_Y), toLZ(sc(35))]),
+    position: Object.freeze([toLX(MID_X), toLY(VANE_Y), toLZ(sc(35))]),
     speed: 0.85,
   }),
 ]);
@@ -255,41 +265,41 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_trade_counter',
-      toLX(80), toLY(DECK_Y + 1), toLZ(56),
-      toLX(80), toLY(DECK_Y + 1), toLZ(48),
-      toLX(80), toLY(DECK_Y + 1), toLZ(58),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(56)),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(48)),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(58)),
     ),
     makeSocket(
       'sock_cargo_vault',
-      toLX(56), toLY(DECK_Y + 1), toLZ(44),
-      toLX(52), toLY(DECK_Y + 1), toLZ(34),
-      toLX(56), toLY(DECK_Y + 1), toLZ(46),
+      toLX(sc(56)), toLY(DECK_Y + 1), toLZ(sc(44)),
+      toLX(sc(52)), toLY(DECK_Y + 1), toLZ(sc(34)),
+      toLX(sc(56)), toLY(DECK_Y + 1), toLZ(sc(46)),
     ),
     makeSocket(
       'sock_west_tailgate',
-      toLX(24), toLY(DECK_Y + 1), toLZ(56),
-      toLX(24), toLY(DECK_Y + 1), toLZ(62),
-      toLX(24), toLY(DECK_Y + 1), toLZ(54),
+      toLX(sc(24)), toLY(DECK_Y + 1), toLZ(sc(56)),
+      toLX(sc(24)), toLY(DECK_Y + 1), toLZ(sc(62)),
+      toLX(sc(24)), toLY(DECK_Y + 1), toLZ(sc(54)),
       'west_wagon_tailgate',
     ),
     makeSocket(
       'sock_east_tailgate',
-      toLX(136), toLY(DECK_Y + 1), toLZ(56),
-      toLX(136), toLY(DECK_Y + 1), toLZ(62),
-      toLX(136), toLY(DECK_Y + 1), toLZ(54),
+      toLX(sc(136)), toLY(DECK_Y + 1), toLZ(sc(56)),
+      toLX(sc(136)), toLY(DECK_Y + 1), toLZ(sc(62)),
+      toLX(sc(136)), toLY(DECK_Y + 1), toLZ(sc(54)),
       'east_wagon_tailgate',
     ),
     makeSocket(
       'sock_watering_trough',
-      toLX(92), toLY(DECK_Y + 1), toLZ(106),
-      toLX(97), toLY(DECK_Y + 1), toLZ(106),
-      toLX(90), toLY(DECK_Y + 1), toLZ(106),
+      toLX(sc(92)), toLY(DECK_Y + 1), toLZ(sc(106)),
+      toLX(sc(97)), toLY(DECK_Y + 1), toLZ(sc(106)),
+      toLX(sc(90)), toLY(DECK_Y + 1), toLZ(sc(106)),
     ),
     makeSocket(
       'sock_campfire_hearth',
-      toLX(80), toLY(DECK_Y + 1), toLZ(98),
-      toLX(80), toLY(DECK_Y + 1), toLZ(92),
-      toLX(80), toLY(DECK_Y + 1), toLZ(100),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(98)),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(92)),
+      toLX(MID_X), toLY(DECK_Y + 1), toLZ(sc(100)),
     ),
   ]),
 });
@@ -301,13 +311,13 @@ export const atomicSpec = Object.freeze({
       id: 'port_trade_counter',
       kind: 'counter',
       socket: 'sock_trade_counter',
-      at: Object.freeze([toLX(80), toLY(DECK_Y + 10), toLZ(44)]),
+      at: Object.freeze([toLX(MID_X), toLY(DECK_Y + sc(10)), toLZ(sc(44))]),
     }),
     Object.freeze({
       id: 'port_caravan_cargo',
       kind: 'storage',
       socket: 'sock_cargo_vault',
-      at: Object.freeze([toLX(48), toLY(DECK_Y + 8), toLZ(30)]),
+      at: Object.freeze([toLX(sc(48)), toLY(DECK_Y + sc(8)), toLZ(sc(30))]),
       accepts: Object.freeze(['cargo', 'spice', 'crate', 'supply']),
       slots: 24,
     }),
@@ -316,97 +326,129 @@ export const atomicSpec = Object.freeze({
       kind: 'door',
       socket: 'sock_west_tailgate',
       node: 'west_wagon_tailgate',
-      at: Object.freeze([toLX(24), toLY(DECK_Y + 8), toLZ(64)]),
+      at: Object.freeze([toLX(sc(24)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
     }),
     Object.freeze({
       id: 'port_east_wagon_hatch',
       kind: 'control',
       socket: 'sock_east_tailgate',
       node: 'east_wagon_tailgate',
-      at: Object.freeze([toLX(136), toLY(DECK_Y + 8), toLZ(64)]),
+      at: Object.freeze([toLX(sc(136)), toLY(DECK_Y + sc(8)), toLZ(sc(64))]),
     }),
     Object.freeze({
       id: 'port_horse_trough',
       kind: 'water',
       socket: 'sock_watering_trough',
-      at: Object.freeze([toLX(107), toLY(DECK_Y + 6), toLZ(106)]),
+      at: Object.freeze([toLX(sc(107)), toLY(DECK_Y + sc(6)), toLZ(sc(106))]),
     }),
     Object.freeze({
       id: 'port_campfire_hearth',
       kind: 'light',
       socket: 'sock_campfire_hearth',
-      at: Object.freeze([toLX(80), toLY(DECK_Y + 6), toLZ(86)]),
+      at: Object.freeze([toLX(MID_X), toLY(DECK_Y + sc(6)), toLZ(sc(86))]),
     }),
   ]),
 });
 
 function buildCampGroundHearthAndArch(g) {
-  // Full-perimeter compacted-earth & cobble camp base (y = 0..DECK_Y, exact bounds 4..155, 4..143)
+  // Full-perimeter compacted-earth & cobble camp base (y = 0..DECK_Y)
   g.box(OCC_MIN_X, 0, OCC_MIN_Z, OCC_MAX_X, DECK_Y, OCC_MAX_Z, PAINT_EARTH, MAT_STONE);
-  // Central cobble trade lane from South entrance archway (z = 143) to Trading Pavilion (z = 56)
-  g.box(60, DECK_Y, 54, 100, DECK_Y, 141, PAINT_COBBLE, MAT_STONE);
+  // Central cobble trade lane from South entrance archway to Trading Pavilion
+  g.box(sc(60), DECK_Y, sc(54), sc(100), DECK_Y, sc(141), PAINT_COBBLE, MAT_STONE);
 
   // Low fieldstone & timber perimeter hitching fence (North, West, East, and South flanks)
-  g.box(8, DECK_Y + 1, 7, 151, DECK_Y + 6, 10, PAINT_FIELD, MAT_STONE);
-  for (const fx of [8, 149]) {
-    g.box(fx, DECK_Y + 1, 10, fx + 2, DECK_Y + 6, 138, PAINT_FIELD, MAT_STONE);
+  const fenceTop = DECK_Y + sc(6);
+  g.box(sc(8), DECK_Y + 1, sc(7), sc(151), fenceTop, sc(10), PAINT_FIELD, MAT_STONE);
+  for (const fx of [sc(8), sc(149)]) {
+    g.box(fx, DECK_Y + 1, sc(10), fx + 3, fenceTop, sc(138), PAINT_FIELD, MAT_STONE);
   }
-  g.box(8, DECK_Y + 1, 136, 56, DECK_Y + 6, 139, PAINT_FIELD, MAT_STONE);
-  g.box(104, DECK_Y + 1, 136, 151, DECK_Y + 6, 139, PAINT_FIELD, MAT_STONE);
+  g.box(sc(8), DECK_Y + 1, sc(136), sc(56), fenceTop, sc(139), PAINT_FIELD, MAT_STONE);
+  g.box(sc(104), DECK_Y + 1, sc(136), sc(151), fenceTop, sc(139), PAINT_FIELD, MAT_STONE);
 
-  // South (+Z) Timber Caravan Entrance Archway (x = 56..104, z = 135..140, 3.80m clear opening)
-  for (const ax of [56, 101]) {
-    g.box(ax, DECK_Y + 1, 134, ax + 3, DECK_Y + 8, 140, PAINT_FIELD, MAT_STONE);
-    g.box(ax + 1, DECK_Y + 9, 136, ax + 2, DECK_Y + 34, 138, PAINT_OAK, MAT_WOOD);
+  // South (+Z) Timber Caravan Entrance Archway (3.80m clear opening) + ArchitecturalRelief
+  const archZ0 = sc(134);
+  const archZ1 = sc(140);
+  const archSpring = DECK_Y + sc(22);
+  const archBeamY = DECK_Y + sc(32);
+  for (const ax of [sc(56), sc(101)]) {
+    g.box(ax, DECK_Y + 1, archZ0, ax + sc(3), DECK_Y + sc(8), archZ1, PAINT_FIELD, MAT_STONE);
+    g.box(ax + 1, DECK_Y + sc(9), sc(136), ax + sc(3) - 1, DECK_Y + sc(34), sc(138), PAINT_OAK, MAT_WOOD);
   }
-  // Archway crossbeam & pitched copper-tile lintel hood (y = 37..44)
-  g.box(54, DECK_Y + 32, 135, 106, DECK_Y + 35, 139, PAINT_OAK, MAT_WOOD);
-  g.box(52, DECK_Y + 36, 134, 108, DECK_Y + 38, 140, PAINT_TILE, MAT_STONE);
-  g.box(55, DECK_Y + 39, 135, 105, DECK_Y + 40, 139, PAINT_TILE, MAT_STONE);
-  g.box(77, DECK_Y + 33, 139, 83, DECK_Y + 37, 141, PAINT_BRASS, MAT_METAL);
-  // Twin hanging gatehouse lanterns (3x3x3 emissive_glow attached via iron rods to crossbeam)
-  for (const lx of [63, 97]) {
-    g.box(lx, DECK_Y + 28, 137, lx, DECK_Y + 32, 137, PAINT_IRON, MAT_METAL);
-    g.box(lx - 1, DECK_Y + 25, 136, lx + 1, DECK_Y + 27, 138, PAL.lanternGlow, MAT_GLOW);
+  // 6.25cm steppedPier & archRing relief on the South entrance archway
+  const archStamp = wallFrame(g, 'front', archZ1);
+  for (const pc of [sc(58), sc(103)]) {
+    steppedPier(archStamp, {
+      center: pc,
+      base: DECK_Y + 1,
+      spring: archBeamY,
+      half: 3,
+      stone: PAINT_OAK,
+      trim: PAINT_STONE,
+    });
+  }
+  archRing(archStamp, {
+    center: MID_X,
+    spring: archSpring,
+    radius: sc(10),
+    thickness: 3,
+    depth: 2,
+    stone: PAINT_OAK,
+    joint: PAINT_IRON,
+    key: PAINT_BRASS,
+  });
+
+  // Archway crossbeam & pitched copper-tile lintel hood
+  g.box(sc(54), archBeamY, sc(135), sc(106), DECK_Y + sc(35), sc(139), PAINT_OAK, MAT_WOOD);
+  g.box(sc(52), DECK_Y + sc(36), archZ0, sc(108), DECK_Y + sc(38), archZ1, PAINT_TILE, MAT_STONE);
+  g.box(sc(55), DECK_Y + sc(39), sc(135), sc(105), DECK_Y + sc(40), sc(139), PAINT_TILE, MAT_STONE);
+  g.box(sc(77), DECK_Y + sc(33), sc(139), sc(83), DECK_Y + sc(37), sc(141), PAINT_BRASS, MAT_METAL);
+  // Twin hanging gatehouse lanterns (4x4x4 emissive_glow attached via iron rods to crossbeam)
+  for (const lx of [sc(63), sc(97)]) {
+    g.box(lx, DECK_Y + sc(28), sc(137), lx + 1, archBeamY, sc(137), PAINT_IRON, MAT_METAL);
+    g.box(lx - 1, DECK_Y + sc(25), sc(136), lx + 2, DECK_Y + sc(27), sc(138), PAL.lanternGlow, MAT_GLOW);
   }
 
-  // Central Courtyard Stone Campfire Hearth Ring & Iron Tripod (cx = 80, cz = 86)
-  for (let x = 72; x <= 88; x += 1) {
-    for (let z = 78; z <= 94; z += 1) {
-      const r = Math.hypot(x - 80, z - 86);
-      if (r >= 5.2 && r <= 8.2) {
-        g.box(x, DECK_Y + 1, z, x, DECK_Y + 4, z, PAINT_FIELD, MAT_STONE);
+  // Central Courtyard Stone Campfire Hearth Ring & Iron Tripod (cx = MID_X, cz = sc(86))
+  const hZ = sc(86);
+  const hRMin = 5.2 * S;
+  const hRMax = 8.2 * S;
+  for (let x = sc(72); x <= sc(88); x += 1) {
+    for (let z = sc(78); z <= sc(94); z += 1) {
+      const r = Math.hypot(x - MID_X, z - hZ);
+      if (r >= hRMin && r <= hRMax) {
+        g.box(x, DECK_Y + 1, z, x, DECK_Y + sc(4), z, PAINT_FIELD, MAT_STONE);
       }
     }
   }
-  // Glowing hearth ember bed (5x2x5 emissive_glow seated on camp ground)
-  g.box(78, DECK_Y + 1, 84, 82, DECK_Y + 2, 88, PAL.emberGlow, MAT_GLOW);
-  // Forged-iron tripod legs converging at apex (80, DECK_Y + 22, 86)
-  for (const [lx, lz] of [[73, 81], [87, 81], [80, 93]]) {
-    for (let s = 0; s <= 18; s += 1) {
-      const t = s / 18;
-      const px = Math.round(lx + (80 - lx) * t);
-      const py = DECK_Y + 4 + s;
-      const pz = Math.round(lz + (86 - lz) * t);
+  // Glowing hearth ember bed (emissive_glow seated on camp ground)
+  g.box(sc(78), DECK_Y + 1, sc(84), sc(82), DECK_Y + sc(2), sc(88), PAL.emberGlow, MAT_GLOW);
+  // Forged-iron tripod legs converging at apex
+  const tripodSteps = sc(18);
+  for (const [lx, lz] of [[sc(73), sc(81)], [sc(87), sc(81)], [MID_X, sc(93)]]) {
+    for (let s = 0; s <= tripodSteps; s += 1) {
+      const t = s / tripodSteps;
+      const px = Math.round(lx + (MID_X - lx) * t);
+      const py = DECK_Y + sc(4) + s;
+      const pz = Math.round(lz + (hZ - lz) * t);
       g.box(px, py, pz, px + 1, py, pz + 1, PAINT_IRON, MAT_METAL);
     }
   }
-  g.box(79, DECK_Y + 22, 85, 81, DECK_Y + 23, 87, PAINT_BRASS, MAT_METAL);
+  g.box(MID_X - 1, DECK_Y + sc(22), hZ - 1, MID_X + 1, DECK_Y + sc(23), hZ + 1, PAINT_BRASS, MAT_METAL);
 
-  // East-Court Timber Horse-Watering Trough (x = 96..118, z = 98..114) & Raised Water Cask
-  g.box(96, DECK_Y + 1, 98, 118, DECK_Y + 7, 114, PAINT_OAK, MAT_WOOD);
-  g.clearBox(98, DECK_Y + 2, 100, 116, DECK_Y + 8, 112);
-  g.box(98, DECK_Y + 2, 100, 116, DECK_Y + 5, 112, PAL.troughWater, MAT_WATER);
-  // Raised water barrel stand & brass spout on East end of trough (x = 117..122, z = 103..109)
-  g.box(117, DECK_Y + 1, 103, 122, DECK_Y + 7, 109, PAINT_OAK, MAT_WOOD);
-  g.box(117, DECK_Y + 8, 103, 122, DECK_Y + 15, 109, PAINT_CEDAR, MAT_WOOD);
-  g.box(117, DECK_Y + 9, 103, 122, DECK_Y + 10, 109, PAINT_IRON, MAT_METAL);
-  g.box(117, DECK_Y + 13, 103, 122, DECK_Y + 14, 109, PAINT_IRON, MAT_METAL);
-  g.box(115, DECK_Y + 10, 105, 117, DECK_Y + 11, 107, PAINT_BRASS, MAT_METAL);
+  // East-Court Timber Horse-Watering Trough & Raised Water Cask
+  g.box(sc(96), DECK_Y + 1, sc(98), sc(118), DECK_Y + sc(7), sc(114), PAINT_OAK, MAT_WOOD);
+  g.clearBox(sc(98), DECK_Y + sc(2), sc(100), sc(116), DECK_Y + sc(8), sc(112));
+  g.box(sc(98), DECK_Y + sc(2), sc(100), sc(116), DECK_Y + sc(5), sc(112), PAL.troughWater, MAT_WATER);
+  // Raised water barrel stand & brass spout on East end of trough
+  g.box(sc(117), DECK_Y + 1, sc(103), sc(122), DECK_Y + sc(7), sc(109), PAINT_OAK, MAT_WOOD);
+  g.box(sc(117), DECK_Y + sc(8), sc(103), sc(122), DECK_Y + sc(15), sc(109), PAINT_CEDAR, MAT_WOOD);
+  g.box(sc(117), DECK_Y + sc(9), sc(103), sc(122), DECK_Y + sc(10), sc(109), PAINT_IRON, MAT_METAL);
+  g.box(sc(117), DECK_Y + sc(13), sc(103), sc(122), DECK_Y + sc(14), sc(109), PAINT_IRON, MAT_METAL);
+  g.box(sc(115), DECK_Y + sc(10), sc(105), sc(117), DECK_Y + sc(11), sc(107), PAINT_BRASS, MAT_METAL);
 
-  // West-Court Timber Hitching Rail & Stacked Trade Crates (x = 44..56, z = 102..116)
-  g.box(46, DECK_Y + 1, 104, 54, DECK_Y + 8, 112, PAINT_PINE, MAT_WOOD);
-  g.box(47, DECK_Y + 9, 105, 53, DECK_Y + 14, 111, PAINT_CRIMSON, MAT_WOOD);
+  // West-Court Timber Hitching Rail & Stacked Trade Crates
+  g.box(sc(46), DECK_Y + 1, sc(104), sc(54), DECK_Y + sc(8), sc(112), PAINT_PINE, MAT_WOOD);
+  g.box(sc(47), DECK_Y + sc(9), sc(105), sc(53), DECK_Y + sc(14), sc(111), PAINT_CRIMSON, MAT_WOOD);
 }
 
 function carvePavilionWindow(g, paneList, opts) {
@@ -415,17 +457,17 @@ function carvePavilionWindow(g, paneList, opts) {
   const outSign = (face === 'front' || face === 'right') ? 1 : -1;
 
   if (isSide) {
-    g.clearBox(plane - 3, v0, u0, plane + 3, v1, u1);
-    g.box(plane - 1, v0 - 2, u0 - 2, plane + outSign * 2, v0 - 1, u1 + 2, PAINT_OAK, MAT_WOOD);
-    g.box(plane - 1, v1 + 1, u0 - 2, plane + outSign * 2, v1 + 2, u1 + 2, PAINT_OAK, MAT_WOOD);
-    g.box(plane, v0, u0 - 1, plane + outSign, v1, u0 - 1, PAINT_OAK, MAT_WOOD);
-    g.box(plane, v0, u1 + 1, plane + outSign, v1, u1 + 1, PAINT_OAK, MAT_WOOD);
+    g.clearBox(plane - 4, v0, u0, plane + 4, v1, u1);
+    g.box(plane - 2, v0 - 3, u0 - 3, plane + outSign * 3, v0 - 1, u1 + 3, PAINT_OAK, MAT_WOOD);
+    g.box(plane - 2, v1 + 1, u0 - 3, plane + outSign * 3, v1 + 3, u1 + 3, PAINT_OAK, MAT_WOOD);
+    g.box(plane, v0, u0 - 2, plane + outSign * 2, v1, u0 - 1, PAINT_OAK, MAT_WOOD);
+    g.box(plane, v0, u1 + 1, plane + outSign * 2, v1, u1 + 2, PAINT_OAK, MAT_WOOD);
   } else {
-    g.clearBox(u0, v0, plane - 3, u1, v1, plane + 3);
-    g.box(u0 - 2, v0 - 2, plane - 1, u1 + 2, v0 - 1, plane + outSign * 2, PAINT_OAK, MAT_WOOD);
-    g.box(u0 - 2, v1 + 1, plane - 1, u1 + 2, v1 + 2, plane + outSign * 2, PAINT_OAK, MAT_WOOD);
-    g.box(u0 - 1, v0, plane, u0 - 1, v1, plane + outSign, PAINT_OAK, MAT_WOOD);
-    g.box(u1 + 1, v0, plane, u1 + 1, v1, plane + outSign, PAINT_OAK, MAT_WOOD);
+    g.clearBox(u0, v0, plane - 4, u1, v1, plane + 4);
+    g.box(u0 - 3, v0 - 3, plane - 2, u1 + 3, v0 - 1, plane + outSign * 3, PAINT_OAK, MAT_WOOD);
+    g.box(u0 - 3, v1 + 1, plane - 2, u1 + 3, v1 + 3, plane + outSign * 3, PAINT_OAK, MAT_WOOD);
+    g.box(u0 - 2, v0, plane, u0 - 1, v1, plane + outSign * 2, PAINT_OAK, MAT_WOOD);
+    g.box(u1 + 1, v0, plane, u1 + 2, v1, plane + outSign * 2, PAINT_OAK, MAT_WOOD);
   }
 
   const wM = +((u1 - u0 + 1) * VS).toFixed(4);
@@ -443,161 +485,215 @@ function carvePavilionWindow(g, paneList, opts) {
 }
 
 function buildTradingPavilion(g, glassPanes) {
-  // North Double-Tiered Caravan Trading Pavilion (x = 34..126, z = 14..56, y = 5..EAVES_Y)
-  g.box(34, DECK_Y + 1, 14, 126, DECK_Y + 10, 56, PAINT_STONE, MAT_STONE);
-  g.box(34, DECK_Y + 11, 14, 126, EAVES_Y, 56, PAINT_CEDAR, MAT_WOOD);
-  // Hollow walkable 1F trading hall (x = 38..122, z = 18..52, y = 5..EAVES_Y-2)
-  g.clearBox(38, DECK_Y + 1, 18, 122, EAVES_Y - 2, 52);
+  // North Double-Tiered Caravan Trading Pavilion
+  const pavX0 = sc(34);
+  const pavX1 = sc(126);
+  const pavZ0 = sc(14);
+  const pavZ1 = sc(56);
+  g.box(pavX0, DECK_Y + 1, pavZ0, pavX1, DECK_Y + sc(10), pavZ1, PAINT_STONE, MAT_STONE);
+  g.box(pavX0, DECK_Y + sc(11), pavZ0, pavX1, EAVES_Y, pavZ1, PAINT_CEDAR, MAT_WOOD);
+  // Hollow walkable 1F trading hall
+  g.clearBox(sc(38), DECK_Y + 1, sc(18), sc(122), EAVES_Y - 3, sc(52));
 
-  // Wide Open South (+Z) Pavilion Colonnade Entrance (x = 46..114, y = 5..34, z = 51..58)
-  g.clearBox(46, DECK_Y + 1, 51, 114, DECK_Y + 30, 58);
+  // Wide Open South (+Z) Pavilion Colonnade Entrance
+  g.clearBox(sc(46), DECK_Y + 1, sc(51), sc(114), DECK_Y + sc(30), sc(58));
   // Supporting oak colonnade posts framing the wide South opening
-  for (const px of [34, 44, 66, 94, 116, 124]) {
-    g.box(px, DECK_Y + 1, 54, px + 2, EAVES_Y, 57, PAINT_OAK, MAT_WOOD);
-    g.box(px, DECK_Y + 1, 13, px + 2, EAVES_Y, 15, PAINT_OAK, MAT_WOOD);
+  for (const px of [sc(34), sc(44), sc(66), sc(94), sc(116), sc(124)]) {
+    g.box(px, DECK_Y + 1, sc(54), px + 3, EAVES_Y, sc(57), PAINT_OAK, MAT_WOOD);
+    g.box(px, DECK_Y + 1, sc(13), px + 3, EAVES_Y, sc(15), PAINT_OAK, MAT_WOOD);
   }
   // Eaves beam cornice
-  g.box(32, EAVES_Y - 2, 12, 128, EAVES_Y, 58, PAINT_OAK, MAT_WOOD);
+  g.box(sc(32), EAVES_Y - 3, sc(12), sc(128), EAVES_Y, sc(58), PAINT_OAK, MAT_WOOD);
+
+  // 6.25cm ArchitecturalRelief on Pavilion South, North, West, East facades
+  const frontStamp = wallFrame(g, 'front', pavZ1);
+  for (const pc of [sc(45), sc(67), sc(95), sc(117)]) {
+    steppedPier(frontStamp, {
+      center: pc,
+      base: DECK_Y + 1,
+      spring: EAVES_Y - 5,
+      half: 2,
+      stone: PAINT_OAK,
+      trim: PAINT_STONE,
+    });
+  }
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: DECK_Y + sc(20),
+    radius: sc(10),
+    thickness: 3,
+    depth: 2,
+    stone: PAINT_OAK,
+    joint: PAINT_IRON,
+    key: PAINT_BRASS,
+  });
+
+  const rearStamp = wallFrame(g, 'rear', pavZ0);
+  for (const pc of [sc(36), sc(66), sc(95), sc(124)]) {
+    steppedPier(rearStamp, {
+      center: pc,
+      base: DECK_Y + 1,
+      spring: EAVES_Y - 5,
+      half: 2,
+      stone: PAINT_STONE,
+      trim: PAINT_OAK,
+    });
+  }
+  archRing(rearStamp, {
+    center: MID_X,
+    spring: sc(29),
+    radius: sc(6),
+    thickness: 2,
+    depth: 2,
+    stone: PAINT_STONE,
+    joint: PAINT_FIELD,
+    key: PAINT_BRASS,
+  });
 
   // Recessed Mullion Wind-Screen Windows on North, West, East facades (7 panes)
-  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 46, u1: 58, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 74, u1: 86, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: 15, u0: 102, u1: 114, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'left', plane: 35, u0: 24, u1: 36, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'left', plane: 35, u0: 40, u1: 48, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'right', plane: 125, u0: 24, u1: 36, v0: 17, v1: 30 });
-  carvePavilionWindow(g, glassPanes, { face: 'right', plane: 125, u0: 40, u1: 48, v0: 17, v1: 30 });
+  const wV0 = sc(17);
+  const wV1 = sc(30);
+  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: sc(46), u1: sc(58), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: sc(74), u1: sc(86), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'rear', plane: sc(15), u0: sc(102), u1: sc(114), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'left', plane: sc(35), u0: sc(24), u1: sc(36), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'left', plane: sc(35), u0: sc(40), u1: sc(48), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'right', plane: sc(125), u0: sc(24), u1: sc(36), v0: wV0, v1: wV1 });
+  carvePavilionWindow(g, glassPanes, { face: 'right', plane: sc(125), u0: sc(40), u1: sc(48), v0: wV0, v1: wV1 });
 
   // Fixed Trading Pavilion Counter, Spice Sacks & Cargo Crates inside
-  g.box(66, DECK_Y + 1, 38, 94, DECK_Y + 9, 44, PAINT_OAK, MAT_WOOD);
-  g.box(65, DECK_Y + 10, 37, 95, DECK_Y + 10, 45, PAINT_PINE, MAT_WOOD);
-  g.box(42, DECK_Y + 1, 22, 54, DECK_Y + 10, 34, PAINT_PINE, MAT_WOOD);
-  g.box(106, DECK_Y + 1, 22, 118, DECK_Y + 11, 34, PAINT_CRIMSON, MAT_WOOD);
-  // Pavilion interior hanging lantern (3x3x3 emissive_glow with iron chain to ceiling)
-  g.box(80, EAVES_Y - 2, 35, 80, EAVES_Y, 35, PAINT_IRON, MAT_METAL);
-  g.box(79, EAVES_Y - 5, 34, 81, EAVES_Y - 3, 36, PAL.lanternGlow, MAT_GLOW);
+  g.box(sc(66), DECK_Y + 1, sc(38), sc(94), DECK_Y + sc(9), sc(44), PAINT_OAK, MAT_WOOD);
+  g.box(sc(65), DECK_Y + sc(10), sc(37), sc(95), DECK_Y + sc(10) + 1, sc(45), PAINT_PINE, MAT_WOOD);
+  g.box(sc(42), DECK_Y + 1, sc(22), sc(54), DECK_Y + sc(10), sc(34), PAINT_PINE, MAT_WOOD);
+  g.box(sc(106), DECK_Y + 1, sc(22), sc(118), DECK_Y + sc(11), sc(34), PAINT_CRIMSON, MAT_WOOD);
+  // Pavilion interior hanging lantern (emissive_glow with iron chain to ceiling)
+  g.box(MID_X, EAVES_Y - 3, sc(35), MID_X + 1, EAVES_Y, sc(35), PAINT_IRON, MAT_METAL);
+  g.box(MID_X - 2, EAVES_Y - 7, sc(34), MID_X + 2, EAVES_Y - 4, sc(36), PAL.lanternGlow, MAT_GLOW);
 
   // Watertight Lower Terracotta-Tile Hipped Roof (solid attic core above EAVES_Y..CUPOLA_Y)
-  const lowerH = CUPOLA_Y - EAVES_Y; // 24
+  const lowerH = CUPOLA_Y - EAVES_Y;
   for (let dy = 0; dy <= lowerH; dy += 2) {
     const t = dy / lowerH;
-    const ix = Math.floor(t * 28);
-    const iz = Math.floor(t * 16);
-    const x0 = 28 + ix;
-    const x1 = 132 - ix;
-    const z0 = 8 + iz;
-    const z1 = 62 - iz;
+    const ix = Math.floor(t * sc(28));
+    const iz = Math.floor(t * sc(16));
+    const x0 = sc(28) + ix;
+    const x1 = sc(132) - ix;
+    const z0 = sc(8) + iz;
+    const z1 = sc(62) - iz;
     const ry = EAVES_Y + dy;
     const ryTop = Math.min(CUPOLA_Y, ry + 1);
     const colFn = ((dy >> 1) % 2 === 0) ? PAINT_TILE : PAINT_CRIMSON;
     g.box(x0, ry, z0, x1, ryTop, z1, colFn, MAT_STONE);
     // Copper hip-rafter ribs
-    if (x1 - x0 > 6 && z1 - z0 > 4) {
-      g.box(x0, ry, z0, x0 + 1, ryTop, z0 + 1, PAINT_COPPER, MAT_METAL);
-      g.box(x1 - 1, ry, z0, x1, ryTop, z0 + 1, PAINT_COPPER, MAT_METAL);
-      g.box(x0, ry, z1 - 1, x0 + 1, ryTop, z1, PAINT_COPPER, MAT_METAL);
-      g.box(x1 - 1, ry, z1 - 1, x1, ryTop, z1, PAINT_COPPER, MAT_METAL);
+    if (x1 - x0 > 10 && z1 - z0 > 6) {
+      g.box(x0, ry, z0, x0 + 2, ryTop, z0 + 2, PAINT_COPPER, MAT_METAL);
+      g.box(x1 - 2, ry, z0, x1, ryTop, z0 + 2, PAINT_COPPER, MAT_METAL);
+      g.box(x0, ry, z1 - 2, x0 + 2, ryTop, z1, PAINT_COPPER, MAT_METAL);
+      g.box(x1 - 2, ry, z1 - 2, x1, ryTop, z1, PAINT_COPPER, MAT_METAL);
     }
   }
 
-  // Clerestory Lantern Cupola (x = 64..96, z = 25..45, y = CUPOLA_Y..CUPOLA_Y+10)
-  for (const [cx, cz] of [[65, 26], [94, 26], [65, 43], [94, 43]]) {
-    g.box(cx, CUPOLA_Y + 1, cz, cx + 1, CUPOLA_Y + 10, cz + 1, PAINT_OAK, MAT_WOOD);
+  // Clerestory Lantern Cupola
+  const cupTop = CUPOLA_Y + sc(10);
+  for (const [cx, cz] of [[sc(65), sc(26)], [sc(94), sc(26)], [sc(65), sc(43)], [sc(94), sc(43)]]) {
+    g.box(cx, CUPOLA_Y + 1, cz, cx + 2, cupTop, cz + 2, PAINT_OAK, MAT_WOOD);
   }
-  // Glowing Cupola Beacon Core (5x5x5 emissive_glow on solid pedestal)
-  g.box(77, CUPOLA_Y + 1, 32, 83, CUPOLA_Y + 3, 38, PAINT_BRASS, MAT_METAL);
-  g.box(78, CUPOLA_Y + 4, 33, 82, CUPOLA_Y + 8, 37, PAL.lanternGlow, MAT_GLOW);
+  // Glowing Cupola Beacon Core (emissive_glow on solid pedestal)
+  g.box(sc(77), CUPOLA_Y + 1, sc(32), sc(83), CUPOLA_Y + sc(3), sc(38), PAINT_BRASS, MAT_METAL);
+  g.box(sc(78), CUPOLA_Y + sc(4), sc(33), sc(82), CUPOLA_Y + sc(8), sc(37), PAL.lanternGlow, MAT_GLOW);
 
-  // Upper Copper-Tile Cupola Roof (y = CUPOLA_Y+10..ROOF_TOP, solid core)
-  const capH = ROOF_TOP - (CUPOLA_Y + 10); // 12
+  // Upper Copper-Tile Cupola Roof (solid core)
+  const capH = ROOF_TOP - cupTop;
   for (let dy = 0; dy <= capH; dy += 2) {
     const t = dy / capH;
-    const ix = Math.floor(t * 17);
-    const iz = Math.floor(t * 11);
-    const ry = CUPOLA_Y + 10 + dy;
+    const ix = Math.floor(t * sc(17));
+    const iz = Math.floor(t * sc(11));
+    const ry = cupTop + dy;
     const ryTop = Math.min(ROOF_TOP, ry + 1);
-    g.box(61 + ix, ry, 22 + iz, 99 - ix, ryTop, 48 - iz, PAINT_COPPER, MAT_METAL);
+    g.box(sc(61) + ix, ry, sc(22) + iz, sc(99) - ix, ryTop, sc(48) - iz, PAINT_COPPER, MAT_METAL);
   }
   // Central brass finial mast supporting rotating caravan wind vane
-  g.box(79, ROOF_TOP + 1, 34, 81, VANE_Y, 36, PAINT_BRASS, MAT_METAL);
+  g.box(MID_X - 1, ROOF_TOP + 1, sc(34), MID_X + 1, VANE_Y, sc(36), PAINT_BRASS, MAT_METAL);
 }
 
 function buildMerchantWagon(g, glassPanes, opts) {
-  const { cx, stripeCrimson } = opts;
-  const x0 = cx - 10;
-  const x1 = cx + 10;
-  const z0 = 64;
-  const z1 = 116;
+  const { cxRaw, stripeCrimson } = opts;
+  const cx = sc(cxRaw);
+  const x0 = sc(cxRaw - 10);
+  const x1 = sc(cxRaw + 10);
+  const z0 = sc(64);
+  const z1 = sc(116);
 
   // 4 Spoked Oak Wheels with Iron Rims grounded on DECK_Y + 1 (front & rear axles)
-  for (const wz of [74, 106]) {
-    // Solid axle beam connecting left & right wheels
-    g.box(x0 - 2, DECK_Y + 5, wz - 1, x1 + 2, DECK_Y + 7, wz + 1, PAINT_IRON, MAT_METAL);
-    for (const wx of [x0 - 2, x1 + 1]) {
-      g.box(wx, DECK_Y + 1, wz - 5, wx + 1, DECK_Y + 11, wz + 5, PAINT_OAK, MAT_WOOD);
-      g.box(wx, DECK_Y + 4, wz - 2, wx + 1, DECK_Y + 8, wz + 2, PAINT_IRON, MAT_METAL);
+  for (const wzRaw of [74, 106]) {
+    const wz = sc(wzRaw);
+    g.box(x0 - 3, DECK_Y + sc(5), wz - 1, x1 + 3, DECK_Y + sc(7), wz + 1, PAINT_IRON, MAT_METAL);
+    for (const wx of [x0 - 3, x1 + 1]) {
+      g.box(wx, DECK_Y + 1, wz - sc(5), wx + 2, DECK_Y + sc(11), wz + sc(5), PAINT_OAK, MAT_WOOD);
+      g.box(wx, DECK_Y + sc(4), wz - sc(2), wx + 2, DECK_Y + sc(8), wz + sc(2), PAINT_IRON, MAT_METAL);
     }
   }
 
-  // Forward Draft Shafts extending South (+Z) to z = 128 with ground support prop
-  for (const sx of [cx - 5, cx + 4]) {
-    g.box(sx, DECK_Y + 7, z1, sx + 1, DECK_Y + 8, z1 + 12, PAINT_OAK, MAT_WOOD);
-    g.box(sx, DECK_Y + 1, z1 + 10, sx + 1, DECK_Y + 7, z1 + 11, PAINT_OAK, MAT_WOOD);
+  // Forward Draft Shafts extending South (+Z) with ground support prop
+  for (const sx of [cx - sc(5), cx + sc(4)]) {
+    g.box(sx, DECK_Y + sc(7), z1, sx + 2, DECK_Y + sc(8), z1 + sc(12), PAINT_OAK, MAT_WOOD);
+    g.box(sx, DECK_Y + 1, z1 + sc(10), sx + 2, DECK_Y + sc(7), z1 + sc(11), PAINT_OAK, MAT_WOOD);
   }
 
-  // Timber Coach Chassis & Side Walls (y = DECK_Y+8 .. DECK_Y+22)
-  g.box(x0, DECK_Y + 8, z0, x1, DECK_Y + 22, z1, PAINT_CEDAR, MAT_WOOD);
-  g.clearBox(x0 + 2, DECK_Y + 10, z0 - 1, x1 - 2, DECK_Y + 22, z1 - 2);
+  // Timber Coach Chassis & Side Walls
+  g.box(x0, DECK_Y + sc(8), z0, x1, DECK_Y + sc(22), z1, PAINT_CEDAR, MAT_WOOD);
+  g.clearBox(x0 + 3, DECK_Y + sc(10), z0 - 1, x1 - 3, DECK_Y + sc(22), z1 - 3);
   // Iron corner straps & brass trim rails
-  g.box(x0 - 1, DECK_Y + 8, z0, x1 + 1, DECK_Y + 10, z1, PAINT_OAK, MAT_WOOD);
-  g.box(x0 - 1, DECK_Y + 21, z0, x1 + 1, DECK_Y + 22, z1, PAINT_IRON, MAT_METAL);
+  g.box(x0 - 1, DECK_Y + sc(8), z0, x1 + 1, DECK_Y + sc(10), z1, PAINT_OAK, MAT_WOOD);
+  g.box(x0 - 1, DECK_Y + sc(21), z0, x1 + 1, DECK_Y + sc(22), z1, PAINT_IRON, MAT_METAL);
 
   // Side Glazed Coach Windows (2 per wagon = 4 panes total)
   const wPlaneLeft = x0;
   const wPlaneRight = x1;
-  g.clearBox(wPlaneLeft - 1, DECK_Y + 13, 84, wPlaneLeft + 2, DECK_Y + 19, 96);
-  g.clearBox(wPlaneRight - 2, DECK_Y + 13, 84, wPlaneRight + 1, DECK_Y + 19, 96);
+  g.clearBox(wPlaneLeft - 2, DECK_Y + sc(13), sc(84), wPlaneLeft + 3, DECK_Y + sc(19), sc(96));
+  g.clearBox(wPlaneRight - 3, DECK_Y + sc(13), sc(84), wPlaneRight + 2, DECK_Y + sc(19), sc(96));
   glassPanes.push(
     Object.freeze({
-      position: Object.freeze([toLX(wPlaneLeft + 0.5), toLY(DECK_Y + 16.5), toLZ(90.5)]),
+      position: Object.freeze([toLX(wPlaneLeft + 0.5), toLY(DECK_Y + sc(16.5)), toLZ(sc(90.5))]),
       size: Object.freeze([1.2, 0.7]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: 0xffe6a8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(wPlaneRight + 0.5), toLY(DECK_Y + 16.5), toLZ(90.5)]),
+      position: Object.freeze([toLX(wPlaneRight + 0.5), toLY(DECK_Y + sc(16.5)), toLZ(sc(90.5))]),
       size: Object.freeze([1.2, 0.7]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: 0xffe6a8,
     }),
   );
 
-  // Watertight Arched Ribbed Canvas Canopy (y = DECK_Y+22 .. DECK_Y+38, solid arch shell)
-  for (let dy = 0; dy <= 16; dy += 2) {
-    const t = dy / 16;
-    const halfW = Math.max(2, Math.round(11 * Math.cos(t * Math.PI * 0.48)));
-    const ry = DECK_Y + 22 + dy;
-    const ryTop = Math.min(DECK_Y + 38, ry + 1);
+  // Watertight Arched Ribbed Canvas Canopy (solid arch shell)
+  const archH = sc(16);
+  for (let dy = 0; dy <= archH; dy += 2) {
+    const t = dy / archH;
+    const halfW = Math.max(3, Math.round(sc(11) * Math.cos(t * Math.PI * 0.48)));
+    const ry = DECK_Y + sc(22) + dy;
+    const ryTop = Math.min(DECK_Y + sc(38), ry + 1);
     const colFn = (stripeCrimson && ((dy >> 1) % 2 === 1))
       ? PAINT_CRIMSON
       : (((dy >> 1) % 2 === 0) ? PAINT_CANVAS : PAINT_CANVAS_SH);
     g.box(cx - halfW, ry, z0 - 1, cx + halfW, ryTop, z1 + 1, colFn, MAT_WOOD);
     // Dark oak rib hoops along canopy length
-    for (const rz of [68, 82, 96, 110]) {
-      g.box(cx - halfW, ry, rz, cx + halfW, ryTop, rz, PAINT_OAK, MAT_WOOD);
+    for (const rz of [sc(68), sc(82), sc(96), sc(110)]) {
+      g.box(cx - halfW, ry, rz, cx + halfW, ryTop, rz + 1, PAINT_OAK, MAT_WOOD);
     }
   }
 
-  // Front Coach Lantern (3x3x3 emissive_glow mounted via iron bracket on front of wagon)
-  g.box(cx, DECK_Y + 18, z1 + 1, cx, DECK_Y + 19, z1 + 4, PAINT_IRON, MAT_METAL);
-  g.box(cx - 1, DECK_Y + 15, z1 + 2, cx + 1, DECK_Y + 17, z1 + 4, PAL.lanternGlow, MAT_GLOW);
+  // Front Coach Lantern (emissive_glow mounted via iron bracket on front of wagon)
+  g.box(cx, DECK_Y + sc(18), z1 + 1, cx + 1, DECK_Y + sc(19), z1 + sc(4), PAINT_IRON, MAT_METAL);
+  g.box(cx - 2, DECK_Y + sc(15), z1 + sc(2), cx + 2, DECK_Y + sc(17), z1 + sc(4), PAL.lanternGlow, MAT_GLOW);
 }
 
 function buildClothParts() {
   return Object.freeze([
     // South archway banners
     Object.freeze({
-      position: Object.freeze([toLX(55), toLY(32), toLZ(140.2)]),
+      position: Object.freeze([toLX(sc(55)), toLY(sc(32)), toLZ(sc(140.2))]),
       size: Object.freeze([0.7, 1.7]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.crimsonTrade,
@@ -606,7 +702,7 @@ function buildClothParts() {
       phase: 0.0,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(105), toLY(32), toLZ(140.2)]),
+      position: Object.freeze([toLX(sc(105)), toLY(sc(32)), toLZ(sc(140.2))]),
       size: Object.freeze([0.7, 1.7]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerSaffron,
@@ -616,7 +712,7 @@ function buildClothParts() {
     }),
     // Trading pavilion South colonnade pennants
     Object.freeze({
-      position: Object.freeze([toLX(45), toLY(34), toLZ(58.2)]),
+      position: Object.freeze([toLX(sc(45)), toLY(sc(34)), toLZ(sc(58.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerTeal,
@@ -625,7 +721,7 @@ function buildClothParts() {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(67), toLY(34), toLZ(58.2)]),
+      position: Object.freeze([toLX(sc(67)), toLY(sc(34)), toLZ(sc(58.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerSaffron,
@@ -634,7 +730,7 @@ function buildClothParts() {
       phase: 2.1,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(95), toLY(34), toLZ(58.2)]),
+      position: Object.freeze([toLX(sc(95)), toLY(sc(34)), toLZ(sc(58.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.crimsonTrade,
@@ -643,7 +739,7 @@ function buildClothParts() {
       phase: 2.8,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(117), toLY(34), toLZ(58.2)]),
+      position: Object.freeze([toLX(sc(117)), toLY(sc(34)), toLZ(sc(58.2))]),
       size: Object.freeze([0.65, 1.5]),
       rotation: Object.freeze([0, 0, 0]),
       tint: PAL.bannerTeal,
@@ -653,7 +749,7 @@ function buildClothParts() {
     }),
     // Wagon side merchant guild flags
     Object.freeze({
-      position: Object.freeze([toLX(36.2), toLY(28), toLZ(90)]),
+      position: Object.freeze([toLX(sc(36.2)), toLY(sc(28)), toLZ(sc(90))]),
       size: Object.freeze([0.7, 1.3]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: PAL.bannerSaffron,
@@ -662,7 +758,7 @@ function buildClothParts() {
       phase: 4.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLX(123.8), toLY(28), toLZ(90)]),
+      position: Object.freeze([toLX(sc(123.8)), toLY(sc(28)), toLZ(sc(90))]),
       size: Object.freeze([0.7, 1.3]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]),
       tint: PAL.crimsonTrade,
@@ -730,25 +826,25 @@ function attachKineticChildren(handle, isLod1) {
   if (!Array.isArray(root.children)) root.children = [];
 
   // 1 & 2. Hinged Oak Wagon Tailgates (pivot at bottom hinge y = 0, extending up +Y)
-  const buildTailgate = () => buildLocalSubmeshBuffers(18, 12, 4, 9, 0, 2, (sg) => {
-    sg.box(1, 0, 1, 16, 10, 2, PAINT_OAK, MAT_WOOD);
-    sg.box(1, 2, 0, 16, 3, 3, PAINT_IRON, MAT_METAL);
-    sg.box(1, 8, 0, 16, 9, 3, PAINT_IRON, MAT_METAL);
-    sg.box(8, 5, 0, 9, 6, 3, PAINT_BRASS, MAT_METAL);
+  const buildTailgate = () => buildLocalSubmeshBuffers(29, 19, 6, 14.5, 0, 3, (sg) => {
+    sg.box(2, 0, 2, 26, 16, 3, PAINT_OAK, MAT_WOOD);
+    sg.box(2, 3, 1, 26, 5, 4, PAINT_IRON, MAT_METAL);
+    sg.box(2, 13, 1, 26, 15, 4, PAINT_IRON, MAT_METAL);
+    sg.box(13, 8, 1, 15, 10, 4, PAINT_BRASS, MAT_METAL);
   }, isLod1);
 
-  // 3. Oscillating Iron Stew Cauldron hanging from Tripod Apex (pivot at top hook y = 14)
-  const cauldronBufs = buildLocalSubmeshBuffers(10, 16, 10, 5, 14, 5, (sg) => {
-    sg.box(5, 7, 5, 5, 14, 5, PAINT_IRON, MAT_METAL);
-    sg.box(2, 1, 2, 8, 6, 8, PAINT_IRON, MAT_METAL);
-    sg.box(3, 6, 3, 7, 6, 7, PAINT_CRIMSON, MAT_STONE);
+  // 3. Oscillating Iron Stew Cauldron hanging from Tripod Apex (pivot at top hook y = 22)
+  const cauldronBufs = buildLocalSubmeshBuffers(16, 26, 16, 8, 22, 8, (sg) => {
+    sg.box(7, 11, 7, 8, 22, 8, PAINT_IRON, MAT_METAL);
+    sg.box(3, 2, 3, 13, 10, 13, PAINT_IRON, MAT_METAL);
+    sg.box(5, 10, 5, 11, 10, 11, PAINT_CRIMSON, MAT_STONE);
   }, isLod1);
 
   // 4. Summit Brass Caravan Wind Vane (pivot at cupola finial tip)
-  const vaneBufs = buildLocalSubmeshBuffers(14, 6, 4, 7, 1, 2, (sg) => {
-    sg.box(1, 2, 1, 12, 3, 2, PAINT_BRASS, MAT_METAL);
-    sg.box(10, 1, 1, 12, 4, 2, PAINT_BRASS, MAT_METAL);
-    sg.box(1, 1, 1, 3, 4, 2, PAINT_IRON, MAT_METAL);
+  const vaneBufs = buildLocalSubmeshBuffers(22, 10, 6, 11, 2, 3, (sg) => {
+    sg.box(2, 3, 2, 19, 5, 3, PAINT_BRASS, MAT_METAL);
+    sg.box(16, 2, 2, 19, 6, 3, PAINT_BRASS, MAT_METAL);
+    sg.box(2, 2, 2, 5, 6, 3, PAINT_IRON, MAT_METAL);
   }, isLod1);
 
   const defs = [
@@ -818,8 +914,8 @@ export function build(id = entryId, ctx = {}) {
 
   buildCampGroundHearthAndArch(g);
   buildTradingPavilion(g, glassPanes);
-  buildMerchantWagon(g, glassPanes, { cx: 24, stripeCrimson: false });
-  buildMerchantWagon(g, glassPanes, { cx: 136, stripeCrimson: true });
+  buildMerchantWagon(g, glassPanes, { cxRaw: 24, stripeCrimson: false });
+  buildMerchantWagon(g, glassPanes, { cxRaw: 136, stripeCrimson: true });
 
   const clothParts = buildClothParts();
 

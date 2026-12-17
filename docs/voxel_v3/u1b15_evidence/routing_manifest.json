@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B15",
+  "generatedAt": "2026-12-17T16:20:38.528Z",
+  "assignedIds": [
+    "c7_town_market_stalls_t1",
+    "c7_town_tavern_t2",
+    "c8_dwb_mech_cable_drawbridge_pier",
+    "c8_shop_chord_lute_atelier",
+    "c8_shop_hunter_taxidermy_lodge"
+  ],
+  "manifestIds": [
+    "c7_town_market_stalls_t1",
+    "c7_town_tavern_t2",
+    "c8_dwb_mech_cable_drawbridge_pier",
+    "c8_shop_chord_lute_atelier",
+    "c8_shop_hunter_taxidermy_lodge"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c7_town_market_stalls_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_market_stalls_t1.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_tavern_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t2.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c8_dwb_mech_cable_drawbridge_pier",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/p4s2_mech_cable_drawbridge_pier.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c8_shop_chord_lute_atelier",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_chord_lute_atelier.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_shop_hunter_taxidermy_lodge",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hunter_taxidermy_lodge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    }
+  ]
+}

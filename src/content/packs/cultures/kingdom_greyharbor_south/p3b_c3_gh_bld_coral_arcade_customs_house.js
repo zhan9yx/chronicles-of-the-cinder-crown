@@ -25,14 +25,20 @@
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_gh_bld_coral_arcade_customs_house';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const W = 168;
 const H = 148;
 const D = 144;
+const FINE_W = Math.round(W * SCALE); // 215
+const FINE_H = Math.round(H * SCALE); // 189
+const FINE_D = Math.round(D * SCALE); // 184
 
 const A = 16;
 const B = 136;
@@ -80,16 +86,42 @@ const NOMINAL_CX = 84.5;
 const NOMINAL_CZ = 72.5;
 
 function toM(cells) {
-  return +(cells * VS).toFixed(4);
+  return +(cells * OLD_VS).toFixed(4);
 }
 function lx(gx) {
-  return +((gx - NOMINAL_CX) * VS).toFixed(4);
+  return +((gx - NOMINAL_CX) * OLD_VS).toFixed(4);
 }
 function ly(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function lz(gz) {
-  return +((gz - NOMINAL_CZ) * VS).toFixed(4);
+  return +((gz - NOMINAL_CZ) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 const BELL_NODE = 'customs_harbor_signal_bell';
@@ -374,43 +406,38 @@ function blockTone(base, x, y, z, amp = 0.045, sx = 8, sy = 5, sz = 8) {
 }
 
 function fillFn(g, x0, y0, z0, x1, y1, z1, fn, mat = null) {
-  const xa = Math.max(0, Math.min(x0, x1));
-  const xb = Math.min(W - 1, Math.max(x0, x1));
-  const ya = Math.max(0, Math.min(y0, y1));
-  const yb = Math.min(H - 1, Math.max(y0, y1));
-  const za = Math.max(0, Math.min(z0, z1));
-  const zb = Math.min(D - 1, Math.max(z0, z1));
-  for (let y = ya; y <= yb; y += 1) {
-    for (let z = za; z <= zb; z += 1) {
-      for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, fn(x, y, z), mat);
-      }
-    }
-  }
+  g.box(x0, y0, z0, x1, y1, z1, fn, mat);
 }
 
-const sCoral = (x, y, z) => blockTone(PAL.coralWall, x, y, z);
-const sCoralUpper = (x, y, z) => blockTone(PAL.coralUpper, x, y, z);
-const sQuoin = (x, y, z) => blockTone(PAL.coralQuoin, x, y, z);
-const sTeak = (x, y, z) => blockTone(PAL.teak, x, y, z);
-const sTeakDark = (x, y, z) => blockTone(PAL.teakDark, x, y, z);
-const sVerdigris = (x, y, z) => blockTone(PAL.verdigris, x, y, z, 0.04, 6, 4, 6);
-const mosaicFn = (x, y, z) => ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.mosaicA : PAL.mosaicB);
+const sCoral = paint('ashlar', PAL.coralWall);
+const sCoralUpper = paint('plaster', PAL.coralUpper);
+const sQuoin = paint('ashlar', PAL.coralQuoin);
+const sTeak = paint('timber', PAL.teak);
+const sTeakDark = paint('timber', PAL.teakDark);
+const sVerdigris = paint('metal', PAL.verdigris);
+const sSeawall = paint('ashlar', PAL.seawall);
+const sMosaicA = paint('ashlar', PAL.mosaicA);
+const sMosaicB = paint('ashlar', PAL.mosaicB);
+const sRoofDark = paint('tile', PAL.roofBlueDark);
+const sRoofA = paint('tile', PAL.roofBlueA);
+const sRoofB = paint('tile', PAL.roofBlueB);
+const mosaicFn = (x, y, z) => ((Math.floor(x / 8) + Math.floor(z / 8)) % 2 === 0 ? sMosaicA(x, y, z) : sMosaicB(x, y, z));
 const roofGlazeFn = (x, y, z) => {
-  const band = Math.floor(y / 5);
-  const base = band % 3 === 0 ? PAL.roofBlueDark : band % 3 === 1 ? PAL.roofBlueA : PAL.roofBlueB;
-  return blockTone(base, x, y, z, 0.04, 10, 5, 10);
+  const band = Math.floor(y / 6);
+  return band % 3 === 0 ? sRoofDark(x, y, z) : band % 3 === 1 ? sRoofA(x, y, z) : sRoofB(x, y, z);
 };
 
-function measureOccupied(g) {
-  let minX = W;
+function measureOccupied(fg) {
+  const fw = fg.dimX;
+  const fd = fg.dimZ;
+  let minX = fw;
   let maxX = -1;
-  let minZ = D;
+  let minZ = fd;
   let maxZ = -1;
-  for (let i = 0; i < g.cells.length; i += 1) {
-    if (!g.cells[i]) continue;
-    const x = i % W;
-    const z = Math.floor(i / W) % D;
+  for (let i = 0; i < fg.cells.length; i += 1) {
+    if (!fg.cells[i]) continue;
+    const x = i % fw;
+    const z = Math.floor(i / fw) % fd;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (z < minZ) minZ = z;
@@ -802,7 +829,8 @@ function buildWalkableInteriorAndStaircase(g) {
 
 export function build(id = entryId, ctx = {}) {
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const rawPanes = [];
   const rawCloths = [];
 
@@ -811,11 +839,53 @@ export function build(id = entryId, ctx = {}) {
   buildSeaBlueRoofAndClocktower(g, rawCloths);
   buildWalkableInteriorAndStaircase(g);
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief & coastal masonry detailing
+  const fA = Math.round(A * SCALE); // 20
+  const fB = Math.round((B + 1) * SCALE) - 1; // 174
+  const fC = Math.round(C * SCALE); // 20
+  const fDWall = Math.round((D_WALL + 1) * SCALE) - 1; // 128
+  const fMidX = Math.round(MID_X * SCALE); // 97
+  const fPlate = Math.round(PLATE_Y * SCALE); // 95
+  const fChimZ = Math.round(((CHIM_Z0 + CHIM_Z1) * 0.5) * SCALE); // 65
 
-  const occ = measureOccupied(g);
-  const bx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
-  const bz = (gz) => +((gz - occ.cz) * VS).toFixed(4);
+  // South facade: corner coral piers + main customs portal voussoir arch
+  const southFrame = wallFrame(fg, 'front', fDWall);
+  steppedPier(southFrame, { center: Math.round(SW_RECESS_X * SCALE) + 3, base: 2, spring: fPlate - 4, half: 3, stone: sQuoin, trim: sVerdigris });
+  steppedPier(southFrame, { center: fB - 4, base: 2, spring: fPlate - 4, half: 3, stone: sQuoin, trim: sVerdigris });
+  archRing(southFrame, { center: Math.round(((DOOR_X0 + DOOR_X1) * 0.5) * SCALE), spring: 46, radius: 15, thickness: 3, depth: 3, stone: sQuoin, joint: sSeawall });
+
+  // North facade: corner coral piers + harbor-facing stone arch
+  const northFrame = wallFrame(fg, 'rear', fC);
+  steppedPier(northFrame, { center: fA + 4, base: 2, spring: fPlate - 4, half: 3, stone: sQuoin, trim: sVerdigris });
+  steppedPier(northFrame, { center: fB - 4, base: 2, spring: fPlate - 4, half: 3, stone: sQuoin, trim: sVerdigris });
+  archRing(northFrame, { center: fMidX, spring: 44, radius: 11, thickness: 2, depth: 2, stone: sQuoin, joint: sSeawall });
+
+  // West facade: verdigris-trimmed chimney stepped buttress & relief arch
+  const westFrame = wallFrame(fg, 'left', fA);
+  steppedPier(westFrame, { center: fChimZ, base: 2, spring: 68, half: 4, stone: sQuoin, trim: sVerdigris });
+  archRing(westFrame, { center: fChimZ, spring: 108, radius: 6, thickness: 2, depth: 2, stone: sQuoin, joint: sVerdigris });
+
+  // East quay facade: corner piers & cargo doorway stone arch
+  const eastFrame = wallFrame(fg, 'right', fB);
+  steppedPier(eastFrame, { center: fC + 8, base: 2, spring: fPlate - 4, half: 2, stone: sQuoin, trim: sVerdigris });
+  steppedPier(eastFrame, { center: fDWall - 8, base: 2, spring: fPlate - 4, half: 2, stone: sQuoin, trim: sVerdigris });
+  archRing(eastFrame, { center: Math.round(60 * SCALE), spring: 42, radius: 10, thickness: 2, depth: 2, stone: sQuoin, joint: sSeawall });
+
+  // Fine 6.25cm eave dentil cornice along North & South facades
+  for (let fx = fA + 2; fx <= fB - 2; fx += 7) {
+    fg.box(fx, fPlate - 2, fC - 2, fx + 2, fPlate, fC - 1, sQuoin);
+    fg.box(fx, fPlate - 2, fDWall + 1, fx + 2, fPlate, fDWall + 2, sQuoin);
+  }
+
+  // Re-clear South customs portal & West chimney flue
+  g.clearBox(DOOR_X0, FLOOR1_TOP + 1, D_WALL - 6, DOOR_X1, DOOR_Y1, D_WALL + 6);
+  g.clearBox(FLUE_X0, 12, FLUE_Z0, FLUE_X1, CHIM_TOP_Y + 2, FLUE_Z1);
+
+  ctx.inspectGrid?.(fg, 'root');
+
+  const occ = measureOccupied(fg);
+  const bx = (gx) => +((gx * SCALE - occ.cx) * VS).toFixed(4);
+  const bz = (gz) => +((gz * SCALE - occ.cz) * VS).toFixed(4);
 
   const glassPanes = Object.freeze(
     rawPanes.map((p) =>
@@ -843,7 +913,7 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     interiorMeta,
     interiorMode: 'procedural',
     groundOffsetY: 0,

@@ -1,0 +1,14 @@
+[package]
+name = "seed_gdext"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+seed_core = { path = "../seed_core" }
+# NOTE: If local Godot 4.7.2 requires a newer gdext API compatibility feature,
+# run `cargo update -p godot` and verify `api-4-6` / `api-4-7` feature support.
+godot = { version = "0.5", features = ["api-4-7"] }

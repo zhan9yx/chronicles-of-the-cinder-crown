@@ -41,13 +41,23 @@ import {
   paint,
   finish,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_rur_forester_antler_trophy_cabin';
 
-const VS = 0.10; // 100mm rural log & fieldstone craft
-const GRID_W = 132; // 13.20m width
+const OLD_VS = 0.10;
+const VS = 0.0625; // 62.5mm unified Variant B rural log & fieldstone craft
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
+const GRID_W = 132; // 13.20m width (coarse blueprint coords)
 const GRID_H = 112; // 11.20m height
 const GRID_D = 120; // 12.00m depth
+const FINE_W = Math.round(GRID_W * SCALE); // 211
+const FINE_H = Math.round(GRID_H * SCALE); // 179
+const FINE_D = Math.round(GRID_D * SCALE); // 192
 
 const GRADE = 0; // 0.00m grounded fieldstone slab
 const FLOOR2 = 34; // 3.40m 2F antler-trophy & ranger loft deck
@@ -103,13 +113,39 @@ const PORCH_LANTERN_KEY = 'forester_porch_lantern';
 const WEATHERVANE_KEY = 'forester_weathervane_stag';
 
 function toLocalX(gx) {
-  return +((gx - MID) * VS).toFixed(4);
+  return +((gx - MID) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - MID_Z) * VS).toFixed(4);
+  return +((gz - MID_Z) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 const WATER_BASIN_SPEC = Object.freeze({
@@ -473,7 +509,8 @@ function addCabinLantern(g, lx, ly, lz, ironFn, glowFn) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const P = spec.palette;
 
   // Material painters (kind first!)
@@ -492,13 +529,14 @@ export function build(id = entryId, ctx = {}) {
   const emberGlow = (x, y, z) => shadeColorHex(P.emberGlow, (((x + y + z) % 3) - 1) * 0.04);
   const lanternGlow = (x, y, z) => shadeColorHex(P.lanternGlow, (((x + y + z) % 3) - 1) * 0.03);
 
-  // Horizontal saddle-notched log wall painter (alternating pine logs & cream chinking)
+  const chinkPaint = paint('plaster', P.chinkCream, { grain: 0.05 });
+  // Horizontal saddle-notched log wall painter (native 6.25cm timber & plaster chinking)
   const logWall = (x, y, z) => {
-    const r = y % 4;
-    if (r === 0) return P.chinkCream;
-    const course = Math.floor(y / 4);
-    const seg = Math.floor((x + z) / 16);
-    return (((course + seg) & 1) === 0) ? P.logPine : P.logDark;
+    const r = y % 6;
+    if (r === 0) return chinkPaint(x, y, z);
+    const course = Math.floor(y / 6);
+    const seg = Math.floor((x + z) / 24);
+    return (((course + seg) & 1) === 0) ? logPine(x, y, z) : logDark(x, y, z);
   };
 
   // =========================================================================
@@ -798,9 +836,72 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // =========================================================================
+  // 9. NATIVE 6.25CM ARCHITECTURAL RELIEF & FINE TIMBER/STONE DETAILING
+  // =========================================================================
+  const fCbX0 = Math.round(CB_X0 * SCALE); // 54
+  const fCbX1 = Math.round((CB_X1 + 1) * SCALE) - 1; // 170
+  const fCbZ0 = Math.round(CB_Z0 * SCALE); // 45
+  const fCbZ1 = Math.round((CB_Z1 + 1) * SCALE) - 1; // 147
+  const fCbCx = Math.round(CBCX * SCALE); // 112
+  const fSmX0 = Math.round(SM_X0 * SCALE); // 22
+  const fSmZ0 = Math.round(SM_Z0 * SCALE); // 61
+  const fSmZ1 = Math.round((SM_Z1 + 1) * SCALE) - 1; // 128
+  const fFloor2 = Math.round(FLOOR2 * SCALE); // 54
+  const fEaves = Math.round(EAVES * SCALE); // 106
+  const fChimZ0 = Math.round(CHIM_Z0 * SCALE); // 29
+  const fChimTop = Math.round((CHIM_TOP + 1) * SCALE) - 1; // 167
+
+  // South cabin facade: stepped corner fieldstone piers + portal voussoir arch
+  const southFrame = wallFrame(fg, 'front', fCbZ1);
+  steppedPier(southFrame, { center: fCbX0 + 3, base: 1, spring: fEaves - 6, half: 3, stone: stoneMid, trim: stoneLt });
+  steppedPier(southFrame, { center: fCbX1 - 3, base: 1, spring: fEaves - 6, half: 3, stone: stoneMid, trim: stoneLt });
+  steppedPier(southFrame, { center: fCbCx - 19, base: 1, spring: 44, half: 2, stone: stoneDark, trim: logDark });
+  steppedPier(southFrame, { center: fCbCx + 19, base: 1, spring: 44, half: 2, stone: stoneDark, trim: logDark });
+  archRing(southFrame, { center: fCbCx, spring: 43, radius: 13, thickness: 3, depth: 3, stone: stoneLt, joint: stoneDark, key: 'ashlar' });
+
+  // North cabin facade & broad fieldstone chimney stepped buttress + relief arch
+  const northFrame = wallFrame(fg, 'rear', fCbZ0);
+  steppedPier(northFrame, { center: fCbX0 + 3, base: 1, spring: fEaves - 6, half: 3, stone: stoneMid, trim: stoneLt });
+  steppedPier(northFrame, { center: fCbX1 - 3, base: 1, spring: fEaves - 6, half: 3, stone: stoneMid, trim: stoneLt });
+  const chimFrame = wallFrame(fg, 'rear', fChimZ0);
+  steppedPier(chimFrame, { center: fCbCx, base: 1, spring: 54, half: 5, stone: stoneMid, trim: stoneLt });
+  archRing(chimFrame, { center: fCbCx, spring: 118, radius: 6, thickness: 2, depth: 2, stone: stoneLt, joint: stoneDark, key: 'ashlar' });
+
+  // East cabin facade: corner pilasters & 2F trophy loft hood arch
+  const eastFrame = wallFrame(fg, 'right', fCbX1);
+  steppedPier(eastFrame, { center: fCbZ0 + 16, base: 1, spring: fEaves - 6, half: 2, stone: stoneMid, trim: stoneLt });
+  steppedPier(eastFrame, { center: fCbZ1 - 16, base: 1, spring: fEaves - 6, half: 2, stone: stoneMid, trim: stoneLt });
+  archRing(eastFrame, { center: Math.round((fCbZ0 + fCbZ1) * 0.5), spring: 70, radius: 7, thickness: 2, depth: 2, stone: logDark, joint: stoneDark, key: 'timber' });
+
+  // West smokehouse facade: fieldstone corner piers & stone curing-vent arch
+  const westFrame = wallFrame(fg, 'left', fSmX0);
+  steppedPier(westFrame, { center: fSmZ0 + 4, base: 1, spring: fFloor2 - 2, half: 2, stone: stoneMid, trim: stoneLt });
+  steppedPier(westFrame, { center: fSmZ1 - 4, base: 1, spring: fFloor2 - 2, half: 2, stone: stoneMid, trim: stoneLt });
+  archRing(westFrame, { center: Math.round((fSmZ0 + fSmZ1) * 0.5), spring: 30, radius: 7, thickness: 2, depth: 2, stone: stoneLt, joint: stoneDark, key: 'ashlar' });
+
+  // Stepped fieldstone water-table plinth ledge & 2F timber stringcourse belt
+  fg.box(fCbX0 - 1, 11, fCbZ0 - 1, fCbX1 + 1, 12, fCbZ0, stoneLt, 'ashlar');
+  fg.box(fCbX0 - 1, 11, fCbZ1, fCbX1 + 1, 12, fCbZ1 + 1, stoneLt, 'ashlar');
+  fg.box(fCbX1, 11, fCbZ0 - 1, fCbX1 + 1, 12, fCbZ1 + 1, stoneLt, 'ashlar');
+  fg.box(fCbX0 - 1, fFloor2 - 1, fCbZ0 - 1, fCbX1 + 1, fFloor2 + 1, fCbZ0, logDark, 'timber');
+  fg.box(fCbX1, fFloor2 - 1, fCbZ0 - 1, fCbX1 + 1, fFloor2 + 1, fCbZ1 + 1, logDark, 'timber');
+
+  // Exposed pine rafter tails & eave corbel brackets along East & West eaves
+  for (let fz = fCbZ0 - 2; fz <= fCbZ1 + 2; fz += 9) {
+    fg.box(fCbX1 + 1, fEaves - 3, fz, fCbX1 + 5, fEaves - 1, fz + 1, logDark, 'timber');
+    fg.box(fCbX0 - 5, fEaves - 3, fz, fCbX0 - 1, fEaves - 1, fz + 1, logDark, 'timber');
+  }
+  // Stepped corbelled North chimney crown & forged-iron spark arrestor
+  fg.box(fCbCx - 11, fChimTop - 5, fChimZ0 - 1, fCbCx + 11, fChimTop - 3, fChimZ0 + 18, stoneLt, 'ashlar');
+  fg.box(fCbCx - 12, fChimTop - 2, fChimZ0 - 2, fCbCx + 12, fChimTop, fChimZ0 + 19, stoneMid, 'ashlar');
+  fg.clearBox(Math.round(FLUE_X0 * SCALE), 12, Math.round(FLUE_Z0 * SCALE), Math.round((FLUE_X1 + 1) * SCALE) - 1, Math.min(FINE_H - 1, fChimTop + 3), Math.round((FLUE_Z1 + 1) * SCALE) - 1);
+  // Ensure primary South portal remains 100% open & walkable
+  fg.clearBox(Math.round(doorX0 * SCALE), 2, fCbZ1 - 6, Math.round((doorX1 + 1) * SCALE) - 1, Math.round((DOOR_H + 1) * SCALE) - 1, fCbZ1 + 6);
+
+  ctx.inspectGrid?.(fg, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     roughness: 0.86,
     metalness: 0.14,
     groundOffsetY: 0,

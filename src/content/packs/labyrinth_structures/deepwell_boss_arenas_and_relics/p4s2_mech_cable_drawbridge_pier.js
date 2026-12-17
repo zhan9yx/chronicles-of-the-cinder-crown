@@ -21,13 +21,45 @@
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_dwb_mech_cable_drawbridge_pier';
 
-const VS = 0.1;
+const OLD_VS = 0.1;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const DIM_X = 124;
 const DIM_Y = 98;
 const DIM_Z = 108;
+const FINE_X = Math.round(DIM_X * SCALE); // 198
+const FINE_Y = Math.round(DIM_Y * SCALE); // 157
+const FINE_Z = Math.round(DIM_Z * SCALE); // 173
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
+}
 
 // Exact occupied bounds: x = 4..119 (11.6m), z = 4..103 (10.0m)
 const OCC_X0 = 4;
@@ -41,13 +73,13 @@ const CX = 62;
 const CZ = 54;
 
 function toLocalX(vx) {
-  return Number(((vx - CENTER_X) * VS).toFixed(3));
+  return Number(((vx - CENTER_X) * OLD_VS).toFixed(3));
 }
 function toLocalY(vy) {
-  return Number((vy * VS).toFixed(3));
+  return Number((vy * OLD_VS).toFixed(3));
 }
 function toLocalZ(vz) {
-  return Number(((vz - CENTER_Z) * VS).toFixed(3));
+  return Number(((vz - CENTER_Z) * OLD_VS).toFixed(3));
 }
 
 // ---- Evaluated integer paint functions ----
@@ -339,7 +371,8 @@ function meshLocalGrid(subGrid, lodStep, offsetX, offsetY, offsetZ) {
 function buildDrawbridgeDeckBuffers(lodStep) {
   // Heavy iron-bound timber drawbridge leaf (26x4x24 -> 2.6m wide x 0.4m thick x 2.4m long)
   // Rear hinge edge sits strictly at local z = 0, centered on x = 0, y = 0.
-  const sg = new VoxelCraftGrid(26, 4, 24, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(26 * SCALE), Math.round(4 * SCALE), Math.round(24 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(0, 0, 0, 25, 2, 23, P_TIMBER_DECK, 'wood_planks');
   // Iron edge girders & cross-straps
   sg.box(0, 0, 0, 1, 3, 23, P_IRON_DEEP, 'forged_metal');
@@ -350,12 +383,13 @@ function buildDrawbridgeDeckBuffers(lodStep) {
   // Bronze chain anchor brackets near front (+Z) tip
   sg.box(1, 3, 19, 3, 3, 22, P_BRONZE_BR, 'forged_metal');
   sg.box(22, 3, 19, 24, 3, 22, P_BRONZE_BR, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.2, 1.2);
+  return meshLocalGrid(fsg, lodStep, 0, -0.2, 1.2);
 }
 
 function buildWinchDrumBuffers(lodStep) {
   // Horizontal iron-and-bronze cable winch drum centered strictly at local (0, 0, 0)
-  const sg = new VoxelCraftGrid(36, 10, 10, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(36 * SCALE), Math.round(10 * SCALE), Math.round(10 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   sg.box(0, 4, 4, 35, 5, 5, P_IRON_DEEP, 'forged_metal');
   sg.box(5, 2, 2, 30, 7, 7, P_TIMBER_DK, 'wood_planks');
   sg.box(4, 1, 1, 6, 8, 8, P_BRONZE, 'forged_metal');
@@ -364,12 +398,13 @@ function buildWinchDrumBuffers(lodStep) {
   for (const cx of [10, 14, 21, 25]) {
     sg.box(cx, 1, 2, cx + 1, 8, 7, P_IRON_RIVET, 'forged_metal');
   }
-  return meshLocalGrid(sg, lodStep, 0, -0.5, 0);
+  return meshLocalGrid(fsg, lodStep, 0, -0.5, 0);
 }
 
 function buildTransmissionGearBuffers(lodStep) {
   // Large vertical toothed bronze ratchet gear centered at local (0, 0, 0), rotating around X axis
-  const sg = new VoxelCraftGrid(4, 18, 18, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(4 * SCALE), Math.round(18 * SCALE), Math.round(18 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   for (let y = 0; y < 18; y += 1) {
     for (let z = 0; z < 18; z += 1) {
       const dy = y - 8.5;
@@ -385,7 +420,7 @@ function buildTransmissionGearBuffers(lodStep) {
   sg.box(0, 7, 7, 3, 10, 10, P_IRON_DEEP, 'forged_metal');
   sg.box(1, 2, 8, 2, 15, 9, P_BRONZE_DK, 'forged_metal');
   sg.box(1, 8, 2, 2, 9, 15, P_BRONZE_DK, 'forged_metal');
-  return meshLocalGrid(sg, lodStep, 0, -0.9, 0);
+  return meshLocalGrid(fsg, lodStep, 0, -0.9, 0);
 }
 
 function attachKineticChildren(handle, isLod1) {
@@ -578,13 +613,35 @@ export function build(id = entryId, ctx = {}) {
   const lodLevel = effectiveCtx.lodLevel ?? effectiveCtx.lod ?? (effectiveCtx.detail === 'lod1' ? 1 : 0);
   const isLod1 = lodLevel >= 1;
 
-  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_X, FINE_Y, FINE_Z, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   sculptCableDrawbridgePier(g);
 
-  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
-  effectiveCtx?.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief on twin gantry pylons & abutment pier faces
+  const fCx = Math.round(CX * SCALE); // 99
+  const fCz = Math.round(CZ * SCALE); // 86
+  const frontPier = wallFrame(fg, 'front', Math.round(74 * SCALE));
+  steppedPier(frontPier, { center: Math.round(34 * SCALE), base: 2, spring: 108, half: 3, stone: P_STONE_DK, trim: P_BRONZE });
+  steppedPier(frontPier, { center: Math.round(89 * SCALE), base: 2, spring: 108, half: 3, stone: P_STONE_DK, trim: P_BRONZE });
+  archRing(frontPier, { center: fCx, spring: 108, radius: 14, thickness: 3, depth: 3, stone: P_STONE_LT, joint: P_IRON_DEEP, key: 'ashlar' });
 
-  const handle = finish(effectiveId, g, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {
+  const rearPier = wallFrame(fg, 'rear', Math.round(44 * SCALE));
+  steppedPier(rearPier, { center: Math.round(34 * SCALE), base: 2, spring: 108, half: 3, stone: P_STONE_DK, trim: P_BRONZE });
+  steppedPier(rearPier, { center: Math.round(89 * SCALE), base: 2, spring: 108, half: 3, stone: P_STONE_DK, trim: P_BRONZE });
+  archRing(rearPier, { center: fCx, spring: 108, radius: 14, thickness: 3, depth: 3, stone: P_STONE_LT, joint: P_IRON_DEEP, key: 'ashlar' });
+
+  const leftPylon = wallFrame(fg, 'left', Math.round(24 * SCALE));
+  steppedPier(leftPylon, { center: fCz, base: 2, spring: 84, half: 3, stone: P_STONE_MID, trim: P_BRONZE });
+  archRing(leftPylon, { center: fCz, spring: 92, radius: 8, thickness: 2, depth: 2, stone: P_STONE_LT, joint: P_IRON_DEEP, key: 'ashlar' });
+
+  const rightPylon = wallFrame(fg, 'right', Math.round(99 * SCALE));
+  steppedPier(rightPylon, { center: fCz, base: 2, spring: 84, half: 3, stone: P_STONE_MID, trim: P_BRONZE });
+  archRing(rightPylon, { center: fCz, spring: 92, radius: 8, thickness: 2, depth: 2, stone: P_STONE_LT, joint: P_IRON_DEEP, key: 'ashlar' });
+
+  // Mandatory P4S2 geometry inspection hook before finish/meshWithBakedAO
+  effectiveCtx?.inspectGrid?.(fg, 'root');
+
+  const handle = finish(effectiveId, fg, { ...effectiveCtx, lodLevel, inspectGrid: undefined }, {
     entryId: effectiveId,
     spec,
     facadePlan,

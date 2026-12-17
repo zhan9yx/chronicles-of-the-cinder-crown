@@ -1,0 +1,161 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "validate_region_port_accept",
+      "expected": {
+        "domainId": 0,
+        "floorId": 0,
+        "ok": true,
+        "worldId": "world_576215d9ec3bc442d436"
+      },
+      "input": {
+        "expected": {
+          "domainId": 0,
+          "floorId": 0,
+          "worldId": "world_576215d9ec3bc442d436"
+        },
+        "portWorldId": "world_576215d9ec3bc442d436"
+      }
+    },
+    {
+      "caseId": "validate_region_port_reject_cross_world",
+      "expected": {
+        "code": "CROSS_WORLD_IDENTITY",
+        "message": "regionPort.worldId does not match director worldId",
+        "ok": false,
+        "reason": "cross_world_identity"
+      },
+      "input": {
+        "expected": {
+          "worldId": "world_8e77cfed0ebd61f7ef52"
+        },
+        "portWorldId": "world_576215d9ec3bc442d436"
+      }
+    },
+    {
+      "caseId": "public_campaign_ops_zero_passport_id",
+      "expected": {
+        "contributeOk": true,
+        "contributeOpCount": 2,
+        "hasActorIdInSnapshot": true,
+        "hasPassportIdInPublicOps": false,
+        "regionEpoch": 0,
+        "regionRevision": 7,
+        "regionStateHash": "rhash_v1_9d7b9b68cde6f2233e20eac3efbb92a6",
+        "startOk": true,
+        "startOpCount": 5
+      },
+      "input": {
+        "contribute": {
+          "actorId": "actor_ab69a51b462b95c4b8e8",
+          "campaignId": "camp_ash",
+          "commandId": "cmd_golden_relief_1",
+          "gameDay": 2,
+          "passportId": "pass_3b0d74e8a697d6af5062",
+          "quantity": 1,
+          "supplyKind": "hot_porridge"
+        },
+        "start": {
+          "actorId": "actor_ab69a51b462b95c4b8e8",
+          "campaignId": "camp_ash",
+          "commandId": "cmd_golden_start_1",
+          "gameDay": 1,
+          "passportId": "pass_3b0d74e8a697d6af5062",
+          "regionId": "reg_ash_crossing"
+        }
+      }
+    },
+    {
+      "caseId": "read_continuity_exact_anchor_verified",
+      "expected": {
+        "continuous": true,
+        "epoch": 0,
+        "ok": true,
+        "reason": null,
+        "revision": 7,
+        "stateHash": "rhash_v1_9d7b9b68cde6f2233e20eac3efbb92a6"
+      },
+      "input": {
+        "anchor": {
+          "epoch": 0,
+          "revision": 7,
+          "stateHash": "rhash_v1_9d7b9b68cde6f2233e20eac3efbb92a6"
+        },
+        "regionKey": {
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "reg_ash_crossing",
+          "worldId": "world_576215d9ec3bc442d436"
+        }
+      }
+    },
+    {
+      "caseId": "read_continuity_hash_mismatch_rejected",
+      "expected": {
+        "continuous": false,
+        "epoch": 0,
+        "ok": false,
+        "reason": "anchor_hash_mismatch",
+        "revision": 7,
+        "stateHash": "rhash_v1_9d7b9b68cde6f2233e20eac3efbb92a6"
+      },
+      "input": {
+        "anchor": {
+          "epoch": 0,
+          "revision": 7,
+          "stateHash": "rhash_v1_00000000000000000000000000000000"
+        },
+        "regionKey": {
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "reg_ash_crossing",
+          "worldId": "world_576215d9ec3bc442d436"
+        }
+      }
+    },
+    {
+      "caseId": "read_continuity_missing_region_rejected",
+      "expected": {
+        "continuous": false,
+        "epoch": null,
+        "ok": false,
+        "reason": "missing_region_evidence",
+        "revision": null,
+        "stateHash": null
+      },
+      "input": {
+        "anchor": {
+          "epoch": 0,
+          "revision": 1,
+          "stateHash": "rhash_v1_11111111111111111111111111111111"
+        },
+        "regionKey": {
+          "domainId": 0,
+          "floorId": 0,
+          "regionId": "reg_missing_outpost",
+          "worldId": "world_576215d9ec3bc442d436"
+        }
+      }
+    },
+    {
+      "caseId": "guest_authority_mutation_rejected",
+      "expected": {
+        "code": "GUEST_AUTHORITY_REJECTED",
+        "ok": false,
+        "reason": "guest_authority"
+      },
+      "input": {
+        "actorId": "actor_ab69a51b462b95c4b8e8",
+        "authority": "guest",
+        "campaignId": "camp_guest_forged",
+        "commandId": "cmd_golden_guest_1",
+        "gameDay": 3,
+        "passportId": "pass_3b0d74e8a697d6af5062",
+        "regionId": "reg_north_watch"
+      }
+    }
+  ],
+  "module": "warfront_boundary",
+  "status": "recorded"
+}

@@ -1,20 +1,21 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js
- * Phase 4 Wave P4B14 (Seat neon02) Building Asset Upgrade:
+ * Phase 4 Wave P4B14 (Seat neon02, Unified Variant B, VS = 0.0625m) Building Asset Upgrade:
  * `c8_str_nightwatch_booth` - 巡夜更夫亭 (Night-Watchman Stove Shelter Booth).
  *
  * Street-Corner Night-Watchman Shelter Architecture:
- *  - Grounded rusticated bluestone plinth and cobblestone street apron (`8.96m x 8.32m x 7.68m`,
- *    VS = 0.08m, front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a half-timbered
- *    oak-and-plaster watch booth with stepped stone quoins, diagonal timber wind-braces, and
- *    a watertight grey-slate and terracotta gable roof with projecting bargeboards.
+ *  - Grounded rusticated bluestone plinth and cobblestone street apron (`VS = 0.0625m`,
+ *    front +Z, `bufMinY === 0`, `groundOffsetY === 0`) supporting a half-timbered
+ *    oak-and-plaster watch booth with stepped stone piers (`steppedPier`), arched watch
+ *    doorway (`archRing`), diagonal timber wind-braces, and a watertight grey-slate and
+ *    terracotta gable roof with projecting bargeboards and exposed endgrain rafters.
  *  - North brick charcoal-stove corner hearth connected to a TRUE hollow vertical brick
  *    chimney flue rising past the ridge (`interiorMeta.flueChannels`, zero static smoke voxels),
- *    paired with an interior `emissive_glow` ember bed (`>= 4x3x4`), warming copper kettle,
+ *    paired with an interior `emissive_glow` ember bed, warming copper kettle,
  *    boot-drying bench, patrol log desk, and watch supply chest.
  *  - South entry porch with stone steps, boot scraper, curfew notice board, twin hanging red
- *    oil-lanterns (`emissive_glow` 3x3x3 cores), west street-side watch fire-brazier (`emissive_glow`
- *    4x3x4 core), and 4 recessed shuttered watch-windows (`glassPanes` with positive 2-tuple size).
+ *    oil-lanterns (`emissive_glow`), west street-side watch fire-brazier (`emissive_glow`),
+ *    and 4 recessed shuttered watch-windows (`glassPanes` with positive 2-tuple size).
  *  - East timber lean-to firewood shelter alcove with stacked split logs and a dry-carved
  *    bluestone ember-quench rainwater cistern (`waterLayout` v2: 1 pool + 1 copper downspout
  *    `pour` flow, ZERO static water voxels).
@@ -41,36 +42,39 @@ import {
 
 export const entryId = 'c8_str_nightwatch_booth';
 
-const VS = 0.08; // 0.08m per voxel
-const W = 112;   // 8.96m
-const H = 104;   // 8.32m
-const D = 96;    // 7.68m
+const VS = 0.0625;
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
+
+const W = 144; // 9.00m
+const H = 134; // 8.375m
+const D = 124; // 7.75m
 
 // Main booth outer wall bounds
-const A = 14;
-const B = 82;
-const C = 14;
-const D_WALL = 74;
+const A = sc(14); // 18
+const B = sc(82); // 105
+const C = sc(14); // 18
+const D_WALL = sc(74); // 95
 
-const GRADE = 5;   // Interior oak floor & plinth crown at y=5 (0.40m)
-const PLATE = 54;  // Main eaves wall-plate at y=54 (4.32m)
-const RIDGE_Y = 82; // Main roof ridge at y=82 (6.56m)
-const CHIMNEY_TOP_Y = 96; // Brick chimney crown at y=96 (7.68m)
+const GRADE = sc(5); // 6 (0.375m)
+const PLATE = sc(54); // 69 (4.3125m)
+const RIDGE_Y = sc(82); // 105 (6.5625m)
+const CHIMNEY_TOP_Y = sc(96); // 123 (7.6875m)
 
-// Front south door opening (clear width = 23 * 0.08 = 1.84m, clear height = 33 * 0.08 = 2.64m)
-const DOOR_X0 = 37;
-const DOOR_X1 = 59;
-const DOOR_MID_X = 48;
+// Front south door opening
+const DOOR_X0 = sc(37); // 47
+const DOOR_X1 = sc(59); // 76
+const DOOR_MID_X = sc(48); // 61
 
 // East lean-to woodshed & dry-carved rainwater-quench cistern (strict v2 waterLayout)
-const LEAN_X1 = 102;
-const POOL_X0 = 86;
-const POOL_X1 = 98;
-const POOL_Z0 = 50;
-const POOL_Z1 = 62;
-const POOL_FLOOR_Y = 4;
-const POOL_LEVEL_Y = 10;
-const POOL_RIM_Y = 12;
+const LEAN_X1 = sc(102); // 131
+const POOL_X0 = sc(86); // 110
+const POOL_X1 = sc(98); // 125
+const POOL_Z0 = sc(50); // 64
+const POOL_Z1 = sc(62); // 79
+const POOL_FLOOR_Y = sc(4); // 5
+const POOL_LEVEL_Y = sc(10); // 13
+const POOL_RIM_Y = sc(12); // 15
 
 const DOOR_NODE = 'nightwatch_booth_door_leaf';
 const GONG_NODE = 'nightwatch_curfew_gong';
@@ -149,8 +153,8 @@ export const interiorMeta = Object.freeze({
   flueChannels: Object.freeze([
     Object.freeze({
       id: 'north_charcoal_stove_flue',
-      hearthBoundsVoxels: Object.freeze({ x0: 24, x1: 42, y0: GRADE + 1, y1: 28, z0: 17, z1: 30 }),
-      boundsVoxels: Object.freeze({ x0: 31, x1: 37, y0: 14, y1: CHIMNEY_TOP_Y, z0: 11, z1: 15 }),
+      hearthBoundsVoxels: Object.freeze({ x0: sc(24), x1: sc(42), y0: GRADE + 1, y1: sc(28), z0: sc(17), z1: sc(30) }),
+      boundsVoxels: Object.freeze({ x0: sc(31), x1: sc(37), y0: sc(14), y1: CHIMNEY_TOP_Y, z0: sc(11), z1: sc(15) }),
       hollow: true,
       hearthFloors: Object.freeze([0]),
     }),
@@ -340,10 +344,10 @@ function addShutteredWindow(g, face, plane, uCenter, vBase, halfW, height, P, gl
   // Carve deep window opening through the wall
   if (isSide) {
     g.clearBox(
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 2),
       vBase,
       u0,
-      Math.max(plane + sign * -4, plane + sign * 2),
+      Math.max(plane + sign * -5, plane + sign * 2),
       v1,
       u1
     );
@@ -351,32 +355,32 @@ function addShutteredWindow(g, face, plane, uCenter, vBase, halfW, height, P, gl
     g.clearBox(
       u0,
       vBase,
-      Math.min(plane + sign * -4, plane + sign * 2),
+      Math.min(plane + sign * -5, plane + sign * 2),
       u1,
       v1,
-      Math.max(plane + sign * -4, plane + sign * 2)
+      Math.max(plane + sign * -5, plane + sign * 2)
     );
   }
 
   // Timber frame, projecting stone sill, and overhanging tiled rain hood
-  stamp(u0 - 2, vBase, -2, u0 - 1, v1, 2, P.timberDarkFlat);
-  stamp(u1 + 1, vBase, -2, u1 + 2, v1, 2, P.timberDarkFlat);
-  stamp(u0 - 2, v1 + 1, -2, u1 + 2, v1 + 2, 2, P.timberDarkFlat);
-  stamp(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.stoneTrim);
-  stamp(u0 - 2, vBase - 4, 1, u0, vBase - 3, 2, P.timberMidFlat);
-  stamp(u1, vBase - 4, 1, u1 + 2, vBase - 3, 2, P.timberMidFlat);
-  stamp(u0 - 3, v1 + 3, -1, u1 + 3, v1 + 4, 4, P.roofTerracottaFlat);
+  stamp(u0 - 2, vBase, -3, u0 - 1, v1, 2, P.timberDark);
+  stamp(u1 + 1, vBase, -3, u1 + 2, v1, 2, P.timberDark);
+  stamp(u0 - 2, v1 + 1, -3, u1 + 2, v1 + 3, 2, P.timberDark);
+  stamp(u0 - 4, vBase - 2, -2, u1 + 4, vBase - 1, 4, P.stoneTrim);
+  stamp(u0 - 3, vBase - 5, 1, u0, vBase - 3, 3, P.timberMid);
+  stamp(u1, vBase - 5, 1, u1 + 3, vBase - 3, 3, P.timberMid);
+  stamp(u0 - 4, v1 + 3, -1, u1 + 4, v1 + 5, 5, P.roofTerracotta);
 
   // Recessed interior timber mullions
-  for (let u = u0 + 4; u <= u1 - 3; u += 4) {
-    stamp(u, vBase, -1, u, v1, -1, P.timberMidFlat);
+  for (let u = u0 + 5; u <= u1 - 4; u += 5) {
+    stamp(u, vBase, -1, u, v1, -1, P.timberMid);
   }
-  for (let v = vBase + 5; v <= v1 - 4; v += 5) {
-    stamp(u0, v, -1, u1, v, -1, P.timberMidFlat);
+  for (let v = vBase + 6; v <= v1 - 5; v += 6) {
+    stamp(u0, v, -1, u1, v, -1, P.timberMid);
   }
 
   // Flanking louvered red-oxide wooden watch shutters with iron strap hinges
-  const shutterW = 4;
+  const shutterW = 5;
   for (const dir of [-1, 1]) {
     const su0 = dir < 0 ? u0 - 2 - shutterW : u1 + 3;
     const su1 = dir < 0 ? u0 - 3 : u1 + 2 + shutterW;
@@ -387,16 +391,16 @@ function addShutteredWindow(g, face, plane, uCenter, vBase, halfW, height, P, gl
       stamp(su0 + 1, lv, 2, su1 - 1, lv, 2, P.shutterRed);
     }
     const hingeU = dir < 0 ? su1 - 1 : su0;
-    stamp(hingeU, vBase + 3, 2, hingeU + 1, vBase + 4, 3, P.ironDark, 'metal');
-    stamp(hingeU, v1 - 4, 2, hingeU + 1, v1 - 3, 3, P.ironDark, 'metal');
+    stamp(hingeU, vBase + 4, 2, hingeU + 1, vBase + 5, 3, P.ironDark, 'metal');
+    stamp(hingeU, v1 - 5, 2, hingeU + 1, v1 - 4, 3, P.ironDark, 'metal');
   }
 
   // Record glassPane centered in the recessed opening
   glassRecs.push({
     axis: isSide ? 'x' : 'z',
-    x: isSide ? plane + sign * -1.2 : uCenter,
+    x: isSide ? plane + sign * -1.5 : uCenter,
     y: vBase + height * 0.5,
-    z: isSide ? uCenter : plane + sign * -1.2,
+    z: isSide ? uCenter : plane + sign * -1.5,
     w: Number(((halfW * 2 - 1) * VS).toFixed(3)),
     h: Number(((height - 1) * VS).toFixed(3)),
   });
@@ -404,238 +408,229 @@ function addShutteredWindow(g, face, plane, uCenter, vBase, halfW, height, P, gl
 
 function addWatchLantern(g, cx, topY, cz, P) {
   // Forged-iron suspension bracket & brass hood
-  clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.ironDark, 'metal');
-  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.brassMid, 'metal');
-  // Emissive 3x3x3 warm oil-lantern core flush-mounted under brass hood (zero detached cells)
-  clampBox(g, cx - 1, topY - 7, cz - 1, cx + 1, topY - 5, cz + 1, P.lanternGlow, 'emissive_glow');
+  clampBox(g, cx, topY - 3, cz, cx, topY, cz, P.ironDark, 'metal');
+  clampBox(g, cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, P.brassMid, 'metal');
+  // Emissive warm oil-lantern core flush-mounted under brass hood (zero detached cells)
+  clampBox(g, cx - 1, topY - 9, cz - 1, cx + 1, topY - 6, cz + 1, P.lanternGlow, 'emissive_glow');
   // Forged-iron corner cage bars connecting hood to brass drip tray
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 4, cz + dz, P.ironDark, 'metal');
+      clampBox(g, cx + dx, topY - 10, cz + dz, cx + dx, topY - 5, cz + dz, P.ironDark, 'metal');
     }
   }
   // Brass drip tray & crimson finial tassel
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 8, cz + 2, P.brassMid, 'metal');
-  clampBox(g, cx, topY - 10, cz, cx, topY - 9, cz, P.shutterRed);
+  clampBox(g, cx - 2, topY - 10, cz - 2, cx + 2, topY - 10, cz + 2, P.brassMid, 'metal');
+  clampBox(g, cx, topY - 12, cz, cx, topY - 11, cz, P.shutterRed);
 }
 
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
   const g = grid(W, H, D, VS);
 
-  // Immediately evaluated integer flat colors + rich surface-craft brushes (all legal surface names)
-  const evalColor = (surface, hex) => paint(surface, hex)(0, 0, 0);
-
   const P = {
     cobbleApron: paint('ashlar', 0x6f7276),
     plinthDark: paint('ashlar', 0x4b515a),
     plinthMid: paint('ashlar', 0x626973),
-    stoneTrim: evalColor('ashlar', 0x999589),
+    stoneTrim: paint('ashlar', 0x999589),
     stoneCistern: paint('ashlar', 0x5c636c),
     wallPlaster: paint('plaster', 0xe6dcc6),
     wallPlasterInterior: paint('plaster', 0xdacfb6),
     brickWarm: paint('tile', 0x9b4b38),
-    brickDark: evalColor('tile', 0x763729),
-    brickSoot: evalColor('ashlar', 0x3b3532),
+    brickDark: paint('tile', 0x763729),
+    brickSoot: paint('ashlar', 0x3b3532),
     timberDark: paint('timber', 0x432d1c),
-    timberDarkFlat: evalColor('timber', 0x432d1c),
     timberMid: paint('timber', 0x6d4a2d),
-    timberMidFlat: evalColor('timber', 0x6d4a2d),
     timberPlank: paint('timber', 0x8e6540),
-    timberLogEnd: evalColor('timber', 0xc29a6a),
+    timberLogEnd: paint('endgrain', 0xc29a6a),
+    endgrainDark: paint('endgrain', 0x4f3521),
     roofSlate: paint('tile', 0x464e59),
-    roofSlateDark: evalColor('tile', 0x343a44),
+    roofSlateDark: paint('tile', 0x343a44),
     roofTerracotta: paint('tile', 0x9d533c),
-    roofTerracottaFlat: evalColor('tile', 0x9d533c),
-    shutterRed: evalColor('timber', 0x8c342b),
-    shutterDark: evalColor('timber', 0x531f1b),
-    ironDark: evalColor('metal', 0x2f333a),
-    brassMid: evalColor('metal', 0xc59a3d),
-    copperPatina: evalColor('metal', 0x63857a),
-    copperBright: evalColor('metal', 0xb86d42),
-    indigoBanner: evalColor('silk', 0x2c3f63),
-    crimsonBanner: evalColor('silk', 0x8e2c26),
-    linenTrim: evalColor('silk', 0xd9cfb8),
-    slateBoard: evalColor('ashlar', 0x2b3038),
-    chalkText: evalColor('plaster', 0xe5e0d4),
-    lanternGlow: evalColor('glaze', 0xff9b42),
-    emberGlow: evalColor('glaze', 0xff6b24),
-    lampGlow: evalColor('glaze', 0xffd573),
-    glassTint: evalColor('glaze', 0xd6e6f2),
+    shutterRed: paint('timber', 0x8c342b),
+    shutterDark: paint('timber', 0x531f1b),
+    ironDark: paint('metal', 0x2f333a),
+    brassMid: paint('metal', 0xc59a3d),
+    copperPatina: paint('metal', 0x63857a),
+    copperBright: paint('metal', 0xb86d42),
+    indigoBanner: 0x2c3f63,
+    crimsonBanner: 0x8e2c26,
+    slateBoard: paint('ashlar', 0x2b3038),
+    chalkText: paint('plaster', 0xe5e0d4),
+    lanternGlow: paint('glaze', 0xff9b42),
+    emberGlow: paint('glaze', 0xff6b24),
+    lampGlow: paint('glaze', 0xffd573),
+    glassTint: 0xd6e6f2,
   };
 
   // 1. Grounded Cobblestone Street Apron (y = 0..2) & Rusticated Bluestone Plinth (y = 0..GRADE)
-  g.box(4, 0, 6, 107, 1, 89, P.cobbleApron);
+  const apX0 = sc(4);
+  const apX1 = sc(107);
+  const apZ0 = sc(6);
+  const apZ1 = sc(89);
+  g.box(apX0, 0, apZ0, apX1, 1, apZ1, P.cobbleApron);
   // Subtle stone curb framing the street corner
-  g.box(4, 0, 88, 107, 2, 89, P.plinthDark);
-  g.box(4, 0, 6, 5, 2, 89, P.plinthDark);
-  g.box(106, 0, 6, 107, 2, 89, P.plinthDark);
-  g.box(4, 0, 6, 107, 2, 7, P.plinthDark);
+  g.box(apX0, 0, apZ1 - 1, apX1, 2, apZ1, P.plinthDark);
+  g.box(apX0, 0, apZ0, apX0 + 1, 2, apZ1, P.plinthDark);
+  g.box(apX1 - 1, 0, apZ0, apX1, 2, apZ1, P.plinthDark);
+  g.box(apX0, 0, apZ0, apX1, 2, apZ0 + 1, P.plinthDark);
 
   // Main booth solid stone plinth + interior oak floorboards at y = GRADE
   g.box(A - 1, 0, C - 1, B + 1, GRADE, D_WALL + 1, P.plinthDark);
   g.box(A, 1, C, B, GRADE - 1, D_WALL, P.plinthMid);
   g.box(A - 2, GRADE, C - 2, B + 2, GRADE, D_WALL + 2, P.stoneTrim);
-  g.box(A + 2, GRADE, C + 2, B - 2, GRADE, D_WALL - 2, P.timberPlank);
+  g.box(A + 3, GRADE, C + 3, B - 3, GRADE, D_WALL - 3, P.timberPlank);
 
-  // East lean-to bluestone floor pad (y = 0..3)
-  g.box(B + 1, 0, 20, LEAN_X1 + 1, 3, 68, P.plinthMid);
+  // East lean-to bluestone floor pad (y = 0..4)
+  g.box(B + 1, 0, sc(20), LEAN_X1 + 1, 4, sc(68), P.plinthMid);
 
   // 2. Main Booth Half-Timbered Walls (4 complete facades, y = GRADE+1 .. PLATE)
-  // Bluestone lower dado course (y = 6..15)
-  g.box(A, GRADE + 1, C, B, 15, C + 3, P.plinthMid);
-  g.box(A, GRADE + 1, D_WALL - 3, B, 15, D_WALL, P.plinthMid);
-  g.box(A, GRADE + 1, C, A + 3, 15, D_WALL, P.plinthMid);
-  g.box(B - 3, GRADE + 1, C, B, 15, D_WALL, P.plinthMid);
-  // Moulded stone belt course at y = 16
-  g.box(A - 1, 16, C - 1, B + 1, 16, C + 3, P.stoneTrim);
-  g.box(A - 1, 16, D_WALL - 3, B + 1, 16, D_WALL + 1, P.stoneTrim);
-  g.box(A - 1, 16, C - 1, A + 3, 16, D_WALL + 1, P.stoneTrim);
-  g.box(B - 3, 16, C - 1, B + 1, 16, D_WALL + 1, P.stoneTrim);
+  const yDadoTop = sc(15); // 19
+  const yBelt = sc(16); // 20
+  g.box(A, GRADE + 1, C, B, yDadoTop, C + 4, P.plinthMid);
+  g.box(A, GRADE + 1, D_WALL - 4, B, yDadoTop, D_WALL, P.plinthMid);
+  g.box(A, GRADE + 1, C, A + 4, yDadoTop, D_WALL, P.plinthMid);
+  g.box(B - 4, GRADE + 1, C, B, yDadoTop, D_WALL, P.plinthMid);
+  // Moulded stone belt course
+  g.box(A - 1, yBelt, C - 1, B + 1, yBelt + 1, C + 4, P.stoneTrim);
+  g.box(A - 1, yBelt, D_WALL - 4, B + 1, yBelt + 1, D_WALL + 1, P.stoneTrim);
+  g.box(A - 1, yBelt, C - 1, A + 4, yBelt + 1, D_WALL + 1, P.stoneTrim);
+  g.box(B - 4, yBelt, C - 1, B + 1, yBelt + 1, D_WALL + 1, P.stoneTrim);
 
-  // Upper plaster walls (y = 17..PLATE)
-  g.box(A, 17, C, B, PLATE, C + 3, P.wallPlaster);
-  g.box(A, 17, D_WALL - 3, B, PLATE, D_WALL, P.wallPlaster);
-  g.box(A, 17, C, A + 3, PLATE, D_WALL, P.wallPlaster);
-  g.box(B - 3, 17, C, B, PLATE, D_WALL, P.wallPlaster);
+  // Upper plaster walls
+  g.box(A, yBelt + 2, C, B, PLATE, C + 4, P.wallPlaster);
+  g.box(A, yBelt + 2, D_WALL - 4, B, PLATE, D_WALL, P.wallPlaster);
+  g.box(A, yBelt + 2, C, A + 4, PLATE, D_WALL, P.wallPlaster);
+  g.box(B - 4, yBelt + 2, C, B, PLATE, D_WALL, P.wallPlaster);
 
   // Interior warm plaster wainscot & hollow interior clear
-  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, PLATE - 1, D_WALL - 4);
-  g.box(A + 4, GRADE + 1, C + 4, B - 4, 16, C + 4, P.timberMid);
-  g.box(A + 4, GRADE + 1, D_WALL - 4, B - 4, 16, D_WALL - 4, P.timberMid);
-  g.box(A + 4, GRADE + 1, C + 4, A + 4, 16, D_WALL - 4, P.timberMid);
-  g.box(B - 4, GRADE + 1, C + 4, B - 4, 16, D_WALL - 4, P.timberMid);
+  g.clearBox(A + 5, GRADE + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
+  g.box(A + 5, GRADE + 1, C + 5, B - 5, yBelt, C + 5, P.timberMid);
+  g.box(A + 5, GRADE + 1, D_WALL - 5, B - 5, yBelt, D_WALL - 5, P.timberMid);
+  g.box(A + 5, GRADE + 1, C + 5, A + 5, yBelt, D_WALL - 5, P.timberMid);
+  g.box(B - 5, GRADE + 1, C + 5, B - 5, yBelt, D_WALL - 5, P.timberMid);
 
-  // Stepped corner stone piers & quoins + half-timber oak posts/beams
+  // Stepped corner stone piers (`steppedPier`) & half-timber oak posts/beams
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
-  steppedPier(frontStamp, { center: A, base: 0, spring: 16, half: 2, stone: P.plinthDark, trim: P.stoneTrim });
-  steppedPier(frontStamp, { center: B, base: 0, spring: 16, half: 2, stone: P.plinthDark, trim: P.stoneTrim });
-  steppedPier(rearStamp, { center: A, base: 0, spring: 16, half: 2, stone: P.plinthDark, trim: P.stoneTrim });
-  steppedPier(rearStamp, { center: B, base: 0, spring: 16, half: 2, stone: P.plinthDark, trim: P.stoneTrim });
+  steppedPier(frontStamp, { center: A, base: 0, spring: yBelt, half: 3, stone: P.plinthDark, trim: P.stoneTrim });
+  steppedPier(frontStamp, { center: B, base: 0, spring: yBelt, half: 3, stone: P.plinthDark, trim: P.stoneTrim });
+  steppedPier(rearStamp, { center: A, base: 0, spring: yBelt, half: 3, stone: P.plinthDark, trim: P.stoneTrim });
+  steppedPier(rearStamp, { center: B, base: 0, spring: yBelt, half: 3, stone: P.plinthDark, trim: P.stoneTrim });
   for (const [cx, cz] of [[A, C], [B, C], [A, D_WALL], [B, D_WALL]]) {
-    clampBox(g, cx - 1, 17, cz - 1, cx + 1, PLATE + 1, cz + 1, P.timberDark);
+    clampBox(g, cx - 2, yBelt + 1, cz - 2, cx + 2, PLATE + 1, cz + 2, P.timberDark);
   }
   // Horizontal oak mid-rails & top wall-plates on all 4 facades
-  for (const ry of [17, 36, PLATE - 1]) {
-    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 1, C + 1, P.timberDark);
-    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 1, D_WALL + 1, P.timberDark);
-    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 1, D_WALL + 1, P.timberDark);
-    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 1, D_WALL + 1, P.timberDark);
+  for (const ry of [yBelt + 2, sc(36), PLATE - 2]) {
+    clampBox(g, A - 1, ry, C - 1, B + 1, ry + 2, C + 1, P.timberDark);
+    clampBox(g, A - 1, ry, D_WALL - 1, B + 1, ry + 2, D_WALL + 1, P.timberDark);
+    clampBox(g, A - 1, ry, C - 1, A + 1, ry + 2, D_WALL + 1, P.timberDark);
+    clampBox(g, B - 1, ry, C - 1, B + 1, ry + 2, D_WALL + 1, P.timberDark);
   }
   // Intermediate vertical oak studs along all 4 walls
-  for (const sx of [32, 64]) {
-    clampBox(g, sx, 17, C - 1, sx + 1, PLATE, C + 1, P.timberDarkFlat);
-    clampBox(g, sx, 17, D_WALL - 1, sx + 1, PLATE, D_WALL + 1, P.timberDarkFlat);
+  for (const sx of [sc(32), sc(64)]) {
+    clampBox(g, sx, yBelt + 2, C - 1, sx + 2, PLATE, C + 1, P.timberDark);
+    clampBox(g, sx, yBelt + 2, D_WALL - 1, sx + 2, PLATE, D_WALL + 1, P.timberDark);
   }
-  for (const sz of [30, 58]) {
-    clampBox(g, A - 1, 17, sz, A + 1, PLATE, sz + 1, P.timberDarkFlat);
-    clampBox(g, B - 1, 17, sz, B + 1, PLATE, sz + 1, P.timberDarkFlat);
+  for (const sz of [sc(30), sc(58)]) {
+    clampBox(g, A - 1, yBelt + 2, sz, A + 1, PLATE, sz + 2, P.timberDark);
+    clampBox(g, B - 1, yBelt + 2, sz, B + 1, PLATE, sz + 2, P.timberDark);
   }
 
-  // Diagonal oak wind-braces on west & east facades for authentic half-timber silhouette
-  for (let i = 0; i <= 14; i += 1) {
-    clampBox(g, A - 1, 37 + i, C + 3 + i, A, 38 + i, C + 4 + i, P.timberDarkFlat);
-    clampBox(g, A - 1, 37 + i, D_WALL - 3 - i, A, 38 + i, D_WALL - 4 - i, P.timberDarkFlat);
-    clampBox(g, B, 37 + i, C + 3 + i, B + 1, 38 + i, C + 4 + i, P.timberDarkFlat);
-    clampBox(g, B, 37 + i, D_WALL - 3 - i, B + 1, 38 + i, D_WALL - 4 - i, P.timberDarkFlat);
+  // Diagonal oak wind-braces on west & east facades
+  const braceSteps = sc(14);
+  for (let i = 0; i <= braceSteps; i += 1) {
+    clampBox(g, A - 1, sc(37) + i, C + 4 + i, A, sc(38) + i, C + 5 + i, P.timberDark);
+    clampBox(g, A - 1, sc(37) + i, D_WALL - 4 - i, A, sc(38) + i, D_WALL - 5 - i, P.timberDark);
+    clampBox(g, B, sc(37) + i, C + 4 + i, B + 1, sc(38) + i, C + 5 + i, P.timberDark);
+    clampBox(g, B, sc(37) + i, D_WALL - 4 - i, B + 1, sc(38) + i, D_WALL - 5 - i, P.timberDark);
   }
 
   // 3. South Front Entrance (+Z), Stone Stoop, Timber Rain Porch, Curfew Board & Gong Rack
-  // Clear arched south doorway
-  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 5, DOOR_X1, 38, D_WALL + 2);
-  // Heavy oak doorway jambs & arched lintel
-  g.box(DOOR_X0 - 2, GRADE + 1, D_WALL - 3, DOOR_X0 - 1, 39, D_WALL + 1, P.timberDark);
-  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 3, DOOR_X1 + 2, 39, D_WALL + 1, P.timberDark);
-  g.box(DOOR_X0 - 3, 39, D_WALL - 3, DOOR_X1 + 3, 41, D_WALL + 2, P.timberDark);
+  const doorTopY = sc(38); // 49
+  g.clearBox(DOOR_X0, GRADE + 1, D_WALL - 6, DOOR_X1, doorTopY, D_WALL + 3);
+  g.box(DOOR_X0 - 3, GRADE + 1, D_WALL - 4, DOOR_X0 - 1, doorTopY + 1, D_WALL + 1, P.timberDark);
+  g.box(DOOR_X1 + 1, GRADE + 1, D_WALL - 4, DOOR_X1 + 3, doorTopY + 1, D_WALL + 1, P.timberDark);
+  g.box(DOOR_X0 - 4, doorTopY + 1, D_WALL - 4, DOOR_X1 + 4, doorTopY + 3, D_WALL + 2, P.timberDark);
   archRing(frontStamp, {
     center: DOOR_MID_X,
-    spring: 30,
-    radius: 11,
-    thickness: 2,
-    depth: 2,
+    spring: sc(30),
+    radius: sc(11),
+    thickness: 3,
+    depth: 3,
     stone: P.stoneTrim,
     joint: P.brickSoot,
     key: P.plinthDark,
   });
 
   // Bluestone entry stoop steps (+Z) with flanking low bollards & iron boot scraper
-  g.box(34, 0, D_WALL + 1, 62, GRADE, D_WALL + 8, P.plinthMid);
-  g.box(36, 0, D_WALL + 9, 60, 3, D_WALL + 11, P.plinthMid);
-  g.box(38, 0, D_WALL + 12, 58, 2, D_WALL + 14, P.stoneTrim);
+  g.box(sc(34), 0, D_WALL + 1, sc(62), GRADE, D_WALL + sc(8), P.plinthMid);
+  g.box(sc(36), 0, D_WALL + sc(9), sc(60), 4, D_WALL + sc(11), P.plinthMid);
+  g.box(sc(38), 0, D_WALL + sc(12), sc(58), 2, D_WALL + sc(14), P.stoneTrim);
   // Flanking stone bollards
-  clampBox(g, 33, 2, D_WALL + 10, 35, 11, D_WALL + 12, P.plinthDark);
-  clampBox(g, 33, 12, D_WALL + 10, 35, 12, D_WALL + 12, P.stoneTrim);
-  clampBox(g, 61, 2, D_WALL + 10, 63, 11, D_WALL + 12, P.plinthDark);
-  clampBox(g, 61, 12, D_WALL + 10, 63, 12, D_WALL + 12, P.stoneTrim);
+  clampBox(g, sc(33), 2, D_WALL + sc(10), sc(35), sc(11), D_WALL + sc(12), P.plinthDark);
+  clampBox(g, sc(33), sc(12), D_WALL + sc(10), sc(35), sc(12) + 1, D_WALL + sc(12), P.stoneTrim);
+  clampBox(g, sc(61), 2, D_WALL + sc(10), sc(63), sc(11), D_WALL + sc(12), P.plinthDark);
+  clampBox(g, sc(61), sc(12), D_WALL + sc(10), sc(63), sc(12) + 1, D_WALL + sc(12), P.stoneTrim);
   // Forged-iron wet-boot scraper on west side of top step
-  clampBox(g, 35, GRADE + 1, D_WALL + 5, 35, GRADE + 3, D_WALL + 7, P.ironDark, 'metal');
-  clampBox(g, 35, GRADE + 2, D_WALL + 5, 38, GRADE + 2, D_WALL + 5, P.ironDark, 'metal');
+  clampBox(g, sc(35), GRADE + 1, D_WALL + sc(5), sc(35) + 1, GRADE + 4, D_WALL + sc(7), P.ironDark, 'metal');
+  clampBox(g, sc(35), GRADE + 3, D_WALL + sc(5), sc(38), GRADE + 3, D_WALL + sc(5) + 1, P.ironDark, 'metal');
 
   // Timber rain-porch canopy supported on chamfered oak posts
-  for (const px of [33, 63]) {
-    clampBox(g, px - 1, GRADE + 1, D_WALL + 7, px + 1, 40, D_WALL + 9, P.timberDark);
-    clampBox(g, px - 2, GRADE + 1, D_WALL + 6, px + 2, GRADE + 4, D_WALL + 10, P.plinthDark);
-    // Knee braces
-    for (let k = 0; k < 6; k += 1) {
-      clampBox(g, px, 35 + k, D_WALL + 7 - k, px, 36 + k, D_WALL + 8 - k, P.timberMidFlat);
+  for (const pxRaw of [33, 63]) {
+    const px = sc(pxRaw);
+    clampBox(g, px - 1, GRADE + 1, D_WALL + sc(7), px + 1, sc(40), D_WALL + sc(9), P.timberDark);
+    clampBox(g, px - 2, GRADE + 1, D_WALL + sc(6), px + 2, GRADE + 5, D_WALL + sc(10), P.plinthDark);
+    for (let k = 0; k < 8; k += 1) {
+      clampBox(g, px, sc(35) + k, D_WALL + sc(7) - k, px, sc(36) + k, D_WALL + sc(8) - k, P.timberMid);
     }
   }
-  clampBox(g, 31, 40, D_WALL + 6, 65, 42, D_WALL + 10, P.timberDark);
+  clampBox(g, sc(31), sc(40), D_WALL + sc(6), sc(65), sc(42), D_WALL + sc(10), P.timberDark);
   // Sloped tiled porch visor roof
-  for (let dz = 0; dz <= 12; dz += 1) {
-    const py = 49 - Math.floor(dz * 0.65);
-    const tileBrush = dz % 3 === 0 ? P.roofTerracotta : P.roofSlate;
-    clampBox(g, 29, py, D_WALL + dz, 67, py + 1, D_WALL + dz, tileBrush);
+  const porchDzMax = sc(12);
+  for (let dz = 0; dz <= porchDzMax; dz += 1) {
+    const py = sc(49) - Math.floor(dz * 0.65);
+    const tileBrush = dz % 4 === 0 ? P.roofTerracotta : P.roofSlate;
+    clampBox(g, sc(29), py, D_WALL + dz, sc(67), py + 2, D_WALL + dz, tileBrush);
   }
-  // Porch eave trim board
-  clampBox(g, 29, 40, D_WALL + 12, 67, 41, D_WALL + 13, P.timberDarkFlat);
+  clampBox(g, sc(29), sc(40), D_WALL + porchDzMax, sc(67), sc(41) + 1, D_WALL + porchDzMax + 1, P.timberDark);
 
-  // East front curfew slate notice board + bamboo clapper & gong hanging frame (x = 64..79)
-  clampBox(g, 64, 18, D_WALL + 1, 78, 34, D_WALL + 2, P.timberDarkFlat);
-  clampBox(g, 65, 19, D_WALL + 2, 77, 33, D_WALL + 2, P.slateBoard);
-  // Chalk patrol-hour marks on the slate board
-  clampBox(g, 67, 30, D_WALL + 2, 75, 30, D_WALL + 2, P.chalkText);
-  clampBox(g, 67, 27, D_WALL + 2, 73, 27, D_WALL + 2, P.chalkText);
-  clampBox(g, 67, 24, D_WALL + 2, 74, 24, D_WALL + 2, P.chalkText);
-  // Small tiled notice-board hood
-  clampBox(g, 63, 35, D_WALL + 1, 79, 36, D_WALL + 4, P.roofTerracottaFlat);
-  // Hanging gong bracket arm extending at x = 72..78, y = 33, z = D_WALL + 3..5
-  clampBox(g, 71, 33, D_WALL + 2, 77, 34, D_WALL + 5, P.ironDark, 'metal');
-  // Bamboo nightwatch clapper & wooden striker hung beside the notice board
-  clampBox(g, 65, 11, D_WALL + 1, 67, 16, D_WALL + 2, P.timberLogEnd);
-  clampBox(g, 69, 12, D_WALL + 1, 70, 16, D_WALL + 2, P.timberMidFlat);
+  // East front curfew slate notice board + bamboo clapper & gong hanging frame
+  clampBox(g, sc(64), sc(18), D_WALL + 1, sc(78), sc(34), D_WALL + 3, P.timberDark);
+  clampBox(g, sc(65), sc(19), D_WALL + 3, sc(77), sc(33), D_WALL + 3, P.slateBoard);
+  clampBox(g, sc(67), sc(30), D_WALL + 3, sc(75), sc(30), D_WALL + 3, P.chalkText);
+  clampBox(g, sc(67), sc(27), D_WALL + 3, sc(73), sc(27), D_WALL + 3, P.chalkText);
+  clampBox(g, sc(67), sc(24), D_WALL + 3, sc(74), sc(24), D_WALL + 3, P.chalkText);
+  clampBox(g, sc(63), sc(35), D_WALL + 1, sc(79), sc(36) + 1, D_WALL + 5, P.roofTerracotta);
+  clampBox(g, sc(71), sc(33), D_WALL + 2, sc(77), sc(34) + 1, D_WALL + sc(5), P.ironDark, 'metal');
+  clampBox(g, sc(65), sc(11), D_WALL + 1, sc(67), sc(16), D_WALL + 3, P.timberLogEnd);
+  clampBox(g, sc(69), sc(12), D_WALL + 1, sc(70), sc(16), D_WALL + 3, P.timberMid);
 
   // 4. Shuttered Mullioned Watch-Windows on all 4 facades (`glassPanes`)
   const glassRecs = [];
-  addShutteredWindow(g, 'front', D_WALL, 25, 22, 6, 14, P, glassRecs);
-  addShutteredWindow(g, 'left', A, 44, 22, 10, 15, P, glassRecs);
-  addShutteredWindow(g, 'rear', C, 62, 22, 9, 14, P, glassRecs);
-  addShutteredWindow(g, 'right', B, 44, 38, 7, 11, P, glassRecs);
+  addShutteredWindow(g, 'front', D_WALL, sc(25), sc(22), sc(6), sc(14), P, glassRecs);
+  addShutteredWindow(g, 'left', A, sc(44), sc(22), sc(10), sc(15), P, glassRecs);
+  addShutteredWindow(g, 'rear', C, sc(62), sc(22), sc(9), sc(14), P, glassRecs);
+  addShutteredWindow(g, 'right', B, sc(44), sc(38), sc(7), sc(11), P, glassRecs);
 
   // 5. North External Brick Chimney Breast & TRUE Hollow Vertical Flue (Zero static smoke!)
-  // Exterior chimney breast (x = 24..44, z = 8..16, tapering above y = 54)
-  g.box(24, 0, 8, 44, 36, 15, P.plinthDark);
-  g.box(25, 16, 8, 43, 54, 15, P.brickWarm);
-  g.box(24, 36, 7, 44, 37, 16, P.stoneTrim);
-  // Upper tapered chimney stack rising past roof ridge (y = 55..CHIMNEY_TOP_Y)
-  g.box(27, 55, 9, 41, CHIMNEY_TOP_Y - 4, 17, P.brickWarm);
-  // Corbeled stone & brick chimney crown
-  g.box(26, CHIMNEY_TOP_Y - 3, 8, 42, CHIMNEY_TOP_Y - 2, 18, P.stoneTrim);
-  g.box(27, CHIMNEY_TOP_Y - 1, 9, 41, CHIMNEY_TOP_Y, 17, P.brickDark);
+  g.box(sc(24), 0, sc(8), sc(44), sc(36), sc(15), P.plinthDark);
+  g.box(sc(25), sc(16), sc(8), sc(43), PLATE, sc(15), P.brickWarm);
+  g.box(sc(24), sc(36), sc(7), sc(44), sc(37) + 1, sc(16), P.stoneTrim);
+  g.box(sc(27), PLATE + 1, sc(9), sc(41), CHIMNEY_TOP_Y - 5, sc(17), P.brickWarm);
+  g.box(sc(26), CHIMNEY_TOP_Y - 4, sc(8), sc(42), CHIMNEY_TOP_Y - 2, sc(18), P.stoneTrim);
+  g.box(sc(27), CHIMNEY_TOP_Y - 1, sc(9), sc(41), CHIMNEY_TOP_Y, sc(17), P.brickDark);
   // Twin terracotta chimney pots
-  g.box(29, CHIMNEY_TOP_Y + 1, 11, 33, CHIMNEY_TOP_Y + 4, 15, P.roofTerracotta);
-  g.box(35, CHIMNEY_TOP_Y + 1, 11, 39, CHIMNEY_TOP_Y + 4, 15, P.roofTerracotta);
+  g.box(sc(29), CHIMNEY_TOP_Y + 1, sc(11), sc(33), CHIMNEY_TOP_Y + 5, sc(15), P.roofTerracotta);
+  g.box(sc(35), CHIMNEY_TOP_Y + 1, sc(11), sc(39), CHIMNEY_TOP_Y + 5, sc(15), P.roofTerracotta);
 
-  // Carve TRUE unobstructed hollow flue from hearth throat (y = 14) all the way through chimney pots!
-  g.clearBox(31, 14, 11, 37, CHIMNEY_TOP_Y + 4, 15);
-  // Soot-darkened inner flue lining rim
-  clampBox(g, 30, CHIMNEY_TOP_Y, 11, 30, CHIMNEY_TOP_Y, 15, P.brickSoot);
-  clampBox(g, 38, CHIMNEY_TOP_Y, 11, 38, CHIMNEY_TOP_Y, 15, P.brickSoot);
+  // Carve TRUE unobstructed hollow flue from hearth throat all the way through chimney pots
+  g.clearBox(sc(31), sc(14), sc(11), sc(37), CHIMNEY_TOP_Y + 5, sc(15));
+  clampBox(g, sc(30), CHIMNEY_TOP_Y, sc(11), sc(30), CHIMNEY_TOP_Y, sc(15), P.brickSoot);
+  clampBox(g, sc(38), CHIMNEY_TOP_Y, sc(11), sc(38), CHIMNEY_TOP_Y, sc(15), P.brickSoot);
 
-  // 6. Watertight Pitched Gable Roof (y = PLATE-1 .. RIDGE_Y) with Bargeboards & Timber Gables
-  const roofOverhangX = 5;
-  const roofOverhangZ = 6;
+  // 6. Watertight Pitched Gable Roof (y = PLATE-1 .. RIDGE_Y) with Bargeboards & Endgrain Rafters
+  const roofOverhangX = sc(5);
+  const roofOverhangZ = sc(6);
   const rx0 = A - roofOverhangX;
   const rx1 = B + roofOverhangX;
   const rz0 = C - roofOverhangZ;
@@ -643,147 +638,138 @@ export function build(id = entryId, ctx = {}) {
   const halfSpanZ = (rz1 - rz0) * 0.5;
   const midRoofZ = (rz0 + rz1) * 0.5;
 
-  // Solid gable end triangles (west x = A..A+3 and east x = B-3..B)
+  // Exposed endgrain rafter tails under North & South eaves
+  for (let rx = rx0 + 4; rx <= rx1 - 4; rx += 9) {
+    clampBox(g, rx, PLATE - 2, rz0 + 1, rx + 1, PLATE - 1, C, P.endgrainDark);
+    clampBox(g, rx, PLATE - 2, D_WALL, rx + 1, PLATE - 1, rz1 - 1, P.endgrainDark);
+  }
+
+  // Solid gable end triangles
   for (let z = C; z <= D_WALL; z += 1) {
     const dist = Math.abs(z - midRoofZ);
     const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
     if (roofY > PLATE) {
-      g.box(A, PLATE + 1, z, A + 3, roofY - 1, z, P.wallPlaster);
-      g.box(B - 3, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
-      // Vertical gable timber studs
-      if ((z - C) % 10 === 0) {
-        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.timberDarkFlat);
-        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.timberDarkFlat);
+      g.box(A, PLATE + 1, z, A + 4, roofY - 1, z, P.wallPlaster);
+      g.box(B - 4, PLATE + 1, z, B, roofY - 1, z, P.wallPlaster);
+      if ((z - C) % 12 === 0) {
+        g.box(A - 1, PLATE + 1, z, A, roofY - 1, z, P.timberDark);
+        g.box(B, PLATE + 1, z, B + 1, roofY - 1, z, P.timberDark);
       }
     }
   }
 
-  // Pitched roof slopes (slate courses + terracotta accent bands + oak rafters/bargeboards)
+  // Pitched roof slopes
   for (let z = rz0; z <= rz1; z += 1) {
     const dist = Math.abs(z - midRoofZ);
     const roofY = Math.round(RIDGE_Y - (dist / halfSpanZ) * (RIDGE_Y - PLATE + 2));
-    const isBand = Math.round(dist) % 6 === 0;
-    const tileBrush = isBand ? P.roofTerracotta : P.roofSlate;
+    const isBand = Math.round(dist) % 8 === 0;
+    const tileBrush = isBand ? P.roofTerracotta : ((Math.round(dist) % 3 === 0) ? P.roofSlateDark : P.roofSlate);
     g.box(rx0, roofY, z, rx1, roofY + 2, z, tileBrush);
-    // Underside timber roof sheathing
     g.box(rx0 + 2, roofY - 1, z, rx1 - 2, roofY - 1, z, P.timberMid);
-    // Carved oak bargeboards at west and east gable edges
-    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.timberDarkFlat);
-    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.timberDarkFlat);
+    clampBox(g, rx0 - 1, roofY - 1, z, rx0, roofY + 2, z, P.timberDark);
+    clampBox(g, rx1, roofY - 1, z, rx1 + 1, roofY + 2, z, P.timberDark);
   }
-  // Terracotta ridge cap & decorative ridge crest
-  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 4, Math.ceil(midRoofZ) + 1, P.roofTerracotta);
+  // Terracotta ridge cap
+  g.box(rx0 - 1, RIDGE_Y + 2, Math.floor(midRoofZ) - 1, rx1 + 1, RIDGE_Y + 5, Math.ceil(midRoofZ) + 1, P.roofTerracotta);
   // Keep chimney shaft clear through roof slope
-  g.box(27, PLATE + 2, 9, 41, CHIMNEY_TOP_Y - 4, 17, P.brickWarm);
-  g.clearBox(31, 14, 11, 37, CHIMNEY_TOP_Y + 4, 15);
+  g.box(sc(27), PLATE + 2, sc(9), sc(41), CHIMNEY_TOP_Y - 5, sc(17), P.brickWarm);
+  g.clearBox(sc(31), sc(14), sc(11), sc(37), CHIMNEY_TOP_Y + 5, sc(15));
 
   // 7. East Timber Lean-To Firewood Shelter & Dry-Carved Rainwater Quench Cistern
-  // Timber corner posts & mid post
-  for (const lz of [22, 46, 66]) {
-    clampBox(g, LEAN_X1 - 2, 3, lz - 1, LEAN_X1, 33, lz + 1, P.timberDark);
-    clampBox(g, LEAN_X1 - 3, 2, lz - 2, LEAN_X1 + 1, 5, lz + 2, P.plinthDark);
+  for (const lzRaw of [22, 46, 66]) {
+    const lz = sc(lzRaw);
+    clampBox(g, LEAN_X1 - 2, 4, lz - 1, LEAN_X1, sc(33), lz + 1, P.timberDark);
+    clampBox(g, LEAN_X1 - 3, 2, lz - 2, LEAN_X1 + 1, 6, lz + 2, P.plinthDark);
   }
-  // Lean-to eaves beam & rafters
-  clampBox(g, LEAN_X1 - 2, 32, 20, LEAN_X1, 34, 68, P.timberDark);
-  // Sloped lean-to tile roof (x = B..LEAN_X1+3, y = 41 down to 33)
-  for (let x = B; x <= LEAN_X1 + 3; x += 1) {
-    const t = (x - B) / (LEAN_X1 + 3 - B);
-    const ly = Math.round(41 - t * 8);
-    const brush = (x - B) % 4 === 0 ? P.roofTerracotta : P.roofSlate;
-    clampBox(g, x, ly, 19, x, ly + 1, 69, brush);
+  clampBox(g, LEAN_X1 - 2, sc(32), sc(20), LEAN_X1, sc(34), sc(68), P.timberDark);
+  for (let x = B; x <= LEAN_X1 + 4; x += 1) {
+    const t = (x - B) / (LEAN_X1 + 4 - B);
+    const ly = Math.round(sc(41) - t * sc(8));
+    const brush = (x - B) % 5 === 0 ? P.roofTerracotta : P.roofSlate;
+    clampBox(g, x, ly, sc(19), x, ly + 2, sc(69), brush);
   }
-  // Stacked seasoned firewood logs in north half of lean-to (x = 84..97, z = 24..44)
+  // Stacked seasoned firewood logs
   for (let row = 0; row < 5; row += 1) {
-    const ly = 5 + row * 3;
-    for (let z = 25; z <= 43; z += 3) {
-      clampBox(g, 84, ly, z, 96, ly + 2, z + 2, P.timberMid);
-      clampBox(g, 97, ly, z, 97, ly + 2, z + 2, P.timberLogEnd);
+    const ly = sc(5) + row * 4;
+    for (let z = sc(25); z <= sc(43); z += 4) {
+      clampBox(g, sc(84), ly, z, sc(96), ly + 3, z + 3, P.timberMid);
+      clampBox(g, sc(97), ly, z, sc(97), ly + 3, z + 3, P.timberLogEnd);
     }
   }
-  // Chopping stump & forged-iron hatchet beside firewood
-  clampBox(g, 86, 4, 46, 91, 10, 49, P.timberMid);
-  clampBox(g, 87, 11, 47, 90, 11, 48, P.timberLogEnd);
-  clampBox(g, 88, 12, 47, 89, 15, 48, P.ironDark, 'metal');
+  // Chopping stump & forged-iron hatchet
+  clampBox(g, sc(86), 5, sc(46), sc(91), sc(10), sc(49), P.timberMid);
+  clampBox(g, sc(87), sc(11), sc(47), sc(90), sc(11), sc(48), P.timberLogEnd);
+  clampBox(g, sc(88), sc(12), sc(47), sc(89), sc(15), sc(48), P.ironDark, 'metal');
 
-  // Dry-carved bluestone ember-quench rainwater cistern (strict v2 waterLayout, ZERO static water voxels!)
-  g.box(POOL_X0 - 2, 3, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.stoneCistern);
-  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, P.stoneTrim);
-  // Dry-carve basin cavity down to POOL_FLOOR_Y
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 4, POOL_Z1);
-  // Copper eaves gutter & downspout feeding the cistern from lean-to roof
-  clampBox(g, LEAN_X1 + 1, 32, 20, LEAN_X1 + 2, 33, 68, P.copperPatina, 'metal');
-  clampBox(g, LEAN_X1, 16, 55, LEAN_X1 + 1, 32, 57, P.copperPatina, 'metal');
-  clampBox(g, 96, 15, 55, LEAN_X1, 16, 57, P.copperBright, 'metal');
+  // Dry-carved bluestone ember-quench rainwater cistern (ZERO static water voxels!)
+  g.box(POOL_X0 - 3, 4, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, P.stoneCistern);
+  g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y + 1, POOL_Z1 + 3, P.stoneTrim);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 5, POOL_Z1);
+  // Copper eaves gutter & downspout
+  clampBox(g, LEAN_X1 + 1, sc(32), sc(20), LEAN_X1 + 3, sc(33) + 1, sc(68), P.copperPatina, 'metal');
+  clampBox(g, LEAN_X1, sc(16), sc(55), LEAN_X1 + 2, sc(32), sc(57), P.copperPatina, 'metal');
+  clampBox(g, sc(96), sc(15), sc(55), LEAN_X1, sc(16) + 1, sc(57), P.copperBright, 'metal');
 
-  // 8. Exterior Nightwatch Lanterns & West Street-Corner Fire Brazier (all emissive_glow >= 3x3x3)
-  // Twin hanging red porch watch-lanterns (south +Z)
-  clampBox(g, 29, 38, D_WALL + 9, 32, 39, D_WALL + 11, P.ironDark, 'metal');
-  addWatchLantern(g, 29, 38, D_WALL + 11, P);
-  clampBox(g, 64, 38, D_WALL + 9, 67, 39, D_WALL + 11, P.ironDark, 'metal');
-  addWatchLantern(g, 67, 38, D_WALL + 11, P);
+  // 8. Exterior Nightwatch Lanterns & West Street-Corner Fire Brazier
+  clampBox(g, sc(29), sc(38), D_WALL + sc(9), sc(32), sc(39) + 1, D_WALL + sc(11), P.ironDark, 'metal');
+  addWatchLantern(g, sc(29), sc(38), D_WALL + sc(11), P);
+  clampBox(g, sc(64), sc(38), D_WALL + sc(9), sc(67), sc(39) + 1, D_WALL + sc(11), P.ironDark, 'metal');
+  addWatchLantern(g, sc(67), sc(38), D_WALL + sc(11), P);
 
-  // West wall bracket lantern (-X)
-  clampBox(g, A - 6, 40, 26, A - 1, 41, 27, P.ironDark, 'metal');
-  addWatchLantern(g, A - 6, 40, 26, P);
+  clampBox(g, A - 8, sc(40), sc(26), A - 1, sc(41) + 1, sc(27), P.ironDark, 'metal');
+  addWatchLantern(g, A - 8, sc(40), sc(26), P);
 
-  // Rear north eaves watch-lantern (-Z)
-  clampBox(g, 52, 42, C - 5, 53, 43, C - 1, P.ironDark, 'metal');
-  addWatchLantern(g, 52, 42, C - 5, P);
+  clampBox(g, sc(52), sc(42), C - 6, sc(53), sc(43) + 1, C - 1, P.ironDark, 'metal');
+  addWatchLantern(g, sc(52), sc(42), C - 6, P);
 
-  // West street-corner wrought-iron nightwatch warming brazier (emissive_glow 4x3x4 core!)
-  clampBox(g, 7, 2, 66, 12, 5, 71, P.plinthDark);
-  clampBox(g, 8, 6, 67, 11, 12, 70, P.ironDark, 'metal');
-  clampBox(g, 6, 13, 65, 13, 16, 72, P.ironDark, 'metal');
-  g.clearBox(7, 14, 66, 12, 16, 71);
-  clampBox(g, 8, 14, 67, 11, 16, 70, P.emberGlow, 'emissive_glow');
+  // West street-corner wrought-iron nightwatch warming brazier
+  clampBox(g, sc(7), 2, sc(66), sc(12), sc(5), sc(71), P.plinthDark);
+  clampBox(g, sc(8), sc(6), sc(67), sc(11), sc(12), sc(70), P.ironDark, 'metal');
+  clampBox(g, sc(6), sc(13), sc(65), sc(13), sc(16), sc(72), P.ironDark, 'metal');
+  g.clearBox(sc(7), sc(14), sc(66), sc(12), sc(16), sc(71));
+  clampBox(g, sc(8), sc(14), sc(67), sc(11), sc(16), sc(70), P.emberGlow, 'emissive_glow');
 
   // 9. Walkable Furnished Watchman Interior
-  // Northwest brick charcoal-stove hearth (x = 22..44, z = 18..31) connected to north flue
-  g.box(22, GRADE + 1, 18, 44, 24, 30, P.brickWarm);
-  g.box(21, 25, 18, 45, 26, 31, P.stoneTrim);
-  // Recessed firebox with iron grate & glowing 4x3x4 charcoal ember bed
-  g.clearBox(28, GRADE + 3, 22, 38, 17, 31);
-  clampBox(g, 31, GRADE + 3, 24, 34, GRADE + 5, 27, P.emberGlow, 'emissive_glow');
-  for (let gx = 29; gx <= 37; gx += 2) {
-    clampBox(g, gx, GRADE + 3, 29, gx, 14, 29, P.ironDark, 'metal');
+  g.box(sc(22), GRADE + 1, sc(18), sc(44), sc(24), sc(30), P.brickWarm);
+  g.box(sc(21), sc(25), sc(18), sc(45), sc(26) + 1, sc(31), P.stoneTrim);
+  g.clearBox(sc(28), GRADE + 4, sc(22), sc(38), sc(17), sc(31));
+  clampBox(g, sc(31), GRADE + 4, sc(24), sc(34), GRADE + 7, sc(27), P.emberGlow, 'emissive_glow');
+  for (let gx = sc(29); gx <= sc(37); gx += 3) {
+    clampBox(g, gx, GRADE + 4, sc(29), gx, sc(14), sc(29), P.ironDark, 'metal');
   }
-  // Copper tea/soup kettle warming on top of the stove shelf
-  clampBox(g, 31, 27, 23, 35, 31, 27, P.copperBright, 'metal');
-  clampBox(g, 33, 32, 25, 33, 33, 25, P.brassMid, 'metal');
+  clampBox(g, sc(31), sc(27), sc(23), sc(35), sc(31), sc(27), P.copperBright, 'metal');
+  clampBox(g, sc(33), sc(32), sc(25), sc(33) + 1, sc(33) + 1, sc(25) + 1, P.brassMid, 'metal');
 
-  // Boot-drying oak bench facing the charcoal stove (x = 24..46, z = 36..42)
-  clampBox(g, 24, GRADE + 1, 36, 26, GRADE + 6, 42, P.timberDarkFlat);
-  clampBox(g, 44, GRADE + 1, 36, 46, GRADE + 6, 42, P.timberDarkFlat);
-  clampBox(g, 23, GRADE + 7, 35, 47, GRADE + 8, 43, P.timberPlank);
-  // Pair of wet leather boots drying beside the stove
-  clampBox(g, 28, GRADE + 1, 32, 30, GRADE + 4, 34, P.timberDarkFlat);
-  clampBox(g, 33, GRADE + 1, 32, 35, GRADE + 4, 34, P.timberDarkFlat);
+  // Boot-drying oak bench
+  clampBox(g, sc(24), GRADE + 1, sc(36), sc(26), GRADE + sc(6), sc(42), P.timberDark);
+  clampBox(g, sc(44), GRADE + 1, sc(36), sc(46), GRADE + sc(6), sc(42), P.timberDark);
+  clampBox(g, sc(23), GRADE + sc(7), sc(35), sc(47), GRADE + sc(8) + 1, sc(43), P.timberPlank);
+  clampBox(g, sc(28), GRADE + 1, sc(32), sc(30), GRADE + sc(4), sc(34), P.timberDark);
+  clampBox(g, sc(33), GRADE + 1, sc(32), sc(35), GRADE + sc(4), sc(34), P.timberDark);
 
-  // Northeast patrol log desk & curfew hourglass + glowing 2x2x2 tallow lamp (x = 56..75, z = 18..28)
-  clampBox(g, 56, GRADE + 1, 18, 58, GRADE + 10, 27, P.timberDarkFlat);
-  clampBox(g, 73, GRADE + 1, 18, 75, GRADE + 10, 27, P.timberDarkFlat);
-  clampBox(g, 55, GRADE + 11, 18, 76, GRADE + 12, 28, P.timberPlank);
-  // Open patrol logbook & brass curfew hourglass
-  clampBox(g, 60, GRADE + 13, 21, 66, GRADE + 13, 25, P.chalkText);
-  clampBox(g, 69, GRADE + 13, 22, 70, GRADE + 16, 23, P.brassMid, 'metal');
-  // Warm interior desk tallow lamp (2x2x2 emissive_glow)
-  clampBox(g, 57, GRADE + 13, 21, 58, GRADE + 14, 22, P.lampGlow, 'emissive_glow');
+  // Northeast patrol log desk & curfew hourglass + glowing tallow lamp
+  clampBox(g, sc(56), GRADE + 1, sc(18), sc(58), GRADE + sc(10), sc(27), P.timberDark);
+  clampBox(g, sc(73), GRADE + 1, sc(18), sc(75), GRADE + sc(10), sc(27), P.timberDark);
+  clampBox(g, sc(55), GRADE + sc(11), sc(18), sc(76), GRADE + sc(12) + 1, sc(28), P.timberPlank);
+  clampBox(g, sc(60), GRADE + sc(13), sc(21), sc(66), GRADE + sc(13) + 1, sc(25), P.chalkText);
+  clampBox(g, sc(69), GRADE + sc(13), sc(22), sc(70), GRADE + sc(16), sc(23), P.brassMid, 'metal');
+  clampBox(g, sc(57), GRADE + sc(13), sc(21), sc(58) + 1, GRADE + sc(14) + 1, sc(22) + 1, P.lampGlow, 'emissive_glow');
 
-  // Southwest watch supply & oil-lantern chest (x = 18..28, z = 54..66)
-  clampBox(g, 18, GRADE + 1, 54, 28, GRADE + 9, 66, P.timberMid);
-  clampBox(g, 18, GRADE + 9, 54, 28, GRADE + 10, 66, P.timberDarkFlat);
-  clampBox(g, 28, GRADE + 5, 59, 28, GRADE + 7, 61, P.brassMid, 'metal');
+  // Southwest watch supply & oil-lantern chest
+  clampBox(g, sc(18), GRADE + 1, sc(54), sc(28), GRADE + sc(9), sc(66), P.timberMid);
+  clampBox(g, sc(18), GRADE + sc(9), sc(54), sc(28), GRADE + sc(10) + 1, sc(66), P.timberDark);
+  clampBox(g, sc(28), GRADE + sc(5), sc(59), sc(28) + 1, GRADE + sc(7), sc(61), P.brassMid, 'metal');
 
-  // Interior exposed oak ceiling joists at y = PLATE - 2
-  for (let x = A + 8; x <= B - 8; x += 12) {
-    clampBox(g, x, PLATE - 2, C + 4, x + 1, PLATE - 1, D_WALL - 4, P.timberDarkFlat);
+  // Interior exposed oak ceiling joists
+  for (let x = A + 10; x <= B - 10; x += 15) {
+    clampBox(g, x, PLATE - 3, C + 5, x + 2, PLATE - 1, D_WALL - 5, P.timberDark);
   }
 
   // 10. Compute exact occupied voxel bounds for centered multi-channel alignment
   const bounds = computeOccupiedBounds(g);
   const centerX = (bounds.minX + bounds.maxX + 1) * 0.5 * VS;
   const centerZ = (bounds.minZ + bounds.maxZ + 1) * 0.5 * VS;
-  const baseY = bounds.minY * VS; // 0
+  const baseY = bounds.minY * VS;
   const toX = (vx) => Number(((vx + 0.5) * VS - centerX).toFixed(3));
   const toY = (vy) => Number((vy * VS - baseY).toFixed(3));
   const toZ = (vz) => Number(((vz + 0.5) * VS - centerZ).toFixed(3));
@@ -801,12 +787,12 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  // 4 Nightwatch Banners & Porch Eaves Valances (`clothParts`, strict `pin: 'top'`, 2-tuple positive `size`)
+  // 4 Nightwatch Banners & Porch Eaves Valances (`clothParts`, strict `pin: 'top'`)
   const clothSpecs = [
-    { id: 'porch_valance_cloth_w', x: 39, y: 40, z: D_WALL + 13, w: 1.2, h: 0.45, rotY: 0, tint: P.indigoBanner, phase: 0.0 },
-    { id: 'porch_valance_cloth_e', x: 57, y: 40, z: D_WALL + 13, w: 1.2, h: 0.45, rotY: 0, tint: P.crimsonBanner, phase: 0.9 },
-    { id: 'west_guild_watch_banner', x: A - 2, y: 46, z: 62, w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.indigoBanner, phase: 1.8 },
-    { id: 'east_leanto_curfew_pennant', x: LEAN_X1 + 2, y: 31, z: 34, w: 0.55, h: 1.35, rotY: Math.PI * 0.5, tint: P.crimsonBanner, phase: 2.7 },
+    { id: 'porch_valance_cloth_w', x: sc(39), y: sc(40), z: D_WALL + porchDzMax + 1, w: 1.2, h: 0.45, rotY: 0, tint: P.indigoBanner, phase: 0.0 },
+    { id: 'porch_valance_cloth_e', x: sc(57), y: sc(40), z: D_WALL + porchDzMax + 1, w: 1.2, h: 0.45, rotY: 0, tint: P.crimsonBanner, phase: 0.9 },
+    { id: 'west_guild_watch_banner', x: A - 3, y: sc(46), z: sc(62), w: 0.65, h: 1.65, rotY: Math.PI * 0.5, tint: P.indigoBanner, phase: 1.8 },
+    { id: 'east_leanto_curfew_pennant', x: LEAN_X1 + 3, y: sc(31), z: sc(34), w: 0.55, h: 1.35, rotY: Math.PI * 0.5, tint: P.crimsonBanner, phase: 2.7 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -845,47 +831,42 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'eaves_copper_downspout',
         kind: 'pour',
-        source: Object.freeze([toX(96.5), toY(15.5), toZ(56)]),
+        source: Object.freeze([toX(sc(96.5)), toY(sc(15.5)), toZ(sc(56))]),
         receiver: 'nightwatch_quench_cistern',
-        landingXZ: Object.freeze([toX(94.5), toZ(56)]),
+        landingXZ: Object.freeze([toX(sc(94.5)), toZ(sc(56))]),
         widthM: 0.1,
       }),
     ]),
   });
 
-  // 11. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
-  // (a) Operable iron-banded oak watch door leaf (`actuator` + `travel: 'rotate'`)
-  const doorGrid = new VoxelCraftGrid(22, 32, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 21, 31, 1, P.timberMidFlat);
-  doorGrid.box(0, 0, 0, 2, 31, 1, P.timberDarkFlat);
-  doorGrid.box(19, 0, 0, 21, 31, 1, P.timberDarkFlat);
-  doorGrid.box(0, 0, 0, 21, 2, 1, P.ironDark);
-  doorGrid.box(0, 14, 0, 21, 16, 1, P.ironDark);
-  doorGrid.box(0, 29, 0, 21, 31, 1, P.ironDark);
-  // Small barred watch peep-window in upper door leaf
-  doorGrid.clearBox(6, 20, 0, 15, 26, 1);
-  doorGrid.box(9, 20, 0, 9, 26, 1, P.ironDark);
-  doorGrid.box(12, 20, 0, 12, 26, 1, P.ironDark);
-  // Brass pull ring handle
-  doorGrid.box(17, 13, 1, 18, 15, 1, P.brassMid);
+  // 11. Build 3 Real Separable Kinetic Sub-Meshes (scaled for VS = 0.0625)
+  const doorGrid = new VoxelCraftGrid(28, 41, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 27, 40, 2, P.timberMid);
+  doorGrid.box(0, 0, 0, 3, 40, 2, P.timberDark);
+  doorGrid.box(24, 0, 0, 27, 40, 2, P.timberDark);
+  doorGrid.box(0, 0, 0, 27, 3, 2, P.ironDark);
+  doorGrid.box(0, 18, 0, 27, 20, 2, P.ironDark);
+  doorGrid.box(0, 37, 0, 27, 40, 2, P.ironDark);
+  doorGrid.clearBox(8, 25, 0, 19, 33, 2);
+  doorGrid.box(11, 25, 0, 12, 33, 2, P.ironDark);
+  doorGrid.box(15, 25, 0, 16, 33, 2, P.ironDark);
+  doorGrid.box(22, 16, 1, 23, 19, 2, P.brassMid);
   const doorPivot = Object.freeze([toX(DOOR_X0), toY(GRADE + 1), toZ(D_WALL - 1)]);
 
-  // (b) Swinging brass curfew gong suspended from east-front iron bracket (`oscillate`)
-  const gongGrid = new VoxelCraftGrid(10, 11, 2, { voxelSizeMeters: VS });
-  gongGrid.box(4, 9, 0, 5, 10, 1, P.ironDark);
-  gongGrid.box(1, 1, 0, 8, 8, 1, P.brassMid);
-  gongGrid.box(2, 0, 0, 7, 9, 1, P.brassMid);
-  gongGrid.box(0, 2, 0, 9, 7, 1, P.brassMid);
-  gongGrid.box(3, 3, 0, 6, 6, 1, P.copperBright);
-  const gongPivot = Object.freeze([toX(73), toY(22), toZ(D_WALL + 4)]);
+  const gongGrid = new VoxelCraftGrid(13, 14, 3, { voxelSizeMeters: VS });
+  gongGrid.box(5, 11, 0, 7, 13, 2, P.ironDark);
+  gongGrid.box(2, 1, 0, 10, 10, 2, P.brassMid);
+  gongGrid.box(3, 0, 0, 9, 11, 2, P.brassMid);
+  gongGrid.box(0, 3, 0, 12, 9, 2, P.brassMid);
+  gongGrid.box(4, 4, 0, 8, 8, 2, P.copperBright);
+  const gongPivot = Object.freeze([toX(sc(73)), toY(sc(22)), toZ(D_WALL + sc(4))]);
 
-  // (c) Wrought-iron nightwatch owl/crescent weathervane at roof ridge (`wind`)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 3, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 1, P.ironDark);
-  vaneGrid.box(0, 5, 1, 11, 6, 1, P.ironDark);
-  vaneGrid.box(1, 4, 1, 3, 7, 1, P.brassMid);
-  vaneGrid.box(8, 3, 1, 11, 8, 1, P.brassMid);
-  const vanePivot = Object.freeze([toX(DOOR_MID_X), toY(RIDGE_Y + 4), toZ(midRoofZ)]);
+  const vaneGrid = new VoxelCraftGrid(16, 13, 4, { voxelSizeMeters: VS });
+  vaneGrid.box(7, 0, 1, 8, 12, 2, P.ironDark);
+  vaneGrid.box(0, 6, 1, 15, 8, 2, P.ironDark);
+  vaneGrid.box(1, 5, 1, 4, 9, 2, P.brassMid);
+  vaneGrid.box(10, 4, 1, 14, 10, 2, P.brassMid);
+  const vanePivot = Object.freeze([toX(DOOR_MID_X), toY(RIDGE_Y + 5), toZ(midRoofZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: doorPivot }),

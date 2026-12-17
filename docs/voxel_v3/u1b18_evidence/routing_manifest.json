@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B18",
+  "generatedAt": "2026-12-17T16:29:07.067Z",
+  "assignedIds": [
+    "c9_dws_str_bronze_hydro_hatch",
+    "c9_dws_str_deep_vent_ladder_shaft",
+    "c9_dws_str_inverted_spire_span",
+    "c9_dws_str_runic_pivot_stonewall",
+    "c9_cap_dc_sundial_obelisk_fountain"
+  ],
+  "manifestIds": [
+    "c9_dws_str_bronze_hydro_hatch",
+    "c9_dws_str_deep_vent_ladder_shaft",
+    "c9_dws_str_inverted_spire_span",
+    "c9_dws_str_runic_pivot_stonewall",
+    "c9_cap_dc_sundial_obelisk_fountain"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c9_dws_str_bronze_hydro_hatch",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_bronze_hydro_hatch.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    },
+    {
+      "id": "c9_dws_str_deep_vent_ladder_shaft",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_deep_vent_ladder_shaft.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_inverted_spire_span",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_dws_str_runic_pivot_stonewall",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_cap_dc_sundial_obelisk_fountain",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_sundial_obelisk_fountain.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

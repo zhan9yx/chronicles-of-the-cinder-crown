@@ -1,58 +1,60 @@
 /**
  * @file src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_campfire_supply_niche.js
  * Phase 4 Upgrade: `c6_lab_campfire_supply_niche` (迷宫营火补给壁龛 / Labyrinth Campfire Supply Stone Niche)
- *
- * Underground labyrinth safe-haven stone niche pavilion for deep-floor expedition resupply:
- *  - Grounded dressed-stone sanctuary plinth & mossy flagstone apron (y = 0..6, 0.56m walkable)
+ * Unified Variant B (VS = 0.0625m) in-place architectural craft upgrade:
+ *  - Grounded dressed-stone sanctuary plinth & mossy flagstone apron (walkable 0.56m)
  *    with broad +Z stepped stone entry stairs leading directly into the arched shelter.
- *  - Four complete dressed-stone & moss-jointed facades: +Z stepped-arch sanctuary portal with
- *    twin glowing iron wall sconces; -Z buttressed safe-zone ward wall housing a recessed rune
- *    ward stele (emissive_rune >= 4x6x2); -X underground seepage cistern flank; +X dry firewood
- *    & expedition supply bay, with 8 forged-iron mullioned arched windows (glassPanes: 8).
- *  - Heavy corbelled rock-shield slate roof crowned by a central dressed-stone smoke hood and
- *    tall chimney stack with a true hollow vertical flue & arched top smoke vents.
- *  - Central ringed campfire hearth with glowing charcoal ember core (emissive_glow 5x3x5),
- *    oak ration crates, dry firewood boxes, stone rest benches, 4 expedition shelter banners &
- *    curtains (clothParts: 4), 2 dry-cavity water containers via `waterLayout` v2 (underground
- *    stone seepage cistern & iron-hooped purified water barrel, ZERO baked voxel water), and 3
- *    separable pivot-centered kinetic submeshes: swinging iron cooking cauldron (`oscillate`),
- *    rotating rune ward prism (`rotate`), and swaying arch keystone lantern (`oscillate`).
+ *  - Four complete dressed-stone & moss-jointed facades with 6.25cm ArchitecturalRelief
+ *    (`steppedPier` buttresses & `archRing` sanctuary portal/window surrounds), twin glowing
+ *    iron wall sconces, -Z recessed rune ward stele (emissive_rune), -X underground seepage
+ *    cistern flank, +X dry firewood & expedition supply bay, and 8 forged-iron mullioned
+ *    arched windows (glassPanes: 8).
+ *  - Heavy corbelled rock-shield slate roof with exposed eaves rafters, central dressed-stone
+ *    smoke hood, and tall stepped chimney stack with a true hollow vertical flue & arched vents.
+ *  - Central ringed campfire hearth with glowing charcoal ember core, oak ration crates, dry
+ *    firewood boxes, stone rest benches, 4 expedition shelter banners & curtains (clothParts: 4),
+ *    2 dry-cavity water containers via `waterLayout` v2, and 3 separable pivot-centered kinetic
+ *    submeshes: swinging iron cooking cauldron, rotating rune ward prism, and swaying portal lantern.
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_campfire_supply_niche';
 
-const VS = 0.08;
-const GRID_W = 144; // 11.52m
-const GRID_H = 120; // 9.60m
-const GRID_D = 144; // 11.52m
+const VS = 0.0625;
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-const EXT_X0 = 8;
-const EXT_X1 = 136;
-const EXT_Z0 = 8;
-const EXT_Z1 = 136;
+const GRID_W = 184; // 11.50m
+const GRID_H = 154; // 9.625m
+const GRID_D = 184; // 11.50m
 
-const BODY_X0 = 26;
-const BODY_X1 = 118;
-const BODY_Z0 = 24;
-const BODY_Z1 = 112;
-const MID_X = 72;
-const MID_Z = 68;
+const EXT_X0 = 10;
+const EXT_X1 = 174; // 165 * 0.0625 = 10.3125m
+const EXT_Z0 = 10;
+const EXT_Z1 = 174; // 165 * 0.0625 = 10.3125m
+
+const BODY_X0 = sc(26); // 33
+const BODY_X1 = sc(118); // 151
+const BODY_Z0 = sc(24); // 31
+const BODY_Z1 = sc(112); // 143
+const MID_X = sc(72); // 92
+const MID_Z = sc(68); // 87
 
 const GRADE = 0;
-const PLINTH_TOP = 6; // 0.56m walkable flagstone floor
-const PLATE_Y = 56;
-const ROOF_TOP = 84;
-const CHIMNEY_TOP = 110;
+const PLINTH_TOP = sc(6); // 8 (0.5625m walkable flagstone floor)
+const PLATE_Y = sc(56); // 72
+const ROOF_TOP = sc(84); // 108
+const CHIMNEY_TOP = sc(110); // 141 (8.875m total height)
 
-const PORTAL_X0 = 56;
-const PORTAL_X1 = 88;
-const PORTAL_H = 36;
+const PORTAL_X0 = sc(56); // 72
+const PORTAL_X1 = sc(88); // 113
+const PORTAL_H = sc(36); // 46
 
-const TIGHT_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 72.5
-const TIGHT_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 72.5
+const TIGHT_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 92.5
+const TIGHT_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 92.5
 
 const staticToX = (gx) => +((gx - TIGHT_CX) * VS).toFixed(4);
 const staticToY = (gy) => +(gy * VS).toFixed(4);
@@ -81,27 +83,27 @@ export const waterLayout = Object.freeze({
     Object.freeze({
       id: 'labyrinth_seepage_cistern',
       outlineXZ: Object.freeze([
-        Object.freeze([staticToX(12), staticToZ(56)]),
-        Object.freeze([staticToX(22), staticToZ(56)]),
-        Object.freeze([staticToX(22), staticToZ(80)]),
-        Object.freeze([staticToX(12), staticToZ(80)]),
+        Object.freeze([staticToX(sc(12)), staticToZ(sc(56))]),
+        Object.freeze([staticToX(sc(22)), staticToZ(sc(56))]),
+        Object.freeze([staticToX(sc(22)), staticToZ(sc(80))]),
+        Object.freeze([staticToX(sc(12)), staticToZ(sc(80))]),
       ]),
-      bottomY: staticToY(9),
-      levelY: staticToY(13.5),
-      rimY: staticToY(15),
+      bottomY: staticToY(sc(9)),
+      levelY: staticToY(13.5 * S),
+      rimY: staticToY(sc(15)),
       waveM: 0.015,
     }),
     Object.freeze({
       id: 'purified_water_barrel',
       outlineXZ: Object.freeze([
-        Object.freeze([staticToX(33), staticToZ(85)]),
-        Object.freeze([staticToX(39), staticToZ(85)]),
-        Object.freeze([staticToX(39), staticToZ(91)]),
-        Object.freeze([staticToX(33), staticToZ(91)]),
+        Object.freeze([staticToX(sc(33)), staticToZ(sc(85))]),
+        Object.freeze([staticToX(sc(39)), staticToZ(sc(85))]),
+        Object.freeze([staticToX(sc(39)), staticToZ(sc(91))]),
+        Object.freeze([staticToX(sc(33)), staticToZ(sc(91))]),
       ]),
-      bottomY: staticToY(9),
-      levelY: staticToY(14.5),
-      rimY: staticToY(16),
+      bottomY: staticToY(sc(9)),
+      levelY: staticToY(14.5 * S),
+      rimY: staticToY(sc(16)),
       waveM: 0.012,
     }),
   ]),
@@ -117,7 +119,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 0, 1]),
     angleRad: 0.14,
     speed: 0.9,
-    pivot: Object.freeze([staticToX(MID_X), staticToY(28), staticToZ(MID_Z)]),
+    pivot: Object.freeze([staticToX(MID_X), staticToY(sc(28)), staticToZ(MID_Z)]),
   }),
   Object.freeze({
     id: 'niche_ward_crystal',
@@ -126,7 +128,7 @@ export const kineticParts = Object.freeze([
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     speed: 0.65,
-    pivot: Object.freeze([staticToX(MID_X), staticToY(24), staticToZ(BODY_Z0 + 8)]),
+    pivot: Object.freeze([staticToX(MID_X), staticToY(sc(24)), staticToZ(BODY_Z0 + sc(8))]),
   }),
   Object.freeze({
     id: 'niche_portal_lantern',
@@ -136,7 +138,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([1, 0, 0]),
     angleRad: 0.16,
     speed: 1.05,
-    pivot: Object.freeze([staticToX(MID_X), staticToY(42), staticToZ(BODY_Z1 + 1)]),
+    pivot: Object.freeze([staticToX(MID_X), staticToY(sc(42)), staticToZ(BODY_Z1 + sc(1))]),
   }),
 ]);
 
@@ -145,35 +147,35 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'campfire_cauldron_socket',
       part: 'niche_hanging_cauldron',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(MID_Z + 16) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(18), z: staticToZ(MID_Z) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(MID_Z + 20) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(MID_Z + sc(16)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(sc(18)), z: staticToZ(MID_Z) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(MID_Z + sc(20)) }) }),
     }),
     Object.freeze({
       id: 'ward_stele_socket',
       part: 'niche_ward_crystal',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z0 + 18) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(24), z: staticToZ(BODY_Z0 + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z0 + 22) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z0 + sc(18)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(sc(24)), z: staticToZ(BODY_Z0 + sc(8)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z0 + sc(22)) }) }),
     }),
     Object.freeze({
       id: 'supply_crate_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(96), y: staticToY(PLINTH_TOP + 1), z: staticToZ(44) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(104), y: staticToY(PLINTH_TOP + 8), z: staticToZ(36) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(92), y: staticToY(PLINTH_TOP + 1), z: staticToZ(48) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(96)), y: staticToY(PLINTH_TOP + 1), z: staticToZ(sc(44)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(104)), y: staticToY(PLINTH_TOP + sc(8)), z: staticToZ(sc(36)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(92)), y: staticToY(PLINTH_TOP + 1), z: staticToZ(sc(48)) }) }),
     }),
     Object.freeze({
       id: 'water_cistern_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(44), y: staticToY(PLINTH_TOP + 1), z: staticToZ(88) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(36), y: staticToY(15), z: staticToZ(88) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(48), y: staticToY(PLINTH_TOP + 1), z: staticToZ(90) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(44)), y: staticToY(PLINTH_TOP + 1), z: staticToZ(sc(88)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(36)), y: staticToY(sc(15)), z: staticToZ(sc(88)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(sc(48)), y: staticToY(PLINTH_TOP + 1), z: staticToZ(sc(90)) }) }),
     }),
     Object.freeze({
       id: 'portal_lantern_socket',
       part: 'niche_portal_lantern',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + 10) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(36), z: staticToZ(BODY_Z1 + 1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + 14) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + sc(10)) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(sc(36)), z: staticToZ(BODY_Z1 + sc(1)) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: staticToX(MID_X), y: staticToY(PLINTH_TOP + 1), z: staticToZ(BODY_Z1 + sc(14)) }) }),
     }),
   ]),
 });
@@ -187,7 +189,7 @@ export const atomicSpec = Object.freeze({
       domain: 'camp_cooking',
       node: 'niche_hanging_cauldron',
       socket: 'campfire_cauldron_socket',
-      at: Object.freeze([staticToX(MID_X), staticToY(18), staticToZ(MID_Z)]),
+      at: Object.freeze([staticToX(MID_X), staticToY(sc(18)), staticToZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'safehouse_ward_station',
@@ -195,7 +197,7 @@ export const atomicSpec = Object.freeze({
       domain: 'labyrinth_sanctuary_ward',
       node: 'niche_ward_crystal',
       socket: 'ward_stele_socket',
-      at: Object.freeze([staticToX(MID_X), staticToY(24), staticToZ(BODY_Z0 + 8)]),
+      at: Object.freeze([staticToX(MID_X), staticToY(sc(24)), staticToZ(BODY_Z0 + sc(8))]),
     }),
     Object.freeze({
       id: 'expedition_supply_storage',
@@ -203,21 +205,21 @@ export const atomicSpec = Object.freeze({
       slots: 16,
       accepts: Object.freeze(['ration', 'firewood', 'herb', 'water', 'tool']),
       socket: 'supply_crate_socket',
-      at: Object.freeze([staticToX(104), staticToY(PLINTH_TOP + 8), staticToZ(36)]),
+      at: Object.freeze([staticToX(sc(104)), staticToY(PLINTH_TOP + sc(8)), staticToZ(sc(36))]),
     }),
     Object.freeze({
       id: 'purified_water_station',
       kind: 'station',
       domain: 'water_refill',
       socket: 'water_cistern_socket',
-      at: Object.freeze([staticToX(36), staticToY(15), staticToZ(88)]),
+      at: Object.freeze([staticToX(sc(36)), staticToY(sc(15)), staticToZ(sc(88))]),
     }),
     Object.freeze({
       id: 'niche_portal_light',
       kind: 'light',
       node: 'niche_portal_lantern',
       socket: 'portal_lantern_socket',
-      at: Object.freeze([staticToX(MID_X), staticToY(36), staticToZ(BODY_Z1 + 1)]),
+      at: Object.freeze([staticToX(MID_X), staticToY(sc(36)), staticToZ(BODY_Z1 + sc(1))]),
     }),
   ]),
 });
@@ -257,8 +259,8 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       floorYMeters: r3((PLINTH_TOP + 1) * VS),
       bounds: Object.freeze({
-        min: Object.freeze([staticToX(BODY_X0 + 4), staticToY(PLINTH_TOP + 1), staticToZ(BODY_Z0 + 4)]),
-        max: Object.freeze([staticToX(BODY_X1 - 4), staticToY(PLATE_Y - 2), staticToZ(BODY_Z1 - 4)]),
+        min: Object.freeze([staticToX(BODY_X0 + sc(4)), staticToY(PLINTH_TOP + 1), staticToZ(BODY_Z0 + sc(4))]),
+        max: Object.freeze([staticToX(BODY_X1 - sc(4)), staticToY(PLATE_Y - 2), staticToZ(BODY_Z1 - sc(4))]),
       }),
     }),
   ]),
@@ -268,7 +270,7 @@ export const interiorMeta = Object.freeze({
       facing: '+Z',
       widthMeters: r3((PORTAL_X1 - PORTAL_X0) * VS),
       heightMeters: r3(PORTAL_H * VS),
-      center: Object.freeze([staticToX(MID_X), staticToY(PLINTH_TOP + 18), staticToZ(BODY_Z1)]),
+      center: Object.freeze([staticToX(MID_X), staticToY(PLINTH_TOP + sc(18)), staticToZ(BODY_Z1)]),
     }),
   ]),
   levels: Object.freeze([
@@ -276,8 +278,8 @@ export const interiorMeta = Object.freeze({
       id: 'sanctuary_flagstone_floor',
       floorY: staticToY(PLINTH_TOP + 1),
       bounds: Object.freeze({
-        min: Object.freeze([staticToX(BODY_X0 + 4), staticToY(PLINTH_TOP + 1), staticToZ(BODY_Z0 + 4)]),
-        max: Object.freeze([staticToX(BODY_X1 - 4), staticToY(PLATE_Y - 4), staticToZ(BODY_Z1 - 4)]),
+        min: Object.freeze([staticToX(BODY_X0 + sc(4)), staticToY(PLINTH_TOP + 1), staticToZ(BODY_Z0 + sc(4))]),
+        max: Object.freeze([staticToX(BODY_X1 - sc(4)), staticToY(PLATE_Y - sc(4)), staticToZ(BODY_Z1 - sc(4))]),
       }),
     }),
   ]),
@@ -291,11 +293,13 @@ const PAL = Object.freeze({
   stoneDark: 0x3b4044,
   stoneMid: 0x585f64,
   stoneLight: 0x7b8286,
+  stoneWarm: 0x6b6d68,
   stoneTrim: 0x9aa0a3,
   mossDark: 0x364a37,
   mossMid: 0x4b634a,
   slateDark: 0x2f3842,
   slateMid: 0x434f5c,
+  slateTrim: 0x52606e,
   oakDark: 0x453123,
   oakMid: 0x644732,
   oakLight: 0x8a6544,
@@ -333,7 +337,7 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, surface, hex, mat = MAT_SOLID) {
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        const c = (mat === MAT_GLOW || mat === MAT_RUNE) ? hex : fn(x & ~1, y & ~1, z & ~1);
+        const c = (mat === MAT_GLOW || mat === MAT_RUNE) ? hex : fn(x, y, z);
         g.set(x, y, z, c, mat);
       }
     }
@@ -425,241 +429,298 @@ function buildKineticChild(name, gChild, offCellsX, offCellsY, offCellsZ, worldP
 
 function buildPlinthAndEntrySteps(g, isFar) {
   // Grounded labyrinth stone pad defining exact tight bbox [EXT_X0..EXT_X1, EXT_Z0..EXT_Z1]
-  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, GRADE + 1, EXT_Z1, 'ashlar', PAL.stoneDark);
-  fillBox(g, EXT_X0 + 2, GRADE + 1, EXT_Z0 + 2, EXT_X1 - 2, GRADE + 2, EXT_Z1 - 2, 'ashlar', PAL.stoneMid);
+  fillBox(g, EXT_X0, GRADE, EXT_Z0, EXT_X1, GRADE + 2, EXT_Z1, 'ashlar', PAL.stoneDark);
+  fillBox(g, EXT_X0 + 3, GRADE + 1, EXT_Z0 + 3, EXT_X1 - 3, GRADE + 3, EXT_Z1 - 3, 'ashlar', PAL.stoneMid);
 
-  // Main raised dressed-stone sanctuary plinth (y = 0..6, walkable at 0.56m)
-  fillBox(g, BODY_X0 - 10, GRADE, BODY_Z0 - 8, BODY_X1 + 10, PLINTH_TOP, BODY_Z1 + 12, 'ashlar', PAL.stoneMid);
+  // Main raised dressed-stone sanctuary plinth (y = 0..8, walkable at 0.5625m)
+  fillBox(g, BODY_X0 - sc(10), GRADE, BODY_Z0 - sc(8), BODY_X1 + sc(10), PLINTH_TOP, BODY_Z1 + sc(12), 'ashlar', PAL.stoneMid);
   // Mossy coping trim around plinth base
   if (!isFar) {
-    fillBox(g, BODY_X0 - 11, GRADE + 2, BODY_Z0 - 9, BODY_X0 - 9, GRADE + 4, BODY_Z1 + 13, 'ashlar', PAL.mossDark);
-    fillBox(g, BODY_X1 + 9, GRADE + 2, BODY_Z0 - 9, BODY_X1 + 11, GRADE + 4, BODY_Z1 + 13, 'ashlar', PAL.mossDark);
-    fillBox(g, BODY_X0 - 11, GRADE + 2, BODY_Z0 - 9, BODY_X1 + 11, GRADE + 4, BODY_Z0 - 7, 'ashlar', PAL.mossDark);
+    fillBox(g, BODY_X0 - sc(11), GRADE + 3, BODY_Z0 - sc(9), BODY_X0 - sc(9), GRADE + 5, BODY_Z1 + sc(13), 'ashlar', PAL.mossDark);
+    fillBox(g, BODY_X1 + sc(9), GRADE + 3, BODY_Z0 - sc(9), BODY_X1 + sc(11), GRADE + 5, BODY_Z1 + sc(13), 'ashlar', PAL.mossDark);
+    fillBox(g, BODY_X0 - sc(11), GRADE + 3, BODY_Z0 - sc(9), BODY_X1 + sc(11), GRADE + 5, BODY_Z0 - sc(7), 'ashlar', PAL.mossDark);
   }
   // Smooth flagstone interior paving with dark stone border
-  fillBox(g, BODY_X0 + 2, PLINTH_TOP, BODY_Z0 + 2, BODY_X1 - 2, PLINTH_TOP, BODY_Z1 - 2, 'ashlar', PAL.stoneLight);
-  fillBox(g, MID_X - 14, PLINTH_TOP, MID_Z - 14, MID_X + 14, PLINTH_TOP, MID_Z + 14, 'ashlar', PAL.stoneDark);
+  fillBox(g, BODY_X0 + 3, PLINTH_TOP, BODY_Z0 + 3, BODY_X1 - 3, PLINTH_TOP, BODY_Z1 - 3, 'ashlar', PAL.stoneLight);
+  fillBox(g, MID_X - sc(14), PLINTH_TOP, MID_Z - sc(14), MID_X + sc(14), PLINTH_TOP, MID_Z + sc(14), 'ashlar', PAL.stoneDark);
 
-  // Broad +Z stepped stone entrance staircase (z = 124..134, 4 clean steps from y = 6 down to y = 2)
+  // Broad +Z stepped stone entrance staircase (4 clean steps down from PLINTH_TOP)
   for (let s = 0; s < 4; s += 1) {
-    const z0 = 124 + s * 3;
-    const z1 = Math.min(EXT_Z1 - 1, z0 + 2);
-    const yTop = PLINTH_TOP - s;
-    fillBox(g, PORTAL_X0 - 2, GRADE + 1, z0, PORTAL_X1 + 2, yTop, z1, 'ashlar', PAL.stoneTrim);
+    const z0 = sc(124 + s * 3);
+    const z1 = Math.min(EXT_Z1 - 1, sc(124 + s * 3 + 2));
+    const yTop = Math.max(GRADE + 2, PLINTH_TOP - Math.round(s * 1.3));
+    fillBox(g, PORTAL_X0 - 3, GRADE + 1, z0, PORTAL_X1 + 3, yTop, z1, 'ashlar', s % 2 === 0 ? PAL.stoneTrim : PAL.stoneWarm);
   }
   // Flanking low stone entry curb cheek-walls with mossy caps
-  for (const cx of [PORTAL_X0 - 5, PORTAL_X1 + 3]) {
-    fillBox(g, cx, GRADE + 1, 120, cx + 2, PLINTH_TOP + 4, 132, 'ashlar', PAL.stoneDark);
-    fillBox(g, cx, PLINTH_TOP + 5, 120, cx + 2, PLINTH_TOP + 5, 132, 'ashlar', PAL.stoneTrim);
+  for (const cx of [PORTAL_X0 - sc(5), PORTAL_X1 + sc(3)]) {
+    fillBox(g, cx, GRADE + 1, sc(120), cx + 3, PLINTH_TOP + 5, sc(132), 'ashlar', PAL.stoneDark);
+    fillBox(g, cx, PLINTH_TOP + 6, sc(120), cx + 3, PLINTH_TOP + 7, sc(132), 'ashlar', PAL.stoneTrim);
   }
 }
 
 function buildFourStoneFacades(g, isFar) {
   const y0 = PLINTH_TOP + 1;
-  const wallT = 5;
+  const wallT = sc(5); // 6
 
-  // Thick dressed-stone fortress niche perimeter walls (y = 7..56)
+  // Thick dressed-stone fortress niche perimeter walls (y = 9..72)
   fillBox(g, BODY_X0, y0, BODY_Z0, BODY_X1, PLATE_Y, BODY_Z0 + wallT - 1, 'ashlar', PAL.stoneMid);
   fillBox(g, BODY_X0, y0, BODY_Z1 - wallT + 1, BODY_X1, PLATE_Y, BODY_Z1, 'ashlar', PAL.stoneMid);
   fillBox(g, BODY_X0, y0, BODY_Z0, BODY_X0 + wallT - 1, PLATE_Y, BODY_Z1, 'ashlar', PAL.stoneMid);
   fillBox(g, BODY_X1 - wallT + 1, y0, BODY_Z0, BODY_X1, PLATE_Y, BODY_Z1, 'ashlar', PAL.stoneMid);
 
   // Heavy lower dado plinth & upper string-course cornice wrapping all 4 walls
-  fillBox(g, BODY_X0 - 2, y0, BODY_Z0 - 2, BODY_X1 + 2, y0 + 10, BODY_Z0, 'ashlar', PAL.stoneDark);
-  fillBox(g, BODY_X0 - 2, y0, BODY_Z1, BODY_X1 + 2, y0 + 10, BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
-  fillBox(g, BODY_X0 - 2, y0, BODY_Z0 - 2, BODY_X0, y0 + 10, BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
-  fillBox(g, BODY_X1, y0, BODY_Z0 - 2, BODY_X1 + 2, y0 + 10, BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
+  fillBox(g, BODY_X0 - 2, y0, BODY_Z0 - 2, BODY_X1 + 2, y0 + sc(10), BODY_Z0, 'ashlar', PAL.stoneDark);
+  fillBox(g, BODY_X0 - 2, y0, BODY_Z1, BODY_X1 + 2, y0 + sc(10), BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
+  fillBox(g, BODY_X0 - 2, y0, BODY_Z0 - 2, BODY_X0, y0 + sc(10), BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
+  fillBox(g, BODY_X1, y0, BODY_Z0 - 2, BODY_X1 + 2, y0 + sc(10), BODY_Z1 + 2, 'ashlar', PAL.stoneDark);
 
-  for (const bandY of isFar ? [PLATE_Y] : [y0 + 11, 38, PLATE_Y - 1, PLATE_Y]) {
-    fillBox(g, BODY_X0 - 2, bandY, BODY_Z0 - 2, BODY_X1 + 2, bandY, BODY_Z0, 'ashlar', PAL.stoneTrim);
-    fillBox(g, BODY_X0 - 2, bandY, BODY_Z1, BODY_X1 + 2, bandY, BODY_Z1 + 2, 'ashlar', PAL.stoneTrim);
-    fillBox(g, BODY_X0 - 2, bandY, BODY_Z0 - 2, BODY_X0, bandY, BODY_Z1 + 2, 'ashlar', PAL.stoneTrim);
-    fillBox(g, BODY_X1, bandY, BODY_Z0 - 2, BODY_X1 + 2, bandY, BODY_Z1 + 2, 'ashlar', PAL.stoneTrim);
+  for (const bandY of isFar ? [PLATE_Y] : [y0 + sc(11), sc(38), PLATE_Y - 2, PLATE_Y]) {
+    fillBox(g, BODY_X0 - 3, bandY, BODY_Z0 - 3, BODY_X1 + 3, bandY + 1, BODY_Z0, 'ashlar', PAL.stoneTrim);
+    fillBox(g, BODY_X0 - 3, bandY, BODY_Z1, BODY_X1 + 3, bandY + 1, BODY_Z1 + 3, 'ashlar', PAL.stoneTrim);
+    fillBox(g, BODY_X0 - 3, bandY, BODY_Z0 - 3, BODY_X0, bandY + 1, BODY_Z1 + 3, 'ashlar', PAL.stoneTrim);
+    fillBox(g, BODY_X1, bandY, BODY_Z0 - 3, BODY_X1 + 3, bandY + 1, BODY_Z1 + 3, 'ashlar', PAL.stoneTrim);
   }
 
   // Stepped corner stone piers & mossy vertical buttresses on all 4 facades
   const cornerPiers = [
-    [BODY_X0 - 3, BODY_Z0 - 3],
-    [BODY_X1 - 2, BODY_Z0 - 3],
-    [BODY_X0 - 3, BODY_Z1 - 2],
-    [BODY_X1 - 2, BODY_Z1 - 2],
+    [BODY_X0 - 4, BODY_Z0 - 4],
+    [BODY_X1 - 3, BODY_Z0 - 4],
+    [BODY_X0 - 4, BODY_Z1 - 3],
+    [BODY_X1 - 3, BODY_Z1 - 3],
   ];
   for (const [px, pz] of cornerPiers) {
-    fillBox(g, px, GRADE + 1, pz, px + 5, PLATE_Y + 3, pz + 5, 'ashlar', PAL.stoneLight);
+    fillBox(g, px, GRADE + 1, pz, px + 7, PLATE_Y + 4, pz + 7, 'ashlar', PAL.stoneLight);
     if (!isFar) {
-      fillBox(g, px - 1, y0, pz - 1, px + 6, y0 + 14, pz + 6, 'ashlar', PAL.mossMid);
+      fillBox(g, px - 1, y0, pz - 1, px + 8, y0 + sc(14), pz + 8, 'ashlar', PAL.mossMid);
     }
   }
-  // Intermediate North/West/East stepped buttresses
-  for (const bx of [54, 90]) {
-    fillBox(g, bx - 2, GRADE + 1, BODY_Z0 - 5, bx + 2, 34, BODY_Z0, 'ashlar', PAL.stoneDark);
-    fillBox(g, bx - 1, 35, BODY_Z0 - 3, bx + 1, PLATE_Y, BODY_Z0, 'ashlar', PAL.stoneLight);
+
+  // ArchitecturalRelief 6.25cm stepped piers on all 4 facades
+  const pStoneLight = getPainter('ashlar', PAL.stoneLight);
+  const pStoneWarm = getPainter('ashlar', PAL.stoneWarm);
+  const pStoneTrim = getPainter('ashlar', PAL.stoneTrim);
+  const pStoneDark = getPainter('ashlar', PAL.stoneDark);
+  const pBrass = getPainter('metal', PAL.brassTrim);
+
+  const frontStamp = wallFrame(g, 'front', BODY_Z1);
+  const rearStamp = wallFrame(g, 'rear', BODY_Z0);
+  const leftStamp = wallFrame(g, 'left', BODY_X0);
+  const rightStamp = wallFrame(g, 'right', BODY_X1);
+
+  for (const bx of [sc(54), sc(90)]) {
+    steppedPier(rearStamp, { center: bx, base: y0, spring: PLATE_Y - 2, half: 3, stone: pStoneWarm, trim: pStoneTrim });
   }
-  for (const bz of [48, 88]) {
-    fillBox(g, BODY_X0 - 4, GRADE + 1, bz - 2, BODY_X0, 36, bz + 2, 'ashlar', PAL.stoneDark);
-    fillBox(g, BODY_X1, GRADE + 1, bz - 2, BODY_X1 + 4, 36, bz + 2, 'ashlar', PAL.stoneDark);
+  for (const bz of [sc(48), sc(88)]) {
+    steppedPier(leftStamp, { center: bz, base: y0, spring: PLATE_Y - 2, half: 3, stone: pStoneWarm, trim: pStoneTrim });
+    steppedPier(rightStamp, { center: bz, base: y0, spring: PLATE_Y - 2, half: 3, stone: pStoneWarm, trim: pStoneTrim });
   }
+  // Front portal flanking stepped piers
+  steppedPier(frontStamp, { center: PORTAL_X0 - 4, base: y0, spring: y0 + PORTAL_H - 6, half: 3, stone: pStoneLight, trim: pStoneTrim });
+  steppedPier(frontStamp, { center: PORTAL_X1 + 4, base: y0, spring: y0 + PORTAL_H - 6, half: 3, stone: pStoneLight, trim: pStoneTrim });
 
   // 1. Carve wide South (+Z) stepped-arch sanctuary portal (clearBox!)
-  clearBox(g, PORTAL_X0, y0, BODY_Z1 - wallT - 1, PORTAL_X1, y0 + PORTAL_H - 8, BODY_Z1 + 3);
+  const archSpring = y0 + PORTAL_H - sc(8);
+  const archRadius = Math.round((PORTAL_X1 - PORTAL_X0) * 0.5); // 20
+  clearBox(g, PORTAL_X0, y0, BODY_Z1 - wallT - 2, PORTAL_X1, archSpring, BODY_Z1 + 4);
   for (let x = PORTAL_X0; x <= PORTAL_X1; x += 1) {
-    const dx = (x - MID_X) / ((PORTAL_X1 - PORTAL_X0) * 0.5);
-    const archRise = Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * 9);
-    clearBox(g, x, y0 + PORTAL_H - 8, BODY_Z1 - wallT - 1, x, y0 + PORTAL_H - 8 + archRise, BODY_Z1 + 3);
-    // Dressed stone voussoir arch ring
-    fillBox(g, x, y0 + PORTAL_H - 7 + archRise, BODY_Z1 - wallT + 1, x, y0 + PORTAL_H - 4 + archRise, BODY_Z1 + 2, 'ashlar', PAL.stoneTrim);
+    const dx = (x - MID_X) / archRadius;
+    const archRise = Math.round(Math.sqrt(Math.max(0, 1 - dx * dx)) * sc(9));
+    clearBox(g, x, archSpring, BODY_Z1 - wallT - 2, x, archSpring + archRise, BODY_Z1 + 4);
   }
-  // Keystone relief & iron lantern hook at arch crown
-  fillBox(g, MID_X - 2, y0 + PORTAL_H + 1, BODY_Z1 - 2, MID_X + 2, y0 + PORTAL_H + 5, BODY_Z1 + 3, 'ashlar', PAL.stoneTrim);
-  fillBox(g, MID_X - 1, 42, BODY_Z1, MID_X + 1, 44, BODY_Z1 + 2, 'metal', PAL.ironDark, MAT_METAL);
-  // Flanking stone portal pilasters
-  fillBox(g, PORTAL_X0 - 4, y0, BODY_Z1 - 3, PORTAL_X0 - 1, y0 + PORTAL_H - 4, BODY_Z1 + 3, 'ashlar', PAL.stoneLight);
-  fillBox(g, PORTAL_X1 + 1, y0, BODY_Z1 - 3, PORTAL_X1 + 4, y0 + PORTAL_H - 4, BODY_Z1 + 3, 'ashlar', PAL.stoneLight);
+  // 6.25cm ArchitecturalRelief voussoir archRing around South sanctuary portal
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: archSpring,
+    radius: archRadius,
+    thickness: 4,
+    depth: 5,
+    stone: pStoneTrim,
+    joint: pStoneDark,
+    key: pBrass,
+  });
+  // Iron lantern hook at arch crown
+  fillBox(g, MID_X - 1, sc(42), BODY_Z1, MID_X + 1, sc(44), BODY_Z1 + 3, 'metal', PAL.ironDark, MAT_METAL);
 
-  // Twin glowing wrought-iron wall sconces flanking South portal (emissive_glow 3x3x3)
-  for (const lx of [PORTAL_X0 - 6, PORTAL_X1 + 6]) {
-    fillBox(g, lx - 1, 31, BODY_Z1, lx + 1, 33, BODY_Z1 + 5, 'metal', PAL.ironDark, MAT_METAL);
-    fillBox(g, lx - 2, 29, BODY_Z1 + 3, lx + 2, 30, BODY_Z1 + 7, 'metal', PAL.brassTrim, MAT_METAL);
-    fillBox(g, lx - 1, 26, BODY_Z1 + 4, lx + 1, 28, BODY_Z1 + 6, 'metal', PAL.lanternAmber, MAT_GLOW);
-    fillBox(g, lx - 2, 25, BODY_Z1 + 3, lx + 2, 25, BODY_Z1 + 7, 'metal', PAL.ironDark, MAT_METAL);
+  // Twin glowing wrought-iron wall sconces flanking South portal (emissive_glow 3x4x3)
+  for (const lx of [PORTAL_X0 - sc(6), PORTAL_X1 + sc(6)]) {
+    fillBox(g, lx - 1, sc(31), BODY_Z1, lx + 1, sc(33), BODY_Z1 + sc(5), 'metal', PAL.ironDark, MAT_METAL);
+    fillBox(g, lx - 2, sc(29), BODY_Z1 + sc(3), lx + 2, sc(30), BODY_Z1 + sc(7), 'metal', PAL.brassTrim, MAT_METAL);
+    fillBox(g, lx - 1, sc(26), BODY_Z1 + sc(4), lx + 1, sc(28), BODY_Z1 + sc(6), 'metal', PAL.lanternAmber, MAT_GLOW);
+    fillBox(g, lx - 2, sc(25), BODY_Z1 + sc(3), lx + 2, sc(25), BODY_Z1 + sc(7), 'metal', PAL.ironDark, MAT_METAL);
   }
 
-  // 2. Carve 8 iron-mullioned arched labyrinth windows (2 per facade)
-  const carveWindowZ = (cx, wallZ, outDir) => {
-    const zMin = outDir > 0 ? wallZ - wallT : wallZ - 1;
+  // 2. Carve 8 iron-mullioned arched labyrinth windows (2 per facade) with sills, hoods & mullions
+  const winY0 = sc(24);
+  const winY1 = sc(39);
+  const winMidY = sc(31);
+  const winHalf = sc(5); // 6
+
+  const carveWindowZ = (cx, wallZ, outDir, stamp) => {
+    const zMin = outDir > 0 ? wallZ - wallT : wallZ - 2;
     const zMax = outDir > 0 ? wallZ + 2 : wallZ + wallT;
-    clearBox(g, cx - 5, 24, zMin, cx + 5, 39, zMax);
-    fillBox(g, cx - 6, 23, zMin, cx + 6, 24, zMax, 'ashlar', PAL.stoneTrim);
-    fillBox(g, cx - 6, 39, zMin, cx + 6, 41, zMax, 'ashlar', PAL.stoneTrim);
-    fillBox(g, cx - 6, 24, wallZ - 1, cx - 5, 39, wallZ + outDir, 'metal', PAL.ironDark, MAT_METAL);
-    fillBox(g, cx + 5, 24, wallZ - 1, cx + 6, 39, wallZ + outDir, 'metal', PAL.ironDark, MAT_METAL);
+    clearBox(g, cx - winHalf, winY0, zMin, cx + winHalf, winY1, zMax);
+    fillBox(g, cx - winHalf - 2, winY0 - 2, zMin, cx + winHalf + 2, winY0 - 1, zMax + (outDir > 0 ? 1 : 0), 'ashlar', PAL.stoneTrim);
+    fillBox(g, cx - winHalf - 2, winY1 + 1, zMin, cx + winHalf + 2, winY1 + 3, zMax, 'ashlar', PAL.stoneTrim);
+    fillBox(g, cx - winHalf - 1, winY0, wallZ - 1, cx - winHalf, winY1, wallZ + outDir, 'metal', PAL.ironDark, MAT_METAL);
+    fillBox(g, cx + winHalf, winY0, wallZ - 1, cx + winHalf + 1, winY1, wallZ + outDir, 'metal', PAL.ironDark, MAT_METAL);
     if (!isFar) {
-      fillBox(g, cx, 24, wallZ, cx, 39, wallZ, 'metal', PAL.ironDark, MAT_METAL);
-      fillBox(g, cx - 5, 31, wallZ, cx + 5, 31, wallZ, 'metal', PAL.ironDark, MAT_METAL);
+      fillBox(g, cx, winY0, wallZ, cx, winY1, wallZ, 'metal', PAL.ironDark, MAT_METAL);
+      fillBox(g, cx - winHalf, winMidY, wallZ, cx + winHalf, winMidY, wallZ, 'metal', PAL.ironDark, MAT_METAL);
+      archRing(stamp, {
+        center: cx,
+        spring: winY1 - 2,
+        radius: winHalf,
+        thickness: 2,
+        depth: 3,
+        stone: pStoneTrim,
+        joint: pStoneDark,
+        key: pStoneLight,
+      });
     }
   };
-  const carveWindowX = (cz, wallX, outDir) => {
-    const xMin = outDir > 0 ? wallX - wallT : wallX - 1;
+  const carveWindowX = (cz, wallX, outDir, stamp) => {
+    const xMin = outDir > 0 ? wallX - wallT : wallX - 2;
     const xMax = outDir > 0 ? wallX + 2 : wallX + wallT;
-    clearBox(g, xMin, 24, cz - 5, xMax, 39, cz + 5);
-    fillBox(g, xMin, 23, cz - 6, xMax, 24, cz + 6, 'ashlar', PAL.stoneTrim);
-    fillBox(g, xMin, 39, cz - 6, xMax, 41, cz + 6, 'ashlar', PAL.stoneTrim);
-    fillBox(g, wallX - 1, 24, cz - 6, wallX + outDir, 39, cz - 5, 'metal', PAL.ironDark, MAT_METAL);
-    fillBox(g, wallX - 1, 24, cz + 5, wallX + outDir, 39, cz + 6, 'metal', PAL.ironDark, MAT_METAL);
+    clearBox(g, xMin, winY0, cz - winHalf, xMax, winY1, cz + winHalf);
+    fillBox(g, xMin, winY0 - 2, cz - winHalf - 2, xMax + (outDir > 0 ? 1 : 0), winY0 - 1, cz + winHalf + 2, 'ashlar', PAL.stoneTrim);
+    fillBox(g, xMin, winY1 + 1, cz - winHalf - 2, xMax, winY1 + 3, cz + winHalf + 2, 'ashlar', PAL.stoneTrim);
+    fillBox(g, wallX - 1, winY0, cz - winHalf - 1, wallX + outDir, winY1, cz - winHalf, 'metal', PAL.ironDark, MAT_METAL);
+    fillBox(g, wallX - 1, winY0, cz + winHalf, wallX + outDir, winY1, cz + winHalf + 1, 'metal', PAL.ironDark, MAT_METAL);
     if (!isFar) {
-      fillBox(g, wallX, 24, cz, wallX, 39, cz, 'metal', PAL.ironDark, MAT_METAL);
-      fillBox(g, wallX, 31, cz - 5, wallX, 31, cz + 5, 'metal', PAL.ironDark, MAT_METAL);
+      fillBox(g, wallX, winY0, cz, wallX, winY1, cz, 'metal', PAL.ironDark, MAT_METAL);
+      fillBox(g, wallX, winMidY, cz - winHalf, wallX, winMidY, cz + winHalf, 'metal', PAL.ironDark, MAT_METAL);
+      archRing(stamp, {
+        center: cz,
+        spring: winY1 - 2,
+        radius: winHalf,
+        thickness: 2,
+        depth: 3,
+        stone: pStoneTrim,
+        joint: pStoneDark,
+        key: pStoneLight,
+      });
     }
   };
 
   // South flanking windows (#1, #2)
-  carveWindowZ(39, BODY_Z1, 1);
-  carveWindowZ(105, BODY_Z1, 1);
+  carveWindowZ(sc(39), BODY_Z1, 1, frontStamp);
+  carveWindowZ(sc(105), BODY_Z1, 1, frontStamp);
   // North flanking windows (#3, #4)
-  carveWindowZ(40, BODY_Z0, -1);
-  carveWindowZ(104, BODY_Z0, -1);
+  carveWindowZ(sc(40), BODY_Z0, -1, rearStamp);
+  carveWindowZ(sc(104), BODY_Z0, -1, rearStamp);
   // West windows (#5, #6)
-  carveWindowX(37, BODY_X0, -1);
-  carveWindowX(99, BODY_X0, -1);
+  carveWindowX(sc(37), BODY_X0, -1, leftStamp);
+  carveWindowX(sc(99), BODY_X0, -1, leftStamp);
   // East windows (#7, #8)
-  carveWindowX(37, BODY_X1, 1);
-  carveWindowX(99, BODY_X1, 1);
+  carveWindowX(sc(37), BODY_X1, 1, rightStamp);
+  carveWindowX(sc(99), BODY_X1, 1, rightStamp);
 
   // Exterior banner brackets above South portal & side windows (supporting clothParts)
-  for (const bx of [39, 105]) {
-    fillBox(g, bx - 6, 44, BODY_Z1, bx + 6, 45, BODY_Z1 + 3, 'metal', PAL.ironDark, MAT_METAL);
+  for (const bx of [sc(39), sc(105)]) {
+    fillBox(g, bx - sc(6), sc(44), BODY_Z1, bx + sc(6), sc(45), BODY_Z1 + 4, 'metal', PAL.ironDark, MAT_METAL);
   }
-  fillBox(g, BODY_X0 - 4, 44, 62, BODY_X0, 45, 74, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, BODY_X1, 44, 62, BODY_X1 + 4, 45, 74, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, BODY_X0 - 5, sc(44), sc(62), BODY_X0, sc(45), sc(74), 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, BODY_X1, sc(44), sc(62), BODY_X1 + 5, sc(45), sc(74), 'metal', PAL.ironDark, MAT_METAL);
 }
 
 function buildRockShieldRoofAndHollowChimney(g, isFar) {
-  // Heavy corbelled rock-shield stone & slate pyramid roof (y = 56..84)
-  for (let step = 0; step <= 14; step += 1) {
+  // Corbelled eaves rafter brackets beneath roof overhang
+  if (!isFar) {
+    for (let rx = BODY_X0; rx <= BODY_X1; rx += 10) {
+      fillBox(g, rx, PLATE_Y - 3, BODY_Z0 - 5, rx + 2, PLATE_Y, BODY_Z0, 'timber', PAL.oakDark);
+      fillBox(g, rx, PLATE_Y - 3, BODY_Z1, rx + 2, PLATE_Y, BODY_Z1 + 5, 'timber', PAL.oakDark);
+    }
+    for (let rz = BODY_Z0; rz <= BODY_Z1; rz += 10) {
+      fillBox(g, BODY_X0 - 5, PLATE_Y - 3, rz, BODY_X0, PLATE_Y, rz + 2, 'timber', PAL.oakDark);
+      fillBox(g, BODY_X1, PLATE_Y - 3, rz, BODY_X1 + 5, PLATE_Y, rz + 2, 'timber', PAL.oakDark);
+    }
+  }
+
+  // Heavy corbelled rock-shield stone & slate pyramid roof (y = PLATE_Y..ROOF_TOP)
+  for (let step = 0; step <= 18; step += 1) {
     const y0 = PLATE_Y + step * 2;
-    const inset = step * 3;
-    const x0 = BODY_X0 - 4 + inset;
-    const x1 = BODY_X1 + 4 - inset;
-    const z0 = BODY_Z0 - 4 + inset;
-    const z1 = BODY_Z1 + 4 - inset;
+    const inset = Math.round(step * 2.95);
+    const x0 = BODY_X0 - 5 + inset;
+    const x1 = BODY_X1 + 5 - inset;
+    const z0 = BODY_Z0 - 5 + inset;
+    const z1 = BODY_Z1 + 5 - inset;
     if (x0 >= x1 || z0 >= z1) break;
-    const hex = step % 2 === 0 ? PAL.slateDark : PAL.slateMid;
-    fillBox(g, x0, y0, z0, x1, y0 + 1, z1, 'ashlar', hex);
+    const hex = step % 3 === 0 ? PAL.slateDark : (step % 3 === 1 ? PAL.slateMid : PAL.slateTrim);
+    fillBox(g, x0, y0, z0, x1, y0 + 1, z1, 'tile', hex);
     // Hollow vaulted underside inside sanctuary
-    if (x0 + 5 < x1 - 5 && z0 + 5 < z1 - 5 && y0 < ROOF_TOP - 4) {
-      clearBox(g, x0 + 5, y0, z0 + 5, x1 - 5, y0 + 1, z1 - 5);
+    if (x0 + 6 < x1 - 6 && z0 + 6 < z1 - 6 && y0 < ROOF_TOP - 5) {
+      clearBox(g, x0 + 6, y0, z0 + 6, x1 - 6, y0 + 1, z1 - 6);
     }
   }
 
   // Mossy stone parapet crenellations & corner rock-shield finials at eave line
   const finCoords = [
-    [BODY_X0 - 3, BODY_Z0 - 3],
-    [BODY_X1 + 1, BODY_Z0 - 3],
-    [BODY_X0 - 3, BODY_Z1 + 1],
+    [BODY_X0 - 4, BODY_Z0 - 4],
+    [BODY_X1 + 1, BODY_Z0 - 4],
+    [BODY_X0 - 4, BODY_Z1 + 1],
     [BODY_X1 + 1, BODY_Z1 + 1],
   ];
   for (const [fx, fz] of finCoords) {
-    fillBox(g, fx, PLATE_Y + 1, fz, fx + 2, PLATE_Y + 7, fz + 2, 'ashlar', PAL.stoneTrim);
-    fillBox(g, fx, PLATE_Y + 8, fz, fx + 2, PLATE_Y + 9, fz + 2, 'metal', PAL.brassTrim, MAT_METAL);
+    fillBox(g, fx, PLATE_Y + 1, fz, fx + 3, PLATE_Y + 9, fz + 3, 'ashlar', PAL.stoneTrim);
+    fillBox(g, fx, PLATE_Y + 10, fz, fx + 3, PLATE_Y + 12, fz + 3, 'metal', PAL.brassTrim, MAT_METAL);
   }
 
-  // Central Suspended Stone Smoke Hood (y = 40..58) & Tall Hollow Chimney Stack (y = 58..110)
-  // Supported by 4 stone-and-iron vault ribs bridging solidly to the inner wall piers
+  // Central Suspended Stone Smoke Hood & Tall Hollow Chimney Stack
   if (!isFar) {
-    fillBox(g, BODY_X0 + 3, 52, MID_Z - 1, BODY_X1 - 3, 54, MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
-    fillBox(g, MID_X - 1, 52, BODY_Z0 + 3, MID_X + 1, 54, BODY_Z1 - 3, 'metal', PAL.ironDark, MAT_METAL);
+    fillBox(g, BODY_X0 + 4, sc(52), MID_Z - 1, BODY_X1 - 4, sc(54), MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
+    fillBox(g, MID_X - 1, sc(52), BODY_Z0 + 4, MID_X + 1, sc(54), BODY_Z1 - 4, 'metal', PAL.ironDark, MAT_METAL);
   }
-  // Stepped inverted funnel smoke hood above central campfire (y = 40..56)
-  for (let h = 0; h < 8; h += 1) {
-    const r = 13 - Math.floor(h * 0.7);
-    const y = 40 + h * 2;
+  // Stepped inverted funnel smoke hood above central campfire
+  for (let h = 0; h < 10; h += 1) {
+    const r = Math.round(17 - h * 0.72);
+    const y = sc(40) + h * 2;
     fillBox(g, MID_X - r, y, MID_Z - r, MID_X + r, y + 1, MID_Z + r, 'ashlar', h === 0 ? PAL.ironDark : PAL.stoneDark);
-    clearBox(g, MID_X - r + 3, y, MID_Z - r + 3, MID_X + r - 3, y + 1, MID_Z + r - 3);
+    clearBox(g, MID_X - r + 4, y, MID_Z - r + 4, MID_X + r - 4, y + 1, MID_Z + r - 4);
   }
-  // Tall dressed-stone central chimney shaft rising above roof peak (y = 56..110)
-  fillBox(g, MID_X - 8, 56, MID_Z - 8, MID_X + 8, CHIMNEY_TOP - 6, MID_Z + 8, 'ashlar', PAL.stoneMid);
+  // Tall dressed-stone central chimney shaft rising above roof peak
+  fillBox(g, MID_X - 10, PLATE_Y, MID_Z - 10, MID_X + 10, CHIMNEY_TOP - 8, MID_Z + 10, 'ashlar', PAL.stoneMid);
   // Iron tension bands around chimney stack
-  for (const by of [86, 96]) {
-    fillBox(g, MID_X - 9, by, MID_Z - 9, MID_X + 9, by + 1, MID_Z + 9, 'metal', PAL.ironDark, MAT_METAL);
+  for (const by of [sc(86), sc(96)]) {
+    fillBox(g, MID_X - 11, by, MID_Z - 11, MID_X + 11, by + 2, MID_Z + 11, 'metal', PAL.ironDark, MAT_METAL);
   }
-  // Chimney smoke-vent cap with 4 arched side exhaust ports (y = 104..110)
-  fillBox(g, MID_X - 10, CHIMNEY_TOP - 2, MID_Z - 10, MID_X + 10, CHIMNEY_TOP, MID_Z + 10, 'ashlar', PAL.slateDark);
-  fillBox(g, MID_X - 8, CHIMNEY_TOP - 6, MID_Z - 8, MID_X - 5, CHIMNEY_TOP - 2, MID_Z - 5, 'ashlar', PAL.stoneTrim);
-  fillBox(g, MID_X + 5, CHIMNEY_TOP - 6, MID_Z - 8, MID_X + 8, CHIMNEY_TOP - 2, MID_Z - 5, 'ashlar', PAL.stoneTrim);
-  fillBox(g, MID_X - 8, CHIMNEY_TOP - 6, MID_Z + 5, MID_X - 5, CHIMNEY_TOP - 2, MID_Z + 8, 'ashlar', PAL.stoneTrim);
-  fillBox(g, MID_X + 5, CHIMNEY_TOP - 6, MID_Z + 5, MID_X + 8, CHIMNEY_TOP - 2, MID_Z + 8, 'ashlar', PAL.stoneTrim);
+  // Stepped chimney smoke-vent cap with 4 arched side exhaust ports
+  fillBox(g, MID_X - 12, CHIMNEY_TOP - 3, MID_Z - 12, MID_X + 12, CHIMNEY_TOP - 1, MID_Z + 12, 'ashlar', PAL.stoneTrim);
+  fillBox(g, MID_X - 13, CHIMNEY_TOP - 1, MID_Z - 13, MID_X + 13, CHIMNEY_TOP, MID_Z + 13, 'ashlar', PAL.slateDark);
+  fillBox(g, MID_X - 10, CHIMNEY_TOP - 8, MID_Z - 10, MID_X - 6, CHIMNEY_TOP - 3, MID_Z - 6, 'ashlar', PAL.stoneTrim);
+  fillBox(g, MID_X + 6, CHIMNEY_TOP - 8, MID_Z - 10, MID_X + 10, CHIMNEY_TOP - 3, MID_Z - 6, 'ashlar', PAL.stoneTrim);
+  fillBox(g, MID_X - 10, CHIMNEY_TOP - 8, MID_Z + 6, MID_X - 6, CHIMNEY_TOP - 3, MID_Z + 10, 'ashlar', PAL.stoneTrim);
+  fillBox(g, MID_X + 6, CHIMNEY_TOP - 8, MID_Z + 6, MID_X + 10, CHIMNEY_TOP - 3, MID_Z + 10, 'ashlar', PAL.stoneTrim);
 
-  // TRUE hollow vertical flue from smoke hood opening (y = 40) straight through to chimney vents (y = 107)
-  clearBox(g, MID_X - 4, 40, MID_Z - 4, MID_X + 4, CHIMNEY_TOP - 3, MID_Z + 4);
-  clearBox(g, MID_X - 9, CHIMNEY_TOP - 6, MID_Z - 4, MID_X + 9, CHIMNEY_TOP - 3, MID_Z + 4);
-  clearBox(g, MID_X - 4, CHIMNEY_TOP - 6, MID_Z - 9, MID_X + 4, CHIMNEY_TOP - 3, MID_Z + 9);
+  // TRUE hollow vertical flue from smoke hood opening straight through to chimney vents
+  clearBox(g, MID_X - 5, sc(40), MID_Z - 5, MID_X + 5, CHIMNEY_TOP - 4, MID_Z + 5);
+  clearBox(g, MID_X - 11, CHIMNEY_TOP - 8, MID_Z - 5, MID_X + 11, CHIMNEY_TOP - 4, MID_Z + 5);
+  clearBox(g, MID_X - 5, CHIMNEY_TOP - 8, MID_Z - 11, MID_X + 5, CHIMNEY_TOP - 4, MID_Z + 11);
 }
 
 function buildWaterContainersAndExteriorAlcoves(g, isFar) {
   const y0 = PLINTH_TOP + 1;
 
-  // 1. West Exterior Dry-Cavity Underground Seepage Cistern (x = 10..24, z = 54..82, y = 7..15)
-  fillBox(g, 10, y0, 54, 24, 15, 82, 'ashlar', PAL.stoneLight);
-  fillBox(g, 10, 14, 54, 24, 15, 82, 'ashlar', PAL.mossMid);
-  // Carved dry interior cavity (waterLayout v2 fills this; ZERO baked voxel water)
-  clearBox(g, 12, 9, 56, 22, 16, 80);
-  fillBox(g, 12, 7, 56, 22, 8, 80, 'ashlar', PAL.stoneDark);
+  // 1. West Exterior Dry-Cavity Underground Seepage Cistern
+  fillBox(g, sc(10), y0, sc(54), sc(24), sc(15), sc(82), 'ashlar', PAL.stoneLight);
+  fillBox(g, sc(10), sc(14), sc(54), sc(24), sc(15), sc(82), 'ashlar', PAL.mossMid);
+  clearBox(g, sc(12), sc(9), sc(56), sc(22), sc(16), sc(80));
+  fillBox(g, sc(12), y0, sc(56), sc(22), sc(8), sc(80), 'ashlar', PAL.stoneDark);
   // Stone seepage gargoyle spout projecting from West wall into cistern
-  fillBox(g, 20, 18, 66, BODY_X0, 21, 70, 'ashlar', PAL.stoneTrim);
+  fillBox(g, sc(20), sc(18), sc(66), BODY_X0, sc(21), sc(70), 'ashlar', PAL.stoneTrim);
 
-  // 2. Interior Dry-Cavity Iron-Hooped Purified Water Barrel (x = 31..41, z = 83..93, y = 7..16)
-  fillBox(g, 31, y0, 83, 41, 16, 93, 'timber', PAL.oakDark);
-  fillBox(g, 31, 9, 83, 41, 9, 93, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, 31, 14, 83, 41, 14, 93, 'metal', PAL.ironDark, MAT_METAL);
-  clearBox(g, 33, 9, 85, 39, 17, 91);
+  // 2. Interior Dry-Cavity Iron-Hooped Purified Water Barrel
+  fillBox(g, sc(31), y0, sc(83), sc(41), sc(16), sc(93), 'timber', PAL.oakDark);
+  fillBox(g, sc(31), sc(9), sc(83), sc(41), sc(9) + 1, sc(93), 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, sc(31), sc(14), sc(83), sc(41), sc(14) + 1, sc(93), 'metal', PAL.ironDark, MAT_METAL);
+  clearBox(g, sc(33), sc(9), sc(85), sc(39), sc(17), sc(91));
 
-  // 3. East Exterior Covered Dry-Firewood Stack (x = 119..126, z = 54..82)
-  fillBox(g, BODY_X1, y0, 54, 126, 20, 56, 'timber', PAL.oakDark);
-  fillBox(g, BODY_X1, y0, 80, 126, 20, 82, 'timber', PAL.oakDark);
-  fillBox(g, BODY_X1, 21, 53, 127, 22, 83, 'ashlar', PAL.slateMid);
+  // 3. East Exterior Covered Dry-Firewood Stack
+  fillBox(g, BODY_X1, y0, sc(54), sc(126), sc(20), sc(56), 'timber', PAL.oakDark);
+  fillBox(g, BODY_X1, y0, sc(80), sc(126), sc(20), sc(82), 'timber', PAL.oakDark);
+  fillBox(g, BODY_X1, sc(21), sc(53), sc(127), sc(22), sc(83), 'tile', PAL.slateMid);
   if (!isFar) {
-    for (let ly = y0; ly <= 17; ly += 3) {
-      fillBox(g, BODY_X1 + 1, ly, 58, 125, ly + 1, 78, 'timber', ly % 2 === 0 ? PAL.oakMid : PAL.oakLight);
+    for (let ly = y0; ly <= sc(17); ly += 4) {
+      fillBox(g, BODY_X1 + 1, ly, sc(58), sc(125), ly + 2, sc(78), 'timber', ly % 8 === 0 ? PAL.oakMid : PAL.oakLight);
     }
   }
 }
@@ -667,51 +728,48 @@ function buildWaterContainersAndExteriorAlcoves(g, isFar) {
 function buildInteriorCampfireWardAndSupplies(g, isFar) {
   const y0 = PLINTH_TOP + 1;
 
-  // 1. Central Ringed Campfire Hearth (x = 64..80, z = 60..76)
-  for (let z = MID_Z - 8; z <= MID_Z + 8; z += 1) {
-    for (let x = MID_X - 8; x <= MID_X + 8; x += 1) {
+  // 1. Central Ringed Campfire Hearth
+  const ringR = sc(8);
+  for (let z = MID_Z - ringR; z <= MID_Z + ringR; z += 1) {
+    for (let x = MID_X - ringR; x <= MID_X + ringR; x += 1) {
       const dist = Math.hypot(x - MID_X, z - MID_Z);
-      if (dist >= 5.5 && dist <= 8.2) {
-        fillBox(g, x, y0, z, x, y0 + 3, z, 'ashlar', PAL.stoneMid);
-      } else if (dist < 5.5) {
+      if (dist >= 7.0 && dist <= 10.5) {
+        fillBox(g, x, y0, z, x, y0 + 4, z, 'ashlar', PAL.stoneMid);
+      } else if (dist < 7.0) {
         fillBox(g, x, y0, z, x, y0, z, 'ashlar', PAL.stoneDark);
       }
     }
   }
-  // Glowing campfire charcoal ember core (emissive_glow 5x3x5) + charred logs
-  fillBox(g, MID_X - 2, y0 + 1, MID_Z - 2, MID_X + 2, y0 + 3, MID_Z + 2, 'metal', PAL.emberCore, MAT_GLOW);
-  fillBox(g, MID_X - 4, y0 + 1, MID_Z - 1, MID_X + 4, y0 + 2, MID_Z + 1, 'timber', PAL.oakDark);
-  fillBox(g, MID_X - 1, y0 + 1, MID_Z - 4, MID_X + 1, y0 + 2, MID_Z + 4, 'timber', PAL.oakDark);
-  // Forged-iron arched campfire crane frame spanning across fire ring (supporting hanging cauldron at y = 28)
-  fillBox(g, MID_X - 9, y0, MID_Z - 1, MID_X - 8, 29, MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, MID_X + 8, y0, MID_Z - 1, MID_X + 9, 29, MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, MID_X - 9, 28, MID_Z - 1, MID_X + 9, 29, MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
+  // Glowing campfire charcoal ember core (emissive_glow) + charred logs
+  fillBox(g, MID_X - 3, y0 + 1, MID_Z - 3, MID_X + 3, y0 + 4, MID_Z + 3, 'metal', PAL.emberCore, MAT_GLOW);
+  fillBox(g, MID_X - 5, y0 + 1, MID_Z - 1, MID_X + 5, y0 + 3, MID_Z + 1, 'timber', PAL.oakDark);
+  fillBox(g, MID_X - 1, y0 + 1, MID_Z - 5, MID_X + 1, y0 + 3, MID_Z + 5, 'timber', PAL.oakDark);
+  // Forged-iron arched campfire crane frame spanning across fire ring
+  fillBox(g, MID_X - 12, y0, MID_Z - 1, MID_X - 10, sc(29), MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, MID_X + 10, y0, MID_Z - 1, MID_X + 12, sc(29), MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, MID_X - 12, sc(28), MID_Z - 1, MID_X + 12, sc(29), MID_Z + 1, 'metal', PAL.ironDark, MAT_METAL);
 
-  // 2. North Safe-Zone Rune Ward Stele Alcove (x = 64..80, z = 28..35)
-  fillBox(g, MID_X - 8, y0, BODY_Z0 + 4, MID_X + 8, 15, BODY_Z0 + 12, 'ashlar', PAL.stoneDark);
-  fillBox(g, MID_X - 6, 16, BODY_Z0 + 5, MID_X + 6, 17, BODY_Z0 + 11, 'ashlar', PAL.stoneTrim);
-  // Twin stone & brass ward pillars framing the rotating rune crystal
-  fillBox(g, MID_X - 6, 18, BODY_Z0 + 6, MID_X - 4, 34, BODY_Z0 + 10, 'ashlar', PAL.stoneLight);
-  fillBox(g, MID_X + 4, 18, BODY_Z0 + 6, MID_X + 6, 34, BODY_Z0 + 10, 'ashlar', PAL.stoneLight);
-  fillBox(g, MID_X - 6, 34, BODY_Z0 + 5, MID_X + 6, 36, BODY_Z0 + 11, 'metal', PAL.brassTrim, MAT_METAL);
-  // Backlit static rune tablet inlay behind kinetic crystal (emissive_rune 4x6x2)
-  fillBox(g, MID_X - 2, 21, BODY_Z0 + 4, MID_X + 2, 27, BODY_Z0 + 5, 'metal', PAL.runeCyan, MAT_RUNE);
+  // 2. North Safe-Zone Rune Ward Stele Alcove
+  fillBox(g, MID_X - sc(8), y0, BODY_Z0 + sc(4), MID_X + sc(8), sc(15), BODY_Z0 + sc(12), 'ashlar', PAL.stoneDark);
+  fillBox(g, MID_X - sc(6), sc(16), BODY_Z0 + sc(5), MID_X + sc(6), sc(17), BODY_Z0 + sc(11), 'ashlar', PAL.stoneTrim);
+  fillBox(g, MID_X - sc(6), sc(18), BODY_Z0 + sc(6), MID_X - sc(4), sc(34), BODY_Z0 + sc(10), 'ashlar', PAL.stoneLight);
+  fillBox(g, MID_X + sc(4), sc(18), BODY_Z0 + sc(6), MID_X + sc(6), sc(34), BODY_Z0 + sc(10), 'ashlar', PAL.stoneLight);
+  fillBox(g, MID_X - sc(6), sc(34), BODY_Z0 + sc(5), MID_X + sc(6), sc(36), BODY_Z0 + sc(11), 'metal', PAL.brassTrim, MAT_METAL);
+  fillBox(g, MID_X - 3, sc(21), BODY_Z0 + sc(4), MID_X + 3, sc(27), BODY_Z0 + sc(5), 'metal', PAL.runeCyan, MAT_RUNE);
 
   if (isFar) return;
 
-  // 3. North-East Expedition Supply Crates & Ration Shelf (x = 94..112, z = 30..44)
-  fillBox(g, 96, y0, 30, 111, y0 + 9, 41, 'timber', PAL.crateSand);
-  fillBox(g, 96, y0 + 3, 30, 111, y0 + 4, 41, 'timber', PAL.oakDark);
-  fillBox(g, 98, y0 + 10, 31, 107, y0 + 16, 38, 'timber', PAL.oakLight);
-  // Leather waterskins & herb bundles on top of crate
-  fillBox(g, 108, y0 + 10, 32, 111, y0 + 13, 36, 'timber', PAL.leatherWarm);
+  // 3. North-East Expedition Supply Crates & Ration Shelf
+  fillBox(g, sc(96), y0, sc(30), sc(111), y0 + sc(9), sc(41), 'timber', PAL.crateSand);
+  fillBox(g, sc(96), y0 + sc(3), sc(30), sc(111), y0 + sc(4), sc(41), 'timber', PAL.oakDark);
+  fillBox(g, sc(98), y0 + sc(10), sc(31), sc(107), y0 + sc(16), sc(38), 'timber', PAL.oakLight);
+  fillBox(g, sc(108), y0 + sc(10), sc(32), sc(111), y0 + sc(13), sc(36), 'timber', PAL.leatherWarm);
 
-  // 4. North-West Dry Firewood Box & Stone Rest Bench (x = 32..50, z = 30..44)
-  fillBox(g, 32, y0, 30, 48, y0 + 8, 40, 'timber', PAL.oakMid);
-  fillBox(g, 34, y0 + 9, 32, 46, y0 + 11, 38, 'timber', PAL.oakLight);
-  // Twin stone expedition benches flanking the campfire
-  fillBox(g, 44, y0, 60, 50, y0 + 5, 76, 'ashlar', PAL.stoneTrim);
-  fillBox(g, 94, y0, 60, 100, y0 + 5, 76, 'ashlar', PAL.stoneTrim);
+  // 4. North-West Dry Firewood Box & Stone Rest Benches
+  fillBox(g, sc(32), y0, sc(30), sc(48), y0 + sc(8), sc(40), 'timber', PAL.oakMid);
+  fillBox(g, sc(34), y0 + sc(9), sc(32), sc(46), y0 + sc(11), sc(38), 'timber', PAL.oakLight);
+  fillBox(g, sc(44), y0, sc(60), sc(50), y0 + sc(5), sc(76), 'ashlar', PAL.stoneTrim);
+  fillBox(g, sc(94), y0, sc(60), sc(100), y0 + sc(5), sc(76), 'ashlar', PAL.stoneTrim);
 }
 
 // =========================================================================
@@ -719,44 +777,37 @@ function buildInteriorCampfireWardAndSupplies(g, isFar) {
 // =========================================================================
 
 function buildHangingCauldronGrid() {
-  // Cast-iron cauldron hanging from chain hook at top center (6, 12, 6)
-  const g = new VoxelCraftGrid(13, 14, 13, { voxelSizeMeters: VS });
-  // Iron suspension chain (y = 8..12)
-  fillBox(g, 6, 8, 6, 6, 12, 6, 'metal', PAL.ironMid, MAT_METAL);
-  // Bail handle arch (y = 7..8)
-  fillBox(g, 3, 7, 6, 9, 8, 6, 'metal', PAL.ironDark, MAT_METAL);
-  // Rounded cast-iron cauldron belly (y = 1..6, x/z = 2..10)
-  fillBox(g, 3, 1, 3, 9, 2, 9, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, 2, 3, 2, 10, 5, 10, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, 3, 6, 3, 9, 6, 9, 'metal', PAL.brassTrim, MAT_METAL);
-  // Simmering stew surface inside rim
-  clearBox(g, 4, 5, 4, 8, 6, 8);
-  fillBox(g, 4, 4, 4, 8, 4, 8, 'metal', PAL.bannerOchre);
+  const g = new VoxelCraftGrid(17, 18, 17, { voxelSizeMeters: VS });
+  fillBox(g, 8, 10, 8, 8, 16, 8, 'metal', PAL.ironMid, MAT_METAL);
+  fillBox(g, 4, 9, 8, 12, 10, 8, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, 4, 1, 4, 12, 3, 12, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, 3, 4, 3, 13, 7, 13, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, 4, 8, 4, 12, 8, 12, 'metal', PAL.brassTrim, MAT_METAL);
+  clearBox(g, 5, 6, 5, 11, 8, 11);
+  fillBox(g, 5, 5, 5, 11, 5, 11, 'metal', PAL.bannerOchre);
   return g;
 }
 
 function buildWardCrystalGrid() {
-  // Floating/spindle labyrinth safe-zone ward prism with emissive_rune core (centered at y = 5)
-  const g = new VoxelCraftGrid(9, 11, 9, { voxelSizeMeters: VS });
-  fillBox(g, 4, 1, 4, 4, 9, 4, 'metal', PAL.brassTrim, MAT_METAL);
-  fillBox(g, 3, 2, 3, 5, 8, 5, 'metal', PAL.runeCyan, MAT_RUNE);
-  fillBox(g, 2, 4, 2, 6, 6, 6, 'metal', PAL.runeCyan, MAT_RUNE);
-  fillBox(g, 3, 5, 3, 5, 5, 5, 'metal', PAL.brassTrim, MAT_METAL);
+  const g = new VoxelCraftGrid(12, 14, 12, { voxelSizeMeters: VS });
+  fillBox(g, 5, 1, 5, 6, 12, 6, 'metal', PAL.brassTrim, MAT_METAL);
+  fillBox(g, 4, 3, 4, 7, 10, 7, 'metal', PAL.runeCyan, MAT_RUNE);
+  fillBox(g, 3, 5, 3, 8, 8, 8, 'metal', PAL.runeCyan, MAT_RUNE);
+  fillBox(g, 4, 6, 4, 7, 7, 7, 'metal', PAL.brassTrim, MAT_METAL);
   return g;
 }
 
 function buildPortalLanternGrid() {
-  // Forged-iron expedition lantern with emissive_glow core hanging from top ring (4, 9, 4)
-  const g = new VoxelCraftGrid(9, 11, 9, { voxelSizeMeters: VS });
-  fillBox(g, 4, 8, 4, 4, 9, 4, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, 2, 7, 2, 6, 7, 6, 'metal', PAL.ironDark, MAT_METAL);
-  fillBox(g, 3, 3, 3, 5, 6, 5, 'metal', PAL.lanternAmber, MAT_GLOW);
-  for (const lx of [2, 6]) {
-    for (const lz of [2, 6]) {
-      fillBox(g, lx, 3, lz, lx, 6, lz, 'metal', PAL.ironDark, MAT_METAL);
+  const g = new VoxelCraftGrid(12, 14, 12, { voxelSizeMeters: VS });
+  fillBox(g, 5, 10, 5, 6, 12, 6, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, 3, 9, 3, 8, 9, 8, 'metal', PAL.ironDark, MAT_METAL);
+  fillBox(g, 4, 4, 4, 7, 8, 7, 'metal', PAL.lanternAmber, MAT_GLOW);
+  for (const lx of [3, 8]) {
+    for (const lz of [3, 8]) {
+      fillBox(g, lx, 4, lz, lx, 8, lz, 'metal', PAL.ironDark, MAT_METAL);
     }
   }
-  fillBox(g, 2, 2, 2, 6, 2, 6, 'metal', PAL.brassTrim, MAT_METAL);
+  fillBox(g, 3, 2, 3, 8, 3, 8, 'metal', PAL.brassTrim, MAT_METAL);
   return g;
 }
 
@@ -781,65 +832,65 @@ export function build(id = entryId, ctx = {}) {
   const glassPanes = [
     {
       id: 'south_window_west',
-      position: [map.toX(39), map.toY(31.5), map.toZ(BODY_Z1 - 1.5)],
+      position: [map.toX(sc(39)), map.toY(31.5 * S), map.toZ(BODY_Z1 - 2)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xffdfad,
       opacity: 0.42,
     },
     {
       id: 'south_window_east',
-      position: [map.toX(105), map.toY(31.5), map.toZ(BODY_Z1 - 1.5)],
+      position: [map.toX(sc(105)), map.toY(31.5 * S), map.toZ(BODY_Z1 - 2)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xffdfad,
       opacity: 0.42,
     },
     {
       id: 'north_window_west',
-      position: [map.toX(40), map.toY(31.5), map.toZ(BODY_Z0 + 1.5)],
+      position: [map.toX(sc(40)), map.toY(31.5 * S), map.toZ(BODY_Z0 + 2)],
       rotation: [0, Math.PI, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xcbe8f0,
       opacity: 0.4,
     },
     {
       id: 'north_window_east',
-      position: [map.toX(104), map.toY(31.5), map.toZ(BODY_Z0 + 1.5)],
+      position: [map.toX(sc(104)), map.toY(31.5 * S), map.toZ(BODY_Z0 + 2)],
       rotation: [0, Math.PI, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xcbe8f0,
       opacity: 0.4,
     },
     {
       id: 'west_window_north',
-      position: [map.toX(BODY_X0 + 1.5), map.toY(31.5), map.toZ(37)],
+      position: [map.toX(BODY_X0 + 2), map.toY(31.5 * S), map.toZ(sc(37))],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xd4ecee,
       opacity: 0.4,
     },
     {
       id: 'west_window_south',
-      position: [map.toX(BODY_X0 + 1.5), map.toY(31.5), map.toZ(99)],
+      position: [map.toX(BODY_X0 + 2), map.toY(31.5 * S), map.toZ(sc(99))],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xd4ecee,
       opacity: 0.4,
     },
     {
       id: 'east_window_north',
-      position: [map.toX(BODY_X1 - 1.5), map.toY(31.5), map.toZ(37)],
+      position: [map.toX(BODY_X1 - 2), map.toY(31.5 * S), map.toZ(sc(37))],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xffdfad,
       opacity: 0.42,
     },
     {
       id: 'east_window_south',
-      position: [map.toX(BODY_X1 - 1.5), map.toY(31.5), map.toZ(99)],
+      position: [map.toX(BODY_X1 - 2), map.toY(31.5 * S), map.toZ(sc(99))],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(10 * VS), r3(15 * VS)],
+      size: [r3(10 * 0.08), r3(15 * 0.08)],
       tint: 0xffdfad,
       opacity: 0.42,
     },
@@ -849,41 +900,41 @@ export function build(id = entryId, ctx = {}) {
   const clothParts = [
     {
       id: 'south_guild_banner_west',
-      position: [map.toX(39), map.toY(44), map.toZ(BODY_Z1 + 2.5)],
+      position: [map.toX(sc(39)), map.toY(sc(44)), map.toZ(BODY_Z1 + 3.2)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(14 * VS)],
+      size: [r3(10 * 0.08), r3(14 * 0.08)],
       tint: PAL.bannerRust,
       pin: 'top',
     },
     {
       id: 'south_guild_banner_east',
-      position: [map.toX(105), map.toY(44), map.toZ(BODY_Z1 + 2.5)],
+      position: [map.toX(sc(105)), map.toY(sc(44)), map.toZ(BODY_Z1 + 3.2)],
       rotation: [0, 0, 0],
-      size: [r3(10 * VS), r3(14 * VS)],
+      size: [r3(10 * 0.08), r3(14 * 0.08)],
       tint: PAL.bannerRust,
       pin: 'top',
     },
     {
       id: 'west_cistern_drape',
-      position: [map.toX(BODY_X0 - 3), map.toY(44), map.toZ(68)],
+      position: [map.toX(BODY_X0 - 4), map.toY(sc(44)), map.toZ(MID_Z)],
       rotation: [0, -Math.PI * 0.5, 0],
-      size: [r3(12 * VS), r3(14 * VS)],
+      size: [r3(12 * 0.08), r3(14 * 0.08)],
       tint: PAL.bannerOchre,
       pin: 'top',
     },
     {
       id: 'east_supply_drape',
-      position: [map.toX(BODY_X1 + 3), map.toY(44), map.toZ(68)],
+      position: [map.toX(BODY_X1 + 4), map.toY(sc(44)), map.toZ(MID_Z)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [r3(12 * VS), r3(14 * VS)],
+      size: [r3(12 * 0.08), r3(14 * 0.08)],
       tint: PAL.bannerOchre,
       pin: 'top',
     },
   ];
 
-  const cauldronWorldPos = [map.toX(MID_X), map.toY(28), map.toZ(MID_Z)];
-  const crystalWorldPos = [map.toX(MID_X), map.toY(24), map.toZ(BODY_Z0 + 8)];
-  const lanternWorldPos = [map.toX(MID_X), map.toY(42), map.toZ(BODY_Z1 + 1)];
+  const cauldronWorldPos = [map.toX(MID_X), map.toY(sc(28)), map.toZ(MID_Z)];
+  const crystalWorldPos = [map.toX(MID_X), map.toY(sc(24)), map.toZ(BODY_Z0 + sc(8))];
+  const lanternWorldPos = [map.toX(MID_X), map.toY(sc(42)), map.toZ(BODY_Z1 + sc(1))];
 
   const runtimeKineticParts = [
     { ...kineticParts[0], pivot: cauldronWorldPos },
@@ -918,12 +969,9 @@ export function build(id = entryId, ctx = {}) {
   const gCrystal = buildWardCrystalGrid();
   const gLantern = buildPortalLanternGrid();
 
-  // Cauldron spans y = 1..12 (height 12 above minY = 1 -> top hook at +12, so offCellsY = 12)
-  const cauldronNode = buildKineticChild('niche_hanging_cauldron', gCauldron, 0, 12, 0, cauldronWorldPos, lodLevel);
-  // Ward crystal spans y = 1..9 (height 9 above minY = 1 -> center at +4.5)
-  const crystalNode = buildKineticChild('niche_ward_crystal', gCrystal, 0, 4.5, 0, crystalWorldPos, lodLevel);
-  // Portal lantern spans y = 2..9 (height 8 above minY = 2 -> top ring at +8)
-  const lanternNode = buildKineticChild('niche_portal_lantern', gLantern, 0, 8, 0, lanternWorldPos, lodLevel);
+  const cauldronNode = buildKineticChild('niche_hanging_cauldron', gCauldron, 0, 15, 0, cauldronWorldPos, lodLevel);
+  const crystalNode = buildKineticChild('niche_ward_crystal', gCrystal, 0, 6, 0, crystalWorldPos, lodLevel);
+  const lanternNode = buildKineticChild('niche_portal_lantern', gLantern, 0, 10.5, 0, lanternWorldPos, lodLevel);
 
   if (handle?.object3D) {
     if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];

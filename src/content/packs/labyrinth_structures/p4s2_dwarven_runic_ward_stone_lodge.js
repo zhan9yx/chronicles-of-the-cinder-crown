@@ -23,13 +23,19 @@
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_lab_dwarven_runic_ward_stone_lodge';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const GRID_W = 148;
 const GRID_H = 144;
 const GRID_D = 128;
+const FINE_W = Math.round(GRID_W * SCALE); // 189
+const FINE_H = Math.round(GRID_H * SCALE); // 184
+const FINE_D = Math.round(GRID_D * SCALE); // 164
 
 // Grounded occupied footprint envelope: X = 12..135 (9.92m), Z = 12..115 (8.32m)
 const ENV_X0 = 12;
@@ -106,13 +112,39 @@ const PAL = Object.freeze({
 });
 
 function toLocalX(gx) {
-  return +((gx - OCC_MID_X) * VS).toFixed(4);
+  return +((gx - OCC_MID_X) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +((gy - GRADE) * VS).toFixed(4);
+  return +((gy - GRADE) * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - OCC_MID_Z) * VS).toFixed(4);
+  return +((gz - OCC_MID_Z) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 // =============================================================================
@@ -427,7 +459,8 @@ function buildWardObeliskMonolith(g, cx, cz, mats) {
 }
 
 function buildDwarvenLodgeGrid(paneRecords) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const mats = makeMats();
 
   // ---------------------------------------------------------------------------
@@ -683,7 +716,61 @@ function buildDwarvenLodgeGrid(paneRecords) {
   g.box(54, 36, WALL_Z1 + 1, 56, 38, SIGN_GZ + 1, mats.bronzeDark, 'metal');
   g.box(54, 33, WALL_Z1 + 1, 56, 35, WALL_Z1 + 3, mats.brassBright, 'metal');
 
-  return g;
+  // ---------------------------------------------------------------------------
+  // 9. NATIVE 6.25CM ARCHITECTURAL RELIEF & DWARVEN MASONRY DETAILING
+  // ---------------------------------------------------------------------------
+  const fWallX0 = Math.round(WALL_X0 * SCALE); // 28
+  const fWallX1 = Math.round((WALL_X1 + 1) * SCALE) - 1; // 160
+  const fWallZ0 = Math.round(WALL_Z0 * SCALE); // 23
+  const fWallZ1 = Math.round((WALL_Z1 + 1) * SCALE) - 1; // 123
+  const fCX = Math.round(CX * SCALE); // 95
+  const fMidZ = Math.round(LODGE_MID_Z * SCALE); // 73
+  const fFloor1 = Math.round(FLOOR1 * SCALE); // 6
+  const fPlate = Math.round(PLATE * SCALE); // 82
+
+  // Front +Z facade: stepped granite corner & portal piers + runic portal voussoir arch
+  const frontFrame = wallFrame(fg, 'front', fWallZ1);
+  steppedPier(frontFrame, { center: fWallX0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  steppedPier(frontFrame, { center: fWallX1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  steppedPier(frontFrame, { center: Math.round(56 * SCALE), base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteMid, trim: mats.brassBright });
+  steppedPier(frontFrame, { center: Math.round(91 * SCALE), base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteMid, trim: mats.brassBright });
+  archRing(frontFrame, { center: fCX, spring: 56, radius: 14, thickness: 3, depth: 3, stone: mats.graniteTrim, joint: mats.bronzeDark, key: 'ashlar' });
+
+  // Rear -Z facade: stepped corner piers + rear vault doorway stone arch
+  const rearFrame = wallFrame(fg, 'rear', fWallZ0);
+  steppedPier(rearFrame, { center: fWallX0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  steppedPier(rearFrame, { center: fWallX1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  archRing(rearFrame, { center: fCX, spring: 40, radius: 11, thickness: 3, depth: 3, stone: mats.graniteTrim, joint: mats.bronzeDark, key: 'ashlar' });
+
+  // West -X facade: stepped buttress pilasters & central relief arch
+  const westFrame = wallFrame(fg, 'left', fWallX0);
+  steppedPier(westFrame, { center: Math.round(24 * SCALE), base: 1, spring: fPlate - 6, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  steppedPier(westFrame, { center: Math.round(90 * SCALE), base: 1, spring: fPlate - 6, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  archRing(westFrame, { center: fMidZ, spring: 46, radius: 9, thickness: 2, depth: 2, stone: mats.graniteTrim, joint: mats.bronzeDark, key: 'ashlar' });
+
+  // East +X facade: stepped buttress pilasters & mine-vent hood arch
+  const eastFrame = wallFrame(fg, 'right', fWallX1);
+  steppedPier(eastFrame, { center: Math.round(24 * SCALE), base: 1, spring: fPlate - 6, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  steppedPier(eastFrame, { center: Math.round(90 * SCALE), base: 1, spring: fPlate - 6, half: 3, stone: mats.graniteDeep, trim: mats.brassBright });
+  archRing(eastFrame, { center: fMidZ, spring: 60, radius: 8, thickness: 2, depth: 2, stone: mats.graniteTrim, joint: mats.bronzeDark, key: 'ashlar' });
+
+  // Fine 6.25cm dwarven bronze-and-granite eave dentil blocks along all 4 cornices
+  for (let fx = fWallX0 + 2; fx <= fWallX1 - 2; fx += 7) {
+    fg.box(fx, fPlate - 2, fWallZ1 + 1, fx + 2, fPlate, fWallZ1 + 2, mats.graniteTrim, 'ashlar');
+    fg.box(fx, fPlate - 2, fWallZ0 - 2, fx + 2, fPlate, fWallZ0 - 1, mats.graniteTrim, 'ashlar');
+  }
+  for (let fz = fWallZ0 + 2; fz <= fWallZ1 - 2; fz += 7) {
+    fg.box(fWallX0 - 2, fPlate - 2, fz, fWallX0 - 1, fPlate, fz + 2, mats.graniteTrim, 'ashlar');
+    fg.box(fWallX1 + 1, fPlate - 2, fz, fWallX1 + 2, fPlate, fz + 2, mats.graniteTrim, 'ashlar');
+  }
+
+  // Re-ensure primary +Z chamfered portal remains 100% unobstructed
+  for (let dy = 0; dy <= 33; dy += 1) {
+    const inset = dy > 24 ? Math.floor((dy - 24) * 0.65) : 0;
+    g.clearBox(60 + inset, FLOOR1 + 1 + dy, WALL_Z1 - 4, 87 - inset, FLOOR1 + 1 + dy, WALL_Z1 + 4);
+  }
+
+  return fg;
 }
 
 // =============================================================================
@@ -691,7 +778,8 @@ function buildDwarvenLodgeGrid(paneRecords) {
 // =============================================================================
 
 function buildVaultDoorSubGrid() {
-  const sg = new VoxelCraftGrid(15, 25, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(15 * SCALE), Math.round(25 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const oakDark = paint('timber', PAL.oakDark);
   const ironDark = paint('metal', PAL.ironDark);
   const bronzeDark = paint('metal', PAL.bronzeDark);
@@ -704,11 +792,12 @@ function buildVaultDoorSubGrid() {
   sg.box(0, 0, 0, 1, 24, 3, ironDark, 'metal');
   sg.box(13, 0, 0, 14, 24, 3, ironDark, 'metal');
   sg.box(6, 9, 0, 8, 15, 3, brassBright, 'metal');
-  return sg;
+  return fsg;
 }
 
 function buildResonatorRingSubGrid() {
-  const sg = new VoxelCraftGrid(10, 8, 10, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(10 * SCALE), Math.round(8 * SCALE), Math.round(10 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const brassBright = paint('metal', PAL.brassBright);
   const c = 4.5;
@@ -728,11 +817,12 @@ function buildResonatorRingSubGrid() {
   }
   sg.box(1, 3, 4, 8, 4, 5, bronzeDark, 'metal');
   sg.box(4, 3, 1, 5, 4, 8, bronzeDark, 'metal');
-  return sg;
+  return fsg;
 }
 
 function buildVentGearSubGrid() {
-  const sg = new VoxelCraftGrid(4, 12, 12, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(4 * SCALE), Math.round(12 * SCALE), Math.round(12 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const ironDark = paint('metal', PAL.ironDark);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const brassBright = paint('metal', PAL.brassBright);
@@ -754,11 +844,12 @@ function buildVentGearSubGrid() {
       }
     }
   }
-  return sg;
+  return fsg;
 }
 
 function buildGuildSignSubGrid() {
-  const sg = new VoxelCraftGrid(10, 11, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(10 * SCALE), Math.round(11 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const bronzeDark = paint('metal', PAL.bronzeDark);
   const brassBright = paint('metal', PAL.brassBright);
   const bannerSlate = paint('tile', PAL.bannerSlate);
@@ -769,7 +860,7 @@ function buildGuildSignSubGrid() {
   sg.box(2, 1, 1, 7, 7, 2, bannerSlate, 'tile');
   sg.box(3, 2, 1, 6, 3, 2, brassBright, 'metal');
   sg.box(4, 4, 1, 5, 6, 2, brassBright, 'metal');
-  return sg;
+  return fsg;
 }
 
 function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lodLevel) {

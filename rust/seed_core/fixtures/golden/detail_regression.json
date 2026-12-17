@@ -1,0 +1,669 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "same_detail_00625_pass",
+      "expected": {
+        "comparable": true,
+        "eligibleForReview": false,
+        "firstResult": {
+          "blockerCodes": [],
+          "regressionCodes": [],
+          "verdict": "pass",
+          "voxelDirection": "same"
+        },
+        "ok": true,
+        "reason": null,
+        "summary": {
+          "afterCount": 1,
+          "beforeCount": 1,
+          "blockedCount": 0,
+          "blockingFindingCount": 0,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 1,
+          "passCount": 1,
+          "reviewFindingCount": 0,
+          "reviewRequiredCount": 0,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "pass"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        }
+      }
+    },
+    {
+      "caseId": "finer_voxel_00625_to_003125_pass",
+      "expected": {
+        "comparable": true,
+        "eligibleForReview": false,
+        "firstResult": {
+          "blockerCodes": [],
+          "regressionCodes": [],
+          "verdict": "pass",
+          "voxelDirection": "finer"
+        },
+        "ok": true,
+        "reason": null,
+        "summary": {
+          "afterCount": 1,
+          "beforeCount": 1,
+          "blockedCount": 0,
+          "blockingFindingCount": 0,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 1,
+          "passCount": 1,
+          "reviewFindingCount": 0,
+          "reviewRequiredCount": 0,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "pass"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "2222222222222222222222222222222222222222222222222222222222222222",
+          "distinctColors": 2600,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 140000,
+          "voxelSizeMeters": 0.03125
+        }
+      }
+    },
+    {
+      "caseId": "voxel_coarsening_00625_to_01_blocked",
+      "expected": {
+        "comparable": true,
+        "eligibleForReview": false,
+        "firstResult": {
+          "blockerCodes": [],
+          "regressionCodes": [],
+          "verdict": "blocked",
+          "voxelDirection": "coarsened"
+        },
+        "ok": false,
+        "reason": "detail_regression_blocked",
+        "summary": {
+          "afterCount": 1,
+          "beforeCount": 1,
+          "blockedCount": 1,
+          "blockingFindingCount": 1,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 1,
+          "passCount": 0,
+          "reviewFindingCount": 0,
+          "reviewRequiredCount": 0,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "blocked"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "2222222222222222222222222222222222222222222222222222222222222222",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.1
+        }
+      }
+    },
+    {
+      "caseId": "vertex_drop_without_evidence_blocked",
+      "expected": {
+        "comparable": true,
+        "eligibleForReview": false,
+        "firstResult": {
+          "blockerCodes": [],
+          "regressionCodes": [],
+          "verdict": "blocked",
+          "voxelDirection": "same"
+        },
+        "ok": false,
+        "reason": "detail_regression_blocked",
+        "summary": {
+          "afterCount": 1,
+          "beforeCount": 1,
+          "blockedCount": 1,
+          "blockingFindingCount": 1,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 1,
+          "passCount": 0,
+          "reviewFindingCount": 0,
+          "reviewRequiredCount": 0,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "blocked"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "2222222222222222222222222222222222222222222222222222222222222222",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 85000,
+          "voxelSizeMeters": 0.0625
+        }
+      }
+    },
+    {
+      "caseId": "vertex_drop_with_equivalence_evidence_review_required",
+      "expected": {
+        "comparable": true,
+        "eligibleForReview": true,
+        "firstResult": {
+          "blockerCodes": [],
+          "regressionCodes": [],
+          "verdict": "review_required",
+          "voxelDirection": "same"
+        },
+        "ok": false,
+        "reason": "review_required",
+        "summary": {
+          "afterCount": 1,
+          "beforeCount": 1,
+          "blockedCount": 0,
+          "blockingFindingCount": 0,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 1,
+          "passCount": 0,
+          "reviewFindingCount": 1,
+          "reviewRequiredCount": 1,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "review_required"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "2222222222222222222222222222222222222222222222222222222222222222",
+          "distinctColors": 2000,
+          "equivalenceEvidence": {
+            "afterDigest": "2222222222222222222222222222222222222222222222222222222222222222",
+            "artifactRef": "evidence/c3_stone_hall_lod0_parity.json",
+            "artifactSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "beforeDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+            "equivalentFineness": true,
+            "id": "c3_stone_hall",
+            "kind": "mesher_dedup_proof",
+            "lod": 0,
+            "measureVersion": 1,
+            "metrics": [
+              "vertices"
+            ],
+            "scale": 1,
+            "summary": "Merged concealed internal coplanar faces with verified exterior parity."
+          },
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 85000,
+          "voxelSizeMeters": 0.0625
+        }
+      }
+    },
+    {
+      "caseId": "global_exemption_forbidden_blocked",
+      "expected": {
+        "comparable": false,
+        "eligibleForReview": false,
+        "firstResult": null,
+        "ok": false,
+        "reason": "global_exemption_forbidden",
+        "summary": {
+          "afterCount": 0,
+          "beforeCount": 0,
+          "blockedCount": 0,
+          "blockingFindingCount": 0,
+          "duplicateAfterCount": 0,
+          "duplicateBeforeCount": 0,
+          "invalidAfterCount": 0,
+          "invalidBeforeCount": 0,
+          "pairedCount": 0,
+          "passCount": 0,
+          "reviewFindingCount": 0,
+          "reviewRequiredCount": 0,
+          "unmatchedAfterCount": 0,
+          "unmatchedBeforeCount": 0
+        },
+        "verdict": "blocked"
+      },
+      "input": {
+        "baseline": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "candidate": {
+          "bounds": {
+            "max": {
+              "x": 5,
+              "y": 8,
+              "z": 4
+            },
+            "min": {
+              "x": -5,
+              "y": 0,
+              "z": -4
+            }
+          },
+          "buildHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "distinctColors": 2000,
+          "id": "c3_stone_hall",
+          "lod": 0,
+          "measureVersion": 1,
+          "paint": {
+            "present": true,
+            "presets": [
+              "ashlar",
+              "timber"
+            ]
+          },
+          "relief": {
+            "methods": [
+              "wallFrame",
+              "archRing"
+            ],
+            "present": true
+          },
+          "scale": 1,
+          "schemaVersion": 1,
+          "vertices": 100000,
+          "voxelSizeMeters": 0.0625
+        },
+        "options": {
+          "waiveAll": true
+        }
+      }
+    }
+  ],
+  "module": "detail_regression",
+  "status": "recorded"
+}

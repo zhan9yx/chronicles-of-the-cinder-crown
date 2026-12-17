@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B02",
+  "generatedAt": "2026-12-17T16:02:59.371Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c10_rdw_gorge_rope_plank_bridge",
+      "wave": "U1B02",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_gorge_rope_plank_bridge.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 48132,
+      "newVerts": 120728,
+      "targetMinVerts": 95000,
+      "oldColors": 3566,
+      "newColors": 5081,
+      "targetMinColors": 4279,
+      "oldSizeM": [
+        14,
+        7.7,
+        6.8
+      ],
+      "newSizeM": [
+        14,
+        7.625,
+        6.8125
+      ],
+      "bboxDevPct": [
+        0,
+        0.97,
+        0.18
+      ],
+      "kineticCount": 4,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_rdw_redbrick_twin_arch_bridge",
+      "wave": "U1B02",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p4s2_redbrick_twin_arch_bridge.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 60492,
+      "newVerts": 133788,
+      "targetMinVerts": 95000,
+      "oldColors": 3372,
+      "newColors": 5182,
+      "targetMinColors": 4046,
+      "oldSizeM": [
+        15.2,
+        7.8,
+        7
+      ],
+      "newSizeM": [
+        15.1875,
+        7.8125,
+        6.9375
+      ],
+      "bboxDevPct": [
+        0.08,
+        0.16,
+        0.89
+      ],
+      "kineticCount": 3,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c10_rdw_roadwatch_timber_lookout",
+      "wave": "U1B02",
+      "relPath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_roadwatch_timber_lookout.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 55272,
+      "newVerts": 182744,
+      "targetMinVerts": 95000,
+      "oldColors": 1078,
+      "newColors": 3611,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        8.5,
+        13.5,
+        8.5
+      ],
+      "newSizeM": [
+        8.4375,
+        13.5,
+        8.4375
+      ],
+      "bboxDevPct": [
+        0.74,
+        0,
+        0.74
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_mch_twin_granite_stone_mill",
+      "wave": "U1B02",
+      "relPath": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_twin_granite_stone_mill.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 77928,
+      "newVerts": 212240,
+      "targetMinVerts": 109099,
+      "oldColors": 1336,
+      "newColors": 5322,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        11.92,
+        9.12,
+        8.96
+      ],
+      "newSizeM": [
+        11.9375,
+        9.125,
+        8.9375
+      ],
+      "bboxDevPct": [
+        0.15,
+        0.05,
+        0.25
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c11_trp_biolume_spore_safe_lodge",
+      "wave": "U1B02",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 75596,
+      "newVerts": 228708,
+      "targetMinVerts": 105834,
+      "oldColors": 3379,
+      "newColors": 5395,
+      "targetMinColors": 4055,
+      "oldSizeM": [
+        9.92,
+        8.64,
+        8.32
+      ],
+      "newSizeM": [
+        9.875,
+        8.6875,
+        8.3125
+      ],
+      "bboxDevPct": [
+        0.45,
+        0.55,
+        0.09
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

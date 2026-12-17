@@ -1,35 +1,20 @@
 /**
  * @file src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_rusted_winch_gatehouse.js
- * Phase 3B (Wave P3B08 Seat 1) Reworked Ruin Landmark Module:
+ * Session 2 Unified Variant B (0.0625m + ArchitecturalRelief + paint()) Upgrade:
  * `c10_run_rusted_winch_gatehouse` - 锈铁绞盘残破门楼遗迹 / 锈绞吊桥台
  * (Rusted-Winch Broken Drawbridge Gatehouse).
  *
- * Phase 3B Architecture & Mechanism Upgrades:
- *  1. Independent named movable winch & portcullis child submeshes bound in
- *     `handle.object3D` (`getObjectByName(node)` returns real buffered child),
- *     `kineticParts`, and `atomicSpec` `control` ports:
- *       - `rusted_gate_winch_drum`: massive rusted-iron toothed gear winch drum
- *         mounted on grounded stone-and-iron axle frames inside the 2F winch hall.
- *       - `rusted_portcullis_gate`: raised rusted-iron portcullis grille nested in
- *         the South gatehouse arch head (`gy = 28..35`), leaving a 3.20m x 2.70m
- *         unobstructed vehicle/pedestrian passage beneath (`portal_obstructed = 0`).
- *  2. Continuous walkable 40-step stone staircase inside the West tower connecting
- *     Floor 0 (0.0m) to the 2F Winch Chamber & East Tower (4.00m) with generous
- *     headroom (`>= 2.60m`), solidly seated stairwell parapet, and zero
- *     `levels_disconnected` or `detached_cells`.
- *  3. Twin fortified ashlar towers (intact crenellated West tower, fractured
- *     moss-capped East tower with hollow vertical guardroom hearth chimney),
- *     central vaulted North-South thoroughfare, South mossy oak drawbridge apron,
- *     and 4 tattered garrison banners anchored on cantilevered iron crossbars.
- *  4. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`) so `readAtomicSpec(entry)`
- *     passes without calling `build()`, plus flush ground seating (`bufMinY === 0`,
- *     `groundOffsetY = 0`).
+ * Preserves 100% of original twin-tower silhouette, 2-story layout, exports, kineticParts
+ * (`rusted_gate_winch_drum`, `rusted_portcullis_gate`), interactionSockets, atomicSpec,
+ * glassPanes, clothParts, and unobstructed vaulted passage & staircase while upgrading
+ * voxel resolution to 0.0625m (1/16m) with ArchitecturalRelief piers, voussoir arches,
+ * corner quoins, corbelled machicolations, recessed mullioned slit windows, stepped chimney
+ * crown, and multi-layered paint() surface craft.
  */
 
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import {
   VoxelCraftGrid,
-  shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
   paint,
@@ -38,43 +23,46 @@ import {
 
 export const entryId = 'c10_run_rusted_winch_gatehouse';
 
-const VS = 0.10; // 100mm ancient fortified ashlar & rusted iron craft
-const GRID_W = 136; // 13.60m width (West tower + central gate + East tower + chimney)
-const GRID_H = 114; // 11.40m height (2 stories + crenellated tower crown + chimney)
-const GRID_D = 116; // 11.60m depth (North portal + gatehouse + South drawbridge apron)
+const VS = 0.0625; // 62.5mm (1/16m) ancient fortified ashlar & rusted iron craft
+const S = 1.6; // Scale factor from 0.10m -> 0.0625m
+const sc = (v) => Math.round(v * S);
+
+const GRID_W = sc(136); // 218 (13.625m width)
+const GRID_H = sc(114); // 182 (11.375m height)
+const GRID_D = sc(116); // 186 (11.625m depth)
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR2 = 40; // Story 2 winch chamber & battlement gallery at 4.00m
-const PLATE = 78; // Gatehouse parapet wall plate at 7.80m
+const FLOOR2 = sc(40); // 64 -> 4.00m Story 2 winch chamber & battlement gallery
+const PLATE = sc(78); // 125 -> 7.8125m gatehouse parapet wall plate
 
-// Main fortified gatehouse footprint (10.00m x 6.80m)
-const A = 18;
-const B = 118;
-const C = 22;
-const D = 90;
-const MID = 68;
-const MID_Z = 56;
+// Main fortified gatehouse footprint (10.00m x 6.8125m)
+const A = sc(18); // 29
+const B = sc(118); // 189
+const C = sc(22); // 35
+const D = sc(90); // 144
+const MID = sc(68); // 109
+const MID_Z = sc(56); // 90
 
-// Central vaulted gatehouse thoroughfare (3.20m wide x 2.70m clear below raised portcullis)
-const DOOR_W = 32; // 3.20m clear width (gx = 52..84)
-const DOOR_H = 27; // 2.70m unobstructed passage beneath raised portcullis (arch reaches 3.40m)
+// Central vaulted gatehouse thoroughfare (3.1875m wide x 2.6875m clear below raised portcullis)
+const DOOR_W = sc(32); // 51
+const DOOR_H = sc(27); // 43
 
-// Continuous walkable 40-step stone staircase in West Tower (ascending South->North)
-const STAIR_X = A + 4; // 22
-const STAIR_W = 12; // 1.20m clear stair width
-const STAIR_Z_START = 74; // South bottom step
-const STAIR_TREADS = 40; // 40 risers of 0.10m = 4.00m rise
-const STAIR_RUN = 1;
+// Continuous walkable 32-step stone staircase in West Tower (ascending South->North, 2-cell rise & run)
+const STAIR_X = A + 6; // 35
+const STAIR_W = sc(12); // 19 (1.1875m clear stair width)
+const STAIR_Z_START = sc(74); // 118 South bottom step
+const STAIR_TREADS = 32; // 32 risers of 0.125m = 4.00m rise (flush with FLOOR2 = 64)
+const STAIR_RUN = 2;
 
 // Named movable child submesh keys & anchor coordinates
 const WINCH_KEY = 'rusted_gate_winch_drum';
 const GATE_KEY = 'rusted_portcullis_gate';
-const WINCH_X = MID; // 68
-const WINCH_Y = FLOOR2 + 12; // 52 (5.20m inside 2F winch chamber)
-const WINCH_Z = 67;
-const GATE_X = MID; // 68
-const GATE_Y = 31; // 3.10m (raised portcullis grille at gy = 28..35)
-const GATE_Z = D - 2; // 88
+const WINCH_X = MID; // 109
+const WINCH_Y = FLOOR2 + sc(12); // 83 (5.1875m inside 2F winch chamber)
+const WINCH_Z = sc(67); // 107
+const GATE_X = MID; // 109
+const GATE_Y = sc(31); // 50 (3.125m raised portcullis grille)
+const GATE_Z = D - 3; // 141
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -87,7 +75,7 @@ function toLocalZ(gz) {
 }
 
 const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(4); // 4.00m
-const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.80m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(4); // 3.8125m
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -173,15 +161,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_gatehouse_south_portal',
       role: 'gatehouse_main_portal',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 14) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + sc(14)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 2) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + sc(2)) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + 18) }),
+        position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(D + sc(18)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -190,15 +178,15 @@ export const furnishingMeta = Object.freeze({
       role: 'gatehouse_winch_operator',
       part: WINCH_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - 10) }),
+        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - sc(10)) }),
         facingRad: 0,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - 4) }),
+        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - sc(4)) }),
         facingRad: 0,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - 14) }),
+        position: Object.freeze({ x: toLocalX(WINCH_X), y: STORY1_M, z: toLocalZ(WINCH_Z - sc(14)) }),
         facingRad: 0,
       }),
     }),
@@ -207,15 +195,15 @@ export const furnishingMeta = Object.freeze({
       role: 'gatehouse_portcullis_control',
       part: GATE_KEY,
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + 10) }),
+        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + sc(10)) }),
         facingRad: Math.PI,
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + 3) }),
+        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + sc(3)) }),
         facingRad: Math.PI,
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + 14) }),
+        position: Object.freeze({ x: toLocalX(GATE_X), y: 0, z: toLocalZ(D + sc(14)) }),
         facingRad: Math.PI,
       }),
     }),
@@ -223,15 +211,15 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_guardroom_hearth',
       role: 'east_tower_guard_hearth',
       approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(102), y: 0, z: toLocalZ(MID_Z) }),
+        position: Object.freeze({ x: toLocalX(sc(102)), y: 0, z: toLocalZ(MID_Z) }),
         facingRad: +(Math.PI * 0.5).toFixed(5),
       }),
       contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(110), y: 0, z: toLocalZ(MID_Z) }),
+        position: Object.freeze({ x: toLocalX(sc(110)), y: 0, z: toLocalZ(MID_Z) }),
         facingRad: +(Math.PI * 0.5).toFixed(5),
       }),
       exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(98), y: 0, z: toLocalZ(MID_Z) }),
+        position: Object.freeze({ x: toLocalX(sc(98)), y: 0, z: toLocalZ(MID_Z) }),
         facingRad: +(Math.PI * 0.5).toFixed(5),
       }),
     }),
@@ -264,7 +252,7 @@ export const atomicSpec = Object.freeze({
       id: 'door_gatehouse_passage',
       kind: 'door',
       socket: 'sock_gatehouse_south_portal',
-      at: Object.freeze([toLocalX(MID), toLocalY(14), toLocalZ(D)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(14)), toLocalZ(D)]),
     }),
     Object.freeze({
       id: 'control_rusted_winch_drum',
@@ -285,13 +273,13 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'camp_hearth',
       socket: 'sock_guardroom_hearth',
-      at: Object.freeze([toLocalX(110), 0.7, toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(sc(110)), 0.7, toLocalZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'text_gatehouse_crest',
       kind: 'text',
       socket: 'sock_gatehouse_south_portal',
-      at: Object.freeze([toLocalX(MID), toLocalY(42), toLocalZ(D + 2)]),
+      at: Object.freeze([toLocalX(MID), toLocalY(sc(42)), toLocalZ(D + 3)]),
     }),
   ]),
 });
@@ -324,229 +312,293 @@ export const spec = Object.freeze({
   ]),
 });
 
-function carveSlitWindowZ(g, cx, y0, wallZ, halfW, totalH, quoinCol, outDir) {
-  const zMin = outDir > 0 ? wallZ - 4 : wallZ - 1;
-  const zMax = outDir > 0 ? wallZ + 1 : wallZ + 4;
+function carveSlitWindowZ(g, cx, y0, wallZ, halfW, totalH, quoinCol, ironCol, outDir) {
+  const zMin = outDir > 0 ? wallZ - 6 : wallZ - 2;
+  const zMax = outDir > 0 ? wallZ + 2 : wallZ + 6;
   g.clearBox(cx - halfW, y0, zMin, cx + halfW, y0 + totalH, zMax);
-  const sZ0 = outDir > 0 ? wallZ - 1 : wallZ - 2;
-  const sZ1 = outDir > 0 ? wallZ + 2 : wallZ + 1;
-  g.box(cx - halfW - 1, y0 - 1, sZ0, cx + halfW + 1, y0, sZ1, quoinCol);
-  g.box(cx - halfW - 1, y0 + totalH + 1, sZ0, cx + halfW + 1, y0 + totalH + 2, sZ1, quoinCol);
-  g.box(cx - halfW - 1, y0, wallZ - 1, cx - halfW - 1, y0 + totalH, wallZ + 1, quoinCol);
-  g.box(cx + halfW + 1, y0, wallZ - 1, cx + halfW + 1, y0 + totalH, wallZ + 1, quoinCol);
+  const sZ0 = outDir > 0 ? wallZ - 2 : wallZ - 3;
+  const sZ1 = outDir > 0 ? wallZ + 3 : wallZ + 2;
+  g.box(cx - halfW - 2, y0 - 2, sZ0, cx + halfW + 2, y0, sZ1, quoinCol);
+  g.box(cx - halfW - 2, y0 + totalH + 1, sZ0, cx + halfW + 2, y0 + totalH + 3, sZ1, quoinCol);
+  g.box(cx - halfW - 2, y0, wallZ - 1, cx - halfW - 1, y0 + totalH, wallZ + 1, quoinCol);
+  g.box(cx + halfW + 1, y0, wallZ - 1, cx + halfW + 2, y0 + totalH, wallZ + 1, quoinCol);
+  // Deep recessed wrought-iron cross mullion
+  const mullZ = outDir > 0 ? wallZ - 2 : wallZ + 2;
+  g.box(cx, y0 + 1, mullZ, cx, y0 + totalH, mullZ, ironCol, 'metal');
+  g.box(cx - halfW, y0 + Math.floor(totalH * 0.5), mullZ, cx + halfW, y0 + Math.floor(totalH * 0.5), mullZ, ironCol, 'metal');
 }
 
-function carveSlitWindowX(g, cz, y0, wallX, halfW, totalH, quoinCol, outDir) {
-  const xMin = outDir > 0 ? wallX - 4 : wallX - 1;
-  const xMax = outDir > 0 ? wallX + 1 : wallX + 4;
+function carveSlitWindowX(g, cz, y0, wallX, halfW, totalH, quoinCol, ironCol, outDir) {
+  const xMin = outDir > 0 ? wallX - 6 : wallX - 2;
+  const xMax = outDir > 0 ? wallX + 2 : wallX + 6;
   g.clearBox(xMin, y0, cz - halfW, xMax, y0 + totalH, cz + halfW);
-  const sX0 = outDir > 0 ? wallX - 1 : wallX - 2;
-  const sX1 = outDir > 0 ? wallX + 2 : wallX + 1;
-  g.box(sX0, y0 - 1, cz - halfW - 1, sX1, y0, cz + halfW + 1, quoinCol);
-  g.box(sX0, y0 + totalH + 1, cz - halfW - 1, sX1, y0 + totalH + 2, cz + halfW + 1, quoinCol);
-  g.box(wallX - 1, y0, cz - halfW - 1, wallX + 1, y0 + totalH, cz - halfW - 1, quoinCol);
-  g.box(wallX - 1, y0, cz + halfW + 1, wallX + 1, y0 + totalH, cz + halfW + 1, quoinCol);
+  const sX0 = outDir > 0 ? wallX - 2 : wallX - 3;
+  const sX1 = outDir > 0 ? wallX + 3 : wallX + 2;
+  g.box(sX0, y0 - 2, cz - halfW - 2, sX1, y0, cz + halfW + 2, quoinCol);
+  g.box(sX0, y0 + totalH + 1, cz - halfW - 2, sX1, y0 + totalH + 3, cz + halfW + 2, quoinCol);
+  g.box(wallX - 1, y0, cz - halfW - 2, wallX + 1, y0 + totalH, cz - halfW - 1, quoinCol);
+  g.box(wallX - 1, y0, cz + halfW + 1, wallX + 1, y0 + totalH, cz + halfW + 2, quoinCol);
+  const mullX = outDir > 0 ? wallX - 2 : wallX + 2;
+  g.box(mullX, y0 + 1, cz, mullX, y0 + totalH, cz, ironCol, 'metal');
+  g.box(mullX, y0 + Math.floor(totalH * 0.5), cz - halfW, mullX, y0 + Math.floor(totalH * 0.5), cz + halfW, ironCol, 'metal');
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const glassPanes = [];
 
-  // Ancient ruined fortified gatehouse palette
+  // Ancient ruined fortified gatehouse palette (100% paint() surface craft)
   const ashlarGrey = paint('ashlar', 0x938d82);
   const ashlarMid = paint('ashlar', 0x7c766c);
+  const ashlarStep = paint('ashlar', 0x6f695f);
   const ashlarDark = paint('ashlar', 0x635f58);
+  const ashlarDamp = paint('ashlar', 0x52524c);
   const quoinPale = paint('ashlar', 0xbcb4a5);
+  const quoinBright = paint('ashlar', 0xc9c1b2);
   const ditchStone = paint('ashlar', 0x46524e);
-  const mossDark = paint('thatch', 0x49733c);
+  const mossDark = paint('fur', 0x49733c);
   const mossBright = paint('thatch', 0x628a46);
   const rustIron = paint('metal', 0x6c3f2f);
   const castIron = paint('metal', 0x3b3d46);
   const oakOld = paint('timber', 0x5d3e2a);
+  const oakEnd = paint('endgrain', 0x4c3221);
   const plankMoss = paint('timber', 0x6e5b3b);
 
   // =========================================================================
-  // 1. GROUND SLAB (gy = 0), FORTIFIED TWIN-TOWER SHELL & DRAWBRIDGE APRON
+  // 1. GROUND SLAB (gy = 0..1), FORTIFIED TWIN-TOWER SHELL & DRAWBRIDGE APRON
   // =========================================================================
-  // Flush cobble & stone ground slab strictly at gy = 0 (including South drawbridge apron)
-  g.box(A - 2, 0, C - 2, B + 2, 0, D + 2, ditchStone);
-  g.box(MID - 18, 0, D, MID + 18, 0, D + 16, plankMoss);
+  g.box(A - 3, 0, C - 3, B + 3, 1, D + 3, ditchStone);
+  g.box(MID - 29, 0, D, MID + 29, 1, D + 25, plankMoss);
 
-  // Main 2-story fortified perimeter stone walls (4 voxels = 0.40m thick) from gy = 1..PLATE
-  g.box(A, 1, C, B, PLATE, C + 3, ashlarGrey);
-  g.box(A, 1, D - 3, B, PLATE, D, ashlarGrey);
-  g.box(A, 1, C, A + 3, PLATE, D, ashlarGrey);
-  g.box(B - 3, 1, C, B, PLATE, D, ashlarGrey);
+  // Main 2-story fortified perimeter stone walls (6 voxels = 0.375m thick) from gy = 1..PLATE
+  g.box(A, 1, C, B, PLATE, C + 5, ashlarGrey);
+  g.box(A, 1, D - 5, B, PLATE, D, ashlarGrey);
+  g.box(A, 1, C, A + 5, PLATE, D, ashlarGrey);
+  g.box(B - 5, 1, C, B, PLATE, D, ashlarGrey);
 
-  // Heavy battered plinth skirt & stepped corner buttresses (grounded to gy = 0)
-  g.box(A - 1, 1, C - 1, B + 1, 10, C, ashlarDark);
-  g.box(A - 1, 1, D, B + 1, 10, D + 1, ashlarDark);
-  g.box(A - 1, 1, C - 1, A, 10, D + 1, ashlarDark);
-  g.box(B, 1, C - 1, B + 1, 10, D + 1, ashlarDark);
+  // Heavy battered damp plinth skirt (gy = 1..16) with stepped water-table trim
+  g.box(A - 2, 1, C - 2, B + 2, 10, C, ashlarDamp);
+  g.box(A - 2, 1, D, B + 2, 10, D + 2, ashlarDamp);
+  g.box(A - 2, 1, C - 2, A, 10, D + 2, ashlarDamp);
+  g.box(B, 1, C - 2, B + 2, 10, D + 2, ashlarDamp);
+  g.box(A - 1, 11, C - 1, B + 1, 16, C, ashlarDark);
+  g.box(A - 1, 11, D, B + 1, 16, D + 1, ashlarDark);
+  g.box(A - 1, 11, C - 1, A, 16, D + 1, ashlarDark);
+  g.box(B, 11, C - 1, B + 1, 16, D + 1, ashlarDark);
 
-  for (const bx of [A, 48, 88, B]) {
-    g.box(bx - 2, 1, D, bx + 2, FLOOR2 - 2, D + 2, ashlarMid);
-    g.box(bx - 1, FLOOR2 - 1, D, bx + 1, PLATE - 2, D + 1, quoinPale);
-    g.box(bx - 2, 1, C - 2, bx + 2, FLOOR2 - 2, C, ashlarMid);
-    g.box(bx - 1, FLOOR2 - 1, C - 1, bx + 1, PLATE - 2, C, quoinPale);
+  // ArchitecturalRelief engaged stepped piers on all 4 facades
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+  for (const bx of [A + 4, sc(48), sc(88), B - 4]) {
+    steppedPier(frontStamp, { center: bx, base: 2, spring: PLATE - 6, half: 3, stone: ashlarMid, trim: quoinPale });
+    steppedPier(rearStamp, { center: bx, base: 2, spring: PLATE - 6, half: 3, stone: ashlarMid, trim: quoinPale });
+  }
+  for (const bz of [C + 16, D - 16]) {
+    steppedPier(leftStamp, { center: bz, base: 2, spring: PLATE - 6, half: 3, stone: ashlarMid, trim: quoinPale });
+    steppedPier(rightStamp, { center: bz, base: 2, spring: PLATE - 6, half: 3, stone: ashlarMid, trim: quoinPale });
   }
 
-  // Interior partition walls flanking the central vaulted gate passage on Story 1 (gx = 48..51, 85..88)
-  g.box(48, 1, C + 3, 51, FLOOR2 - 2, D - 3, ashlarMid);
-  g.box(85, 1, C + 3, 88, FLOOR2 - 2, D - 3, ashlarMid);
+  // Alternating corner quoins (隅石) along West and East tower corners
+  for (let qy = 18; qy < PLATE - 4; qy += 8) {
+    const qCol = qy % 16 === 2 ? quoinPale : ashlarDark;
+    const len = qy % 16 === 2 ? 7 : 4;
+    g.box(A - 1, qy, C - 1, A + len, qy + 5, C + 2, qCol);
+    g.box(B - len, qy, C - 1, B + 1, qy + 5, C + 2, qCol);
+    g.box(A - 1, qy, D - 2, A + len, qy + 5, D + 1, qCol);
+    g.box(B - len, qy, D - 2, B + 1, qy + 5, D + 1, qCol);
+  }
+
+  // Interior partition walls flanking the central vaulted gate passage on Story 1
+  const westPartX0 = sc(48); // 77
+  const westPartX1 = sc(51); // 82
+  const eastPartX0 = sc(85); // 136
+  const eastPartX1 = sc(88); // 141
+  g.box(westPartX0, 2, C + 5, westPartX1, FLOOR2 - 2, D - 5, ashlarMid);
+  g.box(eastPartX0, 2, C + 5, eastPartX1, FLOOR2 - 2, D - 5, ashlarMid);
 
   // Clear Story 1 tower rooms, central gate passage, and Story 2 open winch hall cleanly
-  g.clearBox(A + 4, 1, C + 4, 47, FLOOR2 - 2, D - 4);
-  g.clearBox(52, 1, C + 4, 84, FLOOR2 - 2, D - 4);
-  g.clearBox(89, 1, C + 4, B - 4, FLOOR2 - 2, D - 4);
-  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 4, PLATE - 1, D - 4);
+  g.clearBox(A + 6, 2, C + 6, westPartX0 - 1, FLOOR2 - 2, D - 6);
+  g.clearBox(westPartX1 + 1, 2, C + 6, eastPartX0 - 1, FLOOR2 - 2, D - 6);
+  g.clearBox(eastPartX1 + 1, 2, C + 6, B - 6, FLOOR2 - 2, D - 6);
+  g.clearBox(A + 6, FLOOR2 + 1, C + 6, B - 6, PLATE - 1, D - 6);
 
   // Interior arched doors connecting central passage into West Tower (stairs) & East Tower (guardroom)
-  g.clearBox(47, 1, MID_Z - 9, 52, 25, MID_Z + 9);
-  g.clearBox(84, 1, MID_Z - 9, 89, 25, MID_Z + 9);
+  g.clearBox(westPartX0 - 1, 2, MID_Z - 14, westPartX1 + 1, 40, MID_Z + 14);
+  g.clearBox(eastPartX0 - 1, 2, MID_Z - 14, eastPartX1 + 1, 40, MID_Z + 14);
 
-  // Story 2 stone-and-timber floor slab at gy = FLOOR2 - 1..FLOOR2 (open air begins at FLOOR2 + 1)
-  g.box(A + 3, FLOOR2 - 1, C + 3, B - 3, FLOOR2, D - 3, oakOld);
+  // Story 2 timber-and-beam floor slab at gy = FLOOR2 - 2..FLOOR2
+  g.box(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2, D - 5, oakOld);
+  for (let jz = C + 14; jz <= D - 14; jz += 16) {
+    g.box(westPartX1 + 1, FLOOR2 - 4, jz - 1, eastPartX0 - 1, FLOOR2 - 3, jz + 1, oakEnd);
+  }
 
-  // Exterior belt course at FLOOR2 & corbelled machicolation cornice at PLATE
-  g.box(A - 2, FLOOR2 - 1, C - 2, B + 2, FLOOR2 + 1, C, quoinPale);
-  g.box(A - 2, FLOOR2 - 1, D, B + 2, FLOOR2 + 1, D + 2, quoinPale);
-  g.box(A - 2, FLOOR2 - 1, C - 2, A, FLOOR2 + 1, D + 2, quoinPale);
-  g.box(B, FLOOR2 - 1, C - 2, B + 2, FLOOR2 + 1, D + 2, quoinPale);
+  // Exterior moulded belt course at FLOOR2 & corbelled machicolation cornice at PLATE
+  g.box(A - 3, FLOOR2 - 2, C - 3, B + 3, FLOOR2 + 1, C, quoinPale);
+  g.box(A - 3, FLOOR2 - 2, D, B + 3, FLOOR2 + 1, D + 3, quoinPale);
+  g.box(A - 3, FLOOR2 - 2, C - 3, A, FLOOR2 + 1, D + 3, quoinPale);
+  g.box(B, FLOOR2 - 2, C - 3, B + 3, FLOOR2 + 1, D + 3, quoinPale);
+  for (let cx = A; cx <= B - 4; cx += 9) {
+    g.box(cx, PLATE - 5, D + 1, cx + 3, PLATE - 2, D + 3, ashlarDark);
+    g.box(cx, PLATE - 5, C - 3, cx + 3, PLATE - 2, C - 1, ashlarDark);
+  }
 
   // =========================================================================
-  // 2. CONTINUOUS WALKABLE 40-STEP STONE STAIRCASE IN WEST TOWER (FLOOR 0->1)
+  // 2. CONTINUOUS WALKABLE 32-STEP STONE STAIRCASE IN WEST TOWER (FLOOR 0->1)
   // =========================================================================
-  g.clearBox(STAIR_X - 1, FLOOR2 - 2, 33, STAIR_X + STAIR_W + 1, FLOOR2 + 2, STAIR_Z_START + 4);
+  g.clearBox(STAIR_X - 1, FLOOR2 - 3, 52, STAIR_X + STAIR_W + 1, FLOOR2 + 3, STAIR_Z_START + 6);
 
   for (let s = 0; s < STAIR_TREADS; s += 1) {
-    const sy = 1 + s; // 1..40 (top tread flush with FLOOR2 = 40)
-    const sz = STAIR_Z_START - s * STAIR_RUN; // 74 down to 35
-    const treadCol = s % 2 === 0 ? ashlarMid : shadeColorHex(0x7c766c, 0.90);
-    g.box(STAIR_X, 1, sz, STAIR_X + STAIR_W - 1, sy, sz, treadCol);
+    const sy = 2 + s * 2; // 2, 4, ..., 64 (top tread flush with FLOOR2 = 64)
+    const sz1 = STAIR_Z_START - s * STAIR_RUN; // 118 down to 56
+    const sz0 = sz1 - 1;
+    const treadCol = s % 2 === 0 ? ashlarMid : ashlarStep;
+    g.box(STAIR_X, 2, sz0, STAIR_X + STAIR_W - 1, sy, sz1, treadCol);
   }
   for (let s = 0; s < STAIR_TREADS; s += 1) {
-    const sy = 1 + s;
-    const sz = STAIR_Z_START - s * STAIR_RUN;
-    g.clearBox(STAIR_X, sy + 1, sz, STAIR_X + STAIR_W - 1, Math.min(PLATE - 2, sy + 27), sz);
+    const sy = 2 + s * 2;
+    const sz1 = STAIR_Z_START - s * STAIR_RUN;
+    const sz0 = sz1 - 1;
+    g.clearBox(STAIR_X, sy + 1, sz0, STAIR_X + STAIR_W - 1, Math.min(PLATE - 3, sy + 44), sz1);
   }
   // Story 2 stairwell stone parapet seated solidly on uncut Story 2 slab (leaving North landing open)
-  g.box(STAIR_X + STAIR_W + 2, FLOOR2 + 1, 35, STAIR_X + STAIR_W + 2, FLOOR2 + 8, STAIR_Z_START + 5, ashlarMid);
-  g.box(STAIR_X, FLOOR2 + 1, STAIR_Z_START + 5, STAIR_X + STAIR_W + 2, FLOOR2 + 8, STAIR_Z_START + 5, ashlarMid);
+  g.box(STAIR_X + STAIR_W + 2, FLOOR2 + 1, 56, STAIR_X + STAIR_W + 3, FLOOR2 + 13, STAIR_Z_START + 7, ashlarMid);
+  g.box(STAIR_X + STAIR_W + 2, FLOOR2 + 13, 56, STAIR_X + STAIR_W + 3, FLOOR2 + 14, STAIR_Z_START + 7, quoinPale);
+  g.box(STAIR_X, FLOOR2 + 1, STAIR_Z_START + 7, STAIR_X + STAIR_W + 3, FLOOR2 + 13, STAIR_Z_START + 8, ashlarMid);
 
   // =========================================================================
   // 3. CENTRAL VAULTED GATEHOUSE THOROUGHFARE & SOUTH DRAWBRIDGE APRON
   // =========================================================================
-  // Carve wide North-South vaulted gatehouse portals (3.20m wide x 3.40m arch height)
-  const gateHalf = Math.floor(DOOR_W / 2); // 16 (gx = 52..84)
-  const gateStraight = 22;
-  const gateArchR = 12;
+  const gateHalf = Math.floor(DOOR_W / 2); // 25 (gx = 84..134)
+  const gateStraight = sc(22); // 35
+  const gateArchR = sc(12); // 19
+
+  // ArchitecturalRelief moulded sandstone voussoir arch rings on South & North portals
+  archRing(frontStamp, {
+    center: MID,
+    spring: gateStraight,
+    radius: gateHalf,
+    thickness: 5,
+    depth: 4,
+    stone: quoinPale,
+    joint: ashlarDark,
+    key: quoinBright,
+  });
+  archRing(rearStamp, {
+    center: MID,
+    spring: gateStraight,
+    radius: gateHalf,
+    thickness: 5,
+    depth: 4,
+    stone: quoinPale,
+    joint: ashlarDark,
+    key: quoinBright,
+  });
+
+  // Carve wide North-South vaulted gatehouse portals cleanly beneath arch rings
   for (let dx = -gateHalf; dx <= gateHalf; dx += 1) {
     const t = Math.min(1, Math.abs(dx) / gateHalf);
     const ah = gateStraight + Math.round(gateArchR * Math.sqrt(Math.max(0, 1 - t * t)));
-    g.clearBox(MID + dx, 1, D - 4, MID + dx, ah, D + 3);
-    g.clearBox(MID + dx, 1, C - 3, MID + dx, ah, C + 4);
-  }
-  // Moulded sandstone voussoir arch rings on South & North portals
-  for (let dx = -gateHalf - 2; dx <= gateHalf + 2; dx += 1) {
-    const t = Math.min(1, Math.abs(dx) / (gateHalf + 2));
-    const ay = gateStraight + Math.round((gateArchR + 2) * Math.sqrt(Math.max(0, 1 - t * t)));
-    const vCol = Math.abs(dx) % 3 === 0 ? quoinPale : ashlarMid;
-    g.box(MID + dx, ay, D, MID + dx, ay + 2, D + 2, vCol);
-    g.box(MID + dx, ay, C - 2, MID + dx, ay + 2, C, vCol);
+    g.clearBox(MID + dx, 2, D - 7, MID + dx, ah, D + 5);
+    g.clearBox(MID + dx, 2, C - 5, MID + dx, ah, C + 7);
   }
 
   // Grounded South drawbridge stone parapet curbs & diagonal rusted-iron lifting chains
   for (const side of [-1, 1]) {
-    const px = MID + side * (gateHalf + 2);
-    g.box(px - 1, 1, D + 1, px + 1, 8, D + 16, ashlarDark);
-    g.box(px - 1, 8, D + 1, px + 1, 9, D + 16, mossDark);
-    // Continuous diagonal iron lifting chain connecting drawbridge curb to Story 2 winch slot
-    for (let step = 0; step <= 14; step += 1) {
-      const cy = 9 + step * 2;
-      const cz = D + 14 - step;
-      g.box(px, cy, cz, px, cy + 2, cz + 1, rustIron, 'metal');
+    const px = MID + side * (gateHalf + 3);
+    g.box(px - 2, 1, D + 1, px + 2, 12, D + 25, ashlarDark);
+    g.box(px - 2, 12, D + 1, px + 2, 14, D + 25, mossDark);
+    for (let step = 0; step <= 22; step += 1) {
+      const cy = 14 + step * 2;
+      const cz = D + 22 - step;
+      g.box(px - 1, cy, cz, px + 1, cy + 2, cz + 1, rustIron, 'metal');
     }
   }
 
   // =========================================================================
   // 4. TWIN TOWER CROWNS (INTACT WEST TOWER, RUINED MOSS-CAPPED EAST TOWER)
   // =========================================================================
-  // Central gatehouse bridge roof deck & crenellations (gy = PLATE..PLATE + 8)
-  g.box(48, PLATE, C, 88, PLATE + 1, D, ashlarDark);
-  for (let gx = 50; gx <= 86; gx += 6) {
-    g.box(gx, PLATE + 2, D - 1, gx + 3, PLATE + 7, D + 1, ashlarGrey);
-    g.box(gx, PLATE + 2, C - 1, gx + 3, PLATE + 7, C + 1, ashlarGrey);
+  // Central gatehouse bridge roof deck & crenellations (gy = PLATE..PLATE + 12)
+  g.box(westPartX0, PLATE, C, eastPartX1, PLATE + 2, D, ashlarDark);
+  for (let gx = westPartX0 + 3; gx <= eastPartX1 - 4; gx += 10) {
+    g.box(gx, PLATE + 3, D - 2, gx + 5, PLATE + 11, D + 2, ashlarGrey);
+    g.box(gx, PLATE + 11, D - 2, gx + 5, PLATE + 12, D + 2, quoinPale);
+    g.box(gx, PLATE + 3, C - 2, gx + 5, PLATE + 11, C + 2, ashlarGrey);
+    g.box(gx, PLATE + 11, C - 2, gx + 5, PLATE + 12, C + 2, quoinPale);
   }
 
-  // Intact West Tower upper turret (gx = A..48, gy = PLATE..96) with crenellated crown
-  g.box(A, PLATE, C, 48, 92, C + 3, ashlarGrey);
-  g.box(A, PLATE, D - 3, 48, 92, D, ashlarGrey);
-  g.box(A, PLATE, C, A + 3, 92, D, ashlarGrey);
-  g.box(45, PLATE, C, 48, 92, D, ashlarGrey);
-  g.box(A, 91, C, 48, 92, D, ashlarDark);
-  for (let gx = A; gx <= 46; gx += 6) {
-    g.box(gx, 93, D - 1, gx + 3, 98, D + 1, quoinPale);
-    g.box(gx, 93, C - 1, gx + 3, 98, C + 1, quoinPale);
+  // Intact West Tower upper turret (gx = A..westPartX0, gy = PLATE..157) with crenellated crown
+  g.box(A, PLATE, C, westPartX0, 147, C + 5, ashlarGrey);
+  g.box(A, PLATE, D - 5, westPartX0, 147, D, ashlarGrey);
+  g.box(A, PLATE, C, A + 5, 147, D, ashlarGrey);
+  g.box(westPartX0 - 5, PLATE, C, westPartX0, 147, D, ashlarGrey);
+  g.box(A, 145, C, westPartX0, 147, D, ashlarDark);
+  g.box(A - 2, 146, C - 2, westPartX0 + 2, 148, D + 2, quoinPale);
+  for (let gx = A; gx <= westPartX0 - 4; gx += 10) {
+    g.box(gx, 149, D - 2, gx + 5, 157, D + 2, quoinPale);
+    g.box(gx, 149, C - 2, gx + 5, 157, C + 2, quoinPale);
   }
-  for (let gz = C; gz <= D - 2; gz += 6) {
-    g.box(A - 1, 93, gz, A + 1, 98, gz + 3, quoinPale);
+  for (let gz = C; gz <= D - 4; gz += 10) {
+    g.box(A - 2, 149, gz, A + 2, 157, gz + 5, quoinPale);
   }
 
-  // Fractured East Tower upper ruin (gx = 88..B, jagged moss-capped walls gy = PLATE..90)
-  g.box(88, PLATE, C, B, 88, C + 3, ashlarMid);
-  g.box(88, PLATE, D - 3, B, 84, D, ashlarMid);
-  g.box(88, PLATE, C, 91, 86, D, ashlarMid);
-  g.box(B - 3, PLATE, C, B, 82, D, ashlarMid);
+  // Fractured East Tower upper ruin (gx = eastPartX1..B, jagged moss-capped walls)
+  g.box(eastPartX1, PLATE, C, B, 141, C + 5, ashlarMid);
+  g.box(eastPartX1, PLATE, D - 5, B, 134, D, ashlarMid);
+  g.box(eastPartX1, PLATE, C, eastPartX1 + 5, 138, D, ashlarMid);
+  g.box(B - 5, PLATE, C, B, 131, D, ashlarMid);
   // Jagged ruined crest & vibrant moss cap on East tower
-  g.box(88, 86, C, 102, 91, C + 3, ashlarGrey);
-  g.box(88, 91, C, 102, 92, C + 3, mossBright);
-  g.box(102, 82, D - 3, B, 86, D, ashlarGrey);
-  g.box(102, 86, D - 3, B, 87, D, mossDark);
-  g.box(B - 3, 82, C + 4, B, 84, D - 4, mossBright);
+  g.box(eastPartX1, 138, C, sc(102), 146, C + 5, ashlarGrey);
+  g.box(eastPartX1, 146, C, sc(102), 148, C + 5, mossBright);
+  g.box(sc(102), 131, D - 5, B, 138, D, ashlarGrey);
+  g.box(sc(102), 138, D - 5, B, 140, D, mossDark);
+  g.box(B - 5, 131, C + 6, B, 134, D - 6, mossBright);
 
-  // East Tower Hollow-Flue Guardroom Hearth Chimney (gx = B..B + 6, gz = 50..62, gy = 0..102)
-  g.box(B - 1, 0, MID_Z - 6, B + 6, FLOOR2 + 4, MID_Z + 6, ashlarDark);
-  g.box(B, FLOOR2 + 5, MID_Z - 5, B + 5, PLATE + 8, MID_Z + 5, ashlarMid);
-  g.box(B, PLATE + 9, MID_Z - 4, B + 4, 100, MID_Z + 4, ashlarGrey);
-  g.box(B - 1, 100, MID_Z - 5, B + 5, 102, MID_Z + 5, quoinPale);
-  g.clearBox(B + 1, 6, MID_Z - 2, B + 3, 104, MID_Z + 2);
+  // East Tower Hollow-Flue Guardroom Hearth Chimney with Stepped Corbelled Cap
+  g.box(B - 2, 0, MID_Z - 10, B + 10, FLOOR2 + 6, MID_Z + 10, ashlarDamp);
+  g.box(B, FLOOR2 + 7, MID_Z - 8, B + 8, PLATE + 13, MID_Z + 8, ashlarMid);
+  g.box(B, PLATE + 14, MID_Z - 6, B + 6, 159, MID_Z + 6, ashlarGrey);
+  g.box(B - 1, 157, MID_Z - 7, B + 7, 159, MID_Z + 7, ashlarMid);
+  g.box(B - 2, 160, MID_Z - 8, B + 8, 163, MID_Z + 8, quoinPale);
+  g.clearBox(B + 1, 10, MID_Z - 3, B + 5, 166, MID_Z + 3);
 
   // =========================================================================
   // 5. LEADED ARROW-SLIT & GUARDROOM WINDOWS (8 GLASS PANES, ZERO IN PASSAGE)
   // =========================================================================
-  // South & North tower windows on Story 1 & Story 2 (4 South + 2 North + 2 West = 8 panes)
-  for (const wx of [33, 103]) {
-    carveSlitWindowZ(g, wx, 14, D, 2, 12, quoinPale, 1);
+  for (const wx of [sc(33), sc(103)]) {
+    carveSlitWindowZ(g, wx, 22, D, 3, 19, quoinPale, castIron, 1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(20), toLocalZ(D - 1)]),
-      size: Object.freeze([+(3.5 * VS).toFixed(4), +(11 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(32), toLocalZ(D - 2)]),
+      size: Object.freeze([+(5.5 * VS).toFixed(4), +(18 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8ea3ad,
       opacity: 0.40,
     }));
-    carveSlitWindowZ(g, wx, FLOOR2 + 12, D, 3, 13, quoinPale, 1);
+    carveSlitWindowZ(g, wx, FLOOR2 + 19, D, 5, 21, quoinPale, castIron, 1);
+    archRing(frontStamp, { center: wx, spring: FLOOR2 + 37, radius: 5, thickness: 2, depth: 2, stone: quoinPale, joint: ashlarDark, key: quoinBright });
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 18.5), toLocalZ(D - 1)]),
-      size: Object.freeze([+(5.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 29.5), toLocalZ(D - 2)]),
+      size: Object.freeze([+(9 * VS).toFixed(4), +(19 * VS).toFixed(4)]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8ea3ad,
       opacity: 0.40,
     }));
-    carveSlitWindowZ(g, wx, FLOOR2 + 12, C, 3, 13, quoinPale, -1);
+    carveSlitWindowZ(g, wx, FLOOR2 + 19, C, 5, 21, quoinPale, castIron, -1);
+    archRing(rearStamp, { center: wx, spring: FLOOR2 + 37, radius: 5, thickness: 2, depth: 2, stone: quoinPale, joint: ashlarDark, key: quoinBright });
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 18.5), toLocalZ(C + 1)]),
-      size: Object.freeze([+(5.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(wx), toLocalY(FLOOR2 + 29.5), toLocalZ(C + 2)]),
+      size: Object.freeze([+(9 * VS).toFixed(4), +(19 * VS).toFixed(4)]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       tint: 0x8ea3ad,
       opacity: 0.40,
     }));
   }
-  for (const wz of [38, 74]) {
-    carveSlitWindowX(g, wz, FLOOR2 + 12, A, 3, 13, quoinPale, -1);
+  for (const wz of [sc(38), sc(74)]) {
+    carveSlitWindowX(g, wz, FLOOR2 + 19, A, 5, 21, quoinPale, castIron, -1);
     glassPanes.push(Object.freeze({
-      position: Object.freeze([toLocalX(A + 1), toLocalY(FLOOR2 + 18.5), toLocalZ(wz)]),
-      size: Object.freeze([+(5.5 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      position: Object.freeze([toLocalX(A + 2), toLocalY(FLOOR2 + 29.5), toLocalZ(wz)]),
+      size: Object.freeze([+(9 * VS).toFixed(4), +(19 * VS).toFixed(4)]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x8ea3ad,
       opacity: 0.40,
@@ -557,51 +609,45 @@ export function build(id = entryId, ctx = {}) {
   // 6. TWO INDEPENDENT NAMED MOVABLE SUBMESHES (`WINCH_KEY` & `GATE_KEY`)
   // =========================================================================
   // Submesh 1: `rusted_gate_winch_drum` (massive rusted-iron gear winch drum in 2F hall)
-  // Static grounded stone-and-iron axle A-frame pedestals seated solidly on FLOOR2 = 40
-  g.box(55, FLOOR2 + 1, WINCH_Z - 3, 57, WINCH_Y + 2, WINCH_Z + 3, ashlarDark);
-  g.box(79, FLOOR2 + 1, WINCH_Z - 3, 81, WINCH_Y + 2, WINCH_Z + 3, ashlarDark);
-  // Movable winch drum axle, oak winding barrel & twin rusted-iron toothed gear wheels (`WINCH_KEY`)
-  g.box(57, WINCH_Y - 1, WINCH_Z - 1, 79, WINCH_Y + 1, WINCH_Z + 1, castIron, WINCH_KEY);
-  g.box(61, WINCH_Y - 3, WINCH_Z - 3, 75, WINCH_Y + 3, WINCH_Z + 3, oakOld, WINCH_KEY);
-  for (const gx of [59, 77]) {
-    g.box(gx, WINCH_Y - 5, WINCH_Z - 5, gx + 1, WINCH_Y + 5, WINCH_Z + 5, rustIron, WINCH_KEY);
-    g.box(gx, WINCH_Y - 7, WINCH_Z - 1, gx + 1, WINCH_Y + 7, WINCH_Z + 1, castIron, WINCH_KEY);
-    g.box(gx, WINCH_Y - 1, WINCH_Z - 7, gx + 1, WINCH_Y + 1, WINCH_Z + 7, castIron, WINCH_KEY);
+  g.box(sc(55), FLOOR2 + 1, WINCH_Z - 5, sc(57), WINCH_Y + 3, WINCH_Z + 5, ashlarDark);
+  g.box(sc(79), FLOOR2 + 1, WINCH_Z - 5, sc(81), WINCH_Y + 3, WINCH_Z + 5, ashlarDark);
+  g.box(sc(57), WINCH_Y - 2, WINCH_Z - 2, sc(79), WINCH_Y + 2, WINCH_Z + 2, castIron, WINCH_KEY);
+  g.box(sc(61), WINCH_Y - 5, WINCH_Z - 5, sc(75), WINCH_Y + 5, WINCH_Z + 5, oakOld, WINCH_KEY);
+  for (const gx of [sc(59), sc(77)]) {
+    g.box(gx, WINCH_Y - 8, WINCH_Z - 8, gx + 2, WINCH_Y + 8, WINCH_Z + 8, rustIron, WINCH_KEY);
+    g.box(gx, WINCH_Y - 11, WINCH_Z - 2, gx + 2, WINCH_Y + 11, WINCH_Z + 2, castIron, WINCH_KEY);
+    g.box(gx, WINCH_Y - 2, WINCH_Z - 11, gx + 2, WINCH_Y + 2, WINCH_Z + 11, castIron, WINCH_KEY);
   }
 
-  // Submesh 2: `rusted_portcullis_gate` (raised jammed portcullis grille at gy = 28..35)
-  // Leaves gy = 1..27 (2.70m clear height x 3.20m clear width) 100% open beneath!
-  // Connected at left/right stone guide grooves (gx = 52..84) and iron chains to FLOOR2 = 40
-  g.box(52, 28, GATE_Z, 84, 29, GATE_Z, rustIron, GATE_KEY);
-  g.box(52, 33, GATE_Z, 84, 34, GATE_Z, rustIron, GATE_KEY);
-  for (let gx = 54; gx <= 82; gx += 4) {
-    g.box(gx, 27, GATE_Z, gx + 1, 35, GATE_Z, castIron, GATE_KEY);
+  // Submesh 2: `rusted_portcullis_gate` (raised jammed portcullis grille above 2.6875m clearance)
+  g.box(sc(52), 45, GATE_Z, sc(84), 47, GATE_Z + 1, rustIron, GATE_KEY);
+  g.box(sc(52), 53, GATE_Z, sc(84), 55, GATE_Z + 1, rustIron, GATE_KEY);
+  for (let gx = sc(54); gx <= sc(82); gx += 6) {
+    g.box(gx, 44, GATE_Z, gx + 1, 56, GATE_Z + 1, castIron, GATE_KEY);
   }
-  // Vertical iron lifting chains from raised portcullis up into 2F winch floor slab
-  g.box(58, 35, GATE_Z, 59, FLOOR2, GATE_Z, rustIron, GATE_KEY);
-  g.box(77, 35, GATE_Z, 78, FLOOR2, GATE_Z, rustIron, GATE_KEY);
+  g.box(sc(58), 56, GATE_Z, sc(59), FLOOR2, GATE_Z + 1, rustIron, GATE_KEY);
+  g.box(sc(77), 56, GATE_Z, sc(78), FLOOR2, GATE_Z + 1, rustIron, GATE_KEY);
 
   // =========================================================================
   // 7. PHYSICALLY BRACKETED TATTERED GARRISON BANNERS (4 CLOTH PARTS)
   // =========================================================================
-  // South (+Z = D + 3) iron crossbars bolted to upper tower masonry (clear of windows)
-  for (const bx of [33, 103]) {
-    g.box(bx - 4, PLATE - 4, D + 3, bx + 4, PLATE - 3, D + 3, castIron, 'metal');
-    g.box(bx - 3, PLATE - 4, D, bx - 3, PLATE - 3, D + 3, castIron, 'metal');
-    g.box(bx + 3, PLATE - 4, D, bx + 3, PLATE - 3, D + 3, castIron, 'metal');
+  for (const bx of [sc(33), sc(103)]) {
+    g.box(bx - 6, PLATE - 6, D + 5, bx + 6, PLATE - 5, D + 5, castIron, 'metal');
+    g.box(bx - 5, PLATE - 6, D, bx - 5, PLATE - 5, D + 5, castIron, 'metal');
+    g.box(bx + 5, PLATE - 6, D, bx + 5, PLATE - 5, D + 5, castIron, 'metal');
   }
-  // West (-X = A - 3) & East (+X = B + 3) iron crossbars at solid central pier gz = MID_Z(56)
-  g.box(A - 3, PLATE - 4, MID_Z - 4, A - 3, PLATE - 3, MID_Z + 4, castIron, 'metal');
-  g.box(A - 3, PLATE - 4, MID_Z - 3, A, PLATE - 3, MID_Z - 3, castIron, 'metal');
-  g.box(A - 3, PLATE - 4, MID_Z + 3, A, PLATE - 3, MID_Z + 3, castIron, 'metal');
+  g.box(A - 5, PLATE - 6, MID_Z - 6, A - 5, PLATE - 5, MID_Z + 6, castIron, 'metal');
+  g.box(A - 5, PLATE - 6, MID_Z - 5, A, PLATE - 5, MID_Z - 5, castIron, 'metal');
+  g.box(A - 5, PLATE - 6, MID_Z + 5, A, PLATE - 5, MID_Z + 5, castIron, 'metal');
 
-  g.box(B + 3, PLATE - 4, 36 - 4, B + 3, PLATE - 3, 36 + 4, castIron, 'metal');
-  g.box(B, PLATE - 4, 36 - 3, B + 3, PLATE - 3, 36 - 3, castIron, 'metal');
-  g.box(B, PLATE - 4, 36 + 3, B + 3, PLATE - 3, 36 + 3, castIron, 'metal');
+  const eastBannerZ = sc(36);
+  g.box(B + 5, PLATE - 6, eastBannerZ - 6, B + 5, PLATE - 5, eastBannerZ + 6, castIron, 'metal');
+  g.box(B, PLATE - 6, eastBannerZ - 5, B + 5, PLATE - 5, eastBannerZ - 5, castIron, 'metal');
+  g.box(B, PLATE - 6, eastBannerZ + 5, B + 5, PLATE - 5, eastBannerZ + 5, castIron, 'metal');
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(33), toLocalY(PLATE - 4), toLocalZ(D + 3)]),
+      position: Object.freeze([toLocalX(sc(33)), toLocalY(PLATE - 6), toLocalZ(D + 5)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x7d2c2e,
@@ -610,7 +656,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(103), toLocalY(PLATE - 4), toLocalZ(D + 3)]),
+      position: Object.freeze([toLocalX(sc(103)), toLocalY(PLATE - 6), toLocalZ(D + 5)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x8a6d36,
@@ -619,7 +665,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(A - 3), toLocalY(PLATE - 4), toLocalZ(MID_Z)]),
+      position: Object.freeze([toLocalX(A - 5), toLocalY(PLATE - 6), toLocalZ(MID_Z)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, -(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x7d2c2e,
@@ -628,7 +674,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(B + 3), toLocalY(PLATE - 4), toLocalZ(36)]),
+      position: Object.freeze([toLocalX(B + 5), toLocalY(PLATE - 6), toLocalZ(eastBannerZ)]),
       size: Object.freeze([0.75, 1.90]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x8a6d36,

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cm0uf3ecub30a"
+path="res://.godot/imported/fluid_bilateral_blur.glsl-48579e4c3bc9470a00e517eaa209f014.res"
+
+[deps]
+
+source_file="res://shaders/fluid_bilateral_blur.glsl"
+dest_files=["res://.godot/imported/fluid_bilateral_blur.glsl-48579e4c3bc9470a00e517eaa209f014.res"]
+
+[params]
+

@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js
- * Phase 4 (Wave P4B34) Building Upgrade:
+ * Phase 4 (Wave P4B34) Building Upgrade (Unified Variant B 0.0625m):
  * `c9_dws_str_inverted_spire_span` (倒悬石塔断桥 / Inverted Cavern-Spire Broken Span).
  * Pack: `pack_c9_deepwell_secret_floors_and_bosses`.
  *
@@ -10,6 +10,7 @@
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_inverted_spire_span';
 export const ASSET_ID = entryId;
@@ -24,29 +25,32 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['labyrinth_structures', 'c9_secret_shortcut', 'inverted_spire', 'abyss_bridge']),
 });
 
-const VS = 0.1;
-const GRID_W = 134;
-const GRID_H = 96;
-const GRID_D = 92;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-// Exact occupied footprint envelope: X = 8..125 (11.8m), Z = 8..83 (7.6m)
-const ENV_X0 = 8;
-const ENV_X1 = 125;
-const ENV_Z0 = 8;
-const ENV_Z1 = 83;
-const BODY_X0 = 14;
-const BODY_X1 = 119;
-const BODY_Z0 = 14;
-const BODY_Z1 = 76;
+const VS = 0.0625;
+const GRID_W = 216;
+const GRID_H = 156;
+const GRID_D = 149;
+
+// Exact occupied footprint envelope: X = sc(8)..sc(125) (~11.75m), Z = sc(8)..sc(83) (~7.56m)
+const ENV_X0 = sc(8);
+const ENV_X1 = sc(125);
+const ENV_Z0 = sc(8);
+const ENV_Z1 = sc(83);
+const BODY_X0 = sc(14);
+const BODY_X1 = sc(119);
+const BODY_Z0 = sc(14);
+const BODY_Z1 = sc(76);
 const GRADE = 0;
-const FLOOR1 = 7;
-const PLATE = 60;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 67.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 46.0
+const FLOOR1 = sc(7);
+const PLATE = sc(60);
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5;
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5;
 
-const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
-const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
-const wz = (vz) => Number(((vz + 0.5 - OCC_MID_Z) * VS).toFixed(4));
+const wx = (vx) => Number(((vx * S + 0.5 - OCC_MID_X) * VS).toFixed(4));
+const wy = (vy) => Number(((vy * S - GRADE) * VS).toFixed(4));
+const wz = (vz) => Number(((vz * S + 0.5 - OCC_MID_Z) * VS).toFixed(4));
 
 const PENDULUM_NODE = 'spire_resonance_pendulum';
 const ASTROLABE_NODE = 'spire_astrolabe_ring';
@@ -57,13 +61,17 @@ const PALETTE = Object.freeze({
     basaltDark: 0x313845,
     basaltMid: 0x475060,
     basaltTrim: 0x7a8598,
+    basaltMoss: 0x3b4e4c,
     slateDark: 0x222d3d,
     slateLight: 0x384a63,
+    slateWeather: 0x4b5e76,
     bronzeDark: 0x5c4429,
     bronzeMid: 0x99733b,
     bronzeBright: 0xd6a64f,
     bronzePatina: 0x3b7d72,
+    bronzeAged: 0x735b38,
     starStone: 0xc8ccd4,
+    starMarble: 0xdbe0ea,
     indigoBanner: 0x253b63,
     ironDark: 0x1d2129,
     timberDark: 0x3f2c1f,
@@ -77,16 +85,20 @@ const P_BASALT_DEEP = paint('ashlar', PALETTE.basaltDeep);
 const P_BASALT_DARK = paint('ashlar', PALETTE.basaltDark);
 const P_BASALT_MID = paint('ashlar', PALETTE.basaltMid);
 const P_BASALT_TRIM = paint('ashlar', PALETTE.basaltTrim);
+const P_BASALT_MOSS = paint('ashlar', PALETTE.basaltMoss);
 const P_SLATE_DARK = paint('tile', PALETTE.slateDark);
 const P_SLATE_LIGHT = paint('tile', PALETTE.slateLight);
+const P_SLATE_WEATHER = paint('tile', PALETTE.slateWeather);
 const P_BRONZE_DARK = paint('metal', PALETTE.bronzeDark);
 const P_BRONZE_MID = paint('metal', PALETTE.bronzeMid);
 const P_BRONZE_BRIGHT = paint('metal', PALETTE.bronzeBright);
+const P_BRONZE_AGED = paint('metal', PALETTE.bronzeAged);
 const P_PATINA = paint('metal', PALETTE.bronzePatina);
 const P_IRON_DARK = paint('metal', PALETTE.ironDark);
 const P_TIMBER_DARK = paint('timber', PALETTE.timberDark);
 const P_TIMBER_MID = paint('timber', PALETTE.timberMid);
 const P_STAR_STONE = paint('plaster', PALETTE.starStone);
+const P_STAR_MARBLE = paint('plaster', PALETTE.starMarble);
 const P_STAR_GLOW = paint('metal', PALETTE.starGlow);
 const P_AMBER_LAMP = paint('metal', PALETTE.amberLamp);
 
@@ -133,17 +145,17 @@ export const interiorMeta = Object.freeze({
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
         x: wx(66.5),
-        y: wy(FLOOR1),
-        z: wz(BODY_Z1),
-        widthMeters: Number((22 * VS).toFixed(4)),
-        heightMeters: Number((28 * VS).toFixed(4)),
+        y: wy(7),
+        z: wz(76),
+        widthMeters: Number((sc(22) * VS).toFixed(4)),
+        heightMeters: Number((sc(28) * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
             id: 'inverted_spire_bridge_gallery',
             name: '倒悬尖塔星仪长廊',
             story: 1,
-            floorY: wy(FLOOR1),
+            floorY: wy(7),
             bounds: Object.freeze({
                 minX: wx(20),
                 maxX: wx(113),
@@ -162,14 +174,14 @@ export const furnishingMeta = Object.freeze({
         slots: 16,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_bridge_south', '南侧尖拱桥头主入口', [wx(66.5), wy(FLOOR1), wz(81)], [wx(66.5), wy(FLOOR1), wz(76)], [wx(66.5), wy(FLOOR1), wz(66)]),
-        makeSocket('sock_resonance_pendulum', '倒悬尖塔共鸣摆锤', [wx(66.5), wy(FLOOR1), wz(58)], [wx(66.5), wy(25), wz(45.5)], [wx(66.5), wy(FLOOR1), wz(62)], PENDULUM_NODE),
-        makeSocket('sock_astrolabe_ring', '倒垂晶尖黄铜星仪环', [wx(66.5), wy(FLOOR1), wz(58)], [wx(66.5), wy(36), wz(45.5)], [wx(66.5), wy(FLOOR1), wz(62)], ASTROLABE_NODE),
-        makeSocket('sock_grapple_winch', '西塔抓钩铁索绞盘', [wx(32), wy(FLOOR1), wz(58)], [wx(26), wy(14), wz(58)], [wx(34), wy(FLOOR1), wz(62)], WINCH_NODE),
-        makeSocket('sock_star_lectern', '东塔星象测绘台', [wx(98), wy(FLOOR1), wz(46)], [wx(105), wy(14), wz(46)], [wx(96), wy(FLOOR1), wz(50)]),
-        makeSocket('sock_delver_bench', '西塔探险者歇脚石凳', [wx(32), wy(FLOOR1), wz(34)], [wx(26), wy(11), wz(32)], [wx(34), wy(FLOOR1), wz(38)]),
-        makeSocket('sock_expedition_chest', '东塔密藏补给箱', [wx(98), wy(FLOOR1), wz(28)], [wx(105), wy(13), wz(26)], [wx(96), wy(FLOOR1), wz(32)]),
-        makeSocket('sock_west_chasm_water', '西跨深渊暗河水道', [wx(42), wy(FLOOR1), wz(78)], [wx(42), wy(6), wz(74)], [wx(42), wy(FLOOR1), wz(80)]),
+        makeSocket('sock_bridge_south', '南侧尖拱桥头主入口', [wx(66.5), wy(7), wz(81)], [wx(66.5), wy(7), wz(76)], [wx(66.5), wy(7), wz(66)]),
+        makeSocket('sock_resonance_pendulum', '倒悬尖塔共鸣摆锤', [wx(66.5), wy(7), wz(58)], [wx(66.5), wy(25), wz(45.5)], [wx(66.5), wy(7), wz(62)], PENDULUM_NODE),
+        makeSocket('sock_astrolabe_ring', '倒垂晶尖黄铜星仪环', [wx(66.5), wy(7), wz(58)], [wx(66.5), wy(36), wz(45.5)], [wx(66.5), wy(7), wz(62)], ASTROLABE_NODE),
+        makeSocket('sock_grapple_winch', '西塔抓钩铁索绞盘', [wx(32), wy(7), wz(58)], [wx(26), wy(14), wz(58)], [wx(34), wy(7), wz(62)], WINCH_NODE),
+        makeSocket('sock_star_lectern', '东塔星象测绘台', [wx(98), wy(7), wz(46)], [wx(105), wy(14), wz(46)], [wx(96), wy(7), wz(50)]),
+        makeSocket('sock_delver_bench', '西塔探险者歇脚石凳', [wx(32), wy(7), wz(34)], [wx(26), wy(11), wz(32)], [wx(34), wy(7), wz(38)]),
+        makeSocket('sock_expedition_chest', '东塔密藏补给箱', [wx(98), wy(7), wz(28)], [wx(105), wy(13), wz(26)], [wx(96), wy(7), wz(32)]),
+        makeSocket('sock_west_chasm_water', '西跨深渊暗河水道', [wx(42), wy(7), wz(78)], [wx(42), wy(6), wz(74)], [wx(42), wy(7), wz(80)]),
     ]),
 });
 
@@ -259,17 +271,14 @@ export const atomicSpec = Object.freeze({
 });
 
 export const glassPanes = Object.freeze([
-    // South (+Z) tower lancet windows + recessed bridge span arched windows
     Object.freeze({ position: Object.freeze([wx(24), wy(32), wz(75)]), size: Object.freeze([0.85, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
     Object.freeze({ position: Object.freeze([wx(42), wy(31), wz(67)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0x6ed4ff, opacity: 0.42 }),
     Object.freeze({ position: Object.freeze([wx(91), wy(31), wz(67)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, 0, 0]), tint: 0x6ed4ff, opacity: 0.42 }),
     Object.freeze({ position: Object.freeze([wx(109), wy(32), wz(75)]), size: Object.freeze([0.85, 1.8]), rotation: Object.freeze([0, 0, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
-    // North (-Z) tower lancet windows + recessed bridge span arched windows
     Object.freeze({ position: Object.freeze([wx(24), wy(32), wz(15)]), size: Object.freeze([0.85, 1.8]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
     Object.freeze({ position: Object.freeze([wx(42), wy(31), wz(23)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x6ed4ff, opacity: 0.42 }),
     Object.freeze({ position: Object.freeze([wx(91), wy(31), wz(23)]), size: Object.freeze([1.0, 1.6]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x6ed4ff, opacity: 0.42 }),
     Object.freeze({ position: Object.freeze([wx(109), wy(32), wz(15)]), size: Object.freeze([0.85, 1.8]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
-    // West (-X) & East (+X) bridgehead tower lancets (lower star-blue + upper amber belfry)
     Object.freeze({ position: Object.freeze([wx(15), wy(31), wz(45)]), size: Object.freeze([0.9, 1.9]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
     Object.freeze({ position: Object.freeze([wx(15), wy(57), wz(45)]), size: Object.freeze([0.8, 1.3]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xffcc70, opacity: 0.50 }),
     Object.freeze({ position: Object.freeze([wx(118), wy(31), wz(45)]), size: Object.freeze([0.9, 1.9]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x6ed4ff, opacity: 0.46 }),
@@ -342,10 +351,11 @@ function hash3(x, y, z) {
 }
 
 function deepwellStone(x, y, z) {
-    const course = Math.floor(y / 4);
-    const bx = Math.floor((x + (course & 1) * 3) / 6);
-    const bz = Math.floor((z + (course & 1) * 3) / 6);
+    const course = Math.floor(y / 6);
+    const bx = Math.floor((x + (course & 1) * 4) / 9);
+    const bz = Math.floor((z + (course & 1) * 4) / 9);
     const h = hash3(bx, course, bz);
+    if (y < sc(14) && h < 42) return P_BASALT_MOSS(x, y, z);
     if (h < 78) return P_BASALT_DEEP(x, y, z);
     if (h < 185) return P_BASALT_DARK(x, y, z);
     return P_BASALT_MID(x, y, z);
@@ -373,54 +383,54 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 }
 
 function buildPendulumGrid() {
-    const sx = 8;
-    const sy = 12;
-    const sz = 8;
+    const sx = sc(8);
+    const sy = sc(12);
+    const sz = sc(8);
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 3, 6, 3, 4, 11, 4, P_IRON_DARK, 'metal');
-    paintBox(sub, 2, 3, 2, 5, 6, 5, P_BRONZE_BRIGHT, 'metal');
-    paintBox(sub, 1, 1, 1, 6, 3, 6, P_PATINA, 'metal');
-    paintBox(sub, 2, 0, 2, 5, 2, 5, P_STAR_GLOW, 'emissive_rune');
+    paintBox(sub, sc(3), sc(6), sc(3), sc(4), sy - 1, sc(4), P_IRON_DARK, 'metal');
+    paintBox(sub, sc(2), sc(3), sc(2), sc(5), sc(6), sc(5), P_BRONZE_BRIGHT, 'metal');
+    paintBox(sub, sc(1), sc(1), sc(1), sc(6), sc(3), sc(6), P_PATINA, 'metal');
+    paintBox(sub, sc(2), 0, sc(2), sc(5), sc(2), sc(5), P_STAR_GLOW, 'emissive_rune');
     return sub;
 }
 
 function buildAstrolabeRingGrid() {
-    const sx = 18;
-    const sy = 8;
-    const sz = 18;
+    const sx = sc(18);
+    const sy = sc(8);
+    const sz = sc(18);
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    const c = 8.5;
+    const c = (sx - 1) * 0.5;
     for (let x = 0; x < sx; x++) {
         for (let z = 0; z < sz; z++) {
             const r = Math.hypot(x - c, z - c);
-            if (r >= 6.4 && r <= 8.2) {
-                paintBox(sub, x, 3, z, x, 4, z, P_BRONZE_BRIGHT, 'metal');
+            if (r >= 6.4 * S && r <= 8.2 * S) {
+                paintBox(sub, x, sc(3), z, x, sc(4), z, P_BRONZE_BRIGHT, 'metal');
             }
-            if (r >= 4.2 && r <= 5.4 && (Math.abs(x - c) < 1.2 || Math.abs(z - c) < 1.2)) {
-                paintBox(sub, x, 1, z, x, 6, z, P_BRONZE_MID, 'metal');
+            if (r >= 4.2 * S && r <= 5.4 * S && (Math.abs(x - c) < 1.2 * S || Math.abs(z - c) < 1.2 * S)) {
+                paintBox(sub, x, sc(1), z, x, sc(6), z, P_BRONZE_MID, 'metal');
             }
         }
     }
-    paintBox(sub, 7, 2, 7, 10, 5, 10, P_BRONZE_DARK, 'metal');
+    paintBox(sub, sc(7), sc(2), sc(7), sc(10), sc(5), sc(10), P_BRONZE_DARK, 'metal');
     return sub;
 }
 
 function buildGrappleWinchGrid() {
-    const sx = 8;
-    const sy = 10;
-    const sz = 10;
+    const sx = sc(8);
+    const sy = sc(10);
+    const sz = sc(10);
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 0, 4, 4, sx - 1, 5, 5, P_IRON_DARK, 'metal');
-    const c = 4.5;
+    paintBox(sub, 0, sc(4), sc(4), sx - 1, sc(5), sc(5), P_IRON_DARK, 'metal');
+    const c = (sy - 1) * 0.5;
     for (let y = 0; y < sy; y++) {
         for (let z = 0; z < sz; z++) {
             const r = Math.hypot(y - c, z - c);
-            if (r <= 4.3 && r >= 2.6) {
-                paintBox(sub, 1, y, z, 2, y, z, P_BRONZE_BRIGHT, 'metal');
-                paintBox(sub, 5, y, z, 6, y, z, P_BRONZE_BRIGHT, 'metal');
+            if (r <= 4.3 * S && r >= 2.6 * S) {
+                paintBox(sub, sc(1), y, z, sc(2), y, z, P_BRONZE_BRIGHT, 'metal');
+                paintBox(sub, sc(5), y, z, sc(6), y, z, P_BRONZE_BRIGHT, 'metal');
             }
-            if (r <= 2.8) {
-                paintBox(sub, 2, y, z, 5, y, z, P_TIMBER_MID, 'wood');
+            if (r <= 2.8 * S) {
+                paintBox(sub, sc(2), y, z, sc(5), y, z, P_TIMBER_MID, 'wood');
             }
         }
     }
@@ -472,295 +482,341 @@ function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
     // =========================================================================
-    // 1. GROUNDED ABYSSAL CHASM FLOOR & THREE MEGALITHIC BRIDGE PIERS (y = 0..6)
+    // 1. GROUNDED ABYSSAL CHASM FLOOR & THREE MEGALITHIC BRIDGE PIERS
     // =========================================================================
-    paintBox(g, 8, 0, 12, 125, 1, 78, P_BASALT_DEEP, 'stone');
+    paintBox(g, ENV_X0, 0, sc(12), ENV_X1, sc(1), sc(78), P_BASALT_DEEP, 'stone');
 
-    // West Pier (8..34), Central Star Dais Pier (50..83), East Pier (99..125)
     for (const [px0, px1] of [[8, 34], [50, 83], [99, 125]]) {
-        paintBox(g, px0, 2, 12, px1, 5, 78, deepwellStone, 'stone');
-        paintBox(g, px0, 6, 12, px1, 6, 78, P_BASALT_TRIM, 'stone');
+        paintBox(g, sc(px0), sc(2), sc(12), sc(px1), sc(5), sc(78), deepwellStone, 'stone');
+        paintBox(g, sc(px0), sc(6), sc(12), sc(px1), FLOOR1 - 1, sc(78), P_BASALT_TRIM, 'stone');
     }
 
-    // Chasm water channel retaining curbs along north (z = 12..15) & south (z = 75..78)
-    // Dry cavities left completely empty at X = 35..49 & X = 84..98, Z = 16..74, Y = 2..5
     for (const [cx0, cx1] of [[35, 49], [84, 98]]) {
-        paintBox(g, cx0, 2, 12, cx1, 6, 15, deepwellStone, 'stone');
-        paintBox(g, cx0, 2, 75, cx1, 6, 78, deepwellStone, 'stone');
-        // Bronze-capped water channel edge coping
-        paintBox(g, cx0, 6, 15, cx1, 6, 15, P_PATINA, 'metal');
-        paintBox(g, cx0, 6, 75, cx1, 6, 75, P_PATINA, 'metal');
-        // Recessed arched bridge deck spanning across the dry chasm channels at Z = 22..68, Y = 6
-        // Leaving front (Z = 69..74) and rear (Z = 16..21) chasm channels openly visible!
-        paintBox(g, cx0, 6, 22, cx1, 6, 68, deepwellStone, 'stone');
-        paintBox(g, cx0, 6, 22, cx1, 6, 23, P_BRONZE_MID, 'metal');
-        paintBox(g, cx0, 6, 67, cx1, 6, 68, P_BRONZE_MID, 'metal');
+        paintBox(g, sc(cx0), sc(2), sc(12), sc(cx1), FLOOR1 - 1, sc(15), deepwellStone, 'stone');
+        paintBox(g, sc(cx0), sc(2), sc(75), sc(cx1), FLOOR1 - 1, sc(78), deepwellStone, 'stone');
+        paintBox(g, sc(cx0), FLOOR1 - 1, sc(15), sc(cx1), FLOOR1 - 1, sc(15) + 1, P_PATINA, 'metal');
+        paintBox(g, sc(cx0), FLOOR1 - 1, sc(75), sc(cx1), FLOOR1 - 1, sc(75) + 1, P_PATINA, 'metal');
+        paintBox(g, sc(cx0), FLOOR1 - 1, sc(22), sc(cx1), FLOOR1 - 1, sc(68), deepwellStone, 'stone');
+        paintBox(g, sc(cx0), FLOOR1 - 1, sc(22), sc(cx1), FLOOR1 - 1, sc(23), P_BRONZE_MID, 'metal');
+        paintBox(g, sc(cx0), FLOOR1 - 1, sc(67), sc(cx1), FLOOR1 - 1, sc(68), P_BRONZE_MID, 'metal');
     }
 
-    // South (+Z, z = 78..83) & North (-Z, z = 8..12) bridgehead approach steps
-    paintBox(g, 52, 0, 78, 81, 5, 80, deepwellStone, 'stone');
-    paintBox(g, 52, 0, 80, 81, 3, 82, deepwellStone, 'stone');
-    paintBox(g, 52, 0, 82, 81, 1, 83, P_BASALT_TRIM, 'stone');
-    paintBox(g, 52, 0, 8, 81, 4, 12, deepwellStone, 'stone');
-    // Flanking bronze step cheek-walls
+    // South (+Z) & North (-Z) bridgehead approach steps
+    paintBox(g, sc(52), 0, sc(78), sc(81), sc(5), sc(80), deepwellStone, 'stone');
+    paintBox(g, sc(52), 0, sc(80), sc(81), sc(3), sc(82), deepwellStone, 'stone');
+    paintBox(g, sc(52), 0, sc(82), sc(81), sc(1), ENV_Z1, P_BASALT_TRIM, 'stone');
+    paintBox(g, sc(52), 0, ENV_Z0, sc(81), sc(4), sc(12), deepwellStone, 'stone');
     for (const sx of [52, 80]) {
-        paintBox(g, sx, 2, 78, sx + 1, 6, 82, P_BASALT_TRIM, 'stone');
-        paintBox(g, sx, 6, 78, sx + 1, 7, 81, P_BRONZE_MID, 'metal');
+        paintBox(g, sc(sx), sc(2), sc(78), sc(sx + 1), FLOOR1 - 1, sc(82), P_BASALT_TRIM, 'stone');
+        paintBox(g, sc(sx), FLOOR1 - 1, sc(78), sc(sx + 1), FLOOR1, sc(81), P_BRONZE_MID, 'metal');
     }
 
     // =========================================================================
-    // 2. ARCHITECTURAL MASSING: TWIN TOWERS + CENTRAL PAVILION + RECESSED BRIDGE SPANS
+    // 2. ARCHITECTURAL MASSING: TWIN TOWERS + CENTRAL PAVILION + RECESSED SPANS
     // =========================================================================
-    // 2A. West Bridgehead Gatehouse Tower (X = 14..33, Z = 14..76, Y = 7..74)
-    // 2B. East Bridgehead Gatehouse Tower (X = 100..119, Z = 14..76, Y = 7..74)
-    for (const [tx0, tx1] of [[14, 33], [100, 119]]) {
-        paintBox(g, tx0, 7, 14, tx1, 74, 76, (x, y, z) => {
-            if (y === 7 || y === 8 || y === 36 || y === 60 || y === 74) return P_BASALT_TRIM(x, y, z);
-            if (y === 37 || y === 61 || y === 73) return P_BRONZE_MID(x, y, z);
+    const yTrim1 = sc(36);
+    const yTrim2 = sc(60);
+    const yTrim3 = sc(74);
+    for (const [tx0Orig, tx1Orig] of [[14, 33], [100, 119]]) {
+        const tx0 = sc(tx0Orig);
+        const tx1 = sc(tx1Orig);
+        paintBox(g, tx0, FLOOR1, BODY_Z0, tx1, yTrim3, BODY_Z1, (x, y, z) => {
+            if (y <= FLOOR1 + 2 || y === yTrim1 || y === yTrim2 || y >= yTrim3 - 1) return P_BASALT_TRIM(x, y, z);
+            if (y === yTrim1 + 1 || y === yTrim2 + 1 || y === yTrim3 - 2) return P_BRONZE_AGED(x, y, z);
             return deepwellStone(x, y, z);
         }, 'stone');
-        // Hollow tower interior (connecting to bridge gallery)
-        clearBox(g, tx0 + 4, 7, 20, tx1 - 4, 71, 70);
-        // Crenellated tower parapet corner piers & bronze trim
-        for (const cz of [14, 73]) {
-            paintBox(g, tx0, 75, cz, tx0 + 3, 78, cz + 3, P_BASALT_TRIM, 'stone');
-            paintBox(g, tx1 - 3, 75, cz, tx1, 78, cz + 3, P_BASALT_TRIM, 'stone');
-            paintBox(g, tx0 + 1, 79, cz + 1, tx0 + 2, 80, cz + 2, P_BRONZE_BRIGHT, 'metal');
-            paintBox(g, tx1 - 2, 79, cz + 1, tx1 - 1, 80, cz + 2, P_BRONZE_BRIGHT, 'metal');
+        clearBox(g, tx0 + sc(4), FLOOR1, sc(20), tx1 - sc(4), sc(71), sc(70));
+        for (const czOrig of [14, 73]) {
+            const cz = sc(czOrig);
+            paintBox(g, tx0, yTrim3 + 1, cz, tx0 + sc(3), sc(78), cz + sc(3), P_BASALT_TRIM, 'stone');
+            paintBox(g, tx1 - sc(3), yTrim3 + 1, cz, tx1, sc(78), cz + sc(3), P_BASALT_TRIM, 'stone');
+            paintBox(g, tx0 + sc(1), sc(79), cz + sc(1), tx0 + sc(2), sc(80), cz + sc(2), P_BRONZE_BRIGHT, 'metal');
+            paintBox(g, tx1 - sc(2), sc(79), cz + sc(1), tx1 - sc(1), sc(80), cz + sc(2), P_BRONZE_BRIGHT, 'metal');
         }
-        // Stepped Slate & Verdigris-Bronze Pyramid Tower Spire (Y = 75..89, strictly 6-connected)
-        for (let s = 0; s <= 12; s++) {
-            const y = 75 + s;
-            const ix = Math.floor(s * 0.65);
-            const iz = Math.floor(s * 2.0);
-            const x0 = tx0 + 1 + ix;
-            const x1 = tx1 - 1 - ix;
-            const z0 = 17 + iz;
-            const z1 = 73 - iz;
+        const spireSteps = sc(12);
+        for (let s = 0; s <= spireSteps; s++) {
+            const y = sc(75) + s;
+            const t = s / spireSteps;
+            const ix = Math.floor(t * sc(8));
+            const iz = Math.floor(t * sc(24));
+            const x0 = tx0 + 2 + ix;
+            const x1 = tx1 - 2 - ix;
+            const z0 = sc(17) + iz;
+            const z1 = sc(73) - iz;
             if (x0 > x1 || z0 > z1) break;
-            const isPatinaBand = (s % 3 === 0);
-            paintBox(
-                g, x0, y, z0, x1, y, z1,
-                isPatinaBand ? P_PATINA : (s % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT),
-                isPatinaBand ? 'metal' : 'stone',
-            );
+            const isPatinaBand = (s % 5 === 0);
+            const roofFn = isPatinaBand ? P_PATINA : (s % 3 === 0 ? P_SLATE_WEATHER : (s % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT));
+            paintBox(g, x0, y, z0, x1, y, z1, roofFn, isPatinaBand ? 'metal' : 'stone');
         }
         const midX = Math.floor((tx0 + tx1) * 0.5);
-        paintBox(g, midX - 1, 86, 44, midX + 2, 87, 47, P_PATINA, 'metal');
-        paintBox(g, midX, 88, 45, midX + 1, 91, 46, P_BRONZE_BRIGHT, 'metal');
+        paintBox(g, midX - 2, sc(86), sc(44), midX + 3, sc(87), sc(47), P_PATINA, 'metal');
+        paintBox(g, midX - 1, sc(88), sc(45), midX + 2, sc(91), sc(46), P_BRONZE_BRIGHT, 'metal');
     }
 
-    // 2C. Central Inverted-Spire Portal Pavilion (X = 50..83, Z = 14..76, Y = 7..60)
-    paintBox(g, 50, 7, 14, 83, 60, 76, (x, y, z) => {
-        if (y === 7 || y === 8 || y === 39 || y === 59 || y === 60) return P_BASALT_TRIM(x, y, z);
-        if (y === 40 || y === 58) return P_BRONZE_MID(x, y, z);
+    // 2C. Central Inverted-Spire Portal Pavilion
+    paintBox(g, sc(50), FLOOR1, BODY_Z0, sc(83), PLATE, BODY_Z1, (x, y, z) => {
+        if (y <= FLOOR1 + 2 || y === sc(39) || y >= PLATE - 1) return P_BASALT_TRIM(x, y, z);
+        if (y === sc(40) || y === PLATE - 2) return P_BRONZE_MID(x, y, z);
         return deepwellStone(x, y, z);
     }, 'stone');
-    clearBox(g, 54, 7, 20, 79, 56, 70);
+    clearBox(g, sc(54), FLOOR1, sc(20), sc(79), sc(56), sc(70));
 
-    // 2D. Recessed Openwork Arched Bridge Spans (West X = 34..49, East X = 84..99, Z = 22..68, Y = 7..52)
-    for (const [sx0, sx1] of [[34, 49], [84, 99]]) {
-        paintBox(g, sx0, 7, 22, sx1, 52, 68, (x, y, z) => {
-            if (y === 7 || y === 16 || y === 51 || y === 52) return P_BASALT_TRIM(x, y, z);
-            if (y === 17 || y === 50) return P_PATINA(x, y, z);
+    // 2D. Recessed Openwork Arched Bridge Spans
+    for (const [sx0Orig, sx1Orig] of [[34, 49], [84, 99]]) {
+        const sx0 = sc(sx0Orig);
+        const sx1 = sc(sx1Orig);
+        paintBox(g, sx0, FLOOR1, sc(22), sx1, sc(52), sc(68), (x, y, z) => {
+            if (y === FLOOR1 || y === sc(16) || y >= sc(51)) return P_BASALT_TRIM(x, y, z);
+            if (y === sc(17) || y === sc(50)) return P_PATINA(x, y, z);
             return deepwellStone(x, y, z);
         }, 'stone');
-        // Hollow interior corridor connecting West Tower <-> Central Pavilion <-> East Tower
-        clearBox(g, sx0 - 4, 7, 27, sx1 + 4, 47, 63);
-        // Wide Gothic Arched Bridge Windows on South (z = 64..68) & North (z = 22..26)
-        const midX = Math.floor((sx0 + sx1) * 0.5); // 41 or 91
-        for (const wz0 of [22, 64]) {
-            clearBox(g, midX - 4, 18, wz0, midX + 4, 38, wz0 + 4);
-            clearBox(g, midX - 2, 39, wz0, midX + 2, 42, wz0 + 4);
-            // Bronze arch framing & sill
-            paintBox(g, midX - 5, 17, wz0, midX + 5, 18, wz0 + 4, P_BRONZE_MID, 'metal');
-            paintBox(g, midX - 5, 18, wz0 === 64 ? 67 : 22, midX - 5, 40, wz0 === 64 ? 68 : 23, P_BRONZE_DARK, 'metal');
-            paintBox(g, midX + 5, 18, wz0 === 64 ? 67 : 22, midX + 5, 40, wz0 === 64 ? 68 : 23, P_BRONZE_DARK, 'metal');
-            // Hanging inverted crystal fang from the top of each bridge arch (emissive_rune 2x4x2, 6-connected to arch crown)
-            const fz = wz0 === 64 ? 66 : 23;
-            paintBox(g, midX - 1, 41, fz, midX + 1, 43, fz + 1, P_BRONZE_BRIGHT, 'metal');
-            paintBox(g, midX, 37, fz, midX + 1, 40, fz + 1, P_STAR_GLOW, 'emissive_rune');
+        clearBox(g, sx0 - sc(4), FLOOR1, sc(27), sx1 + sc(4), sc(47), sc(63));
+        const midX = Math.floor((sx0 + sx1) * 0.5);
+        for (const wz0Orig of [22, 64]) {
+            const wz0 = sc(wz0Orig);
+            const wz1 = sc(wz0Orig + 4);
+            clearBox(g, midX - sc(4), sc(18), wz0, midX + sc(4), sc(38), wz1);
+            clearBox(g, midX - sc(2), sc(39), wz0, midX + sc(2), sc(42), wz1);
+            paintBox(g, midX - sc(5), sc(17), wz0, midX + sc(5), sc(18), wz1, P_BRONZE_MID, 'metal');
+            const jf0 = wz0Orig === 64 ? sc(67) : sc(22);
+            const jf1 = wz0Orig === 64 ? sc(68) : sc(23);
+            paintBox(g, midX - sc(5), sc(18), jf0, midX - sc(5) + 1, sc(40), jf1, P_BRONZE_DARK, 'metal');
+            paintBox(g, midX + sc(5) - 1, sc(18), jf0, midX + sc(5), sc(40), jf1, P_BRONZE_DARK, 'metal');
+            const fz = wz0Orig === 64 ? sc(66) : sc(23);
+            paintBox(g, midX - 2, sc(41), fz, midX + 2, sc(43), fz + 2, P_BRONZE_BRIGHT, 'metal');
+            paintBox(g, midX - 1, sc(37), fz, midX + 1, sc(40), fz + 2, P_STAR_GLOW, 'emissive_rune');
         }
-        // Pitched Slate & Bronze Bridge Span Roof (Y = 53..60, Z = 22..68)
-        for (let step = 0; step <= 7; step++) {
-            const y = 53 + step;
-            const z0 = 22 + step * 2;
-            const z1 = 68 - step * 2;
+        const spanRoofSteps = sc(7);
+        for (let step = 0; step <= spanRoofSteps; step++) {
+            const y = sc(53) + step;
+            const t = step / spanRoofSteps;
+            const z0 = sc(22) + Math.floor(t * sc(14));
+            const z1 = sc(68) - Math.floor(t * sc(14));
             if (z0 > z1) break;
-            paintBox(g, sx0, y, z0, sx1, y, z1, step === 7 ? P_BRONZE_BRIGHT : (step % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT), step === 7 ? 'metal' : 'stone');
+            const isTop = step === spanRoofSteps;
+            paintBox(g, sx0, y, z0, sx1, y, z1, isTop ? P_BRONZE_BRIGHT : (step % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT), isTop ? 'metal' : 'stone');
         }
-        // High Flying Buttress Arches linking Twin Towers to Central Spire Pavilion (Y = 54..66, Z = 43..48)
         for (let x = sx0; x <= sx1; x++) {
-            const t = (x - sx0) / (sx1 - sx0); // 0..1
-            const archY = Math.round(58 + 7 * Math.sin(t * Math.PI));
-            paintBox(g, x, archY, 43, x, archY + 2, 48, P_BASALT_TRIM, 'stone');
-            paintBox(g, x, archY + 3, 44, x, archY + 3, 47, P_BRONZE_MID, 'metal');
-            // Vertical stone strut tying arch down to bridge roof ridge
-            if (x === midX || x === midX + 1) {
-                paintBox(g, x, 58, 44, x, archY, 47, P_BRONZE_DARK, 'metal');
+            const t = (x - sx0) / (sx1 - sx0);
+            const archY = Math.round(sc(58) + sc(7) * Math.sin(t * Math.PI));
+            paintBox(g, x, archY, sc(43), x, archY + sc(2), sc(48), P_BASALT_TRIM, 'stone');
+            paintBox(g, x, archY + sc(3), sc(44), x, archY + sc(3) + 1, sc(47), P_BRONZE_MID, 'metal');
+            if (x >= midX - 1 && x <= midX + 2) {
+                paintBox(g, x, sc(58), sc(44), x, archY, sc(47), P_BRONZE_DARK, 'metal');
             }
         }
     }
 
-    // Interior star-pattern dais floor (y = 6) + central celestial rune core (4x2x4)
-    paintBox(g, 20, 6, 24, 113, 6, 66, (x, y, z) =>
+    // Interior star-pattern dais floor + central celestial rune core
+    paintBox(g, sc(20), FLOOR1 - 1, sc(24), sc(113), FLOOR1 - 1, sc(66), (x, y, z) =>
         ((x + z) & 3) === 0 ? P_BASALT_DEEP(x, y, z) : P_BASALT_MID(x, y, z),
         'stone',
     );
-    for (let x = 57; x <= 76; x++) {
-        for (let z = 36; z <= 55; z++) {
-            const r = Math.hypot(x - 66.5, z - 45.5);
-            if (r >= 6.8 && r <= 9.0) {
-                g.set(x, 6, z, P_STAR_STONE(x, 6, z), 'stone');
-            } else if (r >= 4.2 && r <= 5.4) {
-                g.set(x, 6, z, P_BRONZE_BRIGHT(x, 6, z), 'metal');
+    const daisCX = 66.5 * S;
+    const daisCZ = 45.5 * S;
+    for (let x = sc(57); x <= sc(76); x++) {
+        for (let z = sc(36); z <= sc(55); z++) {
+            const r = Math.hypot(x - daisCX, z - daisCZ);
+            if (r >= 6.8 * S && r <= 9.0 * S) {
+                g.set(x, FLOOR1 - 1, z, P_STAR_STONE(x, FLOOR1 - 1, z), 'stone');
+            } else if (r >= 4.2 * S && r <= 5.4 * S) {
+                g.set(x, FLOOR1 - 1, z, P_BRONZE_BRIGHT(x, FLOOR1 - 1, z), 'metal');
             }
         }
     }
-    paintBox(g, 65, 5, 44, 68, 6, 47, P_STAR_GLOW, 'emissive_rune');
+    paintBox(g, sc(65), sc(5), sc(44), sc(68), FLOOR1 - 1, sc(47), P_STAR_GLOW, 'emissive_rune');
 
     // =========================================================================
-    // 3. UNOBSTRUCTED SOUTH (+Z) & NORTH (-Z) GOTHIC PORTALS (X = 56..77, Y = 7..35)
+    // 3. ARCHITECTURAL RELIEF (6.25cm) + GOTHIC PORTALS
     // =========================================================================
-    clearBox(g, 56, 7, 70, 77, 35, 78);
-    clearBox(g, 56, 7, 12, 77, 35, 20);
-    for (const pz of [76, 13]) {
-        paintBox(g, 53, 7, pz, 55, 39, pz + 1, P_BASALT_TRIM, 'stone');
-        paintBox(g, 78, 7, pz, 80, 39, pz + 1, P_BASALT_TRIM, 'stone');
-        paintBox(g, 53, 36, pz, 80, 40, pz + 1, P_BASALT_TRIM, 'stone');
-        paintBox(g, 54, 36, pz, 79, 37, pz + 1, P_BRONZE_BRIGHT, 'metal');
-        // Pointed Gothic gable pediment above portal
-        for (let s = 0; s <= 6; s++) {
-            paintBox(g, 56 + s * 2, 41 + s, pz, 77 - s * 2, 41 + s, pz + 1, s === 6 ? P_BRONZE_BRIGHT : P_PATINA, 'metal');
+    const front = wallFrame(g, 'front', BODY_Z1);
+    const rear = wallFrame(g, 'rear', BODY_Z0);
+    const left = wallFrame(g, 'left', BODY_X0);
+    const right = wallFrame(g, 'right', BODY_X1);
+
+    // Molded plinth, belt courses & cornice dentils on Twin Towers & Central Pavilion
+    for (const [st, u0, u1] of [
+        [front, sc(16), sc(31)],
+        [front, sc(102), sc(117)],
+        [rear, sc(16), sc(31)],
+        [rear, sc(102), sc(117)],
+        [left, BODY_Z0 + 6, BODY_Z1 - 6],
+        [right, BODY_Z0 + 6, BODY_Z1 - 6],
+    ]) {
+        st(u0, FLOOR1 + 2, 1, u1, FLOOR1 + 5, 1, P_BASALT_TRIM);
+        st(u0, sc(36), 1, u1, sc(37), 2, P_BRONZE_AGED);
+        st(u0, sc(59), 1, u1, sc(60), 2, P_BASALT_TRIM);
+        for (let u = u0 + 2; u <= u1 - 2; u += 6) {
+            st(u, sc(72), 1, u + 2, sc(73), 2, P_STAR_MARBLE);
         }
-        // Bright star-blue portal rune keystone (4x3x2)
-        paintBox(g, 65, 37, pz, 68, 39, pz + 1, P_STAR_GLOW, 'emissive_rune');
+    }
+    steppedPier(front, { center: sc(52), base: FLOOR1, spring: sc(42), half: 3, stone: P_BASALT_TRIM, trim: P_BRONZE_AGED });
+    steppedPier(front, { center: sc(81), base: FLOOR1, spring: sc(42), half: 3, stone: P_BASALT_TRIM, trim: P_BRONZE_AGED });
+    steppedPier(rear, { center: sc(52), base: FLOOR1, spring: sc(42), half: 3, stone: P_BASALT_TRIM, trim: P_BRONZE_AGED });
+    steppedPier(rear, { center: sc(81), base: FLOOR1, spring: sc(42), half: 3, stone: P_BASALT_TRIM, trim: P_BRONZE_AGED });
+
+    // Portal Gothic Arch Rings via ArchitecturalRelief
+    archRing(front, {
+        center: sc(66.5),
+        spring: sc(24),
+        radius: sc(11),
+        thickness: 4,
+        depth: 3,
+        stone: P_BASALT_TRIM,
+        joint: P_BRONZE_DARK,
+        key: P_BRONZE_BRIGHT,
+    });
+    archRing(rear, {
+        center: sc(66.5),
+        spring: sc(24),
+        radius: sc(11),
+        thickness: 4,
+        depth: 3,
+        stone: P_BASALT_TRIM,
+        joint: P_BRONZE_DARK,
+        key: P_BRONZE_BRIGHT,
+    });
+
+    // Unobstructed South (+Z) & North (-Z) Gothic Portals
+    clearBox(g, sc(56), FLOOR1, sc(70), sc(77), sc(35), sc(78));
+    clearBox(g, sc(56), FLOOR1, sc(12), sc(77), sc(35), sc(20));
+    for (const pzOrig of [76, 13]) {
+        const pz = sc(pzOrig);
+        paintBox(g, sc(53), FLOOR1, pz, sc(55), sc(39), pz + 2, P_BASALT_TRIM, 'stone');
+        paintBox(g, sc(78), FLOOR1, pz, sc(80), sc(39), pz + 2, P_BASALT_TRIM, 'stone');
+        paintBox(g, sc(53), sc(36), pz, sc(80), sc(40), pz + 2, P_BASALT_TRIM, 'stone');
+        paintBox(g, sc(54), sc(36), pz, sc(79), sc(37), pz + 2, P_BRONZE_BRIGHT, 'metal');
+        const gableSteps = sc(6);
+        for (let s = 0; s <= gableSteps; s++) {
+            const inset = Math.round((s / gableSteps) * sc(12));
+            paintBox(g, sc(56) + inset, sc(41) + s, pz, sc(77) - inset, sc(41) + s, pz + 2, s === gableSteps ? P_BRONZE_BRIGHT : P_PATINA, 'metal');
+        }
+        paintBox(g, sc(65), sc(37), pz, sc(68), sc(39), pz + 2, P_STAR_GLOW, 'emissive_rune');
     }
 
     // =========================================================================
-    // 4. DRAMATIC INVERTED STALACTITE-BRONZE SPIRE PENDANT (Y = 57..37)
+    // 4. DRAMATIC INVERTED STALACTITE-BRONZE SPIRE PENDANT
     // =========================================================================
-    for (let dy = 0; dy <= 17; dy++) {
-        const y = 57 - dy;
-        const rad = Math.max(2, Math.round(7 - dy * 0.32));
-        const isRing = (dy % 4 === 0);
+    const spireDrop = sc(17);
+    for (let dy = 0; dy <= spireDrop; dy++) {
+        const y = sc(57) - dy;
+        const rad = Math.max(3, Math.round(sc(7) - dy * 0.32));
+        const isRing = (dy % 6 === 0);
         paintBox(
-            g, 66 - rad, y, 45 - rad, 67 + rad, y, 46 + rad,
+            g, sc(66) - rad, y, sc(45) - rad, sc(67) + rad, y, sc(46) + rad,
             isRing ? P_BRONZE_BRIGHT : deepwellStone,
             isRing ? 'metal' : 'stone',
         );
     }
-    // Glowing celestial inverted crystal tip (emissive_rune 4x5x4 at y = 37..41)
-    paintBox(g, 65, 37, 44, 68, 41, 47, P_STAR_GLOW, 'emissive_rune');
+    paintBox(g, sc(65), sc(37), sc(44), sc(68), sc(41), sc(47), P_STAR_GLOW, 'emissive_rune');
 
     // =========================================================================
-    // 5. INTERIOR BRIDGEHEAD FURNISHINGS (GROUNDED TO Y = 7 FLOOR)
+    // 5. INTERIOR BRIDGEHEAD FURNISHINGS
     // =========================================================================
-    paintBox(g, 22, 7, 54, 30, 13, 62, P_BASALT_DEEP, 'stone');
-    paintBox(g, 22, 7, 29, 29, 11, 35, P_BASALT_TRIM, 'stone');
-    paintBox(g, 102, 7, 42, 109, 14, 50, P_TIMBER_MID, 'wood');
-    paintBox(g, 104, 15, 45, 107, 16, 47, P_BRONZE_BRIGHT, 'metal');
-    paintBox(g, 101, 7, 23, 110, 14, 30, P_TIMBER_DARK, 'wood');
-    paintBox(g, 101, 14, 23, 110, 15, 30, P_PATINA, 'metal');
-    paintBox(g, 104, 12, 30, 107, 13, 30, P_BRONZE_BRIGHT, 'metal');
+    paintBox(g, sc(22), FLOOR1, sc(54), sc(30), sc(13), sc(62), P_BASALT_DEEP, 'stone');
+    paintBox(g, sc(22), FLOOR1, sc(29), sc(29), sc(11), sc(35), P_BASALT_TRIM, 'stone');
+    paintBox(g, sc(102), FLOOR1, sc(42), sc(109), sc(14), sc(50), P_TIMBER_MID, 'wood');
+    paintBox(g, sc(104), sc(15), sc(45), sc(107), sc(16), sc(47), P_BRONZE_BRIGHT, 'metal');
+    paintBox(g, sc(101), FLOOR1, sc(23), sc(110), sc(14), sc(30), P_TIMBER_DARK, 'wood');
+    paintBox(g, sc(101), sc(14), sc(23), sc(110), sc(15), sc(30), P_PATINA, 'metal');
+    paintBox(g, sc(104), sc(12), sc(30), sc(107), sc(13), sc(30) + 1, P_BRONZE_BRIGHT, 'metal');
 
     // =========================================================================
-    // 6. TOWER WINDOW EMBRASURES & BRIGHT SIDE-FACADE LIGHTING (ALL 4 FACADES)
+    // 6. TOWER WINDOW EMBRASURES & BRIGHT SIDE-FACADE LIGHTING
     // =========================================================================
-    // Tower South (+Z) & North (-Z) lancet windows (x = 24, 109)
-    for (const cx of [24, 109]) {
-        clearBox(g, cx - 3, 24, 72, cx + 3, 40, 76);
-        paintBox(g, cx - 4, 23, 75, cx + 4, 23, 77, P_BRONZE_MID, 'metal');
-        paintBox(g, cx - 1, 41, 75, cx + 1, 43, 77, P_STAR_GLOW, 'emissive_rune');
-        clearBox(g, cx - 3, 24, 14, cx + 3, 40, 18);
-        paintBox(g, cx - 4, 23, 13, cx + 4, 23, 15, P_BRONZE_MID, 'metal');
-        paintBox(g, cx - 1, 41, 13, cx + 1, 43, 15, P_STAR_GLOW, 'emissive_rune');
+    for (const cxOrig of [24, 109]) {
+        const cx = sc(cxOrig);
+        clearBox(g, cx - sc(3), sc(24), sc(72), cx + sc(3), sc(40), BODY_Z1);
+        paintBox(g, cx - sc(4), sc(23), sc(75), cx + sc(4), sc(23) + 1, sc(77), P_BRONZE_MID, 'metal');
+        paintBox(g, cx - sc(1), sc(41), sc(75), cx + sc(1), sc(43), sc(77), P_STAR_GLOW, 'emissive_rune');
+        clearBox(g, cx - sc(3), sc(24), BODY_Z0, cx + sc(3), sc(40), sc(18));
+        paintBox(g, cx - sc(4), sc(23), sc(13), cx + sc(4), sc(23) + 1, sc(15), P_BRONZE_MID, 'metal');
+        paintBox(g, cx - sc(1), sc(41), sc(13), cx + sc(1), sc(43), sc(15), P_STAR_GLOW, 'emissive_rune');
     }
 
-    // West (-X, x = 14..18) & East (+X, x = 115..119) Tower Facades — Rich Detail + Night Emissives!
     for (const isEast of [false, true]) {
-        const wx0 = isEast ? 115 : 14;
-        const wx1 = isEast ? 119 : 18;
-        const outX = isEast ? 119 : 13;
-        const bracketX0 = isEast ? 119 : 12;
-        const bracketX1 = isEast ? 121 : 14;
+        const wx0 = isEast ? sc(115) : BODY_X0;
+        const wx1 = isEast ? BODY_X1 : sc(18);
+        const outX = isEast ? BODY_X1 : sc(13);
+        const bracketX0 = isEast ? BODY_X1 : sc(12);
+        const bracketX1 = isEast ? sc(121) : BODY_X0;
 
-        // Lower & upper lancet window openings
-        clearBox(g, wx0, 22, 41, wx1, 40, 49);
-        clearBox(g, wx0, 51, 41, wx1, 63, 49);
-        // Bronze sills & hoods
-        paintBox(g, bracketX0, 21, 40, bracketX1, 22, 50, P_BRONZE_MID, 'metal');
-        paintBox(g, bracketX0, 50, 40, bracketX1, 51, 50, P_BRONZE_MID, 'metal');
-        // Glowing cyan star-rune keystone above lower lancet (2x3x4)
-        paintBox(g, outX, 41, 44, outX + 1, 43, 47, P_STAR_GLOW, 'emissive_rune');
-        // Glowing warm amber belfry beacon core recessed inside upper lancet (2x6x4) — clearly visible in Side/Night (+90°)!
-        const coreX = isEast ? 116 : 16;
-        paintBox(g, coreX, 51, 44, coreX + 1, 52, 46, P_IRON_DARK, 'metal');
-        paintBox(g, coreX, 53, 43, coreX + 1, 59, 47, P_AMBER_LAMP, 'emissive_glow');
-        paintBox(g, coreX, 60, 44, coreX + 1, 63, 46, P_IRON_DARK, 'metal');
-        // Projecting bronze beacon lantern mounted above upper lancet (y = 65..68, 3x3x4 emissive_glow)
-        paintBox(g, bracketX0, 64, 43, bracketX1, 64, 48, P_IRON_DARK, 'metal');
-        paintBox(g, bracketX0, 65, 44, bracketX1, 67, 47, P_AMBER_LAMP, 'emissive_glow');
-        paintBox(g, bracketX0, 68, 43, bracketX1, 69, 48, P_BRONZE_BRIGHT, 'metal');
+        clearBox(g, wx0, sc(22), sc(41), wx1, sc(40), sc(49));
+        clearBox(g, wx0, sc(51), sc(41), wx1, sc(63), sc(49));
+        paintBox(g, bracketX0, sc(21), sc(40), bracketX1, sc(22), sc(50), P_BRONZE_MID, 'metal');
+        paintBox(g, bracketX0, sc(50), sc(40), bracketX1, sc(51), sc(50), P_BRONZE_MID, 'metal');
+        paintBox(g, outX, sc(41), sc(44), outX + 2, sc(43), sc(47), P_STAR_GLOW, 'emissive_rune');
 
-        // Twin flanking vertical deepwell rune crystal pillars on West & East tower faces (z = 26..28 & z = 62..64)
-        for (const rz of [26, 62]) {
-            paintBox(g, bracketX0, 16, rz, bracketX1, 18, rz + 2, P_BRONZE_DARK, 'metal');
-            paintBox(g, bracketX0, 19, rz, bracketX1, 27, rz + 2, P_STAR_GLOW, 'emissive_rune');
-            paintBox(g, bracketX0, 28, rz, bracketX1, 30, rz + 2, P_BRONZE_BRIGHT, 'metal');
+        const coreX = isEast ? sc(116) : sc(16);
+        paintBox(g, coreX, sc(51), sc(44), coreX + 2, sc(52), sc(46), P_IRON_DARK, 'metal');
+        paintBox(g, coreX, sc(53), sc(43), coreX + 2, sc(59), sc(47), P_AMBER_LAMP, 'emissive_glow');
+        paintBox(g, coreX, sc(60), sc(44), coreX + 2, sc(63), sc(46), P_IRON_DARK, 'metal');
 
-            paintBox(g, bracketX0, 42, rz, bracketX1, 44, rz + 2, P_BRONZE_DARK, 'metal');
-            paintBox(g, bracketX0, 45, rz, bracketX1, 51, rz + 2, P_STAR_GLOW, 'emissive_rune');
-            paintBox(g, bracketX0, 52, rz, bracketX1, 54, rz + 2, P_BRONZE_BRIGHT, 'metal');
+        paintBox(g, bracketX0, sc(64), sc(43), bracketX1, sc(64) + 1, sc(48), P_IRON_DARK, 'metal');
+        paintBox(g, bracketX0, sc(65), sc(44), bracketX1, sc(67), sc(47), P_AMBER_LAMP, 'emissive_glow');
+        paintBox(g, bracketX0, sc(68), sc(43), bracketX1, sc(69), sc(48), P_BRONZE_BRIGHT, 'metal');
+
+        for (const rzOrig of [26, 62]) {
+            const rz = sc(rzOrig);
+            const rz1 = sc(rzOrig + 2);
+            paintBox(g, bracketX0, sc(16), rz, bracketX1, sc(18), rz1, P_BRONZE_DARK, 'metal');
+            paintBox(g, bracketX0, sc(19), rz, bracketX1, sc(27), rz1, P_STAR_GLOW, 'emissive_rune');
+            paintBox(g, bracketX0, sc(28), rz, bracketX1, sc(30), rz1, P_BRONZE_BRIGHT, 'metal');
+
+            paintBox(g, bracketX0, sc(42), rz, bracketX1, sc(44), rz1, P_BRONZE_DARK, 'metal');
+            paintBox(g, bracketX0, sc(45), rz, bracketX1, sc(51), rz1, P_STAR_GLOW, 'emissive_rune');
+            paintBox(g, bracketX0, sc(52), rz, bracketX1, sc(54), rz1, P_BRONZE_BRIGHT, 'metal');
         }
     }
 
     // =========================================================================
-    // 7. CENTRAL GOTHIC VAULTED ROOF & HIGH 4-WAY LANTERN SPIRE (Y = 61..95)
+    // 7. CENTRAL GOTHIC VAULTED ROOF & HIGH 4-WAY LANTERN SPIRE
     // =========================================================================
-    for (let step = 0; step <= 11; step++) {
-        const y = 61 + step;
-        const z0 = 16 + step * 2;
-        const z1 = 74 - step * 2;
+    const vaultSteps = sc(11);
+    for (let step = 0; step <= vaultSteps; step++) {
+        const y = sc(61) + step;
+        const t = step / vaultSteps;
+        const z0 = sc(16) + Math.floor(t * sc(22));
+        const z1 = sc(74) - Math.floor(t * sc(22));
         if (z0 > z1) break;
+        const isPat = (step % 5 === 0);
         paintBox(
-            g, 50, y, z0, 83, y, z1,
-            (step % 3 === 0) ? P_PATINA : (step % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT),
-            (step % 3 === 0) ? 'metal' : 'stone',
+            g, sc(50), y, z0, sc(83), y, z1,
+            isPat ? P_PATINA : (step % 3 === 0 ? P_SLATE_WEATHER : (step % 2 === 0 ? P_SLATE_DARK : P_SLATE_LIGHT)),
+            isPat ? 'metal' : 'stone',
         );
     }
 
-    // Central Gothic Celestial Lantern Cupola (X = 56..77, Z = 35..56, Y = 70..83)
-    paintBox(g, 56, 70, 35, 77, 82, 56, deepwellStone, 'stone');
-    paintBox(g, 56, 70, 35, 77, 71, 56, P_BRONZE_MID, 'metal');
-    paintBox(g, 56, 81, 35, 77, 82, 56, P_BRONZE_BRIGHT, 'metal');
-    // Hollow cupola interior + OPEN 4-WAY LANTERN ARCHES (North, South, East, West!)
-    clearBox(g, 60, 72, 39, 73, 80, 52);
-    clearBox(g, 62, 72, 52, 71, 80, 56); // South arch
-    clearBox(g, 62, 72, 35, 71, 80, 39); // North arch
-    clearBox(g, 56, 72, 41, 60, 80, 50); // West arch (visible in side view!)
-    clearBox(g, 73, 72, 41, 77, 80, 50); // East arch (visible in Side/Night +90°!)
-    // Tall Glowing Celestial Beacon Core inside Cupola (amber core + star-blue top crown, 6x8x6)
-    paintBox(g, 64, 71, 43, 69, 76, 48, P_AMBER_LAMP, 'emissive_glow');
-    paintBox(g, 64, 77, 43, 69, 80, 48, P_STAR_GLOW, 'emissive_rune');
-    // Four corner cupola star-blue beacon finials (2x3x2, anchored to cupola corner piers)
-    for (const [fx, fz] of [[56, 35], [76, 35], [56, 55], [76, 55]]) {
-        paintBox(g, fx, 83, fz, fx + 1, 85, fz + 1, P_STAR_GLOW, 'emissive_rune');
-        paintBox(g, fx, 86, fz, fx + 1, 86, fz + 1, P_BRONZE_BRIGHT, 'metal');
+    paintBox(g, sc(56), sc(70), sc(35), sc(77), sc(82), sc(56), deepwellStone, 'stone');
+    paintBox(g, sc(56), sc(70), sc(35), sc(77), sc(71), sc(56), P_BRONZE_MID, 'metal');
+    paintBox(g, sc(56), sc(81), sc(35), sc(77), sc(82), sc(56), P_BRONZE_BRIGHT, 'metal');
+    clearBox(g, sc(60), sc(72), sc(39), sc(73), sc(80), sc(52));
+    clearBox(g, sc(62), sc(72), sc(52), sc(71), sc(80), sc(56));
+    clearBox(g, sc(62), sc(72), sc(35), sc(71), sc(80), sc(39));
+    clearBox(g, sc(56), sc(72), sc(41), sc(60), sc(80), sc(50));
+    clearBox(g, sc(73), sc(72), sc(41), sc(77), sc(80), sc(50));
+    paintBox(g, sc(64), sc(71), sc(43), sc(69), sc(76), sc(48), P_AMBER_LAMP, 'emissive_glow');
+    paintBox(g, sc(64), sc(77), sc(43), sc(69), sc(80), sc(48), P_STAR_GLOW, 'emissive_rune');
+    for (const [fxOrig, fzOrig] of [[56, 35], [76, 35], [56, 55], [76, 55]]) {
+        const fx = sc(fxOrig);
+        const fz = sc(fzOrig);
+        paintBox(g, fx, sc(83), fz, fx + 2, sc(85), fz + 2, P_STAR_GLOW, 'emissive_rune');
+        paintBox(g, fx, sc(86), fz, fx + 2, sc(86) + 1, fz + 2, P_BRONZE_BRIGHT, 'metal');
     }
 
-    // Tall Stepped Patina-Bronze & Gilded Central Spire Pinnacle (Y = 83..95)
-    for (let s = 0; s <= 9; s++) {
-        const y = 83 + s;
-        const x0 = 56 + s;
-        const x1 = 77 - s;
-        const z0 = 35 + s;
-        const z1 = 56 - s;
+    const pinnacleSteps = sc(9);
+    for (let s = 0; s <= pinnacleSteps; s++) {
+        const y = sc(83) + s;
+        const inset = Math.round((s / pinnacleSteps) * sc(9));
+        const x0 = sc(56) + inset;
+        const x1 = sc(77) - inset;
+        const z0 = sc(35) + inset;
+        const z1 = sc(56) - inset;
         if (x0 > x1 || z0 > z1) break;
         paintBox(g, x0, y, z0, x1, y, z1, (s & 1) === 0 ? P_PATINA : P_BRONZE_MID, 'metal');
     }
-    paintBox(g, 65, 92, 44, 68, 93, 47, P_STAR_GLOW, 'emissive_rune');
-    paintBox(g, 66, 94, 45, 67, 95, 46, P_BRONZE_BRIGHT, 'metal');
+    paintBox(g, sc(65), sc(92), sc(44), sc(68), sc(93), sc(47), P_STAR_GLOW, 'emissive_rune');
+    paintBox(g, sc(66), sc(94), sc(45), sc(67), sc(95), sc(46), P_BRONZE_BRIGHT, 'metal');
 
     // =========================================================================
     // 8. STEPPED EXTERIOR BUTTRESSES & BALUSTRADE BEACON LAMPS
@@ -776,13 +832,12 @@ function buildBaseGrid() {
         [80, 84, 12, 15],
     ];
     for (const [bx0, bx1, bz0, bz1] of buttresses) {
-        paintBox(g, bx0, 7, bz0, bx1, 32, bz1, deepwellStone, 'stone');
-        paintBox(g, bx0, 33, bz0, bx1, 34, bz1, P_BRONZE_MID, 'metal');
-        paintBox(g, bx0 + 1, 35, bz0, bx1 - 1, 56, bz1, deepwellStone, 'stone');
-        paintBox(g, bx0 + 1, 57, bz0, bx1 - 1, 58, bz1, P_PATINA, 'metal');
+        paintBox(g, sc(bx0), FLOOR1, sc(bz0), sc(bx1), sc(32), sc(bz1), deepwellStone, 'stone');
+        paintBox(g, sc(bx0), sc(33), sc(bz0), sc(bx1), sc(34), sc(bz1), P_BRONZE_MID, 'metal');
+        paintBox(g, sc(bx0 + 1), sc(35), sc(bz0), sc(bx1 - 1), sc(56), sc(bz1), deepwellStone, 'stone');
+        paintBox(g, sc(bx0 + 1), sc(57), sc(bz0), sc(bx1 - 1), sc(58), sc(bz1), P_PATINA, 'metal');
     }
 
-    // Four tall portal balustrade beacon lamps (3x3x3 emissive_glow)
     const lamps = [
         [50, 26, 78, 76, 79],
         [81, 26, 78, 76, 79],
@@ -790,25 +845,25 @@ function buildBaseGrid() {
         [81, 26, 11, 11, 14],
     ];
     for (const [lx, ly, lz, bz0, bz1] of lamps) {
-        paintBox(g, lx, ly - 2, bz0, lx + 2, ly - 1, bz1, P_IRON_DARK, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, P_AMBER_LAMP, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, P_BRONZE_BRIGHT, 'metal');
+        paintBox(g, sc(lx), sc(ly - 2), sc(bz0), sc(lx + 2), sc(ly - 1), sc(bz1), P_IRON_DARK, 'metal');
+        paintBox(g, sc(lx), sc(ly), sc(lz), sc(lx + 2), sc(ly + 2), sc(lz + 2), P_AMBER_LAMP, 'emissive_glow');
+        paintBox(g, sc(lx), sc(ly + 3), sc(lz), sc(lx + 2), sc(ly + 3) + 1, sc(lz + 2), P_BRONZE_BRIGHT, 'metal');
     }
 
-    // 9. Banner Mounting Crossbars (anchored solidly to walls)
+    // 9. Banner Mounting Crossbars
     for (const bx of [51, 82]) {
-        paintBox(g, bx - 4, 54, 76, bx + 4, 55, 78, P_BRONZE_BRIGHT, 'metal');
-        paintBox(g, bx - 4, 54, 12, bx + 4, 55, 14, P_BRONZE_BRIGHT, 'metal');
+        paintBox(g, sc(bx - 4), sc(54), BODY_Z1, sc(bx + 4), sc(55), sc(78), P_BRONZE_BRIGHT, 'metal');
+        paintBox(g, sc(bx - 4), sc(54), sc(12), sc(bx + 4), sc(55), BODY_Z0, P_BRONZE_BRIGHT, 'metal');
     }
     for (const bx of [24, 109]) {
-        paintBox(g, bx - 4, 67, 76, bx + 4, 68, 78, P_PATINA, 'metal');
+        paintBox(g, sc(bx - 4), sc(67), BODY_Z1, sc(bx + 4), sc(68), sc(78), P_PATINA, 'metal');
     }
 
-    // 10. Twin Chasm Pier Water Spouts (feeding open front sections of west_chasm_channel & east_chasm_channel)
-    paintBox(g, 33, 7, 70, 35, 15, 72, P_BASALT_DEEP, 'stone');
-    paintBox(g, 33, 13, 70, 36, 15, 72, P_PATINA, 'metal');
-    paintBox(g, 98, 7, 70, 100, 15, 72, P_BASALT_DEEP, 'stone');
-    paintBox(g, 97, 13, 70, 100, 15, 72, P_PATINA, 'metal');
+    // 10. Twin Chasm Pier Water Spouts
+    paintBox(g, sc(33), FLOOR1, sc(70), sc(35), sc(15), sc(72), P_BASALT_DEEP, 'stone');
+    paintBox(g, sc(33), sc(13), sc(70), sc(36), sc(15), sc(72), P_PATINA, 'metal');
+    paintBox(g, sc(98), FLOOR1, sc(70), sc(100), sc(15), sc(72), P_BASALT_DEEP, 'stone');
+    paintBox(g, sc(97), sc(13), sc(70), sc(100), sc(15), sc(72), P_PATINA, 'metal');
 
     return g;
 }

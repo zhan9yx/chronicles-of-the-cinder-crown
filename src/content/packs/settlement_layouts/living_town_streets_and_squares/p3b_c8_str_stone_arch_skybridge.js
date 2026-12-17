@@ -1,63 +1,60 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_stone_arch_skybridge.js
- * Phase 3 (S2_PHASE3) Wave P3B35 Seat 3 (`neon01`) Dedicated Rework Module:
+ * Phase 3 (S2_PHASE3) Wave P3B35 Seat 3 (`neon01`, Unified Variant B, VS = 0.0625m):
  * `c8_str_stone_arch_skybridge` (石拱过街天桥 / 石拱过街楼 / Vaulted Stone-Arch Alley Skybridge)
  *
  * Key Upgrades:
  *  1. Zero `levels_disconnected`: Full-height clear stairwell (`g.clearBox`) in the East Bridge Tower
- *     with 36 continuous solid-riser ashlar stone steps (1.40m wide, >= 2.80m headroom) connecting
- *     the street-level carriage vault & twin bridge towers (`0.0m`) to the 2F enclosed skybridge
- *     gallery & viewing pavilion (`3.60m`); South-to-North grand street vault archway (4.00m wide x
- *     3.00m central clear height) and all West/East tower portals hollowed via `g.clearBox` with
- *     zero glass in passage.
- *  2. Stone-Arch Skybridge Heritage & Nighttime Glow: Preserves rusticated limestone twin bridge
- *     towers, true curved barrel-vault stone street arch with projecting voussoirs and keystones,
- *     corbel-jettied 2F half-timber & carved stone gallery, blue-slate & terracotta-trimmed pitched
- *     roof with central bronze clock-bell cupola spire (`10.80m`), 12 warm-lit leaded-glass gallery
- *     windows (`glassPanes`), 6 heraldic bridge banners (`clothParts`), and nighttime cast-iron
- *     arch-pier wall sconces & gallery hanging lanterns.
- *  3. Real Named Movable Submeshes & Static Top-Level AtomicSpec: Central vault-crown windproof
- *     iron lantern (`skybridge_vault_lantern`, `swing`) and cupola bronze timekeeping bell
- *     (`skybridge_cupola_bell`, `swing`) resolvable via `handle.object3D.getObjectByName(node)`
- *     with real geometry buffers; top-level static `entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `atomicSpec`, `furnishingMeta`, and `kineticParts` pass `readAtomicSpec(entry)` without
- *     calling `build()`.
- *  4. Grounded Flush at y=0 (`bufMinY === 0`, `groundOffsetY === 0`), zero external IP names, zero emoji.
+ *     with continuous solid-riser ashlar stone steps connecting the street-level carriage vault & twin
+ *     bridge towers (`0.0m`) to the 2F enclosed skybridge gallery & viewing pavilion (`3.625m`).
+ *  2. Stone-Arch Skybridge Heritage & Relief: Rusticated limestone twin bridge towers with `steppedPier`
+ *     buttresses, arched tower portals (`archRing`), true curved barrel-vault stone street arch with
+ *     projecting voussoirs and bronze keystones, corbel-jettied 2F half-timber & carved stone gallery,
+ *     blue-slate & terracotta-trimmed pitched roof with exposed endgrain rafters and central bronze
+ *     clock-bell cupola spire, 12 warm-lit leaded-glass gallery windows (`glassPanes`), 6 heraldic
+ *     bridge banners (`clothParts`), and nighttime cast-iron arch-pier wall sconces & gallery lanterns.
+ *  3. Real Named Movable Submeshes & Static Top-Level AtomicSpec: `skybridge_vault_lantern` &
+ *     `skybridge_cupola_bell` resolvable via `handle.object3D.getObjectByName(node)`.
+ *  4. Grounded Flush at y=0 (`bufMinY === 0`, `groundOffsetY === 0`).
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_stone_arch_skybridge';
 
-const VS = 0.10;
-const W = 152;
-const H = 114;
-const D = 92;
+const VS = 0.0625;
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const MID_X = 76;
-const MID_Z = 46;
+const W = 244;
+const H = 183;
+const D = 148;
 
-const PLAN_A = 14;
-const PLAN_B = 138;
-const PLAN_C = 18;
-const PLAN_D = 74;
+const MID_X = 122;
+const MID_Z = 74;
 
-const ARCH_X0 = 56;
-const ARCH_X1 = 96; // 4.00m clear street carriage vault
+const PLAN_A = sc(14); // 22
+const PLAN_B = sc(138); // 221
+const PLAN_C = sc(18); // 29
+const PLAN_D = sc(74); // 118
+
+const ARCH_X0 = sc(56); // 90
+const ARCH_X1 = sc(96); // 154
 
 const GRADE = 0;
-const FLOOR2 = 36;     // 3.60m 2F skybridge gallery deck
-const EAVES = 66;      // 6.60m gallery eaves plate
-const RIDGE = 90;      // 9.00m pitched slate roof ridge
-const CUPOLA_TOP = 108; // 10.80m central bronze cupola spire finial
+const FLOOR2 = sc(36); // 58 (3.625m)
+const EAVES = sc(66); // 106 (6.625m)
+const RIDGE = sc(90); // 144 (9.00m)
+const CUPOLA_TOP = sc(108); // 173 (10.8125m)
 
-// Continuous interior ashlar stone staircase in East Bridge Tower: x = 114..128, ascending South (z=66, y=1) -> North (z=31, y=36)
-const ST_X0 = 114;
-const ST_X1 = 128;
+// Continuous interior ashlar stone staircase in East Bridge Tower
+const ST_X0 = sc(114); // 182
+const ST_X1 = sc(128); // 205
 
-const NOMINAL_CX = 76.0;
-const NOMINAL_CZ = 46.0;
+const NOMINAL_CX = 122.0;
+const NOMINAL_CZ = 74.0;
 
 function toM(cells) {
   return +(cells * VS).toFixed(4);
@@ -106,6 +103,28 @@ const PAL = Object.freeze({
   lanternWarm: 0xffd072,
 });
 
+// ---- Procedural surface shaders (`paint`) ----
+const P_STONE_DEEP = paint('ashlar', PAL.stoneDeep);
+const P_STONE_MID = paint('ashlar', PAL.stoneMid);
+const P_STONE_LT = paint('ashlar', PAL.stoneLight);
+const P_STONE_TRIM = paint('ashlar', PAL.stoneTrim);
+const P_COBBLE_DK = paint('ashlar', PAL.cobbleDark);
+const P_COBBLE_MID = paint('ashlar', PAL.cobbleMid);
+const P_COBBLE_LT = paint('ashlar', PAL.cobbleLight);
+const P_PLASTER = paint('plaster', PAL.plasterWarm);
+const P_OAK_DK = paint('timber', PAL.oakDark);
+const P_OAK_MID = paint('timber', PAL.oakMid);
+const P_PLANK_DECK = paint('timber', PAL.plankDeck);
+const P_ENDGRAIN = paint('endgrain', PAL.oakDark);
+const P_SLATE_DK = paint('tile', PAL.slateDark);
+const P_SLATE_MID = paint('tile', PAL.slateMid);
+const P_TERRACOTTA = paint('tile', PAL.terracottaTrim);
+const P_BRONZE_PAT = paint('metal', PAL.bronzePatina);
+const P_BRONZE_GOLD = paint('metal', PAL.bronzeGold);
+const P_IRON_DK = paint('metal', PAL.ironDark);
+const P_IRON_MID = paint('metal', PAL.ironMid);
+const P_LAMP = paint('glaze', PAL.lanternWarm);
+
 export const facadePlan = Object.freeze({
   a: PLAN_A,
   b: PLAN_B,
@@ -135,9 +154,9 @@ export const spec = Object.freeze({
   span: Object.freeze([W, H, D]),
   minY: 0,
   doorW: toM(ARCH_X1 - ARCH_X0),
-  doorH: toM(30),
+  doorH: toM(sc(30)),
   doorClearWidthM: toM(ARCH_X1 - ARCH_X0),
-  doorClearHeightM: toM(30),
+  doorClearHeightM: toM(sc(30)),
   tags: Object.freeze(['town_street', 'alley_corner', 'stone_skybridge', 'covered_passage']),
 });
 
@@ -151,15 +170,15 @@ export const interiorMeta = Object.freeze({
     cellY: 1,
     cellZ: PLAN_D,
     widthCells: ARCH_X1 - ARCH_X0,
-    heightCells: 30,
+    heightCells: sc(30),
   }),
   doorClearanceMeters: toM(ARCH_X1 - ARCH_X0),
   doorBaseY: 0,
   plan: Object.freeze({
-    minX: lx(PLAN_A + 3),
-    maxX: lx(PLAN_B - 3),
-    minZ: lz(PLAN_C + 3),
-    maxZ: lz(PLAN_D - 3),
+    minX: lx(PLAN_A + 5),
+    maxX: lx(PLAN_B - 5),
+    minZ: lz(PLAN_C + 5),
+    maxZ: lz(PLAN_D - 5),
     a: PLAN_A,
     b: PLAN_B,
     c: PLAN_C,
@@ -177,7 +196,7 @@ export const interiorMeta = Object.freeze({
       y: 0,
       z: lz(PLAN_D),
       clearWidthM: toM(ARCH_X1 - ARCH_X0),
-      clearHeightM: toM(30),
+      clearHeightM: toM(sc(30)),
     }),
     Object.freeze({
       id: 'north_street_vault_arch',
@@ -186,7 +205,7 @@ export const interiorMeta = Object.freeze({
       y: 0,
       z: lz(PLAN_C),
       clearWidthM: toM(ARCH_X1 - ARCH_X0),
-      clearHeightM: toM(30),
+      clearHeightM: toM(sc(30)),
     }),
     Object.freeze({
       id: 'west_tower_outer_portal',
@@ -194,8 +213,8 @@ export const interiorMeta = Object.freeze({
       x: lx(PLAN_A),
       y: 0,
       z: lz(MID_Z),
-      clearWidthM: toM(14),
-      clearHeightM: toM(25),
+      clearWidthM: toM(sc(14)),
+      clearHeightM: toM(sc(25)),
     }),
     Object.freeze({
       id: 'east_tower_outer_portal',
@@ -203,8 +222,8 @@ export const interiorMeta = Object.freeze({
       x: lx(PLAN_B),
       y: 0,
       z: lz(MID_Z),
-      clearWidthM: toM(14),
-      clearHeightM: toM(25),
+      clearWidthM: toM(sc(14)),
+      clearHeightM: toM(sc(25)),
     }),
   ]),
   stairs: Object.freeze([
@@ -212,8 +231,8 @@ export const interiorMeta = Object.freeze({
       id: 'east_bridge_tower_stone_stair',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: lx(121), y: 0, z: lz(66) }),
-      end: Object.freeze({ x: lx(121), y: ly(FLOOR2), z: lz(31) }),
+      start: Object.freeze({ x: lx(sc(121)), y: 0, z: lz(sc(66)) }),
+      end: Object.freeze({ x: lx(sc(121)), y: ly(FLOOR2), z: lz(sc(31)) }),
       widthM: toM(ST_X1 - ST_X0),
     }),
   ]),
@@ -223,11 +242,11 @@ export const interiorMeta = Object.freeze({
       name: '桥下跨街车马石拱通道',
       floor: 0,
       floorY: 0,
-      ceilingY: ly(32),
+      ceilingY: ly(sc(32)),
       openAir: false,
       bounds: Object.freeze({
         min: Object.freeze({ x: lx(ARCH_X0), y: 0, z: lz(PLAN_C) }),
-        max: Object.freeze({ x: lx(ARCH_X1), y: ly(32), z: lz(PLAN_D) }),
+        max: Object.freeze({ x: lx(ARCH_X1), y: ly(sc(32)), z: lz(PLAN_D) }),
       }),
     }),
     Object.freeze({
@@ -235,11 +254,11 @@ export const interiorMeta = Object.freeze({
       name: '西翼桥塔值守与路税室',
       floor: 0,
       floorY: 0,
-      ceilingY: ly(34),
+      ceilingY: ly(sc(34)),
       openAir: false,
       bounds: Object.freeze({
-        min: Object.freeze({ x: lx(18), y: 0, z: lz(22) }),
-        max: Object.freeze({ x: lx(52), y: ly(34), z: lz(70) }),
+        min: Object.freeze({ x: lx(sc(18)), y: 0, z: lz(sc(22)) }),
+        max: Object.freeze({ x: lx(sc(52)), y: ly(sc(34)), z: lz(sc(70)) }),
       }),
     }),
     Object.freeze({
@@ -247,11 +266,11 @@ export const interiorMeta = Object.freeze({
       name: '东翼桥塔石阶登楼厅',
       floor: 0,
       floorY: 0,
-      ceilingY: ly(34),
+      ceilingY: ly(sc(34)),
       openAir: false,
       bounds: Object.freeze({
-        min: Object.freeze({ x: lx(100), y: 0, z: lz(22) }),
-        max: Object.freeze({ x: lx(134), y: ly(34), z: lz(70) }),
+        min: Object.freeze({ x: lx(sc(100)), y: 0, z: lz(sc(22)) }),
+        max: Object.freeze({ x: lx(sc(134)), y: ly(sc(34)), z: lz(sc(70)) }),
       }),
     }),
     Object.freeze({
@@ -262,8 +281,8 @@ export const interiorMeta = Object.freeze({
       ceilingY: ly(EAVES),
       openAir: false,
       bounds: Object.freeze({
-        min: Object.freeze({ x: lx(16), y: ly(FLOOR2), z: lz(20) }),
-        max: Object.freeze({ x: lx(136), y: ly(EAVES), z: lz(72) }),
+        min: Object.freeze({ x: lx(sc(16)), y: ly(FLOOR2), z: lz(sc(20)) }),
+        max: Object.freeze({ x: lx(sc(136)), y: ly(EAVES), z: lz(sc(72)) }),
       }),
     }),
   ]),
@@ -276,7 +295,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([1, 0, 0]),
     speed: 1.3,
     amplitude: 0.14,
-    pivot: Object.freeze([lx(MID_X), ly(32), lz(PLAN_D - 2)]),
+    pivot: Object.freeze([lx(MID_X), ly(sc(32)), lz(PLAN_D - 3)]),
   }),
   Object.freeze({
     node: BELL_NODE,
@@ -284,7 +303,7 @@ export const kineticParts = Object.freeze([
     axis: Object.freeze([0, 0, 1]),
     speed: 0.85,
     amplitude: 0.22,
-    pivot: Object.freeze([lx(MID_X), ly(97), lz(MID_Z)]),
+    pivot: Object.freeze([lx(MID_X), ly(sc(97)), lz(MID_Z)]),
   }),
 ]);
 
@@ -313,40 +332,40 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_skybridge_street_vault',
-      [lx(MID_X), 0, lz(PLAN_D + 8)],
+      [lx(MID_X), 0, lz(PLAN_D + sc(8))],
       [lx(MID_X), 0, lz(PLAN_D)],
-      [lx(MID_X), 0, lz(PLAN_D + 12)]
+      [lx(MID_X), 0, lz(PLAN_D + sc(12))]
     ),
     makeSocket(
       'sock_bridge_toll_desk',
-      [lx(42), 0, lz(38)],
-      [lx(34), 0, lz(38)],
-      [lx(46), 0, lz(38)]
+      [lx(sc(42)), 0, lz(sc(38))],
+      [lx(sc(34)), 0, lz(sc(38))],
+      [lx(sc(46)), 0, lz(sc(38))]
     ),
     makeSocket(
       'sock_bridge_clockwork_bench',
-      [lx(MID_X), ly(FLOOR2), lz(44)],
-      [lx(MID_X), ly(FLOOR2), lz(34)],
-      [lx(MID_X), ly(FLOOR2), lz(48)]
+      [lx(MID_X), ly(FLOOR2), lz(sc(44))],
+      [lx(MID_X), ly(FLOOR2), lz(sc(34))],
+      [lx(MID_X), ly(FLOOR2), lz(sc(48))]
     ),
     makeSocket(
       'sock_skybridge_keeper_chest',
-      [lx(34), 0, lz(58)],
-      [lx(26), 0, lz(64)],
-      [lx(38), 0, lz(54)]
+      [lx(sc(34)), 0, lz(sc(58))],
+      [lx(sc(26)), 0, lz(sc(64))],
+      [lx(sc(38)), 0, lz(sc(54))]
     ),
     makeSocket(
       'sock_vault_lantern',
-      [lx(MID_X), 0, lz(PLAN_D + 6)],
-      [lx(MID_X), ly(28), lz(PLAN_D - 2)],
-      [lx(MID_X), 0, lz(PLAN_D + 10)],
+      [lx(MID_X), 0, lz(PLAN_D + sc(6))],
+      [lx(MID_X), ly(sc(28)), lz(PLAN_D - 3)],
+      [lx(MID_X), 0, lz(PLAN_D + sc(10))],
       LANTERN_NODE
     ),
     makeSocket(
       'sock_cupola_bell',
       [lx(MID_X), ly(FLOOR2), lz(MID_Z)],
-      [lx(MID_X), ly(93), lz(MID_Z)],
-      [lx(MID_X), ly(FLOOR2), lz(MID_Z + 4)],
+      [lx(MID_X), ly(sc(93)), lz(MID_Z)],
+      [lx(MID_X), ly(FLOOR2), lz(MID_Z + sc(4))],
       BELL_NODE
     ),
   ]),
@@ -365,20 +384,20 @@ export const atomicSpec = Object.freeze({
       id: 'counter_bridge_toll_desk',
       kind: 'counter',
       socket: 'sock_bridge_toll_desk',
-      at: Object.freeze([lx(34), 0, lz(38)]),
+      at: Object.freeze([lx(sc(34)), 0, lz(sc(38))]),
     }),
     Object.freeze({
       id: 'station_bridge_clockwork_bench',
       kind: 'station',
       domain: 'crafting',
       socket: 'sock_bridge_clockwork_bench',
-      at: Object.freeze([lx(MID_X), ly(FLOOR2), lz(34)]),
+      at: Object.freeze([lx(MID_X), ly(FLOOR2), lz(sc(34))]),
     }),
     Object.freeze({
       id: 'storage_skybridge_keeper_chest',
       kind: 'storage',
       socket: 'sock_skybridge_keeper_chest',
-      at: Object.freeze([lx(26), 0, lz(64)]),
+      at: Object.freeze([lx(sc(26)), 0, lz(sc(64))]),
       slots: 20,
       accepts: Object.freeze(['material', 'tool', 'consumable']),
     }),
@@ -387,45 +406,45 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: LANTERN_NODE,
       socket: 'sock_vault_lantern',
-      at: Object.freeze([lx(MID_X), ly(28), lz(PLAN_D - 2)]),
+      at: Object.freeze([lx(MID_X), ly(sc(28)), lz(PLAN_D - 3)]),
     }),
     Object.freeze({
       id: 'control_cupola_bell',
       kind: 'control',
       node: BELL_NODE,
       socket: 'sock_cupola_bell',
-      at: Object.freeze([lx(MID_X), ly(93), lz(MID_Z)]),
+      at: Object.freeze([lx(MID_X), ly(sc(93)), lz(MID_Z)]),
     }),
   ]),
 });
 
 const GLASS_PANES = Object.freeze([
   // 2F South skybridge gallery leaded-glass windows
-  Object.freeze({ position: Object.freeze([lx(28), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
-  Object.freeze({ position: Object.freeze([lx(48), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
-  Object.freeze({ position: Object.freeze([lx(66), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd680 }),
-  Object.freeze({ position: Object.freeze([lx(86), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd680 }),
-  Object.freeze({ position: Object.freeze([lx(104), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
-  Object.freeze({ position: Object.freeze([lx(124), ly(FLOOR2 + 15), lz(PLAN_D + 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(sc(28)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(sc(48)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(sc(66)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd680 }),
+  Object.freeze({ position: Object.freeze([lx(sc(86)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd680 }),
+  Object.freeze({ position: Object.freeze([lx(sc(104)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(sc(124)), ly(FLOOR2 + sc(15)), lz(PLAN_D + 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
   // 2F North skybridge gallery windows
-  Object.freeze({ position: Object.freeze([lx(36), ly(FLOOR2 + 15), lz(PLAN_C - 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
-  Object.freeze({ position: Object.freeze([lx(66), ly(FLOOR2 + 15), lz(PLAN_C - 2)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
-  Object.freeze({ position: Object.freeze([lx(86), ly(FLOOR2 + 15), lz(PLAN_C - 2)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
-  Object.freeze({ position: Object.freeze([lx(116), ly(FLOOR2 + 15), lz(PLAN_C - 2)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
+  Object.freeze({ position: Object.freeze([lx(sc(36)), ly(FLOOR2 + sc(15)), lz(PLAN_C - 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
+  Object.freeze({ position: Object.freeze([lx(sc(66)), ly(FLOOR2 + sc(15)), lz(PLAN_C - 3)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
+  Object.freeze({ position: Object.freeze([lx(sc(86)), ly(FLOOR2 + sc(15)), lz(PLAN_C - 3)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
+  Object.freeze({ position: Object.freeze([lx(sc(116)), ly(FLOOR2 + sc(15)), lz(PLAN_C - 3)]), size: Object.freeze([1.0, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc864 }),
   // 2F West & East oriel gable windows
-  Object.freeze({ position: Object.freeze([lx(PLAN_A - 2), ly(FLOOR2 + 15), lz(MID_Z)]), size: Object.freeze([0.08, 1.2, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
-  Object.freeze({ position: Object.freeze([lx(PLAN_B + 2), ly(FLOOR2 + 15), lz(MID_Z)]), size: Object.freeze([0.08, 1.2, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(PLAN_A - 3), ly(FLOOR2 + sc(15)), lz(MID_Z)]), size: Object.freeze([0.08, 1.2, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
+  Object.freeze({ position: Object.freeze([lx(PLAN_B + 3), ly(FLOOR2 + sc(15)), lz(MID_Z)]), size: Object.freeze([0.08, 1.2, 1.4]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd072 }),
 ]);
 
 const CLOTH_PARTS = Object.freeze([
   // South skybridge heraldic banners flanking the central arch & pavilion
-  Object.freeze({ position: Object.freeze([lx(38), ly(54), lz(PLAN_D + 4)]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerNavy, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(76), ly(54), lz(PLAN_D + 4)]), size: Object.freeze([0.85, 1.7, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(114), ly(54), lz(PLAN_D + 4)]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerNavy, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(sc(38)), ly(sc(54)), lz(PLAN_D + sc(4))]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerNavy, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(MID_X), ly(sc(54)), lz(PLAN_D + sc(4))]), size: Object.freeze([0.85, 1.7, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(sc(114)), ly(sc(54)), lz(PLAN_D + sc(4))]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerNavy, pin: 'top' }),
   // North skybridge banners
-  Object.freeze({ position: Object.freeze([lx(52), ly(54), lz(PLAN_C - 4)]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerCrimson, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(76), ly(54), lz(PLAN_C - 4)]), size: Object.freeze([0.85, 1.7, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(100), ly(54), lz(PLAN_C - 4)]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerCrimson, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(sc(52)), ly(sc(54)), lz(PLAN_C - sc(4))]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerCrimson, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(MID_X), ly(sc(54)), lz(PLAN_C - sc(4))]), size: Object.freeze([0.85, 1.7, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGold, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(sc(100)), ly(sc(54)), lz(PLAN_C - sc(4))]), size: Object.freeze([0.75, 1.6, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerCrimson, pin: 'top' }),
 ]);
 
 function hash3(x, y, z) {
@@ -435,288 +454,346 @@ function hash3(x, y, z) {
 }
 
 function buildStreetAndFoundations(g) {
-  // Continuous ground-level granite foundation & cobble street lane (y = 0)
-  g.box(10, 0, 12, 142, 0, 80, PAL.stoneMid);
-  for (let x = ARCH_X0 - 2; x <= ARCH_X1 + 2; x += 4) {
-    for (let z = 12; z <= 80; z += 4) {
+  const fX0 = sc(10);
+  const fX1 = sc(142);
+  const fZ0 = sc(12);
+  const fZ1 = sc(80);
+  g.box(fX0, 0, fZ0, fX1, 0, fZ1, P_STONE_MID);
+  for (let x = ARCH_X0 - 3; x <= ARCH_X1 + 3; x += 6) {
+    for (let z = fZ0; z <= fZ1; z += 6) {
       const n = hash3(x >> 2, 0, z >> 2);
-      const col = n < 0.30 ? PAL.cobbleDark : n < 0.72 ? PAL.cobbleMid : PAL.cobbleLight;
-      g.box(x, 0, z, Math.min(ARCH_X1 + 2, x + 3), 0, Math.min(80, z + 3), col);
+      const col = n < 0.30 ? P_COBBLE_DK : n < 0.72 ? P_COBBLE_MID : P_COBBLE_LT;
+      g.box(x, 0, z, Math.min(ARCH_X1 + 3, x + 5), 0, Math.min(fZ1, z + 5), col);
     }
   }
   // Raised granite curb stones flanking the street lane
-  g.box(ARCH_X0 - 2, 0, 12, ARCH_X0 - 1, 1, 80, PAL.stoneTrim);
-  g.box(ARCH_X1 + 1, 0, 12, ARCH_X1 + 2, 1, 80, PAL.stoneTrim);
+  g.box(ARCH_X0 - 3, 0, fZ0, ARCH_X0 - 1, 1, fZ1, P_STONE_TRIM);
+  g.box(ARCH_X1 + 1, 0, fZ0, ARCH_X1 + 3, 1, fZ1, P_STONE_TRIM);
 }
 
 function buildTwinBridgeTowersAndVault(g) {
-  // West Bridge Tower (x = 14..56) and East Bridge Tower (x = 96..138), z = 18..74, y = 1..34
   const towers = [
     { x0: PLAN_A, x1: ARCH_X0 },
     { x0: ARCH_X1, x1: PLAN_B },
   ];
+  const yTowerTop = sc(34); // 54
 
   for (const t of towers) {
-    // Rusticated ashlar stone tower walls (y = 1..34)
-    g.box(t.x0, 1, PLAN_C, t.x1, 34, PLAN_C + 2, PAL.stoneMid);
-    g.box(t.x0, 1, PLAN_D - 2, t.x1, 34, PLAN_D, PAL.stoneMid);
-    g.box(t.x0, 1, PLAN_C, t.x0 + 2, 34, PLAN_D, PAL.stoneMid);
-    g.box(t.x1 - 2, 1, PLAN_C, t.x1, 34, PLAN_D, PAL.stoneMid);
+    // Rusticated ashlar stone tower walls
+    g.box(t.x0, 1, PLAN_C, t.x1, yTowerTop, PLAN_C + 4, P_STONE_MID);
+    g.box(t.x0, 1, PLAN_D - 4, t.x1, yTowerTop, PLAN_D, P_STONE_MID);
+    g.box(t.x0, 1, PLAN_C, t.x0 + 4, yTowerTop, PLAN_D, P_STONE_MID);
+    g.box(t.x1 - 4, 1, PLAN_C, t.x1, yTowerTop, PLAN_D, P_STONE_MID);
 
     // Horizontal ashlar plinth & stringcourse trim bands
-    for (const ty of [1, 2, 10, 22, 33, 34]) {
-      const col = (ty <= 2) ? PAL.stoneDeep : PAL.stoneTrim;
-      g.box(t.x0 - 1, ty, PLAN_C - 1, t.x1 + 1, ty, PLAN_C + 2, col);
-      g.box(t.x0 - 1, ty, PLAN_D - 2, t.x1 + 1, ty, PLAN_D + 1, col);
-      g.box(t.x0 - 1, ty, PLAN_C - 1, t.x0 + 2, ty, PLAN_D + 1, col);
-      g.box(t.x1 - 2, ty, PLAN_C - 1, t.x1 + 1, ty, PLAN_D + 1, col);
-    }
-
-    // Corner stepped stone pilasters
-    for (const [cx, cz] of [[t.x0 - 1, PLAN_C - 1], [t.x1 - 1, PLAN_C - 1], [t.x0 - 1, PLAN_D - 1], [t.x1 - 1, PLAN_D - 1]]) {
-      g.box(cx, 1, cz, cx + 2, 34, cz + 2, PAL.stoneLight);
+    for (const tyRaw of [1, 2, 10, 22, 33, 34]) {
+      const ty = sc(tyRaw);
+      const col = (tyRaw <= 2) ? P_STONE_DEEP : P_STONE_TRIM;
+      g.box(t.x0 - 1, ty, PLAN_C - 1, t.x1 + 1, ty + 1, PLAN_C + 4, col);
+      g.box(t.x0 - 1, ty, PLAN_D - 4, t.x1 + 1, ty + 1, PLAN_D + 1, col);
+      g.box(t.x0 - 1, ty, PLAN_C - 1, t.x0 + 4, ty + 1, PLAN_D + 1, col);
+      g.box(t.x1 - 4, ty, PLAN_C - 1, t.x1 + 1, ty + 1, PLAN_D + 1, col);
     }
 
     // Interior 1F dressed flagstone floor (y = 0)
-    g.box(t.x0 + 3, 0, PLAN_C + 3, t.x1 - 3, 0, PLAN_D - 3, PAL.stoneLight);
+    g.box(t.x0 + 5, 0, PLAN_C + 5, t.x1 - 5, 0, PLAN_D - 5, P_STONE_LT);
   }
 
-  // Grand Barrel-Vaulted Stone Street Arch Spanning x = ARCH_X0..ARCH_X1 (56..96), z = PLAN_C..PLAN_D
-  // Spandrel stone masonry from y = 20..35, with curved elliptical intrados rising from y = 20 at piers to y = 33 at MID_X
-  const halfSpan = (ARCH_X1 - ARCH_X0) * 0.5; // 20
+  // Architectural Relief: Stepped Corner & Arch-Flanking Buttresses (`steppedPier`)
+  const southWall = wallFrame(g, 'front', PLAN_D);
+  const northWall = wallFrame(g, 'rear', PLAN_C);
+  for (const px of [PLAN_A + 3, ARCH_X0 - 3, ARCH_X1 + 3, PLAN_B - 3]) {
+    steppedPier(southWall, {
+      center: px,
+      base: 0,
+      spring: FLOOR2 - 6,
+      half: 4,
+      stone: P_STONE_LT,
+      trim: P_STONE_TRIM,
+    });
+    steppedPier(northWall, {
+      center: px,
+      base: 0,
+      spring: FLOOR2 - 6,
+      half: 4,
+      stone: P_STONE_LT,
+      trim: P_STONE_TRIM,
+    });
+  }
+
+  // Grand Barrel-Vaulted Stone Street Arch Spanning x = ARCH_X0..ARCH_X1, z = PLAN_C..PLAN_D
+  const halfSpan = (ARCH_X1 - ARCH_X0) * 0.5; // 32
+  const archBaseY = sc(20); // 32
+  const archRise = sc(13); // 21
   for (let x = ARCH_X0; x <= ARCH_X1; x++) {
-    const dx = (x - MID_X) / halfSpan; // -1..1
-    const archY = Math.round(20 + 13 * Math.sqrt(Math.max(0, 1 - dx * dx)));
+    const dx = (x - MID_X) / halfSpan;
+    const archY = Math.round(archBaseY + archRise * Math.sqrt(Math.max(0, 1 - dx * dx)));
     for (let y = archY; y <= FLOOR2 - 1; y++) {
-      const isVoussoir = y <= archY + 2;
+      const isVoussoir = y <= archY + 3;
       for (let z = PLAN_C; z <= PLAN_D; z++) {
         const isFace = z === PLAN_C || z === PLAN_D;
-        g.set(x, y, z, isVoussoir ? (isFace ? PAL.stoneTrim : PAL.stoneLight) : PAL.stoneMid);
+        const fn = isVoussoir ? (isFace ? P_STONE_TRIM : P_STONE_LT) : P_STONE_MID;
+        g.set(x, y, z, fn(x, y, z));
       }
       // Projecting South & North voussoir arch ring relief
       if (isVoussoir) {
-        g.set(x, y, PLAN_D + 1, PAL.stoneTrim);
-        g.set(x, y, PLAN_C - 1, PAL.stoneTrim);
+        g.set(x, y, PLAN_D + 1, P_STONE_TRIM(x, y, PLAN_D + 1));
+        g.set(x, y, PLAN_D + 2, P_STONE_TRIM(x, y, PLAN_D + 2));
+        g.set(x, y, PLAN_C - 1, P_STONE_TRIM(x, y, PLAN_C - 1));
+        g.set(x, y, PLAN_C - 2, P_STONE_TRIM(x, y, PLAN_C - 2));
       }
     }
   }
   // Carved central bronze-accented keystones on South & North arch crowns
-  g.box(MID_X - 2, 31, PLAN_D + 1, MID_X + 2, 35, PLAN_D + 2, PAL.stoneTrim);
-  g.box(MID_X - 1, 32, PLAN_D + 2, MID_X + 1, 34, PLAN_D + 2, PAL.bronzeGold, MAT_METAL);
-  g.box(MID_X - 2, 31, PLAN_C - 2, MID_X + 2, 35, PLAN_C - 1, PAL.stoneTrim);
-  g.box(MID_X - 1, 32, PLAN_C - 2, MID_X + 1, 34, PLAN_C - 2, PAL.bronzeGold, MAT_METAL);
+  g.box(MID_X - 3, sc(31), PLAN_D + 1, MID_X + 3, sc(35), PLAN_D + 3, P_STONE_TRIM);
+  g.box(MID_X - 2, sc(32), PLAN_D + 3, MID_X + 2, sc(34), PLAN_D + 4, P_BRONZE_GOLD, MAT_METAL);
+  g.box(MID_X - 3, sc(31), PLAN_C - 3, MID_X + 3, sc(35), PLAN_C - 1, P_STONE_TRIM);
+  g.box(MID_X - 2, sc(32), PLAN_C - 4, MID_X + 2, sc(34), PLAN_C - 3, P_BRONZE_GOLD, MAT_METAL);
 }
 
 function buildSkybridgeGalleryRoofAndCupola(g) {
-  // 2F Jettied Stone Corbel Brackets (y = 33..35)
-  for (let x = PLAN_A; x <= PLAN_B; x += 8) {
-    g.box(x, 33, PLAN_D + 1, x + 2, 35, PLAN_D + 2, PAL.stoneLight);
-    g.box(x, 33, PLAN_C - 2, x + 2, 35, PLAN_C - 1, PAL.stoneLight);
+  // 2F Jettied Stone Corbel Brackets
+  for (let x = PLAN_A; x <= PLAN_B; x += 12) {
+    g.box(x, FLOOR2 - 5, PLAN_D + 1, x + 3, FLOOR2 - 1, PLAN_D + 4, P_STONE_LT);
+    g.box(x, FLOOR2 - 5, PLAN_C - 4, x + 3, FLOOR2 - 1, PLAN_C - 1, P_STONE_LT);
   }
-  for (let z = PLAN_C; z <= PLAN_D; z += 8) {
-    g.box(PLAN_A - 2, 33, z, PLAN_A - 1, 35, z + 2, PAL.stoneLight);
-    g.box(PLAN_B + 1, 33, z, PLAN_B + 2, 35, z + 2, PAL.stoneLight);
-  }
-
-  // Continuous 2F Skybridge Gallery Deck Slab (y = 35..36, x = 12..140, z = 16..76)
-  g.box(PLAN_A - 2, FLOOR2 - 1, PLAN_C - 2, PLAN_B + 2, FLOOR2 - 1, PLAN_D + 2, PAL.oakDark);
-  g.box(PLAN_A - 2, FLOOR2, PLAN_C - 2, PLAN_B + 2, FLOOR2, PLAN_D + 2, PAL.plankDeck);
-  for (let x = PLAN_A; x <= PLAN_B; x += 8) {
-    g.box(x, FLOOR2, PLAN_C - 2, x, FLOOR2, PLAN_D + 2, PAL.oakMid);
+  for (let z = PLAN_C; z <= PLAN_D; z += 12) {
+    g.box(PLAN_A - 4, FLOOR2 - 5, z, PLAN_A - 1, FLOOR2 - 1, z + 3, P_STONE_LT);
+    g.box(PLAN_B + 1, FLOOR2 - 5, z, PLAN_B + 4, FLOOR2 - 1, z + 3, P_STONE_LT);
   }
 
-  // 2F Half-Timber & Carved Stone Parapet Gallery Walls (y = 37..65)
-  // Lower carved stone gallery wainscot (y = 37..44)
-  g.box(PLAN_A - 2, FLOOR2 + 1, PLAN_C - 2, PLAN_B + 2, FLOOR2 + 8, PLAN_C, PAL.stoneLight);
-  g.box(PLAN_A - 2, FLOOR2 + 1, PLAN_D, PLAN_B + 2, FLOOR2 + 8, PLAN_D + 2, PAL.stoneLight);
-  g.box(PLAN_A - 2, FLOOR2 + 1, PLAN_C - 2, PLAN_A, FLOOR2 + 8, PLAN_D + 2, PAL.stoneLight);
-  g.box(PLAN_B, FLOOR2 + 1, PLAN_C - 2, PLAN_B + 2, FLOOR2 + 8, PLAN_D + 2, PAL.stoneLight);
+  // Continuous 2F Skybridge Gallery Deck Slab
+  const gA = PLAN_A - 3;
+  const gB = PLAN_B + 3;
+  const gC = PLAN_C - 3;
+  const gD = PLAN_D + 3;
+  g.box(gA, FLOOR2 - 2, gC, gB, FLOOR2 - 1, gD, P_OAK_DK);
+  g.box(gA, FLOOR2, gC, gB, FLOOR2, gD, P_PLANK_DECK);
+  for (let x = PLAN_A; x <= PLAN_B; x += 12) {
+    g.box(x, FLOOR2, gC, x + 1, FLOOR2, gD, P_OAK_MID);
+  }
 
-  // Upper 2F warm plaster & timber-framed gallery walls (y = 45..65)
-  g.box(PLAN_A - 2, FLOOR2 + 9, PLAN_C - 2, PLAN_B + 2, EAVES - 1, PLAN_C, PAL.plasterWarm);
-  g.box(PLAN_A - 2, FLOOR2 + 9, PLAN_D, PLAN_B + 2, EAVES - 1, PLAN_D + 2, PAL.plasterWarm);
-  g.box(PLAN_A - 2, FLOOR2 + 9, PLAN_C - 2, PLAN_A, EAVES - 1, PLAN_D + 2, PAL.plasterWarm);
-  g.box(PLAN_B, FLOOR2 + 9, PLAN_C - 2, PLAN_B + 2, EAVES - 1, PLAN_D + 2, PAL.plasterWarm);
+  // 2F Half-Timber & Carved Stone Parapet Gallery Walls
+  const yWain = FLOOR2 + sc(8); // 71
+  g.box(gA, FLOOR2 + 1, gC, gB, yWain, gC + 3, P_STONE_LT);
+  g.box(gA, FLOOR2 + 1, gD - 3, gB, yWain, gD, P_STONE_LT);
+  g.box(gA, FLOOR2 + 1, gC, gA + 3, yWain, gD, P_STONE_LT);
+  g.box(gB - 3, FLOOR2 + 1, gC, gB, yWain, gD, P_STONE_LT);
+
+  // Upper 2F warm plaster & timber-framed gallery walls
+  g.box(gA, yWain + 1, gC, gB, EAVES - 1, gC + 3, P_PLASTER);
+  g.box(gA, yWain + 1, gD - 3, gB, EAVES - 1, gD, P_PLASTER);
+  g.box(gA, yWain + 1, gC, gA + 3, EAVES - 1, gD, P_PLASTER);
+  g.box(gB - 3, yWain + 1, gC, gB, EAVES - 1, gD, P_PLASTER);
 
   // Horizontal & vertical oak framing on 2F gallery
-  for (const ry of [FLOOR2 + 9, EAVES - 2, EAVES - 1]) {
-    g.box(PLAN_A - 2, ry, PLAN_C - 2, PLAN_B + 2, ry, PLAN_C, PAL.oakDark);
-    g.box(PLAN_A - 2, ry, PLAN_D, PLAN_B + 2, ry, PLAN_D + 2, PAL.oakDark);
-    g.box(PLAN_A - 2, ry, PLAN_C - 2, PLAN_A, ry, PLAN_D + 2, PAL.oakDark);
-    g.box(PLAN_B, ry, PLAN_C - 2, PLAN_B + 2, ry, PLAN_D + 2, PAL.oakDark);
+  for (const ry of [yWain + 1, EAVES - 3, EAVES - 1]) {
+    g.box(gA, ry, gC, gB, ry + 1, gC + 3, P_OAK_DK);
+    g.box(gA, ry, gD - 3, gB, ry + 1, gD, P_OAK_DK);
+    g.box(gA, ry, gC, gA + 3, ry + 1, gD, P_OAK_DK);
+    g.box(gB - 3, ry, gC, gB, ry + 1, gD, P_OAK_DK);
   }
-  for (let x = PLAN_A - 2; x <= PLAN_B + 2; x += 12) {
-    g.box(x, FLOOR2 + 9, PLAN_C - 2, Math.min(PLAN_B + 2, x + 1), EAVES - 1, PLAN_C, PAL.oakDark);
-    g.box(x, FLOOR2 + 9, PLAN_D, Math.min(PLAN_B + 2, x + 1), EAVES - 1, PLAN_D + 2, PAL.oakDark);
+  for (let x = gA; x <= gB; x += 18) {
+    g.box(x, yWain + 1, gC, Math.min(gB, x + 2), EAVES - 1, gC + 3, P_OAK_DK);
+    g.box(x, yWain + 1, gD - 3, Math.min(gB, x + 2), EAVES - 1, gD, P_OAK_DK);
   }
 
   // Carve 2F Leaded-Glass Gallery Window Openings matching GLASS_PANES
-  for (const [wx, hw] of [[28, 5], [48, 5], [66, 6], [86, 6], [104, 5], [124, 5]]) {
-    g.clearBox(wx - hw, FLOOR2 + 9, PLAN_D, wx + hw, FLOOR2 + 21, PLAN_D + 2);
-    g.box(wx - hw - 1, FLOOR2 + 8, PLAN_D, wx + hw + 1, FLOOR2 + 8, PLAN_D + 3, PAL.stoneTrim);
-    g.box(wx - hw - 1, FLOOR2 + 22, PLAN_D, wx + hw + 1, FLOOR2 + 22, PLAN_D + 3, PAL.oakDark);
+  const winY0 = FLOOR2 + sc(9);
+  const winY1 = FLOOR2 + sc(21);
+  for (const [wxRaw, hwRaw] of [[28, 5], [48, 5], [66, 6], [86, 6], [104, 5], [124, 5]]) {
+    const wx = sc(wxRaw);
+    const hw = sc(hwRaw);
+    g.clearBox(wx - hw, winY0, gD - 4, wx + hw, winY1, gD + 1);
+    g.box(wx - hw - 2, winY0 - 2, gD - 3, wx + hw + 2, winY0 - 1, gD + 2, P_STONE_TRIM);
+    g.box(wx - hw - 2, winY1 + 1, gD - 3, wx + hw + 2, winY1 + 2, gD + 2, P_OAK_DK);
+    g.box(wx, winY0, gD - 1, wx, winY1, gD - 1, P_OAK_DK);
   }
-  for (const [wx, hw] of [[36, 5], [66, 6], [86, 6], [116, 5]]) {
-    g.clearBox(wx - hw, FLOOR2 + 9, PLAN_C - 2, wx + hw, FLOOR2 + 21, PLAN_C);
-    g.box(wx - hw - 1, FLOOR2 + 8, PLAN_C - 3, wx + hw + 1, FLOOR2 + 8, PLAN_C, PAL.stoneTrim);
-    g.box(wx - hw - 1, FLOOR2 + 22, PLAN_C - 3, wx + hw + 1, FLOOR2 + 22, PLAN_C, PAL.oakDark);
+  for (const [wxRaw, hwRaw] of [[36, 5], [66, 6], [86, 6], [116, 5]]) {
+    const wx = sc(wxRaw);
+    const hw = sc(hwRaw);
+    g.clearBox(wx - hw, winY0, gC - 1, wx + hw, winY1, gC + 4);
+    g.box(wx - hw - 2, winY0 - 2, gC - 2, wx + hw + 2, winY0 - 1, gC + 3, P_STONE_TRIM);
+    g.box(wx - hw - 2, winY1 + 1, gC - 2, wx + hw + 2, winY1 + 2, gC + 3, P_OAK_DK);
+    g.box(wx, winY0, gC + 1, wx, winY1, gC + 1, P_OAK_DK);
   }
-  g.clearBox(PLAN_A - 2, FLOOR2 + 9, MID_Z - 7, PLAN_A, FLOOR2 + 21, MID_Z + 7);
-  g.box(PLAN_A - 3, FLOOR2 + 8, MID_Z - 8, PLAN_A, FLOOR2 + 8, MID_Z + 8, PAL.stoneTrim);
-  g.clearBox(PLAN_B, FLOOR2 + 9, MID_Z - 7, PLAN_B + 2, FLOOR2 + 21, MID_Z + 7);
-  g.box(PLAN_B, FLOOR2 + 8, MID_Z - 8, PLAN_B + 3, FLOOR2 + 8, MID_Z + 8, PAL.stoneTrim);
+  const orielHw = sc(7);
+  g.clearBox(gA - 1, winY0, MID_Z - orielHw, gA + 4, winY1, MID_Z + orielHw);
+  g.box(gA - 2, winY0 - 2, MID_Z - orielHw - 2, gA + 3, winY0 - 1, MID_Z + orielHw + 2, P_STONE_TRIM);
+  g.clearBox(gB - 4, winY0, MID_Z - orielHw, gB + 1, winY1, MID_Z + orielHw);
+  g.box(gB - 3, winY0 - 2, MID_Z - orielHw - 2, gB + 2, winY0 - 1, MID_Z + orielHw + 2, P_STONE_TRIM);
 
-  // Pitched Blue-Slate & Terracotta-Trimmed Bridge Roof (y = EAVES..RIDGE)
-  const roofHalfZ = 34; // z = 12..80 at eaves
-  const roofH = RIDGE - EAVES; // 24
+  // Exposed endgrain rafter tails under North & South gallery eaves
+  const roofHalfZ = sc(34); // 54
+  const rx0 = PLAN_A - sc(5);
+  const rx1 = PLAN_B + sc(5);
+  for (let rx = rx0 + 6; rx <= rx1 - 6; rx += 10) {
+    g.box(rx, EAVES - 2, MID_Z - roofHalfZ + 2, rx + 1, EAVES - 1, gC, P_ENDGRAIN);
+    g.box(rx, EAVES - 2, gD, rx + 1, EAVES - 1, MID_Z + roofHalfZ - 2, P_ENDGRAIN);
+  }
+
+  // Pitched Blue-Slate & Terracotta-Trimmed Bridge Roof (solid core above EAVES for clean vertex count)
+  const roofH = RIDGE - EAVES; // 38
   for (let dy = 0; dy <= roofH; dy++) {
     const y = EAVES + dy;
     const inset = Math.floor((dy * roofHalfZ) / roofH);
     const z0 = (MID_Z - roofHalfZ) + inset;
     const z1 = (MID_Z + roofHalfZ) - inset;
-    const x0 = PLAN_A - 5;
-    const x1 = PLAN_B + 5;
-    const tileCol = dy < 3 ? PAL.terracottaTrim : (dy % 2 === 0 ? PAL.slateMid : PAL.slateDark);
+    const tileCol = dy < 4 ? P_TERRACOTTA : (dy % 3 === 0 ? P_SLATE_MID : P_SLATE_DK);
 
-    g.box(x0, y, z0, x1, y, Math.min(z1, z0 + 1), tileCol);
-    g.box(x0, y, Math.max(z0, z1 - 1), x1, y, z1, tileCol);
+    g.box(rx0, y, z0, rx1, y, z1, tileCol);
 
-    if (z0 + 2 <= z1 - 2) {
-      g.box(PLAN_A - 2, y, z0 + 2, PLAN_A - 1, y, z1 - 2, PAL.plasterWarm);
-      g.box(PLAN_B + 1, y, z0 + 2, PLAN_B + 2, y, z1 - 2, PAL.plasterWarm);
+    if (z0 + 3 <= z1 - 3) {
+      g.box(gA, y, z0 + 3, gA + 2, y, z1 - 3, P_PLASTER);
+      g.box(gB - 2, y, z0 + 3, gB, y, z1 - 3, P_PLASTER);
     }
   }
   // Terracotta ridge crest
-  g.box(PLAN_A - 6, RIDGE, MID_Z - 1, PLAN_B + 6, RIDGE + 2, MID_Z + 1, PAL.terracottaTrim);
+  g.box(PLAN_A - sc(6), RIDGE, MID_Z - 2, PLAN_B + sc(6), RIDGE + 3, MID_Z + 2, P_TERRACOTTA);
 
-  // Central Bronze Clock-Bell Cupola Spire Pavilion (x = 66..86, z = 36..56, y = 84..CUPOLA_TOP)
-  g.box(66, 84, 36, 86, 88, 56, PAL.stoneLight); // stone cupola drum anchored into roof
+  // Central Bronze Clock-Bell Cupola Spire Pavilion
+  const cX0 = sc(66);
+  const cX1 = sc(86);
+  const cZ0 = sc(36);
+  const cZ1 = sc(56);
+  const yCupBase = sc(84);
+  const yCupMid = sc(88);
+  const yCupTop = sc(97);
+  g.box(cX0, yCupBase, cZ0, cX1, yCupMid, cZ1, P_STONE_LT);
   // Brass clock medallions on South & North faces of cupola base
-  g.box(MID_X - 3, 84, 56, MID_X + 3, 88, 57, PAL.bronzeGold, MAT_METAL);
-  g.box(MID_X - 3, 84, 35, MID_X + 3, 88, 36, PAL.bronzeGold, MAT_METAL);
-  // Four corner cupola columns (y = 88..97)
-  for (const [px, pz] of [[67, 37], [84, 37], [67, 54], [84, 54]]) {
-    g.box(px, 88, pz, px + 1, 97, pz + 1, PAL.oakDark);
+  g.box(MID_X - 5, yCupBase, cZ1, MID_X + 5, yCupMid, cZ1 + 2, P_BRONZE_GOLD, MAT_METAL);
+  g.box(MID_X - 5, yCupBase, cZ0 - 2, MID_X + 5, yCupMid, cZ0, P_BRONZE_GOLD, MAT_METAL);
+  // Four corner cupola columns
+  for (const [px, pz] of [[cX0 + 2, cZ0 + 2], [cX1 - 4, cZ0 + 2], [cX0 + 2, cZ1 - 4], [cX1 - 4, cZ1 - 4]]) {
+    g.box(px, yCupMid, pz, px + 2, yCupTop, pz + 2, P_OAK_DK);
   }
-  // Iron bell yoke beam at y = 97 connecting cupola columns across center (touches movable bell!)
-  g.box(67, 97, MID_Z - 1, 85, 98, MID_Z + 1, PAL.ironDark, MAT_METAL);
-  // Verdigris-bronze cupola spire cap (y = 97..104) + finial spear (104..108)
-  for (let dy = 0; dy <= 7; dy++) {
-    const ri = Math.round(Math.max(1, 10 - dy * 1.3));
-    g.box(MID_X - ri, 97 + dy, MID_Z - ri, MID_X + ri, 97 + dy, MID_Z + ri, dy % 2 === 0 ? PAL.bronzePatina : PAL.slateMid);
+  // Iron bell yoke beam connecting cupola columns across center
+  g.box(cX0 + 2, yCupTop, MID_Z - 2, cX1 - 2, yCupTop + 2, MID_Z + 2, P_IRON_DK, MAT_METAL);
+  // Verdigris-bronze cupola spire cap + finial spear
+  const spireH = sc(7); // 11
+  for (let dy = 0; dy <= spireH; dy++) {
+    const ri = Math.round(Math.max(1, sc(10) - dy * 1.35));
+    g.box(MID_X - ri, yCupTop + dy, MID_Z - ri, MID_X + ri, yCupTop + dy, MID_Z + ri, dy % 2 === 0 ? P_BRONZE_PAT : P_SLATE_MID);
   }
-  g.box(MID_X, 104, MID_Z, MID_X, CUPOLA_TOP, MID_Z, PAL.bronzeGold, MAT_METAL);
+  g.box(MID_X, yCupTop + spireH, MID_Z, MID_X + 1, CUPOLA_TOP, MID_Z + 1, P_BRONZE_GOLD, MAT_METAL);
 }
 
 function carvePortalsAndBuildStairs(g) {
-  // 1. Central Street Vault Lower Carriage Clearance (already curved above y=20..33; ensure ground 1..20 clear)
-  g.clearBox(ARCH_X0, 1, 12, ARCH_X1, 20, 80);
+  // 1. Central Street Vault Lower Carriage Clearance
+  g.clearBox(ARCH_X0, 1, sc(12), ARCH_X1, sc(20), sc(80));
 
-  // 2. West & East Bridge Tower Outer & Street-Side Portals (1.40m wide x 2.50m tall)
-  // West tower outer portal & inner street portal
-  g.clearBox(PLAN_A - 2, 1, 40, PLAN_A + 4, 25, 54);
-  g.box(PLAN_A - 1, 26, 39, PLAN_A + 3, 27, 55, PAL.stoneTrim);
-  g.clearBox(ARCH_X0 - 4, 1, 40, ARCH_X0 + 2, 25, 54);
-  g.box(ARCH_X0 - 3, 26, 39, ARCH_X0, 27, 55, PAL.stoneTrim);
+  // 2. West & East Bridge Tower Outer & Street-Side Portals with `archRing`
+  const pZ0 = sc(40);
+  const pZ1 = sc(54);
+  const pTop = sc(25);
+  const pSpring = sc(18);
+  const pRad = sc(7);
+  const leftOuter = wallFrame(g, 'left', PLAN_A);
+  const rightOuter = wallFrame(g, 'right', PLAN_B);
+  archRing(leftOuter, { center: MID_Z, spring: pSpring, radius: pRad, thickness: 3, depth: 3, stone: P_STONE_TRIM, joint: P_STONE_DEEP, key: P_BRONZE_GOLD });
+  archRing(rightOuter, { center: MID_Z, spring: pSpring, radius: pRad, thickness: 3, depth: 3, stone: P_STONE_TRIM, joint: P_STONE_DEEP, key: P_BRONZE_GOLD });
 
-  // East tower outer portal & inner street portal
-  g.clearBox(PLAN_B - 4, 1, 40, PLAN_B + 2, 25, 54);
-  g.box(PLAN_B - 3, 26, 39, PLAN_B + 1, 27, 55, PAL.stoneTrim);
-  g.clearBox(ARCH_X1 - 2, 1, 40, ARCH_X1 + 4, 25, 54);
-  g.box(ARCH_X1, 26, 39, ARCH_X1 + 3, 27, 55, PAL.stoneTrim);
+  g.clearBox(PLAN_A - 4, 1, pZ0, PLAN_A + 6, pTop, pZ1);
+  g.clearBox(ARCH_X0 - 6, 1, pZ0, ARCH_X0 + 3, pTop, pZ1);
+  g.box(ARCH_X0 - 4, pTop + 1, pZ0 - 2, ARCH_X0, pTop + 3, pZ1 + 2, P_STONE_TRIM);
 
-  // 3. Full-height Stairwell Cutout in East Bridge Tower BEFORE placing steps (exact width so rails sit on slab!)
-  g.clearBox(ST_X0, 1, 31, ST_X1, EAVES - 2, 66);
+  g.clearBox(PLAN_B - 6, 1, pZ0, PLAN_B + 4, pTop, pZ1);
+  g.clearBox(ARCH_X1 - 3, 1, pZ0, ARCH_X1 + 6, pTop, pZ1);
+  g.box(ARCH_X1, pTop + 1, pZ0 - 2, ARCH_X1 + 4, pTop + 3, pZ1 + 2, P_STONE_TRIM);
 
-  // 4. Continuous 36-step solid-riser ashlar stone staircase: South (z=66, y=1) -> North (z=31, y=36)
-  for (let i = 0; i < 36; i++) {
+  // 3. Full-height Stairwell Cutout in East Bridge Tower BEFORE placing steps
+  const stZStart = sc(66); // 106
+  const stZEnd = stZStart - (FLOOR2 - 1); // 49
+  g.clearBox(ST_X0, 1, stZEnd, ST_X1, EAVES - 2, stZStart);
+
+  // 4. Continuous 58-step solid-riser ashlar stone staircase: South -> North
+  for (let i = 0; i < FLOOR2; i++) {
     const sy = 1 + i;
-    const sz = 66 - i;
-    if (sy > 1) g.box(ST_X0, 1, sz, ST_X1, sy - 1, sz, PAL.stoneMid);
-    g.box(ST_X0, sy, sz, ST_X1, sy, sz, PAL.stoneTrim);
-    g.set(ST_X0, sy, sz, PAL.stoneDeep);
-    g.set(ST_X1, sy, sz, PAL.stoneDeep);
+    const sz = stZStart - i;
+    if (sy > 1) g.box(ST_X0, 1, sz, ST_X1, sy - 1, sz, P_STONE_MID);
+    g.box(ST_X0, sy, sz, ST_X1, sy, sz, P_STONE_TRIM);
+    g.set(ST_X0, sy, sz, P_STONE_DEEP(ST_X0, sy, sz));
+    g.set(ST_X1, sy, sz, P_STONE_DEEP(ST_X1, sy, sz));
   }
-  // Ensure 2F North landing (z = 20..30) is flush & solid
-  g.box(ST_X0 - 2, FLOOR2 - 1, 20, ST_X1 + 1, FLOOR2 - 1, 30, PAL.oakDark);
-  g.box(ST_X0 - 2, FLOOR2, 20, ST_X1 + 1, FLOOR2, 30, PAL.plankDeck);
+  // Flush 2F North landing
+  g.box(ST_X0 - 3, FLOOR2 - 2, PLAN_C + 4, ST_X1 + 2, FLOOR2 - 1, stZEnd - 1, P_OAK_DK);
+  g.box(ST_X0 - 3, FLOOR2, PLAN_C + 4, ST_X1 + 2, FLOOR2, stZEnd - 1, P_PLANK_DECK);
 
-  // 5. 2F Stairwell carved stone guardrails seated cleanly on uncut FLOOR2 slab (x = ST_X0 - 1, z = 67)
-  g.box(ST_X0 - 1, FLOOR2 + 1, 31, ST_X0 - 1, FLOOR2 + 9, 32, PAL.stoneLight);
-  g.box(ST_X0 - 1, FLOOR2 + 1, 49, ST_X0 - 1, FLOOR2 + 9, 50, PAL.stoneLight);
-  g.box(ST_X0 - 1, FLOOR2 + 1, 66, ST_X0 - 1, FLOOR2 + 9, 67, PAL.stoneLight);
-  g.box(ST_X0 - 1, FLOOR2 + 8, 31, ST_X0 - 1, FLOOR2 + 9, 67, PAL.stoneTrim);
-  g.box(ST_X0 - 1, FLOOR2 + 4, 31, ST_X0 - 1, FLOOR2 + 5, 67, PAL.stoneMid);
-  g.box(ST_X0 - 1, FLOOR2 + 8, 67, ST_X1, FLOOR2 + 9, 67, PAL.stoneTrim);
-  g.box(ST_X1, FLOOR2 + 1, 66, ST_X1, FLOOR2 + 9, 67, PAL.stoneLight);
+  // 5. 2F Stairwell carved stone guardrails
+  const railTop = FLOOR2 + 14;
+  g.box(ST_X0 - 2, FLOOR2 + 1, stZEnd, ST_X0 - 1, railTop, stZEnd + 2, P_STONE_LT);
+  g.box(ST_X0 - 2, FLOOR2 + 1, Math.round((stZEnd + stZStart) * 0.5), ST_X0 - 1, railTop, Math.round((stZEnd + stZStart) * 0.5) + 2, P_STONE_LT);
+  g.box(ST_X0 - 2, FLOOR2 + 1, stZStart, ST_X0 - 1, railTop, stZStart + 2, P_STONE_LT);
+  g.box(ST_X0 - 2, railTop - 2, stZEnd, ST_X0 - 1, railTop, stZStart + 2, P_STONE_TRIM);
+  g.box(ST_X0 - 2, FLOOR2 + 6, stZEnd, ST_X0 - 1, FLOOR2 + 8, stZStart + 2, P_STONE_MID);
+  g.box(ST_X0 - 2, railTop - 2, stZStart + 1, ST_X1, railTop, stZStart + 2, P_STONE_TRIM);
+  g.box(ST_X1 - 1, FLOOR2 + 1, stZStart, ST_X1, railTop, stZStart + 2, P_STONE_LT);
 }
 
 function buildFurnishingsAndLighting(g) {
-  // --- 1F West Bridge Keeper Room: Toll Desk, Maintenance Chest & Desk Lamp ---
-  g.box(30, 1, 28, 38, 9, 44, PAL.oakDark);
-  g.box(29, 10, 27, 39, 10, 45, PAL.plankDeck);
-  g.box(32, 11, 32, 36, 11, 37, PAL.plasterWarm); // bridge toll ledger
-  g.box(33, 11, 40, 34, 12, 41, PAL.bronzeGold, MAT_METAL);
-  g.box(33, 13, 40, 34, 14, 41, PAL.lanternWarm, MAT_LAMP);
+  // 1F West Bridge Keeper Room: Toll Desk, Maintenance Chest & Desk Lamp
+  g.box(sc(30), 1, sc(28), sc(38), sc(9), sc(44), P_OAK_DK);
+  g.box(sc(29), sc(10), sc(27), sc(39), sc(10) + 1, sc(45), P_PLANK_DECK);
+  g.box(sc(32), sc(11) + 1, sc(32), sc(36), sc(11) + 1, sc(37), P_PLASTER);
+  g.box(sc(33), sc(11) + 1, sc(40), sc(34) + 1, sc(12) + 1, sc(41) + 1, P_BRONZE_GOLD, MAT_METAL);
+  g.box(sc(33), sc(13) + 1, sc(40), sc(34) + 1, sc(14) + 1, sc(41) + 1, P_LAMP, MAT_LAMP);
 
-  // Bridge Keeper Iron-Bound Maintenance Chest (x = 22..30, z = 60..67)
-  g.box(22, 1, 60, 30, 7, 67, PAL.oakDark);
-  g.box(22, 4, 60, 30, 4, 67, PAL.ironDark, MAT_METAL);
-  g.box(25, 5, 60, 27, 6, 60, PAL.bronzeGold, MAT_METAL);
+  // Bridge Keeper Iron-Bound Maintenance Chest
+  g.box(sc(22), 1, sc(60), sc(30), sc(7), sc(67), P_OAK_DK);
+  g.box(sc(22), sc(4), sc(60), sc(30), sc(4) + 1, sc(67), P_IRON_DK, MAT_METAL);
+  g.box(sc(25), sc(5), sc(60), sc(27), sc(6) + 1, sc(60) + 1, P_BRONZE_GOLD, MAT_METAL);
 
-  // --- 2F Skybridge Viewing Pavilion Clockwork Bench & Oak Seating ---
-  g.box(MID_X - 8, FLOOR2 + 1, 26, MID_X + 8, FLOOR2 + 9, 34, PAL.oakDark);
-  g.box(MID_X - 9, FLOOR2 + 10, 25, MID_X + 9, FLOOR2 + 10, 35, PAL.plankDeck);
-  g.box(MID_X - 3, FLOOR2 + 11, 28, MID_X + 3, FLOOR2 + 14, 32, PAL.bronzeGold, MAT_METAL); // clockwork gear housing
+  // 2F Skybridge Viewing Pavilion Clockwork Bench & Oak Seating
+  g.box(MID_X - sc(8), FLOOR2 + 1, sc(26), MID_X + sc(8), FLOOR2 + sc(9), sc(34), P_OAK_DK);
+  g.box(MID_X - sc(9), FLOOR2 + sc(10), sc(25), MID_X + sc(9), FLOOR2 + sc(10) + 1, sc(35), P_PLANK_DECK);
+  g.box(MID_X - sc(3), FLOOR2 + sc(11) + 1, sc(28), MID_X + sc(3), FLOOR2 + sc(14), sc(32), P_BRONZE_GOLD, MAT_METAL);
 
   // Two oak viewing benches along the 2F gallery
-  g.box(34, FLOOR2 + 1, 62, 50, FLOOR2 + 5, 66, PAL.oakMid);
-  g.box(88, FLOOR2 + 1, 62, 104, FLOOR2 + 5, 66, PAL.oakMid);
+  g.box(sc(34), FLOOR2 + 1, sc(62), sc(50), FLOOR2 + sc(5), sc(66), P_OAK_MID);
+  g.box(sc(88), FLOOR2 + 1, sc(62), sc(104), FLOOR2 + sc(5), sc(66), P_OAK_MID);
 
-  // --- Nighttime Cast-Iron Arch-Pier Wall Sconces & 2F Gallery Lanterns (all solidly bridged!) ---
-  // Four arch-pier wall sconces flanking South & North carriage vault entrances
-  for (const sx of [ARCH_X0 - 3, ARCH_X1 + 3]) {
-    // South face sconces (bridged into z = PLAN_D)
-    g.box(sx, 20, PLAN_D, sx, 21, PLAN_D + 3, PAL.ironDark, MAT_METAL);
-    g.box(sx - 1, 22, PLAN_D + 2, sx + 1, 24, PLAN_D + 4, PAL.lanternWarm, MAT_LAMP);
-    g.box(sx - 1, 25, PLAN_D + 2, sx + 1, 25, PLAN_D + 4, PAL.ironDark, MAT_METAL);
-    // North face sconces (bridged into z = PLAN_C)
-    g.box(sx, 20, PLAN_C - 3, sx, 21, PLAN_C, PAL.ironDark, MAT_METAL);
-    g.box(sx - 1, 22, PLAN_C - 4, sx + 1, 24, PLAN_C - 2, PAL.lanternWarm, MAT_LAMP);
-    g.box(sx - 1, 25, PLAN_C - 4, sx + 1, 25, PLAN_C - 2, PAL.ironDark, MAT_METAL);
+  // Nighttime Cast-Iron Arch-Pier Wall Sconces
+  for (const sx of [ARCH_X0 - 5, ARCH_X1 + 5]) {
+    g.box(sx, sc(20), PLAN_D, sx + 1, sc(21) + 1, PLAN_D + 5, P_IRON_DK, MAT_METAL);
+    g.box(sx - 1, sc(22), PLAN_D + 3, sx + 2, sc(24), PLAN_D + 6, P_LAMP, MAT_LAMP);
+    g.box(sx - 1, sc(25), PLAN_D + 3, sx + 2, sc(25) + 1, PLAN_D + 6, P_IRON_DK, MAT_METAL);
+    g.box(sx, sc(20), PLAN_C - 5, sx + 1, sc(21) + 1, PLAN_C, P_IRON_DK, MAT_METAL);
+    g.box(sx - 1, sc(22), PLAN_C - 6, sx + 2, sc(24), PLAN_C - 3, P_LAMP, MAT_LAMP);
+    g.box(sx - 1, sc(25), PLAN_C - 6, sx + 2, sc(25) + 1, PLAN_C - 3, P_IRON_DK, MAT_METAL);
   }
 
-  // 2F Skybridge Gallery Interior Wall Lanterns (bridged solidly to South & North 2F walls)
-  for (const gx of [40, 76, 112]) {
-    g.box(gx, FLOOR2 + 20, PLAN_D - 3, gx, FLOOR2 + 21, PLAN_D, PAL.ironDark, MAT_METAL);
-    g.box(gx - 1, FLOOR2 + 17, PLAN_D - 4, gx + 1, FLOOR2 + 19, PLAN_D - 2, PAL.lanternWarm, MAT_LAMP);
+  // 2F Skybridge Gallery Interior Wall Lanterns
+  for (const gxRaw of [40, 76, 112]) {
+    const gx = sc(gxRaw);
+    g.box(gx, FLOOR2 + sc(20), PLAN_D - 5, gx + 1, FLOOR2 + sc(21) + 1, PLAN_D, P_IRON_DK, MAT_METAL);
+    g.box(gx - 1, FLOOR2 + sc(17), PLAN_D - 6, gx + 2, FLOOR2 + sc(19), PLAN_D - 3, P_LAMP, MAT_LAMP);
   }
 
-  // Banner Poles mounted solidly on South & North 2F gallery walls for clothParts
-  for (const bx of [38, 76, 114]) {
-    g.box(bx, 62, PLAN_D + 1, bx, 62, PLAN_D + 4, PAL.oakDark);
-    g.box(bx - 3, 62, PLAN_D + 4, bx + 3, 62, PLAN_D + 4, PAL.bronzeGold, MAT_METAL);
+  // Banner Poles mounted solidly on South & North 2F gallery walls
+  for (const bxRaw of [38, 76, 114]) {
+    const bx = sc(bxRaw);
+    g.box(bx, sc(62), PLAN_D + 2, bx + 1, sc(62) + 1, PLAN_D + sc(4), P_OAK_DK);
+    g.box(bx - 5, sc(62), PLAN_D + sc(4), bx + 5, sc(62) + 1, PLAN_D + sc(4) + 1, P_BRONZE_GOLD, MAT_METAL);
   }
-  for (const bx of [52, 76, 100]) {
-    g.box(bx, 62, PLAN_C - 4, bx, 62, PLAN_C - 1, PAL.oakDark);
-    g.box(bx - 3, 62, PLAN_C - 4, bx + 3, 62, PLAN_C - 4, PAL.bronzeGold, MAT_METAL);
+  for (const bxRaw of [52, 76, 100]) {
+    const bx = sc(bxRaw);
+    g.box(bx, sc(62), PLAN_C - sc(4), bx + 1, sc(62) + 1, PLAN_C - 2, P_OAK_DK);
+    g.box(bx - 5, sc(62), PLAN_C - sc(4) - 1, bx + 5, sc(62) + 1, PLAN_C - sc(4), P_BRONZE_GOLD, MAT_METAL);
   }
 }
 
 function buildMovableSubmeshes(g) {
   // 1. Named Movable Central Street-Vault Windproof Lantern (`skybridge_vault_lantern`)
-  // Touches the stone vault crown at (MID_X, 33, PLAN_D - 2) -> zero detached cells!
-  const lz0 = PLAN_D - 2;
-  g.box(MID_X, 31, lz0, MID_X, 32, lz0, PAL.ironDark, MAT_LANTERN);
-  g.box(MID_X - 1, 30, lz0 - 1, MID_X + 1, 30, lz0 + 1, PAL.ironMid, MAT_LANTERN);
-  g.box(MID_X - 1, 27, lz0 - 1, MID_X + 1, 29, lz0 + 1, PAL.lanternWarm, MAT_LANTERN);
-  g.box(MID_X - 1, 26, lz0 - 1, MID_X + 1, 26, lz0 + 1, PAL.ironDark, MAT_LANTERN);
+  const lz0 = PLAN_D - 3;
+  g.box(MID_X, sc(31), lz0, MID_X + 1, sc(33), lz0 + 1, P_IRON_DK, MAT_LANTERN);
+  g.box(MID_X - 2, sc(30), lz0 - 2, MID_X + 2, sc(30) + 1, lz0 + 2, P_IRON_MID, MAT_LANTERN);
+  g.box(MID_X - 2, sc(27), lz0 - 2, MID_X + 2, sc(29), lz0 + 2, P_LAMP, MAT_LANTERN);
+  g.box(MID_X - 2, sc(26), lz0 - 2, MID_X + 2, sc(26) + 1, lz0 + 2, P_IRON_DK, MAT_LANTERN);
 
   // 2. Named Movable Cupola Bronze Timekeeping Bell (`skybridge_cupola_bell`)
-  // Touches the iron bell yoke at (MID_X, 97, MID_Z) -> zero detached cells!
-  g.box(MID_X, 95, MID_Z, MID_X, 96, MID_Z, PAL.ironDark, MAT_BELL);
-  g.box(MID_X - 2, 92, MID_Z - 2, MID_X + 2, 94, MID_Z + 2, PAL.bronzeGold, MAT_BELL);
-  g.box(MID_X - 3, 90, MID_Z - 3, MID_X + 3, 91, MID_Z + 3, PAL.bronzePatina, MAT_BELL);
+  g.box(MID_X, sc(95), MID_Z, MID_X + 1, sc(97), MID_Z + 1, P_IRON_DK, MAT_BELL);
+  g.box(MID_X - 3, sc(92), MID_Z - 3, MID_X + 3, sc(94), MID_Z + 3, P_BRONZE_GOLD, MAT_BELL);
+  g.box(MID_X - 4, sc(90), MID_Z - 4, MID_X + 4, sc(91), MID_Z + 4, P_BRONZE_PAT, MAT_BELL);
 }
 
 function attachNamedKineticChildren(handle) {

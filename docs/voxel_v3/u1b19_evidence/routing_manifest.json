@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B19",
+  "generatedAt": "2026-12-17T16:27:23.759Z",
+  "assignedIds": [
+    "c9_cap_iv_stone_vault_alehall",
+    "c9_cap_wb_silvermirror_moon_pavilion",
+    "c9_fpt_estate_portal_pavilion",
+    "c9_fpt_realms_compass_fountain",
+    "c9_blp_twin_wagon_caravan_camp"
+  ],
+  "manifestIds": [
+    "c9_cap_iv_stone_vault_alehall",
+    "c9_cap_wb_silvermirror_moon_pavilion",
+    "c9_fpt_estate_portal_pavilion",
+    "c9_fpt_realms_compass_fountain",
+    "c9_blp_twin_wagon_caravan_camp"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c9_cap_iv_stone_vault_alehall",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_stone_vault_alehall.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_cap_wb_silvermirror_moon_pavilion",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_silvermirror_moon_pavilion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_fpt_estate_portal_pavilion",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_estate_portal_pavilion.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_fpt_realms_compass_fountain",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_realms_compass_fountain.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c9_blp_twin_wagon_caravan_camp",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_twin_wagon_caravan_camp.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

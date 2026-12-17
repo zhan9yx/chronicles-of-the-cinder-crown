@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js
- * Phase 4 (Wave P4B29) Building Upgrade:
+ * Phase 4 (Wave P4B29) Building Upgrade (Unified Variant B 0.0625m Architectural Relief Upgrade):
  * `c9_dws_enc_alchemist_hermetic_cellar` (古炼金密封窖 / Ancient Alchemist Hermetic Stone Cellar).
  * Pack: `pack_c9_deepwell_secret_floors_and_bosses`.
  *
@@ -8,6 +8,7 @@
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -24,25 +25,25 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['labyrinth_structures', 'c9_lost_enclave', 'alchemist_cellar', 'hermetic_vault']),
 });
 
-const VS = 0.1;
-const GRID_W = 122;
-const GRID_H = 86;
-const GRID_D = 104;
+const VS = 0.0625;
+const GRID_W = 196;
+const GRID_H = 138;
+const GRID_D = 166;
 
-// Exact occupied footprint envelope: X = 10..111 (10.2m), Z = 10..93 (8.4m)
-const ENV_X0 = 10;
-const ENV_X1 = 111;
-const ENV_Z0 = 10;
-const ENV_Z1 = 93;
-const BODY_X0 = 16;
-const BODY_X1 = 101;
-const BODY_Z0 = 16;
-const BODY_Z1 = 84;
+// Exact occupied footprint envelope: X = 16..178 (10.1875m), Z = 16..149 (8.375m)
+const ENV_X0 = 16;
+const ENV_X1 = 178;
+const ENV_Z0 = 16;
+const ENV_Z1 = 149;
+const BODY_X0 = 26;
+const BODY_X1 = 162;
+const BODY_Z0 = 26;
+const BODY_Z1 = 134;
 const GRADE = 0;
-const FLOOR1 = 5;
-const PLATE = 46;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 61.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 52.0
+const FLOOR1 = 8;
+const PLATE = 74;
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 97.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 83.0
 
 const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
 const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
@@ -54,8 +55,11 @@ const SIGN_NODE = 'cellar_apothecary_sign';
 
 const PALETTE = Object.freeze({
     basaltDeep: 0x20252f,
+    stoneSlate: 0x272e3a,
     stoneDark: 0x2e3542,
+    stoneCool: 0x394252,
     stoneMid: 0x434c5c,
+    stoneWarm: 0x505968,
     stoneLight: 0x5c677a,
     stoneTrim: 0x7c8799,
     leadSeam: 0x181c24,
@@ -123,11 +127,11 @@ export const interiorMeta = Object.freeze({
     plan: facadePlan,
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
-        x: wx(58.5),
+        x: wx(93.5),
         y: wy(FLOOR1),
         z: wz(BODY_Z1),
-        widthMeters: Number((18 * VS).toFixed(4)),
-        heightMeters: Number((26 * VS).toFixed(4)),
+        widthMeters: Number((29 * VS).toFixed(4)),
+        heightMeters: Number((42 * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
@@ -136,10 +140,10 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(22),
-                maxX: wx(95),
-                minZ: wz(22),
-                maxZ: wz(78),
+                minX: wx(35),
+                maxX: wx(152),
+                minZ: wz(35),
+                maxZ: wz(125),
             }),
         }),
     ]),
@@ -153,14 +157,14 @@ export const furnishingMeta = Object.freeze({
         slots: 18,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_cellar_door', '南侧青铜铆接密封拱门', [wx(58.5), wy(FLOOR1), wz(90)], [wx(58.5), wy(FLOOR1), wz(84)], [wx(58.5), wy(FLOOR1), wz(74)]),
-        makeSocket('sock_hermetic_wheel', '门侧黄铜气密手轮', [wx(44), wy(FLOOR1), wz(89)], [wx(44), wy(18), wz(85)], [wx(44), wy(FLOOR1), wz(91)], WHEEL_NODE),
-        makeSocket('sock_alembic_furnace', '西北蒸馏铜釜炼金炉', [wx(46), wy(FLOOR1), wz(38)], [wx(38), wy(14), wz(34)], [wx(48), wy(FLOOR1), wz(42)]),
-        makeSocket('sock_alembic_orrery', '中央悬垂炼金浑仪环', [wx(58.5), wy(FLOOR1), wz(60)], [wx(58.5), wy(20), wz(52)], [wx(58.5), wy(FLOOR1), wz(64)], ORRERY_NODE),
-        makeSocket('sock_alchemist_stool', '东北炼金书案木凳', [wx(76), wy(FLOOR1), wz(40)], [wx(81), wy(9), wz(35)], [wx(74), wy(FLOOR1), wz(42)]),
-        makeSocket('sock_elixir_chest', '东侧铅封药剂储藏箱', [wx(78), wy(FLOOR1), wz(62)], [wx(86), wy(11), wz(62)], [wx(76), wy(FLOOR1), wz(64)]),
-        makeSocket('sock_apothecary_sign', '前檐悬垂炼金釜铭牌', [wx(76), wy(FLOOR1), wz(90)], [wx(76), wy(25), wz(87)], [wx(76), wy(FLOOR1), wz(92)], SIGN_NODE),
-        makeSocket('sock_condenser_trough', '东侧冷凝石槽蓄水池', [wx(107), wy(FLOOR1), wz(68)], [wx(107), wy(6), wz(64)], [wx(107), wy(FLOOR1), wz(70)]),
+        makeSocket('sock_cellar_door', '南侧青铜铆接密封拱门', [wx(93.5), wy(FLOOR1), wz(144)], [wx(93.5), wy(FLOOR1), wz(134)], [wx(93.5), wy(FLOOR1), wz(118)]),
+        makeSocket('sock_hermetic_wheel', '门侧黄铜气密手轮', [wx(70), wy(FLOOR1), wz(142)], [wx(70), wy(29), wz(136)], [wx(70), wy(FLOOR1), wz(146)], WHEEL_NODE),
+        makeSocket('sock_alembic_furnace', '西北蒸馏铜釜炼金炉', [wx(74), wy(FLOOR1), wz(61)], [wx(61), wy(22), wz(54)], [wx(77), wy(FLOOR1), wz(67)]),
+        makeSocket('sock_alembic_orrery', '中央悬垂炼金浑仪环', [wx(93.5), wy(FLOOR1), wz(96)], [wx(93.5), wy(32), wz(83)], [wx(93.5), wy(FLOOR1), wz(102)], ORRERY_NODE),
+        makeSocket('sock_alchemist_stool', '东北炼金书案木凳', [wx(122), wy(FLOOR1), wz(64)], [wx(130), wy(14), wz(56)], [wx(118), wy(FLOOR1), wz(67)]),
+        makeSocket('sock_elixir_chest', '东侧铅封药剂储藏箱', [wx(125), wy(FLOOR1), wz(99)], [wx(138), wy(18), wz(99)], [wx(122), wy(FLOOR1), wz(102)]),
+        makeSocket('sock_apothecary_sign', '前檐悬垂炼金釜铭牌', [wx(122), wy(FLOOR1), wz(144)], [wx(122), wy(40), wz(139)], [wx(122), wy(FLOOR1), wz(147)], SIGN_NODE),
+        makeSocket('sock_condenser_trough', '东侧冷凝石槽蓄水池', [wx(171), wy(FLOOR1), wz(109)], [wx(171), wy(10), wz(102)], [wx(171), wy(FLOOR1), wz(112)]),
     ]),
 });
 
@@ -170,14 +174,14 @@ export const kineticParts = Object.freeze([
         mode: 'rotate',
         axis: Object.freeze([0, 0, 1]),
         speed: 0.48,
-        pivot: Object.freeze([wx(44), wy(19), wz(85)]),
+        pivot: Object.freeze([wx(70), wy(30), wz(136)]),
     }),
     Object.freeze({
         node: ORRERY_NODE,
         mode: 'rotate',
         axis: Object.freeze([0, 1, 0]),
         speed: 0.72,
-        pivot: Object.freeze([wx(58.5), wy(31), wz(52)]),
+        pivot: Object.freeze([wx(93.5), wy(50), wz(83)]),
     }),
     Object.freeze({
         node: SIGN_NODE,
@@ -185,7 +189,7 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([0, 0, 1]),
         amplitude: 0.16,
         speed: 1.25,
-        pivot: Object.freeze([wx(76), wy(33), wz(87)]),
+        pivot: Object.freeze([wx(122), wy(53), wz(139)]),
     }),
 ]);
 
@@ -196,41 +200,41 @@ export const atomicSpec = Object.freeze({
             id: 'door_cellar_main',
             kind: 'door',
             socket: 'sock_cellar_door',
-            at: Object.freeze([wx(58.5), wy(18), wz(84)]),
+            at: Object.freeze([wx(93.5), wy(29), wz(134)]),
         }),
         Object.freeze({
             id: 'control_hermetic_wheel',
             kind: 'control',
             socket: 'sock_hermetic_wheel',
             node: WHEEL_NODE,
-            at: Object.freeze([wx(44), wy(19), wz(85)]),
+            at: Object.freeze([wx(70), wy(30), wz(136)]),
         }),
         Object.freeze({
             id: 'control_alembic_orrery',
             kind: 'control',
             socket: 'sock_alembic_orrery',
             node: ORRERY_NODE,
-            at: Object.freeze([wx(58.5), wy(31), wz(52)]),
+            at: Object.freeze([wx(93.5), wy(50), wz(83)]),
         }),
         Object.freeze({
             id: 'control_apothecary_sign',
             kind: 'control',
             socket: 'sock_apothecary_sign',
             node: SIGN_NODE,
-            at: Object.freeze([wx(76), wy(25), wz(87)]),
+            at: Object.freeze([wx(122), wy(40), wz(139)]),
         }),
         Object.freeze({
             id: 'station_alembic_furnace',
             kind: 'station',
             domain: 'alchemy',
             socket: 'sock_alembic_furnace',
-            at: Object.freeze([wx(38), wy(14), wz(34)]),
+            at: Object.freeze([wx(61), wy(22), wz(54)]),
         }),
         Object.freeze({
             id: 'seat_alchemist_stool',
             kind: 'seat',
             socket: 'sock_alchemist_stool',
-            at: Object.freeze([wx(81), wy(9), wz(35)]),
+            at: Object.freeze([wx(130), wy(14), wz(56)]),
         }),
         Object.freeze({
             id: 'storage_hermetic_elixir_vault',
@@ -238,35 +242,35 @@ export const atomicSpec = Object.freeze({
             slots: 18,
             accepts: Object.freeze(['potion', 'reagent', 'herb', 'crystal']),
             socket: 'sock_elixir_chest',
-            at: Object.freeze([wx(86), wy(11), wz(62)]),
+            at: Object.freeze([wx(138), wy(18), wz(99)]),
         }),
         Object.freeze({
             id: 'water_condenser_trough',
             kind: 'water',
             socket: 'sock_condenser_trough',
-            at: Object.freeze([wx(107), wy(5), wz(51)]),
+            at: Object.freeze([wx(171), wy(8), wz(82)]),
         }),
     ]),
 });
 
 export const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([wx(31.5), wy(21), wz(83)]), size: Object.freeze([0.85, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x72c8a4, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(85.5), wy(21), wz(83)]), size: Object.freeze([0.85, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x72c8a4, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(38.5), wy(22), wz(17)]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xe6c178, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(78.5), wy(22), wz(17)]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xe6c178, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(17), wy(22), wz(52)]), size: Object.freeze([0.9, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x72c8a4, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(100), wy(26), wz(52)]), size: Object.freeze([0.85, 1.0]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x72c8a4, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(58.5), wy(72), wz(61)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.5 }),
-    Object.freeze({ position: Object.freeze([wx(58.5), wy(72), wz(39)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffd27a, opacity: 0.5 }),
-    Object.freeze({ position: Object.freeze([wx(70), wy(72), wz(50)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xffd27a, opacity: 0.5 }),
-    Object.freeze({ position: Object.freeze([wx(47), wy(72), wz(50)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xffd27a, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(50.5), wy(34), wz(133)]), size: Object.freeze([0.85, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x72c8a4, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(136.5), wy(34), wz(133)]), size: Object.freeze([0.85, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x72c8a4, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(61.5), wy(35), wz(27)]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xe6c178, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(125.5), wy(35), wz(27)]), size: Object.freeze([0.9, 1.1]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xe6c178, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(27), wy(35), wz(83)]), size: Object.freeze([0.9, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x72c8a4, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(160), wy(42), wz(83)]), size: Object.freeze([0.85, 1.0]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x72c8a4, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(93.5), wy(115), wz(98)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xffd27a, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(93.5), wy(115), wz(62)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffd27a, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(112), wy(115), wz(80)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0xffd27a, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(75), wy(115), wz(80)]), size: Object.freeze([0.9, 0.7]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0xffd27a, opacity: 0.5 }),
 ]);
 
 export const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([wx(45), wy(35), wz(85.6)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.curtainPlum, pin: 'top', amplitude: 0.07, phase: 0.1 }),
-    Object.freeze({ position: Object.freeze([wx(72), wy(35), wz(85.6)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.curtainPlum, pin: 'top', amplitude: 0.07, phase: 1.5 }),
-    Object.freeze({ position: Object.freeze([wx(48), wy(34), wz(14.6)]), size: Object.freeze([0.85, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.chartIndigo, pin: 'top', amplitude: 0.07, phase: 2.2 }),
-    Object.freeze({ position: Object.freeze([wx(69), wy(34), wz(14.6)]), size: Object.freeze([0.85, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.chartIndigo, pin: 'top', amplitude: 0.07, phase: 3.1 }),
+    Object.freeze({ position: Object.freeze([wx(72), wy(56), wz(137)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.curtainPlum, pin: 'top', amplitude: 0.07, phase: 0.1 }),
+    Object.freeze({ position: Object.freeze([wx(115), wy(56), wz(137)]), size: Object.freeze([0.85, 1.85]), rotation: Object.freeze([0, 0, 0]), tint: PALETTE.curtainPlum, pin: 'top', amplitude: 0.07, phase: 1.5 }),
+    Object.freeze({ position: Object.freeze([wx(77), wy(54), wz(23.5)]), size: Object.freeze([0.85, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.chartIndigo, pin: 'top', amplitude: 0.07, phase: 2.2 }),
+    Object.freeze({ position: Object.freeze([wx(110), wy(54), wz(23.5)]), size: Object.freeze([0.85, 1.75]), rotation: Object.freeze([0, Math.PI, 0]), tint: PALETTE.chartIndigo, pin: 'top', amplitude: 0.07, phase: 3.1 }),
 ]);
 
 export const waterLayout = Object.freeze({
@@ -275,10 +279,10 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'condenser_cooling_trough',
             outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(104) - 0.05).toFixed(4)), Number((wz(38) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(109) + 0.05).toFixed(4)), Number((wz(38) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(109) + 0.05).toFixed(4)), Number((wz(64) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(104) - 0.05).toFixed(4)), Number((wz(64) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(166) - 0.05).toFixed(4)), Number((wz(61) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(174) + 0.05).toFixed(4)), Number((wz(61) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(174) + 0.05).toFixed(4)), Number((wz(102) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(166) - 0.05).toFixed(4)), Number((wz(102) + 0.05).toFixed(4))]),
             ]),
             bottomY: 0.2,
             levelY: 0.48,
@@ -290,9 +294,9 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'copper_condenser_discharge',
             kind: 'pour',
-            source: Object.freeze([wx(103), 1.65, wz(51)]),
+            source: Object.freeze([wx(165), 1.65, wz(82)]),
             receiver: 'condenser_cooling_trough',
-            landingXZ: Object.freeze([wx(106.5), wz(51)]),
+            landingXZ: Object.freeze([wx(170.5), wz(82)]),
             widthM: 0.14,
         }),
     ]),
@@ -305,28 +309,31 @@ function hash3(x, y, z) {
 }
 
 function cellarStoneTone(x, y, z, allowMoss = false) {
-    const course = Math.floor(y / 3);
-    const shift = (course & 1) * 3;
-    const brickX = Math.floor((x + shift) / 6);
-    const brickZ = Math.floor((z + shift) / 6);
+    const course = Math.floor(y / 5);
+    const shift = (course & 1) * 5;
+    const brickX = Math.floor((x + shift) / 10);
+    const brickZ = Math.floor((z + shift) / 10);
     const h = hash3(brickX, course, brickZ);
-    const jointY = (y % 3) === 0;
-    const jointX = ((x + shift) % 6) === 0;
-    const jointZ = ((z + shift) % 6) === 0;
-    if (allowMoss && y <= 16 && h < 42) {
-        return h < 20 ? PALETTE.mossDeep : PALETTE.mossDamp;
+    const jointY = (y % 5) === 0;
+    const jointX = ((x + shift) % 10) === 0;
+    const jointZ = ((z + shift) % 10) === 0;
+    if (allowMoss && y <= 26 && h < 44) {
+        return h < 22 ? PALETTE.mossDeep : PALETTE.mossDamp;
     }
     if (jointY && (h & 3) === 0) return PALETTE.basaltDeep;
     if ((jointX || jointZ) && (h & 7) === 1) return PALETTE.basaltDeep;
-    if (h < 58) return PALETTE.basaltDeep;
-    if (h < 138) return PALETTE.stoneDark;
-    if (h < 218) return PALETTE.stoneMid;
+    if (h < 38) return PALETTE.basaltDeep;
+    if (h < 76) return PALETTE.stoneSlate;
+    if (h < 118) return PALETTE.stoneDark;
+    if (h < 160) return PALETTE.stoneCool;
+    if (h < 200) return PALETTE.stoneMid;
+    if (h < 230) return PALETTE.stoneWarm;
     return PALETTE.stoneLight;
 }
 
 const _PAINTER_CACHE = new Map();
 function evalPaint(surface, hex, x, y, z) {
-    const key = surface + ":" + hex;
+    const key = surface + ':' + hex;
     let fn = _PAINTER_CACHE.get(key);
     if (!fn) {
         fn = paint(surface, hex);
@@ -337,42 +344,53 @@ function evalPaint(surface, hex, x, y, z) {
 
 function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = surface) {
     const fn = typeof colorOrFn === 'function' ? colorOrFn : null;
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
-                g.set(x, y, z, evalPaint(surface, fn ? fn(x, y, z) : colorOrFn, x, y, z), matKey);
+    const quant = (surface === 'ashlar' || surface === 'tile') && matKey !== 'emissive_glow' && matKey !== 'emissive_rune';
+    const ix0 = Math.max(0, Math.min(x0, x1));
+    const ix1 = Math.min(g.dimX - 1, Math.max(x0, x1));
+    const iy0 = Math.max(0, Math.min(y0, y1));
+    const iy1 = Math.min(g.dimY - 1, Math.max(y0, y1));
+    const iz0 = Math.max(0, Math.min(z0, z1));
+    const iz1 = Math.min(g.dimZ - 1, Math.max(z0, z1));
+    for (let x = ix0; x <= ix1; x++) {
+        const sx = quant ? (x & ~1) : x;
+        for (let y = iy0; y <= iy1; y++) {
+            const sy = quant ? (y & ~1) : y;
+            for (let z = iz0; z <= iz1; z++) {
+                const sz = quant ? (z & ~1) : z;
+                g.set(x, y, z, evalPaint(surface, fn ? fn(sx, sy, sz) : colorOrFn, sx, sy, sz), matKey);
             }
         }
     }
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
-    for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-            for (let z = z0; z <= z1; z++) {
-                g.clear(x, y, z);
-            }
-        }
-    }
+    g.clearBox(
+        Math.max(0, Math.min(x0, x1)),
+        Math.max(0, Math.min(y0, y1)),
+        Math.max(0, Math.min(z0, z1)),
+        Math.min(g.dimX - 1, Math.max(x0, x1)),
+        Math.min(g.dimY - 1, Math.max(y0, y1)),
+        Math.min(g.dimZ - 1, Math.max(z0, z1)),
+    );
 }
 
 function buildHatchWheelGrid() {
-    const sx = 12;
-    const sy = 12;
-    const sz = 4;
+    const sx = 19;
+    const sy = 19;
+    const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    const c = 5.5;
+    const c = 9.0;
     for (let x = 0; x < sx; x++) {
         for (let y = 0; y < sy; y++) {
             const dx = x - c;
             const dy = y - c;
             const r = Math.hypot(dx, dy);
-            if (r <= 1.8) {
-                paintBox(sub, x, y, 0, x, y, 3, 'metal', PALETTE.ironDark, 'metal');
-            } else if (r >= 4.0 && r <= 5.6) {
-                paintBox(sub, x, y, 1, x, y, 2, 'metal', PALETTE.brassGold, 'metal');
-            } else if (r < 4.0 && (Math.abs(dx) < 0.9 || Math.abs(dy) < 0.9)) {
-                paintBox(sub, x, y, 1, x, y, 2, 'metal', PALETTE.copperBright, 'metal');
+            if (r <= 2.9) {
+                paintBox(sub, x, y, 0, x, y, 5, 'metal', PALETTE.ironDark, 'metal');
+            } else if (r >= 6.4 && r <= 8.9) {
+                paintBox(sub, x, y, 1, x, y, 4, 'metal', PALETTE.brassGold, 'metal');
+            } else if (r < 6.4 && (Math.abs(dx) < 1.3 || Math.abs(dy) < 1.3)) {
+                paintBox(sub, x, y, 2, x, y, 3, 'metal', PALETTE.copperBright, 'metal');
             }
         }
     }
@@ -380,40 +398,40 @@ function buildHatchWheelGrid() {
 }
 
 function buildOrreryGrid() {
-    const sx = 16;
-    const sy = 10;
-    const sz = 16;
+    const sx = 26;
+    const sy = 16;
+    const sz = 26;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    const cx = 7.5;
-    const cz = 7.5;
-    paintBox(sub, 7, 0, 7, 8, 9, 8, 'metal', PALETTE.brassGold, 'metal');
+    const cx = 12.5;
+    const cz = 12.5;
+    paintBox(sub, 11, 0, 11, 14, 15, 14, 'metal', PALETTE.brassGold, 'metal');
     for (let x = 0; x < sx; x++) {
         for (let z = 0; z < sz; z++) {
             const r = Math.hypot(x - cx, z - cz);
-            if (r >= 5.5 && r <= 7.2) {
-                paintBox(sub, x, 4, z, x, 5, z, 'metal', PALETTE.copperBright, 'metal');
+            if (r >= 8.8 && r <= 11.5) {
+                paintBox(sub, x, 6, z, x, 9, z, 'metal', PALETTE.copperBright, 'metal');
             }
-            if (r <= 5.5 && (Math.abs(x - cx) < 1.0 || Math.abs(z - cz) < 1.0)) {
-                paintBox(sub, x, 4, z, x, 5, z, 'metal', PALETTE.brassGold, 'metal');
+            if (r <= 8.8 && (Math.abs(x - cx) < 1.4 || Math.abs(z - cz) < 1.4)) {
+                paintBox(sub, x, 6, z, x, 9, z, 'metal', PALETTE.brassGold, 'metal');
             }
         }
     }
-    paintBox(sub, 6, 3, 6, 9, 6, 9, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    paintBox(sub, 10, 5, 10, 15, 10, 15, 'tile', PALETTE.potionEmerald, 'emissive_rune');
     return sub;
 }
 
 function buildApothecarySignGrid() {
-    const sx = 10;
-    const sy = 10;
-    const sz = 4;
+    const sx = 16;
+    const sy = 16;
+    const sz = 6;
     const sub = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VS });
-    paintBox(sub, 2, 8, 1, 3, 9, 2, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 6, 8, 1, 7, 9, 2, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(sub, 1, 0, 1, 8, 7, 2, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(sub, 0, 0, 1, 0, 7, 2, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(sub, 9, 0, 1, 9, 7, 2, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(sub, 3, 1, 0, 6, 4, 3, 'metal', PALETTE.copperBright, 'metal');
-    paintBox(sub, 4, 5, 0, 5, 6, 3, 'metal', PALETTE.brassGold, 'metal');
+    paintBox(sub, 3, 13, 2, 5, 15, 3, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(sub, 10, 13, 2, 12, 15, 3, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(sub, 2, 0, 2, 13, 12, 3, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(sub, 0, 0, 2, 1, 12, 3, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(sub, 14, 0, 2, 15, 12, 3, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(sub, 5, 2, 1, 10, 7, 4, 'metal', PALETTE.copperBright, 'metal');
+    paintBox(sub, 6, 8, 1, 9, 10, 4, 'metal', PALETTE.brassGold, 'metal');
     return sub;
 }
 
@@ -461,339 +479,324 @@ function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lod
 function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-    // 1. Grounded lead-sealed basalt ashlar plinth (y = 0..4, X = 10..105, Z = 12..88)
-    paintBox(g, 10, 0, 12, 105, 4, 88, 'ashlar', (x, y, z) => {
-        if (y === 4 && (x === 10 || x === 105 || z === 12 || z === 88)) return PALETTE.stoneTrim;
-        if (y === 2 && (x === 10 || x === 105 || z === 12 || z === 88)) return PALETTE.leadSeam;
+    const frontStamp = wallFrame(g, 'front', BODY_Z1);
+    const rearStamp = wallFrame(g, 'rear', BODY_Z0);
+    const leftStamp = wallFrame(g, 'left', BODY_X0);
+    const rightStamp = wallFrame(g, 'right', BODY_X1);
+
+    const trimPaint = paint('ashlar', PALETTE.stoneTrim);
+    const darkPaint = paint('ashlar', PALETTE.basaltDeep);
+    const brassPaint = paint('metal', PALETTE.brassGold);
+    const patinaPaint = paint('metal', PALETTE.copperPatina);
+
+    // 1. Grounded lead-sealed basalt ashlar plinth (y = 0..7, X = 16..168, Z = 19..141)
+    paintBox(g, 16, 0, 19, 168, 7, 141, 'ashlar', (x, y, z) => {
+        if (y === 7 && (x === 16 || x === 168 || z === 19 || z === 141)) return PALETTE.stoneTrim;
+        if (y === 3 && (x === 16 || x === 168 || z === 19 || z === 141)) return PALETTE.leadSeam;
         if (y === 0) return PALETTE.basaltDeep;
         return cellarStoneTone(x, y, z, true);
     }, 'ashlar');
-    // South entry stairs & landing (z = 88..93) + North rear apron (z = 10..12)
-    paintBox(g, 46, 0, 88, 71, 3, 91, 'ashlar', (x, y, z) => (y === 3 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    paintBox(g, 46, 0, 91, 71, 1, 93, 'ashlar', (x, y, z) => (y === 1 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    paintBox(g, 46, 0, 10, 71, 3, 12, 'ashlar', (x, y, z) => (y === 3 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    // South entry stairs & landing (z = 141..149) + North rear apron (z = 16..19)
+    paintBox(g, 74, 0, 141, 114, 5, 146, 'ashlar', (x, y, z) => (y === 5 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    paintBox(g, 74, 0, 146, 114, 2, 149, 'ashlar', (x, y, z) => (y === 2 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    paintBox(g, 74, 0, 16, 114, 5, 19, 'ashlar', (x, y, z) => (y === 5 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
     // Flanking carved stone stair cheek walls with brass cap rivets
-    for (const sx of [45, 72]) {
-        paintBox(g, sx, 0, 88, sx, 5, 92, 'ashlar', PALETTE.stoneDark, 'ashlar');
-        paintBox(g, sx, 6, 88, sx, 6, 92, 'metal', PALETTE.copperPatina, 'metal');
+    for (const sx of [72, 115]) {
+        paintBox(g, sx, 0, 141, sx + 1, 8, 147, 'ashlar', PALETTE.stoneDark, 'ashlar');
+        paintBox(g, sx, 9, 141, sx + 1, 10, 147, 'metal', PALETTE.copperPatina, 'metal');
     }
 
-    // 2. Main Hermetic Cellar Masonry Walls (X = 16..101, Z = 16..84, Y = 5..45)
-    paintBox(g, BODY_X0, 5, BODY_Z0, BODY_X1, 45, BODY_Z1, 'ashlar', (x, y, z) => {
-        if (y === 5 || y === 6) return PALETTE.basaltDeep;
-        if (y === 7 || y === 26 || y === 44 || y === 45) return PALETTE.stoneTrim;
-        if (y === 16 || y === 36) return PALETTE.leadSeam;
-        return cellarStoneTone(x, y, z, y < 16);
+    // 2. Main Hermetic Cellar Masonry Walls (X = 26..162, Z = 26..134, Y = 8..73)
+    paintBox(g, BODY_X0, 8, BODY_Z0, BODY_X1, 73, BODY_Z1, 'ashlar', (x, y, z) => {
+        if (y === 8 || y === 9) return PALETTE.basaltDeep;
+        if (y === 11 || y === 42 || y === 71 || y === 73) return PALETTE.stoneTrim;
+        if (y === 26 || y === 58) return PALETTE.leadSeam;
+        return cellarStoneTone(x, y, z, y < 26);
     }, 'ashlar');
 
     // Horizontal projecting stone belt-course & riveted lead/copper frieze bands around all 4 facades
-    paintBox(g, BODY_X0 - 1, 7, BODY_Z0 - 1, BODY_X1 + 1, 8, BODY_Z1 + 1, 'ashlar', (x, y, z) =>
-        (x === BODY_X0 - 1 || x === BODY_X1 + 1 || z === BODY_Z0 - 1 || z === BODY_Z1 + 1) ? PALETTE.stoneDark : PALETTE.stoneMid,
+    paintBox(g, BODY_X0 - 2, 11, BODY_Z0 - 2, BODY_X1 + 2, 13, BODY_Z1 + 2, 'ashlar', (x, y, z) =>
+        (x <= BODY_X0 - 1 || x >= BODY_X1 + 1 || z <= BODY_Z0 - 1 || z >= BODY_Z1 + 1) ? PALETTE.stoneDark : PALETTE.stoneMid,
         'ashlar',
     );
-    // Copper-patina & iron lead-seal horizontal piping band at y = 36..37 on all 4 exterior faces
+    // Copper-patina & iron lead-seal horizontal piping band at y = 58..59 on all 4 exterior faces
     for (let x = BODY_X0; x <= BODY_X1; x++) {
-        const tone = (x % 6 === 0) ? PALETTE.brassGold : PALETTE.copperPatina;
-        g.set(x, 36, BODY_Z1 + 1, evalPaint('metal', tone, x, 36, BODY_Z1 + 1), 'metal');
-        g.set(x, 36, BODY_Z0 - 1, evalPaint('metal', tone, x, 36, BODY_Z0 - 1), 'metal');
+        const tone = (x % 9 === 0) ? PALETTE.brassGold : PALETTE.copperPatina;
+        g.set(x, 58, BODY_Z1 + 1, evalPaint('metal', tone, x, 58, BODY_Z1 + 1), 'metal');
+        g.set(x, 58, BODY_Z0 - 1, evalPaint('metal', tone, x, 58, BODY_Z0 - 1), 'metal');
     }
     for (let z = BODY_Z0; z <= BODY_Z1; z++) {
-        const tone = (z % 6 === 0) ? PALETTE.brassGold : PALETTE.copperPatina;
-        g.set(BODY_X0 - 1, 36, z, evalPaint('metal', tone, BODY_X0 - 1, 36, z), 'metal');
-        g.set(BODY_X1 + 1, 36, z, evalPaint('metal', tone, BODY_X1 + 1, 36, z), 'metal');
+        const tone = (z % 9 === 0) ? PALETTE.brassGold : PALETTE.copperPatina;
+        g.set(BODY_X0 - 1, 58, z, evalPaint('metal', tone, BODY_X0 - 1, 58, z), 'metal');
+        g.set(BODY_X1 + 1, 58, z, evalPaint('metal', tone, BODY_X1 + 1, 58, z), 'metal');
     }
-    // Carved stone corbel dentils right beneath the eaves (y = 43..45) on all 4 sides
-    for (let x = BODY_X0 + 2; x <= BODY_X1 - 2; x += 4) {
-        paintBox(g, x, 43, BODY_Z1 + 1, x + 1, 45, BODY_Z1 + 1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, x, 43, BODY_Z0 - 1, x + 1, 45, BODY_Z0 - 1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    // Carved stone corbel dentils right beneath the eaves (y = 69..72) on all 4 sides
+    for (let x = BODY_X0 + 3; x <= BODY_X1 - 3; x += 6) {
+        paintBox(g, x, 69, BODY_Z1 + 1, x + 2, 72, BODY_Z1 + 2, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, x, 69, BODY_Z0 - 2, x + 2, 72, BODY_Z0 - 1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
     }
-    for (let z = BODY_Z0 + 2; z <= BODY_Z1 - 2; z += 4) {
-        paintBox(g, BODY_X0 - 1, 43, z, BODY_X0 - 1, 45, z + 1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, BODY_X1 + 1, 43, z, BODY_X1 + 1, 45, z + 1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    for (let z = BODY_Z0 + 3; z <= BODY_Z1 - 3; z += 6) {
+        paintBox(g, BODY_X0 - 2, 69, z, BODY_X0 - 1, 72, z + 2, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, BODY_X1 + 1, 69, z, BODY_X1 + 2, 72, z + 2, 'ashlar', PALETTE.stoneTrim, 'ashlar');
     }
 
-    // Hollow walkable interior vault (X = 22..95, Z = 22..78, Y = 5..42)
-    clearBox(g, 22, 5, 22, 95, 42, 78);
+    // Hollow walkable interior vault (X = 35..152, Z = 35..125, Y = 8..67)
+    clearBox(g, 35, 8, 35, 152, 67, 125);
 
-    // Interior floor paving + inlaid brass transmutation ring + glowing rune core (4x2x4, 6-connected)
-    paintBox(g, 22, 4, 22, 95, 4, 78, 'ashlar', (x, y, z) =>
+    // Interior floor paving + inlaid brass transmutation ring + glowing rune core
+    paintBox(g, 35, 7, 35, 152, 7, 125, 'ashlar', (x, y, z) =>
         ((x + z) & 3) === 0 ? PALETTE.basaltDeep : PALETTE.stoneMid,
         'ashlar',
     );
-    for (let x = 49; x <= 68; x++) {
-        for (let z = 43; z <= 62; z++) {
-            const r = Math.hypot(x - 58.5, z - 52.5);
-            if (r >= 7.5 && r <= 9.2) {
-                g.set(x, 4, z, evalPaint('metal', PALETTE.brassGold, x, 4, z), 'metal');
+    for (let x = 78; x <= 109; x++) {
+        for (let z = 69; z <= 99; z++) {
+            const r = Math.hypot(x - 93.5, z - 84);
+            if (r >= 12.0 && r <= 14.8) {
+                g.set(x, 7, z, evalPaint('metal', PALETTE.brassGold, x, 7, z), 'metal');
             }
         }
     }
-    paintBox(g, 57, 4, 51, 60, 5, 54, 'tile', PALETTE.runeCyan, 'emissive_rune');
+    paintBox(g, 91, 7, 81, 96, 8, 86, 'tile', PALETTE.runeCyan, 'emissive_rune');
 
-    // 3. Unobstructed South Main Portal (X = 50..67, Y = 5..32, Z = 78..85)
-    clearBox(g, 50, 5, 78, 67, 32, 85);
-    // Bronze-riveted projecting portal arch surround (z = 85..86, outside clear opening)
-    paintBox(g, 47, 5, 85, 49, 34, 86, 'ashlar', (x, y, z) => (y % 4 === 0 ? PALETTE.stoneDark : PALETTE.stoneTrim), 'ashlar');
-    paintBox(g, 68, 5, 85, 70, 34, 86, 'ashlar', (x, y, z) => (y % 4 === 0 ? PALETTE.stoneDark : PALETTE.stoneTrim), 'ashlar');
-    paintBox(g, 47, 33, 85, 70, 36, 86, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 48, 33, 86, 69, 34, 86, 'metal', PALETTE.copperPatina, 'metal');
-    paintBox(g, 48, 35, 86, 69, 35, 86, 'metal', PALETTE.brassGold, 'metal');
-    // Emerald transmutation keystone over portal (4x3x2)
-    paintBox(g, 57, 34, 85, 60, 36, 86, 'tile', PALETTE.potionEmerald, 'emissive_rune');
-    // Hermetic handwheel mounting pier (west of portal at x = 43..45, y = 16..22, z = 84..85)
-    paintBox(g, 43, 16, 84, 45, 22, 85, 'metal', PALETTE.ironMid, 'metal');
+    // 3. Unobstructed South Main Portal (X = 80..107, Y = 8..51, Z = 125..136) + ArchitecturalRelief archRing
+    clearBox(g, 80, 8, 125, 107, 51, 136);
+    paintBox(g, 75, 8, 135, 79, 54, 137, 'ashlar', (x, y, z) => (y % 6 === 0 ? PALETTE.stoneDark : PALETTE.stoneTrim), 'ashlar');
+    paintBox(g, 108, 8, 135, 112, 54, 137, 'ashlar', (x, y, z) => (y % 6 === 0 ? PALETTE.stoneDark : PALETTE.stoneTrim), 'ashlar');
+    paintBox(g, 75, 53, 135, 112, 57, 137, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 77, 53, 137, 110, 54, 137, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 77, 56, 137, 110, 56, 137, 'metal', PALETTE.brassGold, 'metal');
+    archRing(frontStamp, {
+        center: 94,
+        spring: 51,
+        radius: 14,
+        thickness: 3,
+        depth: 3,
+        stone: trimPaint,
+        joint: darkPaint,
+        key: brassPaint,
+    });
+    // Emerald transmutation keystone over portal
+    paintBox(g, 91, 54, 136, 96, 58, 138, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    // Hermetic handwheel mounting pier (west of portal at x = 69..72, y = 26..35, z = 134..136)
+    paintBox(g, 69, 26, 134, 72, 35, 136, 'metal', PALETTE.ironMid, 'metal');
 
-    // 4. Interior Alchemy Furnishings (grounded to y = 5 floor)
-    // 4a. Northwest Copper Alembic Furnace & Firebox (x = 24..41, z = 24..40)
-    paintBox(g, 24, 5, 24, 41, 14, 40, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, false), 'ashlar');
-    paintBox(g, 33, 7, 38, 36, 10, 40, 'tile', PALETTE.lampAmber, 'emissive_glow');
-    paintBox(g, 27, 15, 27, 38, 23, 37, 'metal', (x, y, z) => (y >= 21 ? PALETTE.copperPatina : PALETTE.copperBright), 'metal');
-    paintBox(g, 30, 24, 30, 35, 29, 34, 'metal', PALETTE.brassGold, 'metal');
+    // 4. Interior Alchemy Furnishings (grounded to y = 8 floor)
+    // 4a. Northwest Copper Alembic Furnace & Firebox (x = 38..66, z = 38..64)
+    paintBox(g, 38, 8, 38, 66, 22, 64, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, false), 'ashlar');
+    paintBox(g, 53, 11, 61, 58, 16, 64, 'tile', PALETTE.lampAmber, 'emissive_glow');
+    paintBox(g, 43, 23, 43, 61, 37, 59, 'metal', (x, y, z) => (y >= 34 ? PALETTE.copperPatina : PALETTE.copperBright), 'metal');
+    paintBox(g, 48, 38, 48, 56, 46, 54, 'metal', PALETTE.brassGold, 'metal');
     // Overhead copper vapor condenser pipe running from alembic to east wall
-    paintBox(g, 33, 29, 32, 34, 34, 33, 'metal', PALETTE.copperBright, 'metal');
-    paintBox(g, 33, 33, 32, 95, 34, 33, 'metal', PALETTE.copperPatina, 'metal');
-    paintBox(g, 94, 17, 32, 95, 33, 51, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 53, 46, 51, 55, 54, 53, 'metal', PALETTE.copperBright, 'metal');
+    paintBox(g, 53, 53, 51, 152, 55, 53, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 150, 27, 51, 152, 53, 82, 'metal', PALETTE.copperPatina, 'metal');
 
-    // 4b. West Stone Apothecary Shelf & Glowing Elixir Flasks (x = 23..31, z = 54..73)
-    paintBox(g, 23, 5, 54, 31, 12, 73, 'ashlar', PALETTE.stoneMid, 'ashlar');
-    paintBox(g, 23, 12, 54, 31, 12, 73, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 25, 13, 57, 27, 15, 59, 'tile', PALETTE.potionEmerald, 'emissive_rune');
-    paintBox(g, 25, 13, 66, 27, 15, 68, 'tile', PALETTE.potionRuby, 'emissive_glow');
+    // 4b. West Stone Apothecary Shelf & Glowing Elixir Flasks (x = 37..50, z = 86..117)
+    paintBox(g, 37, 8, 86, 50, 19, 117, 'ashlar', PALETTE.stoneMid, 'ashlar');
+    paintBox(g, 37, 19, 86, 50, 20, 117, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 40, 21, 91, 44, 24, 95, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    paintBox(g, 40, 21, 105, 44, 24, 109, 'tile', PALETTE.potionRuby, 'emissive_glow');
 
-    // 4c. East Hermetic Lead-Lined Elixir Vault Chest & Reagent Rack (x = 84..94, z = 52..72)
-    paintBox(g, 84, 5, 58, 93, 12, 66, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 84, 12, 58, 93, 13, 66, 'metal', PALETTE.ironMid, 'metal');
-    paintBox(g, 86, 10, 61, 88, 11, 63, 'metal', PALETTE.brassGold, 'metal');
+    // 4c. East Hermetic Lead-Lined Elixir Vault Chest & Reagent Rack (x = 134..150, z = 83..115)
+    paintBox(g, 134, 8, 93, 149, 19, 106, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 134, 19, 93, 149, 21, 106, 'metal', PALETTE.ironMid, 'metal');
+    paintBox(g, 138, 16, 98, 141, 18, 101, 'metal', PALETTE.brassGold, 'metal');
     // Illuminated interior potion vitrine behind East window so night glow radiates outward
-    paintBox(g, 94, 5, 47, 95, 20, 57, 'timber', PALETTE.timberDark, 'timber');
-    paintBox(g, 94, 21, 49, 96, 25, 55, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    paintBox(g, 150, 8, 75, 152, 32, 91, 'timber', PALETTE.timberDark, 'timber');
+    paintBox(g, 150, 33, 78, 153, 40, 88, 'tile', PALETTE.potionEmerald, 'emissive_rune');
 
-    // 4d. Northeast Alchemist's Study Desk & Stool (x = 77..92, z = 24..37)
-    paintBox(g, 82, 5, 24, 92, 12, 32, 'timber', PALETTE.timberMid, 'timber');
-    paintBox(g, 79, 5, 34, 83, 9, 38, 'timber', PALETTE.timberDark, 'timber');
+    // 4d. Northeast Alchemist's Study Desk & Stool (x = 123..147, z = 38..59)
+    paintBox(g, 131, 8, 38, 147, 19, 51, 'timber', PALETTE.timberMid, 'timber');
+    paintBox(g, 126, 8, 54, 133, 14, 61, 'timber', PALETTE.timberDark, 'timber');
 
     // 5. Arched Stone-Framed Window Embrasures on all 4 facades (matching 6 lower glassPanes)
-    // South windows (cx = 31, 85)
-    for (const cx of [31, 85]) {
-        clearBox(g, cx - 3, 16, 80, cx + 4, 26, 84);
-        paintBox(g, cx - 4, 15, 83, cx + 5, 15, 86, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 4, 27, 83, cx + 5, 28, 86, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 4, 16, 85, cx - 4, 26, 85, 'ashlar', PALETTE.stoneLight, 'ashlar');
-        paintBox(g, cx + 5, 16, 85, cx + 5, 26, 85, 'ashlar', PALETTE.stoneLight, 'ashlar');
-        paintBox(g, cx, 27, 86, cx + 1, 28, 86, 'metal', PALETTE.brassGold, 'metal');
-        // Glowing interior elixir lamp right behind south window glass
-        paintBox(g, cx - 1, 17, 79, cx + 1, 20, 80, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    // South windows (cx = 50, 136)
+    for (const cx of [50, 136]) {
+        clearBox(g, cx - 5, 26, 128, cx + 6, 42, 135);
+        paintBox(g, cx - 6, 24, 133, cx + 7, 25, 137, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 6, 43, 133, cx + 7, 45, 137, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 6, 26, 135, cx - 6, 42, 136, 'ashlar', PALETTE.stoneLight, 'ashlar');
+        paintBox(g, cx + 7, 26, 135, cx + 7, 42, 136, 'ashlar', PALETTE.stoneLight, 'ashlar');
+        archRing(frontStamp, { center: cx, spring: 42, radius: 7, thickness: 2, depth: 2, stone: trimPaint, joint: darkPaint, key: brassPaint });
+        paintBox(g, cx - 2, 27, 126, cx + 2, 32, 128, 'tile', PALETTE.potionEmerald, 'emissive_rune');
     }
-    // North windows (cx = 38, 78)
-    for (const cx of [38, 78]) {
-        clearBox(g, cx - 3, 17, 16, cx + 4, 27, 20);
-        paintBox(g, cx - 4, 16, 14, cx + 5, 16, 17, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 4, 28, 14, cx + 5, 29, 17, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, cx - 4, 17, 15, cx - 4, 27, 15, 'ashlar', PALETTE.stoneLight, 'ashlar');
-        paintBox(g, cx + 5, 17, 15, cx + 5, 27, 15, 'ashlar', PALETTE.stoneLight, 'ashlar');
-        paintBox(g, cx, 28, 14, cx + 1, 29, 14, 'metal', PALETTE.brassGold, 'metal');
+    // North windows (cx = 61, 125)
+    for (const cx of [61, 125]) {
+        clearBox(g, cx - 5, 27, 25, cx + 6, 43, 32);
+        paintBox(g, cx - 6, 25, 23, cx + 7, 26, 27, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 6, 44, 23, cx + 7, 46, 27, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+        paintBox(g, cx - 6, 27, 24, cx - 6, 43, 25, 'ashlar', PALETTE.stoneLight, 'ashlar');
+        paintBox(g, cx + 7, 27, 24, cx + 7, 43, 25, 'ashlar', PALETTE.stoneLight, 'ashlar');
+        archRing(rearStamp, { center: cx, spring: 43, radius: 7, thickness: 2, depth: 2, stone: trimPaint, joint: darkPaint, key: brassPaint });
     }
-    // West window (z = 48..56, y = 17..27) + deep copper-banded stone surround
-    clearBox(g, 16, 17, 48, 20, 27, 56);
-    paintBox(g, 14, 16, 47, 16, 16, 57, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 14, 28, 47, 16, 29, 57, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 15, 17, 47, 15, 27, 47, 'ashlar', PALETTE.stoneLight, 'ashlar');
-    paintBox(g, 15, 17, 57, 15, 27, 57, 'ashlar', PALETTE.stoneLight, 'ashlar');
-    paintBox(g, 14, 28, 51, 14, 29, 53, 'metal', PALETTE.copperBright, 'metal');
-    // East window (z = 48..56, y = 21..30) + stepped stone arch & copper hood
-    clearBox(g, 97, 21, 48, 101, 30, 56);
-    paintBox(g, 101, 20, 47, 103, 20, 57, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 101, 31, 47, 103, 32, 57, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 102, 21, 47, 102, 30, 47, 'ashlar', PALETTE.stoneLight, 'ashlar');
-    paintBox(g, 102, 21, 57, 102, 30, 57, 'ashlar', PALETTE.stoneLight, 'ashlar');
-    paintBox(g, 102, 31, 51, 103, 32, 53, 'metal', PALETTE.brassGold, 'metal');
+    // West window (z = 77..90, y = 27..43)
+    clearBox(g, 25, 27, 77, 32, 43, 90);
+    paintBox(g, 23, 25, 75, 26, 26, 91, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 23, 44, 75, 26, 46, 91, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 24, 27, 75, 25, 43, 76, 'ashlar', PALETTE.stoneLight, 'ashlar');
+    paintBox(g, 24, 27, 90, 25, 43, 91, 'ashlar', PALETTE.stoneLight, 'ashlar');
+    archRing(leftStamp, { center: 83, spring: 43, radius: 7, thickness: 2, depth: 2, stone: trimPaint, joint: darkPaint, key: brassPaint });
+    // East window (z = 77..90, y = 34..48)
+    clearBox(g, 155, 34, 77, 162, 48, 90);
+    paintBox(g, 161, 32, 75, 164, 33, 91, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 161, 49, 75, 164, 51, 91, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 162, 34, 75, 163, 48, 76, 'ashlar', PALETTE.stoneLight, 'ashlar');
+    paintBox(g, 162, 34, 90, 163, 48, 91, 'ashlar', PALETTE.stoneLight, 'ashlar');
+    archRing(rightStamp, { center: 83, spring: 48, radius: 7, thickness: 2, depth: 2, stone: trimPaint, joint: darkPaint, key: brassPaint });
 
-    // 6. Corner & Side Stepped Ashlar Buttresses with Bronze Tie-Bands & Copper Caps (all 4 facades)
-    const buttresses = [
-        [12, 17, 81, 86],
-        [100, 105, 81, 86],
-        [12, 17, 14, 19],
-        [100, 105, 14, 19],
-        [12, 16, 36, 42],
-        [12, 16, 62, 68],
-        [101, 105, 24, 30],
-        [101, 105, 70, 76],
-    ];
-    for (const [bx0, bx1, bz0, bz1] of buttresses) {
-        paintBox(g, bx0, 5, bz0, bx1, 24, bz1, 'ashlar', (x, y, z) => {
-            if (y === 15) return PALETTE.leadSeam;
-            return cellarStoneTone(x, y, z, y < 16);
-        }, 'ashlar');
-        paintBox(g, bx0, 25, bz0, bx1, 26, bz1, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-        paintBox(g, bx0 + 1, 27, bz0 + 1, bx1 - 1, 41, bz1 - 1, 'ashlar', (x, y, z) => {
-            if (y === 35) return PALETTE.leadSeam;
-            return cellarStoneTone(x, y, z, false);
-        }, 'ashlar');
-        paintBox(g, bx0 + 1, 42, bz0 + 1, bx1 - 1, 43, bz1 - 1, 'metal', PALETTE.copperPatina, 'metal');
-        paintBox(g, bx0 + 1, 44, bz0 + 1, bx1 - 1, 44, bz1 - 1, 'metal', PALETTE.brassGold, 'metal');
+    // 6. Corner & Side Stepped Ashlar Buttresses via ArchitecturalRelief steppedPier + Bronze Caps
+    for (const pu of [BODY_X0 + 3, BODY_X1 - 3]) {
+        steppedPier(frontStamp, { center: pu, base: FLOOR1, spring: PLATE - 6, half: 3, stone: trimPaint, trim: patinaPaint });
+        steppedPier(rearStamp, { center: pu, base: FLOOR1, spring: PLATE - 6, half: 3, stone: trimPaint, trim: patinaPaint });
+    }
+    for (const pu of [BODY_Z0 + 3, 62, 104, BODY_Z1 - 3]) {
+        steppedPier(leftStamp, { center: pu, base: FLOOR1, spring: PLATE - 6, half: 3, stone: trimPaint, trim: patinaPaint });
+        steppedPier(rightStamp, { center: pu, base: FLOOR1, spring: PLATE - 6, half: 3, stone: trimPaint, trim: patinaPaint });
     }
 
     // 6b. Exterior Copper Distillation Pipes & Pressure Tank on East & West Flanks
-    // East flank vertical copper condenser riser & brass flanges (z = 42..44 and z = 59..61)
-    for (const pz of [43, 60]) {
-        paintBox(g, 102, 7, pz, 103, 36, pz + 1, 'metal', (x, y, z) =>
-            (y % 8 === 0) ? PALETTE.brassGold : PALETTE.copperBright,
+    for (const pz of [69, 96]) {
+        paintBox(g, 163, 11, pz, 165, 58, pz + 2, 'metal', (x, y, z) =>
+            (y % 12 === 0) ? PALETTE.brassGold : PALETTE.copperBright,
             'metal',
         );
-        // Horizontal tie into main wall at top & bottom
-        paintBox(g, 101, 10, pz, 102, 11, pz + 1, 'metal', PALETTE.ironMid, 'metal');
-        paintBox(g, 101, 34, pz, 102, 35, pz + 1, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, 161, 16, pz, 163, 18, pz + 2, 'metal', PALETTE.ironMid, 'metal');
+        paintBox(g, 161, 54, pz, 163, 56, pz + 2, 'metal', PALETTE.ironMid, 'metal');
     }
-    // East flank horizontal manifold joining both risers to central discharge pipe at y = 16..18
-    paintBox(g, 102, 16, 43, 103, 18, 61, 'metal', (x, y, z) =>
-        (z % 6 === 0) ? PALETTE.copperPatinaLt : PALETTE.copperDark,
+    paintBox(g, 163, 26, 69, 165, 29, 98, 'metal', (x, y, z) =>
+        (z % 9 === 0) ? PALETTE.copperPatinaLt : PALETTE.copperDark,
         'metal',
     );
-    // West flank copper alembic pressure boiler tank on grounded stone cradle (x = 12..15, z = 23..32)
-    paintBox(g, 12, 5, 24, 15, 9, 31, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 12, 10, 24, 15, 23, 31, 'metal', (x, y, z) => {
-        if (y === 10 || y === 23) return PALETTE.ironDark;
-        if (y === 16 || y === 17) return PALETTE.brassGold;
+    // West flank copper alembic pressure boiler tank on grounded stone cradle (x = 19..24, z = 38..50)
+    paintBox(g, 19, 8, 38, 24, 14, 50, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 19, 15, 38, 24, 37, 50, 'metal', (x, y, z) => {
+        if (y === 15 || y === 37) return PALETTE.ironDark;
+        if (y === 26 || y === 27) return PALETTE.brassGold;
         return PALETTE.copperBright;
     }, 'metal');
-    // Glowing amber pressure gauge window on west boiler (2x3x3)
-    paintBox(g, 12, 13, 26, 13, 15, 28, 'tile', PALETTE.lampAmber, 'emissive_glow');
-    // Vertical exhaust pipe from west boiler into eaves
-    paintBox(g, 13, 24, 27, 15, 42, 28, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 19, 21, 42, 21, 24, 45, 'tile', PALETTE.lampAmber, 'emissive_glow');
+    paintBox(g, 21, 38, 43, 24, 67, 45, 'metal', PALETTE.copperPatina, 'metal');
 
-    // 7. Cornice & Stepped Slate Barrel-Dome Roof (y = 46..67, 1-voxel overlap per step)
-    paintBox(g, 14, 46, 14, 103, 47, 86, 'ashlar', PALETTE.stoneTrim, 'ashlar');
-    paintBox(g, 14, 48, 14, 103, 48, 86, 'metal', (x, y, z) =>
-        ((x + z) % 6 === 0) ? PALETTE.brassGold : PALETTE.copperPatina,
+    // 7. Cornice & Stepped Slate Barrel-Dome Roof (y = 74..107)
+    paintBox(g, 22, 74, 22, 165, 76, 138, 'ashlar', PALETTE.stoneTrim, 'ashlar');
+    paintBox(g, 22, 77, 22, 165, 77, 138, 'metal', (x, y, z) =>
+        ((x + z) % 8 === 0) ? PALETTE.brassGold : PALETTE.copperPatina,
         'metal',
     );
-    for (let step = 0; step <= 18; step++) {
-        const y = 49 + step;
-        const insetX = Math.floor(step * 1.1);
-        const insetZ = Math.floor(step * 0.9);
-        const x0 = 16 + insetX;
-        const x1 = 101 - insetX;
-        const z0 = 16 + insetZ;
-        const z1 = 84 - insetZ;
+    for (let step = 0; step <= 29; step++) {
+        const y = 78 + step;
+        const insetX = Math.floor(step * 1.12);
+        const insetZ = Math.floor(step * 0.92);
+        const x0 = 26 + insetX;
+        const x1 = 162 - insetX;
+        const z0 = 26 + insetZ;
+        const z1 = 134 - insetZ;
         if (x0 >= x1 || z0 >= z1) break;
         paintBox(g, x0, y, z0, x1, y, z1, 'tile', (px, py, pz) => {
-            if (px === x0 || px === x1 || pz === z0 || pz === z1) return PALETTE.domeEdge;
+            if (px <= x0 + 1 || px >= x1 - 1 || pz <= z0 + 1 || pz >= z1 - 1) return PALETTE.domeEdge;
             return ((px + pz + step) & 3) === 0 ? PALETTE.domeMid : PALETTE.domeSlate;
         }, 'tile');
-        // Copper patina & brass ribs along all 4 cardinal axes + corners
-        paintBox(g, 58, y, z0, 59, y, z0, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
-        paintBox(g, 58, y, z1, 59, y, z1, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
-        paintBox(g, x0, y, 50, x0, y, 51, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
-        paintBox(g, x1, y, 50, x1, y, 51, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
-        // Diagonal copper corner hip seams
+        paintBox(g, 93, y, z0, 95, y, z0, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
+        paintBox(g, 93, y, z1, 95, y, z1, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
+        paintBox(g, x0, y, 79, x0, y, 81, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
+        paintBox(g, x1, y, 79, x1, y, 81, 'metal', (step & 1) === 0 ? PALETTE.copperPatinaLt : PALETTE.brassGold, 'metal');
         g.set(x0, y, z0, evalPaint('metal', PALETTE.copperBright, x0, y, z0), 'metal');
         g.set(x1, y, z0, evalPaint('metal', PALETTE.copperBright, x1, y, z0), 'metal');
         g.set(x0, y, z1, evalPaint('metal', PALETTE.copperBright, x0, y, z1), 'metal');
         g.set(x1, y, z1, evalPaint('metal', PALETTE.copperBright, x1, y, z1), 'metal');
     }
 
-    // 8. Central Hermetic Brass-and-Copper Cupola Lantern (x = 46..71, z = 38..62, y = 67..85)
-    paintBox(g, 46, 67, 38, 71, 76, 62, 'ashlar', (x, y, z) => {
-        if (y === 67 || y === 76) return PALETTE.stoneTrim;
+    // 8. Central Hermetic Brass-and-Copper Cupola Lantern (x = 74..114, z = 61..99, y = 107..136)
+    paintBox(g, 74, 107, 61, 114, 122, 99, 'ashlar', (x, y, z) => {
+        if (y === 107 || y === 122) return PALETTE.stoneTrim;
         return cellarStoneTone(x, y, z, false);
     }, 'ashlar');
-    // Corner copper pilasters on cupola
-    for (const [cx, cz] of [[46, 38], [70, 38], [46, 61], [70, 61]]) {
-        paintBox(g, cx, 68, cz, cx + 1, 75, cz + 1, 'metal', PALETTE.copperPatina, 'metal');
+    for (const [cx, cz] of [[74, 61], [112, 61], [74, 97], [112, 97]]) {
+        paintBox(g, cx, 108, cz, cx + 2, 121, cz + 2, 'metal', PALETTE.copperPatina, 'metal');
     }
-    clearBox(g, 50, 68, 42, 67, 74, 58);
-    // Clerestory openings on ALL FOUR SIDES (South, North, East, West) matching 4 upper glassPanes
-    clearBox(g, 54, 69, 58, 63, 74, 62);
-    clearBox(g, 54, 69, 38, 63, 74, 42);
-    clearBox(g, 67, 69, 46, 71, 74, 54);
-    clearBox(g, 46, 69, 46, 50, 74, 54);
-    // Glowing alchemical lantern core inside cupola (6x4x6, anchored to cupola floor, bright from all 4 sides)
-    paintBox(g, 56, 68, 47, 61, 72, 52, 'tile', PALETTE.lampAmber, 'emissive_glow');
-    paintBox(g, 57, 73, 48, 60, 74, 51, 'tile', PALETTE.runeCyan, 'emissive_rune');
-    // Stepped copper-patina cupola spire cap (y = 77..85)
-    for (let s = 0; s <= 7; s++) {
-        const y = 77 + s;
-        const x0 = 45 + s * 2;
-        const x1 = 72 - s * 2;
-        const z0 = 37 + s * 2;
-        const z1 = 63 - s * 2;
+    clearBox(g, 80, 109, 67, 107, 119, 93);
+    clearBox(g, 86, 110, 93, 101, 119, 99);
+    clearBox(g, 86, 110, 61, 101, 119, 67);
+    clearBox(g, 107, 110, 74, 114, 119, 86);
+    clearBox(g, 74, 110, 74, 80, 119, 86);
+    paintBox(g, 90, 109, 75, 98, 116, 83, 'tile', PALETTE.lampAmber, 'emissive_glow');
+    paintBox(g, 91, 117, 77, 96, 119, 82, 'tile', PALETTE.runeCyan, 'emissive_rune');
+    for (let s = 0; s <= 11; s++) {
+        const y = 123 + s;
+        const x0 = 72 + s * 2;
+        const x1 = 115 - s * 2;
+        const z0 = 59 + s * 2;
+        const z1 = 101 - s * 2;
         if (x0 > x1 || z0 > z1) break;
-        paintBox(g, x0, y, z0, x1, y, z1, 'metal', (px, py, pz) =>
+        paintBox(g, x0, y, z0, x1, y, z1, 'metal', () =>
             (s & 1) === 0 ? PALETTE.copperPatina : PALETTE.copperBright,
             'metal',
         );
     }
-    paintBox(g, 58, 83, 49, 59, 85, 50, 'metal', PALETTE.brassGold, 'metal');
+    paintBox(g, 93, 133, 78, 95, 136, 80, 'metal', PALETTE.brassGold, 'metal');
 
-    // 9. Northwest Stone-and-Copper Alchemy Chimney Stack (x = 24..33, z = 24..33, y = 46..80)
-    paintBox(g, 24, 46, 24, 33, 76, 33, 'ashlar', (x, y, z) => {
-        if (y === 56 || y === 66) return PALETTE.leadSeam;
+    // 9. Northwest Stone-and-Copper Alchemy Chimney Stack (x = 38..53, z = 38..53, y = 74..128)
+    paintBox(g, 38, 74, 38, 53, 122, 53, 'ashlar', (x, y, z) => {
+        if (y === 90 || y === 106) return PALETTE.leadSeam;
         return cellarStoneTone(x, y, z, false);
     }, 'ashlar');
-    // Copper & brass reinforcement collars around chimney
-    paintBox(g, 23, 61, 23, 34, 62, 34, 'metal', PALETTE.copperBright, 'metal');
-    paintBox(g, 23, 71, 23, 34, 72, 34, 'metal', PALETTE.copperPatina, 'metal');
-    // Glowing furnace flue vents at chimney crown (y = 74..75)
-    paintBox(g, 26, 74, 24, 31, 75, 33, 'tile', PALETTE.lampAmber, 'emissive_glow');
-    paintBox(g, 24, 74, 26, 33, 75, 31, 'tile', PALETTE.lampAmber, 'emissive_glow');
-    paintBox(g, 23, 76, 23, 34, 78, 34, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 26, 79, 26, 31, 80, 31, 'metal', PALETTE.copperPatinaLt, 'metal');
+    paintBox(g, 37, 98, 37, 54, 100, 54, 'metal', PALETTE.copperBright, 'metal');
+    paintBox(g, 37, 114, 37, 54, 116, 54, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 42, 118, 38, 50, 120, 53, 'tile', PALETTE.lampAmber, 'emissive_glow');
+    paintBox(g, 38, 118, 42, 53, 120, 50, 'tile', PALETTE.lampAmber, 'emissive_glow');
+    paintBox(g, 37, 122, 37, 54, 125, 54, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 42, 126, 42, 50, 128, 50, 'metal', PALETTE.copperPatinaLt, 'metal');
 
-    // 10. Exterior Hanging Sign Bracket (SE front wall at x = 75..77, y = 34..36, z = 84..89)
-    paintBox(g, 75, 34, 84, 77, 36, 89, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 75, 32, 85, 77, 33, 86, 'metal', PALETTE.brassGold, 'metal');
+    // 10. Exterior Hanging Sign Bracket (SE front wall at x = 120..123, y = 54..58, z = 134..142)
+    paintBox(g, 120, 54, 134, 123, 58, 142, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 120, 51, 136, 123, 53, 138, 'metal', PALETTE.brassGold, 'metal');
 
     // 11. Banner Mounting Crossbars (anchored to south & north facades)
-    for (const bx of [45, 72]) {
-        paintBox(g, bx - 4, 44, 84, bx + 4, 45, 86, 'metal', PALETTE.brassGold, 'metal');
+    for (const bx of [72, 115]) {
+        paintBox(g, bx - 6, 70, 134, bx + 6, 72, 138, 'metal', PALETTE.brassGold, 'metal');
     }
-    for (const bx of [48, 69]) {
-        paintBox(g, bx - 4, 43, 14, bx + 4, 44, 16, 'metal', PALETTE.brassGold, 'metal');
+    for (const bx of [77, 110]) {
+        paintBox(g, bx - 6, 69, 22, bx + 6, 71, 26, 'metal', PALETTE.brassGold, 'metal');
     }
 
-    // 12. Eight Exterior Brass-Caged Alchemist Wall Lanterns on ALL 4 Facades (3x3x3 emissive_glow)
-    // South & North lanterns
+    // 12. Eight Exterior Brass-Caged Alchemist Wall Lanterns on ALL 4 Facades
     const snLanterns = [
-        [43, 28, 86, 84, 88],
-        [72, 28, 86, 84, 88],
-        [46, 28, 13, 13, 16],
-        [69, 28, 13, 13, 16],
+        [69, 45, 137, 134, 140],
+        [115, 45, 137, 134, 140],
+        [74, 45, 21, 21, 26],
+        [110, 45, 21, 21, 26],
     ];
     for (const [lx, ly, lz, bz0, bz1] of snLanterns) {
-        paintBox(g, lx, ly - 2, bz0, lx + 2, ly - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, 'tile', PALETTE.lampAmber, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, 'metal', PALETTE.brassGold, 'metal');
+        paintBox(g, lx, ly - 3, bz0, lx + 3, ly - 1, bz1, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, lx, ly, lz, lx + 3, ly + 3, lz + 3, 'tile', PALETTE.lampAmber, 'emissive_glow');
+        paintBox(g, lx, ly + 4, lz, lx + 3, ly + 5, lz + 3, 'metal', PALETTE.brassGold, 'metal');
     }
-    // East (+X) & West (-X) lanterns (prominent in Side / Night +90° view!)
     const ewLanterns = [
-        [102, 28, 37, 101, 104],
-        [102, 28, 63, 101, 104],
-        [13, 28, 42, 13, 16],
-        [13, 28, 59, 13, 16],
+        [163, 45, 59, 162, 166],
+        [163, 45, 101, 162, 166],
+        [21, 45, 67, 21, 26],
+        [21, 45, 94, 21, 26],
     ];
     for (const [lx, ly, lz, bx0, bx1] of ewLanterns) {
-        paintBox(g, bx0, ly - 2, lz, bx1, ly - 1, lz + 2, 'metal', PALETTE.ironDark, 'metal');
-        paintBox(g, lx, ly, lz, lx + 2, ly + 2, lz + 2, 'tile', PALETTE.lampAmber, 'emissive_glow');
-        paintBox(g, lx, ly + 3, lz, lx + 2, ly + 3, lz + 2, 'metal', PALETTE.brassGold, 'metal');
+        paintBox(g, bx0, ly - 3, lz, bx1, ly - 1, lz + 3, 'metal', PALETTE.ironDark, 'metal');
+        paintBox(g, lx, ly, lz, lx + 3, ly + 3, lz + 3, 'tile', PALETTE.lampAmber, 'emissive_glow');
+        paintBox(g, lx, ly + 4, lz, lx + 3, ly + 5, lz + 3, 'metal', PALETTE.brassGold, 'metal');
     }
 
-    // 13. East Flank Dry-Masonry Condenser Cooling Trough (x = 102..111, z = 36..66, zero baked water)
-    paintBox(g, 102, 0, 36, 111, 1, 66, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, true), 'ashlar');
-    paintBox(g, 102, 2, 36, 103, 6, 66, 'ashlar', (x, y, z) => (y === 6 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    paintBox(g, 110, 2, 36, 111, 6, 66, 'ashlar', (x, y, z) => (y === 6 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    paintBox(g, 102, 2, 36, 111, 6, 37, 'ashlar', (x, y, z) => (y === 6 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    paintBox(g, 102, 2, 65, 111, 6, 66, 'ashlar', (x, y, z) => (y === 6 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
-    // Corner bronze-capped glowing rune bollards on east cooling trough rim (2x2x2 emissive_rune)
-    for (const tz of [36, 65]) {
-        paintBox(g, 110, 7, tz, 111, 8, tz + 1, 'tile', PALETTE.runeCyan, 'emissive_rune');
-        paintBox(g, 110, 9, tz, 111, 9, tz + 1, 'metal', PALETTE.brassGold, 'metal');
+    // 13. East Flank Dry-Masonry Condenser Cooling Trough (x = 163..178, z = 58..106, zero baked water)
+    paintBox(g, 163, 0, 58, 178, 2, 106, 'ashlar', (x, y, z) => cellarStoneTone(x, y, z, true), 'ashlar');
+    paintBox(g, 163, 3, 58, 165, 10, 106, 'ashlar', (x, y, z) => (y === 10 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    paintBox(g, 176, 3, 58, 178, 10, 106, 'ashlar', (x, y, z) => (y === 10 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    paintBox(g, 163, 3, 58, 178, 10, 60, 'ashlar', (x, y, z) => (y === 10 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    paintBox(g, 163, 3, 104, 178, 10, 106, 'ashlar', (x, y, z) => (y === 10 ? PALETTE.stoneTrim : cellarStoneTone(x, y, z, true)), 'ashlar');
+    for (const tz of [58, 104]) {
+        paintBox(g, 176, 11, tz, 178, 13, tz + 2, 'tile', PALETTE.runeCyan, 'emissive_rune');
+        paintBox(g, 176, 14, tz, 178, 15, tz + 2, 'metal', PALETTE.brassGold, 'metal');
     }
-    // Projecting copper condenser discharge pipe on east wall (x = 101..104, y = 16..18, z = 50..52)
-    paintBox(g, 101, 16, 50, 104, 18, 52, 'metal', PALETTE.copperBright, 'metal');
-    paintBox(g, 101, 15, 49, 102, 19, 53, 'metal', PALETTE.copperPatina, 'metal');
-    // Glowing emerald condenser sight-glass panel right above discharge pipe (2x3x4 emissive_rune)
-    paintBox(g, 101, 19, 49, 103, 20, 53, 'metal', PALETTE.ironDark, 'metal');
-    paintBox(g, 102, 20, 50, 103, 22, 52, 'tile', PALETTE.potionEmerald, 'emissive_rune');
+    paintBox(g, 162, 26, 80, 166, 29, 83, 'metal', PALETTE.copperBright, 'metal');
+    paintBox(g, 162, 24, 78, 164, 30, 85, 'metal', PALETTE.copperPatina, 'metal');
+    paintBox(g, 162, 30, 78, 165, 32, 85, 'metal', PALETTE.ironDark, 'metal');
+    paintBox(g, 163, 32, 80, 165, 35, 83, 'tile', PALETTE.potionEmerald, 'emissive_rune');
 
     return g;
 }
@@ -828,9 +831,9 @@ export function build(id = entryId, ctx = {}) {
         kineticParts,
     });
 
-    attachKineticChild(handle, WHEEL_NODE, wheelGrid, [wx(44), wy(13), wz(85)], [wx(44), wy(19), wz(85)], lodLevel);
-    attachKineticChild(handle, ORRERY_NODE, orreryGrid, [wx(58.5), wy(26), wz(52)], [wx(58.5), wy(31), wz(52)], lodLevel);
-    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(76), wy(23), wz(87)], [wx(76), wy(33), wz(87)], lodLevel);
+    attachKineticChild(handle, WHEEL_NODE, wheelGrid, [wx(70), wy(21), wz(136)], [wx(70), wy(30), wz(136)], lodLevel);
+    attachKineticChild(handle, ORRERY_NODE, orreryGrid, [wx(93.5), wy(42), wz(83)], [wx(93.5), wy(50), wz(83)], lodLevel);
+    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(122), wy(37), wz(139)], [wx(122), wy(53), wz(139)], lodLevel);
 
     return handle;
 }

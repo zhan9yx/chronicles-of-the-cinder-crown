@@ -1,0 +1,237 @@
+[gd_scene load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://scripts/spike_main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/spike_camera.gd" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/fluid_mpm_controller.gd" id="3_mpm"]
+[ext_resource type="Script" path="res://scripts/waterwheel_rig.gd" id="4_wheel"]
+[ext_resource type="Script" path="res://scripts/bucket_controller.gd" id="5_bucket"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_1"]
+sky_top_color = Color(0.24, 0.48, 0.80, 1)
+sky_horizon_color = Color(0.72, 0.83, 0.92, 1)
+ground_bottom_color = Color(0.18, 0.20, 0.17, 1)
+ground_horizon_color = Color(0.54, 0.60, 0.56, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("SkyMat_1")
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+tonemap_mode = 2
+ssao_enabled = true
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.018
+volumetric_fog_albedo = Color(0.78, 0.86, 0.92, 1)
+volumetric_fog_anisotropy = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ground"]
+albedo_color = Color(0.32, 0.36, 0.29, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="Mesh_Ground"]
+size = Vector3(12, 0.44, 12)
+
+[sub_resource type="BoxShape3D" id="Shape_Ground"]
+size = Vector3(12, 0.44, 12)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Cliff"]
+albedo_color = Color(0.38, 0.36, 0.34, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_Cliff"]
+size = Vector3(3.8, 6.0, 7.0)
+
+[sub_resource type="BoxShape3D" id="Shape_Cliff"]
+size = Vector3(3.8, 6.0, 7.0)
+
+[sub_resource type="BoxMesh" id="Mesh_ChannelWall"]
+size = Vector3(3.45, 1.05, 0.42)
+
+[sub_resource type="BoxShape3D" id="Shape_ChannelWall"]
+size = Vector3(3.45, 1.05, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Gate"]
+albedo_color = Color(0.27, 0.23, 0.19, 1)
+metallic = 0.35
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="Mesh_Gate"]
+size = Vector3(0.28, 1.05, 1.48)
+
+[sub_resource type="BoxShape3D" id="Shape_Gate"]
+size = Vector3(0.28, 1.05, 1.48)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Stone"]
+albedo_color = Color(0.46, 0.47, 0.46, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="Mesh_TroughBase"]
+size = Vector3(2.4, 0.25, 2.0)
+
+[sub_resource type="BoxShape3D" id="Shape_TroughBase"]
+size = Vector3(2.4, 0.25, 2.0)
+
+[sub_resource type="BoxMesh" id="Mesh_TroughLongWall"]
+size = Vector3(2.4, 0.9, 0.25)
+
+[sub_resource type="BoxMesh" id="Mesh_TroughEndWall"]
+size = Vector3(0.25, 0.9, 1.5)
+
+[sub_resource type="BoxMesh" id="Mesh_TroughOverflowWall"]
+size = Vector3(0.25, 0.7, 1.5)
+
+[sub_resource type="FogMaterial" id="FogMat_Mist"]
+density = 0.42
+albedo = Color(0.84, 0.92, 0.98, 1)
+edge_fade = 0.45
+
+[node name="SpikeMain" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766044, -0.492404, 0.413176, 0, 0.642788, 0.766044, -0.642788, -0.586824, 0.492404, 4, 9, 4)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_bias = 0.04
+
+[node name="SpikeCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 5.6, 6.2, 7.6)
+current = true
+fov = 55.0
+near = 0.08
+far = 160.0
+script = ExtResource("2_cam")
+
+[node name="FluidMPMController" type="Node" parent="."]
+script = ExtResource("3_mpm")
+
+[node name="WaterwheelRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 2.25, 0)
+script = ExtResource("4_wheel")
+
+[node name="BucketController" type="AnimatableBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 1.38, 1.48)
+script = ExtResource("5_bucket")
+
+[node name="Environment" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="GroundMesh" type="MeshInstance3D" parent="Environment/Ground"]
+mesh = SubResource("Mesh_Ground")
+surface_material_override/0 = SubResource("Mat_Ground")
+
+[node name="GroundCollider" type="CollisionShape3D" parent="Environment/Ground"]
+shape = SubResource("Shape_Ground")
+
+[node name="FloorParticleCollider" type="GPUParticlesCollisionBox3D" parent="Environment/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+size = Vector3(12, 0.4, 12)
+
+[node name="CliffPlatform" type="StaticBody3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 3.0, 0)
+
+[node name="CliffMesh" type="MeshInstance3D" parent="Environment/CliffPlatform"]
+mesh = SubResource("Mesh_Cliff")
+surface_material_override/0 = SubResource("Mat_Cliff")
+
+[node name="CliffCollider" type="CollisionShape3D" parent="Environment/CliffPlatform"]
+shape = SubResource("Shape_Cliff")
+
+[node name="ChannelWallNorth" type="StaticBody3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.88, 6.52, -0.93)
+
+[node name="WallMesh" type="MeshInstance3D" parent="Environment/ChannelWallNorth"]
+mesh = SubResource("Mesh_ChannelWall")
+surface_material_override/0 = SubResource("Mat_Cliff")
+
+[node name="WallCollider" type="CollisionShape3D" parent="Environment/ChannelWallNorth"]
+shape = SubResource("Shape_ChannelWall")
+
+[node name="ChannelWallSouth" type="StaticBody3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.88, 6.52, 0.93)
+
+[node name="WallMesh" type="MeshInstance3D" parent="Environment/ChannelWallSouth"]
+mesh = SubResource("Mesh_ChannelWall")
+surface_material_override/0 = SubResource("Mat_Cliff")
+
+[node name="WallCollider" type="CollisionShape3D" parent="Environment/ChannelWallSouth"]
+shape = SubResource("Shape_ChannelWall")
+
+[node name="SluiceGate" type="AnimatableBody3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.33, 7.45, 0)
+sync_to_physics = true
+
+[node name="GateMesh" type="MeshInstance3D" parent="Environment/SluiceGate"]
+mesh = SubResource("Mesh_Gate")
+surface_material_override/0 = SubResource("Mat_Gate")
+
+[node name="GateCollider" type="CollisionShape3D" parent="Environment/SluiceGate"]
+shape = SubResource("Shape_Gate")
+
+[node name="StoneTrough" type="Node3D" parent="Environment"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, 0)
+
+[node name="TroughBody" type="StaticBody3D" parent="Environment/StoneTrough"]
+
+[node name="BaseCollider" type="CollisionShape3D" parent="Environment/StoneTrough/TroughBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.125, 0)
+shape = SubResource("Shape_TroughBase")
+
+[node name="ProceduralTrough" type="Node3D" parent="Environment/StoneTrough"]
+
+[node name="BaseMesh" type="MeshInstance3D" parent="Environment/StoneTrough/ProceduralTrough"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.125, 0)
+mesh = SubResource("Mesh_TroughBase")
+surface_material_override/0 = SubResource("Mat_Stone")
+
+[node name="WallNorth" type="MeshInstance3D" parent="Environment/StoneTrough/ProceduralTrough"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, -0.875)
+mesh = SubResource("Mesh_TroughLongWall")
+surface_material_override/0 = SubResource("Mat_Stone")
+
+[node name="WallSouth" type="MeshInstance3D" parent="Environment/StoneTrough/ProceduralTrough"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0.875)
+mesh = SubResource("Mesh_TroughLongWall")
+surface_material_override/0 = SubResource("Mat_Stone")
+
+[node name="WallWest" type="MeshInstance3D" parent="Environment/StoneTrough/ProceduralTrough"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.075, 0.7, 0)
+mesh = SubResource("Mesh_TroughEndWall")
+surface_material_override/0 = SubResource("Mat_Stone")
+
+[node name="WallEastOverflow" type="MeshInstance3D" parent="Environment/StoneTrough/ProceduralTrough"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.075, 0.6, 0)
+mesh = SubResource("Mesh_TroughOverflowWall")
+surface_material_override/0 = SubResource("Mat_Stone")
+
+[node name="WaterfallMistFog" type="FogVolume" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.95, 0)
+size = Vector3(2.8, 1.9, 2.6)
+shape = 0
+material = SubResource("FogMat_Mist")
+
+[node name="WaterfallSplashParticles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.65, 0.45, 0)
+emitting = true
+amount = 220
+lifetime = 1.35
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="HudPanel" type="PanelContainer" parent="HudLayer"]
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 760.0
+offset_bottom = 176.0
+
+[node name="HudLabel" type="Label" parent="HudLayer/HudPanel"]
+layout_mode = 2
+text = "Godot 4.7 真物理流体 Vertical Slice Spike 初始化中..."

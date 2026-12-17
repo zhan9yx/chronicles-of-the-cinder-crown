@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B04",
+  "generatedAt": "2026-12-17T16:01:43.823Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c5_rur_forester_antler_trophy_cabin",
+      "wave": "U1B04",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_forester_antler_trophy_cabin.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 84232,
+      "newVerts": 196408,
+      "targetMinVerts": 117925,
+      "oldColors": 3557,
+      "newColors": 4856,
+      "targetMinColors": 4268,
+      "oldSizeM": [
+        11,
+        10.8,
+        9.2
+      ],
+      "newSizeM": [
+        11,
+        10.8125,
+        9.5
+      ],
+      "bboxDevPct": [
+        0,
+        0.12,
+        3.26
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c5_rur_orchard_cider_press_barn",
+      "wave": "U1B04",
+      "relPath": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 77388,
+      "newVerts": 154808,
+      "targetMinVerts": 108343,
+      "oldColors": 3808,
+      "newColors": 5324,
+      "targetMinColors": 4570,
+      "oldSizeM": [
+        10.8,
+        10.4,
+        7.7
+      ],
+      "newSizeM": [
+        10.8125,
+        10.375,
+        7.75
+      ],
+      "bboxDevPct": [
+        0.12,
+        0.24,
+        0.65
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "wave": "U1B04",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 92300,
+      "newVerts": 154304,
+      "targetMinVerts": 129220,
+      "oldColors": 3766,
+      "newColors": 4525,
+      "targetMinColors": 4519,
+      "oldSizeM": [
+        9.92,
+        9.84,
+        8.32
+      ],
+      "newSizeM": [
+        9.9375,
+        9.8125,
+        8.3125
+      ],
+      "bboxDevPct": [
+        0.18,
+        0.28,
+        0.09
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "wave": "U1B04",
+      "relPath": "src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 154464,
+      "newVerts": 240444,
+      "targetMinVerts": 216250,
+      "oldColors": 5873,
+      "newColors": 7329,
+      "targetMinColors": 7048,
+      "oldSizeM": [
+        11.92,
+        10.96,
+        10.72
+      ],
+      "newSizeM": [
+        11.875,
+        11,
+        10.6875
+      ],
+      "bboxDevPct": [
+        0.38,
+        0.36,
+        0.3
+      ],
+      "kineticCount": 0,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c1_lab_golden_country_hearth_farmhouse",
+      "wave": "U1B04",
+      "relPath": "src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 21284,
+      "newVerts": 125624,
+      "targetMinVerts": 35000,
+      "oldColors": 1036,
+      "newColors": 5568,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10.9,
+        10.7,
+        9.3
+      ],
+      "newSizeM": [
+        10.875,
+        10.625,
+        9.25
+      ],
+      "bboxDevPct": [
+        0.23,
+        0.7,
+        0.54
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

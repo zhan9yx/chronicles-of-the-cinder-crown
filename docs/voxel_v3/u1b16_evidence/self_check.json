@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B16",
+  "generatedAt": "2026-12-17T16:24:02.325Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c8_shop_redbrick_hearth_bakery",
+      "wave": "U1B16",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p4s2_redbrick_hearth_bakery.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 128240,
+      "newVerts": 229980,
+      "targetMinVerts": 179536,
+      "oldColors": 5574,
+      "newColors": 7830,
+      "targetMinColors": 6689,
+      "oldSizeM": [
+        10.32,
+        10,
+        9.36
+      ],
+      "newSizeM": [
+        10.3125,
+        10,
+        9.375
+      ],
+      "bboxDevPct": [
+        0.07,
+        0,
+        0.16
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_str_bell_drum_platform",
+      "wave": "U1B16",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_bell_drum_platform.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 63560,
+      "newVerts": 136556,
+      "targetMinVerts": 95000,
+      "oldColors": 3208,
+      "newColors": 4483,
+      "targetMinColors": 3850,
+      "oldSizeM": [
+        12.1,
+        11.2,
+        11.1
+      ],
+      "newSizeM": [
+        12.0625,
+        11.1875,
+        11
+      ],
+      "bboxDevPct": [
+        0.31,
+        0.11,
+        0.9
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_str_fountain_plaza",
+      "wave": "U1B16",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 45568,
+      "newVerts": 99092,
+      "targetMinVerts": 95000,
+      "oldColors": 2461,
+      "newColors": 3878,
+      "targetMinColors": 2953,
+      "oldSizeM": [
+        11.6,
+        5.5,
+        11.6
+      ],
+      "newSizeM": [
+        11.5,
+        5.4375,
+        11.5
+      ],
+      "bboxDevPct": [
+        0.86,
+        1.14,
+        0.86
+      ],
+      "kineticCount": 3,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_str_nightwatch_booth",
+      "wave": "U1B16",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 68752,
+      "newVerts": 105752,
+      "targetMinVerts": 96253,
+      "oldColors": 3590,
+      "newColors": 5394,
+      "targetMinColors": 4308,
+      "oldSizeM": [
+        8.32,
+        8.08,
+        6.72
+      ],
+      "newSizeM": [
+        8.3125,
+        8.0625,
+        6.6875
+      ],
+      "bboxDevPct": [
+        0.09,
+        0.22,
+        0.48
+      ],
+      "kineticCount": 3,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "wave": "U1B16",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_stone_arch_skybridge.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 33352,
+      "newVerts": 129052,
+      "targetMinVerts": 46693,
+      "oldColors": 1146,
+      "newColors": 4521,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        13.7,
+        10.9,
+        6.9
+      ],
+      "newSizeM": [
+        13.75,
+        10.875,
+        6.875
+      ],
+      "bboxDevPct": [
+        0.36,
+        0.23,
+        0.36
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

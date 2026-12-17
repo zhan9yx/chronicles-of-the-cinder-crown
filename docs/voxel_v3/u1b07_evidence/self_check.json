@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B07",
+  "generatedAt": "2026-12-17T16:28:49.686Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "wave": "U1B07",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_stepped_gable_assay_guildhall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 143840,
+      "newVerts": 327884,
+      "targetMinVerts": 201376,
+      "oldColors": 5387,
+      "newColors": 6535,
+      "targetMinColors": 6464,
+      "oldSizeM": [
+        11.5,
+        12.1,
+        10.7
+      ],
+      "newSizeM": [
+        11.5,
+        12.125,
+        11
+      ],
+      "bboxDevPct": [
+        0,
+        0.21,
+        2.8
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_gh_bld_coral_arcade_customs_house",
+      "wave": "U1B07",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_coral_arcade_customs_house.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 85184,
+      "newVerts": 179768,
+      "targetMinVerts": 119258,
+      "oldColors": 3592,
+      "newColors": 5381,
+      "targetMinColors": 4310,
+      "oldSizeM": [
+        12.32,
+        11.12,
+        9.76
+      ],
+      "newSizeM": [
+        12.3125,
+        11.125,
+        9.75
+      ],
+      "bboxDevPct": [
+        0.06,
+        0.04,
+        0.1
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_ms_bld_griffin_chancery_manor",
+      "wave": "U1B07",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_griffin_chancery_manor.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 82056,
+      "newVerts": 192560,
+      "targetMinVerts": 114878,
+      "oldColors": 1530,
+      "newColors": 5407,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        12.24,
+        9.6,
+        10
+      ],
+      "newSizeM": [
+        12.25,
+        9.625,
+        10
+      ],
+      "bboxDevPct": [
+        0.08,
+        0.26,
+        0
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "wave": "U1B07",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 77932,
+      "newVerts": 192504,
+      "targetMinVerts": 109105,
+      "oldColors": 3959,
+      "newColors": 5500,
+      "targetMinColors": 4751,
+      "oldSizeM": [
+        10.8,
+        11.6,
+        9.9
+      ],
+      "newSizeM": [
+        10.75,
+        11.5625,
+        9.875
+      ],
+      "bboxDevPct": [
+        0.46,
+        0.32,
+        0.25
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c3_sk_bld_golden_horn_council_pavilion",
+      "wave": "U1B07",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_golden_horn_council_pavilion.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 73316,
+      "newVerts": 228112,
+      "targetMinVerts": 102642,
+      "oldColors": 1295,
+      "newColors": 5967,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10,
+        11.2,
+        9.84
+      ],
+      "newSizeM": [
+        9.9375,
+        11.25,
+        9.8125
+      ],
+      "bboxDevPct": [
+        0.63,
+        0.45,
+        0.28
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

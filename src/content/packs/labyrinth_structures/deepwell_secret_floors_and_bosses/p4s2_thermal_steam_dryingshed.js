@@ -28,7 +28,53 @@ import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_enc_thermal_steam_dryingshed';
 
-const VS = 0.08; // 12.5 voxels/m
+const OLD_VS = 0.08;
+const VS = 0.0625; // 16 voxels/m (6.25cm Variant B)
+const SCALE = OLD_VS / VS;
+
+function createScaledGrid(fg, s, dimX, dimY, dimZ) {
+  const s0 = (v) => Math.round(v * s);
+  const s1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  return {
+    dimX,
+    dimY,
+    dimZ,
+    w: dimX,
+    h: dimY,
+    d: dimZ,
+    width: dimX,
+    height: dimY,
+    depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, colorOrPaint, materialKey) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, colorOrPaint, materialKey) {
+      const fx0 = s0(x), fy0 = s0(y), fz0 = s0(z);
+      const fx1 = s1(x, fx0), fy1 = s1(y, fy0), fz1 = s1(z, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    get(x, y, z) {
+      return fg.get(s0(x), s0(y), s0(z));
+    },
+  };
+}
+
 const W = 148; // 11.84m
 const H = 108; // 8.64m
 const D = 128; // 10.24m
@@ -60,16 +106,16 @@ const r4 = (n) => Number(n.toFixed(4));
 
 const staticPos = (vx, vy, vz) =>
   Object.freeze({
-    x: r4((vx - CX) * VS),
-    y: r4(vy * VS),
-    z: r4((vz - CZ) * VS),
+    x: r4((vx - CX) * OLD_VS),
+    y: r4(vy * OLD_VS),
+    z: r4((vz - CZ) * OLD_VS),
   });
 
 const staticVec3 = (vx, vy, vz) =>
   Object.freeze([
-    r4((vx - CX) * VS),
-    r4(vy * VS),
-    r4((vz - CZ) * VS),
+    r4((vx - CX) * OLD_VS),
+    r4(vy * OLD_VS),
+    r4((vz - CZ) * OLD_VS),
   ]);
 
 export const facadePlan = Object.freeze({
@@ -84,13 +130,13 @@ export const facadePlan = Object.freeze({
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([r3((PLATE_Y - FLOOR_Y) * VS)]),
+  storyHeightsMeters: Object.freeze([r3((PLATE_Y - FLOOR_Y) * OLD_VS)]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'steam_drying_workshop_hall',
       name: '地热蒸汽恒温烘肉与药草晾晒主棚',
       floor: 1,
-      floorYMeters: r3(FLOOR_Y * VS),
+      floorYMeters: r3(FLOOR_Y * OLD_VS),
       boundsVoxels: Object.freeze({
         x0: A + 4,
         x1: B - 4,
@@ -111,9 +157,9 @@ export const interiorMeta = Object.freeze({
       y0: FLOOR_Y,
       y1: FLOOR_Y + 30,
       z: D_WALL,
-      widthMeters: r3(20 * VS),
-      heightMeters: r3(30 * VS),
-      floorYMeters: r3(FLOOR_Y * VS),
+      widthMeters: r3(20 * OLD_VS),
+      heightMeters: r3(30 * OLD_VS),
+      floorYMeters: r3(FLOOR_Y * OLD_VS),
     }),
   ]),
 });
@@ -287,7 +333,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_thermal_steam_dryingshed',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(20 * VS),
+  doorClearWidthM: r3(20 * OLD_VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -459,7 +505,8 @@ function carveLouverWindowX(g, wz, wy, xWall, dirX, halfW, height, pal, windowDe
 
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
-  const g = grid(W, H, D, VS);
+  const fg = grid(Math.round(W * SCALE), Math.round(H * SCALE), Math.round(D * SCALE), VS);
+  const g = createScaledGrid(fg, SCALE, W, H, D);
 
   // Immediate integer-evaluated painted surface palette (legal surfaces, high color richness)
   const basaltDark = paint('ashlar', 0x30333a);
@@ -710,11 +757,49 @@ export function build(id = entryId, ctx = {}) {
   addWorkshopLamp(g, MID_X, FLOOR_Y + 26, C - 2, 0, 2, ironDark, brassValve, steamGlow);
   addWorkshopLamp(g, B + 2, FLOOR_Y + 28, MID_Z, -2, 0, ironDark, brassValve, steamGlow);
 
+  // Native 6.25cm ArchitecturalRelief micro-carving pass directly on fg
+  const sf = (v) => Math.round(v * SCALE);
+  const fineCopperTrim = paint('metal', 0xc47344);
+  const fineSlateAccent = paint('tile', 0x414b57);
+  const fineBasaltTrim = paint('ashlar', 0x5b626d);
+  const fFront = wallFrame(fg, 'front', sf(D_WALL));
+  const fRear = wallFrame(fg, 'rear', sf(C));
+  const fLeft = wallFrame(fg, 'left', sf(A));
+  const fRight = wallFrame(fg, 'right', sf(B));
+  for (const fx of [sf(A + 12), sf(B - 12)]) {
+    steppedPier(fFront, { center: fx, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: basaltDark, cap: basaltLight });
+  }
+  steppedPier(fRear, { center: sf(MID_X), base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 4, stone: basaltDark, cap: fineBasaltTrim });
+  for (const fz of [sf(C + 18), sf(D_WALL - 18)]) {
+    steppedPier(fLeft, { center: fz, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: basaltDark, cap: basaltLight });
+    steppedPier(fRight, { center: fz, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: basaltDark, cap: basaltLight });
+  }
+  archRing(fFront, { center: sf(MID_X), spring: sf(FLOOR_Y + 28), radius: 13, thickness: 3, depth: 3, stone: fineBasaltTrim, joint: ironDark, key: fineCopperTrim });
+  archRing(fRear, { center: sf(MID_X), spring: sf(FLOOR_Y + 24), radius: 11, thickness: 3, depth: 3, stone: basaltLight, joint: ironDark, key: brassValve });
+  const finePatinaAccent = paint('metal', 0x6a9486);
+  const fineTimberTrim = paint('timber', 0x7b5b3f);
+  const fineSillStone = paint('ashlar', 0x767e8a);
+  // Fine 6.25cm eave dentil course, plinth water-table bevel & patina drip flashing
+  for (let fx = sf(A); fx <= sf(B); fx += 4) {
+    fg.box(fx, sf(PLATE_Y) - 2, sf(D_WALL) + 1, fx + 1, sf(PLATE_Y), sf(D_WALL) + 2, fineCopperTrim);
+    fg.box(fx, sf(PLATE_Y) - 2, sf(C) - 2, fx + 1, sf(PLATE_Y), sf(C) - 1, fineSlateAccent);
+    fg.box(fx, sf(FLOOR_Y + 15), sf(D_WALL) + 1, fx + 2, sf(FLOOR_Y + 16), sf(D_WALL) + 2, fineSillStone);
+    fg.box(fx, sf(FLOOR_Y + 15), sf(C) - 2, fx + 2, sf(FLOOR_Y + 16), sf(C) - 1, fineSillStone);
+  }
+  for (let fz = sf(C); fz <= sf(D_WALL); fz += 4) {
+    fg.box(sf(A) - 2, sf(PLATE_Y) - 2, fz, sf(A) - 1, sf(PLATE_Y), fz + 1, finePatinaAccent);
+    fg.box(sf(B) + 1, sf(PLATE_Y) - 2, fz, sf(B) + 2, sf(PLATE_Y), fz + 1, finePatinaAccent);
+    fg.box(sf(A) - 2, sf(FLOOR_Y + 17), fz, sf(A) - 1, sf(FLOOR_Y + 19), fz + 1, fineTimberTrim);
+    fg.box(sf(B) + 1, sf(FLOOR_Y + 17), fz, sf(B) + 2, sf(FLOOR_Y + 19), fz + 1, fineTimberTrim);
+  }
+  // Re-clear portal doorway opening cleanly
+  g.clearBox(MID_X - 10, FLOOR_Y, D_WALL - 5, MID_X + 10, FLOOR_Y + 28, D_WALL + 2);
+
   // Measure actual occupied bounds for exact channel & kinetic alignment
-  const occ = measureOccupied(g);
-  const toX = (vx) => r4((vx - occ.cx) * VS);
-  const toY = (vy) => r4((vy - occ.minY) * VS);
-  const toZ = (vz) => r4((vz - occ.cz) * VS);
+  const occ = measureOccupied(fg);
+  const toX = (vx) => r4((vx * SCALE - occ.cx) * VS);
+  const toY = (vy) => r4((vy * SCALE - occ.minY) * VS);
+  const toZ = (vz) => r4((vz * SCALE - occ.cz) * VS);
 
   // 10. Eight Timber-Mullioned Observation Window Glass Panes (positive 2-tuple size)
   const glassPanes = Object.freeze(
@@ -722,8 +807,8 @@ export function build(id = entryId, ctx = {}) {
       const mx = (w.x0 + w.x1 + 1) * 0.5;
       const my = (w.y0 + w.y1 + 1) * 0.5;
       const mz = (w.z0 + w.z1 + 1) * 0.5;
-      const widthM = r4((w.axis === 'z' ? w.x1 - w.x0 + 1 : w.z1 - w.z0 + 1) * VS);
-      const heightM = r4((w.y1 - w.y0 + 1) * VS);
+      const widthM = r4((w.axis === 'z' ? w.x1 - w.x0 + 1 : w.z1 - w.z0 + 1) * OLD_VS);
+      const heightM = r4((w.y1 - w.y0 + 1) * OLD_VS);
       return Object.freeze({
         id: w.id,
         position: Object.freeze([toX(mx), toY(my), toZ(mz)]),
@@ -821,7 +906,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 13. Build 3 Separable Kinetic Sub-Meshes (pivot-centered, zero double-offset, worldMinY >= 0)
   // Sub-mesh A: Rotary Copper-and-Iron Exhaust Turbine Fan seated atop monitor roof at y = MONITOR_TOP + 1
-  const turbineGrid = new VoxelCraftGrid(14, 8, 14, { voxelSizeMeters: VS });
+  const turbineFine = new VoxelCraftGrid(Math.round(14 * SCALE), Math.round(8 * SCALE), Math.round(14 * SCALE), { voxelSizeMeters: VS });
+  const turbineGrid = createScaledGrid(turbineFine, SCALE, 14, 8, 14);
   turbineGrid.box(5, 0, 5, 8, 6, 8, ironDark);
   turbineGrid.box(4, 6, 4, 9, 7, 9, copperPipe);
   turbineGrid.box(1, 2, 6, 12, 5, 7, copperPipe);
@@ -833,7 +919,8 @@ export function build(id = entryId, ctx = {}) {
   const turbinePivot = Object.freeze([toX(MID_X + 0.5), toY(MONITOR_TOP + 1), toZ(MID_Z + 0.5)]);
 
   // Sub-mesh B: Swaying Central Suspended Herb & Cloak Drying Rack (top-pivoted under central tie-beam)
-  const rackGrid = new VoxelCraftGrid(20, 14, 6, { voxelSizeMeters: VS });
+  const rackFine = new VoxelCraftGrid(Math.round(20 * SCALE), Math.round(14 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const rackGrid = createScaledGrid(rackFine, SCALE, 20, 14, 6);
   // Twin iron suspension rods
   rackGrid.box(3, 4, 2, 4, 13, 3, ironDark);
   rackGrid.box(15, 4, 2, 16, 13, 3, ironDark);
@@ -845,7 +932,8 @@ export function build(id = entryId, ctx = {}) {
   const rackPivot = Object.freeze([toX(MID_X + 0.5), toY(PLATE_Y - 3), toZ(MID_Z + 0.5)]);
 
   // Sub-mesh C: Rotating Brass Steam Pressure Valve Handwheel (centered around X-axis on west manifold)
-  const valveGrid = new VoxelCraftGrid(3, 12, 12, { voxelSizeMeters: VS });
+  const valveFine = new VoxelCraftGrid(Math.round(3 * SCALE), Math.round(12 * SCALE), Math.round(12 * SCALE), { voxelSizeMeters: VS });
+  const valveGrid = createScaledGrid(valveFine, SCALE, 3, 12, 12);
   const vMid = 5.5;
   for (let y = 0; y < 12; y += 1) {
     for (let z = 0; z < 12; z += 1) {
@@ -863,8 +951,8 @@ export function build(id = entryId, ctx = {}) {
     Object.freeze({ ...kineticParts[2], pivot: valvePivot }),
   ]);
 
-  ctx?.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel }, {
+  ctx?.inspectGrid?.(fg, 'root');
+  const handle = finish(id, fg, { ...ctx, lodLevel }, {
     roughness: 0.78,
     metalness: 0.28,
     groundOffsetY: 0,
@@ -879,13 +967,13 @@ export function build(id = entryId, ctx = {}) {
     kineticParts: resolvedKineticParts,
   });
 
-  const turbineNode = buildKineticSubNode(TURBINE_NODE, turbineGrid, turbinePivot, lodLevel, {
+  const turbineNode = buildKineticSubNode(TURBINE_NODE, turbineFine, turbinePivot, lodLevel, {
     alignY: 'bottom',
   });
-  const rackNode = buildKineticSubNode(RACK_NODE, rackGrid, rackPivot, lodLevel, {
+  const rackNode = buildKineticSubNode(RACK_NODE, rackFine, rackPivot, lodLevel, {
     alignY: 'top',
   });
-  const valveNode = buildKineticSubNode(VALVE_NODE, valveGrid, valvePivot, lodLevel, {
+  const valveNode = buildKineticSubNode(VALVE_NODE, valveFine, valvePivot, lodLevel, {
     alignY: 'center',
   });
 

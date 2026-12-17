@@ -24,13 +24,19 @@
 import { Vector3, Quaternion, Euler } from 'three';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_dragon_magma_forge_shed';
 
-const VS = 0.08;
+const OLD_VS = 0.08;
+const VS = 0.0625;
+const SCALE = OLD_VS / VS; // 1.28x native fine grid scale
 const GRID_W = 148;
 const GRID_H = 144;
 const GRID_D = 128;
+const FINE_W = Math.round(GRID_W * SCALE); // 189
+const FINE_H = Math.round(GRID_H * SCALE); // 184
+const FINE_D = Math.round(GRID_D * SCALE); // 164
 
 // Grounded occupied footprint envelope: X = 12..135 (9.92m), Z = 12..115 (8.32m)
 const ENV_X0 = 12;
@@ -109,13 +115,39 @@ const PAL = Object.freeze({
 });
 
 function toLocalX(gx) {
-  return +((gx - OCC_MID_X) * VS).toFixed(4);
+  return +((gx - OCC_MID_X) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +((gy - GRADE) * VS).toFixed(4);
+  return +((gy - GRADE) * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - OCC_MID_Z) * VS).toFixed(4);
+  return +((gz - OCC_MID_Z) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 // =============================================================================
@@ -370,25 +402,25 @@ export const atomicSpec = Object.freeze({
 
 function makeMats() {
   return {
-    basaltDeep: paint('ashlar', PAL.basaltDeep),
-    basaltMid: paint('ashlar', PAL.basaltMid),
-    basaltLight: paint('ashlar', PAL.basaltLight),
-    basaltFloor: paint('ashlar', PAL.basaltFloor),
-    obsidianDark: paint('ashlar', PAL.obsidianDark),
-    obsidianEdge: paint('ashlar', PAL.obsidianEdge),
-    ironDark: paint('metal', PAL.ironDark),
-    ironMid: paint('metal', PAL.ironMid),
-    ironBright: paint('metal', PAL.ironBright),
-    crimsonIron: paint('metal', PAL.crimsonIron),
-    crimsonDark: paint('metal', PAL.crimsonDark),
-    dragonGold: paint('metal', PAL.dragonGold),
-    brassDark: paint('metal', PAL.brassDark),
-    oakCharred: paint('timber', PAL.oakCharred),
-    oakDark: paint('timber', PAL.oakDark),
-    leatherWarm: paint('timber', PAL.leatherWarm),
-    magmaCore: PAL.magmaCore,
-    magmaBright: PAL.magmaBright,
-    runeEmber: PAL.runeEmber,
+    basaltDeep: paint('ashlar', PAL.basaltDeep, { grain: 0.10, mortar: 0.07 }),
+    basaltMid: paint('ashlar', PAL.basaltMid, { grain: 0.11, mortar: 0.08 }),
+    basaltLight: paint('ashlar', PAL.basaltLight, { grain: 0.10, mortar: 0.07 }),
+    basaltFloor: paint('ashlar', PAL.basaltFloor, { grain: 0.10, mortar: 0.07 }),
+    obsidianDark: paint('ashlar', PAL.obsidianDark, { grain: 0.09, mortar: 0.06 }),
+    obsidianEdge: paint('ashlar', PAL.obsidianEdge, { grain: 0.09, mortar: 0.06 }),
+    ironDark: paint('metal', PAL.ironDark, { grain: 0.08 }),
+    ironMid: paint('metal', PAL.ironMid, { grain: 0.08 }),
+    ironBright: paint('metal', PAL.ironBright, { grain: 0.08 }),
+    crimsonIron: paint('metal', PAL.crimsonIron, { grain: 0.09 }),
+    crimsonDark: paint('metal', PAL.crimsonDark, { grain: 0.09 }),
+    dragonGold: paint('metal', PAL.dragonGold, { grain: 0.08 }),
+    brassDark: paint('metal', PAL.brassDark, { grain: 0.08 }),
+    oakCharred: paint('timber', PAL.oakCharred, { grain: 0.10 }),
+    oakDark: paint('timber', PAL.oakDark, { grain: 0.09 }),
+    leatherWarm: paint('timber', PAL.leatherWarm, { grain: 0.09 }),
+    magmaCore: paint('glaze', PAL.magmaCore, { grain: 0.08 }),
+    magmaBright: paint('glaze', PAL.magmaBright, { grain: 0.08 }),
+    runeEmber: paint('glaze', PAL.runeEmber, { grain: 0.08 }),
   };
 }
 
@@ -488,7 +520,8 @@ function buildSmeltingChimney(g, x0, x1, isEast, mats) {
 }
 
 function buildForgeShedGrid(paneRecords) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const mats = makeMats();
 
   // ---------------------------------------------------------------------------
@@ -767,7 +800,53 @@ function buildForgeShedGrid(paneRecords) {
   g.box(53, 39, WALL_Z1 + 1, 55, 41, SIGN_GZ + 1, mats.ironDark, 'metal');
   g.box(53, 36, WALL_Z1 + 1, 55, 38, WALL_Z1 + 3, mats.dragonGold, 'metal');
 
-  return g;
+  // ---------------------------------------------------------------------------
+  // 9. NATIVE 6.25CM ARCHITECTURAL RELIEF & VOLCANIC BASALT DETAILING
+  // ---------------------------------------------------------------------------
+  const fWallX0 = Math.round(WALL_X0 * SCALE); // 31
+  const fWallX1 = Math.round((WALL_X1 + 1) * SCALE) - 1; // 158
+  const fWallZ0 = Math.round(WALL_Z0 * SCALE); // 26
+  const fWallZ1 = Math.round((WALL_Z1 + 1) * SCALE) - 1; // 132
+  const fCX = Math.round(CX * SCALE); // 95
+  const fCZ = Math.round(CZ * SCALE); // 82
+  const fFloor1 = Math.round(FLOOR1 * SCALE); // 6
+  const fPlate = Math.round(PLATE * SCALE); // 79
+
+  const tuffQuoin = paint('ashlar', 0x6e5a52);
+  const forgedCopper = paint('metal', 0xb87442);
+  const slagBronze = paint('metal', 0x7c6a4a);
+
+  const frontFrame = wallFrame(fg, 'front', fWallZ1);
+  steppedPier(frontFrame, { center: fWallX0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: tuffQuoin, trim: forgedCopper });
+  steppedPier(frontFrame, { center: fWallX1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: tuffQuoin, trim: forgedCopper });
+  archRing(frontFrame, { center: fCX, spring: 52, radius: 14, thickness: 3, depth: 3, stone: tuffQuoin, joint: mats.crimsonIron, key: 'ashlar' });
+
+  const rearFrame = wallFrame(fg, 'rear', fWallZ0);
+  steppedPier(rearFrame, { center: fWallX0 + 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: tuffQuoin, trim: forgedCopper });
+  steppedPier(rearFrame, { center: fWallX1 - 4, base: fFloor1, spring: fPlate - 4, half: 3, stone: tuffQuoin, trim: forgedCopper });
+  archRing(rearFrame, { center: fCX, spring: 40, radius: 11, thickness: 3, depth: 3, stone: tuffQuoin, joint: mats.crimsonIron, key: 'ashlar' });
+
+  const westFrame = wallFrame(fg, 'left', fWallX0);
+  steppedPier(westFrame, { center: fWallZ0 + 10, base: fFloor1, spring: fPlate - 4, half: 2, stone: tuffQuoin, trim: slagBronze });
+  steppedPier(westFrame, { center: fWallZ1 - 10, base: fFloor1, spring: fPlate - 4, half: 2, stone: tuffQuoin, trim: slagBronze });
+  archRing(westFrame, { center: fCZ, spring: 46, radius: 9, thickness: 2, depth: 2, stone: tuffQuoin, joint: mats.crimsonIron, key: 'ashlar' });
+
+  const eastFrame = wallFrame(fg, 'right', fWallX1);
+  steppedPier(eastFrame, { center: fWallZ0 + 10, base: fFloor1, spring: fPlate - 4, half: 2, stone: tuffQuoin, trim: slagBronze });
+  steppedPier(eastFrame, { center: fWallZ1 - 10, base: fFloor1, spring: fPlate - 4, half: 2, stone: tuffQuoin, trim: slagBronze });
+  archRing(eastFrame, { center: fCZ, spring: 46, radius: 9, thickness: 2, depth: 2, stone: tuffQuoin, joint: mats.crimsonIron, key: 'ashlar' });
+
+  // Fine 6.25cm forged-copper & volcanic tuff eave dentil blocks & stringcourse along all 4 cornices
+  for (let fx = fWallX0 + 4; fx <= fWallX1 - 4; fx += 7) {
+    fg.box(fx, fPlate - 2, fWallZ1 + 1, fx + 2, fPlate, fWallZ1 + 2, forgedCopper, 'metal');
+    fg.box(fx, fPlate - 2, fWallZ0 - 2, fx + 2, fPlate, fWallZ0 - 1, forgedCopper, 'metal');
+  }
+  for (let fz = fWallZ0 + 4; fz <= fWallZ1 - 4; fz += 7) {
+    fg.box(fWallX0 - 2, fPlate - 2, fz, fWallX0 - 1, fPlate, fz + 2, slagBronze, 'metal');
+    fg.box(fWallX1 + 1, fPlate - 2, fz, fWallX1 + 2, fPlate, fz + 2, slagBronze, 'metal');
+  }
+
+  return fg;
 }
 
 // =============================================================================
@@ -775,7 +854,8 @@ function buildForgeShedGrid(paneRecords) {
 // =============================================================================
 
 function buildRearDoorSubGrid() {
-  const sg = new VoxelCraftGrid(15, 25, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(15 * SCALE), Math.round(25 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const oakDark = paint('timber', PAL.oakDark);
   const ironDark = paint('metal', PAL.ironDark);
   const crimsonIron = paint('metal', PAL.crimsonIron);
@@ -788,11 +868,12 @@ function buildRearDoorSubGrid() {
   sg.box(0, 0, 0, 1, 24, 3, crimsonIron, 'metal');
   sg.box(13, 0, 0, 14, 24, 3, crimsonIron, 'metal');
   sg.box(10, 11, 0, 11, 13, 3, dragonGold, 'metal');
-  return sg;
+  return fsg;
 }
 
 function buildBellowsArmSubGrid() {
-  const sg = new VoxelCraftGrid(12, 6, 6, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(12 * SCALE), Math.round(6 * SCALE), Math.round(6 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const oakCharred = paint('timber', PAL.oakCharred);
   const leatherWarm = paint('timber', PAL.leatherWarm);
   const ironDark = paint('metal', PAL.ironDark);
@@ -803,11 +884,12 @@ function buildBellowsArmSubGrid() {
   sg.box(1, 0, 1, 6, 0, 4, oakCharred, 'timber');
   sg.box(1, 5, 1, 6, 5, 4, oakCharred, 'timber');
   sg.box(10, 1, 2, 11, 4, 3, dragonGold, 'metal');
-  return sg;
+  return fsg;
 }
 
 function buildHoistGearSubGrid() {
-  const sg = new VoxelCraftGrid(12, 12, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(12 * SCALE), Math.round(12 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const ironDark = paint('metal', PAL.ironDark);
   const ironMid = paint('metal', PAL.ironMid);
   const dragonGold = paint('metal', PAL.dragonGold);
@@ -830,11 +912,12 @@ function buildHoistGearSubGrid() {
       }
     }
   }
-  return sg;
+  return fsg;
 }
 
 function buildForgeSignSubGrid() {
-  const sg = new VoxelCraftGrid(12, 11, 4, { voxelSizeMeters: VS });
+  const fsg = new VoxelCraftGrid(Math.round(12 * SCALE), Math.round(11 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
+  const sg = createScaledGrid(fsg, SCALE);
   const ironDark = paint('metal', PAL.ironDark);
   const crimsonIron = paint('metal', PAL.crimsonIron);
   const dragonGold = paint('metal', PAL.dragonGold);
@@ -845,7 +928,7 @@ function buildForgeSignSubGrid() {
   sg.box(2, 1, 1, 9, 7, 2, crimsonIron, 'metal');
   sg.box(3, 2, 1, 8, 3, 2, dragonGold, 'metal');
   sg.box(4, 4, 1, 7, 6, 2, dragonGold, 'metal');
-  return sg;
+  return fsg;
 }
 
 function attachKineticChild(handle, nodeName, subGrid, worldPos, pivotLocal, lodLevel) {

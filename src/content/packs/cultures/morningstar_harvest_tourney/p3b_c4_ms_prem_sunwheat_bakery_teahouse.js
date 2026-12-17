@@ -1,50 +1,51 @@
 /**
  * @file src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js
- * Phase 3 Wave P3B22 Seat 2 (`neon03`):
+ * Phase 3 Wave P3B22 Seat 2 (`neon03`) Unified Variant B 0.0625m Architectural Relief Upgrade:
  * `c4_ms_prem_sunwheat_bakery_teahouse` (阳麦烘焙茶屋 / Sunwheat Bakery & Teahouse)
  *
  * Preserves the Morningstar Harvest Tourney warm sunwheat-gold plaster & oak half-timbered
- * bakery and teahouse silhouette, East kiln-brick bread oven with continuous unobstructed
- * vertical chimney flue, terracotta tile gable roof with 3 attic dormers, outdoor tea terrace
- * with striped gold-and-cream awnings, 2F street-facing flower-box balcony, pastry counters,
- * and swinging wheat-and-pretzel guild signboard (`sunwheat_pretzel_guild_sign`), while fixing
- * `levels_disconnected` with a continuous 1:2 switchback oak staircase, carving all street,
- * rear, and 2F balcony doorways cleanly via `g.clearBox`, and adding warm nighttime oven embers,
- * showcase window glow, and brass cafe lanterns.
+ * bakery and teahouse silhouette (`VS = 0.0625m`), East kiln-brick bread oven with continuous
+ * unobstructed vertical chimney flue, terracotta tile gable roof with 3 attic dormers, outdoor
+ * tea terrace with striped gold-and-cream awnings, 2F street-facing flower-box balcony, pastry
+ * counters, and swinging wheat-and-pretzel guild signboard (`sunwheat_pretzel_guild_sign`),
+ * upgraded with `paint()` surface craft across all walls/roofs/timbers/brickwork and
+ * `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`) portal/window arches and
+ * limestone-and-oak corner pilasters.
  */
 
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c4_ms_prem_sunwheat_bakery_teahouse';
 
-const VS = 0.08;
-const W = 160;
-const H = 148;
-const D = 136;
+const VS = 0.0625;
+const W = 206;
+const H = 190;
+const D = 176;
 
 const NOMINAL_CX = W * 0.5 + 0.5;
 const NOMINAL_CZ = D * 0.5 + 0.5;
 
-// Main 2-story bakery & teahouse footprint (x=20..132, z=20..104)
-const PLAN_A = 20;
-const PLAN_B = 132;
-const PLAN_C = 20;
-const PLAN_D = 104;
-const MID_X = 76;
-const MID_Z = 62;
-const WALL_T = 3;
+// Main 2-story bakery & teahouse footprint (x=26..169, z=26..133)
+const PLAN_A = 26;
+const PLAN_B = 169;
+const PLAN_C = 26;
+const PLAN_D = 133;
+const MID_X = 97;
+const MID_Z = 79;
+const WALL_T = 4;
 
-const FLOOR1_TOP = 2;
-const FLOOR2_SLAB = 38;
-const FLOOR2_TOP = 40;
-const PLATE = 76;
+const FLOOR1_TOP = 3;
+const FLOOR2_SLAB = 49;
+const FLOOR2_TOP = 51;
+const PLATE = 97;
 
-const FLUE_X0 = 136;
-const FLUE_X1 = 140;
-const FLUE_Z0 = 56;
-const FLUE_Z1 = 60;
-const CHIMNEY_TOP_Y = 136;
+const FLUE_X0 = 174;
+const FLUE_X1 = 179;
+const FLUE_Z0 = 72;
+const FLUE_Z1 = 77;
+const CHIMNEY_TOP_Y = 174;
 
 const toX = (gx) => +((gx - NOMINAL_CX) * VS).toFixed(4);
 const toY = (gy) => +(gy * VS).toFixed(4);
@@ -92,33 +93,30 @@ const PAL = Object.freeze({
   emberGlow: 0xff7b24,
 });
 
-function brickCourse(x, y, z) {
-  const band = (Math.floor(y / 4) + ((x + z) >> 3)) % 3;
-  if (band === 0) return PAL.brickA;
-  if (band === 1) return PAL.brickB;
-  return PAL.brickDark;
-}
-
-function limestoneCourse(x, y, z) {
-  const h = ((x >> 2) + (y >> 2) + (z >> 2)) % 3;
-  if (h === 0) return PAL.limestoneLight;
-  if (h === 1) return PAL.limestoneMid;
-  return PAL.limestoneDark;
-}
-
-function tileRoof(_x, y, _z) {
-  return ((y >> 1) & 1) === 0 ? PAL.terracottaA : PAL.terracottaB;
-}
-
-function fillPatternBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = MAT_STONE) {
-  for (let y = y0; y <= y1; y += 1) {
-    for (let z = z0; z <= z1; z += 1) {
-      for (let x = x0; x <= x1; x += 1) {
-        g.set(x, y, z, colorFn(x, y, z), mat);
-      }
-    }
-  }
-}
+const blk = (fn) => (x, y, z) => fn(x & ~1, y & ~1, z & ~1);
+const P = {
+  plinthDeep: blk(paint('ashlar', PAL.plinthDeep)),
+  limestoneDark: blk(paint('ashlar', PAL.limestoneDark)),
+  limestoneMid: blk(paint('ashlar', PAL.limestoneMid)),
+  limestoneLight: paint('ashlar', PAL.limestoneLight),
+  sunwheatPlasterA: blk(paint('plaster', PAL.sunwheatPlasterA)),
+  sunwheatPlasterB: blk(paint('plaster', PAL.sunwheatPlasterB)),
+  oakDark: paint('timber', PAL.oakDark),
+  oakBeam: blk(paint('timber', PAL.oakBeam)),
+  oakHoney: paint('timber', PAL.oakHoney),
+  brick: blk(paint('ashlar', PAL.brickA)),
+  terracotta: blk(paint('tile', PAL.terracottaA)),
+  terracottaB: blk(paint('tile', PAL.terracottaB)),
+  slateRidge: paint('tile', PAL.slateRidge),
+  shutterSage: paint('timber', PAL.shutterSage),
+  forgedIron: paint('metal', PAL.forgedIron),
+  brassGold: paint('metal', PAL.brassGold),
+  breadCrust: paint('plaster', PAL.breadCrust),
+  wheatGold: paint('thatch', PAL.wheatGold),
+  flourSack: paint('silk', PAL.flourSack),
+  foliageLeaf: paint('plaster', PAL.foliageLeaf),
+  bloomCoral: paint('plaster', PAL.bloomCoral),
+};
 
 function measureOccupied(g) {
   let minX = g.dimX;
@@ -189,8 +187,8 @@ export const spec = Object.freeze({
   plate: PLATE,
   span: Object.freeze([W, H, D]),
   minY: 0,
-  doorW: +(25 * VS).toFixed(4),
-  doorH: +(32 * VS).toFixed(4),
+  doorW: +(32 * VS).toFixed(4),
+  doorH: +(41 * VS).toFixed(4),
 });
 
 export const interiorMeta = Object.freeze({
@@ -206,17 +204,17 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: FLOOR1_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(25 * VS).toFixed(4),
-      clearHeightM: +(32 * VS).toFixed(4),
+      clearWidthM: +(32 * VS).toFixed(4),
+      clearHeightM: +(41 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'rear_flour_delivery_door',
       side: 'rear',
-      x: toX(106),
+      x: toX(136),
       y: FLOOR1_M,
       z: toZ(PLAN_C),
-      clearWidthM: +(21 * VS).toFixed(4),
-      clearHeightM: +(31 * VS).toFixed(4),
+      clearWidthM: +(27 * VS).toFixed(4),
+      clearHeightM: +(40 * VS).toFixed(4),
     }),
     Object.freeze({
       id: 'upper_teahouse_balcony_door',
@@ -225,8 +223,8 @@ export const interiorMeta = Object.freeze({
       x: toX(MID_X),
       y: FLOOR2_M,
       z: toZ(PLAN_D),
-      clearWidthM: +(19 * VS).toFixed(4),
-      clearHeightM: +(29 * VS).toFixed(4),
+      clearWidthM: +(24 * VS).toFixed(4),
+      clearHeightM: +(37 * VS).toFixed(4),
     }),
   ]),
   stairs: Object.freeze([
@@ -236,8 +234,8 @@ export const interiorMeta = Object.freeze({
       toFloor: 1,
       fromY: FLOOR1_M,
       toY: FLOOR2_M,
-      entryLocal: Object.freeze({ x: toX(73), y: FLOOR1_M, z: toZ(44) }),
-      exitLocal: Object.freeze({ x: toX(73), y: FLOOR2_M, z: toZ(29) }),
+      entryLocal: Object.freeze({ x: toX(93), y: FLOOR1_M, z: toZ(56) }),
+      exitLocal: Object.freeze({ x: toX(93), y: FLOOR2_M, z: toZ(37) }),
     }),
   ]),
   flueChannels: Object.freeze([
@@ -245,7 +243,7 @@ export const interiorMeta = Object.freeze({
       id: 'east_bread_oven_flue',
       unobstructed: true,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(FLUE_X0), y: toY(6), z: toZ(FLUE_Z0) }),
+        min: Object.freeze({ x: toX(FLUE_X0), y: toY(8), z: toZ(FLUE_Z0) }),
         max: Object.freeze({ x: toX(FLUE_X1), y: toY(CHIMNEY_TOP_Y), z: toZ(FLUE_Z1) }),
       }),
     }),
@@ -258,8 +256,8 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR1_M,
       ceilingY: FLOOR2_M,
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(23), y: FLOOR1_M, z: toZ(23) }),
-        max: Object.freeze({ x: toX(129), y: FLOOR2_M, z: toZ(101) }),
+        min: Object.freeze({ x: toX(30), y: FLOOR1_M, z: toZ(30) }),
+        max: Object.freeze({ x: toX(165), y: FLOOR2_M, z: toZ(129) }),
       }),
     }),
     Object.freeze({
@@ -269,19 +267,19 @@ export const interiorMeta = Object.freeze({
       floorY: FLOOR2_M,
       ceilingY: toY(PLATE),
       bounds: Object.freeze({
-        min: Object.freeze({ x: toX(23), y: FLOOR2_M, z: toZ(23) }),
-        max: Object.freeze({ x: toX(129), y: toY(PLATE), z: toZ(101) }),
+        min: Object.freeze({ x: toX(30), y: FLOOR2_M, z: toZ(30) }),
+        max: Object.freeze({ x: toX(165), y: toY(PLATE), z: toZ(129) }),
       }),
     }),
   ]),
   furnitureZones: Object.freeze([
-    Object.freeze({ id: 'pastry_display_counter', role: 'counter', x: toX(44), y: FLOOR1_M, z: toZ(80) }),
-    Object.freeze({ id: 'kiln_bread_oven', role: 'workbench', x: toX(124), y: FLOOR1_M, z: toZ(58) }),
-    Object.freeze({ id: 'teahouse_parlor_tables', role: 'dining', x: toX(98), y: FLOOR2_M, z: toZ(74) }),
+    Object.freeze({ id: 'pastry_display_counter', role: 'counter', x: toX(56), y: FLOOR1_M, z: toZ(102) }),
+    Object.freeze({ id: 'kiln_bread_oven', role: 'workbench', x: toX(159), y: FLOOR1_M, z: toZ(74) }),
+    Object.freeze({ id: 'teahouse_parlor_tables', role: 'dining', x: toX(125), y: FLOOR2_M, z: toZ(95) }),
   ]),
 });
 
-const SIGN_PIVOT = Object.freeze([toX(110), toY(35), toZ(PLAN_D + 2)]);
+const SIGN_PIVOT = Object.freeze([toX(141), toY(45), toZ(PLAN_D + 3)]);
 
 export const kineticParts = Object.freeze([
   Object.freeze({
@@ -298,34 +296,34 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_sunwheat_main_door',
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_D + 14)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_D + 18)],
       [toX(MID_X), FLOOR1_M, toZ(PLAN_D)],
-      [toX(MID_X), FLOOR1_M, toZ(PLAN_D - 10)],
+      [toX(MID_X), FLOOR1_M, toZ(PLAN_D - 13)],
     ),
     makeSocket(
       'sock_sunwheat_pretzel_sign',
-      [toX(110), FLOOR1_M, toZ(PLAN_D + 10)],
-      [toX(110), toY(28), toZ(PLAN_D + 2)],
-      [toX(110), FLOOR1_M, toZ(PLAN_D + 12)],
+      [toX(141), FLOOR1_M, toZ(PLAN_D + 13)],
+      [toX(141), toY(36), toZ(PLAN_D + 3)],
+      [toX(141), FLOOR1_M, toZ(PLAN_D + 15)],
       MAT_PRETZEL_SIGN,
     ),
     makeSocket(
       'sock_sunwheat_pastry_counter',
-      [toX(56), FLOOR1_M, toZ(80)],
-      [toX(44), toY(11), toZ(80)],
-      [toX(58), FLOOR1_M, toZ(80)],
+      [toX(72), FLOOR1_M, toZ(102)],
+      [toX(56), toY(14), toZ(102)],
+      [toX(74), FLOOR1_M, toZ(102)],
     ),
     makeSocket(
       'sock_sunwheat_baking_oven',
-      [toX(118), FLOOR1_M, toZ(58)],
-      [toX(126), toY(11), toZ(58)],
-      [toX(116), FLOOR1_M, toZ(58)],
+      [toX(151), FLOOR1_M, toZ(74)],
+      [toX(161), toY(14), toZ(74)],
+      [toX(148), FLOOR1_M, toZ(74)],
     ),
     makeSocket(
       'sock_sunwheat_oven_hearth',
-      [toX(118), FLOOR1_M, toZ(58)],
-      [toX(128), toY(9), toZ(58)],
-      [toX(116), FLOOR1_M, toZ(58)],
+      [toX(151), FLOOR1_M, toZ(74)],
+      [toX(164), toY(12), toZ(74)],
+      [toX(148), FLOOR1_M, toZ(74)],
     ),
   ]),
 });
@@ -344,69 +342,62 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: MAT_PRETZEL_SIGN,
       socket: 'sock_sunwheat_pretzel_sign',
-      at: Object.freeze([SIGN_PIVOT[0], toY(28), SIGN_PIVOT[2]]),
+      at: Object.freeze([SIGN_PIVOT[0], toY(36), SIGN_PIVOT[2]]),
     }),
     Object.freeze({
       id: 'bakery_pastry_counter',
       kind: 'counter',
       socket: 'sock_sunwheat_pastry_counter',
-      at: Object.freeze([toX(44), toY(11), toZ(80)]),
+      at: Object.freeze([toX(56), toY(14), toZ(102)]),
     }),
     Object.freeze({
       id: 'bread_oven_baking_station',
       kind: 'station',
       domain: 'cooking',
       socket: 'sock_sunwheat_baking_oven',
-      at: Object.freeze([toX(126), toY(11), toZ(58)]),
+      at: Object.freeze([toX(161), toY(14), toZ(74)]),
     }),
     Object.freeze({
       id: 'bread_oven_hearth_light',
       kind: 'light',
       socket: 'sock_sunwheat_oven_hearth',
-      at: Object.freeze([toX(128), toY(9), toZ(58)]),
+      at: Object.freeze([toX(164), toY(12), toZ(74)]),
     }),
   ]),
 });
 
-/**
- * Helper: stamp a warm brass cafe lantern anchored directly into a wall or pier.
- */
 function stampCafeLantern(g, lx, ly, lz) {
-  g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, PAL.brassGold, MAT_METAL);
+  g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, P.brassGold, MAT_METAL);
   g.box(lx, ly - 1, lz, lx, ly + 1, lz, PAL.lanternGlow, MAT_LAMP);
 }
 
-/**
- * Helper: stamp a deep-recessed bakery/teahouse window with anchored limestone sill,
- * oak mullions, sage shutters, optional flower box, warm nighttime glow, and glassPane.
- */
-function stampCafeWindow(g, face, plane, u, v0, v1, halfW, withFlowerBox, panesRaw) {
+function stampCafeWindow(g, stamp, face, plane, u, v0, v1, halfW, withFlowerBox, panesRaw) {
   const vm = (v0 + v1) >> 1;
   if (face === 'front' || face === 'rear') {
     const isFront = face === 'front';
     const out = isFront ? 1 : -1;
     const zIn = isFront ? plane - WALL_T : plane + WALL_T;
-    const zMin = Math.min(zIn, plane + out * 3);
-    const zMax = Math.max(zIn, plane + out * 3);
+    const zMin = Math.min(zIn, plane + out * 4);
+    const zMax = Math.max(zIn, plane + out * 4);
     const zBack = isFront ? plane - 2 : plane + 2;
 
-    g.box(u - halfW - 2, v0 - 2, zMin, u + halfW + 2, v0, zMax, PAL.limestoneLight, MAT_STONE);
-    g.box(u - halfW - 2, v1, zMin, u + halfW + 2, v1 + 2, zMax, PAL.oakDark, MAT_WOOD);
-    g.box(u - halfW - 2, v0, Math.min(plane, plane + out * 2), u - halfW, v1, Math.max(plane, plane + out * 2), PAL.oakDark, MAT_WOOD);
-    g.box(u + halfW, v0, Math.min(plane, plane + out * 2), u + halfW + 2, v1, Math.max(plane, plane + out * 2), PAL.oakDark, MAT_WOOD);
-    g.box(u - halfW - 5, v0 + 1, Math.min(plane + out, plane + out * 2), u - halfW - 3, v1 - 1, Math.max(plane + out, plane + out * 2), PAL.shutterSage, MAT_WOOD);
-    g.box(u + halfW + 3, v0 + 1, Math.min(plane + out, plane + out * 2), u + halfW + 5, v1 - 1, Math.max(plane + out, plane + out * 2), PAL.shutterSage, MAT_WOOD);
+    g.box(u - halfW - 3, v0 - 3, zMin, u + halfW + 3, v0, zMax, P.limestoneLight, MAT_STONE);
+    g.box(u - halfW - 3, v1, zMin, u + halfW + 3, v1 + 2, zMax, P.oakDark, MAT_WOOD);
+    g.box(u - halfW - 3, v0, Math.min(plane, plane + out * 2), u - halfW, v1, Math.max(plane, plane + out * 2), P.oakDark, MAT_WOOD);
+    g.box(u + halfW, v0, Math.min(plane, plane + out * 2), u + halfW + 3, v1, Math.max(plane, plane + out * 2), P.oakDark, MAT_WOOD);
+    g.box(u - halfW - 6, v0 + 1, Math.min(plane + out, plane + out * 2), u - halfW - 4, v1 - 1, Math.max(plane + out, plane + out * 2), P.shutterSage, MAT_WOOD);
+    g.box(u + halfW + 4, v0 + 1, Math.min(plane + out, plane + out * 2), u + halfW + 6, v1 - 1, Math.max(plane + out, plane + out * 2), P.shutterSage, MAT_WOOD);
 
     g.box(u - halfW + 1, v0 + 1, zBack, u + halfW - 1, v1 - 1, zBack, PAL.windowWarm, MAT_LAMP);
-    g.box(u, v0, Math.min(plane, plane + out), u, v1, Math.max(plane, plane + out), PAL.oakDark, MAT_WOOD);
-    g.box(u - halfW, vm, Math.min(plane, plane + out), u + halfW, vm, Math.max(plane, plane + out), PAL.oakDark, MAT_WOOD);
+    g.box(u, v0, Math.min(plane, plane + out), u, v1, Math.max(plane, plane + out), P.oakDark, MAT_WOOD);
+    g.box(u - halfW, vm, Math.min(plane, plane + out), u + halfW, vm, Math.max(plane, plane + out), P.oakDark, MAT_WOOD);
 
     if (withFlowerBox) {
-      const zp0 = Math.min(plane + out, plane + out * 3);
-      const zp1 = Math.max(plane + out, plane + out * 3);
-      g.box(u - halfW, v0 - 1, zp0, u + halfW, v0 + 1, zp1, PAL.oakBeam, MAT_WOOD);
-      g.box(u - halfW + 1, v0 + 2, zp0, u + halfW - 1, v0 + 3, zp1, PAL.foliageLeaf, MAT_WOOD);
-      g.box(u - halfW + 2, v0 + 3, zp0, u + halfW - 2, v0 + 4, zp1, PAL.bloomCoral, MAT_WOOD);
+      const zp0 = Math.min(plane + out, plane + out * 4);
+      const zp1 = Math.max(plane + out, plane + out * 4);
+      g.box(u - halfW, v0 - 1, zp0, u + halfW, v0 + 1, zp1, P.oakBeam, MAT_WOOD);
+      g.box(u - halfW + 1, v0 + 2, zp0, u + halfW - 1, v0 + 4, zp1, P.foliageLeaf, MAT_WOOD);
+      g.box(u - halfW + 2, v0 + 4, zp0, u + halfW - 2, v0 + 5, zp1, P.bloomCoral, MAT_WOOD);
     }
 
     panesRaw.push({
@@ -421,20 +412,20 @@ function stampCafeWindow(g, face, plane, u, v0, v1, halfW, withFlowerBox, panesR
     const isRight = face === 'right';
     const out = isRight ? 1 : -1;
     const xIn = isRight ? plane - WALL_T : plane + WALL_T;
-    const xMin = Math.min(xIn, plane + out * 3);
-    const xMax = Math.max(xIn, plane + out * 3);
+    const xMin = Math.min(xIn, plane + out * 4);
+    const xMax = Math.max(xIn, plane + out * 4);
     const xBack = isRight ? plane - 2 : plane + 2;
 
-    g.box(xMin, v0 - 2, u - halfW - 2, xMax, v0, u + halfW + 2, PAL.limestoneLight, MAT_STONE);
-    g.box(xMin, v1, u - halfW - 2, xMax, v1 + 2, u + halfW + 2, PAL.oakDark, MAT_WOOD);
-    g.box(Math.min(plane, plane + out * 2), v0, u - halfW - 2, Math.max(plane, plane + out * 2), v1, u - halfW, PAL.oakDark, MAT_WOOD);
-    g.box(Math.min(plane, plane + out * 2), v0, u + halfW, Math.max(plane, plane + out * 2), v1, u + halfW + 2, PAL.oakDark, MAT_WOOD);
-    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u - halfW - 5, Math.max(plane + out, plane + out * 2), v1 - 1, u - halfW - 3, PAL.shutterSage, MAT_WOOD);
-    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u + halfW + 3, Math.max(plane + out, plane + out * 2), v1 - 1, u + halfW + 5, PAL.shutterSage, MAT_WOOD);
+    g.box(xMin, v0 - 3, u - halfW - 3, xMax, v0, u + halfW + 3, P.limestoneLight, MAT_STONE);
+    g.box(xMin, v1, u - halfW - 3, xMax, v1 + 2, u + halfW + 3, P.oakDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out * 2), v0, u - halfW - 3, Math.max(plane, plane + out * 2), v1, u - halfW, P.oakDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out * 2), v0, u + halfW, Math.max(plane, plane + out * 2), v1, u + halfW + 3, P.oakDark, MAT_WOOD);
+    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u - halfW - 6, Math.max(plane + out, plane + out * 2), v1 - 1, u - halfW - 4, P.shutterSage, MAT_WOOD);
+    g.box(Math.min(plane + out, plane + out * 2), v0 + 1, u + halfW + 4, Math.max(plane + out, plane + out * 2), v1 - 1, u + halfW + 6, P.shutterSage, MAT_WOOD);
 
     g.box(xBack, v0 + 1, u - halfW + 1, xBack, v1 - 1, u + halfW - 1, PAL.windowWarm, MAT_LAMP);
-    g.box(Math.min(plane, plane + out), v0, u, Math.max(plane, plane + out), v1, u, PAL.oakDark, MAT_WOOD);
-    g.box(Math.min(plane, plane + out), vm, u - halfW, Math.max(plane, plane + out), vm, u + halfW, PAL.oakDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out), v0, u, Math.max(plane, plane + out), v1, u, P.oakDark, MAT_WOOD);
+    g.box(Math.min(plane, plane + out), vm, u - halfW, Math.max(plane, plane + out), vm, u + halfW, P.oakDark, MAT_WOOD);
 
     panesRaw.push({
       gx: plane + out * 0.5,
@@ -445,292 +436,299 @@ function stampCafeWindow(g, face, plane, u, v0, v1, halfW, withFlowerBox, panesR
       tint: 0xffefc2,
     });
   }
+
+  archRing(stamp, {
+    center: u,
+    spring: v1 + 1,
+    radius: halfW,
+    thickness: 2,
+    depth: 2,
+    stone: P.limestoneLight,
+    joint: P.oakDark,
+    key: P.brassGold,
+  });
 }
 
-/**
- * 1. Grounded flush cream-limestone plinth (`y = 0..1`), outdoor tea terrace with tables
- *    and flower boxes, East bread oven footing, and rear delivery threshold.
- */
 function buildFoundationAndTerrace(g) {
-  // Main building + front outdoor cafe terrace plinth (y = 0..1, bufMinY === 0)
-  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 0, PLAN_D + 20, PAL.plinthDeep, MAT_STONE);
-  fillPatternBox(g, PLAN_A - 3, 1, PLAN_C - 3, PLAN_B + 3, 1, PLAN_D + 19, limestoneCourse, MAT_STONE);
+  // Main building + front outdoor cafe terrace plinth (y = 0..2, bufMinY === 0)
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 1, PLAN_D + 26, P.plinthDeep, MAT_STONE);
+  g.box(PLAN_A - 4, 2, PLAN_C - 4, PLAN_B + 4, 2, PLAN_D + 24, P.limestoneMid, MAT_STONE);
 
   // East kiln-brick bread oven footing
-  g.box(PLAN_B, 0, 42, 150, 0, 74, PAL.plinthDeep, MAT_STONE);
-  g.box(PLAN_B, 1, 43, 149, 1, 73, PAL.limestoneMid, MAT_STONE);
+  g.box(PLAN_B, 0, 54, 192, 1, 95, P.plinthDeep, MAT_STONE);
+  g.box(PLAN_B, 2, 55, 191, 2, 94, P.limestoneMid, MAT_STONE);
 
   // Rear flour-delivery threshold apron
-  g.box(92, 0, PLAN_C - 8, 120, 1, PLAN_C, PAL.limestoneMid, MAT_STONE);
+  g.box(118, 0, PLAN_C - 10, 154, 2, PLAN_C, P.limestoneMid, MAT_STONE);
 
   // Interior warm oak bakery floor
-  g.box(PLAN_A, 1, PLAN_C, PLAN_B, 1, PLAN_D, PAL.oakBeam, MAT_WOOD);
+  g.box(PLAN_A, 2, PLAN_C, PLAN_B, 2, PLAN_D, P.oakBeam, MAT_WOOD);
 
-  // Outdoor cafe terrace wooden tea tables, stools & flanking flower planters (clear of door x=64..88)
-  for (const tx of [38, 114]) {
-    g.box(tx - 4, 2, PLAN_D + 10, tx + 4, 8, PLAN_D + 16, PAL.oakBeam, MAT_WOOD);
-    g.box(tx - 5, 9, PLAN_D + 9, tx + 5, 10, PLAN_D + 17, PAL.oakHoney, MAT_WOOD);
-    // Low flower boxes edging the outdoor tea terrace
-    g.box(tx - 8, 2, PLAN_D + 17, tx + 8, 5, PLAN_D + 19, PAL.oakDark, MAT_WOOD);
-    g.box(tx - 7, 6, PLAN_D + 17, tx + 7, 7, PLAN_D + 19, PAL.foliageLeaf, MAT_WOOD);
-    g.box(tx - 6, 8, PLAN_D + 18, tx + 6, 8, PLAN_D + 18, PAL.bloomCoral, MAT_WOOD);
+  // Outdoor cafe terrace wooden tea tables & flanking flower planters
+  for (const tx of [49, 146]) {
+    g.box(tx - 5, 3, PLAN_D + 13, tx + 5, 10, PLAN_D + 20, P.oakBeam, MAT_WOOD);
+    g.box(tx - 6, 11, PLAN_D + 12, tx + 6, 13, PLAN_D + 22, P.oakHoney, MAT_WOOD);
+    g.box(tx - 10, 3, PLAN_D + 22, tx + 10, 7, PLAN_D + 24, P.oakDark, MAT_WOOD);
+    g.box(tx - 9, 8, PLAN_D + 22, tx + 9, 9, PLAN_D + 24, P.foliageLeaf, MAT_WOOD);
+    g.box(tx - 8, 10, PLAN_D + 23, tx + 8, 10, PLAN_D + 23, P.bloomCoral, MAT_WOOD);
   }
 }
 
-/**
- * 2. Two-Story Sunwheat Plaster & Oak Half-Timbered Shell, 2F Street-Facing Balcony,
- *    Continuous 1:2 Switchback Oak Staircase, Cleared Doorways, Interior & Awnings.
- */
 function buildBakeryShellAndInterior(g, isLod1, panesRaw, clothRaw) {
-  // 1F Cream-Limestone Dado (y=2..10) + Warm Sunwheat Plaster (y=11..37)
-  fillPatternBox(g, PLAN_A, 2, PLAN_C, PLAN_B, 10, PLAN_D, limestoneCourse, MAT_STONE);
-  g.box(PLAN_A, 11, PLAN_C, PLAN_B, FLOOR2_SLAB - 1, PLAN_D, PAL.sunwheatPlasterA, MAT_STONE);
+  const frontStamp = wallFrame(g, 'front', PLAN_D);
+  const rearStamp = wallFrame(g, 'rear', PLAN_C);
+  const leftStamp = wallFrame(g, 'left', PLAN_A);
+  const rightStamp = wallFrame(g, 'right', PLAN_B);
 
-  // Moulded limestone & oak bressummer belt at 2F jetty (y=37..40)
-  g.box(PLAN_A - 2, 37, PLAN_C - 2, PLAN_B + 2, 37, PLAN_D + 2, PAL.limestoneLight, MAT_STONE);
-  g.box(PLAN_A - 2, 38, PLAN_C - 2, PLAN_B + 2, 40, PLAN_D + 2, PAL.oakDark, MAT_WOOD);
-  // Carve 1F interior cleanly (y=2..37)
-  g.clearBox(PLAN_A + WALL_T, 2, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB - 1, PLAN_D - WALL_T);
+  // 1F Cream-Limestone Dado (y=3..13) + Warm Sunwheat Plaster (y=14..48)
+  g.box(PLAN_A, 3, PLAN_C, PLAN_B, 13, PLAN_D, P.limestoneMid, MAT_STONE);
+  g.box(PLAN_A, 14, PLAN_C, PLAN_B, FLOOR2_SLAB - 1, PLAN_D, P.sunwheatPlasterA, MAT_STONE);
 
-  // 2F Jettied (+1v) Sunwheat Plaster & Half-Timbered Tea Parlor (y=41..PLATE)
-  g.box(PLAN_A - 1, 41, PLAN_C - 1, PLAN_B + 1, PLATE, PLAN_D + 1, PAL.sunwheatPlasterB, MAT_STONE);
+  // Moulded limestone & oak bressummer belt at 2F jetty (y=48..51)
+  g.box(PLAN_A - 3, 47, PLAN_C - 3, PLAN_B + 3, 48, PLAN_D + 3, P.limestoneLight, MAT_STONE);
+  g.box(PLAN_A - 3, 49, PLAN_C - 3, PLAN_B + 3, 51, PLAN_D + 3, P.oakDark, MAT_WOOD);
+  // Carve 1F interior cleanly
+  g.clearBox(PLAN_A + WALL_T, FLOOR1_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB - 1, PLAN_D - WALL_T);
+
+  // 2F Jettied Sunwheat Plaster & Half-Timbered Tea Parlor (y=52..PLATE)
+  g.box(PLAN_A - 1, 52, PLAN_C - 1, PLAN_B + 1, PLATE, PLAN_D + 1, P.sunwheatPlasterB, MAT_STONE);
   g.clearBox(PLAN_A + WALL_T, FLOOR2_TOP, PLAN_C + WALL_T, PLAN_B - WALL_T, PLATE, PLAN_D - WALL_T);
 
-  // Solid walkable 2F oak floor deck (y=38..39, standing FLOOR2_TOP = 40 -> 3.20m)
-  g.box(PLAN_A + WALL_T, FLOOR2_SLAB, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB + 1, PLAN_D - WALL_T, PAL.oakBeam, MAT_WOOD);
+  // Solid walkable 2F oak floor deck (y=49..50, standing FLOOR2_TOP = 51 -> 3.1875m)
+  g.box(PLAN_A + WALL_T, FLOOR2_SLAB, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB + 1, PLAN_D - WALL_T, P.oakBeam, MAT_WOOD);
 
-  // 2F Street-Facing Wooden Flower-Box Balcony (x=24..128, z=PLAN_D+1..PLAN_D+10)
-  g.box(24, FLOOR2_SLAB, PLAN_D + 1, 128, FLOOR2_SLAB + 1, PLAN_D + 10, PAL.oakBeam, MAT_WOOD);
-  // Grounded oak balcony support posts (clear of main street door x=64..88)
-  for (const px of [26, 56, 96, 126]) {
-    g.box(px - 1, 2, PLAN_D + 8, px + 1, FLOOR2_SLAB - 1, PLAN_D + 10, PAL.oakDark, MAT_WOOD);
-    g.box(px - 2, 2, PLAN_D + 7, px + 2, 4, PLAN_D + 11, PAL.limestoneLight, MAT_STONE);
-    g.box(px - 2, 34, PLAN_D + 7, px + 2, 37, PLAN_D + 11, PAL.oakHoney, MAT_WOOD);
+  // 2F Street-Facing Wooden Flower-Box Balcony
+  g.box(31, FLOOR2_SLAB, PLAN_D + 1, 164, FLOOR2_SLAB + 1, PLAN_D + 13, P.oakBeam, MAT_WOOD);
+  for (const px of [33, 72, 123, 161]) {
+    g.box(px - 1, 3, PLAN_D + 10, px + 1, FLOOR2_SLAB - 1, PLAN_D + 13, P.oakDark, MAT_WOOD);
+    g.box(px - 3, 3, PLAN_D + 9, px + 3, 6, PLAN_D + 14, P.limestoneLight, MAT_STONE);
+    g.box(px - 3, 44, PLAN_D + 9, px + 3, 48, PLAN_D + 14, P.oakHoney, MAT_WOOD);
   }
-  // Carved oak balcony railing & street-facing flower boxes (y=40..49)
-  g.box(24, FLOOR2_TOP, PLAN_D + 8, 128, FLOOR2_TOP + 2, PLAN_D + 10, PAL.oakDark, MAT_WOOD);
-  g.box(24, FLOOR2_TOP + 8, PLAN_D + 8, 128, FLOOR2_TOP + 9, PLAN_D + 10, PAL.oakDark, MAT_WOOD);
-  for (let bx = 26; bx <= 126; bx += 5) {
-    g.box(bx, FLOOR2_TOP + 2, PLAN_D + 9, bx + 1, FLOOR2_TOP + 8, PLAN_D + 9, PAL.oakHoney, MAT_WOOD);
+  // Carved oak balcony railing
+  g.box(31, FLOOR2_TOP, PLAN_D + 10, 164, FLOOR2_TOP + 3, PLAN_D + 13, P.oakDark, MAT_WOOD);
+  g.box(31, FLOOR2_TOP + 10, PLAN_D + 10, 164, FLOOR2_TOP + 12, PLAN_D + 13, P.oakDark, MAT_WOOD);
+  for (let bx = 33; bx <= 161; bx += 6) {
+    g.box(bx, FLOOR2_TOP + 3, PLAN_D + 11, bx + 1, FLOOR2_TOP + 10, PLAN_D + 12, P.oakHoney, MAT_WOOD);
   }
-  g.box(24, FLOOR2_TOP, PLAN_D + 1, 26, FLOOR2_TOP + 9, PLAN_D + 10, PAL.oakDark, MAT_WOOD);
-  g.box(126, FLOOR2_TOP, PLAN_D + 1, 128, FLOOR2_TOP + 9, PLAN_D + 10, PAL.oakDark, MAT_WOOD);
+  g.box(31, FLOOR2_TOP, PLAN_D + 1, 33, FLOOR2_TOP + 12, PLAN_D + 13, P.oakDark, MAT_WOOD);
+  g.box(161, FLOOR2_TOP, PLAN_D + 1, 164, FLOOR2_TOP + 12, PLAN_D + 13, P.oakDark, MAT_WOOD);
 
-  // TRUE CLEARED 2F TEAHOUSE BALCONY DOORWAY (z=PLAN_D=104, x=67..85, y=40..68)
-  g.clearBox(67, FLOOR2_TOP, PLAN_D - 4, 85, 68, PLAN_D + 4);
-  g.box(65, FLOOR2_TOP, PLAN_D, 66, 69, PLAN_D + 2, PAL.oakDark, MAT_WOOD);
-  g.box(86, FLOOR2_TOP, PLAN_D, 87, 69, PLAN_D + 2, PAL.oakDark, MAT_WOOD);
-  g.box(64, 69, PLAN_D - 1, 88, 71, PLAN_D + 3, PAL.oakDark, MAT_WOOD);
+  // TRUE CLEARED 2F TEAHOUSE BALCONY DOORWAY
+  g.clearBox(85, FLOOR2_TOP, PLAN_D - 5, 109, 87, PLAN_D + 5);
+  g.box(83, FLOOR2_TOP, PLAN_D, 84, 88, PLAN_D + 3, P.oakDark, MAT_WOOD);
+  g.box(110, FLOOR2_TOP, PLAN_D, 111, 88, PLAN_D + 3, P.oakDark, MAT_WOOD);
+  g.box(82, 88, PLAN_D - 1, 112, 91, PLAN_D + 4, P.oakDark, MAT_WOOD);
 
-  // CONTINUOUS WALKABLE 1:2 SWITCHBACK OAK STAIRCASE (NW bay: x=23..72, z=23..50)
-  g.clearBox(23, FLOOR2_SLAB - 1, 23, 72, PLATE - 1, 50);
+  // CONTINUOUS WALKABLE 1:2 SWITCHBACK OAK STAIRCASE (NW bay: x=30..92, z=30..64)
+  g.clearBox(30, FLOOR2_SLAB - 1, 30, 92, PLATE - 1, 64);
 
-  // Flight 1: ascends West (-X) along z=38..50 (width 1.04m), 19 steps x=72..35, y=2..20
-  for (let s = 0; s < 19; s += 1) {
-    const sy = 2 + s;
-    const xHi = 72 - s * 2;
+  // Flight 1: ascends West (-X) along z=49..64 (1.0m wide), 24 steps x=92..45, y=3..26
+  for (let s = 0; s < 24; s += 1) {
+    const sy = FLOOR1_TOP + s;
+    const xHi = 92 - s * 2;
     const xLo = xHi - 1;
-    if (sy > 2) {
-      g.box(xLo, 2, 38, xHi, sy - 1, 50, PAL.limestoneDark, MAT_STONE);
+    if (sy > FLOOR1_TOP) {
+      g.box(xLo, FLOOR1_TOP, 49, xHi, sy - 1, 64, P.limestoneDark, MAT_STONE);
     }
-    g.box(xLo, sy, 38, xHi, sy, 50, PAL.oakHoney, MAT_WOOD);
+    g.box(xLo, sy, 49, xHi, sy, 64, P.oakHoney, MAT_WOOD);
   }
-  // West Mid-Landing (x=23..34, z=23..50, depth 0.96m, top y=20 -> standing y=21)
-  g.box(23, 2, 23, 34, 19, 50, PAL.limestoneDark, MAT_STONE);
-  g.box(23, 20, 23, 34, 20, 50, PAL.oakHoney, MAT_WOOD);
+  // West Mid-Landing (x=30..44, z=30..64, top y=26)
+  g.box(30, FLOOR1_TOP, 30, 44, 25, 64, P.limestoneDark, MAT_STONE);
+  g.box(30, 26, 30, 44, 26, 64, P.oakHoney, MAT_WOOD);
 
-  // Flight 2: ascends East (+X) along z=23..35 (width 1.04m), 19 steps x=35..72, y=21..39 -> flush at x=73
-  for (let s = 0; s < 19; s += 1) {
-    const sy = 21 + s;
-    const xLo = 35 + s * 2;
+  // Flight 2: ascends East (+X) along z=30..45, 24 steps x=45..92, y=27..50 -> flush at x=93
+  for (let s = 0; s < 24; s += 1) {
+    const sy = 27 + s;
+    const xLo = 45 + s * 2;
     const xHi = xLo + 1;
-    g.box(xLo, 2, 23, xHi, sy - 1, 35, PAL.limestoneDark, MAT_STONE);
-    g.box(xLo, sy, 23, xHi, sy, 35, PAL.oakHoney, MAT_WOOD);
+    g.box(xLo, FLOOR1_TOP, 30, xHi, sy - 1, 45, P.limestoneDark, MAT_STONE);
+    g.box(xLo, sy, 30, xHi, sy, 45, P.oakHoney, MAT_WOOD);
   }
-  // Protective 2F oak balustrade around stairwell (leaving Flight 2 exit x=73, z=23..35 wide open)
-  g.box(23, FLOOR2_TOP, 51, 73, FLOOR2_TOP + 9, 52, PAL.oakDark, MAT_WOOD);
-  g.box(73, FLOOR2_TOP, 36, 74, FLOOR2_TOP + 9, 52, PAL.oakDark, MAT_WOOD);
+  // Protective 2F oak balustrade around stairwell
+  g.box(30, FLOOR2_TOP, 65, 93, FLOOR2_TOP + 12, 66, P.oakDark, MAT_WOOD);
+  g.box(93, FLOOR2_TOP, 46, 94, FLOOR2_TOP + 12, 66, P.oakDark, MAT_WOOD);
 
-  // 1F Bakery Showroom & Pastry Counters (West side, clear of door & stair foot)
-  g.box(34, 2, 68, 48, 10, 92, PAL.oakBeam, MAT_WOOD);
-  g.box(33, 11, 67, 49, 12, 93, PAL.limestoneLight, MAT_STONE);
-  // Golden baked loaves & braided sunwheat pastries atop counter
-  for (const lz of [71, 79, 87]) {
-    g.box(36, 13, lz, 46, 15, lz + 4, PAL.breadCrust, MAT_WOOD);
-    g.box(37, 16, lz + 1, 45, 16, lz + 3, PAL.wheatGold, MAT_WOOD);
+  // 1F Bakery Showroom & Pastry Counters
+  g.box(44, 3, 87, 61, 13, 118, P.oakBeam, MAT_WOOD);
+  g.box(42, 14, 86, 63, 15, 119, P.limestoneLight, MAT_STONE);
+  for (const lz of [91, 101, 111]) {
+    g.box(46, 16, lz, 59, 19, lz + 5, P.breadCrust, MAT_WOOD);
+    g.box(47, 20, lz + 1, 58, 21, lz + 4, P.wheatGold, MAT_WOOD);
   }
   // Stacked white flour sacks near rear delivery door
-  g.box(80, 2, 26, 90, 10, 34, PAL.flourSack, MAT_WOOD);
-  g.box(82, 11, 27, 88, 16, 33, PAL.flourSack, MAT_WOOD);
+  g.box(102, 3, 33, 115, 13, 44, P.flourSack, MAT_WOOD);
+  g.box(105, 14, 35, 113, 21, 42, P.flourSack, MAT_WOOD);
 
-  // 2F Sunlit Teahouse Parlor Tables & Flour Storage Chests
-  for (const [tx, tz] of [[96, 68], [96, 86], [42, 76]]) {
-    g.box(tx - 5, FLOOR2_TOP, tz - 4, tx + 5, FLOOR2_TOP + 7, tz + 4, PAL.oakBeam, MAT_WOOD);
-    g.box(tx - 6, FLOOR2_TOP + 8, tz - 5, tx + 6, FLOOR2_TOP + 9, tz + 5, PAL.oakHoney, MAT_WOOD);
-    g.box(tx - 2, FLOOR2_TOP + 10, tz - 2, tx + 2, FLOOR2_TOP + 11, tz + 2, PAL.shutterSage, MAT_STONE);
+  // 2F Sunlit Teahouse Parlor Tables
+  for (const [tx, tz] of [[123, 87], [123, 110], [54, 97]]) {
+    g.box(tx - 6, FLOOR2_TOP, tz - 5, tx + 6, FLOOR2_TOP + 9, tz + 5, P.oakBeam, MAT_WOOD);
+    g.box(tx - 8, FLOOR2_TOP + 10, tz - 6, tx + 8, FLOOR2_TOP + 12, tz + 6, P.oakHoney, MAT_WOOD);
+    g.box(tx - 3, FLOOR2_TOP + 13, tz - 3, tx + 3, FLOOR2_TOP + 14, tz + 3, P.shutterSage, MAT_STONE);
   }
 
-  // TRUE CLEARED FRONT MAIN STREET ARCHED DOORWAY (z=PLAN_D=104, x=64..88, y=2..33, arch to 36)
-  const doorR = 12;
-  const doorSpring = 24;
+  // TRUE CLEARED FRONT MAIN STREET ARCHED DOORWAY + ArchitecturalRelief archRing
+  const doorR = 15;
+  const doorSpring = 31;
   for (let dx = -doorR; dx <= doorR; dx += 1) {
     const topY = doorSpring + Math.floor(Math.sqrt(Math.max(0, doorR * doorR - dx * dx)));
-    g.clearBox(MID_X + dx, 2, PLAN_D - 4, MID_X + dx, topY, PLAN_D + 4);
+    g.clearBox(MID_X + dx, FLOOR1_TOP, PLAN_D - 5, MID_X + dx, topY, PLAN_D + 5);
   }
-  for (let dx = -(doorR + 3); dx <= doorR + 3; dx += 1) {
-    const rOut = Math.sqrt(Math.max(0, (doorR + 3) * (doorR + 3) - dx * dx));
-    const rIn = Math.abs(dx) <= doorR ? Math.sqrt(Math.max(0, doorR * doorR - dx * dx)) : 0;
-    const yLo = doorSpring + Math.floor(rIn) + 1;
-    const yHi = doorSpring + Math.floor(rOut);
-    if (yHi >= yLo) {
-      g.box(MID_X + dx, yLo, PLAN_D, MID_X + dx, yHi, PLAN_D + 2, PAL.limestoneLight, MAT_STONE);
-    }
-  }
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: doorSpring,
+    radius: doorR,
+    thickness: 3,
+    depth: 3,
+    stone: P.limestoneLight,
+    joint: P.limestoneDark,
+    key: P.brassGold,
+  });
 
-  // TRUE CLEARED REAR FLOUR-DELIVERY SERVICE DOORWAY (z=PLAN_C=20, x=96..116, y=2..32)
-  g.clearBox(96, 2, PLAN_C - 4, 116, 32, PLAN_C + 4);
-  g.box(94, 2, PLAN_C - 2, 95, 33, PLAN_C + 1, PAL.oakDark, MAT_WOOD);
-  g.box(117, 2, PLAN_C - 2, 118, 33, PLAN_C + 1, PAL.oakDark, MAT_WOOD);
-  g.box(93, 33, PLAN_C - 3, 119, 35, PLAN_C + 1, PAL.oakDark, MAT_WOOD);
+  // TRUE CLEARED REAR FLOUR-DELIVERY SERVICE DOORWAY
+  g.clearBox(123, FLOOR1_TOP, PLAN_C - 5, 149, 41, PLAN_C + 5);
+  g.box(120, FLOOR1_TOP, PLAN_C - 3, 122, 42, PLAN_C + 1, P.oakDark, MAT_WOOD);
+  g.box(150, FLOOR1_TOP, PLAN_C - 3, 152, 42, PLAN_C + 1, P.oakDark, MAT_WOOD);
+  g.box(119, 42, PLAN_C - 4, 153, 45, PLAN_C + 1, P.oakDark, MAT_WOOD);
 
-  // Half-Timbered Oak Studs, Corner Quoins & Eaves Cornice on all 4 facades
-  for (const px of [PLAN_A + 2, 48, 76, 104, PLAN_B - 2]) {
-    g.box(px - 1, 40, PLAN_D + 1, px + 1, PLATE, PLAN_D + 2, PAL.oakDark, MAT_WOOD);
-    g.box(px - 1, 40, PLAN_C - 2, px + 1, PLATE, PLAN_C - 1, PAL.oakDark, MAT_WOOD);
+  // ArchitecturalRelief stepped corner & bay pilasters + half-timbered oak studs
+  for (const px of [PLAN_A + 3, PLAN_B - 3]) {
+    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 4, half: 2, stone: P.limestoneLight, trim: P.oakDark });
+    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 4, half: 2, stone: P.limestoneLight, trim: P.oakDark });
   }
-  for (const pz of [PLAN_C + 2, 48, 76, PLAN_D - 2]) {
-    g.box(PLAN_A - 2, 40, pz - 1, PLAN_A - 1, PLATE, pz + 1, PAL.oakDark, MAT_WOOD);
-    g.box(PLAN_B + 1, 40, pz - 1, PLAN_B + 2, PLATE, pz + 1, PAL.oakDark, MAT_WOOD);
+  steppedPier(leftStamp, { center: MID_Z, base: 0, spring: PLATE - 4, half: 2, stone: P.limestoneLight, trim: P.oakDark });
+
+  for (const px of [61, MID_X, 133]) {
+    g.box(px - 1, 51, PLAN_D + 1, px + 1, PLATE, PLAN_D + 3, P.oakDark, MAT_WOOD);
+    g.box(px - 1, 51, PLAN_C - 3, px + 1, PLATE, PLAN_C - 1, P.oakDark, MAT_WOOD);
   }
-  g.box(PLAN_A - 3, PLATE - 1, PLAN_C - 3, PLAN_B + 3, PLATE, PLAN_D + 3, PAL.oakDark, MAT_WOOD);
+  for (const pz of [PLAN_C + 3, 61, 97, PLAN_D - 3]) {
+    g.box(PLAN_A - 3, 51, pz - 1, PLAN_A - 1, PLATE, pz + 1, P.oakDark, MAT_WOOD);
+    g.box(PLAN_B + 1, 51, pz - 1, PLAN_B + 3, PLATE, pz + 1, P.oakDark, MAT_WOOD);
+  }
+  g.box(PLAN_A - 4, PLATE - 2, PLAN_C - 4, PLAN_B + 4, PLATE, PLAN_D + 4, P.oakDark, MAT_WOOD);
 
   // Forged-Iron Bracket + Hanging Wheat-and-Pretzel Guild Signboard (`sunwheat_pretzel_guild_sign`)
-  g.box(106, 36, PLAN_D + 1, 114, 38, PLAN_D + 3, PAL.forgedIron, MAT_METAL);
-  g.box(113, 28, PLAN_D + 1, 115, 36, PLAN_D + 3, PAL.forgedIron, MAT_METAL);
-  g.box(109, 34, PLAN_D + 1, 111, 35, PLAN_D + 3, PAL.forgedIron, MAT_PRETZEL_SIGN);
-  g.box(106, 25, PLAN_D + 1, 114, 33, PLAN_D + 3, PAL.oakBeam, MAT_PRETZEL_SIGN);
-  g.box(107, 27, PLAN_D + 1, 113, 31, PLAN_D + 3, PAL.wheatGold, MAT_PRETZEL_SIGN);
-  g.box(108, 28, PLAN_D + 1, 112, 30, PLAN_D + 3, PAL.breadCrust, MAT_PRETZEL_SIGN);
+  g.box(136, 46, PLAN_D + 1, 146, 48, PLAN_D + 4, P.forgedIron, MAT_METAL);
+  g.box(145, 36, PLAN_D + 1, 147, 46, PLAN_D + 4, P.forgedIron, MAT_METAL);
+  g.box(140, 44, PLAN_D + 1, 142, 45, PLAN_D + 4, P.forgedIron, MAT_PRETZEL_SIGN);
+  g.box(136, 32, PLAN_D + 1, 146, 42, PLAN_D + 4, P.oakBeam, MAT_PRETZEL_SIGN);
+  g.box(137, 35, PLAN_D + 1, 145, 40, PLAN_D + 4, P.wheatGold, MAT_PRETZEL_SIGN);
+  g.box(138, 36, PLAN_D + 1, 144, 39, PLAN_D + 4, P.breadCrust, MAT_PRETZEL_SIGN);
 
-  // Warm-Gold & Cream Striped Tea-Terrace Awnings & Banners anchored to solid oak beams
-  g.box(26, 36, PLAN_D + 1, 54, 37, PLAN_D + 9, PAL.oakDark, MAT_WOOD);
-  g.box(98, 36, PLAN_D + 1, 126, 37, PLAN_D + 9, PAL.oakDark, MAT_WOOD);
-  g.box(32, 66, PLAN_D + 1, 42, 67, PLAN_D + 4, PAL.oakDark, MAT_WOOD);
-  g.box(110, 66, PLAN_D + 1, 120, 67, PLAN_D + 4, PAL.oakDark, MAT_WOOD);
+  // Warm-Gold & Cream Striped Tea-Terrace Awnings & Banners
+  g.box(33, 46, PLAN_D + 1, 69, 48, PLAN_D + 12, P.oakDark, MAT_WOOD);
+  g.box(125, 46, PLAN_D + 1, 161, 48, PLAN_D + 12, P.oakDark, MAT_WOOD);
+  g.box(41, 84, PLAN_D + 1, 54, 86, PLAN_D + 5, P.oakDark, MAT_WOOD);
+  g.box(141, 84, PLAN_D + 1, 154, 86, PLAN_D + 5, P.oakDark, MAT_WOOD);
   clothRaw.push(
-    { gx: 40, gy: 32, gz: PLAN_D + 9.2, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(7 * VS).toFixed(4)], tint: PAL.awningGold, pin: 'top', amplitude: 0.045 },
-    { gx: 112, gy: 32, gz: PLAN_D + 9.2, rot: [0, 0, 0], size: [+(26 * VS).toFixed(4), +(7 * VS).toFixed(4)], tint: PAL.awningCream, pin: 'top', amplitude: 0.045 },
-    { gx: 37, gy: 58, gz: PLAN_D + 3.5, rot: [0, 0, 0], size: [+(8 * VS).toFixed(4), +(15 * VS).toFixed(4)], tint: PAL.awningGold, pin: 'top', amplitude: 0.05 },
-    { gx: 115, gy: 58, gz: PLAN_D + 3.5, rot: [0, 0, 0], size: [+(8 * VS).toFixed(4), +(15 * VS).toFixed(4)], tint: PAL.awningCream, pin: 'top', amplitude: 0.05 },
+    { gx: 51, gy: 41, gz: PLAN_D + 12.2, rot: [0, 0, 0], size: [+(33 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: PAL.awningGold, pin: 'top', amplitude: 0.045 },
+    { gx: 143, gy: 41, gz: PLAN_D + 12.2, rot: [0, 0, 0], size: [+(33 * VS).toFixed(4), +(9 * VS).toFixed(4)], tint: PAL.awningCream, pin: 'top', amplitude: 0.045 },
+    { gx: 47, gy: 74, gz: PLAN_D + 4.5, rot: [0, 0, 0], size: [+(10 * VS).toFixed(4), +(19 * VS).toFixed(4)], tint: PAL.awningGold, pin: 'top', amplitude: 0.05 },
+    { gx: 147, gy: 74, gz: PLAN_D + 4.5, rot: [0, 0, 0], size: [+(10 * VS).toFixed(4), +(19 * VS).toFixed(4)], tint: PAL.awningCream, pin: 'top', amplitude: 0.05 },
   );
 
   // Warm Nighttime Cafe Wall Lanterns firmly anchored into solid walls
   for (const [lx, ly, lz] of [
-    [60, 28, PLAN_D + 2],
-    [92, 28, PLAN_D + 2],
-    [62, 62, PLAN_D + 2],
-    [90, 62, PLAN_D + 2],
-    [92, 28, PLAN_C - 2],
-    [120, 28, PLAN_C - 2],
-    [60, 26, 100],
-    [92, 26, 100],
-    [60, 62, 100],
-    [92, 62, 100],
+    [77, 36, PLAN_D + 3],
+    [118, 36, PLAN_D + 3],
+    [79, 79, PLAN_D + 3],
+    [115, 79, PLAN_D + 3],
+    [118, 36, PLAN_C - 3],
+    [154, 36, PLAN_C - 3],
+    [77, 33, 128],
+    [118, 33, 128],
+    [77, 79, 128],
+    [118, 79, 128],
   ]) {
     stampCafeLantern(g, lx, ly, lz);
   }
 
-  // Four-Sided Warm-Lit Bakery Showcase & Tea-Parlor Windows (`glassPanes`)
-  // Front South Facade
-  stampCafeWindow(g, 'front', PLAN_D, 40, 14, 28, 6, true, panesRaw);
-  stampCafeWindow(g, 'front', PLAN_D, 112, 14, 28, 6, true, panesRaw);
-  stampCafeWindow(g, 'front', PLAN_D, 40, 48, 62, 5, true, panesRaw);
-  stampCafeWindow(g, 'front', PLAN_D, 112, 48, 62, 5, true, panesRaw);
+  // Four-Sided Warm-Lit Bakery Showcase & Tea-Parlor Windows (`glassPanes` + archRing hoods)
+  stampCafeWindow(g, frontStamp, 'front', PLAN_D, 51, 18, 36, 7, true, panesRaw);
+  stampCafeWindow(g, frontStamp, 'front', PLAN_D, 143, 18, 36, 7, true, panesRaw);
+  stampCafeWindow(g, frontStamp, 'front', PLAN_D, 51, 61, 79, 6, true, panesRaw);
+  stampCafeWindow(g, frontStamp, 'front', PLAN_D, 143, 61, 79, 6, true, panesRaw);
 
-  // Rear North Facade (clear of rear door x=96..116 on 1F)
-  stampCafeWindow(g, 'rear', PLAN_C, 44, 14, 28, 5, false, panesRaw);
-  stampCafeWindow(g, 'rear', PLAN_C, 72, 14, 28, 5, false, panesRaw);
-  stampCafeWindow(g, 'rear', PLAN_C, 44, 48, 62, 5, true, panesRaw);
-  stampCafeWindow(g, 'rear', PLAN_C, 76, 48, 62, 5, true, panesRaw);
-  stampCafeWindow(g, 'rear', PLAN_C, 108, 48, 62, 5, true, panesRaw);
+  stampCafeWindow(g, rearStamp, 'rear', PLAN_C, 56, 18, 36, 6, false, panesRaw);
+  stampCafeWindow(g, rearStamp, 'rear', PLAN_C, 92, 18, 36, 6, false, panesRaw);
+  stampCafeWindow(g, rearStamp, 'rear', PLAN_C, 56, 61, 79, 6, true, panesRaw);
+  stampCafeWindow(g, rearStamp, 'rear', PLAN_C, 97, 61, 79, 6, true, panesRaw);
+  stampCafeWindow(g, rearStamp, 'rear', PLAN_C, 138, 61, 79, 6, true, panesRaw);
 
-  // West & East Side Facades (avoiding East Bread Oven at z=44..72 on 1F)
-  stampCafeWindow(g, 'left', PLAN_A, 42, 14, 28, 5, false, panesRaw);
-  stampCafeWindow(g, 'left', PLAN_A, 82, 14, 28, 5, false, panesRaw);
-  stampCafeWindow(g, 'left', PLAN_A, 42, 48, 62, 5, true, panesRaw);
-  stampCafeWindow(g, 'left', PLAN_A, 82, 48, 62, 5, true, panesRaw);
+  stampCafeWindow(g, leftStamp, 'left', PLAN_A, 54, 18, 36, 6, false, panesRaw);
+  stampCafeWindow(g, leftStamp, 'left', PLAN_A, 105, 18, 36, 6, false, panesRaw);
+  stampCafeWindow(g, leftStamp, 'left', PLAN_A, 54, 61, 79, 6, true, panesRaw);
+  stampCafeWindow(g, leftStamp, 'left', PLAN_A, 105, 61, 79, 6, true, panesRaw);
 
-  stampCafeWindow(g, 'right', PLAN_B, 86, 14, 28, 5, false, panesRaw);
-  stampCafeWindow(g, 'right', PLAN_B, 36, 48, 62, 5, false, panesRaw);
-  stampCafeWindow(g, 'right', PLAN_B, 86, 48, 62, 5, false, panesRaw);
+  stampCafeWindow(g, rightStamp, 'right', PLAN_B, 110, 18, 36, 6, false, panesRaw);
+  stampCafeWindow(g, rightStamp, 'right', PLAN_B, 46, 61, 79, 6, false, panesRaw);
+  stampCafeWindow(g, rightStamp, 'right', PLAN_B, 110, 61, 79, 6, false, panesRaw);
 
   if (!isLod1) {
-    // Decorative stacked golden wheat sheaves beside main entrance
-    g.box(55, 2, PLAN_D + 2, 58, 12, PLAN_D + 5, PAL.wheatGold, MAT_WOOD);
-    g.box(94, 2, PLAN_D + 2, 97, 12, PLAN_D + 5, PAL.wheatGold, MAT_WOOD);
+    g.box(70, 3, PLAN_D + 3, 74, 15, PLAN_D + 6, P.wheatGold, MAT_WOOD);
+    g.box(120, 3, PLAN_D + 3, 124, 15, PLAN_D + 6, P.wheatGold, MAT_WOOD);
   }
 }
 
-/**
- * 3. Steep Terracotta Tile Gable Roof with 3 Attic Dormers + East Kiln-Brick Bread Oven
- *    with Glowing Red-Charcoal Embers and Continuous Unobstructed Hollow Chimney Flue.
- */
 function buildRoofDormersAndBreadOven(g, panesRaw) {
   const roofBaseY = PLATE;
   const ridgeZ = MID_Z;
-  const halfDepth = (PLAN_D - PLAN_C) >> 1; // 42
-  const roofH = 38;
+  const halfDepth = (PLAN_D - PLAN_C) >> 1; // 53
+  const roofH = 49;
 
   for (let h = 0; h <= roofH; h += 1) {
-    const spanZ = Math.max(0, Math.round((halfDepth + 5) * (1 - h / roofH)));
+    const spanZ = Math.max(0, Math.round((halfDepth + 6) * (1 - h / roofH)));
     const z0 = ridgeZ - spanZ;
     const z1 = ridgeZ + spanZ;
     const ry = roofBaseY + h;
-    fillPatternBox(g, PLAN_A - 4, ry, z0, PLAN_B + 4, ry, z0 + 3, tileRoof, MAT_STONE);
-    fillPatternBox(g, PLAN_A - 4, ry, z1 - 3, PLAN_B + 4, ry, z1, tileRoof, MAT_STONE);
-    if (spanZ > 4) {
-      g.box(PLAN_A - 1, ry, z0 + 3, PLAN_A + 1, ry, z1 - 3, PAL.sunwheatPlasterB, MAT_STONE);
-      g.box(PLAN_B - 1, ry, z0 + 3, PLAN_B + 1, ry, z1 - 3, PAL.sunwheatPlasterB, MAT_STONE);
-      g.box(PLAN_A - 4, ry, z0, PLAN_A - 2, ry, z0 + 2, PAL.oakDark, MAT_WOOD);
-      g.box(PLAN_A - 4, ry, z1 - 2, PLAN_A - 2, ry, z1, PAL.oakDark, MAT_WOOD);
-      g.box(PLAN_B + 2, ry, z0, PLAN_B + 4, ry, z0 + 2, PAL.oakDark, MAT_WOOD);
-      g.box(PLAN_B + 2, ry, z1 - 2, PLAN_B + 4, ry, z1, PAL.oakDark, MAT_WOOD);
+    const tileCol = ((h >> 1) & 1) === 0 ? P.terracotta : P.terracottaB;
+    g.box(PLAN_A - 5, ry, z0, PLAN_B + 5, ry, z0 + 4, tileCol, MAT_STONE);
+    g.box(PLAN_A - 5, ry, z1 - 4, PLAN_B + 5, ry, z1, tileCol, MAT_STONE);
+    if (spanZ > 5) {
+      g.box(PLAN_A - 1, ry, z0 + 4, PLAN_A + 1, ry, z1 - 4, P.sunwheatPlasterB, MAT_STONE);
+      g.box(PLAN_B - 1, ry, z0 + 4, PLAN_B + 1, ry, z1 - 4, P.sunwheatPlasterB, MAT_STONE);
+      g.box(PLAN_A - 5, ry, z0, PLAN_A - 3, ry, z0 + 3, P.oakDark, MAT_WOOD);
+      g.box(PLAN_A - 5, ry, z1 - 3, PLAN_A - 3, ry, z1, P.oakDark, MAT_WOOD);
+      g.box(PLAN_B + 3, ry, z0, PLAN_B + 5, ry, z0 + 3, P.oakDark, MAT_WOOD);
+      g.box(PLAN_B + 3, ry, z1 - 3, PLAN_B + 5, ry, z1, P.oakDark, MAT_WOOD);
     }
   }
-  g.box(PLAN_A - 4, roofBaseY + roofH, ridgeZ - 2, PLAN_B + 4, roofBaseY + roofH + 2, ridgeZ + 2, PAL.slateRidge, MAT_STONE);
+  g.box(PLAN_A - 5, roofBaseY + roofH, ridgeZ - 3, PLAN_B + 5, roofBaseY + roofH + 3, ridgeZ + 3, P.slateRidge, MAT_STONE);
 
   // 3 Front-Facing Attic Dormer Windows with warm glow
-  for (const dx of [44, 76, 108]) {
-    g.box(dx - 6, 84, 84, dx + 6, 98, 97, PAL.sunwheatPlasterA, MAT_STONE);
-    g.box(dx - 7, 98, 83, dx + 7, 100, 98, PAL.terracottaA, MAT_STONE);
-    g.box(dx - 5, 101, 84, dx + 5, 102, 97, PAL.terracottaB, MAT_STONE);
-    g.box(dx - 3, 103, 85, dx + 3, 104, 96, PAL.terracottaA, MAT_STONE);
-    g.box(dx - 3, 86, 96, dx + 3, 95, 97, PAL.windowWarm, MAT_LAMP);
-    g.box(dx, 86, 97, dx, 95, 97, PAL.oakDark, MAT_WOOD);
+  for (const dx of [56, MID_X, 138]) {
+    g.box(dx - 8, 108, 108, dx + 8, 125, 124, P.sunwheatPlasterA, MAT_STONE);
+    g.box(dx - 9, 125, 106, dx + 9, 128, 125, P.terracotta, MAT_STONE);
+    g.box(dx - 6, 129, 108, dx + 6, 131, 124, P.terracottaB, MAT_STONE);
+    g.box(dx - 4, 132, 109, dx + 4, 133, 123, P.terracotta, MAT_STONE);
+    g.box(dx - 4, 110, 123, dx + 4, 122, 124, PAL.windowWarm, MAT_LAMP);
+    g.box(dx, 110, 124, dx, 122, 124, P.oakDark, MAT_WOOD);
     panesRaw.push({
       gx: dx,
-      gy: 90.5,
-      gz: 97.6,
+      gy: 116,
+      gz: 124.8,
       rot: [0, 0, 0],
-      size: [+(6 * VS).toFixed(4), +(9 * VS).toFixed(4)],
+      size: [+(8 * VS).toFixed(4), +(12 * VS).toFixed(4)],
       tint: 0xffefc2,
     });
   }
 
-  // East Kiln-Brick Bread Oven Housing (x=PLAN_B-2..148, z=44..72, y=2..30)
-  fillPatternBox(g, PLAN_B - 2, 2, 44, 148, 28, 72, brickCourse, MAT_STONE);
-  for (let s = 0; s < 5; s += 1) {
-    fillPatternBox(g, PLAN_B, 29 + s, 44 + s, 149 - s * 2, 29 + s, 72 - s, tileRoof, MAT_STONE);
+  // East Kiln-Brick Bread Oven Housing
+  g.box(PLAN_B - 3, 3, 56, 189, 36, 92, P.brick, MAT_STONE);
+  for (let s = 0; s < 6; s += 1) {
+    g.box(PLAN_B, 37 + s, 56 + s, 190 - s * 2, 37 + s, 92 - s, s % 2 === 0 ? P.terracotta : P.terracottaB, MAT_STONE);
   }
   // Hollow bread oven firebox opening into 1F bakery (-X) with glowing red-charcoal embers
-  g.clearBox(PLAN_B - 4, 6, 51, 142, 18, 65);
-  g.box(PLAN_B - 1, 5, 52, 141, 6, 64, PAL.emberGlow, MAT_LAMP);
+  g.clearBox(PLAN_B - 5, 8, 65, 182, 23, 83);
+  g.box(PLAN_B - 1, 6, 67, 180, 8, 82, PAL.emberGlow, MAT_LAMP);
 
-  // Tall Kiln-Brick Baking Chimney Stack (x=133..143, z=53..63, y=2..CHIMNEY_TOP_Y)
-  fillPatternBox(g, 133, 2, 53, 143, CHIMNEY_TOP_Y, 63, brickCourse, MAT_STONE);
-  g.box(132, CHIMNEY_TOP_Y - 2, 52, 144, CHIMNEY_TOP_Y, 64, PAL.limestoneLight, MAT_STONE);
+  // Tall Kiln-Brick Baking Chimney Stack with corbeled limestone crown
+  g.box(170, 3, 68, 183, CHIMNEY_TOP_Y, 81, P.brick, MAT_STONE);
+  g.box(169, CHIMNEY_TOP_Y - 12, 67, 184, CHIMNEY_TOP_Y - 10, 82, P.forgedIron, MAT_METAL);
+  g.box(169, CHIMNEY_TOP_Y - 5, 67, 184, CHIMNEY_TOP_Y - 3, 82, P.limestoneMid, MAT_STONE);
+  g.box(168, CHIMNEY_TOP_Y - 2, 66, 185, CHIMNEY_TOP_Y, 83, P.limestoneLight, MAT_STONE);
   // Continuous unobstructed hollow vertical chimney flue from oven chamber to open crown
-  g.clearBox(FLUE_X0, 7, FLUE_Z0, FLUE_X1, CHIMNEY_TOP_Y + 4, FLUE_Z1);
+  g.clearBox(FLUE_X0, 9, FLUE_Z0, FLUE_X1, CHIMNEY_TOP_Y + 4, FLUE_Z1);
 }
 
 export function build(id = entryId, ctx = {}) {

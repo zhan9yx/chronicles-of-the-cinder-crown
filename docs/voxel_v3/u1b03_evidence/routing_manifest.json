@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B03",
+  "generatedAt": "2026-12-17T16:03:49.593Z",
+  "assignedIds": [
+    "c11_trp_magma_shield_basalt_shelter",
+    "c1_civic_copperanvil_blast_mint_armory",
+    "c1_civic_three_story_banquet_grand_tavern",
+    "c5_civ_vaulted_colonnade_arcade_market",
+    "c1_rural_ruined_watchpost_charred_cottage"
+  ],
+  "manifestIds": [
+    "c11_trp_magma_shield_basalt_shelter",
+    "c1_civic_copperanvil_blast_mint_armory",
+    "c1_civic_three_story_banquet_grand_tavern",
+    "c5_civ_vaulted_colonnade_arcade_market",
+    "c1_rural_ruined_watchpost_charred_cottage"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c11_trp_magma_shield_basalt_shelter",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_magma_shield_basalt_shelter.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_civic_copperanvil_blast_mint_armory",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_civic_three_story_banquet_grand_tavern",
+      "relPath": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "oldVS": 0.125,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c5_civ_vaulted_colonnade_arcade_market",
+      "relPath": "src/content/packs/buildings_civic/p3b_c5_civ_vaulted_colonnade_arcade_market.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c1_rural_ruined_watchpost_charred_cottage",
+      "relPath": "src/content/packs/buildings_rural/p3b_c1_rural_ruined_watchpost_charred_cottage.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

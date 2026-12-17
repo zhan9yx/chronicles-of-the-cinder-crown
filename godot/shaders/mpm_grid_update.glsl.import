@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://csmm6q3j73tp0"
+path="res://.godot/imported/mpm_grid_update.glsl-44cfbaabfea1f50899059f4dca50c790.res"
+
+[deps]
+
+source_file="res://shaders/mpm_grid_update.glsl"
+dest_files=["res://.godot/imported/mpm_grid_update.glsl-44cfbaabfea1f50899059f4dca50c790.res"]
+
+[params]
+

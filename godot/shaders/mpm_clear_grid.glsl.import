@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c67v2wap1lw0i"
+path="res://.godot/imported/mpm_clear_grid.glsl-dca1e370e86b8eac87be88ad590e7ba3.res"
+
+[deps]
+
+source_file="res://shaders/mpm_clear_grid.glsl"
+dest_files=["res://.godot/imported/mpm_clear_grid.glsl-dca1e370e86b8eac87be88ad590e7ba3.res"]
+
+[params]
+

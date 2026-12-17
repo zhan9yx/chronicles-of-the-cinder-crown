@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B10",
+  "generatedAt": "2026-12-17T16:11:28.867Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c6_homeland_demon_slate_cottage",
+      "wave": "U1B10",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_demon_slate_cottage.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 62260,
+      "newVerts": 179576,
+      "targetMinVerts": 95000,
+      "oldColors": 1069,
+      "newColors": 3168,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10.08,
+        9.84,
+        8.08
+      ],
+      "newSizeM": [
+        10.0625,
+        9.8125,
+        8.0625
+      ],
+      "bboxDevPct": [
+        0.17,
+        0.28,
+        0.22
+      ],
+      "kineticCount": 3,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dragon_magma_forge_shed",
+      "wave": "U1B10",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 130648,
+      "newVerts": 217544,
+      "targetMinVerts": 182907,
+      "oldColors": 3296,
+      "newColors": 4749,
+      "targetMinColors": 3955,
+      "oldSizeM": [
+        9.92,
+        10.48,
+        8.32
+      ],
+      "newSizeM": [
+        9.9375,
+        10.5,
+        8.3125
+      ],
+      "bboxDevPct": [
+        0.18,
+        0.19,
+        0.09
+      ],
+      "kineticCount": 0,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_dwarf_greystone_house",
+      "wave": "U1B10",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dwarf_greystone_house.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 65748,
+      "newVerts": 134056,
+      "targetMinVerts": 95000,
+      "oldColors": 4322,
+      "newColors": 5235,
+      "targetMinColors": 5186,
+      "oldSizeM": [
+        9.6,
+        9.4,
+        7.4
+      ],
+      "newSizeM": [
+        9.625,
+        9.375,
+        7.4375
+      ],
+      "bboxDevPct": [
+        0.26,
+        0.27,
+        0.51
+      ],
+      "kineticCount": 3,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_elf_vine_herb_stall",
+      "wave": "U1B10",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_elf_vine_herb_stall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 54492,
+      "newVerts": 102444,
+      "targetMinVerts": 95000,
+      "oldColors": 4457,
+      "newColors": 6346,
+      "targetMinColors": 5348,
+      "oldSizeM": [
+        9.6,
+        6.56,
+        7.68
+      ],
+      "newSizeM": [
+        9.625,
+        6.5625,
+        7.6875
+      ],
+      "bboxDevPct": [
+        0.26,
+        0.04,
+        0.1
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c6_homeland_human_postroad_stable",
+      "wave": "U1B10",
+      "relPath": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_human_postroad_stable.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 52784,
+      "newVerts": 98328,
+      "targetMinVerts": 95000,
+      "oldColors": 2792,
+      "newColors": 4073,
+      "targetMinColors": 3350,
+      "oldSizeM": [
+        10.88,
+        6.48,
+        7.68
+      ],
+      "newSizeM": [
+        10.875,
+        6.4375,
+        7.6875
+      ],
+      "bboxDevPct": [
+        0.05,
+        0.66,
+        0.1
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

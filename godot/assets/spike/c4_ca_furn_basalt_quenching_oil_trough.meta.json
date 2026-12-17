@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "entryId": "c4_ca_furn_basalt_quenching_oil_trough",
+  "packId": "pack_c4_culture_copperanvil_deepforge_railworks",
+  "nameZh": "玄武岩黄铜箍淬火油槽架",
+  "category": "furnishing",
+  "voxelSizeMeters": 0.016,
+  "exportedLod": 0,
+  "bounds": {
+    "min": {
+      "x": -0.856,
+      "y": 0,
+      "z": -0.504
+    },
+    "max": {
+      "x": 0.856,
+      "y": 1.152,
+      "z": 0.504
+    }
+  },
+  "gridDimensions": [
+    116,
+    76,
+    72
+  ],
+  "stats": {
+    "solidVoxels": 128678,
+    "lod0VertexCount": 19896,
+    "lod0TriangleCount": 9948,
+    "exportedVertexCount": 19896,
+    "exportedTriangleCount": 9948,
+    "drawCalls": 3,
+    "cvoxBytes": 152730,
+    "glbBytes": 779020
+  },
+  "semanticMaterials": [
+    {
+      "rawMaterialKey": "matte_voxel",
+      "semanticId": 29,
+      "semanticKey": "matte_voxel",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 111992
+    },
+    {
+      "rawMaterialKey": "forged_metal",
+      "semanticId": 9,
+      "semanticKey": "forged_metal",
+      "unknown": false,
+      "matchedVia": "exact",
+      "voxelCount": 16522
+    },
+    {
+      "rawMaterialKey": "emissive_glass",
+      "semanticId": 18,
+      "semanticKey": "emissive_rune",
+      "unknown": false,
+      "matchedVia": "alias",
+      "voxelCount": 164
+    }
+  ],
+  "sockets": [],
+  "atomicSpec": null,
+  "kineticParts": [],
+  "skeleton": null,
+  "fluidContainers": [
+    {
+      "id": "basalt_quenching_oil_cavity",
+      "fluidKind": "oil",
+      "initialVolumeLiters": 0,
+      "legacySuggestedLevelY": 0.64,
+      "bottomY": 0.256,
+      "rimY": 0.736,
+      "freeboardMeters": 0.096,
+      "outlet": [
+        -0.544,
+        0.32,
+        0.496
+      ],
+      "boundsVoxels": {
+        "x0": 14,
+        "x1": 74,
+        "y0": 16,
+        "y1": 46,
+        "z0": 18,
+        "z1": 54
+      },
+      "sourceSchema": "waterCavities",
+      "watertight": true,
+      "firstLeakVoxel": null,
+      "watertightAudit": {
+        "seedVoxel": [
+          44,
+          31,
+          36
+        ],
+        "cavityEmptyVoxels": 67710,
+        "maxCheckY": 45
+      }
+    }
+  ],
+  "fluidSources": [],
+  "hydroRotors": [],
+  "strippedStaticWaterVoxels": 0,
+  "sourceDigest": "c26f33e76de2d0e2561184e87d773d7186df867d2758b62bc751c4511ca0eea0"
+}

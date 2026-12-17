@@ -1,57 +1,53 @@
 /**
  * @file src/content/packs/premises/p3b_c1_prem_copperanvil_blast_smithy_workshop.js
- * Phase 3 (Wave P3B03 Seat 3) Reworked Leasable Premises Module:
+ * Session 2 Unified Variant B In-Place Upgrade (0.0625m / 1/16m):
  * `c1_prem_copperanvil_blast_smithy_workshop` - 铜砧高炉铁匠锻造工坊
  * (Copperanvil Blast Smithy Workshop, 2 Stories).
  *
- * Phase 3 Guarantees:
- *  1. Fixes Batch 3 review annotation (`flag_pin`, `wind_sweep`): every guild awning and
- *     banner uses `pin: 'top'`, clean orthogonal `rotation: [rx, ry, rz]` (zero wall-clipping
- *     skew), numeric `tint`, and attaches flush to solid wall-anchored forged-iron crossbars
- *     with safe wind-sweep wall clearance.
- *  2. Continuous 2-story walkable 1:2 voxel staircase (F1 -> F2) flush-joined to the F2 slab
- *     with generous stairwell headroom (>= 2.5m), ensuring zero `levels_disconnected`, zero
- *     `portal_obstructed`, zero `glass_in_passage`, and zero `detached_cells`.
- *  3. True hollow unobstructed blast-furnace chimney flue + dry forecourt quench trough paired
- *     with `waterLayout` v2 and a `water` atomic port.
- *  4. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `atomicSpec`,
- *     `furnishingMeta`, `kineticParts`) pass `readAtomicSpec(entry)` without invoking `build()`.
- *  5. Two real named movable child meshes (`copperanvil_swing_sign`,
- *     `copperanvil_blast_bellows_lever`) with real geometry buffers bound via
- *     `handle.object3D.getObjectByName(node)`.
+ * Upgraded Guarantees:
+ *  1. 62.5mm micro-voxel resolution (`VS = 0.0625`, 1.28x scaled from 0.08m) preserving exact
+ *     L-wing basalt smithy silhouette, guild awnings & banners (`pin: 'top'`), continuous 2-story
+ *     walkable 1:2 staircase, hollow blast-furnace chimney flue, and dry forecourt quench trough.
+ *  2. Full `VoxelV3SurfaceCraft.paint()` procedural surface craft across all basalt masonry,
+ *     firebrick, oak timber, slate roofs, and bronze/copper/iron trims with base moisture gradients.
+ *  3. `ArchitecturalRelief` (`wallFrame`, `archRing`, `steppedPier`) sculpted on portals and
+ *     stepped basalt-and-bronze facade pilasters.
+ *  4. Preserves all static exports (`entryId`, `WATER_LAYOUT_V2`, `spec`, `facadePlan`,
+ *     `interiorMeta`, `atomicSpec`, `furnishingMeta`, `kineticParts`, `build`) and both named
+ *     movable child meshes (`copperanvil_swing_sign`, `copperanvil_blast_bellows_lever`).
  */
 
-import { archRing, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { VoxelCraftGrid, shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish } from '../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_prem_copperanvil_blast_smithy_workshop';
 
-const VS = 0.08; // 80mm dwarf-basalt masonry lattice (14.08m x 10.88m x 11.52m)
-const W = 176;
-const H = 136;
-const D = 144;
+const VS = 0.0625; // 1/16m (62.5mm) dwarf-basalt masonry lattice (1.28x upgrade from 0.08m)
+const W = 226;
+const H = 174;
+const D = 184;
 
-const A = 14;
-const B = 162;
-const C = 16;
-const D_WALL = 118; // East projecting L-wing south outer wall
-const HALL_Z1 = 94; // Main north forge hall south outer wall
-const WING_X0 = 100; // East projecting L-wing west outer wall
+const A = 18;
+const B = 207;
+const C = 20;
+const D_WALL = 151; // East projecting L-wing south outer wall
+const HALL_Z1 = 120; // Main north forge hall south outer wall
+const WING_X0 = 128; // East projecting L-wing west outer wall
 
 const GRADE = 0; // Flush ground seating at Y = 0
-const FLOOR1_TOP = 2; // Walkable F1 surface at y = 0.16m
-const FLOOR2_SLAB = 40; // F2 slab y = 40..41, walkable top at y = 42 (3.36m)
-const FLOOR2_TOP = 42;
-const PLATE = 80; // Eaves plate at y = 6.40m
-const CHIMNEY_TOP = 132; // Blast-furnace chimney crown at y = 10.56m
+const FLOOR1_TOP = 3; // Walkable F1 surface at y = 0.1875m
+const FLOOR2_SLAB = 51; // F2 slab y = 51..53, walkable top at y = 54 (3.375m)
+const FLOOR2_TOP = 54;
+const PLATE = 102; // Eaves plate at y = 6.375m
+const CHIMNEY_TOP = 169; // Blast-furnace chimney crown at y = 10.5625m
 
 const r4 = (n) => +n.toFixed(4);
 const toM = (cells) => r4(cells * VS);
 
-// Nominal footprint center (minX=8, maxX=168 => 88.5; minZ=10, maxZ=126 => 68.5)
-const NOMINAL_CX = 88.5;
-const NOMINAL_CZ = 68.5;
+// Nominal footprint center
+const NOMINAL_CX = 113.0;
+const NOMINAL_CZ = 87.5;
 const lx = (gx) => r4((gx - NOMINAL_CX) * VS);
 const ly = (gy) => r4(gy * VS);
 const lz = (gz) => r4((gz - NOMINAL_CZ) * VS);
@@ -67,11 +63,11 @@ export const WATER_LAYOUT_V2 = Object.freeze({
     Object.freeze({
       id: 'forecourt_stone_quench_trough',
       shape: 'box',
-      min: Object.freeze([lx(28), ly(3), lz(105)]),
-      max: Object.freeze([lx(44), ly(10), lz(113)]),
-      floorY: ly(3),
-      rimY: ly(10),
-      surfaceY: ly(8.5),
+      min: Object.freeze([lx(36), ly(4), lz(134)]),
+      max: Object.freeze([lx(56), ly(13), lz(145)]),
+      floorY: ly(4),
+      rimY: ly(13),
+      surfaceY: ly(11),
       tint: 0x3b6e84,
     }),
   ]),
@@ -112,35 +108,35 @@ export const interiorMeta = Object.freeze({
   plan: facadePlan,
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.04, 2.96]),
+  storyHeightsMeters: Object.freeze([3.0, 3.0]),
   door: Object.freeze({
     id: 'main_forge_double_portal',
     face: 'front',
     axis: 'z',
-    cellX: 68,
+    cellX: 87,
     cellY: FLOOR1_TOP,
     cellZ: HALL_Z1,
-    x: lx(68.5),
+    x: lx(87.5),
     y: ly(FLOOR1_TOP),
     z: lz(HALL_Z1 + 0.5),
-    widthCells: 30,
-    widthMeters: toM(30),
-    heightMeters: toM(34),
-    depthM: toM(10),
+    widthCells: 38,
+    widthMeters: toM(38),
+    heightMeters: toM(44),
+    depthM: toM(13),
   }),
   doors: Object.freeze([
     Object.freeze({
       id: 'rear_coke_yard_door',
       face: 'rear',
-      clearWidthMeters: toM(22),
-      clearHeightMeters: toM(32),
+      clearWidthMeters: toM(28),
+      clearHeightMeters: toM(41),
       boundsVoxels: Object.freeze({
-        x0: 108,
-        x1: 130,
+        x0: 138,
+        x1: 166,
         y0: FLOOR1_TOP,
-        y1: FLOOR1_TOP + 32,
-        z0: C - 2,
-        z1: C + 4,
+        y1: FLOOR1_TOP + 41,
+        z0: C - 3,
+        z1: C + 5,
       }),
     }),
   ]),
@@ -152,10 +148,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(FLOOR1_TOP),
       ceilingY: ly(FLOOR2_SLAB),
       bounds: Object.freeze({
-        minX: lx(A + 4),
-        maxX: lx(B - 4),
-        minZ: lz(C + 4),
-        maxZ: lz(HALL_Z1 - 4),
+        minX: lx(A + 5),
+        maxX: lx(B - 5),
+        minZ: lz(C + 5),
+        maxZ: lz(HALL_Z1 - 5),
       }),
     }),
     Object.freeze({
@@ -165,10 +161,10 @@ export const interiorMeta = Object.freeze({
       floorY: ly(FLOOR1_TOP),
       ceilingY: ly(FLOOR2_SLAB),
       bounds: Object.freeze({
-        minX: lx(WING_X0 + 4),
-        maxX: lx(B - 4),
-        minZ: lz(HALL_Z1 - 4),
-        maxZ: lz(D_WALL - 4),
+        minX: lx(WING_X0 + 5),
+        maxX: lx(B - 5),
+        minZ: lz(HALL_Z1 - 5),
+        maxZ: lz(D_WALL - 5),
       }),
     }),
     Object.freeze({
@@ -176,12 +172,12 @@ export const interiorMeta = Object.freeze({
       name: '二楼工匠制图阁楼',
       story: 2,
       floorY: ly(FLOOR2_TOP),
-      ceilingY: ly(PLATE - 1),
+      ceilingY: ly(PLATE - 2),
       bounds: Object.freeze({
-        minX: lx(A + 4),
-        maxX: lx(B - 4),
-        minZ: lz(C + 4),
-        maxZ: lz(HALL_Z1 - 4),
+        minX: lx(A + 5),
+        maxX: lx(B - 5),
+        minZ: lz(C + 5),
+        maxZ: lz(HALL_Z1 - 5),
       }),
     }),
     Object.freeze({
@@ -189,20 +185,20 @@ export const interiorMeta = Object.freeze({
       name: '二楼东翼锭料模范库',
       story: 2,
       floorY: ly(FLOOR2_TOP),
-      ceilingY: ly(PLATE - 1),
+      ceilingY: ly(PLATE - 2),
       bounds: Object.freeze({
-        minX: lx(WING_X0 + 4),
-        maxX: lx(B - 4),
-        minZ: lz(HALL_Z1 - 4),
-        maxZ: lz(D_WALL - 4),
+        minX: lx(WING_X0 + 5),
+        maxX: lx(B - 5),
+        minZ: lz(HALL_Z1 - 5),
+        maxZ: lz(D_WALL - 5),
       }),
     }),
   ]),
   flueChannels: Object.freeze([
     Object.freeze({
       id: 'north_blast_furnace_flue',
-      hearthBoundsVoxels: Object.freeze({ x0: 28, x1: 42, y0: 4, y1: 22, z0: 20, z1: 34 }),
-      boundsVoxels: Object.freeze({ x0: 32, x1: 38, y0: 14, y1: CHIMNEY_TOP, z0: 18, z1: 24 }),
+      hearthBoundsVoxels: Object.freeze({ x0: 36, x1: 54, y0: 5, y1: 28, z0: 26, z1: 44 }),
+      boundsVoxels: Object.freeze({ x0: 41, x1: 49, y0: 18, y1: CHIMNEY_TOP, z0: 23, z1: 31 }),
       hollow: true,
     }),
   ]),
@@ -230,7 +226,7 @@ export const kineticParts = Object.freeze([
     node: SIGN_NODE,
     mode: 'hinge',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([lx(48.5), ly(34), lz(HALL_Z1 + 7.5)]),
+    pivot: Object.freeze([lx(62), ly(44), lz(HALL_Z1 + 10)]),
     amplitude: 0.14,
     speed: 0.65,
   }),
@@ -238,7 +234,7 @@ export const kineticParts = Object.freeze([
     node: DAMPER_NODE,
     mode: 'hinge',
     axis: Object.freeze([0, 0, 1]),
-    pivot: Object.freeze([lx(44.5), ly(18), lz(27.5)]),
+    pivot: Object.freeze([lx(57), ly(23), lz(35)]),
     amplitude: 0.45,
     speed: 0.5,
   }),
@@ -248,35 +244,35 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     makeSocket(
       'sock_smithy_main_door',
-      [lx(68.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 12)],
-      [lx(68.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 2)],
-      [lx(68.5), ly(FLOOR1_TOP), lz(HALL_Z1 - 8)],
+      [lx(87.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 15)],
+      [lx(87.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 3)],
+      [lx(87.5), ly(FLOOR1_TOP), lz(HALL_Z1 - 10)],
     ),
     makeSocket(
       'sock_anvil_swing_sign',
-      [lx(48.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 14)],
-      [lx(48.5), ly(24), lz(HALL_Z1 + 9)],
-      [lx(48.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 16)],
+      [lx(62), ly(FLOOR1_TOP), lz(HALL_Z1 + 18)],
+      [lx(62), ly(31), lz(HALL_Z1 + 12)],
+      [lx(62), ly(FLOOR1_TOP), lz(HALL_Z1 + 20)],
       SIGN_NODE,
     ),
     makeSocket(
       'sock_blast_bellows_lever',
-      [lx(50.5), ly(FLOOR1_TOP), lz(27.5)],
-      [lx(46.5), ly(18), lz(27.5)],
-      [lx(52.5), ly(FLOOR1_TOP), lz(27.5)],
+      [lx(65), ly(FLOOR1_TOP), lz(35)],
+      [lx(60), ly(23), lz(35)],
+      [lx(67), ly(FLOOR1_TOP), lz(35)],
       DAMPER_NODE,
     ),
     makeSocket(
       'sock_quench_trough',
-      [lx(36.5), ly(FLOOR1_TOP), lz(118)],
-      [lx(36.5), ly(10), lz(113)],
-      [lx(36.5), ly(FLOOR1_TOP), lz(120)],
+      [lx(46), ly(FLOOR1_TOP), lz(151)],
+      [lx(46), ly(13), lz(145)],
+      [lx(46), ly(FLOOR1_TOP), lz(154)],
     ),
     makeSocket(
       'sock_guild_charter_plaque',
-      [lx(68.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 12)],
-      [lx(68.5), ly(26), lz(HALL_Z1 + 5)],
-      [lx(68.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 14)],
+      [lx(87.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 15)],
+      [lx(87.5), ly(33), lz(HALL_Z1 + 6)],
+      [lx(87.5), ly(FLOOR1_TOP), lz(HALL_Z1 + 18)],
     ),
   ]),
 });
@@ -288,33 +284,33 @@ export const atomicSpec = Object.freeze({
       id: 'door_smithy_main',
       kind: 'door',
       socket: 'sock_smithy_main_door',
-      at: Object.freeze([lx(68.5), ly(FLOOR1_TOP + 14), lz(HALL_Z1 + 0.5)]),
+      at: Object.freeze([lx(87.5), ly(FLOOR1_TOP + 18), lz(HALL_Z1 + 0.5)]),
     }),
     Object.freeze({
       id: 'control_anvil_sign',
       kind: 'control',
       socket: 'sock_anvil_swing_sign',
       node: SIGN_NODE,
-      at: Object.freeze([lx(48.5), ly(28), lz(HALL_Z1 + 7.5)]),
+      at: Object.freeze([lx(62), ly(36), lz(HALL_Z1 + 10)]),
     }),
     Object.freeze({
       id: 'control_furnace_damper',
       kind: 'control',
       socket: 'sock_blast_bellows_lever',
       node: DAMPER_NODE,
-      at: Object.freeze([lx(44.5), ly(18), lz(27.5)]),
+      at: Object.freeze([lx(57), ly(23), lz(35)]),
     }),
     Object.freeze({
       id: 'water_quench_trough',
       kind: 'water',
       socket: 'sock_quench_trough',
-      at: Object.freeze([lx(36.5), ly(10), lz(109.5)]),
+      at: Object.freeze([lx(46), ly(13), lz(140)]),
     }),
     Object.freeze({
       id: 'text_guild_charter_plaque',
       kind: 'text',
       socket: 'sock_guild_charter_plaque',
-      at: Object.freeze([lx(68.5), ly(38), lz(HALL_Z1 + 3.5)]),
+      at: Object.freeze([lx(87.5), ly(49), lz(HALL_Z1 + 4.5)]),
     }),
   ]),
 });
@@ -346,44 +342,51 @@ function measureOccupiedBounds(g) {
   return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
+function tintHex(hex, delta) {
+  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
 function carveGrilledWindow(g, face, plane, u0, u1, v0, v1, pal, panes, pushPane) {
   const wf = wallFrame(g, face, plane);
   const isSide = face === 'left' || face === 'right';
   const sign = face === 'left' || face === 'rear' ? -1 : 1;
 
-  // Clear full 4-voxel basalt wall thickness.
+  // Clear full 5-voxel basalt wall thickness.
   if (isSide) {
-    const xA = Math.min(plane - sign * 4, plane + sign * 2);
-    const xB = Math.max(plane - sign * 4, plane + sign * 2);
+    const xA = Math.min(plane - sign * 5, plane + sign * 3);
+    const xB = Math.max(plane - sign * 5, plane + sign * 3);
     g.clearBox(xA, v0, u0, xB, v1, u1);
   } else {
-    const zA = Math.min(plane - sign * 4, plane + sign * 2);
-    const zB = Math.max(plane - sign * 4, plane + sign * 2);
+    const zA = Math.min(plane - sign * 5, plane + sign * 3);
+    const zB = Math.max(plane - sign * 5, plane + sign * 3);
     g.clearBox(u0, v0, zA, u1, v1, zB);
   }
 
   // Heavy basalt sill, bronze-riveted jambs & forged lintel.
-  wf(u0 - 2, v0 - 2, -1, u1 + 2, v0 - 1, 3, pal.stoneTrim);
-  wf(u0 - 2, v0, -1, u0 - 1, v1 + 1, 2, pal.bronze, 'forged_metal');
-  wf(u1 + 1, v0, -1, u1 + 2, v1 + 1, 2, pal.bronze, 'forged_metal');
-  wf(u0 - 2, v1 + 1, -1, u1 + 2, v1 + 2, 3, pal.stoneTrim);
+  wf(u0 - 3, v0 - 3, -1, u1 + 3, v0 - 1, 4, pal.stoneTrim);
+  wf(u0 - 3, v0, -1, u0 - 1, v1 + 1, 3, pal.bronze, 'forged_metal');
+  wf(u1 + 1, v0, -1, u1 + 3, v1 + 1, 3, pal.bronze, 'forged_metal');
+  wf(u0 - 3, v1 + 1, -1, u1 + 3, v1 + 3, 4, pal.stoneTrim);
 
   // Recessed iron grille frame & mullions.
   const uMid = Math.round((u0 + u1) / 2);
   const vMid = Math.round((v0 + v1) / 2);
-  wf(u0, v0, -2, u1, v0, -1, pal.iron, 'forged_metal');
-  wf(u0, v1, -2, u1, v1, -1, pal.iron, 'forged_metal');
-  wf(u0, v0, -2, u0, v1, -1, pal.iron, 'forged_metal');
-  wf(u1, v0, -2, u1, v1, -1, pal.iron, 'forged_metal');
-  wf(uMid, v0, -2, uMid, v1, -1, pal.iron, 'forged_metal');
-  wf(u0, vMid, -2, u1, vMid, -1, pal.iron, 'forged_metal');
+  wf(u0, v0, -3, u1, v0, -1, pal.iron, 'forged_metal');
+  wf(u0, v1, -3, u1, v1, -1, pal.iron, 'forged_metal');
+  wf(u0, v0, -3, u0, v1, -1, pal.iron, 'forged_metal');
+  wf(u1, v0, -3, u1, v1, -1, pal.iron, 'forged_metal');
+  wf(uMid, v0, -3, uMid, v1, -1, pal.iron, 'forged_metal');
+  wf(u0, vMid, -3, u1, vMid, -1, pal.iron, 'forged_metal');
 
   // Exact recessed glass seating with standard [rx, ry, rz] rotation.
   const uCenter = (u0 + u1 + 1) * 0.5;
   const vCenter = (v0 + v1 + 1) * 0.5;
   const spanW = (u1 - u0 - 1) * VS;
   const spanH = (v1 - v0 - 1) * VS;
-  const depthCenter = plane - sign * 1.5 + 0.5;
+  const depthCenter = plane - sign * 2.0 + 0.5;
   if (isSide) {
     pushPane(panes, depthCenter, vCenter, uCenter, spanW, spanH, [0, Math.PI * 0.5, 0], 0xd9964e);
   } else {
@@ -392,34 +395,38 @@ function carveGrilledWindow(g, face, plane, u0, u1, v0, v1, pal, panes, pushPane
 }
 
 function buildWallLantern(wf, u, v, d, pal) {
-  wf(u - 1, v + 2, 0, u + 1, v + 3, d + 1, pal.iron, 'forged_metal');
-  wf(u, v + 1, d, u, v + 3, d, pal.iron, 'forged_metal');
-  wf(u - 1, v - 1, d - 1, u + 1, v + 1, d + 1, pal.lamp, 'emissive_lamp');
-  wf(u - 1, v + 2, d - 1, u + 1, v + 2, d + 1, pal.copper, 'forged_metal');
+  wf(u - 1, v + 3, 0, u + 1, v + 4, d + 1, pal.iron, 'forged_metal');
+  wf(u, v + 2, d, u, v + 4, d, pal.iron, 'forged_metal');
+  wf(u - 1, v - 1, d - 1, u + 1, v + 2, d + 1, pal.lamp, 'emissive_lamp');
+  wf(u - 1, v + 3, d - 1, u + 1, v + 3, d + 1, pal.copper, 'forged_metal');
   wf(u - 1, v - 2, d - 1, u + 1, v - 2, d + 1, pal.iron, 'forged_metal');
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: VS });
 
+  const plinthBase = paint('ashlar', 0x3a3d42);
+  const basaltBase = paint('ashlar', 0x4b4f56);
+  const basaltUpperBase = paint('ashlar', 0x5c6169);
+
   const pal = {
-    plinth: 0x3a3d42,
-    basalt: 0x4b4f56,
-    basaltBand: shadeColorHex(0x4b4f56, 0.9),
-    basaltUpper: 0x5c6169,
-    stoneTrim: 0x7b8088,
-    firebrick: 0x8b4432,
-    firebrickDark: 0x693022,
-    floorStone: 0x62666d,
-    floorAlt: 0x555960,
-    timber: 0x5a3b26,
-    plank: 0x7a5438,
-    slate: 0x343e48,
-    slateAlt: 0x2b343d,
-    iron: 0x25282e,
-    bronze: 0x9c7239,
-    copper: 0xc26e3c,
-    copperPatina: 0x4b7d6b,
+    plinth: (x, y, z) => tintHex(plinthBase(x, y, z), y < 3 ? -8 : 0),
+    basalt: (x, y, z) => tintHex(basaltBase(x, y, z), (y < 14 ? Math.round((y - 14) * 0.7) : 0) + (y % 8 === 0 ? -7 : 0)),
+    basaltBand: paint('ashlar', 0x42464d),
+    basaltUpper: (x, y, z) => tintHex(basaltUpperBase(x, y, z), y % 7 === 0 ? -6 : 0),
+    stoneTrim: paint('ashlar', 0x7b8088),
+    firebrick: paint('ashlar', 0x8b4432),
+    firebrickDark: paint('ashlar', 0x693022),
+    floorStone: paint('ashlar', 0x62666d),
+    floorAlt: paint('ashlar', 0x555960),
+    timber: paint('timber', 0x5a3b26),
+    plank: paint('timber', 0x7a5438),
+    slate: paint('tile', 0x343e48),
+    slateAlt: paint('tile', 0x2b343d),
+    iron: paint('metal', 0x25282e),
+    bronze: paint('metal', 0x9c7239),
+    copper: paint('metal', 0xc26e3c),
+    copperPatina: paint('tile', 0x4b7d6b),
     lamp: 0xffb85c,
   };
 
@@ -432,25 +439,25 @@ export function build(id = entryId, ctx = {}) {
     list.push({ gx, gy, gz, size: [r4(w), r4(h)], rotation, tint, pin: 'top', amplitude });
   };
 
-  // 1. Ground-flush L-wing dark basalt plinth & sheltered SW forecourt apron (gy = 0..1).
-  g.box(A - 2, 0, C - 2, B + 2, 1, HALL_Z1 + 2, pal.plinth);
-  g.box(WING_X0 - 2, 0, HALL_Z1 - 2, B + 2, 1, D_WALL + 2, pal.plinth);
-  // SW forecourt stone paving apron grounded flush at y = 0..1.
-  g.box(A + 2, 0, HALL_Z1 + 1, WING_X0 - 1, 0, D_WALL + 2, pal.plinth);
-  g.box(A + 4, 1, HALL_Z1 + 1, WING_X0 - 2, 1, D_WALL - 1, pal.floorStone);
+  // 1. Ground-flush L-wing dark basalt plinth & sheltered SW forecourt apron (gy = 0..2).
+  g.box(A - 3, 0, C - 3, B + 3, 2, HALL_Z1 + 3, pal.plinth);
+  g.box(WING_X0 - 3, 0, HALL_Z1 - 3, B + 3, 2, D_WALL + 3, pal.plinth);
+  // SW forecourt stone paving apron grounded flush at y = 0..2.
+  g.box(A + 3, 0, HALL_Z1 + 1, WING_X0 - 1, 1, D_WALL + 3, pal.plinth);
+  g.box(A + 5, 2, HALL_Z1 + 1, WING_X0 - 3, 2, D_WALL - 1, pal.floorStone);
 
-  // 2. Main 2-story L-wing dark basalt masonry shell (4-voxel thick walls).
-  g.box(A, 2, C, B, PLATE, HALL_Z1, pal.basalt);
-  g.box(WING_X0, 2, HALL_Z1 - 4, B, PLATE, D_WALL, pal.basalt);
+  // 2. Main 2-story L-wing dark basalt masonry shell (5-voxel thick walls).
+  g.box(A, 3, C, B, PLATE, HALL_Z1, pal.basalt);
+  g.box(WING_X0, 3, HALL_Z1 - 5, B, PLATE, D_WALL, pal.basalt);
 
   // Carve hollow walkable 2-story L-wing interior (pure architectural shell).
-  g.clearBox(A + 4, FLOOR1_TOP, C + 4, B - 4, FLOOR2_SLAB - 1, HALL_Z1 - 4);
-  g.clearBox(WING_X0 + 4, FLOOR1_TOP, HALL_Z1 - 4, B - 4, FLOOR2_SLAB - 1, D_WALL - 4);
-  g.clearBox(A + 4, FLOOR2_TOP, C + 4, B - 4, PLATE - 2, HALL_Z1 - 4);
-  g.clearBox(WING_X0 + 4, FLOOR2_TOP, HALL_Z1 - 4, B - 4, PLATE - 2, D_WALL - 4);
+  g.clearBox(A + 5, FLOOR1_TOP, C + 5, B - 5, FLOOR2_SLAB - 1, HALL_Z1 - 5);
+  g.clearBox(WING_X0 + 5, FLOOR1_TOP, HALL_Z1 - 5, B - 5, FLOOR2_SLAB - 1, D_WALL - 5);
+  g.clearBox(A + 5, FLOOR2_TOP, C + 5, B - 5, PLATE - 3, HALL_Z1 - 5);
+  g.clearBox(WING_X0 + 5, FLOOR2_TOP, HALL_Z1 - 5, B - 5, PLATE - 3, D_WALL - 5);
 
   // Subtle horizontal stone coursing & upper-story lighter basalt band.
-  for (let cy = 8; cy < FLOOR2_SLAB - 2; cy += 6) {
+  for (let cy = 10; cy < FLOOR2_SLAB - 3; cy += 8) {
     g.box(A, cy, HALL_Z1, WING_X0, cy, HALL_Z1, pal.basaltBand);
     g.box(A, cy, C, B, cy, C, pal.basaltBand);
     g.box(A, cy, C, A, cy, HALL_Z1, pal.basaltBand);
@@ -458,69 +465,67 @@ export function build(id = entryId, ctx = {}) {
     g.box(WING_X0, cy, D_WALL, B, cy, D_WALL, pal.basaltBand);
     g.box(WING_X0, cy, HALL_Z1, WING_X0, cy, D_WALL, pal.basaltBand);
   }
-  g.box(A, FLOOR2_TOP + 2, HALL_Z1, WING_X0, PLATE - 3, HALL_Z1, pal.basaltUpper);
-  g.box(A, FLOOR2_TOP + 2, C, B, PLATE - 3, C, pal.basaltUpper);
-  g.box(A, FLOOR2_TOP + 2, C, A, PLATE - 3, HALL_Z1, pal.basaltUpper);
-  g.box(B, FLOOR2_TOP + 2, C, B, PLATE - 3, D_WALL, pal.basaltUpper);
-  g.box(WING_X0, FLOOR2_TOP + 2, D_WALL, B, PLATE - 3, D_WALL, pal.basaltUpper);
-  g.box(WING_X0, FLOOR2_TOP + 2, HALL_Z1, WING_X0, PLATE - 3, D_WALL, pal.basaltUpper);
+  g.box(A, FLOOR2_TOP + 3, HALL_Z1, WING_X0, PLATE - 4, HALL_Z1, pal.basaltUpper);
+  g.box(A, FLOOR2_TOP + 3, C, B, PLATE - 4, C, pal.basaltUpper);
+  g.box(A, FLOOR2_TOP + 3, C, A, PLATE - 4, HALL_Z1, pal.basaltUpper);
+  g.box(B, FLOOR2_TOP + 3, C, B, PLATE - 4, D_WALL, pal.basaltUpper);
+  g.box(WING_X0, FLOOR2_TOP + 3, D_WALL, B, PLATE - 4, D_WALL, pal.basaltUpper);
+  g.box(WING_X0, FLOOR2_TOP + 3, HALL_Z1, WING_X0, PLATE - 4, D_WALL, pal.basaltUpper);
 
   // 3. Interior floors (F1 basalt flagstones, F2 oak plank slab) & continuous 1:2 staircase.
-  for (let x = A + 4; x <= B - 4; x += 8) {
-    for (let z = C + 4; z <= HALL_Z1 - 4; z += 8) {
-      const col = (((x - A) / 8 + (z - C) / 8) & 1) === 0 ? pal.floorStone : pal.floorAlt;
-      g.box(x, 0, z, Math.min(B - 4, x + 7), FLOOR1_TOP - 1, Math.min(HALL_Z1 - 4, z + 7), col);
+  for (let x = A + 5; x <= B - 5; x += 10) {
+    for (let z = C + 5; z <= HALL_Z1 - 5; z += 10) {
+      const col = ((Math.floor((x - A) / 10) + Math.floor((z - C) / 10)) & 1) === 0 ? pal.floorStone : pal.floorAlt;
+      g.box(x, 0, z, Math.min(B - 5, x + 9), FLOOR1_TOP - 1, Math.min(HALL_Z1 - 5, z + 9), col);
     }
   }
-  g.box(WING_X0 + 4, 0, HALL_Z1 - 4, B - 4, FLOOR1_TOP - 1, D_WALL - 4, pal.floorStone);
+  g.box(WING_X0 + 5, 0, HALL_Z1 - 5, B - 5, FLOOR1_TOP - 1, D_WALL - 5, pal.floorStone);
 
-  // Story 2 heavy oak floor slab (gy = 40..41, walkable top at gy = 42).
-  g.box(A + 4, FLOOR2_SLAB, C + 4, B - 4, FLOOR2_TOP - 1, HALL_Z1 - 4, pal.plank);
-  g.box(WING_X0 + 4, FLOOR2_SLAB, HALL_Z1 - 4, B - 4, FLOOR2_TOP - 1, D_WALL - 4, pal.plank);
+  // Story 2 heavy oak floor slab (gy = 51..53, walkable top at gy = 54).
+  g.box(A + 5, FLOOR2_SLAB, C + 5, B - 5, FLOOR2_TOP - 1, HALL_Z1 - 5, pal.plank);
+  g.box(WING_X0 + 5, FLOOR2_SLAB, HALL_Z1 - 5, B - 5, FLOOR2_TOP - 1, D_WALL - 5, pal.plank);
 
-  // Flush stairwell cutout: Staircase climbs East from x=60 to x=139 (syTop=41), flush against F2 slab at x=140.
-  g.clearBox(56, FLOOR2_SLAB, 22, 139, FLOOR2_TOP - 1, 38);
+  // Flush stairwell cutout: Staircase climbs East from x=76 to x=177 (syTop=53), flush against F2 slab at x=178.
+  g.clearBox(72, FLOOR2_SLAB, 28, 177, FLOOR2_TOP - 1, 49);
 
-  // Continuous Walkable 1:2 Timber-and-Iron Staircase (F1 gy=2 -> F2 gy=42):
-  // 40 gentle treads (rise = 1 voxel = 0.08m, run = 2 voxels = 0.16m, width = 16 voxels = 1.28m).
-  for (let step = 0; step < 40; step += 1) {
+  // Continuous Walkable 1:2 Timber-and-Iron Staircase (F1 gy=3 -> F2 gy=54):
+  // 51 gentle treads (rise = 1 voxel = 0.0625m, run = 2 voxels = 0.125m, width = 20 voxels = 1.25m).
+  for (let step = 0; step < 51; step += 1) {
     const syTop = FLOOR1_TOP + step;
-    const sx0 = 60 + step * 2;
+    const sx0 = 76 + step * 2;
     const sx1 = sx0 + 1;
-    g.box(sx0, FLOOR1_TOP, 22, sx1, syTop, 37, pal.timber);
-    // Solid continuous forged-iron parapet along South stair edge (z = 38, 100% 6-connected).
-    g.box(sx0, FLOOR1_TOP, 38, sx1, syTop + 5, 38, pal.iron, 'forged_metal');
+    g.box(sx0, FLOOR1_TOP, 28, sx1, syTop, 47, pal.timber);
+    // Solid continuous forged-iron parapet along South stair edge (z = 48..49, 100% 6-connected).
+    g.box(sx0, FLOOR1_TOP, 48, sx1, syTop + 7, 49, pal.iron, 'forged_metal');
   }
 
-  // 4. NW TOWERING BLAST-FURNACE & TRUE HOLLOW UNOBSTRUCTED CHIMNEY FLUE (y = 0..132).
-  // Firebrick hearth masonry in NW corner (x = 26..44, z = 18..34, clear of staircase start at x=60).
-  g.box(26, 2, 18, 44, 34, 34, pal.firebrick);
-  g.box(27, 2, 19, 43, 32, 33, pal.firebrickDark);
-  // Tapering basalt-and-bronze chimney shaft rising through roof to CHIMNEY_TOP = 132.
-  g.box(28, 34, 16, 42, 86, 28, pal.basalt);
-  g.box(29, 86, 17, 41, 126, 27, pal.firebrick);
+  // 4. NW TOWERING BLAST-FURNACE & TRUE HOLLOW UNOBSTRUCTED CHIMNEY FLUE (y = 0..169).
+  g.box(33, 3, 23, 56, 44, 44, pal.firebrick);
+  g.box(35, 3, 24, 55, 41, 42, pal.firebrickDark);
+  // Tapering basalt-and-bronze chimney shaft rising through roof to CHIMNEY_TOP = 169.
+  g.box(36, 44, 20, 54, 110, 36, pal.basalt);
+  g.box(37, 110, 22, 53, 161, 35, pal.firebrick);
   // Riveted bronze chimney bands & overhanging stone crown.
-  for (const by of [54, 78, 102, 120]) {
-    g.box(28, by, 16, 42, by + 1, 28, pal.bronze, 'forged_metal');
+  for (const by of [69, 100, 130, 154]) {
+    g.box(36, by, 20, 54, by + 2, 36, pal.bronze, 'forged_metal');
   }
-  g.box(28, 127, 16, 42, CHIMNEY_TOP, 28, pal.stoneTrim);
+  g.box(35, 162, 19, 55, CHIMNEY_TOP, 37, pal.stoneTrim);
   // Carve firebox hearth opening facing South + TRUE unobstructed vertical flue straight through crown.
-  g.clearBox(30, 4, 24, 40, 22, 36);
-  g.clearBox(32, 14, 18, 38, CHIMNEY_TOP + 1, 24);
+  g.clearBox(38, 5, 31, 51, 28, 46);
+  g.clearBox(41, 18, 23, 49, CHIMNEY_TOP + 1, 31);
 
   // REAL NAMED MOVABLE CHILD SUBMESH #1: `copperanvil_blast_bellows_lever`
-  // Forged-iron & bronze blast-damper lever mounted cleanly on East masonry face of furnace (x = 44).
-  g.box(44, 16, 26, 45, 20, 29, pal.bronze, 'forged_metal');
-  g.box(45, 17, 27, 47, 19, 28, pal.iron, DAMPER_NODE);
-  g.box(46, 17, 27, 48, 25, 28, pal.bronze, DAMPER_NODE);
-  g.box(46, 25, 26, 49, 27, 29, pal.copper, DAMPER_NODE);
+  g.box(56, 20, 33, 58, 26, 37, pal.bronze, 'forged_metal');
+  g.box(58, 22, 34, 60, 24, 36, pal.iron, DAMPER_NODE);
+  g.box(59, 22, 34, 62, 32, 36, pal.bronze, DAMPER_NODE);
+  g.box(59, 32, 33, 63, 35, 37, pal.copper, DAMPER_NODE);
 
-  // 5. FORECOURT DRY-STONE QUENCH TROUGH CAVITY (x = 28..44, z = 105..113, waterLayout v2).
-  g.box(26, 1, 103, 46, 10, 115, pal.basalt);
-  g.box(26, 9, 103, 46, 10, 115, pal.stoneTrim);
-  g.clearBox(28, 3, 105, 44, 11, 113);
+  // 5. FORECOURT DRY-STONE QUENCH TROUGH CAVITY (x = 36..56, z = 134..145, waterLayout v2).
+  g.box(33, 2, 132, 59, 13, 147, pal.basalt);
+  g.box(33, 12, 132, 59, 13, 147, pal.stoneTrim);
+  g.clearBox(36, 4, 134, 56, 14, 145);
 
-  // 6. FACADE RELIEF: Riveted Bronze Pilasters, Belt Courses, Arched Portals & Grilled Windows.
+  // 6. FACADE RELIEF: ArchitecturalRelief Stepped Piers, Belt Courses, Arched Portals & Grilled Windows.
   const hallFrontW = wallFrame(g, 'front', HALL_Z1);
   const wingFrontW = wallFrame(g, 'front', D_WALL);
   const wingLeftW = wallFrame(g, 'left', WING_X0);
@@ -537,134 +542,126 @@ export function build(id = entryId, ctx = {}) {
     [leftW, C - 1, HALL_Z1 + 1],
     [rightW, C - 1, D_WALL + 1],
   ]) {
-    wf(u0, FLOOR2_SLAB - 1, 0, u1, FLOOR2_TOP, 3, pal.stoneTrim);
-    wf(u0, FLOOR2_SLAB, 1, u1, FLOOR2_SLAB, 4, pal.bronze, 'forged_metal');
-    wf(u0, PLATE - 3, 0, u1, PLATE, 4, pal.stoneTrim);
-    wf(u0, PLATE - 2, 1, u1, PLATE - 1, 5, pal.bronze, 'forged_metal');
+    wf(u0, FLOOR2_SLAB - 1, 0, u1, FLOOR2_TOP, 4, pal.stoneTrim);
+    wf(u0, FLOOR2_SLAB, 1, u1, FLOOR2_SLAB + 1, 5, pal.bronze, 'forged_metal');
+    wf(u0, PLATE - 4, 0, u1, PLATE, 5, pal.stoneTrim);
+    wf(u0, PLATE - 3, 1, u1, PLATE - 1, 6, pal.bronze, 'forged_metal');
   }
 
-  // Stepped basalt & bronze-banded corner/bay pilasters.
-  for (const px of [18, 48, 88]) {
-    hallFrontW(px - 2, FLOOR1_TOP, 0, px + 2, PLATE - 3, 3, pal.stoneTrim);
-    hallFrontW(px - 1, FLOOR1_TOP, 1, px + 1, PLATE - 3, 4, pal.bronze, 'forged_metal');
+  // ArchitecturalRelief stepped basalt & bronze-banded corner/bay pilasters.
+  for (const px of [23, 61, 113]) {
+    steppedPier(hallFrontW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stoneTrim, trim: pal.bronze });
+    steppedPier(hallFrontW, { center: px, base: FLOOR2_TOP, spring: PLATE - 4, half: 2, stone: pal.stoneTrim, trim: pal.bronze });
   }
-  for (const px of [104, 131, 158]) {
-    wingFrontW(px - 2, FLOOR1_TOP, 0, px + 2, PLATE - 3, 3, pal.stoneTrim);
-    wingFrontW(px - 1, FLOOR1_TOP, 1, px + 1, PLATE - 3, 4, pal.bronze, 'forged_metal');
+  for (const px of [133, 168, 202]) {
+    steppedPier(wingFrontW, { center: px, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stoneTrim, trim: pal.bronze });
+    steppedPier(wingFrontW, { center: px, base: FLOOR2_TOP, spring: PLATE - 4, half: 2, stone: pal.stoneTrim, trim: pal.bronze });
   }
-  for (const pz of [22, 56, 88, 114]) {
-    rightW(pz - 2, FLOOR1_TOP, 0, pz + 2, PLATE - 3, 3, pal.stoneTrim);
-    rightW(pz - 1, FLOOR1_TOP, 1, pz + 1, PLATE - 3, 4, pal.bronze, 'forged_metal');
+  for (const pz of [28, 72, 113, 146]) {
+    steppedPier(rightW, { center: pz, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stoneTrim, trim: pal.bronze });
+    steppedPier(rightW, { center: pz, base: FLOOR2_TOP, spring: PLATE - 4, half: 2, stone: pal.stoneTrim, trim: pal.bronze });
   }
-  for (const pz of [22, 56, 88]) {
-    leftW(pz - 2, FLOOR1_TOP, 0, pz + 2, PLATE - 3, 3, pal.stoneTrim);
+  for (const pz of [28, 72, 113]) {
+    steppedPier(leftW, { center: pz, base: FLOOR1_TOP, spring: FLOOR2_SLAB - 1, half: 3, stone: pal.stoneTrim, trim: pal.basaltBand });
   }
 
-  // Main Forge Double Portal (x = 53..83, width 2.40m x height 2.72m, unobstructed, zero glass).
-  g.clearBox(53, FLOOR1_TOP, HALL_Z1 - 5, 83, FLOOR1_TOP + 34, HALL_Z1 + 6);
-  archRing(hallFrontW, { center: 68, spring: 24, radius: 15, thickness: 3, depth: 4, stone: pal.stoneTrim, joint: pal.basalt, key: pal.copper });
+  // Main Forge Double Portal (x = 68..106, unobstructed, zero glass).
+  g.clearBox(68, FLOOR1_TOP, HALL_Z1 - 6, 106, FLOOR1_TOP + 44, HALL_Z1 + 7);
+  archRing(hallFrontW, { center: 87, spring: 31, radius: 19, thickness: 4, depth: 5, stone: pal.stoneTrim, joint: pal.basalt, key: pal.copper });
   // Guild bronze charter plaque centered above main portal (`text_guild_charter_plaque`).
-  hallFrontW(60, 36, 0, 76, 40, 3, pal.iron, 'forged_metal');
-  hallFrontW(62, 37, 1, 74, 39, 4, pal.bronze, 'forged_metal');
-  buildWallLantern(hallFrontW, 48, 28, 4, pal);
-  buildWallLantern(hallFrontW, 88, 28, 4, pal);
+  hallFrontW(77, 46, 0, 97, 51, 4, pal.iron, 'forged_metal');
+  hallFrontW(79, 47, 1, 95, 50, 5, pal.bronze, 'forged_metal');
+  buildWallLantern(hallFrontW, 61, 36, 5, pal);
+  buildWallLantern(hallFrontW, 113, 36, 5, pal);
 
   // REAL NAMED MOVABLE CHILD SUBMESH #2: `copperanvil_swing_sign`
-  // Heavy copper-capped forged-iron anvil signboard suspended from scrolled bracket on pier x=48.
-  hallFrontW(47, 34, 0, 49, 36, 9, pal.iron, 'forged_metal');
-  hallFrontW(47, 30, 0, 49, 34, 2, pal.iron, 'forged_metal');
-  g.box(47, 32, HALL_Z1 + 6, 49, 34, HALL_Z1 + 8, pal.iron, SIGN_NODE);
-  g.box(44, 25, HALL_Z1 + 6, 52, 32, HALL_Z1 + 8, pal.iron, SIGN_NODE);
-  g.box(43, 30, HALL_Z1 + 6, 53, 32, HALL_Z1 + 8, pal.copper, SIGN_NODE);
-  g.box(46, 26, HALL_Z1 + 5, 50, 29, HALL_Z1 + 9, pal.bronze, SIGN_NODE);
+  hallFrontW(60, 44, 0, 63, 46, 12, pal.iron, 'forged_metal');
+  hallFrontW(60, 38, 0, 63, 44, 3, pal.iron, 'forged_metal');
+  g.box(60, 41, HALL_Z1 + 8, 63, 44, HALL_Z1 + 10, pal.iron, SIGN_NODE);
+  g.box(56, 32, HALL_Z1 + 8, 67, 41, HALL_Z1 + 10, pal.iron, SIGN_NODE);
+  g.box(55, 38, HALL_Z1 + 8, 68, 41, HALL_Z1 + 10, pal.copper, SIGN_NODE);
+  g.box(59, 33, HALL_Z1 + 7, 64, 37, HALL_Z1 + 11, pal.bronze, SIGN_NODE);
 
-  // Wing Showroom Entry (facing West into forecourt, z = 99..113) & Rear Coke Yard Door (x = 108..130).
-  g.clearBox(WING_X0 - 4, FLOOR1_TOP, 99, WING_X0 + 5, FLOOR1_TOP + 30, 113);
-  archRing(wingLeftW, { center: 106, spring: 23, radius: 7, thickness: 3, depth: 3, stone: pal.stoneTrim, joint: pal.basalt, key: pal.bronze });
-  g.clearBox(108, FLOOR1_TOP, C - 5, 130, FLOOR1_TOP + 32, C + 5);
-  archRing(rearW, { center: 119, spring: 22, radius: 11, thickness: 3, depth: 4, stone: pal.stoneTrim, joint: pal.basalt, key: pal.bronze });
+  // Wing Showroom Entry (facing West into forecourt, z = 127..145) & Rear Coke Yard Door (x = 138..166).
+  g.clearBox(WING_X0 - 5, FLOOR1_TOP, 127, WING_X0 + 6, FLOOR1_TOP + 38, 145);
+  archRing(wingLeftW, { center: 136, spring: 29, radius: 9, thickness: 4, depth: 4, stone: pal.stoneTrim, joint: pal.basalt, key: pal.bronze });
+  g.clearBox(138, FLOOR1_TOP, C - 6, 166, FLOOR1_TOP + 41, C + 6);
+  archRing(rearW, { center: 152, spring: 28, radius: 14, thickness: 4, depth: 5, stone: pal.stoneTrim, joint: pal.basalt, key: pal.bronze });
 
   // Grilled Forge Windows across all 4 facades (`glassPanes` with exact standard rotation).
-  carveGrilledWindow(g, 'front', HALL_Z1, 24, 40, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', HALL_Z1, 24, 40, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', HALL_Z1, 58, 78, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', D_WALL, 110, 124, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', D_WALL, 138, 152, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', D_WALL, 110, 124, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'front', D_WALL, 138, 152, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'rear', C, 56, 76, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'rear', C, 56, 76, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'rear', C, 110, 128, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'left', A, 48, 66, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'left', A, 48, 66, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'right', B, 32, 48, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'right', B, 64, 80, 14, 32, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'right', B, 32, 48, 52, 70, pal, rawPanes, pushPane);
-  carveGrilledWindow(g, 'right', B, 64, 80, 52, 70, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', HALL_Z1, 31, 51, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', HALL_Z1, 31, 51, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', HALL_Z1, 74, 100, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', D_WALL, 141, 159, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', D_WALL, 177, 195, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', D_WALL, 141, 159, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'front', D_WALL, 177, 195, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'rear', C, 72, 97, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'rear', C, 72, 97, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'rear', C, 141, 164, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'left', A, 61, 84, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'left', A, 61, 84, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'right', B, 41, 61, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'right', B, 82, 102, 18, 41, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'right', B, 41, 61, 67, 90, pal, rawPanes, pushPane);
+  carveGrilledWindow(g, 'right', B, 82, 102, 67, 90, pal, rawPanes, pushPane);
 
-  // 7. GUILD BANNERS & VALANCE AWNINGS (`clothParts`, Batch 3 `flag_pin` & `wind_sweep` compliant).
-  // Every cloth uses `pin: 'top'`, clean orthogonal `rotation: [0, ry, 0]`, numeric `tint`,
-  // and attaches flush to solid wall-anchored forged-iron crossbars with >= 0.48m wall clearance.
-  // 2 South L-wing showroom window awnings hung from forged iron bars (d = 0..6, y = 36..37).
-  for (const ax of [117, 145]) {
-    wingFrontW(ax - 7, 36, 0, ax - 6, 37, 6, pal.iron, 'forged_metal');
-    wingFrontW(ax + 6, 36, 0, ax + 7, 37, 6, pal.iron, 'forged_metal');
-    wingFrontW(ax - 7, 36, 5, ax + 7, 37, 6, pal.bronze, 'forged_metal');
-    // Half-height = 4 voxels (0.32m), center at gy = 32.5 => top edge at gy = 36.5 (flush on bar!).
-    pushCloth(rawCloths, ax + 0.5, 32.5, D_WALL + 6.5, 1.12, 0.64, [0, 0, 0], 0x8f3a26, 0.035);
+  // 7. GUILD BANNERS & VALANCE AWNINGS (`clothParts`, `pin: 'top'`).
+  for (const ax of [150, 186]) {
+    wingFrontW(ax - 9, 46, 0, ax - 8, 48, 8, pal.iron, 'forged_metal');
+    wingFrontW(ax + 8, 46, 0, ax + 9, 48, 8, pal.iron, 'forged_metal');
+    wingFrontW(ax - 9, 46, 6, ax + 9, 48, 8, pal.bronze, 'forged_metal');
+    pushCloth(rawCloths, ax + 0.5, 42, D_WALL + 8.5, 1.12, 0.64, [0, 0, 0], 0x8f3a26, 0.035);
   }
-  // 1 Guild ochre pennant banner on main hall pier x = 88 (crossbar d = 0..7, y = 50..51).
-  hallFrontW(87, 49, 0, 89, 51, 7, pal.iron, 'forged_metal');
-  hallFrontW(83, 50, 6, 93, 51, 7, pal.bronze, 'forged_metal');
-  // Half-height = 9 voxels (0.72m), center at gy = 41.5 => top edge at gy = 50.5 (flush on bar!).
-  pushCloth(rawCloths, 88.5, 41.5, HALL_Z1 + 7.5, 0.68, 1.44, [0, 0, 0], 0xb87a2e, 0.045);
-  // 1 East side forged-bar guild banner at z = 72 (crossbar d = 0..7, y = 50..51, pure [0, PI/2, 0]).
-  rightW(71, 49, 0, 73, 51, 7, pal.iron, 'forged_metal');
-  rightW(67, 50, 6, 77, 51, 7, pal.bronze, 'forged_metal');
-  pushCloth(rawCloths, B + 7.5, 41.5, 72.5, 0.68, 1.44, [0, Math.PI * 0.5, 0], 0x8f3a26, 0.045);
+  hallFrontW(112, 63, 0, 114, 65, 9, pal.iron, 'forged_metal');
+  hallFrontW(106, 64, 8, 120, 65, 9, pal.bronze, 'forged_metal');
+  pushCloth(rawCloths, 113.5, 53, HALL_Z1 + 9.5, 0.68, 1.44, [0, 0, 0], 0xb87a2e, 0.045);
+  rightW(91, 63, 0, 93, 65, 9, pal.iron, 'forged_metal');
+  rightW(86, 64, 8, 98, 65, 9, pal.bronze, 'forged_metal');
+  pushCloth(rawCloths, B + 9.5, 53, 92.5, 0.68, 1.44, [0, Math.PI * 0.5, 0], 0x8f3a26, 0.045);
 
   // 8. INTERLOCKING L-WING GABLED SLATE ROOFS WITH COPPER RIDGE CRESTING.
-  const over = 5;
-  const hallMidZ = Math.floor((C + HALL_Z1) * 0.5); // 55
-  const hallHalfZ = (HALL_Z1 - C) * 0.5 + over; // 44
-  const hallRise = 28; // peaks at y = 108
+  const over = 7;
+  const hallMidZ = Math.floor((C + HALL_Z1) * 0.5); // 70
+  const hallHalfZ = (HALL_Z1 - C) * 0.5 + over; // 57
+  const hallRise = 36; // peaks at y = 138
   for (let z = C - over; z <= HALL_Z1 + over; z += 1) {
     const t = Math.abs(z - hallMidZ) / hallHalfZ;
     const h = PLATE + Math.round(hallRise * Math.max(0, 1 - t));
     if (z >= C && z <= HALL_Z1 && h > PLATE) {
-      g.box(A, PLATE, z, A + 3, h - 2, z, pal.basaltUpper);
-      g.box(B - 3, PLATE, z, B, h - 2, z, pal.basaltUpper);
+      g.box(A, PLATE, z, A + 4, h - 3, z, pal.basaltUpper);
+      g.box(B - 4, PLATE, z, B, h - 3, z, pal.basaltUpper);
     }
-    const courseCol = Math.floor(z / 6) % 2 === 0 ? pal.slate : pal.slateAlt;
-    g.box(A - over, Math.max(PLATE, h - 2), z, B + over, h, z, courseCol);
+    const courseCol = Math.floor(z / 8) % 2 === 0 ? pal.slate : pal.slateAlt;
+    g.box(A - over, Math.max(PLATE, h - 3), z, B + over, h, z, courseCol);
   }
-  g.box(A - over, PLATE + hallRise, hallMidZ - 1, B + over, PLATE + hallRise + 2, hallMidZ + 1, pal.bronze, 'forged_metal');
-  g.box(A - over + 2, PLATE + hallRise + 2, hallMidZ, B + over - 2, PLATE + hallRise + 3, hallMidZ, pal.copper, 'forged_metal');
+  g.box(A - over, PLATE + hallRise, hallMidZ - 1, B + over, PLATE + hallRise + 3, hallMidZ + 1, pal.bronze, 'forged_metal');
+  g.box(A - over + 3, PLATE + hallRise + 3, hallMidZ, B + over - 3, PLATE + hallRise + 4, hallMidZ, pal.copper, 'forged_metal');
 
-  // Projecting East L-wing cross-gable roof (ridge along Z at x = 131).
-  const wingMidX = Math.floor((WING_X0 + B) * 0.5); // 131
-  const wingHalfX = (B - WING_X0) * 0.5 + over; // 36
-  const wingRise = 24; // peaks at y = 104
+  // Projecting East L-wing cross-gable roof (ridge along Z at x = 168).
+  const wingMidX = Math.floor((WING_X0 + B) * 0.5); // 167
+  const wingHalfX = (B - WING_X0) * 0.5 + over; // 46.5
+  const wingRise = 31; // peaks at y = 133
   for (let x = WING_X0 - over; x <= B + over; x += 1) {
     const t = Math.abs(x - wingMidX) / wingHalfX;
     const h = PLATE + Math.round(wingRise * Math.max(0, 1 - t));
     if (x >= WING_X0 && x <= B && h > PLATE) {
-      g.box(x, PLATE, D_WALL - 3, x, h - 2, D_WALL, pal.basaltUpper);
+      g.box(x, PLATE, D_WALL - 4, x, h - 3, D_WALL, pal.basaltUpper);
     }
-    const courseCol = Math.floor(x / 6) % 2 === 0 ? pal.slate : pal.slateAlt;
-    g.box(x, Math.max(PLATE, h - 2), hallMidZ, x, h, D_WALL + over, courseCol);
+    const courseCol = Math.floor(x / 8) % 2 === 0 ? pal.slate : pal.slateAlt;
+    g.box(x, Math.max(PLATE, h - 3), hallMidZ, x, h, D_WALL + over, courseCol);
   }
-  g.box(wingMidX - 1, PLATE + wingRise, hallMidZ, wingMidX + 1, PLATE + wingRise + 2, D_WALL + over, pal.copper, 'forged_metal');
+  g.box(wingMidX - 1, PLATE + wingRise, hallMidZ, wingMidX + 1, PLATE + wingRise + 3, D_WALL + over, pal.copper, 'forged_metal');
   // South gable bronze oculus emblem.
-  g.box(wingMidX - 4, PLATE + 6, D_WALL, wingMidX + 4, PLATE + 14, D_WALL + 2, pal.bronze, 'forged_metal');
-  g.box(wingMidX - 2, PLATE + 8, D_WALL + 1, wingMidX + 2, PLATE + 12, D_WALL + 3, pal.lamp, 'emissive_lamp');
+  g.box(wingMidX - 5, PLATE + 8, D_WALL, wingMidX + 5, PLATE + 18, D_WALL + 3, pal.bronze, 'forged_metal');
+  g.box(wingMidX - 3, PLATE + 10, D_WALL + 1, wingMidX + 3, PLATE + 16, D_WALL + 4, pal.lamp, 'emissive_lamp');
 
   // Re-assert clear portals, dry quench trough cavity & TRUE unobstructed chimney flue.
-  g.clearBox(53, FLOOR1_TOP, HALL_Z1 - 5, 83, FLOOR1_TOP + 34, HALL_Z1 + 6);
-  g.clearBox(WING_X0 - 4, FLOOR1_TOP, 99, WING_X0 + 5, FLOOR1_TOP + 30, 113);
-  g.clearBox(108, FLOOR1_TOP, C - 5, 130, FLOOR1_TOP + 32, C + 5);
-  g.clearBox(28, 3, 105, 44, 11, 113);
-  g.clearBox(32, 14, 18, 38, CHIMNEY_TOP + 1, 24);
+  g.clearBox(68, FLOOR1_TOP, HALL_Z1 - 6, 106, FLOOR1_TOP + 44, HALL_Z1 + 7);
+  g.clearBox(WING_X0 - 5, FLOOR1_TOP, 127, WING_X0 + 6, FLOOR1_TOP + 38, 145);
+  g.clearBox(138, FLOOR1_TOP, C - 6, 166, FLOOR1_TOP + 41, C + 6);
+  g.clearBox(36, 4, 134, 56, 14, 145);
+  g.clearBox(41, 18, 23, 49, CHIMNEY_TOP + 1, 31);
 
   // Exact occupied center alignment so glassPanes & clothParts align 1:1 with mesh buffers.
   const occ = measureOccupiedBounds(g);

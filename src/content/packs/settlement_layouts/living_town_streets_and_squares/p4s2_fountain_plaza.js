@@ -1,19 +1,20 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js
- * Phase 4 Wave P4B13 (Seat neon03) Building Asset Upgrade:
+ * Phase 4 Wave P4B13 (Seat neon03) Building Asset Upgrade
+ * Unified Variant B Micro-Voxel Upgrade (VS = 0.0625m):
  * `c8_str_fountain_plaza` - 石砌喷泉坪 (Flagstone Fountain Plaza Square).
  *
  * Civic Architecture & Interactive Upgrades:
  *  - Raised travertine and bluestone flagstone civic plaza grounded at `y = 0`
- *    (`11.6m x 7.2m x 11.6m`, VS = 0.1m, front +Z) with four broad cardinal granite
+ *    (`11.6m x 5.5m x 11.6m`, VS = 0.0625m, front +Z) with four broad cardinal granite
  *    stairways, recessed perimeter drainage gutters, carved balustrades, stone benches,
  *    and corner floral planters.
  *  - Multi-tiered carved limestone octagonal fountain spire featuring three stacked
- *    dry-masonry basins (lower octagonal pool, mid scalloped catch-bowl with 4 bronze
- *    spouts, upper crown bowl — zero static water voxels) driven by strict `waterLayout`
- *    v2 (3 pools + 8 cascading `pour` flows).
+ *    dry-masonry basins dressed with ArchitecturalRelief stepped piers & carved arch rings
+ *    (lower octagonal pool, mid scalloped catch-bowl with 4 bronze spouts, upper crown
+ *    bowl — zero static water voxels) driven by strict `waterLayout` v2 (3 pools + 8 pours).
  *  - Four corner dressed-stone lamp-piers with wrought-iron civic lanterns
- *    (`emissive_glow` 3x3x3 + 8 `glassPanes`), copper pyramid caps, and 4 Morningstar
+ *    (`emissive_glow` + 8 `glassPanes`), copper pyramid caps, and 4 Morningstar
  *    ceremonial plaza banners (`clothParts`, `pin: 'top'`).
  *  - 3 real separable kinetic sub-meshes (zero double-offset, `localMinY === 0`):
  *    rotating `fountain_crown_armillary` atop the fountain spire, and twin oscillating
@@ -29,30 +30,38 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_str_fountain_plaza';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 124;
-const H = 82;
-const D = 124;
+const VS = 0.0625;
+const S = 1.6;
+const s = (v) => Math.round(v * S);
 
-const CX = 62;
-const CZ = 62;
-const DECK_Y = 4; // 0.4m raised civic flagstone plaza
+const W = 198;
+const H = 132;
+const D = 198;
+
+const CX = 99;
+const CZ = 99;
+const DECK_Y = 6; // 0.375m raised civic flagstone plaza
 
 // Three-tier dry-masonry fountain cavity heights (zero static water voxels)
-const LOW_BOTTOM_Y = 5;
-const LOW_LEVEL_Y = 10;
-const LOW_RIM_Y = 12;
+const LOW_BOTTOM_Y = s(5);  // 8
+const LOW_LEVEL_Y = s(10);  // 16
+const LOW_RIM_Y = s(12);    // 19
 
-const MID_BOTTOM_Y = 25;
-const MID_LEVEL_Y = 28;
-const MID_RIM_Y = 30;
+const MID_BOTTOM_Y = s(25); // 40
+const MID_LEVEL_Y = s(28);  // 45
+const MID_RIM_Y = s(30);    // 48
 
-const TOP_BOTTOM_Y = 42;
-const TOP_LEVEL_Y = 44;
-const TOP_RIM_Y = 45;
+const TOP_BOTTOM_Y = s(42); // 67
+const TOP_LEVEL_Y = s(44);  // 70
+const TOP_RIM_Y = s(45);    // 72
 
 const ARMILLARY_NODE = 'fountain_crown_armillary';
 const SW_LANTERN_NODE = 'south_west_pier_lantern';
@@ -319,7 +328,7 @@ function octagonOutline(cx, cz, r, toX, toZ) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
-  // Immediately evaluated civic stone, bronze & botanical palette (16 distinct colors)
+  // Immediately evaluated civic stone, bronze & botanical palette
   const bluestoneDeep = paint('ashlar', 0x414b54);
   const bluestoneMid = paint('ashlar', 0x5c6873);
   const bluestoneLight = paint('ashlar', 0x7b8894);
@@ -338,155 +347,180 @@ export function build(id = entryId, ctx = {}) {
   const bloomCrimson = paint('plaster', 0xb8464c);
 
   // 1. Raised Civic Flagstone Plaza Deck & 4 Broad Cardinal Granite Stairways (grounded y = 0)
-  g.box(8, 0, 8, 115, DECK_Y - 1, 115, bluestoneDeep);
-  g.box(8, DECK_Y, 8, 115, DECK_Y, 115, travertineMain);
+  const deckA = s(8);   // 13
+  const deckB = s(115); // 184
+  g.box(deckA, 0, deckA, deckB, DECK_Y - 1, deckB, bluestoneDeep);
+  g.box(deckA, DECK_Y, deckA, deckB, DECK_Y, deckB, travertineMain);
   // Radial checkerboard & bluestone drainage gutter border around central court
-  for (let z = 14; z <= 109; z += 6) {
-    for (let x = 14; x <= 109; x += 6) {
-      const col = ((Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0) ? travertineWarm : travertineMain;
-      g.box(x, DECK_Y, z, x + 5, DECK_Y, z + 5, col);
+  for (let z = s(14); z <= s(109); z += 9) {
+    for (let x = s(14); x <= s(109); x += 9) {
+      const col = ((Math.floor(x / 9) + Math.floor(z / 9)) % 2 === 0) ? travertineWarm : travertineMain;
+      g.box(x, DECK_Y, z, Math.min(deckB - 2, x + 8), DECK_Y, Math.min(deckB - 2, z + 8), col);
     }
   }
-  // Recessed bluestone perimeter drainage gutter (1-voxel depression at ring x/z = 22..101)
-  for (let i = 22; i <= 101; i += 1) {
-    g.box(i, DECK_Y, 22, i, DECK_Y, 23, gutterDark);
-    g.box(i, DECK_Y, 100, i, DECK_Y, 101, gutterDark);
-    g.box(22, DECK_Y, i, 23, DECK_Y, i, gutterDark);
-    g.box(100, DECK_Y, i, 101, DECK_Y, i, gutterDark);
+  // Recessed bluestone perimeter drainage gutter
+  const gutA = s(22);  // 35
+  const gutB = s(101); // 162
+  for (let i = gutA; i <= gutB; i += 1) {
+    g.box(i, DECK_Y, gutA, i, DECK_Y, gutA + 2, gutterDark);
+    g.box(i, DECK_Y, gutB - 2, i, DECK_Y, gutB, gutterDark);
+    g.box(gutA, DECK_Y, i, gutA + 2, DECK_Y, i, gutterDark);
+    g.box(gutB - 2, DECK_Y, i, gutB, DECK_Y, i, gutterDark);
   }
-  // Four broad cardinal granite stairways (width 28 vox = 2.8m) descending smoothly to y = 0
-  for (let step = 0; step < 4; step += 1) {
-    const sy = DECK_Y - 1 - step;
-    g.box(CX - 14, 0, 116 + step, CX + 14, sy, 116 + step, (step % 2 === 0) ? bluestoneLight : bluestoneMid);
-    g.box(CX - 14, 0, 7 - step, CX + 14, sy, 7 - step, (step % 2 === 0) ? bluestoneLight : bluestoneMid);
-    g.box(7 - step, 0, CZ - 14, 7 - step, sy, CZ + 14, (step % 2 === 0) ? bluestoneLight : bluestoneMid);
-    g.box(116 + step, 0, CZ - 14, 116 + step, sy, CZ + 14, (step % 2 === 0) ? bluestoneLight : bluestoneMid);
+  // Four broad cardinal granite stairways (width 45 vox = 2.81m) descending smoothly to y = 0
+  const stHalf = s(14); // 22
+  for (let step = 0; step < 6; step += 1) {
+    const sy = Math.max(0, DECK_Y - 1 - step);
+    const col = (step % 2 === 0) ? bluestoneLight : bluestoneMid;
+    g.box(CX - stHalf, 0, deckB + 1 + step, CX + stHalf, sy, deckB + 1 + step, col);
+    g.box(CX - stHalf, 0, deckA - 1 - step, CX + stHalf, sy, deckA - 1 - step, col);
+    g.box(deckA - 1 - step, 0, CZ - stHalf, deckA - 1 - step, sy, CZ + stHalf, col);
+    g.box(deckB + 1 + step, 0, CZ - stHalf, deckB + 1 + step, sy, CZ + stHalf, col);
   }
 
   // 2. Central Three-Tiered Octagonal Fountain Spire (ZERO static water voxels!)
-  // Tier 1: Lower Octagonal Basin (`r = 22` outer wall, `r = 18` carved dry mosaic cavity)
-  fillOctagon(g, CX, CZ, DECK_Y + 1, LOW_RIM_Y, 22, travertineMain);
-  fillOctagon(g, CX, CZ, LOW_RIM_Y, LOW_RIM_Y + 1, 23, limestoneCap);
-  clearOctagon(g, CX, CZ, LOW_BOTTOM_Y + 1, LOW_RIM_Y + 2, 18);
-  fillOctagon(g, CX, CZ, DECK_Y + 1, LOW_BOTTOM_Y, 18, mosaicSlate);
+  const lowR = s(22);    // 35
+  const lowInR = s(18);  // 29
+  fillOctagon(g, CX, CZ, DECK_Y + 1, LOW_RIM_Y, lowR, travertineMain);
+  fillOctagon(g, CX, CZ, LOW_RIM_Y, LOW_RIM_Y + 2, lowR + 2, limestoneCap);
+  clearOctagon(g, CX, CZ, LOW_BOTTOM_Y + 1, LOW_RIM_Y + 3, lowInR);
+  fillOctagon(g, CX, CZ, DECK_Y + 1, LOW_BOTTOM_Y, lowInR, mosaicSlate);
   // 8 stepped pedestal pilasters & bronze tie-rings on lower basin exterior
   for (const [dx, dz] of [[0, 22], [0, -22], [22, 0], [-22, 0], [15, 15], [-15, 15], [15, -15], [-15, -15]]) {
-    g.box(CX + dx - 2, DECK_Y + 1, CZ + dz - 2, CX + dx + 2, LOW_RIM_Y + 1, CZ + dz + 2, limestoneCap);
-    g.box(CX + dx - 1, LOW_RIM_Y - 3, CZ + dz - 1, CX + dx + 1, LOW_RIM_Y - 2, CZ + dz + 1, bronzeTrim);
+    const ox = CX + s(dx);
+    const oz = CZ + s(dz);
+    g.box(ox - 3, DECK_Y + 1, oz - 3, ox + 3, LOW_RIM_Y + 2, oz + 3, limestoneCap);
+    g.box(ox - 2, LOW_RIM_Y - 5, oz - 2, ox + 2, LOW_RIM_Y - 3, oz + 2, bronzeTrim);
   }
+
+  // ArchitecturalRelief: carved stone arch-medallions on the 4 cardinal exterior faces of the lower basin
+  archRing(wallFrame(g, 'front', CZ + lowR), { center: CX, spring: DECK_Y + 4, radius: 6, thickness: 2, depth: 2, stone: limestoneCap, joint: bluestoneMid, key: bronzeTrim });
+  archRing(wallFrame(g, 'rear', CZ - lowR), { center: CX, spring: DECK_Y + 4, radius: 6, thickness: 2, depth: 2, stone: limestoneCap, joint: bluestoneMid, key: bronzeTrim });
+  archRing(wallFrame(g, 'left', CX - lowR), { center: CZ, spring: DECK_Y + 4, radius: 6, thickness: 2, depth: 2, stone: limestoneCap, joint: bluestoneMid, key: bronzeTrim });
+  archRing(wallFrame(g, 'right', CX + lowR), { center: CZ, spring: DECK_Y + 4, radius: 6, thickness: 2, depth: 2, stone: limestoneCap, joint: bluestoneMid, key: bronzeTrim });
 
   // Central Fluted Stone Column supporting Tier 2 & Tier 3
-  fillOctagon(g, CX, CZ, LOW_BOTTOM_Y, 22, 6, travertineWarm);
-  fillOctagon(g, CX, CZ, LOW_BOTTOM_Y, LOW_BOTTOM_Y + 4, 8, limestoneCap);
-  // Tier 2: Mid-Height Scalloped Catch-Bowl (`y = 22..30`, `r = 11` outer, `r = 8` dry cavity)
-  fillOctagon(g, CX, CZ, 22, 24, 9, travertineMain);
-  fillOctagon(g, CX, CZ, MID_BOTTOM_Y, MID_RIM_Y, 11, travertineWarm);
-  fillOctagon(g, CX, CZ, MID_RIM_Y, MID_RIM_Y, 12, limestoneCap);
-  clearOctagon(g, CX, CZ, MID_BOTTOM_Y + 1, MID_RIM_Y + 1, 8);
+  fillOctagon(g, CX, CZ, LOW_BOTTOM_Y, s(22), s(6), travertineWarm);
+  fillOctagon(g, CX, CZ, LOW_BOTTOM_Y, LOW_BOTTOM_Y + 6, s(8), limestoneCap);
+  // Tier 2: Mid-Height Scalloped Catch-Bowl
+  fillOctagon(g, CX, CZ, s(22), s(24), s(9), travertineMain);
+  fillOctagon(g, CX, CZ, MID_BOTTOM_Y, MID_RIM_Y, s(11), travertineWarm);
+  fillOctagon(g, CX, CZ, MID_RIM_Y, MID_RIM_Y + 1, s(12), limestoneCap);
+  clearOctagon(g, CX, CZ, MID_BOTTOM_Y + 1, MID_RIM_Y + 2, s(8));
   // 4 cardinal bronze lion-head spouts projecting from mid-tier bowl
   for (const [dx, dz] of [[0, 12], [0, -12], [12, 0], [-12, 0]]) {
-    g.box(CX + dx - 1, MID_RIM_Y - 3, CZ + dz - 1, CX + dx + 1, MID_RIM_Y - 1, CZ + dz + 1, bronzeTrim);
+    g.box(CX + s(dx) - 2, MID_RIM_Y - 5, CZ + s(dz) - 2, CX + s(dx) + 2, MID_RIM_Y - 1, CZ + s(dz) + 2, bronzeTrim);
   }
 
-  // Upper Fluted Column & Tier 3 Crown Catch-Bowl (`y = 30..45`, `r = 6` outer, `r = 4` dry cavity)
-  fillOctagon(g, CX, CZ, MID_BOTTOM_Y, 41, 3, travertineWarm);
-  fillOctagon(g, CX, CZ, TOP_BOTTOM_Y, TOP_RIM_Y, 6, limestoneCap);
-  clearOctagon(g, CX, CZ, TOP_BOTTOM_Y + 1, TOP_RIM_Y + 1, 4);
-  // Central Spire Pedestal rising from top bowl to y = 54 (where kinetic armillary rotates!)
-  g.box(CX - 2, TOP_BOTTOM_Y, CZ - 2, CX + 2, 52, CZ + 2, travertineWarm);
-  g.box(CX - 1, 52, CZ - 1, CX + 1, 54, CZ + 1, bronzeTrim);
+  // Upper Fluted Column & Tier 3 Crown Catch-Bowl
+  fillOctagon(g, CX, CZ, MID_BOTTOM_Y, s(41), s(3), travertineWarm);
+  fillOctagon(g, CX, CZ, TOP_BOTTOM_Y, TOP_RIM_Y, s(6), limestoneCap);
+  clearOctagon(g, CX, CZ, TOP_BOTTOM_Y + 1, TOP_RIM_Y + 2, s(4));
+  // Central Spire Pedestal rising from top bowl to y = s(54) = 86
+  const spireTop = s(54); // 86
+  g.box(CX - 3, TOP_BOTTOM_Y, CZ - 3, CX + 3, spireTop - 3, CZ + 3, travertineWarm);
+  g.box(CX - 2, spireTop - 3, CZ - 2, CX + 2, spireTop, CZ + 2, bronzeTrim);
 
   // Bronze Votive Offering Coffer (SE rim) & Stone Civic Water Plaque (SW rim)
-  g.box(CX + 17, DECK_Y + 1, CZ + 17, CX + 21, DECK_Y + 7, CZ + 21, ironDark);
-  g.box(CX + 16, DECK_Y + 4, CZ + 16, CX + 22, DECK_Y + 5, CZ + 22, bronzeTrim);
-  g.box(CX - 21, DECK_Y + 1, CZ + 17, CX - 17, DECK_Y + 9, CZ + 21, limestoneCap);
-  g.box(CX - 20, DECK_Y + 4, CZ + 21, CX - 18, DECK_Y + 7, CZ + 22, bronzeTrim);
+  g.box(CX + s(17), DECK_Y + 1, CZ + s(17), CX + s(21), DECK_Y + 11, CZ + s(21), ironDark);
+  g.box(CX + s(16), DECK_Y + 6, CZ + s(16), CX + s(22), DECK_Y + 8, CZ + s(22), bronzeTrim);
+  g.box(CX - s(21), DECK_Y + 1, CZ + s(17), CX - s(17), DECK_Y + 14, CZ + s(21), limestoneCap);
+  g.box(CX - s(20), DECK_Y + 6, CZ + s(21), CX - s(18), DECK_Y + 11, CZ + s(22) + 1, bronzeTrim);
 
-  // 3. Four Corner Monumental Limestone Lamp-Piers (`emissive_glow` 3x3x3 + `glassPanes` + `clothParts`)
+  // 3. Four Corner Monumental Limestone Lamp-Piers (`emissive_glow` + `glassPanes` + `clothParts`)
   const glassRecords = [];
   const clothAnchors = [];
   const corners = [
-    { x: 16, z: 16, sx: 1, sz: 1, phase: 0.2 },
-    { x: 107, z: 16, sx: -1, sz: 1, phase: 0.9 },
-    { x: 16, z: 107, sx: 1, sz: -1, phase: 1.6 },
-    { x: 107, z: 107, sx: -1, sz: -1, phase: 2.3 },
+    { x: s(16), z: s(16), sx: 1, sz: 1, phase: 0.2, south: false },
+    { x: s(107), z: s(16), sx: -1, sz: 1, phase: 0.9, south: false },
+    { x: s(16), z: s(107), sx: 1, sz: -1, phase: 1.6, south: true },
+    { x: s(107), z: s(107), sx: -1, sz: -1, phase: 2.3, south: true },
   ];
   for (const c of corners) {
-    // Stepped stone pier base & fluted shaft (`y = DECK_Y+1..40`)
-    g.box(c.x - 4, DECK_Y + 1, c.z - 4, c.x + 4, DECK_Y + 6, c.z + 4, bluestoneMid);
-    g.box(c.x - 3, DECK_Y + 7, c.z - 3, c.x + 3, 38, c.z + 3, travertineMain);
-    g.box(c.x - 4, 22, c.z - 4, c.x + 4, 23, c.z + 4, limestoneCap);
-    g.box(c.x - 4, 38, c.z - 4, c.x + 4, 40, c.z + 4, limestoneCap);
-    // Wrought-iron lantern housing with `emissive_glow` 3x3x3 solidly seated on y = 40!
-    for (const dx of [-3, 3]) {
-      for (const dz of [-3, 3]) {
-        g.box(c.x + dx, 41, c.z + dz, c.x + dx, 46, c.z + dz, ironDark);
+    // Stepped stone pier base & fluted shaft
+    g.box(c.x - 6, DECK_Y + 1, c.z - 6, c.x + 6, DECK_Y + 10, c.z + 6, bluestoneMid);
+    g.box(c.x - 5, DECK_Y + 11, c.z - 5, c.x + 5, s(38), c.z + 5, travertineMain);
+    g.box(c.x - 6, s(22), c.z - 6, c.x + 6, s(23), c.z + 6, limestoneCap);
+    g.box(c.x - 6, s(38), c.z - 6, c.x + 6, s(40), c.z + 6, limestoneCap);
+
+    // ArchitecturalRelief: stepped piers dressing the outer flanks of each corner lamp-pier
+    const zFace = c.south ? 'front' : 'rear';
+    const zPlane = c.south ? c.z + 5 : c.z - 5;
+    steppedPier(wallFrame(g, zFace, zPlane), { center: c.x, base: DECK_Y + 1, spring: s(38), half: 2, stone: travertineWarm, trim: limestoneCap });
+    const xFace = c.sx > 0 ? 'left' : 'right';
+    const xPlane = c.sx > 0 ? c.x - 5 : c.x + 5;
+    steppedPier(wallFrame(g, xFace, xPlane), { center: c.z, base: DECK_Y + 1, spring: s(38), half: 2, stone: travertineWarm, trim: limestoneCap });
+
+    // Wrought-iron lantern housing with `emissive_glow` solidly seated on y = s(40)
+    for (const dx of [-5, 5]) {
+      for (const dz of [-5, 5]) {
+        g.box(c.x + dx, s(40) + 1, c.z + dz, c.x + dx, s(46), c.z + dz, ironDark);
       }
     }
-    g.box(c.x - 1, 41, c.z - 1, c.x + 1, 44, c.z + 1, 0xffd26a, 'emissive_glow');
+    g.box(c.x - 2, s(40) + 1, c.z - 2, c.x + 2, s(44), c.z + 2, 0xffd26a, 'emissive_glow');
     // Verdigris copper pyramid rooflet & bronze finial
-    g.box(c.x - 4, 47, c.z - 4, c.x + 4, 48, c.z + 4, copperVerdigris);
-    g.box(c.x - 2, 49, c.z - 2, c.x + 2, 50, c.z + 2, copperVerdigris);
-    g.box(c.x - 1, 51, c.z - 1, c.x + 1, 53, c.z + 1, bronzeTrim);
+    g.box(c.x - 6, s(47), c.z - 6, c.x + 6, s(48), c.z + 6, copperVerdigris);
+    g.box(c.x - 3, s(49), c.z - 3, c.x + 3, s(50), c.z + 3, copperVerdigris);
+    g.box(c.x - 2, s(51), c.z - 2, c.x + 2, s(53), c.z + 2, bronzeTrim);
 
     // 2 glazed lantern panes per corner pier (8 total)
-    glassRecords.push({ axis: 'z', x: c.x + 0.5, y: 43.5, z: c.z + 3.5, w: 0.56, h: 0.56 });
-    glassRecords.push({ axis: 'x', x: c.x + 3.5, y: 43.5, z: c.z + 0.5, w: 0.56, h: 0.56 });
+    glassRecords.push({ axis: 'z', x: c.x + 0.5, y: s(43.5), z: c.z + 5.5, w: 0.56, h: 0.56 });
+    glassRecords.push({ axis: 'x', x: c.x + 5.5, y: s(43.5), z: c.z + 0.5, w: 0.56, h: 0.56 });
 
     // Projecting oak & iron banner arm facing inward toward plaza center
-    const bx = c.x + c.sx * 4;
-    const bz = c.z + c.sz * 2;
-    g.box(Math.min(c.x, bx), 34, bz - 1, Math.max(c.x, bx), 35, bz + 1, ironDark);
-    clothAnchors.push({ x: bx, y: 34, z: bz, w: 0.64, h: 1.55, tint: 0x264b7a, phase: c.phase });
+    const bx = c.x + c.sx * 6;
+    const bz = c.z + c.sz * 3;
+    g.box(Math.min(c.x, bx), s(34), bz - 1, Math.max(c.x, bx), s(35), bz + 1, ironDark);
+    clothAnchors.push({ x: bx, y: s(34), z: bz, w: 0.64, h: 1.55, tint: 0x264b7a, phase: c.phase });
 
     // Projecting South iron lamp brackets on the two +Z front piers for oscillating kinetic lanterns
-    if (c.z === 107) {
-      g.box(c.x - 1, 39, c.z + 3, c.x + 1, 40, c.z + 8, ironDark);
+    if (c.south) {
+      g.box(c.x - 1, s(39), c.z + 5, c.x + 1, s(40), c.z + 13, ironDark);
     }
   }
 
   // 4. Perimeter Carved Balustrades, 4 Stone Planter Benches & Floral Corner Planters
   const balSegs = [
-    [22, 46, 10, 'h'], [77, 101, 10, 'h'],
-    [22, 46, 113, 'h'], [77, 101, 113, 'h'],
-    [22, 46, 10, 'v'], [77, 101, 10, 'v'],
-    [22, 46, 113, 'v'], [77, 101, 113, 'v'],
+    [s(22), s(46), s(10), 'h'], [s(77), s(101), s(10), 'h'],
+    [s(22), s(46), s(113), 'h'], [s(77), s(101), s(113), 'h'],
+    [s(22), s(46), s(10), 'v'], [s(77), s(101), s(10), 'v'],
+    [s(22), s(46), s(113), 'v'], [s(77), s(101), s(113), 'v'],
   ];
   for (const [u0, u1, fixed, dir] of balSegs) {
     if (dir === 'h') {
-      g.box(u0, DECK_Y + 1, fixed - 1, u1, DECK_Y + 2, fixed + 1, bluestoneMid);
-      g.box(u0, DECK_Y + 7, fixed - 1, u1, DECK_Y + 8, fixed + 1, limestoneCap);
-      for (let u = u0; u <= u1; u += 4) {
-        g.box(u, DECK_Y + 3, fixed, u + 1, DECK_Y + 6, fixed, travertineWarm);
+      g.box(u0, DECK_Y + 1, fixed - 2, u1, DECK_Y + 3, fixed + 2, bluestoneMid);
+      g.box(u0, DECK_Y + 11, fixed - 2, u1, DECK_Y + 13, fixed + 2, limestoneCap);
+      for (let u = u0; u <= u1; u += 6) {
+        g.box(u, DECK_Y + 4, fixed - 1, u + 2, DECK_Y + 10, fixed + 1, travertineWarm);
       }
     } else {
-      g.box(fixed - 1, DECK_Y + 1, u0, fixed + 1, DECK_Y + 2, u1, bluestoneMid);
-      g.box(fixed - 1, DECK_Y + 7, u0, fixed + 1, DECK_Y + 8, u1, limestoneCap);
-      for (let u = u0; u <= u1; u += 4) {
-        g.box(fixed, DECK_Y + 3, u, fixed, DECK_Y + 6, u + 1, travertineWarm);
+      g.box(fixed - 2, DECK_Y + 1, u0, fixed + 2, DECK_Y + 3, u1, bluestoneMid);
+      g.box(fixed - 2, DECK_Y + 11, u0, fixed + 2, DECK_Y + 13, u1, limestoneCap);
+      for (let u = u0; u <= u1; u += 6) {
+        g.box(fixed - 1, DECK_Y + 4, u, fixed + 1, DECK_Y + 10, u + 2, travertineWarm);
       }
     }
   }
 
   // 4 Carved Stone & Oak Plaza Benches around the fountain promenade
   const benches = [
-    [CX - 38, CZ - 7, CX - 34, CZ + 7],
-    [CX + 34, CZ - 7, CX + 38, CZ + 7],
-    [CX - 7, CZ - 38, CX + 7, CZ - 34],
-    [CX - 7, CZ + 34, CX + 7, CZ + 38],
+    [CX - s(38), CZ - s(7), CX - s(34), CZ + s(7)],
+    [CX + s(34), CZ - s(7), CX + s(38), CZ + s(7)],
+    [CX - s(7), CZ - s(38), CX + s(7), CZ - s(34)],
+    [CX - s(7), CZ + s(34), CX + s(7), CZ + s(38)],
   ];
   for (const [x0, z0, x1, z1] of benches) {
-    g.box(x0, DECK_Y + 1, z0, x1, DECK_Y + 3, z1, bluestoneLight);
-    g.box(x0, DECK_Y + 4, z0, x1, DECK_Y + 4, z1, oakBench);
+    g.box(x0, DECK_Y + 1, z0, x1, DECK_Y + 5, z1, bluestoneLight);
+    g.box(x0, DECK_Y + 6, z0, x1, DECK_Y + 7, z1, oakBench);
   }
 
   // 4 Corner Raised Floral Planters inside the square near the lamp-piers
-  for (const [px, pz] of [[28, 28], [95, 28], [28, 95], [95, 95]]) {
-    g.box(px - 4, DECK_Y + 1, pz - 4, px + 4, DECK_Y + 5, pz + 4, travertineMain);
-    g.box(px - 3, DECK_Y + 5, pz - 3, px + 3, DECK_Y + 5, pz + 3, planterSoil);
-    g.box(px - 3, DECK_Y + 6, pz - 3, px + 3, DECK_Y + 9, pz + 3, foliageDeep);
-    g.box(px - 2, DECK_Y + 10, pz - 2, px + 2, DECK_Y + 11, pz + 2, foliageLight);
-    g.box(px - 1, DECK_Y + 11, pz - 1, px + 1, DECK_Y + 12, pz + 1, bloomCrimson);
+  for (const [px, pz] of [[s(28), s(28)], [s(95), s(28)], [s(28), s(95)], [s(95), s(95)]]) {
+    g.box(px - 6, DECK_Y + 1, pz - 6, px + 6, DECK_Y + 8, pz + 6, travertineMain);
+    g.box(px - 5, DECK_Y + 8, pz - 5, px + 5, DECK_Y + 8, pz + 5, planterSoil);
+    g.box(px - 5, DECK_Y + 9, pz - 5, px + 5, DECK_Y + 14, pz + 5, foliageDeep);
+    g.box(px - 3, DECK_Y + 15, pz - 3, px + 3, DECK_Y + 18, pz + 3, foliageLight);
+    g.box(px - 2, DECK_Y + 18, pz - 2, px + 2, DECK_Y + 20, pz + 2, bloomCrimson);
   }
 
   // Exact tight occupied bounds alignment matching meshWithBakedAO()
@@ -533,7 +567,7 @@ export function build(id = entryId, ctx = {}) {
     pools: Object.freeze([
       Object.freeze({
         id: 'lower_octagonal_basin',
-        outlineXZ: octagonOutline(CX, CZ, 17.5, toX, toZ),
+        outlineXZ: octagonOutline(CX, CZ, s(17.5), toX, toZ),
         bottomY: toY(LOW_BOTTOM_Y),
         levelY: toY(LOW_LEVEL_Y),
         rimY: toY(LOW_RIM_Y),
@@ -541,7 +575,7 @@ export function build(id = entryId, ctx = {}) {
       }),
       Object.freeze({
         id: 'mid_tier_bowl',
-        outlineXZ: octagonOutline(CX, CZ, 7.6, toX, toZ),
+        outlineXZ: octagonOutline(CX, CZ, s(7.6), toX, toZ),
         bottomY: toY(MID_BOTTOM_Y),
         levelY: toY(MID_LEVEL_Y),
         rimY: toY(MID_RIM_Y),
@@ -549,7 +583,7 @@ export function build(id = entryId, ctx = {}) {
       }),
       Object.freeze({
         id: 'upper_tier_bowl',
-        outlineXZ: octagonOutline(CX, CZ, 3.6, toX, toZ),
+        outlineXZ: octagonOutline(CX, CZ, s(3.6), toX, toZ),
         bottomY: toY(TOP_BOTTOM_Y),
         levelY: toY(TOP_LEVEL_Y),
         rimY: toY(TOP_RIM_Y),
@@ -557,43 +591,41 @@ export function build(id = entryId, ctx = {}) {
       }),
     ]),
     flows: Object.freeze([
-      // 4 upper-tier cascades pouring from top bowl into mid bowl
-      Object.freeze({ id: 'upper_pour_n', kind: 'pour', source: Object.freeze([toX(CX), toY(TOP_RIM_Y), toZ(CZ - 5)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX), toZ(CZ - 6.5)]), widthM: 0.16 }),
-      Object.freeze({ id: 'upper_pour_s', kind: 'pour', source: Object.freeze([toX(CX), toY(TOP_RIM_Y), toZ(CZ + 5)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX), toZ(CZ + 6.5)]), widthM: 0.16 }),
-      Object.freeze({ id: 'upper_pour_w', kind: 'pour', source: Object.freeze([toX(CX - 5), toY(TOP_RIM_Y), toZ(CZ)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX - 6.5), toZ(CZ)]), widthM: 0.16 }),
-      Object.freeze({ id: 'upper_pour_e', kind: 'pour', source: Object.freeze([toX(CX + 5), toY(TOP_RIM_Y), toZ(CZ)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX + 6.5), toZ(CZ)]), widthM: 0.16 }),
-      // 4 lower-tier cascades pouring from mid-tier bronze spouts into lower octagonal basin
-      Object.freeze({ id: 'lower_pour_n', kind: 'pour', source: Object.freeze([toX(CX), toY(MID_RIM_Y - 2), toZ(CZ - 12)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX), toZ(CZ - 14.5)]), widthM: 0.22 }),
-      Object.freeze({ id: 'lower_pour_s', kind: 'pour', source: Object.freeze([toX(CX), toY(MID_RIM_Y - 2), toZ(CZ + 12)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX), toZ(CZ + 14.5)]), widthM: 0.22 }),
-      Object.freeze({ id: 'lower_pour_w', kind: 'pour', source: Object.freeze([toX(CX - 12), toY(MID_RIM_Y - 2), toZ(CZ)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX - 14.5), toZ(CZ)]), widthM: 0.22 }),
-      Object.freeze({ id: 'lower_pour_e', kind: 'pour', source: Object.freeze([toX(CX + 12), toY(MID_RIM_Y - 2), toZ(CZ)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX + 14.5), toZ(CZ)]), widthM: 0.22 }),
+      Object.freeze({ id: 'upper_pour_n', kind: 'pour', source: Object.freeze([toX(CX), toY(TOP_RIM_Y), toZ(CZ - s(5))]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX), toZ(CZ - s(6.5))]), widthM: 0.16 }),
+      Object.freeze({ id: 'upper_pour_s', kind: 'pour', source: Object.freeze([toX(CX), toY(TOP_RIM_Y), toZ(CZ + s(5))]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX), toZ(CZ + s(6.5))]), widthM: 0.16 }),
+      Object.freeze({ id: 'upper_pour_w', kind: 'pour', source: Object.freeze([toX(CX - s(5)), toY(TOP_RIM_Y), toZ(CZ)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX - s(6.5)), toZ(CZ)]), widthM: 0.16 }),
+      Object.freeze({ id: 'upper_pour_e', kind: 'pour', source: Object.freeze([toX(CX + s(5)), toY(TOP_RIM_Y), toZ(CZ)]), receiver: 'mid_tier_bowl', landingXZ: Object.freeze([toX(CX + s(6.5)), toZ(CZ)]), widthM: 0.16 }),
+      Object.freeze({ id: 'lower_pour_n', kind: 'pour', source: Object.freeze([toX(CX), toY(MID_RIM_Y - 3), toZ(CZ - s(12))]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX), toZ(CZ - s(14.5))]), widthM: 0.22 }),
+      Object.freeze({ id: 'lower_pour_s', kind: 'pour', source: Object.freeze([toX(CX), toY(MID_RIM_Y - 3), toZ(CZ + s(12))]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX), toZ(CZ + s(14.5))]), widthM: 0.22 }),
+      Object.freeze({ id: 'lower_pour_w', kind: 'pour', source: Object.freeze([toX(CX - s(12)), toY(MID_RIM_Y - 3), toZ(CZ)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX - s(14.5)), toZ(CZ)]), widthM: 0.22 }),
+      Object.freeze({ id: 'lower_pour_e', kind: 'pour', source: Object.freeze([toX(CX + s(12)), toY(MID_RIM_Y - 3), toZ(CZ)]), receiver: 'lower_octagonal_basin', landingXZ: Object.freeze([toX(CX + s(14.5)), toZ(CZ)]), widthM: 0.22 }),
     ]),
   });
 
   // 5. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Slowly Rotating Gilt-Bronze Civic Armillary Finial atop Fountain Spire (10x12x10)
-  const armGrid = new VoxelCraftGrid(10, 12, 10, { voxelSizeMeters: VS });
-  armGrid.box(4, 0, 4, 5, 11, 5, bronzeTrim);
-  armGrid.box(1, 4, 4, 8, 5, 5, bronzeTrim);
-  armGrid.box(4, 4, 1, 5, 5, 8, bronzeTrim);
-  armGrid.box(2, 2, 4, 7, 9, 5, copperVerdigris);
-  armGrid.clearBox(3, 3, 4, 6, 8, 5);
-  armGrid.box(4, 5, 4, 5, 6, 5, 0xffd26a, 'emissive_glow');
-  const armPivot = Object.freeze([toX(CX), toY(54), toZ(CZ)]);
+  // Sub-mesh A: Slowly Rotating Gilt-Bronze Civic Armillary Finial atop Fountain Spire
+  const armGrid = new VoxelCraftGrid(16, 19, 16, { voxelSizeMeters: VS });
+  armGrid.box(6, 0, 6, 9, 18, 9, bronzeTrim);
+  armGrid.box(2, 6, 6, 13, 9, 9, bronzeTrim);
+  armGrid.box(6, 6, 2, 9, 9, 13, bronzeTrim);
+  armGrid.box(3, 3, 6, 12, 15, 9, copperVerdigris);
+  armGrid.clearBox(5, 5, 6, 10, 13, 9);
+  armGrid.box(6, 8, 6, 9, 10, 9, 0xffd26a, 'emissive_glow');
+  const armPivot = Object.freeze([toX(CX), toY(spireTop), toZ(CZ)]);
 
-  // Sub-mesh B & C: Twin Oscillating Bronze Hanging Lanterns on SW & SE Front Entrance Piers (6x9x6)
+  // Sub-mesh B & C: Twin Oscillating Bronze Hanging Lanterns on SW & SE Front Entrance Piers
   function makeHangingLanternGrid() {
-    const lg = new VoxelCraftGrid(6, 9, 6, { voxelSizeMeters: VS });
-    lg.box(2, 6, 2, 3, 8, 3, ironDark);
-    lg.box(1, 5, 1, 4, 5, 4, bronzeTrim);
-    lg.box(2, 2, 2, 3, 4, 3, 0xffd26a, 'emissive_glow');
-    lg.box(1, 0, 1, 4, 1, 4, ironDark);
+    const lg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
+    lg.box(3, 10, 3, 6, 13, 6, ironDark);
+    lg.box(2, 8, 2, 7, 9, 7, bronzeTrim);
+    lg.box(3, 3, 3, 6, 7, 6, 0xffd26a, 'emissive_glow');
+    lg.box(2, 0, 2, 7, 2, 7, ironDark);
     return lg;
   }
-  const swLanternPivot = Object.freeze([toX(16), toY(30), toZ(114)]);
-  const seLanternPivot = Object.freeze([toX(107), toY(30), toZ(114)]);
+  const swLanternPivot = Object.freeze([toX(s(16)), toY(s(30)), toZ(s(114))]);
+  const seLanternPivot = Object.freeze([toX(s(107)), toY(s(30)), toZ(s(114))]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: armPivot }),

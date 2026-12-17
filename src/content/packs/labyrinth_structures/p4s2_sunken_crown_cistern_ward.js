@@ -1,16 +1,16 @@
 /**
  * @file src/content/packs/labyrinth_structures/p4s2_sunken_crown_cistern_ward.js
- * Phase 4 (Wave P4B01 Seat neon03) Complex Building Upgrade:
+ * Phase 4 (Wave P4B01 Seat neon03) + Unified Variant B (0.0625m) Complex Building Upgrade:
  * `c1_lab_enclave_sunken_crown_cistern_ward` - Sunken-Crown Remnant Wardens Karst Cistern Ward
  * (沉冠遗民古蓄水池守望聚落).
  *
  * Architectural & Engineering Guarantees:
- *  - Multi-wing 2-story Imperial subterranean cistern complex with plan setbacks:
+ *  - Multi-wing 2-story Imperial subterranean cistern complex with plan setbacks at 0.0625m (1/16m):
  *    South crowned portico & stepped causeway, central sunken dry-carved cistern colonnade hall,
  *    North aqueduct sluice-gate wing, West eternal-hearth watch annex with continuous hollow flue,
  *    East relic barter & archive wing, and 2F wraparound hydrological overlook gallery + balcony.
  *  - Grounded flush at y = 0 (`bufMinY === 0`, `groundOffsetY === 0`) on both LOD0 and LOD1.
- *  - Continuous even-aligned 1:2 switchback stone staircase connecting 1F (0.80m) to 2F (4.00m)
+ *  - Continuous even-aligned 1:2 switchback stone staircase connecting 1F (0.75m) to 2F (4.00m)
  *    with >= 3.0m clear headroom, unobstructed clearBox doorways (zero glass in passages),
  *    `levels_disconnected = false`, `detached_cells = 0`.
  *  - WaterLayout v2 (`version: 2`, convex `pools` + unit-span `cascade` `flows`) passing `readWaterLayout`.
@@ -24,7 +24,6 @@
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  shadeColorHex,
 } from '../../../core/VoxelCraftKernel.js';
 import {
   paint,
@@ -38,45 +37,45 @@ import {
 
 export const entryId = 'c1_lab_enclave_sunken_crown_cistern_ward';
 
-// Exact grid lattice & even-aligned architectural datums
-const VS = 0.08; // 0.08m voxel scale (12.5 cells/m)
-const GRID_W = 160; // 12.80m X
-const GRID_H = 148; // 11.84m Y
-const GRID_D = 152; // 12.16m Z
+// Exact grid lattice & even-aligned architectural datums at 0.0625m (S = 1.28 from 0.08m)
+const VS = 0.0625;
+const GRID_W = 206; // 12.875m X
+const GRID_H = 192; // 12.00m Y
+const GRID_D = 196; // 12.25m Z
 
-// Main hall outer envelope (even-aligned for clean LOD1 2x downsampling)
-const PLAN_A = 16;
-const PLAN_B = 144;
-const PLAN_C = 18;
-const PLAN_D = 122;
-const MID_X = 80;
-const MID_Z = 70;
-const WALL_T = 4;
+// Main hall outer envelope (scaled by 1.28 and even-aligned for clean LOD1 2x downsampling)
+const PLAN_A = 20;
+const PLAN_B = 184;
+const PLAN_C = 24;
+const PLAN_D = 156;
+const MID_X = 102;
+const MID_Z = 90;
+const WALL_T = 5;
 
 // Outer complex footprint extremes (strictly occupied by plinth & wings -> exact tight bbox)
-// X spans 6..154 (center = 80.5), Z spans 6..138 (center = 72.5), Y spans 0..140
-const EXT_X0 = 6;
-const EXT_X1 = 154;
-const EXT_Z0 = 6;
-const EXT_Z1 = 138;
-const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 80.5
-const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 72.5
+// X spans 8..197 (190 cells = 11.875m), Z spans 8..177 (170 cells = 10.625m)
+const EXT_X0 = 8;
+const EXT_X1 = 197;
+const EXT_Z0 = 8;
+const EXT_Z1 = 177;
+const STATIC_CX = (EXT_X0 + EXT_X1 + 1) * 0.5; // 103.0
+const STATIC_CZ = (EXT_Z0 + EXT_Z1 + 1) * 0.5; // 93.0
 
-// Vertical levels (all even-aligned, bufMinY === 0, groundOffsetY === 0)
+// Vertical levels (even-aligned, bufMinY === 0, groundOffsetY === 0)
 const GRADE = 0;
-const BASIN_FLOOR_Y = 2; // Solid basin floor y=0..2 -> top surface 0.24m
-const FLOOR1_TOP = 10; // 1F colonnade gallery top y=10 -> 0.80m (0.56m above basin floor)
-const BASIN_RIM_Y = 12; // Stone coping rim y=10..12 -> top 1.04m
-const FLOOR2_SLAB_Y0 = 48;
-const FLOOR2_SLAB_Y1 = 49;
-const FLOOR2_TOP = 50; // 2F gallery floor top -> 4.00m (3.04m clear 1F ceiling)
-const PLATE = 90; // 2F cornice plate -> 7.20m (3.20m clear 2F ceiling)
+const BASIN_FLOOR_Y = 3; // Solid basin floor y=0..3 -> top surface 0.25m
+const FLOOR1_TOP = 12; // 1F colonnade gallery top y=12 -> 0.75m
+const BASIN_RIM_Y = 16; // Stone coping rim y=12..16 -> top 1.0625m
+const FLOOR2_SLAB_Y0 = 62;
+const FLOOR2_SLAB_Y1 = 63;
+const FLOOR2_TOP = 64; // 2F gallery floor top -> 4.00m (3.125m clear 1F ceiling)
+const PLATE = 116; // 2F cornice plate -> 7.25m (3.25m clear 2F ceiling)
 
 // Central sunken dry-carved cistern cavity (strictly inside colonnade)
-const BASIN_X0 = 52;
-const BASIN_X1 = 108;
-const BASIN_Z0 = 44;
-const BASIN_Z1 = 94;
+const BASIN_X0 = 66;
+const BASIN_X1 = 138;
+const BASIN_Z0 = 56;
+const BASIN_Z1 = 120;
 
 // Material keys
 const MAT_METAL = 'forged_metal';
@@ -124,23 +123,23 @@ export const facadePlan = Object.freeze({
   plate: PLATE,
 });
 
-const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.04m
-const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.20m
+const STORY1_M = +((FLOOR2_SLAB_Y0 - FLOOR1_TOP) * VS).toFixed(4); // 3.125m
+const STORY2_M = +((PLATE - FLOOR2_TOP) * VS).toFixed(4); // 3.25m
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
   doorClearanceMeters: Object.freeze({
-    width: +(24 * VS).toFixed(4), // 1.92m
-    height: +(32 * VS).toFixed(4), // 2.56m
+    width: +(30 * VS).toFixed(4), // 1.875m
+    height: +(42 * VS).toFixed(4), // 2.625m
   }),
   doorBaseY: toStaticY(FLOOR1_TOP),
   door: Object.freeze({
     cellX: MID_X,
     cellY: FLOOR1_TOP,
     cellZ: PLAN_D,
-    widthCells: 24,
-    heightCells: 32,
+    widthCells: 30,
+    heightCells: 42,
   }),
   footprintMeters: Object.freeze([
     +((EXT_X1 - EXT_X0 + 1) * VS).toFixed(4),
@@ -184,10 +183,10 @@ export const interiorMeta = Object.freeze({
 
 // Static WaterLayout v2 (recomputed from tight center in build() as well, matching STATIC_CX/CZ)
 function createWaterLayout(toX, toZ) {
-  const px0 = toX(BASIN_X0 + 2);
-  const px1 = toX(BASIN_X1 - 1);
-  const pz0 = toZ(BASIN_Z0 + 2);
-  const pz1 = toZ(BASIN_Z1 - 1);
+  const px0 = toX(BASIN_X0 + 3);
+  const px1 = toX(BASIN_X1 - 2);
+  const pz0 = toZ(BASIN_Z0 + 3);
+  const pz1 = toZ(BASIN_Z1 - 2);
   return Object.freeze({
     version: 2,
     pools: Object.freeze([
@@ -199,9 +198,9 @@ function createWaterLayout(toX, toZ) {
           Object.freeze([px1, pz1]),
           Object.freeze([px1, pz0]),
         ]),
-        bottomY: 0.24,
+        bottomY: 0.25,
         levelY: 0.72,
-        rimY: 1.04,
+        rimY: 1.0625,
         waveM: 0.03,
       }),
     ]),
@@ -209,10 +208,10 @@ function createWaterLayout(toX, toZ) {
       Object.freeze({
         id: 'north_aqueduct_sluice_cascade',
         kind: 'cascade',
-        source: Object.freeze([toX(MID_X + 0.5), 1.60, toZ(BASIN_Z0 + 1.0)]),
+        source: Object.freeze([toX(MID_X + 0.5), 1.60, toZ(BASIN_Z0 + 1.5)]),
         receiver: 'sunken_crown_cistern_pool',
-        landingXZ: Object.freeze([toX(MID_X + 0.5), toZ(BASIN_Z0 + 7.5)]),
-        widthM: 1.28,
+        landingXZ: Object.freeze([toX(MID_X + 0.5), toZ(BASIN_Z0 + 9.5)]),
+        widthM: 1.25,
         spanXZ: Object.freeze([1, 0]),
       }),
     ]),
@@ -223,13 +222,13 @@ export const waterLayout = createWaterLayout(toStaticX, toStaticZ);
 
 const SLUICE_PIVOT_STATIC = Object.freeze([
   toStaticX(MID_X + 0.5),
-  toStaticY(32),
-  toStaticZ(31.5),
+  toStaticY(41),
+  toStaticZ(40.5),
 ]);
 
 const VANE_PIVOT_STATIC = Object.freeze([
   toStaticX(MID_X + 0.5),
-  toStaticY(136),
+  toStaticY(174),
   toStaticZ(MID_Z + 0.5),
 ]);
 
@@ -262,46 +261,46 @@ export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'south_crowned_portal_entry',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: 0, z: toStaticZ(EXT_Z1 + 3) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: 0, z: toStaticZ(EXT_Z1 + 4) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D - 10) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_D - 13) }) }),
     }),
     Object.freeze({
       id: 'northeast_service_postern',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(120), y: 0, z: toStaticZ(EXT_Z0 - 2) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(120), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_C) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(120), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_C + 10) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(154), y: 0, z: toStaticZ(EXT_Z0 - 3) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(154), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_C) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(154), y: toStaticY(FLOOR1_TOP), z: toStaticZ(PLAN_C + 13) }) }),
     }),
     Object.freeze({
       id: 'central_cistern_draw_well',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(BASIN_Z1 + 8) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(BASIN_Z1 + 10) }) }),
       contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(BASIN_RIM_Y), z: toStaticZ(BASIN_Z1 + 1) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(BASIN_Z1 + 10) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(BASIN_Z1 + 13) }) }),
     }),
     Object.freeze({
       id: 'north_bronze_sluice_actuator',
       part: SLUICE_WHEEL_NODE,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(37) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(32), z: toStaticZ(32) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(39) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(47) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(41), z: toStaticZ(41) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(MID_X), y: toStaticY(FLOOR1_TOP), z: toStaticZ(50) }) }),
     }),
     Object.freeze({
       id: 'east_barter_counter_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(128), y: toStaticY(FLOOR1_TOP), z: toStaticZ(72) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(134), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(72) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(126), y: toStaticY(FLOOR1_TOP), z: toStaticZ(72) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(164), y: toStaticY(FLOOR1_TOP), z: toStaticZ(92) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(172), y: toStaticY(FLOOR1_TOP + 13), z: toStaticZ(92) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(161), y: toStaticY(FLOOR1_TOP), z: toStaticZ(92) }) }),
     }),
     Object.freeze({
       id: 'east_supply_vault_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(124), y: toStaticY(FLOOR2_TOP), z: toStaticZ(74) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(132), y: toStaticY(FLOOR2_TOP + 6), z: toStaticZ(74) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(122), y: toStaticY(FLOOR2_TOP), z: toStaticZ(74) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(159), y: toStaticY(FLOOR2_TOP), z: toStaticZ(95) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(169), y: toStaticY(FLOOR2_TOP + 8), z: toStaticZ(95) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(156), y: toStaticY(FLOOR2_TOP), z: toStaticZ(95) }) }),
     }),
     Object.freeze({
       id: 'west_eternal_hearth_socket',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(32), y: toStaticY(FLOOR1_TOP), z: toStaticZ(86) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(22), y: toStaticY(FLOOR1_TOP + 8), z: toStaticZ(86) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(34), y: toStaticY(FLOOR1_TOP), z: toStaticZ(86) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(41), y: toStaticY(FLOOR1_TOP), z: toStaticZ(110) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(28), y: toStaticY(FLOOR1_TOP + 10), z: toStaticZ(110) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toStaticX(44), y: toStaticY(FLOOR1_TOP), z: toStaticZ(110) }) }),
     }),
   ]),
 });
@@ -319,7 +318,7 @@ export const atomicSpec = Object.freeze({
       id: 'door_ne_postern',
       kind: 'door',
       socket: 'northeast_service_postern',
-      at: Object.freeze([toStaticX(120), toStaticY(FLOOR1_TOP), toStaticZ(PLAN_C)]),
+      at: Object.freeze([toStaticX(154), toStaticY(FLOOR1_TOP), toStaticZ(PLAN_C)]),
     }),
     Object.freeze({
       id: 'water_cistern_basin',
@@ -332,13 +331,13 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       node: SLUICE_WHEEL_NODE,
       socket: 'north_bronze_sluice_actuator',
-      at: Object.freeze([toStaticX(MID_X), toStaticY(32), toStaticZ(31.5)]),
+      at: Object.freeze([toStaticX(MID_X), toStaticY(41), toStaticZ(40.5)]),
     }),
     Object.freeze({
       id: 'counter_east_barter',
       kind: 'counter',
       socket: 'east_barter_counter_socket',
-      at: Object.freeze([toStaticX(134), toStaticY(FLOOR1_TOP + 10), toStaticZ(72)]),
+      at: Object.freeze([toStaticX(172), toStaticY(FLOOR1_TOP + 13), toStaticZ(92)]),
     }),
     Object.freeze({
       id: 'storage_cistern_vault',
@@ -346,13 +345,13 @@ export const atomicSpec = Object.freeze({
       socket: 'east_supply_vault_socket',
       slots: 16,
       accepts: Object.freeze(['water_flask', 'relic_rubbing', 'scroll', 'ration', 'lantern_oil']),
-      at: Object.freeze([toStaticX(132), toStaticY(FLOOR2_TOP + 6), toStaticZ(74)]),
+      at: Object.freeze([toStaticX(169), toStaticY(FLOOR2_TOP + 8), toStaticZ(95)]),
     }),
     Object.freeze({
       id: 'light_eternal_hearth',
       kind: 'light',
       socket: 'west_eternal_hearth_socket',
-      at: Object.freeze([toStaticX(22), toStaticY(FLOOR1_TOP + 8), toStaticZ(86)]),
+      at: Object.freeze([toStaticX(28), toStaticY(FLOOR1_TOP + 10), toStaticZ(110)]),
     }),
   ]),
 });
@@ -399,9 +398,9 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat = null) {
 
 // Helper: bronze sconce with >= 2x2x2 emissive_glow core
 function placeBronzeSconce(g, x, y, z, bronzeFn, verdigrisFn, glowHex) {
-  fillBox(g, x - 1, y - 2, z - 1, x + 1, y - 1, z + 1, verdigrisFn, MAT_METAL);
-  fillBox(g, x - 1, y, z - 1, x + 1, y + 2, z + 1, glowHex, MAT_GLOW);
-  fillBox(g, x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, bronzeFn, MAT_METAL);
+  fillBox(g, x - 1, y - 3, z - 1, x + 1, y - 1, z + 1, verdigrisFn, MAT_METAL);
+  fillBox(g, x - 1, y, z - 1, x + 1, y + 3, z + 1, glowHex, MAT_GLOW);
+  fillBox(g, x - 1, y + 4, z - 1, x + 1, y + 5, z + 1, bronzeFn, MAT_METAL);
 }
 
 // Helper: recessed arched clerestory window along Z-wall
@@ -410,22 +409,22 @@ function carveWindowZ(g, opts) {
   const zIn0 = dirZ > 0 ? zWall - WALL_T - 1 : zWall - 1;
   const zIn1 = dirZ > 0 ? zWall + 1 : zWall + WALL_T + 1;
   const zOut1 = zWall + dirZ;
-  const springY = wy + height - 3;
+  const springY = wy + height - 4;
 
   g.clearBox(wx - halfW, wy, zIn0, wx + halfW, springY, zIn1);
-  for (let dy = 1; dy <= 3; dy += 1) {
-    const hw = Math.max(1, Math.round(halfW * Math.sqrt(Math.max(0, 1 - (dy / 4) * (dy / 4)))));
+  for (let dy = 1; dy <= 4; dy += 1) {
+    const hw = Math.max(1, Math.round(halfW * Math.sqrt(Math.max(0, 1 - (dy / 5) * (dy / 5)))));
     g.clearBox(wx - hw, springY + dy, zIn0, wx + hw, springY + dy, zIn1);
   }
 
   // Moulded limestone sill, corbels, jambs & verdigris drip hood
-  fillBox(g, wx - halfW - 2, wy - 2, zWall, wx + halfW + 2, wy - 1, zWall + dirZ * 2, trimFn);
-  fillBox(g, wx - halfW - 1, wy - 4, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, wetFn);
-  fillBox(g, wx + halfW, wy - 4, zWall, wx + halfW + 1, wy - 3, zWall + dirZ * 2, wetFn);
+  fillBox(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zWall + dirZ * 3, trimFn);
+  fillBox(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, wetFn);
+  fillBox(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zWall + dirZ * 2, wetFn);
   fillBox(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, springY + 1, zOut1, trimFn);
   fillBox(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, springY + 1, zOut1, trimFn);
-  fillBox(g, wx - halfW - 2, wy + height + 1, zWall, wx + halfW + 2, wy + height + 2, zWall + dirZ * 3, trimFn);
-  fillBox(g, wx - halfW - 3, wy + height + 3, zWall, wx + halfW + 3, wy + height + 3, zWall + dirZ * 3, verdigrisFn, MAT_METAL);
+  fillBox(g, wx - halfW - 3, wy + height + 1, zWall, wx + halfW + 3, wy + height + 2, zWall + dirZ * 3, trimFn);
+  fillBox(g, wx - halfW - 4, wy + height + 3, zWall, wx + halfW + 4, wy + height + 4, zWall + dirZ * 4, verdigrisFn, MAT_METAL);
 
   if (!isLod1) {
     fillBox(g, wx, wy, zWall, wx, wy + height - 1, zWall, bronzeFn, MAT_METAL);
@@ -435,7 +434,7 @@ function carveWindowZ(g, opts) {
   glassSpecs.push({
     cellX: wx + 0.5,
     cellY: wy + height * 0.5,
-    cellZ: zWall - dirZ * 1.2,
+    cellZ: zWall - dirZ * 1.5,
     wCells: Math.max(2, halfW * 2 - 1),
     hCells: Math.max(2, height - 1),
     rot: [0, dirZ > 0 ? 0 : +Math.PI.toFixed(6), 0],
@@ -449,21 +448,21 @@ function carveWindowX(g, opts) {
   const xIn0 = dirX > 0 ? xWall - WALL_T - 1 : xWall - 1;
   const xIn1 = dirX > 0 ? xWall + 1 : xWall + WALL_T + 1;
   const xOut1 = xWall + dirX;
-  const springY = wy + height - 3;
+  const springY = wy + height - 4;
 
   g.clearBox(xIn0, wy, wz - halfD, xIn1, springY, wz + halfD);
-  for (let dy = 1; dy <= 3; dy += 1) {
-    const hd = Math.max(1, Math.round(halfD * Math.sqrt(Math.max(0, 1 - (dy / 4) * (dy / 4)))));
+  for (let dy = 1; dy <= 4; dy += 1) {
+    const hd = Math.max(1, Math.round(halfD * Math.sqrt(Math.max(0, 1 - (dy / 5) * (dy / 5)))));
     g.clearBox(xIn0, springY + dy, wz - hd, xIn1, springY + dy, wz + hd);
   }
 
-  fillBox(g, xWall, wy - 2, wz - halfD - 2, xWall + dirX * 2, wy - 1, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy - 4, wz - halfD - 1, xWall + dirX * 2, wy - 3, wz - halfD, wetFn);
-  fillBox(g, xWall, wy - 4, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 1, wetFn);
+  fillBox(g, xWall, wy - 2, wz - halfD - 3, xWall + dirX * 3, wy - 1, wz + halfD + 3, trimFn);
+  fillBox(g, xWall, wy - 5, wz - halfD - 2, xWall + dirX * 2, wy - 3, wz - halfD, wetFn);
+  fillBox(g, xWall, wy - 5, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 2, wetFn);
   fillBox(g, xWall, wy, wz - halfD - 2, xOut1, springY + 1, wz - halfD - 1, trimFn);
   fillBox(g, xWall, wy, wz + halfD + 1, xOut1, springY + 1, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy + height + 1, wz - halfD - 2, xWall + dirX * 3, wy + height + 2, wz + halfD + 2, trimFn);
-  fillBox(g, xWall, wy + height + 3, wz - halfD - 3, xWall + dirX * 3, wy + height + 3, wz + halfD + 3, verdigrisFn, MAT_METAL);
+  fillBox(g, xWall, wy + height + 1, wz - halfD - 3, xWall + dirX * 3, wy + height + 2, wz + halfD + 3, trimFn);
+  fillBox(g, xWall, wy + height + 3, wz - halfD - 4, xWall + dirX * 4, wy + height + 4, wz + halfD + 4, verdigrisFn, MAT_METAL);
 
   if (!isLod1) {
     fillBox(g, xWall, wy, wz, xWall, wy + height - 1, wz, bronzeFn, MAT_METAL);
@@ -471,7 +470,7 @@ function carveWindowX(g, opts) {
   }
 
   glassSpecs.push({
-    cellX: xWall - dirX * 1.2,
+    cellX: xWall - dirX * 1.5,
     cellY: wy + height * 0.5,
     cellZ: wz + 0.5,
     wCells: Math.max(2, halfD * 2 - 1),
@@ -531,7 +530,6 @@ function buildLocalKineticChild(name, subGrid, worldPivot, lodLevel) {
     pivotOrigin: 'center',
   });
   const rawBufs = subHandle.object3D?.buffers ?? [];
-  // Measure tight center of subGrid mesh and recenter vertices strictly around (0, 0, 0)
   let bMinX = Infinity;
   let bMaxX = -Infinity;
   let bMinY = Infinity;
@@ -614,123 +612,133 @@ function sculptComplex(g, glassSpecs, isLod1) {
   const bronze = paint('metal', PAL.bronze);
   const crownGold = paint('metal', PAL.crownGold);
   const mossTrim = paint('plaster', PAL.mossAccent);
+  const parchmentFn = paint('plaster', PAL.parchment);
+  const dampStone = paint('ashlar', 0x606e6a);
+  const warmTravertine = paint('ashlar', 0xcac0aa);
+  const agedVaultTile = paint('tile', 0x50696a);
+  const sandAshlar = paint('ashlar', 0xaea48e);
+  const patinaBronze = paint('metal', 0x3a6c62);
 
   // =========================================================================
-  // 1. GROUNDED IMPERIAL RESERVOIR PODIUM (y = 0..9) & DRY-CARVED SUNKEN CISTERN
+  // 1. GROUNDED IMPERIAL RESERVOIR PODIUM (y = 0..11) & DRY-CARVED SUNKEN CISTERN
   // =========================================================================
-  // Outer plinth apron seated flush at y = 0 (EXT_X0..EXT_X1, EXT_Z0..EXT_Z1)
-  fillBox(g, PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, 3, PLAN_D + 4, darkStone);
-  fillBox(g, PLAN_A - 2, 4, PLAN_C - 2, PLAN_B + 2, FLOOR1_TOP - 2, PLAN_D + 2, wetStone);
-  fillBox(g, PLAN_A - 3, FLOOR1_TOP - 1, PLAN_C - 3, PLAN_B + 3, FLOOR1_TOP - 1, PLAN_D + 3, trimStone);
+  fillBox(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 4, PLAN_D + 5, dampStone);
+  fillBox(g, PLAN_A - 3, 5, PLAN_C - 3, PLAN_B + 3, FLOOR1_TOP - 2, PLAN_D + 3, wetStone);
+  fillBox(g, PLAN_A - 4, FLOOR1_TOP - 1, PLAN_C - 4, PLAN_B + 4, FLOOR1_TOP - 1, PLAN_D + 4, trimStone);
   // Interior 1F flagstone gallery deck
   fillBox(g, PLAN_A, FLOOR1_TOP - 1, PLAN_C, PLAN_B, FLOOR1_TOP - 1, PLAN_D, flagstone);
 
-  // Dry-carved central sunken cistern cavity (y = BASIN_FLOOR_Y + 1 .. FLOOR1_TOP + 6)
-  g.clearBox(BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, FLOOR1_TOP + 6, BASIN_Z1 - 2);
-  fillBox(g, BASIN_X0 + 2, 0, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_FLOOR_Y, BASIN_Z1 - 2, darkStone);
+  // Dry-carved central sunken cistern cavity (y = BASIN_FLOOR_Y + 1 .. FLOOR1_TOP + 8)
+  g.clearBox(BASIN_X0 + 3, BASIN_FLOOR_Y + 1, BASIN_Z0 + 3, BASIN_X1 - 3, FLOOR1_TOP + 8, BASIN_Z1 - 3);
+  fillBox(g, BASIN_X0 + 3, 0, BASIN_Z0 + 3, BASIN_X1 - 3, BASIN_FLOOR_Y, BASIN_Z1 - 3, darkStone);
   // Moulded limestone coping parapet rim around sunken cistern (y = FLOOR1_TOP .. BASIN_RIM_Y)
-  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z0 + 1, trimStone);
-  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z1 - 1, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, trimStone);
-  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z0, BASIN_X0 + 1, BASIN_RIM_Y, BASIN_Z1, trimStone);
-  fillBox(g, BASIN_X1 - 1, FLOOR1_TOP, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, trimStone);
+  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z0 + 2, trimStone);
+  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z1 - 2, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, trimStone);
+  fillBox(g, BASIN_X0, FLOOR1_TOP, BASIN_Z0, BASIN_X0 + 2, BASIN_RIM_Y, BASIN_Z1, trimStone);
+  fillBox(g, BASIN_X1 - 2, FLOOR1_TOP, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, trimStone);
 
   // Dry-carved North aqueduct spillway channel from sluice gate into cistern
-  g.clearBox(MID_X - 6, FLOOR1_TOP - 4, PLAN_C + 6, MID_X + 6, FLOOR1_TOP + 4, BASIN_Z0 + 2);
-  fillBox(g, MID_X - 7, FLOOR1_TOP - 4, PLAN_C + 6, MID_X - 7, FLOOR1_TOP + 1, BASIN_Z0 + 1, trimStone);
-  fillBox(g, MID_X + 7, FLOOR1_TOP - 4, PLAN_C + 6, MID_X + 7, FLOOR1_TOP + 1, BASIN_Z0 + 1, trimStone);
+  g.clearBox(MID_X - 8, FLOOR1_TOP - 5, PLAN_C + 8, MID_X + 8, FLOOR1_TOP + 5, BASIN_Z0 + 3);
+  fillBox(g, MID_X - 9, FLOOR1_TOP - 5, PLAN_C + 8, MID_X - 9, FLOOR1_TOP + 1, BASIN_Z0 + 2, trimStone);
+  fillBox(g, MID_X + 9, FLOOR1_TOP - 5, PLAN_C + 8, MID_X + 9, FLOOR1_TOP + 1, BASIN_Z0 + 2, trimStone);
 
   // =========================================================================
   // 2. MULTI-WING COMPLEX SETBACKS: SOUTH PORTICO, NORTH SLUICE, WEST & EAST WINGS
   // =========================================================================
   // 2A. South Stepped Imperial Causeway & Crowned Sentinel Plinths (z = PLAN_D+1 .. EXT_Z1)
-  fillBox(g, 58, 0, PLAN_D + 1, 102, FLOOR1_TOP - 1, PLAN_D + 8, wetStone);
-  // 9 continuous wide exterior steps climbing from y=0 (z=138) to y=9 (z=123)
-  for (let s = 0; s < 9; s += 1) {
+  fillBox(g, 74, 0, PLAN_D + 1, 130, FLOOR1_TOP - 1, PLAN_D + 10, wetStone);
+  // 11 continuous wide exterior steps climbing from y=0 (z=177) to y=11 (z=157)
+  for (let s = 0; s < 11; s += 1) {
     const sy = s + 1;
     const sz = EXT_Z1 - s * 2 + 1;
-    fillBox(g, 62, 0, sz - 2, 98, sy, sz, s % 2 === 0 ? wetStone : trimStone);
+    fillBox(g, 79, 0, sz - 2, 125, sy, sz, s % 2 === 0 ? wetStone : trimStone);
   }
   // Flanking crowned sentinel cheek piers at South steps (grounded to y = 0, reaching EXT_Z1)
-  fillBox(g, 56, 0, PLAN_D + 5, 61, FLOOR1_TOP + 8, EXT_Z1, trimStone);
-  fillBox(g, 99, 0, PLAN_D + 5, 104, FLOOR1_TOP + 8, EXT_Z1, trimStone);
+  fillBox(g, 72, 0, PLAN_D + 6, 78, FLOOR1_TOP + 10, EXT_Z1, trimStone);
+  fillBox(g, 126, 0, PLAN_D + 6, 132, FLOOR1_TOP + 10, EXT_Z1, trimStone);
   // Sentinel night braziers (emissive_glow >= 2x2x2)
-  for (const bx of [58, 101]) {
-    fillBox(g, bx - 1, FLOOR1_TOP + 9, EXT_Z1 - 4, bx + 2, FLOOR1_TOP + 10, EXT_Z1 - 1, bronze, MAT_METAL);
-    fillBox(g, bx, FLOOR1_TOP + 11, EXT_Z1 - 3, bx + 1, FLOOR1_TOP + 13, EXT_Z1 - 2, PAL.glowAmber, MAT_GLOW);
+  for (const bx of [74, 128]) {
+    fillBox(g, bx - 1, FLOOR1_TOP + 11, EXT_Z1 - 5, bx + 3, FLOOR1_TOP + 13, EXT_Z1 - 1, bronze, MAT_METAL);
+    fillBox(g, bx, FLOOR1_TOP + 14, EXT_Z1 - 4, bx + 2, FLOOR1_TOP + 17, EXT_Z1 - 2, PAL.glowAmber, MAT_GLOW);
   }
   // South 2F Portico Terrace columns (grounded to podium) supporting 2F South overlook balcony
-  for (const px of [60, 100]) {
-    fillBox(g, px - 2, FLOOR1_TOP, PLAN_D + 5, px + 2, FLOOR2_SLAB_Y0 - 1, PLAN_D + 8, trimStone);
-    fillBox(g, px - 2, FLOOR2_SLAB_Y0 - 3, PLAN_D + 5, px + 2, FLOOR2_SLAB_Y0 - 1, PLAN_D + 8, crownGold, MAT_METAL);
+  for (const px of [77, 127]) {
+    fillBox(g, px - 3, FLOOR1_TOP, PLAN_D + 6, px + 3, FLOOR2_SLAB_Y0 - 1, PLAN_D + 11, trimStone);
+    fillBox(g, px - 3, FLOOR2_SLAB_Y0 - 4, PLAN_D + 6, px + 3, FLOOR2_SLAB_Y0 - 1, PLAN_D + 11, crownGold, MAT_METAL);
   }
 
-  // 2B. North Sluice-Gate Aqueduct Wing (x = 62..98, z = EXT_Z0..PLAN_C-1, grounded to y = 0)
-  fillBox(g, 62, 0, EXT_Z0, 98, FLOOR2_TOP + 8, PLAN_C - 1, wetStone);
-  fillBox(g, 60, FLOOR2_TOP + 9, EXT_Z0, 100, FLOOR2_TOP + 11, PLAN_C, trimStone);
-  fillBox(g, 61, FLOOR2_TOP + 12, EXT_Z0 + 1, 99, FLOOR2_TOP + 13, PLAN_C, verdigris, MAT_METAL);
+  // 2B. North Sluice-Gate Aqueduct Wing (x = 79..125, z = EXT_Z0..PLAN_C-1, grounded to y = 0)
+  fillBox(g, 79, 0, EXT_Z0, 125, FLOOR2_TOP + 10, PLAN_C - 1, wetStone);
+  fillBox(g, 77, FLOOR2_TOP + 11, EXT_Z0, 127, FLOOR2_TOP + 14, PLAN_C, trimStone);
+  fillBox(g, 78, FLOOR2_TOP + 15, EXT_Z0 + 1, 126, FLOOR2_TOP + 17, PLAN_C, verdigris, MAT_METAL);
   // Carve North aqueduct intake arch & install riveted bronze intake grille
-  g.clearBox(72, FLOOR1_TOP - 4, EXT_Z0 - 1, 88, FLOOR1_TOP + 16, PLAN_C - 2);
-  for (let gx = 74; gx <= 86; gx += 4) {
-    fillBox(g, gx, FLOOR1_TOP - 5, EXT_Z0 + 1, gx, FLOOR1_TOP + 17, EXT_Z0 + 1, bronze, MAT_METAL);
+  g.clearBox(92, FLOOR1_TOP - 5, EXT_Z0 - 1, 112, FLOOR1_TOP + 20, PLAN_C - 2);
+  for (let gx = 94; gx <= 110; gx += 4) {
+    fillBox(g, gx, FLOOR1_TOP - 6, EXT_Z0 + 1, gx + 1, FLOOR1_TOP + 21, EXT_Z0 + 2, bronze, MAT_METAL);
   }
-  // North-East exterior steps leading down from NE service postern (x = 112..126, z = EXT_Z0..PLAN_C-1)
-  for (let s = 0; s < 9; s += 1) {
+  // North-East exterior steps leading down from NE service postern (x = 144..162, z = EXT_Z0..PLAN_C-1)
+  for (let s = 0; s < 11; s += 1) {
     const sy = s + 1;
     const sz = EXT_Z0 + s;
-    fillBox(g, 112, 0, sz, 126, sy, PLAN_C - 1, s % 2 === 0 ? wetStone : trimStone);
+    fillBox(g, 144, 0, sz, 162, sy, PLAN_C - 1, s % 2 === 0 ? wetStone : trimStone);
   }
 
-  // 2C. West Watch-Alcove & Hearth Annex (x = EXT_X0..PLAN_A-1, z = 54..92, grounded to y = 0)
-  fillBox(g, EXT_X0, 0, 54, PLAN_A - 1, FLOOR2_SLAB_Y1, 92, wetStone);
-  g.clearBox(EXT_X0 + 4, FLOOR1_TOP, 58, PLAN_A + 4, FLOOR2_SLAB_Y0 - 2, 88);
+  // 2C. West Watch-Alcove & Hearth Annex (x = EXT_X0..PLAN_A-1, z = 69..118, grounded to y = 0)
+  fillBox(g, EXT_X0, 0, 69, PLAN_A - 1, FLOOR2_SLAB_Y1, 118, wetStone);
+  g.clearBox(EXT_X0 + 5, FLOOR1_TOP, 74, PLAN_A + 5, FLOOR2_SLAB_Y0 - 2, 113);
   // Stepped verdigris-bronze lean-to roof over West wing
-  for (let dx = 0; dx < 10; dx += 1) {
-    const ry = FLOOR2_SLAB_Y0 + Math.floor(dx * 0.7);
-    fillBox(g, EXT_X0 + dx, ry, 53, EXT_X0 + dx, ry + 2, 93, dx % 3 === 0 ? verdigris : vaultStone, dx % 3 === 0 ? MAT_METAL : null);
+  for (let dx = 0; dx < 12; dx += 1) {
+    const ry = FLOOR2_SLAB_Y0 + Math.floor(dx * 0.75);
+    fillBox(g, EXT_X0 + dx, ry, 68, EXT_X0 + dx, ry + 2, 119, dx % 3 === 0 ? verdigris : vaultStone, dx % 3 === 0 ? MAT_METAL : null);
   }
-  // West Chimney Stack (continuous hollow flue rising cleanly to y = 136)
-  fillBox(g, EXT_X0 + 1, 0, 78, EXT_X0 + 9, 134, 88, darkStone);
-  fillBox(g, EXT_X0, 134, 77, EXT_X0 + 10, 136, 89, trimStone);
-  g.clearBox(EXT_X0 + 3, FLOOR1_TOP + 8, 80, EXT_X0 + 7, 138, 86);
+  // West Chimney Stack (continuous hollow flue rising cleanly to y = 174) with stepped stone crown
+  fillBox(g, EXT_X0 + 1, 0, 100, EXT_X0 + 11, 170, 113, darkStone);
+  fillBox(g, EXT_X0, 170, 99, EXT_X0 + 12, 172, 114, trimStone);
+  fillBox(g, EXT_X0 - 1 < 0 ? 0 : EXT_X0, 173, 98, EXT_X0 + 12, 175, 115, wetStone);
+  g.clearBox(EXT_X0 + 4, FLOOR1_TOP + 10, 103, EXT_X0 + 8, 177, 110);
   // Eternal Warden Hearth mouth opening into West alcove + glowing embers
-  g.clearBox(EXT_X0 + 4, FLOOR1_TOP, 80, PLAN_A + 2, FLOOR1_TOP + 12, 86);
-  fillBox(g, EXT_X0 + 4, FLOOR1_TOP, 81, EXT_X0 + 7, FLOOR1_TOP + 3, 85, PAL.hearthEmber, MAT_GLOW);
+  g.clearBox(EXT_X0 + 5, FLOOR1_TOP, 102, PLAN_A + 3, FLOOR1_TOP + 16, 110);
+  fillBox(g, EXT_X0 + 5, FLOOR1_TOP, 103, EXT_X0 + 9, FLOOR1_TOP + 4, 109, PAL.hearthEmber, MAT_GLOW);
 
-  // 2D. East Barter & Archive Wing (x = PLAN_B+1..EXT_X1, z = 54..92, grounded to y = 0)
-  fillBox(g, PLAN_B + 1, 0, 54, EXT_X1, FLOOR2_SLAB_Y1, 92, wetStone);
-  g.clearBox(PLAN_B - 4, FLOOR1_TOP, 58, EXT_X1 - 4, FLOOR2_SLAB_Y0 - 2, 88);
-  for (let dx = 0; dx < 10; dx += 1) {
-    const ry = FLOOR2_SLAB_Y0 + Math.floor(dx * 0.7);
-    fillBox(g, EXT_X1 - dx, ry, 53, EXT_X1 - dx, ry + 2, 93, dx % 3 === 0 ? verdigris : vaultStone, dx % 3 === 0 ? MAT_METAL : null);
+  // 2D. East Barter & Archive Wing (x = PLAN_B+1..EXT_X1, z = 69..118, grounded to y = 0)
+  fillBox(g, PLAN_B + 1, 0, 69, EXT_X1, FLOOR2_SLAB_Y1, 118, wetStone);
+  g.clearBox(PLAN_B - 5, FLOOR1_TOP, 74, EXT_X1 - 5, FLOOR2_SLAB_Y0 - 2, 113);
+  for (let dx = 0; dx < 12; dx += 1) {
+    const ry = FLOOR2_SLAB_Y0 + Math.floor(dx * 0.75);
+    fillBox(g, EXT_X1 - dx, ry, 68, EXT_X1 - dx, ry + 2, 119, dx % 3 === 0 ? verdigris : vaultStone, dx % 3 === 0 ? MAT_METAL : null);
   }
 
   // =========================================================================
   // 3. MAIN 2-STORY IMPERIAL LIMESTONE SHELL, STRINGCOURSES & STEPPED BUTTRESSES
   // =========================================================================
-  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_D - WALL_T + 1, PLAN_B, PLATE, PLAN_D, wallStone);
-  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, PLATE, PLAN_C + WALL_T - 1, wallStone);
-  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_A + WALL_T - 1, PLATE, PLAN_D, wallStone);
-  fillBox(g, PLAN_B - WALL_T + 1, FLOOR1_TOP, PLAN_C, PLAN_B, PLATE, PLAN_D, wallStone);
+  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_D - WALL_T + 1, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, wallStone);
+  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_C + WALL_T - 1, wallStone);
+  fillBox(g, PLAN_A, FLOOR1_TOP, PLAN_C, PLAN_A + WALL_T - 1, FLOOR2_SLAB_Y0 - 1, PLAN_D, wallStone);
+  fillBox(g, PLAN_B - WALL_T + 1, FLOOR1_TOP, PLAN_C, PLAN_B, FLOOR2_SLAB_Y0 - 1, PLAN_D, wallStone);
+  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_D - WALL_T + 1, PLAN_B, PLATE, PLAN_D, sandAshlar);
+  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B, PLATE, PLAN_C + WALL_T - 1, sandAshlar);
+  fillBox(g, PLAN_A, FLOOR2_SLAB_Y0, PLAN_C, PLAN_A + WALL_T - 1, PLATE, PLAN_D, sandAshlar);
+  fillBox(g, PLAN_B - WALL_T + 1, FLOOR2_SLAB_Y0, PLAN_C, PLAN_B, PLATE, PLAN_D, sandAshlar);
 
   // Re-clear West & East wing interior archways piercing main side walls (1F)
-  g.clearBox(PLAN_A - 2, FLOOR1_TOP, 60, PLAN_A + WALL_T + 1, FLOOR1_TOP + 26, 86);
-  g.clearBox(PLAN_B - WALL_T - 1, FLOOR1_TOP, 60, PLAN_B + 2, FLOOR1_TOP + 26, 86);
+  g.clearBox(PLAN_A - 2, FLOOR1_TOP, 76, PLAN_A + WALL_T + 1, FLOOR1_TOP + 34, 110);
+  g.clearBox(PLAN_B - WALL_T - 1, FLOOR1_TOP, 76, PLAN_B + 2, FLOOR1_TOP + 34, 110);
 
   // Projecting stone stringcourses & verdigris bronze frieze belts around all 4 facades
-  for (const by of [FLOOR2_SLAB_Y0 - 1, PLATE - 3]) {
-    const isFrieze = by === PLATE - 3;
-    const colFn = isFrieze ? verdigris : trimStone;
+  for (const by of [FLOOR2_SLAB_Y0 - 2, PLATE - 4]) {
+    const isFrieze = by === PLATE - 4;
+    const colFn = isFrieze ? patinaBronze : warmTravertine;
     const mat = isFrieze ? MAT_METAL : null;
-    fillBox(g, PLAN_A - 2, by, PLAN_D, PLAN_B + 2, by + 2, PLAN_D + 2, colFn, mat);
-    fillBox(g, PLAN_A - 2, by, PLAN_C - 2, PLAN_B + 2, by + 2, PLAN_C, colFn, mat);
-    fillBox(g, PLAN_A - 2, by, PLAN_C - 2, PLAN_A, by + 2, PLAN_D + 2, colFn, mat);
-    fillBox(g, PLAN_B, by, PLAN_C - 2, PLAN_B + 2, by + 2, PLAN_D + 2, colFn, mat);
+    fillBox(g, PLAN_A - 2, by, PLAN_D, PLAN_B + 2, by + 3, PLAN_D + 2, colFn, mat);
+    fillBox(g, PLAN_A - 2, by, PLAN_C - 2, PLAN_B + 2, by + 3, PLAN_C, colFn, mat);
+    fillBox(g, PLAN_A - 2, by, PLAN_C - 2, PLAN_A, by + 3, PLAN_D + 2, colFn, mat);
+    fillBox(g, PLAN_B, by, PLAN_C - 2, PLAN_B + 2, by + 3, PLAN_D + 2, colFn, mat);
   }
 
   // Mossy subterranean water-stain accents along lower plinth corners
   if (!isLod1) {
-    for (const [mx, mz] of [[PLAN_A - 2, PLAN_C - 2], [PLAN_B + 2, PLAN_C - 2], [PLAN_A - 2, PLAN_D + 2], [PLAN_B + 2, PLAN_D + 2]]) {
-      fillBox(g, mx - 1, 2, mz - 1, mx + 1, 7, mz + 1, mossTrim);
+    for (const [mx, mz] of [[PLAN_A - 3, PLAN_C - 3], [PLAN_B + 3, PLAN_C - 3], [PLAN_A - 3, PLAN_D + 3], [PLAN_B + 3, PLAN_D + 3]]) {
+      fillBox(g, mx - 1, 2, mz - 1, mx + 1, 9, mz + 1, mossTrim);
     }
   }
 
@@ -739,181 +747,170 @@ function sculptComplex(g, glassSpecs, isLod1) {
   const rearStamp = wallFrame(g, 'rear', PLAN_C);
   const leftStamp = wallFrame(g, 'left', PLAN_A);
   const rightStamp = wallFrame(g, 'right', PLAN_B);
-  const stoneHex = PAL.limestoneTrim;
-  const trimHex = PAL.wetLimestone;
-  const jointHex = PAL.foundationStone;
-  const crownHex = PAL.crownGold;
 
-  for (const fx of [PLAN_A, PLAN_A + 32, PLAN_B - 32, PLAN_B]) {
-    steppedPier(frontStamp, { center: fx, base: 0, spring: PLATE - 2, half: 3, stone: stoneHex, trim: trimHex });
+  for (const fx of [PLAN_A, PLAN_A + 41, PLAN_B - 41, PLAN_B]) {
+    steppedPier(frontStamp, { center: fx, base: 0, spring: PLATE - 3, half: 4, stone: trimStone, trim: wetStone });
   }
-  for (const rx of [PLAN_A, PLAN_A + 32, PLAN_B - 32, PLAN_B]) {
-    steppedPier(rearStamp, { center: rx, base: 0, spring: PLATE - 2, half: 3, stone: stoneHex, trim: trimHex });
+  for (const rx of [PLAN_A, PLAN_A + 41, PLAN_B - 41, PLAN_B]) {
+    steppedPier(rearStamp, { center: rx, base: 0, spring: PLATE - 3, half: 4, stone: trimStone, trim: wetStone });
   }
-  for (const lz of [PLAN_C, PLAN_C + 28, PLAN_D - 28, PLAN_D]) {
-    steppedPier(leftStamp, { center: lz, base: 0, spring: PLATE - 2, half: 3, stone: stoneHex, trim: trimHex });
+  for (const lz of [PLAN_C, PLAN_C + 36, PLAN_D - 36, PLAN_D]) {
+    steppedPier(leftStamp, { center: lz, base: 0, spring: PLATE - 3, half: 4, stone: trimStone, trim: wetStone });
   }
-  for (const rz of [PLAN_C, PLAN_C + 28, PLAN_D - 28, PLAN_D]) {
-    steppedPier(rightStamp, { center: rz, base: 0, spring: PLATE - 2, half: 3, stone: stoneHex, trim: trimHex });
+  for (const rz of [PLAN_C, PLAN_C + 36, PLAN_D - 36, PLAN_D]) {
+    steppedPier(rightStamp, { center: rz, base: 0, spring: PLATE - 3, half: 4, stone: trimStone, trim: wetStone });
   }
 
   // =========================================================================
   // 4. UNOBSTRUCTED CLEARBOX PORTALS (ZERO GLASS IN PASSAGES) & CROWNED ARCH
   // =========================================================================
-  // Main South Crowned Entrance Portal (x = 68..92, y = 10..42, 1.92m x 2.56m)
-  g.clearBox(MID_X - 12, FLOOR1_TOP, PLAN_D - WALL_T - 2, MID_X + 12, FLOOR1_TOP + 32, PLAN_D + 6);
+  // Main South Crowned Entrance Portal (x = 87..117, y = 12..54, 1.875m x 2.625m)
+  g.clearBox(MID_X - 15, FLOOR1_TOP, PLAN_D - WALL_T - 2, MID_X + 15, FLOOR1_TOP + 42, PLAN_D + 7);
   archRing(frontStamp, {
     center: MID_X,
-    spring: FLOOR1_TOP + 22,
-    radius: 12,
-    thickness: 4,
-    depth: 5,
-    stone: stoneHex,
-    joint: jointHex,
-    key: crownHex,
+    spring: FLOOR1_TOP + 28,
+    radius: 15,
+    thickness: 5,
+    depth: 6,
+    stone: trimStone,
+    joint: darkStone,
+    key: crownGold,
   });
   // Gilded Sunken Crown relief crest above South 2F balcony lintel
-  fillBox(g, MID_X - 10, PLATE - 9, PLAN_D + 1, MID_X + 10, PLATE - 7, PLAN_D + 3, crownGold, MAT_METAL);
-  for (const cx of [MID_X - 8, MID_X, MID_X + 8]) {
-    fillBox(g, cx - 2, PLATE - 6, PLAN_D + 1, cx + 2, PLATE - 3, PLAN_D + 3, crownGold, MAT_METAL);
+  fillBox(g, MID_X - 13, PLATE - 12, PLAN_D + 1, MID_X + 13, PLATE - 9, PLAN_D + 4, crownGold, MAT_METAL);
+  for (const cx of [MID_X - 10, MID_X, MID_X + 10]) {
+    fillBox(g, cx - 2, PLATE - 8, PLAN_D + 1, cx + 2, PLATE - 4, PLAN_D + 4, crownGold, MAT_METAL);
   }
 
-  // North-East Service Postern Doorway (x = 114..124, y = 10..36, 0.88m..1.0m -> make 1.28m = 16 cells!)
-  g.clearBox(112, FLOOR1_TOP, PLAN_C - 3, 126, FLOOR1_TOP + 28, PLAN_C + WALL_T + 2);
-  fillBox(g, 110, FLOOR1_TOP, PLAN_C - 1, 111, FLOOR1_TOP + 29, PLAN_C + 1, trimStone);
-  fillBox(g, 127, FLOOR1_TOP, PLAN_C - 1, 128, FLOOR1_TOP + 29, PLAN_C + 1, trimStone);
-  fillBox(g, 110, FLOOR1_TOP + 29, PLAN_C - 2, 128, FLOOR1_TOP + 31, PLAN_C + 1, trimStone);
+  // North-East Service Postern Doorway (x = 144..162, y = 12..48)
+  g.clearBox(144, FLOOR1_TOP, PLAN_C - 4, 162, FLOOR1_TOP + 36, PLAN_C + WALL_T + 2);
+  fillBox(g, 141, FLOOR1_TOP, PLAN_C - 1, 143, FLOOR1_TOP + 37, PLAN_C + 1, trimStone);
+  fillBox(g, 163, FLOOR1_TOP, PLAN_C - 1, 165, FLOOR1_TOP + 37, PLAN_C + 1, trimStone);
+  fillBox(g, 141, FLOOR1_TOP + 37, PLAN_C - 2, 165, FLOOR1_TOP + 40, PLAN_C + 1, trimStone);
 
   // =========================================================================
   // 5. 2F GALLERY SLAB, ATRIUM VOID, BALCONY & CONTINUOUS 1:2 SWITCHBACK STAIR
   // =========================================================================
   fillBox(g, PLAN_A + WALL_T, FLOOR2_SLAB_Y0, PLAN_C + WALL_T, PLAN_B - WALL_T, FLOOR2_SLAB_Y1, PLAN_D - WALL_T, flagstone);
-  // Central atrium void over sunken cistern (x = 54..106, z = 44..94)
-  g.clearBox(54, FLOOR2_SLAB_Y0, 44, 106, FLOOR2_SLAB_Y1, 94);
+  // Central atrium void over sunken cistern (x = 68..136, z = 56..120)
+  g.clearBox(68, FLOOR2_SLAB_Y0, 56, 136, FLOOR2_SLAB_Y1, 120);
   // 2F atrium stone balustrades framing the cistern overlook
-  fillBox(g, 52, FLOOR2_TOP, 42, 108, FLOOR2_TOP + 8, 43, trimStone);
-  fillBox(g, 52, FLOOR2_TOP, 95, 108, FLOOR2_TOP + 8, 96, trimStone);
-  fillBox(g, 52, FLOOR2_TOP, 42, 53, FLOOR2_TOP + 8, 96, trimStone);
-  fillBox(g, 107, FLOOR2_TOP, 42, 108, FLOOR2_TOP + 8, 96, trimStone);
+  fillBox(g, 66, FLOOR2_TOP, 54, 138, FLOOR2_TOP + 10, 55, warmTravertine);
+  fillBox(g, 66, FLOOR2_TOP, 121, 138, FLOOR2_TOP + 10, 122, warmTravertine);
+  fillBox(g, 66, FLOOR2_TOP, 54, 67, FLOOR2_TOP + 10, 122, trimStone);
+  fillBox(g, 137, FLOOR2_TOP, 54, 138, FLOOR2_TOP + 10, 122, trimStone);
 
-  // 2F South Overlook Balcony (x = 58..102, z = PLAN_D+1..PLAN_D+9) + clearBox balcony door
-  fillBox(g, 58, FLOOR2_SLAB_Y0, PLAN_D + 1, 102, FLOOR2_SLAB_Y1, PLAN_D + 9, trimStone);
-  fillBox(g, 58, FLOOR2_TOP, PLAN_D + 8, 102, FLOOR2_TOP + 8, PLAN_D + 9, trimStone);
-  fillBox(g, 58, FLOOR2_TOP, PLAN_D + 1, 59, FLOOR2_TOP + 8, PLAN_D + 9, trimStone);
-  fillBox(g, 101, FLOOR2_TOP, PLAN_D + 1, 102, FLOOR2_TOP + 8, PLAN_D + 9, trimStone);
-  // Carve 2F South Balcony Doorway (x = 70..90, y = 50..78, zero glass!)
-  g.clearBox(70, FLOOR2_TOP, PLAN_D - WALL_T - 2, 90, FLOOR2_TOP + 28, PLAN_D + 4);
-  fillBox(g, 68, FLOOR2_TOP, PLAN_D - 1, 69, FLOOR2_TOP + 29, PLAN_D + 1, trimStone);
-  fillBox(g, 91, FLOOR2_TOP, PLAN_D - 1, 92, FLOOR2_TOP + 29, PLAN_D + 1, trimStone);
-  fillBox(g, 68, FLOOR2_TOP + 29, PLAN_D - 1, 92, FLOOR2_TOP + 31, PLAN_D + 2, trimStone);
+  // 2F South Overlook Balcony (x = 74..130, z = PLAN_D+1..PLAN_D+12) + clearBox balcony door
+  fillBox(g, 74, FLOOR2_SLAB_Y0, PLAN_D + 1, 130, FLOOR2_SLAB_Y1, PLAN_D + 12, trimStone);
+  fillBox(g, 74, FLOOR2_TOP, PLAN_D + 10, 130, FLOOR2_TOP + 10, PLAN_D + 12, warmTravertine);
+  fillBox(g, 74, FLOOR2_TOP, PLAN_D + 1, 76, FLOOR2_TOP + 10, PLAN_D + 12, trimStone);
+  fillBox(g, 128, FLOOR2_TOP, PLAN_D + 1, 130, FLOOR2_TOP + 10, PLAN_D + 12, trimStone);
+  // Carve 2F South Balcony Doorway (x = 90..114, y = 64..100, zero glass!)
+  g.clearBox(90, FLOOR2_TOP, PLAN_D - WALL_T - 2, 114, FLOOR2_TOP + 36, PLAN_D + 5);
+  fillBox(g, 87, FLOOR2_TOP, PLAN_D - 1, 89, FLOOR2_TOP + 37, PLAN_D + 1, trimStone);
+  fillBox(g, 115, FLOOR2_TOP, PLAN_D - 1, 117, FLOOR2_TOP + 37, PLAN_D + 1, trimStone);
+  fillBox(g, 87, FLOOR2_TOP + 37, PLAN_D - 1, 117, FLOOR2_TOP + 40, PLAN_D + 2, trimStone);
 
-  // Continuous Even-Aligned 1:2 Switchback Stone Staircase in West Bay (x = 22..44, z = 22..72)
-  // Clear stairwell opening in 2F slab (leaving z >= 72 uncut for smooth 2F exit!)
-  g.clearBox(22, FLOOR2_SLAB_Y0, 22, 44, FLOOR2_SLAB_Y1, 71);
-  // Flight 1 (West outer lane x=22..32): climbs North from z=71 (y=11) to z=32 (y=30)
-  for (let s = 0; s < 20; s += 1) {
+  // Continuous Even-Aligned 1:2 Switchback Stone Staircase in West Bay (x = 28..56, z = 29..91)
+  // Clear stairwell opening in 2F slab (leaving z >= 92 uncut for smooth 2F exit!)
+  g.clearBox(28, FLOOR2_SLAB_Y0, 29, 56, FLOOR2_SLAB_Y1, 91);
+  // Flight 1 (West outer lane x=28..41): 26 steps climbing North from z=91 (y=13) to z=40 (y=38)
+  for (let s = 0; s < 26; s += 1) {
     const sy = FLOOR1_TOP + 1 + s;
-    const sz1 = 71 - s * 2;
+    const sz1 = 91 - s * 2;
     const sz0 = sz1 - 1;
-    fillBox(g, 22, FLOOR1_TOP, sz0, 32, sy, sz1, s % 2 === 0 ? wetStone : trimStone);
+    fillBox(g, 28, FLOOR1_TOP, sz0, 41, sy, sz1, s % 2 === 0 ? wetStone : trimStone);
   }
-  // Mid-Landing (x = 22..44, z = 22..31, y = 29..30, supported to 1F floor)
-  fillBox(g, 22, FLOOR1_TOP, 22, 44, 30, 31, wetStone);
-  fillBox(g, 22, 30, 22, 44, 30, 31, trimStone);
-  // Flight 2 (East inner lane x=34..44): climbs South from z=32 (y=31) to z=71 (y=50)
-  for (let s = 0; s < 20; s += 1) {
-    const sy = 31 + s;
-    const sz0 = 32 + s * 2;
+  // Mid-Landing (x = 28..56, z = 29..39, y = 12..38)
+  fillBox(g, 28, FLOOR1_TOP, 29, 56, 37, 39, wetStone);
+  fillBox(g, 28, 38, 29, 56, 38, 39, trimStone);
+  // Flight 2 (East inner lane x=43..56): 26 steps climbing South from z=40 (y=39) to z=91 (y=64)
+  for (let s = 0; s < 26; s += 1) {
+    const sy = 39 + s;
+    const sz0 = 40 + s * 2;
     const sz1 = sz0 + 1;
-    fillBox(g, 34, FLOOR1_TOP, sz0, 44, sy, sz1, s % 2 === 0 ? wetStone : trimStone);
+    fillBox(g, 43, FLOOR1_TOP, sz0, 56, sy, sz1, s % 2 === 0 ? wetStone : trimStone);
   }
-  // 2F stairwell guardrails seated on uncut 2F slab (keeping Flight 2 exit x=34..44, z=72 open)
-  fillBox(g, 45, FLOOR2_TOP, 22, 46, FLOOR2_TOP + 8, 72, trimStone);
-  fillBox(g, 22, FLOOR2_TOP, 72, 33, FLOOR2_TOP + 8, 73, trimStone);
+  // 2F stairwell guardrails seated on uncut 2F slab (keeping Flight 2 exit x=43..56, z=92 open)
+  fillBox(g, 57, FLOOR2_TOP, 29, 59, FLOOR2_TOP + 10, 92, trimStone);
+  fillBox(g, 28, FLOOR2_TOP, 92, 42, FLOOR2_TOP + 10, 94, trimStone);
 
   // =========================================================================
   // 6. INTERIOR COLONNADE, SLUICE GATE FRAME, GAUGE PILLAR & ENCLAVE FURNISHINGS
   // =========================================================================
-  // 8 Full-Height Colonnade Pillars framing the sunken cistern & supporting 2F atrium
   for (const [cx, cz] of [
-    [BASIN_X0 - 2, BASIN_Z0 - 2],
-    [BASIN_X1 + 2, BASIN_Z0 - 2],
-    [BASIN_X0 - 2, MID_Z],
-    [BASIN_X1 + 2, MID_Z],
-    [BASIN_X0 - 2, BASIN_Z1 + 2],
-    [BASIN_X1 + 2, BASIN_Z1 + 2],
+    [BASIN_X0 - 3, BASIN_Z0 - 3],
+    [BASIN_X1 + 3, BASIN_Z0 - 3],
+    [BASIN_X0 - 3, MID_Z],
+    [BASIN_X1 + 3, MID_Z],
+    [BASIN_X0 - 3, BASIN_Z1 + 3],
+    [BASIN_X1 + 3, BASIN_Z1 + 3],
   ]) {
-    fillBox(g, cx - 2, FLOOR1_TOP, cz - 2, cx + 2, FLOOR1_TOP + 4, cz + 2, trimStone);
-    fillBox(g, cx - 1, FLOOR1_TOP + 5, cz - 1, cx + 1, PLATE - 5, cz + 1, wallStone);
-    fillBox(g, cx - 2, PLATE - 4, cz - 2, cx + 2, PLATE - 1, cz + 2, crownGold, MAT_METAL);
+    fillBox(g, cx - 3, FLOOR1_TOP, cz - 3, cx + 3, FLOOR1_TOP + 5, cz + 3, trimStone);
+    fillBox(g, cx - 2, FLOOR1_TOP + 6, cz - 2, cx + 2, PLATE - 6, cz + 2, wallStone);
+    fillBox(g, cx - 3, PLATE - 5, cz - 3, cx + 3, PLATE - 1, cz + 3, crownGold, MAT_METAL);
   }
 
   // Hydrological Depth Gauge Pillar rising from sunken cistern floor
-  fillBox(g, MID_X - 2, BASIN_FLOOR_Y, BASIN_Z0 + 8, MID_X + 2, FLOOR1_TOP + 22, BASIN_Z0 + 12, trimStone);
-  for (let my = BASIN_FLOOR_Y + 4; my <= FLOOR1_TOP + 18; my += 5) {
-    fillBox(g, MID_X - 3, my, BASIN_Z0 + 7, MID_X + 3, my, BASIN_Z0 + 13, bronze, MAT_METAL);
+  fillBox(g, MID_X - 3, BASIN_FLOOR_Y, BASIN_Z0 + 10, MID_X + 3, FLOOR1_TOP + 28, BASIN_Z0 + 16, trimStone);
+  for (let my = BASIN_FLOOR_Y + 6; my <= FLOOR1_TOP + 24; my += 6) {
+    fillBox(g, MID_X - 4, my, BASIN_Z0 + 9, MID_X + 4, my + 1, BASIN_Z0 + 17, bronze, MAT_METAL);
   }
-  fillBox(g, MID_X - 1, FLOOR1_TOP + 23, BASIN_Z0 + 9, MID_X + 1, FLOOR1_TOP + 27, BASIN_Z0 + 11, crownGold, MAT_METAL);
+  fillBox(g, MID_X - 2, FLOOR1_TOP + 29, BASIN_Z0 + 11, MID_X + 2, FLOOR1_TOP + 34, BASIN_Z0 + 15, crownGold, MAT_METAL);
 
   // North Interior Bronze Sluice Gate Frame & Vertical Screw-Spindle (wheel is separate kinetic child!)
-  const slZ = 28;
-  fillBox(g, MID_X - 9, FLOOR1_TOP - 2, slZ, MID_X + 9, FLOOR1_TOP + 14, slZ + 1, verdigris, MAT_METAL);
-  fillBox(g, MID_X - 11, FLOOR1_TOP, slZ - 1, MID_X - 9, FLOOR1_TOP + 32, slZ + 2, bronze, MAT_METAL);
-  fillBox(g, MID_X + 9, FLOOR1_TOP, slZ - 1, MID_X + 11, FLOOR1_TOP + 32, slZ + 2, bronze, MAT_METAL);
-  fillBox(g, MID_X - 11, FLOOR1_TOP + 30, slZ - 1, MID_X + 11, FLOOR1_TOP + 33, slZ + 2, bronze, MAT_METAL);
-  fillBox(g, MID_X - 1, FLOOR1_TOP + 15, slZ, MID_X + 1, FLOOR1_TOP + 38, slZ + 1, crownGold, MAT_METAL);
+  const slZ = 36;
+  fillBox(g, MID_X - 11, FLOOR1_TOP - 3, slZ, MID_X + 11, FLOOR1_TOP + 18, slZ + 2, verdigris, MAT_METAL);
+  fillBox(g, MID_X - 14, FLOOR1_TOP, slZ - 1, MID_X - 11, FLOOR1_TOP + 41, slZ + 3, bronze, MAT_METAL);
+  fillBox(g, MID_X + 11, FLOOR1_TOP, slZ - 1, MID_X + 14, FLOOR1_TOP + 41, slZ + 3, bronze, MAT_METAL);
+  fillBox(g, MID_X - 14, FLOOR1_TOP + 38, slZ - 1, MID_X + 14, FLOOR1_TOP + 42, slZ + 3, bronze, MAT_METAL);
+  fillBox(g, MID_X - 1, FLOOR1_TOP + 19, slZ, MID_X + 1, FLOOR1_TOP + 48, slZ + 2, crownGold, MAT_METAL);
 
   if (!isLod1) {
-    // East 1F Relic & Water Barter Counter (x = 132..144, z = 62..82)
-    fillBox(g, 134, FLOOR1_TOP, 62, 142, FLOOR1_TOP + 9, 82, timberDark);
-    fillBox(g, 133, FLOOR1_TOP + 10, 61, 143, FLOOR1_TOP + 11, 83, trimStone);
-    // Warm lantern resting flush on barter counter (y = FLOOR1_TOP + 12)
-    fillBox(g, 137, FLOOR1_TOP + 12, 71, 139, FLOOR1_TOP + 14, 73, PAL.glowAmber, MAT_GLOW);
+    // East 1F Relic & Water Barter Counter (x = 171..183, z = 79..105)
+    fillBox(g, 172, FLOOR1_TOP, 79, 182, FLOOR1_TOP + 11, 105, timberDark);
+    fillBox(g, 170, FLOOR1_TOP + 12, 78, 183, FLOOR1_TOP + 14, 106, trimStone);
+    fillBox(g, 175, FLOOR1_TOP + 15, 90, 178, FLOOR1_TOP + 18, 93, PAL.glowAmber, MAT_GLOW);
 
-    // West 1F Warden Rest Bunk inside West Alcove (x = 10..20, z = 60..74)
-    fillBox(g, 10, FLOOR1_TOP, 60, 20, FLOOR1_TOP + 4, 74, timberMid);
-    fillBox(g, 11, FLOOR1_TOP + 5, 61, 19, FLOOR1_TOP + 6, 73, PAL.parchment);
+    // West 1F Warden Rest Bunk inside West Alcove (x = 13..26, z = 77..95)
+    fillBox(g, 13, FLOOR1_TOP, 77, 26, FLOOR1_TOP + 5, 95, timberMid);
+    fillBox(g, 14, FLOOR1_TOP + 6, 78, 25, FLOOR1_TOP + 8, 94, parchmentFn);
 
-    // 2F East Archive Scriptorium Shelves & 16-Slot Supply Chest (x = 126..138, z = 54..90)
-    fillBox(g, 134, FLOOR2_TOP, 54, 139, FLOOR2_TOP + 22, 66, timberDark);
-    fillBox(g, 134, FLOOR2_TOP, 82, 139, FLOOR2_TOP + 22, 94, timberDark);
-    for (const sy of [FLOOR2_TOP + 5, FLOOR2_TOP + 12, FLOOR2_TOP + 18]) {
-      fillBox(g, 133, sy, 56, 134, sy + 2, 64, PAL.parchment);
-      fillBox(g, 133, sy, 84, 134, sy + 2, 92, PAL.parchment);
+    // 2F East Archive Scriptorium Shelves & 16-Slot Supply Chest
+    fillBox(g, 171, FLOOR2_TOP, 69, 178, FLOOR2_TOP + 28, 84, timberDark);
+    fillBox(g, 171, FLOOR2_TOP, 105, 178, FLOOR2_TOP + 28, 120, timberDark);
+    for (const sy of [FLOOR2_TOP + 6, FLOOR2_TOP + 15, FLOOR2_TOP + 23]) {
+      fillBox(g, 170, sy, 71, 172, sy + 3, 82, parchmentFn);
+      fillBox(g, 170, sy, 107, 172, sy + 3, 118, parchmentFn);
     }
-    // 16-slot vaulted supply chest (x = 130..138, z = 70..78)
-    fillBox(g, 130, FLOOR2_TOP, 70, 138, FLOOR2_TOP + 7, 78, timberDark);
-    fillBox(g, 130, FLOOR2_TOP + 4, 70, 138, FLOOR2_TOP + 5, 78, bronze, MAT_METAL);
+    fillBox(g, 166, FLOOR2_TOP, 90, 176, FLOOR2_TOP + 9, 100, timberDark);
+    fillBox(g, 166, FLOOR2_TOP + 5, 90, 176, FLOOR2_TOP + 6, 100, bronze, MAT_METAL);
   }
 
   // =========================================================================
   // 7. RECESSED ARCHED CLERESTORY WINDOWS ACROSS ALL 4 FACADES (14 glassPanes)
   // =========================================================================
   const wOpts = { trimFn: trimStone, wetFn: wetStone, bronzeFn: bronze, verdigrisFn: verdigris, glassSpecs, isLod1 };
-  // South facade (2 on 1F flanking portal + 2 on 2F flanking balcony)
-  for (const wx of [PLAN_A + 16, PLAN_B - 16]) {
-    carveWindowZ(g, { ...wOpts, zWall: PLAN_D, wx, wy: FLOOR1_TOP + 12, dirZ: 1, halfW: 6, height: 16 });
-    carveWindowZ(g, { ...wOpts, zWall: PLAN_D, wx, wy: FLOOR2_TOP + 12, dirZ: 1, halfW: 6, height: 16 });
+  for (const wx of [PLAN_A + 20, PLAN_B - 20]) {
+    carveWindowZ(g, { ...wOpts, zWall: PLAN_D, wx, wy: FLOOR1_TOP + 15, dirZ: 1, halfW: 8, height: 20 });
+    carveWindowZ(g, { ...wOpts, zWall: PLAN_D, wx, wy: FLOOR2_TOP + 15, dirZ: 1, halfW: 8, height: 20 });
   }
-  // North facade (2 on 2F)
-  for (const wx of [PLAN_A + 16, PLAN_B - 16]) {
-    carveWindowZ(g, { ...wOpts, zWall: PLAN_C, wx, wy: FLOOR2_TOP + 12, dirZ: -1, halfW: 6, height: 16 });
+  for (const wx of [PLAN_A + 20, PLAN_B - 20]) {
+    carveWindowZ(g, { ...wOpts, zWall: PLAN_C, wx, wy: FLOOR2_TOP + 15, dirZ: -1, halfW: 8, height: 20 });
   }
-  // West facade (3 on 2F clear of West wing roof)
-  for (const wz of [PLAN_C + 14, MID_Z, PLAN_D - 14]) {
-    carveWindowX(g, { ...wOpts, xWall: PLAN_A, wy: FLOOR2_TOP + 12, wz, dirX: -1, halfD: 6, height: 16 });
+  for (const wz of [PLAN_C + 18, MID_Z, PLAN_D - 18]) {
+    carveWindowX(g, { ...wOpts, xWall: PLAN_A, wy: FLOOR2_TOP + 15, wz, dirX: -1, halfD: 8, height: 20 });
   }
-  // East facade (3 on 2F clear of East wing roof)
-  for (const wz of [PLAN_C + 14, MID_Z, PLAN_D - 14]) {
-    carveWindowX(g, { ...wOpts, xWall: PLAN_B, wy: FLOOR2_TOP + 12, wz, dirX: 1, halfD: 6, height: 16 });
+  for (const wz of [PLAN_C + 18, MID_Z, PLAN_D - 18]) {
+    carveWindowX(g, { ...wOpts, xWall: PLAN_B, wy: FLOOR2_TOP + 15, wz, dirX: 1, halfD: 8, height: 20 });
   }
 
   // =========================================================================
   // 8. SOLID IMPERIAL BARREL-VAULT ROOF & CLERESTORY LANTERN MONITOR
   // =========================================================================
-  const overX = 5;
-  const overZ = 5;
-  const vaultRise = 28;
+  const overX = 6;
+  const overZ = 6;
+  const vaultRise = 36;
 
   function vaultY(z) {
     const dist = Math.abs(z - MID_Z);
@@ -927,12 +924,14 @@ function sculptComplex(g, glassSpecs, isLod1) {
     const low = Math.min(h - 3, vaultY(z - 1) - 1, vaultY(z + 1) - 1);
     const isEave = z === PLAN_C - overZ || z === PLAN_D + overZ;
     for (let x = PLAN_A - overX; x <= PLAN_B + overX; x += 1) {
-      const isRib = (x - PLAN_A) % 24 === 0 || x === PLAN_A - overX || x === PLAN_B + overX;
+      const isRib = (x - PLAN_A) % 30 === 0 || x === PLAN_A - overX || x === PLAN_B + overX;
       for (let y = low; y <= h; y += 1) {
         if (isRib) {
           g.set(x, y, z, verdigris(x, y, z), MAT_METAL);
         } else if (isEave) {
           g.set(x, y, z, trimStone(x, y, z));
+        } else if (((z - PLAN_C) >> 2) % 2 === 0) {
+          g.set(x, y, z, agedVaultTile(x, y, z));
         } else {
           g.set(x, y, z, vaultStone(x, y, z));
         }
@@ -948,36 +947,35 @@ function sculptComplex(g, glassSpecs, isLod1) {
   }
 
   // Raised Central Clerestory Monitor (+2 glassPanes -> 14 total)
-  const monX0 = MID_X - 20;
-  const monX1 = MID_X + 20;
-  const monZ0 = MID_Z - 10;
-  const monZ1 = MID_Z + 10;
-  const monY0 = PLATE + 24;
-  const monY1 = PLATE + 38;
+  const monX0 = MID_X - 26;
+  const monX1 = MID_X + 26;
+  const monZ0 = MID_Z - 13;
+  const monZ1 = MID_Z + 13;
+  const monY0 = PLATE + 30;
+  const monY1 = PLATE + 48;
   fillBox(g, monX0, monY0, monZ0, monX1, monY1, monZ1, trimStone);
-  g.clearBox(monX0 + 4, monY0 + 2, monZ0 - 1, monX1 - 4, monY1 - 2, monZ1 + 1);
-  // Warm interior lantern core inside monitor (emissive_glow >= 2x2x2)
-  fillBox(g, MID_X - 2, monY0 + 2, MID_Z - 2, MID_X + 2, monY0 + 8, MID_Z + 2, PAL.glowCyan, MAT_GLOW);
-  fillBox(g, monX0 - 2, monY1 + 1, monZ0 - 2, monX1 + 2, monY1 + 3, monZ1 + 2, verdigris, MAT_METAL);
+  g.clearBox(monX0 + 5, monY0 + 3, monZ0 - 1, monX1 - 5, monY1 - 3, monZ1 + 1);
+  fillBox(g, MID_X - 3, monY0 + 3, MID_Z - 3, MID_X + 3, monY0 + 10, MID_Z + 3, PAL.glowCyan, MAT_GLOW);
+  fillBox(g, monX0 - 3, monY1 + 1, monZ0 - 3, monX1 + 3, monY1 + 4, monZ1 + 3, verdigris, MAT_METAL);
   // Finial mast base supporting the separate rotating crown weathervane
-  fillBox(g, MID_X - 1, monY1 + 4, MID_Z - 1, MID_X + 1, 134, MID_Z + 1, crownGold, MAT_METAL);
+  fillBox(g, MID_X - 1, monY1 + 5, MID_Z - 1, MID_X + 1, 171, MID_Z + 1, crownGold, MAT_METAL);
 
   glassSpecs.push(
     {
       cellX: MID_X + 0.5,
-      cellY: monY0 + 7.5,
+      cellY: monY0 + 9.5,
       cellZ: monZ1 - 0.5,
-      wCells: 30,
-      hCells: 9,
+      wCells: 38,
+      hCells: 11,
       rot: [0, 0, 0],
       tint: 0xcbe8f0,
     },
     {
       cellX: MID_X + 0.5,
-      cellY: monY0 + 7.5,
+      cellY: monY0 + 9.5,
       cellZ: monZ0 + 0.5,
-      wCells: 30,
-      hCells: 9,
+      wCells: 38,
+      hCells: 11,
       rot: [0, +Math.PI.toFixed(6), 0],
       tint: 0xcbe8f0,
     },
@@ -986,65 +984,62 @@ function sculptComplex(g, glassSpecs, isLod1) {
   // =========================================================================
   // 9. BRONZE NIGHT SCONCES (emissive_glow >= 2x2x2) & BANNER WALL BRACKETS
   // =========================================================================
-  placeBronzeSconce(g, MID_X - 16, FLOOR1_TOP + 22, PLAN_D + 2, bronze, verdigris, PAL.glowCyan);
-  placeBronzeSconce(g, MID_X + 16, FLOOR1_TOP + 22, PLAN_D + 2, bronze, verdigris, PAL.glowCyan);
-  placeBronzeSconce(g, PLAN_A + 32, FLOOR2_TOP + 18, PLAN_D + 2, bronze, verdigris, PAL.glowAmber);
-  placeBronzeSconce(g, PLAN_B - 32, FLOOR2_TOP + 18, PLAN_D + 2, bronze, verdigris, PAL.glowAmber);
-  placeBronzeSconce(g, MID_X, FLOOR2_TOP + 18, PLAN_C - 2, bronze, verdigris, PAL.glowCyan);
-  placeBronzeSconce(g, PLAN_A - 2, FLOOR2_TOP + 18, MID_Z, bronze, verdigris, PAL.glowCyan);
-  placeBronzeSconce(g, PLAN_B + 2, FLOOR2_TOP + 18, MID_Z, bronze, verdigris, PAL.glowCyan);
+  placeBronzeSconce(g, MID_X - 20, FLOOR1_TOP + 28, PLAN_D + 3, bronze, verdigris, PAL.glowCyan);
+  placeBronzeSconce(g, MID_X + 20, FLOOR1_TOP + 28, PLAN_D + 3, bronze, verdigris, PAL.glowCyan);
+  placeBronzeSconce(g, PLAN_A + 41, FLOOR2_TOP + 23, PLAN_D + 3, bronze, verdigris, PAL.glowAmber);
+  placeBronzeSconce(g, PLAN_B - 41, FLOOR2_TOP + 23, PLAN_D + 3, bronze, verdigris, PAL.glowAmber);
+  placeBronzeSconce(g, MID_X, FLOOR2_TOP + 23, PLAN_C - 3, bronze, verdigris, PAL.glowCyan);
+  placeBronzeSconce(g, PLAN_A - 3, FLOOR2_TOP + 23, MID_Z, bronze, verdigris, PAL.glowCyan);
+  placeBronzeSconce(g, PLAN_B + 3, FLOOR2_TOP + 23, MID_Z, bronze, verdigris, PAL.glowCyan);
 
   // Solid iron banner brackets anchoring all 10 clothParts
-  for (const bx of [PLAN_A + 32, PLAN_B - 32]) {
-    fillBox(g, bx - 4, PLATE - 7, PLAN_D + 1, bx + 4, PLATE - 6, PLAN_D + 4, bronze, MAT_METAL);
-    fillBox(g, bx - 4, PLATE - 7, PLAN_C - 4, bx + 4, PLATE - 6, PLAN_C - 1, bronze, MAT_METAL);
+  for (const bx of [PLAN_A + 41, PLAN_B - 41]) {
+    fillBox(g, bx - 5, PLATE - 9, PLAN_D + 1, bx + 5, PLATE - 8, PLAN_D + 5, bronze, MAT_METAL);
+    fillBox(g, bx - 5, PLATE - 9, PLAN_C - 5, bx + 5, PLATE - 8, PLAN_C - 1, bronze, MAT_METAL);
   }
-  for (const bx of [MID_X - 18, MID_X + 18]) {
-    fillBox(g, bx - 3, PLATE - 11, PLAN_D + 1, bx + 3, PLATE - 10, PLAN_D + 4, bronze, MAT_METAL);
+  for (const bx of [MID_X - 23, MID_X + 23]) {
+    fillBox(g, bx - 4, PLATE - 14, PLAN_D + 1, bx + 4, PLATE - 13, PLAN_D + 5, bronze, MAT_METAL);
   }
-  for (const bz of [PLAN_C + 28, PLAN_D - 28]) {
-    fillBox(g, PLAN_A - 4, PLATE - 7, bz - 4, PLAN_A - 1, PLATE - 6, bz + 4, bronze, MAT_METAL);
-    fillBox(g, PLAN_B + 1, PLATE - 7, bz - 4, PLAN_B + 4, PLATE - 6, bz + 4, bronze, MAT_METAL);
+  for (const bz of [PLAN_C + 36, PLAN_D - 36]) {
+    fillBox(g, PLAN_A - 5, PLATE - 9, bz - 5, PLAN_A - 1, PLATE - 8, bz + 5, bronze, MAT_METAL);
+    fillBox(g, PLAN_B + 1, PLATE - 9, bz - 5, PLAN_B + 5, PLATE - 8, bz + 5, bronze, MAT_METAL);
   }
 
   // Final pass guaranteeing both doorways stay 100% clear
-  g.clearBox(MID_X - 12, FLOOR1_TOP, PLAN_D - WALL_T - 2, MID_X + 12, FLOOR1_TOP + 32, PLAN_D + 6);
-  g.clearBox(112, FLOOR1_TOP, PLAN_C - 3, 126, FLOOR1_TOP + 28, PLAN_C + WALL_T + 2);
+  g.clearBox(MID_X - 15, FLOOR1_TOP, PLAN_D - WALL_T - 2, MID_X + 15, FLOOR1_TOP + 42, PLAN_D + 7);
+  g.clearBox(144, FLOOR1_TOP, PLAN_C - 4, 162, FLOOR1_TOP + 36, PLAN_C + WALL_T + 2);
 }
 
 function sculptSluiceWheelGrid() {
-  const wg = new VoxelCraftGrid(18, 18, 8, { voxelSizeMeters: VS });
+  const wg = new VoxelCraftGrid(24, 24, 10, { voxelSizeMeters: VS });
   const bronze = paint('metal', PAL.bronze);
   const gold = paint('metal', PAL.crownGold);
-  const cx = 9;
-  const cy = 9;
+  const cx = 12;
+  const cy = 12;
   const cz = 4;
-  // Rim ring (radius 6..7)
-  for (let y = 1; y <= 16; y += 1) {
-    for (let x = 1; x <= 16; x += 1) {
+  for (let y = 2; y <= 22; y += 1) {
+    for (let x = 2; x <= 22; x += 1) {
       const r = Math.hypot(x - cx, y - cy);
-      if (r >= 5.5 && r <= 7.2) {
+      if (r >= 7.0 && r <= 9.2) {
         wg.set(x, y, cz, bronze(x, y, cz), MAT_METAL);
         wg.set(x, y, cz + 1, bronze(x, y, cz + 1), MAT_METAL);
       }
     }
   }
-  // Cross spokes & central hub
-  fillBox(wg, 3, cy - 1, cz, 15, cy + 1, cz + 1, bronze, MAT_METAL);
-  fillBox(wg, cx - 1, 3, cz, cx + 1, 15, cz + 1, bronze, MAT_METAL);
-  fillBox(wg, cx - 2, cy - 2, cz - 1, cx + 2, cy + 2, cz + 2, gold, MAT_METAL);
+  fillBox(wg, 4, cy - 1, cz, 20, cy + 1, cz + 1, bronze, MAT_METAL);
+  fillBox(wg, cx - 1, 4, cz, cx + 1, 20, cz + 1, bronze, MAT_METAL);
+  fillBox(wg, cx - 3, cy - 3, cz - 1, cx + 3, cy + 3, cz + 2, gold, MAT_METAL);
   return wg;
 }
 
 function sculptCrownVaneGrid() {
-  const vg = new VoxelCraftGrid(16, 10, 6, { voxelSizeMeters: VS });
+  const vg = new VoxelCraftGrid(20, 14, 8, { voxelSizeMeters: VS });
   const gold = paint('metal', PAL.crownGold);
   const verdigris = paint('metal', PAL.verdigris);
-  // Central spindle & Sunken-Crown arrow bar
-  fillBox(vg, 7, 1, 2, 8, 8, 3, gold, MAT_METAL);
-  fillBox(vg, 1, 4, 2, 14, 5, 3, gold, MAT_METAL);
-  fillBox(vg, 11, 3, 2, 14, 6, 3, verdigris, MAT_METAL);
-  fillBox(vg, 2, 2, 2, 4, 7, 3, gold, MAT_METAL);
+  fillBox(vg, 9, 1, 3, 10, 11, 4, gold, MAT_METAL);
+  fillBox(vg, 1, 5, 3, 18, 7, 4, gold, MAT_METAL);
+  fillBox(vg, 14, 4, 3, 18, 8, 4, verdigris, MAT_METAL);
+  fillBox(vg, 2, 3, 3, 5, 9, 4, gold, MAT_METAL);
   return vg;
 }
 
@@ -1059,7 +1054,6 @@ export function build(id = entryId, ctx = {}) {
 
   effectiveCtx.inspectGrid?.(g, 'root');
 
-  // Align all overlays & movable children strictly to the actual non-empty tight bounding box center
   const mapper = computeTightMapper(g);
 
   const glassPanes = Object.freeze(
@@ -1074,16 +1068,16 @@ export function build(id = entryId, ctx = {}) {
   );
 
   const clothRaw = [
-    { gx: PLAN_A + 32, gy: PLATE - 7, gz: PLAN_D + 4, size: [0.76, 1.95], rot: [0, 0, 0], tint: PAL.bannerNavy, phase: 0.1 },
-    { gx: PLAN_B - 32, gy: PLATE - 7, gz: PLAN_D + 4, size: [0.76, 1.95], rot: [0, 0, 0], tint: PAL.bannerNavy, phase: 0.9 },
-    { gx: MID_X - 18, gy: PLATE - 11, gz: PLAN_D + 4, size: [0.64, 1.65], rot: [0, 0, 0], tint: PAL.bannerGold, phase: 0.5 },
-    { gx: MID_X + 18, gy: PLATE - 11, gz: PLAN_D + 4, size: [0.64, 1.65], rot: [0, 0, 0], tint: PAL.bannerGold, phase: 1.4 },
-    { gx: PLAN_A + 32, gy: PLATE - 7, gz: PLAN_C - 4, size: [0.76, 1.85], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerNavy, phase: 0.3 },
-    { gx: PLAN_B - 32, gy: PLATE - 7, gz: PLAN_C - 4, size: [0.76, 1.85], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerNavy, phase: 1.2 },
-    { gx: PLAN_A - 4, gy: PLATE - 7, gz: PLAN_C + 28, size: [0.72, 1.80], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.canvasCream, phase: 0.6 },
-    { gx: PLAN_A - 4, gy: PLATE - 7, gz: PLAN_D - 28, size: [0.72, 1.80], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.bannerGold, phase: 1.5 },
-    { gx: PLAN_B + 4, gy: PLATE - 7, gz: PLAN_C + 28, size: [0.72, 1.80], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.bannerGold, phase: 0.8 },
-    { gx: PLAN_B + 4, gy: PLATE - 7, gz: PLAN_D - 28, size: [0.72, 1.80], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.canvasCream, phase: 2.0 },
+    { gx: PLAN_A + 41, gy: PLATE - 9, gz: PLAN_D + 5, size: [0.76, 1.95], rot: [0, 0, 0], tint: PAL.bannerNavy, phase: 0.1 },
+    { gx: PLAN_B - 41, gy: PLATE - 9, gz: PLAN_D + 5, size: [0.76, 1.95], rot: [0, 0, 0], tint: PAL.bannerNavy, phase: 0.9 },
+    { gx: MID_X - 23, gy: PLATE - 14, gz: PLAN_D + 5, size: [0.64, 1.65], rot: [0, 0, 0], tint: PAL.bannerGold, phase: 0.5 },
+    { gx: MID_X + 23, gy: PLATE - 14, gz: PLAN_D + 5, size: [0.64, 1.65], rot: [0, 0, 0], tint: PAL.bannerGold, phase: 1.4 },
+    { gx: PLAN_A + 41, gy: PLATE - 9, gz: PLAN_C - 5, size: [0.76, 1.85], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerNavy, phase: 0.3 },
+    { gx: PLAN_B - 41, gy: PLATE - 9, gz: PLAN_C - 5, size: [0.76, 1.85], rot: [0, +Math.PI.toFixed(6), 0], tint: PAL.bannerNavy, phase: 1.2 },
+    { gx: PLAN_A - 5, gy: PLATE - 9, gz: PLAN_C + 36, size: [0.72, 1.80], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.canvasCream, phase: 0.6 },
+    { gx: PLAN_A - 5, gy: PLATE - 9, gz: PLAN_D - 36, size: [0.72, 1.80], rot: [0, -(Math.PI * 0.5).toFixed(6), 0], tint: PAL.bannerGold, phase: 1.5 },
+    { gx: PLAN_B + 5, gy: PLATE - 9, gz: PLAN_C + 36, size: [0.72, 1.80], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.bannerGold, phase: 0.8 },
+    { gx: PLAN_B + 5, gy: PLATE - 9, gz: PLAN_D - 36, size: [0.72, 1.80], rot: [0, +(Math.PI * 0.5).toFixed(6), 0], tint: PAL.canvasCream, phase: 2.0 },
   ];
 
   const clothParts = Object.freeze(
@@ -1102,8 +1096,8 @@ export function build(id = entryId, ctx = {}) {
 
   const builtWaterLayout = createWaterLayout(mapper.toX, mapper.toZ);
 
-  const sluicePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(32), mapper.toZ(31.5)]);
-  const vanePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(136), mapper.toZ(MID_Z + 0.5)]);
+  const sluicePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(41), mapper.toZ(40.5)]);
+  const vanePivot = Object.freeze([mapper.toX(MID_X + 0.5), mapper.toY(174), mapper.toZ(MID_Z + 0.5)]);
   const builtKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: sluicePivot }),
     Object.freeze({ ...kineticParts[1], pivot: vanePivot }),
@@ -1123,12 +1117,10 @@ export function build(id = entryId, ctx = {}) {
     waterLayout: builtWaterLayout,
   });
 
-  // Tag root buffers with buf.name = buf.materialKey
   for (const buf of handle.object3D?.buffers ?? []) {
     if (buf?.materialKey && !buf.name) buf.name = buf.materialKey;
   }
 
-  // Attach the 2 real separable movable child submeshes (strictly local vertices -> ZERO double offset)
   const sluiceChild = buildLocalKineticChild(SLUICE_WHEEL_NODE, sculptSluiceWheelGrid(), sluicePivot, lodLevel);
   const vaneChild = buildLocalKineticChild(CROWN_VANE_NODE, sculptCrownVaneGrid(), vanePivot, lodLevel);
 

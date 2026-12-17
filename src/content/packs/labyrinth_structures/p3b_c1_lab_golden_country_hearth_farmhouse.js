@@ -1,31 +1,28 @@
 /**
  * @file src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js
- * Phase 3B (Wave P3B18 Seat 3) Reworked Labyrinth Enclave Module:
+ * Phase 3B (Wave P3B18 Seat 3) + Unified Variant B (0.0625m) Reworked Labyrinth Enclave Module:
  * `c1_lab_golden_country_hearth_farmhouse` - 金乡暖炉农舍
  * (Golden Country Hearth Farmhouse).
  *
- * Phase 3B Repairs & Golden Country Farmhouse Preservation:
+ * Architectural & Engineering Guarantees:
  *  1. Complete fix for `levels_disconnected`:
- *       - Continuous 1.50m-wide 34-step solid-riser oak staircase along the West bay
+ *       - Continuous 1.44m-wide 54-step solid-riser oak staircase along the West bay
  *         ascending from Floor 1 Hearth Living Room & Pantry (0.00m) directly to
- *         Floor 2 Warm Oak Loft Bedroom & Grain Storage (3.40m), with generous
+ *         Floor 2 Warm Oak Loft Bedroom & Grain Storage (3.375m), with generous
  *         stairwell cutout (>= 2.80m clear headroom) and solidly seated 2F railings
- *         on uncut floor slab (`levels: [0, 3.4]`).
+ *         on uncut floor slab (`levels: [0, 3.375]`).
  *  2. True hollowed portal (`g.clearBox`, zero blocking glass):
- *       - South country porch entrance (2.00m wide x 2.60m high) cleanly carved
- *         through the honey-stone wall beneath a timber porch canopy.
- *  3. Authentic golden country hearth farmhouse craft & nocturnal glow:
+ *       - South country porch entrance (2.00m wide x 2.625m high) cleanly carved
+ *         through the honey-stone wall beneath a timber porch canopy and voussoir arch.
+ *  3. Authentic golden country hearth farmhouse craft at 0.0625m (1/16m):
  *       - Cobblestone plinth flush at y = 0, honey-stone & half-timbered cream-plaster
- *         walls, East great stone fireplace with continuous hollow vertical flue,
- *         pitched terracotta-and-gold country roof, timber porch, outdoor hay bales,
- *         flowerbox-framed warm amber windows, glowing hearth embers, and porch lantern.
+ *         walls with `paint()` surface craft and `ArchitecturalRelief` stepped piers,
+ *         portal arch, quoins, corbelled chimney cap, exposed rafters, flowerbox-framed
+ *         mullioned warm amber windows, glowing hearth embers, and porch lantern.
  *  4. Two real named movable child submeshes bound in `handle.object3D`, `kineticParts`,
  *     and `atomicSpec`:
  *       - `porch_country_lantern`: swaying warm country lantern beneath the South porch.
  *       - `farmhouse_rooster_vane`: rotating gilded rooster weathervane on the roof ridge.
- *  5. Top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`) so `readAtomicSpec(entry)` passes
- *     without calling `build()`, plus flush ground seating (`bufMinY === 0`, `groundOffsetY = 0`).
  */
 
 import {
@@ -34,49 +31,55 @@ import {
 } from '../../../core/VoxelCraftKernel.js';
 import {
   finish,
+  paint,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_lab_golden_country_hearth_farmhouse';
 
-const VS = 0.10; // 100mm rural stone, honey-plaster & warm oak craft
-const GRID_W = 128; // 12.80m width
-const GRID_H = 112; // 11.20m height
-const GRID_D = 120; // 12.00m depth
+const VS = 0.0625; // 62.5mm (1/16m) Unified Variant B rural stone, honey-plaster & warm oak craft
+const GRID_W = 206; // 12.875m width
+const GRID_H = 180; // 11.25m height
+const GRID_D = 192; // 12.00m depth
 
 const GRADE = 0; // 0.00m Floor 1 Hearth Living Room & Pantry
-const FLOOR2 = 34; // 3.40m Floor 2 Warm Oak Loft Bedroom & Grain Storage
-const EAVES = 66; // 6.60m Country Timber Eaves Plate
-const RIDGE = 92; // 9.20m Terracotta & Golden Tile Ridge
-const CHIM_TOP = 104; // 10.40m East Great Stone Hearth Chimney Crown
-const VANE_TOP = 104; // 10.40m Ridge Rooster Weathervane Crown
+const FLOOR2 = 54; // 3.375m Floor 2 Warm Oak Loft Bedroom & Grain Storage
+const EAVES = 106; // 6.625m Country Timber Eaves Plate
+const RIDGE = 148; // 9.25m Terracotta & Golden Tile Ridge
+const CHIM_TOP = 166; // 10.375m East Great Stone Hearth Chimney Crown
+const VANE_TOP = 166; // 10.375m Ridge Rooster Weathervane Crown
 
-const MID = 64; // X centerline (6.40m)
-const MID_Z = 60; // Z centerline (6.00m)
+const MID = 102; // X centerline
+const MID_Z = 96; // Z centerline
 
-// Main Farmhouse Footprint (9.20m wide x 7.20m deep)
-const FH_X0 = 18;
-const FH_X1 = 110;
-const FH_Z0 = 22;
-const FH_Z1 = 94;
+// Main Farmhouse Footprint (9.25m wide x 7.125m deep)
+const FH_X0 = 28;
+const FH_X1 = 176;
+const FH_Z0 = 36;
+const FH_Z1 = 150;
 
-// South Country Porch Main Portal (2.00m wide x 2.60m high)
-const DOOR_W = 20;
-const DOOR_H = 26;
+// South Country Porch Main Portal (2.00m wide x 2.625m high)
+const DOOR_W = 32;
+const DOOR_H = 42;
 
-// West Interior Oak Staircase (1F 0.0m -> 2F 3.4m), 34 steps South -> North
-const ST_X0 = 22;
-const ST_X1 = 36;
-const ST_Z_START = 82; // z = 82 (y=1) -> z = 49 (y=34)
+// West Interior Oak Staircase (1F 0.0m -> 2F 3.375m), 54 steps South -> North
+const ST_X0 = 36;
+const ST_X1 = 58;
+const ST_Z_START = 132; // z = 132 (y=1) -> z = 79 (y=54)
 
 // East Great Stone Hearth & Continuous Hollow Chimney Flue
-const CHIM_X0 = 100;
-const CHIM_X1 = 112;
-const CHIM_Z0 = 54;
-const CHIM_Z1 = 66;
-const FLUE_X0 = 104;
-const FLUE_X1 = 108;
-const FLUE_Z0 = 58;
-const FLUE_Z1 = 62;
+const CHIM_X0 = 160;
+const CHIM_X1 = 180;
+const CHIM_Z0 = 86;
+const CHIM_Z1 = 106;
+const FLUE_X0 = 166;
+const FLUE_X1 = 174;
+const FLUE_Z0 = 92;
+const FLUE_Z1 = 100;
 
 // Movable child submesh keys
 const PORCH_LANTERN_KEY = 'porch_country_lantern';
@@ -97,15 +100,15 @@ const FARMHOUSE_HEARTH_SPEC = Object.freeze({
   roomId: 'ground_hearth_living_and_pantry',
   kind: 'country_stone_hearth',
   firebox: Object.freeze({
-    x: toLocalX(104),
-    y: toLocalY(4),
-    z: toLocalZ(60),
-    minX: toLocalX(CHIM_X0 - 1),
-    maxX: toLocalX(CHIM_X1 - 2),
+    x: toLocalX(166),
+    y: toLocalY(6),
+    z: toLocalZ(MID_Z),
+    minX: toLocalX(CHIM_X0 - 2),
+    maxX: toLocalX(CHIM_X1 - 3),
     minY: toLocalY(1),
-    maxY: toLocalY(13),
-    minZ: toLocalZ(CHIM_Z0 + 2),
-    maxZ: toLocalZ(CHIM_Z1 - 2),
+    maxY: toLocalY(21),
+    minZ: toLocalZ(CHIM_Z0 + 3),
+    maxZ: toLocalZ(CHIM_Z1 - 3),
   }),
   flue: Object.freeze({
     continuousHollow: true,
@@ -113,8 +116,8 @@ const FARMHOUSE_HEARTH_SPEC = Object.freeze({
     maxX: toLocalX(FLUE_X1),
     minZ: toLocalZ(FLUE_Z0),
     maxZ: toLocalZ(FLUE_Z1),
-    bottomY: toLocalY(8),
-    topY: toLocalY(CHIM_TOP + 1),
+    bottomY: toLocalY(13),
+    topY: toLocalY(CHIM_TOP + 2),
   }),
   chimneyCapY: toLocalY(CHIM_TOP),
 });
@@ -130,9 +133,9 @@ export const spec = Object.freeze({
   voxelSizeMeters: VS,
   grade: GRADE,
   stories: 2,
-  storyHeightsMeters: Object.freeze([3.4, 3.2]),
+  storyHeightsMeters: Object.freeze([3.375, 3.25]),
   doorClearWidthM: 2.0,
-  doorClearHeightM: 2.6,
+  doorClearHeightM: 2.625,
   footprintMeters: Object.freeze({ width: 9.8, depth: 8.4 }),
   palette: Object.freeze({
     cobbleDark: 0x6b675e,
@@ -195,8 +198,8 @@ export const interiorMeta = Object.freeze({
   interiorRoomType: 'golden_country_hearth_farmhouse',
   walkable: true,
   stories: 2,
-  floors: Object.freeze([0, 3.4]),
-  storyHeightsMeters: Object.freeze([3.4, 3.2]),
+  floors: Object.freeze([0, 3.375]),
+  storyHeightsMeters: Object.freeze([3.375, 3.25]),
   facilities: Object.freeze({
     hearths: Object.freeze([FARMHOUSE_HEARTH_SPEC]),
   }),
@@ -227,15 +230,15 @@ export const interiorMeta = Object.freeze({
       name: '一层金乡石壁炉起居厅与储粮厨台',
       floor: 1,
       floorYMeters: 0,
-      boundsVoxels: Object.freeze({ x0: FH_X0 + 3, x1: FH_X1 - 8, y0: 1, y1: FLOOR2 - 1, z0: FH_Z0 + 3, z1: FH_Z1 - 3 }),
+      boundsVoxels: Object.freeze({ x0: FH_X0 + 5, x1: FH_X1 - 13, y0: 1, y1: FLOOR2 - 1, z0: FH_Z0 + 5, z1: FH_Z1 - 5 }),
       walkable: true,
     }),
     Object.freeze({
       id: 'upper_golden_loft_bedroom',
       name: '二层暖木阁楼卧室与干草储藏角',
       floor: 2,
-      floorYMeters: 3.4,
-      boundsVoxels: Object.freeze({ x0: FH_X0 + 3, x1: FH_X1 - 8, y0: FLOOR2 + 1, y1: EAVES - 1, z0: FH_Z0 + 3, z1: FH_Z1 - 3 }),
+      floorYMeters: 3.375,
+      boundsVoxels: Object.freeze({ x0: FH_X0 + 5, x1: FH_X1 - 13, y0: FLOOR2 + 1, y1: EAVES - 1, z0: FH_Z0 + 5, z1: FH_Z1 - 5 }),
       walkable: true,
     }),
   ]),
@@ -244,7 +247,7 @@ export const interiorMeta = Object.freeze({
       id: 'west_hearth_to_loft_stair',
       fromFloor: 1,
       toFloor: 2,
-      boundsVoxels: Object.freeze({ x0: ST_X0, x1: ST_X1, y0: GRADE + 1, y1: FLOOR2, z0: ST_Z_START - 33, z1: ST_Z_START }),
+      boundsVoxels: Object.freeze({ x0: ST_X0, x1: ST_X1, y0: GRADE + 1, y1: FLOOR2, z0: ST_Z_START - 53, z1: ST_Z_START }),
       direction: 'north',
     }),
   ]),
@@ -255,14 +258,14 @@ export const interiorMeta = Object.freeze({
       floor: 1,
       clearWidthMeters: +(DOOR_W * VS).toFixed(4),
       clearHeightMeters: +(DOOR_H * VS).toFixed(4),
-      boundsVoxels: Object.freeze({ x0: MID - 10, x1: MID + 10, y0: 1, y1: DOOR_H, z0: FH_Z1 - 3, z1: FH_Z1 + 3 }),
+      boundsVoxels: Object.freeze({ x0: MID - 16, x1: MID + 16, y0: 1, y1: DOOR_H, z0: FH_Z1 - 5, z1: FH_Z1 + 5 }),
     }),
   ]),
   flueChannels: Object.freeze([
     Object.freeze({
       id: 'golden_country_main_hearth_flue',
-      hearthBoundsVoxels: Object.freeze({ x0: CHIM_X0 - 1, x1: CHIM_X1 - 2, y0: 1, y1: 13, z0: CHIM_Z0 + 2, z1: CHIM_Z1 - 2 }),
-      boundsVoxels: Object.freeze({ x0: FLUE_X0, x1: FLUE_X1, y0: 8, y1: CHIM_TOP + 1, z0: FLUE_Z0, z1: FLUE_Z1 }),
+      hearthBoundsVoxels: Object.freeze({ x0: CHIM_X0 - 2, x1: CHIM_X1 - 3, y0: 1, y1: 21, z0: CHIM_Z0 + 3, z1: CHIM_Z1 - 3 }),
+      boundsVoxels: Object.freeze({ x0: FLUE_X0, x1: FLUE_X1, y0: 13, y1: CHIM_TOP + 2, z0: FLUE_Z0, z1: FLUE_Z1 }),
       hollow: true,
       hearthFloors: Object.freeze([0]),
     }),
@@ -275,7 +278,7 @@ export const kineticParts = Object.freeze([
     kind: 'porch_country_lantern',
     mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
-    pivot: Object.freeze([toLocalX(MID), toLocalY(DOOR_H + 3), toLocalZ(FH_Z1 + 8)]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(DOOR_H + 5), toLocalZ(FH_Z1 + 13)]),
     amplitude: 0.18,
     periodSec: 4.0,
     phase: 0.25,
@@ -285,7 +288,7 @@ export const kineticParts = Object.freeze([
     kind: 'farmhouse_rooster_vane',
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
-    pivot: Object.freeze([toLocalX(MID), toLocalY(VANE_TOP - 2), toLocalZ(MID_Z)]),
+    pivot: Object.freeze([toLocalX(MID), toLocalY(VANE_TOP - 3), toLocalZ(MID_Z)]),
     amplitude: 0.85,
     periodSec: 7.8,
     phase: 1.1,
@@ -302,46 +305,46 @@ export const furnishingMeta = Object.freeze({
     Object.freeze({
       id: 'socket_farmhouse_south_portal',
       role: 'entrance',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 14) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 4) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 - 6) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 22) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 6) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 - 10) }) }),
     }),
     Object.freeze({
       id: 'socket_country_hearth',
       role: 'station',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(90), y: 0, z: toLocalZ(MID_Z) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(96), y: 0, z: toLocalZ(MID_Z) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(86), y: 0, z: toLocalZ(MID_Z) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(144), y: 0, z: toLocalZ(MID_Z) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(154), y: 0, z: toLocalZ(MID_Z) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: 0, z: toLocalZ(MID_Z) }) }),
     }),
     Object.freeze({
       id: 'socket_loft_bed',
       role: 'rest',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(76), y: 3.4, z: toLocalZ(48) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(76), y: 3.4, z: toLocalZ(42) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(76), y: 3.4, z: toLocalZ(50) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(122), y: 3.375, z: toLocalZ(77) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(122), y: 3.375, z: toLocalZ(67) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(122), y: 3.375, z: toLocalZ(80) }) }),
     }),
     Object.freeze({
       id: 'socket_grain_storage_chest',
       role: 'storage',
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(86), y: 3.4, z: toLocalZ(66) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(86), y: 3.4, z: toLocalZ(72) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(86), y: 3.4, z: toLocalZ(64) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: 3.375, z: toLocalZ(106) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: 3.375, z: toLocalZ(115) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(138), y: 3.375, z: toLocalZ(102) }) }),
     }),
     Object.freeze({
       id: 'socket_porch_country_lantern',
       role: 'control',
       part: PORCH_LANTERN_KEY,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 14) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 19) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 13) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 0, z: toLocalZ(FH_Z1 + 22) }) }),
     }),
     Object.freeze({
       id: 'socket_farmhouse_rooster_vane',
       role: 'control',
       part: ROOSTER_VANE_KEY,
-      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 12) }) }),
-      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 8) }) }),
-      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.4, z: toLocalZ(MID_Z + 16) }) }),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.375, z: toLocalZ(MID_Z + 19) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.375, z: toLocalZ(MID_Z + 13) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(MID), y: 3.375, z: toLocalZ(MID_Z + 26) }) }),
     }),
   ]),
 });
@@ -360,13 +363,13 @@ export const atomicSpec = Object.freeze({
       kind: 'station',
       domain: 'cooking',
       socket: 'socket_country_hearth',
-      at: Object.freeze([toLocalX(100), 0.4, toLocalZ(MID_Z)]),
+      at: Object.freeze([toLocalX(160), 0.4, toLocalZ(MID_Z)]),
     }),
     Object.freeze({
       id: 'rest_loft_bed',
       kind: 'rest',
       socket: 'socket_loft_bed',
-      at: Object.freeze([toLocalX(76), 3.9, toLocalZ(38)]),
+      at: Object.freeze([toLocalX(122), 3.9, toLocalZ(61)]),
     }),
     Object.freeze({
       id: 'storage_grain_chest',
@@ -374,14 +377,14 @@ export const atomicSpec = Object.freeze({
       slots: 16,
       accepts: Object.freeze(['food', 'grain', 'herb', 'supply']),
       socket: 'socket_grain_storage_chest',
-      at: Object.freeze([toLocalX(86), 3.8, toLocalZ(76)]),
+      at: Object.freeze([toLocalX(138), 3.8, toLocalZ(122)]),
     }),
     Object.freeze({
       id: 'control_porch_country_lantern',
       kind: 'control',
       node: PORCH_LANTERN_KEY,
       socket: 'socket_porch_country_lantern',
-      at: Object.freeze([toLocalX(MID), 2.5, toLocalZ(FH_Z1 + 8)]),
+      at: Object.freeze([toLocalX(MID), 2.5, toLocalZ(FH_Z1 + 13)]),
     }),
     Object.freeze({
       id: 'control_farmhouse_rooster_vane',
@@ -397,178 +400,252 @@ export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
   const P = spec.palette;
 
-  const cobbleDark = P.cobbleDark;
-  const cobbleMid = P.cobbleMid;
-  const honey = P.honeyStone;
-  const plaster = P.stoneTrim;
-  const oakDark = P.oakDark;
-  const oakMid = P.oakMid;
-  const oakWarm = P.oakWarm;
-  const terracotta = P.tileTerracotta;
-  const tileGold = P.tileGold;
-  const wheat = P.wheatGold;
-  const hay = P.hayBale;
-  const foliage = P.foliage;
-  const flowerRed = P.flowerRed;
-  const flowerGold = P.flowerGold;
-  const quilt = P.quiltCrimson;
-  const linen = P.linenCream;
-  const iron = P.ironDark;
+  // V3 Surface Craft paint functions
+  const cobbleDark = paint('ashlar', P.cobbleDark);
+  const cobbleMid = paint('ashlar', P.cobbleMid);
+  const honey = paint('ashlar', P.honeyStone);
+  const plaster = paint('plaster', P.stoneTrim);
+  const stoneTrim = paint('ashlar', P.stoneTrim);
+  const oakDark = paint('timber', P.oakDark);
+  const oakMid = paint('timber', P.oakMid);
+  const oakWarm = paint('timber', P.oakWarm);
+  const oakTread = paint('timber', shadeColorHex(P.oakWarm, 0.94));
+  const terracotta = paint('tile', P.tileTerracotta);
+  const tileGold = paint('tile', P.tileGold);
+  const wheat = paint('thatch', P.wheatGold);
+  const hay = paint('thatch', P.hayBale);
+  const foliage = paint('thatch', P.foliage);
+  const flowerRed = paint('silk', P.flowerRed);
+  const flowerGold = paint('silk', P.flowerGold);
+  const quilt = paint('silk', P.quiltCrimson);
+  const linen = paint('silk', P.linenCream);
+  const iron = paint('metal', P.ironDark);
   const lampWarm = P.lampWarm;
   const emberGlow = P.emberGlow;
 
   // =========================================================================
   // 1. GROUNDED COBBLESTONE PLINTH (y = 0) & HONEY-STONE / HALF-TIMBER WALLS
   // =========================================================================
-  // Flush ground apron (bufMinY === 0)
-  g.box(10, GRADE, 16, 118, GRADE, 108, cobbleDark, 'ashlar');
-  g.box(FH_X0 + 2, GRADE, FH_Z0 + 2, FH_X1 - 2, GRADE, FH_Z1 - 2, oakWarm, 'timber');
+  // Flush ground apron (bufMinY === 0), exact 10.875m x 9.25m footprint
+  g.box(16, GRADE, 26, 189, GRADE + 1, 173, cobbleDark, 'ashlar');
+  g.box(FH_X0 + 4, GRADE, FH_Z0 + 4, FH_X1 - 4, GRADE + 1, FH_Z1 - 4, oakWarm, 'timber');
 
-  // 1F Cobblestone lower dado (y = 1..10) + Honey-Stone masonry (y = 11..FLOOR2)
-  g.box(FH_X0, 1, FH_Z0, FH_X1, 10, FH_Z0 + 2, cobbleMid, 'ashlar');
-  g.box(FH_X0, 1, FH_Z1 - 2, FH_X1, 10, FH_Z1, cobbleMid, 'ashlar');
-  g.box(FH_X0, 1, FH_Z0, FH_X0 + 2, 10, FH_Z1, cobbleMid, 'ashlar');
-  g.box(FH_X1 - 2, 1, FH_Z0, FH_X1, 10, FH_Z1, cobbleMid, 'ashlar');
+  // Stepped foundation water-table molding around main walls
+  g.box(FH_X0 - 2, 2, FH_Z0 - 2, FH_X1 + 2, 5, FH_Z0 + 3, cobbleDark, 'ashlar');
+  g.box(FH_X0 - 2, 2, FH_Z1 - 3, FH_X1 + 2, 5, FH_Z1 + 2, cobbleDark, 'ashlar');
+  g.box(FH_X0 - 2, 2, FH_Z0 - 2, FH_X0 + 3, 5, FH_Z1 + 2, cobbleDark, 'ashlar');
+  g.box(FH_X1 - 3, 2, FH_Z0 - 2, FH_X1 + 2, 5, FH_Z1 + 2, cobbleDark, 'ashlar');
 
-  g.box(FH_X0, 11, FH_Z0, FH_X1, FLOOR2, FH_Z0 + 2, honey, 'ashlar');
-  g.box(FH_X0, 11, FH_Z1 - 2, FH_X1, FLOOR2, FH_Z1, honey, 'ashlar');
-  g.box(FH_X0, 11, FH_Z0, FH_X0 + 2, FLOOR2, FH_Z1, honey, 'ashlar');
-  g.box(FH_X1 - 2, 11, FH_Z0, FH_X1, FLOOR2, FH_Z1, honey, 'ashlar');
+  // 1F Cobblestone lower dado (y = 2..16) + Honey-Stone masonry (y = 17..FLOOR2)
+  const W_T = 4;
+  g.box(FH_X0, 2, FH_Z0, FH_X1, 16, FH_Z0 + W_T, cobbleMid, 'ashlar');
+  g.box(FH_X0, 2, FH_Z1 - W_T, FH_X1, 16, FH_Z1, cobbleMid, 'ashlar');
+  g.box(FH_X0, 2, FH_Z0, FH_X0 + W_T, 16, FH_Z1, cobbleMid, 'ashlar');
+  g.box(FH_X1 - W_T, 2, FH_Z0, FH_X1, 16, FH_Z1, cobbleMid, 'ashlar');
+
+  g.box(FH_X0, 17, FH_Z0, FH_X1, FLOOR2, FH_Z0 + W_T, honey, 'ashlar');
+  g.box(FH_X0, 17, FH_Z1 - W_T, FH_X1, FLOOR2, FH_Z1, honey, 'ashlar');
+  g.box(FH_X0, 17, FH_Z0, FH_X0 + W_T, FLOOR2, FH_Z1, honey, 'ashlar');
+  g.box(FH_X1 - W_T, 17, FH_Z0, FH_X1, FLOOR2, FH_Z1, honey, 'ashlar');
 
   // 2F Half-Timbered Cream Plaster Walls (y = FLOOR2 + 1 .. EAVES)
-  g.box(FH_X0, FLOOR2 + 1, FH_Z0, FH_X1, EAVES, FH_Z0 + 2, plaster, 'plaster');
-  g.box(FH_X0, FLOOR2 + 1, FH_Z1 - 2, FH_X1, EAVES, FH_Z1, plaster, 'plaster');
-  g.box(FH_X0, FLOOR2 + 1, FH_Z0, FH_X0 + 2, EAVES, FH_Z1, plaster, 'plaster');
-  g.box(FH_X1 - 2, FLOOR2 + 1, FH_Z0, FH_X1, EAVES, FH_Z1, plaster, 'plaster');
+  g.box(FH_X0, FLOOR2 + 1, FH_Z0, FH_X1, EAVES, FH_Z0 + W_T, plaster, 'plaster');
+  g.box(FH_X0, FLOOR2 + 1, FH_Z1 - W_T, FH_X1, EAVES, FH_Z1, plaster, 'plaster');
+  g.box(FH_X0, FLOOR2 + 1, FH_Z0, FH_X0 + W_T, EAVES, FH_Z1, plaster, 'plaster');
+  g.box(FH_X1 - W_T, FLOOR2 + 1, FH_Z0, FH_X1, EAVES, FH_Z1, plaster, 'plaster');
 
-  // Half-timber dark oak framing posts & horizontal beams
-  for (const px of [FH_X0, 46, 82, FH_X1 - 2]) {
-    g.box(px, 1, FH_Z0 - 1, px + 2, EAVES, FH_Z0 + 1, oakDark, 'timber');
-    g.box(px, 1, FH_Z1 - 1, px + 2, EAVES, FH_Z1 + 1, oakDark, 'timber');
+  // ArchitecturalRelief: stepped stone piers on all 4 facades
+  const frontStamp = wallFrame(g, 'front', FH_Z1);
+  const rearStamp = wallFrame(g, 'rear', FH_Z0);
+  const leftStamp = wallFrame(g, 'left', FH_X0);
+  const rightStamp = wallFrame(g, 'right', FH_X1);
+
+  for (const fx of [FH_X0, 74, 130, FH_X1]) {
+    steppedPier(frontStamp, { center: fx, base: 1, spring: FLOOR2 + 2, half: 3, stone: honey, trim: stoneTrim });
+    steppedPier(rearStamp, { center: fx, base: 1, spring: FLOOR2 + 2, half: 3, stone: honey, trim: stoneTrim });
   }
-  for (const pz of [FH_Z0, 48, 72, FH_Z1 - 2]) {
-    g.box(FH_X0 - 1, 1, pz, FH_X0 + 1, EAVES, pz + 2, oakDark, 'timber');
-    g.box(FH_X1 - 1, 1, pz, FH_X1 + 1, EAVES, pz + 2, oakDark, 'timber');
+  for (const fz of [FH_Z0, 76, 116, FH_Z1]) {
+    steppedPier(leftStamp, { center: fz, base: 1, spring: FLOOR2 + 2, half: 3, stone: honey, trim: stoneTrim });
+    steppedPier(rightStamp, { center: fz, base: 1, spring: FLOOR2 + 2, half: 3, stone: honey, trim: stoneTrim });
   }
-  for (const by of [FLOOR2, EAVES - 2]) {
-    g.box(FH_X0 - 1, by, FH_Z0 - 1, FH_X1 + 1, by + 2, FH_Z0 + 1, oakDark, 'timber');
-    g.box(FH_X0 - 1, by, FH_Z1 - 1, FH_X1 + 1, by + 2, FH_Z1 + 1, oakDark, 'timber');
-    g.box(FH_X0 - 1, by, FH_Z0 - 1, FH_X0 + 1, by + 2, FH_Z1 + 1, oakDark, 'timber');
-    g.box(FH_X1 - 1, by, FH_Z0 - 1, FH_X1 + 1, by + 2, FH_Z1 + 1, oakDark, 'timber');
+
+  // Alternating corner stone quoins on 1F
+  for (let qy = 8; qy <= FLOOR2 - 4; qy += 8) {
+    const longQ = (qy / 8) % 2 === 0 ? 7 : 5;
+    for (const [qx, qz, dx, dz] of [
+      [FH_X0 - 1, FH_Z0 - 1, 1, 1],
+      [FH_X1 + 1, FH_Z0 - 1, -1, 1],
+      [FH_X0 - 1, FH_Z1 + 1, 1, -1],
+      [FH_X1 + 1, FH_Z1 + 1, -1, -1],
+    ]) {
+      g.box(qx, qy, qz, qx + dx * longQ, qy + 4, qz + dz * 3, stoneTrim, 'ashlar');
+      g.box(qx, qy, qz, qx + dx * 3, qy + 4, qz + dz * longQ, stoneTrim, 'ashlar');
+    }
+  }
+
+  // Half-timber dark oak framing posts, horizontal jetty beams & diagonal braces
+  for (const px of [FH_X0, 74, 130, FH_X1 - 3]) {
+    g.box(px, 2, FH_Z0 - 1, px + 3, EAVES, FH_Z0 + 2, oakDark, 'timber');
+    g.box(px, 2, FH_Z1 - 2, px + 3, EAVES, FH_Z1 + 1, oakDark, 'timber');
+  }
+  for (const pz of [FH_Z0, 76, 116, FH_Z1 - 3]) {
+    g.box(FH_X0 - 1, 2, pz, FH_X0 + 2, EAVES, pz + 3, oakDark, 'timber');
+    g.box(FH_X1 - 2, 2, pz, FH_X1 + 1, EAVES, pz + 3, oakDark, 'timber');
+  }
+  // Projecting stringcourse / jetty beams & eaves plate
+  for (const by of [FLOOR2 - 1, EAVES - 3]) {
+    g.box(FH_X0 - 2, by, FH_Z0 - 2, FH_X1 + 2, by + 3, FH_Z0 + 1, oakDark, 'timber');
+    g.box(FH_X0 - 2, by, FH_Z1 - 1, FH_X1 + 2, by + 3, FH_Z1 + 2, oakDark, 'timber');
+    g.box(FH_X0 - 2, by, FH_Z0 - 2, FH_X0 + 1, by + 3, FH_Z1 + 2, oakDark, 'timber');
+    g.box(FH_X1 - 1, by, FH_Z0 - 2, FH_X1 + 2, by + 3, FH_Z1 + 2, oakDark, 'timber');
+  }
+  // Timber knee-brace brackets under 2F jetty along South & North facades
+  for (const bx of [44, 74, 130, 160]) {
+    g.box(bx, FLOOR2 - 6, FH_Z1 + 1, bx + 2, FLOOR2 - 2, FH_Z1 + 3, oakMid, 'timber');
+    g.box(bx, FLOOR2 - 6, FH_Z0 - 3, bx + 2, FLOOR2 - 2, FH_Z0 - 1, oakMid, 'timber');
   }
 
   // =========================================================================
   // 2. SOUTH TIMBER COUNTRY PORCH & TRUE HOLLOWED MAIN PORTAL (ZERO GLASS)
   // =========================================================================
-  const doorX0 = MID - Math.floor(DOOR_W / 2); // 54
-  const doorX1 = MID + Math.floor(DOOR_W / 2); // 74
+  const doorX0 = MID - Math.floor(DOOR_W / 2); // 86
+  const doorX1 = MID + Math.floor(DOOR_W / 2); // 118
 
-  // Country timber porch columns & pitched golden-terracotta canopy
-  g.box(46, 1, FH_Z1 + 9, 48, DOOR_H + 3, FH_Z1 + 11, oakDark, 'timber');
-  g.box(80, 1, FH_Z1 + 9, 82, DOOR_H + 3, FH_Z1 + 11, oakDark, 'timber');
-  g.box(45, DOOR_H + 2, FH_Z1, 83, DOOR_H + 4, FH_Z1 + 12, oakDark, 'timber');
-  for (let py = 0; py <= 6; py += 1) {
-    const zEnd = FH_Z1 + 12 - py * 2;
-    g.box(45, DOOR_H + 5 + py, FH_Z1, 83, DOOR_H + 6 + py, Math.max(FH_Z1, zEnd), terracotta, 'ashlar');
+  // Country timber porch columns with stone plinth bases & pitched golden-terracotta canopy
+  g.box(72, 1, FH_Z1 + 13, 78, 8, FH_Z1 + 19, cobbleMid, 'ashlar');
+  g.box(126, 1, FH_Z1 + 13, 132, 8, FH_Z1 + 19, cobbleMid, 'ashlar');
+  g.box(73, 9, FH_Z1 + 14, 77, DOOR_H + 5, FH_Z1 + 18, oakDark, 'timber');
+  g.box(127, 9, FH_Z1 + 14, 131, DOOR_H + 5, FH_Z1 + 18, oakDark, 'timber');
+  // Porch timber knee braces & lintel beam
+  g.box(72, DOOR_H + 3, FH_Z1, 132, DOOR_H + 7, FH_Z1 + 19, oakDark, 'timber');
+  for (let py = 0; py <= 9; py += 1) {
+    const zEnd = FH_Z1 + 19 - py * 2;
+    const roofFn = py % 3 === 0 ? tileGold : terracotta;
+    g.box(71, DOOR_H + 8 + py, FH_Z1, 133, DOOR_H + 9 + py, Math.max(FH_Z1, zEnd), roofFn, 'ashlar');
   }
-  // True hollowed South portal (2.00m wide x 2.60m high)
-  g.box(doorX0 - 2, 1, FH_Z1 - 2, doorX0 - 1, DOOR_H + 2, FH_Z1 + 1, oakDark, 'timber');
-  g.box(doorX1 + 1, 1, FH_Z1 - 2, doorX1 + 2, DOOR_H + 2, FH_Z1 + 1, oakDark, 'timber');
-  g.clearBox(doorX0, 1, FH_Z1 - 4, doorX1, DOOR_H, FH_Z1 + 12);
+  // Voussoir stone arch framing South portal via ArchitecturalRelief
+  archRing(frontStamp, {
+    center: MID,
+    spring: DOOR_H - 12,
+    radius: 16,
+    thickness: 4,
+    depth: 4,
+    stone: stoneTrim,
+    joint: cobbleDark,
+    key: oakDark,
+  });
+  // True hollowed South portal (2.00m wide x 2.625m high)
+  g.box(doorX0 - 3, 2, FH_Z1 - 3, doorX0 - 1, DOOR_H + 3, FH_Z1 + 2, oakDark, 'timber');
+  g.box(doorX1 + 1, 2, FH_Z1 - 3, doorX1 + 3, DOOR_H + 3, FH_Z1 + 2, oakDark, 'timber');
+  g.clearBox(doorX0, 2, FH_Z1 - 6, doorX1, DOOR_H, FH_Z1 + 18);
 
   // =========================================================================
-  // 3. FLOOR 2 LOFT SLAB & CONTINUOUS WEST OAK STAIRCASE (1F 0.0m -> 2F 3.4m)
+  // 3. FLOOR 2 LOFT SLAB & CONTINUOUS WEST OAK STAIRCASE (1F 0.0m -> 2F 3.375m)
   // =========================================================================
-  g.box(FH_X0 + 1, FLOOR2 - 1, FH_Z0 + 1, FH_X1 - 1, FLOOR2, FH_Z1 - 1, oakWarm, 'timber');
+  g.box(FH_X0 + 2, FLOOR2 - 2, FH_Z0 + 2, FH_X1 - 2, FLOOR2, FH_Z1 - 2, oakWarm, 'timber');
   // Generous stairwell cutout in FLOOR2 slab above West stair
-  g.clearBox(ST_X0, FLOOR2 - 1, ST_Z_START - 32, ST_X1, FLOOR2 + 1, ST_Z_START + 3);
+  g.clearBox(ST_X0, FLOOR2 - 2, ST_Z_START - 52, ST_X1, FLOOR2 + 1, ST_Z_START + 4);
 
-  // 34 continuous solid-riser warm-oak steps: z = 82 (y=1) -> z = 49 (y=34)
-  for (let s = 0; s < 34; s += 1) {
+  // 54 continuous solid-riser warm-oak steps: z = 132 (y=1) -> z = 79 (y=54)
+  for (let s = 0; s < 54; s += 1) {
     const sy = GRADE + 1 + s;
     const sz = ST_Z_START - s;
-    g.box(ST_X0, GRADE + 1, sz, ST_X1, sy, sz, oakMid, 'timber');
-    g.box(ST_X0, sy, sz, ST_X1, sy, sz, shadeColorHex(P.oakWarm, 0.96), 'timber');
+    g.box(ST_X0, GRADE + 2, sz, ST_X1, sy, sz, oakMid, 'timber');
+    g.box(ST_X0, sy, sz, ST_X1, sy, sz, oakTread, 'timber');
   }
   // 2F stairwell guardrails solidly seated on uncut FLOOR2 slab
-  g.box(ST_X1 + 1, FLOOR2 + 1, ST_Z_START - 33, ST_X1 + 2, FLOOR2 + 9, ST_Z_START + 3, oakDark, 'timber');
-  g.box(ST_X0 - 1, FLOOR2 + 1, ST_Z_START + 4, ST_X1 + 2, FLOOR2 + 9, ST_Z_START + 5, oakDark, 'timber');
+  g.box(ST_X1 + 1, FLOOR2 + 1, ST_Z_START - 53, ST_X1 + 3, FLOOR2 + 14, ST_Z_START + 4, oakDark, 'timber');
+  g.box(ST_X0 - 2, FLOOR2 + 1, ST_Z_START + 5, ST_X1 + 3, FLOOR2 + 14, ST_Z_START + 7, oakDark, 'timber');
 
   // =========================================================================
-  // 4. PITCHED TERRACOTTA & GOLDEN COUNTRY ROOF
+  // 4. PITCHED TERRACOTTA & GOLDEN COUNTRY ROOF WITH EXPOSED RAFTERS
   // =========================================================================
-  const roofHalfZ = Math.floor((FH_Z1 - FH_Z0) / 2) + 4; // 40
+  const roofHalfZ = Math.floor((FH_Z1 - FH_Z0) / 2) + 6; // 63
   for (let dz = 0; dz <= roofHalfZ; dz += 1) {
     const ry = EAVES + Math.floor(((roofHalfZ - dz) * (RIDGE - EAVES)) / roofHalfZ);
-    const roofCol = dz % 4 === 0 ? tileGold : terracotta;
-    g.box(FH_X0 - 3, ry, MID_Z - dz, FH_X1 + 3, ry + 2, MID_Z - dz, roofCol, 'ashlar');
-    g.box(FH_X0 - 3, ry, MID_Z + dz, FH_X1 + 3, ry + 2, MID_Z + dz, roofCol, 'ashlar');
-    if (ry > EAVES + 1 && dz <= roofHalfZ - 4) {
-      g.box(FH_X0, EAVES + 1, MID_Z - dz, FH_X0 + 2, ry, MID_Z - dz, plaster, 'plaster');
-      g.box(FH_X0, EAVES + 1, MID_Z + dz, FH_X0 + 2, ry, MID_Z + dz, plaster, 'plaster');
-      g.box(FH_X1 - 2, EAVES + 1, MID_Z - dz, FH_X1, ry, MID_Z - dz, plaster, 'plaster');
-      g.box(FH_X1 - 2, EAVES + 1, MID_Z + dz, FH_X1, ry, MID_Z + dz, plaster, 'plaster');
+    const roofCol = dz % 6 === 0 ? tileGold : terracotta;
+    g.box(FH_X0 - 5, ry, MID_Z - dz, FH_X1 + 5, ry + 3, MID_Z - dz, roofCol, 'ashlar');
+    g.box(FH_X0 - 5, ry, MID_Z + dz, FH_X1 + 5, ry + 3, MID_Z + dz, roofCol, 'ashlar');
+    if (ry > EAVES + 1 && dz <= roofHalfZ - 6) {
+      g.box(FH_X0, EAVES + 1, MID_Z - dz, FH_X0 + W_T, ry, MID_Z - dz, plaster, 'plaster');
+      g.box(FH_X0, EAVES + 1, MID_Z + dz, FH_X0 + W_T, ry, MID_Z + dz, plaster, 'plaster');
+      g.box(FH_X1 - W_T, EAVES + 1, MID_Z - dz, FH_X1, ry, MID_Z - dz, plaster, 'plaster');
+      g.box(FH_X1 - W_T, EAVES + 1, MID_Z + dz, FH_X1, ry, MID_Z + dz, plaster, 'plaster');
     }
   }
+  // Exposed oak rafter tails along South & North eaves
+  for (let rx = FH_X0 - 2; rx <= FH_X1 + 2; rx += 12) {
+    g.box(rx, EAVES - 2, FH_Z1 + 1, rx + 2, EAVES, FH_Z1 + 6, oakMid, 'timber');
+    g.box(rx, EAVES - 2, FH_Z0 - 6, rx + 2, EAVES, FH_Z0 - 1, oakMid, 'timber');
+  }
   // Golden wheat-trimmed ridge beam & iron weathervane mast
-  g.box(FH_X0 - 4, RIDGE + 1, MID_Z - 1, FH_X1 + 4, RIDGE + 3, MID_Z + 1, oakDark, 'timber');
-  g.box(MID, RIDGE + 3, MID_Z, MID, VANE_TOP, MID_Z, iron, 'metal');
+  g.box(FH_X0 - 6, RIDGE + 2, MID_Z - 2, FH_X1 + 6, RIDGE + 5, MID_Z + 2, oakDark, 'timber');
+  g.box(MID - 1, RIDGE + 5, MID_Z - 1, MID + 1, VANE_TOP, MID_Z + 1, iron, 'metal');
 
   // =========================================================================
   // 5. EAST GREAT STONE HEARTH (HOLLOW FLUE) & 1F / 2F COUNTRY FURNISHINGS
   // =========================================================================
-  // East Great Stone Fireplace & Continuous Hollow Chimney Flue
-  g.box(CHIM_X0, 1, CHIM_Z0, CHIM_X1, CHIM_TOP, CHIM_Z1, cobbleDark, 'ashlar');
-  g.box(CHIM_X0 - 1, CHIM_TOP - 2, CHIM_Z0 - 1, CHIM_X1 + 1, CHIM_TOP, CHIM_Z1 + 1, cobbleMid, 'ashlar');
-  g.clearBox(CHIM_X0 - 2, 2, CHIM_Z0 + 2, CHIM_X1 - 3, 12, CHIM_Z1 - 2);
-  g.box(CHIM_X0 + 1, 2, CHIM_Z0 + 3, CHIM_X1 - 3, 4, CHIM_Z1 - 3, emberGlow, 'emissive');
-  g.clearBox(FLUE_X0, 8, FLUE_Z0, FLUE_X1, CHIM_TOP + 2, FLUE_Z1);
+  // East Great Stone Fireplace & Continuous Hollow Chimney Flue with stepped corbel cap
+  g.box(CHIM_X0, 2, CHIM_Z0, CHIM_X1, CHIM_TOP, CHIM_Z1, cobbleDark, 'ashlar');
+  g.box(CHIM_X0 - 1, CHIM_TOP - 6, CHIM_Z0 - 1, CHIM_X1 + 1, CHIM_TOP - 4, CHIM_Z1 + 1, cobbleMid, 'ashlar');
+  g.box(CHIM_X0 - 2, CHIM_TOP - 3, CHIM_Z0 - 2, CHIM_X1 + 2, CHIM_TOP, CHIM_Z1 + 2, stoneTrim, 'ashlar');
+  g.clearBox(CHIM_X0 - 3, 3, CHIM_Z0 + 3, CHIM_X1 - 5, 20, CHIM_Z1 - 3);
+  g.box(CHIM_X0 + 2, 3, CHIM_Z0 + 5, CHIM_X1 - 5, 7, CHIM_Z1 - 5, emberGlow, 'emissive');
+  g.clearBox(FLUE_X0, 13, FLUE_Z0, FLUE_X1, CHIM_TOP + 2, FLUE_Z1);
 
   // 1F Pantry Kitchen Counter & Oak Farmhouse Dining Table with Warm Lamp
-  g.box(46, 1, 25, 76, 8, 33, oakMid, 'timber');
-  g.box(45, 9, 24, 77, 9, 34, oakDark, 'timber');
-  g.box(58, 1, 56, 78, 7, 68, oakWarm, 'timber');
-  g.box(67, 8, 61, 69, 11, 63, lampWarm, 'emissive');
+  g.box(74, 2, 41, 122, 13, 53, oakMid, 'timber');
+  g.box(72, 14, 39, 124, 15, 55, oakDark, 'timber');
+  g.box(93, 2, 90, 125, 11, 109, oakWarm, 'timber');
+  g.box(107, 12, 98, 110, 17, 101, lampWarm, 'emissive');
   // Exterior stacked golden hay bales along West wall
-  g.box(12, 1, 42, 17, 10, 62, hay, 'thatch');
-  g.box(13, 11, 46, 17, 16, 58, wheat, 'thatch');
+  g.box(19, 2, 67, 27, 16, 99, hay, 'thatch');
+  g.box(21, 17, 74, 27, 26, 93, wheat, 'thatch');
 
   // 2F Warm Oak Loft Bed (crimson quilt & cream pillow) & Grain Storage Chest
-  g.box(66, FLOOR2 + 1, 30, 86, FLOOR2 + 5, 44, oakDark, 'timber');
-  g.box(67, FLOOR2 + 6, 31, 85, FLOOR2 + 7, 43, quilt, 'plaster');
-  g.box(67, FLOOR2 + 6, 31, 73, FLOOR2 + 8, 43, linen, 'plaster');
-  g.box(88, FLOOR2 + 1, 32, 92, FLOOR2 + 6, 36, oakMid, 'timber');
-  g.box(89, FLOOR2 + 7, 33, 91, FLOOR2 + 10, 35, lampWarm, 'emissive');
+  g.box(106, FLOOR2 + 1, 48, 138, FLOOR2 + 8, 70, oakDark, 'timber');
+  g.box(108, FLOOR2 + 9, 50, 136, FLOOR2 + 11, 68, quilt, 'plaster');
+  g.box(108, FLOOR2 + 9, 50, 117, FLOOR2 + 13, 68, linen, 'plaster');
+  g.box(141, FLOOR2 + 1, 51, 148, FLOOR2 + 10, 58, oakMid, 'timber');
+  g.box(143, FLOOR2 + 11, 53, 146, FLOOR2 + 16, 56, lampWarm, 'emissive');
   // 2F Grain Storage Chest
-  g.box(80, FLOOR2 + 1, 72, 92, FLOOR2 + 7, 80, oakDark, 'timber');
-  g.box(80, FLOOR2 + 5, 72, 92, FLOOR2 + 6, 80, iron, 'metal');
+  g.box(128, FLOOR2 + 1, 115, 147, FLOOR2 + 11, 128, oakDark, 'timber');
+  g.box(128, FLOOR2 + 7, 115, 147, FLOOR2 + 9, 128, iron, 'metal');
 
   // =========================================================================
   // 6. TWO NAMED MOVABLE CHILD SUBMESHES (Solidly Anchored, Zero detached_cells)
   // =========================================================================
   // 6A. `porch_country_lantern`: Swaying Warm Country Lantern under South Porch
-  g.box(MID, DOOR_H - 1, FH_Z1 + 8, MID, DOOR_H + 2, FH_Z1 + 8, iron, PORCH_LANTERN_KEY);
-  g.box(MID - 1, DOOR_H - 4, FH_Z1 + 7, MID + 1, DOOR_H - 1, FH_Z1 + 9, lampWarm, PORCH_LANTERN_KEY);
+  g.box(MID - 1, DOOR_H - 2, FH_Z1 + 12, MID + 1, DOOR_H + 3, FH_Z1 + 14, iron, PORCH_LANTERN_KEY);
+  g.box(MID - 2, DOOR_H - 7, FH_Z1 + 11, MID + 2, DOOR_H - 2, FH_Z1 + 15, lampWarm, PORCH_LANTERN_KEY);
 
   // 6B. `farmhouse_rooster_vane`: Rotating Gilded Rooster Weathervane on Ridge
-  g.box(MID - 6, VANE_TOP - 2, MID_Z, MID + 6, VANE_TOP - 1, MID_Z, iron, ROOSTER_VANE_KEY);
-  g.box(MID + 2, VANE_TOP, MID_Z, MID + 6, VANE_TOP + 2, MID_Z, wheat, ROOSTER_VANE_KEY);
+  g.box(MID - 10, VANE_TOP - 3, MID_Z - 1, MID + 10, VANE_TOP - 1, MID_Z + 1, iron, ROOSTER_VANE_KEY);
+  g.box(MID + 3, VANE_TOP, MID_Z - 1, MID + 10, VANE_TOP + 3, MID_Z + 1, wheat, ROOSTER_VANE_KEY);
 
   // =========================================================================
-  // 7. RECESSED WARM-AMBER WINDOWS WITH FLOWERBOXES (`glassPanes`)
+  // 7. RECESSED WARM-AMBER WINDOWS WITH FLOWERBOXES & MULLIONS (`glassPanes`)
   // =========================================================================
   const glassPanes = [];
   const warmCountryGlass = 0xebd094;
 
   function carveWindowZ(wx0, wx1, wy0, wy1, wzWall, faceSign, withFlowers = false) {
-    g.box(wx0 - 1, wy0 - 1, wzWall - 1, wx1 + 1, wy1 + 1, wzWall + 1, oakDark, 'timber');
-    g.clearBox(wx0, wy0, wzWall - 2, wx1, wy1, wzWall + 2);
+    g.box(wx0 - 2, wy0 - 2, wzWall - 2, wx1 + 2, wy1 + 2, wzWall + 2, oakDark, 'timber');
+    g.clearBox(wx0, wy0, wzWall - 4, wx1, wy1, wzWall + 4);
+    // Stone lintel drip & recessed oak mullions
+    g.box(wx0 - 3, wy1 + 2, Math.min(wzWall, wzWall + faceSign * 3), wx1 + 3, wy1 + 4, Math.max(wzWall, wzWall + faceSign * 3), stoneTrim, 'ashlar');
+    const mx = Math.floor((wx0 + wx1) * 0.5);
+    const my = Math.floor((wy0 + wy1) * 0.5);
+    g.box(mx, wy0, wzWall, mx, wy1, wzWall, oakDark, 'timber');
+    g.box(wx0, my, wzWall, wx1, my, wzWall, oakDark, 'timber');
     if (withFlowers) {
-      const fz = wzWall + faceSign * 2;
-      g.box(wx0 - 1, wy0 - 3, Math.min(wzWall, fz), wx1 + 1, wy0 - 1, Math.max(wzWall, fz), oakMid, 'timber');
-      g.box(wx0, wy0, fz, wx1, wy0, fz, foliage, 'plaster');
-      g.box(wx0 + 1, wy0 + 1, fz, wx0 + 3, wy0 + 1, fz, flowerRed, 'plaster');
-      g.box(wx1 - 3, wy0 + 1, fz, wx1 - 1, wy0 + 1, fz, flowerGold, 'plaster');
+      const fz = wzWall + faceSign * 3;
+      g.box(wx0 - 2, wy0 - 5, Math.min(wzWall, fz), wx1 + 2, wy0 - 2, Math.max(wzWall, fz), oakMid, 'timber');
+      g.box(wx0, wy0 - 1, fz, wx1, wy0, fz, foliage, 'plaster');
+      g.box(wx0 + 2, wy0 + 1, fz, wx0 + 5, wy0 + 2, fz, flowerRed, 'plaster');
+      g.box(wx1 - 5, wy0 + 1, fz, wx1 - 2, wy0 + 2, fz, flowerGold, 'plaster');
+    } else {
+      g.box(wx0 - 2, wy0 - 3, Math.min(wzWall, wzWall + faceSign * 2), wx1 + 2, wy0 - 2, Math.max(wzWall, wzWall + faceSign * 2), stoneTrim, 'ashlar');
     }
     const cx = (wx0 + wx1) * 0.5;
     const cy = (wy0 + wy1) * 0.5;
@@ -582,8 +659,14 @@ export function build(id = entryId, ctx = {}) {
   }
 
   function carveWindowX(wxWall, wz0, wz1, wy0, wy1, faceSign) {
-    g.box(wxWall - 1, wy0 - 1, wz0 - 1, wxWall + 1, wy1 + 1, wz1 + 1, oakDark, 'timber');
-    g.clearBox(wxWall - 2, wy0, wz0, wxWall + 2, wy1, wz1);
+    g.box(wxWall - 2, wy0 - 2, wz0 - 2, wxWall + 2, wy1 + 2, wz1 + 2, oakDark, 'timber');
+    g.clearBox(wxWall - 4, wy0, wz0, wxWall + 4, wy1, wz1);
+    g.box(Math.min(wxWall, wxWall + faceSign * 3), wy1 + 2, wz0 - 3, Math.max(wxWall, wxWall + faceSign * 3), wy1 + 4, wz1 + 3, stoneTrim, 'ashlar');
+    g.box(Math.min(wxWall, wxWall + faceSign * 2), wy0 - 3, wz0 - 2, Math.max(wxWall, wxWall + faceSign * 2), wy0 - 2, wz1 + 2, stoneTrim, 'ashlar');
+    const mz = Math.floor((wz0 + wz1) * 0.5);
+    const my = Math.floor((wy0 + wy1) * 0.5);
+    g.box(wxWall, wy0, mz, wxWall, wy1, mz, oakDark, 'timber');
+    g.box(wxWall, my, wz0, wxWall, my, wz1, oakDark, 'timber');
     const cz = (wz0 + wz1) * 0.5;
     const cy = (wy0 + wy1) * 0.5;
     glassPanes.push(Object.freeze({
@@ -596,34 +679,32 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 1F South flanking flowerbox windows (clear of porch & portal)
-  carveWindowZ(28, 38, 12, 22, FH_Z1 - 1, 1, true);
-  carveWindowZ(90, 100, 12, 22, FH_Z1 - 1, 1, true);
+  carveWindowZ(44, 61, 19, 35, FH_Z1 - 2, 1, true);
+  carveWindowZ(143, 160, 19, 35, FH_Z1 - 2, 1, true);
   // 2F South & North loft windows
-  carveWindowZ(56, 72, FLOOR2 + 10, FLOOR2 + 20, FH_Z1 - 1, 1, true);
-  carveWindowZ(56, 72, FLOOR2 + 10, FLOOR2 + 20, FH_Z0 + 1, -1, false);
+  carveWindowZ(90, 114, FLOOR2 + 16, FLOOR2 + 32, FH_Z1 - 2, 1, true);
+  carveWindowZ(90, 114, FLOOR2 + 16, FLOOR2 + 32, FH_Z0 + 2, -1, false);
   // 1F North pantry window & 2F West gable window
-  carveWindowZ(56, 72, 12, 22, FH_Z0 + 1, -1, false);
-  carveWindowX(FH_X0 + 1, 52, 66, FLOOR2 + 10, FLOOR2 + 20, -1);
+  carveWindowZ(90, 114, 19, 35, FH_Z0 + 2, -1, false);
+  carveWindowX(FH_X0 + 2, 83, 106, FLOOR2 + 16, FLOOR2 + 32, -1);
 
   // =========================================================================
   // 8. BRACKETED COUNTRY LINEN & HARVEST BANNERS (`clothParts`, pin: 'top')
   // =========================================================================
-  // South 2F solid piers at x = 34 & x = 94 (clear of center 2F window 56..72)
-  for (const bx of [34, 94]) {
-    g.box(bx - 3, FLOOR2 + 24, FH_Z1 + 3, bx + 3, FLOOR2 + 25, FH_Z1 + 3, iron, 'metal');
-    g.box(bx - 2, FLOOR2 + 24, FH_Z1, bx - 2, FLOOR2 + 25, FH_Z1 + 3, iron, 'metal');
-    g.box(bx + 2, FLOOR2 + 24, FH_Z1, bx + 2, FLOOR2 + 25, FH_Z1 + 3, iron, 'metal');
+  for (const bx of [54, 150]) {
+    g.box(bx - 5, FLOOR2 + 38, FH_Z1 + 5, bx + 5, FLOOR2 + 40, FH_Z1 + 5, iron, 'metal');
+    g.box(bx - 3, FLOOR2 + 38, FH_Z1, bx - 3, FLOOR2 + 40, FH_Z1 + 5, iron, 'metal');
+    g.box(bx + 3, FLOOR2 + 38, FH_Z1, bx + 3, FLOOR2 + 40, FH_Z1 + 5, iron, 'metal');
   }
-  // North 2F solid piers at x = 34 & x = 94
-  for (const bx of [34, 94]) {
-    g.box(bx - 3, FLOOR2 + 24, FH_Z0 - 3, bx + 3, FLOOR2 + 25, FH_Z0 - 3, iron, 'metal');
-    g.box(bx - 2, FLOOR2 + 24, FH_Z0 - 3, bx - 2, FLOOR2 + 25, FH_Z0, iron, 'metal');
-    g.box(bx + 2, FLOOR2 + 24, FH_Z0 - 3, bx + 2, FLOOR2 + 25, FH_Z0, iron, 'metal');
+  for (const bx of [54, 150]) {
+    g.box(bx - 5, FLOOR2 + 38, FH_Z0 - 5, bx + 5, FLOOR2 + 40, FH_Z0 - 5, iron, 'metal');
+    g.box(bx - 3, FLOOR2 + 38, FH_Z0 - 5, bx - 3, FLOOR2 + 40, FH_Z0, iron, 'metal');
+    g.box(bx + 3, FLOOR2 + 38, FH_Z0 - 5, bx + 3, FLOOR2 + 40, FH_Z0, iron, 'metal');
   }
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(34), toLocalY(FLOOR2 + 24), toLocalZ(FH_Z1 + 3)]),
+      position: Object.freeze([toLocalX(54), toLocalY(FLOOR2 + 38), toLocalZ(FH_Z1 + 5)]),
       size: Object.freeze([0.70, 1.80]),
       rotation: Object.freeze([0, 0, 0]),
       tint: P.tileTerracotta,
@@ -632,7 +713,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(94), toLocalY(FLOOR2 + 24), toLocalZ(FH_Z1 + 3)]),
+      position: Object.freeze([toLocalX(150), toLocalY(FLOOR2 + 38), toLocalZ(FH_Z1 + 5)]),
       size: Object.freeze([0.70, 1.80]),
       rotation: Object.freeze([0, 0, 0]),
       tint: P.wheatGold,
@@ -641,7 +722,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 1.1,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(34), toLocalY(FLOOR2 + 24), toLocalZ(FH_Z0 - 3)]),
+      position: Object.freeze([toLocalX(54), toLocalY(FLOOR2 + 38), toLocalZ(FH_Z0 - 5)]),
       size: Object.freeze([0.70, 1.80]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       tint: P.linenCream,
@@ -650,7 +731,7 @@ export function build(id = entryId, ctx = {}) {
       phase: 2.0,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(94), toLocalY(FLOOR2 + 24), toLocalZ(FH_Z0 - 3)]),
+      position: Object.freeze([toLocalX(150), toLocalY(FLOOR2 + 38), toLocalZ(FH_Z0 - 5)]),
       size: Object.freeze([0.70, 1.80]),
       rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]),
       tint: P.tileGold,

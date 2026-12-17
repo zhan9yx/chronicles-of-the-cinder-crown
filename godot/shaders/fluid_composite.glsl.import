@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bmfgkinofe6fk"
+path="res://.godot/imported/fluid_composite.glsl-87161383cc9007387df60d3411a42798.res"
+
+[deps]
+
+source_file="res://shaders/fluid_composite.glsl"
+dest_files=["res://.godot/imported/fluid_composite.glsl-87161383cc9007387df60d3411a42798.res"]
+
+[params]
+

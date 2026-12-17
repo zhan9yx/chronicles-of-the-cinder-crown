@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_dark_river_boatyard.js
- * Phase 4 S2 Mastercraft upgrade module for `pack_c7_deepwell_biomes_and_living_npcs`:
- * `c7_dw_camp_dark_river_boatyard` (暗河修船坞 / Subterranean River Boatwright Camp).
+ * Phase 4 S2 Mastercraft upgrade module (Unified Variant B VS = 0.0625m) for
+ * `pack_c7_deepwell_biomes_and_living_npcs`: `c7_dw_camp_dark_river_boatyard` (暗河修船坞).
  *
  * Deepwell subterranean river boatyard and safe-camp architecture:
  * - Solid grounded slate-ashlar river quay from y = 0 (`groundOffsetY = 0`) split into a west
@@ -9,33 +9,35 @@
  * - Dry-carved mooring slipway canal (`west_boatyard_slipway_basin`) and forecourt oakum-soaking
  *   stone trough (`east_oakum_soaking_basin`) driven by strict v2 `waterLayout` (2 pools + 2 pour
  *   flows, zero static water voxels).
- * - Wide stepped-arch boat gate (`archRing` via `wallFrame`) admitting flat-bottomed skiffs,
- *   front pier rune navigation beacon pillar (`emissive_rune` 3x5x3), fog-dispelling bronze
- *   braziers and physically anchored navigation lanterns (`emissive_glow` >= 2x2x2).
- * - Walkable east boatwright workshop (`boatyard_wright_workshop`) with pitch-caulking charcoal
- *   hearth and iron flue, oak keel-planing workbench with Luping's repair journal, tung-oil casks,
- *   hemp oakum bundles, and spare oar racks.
+ * - Wide stepped-arch boat gate (`archRing` via `wallFrame`) and 6.25cm `steppedPier` facade
+ *   buttresses, front pier rune navigation beacon pillar, fog-dispelling bronze braziers, and
+ *   physically anchored navigation lanterns.
+ * - Walkable east boatwright workshop with pitch-caulking charcoal hearth and iron flue, oak
+ *   keel-planing workbench with Luping's repair journal, tung-oil casks, hemp oakum bundles, and
+ *   spare oar racks.
  * - Stepped dark-shingle gable roof with overhanging slipway hoist gantry, 6 real glass windows
  *   (`glassPanes`), 4 maritime guild banners and weather-cloths (`clothParts`), and 3 pivot-centered
- *   kinetic sub-meshes (`localMinY === 0`, zero double-offset): moored iron-prowed river skiff,
- *   hoist winch arm, and ridge draft vane.
+ *   kinetic sub-meshes (`localMinY === 0`, zero double-offset).
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_dw_camp_dark_river_boatyard';
 
-const VS = 0.08; // 12.5 voxels/m
-const W = 144; // 11.52m
-const H = 98; // 7.84m
-const D = 128; // 10.24m
+const VS = 0.0625; // 16 voxels/m (Unified Variant B)
+const S = 1.28;
+const sc = (v) => Math.round(v * S);
 
-const CX = 72;
-const CZ = 64;
-const FLOOR_Y = 12;
-const PLATE_Y = 52;
+const W = 184; // 11.50m
+const H = 126; // 7.875m
+const D = 164; // 10.25m
+
+const CX = sc(72); // 92
+const CZ = sc(64); // 82
+const FLOOR_Y = sc(12); // 15
+const PLATE_Y = sc(52); // 67
 
 const SKIFF_NODE = 'boatyard_moored_river_skiff';
 const WINCH_NODE = 'boatyard_hoist_winch_arm';
@@ -59,10 +61,10 @@ const staticVec3 = (vx, vy, vz) =>
   ]);
 
 export const facadePlan = Object.freeze({
-  a: 14,
-  b: 130,
-  c: 16,
-  d: 104,
+  a: sc(14), // 18
+  b: sc(130), // 166
+  c: sc(16), // 20
+  d: sc(104), // 133
   grade: FLOOR_Y,
   plate: PLATE_Y,
 });
@@ -76,7 +78,7 @@ export const interiorMeta = Object.freeze({
       name: '暗河修船匠营房与修补工坊',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 71, x1: 126, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: 100 }),
+      boundsVoxels: Object.freeze({ x0: sc(71), x1: sc(126), y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: sc(20), z1: sc(100) }),
       walkable: true,
     }),
     Object.freeze({
@@ -84,7 +86,7 @@ export const interiorMeta = Object.freeze({
       name: '暗河石拱泊船滑道舱',
       floor: 1,
       floorYMeters: r3(FLOOR_Y * VS),
-      boundsVoxels: Object.freeze({ x0: 18, x1: 68, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 20, z1: 100 }),
+      boundsVoxels: Object.freeze({ x0: sc(18), x1: sc(68), y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: sc(20), z1: sc(100) }),
       walkable: true,
     }),
   ]),
@@ -93,7 +95,7 @@ export const interiorMeta = Object.freeze({
       id: 'south_workshop_quay_steps',
       fromFloor: 0,
       toFloor: 1,
-      boundsVoxels: Object.freeze({ x0: 82, x1: 106, y0: 0, y1: FLOOR_Y, z0: 104, z1: 116 }),
+      boundsVoxels: Object.freeze({ x0: sc(82), x1: sc(106), y0: 0, y1: FLOOR_Y, z0: sc(104), z1: sc(116) }),
       direction: 'north',
     }),
   ]),
@@ -102,35 +104,35 @@ export const interiorMeta = Object.freeze({
       id: 'south_boatyard_workshop_door',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(18 * VS),
-      clearHeightMeters: r3(27 * VS),
-      boundsVoxels: Object.freeze({ x0: 85, x1: 102, y0: FLOOR_Y + 1, y1: 40, z0: 100, z1: 106 }),
+      clearWidthMeters: r3(sc(18) * VS),
+      clearHeightMeters: r3(sc(27) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(85), x1: sc(102), y0: FLOOR_Y + 1, y1: sc(40), z0: sc(100), z1: sc(106) }),
     }),
     Object.freeze({
       id: 'south_slipway_boat_arch',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(36 * VS),
-      clearHeightMeters: r3(34 * VS),
-      boundsVoxels: Object.freeze({ x0: 24, x1: 59, y0: 6, y1: 40, z0: 100, z1: 106 }),
+      clearWidthMeters: r3(sc(36) * VS),
+      clearHeightMeters: r3(sc(34) * VS),
+      boundsVoxels: Object.freeze({ x0: sc(24), x1: sc(59), y0: sc(6), y1: sc(40), z0: sc(100), z1: sc(106) }),
     }),
   ]),
   waterCavities: Object.freeze([
     Object.freeze({
       id: 'west_boatyard_slipway_basin',
       kind: 'boatyard_mooring_slipway',
-      bedYMeters: r4(4 * VS),
-      rimYMeters: r4(12 * VS),
-      surfaceYMeters: r4(10.2 * VS),
-      boundsVoxels: Object.freeze({ x0: 24, y0: 4, z0: 22, x1: 59, y1: 12, z1: 120 }),
+      bedYMeters: r4(sc(4) * VS),
+      rimYMeters: r4(FLOOR_Y * VS),
+      surfaceYMeters: r4(10.2 * S * VS),
+      boundsVoxels: Object.freeze({ x0: sc(24), y0: sc(4), z0: sc(22), x1: sc(59), y1: FLOOR_Y, z1: sc(120) }),
     }),
     Object.freeze({
       id: 'east_oakum_soaking_basin',
       kind: 'oakum_soaking_trough',
-      bedYMeters: r4(13 * VS),
-      rimYMeters: r4(18 * VS),
-      surfaceYMeters: r4(16.8 * VS),
-      boundsVoxels: Object.freeze({ x0: 109, y0: 13, z0: 109, x1: 122, y1: 18, z1: 117 }),
+      bedYMeters: r4(sc(13) * VS),
+      rimYMeters: r4(sc(18) * VS),
+      surfaceYMeters: r4(16.8 * S * VS),
+      boundsVoxels: Object.freeze({ x0: sc(109), y0: sc(13), z0: sc(109), x1: sc(122), y1: sc(18), z1: sc(117) }),
     }),
   ]),
 });
@@ -140,57 +142,57 @@ const INTERACTION_SOCKETS = Object.freeze([
     id: 'sock_hoist_winch_control',
     role: 'control',
     label: '摇动滑道起吊绞盘臂',
-    approachLocal: Object.freeze({ position: staticPos(65, FLOOR_Y, 108) }),
-    contactLocal: Object.freeze({ position: staticPos(42, 50, 110) }),
-    exitLocal: Object.freeze({ position: staticPos(68, FLOOR_Y, 114) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(65), FLOOR_Y, sc(108)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(42), sc(50), sc(110)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(68), FLOOR_Y, sc(114)) }),
   }),
   Object.freeze({
     id: 'sock_moored_skiff_boarding',
     role: 'control',
     label: '检视泊岸铁头平底木舟',
-    approachLocal: Object.freeze({ position: staticPos(64, FLOOR_Y, 78) }),
-    contactLocal: Object.freeze({ position: staticPos(42, 12, 78) }),
-    exitLocal: Object.freeze({ position: staticPos(68, FLOOR_Y, 82) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(64), FLOOR_Y, sc(78)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(42), FLOOR_Y, sc(78)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(68), FLOOR_Y, sc(82)) }),
   }),
   Object.freeze({
     id: 'sock_tung_oil_oakum_rack',
     role: 'storage',
     label: '取用桐油麻丝与备用船桨',
-    approachLocal: Object.freeze({ position: staticPos(108, FLOOR_Y, 72) }),
-    contactLocal: Object.freeze({ position: staticPos(118, FLOOR_Y + 8, 72) }),
-    exitLocal: Object.freeze({ position: staticPos(102, FLOOR_Y, 72) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(108), FLOOR_Y, sc(72)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(118), FLOOR_Y + sc(8), sc(72)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(102), FLOOR_Y, sc(72)) }),
   }),
   Object.freeze({
     id: 'sock_boatwright_journal',
     role: 'text',
     label: '翻阅老船匠鲁平的暗河船工修补录',
-    approachLocal: Object.freeze({ position: staticPos(102, FLOOR_Y, 48) }),
-    contactLocal: Object.freeze({ position: staticPos(104, FLOOR_Y + 9, 36) }),
-    exitLocal: Object.freeze({ position: staticPos(98, FLOOR_Y, 54) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(102), FLOOR_Y, sc(48)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(104), FLOOR_Y + sc(9), sc(36)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(98), FLOOR_Y, sc(54)) }),
   }),
   Object.freeze({
     id: 'sock_slipway_water_gate',
     role: 'water',
     label: '查看暗河泊船滑道水位与注水闸口',
-    approachLocal: Object.freeze({ position: staticPos(65, FLOOR_Y, 34) }),
-    contactLocal: Object.freeze({ position: staticPos(42, 12, 26) }),
-    exitLocal: Object.freeze({ position: staticPos(68, FLOOR_Y, 40) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(65), FLOOR_Y, sc(34)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(42), FLOOR_Y, sc(26)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(68), FLOOR_Y, sc(40)) }),
   }),
   Object.freeze({
     id: 'sock_fog_brazier_beacon',
     role: 'light',
     label: '拨旺防雾炭火盆与航标提灯',
-    approachLocal: Object.freeze({ position: staticPos(82, FLOOR_Y, 42) }),
-    contactLocal: Object.freeze({ position: staticPos(82, FLOOR_Y + 8, 30) }),
-    exitLocal: Object.freeze({ position: staticPos(86, FLOOR_Y, 48) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(82), FLOOR_Y, sc(42)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(82), FLOOR_Y + sc(8), sc(30)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(86), FLOOR_Y, sc(48)) }),
   }),
   Object.freeze({
     id: 'sock_rune_beacon_clue',
     role: 'clue',
     label: '辨识码头符文航标柱暗礁刻度',
-    approachLocal: Object.freeze({ position: staticPos(26, FLOOR_Y, 118) }),
-    contactLocal: Object.freeze({ position: staticPos(18, 28, 116) }),
-    exitLocal: Object.freeze({ position: staticPos(30, FLOOR_Y, 122) }),
+    approachLocal: Object.freeze({ position: staticPos(sc(26), FLOOR_Y, sc(118)) }),
+    contactLocal: Object.freeze({ position: staticPos(sc(18), sc(28), sc(116)) }),
+    exitLocal: Object.freeze({ position: staticPos(sc(30), FLOOR_Y, sc(122)) }),
   }),
 ]);
 
@@ -210,7 +212,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.055,
     speed: 1.05,
     phase: 0.0,
-    pivot: staticVec3(42, 10, 78),
+    pivot: staticVec3(sc(42), sc(10), sc(78)),
   }),
   Object.freeze({
     id: WINCH_NODE,
@@ -221,7 +223,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.08,
     speed: 0.85,
     phase: 1.1,
-    pivot: staticVec3(42, 54, 110),
+    pivot: staticVec3(sc(42), sc(54), sc(110)),
   }),
   Object.freeze({
     id: VANE_NODE,
@@ -232,7 +234,7 @@ export const kineticParts = Object.freeze([
     amplitude: 0.35,
     speed: 1.2,
     phase: 0.6,
-    pivot: staticVec3(72, 85, 60),
+    pivot: staticVec3(CX, sc(85), sc(60)),
   }),
 ]);
 
@@ -244,14 +246,14 @@ export const atomicSpec = Object.freeze({
       kind: 'control',
       socket: 'sock_hoist_winch_control',
       node: WINCH_NODE,
-      at: staticVec3(42, 54, 110),
+      at: staticVec3(sc(42), sc(54), sc(110)),
     }),
     Object.freeze({
       id: 'port_moored_skiff_control',
       kind: 'control',
       socket: 'sock_moored_skiff_boarding',
       node: SKIFF_NODE,
-      at: staticVec3(42, 12, 78),
+      at: staticVec3(sc(42), FLOOR_Y, sc(78)),
     }),
     Object.freeze({
       id: 'port_tung_oil_oakum_storage',
@@ -259,31 +261,31 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_tung_oil_oakum_rack',
       slots: 18,
       accepts: Object.freeze(['tung_oil', 'hemp_oakum', 'spare_oar', 'iron_sheathing']),
-      at: staticVec3(118, FLOOR_Y + 8, 72),
+      at: staticVec3(sc(118), FLOOR_Y + sc(8), sc(72)),
     }),
     Object.freeze({
       id: 'port_boatwright_journal_text',
       kind: 'text',
       socket: 'sock_boatwright_journal',
-      at: staticVec3(104, FLOOR_Y + 9, 36),
+      at: staticVec3(sc(104), FLOOR_Y + sc(9), sc(36)),
     }),
     Object.freeze({
       id: 'port_slipway_water',
       kind: 'water',
       socket: 'sock_slipway_water_gate',
-      at: staticVec3(42, 12, 26),
+      at: staticVec3(sc(42), FLOOR_Y, sc(26)),
     }),
     Object.freeze({
       id: 'port_fog_brazier_light',
       kind: 'light',
       socket: 'sock_fog_brazier_beacon',
-      at: staticVec3(82, FLOOR_Y + 8, 30),
+      at: staticVec3(sc(82), FLOOR_Y + sc(8), sc(30)),
     }),
     Object.freeze({
       id: 'port_rune_beacon_clue',
       kind: 'clue',
       socket: 'sock_rune_beacon_clue',
-      at: staticVec3(18, 28, 116),
+      at: staticVec3(sc(18), sc(28), sc(116)),
     }),
   ]),
 });
@@ -298,7 +300,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_camp_dark_river_boatyard',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(36 * VS),
+  doorClearWidthM: r3(sc(36) * VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -378,10 +380,12 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
 
-  // VoxelV3SurfaceCraft procedural Greyharbor subterranean boatyard palette (16 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural Greyharbor subterranean boatyard palette
   const C_QUAY_DARK = paint('ashlar', 0x2e3b40);
   const C_QUAY_MID = paint('ashlar', 0x4a585e);
+  const C_QUAY_WARM = paint('ashlar', 0x5c6a70);
   const C_QUAY_LIGHT = paint('ashlar', 0x6b7a80);
   const C_CALCITE_TRIM = paint('ashlar', 0xa2b2b5);
   const C_DAMP_MOSS = paint('plaster', 0x3f5e52);
@@ -391,261 +395,283 @@ export function build(id = entryId, ctx = {}) {
   const C_KEEL_PINE = paint('timber', 0xb08a58);
   const C_SHINGLE_DARK = paint('tile', 0x2d353b);
   const C_SHINGLE_MID = paint('tile', 0x455259);
+  const C_SHINGLE_MOSS = paint('tile', 0x384d49);
   const C_IRON = paint('metal', 0x292f36);
   const C_BRONZE = paint('metal', 0xb88c42);
+  const C_BRONZE_DARK = paint('metal', 0x82622c);
   const C_TAR_PITCH = paint('plaster', 0x262424);
   const C_OAKUM_HEMP = paint('silk', 0xc2b28a);
   const C_GUILD_TEAL = paint('silk', 0x2c6e73);
 
-  const A = facadePlan.a; // 14
-  const B = facadePlan.b; // 130
-  const C = facadePlan.c; // 16
-  const DW = facadePlan.d; // 104
+  const A = facadePlan.a; // 18
+  const B = facadePlan.b; // 166
+  const C = facadePlan.c; // 20
+  const DW = facadePlan.d; // 133
 
   // 1. Solid Grounded Slate-Ashlar River Quay Foundation (`y = 0..FLOOR_Y`, solid to y = 0)
-  g.box(10, 0, 12, 134, 3, 122, C_QUAY_DARK);
-  g.box(A - 2, 4, C - 2, B + 2, FLOOR_Y, DW + 16, C_QUAY_MID);
-  g.box(A - 2, FLOOR_Y, C - 2, B + 2, FLOOR_Y, DW + 16, C_QUAY_LIGHT);
+  g.box(13, 0, 15, 172, 4, 156, C_QUAY_DARK);
+  g.box(A - 3, 5, C - 3, B + 3, FLOOR_Y, DW + 20, C_QUAY_MID);
+  g.box(A - 3, FLOOR_Y, C - 3, B + 3, FLOOR_Y, DW + 20, C_QUAY_LIGHT);
   // Waterline damp moss bands along outer quay skirts
-  for (let z = C; z <= DW + 14; z += 10) {
-    g.box(10, 1, z, 12, 4, Math.min(z + 4, DW + 14), C_DAMP_MOSS);
-    g.box(132, 1, z, 134, 4, Math.min(z + 4, DW + 14), C_DAMP_MOSS);
+  for (let z = C; z <= DW + 18; z += 13) {
+    g.box(13, 1, z, 15, 5, Math.min(z + 5, DW + 18), C_DAMP_MOSS);
+    g.box(170, 1, z, 172, 5, Math.min(z + 5, DW + 18), C_DAMP_MOSS);
   }
 
-  // 2. Dry-Carved West Mooring Slipway Canal (`x = 24..59, y = 4..12, z = 22..120`, ZERO static water voxels)
-  g.clearBox(24, 4, 22, 59, FLOOR_Y + 1, 120);
+  // 2. Dry-Carved West Mooring Slipway Canal (ZERO static water voxels)
+  g.clearBox(sc(24), sc(4), sc(22), sc(59), FLOOR_Y + 1, sc(120));
   // Heavy timber rub-rails & iron mooring bollards along slipway quay lips
-  g.box(22, FLOOR_Y, 22, 23, FLOOR_Y + 1, 120, C_OAK_DARK);
-  g.box(60, FLOOR_Y, 22, 61, FLOOR_Y + 1, 120, C_OAK_DARK);
-  for (const bz of [40, 70, 96, 114]) {
-    g.box(62, FLOOR_Y + 1, bz - 1, 64, FLOOR_Y + 4, bz + 1, C_IRON);
-    g.box(62, FLOOR_Y + 4, bz - 1, 64, FLOOR_Y + 5, bz + 1, C_BRONZE);
+  g.box(sc(22), FLOOR_Y, sc(22), sc(23), FLOOR_Y + 1, sc(120), C_OAK_DARK);
+  g.box(sc(60), FLOOR_Y, sc(22), sc(61), FLOOR_Y + 1, sc(120), C_OAK_DARK);
+  for (const bz of [sc(40), sc(70), sc(96), sc(114)]) {
+    g.box(sc(62), FLOOR_Y + 1, bz - 1, sc(64), FLOOR_Y + 5, bz + 1, C_IRON);
+    g.box(sc(62), FLOOR_Y + 5, bz - 1, sc(64), FLOOR_Y + 6, bz + 1, C_BRONZE);
   }
-  // Subterranean river sluice spout at back of slipway (`z = 20..24, x = 39..45, y = 14..21`)
-  g.box(38, FLOOR_Y + 1, 18, 46, 22, 22, C_QUAY_DARK);
-  g.box(40, 16, 21, 44, 20, 24, C_BRONZE);
-  g.clearBox(41, 17, 22, 43, 19, 24);
+  // Subterranean river sluice spout at back of slipway
+  g.box(sc(38), FLOOR_Y + 1, sc(18), sc(46), sc(22), sc(22), C_QUAY_DARK);
+  g.box(sc(40), sc(16), sc(21), sc(44), sc(20), sc(24), C_BRONZE);
+  g.clearBox(sc(41), sc(17), sc(22), sc(43), sc(19), sc(24));
 
-  // 3. Forecourt Dry-Carved Oakum-Soaking Stone Trough (`x = 107..124, z = 107..119, y = 12..18`)
-  g.box(107, FLOOR_Y, 107, 124, 18, 119, C_QUAY_MID);
-  g.box(106, 17, 106, 125, 18, 120, C_CALCITE_TRIM);
-  g.clearBox(109, 13, 109, 122, 18, 117);
-  // Roof seepage downspout feeding soaking trough (`x = 115..117, z = 104..109, y = 19..52`)
-  g.box(115, 22, 104, 117, PLATE_Y, 106, C_IRON);
-  g.box(115, 22, 106, 117, 24, 110, C_BRONZE);
+  // 3. Forecourt Dry-Carved Oakum-Soaking Stone Trough
+  g.box(sc(107), FLOOR_Y, sc(107), sc(124), sc(18), sc(119), C_QUAY_MID);
+  g.box(sc(106), sc(17), sc(106), sc(125), sc(18), sc(120), C_CALCITE_TRIM);
+  g.clearBox(sc(109), sc(13), sc(109), sc(122), sc(18), sc(117));
+  // Roof seepage downspout feeding soaking trough
+  g.box(sc(115), sc(22), DW, sc(117), PLATE_Y, DW + 3, C_IRON);
+  g.box(sc(115), sc(22), DW + 3, sc(117), sc(24), sc(110), C_BRONZE);
 
-  // 4. Stepped Stone Workshop Approach Stairs (`x = 82..106, z = 105..116`)
+  // 4. Stepped Stone Workshop Approach Stairs
   for (let step = 0; step < 4; step += 1) {
-    const syTop = FLOOR_Y - step * 3;
-    const z0 = DW + 2 + step * 3;
+    const syTop = FLOOR_Y - Math.round(step * 3.8);
+    const z0 = DW + 3 + step * 4;
     const z1 = z0 + 3;
-    g.box(82, 0, z0, 106, Math.max(3, syTop), z1, step % 2 === 0 ? C_CALCITE_TRIM : C_QUAY_LIGHT);
+    g.box(sc(82), 0, z0, sc(106), Math.max(4, syTop), z1, step % 2 === 0 ? C_CALCITE_TRIM : C_QUAY_LIGHT);
   }
-  // Workshop timber plank floor (`x = 71..126, z = 20..100, y = FLOOR_Y`)
-  g.box(71, FLOOR_Y, 20, 126, FLOOR_Y, 100, C_OAK_MID);
-  for (let px = 72; px <= 125; px += 4) {
-    g.box(px, FLOOR_Y, 20, px, FLOOR_Y, 100, C_OAK_DARK);
+  // Workshop timber plank floor
+  g.box(sc(71), FLOOR_Y, sc(20), sc(126), FLOOR_Y, sc(100), C_OAK_MID);
+  for (let px = sc(72); px <= sc(125); px += 5) {
+    g.box(px, FLOOR_Y, sc(20), px, FLOOR_Y, sc(100), C_OAK_DARK);
   }
 
   // 5. Main Perimeter Walls & Central Pier Arcade (`y = FLOOR_Y..PLATE_Y`)
-  // West, East, Rear, and Front masonry walls
-  g.box(A, FLOOR_Y, C, A + 5, PLATE_Y, DW, C_QUAY_MID);
-  g.box(B - 5, FLOOR_Y, C, B, PLATE_Y, DW, C_QUAY_MID);
-  g.box(A, FLOOR_Y, C, B, PLATE_Y, C + 5, C_QUAY_MID);
-  g.box(A, FLOOR_Y, DW - 5, B, PLATE_Y, DW, C_QUAY_MID);
+  const wallT = 6;
+  g.box(A, FLOOR_Y, C, A + wallT, PLATE_Y, DW, C_QUAY_MID);
+  g.box(B - wallT, FLOOR_Y, C, B, PLATE_Y, DW, C_QUAY_MID);
+  g.box(A, FLOOR_Y, C, B, PLATE_Y, C + wallT, C_QUAY_MID);
+  g.box(A, FLOOR_Y, DW - wallT, B, PLATE_Y, DW, C_QUAY_MID);
 
   // Lower stone dado & upper timber wall-plate band
-  g.box(A - 1, FLOOR_Y, C - 1, B + 1, FLOOR_Y + 6, C + 1, C_QUAY_DARK);
-  g.box(A - 1, FLOOR_Y, DW - 1, B + 1, FLOOR_Y + 6, DW + 1, C_QUAY_DARK);
-  g.box(A - 1, FLOOR_Y, C, A + 1, FLOOR_Y + 6, DW, C_QUAY_DARK);
-  g.box(B - 1, FLOOR_Y, C, B + 1, FLOOR_Y + 6, DW, C_QUAY_DARK);
+  g.box(A - 1, FLOOR_Y, C - 1, B + 1, FLOOR_Y + 8, C + 1, C_QUAY_DARK);
+  g.box(A - 1, FLOOR_Y, DW - 1, B + 1, FLOOR_Y + 8, DW + 1, C_QUAY_DARK);
+  g.box(A - 1, FLOOR_Y, C, A + 1, FLOOR_Y + 8, DW, C_QUAY_DARK);
+  g.box(B - 1, FLOOR_Y, C, B + 1, FLOOR_Y + 8, DW, C_QUAY_DARK);
 
-  // Interior timber-framed partition colonnade between wet slipway and east workshop (`x = 67..71`)
-  g.box(67, FLOOR_Y, C + 5, 71, PLATE_Y, DW - 5, C_OAK_MID);
-  // Carve two wide internal walk-through arches connecting workshop to slipway quay
-  g.clearBox(66, FLOOR_Y + 1, 34, 72, 38, 54);
-  g.clearBox(66, FLOOR_Y + 1, 68, 72, 38, 88);
-  for (const pz of [28, 60, 94]) {
-    g.box(66, FLOOR_Y + 1, pz - 2, 72, PLATE_Y, pz + 2, C_OAK_DARK);
-    g.box(66, 36, pz - 3, 72, 39, pz + 3, C_IRON);
+  // Interior timber-framed partition colonnade between wet slipway and east workshop
+  g.box(sc(67), FLOOR_Y, C + wallT, sc(71), PLATE_Y, DW - wallT, C_OAK_MID);
+  g.clearBox(sc(66), FLOOR_Y + 1, sc(34), sc(72), sc(38), sc(54));
+  g.clearBox(sc(66), FLOOR_Y + 1, sc(68), sc(72), sc(38), sc(88));
+  for (const pz of [sc(28), sc(60), sc(94)]) {
+    g.box(sc(66), FLOOR_Y + 1, pz - 3, sc(72), PLATE_Y, pz + 3, C_OAK_DARK);
+    g.box(sc(66), sc(36), pz - 4, sc(72), sc(39), pz + 4, C_IRON);
   }
 
-  // Exterior corner timber posts & stone buttresses on all 4 facades
-  for (const pz of [24, 48, 72, 96]) {
-    g.box(A - 3, FLOOR_Y, pz - 2, A, PLATE_Y, pz + 2, C_QUAY_DARK);
-    g.box(B, FLOOR_Y, pz - 2, B + 3, PLATE_Y, pz + 2, C_QUAY_DARK);
-  }
-  for (const px of [24, 62, 76, 120]) {
-    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE_Y, C, C_QUAY_DARK);
-  }
+  // ArchitecturalRelief 6.25cm stepped piers on West, East, and Rear facades
+  const frontStamp = wallFrame(g, 'front', DW);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
 
-  // 6. Front (+Z) Monumental Boat-Gate Arch (`x = 24..59`) & East Workshop Door (`x = 85..102`)
-  // Carve wide boat-entry arched portal facing +Z
-  g.clearBox(24, 5, DW - 7, 59, 30, DW + 3);
-  for (let y = 31; y <= 46; y += 1) {
-    const dy = y - 30;
-    const hw = Math.round(18 * Math.sqrt(Math.max(0, 1 - (dy / 16) * (dy / 16))));
+  for (const pz of [sc(24), sc(48), sc(72), sc(96)]) {
+    steppedPier(leftStamp, { center: pz, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 3, stone: C_QUAY_WARM, trim: C_CALCITE_TRIM });
+    steppedPier(rightStamp, { center: pz, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 3, stone: C_QUAY_WARM, trim: C_CALCITE_TRIM });
+  }
+  for (const px of [sc(24), sc(62), sc(76), sc(120)]) {
+    steppedPier(rearStamp, { center: px, base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 3, stone: C_QUAY_WARM, trim: C_CALCITE_TRIM });
+  }
+  steppedPier(frontStamp, { center: sc(74), base: FLOOR_Y + 1, spring: PLATE_Y - 2, half: 3, stone: C_QUAY_WARM, trim: C_CALCITE_TRIM });
+
+  // 6. Front (+Z) Monumental Boat-Gate Arch & East Workshop Door
+  const archCx = sc(42); // 54
+  const archSpring = sc(30); // 38
+  const archR = sc(18); // 23
+  g.clearBox(sc(24), sc(5), DW - 9, sc(59), archSpring, DW + 4);
+  for (let y = archSpring + 1; y <= archSpring + 21; y += 1) {
+    const dy = y - archSpring;
+    const hw = Math.round(archR * Math.sqrt(Math.max(0, 1 - (dy / 21) * (dy / 21))));
     if (hw > 0) {
-      g.clearBox(42 - hw, y, DW - 7, 42 + hw - 1, y, DW + 3);
+      g.clearBox(archCx - hw, y, DW - 9, archCx + hw - 1, y, DW + 4);
     }
   }
-  const frontStamp = wallFrame(g, 'front', DW);
   archRing(frontStamp, {
-    center: 42,
-    spring: 30,
-    radius: 18,
-    thickness: 4,
-    depth: 5,
+    center: archCx,
+    spring: archSpring,
+    radius: archR,
+    thickness: 5,
+    depth: 6,
     stone: C_CALCITE_TRIM,
     joint: C_QUAY_DARK,
     key: C_BRONZE,
   });
 
-  // East Workshop Doorway (`x = 85..102, y = 13..39, z = DW-5..DW`)
-  g.clearBox(85, FLOOR_Y + 1, DW - 7, 102, 39, DW + 3);
-  g.box(83, FLOOR_Y + 1, DW - 6, 84, 41, DW + 1, C_OAK_DARK);
-  g.box(103, FLOOR_Y + 1, DW - 6, 104, 41, DW + 1, C_OAK_DARK);
-  g.box(82, 40, DW - 6, 105, 42, DW + 2, C_OAK_WARM);
-  g.box(84, 42, DW + 1, 103, 44, DW + 2, C_BRONZE);
+  // East Workshop Doorway + ArchitecturalRelief arch header
+  const doorX0 = sc(85);
+  const doorX1 = sc(102);
+  const doorMid = Math.round((doorX0 + doorX1) * 0.5);
+  g.clearBox(doorX0, FLOOR_Y + 1, DW - 9, doorX1, sc(39), DW + 4);
+  g.box(doorX0 - 2, FLOOR_Y + 1, DW - 8, doorX0 - 1, sc(41), DW + 2, C_OAK_DARK);
+  g.box(doorX1 + 1, FLOOR_Y + 1, DW - 8, doorX1 + 2, sc(41), DW + 2, C_OAK_DARK);
+  g.box(doorX0 - 3, sc(40), DW - 8, doorX1 + 3, sc(42), DW + 3, C_OAK_WARM);
+  g.box(doorX0 - 1, sc(42), DW + 1, doorX1 + 1, sc(44), DW + 3, C_BRONZE);
+  if (!isLod1) {
+    archRing(frontStamp, {
+      center: doorMid,
+      spring: sc(41),
+      radius: 10,
+      thickness: 3,
+      depth: 4,
+      stone: C_CALCITE_TRIM,
+      joint: C_QUAY_DARK,
+      key: C_BRONZE_DARK,
+    });
+  }
 
   // 7. 6 Real-Glass Workshop & Quay Windows (`glassPanes`)
   const glassRecords = [];
-  // Front workshop window (east of door: x = 110..121) + front gable clerestory window (x = 86..101, y = 56..64)
-  g.clearBox(110, 23, DW - 6, 121, 35, DW + 1);
-  g.box(109, 21, DW - 5, 122, 22, DW + 1, C_CALCITE_TRIM);
-  g.box(109, 36, DW - 5, 122, 37, DW + 1, C_OAK_DARK);
-  g.box(115, 23, DW - 3, 116, 35, DW - 2, C_IRON);
-  glassRecords.push({ id: 'win_front_workshop', axis: 'z', x: 116, y: 29.5, z: DW - 2.5, w: 12 * VS, h: 13 * VS });
+  // Front workshop window
+  g.clearBox(sc(110), sc(23), DW - 8, sc(121), sc(35), DW + 2);
+  g.box(sc(109), sc(21), DW - 6, sc(122), sc(22), DW + 2, C_CALCITE_TRIM);
+  g.box(sc(109), sc(36), DW - 6, sc(122), sc(37), DW + 2, C_OAK_DARK);
+  g.box(sc(115), sc(23), DW - 4, sc(116), sc(35), DW - 3, C_IRON);
+  g.box(sc(110), sc(29), DW - 4, sc(121), sc(29), DW - 3, C_IRON);
+  glassRecords.push({ id: 'win_front_workshop', axis: 'z', x: sc(116), y: 29.5 * S, z: DW - 3.2, w: 12 * 0.08, h: 13 * 0.08 });
 
-  // East wall twin windows (z = 34..46 & z = 74..86)
-  for (const [wid, z0, z1] of [['win_east_north', 34, 46], ['win_east_south', 74, 86]]) {
-    g.clearBox(B - 6, 23, z0, B + 1, 35, z1);
-    g.box(B - 5, 21, z0 - 1, B + 1, 22, z1 + 1, C_CALCITE_TRIM);
-    g.box(B - 5, 36, z0 - 1, B + 1, 37, z1 + 1, C_OAK_DARK);
-    g.box(B - 3, 23, Math.floor((z0 + z1) / 2), B - 2, 35, Math.floor((z0 + z1) / 2), C_IRON);
-    glassRecords.push({ id: wid, axis: 'x', x: B - 2.5, y: 29.5, z: (z0 + z1 + 1) * 0.5, w: 13 * VS, h: 13 * VS });
+  // East wall twin windows
+  for (const [wid, z0, z1] of [['win_east_north', sc(34), sc(46)], ['win_east_south', sc(74), sc(86)]]) {
+    g.clearBox(B - 8, sc(23), z0, B + 2, sc(35), z1);
+    g.box(B - 6, sc(21), z0 - 2, B + 2, sc(22), z1 + 2, C_CALCITE_TRIM);
+    g.box(B - 6, sc(36), z0 - 2, B + 2, sc(37), z1 + 2, C_OAK_DARK);
+    g.box(B - 4, sc(23), Math.floor((z0 + z1) / 2), B - 3, sc(35), Math.floor((z0 + z1) / 2), C_IRON);
+    g.box(B - 4, sc(29), z0, B - 3, sc(29), z1, C_IRON);
+    glassRecords.push({ id: wid, axis: 'x', x: B - 3.2, y: 29.5 * S, z: (z0 + z1 + 1) * 0.5, w: 13 * 0.08, h: 13 * 0.08 });
   }
-  // West slipway ventilation windows (z = 54..66)
-  g.clearBox(A - 1, 28, 54, A + 6, 38, 66);
-  g.box(A - 1, 26, 53, A + 5, 27, 67, C_CALCITE_TRIM);
-  g.box(A - 1, 39, 53, A + 5, 40, 67, C_OAK_DARK);
-  glassRecords.push({ id: 'win_west_slipway', axis: 'x', x: A + 2.5, y: 33.5, z: 60.5, w: 13 * VS, h: 11 * VS });
+  // West slipway ventilation window
+  g.clearBox(A - 2, sc(28), sc(54), A + 8, sc(38), sc(66));
+  g.box(A - 2, sc(26), sc(53), A + 6, sc(27), sc(67), C_CALCITE_TRIM);
+  g.box(A - 2, sc(39), sc(53), A + 6, sc(40), sc(67), C_OAK_DARK);
+  glassRecords.push({ id: 'win_west_slipway', axis: 'x', x: A + 3.2, y: 33.5 * S, z: 60.5 * S, w: 13 * 0.08, h: 11 * 0.08 });
 
-  // Rear workshop twin windows (x = 84..96 & x = 108..120)
-  for (const [wid, x0, x1] of [['win_rear_mid', 84, 96], ['win_rear_east', 108, 120]]) {
-    g.clearBox(x0, 23, C - 1, x1, 35, C + 6);
-    g.box(x0 - 1, 21, C - 1, x1 + 1, 22, C + 5, C_CALCITE_TRIM);
-    g.box(x0 - 1, 36, C - 1, x1 + 1, 37, C + 5, C_OAK_DARK);
-    g.box(Math.floor((x0 + x1) / 2), 23, C + 2, Math.floor((x0 + x1) / 2), 35, C + 3, C_IRON);
-    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 29.5, z: C + 2.5, w: 13 * VS, h: 13 * VS });
+  // Rear workshop twin windows
+  for (const [wid, x0, x1] of [['win_rear_mid', sc(84), sc(96)], ['win_rear_east', sc(108), sc(120)]]) {
+    g.clearBox(x0, sc(23), C - 2, x1, sc(35), C + 8);
+    g.box(x0 - 2, sc(21), C - 2, x1 + 2, sc(22), C + 6, C_CALCITE_TRIM);
+    g.box(x0 - 2, sc(36), C - 2, x1 + 2, sc(37), C + 6, C_OAK_DARK);
+    g.box(Math.floor((x0 + x1) / 2), sc(23), C + 3, Math.floor((x0 + x1) / 2), sc(35), C + 4, C_IRON);
+    g.box(x0, sc(29), C + 3, x1, sc(29), C + 4, C_IRON);
+    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 29.5 * S, z: C + 3.2, w: 13 * 0.08, h: 13 * 0.08 });
   }
 
   // 8. Interior Boatwright Furnishings: Pitch Hearth, Keel Workbench, Tung-Oil & Oar Racks
-  // Fog-Dispelling Pitch & Charcoal Brazier Hearth (`x = 75..89, z = 22..35`) + Iron Flue (`y = 24..86`)
-  g.box(75, FLOOR_Y + 1, 22, 89, FLOOR_Y + 11, 35, C_QUAY_DARK);
-  g.clearBox(78, FLOOR_Y + 3, 26, 86, FLOOR_Y + 9, 35);
-  g.box(80, FLOOR_Y + 3, 27, 84, FLOOR_Y + 5, 31, 0xe86c2a, 'emissive_glow');
-  // Pitch-caulking iron cauldron & flue stack rising through roof
-  g.box(79, FLOOR_Y + 12, 25, 85, FLOOR_Y + 15, 31, C_TAR_PITCH);
-  g.box(79, FLOOR_Y + 15, 24, 85, 84, 30, C_IRON);
-  g.box(78, 82, 23, 86, 84, 31, C_BRONZE);
+  g.box(sc(75), FLOOR_Y + 1, sc(22), sc(89), FLOOR_Y + sc(11), sc(35), C_QUAY_DARK);
+  g.clearBox(sc(78), FLOOR_Y + 4, sc(26), sc(86), FLOOR_Y + sc(9), sc(35));
+  g.box(sc(80), FLOOR_Y + 4, sc(27), sc(84), FLOOR_Y + 7, sc(31), 0xe86c2a, 'emissive_glow');
+  // Pitch-caulking iron cauldron & stepped flue stack rising through roof
+  g.box(sc(79), FLOOR_Y + sc(12), sc(25), sc(85), FLOOR_Y + sc(15), sc(31), C_TAR_PITCH);
+  g.box(sc(79), FLOOR_Y + sc(15), sc(24), sc(85), sc(84), sc(30), C_IRON);
+  g.box(sc(78), sc(82), sc(23), sc(86), sc(84), sc(31), C_BRONZE);
+  g.box(sc(77), sc(84), sc(22), sc(87), sc(85), sc(32), C_BRONZE_DARK);
 
-  // Boatwright Keel-Planing Workbench & Luping's Journal (`x = 96..118, z = 28..42`)
-  g.box(96, FLOOR_Y + 1, 28, 118, FLOOR_Y + 7, 40, C_OAK_DARK);
-  g.box(95, FLOOR_Y + 8, 27, 119, FLOOR_Y + 9, 41, C_OAK_WARM);
-  g.box(101, FLOOR_Y + 10, 32, 108, FLOOR_Y + 10, 38, C_OAKUM_HEMP);
-  g.box(112, FLOOR_Y + 10, 31, 116, FLOOR_Y + 12, 35, C_IRON);
+  // Boatwright Keel-Planing Workbench & Luping's Journal
+  g.box(sc(96), FLOOR_Y + 1, sc(28), sc(118), FLOOR_Y + sc(7), sc(40), C_OAK_DARK);
+  g.box(sc(95), FLOOR_Y + sc(8), sc(27), sc(119), FLOOR_Y + sc(9), sc(41), C_OAK_WARM);
+  g.box(sc(101), FLOOR_Y + sc(10), sc(32), sc(108), FLOOR_Y + sc(10) + 1, sc(38), C_OAKUM_HEMP);
+  g.box(sc(112), FLOOR_Y + sc(10), sc(31), sc(116), FLOOR_Y + sc(12), sc(35), C_IRON);
 
-  // Tung-Oil Casks, Hemp Oakum Bundles & Spare Oar Rack (`x = 114..124, z = 54..92`)
-  g.box(116, FLOOR_Y + 1, 54, 124, FLOOR_Y + 22, 92, C_OAK_DARK);
+  // Tung-Oil Casks, Hemp Oakum Bundles & Spare Oar Rack
+  g.box(sc(116), FLOOR_Y + 1, sc(54), sc(124), FLOOR_Y + sc(22), sc(92), C_OAK_DARK);
   for (let oz = 56; oz <= 84; oz += 9) {
-    g.box(113, FLOOR_Y + 1, oz, 119, FLOOR_Y + 8, oz + 6, C_OAK_WARM);
-    g.box(113, FLOOR_Y + 3, oz, 119, FLOOR_Y + 4, oz + 6, C_IRON);
-    g.box(114, FLOOR_Y + 9, oz + 1, 118, FLOOR_Y + 12, oz + 5, C_OAKUM_HEMP);
+    g.box(sc(113), FLOOR_Y + 1, sc(oz), sc(119), FLOOR_Y + sc(8), sc(oz + 6), C_OAK_WARM);
+    g.box(sc(113), FLOOR_Y + 4, sc(oz), sc(119), FLOOR_Y + 5, sc(oz + 6), C_IRON);
+    g.box(sc(114), FLOOR_Y + sc(9), sc(oz + 1), sc(118), FLOOR_Y + sc(12), sc(oz + 5), C_OAKUM_HEMP);
   }
-  // Spare wooden oars leaning vertically against rack
   for (let ox = 117; ox <= 123; ox += 2) {
-    g.box(ox, FLOOR_Y + 1, 56, ox, FLOOR_Y + 26, 57, C_KEEL_PINE);
-    g.box(ox, FLOOR_Y + 24, 55, ox, FLOOR_Y + 29, 58, C_OAK_WARM);
+    g.box(sc(ox), FLOOR_Y + 1, sc(56), sc(ox) + 1, FLOOR_Y + sc(26), sc(57), C_KEEL_PINE);
+    g.box(sc(ox), FLOOR_Y + sc(24), sc(55), sc(ox) + 1, FLOOR_Y + sc(29), sc(58), C_OAK_WARM);
   }
 
-  // 9. Front Pier Rune Navigation Beacon Pillar (`x = 14..22, z = 112..120, y = 0..42`) & Fog Braziers
-  g.box(14, FLOOR_Y, 112, 22, 22, 120, C_QUAY_DARK);
-  g.box(15, 22, 113, 21, 25, 119, C_CALCITE_TRIM);
-  // Bronze lantern cage corners + solid 3x5x3 emissive_rune navigation crystal core
-  g.box(16, 26, 114, 20, 34, 118, C_BRONZE);
-  g.clearBox(16, 27, 115, 20, 32, 117);
-  g.clearBox(17, 27, 114, 19, 32, 118);
-  g.box(17, 27, 115, 19, 32, 117, 0x62f0dc, 'emissive_rune');
-  g.box(15, 34, 113, 21, 36, 119, C_IRON);
-  g.box(17, 37, 115, 19, 41, 117, C_BRONZE);
+  // 9. Front Pier Rune Navigation Beacon Pillar & Fog Braziers
+  g.box(sc(14), FLOOR_Y, sc(112), sc(22), sc(22), sc(120), C_QUAY_DARK);
+  g.box(sc(15), sc(22), sc(113), sc(21), sc(25), sc(119), C_CALCITE_TRIM);
+  g.box(sc(16), sc(26), sc(114), sc(20), sc(34), sc(118), C_BRONZE);
+  g.clearBox(sc(16), sc(27), sc(115), sc(20), sc(32), sc(117));
+  g.clearBox(sc(17), sc(27), sc(114), sc(19), sc(32), sc(118));
+  g.box(sc(17), sc(27), sc(115), sc(19), sc(32), sc(117), 0x62f0dc, 'emissive_rune');
+  g.box(sc(15), sc(34), sc(113), sc(21), sc(36), sc(119), C_IRON);
+  g.box(sc(17), sc(37), sc(115), sc(19), sc(41), sc(117), C_BRONZE);
 
-  // Standing Bronze Fog-Dispelling Braziers (front central pier + workshop porch flanks)
+  // Standing Bronze Fog-Dispelling Braziers
   const fogBraziers = [
-    [65, 115],
-    [80, 108],
-    [107, 108],
+    [sc(65), sc(115)],
+    [sc(80), sc(108)],
+    [sc(107), sc(108)],
   ];
   for (const [bx, bz] of fogBraziers) {
-    g.box(bx - 2, FLOOR_Y, bz - 2, bx + 2, FLOOR_Y + 5, bz + 2, C_QUAY_DARK);
-    g.box(bx - 2, FLOOR_Y + 6, bz - 2, bx + 2, FLOOR_Y + 8, bz + 2, C_BRONZE);
-    g.box(bx - 1, FLOOR_Y + 7, bz - 1, bx + 1, FLOOR_Y + 9, bz + 1, 0xffcc66, 'emissive_glow');
+    g.box(bx - 3, FLOOR_Y, bz - 3, bx + 3, FLOOR_Y + 6, bz + 3, C_QUAY_DARK);
+    g.box(bx - 3, FLOOR_Y + 7, bz - 3, bx + 3, FLOOR_Y + 10, bz + 3, C_BRONZE);
+    g.box(bx - 2, FLOOR_Y + 9, bz - 2, bx + 2, FLOOR_Y + 12, bz + 2, 0xffcc66, 'emissive_glow');
   }
 
-  // 10. Stepped Dark-Shingle Gable Roof (`y = PLATE_Y..84`) + Overhanging Slipway Hoist Gantry
-  g.box(A, PLATE_Y, C, B, PLATE_Y + 1, DW, C_OAK_DARK);
-  for (let bx = A + 4; bx <= B - 4; bx += 14) {
-    g.box(bx, PLATE_Y - 2, C - 4, bx + 2, PLATE_Y + 1, DW + 4, C_OAK_WARM);
+  // 10. Stepped Dark-Shingle Gable Roof (`y = PLATE_Y..108`) + Overhanging Slipway Hoist Gantry
+  g.box(A, PLATE_Y, C, B, PLATE_Y + 2, DW, C_OAK_DARK);
+  for (let bx = A + 5; bx <= B - 5; bx += 14) {
+    g.box(bx, PLATE_Y - 3, C - 5, bx + 2, PLATE_Y + 1, DW + 5, C_OAK_WARM);
   }
-  for (let tier = 0; tier < 16; tier += 1) {
+  for (let tier = 0; tier < 20; tier += 1) {
     const ry = PLATE_Y + 2 + tier * 2;
-    const insetX = Math.min(54, tier * 3 + Math.floor(tier * 0.5));
-    const x0 = A - 4 + insetX;
-    const x1 = B + 4 - insetX;
-    const z0 = C - 4;
-    const z1 = DW + 4;
+    const insetX = Math.min(69, Math.round(tier * 3.55));
+    const x0 = A - 5 + insetX;
+    const x1 = B + 5 - insetX;
+    const z0 = C - 5;
+    const z1 = DW + 5;
     if (x0 <= x1) {
-      g.box(x0, ry, z0, x1, ry + 1, z1, tier % 2 === 0 ? C_SHINGLE_MID : C_SHINGLE_DARK);
-      // Fill front & rear gable end masonry/timber triangles
-      if (x0 + 4 <= x1 - 4) {
-        g.box(x0 + 3, ry, C, x1 - 3, ry + 1, C + 3, C_OAK_MID);
-        g.box(x0 + 3, ry, DW - 3, x1 - 3, ry + 1, DW, C_OAK_MID);
+      const shPaint = tier % 3 === 0 ? C_SHINGLE_MID : (tier % 3 === 1 ? C_SHINGLE_DARK : C_SHINGLE_MOSS);
+      g.box(x0, ry, z0, x1, ry + 1, z1, shPaint);
+      if (x0 + 5 <= x1 - 5) {
+        g.box(x0 + 4, ry, C, x1 - 4, ry + 1, C + 4, C_OAK_MID);
+        g.box(x0 + 4, ry, DW - 4, x1 - 4, ry + 1, DW, C_OAK_MID);
       }
     }
   }
-  // Ridge beam & bronze finials (`y = 82..86`)
-  g.box(CX - 3, 82, C - 5, CX + 3, 84, DW + 5, C_IRON);
-  g.box(CX - 1, 84, C - 5, CX + 1, 87, C - 3, C_BRONZE);
-  g.box(CX - 1, 84, DW + 3, CX + 1, 87, DW + 5, C_BRONZE);
+  // Ridge beam & bronze finials (`y = 105..112`, 7.0625m total)
+  g.box(CX - 4, 105, C - 6, CX + 4, 108, DW + 6, C_IRON);
+  g.box(CX - 2, 108, C - 6, CX + 2, 112, C - 4, C_BRONZE);
+  g.box(CX - 2, 108, DW + 4, CX + 2, 112, DW + 6, C_BRONZE);
 
-  // Overhanging timber slipway hoist gantry beam (`x = 39..45, y = 52..57, z = DW..DW+12`)
-  g.box(39, PLATE_Y, DW - 4, 45, PLATE_Y + 5, DW + 10, C_OAK_DARK);
-  g.box(40, PLATE_Y + 5, DW + 2, 44, PLATE_Y + 7, DW + 12, C_IRON);
-  // Diagonal timber knee-braces supporting gantry beam into front wall
-  g.box(39, PLATE_Y - 6, DW, 41, PLATE_Y, DW + 5, C_OAK_WARM);
-  g.box(43, PLATE_Y - 6, DW, 45, PLATE_Y, DW + 5, C_OAK_WARM);
+  // Overhanging timber slipway hoist gantry beam
+  g.box(sc(39), PLATE_Y, DW - 5, sc(45), PLATE_Y + 6, DW + 13, C_OAK_DARK);
+  g.box(sc(40), PLATE_Y + 6, DW + 3, sc(44), PLATE_Y + 9, DW + 15, C_IRON);
+  g.box(sc(39), PLATE_Y - 8, DW, sc(41), PLATE_Y, DW + 6, C_OAK_WARM);
+  g.box(sc(43), PLATE_Y - 8, DW, sc(45), PLATE_Y, DW + 6, C_OAK_WARM);
 
-  // Physically anchored hanging navigation lanterns under front & rear eaves (`emissive_glow` 2x3x2)
+  // Physically anchored hanging navigation lanterns under front & rear eaves
   const eaveLanterns = [
-    [22, DW + 3],
-    [62, DW + 3],
-    [122, DW + 3],
-    [42, C - 3],
+    [sc(22), DW + 4],
+    [sc(62), DW + 4],
+    [sc(122), DW + 4],
+    [sc(42), C - 4],
   ];
   for (const [lx, lz] of eaveLanterns) {
-    // Iron stem extends solidly up into roof tier at PLATE_Y + 2
-    g.box(lx, 44, lz, lx + 1, PLATE_Y + 2, lz + 1, C_IRON);
-    g.box(lx - 1, 44, lz - 1, lx + 2, 45, lz + 2, C_BRONZE);
-    g.box(lx, 41, lz, lx + 1, 43, lz + 1, 0xffd578, 'emissive_glow');
-    g.box(lx - 1, 40, lz - 1, lx + 2, 40, lz + 2, C_BRONZE);
+    g.box(lx, sc(44), lz, lx + 1, PLATE_Y + 2, lz + 1, C_IRON);
+    g.box(lx - 1, sc(44), lz - 1, lx + 2, sc(45), lz + 2, C_BRONZE);
+    g.box(lx, sc(41), lz, lx + 1, sc(43), lz + 1, 0xffd578, 'emissive_glow');
+    g.box(lx - 1, sc(40), lz - 1, lx + 2, sc(40) + 1, lz + 2, C_BRONZE);
   }
 
   // Banner mounting crossbars physically anchored to front & east walls
-  for (const bx of [22, 62]) {
-    g.box(bx - 3, 46, DW, bx + 3, 47, DW + 2, C_BRONZE);
+  for (const bx of [sc(22), sc(62)]) {
+    g.box(bx - 4, sc(46), DW, bx + 4, sc(47), DW + 3, C_BRONZE);
   }
-  for (const bz of [40, 80]) {
-    g.box(B, 45, bz - 5, B + 3, 46, bz + 5, C_OAK_WARM);
+  for (const bz of [sc(40), sc(80)]) {
+    g.box(B, sc(45), bz - 6, B + 4, sc(46), bz + 6, C_OAK_WARM);
   }
 
   // Required inspection hook before meshing
@@ -667,12 +693,12 @@ export function build(id = entryId, ctx = {}) {
     opacity: 0.44,
   }));
 
-  // 4 maritime guild banners & workshop weather-cloths (clothParts with tint, pin: 'top', amplitude, phase)
+  // 4 maritime guild banners & workshop weather-cloths
   const clothParts = [
     {
       id: 'boatyard_pennant_west',
-      position: [wx(22), wy(38), wz(DW + 2.2)],
-      size: [r3(6 * VS), r3(16 * VS)],
+      position: [wx(sc(22)), wy(sc(38)), wz(DW + 2.8)],
+      size: [r3(6 * 0.08), r3(16 * 0.08)],
       rotation: [0, 0, 0],
       tint: 0x2c6e73,
       pin: 'top',
@@ -681,8 +707,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'boatyard_pennant_mid',
-      position: [wx(62), wy(38), wz(DW + 2.2)],
-      size: [r3(6 * VS), r3(16 * VS)],
+      position: [wx(sc(62)), wy(sc(38)), wz(DW + 2.8)],
+      size: [r3(6 * 0.08), r3(16 * 0.08)],
       rotation: [0, 0, 0],
       tint: 0xd49435,
       pin: 'top',
@@ -691,8 +717,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'workshop_eave_cloth_north',
-      position: [wx(B + 2.8), wy(38.5), wz(40)],
-      size: [r3(10 * VS), r3(13 * VS)],
+      position: [wx(B + 3.6), wy(38.5 * S), wz(sc(40))],
+      size: [r3(10 * 0.08), r3(13 * 0.08)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0x525d69,
       pin: 'top',
@@ -701,8 +727,8 @@ export function build(id = entryId, ctx = {}) {
     },
     {
       id: 'workshop_eave_cloth_south',
-      position: [wx(B + 2.8), wy(38.5), wz(80)],
-      size: [r3(10 * VS), r3(13 * VS)],
+      position: [wx(B + 3.6), wy(38.5 * S), wz(sc(80))],
+      size: [r3(10 * 0.08), r3(13 * 0.08)],
       rotation: [0, Math.PI * 0.5, 0],
       tint: 0xaba18a,
       pin: 'top',
@@ -718,27 +744,27 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'west_boatyard_slipway_basin',
         outlineXZ: [
-          [wx(24), wz(22)],
-          [wx(59.9), wz(22)],
-          [wx(59.9), wz(120.9)],
-          [wx(24), wz(120.9)],
+          [wx(sc(24)), wz(sc(22))],
+          [wx(sc(59) + 0.9), wz(sc(22))],
+          [wx(sc(59) + 0.9), wz(sc(120) + 0.9)],
+          [wx(sc(24)), wz(sc(120) + 0.9)],
         ],
-        bottomY: wy(4.2),
-        levelY: wy(10.2),
-        rimY: wy(12.2),
+        bottomY: wy(4.2 * S),
+        levelY: wy(10.2 * S),
+        rimY: wy(FLOOR_Y + 0.2),
         waveM: 0.024,
       },
       {
         id: 'east_oakum_soaking_basin',
         outlineXZ: [
-          [wx(109), wz(109)],
-          [wx(122.9), wz(109)],
-          [wx(122.9), wz(117.9)],
-          [wx(109), wz(117.9)],
+          [wx(sc(109)), wz(sc(109))],
+          [wx(sc(122) + 0.9), wz(sc(109))],
+          [wx(sc(122) + 0.9), wz(sc(117) + 0.9)],
+          [wx(sc(109)), wz(sc(117) + 0.9)],
         ],
-        bottomY: wy(13.2),
-        levelY: wy(16.8),
-        rimY: wy(18.2),
+        bottomY: wy(13.2 * S),
+        levelY: wy(16.8 * S),
+        rimY: wy(sc(18) + 0.2),
         waveM: 0.01,
       },
     ],
@@ -746,18 +772,18 @@ export function build(id = entryId, ctx = {}) {
       {
         id: 'slipway_aquifer_sluice_pour',
         kind: 'pour',
-        source: [wx(42), wy(17.5), wz(23.5)],
+        source: [wx(sc(42)), wy(17.5 * S), wz(23.5 * S)],
         receiver: 'west_boatyard_slipway_basin',
-        landingXZ: [wx(42), wz(26)],
-        widthM: r3(2.4 * VS),
+        landingXZ: [wx(sc(42)), wz(sc(26))],
+        widthM: r3(2.4 * 0.08),
       },
       {
         id: 'oakum_trough_gutter_pour',
         kind: 'pour',
-        source: [wx(116), wy(22.5), wz(110)],
+        source: [wx(sc(116)), wy(22.5 * S), wz(sc(110))],
         receiver: 'east_oakum_soaking_basin',
-        landingXZ: [wx(116), wz(111.5)],
-        widthM: r3(1.5 * VS),
+        landingXZ: [wx(sc(116)), wz(111.5 * S)],
+        widthM: r3(1.5 * 0.08),
       },
     ],
   };
@@ -766,15 +792,15 @@ export function build(id = entryId, ctx = {}) {
   const resolvedKineticParts = [
     {
       ...kineticParts[0],
-      pivot: [wx(42), wy(8.5), wz(78)],
+      pivot: [wx(sc(42)), wy(8.5 * S), wz(sc(78))],
     },
     {
       ...kineticParts[1],
-      pivot: [wx(42), wy(40), wz(110)],
+      pivot: [wx(sc(42)), wy(sc(40)), wz(sc(110))],
     },
     {
       ...kineticParts[2],
-      pivot: [wx(CX), wy(84), wz(60)],
+      pivot: [wx(CX), wy(108), wz(sc(60))],
     },
   ];
 
@@ -800,53 +826,50 @@ export function build(id = entryId, ctx = {}) {
 
   // Build 3 pivot-centered separable kinetic sub-meshes (localMinY === 0, zero double-offset)
   // 1. Flat-bottomed iron-prowed wooden river skiff moored in slipway
-  const skiffGrid = new VoxelCraftGrid(18, 10, 36, { voxelSizeMeters: VS });
-  // Flat hull bottom + flared oak gunwales
-  skiffGrid.box(3, 0, 4, 14, 1, 31, C_OAK_DARK);
-  skiffGrid.box(2, 2, 3, 15, 5, 32, C_OAK_MID);
-  skiffGrid.clearBox(4, 2, 6, 13, 6, 29);
-  // Iron-clad bow sheathing (matching Luping's journal lore)
-  skiffGrid.box(4, 1, 32, 13, 5, 34, C_IRON);
-  skiffGrid.box(6, 2, 34, 11, 5, 35, C_IRON);
-  // Three wooden rowing thwarts + bow navigation lantern (emissive_glow 2x2x2)
-  skiffGrid.box(3, 4, 10, 14, 4, 12, C_KEEL_PINE);
-  skiffGrid.box(3, 4, 18, 14, 4, 20, C_KEEL_PINE);
-  skiffGrid.box(3, 4, 26, 14, 4, 28, C_KEEL_PINE);
-  skiffGrid.box(8, 5, 31, 9, 7, 32, C_BRONZE);
-  skiffGrid.box(8, 7, 31, 9, 8, 32, 0xffd578, 'emissive_glow');
+  const skiffGrid = new VoxelCraftGrid(23, 13, 46, { voxelSizeMeters: VS });
+  skiffGrid.box(4, 0, 5, 18, 2, 40, C_OAK_DARK);
+  skiffGrid.box(3, 3, 4, 19, 6, 41, C_OAK_MID);
+  skiffGrid.clearBox(5, 3, 8, 17, 8, 37);
+  skiffGrid.box(5, 1, 41, 17, 6, 43, C_IRON);
+  skiffGrid.box(8, 3, 43, 14, 6, 45, C_IRON);
+  skiffGrid.box(4, 5, 13, 18, 5, 15, C_KEEL_PINE);
+  skiffGrid.box(4, 5, 23, 18, 5, 25, C_KEEL_PINE);
+  skiffGrid.box(4, 5, 33, 18, 5, 35, C_KEEL_PINE);
+  skiffGrid.box(10, 6, 40, 12, 9, 41, C_BRONZE);
+  skiffGrid.box(10, 9, 40, 12, 11, 41, 0xffd578, 'emissive_glow');
 
   const skiffNode = buildKineticSubNode(
     SKIFF_NODE,
     skiffGrid,
-    [wx(42), wy(8.5), wz(78)],
+    [wx(sc(42)), wy(8.5 * S), wz(sc(78))],
     lodLevel
   );
 
   // 2. Overhanging slipway boat-hoist winch arm & iron lifting hook
-  const winchGrid = new VoxelCraftGrid(8, 16, 8, { voxelSizeMeters: VS });
-  winchGrid.box(3, 6, 3, 4, 15, 4, C_IRON);
-  winchGrid.box(2, 4, 2, 5, 6, 5, C_BRONZE);
-  winchGrid.box(3, 0, 2, 4, 3, 5, C_IRON);
-  winchGrid.box(2, 0, 3, 5, 1, 4, C_IRON);
+  const winchGrid = new VoxelCraftGrid(10, 20, 10, { voxelSizeMeters: VS });
+  winchGrid.box(4, 8, 4, 5, 19, 5, C_IRON);
+  winchGrid.box(3, 5, 3, 6, 8, 6, C_BRONZE);
+  winchGrid.box(4, 0, 3, 5, 4, 6, C_IRON);
+  winchGrid.box(3, 0, 4, 6, 1, 5, C_IRON);
 
   const winchNode = buildKineticSubNode(
     WINCH_NODE,
     winchGrid,
-    [wx(42), wy(40), wz(110)],
+    [wx(sc(42)), wy(sc(40)), wz(sc(110))],
     lodLevel
   );
 
   // 3. Ridge draft & river-fog wind vane
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 8, 2, C_IRON);
-  vaneGrid.box(1, 6, 1, 10, 7, 2, C_BRONZE);
-  vaneGrid.box(8, 5, 1, 11, 8, 2, C_GUILD_TEAL);
-  vaneGrid.box(0, 6, 1, 2, 7, 2, C_BRONZE);
+  const vaneGrid = new VoxelCraftGrid(16, 13, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(7, 0, 2, 8, 10, 3, C_IRON);
+  vaneGrid.box(1, 8, 2, 13, 9, 3, C_BRONZE);
+  vaneGrid.box(10, 6, 2, 14, 10, 3, C_GUILD_TEAL);
+  vaneGrid.box(0, 8, 2, 3, 9, 3, C_BRONZE);
 
   const vaneNode = buildKineticSubNode(
     VANE_NODE,
     vaneGrid,
-    [wx(CX), wy(84), wz(60)],
+    [wx(CX), wy(108), wz(sc(60))],
     lodLevel
   );
 

@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B17",
+  "generatedAt": "2026-12-17T16:26:32.830Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c8_fest_summer_lantern_pier",
+      "wave": "U1B17",
+      "relPath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 21556,
+      "newVerts": 92512,
+      "targetMinVerts": 35000,
+      "oldColors": 943,
+      "newColors": 2339,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        7.44,
+        9.44,
+        11.92
+      ],
+      "newSizeM": [
+        7.4375,
+        9.4375,
+        11.9375
+      ],
+      "bboxDevPct": [
+        0.03,
+        0.03,
+        0.15
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_alchemist_hermetic_cellar",
+      "wave": "U1B17",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 83700,
+      "newVerts": 134064,
+      "targetMinVerts": 117180,
+      "oldColors": 4323,
+      "newColors": 5631,
+      "targetMinColors": 5188,
+      "oldSizeM": [
+        10.2,
+        8.6,
+        8.4
+      ],
+      "newSizeM": [
+        10.1875,
+        8.5625,
+        8.375
+      ],
+      "bboxDevPct": [
+        0.12,
+        0.44,
+        0.3
+      ],
+      "kineticCount": 0,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_expedition_memorial_camp",
+      "wave": "U1B17",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_expedition_memorial_camp.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 57384,
+      "newVerts": 158100,
+      "targetMinVerts": 95000,
+      "oldColors": 2959,
+      "newColors": 4222,
+      "targetMinColors": 3551,
+      "oldSizeM": [
+        9.68,
+        6.8,
+        7.76
+      ],
+      "newSizeM": [
+        9.6875,
+        6.8125,
+        7.75
+      ],
+      "bboxDevPct": [
+        0.08,
+        0.18,
+        0.13
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_myconid_grove_bazaar",
+      "wave": "U1B17",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 169056,
+      "newVerts": 311400,
+      "targetMinVerts": 236678,
+      "oldColors": 5815,
+      "newColors": 7552,
+      "targetMinColors": 6978,
+      "oldSizeM": [
+        9.2,
+        9.4,
+        9.2
+      ],
+      "newSizeM": [
+        9.1875,
+        9.375,
+        9.1875
+      ],
+      "bboxDevPct": [
+        0.14,
+        0.27,
+        0.14
+      ],
+      "kineticCount": 0,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_dws_enc_thermal_steam_dryingshed",
+      "wave": "U1B17",
+      "relPath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_thermal_steam_dryingshed.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 75372,
+      "newVerts": 123284,
+      "targetMinVerts": 105521,
+      "oldColors": 3417,
+      "newColors": 4244,
+      "targetMinColors": 4100,
+      "oldSizeM": [
+        10.32,
+        7.76,
+        8.32
+      ],
+      "newSizeM": [
+        10.3125,
+        7.75,
+        8.3125
+      ],
+      "bboxDevPct": [
+        0.07,
+        0.13,
+        0.09
+      ],
+      "kineticCount": 3,
+      "socketCount": 7,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

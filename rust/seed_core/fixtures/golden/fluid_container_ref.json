@@ -1,0 +1,239 @@
+{
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "cases": [
+    {
+      "caseId": "scoop_pour_and_overflow",
+      "expected": {
+        "drainedLiters": 0,
+        "evaporatedLiters": 0,
+        "finalVolumes": {
+          "bucket": 0,
+          "trough": 60
+        },
+        "frozenLiters": 0,
+        "massConservationError": 0,
+        "overflowLiters": 5
+      },
+      "input": {
+        "containers": [
+          {
+            "capacityLiters": 12,
+            "id": "bucket",
+            "initialLiters": 0
+          },
+          {
+            "capacityLiters": 60,
+            "id": "trough",
+            "initialLiters": 0
+          }
+        ],
+        "steps": [
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 10,
+            "op": "pour",
+            "to": "trough"
+          },
+          {
+            "kind": "Water",
+            "liters": 5,
+            "op": "fill",
+            "target": "bucket",
+            "tempC": 15
+          },
+          {
+            "from": "bucket",
+            "liters": 5,
+            "op": "pour",
+            "to": "trough"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "drain_to_empty",
+      "expected": {
+        "drainedLiters": 40,
+        "evaporatedLiters": 0,
+        "finalVolumes": {
+          "trough": 0
+        },
+        "frozenLiters": 0,
+        "massConservationError": 0,
+        "overflowLiters": 0
+      },
+      "input": {
+        "containers": [
+          {
+            "capacityLiters": 60,
+            "id": "trough",
+            "initialLiters": 40
+          }
+        ],
+        "steps": [
+          {
+            "liters": 25,
+            "op": "drain",
+            "target": "trough"
+          },
+          {
+            "liters": 20,
+            "op": "drain",
+            "target": "trough"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "evaporation_and_heat",
+      "expected": {
+        "drainedLiters": 0,
+        "evaporatedLiters": 2.5,
+        "finalVolumes": {
+          "trough": 7.5
+        },
+        "frozenLiters": 0,
+        "massConservationError": 0,
+        "overflowLiters": 0
+      },
+      "input": {
+        "containers": [
+          {
+            "capacityLiters": 60,
+            "id": "trough",
+            "initialLiters": 0
+          }
+        ],
+        "steps": [
+          {
+            "kind": "Water",
+            "liters": 10,
+            "op": "fill",
+            "target": "trough",
+            "tempC": 20
+          },
+          {
+            "liters": 2.5,
+            "op": "evaporate",
+            "target": "trough"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "freeze_and_thaw",
+      "expected": {
+        "drainedLiters": 0,
+        "evaporatedLiters": 0,
+        "finalVolumes": {
+          "trough": 15
+        },
+        "frozenLiters": 0,
+        "massConservationError": 0,
+        "overflowLiters": 0
+      },
+      "input": {
+        "containers": [
+          {
+            "capacityLiters": 60,
+            "id": "trough",
+            "initialLiters": 0
+          }
+        ],
+        "steps": [
+          {
+            "kind": "Water",
+            "liters": 15,
+            "op": "fill",
+            "target": "trough",
+            "tempC": 10
+          },
+          {
+            "op": "freeze",
+            "target": "trough",
+            "tempC": -5
+          },
+          {
+            "op": "thaw",
+            "target": "trough",
+            "tempC": 25
+          }
+        ]
+      }
+    }
+  ],
+  "module": "fluid_container_ref",
+  "status": "recorded"
+}

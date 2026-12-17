@@ -37,15 +37,26 @@ import {
   VoxelCraftGrid,
 } from '../../../../core/VoxelCraftKernel.js';
 import {
+  paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_gnome_brass_pipe_organ_house';
 
-const VS = 0.10; // 100mm clockwork brass & walnut acoustic craft
-const GRID_W = 136; // 13.60m width (west wind-duct + main recital hall + east resonance pipe box)
+const OLD_VS = 0.10;
+const VS = 0.0625; // 62.5mm unified Variant B clockwork brass & walnut acoustic craft
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
+const GRID_W = 136; // 13.60m width
 const GRID_H = 114; // 11.40m height
 const GRID_D = 112; // 11.20m depth
+const FINE_W = Math.round(GRID_W * SCALE); // 218
+const FINE_H = Math.round(GRID_H * SCALE); // 182
+const FINE_D = Math.round(GRID_D * SCALE); // 179
 
 const GRADE = 0; // 0.00m Floor 1 Organ Recital Hall & Bellows Chamber
 const FLOOR2 = 34; // 3.40m Floor 2 Pipe-Tuning & Harmonic Score Loft
@@ -87,13 +98,13 @@ const BELLOWS_GEAR_KEY = 'organ_bellows_gear';
 const BELLOWS_LEVER_KEY = 'organ_bellows_lever';
 
 function toLocalX(gx) {
-  return +((gx - MID) * VS).toFixed(4);
+  return +((gx - MID) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - MID_Z) * VS).toFixed(4);
+  return +((gz - MID_Z) * OLD_VS).toFixed(4);
 }
 
 const WARMUP_HEARTH_SPEC = Object.freeze({
@@ -144,8 +155,8 @@ export const spec = Object.freeze({
   origin: Object.freeze([0, 0]),
   span: Object.freeze([GRID_W, GRID_H, GRID_D]),
   minY: 0,
-  doorW: +(DOOR_W * VS).toFixed(4),
-  doorH: +(DOOR_H * VS).toFixed(4),
+  doorW: +(DOOR_W * OLD_VS).toFixed(4),
+  doorH: +(DOOR_H * OLD_VS).toFixed(4),
 });
 
 export const facadePlan = Object.freeze({
@@ -199,8 +210,8 @@ export const interiorMeta = Object.freeze({
     hearths: Object.freeze([WARMUP_HEARTH_SPEC]),
   }),
   doorClearanceMeters: Object.freeze({
-    width: +(DOOR_W * VS).toFixed(4),
-    height: +(DOOR_H * VS).toFixed(4),
+    width: +(DOOR_W * OLD_VS).toFixed(4),
+    height: +(DOOR_H * OLD_VS).toFixed(4),
   }),
   doorBaseY: GRADE,
   door: Object.freeze({
@@ -251,8 +262,8 @@ export const interiorMeta = Object.freeze({
       id: 'organ_house_south_portal',
       face: 'south',
       floor: 1,
-      clearWidthMeters: +(DOOR_W * VS).toFixed(4),
-      clearHeightMeters: +(DOOR_H * VS).toFixed(4),
+      clearWidthMeters: +(DOOR_W * OLD_VS).toFixed(4),
+      clearHeightMeters: +(DOOR_H * OLD_VS).toFixed(4),
       boundsVoxels: Object.freeze({ x0: MID - 11, x1: MID + 11, y0: 1, y1: DOOR_H, z0: OH_Z1 - 3, z1: OH_Z1 + 3 }),
     }),
   ]),
@@ -427,6 +438,60 @@ const PALETTE = Object.freeze({
   rubyGlass: 0xe07078,
 });
 
+const PAINT_MAP = new Map([
+  [PALETTE.plinthDark, paint('ashlar', PALETTE.plinthDark)],
+  [PALETTE.plinthMid, paint('ashlar', PALETTE.plinthMid)],
+  [PALETTE.plasterIvory, paint('plaster', PALETTE.plasterIvory)],
+  [PALETTE.plasterWarm, paint('plaster', PALETTE.plasterWarm)],
+  [PALETTE.walnutDark, paint('timber', PALETTE.walnutDark)],
+  [PALETTE.walnutMid, paint('timber', PALETTE.walnutMid)],
+  [PALETTE.floorParquetA, paint('timber', PALETTE.floorParquetA)],
+  [PALETTE.floorParquetB, paint('timber', PALETTE.floorParquetB)],
+  [PALETTE.brassMid, paint('metal', PALETTE.brassMid)],
+  [PALETTE.brassBright, paint('metal', PALETTE.brassBright)],
+  [PALETTE.copperMain, paint('metal', PALETTE.copperMain)],
+  [PALETTE.copperBright, paint('metal', PALETTE.copperBright)],
+  [PALETTE.verdigris, paint('tile', PALETTE.verdigris)],
+  [PALETTE.verdigrisDark, paint('tile', PALETTE.verdigrisDark)],
+  [PALETTE.ironDark, paint('metal', PALETTE.ironDark)],
+  [PALETTE.velvetBurgundy, paint('silk', PALETTE.velvetBurgundy)],
+  [PALETTE.ivoryKey, paint('plaster', PALETTE.ivoryKey)],
+].filter(([k]) => typeof k === 'number'));
+
+function resolvePaint(color) {
+  if (typeof color === 'number' && PAINT_MAP.has(color)) return PAINT_MAP.get(color);
+  return color;
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, resolvePaint(color), key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, color, key) {
+      this.box(x, y, z, x, y, z, color, key);
+    },
+  };
+}
+
 function buildBrassLamp(g, x, y, z) {
   g.box(x - 1, y + 3, z - 1, x + 1, y + 3, z + 1, PALETTE.brassMid, 'metal');
   g.box(x - 1, y, z - 1, x + 1, y, z + 1, PALETTE.brassDark, 'metal');
@@ -456,7 +521,7 @@ function buildOrganWindow(g, face, wallPos, centerU, yBot, halfW, height, panes,
         toLocalY((yBot + yTop) * 0.5),
         toLocalZ((zIn + zOut) * 0.5),
       ]),
-      size: Object.freeze([+((halfW * 2 - 2) * VS).toFixed(4), +((height - 2) * VS).toFixed(4)]),
+      size: Object.freeze([+((halfW * 2 - 2) * OLD_VS).toFixed(4), +((height - 2) * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, face === 'south' ? 0 : +Math.PI.toFixed(5), 0]),
       tint,
       opacity: 0.46,
@@ -477,7 +542,7 @@ function buildOrganWindow(g, face, wallPos, centerU, yBot, halfW, height, panes,
         toLocalY((yBot + yTop) * 0.5),
         toLocalZ(centerU),
       ]),
-      size: Object.freeze([+((halfW * 2 - 2) * VS).toFixed(4), +((height - 2) * VS).toFixed(4)]),
+      size: Object.freeze([+((halfW * 2 - 2) * OLD_VS).toFixed(4), +((height - 2) * OLD_VS).toFixed(4)]),
       rotation: Object.freeze([0, face === 'east' ? +(Math.PI * 0.5).toFixed(5) : -(Math.PI * 0.5).toFixed(5), 0]),
       tint,
       opacity: 0.46,
@@ -492,7 +557,8 @@ function buildPipeColumn(g, x0, z0, yBot, yTop, col, collarCol) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const glassPanes = [];
   const clothParts = [];
 
@@ -744,9 +810,50 @@ export function build(id = entryId, ctx = {}) {
     }));
   }
 
-  ctx.inspectGrid?.(g, 'root');
+  // Native 6.25cm ArchitecturalRelief & Acoustic Walnut/Brass Masonry Detailing
+  const fOhX0 = Math.round(OH_X0 * SCALE); // 38
+  const fOhX1 = Math.round((OH_X1 + 1) * SCALE) - 1; // 180
+  const fOhZ0 = Math.round(OH_Z0 * SCALE); // 32
+  const fOhZ1 = Math.round((OH_Z1 + 1) * SCALE) - 1; // 141
+  const fMid = Math.round(MID * SCALE); // 109
+  const fMidZ = Math.round(MID_Z * SCALE); // 90
+  const fEaves = Math.round(EAVES * SCALE); // 106
+  const pStone = paint('ashlar', PALETTE.plinthMid);
+  const pStoneDk = paint('ashlar', PALETTE.plinthDark);
+  const pBrass = paint('metal', PALETTE.brassMid);
+  const pWalnut = paint('timber', PALETTE.walnutDark);
+
+  const southFrame = wallFrame(fg, 'front', fOhZ1);
+  steppedPier(southFrame, { center: fOhX0 + 4, base: 1, spring: fEaves - 4, half: 3, stone: pStoneDk, trim: pBrass });
+  steppedPier(southFrame, { center: fOhX1 - 4, base: 1, spring: fEaves - 4, half: 3, stone: pStoneDk, trim: pBrass });
+  archRing(southFrame, { center: fMid, spring: 44, radius: 15, thickness: 3, depth: 3, stone: pStone, joint: pWalnut, key: 'ashlar' });
+
+  const northFrame = wallFrame(fg, 'rear', fOhZ0);
+  steppedPier(northFrame, { center: fOhX0 + 4, base: 1, spring: fEaves - 4, half: 3, stone: pStoneDk, trim: pBrass });
+  steppedPier(northFrame, { center: fOhX1 - 4, base: 1, spring: fEaves - 4, half: 3, stone: pStoneDk, trim: pBrass });
+  archRing(northFrame, { center: fMid, spring: 46, radius: 11, thickness: 2, depth: 2, stone: pStone, joint: pWalnut, key: 'ashlar' });
+
+  const westFrame = wallFrame(fg, 'left', fOhX0);
+  steppedPier(westFrame, { center: Math.round(32 * SCALE), base: 1, spring: 76, half: 4, stone: pStoneDk, trim: pBrass });
+  archRing(westFrame, { center: fMidZ, spring: 54, radius: 8, thickness: 2, depth: 2, stone: pStone, joint: pWalnut, key: 'ashlar' });
+
+  const eastFrame = wallFrame(fg, 'right', fOhX1);
+  steppedPier(eastFrame, { center: fOhZ0 + 8, base: 1, spring: fEaves - 4, half: 2, stone: pStoneDk, trim: pBrass });
+  steppedPier(eastFrame, { center: fOhZ1 - 8, base: 1, spring: fEaves - 4, half: 2, stone: pStoneDk, trim: pBrass });
+  archRing(eastFrame, { center: fMidZ, spring: 54, radius: 8, thickness: 2, depth: 2, stone: pStone, joint: pWalnut, key: 'ashlar' });
+
+  // Fine 6.25cm brass-and-walnut eave dentil cornice along South & North facades
+  for (let fx = fOhX0 + 4; fx <= fOhX1 - 4; fx += 7) {
+    fg.box(fx, fEaves - 2, fOhZ1 + 1, fx + 2, fEaves, fOhZ1 + 2, pBrass, 'metal');
+    fg.box(fx, fEaves - 2, fOhZ0 - 2, fx + 2, fEaves, fOhZ0 - 1, pBrass, 'metal');
+  }
+  // Re-clear South recital portal & West chimney flue
+  g.clearBox(MID - Math.floor(DOOR_W / 2), 1, OH_Z1 - 4, MID + Math.floor(DOOR_W / 2), DOOR_H, OH_Z1 + 4);
+  g.clearBox(FLUE_X0, 8, FLUE_Z0, FLUE_X1, CHIM_TOP + 2, FLUE_Z1);
+
+  ctx.inspectGrid?.(fg, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id || entryId, g, effectiveCtx, {
+  const handle = finish(id || entryId, fg, effectiveCtx, {
     roughness: 0.80,
     metalness: 0.28,
     groundOffsetY: 0,

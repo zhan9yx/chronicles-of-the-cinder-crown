@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B16",
+  "generatedAt": "2026-12-17T16:24:02.325Z",
+  "assignedIds": [
+    "c8_shop_redbrick_hearth_bakery",
+    "c8_str_bell_drum_platform",
+    "c8_str_fountain_plaza",
+    "c8_str_nightwatch_booth",
+    "c8_str_stone_arch_skybridge"
+  ],
+  "manifestIds": [
+    "c8_shop_redbrick_hearth_bakery",
+    "c8_str_bell_drum_platform",
+    "c8_str_fountain_plaza",
+    "c8_str_nightwatch_booth",
+    "c8_str_stone_arch_skybridge"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c8_shop_redbrick_hearth_bakery",
+      "relPath": "src/content/packs/premises/interior_shops_and_guild_rooms/p4s2_redbrick_hearth_bakery.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_str_bell_drum_platform",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_bell_drum_platform.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_str_fountain_plaza",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_fountain_plaza.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_str_nightwatch_booth",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p4s2_nightwatch_booth.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "relPath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_stone_arch_skybridge.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": true
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B13",
+  "generatedAt": "2026-12-17T16:18:11.818Z",
+  "assignedIds": [
+    "c7_homeb_lizardfolk_fen_dugout_landing",
+    "c7_homeb_lizardfolk_stilted_reed_lodge",
+    "c7_town_defense_barbican_t2",
+    "c7_town_defense_stonewall_t2",
+    "c7_town_defense_watchtower_t1"
+  ],
+  "manifestIds": [
+    "c7_homeb_lizardfolk_fen_dugout_landing",
+    "c7_homeb_lizardfolk_stilted_reed_lodge",
+    "c7_town_defense_barbican_t2",
+    "c7_town_defense_stonewall_t2",
+    "c7_town_defense_watchtower_t1"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_lizardfolk_fen_dugout_landing.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "relPath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_defense_barbican_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_barbican_t2.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_defense_stonewall_t2",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_defense_stonewall_t2.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c7_town_defense_watchtower_t1",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_watchtower_t1.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

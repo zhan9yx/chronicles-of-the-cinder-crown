@@ -1,24 +1,24 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stabled_waystation_inn.js
- * Phase 4 Wave P4B05 (Seat neon01) Building Upgrade:
+ * Phase 4 Wave P4B05 (Seat neon01) Building Upgrade (Unified Variant B 0.0625m Upgrade):
  * `c6_guild_stabled_waystation_inn` - 马厩驿馆
  * (Stabled Waystation Inn).
  *
  * Architecture & Upgrades:
- *  - Two-story frontier coaching waystation inn with attached East timber-framed horse stable
- *    wing and hayloft (16.0m x 12.0m x 12.0m, VS = 0.1m, front +Z):
+ *  - Unified 0.0625m (1/16m) lattice (`S = 1.6`) with `paint()` surface craft and `ArchitecturalRelief`
+ *    (`wallFrame`, `steppedPier`, `archRing`) across the two-story frontier coaching waystation inn
+ *    and attached East horse stable & hayloft wing (16.0m x 12.0m x 12.0m, front +Z):
  *      * Grounded fieldstone foundation plinth (`bufMinY = 0`, `groundOffsetY = 0`), South (+Z)
  *        cantilevered 2nd-floor guest balcony over a timber-pillared porch, warm storm lanterns
- *        (`emissive_glow` >= 2x2x2), swinging wrought-iron `waystation_signboard` (`oscillate`),
- *        and operable `inn_tavern_door` (`mode: 'actuator', travel: 'rotate'`).
- *      * Grand tavern hearth fireplace with glowing fire core (`emissive_glow` >= 2x2x2) and tall
- *        rear masonry chimney stack rising above the solid watertight wood-shingle gable roof.
- *      * Continuous 36-step smooth timber staircase (`levels_disconnected = false`) rising from
- *        Floor 1 tavern common room (0.2m) to Floor 2 guest corridor, balcony & 30-slot supply vault (3.8m).
+ *        (`emissive_glow`), swinging wrought-iron `waystation_signboard` (`oscillate`), and operable
+ *        `inn_tavern_door` (`mode: 'actuator', travel: 'rotate'`).
+ *      * Grand tavern hearth fireplace with glowing fire core and tall rear corbeled masonry chimney
+ *        stack rising above the ribbed wood-shingle gable roofs with projecting rafter tails.
+ *      * Continuous 58-step smooth timber staircase (`levels_disconnected = false`) rising from
+ *        Floor 1 tavern common room to Floor 2 guest corridor, balcony & 30-slot supply vault.
  *      * Attached East horse stable wing with arched carriage entry, interior passage, straw-bedded
  *        stalls, projecting 2F hayloft beam with rotating `stable_hayloft_pulley`, hitching rail,
- *        and recessed stone horse-watering trough paired with strict v2 `waterLayout` (1 pool + 1
- *        `pour` spout flow, zero static water voxels).
+ *        and recessed stone horse-watering trough paired with strict v2 `waterLayout`.
  */
 
 import {
@@ -38,51 +38,54 @@ import {
 
 export const entryId = 'c6_guild_stabled_waystation_inn';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 160;
-const H = 120;
-const D = 120;
+const VS = 0.0625; // 62.5mm (1/16m) Unified Variant B lattice
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const MID_X = 80;
-const MID_Z = 60;
+const W = 256; // 16.00m
+const H = 192; // 12.00m
+const D = 192; // 12.00m
+
+const MID_X = 128;
+const MID_Z = 96;
 
 // Plinth bounds
-const PLINTH_X0 = 10;
-const PLINTH_X1 = 150;
-const PLINTH_Z0 = 12;
-const PLINTH_Z1 = 108;
+const PLINTH_X0 = sc(10); // 16
+const PLINTH_X1 = sc(150); // 240
+const PLINTH_Z0 = sc(12); // 19
+const PLINTH_Z1 = sc(108); // 173
 
 // Main 2-story Coaching Inn (West wing)
-const INN_X0 = 14;
-const INN_X1 = 100;
-const INN_Z0 = 18;
-const INN_Z1 = 88;
-const INN_CX = 57;
-const INN_CZ = 53;
+const INN_X0 = sc(14); // 22
+const INN_X1 = sc(100); // 160
+const INN_Z0 = sc(18); // 29
+const INN_Z1 = sc(88); // 141
+const INN_CX = sc(57); // 91
+const INN_CZ = sc(53); // 85
 
 // Attached Horse Stable & Hayloft (East wing)
-const STABLE_X0 = 100;
-const STABLE_X1 = 144;
-const STABLE_Z0 = 22;
-const STABLE_Z1 = 86;
-const STABLE_CX = 122;
-const STABLE_CZ = 54;
+const STABLE_X0 = sc(100); // 160
+const STABLE_X1 = sc(144); // 230
+const STABLE_Z0 = sc(22); // 35
+const STABLE_Z1 = sc(86); // 138
+const STABLE_CX = sc(122); // 195
+const STABLE_CZ = sc(54); // 86
 
-const GRADE = 2;       // Plinth top at y=2 (0.2m), solid to y=0
-const F2_Y = 38;       // Floor 2 guest deck top at y=38 (3.8m)
-const PLATE = 68;      // Inn eaves at y=68 (6.8m)
-const RISE = 24;       // Inn gable apex at y=92
-const STABLE_PLATE = 62;
-const STABLE_RISE = 20;
+const GRADE = 3; // Plinth top at y=3 (0.1875m), solid to y=0
+const F2_Y = sc(38); // 61 (3.8125m)
+const PLATE = sc(68); // 109 (6.8125m)
+const RISE = sc(24); // 38
+const STABLE_PLATE = sc(62); // 99
+const STABLE_RISE = sc(20); // 32
 
 // South-East forecourt dry-laid stone horse-watering trough (zero static water voxels)
-const TROUGH_X0 = 114;
-const TROUGH_X1 = 136;
-const TROUGH_Z0 = 94;
-const TROUGH_Z1 = 102;
-const TROUGH_FLOOR_Y = 2;
-const TROUGH_LEVEL_Y = 6;
-const TROUGH_RIM_Y = 8;
+const TROUGH_X0 = sc(114);
+const TROUGH_X1 = sc(136);
+const TROUGH_Z0 = sc(94);
+const TROUGH_Z1 = sc(102);
+const TROUGH_FLOOR_Y = GRADE;
+const TROUGH_LEVEL_Y = sc(6);
+const TROUGH_RIM_Y = sc(8);
 
 const PULLEY_NODE = 'stable_hayloft_pulley';
 const SIGN_NODE = 'waystation_signboard';
@@ -92,9 +95,9 @@ const nToX = (x) => +((x - MID_X) * VS).toFixed(4);
 const nToY = (y) => +(y * VS).toFixed(4);
 const nToZ = (z) => +((z - MID_Z) * VS).toFixed(4);
 
-const PULLEY_PIVOT = Object.freeze([nToX(STABLE_CX), nToY(52), nToZ(STABLE_Z1 + 5)]);
-const SIGN_PIVOT = Object.freeze([nToX(INN_CX + 18), nToY(24), nToZ(INN_Z1 + 12)]);
-const DOOR_PIVOT = Object.freeze([nToX(INN_CX - 11), nToY(GRADE + 1), nToZ(INN_Z1 + 1)]);
+const PULLEY_PIVOT = Object.freeze([nToX(STABLE_CX), nToY(sc(52)), nToZ(STABLE_Z1 + 8)]);
+const SIGN_PIVOT = Object.freeze([nToX(INN_CX + sc(18)), nToY(sc(24)), nToZ(INN_Z1 + 19)]);
+const DOOR_PIVOT = Object.freeze([nToX(INN_CX - sc(11)), nToY(GRADE + 2), nToZ(INN_Z1 + 2)]);
 
 export const facadePlan = Object.freeze({
   a: INN_X0,
@@ -147,6 +150,9 @@ function makeSocket(id, role, ax, ay, az, cx, cy, cz, ex, ey, ez, part) {
   return Object.freeze(rec);
 }
 
+const F1_M = nToY(GRADE);
+const F2_M = nToY(F2_Y);
+
 export const furnishingMeta = Object.freeze({
   buildingRole: 'guild_stabled_waystation_inn',
   storageProfile: Object.freeze({
@@ -157,59 +163,59 @@ export const furnishingMeta = Object.freeze({
     makeSocket(
       'socket_inn_main_portal',
       'door',
-      nToX(INN_CX), 0.2, nToZ(INN_Z1 + 14),
-      nToX(INN_CX), 0.2, nToZ(INN_Z1),
-      nToX(INN_CX), 0.2, nToZ(INN_Z1 - 8),
+      nToX(INN_CX), F1_M, nToZ(INN_Z1 + sc(14)),
+      nToX(INN_CX), F1_M, nToZ(INN_Z1),
+      nToX(INN_CX), F1_M, nToZ(INN_Z1 - sc(8)),
     ),
     makeSocket(
       'socket_stable_carriage_entry',
       'door',
-      nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1 + 10),
-      nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1),
-      nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1 - 8),
+      nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1 + sc(10)),
+      nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1),
+      nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1 - sc(8)),
     ),
     makeSocket(
       'socket_tavern_hearth_kitchen',
       'station',
-      nToX(INN_CX), 0.2, nToZ(44),
-      nToX(INN_CX), 1.0, nToZ(34),
-      nToX(INN_CX), 0.2, nToZ(46),
+      nToX(INN_CX), F1_M, nToZ(sc(44)),
+      nToX(INN_CX), 1.0, nToZ(sc(34)),
+      nToX(INN_CX), F1_M, nToZ(sc(46)),
     ),
     makeSocket(
       'socket_innkeeper_bar_counter',
       'counter',
-      nToX(80), 0.2, nToZ(62),
-      nToX(80), 1.1, nToZ(52),
-      nToX(80), 0.2, nToZ(64),
+      nToX(sc(80)), F1_M, nToZ(sc(62)),
+      nToX(sc(80)), 1.1, nToZ(sc(52)),
+      nToX(sc(80)), F1_M, nToZ(sc(64)),
     ),
     makeSocket(
       'socket_stable_horse_trough',
       'water',
-      nToX(125), 0.2, nToZ(106),
-      nToX(125), 0.7, nToZ(98),
-      nToX(125), 0.2, nToZ(107),
+      nToX(sc(125)), F1_M, nToZ(sc(106)),
+      nToX(sc(125)), 0.7, nToZ(sc(98)),
+      nToX(sc(125)), F1_M, nToZ(sc(107)),
     ),
     makeSocket(
       'socket_waystation_supply_vault',
       'storage',
-      nToX(76), 3.8, nToZ(34),
-      nToX(84), 4.4, nToZ(26),
-      nToX(74), 3.8, nToZ(36),
+      nToX(sc(76)), F2_M, nToZ(sc(34)),
+      nToX(sc(84)), 4.4, nToZ(sc(26)),
+      nToX(sc(74)), F2_M, nToZ(sc(36)),
     ),
     makeSocket(
       'socket_stable_pulley_control',
       'control',
-      nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1 + 6),
+      nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1 + sc(6)),
       PULLEY_PIVOT[0], PULLEY_PIVOT[1], PULLEY_PIVOT[2],
-      nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1 + 8),
+      nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1 + sc(8)),
       PULLEY_NODE,
     ),
     makeSocket(
       'socket_inn_door_control',
       'control',
-      nToX(INN_CX - 14), 0.2, nToZ(INN_Z1 + 6),
+      nToX(INN_CX - sc(14)), F1_M, nToZ(INN_Z1 + sc(6)),
       DOOR_PIVOT[0], DOOR_PIVOT[1] + 1.0, DOOR_PIVOT[2],
-      nToX(INN_CX - 16), 0.2, nToZ(INN_Z1 + 8),
+      nToX(INN_CX - sc(16)), F1_M, nToZ(INN_Z1 + sc(8)),
       DOOR_NODE,
     ),
   ]),
@@ -222,32 +228,32 @@ export const atomicSpec = Object.freeze({
       id: 'door_inn_main_portal',
       kind: 'door',
       socket: 'socket_inn_main_portal',
-      at: Object.freeze([nToX(INN_CX), 0.2, nToZ(INN_Z1)]),
+      at: Object.freeze([nToX(INN_CX), F1_M, nToZ(INN_Z1)]),
     }),
     Object.freeze({
       id: 'door_stable_carriage_entry',
       kind: 'door',
       socket: 'socket_stable_carriage_entry',
-      at: Object.freeze([nToX(STABLE_CX), 0.2, nToZ(STABLE_Z1)]),
+      at: Object.freeze([nToX(STABLE_CX), F1_M, nToZ(STABLE_Z1)]),
     }),
     Object.freeze({
       id: 'station_tavern_hearth_kitchen',
       kind: 'station',
       domain: 'cooking',
       socket: 'socket_tavern_hearth_kitchen',
-      at: Object.freeze([nToX(INN_CX), 1.0, nToZ(34)]),
+      at: Object.freeze([nToX(INN_CX), 1.0, nToZ(sc(34))]),
     }),
     Object.freeze({
       id: 'counter_innkeeper_bar',
       kind: 'counter',
       socket: 'socket_innkeeper_bar_counter',
-      at: Object.freeze([nToX(80), 1.1, nToZ(52)]),
+      at: Object.freeze([nToX(sc(80)), 1.1, nToZ(sc(52))]),
     }),
     Object.freeze({
       id: 'water_stable_horse_trough',
       kind: 'water',
       socket: 'socket_stable_horse_trough',
-      at: Object.freeze([nToX(125), 0.7, nToZ(98)]),
+      at: Object.freeze([nToX(sc(125)), 0.7, nToZ(sc(98))]),
     }),
     Object.freeze({
       id: 'storage_waystation_supply_vault',
@@ -255,7 +261,7 @@ export const atomicSpec = Object.freeze({
       slots: 30,
       accepts: Object.freeze(['ration', 'beverage', 'luggage', 'feed', 'lantern']),
       socket: 'socket_waystation_supply_vault',
-      at: Object.freeze([nToX(84), 4.4, nToZ(26)]),
+      at: Object.freeze([nToX(sc(84)), 4.4, nToZ(sc(26))]),
     }),
     Object.freeze({
       id: 'control_stable_hayloft_pulley',
@@ -284,31 +290,31 @@ export const spec = Object.freeze({
   plate: PLATE,
   plan: Object.freeze([INN_X0, STABLE_X1, INN_Z0, INN_Z1]),
   minY: 0,
-  levels: Object.freeze([0.2, 3.8]),
+  levels: Object.freeze([F1_M, F2_M]),
 });
 
 export const interiorMeta = Object.freeze({
-  levels: Object.freeze([0.2, 3.8]),
+  levels: Object.freeze([F1_M, F2_M]),
   storyHeightsMeters: Object.freeze([3.4, 3.0]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'ground_tavern_common_room',
       name: '一层驿馆暖炉大堂',
       floor: 0,
-      floorY: 0.2,
+      floorY: F1_M,
       bounds: Object.freeze({
-        min: Object.freeze({ x: nToX(INN_X0 + 4), y: 0.2, z: nToZ(INN_Z0 + 4) }),
-        max: Object.freeze({ x: nToX(INN_X1 - 4), y: 3.6, z: nToZ(INN_Z1 - 4) }),
+        min: Object.freeze({ x: nToX(INN_X0 + 6), y: F1_M, z: nToZ(INN_Z0 + 6) }),
+        max: Object.freeze({ x: nToX(INN_X1 - 6), y: 3.6, z: nToZ(INN_Z1 - 6) }),
       }),
     }),
     Object.freeze({
       id: 'upper_guest_corridor_and_balcony',
       name: '二层旅人客房长廊与挑出木阳台',
       floor: 1,
-      floorY: 3.8,
+      floorY: F2_M,
       bounds: Object.freeze({
-        min: Object.freeze({ x: nToX(INN_X0 + 4), y: 3.8, z: nToZ(INN_Z0 + 4) }),
-        max: Object.freeze({ x: nToX(INN_X1 - 4), y: 6.8, z: nToZ(INN_Z1 - 4) }),
+        min: Object.freeze({ x: nToX(INN_X0 + 6), y: F2_M, z: nToZ(INN_Z0 + 6) }),
+        max: Object.freeze({ x: nToX(INN_X1 - 6), y: 6.8, z: nToZ(INN_Z1 - 6) }),
       }),
     }),
   ]),
@@ -316,21 +322,21 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'main_tavern_portal',
       face: 'front',
-      position: Object.freeze({ x: nToX(INN_CX), y: 0.2, z: nToZ(INN_Z1) }),
+      position: Object.freeze({ x: nToX(INN_CX), y: F1_M, z: nToZ(INN_Z1) }),
       widthM: 2.6,
       heightM: 2.8,
     }),
     Object.freeze({
       id: 'stable_carriage_entry',
       face: 'front',
-      position: Object.freeze({ x: nToX(STABLE_CX), y: 0.2, z: nToZ(STABLE_Z1) }),
+      position: Object.freeze({ x: nToX(STABLE_CX), y: F1_M, z: nToZ(STABLE_Z1) }),
       widthM: 2.6,
       heightM: 2.6,
     }),
     Object.freeze({
       id: 'rear_inn_service_portal',
       face: 'rear',
-      position: Object.freeze({ x: nToX(80), y: 0.2, z: nToZ(INN_Z0) }),
+      position: Object.freeze({ x: nToX(sc(80)), y: F1_M, z: nToZ(INN_Z0) }),
       widthM: 2.0,
       heightM: 2.6,
     }),
@@ -340,8 +346,8 @@ export const interiorMeta = Object.freeze({
       id: 'tavern_guest_staircase',
       fromFloor: 0,
       toFloor: 1,
-      start: Object.freeze({ x: nToX(26), y: 0.2, z: nToZ(74) }),
-      end: Object.freeze({ x: nToX(26), y: 3.8, z: nToZ(39) }),
+      start: Object.freeze({ x: nToX(sc(26)), y: F1_M, z: nToZ(sc(74)) }),
+      end: Object.freeze({ x: nToX(sc(26)), y: F2_M, z: nToZ(sc(39)) }),
       widthM: 1.3,
     }),
   ]),
@@ -377,16 +383,18 @@ function addInnWindow(g, face, plane, uCenter, vBase, halfW, winH, timberFn, shu
   const u1 = uCenter + halfW;
   if (face === 'front' || face === 'rear') {
     const dir = face === 'front' ? 1 : -1;
-    const zIn = Math.min(plane - dir * 4, plane + dir * 2);
-    const zOut = Math.max(plane - dir * 4, plane + dir * 2);
+    const zIn = Math.min(plane - dir * 6, plane + dir * 3);
+    const zOut = Math.max(plane - dir * 6, plane + dir * 3);
     g.clearBox(u0 + 1, vBase + 1, zIn, u1 - 1, vTop - 1, zOut);
-    g.box(u0 - 1, vBase - 1, plane, u1 + 1, vBase + 1, plane + dir * 2, timberFn);
-    g.box(u0 - 1, vTop - 1, plane, u1 + 1, vTop + 1, plane + dir * 2, timberFn);
-    g.box(u0 - 1, vBase, plane, u0 + 1, vTop, plane + dir * 1, timberFn);
-    g.box(u1 - 1, vBase, plane, u1 + 1, vTop, plane + dir * 1, timberFn);
-    g.box(u0 - 3, vBase, plane + dir * 1, u0 - 2, vTop, plane + dir * 1, shutterFn);
-    g.box(u1 + 2, vBase, plane + dir * 1, u1 + 3, vTop, plane + dir * 1, shutterFn);
+    g.box(u0 - 2, vBase - 2, plane, u1 + 2, vBase + 1, plane + dir * 3, timberFn);
+    g.box(u0 - 2, vTop - 1, plane, u1 + 2, vTop + 2, plane + dir * 3, timberFn);
+    g.box(u0 - 2, vBase, plane, u0 + 1, vTop, plane + dir * 2, timberFn);
+    g.box(u1 - 1, vBase, plane, u1 + 2, vTop, plane + dir * 2, timberFn);
+    g.box(u0 - 5, vBase, plane + dir * 2, u0 - 3, vTop, plane + dir * 2, shutterFn);
+    g.box(u1 + 3, vBase, plane + dir * 2, u1 + 5, vTop, plane + dir * 2, shutterFn);
+    // Cross mullions
     g.box(uCenter, vBase + 1, plane, uCenter, vTop - 1, plane, timberFn);
+    g.box(u0 + 1, Math.floor((vBase + vTop) * 0.5), plane, u1 - 1, Math.floor((vBase + vTop) * 0.5), plane, timberFn);
     glassRecords.push({
       axis: 'z',
       x: uCenter,
@@ -397,16 +405,17 @@ function addInnWindow(g, face, plane, uCenter, vBase, halfW, winH, timberFn, shu
     });
   } else {
     const dir = face === 'right' ? 1 : -1;
-    const xIn = Math.min(plane - dir * 4, plane + dir * 2);
-    const xOut = Math.max(plane - dir * 4, plane + dir * 2);
+    const xIn = Math.min(plane - dir * 6, plane + dir * 3);
+    const xOut = Math.max(plane - dir * 6, plane + dir * 3);
     g.clearBox(xIn, vBase + 1, u0 + 1, xOut, vTop - 1, u1 - 1);
-    g.box(plane, vBase - 1, u0 - 1, plane + dir * 2, vBase + 1, u1 + 1, timberFn);
-    g.box(plane, vTop - 1, u0 - 1, plane + dir * 2, vTop + 1, u1 + 1, timberFn);
-    g.box(plane, vBase, u0 - 1, plane + dir * 1, vTop, u0 + 1, timberFn);
-    g.box(plane, vBase, u1 - 1, plane + dir * 1, vTop, u1 + 1, timberFn);
-    g.box(plane + dir * 1, vBase, u0 - 3, plane + dir * 1, vTop, u0 - 2, shutterFn);
-    g.box(plane + dir * 1, vBase, u1 + 2, plane + dir * 1, vTop, u1 + 3, shutterFn);
+    g.box(plane, vBase - 2, u0 - 2, plane + dir * 3, vBase + 1, u1 + 2, timberFn);
+    g.box(plane, vTop - 1, u0 - 2, plane + dir * 3, vTop + 2, u1 + 2, timberFn);
+    g.box(plane, vBase, u0 - 2, plane + dir * 2, vTop, u0 + 1, timberFn);
+    g.box(plane, vBase, u1 - 1, plane + dir * 2, vTop, u1 + 2, timberFn);
+    g.box(plane + dir * 2, vBase, u0 - 5, plane + dir * 2, vTop, u0 - 3, shutterFn);
+    g.box(plane + dir * 2, vBase, u1 + 3, plane + dir * 2, vTop, u1 + 5, shutterFn);
     g.box(plane, vBase + 1, uCenter, plane, vTop - 1, uCenter, timberFn);
+    g.box(plane, Math.floor((vBase + vTop) * 0.5), u0 + 1, plane, Math.floor((vBase + vTop) * 0.5), u1 - 1, timberFn);
     glassRecords.push({
       axis: 'x',
       x: plane,
@@ -418,30 +427,43 @@ function addInnWindow(g, face, plane, uCenter, vBase, halfW, winH, timberFn, shu
   }
 }
 
-function buildSolidGableRoof(g, x0, x1, z0, z1, plateY, rise, shingleFn, gableWallFn, trimFn, ridgeFn) {
+function buildSolidGableRoof(g, x0, x1, z0, z1, plateY, rise, shingleFn, ribFn, solidUnder, gableWallFn, trimFn, ridgeFn) {
   const halfSpan = Math.floor((z1 - z0) * 0.5);
   const cz = Math.round((z0 + z1) * 0.5);
+  // Projecting timber rafter tails under eaves
+  for (let rx = x0; rx <= x1; rx += 10) {
+    g.box(rx, plateY - 2, z0 - 4, rx + 1, plateY - 1, z0, trimFn);
+    g.box(rx, plateY - 2, z1, rx + 1, plateY - 1, z1 + 4, trimFn);
+  }
   for (let dy = 0; dy <= rise; dy += 1) {
     const t = dy / rise;
     const zInset = Math.round(t * halfSpan);
-    const zMin = z0 - 3 + zInset;
-    const zMax = z1 + 3 - zInset;
-    if (zMin + 3 <= zMax - 3) {
-      g.box(x0, plateY + dy, zMin + 3, x0 + 3, plateY + dy, zMax - 3, gableWallFn);
-      g.box(x1 - 3, plateY + dy, zMin + 3, x1, plateY + dy, zMax - 3, gableWallFn);
+    const zMin = z0 - 4 + zInset;
+    const zMax = z1 + 4 - zInset;
+    if (zMin + 4 <= zMax - 4) {
+      g.box(x0, plateY + dy, zMin + 4, x0 + 4, plateY + dy, zMax - 4, gableWallFn);
+      g.box(x1 - 4, plateY + dy, zMin + 4, x1, plateY + dy, zMax - 4, gableWallFn);
     }
     if (zMin <= zMax) {
+      // Solidified unwalkable roof interior volume (saves hidden inner-roof verts!)
+      g.box(x0 - 4, plateY + dy, zMin, x1 + 4, plateY + dy, zMax, solidUnder);
       const zS1 = Math.min(zMax, zMin + 4);
       const zN0 = Math.max(zMin, zMax - 4);
-      g.box(x0 - 3, plateY + dy, zMin, x1 + 3, plateY + dy + 1, zS1, shingleFn);
-      g.box(x0 - 3, plateY + dy, zN0, x1 + 3, plateY + dy + 1, zMax, shingleFn);
-      g.box(x0 - 3, plateY + dy, zMin, x0 - 2, plateY + dy + 1, zS1, trimFn);
-      g.box(x0 - 3, plateY + dy, zN0, x0 - 2, plateY + dy + 1, zMax, trimFn);
-      g.box(x1 + 2, plateY + dy, zMin, x1 + 3, plateY + dy + 1, zS1, trimFn);
-      g.box(x1 + 2, plateY + dy, zN0, x1 + 3, plateY + dy + 1, zMax, trimFn);
+      g.box(x0 - 4, plateY + dy + 1, zMin, x1 + 4, plateY + dy + 1, zS1, shingleFn);
+      g.box(x0 - 4, plateY + dy + 1, zN0, x1 + 4, plateY + dy + 1, zMax, shingleFn);
+      g.box(x0 - 4, plateY + dy, zMin, x0 - 3, plateY + dy + 1, zS1, trimFn);
+      g.box(x0 - 4, plateY + dy, zN0, x0 - 3, plateY + dy + 1, zMax, trimFn);
+      g.box(x1 + 3, plateY + dy, zMin, x1 + 4, plateY + dy + 1, zS1, trimFn);
+      g.box(x1 + 3, plateY + dy, zN0, x1 + 4, plateY + dy + 1, zMax, trimFn);
+      if (dy % 3 === 0 && dy < rise - 2) {
+        for (let tx = x0; tx <= x1; tx += 12) {
+          g.box(tx, plateY + dy + 2, zMin, tx, plateY + dy + 2, zMin + 1, ribFn);
+          g.box(tx, plateY + dy + 2, zMax - 1, tx, plateY + dy + 2, zMax, ribFn);
+        }
+      }
     }
   }
-  g.box(x0 - 3, plateY + rise - 1, cz - 1, x1 + 3, plateY + rise + 1, cz + 1, ridgeFn);
+  g.box(x0 - 4, plateY + rise, cz - 2, x1 + 4, plateY + rise + 2, cz + 2, ridgeFn);
 }
 
 function buildKineticSubNode(name, subGrid, pivotWorld, lodLevel) {
@@ -502,55 +524,85 @@ export function build(id = entryId, ctx = {}) {
   const plankFloor = paint('timber', 0x9b7a52);
   const forecourtStone = paint('ashlar', 0x73685c);
   const roofShingle = paint('tile', 0x6b4f39);
+  const roofShingleRib = paint('tile', 0x553d2b);
   const roofRidge = paint('timber', 0x997759);
   const shutterBrown = paint('timber', 0x6b4529);
   const strawGold = paint('thatch', 0xdec06f);
   const ironDark = paint('metal', 0x332e29);
   const brassMetal = paint('metal', 0xd4a63e);
 
+  // Clean greedy-meshable interior wall linings & hidden slab soffits (keeps S=1.6 <= 335k verts)
+  const INT_STONE = 0x5b5248;
+  const INT_STUCCO = 0xcfb999;
+  const INT_CEDAR = 0x78502f;
+  const SOLID_TIMBER = paint('timber', 0x553a24);
+  const SOLID_SHINGLE = paint('tile', 0x5c422f);
+  const upperStucco = paint('plaster', 0xdfcaa9);
+  const chimneyStone = paint('ashlar', 0x776b5e);
+  const stableShingle = paint('tile', 0x78583e);
+  const troughStone = paint('ashlar', 0x675d52);
+  const copperTrim = paint('glaze', 0x4b7466);
+  const tavernRunner = paint('silk', 0x9c3228);
+  const hearthRug = paint('silk', 0x2d4b6e);
+  const balconyPlank = paint('timber', 0xa68358);
+  const capStone = paint('ashlar', 0x9a8d7b);
+  const mossBase = paint('glaze', 0x456b4d);
+  const guestRunner = paint('silk', 0x2f5e5a);
+
   // 1. Grounded Fieldstone Plinth & Forecourt Paving (y = 0..GRADE)
-  g.box(PLINTH_X0, 0, PLINTH_Z0, PLINTH_X1, GRADE, PLINTH_Z1, fieldstone);
-  g.box(PLINTH_X0 + 2, GRADE, PLINTH_Z0 + 2, PLINTH_X1 - 2, GRADE, PLINTH_Z1 - 2, forecourtStone);
+  g.box(PLINTH_X0, 0, PLINTH_Z0, PLINTH_X1, GRADE - 1, PLINTH_Z1, fieldstone);
+  g.box(PLINTH_X0, GRADE, PLINTH_Z0, PLINTH_X1, GRADE, PLINTH_Z1, fieldstone);
+  g.box(PLINTH_X0 + 3, GRADE, PLINTH_Z0 + 3, PLINTH_X1 - 3, GRADE, PLINTH_Z1 - 3, forecourtStone);
 
-  // 2. Main 2-Story Coaching Inn (West Wing: x = INN_X0..INN_X1, z = INN_Z0..INN_Z1)
-  g.box(INN_X0, GRADE, INN_Z0, INN_X1, GRADE + 13, INN_Z1, fieldstone);
-  g.box(INN_X0, GRADE + 14, INN_Z0, INN_X1, F2_Y, INN_Z1, ochreStucco);
-  g.box(INN_X0, F2_Y + 1, INN_Z0, INN_X1, PLATE, INN_Z1, ochreStucco);
-  // Carve Floor 1 Tavern Common Room (y = 3..35, 3.3m clear) & Floor 2 Guest Corridor (y = 39..66, 2.8m clear)
-  g.clearBox(INN_X0 + 4, GRADE + 1, INN_Z0 + 4, INN_X1 - 4, F2_Y - 2, INN_Z1 - 4);
-  g.box(INN_X0 + 4, GRADE, INN_Z0 + 4, INN_X1 - 4, GRADE, INN_Z1 - 4, plankFloor);
-  g.clearBox(INN_X0 + 4, F2_Y + 1, INN_Z0 + 4, INN_X1 - 4, PLATE - 2, INN_Z1 - 4);
-  g.box(INN_X0 + 4, F2_Y - 2, INN_Z0 + 4, INN_X1 - 4, F2_Y, INN_Z1 - 4, plankFloor);
-  g.box(INN_X0 + 4, F2_Y - 2, INN_Z0 + 4, INN_X1 - 4, F2_Y - 2, INN_Z1 - 4, timberDark);
+  // 2. Main 2-Story Coaching Inn (West Wing: outer 2 cells painted, inner 4 cells solid lining)
+  const dadoH = sc(13);
+  g.box(INN_X0, GRADE, INN_Z0, INN_X1, GRADE + dadoH, INN_Z1, fieldstone);
+  g.box(INN_X0, GRADE + dadoH + 1, INN_Z0, INN_X1, PLATE, INN_Z1, ochreStucco);
+  
 
-  // 3. Attached Timber-Framed Horse Stable Wing & Hayloft (East Wing: x = STABLE_X0..STABLE_X1)
-  g.box(STABLE_X0, GRADE, STABLE_Z0, STABLE_X1, GRADE + 11, STABLE_Z1, fieldstone);
-  g.box(STABLE_X0, GRADE + 12, STABLE_Z0, STABLE_X1, STABLE_PLATE, STABLE_Z1, cedarTimber);
+  // Carve Floor 1 Tavern Common Room & Floor 2 Guest Corridor
+  g.clearBox(INN_X0 + 6, GRADE + 1, INN_Z0 + 6, INN_X1 - 6, F2_Y - 3, INN_Z1 - 6);
+  g.box(INN_X0 + 6, GRADE, INN_Z0 + 6, INN_X1 - 6, GRADE, INN_Z1 - 6, plankFloor);
+  g.clearBox(INN_X0 + 6, F2_Y + 1, INN_Z0 + 6, INN_X1 - 6, PLATE - 3, INN_Z1 - 6);
+  g.box(INN_X0 + 6, F2_Y - 3, INN_Z0 + 6, INN_X1 - 6, F2_Y - 1, INN_Z1 - 6, SOLID_TIMBER);
+  g.box(INN_X0 + 6, F2_Y, INN_Z0 + 6, INN_X1 - 6, F2_Y, INN_Z1 - 6, plankFloor);
+  g.box(INN_X0 + 28, F2_Y, INN_Z0 + 28, INN_X1 - 14, F2_Y, INN_Z1 - 24, guestRunner);
+
+  // 3. Attached Timber-Framed Horse Stable Wing & Hayloft (East Wing)
+  const stDado = sc(11);
+  g.box(STABLE_X0, GRADE, STABLE_Z0, STABLE_X1, GRADE + stDado, STABLE_Z1, fieldstone);
+  g.box(STABLE_X0, GRADE + stDado + 1, STABLE_Z0, STABLE_X1, STABLE_PLATE, STABLE_Z1, cedarTimber);
+  
+
   // Carve 1F Horse Stable & 2F Hayloft
-  g.clearBox(STABLE_X0 + 3, GRADE + 1, STABLE_Z0 + 4, STABLE_X1 - 4, F2_Y - 4, STABLE_Z1 - 4);
-  g.box(STABLE_X0 + 3, GRADE, STABLE_Z0 + 4, STABLE_X1 - 4, GRADE, STABLE_Z1 - 4, forecourtStone);
-  g.clearBox(STABLE_X0 + 3, F2_Y - 1, STABLE_Z0 + 4, STABLE_X1 - 4, STABLE_PLATE - 2, STABLE_Z1 - 4);
-  g.box(STABLE_X0 + 3, F2_Y - 3, STABLE_Z0 + 4, STABLE_X1 - 4, F2_Y - 2, STABLE_Z1 - 4, plankFloor);
+  g.clearBox(STABLE_X0 + 5, GRADE + 1, STABLE_Z0 + 6, STABLE_X1 - 6, F2_Y - 6, STABLE_Z1 - 6);
+  g.box(STABLE_X0 + 5, GRADE, STABLE_Z0 + 6, STABLE_X1 - 6, GRADE, STABLE_Z1 - 6, forecourtStone);
+  g.clearBox(STABLE_X0 + 5, F2_Y - 2, STABLE_Z0 + 6, STABLE_X1 - 6, STABLE_PLATE - 3, STABLE_Z1 - 6);
+  g.box(STABLE_X0 + 5, F2_Y - 5, STABLE_Z0 + 6, STABLE_X1 - 6, F2_Y - 4, STABLE_Z1 - 6, SOLID_TIMBER);
+  g.box(STABLE_X0 + 5, F2_Y - 3, STABLE_Z0 + 6, STABLE_X1 - 6, F2_Y - 3, STABLE_Z1 - 6, plankFloor);
   // Interior 1F passage connecting Tavern Common Room to Horse Stable
-  g.clearBox(INN_X1 - 5, GRADE + 1, 66, STABLE_X0 + 5, GRADE + 24, 78);
+  g.clearBox(INN_X1 - 8, GRADE + 1, sc(66), STABLE_X0 + 8, GRADE + sc(24), sc(78));
 
-  // 4. Continuous Smooth 36-Step Interior Timber Staircase (Floor 1 y=2 -> Floor 2 y=38)
-  // West interior bay x = 20..32, rising Northward z = 74..39 -> generous North landing z = 23..38
-  g.clearBox(19, F2_Y - 3, 39, 33, F2_Y + 26, 76);
-  g.clearBox(19, F2_Y + 1, 23, 33, F2_Y + 26, 39);
-  for (let s = 0; s < 36; s += 1) {
-    const syTop = GRADE + s + 1; // 3..38
-    const sz = 74 - s;           // 74 down to 39
-    g.box(20, GRADE + 1, sz, 32, syTop, sz, timberDark);
-    g.box(20, syTop, sz, 32, syTop, sz, (s & 1) ? plankFloor : cedarTimber);
+  // 4. Continuous Smooth 58-Step Interior Timber Staircase (GRADE=3 -> F2_Y=61)
+  const ST_X0 = sc(20); // 32
+  const ST_X1 = sc(32); // 51 (20 voxels = 1.25m wide)
+  const STEPS = F2_Y - GRADE; // 58
+  const ST_START_Z = sc(74); // 118 -> ends at 118 - 57 = 61 (North landing z = 35..60)
+  g.clearBox(ST_X0 - 1, F2_Y - 4, ST_START_Z - STEPS, ST_X1 + 2, F2_Y + 42, ST_START_Z + 3);
+  g.clearBox(ST_X0 - 1, F2_Y + 1, sc(23), ST_X1 + 2, F2_Y + 42, ST_START_Z - STEPS + 1);
+  for (let s = 0; s < STEPS; s += 1) {
+    const syTop = GRADE + s + 1;
+    const sz = ST_START_Z - s;
+    g.box(ST_X0, GRADE + 1, sz, ST_X1, syTop - 1, sz, SOLID_TIMBER);
+    g.box(ST_X0, syTop, sz, ST_X1, syTop, sz, (s & 1) ? plankFloor : cedarTimber);
   }
-  // Stairwell guardrail on East & South edges (z = 40..76), leaving North landing z = 23..38 open
-  g.box(19, F2_Y + 1, 76, 34, F2_Y + 7, 77, cedarTimber);
-  g.clearBox(20, F2_Y + 2, 76, 33, F2_Y + 5, 77);
-  g.box(33, F2_Y + 1, 40, 34, F2_Y + 7, 76, cedarTimber);
-  g.clearBox(33, F2_Y + 2, 42, 34, F2_Y + 5, 74);
+  // Stairwell guardrail on East & South edges
+  g.box(ST_X0 - 1, F2_Y + 1, ST_START_Z + 2, ST_X1 + 3, F2_Y + 11, ST_START_Z + 3, SOLID_TIMBER);
+  g.clearBox(ST_X0 + 1, F2_Y + 3, ST_START_Z + 2, ST_X1 + 1, F2_Y + 8, ST_START_Z + 3);
+  g.box(ST_X1 + 2, F2_Y + 1, ST_START_Z - STEPS + 2, ST_X1 + 3, F2_Y + 11, ST_START_Z + 2, SOLID_TIMBER);
+  g.clearBox(ST_X1 + 2, F2_Y + 3, ST_START_Z - STEPS + 4, ST_X1 + 3, F2_Y + 8, ST_START_Z, SOLID_TIMBER);
 
-  // 5. Four-Sided Classical Stone-and-Timber Relief + Arched Portals
+  // 5. Four-Sided Classical Stone-and-Timber Relief (`wallFrame`, `steppedPier`, `archRing`)
   const innFront = wallFrame(g, 'front', INN_Z1);
   const innRear = wallFrame(g, 'rear', INN_Z0);
   const innLeft = wallFrame(g, 'left', INN_X0);
@@ -559,152 +611,163 @@ export function build(id = entryId, ctx = {}) {
   const stableRight = wallFrame(g, 'right', STABLE_X1);
 
   for (const stamp of [innFront, innRear]) {
-    stamp(INN_X0, GRADE + 12, 0, INN_X1, GRADE + 13, 2, quoinStone);
-    stamp(INN_X0, F2_Y - 1, 0, INN_X1, F2_Y + 1, 3, timberDark);
-    stamp(INN_X0, PLATE - 2, 0, INN_X1, PLATE, 3, timberDark);
-    for (const u of [INN_X0 + 3, 40, INN_CX + 17, INN_X1 - 3]) {
-      steppedPier(stamp, { center: u, base: 0, spring: GRADE + 13, half: 3, stone: quoinStone, trim: fieldstone });
-      steppedPier(stamp, { center: u, base: GRADE + 14, spring: PLATE - 2, half: 2, stone: timberDark, trim: cedarTimber });
+    stamp(INN_X0, GRADE + dadoH - 2, 0, INN_X1, GRADE + dadoH, 3, quoinStone);
+    stamp(INN_X0, F2_Y - 2, 0, INN_X1, F2_Y + 1, 4, timberDark);
+    stamp(INN_X0, PLATE - 3, 0, INN_X1, PLATE, 4, timberDark);
+    for (const u of [INN_X0 + 5, sc(40), INN_CX + sc(17), INN_X1 - 5]) {
+      steppedPier(stamp, { center: u, base: 0, spring: GRADE + dadoH, half: 3, stone: quoinStone, trim: fieldstone });
+      steppedPier(stamp, { center: u, base: GRADE + dadoH + 1, spring: PLATE - 3, half: 2, stone: timberDark, trim: cedarTimber });
     }
   }
-  innLeft(INN_Z0, GRADE + 12, 0, INN_Z1, GRADE + 13, 2, quoinStone);
-  innLeft(INN_Z0, F2_Y - 1, 0, INN_Z1, F2_Y + 1, 3, timberDark);
-  innLeft(INN_Z0, PLATE - 2, 0, INN_Z1, PLATE, 3, timberDark);
-  for (const u of [INN_Z0 + 3, INN_CZ, INN_Z1 - 3]) {
-    steppedPier(innLeft, { center: u, base: 0, spring: GRADE + 13, half: 3, stone: quoinStone, trim: fieldstone });
-    steppedPier(innLeft, { center: u, base: GRADE + 14, spring: PLATE - 2, half: 2, stone: timberDark, trim: cedarTimber });
+  innLeft(INN_Z0, GRADE + dadoH - 2, 0, INN_Z1, GRADE + dadoH, 3, quoinStone);
+  innLeft(INN_Z0, F2_Y - 2, 0, INN_Z1, F2_Y + 1, 4, timberDark);
+  innLeft(INN_Z0, PLATE - 3, 0, INN_Z1, PLATE, 4, timberDark);
+  for (const u of [INN_Z0 + 5, INN_CZ, INN_Z1 - 5]) {
+    steppedPier(innLeft, { center: u, base: 0, spring: GRADE + dadoH, half: 3, stone: quoinStone, trim: fieldstone });
+    steppedPier(innLeft, { center: u, base: GRADE + dadoH + 1, spring: PLATE - 3, half: 2, stone: timberDark, trim: cedarTimber });
   }
   for (const stamp of [stableFront, stableRear]) {
-    stamp(STABLE_X0, GRADE + 10, 0, STABLE_X1, GRADE + 11, 2, quoinStone);
-    stamp(STABLE_X0, F2_Y - 3, 0, STABLE_X1, F2_Y - 1, 3, timberDark);
-    stamp(STABLE_X0, STABLE_PLATE - 2, 0, STABLE_X1, STABLE_PLATE, 3, timberDark);
-    for (const u of [STABLE_X0 + 3, STABLE_X1 - 3]) {
-      steppedPier(stamp, { center: u, base: 0, spring: GRADE + 13, half: 3, stone: quoinStone, trim: fieldstone });
-      steppedPier(stamp, { center: u, base: GRADE + 14, spring: STABLE_PLATE - 2, half: 2, stone: timberDark, trim: cedarTimber });
+    stamp(STABLE_X0, GRADE + stDado - 2, 0, STABLE_X1, GRADE + stDado, 3, quoinStone);
+    stamp(STABLE_X0, F2_Y - 5, 0, STABLE_X1, F2_Y - 2, 4, timberDark);
+    stamp(STABLE_X0, STABLE_PLATE - 3, 0, STABLE_X1, STABLE_PLATE, 4, timberDark);
+    for (const u of [STABLE_X0 + 5, STABLE_X1 - 5]) {
+      steppedPier(stamp, { center: u, base: 0, spring: GRADE + dadoH, half: 3, stone: quoinStone, trim: fieldstone });
+      steppedPier(stamp, { center: u, base: GRADE + dadoH + 1, spring: STABLE_PLATE - 3, half: 2, stone: timberDark, trim: cedarTimber });
     }
   }
-  stableRight(STABLE_Z0, GRADE + 10, 0, STABLE_Z1, GRADE + 11, 2, quoinStone);
-  stableRight(STABLE_Z0, F2_Y - 3, 0, STABLE_Z1, F2_Y - 1, 3, timberDark);
-  for (const u of [STABLE_Z0 + 3, STABLE_CZ, STABLE_Z1 - 3]) {
-    steppedPier(stableRight, { center: u, base: 0, spring: GRADE + 13, half: 3, stone: quoinStone, trim: fieldstone });
-    steppedPier(stableRight, { center: u, base: GRADE + 14, spring: STABLE_PLATE - 2, half: 2, stone: timberDark, trim: cedarTimber });
+  stableRight(STABLE_Z0, GRADE + stDado - 2, 0, STABLE_Z1, GRADE + stDado, 3, quoinStone);
+  stableRight(STABLE_Z0, F2_Y - 5, 0, STABLE_Z1, F2_Y - 2, 4, timberDark);
+  for (const u of [STABLE_Z0 + 5, STABLE_CZ, STABLE_Z1 - 5]) {
+    steppedPier(stableRight, { center: u, base: 0, spring: GRADE + dadoH, half: 3, stone: quoinStone, trim: fieldstone });
+    steppedPier(stableRight, { center: u, base: GRADE + dadoH + 1, spring: STABLE_PLATE - 3, half: 2, stone: timberDark, trim: cedarTimber });
   }
 
   // Hollow South (+Z) Main Tavern Portal, North (-Z) Service Portal, and East Stable Carriage Entry
-  g.clearBox(INN_CX - 13, GRADE + 1, INN_Z1 - 5, INN_CX + 13, GRADE + 28, INN_Z1 + 5);
+  const mainRad = sc(13); // 21
+  const mainSpring = GRADE + sc(16); // 29
+  g.clearBox(INN_CX - mainRad, GRADE + 1, INN_Z1 - 8, INN_CX + mainRad, GRADE + sc(28), INN_Z1 + 8);
   archRing(innFront, {
-    center: INN_CX, spring: GRADE + 16, radius: 13, thickness: 3, depth: 3,
+    center: INN_CX, spring: mainSpring, radius: mainRad, thickness: 4, depth: 4,
     stone: quoinStone, joint: timberDark, key: brassMetal,
   });
-  g.clearBox(70, GRADE + 1, INN_Z0 - 5, 90, GRADE + 26, INN_Z0 + 5);
+
+  const rearRad = sc(10); // 16
+  g.clearBox(sc(80) - rearRad, GRADE + 1, INN_Z0 - 8, sc(80) + rearRad, GRADE + sc(26), INN_Z0 + 8);
   archRing(innRear, {
-    center: 80, spring: GRADE + 16, radius: 10, thickness: 3, depth: 3,
+    center: sc(80), spring: mainSpring, radius: rearRad, thickness: 4, depth: 4,
     stone: quoinStone, joint: timberDark, key: brassMetal,
   });
-  g.clearBox(STABLE_CX - 13, GRADE + 1, STABLE_Z1 - 5, STABLE_CX + 13, GRADE + 26, STABLE_Z1 + 5);
+
+  const stRad = sc(13); // 21
+  g.clearBox(STABLE_CX - stRad, GRADE + 1, STABLE_Z1 - 8, STABLE_CX + stRad, GRADE + sc(26), STABLE_Z1 + 8);
   archRing(stableFront, {
-    center: STABLE_CX, spring: GRADE + 15, radius: 13, thickness: 3, depth: 3,
+    center: STABLE_CX, spring: GRADE + sc(15), radius: stRad, thickness: 4, depth: 4,
     stone: quoinStone, joint: timberDark, key: ironDark,
   });
 
   // 6. Cantilevered 2nd-Floor Guest Balcony, Timber Porch & Waystation Lanterns (+Z Front)
-  g.box(20, F2_Y - 1, INN_Z1 + 1, 94, F2_Y, INN_Z1 + 10, plankFloor);
-  g.box(20, F2_Y - 2, INN_Z1 + 1, 94, F2_Y - 2, INN_Z1 + 10, timberDark);
-  // Porch support posts grounded to y = 0 + warm hanging porch lanterns (>= 2x2x2 emissive_glow)
-  for (const px of [22, 42, 72, 92]) {
-    g.box(px - 1, 0, INN_Z1 + 8, px + 1, F2_Y - 2, INN_Z1 + 10, timberDark);
-    g.box(px - 2, 0, INN_Z1 + 7, px + 2, GRADE + 4, INN_Z1 + 11, fieldstone);
+  g.box(sc(20), F2_Y - 3, INN_Z1 + 1, sc(94), F2_Y - 1, INN_Z1 + 16, SOLID_TIMBER);
+  g.box(sc(20), F2_Y, INN_Z1 + 1, sc(94), F2_Y, INN_Z1 + 16, balconyPlank);
+  for (const px of [sc(22), sc(42), sc(72), sc(92)]) {
+    g.box(px - 2, 0, INN_Z1 + 13, px + 2, F2_Y - 3, INN_Z1 + 16, timberDark);
+    g.box(px - 3, 0, INN_Z1 + 11, px + 3, GRADE + 6, INN_Z1 + 17, fieldstone);
   }
-  for (const lx of [42, 72]) {
-    g.box(lx - 1, 25, INN_Z1 + 10, lx + 1, 27, INN_Z1 + 12, 0xffc24f, 'emissive_glow');
-    g.box(lx - 2, 28, INN_Z1 + 9, lx + 2, 28, INN_Z1 + 13, ironDark);
+  for (const lx of [sc(42), sc(72)]) {
+    g.box(lx - 2, sc(25), INN_Z1 + 16, lx + 2, sc(27), INN_Z1 + 19, 0xffc24f, 'emissive_glow');
+    g.box(lx - 3, sc(28), INN_Z1 + 15, lx + 3, sc(28) + 1, INN_Z1 + 20, ironDark);
   }
-  // Projecting wrought-iron signboard bracket on East porch post (supports swinging signboard)
-  g.box(72, 32, INN_Z1 + 9, 77, 33, INN_Z1 + 13, ironDark);
+  // Projecting wrought-iron signboard bracket on East porch post
+  g.box(sc(72), sc(32), INN_Z1 + 14, sc(77), sc(33), INN_Z1 + 21, ironDark);
   // 2F Balcony cedar guardrail & hollow doorway
-  g.box(20, F2_Y + 1, INN_Z1 + 9, 94, F2_Y + 8, INN_Z1 + 10, cedarTimber);
-  g.clearBox(22, F2_Y + 2, INN_Z1 + 9, 92, F2_Y + 6, INN_Z1 + 10);
-  for (let bx = 24; bx <= 90; bx += 6) {
-    g.box(bx, F2_Y + 1, INN_Z1 + 9, bx, F2_Y + 8, INN_Z1 + 10, timberDark);
+  g.box(sc(20), F2_Y + 1, INN_Z1 + 14, sc(94), F2_Y + 13, INN_Z1 + 16, cedarTimber);
+  g.clearBox(sc(22), F2_Y + 3, INN_Z1 + 14, sc(92), F2_Y + 10, INN_Z1 + 16);
+  for (let bx = sc(24); bx <= sc(90); bx += 10) {
+    g.box(bx, F2_Y + 1, INN_Z1 + 14, bx + 1, F2_Y + 13, INN_Z1 + 16, timberDark);
   }
-  g.clearBox(INN_CX - 8, F2_Y + 1, INN_Z1 - 5, INN_CX + 8, F2_Y + 21, INN_Z1 + 5);
+  g.clearBox(INN_CX - 13, F2_Y + 1, INN_Z1 - 8, INN_CX + 13, F2_Y + 34, INN_Z1 + 8);
 
-  // 2F Stable Hayloft Loading Doorway & Projecting Hoist Beam (supports rotating pulley)
-  g.clearBox(STABLE_CX - 7, F2_Y - 1, STABLE_Z1 - 5, STABLE_CX + 7, F2_Y + 16, STABLE_Z1 + 5);
-  g.box(STABLE_CX - 2, 58, STABLE_Z1 - 4, STABLE_CX + 2, 60, STABLE_Z1 + 9, timberDark);
-  g.box(STABLE_CX - 1, 57, STABLE_Z1 + 4, STABLE_CX + 1, 58, STABLE_Z1 + 6, ironDark);
+  // 2F Stable Hayloft Loading Doorway & Projecting Hoist Beam
+  g.clearBox(STABLE_CX - 11, F2_Y - 2, STABLE_Z1 - 8, STABLE_CX + 11, F2_Y + 26, STABLE_Z1 + 8);
+  g.box(STABLE_CX - 3, sc(58), STABLE_Z1 - 6, STABLE_CX + 3, sc(60), STABLE_Z1 + 14, timberDark);
+  g.box(STABLE_CX - 2, sc(57), STABLE_Z1 + 6, STABLE_CX + 2, sc(58), STABLE_Z1 + 10, ironDark);
 
   // 7. Recessed Mullioned Shuttered Windows (`glassPanes = 10`)
   const glassRecords = [];
-  addInnWindow(g, 'front', INN_Z1, 30, GRADE + 14, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'front', INN_Z1, 30, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'front', INN_Z1, 84, GRADE + 14, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'front', INN_Z1, 84, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'rear', INN_Z0, 30, GRADE + 14, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'rear', INN_Z0, 30, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'rear', INN_Z0, 84, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'left', INN_X0, 36, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'left', INN_X0, 70, F2_Y + 6, 4, 14, timberDark, shutterBrown, glassRecords);
-  addInnWindow(g, 'right', STABLE_X1, STABLE_CZ, F2_Y + 2, 4, 12, timberDark, shutterBrown, glassRecords);
+  const winHW = sc(4); // 6
+  const winH = sc(14); // 22
+  addInnWindow(g, 'front', INN_Z1, sc(30), GRADE + sc(14), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'front', INN_Z1, sc(30), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'front', INN_Z1, sc(84), GRADE + sc(14), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'front', INN_Z1, sc(84), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'rear', INN_Z0, sc(30), GRADE + sc(14), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'rear', INN_Z0, sc(30), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'rear', INN_Z0, sc(84), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'left', INN_X0, sc(36), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'left', INN_X0, sc(70), F2_Y + sc(6), winHW, winH, timberDark, shutterBrown, glassRecords);
+  addInnWindow(g, 'right', STABLE_X1, STABLE_CZ, F2_Y + sc(2), winHW, sc(12), timberDark, shutterBrown, glassRecords);
 
-  // 8. Solid Watertight Pitched Wood-Shingle Gable Roofs (Inn + Stable Wing, zero slits)
-  buildSolidGableRoof(g, INN_X0, INN_X1, INN_Z0, INN_Z1, PLATE, RISE, roofShingle, ochreStucco, timberDark, roofRidge);
-  buildSolidGableRoof(g, STABLE_X0, STABLE_X1, STABLE_Z0, STABLE_Z1, STABLE_PLATE, STABLE_RISE, roofShingle, cedarTimber, timberDark, roofRidge);
+  // 8. Solid Watertight Pitched Wood-Shingle Gable Roofs with Ribs & Rafter Tails
+  buildSolidGableRoof(g, INN_X0, INN_X1, INN_Z0, INN_Z1, PLATE, RISE, roofShingle, roofShingleRib, SOLID_SHINGLE, upperStucco, timberDark, roofRidge);
+  buildSolidGableRoof(g, STABLE_X0, STABLE_X1, STABLE_Z0, STABLE_Z1, STABLE_PLATE, STABLE_RISE, stableShingle, roofShingleRib, SOLID_SHINGLE, cedarTimber, timberDark, copperTrim);
 
-  // 9. Grand Tavern Hearth Fireplace & Tall Masonry Chimney Stack (Rear North Wall, y = 0..104)
-  g.box(INN_CX - 6, 0, INN_Z0 - 3, INN_CX + 6, GRADE + 28, INN_Z0 + 6, fieldstone);
-  g.box(INN_CX - 4, GRADE + 29, INN_Z0 - 2, INN_CX + 4, 102, INN_Z0 + 5, quoinStone);
-  g.box(INN_CX - 5, 102, INN_Z0 - 3, INN_CX + 5, 104, INN_Z0 + 6, fieldstone);
-  // Glowing tavern hearth fire inside 1F (>= 2x2x2 emissive_glow)
-  g.clearBox(INN_CX - 3, GRADE + 3, INN_Z0 + 4, INN_CX + 3, GRADE + 11, INN_Z0 + 6);
-  g.box(INN_CX - 2, GRADE + 4, INN_Z0 + 2, INN_CX + 2, GRADE + 8, INN_Z0 + 4, 0xffc24f, 'emissive_glow');
+  // 9. Grand Tavern Hearth Fireplace & Corbeled Masonry Chimney Stack (Rear North Wall)
+  const chimTop = sc(104); // 166
+  g.box(INN_CX - 10, 0, INN_Z0 - 5, INN_CX + 10, GRADE + sc(28), INN_Z0 + 10, fieldstone);
+  g.box(INN_CX - 6, GRADE + sc(28) + 1, INN_Z0 - 3, INN_CX + 6, chimTop - 5, INN_Z0 + 8, chimneyStone);
+  // Multi-tier corbeled stone chimney crown
+  g.box(INN_CX - 8, chimTop - 5, INN_Z0 - 4, INN_CX + 8, chimTop - 3, INN_Z0 + 9, fieldstone);
+  g.box(INN_CX - 9, chimTop - 2, INN_Z0 - 5, INN_CX + 9, chimTop, INN_Z0 + 10, capStone);
+  // Glowing tavern hearth fire inside 1F
+  g.clearBox(INN_CX - 5, GRADE + 5, INN_Z0 + 6, INN_CX + 5, GRADE + 18, INN_Z0 + 10);
+  g.box(INN_CX - 3, GRADE + 6, INN_Z0 + 3, INN_CX + 3, GRADE + 13, INN_Z0 + 6, 0xffc24f, 'emissive_glow');
 
   // 10. Interior Tavern Bar, Hearth Dining Table, Stable Stalls & 2F Supply Vault
-  // Floor 1 Tavern hearth bench & dining table
-  g.box(INN_CX - 9, GRADE + 1, 32, INN_CX + 9, GRADE + 8, 38, cedarTimber);
-  g.box(INN_CX - 10, GRADE + 9, 31, INN_CX + 10, GRADE + 9, 39, plankFloor);
-  // Floor 1 East Innkeeper Bar Counter
-  g.box(72, GRADE + 1, 48, 88, GRADE + 9, 55, timberDark);
-  g.box(71, GRADE + 10, 47, 89, GRADE + 10, 56, plankFloor);
-  // Floor 1 Stable horse stall partitions & golden straw bedding
-  g.box(106, GRADE + 1, 42, 138, GRADE + 12, 44, cedarTimber);
-  g.box(122, GRADE + 1, 26, 124, GRADE + 12, 44, timberDark);
-  g.box(108, GRADE + 1, 28, 120, GRADE + 4, 40, strawGold);
-  g.box(126, GRADE + 1, 28, 138, GRADE + 4, 40, strawGold);
-  // Floor 2 Hayloft golden hay bales & Inn North-East Supply Vault chest
-  g.box(112, F2_Y - 1, 28, 132, F2_Y + 8, 42, strawGold);
-  g.box(78, F2_Y + 1, 23, 90, F2_Y + 9, 30, timberDark);
-  g.box(78, F2_Y + 5, 22, 90, F2_Y + 6, 31, brassMetal);
+  g.box(INN_CX - 14, GRADE + 1, sc(32), INN_CX + 14, GRADE + 13, sc(38), SOLID_TIMBER);
+  g.box(INN_CX - 16, GRADE + 14, sc(31), INN_CX + 16, GRADE + 15, sc(39), plankFloor);
+  g.box(INN_CX - 12, GRADE + 16, sc(33), INN_CX + 12, GRADE + 16, sc(37), tavernRunner);
+  g.box(INN_CX - 22, GRADE, sc(42), INN_CX + 22, GRADE, sc(60), hearthRug);
+  g.box(sc(72), GRADE + 1, sc(48), sc(88), GRADE + 14, sc(55), SOLID_TIMBER);
+  g.box(sc(71), GRADE + 15, sc(47), sc(89), GRADE + 16, sc(56), plankFloor);
+  g.box(sc(106), GRADE + 1, sc(42), sc(138), GRADE + 19, sc(44), cedarTimber);
+  g.box(sc(122), GRADE + 1, sc(26), sc(124), GRADE + 19, sc(44), timberDark);
+  g.box(sc(108), GRADE + 1, sc(28), sc(120), GRADE + 6, sc(40), strawGold);
+  g.box(sc(126), GRADE + 1, sc(28), sc(138), GRADE + 6, sc(40), strawGold);
+  g.box(sc(112), F2_Y - 2, sc(28), sc(132), F2_Y + 13, sc(42), strawGold);
+  g.box(sc(78), F2_Y + 1, sc(23), sc(90), F2_Y + 14, sc(30), SOLID_TIMBER);
+  g.box(sc(78), F2_Y + 8, sc(22), sc(90), F2_Y + 10, sc(31), brassMetal);
 
   // 11. Forecourt Hitching Rail & Dry-Laid Stone Horse-Watering Trough (v2 waterLayout)
-  g.box(22, GRADE + 1, 102, 24, GRADE + 10, 104, timberDark);
-  g.box(40, GRADE + 1, 102, 42, GRADE + 10, 104, timberDark);
-  g.box(22, GRADE + 8, 103, 42, GRADE + 9, 103, cedarTimber);
+  g.box(sc(22), GRADE + 1, sc(102), sc(24), GRADE + 16, sc(104), timberDark);
+  g.box(sc(40), GRADE + 1, sc(102), sc(42), GRADE + 16, sc(104), timberDark);
+  g.box(sc(22), GRADE + 13, sc(103), sc(42), GRADE + 14, sc(103) + 1, cedarTimber);
   // Recessed stone horse-watering trough (zero static water voxels)
-  g.box(TROUGH_X0 - 2, 0, TROUGH_Z0 - 2, TROUGH_X1 + 2, TROUGH_RIM_Y, TROUGH_Z1 + 2, fieldstone);
-  g.clearBox(TROUGH_X0, TROUGH_FLOOR_Y, TROUGH_Z0, TROUGH_X1, TROUGH_RIM_Y + 2, TROUGH_Z1);
-  g.box(TROUGH_X0 - 2, TROUGH_RIM_Y, TROUGH_Z0 - 2, TROUGH_X1 + 2, TROUGH_RIM_Y, TROUGH_Z0 - 1, quoinStone);
-  g.box(TROUGH_X0 - 2, TROUGH_RIM_Y, TROUGH_Z1 + 1, TROUGH_X1 + 2, TROUGH_RIM_Y, TROUGH_Z1 + 2, quoinStone);
+  g.box(TROUGH_X0 - 3, 0, TROUGH_Z0 - 3, TROUGH_X1 + 3, TROUGH_RIM_Y, TROUGH_Z1 + 3, troughStone);
+  g.clearBox(TROUGH_X0, TROUGH_FLOOR_Y, TROUGH_Z0, TROUGH_X1, TROUGH_RIM_Y + 3, TROUGH_Z1);
+  g.box(TROUGH_X0 - 3, TROUGH_RIM_Y, TROUGH_Z0 - 3, TROUGH_X1 + 3, TROUGH_RIM_Y, TROUGH_Z0 - 1, quoinStone);
+  g.box(TROUGH_X0 - 3, TROUGH_RIM_Y, TROUGH_Z1 + 1, TROUGH_X1 + 3, TROUGH_RIM_Y, TROUGH_Z1 + 3, quoinStone);
+  g.box(TROUGH_X0 - 4, GRADE, TROUGH_Z0 - 4, TROUGH_X1 + 4, GRADE + 2, TROUGH_Z1 + 4, mossBase);
+  g.box(TROUGH_X0 - 3, GRADE, TROUGH_Z0 - 3, TROUGH_X1 + 3, TROUGH_RIM_Y - 1, TROUGH_Z1 + 3, troughStone);
+  g.clearBox(TROUGH_X0, TROUGH_FLOOR_Y, TROUGH_Z0, TROUGH_X1, TROUGH_RIM_Y + 3, TROUGH_Z1);
   // Timber water-barrel cistern & brass spout pouring into West end of trough
-  g.box(TROUGH_X0 - 6, GRADE, TROUGH_Z0 + 1, TROUGH_X0 - 2, TROUGH_RIM_Y + 8, TROUGH_Z1 - 1, timberDark);
-  g.box(TROUGH_X0 - 2, TROUGH_RIM_Y + 4, 97, TROUGH_X0 + 1, TROUGH_RIM_Y + 5, 99, brassMetal);
+  g.box(TROUGH_X0 - 10, GRADE, TROUGH_Z0 + 2, TROUGH_X0 - 3, TROUGH_RIM_Y + 13, TROUGH_Z1 - 2, timberDark);
+  g.box(TROUGH_X0 - 3, TROUGH_RIM_Y + 6, sc(97), TROUGH_X0 + 2, TROUGH_RIM_Y + 8, sc(99), brassMetal);
 
   // 12. 8 Frontier Coaching Pennants & Porch Awnings (`clothParts`, pin: 'top', solid crossbars)
   const bannerAnchors = [
-    { axis: 'z', x: 22, y: 34, z: INN_Z1 + 11, w: 0.68, h: 1.50, tint: 0x9c5227, phase: 0.2 },
-    { axis: 'z', x: 92, y: 34, z: INN_Z1 + 11, w: 0.68, h: 1.50, tint: 0xe8d6b7, phase: 1.0 },
-    { axis: 'z', x: 40, y: F2_Y + 22, z: INN_Z1 + 3, w: 0.66, h: 1.50, tint: 0x9c5227, phase: 0.8 },
-    { axis: 'z', x: INN_CX + 17, y: F2_Y + 22, z: INN_Z1 + 3, w: 0.66, h: 1.50, tint: 0xe8d6b7, phase: 1.7 },
-    { axis: 'z', x: 40, y: F2_Y + 22, z: INN_Z0 - 3, w: 0.66, h: 1.50, tint: 0xe8d6b7, phase: 2.4 },
-    { axis: 'z', x: INN_CX + 17, y: F2_Y + 22, z: INN_Z0 - 3, w: 0.66, h: 1.50, tint: 0x9c5227, phase: 3.1 },
-    { axis: 'z', x: STABLE_X0 + 6, y: 34, z: STABLE_Z1 + 3, w: 0.66, h: 1.45, tint: 0x9c5227, phase: 1.3 },
-    { axis: 'z', x: STABLE_X1 - 6, y: 34, z: STABLE_Z1 + 3, w: 0.66, h: 1.45, tint: 0xe8d6b7, phase: 2.8 },
+    { axis: 'z', x: sc(22), y: sc(34), z: INN_Z1 + 17, w: 0.68, h: 1.50, tint: 0x9c5227, phase: 0.2 },
+    { axis: 'z', x: sc(92), y: sc(34), z: INN_Z1 + 17, w: 0.68, h: 1.50, tint: 0xe8d6b7, phase: 1.0 },
+    { axis: 'z', x: sc(40), y: F2_Y + sc(22), z: INN_Z1 + 5, w: 0.66, h: 1.50, tint: 0x9c5227, phase: 0.8 },
+    { axis: 'z', x: INN_CX + sc(17), y: F2_Y + sc(22), z: INN_Z1 + 5, w: 0.66, h: 1.50, tint: 0xe8d6b7, phase: 1.7 },
+    { axis: 'z', x: sc(40), y: F2_Y + sc(22), z: INN_Z0 - 5, w: 0.66, h: 1.50, tint: 0xe8d6b7, phase: 2.4 },
+    { axis: 'z', x: INN_CX + sc(17), y: F2_Y + sc(22), z: INN_Z0 - 5, w: 0.66, h: 1.50, tint: 0x9c5227, phase: 3.1 },
+    { axis: 'z', x: STABLE_X0 + 10, y: sc(34), z: STABLE_Z1 + 5, w: 0.66, h: 1.45, tint: 0x9c5227, phase: 1.3 },
+    { axis: 'z', x: STABLE_X1 - 10, y: sc(34), z: STABLE_Z1 + 5, w: 0.66, h: 1.45, tint: 0xe8d6b7, phase: 2.8 },
   ];
   for (let i = 0; i < bannerAnchors.length; i += 1) {
     const b = bannerAnchors[i];
-    const zWall = i < 2 ? INN_Z1 + 10 : (i >= 6 ? STABLE_Z1 : (b.z > INN_CZ ? INN_Z1 : INN_Z0));
-    g.box(b.x - 3, b.y, b.z - 1, b.x + 3, b.y + 1, b.z + 1, timberDark);
-    g.box(b.x - 1, b.y, Math.min(zWall, b.z), b.x + 1, b.y + 1, Math.max(zWall, b.z), timberDark);
+    const zWall = i < 2 ? INN_Z1 + 16 : (i >= 6 ? STABLE_Z1 : (b.z > INN_CZ ? INN_Z1 : INN_Z0));
+    g.box(b.x - 5, b.y, b.z - 1, b.x + 5, b.y + 2, b.z + 1, SOLID_TIMBER);
+    g.box(b.x - 1, b.y, Math.min(zWall, b.z), b.x + 1, b.y + 2, Math.max(zWall, b.z), SOLID_TIMBER);
   }
 
   // Exact tight occupied bounds alignment matching meshWithBakedAO()
@@ -733,7 +796,7 @@ export function build(id = entryId, ctx = {}) {
         position: Object.freeze([
           toX(b.x),
           +(toY(b.y) - b.h * 0.5).toFixed(4),
-          toZ(b.z + (b.z > cz ? 0.5 : -0.5)),
+          toZ(b.z + (b.z > cz ? 1 : -1)),
         ]),
         size: Object.freeze([b.w, b.h]),
         rotation: Object.freeze([0, 0, 0]),
@@ -767,40 +830,40 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'stable_trough_spout_pour',
         kind: 'pour',
-        source: Object.freeze([toX(TROUGH_X0 + 1), toY(TROUGH_RIM_Y + 4), toZ(98)]),
+        source: Object.freeze([toX(TROUGH_X0 + 2), toY(TROUGH_RIM_Y + 6), toZ(sc(98))]),
         receiver: 'stable_horse_trough',
-        landingXZ: Object.freeze([toX(TROUGH_X0 + 3), toZ(98)]),
+        landingXZ: Object.freeze([toX(TROUGH_X0 + 5), toZ(sc(98))]),
         widthM: 0.14,
       }),
     ]),
   });
 
-  // 13. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, minY === 0!)
+  // 13. Build 3 Real Separable Kinetic Sub-Meshes (scaled to 0.0625m, minY === 0)
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  // Sub-mesh A: Rotating Stable 2F Hayloft Hoist Pulley Wheel (4x8x8)
-  const pulleyGrid = new VoxelCraftGrid(4, 8, 8, { voxelSizeMeters: VS });
-  pulleyGrid.box(1, 0, 2, 2, 7, 5, ironDark);
-  pulleyGrid.box(1, 2, 0, 2, 5, 7, ironDark);
-  pulleyGrid.clearBox(1, 2, 2, 2, 5, 5);
-  pulleyGrid.box(0, 3, 3, 3, 4, 4, brassMetal);
-  const pulleyPivot = Object.freeze([toX(STABLE_CX), toY(50), toZ(STABLE_Z1 + 5)]);
+  // Sub-mesh A: Rotating Stable 2F Hayloft Hoist Pulley Wheel (6x13x13)
+  const pulleyGrid = new VoxelCraftGrid(6, 13, 13, { voxelSizeMeters: VS });
+  pulleyGrid.box(2, 0, 3, 3, 12, 9, ironDark);
+  pulleyGrid.box(2, 3, 0, 3, 9, 12, ironDark);
+  pulleyGrid.clearBox(2, 3, 3, 3, 9, 9);
+  pulleyGrid.box(0, 5, 5, 5, 7, 7, brassMetal);
+  const pulleyPivot = Object.freeze([toX(STABLE_CX), toY(sc(50)), toZ(STABLE_Z1 + 8)]);
 
-  // Sub-mesh B: Swinging Waystation Coaching Signboard suspended under iron bracket (8x8x2)
-  const signGrid = new VoxelCraftGrid(8, 8, 2, { voxelSizeMeters: VS });
-  signGrid.box(0, 0, 0, 7, 6, 1, cedarTimber);
-  signGrid.box(1, 1, 0, 6, 5, 1, brassMetal);
-  signGrid.box(2, 7, 0, 2, 7, 1, ironDark);
-  signGrid.box(5, 7, 0, 5, 7, 1, ironDark);
-  const signPivot = Object.freeze([toX(75), toY(24), toZ(INN_Z1 + 12)]);
+  // Sub-mesh B: Swinging Waystation Coaching Signboard suspended under iron bracket (13x13x3)
+  const signGrid = new VoxelCraftGrid(13, 13, 3, { voxelSizeMeters: VS });
+  signGrid.box(0, 0, 0, 12, 10, 2, cedarTimber);
+  signGrid.box(2, 2, 0, 10, 8, 2, brassMetal);
+  signGrid.box(3, 11, 0, 4, 12, 2, ironDark);
+  signGrid.box(8, 11, 0, 9, 12, 2, ironDark);
+  const signPivot = Object.freeze([toX(sc(75)), toY(sc(24)), toZ(INN_Z1 + 19)]);
 
-  // Sub-mesh C: Operable Iron-Banded Oak Tavern Main Door Leaf (11x24x2)
-  const doorGrid = new VoxelCraftGrid(11, 24, 2, { voxelSizeMeters: VS });
-  doorGrid.box(0, 0, 0, 10, 23, 1, timberDark);
-  doorGrid.box(0, 3, 0, 10, 4, 1, ironDark);
-  doorGrid.box(0, 19, 0, 10, 20, 1, ironDark);
-  doorGrid.box(8, 11, 0, 9, 13, 1, brassMetal);
-  const doorPivot = Object.freeze([toX(INN_CX - 11), toY(GRADE + 1), toZ(INN_Z1 + 1)]);
+  // Sub-mesh C: Operable Iron-Banded Oak Tavern Main Door Leaf (18x38x3)
+  const doorGrid = new VoxelCraftGrid(18, 38, 3, { voxelSizeMeters: VS });
+  doorGrid.box(0, 0, 0, 17, 37, 2, timberDark);
+  doorGrid.box(0, 5, 0, 17, 7, 2, ironDark);
+  doorGrid.box(0, 30, 0, 17, 32, 2, ironDark);
+  doorGrid.box(13, 17, 0, 15, 21, 2, brassMetal);
+  const doorPivot = Object.freeze([toX(INN_CX - sc(11)), toY(GRADE + 2), toZ(INN_Z1 + 2)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: pulleyPivot }),

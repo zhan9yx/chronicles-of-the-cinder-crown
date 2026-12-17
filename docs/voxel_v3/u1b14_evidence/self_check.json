@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B14",
+  "generatedAt": "2026-12-17T16:20:30.639Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c7_town_granary_t3",
+      "wave": "U1B14",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t3.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 65144,
+      "newVerts": 132716,
+      "targetMinVerts": 95000,
+      "oldColors": 2222,
+      "newColors": 6319,
+      "targetMinColors": 2666,
+      "oldSizeM": [
+        11.68,
+        10.96,
+        7.28
+      ],
+      "newSizeM": [
+        11.625,
+        10.9375,
+        7.3125
+      ],
+      "bboxDevPct": [
+        0.47,
+        0.21,
+        0.45
+      ],
+      "kineticCount": 4,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_town_housing_cottage_t1",
+      "wave": "U1B14",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_housing_cottage_t1.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 74936,
+      "newVerts": 122724,
+      "targetMinVerts": 104910,
+      "oldColors": 4642,
+      "newColors": 5803,
+      "targetMinColors": 5570,
+      "oldSizeM": [
+        10.96,
+        8.4,
+        9.68
+      ],
+      "newSizeM": [
+        10.9375,
+        8.375,
+        9.625
+      ],
+      "bboxDevPct": [
+        0.21,
+        0.3,
+        0.57
+      ],
+      "kineticCount": 0,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_town_housing_rowhouse_t2",
+      "wave": "U1B14",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_housing_rowhouse_t2.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 61120,
+      "newVerts": 129776,
+      "targetMinVerts": 95000,
+      "oldColors": 4767,
+      "newColors": 6460,
+      "targetMinColors": 5720,
+      "oldSizeM": [
+        11.1,
+        9.7,
+        8
+      ],
+      "newSizeM": [
+        11.0625,
+        9.6875,
+        8
+      ],
+      "bboxDevPct": [
+        0.34,
+        0.13,
+        0
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_town_lumber_t2",
+      "wave": "U1B14",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t2.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 54228,
+      "newVerts": 121356,
+      "targetMinVerts": 95000,
+      "oldColors": 1586,
+      "newColors": 4400,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        10.48,
+        9.84,
+        7.44
+      ],
+      "newSizeM": [
+        10.4375,
+        9.8125,
+        7.4375
+      ],
+      "bboxDevPct": [
+        0.41,
+        0.28,
+        0.03
+      ],
+      "kineticCount": 4,
+      "socketCount": 5,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c7_town_market_depot_t2",
+      "wave": "U1B14",
+      "relPath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_market_depot_t2.js",
+      "pass": true,
+      "compactStructure": true,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 31724,
+      "newVerts": 133852,
+      "targetMinVerts": 44414,
+      "oldColors": 1231,
+      "newColors": 5439,
+      "targetMinColors": 2000,
+      "oldSizeM": [
+        12.9,
+        10.9,
+        9.9
+      ],
+      "newSizeM": [
+        12.875,
+        10.875,
+        9.875
+      ],
+      "bboxDevPct": [
+        0.19,
+        0.23,
+        0.25
+      ],
+      "kineticCount": 0,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}

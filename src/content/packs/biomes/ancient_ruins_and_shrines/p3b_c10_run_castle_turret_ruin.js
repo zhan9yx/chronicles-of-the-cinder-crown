@@ -1,30 +1,18 @@
 /**
  * @file src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js
- * Phase 3 (Wave P3B09 Seat 2) Standalone Ancient Ruins Module:
+ * Session 2 Unified Variant B (0.0625m + ArchitecturalRelief + paint()) Upgrade:
  * `c10_run_castle_turret_ruin` - 古堡断壁角塔遗迹
  * (Creeper-Clad Bastion Turret Base).
  *
- * Phase 3 P3B09 Engineering & Ruin-Heritage Guarantees:
- *  1. Resolves `levels_disconnected`: connects the 1F granite guardroom (`0.0m`) to the 2F
- *     open-air ruined battlement lookout (`3.40m`) via a continuous 17-step solid dressed-stone
- *     interior staircase (`1.20m` wide, rise `0.20m`, tread `0.30m`) with an unobstructed open
- *     stairwell (`>= 2.60m` headroom at every step and landing), plus zero detached cells.
- *  2. Preserves the iconic First-Age weathered granite bastion silhouette: battered stone plinth,
- *     four-sided stepped buttresses, projecting South barbican gatehouse piers with wide clear
- *     portcullis archway (`1.80m x 2.60m`) and East curtain-wall breach (`1.60m x 2.40m`) carved
- *     via `g.clearBox` with zero glass in passages, intact NW watch turret crown, dramatic SE
- *     collapsed parapet with grounded rubble, and 3D moss & crimson creeper vines.
- *  3. Atmospheric night-time micro-glow: 2F battlement fire brazier, recessed wall-niche lantern
- *     sconces, NW watch beacon, and NE ruined garrison hearth with a true unobstructed hollow
- *     vertical chimney flue, plus SW dry-carved granite rainwater cistern (zero baked water voxels).
- *  4. Real separable named movable child submesh `turret_hanging_brazier_cage` built in its own
- *     `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`, with top-level
- *     static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`, `furnishingMeta`,
- *     `kineticParts`, `atomicSpec`, `build`) passing `readAtomicSpec()` statically without
- *     calling `build()`.
+ * Preserves 100% of original silhouette, 2-story layout, exports, kineticParts,
+ * interactionSockets, atomicSpec, glassPanes, clothParts, and unobstructed portal/stairwell
+ * clearances while upgrading voxel resolution to 0.0625m (1/16m) with ArchitecturalRelief
+ * pilasters, voussoir arches, quoins, corbelled machicolations, recessed lancet sills,
+ * stepped chimney cap, and multi-layered paint() surface craft.
  */
 
 import { Vector3, Quaternion } from 'three';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
@@ -36,47 +24,50 @@ import {
 
 export const entryId = 'c10_run_castle_turret_ruin';
 
-const VS = 0.10; // 100mm weathered granite ashlar, moss & battlement stonework
-const GRID_W = 104; // 10.40m width
-const GRID_H = 104; // 10.40m height
-const GRID_D = 96; // 9.60m depth
+const VS = 0.0625; // 62.5mm (1/16m) weathered granite ashlar, moss & battlement stonework
+const S = 1.6; // Scale factor from 0.10m -> 0.0625m
+const sc = (v) => Math.round(v * S);
+
+const GRID_W = sc(104); // 166 (10.375m width)
+const GRID_H = sc(104); // 166 (10.375m height)
+const GRID_D = sc(96); // 154 (9.625m depth)
 
 const GRADE = 0; // Flush ground seating at Y = 0 (bufMinY === 0, groundOffsetY === 0)
-const FLOOR2 = 34; // 2F open-air ruined battlement lookout = 3.40m
-const PLATE = 62; // Parapet merlon collar = 6.20m
+const FLOOR2 = sc(34); // 54 -> 3.375m 2F open-air ruined battlement lookout
+const PLATE = sc(62); // 99 -> 6.1875m parapet merlon collar
 
 // Main granite bastion footprint
-const A = 16; // West wall
-const B = 88; // East wall
-const C = 14; // North rear wall
-const D = 80; // South barbican front wall
-const MID_X = Math.floor((A + B) / 2); // 52
-const MID_Z = Math.floor((C + D) / 2); // 47
+const A = sc(16); // 26 West wall
+const B = sc(88); // 141 East wall
+const C = sc(14); // 22 North rear wall
+const D = sc(80); // 128 South barbican front wall
+const MID_X = Math.floor((A + B) / 2); // 83
+const MID_Z = Math.floor((C + D) / 2); // 75
 
-// Main South barbican portcullis archway (`1.80m` wide x `2.60m` tall)
-const DOOR_W = 18;
-const DOOR_H = 26;
+// Main South barbican portcullis archway (`1.8125m` wide x `2.625m` tall)
+const DOOR_W = sc(18); // 29
+const DOOR_H = sc(26); // 42
 
 // Southwest dry-carved granite rainwater catch-cistern (zero baked water voxels)
 const CISTERN = Object.freeze({
-  x0: 6,
-  x1: 14,
-  z0: 54,
-  z1: 70,
-  floorY: 3,
-  rimY: 7,
+  x0: sc(6),
+  x1: sc(14),
+  z0: sc(54),
+  z1: sc(70),
+  floorY: sc(3),
+  rimY: sc(7),
 });
 
 // Northeast ruined garrison hearth & continuous hollow vertical flue
-const HEARTH_CX = 79;
-const HEARTH_CZ = 22;
-const FLUE_TOP = 84;
+const HEARTH_CX = sc(79); // 126
+const HEARTH_CZ = sc(22); // 35
+const FLUE_TOP = sc(84); // 134
 
 // Real separable named movable child submesh: rusted wrought-iron hanging brazier cage
 const BRAZIER_NODE = 'turret_hanging_brazier_cage';
-const BRAZIER_VX = MID_X; // 52
-const BRAZIER_VY = 38; // Center at 3.80m (3.20m..4.40m), suspended high above 2.60m portal
-const BRAZIER_VZ = D + 4; // 84
+const BRAZIER_VX = MID_X; // 83
+const BRAZIER_VY = sc(38); // 61 (3.8125m), suspended high above 2.625m portal
+const BRAZIER_VZ = D + sc(4); // 134
 
 function toLocalX(gx) {
   return +((gx - GRID_W * 0.5) * VS).toFixed(4);
@@ -96,7 +87,7 @@ const BRAZIER_CENTER_WORLD = Object.freeze([
 
 const BRAZIER_PIVOT_WORLD = Object.freeze([
   toLocalX(BRAZIER_VX),
-  toLocalY(BRAZIER_VY + 5),
+  toLocalY(BRAZIER_VY + sc(5)),
   toLocalZ(BRAZIER_VZ),
 ]);
 
@@ -109,12 +100,12 @@ const RAIN_CISTERN_BASIN = Object.freeze({
   rimY: toLocalY(CISTERN.rimY),
   waterLevelY: toLocalY(CISTERN.rimY - 1),
   boundsMeters: Object.freeze({
-    minX: toLocalX(CISTERN.x0 + 2),
-    maxX: toLocalX(CISTERN.x1 - 2),
+    minX: toLocalX(CISTERN.x0 + 3),
+    maxX: toLocalX(CISTERN.x1 - 3),
     minY: toLocalY(CISTERN.floorY),
     maxY: toLocalY(CISTERN.rimY),
-    minZ: toLocalZ(CISTERN.z0 + 2),
-    maxZ: toLocalZ(CISTERN.z1 - 2),
+    minZ: toLocalZ(CISTERN.z0 + 3),
+    maxZ: toLocalZ(CISTERN.z1 - 3),
   }),
 });
 
@@ -123,7 +114,7 @@ const FACILITIES = Object.freeze({
     Object.freeze({
       id: 'ruined_garrison_hearth',
       roomId: 'bastion_guardroom',
-      positionMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(4), toLocalZ(HEARTH_CZ)]),
+      positionMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(sc(4)), toLocalZ(HEARTH_CZ)]),
       flueExitMeters: Object.freeze([toLocalX(HEARTH_CX), toLocalY(FLUE_TOP), toLocalZ(HEARTH_CZ)]),
       throughFlue: true,
     }),
@@ -149,7 +140,7 @@ export const interiorMeta = Object.freeze({
   walkable: true,
   stories: 2,
   floors: 2,
-  storyHeightsMeters: Object.freeze([3.4, 2.8]),
+  storyHeightsMeters: Object.freeze([toLocalY(FLOOR2), toLocalY(PLATE - FLOOR2)]),
   doorBaseY: 0,
   doorClearanceMeters: Object.freeze({
     width: +(DOOR_W * VS).toFixed(4),
@@ -170,17 +161,17 @@ export const interiorMeta = Object.freeze({
       name: '一层花岗岩残堡卫兵厅',
       floor: 1,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: 0,
         maxY: toLocalY(FLOOR2),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '南向瓮城闸门拱洞与东墙残缺豁口',
         '东北驻军残壁火塘与贯通竖向烟道',
-        '17级实心花岗岩室内直跑石阶通往二层垛口',
+        '实心花岗岩室内直跑石阶通往二层垛口',
         '第一纪元铭文石碑与夜间壁龛微光灯盏',
       ]),
     }),
@@ -189,12 +180,12 @@ export const interiorMeta = Object.freeze({
       name: '二层断壁残垛瞭望台',
       floor: 2,
       boundsMeters: Object.freeze({
-        minX: toLocalX(A + 3),
-        maxX: toLocalX(B - 3),
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
         minY: toLocalY(FLOOR2),
         maxY: toLocalY(PLATE),
-        minZ: toLocalZ(C + 3),
-        maxZ: toLocalZ(D - 3),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
       }),
       features: Object.freeze([
         '露天残缺雉堞垛口与西北完好角楼哨塔冠',
@@ -213,7 +204,7 @@ export const spec = Object.freeze({
   baseClass: 'ArchitecturalBuildingBase',
   buildingRole: 'castle_turret_ruin',
   massingTopology: 'ruin_bastion_turret',
-  lore: '历尽沧桑的第一纪元花岗岩古堡角塔遗迹，苔藓与绯红爬山虎沿残破扶壁攀缘而上；底层瓮城拱门与东墙豁口敞开可通，室内十七级实心石阶直抵二层残缺雉堞瞭望台，夜色中石火盆、壁龛灯盏与悬吊铁笼火盆透出微弱余晖。',
+  lore: '历尽沧桑的第一纪元花岗岩古堡角塔遗迹，苔藓与绯红爬山虎沿残破扶壁攀缘而上；底层瓮城拱门与东墙豁口敞开可通，室内实心石阶直抵二层残缺雉堞瞭望台，夜色中石火盆、壁龛灯盏与悬吊铁笼火盆透出微弱余晖。',
   stories: 2,
   voxelSizeMeters: VS,
   grade: GRADE,
@@ -269,50 +260,50 @@ export const furnishingMeta = Object.freeze({
       id: 'sock_turret_portcullis_door',
       kind: 'door_entry',
       label: '瓮城残闸南向拱门',
-      approachLocal: makePose(MID_X, GRADE, D + 9, Math.PI),
-      contactLocal: makePose(MID_X, GRADE, D + 1, Math.PI),
-      exitLocal: makePose(MID_X, GRADE, D - 8, Math.PI),
+      approachLocal: makePose(MID_X, GRADE, D + sc(9), Math.PI),
+      contactLocal: makePose(MID_X, GRADE, D + sc(1), Math.PI),
+      exitLocal: makePose(MID_X, GRADE, D - sc(8), Math.PI),
     }),
     Object.freeze({
       id: 'sock_turret_lookout_brazier',
       kind: 'hearth_light',
       label: '二层残垛夜间瞭望火盆',
-      approachLocal: makePose(58, FLOOR2, 50, Math.PI),
-      contactLocal: makePose(58, FLOOR2 + 5, 42, Math.PI),
-      exitLocal: makePose(58, FLOOR2, 52, 0),
+      approachLocal: makePose(sc(58), FLOOR2, sc(50), Math.PI),
+      contactLocal: makePose(sc(58), FLOOR2 + sc(5), sc(42), Math.PI),
+      exitLocal: makePose(sc(58), FLOOR2, sc(52), 0),
     }),
     Object.freeze({
       id: 'sock_turret_rainwater_cistern',
       kind: 'water_trough',
       label: '西南角干砌雨水石槽',
-      approachLocal: makePose(10, GRADE, 74, Math.PI),
-      contactLocal: makePose(10, GRADE + 5, 64, Math.PI),
-      exitLocal: makePose(10, GRADE, 76, 0),
+      approachLocal: makePose(sc(10), GRADE, sc(74), Math.PI),
+      contactLocal: makePose(sc(10), GRADE + sc(5), sc(64), Math.PI),
+      exitLocal: makePose(sc(10), GRADE, sc(76), 0),
     }),
     Object.freeze({
       id: 'sock_turret_relic_tablet',
       kind: 'relic_clue',
       label: '第一纪元残堡驻军铭文碑',
-      approachLocal: makePose(52, GRADE, 26, Math.PI),
-      contactLocal: makePose(52, GRADE + 10, 19, Math.PI),
-      exitLocal: makePose(52, GRADE, 28, 0),
+      approachLocal: makePose(sc(52), GRADE, sc(26), Math.PI),
+      contactLocal: makePose(sc(52), GRADE + sc(10), sc(19), Math.PI),
+      exitLocal: makePose(sc(52), GRADE, sc(28), 0),
     }),
     Object.freeze({
       id: 'sock_turret_watch_bench',
       kind: 'stone_seat',
       label: '二层岗哨残石长凳',
-      approachLocal: makePose(72, FLOOR2, 38, Math.PI * 0.5),
-      contactLocal: makePose(78, FLOOR2 + 4, 38, Math.PI * 0.5),
-      exitLocal: makePose(70, FLOOR2, 38, -Math.PI * 0.5),
+      approachLocal: makePose(sc(72), FLOOR2, sc(38), Math.PI * 0.5),
+      contactLocal: makePose(sc(78), FLOOR2 + sc(4), sc(38), Math.PI * 0.5),
+      exitLocal: makePose(sc(70), FLOOR2, sc(38), -Math.PI * 0.5),
     }),
     Object.freeze({
       id: 'sock_hanging_brazier_control',
       kind: 'mechanism_control',
       label: '瓮城悬吊铁笼火盆拉链',
       part: BRAZIER_NODE,
-      approachLocal: makePose(MID_X + 10, GRADE, D + 7, Math.PI),
+      approachLocal: makePose(MID_X + sc(10), GRADE, D + sc(7), Math.PI),
       contactLocal: makePose(BRAZIER_VX, BRAZIER_VY, BRAZIER_VZ, Math.PI),
-      exitLocal: makePose(MID_X + 10, GRADE, D + 9, 0),
+      exitLocal: makePose(MID_X + sc(10), GRADE, D + sc(9), 0),
     }),
   ]),
 });
@@ -330,25 +321,25 @@ export const atomicSpec = Object.freeze({
       id: 'garrison_lookout_brazier',
       kind: 'light',
       socket: 'sock_turret_lookout_brazier',
-      at: Object.freeze([toLocalX(58), toLocalY(FLOOR2 + 6), toLocalZ(42)]),
+      at: Object.freeze([toLocalX(sc(58)), toLocalY(FLOOR2 + sc(6)), toLocalZ(sc(42))]),
     }),
     Object.freeze({
       id: 'ruin_rainwater_cistern',
       kind: 'water',
       socket: 'sock_turret_rainwater_cistern',
-      at: Object.freeze([toLocalX(10), toLocalY(CISTERN.rimY), toLocalZ(62)]),
+      at: Object.freeze([toLocalX(sc(10)), toLocalY(CISTERN.rimY), toLocalZ(sc(62))]),
     }),
     Object.freeze({
       id: 'bastion_relic_inscription',
       kind: 'clue',
       socket: 'sock_turret_relic_tablet',
-      at: Object.freeze([toLocalX(52), 1.2, toLocalZ(18)]),
+      at: Object.freeze([toLocalX(sc(52)), 1.2, toLocalZ(sc(18))]),
     }),
     Object.freeze({
       id: 'turret_watch_bench',
       kind: 'seat',
       socket: 'sock_turret_watch_bench',
-      at: Object.freeze([toLocalX(78), toLocalY(FLOOR2 + 5), toLocalZ(38)]),
+      at: Object.freeze([toLocalX(sc(78)), toLocalY(FLOOR2 + sc(5)), toLocalZ(sc(38))]),
     }),
     Object.freeze({
       id: 'hanging_brazier_control',
@@ -361,9 +352,11 @@ export const atomicSpec = Object.freeze({
 });
 
 const PAL = Object.freeze({
+  graniteDamp: 0x45494d,
   graniteDark: 0x55585c,
   graniteMid: 0x717478,
   graniteLight: 0x8d9092,
+  graniteTrim: 0x9e9a8f,
   graniteMoss: 0x62705d,
   mossDark: 0x3b5938,
   mossBright: 0x567a48,
@@ -378,42 +371,50 @@ const PAL = Object.freeze({
 });
 
 function buildHangingBrazierCageGrid() {
-  // Real separable movable child submesh: rusted wrought-iron hanging brazier cage with embers
-  const bg = new VoxelCraftGrid(8, 12, 8, { voxelSizeMeters: VS });
+  // Real separable movable child submesh: rusted wrought-iron hanging brazier cage at 0.0625m
+  const bg = new VoxelCraftGrid(13, 19, 13, { voxelSizeMeters: VS });
   const ironMat = paint('metal', PAL.rustedIron);
 
-  // Suspension chain link at top (y = 8..11)
-  bg.box(3, 8, 3, 4, 11, 4, ironMat);
-  // Cage top ring & bottom fire pan
-  bg.box(1, 7, 1, 6, 8, 6, ironMat);
-  bg.box(2, 1, 2, 5, 2, 5, ironMat);
-  // Four corner iron cage ribs
-  bg.box(1, 2, 1, 2, 7, 2, ironMat);
-  bg.box(5, 2, 1, 6, 7, 2, ironMat);
-  bg.box(1, 2, 5, 2, 7, 6, ironMat);
-  bg.box(5, 2, 5, 6, 7, 6, ironMat);
+  // Suspension chain link at top (y = 13..18)
+  bg.box(5, 13, 5, 7, 18, 7, ironMat);
+  // Moulded cage top collar & bottom fire pan
+  bg.box(1, 11, 1, 11, 13, 11, ironMat);
+  bg.clearBox(3, 11, 3, 9, 13, 9);
+  bg.box(3, 1, 3, 9, 3, 9, ironMat);
+  bg.box(2, 3, 2, 10, 4, 10, ironMat);
+  // Four corner iron cage ribs + mid-band
+  bg.box(2, 4, 2, 3, 11, 3, ironMat);
+  bg.box(9, 4, 2, 10, 11, 3, ironMat);
+  bg.box(2, 4, 9, 3, 11, 10, ironMat);
+  bg.box(9, 4, 9, 10, 11, 10, ironMat);
+  bg.box(2, 7, 2, 10, 7, 3, ironMat);
+  bg.box(2, 7, 9, 10, 7, 10, ironMat);
   // Glowing charcoal embers inside cage
-  bg.box(2, 3, 2, 5, 5, 5, PAL.emberGlow, 'emissive_lamp');
+  bg.box(4, 4, 4, 8, 9, 8, PAL.emberGlow, 'emissive_lamp');
   return bg;
 }
 
 function drawWallSconceZ(g, cx, cy, wallZ, outDir, ironMat) {
-  g.box(cx, cy, Math.min(wallZ, wallZ + outDir * 2), cx, cy + 1, Math.max(wallZ, wallZ + outDir * 2), ironMat);
-  const lz = wallZ + outDir * 2;
-  g.box(cx, cy + 2, lz, cx, cy + 3, lz, PAL.sconceGlow, 'emissive_lamp');
+  g.box(cx - 1, cy, wallZ, cx + 1, cy + 3, wallZ, ironMat);
+  g.box(cx, cy + 1, Math.min(wallZ, wallZ + outDir * 3), cx, cy + 2, Math.max(wallZ, wallZ + outDir * 3), ironMat);
+  const lz = wallZ + outDir * 3;
+  g.box(cx - 1, cy + 3, lz - 1, cx + 1, cy + 5, lz + 1, PAL.sconceGlow, 'emissive_lamp');
+  g.box(cx - 1, cy + 6, lz - 1, cx + 1, cy + 6, lz + 1, ironMat);
 }
 
 function buildTurretRuinVoxels() {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
   const mats = {
+    graniteDamp: paint('ashlar', PAL.graniteDamp),
     graniteDark: paint('ashlar', PAL.graniteDark),
     graniteMid: paint('ashlar', PAL.graniteMid),
     graniteLight: paint('ashlar', PAL.graniteLight),
+    graniteTrim: paint('ashlar', PAL.graniteTrim),
     graniteMoss: paint('ashlar', PAL.graniteMoss),
-    mossDark: paint('plaster', PAL.mossDark),
-    mossBright: paint('plaster', PAL.mossBright),
-    creeperRed: paint('plaster', PAL.creeperRed),
+    mossDark: paint('fur', PAL.mossDark),
+    mossBright: paint('fur', PAL.mossBright),
+    creeperRed: paint('fur', PAL.creeperRed),
     creeperBright: paint('plaster', PAL.creeperBright),
     iron: paint('metal', PAL.rustedIron),
     oak: paint('timber', PAL.weatheredOak),
@@ -422,191 +423,264 @@ function buildTurretRuinVoxels() {
   // =========================================================================
   // 1. GROUNDED GRANITE APRON, BATTERED BASTION PLINTH & TWO-STORY WALLS
   // =========================================================================
-  // Continuous ground flagstone slab (gy = 0..1 -> bufMinY === 0)
-  g.box(A - 4, GRADE, C - 4, B + 4, 1, D + 6, mats.graniteDark);
-  g.box(CISTERN.x0 - 1, GRADE, CISTERN.z0 - 1, A, 1, CISTERN.z1 + 1, mats.graniteDark);
+  // Continuous ground flagstone slab (gy = 0..2 -> bufMinY === 0)
+  g.box(A - 6, GRADE, C - 6, B + 6, 2, D + 9, mats.graniteDamp);
+  g.box(CISTERN.x0 - 2, GRADE, CISTERN.z0 - 2, A, 2, CISTERN.z1 + 2, mats.graniteDamp);
 
-  // Battered lower stone plinth skirt (gy = 1..8)
-  g.box(A - 2, 1, C - 2, B + 2, 5, D + 2, mats.graniteDark);
-  g.box(A - 1, 6, C - 1, B + 1, 9, D + 1, mats.graniteMid);
+  // Battered lower stone plinth skirt with damp base shading (gy = 2..14)
+  g.box(A - 3, 2, C - 3, B + 3, 8, D + 3, mats.graniteDamp);
+  g.box(A - 2, 9, C - 2, B + 2, 14, D + 2, mats.graniteDark);
+  g.box(A - 2, 14, C - 2, B + 2, 15, D + 2, mats.graniteTrim);
 
-  // Main thick weathered granite bastion shell (gy = 1..PLATE, 4-voxel thick walls)
-  g.box(A, 1, C, B, FLOOR2 - 1, D, mats.graniteMid);
+  // Main thick weathered granite bastion shell (gy = 2..PLATE, 6-voxel thick walls)
+  g.box(A, 2, C, B, FLOOR2 - 1, D, mats.graniteMid);
   g.box(A, FLOOR2, C, B, PLATE, D, mats.graniteLight);
   // Hollow 1F guardroom & open-air 2F battlement lookout
-  g.clearBox(A + 4, 2, C + 4, B - 4, FLOOR2 - 1, D - 4);
-  g.clearBox(A + 4, FLOOR2 + 1, C + 4, B - 4, PLATE + 4, D - 4);
-  // Solid 2F dressed-stone lookout deck at gy = FLOOR2 - 1..FLOOR2
-  g.box(A + 2, FLOOR2 - 1, C + 2, B - 2, FLOOR2, D - 2, mats.graniteMid);
+  g.clearBox(A + 6, 3, C + 6, B - 6, FLOOR2 - 1, D - 6);
+  g.clearBox(A + 6, FLOOR2 + 1, C + 6, B - 6, PLATE + 6, D - 6);
+  // Solid 2F dressed-stone lookout deck at gy = FLOOR2 - 2..FLOOR2
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, mats.graniteMid);
+
+  // Exterior moulded belt stringcourse at FLOOR2 (y = 52..55)
+  g.box(A - 2, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, C, mats.graniteTrim);
+  g.box(A - 2, FLOOR2 - 2, D, B + 2, FLOOR2 + 1, D + 2, mats.graniteTrim);
+  g.box(A - 2, FLOOR2 - 2, C - 2, A, FLOOR2 + 1, D + 2, mats.graniteTrim);
+  g.box(B, FLOOR2 - 2, C - 2, B + 2, FLOOR2 + 1, D + 2, mats.graniteTrim);
+
+  // Alternating corner quoins (隅石) along all 4 bastion corners
+  for (let qy = 16; qy < PLATE - 4; qy += 6) {
+    const qCol = qy % 12 === 4 ? mats.graniteTrim : mats.graniteDark;
+    const len = qy % 12 === 4 ? 7 : 4;
+    g.box(A - 1, qy, C - 1, A + len, qy + 4, C + 2, qCol);
+    g.box(B - len, qy, C - 1, B + 1, qy + 4, C + 2, qCol);
+    g.box(A - 1, qy, D - 2, A + len, qy + 4, D + 1, qCol);
+    g.box(B - len, qy, D - 2, B + 1, qy + 4, D + 1, qCol);
+  }
 
   // Four-sided stepped stone corner & mid-wall buttresses
   for (const bx of [A, MID_X, B]) {
-    g.box(bx - 3, 1, C - 4, bx + 3, 24, C - 1, mats.graniteDark);
-    g.box(bx - 2, 25, C - 3, bx + 2, 52, C - 1, mats.graniteMid);
+    g.box(bx - 5, 2, C - 6, bx + 5, 38, C - 1, mats.graniteDark);
+    g.box(bx - 4, 39, C - 5, bx + 4, 40, C - 1, mats.graniteTrim);
+    g.box(bx - 3, 41, C - 4, bx + 3, 83, C - 1, mats.graniteMid);
   }
   for (const bz of [C, MID_Z, D]) {
-    g.box(A - 4, 1, bz - 3, A - 1, 24, bz + 3, mats.graniteDark);
-    g.box(A - 3, 25, bz - 2, A - 1, 52, bz + 2, mats.graniteMid);
-    g.box(B + 1, 1, bz - 3, B + 4, 24, bz + 3, mats.graniteDark);
-    g.box(B + 1, 25, bz - 2, B + 3, 52, bz + 2, mats.graniteMid);
+    g.box(A - 6, 2, bz - 5, A - 1, 38, bz + 5, mats.graniteDark);
+    g.box(A - 5, 39, bz - 4, A - 1, 40, bz + 4, mats.graniteTrim);
+    g.box(A - 4, 41, bz - 3, A - 1, 83, bz + 3, mats.graniteMid);
+    g.box(B + 1, 2, bz - 5, B + 6, 38, bz + 5, mats.graniteDark);
+    g.box(B + 1, 39, bz - 4, B + 5, 40, bz + 4, mats.graniteTrim);
+    g.box(B + 1, 41, bz - 3, B + 4, 83, bz + 3, mats.graniteMid);
   }
 
-  // Corbelled machicolation parapet collar at gy = 54..57 & crenelated merlons at gy = 58..65
-  for (let mx = A - 1; mx <= B + 1; mx += 6) {
-    g.box(mx, 54, D + 1, mx + 2, 57, D + 2, mats.graniteDark);
-    g.box(mx, 54, C - 2, mx + 2, 57, C - 1, mats.graniteDark);
-    g.box(mx, PLATE + 1, D - 2, mx + 3, PLATE + 4, D + 1, mats.graniteLight);
-    g.box(mx, PLATE + 1, C - 1, mx + 3, PLATE + 4, C + 2, mats.graniteLight);
+  // ArchitecturalRelief engaged stepped piers on all 4 facades
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+  for (const px of [A + 22, B - 22]) {
+    steppedPier(rearStamp, { center: px, base: 3, spring: PLATE - 10, half: 3, stone: mats.graniteMid, trim: mats.graniteTrim });
   }
-  for (let mz = C - 1; mz <= D + 1; mz += 6) {
-    g.box(A - 2, 54, mz, A - 1, 57, mz + 2, mats.graniteDark);
-    g.box(B + 1, 54, mz, B + 2, 57, mz + 2, mats.graniteDark);
-    g.box(A - 1, PLATE + 1, mz, A + 2, PLATE + 4, mz + 3, mats.graniteLight);
-    g.box(B - 2, PLATE + 1, mz, B + 1, PLATE + 4, mz + 3, mats.graniteLight);
+  for (const pz of [C + 22, D - 22]) {
+    steppedPier(leftStamp, { center: pz, base: 3, spring: PLATE - 10, half: 3, stone: mats.graniteMid, trim: mats.graniteTrim });
+  }
+  steppedPier(rightStamp, { center: C + 22, base: 3, spring: PLATE - 10, half: 3, stone: mats.graniteMid, trim: mats.graniteTrim });
+
+  // Corbelled machicolation parapet collar (gy = 86..92) & crenelated merlons (gy = 100..105)
+  for (let mx = A - 2; mx <= B + 1; mx += 9) {
+    g.box(mx, 86, D + 1, mx + 3, 91, D + 3, mats.graniteDark);
+    g.box(mx, 92, D + 1, mx + 4, 93, D + 4, mats.graniteTrim);
+    g.box(mx, 86, C - 3, mx + 3, 91, C - 1, mats.graniteDark);
+    g.box(mx, 92, C - 4, mx + 4, 93, C - 1, mats.graniteTrim);
+    g.box(mx, PLATE + 1, D - 3, mx + 5, PLATE + 6, D + 2, mats.graniteLight);
+    g.box(mx, PLATE + 6, D - 3, mx + 5, PLATE + 7, D + 2, mats.graniteTrim);
+    g.box(mx, PLATE + 1, C - 2, mx + 5, PLATE + 6, C + 3, mats.graniteLight);
+    g.box(mx, PLATE + 6, C - 2, mx + 5, PLATE + 7, C + 3, mats.graniteTrim);
+  }
+  for (let mz = C - 2; mz <= D + 1; mz += 9) {
+    g.box(A - 3, 86, mz, A - 1, 91, mz + 3, mats.graniteDark);
+    g.box(A - 4, 92, mz, A - 1, 93, mz + 4, mats.graniteTrim);
+    g.box(B + 1, 86, mz, B + 3, 91, mz + 3, mats.graniteDark);
+    g.box(B + 1, 92, mz, B + 4, 93, mz + 4, mats.graniteTrim);
+    g.box(A - 2, PLATE + 1, mz, A + 3, PLATE + 6, mz + 5, mats.graniteLight);
+    g.box(B - 3, PLATE + 1, mz, B + 2, PLATE + 6, mz + 5, mats.graniteLight);
   }
 
   // =========================================================================
   // 2. INTACT NW WATCH TURRET CROWN & DRAMATIC SE COLLAPSED PARAPET RUIN
   // =========================================================================
-  // Intact Northwest Watch Turret Crown (x = 14..36, z = 12..32, rising to gy = 84)
-  g.box(14, PLATE, 12, 36, 82, 32, mats.graniteMid);
-  g.clearBox(18, PLATE, 16, 32, 84, 28);
+  // Intact Northwest Watch Turret Crown (x = 22..58, z = 19..51, rising to gy = 132)
+  g.box(22, PLATE, 19, 58, 131, 51, mats.graniteMid);
+  g.box(21, 127, 18, 59, 129, 52, mats.graniteTrim);
+  g.clearBox(28, PLATE, 25, 52, 134, 45);
   // NW Turret top battlements & warm night-time beacon lantern
-  for (const tx of [14, 22, 30]) {
-    g.box(tx, 83, 12, tx + 4, 86, 15, mats.graniteLight);
-    g.box(tx, 83, 29, tx + 4, 86, 32, mats.graniteLight);
+  for (const tx of [22, 34, 48]) {
+    g.box(tx, 132, 19, tx + 6, 137, 24, mats.graniteLight);
+    g.box(tx, 137, 19, tx + 6, 138, 24, mats.graniteTrim);
+    g.box(tx, 132, 46, tx + 6, 137, 51, mats.graniteLight);
+    g.box(tx, 137, 46, tx + 6, 138, 51, mats.graniteTrim);
   }
-  g.box(23, 81, 13, 27, 83, 16, mats.iron);
-  g.box(24, 84, 14, 26, 86, 15, PAL.sconceGlow, 'emissive_lamp');
+  g.box(37, 129, 21, 43, 133, 26, mats.iron);
+  g.box(38, 134, 22, 42, 138, 25, PAL.sconceGlow, 'emissive_lamp');
 
   // Dramatic Southeast Ruined Parapet Breach (carving jagged ruined profile into SE corner)
-  g.clearBox(68, 48, 62, B + 5, PLATE + 8, D + 5);
-  g.clearBox(74, 42, 68, B + 5, 49, D + 5);
+  g.clearBox(109, 77, 99, B + 8, PLATE + 12, D + 8);
+  g.clearBox(118, 67, 109, B + 8, 79, D + 8);
   // Grounded fallen granite rubble blocks outside SE corner (anchored solidly to gy = 0)
-  g.box(B + 2, GRADE, 68, B + 9, 5, 76, mats.graniteDark);
-  g.box(B + 4, 6, 70, B + 8, 8, 74, mats.graniteMoss);
-  g.box(72, GRADE, D + 3, 82, 4, D + 9, mats.graniteMid);
-  g.box(75, 5, D + 4, 80, 7, D + 8, mats.mossDark);
+  g.box(B + 3, GRADE, 109, B + 14, 8, 122, mats.graniteDamp);
+  g.box(B + 6, 9, 112, B + 12, 13, 118, mats.graniteMoss);
+  g.box(115, GRADE, D + 5, 131, 6, D + 14, mats.graniteMid);
+  g.box(120, 7, D + 6, 128, 11, D + 12, mats.mossDark);
 
   // =========================================================================
   // 3. SOUTH BARBICAN PORTCULLIS ARCHWAY, EAST BREACH & CONTINUOUS STAIRCASE
   // =========================================================================
-  // Projecting South barbican gatehouse piers & machicolated brow
-  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 43
-  const doorX1 = doorX0 + DOOR_W - 1; // 60
-  g.box(doorX0 - 6, 1, D, doorX0 - 1, 56, D + 5, mats.graniteDark);
-  g.box(doorX1 + 1, 1, D, doorX1 + 6, 56, D + 5, mats.graniteDark);
-  g.box(doorX0 - 6, 32, D, doorX1 + 6, 46, D + 5, mats.graniteMid);
-  // Clear unobstructed South portcullis archway (`1.80m` wide x `2.60m` tall, zero glass)
-  g.clearBox(doorX0, 2, D - 5, doorX1, 1 + DOOR_H, D + 6);
-  // Rusted iron portcullis teeth raised high at gy = 28..31 (strictly above 2.60m passage)
-  g.box(doorX0, 30, D + 1, doorX1, 31, D + 2, mats.iron);
-  for (let tx = doorX0 + 2; tx <= doorX1 - 2; tx += 4) {
-    g.box(tx, 28, D + 1, tx, 30, D + 2, mats.iron);
+  const doorX0 = MID_X - Math.floor(DOOR_W / 2); // 69
+  const doorX1 = doorX0 + DOOR_W - 1; // 97
+  g.box(doorX0 - 10, 2, D, doorX0 - 1, 90, D + 8, mats.graniteDark);
+  g.box(doorX1 + 1, 2, D, doorX1 + 10, 90, D + 8, mats.graniteDark);
+  g.box(doorX0 - 10, 51, D, doorX1 + 10, 74, D + 8, mats.graniteMid);
+  // Moulded barbican piers & voussoir arch ring
+  steppedPier(frontStamp, { center: doorX0 - 6, base: 3, spring: 84, half: 3, stone: mats.graniteDark, trim: mats.graniteTrim });
+  steppedPier(frontStamp, { center: doorX1 + 6, base: 3, spring: 84, half: 3, stone: mats.graniteDark, trim: mats.graniteTrim });
+  const barbicanStamp = wallFrame(g, 'front', D + 8);
+  archRing(barbicanStamp, {
+    center: MID_X,
+    spring: 30,
+    radius: 14,
+    thickness: 4,
+    depth: 4,
+    stone: mats.graniteTrim,
+    joint: mats.graniteDark,
+    key: mats.graniteLight,
+  });
+
+  // Clear unobstructed South portcullis archway (`1.8125m` wide x `2.625m` tall, zero glass)
+  g.clearBox(doorX0, 3, D - 8, doorX1, 2 + DOOR_H, D + 12);
+  // Rusted iron portcullis teeth raised high at gy = 45..50 (strictly above 2.625m passage)
+  g.box(doorX0, 48, D + 2, doorX1, 50, D + 3, mats.iron);
+  for (let tx = doorX0 + 3; tx <= doorX1 - 3; tx += 6) {
+    g.box(tx, 45, D + 2, tx + 1, 48, D + 3, mats.iron);
   }
-  // Solid iron gallows arm projecting from South barbican brow at gy = 43..44 for hanging brazier
-  g.box(BRAZIER_VX - 1, 43, D + 4, BRAZIER_VX + 1, 44, BRAZIER_VZ + 2, mats.iron);
+  // Solid iron gallows arm projecting from South barbican brow at gy = 69..71 for hanging brazier
+  g.box(BRAZIER_VX - 2, 69, D + 6, BRAZIER_VX + 2, 71, BRAZIER_VZ + 3, mats.iron);
   // Flanking barbican wall-niche sconce lanterns (night-time micro-glow)
-  drawWallSconceZ(g, doorX0 - 3, 16, D + 5, 1, mats.iron);
-  drawWallSconceZ(g, doorX1 + 3, 16, D + 5, 1, mats.iron);
+  drawWallSconceZ(g, doorX0 - 5, 26, D + 8, 1, mats.iron);
+  drawWallSconceZ(g, doorX1 + 5, 26, D + 8, 1, mats.iron);
 
-  // Secondary East Curtain-Wall Breach (`1.60m` wide x `2.40m` tall, zero glass)
-  g.clearBox(B - 5, 2, 50, B + 5, 25, 65);
-  g.box(B - 1, 26, 49, B + 2, 28, 66, mats.graniteDark);
+  // Secondary East Curtain-Wall Breach (`1.625m` wide x `2.4375m` tall, zero glass) + arch crown
+  archRing(rightStamp, {
+    center: sc(58),
+    spring: 29,
+    radius: 12,
+    thickness: 3,
+    depth: 3,
+    stone: mats.graniteTrim,
+    joint: mats.graniteDark,
+    key: mats.graniteLight,
+  });
+  g.clearBox(B - 8, 3, sc(50), B + 8, 41, sc(65));
+  g.box(B - 2, 42, sc(49), B + 3, 45, sc(66), mats.graniteDark);
 
-  // 17-Step Solid Granite Interior Staircase along West interior wall (FLOOR1 -> FLOOR2 = 34)
-  // Width = 12 voxels (1.20m), rise = 2 voxels (0.20m), tread = 3 voxels (0.30m), solid masonry under-support
-  const ST_X0 = A + 4; // 20
-  const ST_X1 = A + 15; // 31
-  // Clear unobstructed stairwell cutout through 2F lookout deck (`>= 2.60m` headroom along all steps)
-  g.clearBox(ST_X0 - 1, FLOOR2 - 1, C + 6, ST_X1 + 1, FLOOR2 + 28, D - 6);
-  for (let i = 0; i < 17; i += 1) {
-    const sy = (i + 1) * 2; // 2, 4, ..., 34
-    const sz1 = 71 - i * 3; // 71, 68, ..., 23
-    const sz0 = sz1 - 2; // 69, 66, ..., 21
-    g.box(ST_X0, 2, sz0, ST_X1, sy, sz1, mats.graniteMid);
+  // 27-Step Solid Granite Interior Staircase along West interior wall (FLOOR1 -> FLOOR2 = 54)
+  // Width = 20 voxels (1.25m), rise = 2 voxels (0.125m), tread = 3 voxels (0.1875m), solid masonry under-support
+  const ST_X0 = A + 6; // 32
+  const ST_X1 = A + 25; // 51
+  g.clearBox(ST_X0 - 1, FLOOR2 - 2, C + 9, ST_X1 + 1, FLOOR2 + 44, D - 9);
+  for (let i = 0; i < 27; i += 1) {
+    const sy = (i + 1) * 2; // 2, 4, ..., 54
+    const sz1 = 114 - i * 3; // 114, 111, ..., 36
+    const sz0 = sz1 - 2; // 112, 109, ..., 34
+    g.box(ST_X0, 3, sz0, ST_X1, sy - 1, sz1, mats.graniteDark);
+    g.box(ST_X0, sy, sz0, ST_X1, sy, sz1, i % 2 === 0 ? mats.graniteMid : mats.graniteLight);
   }
   // Low dressed-stone stairwell balustrade along East edge on 2F lookout
-  g.box(ST_X1 + 1, FLOOR2 + 1, 24, ST_X1 + 2, FLOOR2 + 8, 70, mats.graniteLight);
+  g.box(ST_X1 + 1, FLOOR2 + 1, 38, ST_X1 + 3, FLOOR2 + 12, 112, mats.graniteLight);
+  g.box(ST_X1 + 1, FLOOR2 + 12, 38, ST_X1 + 3, FLOOR2 + 13, 112, mats.graniteTrim);
 
   // =========================================================================
   // 4. INTERIOR GUARDROOM FEATURES, GARRISON HEARTH FLUE & 2F LOOKOUT BRAZIER
   // =========================================================================
-  // First-Age carved granite relic inscription tablet against North 1F wall (matched to clue port)
-  g.box(46, 2, C + 4, 58, 20, C + 6, mats.graniteLight);
-  g.box(48, 6, C + 6, 56, 16, C + 6, mats.graniteMoss);
-  // Guardroom interior warm sconce sconces on North wall (night-time micro-glow)
-  drawWallSconceZ(g, 42, 16, C + 4, 1, mats.iron);
-  drawWallSconceZ(g, 62, 16, C + 4, 1, mats.iron);
+  // First-Age carved granite relic inscription tablet against North 1F wall
+  g.box(74, 3, C + 6, 93, 32, C + 10, mats.graniteLight);
+  g.box(73, 31, C + 6, 94, 33, C + 11, mats.graniteTrim);
+  g.box(77, 10, C + 10, 90, 26, C + 10, mats.graniteMoss);
+  drawWallSconceZ(g, 67, 26, C + 6, 1, mats.iron);
+  drawWallSconceZ(g, 99, 26, C + 6, 1, mats.iron);
 
-  // Northeast Ruined Garrison Hearth & Continuous Unobstructed 3x3 Hollow Vertical Chimney Flue
-  g.box(HEARTH_CX - 5, 2, HEARTH_CZ - 5, HEARTH_CX + 5, FLUE_TOP, HEARTH_CZ + 5, mats.graniteDark);
-  g.clearBox(HEARTH_CX - 2, 2, HEARTH_CZ - 1, HEARTH_CX + 2, 11, HEARTH_CZ + 6);
-  g.box(HEARTH_CX - 1, 2, HEARTH_CZ - 1, HEARTH_CX + 1, 4, HEARTH_CZ + 1, PAL.emberGlow, 'emissive_lamp');
-  g.clearBox(HEARTH_CX - 1, 5, HEARTH_CZ - 1, HEARTH_CX + 1, FLUE_TOP + 3, HEARTH_CZ + 1);
+  // Northeast Ruined Garrison Hearth & Continuous Unobstructed 5x5 Hollow Vertical Chimney Flue
+  g.box(HEARTH_CX - 8, 3, HEARTH_CZ - 8, HEARTH_CX + 8, FLUE_TOP, HEARTH_CZ + 8, mats.graniteDark);
+  // Stepped corbelled chimney cap (烟囱叠涩帽)
+  g.box(HEARTH_CX - 9, FLUE_TOP - 4, HEARTH_CZ - 9, HEARTH_CX + 9, FLUE_TOP - 2, HEARTH_CZ + 9, mats.graniteMid);
+  g.box(HEARTH_CX - 10, FLUE_TOP - 1, HEARTH_CZ - 10, HEARTH_CX + 10, FLUE_TOP + 1, HEARTH_CZ + 10, mats.graniteTrim);
+  g.clearBox(HEARTH_CX - 3, 3, HEARTH_CZ - 2, HEARTH_CX + 3, 18, HEARTH_CZ + 10);
+  g.box(HEARTH_CX - 2, 3, HEARTH_CZ - 2, HEARTH_CX + 2, 6, HEARTH_CZ + 2, PAL.emberGlow, 'emissive_lamp');
+  g.clearBox(HEARTH_CX - 2, 7, HEARTH_CZ - 2, HEARTH_CX + 2, FLUE_TOP + 4, HEARTH_CZ + 2);
 
   // Southwest Exterior Dry-Carved Granite Rainwater Catch-Cistern (ZERO baked water voxels)
-  g.box(CISTERN.x0, 2, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, mats.graniteMid);
-  g.box(CISTERN.x0, CISTERN.rimY, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, mats.graniteMoss);
-  g.clearBox(CISTERN.x0 + 2, CISTERN.floorY + 1, CISTERN.z0 + 2, CISTERN.x1 - 2, CISTERN.rimY + 2, CISTERN.z1 - 2);
-  g.box(CISTERN.x0 + 2, CISTERN.floorY, CISTERN.z0 + 2, CISTERN.x1 - 2, CISTERN.floorY, CISTERN.z1 - 2, mats.graniteDark);
+  g.box(CISTERN.x0, 3, CISTERN.z0, CISTERN.x1, CISTERN.rimY, CISTERN.z1, mats.graniteMid);
+  g.box(CISTERN.x0, CISTERN.rimY, CISTERN.z0, CISTERN.x1, CISTERN.rimY + 1, CISTERN.z1, mats.graniteMoss);
+  g.clearBox(CISTERN.x0 + 3, CISTERN.floorY + 1, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.rimY + 3, CISTERN.z1 - 3);
+  g.box(CISTERN.x0 + 3, CISTERN.floorY, CISTERN.z0 + 3, CISTERN.x1 - 3, CISTERN.floorY, CISTERN.z1 - 3, mats.graniteDamp);
 
   // 2F Open-Air Battlement Lookout Stone Fire Brazier (night-time glow) & Watch Bench
-  g.box(55, FLOOR2 + 1, 39, 61, FLOOR2 + 5, 45, mats.graniteDark);
-  g.box(56, FLOOR2 + 5, 40, 60, FLOOR2 + 6, 44, mats.iron);
-  g.box(57, FLOOR2 + 6, 41, 59, FLOOR2 + 7, 43, PAL.emberGlow, 'emissive_lamp');
-  // 2F Stone Watch Bench near East parapet (matched to seat port)
-  g.box(75, FLOOR2 + 1, 33, 81, FLOOR2 + 5, 44, mats.graniteLight);
+  g.box(88, FLOOR2 + 1, 62, 98, FLOOR2 + 8, 72, mats.graniteDark);
+  g.box(89, FLOOR2 + 8, 63, 97, FLOOR2 + 10, 71, mats.iron);
+  g.box(91, FLOOR2 + 10, 65, 95, FLOOR2 + 12, 69, PAL.emberGlow, 'emissive_lamp');
+  // 2F Stone Watch Bench near East parapet
+  g.box(120, FLOOR2 + 1, 53, 130, FLOOR2 + 8, 70, mats.graniteLight);
+  g.box(120, FLOOR2 + 8, 53, 130, FLOOR2 + 9, 70, mats.graniteTrim);
 
   // =========================================================================
   // 5. 3D MOSS PATCHES, CRIMSON CREEPER VINES, LANCET WINDOWS & BANNER ARMS
   // =========================================================================
-  // Grounded & wall-attached moss + crimson creeper cascades (100% attached to masonry!)
-  g.box(A - 1, 10, 22, A, 46, 32, mats.mossDark);
-  g.box(A - 1, 24, 24, A, 54, 29, mats.creeperRed);
-  g.box(A - 1, 30, 25, A, 48, 27, mats.creeperBright);
-  g.box(22, 12, D, 34, 48, D + 1, mats.mossBright);
-  g.box(24, 18, D, 31, 42, D + 1, mats.creeperRed);
-  g.box(68, 10, D, 78, 38, D + 1, mats.mossDark);
-  g.box(70, 14, D, 75, 32, D + 1, mats.creeperBright);
-  g.box(B, 14, 24, B + 1, 50, 36, mats.mossBright);
-  g.box(B, 22, 26, B + 1, 44, 33, mats.creeperRed);
+  g.box(A - 2, 16, 35, A, 74, 51, mats.mossDark);
+  g.box(A - 2, 38, 38, A, 86, 46, mats.creeperRed);
+  g.box(A - 2, 48, 40, A, 77, 43, mats.creeperBright);
+  g.box(35, 19, D, 54, 77, D + 2, mats.mossBright);
+  g.box(38, 29, D, 50, 67, D + 2, mats.creeperRed);
+  g.box(109, 16, D, 125, 61, D + 2, mats.mossDark);
+  g.box(112, 22, D, 120, 51, D + 2, mats.creeperBright);
+  g.box(B, 22, 38, B + 2, 80, 58, mats.mossBright);
+  g.box(B, 35, 42, B + 2, 70, 53, mats.creeperRed);
 
-  // 4 Recessed Arrow-Slit Lancet Windows (strictly away from portals)
-  for (const wx of [34, 66]) {
-    g.clearBox(wx - 2, 13, C - 1, wx + 2, 25, C + 4);
-    g.box(wx - 3, 12, C - 1, wx + 3, 12, C + 1, mats.graniteDark);
+  // 4 Deep-Recessed Arrow-Slit Lancet Windows with Moulded Sills, Lintels & Iron Mullions
+  for (const wx of [sc(34), sc(66)]) {
+    g.clearBox(wx - 3, 21, C - 2, wx + 3, 40, C + 6);
+    g.box(wx - 5, 19, C - 3, wx + 5, 20, C + 2, mats.graniteTrim);
+    g.box(wx - 5, 41, C - 3, wx + 5, 42, C + 2, mats.graniteTrim);
+    g.box(wx, 21, C + 1, wx, 40, C + 1, mats.iron);
+    g.box(wx - 3, 30, C + 1, wx + 3, 30, C + 1, mats.iron);
   }
-  for (const wz of [34, 62]) {
-    g.clearBox(A - 1, 13, wz - 2, A + 4, 25, wz + 2);
-    g.box(A - 1, 12, wz - 3, A + 1, 12, wz + 3, mats.graniteDark);
+  for (const wz of [sc(34), sc(62)]) {
+    g.clearBox(A - 2, 21, wz - 3, A + 6, 40, wz + 3);
+    g.box(A - 3, 19, wz - 5, A + 2, 20, wz + 5, mats.graniteTrim);
+    g.box(A - 3, 41, wz - 5, A + 2, 42, wz + 5, mats.graniteTrim);
+    g.box(A + 1, 21, wz, A + 1, 40, wz, mats.iron);
+    g.box(A + 1, 30, wz - 3, A + 1, 30, wz + 3, mats.iron);
   }
 
   // Solid projecting wrought-iron banner arms for 4 weathered heraldic banners
-  // South barbican flank arms at gy = 46 (z = D..D + 3)
-  for (const bx of [32, 72]) {
-    g.box(bx - 3, 46, D, bx + 3, 46, D + 3, mats.iron);
+  for (const bx of [sc(32), sc(72)]) {
+    g.box(bx - 5, 74, D, bx + 5, 75, D + 5, mats.iron);
   }
-  // North & West upper battlement arms at gy = 50
-  g.box(46, 50, C - 3, 52, 50, C, mats.iron);
-  g.box(A - 3, 50, 44, A, 50, 50, mats.iron);
+  g.box(sc(46), 80, C - 5, sc(52), 81, C, mats.iron);
+  g.box(A - 5, 80, sc(44), A, 81, sc(50), mats.iron);
 
   // =========================================================================
   // 6. COMPLIANT GLASS PANES & BRACKET-SUPPORTED HERALDIC BANNERS
   // =========================================================================
   const glassPanes = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(34), toLocalY(19), toLocalZ(C + 1)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2d0d4, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(66), toLocalY(19), toLocalZ(C + 1)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2d0d4, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A + 1), toLocalY(19), toLocalZ(34)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xc2d0d4, opacity: 0.34 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A + 1), toLocalY(19), toLocalZ(62)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xc2d0d4, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(34)), toLocalY(30.5), toLocalZ(C + 2)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2d0d4, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(66)), toLocalY(30.5), toLocalZ(C + 2)]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xc2d0d4, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A + 2), toLocalY(30.5), toLocalZ(sc(34))]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xc2d0d4, opacity: 0.34 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A + 2), toLocalY(30.5), toLocalZ(sc(62))]), size: Object.freeze([0.45, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), tint: 0xc2d0d4, opacity: 0.34 }),
   ]);
 
-  // 4 Weathered Heraldic Banners pinned strictly below solid iron banner arms (`pin: 'top'`)
   const clothParts = Object.freeze([
-    Object.freeze({ position: Object.freeze([toLocalX(32), 3.95, toLocalZ(D + 2.5)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.bannerCrimson, amplitude: 0.09, phase: 0.2 }),
-    Object.freeze({ position: Object.freeze([toLocalX(72), 3.95, toLocalZ(D + 2.5)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.bannerLinen, amplitude: 0.09, phase: 1.4 }),
-    Object.freeze({ position: Object.freeze([toLocalX(49), 4.35, toLocalZ(C - 2.5)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]), pin: 'top', tint: PAL.bannerCrimson, amplitude: 0.09, phase: 2.5 }),
-    Object.freeze({ position: Object.freeze([toLocalX(A - 2.5), 4.35, toLocalZ(47)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.bannerLinen, amplitude: 0.09, phase: 3.7 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(32)), 3.95, toLocalZ(D + 4)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.bannerCrimson, amplitude: 0.09, phase: 0.2 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(72)), 3.95, toLocalZ(D + 4)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, 0, 0]), pin: 'top', tint: PAL.bannerLinen, amplitude: 0.09, phase: 1.4 }),
+    Object.freeze({ position: Object.freeze([toLocalX(sc(49)), 4.35, toLocalZ(C - 4)]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +Math.PI.toFixed(5), 0]), pin: 'top', tint: PAL.bannerCrimson, amplitude: 0.09, phase: 2.5 }),
+    Object.freeze({ position: Object.freeze([toLocalX(A - 4), 4.35, toLocalZ(sc(47))]), size: Object.freeze([0.55, 1.2]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]), pin: 'top', tint: PAL.bannerLinen, amplitude: 0.09, phase: 3.7 }),
   ]);
 
   return { g, glassPanes, clothParts };

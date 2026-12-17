@@ -22,13 +22,59 @@
  *   (`actuator`), and hanging pulley hoist basket (`oscillate`).
  */
 
-import { archRing, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_deep_vent_ladder_shaft';
 
-const VS = 0.08; // 12.5 voxels/m
+const OLD_VS = 0.08;
+const VS = 0.0625; // 16 voxels/m (6.25cm Variant B)
+const SCALE = OLD_VS / VS;
+
+function createScaledGrid(fg, s, dimX, dimY, dimZ) {
+  const s0 = (v) => Math.round(v * s);
+  const s1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  return {
+    dimX,
+    dimY,
+    dimZ,
+    w: dimX,
+    h: dimY,
+    d: dimZ,
+    width: dimX,
+    height: dimY,
+    depth: dimZ,
+    voxelSizeMeters: fg.voxelSizeMeters,
+    box(x0, y0, z0, x1, y1, z1, colorOrPaint, materialKey) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const fx0 = s0(x0), fy0 = s0(y0), fz0 = s0(z0);
+      const fx1 = s1(x1, fx0), fy1 = s1(y1, fy0), fz1 = s1(z1, fz0);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+    set(x, y, z, colorOrPaint, materialKey) {
+      const fx0 = s0(x), fy0 = s0(y), fz0 = s0(z);
+      const fx1 = s1(x, fx0), fy1 = s1(y, fy0), fz1 = s1(z, fz0);
+      if (materialKey !== undefined) {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint, materialKey);
+      } else {
+        fg.box(fx0, fy0, fz0, fx1, fy1, fz1, colorOrPaint);
+      }
+    },
+    get(x, y, z) {
+      return fg.get(s0(x), s0(y), s0(z));
+    },
+  };
+}
+
 const W = 128; // 10.24m
 const H = 118; // 9.44m
 const D = 128; // 10.24m
@@ -47,16 +93,16 @@ const r4 = (n) => Number(n.toFixed(4));
 
 const staticPos = (vx, vy, vz) =>
   Object.freeze({
-    x: r4((vx - CX) * VS),
-    y: r4(vy * VS),
-    z: r4((vz - CZ) * VS),
+    x: r4((vx - CX) * OLD_VS),
+    y: r4(vy * OLD_VS),
+    z: r4((vz - CZ) * OLD_VS),
   });
 
 const staticVec3 = (vx, vy, vz) =>
   Object.freeze([
-    r4((vx - CX) * VS),
-    r4(vy * VS),
-    r4((vz - CZ) * VS),
+    r4((vx - CX) * OLD_VS),
+    r4(vy * OLD_VS),
+    r4((vz - CZ) * OLD_VS),
   ]);
 
 export const facadePlan = Object.freeze({
@@ -70,13 +116,13 @@ export const facadePlan = Object.freeze({
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([r3((PLATE_Y - FLOOR_Y) * VS)]),
+  storyHeightsMeters: Object.freeze([r3((PLATE_Y - FLOOR_Y) * OLD_VS)]),
   rooms: Object.freeze([
     Object.freeze({
       id: 'deep_vent_collar_house',
       name: '矮人深层通风竖井检修房',
       floor: 1,
-      floorYMeters: r3(FLOOR_Y * VS),
+      floorYMeters: r3(FLOOR_Y * OLD_VS),
       boundsVoxels: Object.freeze({ x0: 21, x1: 107, y0: FLOOR_Y + 1, y1: PLATE_Y - 2, z0: 21, z1: 99 }),
       walkable: true,
     }),
@@ -95,8 +141,8 @@ export const interiorMeta = Object.freeze({
       id: 'south_vent_maintenance_door',
       face: 'front',
       floor: 1,
-      clearWidthMeters: r3(24 * VS),
-      clearHeightMeters: r3(30 * VS),
+      clearWidthMeters: r3(24 * OLD_VS),
+      clearHeightMeters: r3(30 * OLD_VS),
       boundsVoxels: Object.freeze({ x0: 52, x1: 75, y0: FLOOR_Y + 1, y1: 39, z0: 99, z1: 106 }),
     }),
   ]),
@@ -104,9 +150,9 @@ export const interiorMeta = Object.freeze({
     Object.freeze({
       id: 'forecourt_condensate_drain_trough',
       kind: 'shaft_condensate_drainage_trough',
-      bedYMeters: r4(5 * VS),
-      rimYMeters: r4(10 * VS),
-      surfaceYMeters: r4(9.0 * VS),
+      bedYMeters: r4(5 * OLD_VS),
+      rimYMeters: r4(10 * OLD_VS),
+      surfaceYMeters: r4(9.0 * OLD_VS),
       boundsVoxels: Object.freeze({ x0: 21, y0: 5, z0: 110, x1: 39, y1: 10, z1: 116 }),
     }),
   ]),
@@ -275,7 +321,7 @@ export const spec = Object.freeze({
   variantId: 'p4s2_deep_vent_ladder_shaft',
   voxelSize: VS,
   dimensions: Object.freeze([W, H, D]),
-  doorClearWidthM: r3(24 * VS),
+  doorClearWidthM: r3(24 * OLD_VS),
   facadePlan,
   interiorMeta,
   furnishingMeta,
@@ -353,7 +399,8 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = grid(W, H, D, VS);
+  const fg = grid(Math.round(W * SCALE), Math.round(H * SCALE), Math.round(D * SCALE), VS);
+  const g = createScaledGrid(fg, SCALE, W, H, D);
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // VoxelV3SurfaceCraft procedural Dwarven Copper-Iron Ventilation Tower palette (15 distinct surfaces)
@@ -442,21 +489,21 @@ export function build(id = entryId, ctx = {}) {
     g.box(x0 - 1, 22, DW - 5, x1 + 1, 23, DW + 1, C_STONE_TRIM);
     g.box(x0 - 1, 37, DW - 5, x1 + 1, 38, DW + 1, C_IRON_DARK);
     g.box(Math.floor((x0 + x1) / 2), 24, DW - 3, Math.floor((x0 + x1) / 2), 36, DW - 2, C_IRON_MID);
-    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 30.5, z: DW - 2.5, w: 13 * VS, h: 13 * VS });
+    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 30.5, z: DW - 2.5, w: 13 * OLD_VS, h: 13 * OLD_VS });
   }
   for (const [wid, sx, gx] of [['win_west_louver', A, A + 2.5], ['win_east_louver', B - 5, B - 2.5]]) {
     g.clearBox(sx - 1, 24, 52, sx + 6, 36, 68);
     g.box(sx, 22, 51, sx + 5, 23, 69, C_STONE_TRIM);
     g.box(sx, 37, 51, sx + 5, 38, 69, C_IRON_DARK);
     g.box(sx + 2, 24, 60, sx + 3, 36, 60, C_IRON_MID);
-    glassRecords.push({ id: wid, axis: 'x', x: gx, y: 30.5, z: 60.5, w: 17 * VS, h: 13 * VS });
+    glassRecords.push({ id: wid, axis: 'x', x: gx, y: 30.5, z: 60.5, w: 17 * OLD_VS, h: 13 * OLD_VS });
   }
   for (const [wid, x0, x1] of [['win_rear_west', 30, 42], ['win_rear_east', 86, 98]]) {
     g.clearBox(x0, 24, C - 1, x1, 36, C + 6);
     g.box(x0 - 1, 22, C - 1, x1 + 1, 23, C + 5, C_STONE_TRIM);
     g.box(x0 - 1, 37, C - 1, x1 + 1, 38, C + 5, C_IRON_DARK);
     g.box(Math.floor((x0 + x1) / 2), 24, C + 2, Math.floor((x0 + x1) / 2), 36, C + 3, C_IRON_MID);
-    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 30.5, z: C + 2.5, w: 13 * VS, h: 13 * VS });
+    glassRecords.push({ id: wid, axis: 'z', x: (x0 + x1 + 1) * 0.5, y: 30.5, z: C + 2.5, w: 13 * OLD_VS, h: 13 * OLD_VS });
   }
 
   // 6. Central Through-Going Ventilation Shaft (`x = 46..82, z = 42..78`) & Riveted Bronze Ladder
@@ -555,14 +602,48 @@ export function build(id = entryId, ctx = {}) {
     g.box(bx - 4, 44, DW, bx + 4, 45, DW + 3, C_IRON_MID);
   }
 
+  // Native 6.25cm ArchitecturalRelief micro-carving pass directly on fg
+  const sf = (v) => Math.round(v * SCALE);
+  const C_COPPER_TRIM = paint('metal', 0xc77748);
+  const C_STONE_KEY = paint('ashlar', 0x9aa2ab);
+  const C_PATINA_TRIM = paint('tile', 0x548c7f);
+  const fFront = wallFrame(fg, 'front', sf(DW));
+  const fRear = wallFrame(fg, 'rear', sf(C));
+  const fLeft = wallFrame(fg, 'left', sf(A));
+  const fRight = wallFrame(fg, 'right', sf(B));
+  for (const fx of [sf(46), sf(82)]) {
+    steppedPier(fFront, { center: fx, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: C_STONE_DARK, cap: C_STONE_TRIM });
+    steppedPier(fRear, { center: fx, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: C_STONE_DARK, cap: C_STONE_TRIM });
+  }
+  for (const fz of [sf(38), sf(82)]) {
+    steppedPier(fLeft, { center: fz, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: C_STONE_DARK, cap: C_STONE_TRIM });
+    steppedPier(fRight, { center: fz, base: sf(FLOOR_Y), spring: sf(PLATE_Y - 2), half: 3, stone: C_STONE_DARK, cap: C_STONE_TRIM });
+  }
+  archRing(fFront, { center: sf(CX), spring: sf(28), radius: 15, thickness: 4, depth: 4, stone: C_STONE_KEY, joint: C_IRON_DARK, key: C_COPPER_TRIM });
+  const fTowerFront = wallFrame(fg, 'front', sf(82));
+  const fTowerRear = wallFrame(fg, 'rear', sf(38));
+  archRing(fTowerFront, { center: sf(CX), spring: sf(68), radius: 9, thickness: 3, depth: 3, stone: C_STONE_TRIM, joint: C_IRON_DARK, key: C_BRASS_WHEEL });
+  archRing(fTowerRear, { center: sf(CX), spring: sf(68), radius: 9, thickness: 3, depth: 3, stone: C_STONE_TRIM, joint: C_IRON_DARK, key: C_COPPER_TRIM });
+  // Fine 6.25cm collar cornice dentils & copper-patina crown ribs
+  for (let fx = sf(A); fx <= sf(B); fx += 4) {
+    fg.box(fx, sf(PLATE_Y) - 2, sf(DW) + 1, fx + 1, sf(PLATE_Y), sf(DW) + 2, C_COPPER_TRIM);
+    fg.box(fx, sf(PLATE_Y) - 2, sf(C) - 2, fx + 1, sf(PLATE_Y), sf(C) - 1, C_PATINA_TRIM);
+  }
+  for (let fz = sf(C); fz <= sf(DW); fz += 4) {
+    fg.box(sf(A) - 2, sf(PLATE_Y) - 2, fz, sf(A) - 1, sf(PLATE_Y), fz + 1, C_PATINA_TRIM);
+    fg.box(sf(B) + 1, sf(PLATE_Y) - 2, fz, sf(B) + 2, sf(PLATE_Y), fz + 1, C_PATINA_TRIM);
+  }
+  // Re-clear front doorway opening cleanly
+  g.clearBox(52, FLOOR_Y + 1, DW - 7, 75, 28, DW + 3);
+
   // Required inspection hook before meshing
-  ctx?.inspectGrid?.(g, 'root');
+  ctx?.inspectGrid?.(fg, 'root');
 
   // Measure actual occupied bounds for exact overlay & kinetic alignment
-  const occ = measureOccupied(g);
-  const wx = (vx) => r4((vx - occ.cx) * VS);
-  const wy = (vy) => r4((vy - occ.minY) * VS);
-  const wz = (vz) => r4((vz - occ.cz) * VS);
+  const occ = measureOccupied(fg);
+  const wx = (vx) => r4((vx * SCALE - occ.cx) * VS);
+  const wy = (vy) => r4((vy * SCALE - occ.minY) * VS);
+  const wz = (vz) => r4((vz * SCALE - occ.cz) * VS);
 
   // 6 iron-mullioned real glass windows (2-tuple positive size)
   const glassPanes = glassRecords.map((rec) => ({
@@ -579,7 +660,7 @@ export function build(id = entryId, ctx = {}) {
     {
       id: 'wind_test_streamer_west',
       position: [wx(46), wy(65), wz(87.8)],
-      size: [r3(4 * VS), r3(16 * VS)],
+      size: [r3(4 * OLD_VS), r3(16 * OLD_VS)],
       rotation: [0, 0, 0],
       tint: 0xc9412e,
       pin: 'top',
@@ -589,7 +670,7 @@ export function build(id = entryId, ctx = {}) {
     {
       id: 'wind_test_streamer_east',
       position: [wx(82), wy(65), wz(87.8)],
-      size: [r3(4 * VS), r3(16 * VS)],
+      size: [r3(4 * OLD_VS), r3(16 * OLD_VS)],
       rotation: [0, 0, 0],
       tint: 0xe6a139,
       pin: 'top',
@@ -599,7 +680,7 @@ export function build(id = entryId, ctx = {}) {
     {
       id: 'dust_curtain_front_west',
       position: [wx(32), wy(35.5), wz(DW + 2.8)],
-      size: [r3(8 * VS), r3(17 * VS)],
+      size: [r3(8 * OLD_VS), r3(17 * OLD_VS)],
       rotation: [0, 0, 0],
       tint: 0x5c646b,
       pin: 'top',
@@ -609,7 +690,7 @@ export function build(id = entryId, ctx = {}) {
     {
       id: 'dust_curtain_front_east',
       position: [wx(96), wy(35.5), wz(DW + 2.8)],
-      size: [r3(8 * VS), r3(17 * VS)],
+      size: [r3(8 * OLD_VS), r3(17 * OLD_VS)],
       rotation: [0, 0, 0],
       tint: 0x5c646b,
       pin: 'top',
@@ -643,7 +724,7 @@ export function build(id = entryId, ctx = {}) {
         source: [wx(30), wy(13.8), wz(110.5)],
         receiver: 'forecourt_condensate_drain_trough',
         landingXZ: [wx(30), wz(112.5)],
-        widthM: r3(1.5 * VS),
+        widthM: r3(1.5 * OLD_VS),
       },
     ],
   };
@@ -666,7 +747,7 @@ export function build(id = entryId, ctx = {}) {
 
   const handle = finish(
     id,
-    g,
+    fg,
     { ...ctx, lodLevel },
     {
       roughness: 0.8,
@@ -686,7 +767,8 @@ export function build(id = entryId, ctx = {}) {
 
   // Build 3 pivot-centered separable kinetic sub-meshes (`localMinY === 0`, zero double-offset)
   // 1. Rotating 8-blade copper-and-iron horizontal exhaust turbine (`24x6x24`)
-  const turbineGrid = new VoxelCraftGrid(24, 6, 24, { voxelSizeMeters: VS });
+  const turbineFine = new VoxelCraftGrid(Math.round(24 * SCALE), Math.round(6 * SCALE), Math.round(24 * SCALE), { voxelSizeMeters: VS });
+  const turbineGrid = createScaledGrid(turbineFine, SCALE, 24, 6, 24);
   turbineGrid.box(10, 0, 10, 13, 5, 13, C_BRASS_WHEEL);
   turbineGrid.box(2, 2, 11, 21, 3, 12, C_COPPER_PIPE);
   turbineGrid.box(11, 2, 2, 12, 3, 21, C_COPPER_PIPE);
@@ -697,26 +779,28 @@ export function build(id = entryId, ctx = {}) {
 
   const turbineNode = buildKineticSubNode(
     TURBINE_NODE,
-    turbineGrid,
+    turbineFine,
     [wx(CX), wy(88), wz(60)],
     lodLevel
   );
 
   // 2. Hinged riveted-iron shaft inspection hatch (`10x8x3`)
-  const hatchGrid = new VoxelCraftGrid(10, 8, 3, { voxelSizeMeters: VS });
+  const hatchFine = new VoxelCraftGrid(Math.round(10 * SCALE), Math.round(8 * SCALE), Math.round(3 * SCALE), { voxelSizeMeters: VS });
+  const hatchGrid = createScaledGrid(hatchFine, SCALE, 10, 8, 3);
   hatchGrid.box(0, 0, 0, 9, 7, 1, C_IRON_DARK);
   hatchGrid.box(1, 1, 1, 8, 6, 2, C_COPPER_PATINA);
   hatchGrid.box(4, 3, 2, 5, 4, 2, C_BRASS_WHEEL);
 
   const hatchNode = buildKineticSubNode(
     HATCH_NODE,
-    hatchGrid,
+    hatchFine,
     [wx(CX), wy(59), wz(86.5)],
     lodLevel
   );
 
   // 3. Hanging iron-mesh maintenance hoist basket (`8x14x8`)
-  const basketGrid = new VoxelCraftGrid(8, 14, 8, { voxelSizeMeters: VS });
+  const basketFine = new VoxelCraftGrid(Math.round(8 * SCALE), Math.round(14 * SCALE), Math.round(8 * SCALE), { voxelSizeMeters: VS });
+  const basketGrid = createScaledGrid(basketFine, SCALE, 8, 14, 8);
   basketGrid.box(3, 7, 3, 4, 13, 4, C_IRON_DARK);
   basketGrid.box(1, 0, 1, 6, 6, 6, C_IRON_MID);
   basketGrid.clearBox(2, 2, 2, 5, 6, 5);
@@ -725,7 +809,7 @@ export function build(id = entryId, ctx = {}) {
 
   const basketNode = buildKineticSubNode(
     BASKET_NODE,
-    basketGrid,
+    basketFine,
     [wx(92), wy(34), wz(DW + 5)],
     lodLevel
   );

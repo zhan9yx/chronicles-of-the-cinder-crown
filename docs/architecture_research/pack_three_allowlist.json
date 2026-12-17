@@ -1,0 +1,1249 @@
+{
+  "schemaVersion": 1,
+  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
+  "policy": "Read-only baseline allowlist for src/content/packs/**/*.js three imports. New files in src/content/packs/** must not import three.",
+  "totalCount": 143,
+  "mathOnlyCount": 128,
+  "namespaceCount": 15,
+  "files": [
+    {
+      "path": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/biomes/ancient_ruins_and_shrines/p4s2_half_collapsed_cloister.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_bleached_bone_sand_mound.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_desert_rose_gypsum_cluster.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_hematite_vein_outcrop.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/biomes/desert_oasis_and_volcanic_landforms/p5p_oasis_terracotta_flume.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_brass_gear_clocktower.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_spring_lyric_stage.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_waterwheel_furnace_arch.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_open_flame_kitchen_stage.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_blacksmith_forge_yard.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/guild_and_frontier_halls/p4s2_stonemason_ashlar_yard.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/mastercraftPart1.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_civic/p3b_c1_civic_royal_coaching_exchange_stables.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/la22_homeb_gnome_cogwheel_horology.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/homeland_micro_villages_b/p4s2_giantkin_mossstone_sheepfold.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_dragon_magma_forge_shed.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/homeland_spawns_villages/p4s2_orc_hide_yurt_lodge.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3w_wep_astrolabe_censer_flail_mace.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p5f_illuminated_vellum_copyist_desk.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p5f_punchcard_catalog_filing_chest.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/commonwealth_copperanvil/p3w_wep_mithril_inlaid_greataxe.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/commonwealth_copperanvil/p5f_geothermal_slag_brazier_lamp.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p3w_wep_runic_forge_maul_hammer.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/copperanvil_deepforge_railworks/p5f_double_horn_mithril_anvil_station.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3w_wep_brass_basket_naval_cutlass.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_auctioneer_gavel_rostrum_podium.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p5f_oak_rum_cask_cradle_rack.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/kingdom_greyharbor_south/p3w_wep_whalebone_boarding_harpoon.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/kingdom_morningstar/p5f_stained_heraldic_hearth.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/marches_ironthorn/p3w_wep_blackiron_bearded_halberd.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/marches_ironthorn/p5b_smoked_larch_pelt_storehouse.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/marches_ironthorn/p5f_ironbound_pine_feast_bench_table.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3w_wep_jade_pestle_censer_wand.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/neutral_astral_monastic_order/p3w_wep_meteoric_silver_quarterstaff.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/neutral_astral_monastic_order/p5f_celestial_scroll_pigeonhole_rack.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p5f_carved_eagle_falcon_perch_chest.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p3w_wep_coral_pronged_reef_trident.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/p5f_mother_of_pearl_inlay_bench.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/pelagic_eight_isles/p3w_wep_obsidian_tooth_shark_paddle_club.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_autumn_strongman_bout_stage.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/cultures/seasonal_festivals_and_fairs/p5f_winter_newyear_bell_frame.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/fauna/b6_p2_pond_white_goose.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/fauna/b6_p2_reed_mallard_duck.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_duck.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_dwarven_boundary_cairn.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/flora/alpine_snow_and_highland_flora/p5p_wind_eroded_shale_outcrop.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/at4_04_clockwork_alchemical_workbench.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/at4_05_furn_mother_of_pearl_inlay_bench.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_artisan_crest_casket.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_attire_turntable_dais.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_behemoth_skull_plinth.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_caravan_sample_wagon.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_castiron_promenade_lamp.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_grand_guild_bounty_board.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_miniature_estate_table.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_party_recruit_board.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_tavern_tankard_signrack.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_seaview_bench.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/hub_social_exhibits_and_life/p5f_wrought_shop_signpost.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_beeswax_candle_bench.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_brewing_oak_cask.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_carpenter_planing_bench.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_courtyard_wood_swing.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_gabled_wood_beehive.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_patio_tea_table.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_sloped_wood_henhouse.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_timber_livestock_pen.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_willow_fish_creel.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/isekai_slow_life_homestead/p5f_wood_milking_stand.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/p5f_carved_guild_standing_signboard.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/p5f_dwarven_bellows_forge_anvil.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/p5f_pine_traveler_bunk_bed.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/p5f_wrought_iron_wagonwheel_chandelier_stand.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_alley_hitching_bollard.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_beam_paper_lantern_row.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_bootblack_footrest.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_cobbler_repair_kitbox.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/p5f_gooseneck_wall_sconce.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/p4s2_camp_glowmoss_apothecary.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_alchemist_hermetic_cellar.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_counterweight_secret_lift.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_echo_resonance_seal_pillar.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_glowspring_rest_pavilion.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_inverted_spire_span.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_runic_pivot_stonewall.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_stalactite_curtain_arch.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_subterranean_moss_conservatory.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_warden_refuge_sanctum.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/p4s2_biolume_spore_safe_lodge.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_boss_bronze_gate.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/p4s2_lab_portcullis_lift_gate.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/p4s2_dwarven_runic_ward_stone_lodge.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/labyrinth_structures/p4s2_shadow_caravan_delver_camp.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_burlap_salt_barrow.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_hawser_wrapped_piling.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/maritime/coastal_saltmarsh_and_reefs/p5p_matted_white_saltmound.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/pets/b6_p2_carrier_homing_pigeon.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/pets/b6_p2_royal_homing_dove.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/pets/b6_p2_steppe_redtail_falcon.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_ash_feather_wood_owl.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/phase2Wire.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_cane_iron_roller_crusher.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_copper_wire_drawbench.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_leadscrew_precision_lathe.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_movable_lead_type_press.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_oak_screw_wine_press.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_olive_stone_edge_press.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/artisan_workshops_and_machines/p5f_spice_wind_winnow_sifter.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_armor_fitting_stand.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_blade_test_dummy.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_bullion_grate_counter.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_dough_proof_cabinet.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_guild_dossier_cabinet.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_lute_chord_rack.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_movable_type_press.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pawnbroker_high_desk.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pelt_stretcher_frame.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_pitch_resonance_desk.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tactical_sand_table.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/premises/interior_shops_and_guild_rooms/p5f_tailor_cutting_table.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p5f_eave_dovecote_stand.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
+      "category": "namespace_or_geometry",
+      "imports": [
+        "* as THREE"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/p4s2_crossroad_market_town.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/p4s2_octagonal_coastal_lighthouse.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/p4s2_twin_tower_barbican_gatehouse.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_housing_rowhouse_t2.js",
+      "category": "math_only",
+      "imports": [
+        "Quaternion",
+        "Vector3"
+      ]
+    },
+    {
+      "path": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p5b_highland_hearth_manor.js",
+      "category": "math_only",
+      "imports": [
+        "Euler",
+        "Quaternion",
+        "Vector3"
+      ]
+    }
+  ]
+}

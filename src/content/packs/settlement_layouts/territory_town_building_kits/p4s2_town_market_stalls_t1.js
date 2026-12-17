@@ -1,27 +1,24 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/p4s2_town_market_stalls_t1.js
- * Phase 4 Wave P4B12 (Cross-Seat neon02) Building Asset Upgrade:
+ * Phase 4 Wave P4B12 Building Asset Upgrade (Unified Variant B VS = 0.0625m):
  * `c7_town_market_stalls_t1` - 露天集市棚 (Open-Air Striped Market Stalls).
  *
  * Civic Commerce Architecture & Upgrades:
- *  - Grounded cobblestone market plaza terrace (`11.2m x 9.6m x 6.4m`, VS = 0.1m,
+ *  - Grounded cobblestone market plaza terrace (`10.8m x 9.1m x 5.3m`, VS = 0.0625m,
  *    front +Z) with dressed-stone perimeter kerbs, three-sided entry steps, and
  *    cross-axis flagstone pedestrian walkways.
- *  - South (+Z) timber market entry archway with stepped stone plinths, carved oak
- *    lintel, twin warm hanging lanterns (`emissive_glow` 3x3x3), and crimson/ochre
- *    market guild pennants (`clothParts`).
+ *  - South (+Z) timber market entry archway with 6.25cm ArchitecturalRelief (`steppedPier`
+ *    stone plinths & `archRing` market arch header), carved oak lintel, twin warm hanging
+ *    lanterns (`emissive_glow`), and crimson/ochre market guild pennants (`clothParts`).
  *  - Three distinct timber-framed open-air stalls supporting three town merchants:
- *    a taller north produce & grain main stall with solid striped pitched roof,
- *    glazed transom clerestory (`glassPanes`), produce crates, burlap sacks, oak
- *    barrels, and iron-bound merchant strongbox (`storageProfile: 24 slots`); a
- *    southwest textile & spice stall with cloth bolts and glazed spice display case;
- *    and a southeast provisions & pottery stall with a carved bluestone fresh-goods
- *    rinse basin paired with strict v2 `waterLayout` (1 pool + 1 bronze standpipe
- *    `pour` flow, zero static water voxels).
+ *    a taller north produce & grain main stall with solid striped pitched roof, glazed
+ *    transom clerestory (`glassPanes`), produce crates, burlap sacks, oak barrels, and
+ *    iron-bound merchant strongbox; a southwest textile & spice stall; and a southeast
+ *    provisions & pottery stall with a carved bluestone fresh-goods rinse basin paired with
+ *    strict v2 `waterLayout` (1 pool + 1 bronze standpipe `pour` flow, zero static water voxels).
  *  - Central stone-plinth market standard post with tariff notice board, warm night
- *    lanterns (`emissive_glow` 3x3x3), and 3 separable kinetic sub-meshes: swinging
- *    brass `market_weigh_scale_beam` (`oscillate`), hinged `market_strongbox_lid`
- *    (`actuator`+`rotate`), and wind-reactive `market_arch_weathervane` (`wind`).
+ *    lanterns, and 3 separable kinetic sub-meshes: swinging brass `market_weigh_scale_beam`,
+ *    hinged `market_strongbox_lid`, and wind-reactive `market_arch_weathervane`.
  */
 
 import {
@@ -34,54 +31,58 @@ import {
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
+  archRing,
   wallFrame,
   steppedPier,
 } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_town_market_stalls_t1';
 
-const VS = 0.1; // 0.10m per voxel
-const W = 112;
-const H = 68;
-const D = 96;
+const VS = 0.0625; // 16 voxels/m (Unified Variant B)
+const S = 1.6;
+const sc = (v) => Math.round(v * S);
 
-const MID_X = 56;
-const GRADE = 3; // Grounded cobblestone plaza top at y=3 (0.3m), solid to y=0
+const W = 180;
+const H = 110;
+const D = 154;
+
+const MID_X = sc(56); // 90
+const GRADE = sc(3); // 5 (0.3125m cobblestone plaza top, solid to y=0)
 
 // North Main Produce & Grain Stall
-const N_X0 = 20;
-const N_X1 = 92;
-const N_Z0 = 10;
-const N_Z1 = 34;
-const N_EAVE = 34;
+const N_X0 = sc(20); // 32
+const N_X1 = sc(92); // 147
+const N_Z0 = sc(10); // 16
+const N_Z1 = sc(34); // 54
+const N_EAVE = sc(34); // 54
 
 // Southwest Textile & Spice Stall
-const SW_X0 = 10;
-const SW_X1 = 34;
-const SW_Z0 = 44;
-const SW_Z1 = 74;
+const SW_X0 = sc(10); // 16
+const SW_X1 = sc(34); // 54
+const SW_Z0 = sc(44); // 70
+const SW_Z1 = sc(74); // 118
 
 // Southeast Provisions, Pottery & Rinse-Basin Stall
-const SE_X0 = 78;
-const SE_X1 = 102;
-const SE_Z0 = 44;
-const SE_Z1 = 74;
+const SE_X0 = sc(78); // 125
+const SE_X1 = sc(102); // 163
+const SE_Z0 = sc(44); // 70
+const SE_Z1 = sc(74); // 118
 
 // Carved bluestone fresh-goods rinse basin inside SE stall apron (strict v2 waterLayout, dry cavity)
-const POOL_X0 = 81;
-const POOL_X1 = 93;
-const POOL_Z0 = 47;
-const POOL_Z1 = 55;
-const POOL_FLOOR_Y = 5;
-const POOL_LEVEL_Y = 9;
-const POOL_RIM_Y = 11;
+const POOL_X0 = sc(81); // 130
+const POOL_X1 = sc(93); // 149
+const POOL_Z0 = sc(47); // 75
+const POOL_Z1 = sc(55); // 88
+const POOL_FLOOR_Y = sc(5); // 8
+const POOL_LEVEL_Y = sc(9); // 14
+const POOL_RIM_Y = sc(11); // 18
 
 // South (+Z) entry archway
-const ARCH_Z = 84;
+const ARCH_Z = sc(84); // 134
 
 // Central market standard post
 const POST_X = MID_X;
-const POST_Z = 56;
+const POST_Z = sc(56); // 90
 
 const SCALE_NODE = 'market_weigh_scale_beam';
 const LID_NODE = 'market_strongbox_lid';
@@ -313,49 +314,57 @@ function buildKineticSubNode(name, subGrid, pivot, lodLevel) {
 }
 
 function addOakBarrel(g, cx, y0, cz, oakMid, oakLight, ironDark) {
-  g.box(cx - 2, y0, cz - 2, cx + 2, y0 + 7, cz + 2, oakMid);
-  g.box(cx - 3, y0 + 1, cz - 2, cx + 3, y0 + 6, cz + 2, oakLight);
-  g.box(cx - 2, y0 + 1, cz - 3, cx + 2, y0 + 6, cz + 3, oakLight);
-  g.box(cx - 3, y0 + 2, cz - 3, cx + 3, y0 + 2, cz + 3, ironDark);
-  g.box(cx - 3, y0 + 5, cz - 3, cx + 3, y0 + 5, cz + 3, ironDark);
+  g.box(cx - 3, y0, cz - 3, cx + 3, y0 + 11, cz + 3, oakMid);
+  g.box(cx - 4, y0 + 2, cz - 3, cx + 4, y0 + 9, cz + 3, oakLight);
+  g.box(cx - 3, y0 + 2, cz - 4, cx + 3, y0 + 9, cz + 4, oakLight);
+  g.box(cx - 4, y0 + 3, cz - 4, cx + 4, y0 + 4, cz + 4, ironDark);
+  g.box(cx - 4, y0 + 8, cz - 4, cx + 4, y0 + 9, cz + 4, ironDark);
 }
 
 function addGrainSack(g, cx, y0, cz, burlap, ropeCol) {
-  g.box(cx - 2, y0, cz - 2, cx + 2, y0 + 5, cz + 2, burlap);
-  g.box(cx - 1, y0 + 6, cz - 1, cx + 1, y0 + 6, cz + 1, ropeCol);
+  g.box(cx - 3, y0, cz - 3, cx + 3, y0 + 8, cz + 3, burlap);
+  g.box(cx - 2, y0 + 9, cz - 2, cx + 2, y0 + 10, cz + 2, ropeCol);
 }
 
 function addProduceCrate(g, x0, y0, z0, x1, z1, fillCol, crateWood, oakDark) {
-  g.box(x0, y0, z0, x1, y0 + 4, z1, crateWood);
-  g.clearBox(x0 + 1, y0 + 1, z0 + 1, x1 - 1, y0 + 4, z1 - 1);
-  g.box(x0, y0, z0, x1, y0, z1, oakDark);
-  g.box(x0 + 1, y0 + 2, z0 + 1, x1 - 1, y0 + 5, z1 - 1, fillCol);
+  g.box(x0, y0, z0, x1, y0 + 6, z1, crateWood);
+  g.clearBox(x0 + 2, y0 + 2, z0 + 2, x1 - 2, y0 + 6, z1 - 2);
+  g.box(x0, y0, z0, x1, y0 + 1, z1, oakDark);
+  g.box(x0 + 2, y0 + 3, z0 + 2, x1 - 2, y0 + 8, z1 - 2, fillCol);
 }
 
 function addPotteryJar(g, cx, y0, cz, clayCol, glazeCol) {
-  g.box(cx - 1, y0, cz - 1, cx + 1, y0 + 1, cz + 1, clayCol);
-  g.box(cx - 2, y0 + 2, cz - 2, cx + 2, y0 + 4, cz + 2, glazeCol);
-  g.box(cx - 1, y0 + 5, cz - 1, cx + 1, y0 + 6, cz + 1, clayCol);
+  g.box(cx - 2, y0, cz - 2, cx + 2, y0 + 2, cz + 2, clayCol);
+  g.box(cx - 3, y0 + 3, cz - 3, cx + 3, y0 + 7, cz + 3, glazeCol);
+  g.box(cx - 2, y0 + 8, cz - 2, cx + 2, y0 + 10, cz + 2, clayCol);
 }
 
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
+  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  const isLod1 = lodLevel >= 1;
 
-  // VoxelV3SurfaceCraft procedural material palette (20 distinct surfaces)
+  // VoxelV3SurfaceCraft procedural material palette (26 distinct rich surfaces)
   const cobbleDark = paint('ashlar', 0x524f49);
   const cobbleMid = paint('ashlar', 0x736e66);
+  const cobbleWarm = paint('ashlar', 0x847d72);
   const cobblePath = paint('ashlar', 0x999284);
   const stoneTrim = paint('ashlar', 0xb8b0a0);
+  const stoneCap = paint('ashlar', 0xc7bfb0);
   const bluestone = paint('ashlar', 0x546775);
   const plasterWarm = paint('plaster', 0xe2d8c3);
+  const plasterShade = paint('plaster', 0xcec2ab);
   const oakDark = paint('timber', 0x472f1d);
+  const oakAged = paint('timber', 0x593b25);
   const oakBeam = paint('timber', 0x6b472b);
   const oakPlank = paint('timber', 0x8f633e);
   const cratePine = paint('timber', 0xb08452);
   const crimsonCloth = paint('silk', 0xa63129);
+  const crimsonDeep = paint('silk', 0x8a251f);
   const creamCloth = paint('silk', 0xe8dac0);
   const cobaltCloth = paint('silk', 0x2f5a87);
   const ochreCloth = paint('silk', 0xd1942e);
+  const ochreWarm = paint('silk', 0xbd7f22);
   const plumCloth = paint('silk', 0x763b66);
   const burlap = paint('thatch', 0xbda57c);
   const appleRed = paint('glaze', 0xc93b2b);
@@ -366,221 +375,239 @@ export function build(id = entryId, ctx = {}) {
   const bronzeGold = paint('metal', 0xc49538);
   const copperCap = paint('tile', 0x3b7366);
 
-  // 1. Grounded Cobblestone Market Plaza Terrace (`y = 0..3`, solid to y=0)
-  g.box(4, 0, 4, W - 5, GRADE - 1, D - 5, cobbleDark);
-  g.box(6, GRADE, 6, W - 7, GRADE, D - 7, cobbleMid);
+  // 1. Grounded Cobblestone Market Plaza Terrace (`y = 0..5`, solid to y=0)
+  const px0 = sc(4); // 6
+  const px1 = sc(107); // 171
+  const pz0 = sc(4); // 6
+  const pz1 = sc(91); // 146
+  g.box(px0, 0, pz0, px1, GRADE - 1, pz1, cobbleDark);
+  g.box(px0 + 3, GRADE, pz0 + 3, px1 - 3, GRADE, pz1 - 3, cobbleMid);
   // Dressed-stone perimeter border kerbstones on all 4 sides
-  g.box(5, GRADE, 5, W - 6, GRADE + 1, 6, stoneTrim);
-  g.box(5, GRADE, D - 7, W - 6, GRADE + 1, D - 6, stoneTrim);
-  g.box(5, GRADE, 5, 6, GRADE + 1, D - 6, stoneTrim);
-  g.box(W - 7, GRADE, 5, W - 6, GRADE + 1, D - 6, stoneTrim);
+  g.box(px0 + 2, GRADE, pz0 + 2, px1 - 2, GRADE + 2, pz0 + 4, stoneTrim);
+  g.box(px0 + 2, GRADE, pz1 - 4, px1 - 2, GRADE + 2, pz1 - 2, stoneTrim);
+  g.box(px0 + 2, GRADE, pz0 + 2, px0 + 4, GRADE + 2, pz1 - 2, stoneTrim);
+  g.box(px1 - 4, GRADE, pz0 + 2, px1 - 2, GRADE + 2, pz1 - 2, stoneTrim);
 
   // Cross-axis flagstone pedestrian walkways
-  for (let pz = 34; pz <= D - 5; pz += 3) {
-    g.box(MID_X - 14, GRADE, pz, MID_X + 14, GRADE, Math.min(D - 5, pz + 1), (pz % 6 === 0) ? cobblePath : stoneTrim);
+  for (let pz = sc(34); pz <= pz1; pz += 5) {
+    g.box(MID_X - sc(14), GRADE, pz, MID_X + sc(14), GRADE, Math.min(pz1, pz + 2), (pz % 10 === 0) ? cobblePath : stoneCap);
   }
-  for (let px = 5; px <= W - 6; px += 3) {
-    g.box(px, GRADE, 35, Math.min(W - 6, px + 1), GRADE, 43, (px % 6 === 0) ? cobblePath : stoneTrim);
+  for (let px = px0 + 2; px <= px1 - 2; px += 5) {
+    g.box(px, GRADE, sc(35), Math.min(px1 - 2, px + 2), GRADE, sc(43), (px % 10 === 0) ? cobblePath : cobbleWarm);
   }
   // Clear kerb openings & build three-sided stepped plaza approaches (+Z south, -X west, +X east)
-  g.clearBox(MID_X - 14, GRADE + 1, D - 7, MID_X + 14, GRADE + 2, D - 5);
-  g.box(MID_X - 15, 0, D - 5, MID_X + 15, 2, D - 3, stoneTrim);
-  g.box(MID_X - 15, 0, D - 3, MID_X + 15, 1, D - 2, cobblePath);
+  g.clearBox(MID_X - sc(14), GRADE + 1, pz1 - 5, MID_X + sc(14), GRADE + 3, pz1);
+  g.box(MID_X - sc(15), 0, pz1, MID_X + sc(15), 3, pz1 + 3, stoneTrim);
+  g.box(MID_X - sc(15), 0, pz1 + 3, MID_X + sc(15), 2, sc(94), cobblePath);
 
-  g.clearBox(4, GRADE + 1, 35, 7, GRADE + 2, 43);
-  g.box(2, 0, 35, 4, 2, 43, stoneTrim);
-  g.clearBox(W - 8, GRADE + 1, 35, W - 5, GRADE + 2, 43);
-  g.box(W - 5, 0, 35, W - 3, 2, 43, stoneTrim);
+  g.clearBox(px0, GRADE + 1, sc(35), px0 + 5, GRADE + 3, sc(43));
+  g.box(sc(2), 0, sc(35), px0, 3, sc(43), stoneTrim);
+  g.clearBox(px1 - 5, GRADE + 1, sc(35), px1, GRADE + 3, sc(43));
+  g.box(px1, 0, sc(35), sc(109), 3, sc(43), stoneTrim);
 
-  // 2. South (+Z) Timber Market Entry Archway (`z = ARCH_Z = 84`)
+  // 2. South (+Z) Timber Market Entry Archway (`z = ARCH_Z = 134`)
   const archStamp = wallFrame(g, 'front', ARCH_Z);
   steppedPier(archStamp, {
-    center: MID_X - 16, base: GRADE, spring: GRADE + 15, half: 2,
-    stone: cobbleMid, trim: stoneTrim,
+    center: MID_X - sc(16), base: GRADE, spring: GRADE + sc(15), half: 3,
+    stone: cobbleWarm, trim: stoneTrim,
   });
   steppedPier(archStamp, {
-    center: MID_X + 16, base: GRADE, spring: GRADE + 15, half: 2,
-    stone: cobbleMid, trim: stoneTrim,
+    center: MID_X + sc(16), base: GRADE, spring: GRADE + sc(15), half: 3,
+    stone: cobbleWarm, trim: stoneTrim,
   });
-  for (const ax of [MID_X - 16, MID_X + 16]) {
-    g.box(ax - 1, GRADE + 15, ARCH_Z - 1, ax + 1, GRADE + 32, ARCH_Z + 1, oakDark);
-    g.box(ax - 3, GRADE + 27, ARCH_Z - 1, ax + 3, GRADE + 30, ARCH_Z + 1, oakBeam);
+  for (const ax of [MID_X - sc(16), MID_X + sc(16)]) {
+    g.box(ax - 2, GRADE + sc(15), ARCH_Z - 2, ax + 2, GRADE + sc(32), ARCH_Z + 2, oakDark);
+    g.box(ax - 5, GRADE + sc(27), ARCH_Z - 2, ax + 5, GRADE + sc(30), ARCH_Z + 2, oakBeam);
   }
-  // Overhead carved timber market arch lintel & pitched timber cap (`clear height = 3.1m`)
-  g.box(MID_X - 20, GRADE + 31, ARCH_Z - 2, MID_X + 20, GRADE + 34, ARCH_Z + 2, oakDark);
-  g.box(MID_X - 12, GRADE + 32, ARCH_Z + 2, MID_X + 12, GRADE + 34, ARCH_Z + 3, bronzeGold);
-  g.box(MID_X - 21, GRADE + 35, ARCH_Z - 3, MID_X + 21, GRADE + 36, ARCH_Z + 3, crimsonCloth);
-  g.box(MID_X - 19, GRADE + 37, ARCH_Z - 2, MID_X + 19, GRADE + 37, ARCH_Z + 2, ochreCloth);
-  // Twin warm hanging archway lanterns (`emissive_glow` 3x3x3)
-  for (const lx of [MID_X - 11, MID_X + 11]) {
-    g.box(lx, GRADE + 28, ARCH_Z, lx, GRADE + 31, ARCH_Z, ironDark);
-    g.box(lx - 1, GRADE + 27, ARCH_Z - 1, lx + 1, GRADE + 27, ARCH_Z + 1, bronzeGold);
-    g.box(lx - 1, GRADE + 24, ARCH_Z - 1, lx + 1, GRADE + 26, ARCH_Z + 1, 0xffcc66, 'emissive_glow');
-    g.box(lx - 1, GRADE + 23, ARCH_Z - 1, lx + 1, GRADE + 23, ARCH_Z + 1, ironDark);
+  // ArchitecturalRelief archRing framing market entrance
+  if (!isLod1) {
+    archRing(archStamp, {
+      center: MID_X,
+      spring: GRADE + sc(17),
+      radius: sc(14),
+      thickness: 3,
+      depth: 4,
+      stone: oakAged,
+      joint: oakDark,
+      key: bronzeGold,
+    });
   }
-  // Archway pennant arms
-  for (const px of [MID_X - 19, MID_X + 19]) {
-    g.box(px - 2, GRADE + 29, ARCH_Z + 1, px + 2, GRADE + 29, ARCH_Z + 3, ironDark);
+  // Overhead carved timber market arch lintel & pitched timber cap
+  g.box(MID_X - sc(20), GRADE + sc(31), ARCH_Z - 3, MID_X + sc(20), GRADE + sc(34), ARCH_Z + 3, oakDark);
+  g.box(MID_X - sc(12), GRADE + sc(32), ARCH_Z + 3, MID_X + sc(12), GRADE + sc(34), ARCH_Z + 5, bronzeGold);
+  g.box(MID_X - sc(21), GRADE + sc(35), ARCH_Z - 5, MID_X + sc(21), GRADE + sc(36), ARCH_Z + 5, crimsonCloth);
+  g.box(MID_X - sc(19), GRADE + sc(37), ARCH_Z - 3, MID_X + sc(19), GRADE + sc(37) + 1, ARCH_Z + 3, ochreCloth);
+  // Twin warm hanging archway lanterns
+  for (const lx of [MID_X - sc(11), MID_X + sc(11)]) {
+    g.box(lx, GRADE + sc(28), ARCH_Z, lx + 1, GRADE + sc(31), ARCH_Z + 1, ironDark);
+    g.box(lx - 2, GRADE + sc(27), ARCH_Z - 2, lx + 2, GRADE + sc(27) + 1, ARCH_Z + 2, bronzeGold);
+    g.box(lx - 1, GRADE + sc(24), ARCH_Z - 1, lx + 2, GRADE + sc(26), ARCH_Z + 2, 0xffcc66, 'emissive_glow');
+    g.box(lx - 2, GRADE + sc(23), ARCH_Z - 2, lx + 2, GRADE + sc(23) + 1, ARCH_Z + 2, ironDark);
+  }
+  for (const px of [MID_X - sc(19), MID_X + sc(19)]) {
+    g.box(px - 3, GRADE + sc(29), ARCH_Z + 2, px + 3, GRADE + sc(29) + 1, ARCH_Z + 5, ironDark);
   }
 
-  // 3. North Main Produce & Grain Stall (`x = 20..92, z = 10..34`)
-  // Stone wainscot & half-timber backwall (`z = N_Z0..N_Z0+2`) + side wing walls
-  g.box(N_X0, GRADE + 1, N_Z0, N_X1, GRADE + 11, N_Z0 + 2, cobbleMid);
-  g.box(N_X0, GRADE + 12, N_Z0, N_X1, N_EAVE, N_Z0 + 2, plasterWarm);
-  g.box(N_X0, GRADE + 1, N_Z0, N_X0 + 2, N_EAVE, N_Z0 + 10, plasterWarm);
-  g.box(N_X1 - 2, GRADE + 1, N_Z0, N_X1, N_EAVE, N_Z0 + 10, plasterWarm);
-  g.box(N_X0, GRADE + 1, N_Z0, N_X0 + 2, GRADE + 11, N_Z0 + 10, cobbleMid);
-  g.box(N_X1 - 2, GRADE + 1, N_Z0, N_X1, GRADE + 11, N_Z0 + 10, cobbleMid);
+  // 3. North Main Produce & Grain Stall
+  g.box(N_X0, GRADE + 1, N_Z0, N_X1, GRADE + sc(11), N_Z0 + 3, cobbleMid);
+  g.box(N_X0, GRADE + sc(12), N_Z0, N_X1, N_EAVE, N_Z0 + 3, plasterWarm);
+  g.box(N_X0, GRADE + 1, N_Z0, N_X0 + 3, N_EAVE, N_Z0 + sc(10), plasterShade);
+  g.box(N_X1 - 3, GRADE + 1, N_Z0, N_X1, N_EAVE, N_Z0 + sc(10), plasterShade);
+  g.box(N_X0, GRADE + 1, N_Z0, N_X0 + 3, GRADE + sc(11), N_Z0 + sc(10), cobbleMid);
+  g.box(N_X1 - 3, GRADE + 1, N_Z0, N_X1, GRADE + sc(11), N_Z0 + sc(10), cobbleMid);
+
+  // Rear ArchitecturalRelief stepped piers along north stall backwall
+  if (!isLod1) {
+    const rearStamp = wallFrame(g, 'rear', N_Z0);
+    steppedPier(rearStamp, { center: N_X0 + 4, base: GRADE + 1, spring: N_EAVE - 2, half: 2, stone: cobbleWarm, trim: stoneCap });
+    steppedPier(rearStamp, { center: MID_X, base: GRADE + 1, spring: N_EAVE - 2, half: 3, stone: cobbleWarm, trim: stoneCap });
+    steppedPier(rearStamp, { center: N_X1 - 4, base: GRADE + 1, spring: N_EAVE - 2, half: 2, stone: cobbleWarm, trim: stoneCap });
+  }
 
   // Heavy oak stall columns & front eaves beam
-  for (const sx of [N_X0 + 1, 44, 68, N_X1 - 1]) {
-    g.box(sx - 1, GRADE + 1, N_Z0, sx + 1, N_EAVE + 2, N_Z0 + 2, oakDark);
-    g.box(sx - 1, GRADE + 1, N_Z1 - 2, sx + 1, N_EAVE, N_Z1, oakDark);
-    g.box(sx - 1, N_EAVE - 2, N_Z0, sx + 1, N_EAVE, N_Z1, oakBeam);
+  for (const sx of [N_X0 + 2, sc(44), sc(68), N_X1 - 2]) {
+    g.box(sx - 2, GRADE + 1, N_Z0, sx + 2, N_EAVE + 3, N_Z0 + 3, oakDark);
+    g.box(sx - 2, GRADE + 1, N_Z1 - 3, sx + 2, N_EAVE, N_Z1, oakDark);
+    g.box(sx - 2, N_EAVE - 3, N_Z0, sx + 2, N_EAVE, N_Z1, oakBeam);
   }
-  g.box(N_X0 - 1, N_EAVE - 2, N_Z1 - 2, N_X1 + 1, N_EAVE, N_Z1, oakDark);
-  g.box(N_X0 - 1, N_EAVE - 2, N_Z0, N_X1 + 1, N_EAVE, N_Z0 + 2, oakDark);
+  g.box(N_X0 - 2, N_EAVE - 3, N_Z1 - 3, N_X1 + 2, N_EAVE, N_Z1, oakDark);
+  g.box(N_X0 - 2, N_EAVE - 3, N_Z0, N_X1 + 2, N_EAVE, N_Z0 + 3, oakDark);
 
   // 2 Recessed Glazed Clerestory Windows in North Backwall (`glassPanes` #1 & #2)
   const glassRecords = [];
-  for (const wx of [30, 74]) {
-    g.box(wx - 1, 20, N_Z0 - 1, wx + 9, 29, N_Z0 + 3, oakDark);
-    g.clearBox(wx, 21, N_Z0 - 2, wx + 8, 28, N_Z0 + 4);
-    g.box(wx + 4, 21, N_Z0 + 1, wx + 4, 28, N_Z0 + 1, oakDark);
-    glassRecords.push({ axis: 'z', x: wx + 4.5, y: 25.0, z: N_Z0 + 1.5, w: 0.9, h: 0.8 });
+  for (const wx of [sc(30), sc(74)]) {
+    g.box(wx - 2, sc(20), N_Z0 - 2, wx + sc(9), sc(29), N_Z0 + 5, oakDark);
+    g.clearBox(wx, sc(21), N_Z0 - 3, wx + sc(8), sc(28), N_Z0 + 6);
+    g.box(wx + sc(4), sc(21), N_Z0 + 1, wx + sc(4) + 1, sc(28), N_Z0 + 2, oakDark);
+    glassRecords.push({ axis: 'z', x: wx + 4.5 * S, y: 25.0 * S, z: N_Z0 + 2.2, w: 0.9, h: 0.8 });
   }
 
-  // Solid Watertight Red-and-Cream Striped Pitched Roof on North Main Stall (`y = 34..51`)
-  const nMidZ = 22;
-  for (let dz = 0; dz <= 16; dz += 1) {
-    const ry = 50 - dz;
+  // Solid Watertight Red-and-Cream Striped Pitched Roof on North Main Stall (`y = 54..82`)
+  const nMidZ = sc(22); // 35
+  for (let dz = 0; dz <= 26; dz += 1) {
+    const ry = 80 - dz;
     const zN = nMidZ - dz;
     const zS = nMidZ + dz;
-    for (let sx = N_X0 - 3; sx <= N_X1 + 3; sx += 1) {
-      const stripe = Math.floor((sx - N_X0 + 6) / 6) % 2 === 0 ? crimsonCloth : creamCloth;
-      if (zN >= 4 && zN < D) g.box(sx, ry - 1, zN, sx, ry, zN, stripe);
-      if (zS >= 4 && zS < D) g.box(sx, ry - 1, zS, sx, ry, zS, stripe);
+    for (let sx = N_X0 - 5; sx <= N_X1 + 5; sx += 1) {
+      const band = Math.floor((sx - N_X0 + 10) / 10) % 3;
+      const stripe = band === 0 ? crimsonCloth : (band === 1 ? creamCloth : crimsonDeep);
+      if (zN >= 6 && zN < D) g.box(sx, ry - 1, zN, sx, ry, zN, stripe);
+      if (zS >= 6 && zS < D) g.box(sx, ry - 1, zS, sx, ry, zS, stripe);
     }
-    if (dz <= 12) {
-      g.box(N_X0, N_EAVE, zN, N_X0 + 1, ry - 1, zS, oakPlank);
-      g.box(N_X1 - 1, N_EAVE, zN, N_X1, ry - 1, zS, oakPlank);
+    if (dz <= 19) {
+      g.box(N_X0, N_EAVE, zN, N_X0 + 2, ry - 1, zS, oakPlank);
+      g.box(N_X1 - 2, N_EAVE, zN, N_X1, ry - 1, zS, oakPlank);
     }
   }
-  g.box(N_X0 - 3, 50, nMidZ - 1, N_X1 + 3, 51, nMidZ + 1, bronzeGold);
-  g.box(MID_X - 2, 51, nMidZ - 2, MID_X + 2, 52, nMidZ + 2, copperCap);
+  g.box(N_X0 - 5, 80, nMidZ - 2, N_X1 + 5, 82, nMidZ + 2, bronzeGold);
+  g.box(MID_X - 3, 82, nMidZ - 3, MID_X + 3, 83, nMidZ + 3, copperCap);
 
   // North Main Stall Counter, Produce Crates, Barrels, Grain Sacks & Strongbox Base
-  g.box(N_X0 + 4, GRADE + 1, N_Z1 - 7, N_X1 - 4, GRADE + 9, N_Z1 - 2, oakBeam);
-  g.box(N_X0 + 3, GRADE + 10, N_Z1 - 8, N_X1 - 3, GRADE + 10, N_Z1 - 1, oakPlank);
-  // Display crates on counter
-  addProduceCrate(g, 26, GRADE + 11, N_Z1 - 7, 36, N_Z1 - 2, appleRed, cratePine, oakDark);
-  addProduceCrate(g, 39, GRADE + 11, N_Z1 - 7, 49, N_Z1 - 2, leafGreen, cratePine, oakDark);
-  addProduceCrate(g, 52, GRADE + 11, N_Z1 - 7, 62, N_Z1 - 2, ochreCloth, cratePine, oakDark);
-  addProduceCrate(g, 65, GRADE + 11, N_Z1 - 7, 75, N_Z1 - 2, appleRed, cratePine, oakDark);
-  // Back-of-stall oak barrels, grain sacks & iron-bound strongbox base (lid is kinetic node LID_NODE!)
-  addOakBarrel(g, 28, GRADE + 1, 17, oakPlank, cratePine, ironDark);
-  addOakBarrel(g, 36, GRADE + 1, 17, oakPlank, cratePine, ironDark);
-  addGrainSack(g, 46, GRADE + 1, 16, burlap, oakDark);
-  addGrainSack(g, 52, GRADE + 1, 17, burlap, oakDark);
-  addGrainSack(g, 58, GRADE + 1, 16, burlap, oakDark);
-  // Merchant Strongbox base (`x = 76..86, y = 4..10, z = 14..21`, hollow cavity for lid)
-  g.box(76, GRADE + 1, 14, 86, GRADE + 7, 21, oakDark);
-  g.box(76, GRADE + 1, 14, 86, GRADE + 2, 21, ironDark);
-  g.box(76, GRADE + 6, 14, 86, GRADE + 7, 21, ironDark);
-  g.box(80, GRADE + 4, 21, 82, GRADE + 6, 22, bronzeGold);
-  // North stall warm hanging night lanterns (`emissive_glow` 3x3x3)
-  for (const lx of [34, 78]) {
-    g.box(lx, N_EAVE - 4, N_Z1 - 1, lx, N_EAVE - 1, N_Z1 - 1, ironDark);
-    g.box(lx - 1, N_EAVE - 7, N_Z1 - 2, lx + 1, N_EAVE - 5, N_Z1, 0xffcc66, 'emissive_glow');
-    g.box(lx - 1, N_EAVE - 4, N_Z1 - 2, lx + 1, N_EAVE - 4, N_Z1, bronzeGold);
+  g.box(N_X0 + 6, GRADE + 1, N_Z1 - 11, N_X1 - 6, GRADE + sc(9), N_Z1 - 3, oakBeam);
+  g.box(N_X0 + 5, GRADE + sc(10), N_Z1 - 13, N_X1 - 5, GRADE + sc(10) + 1, N_Z1 - 2, oakPlank);
+  addProduceCrate(g, sc(26), GRADE + sc(11), N_Z1 - 11, sc(36), N_Z1 - 3, appleRed, cratePine, oakDark);
+  addProduceCrate(g, sc(39), GRADE + sc(11), N_Z1 - 11, sc(49), N_Z1 - 3, leafGreen, cratePine, oakDark);
+  addProduceCrate(g, sc(52), GRADE + sc(11), N_Z1 - 11, sc(62), N_Z1 - 3, ochreCloth, cratePine, oakDark);
+  addProduceCrate(g, sc(65), GRADE + sc(11), N_Z1 - 11, sc(75), N_Z1 - 3, appleRed, cratePine, oakDark);
+  addOakBarrel(g, sc(28), GRADE + 1, sc(17), oakPlank, cratePine, ironDark);
+  addOakBarrel(g, sc(36), GRADE + 1, sc(17), oakPlank, cratePine, ironDark);
+  addGrainSack(g, sc(46), GRADE + 1, sc(16), burlap, oakDark);
+  addGrainSack(g, sc(52), GRADE + 1, sc(17), burlap, oakDark);
+  addGrainSack(g, sc(58), GRADE + 1, sc(16), burlap, oakDark);
+  // Merchant Strongbox base
+  g.box(sc(76), GRADE + 1, sc(14), sc(86), GRADE + sc(7), sc(21), oakDark);
+  g.box(sc(76), GRADE + 1, sc(14), sc(86), GRADE + 3, sc(21), ironDark);
+  g.box(sc(76), GRADE + sc(6), sc(14), sc(86), GRADE + sc(7), sc(21), ironDark);
+  g.box(sc(80), GRADE + sc(4), sc(21), sc(82), GRADE + sc(6), sc(22), bronzeGold);
+  // North stall warm hanging night lanterns
+  for (const lx of [sc(34), sc(78)]) {
+    g.box(lx, N_EAVE - 6, N_Z1 - 2, lx + 1, N_EAVE - 1, N_Z1 - 1, ironDark);
+    g.box(lx - 2, N_EAVE - 11, N_Z1 - 3, lx + 2, N_EAVE - 8, N_Z1, 0xffcc66, 'emissive_glow');
+    g.box(lx - 2, N_EAVE - 7, N_Z1 - 3, lx + 2, N_EAVE - 6, N_Z1, bronzeGold);
   }
-  // Rear banner hanger rods on north exterior
-  for (const bx of [36, 76]) {
-    g.box(bx - 3, 30, N_Z0 - 2, bx + 3, 30, N_Z0 - 1, ironDark);
+  for (const bx of [sc(36), sc(76)]) {
+    g.box(bx - 5, sc(30), N_Z0 - 3, bx + 5, sc(30) + 1, N_Z0 - 1, ironDark);
   }
 
-  // 4. Southwest Textile & Spice Stall (`x = 10..34, z = 44..74`, facing `+X`)
-  g.box(SW_X0, GRADE + 1, SW_Z0, SW_X0 + 2, 29, SW_Z1, oakPlank);
-  g.box(SW_X0, GRADE + 1, SW_Z0, SW_X0 + 2, GRADE + 9, SW_Z1, cobbleMid);
-  for (const sz of [SW_Z0 + 1, SW_Z0 + 15, SW_Z1 - 1]) {
-    g.box(SW_X0, GRADE + 1, sz - 1, SW_X0 + 2, 31, sz + 1, oakDark);
-    g.box(SW_X1 - 2, GRADE + 1, sz - 1, SW_X1, 27, sz + 1, oakDark);
-    g.box(SW_X0, 27, sz - 1, SW_X1, 28, sz + 1, oakBeam);
+  // 4. Southwest Textile & Spice Stall (`facing +X`)
+  g.box(SW_X0, GRADE + 1, SW_Z0, SW_X0 + 3, sc(29), SW_Z1, oakPlank);
+  g.box(SW_X0, GRADE + 1, SW_Z0, SW_X0 + 3, GRADE + sc(9), SW_Z1, cobbleMid);
+  for (const sz of [SW_Z0 + 2, SW_Z0 + sc(15), SW_Z1 - 2]) {
+    g.box(SW_X0, GRADE + 1, sz - 2, SW_X0 + 3, sc(31), sz + 2, oakDark);
+    g.box(SW_X1 - 3, GRADE + 1, sz - 2, SW_X1, sc(27), sz + 2, oakDark);
+    g.box(SW_X0, sc(27), sz - 2, SW_X1, sc(28) + 1, sz + 2, oakBeam);
   }
-  // Sloping solid Cobalt-and-Cream striped awning (`x = 8..37`, y sloping 33 -> 25)
-  for (let dx = 0; dx <= 28; dx += 1) {
-    const rx = 8 + dx;
-    const ry = 33 - Math.floor((dx * 8) / 28);
-    for (let sz = SW_Z0 - 2; sz <= SW_Z1 + 2; sz += 1) {
-      const stripe = Math.floor((sz - SW_Z0 + 4) / 5) % 2 === 0 ? cobaltCloth : creamCloth;
+  for (let dx = 0; dx <= 45; dx += 1) {
+    const rx = sc(8) + dx;
+    const ry = sc(33) - Math.floor((dx * 13) / 45);
+    for (let sz = SW_Z0 - 3; sz <= SW_Z1 + 3; sz += 1) {
+      const stripe = Math.floor((sz - SW_Z0 + 6) / 8) % 2 === 0 ? cobaltCloth : creamCloth;
       g.box(rx, ry - 1, sz, rx, ry, sz, stripe);
     }
   }
-  // Textile counter, stacked cloth bolts & glazed spice display vitrine (`glassPanes` #3)
-  g.box(SW_X1 - 8, GRADE + 1, SW_Z0 + 3, SW_X1 - 2, GRADE + 9, SW_Z1 - 3, oakBeam);
-  g.box(SW_X1 - 9, GRADE + 10, SW_Z0 + 2, SW_X1 - 1, GRADE + 10, SW_Z1 - 2, oakPlank);
-  // Stacked cloth bolts (crimson, cobalt, ochre, plum)
-  g.box(SW_X1 - 8, GRADE + 11, 49, SW_X1 - 3, GRADE + 13, 53, crimsonCloth);
-  g.box(SW_X1 - 8, GRADE + 11, 55, SW_X1 - 3, GRADE + 13, 59, cobaltCloth);
-  g.box(SW_X1 - 7, GRADE + 14, 52, SW_X1 - 3, GRADE + 16, 56, ochreCloth);
-  g.box(SW_X1 - 8, GRADE + 11, 61, SW_X1 - 3, GRADE + 13, 65, plumCloth);
-  // Glazed spice vitrine frame (`z = 66..71`, glass facing +X)
-  g.box(SW_X1 - 8, GRADE + 11, 66, SW_X1 - 2, GRADE + 18, 71, oakDark);
-  g.clearBox(SW_X1 - 7, GRADE + 12, 67, SW_X1 - 1, GRADE + 17, 70);
-  g.box(SW_X1 - 6, GRADE + 12, 68, SW_X1 - 4, GRADE + 14, 69, terracotta);
-  glassRecords.push({ axis: 'x', x: SW_X1 - 1.5, y: GRADE + 15.0, z: 69.0, w: 0.45, h: 0.6 });
+  g.box(SW_X1 - sc(8), GRADE + 1, SW_Z0 + 5, SW_X1 - 3, GRADE + sc(9), SW_Z1 - 5, oakBeam);
+  g.box(SW_X1 - sc(9), GRADE + sc(10), SW_Z0 + 3, SW_X1 - 2, GRADE + sc(10) + 1, SW_Z1 - 3, oakPlank);
+  g.box(SW_X1 - sc(8), GRADE + sc(11), sc(49), SW_X1 - sc(3), GRADE + sc(13), sc(53), crimsonCloth);
+  g.box(SW_X1 - sc(8), GRADE + sc(11), sc(55), SW_X1 - sc(3), GRADE + sc(13), sc(59), cobaltCloth);
+  g.box(SW_X1 - sc(7), GRADE + sc(14), sc(52), SW_X1 - sc(3), GRADE + sc(16), sc(56), ochreCloth);
+  g.box(SW_X1 - sc(8), GRADE + sc(11), sc(61), SW_X1 - sc(3), GRADE + sc(13), sc(65), plumCloth);
+  // Glazed spice vitrine frame (`glassPanes` #3)
+  g.box(SW_X1 - sc(8), GRADE + sc(11), sc(66), SW_X1 - 3, GRADE + sc(18), sc(71), oakDark);
+  g.clearBox(SW_X1 - sc(7), GRADE + sc(12), sc(67), SW_X1 - 2, GRADE + sc(17), sc(70));
+  g.box(SW_X1 - sc(6), GRADE + sc(12), sc(68), SW_X1 - sc(4), GRADE + sc(14), sc(69), terracotta);
+  glassRecords.push({ axis: 'x', x: SW_X1 - 2.4, y: GRADE + 15.0 * S, z: 69.0 * S, w: 0.45, h: 0.6 });
 
-  // 5. Southeast Provisions, Pottery & Rinse-Basin Stall (`x = 78..102, z = 44..74`, facing `-X`)
-  g.box(SE_X1 - 2, GRADE + 1, SE_Z0, SE_X1, 29, SE_Z1, oakPlank);
-  g.box(SE_X1 - 2, GRADE + 1, SE_Z0, SE_X1, GRADE + 9, SE_Z1, cobbleMid);
-  for (const sz of [SE_Z0 + 1, SE_Z0 + 15, SE_Z1 - 1]) {
-    g.box(SE_X1 - 2, GRADE + 1, sz - 1, SE_X1, 31, sz + 1, oakDark);
-    g.box(SE_X0, GRADE + 1, sz - 1, SE_X0 + 2, 27, sz + 1, oakDark);
-    g.box(SE_X0, 27, sz - 1, SE_X1, 28, sz + 1, oakBeam);
+  // 5. Southeast Provisions, Pottery & Rinse-Basin Stall (`facing -X`)
+  g.box(SE_X1 - 3, GRADE + 1, SE_Z0, SE_X1, sc(29), SE_Z1, oakPlank);
+  g.box(SE_X1 - 3, GRADE + 1, SE_Z0, SE_X1, GRADE + sc(9), SE_Z1, cobbleMid);
+  for (const sz of [SE_Z0 + 2, SE_Z0 + sc(15), SE_Z1 - 2]) {
+    g.box(SE_X1 - 3, GRADE + 1, sz - 2, SE_X1, sc(31), sz + 2, oakDark);
+    g.box(SE_X0, GRADE + 1, sz - 2, SE_X0 + 3, sc(27), sz + 2, oakDark);
+    g.box(SE_X0, sc(27), sz - 2, SE_X1, sc(28) + 1, sz + 2, oakBeam);
   }
-  // Sloping solid Ochre-and-Crimson striped awning (`x = 75..104`, y sloping 25 -> 33)
-  for (let dx = 0; dx <= 28; dx += 1) {
-    const rx = 104 - dx;
-    const ry = 33 - Math.floor((dx * 8) / 28);
-    for (let sz = SE_Z0 - 2; sz <= SE_Z1 + 2; sz += 1) {
-      const stripe = Math.floor((sz - SE_Z0 + 4) / 5) % 2 === 0 ? ochreCloth : crimsonCloth;
+  for (let dx = 0; dx <= 45; dx += 1) {
+    const rx = sc(104) - dx;
+    const ry = sc(33) - Math.floor((dx * 13) / 45);
+    for (let sz = SE_Z0 - 3; sz <= SE_Z1 + 3; sz += 1) {
+      const band = Math.floor((sz - SE_Z0 + 6) / 8) % 3;
+      const stripe = band === 0 ? ochreCloth : (band === 1 ? crimsonCloth : ochreWarm);
       g.box(rx, ry - 1, sz, rx, ry, sz, stripe);
     }
   }
-  // Carved Bluestone Fresh-Goods Rinse Basin (`x = 80..94, z = 46..56`, dry cavity, zero static water!)
-  g.box(POOL_X0 - 1, GRADE + 1, POOL_Z0 - 1, POOL_X1 + 1, POOL_RIM_Y, POOL_Z1 + 1, bluestone);
-  g.box(POOL_X0 - 1, POOL_RIM_Y, POOL_Z0 - 1, POOL_X1 + 1, POOL_RIM_Y, POOL_Z1 + 1, stoneTrim);
-  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 2, POOL_Z1);
-  // Bronze rinse standpipe & spout on east rim (`x = 94..96, z = 50..52, y = 4..16`)
-  g.box(94, GRADE + 1, 50, 96, 15, 52, ironDark);
-  g.box(91, 14, 50, 95, 15, 52, bronzeGold);
-  // Pottery counter & glazed provisions vitrine (`z = 59..71`, `glassPanes` #4)
-  g.box(SE_X0 + 2, GRADE + 1, 59, SE_X0 + 8, GRADE + 9, SE_Z1 - 3, oakBeam);
-  g.box(SE_X0 + 1, GRADE + 10, 58, SE_X0 + 9, GRADE + 10, SE_Z1 - 2, oakPlank);
-  addPotteryJar(g, SE_X0 + 5, GRADE + 11, 61, terracotta, glazedBlue);
-  addPotteryJar(g, SE_X0 + 5, GRADE + 11, 69, terracotta, terracotta);
-  g.box(SE_X0 + 2, GRADE + 11, 63, SE_X0 + 8, GRADE + 18, 67, oakDark);
-  g.clearBox(SE_X0 + 1, GRADE + 12, 64, SE_X0 + 7, GRADE + 17, 66);
-  g.box(SE_X0 + 4, GRADE + 12, 64, SE_X0 + 6, GRADE + 14, 66, cratePine);
-  glassRecords.push({ axis: 'x', x: SE_X0 + 1.5, y: GRADE + 15.0, z: 65.5, w: 0.4, h: 0.6 });
+  // Carved Bluestone Fresh-Goods Rinse Basin (dry cavity, zero static water!)
+  g.box(POOL_X0 - 2, GRADE + 1, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y, POOL_Z1 + 2, bluestone);
+  g.box(POOL_X0 - 2, POOL_RIM_Y, POOL_Z0 - 2, POOL_X1 + 2, POOL_RIM_Y + 1, POOL_Z1 + 2, stoneTrim);
+  g.clearBox(POOL_X0, POOL_FLOOR_Y + 1, POOL_Z0, POOL_X1, POOL_RIM_Y + 3, POOL_Z1);
+  // Bronze rinse standpipe & spout on east rim
+  g.box(sc(94), GRADE + 1, sc(50), sc(96), sc(15), sc(52), ironDark);
+  g.box(sc(91), sc(14), sc(50), sc(95), sc(15), sc(52), bronzeGold);
+  // Pottery counter & glazed provisions vitrine (`glassPanes` #4)
+  g.box(SE_X0 + 3, GRADE + 1, sc(59), SE_X0 + sc(8), GRADE + sc(9), SE_Z1 - 5, oakBeam);
+  g.box(SE_X0 + 2, GRADE + sc(10), sc(58), SE_X0 + sc(9), GRADE + sc(10) + 1, SE_Z1 - 3, oakPlank);
+  addPotteryJar(g, SE_X0 + sc(5), GRADE + sc(11), sc(61), terracotta, glazedBlue);
+  addPotteryJar(g, SE_X0 + sc(5), GRADE + sc(11), sc(69), terracotta, terracotta);
+  g.box(SE_X0 + 3, GRADE + sc(11), sc(63), SE_X0 + sc(8), GRADE + sc(18), sc(67), oakDark);
+  g.clearBox(SE_X0 + 2, GRADE + sc(12), sc(64), SE_X0 + sc(7), GRADE + sc(17), sc(66));
+  g.box(SE_X0 + sc(4), GRADE + sc(12), sc(64), SE_X0 + sc(6), GRADE + sc(14), sc(66), cratePine);
+  glassRecords.push({ axis: 'x', x: SE_X0 + 2.4, y: GRADE + 15.0 * S, z: 65.5 * S, w: 0.4, h: 0.6 });
 
-  // 6. Central Market Standard Post, Tariff Notice Board & Night Lanterns (`x = 56, z = 56`)
-  g.box(POST_X - 4, GRADE + 1, POST_Z - 4, POST_X + 4, GRADE + 5, POST_Z + 4, cobbleMid);
-  g.box(POST_X - 5, GRADE + 5, POST_Z - 5, POST_X + 5, GRADE + 6, POST_Z + 5, stoneTrim);
-  g.box(POST_X - 1, GRADE + 7, POST_Z - 1, POST_X + 1, 41, POST_Z + 1, oakDark);
-  // Tariff Notice Board mounted on south face of standard post (`y = 14..24`)
-  g.box(POST_X - 5, 14, POST_Z + 2, POST_X + 5, 24, POST_Z + 3, oakBeam);
-  g.box(POST_X - 4, 15, POST_Z + 3, POST_X + 4, 23, POST_Z + 3, plasterWarm);
-  g.box(POST_X - 3, 21, POST_Z + 3, POST_X + 3, 21, POST_Z + 3, crimsonCloth);
-  // Crossbar for weigh scale & twin night lanterns (`y = 32..39`)
-  g.box(POST_X - 8, 35, POST_Z - 1, POST_X + 8, 36, POST_Z + 1, ironDark);
-  for (const lx of [POST_X - 7, POST_X + 7]) {
-    g.box(lx - 1, 34, POST_Z - 1, lx + 1, 34, POST_Z + 1, bronzeGold);
-    g.box(lx - 1, 31, POST_Z - 1, lx + 1, 33, POST_Z + 1, 0xffcc66, 'emissive_glow');
-    g.box(lx - 1, 30, POST_Z - 1, lx + 1, 30, POST_Z + 1, ironDark);
+  // 6. Central Market Standard Post, Tariff Notice Board & Night Lanterns
+  g.box(POST_X - 6, GRADE + 1, POST_Z - 6, POST_X + 6, GRADE + 8, POST_Z + 6, cobbleMid);
+  g.box(POST_X - 8, GRADE + 8, POST_Z - 8, POST_X + 8, GRADE + 10, POST_Z + 8, stoneTrim);
+  g.box(POST_X - 2, GRADE + 11, POST_Z - 2, POST_X + 2, sc(41), POST_Z + 2, oakDark);
+  // Tariff Notice Board mounted on south face of standard post
+  g.box(POST_X - 8, sc(14), POST_Z + 3, POST_X + 8, sc(24), POST_Z + 5, oakBeam);
+  g.box(POST_X - 6, sc(15), POST_Z + 5, POST_X + 6, sc(23), POST_Z + 5, plasterWarm);
+  g.box(POST_X - 5, sc(21), POST_Z + 5, POST_X + 5, sc(21) + 1, POST_Z + 5, crimsonCloth);
+  // Crossbar for weigh scale & twin night lanterns
+  g.box(POST_X - 13, sc(35), POST_Z - 2, POST_X + 13, sc(36) + 1, POST_Z + 2, ironDark);
+  for (const lx of [POST_X - 11, POST_X + 11]) {
+    g.box(lx - 2, sc(34), POST_Z - 2, lx + 2, sc(34) + 1, POST_Z + 2, bronzeGold);
+    g.box(lx - 1, sc(31), POST_Z - 1, lx + 2, sc(33), POST_Z + 2, 0xffcc66, 'emissive_glow');
+    g.box(lx - 2, sc(30), POST_Z - 2, lx + 2, sc(30) + 1, POST_Z + 2, ironDark);
   }
-  g.box(POST_X - 2, 41, POST_Z - 2, POST_X + 2, 43, POST_Z + 2, copperCap);
-  g.box(POST_X - 1, 44, POST_Z - 1, POST_X + 1, 45, POST_Z + 1, bronzeGold);
+  g.box(POST_X - 3, sc(41), POST_Z - 3, POST_X + 3, sc(43), POST_Z + 3, copperCap);
+  g.box(POST_X - 2, sc(44), POST_Z - 2, POST_X + 2, sc(45), POST_Z + 2, bronzeGold);
 
   // Align all dynamic channels & kinetic pivots to exact occupied voxel bounds midpoint
   const { cx, cz, minY } = measureOccupied(g);
@@ -603,14 +630,14 @@ export function build(id = entryId, ctx = {}) {
 
   // 8 Market Banners, Valances & Guild Pennants (`clothParts`, pin: 'top')
   const clothSpecs = [
-    { id: 'arch_west_pennant', axis: 'z', x: MID_X - 19, y: GRADE + 28, z: ARCH_Z + 3, w: 0.55, h: 1.45, tint: 0xa63129, phase: 0.0 },
-    { id: 'arch_east_pennant', axis: 'z', x: MID_X + 19, y: GRADE + 28, z: ARCH_Z + 3, w: 0.55, h: 1.45, tint: 0xd1942e, phase: 0.6 },
-    { id: 'north_stall_valance_w', axis: 'z', x: 38, y: N_EAVE - 2, z: N_Z1 + 1, w: 1.8, h: 0.55, tint: 0xa63129, phase: 1.2 },
-    { id: 'north_stall_valance_e', axis: 'z', x: 74, y: N_EAVE - 2, z: N_Z1 + 1, w: 1.8, h: 0.55, tint: 0xe8dac0, phase: 1.8 },
-    { id: 'sw_stall_drape', axis: 'x', x: SW_X1 + 2, y: 24, z: 59, w: 1.6, h: 0.55, tint: 0x2f5a87, phase: 2.4 },
-    { id: 'se_stall_drape', axis: 'x', x: SE_X0 - 2, y: 24, z: 62, w: 1.4, h: 0.55, tint: 0xd1942e, phase: 3.0 },
-    { id: 'rear_west_banner', axis: 'z', x: 36, y: 29, z: N_Z0 - 2, w: 0.65, h: 1.5, tint: 0xa63129, phase: 3.6 },
-    { id: 'rear_east_banner', axis: 'z', x: 76, y: 29, z: N_Z0 - 2, w: 0.65, h: 1.5, tint: 0x2f5a87, phase: 4.2 },
+    { id: 'arch_west_pennant', axis: 'z', x: MID_X - sc(19), y: GRADE + sc(28), z: ARCH_Z + 5, w: 0.55, h: 1.45, tint: 0xa63129, phase: 0.0 },
+    { id: 'arch_east_pennant', axis: 'z', x: MID_X + sc(19), y: GRADE + sc(28), z: ARCH_Z + 5, w: 0.55, h: 1.45, tint: 0xd1942e, phase: 0.6 },
+    { id: 'north_stall_valance_w', axis: 'z', x: sc(38), y: N_EAVE - 3, z: N_Z1 + 2, w: 1.8, h: 0.55, tint: 0xa63129, phase: 1.2 },
+    { id: 'north_stall_valance_e', axis: 'z', x: sc(74), y: N_EAVE - 3, z: N_Z1 + 2, w: 1.8, h: 0.55, tint: 0xe8dac0, phase: 1.8 },
+    { id: 'sw_stall_drape', axis: 'x', x: SW_X1 + 3, y: sc(24), z: sc(59), w: 1.6, h: 0.55, tint: 0x2f5a87, phase: 2.4 },
+    { id: 'se_stall_drape', axis: 'x', x: SE_X0 - 3, y: sc(24), z: sc(62), w: 1.4, h: 0.55, tint: 0xd1942e, phase: 3.0 },
+    { id: 'rear_west_banner', axis: 'z', x: sc(36), y: sc(29), z: N_Z0 - 3, w: 0.65, h: 1.5, tint: 0xa63129, phase: 3.6 },
+    { id: 'rear_east_banner', axis: 'z', x: sc(76), y: sc(29), z: N_Z0 - 3, w: 0.65, h: 1.5, tint: 0x2f5a87, phase: 4.2 },
   ];
   const clothParts = Object.freeze(
     clothSpecs.map((b) =>
@@ -653,43 +680,41 @@ export function build(id = entryId, ctx = {}) {
       Object.freeze({
         id: 'rinse_standpipe_pour',
         kind: 'pour',
-        source: Object.freeze([toX(91), toY(14), toZ(51)]),
+        source: Object.freeze([toX(sc(91)), toY(sc(14)), toZ(sc(51))]),
         receiver: 'market_rinse_basin',
-        landingXZ: Object.freeze([toX(89), toZ(51)]),
+        landingXZ: Object.freeze([toX(sc(89)), toZ(sc(51))]),
         widthM: 0.14,
       }),
     ]),
   });
 
-  // 7. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0)
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
+  // 7. Build 3 Real Separable Kinetic Sub-Meshes (scaled S=1.6, localMinY === 0)
+  // Sub-mesh A: Swinging Brass Market Weigh-Scale Beam & Hanging Pans (26x16x6)
+  const scaleGrid = new VoxelCraftGrid(26, 16, 6, { voxelSizeMeters: VS });
+  scaleGrid.box(11, 11, 2, 13, 15, 3, ironDark);
+  scaleGrid.box(2, 11, 2, 23, 13, 3, bronzeGold);
+  scaleGrid.box(3, 3, 2, 4, 10, 3, ironDark);
+  scaleGrid.box(21, 3, 2, 22, 10, 3, ironDark);
+  scaleGrid.box(0, 0, 0, 7, 2, 5, bronzeGold);
+  scaleGrid.box(18, 0, 0, 25, 2, 5, bronzeGold);
+  const scalePivot = Object.freeze([toX(POST_X), toY(sc(27)), toZ(POST_Z + 5)]);
 
-  // Sub-mesh A: Swinging Brass Market Weigh-Scale Beam & Hanging Pans (16x10x4)
-  const scaleGrid = new VoxelCraftGrid(16, 10, 4, { voxelSizeMeters: VS });
-  scaleGrid.box(7, 7, 1, 8, 9, 2, ironDark);
-  scaleGrid.box(1, 7, 1, 14, 8, 2, bronzeGold);
-  scaleGrid.box(2, 2, 1, 2, 6, 2, ironDark);
-  scaleGrid.box(13, 2, 1, 13, 6, 2, ironDark);
-  scaleGrid.box(0, 0, 0, 4, 1, 3, bronzeGold);
-  scaleGrid.box(11, 0, 0, 15, 1, 3, bronzeGold);
-  const scalePivot = Object.freeze([toX(POST_X), toY(27), toZ(POST_Z + 3)]);
+  // Sub-mesh B: Operable Hinged Iron-Bound Strongbox Lid (18x5x13)
+  const lidGrid = new VoxelCraftGrid(18, 5, 13, { voxelSizeMeters: VS });
+  lidGrid.box(0, 0, 0, 17, 2, 12, oakDark);
+  lidGrid.box(2, 3, 2, 15, 4, 10, oakBeam);
+  lidGrid.box(0, 0, 0, 2, 4, 12, ironDark);
+  lidGrid.box(15, 0, 0, 17, 4, 12, ironDark);
+  lidGrid.box(7, 0, 11, 10, 2, 12, bronzeGold);
+  const lidPivot = Object.freeze([toX(sc(81)), toY(GRADE + sc(8)), toZ(17.5 * S)]);
 
-  // Sub-mesh B: Operable Hinged Iron-Bound Strongbox Lid (11x3x8)
-  const lidGrid = new VoxelCraftGrid(11, 3, 8, { voxelSizeMeters: VS });
-  lidGrid.box(0, 0, 0, 10, 1, 7, oakDark);
-  lidGrid.box(1, 2, 1, 9, 2, 6, oakBeam);
-  lidGrid.box(0, 0, 0, 1, 2, 7, ironDark);
-  lidGrid.box(9, 0, 0, 10, 2, 7, ironDark);
-  lidGrid.box(4, 0, 7, 6, 1, 7, bronzeGold);
-  const lidPivot = Object.freeze([toX(81), toY(GRADE + 8), toZ(17.5)]);
-
-  // Sub-mesh C: Wind-Reactive Market Crest Weathervane atop North Stall Ridge (12x10x4)
-  const vaneGrid = new VoxelCraftGrid(12, 10, 4, { voxelSizeMeters: VS });
-  vaneGrid.box(5, 0, 1, 6, 9, 2, ironDark);
-  vaneGrid.box(0, 6, 1, 11, 7, 2, bronzeGold);
-  vaneGrid.box(0, 5, 1, 3, 8, 2, copperCap);
-  vaneGrid.box(9, 5, 1, 11, 8, 2, bronzeGold);
-  const vanePivot = Object.freeze([toX(MID_X), toY(52), toZ(nMidZ)]);
+  // Sub-mesh C: Wind-Reactive Market Crest Weathervane atop North Stall Ridge (20x16x6)
+  const vaneGrid = new VoxelCraftGrid(20, 16, 6, { voxelSizeMeters: VS });
+  vaneGrid.box(8, 0, 2, 10, 15, 3, ironDark);
+  vaneGrid.box(0, 10, 2, 18, 12, 3, bronzeGold);
+  vaneGrid.box(0, 8, 2, 5, 13, 3, copperCap);
+  vaneGrid.box(14, 8, 2, 18, 13, 3, bronzeGold);
+  const vanePivot = Object.freeze([toX(MID_X), toY(83), toZ(nMidZ)]);
 
   const resolvedKineticParts = Object.freeze([
     Object.freeze({ ...kineticParts[0], pivot: scalePivot }),

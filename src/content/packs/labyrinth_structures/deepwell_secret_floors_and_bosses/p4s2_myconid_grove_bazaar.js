@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/p4s2_myconid_grove_bazaar.js
- * Phase 4 (Wave P4B31) Building Upgrade:
+ * Phase 4 (Wave P4B31) Building Upgrade (Unified Variant B 0.0625m Architectural Relief Upgrade):
  * `c9_dws_enc_myconid_grove_bazaar` (地底菌林小市 / Myconid Grove Underground Bazaar Pavilion).
  * Pack: `pack_c9_deepwell_secret_floors_and_bosses`.
  *
@@ -8,6 +8,7 @@
  */
 
 import { Vector3, Quaternion, Euler } from 'three';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -24,25 +25,25 @@ export const ASSET_META = Object.freeze({
     tags: Object.freeze(['labyrinth_structures', 'c9_lost_enclave', 'barter_market', 'spore_grove']),
 });
 
-const VS = 0.1;
-const GRID_W = 112;
-const GRID_H = 104;
-const GRID_D = 112;
+const VS = 0.0625;
+const GRID_W = 180;
+const GRID_H = 166;
+const GRID_D = 180;
 
-// Exact occupied footprint envelope: X = 10..101 (9.2m), Z = 10..101 (9.2m)
-const ENV_X0 = 10;
-const ENV_X1 = 101;
-const ENV_Z0 = 10;
-const ENV_Z1 = 101;
-const BODY_X0 = 22;
-const BODY_X1 = 89;
-const BODY_Z0 = 22;
-const BODY_Z1 = 89;
+// Exact occupied footprint envelope: X = 16..162 (9.1875m), Z = 16..162 (9.1875m)
+const ENV_X0 = 16;
+const ENV_X1 = 162;
+const ENV_Z0 = 16;
+const ENV_Z1 = 162;
+const BODY_X0 = 35;
+const BODY_X1 = 142;
+const BODY_Z0 = 35;
+const BODY_Z1 = 142;
 const GRADE = 0;
-const FLOOR1 = 4;
-const PLATE = 38;
-const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 56.0
-const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 56.0
+const FLOOR1 = 6;
+const PLATE = 61;
+const OCC_MID_X = (ENV_X0 + ENV_X1 + 1) * 0.5; // 89.5
+const OCC_MID_Z = (ENV_Z0 + ENV_Z1 + 1) * 0.5; // 89.5
 
 const wx = (vx) => Number(((vx + 0.5 - OCC_MID_X) * VS).toFixed(4));
 const wy = (vy) => Number(((vy - GRADE) * VS).toFixed(4));
@@ -55,6 +56,7 @@ const VANE_NODE = 'bazaar_roof_spore_vane';
 const PALETTE = Object.freeze({
     stoneDark: 0x3b4240,
     stoneMid: 0x565f5c,
+    stoneWarm: 0x67706c,
     stoneLight: 0x77807c,
     stoneJoint: 0x2e3533,
     mossStone: 0x436149,
@@ -62,11 +64,15 @@ const PALETTE = Object.freeze({
     fungalWoodDark: 0x4a3630,
     fungalWoodMid: 0x6b4f45,
     fungalPlaster: 0x8f8878,
+    fungalPlasterWarm: 0x9b9382,
     fungalStalk: 0xc2b69b,
     gillCream: 0xd9cfa8,
+    gillWarm: 0xcfc297,
     capPlum: 0x5c3663,
+    capPlumMid: 0x502e57,
     capPlumDark: 0x45274b,
     capTeal: 0x34696e,
+    capTealDeep: 0x29565b,
     capTealBright: 0x46888d,
     capSpot: 0x8ad4cf,
     basketWicker: 0xa68353,
@@ -121,11 +127,11 @@ export const interiorMeta = Object.freeze({
     plan: facadePlan,
     storyHeightsMeters: Object.freeze([Number(((PLATE - FLOOR1) * VS).toFixed(4))]),
     door: Object.freeze({
-        x: wx(55.5),
+        x: wx(88.5),
         y: wy(FLOOR1),
         z: wz(BODY_Z1),
-        widthMeters: Number((20 * VS).toFixed(4)),
-        heightMeters: Number((25 * VS).toFixed(4)),
+        widthMeters: Number((32 * VS).toFixed(4)),
+        heightMeters: Number((40 * VS).toFixed(4)),
     }),
     rooms: Object.freeze([
         Object.freeze({
@@ -134,10 +140,10 @@ export const interiorMeta = Object.freeze({
             story: 1,
             floorY: wy(FLOOR1),
             bounds: Object.freeze({
-                minX: wx(BODY_X0 + 3),
-                maxX: wx(BODY_X1 - 3),
-                minZ: wz(BODY_Z0 + 3),
-                maxZ: wz(BODY_Z1 - 3),
+                minX: wx(BODY_X0 + 5),
+                maxX: wx(BODY_X1 - 5),
+                minZ: wz(BODY_Z0 + 5),
+                maxZ: wz(BODY_Z1 - 5),
             }),
         }),
     ]),
@@ -151,14 +157,14 @@ export const furnishingMeta = Object.freeze({
         slots: 16,
     }),
     interactionSockets: Object.freeze([
-        makeSocket('sock_bazaar_door', '南侧石拱菌市正门', [wx(55.5), wy(FLOOR1), wz(95)], [wx(55.5), wy(FLOOR1), wz(89)], [wx(55.5), wy(FLOOR1), wz(80)]),
-        makeSocket('sock_barter_counter', '蕈人药师易物长台', [wx(55.5), wy(FLOOR1), wz(52)], [wx(55.5), wy(12), wz(43)], [wx(55.5), wy(FLOOR1), wz(55)]),
-        makeSocket('sock_dew_basin', '西侧菌丝净水露槽', [wx(15), wy(FLOOR1), wz(76)], [wx(15), wy(6), wz(55.5)], [wx(15), wy(FLOOR1), wz(80)]),
-        makeSocket('sock_fungal_stool', '伞菌木凳客座', [wx(45), wy(FLOOR1), wz(59)], [wx(45), wy(8), wz(54)], [wx(45), wy(FLOOR1), wz(62)]),
-        makeSocket('sock_supply_crates', '藤编干菌补给箱', [wx(76), wy(FLOOR1), wz(56)], [wx(81), wy(10), wz(56)], [wx(74), wy(FLOOR1), wz(58)]),
-        makeSocket('sock_hanging_sign', '门廊夜光菌纹招牌', [wx(72), wy(FLOOR1), wz(95)], [wx(72), wy(27), wz(93)], [wx(72), wy(FLOOR1), wz(97)], SIGN_NODE),
-        makeSocket('sock_spore_windchime', '西檐荧光孢子风铃', [wx(39), wy(FLOOR1), wz(95)], [wx(39), wy(30), wz(92)], [wx(39), wy(FLOOR1), wz(97)], CHIME_NODE),
-        makeSocket('sock_roof_spore_vane', '菌盖顶风向孢子转轮', [wx(55.5), wy(FLOOR1), wz(95)], [wx(55.5), wy(93), wz(55.5)], [wx(55.5), wy(FLOOR1), wz(97)], VANE_NODE),
+        makeSocket('sock_bazaar_door', '南侧石拱菌市正门', [wx(88.5), wy(FLOOR1), wz(152)], [wx(88.5), wy(FLOOR1), wz(142)], [wx(88.5), wy(FLOOR1), wz(128)]),
+        makeSocket('sock_barter_counter', '蕈人药师易物长台', [wx(88.5), wy(FLOOR1), wz(83)], [wx(88.5), wy(19), wz(69)], [wx(88.5), wy(FLOOR1), wz(88)]),
+        makeSocket('sock_dew_basin', '西侧菌丝净水露槽', [wx(24), wy(FLOOR1), wz(122)], [wx(24), wy(10), wz(88.5)], [wx(24), wy(FLOOR1), wz(128)]),
+        makeSocket('sock_fungal_stool', '伞菌木凳客座', [wx(72), wy(FLOOR1), wz(94)], [wx(72), wy(13), wz(86)], [wx(72), wy(FLOOR1), wz(99)]),
+        makeSocket('sock_supply_crates', '藤编干菌补给箱', [wx(122), wy(FLOOR1), wz(90)], [wx(130), wy(16), wz(90)], [wx(118), wy(FLOOR1), wz(93)]),
+        makeSocket('sock_hanging_sign', '门廊夜光菌纹招牌', [wx(115), wy(FLOOR1), wz(152)], [wx(115), wy(43), wz(149)], [wx(115), wy(FLOOR1), wz(155)], SIGN_NODE),
+        makeSocket('sock_spore_windchime', '西檐荧光孢子风铃', [wx(62), wy(FLOOR1), wz(152)], [wx(62), wy(48), wz(147)], [wx(62), wy(FLOOR1), wz(155)], CHIME_NODE),
+        makeSocket('sock_roof_spore_vane', '菌盖顶风向孢子转轮', [wx(88.5), wy(FLOOR1), wz(152)], [wx(88.5), wy(149), wz(88.5)], [wx(88.5), wy(FLOOR1), wz(155)], VANE_NODE),
     ]),
 });
 
@@ -169,7 +175,7 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([1, 0, 0]),
         amplitude: 0.14,
         speed: 1.3,
-        pivot: Object.freeze([wx(72), wy(31), wz(93)]),
+        pivot: Object.freeze([wx(115), wy(50), wz(149)]),
     }),
     Object.freeze({
         node: CHIME_NODE,
@@ -177,14 +183,14 @@ export const kineticParts = Object.freeze([
         axis: Object.freeze([0, 0, 1]),
         amplitude: 0.16,
         speed: 1.15,
-        pivot: Object.freeze([wx(39), wy(34.5), wz(92.5)]),
+        pivot: Object.freeze([wx(62), wy(55), wz(148)]),
     }),
     Object.freeze({
         node: VANE_NODE,
         mode: 'rotate',
         axis: Object.freeze([0, 1, 0]),
         speed: 0.65,
-        pivot: Object.freeze([wx(55.5), wy(93.5), wz(55.5)]),
+        pivot: Object.freeze([wx(88.5), wy(149.5), wz(88.5)]),
     }),
 ]);
 
@@ -195,26 +201,26 @@ export const atomicSpec = Object.freeze({
             id: 'door_bazaar_main',
             kind: 'door',
             socket: 'sock_bazaar_door',
-            at: Object.freeze([wx(55.5), wy(15), wz(89)]),
+            at: Object.freeze([wx(88.5), wy(24), wz(142)]),
         }),
         Object.freeze({
             id: 'station_barter_counter',
             kind: 'station',
             domain: 'alchemy',
             socket: 'sock_barter_counter',
-            at: Object.freeze([wx(55.5), wy(12), wz(43)]),
+            at: Object.freeze([wx(88.5), wy(19), wz(69)]),
         }),
         Object.freeze({
             id: 'water_mycelium_dew_basin',
             kind: 'water',
             socket: 'sock_dew_basin',
-            at: Object.freeze([wx(15), wy(5.5), wz(55.5)]),
+            at: Object.freeze([wx(24), wy(9), wz(88.5)]),
         }),
         Object.freeze({
             id: 'seat_fungal_stool',
             kind: 'seat',
             socket: 'sock_fungal_stool',
-            at: Object.freeze([wx(45), wy(8), wz(54)]),
+            at: Object.freeze([wx(72), wy(13), wz(86)]),
         }),
         Object.freeze({
             id: 'storage_spore_crates',
@@ -222,61 +228,57 @@ export const atomicSpec = Object.freeze({
             slots: 16,
             accepts: Object.freeze(['herb', 'potion', 'food', 'reagent']),
             socket: 'sock_supply_crates',
-            at: Object.freeze([wx(81), wy(10), wz(56)]),
+            at: Object.freeze([wx(130), wy(16), wz(90)]),
         }),
         Object.freeze({
             id: 'control_hanging_sign',
             kind: 'control',
             socket: 'sock_hanging_sign',
             node: SIGN_NODE,
-            at: Object.freeze([wx(72), wy(27), wz(93)]),
+            at: Object.freeze([wx(115), wy(43), wz(149)]),
         }),
         Object.freeze({
             id: 'control_spore_windchime',
             kind: 'control',
             socket: 'sock_spore_windchime',
             node: CHIME_NODE,
-            at: Object.freeze([wx(39), wy(30), wz(92.5)]),
+            at: Object.freeze([wx(62), wy(48), wz(148)]),
         }),
         Object.freeze({
             id: 'control_roof_spore_vane',
             kind: 'control',
             socket: 'sock_roof_spore_vane',
             node: VANE_NODE,
-            at: Object.freeze([wx(55.5), wy(93.5), wz(55.5)]),
+            at: Object.freeze([wx(88.5), wy(149.5), wz(88.5)]),
         }),
     ]),
 });
 
 export const glassPanes = Object.freeze([
     // +Z Front flanking showcase windows
-    Object.freeze({ position: Object.freeze([wx(33.5), wy(20), wz(88)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(77.5), wy(20), wz(88)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(53.5), wy(32), wz(141)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(124), wy(32), wz(141)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, 0, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
     // -Z Rear apothecary windows
-    Object.freeze({ position: Object.freeze([wx(36.5), wy(22), wz(23)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8f2, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(74.5), wy(22), wz(23)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8f2, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(58.5), wy(35), wz(37)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8f2, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(119), wy(35), wz(37)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xb6e8f2, opacity: 0.44 }),
     // -X West facade windows
-    Object.freeze({ position: Object.freeze([wx(23), wy(22), wz(36.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(23), wy(22), wz(74.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(37), wy(35), wz(58.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(37), wy(35), wz(119)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, -Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
     // +X East facade windows
-    Object.freeze({ position: Object.freeze([wx(88), wy(22), wz(36.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
-    Object.freeze({ position: Object.freeze([wx(88), wy(22), wz(74.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(141), wy(35), wz(58.5)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
+    Object.freeze({ position: Object.freeze([wx(141), wy(35), wz(119)]), size: Object.freeze([1.15, 1.15]), rotation: Object.freeze([0, Math.PI / 2, 0]), tint: 0x8ae8ff, opacity: 0.44 }),
     // Clerestory cap-drum glowing vents (+Z and -Z)
-    Object.freeze({ position: Object.freeze([wx(55.5), wy(70), wz(74.5)]), size: Object.freeze([1.1, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xc49eff, opacity: 0.5 }),
-    Object.freeze({ position: Object.freeze([wx(55.5), wy(70), wz(36.5)]), size: Object.freeze([1.1, 0.7]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xc49eff, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(88.5), wy(112), wz(119)]), size: Object.freeze([1.1, 0.7]), rotation: Object.freeze([0, 0, 0]), tint: 0xc49eff, opacity: 0.5 }),
+    Object.freeze({ position: Object.freeze([wx(88.5), wy(112), wz(58.5)]), size: Object.freeze([1.1, 0.7]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xc49eff, opacity: 0.5 }),
 ]);
 
 export const clothParts = Object.freeze([
-    // +Z Front flanking fungal-guild banners
-    Object.freeze({ position: Object.freeze([wx(43), wy(29), wz(90.6)]), size: Object.freeze([0.55, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b7a78, pin: 'top', amplitude: 0.07, phase: 0.2 }),
-    Object.freeze({ position: Object.freeze([wx(68), wy(29), wz(90.6)]), size: Object.freeze([0.55, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b7a78, pin: 'top', amplitude: 0.07, phase: 1.4 }),
-    // +Z Front barter stall awnings
-    Object.freeze({ position: Object.freeze([wx(33.5), wy(28.5), wz(92)]), size: Object.freeze([1.3, 0.65]), rotation: Object.freeze([-0.35, 0, 0]), tint: 0x4b7f7c, pin: 'top', amplitude: 0.05, phase: 0.6 }),
-    Object.freeze({ position: Object.freeze([wx(77.5), wy(28.5), wz(92)]), size: Object.freeze([1.3, 0.65]), rotation: Object.freeze([-0.35, 0, 0]), tint: 0x6f4b7a, pin: 'top', amplitude: 0.05, phase: 1.9 }),
-    // +X East exterior stall awning
-    Object.freeze({ position: Object.freeze([wx(92), wy(21), wz(55.5)]), size: Object.freeze([1.9, 0.65]), rotation: Object.freeze([-0.35, Math.PI / 2, 0]), tint: 0x6f4b7a, pin: 'top', amplitude: 0.05, phase: 2.5 }),
-    // -Z Rear apothecary pennant
-    Object.freeze({ position: Object.freeze([wx(55.5), wy(30), wz(20.6)]), size: Object.freeze([0.75, 1.0]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x4b7f7c, pin: 'top', amplitude: 0.07, phase: 3.1 }),
+    Object.freeze({ position: Object.freeze([wx(69), wy(46), wz(145)]), size: Object.freeze([0.55, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b7a78, pin: 'top', amplitude: 0.07, phase: 0.2 }),
+    Object.freeze({ position: Object.freeze([wx(109), wy(46), wz(145)]), size: Object.freeze([0.55, 1.1]), rotation: Object.freeze([0, 0, 0]), tint: 0x3b7a78, pin: 'top', amplitude: 0.07, phase: 1.4 }),
+    Object.freeze({ position: Object.freeze([wx(53.5), wy(45.5), wz(147)]), size: Object.freeze([1.3, 0.65]), rotation: Object.freeze([-0.35, 0, 0]), tint: 0x4b7f7c, pin: 'top', amplitude: 0.05, phase: 0.6 }),
+    Object.freeze({ position: Object.freeze([wx(124), wy(45.5), wz(147)]), size: Object.freeze([1.3, 0.65]), rotation: Object.freeze([-0.35, 0, 0]), tint: 0x6f4b7a, pin: 'top', amplitude: 0.05, phase: 1.9 }),
+    Object.freeze({ position: Object.freeze([wx(147), wy(34), wz(88.5)]), size: Object.freeze([1.9, 0.65]), rotation: Object.freeze([-0.35, Math.PI / 2, 0]), tint: 0x6f4b7a, pin: 'top', amplitude: 0.05, phase: 2.5 }),
+    Object.freeze({ position: Object.freeze([wx(88.5), wy(48), wz(33)]), size: Object.freeze([0.75, 1.0]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0x4b7f7c, pin: 'top', amplitude: 0.07, phase: 3.1 }),
 ]);
 
 export const waterLayout = Object.freeze({
@@ -285,10 +287,10 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'mycelium_dew_basin',
             outlineXZ: Object.freeze([
-                Object.freeze([Number((wx(13) - 0.05).toFixed(4)), Number((wz(40) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(17) + 0.05).toFixed(4)), Number((wz(40) - 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(17) + 0.05).toFixed(4)), Number((wz(71) + 0.05).toFixed(4))]),
-                Object.freeze([Number((wx(13) - 0.05).toFixed(4)), Number((wz(71) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(21) - 0.05).toFixed(4)), Number((wz(64) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(27) + 0.05).toFixed(4)), Number((wz(64) - 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(27) + 0.05).toFixed(4)), Number((wz(114) + 0.05).toFixed(4))]),
+                Object.freeze([Number((wx(21) - 0.05).toFixed(4)), Number((wz(114) + 0.05).toFixed(4))]),
             ]),
             bottomY: 0.2,
             levelY: 0.52,
@@ -300,13 +302,24 @@ export const waterLayout = Object.freeze({
         Object.freeze({
             id: 'mushroom_spout_dew_pour',
             kind: 'pour',
-            source: Object.freeze([wx(16), wy(20.5), wz(55.5)]),
+            source: Object.freeze([wx(26), wy(33), wz(88.5)]),
             receiver: 'mycelium_dew_basin',
-            landingXZ: Object.freeze([wx(15), wz(55.5)]),
+            landingXZ: Object.freeze([wx(24), wz(88.5)]),
             widthM: 0.16,
         }),
     ]),
 });
+
+const _PAINTER_CACHE = new Map();
+function getPainter(surface, hex) {
+    const key = surface + ':' + hex;
+    let fn = _PAINTER_CACHE.get(key);
+    if (!fn) {
+        fn = paint(surface, hex);
+        _PAINTER_CACHE.set(key, fn);
+    }
+    return fn;
+}
 
 function hash3(x, y, z) {
     let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -315,22 +328,23 @@ function hash3(x, y, z) {
 }
 
 function stoneTone(x, y, z, mossy = false) {
-    const course = (y % 4) === 0;
-    const joint = ((x + (Math.floor(y / 4) & 1) * 3 + z) % 7) === 0;
+    const course = (y % 6) === 0;
+    const joint = ((x + (Math.floor(y / 6) & 1) * 5 + z) % 11) === 0;
     if (course || joint) return PALETTE.stoneJoint;
-    const n = hash3(x, y, z);
+    const n = hash3(x >> 1, y >> 1, z >> 1);
     if (mossy && n > 0.66) return n > 0.85 ? PALETTE.mossBright : PALETTE.mossStone;
-    if (n < 0.34) return PALETTE.stoneDark;
-    if (n > 0.72) return PALETTE.stoneLight;
-    return PALETTE.stoneMid;
+    if (n < 0.28) return PALETTE.stoneDark;
+    if (n < 0.56) return PALETTE.stoneMid;
+    if (n < 0.80) return PALETTE.stoneWarm;
+    return PALETTE.stoneLight;
 }
 
 function woodTone(x, y, z) {
-    const n = hash3(x, y, z);
+    const n = hash3(x >> 1, y >> 1, z >> 1);
     return n > 0.45 ? PALETTE.fungalWoodMid : PALETTE.fungalWoodDark;
 }
 
-function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = 'default') {
+function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = 'default', quant = true) {
     const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
     const ix1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
     const iy0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -338,11 +352,15 @@ function paintBox(g, x0, y0, z0, x1, y1, z1, surface, colorOrFn, matKey = 'defau
     const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
     const iz1 = Math.min(g.dimZ - 1, Math.floor(Math.max(z0, z1)));
     const isFn = typeof colorOrFn === 'function';
+    const q = quant && matKey !== 'emissive_glow' && matKey !== 'emissive_rune';
     for (let y = iy0; y <= iy1; y++) {
+        const sy = q ? (y & ~1) : y;
         for (let z = iz0; z <= iz1; z++) {
+            const sz = q ? (z & ~1) : z;
             for (let x = ix0; x <= ix1; x++) {
-                const baseHex = isFn ? colorOrFn(x, y, z) : colorOrFn;
-                const col = paint(surface, baseHex)(x, y, z);
+                const sx = q ? (x & ~1) : x;
+                const baseHex = isFn ? colorOrFn(sx, sy, sz) : colorOrFn;
+                const col = getPainter(surface, baseHex)(sx, sy, sz);
                 g.set(x, y, z, col, matKey);
             }
         }
@@ -361,30 +379,30 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 }
 
 function buildCornerMiniMushroom(g, cx, cz, height) {
-    for (let y = 2; y <= 2 + height; y++) {
-        const r = y < 6 ? 2 : 1;
+    const stalkFn = getPainter('plaster', PALETTE.fungalStalk);
+    for (let y = 3; y <= 3 + height; y++) {
+        const r = y < 10 ? 3 : 2;
         for (let dz = -r; dz <= r; dz++) {
             for (let dx = -r; dx <= r; dx++) {
                 if (dx * dx + dz * dz <= r * r + 1) {
-                    const col = paint('plaster', PALETTE.fungalStalk)(cx + dx, y, cz + dz);
+                    const col = stalkFn((cx + dx) & ~1, y & ~1, (cz + dz) & ~1);
                     g.set(cx + dx, y, cz + dz, col, 'default');
                 }
             }
         }
     }
-    const capBaseY = 2 + height;
-    // Bioluminescent gill core directly attached to stalk (4x2x4 >= 2x2x2)
-    paintBox(g, cx - 2, capBaseY - 2, cz - 2, cx + 1, capBaseY - 1, cz + 1, 'plaster', PALETTE.sporeGlow, 'emissive_glow');
-    for (let dy = 0; dy <= 4; dy++) {
-        const r = Math.max(1, Math.round(4.2 * Math.cos((dy / 4.5) * Math.PI * 0.5)));
+    const capBaseY = 3 + height;
+    paintBox(g, cx - 3, capBaseY - 3, cz - 3, cx + 2, capBaseY - 1, cz + 2, 'plaster', PALETTE.sporeGlow, 'emissive_glow', false);
+    for (let dy = 0; dy <= 6; dy++) {
+        const r = Math.max(2, Math.round(6.6 * Math.cos((dy / 7.2) * Math.PI * 0.5)));
         const y = capBaseY + dy;
         for (let dz = -r; dz <= r; dz++) {
             for (let dx = -r; dx <= r; dx++) {
                 const d2 = dx * dx + dz * dz;
                 if (d2 <= r * r + 1) {
-                    const isSpot = dy >= 1 && dy <= 3 && ((dx + dz * 3) & 3) === 0 && d2 >= (r - 1) * (r - 1);
-                    const base = isSpot ? PALETTE.capSpot : (dy < 2 ? PALETTE.capTeal : PALETTE.capPlum);
-                    const col = paint('tile', base)(cx + dx, y, cz + dz);
+                    const isSpot = dy >= 2 && dy <= 5 && ((dx + dz * 3) & 3) === 0 && d2 >= (r - 2) * (r - 2);
+                    const base = isSpot ? PALETTE.capSpot : (dy < 3 ? PALETTE.capTeal : PALETTE.capPlum);
+                    const col = getPainter('tile', base)((cx + dx) & ~1, y & ~1, (cz + dz) & ~1);
                     g.set(cx + dx, y, cz + dz, col, 'default');
                 }
             }
@@ -393,320 +411,340 @@ function buildCornerMiniMushroom(g, cx, cz, height) {
 }
 
 function buildWickerBasket(g, x0, y0, z0, x1, y1, z1, capHex) {
-    paintBox(g, x0, y0, z0, x1, y1 - 1, z1, 'timber', PALETTE.basketWicker, 'default');
-    paintBox(g, x0 + 1, y1, z0 + 1, x1 - 1, y1, z1 - 1, 'tile', capHex, 'default');
+    paintBox(g, x0, y0, z0, x1, y1 - 1, z1, 'timber', PALETTE.basketWicker, 'default', false);
+    paintBox(g, x0 + 1, y1, z0 + 1, x1 - 1, y1, z1 - 1, 'tile', capHex, 'default', false);
 }
 
 function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
-    // 1. Mossy Dressed-Stone Plinth (exact envelope X=10..101, Z=10..101, y=0..1)
-    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 1, ENV_Z1, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default');
-    // Raised bazaar terrace floor (X=16..95, Z=16..95, y=2..3)
-    paintBox(g, 16, 2, 16, 95, 3, 95, 'ashlar', (x, y, z) => {
-        if (y === 3 && x >= BODY_X0 && x <= BODY_X1 && z >= BODY_Z0 && z <= BODY_Z1) {
+    const frontStamp = wallFrame(g, 'front', BODY_Z1);
+    const rearStamp = wallFrame(g, 'rear', BODY_Z0);
+    const leftStamp = wallFrame(g, 'left', BODY_X0);
+    const rightStamp = wallFrame(g, 'right', BODY_X1);
+
+    const pierStone = getPainter('ashlar', PALETTE.stoneLight);
+    const pierJoint = getPainter('ashlar', PALETTE.stoneDark);
+    const pierBrass = getPainter('metal', PALETTE.brassGold);
+
+    // 1. Mossy Dressed-Stone Plinth (exact envelope X=16..162, Z=16..162, y=0..2)
+    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 2, ENV_Z1, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default', true);
+    // Raised bazaar terrace floor (X=26..152, Z=26..152, y=3..5)
+    paintBox(g, 26, 3, 26, 152, 5, 152, 'ashlar', (x, y, z) => {
+        if (y === 5 && x >= BODY_X0 && x <= BODY_X1 && z >= BODY_Z0 && z <= BODY_Z1) {
             return ((x + z) & 3) === 0 ? PALETTE.stoneLight : PALETTE.stoneMid;
         }
         return stoneTone(x, y, z, true);
-    }, 'default');
+    }, 'default', true);
 
     // 4-way entry steps on plinth apron
-    paintBox(g, 45, 2, 96, 66, 2, 99, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default');
-    paintBox(g, 47, 3, 95, 64, 3, 97, 'ashlar', PALETTE.stoneLight, 'default');
-    paintBox(g, 48, 2, 12, 63, 2, 15, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default');
-    paintBox(g, 96, 2, 46, 99, 2, 65, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default');
+    paintBox(g, 72, 3, 153, 106, 3, 158, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default', true);
+    paintBox(g, 75, 4, 152, 102, 5, 155, 'ashlar', PALETTE.stoneLight, 'default', true);
+    paintBox(g, 77, 3, 19, 101, 3, 24, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default', true);
+    paintBox(g, 153, 3, 74, 158, 3, 104, 'ashlar', (x, y, z) => stoneTone(x, y, z, true), 'default', true);
 
-    // 2. West Flank Dry-Carved Mycelium Dew-Collection Basin (X=11..19, Z=38..73, y=2..6, ZERO baked water)
-    paintBox(g, 11, 2, 38, 19, 6, 73, 'ashlar', (x, y, z) => (y === 6 ? PALETTE.stoneLight : stoneTone(x, y, z, true)), 'default');
-    clearBox(g, 13, 2, 40, 17, 6, 71);
+    // 2. West Flank Dry-Carved Mycelium Dew-Collection Basin (X=18..30, Z=61..117, y=3..10, ZERO baked water)
+    paintBox(g, 18, 3, 61, 30, 10, 117, 'ashlar', (x, y, z) => (y === 10 ? PALETTE.stoneLight : stoneTone(x, y, z, true)), 'default', true);
+    clearBox(g, 21, 3, 64, 27, 10, 114);
 
-    // 3. Main Bazaar Hall Walls (BODY_X0=22..BODY_X1=89, BODY_Z0=22..BODY_Z1=89, y=4..37)
-    paintBox(g, BODY_X0, 4, BODY_Z0, BODY_X1, 18, BODY_Z1, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 12), 'default');
-    paintBox(g, BODY_X0 - 1, 19, BODY_Z0 - 1, BODY_X1 + 1, 20, BODY_Z1 + 1, 'timber', woodTone, 'default');
-    paintBox(g, BODY_X0, 21, BODY_Z0, BODY_X1, 35, BODY_Z1, 'plaster', (x, y, z) => {
-        const isPost = (x <= BODY_X0 + 2 || x >= BODY_X1 - 2 || z <= BODY_Z0 + 2 || z >= BODY_Z1 - 2)
-            && (((x - BODY_X0) % 11 < 2) || ((z - BODY_Z0) % 11 < 2));
-        return isPost ? PALETTE.fungalWoodMid : PALETTE.fungalPlaster;
-    }, 'default');
-    paintBox(g, BODY_X0 - 1, 36, BODY_Z0 - 1, BODY_X1 + 1, 37, BODY_Z1 + 1, 'timber', PALETTE.fungalWoodDark, 'default');
+    // 3. Main Bazaar Hall Walls (BODY_X0=35..BODY_X1=142, BODY_Z0=35..BODY_Z1=142, y=6..60)
+    paintBox(g, BODY_X0, 6, BODY_Z0, BODY_X1, 29, BODY_Z1, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 19), 'default', true);
+    paintBox(g, BODY_X0 - 2, 30, BODY_Z0 - 2, BODY_X1 + 2, 32, BODY_Z1 + 2, 'timber', woodTone, 'default', true);
+    paintBox(g, BODY_X0, 33, BODY_Z0, BODY_X1, 56, BODY_Z1, 'plaster', (x, y, z) => {
+        const isPost = (x <= BODY_X0 + 3 || x >= BODY_X1 - 3 || z <= BODY_Z0 + 3 || z >= BODY_Z1 - 3)
+            && (((x - BODY_X0) % 18 < 3) || ((z - BODY_Z0) % 18 < 3));
+        if (isPost) return PALETTE.fungalWoodMid;
+        return ((x + y + z) & 4) === 0 ? PALETTE.fungalPlasterWarm : PALETTE.fungalPlaster;
+    }, 'default', true);
+    paintBox(g, BODY_X0 - 2, 57, BODY_Z0 - 2, BODY_X1 + 2, 60, BODY_Z1 + 2, 'timber', PALETTE.fungalWoodDark, 'default', true);
 
-    // Hollow main interior hall (y=4..37)
-    clearBox(g, BODY_X0 + 3, 4, BODY_Z0 + 3, BODY_X1 - 3, 37, BODY_Z1 - 3);
+    // Hollow main interior hall (y=6..59)
+    clearBox(g, BODY_X0 + 5, 6, BODY_Z0 + 5, BODY_X1 - 5, 59, BODY_Z1 - 5);
 
-    // Corner engaged stone buttresses on main hall
-    const hallCorners = [
-        [20, 25, 86, 91],
-        [86, 91, 86, 91],
-        [20, 25, 20, 25],
-        [86, 91, 20, 25],
-    ];
-    for (const [bx0, bx1, bz0, bz1] of hallCorners) {
-        paintBox(g, bx0, 4, bz0, bx1, 36, bz1, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 14), 'default');
-        paintBox(g, bx0 - 1, 19, bz0 - 1, bx1 + 1, 20, bz1 + 1, 'metal', PALETTE.brassGold, 'forged_metal');
+    // Corner engaged stone buttresses via ArchitecturalRelief steppedPier
+    for (const pu of [BODY_X0 + 3, BODY_X1 - 3]) {
+        steppedPier(frontStamp, { center: pu, base: FLOOR1, spring: PLATE - 5, half: 3, stone: pierStone, trim: pierBrass });
+        steppedPier(rearStamp, { center: pu, base: FLOOR1, spring: PLATE - 5, half: 3, stone: pierStone, trim: pierBrass });
+    }
+    for (const pu of [BODY_Z0 + 3, BODY_Z1 - 3]) {
+        steppedPier(leftStamp, { center: pu, base: FLOOR1, spring: PLATE - 5, half: 3, stone: pierStone, trim: pierBrass });
+        steppedPier(rightStamp, { center: pu, base: FLOOR1, spring: PLATE - 5, half: 3, stone: pierStone, trim: pierBrass });
     }
 
-    // 4. +Z Main Arched Entrance Portal (x=46..65, y=4..29, z=87..89)
-    clearBox(g, 46, 4, 86, 65, 20, 90);
-    for (let y = 21; y <= 29; y++) {
-        const dy = y - 20;
-        const span = Math.floor(Math.sqrt(Math.max(0, 10 * 10 - dy * dy)));
+    // 4. +Z Main Arched Entrance Portal (x=74..104, y=6..46, z=138..143) + ArchitecturalRelief archRing
+    clearBox(g, 74, 6, 137, 104, 32, 144);
+    for (let y = 33; y <= 46; y++) {
+        const dy = y - 32;
+        const span = Math.floor(Math.sqrt(Math.max(0, 15 * 15 - dy * dy)));
         if (span > 0) {
-            clearBox(g, 56 - span, y, 86, 55 + span, y, 90);
-        }
-        const outerSpan = Math.floor(Math.sqrt(Math.max(0, 12.5 * 12.5 - dy * dy)));
-        for (let sx = -outerSpan; sx <= outerSpan; sx++) {
-            const r2 = sx * sx + dy * dy;
-            if (r2 >= 10 * 10 && r2 <= 12.5 * 12.5) {
-                const vx = 55 + sx;
-                const isKeystone = Math.abs(sx) <= 1 && dy >= 9;
-                const col = paint('ashlar', isKeystone ? PALETTE.brassGold : PALETTE.stoneLight)(vx, y, 90);
-                g.set(vx, y, 90, col, isKeystone ? 'forged_metal' : 'default');
-            }
+            clearBox(g, 89 - span, y, 137, 89 + span, y, 144);
         }
     }
-    paintBox(g, 43, 4, 89, 45, 21, 91, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 12), 'default');
-    paintBox(g, 66, 4, 89, 68, 21, 91, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 12), 'default');
+    archRing(frontStamp, {
+        center: 89,
+        spring: 32,
+        radius: 15,
+        thickness: 3,
+        depth: 3,
+        stone: pierStone,
+        joint: pierJoint,
+        key: pierBrass,
+    });
+    paintBox(g, 69, 6, 142, 72, 34, 145, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 19), 'default', false);
+    paintBox(g, 106, 6, 142, 109, 34, 145, 'ashlar', (x, y, z) => stoneTone(x, y, z, y < 19), 'default', false);
 
-    // 5. Window Openings on All 4 Facades (aligned with glassPanes)
-    // +Z Front flanking barter windows (x=28..39, 72..83, y=14..25)
-    for (const [wx0, wx1] of [[28, 39], [72, 83]]) {
-        clearBox(g, wx0, 14, 87, wx1, 25, 89);
-        paintBox(g, wx0 - 1, 12, 90, wx1 + 1, 13, 93, 'timber', woodTone, 'default');
-        paintBox(g, wx0, 4, 90, wx0 + 1, 11, 92, 'timber', PALETTE.fungalWoodDark, 'default');
-        paintBox(g, wx1 - 1, 4, 90, wx1, 11, 92, 'timber', PALETTE.fungalWoodDark, 'default');
-        paintBox(g, wx0 - 1, 29, 89, wx1 + 1, 30, 93, 'timber', PALETTE.fungalWoodDark, 'default');
-        buildWickerBasket(g, wx0 + 1, 14, 90, wx0 + 4, 16, 92, PALETTE.driedCapRed);
-        buildWickerBasket(g, wx1 - 4, 14, 90, wx1 - 1, 16, 92, PALETTE.driedCapGold);
+    // 5. Window Openings on All 4 Facades (aligned with glassPanes) + Relief Arch Rings
+    // +Z Front flanking barter windows (x=45..62, 115..133, y=22..40)
+    for (const [wx0, wx1] of [[45, 62], [115, 133]]) {
+        clearBox(g, wx0, 22, 138, wx1, 40, 143);
+        paintBox(g, wx0 - 2, 19, 143, wx1 + 2, 21, 149, 'timber', woodTone, 'default', false);
+        paintBox(g, wx0, 6, 143, wx0 + 2, 18, 147, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        paintBox(g, wx1 - 2, 6, 143, wx1, 18, 147, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        paintBox(g, wx0 - 2, 46, 142, wx1 + 2, 48, 149, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        archRing(frontStamp, { center: Math.floor((wx0 + wx1) * 0.5), spring: 39, radius: 9, thickness: 2, depth: 2, stone: pierStone, joint: pierJoint, key: pierBrass });
+        buildWickerBasket(g, wx0 + 2, 22, 144, wx0 + 6, 26, 147, PALETTE.driedCapRed);
+        buildWickerBasket(g, wx1 - 6, 22, 144, wx1 - 2, 26, 147, PALETTE.driedCapGold);
     }
 
-    // -Z Rear apothecary windows (x=31..42, 69..80, y=16..27)
-    for (const [wx0, wx1] of [[31, 42], [69, 80]]) {
-        clearBox(g, wx0, 16, 22, wx1, 27, 24);
-        paintBox(g, wx0 - 1, 14, 21, wx1 + 1, 15, 22, 'ashlar', PALETTE.stoneLight, 'default');
-        paintBox(g, wx0 - 1, 28, 21, wx1 + 1, 29, 22, 'timber', PALETTE.fungalWoodDark, 'default');
+    // -Z Rear apothecary windows (x=50..67, 110..128, y=26..43)
+    for (const [wx0, wx1] of [[50, 67], [110, 128]]) {
+        clearBox(g, wx0, 26, 35, wx1, 43, 39);
+        paintBox(g, wx0 - 2, 23, 33, wx1 + 2, 25, 35, 'ashlar', PALETTE.stoneLight, 'default', false);
+        paintBox(g, wx0 - 2, 44, 33, wx1 + 2, 46, 35, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        archRing(rearStamp, { center: Math.floor((wx0 + wx1) * 0.5), spring: 43, radius: 9, thickness: 2, depth: 2, stone: pierStone, joint: pierJoint, key: pierBrass });
     }
-    paintBox(g, 52, 20, 20, 59, 27, 21, 'ashlar', PALETTE.stoneDark, 'default');
-    paintBox(g, 54, 22, 20, 57, 25, 21, 'plaster', PALETTE.violetGlow, 'emissive_rune');
-    paintBox(g, 51, 34, 20, 60, 35, 22, 'timber', PALETTE.fungalWoodDark, 'default');
-    buildWickerBasket(g, 31, 4, 17, 36, 9, 21, PALETTE.driedCapGold);
-    buildWickerBasket(g, 75, 4, 17, 80, 9, 21, PALETTE.driedCapRed);
+    paintBox(g, 83, 32, 32, 94, 43, 34, 'ashlar', PALETTE.stoneDark, 'default', false);
+    paintBox(g, 86, 35, 32, 91, 40, 34, 'plaster', PALETTE.violetGlow, 'emissive_rune', false);
+    paintBox(g, 82, 54, 32, 96, 56, 35, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    buildWickerBasket(g, 50, 6, 27, 58, 14, 34, PALETTE.driedCapGold);
+    buildWickerBasket(g, 120, 6, 27, 128, 14, 34, PALETTE.driedCapRed);
 
-    // -X West facade windows (z=31..42, 69..80, y=16..27)
-    for (const [wz0, wz1] of [[31, 42], [69, 80]]) {
-        clearBox(g, 22, 16, wz0, 24, 27, wz1);
-        paintBox(g, 21, 14, wz0 - 1, 22, 15, wz1 + 1, 'ashlar', PALETTE.stoneLight, 'default');
-        paintBox(g, 21, 28, wz0 - 1, 22, 29, wz1 + 1, 'timber', PALETTE.fungalWoodDark, 'default');
+    // -X West facade windows (z=50..67, 110..128, y=26..43)
+    for (const [wz0, wz1] of [[50, 67], [110, 128]]) {
+        clearBox(g, 35, 26, wz0, 39, 43, wz1);
+        paintBox(g, 33, 23, wz0 - 2, 35, 25, wz1 + 2, 'ashlar', PALETTE.stoneLight, 'default', false);
+        paintBox(g, 33, 44, wz0 - 2, 35, 46, wz1 + 2, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        archRing(leftStamp, { center: Math.floor((wz0 + wz1) * 0.5), spring: 43, radius: 9, thickness: 2, depth: 2, stone: pierStone, joint: pierJoint, key: pierBrass });
     }
-    // West overhanging mushroom-cap dew spout feeding mycelium_dew_basin (x=15..22, y=20..24, z=53..58)
-    paintBox(g, 17, 20, 54, 22, 22, 57, 'ashlar', PALETTE.stoneMid, 'default');
-    paintBox(g, 15, 23, 53, 22, 24, 58, 'tile', PALETTE.capTeal, 'default');
-    paintBox(g, 15, 21, 55, 16, 22, 56, 'plaster', PALETTE.sporeGlow, 'emissive_rune');
+    // West overhanging mushroom-cap dew spout feeding mycelium_dew_basin
+    paintBox(g, 27, 32, 86, 35, 35, 91, 'ashlar', PALETTE.stoneMid, 'default', false);
+    paintBox(g, 24, 36, 85, 35, 38, 93, 'tile', PALETTE.capTeal, 'default', false);
+    paintBox(g, 24, 34, 88, 26, 35, 90, 'plaster', PALETTE.sporeGlow, 'emissive_rune', false);
 
-    // +X East facade windows (z=31..42, 69..80, y=16..27)
-    for (const [wz0, wz1] of [[31, 42], [69, 80]]) {
-        clearBox(g, 87, 16, wz0, 89, 27, wz1);
-        paintBox(g, 89, 14, wz0 - 1, 90, 15, wz1 + 1, 'ashlar', PALETTE.stoneLight, 'default');
-        paintBox(g, 89, 28, wz0 - 1, 90, 29, wz1 + 1, 'timber', PALETTE.fungalWoodDark, 'default');
+    // +X East facade windows (z=50..67, 110..128, y=26..43)
+    for (const [wz0, wz1] of [[50, 67], [110, 128]]) {
+        clearBox(g, 138, 26, wz0, 143, 43, wz1);
+        paintBox(g, 142, 23, wz0 - 2, 144, 25, wz1 + 2, 'ashlar', PALETTE.stoneLight, 'default', false);
+        paintBox(g, 142, 44, wz0 - 2, 144, 46, wz1 + 2, 'timber', PALETTE.fungalWoodDark, 'default', false);
+        archRing(rightStamp, { center: Math.floor((wz0 + wz1) * 0.5), spring: 43, radius: 9, thickness: 2, depth: 2, stone: pierStone, joint: pierJoint, key: pierBrass });
     }
-    // East exterior barter stall & awning beam (x=90..94, z=46..65)
-    paintBox(g, 90, 11, 46, 94, 12, 65, 'timber', woodTone, 'default');
-    paintBox(g, 90, 4, 47, 93, 10, 49, 'timber', PALETTE.fungalWoodDark, 'default');
-    paintBox(g, 90, 4, 62, 93, 10, 64, 'timber', PALETTE.fungalWoodDark, 'default');
-    paintBox(g, 89, 23, 46, 94, 24, 65, 'timber', PALETTE.fungalWoodDark, 'default');
-    buildWickerBasket(g, 90, 13, 49, 93, 16, 53, PALETTE.driedCapRed);
-    buildWickerBasket(g, 90, 13, 58, 93, 16, 62, PALETTE.driedCapGold);
+    // East exterior barter stall & awning beam (x=144..150, z=74..104)
+    paintBox(g, 144, 18, 74, 150, 19, 104, 'timber', woodTone, 'default', false);
+    paintBox(g, 144, 6, 75, 149, 17, 78, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    paintBox(g, 144, 6, 99, 149, 17, 102, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    paintBox(g, 142, 37, 74, 150, 39, 104, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    buildWickerBasket(g, 144, 20, 78, 149, 26, 85, PALETTE.driedCapRed);
+    buildWickerBasket(g, 144, 20, 93, 149, 26, 99, PALETTE.driedCapGold);
 
     // 6. Front Portal Twin Spore Lanterns, Banner Crossbars & Kinetic Mounting Brackets
-    for (const lx of [42, 67]) {
-        paintBox(g, lx, 21, 89, lx + 2, 22, 92, 'metal', PALETTE.ironDark, 'forged_metal');
-        paintBox(g, lx, 23, 90, lx + 2, 25, 92, 'plaster', PALETTE.sporeGlow, 'emissive_glow');
-        paintBox(g, lx, 26, 90, lx + 2, 27, 92, 'tile', PALETTE.capTeal, 'default');
-        paintBox(g, lx - 1, 34, 89, lx + 3, 35, 91, 'timber', PALETTE.fungalWoodDark, 'default');
+    for (const lx of [67, 107]) {
+        paintBox(g, lx, 34, 142, lx + 3, 35, 147, 'metal', PALETTE.ironDark, 'forged_metal', false);
+        paintBox(g, lx, 36, 144, lx + 3, 40, 147, 'plaster', PALETTE.sporeGlow, 'emissive_glow', false);
+        paintBox(g, lx, 41, 144, lx + 3, 43, 147, 'tile', PALETTE.capTeal, 'default', false);
+        paintBox(g, lx - 2, 54, 142, lx + 5, 56, 146, 'timber', PALETTE.fungalWoodDark, 'default', false);
     }
-    // East-front cantilevered sign arm for SIGN_NODE (x=71..73, y=32..33, z=89..94)
-    paintBox(g, 71, 32, 89, 73, 33, 94, 'timber', PALETTE.fungalWoodDark, 'default');
-    paintBox(g, 71, 31, 92, 73, 31, 93, 'metal', PALETTE.brassGold, 'forged_metal');
-    // West-front eave bracket for CHIME_NODE (x=38..40, y=35..36, z=89..93)
-    paintBox(g, 38, 35, 89, 40, 36, 93, 'timber', PALETTE.fungalWoodDark, 'default');
-    paintBox(g, 38, 34, 92, 40, 34, 93, 'metal', PALETTE.brassGold, 'forged_metal');
+    // East-front cantilevered sign arm for SIGN_NODE
+    paintBox(g, 114, 51, 142, 117, 53, 150, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    paintBox(g, 114, 50, 147, 117, 50, 149, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    // West-front eave bracket for CHIME_NODE
+    paintBox(g, 61, 56, 142, 64, 58, 149, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    paintBox(g, 61, 54, 147, 64, 55, 149, 'metal', PALETTE.brassGold, 'forged_metal', false);
 
     // 7. Four Corner Glowing Mini-Mushroom Cluster Pillars (grounded at plinth corners)
-    buildCornerMiniMushroom(g, 15, 96, 18);
-    buildCornerMiniMushroom(g, 96, 96, 18);
-    buildCornerMiniMushroom(g, 15, 15, 18);
-    buildCornerMiniMushroom(g, 96, 15, 18);
+    buildCornerMiniMushroom(g, 24, 154, 29);
+    buildCornerMiniMushroom(g, 154, 154, 29);
+    buildCornerMiniMushroom(g, 24, 24, 29);
+    buildCornerMiniMushroom(g, 154, 24, 29);
 
-    // 8. Giant Multi-Tiered Spotted Mushroom-Cap Dome Roof (y=38..93, strictly inside 12..99)
-    const cx = 55.5;
-    const cz = 55.5;
+    // 8. Giant Multi-Tiered Spotted Mushroom-Cap Dome Roof (y=61..149, strictly inside 18..160)
+    const cx = 88.5;
+    const cz = 88.5;
 
-    // 8a. Radial Cream Gill Underside Canopy (y=38..44)
-    for (let y = 38; y <= 44; y++) {
-        const t = (y - 38) / 6;
-        const rOuter = 36 + Math.round(8 * Math.sin(t * Math.PI * 0.5)); // 36..44 (stays inside 11..100)
-        const rInner = y < 43 ? 30 : 26;
+    // 8a. Radial Cream Gill Underside Canopy (y=61..70)
+    for (let y = 61; y <= 70; y++) {
+        const t = (y - 61) / 9;
+        const rOuter = 58 + Math.round(12 * Math.sin(t * Math.PI * 0.5)); // 58..70 (stays inside 18..159)
+        const rInner = y < 69 ? 48 : 42;
         const rOut2 = rOuter * rOuter;
         const rIn2 = rInner * rInner;
-        for (let z = 11; z <= 100; z++) {
+        const sy = y & ~1;
+        for (let z = 18; z <= 160; z++) {
             const dz = z - cz;
-            for (let x = 11; x <= 100; x++) {
+            const sz = z & ~1;
+            for (let x = 18; x <= 160; x++) {
                 const dx = x - cx;
                 const d2 = dx * dx + dz * dz;
                 if (d2 <= rOut2 && d2 >= rIn2) {
                     const ang = Math.atan2(dz, dx);
                     const rib = Math.sin(ang * 20) > 0.2;
-                    const base = d2 > (rOuter - 3) * (rOuter - 3)
+                    const base = d2 > (rOuter - 5) * (rOuter - 5)
                         ? PALETTE.capTeal
-                        : (rib ? PALETTE.gillCream : PALETTE.fungalStalk);
-                    const col = paint('plaster', base)(x, y, z);
+                        : (rib ? ((y & 2) === 0 ? PALETTE.gillCream : PALETTE.gillWarm) : PALETTE.fungalStalk);
+                    const col = getPainter('plaster', base)(x & ~1, sy, sz);
                     g.set(x, y, z, col, 'default');
                 }
             }
         }
     }
-    // 8 radial bioluminescent spore-nodes under gill eaves (2x2x2 each, attached to gill y=41)
+    // 8 radial bioluminescent spore-nodes under gill eaves
     for (let k = 0; k < 8; k++) {
         const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
-        const gx = Math.round(cx + Math.cos(ang) * 37);
-        const gz = Math.round(cz + Math.sin(ang) * 37);
-        paintBox(g, gx, 40, gz, gx + 1, 41, gz + 1, 'plaster', (k & 1) === 0 ? PALETTE.sporeGlow : PALETTE.violetGlow, 'emissive_glow');
+        const gx = Math.round(cx + Math.cos(ang) * 59);
+        const gz = Math.round(cz + Math.sin(ang) * 59);
+        paintBox(g, gx, 64, gz, gx + 2, 66, gz + 2, 'plaster', (k & 1) === 0 ? PALETTE.sporeGlow : PALETTE.violetGlow, 'emissive_glow', false);
     }
 
-    // 8b. Primary Spotted Mushroom Cap Dome (y=45..64)
-    for (let y = 45; y <= 64; y++) {
-        const t = (y - 45) / 20;
-        const rOuter = Math.max(20, Math.round(44 * Math.cos(t * Math.PI * 0.36)));
-        const rInner = Math.max(16, rOuter - 4);
+    // 8b. Primary Spotted Mushroom Cap Dome (y=71..102)
+    for (let y = 71; y <= 102; y++) {
+        const t = (y - 71) / 31;
+        const rOuter = Math.max(32, Math.round(70 * Math.cos(t * Math.PI * 0.36)));
+        const rInner = Math.max(26, rOuter - 5);
         const rOut2 = rOuter * rOuter;
         const rIn2 = rInner * rInner;
-        for (let z = 11; z <= 100; z++) {
+        const sy = y & ~1;
+        for (let z = 18; z <= 160; z++) {
             const dz = z - cz;
-            for (let x = 11; x <= 100; x++) {
+            const sz = z & ~1;
+            for (let x = 18; x <= 160; x++) {
                 const dx = x - cx;
                 const d2 = dx * dx + dz * dz;
-                if (d2 <= rOut2 && (y >= 50 || d2 >= rIn2)) {
+                if (d2 <= rOut2 && (y >= 80 || d2 >= rIn2)) {
                     const ang = Math.atan2(dz, dx);
-                    const spotPhase = Math.sin(ang * 8 + y * 0.4) * Math.cos(y * 0.5);
+                    const spotPhase = Math.sin(ang * 8 + y * 0.25) * Math.cos(y * 0.32);
                     let base;
-                    if (y < 50) {
-                        base = spotPhase > 0.72 ? PALETTE.capSpot : (y < 47 ? PALETTE.capTealBright : PALETTE.capTeal);
+                    if (y < 79) {
+                        base = spotPhase > 0.72 ? PALETTE.capSpot : (y < 75 ? PALETTE.capTealBright : (y < 77 ? PALETTE.capTeal : PALETTE.capTealDeep));
                     } else if (spotPhase > 0.78) {
                         base = PALETTE.capSpot;
                     } else {
-                        base = ((x + y + z) & 3) === 0 ? PALETTE.capPlumDark : PALETTE.capPlum;
+                        const m = ((x >> 1) + (y >> 1) + (z >> 1)) % 3;
+                        base = m === 0 ? PALETTE.capPlumDark : (m === 1 ? PALETTE.capPlumMid : PALETTE.capPlum);
                     }
-                    const col = paint('tile', base)(x, y, z);
+                    const col = getPainter('tile', base)(x & ~1, sy, sz);
                     g.set(x, y, z, col, 'default');
                 }
             }
         }
     }
 
-    // 8c. Clerestory Fungal-Stalk Cap Drum (y=65..74, r=20)
-    for (let y = 65; y <= 74; y++) {
-        for (let z = 35; z <= 76; z++) {
+    // 8c. Clerestory Fungal-Stalk Cap Drum (y=103..118, r=32)
+    for (let y = 103; y <= 118; y++) {
+        const sy = y & ~1;
+        for (let z = 56; z <= 122; z++) {
             const dz = z - cz;
-            for (let x = 35; x <= 76; x++) {
+            const sz = z & ~1;
+            for (let x = 56; x <= 122; x++) {
                 const dx = x - cx;
                 const d2 = dx * dx + dz * dz;
-                if (d2 <= 20 * 20 && (y === 65 || d2 >= 16 * 16)) {
-                    const col = paint('plaster', y === 74 ? PALETTE.gillCream : PALETTE.fungalStalk)(x, y, z);
+                if (d2 <= 32 * 32 && (y === 103 || d2 >= 26 * 26)) {
+                    const col = getPainter('plaster', y === 118 ? PALETTE.gillCream : PALETTE.fungalStalk)(x & ~1, sy, sz);
                     g.set(x, y, z, col, 'default');
                 }
             }
         }
     }
-    clearBox(g, 50, 66, 71, 61, 72, 76);
-    clearBox(g, 50, 66, 35, 61, 72, 40);
-    // Grounded glowing spore-lantern column inside clerestory drum (4x5x4 on drum floor y=65)
-    paintBox(g, 54, 66, 54, 57, 70, 57, 'plaster', PALETTE.violetGlow, 'emissive_glow');
+    clearBox(g, 80, 105, 114, 98, 115, 122);
+    clearBox(g, 80, 105, 56, 98, 115, 64);
+    paintBox(g, 86, 105, 86, 91, 112, 91, 'plaster', PALETTE.violetGlow, 'emissive_glow', false);
 
-    // 8d. Upper Crown Mushroom Cap & Brass Finial Pedestal (y=75..93)
-    for (let y = 75; y <= 89; y++) {
-        const t = (y - 75) / 14;
-        const rOuter = Math.max(4, Math.round(25 * Math.cos(t * Math.PI * 0.46)));
+    // 8d. Upper Crown Mushroom Cap & Brass Finial Pedestal (y=119..149)
+    for (let y = 119; y <= 142; y++) {
+        const t = (y - 119) / 23;
+        const rOuter = Math.max(6, Math.round(40 * Math.cos(t * Math.PI * 0.46)));
         const rOut2 = rOuter * rOuter;
-        for (let z = 30; z <= 81; z++) {
+        const sy = y & ~1;
+        for (let z = 48; z <= 130; z++) {
             const dz = z - cz;
-            for (let x = 30; x <= 81; x++) {
+            const sz = z & ~1;
+            for (let x = 48; x <= 130; x++) {
                 const dx = x - cx;
                 const d2 = dx * dx + dz * dz;
                 if (d2 <= rOut2) {
                     const ang = Math.atan2(dz, dx);
-                    const isSpot = Math.sin(ang * 6 + y * 0.45) > 0.82 && y >= 78 && y <= 86;
-                    const base = isSpot ? PALETTE.capSpot : (y < 78 ? PALETTE.capTeal : PALETTE.capPlum);
-                    const col = paint('tile', base)(x, y, z);
+                    const isSpot = Math.sin(ang * 6 + y * 0.28) > 0.82 && y >= 124 && y <= 138;
+                    const base = isSpot ? PALETTE.capSpot : (y < 124 ? PALETTE.capTeal : PALETTE.capPlum);
+                    const col = getPainter('tile', base)(x & ~1, sy, sz);
                     g.set(x, y, z, col, 'default');
                 }
             }
         }
     }
-    paintBox(g, 53, 89, 53, 58, 91, 58, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 55, 92, 55, 56, 93, 56, 'metal', PALETTE.ironDark, 'forged_metal');
+    paintBox(g, 85, 142, 85, 93, 146, 93, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 88, 147, 88, 90, 149, 90, 'metal', PALETTE.ironDark, 'forged_metal', false);
 
-    // 9. Interior Bazaar Furnishings (strictly grounded at y = FLOOR1 = 4)
-    paintBox(g, 38, 4, 39, 73, 11, 45, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'default');
-    paintBox(g, 37, 12, 38, 74, 12, 46, 'timber', PALETTE.fungalWoodMid, 'default');
-    paintBox(g, 43, 13, 41, 44, 14, 42, 'plaster', PALETTE.sporeGlow, 'emissive_glow');
-    paintBox(g, 67, 13, 41, 68, 14, 42, 'plaster', PALETTE.amberGlow, 'emissive_glow');
-    paintBox(g, 55, 13, 41, 56, 17, 42, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 52, 16, 41, 59, 16, 42, 'metal', PALETTE.brassGold, 'forged_metal');
+    // 9. Interior Bazaar Furnishings (strictly grounded at y = FLOOR1 = 6)
+    paintBox(g, 61, 6, 62, 117, 18, 72, 'ashlar', (x, y, z) => stoneTone(x, y, z, false), 'default', false);
+    paintBox(g, 59, 19, 61, 118, 20, 74, 'timber', PALETTE.fungalWoodMid, 'default', false);
+    paintBox(g, 69, 21, 66, 71, 23, 68, 'plaster', PALETTE.sporeGlow, 'emissive_glow', false);
+    paintBox(g, 107, 21, 66, 109, 23, 68, 'plaster', PALETTE.amberGlow, 'emissive_glow', false);
+    paintBox(g, 88, 21, 66, 90, 27, 68, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 83, 25, 66, 94, 26, 68, 'metal', PALETTE.brassGold, 'forged_metal', false);
 
-    // Rear apothecary shelving (x=30..81, z=26..29, y=4..20)
-    paintBox(g, 30, 4, 26, 81, 20, 29, 'timber', woodTone, 'default');
-    clearBox(g, 32, 6, 27, 79, 11, 29);
-    clearBox(g, 32, 13, 27, 79, 18, 29);
-    paintBox(g, 40, 13, 27, 41, 14, 28, 'plaster', PALETTE.violetGlow, 'emissive_rune');
-    paintBox(g, 70, 13, 27, 71, 14, 28, 'plaster', PALETTE.sporeGlow, 'emissive_rune');
+    // Rear apothecary shelving (x=48..130, z=42..46, y=6..32)
+    paintBox(g, 48, 6, 42, 130, 32, 46, 'timber', woodTone, 'default', false);
+    clearBox(g, 51, 10, 43, 126, 18, 46);
+    clearBox(g, 51, 21, 43, 126, 29, 46);
+    paintBox(g, 64, 21, 43, 66, 23, 45, 'plaster', PALETTE.violetGlow, 'emissive_rune', false);
+    paintBox(g, 112, 21, 43, 114, 23, 45, 'plaster', PALETTE.sporeGlow, 'emissive_rune', false);
 
-    // Three fungal-cap stools in front of counter (grounded y=4..8)
-    for (const sx of [45, 55, 66]) {
-        paintBox(g, sx - 1, 4, 53, sx + 1, 6, 55, 'plaster', PALETTE.fungalStalk, 'default');
-        paintBox(g, sx - 2, 7, 52, sx + 2, 8, 56, 'tile', PALETTE.capPlum, 'default');
+    // Three fungal-cap stools in front of counter (grounded y=6..13)
+    for (const sx of [72, 88, 106]) {
+        paintBox(g, sx - 2, 6, 85, sx + 2, 10, 88, 'plaster', PALETTE.fungalStalk, 'default', false);
+        paintBox(g, sx - 3, 11, 83, sx + 3, 13, 90, 'tile', PALETTE.capPlum, 'default', false);
     }
 
-    // Interior east wicker supply crates (x=78..84, z=51..61, y=4..10)
-    buildWickerBasket(g, 78, 4, 51, 84, 9, 55, PALETTE.driedCapGold);
-    buildWickerBasket(g, 78, 4, 57, 84, 9, 61, PALETTE.driedCapRed);
+    // Interior east wicker supply crates
+    buildWickerBasket(g, 125, 6, 82, 134, 14, 88, PALETTE.driedCapGold);
+    buildWickerBasket(g, 125, 6, 91, 134, 14, 98, PALETTE.driedCapRed);
 
     return g;
 }
 
 function buildHangingSignGrid() {
-    const g = new VoxelCraftGrid(12, 12, 4, { voxelSizeMeters: VS });
-    paintBox(g, 2, 9, 1, 3, 11, 2, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 8, 9, 1, 9, 11, 2, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 1, 1, 1, 10, 8, 2, 'timber', PALETTE.fungalWoodDark, 'default');
-    paintBox(g, 2, 2, 1, 9, 7, 2, 'ashlar', PALETTE.stoneDark, 'default');
-    paintBox(g, 4, 3, 1, 7, 6, 2, 'plaster', PALETTE.sporeGlow, 'emissive_rune');
+    const g = new VoxelCraftGrid(19, 19, 6, { voxelSizeMeters: VS });
+    paintBox(g, 3, 14, 2, 5, 18, 3, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 13, 14, 2, 15, 18, 3, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 2, 2, 2, 16, 13, 3, 'timber', PALETTE.fungalWoodDark, 'default', false);
+    paintBox(g, 3, 3, 2, 15, 11, 3, 'ashlar', PALETTE.stoneDark, 'default', false);
+    paintBox(g, 6, 5, 2, 12, 10, 3, 'plaster', PALETTE.sporeGlow, 'emissive_rune', false);
     return g;
 }
 
 function buildSporeWindchimeGrid() {
-    const g = new VoxelCraftGrid(8, 12, 8, { voxelSizeMeters: VS });
-    paintBox(g, 3, 9, 3, 4, 11, 4, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 1, 6, 1, 6, 8, 6, 'tile', PALETTE.capTeal, 'default');
-    paintBox(g, 2, 9, 2, 5, 9, 5, 'tile', PALETTE.capPlum, 'default');
-    paintBox(g, 3, 2, 3, 4, 5, 4, 'plaster', PALETTE.sporeGlow, 'emissive_glow');
-    paintBox(g, 1, 2, 3, 1, 5, 4, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 6, 2, 3, 6, 5, 4, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 3, 2, 1, 4, 5, 1, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 3, 2, 6, 4, 5, 6, 'metal', PALETTE.brassGold, 'forged_metal');
+    const g = new VoxelCraftGrid(13, 19, 13, { voxelSizeMeters: VS });
+    paintBox(g, 5, 14, 5, 7, 18, 7, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 2, 10, 2, 10, 13, 10, 'tile', PALETTE.capTeal, 'default', false);
+    paintBox(g, 3, 14, 3, 9, 15, 9, 'tile', PALETTE.capPlum, 'default', false);
+    paintBox(g, 5, 3, 5, 7, 9, 7, 'plaster', PALETTE.sporeGlow, 'emissive_glow', false);
+    paintBox(g, 2, 3, 5, 2, 9, 7, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 10, 3, 5, 10, 9, 7, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 5, 3, 2, 7, 9, 2, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 5, 3, 10, 7, 9, 10, 'metal', PALETTE.brassGold, 'forged_metal', false);
     return g;
 }
 
 function buildRoofSporeVaneGrid() {
-    const g = new VoxelCraftGrid(14, 10, 14, { voxelSizeMeters: VS });
-    paintBox(g, 6, 1, 6, 7, 8, 7, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 6, 4, 6, 7, 5, 7, 'plaster', PALETTE.violetGlow, 'emissive_rune');
-    paintBox(g, 1, 4, 6, 5, 6, 7, 'tile', PALETTE.capTealBright, 'default');
-    paintBox(g, 8, 4, 6, 12, 6, 7, 'tile', PALETTE.capTealBright, 'default');
-    paintBox(g, 6, 4, 1, 7, 6, 5, 'tile', PALETTE.capPlum, 'default');
-    paintBox(g, 6, 4, 8, 7, 6, 12, 'tile', PALETTE.capPlum, 'default');
-    paintBox(g, 1, 3, 6, 2, 7, 7, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 11, 3, 6, 12, 7, 7, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 6, 3, 1, 7, 7, 2, 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, 6, 3, 11, 7, 7, 12, 'metal', PALETTE.brassGold, 'forged_metal');
+    const g = new VoxelCraftGrid(22, 16, 22, { voxelSizeMeters: VS });
+    paintBox(g, 10, 2, 10, 11, 13, 11, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 10, 6, 10, 11, 8, 11, 'plaster', PALETTE.violetGlow, 'emissive_rune', false);
+    paintBox(g, 2, 6, 10, 8, 10, 11, 'tile', PALETTE.capTealBright, 'default', false);
+    paintBox(g, 13, 6, 10, 19, 10, 11, 'tile', PALETTE.capTealBright, 'default', false);
+    paintBox(g, 10, 6, 2, 11, 10, 8, 'tile', PALETTE.capPlum, 'default', false);
+    paintBox(g, 10, 6, 13, 11, 10, 19, 'tile', PALETTE.capPlum, 'default', false);
+    paintBox(g, 2, 5, 10, 3, 11, 11, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 18, 5, 10, 19, 11, 11, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 10, 5, 2, 11, 11, 3, 'metal', PALETTE.brassGold, 'forged_metal', false);
+    paintBox(g, 10, 5, 18, 11, 11, 19, 'metal', PALETTE.brassGold, 'forged_metal', false);
     return g;
 }
 
@@ -783,9 +821,9 @@ export function build(id = entryId, ctx = {}) {
     });
 
     // Pivot-centered kinetic attachments (ZERO double offset)
-    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(72), wy(31), wz(93)], +(10.5 * VS).toFixed(5), lodLevel);
-    attachKineticChild(handle, CHIME_NODE, chimeGrid, [wx(39), wy(34.5), wz(92.5)], +(10.5 * VS).toFixed(5), lodLevel);
-    attachKineticChild(handle, VANE_NODE, vaneGrid, [wx(55.5), wy(93.5), wz(55.5)], +(4.5 * VS).toFixed(5), lodLevel);
+    attachKineticChild(handle, SIGN_NODE, signGrid, [wx(115), wy(50), wz(149)], +(16.5 * VS).toFixed(5), lodLevel);
+    attachKineticChild(handle, CHIME_NODE, chimeGrid, [wx(62), wy(55), wz(148)], +(16.5 * VS).toFixed(5), lodLevel);
+    attachKineticChild(handle, VANE_NODE, vaneGrid, [wx(88.5), wy(149.5), wz(88.5)], +(7.5 * VS).toFixed(5), lodLevel);
 
     return handle;
 }

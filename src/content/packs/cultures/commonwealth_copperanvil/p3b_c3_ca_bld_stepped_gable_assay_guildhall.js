@@ -42,13 +42,23 @@ import {
   paint,
   finish,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c3_ca_bld_stepped_gable_assay_guildhall';
 
-const VS = 0.10; // 100mm dwarven masonry & brasswork craft
+const OLD_VS = 0.10;
+const VS = 0.0625; // 62.5mm unified Variant B dwarven masonry & brasswork craft
+const SCALE = OLD_VS / VS; // 1.6x native fine grid scale
 const GRID_W = 140; // 14.00m width
 const GRID_H = 126; // 12.60m height
 const GRID_D = 128; // 12.80m depth
+const FINE_W = Math.round(GRID_W * SCALE); // 224
+const FINE_H = Math.round(GRID_H * SCALE); // 202
+const FINE_D = Math.round(GRID_D * SCALE); // 205
 
 const GRADE = 0;
 const FLOOR2 = 38; // 3.80m second floor deck
@@ -105,13 +115,39 @@ const SCALE_BEAM_KEY = 'assay_scale_beam';
 const VAULT_COG_KEY = 'assay_vault_cogwheel';
 
 function toLocalX(gx) {
-  return +((gx - MID) * VS).toFixed(4);
+  return +((gx - MID) * OLD_VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +(gy * VS).toFixed(4);
+  return +(gy * OLD_VS).toFixed(4);
 }
 function toLocalZ(gz) {
-  return +((gz - MID_Z) * VS).toFixed(4);
+  return +((gz - MID_Z) * OLD_VS).toFixed(4);
+}
+
+function createScaledGrid(fg, s) {
+  const sc0 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round(v * s)));
+  const sc1 = (v, lim) => Math.max(0, Math.min(lim - 1, Math.round((v + 1) * s) - 1));
+  const norm = (a, b, lim) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const p0 = sc0(lo, lim);
+    const p1 = Math.max(p0, sc1(hi, lim));
+    return [p0, p1];
+  };
+  return {
+    box(x0, y0, z0, x1, y1, z1, color, key) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.box(fx0, fy0, fz0, fx1, fy1, fz1, color, key);
+    },
+    clearBox(x0, y0, z0, x1, y1, z1) {
+      const [fx0, fx1] = norm(x0, x1, fg.dimX);
+      const [fy0, fy1] = norm(y0, y1, fg.dimY);
+      const [fz0, fz1] = norm(z0, z1, fg.dimZ);
+      fg.clearBox(fx0, fy0, fz0, fx1, fy1, fz1);
+    },
+  };
 }
 
 const WATER_BASIN_SPEC = Object.freeze({
@@ -563,7 +599,8 @@ function addLantern(g, lx, ly, lz, ironFn, brassFn, glowFn) {
 }
 
 export function build(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const fg = new VoxelCraftGrid(FINE_W, FINE_H, FINE_D, { voxelSizeMeters: VS });
+  const g = createScaledGrid(fg, SCALE);
   const P = spec.palette;
 
   // Material painters (kind first!)
@@ -952,9 +989,56 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
-  ctx.inspectGrid?.(g, 'root');
+  // =========================================================================
+  // NATIVE 6.25CM ARCHITECTURAL RELIEF & FINE MASONRY/BRASS DETAILING
+  // =========================================================================
+  const fMhX0 = Math.round(MH_X0 * SCALE); // 26
+  const fMhX1 = Math.round((MH_X1 + 1) * SCALE) - 1; // 199
+  const fMhZ0 = Math.round(MH_Z0 * SCALE); // 90
+  const fMhZ1 = Math.round((MH_Z1 + 1) * SCALE) - 1; // 180
+  const fRwX0 = Math.round(RW_X0 * SCALE); // 70
+  const fRwX1 = Math.round((RW_X1 + 1) * SCALE) - 1; // 154
+  const fRwZ0 = Math.round(RW_Z0 * SCALE); // 29
+  const fMid = Math.round(MID * SCALE); // 112
+  const fEaves = Math.round(EAVES * SCALE); // 118
+  const fChimZ0 = Math.round(CHIM_Z0 * SCALE); // 19
+
+  // South Main Hall facade: corner & portal stepped piers + main portal voussoir arch
+  const southFrame = wallFrame(fg, 'front', fMhZ1);
+  steppedPier(southFrame, { center: fMhX0 + 4, base: 1, spring: fEaves - 6, half: 3, stone: basalt, trim: brass });
+  steppedPier(southFrame, { center: fMhX1 - 4, base: 1, spring: fEaves - 6, half: 3, stone: basalt, trim: brass });
+  steppedPier(southFrame, { center: fMid - 21, base: 1, spring: 52, half: 2, stone: ashlarLt, trim: brass });
+  steppedPier(southFrame, { center: fMid + 21, base: 1, spring: 52, half: 2, stone: ashlarLt, trim: brass });
+  archRing(southFrame, { center: fMid, spring: 50, radius: 15, thickness: 3, depth: 3, stone: trimStone, joint: basalt, key: 'ashlar' });
+
+  // North Rear Wing & Furnace Chimney stepped buttress + relief arch
+  const northFrame = wallFrame(fg, 'rear', fRwZ0);
+  steppedPier(northFrame, { center: fRwX0 + 4, base: 1, spring: fEaves - 6, half: 3, stone: basalt, trim: brass });
+  steppedPier(northFrame, { center: fRwX1 - 4, base: 1, spring: fEaves - 6, half: 3, stone: basalt, trim: brass });
+  const chimFrame = wallFrame(fg, 'rear', fChimZ0);
+  steppedPier(chimFrame, { center: fMid, base: 1, spring: 68, half: 4, stone: basalt, trim: trimStone });
+  archRing(chimFrame, { center: fMid, spring: 132, radius: 6, thickness: 2, depth: 2, stone: trimStone, joint: basalt, key: 'ashlar' });
+
+  // East Main Hall facade: cargo doorway arch & flank pilasters
+  const eastFrame = wallFrame(fg, 'right', fMhX1);
+  steppedPier(eastFrame, { center: fMhZ0 + 10, base: 1, spring: fEaves - 6, half: 2, stone: basalt, trim: brass });
+  steppedPier(eastFrame, { center: fMhZ1 - 10, base: 1, spring: fEaves - 6, half: 2, stone: basalt, trim: brass });
+  archRing(eastFrame, { center: Math.round(84 * SCALE), spring: 44, radius: 12, thickness: 2, depth: 2, stone: trimStone, joint: basalt, key: 'ashlar' });
+
+  // West Main Hall facade: flank pilasters & relief arch
+  const westFrame = wallFrame(fg, 'left', fMhX0);
+  steppedPier(westFrame, { center: fMhZ0 + 10, base: 1, spring: fEaves - 6, half: 2, stone: basalt, trim: brass });
+  steppedPier(westFrame, { center: fMhZ1 - 10, base: 1, spring: fEaves - 6, half: 2, stone: basalt, trim: brass });
+  archRing(westFrame, { center: Math.round(84 * SCALE), spring: 72, radius: 8, thickness: 2, depth: 2, stone: trimStone, joint: basalt, key: 'ashlar' });
+
+  // Re-clear South & East portals and chimney flue to guarantee 100% open passage
+  g.clearBox(MID - Math.floor(SOUTH_DOOR_W / 2), 1, MH_Z1 - 4, MID + Math.floor(SOUTH_DOOR_W / 2), SOUTH_DOOR_H, MH_Z1 + 4);
+  g.clearBox(MH_X1 - 4, 1, EAST_DOOR_Z0, MH_X1 + 4, EAST_DOOR_H, EAST_DOOR_Z1);
+  g.clearBox(FLUE_X0, 8, FLUE_Z0, FLUE_X1, CHIM_TOP + 2, FLUE_Z1);
+
+  ctx.inspectGrid?.(fg, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const handle = finish(id, fg, effectiveCtx, {
     roughness: 0.82,
     metalness: 0.24,
     groundOffsetY: 0,

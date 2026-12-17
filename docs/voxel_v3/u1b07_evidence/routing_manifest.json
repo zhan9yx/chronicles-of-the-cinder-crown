@@ -1,0 +1,58 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B07",
+  "generatedAt": "2026-12-17T16:28:49.686Z",
+  "assignedIds": [
+    "c3_ca_bld_stepped_gable_assay_guildhall",
+    "c3_gh_bld_coral_arcade_customs_house",
+    "c3_ms_bld_griffin_chancery_manor",
+    "c3_mf_bld_stilted_bamboo_apothecary_hall",
+    "c3_sk_bld_golden_horn_council_pavilion"
+  ],
+  "manifestIds": [
+    "c3_ca_bld_stepped_gable_assay_guildhall",
+    "c3_gh_bld_coral_arcade_customs_house",
+    "c3_ms_bld_griffin_chancery_manor",
+    "c3_mf_bld_stilted_bamboo_apothecary_hall",
+    "c3_sk_bld_golden_horn_council_pavilion"
+  ],
+  "setEqualityVerified": true,
+  "assets": [
+    {
+      "id": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "relPath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_stepped_gable_assay_guildhall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_gh_bld_coral_arcade_customs_house",
+      "relPath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_coral_arcade_customs_house.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_ms_bld_griffin_chancery_manor",
+      "relPath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_griffin_chancery_manor.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "relPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "compactStructure": false
+    },
+    {
+      "id": "c3_sk_bld_golden_horn_council_pavilion",
+      "relPath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_golden_horn_council_pavilion.js",
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "compactStructure": false
+    }
+  ]
+}

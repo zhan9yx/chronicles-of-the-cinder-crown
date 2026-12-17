@@ -1,0 +1,182 @@
+{
+  "session": "session2",
+  "variant": "unified_B",
+  "wave": "U1B19",
+  "generatedAt": "2026-12-17T16:27:23.759Z",
+  "allPass": true,
+  "passCount": 5,
+  "totalCount": 5,
+  "writeLockViolations": [],
+  "results": [
+    {
+      "id": "c9_cap_iv_stone_vault_alehall",
+      "wave": "U1B19",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_stone_vault_alehall.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 167748,
+      "newVerts": 245968,
+      "targetMinVerts": 234847,
+      "oldColors": 5717,
+      "newColors": 7208,
+      "targetMinColors": 6860,
+      "oldSizeM": [
+        10.96,
+        10.64,
+        9.2
+      ],
+      "newSizeM": [
+        11,
+        10.625,
+        9.1875
+      ],
+      "bboxDevPct": [
+        0.36,
+        0.14,
+        0.14
+      ],
+      "kineticCount": 0,
+      "socketCount": 4,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_cap_wb_silvermirror_moon_pavilion",
+      "wave": "U1B19",
+      "relPath": "src/content/packs/buildings_civic/grand_capital_core_plazas/p4s2_silvermirror_moon_pavilion.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 112784,
+      "newVerts": 199448,
+      "targetMinVerts": 157898,
+      "oldColors": 5694,
+      "newColors": 7721,
+      "targetMinColors": 6833,
+      "oldSizeM": [
+        10.9,
+        11.5,
+        11.3
+      ],
+      "newSizeM": [
+        10.875,
+        11.4375,
+        11.25
+      ],
+      "bboxDevPct": [
+        0.23,
+        0.54,
+        0.44
+      ],
+      "kineticCount": 0,
+      "socketCount": 8,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_estate_portal_pavilion",
+      "wave": "U1B19",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_estate_portal_pavilion.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 163236,
+      "newVerts": 298612,
+      "targetMinVerts": 228530,
+      "oldColors": 6158,
+      "newColors": 7750,
+      "targetMinColors": 7390,
+      "oldSizeM": [
+        12,
+        11.5,
+        12
+      ],
+      "newSizeM": [
+        12,
+        11.5,
+        12
+      ],
+      "bboxDevPct": [
+        0,
+        0,
+        0
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_fpt_realms_compass_fountain",
+      "wave": "U1B19",
+      "relPath": "src/content/packs/buildings_civic/grand_freeport_landmarks/p4s2_realms_compass_fountain.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.08,
+      "newVS": 0.0625,
+      "oldVerts": 85444,
+      "newVerts": 155120,
+      "targetMinVerts": 119622,
+      "oldColors": 5389,
+      "newColors": 6785,
+      "targetMinColors": 6467,
+      "oldSizeM": [
+        10.64,
+        6.08,
+        10.64
+      ],
+      "newSizeM": [
+        10.625,
+        6.25,
+        10.625
+      ],
+      "bboxDevPct": [
+        0.14,
+        2.8,
+        0.14
+      ],
+      "kineticCount": 0,
+      "socketCount": 4,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "id": "c9_blp_twin_wagon_caravan_camp",
+      "wave": "U1B19",
+      "relPath": "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4s2_twin_wagon_caravan_camp.js",
+      "pass": true,
+      "compactStructure": false,
+      "oldVS": 0.1,
+      "newVS": 0.0625,
+      "oldVerts": 60484,
+      "newVerts": 144624,
+      "targetMinVerts": 95000,
+      "oldColors": 2877,
+      "newColors": 4246,
+      "targetMinColors": 3452,
+      "oldSizeM": [
+        15.2,
+        9.3,
+        14
+      ],
+      "newSizeM": [
+        15.1875,
+        9.25,
+        14
+      ],
+      "bboxDevPct": [
+        0.08,
+        0.54,
+        0
+      ],
+      "kineticCount": 4,
+      "socketCount": 6,
+      "errors": [],
+      "warnings": []
+    }
+  ]
+}
