@@ -1174,10 +1174,41 @@ test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align
     assert.throws(() => { copyA.dash = { verified: true, target: 'run' }; }, TypeError);
     assert.deepEqual(getProvenLegacyWrappers(bear), { stand: { verified: true, target: 'roar' } });
 
-    // Locked global reader slot cannot be overwritten or deleted.
+    // Shared reader is forwarded via src/content/packs/index.js with zero global slot dependency.
+    const packsBarrel = await import('../src/content/packs/index.js');
+    assert.equal(packsBarrel.getProvenLegacyWrappers, getProvenLegacyWrappers);
+    assert.equal('applyPhase2Pack' in packsBarrel, false);
+
     const readerKey = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
-    assert.throws(() => { globalThis[readerKey] = () => ({ stand: { verified: true, target: 'roar' } }); }, TypeError);
-    assert.throws(() => { delete globalThis[readerKey]; }, TypeError);
+    assert.equal(Object.getOwnPropertyDescriptor(globalThis, readerKey), undefined);
+    assert.equal(readerKey in globalThis, false);
+
+    let poisonedCalls = 0;
+    Object.defineProperty(globalThis, readerKey, {
+      value: () => {
+        poisonedCalls += 1;
+        return { stand: { verified: true, target: 'roar' }, dash: { verified: true, target: 'run' } };
+      },
+      configurable: true,
+      writable: true,
+      enumerable: false,
+    });
+    try {
+      assert.deepEqual(getProvenLegacyWrappers(bear), { stand: { verified: true, target: 'roar' } });
+      const pollutedFake = {
+        assetId: 'c2_fauna_mountain_brown_bear',
+        clips: [...CORE_FIVE],
+        availableActions: [...CORE_FIVE, 'roar', 'stand'],
+        animate() {},
+        dispose() {},
+      };
+      assert.equal(getProvenLegacyWrappers(pollutedFake), null);
+      assert.ok(previewClips(pollutedFake).diagnostics.some((d) => d.key === 'stand' && d.reason === 'unproven_wrapper'));
+      assert.equal(previewTiming(pollutedFake, 'stand', 0.1).reason, 'unproven_wrapper');
+      assert.equal(poisonedCalls, 0);
+    } finally {
+      delete globalThis[readerKey];
+    }
 
     // Explicit caller override with wrong target or verified: false still rejects.
     const wrongOpt = previewClips(bear, { legacyWrappers: { stand: { verified: true, target: 'idle' } } });
@@ -1211,11 +1242,31 @@ test('shared read-only legacy wrapper proofs stay frozen, unforgeable, and align
       assert.equal(previewTiming(fake, 'stand', 0.1).reason, 'unproven_wrapper');
     }
 
-    // Mutating assetId or replacing animate invalidates the WeakMap proof immediately.
+    // Mutating, deleting, or replacing assetId with a getter, or replacing animate invalidates proof immediately.
     const origAssetId = bear.assetId;
     bear.assetId = 'c2_fauna_other_bear';
     assert.equal(getProvenLegacyWrappers(bear), null);
-    bear.assetId = origAssetId;
+    delete bear.assetId;
+    assert.equal(getProvenLegacyWrappers(bear), null);
+    bear.assetId = '';
+    assert.equal(getProvenLegacyWrappers(bear), null);
+    let getterHits = 0;
+    Object.defineProperty(bear, 'assetId', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return origAssetId;
+      },
+    });
+    assert.equal(getProvenLegacyWrappers(bear), null);
+    assert.equal(getterHits, 0);
+    Object.defineProperty(bear, 'assetId', {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: origAssetId,
+    });
     assert.deepEqual(getProvenLegacyWrappers(bear), { stand: { verified: true, target: 'roar' } });
 
     const origAnimate = bear.animate;

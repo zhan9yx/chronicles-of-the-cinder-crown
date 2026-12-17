@@ -25,9 +25,10 @@ import { families as defaultFamilies } from '../../../src/ai/ecology/FamilyCatal
 import { checkFamilyModel } from '../../../src/ai/ecology/FamilyProfile.js';
 import { activityMatrix as defaultActivityMatrix } from '../../../src/ai/ecology/families/ActivityMatrix.js';
 import { PackRegistry } from '../../../src/content/packs/PackRegistry.js';
-import { getProvenLegacyWrappers } from '../../../src/content/packs/phase2Wire.js';
+import { getProvenLegacyWrappers } from '../../../src/content/packs/index.js';
 import { compileAssetRoutes } from '../../../src/core/asset_runtime/AssetRoutes.js';
 import { readDescriptor as defaultReadDescriptor } from '../../../src/core/asset_runtime/PackSources.js';
+import { resolveAppendages } from '../../../src/core/creature_motion/AppendageChains.js';
 import { compileBodyBindings } from '../../../src/core/creature_motion/BodyBindings.js';
 import { actionKey } from '../../../src/core/creature_motion/CreatureActions.js';
 import { motionDNA } from '../../../src/core/creature_motion/CreatureMotionDNA.js';
@@ -48,6 +49,34 @@ const DEFAULT_LODS = Object.freeze([0, 1]);
 const DEFAULT_SAMPLE_TIMES = Object.freeze([0, 0.25, 0.65]);
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const COMPOSITE_CHAINS = new Set(['legs', 'hind_legs', 'arms', 'ears', 'wings']);
+const JOINT_NODE_FIELDS = Object.freeze([
+  'name',
+  'parentId',
+  'parentIndex',
+  'parent',
+  'empty',
+  'vertexCount',
+  'solidVoxels',
+  'side',
+  'sideSign',
+  'isBone',
+  'buffers',
+  'children',
+  'joint',
+  'object3D',
+]);
+const INVALID_APPENDAGE_PROOF = Object.freeze({
+  ok: false,
+  reason: 'invalid_binding',
+  source: 'none',
+  chains: Object.freeze([]),
+  intactChains: Object.freeze([]),
+  brokenChains: Object.freeze([]),
+  bones: Object.freeze([]),
+  intactBones: Object.freeze([]),
+  brokenBones: Object.freeze([]),
+  gaps: Object.freeze([]),
+});
 const TUPLE_FIELDS = Object.freeze(['familyId', 'rank', 'specialty', 'form', 'regional']);
 const BUCKET_ORDER = Object.freeze([
   'core_driver',
@@ -1271,8 +1300,198 @@ function mergeLegacyWrappers(sources) {
   return hasAny ? out : null;
 }
 
-function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
+function hasOwnAccessor(obj, key) {
+  if (!obj || typeof obj !== 'object') return false;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return Boolean(desc && (desc.get || desc.set));
+}
+
+function readOwnDataField(obj, key) {
+  if (!obj || typeof obj !== 'object') return { present: false, ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false, ok: true, value: undefined };
+  if (desc.get || desc.set || !desc.enumerable) return { present: true, ok: false, value: undefined };
+  return { present: true, ok: true, value: desc.value };
+}
+
+function preserveJointNode(node) {
+  if (!node || typeof node !== 'object') return {};
+  if (isPlainObject(node)) return node;
+  for (let i = 0; i < JOINT_NODE_FIELDS.length; i += 1) {
+    if (hasOwnAccessor(node, JOINT_NODE_FIELDS[i])) return node;
+  }
+  const projected = {};
+  for (let i = 0; i < JOINT_NODE_FIELDS.length; i += 1) {
+    const field = JOINT_NODE_FIELDS[i];
+    if (hasOwn(node, field) && node[field] !== undefined) projected[field] = node[field];
+  }
+  projected.sourceNode = node;
+  return projected;
+}
+
+function normalizeJointsForVocab(rawJoints, bodyBinding) {
+  const src = rawJoints !== undefined && rawJoints !== null ? rawJoints : bodyBinding?.joints;
+  if (src === undefined || src === null) return { joints: undefined, invalid: false };
+  if (src instanceof Map) {
+    if (Object.getPrototypeOf(src) !== Map.prototype || Reflect.ownKeys(src).length !== 0) {
+      return { joints: undefined, invalid: true };
+    }
+    const out = {};
+    for (const [k, n] of Map.prototype.entries.call(src)) {
+      if (isNonEmptyString(k) && !DANGEROUS_KEYS.has(k)) out[k] = preserveJointNode(n);
+    }
+    return { joints: out, invalid: false };
+  }
+  if (Array.isArray(src)) {
+    if (Object.getPrototypeOf(src) !== Array.prototype) return { joints: src, invalid: true };
+    const out = [];
+    for (let i = 0; i < src.length; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(src, String(i));
+      if (!desc || desc.get || desc.set || !desc.enumerable) return { joints: src, invalid: true };
+      const item = desc.value;
+      if (isNonEmptyString(item) && !DANGEROUS_KEYS.has(item)) out.push(item);
+      else if (item && typeof item === 'object' && !Array.isArray(item)) out.push(preserveJointNode(item));
+    }
+    return { joints: out, invalid: false };
+  }
+  if (src instanceof Set) {
+    if (Object.getPrototypeOf(src) !== Set.prototype || Reflect.ownKeys(src).length !== 0) {
+      return { joints: undefined, invalid: true };
+    }
+    const out = [];
+    for (const item of Set.prototype.values.call(src)) {
+      if (isNonEmptyString(item) && !DANGEROUS_KEYS.has(item)) out.push(item);
+      else if (item && typeof item === 'object' && !Array.isArray(item)) out.push(preserveJointNode(item));
+    }
+    return { joints: out, invalid: false };
+  }
+  if (typeof src === 'object') {
+    const keys = Reflect.ownKeys(src);
+    const out = {};
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (typeof k !== 'string' || DANGEROUS_KEYS.has(k)) return { joints: undefined, invalid: true };
+      const desc = Object.getOwnPropertyDescriptor(src, k);
+      if (!desc || desc.get || desc.set) return { joints: undefined, invalid: true };
+      if (!desc.enumerable) continue;
+      if (isNonEmptyString(k)) out[k] = preserveJointNode(desc.value);
+    }
+    return { joints: out, invalid: false };
+  }
+  return { joints: undefined, invalid: true };
+}
+
+function resolveHandleAppendages(bodyBinding, handle) {
   const isCompiled = Boolean(bodyBinding && isPlainObject(bodyBinding.skeleton));
+  const handleJointsField = readOwnDataField(handle, 'joints');
+  const bodyJointsField = readOwnDataField(bodyBinding, 'joints');
+  const invalidJointsField =
+    (handleJointsField.present && !handleJointsField.ok) ||
+    (!handleJointsField.present && bodyJointsField.present && !bodyJointsField.ok);
+  const jointInfo = invalidJointsField
+    ? { joints: undefined, invalid: true }
+    : normalizeJointsForVocab(handleJointsField.present ? handleJointsField.value : undefined, bodyBinding);
+
+  const handleChainsField = readOwnDataField(handle, 'chains');
+  const bodyChainsField = readOwnDataField(bodyBinding, 'chains');
+  const rawChainsSource = handleChainsField.present && (!handleChainsField.ok || handleChainsField.value !== undefined)
+    ? 'handle'
+    : bodyChainsField.present && (!bodyChainsField.ok || bodyChainsField.value !== undefined)
+      ? 'bodyBinding'
+      : null;
+  const activeChainsField = rawChainsSource === 'handle'
+    ? handleChainsField
+    : rawChainsSource === 'bodyBinding'
+      ? bodyChainsField
+      : { present: false, ok: true, value: undefined };
+  const rawChains = activeChainsField.ok && isPlainObject(activeChainsField.value) ? activeChainsField.value : undefined;
+  const usingCompiledBodyChains = isCompiled && rawChains !== undefined && rawChains === bodyBinding.chains;
+  const compiledSkeleton = usingCompiledBodyChains ? bodyBinding.skeleton : undefined;
+
+  let chains;
+  let invalidChainsAppendages = false;
+  if (rawChains) {
+    const broken = new Set(Array.isArray(bodyBinding?.skeleton?.brokenChains) ? bodyBinding.skeleton.brokenChains : []);
+    const dup = new Set(Array.isArray(bodyBinding?.skeleton?.duplicateBilateral) ? bodyBinding.skeleton.duplicateBilateral : []);
+    chains = {};
+    const keys = Reflect.ownKeys(rawChains);
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (typeof k !== 'string') continue;
+      if (k === 'appendages') {
+        const desc = Object.getOwnPropertyDescriptor(rawChains, 'appendages');
+        if (!desc || desc.get || desc.set || !desc.enumerable) {
+          invalidChainsAppendages = true;
+          continue;
+        }
+        chains.appendages = desc.value;
+        continue;
+      }
+      if (!isNonEmptyString(k) || DANGEROUS_KEYS.has(k)) continue;
+      const desc = Object.getOwnPropertyDescriptor(rawChains, k);
+      if (!desc || !desc.enumerable || desc.get || desc.set) continue;
+      const v = desc.value;
+      if (usingCompiledBodyChains && COMPOSITE_CHAINS.has(k) && Array.isArray(v)) {
+        if (broken.has(k) || dup.has(k)) chains[k] = false;
+        continue;
+      }
+      chains[k] = v;
+    }
+    if (Object.keys(chains).length === 0) chains = undefined;
+  }
+
+  const handleAppField = readOwnDataField(handle, 'appendageChains');
+  const bodyAppField = readOwnDataField(bodyBinding, 'appendageChains');
+  const appField = handleAppField.present && (!handleAppField.ok || handleAppField.value !== undefined)
+    ? handleAppField
+    : rawChainsSource === 'handle'
+      ? { present: false, ok: true, value: undefined }
+      : bodyAppField.present && (!bodyAppField.ok || bodyAppField.value !== undefined)
+        ? bodyAppField
+        : { present: false, ok: true, value: undefined };
+  const appendageChains = appField.present && appField.ok && appField.value !== undefined ? appField.value : undefined;
+
+  const brokenSrc = handle?.brokenParts !== undefined ? handle.brokenParts : bodyBinding?.brokenParts;
+  const brokenParts = [];
+  if (Array.isArray(brokenSrc) || brokenSrc instanceof Set) {
+    for (const part of brokenSrc) {
+      if (isNonEmptyString(part) && !DANGEROUS_KEYS.has(part)) brokenParts.push(part);
+    }
+  }
+
+  const invalidAccessor =
+    jointInfo.invalid ||
+    (activeChainsField.present && !activeChainsField.ok) ||
+    invalidChainsAppendages ||
+    (appField.present && !appField.ok);
+  const hasExplicitAppendageDecl = Boolean(
+    (rawChains && hasOwn(rawChains, 'appendages')) ||
+      (appField.present && (!appField.ok || (appField.value !== undefined && appField.value !== null))) ||
+      (compiledSkeleton && Array.isArray(compiledSkeleton.brokenChains) && compiledSkeleton.brokenChains.includes('appendages'))
+  );
+  const proof = invalidAccessor
+    ? INVALID_APPENDAGE_PROOF
+    : resolveAppendages({
+        ...(jointInfo.joints !== undefined ? { joints: jointInfo.joints } : {}),
+        ...(chains !== undefined ? { chains } : {}),
+        ...(appendageChains !== undefined ? { appendageChains } : {}),
+        ...(compiledSkeleton !== undefined ? { skeleton: compiledSkeleton } : {}),
+        ...(brokenParts.length ? { brokenParts } : {}),
+      });
+
+  return {
+    joints: jointInfo.joints,
+    chains,
+    appendageChains,
+    skeleton: compiledSkeleton,
+    brokenParts,
+    invalidAccessor,
+    hasExplicitAppendageDecl,
+    proof,
+  };
+}
+
+function normalizeBindingForVocabulary(bodyBinding, entry, handle, preResolvedAppendages = null) {
   const rawAliases = bodyBinding?.actions?.aliases;
   const safeAliases = {};
   if (isPlainObject(rawAliases)) {
@@ -1281,24 +1500,8 @@ function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
       safeAliases[k] = v;
     }
   }
-  let chains;
-  if (isPlainObject(bodyBinding?.chains)) {
-    const broken = new Set(Array.isArray(bodyBinding.skeleton?.brokenChains) ? bodyBinding.skeleton.brokenChains : []);
-    const dup = new Set(Array.isArray(bodyBinding.skeleton?.duplicateBilateral) ? bodyBinding.skeleton.duplicateBilateral : []);
-    chains = {};
-    for (const [k, v] of Object.entries(bodyBinding.chains)) {
-      if (isCompiled && COMPOSITE_CHAINS.has(k) && Array.isArray(v)) {
-        if (broken.has(k) || dup.has(k)) chains[k] = false;
-        continue;
-      }
-      chains[k] = v;
-    }
-  }
+  const resolved = preResolvedAppendages ?? resolveHandleAppendages(bodyBinding, handle);
   const jointMap = jointsToMap(handle?.joints);
-  const jointsObj = {};
-  for (const [k, n] of jointMap.entries()) {
-    jointsObj[k] = n.parentId !== undefined ? { parentId: n.parentId } : {};
-  }
   const earL = jointMap.get('ear_L');
   const earR = jointMap.get('ear_R');
   const dupEars = Boolean(earL && earR && earL === earR);
@@ -1313,20 +1516,31 @@ function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
   if (handle?.motionProfile || entry?.motionProfile) impls.add('driver_idle');
   const legacyWrappers = mergeLegacyWrappers([
     getProvenLegacyWrappers(handle),
+    bodyBinding?.legacyWrappers,
     handle?.legacyWrappers,
   ]);
-  return {
+  const special = isNonEmptyString(handle?.special)
+    ? handle.special
+    : Array.isArray(handle?.clips) && isNonEmptyString(handle.clips[4])
+      ? handle.clips[4]
+      : isNonEmptyString(bodyBinding?.special)
+        ? bodyBinding.special
+        : null;
+  const binding = {
     entryId: entry.id,
     archetype: handle?.archetype ?? entry.motionProfile?.archetype,
-    ...(handle?.special ? { special: handle.special } : {}),
+    ...(special ? { special } : {}),
     availableActions: Array.isArray(handle?.availableActions)
       ? [...handle.availableActions]
       : (Array.isArray(entry.availableActions) ? [...entry.availableActions] : []),
     implementations: [...impls],
     ...(handle?.variants ? { variants: handle.variants } : {}),
     ...(handle?.motionFit ? { motionFit: handle.motionFit } : {}),
-    ...(jointMap.size > 0 ? { joints: jointsObj } : {}),
-    ...(chains ? { chains } : {}),
+    ...(resolved.joints !== undefined ? { joints: resolved.joints } : {}),
+    ...(resolved.chains ? { chains: resolved.chains } : {}),
+    ...(resolved.appendageChains !== undefined ? { appendageChains: resolved.appendageChains } : {}),
+    ...(resolved.skeleton !== undefined ? { skeleton: resolved.skeleton } : {}),
+    ...(resolved.brokenParts.length ? { brokenParts: resolved.brokenParts } : {}),
     ...(bodyBinding?.anchors ? { anchors: bodyBinding.anchors } : {}),
     ...(bodyBinding?.anchorAliases ? { anchorAliases: bodyBinding.anchorAliases } : {}),
     ...(bodyBinding?.sockets ? { sockets: bodyBinding.sockets } : {}),
@@ -1334,6 +1548,15 @@ function normalizeBindingForVocabulary(bodyBinding, entry, handle) {
     ...(Object.keys(safeAliases).length ? { aliases: safeAliases } : {}),
     ...(legacyWrappers ? { legacyWrappers } : {}),
   };
+  if (resolved.invalidAccessor) {
+    Object.defineProperty(binding, 'appendageChains', {
+      enumerable: true,
+      get() {
+        return undefined;
+      },
+    });
+  }
+  return binding;
 }
 
 function readAnchorResiduals(handle) {
@@ -1617,6 +1840,31 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
       }
     }
 
+    const appendageState = resolveHandleAppendages(bodyBinding, handle);
+    const appendageProof = appendageState.proof;
+    if (
+      appendageState.hasExplicitAppendageDecl &&
+      !appendageProof.ok &&
+      appendageProof.reason &&
+      appendageProof.reason !== 'missing_chain' &&
+      appendageProof.reason !== 'broken_limb'
+    ) {
+      const alreadyReported = findings.some(
+        (f) => f.target === 'appendages' && f.code === appendageProof.reason && f.lod === lodLevel
+      );
+      if (!alreadyReported) {
+        const firstGap = appendageProof.gaps?.[0];
+        findings.push(makeFinding({
+          code: appendageProof.reason,
+          severity: 'error',
+          bucket: 'asset_rework',
+          lod: lodLevel,
+          target: 'appendages',
+          detail: firstGap?.detail ?? `Appendage validation failed at LOD${lodLevel}: ${appendageProof.reason}`,
+        }));
+      }
+    }
+
     // 4. Independent ears inspection (strictly distinct from unloaded/unprobed!)
     const earL = jointMap.get('ear_L');
     const earR = jointMap.get('ear_R');
@@ -1786,7 +2034,12 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
     }
 
     // 7. Pose sampling (bounded representative set)
-    const special = typeof handle.special === 'string' && handle.special ? handle.special : 'special';
+    const rawSpecial = typeof handle.special === 'string' && handle.special
+      ? handle.special
+      : Array.isArray(handle.clips) && typeof handle.clips[4] === 'string' && handle.clips[4]
+        ? handle.clips[4]
+        : null;
+    const special = rawSpecial ?? 'special';
     const sampleQueue = [];
     const queueSeen = new Set();
     const enqueueClip = (raw) => {
@@ -1802,6 +2055,8 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
       if (handleSet.has(special) || handleSet.has('special') || (Array.isArray(handle.clips) && handle.clips[4] === special)) {
         enqueueClip(special);
       }
+    } else if (rawSpecial === 'special' && (handleSet.has('special') || (Array.isArray(handle.clips) && handle.clips[4] === 'special'))) {
+      enqueueClip('special');
     }
     let extraCount = 0;
     for (const extraKey of [...variantClips, 'graze', 'swim', 'fly_flap', 'roar']) {
@@ -1978,7 +2233,7 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
             detail: `Clip "${clip}" produced zero joint rotation/position delta across ${sampleTimes.length} samples at LOD${lodLevel}`,
           }));
         }
-        if (identicalToIdle === true && ['walk', 'run', 'attack', 'alert', 'graze', 'swim', 'fly_flap'].includes(canonical)) {
+        if (identicalToIdle === true && ['walk', 'run', 'attack', 'special', 'alert', 'graze', 'swim', 'fly_flap'].includes(canonical)) {
           findings.push(makeFinding({
             code: 'clip_identical_to_idle',
             severity: 'info',
@@ -2113,7 +2368,7 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
       const allItems = [...(matrixRow.routines ?? []), ...(matrixRow.reactions ?? [])];
       const fallbackBinding = typeof handle.resolveAction === 'function'
         ? null
-        : normalizeBindingForVocabulary(bodyBinding, entry, handle);
+        : normalizeBindingForVocabulary(bodyBinding, entry, handle, appendageState);
       const seenSig = new Set();
       for (let i = 0; i < allItems.length; i += 1) {
         const item = allItems[i];
@@ -2179,6 +2434,14 @@ function probeSingleLod({ entry, spec, matrixRow, compiledBindings, lodLevel, sa
         hasEarR,
         independent: independentEars,
         duplicateBilateral: duplicateBilateralEars,
+      },
+      appendages: {
+        ok: appendageProof.ok,
+        reason: appendageProof.reason,
+        source: appendageProof.source,
+        chains: appendageProof.chains.map((ch) => [...ch]),
+        intactChains: appendageProof.intactChains.map((ch) => [...ch]),
+        brokenChains: appendageProof.brokenChains.map((ch) => [...ch]),
       },
       bindingGapCount: bindingGaps.length,
       actionsDiff: {

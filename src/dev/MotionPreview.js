@@ -1,4 +1,6 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
+import { getProvenLegacyWrappers } from '../content/packs/index.js';
+import { resolveAppendages } from '../core/creature_motion/AppendageChains.js';
 import { actionKey, actionNames } from '../core/creature_motion/CreatureActions.js';
 import { creatureVocabulary } from '../core/creature_motion/CreatureVocabulary.js';
 import { variantNames } from '../core/creature_motion/MotionVariants.js';
@@ -7,9 +9,34 @@ const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call
 const EMPTY_ARRAY = Object.freeze([]);
 const EMPTY_OBJECT = Object.freeze({});
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-// Locked WeakMap-backed reader published by src/content/packs/phase2Wire.js;
-// avoids a static import into src/content/packs/phase2Wire.js (forbidden by audit-project.mjs).
-const PROVEN_WRAPPERS_READER_KEY = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
+const JOINT_NODE_FIELDS = Object.freeze([
+  'name',
+  'parentId',
+  'parentIndex',
+  'parent',
+  'empty',
+  'vertexCount',
+  'solidVoxels',
+  'side',
+  'sideSign',
+  'isBone',
+  'buffers',
+  'children',
+  'joint',
+  'object3D',
+]);
+const INVALID_APPENDAGE_PROOF = Object.freeze({
+  ok: false,
+  reason: 'invalid_binding',
+  source: 'none',
+  chains: EMPTY_ARRAY,
+  intactChains: EMPTY_ARRAY,
+  brokenChains: EMPTY_ARRAY,
+  bones: EMPTY_ARRAY,
+  intactBones: EMPTY_ARRAY,
+  brokenBones: EMPTY_ARRAY,
+  gaps: EMPTY_ARRAY,
+});
 const LEGACY_SLOTS = Object.freeze(['idle', 'walk', 'run', 'attack', 'special']);
 const LEGACY_SLOT_SET = new Set(LEGACY_SLOTS);
 const LEGACY_SPECIAL_SET = new Set(['fly', 'scuttle', 'roll', 'pulse']);
@@ -59,6 +86,14 @@ const REASON_LABELS = Object.freeze({
   incompatible_hand_action: '手持武器类别不匹配',
   missing_chain: '缺少必要骨链',
   missing_joint: '缺少必要关节',
+  missing_joints: '缺少验证所需的骨骼数据',
+  missing_parent: '骨骼缺少有效父节点',
+  parent_cycle: '骨骼父子关系成环',
+  invalid_chain: '骨链声明无效',
+  coverage_mismatch: '附肢链覆盖不一致',
+  duplicate_bone: '附肢链存在重复骨骼',
+  side_mismatch: '附肢链混用左右侧骨骼',
+  empty_bone: '骨骼缺少实体几何',
   broken_chain: '骨链父子关系断裂',
   duplicate_bilateral_bone: '左右侧共用同一骨骼',
   broken_limb: '对应部位已受损',
@@ -136,9 +171,7 @@ function isSafeKey(value) {
 
 function readProvenLegacyWrappers(handle) {
   if (!handle || typeof handle !== 'object') return null;
-  const reader = globalThis[PROVEN_WRAPPERS_READER_KEY];
-  if (typeof reader !== 'function') return null;
-  const proven = reader(handle);
+  const proven = getProvenLegacyWrappers(handle);
   if (!isPlainRecord(proven)) return null;
   const out = {};
   let hasAny = false;
@@ -148,6 +181,43 @@ function readProvenLegacyWrappers(handle) {
     hasAny = true;
   }
   return hasAny ? out : null;
+}
+
+function hasOwnAccessor(obj, key) {
+  if (!obj || typeof obj !== 'object') return false;
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  return Boolean(desc && (desc.get || desc.set));
+}
+
+function readOwnDataField(obj, key) {
+  if (!obj || typeof obj !== 'object') return { present: false, ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false, ok: true, value: undefined };
+  if (desc.get || desc.set || !desc.enumerable) return { present: true, ok: false, value: undefined };
+  return { present: true, ok: true, value: desc.value };
+}
+
+function preserveJointNode(node) {
+  if (!node || typeof node !== 'object') return {};
+  if (isPlainRecord(node)) return node;
+  for (let i = 0; i < JOINT_NODE_FIELDS.length; i += 1) {
+    if (hasOwnAccessor(node, JOINT_NODE_FIELDS[i])) return node;
+  }
+  const projected = {};
+  for (let i = 0; i < JOINT_NODE_FIELDS.length; i += 1) {
+    const field = JOINT_NODE_FIELDS[i];
+    if (hasOwn(node, field) && node[field] !== undefined) projected[field] = node[field];
+  }
+  projected.sourceNode = node;
+  return projected;
+}
+
+function unwrapJointRef(node) {
+  if (!node || typeof node !== 'object') return null;
+  if (!hasOwnAccessor(node, 'sourceNode') && node.sourceNode && typeof node.sourceNode === 'object') {
+    return node.sourceNode;
+  }
+  return node;
 }
 
 function collectLegacyWrappers(sources) {
@@ -299,70 +369,133 @@ function collectSafeAliases(sources, addDiagnostic) {
 function normalizeJoints(rawJoints, bodyBinding) {
   const src = rawJoints !== undefined && rawJoints !== null ? rawJoints : bodyBinding?.joints;
   if (src === undefined || src === null) {
-    return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false };
+    return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: false };
   }
   let hasDuplicateEars = false;
   let hasDuplicateArms = false;
-  const out = {};
+  const checkBilateralRefs = (lookup) => {
+    const earL = unwrapJointRef(lookup('ear_L'));
+    const earR = unwrapJointRef(lookup('ear_R'));
+    if (earL && earR && earL === earR) hasDuplicateEars = true;
+    const armLU = unwrapJointRef(lookup('arm_L_upper'));
+    const armRU = unwrapJointRef(lookup('arm_R_upper'));
+    const armLL = unwrapJointRef(lookup('arm_L_lower'));
+    const armRL = unwrapJointRef(lookup('arm_R_lower'));
+    if ((armLU && armRU && armLU === armRU) || (armLL && armRL && armLL === armRL)) {
+      hasDuplicateArms = true;
+    }
+  };
 
   if (src instanceof Map) {
-    for (const [name, node] of src.entries()) {
-      if (!isSafeKey(name)) continue;
-      out[name] = node && typeof node === 'object' && node.parentId !== undefined
-        ? { parentId: node.parentId }
-        : {};
+    if (Object.getPrototypeOf(src) !== Map.prototype || Reflect.ownKeys(src).length !== 0) {
+      return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
     }
-    const earL = src.get('ear_L');
-    const earR = src.get('ear_R');
-    if (earL && earR && earL === earR) hasDuplicateEars = true;
-    const armLU = src.get('arm_L_upper');
-    const armRU = src.get('arm_R_upper');
-    if (armLU && armRU && armLU === armRU) hasDuplicateArms = true;
-    return { joints: out, hasDuplicateEars, hasDuplicateArms };
+    const out = {};
+    for (const [name, node] of Map.prototype.entries.call(src)) {
+      if (!isSafeKey(name)) continue;
+      out[name] = preserveJointNode(node);
+    }
+    checkBilateralRefs((k) => Map.prototype.get.call(src, k));
+    return { joints: out, hasDuplicateEars, hasDuplicateArms, invalid: false };
   }
 
-  if (Array.isArray(src) || src instanceof Set) {
-    for (const item of src) {
+  if (Array.isArray(src)) {
+    if (Object.getPrototypeOf(src) !== Array.prototype) {
+      return { joints: src, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
+    }
+    const out = [];
+    const byName = new Map();
+    for (let i = 0; i < src.length; i += 1) {
+      const key = String(i);
+      const desc = Object.getOwnPropertyDescriptor(src, key);
+      if (!desc || desc.get || desc.set || !desc.enumerable) {
+        return { joints: src, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
+      }
+      const item = desc.value;
       if (isSafeKey(item)) {
-        out[item] = {};
-      } else if (item && typeof item === 'object' && isSafeKey(item.name)) {
-        out[item.name] = item.parentId !== undefined ? { parentId: item.parentId } : {};
+        out.push(item);
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const preserved = preserveJointNode(item);
+        out.push(preserved);
+        if (!hasOwnAccessor(item, 'name') && isSafeKey(item.name) && !byName.has(item.name)) {
+          byName.set(item.name, item);
+        }
       }
     }
-    return { joints: out, hasDuplicateEars, hasDuplicateArms };
+    checkBilateralRefs((k) => byName.get(k));
+    return { joints: out, hasDuplicateEars, hasDuplicateArms, invalid: false };
+  }
+
+  if (src instanceof Set) {
+    if (Object.getPrototypeOf(src) !== Set.prototype || Reflect.ownKeys(src).length !== 0) {
+      return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
+    }
+    const out = [];
+    const byName = new Map();
+    for (const item of Set.prototype.values.call(src)) {
+      if (isSafeKey(item)) {
+        out.push(item);
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+        out.push(preserveJointNode(item));
+        if (!hasOwnAccessor(item, 'name') && isSafeKey(item.name) && !byName.has(item.name)) {
+          byName.set(item.name, item);
+        }
+      }
+    }
+    checkBilateralRefs((k) => byName.get(k));
+    return { joints: out, hasDuplicateEars, hasDuplicateArms, invalid: false };
   }
 
   if (typeof src === 'object') {
-    for (const [name, node] of Object.entries(src)) {
+    const keys = Reflect.ownKeys(src);
+    const out = {};
+    for (let i = 0; i < keys.length; i += 1) {
+      const name = keys[i];
+      if (typeof name !== 'string' || DANGEROUS_KEYS.has(name)) {
+        return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
+      }
+      const desc = Object.getOwnPropertyDescriptor(src, name);
+      if (!desc || desc.get || desc.set) {
+        return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
+      }
+      if (!desc.enumerable) continue;
       if (!isSafeKey(name)) continue;
-      out[name] = node && typeof node === 'object' && node.parentId !== undefined
-        ? { parentId: node.parentId }
-        : {};
+      out[name] = preserveJointNode(desc.value);
     }
-    if (hasOwn(src, 'ear_L') && hasOwn(src, 'ear_R') && src.ear_L && src.ear_L === src.ear_R) {
-      hasDuplicateEars = true;
-    }
-    if (
-      (hasOwn(src, 'arm_L_upper') && hasOwn(src, 'arm_R_upper') && src.arm_L_upper && src.arm_L_upper === src.arm_R_upper) ||
-      (hasOwn(src, 'arm_L_lower') && hasOwn(src, 'arm_R_lower') && src.arm_L_lower && src.arm_L_lower === src.arm_R_lower)
-    ) {
-      hasDuplicateArms = true;
-    }
-    return { joints: out, hasDuplicateEars, hasDuplicateArms };
+    checkBilateralRefs((k) => (hasOwn(out, k) ? out[k] : undefined));
+    return { joints: out, hasDuplicateEars, hasDuplicateArms, invalid: false };
   }
 
-  return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false };
+  return { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true };
 }
 
 function normalizeChains(rawChains, isCompiledBodyBinding, skeleton, hasDuplicateArms, hasDuplicateEars) {
   const brokenSet = new Set(Array.isArray(skeleton?.brokenChains) ? skeleton.brokenChains : EMPTY_ARRAY);
   const dupSet = new Set(Array.isArray(skeleton?.duplicateBilateral) ? skeleton.duplicateBilateral : EMPTY_ARRAY);
   let hasAny = false;
+  let invalidAppendages = false;
   const out = {};
 
   if (isPlainRecord(rawChains)) {
-    for (const [name, value] of Object.entries(rawChains)) {
+    const keys = Reflect.ownKeys(rawChains);
+    for (let i = 0; i < keys.length; i += 1) {
+      const name = keys[i];
+      if (typeof name !== 'string') continue;
+      if (name === 'appendages') {
+        const desc = Object.getOwnPropertyDescriptor(rawChains, 'appendages');
+        if (!desc || desc.get || desc.set || !desc.enumerable) {
+          invalidAppendages = true;
+          continue;
+        }
+        // Never skip or coerce chains.appendages; resolveAppendages owns proof semantics.
+        out.appendages = desc.value;
+        hasAny = true;
+        continue;
+      }
       if (!isSafeKey(name)) continue;
+      const desc = Object.getOwnPropertyDescriptor(rawChains, name);
+      if (!desc || !desc.enumerable || desc.get || desc.set) continue;
+      const value = desc.value;
       // Compiled BodyBindings concatenates left and right bones under composite
       // keys (legs/hind_legs/arms/ears/wings). CreatureVocabulary checks each
       // array entry as a linear parent-child chain, so drop valid concatenated
@@ -388,7 +521,7 @@ function normalizeChains(rawChains, isCompiledBodyBinding, skeleton, hasDuplicat
     out.ears = false;
     hasAny = true;
   }
-  return hasAny ? out : undefined;
+  return { chains: hasAny ? out : undefined, invalidAppendages };
 }
 
 function hasPostureAnchor(handle, bodyBinding, key) {
@@ -490,22 +623,79 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
   addTokens(implementations, options.binding?.implementations);
   addTokens(implementations, options.binding?.capabilities?.implementations);
 
-  const rawJoints = options.binding?.joints !== undefined ? options.binding.joints : handle.joints;
-  const { joints, hasDuplicateEars, hasDuplicateArms } = normalizeJoints(rawJoints, bodyBinding);
-
-  const rawChains = isPlainRecord(options.binding?.chains)
-    ? options.binding.chains
-    : isPlainRecord(handle.chains)
-      ? handle.chains
-      : isPlainRecord(bodyBinding?.chains)
-        ? bodyBinding.chains
+  const optJointsField = readOwnDataField(options.binding, 'joints');
+  const handleJointsField = readOwnDataField(handle, 'joints');
+  const bodyJointsField = readOwnDataField(bodyBinding, 'joints');
+  const invalidJointsField =
+    (optJointsField.present && !optJointsField.ok) ||
+    (!optJointsField.present && handleJointsField.present && !handleJointsField.ok) ||
+    (!optJointsField.present && !handleJointsField.present && bodyJointsField.present && !bodyJointsField.ok);
+  const rawJoints = invalidJointsField
+    ? undefined
+    : optJointsField.present && optJointsField.value !== undefined
+      ? optJointsField.value
+      : handleJointsField.present
+        ? handleJointsField.value
         : undefined;
-  const chains = normalizeChains(
+  const jointInfo = invalidJointsField
+    ? { joints: undefined, hasDuplicateEars: false, hasDuplicateArms: false, invalid: true }
+    : normalizeJoints(rawJoints, bodyBinding);
+  const { joints, hasDuplicateEars, hasDuplicateArms } = jointInfo;
+
+  const optChainsField = readOwnDataField(options.binding, 'chains');
+  const handleChainsField = readOwnDataField(handle, 'chains');
+  const bodyChainsField = readOwnDataField(bodyBinding, 'chains');
+  const rawChainsSource = optChainsField.present && (!optChainsField.ok || optChainsField.value !== undefined)
+    ? 'options'
+    : handleChainsField.present && (!handleChainsField.ok || handleChainsField.value !== undefined)
+      ? 'handle'
+      : bodyChainsField.present && (!bodyChainsField.ok || bodyChainsField.value !== undefined)
+        ? 'bodyBinding'
+        : null;
+  const activeChainsField = rawChainsSource === 'options'
+    ? optChainsField
+    : rawChainsSource === 'handle'
+      ? handleChainsField
+      : rawChainsSource === 'bodyBinding'
+        ? bodyChainsField
+        : { present: false, ok: true, value: undefined };
+  const rawChains = activeChainsField.ok && isPlainRecord(activeChainsField.value)
+    ? activeChainsField.value
+    : undefined;
+  const usingCompiledBodyChains = isCompiledBody && rawChains !== undefined && rawChains === bodyBinding.chains;
+  const compiledSkeleton = usingCompiledBodyChains ? bodyBinding.skeleton : undefined;
+  const { chains, invalidAppendages: invalidChainsAppendages } = normalizeChains(
     rawChains,
-    isCompiledBody && rawChains === bodyBinding?.chains,
+    usingCompiledBodyChains,
     bodyBinding?.skeleton,
     hasDuplicateArms,
     hasDuplicateEars
+  );
+
+  const optAppField = readOwnDataField(options.binding, 'appendageChains');
+  const handleAppField = readOwnDataField(handle, 'appendageChains');
+  const bodyAppField = readOwnDataField(bodyBinding, 'appendageChains');
+  const appField = optAppField.present && (!optAppField.ok || optAppField.value !== undefined)
+    ? optAppField
+    : rawChainsSource === 'options'
+      ? { present: false, ok: true, value: undefined }
+      : handleAppField.present && (!handleAppField.ok || handleAppField.value !== undefined)
+        ? handleAppField
+        : rawChainsSource === 'handle'
+          ? { present: false, ok: true, value: undefined }
+          : bodyAppField.present && (!bodyAppField.ok || bodyAppField.value !== undefined)
+            ? bodyAppField
+            : { present: false, ok: true, value: undefined };
+  const appendageChains = appField.present && appField.ok && appField.value !== undefined ? appField.value : undefined;
+  const invalidAppendageAccessor =
+    jointInfo.invalid ||
+    (activeChainsField.present && !activeChainsField.ok) ||
+    invalidChainsAppendages ||
+    (appField.present && !appField.ok);
+  const hasExplicitAppendageDecl = Boolean(
+    (isPlainRecord(rawChains) && hasOwn(rawChains, 'appendages')) ||
+      (appField.present && (!appField.ok || (appField.value !== undefined && appField.value !== null))) ||
+      (compiledSkeleton && Array.isArray(compiledSkeleton.brokenChains) && compiledSkeleton.brokenChains.includes('appendages'))
   );
 
   const equipmentSrc = options.equipment !== undefined
@@ -584,13 +774,17 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
         ? bodyBinding.anchorAliases
         : undefined;
 
-  const legacyWrappers = collectLegacyWrappers([
-    readProvenLegacyWrappers(handle),
+  const explicitLegacyWrappers = collectLegacyWrappers([
     bodyBinding?.legacyWrappers,
     handle.legacyWrappers,
     options.binding?.legacyWrappers,
     options.legacyWrappers,
   ]);
+  const legacyWrappers = collectLegacyWrappers([
+    readProvenLegacyWrappers(handle),
+    explicitLegacyWrappers,
+  ]);
+  const hasExplicitPulseOverride = hasOwn(explicitLegacyWrappers, 'pulse');
 
   const customMappings = isPlainRecord(options.binding?.actions?.mappings)
     ? options.binding.actions.mappings
@@ -620,6 +814,16 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
         ? bodyBinding.wearable
         : undefined;
 
+  const appendageProof = invalidAppendageAccessor
+    ? INVALID_APPENDAGE_PROOF
+    : resolveAppendages({
+        ...(joints !== undefined ? { joints } : {}),
+        ...(chains !== undefined ? { chains } : {}),
+        ...(appendageChains !== undefined ? { appendageChains } : {}),
+        ...(compiledSkeleton !== undefined ? { skeleton: compiledSkeleton } : {}),
+        ...(brokenList.length ? { brokenParts: brokenList } : {}),
+      });
+
   const binding = {
     ...(entryId ? { entryId } : {}),
     ...(isSafeKey(archetype) ? { archetype } : {}),
@@ -630,6 +834,8 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
     ...(motionFit ? { motionFit } : {}),
     ...(joints !== undefined ? { joints } : {}),
     ...(chains !== undefined ? { chains } : {}),
+    ...(appendageChains !== undefined ? { appendageChains } : {}),
+    ...(compiledSkeleton !== undefined ? { skeleton: compiledSkeleton } : {}),
     ...(anchors.length ? { anchors } : {}),
     ...(anchorAliases ? { anchorAliases } : {}),
     ...(sockets.length ? { sockets } : {}),
@@ -644,6 +850,14 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
     ...(Object.keys(safeAliases).length ? { aliases: safeAliases } : {}),
     ...(customMappings ? { actions: { mappings: customMappings } } : {}),
   };
+  if (invalidAppendageAccessor) {
+    Object.defineProperty(binding, 'appendageChains', {
+      enumerable: true,
+      get() {
+        return undefined;
+      },
+    });
+  }
 
   return {
     binding,
@@ -654,6 +868,9 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
     equipmentSet,
     customMappings: customMappings ?? EMPTY_OBJECT,
     hasAvailableList,
+    appendageProof,
+    hasExplicitAppendageDecl,
+    hasExplicitPulseOverride,
   };
 }
 
@@ -769,7 +986,33 @@ function hasAnyWingAndNeck(binding) {
     if (hasWing && hasNeck) return true;
   }
   if (binding.joints && typeof binding.joints === 'object') {
-    const names = Object.keys(binding.joints);
+    const names = [];
+    if (Array.isArray(binding.joints)) {
+      for (let i = 0; i < binding.joints.length; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(binding.joints, String(i));
+        if (!desc || desc.get || desc.set || !desc.enumerable) continue;
+        const item = desc.value;
+        if (typeof item === 'string') names.push(item);
+        else if (item && typeof item === 'object' && !hasOwnAccessor(item, 'name') && typeof item.name === 'string') {
+          names.push(item.name);
+        }
+      }
+    } else if (binding.joints instanceof Map) {
+      for (const k of Map.prototype.keys.call(binding.joints)) {
+        if (typeof k === 'string') names.push(k);
+      }
+    } else if (binding.joints instanceof Set) {
+      for (const item of Set.prototype.values.call(binding.joints)) {
+        if (typeof item === 'string') names.push(item);
+        else if (item && typeof item === 'object' && !hasOwnAccessor(item, 'name') && typeof item.name === 'string') {
+          names.push(item.name);
+        }
+      }
+    } else {
+      for (const k of Reflect.ownKeys(binding.joints)) {
+        if (typeof k === 'string' && !hasOwnAccessor(binding.joints, k)) names.push(k);
+      }
+    }
     const hasL = names.some((n) => /^wing_L(_|$)/.test(n));
     const hasR = names.some((n) => /^wing_R(_|$)/.test(n));
     const hasNeck = names.some((n) => n === 'neck' || /^neck_/.test(n));
@@ -871,7 +1114,27 @@ export function previewClips(handle, rawOptions) {
   );
 
   const built = buildVocabBinding(handle, bodyBinding, options, safeAliases);
-  const { binding, special, variants, motionFit, implementations, equipmentSet, customMappings } = built;
+  const {
+    binding,
+    special,
+    variants,
+    motionFit,
+    implementations,
+    equipmentSet,
+    customMappings,
+    appendageProof,
+    hasExplicitAppendageDecl,
+    hasExplicitPulseOverride,
+  } = built;
+  if (
+    hasExplicitAppendageDecl &&
+    !appendageProof.ok &&
+    appendageProof.reason &&
+    appendageProof.reason !== 'missing_chain' &&
+    appendageProof.reason !== 'broken_limb'
+  ) {
+    addDiagnostic(makeDiagnostic({ key: 'appendages', slot: 'chain', reason: appendageProof.reason }));
+  }
   const baseContext = buildVocabContext(options);
   const hasExplicitSurface = baseContext.surface !== undefined && baseContext.surface !== null;
   if (hasExplicitSurface && isGaugeSurface(baseContext.surface)) {
@@ -954,7 +1217,10 @@ export function previewClips(handle, rawOptions) {
     }
 
     const isLegacyCore = LEGACY_SLOT_SET.has(candidate);
-    const isLegacySpecial = LEGACY_SPECIAL_SET.has(candidate);
+    const isLegacySpecial =
+      LEGACY_SPECIAL_SET.has(candidate) &&
+      (candidate !== 'pulse' || (binding.archetype === 'slime_elemental' && !hasExplicitPulseOverride));
+    const isLegacyWrapper = creatureVocabulary.categoryOf(candidate) === 'legacy_wrapper';
     const isKnownVocab = creatureVocabulary.isKnown(candidate);
     const isCustom = hasOwn(customMappings, candidate);
 
@@ -963,19 +1229,20 @@ export function previewClips(handle, rawOptions) {
       continue;
     }
 
-    if (!res && isCustom) {
-      const customRes = resolveForPreview(candidate);
-      if (!customRes.ok) {
+    if (!res && (isCustom || (isLegacyWrapper && !isLegacySpecial))) {
+      const checkedRes = resolveForPreview(candidate);
+      if (!checkedRes.ok) {
         addDiagnostic(makeDiagnostic({
           key: candidate,
+          canonicalKey: checkedRes.canonicalKey ?? candidate,
           slot: 'primary',
-          reason: customRes.reason,
-          fallback: customRes.fallback,
-          missing: customRes.missing,
+          reason: checkedRes.reason,
+          fallback: checkedRes.fallback,
+          missing: checkedRes.missing,
         }));
         continue;
       }
-      res = customRes;
+      res = checkedRes;
     }
 
     const entry = creatureVocabulary.get(candidate);
@@ -1329,7 +1596,11 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
     return once ? { actionElapsed: repeat ? safeT % 1.55 : Math.min(safeT, 1.55), ...surfaceExtra } : { ...surfaceExtra };
   }
 
-  const bodyBinding = isPlainRecord(handle?.bodyBinding) ? handle.bodyBinding : null;
+  const bodyBinding = isPlainRecord(options.bodyBinding)
+    ? options.bodyBinding
+    : isPlainRecord(handle?.bodyBinding)
+      ? handle.bodyBinding
+      : null;
   const clips = Array.isArray(handle?.clips) ? handle.clips : LEGACY_SLOTS;
   const special = isSafeKey(handle?.special) ? handle.special : (isSafeKey(clips[4]) ? clips[4] : 'special');
   const { safe: safeAliases, rejected: rejectedAliases } = collectSafeAliases(
@@ -1359,7 +1630,17 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
 
   // Proof-gated legacy wrappers not in the 5th special slot.
   if (!entry && creatureVocabulary.categoryOf(canonical) === 'legacy_wrapper') {
-    const isFifthSpecial = LEGACY_SPECIAL_SET.has(canonical) && special === canonical;
+    const archetype = handle?.archetype ?? bodyBinding?.rigArchetype ?? bodyBinding?.archetype ?? handle?.motionProfile?.archetype;
+    const explicitLegacyWrappers = collectLegacyWrappers([
+      bodyBinding?.legacyWrappers,
+      handle?.legacyWrappers,
+      options.binding?.legacyWrappers,
+      options.legacyWrappers,
+    ]);
+    const isFifthSpecial =
+      LEGACY_SPECIAL_SET.has(canonical) &&
+      special === canonical &&
+      (canonical !== 'pulse' || (archetype === 'slime_elemental' && !hasOwn(explicitLegacyWrappers, 'pulse')));
     if (isFifthSpecial) {
       const sampled = creatureVocabulary.samplePhase(
         { mode: 'loop', timing: readCustomTiming(options.timing) ?? DEFAULT_LOOP_TIMING },
@@ -1378,9 +1659,7 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
     }
     const legacyWrappers = collectLegacyWrappers([
       readProvenLegacyWrappers(handle),
-      bodyBinding?.legacyWrappers,
-      handle?.legacyWrappers,
-      options.legacyWrappers,
+      explicitLegacyWrappers,
     ]);
     const proof = creatureVocabulary.verifyLegacyWrapper(canonical, {
       entryId: handle?.assetId ?? handle?.id ?? bodyBinding?.entryId,
@@ -1389,6 +1668,22 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
     });
     if (!proof.ok) {
       return { ok: false, reason: proof.reason, key: canonical };
+    }
+    if (proof.target === canonical || actionKey(proof.target, special) === canonical) {
+      const sampled = creatureVocabulary.samplePhase(
+        { mode: 'loop', timing: readCustomTiming(options.timing) ?? DEFAULT_LOOP_TIMING },
+        { elapsed: safeT }
+      );
+      return {
+        stage: sampled.phase,
+        phase: sampled.phase,
+        u: sampled.u,
+        done: false,
+        cycle: sampled.cycle,
+        mode: 'loop',
+        timing: sampled.timing,
+        ...surfaceExtra,
+      };
     }
     return previewTiming(handle, proof.target, safeT, surface, options);
   }

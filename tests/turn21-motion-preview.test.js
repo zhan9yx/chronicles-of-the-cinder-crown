@@ -287,6 +287,10 @@ test('Static export budget: zero new named production exports and vocabulary reu
 
   const src = fs.readFileSync(path.join(REPO_ROOT, 'src/dev/MotionPreview.js'), 'utf8');
   assert.match(src, /from '\.\.\/core\/creature_motion\/CreatureVocabulary\.js'/);
+  assert.match(src, /from '\.\.\/core\/creature_motion\/AppendageChains\.js'/);
+  assert.match(src, /from '\.\.\/content\/packs\/index\.js'/);
+  assert.equal(src.includes('phase2Wire.js'), false, 'no direct phase2Wire import');
+  assert.equal(src.includes('Symbol.for'), false, 'no global Symbol.for bridge');
   assert.equal(src.includes(' \u00b7 '), false, 'no spaced middle dots');
   assert.equal(/buildTimestamp|gitSha|commitSha/i.test(src), false, 'no build badge identifiers');
 });
@@ -526,7 +530,8 @@ test('Aliases, deduplication, variants, legacy wrappers, unknown keys, and dange
     assert.ok(brokenKnight.diagnostics.some((d) => d.key === 'attack_sweep' && d.reason === 'broken_limb'));
 
     // Brown bear built via phase2Wire keeps primary 5th slot `graze` and exposes `stand` via
-    // shared WeakMap proof (WP-21O2), while an unregistered shallow copy is still rejected.
+    // shared WeakMap proof forwarded by src/content/packs/index.js (WP-22O), while an
+    // unregistered shallow copy is still rejected.
     const bearShared = previewClips(bear);
     assert.equal(bearShared.primary[4].key, 'graze');
     assert.ok(bearShared.extra.some((c) => c.key === 'stand' && c.label === '直立'));
@@ -1062,4 +1067,104 @@ test('AssetMuseumViewer: gauge toggle, pause, model switch, cache detach, contex
     skeleton.dispose();
     horse.dispose();
   }
+});
+
+test('WP-22O: MotionPreview reuses resolveAppendages and verifies special fifth slot without expanding pulse', async () => {
+  const { compileBodyBindings } = await import('../src/core/creature_motion/BodyBindings.js');
+  const crabNodes = [
+    { name: 'root', parentId: null },
+    { name: 'torso', parentId: 'root' },
+    { name: 'head', parentId: 'torso' },
+    { name: 'pincer_L_base', parentId: 'torso' },
+    { name: 'pincer_L_tip', parentId: 'pincer_L_base' },
+    { name: 'pincer_R_base', parentId: 'torso' },
+    { name: 'pincer_R_tip', parentId: 'pincer_R_base' },
+    { name: 'antenna_L', parentId: 'head' },
+    { name: 'antenna_R', parentId: 'head' },
+  ];
+  const compiler = compileBodyBindings([
+    { id: 'crab_preview', archetype: 'crustacean_arachnid', capabilities: { implementations: ['social', 'habit'] } },
+  ]);
+  const compiled = compiler.resolve({
+    entry: {
+      id: 'syn_crab',
+      motionProfile: { archetype: 'crustacean_arachnid' },
+      availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+      creatureMeta: { loftVerified: true },
+    },
+    nodes: crabNodes,
+  });
+  const crabHandle = {
+    assetId: 'syn_crab',
+    archetype: 'crustacean_arachnid',
+    clips: ['idle', 'walk', 'run', 'attack', 'scuttle'],
+    availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+    joints: Object.fromEntries(crabNodes.map((n) => [n.name, { ...n }])),
+    animate() {},
+  };
+  const okPlan = previewClips(crabHandle, {
+    bodyBinding: compiled,
+    candidates: ['signal', 'dig', 'weave'],
+    surface: REAL_SURFACE,
+    webAnchor: [0, 1, 0],
+  });
+  assert.deepEqual(okPlan.extra.map((c) => c.key).sort(), ['dig', 'signal', 'weave']);
+
+  const partialPlan = previewClips(crabHandle, {
+    bodyBinding: compiled,
+    candidates: ['signal'],
+    brokenParts: ['pincer_L_base'],
+  });
+  assert.ok(partialPlan.extra.some((c) => c.key === 'signal'));
+
+  const brokenPlan = previewClips(crabHandle, {
+    bodyBinding: compiled,
+    candidates: ['signal'],
+    brokenParts: ['appendages'],
+  });
+  assert.equal(brokenPlan.extra.some((c) => c.key === 'signal'), false);
+  assert.ok(brokenPlan.diagnostics.some((d) => d.key === 'signal' && d.reason === 'broken_limb'));
+
+  const boolPlan = previewClips(crabHandle, {
+    implementations: ['social'],
+    binding: { chains: { appendages: true } },
+    candidates: ['signal'],
+  });
+  assert.equal(boolPlan.extra.some((c) => c.key === 'signal'), false);
+  assert.ok(boolPlan.diagnostics.some((d) => d.key === 'appendages' && d.reason === 'invalid_chain'));
+
+  const flatMultiPlan = previewClips(crabHandle, {
+    implementations: ['social'],
+    binding: { chains: { appendages: ['pincer_L_base', 'pincer_L_tip', 'pincer_R_base', 'pincer_R_tip'] } },
+    candidates: ['signal'],
+  });
+  assert.equal(flatMultiPlan.extra.some((c) => c.key === 'signal'), false);
+  assert.ok(flatMultiPlan.diagnostics.some((d) => d.key === 'signal' && d.reason === 'broken_chain'));
+
+  // Spoofed pulse 5th slot on floating_ethereal is rejected; special 5th slot resolves cleanly.
+  const spoofFloater = {
+    assetId: 'syn_floater',
+    archetype: 'floating_ethereal',
+    special: 'pulse',
+    clips: ['idle', 'walk', 'run', 'attack', 'pulse'],
+    availableActions: ['idle', 'walk', 'run', 'attack', 'pulse'],
+    animate() {},
+  };
+  const spoofPlan = previewClips(spoofFloater);
+  assert.equal(spoofPlan.primary.some((c) => c.key === 'pulse'), false);
+  assert.ok(spoofPlan.diagnostics.some((d) => d.key === 'pulse' && d.reason === 'unproven_wrapper'));
+  assert.equal(previewTiming(spoofFloater, 'pulse', 0.2).reason, 'unproven_wrapper');
+
+  const validFloater = {
+    assetId: 'syn_floater_ok',
+    archetype: 'floating_ethereal',
+    special: 'special',
+    clips: ['idle', 'walk', 'run', 'attack', 'special'],
+    availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+    animate() {},
+  };
+  const validPlan = previewClips(validFloater);
+  assert.equal(validPlan.primary[4].key, 'special');
+  assert.equal(validPlan.primary[4].label, '特技');
+  assert.equal(previewTiming(validFloater, 'special', 0.25).mode, 'once');
 });

@@ -72,7 +72,36 @@ const WRAPPED_PACKS = new WeakMap();
 const SCOPE_BOUND_HANDLES = new WeakMap();
 const HANDLE_PROVEN_WRAPPERS = new WeakMap();
 const ENTRY_PROVEN_WRAPPERS = new WeakMap();
-const PROVEN_WRAPPERS_READER_KEY = Symbol.for('cinder.phase2Wire.provenLegacyWrappers');
+
+function readOwnDataDesc(obj, prop) {
+  if (!obj || typeof obj !== 'object') return { present: false, ok: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, prop);
+  if (!desc) return { present: false, ok: true, value: undefined };
+  if (desc.get || (desc.set && !('value' in desc))) return { present: true, ok: false, value: undefined };
+  return { present: true, ok: true, value: desc.value };
+}
+
+function readOwnHandleIdentity(handle) {
+  const asset = readOwnDataDesc(handle, 'assetId');
+  const id = readOwnDataDesc(handle, 'id');
+  if (!asset.ok || !id.ok) return null;
+  if (asset.present) {
+    if (typeof asset.value !== 'string' || asset.value.length === 0) return null;
+    if (id.present && id.value !== asset.value) return null;
+    return { key: 'assetId', value: asset.value };
+  }
+  if (id.present) {
+    if (typeof id.value !== 'string' || id.value.length === 0) return null;
+    return { key: 'id', value: id.value };
+  }
+  return null;
+}
+
+function readOwnHandleAnimate(handle) {
+  const desc = readOwnDataDesc(handle, 'animate');
+  if (!desc.present || !desc.ok || typeof desc.value !== 'function') return null;
+  return desc.value;
+}
 
 function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -693,10 +722,9 @@ function readSpecialHint(entry, mod, def, useMotion) {
   const explicit = mod?.SPECIAL ?? def?.special ?? entry?.special;
   if (typeof explicit === 'string' && explicit.length > 0) return explicit;
   const arch = useMotion?.archetype ?? def?.motionProfile?.archetype ?? entry?.motionProfile?.archetype;
-  if (arch === 'slime_elemental' || arch === 'floating_ethereal') {
-    const rigArch = def?.creatureMeta?.rigCategory ?? entry?.creatureMeta?.rigCategory;
-    if (rigArch === 'floating' || arch === 'slime_elemental') return 'pulse';
-  }
+  const rigArch = def?.creatureMeta?.rigCategory ?? entry?.creatureMeta?.rigCategory;
+  if (arch === 'slime_elemental' || rigArch === 'slime_elemental') return 'pulse';
+  if (arch === 'serpentine' || arch === 'floating_ethereal') return 'special';
   return null;
 }
 
@@ -721,7 +749,19 @@ function normalizeJointsForVocab(joints) {
     }
     return out;
   }
-  if (Array.isArray(joints) || joints instanceof Set || isPlainRecord(joints)) return joints;
+  if (isPlainRecord(joints)) {
+    const out = Object.create(null);
+    for (const key of Reflect.ownKeys(joints)) {
+      if (typeof key !== 'string') return joints;
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') return joints;
+      const desc = Object.getOwnPropertyDescriptor(joints, key);
+      if (!desc || desc.get || desc.set) return joints;
+      if (!desc.enumerable) continue;
+      out[key] = desc.value;
+    }
+    return out;
+  }
+  if (Array.isArray(joints) || joints instanceof Set) return joints;
   return undefined;
 }
 
@@ -895,8 +935,21 @@ function buildRuntimeWrapperProofs({
   plan,
 }) {
   const proofs = {};
+  const ownAnimate = readOwnHandleAnimate(handle);
+  const ownIdentity = readOwnHandleIdentity(handle);
   const inheritedRecord = HANDLE_PROVEN_WRAPPERS.get(handle) ?? null;
-  const inheritedValid = inheritedRecord && inheritedRecord.animate === handle.animate ? inheritedRecord.wrappers : null;
+  const inheritedValid =
+    inheritedRecord &&
+    ownAnimate !== null &&
+    inheritedRecord.animate === ownAnimate &&
+    typeof entryId === 'string' &&
+    entryId.length > 0 &&
+    inheritedRecord.entryId === entryId &&
+    ownIdentity !== null &&
+    ownIdentity.key === inheritedRecord.identityKey &&
+    ownIdentity.value === entryId
+      ? inheritedRecord.wrappers
+      : null;
   const explicit = collectExplicitWrapperProofs([
     safeCtx.legacyWrappers,
     handle.legacyWrappers,
@@ -904,7 +957,7 @@ function buildRuntimeWrapperProofs({
     mod.legacyWrappers,
     def.legacyWrappers,
   ]);
-  const hasAnimate = typeof handle.animate === 'function';
+  const hasAnimate = ownAnimate !== null;
 
   for (const [key, spec] of Object.entries(creatureVocabulary.legacyWrappers)) {
     if (!hasAnimate) continue;
@@ -1006,10 +1059,31 @@ function reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeC
     plan,
   });
 
+  const runtimeSpecial =
+    typeof handle.special === 'string' && handle.special.length > 0
+      ? handle.special
+      : Array.isArray(handle.clips) && typeof handle.clips[4] === 'string' && handle.clips[4].length > 0
+        ? handle.clips[4]
+        : null;
+  const handleChainsDesc = readOwnDataDesc(handle, 'chains');
+  const bodyChainsDesc = runtimeBodyBinding ? readOwnDataDesc(runtimeBodyBinding, 'chains') : { present: false, ok: true, value: undefined };
+  const useBodyChains = !handleChainsDesc.present && bodyChainsDesc.present && bodyChainsDesc.ok && bodyChainsDesc.value != null;
+  const handleAppDesc = readOwnDataDesc(handle, 'appendageChains');
+  const bodyAppDesc = runtimeBodyBinding ? readOwnDataDesc(runtimeBodyBinding, 'appendageChains') : { present: false, ok: true, value: undefined };
+  const appDesc = handleAppDesc.present
+    ? handleAppDesc
+    : !handleChainsDesc.present && bodyAppDesc.present
+      ? bodyAppDesc
+      : { present: false, ok: true, value: undefined };
+  const runtimeSkeleton =
+    useBodyChains && runtimeBodyBinding && isPlainRecord(runtimeBodyBinding.skeleton)
+      ? runtimeBodyBinding.skeleton
+      : undefined;
+
   const binding = {
     ...(entryId ? { entryId } : {}),
     ...(rawArchetype ? { archetype: rawArchetype } : {}),
-    ...(typeof handle.special === 'string' ? { special: handle.special } : {}),
+    ...(runtimeSpecial ? { special: runtimeSpecial } : {}),
     availableActions: [...playableBase],
     implementations: [...implementations],
     ...(runtimeVariants ? { variants: runtimeVariants } : {}),
@@ -1017,7 +1091,13 @@ function reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeC
     ...(runtimeBodyBinding?.actions ? { actions: runtimeBodyBinding.actions } : {}),
     ...(runtimeBodyBinding?.wearable ? { wearable: runtimeBodyBinding.wearable } : {}),
     ...(normalizeJointsForVocab(handle.joints) !== undefined ? { joints: normalizeJointsForVocab(handle.joints) } : {}),
-    ...(handle.chains ? { chains: handle.chains } : runtimeBodyBinding?.chains ? { chains: runtimeBodyBinding.chains } : {}),
+    ...(handleChainsDesc.present && handleChainsDesc.ok && handleChainsDesc.value
+      ? { chains: handleChainsDesc.value }
+      : useBodyChains
+        ? { chains: bodyChainsDesc.value }
+        : {}),
+    ...(appDesc.present && appDesc.ok && appDesc.value !== undefined ? { appendageChains: appDesc.value } : {}),
+    ...(runtimeSkeleton !== undefined ? { skeleton: runtimeSkeleton } : {}),
     ...(handle.anchors ? { anchors: handle.anchors } : {}),
     ...(handle.sockets ? { sockets: handle.sockets } : {}),
     ...(handle.brokenParts ? { brokenParts: handle.brokenParts } : safeCtx.brokenParts ? { brokenParts: safeCtx.brokenParts } : {}),
@@ -1026,6 +1106,14 @@ function reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeC
     ...(isPlainRecord(handle.anchorAliases) ? { anchorAliases: handle.anchorAliases } : {}),
     ...(Object.keys(legacyWrappers).length ? { legacyWrappers } : {}),
   };
+  if (appDesc.present && !appDesc.ok) {
+    Object.defineProperty(binding, 'appendageChains', {
+      enumerable: true,
+      get() {
+        return undefined;
+      },
+    });
+  }
 
   const vocabContext = readVocabContext(safeCtx);
   const playable = [];
@@ -1111,12 +1199,25 @@ function reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeC
     tryAccept('rest', false);
   }
 
-  if (hasVerified) {
-    HANDLE_PROVEN_WRAPPERS.set(handle, {
-      animate: handle.animate,
-      entryId: entryId ?? null,
-      wrappers: Object.freeze({ ...verifiedWrappers }),
-    });
+  const handleAnimate = readOwnHandleAnimate(handle);
+  const handleIdentity = readOwnHandleIdentity(handle);
+  if (
+    hasVerified &&
+    typeof entryId === 'string' &&
+    entryId.length > 0 &&
+    handleAnimate !== null &&
+    handleIdentity !== null &&
+    handleIdentity.value === entryId
+  ) {
+    HANDLE_PROVEN_WRAPPERS.set(
+      handle,
+      Object.freeze({
+        animate: handleAnimate,
+        entryId,
+        identityKey: handleIdentity.key,
+        wrappers: Object.freeze({ ...verifiedWrappers }),
+      })
+    );
   } else {
     HANDLE_PROVEN_WRAPPERS.delete(handle);
   }
@@ -1350,7 +1451,7 @@ function cloneFrozenWrapperProofs(wrappers) {
 /**
  * Return a deeply frozen read-only copy of verified legacy wrapper proofs registered
  * by phase2Wire for a built visual handle, or null when the handle is unregistered
- * or its animate function or entry identity no longer matches.
+ * or its own animate function or registered entry identity is missing or changed.
  *
  * @param {object} handle
  * @returns {Readonly<Record<string, Readonly<{ verified: true, target: string }>>> | null}
@@ -1358,29 +1459,18 @@ function cloneFrozenWrapperProofs(wrappers) {
 export function getProvenLegacyWrappers(handle) {
   if (!handle || typeof handle !== 'object') return null;
   const record = HANDLE_PROVEN_WRAPPERS.get(handle);
-  if (!record || typeof handle.animate !== 'function' || record.animate !== handle.animate) return null;
-  const handleId = typeof handle.assetId === 'string'
-    ? handle.assetId
-    : typeof handle.id === 'string'
-      ? handle.id
-      : null;
-  if (record.entryId !== null && handleId !== null && handleId !== record.entryId) return null;
-  return cloneFrozenWrapperProofs(record.wrappers);
-}
-
-// Publish the WeakMap-backed reader on a locked non-enumerable Symbol.for slot so
-// src/dev/MotionPreview.js can query proofs synchronously without introducing a static
-// edge into src/content/packs/phase2Wire.js (disallowed by scripts/engineering/audit-project.mjs).
-if (typeof globalThis === 'object' && globalThis !== null) {
-  const existing = Object.getOwnPropertyDescriptor(globalThis, PROVEN_WRAPPERS_READER_KEY);
-  if ((!existing && Object.isExtensible(globalThis)) || existing?.configurable) {
-    Object.defineProperty(globalThis, PROVEN_WRAPPERS_READER_KEY, {
-      value: Object.freeze(getProvenLegacyWrappers),
-      writable: false,
-      enumerable: false,
-      configurable: false,
-    });
+  if (!record) return null;
+  const animate = readOwnHandleAnimate(handle);
+  if (animate === null || record.animate !== animate) return null;
+  const identity = readOwnHandleIdentity(handle);
+  if (
+    identity === null ||
+    identity.key !== record.identityKey ||
+    identity.value !== record.entryId
+  ) {
+    return null;
   }
+  return cloneFrozenWrapperProofs(record.wrappers);
 }
 
 /**

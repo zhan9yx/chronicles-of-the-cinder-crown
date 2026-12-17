@@ -18,3 +18,7 @@ export {
   PackLoader,
   createPackLoader,
 } from './PackLoader.js';
+
+// Read-only legacy wrapper proof lookup forwarded for MotionPreview and CLI diagnostics;
+// pack registration (`applyPhase2Pack`) remains internal to src/content/packs/**.
+export { getProvenLegacyWrappers } from './phase2Wire.js';

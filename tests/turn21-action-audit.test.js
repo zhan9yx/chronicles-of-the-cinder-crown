@@ -770,3 +770,183 @@ test('Real catalog static and targeted probe diagnostics (oral, jointLimits, bin
   assert.equal(goat.exitCode, 1);
   assert.ok(goat.entries[0].findings.some((f) => f.code === 'bind_motion_uses_source_joints' && f.line === 343));
 });
+
+test('WP-22O: CLI consumes packs/index.js proof, resolveAppendages, and samples literal special fifth slot', async () => {
+  const libSrc = fs.readFileSync(path.join(REPO_ROOT, 'scripts/engineering/lib/creature-actions.mjs'), 'utf8');
+  assert.match(libSrc, /from '\.\.\/\.\.\/\.\.\/src\/content\/packs\/index\.js'/);
+  assert.match(libSrc, /from '\.\.\/\.\.\/\.\.\/src\/core\/creature_motion\/AppendageChains\.js'/);
+  assert.equal(libSrc.includes('phase2Wire.js'), false, 'CLI lib must consume public packs/index.js barrel');
+
+  const makeCrabJoints = (opts = {}) => {
+    const shared = opts.sharedRef ? makeJoint('pincer_L_base', 'torso', 0.1) : null;
+    return {
+      root: makeJoint('root', null, 0),
+      torso: makeJoint('torso', 'root', 0.4),
+      head: makeJoint('head', 'torso', 0.3),
+      pincer_L_base: shared ?? { ...makeJoint('pincer_L_base', 'torso', 0.1), ...(opts.emptyL ? { empty: true } : {}) },
+      pincer_L_tip: makeJoint('pincer_L_tip', 'pincer_L_base', 0.1),
+      pincer_R_base: shared ?? makeJoint('pincer_R_base', 'torso', 0.1),
+      pincer_R_tip: makeJoint('pincer_R_tip', 'pincer_R_base', 0.1),
+      antenna_L: makeJoint('antenna_L', 'head', 0.1),
+      antenna_R: makeJoint('antenna_R', 'head', 0.1),
+    };
+  };
+
+  const makeCrabHandle = (id, opts = {}) => {
+    const base = makeMockHandle({
+      id,
+      archetype: 'crustacean_arachnid',
+      special: 'scuttle',
+      availableActions: ['idle', 'walk', 'run', 'attack', 'special', 'signal'],
+      withEars: false,
+      motionFit: null,
+    });
+    const joints = makeCrabJoints(opts);
+    return Object.assign(base, {
+      joints,
+      implementations: ['base', 'social'],
+      ...(opts.chains !== undefined ? { chains: opts.chains } : {}),
+      ...(opts.appendageChains !== undefined ? { appendageChains: opts.appendageChains } : {}),
+      animate(t, clip = 'idle') {
+        const list = Object.values(joints);
+        for (let i = 0; i < list.length; i += 1) {
+          if (list[i].name === 'root') continue;
+          const amp = clip === 'run' ? 0.5 : clip === 'walk' ? 0.3 : clip === 'attack' ? 0.4 : clip === 'scuttle' ? 0.35 : 0.1;
+          list[i].rotation.x = amp * Math.sin(2 * t + i * 0.3 + 0.2);
+        }
+        return true;
+      },
+      bindMotion: undefined,
+    });
+  };
+
+  const makeSpecialHandle = (id, archetype, { special = 'special', emptySpecial = false, availableActions = ['idle', 'walk', 'run', 'attack', 'special'] } = {}) => {
+    const base = makeMockHandle({
+      id,
+      archetype,
+      special,
+      availableActions,
+      withEars: false,
+      motionFit: null,
+    });
+    return Object.assign(base, {
+      animate(t, clip = 'idle') {
+        const list = Object.values(base.joints);
+        for (let i = 0; i < list.length; i += 1) {
+          if (list[i].name === 'root') continue;
+          if (emptySpecial && clip === 'special') {
+            list[i].rotation.x = 0;
+            list[i].rotation.y = 0;
+            list[i].rotation.z = 0;
+            continue;
+          }
+          const amp = clip === 'special' ? 0.42 : clip === 'run' ? 0.5 : clip === 'walk' ? 0.25 : clip === 'attack' ? 0.35 : 0.1;
+          list[i].rotation.x = amp * Math.sin(2.1 * t + i * 0.25 + 0.3);
+        }
+        return true;
+      },
+      bindMotion: undefined,
+    });
+  };
+
+  const { options } = makeHarness({
+    packs: {
+      pack_o: {
+        entries: [
+          makeEntry('c2_crab_ok', {
+            motionProfile: { archetype: 'crustacean_arachnid', strideHz: 1.5 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeCrabHandle('c2_crab_ok'),
+          }),
+          makeEntry('c2_crab_bool', {
+            motionProfile: { archetype: 'crustacean_arachnid', strideHz: 1.5 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeCrabHandle('c2_crab_bool', { chains: { appendages: true } }),
+          }),
+          makeEntry('c2_crab_mismatch', {
+            motionProfile: { archetype: 'crustacean_arachnid', strideHz: 1.5 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeCrabHandle('c2_crab_mismatch', {
+              chains: { appendages: ['antenna_L'] },
+              appendageChains: [['antenna_L'], ['antenna_R']],
+            }),
+          }),
+          makeEntry('c2_crab_empty', {
+            motionProfile: { archetype: 'crustacean_arachnid', strideHz: 1.5 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeCrabHandle('c2_crab_empty', {
+              emptyL: true,
+              chains: { appendages: ['pincer_L_base', 'pincer_L_tip'] },
+            }),
+          }),
+          makeEntry('c2_crab_shared', {
+            motionProfile: { archetype: 'crustacean_arachnid', strideHz: 1.5 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeCrabHandle('c2_crab_shared', {
+              sharedRef: true,
+              chains: { appendages: ['pincer_L_base', 'pincer_R_base'] },
+              appendageChains: [['pincer_L_base'], ['pincer_R_base']],
+            }),
+          }),
+          makeEntry('c2_serp_ok', {
+            motionProfile: { archetype: 'serpentine', strideHz: 1.2 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeSpecialHandle('c2_serp_ok', 'serpentine'),
+          }),
+          makeEntry('c2_float_empty', {
+            motionProfile: { archetype: 'floating_ethereal', strideHz: 1.2 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeSpecialHandle('c2_float_empty', 'floating_ethereal', { emptySpecial: true }),
+          }),
+          makeEntry('c2_float_spoof_pulse', {
+            motionProfile: { archetype: 'floating_ethereal', strideHz: 1.2 },
+            motionFit: null,
+            availableActions: ['idle', 'walk', 'run', 'attack', 'special'],
+            buildVisual: () => makeSpecialHandle('c2_float_spoof_pulse', 'floating_ethereal', { special: 'pulse' }),
+          }),
+        ],
+      },
+    },
+  });
+
+  const okRes = await auditCreatureActions({ ...options, mode: 'entry', entryIds: ['c2_crab_ok'], packId: 'pack_o', probe: true, lods: [0] });
+  assert.equal(okRes.exitCode, 0, JSON.stringify(okRes.entries[0].findings));
+  const okLod = okRes.entries[0].evidence.probe.lods[0];
+  assert.equal(okLod.appendages.ok, true);
+  assert.ok(okLod.actionsDiff.previewPlayable.includes('signal'));
+
+  for (const [id, expectedCode] of [
+    ['c2_crab_bool', 'invalid_chain'],
+    ['c2_crab_mismatch', 'coverage_mismatch'],
+    ['c2_crab_empty', 'empty_bone'],
+    ['c2_crab_shared', 'duplicate_bone'],
+  ]) {
+    const res = await auditCreatureActions({ ...options, mode: 'entry', entryIds: [id], packId: 'pack_o', probe: true, lods: [0] });
+    assert.equal(res.exitCode, 1, `${id} must fail`);
+    const lod = res.entries[0].evidence.probe.lods[0];
+    assert.equal(lod.appendages.ok, false, `${id} appendage proof must fail`);
+    assert.equal(lod.appendages.reason, expectedCode, `${id} expected ${expectedCode}`);
+    assert.equal(lod.actionsDiff.previewPlayable.includes('signal'), false, `${id} must reject signal`);
+    assert.ok(res.entries[0].findings.some((f) => f.code === expectedCode && f.target === 'appendages'));
+  }
+
+  const serpRes = await auditCreatureActions({ ...options, mode: 'entry', entryIds: ['c2_serp_ok'], packId: 'pack_o', probe: true, lods: [0] });
+  assert.equal(serpRes.exitCode, 0, JSON.stringify(serpRes.entries[0].findings));
+  const serpSample = serpRes.entries[0].evidence.probe.lods[0].sampledClips.find((s) => s.clip === 'special');
+  assert.ok(serpSample, 'serpentine special fifth slot must be sampled');
+  assert.equal(serpSample.emptyPose, false);
+
+  const emptyRes = await auditCreatureActions({ ...options, mode: 'entry', entryIds: ['c2_float_empty'], packId: 'pack_o', probe: true, lods: [0] });
+  assert.equal(emptyRes.exitCode, 1);
+  assert.ok(emptyRes.entries[0].findings.some((f) => f.code === 'empty_pose' && f.target === 'special'));
+
+  const spoofRes = await auditCreatureActions({ ...options, mode: 'entry', entryIds: ['c2_float_spoof_pulse'], packId: 'pack_o', probe: true, lods: [0] });
+  assert.ok(spoofRes.entries[0].findings.some((f) => f.code === 'unproven_legacy_wrapper' && f.target === 'pulse'));
+});
