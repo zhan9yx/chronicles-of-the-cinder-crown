@@ -291,20 +291,121 @@ function countExposedColors(vcGrid) {
 }
 
 const _artisanCache = new Map();
+const _sculptedGridCache = new Map();
+let _artisanVisualScopeSeq = 0;
+
+function normalizeZero(value) {
+  return value === 0 ? 0 : value;
+}
+
+function assertValidArtisanSpec(spec, requireSculptFn = true) {
+  if (!spec || typeof spec !== 'object') {
+    throw new TypeError('Artisan spec must be a non-null object');
+  }
+  if (typeof spec.id !== 'string' || spec.id.trim().length === 0) {
+    throw new TypeError('Artisan spec must provide a non-empty string id');
+  }
+  if (requireSculptFn && typeof spec.sculptFn !== 'function') {
+    throw new TypeError(`Artisan spec "${spec.id}" must provide a sculptFn function`);
+  }
+}
+
+function freezeMeasuredBounds(rawBounds, assetId) {
+  if (!rawBounds || typeof rawBounds !== 'object' || !rawBounds.min || !rawBounds.max) {
+    throw new TypeError(`Artisan mesh for "${assetId}" returned missing bounds`);
+  }
+  const { min, max } = rawBounds;
+  const coords = [min.x, min.y, min.z, max.x, max.y, max.z];
+  for (let i = 0; i < coords.length; i += 1) {
+    if (typeof coords[i] !== 'number' || !Number.isFinite(coords[i])) {
+      throw new RangeError(`Artisan mesh for "${assetId}" returned non-finite bounds`);
+    }
+  }
+  if (min.x > max.x || min.y > max.y || min.z > max.z) {
+    throw new RangeError(`Artisan mesh for "${assetId}" returned inverted bounds`);
+  }
+  return Object.freeze({
+    min: Object.freeze({
+      x: normalizeZero(min.x),
+      y: normalizeZero(min.y),
+      z: normalizeZero(min.z),
+    }),
+    max: Object.freeze({
+      x: normalizeZero(max.x),
+      y: normalizeZero(max.y),
+      z: normalizeZero(max.z),
+    }),
+  });
+}
+
+function getSculptedArtisanGrid(spec) {
+  assertValidArtisanSpec(spec, true);
+  if (_sculptedGridCache.has(spec.id)) {
+    return _sculptedGridCache.get(spec.id);
+  }
+  const grid = spec.sculptFn();
+  if (
+    !grid ||
+    typeof grid !== 'object' ||
+    !grid.vcGrid ||
+    typeof grid.vcGrid.pruneFloatingVoxels !== 'function' ||
+    typeof grid.vcGrid.meshWithBakedAO !== 'function'
+  ) {
+    throw new TypeError(`Artisan sculptor for "${spec.id}" returned an invalid grid`);
+  }
+  if (typeof grid.voxelSize !== 'number' || !Number.isFinite(grid.voxelSize) || grid.voxelSize <= 0) {
+    throw new RangeError(`Artisan grid for "${spec.id}" has invalid voxelSize: ${String(grid.voxelSize)}`);
+  }
+  grid.vcGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const colorCounts = Object.freeze(countExposedColors(grid.vcGrid));
+  const sculpted = Object.freeze({
+    grid,
+    colorCounts,
+    voxelSizeMeters: grid.voxelSize,
+    partCount: grid.partCount,
+  });
+  _sculptedGridCache.set(spec.id, sculpted);
+  return sculpted;
+}
+
+export function clearCompiledArtisanCache() {
+  _artisanCache.clear();
+  _sculptedGridCache.clear();
+}
 
 export function getCompiledArtisanRecord(spec) {
+  assertValidArtisanSpec(spec, true);
   if (_artisanCache.has(spec.id)) {
     return _artisanCache.get(spec.id);
   }
-  const grid = spec.sculptFn();
-  grid.vcGrid.pruneFloatingVoxels({ policy: 'ground' });
-  const colorCounts = countExposedColors(grid.vcGrid);
-  const meshed0 = grid.vcGrid.meshWithBakedAO({
-    lodStep: 1,
-    aoStrength: 1.0,
-    heightGroundShade: 0.10,
-    pivotOrigin: 'feet_bottom_center',
-  });
+  const hadSculpted = _sculptedGridCache.has(spec.id);
+  const sculpted = getSculptedArtisanGrid(spec);
+  const { grid, colorCounts } = sculpted;
+  let meshed0;
+  let bounds;
+  try {
+    meshed0 = grid.vcGrid.meshWithBakedAO({
+      lodStep: 1,
+      aoStrength: 1.0,
+      heightGroundShade: 0.10,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    if (
+      !meshed0 ||
+      !meshed0.stats ||
+      typeof meshed0.stats.vertexCount !== 'number' ||
+      !Number.isSafeInteger(meshed0.stats.vertexCount) ||
+      meshed0.stats.vertexCount < 0
+    ) {
+      throw new Error(`Incomplete mesh output while compiling "${spec.id}"`);
+    }
+    bounds = freezeMeasuredBounds(meshed0.bounds, spec.id);
+  } catch (err) {
+    if (!hadSculpted) {
+      _sculptedGridCache.delete(spec.id);
+    }
+    throw err;
+  }
   const maxPrim = spec.category === 'weapon_tool' ? 60 : 68;
   const declaredPrimitives = Math.max(18, Math.min(maxPrim, grid.partCount));
 
@@ -315,47 +416,63 @@ export function getCompiledArtisanRecord(spec) {
     voxelSizeMeters: grid.voxelSize,
     declaredPrimitives,
     declaredVertices: meshed0.stats.vertexCount,
-    bounds: Object.freeze({
-      min: Object.freeze({
-        x: meshed0.bounds.min.x === 0 ? 0 : meshed0.bounds.min.x,
-        y: meshed0.bounds.min.y === 0 ? 0 : meshed0.bounds.min.y,
-        z: meshed0.bounds.min.z === 0 ? 0 : meshed0.bounds.min.z,
-      }),
-      max: Object.freeze({
-        x: meshed0.bounds.max.x === 0 ? 0 : meshed0.bounds.max.x,
-        y: meshed0.bounds.max.y === 0 ? 0 : meshed0.bounds.max.y,
-        z: meshed0.bounds.max.z === 0 ? 0 : meshed0.bounds.max.z,
-      }),
-    }),
+    bounds,
   });
   _artisanCache.set(spec.id, rec);
   return rec;
 }
 
 export function buildArtisanVisualHandle(spec, existingGrid, ctx = {}) {
-  const rec = getCompiledArtisanRecord(spec);
-  const vcGrid = existingGrid?.vcGrid || rec.grid.vcGrid;
-  const lodLevel = Number.isInteger(ctx?.lodLevel) ? ctx.lodLevel : 0;
+  const hasExistingGrid = Boolean(existingGrid && existingGrid.vcGrid);
+  assertValidArtisanSpec(spec, !hasExistingGrid);
+  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
 
-  const craftHandle = buildCraftAssetHandle(spec.id, vcGrid, {
-    lodLevel,
-    aoStrength: 1.0,
-    heightGroundShade: 0.10,
-    pivotOrigin: 'feet_bottom_center',
-  });
+  let vcGrid;
+  let colorCounts;
+  let insertedSculpt = false;
+  if (hasExistingGrid) {
+    vcGrid = existingGrid.vcGrid;
+    const cached = _artisanCache.get(spec.id) ?? _sculptedGridCache.get(spec.id);
+    colorCounts =
+      cached && (cached.grid === existingGrid || cached.grid.vcGrid === vcGrid)
+        ? cached.colorCounts
+        : Object.freeze(countExposedColors(vcGrid));
+  } else {
+    insertedSculpt = !_sculptedGridCache.has(spec.id);
+    const sculpted = getSculptedArtisanGrid(spec);
+    vcGrid = sculpted.grid.vcGrid;
+    colorCounts = sculpted.colorCounts;
+  }
+
+  const lodLevel = Number.isInteger(safeCtx.lodLevel) ? safeCtx.lodLevel : 0;
+
+  let craftHandle;
+  try {
+    craftHandle = buildCraftAssetHandle(spec.id, vcGrid, {
+      lodLevel,
+      aoStrength: 1.0,
+      heightGroundShade: 0.10,
+      pivotOrigin: 'feet_bottom_center',
+    });
+  } catch (err) {
+    if (insertedSculpt) {
+      _sculptedGridCache.delete(spec.id);
+    }
+    throw err;
+  }
 
   const voxelStats = Object.freeze({
     voxelSizeMeters: vcGrid.voxelSizeMeters,
     solidVoxels: craftHandle.stats.solidVoxels,
     groundedVoxels: craftHandle.stats.solidVoxels,
     floatingVoxels: 0,
-    distinctColors: rec.colorCounts.distinctColors,
-    exposedDistinctColors: rec.colorCounts.exposedDistinctColors,
+    distinctColors: colorCounts.distinctColors,
+    exposedDistinctColors: colorCounts.exposedDistinctColors,
     vertexCount: craftHandle.stats.vertexCount,
     triangleCount: craftHandle.stats.triangleCount,
     quadCount: craftHandle.stats.quadCount,
     drawCalls: craftHandle.stats.drawCalls,
-    boundsMinY: craftHandle.bounds.min.y === 0 ? 0 : craftHandle.bounds.min.y,
+    boundsMinY: normalizeZero(craftHandle.bounds.min.y),
     boundsMaxY: craftHandle.bounds.max.y,
   });
 
@@ -383,25 +500,63 @@ export function buildArtisanVisualHandle(spec, existingGrid, ctx = {}) {
   };
 
   const origDispose = craftHandle.dispose.bind(craftHandle);
-  let cancelHook = null;
-  const scope = ctx && ctx.scope ? ctx.scope : null;
+  let released = false;
+  let detachHook = null;
+  const scope = safeCtx.scope ? safeCtx.scope : null;
 
   const fullDispose = () => {
-    if (craftHandle.disposed) return;
-    if (typeof cancelHook === 'function') {
-      const fn = cancelHook;
-      cancelHook = null;
-      fn();
+    if (released || craftHandle.disposed) return;
+    released = true;
+    const stop = detachHook;
+    detachHook = null;
+    try {
+      if (typeof stop === 'function') {
+        stop();
+      }
+    } finally {
+      object3D.userData.disposed = true;
+      origDispose();
     }
-    object3D.userData.disposed = true;
-    origDispose();
   };
 
-  if (scope && typeof scope.onDispose === 'function' && !scope.disposed) {
-    cancelHook = scope.onDispose(() => {
-      cancelHook = null;
-      fullDispose();
-    });
+  if (scope && !scope.disposed) {
+    try {
+      if (typeof scope.trackDisposable === 'function') {
+        _artisanVisualScopeSeq += 1;
+        const tracked = scope.trackDisposable(
+          () => {
+            detachHook = null;
+            fullDispose();
+          },
+          {
+            id: `c8_art_${spec.id}_${_artisanVisualScopeSeq}`,
+            kind: 'mesh',
+            category: 'mesh',
+          }
+        );
+        if (tracked && !released) {
+          if (typeof tracked.release === 'function') {
+            detachHook = () => tracked.release();
+          } else if (typeof tracked.dispose === 'function') {
+            detachHook = () => tracked.dispose();
+          }
+        }
+      } else if (typeof scope.onDispose === 'function') {
+        const cancel = scope.onDispose(() => {
+          detachHook = null;
+          fullDispose();
+        });
+        if (typeof cancel === 'function' && !released) {
+          detachHook = cancel;
+        }
+      }
+    } catch (err) {
+      released = true;
+      detachHook = null;
+      object3D.userData.disposed = true;
+      origDispose();
+      throw err;
+    }
   }
 
   return Object.freeze({
@@ -411,10 +566,10 @@ export function buildArtisanVisualHandle(spec, existingGrid, ctx = {}) {
     bounds: craftHandle.bounds,
     stats: craftHandle.stats,
     get disposed() {
-      return craftHandle.disposed;
+      return released || craftHandle.disposed;
     },
     isDisposed() {
-      return craftHandle.disposed;
+      return released || craftHandle.disposed;
     },
     dispose: fullDispose,
   });
