@@ -81,6 +81,34 @@ function compareCodePoint(a, b) {
   return a.length < b.length ? -1 : 1;
 }
 
+function readOwnDataField(obj, key) {
+  if (!hasOwn(obj, key)) return { present: false, valid: true, value: undefined };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+    return { present: true, valid: false, value: undefined };
+  }
+  return { present: true, valid: true, value: desc.value };
+}
+
+function isSyncFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  const tag = Object.prototype.toString.call(fn);
+  return (
+    tag !== '[object AsyncFunction]' &&
+    tag !== '[object GeneratorFunction]' &&
+    tag !== '[object AsyncGeneratorFunction]'
+  );
+}
+
+function isSpatialProbe(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (hasOwn(value, 'check')) {
+    const desc = Object.getOwnPropertyDescriptor(value, 'check');
+    return Boolean(desc && hasOwn(desc, 'value') && isSyncFunction(desc.value));
+  }
+  return isSyncFunction(value.check);
+}
+
 function isPlainRecord(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
@@ -390,7 +418,19 @@ export class RoomEffects {
     this._onFact = null;
     this._resolveContactTarget = null;
     this._conditionRules = undefined;
+    this._tactics = undefined;
+    this._canSee = null;
+    this._spatial = null;
+    this._isWalkable = null;
+    this._getEffective = null;
     this._applyOptions(options);
+    this._baseRaidTactics = Object.freeze({
+      tactics: this._tactics,
+      canSee: this._canSee,
+      spatial: this._spatial,
+      isWalkable: this._isWalkable,
+      getEffective: this._getEffective,
+    });
 
     this._epochSeq = 0;
     this._peers = new Map();
@@ -427,6 +467,30 @@ export class RoomEffects {
     if (hasOwn(options, 'conditionRules')) {
       this._conditionRules = Array.isArray(options.conditionRules) ? options.conditionRules : undefined;
     }
+    this._applyRaidTacticsOptions(options);
+  }
+
+  _applyRaidTacticsOptions(options) {
+    const tactics = readOwnDataField(options, 'tactics');
+    if (tactics.present) {
+      this._tactics = tactics.valid && typeof tactics.value === 'boolean' ? tactics.value : undefined;
+    }
+    const canSee = readOwnDataField(options, 'canSee');
+    if (canSee.present) {
+      this._canSee = canSee.valid && isSyncFunction(canSee.value) ? canSee.value : null;
+    }
+    const spatial = readOwnDataField(options, 'spatial');
+    if (spatial.present) {
+      this._spatial = spatial.valid && isSpatialProbe(spatial.value) ? spatial.value : null;
+    }
+    const isWalkable = readOwnDataField(options, 'isWalkable');
+    if (isWalkable.present) {
+      this._isWalkable = isWalkable.valid && isSyncFunction(isWalkable.value) ? isWalkable.value : null;
+    }
+    const getEffective = readOwnDataField(options, 'getEffective');
+    if (getEffective.present) {
+      this._getEffective = getEffective.valid && isSyncFunction(getEffective.value) ? getEffective.value : null;
+    }
   }
 
   get view() {
@@ -445,6 +509,11 @@ export class RoomEffects {
     return {
       ...(this._resolveContactTarget ? { resolveContactTarget: this._resolveContactTarget } : {}),
       ...(this._conditionRules !== undefined ? { conditionRules: this._conditionRules } : {}),
+      ...(this._tactics !== undefined ? { tactics: this._tactics } : {}),
+      ...(this._canSee ? { canSee: this._canSee } : {}),
+      ...(this._spatial ? { spatial: this._spatial } : {}),
+      ...(this._isWalkable ? { isWalkable: this._isWalkable } : {}),
+      ...(this._getEffective ? { getEffective: this._getEffective } : {}),
     };
   }
 
@@ -1007,6 +1076,11 @@ export class RoomEffects {
     this._gapCount = 0;
     this._reason = isNonEmptyTrimmed(reason) ? reason : 'offline';
     this._lastError = null;
+    this._tactics = this._baseRaidTactics.tactics;
+    this._canSee = this._baseRaidTactics.canSee;
+    this._spatial = this._baseRaidTactics.spatial;
+    this._isWalkable = this._baseRaidTactics.isWalkable;
+    this._getEffective = this._baseRaidTactics.getEffective;
   }
 
   status() {

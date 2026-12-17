@@ -28,6 +28,8 @@ import { fileURLToPath } from 'node:url';
 
 import * as HostSessionModule from '../src/network/HostAuthoritativeSession.js';
 import { HostAuthoritativeSession } from '../src/network/HostAuthoritativeSession.js';
+import * as RoomEffectsModule from '../src/network/routes/RoomEffects.js';
+import { createCharacter } from '../src/rules/DnD5eCombatAndSpells.js';
 import { RegionDeltaStore } from '../src/world/regions/RegionDeltaStore.js';
 import { formatRegionKey } from '../src/network/RegionSubscriptionManager.js';
 import {
@@ -2014,4 +2016,394 @@ test('unlocked room lock() promotes matching client to frozen agreement, keeps n
   await legHost.submitCommand('time/advance', { seconds: 5 });
   await flush();
   assert.equal(legGuest.plantDevelopmentAgreement(), null);
+});
+
+function makeRaidUnit(id, faction, overrides = {}) {
+  const unit = createCharacter({
+    id,
+    name: id,
+    classId: overrides.classId ?? 'fighter',
+    level: overrides.level ?? 5,
+    faction,
+    isPlayer: overrides.isPlayer ?? false,
+    position: { x: 0, y: 0, z: 0, ...(overrides.position ?? {}) },
+  });
+  Object.assign(unit, overrides);
+  unit.team = faction === 'party' ? 'party' : 'enemy';
+  return unit;
+}
+
+test('WP-20I2: host raid forwards tactics, canSee, spatial, isWalkable, and getEffective in full 24-seat roster while preserving human turns and off-switch parity', async (t) => {
+  async function runScenario(tag, tacticsSetting, includeHooks = true) {
+    const ids = makeIds(`tactics_${tag}`);
+    const hub = createMemoryTransportHub();
+    const canSeeCalls = [];
+    const spatialCalls = [];
+    const walkableCalls = [];
+    const effectiveCalls = [];
+    let allowCanSee = true;
+    let allowSpatial = true;
+
+    const canSee = (fromId, toId, meta) => {
+      canSeeCalls.push({ fromId, toId, meta });
+      return allowCanSee;
+    };
+    const spatial = Object.freeze({
+      get revision() {
+        return 7;
+      },
+      getRevision: () => 7,
+      check(query) {
+        spatialCalls.push(query);
+        return { ok: true, visible: allowSpatial };
+      },
+    });
+    const isWalkable = (pos, actorId) => {
+      walkableCalls.push({ pos: pos ? { ...pos } : null, actorId });
+      return Boolean(pos && pos.z >= 0 && pos.x <= 0.5);
+    };
+    const getEffective = (actorId) => {
+      effectiveCalls.push(actorId);
+      if (actorId !== 'ally_scout') return null;
+      return {
+        key: subjectKey({ worldId: 'local', kind: 'actor', id: 'ally_scout' }),
+        kind: 'actor',
+        tags: ['frightened'],
+        values: { intelligence: 12, morale: 0.05, fear: 0.9, boldness: 0.1, sociability: 0.5, hunger: 0.5 },
+      };
+    };
+
+    const hostUnit = makeRaidUnit(ids.hostActorId, 'party', {
+      classId: 'wizard',
+      isPlayer: true,
+      role: 'DPS',
+      initiativeBonus: 100,
+      knownActions: ['basic_melee', 'magic_missile'],
+      spellSlots: { 1: 4 },
+      maxSpellSlots: { 1: 4 },
+      position: { x: 0, y: 0, z: 0 },
+    });
+    const guestUnit = makeRaidUnit(ids.guestActorId, 'party', {
+      classId: 'fighter',
+      isPlayer: true,
+      role: 'TANK',
+      initiativeBonus: 60,
+      knownActions: ['basic_melee'],
+      position: { x: 0, y: 0, z: 2 },
+    });
+    const allyScout = makeRaidUnit('ally_scout', 'party', {
+      classId: 'fighter',
+      role: 'DPS',
+      initiativeBonus: 80,
+      hp: 40,
+      maxHp: 40,
+      knownActions: ['basic_melee'],
+      position: { x: 1, y: 0, z: 0 },
+    });
+    allyScout.abilities = { ...allyScout.abilities, INT: 14 };
+    const guards = Array.from({ length: 21 }, (_, idx) =>
+      makeRaidUnit(`guard_${idx + 1}`, 'party', {
+        classId: 'fighter',
+        role: 'DPS',
+        initiativeBonus: -10 - idx,
+        knownActions: ['basic_melee'],
+        position: { x: -2 - (idx % 5), y: 0, z: -2 - Math.floor(idx / 5) },
+      })
+    );
+    const companions = [allyScout, ...guards];
+
+    const host = new HostAuthoritativeSession({
+      transport: hub.createTransport(ids.hostPeerId),
+      localPeerId: ids.hostPeerId,
+      localActorId: ids.hostActorId,
+      seed: `wp20i2_seed_${tag}`,
+      worldDescriptor: { worldId: ids.worldId },
+      getCombatActor: (id) => (id === ids.hostActorId ? hostUnit : id === ids.guestActorId ? guestUnit : null),
+      getRaidCompanions: () => companions,
+      ...(includeHooks
+        ? {
+            ...(tacticsSetting !== undefined ? { tactics: tacticsSetting } : {}),
+            canSee,
+            spatial,
+            isWalkable,
+            getEffective,
+          }
+        : {}),
+    });
+    const guest = new HostAuthoritativeSession({
+      transport: hub.createTransport(ids.guestPeerId),
+      localPeerId: ids.guestPeerId,
+      localActorId: ids.guestActorId,
+      worldDescriptor: { worldId: ids.worldId },
+    });
+    t.after(async () => {
+      await guest.dispose();
+      await host.dispose();
+    });
+
+    await host.joinRoom(ids.roomId, { role: 'host', initialPosition: { x: 0, y: 0, z: 0 } });
+    await guest.joinRoom(ids.roomId, {
+      role: 'client',
+      hostPeerId: ids.hostPeerId,
+      initialPosition: { x: 0, y: 0, z: 2 },
+    });
+    await flush();
+
+    const startRes = await host.submitCommand('combat/start', {
+      encounterId: `enc_20i2_${tag}`,
+      enemies: [
+        {
+          id: 'foe_1',
+          name: 'Foe One',
+          hp: 120,
+          maxHp: 120,
+          ac: 5,
+          initiativeBonus: -50,
+          position: { x: 2, y: 0, z: 0 },
+        },
+      ],
+    });
+    assert.equal(startRes.ok, true);
+    return {
+      ids,
+      host,
+      guest,
+      hooks: { canSee, spatial, isWalkable, getEffective },
+      canSeeCalls,
+      spatialCalls,
+      walkableCalls,
+      effectiveCalls,
+      setAllowCanSee: (v) => {
+        allowCanSee = v;
+      },
+      setAllowSpatial: (v) => {
+        allowSpatial = v;
+      },
+    };
+  }
+
+  // 1. Default session with omitted hooks adds zero tactics keys and stays disabled.
+  const def = await runScenario('default', undefined, false);
+  assert.deepEqual(Object.keys(def.host._effects.raidHooks()), []);
+  assert.equal(def.host._hostRaid._tactics, false);
+  assert.equal(Object.prototype.hasOwnProperty.call(def.host._hostRaid._options, 'tactics'), false);
+  assert.equal(def.host._hostRaid._options.canSee, undefined);
+  assert.equal(def.host._hostRaid._options.spatial, undefined);
+  assert.equal(def.host._hostRaid._options.isWalkable, undefined);
+  assert.equal(def.host._hostRaid._options.getEffective, undefined);
+
+  // 2. Full 24-seat roster with tactics: true and all 4 hook ports forwarded.
+  const on = await runScenario('on', true, true);
+  const raidOn = on.host._hostRaid;
+  assert.equal(on.guest._hostRaid, undefined);
+  assert.equal(raidOn.raid.slots.size, 24, 'must hold full 4x6 raid roster (2 humans + 22 companions)');
+  assert.equal(raidOn.raid.slots.get(on.ids.hostActorId).controller, 'human');
+  assert.equal(raidOn.raid.slots.get(on.ids.guestActorId).controller, 'human');
+  assert.equal(raidOn.raid.slots.get('ally_scout').controller, 'npc_ai');
+  assert.equal(raidOn._tactics, true);
+  assert.equal(raidOn._options.tactics, true);
+  assert.equal(raidOn._options.canSee, on.hooks.canSee);
+  assert.equal(raidOn._options.spatial, on.hooks.spatial);
+  assert.equal(raidOn._options.isWalkable, on.hooks.isWalkable);
+  assert.equal(raidOn._options.getEffective, on.hooks.getEffective);
+
+  // Human host keeps the opening turn with zero bot takeover.
+  assert.equal(on.host.combatService.engine.getActiveCombatant().id, on.ids.hostActorId);
+  assert.deepEqual(raidOn.lastBotOutcomes, []);
+
+  // canSee blocks real host combat/action when returning false.
+  on.setAllowCanSee(false);
+  const blockedSight = await on.host.submitCommand('combat/action', {
+    skillId: 'magic_missile',
+    targetIds: ['foe_1'],
+  });
+  assert.equal(blockedSight.ok, false);
+  assert.equal(on.host.combatService.getCombatant('foe_1').hp, 120);
+  assert.equal(
+    on.canSeeCalls.some((c) => c.fromId === on.ids.hostActorId && c.toId === 'foe_1'),
+    true
+  );
+
+  // spatial.check blocks real host combat/action when returning visible: false.
+  on.setAllowCanSee(true);
+  on.setAllowSpatial(false);
+  const blockedSpatial = await on.host.submitCommand('combat/action', {
+    skillId: 'magic_missile',
+    targetIds: ['foe_1'],
+  });
+  assert.equal(blockedSpatial.ok, false);
+  assert.equal(on.host.combatService.getCombatant('foe_1').hp, 120);
+  assert.equal(
+    on.spatialCalls.some((q) => q.revision === 7 && q.to?.x === 2),
+    true
+  );
+
+  // With both gates open, real host combat/action succeeds.
+  on.setAllowSpatial(true);
+  const hitRes = await on.host.submitCommand('combat/action', {
+    skillId: 'magic_missile',
+    targetIds: ['foe_1'],
+  });
+  assert.equal(hitRes.ok, true);
+  const foeHpAfterHost = on.host.combatService.getCombatant('foe_1').hp;
+  assert.ok(foeHpAfterHost < 120);
+
+  // Ending host turn runs ally_scout (npc_ai) once with tactics+getEffective+isWalkable+canSee+spatial,
+  // then halts cleanly on the human guest turn without hijacking either human seat.
+  const spatialBeforeEnd = on.spatialCalls.length;
+  const endHostRes = await on.host.submitCommand('combat/end_turn', {});
+  assert.equal(endHostRes.ok, true);
+  assert.equal(on.host.combatService.engine.getActiveCombatant().id, on.ids.guestActorId);
+  const outcomesOn = raidOn.lastBotOutcomes;
+  assert.equal(
+    outcomesOn.some((o) => o.actorId === on.ids.hostActorId || o.actorId === on.ids.guestActorId),
+    false,
+    'human seats must never be delegated into bot outcomes'
+  );
+  const scoutOutcomesOn = outcomesOn.filter((o) => o.actorId === 'ally_scout');
+  assert.equal(scoutOutcomesOn.length, 1);
+  assert.equal(on.effectiveCalls.includes('ally_scout'), true);
+  assert.equal(
+    on.canSeeCalls.some((c) => c.fromId === 'ally_scout' && c.toId === 'foe_1'),
+    true
+  );
+  assert.ok(on.spatialCalls.length > spatialBeforeEnd);
+  assert.equal(
+    on.walkableCalls.some((c) => c.pos !== null),
+    true
+  );
+  assert.equal(scoutOutcomesOn[0].status, 'move', 'tactics: true + low-morale getEffective retreats');
+  const scoutPosOn = on.host.combatService.getCombatant('ally_scout').position;
+  assert.ok(scoutPosOn.z >= 0 && scoutPosOn.x <= 0.5, 'retreat destination must obey isWalkable');
+  assert.equal(on.host.combatService.getCombatant('foe_1').hp, foeHpAfterHost);
+
+  // Host cannot end guest's active human turn; guest retains manual turn ownership.
+  const stolenEnd = await on.host.submitCommand('combat/end_turn', {});
+  assert.equal(stolenEnd.ok, false);
+  assert.equal(stolenEnd.code, 'UNAUTHORIZED_ACTOR');
+  assert.equal(on.host.combatService.engine.getActiveCombatant().id, on.ids.guestActorId);
+
+  // 3. Explicit tactics: false disables tactical retreat while keeping hook parity and human seats.
+  const off = await runScenario('off', false, true);
+  const raidOff = off.host._hostRaid;
+  assert.equal(off.host._effects.raidHooks().tactics, false);
+  assert.equal(raidOff._tactics, false);
+  assert.equal(raidOff.raid.slots.size, 24);
+  assert.equal(off.host.combatService.engine.getActiveCombatant().id, off.ids.hostActorId);
+  const offEndRes = await off.host.submitCommand('combat/end_turn', {});
+  assert.equal(offEndRes.ok, true);
+  assert.equal(off.host.combatService.engine.getActiveCombatant().id, off.ids.guestActorId);
+  const scoutOutcomesOff = raidOff.lastBotOutcomes.filter((o) => o.actorId === 'ally_scout');
+  assert.equal(scoutOutcomesOff.length, 1);
+  assert.equal(scoutOutcomesOff[0].status, 'action', 'tactics: false skips tactical retreat and attacks');
+});
+
+test('WP-20I2: raid hooks keep export surface, reject invalid/async/accessor inputs, and isolate per-room overrides', async (t) => {
+  assert.deepEqual(Object.keys(RoomEffectsModule).sort(), [
+    'RoomEffects',
+    'WORLD_EFFECTS_CAPABILITY',
+    'createHostFactAdapter',
+  ]);
+
+  const ids = makeIds('tactics_guard');
+  const hub = createMemoryTransportHub();
+  let getterHits = 0;
+  const badSpatial = {};
+  Object.defineProperty(badSpatial, 'check', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return () => true;
+    },
+  });
+  const badOptions = {
+    transport: hub.createTransport(ids.hostPeerId),
+    localPeerId: ids.hostPeerId,
+    localActorId: ids.hostActorId,
+    worldDescriptor: { worldId: ids.worldId },
+    tactics: 'yes',
+    isWalkable: async () => true,
+    getEffective: async () => ({}),
+    spatial: badSpatial,
+  };
+  Object.defineProperty(badOptions, 'canSee', {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return () => true;
+    },
+  });
+  const badHost = new HostAuthoritativeSession(badOptions);
+  t.after(async () => {
+    await badHost.dispose();
+  });
+  assert.equal(getterHits, 0, 'accessor properties must never be invoked');
+  assert.deepEqual(badHost._effects.raidHooks(), {});
+
+  await badHost.joinRoom(ids.roomId, {
+    role: 'host',
+    tactics: 1,
+    spatial: { notCheck: true },
+  });
+  assert.deepEqual(badHost._effects.raidHooks(), {});
+  const badStart = await badHost.submitCommand('combat/start', {
+    encounterId: 'enc_bad_hooks',
+    enemies: [{ id: 'foe_b', hp: 20, position: { x: 3, y: 0, z: 0 } }],
+  });
+  assert.equal(badStart.ok, true);
+  assert.equal(badHost._hostRaid._tactics, false);
+  assert.equal(badHost._hostRaid._options.tactics, undefined);
+  assert.equal(badHost._hostRaid._options.canSee, undefined);
+  assert.equal(badHost._hostRaid._options.spatial, undefined);
+  assert.equal(badHost._hostRaid._options.isWalkable, undefined);
+  assert.equal(badHost._hostRaid._options.getEffective, undefined);
+
+  // Per-room override on room 1 must not leak into room 2 after leave/rejoin.
+  const canSee = () => true;
+  const idsA = makeIds('tactics_iso_a');
+  const hostA = new HostAuthoritativeSession({
+    transport: hub.createTransport(idsA.hostPeerId),
+    localPeerId: idsA.hostPeerId,
+    localActorId: idsA.hostActorId,
+    worldDescriptor: { worldId: idsA.worldId },
+  });
+  t.after(async () => {
+    await hostA.dispose();
+  });
+  await hostA.joinRoom(`${idsA.roomId}_1`, { role: 'host', tactics: true, canSee });
+  assert.deepEqual(hostA._effects.raidHooks(), { tactics: true, canSee });
+  await hostA.leaveRoom('switch');
+  assert.deepEqual(hostA._effects.raidHooks(), {});
+  await hostA.joinRoom(`${idsA.roomId}_2`, { role: 'host' });
+  assert.deepEqual(hostA._effects.raidHooks(), {});
+  assert.equal(
+    (
+      await hostA.submitCommand('combat/start', {
+        encounterId: 'enc_iso_a2',
+        enemies: [{ id: 'foe_a2', hp: 20, position: { x: 3, y: 0, z: 0 } }],
+      })
+    ).ok,
+    true
+  );
+  assert.equal(hostA._hostRaid._tactics, false);
+  assert.equal(hostA._hostRaid._options.canSee, undefined);
+
+  // Constructor baseline tactics: true can be turned off per-room and restores on next room.
+  const idsB = makeIds('tactics_iso_b');
+  const hostB = new HostAuthoritativeSession({
+    transport: hub.createTransport(idsB.hostPeerId),
+    localPeerId: idsB.hostPeerId,
+    localActorId: idsB.hostActorId,
+    worldDescriptor: { worldId: idsB.worldId },
+    tactics: true,
+    canSee,
+  });
+  t.after(async () => {
+    await hostB.dispose();
+  });
+  await hostB.joinRoom(`${idsB.roomId}_1`, { role: 'host', tactics: false });
+  assert.deepEqual(hostB._effects.raidHooks(), { tactics: false, canSee });
+  await hostB.leaveRoom('switch');
+  await hostB.joinRoom(`${idsB.roomId}_2`, { role: 'host' });
+  assert.deepEqual(hostB._effects.raidHooks(), { tactics: true, canSee });
 });
