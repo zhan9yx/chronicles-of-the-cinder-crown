@@ -6,7 +6,7 @@
  *
  * Strict 4-level relative import isolation & hygiene compliance:
  * - Only imports `../../../../core/VoxelCraftKernel.js`, `../../../../registry/PolymorphicBaseClasses.js`,
- *   and `../../../../contracts/validators.js`.
+ *   `../../../../contracts/validators.js`, and `./descriptorMetrics.json`.
  * - Zero Unicode emoji, zero middle-dot characters, zero Mithril (uses Veinsilver),
  *   zero high-risk external IP, zero smooth Three.js primitives or smooth tokens.
  * - Zero top-level Three.js instantiation.
@@ -23,6 +23,191 @@ import {
   QuestChainGraphBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
+
+const STORY_CLUE_PACK_ID = 'pack_c11_living_world_story_props_and_clues';
+const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
+const VOXEL_SIZE_EPSILON = 1e-6;
+const METRICS_TOP_KEYS = new Set(['version', 'packId', 'rows']);
+const METRICS_ROW_KEYS = new Set(['id', 'inputDigest', 'metrics']);
+const METRICS_BOUNDS_KEYS = new Set(['min', 'max']);
+const METRICS_AXES = Object.freeze(['x', 'y', 'z']);
+const METRICS_AXIS_KEYS = new Set(METRICS_AXES);
+const METRICS_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+let _visualScopeSeq = 0;
+
+function normalizeZero(value) {
+  return Object.is(value, -0) ? 0 : value;
+}
+
+function isPlainMetricsObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnMetricsData(obj, key, label) {
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) {
+    throw new Error(`Missing required property "${label}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  if (typeof desc.get === 'function' || typeof desc.set === 'function') {
+    throw new TypeError(`Accessor property "${label}" is forbidden in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  return desc.value;
+}
+
+function assertSafeMetricsObject(obj, label, allowedKeys = null) {
+  if (!isPlainMetricsObject(obj)) {
+    throw new TypeError(`Expected plain object "${label}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  if (Object.getOwnPropertySymbols(obj).length > 0) {
+    throw new TypeError(`Symbol property is forbidden on "${label}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  const keys = Object.getOwnPropertyNames(obj);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (METRICS_FORBIDDEN_KEYS.has(key)) {
+      throw new TypeError(`Forbidden key "${label}.${key}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+    }
+    if (allowedKeys && !allowedKeys.has(key)) {
+      throw new TypeError(`Unexpected key "${label}.${key}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+    }
+    const desc = Object.getOwnPropertyDescriptor(obj, key);
+    if (!desc || typeof desc.get === 'function' || typeof desc.set === 'function') {
+      throw new TypeError(`Accessor property "${label}.${key}" is forbidden in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+}
+
+function readNonNegativeMetricsInt(obj, key, label) {
+  const value = readOwnMetricsData(obj, key, label);
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`Expected non-negative integer "${label}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  return value;
+}
+
+function freezeMeasuredVec3(raw, label) {
+  assertSafeMetricsObject(raw, label, METRICS_AXIS_KEYS);
+  const out = {};
+  for (let i = 0; i < METRICS_AXES.length; i += 1) {
+    const axis = METRICS_AXES[i];
+    const value = readOwnMetricsData(raw, axis, `${label}.${axis}`);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new TypeError(`Non-finite coordinate "${label}.${axis}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+    }
+    out[axis] = normalizeZero(value);
+  }
+  return Object.freeze(out);
+}
+
+function freezeMeasuredBounds(raw, id, label) {
+  assertSafeMetricsObject(raw, label, METRICS_BOUNDS_KEYS);
+  const minRaw = freezeMeasuredVec3(readOwnMetricsData(raw, 'min', `${label}.min`), `${label}.min`);
+  const max = freezeMeasuredVec3(readOwnMetricsData(raw, 'max', `${label}.max`), `${label}.max`);
+  const min = Object.freeze({
+    x: minRaw.x,
+    y: Math.abs(minRaw.y) < 1e-6 ? 0 : minRaw.y,
+    z: minRaw.z,
+  });
+  for (let i = 0; i < METRICS_AXES.length; i += 1) {
+    const axis = METRICS_AXES[i];
+    if (min[axis] > max[axis]) {
+      throw new RangeError(`Inverted bounds for "${id}" on axis "${axis}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+    }
+  }
+  return Object.freeze({ min, max });
+}
+
+function parseMeasuredMetricsRow(row, rowPath) {
+  assertSafeMetricsObject(row, rowPath, METRICS_ROW_KEYS);
+  const id = readOwnMetricsData(row, 'id', `${rowPath}.id`);
+  if (typeof id !== 'string' || id.length === 0 || id !== id.trim() || /\s/.test(id)) {
+    throw new TypeError(`Invalid entry id at ${rowPath}.id in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  const inputDigest = readOwnMetricsData(row, 'inputDigest', `${rowPath}.inputDigest`);
+  if (typeof inputDigest !== 'string' || !DESCRIPTOR_METRICS_SHA256_RE.test(inputDigest)) {
+    throw new TypeError(`Invalid inputDigest for "${id}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+  const metricsPath = `${rowPath}.metrics`;
+  const metrics = readOwnMetricsData(row, 'metrics', metricsPath);
+  assertSafeMetricsObject(metrics, metricsPath);
+
+  const bounds = freezeMeasuredBounds(
+    readOwnMetricsData(metrics, 'bounds', `${metricsPath}.bounds`),
+    id,
+    `${metricsPath}.bounds`
+  );
+  const lod0Path = `${metricsPath}.lod0`;
+  const lod0 = readOwnMetricsData(metrics, 'lod0', lod0Path);
+  assertSafeMetricsObject(lod0, lod0Path);
+  const vertexCount = readNonNegativeMetricsInt(lod0, 'vertexCount', `${lod0Path}.vertexCount`);
+  const drawCalls = readNonNegativeMetricsInt(lod0, 'drawCalls', `${lod0Path}.drawCalls`);
+  const declaredVertices = readNonNegativeMetricsInt(metrics, 'declaredVertices', `${metricsPath}.declaredVertices`);
+  const declaredPrimitives = readNonNegativeMetricsInt(metrics, 'declaredPrimitives', `${metricsPath}.declaredPrimitives`);
+  const declaredDrawCalls = readNonNegativeMetricsInt(metrics, 'declaredDrawCalls', `${metricsPath}.declaredDrawCalls`);
+  const voxelSizeMeters = readOwnMetricsData(metrics, 'voxelSizeMeters', `${metricsPath}.voxelSizeMeters`);
+  if (typeof voxelSizeMeters !== 'number' || !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0) {
+    throw new TypeError(`Invalid voxelSizeMeters for "${id}" in ${STORY_CLUE_PACK_ID} descriptorMetrics.json`);
+  }
+
+  return {
+    id,
+    record: Object.freeze({
+      bounds,
+      vertexCount,
+      drawCalls,
+      declaredVertices,
+      declaredPrimitives,
+      declaredDrawCalls,
+      voxelSizeMeters: normalizeZero(voxelSizeMeters),
+    }),
+  };
+}
+
+function buildDescriptorMetricsIndex(doc) {
+  assertSafeMetricsObject(doc, '$', METRICS_TOP_KEYS);
+  const version = readOwnMetricsData(doc, 'version', '$.version');
+  if (version !== 1) {
+    throw new Error(`Unsupported ${STORY_CLUE_PACK_ID} descriptorMetrics.json version: ${JSON.stringify(version)}`);
+  }
+  const packId = readOwnMetricsData(doc, 'packId', '$.packId');
+  if (packId !== STORY_CLUE_PACK_ID) {
+    throw new Error(`Mismatched descriptorMetrics.json packId: expected "${STORY_CLUE_PACK_ID}", got ${JSON.stringify(packId)}`);
+  }
+  const rows = readOwnMetricsData(doc, 'rows', '$.rows');
+  if (!Array.isArray(rows)) {
+    throw new TypeError(`${STORY_CLUE_PACK_ID} descriptorMetrics.json rows must be an array`);
+  }
+  const byId = new Map();
+  let prevId = null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const rowPath = `$.rows[${i}]`;
+    const row = readOwnMetricsData(rows, String(i), rowPath);
+    const { id, record } = parseMeasuredMetricsRow(row, rowPath);
+    if (byId.has(id)) {
+      throw new Error(`Duplicate descriptorMetrics.json row id "${id}" in ${STORY_CLUE_PACK_ID}`);
+    }
+    if (prevId !== null && prevId > id) {
+      throw new Error(`Unsorted descriptorMetrics.json rows in ${STORY_CLUE_PACK_ID}: "${id}" after "${prevId}"`);
+    }
+    prevId = id;
+    byId.set(id, record);
+  }
+  return byId;
+}
+
+const DESCRIPTOR_METRICS_BY_ID = buildDescriptorMetricsIndex(DESCRIPTOR_METRICS);
+
+function getMeasuredClueDescriptorMetrics(entryId) {
+  const record = DESCRIPTOR_METRICS_BY_ID.get(entryId);
+  if (!record) {
+    throw new Error(`Missing descriptorMetrics.json row for "${entryId}" in ${STORY_CLUE_PACK_ID}`);
+  }
+  return record;
+}
 
 export const MAT_MATTE = 0;
 export const MAT_EMISSIVE = 1;
@@ -455,79 +640,145 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
+  const object3D = craftHandle.object3D;
+  const rawObject3DDispose =
+    typeof object3D.dispose === 'function' ? object3D.dispose.bind(object3D) : null;
 
   const scope = ctx && typeof ctx.scope === 'object' ? ctx.scope : null;
   const retainedHandles = [];
   const ownedGeometries = [];
   const colorSet = new Set();
+  const buildSeq = (_visualScopeSeq += 1);
+  let disposed = false;
+  let detachScope = null;
 
-  for (let i = 0; i < craftHandle.object3D.children.length; i += 1) {
-    const child = craftHandle.object3D.children[i];
-    const geo = child.geometry;
-    const pos = geo.attributes.position.array;
-    const nrm = geo.attributes.normal.array;
-    const col = geo.attributes.color.array;
-    const idx = geo.index.array;
+  function disposeHandle() {
+    if (disposed) return;
+    disposed = true;
+    const stopScope = detachScope;
+    detachScope = null;
+    try {
+      if (stopScope) stopScope();
+    } finally {
+      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+        const h = retainedHandles[i];
+        if (h && typeof h.release === 'function' && !h.disposed) h.release();
+      }
+      retainedHandles.length = 0;
+      for (const geom of ownedGeometries) {
+        if (geom && typeof geom.dispose === 'function') geom.dispose();
+      }
+      ownedGeometries.length = 0;
+      object3D.children.length = 0;
+      if (object3D.userData && typeof object3D.userData === 'object') {
+        object3D.userData.disposed = true;
+      }
+      if (rawObject3DDispose) rawObject3DDispose();
+      craftHandle.dispose();
+    }
+  }
 
-    for (let t = 0; t < idx.length; t += 3) {
-      const i0 = idx[t] * 3;
-      const i1 = idx[t + 1] * 3;
-      const i2 = idx[t + 2] * 3;
-      const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
-      const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
-        const tmp = idx[t + 1];
-        idx[t + 1] = idx[t + 2];
-        idx[t + 2] = tmp;
+  try {
+    for (let i = 0; i < object3D.children.length; i += 1) {
+      const child = object3D.children[i];
+      const geo = child.geometry;
+      const pos = geo.attributes.position.array;
+      const nrm = geo.attributes.normal.array;
+      const col = geo.attributes.color.array;
+      const idx = geo.index.array;
+
+      for (let t = 0; t < idx.length; t += 3) {
+        const i0 = idx[t] * 3;
+        const i1 = idx[t + 1] * 3;
+        const i2 = idx[t + 2] * 3;
+        const ux = pos[i1] - pos[i0], uy = pos[i1 + 1] - pos[i0 + 1], uz = pos[i1 + 2] - pos[i0 + 2];
+        const vx = pos[i2] - pos[i0], vy = pos[i2 + 1] - pos[i0 + 1], vz = pos[i2 + 2] - pos[i0 + 2];
+        const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+        if (cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2] < 0) {
+          const tmp = idx[t + 1];
+          idx[t + 1] = idx[t + 2];
+          idx[t + 2] = tmp;
+        }
+      }
+
+      let gMinX = Infinity, gMinY = Infinity, gMinZ = Infinity;
+      let gMaxX = -Infinity, gMaxY = -Infinity, gMaxZ = -Infinity;
+      for (let p = 0; p < pos.length; p += 3) {
+        const x = pos[p], y = pos[p + 1], z = pos[p + 2];
+        if (x < gMinX) gMinX = x;
+        if (y < gMinY) gMinY = y;
+        if (z < gMinZ) gMinZ = z;
+        if (x > gMaxX) gMaxX = x;
+        if (y > gMaxY) gMaxY = y;
+        if (z > gMaxZ) gMaxZ = z;
+      }
+      for (let v = 0; v < geo.attributes.position.count; v += 4) {
+        const ci = v * 3;
+        const r = Math.round(col[ci] * 255);
+        const g = Math.round(col[ci + 1] * 255);
+        const b = Math.round(col[ci + 2] * 255);
+        colorSet.add((r << 16) | (g << 8) | b);
+      }
+
+      geo.boundingBox = {
+        min: { x: gMinX, y: Math.abs(gMinY) < 1e-6 ? 0 : gMinY, z: gMinZ },
+        max: { x: gMaxX, y: gMaxY, z: gMaxZ },
+      };
+      let geomDisposed = false;
+      const origGeoDispose = typeof geo.dispose === 'function' ? geo.dispose.bind(geo) : null;
+      Object.defineProperty(geo, 'disposed', {
+        get: () => geomDisposed,
+        configurable: true,
+      });
+      geo.dispose = () => {
+        if (geomDisposed) return;
+        geomDisposed = true;
+        if (origGeoDispose) origGeoDispose();
+      };
+      ownedGeometries.push(geo);
+
+      if (scope && !scope.disposed) {
+        if (typeof scope.trackGeometry === 'function') {
+          retainedHandles.push(
+            scope.trackGeometry(geo, {
+              id: `geom:${assetId}:${buildSeq}:${i}`,
+              estimatedGpuBytes: pos.length * 12,
+            })
+          );
+        } else if (typeof scope.retain === 'function') {
+          retainedHandles.push(scope.retain(geo, () => geo.dispose(), `geom:${assetId}:${buildSeq}:${i}`));
+        }
       }
     }
-
-    let gMinX = Infinity, gMinY = Infinity, gMinZ = Infinity;
-    let gMaxX = -Infinity, gMaxY = -Infinity, gMaxZ = -Infinity;
-    for (let p = 0; p < pos.length; p += 3) {
-      const x = pos[p], y = pos[p + 1], z = pos[p + 2];
-      if (x < gMinX) gMinX = x;
-      if (y < gMinY) gMinY = y;
-      if (z < gMinZ) gMinZ = z;
-      if (x > gMaxX) gMaxX = x;
-      if (y > gMaxY) gMaxY = y;
-      if (z > gMaxZ) gMaxZ = z;
-    }
-    for (let v = 0; v < geo.attributes.position.count; v += 4) {
-      const ci = v * 3;
-      const r = Math.round(col[ci] * 255);
-      const g = Math.round(col[ci + 1] * 255);
-      const b = Math.round(col[ci + 2] * 255);
-      colorSet.add((r << 16) | (g << 8) | b);
-    }
-
-    geo.boundingBox = {
-      min: { x: gMinX, y: Math.abs(gMinY) < 1e-6 ? 0 : gMinY, z: gMinZ },
-      max: { x: gMaxX, y: gMaxY, z: gMaxZ },
-    };
-    let geomDisposed = false;
-    Object.defineProperty(geo, 'disposed', {
-      get: () => geomDisposed,
-      configurable: true,
-    });
-    geo.dispose = () => {
-      geomDisposed = true;
-    };
-    ownedGeometries.push(geo);
 
     if (scope && !scope.disposed) {
-      if (typeof scope.trackGeometry === 'function') {
-        retainedHandles.push(
-          scope.trackGeometry(geo, {
-            id: `geom:${assetId}:${i}`,
-            estimatedGpuBytes: pos.length * 12,
-          })
+      if (typeof scope.trackDisposable === 'function') {
+        const tracked = scope.trackDisposable(
+          () => {
+            detachScope = null;
+            disposeHandle();
+          },
+          {
+            id: `visual:${assetId}:${buildSeq}`,
+            category: 'mesh',
+          }
         );
-      } else if (typeof scope.retain === 'function') {
-        retainedHandles.push(scope.retain(geo, () => geo.dispose(), `geom:${assetId}:${i}`));
+        if (tracked && typeof tracked.release === 'function') {
+          detachScope = () => tracked.release();
+        }
+      } else if (typeof scope.onDispose === 'function') {
+        const cancel = scope.onDispose(() => {
+          detachScope = null;
+          disposeHandle();
+        });
+        if (typeof cancel === 'function') {
+          detachScope = cancel;
+        }
       }
     }
+  } catch (err) {
+    disposeHandle();
+    throw err;
   }
 
   const st = craftHandle.stats;
@@ -548,7 +799,6 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
     boundsMaxY: craftHandle.bounds.max.y,
   };
 
-  const object3D = craftHandle.object3D;
   object3D.isGroup = true;
   object3D.assetId = assetId;
   object3D.domain = 'quests_factions';
@@ -567,24 +817,6 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
     stats: voxelStats,
     disposed: false,
   };
-
-  let disposed = false;
-  function disposeHandle() {
-    if (disposed) return;
-    disposed = true;
-    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
-      const h = retainedHandles[i];
-      if (h && typeof h.release === 'function' && !h.disposed) h.release();
-    }
-    retainedHandles.length = 0;
-    for (const geom of ownedGeometries) {
-      if (geom && typeof geom.dispose === 'function') geom.dispose();
-    }
-    ownedGeometries.length = 0;
-    object3D.children.length = 0;
-    object3D.userData.disposed = true;
-    craftHandle.dispose();
-  }
   object3D.dispose = disposeHandle;
 
   return Object.freeze({
@@ -608,36 +840,48 @@ export function buildClueVisualHandle(assetId, vol, ctx = {}) {
  * ========================================================================== */
 
 export function createLivingStoryClueDescriptor(spec) {
+  if (!spec || typeof spec !== 'object' || typeof spec.id !== 'string' || spec.id.length === 0) {
+    throw new TypeError('Valid story clue spec with non-empty id is required');
+  }
   const cap = ASSET_BUDGETS[spec.category];
+  if (!cap) {
+    throw new Error(`Unknown asset budget category "${String(spec.category)}" for "${spec.id}"`);
+  }
   const vs = spec.voxelSize ?? 0.012;
+  if (typeof vs !== 'number' || !Number.isFinite(vs) || vs <= 0) {
+    throw new RangeError(`Invalid voxelSize "${String(vs)}" for "${spec.id}"`);
+  }
 
-  const probeVol = new ClueVoxelVolume(spec.sx, spec.sy, spec.sz, vs);
-  spec.sculptFn(probeVol, CLUE_PALETTE, {});
-  pruneAndVerifyClueFloatingVoxels(probeVol);
-  const probeHandle = buildCraftAssetHandle(spec.id, probeVol.grid, {
-    lodLevel: 0,
-    pivotOrigin: 'feet_bottom_center',
-  });
-  const measuredBounds = Object.freeze({
-    min: Object.freeze({
-      x: probeHandle.bounds.min.x,
-      y: Math.abs(probeHandle.bounds.min.y) < 1e-6 ? 0 : probeHandle.bounds.min.y,
-      z: probeHandle.bounds.min.z,
-    }),
-    max: Object.freeze({
-      x: probeHandle.bounds.max.x,
-      y: probeHandle.bounds.max.y,
-      z: probeHandle.bounds.max.z,
-    }),
-  });
-  const measuredVertices = probeHandle.stats.vertexCount;
-  const measuredDrawCalls = Math.max(1, probeHandle.stats.drawCalls);
-  probeHandle.dispose();
+  const measured = getMeasuredClueDescriptorMetrics(spec.id);
+  if (Math.abs(measured.voxelSizeMeters - vs) > VOXEL_SIZE_EPSILON) {
+    throw new Error(
+      `descriptorMetrics.json voxelSizeMeters mismatch for "${spec.id}": stored=${measured.voxelSizeMeters}, expected=${vs}`
+    );
+  }
+  const measuredBounds = measured.bounds;
+  const measuredVertices = measured.vertexCount;
+  const measuredDrawCalls = Math.max(1, measured.drawCalls);
+  const declaredPrimitives = spec.declaredPrimitives ?? 48;
 
   const declaredVertices = Math.min(
     cap.maxVertices,
     Math.max(spec.declaredVertices ?? 2600, measuredVertices + 64)
   );
+  if (measured.declaredVertices !== declaredVertices) {
+    throw new Error(
+      `descriptorMetrics.json declaredVertices mismatch for "${spec.id}": stored=${measured.declaredVertices}, expected=${declaredVertices}`
+    );
+  }
+  if (measured.declaredPrimitives !== declaredPrimitives) {
+    throw new Error(
+      `descriptorMetrics.json declaredPrimitives mismatch for "${spec.id}": stored=${measured.declaredPrimitives}, expected=${declaredPrimitives}`
+    );
+  }
+  if (measured.declaredDrawCalls !== measuredDrawCalls) {
+    throw new Error(
+      `descriptorMetrics.json declaredDrawCalls mismatch for "${spec.id}": stored=${measured.declaredDrawCalls}, expected=${measuredDrawCalls}`
+    );
+  }
 
   const i18nKey = `pack.c11.quests_factions.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.quests_factions.${spec.id}.lore`;
@@ -678,7 +922,7 @@ export function createLivingStoryClueDescriptor(spec) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives ?? 48,
+    declaredPrimitives,
     maxVertices: cap.maxVertices,
     declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,

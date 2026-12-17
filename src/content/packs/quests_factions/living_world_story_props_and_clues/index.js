@@ -19,6 +19,7 @@
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { CLUE_PALETTE, countUnsupportedFloatingVoxels } from './storyPropVoxelEngine.js';
+import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { JOURNEY_AND_URBAN_CLUE_ENTRIES } from './journeyAndUrbanClues.js';
 import { GUILD_AND_HEARTFELT_CLUE_ENTRIES } from './guildAndHeartfeltClues.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
@@ -68,6 +69,35 @@ export const LIVING_WORLD_STORY_CLUE_ENTRIES = Object.freeze([
   ...GUILD_AND_HEARTFELT_CLUE_ENTRIES,
 ]);
 
+const KNOWN_ENTRY_IDS = new Set();
+for (let i = 0; i < LIVING_WORLD_STORY_CLUE_ENTRIES.length; i += 1) {
+  const id = LIVING_WORLD_STORY_CLUE_ENTRIES[i]?.id;
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new TypeError(`Invalid entry id at index ${i} in ${PACK_ID}`);
+  }
+  if (KNOWN_ENTRY_IDS.has(id)) {
+    throw new Error(`Duplicate entry id "${id}" in ${PACK_ID}`);
+  }
+  KNOWN_ENTRY_IDS.add(id);
+}
+
+if (!Array.isArray(DESCRIPTOR_METRICS?.rows) || DESCRIPTOR_METRICS.rows.length !== KNOWN_ENTRY_IDS.size) {
+  const extraIds = Array.isArray(DESCRIPTOR_METRICS?.rows)
+    ? DESCRIPTOR_METRICS.rows
+        .map((row) => (row && typeof row.id === 'string' ? row.id : '<invalid>'))
+        .filter((id) => !KNOWN_ENTRY_IDS.has(id))
+    : [];
+  throw new Error(
+    `Unexpected descriptorMetrics.json row count for ${PACK_ID}: expected ${KNOWN_ENTRY_IDS.size}, got ${Array.isArray(DESCRIPTOR_METRICS?.rows) ? DESCRIPTOR_METRICS.rows.length : 'invalid'}${extraIds.length > 0 ? ` (extra: ${extraIds.join(', ')})` : ''}`
+  );
+}
+for (let i = 0; i < DESCRIPTOR_METRICS.rows.length; i += 1) {
+  const rowId = DESCRIPTOR_METRICS.rows[i]?.id;
+  if (!KNOWN_ENTRY_IDS.has(rowId)) {
+    throw new Error(`Unexpected descriptorMetrics.json row id "${String(rowId)}" in ${PACK_ID}`);
+  }
+}
+
 export const entries = LIVING_WORLD_STORY_CLUE_ENTRIES;
 
 const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
@@ -88,15 +118,25 @@ const _phase2BasePack = Object.freeze({
 
   async load(scope = null) {
     let disposed = false;
+    let cancelScope = null;
     const instances = Object.freeze(
       LIVING_WORLD_STORY_CLUE_ENTRIES.map((entry) => entry.createInstance())
     );
     const disposeLoaded = () => {
       if (disposed) return;
       disposed = true;
+      const stop = cancelScope;
+      cancelScope = null;
+      if (stop) stop();
     };
     if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
-      scope.onDispose(disposeLoaded);
+      const cancel = scope.onDispose(() => {
+        cancelScope = null;
+        disposeLoaded();
+      });
+      if (typeof cancel === 'function') {
+        cancelScope = cancel;
+      }
     }
     return Object.freeze({
       packId: PACK_ID,
@@ -116,6 +156,9 @@ const _phase2BasePack = Object.freeze({
     let count = 0;
     for (const entry of LIVING_WORLD_STORY_CLUE_ENTRIES) {
       const methodName = BASE_CLASS_TO_REGISTRY_METHOD[entry.baseClass];
+      if (!methodName || typeof registry[methodName] !== 'function') {
+        throw new TypeError(`Registry missing handler "${String(methodName)}" for "${entry.id}"`);
+      }
       registry[methodName](entry.createInstance());
       count += 1;
     }
