@@ -190,8 +190,95 @@ function makeLazyCreateInstance(raw, proto, iconRecipe, budget) {
   };
 }
 
+function bindScopeDispose(handle, scope) {
+  if (!handle || typeof handle.dispose !== 'function') return handle;
+  if (!scope || typeof scope.onDispose !== 'function' || scope.disposed) return handle;
+  const rawDispose = handle.dispose.bind(handle);
+  let disposed = false;
+  let cancelScope = null;
+  const safeDispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const cancel = cancelScope;
+    cancelScope = null;
+    cancel?.();
+    rawDispose();
+  };
+  try {
+    cancelScope = scope.onDispose(() => {
+      cancelScope = null;
+      safeDispose();
+    });
+  } catch (err) {
+    safeDispose();
+    throw err;
+  }
+  const desc = Object.getOwnPropertyDescriptor(handle, 'dispose');
+  if (!desc || desc.writable) {
+    handle.dispose = safeDispose;
+  }
+  return handle;
+}
+
+function makeNormalizedFactories(raw, mod) {
+  const assetId = raw.id;
+  const rawBuildVisual = typeof raw.buildVisual === 'function' ? raw.buildVisual : mod.buildVisual;
+  const rawBuild = typeof raw.build === 'function' ? raw.build : mod.build;
+  if (typeof rawBuildVisual !== 'function' && typeof rawBuild !== 'function') {
+    throw new TypeError(`Expansion entry "${assetId}" is missing buildVisual/build factory`);
+  }
+
+  function invokeRaw(ctx) {
+    if (typeof rawBuildVisual === 'function') {
+      return rawBuildVisual.call(raw, ctx);
+    }
+    return rawBuild.call(raw, assetId, ctx);
+  }
+
+  function buildVisual(ctx = {}) {
+    if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)) {
+      throw new TypeError(`buildVisual context for "${assetId}" must be an object`);
+    }
+    const scope = ctx.scope;
+    const hasScope = scope !== undefined && scope !== null && typeof scope.onDispose === 'function';
+    let innerCtx = ctx;
+    if (hasScope) {
+      innerCtx = { ...ctx };
+      delete innerCtx.scope;
+    }
+    const handle = invokeRaw(innerCtx);
+    return hasScope ? bindScopeDispose(handle, scope) : handle;
+  }
+
+  function build(idOrCtx = assetId, ctx = {}) {
+    if (idOrCtx !== null && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx)) {
+      return buildVisual(idOrCtx);
+    }
+    if (idOrCtx !== undefined && idOrCtx !== null && idOrCtx !== assetId) {
+      throw new RangeError(`Asset id "${String(idOrCtx)}" does not match expansion entry "${assetId}"`);
+    }
+    return buildVisual(ctx);
+  }
+
+  return { buildVisual, build };
+}
+
+function disposeOwnedInstances(owned) {
+  for (let i = owned.length - 1; i >= 0; i -= 1) {
+    try {
+      owned[i].dispose();
+    } catch {
+      // Continue disposing remaining owned instances.
+    }
+  }
+  owned.length = 0;
+}
+
 function normalizeExpansionEntry(mod) {
-  const raw = mod.ASSET_ENTRY;
+  const raw = mod?.ASSET_ENTRY;
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id.length === 0) {
+    throw new TypeError('Expansion module must export an ASSET_ENTRY object with a non-empty id');
+  }
   const proto =
     raw.polymorphicInstance instanceof ArticulatedCreatureSculptBase
       ? raw.polymorphicInstance
@@ -209,8 +296,7 @@ function normalizeExpansionEntry(mod) {
       ? raw.pivot
       : ZERO_PIVOT;
   const createInstance = makeLazyCreateInstance(raw, proto, iconRecipe, budget);
-  const buildVisual = typeof raw.buildVisual === "function" ? raw.buildVisual : mod.buildVisual;
-  const build = typeof raw.build === "function" ? raw.build : mod.build ?? buildVisual;
+  const { buildVisual, build } = makeNormalizedFactories(raw, mod);
   return Object.freeze({
     ...raw,
     packId: PACK_ID,
@@ -322,32 +408,69 @@ export const pack = Object.freeze({
   entries: ENTRIES,
 
   async load(scope = null) {
-    const instances = ENTRIES.map((entry) => entry.createInstance());
+    const activeEntries = Array.isArray(this?.entries) ? this.entries : ENTRIES;
+    const instances = [];
+    const ownedDisposables = [];
+    try {
+      for (const entry of activeEntries) {
+        const inst = entry.createInstance();
+        if (
+          inst &&
+          typeof inst === 'object' &&
+          inst !== entry &&
+          inst !== entry.polymorphicInstance &&
+          typeof inst.dispose === 'function'
+        ) {
+          ownedDisposables.push(inst);
+        }
+        instances.push(inst);
+      }
+    } catch (err) {
+      disposeOwnedInstances(ownedDisposables);
+      throw err;
+    }
     let disposed = false;
+    let cancelScope = null;
     const dispose = () => {
       if (disposed) return;
       disposed = true;
+      const cancel = cancelScope;
+      cancelScope = null;
+      cancel?.();
+      disposeOwnedInstances(ownedDisposables);
       instances.length = 0;
     };
-    if (scope && typeof scope.onDispose === "function") {
-      scope.onDispose(dispose);
+    if (scope && !scope.disposed && typeof scope.onDispose === 'function') {
+      try {
+        cancelScope = scope.onDispose(() => {
+          cancelScope = null;
+          dispose();
+        });
+      } catch (err) {
+        dispose();
+        throw err;
+      }
     }
     return Object.freeze({
       packId: PACK_ID,
-      entries: ENTRIES,
+      entries: activeEntries,
       instances: Object.freeze([...instances]),
+      get disposed() {
+        return disposed;
+      },
       dispose,
     });
   },
 
   registerInto(registry) {
-    if (!registry || typeof registry !== "object") {
+    if (!registry || typeof registry !== 'object') {
       throw new TypeError('Target WorldContentRegistry must be an object');
     }
+    const activeEntries = Array.isArray(this?.entries) ? this.entries : ENTRIES;
     let count = 0;
-    for (const entry of ENTRIES) {
+    for (const entry of activeEntries) {
       const inst = entry.createInstance();
-      if (typeof registry.registerCreatureSculpt === "function") {
+      if (typeof registry.registerCreatureSculpt === 'function') {
         registry.registerCreatureSculpt(inst);
         count += 1;
       }
