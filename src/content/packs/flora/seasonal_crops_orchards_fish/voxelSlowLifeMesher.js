@@ -130,18 +130,20 @@ export function measureSlowLifeDefaultLod0(spec, sculptFn) {
     lodLevel: 0,
     pivotOrigin: 'feet_bottom_center',
   });
-  const summary = {
-    bounds: baseHandle.bounds,
-    vertexCount: baseHandle.stats.vertexCount,
-    triangleCount: baseHandle.stats.triangleCount,
-    quadCount: baseHandle.stats.quadCount,
-    drawCalls: Math.max(1, baseHandle.stats.drawCalls),
-    distinctColorCount: baseHandle.stats.distinctColorCount,
-    solidVoxels: baseHandle.stats.solidVoxels,
-    declaredPrimitives: primitiveOps,
-  };
-  baseHandle.dispose();
-  return summary;
+  try {
+    return {
+      bounds: baseHandle.bounds,
+      vertexCount: baseHandle.stats.vertexCount,
+      triangleCount: baseHandle.stats.triangleCount,
+      quadCount: baseHandle.stats.quadCount,
+      drawCalls: Math.max(1, baseHandle.stats.drawCalls),
+      distinctColorCount: baseHandle.stats.distinctColorCount,
+      solidVoxels: baseHandle.stats.solidVoxels,
+      declaredPrimitives: primitiveOps,
+    };
+  } finally {
+    baseHandle.dispose();
+  }
 }
 
 /**
@@ -168,100 +170,130 @@ export function buildSlowLifeVisualHandle(entry, spec, sculptFn, ctx = {}) {
     pivotOrigin: 'feet_bottom_center',
   });
 
-  const castShadow =
-    spec.category === 'flora'
-      ? Boolean(spec.cropGrowthMeta?.isOrchardTree)
-      : true;
-
-  const obj = baseHandle.object3D;
-  obj.category = entry.category;
-  obj.domain = entry.domain;
-  obj.baseClass = entry.baseClass;
-  obj.growthStage = growthStage;
-  obj.polityId = polityId;
-  obj.prosperityState = prosperityState;
-  obj.variantSeed = variantSeed;
-  obj.castShadow = castShadow;
-  obj.receiveShadow = true;
-  obj.drawCalls = baseHandle.stats.drawCalls;
-  obj.sharedMaterialKeys = [...entry.budget.sharedMaterialKeys];
-  obj.prunedFloatingVoxelCount = 0;
-  obj.distinctColorCount = baseHandle.stats.distinctColorCount;
-  obj.solidVoxelCount = baseHandle.stats.solidVoxels;
-  for (const child of obj.children) {
-    child.castShadow = castShadow;
-  }
-
-  let scopeHandle = null;
-  let cancelCallback = null;
+  const scope = ctx && ctx.scope;
   const origDispose = baseHandle.dispose.bind(baseHandle);
-
-  const enrichedStats = Object.freeze({
-    ...baseHandle.stats,
-    growthStage,
-    heightMeters: baseHandle.bounds.max.y,
-    primitiveCount: primitiveOps,
-    solidVoxelCount: baseHandle.stats.solidVoxels,
-    prunedFloatingVoxelCount: 0,
-  });
-
-  obj.stats = enrichedStats;
-  obj.userData.stats = enrichedStats;
-  obj.userData.growthStage = growthStage;
+  let disposed = false;
+  let detachScope = null;
 
   function disposeAll() {
-    if (baseHandle.disposed) return;
-    origDispose();
-    const sh = scopeHandle;
-    scopeHandle = null;
-    if (sh && !sh.disposed && typeof sh.dispose === 'function') {
-      sh.dispose();
-    }
-    const cb = cancelCallback;
-    cancelCallback = null;
-    if (typeof cb === 'function') {
-      cb();
-    }
-  }
-
-  const wrappedHandle = {
-    assetId: entry.id,
-    craftTier: 'v2_sculpted',
-    growthStage,
-    object3D: obj,
-    bounds: baseHandle.bounds,
-    stats: enrichedStats,
-    get disposed() {
-      return baseHandle.disposed;
-    },
-    isDisposed() {
-      return baseHandle.isDisposed();
-    },
-    dispose: disposeAll,
-  };
-
-  if (ctx?.scope && !ctx.scope.disposed) {
-    _slowLifeVisualSeq += 1;
-    const handleId = `c7_v2_${entry.id}_${growthStage}_lod${lodLevel}_${_slowLifeVisualSeq}`;
-    if (typeof ctx.scope.track === 'function') {
-      scopeHandle = ctx.scope.track(wrappedHandle, {
-        id: handleId,
-        kind: 'mesh',
-        category: 'slow_life_visual',
-      });
-    } else if (typeof ctx.scope.trackDisposable === 'function') {
-      scopeHandle = ctx.scope.trackDisposable(wrappedHandle, {
-        id: handleId,
-        kind: 'mesh',
-        category: 'slow_life_visual',
-      });
-    } else if (typeof ctx.scope.onDispose === 'function') {
-      cancelCallback = ctx.scope.onDispose(() => {
-        cancelCallback = null;
-        disposeAll();
-      });
+    if (disposed) return;
+    disposed = true;
+    const stop = detachScope;
+    detachScope = null;
+    try {
+      origDispose();
+    } finally {
+      if (typeof stop === 'function' && (!scope || !scope.disposed)) {
+        stop();
+      }
     }
   }
 
-  return wrappedHandle;
+  function resolveDetachHandle(tracked) {
+    if (!tracked || tracked === scope || disposed) return null;
+    if (typeof tracked === 'function') return tracked;
+    if (typeof tracked.release === 'function') {
+      return () => tracked.release();
+    }
+    if (typeof tracked.dispose === 'function') {
+      return () => {
+        if (!tracked.disposed) tracked.dispose();
+      };
+    }
+    return null;
+  }
+
+  try {
+    const castShadow =
+      spec.category === 'flora'
+        ? Boolean(spec.cropGrowthMeta?.isOrchardTree)
+        : true;
+
+    const obj = baseHandle.object3D;
+    obj.category = entry.category;
+    obj.domain = entry.domain;
+    obj.baseClass = entry.baseClass;
+    obj.growthStage = growthStage;
+    obj.polityId = polityId;
+    obj.prosperityState = prosperityState;
+    obj.variantSeed = variantSeed;
+    obj.castShadow = castShadow;
+    obj.receiveShadow = true;
+    obj.drawCalls = baseHandle.stats.drawCalls;
+    obj.sharedMaterialKeys = [...entry.budget.sharedMaterialKeys];
+    obj.prunedFloatingVoxelCount = 0;
+    obj.distinctColorCount = baseHandle.stats.distinctColorCount;
+    obj.solidVoxelCount = baseHandle.stats.solidVoxels;
+    for (const child of obj.children) {
+      child.castShadow = castShadow;
+    }
+
+    const enrichedStats = Object.freeze({
+      ...baseHandle.stats,
+      growthStage,
+      heightMeters: baseHandle.bounds.max.y,
+      primitiveCount: primitiveOps,
+      solidVoxelCount: baseHandle.stats.solidVoxels,
+      prunedFloatingVoxelCount: 0,
+    });
+
+    obj.stats = enrichedStats;
+    obj.userData.stats = enrichedStats;
+    obj.userData.growthStage = growthStage;
+
+    const wrappedHandle = {
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      growthStage,
+      object3D: obj,
+      bounds: baseHandle.bounds,
+      stats: enrichedStats,
+      get disposed() {
+        return disposed || baseHandle.disposed;
+      },
+      isDisposed() {
+        return disposed || baseHandle.isDisposed();
+      },
+      dispose: disposeAll,
+    };
+
+    if (scope && !scope.disposed) {
+      _slowLifeVisualSeq += 1;
+      const handleId = `c7_v2_${entry.id}_${growthStage}_lod${lodLevel}_${_slowLifeVisualSeq}`;
+      if (typeof scope.trackDisposable === 'function') {
+        const tracked = scope.trackDisposable(
+          () => {
+            detachScope = null;
+            disposeAll();
+          },
+          {
+            id: handleId,
+            kind: 'mesh',
+            category: 'slow_life_visual',
+          }
+        );
+        detachScope = resolveDetachHandle(tracked);
+      } else if (typeof scope.track === 'function') {
+        const tracked = scope.track(wrappedHandle, {
+          id: handleId,
+          kind: 'mesh',
+          category: 'slow_life_visual',
+        });
+        detachScope = resolveDetachHandle(tracked);
+      } else if (typeof scope.onDispose === 'function') {
+        const cancel = scope.onDispose(() => {
+          detachScope = null;
+          disposeAll();
+        });
+        if (typeof cancel === 'function' && !disposed) {
+          detachScope = cancel;
+        }
+      }
+    }
+
+    return wrappedHandle;
+  } catch (err) {
+    disposeAll();
+    throw err;
+  }
 }
