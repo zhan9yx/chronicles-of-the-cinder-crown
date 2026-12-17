@@ -19338,7 +19338,6 @@ export class CookingSystemV10 {
     let dish = null;
     let pouchIndex = -1;
     let fromPouch = false;
-    let fromObject = false;
     let nextDishSeq = this._dishSeq;
     let normalizedDishRecipe = null;
     if (typeof dishOrUid === 'string') {
@@ -19404,7 +19403,6 @@ export class CookingSystemV10 {
         };
       }
     } else if (dishOrUid && typeof dishOrUid === 'object' && !Array.isArray(dishOrUid)) {
-      fromObject = true;
       const uidProp = readOwnMealProperty(dishOrUid, 'uid');
       const instProp = readOwnMealProperty(dishOrUid, 'instanceId');
       const itemProp = readOwnMealProperty(dishOrUid, 'itemId');
@@ -19489,18 +19487,10 @@ export class CookingSystemV10 {
     let removeSpec = null;
     if (this._inventoryService && !trustedAlreadyConsumed) {
       const specRes = this._resolveDishRemovalSpec(actorId, dish);
-      if (specRes.ok) {
-        removeSpec = specRes.spec;
-      } else if (
-        dish.instanceId !== undefined ||
-        dubious ||
-        explicitCommandId ||
-        fromPouch ||
-        fromObject ||
-        specRes.hasMatchingSlot
-      ) {
+      if (!specRes.ok) {
         return { ok: false, reason: specRes.reason };
       }
+      removeSpec = specRes.spec;
     }
 
     const invSavepoint = removeSpec && this._inventoryService ? this._inventoryService.createSavepoint() : null;

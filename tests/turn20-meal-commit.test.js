@@ -13,6 +13,7 @@ import {
   CULINARY_RECIPES,
   DUBIOUS_FALLBACK_DISH,
   CookingSystemV10,
+  createDiningServingBridge,
 } from '../src/systems/FishingAndCookingSystem.js';
 import { DiningSessionCoordinator } from '../src/extensions/life/DiningSessionCoordinator.js';
 import { CraftingStationTransactionService } from '../src/extensions/crafting/CraftingStationTransactionService.js';
@@ -731,6 +732,12 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
   assert.equal(banq.ok, true, banq.reason);
   assert.equal(cooking.banquetsAssembledCount, 1);
 
+  // Direct recipeId string without commandId or inventoryService still grants the meal buff.
+  const directMeal = cooking.consumeMeal(SOUP_RECIPE_ID);
+  assert.equal(directMeal.ok, true, directMeal.reason);
+  assert.equal(directMeal.receipt, undefined);
+  assert.equal(cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
+
   // Even without inventoryService, forged alreadyConsumedFromInventory is rejected.
   assert.equal(
     cooking.consumeMeal(MAIN_RECIPE_ID, { alreadyConsumedFromInventory: true }).reason,
@@ -743,6 +750,171 @@ test('legacy no-inventory API compatibility remains intact', (t) => {
     ).reason,
     'unverified_deduction'
   );
+});
+
+test('consumeMeal: rejects uncommanded recipe string when authoritative inventory lacks a matching slot, and avoids double-deduction on verified served meals', (t) => {
+  const healRecipe = CULINARY_RECIPES.find((r) => Number(r.buffEffects?.instantHealHp || 0) > 0) || SOUP_RECIPE;
+  const healRecipeId = healRecipe.id;
+  const healItemId = `dish_${healRecipeId}`;
+
+  // 1. Empty pouch + empty authoritative inventory + no commandId -> reject with zero side effects or benefits.
+  const { inventory, cooking, events } = makeDiningHarness(t, { initialItems: [] });
+  inventory.ensureActor('bob', [{ itemId: healItemId, quantity: 2 }]);
+  const invBefore = roundTrip(inventory.serialize());
+  const revBefore = inventory.getRevision();
+  const cookBefore = captureCookingState(cooking);
+  const cmdSeqBefore = cooking._domainCmdSeq;
+
+  for (const [arg, ctx] of [
+    [healRecipeId, undefined],
+    [healItemId, undefined],
+    [healRecipeId, { actorId: 'ada' }],
+    [SOUP_RECIPE_ID, { durationGameSeconds: 7200 }],
+  ]) {
+    const res = cooking.consumeMeal(arg, ctx);
+    assert.equal(res.ok, false, `expected reject for ${arg}`);
+    assert.equal(res.reason, 'dish_not_found');
+    assert.equal(res.instantHealHp, undefined);
+    assert.equal(res.activeMealBuff, undefined);
+  }
+  assert.equal(cooking.activeMealBuff, null);
+  assert.equal(cooking.getPartyMealModifiers().hasActiveMeal, false);
+  assert.equal(inventory.getRevision(), revBefore);
+  assert.deepEqual(roundTrip(inventory.serialize()), invBefore);
+  assert.deepEqual(captureCookingState(cooking), cookBefore);
+  assert.equal(cooking._domainCmdSeq, cmdSeqBefore);
+  assert.equal(events.length, 0);
+
+  // 2. Unrelated items alone (and later an instanced-only matching slot) cannot satisfy an uncommanded recipe string.
+  assert.equal(
+    inventory.addItems('ada', [
+      { itemId: 'iron_sword', quantity: 1 },
+      { itemId: MAIN_ITEM_ID, quantity: 1 },
+    ]).ok,
+    true
+  );
+  const invBeforeUnrelated = roundTrip(inventory.serialize());
+  const revBeforeUnrelated = inventory.getRevision();
+  assert.equal(cooking.consumeMeal(healRecipeId).reason, 'dish_not_found');
+  assert.equal(cooking.activeMealBuff, null);
+  assert.equal(inventory.getRevision(), revBeforeUnrelated);
+  assert.deepEqual(roundTrip(inventory.serialize()), invBeforeUnrelated);
+
+  const hotHealId = createInstanceId({ deterministicSeed: 't20_a2_hot_heal' });
+  assert.equal(
+    inventory.addItems('ada', [{ itemId: healItemId, quantity: 1, instanceId: hotHealId }]).ok,
+    true
+  );
+  const invBeforeInstOnly = roundTrip(inventory.serialize());
+  const revBeforeInstOnly = inventory.getRevision();
+  const cookBeforeInstOnly = captureCookingState(cooking);
+
+  for (const arg of [healRecipeId, healItemId]) {
+    const res = cooking.consumeMeal(arg);
+    assert.equal(res.ok, false);
+    assert.equal(res.reason, 'dish_not_found');
+  }
+  assert.equal(cooking.activeMealBuff, null);
+  assert.equal(inventory.getRevision(), revBeforeInstOnly);
+  assert.deepEqual(roundTrip(inventory.serialize()), invBeforeInstOnly);
+  assert.deepEqual(captureCookingState(cooking), cookBeforeInstOnly);
+  assert.equal(events.length, 0);
+
+  // 3. Verified createDiningServingBridge grant succeeds on completely empty pouch & inventory with zero deduction and single use.
+  const emptyH = makeDiningHarness(t, { initialItems: [] });
+  const emptyBridge = createDiningServingBridge(emptyH.cooking);
+  t.after(() => emptyBridge.release());
+  const emptyRevBefore = emptyH.inventory.getRevision();
+  const verifiedCtx = { actorId: 'ada', alreadyConsumedFromInventory: true };
+  emptyBridge.issueDeductionGrant(verifiedCtx, {
+    actorId: 'ada',
+    recipeId: healRecipeId,
+    redemptionKey: 'single:srv_verified_empty',
+    source: 'cooked_inventory',
+  });
+  const verifiedRes = emptyH.cooking.consumeMeal(healRecipeId, verifiedCtx);
+  assert.equal(verifiedRes.ok, true, verifiedRes.reason);
+  assert.equal(emptyH.cooking.activeMealBuff.recipeId, healRecipeId);
+  assert.equal(emptyH.inventory.getRevision(), emptyRevBefore);
+  assert.equal(emptyH.events.length, 0);
+
+  // Replaying exact context or shallow clone is rejected without deducting anything.
+  assert.equal(emptyH.cooking.consumeMeal(healRecipeId, verifiedCtx).reason, 'serving_already_redeemed');
+  assert.equal(emptyH.cooking.consumeMeal(healRecipeId, { ...verifiedCtx }).reason, 'unverified_deduction');
+  assert.equal(emptyH.inventory.getRevision(), emptyRevBefore);
+  assert.equal(emptyH.events.length, 0);
+
+  // 4. End-to-end serveCookedDishFromInventory -> consumeServedMeal does not double-deduct a spare stack when pouch is empty.
+  const hotSoupId = createInstanceId({ deterministicSeed: 't20_a2_hot_soup' });
+  const h2 = makeDiningHarness(t, {
+    initialItems: [
+      { itemId: SOUP_ITEM_ID, quantity: 1, instanceId: hotSoupId },
+      { itemId: SOUP_ITEM_ID, quantity: 2 },
+    ],
+  });
+  h2.cooking.cookedDishes.push(makeLegacyDish(SOUP_RECIPE, 'legacy_soup_once'));
+  h2.dining.registerDiningTableWithSeats({ tableId: 'oak', seatCount: 2 });
+  assert.equal(h2.dining.seatDiner({ actorId: 'ada', tableId: 'oak', seatIndex: 0 }).ok, true);
+
+  const served = h2.dining.serveCookedDishFromInventory({
+    actorId: 'ada',
+    tableId: 'oak',
+    dishUid: 'legacy_soup_once',
+    commandId: 'cmd_a2_serve_once',
+  });
+  assert.equal(served.ok, true, served.reason);
+  assert.equal(h2.cooking.cookedDishes.length, 0);
+  assert.equal(h2.inventory.getItemCount('ada', { itemId: SOUP_ITEM_ID, uninstancedOnly: true }), 1);
+  assert.equal(h2.events.length, 1);
+
+  const revBeforeEat = h2.inventory.getRevision();
+  const ate = h2.dining.consumeServedMeal({ actorId: 'ada', commandId: 'cmd_a2_eat_once' });
+  assert.equal(ate.ok, true, ate.reason);
+  assert.equal(h2.cooking.activeMealBuff.recipeId, SOUP_RECIPE_ID);
+  assert.equal(h2.inventory.getRevision(), revBeforeEat);
+  assert.equal(h2.inventory.getItemCount('ada', { itemId: SOUP_ITEM_ID, uninstancedOnly: true }), 1);
+  assert.ok(h2.inventory.getEntryByInstanceId('ada', hotSoupId));
+  assert.equal(h2.events.length, 1);
+
+  // Verified tavern-purchase grant on empty pouch also succeeds without touching the spare stack.
+  const tavernBridge = createDiningServingBridge(h2.cooking);
+  t.after(() => tavernBridge.release());
+  const tavernCtx = { actorId: 'ada', alreadyConsumedFromInventory: true };
+  tavernBridge.issueDeductionGrant(tavernCtx, {
+    actorId: 'ada',
+    recipeId: SOUP_RECIPE_ID,
+    redemptionKey: 'single:srv_tavern_once',
+    source: 'tavern_purchase',
+  });
+  const tavernRes = h2.cooking.consumeMeal(SOUP_RECIPE_ID, tavernCtx);
+  assert.equal(tavernRes.ok, true, tavernRes.reason);
+  assert.equal(h2.inventory.getRevision(), revBeforeEat);
+  assert.equal(h2.inventory.getItemCount('ada', { itemId: SOUP_ITEM_ID, uninstancedOnly: true }), 1);
+
+  // 5. Real uninstanced stock deducts once; once depleted, a repeat direct call rejects and leaves hot instance untouched;
+  //    explicit instanced dish in pouch + inventory still deducts the exact instance.
+  const consumeReal = h2.cooking.consumeMeal(SOUP_RECIPE_ID);
+  assert.equal(consumeReal.ok, true, consumeReal.reason);
+  assert.equal(h2.inventory.getItemCount('ada', { itemId: SOUP_ITEM_ID, uninstancedOnly: true }), 0);
+  assert.ok(h2.inventory.getEntryByInstanceId('ada', hotSoupId));
+  assert.equal(h2.events.length, 2);
+
+  const revAfterDeplete = h2.inventory.getRevision();
+  const cookAfterDeplete = captureCookingState(h2.cooking);
+  const consumeDepleted = h2.cooking.consumeMeal(SOUP_RECIPE_ID);
+  assert.equal(consumeDepleted.ok, false);
+  assert.equal(consumeDepleted.reason, 'dish_not_found');
+  assert.equal(h2.inventory.getRevision(), revAfterDeplete);
+  assert.ok(h2.inventory.getEntryByInstanceId('ada', hotSoupId));
+  assert.deepEqual(captureCookingState(h2.cooking), cookAfterDeplete);
+  assert.equal(h2.events.length, 2);
+
+  h2.cooking.cookedDishes.push(makeInstancedDish(SOUP_RECIPE, hotSoupId));
+  const consumeInst = h2.cooking.consumeMeal(hotSoupId, { actorId: 'ada', commandId: 'cmd_a2_eat_hot' });
+  assert.equal(consumeInst.ok, true, consumeInst.reason);
+  assert.equal(h2.inventory.getEntryByInstanceId('ada', hotSoupId), null);
+  assert.equal(h2.cooking.cookedDishes.length, 0);
+  assert.equal(h2.events.length, 3);
 });
 
 test('CraftingStationTransactionService: failed crafting fee requires committed failure receipt, actual consumption, and station revision (incl. zero-material, replay, rollback)', (t) => {
