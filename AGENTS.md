@@ -29,7 +29,7 @@
 - **人机校验红线**：如因用户显式要求在内置浏览器访问 `gemini.google.com` 时触发人机身份验证（`BOT_CHECK_DETECTED` / Google reCAPTCHA / `/sorry/index`），**立即停手、绝不点击、刷新、等待试探或绕过**，立即报告用户手动处理。
 - **单标签复用**：仅复用现有 agent 标签页，严禁随意新建标签页、调用 `page.reload()` 或 `page.context().pages()`。
 - **不打断在跑回合**：只要 `stopCount > 0` 或存在运行中的子智能体 / 左侧栏旋转加载指示器，**绝不打断**。
-- **停止本地氢模型/Playwright 视觉复审（视觉审查完全下沉云端识图）**：**本地不再对云端素材执行批量 Playwright 截图与氢模型（`flash` / `hydrogen`）看图复审**；所有视觉缺陷拦截、修复与复验均由各 Gemini Web 会话在打包前通过**离线出图 + 识图审查**完成，并写入其本地 memory。本地仅负责：
+- **停止本地氢模型/Playwright 视觉复审（视觉审查完全下沉云端识图）**：**除非用户明确要求，本地不再对任何素材执行 Playwright 截图、氢模型（`flash` / `hydrogen`）看图复审或本地视觉返工**；所有视觉缺陷拦截、修复与复验均由各 Gemini Web 会话在打包前通过**离线出图 + 识图审查**完成，并写入其本地 memory。本地仅负责：
   1. **核心世界模型 *The Seed***：与 Astra（单线程）协作推进引擎架构、NPC AI、多波次实现与终审（Turn 20 / Turn 21+）；
   2. **轻量确定性入库门禁**：收回云端 ZIP 后仅做快速自动化校验与接线（`testzip`、SHA-256、大小写/路径碰撞、`--match`、`node --check`、实建探针、`eng:contracts/packs/routes/atoms/health/copy-ip`、懒加载接线与 `gh-pages` 构建部署），不再占用本地写席做大规模看图返工。
 
