@@ -2,7 +2,7 @@
  * @file src/content/packs/complex_prototypes/cx_courtyard_hotel_twin.js
  * Session 4 Phase 2 Bonus Wave CX02 (seat neon04):
  * Courtyard Hotel standard twin guestroom bay (8m x 4m x 8m complex prototype,
- * room_bay interface) with three true voxel LOD tiers (0.1m / 0.2m / 0.4m).
+ * room_bay interface) with three true voxel LOD tiers (0.10m / 0.20m / 0.25m).
  * Features paired arched exterior (+Z) windows with limestone sills and louvered
  * wooden shutters, corridor doorway (-Z), hardwood plank flooring, two symmetrical
  * oak single beds with shared nightstand, window-side writing desk, tall oak
@@ -102,31 +102,39 @@ function stampSingleBed(g, vs, x0, z0, pal, lod) {
 }
 
 function buildTwinGuestroom(lod) {
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8 / vs);
   const dimY = Math.round(4 / vs);
   const dimZ = Math.round(8 / vs);
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
+  const g = grid(dimX, dimY, dimZ, vs);
 
   if (lod === 2) {
-    // Low-poly LOD2 guestroom shell (single draw, culls interior furniture & partitions)
-    boxM(g, vs, 0.0, 0.0, 0.0, 8.0, 0.4, 8.0, 0x9c7448);
-    boxM(g, vs, 0.0, 0.4, 0.0, 0.4, 3.6, 8.0, 0xd9cdb6);
-    boxM(g, vs, 7.6, 0.4, 0.0, 8.0, 3.6, 8.0, 0xd9cdb6);
-    boxM(g, vs, 0.0, 0.4, 0.0, 8.0, 3.6, 0.4, 0xd9cdb6);
-    boxM(g, vs, 0.0, 0.4, 7.6, 8.0, 3.6, 8.0, 0xd9cdb6);
-    // Exterior +Z plinth & slate roof cornice
-    boxM(g, vs, 0.0, 0.4, 7.6, 8.0, 0.8, 8.0, 0x78736a);
-    boxM(g, vs, 0.0, 3.6, 0.0, 8.0, 4.0, 8.0, 0x4f565e);
-    // Clear -Z corridor doorway (1.2m x 2.3m)
-    clearBoxM(g, vs, 3.2, 0.4, 0.0, 4.8, 2.8, 0.4);
-    // Clear paired +Z facade windows & flanking teal shutters
-    for (const wx of [2.4, 5.6]) {
-      clearBoxM(g, vs, wx - 0.8, 1.2, 7.6, wx + 0.8, 2.8, 8.0);
-      boxM(g, vs, wx - 1.2, 1.2, 7.6, wx - 0.8, 2.8, 8.0, 0x355e5c);
-      boxM(g, vs, wx + 0.8, 1.2, 7.6, wx + 1.2, 2.8, 8.0, 0x355e5c);
+    // Low-poly LOD2 guestroom shell (0.25m grid, 32x16x32, single draw, culls interior props)
+    boxM(g, vs, 0.0, 0.0, 0.0, 8.0, 0.25, 8.0, 0x9c7448);
+    boxM(g, vs, 3.25, 0.0, 0.0, 4.75, 0.25, 0.5, 0xbdb4a4);
+    boxM(g, vs, 0.0, 0.25, 0.0, 0.5, 3.75, 8.0, 0xd9cdb6);
+    boxM(g, vs, 7.5, 0.25, 0.0, 8.0, 3.75, 8.0, 0xd9cdb6);
+    boxM(g, vs, 0.0, 0.25, 0.0, 8.0, 3.75, 0.5, 0xd9cdb6);
+    boxM(g, vs, 0.0, 0.25, 7.5, 8.0, 3.75, 8.0, 0xd9cdb6);
+    // Exterior +Z plinth, corner pilasters & slate roof cornice
+    boxM(g, vs, 0.0, 0.25, 7.5, 8.0, 1.0, 8.0, 0x78736a);
+    for (const [px0, px1] of [[0.0, 0.5], [7.5, 8.0]]) {
+      for (const [pz0, pz1] of [[0.0, 0.5], [7.5, 8.0]]) {
+        boxM(g, vs, px0, 0.25, pz0, px1, 3.75, pz1, 0x9c9486);
+      }
+    }
+    boxM(g, vs, 0.0, 3.75, 0.0, 8.0, 4.0, 8.0, 0x4f565e);
+    // Clear -Z corridor doorway (1.50m x 2.50m, cleanly enclosing declared 1.2m x 2.3m portal)
+    clearBoxM(g, vs, 3.25, 0.25, 0.0, 4.75, 2.75, 0.5);
+    boxM(g, vs, 3.0, 0.25, 0.0, 3.25, 2.75, 0.5, 0x4a2f1d);
+    boxM(g, vs, 4.75, 0.25, 0.0, 5.0, 2.75, 0.5, 0x4a2f1d);
+    boxM(g, vs, 3.0, 2.75, 0.0, 5.0, 3.0, 0.5, 0x4a2f1d);
+    // Clear paired +Z facade windows, limestone sills & flanking teal shutters
+    for (const wx of [2.5, 5.5]) {
+      clearBoxM(g, vs, wx - 0.75, 1.0, 7.5, wx + 0.75, 2.75, 8.0);
+      boxM(g, vs, wx - 0.75, 0.75, 7.5, wx + 0.75, 1.0, 8.0, 0xbdb4a4);
+      boxM(g, vs, wx - 1.25, 1.0, 7.5, wx - 0.75, 2.75, 8.0, 0x355e5c);
+      boxM(g, vs, wx + 0.75, 1.0, 7.5, wx + 1.25, 2.75, 8.0, 0x355e5c);
     }
     return g;
   }
@@ -246,7 +254,7 @@ function buildTwinGuestroom(lod) {
 export function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.floor(Number(options?.lodLevel ?? options?.lod ?? 0) || 0)));
   const g = buildTwinGuestroom(lod);
-  options.inspectGrid?.(g, 'root');
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ENTRY_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;

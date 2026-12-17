@@ -46,18 +46,65 @@ function clampInt(v, lo, hi) {
 
 /**
  * Builds the 8m x 4m x 8m ground-floor street shopfront module at the requested LOD.
- * LOD0: 80x40x80 @ 0.1m, LOD1: 40x20x40 @ 0.2m, LOD2: 20x10x20 @ 0.4m.
+ * LOD0: 80x40x80 @ 0.10m, LOD1: 40x20x40 @ 0.20m, LOD2: 32x16x32 @ 0.25m.
  */
+function buildLod2Shell(boxM, clearBoxM) {
+  // Single-channel, 0.25m-aligned shopfront shell (32x16x32 -> exact 8m x 4m x 8m)
+  boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0xb5a892, 1);
+  boxM(-4.0, 0.0, 3.25, 4.0, 0.25, 4.0, 0x61676e, 1);
+  boxM(-0.75, 0.0, -3.25, 0.75, 0.25, 2.5, 0x8c2d29, 1);
+
+  // Side party walls & rear courtyard wall (-Z)
+  boxM(-4.0, 0.25, -4.0, -3.5, 1.0, 3.25, 0xb5a892, 1);
+  boxM(-4.0, 1.0, -4.0, -3.5, 3.5, 3.25, 0xe6d7bc, 1);
+  boxM(3.5, 0.25, -4.0, 4.0, 1.0, 3.25, 0xb5a892, 1);
+  boxM(3.5, 1.0, -4.0, 4.0, 3.5, 3.25, 0xe6d7bc, 1);
+  boxM(-4.0, 0.25, -4.0, 4.0, 1.0, -3.5, 0xb5a892, 1);
+  boxM(-4.0, 1.0, -4.0, 4.0, 3.5, -3.5, 0xe6d7bc, 1);
+
+  // Rear -Z gallery_link doorway (2.00m x 2.50m, cleanly enclosing declared 1.6m x 2.4m portal)
+  clearBoxM(-1.0, 0.25, -4.0, 1.0, 2.75, -3.5);
+  boxM(-1.25, 0.25, -4.0, -1.0, 2.75, -3.5, 0xcfc2ab, 1);
+  boxM(1.0, 0.25, -4.0, 1.25, 2.75, -3.5, 0xcfc2ab, 1);
+  boxM(-1.25, 2.75, -4.0, 1.25, 3.0, -3.5, 0x452d1b, 1);
+
+  // Recessed +Z shopfront wall (z = 2.75..3.25) with 2.00m x 2.75m doorway & display bays
+  boxM(-4.0, 0.25, 2.75, 4.0, 1.0, 3.25, 0xb5a892, 1);
+  boxM(-4.0, 1.0, 2.75, 4.0, 3.5, 3.25, 0xe6d7bc, 1);
+  clearBoxM(-1.0, 0.25, 2.75, 1.0, 3.0, 3.25);
+  boxM(-1.25, 0.25, 2.75, -1.0, 3.0, 3.25, 0x452d1b, 1);
+  boxM(1.0, 0.25, 2.75, 1.25, 3.0, 3.25, 0x452d1b, 1);
+  for (const [wx0, wx1] of [[-3.25, -1.5], [1.5, 3.25]]) {
+    clearBoxM(wx0, 1.0, 2.75, wx1, 2.75, 3.25);
+    boxM(wx0, 0.75, 2.75, wx1, 1.0, 3.5, 0xcfc2ab, 1);
+  }
+
+  // Striped green-and-cream awning canopy (z = 3.25..4.00) with 2.50m clear valance height
+  for (let x = -3.75, idx = 0; x < 3.75 - 1e-6; x += 0.5, idx += 1) {
+    const x1 = Math.min(3.75, x + 0.5);
+    const col = (idx & 1) === 0 ? 0x2a6340 : 0xede1c5;
+    boxM(x, 3.25, 3.25, x1, 3.5, 3.5, col, 1);
+    boxM(x, 3.0, 3.5, x1, 3.25, 4.0, col, 1);
+  }
+  boxM(-3.75, 2.75, 3.75, 3.75, 3.0, 4.0, 0x9e2b27, 1);
+  // Hanging trade signboard silhouette on right pier
+  boxM(1.25, 2.25, 3.5, 1.5, 2.75, 4.0, 0x69462a, 1);
+
+  // Upper cedar deck, roof slab & terracotta cornice reaching y = 4.0m
+  boxM(-4.0, 3.5, -4.0, 4.0, 3.75, 3.5, 0x8a5e39, 1);
+  boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 3.25, 0xb5a892, 1);
+  boxM(-4.0, 3.75, 3.25, 4.0, 4.0, 4.0, 0xa65437, 1);
+}
+
 function build(options = {}) {
   const rawLod = options?.lodLevel ?? options?.lod ?? 0;
   const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const W = Math.round(8 / vs);
   const H = Math.round(4 / vs);
   const D = Math.round(8 / vs);
 
   const g = grid(W, H, D, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     // Dressed limestone, street threshold & interior stone floor
@@ -117,6 +164,17 @@ function build(options = {}) {
     const iz1 = clampInt(toZ(z1) - 1, 0, D - 1);
     if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
     g.clearBox(ix0, iy0, iz0, ix1, iy1, iz1);
+  }
+
+  if (lod === 2) {
+    buildLod2Shell(boxM, clearBoxM);
+    options?.inspectGrid?.(g, 'root');
+    const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
+    handle.id = ID;
+    handle.groundOffsetY = 0;
+    handle.complexMeta = complexMeta;
+    handle.kineticParts = [];
+    return handle;
   }
 
   // 1. Grounded 8m x 8m shop stone floor slab (y = 0.0 .. 0.2m, bufMinY = 0)
@@ -230,16 +288,16 @@ function build(options = {}) {
   }
   // Wrought-iron awning side support struts
   for (const ax of [-3.7, 3.7]) {
-    boxM(ax - 0.06, 2.75, 3.25, ax + 0.06, 2.9, 3.95, pal.ironDark, 'metal');
+    boxM(ax - 0.06, 2.75, 3.25, ax + 0.06, 2.9, 3.95, pal.ironDark, 1);
   }
 
   // 5. Wrought-iron hanging trade signboard bracket on the right facade pier (+X, +Z)
-  boxM(1.18, 2.2, 3.25, 1.32, 2.85, 3.38, pal.ironDark, 'metal');
-  boxM(1.2, 2.7, 3.3, 1.3, 2.82, 3.98, pal.ironMid, 'metal');
+  boxM(1.18, 2.2, 3.25, 1.32, 2.85, 3.38, pal.ironDark, 1);
+  boxM(1.2, 2.7, 3.3, 1.3, 2.82, 3.98, pal.ironMid, 1);
   // Hanging carved oak trade sign plaque with brass edging
   boxM(1.18, 2.15, 3.42, 1.32, 2.62, 3.92, pal.oakMid, 1);
-  boxM(1.17, 2.15, 3.42, 1.33, 2.23, 3.92, pal.brassMid, 'metal');
-  boxM(1.17, 2.54, 3.42, 1.33, 2.62, 3.92, pal.brassMid, 'metal');
+  boxM(1.17, 2.15, 3.42, 1.33, 2.23, 3.92, pal.brassMid, 1);
+  boxM(1.17, 2.54, 3.42, 1.33, 2.62, 3.92, pal.brassMid, 1);
 
   // 6. Interior Furnishings: L-shaped Oak Sales Counter & Wall-Mounted Merchandise Shelves
   // L-shaped oak sales counter on the right side (leaves central aisle wide open)
@@ -248,8 +306,8 @@ function build(options = {}) {
   // Honey-oak overhanging countertop (y = 1.0..1.12m) with brass corner trim
   boxM(1.0, 1.0, -1.7, 3.4, 1.12, -0.8, pal.oakHoney, 1);
   boxM(1.0, 1.0, -1.7, 1.9, 1.12, 1.0, pal.oakHoney, 1);
-  boxM(1.0, 1.0, 0.85, 1.15, 1.12, 1.0, pal.brassBright, 'metal');
-  boxM(1.0, 1.0, -1.7, 1.15, 1.12, -1.55, pal.brassBright, 'metal');
+  boxM(1.0, 1.0, 0.85, 1.15, 1.12, 1.0, pal.brassBright, 1);
+  boxM(1.0, 1.0, -1.7, 1.15, 1.12, -1.55, pal.brassBright, 1);
 
   // Wall-mounted 3-tier display shelving along both -X and +X interior walls
   for (const [sx0, sx1, bracketX] of [
@@ -265,7 +323,7 @@ function build(options = {}) {
       boxM(sx0, sy, -2.5, sx1, sy + 0.12, 1.3, pal.beechShelf, 1);
       if (lod < 2) {
         for (const sz of [-2.4, -0.6, 1.2]) {
-          boxM(bracketX - 0.08, sy - 0.18, sz - 0.08, bracketX + 0.08, sy, sz + 0.08, pal.ironDark, 'metal');
+          boxM(bracketX - 0.08, sy - 0.18, sz - 0.08, bracketX + 0.08, sy, sz + 0.08, pal.ironDark, 1);
         }
       }
     }
@@ -282,10 +340,11 @@ function build(options = {}) {
 
   // Unlit forged-iron hanging lantern hooks suspended from central ceiling beams
   for (const hz of [-1.7, 1.7]) {
-    boxM(-0.08, 2.9, hz - 0.08, 0.08, 3.35, hz + 0.08, pal.ironDark, 'metal');
-    boxM(-0.16, 2.75, hz - 0.16, 0.16, 2.95, hz + 0.16, pal.brassMid, 'metal');
+    boxM(-0.08, 2.9, hz - 0.08, 0.08, 3.35, hz + 0.08, pal.ironDark, 1);
+    boxM(-0.16, 2.75, hz - 0.16, 0.16, 2.95, hz + 0.16, pal.brassMid, 1);
   }
 
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;
   handle.groundOffsetY = 0;

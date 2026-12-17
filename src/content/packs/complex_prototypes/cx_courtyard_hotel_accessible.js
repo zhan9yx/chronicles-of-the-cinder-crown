@@ -40,18 +40,59 @@ function clampInt(v, lo, hi) {
 
 /**
  * Builds the 8m x 4m x 8m step-free accessible guestroom module at the requested LOD.
- * LOD0: 80x40x80 @ 0.1m, LOD1: 40x20x40 @ 0.2m, LOD2: 20x10x20 @ 0.4m.
+ * LOD0: 80x40x80 @ 0.10m, LOD1: 40x20x40 @ 0.20m, LOD2: 32x16x32 @ 0.25m.
  */
+function buildLod2Shell(boxM, clearBoxM) {
+  // Single-channel, 0.25m-aligned step-free shell (32x16x32 -> exact 8m x 4m x 8m)
+  // Flush 0.25m floor slab with wet-zone stone, threshold strip & flat rug band
+  boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0xb88b58, 1);
+  boxM(1.5, 0.0, -3.5, 3.5, 0.25, -0.5, 0xc7c2b6, 1);
+  boxM(-0.75, 0.0, -4.0, 0.75, 0.25, -3.25, 0xd2c6b0, 1);
+  boxM(-1.0, 0.0, -0.5, 1.25, 0.25, 2.25, 0xd8c39e, 1);
+
+  // Perimeter structural walls: 0.50m thick, limestone dado + warm lime plaster
+  boxM(-4.0, 0.25, -4.0, -3.5, 1.0, 4.0, 0xb8ab95, 1);
+  boxM(-4.0, 1.0, -4.0, -3.5, 3.5, 4.0, 0xeadcc4, 1);
+  boxM(3.5, 0.25, -4.0, 4.0, 1.0, 4.0, 0xb8ab95, 1);
+  boxM(3.5, 1.0, -4.0, 4.0, 3.5, 4.0, 0xeadcc4, 1);
+
+  // Corridor wall (-Z) with exact 1.50m x 2.50m step-free doorway (center [0, 1.2, -4])
+  boxM(-4.0, 0.25, -4.0, 4.0, 1.0, -3.5, 0xb8ab95, 1);
+  boxM(-4.0, 1.0, -4.0, 4.0, 3.5, -3.5, 0xeadcc4, 1);
+  clearBoxM(-0.75, 0.25, -4.0, 0.75, 2.75, -3.5);
+  boxM(-1.0, 0.25, -4.0, -0.75, 2.75, -3.5, 0xd2c6b0, 1);
+  boxM(0.75, 0.25, -4.0, 1.0, 2.75, -3.5, 0xd2c6b0, 1);
+  boxM(-1.0, 2.75, -4.0, 1.0, 3.0, -3.5, 0x472f1d, 1);
+
+  // Exterior +Z facade with twin low-sill arched daylight windows
+  boxM(-4.0, 0.25, 3.5, 4.0, 0.75, 4.0, 0xb8ab95, 1);
+  boxM(-4.0, 0.75, 3.5, 4.0, 3.5, 4.0, 0xeadcc4, 1);
+  for (const cx of [-1.75, 1.75]) {
+    clearBoxM(cx - 1.0, 0.75, 3.5, cx + 1.0, 2.5, 4.0);
+    clearBoxM(cx - 0.75, 2.5, 3.5, cx + 0.75, 2.75, 4.0);
+    clearBoxM(cx - 0.5, 2.75, 3.5, cx + 0.5, 3.0, 4.0);
+    boxM(cx - 1.25, 0.5, 3.5, cx + 1.25, 0.75, 4.0, 0xd2c6b0, 1);
+    boxM(cx - 0.75, 3.0, 3.5, cx + 0.75, 3.25, 4.0, 0xd2c6b0, 1);
+  }
+
+  // Simplified wet-room celadon privacy screen (leaves wide curbless entry & turning circle)
+  boxM(2.0, 0.25, -0.5, 3.5, 2.5, -0.25, 0x7fa39a, 1);
+
+  // Upper ceiling slab & terracotta +Z cornice reaching y = 4.0m
+  boxM(-4.0, 3.5, -4.0, 4.0, 3.75, 3.5, 0x8d613b, 1);
+  boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 3.5, 0xb8ab95, 1);
+  boxM(-4.0, 3.5, 3.5, 4.0, 4.0, 4.0, 0xa85538, 1);
+}
+
 function build(options = {}) {
   const rawLod = options?.lodLevel ?? options?.lod ?? 0;
   const lod = rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0;
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const W = Math.round(8 / vs);
   const H = Math.round(4 / vs);
   const D = Math.round(8 / vs);
 
   const g = grid(W, H, D, vs);
-  g.voxelSizeMeters = vs;
 
   const pal = {
     // Dressed limestone dado, facade masonry & flush honed wet-room stone
@@ -117,6 +158,17 @@ function build(options = {}) {
     g.clearBox(ix0, iy0, iz0, ix1, iy1, iz1);
   }
 
+  if (lod === 2) {
+    buildLod2Shell(boxM, clearBoxM);
+    options?.inspectGrid?.(g, 'root');
+    const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
+    handle.id = ID;
+    handle.groundOffsetY = 0;
+    handle.complexMeta = complexMeta;
+    handle.kineticParts = [];
+    return handle;
+  }
+
   // 1. Step-free flush 8m x 8m floor slab (y = 0.0..0.2m, bufMinY = 0, zero raised curbs)
   const floorTopY = Math.max(0, toY(0.2) - 1);
   for (let iz = 0; iz < D; iz += 1) {
@@ -132,7 +184,6 @@ function build(options = {}) {
       let mat = 1;
       if (inDrainLine) {
         floorFn = pal.brassMain;
-        mat = 'metal';
       } else if (inWetZone) {
         const tu = Math.floor((xm + 4) / 0.5);
         const tv = Math.floor((zm + 4) / 0.5);
@@ -173,7 +224,7 @@ function build(options = {}) {
   boxM(-0.98, 0.2, -4.0, -0.75, 2.6, -3.5, pal.stoneLight, 1);
   boxM(0.75, 0.2, -4.0, 0.98, 2.6, -3.5, pal.stoneLight, 1);
   boxM(-1.1, 2.6, -4.0, 1.1, 2.85, -3.5, pal.oakDark, 1);
-  boxM(0.72, 0.85, -3.62, 0.88, 1.0, -3.45, pal.brassBright, 'metal');
+  boxM(0.72, 0.85, -3.62, 0.88, 1.0, -3.45, pal.brassBright, 1);
 
   // Half-timber vertical oak wall pilasters along -X and +X
   for (const zPost of [-3.6, -1.2, 1.2, 3.55]) {
@@ -226,22 +277,22 @@ function build(options = {}) {
 
   // 4. Continuous Wall-Mounted Brushed-Brass Grab Rails (y = 0.85..0.95m)
   // Flanking corridor wall rails (-Z)
-  boxM(-3.45, 0.86, -3.52, -1.02, 0.96, -3.38, pal.brassMain, 'metal');
-  boxM(1.02, 0.86, -3.52, 3.45, 0.96, -3.38, pal.brassMain, 'metal');
+  boxM(-3.45, 0.86, -3.52, -1.02, 0.96, -3.38, pal.brassMain, 1);
+  boxM(1.02, 0.86, -3.52, 3.45, 0.96, -3.38, pal.brassMain, 1);
   // Left wall continuous grab rail (-X, along entry, desk & window approach)
-  boxM(-3.52, 0.86, -3.45, -3.38, 0.96, -0.35, pal.brassMain, 'metal');
-  boxM(-3.52, 0.86, 2.05, -3.38, 0.96, 3.42, pal.brassMain, 'metal');
+  boxM(-3.52, 0.86, -3.45, -3.38, 0.96, -0.35, pal.brassMain, 1);
+  boxM(-3.52, 0.86, 2.05, -3.38, 0.96, 3.42, pal.brassMain, 1);
   // Right wall continuous grab rail (+X, running through wet room & lounge wall)
-  boxM(3.38, 0.86, -3.45, 3.52, 0.96, 3.42, pal.brassMain, 'metal');
+  boxM(3.38, 0.86, -3.45, 3.52, 0.96, 3.42, pal.brassMain, 1);
   // Central +Z pier grab rail between the two low-sill arched windows
-  boxM(-0.55, 0.86, 3.38, 0.55, 0.96, 3.52, pal.brassMain, 'metal');
+  boxM(-0.55, 0.86, 3.38, 0.55, 0.96, 3.52, pal.brassMain, 1);
   // Wall mounting rosettes on LOD0/LOD1
   if (lod < 2) {
     for (const bx of [-3.1, -1.5, 1.5, 3.1]) {
-      boxM(bx - 0.06, 0.82, -3.56, bx + 0.06, 1.0, -3.46, pal.ironDark, 'metal');
+      boxM(bx - 0.06, 0.82, -3.56, bx + 0.06, 1.0, -3.46, pal.ironDark, 1);
     }
     for (const bz of [-2.8, -1.0, 0.8, 2.6]) {
-      boxM(3.46, 0.82, bz - 0.06, 3.56, 1.0, bz + 0.06, pal.ironDark, 'metal');
+      boxM(3.46, 0.82, bz - 0.06, 3.56, 1.0, bz + 0.06, pal.ironDark, 1);
     }
   }
 
@@ -262,7 +313,7 @@ function build(options = {}) {
   // Low oak bedside nightstand beside headboard (z = -0.85..-0.15)
   boxM(-3.48, 0.2, -0.82, -2.78, 0.56, -0.16, pal.oakMid, 1);
   boxM(-3.5, 0.54, -0.86, -2.74, 0.62, -0.12, pal.oakHoney, 1);
-  boxM(-2.82, 0.38, -0.58, -2.72, 0.46, -0.4, pal.brassBright, 'metal');
+  boxM(-2.82, 0.38, -0.58, -2.72, 0.46, -0.4, pal.brassBright, 1);
 
   // 6. Open Knee-Clear Accessible Writing Desk (-X front bay, x = -3.48..-2.35, z = -3.0..-1.3)
   // Full unobstructed knee clearance beneath desktop (y = 0.2..0.72m)
@@ -270,33 +321,33 @@ function build(options = {}) {
   boxM(-3.48, 0.2, -1.46, -2.4, 0.74, -1.3, pal.oakDark, 1);
   boxM(-3.48, 0.72, -3.06, -2.32, 0.84, -1.24, pal.oakHoney, 1);
   // Desktop brass pen tray & low bedside storage cubby
-  boxM(-3.15, 0.84, -2.45, -2.85, 0.92, -1.85, pal.brassMain, 'metal');
+  boxM(-3.15, 0.84, -2.45, -2.85, 0.92, -1.85, pal.brassMain, 1);
 
   // 7. Step-Free Glazed-Tile Wet-Room Partition & Accessible Bath Fixtures (+X, -Z quadrant)
   // Half-open privacy screen at z = -0.45..-0.25 (x = 1.9..3.55), leaving wide 1.4m curbless entry
   boxM(1.9, 0.2, -0.46, 3.55, 2.55, -0.24, pal.oakDark, 1);
-  boxM(2.04, 0.32, -0.44, 3.44, 2.42, -0.26, pal.ceramicCeladon, 'glazed_ceramic');
+  boxM(2.04, 0.32, -0.44, 3.44, 2.42, -0.26, pal.ceramicCeladon, 1);
   // Brass grab rail mounted on the wet-room face of the partition screen
-  boxM(2.15, 0.86, -0.54, 3.3, 0.96, -0.42, pal.brassMain, 'metal');
+  boxM(2.15, 0.86, -0.54, 3.3, 0.96, -0.42, pal.brassMain, 1);
 
   // Glazed celadon splashback tiling along the wet-room +X and -Z walls
-  boxM(3.48, 0.2, -3.55, 3.58, 2.4, -0.46, pal.ceramicCeladon, 'glazed_ceramic');
-  boxM(1.5, 0.2, -3.58, 3.55, 2.4, -3.48, pal.ceramicCeladon, 'glazed_ceramic');
+  boxM(3.48, 0.2, -3.55, 3.58, 2.4, -0.46, pal.ceramicCeladon, 1);
+  boxM(1.5, 0.2, -3.58, 3.55, 2.4, -3.48, pal.ceramicCeladon, 1);
 
   // Wall-hung knee-clear ivory ceramic washbasin (x = 2.65..3.48, z = -3.48..-2.75, y = 0.74..0.90m)
-  boxM(2.68, 0.74, -3.48, 3.46, 0.9, -2.75, pal.ceramicIvory, 'glazed_ceramic');
+  boxM(2.68, 0.74, -3.48, 3.46, 0.9, -2.75, pal.ceramicIvory, 1);
   clearBoxM(2.82, 0.8, -3.35, 3.34, 0.92, -2.88);
   // Brass gooseneck tap & towel rail
-  boxM(3.04, 0.9, -3.46, 3.16, 1.12, -3.28, pal.brassBright, 'metal');
-  boxM(2.0, 0.88, -3.48, 2.55, 0.96, -3.34, pal.brassMain, 'metal');
+  boxM(3.04, 0.9, -3.46, 3.16, 1.12, -3.28, pal.brassBright, 1);
+  boxM(2.0, 0.88, -3.48, 2.55, 0.96, -3.34, pal.brassMain, 1);
 
   // Wall-mounted oak fold-down shower bench & brass shower riser on +X wet-room wall
   boxM(2.92, 0.48, -2.25, 3.48, 0.58, -1.25, pal.oakHoney, 1);
-  boxM(3.25, 0.2, -2.12, 3.45, 0.48, -1.98, pal.ironDark, 'metal');
-  boxM(3.25, 0.2, -1.52, 3.45, 0.48, -1.38, pal.ironDark, 'metal');
+  boxM(3.25, 0.2, -2.12, 3.45, 0.48, -1.98, pal.ironDark, 1);
+  boxM(3.25, 0.2, -1.52, 3.45, 0.48, -1.38, pal.ironDark, 1);
   // Brass shower riser column & overhead fixture (no water voxels)
-  boxM(3.38, 1.05, -0.98, 3.5, 2.25, -0.84, pal.brassMain, 'metal');
-  boxM(3.08, 2.12, -1.04, 3.46, 2.26, -0.78, pal.brassBright, 'metal');
+  boxM(3.38, 1.05, -0.98, 3.5, 2.25, -0.84, pal.brassMain, 1);
+  boxM(3.08, 2.12, -1.04, 3.46, 2.26, -0.78, pal.brassBright, 1);
 
   // Low oak luggage bench near +X, +Z lounge corner (leaves turning circle completely open)
   boxM(2.45, 0.2, 1.0, 3.42, 0.46, 2.2, pal.oakMid, 1);
@@ -313,10 +364,11 @@ function build(options = {}) {
 
   // Unlit ceiling brass ring pendant fixtures
   for (const hz of [-1.7, 1.7]) {
-    boxM(-0.08, 2.95, hz - 0.08, 0.08, 3.38, hz + 0.08, pal.ironDark, 'metal');
-    boxM(-0.18, 2.82, hz - 0.18, 0.18, 2.98, hz + 0.18, pal.brassBright, 'metal');
+    boxM(-0.08, 2.95, hz - 0.08, 0.08, 3.38, hz + 0.08, pal.ironDark, 1);
+    boxM(-0.18, 2.82, hz - 0.18, 0.18, 2.98, hz + 0.18, pal.brassBright, 1);
   }
 
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
   handle.id = ID;
   handle.groundOffsetY = 0;

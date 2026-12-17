@@ -2,7 +2,7 @@
  * @file src/content/packs/complex_prototypes/cx_courtyard_hotel_service.js
  * Session 4 Phase 2 Bonus Wave CX01 (seat neon04):
  * Courtyard Hotel north service entrance bay (8m x 4m x 8m complex prototype)
- * with three true voxel LOD tiers (0.1m / 0.2m / 0.4m). Features rough flagstone
+ * with three true voxel LOD tiers (0.10m / 0.20m / 0.25m). Features rough flagstone
  * flooring, cast-iron drainage trench grating, wide cart portals with heavy
  * timber lintels and stone bumper corner guards, interior west unloading stone
  * dock, east timber crate shelving rack, coffered ceiling beams, and heavy
@@ -87,31 +87,34 @@ function makePalette() {
 }
 
 function buildServiceBay(lod) {
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8 / vs);
   const dimY = Math.round(4 / vs);
   const dimZ = Math.round(8 / vs);
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
+  const g = grid(dimX, dimY, dimZ, vs);
 
   if (lod === 2) {
-    // Low-poly LOD2 architectural shell (single draw, no interior furniture/props)
-    boxM(g, vs, 0.0, 0.0, 0.0, 8.0, 0.4, 8.0, 0x62666b);
-    boxM(g, vs, 0.0, 0.4, 0.0, 0.8, 3.6, 8.0, 0xd6cab4);
-    boxM(g, vs, 7.2, 0.4, 0.0, 8.0, 3.6, 8.0, 0xd6cab4);
-    boxM(g, vs, 0.0, 0.4, 0.0, 8.0, 3.6, 0.8, 0xd6cab4);
-    boxM(g, vs, 0.0, 0.4, 7.2, 8.0, 3.6, 8.0, 0xd6cab4);
-    // Lower stone plinth band & corner pilasters
-    boxM(g, vs, 0.0, 0.4, 0.0, 8.0, 1.2, 0.8, 0x78736a);
-    boxM(g, vs, 0.0, 0.4, 7.2, 8.0, 1.2, 8.0, 0x78736a);
+    // Low-poly LOD2 architectural shell (0.25m grid, 32x16x32, single draw, no interior props)
+    boxM(g, vs, 0.0, 0.0, 0.0, 8.0, 0.25, 8.0, 0x62666b);
+    boxM(g, vs, 0.0, 0.25, 0.0, 0.5, 3.75, 8.0, 0xd6cab4);
+    boxM(g, vs, 7.5, 0.25, 0.0, 8.0, 3.75, 8.0, 0xd6cab4);
+    boxM(g, vs, 0.0, 0.25, 0.0, 8.0, 3.75, 0.75, 0xd6cab4);
+    boxM(g, vs, 0.0, 0.25, 7.25, 8.0, 3.75, 8.0, 0xd6cab4);
+    // Lower stone plinth band & corner ashlar pilasters
+    boxM(g, vs, 0.0, 0.25, 0.0, 8.0, 1.0, 0.75, 0x78736a);
+    boxM(g, vs, 0.0, 0.25, 7.25, 8.0, 1.0, 8.0, 0x78736a);
+    for (const [px0, px1] of [[0.0, 0.75], [7.25, 8.0]]) {
+      for (const [pz0, pz1] of [[0.0, 0.75], [7.25, 8.0]]) {
+        boxM(g, vs, px0, 0.25, pz0, px1, 3.75, pz1, 0x9c9486);
+      }
+    }
     // Heavy timber portal lintels & roof cornice
-    boxM(g, vs, 2.0, 3.2, 7.2, 6.0, 3.6, 8.0, 0x452d1d);
-    boxM(g, vs, 2.0, 3.2, 0.0, 6.0, 3.6, 0.8, 0x452d1d);
-    boxM(g, vs, 0.0, 3.6, 0.0, 8.0, 4.0, 8.0, 0x4f565e);
-    // Clear +Z (3.2m x 2.8m) and -Z (2.8m x 2.8m) portals
-    clearBoxM(g, vs, 2.4, 0.4, 7.2, 5.6, 3.2, 8.0);
-    clearBoxM(g, vs, 2.4, 0.4, 0.0, 5.6, 3.2, 0.8);
+    boxM(g, vs, 1.75, 3.25, 7.25, 6.25, 3.75, 8.0, 0x452d1d);
+    boxM(g, vs, 2.0, 3.25, 0.0, 6.0, 3.75, 0.75, 0x452d1d);
+    boxM(g, vs, 0.0, 3.75, 0.0, 8.0, 4.0, 8.0, 0x4f565e);
+    // Clear +Z (3.50m x 3.00m >= 3.2m x 2.8m) and -Z (3.00m x 3.00m >= 2.8m x 2.8m) portals
+    clearBoxM(g, vs, 2.25, 0.25, 7.25, 5.75, 3.25, 8.0);
+    clearBoxM(g, vs, 2.5, 0.25, 0.0, 5.5, 3.25, 0.75);
     return g;
   }
 
@@ -253,7 +256,7 @@ function buildServiceBay(lod) {
 export function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.floor(Number(options?.lodLevel ?? options?.lod ?? 0) || 0)));
   const g = buildServiceBay(lod);
-  options.inspectGrid?.(g, 'root');
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(ENTRY_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;

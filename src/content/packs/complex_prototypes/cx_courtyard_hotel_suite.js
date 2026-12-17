@@ -9,7 +9,7 @@
  * - West sleeping alcove with four-poster canopied bed and draped silk curtains
  * - East sitting parlor with carved walnut low table and plush velvet armchairs
  * - Northwest wet-zone folding lattice privacy screen with stone washbasin vanity
- * - True 3-tier LODs (0.10m / 0.20m / 0.40m) preserving exact 8x4x8m outer envelope
+ * - True 3-tier LODs (0.10m / 0.20m / 0.25m) preserving exact 8x4x8m outer envelope
  */
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -294,36 +294,42 @@ function buildWetZoneScreenAndVanity(m, pal) {
 
 function buildLod2Shell(m) {
   const { boxM, clearM } = m;
-  // Clean single-draw LOD2 architectural shell (0.4m grid, 20x10x20 -> exact 8m x 4m x 8m)
-  boxM(-4.0, 0.0, -4.0, 4.0, 0.4, 4.0, 0x7a4e2a);
-  boxM(-4.0, 0.0, 3.2, 4.0, 0.4, 4.0, 0xd6ccb8);
-  // Perimeter walls & corner piers
-  boxM(-4.0, 0.4, -4.0, -3.6, 3.6, 3.2, 0xcfc5b0);
-  boxM(3.6, 0.4, -4.0, 4.0, 3.6, 3.2, 0xcfc5b0);
-  boxM(-4.0, 0.4, -4.0, 4.0, 3.6, -3.6, 0xcfc5b0);
-  boxM(-4.0, 0.4, 2.8, 4.0, 3.6, 3.2, 0xb8ad9b);
-  // Corner stone piers to full 4.0m
-  boxM(-4.0, 0.4, 3.2, -3.2, 4.0, 4.0, 0x9c9180);
-  boxM(3.2, 0.4, 3.2, 4.0, 4.0, 4.0, 0x9c9180);
-  // Solid ceiling slab (y = 3.6..4.0)
-  boxM(-4.0, 3.6, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b);
-  // Simplified Juliet balcony rail on +Z (matte_voxel so draws === 1)
-  boxM(-3.2, 0.4, 3.6, 3.2, 1.2, 4.0, 0x2b2e33);
-  // Clear -Z corridor_door (1.2m x 2.3m) and +Z grand window
-  clearM(-0.8, 0.4, -4.0, 0.8, 2.8, -3.6);
-  clearM(-2.4, 0.4, 2.8, 2.4, 3.2, 3.2);
+  // Clean single-draw LOD2 architectural shell (0.25m grid, 32x16x32 -> exact 8m x 4m x 8m)
+  boxM(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0x7a4e2a);
+  boxM(-4.0, 0.0, 3.25, 4.0, 0.25, 4.0, 0xd6ccb8);
+  // Perimeter walls (0.50m thick, aligned to 0.25m cells)
+  boxM(-4.0, 0.25, -4.0, -3.5, 3.75, 3.25, 0xcfc5b0);
+  boxM(3.5, 0.25, -4.0, 4.0, 3.75, 3.25, 0xcfc5b0);
+  boxM(-4.0, 0.25, -4.0, 4.0, 3.75, -3.5, 0xcfc5b0);
+  boxM(-4.0, 0.25, 2.75, 4.0, 3.75, 3.25, 0xb8ad9b);
+  // Four corner stone piers to full 4.0m (0.75m x 0.75m)
+  for (const [x0, x1] of [[-4.0, -3.25], [3.25, 4.0]]) {
+    for (const [z0, z1] of [[-4.0, -3.25], [3.25, 4.0]]) {
+      boxM(x0, 0.25, z0, x1, 4.0, z1, 0x9c9180);
+    }
+  }
+  // Solid ceiling slab (y = 3.75..4.0)
+  boxM(-4.0, 3.75, -4.0, 4.0, 4.0, 4.0, 0xb8ad9b);
+  // Simplified Juliet balcony curb & rail on +Z (matte_voxel so draws === 1)
+  boxM(-3.25, 0.25, 3.75, 3.25, 0.5, 4.0, 0x9c9180);
+  boxM(-3.25, 0.5, 3.75, 3.25, 1.25, 4.0, 0x2b2e33);
+  // Clear -Z corridor_door (1.50m x 2.50m, cleanly enclosing declared 1.2m x 2.3m portal)
+  clearM(-0.75, 0.25, -4.0, 0.75, 2.75, -3.5);
+  boxM(-1.0, 0.25, -4.0, -0.75, 2.75, -3.5, 0x4b2c19);
+  boxM(0.75, 0.25, -4.0, 1.0, 2.75, -3.5, 0x4b2c19);
+  boxM(-1.0, 2.75, -4.0, 1.0, 3.0, -3.5, 0xd6ccb8);
+  // Clear +Z grand window (5.00m x 3.00m)
+  clearM(-2.5, 0.25, 2.75, 2.5, 3.25, 3.25);
 }
 
 function build(options = {}) {
   const lod = Math.max(0, Math.min(2, Math.round(options?.lod ?? options?.lodLevel ?? 0)));
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
+  const g = grid(dimX, dimY, dimZ, vs);
 
   const m = makeMeterHelpers(g, vs, dimX, dimY, dimZ);
 

@@ -6,7 +6,7 @@
  * (bufMinY = 0), central octagonal stone lantern drum with recessed timber louvered
  * ventilation windows, patinated verdigris-copper pitched pavilion roof with brass
  * ridge ribs, and a gilded lightning-rod weathervane reaching 4.0m.
- * Builds 3 true resolution LODs (0.1m / 0.2m / 0.4m).
+ * Builds 3 true resolution LODs (0.10m / 0.20m / 0.25m).
  */
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -231,23 +231,111 @@ function buildVerdigrisRoofAndWeathervane(g, m, vs, lod) {
   }
 }
 
+function buildLod2Crown(g) {
+  // Single-channel, 0.25m-aligned crown shell (32x16x32 -> exact 8m x 4m x 8m)
+  const vs = 0.25;
+  const toIdx = (m) => Math.round((m + 4.0) / vs);
+  const toY = (m) => Math.round(m / vs);
+  const fill = (x0, y0, z0, x1, y1, z1, col) => {
+    const ix0 = Math.max(0, toIdx(x0));
+    const ix1 = Math.min(g.dimX - 1, toIdx(x1) - 1);
+    const iy0 = Math.max(0, toY(y0));
+    const iy1 = Math.min(g.dimY - 1, toY(y1) - 1);
+    const iz0 = Math.max(0, toIdx(z0));
+    const iz1 = Math.min(g.dimZ - 1, toIdx(z1) - 1);
+    if (ix1 < ix0 || iy1 < iy0 || iz1 < iz0) return;
+    g.box(ix0, iy0, iz0, ix1, iy1, iz1, col, 1);
+  };
+
+  // Grounded stone cornice plinth & solid -Y stair-core roof cap collar (y = 0..0.50m)
+  fill(-4.0, 0.0, -4.0, 4.0, 0.25, 4.0, 0xa89f90);
+  fill(-4.0, 0.25, -4.0, 4.0, 0.5, 4.0, 0xc2b8a6);
+  fill(-1.5, 0.0, -1.5, 1.5, 0.25, 1.5, 0x615e5a);
+  fill(-3.5, 0.25, -3.5, 3.5, 0.5, 3.5, 0x7e7a72);
+
+  // Perimeter stone parapet wall & coping cap (0.50m thick, y = 0.50..1.00m)
+  fill(-4.0, 0.5, -4.0, 4.0, 0.75, -3.5, 0xa89f90);
+  fill(-4.0, 0.5, 3.5, 4.0, 0.75, 4.0, 0xa89f90);
+  fill(-4.0, 0.5, -4.0, -3.5, 0.75, 4.0, 0xa89f90);
+  fill(3.5, 0.5, -4.0, 4.0, 0.75, 4.0, 0xa89f90);
+  fill(-4.0, 0.75, -4.0, 4.0, 1.0, -3.5, 0xc2b8a6);
+  fill(-4.0, 0.75, 3.5, 4.0, 1.0, 4.0, 0xc2b8a6);
+  fill(-4.0, 0.75, -4.0, -3.5, 1.0, 4.0, 0xc2b8a6);
+  fill(3.5, 0.75, -4.0, 4.0, 1.0, 4.0, 0xc2b8a6);
+
+  // Four corner stone piers (0.75m x 0.75m) with brass finial caps (y = 0.50..1.50m)
+  for (const [x0, x1, fx0, fx1] of [[-4.0, -3.25, -3.75, -3.5], [3.25, 4.0, 3.5, 3.75]]) {
+    for (const [z0, z1, fz0, fz1] of [[-4.0, -3.25, -3.75, -3.5], [3.25, 4.0, 3.5, 3.75]]) {
+      fill(x0, 0.5, z0, x1, 1.25, z1, 0xc2b8a6);
+      fill(fx0, 1.25, fz0, fx1, 1.5, fz1, 0xf0cf70);
+    }
+  }
+
+  // Central octagonal stone lantern drum (y = 0.50..2.00m) with cardinal dark louver bands
+  for (let y = 2; y < 8; y += 1) {
+    const my = (y + 0.5) * vs;
+    const maxR = y === 2 ? 2.5 : y === 7 ? 2.55 : 2.35;
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const mz = (z + 0.5) * vs - 4.0;
+      for (let x = 0; x < g.dimX; x += 1) {
+        const mx = (x + 0.5) * vs - 4.0;
+        const od = octDist(mx, mz);
+        if (od > maxR) continue;
+        const inLouver = y >= 4 && y <= 6 && od > 1.95 && (
+          (Math.abs(mx) <= 0.65 && Math.abs(mz) >= 2.0) ||
+          (Math.abs(mz) <= 0.65 && Math.abs(mx) >= 2.0)
+        );
+        const col = inLouver ? 0x331f13 : my < 0.75 ? 0x6e6a63 : y === 7 ? 0xd1c7b4 : 0xb5ab9a;
+        g.set(x, y, z, col, 1);
+      }
+    }
+  }
+
+  // Concave patinated verdigris-copper pitched pavilion roof (y = 2.00..3.25m) with brass ribs
+  for (let y = 8; y <= 12; y += 1) {
+    const t = (y - 8) / 4;
+    const r = 2.7 * Math.pow(1 - t, 1.15) + 0.45 * t;
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const mz = (z + 0.5) * vs - 4.0;
+      for (let x = 0; x < g.dimX; x += 1) {
+        const mx = (x + 0.5) * vs - 4.0;
+        const od = octDist(mx, mz);
+        if (od > r) continue;
+        const ax = Math.abs(mx);
+        const az = Math.abs(mz);
+        const ratio = Math.min(ax, az) / Math.max(0.01, Math.max(ax, az));
+        const onHip = Math.abs(ratio - 0.4142) < 0.14 && od > r - 0.35;
+        const col = onHip ? 0xd4a442 : y === 8 ? 0x305e50 : t > 0.65 ? 0x5d9c86 : 0x457f6d;
+        g.set(x, y, z, col, 1);
+      }
+    }
+  }
+
+  // Gilded finial, cardinal cross-arms & lightning-rod weathervane touching y = 4.0m
+  fill(-0.25, 3.25, -0.25, 0.25, 4.0, 0.25, 0xf2d174);
+  fill(-0.5, 3.5, -0.25, 0.5, 3.75, 0.25, 0xd4a442);
+  fill(-0.25, 3.5, -0.5, 0.25, 3.75, 0.5, 0xd4a442);
+}
+
 function buildCrown(options = {}) {
-  const lod = Math.max(0, Math.min(2, Math.floor(Number(options.lodLevel ?? options.lod ?? 0) || 0)));
-  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.4;
+  const lod = Math.max(0, Math.min(2, Math.floor(Number(options?.lodLevel ?? options?.lod ?? 0) || 0)));
+  const vs = lod === 0 ? 0.1 : lod === 1 ? 0.2 : 0.25;
   const dimX = Math.round(8.0 / vs);
   const dimY = Math.round(4.0 / vs);
   const dimZ = Math.round(8.0 / vs);
 
-  const g = grid(dimX, dimY, dimZ, Math.min(0.25, vs));
-  // Preserve true 0.4m voxel size for LOD2 (20x10x20 -> exact 8m x 4m x 8m)
-  g.voxelSizeMeters = vs;
+  const g = grid(dimX, dimY, dimZ, vs);
 
-  const m = createMapper(g, vs);
-  buildCorniceAndParapet(g, m, vs, lod);
-  buildOctagonalDrum(g, m, vs, lod);
-  buildVerdigrisRoofAndWeathervane(g, m, vs, lod);
+  if (lod === 2) {
+    buildLod2Crown(g);
+  } else {
+    const m = createMapper(g, vs);
+    buildCorniceAndParapet(g, m, vs, lod);
+    buildOctagonalDrum(g, m, vs, lod);
+    buildVerdigrisRoofAndWeathervane(g, m, vs, lod);
+  }
 
-  options.inspectGrid?.(g, `lod${lod}`);
+  options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;
