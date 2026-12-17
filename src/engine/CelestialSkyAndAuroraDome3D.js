@@ -13,6 +13,7 @@ import {
   V18_WEATHER_PROFILES,
   resolveV18WeatherProfileId,
   computeOpticalAntiSolarRainbowState,
+  SECONDARY_RAINBOW_OPACITY_SCALE,
 } from './SeasonsAndDynamicWeather3D.js';
 import {
   DEFAULT_SHADER_QUALITY_TIER,
@@ -26,7 +27,346 @@ const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
 const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
 const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
 const SHELTERED_SKY_RESULT = Object.freeze({ ok: false, reason: 'sheltered_sky_frame' });
+const MISSING_INPUTS_RESULT = Object.freeze({ ok: false, reason: 'missing_inputs' });
 const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
+
+const SKY_TARGET_ID = 'CelestialSkyAndAuroraDome3D';
+const SKY_FEATURE_CLOUD_WIND = 'sky_cloud_wind_vector';
+const SKY_FEATURE_SECONDARY_RAINBOW = 'sky_dome_secondary_rainbow_toggle';
+const LEGACY_SECONDARY_RAINBOW_SCALE = SECONDARY_RAINBOW_OPACITY_SCALE;
+// 5 m/s breeze yields 0.010 projected UV/s, matching legacy stratocumulus drift rate (~0.0096/s).
+const CLOUD_WIND_UV_PER_METER = 0.002;
+const MAX_CLOUD_WIND_SPEED_MPS = 120.0;
+const CLOUD_WIND_WRAP_SPAN = 4096.0;
+const CLOUD_WIND_WRAP_HALF = 2048.0;
+const UNIT_VECTOR_EPSILON = 1e-4;
+const WIND_DIR_MATCH_EPSILON = 1e-3;
+const EMPTY_FROZEN_LIST = Object.freeze([]);
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const SKY_INPUT_KEYS = new Set([
+  'tick',
+  'seconds',
+  'tier',
+  'requestedTier',
+  'sunDirection',
+  'rain01',
+  'shelter01',
+  'sheltered',
+  'cloudWind',
+  'secondaryRainbow',
+]);
+const CLOUD_WIND_KEYS = new Set([
+  'permitted',
+  'space',
+  'x',
+  'z',
+  'speedMps',
+  'direction',
+  'calm',
+  'clamped',
+  'reason',
+]);
+const SECONDARY_RAINBOW_KEYS = new Set([
+  'permitted',
+  'value',
+  'allowedByTier',
+  'primaryAllowedByTier',
+  'opacityScale',
+  'reason',
+]);
+const VEC2_XZ_KEYS = new Set(['x', 'z']);
+const VEC3_XYZ_KEYS = new Set(['x', 'y', 'z']);
+
+const UNIFORM_DECL_CLOUD_WIND_ENABLED = /\buniform\s+float\s+uCloudWindEnabled\b/;
+const UNIFORM_USE_CLOUD_WIND_ENABLED = /\buCloudWindEnabled\b/g;
+const UNIFORM_DECL_CLOUD_WIND_OFFSET = /\buniform\s+vec2\s+uCloudWindOffset\b/;
+const UNIFORM_USE_CLOUD_WIND_OFFSET = /\buCloudWindOffset\b/g;
+const UNIFORM_DECL_SECONDARY_RAINBOW_SCALE = /\buniform\s+float\s+uSecondaryRainbowScale\b/;
+const UNIFORM_USE_SECONDARY_RAINBOW_SCALE = /\buSecondaryRainbowScale\b/g;
+
+const failSky = (reason) => Object.freeze({ ok: false, reason });
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const isFloat32Finite = (v) => isFiniteNumber(v) && Number.isFinite(Math.fround(v));
+const isNonNegativeSafeInt = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const isTrimmedNonEmptyString = (v) => typeof v === 'string' && v.length > 0 && v === v.trim();
+const cleanZero = (v) => (v === 0 ? 0 : v);
+
+function isPlainRecord(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readExactDataRecord(value, allowedKeys, invalidReason) {
+  if (!isPlainRecord(value)) return failSky(invalidReason);
+  const keys = Reflect.ownKeys(value);
+  const out = Object.create(null);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') return failSky(invalidReason);
+    if (DANGEROUS_KEYS.has(key)) return failSky('dangerous_property');
+    if (!allowedKeys.has(key)) return failSky('unknown_field');
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) return failSky(invalidReason);
+    out[key] = desc.value;
+  }
+  if (keys.length !== allowedKeys.size) return failSky(invalidReason);
+  return out;
+}
+
+function parseSkyUnitVec3(value) {
+  const checked = readExactDataRecord(value, VEC3_XYZ_KEYS, 'invalid_sun_direction');
+  if (checked.ok === false) return checked;
+  const { x, y, z } = checked;
+  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isFiniteNumber(z)) {
+    return failSky('invalid_sun_direction');
+  }
+  const len = Math.hypot(x, y, z);
+  if (!Number.isFinite(len) || Math.abs(len - 1) > UNIT_VECTOR_EPSILON) {
+    return failSky('invalid_sun_direction');
+  }
+  return { x: cleanZero(x), y: cleanZero(y), z: cleanZero(z) };
+}
+
+function parseSkyCloudWind(value) {
+  const checked = readExactDataRecord(value, CLOUD_WIND_KEYS, 'invalid_cloud_wind');
+  if (checked.ok === false) return checked;
+  const { permitted, space, x, z, speedMps, direction, calm, clamped, reason } = checked;
+  if (
+    typeof permitted !== 'boolean' ||
+    space !== 'world_xz' ||
+    !isFloat32Finite(x) ||
+    !isFloat32Finite(z) ||
+    !isFloat32Finite(speedMps) ||
+    speedMps < 0 ||
+    typeof calm !== 'boolean' ||
+    typeof clamped !== 'boolean' ||
+    !isTrimmedNonEmptyString(reason)
+  ) {
+    return failSky('invalid_cloud_wind');
+  }
+  if (permitted && reason !== 'permitted') return failSky('invalid_cloud_wind');
+  if (!permitted && reason === 'permitted') return failSky('invalid_cloud_wind');
+
+  const dir = readExactDataRecord(direction, VEC2_XZ_KEYS, 'invalid_cloud_wind');
+  if (dir.ok === false) return dir;
+  if (!isFiniteNumber(dir.x) || !isFiniteNumber(dir.z)) {
+    return failSky('invalid_cloud_wind');
+  }
+  if (calm) {
+    if (x !== 0 || z !== 0 || speedMps !== 0 || dir.x !== 0 || dir.z !== 0) {
+      return failSky('invalid_cloud_wind');
+    }
+  } else {
+    const dirLen = Math.hypot(dir.x, dir.z);
+    if (speedMps <= 0 || !Number.isFinite(dirLen) || Math.abs(dirLen - 1) > UNIT_VECTOR_EPSILON) {
+      return failSky('invalid_cloud_wind');
+    }
+    const nx = x / speedMps;
+    const nz = z / speedMps;
+    if (
+      !Number.isFinite(nx) ||
+      !Number.isFinite(nz) ||
+      Math.abs(nx - dir.x) > WIND_DIR_MATCH_EPSILON ||
+      Math.abs(nz - dir.z) > WIND_DIR_MATCH_EPSILON
+    ) {
+      return failSky('invalid_cloud_wind');
+    }
+  }
+
+  return {
+    permitted,
+    x: cleanZero(x),
+    z: cleanZero(z),
+    speedMps: cleanZero(speedMps),
+    dirX: cleanZero(dir.x),
+    dirZ: cleanZero(dir.z),
+    calm,
+    clamped,
+    reason,
+  };
+}
+
+function parseSkySecondaryRainbow(value) {
+  const checked = readExactDataRecord(value, SECONDARY_RAINBOW_KEYS, 'invalid_secondary_rainbow');
+  if (checked.ok === false) return checked;
+  const { permitted, value: toggleVal, allowedByTier, primaryAllowedByTier, opacityScale, reason } =
+    checked;
+  if (
+    typeof permitted !== 'boolean' ||
+    !(typeof toggleVal === 'boolean' || toggleVal === null) ||
+    typeof allowedByTier !== 'boolean' ||
+    typeof primaryAllowedByTier !== 'boolean' ||
+    !isFiniteNumber(opacityScale) ||
+    opacityScale < 0 ||
+    opacityScale > 1 ||
+    !isTrimmedNonEmptyString(reason)
+  ) {
+    return failSky('invalid_secondary_rainbow');
+  }
+  if (permitted && (toggleVal === null || reason !== 'permitted')) {
+    return failSky('invalid_secondary_rainbow');
+  }
+  if (!permitted && reason === 'permitted') {
+    return failSky('invalid_secondary_rainbow');
+  }
+
+  return {
+    permitted,
+    value: toggleVal,
+    allowedByTier,
+    primaryAllowedByTier,
+    opacityScale: cleanZero(opacityScale),
+    reason,
+  };
+}
+
+function parseSkyInputs(inputs) {
+  if (inputs === null || inputs === undefined) return MISSING_INPUTS_RESULT;
+  const checked = readExactDataRecord(inputs, SKY_INPUT_KEYS, 'invalid_sky_inputs');
+  if (checked.ok === false) return checked;
+  const {
+    tick,
+    seconds,
+    tier,
+    requestedTier,
+    sunDirection,
+    rain01,
+    shelter01,
+    sheltered,
+    cloudWind,
+    secondaryRainbow,
+  } = checked;
+  if (
+    !isNonNegativeSafeInt(tick) ||
+    !isFloat32Finite(seconds) ||
+    seconds < 0 ||
+    typeof tier !== 'string' ||
+    !hasOwn(SHADER_QUALITY_TIERS, tier) ||
+    typeof requestedTier !== 'string' ||
+    !hasOwn(SHADER_QUALITY_TIERS, requestedTier) ||
+    !isFiniteNumber(rain01) ||
+    rain01 < 0 ||
+    rain01 > 1 ||
+    !isFiniteNumber(shelter01) ||
+    shelter01 < 0 ||
+    shelter01 > 1 ||
+    typeof sheltered !== 'boolean' ||
+    sheltered !== (shelter01 > 0)
+  ) {
+    return failSky('invalid_sky_inputs');
+  }
+
+  const parsedSun = parseSkyUnitVec3(sunDirection);
+  if (parsedSun.ok === false) return parsedSun;
+  const parsedWind = parseSkyCloudWind(cloudWind);
+  if (parsedWind.ok === false) return parsedWind;
+  const parsedRainbow = parseSkySecondaryRainbow(secondaryRainbow);
+  if (parsedRainbow.ok === false) return parsedRainbow;
+
+  return {
+    tick: cleanZero(tick),
+    seconds: cleanZero(seconds),
+    tier,
+    requestedTier,
+    sunX: parsedSun.x,
+    sunY: parsedSun.y,
+    sunZ: parsedSun.z,
+    rain01: cleanZero(rain01),
+    shelter01: cleanZero(shelter01),
+    sheltered,
+    cloudWind: parsedWind,
+    secondaryRainbow: parsedRainbow,
+  };
+}
+
+function wrapCloudOffset(value) {
+  if (!Number.isFinite(value) || value === 0) return 0;
+  const wrapped = value % CLOUD_WIND_WRAP_SPAN;
+  if (wrapped >= CLOUD_WIND_WRAP_HALF) return cleanZero(wrapped - CLOUD_WIND_WRAP_SPAN);
+  if (wrapped < -CLOUD_WIND_WRAP_HALF) return cleanZero(wrapped + CLOUD_WIND_WRAP_SPAN);
+  return cleanZero(wrapped);
+}
+
+function stripGlslComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/[^\n]*/g, ' ');
+}
+
+function hasDeclaredAndUsedUniform(stripped, declRe, useRe) {
+  if (!declRe.test(stripped)) return false;
+  useRe.lastIndex = 0;
+  let count = 0;
+  while (useRe.exec(stripped) !== null) {
+    count += 1;
+    if (count >= 2) return true;
+  }
+  return false;
+}
+
+function inspectShaderSourceBindings(fragmentShader) {
+  const stripped = stripGlslComments(fragmentShader);
+  return {
+    uCloudWindEnabled: hasDeclaredAndUsedUniform(
+      stripped,
+      UNIFORM_DECL_CLOUD_WIND_ENABLED,
+      UNIFORM_USE_CLOUD_WIND_ENABLED
+    ),
+    uCloudWindOffset: hasDeclaredAndUsedUniform(
+      stripped,
+      UNIFORM_DECL_CLOUD_WIND_OFFSET,
+      UNIFORM_USE_CLOUD_WIND_OFFSET
+    ),
+    uSecondaryRainbowScale: hasDeclaredAndUsedUniform(
+      stripped,
+      UNIFORM_DECL_SECONDARY_RAINBOW_SCALE,
+      UNIFORM_USE_SECONDARY_RAINBOW_SCALE
+    ),
+  };
+}
+
+function readUniformSlot(uniforms, name, kind) {
+  if (!uniforms || typeof uniforms !== 'object') return null;
+  const slotDesc = Object.getOwnPropertyDescriptor(uniforms, name);
+  if (!slotDesc || !hasOwn(slotDesc, 'value')) return null;
+  const slot = slotDesc.value;
+  if (!slot || typeof slot !== 'object') return null;
+  const valDesc = Object.getOwnPropertyDescriptor(slot, 'value');
+  if (!valDesc || !hasOwn(valDesc, 'value') || !valDesc.writable) return null;
+  const val = valDesc.value;
+  if (kind === 'float') {
+    return typeof val === 'number' ? slot : null;
+  }
+  if (kind === 'vec2') {
+    if (!val || typeof val !== 'object' || val.isVector2 !== true || typeof val.set !== 'function') {
+      return null;
+    }
+    const xDesc = Object.getOwnPropertyDescriptor(val, 'x');
+    const yDesc = Object.getOwnPropertyDescriptor(val, 'y');
+    return xDesc &&
+      yDesc &&
+      hasOwn(xDesc, 'value') &&
+      hasOwn(yDesc, 'value') &&
+      xDesc.writable &&
+      yDesc.writable &&
+      typeof xDesc.value === 'number' &&
+      typeof yDesc.value === 'number'
+      ? slot
+      : null;
+  }
+  return null;
+}
+
+function makeSkyGap(id, reason) {
+  return Object.freeze({ id, target: SKY_TARGET_ID, reason });
+}
+
+function makeSkyItem(id, enabled, applied, reason) {
+  return Object.freeze({ id, enabled, applied, reason });
+}
 
 /**
  * Computes physical horizon haze angular scale (`0.115 .. 0.34` rad) matched to
@@ -619,6 +959,10 @@ export class CelestialSkyAndAuroraDome3D {
       uHexagramRuneStrength: { value: 0.0 },
       uSakuraWarmth: { value: 0.0 },
       uSunshowerRainbowStrength: { value: 0.0 },
+      // Turn 23 A10 world-space cloud wind advection & independent secondary rainbow toggle (legacy defaults)
+      uCloudWindEnabled: { value: 0.0 },
+      uCloudWindOffset: { value: new THREE.Vector2(0.0, 0.0) },
+      uSecondaryRainbowScale: { value: LEGACY_SECONDARY_RAINBOW_SCALE },
     };
 
     this._fallbackMieColor = new THREE.Color('#ffe2b8');
@@ -635,11 +979,80 @@ export class CelestialSkyAndAuroraDome3D {
       ? normalizeShaderQualityTier(options.maxQualityTier)
       : null;
     this._hasStandardDerivatives = options.capabilities?.standardDerivatives !== false;
+    this._allowCloudWindCapability = options.capabilities?.sky_cloud_wind_vector !== false;
+    this._allowSecondaryRainbowCapability =
+      options.capabilities?.sky_dome_secondary_rainbow_toggle !== false;
+    this._contextLost = options.capabilities?.contextLost === true;
+    this._contextGeneration = 0;
     this.qualityTier = options.qualityTier
       ? normalizeShaderQualityTier(options.qualityTier)
       : DEFAULT_SHADER_QUALITY_TIER;
     this.surfaceFrame = null;
     this._disposed = false;
+    this._cachedShaderSource = null;
+    this._cachedShaderBindings = null;
+    this._capCache = {
+      has: false,
+      disposed: false,
+      hasMesh: false,
+      contextLost: false,
+      contextGeneration: -1,
+      mat: null,
+      matVersion: -1,
+      fragmentShader: null,
+      uniforms: null,
+      cwEnabledSlot: null,
+      cwOffsetSlot: null,
+      srScaleSlot: null,
+      allowCloudWind: true,
+      allowSecondaryRainbow: true,
+      standardDerivatives: true,
+      caps: null,
+      gaps: EMPTY_FROZEN_LIST,
+    };
+    this._skyInputState = {
+      cloudWindApplied: false,
+      cloudWindX: 0,
+      cloudWindZ: 0,
+      cloudWindSeconds: 0,
+      cloudWindOffsetX: 0,
+      cloudWindOffsetZ: 0,
+      secondaryRainbowApplied: false,
+      secondaryRainbowValue: null,
+      secondaryRainbowScale: LEGACY_SECONDARY_RAINBOW_SCALE,
+    };
+    this._lastSkyInputSnap = {
+      has: false,
+      material: null,
+      contextGeneration: -1,
+      cwEnabledSlot: null,
+      cwOffsetSlot: null,
+      srScaleSlot: null,
+      cwSupported: false,
+      srSupported: false,
+      tick: -1,
+      seconds: -1,
+      tier: null,
+      requestedTier: null,
+      sunX: 0,
+      sunY: 0,
+      sunZ: 0,
+      rain01: -1,
+      cwPermitted: false,
+      cwX: 0,
+      cwZ: 0,
+      cwSpeed: 0,
+      cwCalm: false,
+      cwClamped: false,
+      cwReason: '',
+      srPermitted: false,
+      srValue: null,
+      srAllowedByTier: false,
+      srPrimaryAllowedByTier: false,
+      srOpacityScale: 0,
+      srReason: '',
+      dedupResult: null,
+    };
     this._surfaceSunDirScratch = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
     this._surfaceAnchorScratch = new THREE.Vector3(0, 6, 0);
     this._surfaceStateScratch = {};
@@ -670,7 +1083,27 @@ export class CelestialSkyAndAuroraDome3D {
     };
 
     this._geometry = buildCelestialSkyVaultBufferGeometry(1.0, 24);
-    this._material = new THREE.ShaderMaterial({
+    this._material = this._createSkyMaterial();
+
+    this.mesh = new THREE.Mesh(this._geometry, this._material);
+    this.mesh.name = 'atmosphere_celestial_sky_aurora_dome';
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
+    this.mesh.renderOrder = -1000;
+    this.mesh.raycast = () => {};
+    this.mesh.scale.setScalar(2440.0);
+
+    // Build 3D Stepped Micro-Voxel Demon-Lord Eclipse Corona Ring Assembly (0 smooth sphere/ring primitives!)
+    this._initMicroVoxelEclipseCoronaAssembly();
+
+    if (this.scene) {
+      this.scene.add(this.mesh);
+    }
+  }
+
+  _createSkyMaterial() {
+    return new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       side: THREE.BackSide,
       depthWrite: false,
@@ -720,6 +1153,9 @@ export class CelestialSkyAndAuroraDome3D {
         uniform float uHexagramRuneStrength;
         uniform float uSakuraWarmth;
         uniform float uSunshowerRainbowStrength;
+        uniform float uCloudWindEnabled;
+        uniform vec2 uCloudWindOffset;
+        uniform float uSecondaryRainbowScale;
 
         varying vec3 vSkyDir;
 
@@ -902,15 +1338,19 @@ export class CelestialSkyAndAuroraDome3D {
             float primaryBand = clamp( ( antiSunCos - 0.724 ) / 0.038, 0.0, 1.0 );
             float primaryMask = smoothstep( 0.0, 0.22, primaryBand ) * ( 1.0 - smoothstep( 0.78, 1.0, primaryBand ) );
             vec3 rainbowRgb = 0.55 + 0.45 * cos( 6.28318 * ( vec3( 0.0, 0.33, 0.67 ) + primaryBand * 0.82 ) );
-            // Secondary 51 deg optical cone (cos 51 deg = 0.62932; reversed inner Red -> outer Violet at 0.42x weight)
-            float secondaryBand = clamp( ( antiSunCos - 0.608 ) / 0.043, 0.0, 1.0 );
-            float secondaryMask = smoothstep( 0.0, 0.24, secondaryBand ) * ( 1.0 - smoothstep( 0.76, 1.0, secondaryBand ) );
-            vec3 rainbowRgb2 = 0.55 + 0.45 * cos( 6.28318 * ( vec3( 0.0, 0.33, 0.67 ) + ( 1.0 - secondaryBand ) * 0.82 ) );
+            // Secondary 51 deg optical cone (cos 51 deg = 0.62932; reversed inner Red -> outer Violet)
+            vec3 secondaryContrib = vec3( 0.0 );
+            if ( uSecondaryRainbowScale > 0.0001 ) {
+              float secondaryBand = clamp( ( antiSunCos - 0.608 ) / 0.043, 0.0, 1.0 );
+              float secondaryMask = smoothstep( 0.0, 0.24, secondaryBand ) * ( 1.0 - smoothstep( 0.76, 1.0, secondaryBand ) );
+              vec3 rainbowRgb2 = 0.55 + 0.45 * cos( 6.28318 * ( vec3( 0.0, 0.33, 0.67 ) + ( 1.0 - secondaryBand ) * 0.82 ) );
+              secondaryContrib = rainbowRgb2 * secondaryMask * ( 0.16 * clamp( uSecondaryRainbowScale, 0.0, 1.0 ) );
+            }
             // C2 Quintic Horizon Valley-Mist Foot Feathering
             float footNorm = clamp( ( elev - 0.004 ) / max( 0.15, hazeHeight * 0.92 ), 0.0, 1.0 );
             float quinticValleyFoot = footNorm * footNorm * footNorm * ( footNorm * ( footNorm * 6.0 - 15.0 ) + 10.0 );
             float bowGate = quinticValleyFoot * horizonClearance * clamp( uSunshowerRainbowStrength, 0.0, 1.0 );
-            skyCol += ( rainbowRgb * primaryMask * 0.16 + rainbowRgb2 * secondaryMask * ( 0.16 * 0.42 ) ) * bowGate;
+            skyCol += ( rainbowRgb * primaryMask * 0.16 + secondaryContrib ) * bowGate;
           }
 
           // Dawn Warm-Gold & Dusk Molten-Amber -> Rose-Violet Afterglow Belt
@@ -1095,8 +1535,16 @@ export class CelestialSkyAndAuroraDome3D {
           float effCirrus = clamp( uCirrusStrength * ( 0.55 + uCloudCover * 0.85 ), 0.0, 1.0 ) * ( 1.0 - gloomMix * 0.78 );
           if ( effCirrus > 0.02 && elev > 0.03 ) {
             vec2 cirrusProj = dir.xz / ( dir.y + 0.34 );
-            vec2 cirrusUv = vec2( cirrusProj.x * 1.65 + cirrusProj.y * 0.45 + uTime * 0.0055, cirrusProj.y * 4.6 - cirrusProj.x * 0.85 );
-            float cWarp = skyNoise2( cirrusProj * 1.1 + vec2( uTime * 0.004, 0.0 ) ) - 0.5;
+            vec2 cirrusUv;
+            float cWarp;
+            if ( uCloudWindEnabled > 0.5 ) {
+              vec2 cirrusShifted = cirrusProj - uCloudWindOffset * 0.55;
+              cirrusUv = vec2( cirrusShifted.x * 1.65 + cirrusShifted.y * 0.45, cirrusShifted.y * 4.6 - cirrusShifted.x * 0.85 );
+              cWarp = skyNoise2( cirrusShifted * 1.1 ) - 0.5;
+            } else {
+              cirrusUv = vec2( cirrusProj.x * 1.65 + cirrusProj.y * 0.45 + uTime * 0.0055, cirrusProj.y * 4.6 - cirrusProj.x * 0.85 );
+              cWarp = skyNoise2( cirrusProj * 1.1 + vec2( uTime * 0.004, 0.0 ) ) - 0.5;
+            }
             float cStreak = skyNoise2( cirrusUv + vec2( cWarp * 1.8, cWarp * 0.7 ) ) * 0.65
               + skyNoise2( cirrusUv * 2.35 + vec2( 4.1, 1.7 ) ) * 0.35;
             float cirrusMask = smoothstep( 0.58, 0.88, cStreak )
@@ -1113,7 +1561,12 @@ export class CelestialSkyAndAuroraDome3D {
           float boltPulse = max( uLightningCloudPulse, uLightningFlash );
           if ( uCloudCover > 0.025 && elev > 0.015 ) {
             vec2 cloudProj = dir.xz / ( dir.y + 0.25 );
-            vec2 cloudUv = cloudProj * 1.28 + vec2( uTime * 0.011, uTime * 0.0055 );
+            vec2 cloudUv;
+            if ( uCloudWindEnabled > 0.5 ) {
+              cloudUv = ( cloudProj - uCloudWindOffset ) * 1.28;
+            } else {
+              cloudUv = cloudProj * 1.28 + vec2( uTime * 0.011, uTime * 0.0055 );
+            }
             float cFbm = skyVolumetricFbm( cloudUv );
             float cFine = skyNoise2( cloudUv * 3.4 + vec2( 5.7, 2.3 ) );
             float cloudDensityRaw = cFbm * 0.74 + cFine * 0.26;
@@ -1157,8 +1610,16 @@ export class CelestialSkyAndAuroraDome3D {
           //     Smoothly fades to 0.0 at elev <= 0.018 via horizonClearance so uHorizonColor stays 100% locked!
           if ( gloomMix > 0.004 && elev > 0.016 ) {
             vec2 domeProj = dir.xz / ( dir.y + 0.24 ) * 1.16;
-            vec2 windPrimary = vec2( uTime * 0.022, -uTime * 0.014 );
-            vec2 windSecondary = vec2( -uTime * 0.015, uTime * 0.019 );
+            vec2 windPrimary;
+            vec2 windSecondary;
+            if ( uCloudWindEnabled > 0.5 ) {
+              vec2 stormAdvect = uCloudWindOffset * 1.16;
+              windPrimary = -stormAdvect * 0.85;
+              windSecondary = -stormAdvect * 1.72;
+            } else {
+              windPrimary = vec2( uTime * 0.022, -uTime * 0.014 );
+              windSecondary = vec2( -uTime * 0.015, uTime * 0.019 );
+            }
 
             float warpField = skyVolumetricFbm( domeProj * 0.85 + windPrimary );
             float billowField = skyVolumetricFbm( domeProj * 1.72 + vec2( warpField * 1.35, -warpField * 1.10 ) + windSecondary );
@@ -1203,22 +1664,6 @@ export class CelestialSkyAndAuroraDome3D {
         }
       `,
     });
-
-    this.mesh = new THREE.Mesh(this._geometry, this._material);
-    this.mesh.name = 'atmosphere_celestial_sky_aurora_dome';
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = false;
-    this.mesh.receiveShadow = false;
-    this.mesh.renderOrder = -1000;
-    this.mesh.raycast = () => {};
-    this.mesh.scale.setScalar(2440.0);
-
-    // Build 3D Stepped Micro-Voxel Demon-Lord Eclipse Corona Ring Assembly (0 smooth sphere/ring primitives!)
-    this._initMicroVoxelEclipseCoronaAssembly();
-
-    if (this.scene) {
-      this.scene.add(this.mesh);
-    }
   }
 
   _initMicroVoxelEclipseCoronaAssembly() {
@@ -1438,6 +1883,619 @@ export class CelestialSkyAndAuroraDome3D {
       tier = SHADER_QUALITY_TIERS.LOW;
     }
     return tier;
+  }
+
+  _resolveActiveMaterial() {
+    if (this._disposed || !this.mesh || !this._material || !this.mesh.material) {
+      return null;
+    }
+    const mat = this.mesh.material;
+    if (
+      mat.isShaderMaterial !== true ||
+      !mat.uniforms ||
+      typeof mat.uniforms !== 'object' ||
+      typeof mat.fragmentShader !== 'string'
+    ) {
+      return null;
+    }
+    return mat;
+  }
+
+  _getShaderBindings(fragmentShader) {
+    if (this._cachedShaderSource !== fragmentShader || !this._cachedShaderBindings) {
+      this._cachedShaderSource = fragmentShader;
+      this._cachedShaderBindings = inspectShaderSourceBindings(fragmentShader);
+    }
+    return this._cachedShaderBindings;
+  }
+
+  _inspectLiveCapabilities() {
+    const disposed = this._disposed || !this.mesh;
+    const hasMesh = Boolean(this.mesh);
+    const mat = disposed ? null : this._resolveActiveMaterial();
+    const uniforms = mat ? mat.uniforms : null;
+    const fragmentShader = mat ? mat.fragmentShader : null;
+    const matVersion = mat ? mat.version : -1;
+    const cwEnabledSlot = uniforms ? readUniformSlot(uniforms, 'uCloudWindEnabled', 'float') : null;
+    const cwOffsetSlot = uniforms ? readUniformSlot(uniforms, 'uCloudWindOffset', 'vec2') : null;
+    const srScaleSlot = uniforms ? readUniformSlot(uniforms, 'uSecondaryRainbowScale', 'float') : null;
+
+    const cache = this._capCache;
+    if (
+      cache.has &&
+      cache.disposed === disposed &&
+      cache.hasMesh === hasMesh &&
+      cache.contextLost === this._contextLost &&
+      cache.contextGeneration === this._contextGeneration &&
+      cache.mat === mat &&
+      cache.matVersion === matVersion &&
+      cache.fragmentShader === fragmentShader &&
+      cache.uniforms === uniforms &&
+      cache.cwEnabledSlot === cwEnabledSlot &&
+      cache.cwOffsetSlot === cwOffsetSlot &&
+      cache.srScaleSlot === srScaleSlot &&
+      cache.allowCloudWind === this._allowCloudWindCapability &&
+      cache.allowSecondaryRainbow === this._allowSecondaryRainbowCapability &&
+      cache.standardDerivatives === this._hasStandardDerivatives
+    ) {
+      return cache;
+    }
+
+    const bindings = fragmentShader ? this._getShaderBindings(fragmentShader) : null;
+    const hasCWEnabled = Boolean(cwEnabledSlot && bindings && bindings.uCloudWindEnabled);
+    const hasCWOffset = Boolean(cwOffsetSlot && bindings && bindings.uCloudWindOffset);
+    const hasSRScale = Boolean(srScaleSlot && bindings && bindings.uSecondaryRainbowScale);
+
+    let cwReason = 'ready';
+    let srReason = 'ready';
+    if (disposed) {
+      cwReason = 'disposed';
+      srReason = 'disposed';
+    } else if (this._contextLost) {
+      cwReason = 'context_lost';
+      srReason = 'context_lost';
+    } else if (!mat) {
+      cwReason = 'missing_material';
+      srReason = 'missing_material';
+    } else {
+      if (!this._allowCloudWindCapability || !hasCWEnabled || !hasCWOffset) {
+        cwReason = 'no_wind_advection_uniform';
+      }
+      if (!this._allowSecondaryRainbowCapability || !hasSRScale) {
+        srReason = 'single_rainbow_veil_uniform';
+      }
+    }
+
+    const cwSupported = cwReason === 'ready';
+    const srSupported = srReason === 'ready';
+    const caps = Object.freeze({
+      [SKY_FEATURE_CLOUD_WIND]: cwSupported,
+      [SKY_FEATURE_SECONDARY_RAINBOW]: srSupported,
+      standardDerivatives: this._hasStandardDerivatives,
+      contextLost: this._contextLost,
+      hasMaterial: Boolean(mat),
+      disposed,
+      contextGeneration: this._contextGeneration,
+      reasons: Object.freeze({
+        [SKY_FEATURE_CLOUD_WIND]: cwReason,
+        [SKY_FEATURE_SECONDARY_RAINBOW]: srReason,
+      }),
+      uniforms: Object.freeze({
+        uCloudWindEnabled: hasCWEnabled,
+        uCloudWindOffset: hasCWOffset,
+        uSecondaryRainbowScale: hasSRScale,
+      }),
+    });
+
+    const gapsList = [];
+    if (!cwSupported) gapsList.push(makeSkyGap(SKY_FEATURE_CLOUD_WIND, cwReason));
+    if (!srSupported) gapsList.push(makeSkyGap(SKY_FEATURE_SECONDARY_RAINBOW, srReason));
+    const gaps = gapsList.length === 0 ? EMPTY_FROZEN_LIST : Object.freeze(gapsList);
+
+    cache.has = true;
+    cache.disposed = disposed;
+    cache.hasMesh = hasMesh;
+    cache.contextLost = this._contextLost;
+    cache.contextGeneration = this._contextGeneration;
+    cache.mat = mat;
+    cache.matVersion = matVersion;
+    cache.fragmentShader = fragmentShader;
+    cache.uniforms = uniforms;
+    cache.cwEnabledSlot = cwEnabledSlot;
+    cache.cwOffsetSlot = cwOffsetSlot;
+    cache.srScaleSlot = srScaleSlot;
+    cache.allowCloudWind = this._allowCloudWindCapability;
+    cache.allowSecondaryRainbow = this._allowSecondaryRainbowCapability;
+    cache.standardDerivatives = this._hasStandardDerivatives;
+    cache.caps = caps;
+    cache.gaps = gaps;
+    return cache;
+  }
+
+  /**
+   * Read back live, inspected shader capabilities for `sky_cloud_wind_vector` and
+   * `sky_dome_secondary_rainbow_toggle`. Checks the active `mesh.material` uniform
+   * slots, fragment shader bindings, context-loss flag, and disposal state.
+   */
+  getCapabilities() {
+    return this._inspectLiveCapabilities().caps;
+  }
+
+  /**
+   * Returns a deterministically sorted, frozen list of unsatisfied sky-dome capability
+   * gaps matching `AtmosphereAndWeather3D` / `projectAtmosphereInputs` schema.
+   */
+  getCapabilityGaps() {
+    return this._inspectLiveCapabilities().gaps;
+  }
+
+  _resetSkyInputUniformsOn(uniforms) {
+    let changed = false;
+    const cwEn = readUniformSlot(uniforms, 'uCloudWindEnabled', 'float');
+    if (cwEn && (cwEn.value !== 0.0 || Object.is(cwEn.value, -0))) {
+      cwEn.value = 0.0;
+      changed = true;
+    }
+    const cwOff = readUniformSlot(uniforms, 'uCloudWindOffset', 'vec2');
+    if (
+      cwOff &&
+      (cwOff.value.x !== 0.0 ||
+        cwOff.value.y !== 0.0 ||
+        Object.is(cwOff.value.x, -0) ||
+        Object.is(cwOff.value.y, -0))
+    ) {
+      cwOff.value.set(0.0, 0.0);
+      changed = true;
+    }
+    const srScale = readUniformSlot(uniforms, 'uSecondaryRainbowScale', 'float');
+    if (srScale && srScale.value !== LEGACY_SECONDARY_RAINBOW_SCALE) {
+      srScale.value = LEGACY_SECONDARY_RAINBOW_SCALE;
+      changed = true;
+    }
+    return changed;
+  }
+
+  _resetSkyInputTracking() {
+    const st = this._skyInputState;
+    st.cloudWindApplied = false;
+    st.cloudWindX = 0;
+    st.cloudWindZ = 0;
+    st.cloudWindSeconds = 0;
+    st.cloudWindOffsetX = 0;
+    st.cloudWindOffsetZ = 0;
+    st.secondaryRainbowApplied = false;
+    st.secondaryRainbowValue = null;
+    st.secondaryRainbowScale = LEGACY_SECONDARY_RAINBOW_SCALE;
+
+    const snap = this._lastSkyInputSnap;
+    snap.has = false;
+    snap.material = null;
+    snap.cwEnabledSlot = null;
+    snap.cwOffsetSlot = null;
+    snap.srScaleSlot = null;
+    snap.dedupResult = null;
+  }
+
+  _resetSkyInputsToLegacy(mat) {
+    const wasActive =
+      this._skyInputState.cloudWindApplied || this._skyInputState.secondaryRainbowApplied;
+    let mutated = false;
+    if (mat && mat.uniforms) {
+      mutated = this._resetSkyInputUniformsOn(mat.uniforms) || mutated;
+    }
+    if (this.uniforms && this.uniforms !== mat?.uniforms) {
+      mutated = this._resetSkyInputUniformsOn(this.uniforms) || mutated;
+    }
+    this._resetSkyInputTracking();
+    return wasActive || mutated;
+  }
+
+  /**
+   * Explicitly revoke active `applySkyInputs` overrides and restore legacy shader
+   * uniform defaults (`uCloudWindEnabled = 0`, `uCloudWindOffset = (0, 0)`,
+   * `uSecondaryRainbowScale = 0.42`) without modifying primary rainbow strength.
+   */
+  clearSkyInputs() {
+    if (this._disposed || !this.mesh) return DISPOSED_RESULT;
+    const mat = this._resolveActiveMaterial();
+    const reverted = this._resetSkyInputsToLegacy(mat);
+    const live = this._inspectLiveCapabilities();
+    const cwReason = live.caps[SKY_FEATURE_CLOUD_WIND]
+      ? 'disabled_by_option'
+      : live.caps.reasons[SKY_FEATURE_CLOUD_WIND];
+    const srReason = live.caps[SKY_FEATURE_SECONDARY_RAINBOW]
+      ? 'disabled_by_option'
+      : live.caps.reasons[SKY_FEATURE_SECONDARY_RAINBOW];
+    return Object.freeze({
+      ok: true,
+      applied: reverted,
+      reverted,
+      contextGeneration: this._contextGeneration,
+      items: Object.freeze([
+        makeSkyItem(SKY_FEATURE_CLOUD_WIND, false, false, cwReason),
+        makeSkyItem(SKY_FEATURE_SECONDARY_RAINBOW, false, false, srReason),
+      ]),
+      capabilityGaps: live.gaps,
+    });
+  }
+
+  /**
+   * Notify the sky dome that its WebGL context has been lost. Reverts active sky-input
+   * overrides to legacy defaults and invalidates deduplication so the next restored
+   * frame re-applies cleanly.
+   */
+  onContextLost() {
+    if (this._disposed || !this.mesh) return DISPOSED_RESULT;
+    const mat = this._resolveActiveMaterial();
+    this._contextLost = true;
+    const reverted = this._resetSkyInputsToLegacy(mat);
+    this._lastSurfaceSnap.has = false;
+    this._capCache.has = false;
+    const live = this._inspectLiveCapabilities();
+    return Object.freeze({
+      ok: true,
+      contextLost: true,
+      reverted,
+      contextGeneration: this._contextGeneration,
+      capabilityGaps: live.gaps,
+    });
+  }
+
+  /**
+   * Restore the sky dome after WebGL context loss or missing material by rebuilding the
+   * `THREE.ShaderMaterial`, preserving existing shared `uniforms`, resetting sky-input
+   * uniforms to legacy defaults, and bumping `contextGeneration` to defeat stale dedup.
+   */
+  onContextRestored() {
+    if (this._disposed || !this.mesh) return DISPOSED_RESULT;
+    if (this.uniforms && typeof this.uniforms === 'object') {
+      if (!readUniformSlot(this.uniforms, 'uCloudWindEnabled', 'float')) {
+        this.uniforms.uCloudWindEnabled = { value: 0.0 };
+      }
+      if (!readUniformSlot(this.uniforms, 'uCloudWindOffset', 'vec2')) {
+        this.uniforms.uCloudWindOffset = { value: new THREE.Vector2(0.0, 0.0) };
+      }
+      if (!readUniformSlot(this.uniforms, 'uSecondaryRainbowScale', 'float')) {
+        this.uniforms.uSecondaryRainbowScale = { value: LEGACY_SECONDARY_RAINBOW_SCALE };
+      }
+    }
+    const prevMat = this._material;
+    this._contextLost = false;
+    this._contextGeneration += 1;
+    this._material = this._createSkyMaterial();
+    this.mesh.material = this._material;
+    if (prevMat && prevMat !== this._material && typeof prevMat.dispose === 'function') {
+      prevMat.dispose();
+    }
+    this._cachedShaderSource = null;
+    this._cachedShaderBindings = null;
+    this._lastSurfaceSnap.has = false;
+    this._capCache.has = false;
+    this._resetSkyInputsToLegacy(this._material);
+    return Object.freeze({
+      ok: true,
+      contextLost: false,
+      contextGeneration: this._contextGeneration,
+      materialUuid: this._material.uuid,
+      capabilityGaps: this.getCapabilityGaps(),
+    });
+  }
+
+  /**
+   * Apply a canonical `sky` slice produced by `projectAtmosphereInputs(frame, options).sky`
+   * (Turn 23 section 7) to the live sky dome `ShaderMaterial` without mutating `defines`,
+   * triggering shader recompilation, or advancing a second clock.
+   *
+   * - `sky_cloud_wind_vector`: maps world-space horizontal XZ wind (`m/s`) and same-frame
+   *   `seconds` directly into `uCloudWindOffset` (calm stays zero, pause holds steady,
+   *   reversal flips sign, invariant under camera motion, zero double-integration).
+   * - `sky_dome_secondary_rainbow_toggle`: controls `uSecondaryRainbowScale` independently
+   *   while leaving `uSunshowerRainbowStrength` and existing weather/optical/tier gates intact.
+   * - Disabled, unpermitted, missing-parameter, or unsupported features revert to legacy
+   *   defaults and report explicit per-item `{ id, enabled, applied, reason }` rows.
+   * - Invalid inputs (non-plain, accessors, dangerous/unknown keys, non-finite values,
+   *   inconsistent vectors, non-`world_xz` space) return frozen `{ ok: false, reason }`
+   *   with zero state mutation and zero getter invocation.
+   * - Sheltered frames (`shelter01 > 0`) return `{ ok: false, reason: 'sheltered_sky_frame' }`
+   *   without mutating outdoor sky state.
+   */
+  applySkyInputs(inputs) {
+    if (this._disposed || !this.mesh) return DISPOSED_RESULT;
+    const parsed = parseSkyInputs(inputs);
+    if (parsed.ok === false) return parsed;
+    if (parsed.shelter01 > 0 || parsed.sheltered) return SHELTERED_SKY_RESULT;
+
+    const live = this._inspectLiveCapabilities();
+    const mat = live.mat;
+    const cw = parsed.cloudWind;
+    const sr = parsed.secondaryRainbow;
+    const inputContextLost = cw.reason === 'context_lost' || sr.reason === 'context_lost';
+
+    if (this._contextLost || inputContextLost) {
+      const reverted = this._resetSkyInputsToLegacy(mat);
+      const gaps = Object.freeze([
+        makeSkyGap(SKY_FEATURE_CLOUD_WIND, 'context_lost'),
+        makeSkyGap(SKY_FEATURE_SECONDARY_RAINBOW, 'context_lost'),
+      ]);
+      return Object.freeze({
+        ok: false,
+        reason: 'context_lost',
+        applied: false,
+        reverted,
+        tick: parsed.tick,
+        seconds: parsed.seconds,
+        contextGeneration: this._contextGeneration,
+        items: Object.freeze([
+          makeSkyItem(SKY_FEATURE_CLOUD_WIND, false, false, 'context_lost'),
+          makeSkyItem(SKY_FEATURE_SECONDARY_RAINBOW, false, false, 'context_lost'),
+        ]),
+        capabilityGaps: gaps,
+      });
+    }
+
+    if (!mat) {
+      const reverted = this._resetSkyInputsToLegacy(null);
+      return Object.freeze({
+        ok: false,
+        reason: 'missing_material',
+        applied: false,
+        reverted,
+        tick: parsed.tick,
+        seconds: parsed.seconds,
+        contextGeneration: this._contextGeneration,
+        items: Object.freeze([
+          makeSkyItem(SKY_FEATURE_CLOUD_WIND, false, false, 'missing_material'),
+          makeSkyItem(SKY_FEATURE_SECONDARY_RAINBOW, false, false, 'missing_material'),
+        ]),
+        capabilityGaps: live.gaps,
+      });
+    }
+
+    const cwSupported = live.caps[SKY_FEATURE_CLOUD_WIND];
+    const srSupported = live.caps[SKY_FEATURE_SECONDARY_RAINBOW];
+    const cwEnabledSlot = live.cwEnabledSlot;
+    const cwOffsetSlot = live.cwOffsetSlot;
+    const srScaleSlot = live.srScaleSlot;
+
+    const effectiveTier = this._resolveEffectiveQualityTier(parsed.tier);
+    const localRb = SHADER_QUALITY_PRESETS[effectiveTier].effects.rainbow;
+
+    let cloudItemEnabled = false;
+    let cloudItemApplied = false;
+    let cloudItemReason;
+    let targetCloudEnabled = 0.0;
+    let targetOffsetX = 0.0;
+    let targetOffsetZ = 0.0;
+    let appliedWindX = 0.0;
+    let appliedWindZ = 0.0;
+    let cloudSpeedClamped = false;
+
+    if (cw.permitted && cwSupported) {
+      cloudItemEnabled = true;
+      cloudItemApplied = true;
+      cloudItemReason = 'applied';
+      targetCloudEnabled = 1.0;
+      if (!cw.calm) {
+        const clampedHere = cw.speedMps > MAX_CLOUD_WIND_SPEED_MPS;
+        const effSpeed = clampedHere ? MAX_CLOUD_WIND_SPEED_MPS : cw.speedMps;
+        appliedWindX = cleanZero(clampedHere ? cw.dirX * effSpeed : cw.x);
+        appliedWindZ = cleanZero(clampedHere ? cw.dirZ * effSpeed : cw.z);
+        cloudSpeedClamped = cw.clamped || clampedHere;
+        targetOffsetX = wrapCloudOffset(appliedWindX * CLOUD_WIND_UV_PER_METER * parsed.seconds);
+        targetOffsetZ = wrapCloudOffset(appliedWindZ * CLOUD_WIND_UV_PER_METER * parsed.seconds);
+      }
+    } else if (!cw.permitted) {
+      cloudItemReason = cw.reason;
+    } else {
+      cloudItemReason = live.caps.reasons[SKY_FEATURE_CLOUD_WIND];
+    }
+
+    const allowSecondary = sr.allowedByTier && localRb.allowSecondaryArc;
+    let rainbowItemEnabled = false;
+    let rainbowItemApplied = false;
+    let rainbowItemReason;
+    let targetSecondaryScale = LEGACY_SECONDARY_RAINBOW_SCALE;
+
+    if (sr.permitted && srSupported) {
+      rainbowItemEnabled = true;
+      rainbowItemApplied = true;
+      if (sr.value === false) {
+        targetSecondaryScale = 0.0;
+        rainbowItemReason = 'applied';
+      } else if (allowSecondary) {
+        const boundedScale = cleanZero(Math.min(sr.opacityScale, localRb.secondaryOpacityScale));
+        if (boundedScale > 0) {
+          targetSecondaryScale = boundedScale;
+          rainbowItemReason = 'applied';
+        } else {
+          targetSecondaryScale = 0.0;
+          rainbowItemReason = 'disabled_by_tier';
+        }
+      } else {
+        targetSecondaryScale = 0.0;
+        rainbowItemReason = 'disabled_by_tier';
+      }
+    } else if (!sr.permitted) {
+      rainbowItemReason = sr.reason;
+    } else {
+      rainbowItemReason = live.caps.reasons[SKY_FEATURE_SECONDARY_RAINBOW];
+    }
+
+    const cwEnabledDiff = Boolean(
+      cwEnabledSlot &&
+        (cwEnabledSlot.value !== targetCloudEnabled || Object.is(cwEnabledSlot.value, -0))
+    );
+    const cwOffsetDiff = Boolean(
+      cwOffsetSlot &&
+        (cwOffsetSlot.value.x !== targetOffsetX ||
+          cwOffsetSlot.value.y !== targetOffsetZ ||
+          Object.is(cwOffsetSlot.value.x, -0) ||
+          Object.is(cwOffsetSlot.value.y, -0))
+    );
+    const srScaleDiff = Boolean(
+      srScaleSlot &&
+        (srScaleSlot.value !== targetSecondaryScale || Object.is(srScaleSlot.value, -0))
+    );
+
+    const st = this._skyInputState;
+    const prevCloudApplied = st.cloudWindApplied;
+    const prevRainbowApplied = st.secondaryRainbowApplied;
+    const cloudReverted = prevCloudApplied && !cloudItemApplied;
+    const rainbowReverted = prevRainbowApplied && !rainbowItemApplied;
+    const didMutate = cwEnabledDiff || cwOffsetDiff || srScaleDiff;
+    const didRevert = cloudReverted || rainbowReverted;
+
+    const snap = this._lastSkyInputSnap;
+    const exactRepeat =
+      !didMutate &&
+      !didRevert &&
+      snap.has &&
+      snap.material === mat &&
+      snap.contextGeneration === this._contextGeneration &&
+      snap.cwEnabledSlot === cwEnabledSlot &&
+      snap.cwOffsetSlot === cwOffsetSlot &&
+      snap.srScaleSlot === srScaleSlot &&
+      snap.cwSupported === cwSupported &&
+      snap.srSupported === srSupported &&
+      snap.tick === parsed.tick &&
+      snap.seconds === parsed.seconds &&
+      snap.tier === parsed.tier &&
+      snap.requestedTier === parsed.requestedTier &&
+      snap.sunX === parsed.sunX &&
+      snap.sunY === parsed.sunY &&
+      snap.sunZ === parsed.sunZ &&
+      snap.rain01 === parsed.rain01 &&
+      snap.cwPermitted === cw.permitted &&
+      snap.cwX === cw.x &&
+      snap.cwZ === cw.z &&
+      snap.cwSpeed === cw.speedMps &&
+      snap.cwCalm === cw.calm &&
+      snap.cwClamped === cw.clamped &&
+      snap.cwReason === cw.reason &&
+      snap.srPermitted === sr.permitted &&
+      snap.srValue === sr.value &&
+      snap.srAllowedByTier === sr.allowedByTier &&
+      snap.srPrimaryAllowedByTier === sr.primaryAllowedByTier &&
+      snap.srOpacityScale === sr.opacityScale &&
+      snap.srReason === sr.reason &&
+      snap.dedupResult !== null;
+
+    if (exactRepeat) {
+      return snap.dedupResult;
+    }
+
+    if (cwEnabledDiff) {
+      cwEnabledSlot.value = targetCloudEnabled;
+    }
+    if (cwOffsetDiff) {
+      cwOffsetSlot.value.set(targetOffsetX, targetOffsetZ);
+    }
+    if (srScaleDiff) {
+      srScaleSlot.value = targetSecondaryScale;
+    }
+
+    st.cloudWindApplied = cloudItemApplied;
+    st.cloudWindX = appliedWindX;
+    st.cloudWindZ = appliedWindZ;
+    st.cloudWindSeconds = cloudItemApplied ? parsed.seconds : 0;
+    st.cloudWindOffsetX = targetOffsetX;
+    st.cloudWindOffsetZ = targetOffsetZ;
+    st.secondaryRainbowApplied = rainbowItemApplied;
+    st.secondaryRainbowValue = rainbowItemApplied ? sr.value : null;
+    st.secondaryRainbowScale = targetSecondaryScale;
+
+    const items = Object.freeze([
+      makeSkyItem(SKY_FEATURE_CLOUD_WIND, cloudItemEnabled, cloudItemApplied, cloudItemReason),
+      makeSkyItem(
+        SKY_FEATURE_SECONDARY_RAINBOW,
+        rainbowItemEnabled,
+        rainbowItemApplied,
+        rainbowItemReason
+      ),
+    ]);
+    const cloudWindOut = Object.freeze({
+      enabled: cloudItemEnabled,
+      applied: cloudItemApplied,
+      calm: cloudItemApplied ? cw.calm : null,
+      clamped: cloudItemApplied ? cloudSpeedClamped : false,
+      x: appliedWindX,
+      z: appliedWindZ,
+      seconds: cloudItemApplied ? parsed.seconds : 0,
+      offsetX: targetOffsetX,
+      offsetZ: targetOffsetZ,
+      reason: cloudItemReason,
+    });
+    const secondaryRainbowOut = Object.freeze({
+      enabled: rainbowItemEnabled,
+      applied: rainbowItemApplied,
+      value: rainbowItemApplied ? sr.value : null,
+      active: rainbowItemApplied ? targetSecondaryScale > 0 : null,
+      allowedByTier: allowSecondary,
+      scale: targetSecondaryScale,
+      reason: rainbowItemReason,
+    });
+
+    const applied = didMutate || didRevert;
+    const result = Object.freeze({
+      ok: true,
+      applied,
+      reverted: didRevert,
+      tick: parsed.tick,
+      seconds: parsed.seconds,
+      tier: effectiveTier,
+      contextGeneration: this._contextGeneration,
+      items,
+      capabilityGaps: live.gaps,
+      cloudWind: cloudWindOut,
+      secondaryRainbow: secondaryRainbowOut,
+    });
+    const dedupResult = applied
+      ? Object.freeze({
+          ok: true,
+          applied: false,
+          reverted: false,
+          tick: parsed.tick,
+          seconds: parsed.seconds,
+          tier: effectiveTier,
+          contextGeneration: this._contextGeneration,
+          items,
+          capabilityGaps: live.gaps,
+          cloudWind: cloudWindOut,
+          secondaryRainbow: secondaryRainbowOut,
+        })
+      : result;
+
+    snap.has = true;
+    snap.material = mat;
+    snap.contextGeneration = this._contextGeneration;
+    snap.cwEnabledSlot = cwEnabledSlot;
+    snap.cwOffsetSlot = cwOffsetSlot;
+    snap.srScaleSlot = srScaleSlot;
+    snap.cwSupported = cwSupported;
+    snap.srSupported = srSupported;
+    snap.tick = parsed.tick;
+    snap.seconds = parsed.seconds;
+    snap.tier = parsed.tier;
+    snap.requestedTier = parsed.requestedTier;
+    snap.sunX = parsed.sunX;
+    snap.sunY = parsed.sunY;
+    snap.sunZ = parsed.sunZ;
+    snap.rain01 = parsed.rain01;
+    snap.cwPermitted = cw.permitted;
+    snap.cwX = cw.x;
+    snap.cwZ = cw.z;
+    snap.cwSpeed = cw.speedMps;
+    snap.cwCalm = cw.calm;
+    snap.cwClamped = cw.clamped;
+    snap.cwReason = cw.reason;
+    snap.srPermitted = sr.permitted;
+    snap.srValue = sr.value;
+    snap.srAllowedByTier = sr.allowedByTier;
+    snap.srPrimaryAllowedByTier = sr.primaryAllowedByTier;
+    snap.srOpacityScale = sr.opacityScale;
+    snap.srReason = sr.reason;
+    snap.dedupResult = dedupResult;
+    return result;
   }
 
   /**
@@ -1997,6 +3055,41 @@ export class CelestialSkyAndAuroraDome3D {
       antiSolarDir: this._lastOpticalAntiSolarState?.antiSolarDir ?? null,
       lightningFlash: Number(u.uLightningFlash.value.toFixed(4)),
       lightningCloudPulse: Number(u.uLightningCloudPulse.value.toFixed(4)),
+      cloudWindEnabled: (
+        (this._resolveActiveMaterial()?.uniforms?.uCloudWindEnabled?.value ??
+          u.uCloudWindEnabled?.value ??
+          0) > 0.5
+      ),
+      cloudWindSeconds: cleanZero(this._skyInputState.cloudWindSeconds),
+      cloudWindOffset: {
+        x: cleanZero(
+          Number(
+            (
+              this._resolveActiveMaterial()?.uniforms?.uCloudWindOffset?.value?.x ??
+              u.uCloudWindOffset?.value?.x ??
+              0
+            ).toFixed(6)
+          )
+        ),
+        z: cleanZero(
+          Number(
+            (
+              this._resolveActiveMaterial()?.uniforms?.uCloudWindOffset?.value?.y ??
+              u.uCloudWindOffset?.value?.y ??
+              0
+            ).toFixed(6)
+          )
+        ),
+      },
+      secondaryRainbowScale: cleanZero(
+        Number(
+          (
+            this._resolveActiveMaterial()?.uniforms?.uSecondaryRainbowScale?.value ??
+            u.uSecondaryRainbowScale?.value ??
+            LEGACY_SECONDARY_RAINBOW_SCALE
+          ).toFixed(4)
+        )
+      ),
     };
   }
 
@@ -2005,6 +3098,17 @@ export class CelestialSkyAndAuroraDome3D {
     this._disposed = true;
     this.surfaceFrame = null;
     this._lastSurfaceSnap.has = false;
+    this._resetSkyInputTracking();
+    this._cachedShaderSource = null;
+    this._cachedShaderBindings = null;
+    this._capCache.has = false;
+    this._capCache.mat = null;
+    this._capCache.uniforms = null;
+    this._capCache.cwEnabledSlot = null;
+    this._capCache.cwOffsetSlot = null;
+    this._capCache.srScaleSlot = null;
+    this._capCache.caps = null;
+    this._capCache.gaps = EMPTY_FROZEN_LIST;
     if (this.solarDiscGroup) {
       if (this.solarDiscGroup.parent) {
         this.solarDiscGroup.parent.remove(this.solarDiscGroup);
