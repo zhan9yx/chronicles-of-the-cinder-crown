@@ -46,6 +46,37 @@ function deepCloneJson(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function captureObjectState(target) {
+  const entries = [];
+  for (const key of Object.keys(target)) {
+    const val = target[key];
+    if (val === undefined) {
+      entries.push([key, undefined, false]);
+    } else if (typeof val === 'function' || typeof val === 'symbol') {
+      entries.push([key, val, false]);
+    } else {
+      entries.push([key, deepCloneJson(val), true]);
+    }
+  }
+  return entries;
+}
+
+function restoreObjectStateInPlace(target, entries) {
+  const keep = new Set();
+  for (let i = 0; i < entries.length; i += 1) {
+    keep.add(entries[i][0]);
+  }
+  for (const key of Object.keys(target)) {
+    if (!keep.has(key)) {
+      delete target[key];
+    }
+  }
+  for (let i = 0; i < entries.length; i += 1) {
+    const [key, val, isJson] = entries[i];
+    target[key] = isJson ? deepCloneJson(val) : val;
+  }
+}
+
 function deepFreeze(value, seen = new WeakSet()) {
   if (value === null || typeof value !== 'object' || seen.has(value)) return value;
   seen.add(value);
@@ -130,6 +161,35 @@ export class ClaimBoxService {
     this._clockFn =
       typeof options.nowUtcFn === 'function' ? options.nowUtcFn : () => new Date().toISOString();
     this._revision = 0;
+    /** @type {Array<object>} */
+    this._activeSavepoints = [];
+  }
+
+  _trackExternalObject(obj) {
+    if (!isPlainObject(obj) || this._activeSavepoints.length === 0) return;
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      const sp = this._activeSavepoints[i];
+      if (!sp.externalObjects.has(obj)) {
+        sp.externalObjects.set(obj, captureObjectState(obj));
+      }
+    }
+  }
+
+  _trackExternalInventory(inventoryService) {
+    if (
+      !inventoryService ||
+      typeof inventoryService.createSavepoint !== 'function' ||
+      typeof inventoryService.rollbackToSavepoint !== 'function' ||
+      this._activeSavepoints.length === 0
+    ) {
+      return;
+    }
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      const sp = this._activeSavepoints[i];
+      if (sp.includeDependencies && !sp.externalInventories.has(inventoryService)) {
+        sp.externalInventories.set(inventoryService, inventoryService.createSavepoint(sp.childOpts));
+      }
+    }
   }
 
   getRevision() {
@@ -177,6 +237,7 @@ export class ClaimBoxService {
       throw new TypeError('ClaimBoxService.enqueue requires a non-empty claimKey');
     }
 
+    this._trackExternalObject(input.targetPassport);
     this._hydrateFromPassportSliceIfNeeded(input.targetPassport, recipientPassportId);
 
     const compositeKey = `${recipientPassportId}::${claimKey}`;
@@ -305,6 +366,7 @@ export class ClaimBoxService {
     }
 
     const targetPassport = isPlainObject(params.targetPassport) ? params.targetPassport : null;
+    this._trackExternalObject(targetPassport);
     this._hydrateFromPassportSliceIfNeeded(targetPassport, recipientPassportId);
 
     const bucket = this._boxesByPassport.get(recipientPassportId) || [];
@@ -341,6 +403,7 @@ export class ClaimBoxService {
 
     if (entry.itemInstance) {
       if (inventoryService && typeof inventoryService.addItems === 'function') {
+        this._trackExternalInventory(inventoryService);
         const invSpec = portableItemToInventoryEntrySpec(entry.itemInstance);
         const addRes = inventoryService.addItems(targetActorId, [invSpec], {
           commandId: `claimbox_withdraw_${entry.claimEntryId}`,
@@ -431,6 +494,79 @@ export class ClaimBoxService {
       }
       if (!passport.progression.recipeIds.includes(unlockId)) {
         passport.progression.recipeIds.push(unlockId);
+      }
+    }
+  }
+
+  createSavepoint(options = {}) {
+    const opts = isPlainObject(options) ? options : {};
+    const includeDependencies = opts.includeDependencies !== false;
+    const boxesByPassport = new Map();
+    for (const [passportId, list] of this._boxesByPassport.entries()) {
+      boxesByPassport.set(passportId, list.map((e) => deepCloneJson(e)));
+    }
+    const deferPublish = opts.deferPublish === true;
+    const childOpts = deferPublish
+      ? {
+          deferPublish: true,
+          ...(Array.isArray(opts.sink) ? { sink: opts.sink } : {}),
+          ...(typeof opts.nextOrder === 'function' ? { nextOrder: opts.nextOrder } : {}),
+          ...(typeof opts.onError === 'function' ? { onError: opts.onError } : {}),
+        }
+      : {};
+    const savepoint = {
+      revision: this._revision,
+      boxesByPassport,
+      entryIdByPassportAndClaimKey: new Map(this._entryIdByPassportAndClaimKey),
+      includeDependencies,
+      childOpts,
+      externalObjects: new Map(),
+      externalInventories: new Map(),
+      released: false,
+    };
+    this._activeSavepoints.push(savepoint);
+    return savepoint;
+  }
+
+  rollbackToSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object') return;
+    if (!savepoint.released) {
+      const idx = this._activeSavepoints.indexOf(savepoint);
+      if (idx >= 0) {
+        const removed = this._activeSavepoints.splice(idx);
+        for (let i = 0; i < removed.length; i += 1) {
+          removed[i].released = true;
+        }
+      } else {
+        savepoint.released = true;
+      }
+    }
+    const invEntries = Array.from(savepoint.externalInventories.entries());
+    for (let i = invEntries.length - 1; i >= 0; i -= 1) {
+      const [inv, invSp] = invEntries[i];
+      inv.rollbackToSavepoint(invSp);
+    }
+    for (const [obj, entries] of savepoint.externalObjects.entries()) {
+      restoreObjectStateInPlace(obj, entries);
+    }
+    this._revision = savepoint.revision;
+    this._boxesByPassport = new Map();
+    for (const [passportId, list] of savepoint.boxesByPassport.entries()) {
+      this._boxesByPassport.set(passportId, list.map((e) => deepCloneJson(e)));
+    }
+    this._entryIdByPassportAndClaimKey = new Map(savepoint.entryIdByPassportAndClaimKey);
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object' || savepoint.released) return;
+    savepoint.released = true;
+    const idx = this._activeSavepoints.indexOf(savepoint);
+    if (idx >= 0) {
+      this._activeSavepoints.splice(idx, 1);
+    }
+    for (const [inv, invSp] of savepoint.externalInventories.entries()) {
+      if (typeof inv.commitSavepoint === 'function') {
+        inv.commitSavepoint(invSp);
       }
     }
   }

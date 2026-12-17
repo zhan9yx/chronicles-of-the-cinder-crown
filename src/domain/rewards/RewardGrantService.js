@@ -130,6 +130,37 @@ function deepCloneJson(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function captureObjectState(target) {
+  const entries = [];
+  for (const key of Object.keys(target)) {
+    const val = target[key];
+    if (val === undefined) {
+      entries.push([key, undefined, false]);
+    } else if (typeof val === 'function' || typeof val === 'symbol') {
+      entries.push([key, val, false]);
+    } else {
+      entries.push([key, deepCloneJson(val), true]);
+    }
+  }
+  return entries;
+}
+
+function restoreObjectStateInPlace(target, entries) {
+  const keep = new Set();
+  for (let i = 0; i < entries.length; i += 1) {
+    keep.add(entries[i][0]);
+  }
+  for (const key of Object.keys(target)) {
+    if (!keep.has(key)) {
+      delete target[key];
+    }
+  }
+  for (let i = 0; i < entries.length; i += 1) {
+    const [key, val, isJson] = entries[i];
+    target[key] = isJson ? deepCloneJson(val) : val;
+  }
+}
+
 function deepFreeze(value, seen = new WeakSet()) {
   if (value === null || typeof value !== 'object' || seen.has(value)) return value;
   seen.add(value);
@@ -503,6 +534,9 @@ export class RewardGrantService {
     this._journalEntriesByPassport = new Map();
 
     this._receiptSequence = 0;
+    this._deferredPublishStack = [];
+    /** @type {Array<object>} */
+    this._activeSavepoints = [];
   }
 
   get catalog() {
@@ -578,6 +612,7 @@ export class RewardGrantService {
       throw new TypeError('registerPassport requires a passport object');
     }
     assertValidIdentityId(passport.passportId, 'passport', 'passport.passportId');
+    this._trackExternalObject(passport);
     ensurePassportRewardSlices(passport);
     this._registeredPassports.set(passport.passportId, passport);
     return passport;
@@ -678,6 +713,11 @@ export class RewardGrantService {
    * Never modifies combat stats.
    */
   setDisplayedTitle(passportOrId, titleId) {
+    if (isPlainObject(passportOrId)) {
+      this._trackExternalObject(passportOrId);
+    } else {
+      this._trackExternalObject(this._registeredPassports.get(passportOrId));
+    }
     const passport = isPlainObject(passportOrId)
       ? ensurePassportRewardSlices(passportOrId)
       : this._registeredPassports.get(passportOrId);
@@ -897,30 +937,40 @@ export class RewardGrantService {
       );
     }
 
-    // Prepare passport slice
-    let passport = isPlainObject(request.targetPassport)
-      ? ensurePassportRewardSlices(request.targetPassport, recipientPassportId)
-      : this._registeredPassports.get(recipientPassportId);
-    if (!passport) {
-      passport = ensurePassportRewardSlices({ passportId: recipientPassportId }, recipientPassportId);
-    }
-    this._registeredPassports.set(recipientPassportId, passport);
+    // Prepare passport slice inside a reversible savepoint so any partial delivery failure or throw rolls back cleanly
+    const internalSavepoint = this.createSavepoint({ deferPublish: true });
+    let internalCommitted = false;
+    try {
+      const existingTarget = isPlainObject(request.targetPassport)
+        ? request.targetPassport
+        : this._registeredPassports.get(recipientPassportId);
+      if (existingTarget) {
+        this._trackExternalObject(existingTarget);
+      }
+      let passport = isPlainObject(request.targetPassport)
+        ? ensurePassportRewardSlices(request.targetPassport, recipientPassportId)
+        : this._registeredPassports.get(recipientPassportId);
+      if (!passport) {
+        passport = ensurePassportRewardSlices({ passportId: recipientPassportId }, recipientPassportId);
+      }
+      this._registeredPassports.set(recipientPassportId, passport);
 
-    const nextSeq = this._receiptSequence + 1;
-    const txId =
-      transactionId ||
-      `tx_rew_${computeDeterministicHash128(`${claimKey}:${recipientPassportId}:${nextSeq}`).slice(0, 20)}`;
-    const receiptId = `rcpt_${computeDeterministicHash128(`cinder:receipt:v1:${claimKey}:${txId}`).slice(0, 22)}`;
+      const nextSeq = this._receiptSequence + 1;
+      const txId =
+        transactionId ||
+        `tx_rew_${computeDeterministicHash128(`${claimKey}:${recipientPassportId}:${nextSeq}`).slice(0, 20)}`;
+      const receiptId = `rcpt_${computeDeterministicHash128(`cinder:receipt:v1:${claimKey}:${txId}`).slice(0, 22)}`;
 
-    const trustDomain = PROVENANCE_TRUST_DOMAINS.includes(request.trustDomain)
-      ? request.trustDomain
-      : this._defaultTrustDomain;
-    if (trustDomain === 'verified' && (!isNonEmptyString(request.issuerId) || !isNonEmptyString(request.signature))) {
-      return this._failure(
-        'MISSING_VERIFIED_SIGNATURE',
-        'trustDomain="verified" requires valid server issuerId and signature'
-      );
-    }
+      const trustDomain = PROVENANCE_TRUST_DOMAINS.includes(request.trustDomain)
+        ? request.trustDomain
+        : this._defaultTrustDomain;
+      if (trustDomain === 'verified' && (!isNonEmptyString(request.issuerId) || !isNonEmptyString(request.signature))) {
+        this.rollbackToSavepoint(internalSavepoint);
+        return this._failure(
+          'MISSING_VERIFIED_SIGNATURE',
+          'trustDomain="verified" requires valid server issuerId and signature'
+        );
+      }
 
     const classification = buildRewardClassification(definition, { trustDomain });
     const category = normalizeRewardCategory(definition.category);
@@ -1039,6 +1089,7 @@ export class RewardGrantService {
     });
 
     if (!deliveryOutcome.ok) {
+      this.rollbackToSavepoint(internalSavepoint);
       return this._failure(
         deliveryOutcome.code || 'DELIVERY_FAILED',
         deliveryOutcome.message || 'Reward delivery failed; transaction rolled back without locking claimKey'
@@ -1056,6 +1107,7 @@ export class RewardGrantService {
       worldUniqueSet.add(rewardDefinitionId);
       this._claimedWorldUniquesByWorld.set(worldId, worldUniqueSet);
       if (isPlainObject(request.worldRarityState)) {
+        this._trackExternalObject(request.worldRarityState);
         if (!Array.isArray(request.worldRarityState.claimedWorldUniques)) {
           request.worldRarityState.claimedWorldUniques = [];
         }
@@ -1159,6 +1211,8 @@ export class RewardGrantService {
     this._receiptsByTransactionId.set(txId, receipt);
 
     this._emitGrantEvent(receipt, deliveryOutcome);
+    internalCommitted = true;
+    this.commitSavepoint(internalSavepoint);
 
     return deepFreeze({
       ok: true,
@@ -1175,6 +1229,11 @@ export class RewardGrantService {
       ...(deliveryOutcome.claimBoxEntry ? { claimBoxEntry: deliveryOutcome.claimBoxEntry } : {}),
       ...(deliveryOutcome.unlockRecord ? { unlockRecord: deliveryOutcome.unlockRecord } : {}),
     });
+    } finally {
+      if (!internalCommitted) {
+        this.rollbackToSavepoint(internalSavepoint);
+      }
+    }
   }
 
   /**
@@ -1614,6 +1673,9 @@ export class RewardGrantService {
       : null;
 
     if (invService && typeof invService.addItems === 'function') {
+      if (invService !== this._inventoryService) {
+        this._trackExternalInventory(invService);
+      }
       const invSpec = portableItemToInventoryEntrySpec(portableItem);
       const addRes = invService.addItems(targetActorId, [invSpec], {
         commandId: `rew_inv_${claimKey}_${recipientPassportId}`,
@@ -2064,6 +2126,12 @@ export class RewardGrantService {
     primaryReceipt,
     activeWorldAvailability = null,
   }) {
+    const rawWitnessTarget = isPlainObject(targetPassport)
+      ? targetPassport
+      : this._registeredPassports.get(recipientPassportId);
+    if (rawWitnessTarget) {
+      this._trackExternalObject(rawWitnessTarget);
+    }
     let passport = isPlainObject(targetPassport)
       ? ensurePassportRewardSlices(targetPassport, recipientPassportId)
       : this._registeredPassports.get(recipientPassportId);
@@ -2326,7 +2394,306 @@ export class RewardGrantService {
     return frozenEntry;
   }
 
+  _trackExternalObject(obj) {
+    if (!isPlainObject(obj) || this._activeSavepoints.length === 0) return;
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      const sp = this._activeSavepoints[i];
+      if (!sp.externalObjects.has(obj)) {
+        sp.externalObjects.set(obj, captureObjectState(obj));
+      }
+    }
+  }
+
+  _trackExternalInventory(inventoryService) {
+    if (
+      !inventoryService ||
+      typeof inventoryService.createSavepoint !== 'function' ||
+      typeof inventoryService.rollbackToSavepoint !== 'function' ||
+      this._activeSavepoints.length === 0
+    ) {
+      return;
+    }
+    for (let i = 0; i < this._activeSavepoints.length; i += 1) {
+      const sp = this._activeSavepoints[i];
+      if (sp.includeDependencies && !sp.externalInventories.has(inventoryService)) {
+        sp.externalInventories.set(inventoryService, inventoryService.createSavepoint(sp.childOpts));
+      }
+    }
+  }
+
+  _enqueueOrPublish(run) {
+    if (this._deferredPublishStack.length > 0) {
+      const frame = this._deferredPublishStack[this._deferredPublishStack.length - 1];
+      frame.entries.push({
+        order: frame.nextOrder ? frame.nextOrder() : frame.entries.length,
+        run,
+      });
+      return;
+    }
+    run();
+  }
+
+  _discardDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx >= 0) {
+      const removed = this._deferredPublishStack.splice(idx);
+      for (let i = 0; i < removed.length; i += 1) {
+        removed[i].released = true;
+      }
+    } else {
+      frame.released = true;
+    }
+  }
+
+  _commitDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    frame.released = true;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx < 0) return;
+    this._deferredPublishStack.splice(idx, 1);
+    if (this._deferredPublishStack.length > 0) {
+      const target = idx > 0 ? this._deferredPublishStack[idx - 1] : this._deferredPublishStack[0];
+      if (idx > 0) {
+        for (let i = 0; i < frame.entries.length; i += 1) {
+          target.entries.push(frame.entries[i]);
+        }
+      } else if (frame.entries.length > 0) {
+        target.entries.unshift(...frame.entries);
+      }
+      return;
+    }
+    if (Array.isArray(frame.sink)) {
+      for (let i = 0; i < frame.entries.length; i += 1) {
+        frame.sink.push(frame.entries[i]);
+      }
+      return;
+    }
+    for (let i = 0; i < frame.entries.length; i += 1) {
+      try {
+        frame.entries[i].run();
+      } catch (err) {
+        if (typeof frame.onError === 'function') {
+          try {
+            frame.onError(err);
+          } catch {
+            // Isolate listener error handler failures after commit
+          }
+        }
+      }
+    }
+  }
+
+  createSavepoint(options = {}) {
+    const opts = isPlainObject(options) ? options : {};
+    const includeDependencies = opts.includeDependencies !== false;
+    const deferPublish = opts.deferPublish === true;
+    const outer = this._deferredPublishStack.length > 0 ? this._deferredPublishStack[0] : null;
+    const onError = outer && outer.onError
+      ? outer.onError
+      : (typeof opts.onError === 'function' ? opts.onError : null);
+
+    let ownedSink = null;
+    let sink = outer ? outer.sink : (Array.isArray(opts.sink) ? opts.sink : null);
+    let nextOrder = outer && outer.nextOrder
+      ? outer.nextOrder
+      : (typeof opts.nextOrder === 'function' ? opts.nextOrder : null);
+    if (deferPublish && includeDependencies && !outer && !sink) {
+      ownedSink = [];
+      sink = ownedSink;
+      if (!nextOrder) {
+        let seq = 0;
+        nextOrder = () => {
+          seq += 1;
+          return seq;
+        };
+      }
+    }
+
+    let deferFrame = null;
+    if (deferPublish) {
+      deferFrame = {
+        entries: [],
+        sink,
+        nextOrder,
+        onError,
+        released: false,
+      };
+      this._deferredPublishStack.push(deferFrame);
+    }
+
+    const childOpts = deferPublish
+      ? {
+          deferPublish: true,
+          includeDependencies,
+          ...(sink ? { sink } : {}),
+          ...(nextOrder ? { nextOrder } : {}),
+          ...(onError ? { onError } : {}),
+        }
+      : { includeDependencies };
+
+    const claimedWorldUniquesByWorld = new Map();
+    for (const [wId, set] of this._claimedWorldUniquesByWorld.entries()) {
+      claimedWorldUniquesByWorld.set(wId, new Set(set));
+    }
+    const lifeKnowledgeLedger = new Map();
+    for (const [k, v] of this._lifeKnowledgeLedger.entries()) {
+      lifeKnowledgeLedger.set(k, deepCloneJson(v));
+    }
+    const discoveryCodexByPassport = new Map();
+    for (const [pId, c] of this._discoveryCodexByPassport.entries()) {
+      discoveryCodexByPassport.set(pId, deepCloneJson(c));
+    }
+    const journalEntriesByPassport = new Map();
+    for (const [pId, list] of this._journalEntriesByPassport.entries()) {
+      journalEntriesByPassport.set(pId, list.slice());
+    }
+
+    const claimBoxSp = includeDependencies && this._claimBox && typeof this._claimBox.createSavepoint === 'function'
+      ? this._claimBox.createSavepoint(childOpts)
+      : null;
+    const inventorySp = includeDependencies && this._inventoryService && typeof this._inventoryService.createSavepoint === 'function'
+      ? this._inventoryService.createSavepoint(childOpts)
+      : null;
+
+    const savepoint = {
+      worldRevision: this._worldRevision,
+      receiptSequence: this._receiptSequence,
+      worldLootAvailabilityByWorld: new Map(this._worldLootAvailabilityByWorld),
+      registeredPassports: new Map(this._registeredPassports),
+      receiptsByClaimKey: new Map(this._receiptsByClaimKey),
+      receiptsByTransactionId: new Map(this._receiptsByTransactionId),
+      claimedWorldUniquesByWorld,
+      lifeKnowledgeLedger,
+      discoveryCodexByPassport,
+      journalEntriesByPassport,
+      affixRegistryById: this._affixRegistry && this._affixRegistry._byId instanceof Map
+        ? new Map(this._affixRegistry._byId)
+        : null,
+      claimBox: claimBoxSp,
+      inventory: inventorySp,
+      includeDependencies,
+      childOpts,
+      externalObjects: new Map(),
+      externalInventories: new Map(),
+      released: false,
+      ...(deferFrame ? { deferFrame } : {}),
+      ...(ownedSink ? { ownedSink, onError, ownedSinkFlushed: false } : {}),
+    };
+    this._activeSavepoints.push(savepoint);
+    return savepoint;
+  }
+
+  rollbackToSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object') return;
+    if (!savepoint.released) {
+      const idx = this._activeSavepoints.indexOf(savepoint);
+      if (idx >= 0) {
+        const removed = this._activeSavepoints.splice(idx);
+        for (let i = 0; i < removed.length; i += 1) {
+          removed[i].released = true;
+        }
+      } else {
+        savepoint.released = true;
+      }
+    }
+    if (savepoint.deferFrame) {
+      this._discardDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink) {
+      savepoint.ownedSink.length = 0;
+      savepoint.ownedSinkFlushed = true;
+    }
+    const extInvs = Array.from(savepoint.externalInventories.entries());
+    for (let i = extInvs.length - 1; i >= 0; i -= 1) {
+      const [inv, invSp] = extInvs[i];
+      inv.rollbackToSavepoint(invSp);
+    }
+    if (savepoint.inventory && this._inventoryService && typeof this._inventoryService.rollbackToSavepoint === 'function') {
+      this._inventoryService.rollbackToSavepoint(savepoint.inventory);
+    }
+    if (savepoint.claimBox && this._claimBox && typeof this._claimBox.rollbackToSavepoint === 'function') {
+      this._claimBox.rollbackToSavepoint(savepoint.claimBox);
+    }
+    for (const [obj, entries] of savepoint.externalObjects.entries()) {
+      restoreObjectStateInPlace(obj, entries);
+    }
+    this._worldRevision = savepoint.worldRevision;
+    this._receiptSequence = savepoint.receiptSequence;
+    this._worldLootAvailabilityByWorld = new Map(savepoint.worldLootAvailabilityByWorld);
+    this._registeredPassports = new Map(savepoint.registeredPassports);
+    this._receiptsByClaimKey = new Map(savepoint.receiptsByClaimKey);
+    this._receiptsByTransactionId = new Map(savepoint.receiptsByTransactionId);
+    this._claimedWorldUniquesByWorld = new Map();
+    for (const [wId, set] of savepoint.claimedWorldUniquesByWorld.entries()) {
+      this._claimedWorldUniquesByWorld.set(wId, new Set(set));
+    }
+    this._lifeKnowledgeLedger = new Map();
+    for (const [k, v] of savepoint.lifeKnowledgeLedger.entries()) {
+      this._lifeKnowledgeLedger.set(k, deepCloneJson(v));
+    }
+    this._discoveryCodexByPassport = new Map();
+    for (const [pId, c] of savepoint.discoveryCodexByPassport.entries()) {
+      this._discoveryCodexByPassport.set(pId, deepCloneJson(c));
+    }
+    this._journalEntriesByPassport = new Map();
+    for (const [pId, list] of savepoint.journalEntriesByPassport.entries()) {
+      this._journalEntriesByPassport.set(pId, list.slice());
+    }
+    if (savepoint.affixRegistryById && this._affixRegistry && this._affixRegistry._byId instanceof Map) {
+      this._affixRegistry._byId.clear();
+      for (const [k, v] of savepoint.affixRegistryById.entries()) {
+        this._affixRegistry._byId.set(k, v);
+      }
+    }
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object' || savepoint.released) return;
+    savepoint.released = true;
+    const idx = this._activeSavepoints.indexOf(savepoint);
+    if (idx >= 0) {
+      this._activeSavepoints.splice(idx, 1);
+    }
+    if (savepoint.claimBox && this._claimBox && typeof this._claimBox.commitSavepoint === 'function') {
+      this._claimBox.commitSavepoint(savepoint.claimBox);
+    }
+    if (savepoint.inventory && this._inventoryService && typeof this._inventoryService.commitSavepoint === 'function') {
+      this._inventoryService.commitSavepoint(savepoint.inventory);
+    }
+    for (const [inv, invSp] of savepoint.externalInventories.entries()) {
+      if (typeof inv.commitSavepoint === 'function') {
+        inv.commitSavepoint(invSp);
+      }
+    }
+    if (savepoint.deferFrame) {
+      this._commitDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink && !savepoint.ownedSinkFlushed) {
+      savepoint.ownedSinkFlushed = true;
+      const queued = savepoint.ownedSink.slice().sort((a, b) => a.order - b.order);
+      savepoint.ownedSink.length = 0;
+      for (let i = 0; i < queued.length; i += 1) {
+        try {
+          queued[i].run();
+        } catch (err) {
+          if (typeof savepoint.onError === 'function') {
+            try {
+              savepoint.onError(err);
+            } catch {
+              // Isolate listener error handler failures after commit
+            }
+          }
+        }
+      }
+    }
+  }
+
   _emitGrantEvent(receipt, deliveryOutcome) {
+    this._enqueueOrPublish(() => this._publishGrantEventNow(receipt, deliveryOutcome));
+  }
+
+  _publishGrantEventNow(receipt, deliveryOutcome) {
     if (!this._eventBus || this._eventBus.disposed) return;
     const publishFn =
       typeof this._eventBus.publish === 'function' ? this._eventBus.publish.bind(this._eventBus) : null;

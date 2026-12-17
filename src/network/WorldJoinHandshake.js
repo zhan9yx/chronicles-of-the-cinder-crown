@@ -24,6 +24,7 @@ import {
   computeCanonicalStateHash,
   computeFnv1a32Hex,
 } from './WireProtocol.js';
+import { reviewHandshakeCompatibility } from './routes/RoomCapabilities.js';
 
 export const PRIVATE_OUTER_WORLD_INVITE_REQUIRED_CODE = 'PRIVATE_OUTER_WORLD_INVITE_REQUIRED';
 
@@ -71,6 +72,38 @@ export const DEFAULT_PASSPORT_ADMISSION_POLICY = Object.freeze({
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const HANDSHAKE_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const hasOwnKey = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+function inspectPlainDataShallow(value, invalidReason = 'invalid_object') {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { ok: false, reason: invalidReason };
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    return { ok: false, reason: invalidReason };
+  }
+  const keys = Reflect.ownKeys(value);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string') return { ok: false, reason: 'invalid_field_key' };
+    if (HANDSHAKE_DANGEROUS_KEYS.has(k)) return { ok: false, reason: 'dangerous_property' };
+    const desc = Object.getOwnPropertyDescriptor(value, k);
+    if (!desc) return { ok: false, reason: invalidReason };
+    if (!hasOwnKey(desc, 'value')) return { ok: false, reason: 'accessor_property' };
+    if (!desc.enumerable) return { ok: false, reason: 'non_enumerable_property' };
+  }
+  return { ok: true };
+}
+
+function readSafeOwnData(obj, key) {
+  if (!isPlainObject(obj)) return { ok: false, present: false };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { ok: true, present: false, value: undefined };
+  if (!hasOwnKey(desc, 'value') || !desc.enumerable) return { ok: false, present: true };
+  return { ok: true, present: true, value: desc.value };
 }
 
 function isNonEmptyString(value) {
@@ -527,12 +560,87 @@ export function computeSessionCombatProjection(manifestOrPassport, admissionPoli
  * }}
  */
 export function evaluateWorldJoinHandshake(context = {}) {
-  const handshake = isPlainObject(context.handshake) ? context.handshake : {};
+  const rawContext = isPlainObject(context) ? context : {};
+  const ctxGuard = inspectPlainDataShallow(rawContext, 'invalid_context');
+  if (!ctxGuard.ok) {
+    return {
+      decision: {
+        accepted: false,
+        handshakeId: 'hs_unknown',
+        code: 'POLICY_VIOLATION',
+        reason: ctxGuard.reason,
+        message: `Handshake evaluation context rejected (${ctxGuard.reason})`,
+      },
+      sanitizedManifest: null,
+      sessionProjection: null,
+      targetZonePolicy: resolveNetworkZonePolicy({ networkOnline: true }),
+    };
+  }
+  const rawHandshake = rawContext.handshake;
+  if (rawHandshake !== undefined) {
+    const hsGuard = inspectPlainDataShallow(rawHandshake, 'invalid_handshake');
+    if (!hsGuard.ok) {
+      const idField = readSafeOwnData(rawHandshake, 'handshakeId');
+      const safeId = idField.ok && isNonEmptyString(idField.value) ? idField.value.trim() : 'hs_unknown';
+      return {
+        decision: {
+          accepted: false,
+          handshakeId: safeId,
+          code: 'POLICY_VIOLATION',
+          reason: hsGuard.reason,
+          message: `Handshake payload rejected (${hsGuard.reason})`,
+        },
+        sanitizedManifest: null,
+        sessionProjection: null,
+        targetZonePolicy: resolveNetworkZonePolicy({ networkOnline: true }),
+      };
+    }
+    const wdField = readSafeOwnData(rawHandshake, 'worldDescriptor');
+    if (!wdField.ok || (wdField.present && wdField.value !== undefined && !inspectPlainDataShallow(wdField.value, 'invalid_world').ok)) {
+      const wdReason = !wdField.ok ? 'accessor_property' : inspectPlainDataShallow(wdField.value, 'invalid_world').reason;
+      const safeId = isNonEmptyString(rawHandshake.handshakeId) ? rawHandshake.handshakeId.trim() : 'hs_unknown';
+      return {
+        decision: {
+          accepted: false,
+          handshakeId: safeId,
+          code: 'POLICY_VIOLATION',
+          reason: wdReason,
+          message: `Handshake worldDescriptor rejected (${wdReason})`,
+        },
+        sanitizedManifest: null,
+        sessionProjection: null,
+        targetZonePolicy: resolveNetworkZonePolicy({ networkOnline: true }),
+      };
+    }
+  }
+  const rawHostWorld = rawContext.hostWorldDescriptor;
+  if (rawHostWorld !== undefined) {
+    const hwGuard = inspectPlainDataShallow(rawHostWorld, 'invalid_host_world');
+    if (!hwGuard.ok) {
+      const safeId = isPlainObject(rawHandshake) && isNonEmptyString(rawHandshake.handshakeId)
+        ? rawHandshake.handshakeId.trim()
+        : 'hs_unknown';
+      return {
+        decision: {
+          accepted: false,
+          handshakeId: safeId,
+          code: 'POLICY_VIOLATION',
+          reason: hwGuard.reason,
+          message: `Host worldDescriptor rejected (${hwGuard.reason})`,
+        },
+        sanitizedManifest: null,
+        sessionProjection: null,
+        targetZonePolicy: resolveNetworkZonePolicy({ networkOnline: true }),
+      };
+    }
+  }
+
+  const handshake = isPlainObject(rawHandshake) ? rawHandshake : {};
   const handshakeId = isNonEmptyString(handshake.handshakeId)
     ? handshake.handshakeId.trim()
     : 'hs_unknown';
-  const hostWorld = isPlainObject(context.hostWorldDescriptor)
-    ? context.hostWorldDescriptor
+  const hostWorld = isPlainObject(rawHostWorld)
+    ? rawHostWorld
     : createDefaultWorldDescriptor();
   const hostPolicy = normalizePassportAdmissionPolicy(
     context.hostAdmissionPolicy || handshake.admissionPolicy || DEFAULT_PASSPORT_ADMISSION_POLICY
@@ -697,19 +805,22 @@ export function evaluateWorldJoinHandshake(context = {}) {
     };
   }
 
-  // 5. Gameplay compatibility gates (rulesetHash, gameplayManifestHash, generatorVersion)
+  // 5. Gameplay, version-axis & plant_dev capability compatibility via reviewSeed (WP-20C / WP-20F)
   const clientWorld = isPlainObject(handshake.worldDescriptor) ? handshake.worldDescriptor : {};
-
+  const reviewMode = context.mode ?? 'join';
   if (
-    isNonEmptyString(clientWorld.rulesetHash) &&
-    clientWorld.rulesetHash.trim() !== hostWorld.rulesetHash
+    reviewMode === 'reconnect' &&
+    hasOwnKey(clientWorld, 'worldId') &&
+    clientWorld.worldId !== undefined &&
+    clientWorld.worldId !== hostWorld.worldId
   ) {
     return {
       decision: {
         accepted: false,
         handshakeId,
-        code: 'RULESET_MISMATCH',
-        message: `Client rulesetHash "${clientWorld.rulesetHash}" does not match host "${hostWorld.rulesetHash}"`,
+        code: 'POLICY_VIOLATION',
+        reason: 'cross_world_identity',
+        message: `Reconnect worldId "${String(clientWorld.worldId)}" does not match host "${hostWorld.worldId}"`,
       },
       sanitizedManifest: null,
       sessionProjection: null,
@@ -717,43 +828,50 @@ export function evaluateWorldJoinHandshake(context = {}) {
     };
   }
 
-  if (
-    hostPolicy.requireGameplayManifestMatch !== false &&
-    isNonEmptyString(clientWorld.gameplayManifestHash) &&
-    clientWorld.gameplayManifestHash.trim() !== hostWorld.gameplayManifestHash
-  ) {
-    return {
-      decision: {
-        accepted: false,
-        handshakeId,
-        code: 'GAMEPLAY_MANIFEST_MISMATCH',
-        message: `Client gameplayManifestHash "${clientWorld.gameplayManifestHash}" does not match host "${hostWorld.gameplayManifestHash}"`,
-      },
-      sanitizedManifest: null,
-      sessionProjection: null,
-      targetZonePolicy,
-    };
-  }
+  const compat = reviewHandshakeCompatibility({
+    mode: reviewMode,
+    handshake,
+    hostWorldDescriptor: hostWorld,
+    requireGameplayManifestMatch: hostPolicy.requireGameplayManifestMatch !== false,
+    allowVisualFallbackOnMissingCosmetic: hostPolicy.allowVisualFallbackOnMissingCosmetic !== false,
+    supportedGeneratorVersions: context.supportedGeneratorVersions,
+    supported: context.supported,
+    clientProtocolCapabilities: context.clientProtocolCapabilities,
+    hostProtocolCapabilities: context.hostProtocolCapabilities,
+    hostCapabilities: context.hostCapabilities,
+    plantDevelopment: context.plantDevelopment,
+    plantDevelopmentLocked: context.plantDevelopmentLocked,
+    protocolVersion: context.protocolVersion,
+    requirements: context.requirements,
+    available: context.available,
+  });
 
-  const supportedGen = new Set(
-    Array.isArray(context.supportedGeneratorVersions) && context.supportedGeneratorVersions.length > 0
-      ? context.supportedGeneratorVersions
-      : [hostWorld.generatorVersion]
-  );
-  if (
-    clientWorld.generatorVersion !== undefined &&
-    (!Number.isInteger(clientWorld.generatorVersion) || !supportedGen.has(clientWorld.generatorVersion))
-  ) {
+  if (!compat.ok) {
+    const code = compat.decisionCode || 'POLICY_VIOLATION';
+    const isLegacyCode =
+      code === 'RULESET_MISMATCH' ||
+      code === 'GAMEPLAY_MANIFEST_MISMATCH' ||
+      code === 'GENERATOR_VERSION_UNSUPPORTED';
+    const message =
+      code === 'RULESET_MISMATCH'
+        ? `Client rulesetHash "${String(clientWorld.rulesetHash)}" does not match host "${hostWorld.rulesetHash}"`
+        : code === 'GAMEPLAY_MANIFEST_MISMATCH'
+          ? `Client gameplayManifestHash "${String(clientWorld.gameplayManifestHash)}" does not match host "${hostWorld.gameplayManifestHash}"`
+          : code === 'GENERATOR_VERSION_UNSUPPORTED'
+            ? `Generator version "${String(clientWorld.generatorVersion)}" is unsupported by host world`
+            : `Handshake compatibility check failed (${compat.reason})`;
     return {
       decision: {
         accepted: false,
         handshakeId,
-        code: 'GENERATOR_VERSION_UNSUPPORTED',
-        message: `Generator version "${String(clientWorld.generatorVersion)}" is unsupported by host world`,
+        code,
+        ...(!isLegacyCode && compat.reason ? { reason: compat.reason } : {}),
+        message,
       },
       sanitizedManifest: null,
       sessionProjection: null,
       targetZonePolicy,
+      ...(compat.compatibility ? { compatibility: compat.compatibility } : {}),
     };
   }
 
@@ -936,6 +1054,8 @@ export function evaluateWorldJoinHandshake(context = {}) {
     sessionProjection,
     targetZonePolicy,
     outerWorldAccess,
+    compatibility: compat.compatibility,
+    plantDevelopment: compat.plantDevelopment,
   };
 }
 

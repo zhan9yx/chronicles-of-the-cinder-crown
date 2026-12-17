@@ -205,6 +205,7 @@ export class EconomyLedger {
     this._receipts = new Map();
 
     this._nextEventSeq = 0;
+    this._deferredPublishStack = [];
     this._disposed = false;
 
     if (isPlainObject(options.initialBalancesCp)) {
@@ -699,8 +700,8 @@ export class EconomyLedger {
 
     this._receipts.set(commandId, result);
 
-    if (options.suppressBusPublish !== true && this._eventBus && !this._eventBus.disposed) {
-      this._eventBus.publish(domainEvent);
+    if (options.suppressBusPublish !== true) {
+      this._publishEvent(domainEvent);
     }
 
     return result;
@@ -756,22 +757,113 @@ export class EconomyLedger {
     );
   }
 
+  _publishEvent(event) {
+    if (!this._eventBus || this._eventBus.disposed) return;
+    const run = () => {
+      if (this._eventBus && !this._eventBus.disposed) {
+        this._eventBus.publish(event);
+      }
+    };
+    if (this._deferredPublishStack.length > 0) {
+      const frame = this._deferredPublishStack[this._deferredPublishStack.length - 1];
+      frame.entries.push({
+        order: frame.nextOrder ? frame.nextOrder() : frame.entries.length,
+        run,
+      });
+      return;
+    }
+    run();
+  }
+
+  _discardDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx >= 0) {
+      const removed = this._deferredPublishStack.splice(idx);
+      for (let i = 0; i < removed.length; i += 1) {
+        removed[i].released = true;
+      }
+    } else {
+      frame.released = true;
+    }
+  }
+
+  _commitDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    frame.released = true;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx < 0) return;
+    this._deferredPublishStack.splice(idx, 1);
+    if (this._deferredPublishStack.length > 0) {
+      const target = idx > 0 ? this._deferredPublishStack[idx - 1] : this._deferredPublishStack[0];
+      if (idx > 0) {
+        for (let i = 0; i < frame.entries.length; i += 1) {
+          target.entries.push(frame.entries[i]);
+        }
+      } else if (frame.entries.length > 0) {
+        target.entries.unshift(...frame.entries);
+      }
+      return;
+    }
+    if (Array.isArray(frame.sink)) {
+      for (let i = 0; i < frame.entries.length; i += 1) {
+        frame.sink.push(frame.entries[i]);
+      }
+      return;
+    }
+    for (let i = 0; i < frame.entries.length; i += 1) {
+      try {
+        frame.entries[i].run();
+      } catch (err) {
+        if (typeof frame.onError === 'function') {
+          try {
+            frame.onError(err);
+          } catch {
+            // Isolate listener error handler failures after commit
+          }
+        }
+      }
+    }
+  }
+
   /**
-   * Internal two-phase transaction savepoint used by TransactionCoordinator so
-   * multi-service operations can roll back atomically before events escape.
+   * Internal two-phase transaction savepoint used by TransactionCoordinator and
+   * RegionActions so multi-service operations can roll back atomically before events escape.
+   *
+   * @param {{ deferPublish?: boolean, sink?: Array<object>, nextOrder?: () => number, onError?: (err: unknown) => void }} [options]
    */
-  createSavepoint() {
+  createSavepoint(options = {}) {
+    let deferFrame = null;
+    if (options && options.deferPublish === true) {
+      const outer = this._deferredPublishStack.length > 0 ? this._deferredPublishStack[0] : null;
+      deferFrame = {
+        entries: [],
+        sink: outer ? outer.sink : (Array.isArray(options.sink) ? options.sink : null),
+        nextOrder: outer && outer.nextOrder
+          ? outer.nextOrder
+          : (typeof options.nextOrder === 'function' ? options.nextOrder : null),
+        onError: outer && outer.onError
+          ? outer.onError
+          : (typeof options.onError === 'function' ? options.onError : null),
+        released: false,
+      };
+      this._deferredPublishStack.push(deferFrame);
+    }
     return {
       revision: this._revision,
       nextEventSeq: this._nextEventSeq,
       entriesLength: this._entries.length,
       balancesCp: new Map(this._balancesCp),
       receiptKeys: new Set(this._receipts.keys()),
+      ...(deferFrame ? { deferFrame } : {}),
     };
   }
 
   rollbackToSavepoint(savepoint) {
     if (!savepoint) return;
+    if (savepoint.deferFrame) {
+      this._discardDeferredFrame(savepoint.deferFrame);
+    }
     this._revision = savepoint.revision;
     this._nextEventSeq = savepoint.nextEventSeq;
     this._entries.length = savepoint.entriesLength;
@@ -781,6 +873,11 @@ export class EconomyLedger {
         this._receipts.delete(key);
       }
     }
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || !savepoint.deferFrame) return;
+    this._commitDeferredFrame(savepoint.deferFrame);
   }
 
   /**
@@ -907,6 +1004,7 @@ export class EconomyLedger {
 
   dispose() {
     this._disposed = true;
+    this._deferredPublishStack.length = 0;
     this._eventBus = null;
     this._clock = null;
   }

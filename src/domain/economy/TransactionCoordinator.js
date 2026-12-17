@@ -153,6 +153,7 @@ export class TransactionCoordinator {
 
     /** @type {Array<() => void>} */
     this._unregisters = [];
+    this._deferredPublishStack = [];
     this._disposed = false;
 
     if (isPlainObject(options.menuCatalog)) {
@@ -321,8 +322,231 @@ export class TransactionCoordinator {
 
   _publishCommittedEvents(events, options = {}) {
     if (options.suppressBusPublish === true) return;
-    if (this._eventBus && !this._eventBus.disposed && Array.isArray(events) && events.length > 0) {
-      this._eventBus.publishBatch(events);
+    if (!Array.isArray(events) || events.length === 0) return;
+    const run = () => {
+      if (this._eventBus && !this._eventBus.disposed) {
+        this._eventBus.publishBatch(events);
+      }
+    };
+    if (this._deferredPublishStack.length > 0) {
+      const frame = this._deferredPublishStack[this._deferredPublishStack.length - 1];
+      frame.entries.push({
+        order: frame.nextOrder ? frame.nextOrder() : frame.entries.length,
+        run,
+      });
+      return;
+    }
+    run();
+  }
+
+  _discardDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx >= 0) {
+      const removed = this._deferredPublishStack.splice(idx);
+      for (let i = 0; i < removed.length; i += 1) {
+        removed[i].released = true;
+      }
+    } else {
+      frame.released = true;
+    }
+  }
+
+  _commitDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    frame.released = true;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx < 0) return;
+    this._deferredPublishStack.splice(idx, 1);
+    if (this._deferredPublishStack.length > 0) {
+      const target = idx > 0 ? this._deferredPublishStack[idx - 1] : this._deferredPublishStack[0];
+      if (idx > 0) {
+        for (let i = 0; i < frame.entries.length; i += 1) {
+          target.entries.push(frame.entries[i]);
+        }
+      } else if (frame.entries.length > 0) {
+        target.entries.unshift(...frame.entries);
+      }
+      return;
+    }
+    if (Array.isArray(frame.sink)) {
+      for (let i = 0; i < frame.entries.length; i += 1) {
+        frame.sink.push(frame.entries[i]);
+      }
+      return;
+    }
+    for (let i = 0; i < frame.entries.length; i += 1) {
+      try {
+        frame.entries[i].run();
+      } catch (err) {
+        if (typeof frame.onError === 'function') {
+          try {
+            frame.onError(err);
+          } catch {
+            // Isolate listener error handler failures after commit
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Captures a lossless in-memory savepoint preserving prior idempotency caches,
+   * menu recipes, dining tables, auction lots, and (by default) ledger/inventory/equipment.
+   *
+   * @param {{ deferPublish?: boolean, includeDependencies?: boolean, sink?: Array<object>, nextOrder?: () => number, onError?: (err: unknown) => void }} [options]
+   */
+  createSavepoint(options = {}) {
+    const opts = isPlainObject(options) ? options : {};
+    const includeDependencies = opts.includeDependencies !== false;
+    const deferPublish = opts.deferPublish === true;
+    const outer = this._deferredPublishStack.length > 0 ? this._deferredPublishStack[0] : null;
+    const onError = outer && outer.onError
+      ? outer.onError
+      : (typeof opts.onError === 'function' ? opts.onError : null);
+
+    let ownedSink = null;
+    let sink = outer ? outer.sink : (Array.isArray(opts.sink) ? opts.sink : null);
+    let nextOrder = outer && outer.nextOrder
+      ? outer.nextOrder
+      : (typeof opts.nextOrder === 'function' ? opts.nextOrder : null);
+    if (deferPublish && includeDependencies && !outer && !sink) {
+      ownedSink = [];
+      sink = ownedSink;
+      if (!nextOrder) {
+        let seq = 0;
+        nextOrder = () => {
+          seq += 1;
+          return seq;
+        };
+      }
+    }
+
+    let deferFrame = null;
+    if (deferPublish) {
+      deferFrame = {
+        entries: [],
+        sink,
+        nextOrder,
+        onError,
+        released: false,
+      };
+      this._deferredPublishStack.push(deferFrame);
+    }
+
+    const childOpts = deferPublish
+      ? {
+          deferPublish: true,
+          ...(sink ? { sink } : {}),
+          ...(nextOrder ? { nextOrder } : {}),
+          ...(onError ? { onError } : {}),
+        }
+      : {};
+
+    const menuRecipes = new Map();
+    for (const [k, v] of this._menuRecipes.entries()) {
+      menuRecipes.set(k, deepClonePlain(v));
+    }
+    const diningTables = new Map();
+    for (const [k, v] of this._diningTables.entries()) {
+      diningTables.set(k, deepClonePlain(v));
+    }
+    const auctionLots = new Map();
+    for (const [k, v] of this._auctionLots.entries()) {
+      auctionLots.set(k, deepClonePlain(v));
+    }
+
+    const ledgerSp = includeDependencies && typeof this._ledger.createSavepoint === 'function'
+      ? this._ledger.createSavepoint(childOpts)
+      : null;
+    const inventorySp = includeDependencies && typeof this._inventory.createSavepoint === 'function'
+      ? this._inventory.createSavepoint(childOpts)
+      : null;
+    const equipmentSp = includeDependencies && this._equipment && typeof this._equipment.createSavepoint === 'function'
+      ? this._equipment.createSavepoint(childOpts)
+      : null;
+
+    return {
+      menuRecipes,
+      diningTables,
+      auctionLots,
+      tradeReceipts: new Map(this._tradeReceipts),
+      mealReceipts: new Map(this._mealReceipts),
+      auctionReceipts: new Map(this._auctionReceipts),
+      ledger: ledgerSp,
+      inventory: inventorySp,
+      equipment: equipmentSp,
+      ...(deferFrame ? { deferFrame } : {}),
+      ...(ownedSink ? { ownedSink, onError, ownedSinkFlushed: false } : {}),
+    };
+  }
+
+  rollbackToSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object') return;
+    if (savepoint.deferFrame) {
+      this._discardDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink) {
+      savepoint.ownedSink.length = 0;
+      savepoint.ownedSinkFlushed = true;
+    }
+    if (savepoint.equipment && this._equipment && typeof this._equipment.rollbackToSavepoint === 'function') {
+      this._equipment.rollbackToSavepoint(savepoint.equipment);
+    }
+    if (savepoint.inventory && typeof this._inventory.rollbackToSavepoint === 'function') {
+      this._inventory.rollbackToSavepoint(savepoint.inventory);
+    }
+    if (savepoint.ledger && typeof this._ledger.rollbackToSavepoint === 'function') {
+      this._ledger.rollbackToSavepoint(savepoint.ledger);
+    }
+    this._menuRecipes = new Map();
+    for (const [k, v] of savepoint.menuRecipes.entries()) {
+      this._menuRecipes.set(k, deepClonePlain(v));
+    }
+    this._diningTables = new Map();
+    for (const [k, v] of savepoint.diningTables.entries()) {
+      this._diningTables.set(k, deepClonePlain(v));
+    }
+    this._auctionLots = new Map();
+    for (const [k, v] of savepoint.auctionLots.entries()) {
+      this._auctionLots.set(k, deepClonePlain(v));
+    }
+    this._tradeReceipts = new Map(savepoint.tradeReceipts);
+    this._mealReceipts = new Map(savepoint.mealReceipts);
+    this._auctionReceipts = new Map(savepoint.auctionReceipts);
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object') return;
+    if (savepoint.ledger && typeof this._ledger.commitSavepoint === 'function') {
+      this._ledger.commitSavepoint(savepoint.ledger);
+    }
+    if (savepoint.inventory && typeof this._inventory.commitSavepoint === 'function') {
+      this._inventory.commitSavepoint(savepoint.inventory);
+    }
+    if (savepoint.equipment && this._equipment && typeof this._equipment.commitSavepoint === 'function') {
+      this._equipment.commitSavepoint(savepoint.equipment);
+    }
+    if (savepoint.deferFrame) {
+      this._commitDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink && !savepoint.ownedSinkFlushed) {
+      savepoint.ownedSinkFlushed = true;
+      const queued = savepoint.ownedSink.slice().sort((a, b) => a.order - b.order);
+      savepoint.ownedSink.length = 0;
+      for (let i = 0; i < queued.length; i += 1) {
+        try {
+          queued[i].run();
+        } catch (err) {
+          if (typeof savepoint.onError === 'function') {
+            try {
+              savepoint.onError(err);
+            } catch {
+              // Isolate listener error handler failures after commit
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1368,6 +1592,7 @@ export class TransactionCoordinator {
       fn();
     }
     this._unregisters.length = 0;
+    this._deferredPublishStack.length = 0;
     this._eventBus = null;
   }
 }

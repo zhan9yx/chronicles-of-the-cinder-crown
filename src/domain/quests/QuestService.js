@@ -450,6 +450,7 @@ export class QuestService {
 
     this._worldFlags = isPlainObject(options.worldFlags) ? { ...options.worldFlags } : {};
     this._rewardGrantLedger = [];
+    this._deferredPublishStack = [];
     this._disposed = false;
 
     if (Array.isArray(options.quests)) {
@@ -605,7 +606,7 @@ export class QuestService {
     };
   }
 
-  _publishDirectEvents(events) {
+  _publishDirectEventsNow(events) {
     if (!this._eventBus || this._eventBus.disposed || !Array.isArray(events) || events.length === 0) {
       return;
     }
@@ -614,6 +615,73 @@ export class QuestService {
     } else if (typeof this._eventBus.publish === 'function') {
       for (const ev of events) {
         this._eventBus.publish(ev);
+      }
+    }
+  }
+
+  _publishDirectEvents(events) {
+    if (!Array.isArray(events) || events.length === 0) {
+      return;
+    }
+    const run = () => this._publishDirectEventsNow(events);
+    if (this._deferredPublishStack.length > 0) {
+      const frame = this._deferredPublishStack[this._deferredPublishStack.length - 1];
+      frame.entries.push({
+        order: frame.nextOrder ? frame.nextOrder() : frame.entries.length,
+        run
+      });
+      return;
+    }
+    run();
+  }
+
+  _discardDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx >= 0) {
+      const removed = this._deferredPublishStack.splice(idx);
+      for (let i = 0; i < removed.length; i += 1) {
+        removed[i].released = true;
+      }
+    } else {
+      frame.released = true;
+    }
+  }
+
+  _commitDeferredFrame(frame) {
+    if (!frame || frame.released) return;
+    frame.released = true;
+    const idx = this._deferredPublishStack.indexOf(frame);
+    if (idx < 0) return;
+    this._deferredPublishStack.splice(idx, 1);
+    if (this._deferredPublishStack.length > 0) {
+      const target = idx > 0 ? this._deferredPublishStack[idx - 1] : this._deferredPublishStack[0];
+      if (idx > 0) {
+        for (let i = 0; i < frame.entries.length; i += 1) {
+          target.entries.push(frame.entries[i]);
+        }
+      } else if (frame.entries.length > 0) {
+        target.entries.unshift(...frame.entries);
+      }
+      return;
+    }
+    if (Array.isArray(frame.sink)) {
+      for (let i = 0; i < frame.entries.length; i += 1) {
+        frame.sink.push(frame.entries[i]);
+      }
+      return;
+    }
+    for (let i = 0; i < frame.entries.length; i += 1) {
+      try {
+        frame.entries[i].run();
+      } catch (err) {
+        if (typeof frame.onError === 'function') {
+          try {
+            frame.onError(err);
+          } catch {
+            // Isolate listener error handler failures after commit
+          }
+        }
       }
     }
   }
@@ -1477,7 +1545,15 @@ export class QuestService {
     };
 
     const candidateRev = this.getRevision() + 1;
+    const turnInSavepoint = this.createSavepoint({ deferPublish: true });
+    let turnInCommitted = false;
+    const abortTurnIn = (failResult) => {
+      this.rollbackToSavepoint(turnInSavepoint);
+      if (commandId) this._commandReceipts.set(commandId, failResult);
+      return failResult;
+    };
 
+    try {
     // -------------------------------------------------------------------------
     // STEP 1 (P0-4 Atomic Settlement BEFORE Lock): Settle RareCatalog rewards
     // -------------------------------------------------------------------------
@@ -1486,13 +1562,13 @@ export class QuestService {
 
     if (combinedRareRewards.length > 0 && this._rewardGrantService) {
       if (!effectiveWorldId) {
-        const fail = this._makeFailureResult(
-          generatedCommandId,
-          'MISSING_WORLD_ID',
-          '结算稀有任务奖励需要有效的 worldId。'
+        return abortTurnIn(
+          this._makeFailureResult(
+            generatedCommandId,
+            'MISSING_WORLD_ID',
+            '结算稀有任务奖励需要有效的 worldId。'
+          )
         );
-        if (commandId) this._commandReceipts.set(commandId, fail);
-        return fail;
       }
 
       const partyParticipants = Array.isArray(payload.partyParticipantPassportIds)
@@ -1528,13 +1604,13 @@ export class QuestService {
             transactionId: `${generatedCommandId}_${rr.rewardSlotId}`
           });
           if (!partyOut.ok) {
-            const fail = this._makeFailureResult(
-              generatedCommandId,
-              partyOut.code || 'RARE_REWARD_GRANT_FAILED',
-              partyOut.message || '稀有奖励多人结算未通过，已回滚领奖锁。'
+            return abortTurnIn(
+              this._makeFailureResult(
+                generatedCommandId,
+                partyOut.code || 'RARE_REWARD_GRANT_FAILED',
+                partyOut.message || '稀有奖励多人结算未通过，已回滚领奖锁。'
+              )
             );
-            if (commandId) this._commandReceipts.set(commandId, fail);
-            return fail;
           }
           partyOutcomeSummaries.push(partyOut);
           if (partyOut.primaryOutcome?.receipt) {
@@ -1547,13 +1623,13 @@ export class QuestService {
           }
         } else {
           if (!recipientPassportId) {
-            const fail = this._makeFailureResult(
-              generatedCommandId,
-              'MISSING_PASSPORT_ID',
-              '结算稀有任务奖励需要有效的 recipientPassportId。'
+            return abortTurnIn(
+              this._makeFailureResult(
+                generatedCommandId,
+                'MISSING_PASSPORT_ID',
+                '结算稀有任务奖励需要有效的 recipientPassportId。'
+              )
             );
-            if (commandId) this._commandReceipts.set(commandId, fail);
-            return fail;
           }
           const grantOut = this._rewardGrantService.grant({
             worldId: effectiveWorldId,
@@ -1582,14 +1658,14 @@ export class QuestService {
             transactionId: `${generatedCommandId}_${rr.rewardSlotId}`
           });
           if (!grantOut.ok) {
-            const fail = this._makeFailureResult(
-              generatedCommandId,
-              grantOut.code || 'RARE_REWARD_GRANT_FAILED',
-              grantOut.message || '稀有奖励结算未通过，已回滚领奖锁。',
-              grantOut.details
+            return abortTurnIn(
+              this._makeFailureResult(
+                generatedCommandId,
+                grantOut.code || 'RARE_REWARD_GRANT_FAILED',
+                grantOut.message || '稀有奖励结算未通过，已回滚领奖锁。',
+                grantOut.details
+              )
             );
-            if (commandId) this._commandReceipts.set(commandId, fail);
-            return fail;
           }
           if (grantOut.receipt) {
             rewardReceipts.push(grantOut.receipt);
@@ -1660,13 +1736,13 @@ export class QuestService {
             });
             claimBoxDeliveries.push(cbOut.entry);
           } else {
-            const fail = this._makeFailureResult(
-              generatedCommandId,
-              addRes.code || 'INVENTORY_SETTLEMENT_FAILED',
-              addRes.reason || '背包已满且未配置持久领取箱，已拦截领奖锁以防丢物。'
+            return abortTurnIn(
+              this._makeFailureResult(
+                generatedCommandId,
+                addRes.code || 'INVENTORY_SETTLEMENT_FAILED',
+                addRes.reason || '背包已满且未配置持久领取箱，已拦截领奖锁以防丢物。'
+              )
             );
-            if (commandId) this._commandReceipts.set(commandId, fail);
-            return fail;
           }
         }
       }
@@ -1677,13 +1753,13 @@ export class QuestService {
           commandId: `${generatedCommandId}_stack_items`
         });
         if (!stackAddRes.ok) {
-          const fail = this._makeFailureResult(
-            generatedCommandId,
-            stackAddRes.code || 'INVENTORY_SETTLEMENT_FAILED',
-            stackAddRes.reason || '任务普通物品入包失败，未锁定任务领奖状态。'
+          return abortTurnIn(
+            this._makeFailureResult(
+              generatedCommandId,
+              stackAddRes.code || 'INVENTORY_SETTLEMENT_FAILED',
+              stackAddRes.reason || '任务普通物品入包失败，未锁定任务领奖状态。'
+            )
           );
-          if (commandId) this._commandReceipts.set(commandId, fail);
-          return fail;
         }
       }
     }
@@ -1759,23 +1835,23 @@ export class QuestService {
           })
         );
       } catch (err) {
-        const fail = this._makeFailureResult(
-          generatedCommandId,
-          'REWARD_SETTLEMENT_FAILED',
-          err instanceof Error ? err.message : '任务奖励外部结算异常，未锁定任务领奖状态。'
+        return abortTurnIn(
+          this._makeFailureResult(
+            generatedCommandId,
+            'REWARD_SETTLEMENT_FAILED',
+            err instanceof Error ? err.message : '任务奖励外部结算异常，未锁定任务领奖状态。'
+          )
         );
-        if (commandId) this._commandReceipts.set(commandId, fail);
-        return fail;
       }
 
       if (isPlainObject(dispatchOutcome) && dispatchOutcome.ok === false) {
-        const fail = this._makeFailureResult(
-          generatedCommandId,
-          dispatchOutcome.code || 'REWARD_SETTLEMENT_FAILED',
-          dispatchOutcome.message || '任务奖励外部结算被拒绝，未锁定任务领奖状态。'
+        return abortTurnIn(
+          this._makeFailureResult(
+            generatedCommandId,
+            dispatchOutcome.code || 'REWARD_SETTLEMENT_FAILED',
+            dispatchOutcome.message || '任务奖励外部结算被拒绝，未锁定任务领奖状态。'
+          )
         );
-        if (commandId) this._commandReceipts.set(commandId, fail);
-        return fail;
       }
     }
 
@@ -1881,7 +1957,205 @@ export class QuestService {
     if (!viaCommandBus) {
       this._publishDirectEvents(result.events);
     }
+    turnInCommitted = true;
+    this.commitSavepoint(turnInSavepoint);
     return result;
+    } finally {
+      if (!turnInCommitted) {
+        this.rollbackToSavepoint(turnInSavepoint);
+      }
+    }
+  }
+
+  /**
+   * Captures a lossless in-memory savepoint preserving prior command receipts,
+   * processed event IDs, claim locks, reward ledger, journal, world flags, sequences,
+   * and (by default) wired reward/claimBox/inventory dependencies.
+   *
+   * @param {{ deferPublish?: boolean, includeDependencies?: boolean, sink?: Array<object>, nextOrder?: () => number, onError?: (err: unknown) => void }} [options]
+   */
+  createSavepoint(options = {}) {
+    const opts = isPlainObject(options) ? options : {};
+    const includeDependencies = opts.includeDependencies !== false;
+    const deferPublish = opts.deferPublish === true;
+    const outer = this._deferredPublishStack.length > 0 ? this._deferredPublishStack[0] : null;
+    const onError = outer && outer.onError
+      ? outer.onError
+      : (typeof opts.onError === 'function' ? opts.onError : null);
+
+    let ownedSink = null;
+    let sink = outer ? outer.sink : (Array.isArray(opts.sink) ? opts.sink : null);
+    let nextOrder = outer && outer.nextOrder
+      ? outer.nextOrder
+      : (typeof opts.nextOrder === 'function' ? opts.nextOrder : null);
+    if (deferPublish && includeDependencies && !outer && !sink) {
+      ownedSink = [];
+      sink = ownedSink;
+      if (!nextOrder) {
+        let seq = 0;
+        nextOrder = () => {
+          seq += 1;
+          return seq;
+        };
+      }
+    }
+
+    let deferFrame = null;
+    if (deferPublish) {
+      deferFrame = {
+        entries: [],
+        sink,
+        nextOrder,
+        onError,
+        released: false
+      };
+      this._deferredPublishStack.push(deferFrame);
+    }
+
+    const childOpts = deferPublish
+      ? {
+          deferPublish: true,
+          includeDependencies,
+          ...(sink ? { sink } : {}),
+          ...(nextOrder ? { nextOrder } : {}),
+          ...(onError ? { onError } : {})
+        }
+      : { includeDependencies };
+
+    const questStates = new Map();
+    for (const [qId, st] of this._questStates.entries()) {
+      questStates.set(qId, deepCloneJson(st));
+    }
+    const claimedRewardLocks = new Map();
+    for (const [k, v] of this._claimedRewardLocks.entries()) {
+      claimedRewardLocks.set(k, deepCloneJson(v));
+    }
+    const scopedClaimKeyLocks = new Map();
+    for (const [k, v] of this._scopedClaimKeyLocks.entries()) {
+      scopedClaimKeyLocks.set(k, deepCloneJson(v));
+    }
+    const journalRows = [];
+    for (const [k, v] of this.journal.rows.entries()) {
+      journalRows.push([k, structuredClone(v)]);
+    }
+
+    const rewardGrantSp = includeDependencies && this._rewardGrantService && typeof this._rewardGrantService.createSavepoint === 'function'
+      ? this._rewardGrantService.createSavepoint(childOpts)
+      : null;
+    const shareClaimBox = Boolean(rewardGrantSp && this._claimBoxService === this._rewardGrantService.claimBoxService);
+    const claimBoxSp = includeDependencies && !shareClaimBox && this._claimBoxService && typeof this._claimBoxService.createSavepoint === 'function'
+      ? this._claimBoxService.createSavepoint(childOpts)
+      : null;
+    const shareInventory = Boolean(rewardGrantSp && this._inventoryService === this._rewardGrantService._inventoryService);
+    const inventorySp = includeDependencies && !shareInventory && this._inventoryService && typeof this._inventoryService.createSavepoint === 'function'
+      ? this._inventoryService.createSavepoint(childOpts)
+      : null;
+
+    return {
+      revision: this._revision,
+      eventSequence: this._eventSequence,
+      definitions: new Map(this._definitions),
+      questStates,
+      journal: {
+        rows: journalRows,
+        archive: structuredClone(this.journal.archive),
+        trackedQuestId: this.journal.trackedQuestId
+      },
+      claimedRewardLocks,
+      scopedClaimKeyLocks,
+      commandReceipts: new Map(this._commandReceipts),
+      processedEventIds: new Set(this._processedEventIds),
+      worldFlags: { ...this._worldFlags },
+      rewardGrantLedgerLength: this._rewardGrantLedger.length,
+      rewardGrant: rewardGrantSp,
+      claimBox: claimBoxSp,
+      inventory: inventorySp,
+      released: false,
+      ...(deferFrame ? { deferFrame } : {}),
+      ...(ownedSink ? { ownedSink, onError, ownedSinkFlushed: false } : {})
+    };
+  }
+
+  rollbackToSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object') return;
+    if (savepoint.deferFrame) {
+      this._discardDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink) {
+      savepoint.ownedSink.length = 0;
+      savepoint.ownedSinkFlushed = true;
+    }
+    if (savepoint.inventory && this._inventoryService && typeof this._inventoryService.rollbackToSavepoint === 'function') {
+      this._inventoryService.rollbackToSavepoint(savepoint.inventory);
+    }
+    if (savepoint.claimBox && this._claimBoxService && typeof this._claimBoxService.rollbackToSavepoint === 'function') {
+      this._claimBoxService.rollbackToSavepoint(savepoint.claimBox);
+    }
+    if (savepoint.rewardGrant && this._rewardGrantService && typeof this._rewardGrantService.rollbackToSavepoint === 'function') {
+      this._rewardGrantService.rollbackToSavepoint(savepoint.rewardGrant);
+    }
+    savepoint.released = true;
+    this._revision = savepoint.revision;
+    this._eventSequence = savepoint.eventSequence;
+    this._definitions = new Map(savepoint.definitions);
+    this._questStates = new Map();
+    for (const [qId, st] of savepoint.questStates.entries()) {
+      this._questStates.set(qId, deepCloneJson(st));
+    }
+    this.journal.rows = new Map();
+    for (let i = 0; i < savepoint.journal.rows.length; i += 1) {
+      const [k, v] = savepoint.journal.rows[i];
+      this.journal.rows.set(k, structuredClone(v));
+    }
+    this.journal.archive = structuredClone(savepoint.journal.archive);
+    this.journal.trackedQuestId = savepoint.journal.trackedQuestId;
+    this._claimedRewardLocks = new Map();
+    for (const [k, v] of savepoint.claimedRewardLocks.entries()) {
+      this._claimedRewardLocks.set(k, deepCloneJson(v));
+    }
+    this._scopedClaimKeyLocks = new Map();
+    for (const [k, v] of savepoint.scopedClaimKeyLocks.entries()) {
+      this._scopedClaimKeyLocks.set(k, deepCloneJson(v));
+    }
+    this._commandReceipts = new Map(savepoint.commandReceipts);
+    this._processedEventIds = new Set(savepoint.processedEventIds);
+    this._worldFlags = { ...savepoint.worldFlags };
+    this._rewardGrantLedger.length = savepoint.rewardGrantLedgerLength;
+  }
+
+  commitSavepoint(savepoint) {
+    if (!savepoint || typeof savepoint !== 'object' || savepoint.released) return;
+    savepoint.released = true;
+    if (savepoint.rewardGrant && this._rewardGrantService && typeof this._rewardGrantService.commitSavepoint === 'function') {
+      this._rewardGrantService.commitSavepoint(savepoint.rewardGrant);
+    }
+    if (savepoint.claimBox && this._claimBoxService && typeof this._claimBoxService.commitSavepoint === 'function') {
+      this._claimBoxService.commitSavepoint(savepoint.claimBox);
+    }
+    if (savepoint.inventory && this._inventoryService && typeof this._inventoryService.commitSavepoint === 'function') {
+      this._inventoryService.commitSavepoint(savepoint.inventory);
+    }
+    if (savepoint.deferFrame) {
+      this._commitDeferredFrame(savepoint.deferFrame);
+    }
+    if (savepoint.ownedSink && !savepoint.ownedSinkFlushed) {
+      savepoint.ownedSinkFlushed = true;
+      const queued = savepoint.ownedSink.slice().sort((a, b) => a.order - b.order);
+      savepoint.ownedSink.length = 0;
+      for (let i = 0; i < queued.length; i += 1) {
+        try {
+          queued[i].run();
+        } catch (err) {
+          if (typeof savepoint.onError === 'function') {
+            try {
+              savepoint.onError(err);
+            } catch {
+              // Isolate listener error handler failures after commit
+            }
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -2005,6 +2279,7 @@ export class QuestService {
       this._eventBus.unsubscribeByOwner(this._ownerTag);
     }
     this._commandReceipts.clear();
+    this._deferredPublishStack.length = 0;
   }
 }
 
