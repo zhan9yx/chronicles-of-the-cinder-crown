@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B14",
+  "generatedAt": "2026-12-17T05:40:09.928Z",
+  "entries": [
+    {
+      "id": "c5_rur_lakeside_angler_net_boathouse",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "bytes": 38026,
+      "sha256": "7926b0e6c49b838bfefdb07e44db71814dbf0e75ab427276e632e95c73e60483"
+    },
+    {
+      "id": "c5_rur_orchard_cider_press_barn",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "bytes": 35421,
+      "sha256": "d273685c7d2a6f0be2ba283bef4b15dd77e8d1ac9237050e8a37f03f969899a0"
+    },
+    {
+      "id": "c5_rur_waterwheel_grain_mill",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "bytes": 31665,
+      "sha256": "b0a30cbfad79e94e14b6f6bb42e76b9d88be2f0da0ca84acbd60c001ff0b17ab"
+    },
+    {
+      "id": "c7_town_defense_barbican_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_barbican_t2.js",
+      "bytes": 32023,
+      "sha256": "e9f0306ecdbcceb85fa58f8dff37b44b7c29f66332e26457dcd344a6ad7483ca"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B23",
+  "generatedAt": "2026-12-17T04:29:06.801Z",
+  "entries": [
+    {
+      "id": "c6_guild_adventurer_mess_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_adventurer_mess_hall.js",
+      "bytes": 30593,
+      "sha256": "c0355af8a5470ea9e380e08979a207f3bfc896c77f2a07ad714376296d4de6a6"
+    },
+    {
+      "id": "c6_guild_appraisal_counter_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_appraisal_counter_hall.js",
+      "bytes": 31522,
+      "sha256": "aa2ddfbfc291edcb148825896941617c6687fac10eb0a697a335b83f8d442aa5"
+    },
+    {
+      "id": "c6_guild_belltower_sentry_post",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_belltower_sentry_post.js",
+      "bytes": 38351,
+      "sha256": "d0e9a330db9251d3a1620d64896cc1f3d829f85e36274bba078a139d56571332"
+    },
+    {
+      "id": "c6_guild_bounty_board_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js",
+      "bytes": 28872,
+      "sha256": "8ee7ace6698d02163c4582cfb235ddbe873edd13f490c94a773244f87520b2ee"
+    }
+  ]
+}

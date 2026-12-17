@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B07",
+  "generatedAt": "2026-12-17T05:39:14.271Z",
+  "entries": [
+    {
+      "id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "packId": "pack_c3_culture_greyharbor_south",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "bytes": 33632,
+      "sha256": "fc973d16fadb9d4451648b2e3b56efd546c81139cad162b1eac83049cd7e7638"
+    },
+    {
+      "id": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "packId": "pack_c3_culture_pelagic_eight_isles",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/p3b_c3_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "bytes": 34938,
+      "sha256": "7587dfa284baf77c83ca273dafeff0129b53d6b71b77f5172d9deb615a5c799a"
+    },
+    {
+      "id": "c4_as_lab_starfall_resonator_vault",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_lab_starfall_resonator_vault.js",
+      "bytes": 33026,
+      "sha256": "2f2d126b4bf8c32f71f08ec6ae3689cc05b75df6ece42014a95bd148735a1c6e"
+    },
+    {
+      "id": "c4_cw_bld_grand_brass_orrery_rotunda",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_bld_grand_brass_orrery_rotunda.js",
+      "bytes": 39205,
+      "sha256": "d11c54b3520935396543bda841340dc5da7ef6b10e756702d1bf08d7c46313b8"
+    }
+  ]
+}

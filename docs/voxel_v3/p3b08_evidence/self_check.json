@@ -1,0 +1,182 @@
+{
+  "wave": "P3B08",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_run_rusted_winch_gatehouse",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_rusted_winch_gatehouse.js",
+      "bytes": 28765,
+      "sha256": "53bb3bd8f4fdad0425e24b131a98a2209958d1aef4832bdaf8a4fe4ac2f378c2",
+      "lod0": {
+        "vertices": 126640,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63664,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_pendulum_chronometer_bellhouse.js",
+      "bytes": 36223,
+      "sha256": "832831394a2d91cfbf8c09392aa31ae0dcfa115c9d71e129fe176ea092cdeb1e",
+      "lod0": {
+        "vertices": 168332,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 84308,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "text",
+          "light",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_spring_bunting_gate",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_spring_bunting_gate.js",
+      "bytes": 26675,
+      "sha256": "3c536d8e214f6be4f5d031762353bf007bb30c9f2b44961bbab1518672dabb15",
+      "lod0": {
+        "vertices": 47680,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 25864,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 1,
+        "clothParts": 8,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_frm_timber_water_windmill",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_timber_water_windmill.js",
+      "bytes": 33346,
+      "sha256": "250454f4d864ba7846ce7b8f3815e32a0b409b1f7f3a6d21df700bcc4c7b1b38",
+      "lod0": {
+        "vertices": 62008,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 42064,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "owner": "neon04"
+    }
+  ]
+}

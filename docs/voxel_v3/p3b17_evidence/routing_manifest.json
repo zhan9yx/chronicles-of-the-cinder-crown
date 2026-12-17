@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B17",
+  "generatedAt": "2026-12-17T05:40:33.456Z",
+  "entries": [
+    {
+      "id": "c10_rdw_roadwatch_timber_lookout",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_roadwatch_timber_lookout.js",
+      "bytes": 35774,
+      "sha256": "402e6933c98080a25f80b24270f42121e92ca0bc3c16a51ba5bb79044de05293"
+    },
+    {
+      "id": "c10_rdw_stream_timber_waterwheel",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_stream_timber_waterwheel.js",
+      "bytes": 32600,
+      "sha256": "a53b586080cc700f5be6478a8b5a05e7394630815917a1b3efabefe6f2bcb422"
+    },
+    {
+      "id": "c11_mch_fruitwood_cured_smokehouse",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_fruitwood_cured_smokehouse.js",
+      "bytes": 41344,
+      "sha256": "c34f682642bd17f221fe9c4c1ae33d4485a81f141a2234e0e3a4076761bb2aaa"
+    },
+    {
+      "id": "c11_mch_twin_granite_stone_mill",
+      "packId": "pack_c11_artisan_workshops_and_machines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/artisan_workshops_and_machines/p3b_c11_mch_twin_granite_stone_mill.js",
+      "bytes": 32392,
+      "sha256": "7d72007df94a4cba580f7cf007758b10e507f2902e453c308d00d04e15605f0d"
+    }
+  ]
+}

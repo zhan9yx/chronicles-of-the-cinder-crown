@@ -1,0 +1,186 @@
+{
+  "wave": "P3B23",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_adventurer_mess_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_adventurer_mess_hall.js",
+      "bytes": 30593,
+      "sha256": "c0355af8a5470ea9e380e08979a207f3bfc896c77f2a07ad714376296d4de6a6",
+      "lod0": {
+        "vertices": 47220,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 27448,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "station",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_appraisal_counter_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_appraisal_counter_hall.js",
+      "bytes": 31522,
+      "sha256": "aa2ddfbfc291edcb148825896941617c6687fac10eb0a697a335b83f8d442aa5",
+      "lod0": {
+        "vertices": 117712,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 68424,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_belltower_sentry_post",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_belltower_sentry_post.js",
+      "bytes": 38351,
+      "sha256": "d0e9a330db9251d3a1620d64896cc1f3d829f85e36274bba078a139d56571332",
+      "lod0": {
+        "vertices": 207328,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 49360,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "station",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 13,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2,
+          6.24
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_bounty_board_hall",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_bounty_board_hall.js",
+      "bytes": 28872,
+      "sha256": "8ee7ace6698d02163c4582cfb235ddbe873edd13f490c94a773244f87520b2ee",
+      "lod0": {
+        "vertices": 152632,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 80256,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "text",
+          "clue",
+          "light",
+          "station",
+          "rest"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04"
+    }
+  ]
+}

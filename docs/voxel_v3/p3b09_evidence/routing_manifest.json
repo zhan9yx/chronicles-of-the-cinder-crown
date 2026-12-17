@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B09",
+  "generatedAt": "2026-12-17T05:39:30.187Z",
+  "entries": [
+    {
+      "id": "c10_frm_tool_thatch_shed",
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_tool_thatch_shed.js",
+      "bytes": 31836,
+      "sha256": "c80905e51e4e29e35fd0d895e6a923f5a165e0249b2be1cec4582acbcdf030d4"
+    },
+    {
+      "id": "c10_run_castle_turret_ruin",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "bytes": 28237,
+      "sha256": "6a2c6dc9280e348e19e374e5c06f1d60e4c8fd8585e328741b4bab1fd7cd2c20"
+    },
+    {
+      "id": "c10_run_dwarven_furnace_ruin",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "bytes": 31451,
+      "sha256": "786546974b5d4258bf40fe3dcfb129306422bf05ae46c496fb081ec52678737b"
+    },
+    {
+      "id": "c10_run_summit_brass_observatory",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "bytes": 30587,
+      "sha256": "a1bbdd2e9d0150f6432a1acd50e3fff0d5fa0218ff63b3cd4bcecc58e1ac784d"
+    }
+  ]
+}

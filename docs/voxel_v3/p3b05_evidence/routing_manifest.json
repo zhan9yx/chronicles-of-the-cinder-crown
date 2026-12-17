@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B05",
+  "generatedAt": "2026-12-17T03:30:49.955Z",
+  "entries": [
+    {
+      "id": "c3_eb_bld_canopy_herb_tea_house",
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+      "bytes": 35741,
+      "sha256": "5a971de1a28f68c2beb6ca7ea1e305270cc678821910969bcd43f3da5b8ed3ce"
+    },
+    {
+      "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "bytes": 22815,
+      "sha256": "ec95215ecc5bb4b4464ee23a9c6ac45657ae5da82417499491b9e661be74fc21"
+    },
+    {
+      "id": "c3_ms_bld_griffin_chancery_manor",
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_griffin_chancery_manor.js",
+      "bytes": 33747,
+      "sha256": "35ce93d82d6d1702a5f56310a217874b3ed2c0e63ce38db234e6751e14427b6f"
+    },
+    {
+      "id": "c4_it_bld_frostpass_portcullis_tollgate",
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "bytes": 31054,
+      "sha256": "3c60c13cb085b58460e71fbaee74c32aa8be7f3c9ee8c3e1740af9640060c9f2"
+    }
+  ]
+}

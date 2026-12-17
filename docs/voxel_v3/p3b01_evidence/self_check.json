@@ -1,0 +1,184 @@
+{
+  "wave": "P3B01",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_shop_brocade_tailor_atelier",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_brocade_tailor_atelier.js",
+      "bytes": 28163,
+      "sha256": "3a30dcb753d1c1aa4e608cc59bd3a46b63e296fb375f8d018c8ef852e6e188bb",
+      "lod0": {
+        "vertices": 90700,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 49896,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "control",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.6
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_gnome_cogwheel_horology",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+      "bytes": 29538,
+      "sha256": "4a163d352a8b29577c89dcd3558e967d1a48932f51b62b556d95f5d24c1d599c",
+      "lod0": {
+        "vertices": 79968,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 43712,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 2,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_brocade_silk_couture_atelier",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js",
+      "bytes": 33710,
+      "sha256": "6d107a8818a94b01c44359d03ddba222aebe3523ef8f590b76a4350114d21d66",
+      "lod0": {
+        "vertices": 259904,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 137536,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 4,
+        "portKinds": [
+          "door",
+          "control",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 44,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.16,
+          3.36,
+          6.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_copperanvil_blast_mint_armory",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "bytes": 35683,
+      "sha256": "46861cba036fb2646327116860b30ae86538ed54c7df4cc40e3a36d3d96c146c",
+      "lod0": {
+        "vertices": 111368,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 69480,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 27,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.52
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04"
+    }
+  ]
+}

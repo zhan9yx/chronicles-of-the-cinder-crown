@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B35",
+  "generatedAt": "2026-12-17T05:41:11.589Z",
+  "entries": [
+    {
+      "id": "c8_str_livestock_trade_pen",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_livestock_trade_pen.js",
+      "bytes": 32185,
+      "sha256": "6f484501c5c5ef86ea3b7057f85ccf9646bf1afb6bee4d2895b9e1fd93b79234"
+    },
+    {
+      "id": "c8_str_spice_driedfruit_arcade",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_spice_driedfruit_arcade.js",
+      "bytes": 30854,
+      "sha256": "7d835845d99559ba07e350abdf5e38ffd0d8760c998137767195503429e52290"
+    },
+    {
+      "id": "c8_str_stone_arch_skybridge",
+      "packId": "pack_c8_living_town_streets_and_squares",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/living_town_streets_and_squares/p3b_c8_str_stone_arch_skybridge.js",
+      "bytes": 32762,
+      "sha256": "4e24f945ba163d0fcb119afa88e4755b3db531c40b872642f31e36b6c63f767d"
+    },
+    {
+      "id": "c8_war_alarm_bronze_belfry",
+      "packId": "pack_c8_warfront_and_calamity_setpieces",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/warfront_and_calamity_setpieces/p3b_c8_war_alarm_bronze_belfry.js",
+      "bytes": 27706,
+      "sha256": "ace97c61a4fa7dc26f55cc6e86b161dd30578ef41d3cea856aded9e294f5c74a"
+    }
+  ]
+}

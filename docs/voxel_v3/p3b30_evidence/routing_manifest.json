@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B30",
+  "generatedAt": "2026-12-17T05:40:40.745Z",
+  "entries": [
+    {
+      "id": "c7_town_defense_palisade_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_palisade_t1.js",
+      "bytes": 29120,
+      "sha256": "46b7bacde8c4af9ac581eb02fba906d310fdf87e7201037e39beb7bc68f7ae6c"
+    },
+    {
+      "id": "c7_town_defense_watchtower_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_watchtower_t1.js",
+      "bytes": 32327,
+      "sha256": "0f6a5e6c5ca7706d745f6d57e15e07a2f5c3b7b75581733b3e5651b804846518"
+    },
+    {
+      "id": "c7_town_defense_woodgate_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_woodgate_t1.js",
+      "bytes": 36393,
+      "sha256": "5304242f0548a1382843192a1a49c33389b73f9c1a886ebbaaa4571f13962325"
+    },
+    {
+      "id": "c7_town_granary_t1",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t1.js",
+      "bytes": 28094,
+      "sha256": "e4401b8c43f3032a9b1fd756e0c82de71db05dee13700e0096e7fb8285c399a1"
+    }
+  ]
+}

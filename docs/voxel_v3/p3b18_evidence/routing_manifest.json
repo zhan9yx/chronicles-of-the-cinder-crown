@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B18",
+  "generatedAt": "2026-12-17T04:12:15.045Z",
+  "entries": [
+    {
+      "id": "c1_civic_adventurer_guild_grand_headquarters",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+      "bytes": 34988,
+      "sha256": "08ab6cce7f7f5c7ff0036048418c7ec46a2a2bed9d797f546e09e03792c9338d"
+    },
+    {
+      "id": "c1_civic_three_story_banquet_grand_tavern",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "bytes": 35125,
+      "sha256": "42c8645b1c4fe2f7eecd193bd464f8ebba752aa63b629b89561544b3ca8e83d0"
+    },
+    {
+      "id": "c1_lab_golden_country_hearth_farmhouse",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js",
+      "bytes": 29780,
+      "sha256": "10e948a7445774728f4113c26ae9d1c1ea27b9c284cc0ae72083185fb929eae1"
+    },
+    {
+      "id": "c1_lab_sunken_stone_timber_cottage",
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_sunken_stone_timber_cottage.js",
+      "bytes": 31618,
+      "sha256": "4a3932edb0566d242caab00691f5cd6f747736ba7ae7e9cbd665605027620f1a"
+    }
+  ]
+}

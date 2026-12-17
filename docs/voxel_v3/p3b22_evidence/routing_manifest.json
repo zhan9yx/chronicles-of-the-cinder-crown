@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B22",
+  "generatedAt": "2026-12-17T04:23:07.957Z",
+  "entries": [
+    {
+      "id": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_bld_royal_jousting_grandstand_pavilion.js",
+      "bytes": 30757,
+      "sha256": "7a59e74c3e94aadd40e9b03fa66b6ccfa961ebd9bf6a3f20f6697cc66a219fa5"
+    },
+    {
+      "id": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js",
+      "bytes": 32651,
+      "sha256": "b3cac49f2f03d7778e33fe8415cfa9dcc9f598b2274e3f0feb0f9d74a19a9453"
+    },
+    {
+      "id": "c4_sk_bld_caravan_camel_wool_exchange",
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+      "bytes": 29530,
+      "sha256": "1bba269fc2706c25879fe2af4f8653048e5a6e050b103745a23b64cd62966919"
+    },
+    {
+      "id": "c5_prem_golden_crust_brick_oven_bakery",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/p3b_c5_prem_golden_crust_brick_oven_bakery.js",
+      "bytes": 29200,
+      "sha256": "dc8ed2fc920b62ee79ca239ac507f3975d18a18b4c5d78cdb7c950025614cd99"
+    }
+  ]
+}

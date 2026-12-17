@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B16",
+  "generatedAt": "2026-12-17T05:40:25.820Z",
+  "entries": [
+    {
+      "id": "c8_fest_autumn_pumpkin_arcade",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+      "bytes": 34463,
+      "sha256": "6a91412dc1c7b488aade1a02abaaa500542c6feb587d02c01be4fbd0eff6a11c"
+    },
+    {
+      "id": "c10_rdw_caravan_campfire_laager",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "bytes": 30291,
+      "sha256": "1b1e95905ca3866bf35588e31c285f769403480aa207fece72a4bdec84ca8952"
+    },
+    {
+      "id": "c10_rdw_culvert_stone_causeway",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "bytes": 25287,
+      "sha256": "2dbc819a7e4863e30e122c0f4f10c6e98ed543447384dee0e5253138844aa752"
+    },
+    {
+      "id": "c10_rdw_masonry_elevated_aqueduct",
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "bytes": 32212,
+      "sha256": "ab1065dc21bcc55bb26713b4577494f89de476d54cbd44008a3104ff4e65fc9c"
+    }
+  ]
+}

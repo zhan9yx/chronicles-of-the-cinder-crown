@@ -1,0 +1,186 @@
+{
+  "wave": "P3B18",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_adventurer_guild_grand_headquarters",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_adventurer_guild_grand_headquarters.js",
+      "bytes": 34988,
+      "sha256": "08ab6cce7f7f5c7ff0036048418c7ec46a2a2bed9d797f546e09e03792c9338d",
+      "lod0": {
+        "vertices": 55864,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 31852,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "text",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2,
+          6.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_civic_three_story_banquet_grand_tavern",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_three_story_banquet_grand_tavern.js",
+      "bytes": 35125,
+      "sha256": "42c8645b1c4fe2f7eecd193bd464f8ebba752aa63b629b89561544b3ca8e83d0",
+      "lod0": {
+        "vertices": 259936,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 130400,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "rest",
+          "light",
+          "text",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_golden_country_hearth_farmhouse",
+      "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_golden_country_hearth_farmhouse.js",
+      "bytes": 29780,
+      "sha256": "10e948a7445774728f4113c26ae9d1c1ea27b9c284cc0ae72083185fb929eae1",
+      "lod0": {
+        "vertices": 42720,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 23648,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "rest",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_lab_sunken_stone_timber_cottage",
+      "modulePath": "src/content/packs/labyrinth_structures/p3b_c1_lab_sunken_stone_timber_cottage.js",
+      "bytes": 31618,
+      "sha256": "4a3932edb0566d242caab00691f5cd6f747736ba7ae7e9cbd665605027620f1a",
+      "lod0": {
+        "vertices": 122600,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 71816,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "fuel",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_labyrinth_structures_enclaves",
+      "owner": "neon04"
+    }
+  ]
+}

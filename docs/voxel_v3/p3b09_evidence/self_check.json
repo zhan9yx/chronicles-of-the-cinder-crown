@@ -1,0 +1,183 @@
+{
+  "wave": "P3B09",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_frm_tool_thatch_shed",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/p3b_c10_frm_tool_thatch_shed.js",
+      "bytes": 31836,
+      "sha256": "c80905e51e4e29e35fd0d895e6a923f5a165e0249b2be1cec4582acbcdf030d4",
+      "lod0": {
+        "vertices": 172500,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 77688,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "control",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_farmlands_pastures_and_fences",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_castle_turret_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_castle_turret_ruin.js",
+      "bytes": 28237,
+      "sha256": "6a2c6dc9280e348e19e374e5c06f1d60e4c8fd8585e328741b4bab1fd7cd2c20",
+      "lod0": {
+        "vertices": 98932,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 45912,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "light",
+          "water",
+          "clue",
+          "seat",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_dwarven_furnace_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_dwarven_furnace_ruin.js",
+      "bytes": 31451,
+      "sha256": "786546974b5d4258bf40fe3dcfb129306422bf05ae46c496fb081ec52678737b",
+      "lod0": {
+        "vertices": 152912,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 82712,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "light",
+          "control",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_summit_brass_observatory",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_summit_brass_observatory.js",
+      "bytes": 30587,
+      "sha256": "a1bbdd2e9d0150f6432a1acd50e3fff0d5fa0218ff63b3cd4bcecc58e1ac784d",
+      "lod0": {
+        "vertices": 79864,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 45088,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon04"
+    }
+  ]
+}

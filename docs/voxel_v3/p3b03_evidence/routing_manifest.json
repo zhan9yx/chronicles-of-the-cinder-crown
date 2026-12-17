@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B03",
+  "generatedAt": "2026-12-17T03:21:54.396Z",
+  "entries": [
+    {
+      "id": "c5_civ_wrought_iron_merchant_sign_archway",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_wrought_iron_merchant_sign_archway.js",
+      "bytes": 25858,
+      "sha256": "825693af457f9efcb0714435b8b0f36fd331ea78edc33298d1483c6886769bcf"
+    },
+    {
+      "id": "c5_civ_copper_eave_municipal_bulletin_kiosk",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c5_civ_copper_eave_municipal_bulletin_kiosk.js",
+      "bytes": 24645,
+      "sha256": "4e5c750ddf6031b6018af67a07b5faedd28f86715e6141ff41957330ca1eaadb"
+    },
+    {
+      "id": "c1_prem_copperanvil_blast_smithy_workshop",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_copperanvil_blast_smithy_workshop.js",
+      "bytes": 29788,
+      "sha256": "efc169ea0a0a5ee3f5014be0a26a0b601da57baf72a3e3562b0369f0d83d4672"
+    },
+    {
+      "id": "c1_prem_vineyard_cellar_suburban_manor",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_vineyard_cellar_suburban_manor.js",
+      "bytes": 31862,
+      "sha256": "d4f23d6d2b47877466456e60aa8ad2e6b2507b7216aeb8967cc78cad212f436e"
+    }
+  ]
+}

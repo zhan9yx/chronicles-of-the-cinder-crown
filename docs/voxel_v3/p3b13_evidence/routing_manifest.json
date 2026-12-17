@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B13",
+  "generatedAt": "2026-12-17T05:40:02.354Z",
+  "entries": [
+    {
+      "id": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+      "bytes": 38031,
+      "sha256": "d0f83626023da9d1673a6351fc70d26d1f63bb625aedae61ac44544a24feaaf7"
+    },
+    {
+      "id": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "bytes": 36197,
+      "sha256": "a0b93baee5eea6a8195ac941641f65d36a51388a93b300796e2f53fd51f12d4a"
+    },
+    {
+      "id": "c5_rur_forester_antler_trophy_cabin",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_forester_antler_trophy_cabin.js",
+      "bytes": 36325,
+      "sha256": "d96f69e1f8eba7ee9cf05ed8b3be0f43698abcc565fc9a6b0dd2d9daef4379f1"
+    },
+    {
+      "id": "c5_rur_hillside_shepherd_stonecroft",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "bytes": 34583,
+      "sha256": "f0bcf5713e3cc8ef0da77316290bc85346e83a1d436893605cc03069051d37c4"
+    }
+  ]
+}

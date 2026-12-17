@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B24",
+  "generatedAt": "2026-12-17T04:31:19.603Z",
+  "entries": [
+    {
+      "id": "c6_guild_caravan_customs_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_caravan_customs_hall.js",
+      "bytes": 40244,
+      "sha256": "da3c102c8851e5fd66ea9052373439ac07e8ebe07720c3e0d762b4395ff5dd20"
+    },
+    {
+      "id": "c6_guild_cellar_brewhouse_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_cellar_brewhouse_hall.js",
+      "bytes": 31084,
+      "sha256": "ff39cfbf5cdf618835372d97ed2e4cc39a3a8435c7c241e3e6a4c1def68da845"
+    },
+    {
+      "id": "c6_guild_herb_kiln_drying_house",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_herb_kiln_drying_house.js",
+      "bytes": 28470,
+      "sha256": "790a0435f3e6c757ae83639613c9db2c4cd24ee62cb44b148c480319638cdd0f"
+    },
+    {
+      "id": "c6_guild_hotspring_bathhouse_inn",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_hotspring_bathhouse_inn.js",
+      "bytes": 32810,
+      "sha256": "fad85007fd8e3e4ddcaed530dd8f8c2aac8c0e8ae179ee04abba963309339eb5"
+    }
+  ]
+}

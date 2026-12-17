@@ -1,0 +1,181 @@
+{
+  "wave": "P3B10",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c10_run_sunken_stairwell_mouth",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_sunken_stairwell_mouth.js",
+      "bytes": 27902,
+      "sha256": "60da94771dca8d3c05d1fc35c2d9b49ccc0cbea37e7401d890a9cb05ea241dac",
+      "lod0": {
+        "vertices": 91984,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 45508,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_mistfen_reed_herb_drying_yard",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "bytes": 30915,
+      "sha256": "41ad67488ce21ab8b48ce7fd20d681c130208d271a3e2b3bcccf9ee1b7a7fb44",
+      "lod0": {
+        "vertices": 101356,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 51948,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_as_bld_starfall_vellum_cloister_library",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_starfall_vellum_cloister_library.js",
+      "bytes": 31972,
+      "sha256": "f43fc650445016ec9c4bd7689eba3237a461137f40eb2ff87f2a002d04a8d3e0",
+      "lod0": {
+        "vertices": 60456,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 42304,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_bld_geothermal_malt_brewhouse",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "bytes": 30205,
+      "sha256": "f1f9d811c545752fd1b6963e3fc8086e2f421ae7cb19f482ad5f895d5bf67d12",
+      "lod0": {
+        "vertices": 59808,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 37368,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon04"
+    }
+  ]
+}

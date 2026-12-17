@@ -1,0 +1,182 @@
+{
+  "wave": "P3B12",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "bytes": 42328,
+      "sha256": "4da25c65cd9df26a17a8d5a3ec5514506c1573113fe79ae47f1840afc1e59ffe",
+      "lod0": {
+        "vertices": 156844,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 80412,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          1.2,
+          4.6
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_bld_abbey_meadery_cloister",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_abbey_meadery_cloister.js",
+      "bytes": 37533,
+      "sha256": "2e5c94fd19e3949146325573fa4eaf106fe67d5641c00654f45fc082f5bba1e0",
+      "lod0": {
+        "vertices": 149016,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 68424,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_sk_bld_falconer_relay_horse_station",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_falconer_relay_horse_station.js",
+      "bytes": 34576,
+      "sha256": "fa4b0eff7a0570fff32c82d271c2cf76cc89d088ba0b1c3e49e34cdb90a627cf",
+      "lod0": {
+        "vertices": 102388,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 55848,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 2,
+        "clothParts": 3,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_sk_bld_golden_horn_council_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/p3b_c3_sk_bld_golden_horn_council_pavilion.js",
+      "bytes": 33157,
+      "sha256": "fbf7acf0ea1ccbbcd0b6e8fce341d41d319f12cd6c7ad8fe4c1ad3d2763965d4",
+      "lod0": {
+        "vertices": 146632,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 84664,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "seat"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_steppe_nomad_khanate",
+      "owner": "neon04"
+    }
+  ]
+}

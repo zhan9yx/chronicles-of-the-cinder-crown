@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B33",
+  "generatedAt": "2026-12-17T05:40:56.725Z",
+  "entries": [
+    {
+      "id": "c7_town_tavern_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_tavern_t2.js",
+      "bytes": 36495,
+      "sha256": "eb916089f14ec87001c385515bb6d38858598f6f6ce8f2c77930a95eb8e2aa15"
+    },
+    {
+      "id": "c8_shop_chord_lute_atelier",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_chord_lute_atelier.js",
+      "bytes": 31473,
+      "sha256": "6d1aae4f60d45b6c8bd1b5ce3678a2cda5927ee08015cfa40d94d6285d36644a"
+    },
+    {
+      "id": "c8_shop_heavy_armor_fitting_hall",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_heavy_armor_fitting_hall.js",
+      "bytes": 33451,
+      "sha256": "21db71bd41958e1b1bd2e4d99719b690483bc31e7ae43e6cd6bc624a80a38a20"
+    },
+    {
+      "id": "c8_shop_hundred_herb_apothecary",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_hundred_herb_apothecary.js",
+      "bytes": 34506,
+      "sha256": "3393389c530c74662953ee80bfefd0f143db1dc49d8ea396a319b01e8090c503"
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "wave": "P3B13",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/p3b_c4_cw_prem_chronometer_lens_tinker_shop.js",
+      "bytes": 38031,
+      "sha256": "d0f83626023da9d1673a6351fc70d26d1f63bb625aedae61ac44544a24feaaf7",
+      "lod0": {
+        "vertices": 161532,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 78640,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.6
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_clockwork_grand_orrery_foundry",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_beekeeper_lavender_apiary_cottage.js",
+      "bytes": 36197,
+      "sha256": "a0b93baee5eea6a8195ac941641f65d36a51388a93b300796e2f53fd51f12d4a",
+      "lod0": {
+        "vertices": 108852,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 54724,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 3,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_forester_antler_trophy_cabin",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_forester_antler_trophy_cabin.js",
+      "bytes": 36325,
+      "sha256": "d96f69e1f8eba7ee9cf05ed8b3be0f43698abcc565fc9a6b0dd2d9daef4379f1",
+      "lod0": {
+        "vertices": 169216,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 74152,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "rest",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_hillside_shepherd_stonecroft",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_hillside_shepherd_stonecroft.js",
+      "bytes": 34583,
+      "sha256": "f0bcf5713e3cc8ef0da77316290bc85346e83a1d436893605cc03069051d37c4",
+      "lod0": {
+        "vertices": 144944,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 85144,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "fuel",
+          "station",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04"
+    }
+  ]
+}

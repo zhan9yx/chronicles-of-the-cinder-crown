@@ -1,0 +1,184 @@
+{
+  "wave": "P3B11",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_stepped_gable_assay_guildhall.js",
+      "bytes": 43598,
+      "sha256": "f681292e385ebb78fc0523ede6b53a56d1fff5684702c2bbd969b34f95bd0084",
+      "lod0": {
+        "vertices": 289108,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 121844,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.8
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_heartwood_moonwell_pavilion.js",
+      "bytes": 30713,
+      "sha256": "f3b8edb0cc376759bc2e32e3c3f166fbf1d305ec5d073ee3e835cdfbc779a276",
+      "lod0": {
+        "vertices": 105072,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 53868,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "water",
+          "station",
+          "light",
+          "clue",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_gh_bld_coral_arcade_customs_house",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/p3b_c3_gh_bld_coral_arcade_customs_house.js",
+      "bytes": 34940,
+      "sha256": "b3fe488fabfda97910b8415bf97b4eda0f4c068ab6f5f91821fd28d2988abb73",
+      "lod0": {
+        "vertices": 170368,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 100496,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "control",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 3,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_greyharbor_south",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_it_bld_crenellated_signal_watchhouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/p3b_c3_it_bld_crenellated_signal_watchhouse.js",
+      "bytes": 31708,
+      "sha256": "6d9063a22e6debd1b5f685807bb03484c98d6dac16bdda044a46b8997bea4835",
+      "lod0": {
+        "vertices": 43344,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 32384,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28,
+          6.48
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_marches_ironthorn",
+      "owner": "neon04"
+    }
+  ]
+}

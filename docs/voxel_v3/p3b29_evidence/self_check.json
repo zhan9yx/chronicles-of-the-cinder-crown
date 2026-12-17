@@ -1,0 +1,191 @@
+{
+  "wave": "P3B29",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "bytes": 31712,
+      "sha256": "c8393d3eebc170c3a7c184cb632c31f1b7ad0a122ee3cf42e0947ef811bc2c8c",
+      "lod0": {
+        "vertices": 160288,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 47784,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 9,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          1.12,
+          4.16
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_tiefling_crimson_elixir_lab",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "bytes": 33649,
+      "sha256": "679346589669f545beb70a6c911fe1a989734111ce70b04a6a42b3a816a6a8d5",
+      "lod0": {
+        "vertices": 150832,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 81376,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "storage",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_homeb_tiefling_darkiron_spire_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_darkiron_spire_house.js",
+      "bytes": 36250,
+      "sha256": "b66d6ab7e6b4169313278c77020614d37ea234414d0560e97d2ab73f81d4b52e",
+      "lod0": {
+        "vertices": 67772,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 38280,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_beacontower_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_beacontower_t2.js",
+      "bytes": 27139,
+      "sha256": "de10fc5e2e92bf1a4f622295ffb2ec68c26e21179bdff4c4cc648e7ac3ac535a",
+      "lod0": {
+        "vertices": 122288,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 42120,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "light",
+          "clue",
+          "station",
+          "text",
+          "seat"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 8,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3,
+          6
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04"
+    }
+  ]
+}

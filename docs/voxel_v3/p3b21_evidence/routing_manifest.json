@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B21",
+  "generatedAt": "2026-12-17T04:20:43.684Z",
+  "entries": [
+    {
+      "id": "c3_as_bld_alabaster_zenith_observatory",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_alabaster_zenith_observatory.js",
+      "bytes": 35437,
+      "sha256": "a8f9945378acf3c86c89648966122f2c7f7d342f3dd4980bf63a52bcb7ea4e07"
+    },
+    {
+      "id": "c4_as_bld_celestial_sundial_scriptorium",
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+      "bytes": 35050,
+      "sha256": "e4ad96dbe2779689721840f6974e80e118e9d90d600ba74243e7d7ab77a486d0"
+    },
+    {
+      "id": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "bytes": 31228,
+      "sha256": "f3f20a3f1719325ff1b3335c2e0ec9f6b8f4dcbaef48a968bd119535c197e9a3"
+    },
+    {
+      "id": "c4_mf_prem_alembic_elixir_apothecarion",
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3b_c4_mf_prem_alembic_elixir_apothecarion.js",
+      "bytes": 29899,
+      "sha256": "42092f412d75df7398ea48d524d9dbce1e80d62765b660398dd31ac925280bec"
+    }
+  ]
+}

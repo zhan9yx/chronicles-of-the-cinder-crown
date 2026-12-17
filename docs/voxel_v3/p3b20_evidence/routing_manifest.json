@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B20",
+  "generatedAt": "2026-12-17T04:17:51.416Z",
+  "entries": [
+    {
+      "id": "c1_prem_karst_wharf_subterranean_post",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+      "bytes": 33373,
+      "sha256": "1abceb13da9ca2481e5f136b183bea65e5966406cb13da6ad39058b21c960e31"
+    },
+    {
+      "id": "c1_prem_royal_road_coaching_inn_yard",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "bytes": 38602,
+      "sha256": "a1d84e07b54990f5d0c8398f392de7f8e1b1f77a1d8466a391e284ae4bb885dd"
+    },
+    {
+      "id": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_sunmeadow_walled_courtyard_cottage.js",
+      "bytes": 34046,
+      "sha256": "1118361d0bf26184593a3ea450742ddca6ca78288c04cb5ef553191c18f1dcc2"
+    },
+    {
+      "id": "c1_rural_ruined_watchpost_charred_cottage",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c1_rural_ruined_watchpost_charred_cottage.js",
+      "bytes": 26140,
+      "sha256": "1a02e974fff842fdc45164f91e9548bd52aecf77b3e823dd558c015fff82cb7c"
+    }
+  ]
+}

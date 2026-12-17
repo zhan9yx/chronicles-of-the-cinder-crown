@@ -1,0 +1,188 @@
+{
+  "wave": "P3B26",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c6_guild_tannery_drying_shed",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_tannery_drying_shed.js",
+      "bytes": 33044,
+      "sha256": "fae6ae5dc664e39a9ee59e77f0d3ad0a9db3c432703718ed02968f9cb8bbb694",
+      "lod0": {
+        "vertices": 152832,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 35408,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 9,
+        "clothParts": 5,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_demon_slate_cottage",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_demon_slate_cottage.js",
+      "bytes": 28516,
+      "sha256": "b5fe62e76748a3dca02a7cda08046babd0ac826cc5994cfd44bf9c16ab2a05ed",
+      "lod0": {
+        "vertices": 124520,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 75232,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_elf_bough_cottage",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+      "bytes": 30964,
+      "sha256": "4a04794dfeb8e9a470eea71dd5cd5268210922961bc5a2a7e7bf421624c117b9",
+      "lod0": {
+        "vertices": 156544,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 51544,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "seat",
+          "light",
+          "text",
+          "rest",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_homeland_human_birch_farmhouse",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_human_birch_farmhouse.js",
+      "bytes": 35539,
+      "sha256": "c40c22a27d6e9300327415acd8abbc32d8d0942d95bea9beb3df9293a7c0562c",
+      "lod0": {
+        "vertices": 70244,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 38028,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 2,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04"
+    }
+  ]
+}

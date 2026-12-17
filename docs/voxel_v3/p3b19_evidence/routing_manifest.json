@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B19",
+  "generatedAt": "2026-12-17T04:15:00.042Z",
+  "entries": [
+    {
+      "id": "c1_prem_bridgehead_stone_general_shop",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_bridgehead_stone_general_shop.js",
+      "bytes": 33607,
+      "sha256": "a7aa6fdfedd323704953e2cdc611c67604ce79b4a90732f0df6ae75978f147ac"
+    },
+    {
+      "id": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js",
+      "bytes": 40050,
+      "sha256": "df08f3c24c90a8454de38d0cd69b8355c97d871a6bb5af00003ac3e0a550b100"
+    },
+    {
+      "id": "c1_prem_greyharbor_teak_fish_warehouse",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js",
+      "bytes": 30203,
+      "sha256": "6e3dd38373b8a76b3f9a8693122185de94431a0c40cc2ca7b5fec5558f2de7a0"
+    },
+    {
+      "id": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_ironthorn_fur_armory_trading_hall.js",
+      "bytes": 31672,
+      "sha256": "b6ae50cdc986db864b0d8891182d7cf6958130bbec0a80fe4a6275944980f97e"
+    }
+  ]
+}

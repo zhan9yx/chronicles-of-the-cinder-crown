@@ -1,0 +1,185 @@
+{
+  "wave": "P3B22",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_bld_royal_jousting_grandstand_pavilion.js",
+      "bytes": 30757,
+      "sha256": "7a59e74c3e94aadd40e9b03fa66b6ccfa961ebd9bf6a3f20f6697cc66a219fa5",
+      "lod0": {
+        "vertices": 35820,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 24076,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "seat",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/p3b_c4_ms_prem_sunwheat_bakery_teahouse.js",
+      "bytes": 32651,
+      "sha256": "b3cac49f2f03d7778e33fe8415cfa9dcc9f598b2274e3f0feb0f9d74a19a9453",
+      "lod0": {
+        "vertices": 123736,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63576,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "station",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_morningstar_harvest_tourney",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_sk_bld_caravan_camel_wool_exchange",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/p3b_c4_sk_bld_caravan_camel_wool_exchange.js",
+      "bytes": 29530,
+      "sha256": "1bba269fc2706c25879fe2af4f8653048e5a6e050b103745a23b64cd62966919",
+      "lod0": {
+        "vertices": 73784,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 48784,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_golden_crust_brick_oven_bakery",
+      "modulePath": "src/content/packs/premises/p3b_c5_prem_golden_crust_brick_oven_bakery.js",
+      "bytes": 29200,
+      "sha256": "dc8ed2fc920b62ee79ca239ac507f3975d18a18b4c5d78cdb7c950025614cd99",
+      "lod0": {
+        "vertices": 124776,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 66880,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "light",
+          "rest",
+          "text",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04"
+    }
+  ]
+}

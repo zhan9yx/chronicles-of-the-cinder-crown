@@ -1,0 +1,183 @@
+{
+  "wave": "P3B05",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_eb_bld_canopy_herb_tea_house",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/p3b_c3_eb_bld_canopy_herb_tea_house.js",
+      "bytes": 35741,
+      "sha256": "5a971de1a28f68c2beb6ca7ea1e305270cc678821910969bcd43f3da5b8ed3ce",
+      "lod0": {
+        "vertices": 149984,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 74228,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "control",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.6
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_concord_emerald_bough",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/p3b_c3_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "bytes": 22815,
+      "sha256": "ec95215ecc5bb4b4464ee23a9c6ac45657ae5da82417499491b9e661be74fc21",
+      "lod0": {
+        "vertices": 45880,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 28392,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "text",
+          "station",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 5,
+        "clothParts": 6,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_mistfen_apothecary_coven",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_bld_griffin_chancery_manor",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/p3b_c3_ms_bld_griffin_chancery_manor.js",
+      "bytes": 33747,
+      "sha256": "35ce93d82d6d1702a5f56310a217874b3ed2c0e63ce38db234e6751e14427b6f",
+      "lod0": {
+        "vertices": 164112,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 71192,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "light",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_kingdom_morningstar",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_it_bld_frostpass_portcullis_tollgate",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/p3b_c4_it_bld_frostpass_portcullis_tollgate.js",
+      "bytes": 31054,
+      "sha256": "3c60c13cb085b58460e71fbaee74c32aa8be7f3c9ee8c3e1740af9640060c9f2",
+      "lod0": {
+        "vertices": 95760,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 59344,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.36
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_ironthorn_frostpass_garrison",
+      "owner": "neon04"
+    }
+  ]
+}

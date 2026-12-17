@@ -1,0 +1,184 @@
+{
+  "wave": "P3B19",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_bridgehead_stone_general_shop",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_bridgehead_stone_general_shop.js",
+      "bytes": 33607,
+      "sha256": "a7aa6fdfedd323704953e2cdc611c67604ce79b4a90732f0df6ae75978f147ac",
+      "lod0": {
+        "vertices": 164904,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 87000,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_emeraldbough_silk_florist_pavilion.js",
+      "bytes": 40050,
+      "sha256": "df08f3c24c90a8454de38d0cd69b8355c97d871a6bb5af00003ac3e0a550b100",
+      "lod0": {
+        "vertices": 171264,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 89488,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 5,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_greyharbor_teak_fish_warehouse",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_greyharbor_teak_fish_warehouse.js",
+      "bytes": 30203,
+      "sha256": "6e3dd38373b8a76b3f9a8693122185de94431a0c40cc2ca7b5fec5558f2de7a0",
+      "lod0": {
+        "vertices": 46016,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 26480,
+        "draws": 16,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "cargo",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_ironthorn_fur_armory_trading_hall.js",
+      "bytes": 31672,
+      "sha256": "b6ae50cdc986db864b0d8891182d7cf6958130bbec0a80fe4a6275944980f97e",
+      "lod0": {
+        "vertices": 190368,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 90264,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "light",
+          "text",
+          "clue",
+          "rest"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon04"
+    }
+  ]
+}

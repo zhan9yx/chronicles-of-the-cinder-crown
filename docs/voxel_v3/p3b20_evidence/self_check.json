@@ -1,0 +1,184 @@
+{
+  "wave": "P3B20",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_karst_wharf_subterranean_post",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_karst_wharf_subterranean_post.js",
+      "bytes": 33373,
+      "sha256": "1abceb13da9ca2481e5f136b183bea65e5966406cb13da6ad39058b21c960e31",
+      "lod0": {
+        "vertices": 41808,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 25208,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          0.8,
+          4.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_royal_road_coaching_inn_yard",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_royal_road_coaching_inn_yard.js",
+      "bytes": 38602,
+      "sha256": "a1d84e07b54990f5d0c8398f392de7f8e1b1f77a1d8466a391e284ae4bb885dd",
+      "lod0": {
+        "vertices": 190760,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 107160,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "modulePath": "src/content/packs/premises/p3b_c1_prem_sunmeadow_walled_courtyard_cottage.js",
+      "bytes": 34046,
+      "sha256": "1118361d0bf26184593a3ea450742ddca6ca78288c04cb5ef553191c18f1dcc2",
+      "lod0": {
+        "vertices": 118208,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 70352,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_ruined_watchpost_charred_cottage",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c1_rural_ruined_watchpost_charred_cottage.js",
+      "bytes": 26140,
+      "sha256": "1a02e974fff842fdc45164f91e9548bd52aecf77b3e823dd558c015fff82cb7c",
+      "lod0": {
+        "vertices": 99024,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 46888,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "light",
+          "station",
+          "rest",
+          "text",
+          "clue"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 2,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon04"
+    }
+  ]
+}

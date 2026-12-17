@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B06",
+  "generatedAt": "2026-12-17T03:34:15.231Z",
+  "entries": [
+    {
+      "id": "c5_rur_carpenter_sawhorse_joinery",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_carpenter_sawhorse_joinery.js",
+      "bytes": 34575,
+      "sha256": "cd720b025d11754db59783adf84ffefcf4fd6a9c5eaa6054637dd505d5d9feae"
+    },
+    {
+      "id": "c5_rur_stilted_timber_granary",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_stilted_timber_granary.js",
+      "bytes": 45519,
+      "sha256": "0190eb7da0722443bf77b37359849c97e0f29800d34c18963e2f926987d0b327"
+    },
+    {
+      "id": "c7_town_lord_manor_t3",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t3.js",
+      "bytes": 36498,
+      "sha256": "45709009623b66a114672e1b7f5c7329b572d98df63264d5d99584a6f71b586f"
+    },
+    {
+      "id": "c8_fest_summer_lantern_pier",
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_summer_lantern_pier.js",
+      "bytes": 26531,
+      "sha256": "264a646fd5ac9942b173d060bbaea0ecddae87ed9ac0c894d2a2bb49cd4fcfdd"
+    }
+  ]
+}

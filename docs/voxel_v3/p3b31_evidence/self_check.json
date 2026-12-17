@@ -1,0 +1,188 @@
+{
+  "wave": "P3B31",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c7_town_granary_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_granary_t3.js",
+      "bytes": 30341,
+      "sha256": "701a72f627a4c809fda86602883419eefb465bbdef0d6a927b590fa20acf63c7",
+      "lod0": {
+        "vertices": 130288,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 76760,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "control",
+          "storage",
+          "station"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_guild_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_guild_t2.js",
+      "bytes": 37048,
+      "sha256": "dc0df061a244e911eff07aa598ec214beb5b66cf0feebbce1712a98bf2a153be",
+      "lod0": {
+        "vertices": 177144,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 91944,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "counter",
+          "storage",
+          "control",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.36
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_lord_manor_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lord_manor_t2.js",
+      "bytes": 37670,
+      "sha256": "acb05b82a5edd40550b64221ab0e472a58090c60a028a3a5b4de0ce14070ca9e",
+      "lod0": {
+        "vertices": 217304,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 84312,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 7,
+        "portKinds": [
+          "door",
+          "storage",
+          "station",
+          "text",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 6,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.6,
+          4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_lumber_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_lumber_t2.js",
+      "bytes": 30632,
+      "sha256": "0b71b0fdb50741be4a0c2f146f431fb58657438617a643a47013bef036b540fc",
+      "lod0": {
+        "vertices": 108456,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63712,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "counter",
+          "storage",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 4
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04"
+    }
+  ]
+}

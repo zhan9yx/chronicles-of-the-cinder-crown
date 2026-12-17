@@ -1,0 +1,185 @@
+{
+  "wave": "P3B21",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c3_as_bld_alabaster_zenith_observatory",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_alabaster_zenith_observatory.js",
+      "bytes": 35437,
+      "sha256": "a8f9945378acf3c86c89648966122f2c7f7d342f3dd4980bf63a52bcb7ea4e07",
+      "lod0": {
+        "vertices": 40592,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 27064,
+        "draws": 14,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "text",
+          "storage",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2,
+          6.4
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_as_bld_celestial_sundial_scriptorium",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/p3b_c4_as_bld_celestial_sundial_scriptorium.js",
+      "bytes": 35050,
+      "sha256": "e4ad96dbe2779689721840f6974e80e118e9d90d600ba74243e7d7ab77a486d0",
+      "lod0": {
+        "vertices": 176280,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 94728,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/p3b_c4_gh_bld_maritime_prize_auction_rotunda.js",
+      "bytes": 31228,
+      "sha256": "f3f20a3f1719325ff1b3335c2e0ec9f6b8f4dcbaef48a968bd119535c197e9a3",
+      "lod0": {
+        "vertices": 234576,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 93696,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "counter",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 6,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.28
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_greyharbor_shipyard_admiralty",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_mf_prem_alembic_elixir_apothecarion",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/p3b_c4_mf_prem_alembic_elixir_apothecarion.js",
+      "bytes": 29899,
+      "sha256": "42092f412d75df7398ea48d524d9dbce1e80d62765b660398dd31ac925280bec",
+      "lod0": {
+        "vertices": 141696,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 76288,
+        "draws": 4,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "light",
+          "text",
+          "clue",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 12,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c4_culture_mistfen_spore_alchemists_market",
+      "owner": "neon04"
+    }
+  ]
+}

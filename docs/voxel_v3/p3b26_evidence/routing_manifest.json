@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B26",
+  "generatedAt": "2026-12-17T04:36:26.995Z",
+  "entries": [
+    {
+      "id": "c6_guild_tannery_drying_shed",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/p3b_c6_guild_tannery_drying_shed.js",
+      "bytes": 33044,
+      "sha256": "fae6ae5dc664e39a9ee59e77f0d3ad0a9db3c432703718ed02968f9cb8bbb694"
+    },
+    {
+      "id": "c6_homeland_demon_slate_cottage",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_demon_slate_cottage.js",
+      "bytes": 28516,
+      "sha256": "b5fe62e76748a3dca02a7cda08046babd0ac826cc5994cfd44bf9c16ab2a05ed"
+    },
+    {
+      "id": "c6_homeland_elf_bough_cottage",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_elf_bough_cottage.js",
+      "bytes": 30964,
+      "sha256": "4a04794dfeb8e9a470eea71dd5cd5268210922961bc5a2a7e7bf421624c117b9"
+    },
+    {
+      "id": "c6_homeland_human_birch_farmhouse",
+      "packId": "pack_c6_homeland_spawns_villages",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/p3b_c6_homeland_human_birch_farmhouse.js",
+      "bytes": 35539,
+      "sha256": "c40c22a27d6e9300327415acd8abbc32d8d0942d95bea9beb3df9293a7c0562c"
+    }
+  ]
+}

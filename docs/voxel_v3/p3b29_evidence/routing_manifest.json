@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B29",
+  "generatedAt": "2026-12-17T04:47:38.969Z",
+  "entries": [
+    {
+      "id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_lizardfolk_stilted_reed_lodge.js",
+      "bytes": 31712,
+      "sha256": "c8393d3eebc170c3a7c184cb632c31f1b7ad0a122ee3cf42e0947ef811bc2c8c"
+    },
+    {
+      "id": "c7_homeb_tiefling_crimson_elixir_lab",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_crimson_elixir_lab.js",
+      "bytes": 33649,
+      "sha256": "679346589669f545beb70a6c911fe1a989734111ce70b04a6a42b3a816a6a8d5"
+    },
+    {
+      "id": "c7_homeb_tiefling_darkiron_spire_house",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_tiefling_darkiron_spire_house.js",
+      "bytes": 36250,
+      "sha256": "b66d6ab7e6b4169313278c77020614d37ea234414d0560e97d2ab73f81d4b52e"
+    },
+    {
+      "id": "c7_town_defense_beacontower_t2",
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_beacontower_t2.js",
+      "bytes": 27139,
+      "sha256": "de10fc5e2e92bf1a4f622295ffb2ec68c26e21179bdff4c4cc648e7ac3ac535a"
+    }
+  ]
+}

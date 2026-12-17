@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B10",
+  "generatedAt": "2026-12-17T05:39:38.857Z",
+  "entries": [
+    {
+      "id": "c10_run_sunken_stairwell_mouth",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_sunken_stairwell_mouth.js",
+      "bytes": 27902,
+      "sha256": "60da94771dca8d3c05d1fc35c2d9b49ccc0cbea37e7401d890a9cb05ea241dac"
+    },
+    {
+      "id": "c1_rural_mistfen_reed_herb_drying_yard",
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c1_rural_mistfen_reed_herb_drying_yard.js",
+      "bytes": 30915,
+      "sha256": "41ad67488ce21ab8b48ce7fd20d681c130208d271a3e2b3bcccf9ee1b7a7fb44"
+    },
+    {
+      "id": "c3_as_bld_starfall_vellum_cloister_library",
+      "packId": "pack_c3_culture_astral_monastic_order",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/p3b_c3_as_bld_starfall_vellum_cloister_library.js",
+      "bytes": 31972,
+      "sha256": "f43fc650445016ec9c4bd7689eba3237a461137f40eb2ff87f2a002d04a8d3e0"
+    },
+    {
+      "id": "c3_ca_bld_geothermal_malt_brewhouse",
+      "packId": "pack_c3_culture_commonwealth_copperanvil",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/p3b_c3_ca_bld_geothermal_malt_brewhouse.js",
+      "bytes": 30205,
+      "sha256": "f1f9d811c545752fd1b6963e3fc8086e2f421ae7cb19f482ad5f895d5bf67d12"
+    }
+  ]
+}

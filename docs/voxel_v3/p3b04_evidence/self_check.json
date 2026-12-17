@@ -1,0 +1,184 @@
+{
+  "wave": "P3B04",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "modulePath": "src/content/packs/premises/p3b_c5_prem_emerald_retort_alchemy_apothecarion.js",
+      "bytes": 39599,
+      "sha256": "13fd8247322da30ace7971e2dbda413670166f20479599e562fbb6bf4d13fbb4",
+      "lod0": {
+        "vertices": 235060,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 96700,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "control",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.8
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_moss_roof_prayer_pavilion",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_moss_roof_prayer_pavilion.js",
+      "bytes": 19926,
+      "sha256": "cd6d08c519b34555ccbffafa46492c6c3808e8bf91b8df53f6e39070cda14418",
+      "lod0": {
+        "vertices": 32272,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 20472,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "text",
+          "seat",
+          "station",
+          "water"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 4,
+        "kineticParts": 0
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_vine_broken_belfry",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_vine_broken_belfry.js",
+      "bytes": 33374,
+      "sha256": "2c397f829723f1526a4da2f65c31ea7bbab2d25b454f14094504b1a20f29b9fb",
+      "lod0": {
+        "vertices": 97856,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 59648,
+        "draws": 10,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "control",
+          "light",
+          "water",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 2,
+        "levels": [
+          0.16,
+          2.72
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_cw_bld_skylight_truss_drafting_hall",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js",
+      "bytes": 31163,
+      "sha256": "4b488927da2674000b9b181b0b8c11838f53eca9e005d8354d58675a9d1b478b",
+      "lod0": {
+        "vertices": 92744,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 55896,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "door",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 31,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          3.52
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04"
+    }
+  ]
+}

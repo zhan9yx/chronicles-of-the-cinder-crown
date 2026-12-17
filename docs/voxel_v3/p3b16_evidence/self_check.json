@@ -1,0 +1,181 @@
+{
+  "wave": "P3B16",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_autumn_pumpkin_arcade",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/p3b_c8_fest_autumn_pumpkin_arcade.js",
+      "bytes": 34463,
+      "sha256": "6a91412dc1c7b488aade1a02abaaa500542c6feb587d02c01be4fbd0eff6a11c",
+      "lod0": {
+        "vertices": 122904,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 56380,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "counter",
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c8_seasonal_festivals_and_fairs",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_caravan_campfire_laager",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_caravan_campfire_laager.js",
+      "bytes": 30291,
+      "sha256": "1b1e95905ca3866bf35588e31c285f769403480aa207fece72a4bdec84ca8952",
+      "lod0": {
+        "vertices": 82384,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 41020,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 3,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_culvert_stone_causeway",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_culvert_stone_causeway.js",
+      "bytes": 25287,
+      "sha256": "2dbc819a7e4863e30e122c0f4f10c6e98ed543447384dee0e5253138844aa752",
+      "lod0": {
+        "vertices": 57936,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 26564,
+        "draws": 6,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 2,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_rdw_masonry_elevated_aqueduct",
+      "modulePath": "src/content/packs/settlement_layouts/roads_bridges_and_waystations/p3b_c10_rdw_masonry_elevated_aqueduct.js",
+      "bytes": 32212,
+      "sha256": "ab1065dc21bcc55bb26713b4577494f89de476d54cbd44008a3104ff4e65fc9c",
+      "lod0": {
+        "vertices": 116352,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 69760,
+        "draws": 12,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "water",
+          "storage"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 3
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0.16,
+          2.48
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c10_roads_bridges_and_waystations",
+      "owner": "neon04"
+    }
+  ]
+}

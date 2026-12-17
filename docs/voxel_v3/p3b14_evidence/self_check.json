@@ -1,0 +1,186 @@
+{
+  "wave": "P3B14",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=4 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "results": [
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_lakeside_angler_net_boathouse",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_lakeside_angler_net_boathouse.js",
+      "bytes": 38026,
+      "sha256": "7926b0e6c49b838bfefdb07e44db71814dbf0e75ab427276e632e95c73e60483",
+      "lod0": {
+        "vertices": 121208,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 65816,
+        "draws": 18,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "station",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [
+          0,
+          0.8,
+          4.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon01"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_orchard_cider_press_barn",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_orchard_cider_press_barn.js",
+      "bytes": 35421,
+      "sha256": "d273685c7d2a6f0be2ba283bef4b15dd77e8d1ac9237050e8a37f03f969899a0",
+      "lod0": {
+        "vertices": 155200,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 69796,
+        "draws": 5,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 6,
+        "portKinds": [
+          "door",
+          "station",
+          "water",
+          "light",
+          "text",
+          "control"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 3,
+        "clothParts": 2,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 1,
+        "levels": [],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon02"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_waterwheel_grain_mill",
+      "modulePath": "src/content/packs/buildings_rural/p3b_c5_rur_waterwheel_grain_mill.js",
+      "bytes": 31665,
+      "sha256": "b0a30cbfad79e94e14b6f6bb42e76b9d88be2f0da0ca84acbd60c001ff0b17ab",
+      "lod0": {
+        "vertices": 228896,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 113744,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "station",
+          "water",
+          "light"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c1_buildings_rural_massing",
+      "owner": "neon03"
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_barbican_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/p3b_c7_town_defense_barbican_t2.js",
+      "bytes": 32023,
+      "sha256": "e9f0306ecdbcceb85fa58f8dff37b44b7c29f66332e26457dcd344a6ad7483ca",
+      "lod0": {
+        "vertices": 145696,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 81960,
+        "draws": 8,
+        "bufMinY": 0
+      },
+      "groundOffsetY": 0,
+      "atomic": {
+        "portCount": 5,
+        "portKinds": [
+          "door",
+          "control",
+          "light",
+          "clue",
+          "text"
+        ],
+        "topLevelValid": true
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticParts": 1
+      },
+      "geometry": {
+        "doors": 0,
+        "levels": [
+          0.16,
+          3.2,
+          6.08
+        ],
+        "findings": []
+      },
+      "errors": [],
+      "packId": "pack_c7_territory_town_building_kits",
+      "owner": "neon04"
+    }
+  ]
+}

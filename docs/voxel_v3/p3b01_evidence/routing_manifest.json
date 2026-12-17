@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B01",
+  "generatedAt": "2026-12-17T05:38:57.308Z",
+  "entries": [
+    {
+      "id": "c8_shop_brocade_tailor_atelier",
+      "packId": "pack_c8_interior_shops_and_guild_rooms",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/interior_shops_and_guild_rooms/p3b_c8_shop_brocade_tailor_atelier.js",
+      "bytes": 28163,
+      "sha256": "3a30dcb753d1c1aa4e608cc59bd3a46b63e296fb375f8d018c8ef852e6e188bb"
+    },
+    {
+      "id": "c7_homeb_gnome_cogwheel_horology",
+      "packId": "pack_c7_homeland_micro_villages_b",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/p3b_c7_homeb_gnome_cogwheel_horology.js",
+      "bytes": 29538,
+      "sha256": "4a163d352a8b29577c89dcd3558e967d1a48932f51b62b556d95f5d24c1d599c"
+    },
+    {
+      "id": "c1_civic_brocade_silk_couture_atelier",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_brocade_silk_couture_atelier.js",
+      "bytes": 33710,
+      "sha256": "6d107a8818a94b01c44359d03ddba222aebe3523ef8f590b76a4350114d21d66"
+    },
+    {
+      "id": "c1_civic_copperanvil_blast_mint_armory",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/buildings_civic/p3b_c1_civic_copperanvil_blast_mint_armory.js",
+      "bytes": 35683,
+      "sha256": "46861cba036fb2646327116860b30ae86538ed54c7df4cc40e3a36d3d96c146c"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "session": "S2_PHASE3",
+  "wave": "P3B04",
+  "generatedAt": "2026-12-17T03:28:00.642Z",
+  "entries": [
+    {
+      "id": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "owner": "neon01",
+      "modulePath": "src/content/packs/premises/p3b_c5_prem_emerald_retort_alchemy_apothecarion.js",
+      "bytes": 39599,
+      "sha256": "13fd8247322da30ace7971e2dbda413670166f20479599e562fbb6bf4d13fbb4"
+    },
+    {
+      "id": "c10_run_moss_roof_prayer_pavilion",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon02",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_moss_roof_prayer_pavilion.js",
+      "bytes": 19926,
+      "sha256": "cd6d08c519b34555ccbffafa46492c6c3808e8bf91b8df53f6e39070cda14418"
+    },
+    {
+      "id": "c10_run_vine_broken_belfry",
+      "packId": "pack_c10_ancient_ruins_and_shrines",
+      "owner": "neon03",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/p3b_c10_run_vine_broken_belfry.js",
+      "bytes": 33374,
+      "sha256": "2c397f829723f1526a4da2f65c31ea7bbab2d25b454f14094504b1a20f29b9fb"
+    },
+    {
+      "id": "c3_cw_bld_skylight_truss_drafting_hall",
+      "packId": "pack_c3_culture_clockwork_relic_expedition",
+      "owner": "neon04",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/p3b_c3_cw_bld_skylight_truss_drafting_hall.js",
+      "bytes": 31163,
+      "sha256": "4b488927da2674000b9b181b0b8c11838f53eca9e005d8354d58675a9d1b478b"
+    }
+  ]
+}

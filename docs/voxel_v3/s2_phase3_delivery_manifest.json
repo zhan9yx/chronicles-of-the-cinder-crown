@@ -1,0 +1,320 @@
+{
+  "session": "S2_PHASE3",
+  "waves": [
+    {
+      "id": "P3B01",
+      "ids": [
+        "c8_shop_brocade_tailor_atelier",
+        "c7_homeb_gnome_cogwheel_horology",
+        "c1_civic_brocade_silk_couture_atelier",
+        "c1_civic_copperanvil_blast_mint_armory"
+      ]
+    },
+    {
+      "id": "P3B02",
+      "ids": [
+        "c1_civic_master_luthier_music_conservatory",
+        "c1_civic_royal_coaching_exchange_stables",
+        "c5_civ_griffin_basin_fountain_plaza_pavilion",
+        "c5_civ_vaulted_colonnade_arcade_market"
+      ]
+    },
+    {
+      "id": "P3B03",
+      "ids": [
+        "c5_civ_wrought_iron_merchant_sign_archway",
+        "c5_civ_copper_eave_municipal_bulletin_kiosk",
+        "c1_prem_copperanvil_blast_smithy_workshop",
+        "c1_prem_vineyard_cellar_suburban_manor"
+      ]
+    },
+    {
+      "id": "P3B04",
+      "ids": [
+        "c5_prem_emerald_retort_alchemy_apothecarion",
+        "c10_run_moss_roof_prayer_pavilion",
+        "c10_run_vine_broken_belfry",
+        "c3_cw_bld_skylight_truss_drafting_hall"
+      ]
+    },
+    {
+      "id": "P3B05",
+      "ids": [
+        "c3_eb_bld_canopy_herb_tea_house",
+        "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c4_it_bld_frostpass_portcullis_tollgate"
+      ]
+    },
+    {
+      "id": "P3B06",
+      "ids": [
+        "c5_rur_carpenter_sawhorse_joinery",
+        "c5_rur_stilted_timber_granary",
+        "c7_town_lord_manor_t3",
+        "c8_fest_summer_lantern_pier"
+      ]
+    },
+    {
+      "id": "P3B07",
+      "ids": [
+        "c3_gh_bld_shiprib_cantilever_sailor_inn",
+        "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+        "c4_as_lab_starfall_resonator_vault",
+        "c4_cw_bld_grand_brass_orrery_rotunda"
+      ]
+    },
+    {
+      "id": "P3B08",
+      "ids": [
+        "c10_run_rusted_winch_gatehouse",
+        "c3_cw_bld_pendulum_chronometer_bellhouse",
+        "c8_fest_spring_bunting_gate",
+        "c10_frm_timber_water_windmill"
+      ]
+    },
+    {
+      "id": "P3B09",
+      "ids": [
+        "c10_frm_tool_thatch_shed",
+        "c10_run_castle_turret_ruin",
+        "c10_run_dwarven_furnace_ruin",
+        "c10_run_summit_brass_observatory"
+      ]
+    },
+    {
+      "id": "P3B10",
+      "ids": [
+        "c10_run_sunken_stairwell_mouth",
+        "c1_rural_mistfen_reed_herb_drying_yard",
+        "c3_as_bld_starfall_vellum_cloister_library",
+        "c3_ca_bld_geothermal_malt_brewhouse"
+      ]
+    },
+    {
+      "id": "P3B11",
+      "ids": [
+        "c3_ca_bld_stepped_gable_assay_guildhall",
+        "c3_eb_bld_heartwood_moonwell_pavilion",
+        "c3_gh_bld_coral_arcade_customs_house",
+        "c3_it_bld_crenellated_signal_watchhouse"
+      ]
+    },
+    {
+      "id": "P3B12",
+      "ids": [
+        "c3_mf_bld_stilted_bamboo_apothecary_hall",
+        "c3_ms_bld_abbey_meadery_cloister",
+        "c3_sk_bld_falconer_relay_horse_station",
+        "c3_sk_bld_golden_horn_council_pavilion"
+      ]
+    },
+    {
+      "id": "P3B13",
+      "ids": [
+        "c4_cw_prem_chronometer_lens_tinker_shop",
+        "c5_rur_beekeeper_lavender_apiary_cottage",
+        "c5_rur_forester_antler_trophy_cabin",
+        "c5_rur_hillside_shepherd_stonecroft"
+      ]
+    },
+    {
+      "id": "P3B14",
+      "ids": [
+        "c5_rur_lakeside_angler_net_boathouse",
+        "c5_rur_orchard_cider_press_barn",
+        "c5_rur_waterwheel_grain_mill",
+        "c7_town_defense_barbican_t2"
+      ]
+    },
+    {
+      "id": "P3B15",
+      "ids": [
+        "c7_town_guild_t3",
+        "c7_town_housing_rowhouse_t2",
+        "c7_town_market_arcade_t3",
+        "c7_town_tavern_t3"
+      ]
+    },
+    {
+      "id": "P3B16",
+      "ids": [
+        "c8_fest_autumn_pumpkin_arcade",
+        "c10_rdw_caravan_campfire_laager",
+        "c10_rdw_culvert_stone_causeway",
+        "c10_rdw_masonry_elevated_aqueduct"
+      ]
+    },
+    {
+      "id": "P3B17",
+      "ids": [
+        "c10_rdw_roadwatch_timber_lookout",
+        "c10_rdw_stream_timber_waterwheel",
+        "c11_mch_fruitwood_cured_smokehouse",
+        "c11_mch_twin_granite_stone_mill"
+      ]
+    },
+    {
+      "id": "P3B18",
+      "ids": [
+        "c1_civic_adventurer_guild_grand_headquarters",
+        "c1_civic_three_story_banquet_grand_tavern",
+        "c1_lab_golden_country_hearth_farmhouse",
+        "c1_lab_sunken_stone_timber_cottage"
+      ]
+    },
+    {
+      "id": "P3B19",
+      "ids": [
+        "c1_prem_bridgehead_stone_general_shop",
+        "c1_prem_emeraldbough_silk_florist_pavilion",
+        "c1_prem_greyharbor_teak_fish_warehouse",
+        "c1_prem_ironthorn_fur_armory_trading_hall"
+      ]
+    },
+    {
+      "id": "P3B20",
+      "ids": [
+        "c1_prem_karst_wharf_subterranean_post",
+        "c1_prem_royal_road_coaching_inn_yard",
+        "c1_prem_sunmeadow_walled_courtyard_cottage",
+        "c1_rural_ruined_watchpost_charred_cottage"
+      ]
+    },
+    {
+      "id": "P3B21",
+      "ids": [
+        "c3_as_bld_alabaster_zenith_observatory",
+        "c4_as_bld_celestial_sundial_scriptorium",
+        "c4_gh_bld_maritime_prize_auction_rotunda",
+        "c4_mf_prem_alembic_elixir_apothecarion"
+      ]
+    },
+    {
+      "id": "P3B22",
+      "ids": [
+        "c4_ms_bld_royal_jousting_grandstand_pavilion",
+        "c4_ms_prem_sunwheat_bakery_teahouse",
+        "c4_sk_bld_caravan_camel_wool_exchange",
+        "c5_prem_golden_crust_brick_oven_bakery"
+      ]
+    },
+    {
+      "id": "P3B23",
+      "ids": [
+        "c6_guild_adventurer_mess_hall",
+        "c6_guild_appraisal_counter_hall",
+        "c6_guild_belltower_sentry_post",
+        "c6_guild_bounty_board_hall"
+      ]
+    },
+    {
+      "id": "P3B24",
+      "ids": [
+        "c6_guild_caravan_customs_hall",
+        "c6_guild_cellar_brewhouse_hall",
+        "c6_guild_herb_kiln_drying_house",
+        "c6_guild_hotspring_bathhouse_inn"
+      ]
+    },
+    {
+      "id": "P3B25",
+      "ids": [
+        "c6_guild_loom_indigo_dyeworks",
+        "c6_guild_mana_crystal_watchtower",
+        "c6_guild_mercenary_drill_hall",
+        "c6_guild_ranger_timber_watchpost"
+      ]
+    },
+    {
+      "id": "P3B26",
+      "ids": [
+        "c6_guild_tannery_drying_shed",
+        "c6_homeland_demon_slate_cottage",
+        "c6_homeland_elf_bough_cottage",
+        "c6_homeland_human_birch_farmhouse"
+      ]
+    },
+    {
+      "id": "P3B27",
+      "ids": [
+        "c7_homeb_catfolk_canopy_walkway_house",
+        "c7_homeb_catfolk_treetop_lookout_lodge",
+        "c7_homeb_drow_fungal_stonehouse",
+        "c7_homeb_drow_silk_weaving_shed"
+      ]
+    },
+    {
+      "id": "P3B28",
+      "ids": [
+        "c7_homeb_duergar_blackstone_kiln",
+        "c7_homeb_duergar_rail_ore_depot",
+        "c7_homeb_gnome_brass_pipe_organ_house",
+        "c7_homeb_halfling_creek_grist_cot"
+      ]
+    },
+    {
+      "id": "P3B29",
+      "ids": [
+        "c7_homeb_lizardfolk_stilted_reed_lodge",
+        "c7_homeb_tiefling_crimson_elixir_lab",
+        "c7_homeb_tiefling_darkiron_spire_house",
+        "c7_town_defense_beacontower_t2"
+      ]
+    },
+    {
+      "id": "P3B30",
+      "ids": [
+        "c7_town_defense_palisade_t1",
+        "c7_town_defense_watchtower_t1",
+        "c7_town_defense_woodgate_t1",
+        "c7_town_granary_t1"
+      ]
+    },
+    {
+      "id": "P3B31",
+      "ids": [
+        "c7_town_granary_t3",
+        "c7_town_guild_t2",
+        "c7_town_lord_manor_t2",
+        "c7_town_lumber_t2"
+      ]
+    },
+    {
+      "id": "P3B32",
+      "ids": [
+        "c7_town_lumber_t3",
+        "c7_town_market_depot_t2",
+        "c7_town_quarry_t3",
+        "c7_town_tavern_t1"
+      ]
+    },
+    {
+      "id": "P3B33",
+      "ids": [
+        "c7_town_tavern_t2",
+        "c8_shop_chord_lute_atelier",
+        "c8_shop_heavy_armor_fitting_hall",
+        "c8_shop_hundred_herb_apothecary"
+      ]
+    },
+    {
+      "id": "P3B34",
+      "ids": [
+        "c8_shop_hunter_taxidermy_lodge",
+        "c8_shop_irongrate_exchange_house",
+        "c8_shop_tiered_archive_bookhall",
+        "c8_str_bell_drum_platform"
+      ]
+    },
+    {
+      "id": "P3B35",
+      "ids": [
+        "c8_str_livestock_trade_pen",
+        "c8_str_spice_driedfruit_arcade",
+        "c8_str_stone_arch_skybridge",
+        "c8_war_alarm_bronze_belfry"
+      ]
+    }
+  ]
+}
