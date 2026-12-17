@@ -121,9 +121,265 @@ function createOperationValidationError(index, result) {
 }
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const REGION_KEY_FIELDS = new Set(['worldId', 'domainId', 'floorId', 'regionId']);
+const CONTINUITY_ANCHOR_FIELDS = new Set(['epoch', 'revision', 'stateHash']);
+const MAX_IDENTIFIER_LENGTH = 256;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+// Operation kinds whose `RegionCheckpointManager.applyRegionOperationToSnapshot` reducer
+// ignores `operation.passportId` / `operation.actorId`, so omitting `passportId` on outgoing
+// copies preserves the exact original `stateHash` without altering history.
+const NON_HASHED_ATTRIBUTION_KINDS = new Set(['world.flag.set', 'plot.object.removed']);
+
+// Keys carrying permanent/session private identity references (distinct from public `actorId`).
+const SENSITIVE_IDENTITY_KEY_RE =
+  /^(?:passport|profile|peer)(?:_?ids?|Ids?)$|_(?:passport|profile|peer)(?:_?ids?|Ids?)$|(?:Passport|Profile|Peer)Ids?$/;
+
+// Canonical `IdentityIds` tokens containing at least one digit (avoids matching domain nouns
+// such as `pass_fortress` while catching embedded generated `pass_*` / `prof_*` / `peer_*` IDs).
+const EMBEDDED_PRIVATE_IDENTITY_RE =
+  /(?:^|[^a-z0-9])((?:pass|prof|peer)_(?=[a-z0-9_-]*\d)[a-z0-9][a-z0-9_-]{7,63})(?![a-z0-9_-])/g;
 
 function hasOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function cleanZero(value) {
+  return value === 0 ? 0 : value;
+}
+
+function isSafeInt(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value);
+}
+
+function isNonNegativeSafeInt(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isNonEmptyTrimmedId(value, maxLen = MAX_IDENTIFIER_LENGTH) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= maxLen &&
+    value.trim() === value &&
+    !CONTROL_CHAR_RE.test(value)
+  );
+}
+
+function readPrototypeProperty(obj, key) {
+  let cursor = obj;
+  while (cursor !== null && cursor !== undefined) {
+    const desc = Object.getOwnPropertyDescriptor(cursor, key);
+    if (desc) {
+      if (!hasOwn(desc, 'value')) {
+        return { found: true, isAccessor: true, value: undefined };
+      }
+      return { found: true, isAccessor: false, value: desc.value };
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return { found: false, isAccessor: false, value: undefined };
+}
+
+function readExactPlainRecord(value, requiredFields, invalidReason) {
+  if (!isStrictPlainObject(value)) {
+    return { ok: false, reason: invalidReason };
+  }
+  const keys = Reflect.ownKeys(value);
+  const out = {};
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    if (typeof key !== 'string') {
+      return { ok: false, reason: invalidReason };
+    }
+    if (DANGEROUS_KEYS.has(key)) {
+      return { ok: false, reason: 'dangerous_property' };
+    }
+    if (!requiredFields.has(key)) {
+      return { ok: false, reason: invalidReason };
+    }
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !hasOwn(desc, 'value')) {
+      return { ok: false, reason: invalidReason };
+    }
+    out[key] = desc.value;
+  }
+  if (keys.length !== requiredFields.size) {
+    return { ok: false, reason: invalidReason };
+  }
+  for (const field of requiredFields) {
+    if (!hasOwn(out, field)) {
+      return { ok: false, reason: invalidReason };
+    }
+  }
+  return { ok: true, value: out };
+}
+
+function makeContinuityResult(
+  ok,
+  continuous,
+  reason,
+  epoch = null,
+  revision = null,
+  stateHash = null
+) {
+  return Object.freeze({ ok, continuous, reason, epoch, revision, stateHash });
+}
+
+function stringContainsForbiddenIdentity(text, allowedIds, forbiddenExactIds) {
+  if (typeof text !== 'string' || text.length === 0) {
+    return false;
+  }
+  if (forbiddenExactIds && forbiddenExactIds.size > 0) {
+    for (const id of forbiddenExactIds) {
+      if (!allowedIds.has(id) && text.includes(id)) {
+        return true;
+      }
+    }
+  }
+  EMBEDDED_PRIVATE_IDENTITY_RE.lastIndex = 0;
+  let match = EMBEDDED_PRIVATE_IDENTITY_RE.exec(text);
+  while (match !== null) {
+    const candidate = match[1];
+    if (
+      !allowedIds.has(candidate) &&
+      (isValidIdentityId(candidate, 'passport') ||
+        isValidIdentityId(candidate, 'profile') ||
+        isValidIdentityId(candidate, 'peer'))
+    ) {
+      return true;
+    }
+    match = EMBEDDED_PRIVATE_IDENTITY_RE.exec(text);
+  }
+  return false;
+}
+
+function findForbiddenIdentityInValue(value, allowedIds, forbiddenExactIds, seen) {
+  if (typeof value === 'string') {
+    return stringContainsForbiddenIdentity(value, allowedIds, forbiddenExactIds) ? 'embedded' : null;
+  }
+  if (value === null || typeof value !== 'object') {
+    return null;
+  }
+  if (seen.has(value)) {
+    return null;
+  }
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i += 1) {
+        const hit = findForbiddenIdentityInValue(value[i], allowedIds, forbiddenExactIds, seen);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    const keys = Object.keys(value);
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      if (stringContainsForbiddenIdentity(key, allowedIds, forbiddenExactIds)) {
+        return 'embedded';
+      }
+      const child = value[key];
+      if (SENSITIVE_IDENTITY_KEY_RE.test(key)) {
+        if (typeof child === 'string') {
+          const trimmed = child.trim();
+          if (trimmed.length > 0 && !allowedIds.has(trimmed)) {
+            return 'sensitive_key';
+          }
+        } else if (Array.isArray(child)) {
+          for (let j = 0; j < child.length; j += 1) {
+            const item = child[j];
+            if (typeof item === 'string') {
+              const trimmed = item.trim();
+              if (trimmed.length > 0 && !allowedIds.has(trimmed)) {
+                return 'sensitive_key';
+              }
+            }
+          }
+        }
+      }
+      const hit = findForbiddenIdentityInValue(child, allowedIds, forbiddenExactIds, seen);
+      if (hit) return hit;
+    }
+    return null;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function makeProjectionRefusal({
+  regionKey,
+  token,
+  reason,
+  stage,
+  fromRevision,
+  toRevision,
+  cause,
+  opRevision,
+  kind,
+}) {
+  const record = {
+    regionKey: Object.freeze({
+      worldId: regionKey.worldId,
+      domainId: regionKey.domainId,
+      floorId: regionKey.floorId,
+      regionId: regionKey.regionId,
+    }),
+    token,
+    reason,
+    stage,
+    fromRevision,
+    toRevision,
+    cause,
+  };
+  if (opRevision !== undefined) {
+    record.opRevision = opRevision;
+  }
+  if (kind !== undefined) {
+    record.kind = kind;
+  }
+  return Object.freeze(record);
+}
+
+function prunePrivateCommitmentIdentities(region, checkpointManager, minKeepRev) {
+  if (!(region?.privateCommitmentIdentities instanceof Map) || minKeepRev === null) {
+    return;
+  }
+  const keepOpIds = new Set();
+  const livePrivate = region.snapshotData?.privateCommitments;
+  if (livePrivate && typeof livePrivate === 'object') {
+    const entries = Object.values(livePrivate);
+    for (let i = 0; i < entries.length; i += 1) {
+      const opId = entries[i]?.opId;
+      if (typeof opId === 'string') {
+        keepOpIds.add(opId);
+      }
+    }
+  }
+  if (
+    checkpointManager instanceof RegionCheckpointManager &&
+    checkpointManager._checkpointsByRegion instanceof Map
+  ) {
+    const chkList = checkpointManager._checkpointsByRegion.get(region.token);
+    if (Array.isArray(chkList)) {
+      for (let i = 0; i < chkList.length; i += 1) {
+        const chkPrivate = chkList[i]?.snapshotData?.privateCommitments;
+        if (!chkPrivate || typeof chkPrivate !== 'object') continue;
+        const entries = Object.values(chkPrivate);
+        for (let j = 0; j < entries.length; j += 1) {
+          const opId = entries[j]?.opId;
+          if (typeof opId === 'string') {
+            keepOpIds.add(opId);
+          }
+        }
+      }
+    }
+  }
+  for (const [opId, meta] of region.privateCommitmentIdentities.entries()) {
+    if (meta.revision < minKeepRev && !keepOpIds.has(opId)) {
+      region.privateCommitmentIdentities.delete(opId);
+    }
+  }
 }
 
 function failPrepare(reason, extra) {
@@ -455,6 +711,9 @@ export class RegionDeltaStore {
       patches: [],
       revisionHashHistory,
       totalLogBytes: 0,
+      observedPassportIds: new Set(),
+      observedPeerIds: new Set(),
+      privateCommitmentIdentities: new Map(),
     };
 
     this._regions.set(token, entry);
@@ -525,6 +784,9 @@ export class RegionDeltaStore {
       const committedOps = [];
       const opVisibilityByOpId = new Map();
       const addedRevisionHashes = [];
+      const observedPassportIds = new Set();
+      const observedPeerIds = new Set();
+      const addedPrivateCommitmentIdentities = [];
 
       for (let i = 0; i < validatedBatch.length; i += 1) {
         const validated = validatedBatch[i];
@@ -545,6 +807,20 @@ export class RegionDeltaStore {
         const participantPeerIds = validated.participantPeerIds;
         const participantPassportIds = validated.participantPassportIds;
 
+        if (typeof op.passportId === 'string') {
+          observedPassportIds.add(op.passportId);
+        }
+        if (participantPassportIds !== undefined) {
+          for (let j = 0; j < participantPassportIds.length; j += 1) {
+            observedPassportIds.add(participantPassportIds[j]);
+          }
+        }
+        if (participantPeerIds !== undefined) {
+          for (let j = 0; j < participantPeerIds.length; j += 1) {
+            observedPeerIds.add(participantPeerIds[j]);
+          }
+        }
+
         const hasParticipantRestriction = Boolean(
           op.redactedForNonParticipants === true ||
             (participantPeerIds !== undefined && participantPeerIds.length > 0) ||
@@ -553,18 +829,30 @@ export class RegionDeltaStore {
 
         if (hasParticipantRestriction) {
           const commitment = computeOperationPayloadCommitment(rawPayload);
+          const visPeerSet =
+            participantPeerIds !== undefined ? new Set(participantPeerIds) : null;
+          const visPassportSet =
+            participantPassportIds !== undefined
+              ? new Set(participantPassportIds)
+              : op.passportId
+                ? new Set([op.passportId])
+                : null;
           opVisibilityByOpId.set(opId, {
-            participantPeerIds:
-              participantPeerIds !== undefined ? new Set(participantPeerIds) : null,
-            participantPassportIds:
-              participantPassportIds !== undefined
-                ? new Set(participantPassportIds)
-                : op.passportId
-                  ? new Set([op.passportId])
-                  : null,
+            participantPeerIds: visPeerSet,
+            participantPassportIds: visPassportSet,
             privatePayload: rawPayload,
             commitment,
           });
+          addedPrivateCommitmentIdentities.push([
+            opId,
+            {
+              revision: nextRev,
+              passportId: typeof op.passportId === 'string' ? op.passportId : null,
+              actorId: typeof op.actorId === 'string' ? op.actorId : null,
+              participantPeerIds: visPeerSet ? new Set(visPeerSet) : null,
+              participantPassportIds: visPassportSet ? new Set(visPassportSet) : null,
+            },
+          ]);
         }
 
         /** @type {import('../../contracts/RegionDelta.js').RegionOperation} */
@@ -624,6 +912,9 @@ export class RegionDeltaStore {
         },
         nextOpSeq: opSeqCursor,
         generatedOpCount,
+        observedPassportIds,
+        observedPeerIds,
+        addedPrivateCommitmentIdentities,
       };
     };
 
@@ -985,7 +1276,14 @@ export class RegionDeltaStore {
               }
             }
           }
-          this._regions.set(token, {
+          const newObservedPassports = new Set(activeBatch.observedPassportIds);
+          const newObservedPeers = new Set(activeBatch.observedPeerIds);
+          const newPrivateCommitments = new Map();
+          for (let i = 0; i < activeBatch.addedPrivateCommitmentIdentities.length; i += 1) {
+            const [entryOpId, entryMeta] = activeBatch.addedPrivateCommitmentIdentities[i];
+            newPrivateCommitments.set(entryOpId, entryMeta);
+          }
+          const createdRegion = {
             key: regionKey,
             token,
             epoch: baseEpoch,
@@ -998,7 +1296,12 @@ export class RegionDeltaStore {
             patches: activePlan.remainingPatches,
             revisionHashHistory,
             totalLogBytes: activePlan.remainingTotalLogBytes,
-          });
+            observedPassportIds: newObservedPassports,
+            observedPeerIds: newObservedPeers,
+            privateCommitmentIdentities: newPrivateCommitments,
+          };
+          prunePrivateCommitmentIdentities(createdRegion, this.checkpointManager, minKeepRev);
+          this._regions.set(token, createdRegion);
         } else {
           for (let i = 0; i < activeBatch.addedRevisionHashes.length; i += 1) {
             liveRegion.revisionHashHistory.set(
@@ -1013,6 +1316,25 @@ export class RegionDeltaStore {
               }
             }
           }
+          if (!(liveRegion.observedPassportIds instanceof Set)) {
+            liveRegion.observedPassportIds = new Set();
+          }
+          for (const pass of activeBatch.observedPassportIds) {
+            liveRegion.observedPassportIds.add(pass);
+          }
+          if (!(liveRegion.observedPeerIds instanceof Set)) {
+            liveRegion.observedPeerIds = new Set();
+          }
+          for (const pid of activeBatch.observedPeerIds) {
+            liveRegion.observedPeerIds.add(pid);
+          }
+          if (!(liveRegion.privateCommitmentIdentities instanceof Map)) {
+            liveRegion.privateCommitmentIdentities = new Map();
+          }
+          for (let i = 0; i < activeBatch.addedPrivateCommitmentIdentities.length; i += 1) {
+            const [entryOpId, entryMeta] = activeBatch.addedPrivateCommitmentIdentities[i];
+            liveRegion.privateCommitmentIdentities.set(entryOpId, entryMeta);
+          }
           liveRegion.revision = activeBatch.toRevision;
           liveRegion.stateHash = activeBatch.resultHash;
           liveRegion.lastCheckpointRevision = finalLastCheckpointRevision;
@@ -1020,6 +1342,7 @@ export class RegionDeltaStore {
           liveRegion.snapshotData = activeBatch.snapshotData;
           liveRegion.patches = activePlan.remainingPatches;
           liveRegion.totalLogBytes = activePlan.remainingTotalLogBytes;
+          prunePrivateCommitmentIdentities(liveRegion, this.checkpointManager, minKeepRev);
         }
 
         this._worldRevision += activeBatch.committedOps.length;
@@ -1156,6 +1479,7 @@ export class RegionDeltaStore {
         region.revisionHashHistory.delete(revKey);
       }
     }
+    prunePrivateCommitmentIdentities(region, this.checkpointManager, minKeepRev);
   }
 
   /**
@@ -1215,6 +1539,290 @@ export class RegionDeltaStore {
       retainedLogBytes: reg.totalLogBytes,
       snapshotData: deepClonePlain(reg.snapshotData),
     };
+  }
+
+  _checkCheckpointHashConflict(regionKey, anchorEpoch, anchorRevision, anchorHash) {
+    const chkMgrProp = readPrototypeProperty(this, 'checkpointManager');
+    if (chkMgrProp.isAccessor) {
+      return 'invalid_store';
+    }
+    if (!chkMgrProp.found || !chkMgrProp.value || typeof chkMgrProp.value !== 'object') {
+      return null;
+    }
+    const listProp = readPrototypeProperty(chkMgrProp.value, 'listCheckpoints');
+    if (listProp.isAccessor) {
+      return 'invalid_store';
+    }
+    if (!listProp.found || typeof listProp.value !== 'function') {
+      return null;
+    }
+    if (isAsyncOrGeneratorFunction(listProp.value)) {
+      return 'store_async_unsupported';
+    }
+    let checkpoints;
+    try {
+      checkpoints = listProp.value.call(chkMgrProp.value, {
+        worldId: regionKey.worldId,
+        domainId: regionKey.domainId,
+        floorId: regionKey.floorId,
+        regionId: regionKey.regionId,
+      });
+    } catch {
+      return 'store_read_error';
+    }
+    if (hasThenableShape(checkpoints)) {
+      suppressNativePromiseRejection(checkpoints);
+      return 'store_async_unsupported';
+    }
+    if (!Array.isArray(checkpoints)) {
+      return null;
+    }
+    for (let i = 0; i < checkpoints.length; i += 1) {
+      const chk = checkpoints[i];
+      if (!chk || typeof chk !== 'object') continue;
+      const ep = readOwnDataProperty(chk, 'epoch');
+      const rev = readOwnDataProperty(chk, 'revision');
+      const hash = readOwnDataProperty(chk, 'stateHash');
+      if (
+        ep.ok &&
+        rev.ok &&
+        hash.ok &&
+        ep.value === anchorEpoch &&
+        rev.value === anchorRevision &&
+        hash.value !== anchorHash
+      ) {
+        return 'anchor_hash_mismatch';
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Strictly read-only, synchronous continuity check against an explicit full `RegionKey`
+   * and `(epoch, revision, stateHash)` anchor. Never calls `ensureRegion`, never allocates
+   * persistent records or history, never returns internal `Map` references, and never
+   * touches peer subscriptions or checkpoints for missing regions.
+   *
+   * @param {{ worldId: string, domainId: number, floorId: number, regionId: string }} regionKey
+   * @param {{ epoch: number, revision: number, stateHash: string }} anchor
+   * @returns {Readonly<{
+   *   ok: boolean,
+   *   continuous: boolean,
+   *   reason: string | null,
+   *   epoch: number | null,
+   *   revision: number | null,
+   *   stateHash: string | null
+   * }>}
+   */
+  readContinuity(regionKey, anchor) {
+    if (!this || typeof this !== 'object') {
+      return makeContinuityResult(false, false, 'invalid_store');
+    }
+    const busyProp = readPrototypeProperty(this, '_busy');
+    if (busyProp.isAccessor) {
+      return makeContinuityResult(false, false, 'invalid_store');
+    }
+    if (busyProp.value === true) {
+      return makeContinuityResult(false, false, 'reentrant_region_store_operation');
+    }
+    const regionsProp = readPrototypeProperty(this, '_regions');
+    if (regionsProp.isAccessor || !(regionsProp.value instanceof Map)) {
+      return makeContinuityResult(false, false, 'invalid_store');
+    }
+    const worldProp = readPrototypeProperty(this, 'worldId');
+    if (worldProp.isAccessor || !isValidIdentityId(worldProp.value, 'world')) {
+      return makeContinuityResult(false, false, 'invalid_world_id');
+    }
+    const storeWorldId = worldProp.value;
+
+    const keyCheck = readExactPlainRecord(regionKey, REGION_KEY_FIELDS, 'invalid_region_key');
+    if (!keyCheck.ok) {
+      return makeContinuityResult(false, false, keyCheck.reason);
+    }
+    const rawKey = keyCheck.value;
+    if (!isValidIdentityId(rawKey.worldId, 'world')) {
+      return makeContinuityResult(false, false, 'invalid_world_id');
+    }
+    if (rawKey.worldId !== storeWorldId) {
+      return makeContinuityResult(false, false, 'cross_world_identity');
+    }
+    if (!isSafeInt(rawKey.domainId)) {
+      return makeContinuityResult(false, false, 'invalid_domain_id');
+    }
+    if (!isSafeInt(rawKey.floorId)) {
+      return makeContinuityResult(false, false, 'invalid_floor_id');
+    }
+    if (!isNonEmptyTrimmedId(rawKey.regionId) || rawKey.regionId.includes('|d:')) {
+      return makeContinuityResult(false, false, 'invalid_region_id');
+    }
+
+    const anchorCheck = readExactPlainRecord(anchor, CONTINUITY_ANCHOR_FIELDS, 'invalid_anchor');
+    if (!anchorCheck.ok) {
+      return makeContinuityResult(false, false, anchorCheck.reason);
+    }
+    const rawAnchor = anchorCheck.value;
+    if (!isNonNegativeSafeInt(rawAnchor.epoch)) {
+      return makeContinuityResult(false, false, 'invalid_epoch');
+    }
+    if (!isNonNegativeSafeInt(rawAnchor.revision)) {
+      return makeContinuityResult(false, false, 'invalid_revision');
+    }
+    if (!isNonEmptyTrimmedId(rawAnchor.stateHash)) {
+      return makeContinuityResult(false, false, 'invalid_state_hash');
+    }
+
+    const normalizedKey = {
+      worldId: rawKey.worldId,
+      domainId: cleanZero(rawKey.domainId),
+      floorId: cleanZero(rawKey.floorId),
+      regionId: rawKey.regionId,
+    };
+    const anchorEpoch = cleanZero(rawAnchor.epoch);
+    const anchorRevision = cleanZero(rawAnchor.revision);
+    const anchorHash = rawAnchor.stateHash;
+
+    const token = formatRegionKeyToken(normalizedKey);
+    const reg = regionsProp.value.get(token);
+    if (!reg) {
+      return makeContinuityResult(false, false, 'missing_region_evidence');
+    }
+    if (
+      typeof reg !== 'object' ||
+      !reg.key ||
+      typeof reg.key !== 'object' ||
+      reg.key.worldId !== normalizedKey.worldId ||
+      reg.key.domainId !== normalizedKey.domainId ||
+      reg.key.floorId !== normalizedKey.floorId ||
+      reg.key.regionId !== normalizedKey.regionId ||
+      !isNonNegativeSafeInt(reg.epoch) ||
+      !isNonNegativeSafeInt(reg.revision) ||
+      !isNonEmptyTrimmedId(reg.stateHash) ||
+      !(reg.revisionHashHistory instanceof Map) ||
+      !Array.isArray(reg.patches)
+    ) {
+      return makeContinuityResult(false, false, 'invalid_region_state');
+    }
+
+    const liveEpoch = cleanZero(reg.epoch);
+    const liveRevision = cleanZero(reg.revision);
+    const liveHash = reg.stateHash;
+    const reply = (ok, continuous, reason) =>
+      makeContinuityResult(ok, continuous, reason, liveEpoch, liveRevision, liveHash);
+
+    if (liveEpoch !== anchorEpoch) {
+      return reply(false, false, 'stale_epoch');
+    }
+    if (liveRevision < anchorRevision) {
+      return reply(false, false, 'store_behind_anchor');
+    }
+
+    const headHist = reg.revisionHashHistory.get(liveRevision);
+    if (headHist !== undefined && headHist !== liveHash) {
+      return reply(false, false, 'anchor_hash_mismatch');
+    }
+    const anchorHist = reg.revisionHashHistory.get(anchorRevision);
+    if (anchorHist !== undefined && (typeof anchorHist !== 'string' || anchorHist !== anchorHash)) {
+      return reply(false, false, 'anchor_hash_mismatch');
+    }
+
+    if (liveRevision === anchorRevision) {
+      if (liveHash !== anchorHash) {
+        return reply(false, false, 'anchor_hash_mismatch');
+      }
+      const chkConflict = this._checkCheckpointHashConflict(
+        normalizedKey,
+        anchorEpoch,
+        anchorRevision,
+        anchorHash
+      );
+      if (chkConflict) {
+        return reply(false, false, chkConflict);
+      }
+      return reply(true, true, null);
+    }
+
+    const chkConflict = this._checkCheckpointHashConflict(
+      normalizedKey,
+      anchorEpoch,
+      anchorRevision,
+      anchorHash
+    );
+    if (chkConflict) {
+      return reply(false, false, chkConflict);
+    }
+
+    const earliest =
+      reg.patches.length > 0 &&
+      reg.patches[0]?.patch &&
+      isNonNegativeSafeInt(reg.patches[0].patch.fromRevision)
+        ? reg.patches[0].patch.fromRevision
+        : liveRevision;
+    if (anchorRevision < earliest) {
+      return reply(false, false, 'compacted_log_gap');
+    }
+
+    let cursor = earliest;
+    let prevHash = null;
+    let matchedAnchor = false;
+    for (let i = 0; i < reg.patches.length; i += 1) {
+      const patch = reg.patches[i]?.patch;
+      if (
+        !patch ||
+        typeof patch !== 'object' ||
+        patch.worldId !== normalizedKey.worldId ||
+        patch.domainId !== normalizedKey.domainId ||
+        patch.floorId !== normalizedKey.floorId ||
+        patch.regionId !== normalizedKey.regionId ||
+        patch.epoch !== anchorEpoch ||
+        !isNonNegativeSafeInt(patch.fromRevision) ||
+        !isNonNegativeSafeInt(patch.toRevision) ||
+        patch.fromRevision !== cursor ||
+        patch.toRevision <= patch.fromRevision ||
+        !isNonEmptyTrimmedId(patch.baseHash) ||
+        !isNonEmptyTrimmedId(patch.resultHash)
+      ) {
+        return reply(false, false, 'compacted_log_gap');
+      }
+      if (prevHash !== null && patch.baseHash !== prevHash) {
+        return reply(false, false, 'anchor_hash_mismatch');
+      }
+      const baseHist = reg.revisionHashHistory.get(patch.fromRevision);
+      if (baseHist !== undefined && baseHist !== patch.baseHash) {
+        return reply(false, false, 'anchor_hash_mismatch');
+      }
+      const resHist = reg.revisionHashHistory.get(patch.toRevision);
+      if (resHist !== undefined && resHist !== patch.resultHash) {
+        return reply(false, false, 'anchor_hash_mismatch');
+      }
+      if (anchorRevision >= patch.fromRevision && anchorRevision <= patch.toRevision) {
+        if (anchorRevision === patch.fromRevision) {
+          if (patch.baseHash !== anchorHash) {
+            return reply(false, false, 'anchor_hash_mismatch');
+          }
+          matchedAnchor = true;
+        } else if (anchorRevision === patch.toRevision) {
+          if (patch.resultHash !== anchorHash) {
+            return reply(false, false, 'anchor_hash_mismatch');
+          }
+          matchedAnchor = true;
+        } else {
+          if (typeof anchorHist !== 'string') {
+            return reply(false, false, 'compacted_log_gap');
+          }
+          if (anchorHist !== anchorHash) {
+            return reply(false, false, 'anchor_hash_mismatch');
+          }
+          matchedAnchor = true;
+        }
+      }
+      cursor = patch.toRevision;
+      prevHash = patch.resultHash;
+    }
+
+    if (!matchedAnchor || cursor !== liveRevision || prevHash !== liveHash) {
+      return reply(false, false, 'compacted_log_gap');
+    }
+    return reply(true, true, null);
   }
 
   /**
@@ -1348,13 +1956,22 @@ export class RegionDeltaStore {
   unsubscribePeer(peerIdInput, regionInput) {
     const peerId = assertValidIdentityId(peerIdInput, 'peer', 'peerId');
     const peerMap = this._subscriptionsByPeer.get(peerId);
-    if (!peerMap) return false;
     if (regionInput === undefined || regionInput === null) {
+      this._passportByPeer.delete(peerId);
+      this._ackedCommandSeqByPeer.delete(peerId);
+      if (!peerMap) return false;
       this._subscriptionsByPeer.delete(peerId);
       return true;
     }
+    if (!peerMap) return false;
     const token = formatRegionKeyToken(this._resolveRegionInput(regionInput));
-    return peerMap.delete(token);
+    const deleted = peerMap.delete(token);
+    if (peerMap.size === 0) {
+      this._subscriptionsByPeer.delete(peerId);
+      this._passportByPeer.delete(peerId);
+      this._ackedCommandSeqByPeer.delete(peerId);
+    }
+    return deleted;
   }
 
   /**
@@ -1398,20 +2015,160 @@ export class RegionDeltaStore {
     }
   }
 
-  _sanitizePatchForRecipient(patchRecord, peerId, passportId, minFromRevision = 0) {
+  _collectRecipientPrivacyContext(region, peerId, passportId) {
+    const allowedIds = new Set();
+    if (passportId) allowedIds.add(passportId);
+    if (peerId) allowedIds.add(peerId);
+
+    const baseForbidden = new Set();
+    for (const [pid, pass] of this._passportByPeer.entries()) {
+      if (pass && !allowedIds.has(pass)) baseForbidden.add(pass);
+      if (pid && !allowedIds.has(pid)) baseForbidden.add(pid);
+    }
+    if (region) {
+      if (region.observedPassportIds instanceof Set) {
+        for (const pass of region.observedPassportIds) {
+          if (pass && !allowedIds.has(pass)) baseForbidden.add(pass);
+        }
+      }
+      if (region.observedPeerIds instanceof Set) {
+        for (const pid of region.observedPeerIds) {
+          if (pid && !allowedIds.has(pid)) baseForbidden.add(pid);
+        }
+      }
+      if (Array.isArray(region.patches)) {
+        for (let i = 0; i < region.patches.length; i += 1) {
+          const rec = region.patches[i];
+          const ops = rec?.patch?.operations;
+          if (Array.isArray(ops)) {
+            for (let j = 0; j < ops.length; j += 1) {
+              const pass = ops[j]?.passportId;
+              if (typeof pass === 'string' && !allowedIds.has(pass)) {
+                baseForbidden.add(pass);
+              }
+            }
+          }
+          if (rec?.opVisibilityByOpId instanceof Map) {
+            for (const vis of rec.opVisibilityByOpId.values()) {
+              if (vis?.participantPassportIds instanceof Set) {
+                for (const pass of vis.participantPassportIds) {
+                  if (pass && !allowedIds.has(pass)) baseForbidden.add(pass);
+                }
+              }
+              if (vis?.participantPeerIds instanceof Set) {
+                for (const pid of vis.participantPeerIds) {
+                  if (pid && !allowedIds.has(pid)) baseForbidden.add(pid);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return { allowedIds, baseForbidden };
+  }
+
+  _inspectSnapshotDataPrivacy(region, snapshotData, peerId, passportId, privacyCtx) {
+    if (!snapshotData || typeof snapshotData !== 'object') {
+      return null;
+    }
+    const { allowedIds, baseForbidden } =
+      privacyCtx || this._collectRecipientPrivacyContext(region, peerId, passportId);
+    const buckets = Object.keys(snapshotData);
+    for (let i = 0; i < buckets.length; i += 1) {
+      const bucket = buckets[i];
+      const bucketVal = snapshotData[bucket];
+      if (!bucketVal || typeof bucketVal !== 'object') continue;
+      if (bucket === 'privateCommitments') {
+        const entityIds = Object.keys(bucketVal);
+        for (let j = 0; j < entityIds.length; j += 1) {
+          const entityId = entityIds[j];
+          const entry = bucketVal[entityId];
+          const opId = entry && typeof entry.opId === 'string' ? entry.opId : null;
+          const meta =
+            opId && region?.privateCommitmentIdentities instanceof Map
+              ? region.privateCommitmentIdentities.get(opId) || null
+              : null;
+          const allowed = Boolean(
+            meta &&
+              ((peerId && meta.participantPeerIds?.has(peerId)) ||
+                (passportId && meta.participantPassportIds?.has(passportId)))
+          );
+          const checkForbidden = new Set(baseForbidden);
+          if (meta) {
+            if (meta.passportId && !allowedIds.has(meta.passportId)) {
+              checkForbidden.add(meta.passportId);
+            }
+            if (!allowed) {
+              if (meta.actorId) {
+                checkForbidden.add(meta.actorId);
+              }
+              if (meta.participantPassportIds instanceof Set) {
+                for (const pass of meta.participantPassportIds) {
+                  if (pass && !allowedIds.has(pass)) checkForbidden.add(pass);
+                }
+              }
+              if (meta.participantPeerIds instanceof Set) {
+                for (const pid of meta.participantPeerIds) {
+                  if (pid && !allowedIds.has(pid)) checkForbidden.add(pid);
+                }
+              }
+            }
+          }
+          if (stringContainsForbiddenIdentity(entityId, allowedIds, checkForbidden)) {
+            return { cause: 'indirect_identity_in_checkpoint' };
+          }
+          if (findForbiddenIdentityInValue(entry, allowedIds, checkForbidden, new Set())) {
+            return { cause: 'indirect_identity_in_checkpoint' };
+          }
+        }
+        continue;
+      }
+      const entityIds = Object.keys(bucketVal);
+      for (let j = 0; j < entityIds.length; j += 1) {
+        const entityId = entityIds[j];
+        if (stringContainsForbiddenIdentity(entityId, allowedIds, baseForbidden)) {
+          return { cause: 'indirect_identity_in_checkpoint' };
+        }
+        const hit = findForbiddenIdentityInValue(
+          bucketVal[entityId],
+          allowedIds,
+          baseForbidden,
+          new Set()
+        );
+        if (hit) {
+          return {
+            cause:
+              hit === 'sensitive_key'
+                ? 'hashed_passport_attribution'
+                : 'indirect_identity_in_checkpoint',
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  _sanitizePatchForRecipient(
+    patchRecord,
+    peerId,
+    passportId,
+    minFromRevision = 0,
+    privacyCtx = null
+  ) {
     const src = patchRecord.patch;
     let ops = src.operations;
     let fromRev = src.fromRevision;
     let baseHash = src.baseHash;
 
-    const region = this._regions.get(
-      formatRegionKeyToken({
-        worldId: src.worldId,
-        domainId: src.domainId,
-        floorId: src.floorId,
-        regionId: src.regionId,
-      })
-    );
+    const regionKey = {
+      worldId: src.worldId,
+      domainId: src.domainId,
+      floorId: src.floorId,
+      regionId: src.regionId,
+    };
+    const token = formatRegionKeyToken(regionKey);
+    const region = this._regions.get(token);
 
     // Slice mid-batch if recipient already acknowledged part of this batch patch
     if (minFromRevision > src.fromRevision && minFromRevision < src.toRevision) {
@@ -1423,27 +2180,148 @@ export class RegionDeltaStore {
       }
     }
 
-    const sanitizedOps = ops.map((op) => {
-      const vis = patchRecord.opVisibilityByOpId.get(op.opId);
-      if (!vis) {
-        return deepClonePlain(op);
-      }
-      const allowedByPeer = Boolean(peerId && vis.participantPeerIds?.has(peerId));
-      const allowedByPassport = Boolean(
-        passportId && vis.participantPassportIds?.has(passportId)
-      );
-      if (allowedByPeer || allowedByPassport) {
-        return deepClonePlain(op);
-      }
-      return {
-        ...deepClonePlain(op),
-        payload: {
-          __redacted: true,
-          commitment: vis.commitment,
-        },
-        redactedForNonParticipants: true,
-      };
+    const { allowedIds, baseForbidden } =
+      privacyCtx || this._collectRecipientPrivacyContext(region, peerId, passportId);
+    const visMap = patchRecord.opVisibilityByOpId instanceof Map ? patchRecord.opVisibilityByOpId : null;
+
+    const refuseOp = (op, cause) => ({
+      ok: false,
+      refusal: makeProjectionRefusal({
+        regionKey,
+        token,
+        reason: 'unsafe_history_projection',
+        stage: 'patch',
+        fromRevision: fromRev,
+        toRevision: src.toRevision,
+        opRevision: op.revision,
+        kind: op.kind,
+        cause,
+      }),
     });
+
+    const sanitizedOps = [];
+    for (let i = 0; i < ops.length; i += 1) {
+      const op = ops[i];
+      const vis = visMap ? visMap.get(op.opId) || null : null;
+      const isRestricted = Boolean(vis || op.redactedForNonParticipants === true);
+      const opPassportId = typeof op.passportId === 'string' ? op.passportId : null;
+      const opActorId = typeof op.actorId === 'string' ? op.actorId : null;
+      const isContributor = Boolean(passportId && opPassportId && passportId === opPassportId);
+
+      if (isRestricted) {
+        const allowedByPeer = Boolean(vis && peerId && vis.participantPeerIds?.has(peerId));
+        const allowedByPassport = Boolean(
+          vis && passportId && vis.participantPassportIds?.has(passportId)
+        );
+        if (allowedByPeer || allowedByPassport) {
+          const cloned = deepClonePlain(op);
+          const checkForbidden = new Set(baseForbidden);
+          if (!isContributor) {
+            delete cloned.passportId;
+            if (opPassportId && !allowedIds.has(opPassportId)) {
+              checkForbidden.add(opPassportId);
+            }
+          }
+          if (
+            stringContainsForbiddenIdentity(cloned.opId, allowedIds, checkForbidden) ||
+            stringContainsForbiddenIdentity(cloned.entityId, allowedIds, checkForbidden) ||
+            stringContainsForbiddenIdentity(cloned.kind, allowedIds, checkForbidden)
+          ) {
+            return refuseOp(op, 'indirect_identity_in_operation');
+          }
+          sanitizedOps.push(cloned);
+          continue;
+        }
+
+        const commitment = vis?.commitment ?? computeOperationPayloadCommitment(op.payload);
+        const checkForbidden = new Set(baseForbidden);
+        if (opPassportId && !allowedIds.has(opPassportId)) {
+          checkForbidden.add(opPassportId);
+        }
+        if (opActorId) {
+          checkForbidden.add(opActorId);
+        }
+        if (vis?.participantPassportIds instanceof Set) {
+          for (const pass of vis.participantPassportIds) {
+            if (pass && !allowedIds.has(pass)) checkForbidden.add(pass);
+          }
+        }
+        if (vis?.participantPeerIds instanceof Set) {
+          for (const pid of vis.participantPeerIds) {
+            if (pid && !allowedIds.has(pid)) checkForbidden.add(pid);
+          }
+        }
+        const redacted = deepClonePlain(op);
+        delete redacted.passportId;
+        delete redacted.actorId;
+        redacted.payload = {
+          __redacted: true,
+          commitment,
+        };
+        redacted.redactedForNonParticipants = true;
+        if (findForbiddenIdentityInValue(redacted, allowedIds, checkForbidden, new Set())) {
+          return refuseOp(op, 'indirect_identity_in_operation');
+        }
+        sanitizedOps.push(redacted);
+        continue;
+      }
+
+      const cloned = deepClonePlain(op);
+      if (NON_HASHED_ATTRIBUTION_KINDS.has(op.kind)) {
+        if (opPassportId && !isContributor) {
+          delete cloned.passportId;
+        }
+        if (
+          stringContainsForbiddenIdentity(cloned.opId, allowedIds, baseForbidden) ||
+          stringContainsForbiddenIdentity(cloned.entityId, allowedIds, baseForbidden) ||
+          stringContainsForbiddenIdentity(cloned.kind, allowedIds, baseForbidden)
+        ) {
+          return refuseOp(op, 'indirect_identity_in_operation');
+        }
+        const payloadHit = findForbiddenIdentityInValue(
+          cloned.payload,
+          allowedIds,
+          baseForbidden,
+          new Set()
+        );
+        if (payloadHit) {
+          return refuseOp(
+            op,
+            payloadHit === 'sensitive_key'
+              ? 'hashed_passport_attribution'
+              : 'hashed_identity_in_payload'
+          );
+        }
+        sanitizedOps.push(cloned);
+        continue;
+      }
+
+      if (opPassportId && !isContributor) {
+        return refuseOp(op, 'hashed_passport_attribution');
+      }
+      if (
+        stringContainsForbiddenIdentity(cloned.opId, allowedIds, baseForbidden) ||
+        stringContainsForbiddenIdentity(cloned.entityId, allowedIds, baseForbidden) ||
+        stringContainsForbiddenIdentity(cloned.kind, allowedIds, baseForbidden)
+      ) {
+        return refuseOp(op, 'indirect_identity_in_operation');
+      }
+      const payloadHit = findForbiddenIdentityInValue(
+        cloned.payload,
+        allowedIds,
+        baseForbidden,
+        new Set()
+      );
+      if (payloadHit) {
+        return refuseOp(
+          op,
+          payloadHit === 'sensitive_key'
+            ? 'hashed_passport_attribution'
+            : 'hashed_identity_in_payload'
+        );
+      }
+      sanitizedOps.push(cloned);
+    }
 
     const outPatch = {
       worldId: src.worldId,
@@ -1458,38 +2336,47 @@ export class RegionDeltaStore {
       resultHash: src.resultHash,
     };
     outPatch.encodedBytes = estimateEncodedBytes(outPatch);
-    return outPatch;
+    return { ok: true, patch: outPatch };
   }
 
-  _collectTrailingPatchesForRegion(region, afterRevision, peerId, passportId) {
+  _collectTrailingPatchesForRegion(region, afterRevision, peerId, passportId, privacyCtx = null) {
     if (!region || afterRevision >= region.revision) {
-      return { coveredByLog: true, patches: [] };
+      return { coveredByLog: true, patches: [], refusal: null };
     }
     if (region.patches.length === 0) {
-      return { coveredByLog: false, patches: [] };
+      return { coveredByLog: false, patches: [], refusal: null };
     }
 
     const earliestFromRev = region.patches[0].patch.fromRevision;
     if (afterRevision < earliestFromRev) {
-      return { coveredByLog: false, patches: [] };
+      return { coveredByLog: false, patches: [], refusal: null };
     }
 
+    const ctx = privacyCtx || this._collectRecipientPrivacyContext(region, peerId, passportId);
     const collected = [];
     let cursor = afterRevision;
     for (let i = 0; i < region.patches.length; i += 1) {
       const rec = region.patches[i];
       if (rec.patch.toRevision <= cursor) continue;
       if (rec.patch.fromRevision > cursor) {
-        return { coveredByLog: false, patches: [] };
+        return { coveredByLog: false, patches: [], refusal: null };
       }
-      const sanitized = this._sanitizePatchForRecipient(rec, peerId, passportId, cursor);
-      collected.push(sanitized);
-      cursor = sanitized.toRevision;
+      const projected = this._sanitizePatchForRecipient(rec, peerId, passportId, cursor, ctx);
+      if (!projected.ok) {
+        return {
+          coveredByLog: false,
+          patches: collected,
+          refusal: projected.refusal,
+        };
+      }
+      collected.push(projected.patch);
+      cursor = projected.patch.toRevision;
     }
 
     return {
       coveredByLog: cursor === region.revision,
       patches: collected,
+      refusal: null,
     };
   }
 
@@ -1508,10 +2395,18 @@ export class RegionDeltaStore {
    */
   buildDeltaSyncFrameForPeer(peerIdInput, options = {}) {
     const peerId = assertValidIdentityId(peerIdInput, 'peer', 'peerId');
-    const passportId =
-      options.passportId && isValidIdentityId(options.passportId, 'passport')
-        ? options.passportId
-        : this._passportByPeer.get(peerId) || null;
+    assertSafePlainRecord(options, 'buildDeltaSyncFrameForPeer options', 'invalid_options');
+    const boundPassport = this._passportByPeer.get(peerId) || null;
+    let passportId = boundPassport;
+    if (options.passportId !== undefined && options.passportId !== null) {
+      const explicitPassport = assertValidIdentityId(options.passportId, 'passport', 'passportId');
+      if (boundPassport && boundPassport !== explicitPassport) {
+        const err = new RangeError('passportId does not match bound peer passportId');
+        err.reason = 'passport_mismatch';
+        throw err;
+      }
+      passportId = explicitPassport;
+    }
     const maxFrameBytes = Math.max(
       512,
       Math.floor(Number(options.maxFrameBytes) || 64 * 1024)
@@ -1525,6 +2420,7 @@ export class RegionDeltaStore {
       : [];
 
     const regionPatches = [];
+    const refusedRegions = [];
     let accumulatedBytes = 0;
 
     for (let i = 0; i < orderedSubs.length; i += 1) {
@@ -1535,21 +2431,23 @@ export class RegionDeltaStore {
         continue;
       }
 
-      const { coveredByLog, patches } = this._collectTrailingPatchesForRegion(
+      const { coveredByLog, patches, refusal } = this._collectTrailingPatchesForRegion(
         region,
         sub.lastAckedRevision,
         peerId,
         passportId
       );
-      if (!coveredByLog) {
+      if (!coveredByLog && !refusal) {
         // Peer fell behind rolling retention for this region; handled via ReconnectCatchupEnvelope
         continue;
       }
 
+      let stoppedByBudget = false;
       for (let j = 0; j < patches.length; j += 1) {
         const patch = patches[j];
         const pBytes = patch.encodedBytes || estimateEncodedBytes(patch);
         if (regionPatches.length > 0 && accumulatedBytes + pBytes > maxFrameBytes) {
+          stoppedByBudget = true;
           break;
         }
         regionPatches.push(patch);
@@ -1558,14 +2456,17 @@ export class RegionDeltaStore {
           sub.lastAckedRevision = patch.toRevision;
         }
       }
+      if (refusal && !stoppedByBudget && !(regionPatches.length > 0 && accumulatedBytes >= maxFrameBytes)) {
+        refusedRegions.push(refusal);
+      }
     }
 
     const ackedCommandSeqByPeer = {};
-    for (const [pid, seq] of this._ackedCommandSeqByPeer.entries()) {
-      ackedCommandSeqByPeer[pid] = seq;
+    if (peerMap && peerMap.size > 0 && this._ackedCommandSeqByPeer.has(peerId)) {
+      ackedCommandSeqByPeer[peerId] = this._ackedCommandSeqByPeer.get(peerId);
     }
 
-    return Object.freeze({
+    const frame = {
       protocolVersion: REGION_DELTA_PROTOCOL_VERSION,
       frameSeq: this._nextFrameSeq++,
       worldId: this.worldId,
@@ -1575,7 +2476,11 @@ export class RegionDeltaStore {
       ackedCommandSeqByPeer,
       omitsFullDomainBundle: true,
       targetPeerId: peerId,
-    });
+    };
+    if (refusedRegions.length > 0) {
+      frame.refusedRegions = Object.freeze(refusedRegions);
+    }
+    return Object.freeze(frame);
   }
 
   /**
@@ -1595,15 +2500,24 @@ export class RegionDeltaStore {
    * @returns {import('../../contracts/RegionDelta.js').ReconnectCatchupEnvelope}
    */
   buildReconnectCatchupEnvelope(params) {
-    if (!params || typeof params !== 'object') {
-      throw new TypeError('buildReconnectCatchupEnvelope requires a params object');
-    }
+    assertSafePlainRecord(params, 'buildReconnectCatchupEnvelope params', 'invalid_options');
     const peerId = assertValidIdentityId(params.peerId, 'peer', 'peerId');
     const passportId = assertValidIdentityId(params.passportId, 'passport', 'passportId');
-    const rawRevs =
-      params.clientRevisions && typeof params.clientRevisions === 'object'
-        ? params.clientRevisions
-        : {};
+    const boundPassport = this._passportByPeer.get(peerId) || null;
+    if (boundPassport && boundPassport !== passportId) {
+      const err = new RangeError('passportId does not match bound peer passportId');
+      err.reason = 'passport_mismatch';
+      throw err;
+    }
+    let rawRevs = {};
+    if (params.clientRevisions !== undefined && params.clientRevisions !== null) {
+      assertSafePlainRecord(
+        params.clientRevisions,
+        'buildReconnectCatchupEnvelope clientRevisions',
+        'invalid_options'
+      );
+      rawRevs = params.clientRevisions;
+    }
 
     const requestedRegionTokens = new Set();
     const requestedFromRevisions = {};
@@ -1633,6 +2547,7 @@ export class RegionDeltaStore {
 
     const checkpoints = [];
     const trailingPatches = [];
+    const refusedRegions = [];
 
     const sortedTokens = Array.from(requestedRegionTokens).sort();
     for (let i = 0; i < sortedTokens.length; i += 1) {
@@ -1651,16 +2566,110 @@ export class RegionDeltaStore {
         continue;
       }
 
+      const privacyCtx = this._collectRecipientPrivacyContext(region, peerId, passportId);
       const replay = this._collectTrailingPatchesForRegion(
         region,
         clientRev,
         peerId,
-        passportId
+        passportId,
+        privacyCtx
       );
 
-      if (replay.coveredByLog) {
+      if (replay.coveredByLog && !replay.refusal) {
         for (let j = 0; j < replay.patches.length; j += 1) {
           trailingPatches.push(replay.patches[j]);
+        }
+        continue;
+      }
+
+      if (replay.refusal) {
+        // Check whether a later compacted checkpoint already dropped the unsafe identity
+        // (e.g. a placed entity was removed or overwritten without foreign attribution).
+        let bypassed = false;
+        const listProp = readPrototypeProperty(this.checkpointManager, 'listCheckpoints');
+        if (listProp.found && !listProp.isAccessor && isSyncFunction(listProp.value)) {
+          let existing = null;
+          try {
+            existing = listProp.value.call(this.checkpointManager, region.key);
+          } catch {
+            existing = null;
+          }
+          if (hasThenableShape(existing)) {
+            suppressNativePromiseRejection(existing);
+            existing = null;
+          }
+          if (Array.isArray(existing)) {
+            for (let k = existing.length - 1; k >= 0; k -= 1) {
+              const candidate = existing[k];
+              if (
+                !candidate ||
+                candidate.epoch !== region.epoch ||
+                candidate.revision < replay.refusal.toRevision
+              ) {
+                continue;
+              }
+              const chkIssue = this._inspectSnapshotDataPrivacy(
+                region,
+                candidate.snapshotData,
+                peerId,
+                passportId,
+                privacyCtx
+              );
+              if (chkIssue) continue;
+              const postChk = this._collectTrailingPatchesForRegion(
+                region,
+                candidate.revision,
+                peerId,
+                passportId,
+                privacyCtx
+              );
+              if (postChk.coveredByLog && !postChk.refusal) {
+                checkpoints.push(deepClonePlain(candidate));
+                for (let j = 0; j < postChk.patches.length; j += 1) {
+                  trailingPatches.push(postChk.patches[j]);
+                }
+                bypassed = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!bypassed && region.revision >= replay.refusal.toRevision) {
+          const liveIssue = this._inspectSnapshotDataPrivacy(
+            region,
+            region.snapshotData,
+            peerId,
+            passportId,
+            privacyCtx
+          );
+          if (!liveIssue && inspectCheckpointManager(this.checkpointManager).ok) {
+            try {
+              const fresh = this.createRegionCheckpoint(region.key, {
+                timestampMs: params.serverTimestampMs,
+              });
+              if (
+                fresh &&
+                !this._inspectSnapshotDataPrivacy(
+                  region,
+                  fresh.snapshotData,
+                  peerId,
+                  passportId,
+                  privacyCtx
+                )
+              ) {
+                checkpoints.push(deepClonePlain(fresh));
+                bypassed = true;
+              }
+            } catch {
+              // Fall through to structured refusal below without leaking unsafe history.
+            }
+          }
+        }
+        if (!bypassed) {
+          for (let j = 0; j < replay.patches.length; j += 1) {
+            trailingPatches.push(replay.patches[j]);
+          }
+          refusedRegions.push(replay.refusal);
         }
         continue;
       }
@@ -1669,21 +2678,66 @@ export class RegionDeltaStore {
       const earliestLogFloor =
         region.patches.length > 0 ? region.patches[0].patch.fromRevision : region.revision;
       let checkpoint = this.checkpointManager.getCheckpointForCatchup(token, earliestLogFloor);
-      if (!checkpoint) {
-        checkpoint = this.createRegionCheckpoint(region.key, {
-          timestampMs: params.serverTimestampMs,
-        });
+      let chkIssue = checkpoint
+        ? this._inspectSnapshotDataPrivacy(
+            region,
+            checkpoint.snapshotData,
+            peerId,
+            passportId,
+            privacyCtx
+          )
+        : null;
+
+      if (!checkpoint || chkIssue) {
+        const liveIssue = this._inspectSnapshotDataPrivacy(
+          region,
+          region.snapshotData,
+          peerId,
+          passportId,
+          privacyCtx
+        );
+        if (!liveIssue && (!checkpoint || region.revision > checkpoint.revision)) {
+          checkpoint = this.createRegionCheckpoint(region.key, {
+            timestampMs: params.serverTimestampMs,
+          });
+          chkIssue = this._inspectSnapshotDataPrivacy(
+            region,
+            checkpoint?.snapshotData,
+            peerId,
+            passportId,
+            privacyCtx
+          );
+        }
+        if (!checkpoint || chkIssue) {
+          refusedRegions.push(
+            makeProjectionRefusal({
+              regionKey: region.key,
+              token,
+              reason: 'unsafe_checkpoint_projection',
+              stage: 'checkpoint',
+              fromRevision: clientRev,
+              toRevision: region.revision,
+              cause: (chkIssue || liveIssue || { cause: 'indirect_identity_in_checkpoint' }).cause,
+            })
+          );
+          continue;
+        }
       }
-      checkpoints.push(checkpoint);
+
+      checkpoints.push(deepClonePlain(checkpoint));
 
       const postChk = this._collectTrailingPatchesForRegion(
         region,
         checkpoint.revision,
         peerId,
-        passportId
+        passportId,
+        privacyCtx
       );
       for (let j = 0; j < postChk.patches.length; j += 1) {
         trailingPatches.push(postChk.patches[j]);
+      }
+      if (postChk.refusal) {
+        refusedRegions.push(postChk.refusal);
       }
     }
 
@@ -1693,7 +2747,7 @@ export class RegionDeltaStore {
         ? Number(params.serverTimestampMs)
         : Number(this._nowMs());
 
-    return Object.freeze({
+    const envelope = {
       protocolVersion: REGION_DELTA_PROTOCOL_VERSION,
       worldId: this.worldId,
       peerId,
@@ -1704,6 +2758,10 @@ export class RegionDeltaStore {
       trailingPatches,
       currentWorldRevision: this._worldRevision,
       serverTimestampMs,
-    });
+    };
+    if (refusedRegions.length > 0) {
+      envelope.refusedRegions = Object.freeze(refusedRegions);
+    }
+    return Object.freeze(envelope);
   }
 }
