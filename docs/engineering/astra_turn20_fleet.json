@@ -1,0 +1,910 @@
+[
+  {
+    "id": "WP-20A",
+    "dimension": "transactions",
+    "title": "阻止宴席、上桌和失败制作用错库存与费用",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/extensions/crafting/CraftingStationTransactionService.js",
+      "tests/turn20-meal-commit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/domain/inventory/InventoryService.js",
+      "src/domain/economy/ProductionService.js",
+      "src/domain/dining/ServingTransfer.js",
+      "src/domain/economy/EconomyLedger.js",
+      "src/main.js",
+      "tests/turn19-dish-identity.test.js",
+      "tests/turn18-meals.test.js",
+      "tests/wp/WP-05-03/life-gameplay-loop.test.js"
+    ],
+    "referenceExemplar": "同一包里有热汤实例和旧汤堆。指定旧汤上桌时不扣热汤，第三道缺货时前两道、好感、厨艺和增益均不变。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-meal-commit.test.js tests/turn19-dish-identity.test.js tests/turn18-meals.test.js tests/wp/WP-05-03/life-gameplay-loop.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/extensions/crafting/CraftingStationTransactionService.js tests/turn20-meal-commit.test.js",
+      "npm run eng:copy-ip -- --strict src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/extensions/crafting/CraftingStationTransactionService.js tests/turn20-meal-commit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。P0。先红测选择条件 OR 命中错误 UID、两种槽序、缺一份和扣除失败。复用现有库存批量移除与保存点，显式 UID 优先且其他标识须一致，实例精确匹配，旧菜只取 uninstancedOnly。三道一次提交，失败保持菜袋原序、座位、摆盘、计数、回执和效果，成功后才发布。检查可疑菜和已扣来路，禁止伪造跳扣，保留无库存旧 API。失败制作按生产回执、实际消耗及站点版本判定费用，覆盖零原料、回放与回滚。向 U 交代菜单镜像刷新点。"
+  },
+  {
+    "id": "WP-20B",
+    "dimension": "regions",
+    "title": "准备可撤销的区域记录并隔离外部拒绝",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/network/RegionSubscriptionManager.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "tests/turn20-region-prepare.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/world/regions/RegionSubjectKey.js",
+      "src/world/regions/RegionCheckpointManager.js",
+      "src/network/HostAuthoritativeSession.js",
+      "tests/turn19-rule-consumers.test.js",
+      "tests/wp/W8-B6-03/rng-streams-and-region-deltas.test.js"
+    ],
+    "referenceExemplar": "订阅桶已暂存拾取，外部存储拒绝。再提交一条合法记录，序号、摘要和冷重连结果与未尝试拾取时一致。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-region-prepare.test.js tests/turn19-rule-consumers.test.js tests/wp/W8-B6-03/rng-streams-and-region-deltas.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/RegionSubscriptionManager.js src/world/regions/RegionDeltaStore.js tests/turn20-region-prepare.test.js",
+      "npm run eng:copy-ip -- --strict src/network/RegionSubscriptionManager.js src/world/regions/RegionDeltaStore.js tests/turn20-region-prepare.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。P0 的区域半边。按方案 §3.1 在管理器提供 prepareOperation，recordOperation 本身也走该路径。保留合法同步 patch 返回兼容，拒绝异步、异常、空结果、过期底本和重入。内建 store 先验证并暂存，失败不能污染 revision、可见性、checkpoint、队列或历史。只处理本次区域，避免全库快照。保持私密遭遇不落公开日志。给 E、I 明确何时仍可取消及提交后禁止失败的边界。"
+  },
+  {
+    "id": "WP-20C",
+    "dimension": "compatibility",
+    "title": "建立生成器、规则和内容依赖的可执行兼容表",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/world/generation/WorldCompatibility.js",
+      "src/app/CampaignFactory.js",
+      "src/features/FeaturePlan.js",
+      "tests/turn20-seed-compatibility.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/features/FeatureRegistry.js",
+      "src/features/FeaturePorts.js",
+      "src/world/generation/WorldRngStreams.js",
+      "src/save/ProfileRosterStore.js",
+      "src/save/PortableSaveMigration.js",
+      "src/network/WorldJoinHandshake.js",
+      "src/world/interaction/AtomicSpec.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "tests/wp/W8-B6-04/multi-character-dual-world-flow.test.js",
+      "tests/turn18-context.test.js"
+    ],
+    "referenceExemplar": "旧世界保留原地点和随机流，另开有条件行为的新世界。撤掉一个必需动作和一个可选外观，分别得到带依赖链的拒绝与降级。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-seed-compatibility.test.js tests/wp/W8-B6-04/multi-character-dual-world-flow.test.js tests/turn18-context.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/generation/WorldCompatibility.js src/app/CampaignFactory.js src/features/FeaturePlan.js tests/turn20-seed-compatibility.test.js",
+      "npm run eng:copy-ip -- --strict src/world/generation/WorldCompatibility.js src/app/CampaignFactory.js src/features/FeaturePlan.js tests/turn20-seed-compatibility.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。实现 §3.2 reviewSeed，复用 FeaturePlan/Registry 排序及实际草稿、预设与已有版本字段。由真实新建预验调用，向 F、S、T 返回稳定诊断。保留默认草稿和自定义旧 API。测缺版本的已知旧入口、未知显式版本、预设锁、循环、重复、缺能力、错规则及纯外观差异。不得急加载包或把生成器、地点版本和植物 profile 版本混为同一整数。"
+  },
+  {
+    "id": "WP-20D",
+    "dimension": "behavior",
+    "title": "统一性格、需求、情绪与有效状态的决策输入",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/ai/ActorDisposition.js",
+      "src/ai/DecisionPolicy.js",
+      "src/app/WorldSystemPorts.js",
+      "tests/turn20-actor-disposition.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/domain/world/StatusEffects.js",
+      "src/domain/world/WorldContext.js",
+      "src/domain/dining/MealEffects.js",
+      "src/app/WorldSystems.js",
+      "src/domain/population/HouseholdGraphGenerator.js",
+      "src/ai/npc/NpcUtilityPlanner.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "tests/turn18-decisions.test.js",
+      "tests/turn18-statuses.test.js",
+      "tests/turn19-raid-status.test.js"
+    ],
+    "referenceExemplar": "胆怯与勇敢的两个同职业角色在同一威胁下分流。吃到热餐的人寒冷暴露只减半一次，过期后权重恢复。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-actor-disposition.test.js tests/turn18-decisions.test.js tests/turn18-statuses.test.js tests/turn19-raid-status.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ActorDisposition.js src/ai/DecisionPolicy.js src/app/WorldSystemPorts.js tests/turn20-actor-disposition.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/ActorDisposition.js src/ai/DecisionPolicy.js src/app/WorldSystemPorts.js tests/turn20-actor-disposition.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.3 实现 decisionSelf，纯数值、无实体引用。WorldSystemPorts 在既有主体构建点补齐实际居民偏好与能力来源，DecisionPolicy 仍是唯一通用评分器。区分基线、已合成状态、按绝对秒衰减的短期记忆，禁止把结果写回基线或按帧累加。新行为未启用时保持选择、序列化及抽样次数。覆盖合法拒绝、同分稳定、饥饿与士气冲突、过期和读档。"
+  },
+  {
+    "id": "WP-20E",
+    "dimension": "settlement",
+    "title": "将拾取、交易和领奖的领域提交与区域结果绑定",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-20B"
+    ],
+    "writePaths": [
+      "src/network/routes/RegionActions.js",
+      "src/domain/economy/TransactionCoordinator.js",
+      "src/domain/quests/QuestService.js",
+      "src/domain/rewards/RewardGrantService.js",
+      "src/domain/rewards/ClaimBoxService.js",
+      "src/domain/inventory/InventoryService.js",
+      "src/domain/economy/EconomyLedger.js",
+      "tests/turn20-region-actions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/network/RegionSubscriptionManager.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/core/EventBus.js",
+      "src/app/WorldConsequences.js",
+      "tests/wp/W8-B6-09/reward-grant-claimbox-and-provenance.test.js",
+      "tests/turn18-consequences.test.js"
+    ],
+    "referenceExemplar": "买卖双方已具备交易条件，但区域拒写。双方资产、交易缓存和任务信号保持原值，之后合法的一次交易只产生一份回执。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-region-actions.test.js tests/wp/W8-B6-09/reward-grant-claimbox-and-provenance.test.js tests/turn18-consequences.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/RegionActions.js src/domain/economy/TransactionCoordinator.js src/domain/quests/QuestService.js src/domain/rewards/RewardGrantService.js src/domain/rewards/ClaimBoxService.js src/domain/inventory/InventoryService.js src/domain/economy/EconomyLedger.js tests/turn20-region-actions.test.js",
+      "npm run eng:copy-ip -- --strict src/network/routes/RegionActions.js src/domain/economy/TransactionCoordinator.js src/domain/quests/QuestService.js src/domain/rewards/RewardGrantService.js src/domain/rewards/ClaimBoxService.js src/domain/inventory/InventoryService.js src/domain/economy/EconomyLedger.js tests/turn20-region-actions.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.1 实现 runRegionAction，给 I 提供真实拾取、商人、交易和任务领奖的同步事务边界。优先复用保存点及延迟发布，仅在缺少回滚能力的服务内补最小支持，不必改满授权路径。覆盖临时账户、已领锁、溢出箱、交易与任务去重表、事件序列及跨服务失败。禁止用会清缓存的 serialize/restore 冒充保存点、重复执行领域命令或提前通知总线。真实服务故障注入，对旧订阅者也零泄漏。"
+  },
+  {
+    "id": "WP-20F",
+    "dimension": "admission",
+    "title": "沿现有能力列表协商植物并重新验证入房资格",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-20C"
+    ],
+    "writePaths": [
+      "src/network/WorldJoinHandshake.js",
+      "src/network/routes/RoomCapabilities.js",
+      "src/network/routes/RoomPorts.js",
+      "tests/turn20-room-capabilities.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/world/generation/WorldCompatibility.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/network/WireProtocol.js",
+      "src/network/routes/RoomEffects.js",
+      "src/app/PlantWorld.js",
+      "src/app/AtomicWorld.js",
+      "src/world/interaction/PortLease.js",
+      "tests/wp/W8-B6-05/network-passport-handshake-and-region-sync.test.js",
+      "tests/turn18-room-effects.test.js"
+    ],
+    "referenceExemplar": "无扩展的旧房间接纳旧访客，已锁生长的房间拒绝同版本异摘要加入。中断后撤回授权的同伴不再得到场景和租约。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-room-capabilities.test.js tests/wp/W8-B6-05/network-passport-handshake-and-region-sync.test.js tests/turn18-room-effects.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/WorldJoinHandshake.js src/network/routes/RoomCapabilities.js src/network/routes/RoomPorts.js tests/turn20-room-capabilities.test.js",
+      "npm run eng:copy-ip -- --strict src/network/WorldJoinHandshake.js src/network/routes/RoomCapabilities.js src/network/routes/RoomPorts.js tests/turn20-room-capabilities.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。实现 §3.2 createRoomAdmission。沿 clientCapabilities 与 supportedFeatureIds 传可选能力，保留显式禁用和旧包原形。用 C 复核实际握手，有界且唯一解析版本和摘要。提供加入、断开、重连预验、提交和清理，区分同连接补帧和掉线重入。RoomPorts 在已有同域、订阅、可见性之后再裁剪，禁止用裁剪掩盖碰撞不一致。给 I、R 交付只读协商结果，不扩 WireProtocol 或描述符。"
+  },
+  {
+    "id": "WP-20G",
+    "dimension": "residents",
+    "title": "让作息、亲历、传话与威胁改变居民计划",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-20D"
+    ],
+    "writePaths": [
+      "src/ai/npc/LivingNpcActor.js",
+      "src/ai/npc/LivingNpcEngine.js",
+      "src/ai/npc/NpcUtilityPlanner.js",
+      "src/ai/npc/WitnessAndDisposition.js",
+      "tests/turn20-resident-mind.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/ActorDisposition.js",
+      "src/ai/DecisionPolicy.js",
+      "src/domain/population/LivingPopulationRegistry.js",
+      "src/domain/population/ResidentScheduleAndLivelihoodService.js",
+      "src/extensions/companions/ObservableAffinityBehaviorBridge.js",
+      "src/ai/npc/NpcKnowledge.js",
+      "tests/living-npc-ai.test.js",
+      "tests/turn18-decisions.test.js",
+      "tests/wp/W8-B6-07/living-population-and-households.test.js"
+    ],
+    "referenceExemplar": "摊主目睹偷窃去报案，墙后家人只在当面转述后警觉。和解后回到当前班次，升级为剧情人物仍无权知道新秘密。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-resident-mind.test.js tests/living-npc-ai.test.js tests/turn18-decisions.test.js tests/wp/W8-B6-07/living-population-and-households.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/npc/LivingNpcActor.js src/ai/npc/LivingNpcEngine.js src/ai/npc/NpcUtilityPlanner.js src/ai/npc/WitnessAndDisposition.js tests/turn20-resident-mind.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/npc/LivingNpcActor.js src/ai/npc/LivingNpcEngine.js src/ai/npc/NpcUtilityPlanner.js src/ai/npc/WitnessAndDisposition.js tests/turn20-resident-mind.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。沿 LivingNpcEngine.step/interact/consume 和现有 planNpc 加入 §3.3–4 行为。受保护角色与普通人共用 ID、日程、接替及四分支，任务层只增作者信息和明确限制。消费已核验事实，区分受害者、目击和一次转述，使用真实社交边，避免循环传播。通过 D 的 decisionSelf 读同一主体，不重复应用效果。弥合 witness 立场与 planner 行动，紧急打断和恢复带期限。保留 v1 的严格字段、幂等及纯数据回执，提供给 J 可执行的移动、到岗、信号和拒绝理由。"
+  },
+  {
+    "id": "WP-20H",
+    "dimension": "raid",
+    "title": "用已知技能和职责协调四队二十四席",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-20D"
+    ],
+    "writePaths": [
+      "src/party/raid/RaidRuntime.js",
+      "src/party/raid/RaidCompanionBrain.js",
+      "src/combat/hybrid/EncounterSkills.js",
+      "tests/turn20-raid-coordination.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/ActorDisposition.js",
+      "src/party/raid/RaidRoster.js",
+      "src/party/raid/ThreatTable.js",
+      "src/party/raid/BossMechanics.js",
+      "src/combat/hybrid/HybridEncounter.js",
+      "src/combat/hybrid/HybridSkillCatalog.js",
+      "src/app/LiveEncounter.js",
+      "src/network/HostRaidEncounter.js",
+      "tests/world-topology-raid.test.js",
+      "tests/turn19-raid-status.test.js"
+    ],
+    "referenceExemplar": "两队治疗同时看到濒危队友，一人救援，另一人转护第二人。首选被打断，下个合法决策点补位，手控席零提案。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-raid-coordination.test.js tests/world-topology-raid.test.js tests/turn19-raid-status.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/party/raid/RaidRuntime.js src/party/raid/RaidCompanionBrain.js src/combat/hybrid/EncounterSkills.js tests/turn20-raid-coordination.test.js",
+      "npm run eng:copy-ip -- --strict src/party/raid/RaidRuntime.js src/party/raid/RaidCompanionBrain.js src/combat/hybrid/EncounterSkills.js tests/turn20-raid-coordination.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。保留 raid.step 返回结构和角色控制。按 §3.4 从真实授权技能、可见目标、ready 和资源产生候选，替代把全目录当已学技能。用稳定的临时分配协调救援、打断、换坦、集火、分散与集合，尊重指令和生存优先级。单回合只给可执行席分配，不能由未行动席占位。测满编、乱序、交接、减员、控制、断线、暂停和重复决策，威胁与首领阶段只走一次。"
+  },
+  {
+    "id": "WP-20I",
+    "dimension": "host",
+    "title": "在主机命令、加入和重连路径兑现区域与能力约束",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-20B",
+      "WP-20E",
+      "WP-20F"
+    ],
+    "writePaths": [
+      "src/network/HostAuthoritativeSession.js",
+      "tests/turn20-host-commit.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/network/routes/RegionActions.js",
+      "src/network/routes/RoomCapabilities.js",
+      "src/network/routes/RoomPorts.js",
+      "src/network/routes/RoomEffects.js",
+      "src/network/RegionSubscriptionManager.js",
+      "src/network/WorldJoinHandshake.js",
+      "src/world/interaction/PortLease.js",
+      "tests/turn20-region-actions.test.js",
+      "tests/turn20-room-capabilities.test.js",
+      "tests/turn19-rule-consumers.test.js",
+      "tests/wp/W8-B6-05/network-passport-handshake-and-region-sync.test.js"
+    ],
+    "referenceExemplar": "外部存储拒绝拾取或交任务后，掉线重入的访客看不到虚假的归属或奖励。合法重试恢复后只结算一次。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-host-commit.test.js tests/turn20-region-actions.test.js tests/turn20-room-capabilities.test.js tests/turn19-rule-consumers.test.js tests/wp/W8-B6-05/network-passport-handshake-and-region-sync.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/HostAuthoritativeSession.js tests/turn20-host-commit.test.js",
+      "npm run eng:copy-ip -- --strict src/network/HostAuthoritativeSession.js tests/turn20-host-commit.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。P0 的生产闭环。逐个审计 recordOperation，调用 E 覆盖公开生成、拾取、开店、交易、交任务，私密遭遇按隐私规则单列，显式揭示被拒时还原 revealed 与 publicData。明确票据、失败回执、命令序号与领域修订区别，零成功增量泄漏。由 F 接构造、建房、加入、断开、同连接补帧、重连、离房和销毁，复验通过前不得 connected 或发布。重发回执不得重新扣付。对同会话换房和真实双端内存传输做集成，交付 R 查询。"
+  },
+  {
+    "id": "WP-20J",
+    "dimension": "interaction",
+    "title": "把真实居民、任务人物和四种现场交互接回同一身份",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-20A",
+      "WP-20G"
+    ],
+    "writePaths": [
+      "src/app/ResidentInteractions.js",
+      "src/app/ResidentScene.js",
+      "src/app/SeedQuestRuntimeAdapter.js",
+      "src/domain/quests/seed/QuestWorldBinder.js",
+      "tests/turn20-resident-actions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/npc/LivingNpcEngine.js",
+      "src/ai/npc/WitnessAndDisposition.js",
+      "src/domain/population/LivingPopulationRegistry.js",
+      "src/app/WorldSight.js",
+      "src/app/SeedQuestScene.js",
+      "src/party/raid/RaidRuntime.js",
+      "src/app/WorldConsequences.js",
+      "src/domain/economy/TransactionCoordinator.js",
+      "src/main.js",
+      "tests/living-npc-ai.test.js",
+      "tests/turn14-storyline-world.test.js",
+      "tests/turn18-consequences.test.js"
+    ],
+    "referenceExemplar": "巡夜者先交班再入队。剧情摊主有额外话题和保护策略。发起战斗却未成功入场时，身份、队伍、立场和通缉均不变。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-resident-actions.test.js tests/living-npc-ai.test.js tests/turn14-storyline-world.test.js tests/turn18-consequences.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/ResidentInteractions.js src/app/ResidentScene.js src/app/SeedQuestRuntimeAdapter.js src/domain/quests/seed/QuestWorldBinder.js tests/turn20-resident-actions.test.js",
+      "npm run eng:copy-ip -- --strict src/app/ResidentInteractions.js src/app/ResidentScene.js src/app/SeedQuestRuntimeAdapter.js src/domain/quests/seed/QuestWorldBinder.js tests/turn20-resident-actions.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.3、§4 从注册表和 binder 的实际在场绑定读身份，缺关联不得自动认亲或按名称拼接。补真实岗位、遮蔽和守卫目的地，执行 G 的计划并给出可见动作。选择与执行两次核对距离、视线、域层、版本、状态和控制权。NPC 私人报价绑定真实库存和交易，地区市场另标，拒绝过期报价。邀请、开战失败回滚，验证胜负、撤离、和解与剧情接替。保留脚本分支、已有非剧情入口，房间内四项仍拒绝。"
+  },
+  {
+    "id": "WP-20K",
+    "dimension": "ecology",
+    "title": "让营地警戒、争执、协作和交涉形成可观察的后续行为",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-20D"
+    ],
+    "writePaths": [
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/CampPerception.js",
+      "src/ai/ecology/MonsterTactics.js",
+      "src/ai/ecology/MonsterParley.js",
+      "tests/turn20-camp-behavior.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/ActorDisposition.js",
+      "src/ai/ecology/SpeciesEcology.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/ai/ecology/VariantSpawner.js",
+      "src/ai/ecology/ForageRequests.js",
+      "src/ai/ecology/families/CampDuties.js",
+      "src/app/WildernessStream.js",
+      "tests/monster-ecology-ai.test.js",
+      "tests/turn19-forage-requests.test.js",
+      "tests/turn18-decisions.test.js"
+    ],
+    "referenceExemplar": "首领派哨兵探响声，胆小者守退路，同伙为最后的食物起争执。只有具备语言能力的精明首领能虚张声势，识破与否有不同结果。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-camp-behavior.test.js tests/monster-ecology-ai.test.js tests/turn19-forage-requests.test.js tests/turn18-decisions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/ecology/CampSimulation.js src/ai/ecology/CampPerception.js src/ai/ecology/MonsterTactics.js src/ai/ecology/MonsterParley.js tests/turn20-camp-behavior.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/ecology/CampSimulation.js src/ai/ecology/CampPerception.js src/ai/ecology/MonsterTactics.js src/ai/ecology/MonsterParley.js tests/turn20-camp-behavior.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.3–4 复用感知分频、有限射线、原营地/轮值、形态和已有交涉。目标不可见只查最后位置，声源不授予锁定。基于动机、记忆和领地证据产生警告、让食、结伴、冲突与退却，落到已注册行为或真实任务；无可用动作明确回退。交涉离开、受袭、超时、支付拒绝与欺诈后续均有结果，禁止靠私有字段提示答案。演示两类习性，稳定读档，不凭空造掉落或更改旧生成权重。"
+  },
+  {
+    "id": "WP-20L",
+    "dimension": "dialogue",
+    "title": "接通可取消的本地台词润色与确定性退路",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-20G"
+    ],
+    "writePaths": [
+      "src/ai/npc/LocalNpcLlmAdapter.js",
+      "src/ai/npc/NpcKnowledge.js",
+      "src/app/NpcDialoguePresentation.js",
+      "tests/turn20-dialogue-presentation.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/npc/LivingNpcEngine.js",
+      "src/systems/InteractiveNpcDialogueDirector.js",
+      "src/extensions/companions/ObservableAffinityBehaviorBridge.js",
+      "src/ui/InteractiveDialogueModalUI.js",
+      "src/app/ResidentInteractions.js",
+      "tests/living-npc-ai.test.js"
+    ],
+    "referenceExemplar": "摊主首句立即显示，后续只复述已解锁的事实。切换说话人、开战或换档后旧回复不会落到新对话框。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-dialogue-presentation.test.js tests/living-npc-ai.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/npc/LocalNpcLlmAdapter.js src/ai/npc/NpcKnowledge.js src/app/NpcDialoguePresentation.js tests/turn20-dialogue-presentation.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/npc/LocalNpcLlmAdapter.js src/ai/npc/NpcKnowledge.js src/app/NpcDialoguePresentation.js tests/turn20-dialogue-presentation.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.5 实现 createNpcPresentation，包装已有 dialogue.contextFor/onFlavor、llm.suggest，复用公开事实和适配器的候选验证。只有显式配置的回环传输可调用，禁默认联网、重定向和远程提供方。保留原作者台词和路线，展示时再校验发言者、会话、事实授权和版本。验证首句零等待、无提供方、超时、断开、陈旧、伪指令、敏感内容和重复释放，比较开关前后的存档与命令字节。交 T 注入，交 U 显示下一行。"
+  },
+  {
+    "id": "WP-20M",
+    "dimension": "combat",
+    "title": "把智力差异和队伍提案落实到双模式行动与主机回合",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-20D",
+      "WP-20H",
+      "WP-20K",
+      "WP-20I"
+    ],
+    "writePaths": [
+      "src/ai/CombatChoices.js",
+      "src/app/LiveEncounter.js",
+      "src/network/HostRaidEncounter.js",
+      "src/ai/ecology/MoveRepertoire.js",
+      "src/combat/effects/EncounterConditions.js",
+      "tests/turn20-combat-ai.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/party/raid/RaidRuntime.js",
+      "src/combat/hybrid/EncounterSkills.js",
+      "src/combat/hybrid/HybridEncounter.js",
+      "src/combat/hybrid/CombatActionPipeline.js",
+      "src/ai/ActorDisposition.js",
+      "src/ai/ecology/MonsterTactics.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/main.js",
+      "tests/turn20-raid-coordination.test.js",
+      "tests/turn18-encounter.test.js",
+      "tests/turn19-raid-status.test.js"
+    ],
+    "referenceExemplar": "只改变智力的两名同装备对手在中断窗口做出不同打法。主机的撤离指令能真的停止攻击，隐身或断肢后旧候选失效。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-combat-ai.test.js tests/turn20-raid-coordination.test.js tests/turn18-encounter.test.js tests/turn19-raid-status.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/CombatChoices.js src/app/LiveEncounter.js src/network/HostRaidEncounter.js src/ai/ecology/MoveRepertoire.js src/combat/effects/EncounterConditions.js tests/turn20-combat-ai.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/CombatChoices.js src/app/LiveEncounter.js src/network/HostRaidEncounter.js src/ai/ecology/MoveRepertoire.js src/combat/effects/EncounterConditions.js tests/turn20-combat-ai.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。实现 §3.4 的共享合法候选与分层选择，真正由 LiveEncounter、HostRaidEncounter 调用。整合 H、K、现有 selectCombatTarget 和动作矩阵，按负担限制前瞻，处理条件、距离、遮挡、硬控和战场变化。区分主动待命、纯移动、无目标和拒绝，不给撤退者追加近战；支持无敌方目标的合法救援。单人回合托管留显式入口给 U，保留手控与脚本首领。真实流水线对照即时、暂停、回合、主机与重复输入，测同一回合只推进一次。"
+  },
+  {
+    "id": "WP-20N",
+    "dimension": "background",
+    "title": "对离场营地和市场压力进行有界、可组合的演化",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-20C",
+      "WP-20K"
+    ],
+    "writePaths": [
+      "src/domain/world/DormantRegion.js",
+      "src/systems/RegionalTradeAndCaravans.js",
+      "tests/turn20-dormant-pressure.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/ecology/CampSimulation.js",
+      "src/app/WildernessStream.js",
+      "src/domain/population/ResidentScheduleAndLivelihoodService.js",
+      "src/world/generation/WorldCompatibility.js",
+      "src/time/CalendarRules.js",
+      "src/main.js",
+      "tests/monster-ecology-ai.test.js",
+      "tests/turn18-context.test.js"
+    ],
+    "referenceExemplar": "离开三日与分三次跨日再回来，营地饥饿输入与同一市场净买压一致。没有额外商队结算、货币、繁殖或任务。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-dormant-pressure.test.js tests/monster-ecology-ai.test.js tests/turn18-context.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/world/DormantRegion.js src/systems/RegionalTradeAndCaravans.js tests/turn20-dormant-pressure.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/world/DormantRegion.js src/systems/RegionalTradeAndCaravans.js tests/turn20-dormant-pressure.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.6 实现 advancePressure。复用既有市场 pressure 以及绝对日界，显式开启时只校正净买卖压力跨日衰减，保留原 onLongRest 的补货、新闻、金币和回调次数。用已有市场真实报价证明效果，严禁再触发休息。生态部分为 Q 提供有基准的营地需求投影，为 T 提供最小增量校验。测大跳、同日多次、重复加载、跨域、过期版本及未开启基线。"
+  },
+  {
+    "id": "WP-20O",
+    "dimension": "replay",
+    "title": "用确定性输入与提交回执定位首个因果分歧",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-20D",
+      "WP-20E",
+      "WP-20G",
+      "WP-20J"
+    ],
+    "writePaths": [
+      "src/app/CausalTrace.js",
+      "src/app/WorldConsequences.js",
+      "scripts/engineering/replay-world-decisions.mjs",
+      "tests/turn20-causal-trace.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/app/WorldSystems.js",
+      "src/app/WorldSystemBinding.js",
+      "src/ai/DecisionPolicy.js",
+      "src/domain/world/WorldContext.js",
+      "src/network/WireProtocol.js",
+      "src/ai/npc/LivingNpcEngine.js",
+      "src/app/ResidentInteractions.js",
+      "src/network/routes/RegionActions.js",
+      "tests/turn18-consequences.test.js",
+      "tests/turn18-systems.test.js"
+    ],
+    "referenceExemplar": "一份已入包的采收经历重试，证据可追到同一来源和命令。只改变一条可观察信息，工具定位首次选择差异，库存始终不动。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-causal-trace.test.js tests/turn18-consequences.test.js tests/turn18-systems.test.js",
+      "node scripts/engineering/replay-world-decisions.mjs --self-check",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/CausalTrace.js src/app/WorldConsequences.js scripts/engineering/replay-world-decisions.mjs tests/turn20-causal-trace.test.js",
+      "npm run eng:copy-ip -- --strict src/app/CausalTrace.js src/app/WorldConsequences.js scripts/engineering/replay-world-decisions.mjs tests/turn20-causal-trace.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.6 实现 createCausalTrace 及只读 CLI。接 WorldConsequences 真正处理结果，给 T/U 接现有 decide 与 onCommitted 观察点。去重、待处理、冲突、缺前因、超限截断和中途恢复可区分。用同一 chooseIntent 从受限输入重新求值并逐项对比，不能仅比较保存的最终哈希或再次派发命令。只在本地显式开启，禁全世界快照、明文秘密、外发与自成时钟。CLI 支持无文件自检，坏输入非零。"
+  },
+  {
+    "id": "WP-20P",
+    "dimension": "spatial",
+    "title": "把真实空间修订用于建筑扫掠、遮蔽与居民路径失效",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-20C",
+      "WP-20J"
+    ],
+    "writePaths": [
+      "src/world/UnifiedOpenWorldDirector.js",
+      "src/world/PackWorldHydrator.js",
+      "src/app/InteriorFurnishingRuntimeAdapter.js",
+      "src/app/WorldSight.js",
+      "src/app/SpatialEvidence.js",
+      "tests/turn20-spatial-evidence.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/physics/SpatialWorld.js",
+      "src/physics/SurfaceTypes.js",
+      "src/world/architecture/BuildingVisual.js",
+      "src/world/architecture/LayoutVariant.js",
+      "src/world/interior/InteriorShellSpec.js",
+      "src/app/ResidentInteractions.js",
+      "src/systems/HiddenAffinityAndNpcLifeAI.js",
+      "tests/turn19-built-fixtures.test.js",
+      "tests/turn19-shell-intake.test.js",
+      "tests/turn14-architecture.test.js"
+    ],
+    "referenceExemplar": "同一扇门放在空地和柱旁，旋转、缩放后一个通过一个受阻。关门后旧路线与视线缓存同次失效，楼上目击者不越层报案。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-spatial-evidence.test.js tests/turn19-built-fixtures.test.js tests/turn19-shell-intake.test.js tests/turn14-architecture.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/UnifiedOpenWorldDirector.js src/world/PackWorldHydrator.js src/app/InteriorFurnishingRuntimeAdapter.js src/app/WorldSight.js src/app/SpatialEvidence.js tests/turn20-spatial-evidence.test.js",
+      "npm run eng:copy-ip -- --strict src/world/UnifiedOpenWorldDirector.js src/world/PackWorldHydrator.js src/app/InteriorFurnishingRuntimeAdapter.js src/app/WorldSight.js src/app/SpatialEvidence.js tests/turn20-spatial-evidence.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.7 从实际放置变换及 SpatialWorld 提供真实扫掠探针和修订证据。区分本地包围盒与世界坐标、排除自身、楼层、未知和遮挡，未提供可信位置的模板继续拒签。缓存校验带修订和变换，旧位置不能借通过结果。数值 floors 绕路不抛、不造房。为 J/Q 和最终接线提供严格视线与路径再验证，梳理 Director 作息两条入口，已绑定角色只保留一处移动写者。禁止每帧全量重建。"
+  },
+  {
+    "id": "WP-20Q",
+    "dimension": "wilderness",
+    "title": "让野外决定、休眠结果和近邻拨草落到可见个体",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-20D",
+      "WP-20K",
+      "WP-20M",
+      "WP-20N",
+      "WP-20P"
+    ],
+    "writePaths": [
+      "src/app/WildernessStream.js",
+      "src/app/FamilyRuntime.js",
+      "src/ai/ecology/families/WildPopulation.js",
+      "tests/turn20-wild-community.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/FamilyProfile.js",
+      "src/ai/ecology/families/AnimalBonds.js",
+      "src/ai/ecology/ForageRequests.js",
+      "src/domain/world/DormantRegion.js",
+      "src/app/SpatialEvidence.js",
+      "src/app/PlantWorld.js",
+      "src/app/WorldSystemPorts.js",
+      "tests/wild-population.test.js",
+      "tests/turn19-forage-requests.test.js",
+      "tests/turn20-camp-behavior.test.js",
+      "tests/turn20-dormant-pressure.test.js"
+    ],
+    "referenceExemplar": "同一群落有巡逻、传警、退让和争食。玩家赶在野兽之前采完，动物收到拒绝并记住；不觅食的动物经过草丛也会拨草。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-wild-community.test.js tests/wild-population.test.js tests/turn19-forage-requests.test.js tests/turn20-camp-behavior.test.js tests/turn20-dormant-pressure.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WildernessStream.js src/app/FamilyRuntime.js src/ai/ecology/families/WildPopulation.js tests/turn20-wild-community.test.js",
+      "npm run eng:copy-ip -- --strict src/app/WildernessStream.js src/app/FamilyRuntime.js src/ai/ecology/families/WildPopulation.js tests/turn20-wild-community.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。接 K 的真实目标、动作和交涉结果，携带 D 的有效状态，使用 P 的空间证据。沿 N 的休眠边界处理营地卸载再入，使用 §3.6 的借用状态接口，失败不覆盖原记录。提供同域有界 listActors 只返接触所需字段，禁止复制整群存档。保持既有 foraging 出队和回报，重试同命令，卸载清理。测两类真实族群、非觅食近邻、动作降级、玩家先到及跨区无重复。"
+  },
+  {
+    "id": "WP-20R",
+    "dimension": "flora",
+    "title": "完成植物协商落地和 Skill 05 混合植物制作示例",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-20C",
+      "WP-20F",
+      "WP-20I",
+      "WP-20P"
+    ],
+    "writePaths": [
+      "src/app/PlantWorld.js",
+      "src/app/AtomicWorld.js",
+      "docs/voxel_v3_skills/05_SKILL_FLORA_AND_LANDFORMS.md",
+      "tests/turn20-plant-admission.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/network/routes/RoomCapabilities.js",
+      "src/network/routes/RoomPorts.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/world/botany/PlantDevelopment.js",
+      "src/world/botany/PlantStand.js",
+      "src/world/botany/PlantBatch.js",
+      "src/world/botany/PlantWind.js",
+      "src/world/botany/PlantSource.js",
+      "src/world/botany/RootContact.js",
+      "docs/voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md",
+      "tests/turn19-living-stand.test.js",
+      "tests/turn19-foliage-lod.test.js",
+      "tests/turn19-plant-development.test.js"
+    ],
+    "referenceExemplar": "同一种型生成幼株与成熟株，树干实体、细叶定向，穿行后回弹。未协商的客户端没有阶段镜像，同摘要重连才恢复。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-plant-admission.test.js tests/turn19-living-stand.test.js tests/turn19-foliage-lod.test.js tests/turn19-plant-development.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/PlantWorld.js src/app/AtomicWorld.js tests/turn20-plant-admission.test.js",
+      "npm run eng:copy-ip -- --strict src/app/PlantWorld.js src/app/AtomicWorld.js tests/turn20-plant-admission.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.2、§3.7 使用 I 的真实能力结果及已接纳配置，跨版本/换代清场，单机与非联机夹具保留原 API。PlantWorld 在默认笔刷路径接入可选只读 plants.nearbyActors，U 在 Q 合入后接入；默认玩家拨草保留，不重复计量。更新 Skill 05 并以测试实际执行其中示例，覆盖草本与乔木，明确旧资产与新运行时证据、风根、三通道、碰撞、产出、性能和拒绝条件。禁止重发或修改 134 件素材。"
+  },
+  {
+    "id": "WP-20S",
+    "dimension": "complexes",
+    "title": "把两份总图与二十二个惰性原型做可拒绝的实建对接",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-20C",
+      "WP-20P"
+    ],
+    "writePaths": [
+      "src/world/complex/PrototypeLibrary.js",
+      "src/app/ComplexWorld.js",
+      "scripts/engineering/check-complex-plans.mjs",
+      "tests/turn20-complex-library.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/voxel_v3/complex_studies.json",
+      "docs/voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md",
+      "src/content/packs/complex_prototypes/index.js",
+      "src/world/architecture/ComplexPlan.js",
+      "src/world/complex/ComplexSite.js",
+      "src/world/complex/ComplexStream.js",
+      "src/world/complex/PortalProof.js",
+      "scripts/engineering/lib/complex-evidence.mjs",
+      "src/core/VoxelCraftKernel.js",
+      "tests/turn16-complex-runtime.test.js",
+      "tests/complex-index.test.js",
+      "tests/complex-evidence.test.js"
+    ],
+    "referenceExemplar": "旅馆和宫城各有楼梯，不能互换。按地址测旅馆入口和宫门样本，缺网格或第三档不一致的模块留下准确原因，整址不冒签。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-complex-library.test.js tests/turn16-complex-runtime.test.js tests/complex-index.test.js tests/complex-evidence.test.js",
+      "node scripts/engineering/check-complex-plans.mjs --prototypes",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/complex/PrototypeLibrary.js src/app/ComplexWorld.js scripts/engineering/check-complex-plans.mjs tests/turn20-complex-library.test.js",
+      "npm run eng:copy-ip -- --strict src/world/complex/PrototypeLibrary.js src/app/ComplexWorld.js scripts/engineering/check-complex-plans.mjs tests/turn20-complex-library.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3.7 接 C 与现有 ComplexWorld，按需动态载入既有 barrel，两个计划分别匹配 11 项。CLI 增加 --prototypes，只读清点 22 项不实建全库。定向测试两计划各取真实模块尝试三档，验证实际网格、尺度、端口与释放，至少一条真实地址走完绑定与测量；缺证据必须留阻断而非注入自证通过。保留旧 plans CLI 输出、旧 worldPorts.complexes 同步入口及审查摘要，拒绝未审挂载。"
+  },
+  {
+    "id": "WP-20T",
+    "dimension": "session",
+    "title": "组装可选能力、会话生命周期与最小存档增量",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-20C",
+      "WP-20F",
+      "WP-20G",
+      "WP-20J",
+      "WP-20L",
+      "WP-20N",
+      "WP-20O"
+    ],
+    "writePaths": [
+      "src/app/SeedSession.js",
+      "src/app/SessionServices.js",
+      "src/save/slices/SeedStateSlice.js",
+      "tests/turn20-seed-session.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/save/slices/SessionSnapshots.js",
+      "src/save/slices/WorldSystemSlice.js",
+      "src/world/generation/WorldCompatibility.js",
+      "src/domain/world/DormantRegion.js",
+      "src/app/CausalTrace.js",
+      "src/app/NpcDialoguePresentation.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/ResidentInteractions.js",
+      "src/app/WorldSessionTeardown.js",
+      "tests/turn18-save.test.js",
+      "tests/turn19-seed-integration.test.js",
+      "tests/turn20-causal-trace.test.js"
+    ],
+    "referenceExemplar": "从旧档进入时不创建空增量。新世界离场后重开，需求和行为配置保持；错误摘要或后续切片失败时所有旧服务和候选绑定恢复原状。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-seed-session.test.js tests/turn18-save.test.js tests/turn19-seed-integration.test.js tests/turn20-causal-trace.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/SeedSession.js src/app/SessionServices.js src/save/slices/SeedStateSlice.js tests/turn20-seed-session.test.js",
+      "npm run eng:copy-ip -- --strict src/app/SeedSession.js src/app/SessionServices.js src/save/slices/SeedStateSlice.js tests/turn20-seed-session.test.js"
+    ],
+    "authorization": "依 AGENTS.md §2 混合模式及 CLAUDE.md §2.4，本表由 Astra 对宿主隔离 neon-xhigh 席逐文件授权，仅写本席 writePaths，禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。按 §3 的 seed 选项和 prepare 约定实现 createSeedSession。将 C、L、N、O 接成借用端口，复用 SessionServices 和 SessionSnapshots 的事务顺序及别名。只存不可重建的版本依据和有限基准。缺档与显式错档分开，预验先于切换；关闭实验不可删档。测试跨世界、读档失败、重复 dispose、换房、访客无写和旧数据往返。给 U 同步接线点，禁止反向导入主入口、写并行时钟或重复注册观察者。"
+  },
+  {
+    "id": "WP-20U",
+    "dimension": "integration",
+    "title": "Astra 单线程主入口接线与逐项拒收复核",
+    "worker": "astra",
+    "wave": 6,
+    "dependsOn": [
+      "WP-20A",
+      "WP-20B",
+      "WP-20C",
+      "WP-20D",
+      "WP-20E",
+      "WP-20F",
+      "WP-20G",
+      "WP-20H",
+      "WP-20I",
+      "WP-20J",
+      "WP-20K",
+      "WP-20L",
+      "WP-20M",
+      "WP-20N",
+      "WP-20O",
+      "WP-20P",
+      "WP-20Q",
+      "WP-20R",
+      "WP-20S",
+      "WP-20T"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/WorldSystemBinding.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn20-seed-npc-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN20_SEED_AND_NPC_AI_PLAN.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "src/app/frame/SessionFrame.js",
+      "src/app/SeedSession.js",
+      "src/app/ResidentInteractions.js",
+      "src/app/WildernessStream.js",
+      "src/app/PlantWorld.js",
+      "src/app/LiveEncounter.js",
+      "src/app/ComplexWorld.js",
+      "src/app/CausalTrace.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/network/HostRaidEncounter.js",
+      "src/world/UnifiedOpenWorldDirector.js",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "scripts/engineering/inspect-world-cost.mjs",
+      "tests/turn19-seed-integration.test.js",
+      "tests/turn18-world-integration.test.js",
+      "tests/turn14-integration.test.js"
+    ],
+    "referenceExemplar": "一场夜雨中居民避雨并交班、野兽争食、守卫处理目击和交涉，同行进入满编战斗。越区、读档和重连后，同一份食物、一次通报和一次交易均能对账。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn20-seed-npc-integration.test.js tests/turn19-seed-integration.test.js tests/turn18-world-integration.test.js tests/turn14-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn20-seed-npc-integration.test.js",
+      "npm run eng:copy-ip -- --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn20-seed-npc-integration.test.js"
+    ],
+    "authorization": "仅 Astra 单线程终审及接线，限本席 writePaths。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 与其他席路径。不得全局改设置、派生席位、提交、部署或自行跑全库。",
+    "brief": "先读总控 §0 和 Turn 20 方案。仅使用前波交付的适配器接启动、描述符、房间、帧票据、菜单镜像、托管回合、近邻、可见下一句和释放。保留旧控制与默认关，不把规则搬进 main。按 §4–6 逐项查实物、拒绝路径、旧档、真实生产消费者及两项 P0 故障回放，新增导出逐名列证，悬空退原锁。文档追加结果与未验项。宿主单独串行跑终验，禁止重复全量、代签性能或部署。"
+  }
+]

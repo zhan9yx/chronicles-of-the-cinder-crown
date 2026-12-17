@@ -6,6 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **Turn 20 通用世界与 NPC AI** | [19 二审](#turn-19-review)、[20 入口](#turn-20)、[方案及接口](TURN20_SEED_AND_NPC_AI_PLAN.md) | 只按 [A–U 逐文件授权](engineering/astra_turn20_fleet.json)。宿主隔离 Neon，前波合入再开下一波，U 为单线程 Astra | 先关两项 P0。每席定向回归和双严检，U 查非测试消费者与跨系统回执，宿主统一串行终验 |
 | **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md)、[19O 复审](#turn-19o) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
@@ -31,6 +32,35 @@
 3. **核心代码库归 Astra 维护**：非 Astra subagent 严禁改动核心引擎代码（`src/core/**`、`src/app/**`、`src/domain/**`、`src/network/**`、`src/ai/**`、`src/features/**`、`src/world/**`、`src/save/**`、`src/physics/**`、`src/contracts/**`、`src/main.js`）。
 
 ---
+
+<a id="turn-20"></a>
+
+## Turn 20 通用世界与 NPC AI
+
+本次是规划与二审，基线 `0fa59df`。按[方案 §3–6](TURN20_SEED_AND_NPC_AI_PLAN.md)和[精确派工表](engineering/astra_turn20_fleet.json)执行。五波 Neon 各 4 席，最后一波 Astra 1 席。每波合入点由宿主记录，先核写锁差集和实际 diff，再串行验收。席位未获授权的缺口退原锁，不在主入口兜底。冻结契约、素材包、批注归档、草稿和发布均不在本轮写锁内。
+
+重点验居民从到岗、避雨、目击到交涉、招募和战斗的连续身份，以及四队同伴实际执行的合法动作。以同一组世界输入、回执、库存和存档对照重放。无模型、不同画质、暂停和断线均不能改写权威结果。未经实测保持实验项关闭。既有资产和新批次按原路由独立验收。
+
+<a id="turn-19-review"></a>
+
+## Turn 19 二审记录
+
+**签收 19O 四项定向修复的代码范围，暂缓整轮正式签收。** 对照 `9ca693d..137c5bd` 六个提交、16 个文件和当前调用方做静态复审。原拒收点与下游同类风险分开记录。以下行号按 `0fa59df`，测试数引用宿主记录，本次没有重跑。
+
+| 补丁 | 二审结论与边界 |
+|---|---|
+| E2 `3c0232f` | `InventoryService.js:476–506,632–688` 计数和扣除共用无实例条件，互斥错误被拒。`FishingAndCookingSystem.js:18891–18926` 普通单菜分实例与旧堆，覆盖两种槽序和满包拒绝。宿主 17/17。上桌与宴席另见 P0。 |
+| M2 `b819bac` | `PlantWorld.js:959–1010,1112–1180,2037–2046` 检查本地阻断、协商、版本和摘要，失配时撤旧阶段。宿主 26/26。只签镜像防护，真实能力协商交 F/I/R，联机发育保持默认关。 |
+| B2 `ac8f571` | 新增 `validateRegionDeltaOperation` 被 `RegionDeltaStore.js:363` 和 `RegionSubscriptionManager.js:980` 调用。管理器对同步拒绝不再更新桶、序号和待发记录。第 1034 行尚未排除 Promise，交 20B 拒绝不兼容存储。`HostAuthoritativeSession.js:3005–3020` 显式命令检查返回。未注册操作新写拒绝，历史操作保留回放。下游提交另见 P0。 |
+| L2 `27dd2a9` | `PackWorldHydrator.js:1089–1151` 先判成功再克隆，按实建键读写并保存构件证据，`BuildingVisual.js:215–285` 复核缓存元数据。缺探针仍拒签。`UnifiedOpenWorldDirector.js:2567–2583` 尚未供给实际放置探针，交 P。宿主 B2/L2 合计 69/69。 |
+| 夹具 `393e2a0`、`137c5bd` | 18D.4 同步和 worker 均关微植被，测的是这个子集。Turn 14 补房间身份和生命周期桩，宿主定向 8/8。未更改运行时默认值。 |
+
+### 两项仍阻塞整轮签收的生产路径
+
+1. **P0 餐食身份和收益，退 20A，20U 验菜单。** `src/extensions/life/DiningSessionCoordinator.js:628–675` 按 UID、物品或配方任一命中，旧菜仍按物品扣槽。`src/systems/FishingAndCookingSystem.js:18489–18495,18668–18719` 先移出菜袋、更新好感与厨艺，再逐道按物品扣库存且不检查扣除结果。`src/main.js:12188–12212` 收到成功就刷新菜单并发收益。混合槽可能扣错实例，缺一道仍可能发奖。须按选定身份一次扣齐，失败不留菜袋、收益或回执差异。
+2. **P0 领域提交与区域记录分离，退 20B/E/I。** `src/network/HostAuthoritativeSession.js:3097–3106,3143–3180,3211–3223,3248–3282,3434–3460` 在生成、拾取、开店、交易、交任务路径忽略 `recordOperation` 的空返回。外部存储在 `src/network/RegionSubscriptionManager.js:1024–1036` 拒绝时，领域可能已变更，随后仍签成功并广播。需在同一提交边界内验外部拒绝、恢复缓存及资产、延迟发布。`HostAuthoritativeSession.js:1549–1563` 显式揭示遭遇时先修改私有记录，也须随区域拒绝回滚。第 1521 行未揭示遭遇须单列隐私策略，不能为了写成功而广播秘密。
+
+宿主在 `393e2a0` 实跑根测试 1,627/1,634，后续夹具定向通过，未重跑全量。另六项涉及裁缝房、Freeport 房间尺寸、两项 payload-evidence 与两项 v3 扫描。Phase 2 后扫描对象已变化，按当前资产复验。既有发布、门禁或定向通过均不能替代 P0 复测、整轮串行终验、双构建、19N 产物对照、真实重连与设备测量。[19O 初审](#turn-19o)保留当时的记录。
 
 <a id="turn-19o"></a>
 
