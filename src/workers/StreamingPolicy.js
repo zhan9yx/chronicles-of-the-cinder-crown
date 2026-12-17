@@ -96,9 +96,15 @@ export const STREAMING_FALLBACK_REASONS = Object.freeze({
   BUILTIN_EXCLUSIONS_MODIFIED: 'builtin_exclusions_modified',
   STRUCTURE_PROPS: 'structure_props',
   MICRO_FOLIAGE_REQUIRED: 'micro_foliage_required',
+  MICRO_FOLIAGE_EVIDENCE_MISSING: 'micro_foliage_evidence_missing',
+  MICRO_FOLIAGE_EVIDENCE_CONTRADICTORY: 'micro_foliage_evidence_contradictory',
+  MICRO_FOLIAGE_EVIDENCE_STALE: 'micro_foliage_evidence_stale',
   NON_SHARED_MACRO_GRAPH: 'non_shared_macro_graph',
   UNSUPPORTED_LOD: 'unsupported_lod',
   INVALID_SEED: 'invalid_seed',
+  GENERATOR_VERSION_MISMATCH: 'generator_version_mismatch',
+  WORLD_MISMATCH: 'world_mismatch',
+  INVALID_DISPATCH_CONTEXT: 'invalid_dispatch_context',
   POOL_QUEUE_FULL: 'pool_queue_full',
   POOL_ERROR: 'pool_error',
   POOL_DISPOSED: 'pool_disposed',
@@ -706,4 +712,228 @@ export function classifyChunkWorkerEquivalence(context = {}) {
     return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_REQUIRED };
   }
   return { equivalent: true, reason: null };
+}
+
+const OPTIONAL_DISPATCH_BOOL_KEYS = Object.freeze([
+  'headlessDataOnly',
+  'isWonderChunk',
+  'isWonderEdge',
+  'builtinsModified',
+  'hasExclusionOverlap',
+  'hasStructureProps',
+  'evidenceStale',
+]);
+
+function makeDispatchDecision(equivalent, reason, evidence) {
+  return Object.freeze({ equivalent, reason, evidence });
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function checkDispatchIdentity(context) {
+  if (context.expectedEpoch !== undefined) {
+    if (
+      !Number.isInteger(context.expectedEpoch) ||
+      context.expectedEpoch < 0 ||
+      !Number.isInteger(context.epoch) ||
+      context.epoch !== context.expectedEpoch
+    ) {
+      return STREAMING_FALLBACK_REASONS.STALE_EPOCH;
+    }
+  } else if (context.epoch !== undefined && (!Number.isInteger(context.epoch) || context.epoch < 0)) {
+    return STREAMING_FALLBACK_REASONS.STALE_EPOCH;
+  }
+
+  if (context.expectedSeed !== undefined) {
+    if (!isNonEmptyString(context.expectedSeed) || !isNonEmptyString(context.seed) || context.seed.trim() !== context.expectedSeed.trim()) {
+      return STREAMING_FALLBACK_REASONS.STALE_EPOCH;
+    }
+  } else if (context.seed !== undefined && !isNonEmptyString(context.seed)) {
+    return STREAMING_FALLBACK_REASONS.STALE_EPOCH;
+  }
+
+  if (context.expectedWorldId !== undefined) {
+    if (context.expectedWorldId === null) {
+      if (context.worldId !== undefined && context.worldId !== null) {
+        return STREAMING_FALLBACK_REASONS.WORLD_MISMATCH;
+      }
+    } else if (
+      !isNonEmptyString(context.expectedWorldId) ||
+      !isNonEmptyString(context.worldId) ||
+      context.worldId.trim() !== context.expectedWorldId.trim()
+    ) {
+      return STREAMING_FALLBACK_REASONS.WORLD_MISMATCH;
+    }
+  } else if (context.worldId !== undefined && context.worldId !== null && !isNonEmptyString(context.worldId)) {
+    return STREAMING_FALLBACK_REASONS.WORLD_MISMATCH;
+  }
+
+  if (context.expectedGeneratorVersion !== undefined) {
+    if (
+      !Number.isInteger(context.expectedGeneratorVersion) ||
+      context.expectedGeneratorVersion < 1 ||
+      !Number.isInteger(context.generatorVersion) ||
+      context.generatorVersion !== context.expectedGeneratorVersion
+    ) {
+      return STREAMING_FALLBACK_REASONS.GENERATOR_VERSION_MISMATCH;
+    }
+  } else if (
+    context.generatorVersion !== undefined &&
+    (!Number.isInteger(context.generatorVersion) || context.generatorVersion < 1)
+  ) {
+    return STREAMING_FALLBACK_REASONS.GENERATOR_VERSION_MISMATCH;
+  }
+
+  return null;
+}
+
+/**
+ * Strict final-dispatch and reply re-verification gate for worker chunk builds.
+ * Unlike the legacy preliminary screen `classifyChunkWorkerEquivalence`, this only
+ * allows dispatch when `useWorkers === true`, `hasValidSeed === true`,
+ * `isSharedMacroGraph === true`, identity/freshness checks pass, and micro-foliage
+ * evidence is either explicitly disabled without contradiction (`evidence: 'disabled'`)
+ * or explicitly enabled with no anchors and proven empty (`evidence: 'proven_empty'`).
+ * Omitted, partial, contradictory, or stale evidence falls back synchronously.
+ *
+ * @param {object} [context={}]
+ * @returns {Readonly<{ equivalent: boolean, reason: string | null, evidence: 'disabled' | 'proven_empty' | 'required' | 'missing' | 'contradictory' | 'stale' | null }>}
+ */
+export function classifyChunkForDispatch(context = {}) {
+  if (!isPlainObject(context)) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.INVALID_DISPATCH_CONTEXT, null);
+  }
+  const keyCheck = inspectOwnKeys(context, false);
+  if (!keyCheck.ok) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.INVALID_DISPATCH_CONTEXT, null);
+  }
+  if (
+    context.disabledReason !== undefined &&
+    context.disabledReason !== null &&
+    typeof context.disabledReason !== 'string'
+  ) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.INVALID_DISPATCH_CONTEXT, null);
+  }
+  for (let i = 0; i < OPTIONAL_DISPATCH_BOOL_KEYS.length; i++) {
+    const key = OPTIONAL_DISPATCH_BOOL_KEYS[i];
+    if (context[key] !== undefined && typeof context[key] !== 'boolean') {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.INVALID_DISPATCH_CONTEXT, null);
+    }
+  }
+  if (context.useWorkers !== true) {
+    const reason = isNonEmptyString(context.disabledReason)
+      ? context.disabledReason
+      : (context.useWorkers === false
+        ? STREAMING_FALLBACK_REASONS.DISABLED
+        : STREAMING_FALLBACK_REASONS.DISABLED_BY_DEFAULT);
+    return makeDispatchDecision(false, reason, null);
+  }
+  if (context.headlessDataOnly === true) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.HEADLESS_DATA_ONLY, null);
+  }
+  if (context.lod !== undefined && context.lod !== 0) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.UNSUPPORTED_LOD, null);
+  }
+  if (context.hasValidSeed !== true) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.INVALID_SEED, null);
+  }
+  if (context.isSharedMacroGraph !== true) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.NON_SHARED_MACRO_GRAPH, null);
+  }
+
+  const identityReason = checkDispatchIdentity(context);
+  if (identityReason !== null) {
+    return makeDispatchDecision(false, identityReason, 'stale');
+  }
+
+  const baseCheck = classifyChunkWorkerEquivalence({
+    useWorkers: true,
+    disabledReason: context.disabledReason,
+    headlessDataOnly: false,
+    lod: 0,
+    hasValidSeed: true,
+    isSharedMacroGraph: true,
+    isWonderChunk: context.isWonderChunk === true,
+    isWonderEdge: context.isWonderEdge === true,
+    builtinsModified: context.builtinsModified === true,
+    hasExclusionOverlap: context.hasExclusionOverlap === true,
+    hasStructureProps: context.hasStructureProps === true,
+  });
+  if (!baseCheck.equivalent) {
+    return makeDispatchDecision(false, baseCheck.reason, null);
+  }
+
+  if (context.evidenceStale === true) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_STALE, 'stale');
+  }
+  if (context.evidenceEpoch !== undefined) {
+    const currentEpoch = context.expectedEpoch !== undefined ? context.expectedEpoch : context.epoch;
+    if (
+      !Number.isInteger(context.evidenceEpoch) ||
+      context.evidenceEpoch < 0 ||
+      !Number.isInteger(currentEpoch) ||
+      currentEpoch < 0 ||
+      context.evidenceEpoch !== currentEpoch
+    ) {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_STALE, 'stale');
+    }
+  }
+  if (context.expectedEvidenceRevision !== undefined) {
+    if (
+      !Number.isInteger(context.expectedEvidenceRevision) ||
+      context.expectedEvidenceRevision < 0 ||
+      !Number.isInteger(context.evidenceRevision) ||
+      context.evidenceRevision !== context.expectedEvidenceRevision
+    ) {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_STALE, 'stale');
+    }
+  } else if (
+    context.evidenceRevision !== undefined &&
+    (!Number.isInteger(context.evidenceRevision) || context.evidenceRevision < 0)
+  ) {
+    return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_STALE, 'stale');
+  }
+
+  const enabled = context.microFoliageEnabled;
+  const hasAnchors = context.hasMicroFoliageAnchors;
+  const provenEmpty = context.microFoliageProvenEmpty;
+
+  if (hasAnchors === true && provenEmpty === true) {
+    return makeDispatchDecision(
+      false,
+      STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_CONTRADICTORY,
+      'contradictory'
+    );
+  }
+
+  if (enabled === false) {
+    if (hasAnchors === true || provenEmpty === false) {
+      return makeDispatchDecision(
+        false,
+        STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_CONTRADICTORY,
+        'contradictory'
+      );
+    }
+    if (
+      (hasAnchors !== undefined && typeof hasAnchors !== 'boolean') ||
+      (provenEmpty !== undefined && typeof provenEmpty !== 'boolean')
+    ) {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_MISSING, 'missing');
+    }
+    return makeDispatchDecision(true, null, 'disabled');
+  }
+
+  if (enabled === true) {
+    if (typeof hasAnchors !== 'boolean' || typeof provenEmpty !== 'boolean') {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_MISSING, 'missing');
+    }
+    if (hasAnchors === true || provenEmpty === false) {
+      return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_REQUIRED, 'required');
+    }
+    return makeDispatchDecision(true, null, 'proven_empty');
+  }
+
+  return makeDispatchDecision(false, STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_EVIDENCE_MISSING, 'missing');
 }

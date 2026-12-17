@@ -37,6 +37,7 @@ import {
 } from './ProceduralBotanicalTrees3D.js';
 import {
   CHUNK_COLUMN_COUNT,
+  DEFAULT_CHUNK_GENERATOR_VERSION,
   EMISSIVE_COLOR_QUANT_SCALE,
   SOLID_COLOR_QUANT_SCALE,
   computeChunkPriority,
@@ -52,6 +53,7 @@ import { FrameUploadQueue } from '../workers/FrameUploadQueue.js';
 import {
   STREAMING_EXCLUSION_MARGIN_M,
   STREAMING_FALLBACK_REASONS,
+  classifyChunkForDispatch,
   classifyChunkWorkerEquivalence,
   streamingOptions,
 } from '../workers/StreamingPolicy.js';
@@ -3124,6 +3126,14 @@ export class ChunkStreamer3D {
       }
     }
     this.streamingEpoch = Number.isInteger(options.initialEpoch) && options.initialEpoch >= 0 ? options.initialEpoch : 0;
+    this.worldId =
+      typeof options.worldId === 'string' && options.worldId.trim().length > 0
+        ? options.worldId.trim()
+        : null;
+    this.generatorVersion =
+      Number.isInteger(options.generatorVersion) && options.generatorVersion >= 1
+        ? options.generatorVersion
+        : DEFAULT_CHUNK_GENERATOR_VERSION;
 
     if (this.headlessDataOnly) {
       this.rootGroup = null;
@@ -3184,6 +3194,9 @@ export class ChunkStreamer3D {
     this.uploadQueue = null;
     this._ownsUploadQueue = false;
     this._asyncDispatchedKeys = new Set();
+    this._asyncDispatchMeta = new Map();
+    this._pendingUploadMeta = new Map();
+    this._hasEnabledWorkers = false;
     this._syncFallbackCounts = Object.create(null);
     this._syncFallbackByKey = new Map();
     this._syncFallbackTotal = 0;
@@ -3198,6 +3211,7 @@ export class ChunkStreamer3D {
     this._builtinsLocked = false;
     this._builtinsModified = false;
     this._hasNonBuiltinExclusions = false;
+    this._exclusionRevision = 0;
     this._observerPose = { x: 0, z: 0, forwardX: 0, forwardZ: 1, vx: 0, vz: 0 };
     if (this.headlessDataOnly) {
       this.surfaceRegistry = options.surfaceRegistry || null;
@@ -3910,6 +3924,7 @@ export class ChunkStreamer3D {
       } else {
         this._builtinsModified = true;
       }
+      this._exclusionRevision += 1;
     }
     if (norm.id && this._exclusionById.has(norm.id)) {
       const idx = this._exclusionById.get(norm.id);
@@ -4067,6 +4082,7 @@ export class ChunkStreamer3D {
     if (this._treeCellCache) this._treeCellCache.clear();
     if (this._forestDebrisCellCache) this._forestDebrisCellCache.clear();
     this._heroTreesResolved = null;
+    this._exclusionRevision += 1;
   }
 
   /**
@@ -4235,6 +4251,8 @@ export class ChunkStreamer3D {
         this.uploadQueue?.cancelChunk(key);
         this.workerPool?.cancelChunk(key);
         this._asyncDispatchedKeys.delete(key);
+        this._asyncDispatchMeta.delete(key);
+        this._pendingUploadMeta.delete(key);
       }
     }
 
@@ -4269,10 +4287,14 @@ export class ChunkStreamer3D {
     if (this.loadedChunks.has(key)) {
       return this.loadedChunks.get(key);
     }
+    if (this.uploadQueue) {
+      this.uploadQueue.cancelChunk(key);
+    }
+    this._pendingUploadMeta.delete(key);
     if (this._asyncDispatchedKeys.has(key)) {
-      this.uploadQueue?.cancelChunk(key);
       this.workerPool?.cancelChunk(key);
       this._asyncDispatchedKeys.delete(key);
+      this._asyncDispatchMeta.delete(key);
     }
 
     const features = this.macroGraph.getChunkFeatures(cx, cz);
@@ -4882,22 +4904,43 @@ export class ChunkStreamer3D {
   }
 
   _hasNonBuiltinExclusionOverlap(cx, cz) {
-    if (!this._hasNonBuiltinExclusions) return false;
+    const dynamicZones = Array.isArray(this.microFoliage?.dynamicArenaExclusionZones)
+      ? this.microFoliage.dynamicArenaExclusionZones
+      : null;
+    const hasDynamic = Boolean(dynamicZones && dynamicZones.length > 0);
+    if (!this._hasNonBuiltinExclusions && !hasDynamic) return false;
     const minX = cx * CHUNK_SIZE_M - STREAMING_EXCLUSION_MARGIN_M;
     const maxX = (cx + 1) * CHUNK_SIZE_M + STREAMING_EXCLUSION_MARGIN_M;
     const minZ = cz * CHUNK_SIZE_M - STREAMING_EXCLUSION_MARGIN_M;
     const maxZ = (cz + 1) * CHUNK_SIZE_M + STREAMING_EXCLUSION_MARGIN_M;
-    for (let i = 0; i < this.exclusionZones.length; i++) {
-      const z = this.exclusionZones[i];
-      if (!z || z.builtin) continue;
-      const pad = Math.max(0, Number(z.pad) || 0);
-      if (
-        z.maxX + pad >= minX &&
-        z.minX - pad <= maxX &&
-        z.maxZ + pad >= minZ &&
-        z.minZ - pad <= maxZ
-      ) {
-        return true;
+    if (this._hasNonBuiltinExclusions) {
+      for (let i = 0; i < this.exclusionZones.length; i++) {
+        const z = this.exclusionZones[i];
+        if (!z || z.builtin) continue;
+        const pad = Math.max(0, Number(z.pad) || 0);
+        if (
+          z.maxX + pad >= minX &&
+          z.minX - pad <= maxX &&
+          z.maxZ + pad >= minZ &&
+          z.minZ - pad <= maxZ
+        ) {
+          return true;
+        }
+      }
+    }
+    if (hasDynamic) {
+      for (let i = 0; i < dynamicZones.length; i++) {
+        const z = dynamicZones[i];
+        if (!z) continue;
+        const pad = Math.max(0, Number(z.pad) || 0);
+        if (
+          z.maxX + pad >= minX &&
+          z.minX - pad <= maxX &&
+          z.maxZ + pad >= minZ &&
+          z.minZ - pad <= maxZ
+        ) {
+          return true;
+        }
       }
     }
     return false;
@@ -4969,7 +5012,13 @@ export class ChunkStreamer3D {
     if (maxWx >= htX - 60 && baseWx <= htX + 60 && maxWz >= htZ - 60 && baseWz <= htZ + 60) {
       return true;
     }
-    if (features && Array.isArray(features.structures)) {
+    if (!features || typeof features !== 'object') {
+      return undefined;
+    }
+    if (Array.isArray(features.anchors) && features.anchors.length > 0) {
+      return true;
+    }
+    if (Array.isArray(features.structures)) {
       for (let i = 0; i < features.structures.length; i++) {
         if (features.structures[i]?.type === 'town_market_plaza') return true;
       }
@@ -4977,16 +5026,48 @@ export class ChunkStreamer3D {
     return false;
   }
 
+  _getActiveSeed() {
+    return String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+  }
+
+  _getActiveWorldId() {
+    if (typeof this.worldId === 'string' && this.worldId.length > 0) {
+      return this.worldId;
+    }
+    const graphWorldId = this.macroGraph?.worldId;
+    if (typeof graphWorldId === 'string' && graphWorldId.trim().length > 0) {
+      return graphWorldId.trim();
+    }
+    return null;
+  }
+
   _isMicroFoliageProvenEmpty(cx, cz, features) {
     if (!this._isMicroFoliageActive()) return true;
     // Custom populateChunk handlers have no proven empty-chunk invariant and stay synchronous.
     if (!(this.microFoliage instanceof InstancedMicroFoliage3D)) return false;
-    if (this._hasMicroFoliageAnchors(cx, cz, features)) return false;
+    if (this._hasMicroFoliageAnchors(cx, cz, features) !== false) return false;
     const mg = this.macroGraph;
     if (!mg) return false;
     const key = ChunkStreamer3D.chunkKey(cx, cz);
+    const activeSeed = typeof mg.seed === 'string' ? mg.seed.trim() : '';
+    const activeWorldId = this._getActiveWorldId();
     const cached = this._microFoliageEmptyCache.get(key);
-    if (cached !== undefined) return cached;
+    if (
+      cached &&
+      typeof cached === 'object' &&
+      typeof cached.provenEmpty === 'boolean' &&
+      cached.epoch === this.streamingEpoch &&
+      cached.seed === activeSeed &&
+      cached.worldId === activeWorldId &&
+      cached.macroGraph === mg &&
+      cached.microFoliage === this.microFoliage &&
+      cached.exclusionRevision === this._exclusionRevision
+    ) {
+      return cached.provenEmpty;
+    }
+    if (cached !== undefined) {
+      this._microFoliageEmptyCache.delete(key);
+    }
 
     let provenEmpty = false;
     const baseWx = cx * CHUNK_SIZE_M;
@@ -5045,23 +5126,94 @@ export class ChunkStreamer3D {
           }
         }
         provenEmpty = allDeepWater;
+      } else {
+        return undefined;
       }
     }
 
     if (this._microFoliageEmptyCache.size >= 1024) {
       this._microFoliageEmptyCache.clear();
     }
-    this._microFoliageEmptyCache.set(key, provenEmpty);
+    this._microFoliageEmptyCache.set(key, {
+      provenEmpty,
+      epoch: this.streamingEpoch,
+      seed: activeSeed,
+      worldId: activeWorldId,
+      macroGraph: mg,
+      microFoliage: this.microFoliage,
+      exclusionRevision: this._exclusionRevision,
+    });
     return provenEmpty;
   }
 
-  /**
-   * Returns whether chunk `(cx, cz)` at `lod` can be reproduced equivalently by the
-   * frozen worker `ChunkRequest` without dropping wonders, exclusions, 3D props, or micro-foliage.
-   */
-  canBuildChunkInWorker(cx, cz, lod = 0, checkOptions = null) {
+  _verifyWorkerResultIdentity(chunkResult, trackedMeta = null) {
+    if (
+      !chunkResult ||
+      typeof chunkResult !== 'object' ||
+      !Number.isInteger(chunkResult.cx) ||
+      !Number.isInteger(chunkResult.cz) ||
+      typeof chunkResult.key !== 'string' ||
+      chunkResult.key !== formatChunkKey(chunkResult.cx, chunkResult.cz)
+    ) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID };
+    }
+    const strict = this.useWorkers || this._hasEnabledWorkers;
+    const activeSeed = this._getActiveSeed();
+    if (chunkResult.epoch !== this.streamingEpoch) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.STALE_EPOCH };
+    }
+    if (trackedMeta && trackedMeta.epoch !== this.streamingEpoch) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.STALE_EPOCH };
+    }
+    if (chunkResult.seed !== undefined) {
+      if (typeof chunkResult.seed !== 'string' || chunkResult.seed !== activeSeed) {
+        return { ok: false, reason: STREAMING_FALLBACK_REASONS.STALE_EPOCH };
+      }
+    } else if (strict) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.STALE_EPOCH };
+    }
+    if (trackedMeta && trackedMeta.seed !== activeSeed) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.STALE_EPOCH };
+    }
+    const activeWorldId = this._getActiveWorldId();
+    if (chunkResult.worldId !== undefined) {
+      if (typeof chunkResult.worldId !== 'string' || chunkResult.worldId.trim().length === 0) {
+        return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORLD_MISMATCH };
+      }
+      if (activeWorldId === null || chunkResult.worldId.trim() !== activeWorldId) {
+        return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORLD_MISMATCH };
+      }
+    } else if (strict && activeWorldId !== null && !trackedMeta) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORLD_MISMATCH };
+    }
+    if (trackedMeta) {
+      if (trackedMeta.worldId !== activeWorldId || trackedMeta.macroGraph !== this.macroGraph) {
+        return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORLD_MISMATCH };
+      }
+    }
+    if (chunkResult.generatorVersion !== undefined) {
+      if (!Number.isInteger(chunkResult.generatorVersion) || chunkResult.generatorVersion !== this.generatorVersion) {
+        return { ok: false, reason: STREAMING_FALLBACK_REASONS.GENERATOR_VERSION_MISMATCH };
+      }
+    } else if (strict) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.GENERATOR_VERSION_MISMATCH };
+    }
+    if (trackedMeta && trackedMeta.generatorVersion !== this.generatorVersion) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.GENERATOR_VERSION_MISMATCH };
+    }
+    if (strict && !Number.isInteger(chunkResult.lod)) {
+      return { ok: false, reason: STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID };
+    }
+    return { ok: true, reason: null };
+  }
+
+  _classifyChunkForDispatch(cx, cz, lod = 0, checkOptions = null) {
     if (!Number.isInteger(cx) || !Number.isInteger(cz)) {
-      return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID };
+      return Object.freeze({
+        equivalent: false,
+        reason: STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID,
+        evidence: null,
+      });
     }
     const seedStr = typeof this.macroGraph?.seed === 'string' ? this.macroGraph.seed.trim() : '';
     const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(cx, cz));
@@ -5085,35 +5237,81 @@ export class ChunkStreamer3D {
     };
     const baseCheck = classifyChunkWorkerEquivalence(baseContext);
     if (!baseCheck.equivalent) {
-      return baseCheck;
+      return Object.freeze({
+        equivalent: false,
+        reason: baseCheck.reason,
+        evidence: null,
+      });
     }
     const microFoliageEnabled = this._isMicroFoliageActive();
-    const hasMicroFoliageAnchors = microFoliageEnabled
-      ? this._hasMicroFoliageAnchors(cx, cz, features)
-      : false;
-    const microFoliageProvenEmpty = microFoliageEnabled
-      ? (!hasMicroFoliageAnchors && this._isMicroFoliageProvenEmpty(cx, cz, features))
-      : true;
-    return classifyChunkWorkerEquivalence({
+    let hasMicroFoliageAnchors;
+    let microFoliageProvenEmpty;
+    if (microFoliageEnabled) {
+      const rawAnchors = this._hasMicroFoliageAnchors(cx, cz, features);
+      hasMicroFoliageAnchors = typeof rawAnchors === 'boolean' ? rawAnchors : undefined;
+      if (hasMicroFoliageAnchors === true) {
+        this._microFoliageEmptyCache.delete(ChunkStreamer3D.chunkKey(cx, cz));
+        microFoliageProvenEmpty = false;
+      } else if (hasMicroFoliageAnchors === false) {
+        const rawEmpty = this._isMicroFoliageProvenEmpty(cx, cz, features);
+        microFoliageProvenEmpty = typeof rawEmpty === 'boolean' ? rawEmpty : undefined;
+      } else {
+        microFoliageProvenEmpty = undefined;
+      }
+    } else {
+      hasMicroFoliageAnchors = false;
+      microFoliageProvenEmpty = true;
+    }
+    const activeWorldId = this._getActiveWorldId();
+    const hasResultWorldId = Boolean(checkOptions && Object.prototype.hasOwnProperty.call(checkOptions, 'resultWorldId'));
+    return classifyChunkForDispatch({
       ...baseContext,
+      epoch: checkOptions?.resultEpoch ?? this.streamingEpoch,
+      expectedEpoch: this.streamingEpoch,
+      seed: checkOptions?.resultSeed ?? seedStr,
+      expectedSeed: seedStr,
+      worldId: hasResultWorldId ? checkOptions.resultWorldId : activeWorldId,
+      expectedWorldId: activeWorldId,
+      generatorVersion: checkOptions?.resultGeneratorVersion ?? this.generatorVersion,
+      expectedGeneratorVersion: this.generatorVersion,
+      evidenceEpoch: this.streamingEpoch,
+      evidenceRevision: this._exclusionRevision,
+      expectedEvidenceRevision: this._exclusionRevision,
+      evidenceStale: false,
       microFoliageEnabled,
       hasMicroFoliageAnchors,
       microFoliageProvenEmpty,
     });
   }
 
+  /**
+   * Returns whether chunk `(cx, cz)` at `lod` can be reproduced equivalently by the
+   * frozen worker `ChunkRequest` without dropping wonders, exclusions, 3D props, or micro-foliage.
+   */
+  canBuildChunkInWorker(cx, cz, lod = 0, checkOptions = null) {
+    const decision = this._classifyChunkForDispatch(cx, cz, lod, checkOptions);
+    return { equivalent: decision.equivalent, reason: decision.reason };
+  }
+
   _enqueueWorkerResult(result) {
     if (this._disposed || !result || typeof result !== 'object') return;
-    this._asyncDispatchedKeys.delete(result.key);
-    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    const key = typeof result.key === 'string' ? result.key : null;
+    const dispatchMeta = key ? (this._asyncDispatchMeta.get(key) ?? null) : null;
+    const isCurrentDispatch =
+      !dispatchMeta ||
+      (result.epoch === dispatchMeta.epoch &&
+        (result.seed === undefined || result.seed === dispatchMeta.seed));
+    if (key && isCurrentDispatch && result.epoch === this.streamingEpoch) {
+      this._asyncDispatchedKeys.delete(key);
+      this._asyncDispatchMeta.delete(key);
+    }
     if (!this.uploadQueue || this.uploadQueue.disposed) {
       return;
     }
-    if (
-      result.epoch !== this.streamingEpoch ||
-      (result.seed !== undefined && result.seed !== activeSeed)
-    ) {
-      this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
+    const matchedDispatchMeta = isCurrentDispatch ? dispatchMeta : null;
+    const identityCheck = this._verifyWorkerResultIdentity(result, matchedDispatchMeta);
+    if (!identityCheck.ok) {
+      this._recordRejectedUpload(result.key, identityCheck.reason);
       return;
     }
     const pendingExisting =
@@ -5125,8 +5323,17 @@ export class ChunkStreamer3D {
       this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.DUPLICATE_UPLOAD);
       return;
     }
-    if (this.useWorkers && Number.isInteger(result.cx) && Number.isInteger(result.cz)) {
-      const equiv = this.canBuildChunkInWorker(result.cx, result.cz, result.lod ?? 0);
+    const resolvedWorldId =
+      typeof result.worldId === 'string'
+        ? result.worldId.trim()
+        : (matchedDispatchMeta?.worldId ?? this._getActiveWorldId());
+    if (this.useWorkers || this._hasEnabledWorkers) {
+      const equiv = this._classifyChunkForDispatch(result.cx, result.cz, result.lod, {
+        resultEpoch: result.epoch,
+        resultSeed: result.seed,
+        resultWorldId: resolvedWorldId,
+        resultGeneratorVersion: result.generatorVersion,
+      });
       if (!equiv.equivalent) {
         this._recordSyncFallback(result.key, equiv.reason);
         if (this._isChunkInRenderWindow(result.cx, result.cz)) {
@@ -5138,13 +5345,23 @@ export class ChunkStreamer3D {
     const prio = computeChunkPriority(result.cx, result.cz, this._observerPose);
     try {
       const res = this.uploadQueue.enqueue(result, prio);
-      if (res && !res.accepted && res.reason === 'stale_epoch') {
+      if (res && res.accepted) {
+        this._pendingUploadMeta.set(result.key, {
+          epoch: result.epoch,
+          seed: result.seed ?? this._getActiveSeed(),
+          worldId: resolvedWorldId,
+          generatorVersion: result.generatorVersion ?? this.generatorVersion,
+          macroGraph: matchedDispatchMeta?.macroGraph ?? this.macroGraph,
+          result,
+        });
+      } else if (res && !res.accepted && res.reason === 'stale_epoch') {
         this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
       } else if (res && !res.accepted && res.reason === 'queue_full' && this._isChunkInRenderWindow(result.cx, result.cz)) {
         this._queueBackpressureCount += 1;
         this._requeuePendingChunk(result.cx, result.cz, false, null);
       }
     } catch {
+      this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID);
       if (this._isChunkInRenderWindow(result.cx, result.cz)) {
         this._requeuePendingChunk(result.cx, result.cz, true, STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID);
       }
@@ -5159,6 +5376,7 @@ export class ChunkStreamer3D {
     this._streamingExplicitlyDisabled = false;
     this._streamingDisabledReason = null;
     this.useWorkers = true;
+    this._hasEnabledWorkers = true;
     const policy = this.streamingPolicy && this.streamingPolicy.ok ? this.streamingPolicy : null;
     const runtime = this._streamingRuntime || {};
     if (Number.isFinite(options.frameUploadBudgetMs)) {
@@ -5187,6 +5405,7 @@ export class ChunkStreamer3D {
           onMount: (result, preparedGeoms) => this.mountChunkFromWorkerResult(result, preparedGeoms),
           onMemoryReject: (info) => {
             if (this._disposed || !info || info.epoch !== this.streamingEpoch || typeof info.key !== 'string') return;
+            this._pendingUploadMeta.delete(info.key);
             const parsed = parseChunkKey(info.key);
             if (!parsed) return;
             if (!this.loadedChunks.has(info.key) && this._isChunkInRenderWindow(parsed.cx, parsed.cz)) {
@@ -5228,7 +5447,13 @@ export class ChunkStreamer3D {
             this._enqueueWorkerResult(result);
           },
           onStaleDrop: (info) => {
-            if (info && info.key) this._asyncDispatchedKeys.delete(info.key);
+            if (info && info.key) {
+              const meta = this._asyncDispatchMeta.get(info.key);
+              if (!meta || info.epoch === undefined || meta.epoch === info.epoch) {
+                this._asyncDispatchedKeys.delete(info.key);
+                this._asyncDispatchMeta.delete(info.key);
+              }
+            }
           },
         });
         this._ownsWorkerPool = true;
@@ -5258,9 +5483,17 @@ export class ChunkStreamer3D {
       preparedGeometries.disposed === true ||
       preparedGeometries.active === false ||
       (preparedGeometries.epoch !== undefined && preparedGeometries.epoch !== this.streamingEpoch) ||
+      (preparedGeometries.seed !== undefined && preparedGeometries.seed !== this._getActiveSeed()) ||
+      (preparedGeometries.generatorVersion !== undefined && preparedGeometries.generatorVersion !== this.generatorVersion) ||
       this._releasedPreparedGeometries.has(preparedGeometries)
     ) {
       return true;
+    }
+    if (preparedGeometries.worldId !== undefined) {
+      const activeWorldId = this._getActiveWorldId();
+      if (activeWorldId === null || preparedGeometries.worldId !== activeWorldId) {
+        return true;
+      }
     }
     if (
       preparedGeometries.solidGeometry?.disposed === true ||
@@ -5273,19 +5506,31 @@ export class ChunkStreamer3D {
     if (Array.isArray(preparedGeometries.leases)) {
       for (let i = 0; i < preparedGeometries.leases.length; i++) {
         const item = preparedGeometries.leases[i];
-        if (!item || item.released === true || item.expired === true || item.geometry?.disposed === true) {
+        if (
+          !item ||
+          item.released === true ||
+          item.expired === true ||
+          item.disposed === true ||
+          item.active === false ||
+          item.geometry?.disposed === true
+        ) {
           return true;
         }
       }
     }
-    if (typeof preparedGeometries.leaseId === 'number' && this.uploadQueue) {
-      if (this.uploadQueue.disposed) {
+    if (preparedGeometries.leaseId !== undefined) {
+      if (!Number.isInteger(preparedGeometries.leaseId) || preparedGeometries.leaseId < 0) {
         return true;
       }
-      if (this.uploadQueue._activeLeases instanceof Map) {
-        const activeLease = this.uploadQueue._activeLeases.get(preparedGeometries.leaseId);
-        if (!activeLease || activeLease.released === true || activeLease.key !== key) {
+      if (this.uploadQueue) {
+        if (this.uploadQueue.disposed || this.uploadQueue.epoch !== this.streamingEpoch) {
           return true;
+        }
+        if (this.uploadQueue._activeLeases instanceof Map) {
+          const activeLease = this.uploadQueue._activeLeases.get(preparedGeometries.leaseId);
+          if (!activeLease || activeLease.released === true || activeLease.key !== key) {
+            return true;
+          }
         }
       }
     }
@@ -5321,29 +5566,23 @@ export class ChunkStreamer3D {
       return null;
     }
 
-    if (
-      !chunkResult ||
-      typeof chunkResult !== 'object' ||
-      !Number.isInteger(chunkResult.cx) ||
-      !Number.isInteger(chunkResult.cz) ||
-      typeof chunkResult.key !== 'string' ||
-      chunkResult.key !== formatChunkKey(chunkResult.cx, chunkResult.cz)
-    ) {
+    const pendingMeta =
+      chunkResult && typeof chunkResult === 'object' && typeof chunkResult.key === 'string'
+        ? (this._pendingUploadMeta.get(chunkResult.key) ?? null)
+        : null;
+    const matchedUploadMeta = pendingMeta && pendingMeta.result === chunkResult ? pendingMeta : null;
+    if (matchedUploadMeta) {
+      this._pendingUploadMeta.delete(chunkResult.key);
+    }
+
+    const identityCheck = this._verifyWorkerResultIdentity(chunkResult, matchedUploadMeta);
+    if (!identityCheck.ok) {
       releasePrepared();
-      this._recordRejectedUpload(chunkResult?.key, STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID);
+      this._recordRejectedUpload(chunkResult?.key, identityCheck.reason);
       return null;
     }
 
     const { key, cx, cz } = chunkResult;
-    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
-    if (
-      chunkResult.epoch !== this.streamingEpoch ||
-      (chunkResult.seed !== undefined && chunkResult.seed !== activeSeed)
-    ) {
-      releasePrepared();
-      this._recordRejectedUpload(key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
-      return null;
-    }
 
     if (this._isPreparedLeaseExpired(key, preparedGeometries)) {
       releasePrepared();
@@ -5373,8 +5612,17 @@ export class ChunkStreamer3D {
       return null;
     }
 
-    if (this.useWorkers) {
-      const equiv = this.canBuildChunkInWorker(cx, cz, chunkResult.lod ?? 0);
+    if (this.useWorkers || this._hasEnabledWorkers) {
+      const resolvedWorldId =
+        typeof chunkResult.worldId === 'string'
+          ? chunkResult.worldId.trim()
+          : (matchedUploadMeta?.worldId ?? this._getActiveWorldId());
+      const equiv = this._classifyChunkForDispatch(cx, cz, chunkResult.lod, {
+        resultEpoch: chunkResult.epoch,
+        resultSeed: chunkResult.seed,
+        resultWorldId: resolvedWorldId,
+        resultGeneratorVersion: chunkResult.generatorVersion,
+      });
       if (!equiv.equivalent) {
         releasePrepared();
         this._recordSyncFallback(key, equiv.reason);
@@ -5495,7 +5743,7 @@ export class ChunkStreamer3D {
    * Bumps streaming epoch (seed change, save load, dungeon switch), immediately invalidating
    * all queued & in-flight stale Worker tasks and pending FrameUploadQueue geometries.
    */
-  bumpStreamingEpoch(newSeedOrGraph = undefined) {
+  bumpStreamingEpoch(newSeedOrGraph = undefined, nextWorldId = undefined) {
     let nextSeedStr;
     if (newSeedOrGraph instanceof MacroWorldGraph) {
       this.macroGraph = newSeedOrGraph;
@@ -5503,6 +5751,11 @@ export class ChunkStreamer3D {
     } else if (typeof newSeedOrGraph === 'string' && newSeedOrGraph.trim().length > 0) {
       nextSeedStr = newSeedOrGraph.trim();
       this.macroGraph = MacroWorldGraph.getShared(nextSeedStr);
+    }
+    if (typeof nextWorldId === 'string' && nextWorldId.trim().length > 0) {
+      this.worldId = nextWorldId.trim();
+    } else if (nextWorldId === null) {
+      this.worldId = null;
     }
 
     if (this.workerPool) {
@@ -5516,6 +5769,8 @@ export class ChunkStreamer3D {
     }
 
     this._asyncDispatchedKeys.clear();
+    this._asyncDispatchMeta.clear();
+    this._pendingUploadMeta.clear();
     this._syncFallbackByKey.clear();
     this._microFoliageEmptyCache.clear();
     this.pendingQueue.length = 0;
@@ -5542,6 +5797,7 @@ export class ChunkStreamer3D {
       this._builtinsLocked = false;
       this._builtinsModified = false;
       this._hasNonBuiltinExclusions = false;
+      this._exclusionRevision += 1;
       this._initBuiltinExclusionZones();
       this._lastCenterCx = null;
       this._lastCenterCz = null;
@@ -5603,7 +5859,7 @@ export class ChunkStreamer3D {
         continue;
       }
 
-      const equiv = this.canBuildChunkInWorker(next.cx, next.cz, 0);
+      const equiv = this._classifyChunkForDispatch(next.cx, next.cz, 0);
       if (!equiv.equivalent) {
         if (syncBuiltThisFrame < maxSyncPerFrame) {
           this._recordSyncFallback(next.key, equiv.reason);
@@ -5625,8 +5881,24 @@ export class ChunkStreamer3D {
       }
 
       const reqEpoch = this.streamingEpoch;
+      const reqWorldId = this._getActiveWorldId();
+      const reqGeneratorVersion = this.generatorVersion;
       this._asyncDispatchedKeys.add(next.key);
+      this._asyncDispatchMeta.set(next.key, {
+        epoch: reqEpoch,
+        seed: seedStr,
+        worldId: reqWorldId,
+        generatorVersion: reqGeneratorVersion,
+        macroGraph: this.macroGraph,
+      });
       const prio = computeChunkPriority(next.cx, next.cz, this._observerPose);
+      const clearDispatchTracking = () => {
+        const meta = this._asyncDispatchMeta.get(next.key);
+        if (!meta || meta.epoch === reqEpoch) {
+          this._asyncDispatchedKeys.delete(next.key);
+          this._asyncDispatchMeta.delete(next.key);
+        }
+      };
       this.workerPool
         .submitChunk({
           epoch: reqEpoch,
@@ -5635,6 +5907,7 @@ export class ChunkStreamer3D {
           cz: next.cz,
           lod: 0,
           priority: prio,
+          generatorVersion: reqGeneratorVersion,
         })
         .then((outcome) => {
           if (outcome && outcome.status === 'completed') {
@@ -5643,7 +5916,7 @@ export class ChunkStreamer3D {
             }
             return;
           }
-          this._asyncDispatchedKeys.delete(next.key);
+          clearDispatchTracking();
           if (
             outcome?.reason === 'queue_full' &&
             reqEpoch === this.streamingEpoch &&
@@ -5655,7 +5928,7 @@ export class ChunkStreamer3D {
           }
         })
         .catch(() => {
-          this._asyncDispatchedKeys.delete(next.key);
+          clearDispatchTracking();
           if (
             reqEpoch === this.streamingEpoch &&
             !this.loadedChunks.has(next.key) &&
@@ -12953,9 +13226,11 @@ export class ChunkStreamer3D {
     if (this.uploadQueue) {
       this.uploadQueue.cancelChunk(key);
     }
+    this._pendingUploadMeta.delete(key);
     if (this.workerPool && this._asyncDispatchedKeys.has(key)) {
       this.workerPool.cancelChunk(key);
       this._asyncDispatchedKeys.delete(key);
+      this._asyncDispatchMeta.delete(key);
     }
     const rec = this.loadedChunks.get(key);
     if (!rec) return;
@@ -13074,6 +13349,8 @@ export class ChunkStreamer3D {
     }
     this.useWorkers = false;
     this._asyncDispatchedKeys.clear();
+    this._asyncDispatchMeta.clear();
+    this._pendingUploadMeta.clear();
     this._syncFallbackByKey.clear();
     this._microFoliageEmptyCache.clear();
     if (this.microFoliage) {
