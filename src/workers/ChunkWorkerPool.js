@@ -4,7 +4,7 @@
  * with strict epoch isolation, dynamic observer priority sorting, and clean thread disposal.
  *
  * Supported backends:
- * - Browser / Tauri WebView: standard ESM `new Worker(new URL('./VoxelChunkWorker.js', import.meta.url), { type: 'module' })`
+ * - Browser / Tauri WebView: injected ESM `workerFactory` (such as `createWebChunkWorker` in `src/app/WebChunkWorker.js`) or an explicit `workerUrl`
  * - Node.js test & headless runtime: `node:worker_threads` real OS Worker threads
  * - Minimal threadless sandbox: asynchronous time-sliced microtask fallback
  */
@@ -45,11 +45,28 @@ function isNodeRuntime() {
 
 let _cachedNodeWorkerModPromise = null;
 let _cachedNodeOsModPromise = null;
+let _cachedNodeWorkerUrlPromise = null;
+
+function normalizeWorkerUrl(workerUrl) {
+  if (workerUrl === undefined || workerUrl === null) {
+    return null;
+  }
+  if (workerUrl instanceof URL) {
+    return workerUrl;
+  }
+  if (typeof workerUrl === 'string' && workerUrl.trim().length > 0) {
+    return workerUrl;
+  }
+  throw new TypeError('[ChunkWorkerPool] workerUrl must be a non-empty string or URL');
+}
 
 function loadNodeWorkerThreadsModule() {
   if (!_cachedNodeWorkerModPromise) {
     const spec = 'node:' + 'worker_threads';
-    _cachedNodeWorkerModPromise = import(/* @vite-ignore */ spec);
+    _cachedNodeWorkerModPromise = import(/* @vite-ignore */ spec).catch((err) => {
+      _cachedNodeWorkerModPromise = null;
+      throw err;
+    });
   }
   return _cachedNodeWorkerModPromise;
 }
@@ -57,9 +74,32 @@ function loadNodeWorkerThreadsModule() {
 function loadNodeOsModule() {
   if (!_cachedNodeOsModPromise) {
     const spec = 'node:' + 'os';
-    _cachedNodeOsModPromise = import(/* @vite-ignore */ spec);
+    _cachedNodeOsModPromise = import(/* @vite-ignore */ spec).catch((err) => {
+      _cachedNodeOsModPromise = null;
+      throw err;
+    });
   }
   return _cachedNodeOsModPromise;
+}
+
+function resolveNodeDefaultWorkerUrl() {
+  if (!_cachedNodeWorkerUrlPromise) {
+    const urlSpec = 'node:' + 'url';
+    const pathSpec = 'node:' + 'path';
+    _cachedNodeWorkerUrlPromise = Promise.all([
+      import(/* @vite-ignore */ urlSpec),
+      import(/* @vite-ignore */ pathSpec),
+    ])
+      .then(([urlMod, pathMod]) => {
+        const dir = pathMod.dirname(urlMod.fileURLToPath(import.meta.url));
+        return urlMod.pathToFileURL(pathMod.join(dir, 'VoxelChunkWorker.js'));
+      })
+      .catch((err) => {
+        _cachedNodeWorkerUrlPromise = null;
+        throw err;
+      });
+  }
+  return _cachedNodeWorkerUrlPromise;
 }
 
 async function detectHardwareConcurrency(explicitValue) {
@@ -93,8 +133,9 @@ export class ChunkWorkerPool {
    * @param {number} [options.hardwareConcurrency]
    * @param {string} [options.seed='CINDER-7042-GORGE']
    * @param {number} [options.initialEpoch=0]
-   * @param {'auto'|'node_threads'|'web_worker'|'microtask'} [options.backend='auto']
-   * @param {URL|string} [options.workerUrl]
+   * @param {'auto'|'custom'|'node_threads'|'web_worker'|'microtask'} [options.backend='auto']
+   * @param {URL|string|null} [options.workerUrl]
+   * @param {(workerIndex: number, workerUrl: URL|string|null) => object} [options.workerFactory]
    * @param {(request: object) => Promise<object>|object} [options.fallbackBuildFn]
    * @param {(result: object, meta: object) => void} [options.onChunkReady]
    * @param {(info: object) => void} [options.onStaleDrop]
@@ -129,7 +170,7 @@ export class ChunkWorkerPool {
 
     this.requestedBackend = options.backend || 'auto';
     this.activeBackend = 'uninitialized';
-    this.workerUrl = options.workerUrl || new URL('./VoxelChunkWorker.js', import.meta.url);
+    this.workerUrl = normalizeWorkerUrl(options.workerUrl);
     this._fallbackBuildFn = typeof options.fallbackBuildFn === 'function' ? options.fallbackBuildFn : null;
 
     this.onChunkReady = typeof options.onChunkReady === 'function' ? options.onChunkReady : null;
@@ -214,8 +255,10 @@ export class ChunkWorkerPool {
         : this.workerCount;
 
     const mode = this.requestedBackend;
+    let triedFactory = false;
 
     if (mode === 'custom' || (mode === 'auto' && this._workerFactory)) {
+      triedFactory = true;
       try {
         if (!this._workerFactory) {
           throw new Error('Missing workerFactory');
@@ -233,6 +276,7 @@ export class ChunkWorkerPool {
 
     if (mode === 'microtask') {
       await this._initMicrotaskBackend();
+      if (this.disposed) return this;
       this._pumpQueue();
       return this;
     }
@@ -240,33 +284,51 @@ export class ChunkWorkerPool {
     if (mode === 'node_threads' || (mode === 'auto' && isNodeRuntime())) {
       try {
         const wt = await loadNodeWorkerThreadsModule();
-        if (wt && typeof wt.Worker === 'function') {
-          this._spawnNodeWorkers(wt.Worker);
-          this.activeBackend = 'node_threads';
-          this._pumpQueue();
-          return this;
+        if (this.disposed) return this;
+        if (!wt || typeof wt.Worker !== 'function') {
+          throw new Error('node:worker_threads Worker constructor is unavailable');
         }
-      } catch {
+        const workerUrl = this.workerUrl ?? (await resolveNodeDefaultWorkerUrl());
+        if (this.disposed) return this;
+        this._spawnNodeWorkers(wt.Worker, workerUrl);
+        this.activeBackend = 'node_threads';
+        this._pumpQueue();
+        return this;
+      } catch (err) {
         if (mode === 'node_threads') {
-          throw new Error('[ChunkWorkerPool] Failed to initialize requested node:worker_threads backend');
+          throw new Error(`[ChunkWorkerPool] Failed to initialize requested node:worker_threads backend: ${err?.message || err}`);
         }
       }
     }
 
-    if (mode === 'web_worker' || (mode === 'auto' && typeof globalThis.Worker === 'function')) {
+    if (
+      mode === 'web_worker' ||
+      (mode === 'auto' && !triedFactory && this.workerUrl !== null && typeof globalThis.Worker === 'function')
+    ) {
       try {
-        this._spawnWebWorkers(globalThis.Worker);
+        if (this._workerFactory) {
+          this._spawnCustomWorkers(this._workerFactory);
+        } else {
+          if (typeof globalThis.Worker !== 'function') {
+            throw new Error('globalThis.Worker is unavailable');
+          }
+          if (this.workerUrl === null) {
+            throw new Error('Missing explicit workerUrl or workerFactory');
+          }
+          this._spawnWebWorkers(globalThis.Worker);
+        }
         this.activeBackend = 'web_worker';
         this._pumpQueue();
         return this;
-      } catch {
+      } catch (err) {
         if (mode === 'web_worker') {
-          throw new Error('[ChunkWorkerPool] Failed to initialize requested Web Worker backend');
+          throw new Error(`[ChunkWorkerPool] Failed to initialize requested Web Worker backend: ${err?.message || err}`);
         }
       }
     }
 
     await this._initMicrotaskBackend();
+    if (this.disposed) return this;
     this._pumpQueue();
     return this;
   }
@@ -277,7 +339,18 @@ export class ChunkWorkerPool {
       if (registered) {
         this._fallbackBuildFn = registered;
       } else {
-        const mod = await import(/* @vite-ignore */ String(this.workerUrl));
+        const workerUrl = this.workerUrl ?? (isNodeRuntime() ? await resolveNodeDefaultWorkerUrl() : null);
+        if (this.disposed) return;
+        if (!workerUrl) {
+          throw new Error(
+            '[ChunkWorkerPool] Microtask backend requires fallbackBuildFn, a registered default builder, or an explicit workerUrl'
+          );
+        }
+        const mod = await import(/* @vite-ignore */ String(workerUrl));
+        if (this.disposed) return;
+        if (typeof mod?.executeChunkRequestDirect !== 'function') {
+          throw new TypeError('[ChunkWorkerPool] Worker module must export executeChunkRequestDirect()');
+        }
         this._fallbackBuildFn = mod.executeChunkRequestDirect;
       }
     }
@@ -294,49 +367,68 @@ export class ChunkWorkerPool {
     }
   }
 
-  _spawnNodeWorkers(NodeWorkerClass) {
-    this._workers = [];
-    for (let i = 0; i < this.workerCount; i++) {
-      const rawExecArgv = Array.isArray(process.execArgv) ? process.execArgv : [];
-      const safeExecArgv = [];
-      for (let k = 0; k < rawExecArgv.length; k++) {
-        const arg = rawExecArgv[k];
-        if (arg === '--input-type' || arg === '-e' || arg === '--eval' || arg === '-p' || arg === '--print') {
-          k += 1;
-          continue;
+  _spawnNodeWorkers(NodeWorkerClass, workerUrl) {
+    const created = [];
+    try {
+      for (let i = 0; i < this.workerCount; i++) {
+        const rawExecArgv = Array.isArray(process.execArgv) ? process.execArgv : [];
+        const safeExecArgv = [];
+        for (let k = 0; k < rawExecArgv.length; k++) {
+          const arg = rawExecArgv[k];
+          if (arg === '--input-type' || arg === '-e' || arg === '--eval' || arg === '-p' || arg === '--print') {
+            k += 1;
+            continue;
+          }
+          if (arg.startsWith('--input-type=')) continue;
+          safeExecArgv.push(arg);
         }
-        if (arg.startsWith('--input-type=')) continue;
-        safeExecArgv.push(arg);
+        const handle = new NodeWorkerClass(workerUrl, { execArgv: safeExecArgv });
+        const slot = {
+          id: i,
+          kind: 'node_threads',
+          handle,
+          busy: false,
+          currentTask: null,
+        };
+        created.push(slot);
+        handle.on('message', (msg) => this._handleWorkerMessage(slot, msg));
+        handle.on('error', (err) => this._handleWorkerError(slot, err));
       }
-      const handle = new NodeWorkerClass(this.workerUrl, { execArgv: safeExecArgv });
-      const slot = {
-        id: i,
-        kind: 'node_threads',
-        handle,
-        busy: false,
-        currentTask: null,
-      };
-      handle.on('message', (msg) => this._handleWorkerMessage(slot, msg));
-      handle.on('error', (err) => this._handleWorkerError(slot, err));
-      this._workers.push(slot);
+    } catch (err) {
+      for (let i = 0; i < created.length; i++) {
+        this._terminateSlot(created[i]);
+      }
+      throw err;
     }
+    this._workers = created;
   }
 
   _spawnWebWorkers(WebWorkerClass) {
-    this._workers = [];
-    for (let i = 0; i < this.workerCount; i++) {
-      const handle = new WebWorkerClass(this.workerUrl, { type: 'module' });
-      const slot = {
-        id: i,
-        kind: 'web_worker',
-        handle,
-        busy: false,
-        currentTask: null,
-      };
-      handle.onmessage = (ev) => this._handleWorkerMessage(slot, ev?.data);
-      handle.onerror = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'WebWorker error'));
-      this._workers.push(slot);
+    const created = [];
+    try {
+      for (let i = 0; i < this.workerCount; i++) {
+        const handle = new WebWorkerClass(this.workerUrl, { type: 'module' });
+        if (!handle || typeof handle.postMessage !== 'function') {
+          throw new TypeError(`Web Worker constructor(${i}) must return an endpoint with postMessage()`);
+        }
+        const slot = {
+          id: i,
+          kind: 'web_worker',
+          handle,
+          busy: false,
+          currentTask: null,
+        };
+        created.push(slot);
+        handle.onmessage = (ev) => this._handleWorkerMessage(slot, ev && typeof ev === 'object' && 'data' in ev ? ev.data : ev);
+        handle.onerror = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'WebWorker error'));
+      }
+    } catch (err) {
+      for (let i = 0; i < created.length; i++) {
+        this._terminateSlot(created[i]);
+      }
+      throw err;
     }
+    this._workers = created;
   }
 
   _spawnCustomWorkers(workerFactory) {
@@ -356,21 +448,21 @@ export class ChunkWorkerPool {
           onMessageListener: null,
           onErrorListener: null,
         };
+        created.push(slot);
         if (typeof handle.on === 'function') {
           slot.onMessageListener = (msg) => this._handleWorkerMessage(slot, msg);
           slot.onErrorListener = (err) => this._handleWorkerError(slot, err);
           handle.on('message', slot.onMessageListener);
           handle.on('error', slot.onErrorListener);
         } else if (typeof handle.addEventListener === 'function') {
-          slot.onMessageListener = (ev) => this._handleWorkerMessage(slot, ev && 'data' in ev ? ev.data : ev);
+          slot.onMessageListener = (ev) => this._handleWorkerMessage(slot, ev && typeof ev === 'object' && 'data' in ev ? ev.data : ev);
           slot.onErrorListener = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'Worker error'));
           handle.addEventListener('message', slot.onMessageListener);
           handle.addEventListener('error', slot.onErrorListener);
         } else {
-          handle.onmessage = (ev) => this._handleWorkerMessage(slot, ev && 'data' in ev ? ev.data : ev);
+          handle.onmessage = (ev) => this._handleWorkerMessage(slot, ev && typeof ev === 'object' && 'data' in ev ? ev.data : ev);
           handle.onerror = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'Worker error'));
         }
-        created.push(slot);
       }
     } catch (err) {
       for (let i = 0; i < created.length; i++) {
@@ -385,12 +477,17 @@ export class ChunkWorkerPool {
     if (!slot || !slot.handle) return null;
     if (slot.kind === 'node_threads') {
       try {
-        slot.handle.removeAllListeners('message');
-        slot.handle.removeAllListeners('error');
+        if (typeof slot.handle.removeAllListeners === 'function') {
+          slot.handle.removeAllListeners('message');
+          slot.handle.removeAllListeners('error');
+        }
         if (typeof slot.handle.unref === 'function') {
           slot.handle.unref();
         }
-        return Promise.resolve(slot.handle.terminate()).catch(() => {});
+        if (typeof slot.handle.terminate === 'function') {
+          return Promise.resolve(slot.handle.terminate()).catch(() => {});
+        }
+        return null;
       } catch {
         return null;
       }
@@ -399,7 +496,9 @@ export class ChunkWorkerPool {
       try {
         slot.handle.onmessage = null;
         slot.handle.onerror = null;
-        slot.handle.terminate();
+        if (typeof slot.handle.terminate === 'function') {
+          slot.handle.terminate();
+        }
       } catch {
         // Ignore termination race
       }

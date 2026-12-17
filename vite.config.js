@@ -62,6 +62,9 @@ export default defineConfig({
   publicDir: 'public',
   clearScreen: false,
   plugins: [packDelivery('index.html'), cinderCrownStaticArtPlugin()],
+  worker: {
+    format: 'es',
+  },
   esbuild: {
     keepNames: true
   },

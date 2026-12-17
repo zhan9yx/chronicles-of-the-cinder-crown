@@ -45,9 +45,22 @@ export function executeChunkRequestDirect(rawRequest) {
  * Used both by the real OS / Web Worker bootstrap and by custom port harnesses.
  */
 export function attachChunkWorkerEndpoint(endpoint) {
+  if (!endpoint || typeof endpoint.postMessage !== 'function') {
+    throw new TypeError('[VoxelChunkWorker] endpoint must provide postMessage()');
+  }
   const cancelledEpochs = new Set();
   const cancelledChunkKeys = new Set();
   let highestCancelledEpoch = -1;
+  let detached = false;
+  let detachFn = () => {};
+
+  const detach = () => {
+    if (detached) return;
+    detached = true;
+    cancelledEpochs.clear();
+    cancelledChunkKeys.clear();
+    detachFn();
+  };
 
   const postOut = (payload, transferList = []) => {
     assertStructuredCloneSafe(payload, 'workerOutboundMessage');
@@ -89,6 +102,7 @@ export function attachChunkWorkerEndpoint(endpoint) {
     if (msg.type === CHUNK_MSG.SHUTDOWN) {
       clearHeadlessPureChunkBuilderCache();
       MacroWorldGraph.clearSharedPool();
+      detach();
       if (typeof endpoint.close === 'function') {
         endpoint.close();
       }
@@ -141,21 +155,41 @@ export function attachChunkWorkerEndpoint(endpoint) {
     }
   };
 
+  const domMessageHandler = (ev) => onMessage(ev && typeof ev === 'object' && 'data' in ev ? ev.data : ev);
   if (typeof endpoint.on === 'function') {
     endpoint.on('message', onMessage);
+    detachFn = () => {
+      if (typeof endpoint.off === 'function') {
+        endpoint.off('message', onMessage);
+      } else if (typeof endpoint.removeListener === 'function') {
+        endpoint.removeListener('message', onMessage);
+      } else if (typeof endpoint.removeAllListeners === 'function') {
+        endpoint.removeAllListeners('message');
+      }
+    };
   } else if ('onmessage' in endpoint) {
-    endpoint.onmessage = (ev) => onMessage(ev?.data);
+    endpoint.onmessage = domMessageHandler;
+    detachFn = () => {
+      if (endpoint.onmessage === domMessageHandler) {
+        endpoint.onmessage = null;
+      }
+    };
   } else if (typeof endpoint.addEventListener === 'function') {
-    endpoint.addEventListener('message', (ev) => onMessage(ev?.data));
+    endpoint.addEventListener('message', domMessageHandler);
+    detachFn = () => {
+      if (typeof endpoint.removeEventListener === 'function') {
+        endpoint.removeEventListener('message', domMessageHandler);
+      }
+    };
   }
 
-  return { onMessage };
+  return { onMessage, detach };
 }
 
 function bootstrapWorkerEnvironmentIfApplicable() {
   // 1. Browser / Tauri Web Worker global scope
   if (
-    typeof globalThis.WorkerGlobalScope !== 'undefined' &&
+    typeof globalThis.WorkerGlobalScope === 'function' &&
     globalThis instanceof globalThis.WorkerGlobalScope &&
     typeof globalThis.postMessage === 'function'
   ) {
